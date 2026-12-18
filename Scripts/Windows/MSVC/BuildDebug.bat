@@ -4,8 +4,12 @@ echo [=== Building TimeEngine (MSVC Debug) ===]
 
 :: Go to root (3 directories back from Scripts/Windows/MSVC/)
 cd /d "%~dp0\..\..\.."
+set "ROOT_DIR=%CD%"
 
-if not exist "TimeEngine.sln" (
+set "SLN_PATH=%ROOT_DIR%\Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln"
+if not exist "%SLN_PATH%" if exist "%ROOT_DIR%\TimeEngine.sln" set "SLN_PATH=%ROOT_DIR%\TimeEngine.sln"
+
+if not exist "%SLN_PATH%" (
     echo [ERROR] Solution file not found. Please run GenerateProjectFiles.bat first.
     pause
     exit /b 1
@@ -93,7 +97,7 @@ if defined MAJOR_VER if defined MINOR_VER (
 )
 
 echo [INFO] Running MSBuild (capped parallel projects for system responsiveness)...
-msbuild TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 %TOOLSET_ARG% /m:4
+msbuild "%SLN_PATH%" /p:Configuration=Debug /p:Platform=x64 %TOOLSET_ARG% /m:4
 if %errorlevel% neq 0 (
     echo [ERROR] Build failed!
     pause

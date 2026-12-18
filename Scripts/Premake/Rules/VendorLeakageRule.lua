@@ -27,7 +27,8 @@ local vendorRules = {
             "Engine/src/Utils/Platform/", "Engine/src/Utils/TimeGUI", "Engine/src/Core/Input/Input.cpp",
             "Engine/src/UI/",
             "Engine/Source/Runtime/Window/", "Engine/Source/Runtime/UI/",
-            "Engine/Source/Framework/Input/"
+            "Engine/Source/Framework/Input/",
+            "Engine/Source/Runtime/RHI/Source/Backends/Vulkan/"
         },
         msg = "GLFW header/symbol leaked outside Window/Platform backend. Must use TimeEngine Window & Input abstractions."
     },
@@ -39,13 +40,13 @@ local vendorRules = {
         allowedPaths = {
             "Engine/src/Renderer/OpenGL/", "Engine/Include/Renderer/OpenGL/",
             "Engine/src/Renderer/OpenGLES/", "Engine/Include/Renderer/OpenGLES/",
-            "Engine/src/Renderer/Texture.cpp", "Engine/src/Renderer/ShaderLibrary.cpp",
+            "Engine/src/Renderer/ShaderLibrary.cpp",
             "Engine/Source/Runtime/RHI/Source/Backends/OpenGL/",
             "Engine/Source/Runtime/RHI/Source/Backends/OpenGLES/",
             "Engine/Source/Runtime/RHI/Include/Renderer/OpenGL/",
             "Engine/Source/Runtime/RHI/Include/Renderer/OpenGLES/",
-            "Engine/Source/Runtime/RHI/Source/Texture.cpp",
-            "Engine/Source/Runtime/RHI/Source/ShaderLibrary.cpp"
+            "Engine/Source/Runtime/RHI/Source/ShaderLibrary.cpp",
+            "Engine/Source/Runtime/UI/Source/ImGui/ImGuiOpenGLBackend.cpp"
         },
         msg = "OpenGL/GLAD header/symbol leaked outside OpenGL/OpenGLES renderer backend. Must use TimeEngine Renderer2D/RenderCommand abstractions."
     },
@@ -57,13 +58,13 @@ local vendorRules = {
         allowedPaths = {
             "Engine/src/Renderer/OpenGLES/", "Engine/Include/Renderer/OpenGLES/",
             "Engine/src/Renderer/OpenGL/", "Engine/Include/Renderer/OpenGL/",
-            "Engine/src/Renderer/Texture.cpp", "Engine/src/Renderer/ShaderLibrary.cpp",
+            "Engine/src/Renderer/ShaderLibrary.cpp",
             "Engine/Source/Runtime/RHI/Source/Backends/OpenGLES/",
             "Engine/Source/Runtime/RHI/Source/Backends/OpenGL/",
             "Engine/Source/Runtime/RHI/Include/Renderer/OpenGLES/",
             "Engine/Source/Runtime/RHI/Include/Renderer/OpenGL/",
-            "Engine/Source/Runtime/RHI/Source/Texture.cpp",
-            "Engine/Source/Runtime/RHI/Source/ShaderLibrary.cpp"
+            "Engine/Source/Runtime/RHI/Source/ShaderLibrary.cpp",
+            "Engine/Source/Runtime/UI/Source/ImGui/ImGuiOpenGLESBackend.cpp"
         },
         msg = "OpenGL ES header/symbol leaked outside OpenGLES renderer backend. Must use TimeEngine Renderer abstractions."
     },
@@ -75,7 +76,8 @@ local vendorRules = {
         allowedPaths = {
             "Engine/src/Renderer/Vulkan/", "Engine/Include/Renderer/Vulkan/",
             "Engine/Source/Runtime/RHI/Source/Backends/Vulkan/",
-            "Engine/Source/Runtime/RHI/Include/Renderer/Vulkan/"
+            "Engine/Source/Runtime/RHI/Include/Renderer/Vulkan/",
+            "Engine/Source/Runtime/UI/Source/ImGui/ImGuiVulkanBackend.cpp"
         },
         msg = "Vulkan/Volk header/symbol leaked outside Vulkan renderer backend. Must use TimeEngine Renderer abstractions."
     },
@@ -86,12 +88,12 @@ local vendorRules = {
         symbolPatterns = { "%f[%a]ID3D11%w+", "%f[%a]IDXGI%w+", "%f[%a]D3D11_%w+" },
         allowedPaths = {
             "Engine/src/Renderer/DirectX11/", "Engine/Include/Renderer/DirectX11/",
-            "Engine/src/Renderer/Texture.cpp", "Engine/src/Window/WindowsWindow.cpp",
+            "Engine/src/Window/WindowsWindow.cpp",
             "Engine/src/Platform/Windows/",
             "Engine/Source/Runtime/RHI/Source/Backends/DirectX11/",
             "Engine/Source/Runtime/RHI/Include/Renderer/DirectX11/",
-            "Engine/Source/Runtime/RHI/Source/Texture.cpp",
-            "Engine/Source/Runtime/Window/Source/WindowsWindow.cpp"
+            "Engine/Source/Runtime/Window/Source/WindowsWindow.cpp",
+            "Engine/Source/Runtime/UI/Source/ImGui/ImGuiDX11Backend.cpp"
         },
         msg = "DirectX 11 header/symbol leaked outside DirectX11 renderer backend. Must use TimeEngine Renderer abstractions."
     },
@@ -103,7 +105,8 @@ local vendorRules = {
         allowedPaths = {
             "Engine/src/Renderer/Metal/", "Engine/Include/Renderer/Metal/",
             "Engine/Source/Runtime/RHI/Source/Backends/Metal/",
-            "Engine/Source/Runtime/RHI/Include/Renderer/Metal/"
+            "Engine/Source/Runtime/RHI/Include/Renderer/Metal/",
+            "Engine/Source/Runtime/UI/Source/ImGui/ImGuiMetalBackend"
         },
         msg = "Metal header/symbol leaked outside Metal renderer backend. Must use TimeEngine Renderer abstractions."
     },
@@ -111,10 +114,24 @@ local vendorRules = {
         name = "ImGui",
         id = "TE_VND08",
         headerPatterns = { "#%s*include%s*[<\"]imgui", "#%s*include%s*[<\"]backends/imgui", "#%s*include%s*[<\"]imconfig%.h" },
-        symbolPatterns = { "%f[%a]ImGui::", "%f[%a]ImVec2%f[%A]", "%f[%a]ImVec4%f[%A]", "%f[%a]ImDrawList%f[%A]", "%f[%a]ImFont%f[%A]", "%f[%a]ImGuiContext%f[%A]", "%f[%a]ImDrawData%f[%A]" },
+        symbolPatterns = {
+            "%f[%a]ImGui%w*",
+            "%f[%a]IM_[A-Z0-9_]+",
+            "%f[%a]ImVec[24]%f[%A]",
+            "%f[%a]ImDrawList%f[%A]",
+            "%f[%a]ImDrawData%f[%A]",
+            "%f[%a]ImDrawFlags%w*",
+            "%f[%a]ImFont%w*",
+            "%f[%a]ImColor%f[%A]",
+            "%f[%a]ImRect%f[%A]",
+            "%f[%a]ImTextureID%f[%A]",
+            "%f[%a]Im[US]%d+%f[%A]"
+        },
         allowedPaths = {
             "Engine/src/UI/ImGui", "Engine/src/UI/ImGuiBackend.cpp",
-            "Engine/Source/Runtime/UI/Source/ImGui", "Engine/Source/Runtime/UI/Source/UI/ImGui"
+            "Engine/Source/Runtime/UI/Source/ImGui", "Engine/Source/Runtime/UI/Source/UI/ImGui",
+            "Engine/Source/Runtime/UI/Source/UIAPI.cpp", "Engine/Source/Runtime/UI/Include/UIBackendType.hpp",
+            "Engine/Source/Runtime/UI/Include/UIAPI.hpp"
         },
         msg = "ImGui header/symbol leaked outside UI subsystem backend (Engine/Source/Runtime/UI/Source/ImGui/). TimeGUI and client code must NOT reference ImGui directly."
     },
@@ -125,7 +142,9 @@ local vendorRules = {
         symbolPatterns = { "%f[%a]forge::", "%f[%a]ForgeContext%f[%A]", "%f[%a]ForgeDrawList%f[%A]" },
         allowedPaths = {
             "Engine/src/UI/ForgeUI", "Engine/src/UI/ForgeUIBackend.cpp",
-            "Engine/Source/Runtime/UI/Source/ForgeUI", "Engine/Source/Runtime/UI/Source/UI/ForgeUI"
+            "Engine/Source/Runtime/UI/Source/ForgeUI", "Engine/Source/Runtime/UI/Source/UI/ForgeUI",
+            "Engine/Source/Runtime/UI/Source/UIAPI.cpp", "Engine/Source/Runtime/UI/Include/UIBackendType.hpp",
+            "Engine/Source/Runtime/UI/Include/UIAPI.hpp"
         },
         msg = "ForgeUI header/symbol leaked outside UI subsystem backend (Engine/Source/Runtime/UI/Source/ForgeUI/). TimeGUI and client code must NOT reference ForgeUI directly."
     },
@@ -244,6 +263,7 @@ function M.CheckFile(filepath)
         local code = trimmed:gsub("//.*", "")
 
         if #code > 0 and not code:find("ALLOW_VENDOR_CALL") and not code:find("NOLINT") then
+            local codeNoStrings = code:gsub('"(.-)"', '""')
             for _, rule in ipairs(vendorRules) do
                 local matched = false
                 local matchedPattern = ""
@@ -259,10 +279,10 @@ function M.CheckFile(filepath)
                     end
                 end
 
-                -- 2. Check symbol/type usages
+                -- 2. Check symbol/type usages (with string literals stripped)
                 if not matched and rule.symbolPatterns then
                     for _, pat in ipairs(rule.symbolPatterns) do
-                        if code:find(pat) then
+                        if codeNoStrings:find(pat) then
                             matched = true
                             matchedPattern = pat
                             break

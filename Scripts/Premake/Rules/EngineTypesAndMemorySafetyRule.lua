@@ -2,7 +2,7 @@
 -- EngineTypesAndMemorySafetyRule.lua: TimeEngine Types, Containers, Namespaces & Memory Safety Rule
 -- Enforces TimeEngine smart pointers (Ref/TERef, Scope/TEScope), containers (TEArray, TEMap, TESet),
 -- TEString, TEFileSystem, zero raw new/delete/malloc/free/raw-ptr allocations,
--- and prevents TE:: / TimeEngine:: namespace qualifiers.
+-- zero std:: / STL header leakage, and prevents TE:: / TimeEngine:: namespace qualifiers.
 -- =============================================================================
 
 local M = {}
@@ -20,6 +20,9 @@ local exemptStdString = {
     "TEFileSystem.cpp",
     "PreRequisites.h",
     "EngineTypes.hpp",
+    "TENumeric.hpp",
+    "TEPlumbing.hpp",
+    "TEEnum.hpp",
     "TEArray.hpp",
     "TEMap.hpp",
     "TESet.hpp",
@@ -27,6 +30,9 @@ local exemptStdString = {
     "TEOption.hpp",
     "TEResult.hpp",
     "TESpan.hpp",
+    "TEFunction.hpp",
+    "TEDelegate.hpp",
+    "TETime.hpp",
     "TEArenaAllocator.hpp",
     "TEPoolAllocator.hpp",
     "TEReflection.hpp"
@@ -39,6 +45,9 @@ local exemptContainers = {
     "TEFileSystem.hpp",
     "TEFileSystem.cpp",
     "EngineTypes.hpp",
+    "TENumeric.hpp",
+    "TEPlumbing.hpp",
+    "TEEnum.hpp",
     "TEArray.hpp",
     "TEMap.hpp",
     "TESet.hpp",
@@ -46,6 +55,9 @@ local exemptContainers = {
     "TEOption.hpp",
     "TEResult.hpp",
     "TESpan.hpp",
+    "TEFunction.hpp",
+    "TEDelegate.hpp",
+    "TETime.hpp",
     "TEArenaAllocator.hpp",
     "TEPoolAllocator.hpp",
     "TEReflection.hpp"
@@ -54,15 +66,28 @@ local exemptContainers = {
 local exemptNamespace = {
     "PreRequisites.h",
     "EngineTypes.hpp",
+    "TENumeric.hpp",
+    "TEPlumbing.hpp",
+    "TEEnum.hpp",
     "SmartPointers.hpp",
     "TEOption.hpp",
     "TEResult.hpp",
-    "TESpan.hpp"
+    "TESpan.hpp",
+    "TEFunction.hpp",
+    "TEDelegate.hpp",
+    "TETime.hpp",
+    "TEFileSystem.cpp",
+    "TimeGUI.hpp",
+    "TimeGUI.cpp",
+    "KeyCodes.hpp",
+    "MouseCodes.hpp"
 }
 
 local exemptSmartPointers = {
     "PreRequisites.h",
     "EngineTypes.hpp",
+    "TENumeric.hpp",
+    "TEPlumbing.hpp",
     "SmartPointers.hpp"
 }
 
@@ -73,6 +98,48 @@ local exemptRawMemory = {
     "TEMap.hpp",
     "TESet.hpp",
     "TEReflection.hpp"
+}
+
+local exemptStdHeaders = {
+    "PreRequisites.h",
+    "EngineTypes.hpp",
+    "TENumeric.hpp",
+    "TEPlumbing.hpp",
+    "TEEnum.hpp",
+    "SmartPointers.hpp",
+    "TEString.hpp",
+    "TEString.cpp",
+    "TEOption.hpp",
+    "TESpan.hpp",
+    "TEResult.hpp",
+    "TEArray.hpp",
+    "TEMap.hpp",
+    "TESet.hpp",
+    "TEThreading.hpp",
+    "TEFunction.hpp",
+    "TEDelegate.hpp",
+    "TETime.hpp",
+    "TEFileSystem.hpp",
+    "TEFileSystem.cpp",
+    "TEArenaAllocator.hpp",
+    "TEPoolAllocator.hpp",
+    "TEReflection.hpp",
+    "ThreadPool.hpp",
+    "TaskSystem.hpp",
+    "TaskSystem.inl",
+    "ProfilingLayer.hpp",
+    "ProfilingLayer.cpp",
+    "TestHarness.hpp",
+    "HeadlessTestRunner.cpp",
+    "UUID.cpp",
+    "ForgeUIAPI.cpp",
+    "ImGuiUIAPI.cpp"
+}
+
+local exemptIncludes = {
+    "PreRequisites.h",
+    "TaskSystem.hpp",
+    "ComponentRegistry.hpp"
 }
 
 local function isFileInList(filepath, list)
@@ -99,12 +166,19 @@ function M.CheckFile(filepath)
     local isNamespaceExempt = isFileInList(filepath, exemptNamespace)
     local isSmartPointerExempt = isFileInList(filepath, exemptSmartPointers)
     local isRawMemoryExempt = isFileInList(filepath, exemptRawMemory)
+    local isStdHeaderExempt = isFileInList(filepath, exemptStdHeaders)
+    local isIncludeExempt = isFileInList(filepath, exemptIncludes)
 
     local lineNum = 0
     local inBlockComment = false
+    local hasSeenCode = false
 
     for line in f:lines() do
         lineNum = lineNum + 1
+        if lineNum == 1 then
+            line = line:gsub("^\239\187\191", "")
+        end
+        line = line:gsub("\r", "")
         local trimmed = line:match("^%s*(.-)%s*$")
 
         -- Block comment tracking
@@ -127,12 +201,40 @@ function M.CheckFile(filepath)
         end
 
         -- Strip single line comments
-        local code = trimmed:gsub("//.*", "")
+        local code = trimmed:gsub("//.*", ""):match("^%s*(.-)%s*$")
 
         -- Strip string literals so words like "new" or "string" in text are not flagged
         local codeWithoutStrings = code:gsub('"[^"]*"', '""')
 
-        if #codeWithoutStrings > 0 then
+        if code and #code > 0 then
+            -- 0. Check for Banned STL Headers
+            if not isStdHeaderExempt and not code:find("ALLOW_STL_HEADER") then
+                if code:find("#%s*include%s*<vector>") or code:find("#%s*include%s*<string>") or
+                   code:find("#%s*include%s*<map>") or code:find("#%s*include%s*<set>") or
+                   code:find("#%s*include%s*<unordered_map>") or code:find("#%s*include%s*<unordered_set>") or
+                   code:find("#%s*include%s*<memory>") or code:find("#%s*include%s*<optional>") or
+                   code:find("#%s*include%s*<span>") or code:find("#%s*include%s*<utility>") or
+                   code:find("#%s*include%s*<iostream>") or code:find("#%s*include%s*<fstream>") or
+                   code:find("#%s*include%s*<sstream>") or code:find("#%s*include%s*<filesystem>") or
+                   code:find("#%s*include%s*<cstring>") or code:find("#%s*include%s*<cctype>") or
+                   code:find("#%s*include%s*<algorithm>") or code:find("#%s*include%s*<functional>") or
+                   code:find("#%s*include%s*<thread>") or code:find("#%s*include%s*<mutex>") or
+                   code:find("#%s*include%s*<atomic>") or code:find("#%s*include%s*<condition_variable>") or
+                   code:find("#%s*include%s*<chrono>") or code:find("#%s*include%s*<queue>") or
+                   code:find("#%s*include%s*<stack>") or code:find("#%s*include%s*<deque>") or
+                   code:find("#%s*include%s*<list>") or code:find("#%s*include%s*<tuple>") or
+                   code:find("#%s*include%s*<variant>") or code:find("#%s*include%s*<any>") or
+                   code:find("#%s*include%s*<cmath>") or code:find("#%s*include%s*<numeric>") then
+                    table.insert(violations, {
+                        file = filepath,
+                        line = lineNum,
+                        code = "TE_HDR01",
+                        message = "Direct STL header inclusion is prohibited. Rely on TimeEngine native types from 'PreRequisites.h' / 'EngineTypes.hpp'.",
+                        snippet = trimmed
+                    })
+                end
+            end
+
             -- 1. ZERO-EXEMPTION: Check for raw 'new' / 'new[]' / raw pointer new allocation
             if not isRawMemoryExempt then
                 if codeWithoutStrings:find("%f[%a]new%s+[%a_]") and not codeWithoutStrings:find("operator%s+new") and not codeWithoutStrings:find("new%s*%(") then
@@ -221,14 +323,14 @@ function M.CheckFile(filepath)
                 end
             end
 
-            -- 6. Check for invalid namespace qualifiers (::TE::, TE::, ::TimeEngine::, TimeEngine::)
+            -- 6. Universal Namespace Ban: Check for any 'namespace <name>' or 'using namespace'
             if not isNamespaceExempt and not code:find("ALLOW_NAMESPACE") then
                 if code:find("::TE::", 1, true) or code:find("::TimeEngine::", 1, true) then
                     table.insert(violations, {
                         file = filepath,
                         line = lineNum,
                         code = "TE_NS01",
-                        message = "Direct '::TE::' or '::TimeEngine::' prefix is prohibited. Engine classes live in global scope with 'using namespace TE' aliases.",
+                        message = "Direct '::TE::' or '::TimeEngine::' prefix is prohibited. Engine classes live in global scope.",
                         snippet = trimmed
                     })
                 elseif code:find("TimeEngine::", 1, true) or code:find("Timeengine::", 1, true) then
@@ -244,21 +346,42 @@ function M.CheckFile(filepath)
                         file = filepath,
                         line = lineNum,
                         code = "TE_NS03",
-                        message = "Prefix 'TE::' is prohibited for engine types. Types are accessible globally via standard aliases.",
+                        message = "Prefix 'TE::' is prohibited for engine types. Types are accessible globally.",
                         snippet = trimmed
                     })
-                elseif code:find("namespace%s+TE%f[%A]") and not code:find("using%s+namespace%s+TE") then
+                elseif code:find("%f[%a]namespace%s+[%a_]+") and not code:find("namespace%s+std") then
                     table.insert(violations, {
                         file = filepath,
                         line = lineNum,
                         code = "TE_NS04",
-                        message = "Enclosing code in 'namespace TE' is prohibited. Engine classes belong in the global namespace.",
+                        message = "Namespace declarations are prohibited. All engine types and systems must live in global scope.",
+                        snippet = trimmed
+                    })
+                elseif code:find("%f[%a]using%s+namespace%s+[%a_]+") then
+                    table.insert(violations, {
+                        file = filepath,
+                        line = lineNum,
+                        code = "TE_NS05",
+                        message = "'using namespace' declarations are prohibited. All engine types live in global scope.",
                         snippet = trimmed
                     })
                 end
             end
 
-            -- 7. Check for std::string / string / wstring / u8string / char32_t usage (Must use TEString)
+            -- 7. Check for std:: prefix outside language initializer_list / exemptions
+            if not isStdHeaderExempt and not code:find("ALLOW_STD_PREFIX") then
+                if code:find("std::") and not code:find("std::initializer_list") then
+                    table.insert(violations, {
+                        file = filepath,
+                        line = lineNum,
+                        code = "TE_STD01",
+                        message = "Direct 'std::' usage is prohibited. Use TimeEngine native types (TEMove, TEForward, TEPair, TEArray, TEString, TECast, TEFunction, etc.).",
+                        snippet = trimmed
+                    })
+                end
+            end
+
+            -- 8. Check for std::string / string / wstring / u8string / char32_t usage (Must use TEString)
             if not isStringExempt and not code:find("ALLOW_STD_STRING") then
                 if code:find("std::string", 1, true) or code:find("std::wstring", 1, true) or code:find("std::u8string", 1, true) or code:find("std::u16string", 1, true) or code:find("std::u32string", 1, true) or code:find("std::basic_string", 1, true) or code:find("#%s*include%s*<string>") then
                     if not code:find("std::string_view", 1, true) or code:find("std::string%s*[%(&<;,=]") then
@@ -289,7 +412,7 @@ function M.CheckFile(filepath)
                 end
             end
 
-            -- 8. Check for filesystem usage (Must use TEFileSystem / TEString path operations)
+            -- 9. Check for filesystem usage (Must use TEFileSystem / TEString path operations)
             if not isFilesystemExempt and not code:find("ALLOW_STD_FILESYSTEM") then
                 if code:find("filesystem::") or code:find("std::filesystem", 1, true) or code:find("std::experimental::filesystem", 1, true) or code:find("#%s*include%s*[<%\"]filesystem[>%\"]") then
                     table.insert(violations, {
@@ -302,7 +425,7 @@ function M.CheckFile(filepath)
                 end
             end
 
-            -- 9. Check for std::getline usage (Must use TEFileSystem::ForEachLine)
+            -- 10. Check for std::getline usage (Must use TEFileSystem::ForEachLine)
             if not isStringExempt and not code:find("ALLOW_STD_GETLINE") then
                 if code:find("getline%s*%(") then
                     table.insert(violations, {
@@ -315,7 +438,7 @@ function M.CheckFile(filepath)
                 end
             end
 
-            -- 10. Check for legacy std::filesystem methods on TEString (.stem(), .filename(), .parent_path(), etc.)
+            -- 11. Check for legacy std::filesystem methods on TEString (.stem(), .filename(), .parent_path(), etc.)
             if not isFilesystemExempt and not code:find("ALLOW_LEGACY_PATH") then
                 if code:find("%.stem%(%)") or code:find("%.filename%(%)") or code:find("%.parent_path%(%)") or code:find("%.has_parent_path%(%)") or code:find("%.extension%(%)") or code:find("%.replace_extension%(") then
                     table.insert(violations, {
@@ -326,6 +449,21 @@ function M.CheckFile(filepath)
                         snippet = trimmed
                     })
                 end
+            end
+
+            -- 12. Check for #include placement (Must be placed at the top of the file before code declarations)
+            if code:find("^#%s*include") then
+                if hasSeenCode and not isIncludeExempt then
+                    table.insert(violations, {
+                        file = filepath,
+                        line = lineNum,
+                        code = "TE_INC02",
+                        message = "#include directive must be placed at the top (head) of the file. Includes in the middle or bottom of code are prohibited.",
+                        snippet = trimmed
+                    })
+                end
+            elseif not code:find("^#") and not code:find("^using%s+") and not code:find("^typedef%s+") and not code:find("^extern%s+") and #code > 0 then
+                hasSeenCode = true
             end
         end
     end

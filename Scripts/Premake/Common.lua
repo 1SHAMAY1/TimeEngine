@@ -1,9 +1,13 @@
 -- ========== Common Toolset, Include Directories & Workspace Configuration ==========
 
-outputdir = "%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}"
+wksRoot = path.getabsolute(_MAIN_SCRIPT_DIR or _WORKING_DIR or "."):gsub("\\", "/")
+
+local actionName = _ACTION or "build"
+local customToolset = os.getenv("PlatformToolset") or ""
+local toolsetSuffix = (customToolset ~= "") and ("-" .. string.lower(customToolset)) or ("-" .. actionName)
+outputdir = "%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}" .. toolsetSuffix
 
 filter { "system:windows", "action:vs*" }
-    local customToolset = os.getenv("PlatformToolset")
     if customToolset and customToolset ~= "" then
         toolset(customToolset)
     end
@@ -20,11 +24,10 @@ filter { "system:windows", "action:vs*" }
 filter {}
 
 filter { "system:windows", "action:vs*", "configurations:Debug", "kind:not StaticLib" }
-    local customToolset = os.getenv("PlatformToolset")
     if customToolset == "ClangCL" then
         linkoptions { "/DEBUG:GHASH" }
     else
-        linkoptions { "/DEBUG:FASTLINK" }
+        linkoptions { "/DEBUG:FULL" }
     end
 filter {}
 
@@ -64,36 +67,39 @@ filter {}
 -- ========== Include Directories Map ==========
 
 IncludeDir = {}
-IncludeDir["Engine_Source"]       = "%{wks.location}/Engine/Source"
-IncludeDir["Engine_Runtime"]      = "%{wks.location}/Engine/Source/Runtime"
-IncludeDir["Engine_Framework"]    = "%{wks.location}/Engine/Source/Framework"
+IncludeDir["Engine_Source"]       = wksRoot .. "/Engine/Source"
+IncludeDir["Engine_Runtime"]      = wksRoot .. "/Engine/Source/Runtime"
+IncludeDir["Engine_Framework"]    = wksRoot .. "/Engine/Source/Framework"
 
-IncludeDir["Engine_Core"]         = "%{wks.location}/Engine/Source/Runtime/Core/Include"
-IncludeDir["Engine_Math"]         = "%{wks.location}/Engine/Source/Runtime/Math/Include"
-IncludeDir["Engine_RHI"]          = "%{wks.location}/Engine/Source/Runtime/RHI/Include"
-IncludeDir["Engine_Renderer2D"]   = "%{wks.location}/Engine/Source/Runtime/Renderer2D/Include"
-IncludeDir["Engine_Physics"]      = "%{wks.location}/Engine/Source/Runtime/Physics/Include"
-IncludeDir["Engine_Scripting"]    = "%{wks.location}/Engine/Source/Runtime/Scripting/Include"
-IncludeDir["Engine_Scene"]        = "%{wks.location}/Engine/Source/Runtime/Scene/Include"
-IncludeDir["Engine_Testing"]      = "%{wks.location}/Engine/Source/Runtime/Testing/Include"
-IncludeDir["Engine_UI"]           = "%{wks.location}/Engine/Source/Runtime/UI/Include"
-IncludeDir["Engine_Window"]       = "%{wks.location}/Engine/Source/Runtime/Window/Include"
+IncludeDir["Engine_Core"]         = wksRoot .. "/Engine/Source/Runtime/Core/Include"
+IncludeDir["Engine_Math"]         = wksRoot .. "/Engine/Source/Runtime/Math/Include"
+IncludeDir["Engine_RHI"]          = wksRoot .. "/Engine/Source/Runtime/RHI/Include"
+IncludeDir["Engine_Renderer2D"]   = wksRoot .. "/Engine/Source/Runtime/Renderer2D/Include"
+IncludeDir["Engine_Physics"]      = wksRoot .. "/Engine/Source/Runtime/Physics/Include"
+IncludeDir["Engine_Scripting"]    = wksRoot .. "/Engine/Source/Runtime/Scripting/Include"
+IncludeDir["Engine_Scene"]        = wksRoot .. "/Engine/Source/Runtime/Scene/Include"
+IncludeDir["Engine_Testing"]      = wksRoot .. "/Engine/Source/Runtime/Testing/Include"
+IncludeDir["Engine_UI"]           = wksRoot .. "/Engine/Source/Runtime/UI/Include"
+IncludeDir["Engine_Window"]       = wksRoot .. "/Engine/Source/Runtime/Window/Include"
+IncludeDir["Engine_Network"]      = wksRoot .. "/Engine/Source/Runtime/Network/Include"
 
-IncludeDir["Engine_Asset"]        = "%{wks.location}/Engine/Source/Framework/Asset/Include"
-IncludeDir["Engine_Input"]        = "%{wks.location}/Engine/Source/Framework/Input/Include"
-IncludeDir["Engine_Gameplay"]     = "%{wks.location}/Engine/Source/Framework/Gameplay/Include"
-IncludeDir["Engine_App"]          = "%{wks.location}/Engine/Source/Framework/Application/Include"
+IncludeDir["Engine_Asset"]        = wksRoot .. "/Engine/Source/Framework/Asset/Include"
+IncludeDir["Engine_Input"]        = wksRoot .. "/Engine/Source/Framework/Input/Include"
+IncludeDir["Engine_Gameplay"]     = wksRoot .. "/Engine/Source/Framework/Gameplay/Include"
+IncludeDir["Engine_App"]          = wksRoot .. "/Engine/Source/Framework/Application/Include"
+IncludeDir["Engine_VCS"]          = wksRoot .. "/Engine/Source/Framework/VCS/Include"
 
 
-IncludeDir["ThirdParty_Logger"]   = "%{wks.location}/ThirdParty/Customizable_Logger/Include"
-IncludeDir["ThirdParty_GLFW"]     = "%{wks.location}/ThirdParty/GLFW/glfw/include"
-IncludeDir["ThirdParty_GLAD"]     = "%{wks.location}/ThirdParty/GLAD/include"
-IncludeDir["ThirdParty_ImGui"]    = "%{wks.location}/ThirdParty/IMGUI/ImGui"
-IncludeDir["ThirdParty_GLM"]      = "%{wks.location}/ThirdParty/GLM"
-IncludeDir["ThirdParty_stb"]      = "%{wks.location}/ThirdParty/stb_image"
-IncludeDir["ThirdParty_Velox"]    = "%{wks.location}/ThirdParty/Velox/include"
-IncludeDir["ThirdParty_Vulkan"]   = "%{wks.location}/ThirdParty/Vulkan/include"
-IncludeDir["ThirdParty_volk"]     = "%{wks.location}/ThirdParty/volk"
-IncludeDir["ThirdParty_OpenGLES"] = "%{wks.location}/ThirdParty/OpenGL-Registry/api"
-IncludeDir["ThirdParty_miniaudio"]= "%{wks.location}/ThirdParty/miniaudio"
-IncludeDir["ThirdParty_ForgeUI"]  = "%{wks.location}/ThirdParty/ForgeUI/include"
+IncludeDir["ThirdParty_Logger"]   = wksRoot .. "/ThirdParty/Customizable_Logger/Include"
+IncludeDir["ThirdParty_GLFW"]     = wksRoot .. "/ThirdParty/GLFW/glfw/include"
+IncludeDir["ThirdParty_GLAD"]     = wksRoot .. "/ThirdParty/GLAD/include"
+IncludeDir["ThirdParty_ImGui"]    = wksRoot .. "/ThirdParty/IMGUI/ImGui"
+IncludeDir["ThirdParty_GLM"]      = wksRoot .. "/ThirdParty/GLM"
+IncludeDir["ThirdParty_stb"]      = wksRoot .. "/ThirdParty/stb_image"
+IncludeDir["ThirdParty_Velox"]    = wksRoot .. "/ThirdParty/Velox/include"
+IncludeDir["ThirdParty_Vulkan"]   = wksRoot .. "/ThirdParty/Vulkan/include"
+IncludeDir["ThirdParty_volk"]     = wksRoot .. "/ThirdParty/volk"
+IncludeDir["ThirdParty_OpenGLES"] = wksRoot .. "/ThirdParty/OpenGL-Registry/api"
+IncludeDir["ThirdParty_miniaudio"]= wksRoot .. "/ThirdParty/miniaudio"
+IncludeDir["ThirdParty_ForgeUI"]  = wksRoot .. "/ThirdParty/ForgeUI/include"
+IncludeDir["ThirdParty_md4c"]     = wksRoot .. "/ThirdParty/md4c/src"

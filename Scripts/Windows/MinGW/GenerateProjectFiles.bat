@@ -137,9 +137,27 @@ if %errorlevel% neq 0 (
 )
 cd "%ROOT_DIR%"
 
+:: Allow specifying graphics API via command-line argument or environment variable
+set "GRAPHICS_API=all"
+for %%a in (%*) do (
+    if /i "%%a"=="dx11" set "GRAPHICS_API=dx11"
+    if /i "%%a"=="opengl" set "GRAPHICS_API=opengl"
+    if /i "%%a"=="vulkan" set "GRAPHICS_API=vulkan"
+    if /i "%%a"=="opengles" set "GRAPHICS_API=opengles"
+    if /i "%%a"=="metal" set "GRAPHICS_API=metal"
+    if /i "%%a"=="all" set "GRAPHICS_API=all"
+    if /i "%%a"=="--graphics-api=dx11" set "GRAPHICS_API=dx11"
+    if /i "%%a"=="--graphics-api=opengl" set "GRAPHICS_API=opengl"
+    if /i "%%a"=="--graphics-api=vulkan" set "GRAPHICS_API=vulkan"
+    if /i "%%a"=="--graphics-api=opengles" set "GRAPHICS_API=opengles"
+    if /i "%%a"=="--graphics-api=metal" set "GRAPHICS_API=metal"
+    if /i "%%a"=="--graphics-api=all" set "GRAPHICS_API=all"
+)
+echo [INFO] Target Graphics API: %GRAPHICS_API%
+
 :: ========== Premake ==========
-echo [=== Generating Makefiles with Premake... ===]
-ThirdParty\Premake\Windows\premake5.exe gmake2
+echo [=== Generating Makefiles with Premake (Graphics API: %GRAPHICS_API%)... ===]
+ThirdParty\Premake\Windows\premake5.exe --graphics-api=%GRAPHICS_API% gmake2
 if %errorlevel% neq 0 (
     echo [ERROR] Premake generation failed.
     pause

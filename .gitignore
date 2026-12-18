@@ -66,6 +66,12 @@ imgui.ini
 temp_viewport_capture.png
 *.bak
 
+# Saved directories (Crash dumps, auto-saves, recovery data)
+Saved/
+**/Saved/
+Saved
+**/Saved
+
 # Engine Runtime Logs
 **/*_TimeEngineLog.json
 Client_TimeEngineLog.json

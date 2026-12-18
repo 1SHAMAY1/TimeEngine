@@ -11,9 +11,9 @@ set "SCRIPT_DIR=%ROOT_DIR%\Scripts\Windows\MSVC"
 :: ========== Clean (inlined instead of calling CleanProjectFiles.bat) ==========
 echo [INFO] Cleaning previous build artifacts, CMake, and Visual Studio files...
 
-:: === Root build folders ===
-rd /s /q "%ROOT_DIR%\Artifacts\Bin" >nul 2>&1
-rd /s /q "%ROOT_DIR%\Artifacts\Bin-Intermediate" >nul 2>&1
+:: === Root build & intermediate folders ===
+rd /s /q "%ROOT_DIR%\Artifacts" >nul 2>&1
+rd /s /q "%ROOT_DIR%\.vs" >nul 2>&1
 
 :: === Logger CMake cleanup ===
 rd /s /q "%ROOT_DIR%\ThirdParty\Customizable_Logger\build" >nul 2>&1
@@ -32,14 +32,11 @@ rd /s /q "%ROOT_DIR%\ThirdParty\GLFW\CMakeFiles" >nul 2>&1
 del /f /q "%ROOT_DIR%\ThirdParty\GLFW\Makefile" >nul 2>&1
 del /f /q "%ROOT_DIR%\ThirdParty\GLFW\cmake_install.cmake" >nul 2>&1
 
-:: === Visual Studio generated files (from entire tree) ===
+:: === Legacy Visual Studio generated files (from entire tree if any) ===
 for /r "%ROOT_DIR%" %%f in (*.sln) do del /f /q "%%f" >nul 2>&1
 for /r "%ROOT_DIR%" %%f in (*.vcxproj) do del /f /q "%%f" >nul 2>&1
 for /r "%ROOT_DIR%" %%f in (*.vcxproj.filters) do del /f /q "%%f" >nul 2>&1
 for /r "%ROOT_DIR%" %%f in (*.vcxproj.user) do del /f /q "%%f" >nul 2>&1
-
-:: === .vs hidden folder ===
-rd /s /q "%ROOT_DIR%\.vs" >nul 2>&1
 
 echo [SUCCESS] Cleanup complete.
 
@@ -93,9 +90,30 @@ if not "%VS_INSTALL_DIR%"=="" (
     )
 )
 
-:: Allow specifying any PlatformToolset via command-line argument or environment variable
+:: Allow specifying graphics API or PlatformToolset via command-line argument or environment variable
+set "GRAPHICS_API=all"
+for %%a in (%*) do (
+    if /i "%%a"=="dx11" set "GRAPHICS_API=dx11"
+    if /i "%%a"=="opengl" set "GRAPHICS_API=opengl"
+    if /i "%%a"=="vulkan" set "GRAPHICS_API=vulkan"
+    if /i "%%a"=="opengles" set "GRAPHICS_API=opengles"
+    if /i "%%a"=="metal" set "GRAPHICS_API=metal"
+    if /i "%%a"=="all" set "GRAPHICS_API=all"
+    if /i "%%a"=="--graphics-api=dx11" set "GRAPHICS_API=dx11"
+    if /i "%%a"=="--graphics-api=opengl" set "GRAPHICS_API=opengl"
+    if /i "%%a"=="--graphics-api=vulkan" set "GRAPHICS_API=vulkan"
+    if /i "%%a"=="--graphics-api=opengles" set "GRAPHICS_API=opengles"
+    if /i "%%a"=="--graphics-api=metal" set "GRAPHICS_API=metal"
+    if /i "%%a"=="--graphics-api=all" set "GRAPHICS_API=all"
+)
+
 if not "%~1"=="" (
-    set "PlatformToolset=%~1"
+    set "_arg1=%~1"
+    if not "!_arg1:~0,1!"=="-" if not "!_arg1:~0,1!"=="/" if "!_arg1:=!"=="!_arg1!" (
+        if /i not "%~1"=="dx11" if /i not "%~1"=="opengl" if /i not "%~1"=="vulkan" if /i not "%~1"=="opengles" if /i not "%~1"=="metal" if /i not "%~1"=="all" (
+            set "PlatformToolset=%~1"
+        )
+    )
 )
 
 :: Auto-detect platform toolset dynamically from VCToolsVersion or MSBuild directory
@@ -116,6 +134,7 @@ if "%PlatformToolset%"=="" if not "%VS_INSTALL_DIR%"=="" (
     )
 )
 if not "%PlatformToolset%"=="" echo [INFO] Detected PlatformToolset: %PlatformToolset%
+echo [INFO] Target Graphics API: %GRAPHICS_API%
 
 :: ========== Logger ==========
 echo [=== CMake configure/build: Logger ===]
@@ -170,8 +189,8 @@ if %errorlevel% neq 0 (
 cd "%ROOT_DIR%"
 
 :: ========== Premake ==========
-echo [=== Generating Visual Studio solution with Premake... ===]
-ThirdParty\Premake\Windows\premake5.exe vs2022
+echo [=== Generating Visual Studio solution with Premake (Graphics API: %GRAPHICS_API%)... ===]
+ThirdParty\Premake\Windows\premake5.exe --graphics-api=%GRAPHICS_API% vs2022
 if %errorlevel% neq 0 (
     echo [ERROR] Premake generation failed.
     pause

@@ -56,7 +56,6 @@ IDI_ICON1 ICON "../Resources/Branding/TimeEngineIcon.ico"
 end
 
 project "TimeEditor"
-    location "."
     kind "ConsoleApp"
     language "C++"
     cppdialect "C++20"
@@ -77,16 +76,16 @@ project "TimeEditor"
             'mkdir -p "%{cfg.targetdir}/TimeEditor.app/Contents/MacOS"',
             'mkdir -p "%{cfg.targetdir}/TimeEditor.app/Contents/Resources"',
             'cp -f "%{cfg.targetdir}/TimeEditor" "%{cfg.targetdir}/TimeEditor.app/Contents/MacOS/TimeEditor"',
-            'cp -f "%{wks.location}/TimeEditor/Info.plist" "%{cfg.targetdir}/TimeEditor.app/Contents/Info.plist" 2>/dev/null || true',
-            'cp -f "%{wks.location}/Resources/Branding/TimeEngineIcon.png" "%{cfg.targetdir}/TimeEditor.app/Contents/Resources/" 2>/dev/null || true',
-            'cp -f "%{wks.location}/Artifacts/Bin/' .. outputdir .. '/Engine/libEngine.dylib" "%{cfg.targetdir}/TimeEditor.app/Contents/MacOS/" 2>/dev/null || true',
-            'cp -f "%{wks.location}/Artifacts/Bin/' .. outputdir .. '/Velox/libVelox.dylib" "%{cfg.targetdir}/TimeEditor.app/Contents/MacOS/" 2>/dev/null || true',
+            'cp -f "' .. wksRoot .. '/TimeEditor/Info.plist" "%{cfg.targetdir}/TimeEditor.app/Contents/Info.plist" 2>/dev/null || true',
+            'cp -f "' .. wksRoot .. '/Resources/Branding/TimeEngineIcon.png" "%{cfg.targetdir}/TimeEditor.app/Contents/Resources/" 2>/dev/null || true',
+            'cp -f "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/Engine/libEngine.dylib" "%{cfg.targetdir}/TimeEditor.app/Contents/MacOS/" 2>/dev/null || true',
+            'cp -f "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/Velox/libVelox.dylib" "%{cfg.targetdir}/TimeEditor.app/Contents/MacOS/" 2>/dev/null || true',
             'codesign --force --deep --sign - "%{cfg.targetdir}/TimeEditor.app" 2>/dev/null || true'
         }
     filter {}
 
-    targetdir ("%{wks.location}/Artifacts/Bin/" .. outputdir .. "/%{prj.name}")
-    objdir ("%{wks.location}/Artifacts/Bin-Intermediate/" .. outputdir .. "/%{prj.name}")
+    targetdir (wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/%{prj.name}")
+    objdir (wksRoot .. "/Artifacts/Intermediate/" .. outputdir .. "/%{prj.name}")
 
     local rootDir = _MAIN_SCRIPT_DIR or _WORKING_DIR or "."
     local editorDeps = { "Engine", "Logger", "Velox" }
@@ -102,12 +101,17 @@ project "TimeEditor"
         "Source/**.cpp",
 
         -- ThirdParty ImGui core & backends
-        "%{wks.location}/ThirdParty/IMGUI/ImGui/*.cpp",
-        "%{wks.location}/ThirdParty/IMGUI/ImGui/*.h",
-        "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_glfw.cpp",
-        "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_glfw.h",
-        "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.cpp",
-        "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.h"
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/*.cpp",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/*.h",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_glfw.cpp",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_glfw.h",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.cpp",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.h"
+    }
+
+    removefiles {
+        "Source/CLI/**",
+        "Source/Tools/**"
     }
 
     filter { "system:windows", "action:vs*" }
@@ -154,19 +158,19 @@ project "TimeEditor"
 
     filter "action:vs*"
         libdirs {
-            "%{wks.location}/ThirdParty/Customizable_Logger/build/lib",
-            "%{wks.location}/ThirdParty/Customizable_Logger/build/lib/%{cfg.buildcfg}",
-            "%{wks.location}/ThirdParty/GLFW/build/src",
-            "%{wks.location}/ThirdParty/GLFW/build/src/%{cfg.buildcfg}",
-            "%{wks.location}/Artifacts/Bin/" .. outputdir .. "/Engine",
-            "%{wks.location}/Artifacts/Bin/" .. outputdir .. "/Velox"
+            wksRoot .. "/ThirdParty/Customizable_Logger/build/lib",
+            wksRoot .. "/ThirdParty/Customizable_Logger/build/lib/%{cfg.buildcfg}",
+            wksRoot .. "/ThirdParty/GLFW/build/src",
+            wksRoot .. "/ThirdParty/GLFW/build/src/%{cfg.buildcfg}",
+            wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/Engine",
+            wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/Velox"
         }
     filter "action:gmake* or action:xcode*"
         libdirs {
-            "%{wks.location}/ThirdParty/Customizable_Logger/build/lib",
-            "%{wks.location}/ThirdParty/GLFW/build/src",
-            "%{wks.location}/Artifacts/Bin/" .. outputdir .. "/Engine",
-            "%{wks.location}/Artifacts/Bin/" .. outputdir .. "/Velox"
+            wksRoot .. "/ThirdParty/Customizable_Logger/build/lib",
+            wksRoot .. "/ThirdParty/GLFW/build/src",
+            wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/Engine",
+            wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/Velox"
         }
     filter {}
 
@@ -230,3 +234,207 @@ project "TimeEditor"
     filter "configurations:Dist"
         defines { "TE_DIST", "TE_PACKAGED", "TE_MINIMIZED" }
         optimize "On"
+
+group "Tools"
+project "TimeEngineCLI"
+    kind "ConsoleApp"
+    language "C++"
+    cppdialect "C++20"
+    staticruntime "off"
+    targetname "TimeEngineCLI"
+
+    targetdir (wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/TimeEditor")
+    objdir (wksRoot .. "/Artifacts/Intermediate/" .. outputdir .. "/TimeEngineCLI")
+
+    defines {
+        "TE_HEADLESS",
+        "TE_CLI_TOOL"
+    }
+
+    files {
+        "Source/CLI/**.h",
+        "Source/CLI/**.hpp",
+        "Source/CLI/**.cpp"
+    }
+
+    includedirs {
+        "Source",
+        "%{IncludeDir.Engine_Source}",
+        "%{IncludeDir.Engine_Runtime}",
+        "%{IncludeDir.Engine_Framework}",
+        "%{IncludeDir.Engine_Core}",
+        "%{IncludeDir.Engine_Math}",
+        "%{IncludeDir.Engine_RHI}",
+        "%{IncludeDir.Engine_Renderer2D}",
+        "%{IncludeDir.Engine_Physics}",
+        "%{IncludeDir.Engine_Scripting}",
+        "%{IncludeDir.Engine_Scene}",
+        "%{IncludeDir.Engine_Testing}",
+        "%{IncludeDir.Engine_UI}",
+        "%{IncludeDir.Engine_Window}",
+        "%{IncludeDir.Engine_Network}",
+        "%{IncludeDir.Engine_Asset}",
+        "%{IncludeDir.Engine_Input}",
+        "%{IncludeDir.Engine_Gameplay}",
+        "%{IncludeDir.Engine_App}",
+        "%{IncludeDir.Engine_VCS}",
+        "%{IncludeDir.ThirdParty_Logger}",
+        "%{IncludeDir.ThirdParty_ImGui}",
+        "%{IncludeDir.ThirdParty_ForgeUI}",
+        "%{IncludeDir.ThirdParty_GLM}",
+        "%{IncludeDir.ThirdParty_GLFW}",
+        "%{IncludeDir.ThirdParty_Velox}"
+    }
+
+    links {
+        "Engine",
+        "Customizable_Logger"
+    }
+
+    dependson { "Engine", "Logger" }
+
+    filter "action:vs*"
+        libdirs {
+            wksRoot .. "/ThirdParty/Customizable_Logger/build/lib",
+            wksRoot .. "/ThirdParty/Customizable_Logger/build/lib/%{cfg.buildcfg}",
+            wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/Engine"
+        }
+        buildoptions { "/utf-8" }
+    filter "action:gmake* or action:xcode*"
+        libdirs {
+            wksRoot .. "/ThirdParty/Customizable_Logger/build/lib",
+            wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/Engine"
+        }
+    filter {}
+
+    filter "system:windows"
+        systemversion "latest"
+        defines { "TE_PLATFORM_WINDOWS" }
+        links { "gdi32", "comdlg32", "ole32", "uuid", "dwmapi" }
+
+    filter "system:linux"
+        defines { "TE_PLATFORM_LINUX" }
+        links { "pthread", "dl" }
+
+    filter "system:macosx"
+        defines { "TE_PLATFORM_MACOS" }
+        links {
+            "Cocoa.framework",
+            "IOKit.framework",
+            "CoreFoundation.framework",
+            "CoreVideo.framework",
+            "QuartzCore.framework"
+        }
+    filter {}
+
+    filter "configurations:Debug"
+        defines { "TE_DEBUG" }
+        symbols "On"
+
+    filter "configurations:Release"
+        defines { "TE_RELEASE" }
+        optimize "On"
+
+    filter "configurations:Dist"
+        defines { "TE_DIST", "TE_PACKAGED", "TE_MINIMIZED" }
+        optimize "On"
+
+project "AssetEditorHost"
+    kind "ConsoleApp"
+    language "C++"
+    cppdialect "C++20"
+    staticruntime "off"
+    targetname "AssetEditorHost"
+
+    targetdir (wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/TimeEditor")
+    objdir (wksRoot .. "/Artifacts/Intermediate/" .. outputdir .. "/AssetEditorHost")
+
+    files {
+        "Source/Tools/AssetEditorHost/**.h",
+        "Source/Tools/AssetEditorHost/**.hpp",
+        "Source/Tools/AssetEditorHost/**.cpp"
+    }
+
+    includedirs {
+        "Source",
+        "%{IncludeDir.Engine_Source}",
+        "%{IncludeDir.Engine_Runtime}",
+        "%{IncludeDir.Engine_Framework}",
+        "%{IncludeDir.Engine_Core}",
+        "%{IncludeDir.Engine_Math}",
+        "%{IncludeDir.Engine_RHI}",
+        "%{IncludeDir.Engine_Renderer2D}",
+        "%{IncludeDir.Engine_Physics}",
+        "%{IncludeDir.Engine_Scripting}",
+        "%{IncludeDir.Engine_Scene}",
+        "%{IncludeDir.Engine_Testing}",
+        "%{IncludeDir.Engine_UI}",
+        "%{IncludeDir.Engine_Window}",
+        "%{IncludeDir.Engine_Network}",
+        "%{IncludeDir.Engine_Asset}",
+        "%{IncludeDir.Engine_Input}",
+        "%{IncludeDir.Engine_Gameplay}",
+        "%{IncludeDir.Engine_App}",
+        "%{IncludeDir.Engine_VCS}",
+        "%{IncludeDir.ThirdParty_Logger}",
+        "%{IncludeDir.ThirdParty_ImGui}",
+        "%{IncludeDir.ThirdParty_ForgeUI}",
+        "%{IncludeDir.ThirdParty_GLM}",
+        "%{IncludeDir.ThirdParty_GLFW}",
+        "%{IncludeDir.ThirdParty_Velox}"
+    }
+
+    links {
+        "Engine",
+        "Customizable_Logger"
+    }
+
+    dependson { "Engine", "Logger" }
+
+    filter "action:vs*"
+        libdirs {
+            wksRoot .. "/ThirdParty/Customizable_Logger/build/lib",
+            wksRoot .. "/ThirdParty/Customizable_Logger/build/lib/%{cfg.buildcfg}",
+            wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/Engine"
+        }
+        buildoptions { "/utf-8" }
+    filter "action:gmake* or action:xcode*"
+        libdirs {
+            wksRoot .. "/ThirdParty/Customizable_Logger/build/lib",
+            wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/Engine"
+        }
+    filter {}
+
+    filter "system:windows"
+        systemversion "latest"
+        defines { "TE_PLATFORM_WINDOWS" }
+        links { "gdi32", "comdlg32", "ole32", "uuid", "dwmapi" }
+
+    filter "system:linux"
+        defines { "TE_PLATFORM_LINUX" }
+        links { "pthread", "dl" }
+
+    filter "system:macosx"
+        defines { "TE_PLATFORM_MACOS" }
+        links {
+            "Cocoa.framework",
+            "IOKit.framework",
+            "CoreFoundation.framework",
+            "CoreVideo.framework",
+            "QuartzCore.framework"
+        }
+    filter {}
+
+    filter "configurations:Debug"
+        defines { "TE_DEBUG" }
+        symbols "On"
+
+    filter "configurations:Release"
+        defines { "TE_RELEASE" }
+        optimize "On"
+
+    filter "configurations:Dist"
+        defines { "TE_DIST", "TE_PACKAGED", "TE_MINIMIZED" }
+        optimize "On"
+
+group ""

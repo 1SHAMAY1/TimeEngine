@@ -63,7 +63,19 @@ if [ $? -ne 0 ]; then
 fi
 
 # Premake
-echo "[≡ Generating Makefiles with Premake...]"
+GRAPHICS_API="all"
+for arg in "$@"; do
+    case "$arg" in
+        dx11|opengl|vulkan|opengles|metal|all)
+            GRAPHICS_API="$arg"
+            ;;
+        --graphics-api=*)
+            GRAPHICS_API="${arg#*=}"
+            ;;
+    esac
+done
+
+echo "[≡ Generating Makefiles with Premake (Graphics API: $GRAPHICS_API)...]"
 cd "$ROOT_DIR"
 
 PREMAKE_BIN=""
@@ -86,7 +98,7 @@ else
 fi
 
 if [ -n "$PREMAKE_BIN" ]; then
-    "$PREMAKE_BIN" gmake2 --file=Premake5.lua
+    "$PREMAKE_BIN" --graphics-api="$GRAPHICS_API" gmake2 --file=Premake5.lua
 else
     echo "[!] premake5 not found in ThirdParty/Premake/Linux/ or system PATH."
     echo "    Please install premake5 on your system or place it in ThirdParty/Premake/Linux/premake5."

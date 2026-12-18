@@ -9,13 +9,25 @@ REM ============================================================================
 set "SCRIPT_DIR=%~dp0"
 set "ROOT_DIR=%SCRIPT_DIR%..\..\"
 set "EXE_DEBUG=%ROOT_DIR%Artifacts\Bin\Debug-windows-x86_64\TimeEditor\TimeEditor.exe"
+set "EXE_DEBUG_VS=%ROOT_DIR%Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe"
+set "EXE_DEBUG_V145=%ROOT_DIR%Artifacts\Bin\Debug-windows-x86_64-v145\TimeEditor\TimeEditor.exe"
 set "EXE_RELEASE=%ROOT_DIR%Artifacts\Bin\Release-windows-x86_64\TimeEditor\TimeEditor.exe"
+set "EXE_RELEASE_VS=%ROOT_DIR%Artifacts\Bin\Release-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe"
+set "EXE_RELEASE_V145=%ROOT_DIR%Artifacts\Bin\Release-windows-x86_64-v145\TimeEditor\TimeEditor.exe"
 
 set "TARGET_EXE="
 if exist "%EXE_DEBUG%" (
     set "TARGET_EXE=%EXE_DEBUG%"
+) else if exist "%EXE_DEBUG_VS%" (
+    set "TARGET_EXE=%EXE_DEBUG_VS%"
+) else if exist "%EXE_DEBUG_V145%" (
+    set "TARGET_EXE=%EXE_DEBUG_V145%"
 ) else if exist "%EXE_RELEASE%" (
     set "TARGET_EXE=%EXE_RELEASE%"
+) else if exist "%EXE_RELEASE_VS%" (
+    set "TARGET_EXE=%EXE_RELEASE_VS%"
+) else if exist "%EXE_RELEASE_V145%" (
+    set "TARGET_EXE=%EXE_RELEASE_V145%"
 )
 
 if "%TARGET_EXE%"=="" (

@@ -1,14 +1,14 @@
 -- ========== Engine Project ==========
 
+group "Engine"
 project "Engine"
-    location "."
     kind "SharedLib"
     language "C++"
     cppdialect "C++20"
     staticruntime "off"
 
-    targetdir ("%{wks.location}/Artifacts/Bin/" .. outputdir .. "/%{prj.name}")
-    objdir ("%{wks.location}/Artifacts/Bin-Intermediate/" .. outputdir .. "/%{prj.name}")
+    targetdir (wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/%{prj.name}")
+    objdir (wksRoot .. "/Artifacts/Intermediate/" .. outputdir .. "/%{prj.name}")
 
     filter "action:vs*"
         pchheader "PreRequisites.h"
@@ -28,8 +28,8 @@ project "Engine"
         buildoptions { "-fobjc-arc" }
         files {
             "Source/**.mm",
-            "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_metal.mm",
-            "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_metal.h"
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_metal.mm",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_metal.h"
         }
     filter {}
 
@@ -45,16 +45,22 @@ project "Engine"
         "Source/Framework/**.cpp",
 
         -- ThirdParty Glue
-        "%{wks.location}/ThirdParty/GLAD/src/glad.c",
-        "%{wks.location}/ThirdParty/IMGUI/ImGui/*.cpp",
-        "%{wks.location}/ThirdParty/IMGUI/ImGui/*.h",
-        "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_glfw.cpp",
-        "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_glfw.h",
-        "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.cpp",
-        "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.h",
-        "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.cpp",
-        "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.h",
-        "%{wks.location}/ThirdParty/volk/volk.c"
+        wksRoot .. "/ThirdParty/GLAD/src/glad.c",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/*.cpp",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/*.h",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_glfw.cpp",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_glfw.h",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.cpp",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.h",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.cpp",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.h",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.cpp",
+        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.h",
+        wksRoot .. "/ThirdParty/volk/volk.c",
+        wksRoot .. "/ThirdParty/md4c/src/md4c.c",
+        wksRoot .. "/ThirdParty/md4c/src/md4c.h",
+        wksRoot .. "/ThirdParty/md4c/src/entity.c",
+        wksRoot .. "/ThirdParty/md4c/src/entity.h"
     }
 
     filter "files:**.c"
@@ -65,20 +71,19 @@ project "Engine"
         flags { "NoPCH" }
     filter "files:**/ThirdParty/**"
         flags { "NoPCH" }
-    filter "files:%{wks.location}/ThirdParty/**"
-        flags { "NoPCH" }
     filter {}
 
     -- Platform-specific exclusions
     filter "system:not windows"
         removefiles {
             "Source/Runtime/RHI/Source/Backends/DirectX11/**",
+            "Source/Runtime/UI/Source/ImGui/ImGuiDX11Backend.*",
             "Source/Runtime/Core/Source/Platform/Windows/**",
             "Source/Runtime/Window/Source/WindowsWindow.cpp",
-            "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.cpp",
-            "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.h",
-            "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_win32.cpp",
-            "%{wks.location}/ThirdParty/IMGUI/ImGui/backends/imgui_impl_win32.h"
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.cpp",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.h",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_win32.cpp",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_win32.h"
         }
     filter {}
 
@@ -93,6 +98,7 @@ project "Engine"
         removefiles {
             "Source/Runtime/Core/Source/Platform/Mac/**",
             "Source/Runtime/RHI/Source/Backends/Metal/**",
+            "Source/Runtime/UI/Source/ImGui/ImGuiMetalBackend.*",
             "Source/**.mm",
             "Source/Runtime/Window/Source/MacWindow.cpp"
         }
@@ -102,10 +108,119 @@ project "Engine"
         removefiles {
             "Source/Runtime/RHI/Source/Backends/OpenGLES/**",
             "Source/Runtime/RHI/Source/Backends/Vulkan/**",
+            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLESBackend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiVulkanBackend.*",
             "Source/Runtime/UI/Source/ForgeUI/**",
-            "%{wks.location}/ThirdParty/volk/**"
+            wksRoot .. "/ThirdParty/volk/**"
         }
     filter {}
+
+    -- Targeted Graphics API Custom Filtering (--graphics-api=dx11/opengl/vulkan/opengles/metal/all)
+    local targetAPI = _OPTIONS["graphics-api"] or "all"
+    if targetAPI == "dx11" then
+        defines { "TE_TARGET_API_DX11" }
+        removefiles {
+            "Source/Runtime/RHI/Source/Backends/OpenGL/**",
+            "Source/Runtime/RHI/Source/Backends/OpenGLES/**",
+            "Source/Runtime/RHI/Source/Backends/Vulkan/**",
+            "Source/Runtime/RHI/Source/Backends/Metal/**",
+            "Source/Runtime/RHI/Include/Renderer/OpenGL/**",
+            "Source/Runtime/RHI/Include/Renderer/OpenGLES/**",
+            "Source/Runtime/RHI/Include/Renderer/Vulkan/**",
+            "Source/Runtime/RHI/Include/Renderer/Metal/**",
+            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLBackend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLESBackend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiVulkanBackend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiMetalBackend.*",
+            wksRoot .. "/ThirdParty/GLAD/src/glad.c",
+            wksRoot .. "/ThirdParty/volk/volk.c",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.*",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.*",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_metal.*"
+        }
+    elseif targetAPI == "opengl" then
+        defines { "TE_TARGET_API_OPENGL" }
+        removefiles {
+            "Source/Runtime/RHI/Source/Backends/DirectX11/**",
+            "Source/Runtime/RHI/Source/Backends/OpenGLES/**",
+            "Source/Runtime/RHI/Source/Backends/Vulkan/**",
+            "Source/Runtime/RHI/Source/Backends/Metal/**",
+            "Source/Runtime/RHI/Include/Renderer/DirectX11/**",
+            "Source/Runtime/RHI/Include/Renderer/OpenGLES/**",
+            "Source/Runtime/RHI/Include/Renderer/Vulkan/**",
+            "Source/Runtime/RHI/Include/Renderer/Metal/**",
+            "Source/Runtime/UI/Source/ImGui/ImGuiDX11Backend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLESBackend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiVulkanBackend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiMetalBackend.*",
+            wksRoot .. "/ThirdParty/volk/volk.c",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.*",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.*",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_metal.*"
+        }
+    elseif targetAPI == "vulkan" then
+        defines { "TE_TARGET_API_VULKAN", "IMGUI_IMPL_VULKAN_USE_VOLK" }
+        removefiles {
+            "Source/Runtime/RHI/Source/Backends/DirectX11/**",
+            "Source/Runtime/RHI/Source/Backends/OpenGL/**",
+            "Source/Runtime/RHI/Source/Backends/OpenGLES/**",
+            "Source/Runtime/RHI/Source/Backends/Metal/**",
+            "Source/Runtime/RHI/Include/Renderer/DirectX11/**",
+            "Source/Runtime/RHI/Include/Renderer/OpenGL/**",
+            "Source/Runtime/RHI/Include/Renderer/OpenGLES/**",
+            "Source/Runtime/RHI/Include/Renderer/Metal/**",
+            "Source/Runtime/UI/Source/ImGui/ImGuiDX11Backend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLBackend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLESBackend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiMetalBackend.*",
+            wksRoot .. "/ThirdParty/GLAD/src/glad.c",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.*",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.*",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_metal.*"
+        }
+    elseif targetAPI == "opengles" then
+        defines { "TE_TARGET_API_OPENGLES" }
+        removefiles {
+            "Source/Runtime/RHI/Source/Backends/DirectX11/**",
+            "Source/Runtime/RHI/Source/Backends/OpenGL/**",
+            "Source/Runtime/RHI/Source/Backends/Vulkan/**",
+            "Source/Runtime/RHI/Source/Backends/Metal/**",
+            "Source/Runtime/RHI/Include/Renderer/DirectX11/**",
+            "Source/Runtime/RHI/Include/Renderer/OpenGL/**",
+            "Source/Runtime/RHI/Include/Renderer/Vulkan/**",
+            "Source/Runtime/RHI/Include/Renderer/Metal/**",
+            "Source/Runtime/UI/Source/ImGui/ImGuiDX11Backend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLBackend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiVulkanBackend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiMetalBackend.*",
+            wksRoot .. "/ThirdParty/GLAD/src/glad.c",
+            wksRoot .. "/ThirdParty/volk/volk.c",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.*",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.*",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_metal.*"
+        }
+    elseif targetAPI == "metal" then
+        defines { "TE_TARGET_API_METAL" }
+        removefiles {
+            "Source/Runtime/RHI/Source/Backends/DirectX11/**",
+            "Source/Runtime/RHI/Source/Backends/OpenGL/**",
+            "Source/Runtime/RHI/Source/Backends/OpenGLES/**",
+            "Source/Runtime/RHI/Source/Backends/Vulkan/**",
+            "Source/Runtime/RHI/Include/Renderer/DirectX11/**",
+            "Source/Runtime/RHI/Include/Renderer/OpenGL/**",
+            "Source/Runtime/RHI/Include/Renderer/OpenGLES/**",
+            "Source/Runtime/RHI/Include/Renderer/Vulkan/**",
+            "Source/Runtime/UI/Source/ImGui/ImGuiDX11Backend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLBackend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLESBackend.*",
+            "Source/Runtime/UI/Source/ImGui/ImGuiVulkanBackend.*",
+            wksRoot .. "/ThirdParty/GLAD/src/glad.c",
+            wksRoot .. "/ThirdParty/volk/volk.c",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.*",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.*",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.*"
+        }
+    end
 
     includedirs {
         "%{IncludeDir.Engine_Source}",
@@ -121,11 +236,13 @@ project "Engine"
         "%{IncludeDir.Engine_Testing}",
         "%{IncludeDir.Engine_UI}",
         "%{IncludeDir.Engine_Window}",
+        "%{IncludeDir.Engine_Network}",
         "%{IncludeDir.Engine_Framework}",
         "%{IncludeDir.Engine_Asset}",
         "%{IncludeDir.Engine_Input}",
         "%{IncludeDir.Engine_Gameplay}",
         "%{IncludeDir.Engine_App}",
+        "%{IncludeDir.Engine_VCS}",
         "%{IncludeDir.ThirdParty_ImGui}",
         "%{IncludeDir.ThirdParty_ForgeUI}",
         "%{IncludeDir.ThirdParty_Logger}",
@@ -137,7 +254,8 @@ project "Engine"
         "%{IncludeDir.ThirdParty_Vulkan}",
         "%{IncludeDir.ThirdParty_volk}",
         "%{IncludeDir.ThirdParty_OpenGLES}",
-        "%{IncludeDir.ThirdParty_miniaudio}"
+        "%{IncludeDir.ThirdParty_miniaudio}",
+        "%{IncludeDir.ThirdParty_md4c}"
     }
 
     externalincludedirs {
@@ -150,6 +268,7 @@ project "Engine"
         "%{IncludeDir.ThirdParty_stb}",
         "%{IncludeDir.ThirdParty_Velox}",
         "%{IncludeDir.ThirdParty_Vulkan}",
+        "%{IncludeDir.ThirdParty_md4c}",
         "%{IncludeDir.ThirdParty_volk}",
         "%{IncludeDir.ThirdParty_OpenGLES}",
         "%{IncludeDir.ThirdParty_miniaudio}"
@@ -157,15 +276,15 @@ project "Engine"
 
     filter "action:vs*"
         libdirs {
-            "%{wks.location}/ThirdParty/Customizable_Logger/build/lib",
-            "%{wks.location}/ThirdParty/Customizable_Logger/build/lib/%{cfg.buildcfg}",
-            "%{wks.location}/ThirdParty/GLFW/build/src",
-            "%{wks.location}/ThirdParty/GLFW/build/src/%{cfg.buildcfg}"
+            wksRoot .. "/ThirdParty/Customizable_Logger/build/lib",
+            wksRoot .. "/ThirdParty/Customizable_Logger/build/lib/%{cfg.buildcfg}",
+            wksRoot .. "/ThirdParty/GLFW/build/src",
+            wksRoot .. "/ThirdParty/GLFW/build/src/%{cfg.buildcfg}"
         }
     filter "action:gmake* or action:xcode*"
         libdirs {
-            "%{wks.location}/ThirdParty/Customizable_Logger/build/lib",
-            "%{wks.location}/ThirdParty/GLFW/build/src"
+            wksRoot .. "/ThirdParty/Customizable_Logger/build/lib",
+            wksRoot .. "/ThirdParty/GLFW/build/src"
         }
     filter {}
 
@@ -180,11 +299,12 @@ project "Engine"
         dependson { "ForgeUI" }
     filter {}
 
-    filter "system:windows"
-        links { "opengl32" }
+
     filter "system:linux"
-        links { "GL" }
+        defines { "TE_PLATFORM_LINUX", "TE_BUILD_DLL" }
+        links { "GL", "pthread", "dl" }
     filter "system:macosx"
+        defines { "TE_PLATFORM_MACOS", "TE_BUILD_DLL" }
         links {
             "Cocoa.framework",
             "IOKit.framework",
@@ -204,19 +324,19 @@ project "Engine"
     -- Master rule checker runs once before Engine compiles (Engine is the core dependency for TimeEditor and all Plugins)
     filter { "system:windows", "action:vs*" }
         prebuildcommands {
-            '"$(SolutionDir)ThirdParty\\Premake\\Windows\\premake5.exe" --file="$(SolutionDir)Premake5.lua" check-rules'
+            '"' .. wksRoot:gsub("/", "\\") .. '\\ThirdParty\\Premake\\Windows\\premake5.exe" --file="' .. wksRoot:gsub("/", "\\") .. '\\Premake5.lua" check-rules'
         }
     filter { "system:windows", "action:gmake*" }
         prebuildcommands {
-            '"%{wks.location}/ThirdParty/Premake/Windows/premake5.exe" --file="%{wks.location}/Premake5.lua" check-rules'
+            '"' .. wksRoot .. '/ThirdParty/Premake/Windows/premake5.exe" --file="' .. wksRoot .. '/Premake5.lua" check-rules'
         }
     filter { "system:linux" }
         prebuildcommands {
-            '"%{wks.location}/ThirdParty/Premake/Linux/premake5" --file="%{wks.location}/Premake5.lua" check-rules'
+            '"' .. wksRoot .. '/ThirdParty/Premake/Linux/premake5" --file="' .. wksRoot .. '/Premake5.lua" check-rules'
         }
     filter { "system:macosx", "action:gmake*" }
         prebuildcommands {
-            'premake5 --file="%{wks.location}/Premake5.lua" check-rules'
+            'premake5 --file="' .. wksRoot .. '/Premake5.lua" check-rules'
         }
     filter {}
 
@@ -224,13 +344,9 @@ project "Engine"
         systemversion "latest"
         defines {
             "TE_PLATFORM_WINDOWS",
-            "TE_BUILD_DLL",
-            "IMGUI_IMPL_OPENGL_LOADER_GLAD"
+            "TE_BUILD_DLL"
         }
         links {
-            "d3d11",
-            "dxgi",
-            "d3dcompiler",
             "gdi32",
             "comdlg32",
             "ole32",
@@ -239,17 +355,36 @@ project "Engine"
             "ws2_32",
             "dwmapi"
         }
+    filter {}
+
+    if targetAPI == "all" or targetAPI == "opengl" then
+        defines { "IMGUI_IMPL_OPENGL_LOADER_GLAD" }
+        filter "system:windows"
+            links { "opengl32" }
+        filter {}
+    end
+
+    if targetAPI == "all" or targetAPI == "dx11" then
+        filter "system:windows"
+            links {
+                "d3d11",
+                "dxgi",
+                "d3dcompiler",
+                "dxguid"
+            }
+        filter {}
+    end
 
     filter { "system:windows", "action:vs*" }
         postbuildcommands {
-            'xcopy /Y /D /Q "%{wks.location}\\Artifacts\\Bin\\' .. outputdir .. '\\Engine\\Engine.dll" "%{wks.location}\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul',
-            'xcopy /Y /D /Q "%{wks.location}\\Artifacts\\Bin\\' .. outputdir .. '\\Engine\\Engine.lib" "%{wks.location}\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul'
+            'xcopy /Y /Q "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\Engine\\Engine.dll" "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul',
+            'xcopy /Y /Q "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\Engine\\Engine.lib" "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul'
         }
 
     filter { "system:windows", "action:gmake*" }
         postbuildcommands {
-            '{COPY} "%{wks.location}/Artifacts/Bin/' .. outputdir .. '/Engine/Engine.dll" "%{wks.location}/Artifacts/Bin/' .. outputdir .. '/TimeEditor/"',
-            '{COPY} "%{wks.location}/Artifacts/Bin/' .. outputdir .. '/Engine/Engine.lib" "%{wks.location}/Artifacts/Bin/' .. outputdir .. '/TimeEditor/"'
+            '{COPY} "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/Engine/Engine.dll" "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/TimeEditor/"',
+            '{COPY} "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/Engine/Engine.lib" "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/TimeEditor/"'
         }
 
     filter "configurations:Debug"
@@ -265,5 +400,7 @@ project "Engine"
         optimize "On"
         
     filter "system:windows"
-        icon "%{wks.location}/Resources/Branding/TimeEngineIcon.ico"
+        icon (wksRoot .. "/Resources/Branding/TimeEngineIcon.ico")
     filter {}
+
+group ""
