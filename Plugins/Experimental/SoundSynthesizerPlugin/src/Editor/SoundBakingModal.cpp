@@ -1,9 +1,5 @@
 #include "SoundBakingModal.hpp"
 #include "TimeGUI.hpp"
-#include <cstring>
-
-namespace SoundStudio
-{
 
 SoundBakingModal::SoundBakingModal() {}
 
@@ -50,5 +46,3 @@ void SoundBakingModal::Draw()
         TimeGUI::EndPopup();
     }
 }
-
-} // namespace SoundStudio

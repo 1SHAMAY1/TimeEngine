@@ -2,9 +2,6 @@
 
 #include "../SoundGraphNode.hpp"
 
-namespace SoundStudio
-{
-
 class GainNode : public SoundGraphNode
 {
 public:
@@ -34,5 +31,3 @@ public:
 private:
     float m_Accumulator = 0.0f;
 };
-
-} // namespace SoundStudio

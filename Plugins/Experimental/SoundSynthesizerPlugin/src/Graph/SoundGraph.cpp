@@ -1,9 +1,4 @@
 #include "SoundGraph.hpp"
-#include <algorithm>
-#include <set>
-
-namespace SoundStudio
-{
 
 SoundGraph::SoundGraph() {}
 
@@ -11,9 +6,9 @@ SoundGraph::~SoundGraph() { Clear(); }
 
 void SoundGraph::Clear()
 {
-    m_Nodes.clear();
-    m_Connections.clear();
-    m_Parameters.clear();
+    m_Nodes.Clear();
+    m_Connections.Clear();
+    m_Parameters.Clear();
     m_NextNodeId = 1;
     m_NextConnectionId = 1;
 }
@@ -23,31 +18,30 @@ uint64_t SoundGraph::AddNode(TERef<SoundGraphNode> node)
     if (!node)
         return 0;
 
-    uint64_t id = m_NextNodeId++;
-    node->Initialize(id);
-    m_Nodes[id] = node;
-    return id;
+    node->SetPosition({100.0f, 100.0f});
+    m_Nodes[m_NextNodeId] = node;
+    return m_NextNodeId++;
 }
 
 void SoundGraph::RemoveNode(uint64_t nodeId)
 {
-    auto it = m_Nodes.find(nodeId);
-    if (it != m_Nodes.end())
+    auto *found = m_Nodes.Find(nodeId);
+    if (found)
     {
         // Disconnect all pins belonging to this node
-        for (const auto &p : it->second->GetInputs())
-            DisconnectPin(p.ID);
-        for (const auto &p : it->second->GetOutputs())
-            DisconnectPin(p.ID);
+        for (const auto &pin : (*found)->GetInputs())
+            DisconnectPin(pin.ID);
+        for (const auto &pin : (*found)->GetOutputs())
+            DisconnectPin(pin.ID);
 
-        m_Nodes.erase(it);
+        m_Nodes.Remove(nodeId);
     }
 }
 
 TERef<SoundGraphNode> SoundGraph::GetNode(uint64_t nodeId)
 {
-    auto it = m_Nodes.find(nodeId);
-    return (it != m_Nodes.end()) ? it->second : nullptr;
+    auto *found = m_Nodes.Find(nodeId);
+    return found ? *found : nullptr;
 }
 
 uint64_t SoundGraph::ConnectPins(uint64_t outputPinId, uint64_t inputPinId)
@@ -59,23 +53,20 @@ uint64_t SoundGraph::ConnectPins(uint64_t outputPinId, uint64_t inputPinId)
     conn.ID = m_NextConnectionId++;
     conn.OutputPinID = outputPinId;
     conn.InputPinID = inputPinId;
-    m_Connections.push_back(conn);
+    m_Connections.Add(conn);
 
     return conn.ID;
 }
 
 void SoundGraph::DisconnectPins(uint64_t connectionId)
 {
-    m_Connections.erase(std::remove_if(m_Connections.begin(), m_Connections.end(),
-                                       [connectionId](const SoundConnection &c) { return c.ID == connectionId; }),
-                        m_Connections.end());
+    m_Connections.RemoveBy([connectionId](const SoundConnection &c) { return c.ID == connectionId; });
 }
 
 void SoundGraph::DisconnectPin(uint64_t pinId)
 {
-    m_Connections.erase(std::remove_if(m_Connections.begin(), m_Connections.end(), [pinId](const SoundConnection &c)
-                                       { return c.InputPinID == pinId || c.OutputPinID == pinId; }),
-                        m_Connections.end());
+    m_Connections.RemoveBy([pinId](const SoundConnection &c)
+                           { return c.InputPinID == pinId || c.OutputPinID == pinId; });
 }
 
 SoundPin *SoundGraph::FindPin(uint64_t pinId)
@@ -91,12 +82,11 @@ SoundPin *SoundGraph::FindPin(uint64_t pinId)
 TEArray<TERef<SoundGraphNode>> SoundGraph::GetExecutionOrder()
 {
     TEArray<TERef<SoundGraphNode>> order;
-    TESet<uint64_t> visited;
 
     // Simple dependency walk: Nodes without inputs or outputs first, then DAG
     for (auto &pair : m_Nodes)
     {
-        order.push_back(pair.second);
+        order.Add(pair.second);
     }
 
     return order;
@@ -106,8 +96,8 @@ void SoundGraph::SetParameterFloat(const TEString &paramName, float value) { m_P
 
 float SoundGraph::GetParameterFloat(const TEString &paramName) const
 {
-    auto it = m_Parameters.find(paramName);
-    return (it != m_Parameters.end()) ? it->second : 0.0f;
+    auto *found = m_Parameters.Find(paramName);
+    return found ? *found : 0.0f;
 }
 
 void SoundGraph::ResetAllNodes()
@@ -118,5 +108,3 @@ void SoundGraph::ResetAllNodes()
             pair.second->ResetState();
     }
 }
-
-} // namespace SoundStudio

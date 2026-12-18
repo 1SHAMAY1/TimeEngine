@@ -1,9 +1,6 @@
 #include "FreeverbReverb.hpp"
 #include "AudioDSPUtils.hpp"
 
-namespace SoundStudio
-{
-
 static const int s_CombTuningsL[8] = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617};
 static const int s_CombTuningsR[8] = {1116 + 23, 1188 + 23, 1277 + 23, 1356 + 23,
                                       1422 + 23, 1491 + 23, 1557 + 23, 1617 + 23};
@@ -93,5 +90,3 @@ void FreeverbReverb::Reset()
         m_AllPassR[i].Mute();
     }
 }
-
-} // namespace SoundStudio

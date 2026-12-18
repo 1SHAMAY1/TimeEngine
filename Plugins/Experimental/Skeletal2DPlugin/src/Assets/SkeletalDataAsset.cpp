@@ -1,10 +1,9 @@
 #include "SkeletalDataAsset.hpp"
+#include "AssetManager.hpp"
 #include "Log.h"
-#include <fstream>
-#include <sstream>
+#include "Utils/TEFileSystem.hpp"
 
-namespace Skeletal2D
-{
+TE_REGISTER_ASSET(SkeletalDataAsset);
 
 SkeletalDataAsset::SkeletalDataAsset() {}
 
@@ -23,13 +22,13 @@ void SkeletalDataAsset::AddAnimation(const TEString &name, TERef<AnimationClip> 
     if (clip)
     {
         clip->Name = name;
-        m_Animations[name.c_str()] = clip;
+        m_Animations[name] = clip;
     }
 }
 
 TERef<AnimationClip> SkeletalDataAsset::GetAnimation(const TEString &name) const
 {
-    auto it = m_Animations.find(name.c_str());
+    auto it = m_Animations.find(name);
     if (it != m_Animations.end())
         return it->second;
     return nullptr;
@@ -37,21 +36,18 @@ TERef<AnimationClip> SkeletalDataAsset::GetAnimation(const TEString &name) const
 
 bool SkeletalDataAsset::LoadFromFile(const TEString &path)
 {
-    std::ifstream file(path.c_str());
-    if (!file.is_open())
+    if (!TEFileSystem::Exists(path))
     {
-        TE_CORE_ERROR("[SkeletalDataAsset] Failed to open file for reading: {0}", path.c_str());
+        TE_CORE_ERROR("[SkeletalDataAsset] File does not exist: {0}", path.c_str());
         return false;
     }
 
-    TEString content;
-    file.seekg(0, std::ios::end);
-    size_t size = (size_t)file.tellg();
-    file.seekg(0, std::ios::beg);
-    content.Reserve(size + 1);
-    file.read(content.Data(), size);
-    content.Data()[size] = '\0';
-    content.SyncFromBuffer();
+    TEString content = TEFileSystem::ReadAllText(path);
+    if (content.IsEmpty())
+    {
+        TE_CORE_ERROR("[SkeletalDataAsset] Failed to read content from: {0}", path.c_str());
+        return false;
+    }
 
     // Basic native JSON parse
     // Set up default fallback bone if empty
@@ -92,53 +88,52 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
         AddAnimation("idle", idleClip);
     }
 
-    m_Hierarchy.CalculateBindPoseMatrices();
+    m_Hierarchy.UpdateWorldMatrices(TEMatrix4(1.0f));
     TE_CORE_INFO("[SkeletalDataAsset] Successfully loaded skeleton from {0}", path.c_str());
     return true;
 }
 
 bool SkeletalDataAsset::SaveToFile(const TEString &path)
 {
-    std::ofstream file(path.c_str());
-    if (!file.is_open())
-    {
-        TE_CORE_ERROR("[SkeletalDataAsset] Failed to open file for writing: {0}", path.c_str());
-        return false;
-    }
-
-    file << "{\n";
-    file << "  \"type\": \"TimeEngineSkeletalData\",\n";
-    file << "  \"version\": \"1.0\",\n";
-    file << "  \"name\": \"" << m_Name.c_str() << "\",\n";
-    file << "  \"bones\": [\n";
+    TEString json;
+    json += "{\n";
+    json += "  \"type\": \"TimeEngineSkeletalData\",\n";
+    json += "  \"version\": \"1.0\",\n";
+    json += "  \"name\": \"" + m_Name + "\",\n";
+    json += "  \"bones\": [\n";
 
     const auto &bones = m_Hierarchy.GetBones();
     for (size_t i = 0; i < bones.size(); ++i)
     {
         const auto &b = bones[i];
-        file << "    {\n";
-        file << "      \"index\": " << b.Index << ",\n";
-        file << "      \"name\": \"" << b.Name.c_str() << "\",\n";
-        file << "      \"parent\": " << b.ParentIndex << ",\n";
-        file << "      \"length\": " << b.Length << ",\n";
-        file << "      \"x\": " << b.RestPose.Position.x << ",\n";
-        file << "      \"y\": " << b.RestPose.Position.y << ",\n";
-        file << "      \"rotation\": " << b.RestPose.Rotation << "\n";
-        file << "    }" << (i + 1 < bones.size() ? "," : "") << "\n";
+        json += "    {\n";
+        json += "      \"index\": " + TEString::FromInt(static_cast<int>(i)) + ",\n";
+        json += "      \"name\": \"" + b.Name + "\",\n";
+        json += "      \"parent\": " + TEString::FromInt(b.ParentIndex) + ",\n";
+        json += "      \"length\": " + TEString::FromFloat(b.Length) + ",\n";
+        json += "      \"x\": " + TEString::FromFloat(b.RestPose.Position.x) + ",\n";
+        json += "      \"y\": " + TEString::FromFloat(b.RestPose.Position.y) + ",\n";
+        json += "      \"rotation\": " + TEString::FromFloat(b.RestPose.Rotation) + "\n";
+        json += "    }" + TEString(i + 1 < bones.size() ? ",\n" : "\n");
     }
-    file << "  ],\n";
-    file << "  \"animations\": [\n";
+    json += "  ],\n";
+    json += "  \"animations\": [\n";
     size_t animCount = 0;
     for (const auto &pair : m_Animations)
     {
-        file << "    {\"name\": \"" << pair.first << "\", \"duration\": " << pair.second->Duration << "}"
-             << (animCount + 1 < m_Animations.size() ? "," : "") << "\n";
+        json += "    {\"name\": \"" + pair.first + "\", \"duration\": " + TEString::FromFloat(pair.second->Duration) + "}"
+             + (animCount + 1 < m_Animations.size() ? ",\n" : "\n");
         animCount++;
     }
-    file << "  ]\n";
-    file << "}\n";
+    json += "  ]\n";
+    json += "}\n";
 
-    file.close();
+    if (!TEFileSystem::WriteAllText(path, json))
+    {
+        TE_CORE_ERROR("[SkeletalDataAsset] Failed to write file: {0}", path.c_str());
+        return false;
+    }
+
     TE_CORE_INFO("[SkeletalDataAsset] Saved skeleton to {0}", path.c_str());
     return true;
 }
@@ -173,5 +168,3 @@ void SkeletalDataAsset::OnContentBrowserCreate(const TEString &path)
 
     SaveToFile(path);
 }
-
-} // namespace Skeletal2D

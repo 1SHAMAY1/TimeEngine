@@ -1,8 +1,5 @@
 #include "TriggerSequencerNode.hpp"
-#include <algorithm>
-
-namespace SoundStudio
-{
+#include "MathUtils.hpp"
 
 TriggerSequencerNode::TriggerSequencerNode()
 {
@@ -13,8 +10,8 @@ TriggerSequencerNode::TriggerSequencerNode()
 
 void TriggerSequencerNode::ExecuteDSP(const AudioDSPContext &ctx)
 {
-    float bpm = std::max(10.0f, GetInputValueFloat("BPM", ctx));
-    float div = std::max(0.25f, GetInputValueFloat("Division", ctx));
+    float bpm = Max(10.0f, GetInputValueFloat("BPM", ctx));
+    float div = Max(0.25f, GetInputValueFloat("Division", ctx));
     float beatPeriod = (60.0f / bpm) / div;
 
     m_Accumulator += (float)AUDIO_BLOCK_SIZE * ctx.DeltaTime;
@@ -24,5 +21,3 @@ void TriggerSequencerNode::ExecuteDSP(const AudioDSPContext &ctx)
         FireOutputTrigger("Trigger Out");
     }
 }
-
-} // namespace SoundStudio

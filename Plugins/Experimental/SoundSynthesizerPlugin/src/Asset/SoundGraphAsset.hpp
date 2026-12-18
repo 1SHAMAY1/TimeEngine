@@ -3,9 +3,6 @@
 #include "../Graph/SoundGraph.hpp"
 #include "Asset.hpp"
 
-namespace SoundStudio
-{
-
 class SoundGraphAsset : public Asset
 {
 public:
@@ -18,7 +15,7 @@ public:
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
 
     virtual TEString GetDefaultExtension() const override { return ".tesoundgraph"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/AudioIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Plugins/Experimental/SoundSynthesizerPlugin/Resources/Icons/PluginIcon.png"; }
 
     virtual TERef<Asset> Clone() const override;
     virtual bool LoadFromFile(const TEString &path) override;
@@ -39,5 +36,3 @@ private:
 
     TERef<SoundGraph> m_Graph;
 };
-
-} // namespace SoundStudio

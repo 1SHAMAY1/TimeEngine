@@ -5,7 +5,6 @@
 #include "GameplayTagContainer.hpp"
 #include "GameplayTagManager.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
 
 // Node structure for building hierarchical tree views of tags
 struct GameplayTagTreeNode
@@ -13,7 +12,7 @@ struct GameplayTagTreeNode
     TEString SegmentName;
     TEString FullTagPath;
     bool IsRegisteredTag = false;
-    TEMap<TEString, Ref<GameplayTagTreeNode>> Children;
+    TEMap<TEString, TERef<GameplayTagTreeNode>> Children;
 };
 
 inline GameplayTagTreeNode BuildTagHierarchyTree(const TEArray<GameplayTag> &tags)
@@ -37,7 +36,7 @@ inline GameplayTagTreeNode BuildTagHierarchyTree(const TEArray<GameplayTag> &tag
                 currentPath += ".";
             currentPath += segment;
 
-            if (curr->Children.find(segment) == curr->Children.end())
+            if (!curr->Children.Contains(segment))
             {
                 auto node = CreateRef<GameplayTagTreeNode>();
                 node->SegmentName = segment;
@@ -100,10 +99,9 @@ inline bool DrawGameplayTagWidget(const TEString &label, GameplayTag &tag)
         for (const auto &registeredTag : allTags)
         {
             const TEString &tagStr = registeredTag.ToString();
-            TEString lowerStr = tagStr;
-            std::transform(lowerStr.begin(), lowerStr.end(), lowerStr.begin(), ::tolower);
+            TEString lowerStr = tagStr.ToLower();
 
-            if (!filter.empty() && lowerStr.find(filter) == TEString::npos)
+            if (!filter.IsEmpty() && !lowerStr.Contains(filter))
                 continue;
 
             bool isSelected = (tag == registeredTag);
@@ -141,19 +139,18 @@ inline bool DrawGameplayTagWidget(const TEString &label, GameplayTag &tag)
 inline void DrawTagTreeNodeCheckboxes(const GameplayTagTreeNode &node, GameplayTagContainer &container,
                                       const TEString &filter, bool &outChanged)
 {
-    for (const auto &pair : node.Children)
+    node.Children.ForEach([&](const TEString &key, const auto &childPtr)
     {
-        if (!pair.second)
-            continue;
-        const GameplayTagTreeNode &child = *pair.second;
+        if (!childPtr)
+            return;
+        const GameplayTagTreeNode &child = *childPtr;
         GameplayTag tag(child.FullTagPath);
 
-        TEString lowerPath = child.FullTagPath;
-        std::transform(lowerPath.begin(), lowerPath.end(), lowerPath.begin(), ::tolower);
+        TEString lowerPath = child.FullTagPath.ToLower();
 
-        bool passesFilter = filter.empty() || lowerPath.find(filter) != TEString::npos;
+        bool passesFilter = filter.IsEmpty() || lowerPath.Contains(filter);
 
-        bool hasSubChildren = !child.Children.empty();
+        bool hasSubChildren = !child.Children.IsEmpty();
         TimeGUIWindowFlags treeFlags = TimeGUIWindowFlags_None;
 
         TimeGUI::PushID(child.FullTagPath.c_str());
@@ -189,7 +186,7 @@ inline void DrawTagTreeNodeCheckboxes(const GameplayTagTreeNode &node, GameplayT
         }
 
         TimeGUI::PopID();
-    }
+    });
 }
 
 // ===== Interactive GameplayTagContainer Multi-Select / Checkbox Tree Widget =====
@@ -259,7 +256,7 @@ inline bool DrawGameplayTagContainerWidget(const TEString &label, GameplayTagCon
         TimeGUI::SameLine();
         if (TimeGUI::Button("Add & Assign##QuickBtn"))
         {
-            if (!newTagBuf.empty())
+            if (!newTagBuf.IsEmpty())
             {
                 GameplayTag registered = GameplayTagManager::Get().RegisterTag(newTagBuf);
                 container.AddTag(registered);

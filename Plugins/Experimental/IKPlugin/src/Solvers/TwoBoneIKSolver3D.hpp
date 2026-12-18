@@ -2,12 +2,6 @@
 
 #include "IIKSolver.hpp"
 #include "MathUtils.hpp"
-#include <algorithm>
-#include <cmath>
-
-namespace IK
-{
-
 class TwoBoneIKSolver3D
 {
 public:
@@ -20,14 +14,14 @@ public:
             return false;
 
         float maxDist = lengthA + lengthB;
-        float minDist = std::abs(lengthA - lengthB);
-        float clampedDist = std::clamp(dist, minDist + 0.0001f, maxDist - 0.0001f);
+        float minDist = Abs(lengthA - lengthB);
+        float clampedDist = Clamp(dist, minDist + 0.0001f, maxDist - 0.0001f);
 
         // Law of cosines for angle at root (alpha)
         float cosAlpha =
             (lengthA * lengthA + clampedDist * clampedDist - lengthB * lengthB) / (2.0f * lengthA * clampedDist);
-        cosAlpha = std::clamp(cosAlpha, -1.0f, 1.0f);
-        float alpha = std::acos(cosAlpha);
+        cosAlpha = Clamp(cosAlpha, -1.0f, 1.0f);
+        float alpha = Acos(cosAlpha);
 
         TEVector targetDir = toTarget.Normalized();
         TEVector poleDir = poleTarget - rootPos;
@@ -47,9 +41,7 @@ public:
         TEVector bendDir = planeNormal.Cross(targetDir).Normalized();
 
         // Mid point position
-        outMidPos = rootPos + (targetDir * (std::cos(alpha) * lengthA)) + (bendDir * (std::sin(alpha) * lengthA));
+        outMidPos = rootPos + (targetDir * (Cos(alpha) * lengthA)) + (bendDir * (Sin(alpha) * lengthA));
         return true;
     }
 };
-
-} // namespace IK

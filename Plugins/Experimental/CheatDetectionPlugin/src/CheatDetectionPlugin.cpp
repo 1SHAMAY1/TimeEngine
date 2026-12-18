@@ -1,4 +1,6 @@
 #include "CheatDetectionPlugin.hpp"
+#include "TestHarness.hpp"
+#include "TestRegistry.hpp"
 
 TE_REGISTER_PLUGIN(CheatDetectionPlugin)
 
@@ -11,9 +13,6 @@ void CheatDetectionPlugin::OnUnload()
 {
     // TODO: Cleanup validator registrations
 }
-
-#include "TestHarness.hpp"
-#include "TestRegistry.hpp"
 
 void CheatDetectionPlugin::RegisterTests()
 {

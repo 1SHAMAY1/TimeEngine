@@ -1,15 +1,12 @@
 #include "SkeletalPoseEvaluator.hpp"
-#include <algorithm>
-
-namespace Skeletal2D
-{
+#include "MathUtils.hpp"
 
 SkeletalPoseEvaluator::SkeletalPoseEvaluator() {}
 
 void SkeletalPoseEvaluator::SetHierarchy(const BoneHierarchy &hierarchy)
 {
     m_Hierarchy = hierarchy;
-    m_Hierarchy.CalculateBindPoseMatrices();
+    m_Hierarchy.UpdateWorldMatrices(TEMatrix4(1.0f));
 }
 
 void SkeletalPoseEvaluator::SetSkinData(const SkinData &skinData) { m_ActiveSkin = skinData; }
@@ -144,7 +141,7 @@ void SkeletalPoseEvaluator::EvaluateBonePoses()
         float mixAlpha = 1.0f;
         if (entry.PreviousClip && entry.MixDuration > 0.0f)
         {
-            mixAlpha = std::clamp(entry.MixTime / entry.MixDuration, 0.0f, 1.0f);
+            mixAlpha = Clamp(entry.MixTime / entry.MixDuration, 0.0f, 1.0f);
         }
 
         for (const auto &timeline : entry.CurrentClip->BoneTimelines)
@@ -264,5 +261,3 @@ void SkeletalPoseEvaluator::EvaluateDeformedMeshes()
         }
     }
 }
-
-} // namespace Skeletal2D

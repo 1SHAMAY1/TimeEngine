@@ -4,9 +4,6 @@
 #include "TEColor.hpp"
 #include "EngineTypes/TEString.hpp"
 
-namespace SoundStudio
-{
-
 struct SoundPin
 {
     uint64_t ID = 0;
@@ -48,5 +45,3 @@ struct SoundConnection
     uint64_t OutputPinID = 0;
     uint64_t InputPinID = 0;
 };
-
-} // namespace SoundStudio

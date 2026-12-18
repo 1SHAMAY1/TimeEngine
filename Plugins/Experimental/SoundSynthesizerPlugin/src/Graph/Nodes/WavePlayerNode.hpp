@@ -1,10 +1,6 @@
 #pragma once
 
 #include "../SoundGraphNode.hpp"
-#include <vector>
-
-namespace SoundStudio
-{
 
 class WavePlayerNode : public SoundGraphNode
 {
@@ -26,5 +22,3 @@ private:
     float m_Playhead = 0.0f;
     bool m_IsPlaying = false;
 };
-
-} // namespace SoundStudio

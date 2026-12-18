@@ -2,7 +2,6 @@
 #include "GameplayUtils.hpp"
 #include "ParticleTypes.hpp"
 #include <cstdint>
-#include <vector>
 
 class ParticlePool
 {
@@ -12,7 +11,7 @@ public:
     void Resize(size_t newCapacity)
     {
         m_Capacity = newCapacity;
-        m_Particles.resize(m_Capacity);
+        m_Particles.Resize(m_Capacity);
         m_FirstFreeIndex = 0;
         m_ActiveCount = 0;
     }

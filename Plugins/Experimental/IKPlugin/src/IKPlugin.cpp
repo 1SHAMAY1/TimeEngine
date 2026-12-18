@@ -7,7 +7,7 @@ void IKPlugin::OnLoad()
     TE_CORE_INFO("[IKPlugin] Initializing 2D IKPlugin...");
 
     // Initialize MCP tools
-    IK::IKMCPTools::RegisterTools();
+    IKMCPTools::RegisterTools();
 
     TE_CORE_INFO("[IKPlugin] Registered 2D Solvers: TwoBoneIK2D, FABRIK2D, CCD2D, AimConstraint2D, FootGrounder2D.");
     TE_CORE_INFO("[IKPlugin] 2D IKPlugin loaded successfully.");

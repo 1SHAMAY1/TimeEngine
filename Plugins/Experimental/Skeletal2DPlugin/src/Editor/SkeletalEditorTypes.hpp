@@ -9,9 +9,6 @@
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"
 
-namespace Skeletal2D
-{
-
 enum class SkeletalEditorTool
 {
     Select,
@@ -40,5 +37,3 @@ struct BoneCreationDrag
     TEVector2 CurrentPos = TEVector2(0.0f, 0.0f);
     int ParentCandidateIndex = -1;
 };
-
-} // namespace Skeletal2D

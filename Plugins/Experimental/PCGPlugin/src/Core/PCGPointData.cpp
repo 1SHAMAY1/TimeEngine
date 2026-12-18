@@ -1,6 +1,5 @@
 #include "Core/PCGPointData.hpp"
 #include "MathUtils.hpp"
-#include <algorithm>
 
 void PCGPointData::FilterByDensity(float minDensity, float maxDensity)
 {
@@ -104,12 +103,12 @@ void PCGPointData::GetBounds(TEVector &outMin, TEVector &outMax) const
 
     for (size_t i = 1; i < m_Points.Size(); ++i)
     {
-        outMin.x = std::min(outMin.x, m_Points[i].Position.x);
-        outMin.y = std::min(outMin.y, m_Points[i].Position.y);
-        outMin.z = std::min(outMin.z, m_Points[i].Position.z);
+        outMin.x = Min(outMin.x, m_Points[i].Position.x);
+        outMin.y = Min(outMin.y, m_Points[i].Position.y);
+        outMin.z = Min(outMin.z, m_Points[i].Position.z);
 
-        outMax.x = std::max(outMax.x, m_Points[i].Position.x);
-        outMax.y = std::max(outMax.y, m_Points[i].Position.y);
-        outMax.z = std::max(outMax.z, m_Points[i].Position.z);
+        outMax.x = Max(outMax.x, m_Points[i].Position.x);
+        outMax.y = Max(outMax.y, m_Points[i].Position.y);
+        outMax.z = Max(outMax.z, m_Points[i].Position.z);
     }
 }

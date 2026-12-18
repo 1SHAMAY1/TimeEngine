@@ -2,25 +2,19 @@
 
 #include "../Graph/SoundGraph.hpp"
 #include "Layers/Layer.hpp"
-#include "SoundGraphAssetEditor.hpp"
-#include <memory>
-
-namespace SoundStudio
-{
+#include "SoundAssetEditor.hpp"
 
 class AudioStudioLayer : public Layer
 {
 public:
-    AudioStudioLayer(SoundGraphAssetEditor *editor);
+    AudioStudioLayer(SoundAssetEditor *editor);
     virtual ~AudioStudioLayer() = default;
 
     void OnAttach() override {}
     void OnDetach() override {}
-    void OnUpdate() override {}
+    void OnUpdate(Timestep ts) override { (void)ts; }
     void OnTimeGUIRender() override;
 
 private:
-    SoundGraphAssetEditor *m_Editor = nullptr;
+    SoundAssetEditor *m_Editor = nullptr;
 };
-
-} // namespace SoundStudio

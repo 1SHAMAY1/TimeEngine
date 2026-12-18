@@ -1,15 +1,13 @@
 #include "SoundGraphCanvas.hpp"
 #include "../Graph/SoundNodeRegistry.hpp"
-
-namespace SoundStudio
-{
+#include "MathUtils.hpp"
 
 static inline unsigned int ColorToU32(const TEColor &c)
 {
-    unsigned int r = static_cast<unsigned int>(std::clamp(c.r, 0.0f, 1.0f) * 255.0f);
-    unsigned int g = static_cast<unsigned int>(std::clamp(c.g, 0.0f, 1.0f) * 255.0f);
-    unsigned int b = static_cast<unsigned int>(std::clamp(c.b, 0.0f, 1.0f) * 255.0f);
-    unsigned int a = static_cast<unsigned int>(std::clamp(c.a, 0.0f, 1.0f) * 255.0f);
+    unsigned int r = static_cast<unsigned int>(Clamp(c.r, 0.0f, 1.0f) * 255.0f);
+    unsigned int g = static_cast<unsigned int>(Clamp(c.g, 0.0f, 1.0f) * 255.0f);
+    unsigned int b = static_cast<unsigned int>(Clamp(c.b, 0.0f, 1.0f) * 255.0f);
+    unsigned int a = static_cast<unsigned int>(Clamp(c.a, 0.0f, 1.0f) * 255.0f);
     return (a << 24) | (b << 16) | (g << 8) | r;
 }
 
@@ -30,10 +28,10 @@ void SoundGraphCanvas::Draw(TERef<SoundGraph> graph, float width, float height)
     // Draw Grid
     TimeGUIDrawList drawList = TimeGUI::GetWindowDrawList();
     float GRID_STEP = 32.0f;
-    for (float x = std::fmod(m_Scrolling.x, GRID_STEP); x < width; x += GRID_STEP)
+    for (float x = Mod(m_Scrolling.x, GRID_STEP); x < width; x += GRID_STEP)
         drawList.AddLine({canvasP0.x + x, canvasP0.y}, {canvasP0.x + x, canvasP1.y},
                          ColorToU32(TEColor(0.2f, 0.22f, 0.26f, 0.5f)));
-    for (float y = std::fmod(m_Scrolling.y, GRID_STEP); y < height; y += GRID_STEP)
+    for (float y = Mod(m_Scrolling.y, GRID_STEP); y < height; y += GRID_STEP)
         drawList.AddLine({canvasP0.x, canvasP0.y + y}, {canvasP1.x, canvasP0.y + y},
                          ColorToU32(TEColor(0.2f, 0.22f, 0.26f, 0.5f)));
 
@@ -145,5 +143,3 @@ void SoundGraphCanvas::DrawContextMenu(TERef<SoundGraph> graph)
         TimeGUI::EndPopup();
     }
 }
-
-} // namespace SoundStudio

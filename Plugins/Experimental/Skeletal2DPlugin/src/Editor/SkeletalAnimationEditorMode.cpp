@@ -7,11 +7,6 @@
 #include "Texture.hpp"
 #include "MathUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include <algorithm>
-#include <cmath>
-
-namespace Skeletal2D
-{
 
 SkeletalAnimationEditorMode::SkeletalAnimationEditorMode() {}
 
@@ -194,11 +189,11 @@ void SkeletalAnimationEditorMode::CreateBone(const TEString &name, int parentInd
 
     float dx = endPos.x - startPos.x;
     float dy = endPos.y - startPos.y;
-    float length = std::sqrt(dx * dx + dy * dy);
+    float length = Hypot(dx, dy);
     if (length < 10.0f)
         length = 40.0f;
 
-    float rot = std::atan2(dy, dx);
+    float rot = Atan2(dy, dx);
 
     BoneTransform restPose;
     restPose.Position = {startPos.x, startPos.y};
@@ -306,7 +301,7 @@ void SkeletalAnimationEditorMode::OnUpdate(float dt)
         {
             if (m_Loop)
             {
-                m_CurrentTime = std::fmod(m_CurrentTime, clip->Duration);
+                m_CurrentTime = Mod(m_CurrentTime, clip->Duration);
             }
             else if (m_CurrentTime > clip->Duration)
             {
@@ -335,7 +330,7 @@ void SkeletalAnimationEditorMode::OnTimeGUIRender()
 
     float totalAvailHeight = TimeGUI::GetContentRegionAvail().y;
     float timelineHeight = 120.0f;
-    float mainAreaHeight = std::max(200.0f, totalAvailHeight - timelineHeight - 12.0f);
+    float mainAreaHeight = Max(200.0f, totalAvailHeight - timelineHeight - 12.0f);
 
     // 3-Column Studio Workspace: Left (Tools) | Center (Canvas) | Right (Inspector/Outliner)
     if (TimeGUI::BeginTable("##StudioLayout", 3, TimeGUITableFlags_Resizable | TimeGUITableFlags_BordersInnerV,
@@ -493,12 +488,11 @@ int SkeletalAnimationEditorMode::PickBoneAtPosition(const TEVector2 &canvasPos, 
         return -1;
 
     const auto &bones = m_ActiveAsset->GetHierarchy().GetBones();
-    for (size_t i = 0; i < bones.size(); ++i)
+    for (size_t i = 0; i < bones.Num(); ++i)
     {
         const auto &bone = bones[i];
         TEVector2 bPos(bone.WorldMatrix[3][0], bone.WorldMatrix[3][1]);
-        float dist = std::sqrt((canvasPos.x - bPos.x) * (canvasPos.x - bPos.x) +
-                               (canvasPos.y - bPos.y) * (canvasPos.y - bPos.y));
+        float dist = Hypot(canvasPos.x - bPos.x, canvasPos.y - bPos.y);
         if (dist <= tolerance)
         {
             return (int)i;
@@ -525,8 +519,8 @@ void SkeletalAnimationEditorMode::DrawInteractiveCanvas()
     if (gridSize > 8.0f)
     {
         TEVector2 offset = CanvasToScreen(TEVector2(0, 0), canvasPos);
-        float startX = std::fmod(offset.x, gridSize);
-        float startY = std::fmod(offset.y, gridSize);
+        float startX = Mod(offset.x, gridSize);
+        float startY = Mod(offset.y, gridSize);
 
         for (float x = startX; x < canvasSize.x; x += gridSize)
         {
@@ -554,7 +548,7 @@ void SkeletalAnimationEditorMode::DrawInteractiveCanvas()
         float wheel = TimeGUI::GetIO().MouseWheel;
         if (wheel != 0.0f)
         {
-            m_CanvasZoom = std::clamp(m_CanvasZoom + wheel * 0.1f, 0.1f, 10.0f);
+            m_CanvasZoom = Clamp(m_CanvasZoom + wheel * 0.1f, 0.1f, 10.0f);
         }
         if (TimeGUI::IsMouseDragging(TimeGUIMouseButton_Right) || TimeGUI::IsMouseDragging(TimeGUIMouseButton_Middle))
         {
@@ -567,7 +561,7 @@ void SkeletalAnimationEditorMode::DrawInteractiveCanvas()
     if (m_ActiveAsset)
     {
         const auto &bones = m_ActiveAsset->GetHierarchy().GetBones();
-        for (size_t i = 0; i < bones.size(); ++i)
+        for (size_t i = 0; i < bones.Num(); ++i)
         {
             const auto &bone = bones[i];
             bool isSelected = ((int)i == m_SelectedBoneIndex);
@@ -577,9 +571,9 @@ void SkeletalAnimationEditorMode::DrawInteractiveCanvas()
             TEVector2 screenStart = CanvasToScreen(bStart, canvasPos);
 
             // Calculate tip vector from matrix rotation and length
-            float rad = std::atan2(bone.WorldMatrix[0][1], bone.WorldMatrix[0][0]);
-            float cosR = std::cos(rad);
-            float sinR = std::sin(rad);
+            float rad = Atan2(bone.WorldMatrix[0][1], bone.WorldMatrix[0][0]);
+            float cosR = Cos(rad);
+            float sinR = Sin(rad);
 
             TEVector2 bTip = bStart + TEVector2(cosR * bone.Length, sinR * bone.Length);
             TEVector2 screenTip = CanvasToScreen(bTip, canvasPos);
@@ -871,5 +865,3 @@ void SkeletalAnimationEditorMode::DrawTimelineDock()
 
     TimeGUI::EndChild();
 }
-
-} // namespace Skeletal2D

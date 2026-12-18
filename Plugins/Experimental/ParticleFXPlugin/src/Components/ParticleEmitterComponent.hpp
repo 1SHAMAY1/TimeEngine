@@ -10,7 +10,6 @@
 #include "TComponent.hpp"
 #include "TEColor.hpp"
 #include "MathUtils.hpp"
-#include <memory>
 
 class ParticleEmitterComponent : public TComponent
 {

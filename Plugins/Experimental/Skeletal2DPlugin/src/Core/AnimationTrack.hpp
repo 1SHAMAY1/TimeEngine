@@ -6,9 +6,6 @@
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"
 
-namespace Skeletal2D
-{
-
 enum class EasingCurve
 {
     Linear,
@@ -141,5 +138,3 @@ struct TrackEntry
 
     bool IsPlaying = false;
 };
-
-} // namespace Skeletal2D

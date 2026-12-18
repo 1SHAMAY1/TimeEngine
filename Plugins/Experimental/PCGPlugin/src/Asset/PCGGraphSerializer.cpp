@@ -6,10 +6,13 @@
 #include "Nodes/PCGSpawnerNodes.hpp"
 #include "Nodes/PCGStructuralNodes.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
 
-static TERef<GraphNode> CreateNodeByType(const TEString &type)
+static TERef<GraphNode> CreateNodeByType(const TEString &rawType)
 {
+    TEString type = rawType;
+    if (type.EndsWith("Node"))
+        type = type.Left(type.Len() - 4);
+
     if (type == "PCGGridGenerator")
         return CreateRef<PCGGridGeneratorNode>();
     if (type == "PCGRandomScatter")
@@ -76,61 +79,57 @@ static TERef<GraphNode> CreateNodeByType(const TEString &type)
 
 bool PCGGraphSerializer::SaveToFile(const PCGGraph &graph, const TEString &path)
 {
-    std::ofstream file(path.c_str());
-    if (!file.is_open())
-    {
-        TE_CORE_ERROR("[PCGGraphSerializer] Failed to open file for writing: {0}", path);
-        return false;
-    }
-
-    file << "# TimeEngine PCG Graph Asset\n";
-    file << "Version: 1.0\n";
-    file << "Name: " << graph.GetName().c_str() << "\n";
-    file << "NextID: " << graph.GetNextID() << "\n\n";
+    TEString out;
+    out += "# TimeEngine PCG Graph Asset\n";
+    out += "Version: 1.0\n";
+    out += "Name: " + graph.GetName() + "\n";
+    out += "NextID: " + TEString::FromUInt64(graph.GetNextID()) + "\n\n";
 
     // Write Nodes
     const auto &nodes = graph.GetNodes();
-    file << "[Nodes] " << nodes.Size() << "\n";
+    out += "[Nodes] " + TEString::FromUInt64(nodes.Size()) + "\n";
     for (size_t i = 0; i < nodes.Size(); ++i)
     {
         const auto &node = nodes[i];
         if (!node)
             continue;
 
-        file << "Node: " << node->ID << " | " << node->NodeType.c_str() << " | " << node->Position.x << " "
-             << node->Position.y << " | " << node->Title.c_str() << "\n";
+        out += "Node: " + TEString::FromUInt64(node->ID) + " | " + node->NodeType + " | " +
+               TEString::FromFloat(node->Position.x) + " " + TEString::FromFloat(node->Position.y) + " | " +
+               node->Title + "\n";
 
         // Properties
         for (auto it = node->Properties.begin(); it != node->Properties.end(); ++it)
         {
-            file << "  Prop: " << it->first.c_str() << "=" << it->second.c_str() << "\n";
+            out += "  Prop: " + it->first + "=" + it->second + "\n";
         }
 
         // Input Pins
         for (size_t p = 0; p < node->InputPins.Size(); ++p)
         {
             const auto &pin = node->InputPins[p];
-            file << "  InPin: " << pin.ID << " | " << pin.Name.c_str() << "\n";
+            out += "  InPin: " + TEString::FromUInt64(pin.ID) + " | " + pin.Name + "\n";
         }
 
         // Output Pins
         for (size_t p = 0; p < node->OutputPins.Size(); ++p)
         {
             const auto &pin = node->OutputPins[p];
-            file << "  OutPin: " << pin.ID << " | " << pin.Name.c_str() << "\n";
+            out += "  OutPin: " + TEString::FromUInt64(pin.ID) + " | " + pin.Name + "\n";
         }
     }
 
     // Write Connections
     const auto &connections = graph.GetConnections();
-    file << "\n[Connections] " << connections.Size() << "\n";
+    out += "\n[Connections] " + TEString::FromUInt64(connections.Size()) + "\n";
     for (size_t i = 0; i < connections.Size(); ++i)
     {
         const auto &c = connections[i];
-        file << "Conn: " << c.ID << " | " << c.SourcePinID << " -> " << c.TargetPinID << "\n";
+        out += "Conn: " + TEString::FromUInt64(c.ID) + " | " + TEString::FromUInt64(c.SourcePinID) + " -> " +
+               TEString::FromUInt64(c.TargetPinID) + "\n";
     }
 
-    return true;
+    return TEFileSystem::WriteAllText(path, out);
 }
 
 bool PCGGraphSerializer::LoadFromFile(PCGGraph &graph, const TEString &path)
@@ -214,6 +213,8 @@ bool PCGGraphSerializer::LoadFromFile(PCGGraph &graph, const TEString &path)
                 uint64_t pinId = static_cast<uint64_t>(parts[0].Trim().ToInt64());
                 TEString pinName = parts[1].Trim();
                 auto *p = currentNode->FindPinByName(pinName.c_str(), PinDirection::Input);
+                if (!p && !currentNode->InputPins.IsEmpty())
+                    p = &currentNode->InputPins[0];
                 if (p)
                     p->ID = pinId;
             }
@@ -227,6 +228,8 @@ bool PCGGraphSerializer::LoadFromFile(PCGGraph &graph, const TEString &path)
                 uint64_t pinId = static_cast<uint64_t>(parts[0].Trim().ToInt64());
                 TEString pinName = parts[1].Trim();
                 auto *p = currentNode->FindPinByName(pinName.c_str(), PinDirection::Output);
+                if (!p && !currentNode->OutputPins.IsEmpty())
+                    p = &currentNode->OutputPins[0];
                 if (p)
                     p->ID = pinId;
             }

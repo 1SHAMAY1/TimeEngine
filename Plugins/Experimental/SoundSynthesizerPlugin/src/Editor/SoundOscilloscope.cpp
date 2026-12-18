@@ -1,9 +1,6 @@
 #include "SoundOscilloscope.hpp"
 #include "GameplayUtils.hpp"
-#include <algorithm>
-
-namespace SoundStudio
-{
+#include "MathUtils.hpp"
 
 SoundOscilloscope::SoundOscilloscope(size_t historySize) { m_WaveformHistory.resize(historySize, 0.0f); }
 
@@ -44,7 +41,7 @@ void SoundOscilloscope::Draw(float width, float height)
         for (size_t i = 0; i < count; ++i)
         {
             size_t sampleIdx = (m_HistoryIndex + i) % count;
-            float val = std::clamp(m_WaveformHistory[sampleIdx], -1.0f, 1.0f);
+            float val = Clamp(m_WaveformHistory[sampleIdx], -1.0f, 1.0f);
             float x = pos.x + ((float)i / (float)(count - 1)) * width;
             float y = midY - val * (height * 0.5f * 0.9f);
             TEVector2 currPt(x, y);
@@ -61,5 +58,3 @@ void SoundOscilloscope::Draw(float width, float height)
     drawList.AddText(TEVector2(pos.x + 8.0f, pos.y + 4.0f), TIMEGUI_COL32(180, 180, 180, 255),
                      "Live Waveform Oscilloscope");
 }
-
-} // namespace SoundStudio

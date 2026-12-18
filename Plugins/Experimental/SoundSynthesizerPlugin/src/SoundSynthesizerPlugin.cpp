@@ -1,24 +1,23 @@
 #include "SoundSynthesizerPlugin.hpp"
 #include "Log.h"
 #include "EditorMode.hpp"
-#include "Editor/SoundGraphAssetEditor.hpp"
+#include "Editor/SoundAssetEditor.hpp"
 #include "Graph/SoundNodeRegistry.hpp"
 #include "MCP/SoundSynthMCPTools.hpp"
+#include "MathUtils.hpp"
 
 void SoundSynthesizerPlugin::OnLoad()
 {
     TE_CORE_INFO("[SoundSynthesizerPlugin] Initializing SoundSynthesizerPlugin...");
 
     // 1. Initialize default DSP nodes
-    SoundStudio::SoundNodeRegistry::InitializeDefaults();
+    SoundNodeRegistry::InitializeDefaults();
 
     // 2. Register MCP Tools
-    SoundStudio::SoundSynthMCPTools::RegisterTools();
+    SoundSynthMCPTools::RegisterTools();
 
     TE_CORE_INFO("[SoundSynthesizerPlugin] SoundSynthesizerPlugin loaded successfully.");
 }
-
-#include <cmath>
 
 void SoundSynthesizerPlugin::OnUnload()
 {
@@ -43,7 +42,7 @@ void SoundSynthesizerPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 
     {
         float t = (float)i / (float)(waveSteps - 1);
         float px = min.x + 8.0f + t * (w - 16.0f);
-        float py = min.y + 18.0f + sinf(t * 6.2831853f * 1.5f) * 7.0f;
+        float py = min.y + 18.0f + Sin(t * 6.2831853f * 1.5f) * 7.0f;
         wavePts[i] = TEVector2(px, py);
     }
     dl.AddPolyline(wavePts, waveSteps, 0xFF00FFC8, 0, 2.0f);

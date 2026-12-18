@@ -2,9 +2,6 @@
 
 #include "../SoundGraphNode.hpp"
 
-namespace SoundStudio
-{
-
 class AudioOutputNode : public SoundGraphNode
 {
 public:
@@ -20,5 +17,3 @@ private:
     AudioBufferBlock m_LeftBlock;
     AudioBufferBlock m_RightBlock;
 };
-
-} // namespace SoundStudio

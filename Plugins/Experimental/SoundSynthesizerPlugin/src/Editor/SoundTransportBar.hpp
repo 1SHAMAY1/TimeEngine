@@ -1,20 +1,15 @@
 #pragma once
 
-#include <functional>
-
-namespace SoundStudio
-{
+#include "EngineTypes/TEFunction.hpp"
 
 class SoundTransportBar
 {
 public:
     SoundTransportBar() = default;
 
-    std::function<void()> OnPlay;
-    std::function<void()> OnStop;
-    std::function<void()> OnBake;
+    TEFunction<void()> OnPlay;
+    TEFunction<void()> OnStop;
+    TEFunction<void()> OnBake;
 
     void Draw(bool isPlaying, float &masterGain);
 };
-
-} // namespace SoundStudio

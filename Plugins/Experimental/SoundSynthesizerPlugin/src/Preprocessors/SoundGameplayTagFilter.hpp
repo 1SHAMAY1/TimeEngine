@@ -2,9 +2,6 @@
 
 #include "EngineTypes/TEString.hpp"
 
-namespace SoundStudio
-{
-
 class SoundGameplayTagFilter
 {
 public:
@@ -12,5 +9,3 @@ public:
     static bool IsSynthMuted();
     static float GetTagVolumeMultiplier();
 };
-
-} // namespace SoundStudio

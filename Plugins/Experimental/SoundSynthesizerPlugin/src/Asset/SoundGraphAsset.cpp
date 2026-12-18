@@ -1,9 +1,9 @@
 #include "SoundGraphAsset.hpp"
+#include "AssetManager.hpp"
 #include "../Graph/Nodes/DSPNodes.hpp"
 #include "Log.h"
 
-namespace SoundStudio
-{
+TE_REGISTER_ASSET(SoundGraphAsset);
 
 SoundGraphAsset::SoundGraphAsset() { m_Graph = CreateRef<SoundGraph>(); }
 
@@ -73,5 +73,3 @@ bool SoundGraphAsset::SaveToFile(const TEString &path)
 }
 
 void SoundGraphAsset::OnContentBrowserCreate(const TEString &path) { LoadFromFile(path); }
-
-} // namespace SoundStudio

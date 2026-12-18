@@ -47,7 +47,7 @@ bool PCGGraph::Execute(PCGExecutionContext &ctx)
             }
         }
 
-        auto pcgNode = std::dynamic_pointer_cast<PCGNode>(node);
+        auto pcgNode = DynamicCastRef<PCGNode>(node);
         if (pcgNode)
         {
             if (!pcgNode->Execute(ctx))

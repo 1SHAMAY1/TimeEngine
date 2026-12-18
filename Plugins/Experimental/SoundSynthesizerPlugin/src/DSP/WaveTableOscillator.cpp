@@ -1,9 +1,6 @@
 #include "WaveTableOscillator.hpp"
 #include "AudioDSPUtils.hpp"
-#include <cmath>
-
-namespace SoundStudio
-{
+#include "MathUtils.hpp"
 
 float WaveTableOscillator::ProcessSample(float sampleRate)
 {
@@ -12,12 +9,12 @@ float WaveTableOscillator::ProcessSample(float sampleRate)
     switch (m_Type)
     {
     case EWaveformType::Sine:
-        outSample = std::sin(m_Phase * AudioDSPUtils::TWO_PI);
+        outSample = Sin(m_Phase * AudioDSPUtils::TWO_PI);
         break;
 
     case EWaveformType::Sawtooth:
         // Naive sawtooth: -1.0 to +1.0
-        outSample = 2.0f * (m_Phase - std::floor(m_Phase + 0.5f));
+        outSample = 2.0f * (m_Phase - Floor(m_Phase + 0.5f));
         break;
 
     case EWaveformType::Square:
@@ -26,7 +23,7 @@ float WaveTableOscillator::ProcessSample(float sampleRate)
 
     case EWaveformType::Triangle:
         // Naive triangle
-        outSample = 4.0f * std::fabs(m_Phase - std::floor(m_Phase + 0.75f) + 0.25f) - 1.0f;
+        outSample = 4.0f * Abs(m_Phase - Floor(m_Phase + 0.75f) + 0.25f) - 1.0f;
         break;
 
     case EWaveformType::WhiteNoise:
@@ -52,7 +49,7 @@ float WaveTableOscillator::ProcessSample(float sampleRate)
     m_Phase += m_Frequency / sampleRate;
     if (m_Phase >= 1.0f)
     {
-        m_Phase -= std::floor(m_Phase);
+        m_Phase -= Floor(m_Phase);
     }
 
     return outSample;
@@ -65,5 +62,3 @@ void WaveTableOscillator::ProcessBlock(float sampleRate, AudioBufferBlock &outBl
         outBlock.Samples[i] = ProcessSample(sampleRate);
     }
 }
-
-} // namespace SoundStudio

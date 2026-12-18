@@ -1,4 +1,7 @@
 #include "AdaptiveMusicPlugin.hpp"
+#include "MathUtils.hpp"
+#include "TestHarness.hpp"
+#include "TestRegistry.hpp"
 
 TE_REGISTER_PLUGIN(AdaptiveMusicPlugin)
 
@@ -12,9 +15,6 @@ void AdaptiveMusicPlugin::OnUnload()
     // TODO: Cleanup components
 }
 
-#include "TestHarness.hpp"
-#include "TestRegistry.hpp"
-
 void AdaptiveMusicPlugin::RegisterTests()
 {
     TestRegistry::RegisterTest("AdaptiveMusic", "StemCrossfadeInterpolation", false,
@@ -25,14 +25,14 @@ void AdaptiveMusicPlugin::RegisterTests()
                                    float blendFactor = 0.5f;
 
                                    // Equal-power crossfade calculation: cos and sin curves
-                                   float volA = std::cos(blendFactor * 1.5707963f);
-                                   float volB = std::sin(blendFactor * 1.5707963f);
+                                   float volA = Cos(blendFactor * 1.5707963f);
+                                   float volB = Sin(blendFactor * 1.5707963f);
 
                                    TE_CHECK(volA > 0.6f && volA < 0.8f);
                                    TE_CHECK(volB > 0.6f && volB < 0.8f);
                                    // Energy conservation check (volA^2 + volB^2 approx 1.0)
                                    float energy = volA * volA + volB * volB;
-                                   TE_CHECK(std::abs(energy - 1.0f) < 0.01f);
+                                   TE_CHECK(Abs(energy - 1.0f) < 0.01f);
                                });
 }
 

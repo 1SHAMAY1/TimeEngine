@@ -25,7 +25,7 @@ public:
 
     void OnUpdate(float dt);
 
-    IK::IKSolverType SolverType = IK::IKSolverType::TwoBone2D;
+    IKSolverType SolverType = IKSolverType::TwoBone2D;
 
     void SetTargetPosition(const TEVector2 &pos) { m_TargetPosition = pos; }
     TEVector2 GetTargetPosition() const { return m_TargetPosition; }

@@ -1,15 +1,6 @@
 #pragma once
 #include "ParticleModule.hpp"
-#include <cmath>
-#include <random>
-
-inline float RandomFloat(float minVal, float maxVal)
-{
-    static std::random_device rd;
-    static std::mt19937 gen(rd());
-    std::uniform_real_distribution<float> dis(minVal, maxVal);
-    return dis(gen);
-}
+#include "MathUtils.hpp"
 
 class SpawnRateModule : public ParticleModule
 {
@@ -106,9 +97,9 @@ public:
         case EEmissionShape::Circle2D:
         {
             float angle = RandomFloat(0.0f, 6.2831853f);
-            float r = SurfaceOnly ? Radius : Radius * std::sqrt(RandomFloat(0.0f, 1.0f));
-            offset.x = std::cos(angle) * r;
-            offset.y = std::sin(angle) * r;
+            float r = SurfaceOnly ? Radius : Radius * Sqrt(RandomFloat(0.0f, 1.0f));
+            offset.x = Cos(angle) * r;
+            offset.y = Sin(angle) * r;
             offset.z = 0.0f;
             break;
         }
@@ -126,8 +117,8 @@ public:
             float halfArc = (ArcAngle * 0.5f) * (3.14159265f / 180.0f);
             float angle = RandomFloat(-halfArc, halfArc) + 1.5707963f; // Upwards bias
             float r = SurfaceOnly ? Radius : Radius * RandomFloat(0.0f, 1.0f);
-            offset.x = std::cos(angle) * r;
-            offset.y = std::sin(angle) * r;
+            offset.x = Cos(angle) * r;
+            offset.y = Sin(angle) * r;
             offset.z = 0.0f;
             break;
         }
@@ -137,11 +128,11 @@ public:
             float u = RandomFloat(0.0f, 1.0f);
             float v = RandomFloat(0.0f, 1.0f);
             float theta = u * 2.0f * 3.14159265f;
-            float phi = std::acos(2.0f * v - 1.0f);
-            float r = SurfaceOnly ? Radius : Radius * std::cbrt(RandomFloat(0.0f, 1.0f));
-            offset.x = r * std::sin(phi) * std::cos(theta);
-            offset.y = r * std::sin(phi) * std::sin(theta);
-            offset.z = r * std::cos(phi);
+            float phi = Acos(2.0f * v - 1.0f);
+            float r = SurfaceOnly ? Radius : Radius * Cbrt(RandomFloat(0.0f, 1.0f));
+            offset.x = r * Sin(phi) * Cos(theta);
+            offset.y = r * Sin(phi) * Sin(theta);
+            offset.z = r * Cos(phi);
             break;
         }
 
@@ -181,11 +172,11 @@ public:
         float spreadRad = (SpreadAngle * 0.5f) * (3.14159265f / 180.0f);
         float angleOffset = RandomFloat(-spreadRad, spreadRad);
 
-        float baseAngle = std::atan2(Direction.y, Direction.x);
+        float baseAngle = Atan2(Direction.y, Direction.x);
         float finalAngle = baseAngle + angleOffset;
 
-        particle.Velocity.x = std::cos(finalAngle) * speed;
-        particle.Velocity.y = std::sin(finalAngle) * speed;
+        particle.Velocity.x = Cos(finalAngle) * speed;
+        particle.Velocity.y = Sin(finalAngle) * speed;
         particle.Velocity.z = Direction.z * speed;
     }
 };

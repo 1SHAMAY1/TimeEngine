@@ -4,11 +4,6 @@
 #include "../Core/BoneHierarchy.hpp"
 #include "../Core/SkinTable.hpp"
 #include "Asset.hpp"
-#include <memory>
-#include <unordered_map>
-
-namespace Skeletal2D
-{
 
 class SkeletalDataAsset : public Asset
 {
@@ -22,7 +17,7 @@ public:
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
 
     virtual TEString GetDefaultExtension() const override { return ".teskeleton"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/SkeletalIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Plugins/Experimental/Skeletal2DPlugin/Resources/Icons/PluginIcon.png"; }
 
     virtual TERef<Asset> Clone() const override;
     virtual bool LoadFromFile(const TEString &path) override;
@@ -57,5 +52,3 @@ private:
     SkinData m_DefaultSkin;
     TEMap<TEString, TERef<AnimationClip>> m_Animations;
 };
-
-} // namespace Skeletal2D

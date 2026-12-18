@@ -3,11 +3,6 @@
 #include "../SoundStudioTypes.hpp"
 #include "GameplayUtils.hpp"
 #include "TimeGUI.hpp"
-#include <vector>
-
-namespace SoundStudio
-{
-
 class SoundOscilloscope
 {
 public:
@@ -20,5 +15,3 @@ private:
     TEArray<float> m_WaveformHistory;
     size_t m_HistoryIndex = 0;
 };
-
-} // namespace SoundStudio

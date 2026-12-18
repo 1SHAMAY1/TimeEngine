@@ -1,6 +1,7 @@
-#include "TTSAssetEditor.hpp"
+﻿#include "TTSAssetEditor.hpp"
 #include "../TTSAudioEngine.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
 
@@ -142,23 +143,26 @@ void TTSAssetEditor::DrawEditor(EditorTab &tab)
 void TTSAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "TextToAudioPlugin/PluginIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
     float h = max.y - min.y;
     float pad = w * 0.12f;
 
     // Background in Emerald/Teal
-    dl.AddRectFilled(min, max, IM_COL32(35, 120, 100, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(35, 120, 100, 230), 4.0f);
 
     TEVector2 cMin(min.x + pad, min.y + pad);
     TEVector2 cMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(cMin, cMax, IM_COL32(18, 30, 28, 255), 2.0f);
+    dl.AddRectFilled(cMin, cMax, TIMEGUI_COL32(18, 30, 28, 255), 2.0f);
 
     // Speech bubble outline + sound waves
     float cx = (cMin.x + cMax.x) * 0.5f;
     float cy = (cMin.y + cMax.y) * 0.5f;
-    dl.AddCircle(TEVector2(cx, cy), (cMax.x - cMin.x) * 0.28f, IM_COL32(0, 220, 180, 255), 24, 2.0f);
-    dl.AddLine(TEVector2(cx - 6.0f, cy), TEVector2(cx + 6.0f, cy), IM_COL32(255, 255, 255, 255), 2.0f);
-    dl.AddLine(TEVector2(cx - 3.0f, cy - 4.0f), TEVector2(cx + 3.0f, cy - 4.0f), IM_COL32(255, 255, 255, 255), 2.0f);
+    dl.AddCircle(TEVector2(cx, cy), (cMax.x - cMin.x) * 0.28f, TIMEGUI_COL32(0, 220, 180, 255), 24, 2.0f);
+    dl.AddLine(TEVector2(cx - 6.0f, cy), TEVector2(cx + 6.0f, cy), TIMEGUI_COL32(255, 255, 255, 255), 2.0f);
+    dl.AddLine(TEVector2(cx - 3.0f, cy - 4.0f), TEVector2(cx + 3.0f, cy - 4.0f), TIMEGUI_COL32(255, 255, 255, 255), 2.0f);
+    */
 }
 
 TE_REGISTER_ASSET_EDITOR(TTSAssetEditor);

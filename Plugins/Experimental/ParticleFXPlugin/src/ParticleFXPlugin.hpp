@@ -1,7 +1,6 @@
 #pragma once
 #include "Plugin/IPlugin.hpp"
 #include "Gameplay/ParticleSystemGameplayLib.hpp"
-#include <memory>
 
 class ParticleFXPlugin : public IPlugin
 {

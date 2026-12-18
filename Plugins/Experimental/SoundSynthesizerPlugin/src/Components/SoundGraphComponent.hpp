@@ -23,28 +23,28 @@ public:
     void OnInitialize() override
     {
         TComponent::OnInitialize();
-        m_Evaluator = CreateRef<SoundStudio::SoundGraphEvaluator>();
+        m_Evaluator = CreateRef<SoundGraphEvaluator>();
     }
 
     void Tick(float deltaTime) override
     {
         if (AutoPlay && m_Evaluator && m_Evaluator->GetGraph())
         {
-            if (!SoundStudio::SoundGameplayTagFilter::ShouldSynthesize())
+            if (!SoundGameplayTagFilter::ShouldSynthesize())
                 return;
 
-            SoundStudio::StereoAudioBlock stereo;
+            StereoAudioBlock stereo;
             m_Evaluator->ProcessBlock(stereo);
 
-            float tagVol = SoundStudio::SoundGameplayTagFilter::GetTagVolumeMultiplier();
-            for (uint32_t i = 0; i < SoundStudio::AUDIO_BLOCK_SIZE; ++i)
+            float tagVol = SoundGameplayTagFilter::GetTagVolumeMultiplier();
+            for (uint32_t i = 0; i < AUDIO_BLOCK_SIZE; ++i)
             {
                 stereo.Left.Samples[i] *= Volume * tagVol;
             }
 
             // Stream to audio engine
-            AudioEngine::SubmitPCMFrames(stereo.Left.Samples, SoundStudio::AUDIO_BLOCK_SIZE,
-                                         SoundStudio::DEFAULT_SAMPLE_RATE, 1);
+            AudioEngine::SubmitPCMFrames(stereo.Left.Samples, AUDIO_BLOCK_SIZE,
+                                         DEFAULT_SAMPLE_RATE, 1);
         }
     }
 
@@ -71,7 +71,7 @@ public:
     virtual TEString GetClassName() const override { return StaticClassName; }
 
 private:
-    TERef<SoundStudio::SoundGraphEvaluator> m_Evaluator;
+    TERef<SoundGraphEvaluator> m_Evaluator;
 };
 
 #ifdef TE_EDITOR
@@ -80,6 +80,4 @@ T_REGISTER_PROPERTY(SoundGraphComponent, TEString, GraphAssetPath, "Sound Graph 
 T_REGISTER_PROPERTY(SoundGraphComponent, float, Volume, "Volume")
 T_REGISTER_PROPERTY(SoundGraphComponent, bool, AutoPlay, "Auto Play")
 T_REGISTER_PROPERTY(SoundGraphComponent, bool, Spatial, "2D Spatial Audio")
-T_REGISTER_PRESET(SoundGraphComponent, "Procedural Sound Graph", "Audio",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<SoundGraphComponent>(id); })
 #endif

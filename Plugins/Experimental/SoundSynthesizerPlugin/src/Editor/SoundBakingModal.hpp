@@ -2,11 +2,6 @@
 
 #include "../Baking/SoundBaker.hpp"
 #include "../Graph/SoundGraph.hpp"
-#include <memory>
-
-namespace SoundStudio
-{
-
 class SoundBakingModal
 {
 public:
@@ -21,5 +16,3 @@ private:
     SoundBakeOptions m_Options;
     TEString m_PathBuffer = "Assets/Sounds/ProceduralSound.wav";
 };
-
-} // namespace SoundStudio

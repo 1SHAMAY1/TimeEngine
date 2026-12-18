@@ -1,11 +1,7 @@
 #include "SoundBaker.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
-#include <vector>
-
-namespace SoundStudio
-{
+#include "MathUtils.hpp"
 
 #pragma pack(push, 1)
 struct WAVHeader
@@ -66,8 +62,8 @@ bool SoundBaker::BakeGraphToWAV(TERef<SoundGraph> graph, const SoundBakeOptions 
 
         for (uint32_t s = 0; s < AUDIO_BLOCK_SIZE; ++s)
         {
-            float l = std::clamp(stereo.Left.Samples[s], -1.0f, 1.0f);
-            float r = std::clamp(stereo.Right.Samples[s], -1.0f, 1.0f);
+            float l = Clamp(stereo.Left.Samples[s], -1.0f, 1.0f);
+            float r = Clamp(stereo.Right.Samples[s], -1.0f, 1.0f);
 
             int16_t pcmL = (int16_t)(l * 32767.0f);
             int16_t pcmR = (int16_t)(r * 32767.0f);
@@ -80,14 +76,6 @@ bool SoundBaker::BakeGraphToWAV(TERef<SoundGraph> graph, const SoundBakeOptions 
         }
     }
 
-    // Write WAV file
-    std::ofstream out(options.OutputPath.c_str(), std::ios::binary);
-    if (!out.is_open())
-    {
-        TE_CORE_ERROR("[SoundBaker] Failed to open output file for writing: {0}", options.OutputPath.c_str());
-        return false;
-    }
-
     WAVHeader header;
     header.NumChannels = (uint16_t)options.Channels;
     header.SampleRate = options.SampleRate;
@@ -97,13 +85,18 @@ bool SoundBaker::BakeGraphToWAV(TERef<SoundGraph> graph, const SoundBakeOptions 
     header.Subchunk2Size = (uint32_t)(pcmData.size() * sizeof(int16_t));
     header.ChunkSize = 36 + header.Subchunk2Size;
 
-    out.write((const char *)&header, sizeof(WAVHeader));
-    out.write((const char *)pcmData.data(), pcmData.size() * sizeof(int16_t));
-    out.close();
+    TEArray<uint8_t> fileBytes;
+    fileBytes.resize(sizeof(WAVHeader) + pcmData.size() * sizeof(int16_t));
+    TEMemory::Copy(fileBytes.data(), &header, sizeof(WAVHeader));
+    TEMemory::Copy(fileBytes.data() + sizeof(WAVHeader), pcmData.data(), pcmData.size() * sizeof(int16_t));
+
+    if (!TEFileSystem::WriteAllBytes(options.OutputPath, fileBytes.data(), fileBytes.size()))
+    {
+        TE_CORE_ERROR("[SoundBaker] Failed to open output file for writing: {0}", options.OutputPath.c_str());
+        return false;
+    }
 
     TE_CORE_INFO("[SoundBaker] Successfully baked audio to '{0}' ({1} samples written).", options.OutputPath.c_str(),
                  totalSamples);
     return true;
 }
-
-} // namespace SoundStudio

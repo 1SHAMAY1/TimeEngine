@@ -1,8 +1,5 @@
 #include "EffectNodes.hpp"
 
-namespace SoundStudio
-{
-
 // 1. Delay Node
 DelayNode::DelayNode()
 {
@@ -53,5 +50,3 @@ void ReverbNode::ExecuteDSP(const AudioDSPContext &ctx)
         outBlock.Samples[i] = (outStereo.Left.Samples[i] + outStereo.Right.Samples[i]) * 0.5f;
     }
 }
-
-} // namespace SoundStudio

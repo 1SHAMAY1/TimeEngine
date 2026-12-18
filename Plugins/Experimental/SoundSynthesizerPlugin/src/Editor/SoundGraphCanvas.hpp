@@ -2,10 +2,6 @@
 
 #include "../Graph/SoundGraph.hpp"
 #include "TimeGUI.hpp"
-#include <memory>
-
-namespace SoundStudio
-{
 
 class SoundGraphCanvas
 {
@@ -27,5 +23,3 @@ private:
     uint64_t m_ActiveDraggingPinId = 0;
     TEVector2 m_DragStartPos = {0.0f, 0.0f};
 };
-
-} // namespace SoundStudio

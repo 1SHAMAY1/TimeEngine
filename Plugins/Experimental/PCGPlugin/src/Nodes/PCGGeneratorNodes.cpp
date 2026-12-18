@@ -1,6 +1,5 @@
 #include "Nodes/PCGGeneratorNodes.hpp"
 #include "MathUtils.hpp"
-#include <cmath>
 
 // ==========================================
 // PCGGridGeneratorNode
@@ -22,9 +21,9 @@ PCGGridGeneratorNode::PCGGridGeneratorNode()
 
 bool PCGGridGeneratorNode::Execute(PCGExecutionContext &ctx)
 {
-    float cellX = std::max(0.1f, std::stof(GetProperty("CellSizeX", "2.0").c_str()));
-    float cellY = std::max(0.1f, std::stof(GetProperty("CellSizeY", "2.0").c_str()));
-    float jitter = std::stof(GetProperty("Jitter", "0.0").c_str());
+    float cellX = Max(0.1f, GetProperty("CellSizeX", "2.0").ToFloat());
+    float cellY = Max(0.1f, GetProperty("CellSizeY", "2.0").ToFloat());
+    float jitter = GetProperty("Jitter", "0.0").ToFloat();
 
     auto outData = CreateRef<PCGPointData>();
 
@@ -35,7 +34,7 @@ bool PCGGridGeneratorNode::Execute(PCGExecutionContext &ctx)
             float jx = (jitter > 0.0f) ? ctx.RandomFloat(-jitter, jitter) : 0.0f;
             float jy = (jitter > 0.0f) ? ctx.RandomFloat(-jitter, jitter) : 0.0f;
 
-            PCGPoint pt(TEVector(x + jx, y + jy, 0.0f), 1.0f, std::min(cellX, cellY) * 0.5f);
+            PCGPoint pt(TEVector(x + jx, y + jy, 0.0f), 1.0f, Min(cellX, cellY) * 0.5f);
             pt.Seed = ctx.Seed + static_cast<uint32_t>(outData->GetCount());
             outData->AddPoint(pt);
         }
@@ -64,7 +63,7 @@ PCGRandomScatterNode::PCGRandomScatterNode()
 
 bool PCGRandomScatterNode::Execute(PCGExecutionContext &ctx)
 {
-    int count = std::max(1, std::stoi(GetProperty("PointCount", "100").c_str()));
+    int count = Max(1, GetProperty("PointCount", "100").ToInt());
     bool randomRot = GetProperty("RandomRotation", "true") == "true";
 
     auto outData = CreateRef<PCGPointData>();
@@ -113,12 +112,12 @@ struct GridCoord
 
 bool PCGPoissonDiskNode::Execute(PCGExecutionContext &ctx)
 {
-    float r = std::max(0.5f, std::stof(GetProperty("MinDistance", "3.0").c_str()));
-    int k = std::max(5, std::stoi(GetProperty("MaxCandidates", "30").c_str()));
+    float r = Max(0.5f, GetProperty("MinDistance", "3.0").ToFloat());
+    int k = Max(5, GetProperty("MaxCandidates", "30").ToInt());
 
-    float cellSize = r / std::sqrt(2.0f);
-    int gridW = std::max(1, static_cast<int>(std::ceil((ctx.BoundsMax.x - ctx.BoundsMin.x) / cellSize)));
-    int gridH = std::max(1, static_cast<int>(std::ceil((ctx.BoundsMax.y - ctx.BoundsMin.y) / cellSize)));
+    float cellSize = r / Sqrt(2.0f);
+    int gridW = Max(1, static_cast<int>(Ceil((ctx.BoundsMax.x - ctx.BoundsMin.x) / cellSize)));
+    int gridH = Max(1, static_cast<int>(Ceil((ctx.BoundsMax.y - ctx.BoundsMin.y) / cellSize)));
 
     TEArray<int> grid;
     grid.Resize(gridW * gridH, -1);
@@ -127,8 +126,8 @@ bool PCGPoissonDiskNode::Execute(PCGExecutionContext &ctx)
 
     auto toGrid = [&](const TEVector2 &p) -> GridCoord
     {
-        return GridCoord{std::clamp(static_cast<int>((p.x - ctx.BoundsMin.x) / cellSize), 0, gridW - 1),
-                         std::clamp(static_cast<int>((p.y - ctx.BoundsMin.y) / cellSize), 0, gridH - 1)};
+        return GridCoord{Clamp(static_cast<int>((p.x - ctx.BoundsMin.x) / cellSize), 0, gridW - 1),
+                         Clamp(static_cast<int>((p.y - ctx.BoundsMin.y) / cellSize), 0, gridH - 1)};
     };
 
     TEVector2 firstPoint(ctx.RandomFloat(ctx.BoundsMin.x, ctx.BoundsMax.x),
@@ -148,7 +147,7 @@ bool PCGPoissonDiskNode::Execute(PCGExecutionContext &ctx)
         {
             float angle = ctx.RandomFloat(0.0f, 6.2831853f);
             float dist = ctx.RandomFloat(r, 2.0f * r);
-            TEVector2 candidate = current + TEVector2(std::cos(angle) * dist, std::sin(angle) * dist);
+            TEVector2 candidate = current + TEVector2(Cos(angle) * dist, Sin(angle) * dist);
 
             if (candidate.x < ctx.BoundsMin.x || candidate.x > ctx.BoundsMax.x || candidate.y < ctx.BoundsMin.y ||
                 candidate.y > ctx.BoundsMax.y)
@@ -157,10 +156,10 @@ bool PCGPoissonDiskNode::Execute(PCGExecutionContext &ctx)
             GridCoord cg = toGrid(candidate);
             bool ok = true;
 
-            int minX = std::max(0, cg.x - 2);
-            int maxX = std::min(gridW - 1, cg.x + 2);
-            int minY = std::max(0, cg.y - 2);
-            int maxY = std::min(gridH - 1, cg.y + 2);
+            int minX = Max(0, cg.x - 2);
+            int maxX = Min(gridW - 1, cg.x + 2);
+            int minY = Max(0, cg.y - 2);
+            int maxY = Min(gridH - 1, cg.y + 2);
 
             for (int gx = minX; gx <= maxX && ok; ++gx)
             {
@@ -221,12 +220,12 @@ PCGSplinePathNode::PCGSplinePathNode()
 
 bool PCGSplinePathNode::Execute(PCGExecutionContext &ctx)
 {
-    float step = std::max(0.1f, std::stof(GetProperty("StepDistance", "1.5").c_str()));
-    float sx = std::stof(GetProperty("StartX", "-40.0").c_str());
-    float sy = std::stof(GetProperty("StartY", "0.0").c_str());
-    float ex = std::stof(GetProperty("EndX", "40.0").c_str());
-    float ey = std::stof(GetProperty("EndY", "0.0").c_str());
-    float curve = std::stof(GetProperty("Curvature", "10.0").c_str());
+    float step = Max(0.1f, GetProperty("StepDistance", "1.5").ToFloat());
+    float sx = GetProperty("StartX", "-40.0").ToFloat();
+    float sy = GetProperty("StartY", "0.0").ToFloat();
+    float ex = GetProperty("EndX", "40.0").ToFloat();
+    float ey = GetProperty("EndY", "0.0").ToFloat();
+    float curve = GetProperty("Curvature", "10.0").ToFloat();
 
     TEVector2 p0(sx, sy);
     TEVector2 p2(ex, ey);
@@ -237,7 +236,7 @@ bool PCGSplinePathNode::Execute(PCGExecutionContext &ctx)
 
     auto outData = CreateRef<PCGPointData>();
     float totalDist = (p2 - p0).Length();
-    int numSteps = std::max(2, static_cast<int>(totalDist / step));
+    int numSteps = Max(2, static_cast<int>(totalDist / step));
 
     for (int i = 0; i <= numSteps; ++i)
     {
@@ -246,7 +245,7 @@ bool PCGSplinePathNode::Execute(PCGExecutionContext &ctx)
         TEVector2 pos = p0 * ((1.0f - t) * (1.0f - t)) + p1 * (2.0f * (1.0f - t) * t) + p2 * (t * t);
         TEVector2 tangent = ((p1 - p0) * (2.0f * (1.0f - t)) + (p2 - p1) * (2.0f * t)).Normalized();
 
-        float angle = std::atan2(tangent.y, tangent.x);
+        float angle = Atan2(tangent.y, tangent.x);
         PCGPoint pt(TEVector(pos.x, pos.y, 0.0f), 1.0f, step * 0.5f);
         pt.Rotation = TEQuat::AngleAxis(angle, TEVector(0.0f, 0.0f, 1.0f));
         outData->AddPoint(pt);

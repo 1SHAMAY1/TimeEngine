@@ -1,8 +1,5 @@
 #include "FilterNode.hpp"
 
-namespace SoundStudio
-{
-
 FilterNode::FilterNode()
 {
     AddInputPin("Audio In", EAudioPinType::AudioSignal, 0.0f);
@@ -28,5 +25,3 @@ void FilterNode::ExecuteDSP(const AudioDSPContext &ctx)
         outBlock.Samples[i] = m_Filter.ProcessSample(inBlock.Samples[i]);
     }
 }
-
-} // namespace SoundStudio

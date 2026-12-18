@@ -1,7 +1,6 @@
 #pragma once
 #include "PhysicsWorld.hpp"
 #include "ParticleModule.hpp"
-#include <algorithm>
 
 class GravityForceModule : public ParticleModule
 {
@@ -33,7 +32,7 @@ public:
         if (!m_Enabled || Drag <= 0.0f)
             return;
 
-        float damping = std::max(0.0f, 1.0f - Drag * dt);
+        float damping = Max(0.0f, 1.0f - Drag * dt);
         particle.Velocity *= damping;
     }
 };

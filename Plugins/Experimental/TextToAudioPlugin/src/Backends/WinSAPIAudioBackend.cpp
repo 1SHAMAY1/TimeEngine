@@ -1,5 +1,6 @@
 #include "WinSAPIAudioBackend.hpp"
 #include "Log.h"
+#include "MathUtils.hpp"
 
 #ifdef TE_PLATFORM_WINDOWS
 #ifndef WIN32_LEAN_AND_MEAN
@@ -29,7 +30,7 @@ WinSAPIAudioBackend::~WinSAPIAudioBackend() { Shutdown(); }
 
 bool WinSAPIAudioBackend::Initialize()
 {
-    std::lock_guard<std::mutex> lock(m_Mutex);
+    TELockGuard lock(m_Mutex);
     if (m_Initialized)
         return true;
 
@@ -70,7 +71,7 @@ bool WinSAPIAudioBackend::Initialize()
 
 void WinSAPIAudioBackend::Shutdown()
 {
-    std::lock_guard<std::mutex> lock(m_Mutex);
+    TELockGuard<TEMutex> lock(m_Mutex);
     if (!m_Initialized)
         return;
 
@@ -94,7 +95,7 @@ void WinSAPIAudioBackend::Shutdown()
 
 bool WinSAPIAudioBackend::SynthesizeAndPlay(const TTSProcessedSpeech &speech, const TTSSpeakRequest &request)
 {
-    std::lock_guard<std::mutex> lock(m_Mutex);
+    TELockGuard<TEMutex> lock(m_Mutex);
     if (!m_Initialized || !m_pVoice)
     {
         if (!Initialize())
@@ -106,12 +107,13 @@ bool WinSAPIAudioBackend::SynthesizeAndPlay(const TTSProcessedSpeech &speech, co
 
     // Apply Rate (-10 to +10)
     long sapiRate = (long)((request.Rate - 1.0f) * 10.0f);
-    sapiRate = (std::max)(-10L, (std::min)(10L, sapiRate));
+    sapiRate = Clamp(sapiRate, -10L, 10L);
     pVoice->SetRate(sapiRate);
 
     // Apply Volume (0 to 100)
-    USHORT sapiVol = (USHORT)((std::max)(0.0f, (std::min)(1.0f, request.Volume)) * 100.0f);
+    USHORT sapiVol = (USHORT)(Clamp(request.Volume, 0.0f, 1.0f) * 100.0f);
     pVoice->SetVolume(sapiVol);
+
 
     // Purge previous speech if interrupt is requested
     DWORD flags = 0;
@@ -155,7 +157,7 @@ bool WinSAPIAudioBackend::SynthesizeAndPlay(const TTSProcessedSpeech &speech, co
 
 void WinSAPIAudioBackend::Stop()
 {
-    std::lock_guard<std::mutex> lock(m_Mutex);
+    TELockGuard lock(m_Mutex);
 #ifdef TE_PLATFORM_WINDOWS
     if (m_pVoice)
     {
@@ -168,7 +170,7 @@ void WinSAPIAudioBackend::Stop()
 TEArray<TEString> WinSAPIAudioBackend::GetAvailableVoices()
 {
     TEArray<TEString> voices;
-    std::lock_guard<std::mutex> lock(m_Mutex);
+    TELockGuard lock(m_Mutex);
 
 #ifdef TE_PLATFORM_WINDOWS
     IEnumSpObjectTokens *pEnum = nullptr;
@@ -206,7 +208,7 @@ TEArray<TEString> WinSAPIAudioBackend::GetAvailableVoices()
 
 bool WinSAPIAudioBackend::SetVoice(const TEString &voiceName)
 {
-    std::lock_guard<std::mutex> lock(m_Mutex);
+    TELockGuard lock(m_Mutex);
 #ifdef TE_PLATFORM_WINDOWS
     if (!m_pVoice)
         return false;

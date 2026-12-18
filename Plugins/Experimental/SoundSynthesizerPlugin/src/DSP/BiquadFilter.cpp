@@ -1,9 +1,6 @@
 #include "BiquadFilter.hpp"
 #include "AudioDSPUtils.hpp"
-#include <cmath>
-
-namespace SoundStudio
-{
+#include "MathUtils.hpp"
 
 void BiquadFilter::SetParameters(EFilterType type, float cutoffHz, float q, float sampleRate)
 {
@@ -11,8 +8,8 @@ void BiquadFilter::SetParameters(EFilterType type, float cutoffHz, float q, floa
     q = AudioDSPUtils::Clamp(q, 0.1f, 30.0f);
 
     float omega = AudioDSPUtils::TWO_PI * cutoffHz / sampleRate;
-    float sinOmega = std::sin(omega);
-    float cosOmega = std::cos(omega);
+    float sinOmega = Sin(omega);
+    float cosOmega = Cos(omega);
     float alpha = sinOmega / (2.0f * q);
 
     float a0 = 1.0f;
@@ -101,5 +98,3 @@ void BiquadFilter::Reset()
     m_X1 = m_X2 = 0.0f;
     m_Y1 = m_Y2 = 0.0f;
 }
-
-} // namespace SoundStudio

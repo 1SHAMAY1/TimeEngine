@@ -1,6 +1,5 @@
 #include "Nodes/PCGStructuralNodes.hpp"
-#include <algorithm>
-#include <vector>
+#include "MathUtils.hpp"
 
 // ==========================================
 // PCGWilsonMazeNode
@@ -23,9 +22,9 @@ PCGWilsonMazeNode::PCGWilsonMazeNode()
 
 bool PCGWilsonMazeNode::Execute(PCGExecutionContext &ctx)
 {
-    int w = std::clamp(std::stoi(GetProperty("GridWidth", "15").c_str()), 3, 100);
-    int h = std::clamp(std::stoi(GetProperty("GridHeight", "15").c_str()), 3, 100);
-    float spacing = std::max(0.5f, std::stof(GetProperty("CellSpacing", "2.0").c_str()));
+    int w = Clamp(GetProperty("GridWidth", "15").ToInt(), 3, 100);
+    int h = Clamp(GetProperty("GridHeight", "15").ToInt(), 3, 100);
+    float spacing = Max(0.5f, GetProperty("CellSpacing", "2.0").ToFloat());
 
     TEArray<bool> inTree(w * h, false);
     TEArray<int> next(w * h, -1);
@@ -127,11 +126,11 @@ PCGCellularAutomataNode::PCGCellularAutomataNode()
 
 bool PCGCellularAutomataNode::Execute(PCGExecutionContext &ctx)
 {
-    int w = std::clamp(std::stoi(GetProperty("Width", "25").c_str()), 5, 120);
-    int h = std::clamp(std::stoi(GetProperty("Height", "25").c_str()), 5, 120);
-    int fillPercent = std::clamp(std::stoi(GetProperty("FillPercent", "45").c_str()), 10, 90);
-    int iterations = std::clamp(std::stoi(GetProperty("Iterations", "4").c_str()), 1, 10);
-    float cellSize = std::max(0.5f, std::stof(GetProperty("CellSize", "2.0").c_str()));
+    int w = Clamp(GetProperty("Width", "25").ToInt(), 5, 120);
+    int h = Clamp(GetProperty("Height", "25").ToInt(), 5, 120);
+    int fillPercent = Clamp(GetProperty("FillPercent", "45").ToInt(), 10, 90);
+    int iterations = Clamp(GetProperty("Iterations", "4").ToInt(), 1, 10);
+    float cellSize = Max(0.5f, GetProperty("CellSize", "2.0").ToFloat());
 
     TEArray<int> map(w * h, 1);
     for (int y = 0; y < h; ++y)
@@ -235,11 +234,11 @@ struct BSPRect
         else if (h > w && h / w >= 1.25f)
             splitH = true;
 
-        float max = (splitH ? h : w) - minSize;
-        if (max <= minSize)
+        float maxVal = (splitH ? h : w) - minSize;
+        if (maxVal <= minSize)
             return false;
 
-        float split = ctx.RandomFloat(minSize, max);
+        float split = ctx.RandomFloat(minSize, maxVal);
         if (splitH)
         {
             left = CreateScope<BSPRect>(BSPRect{x, y, w, split});
@@ -256,10 +255,10 @@ struct BSPRect
 
 bool PCGBSPRoomNode::Execute(PCGExecutionContext &ctx)
 {
-    float areaW = std::stof(GetProperty("AreaWidth", "60.0").c_str());
-    float areaH = std::stof(GetProperty("AreaHeight", "60.0").c_str());
-    float minSize = std::max(4.0f, std::stof(GetProperty("MinRoomSize", "8.0").c_str()));
-    int splits = std::clamp(std::stoi(GetProperty("Splits", "4").c_str()), 1, 8);
+    float areaW = GetProperty("AreaWidth", "60.0").ToFloat();
+    float areaH = GetProperty("AreaHeight", "60.0").ToFloat();
+    float minSize = Max(4.0f, GetProperty("MinRoomSize", "8.0").ToFloat());
+    int splits = Clamp(GetProperty("Splits", "4").ToInt(), 1, 8);
 
     BSPRect root{-areaW * 0.5f, -areaH * 0.5f, areaW, areaH};
     TEArray<BSPRect *> rects{&root};
@@ -271,12 +270,12 @@ bool PCGBSPRoomNode::Execute(PCGExecutionContext &ctx)
         {
             if (r->Split(minSize, ctx))
             {
-                nextRects.push_back(r->left.get());
-                nextRects.push_back(r->right.get());
+                nextRects.Add(r->left.get());
+                nextRects.Add(r->right.get());
             }
             else
             {
-                nextRects.push_back(r);
+                nextRects.Add(r);
             }
         }
         rects = nextRects;
@@ -288,7 +287,7 @@ bool PCGBSPRoomNode::Execute(PCGExecutionContext &ctx)
         if (r)
         {
             TEVector center(r->x + r->w * 0.5f, r->y + r->h * 0.5f, 0.0f);
-            PCGPoint pt(center, 1.0f, std::min(r->w, r->h) * 0.5f);
+            PCGPoint pt(center, 1.0f, Min(r->w, r->h) * 0.5f);
             pt.SetAttribute("RoomWidth", PCGAttributeValue(r->w * 0.8f));
             pt.SetAttribute("RoomHeight", PCGAttributeValue(r->h * 0.8f));
             roomData->AddPoint(pt);
@@ -318,8 +317,8 @@ PCGDrunkardWalkNode::PCGDrunkardWalkNode()
 
 bool PCGDrunkardWalkNode::Execute(PCGExecutionContext &ctx)
 {
-    int steps = std::clamp(std::stoi(GetProperty("Steps", "200").c_str()), 10, 5000);
-    float stepLen = std::max(0.5f, std::stof(GetProperty("StepLength", "2.0").c_str()));
+    int steps = Clamp(GetProperty("Steps", "200").ToInt(), 10, 5000);
+    float stepLen = Max(0.5f, GetProperty("StepLength", "2.0").ToFloat());
 
     auto outData = CreateRef<PCGPointData>();
     TEVector2 pos(ctx.Origin.x, ctx.Origin.y);
@@ -357,9 +356,9 @@ PCGWaveFunctionCollapseNode::PCGWaveFunctionCollapseNode()
 
 bool PCGWaveFunctionCollapseNode::Execute(PCGExecutionContext &ctx)
 {
-    int gx = std::clamp(std::stoi(GetProperty("GridX", "16").c_str()), 4, 64);
-    int gy = std::clamp(std::stoi(GetProperty("GridY", "16").c_str()), 4, 64);
-    float tileSize = std::max(0.5f, std::stof(GetProperty("TileSize", "2.0").c_str()));
+    int gx = Clamp(GetProperty("GridX", "16").ToInt(), 4, 64);
+    int gy = Clamp(GetProperty("GridY", "16").ToInt(), 4, 64);
+    float tileSize = Max(0.5f, GetProperty("TileSize", "2.0").ToFloat());
 
     auto outData = CreateRef<PCGPointData>();
     float startX = ctx.Origin.x - (static_cast<float>(gx) * tileSize * 0.5f);

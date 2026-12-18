@@ -1,8 +1,4 @@
 #include "ADSREnvelope.hpp"
-#include <algorithm>
-
-namespace SoundStudio
-{
 
 void ADSREnvelope::TriggerAttack() { m_State = EEnvelopeState::Attack; }
 
@@ -71,5 +67,3 @@ void ADSREnvelope::ProcessBlock(float dt, AudioBufferBlock &outBlock)
         outBlock.Samples[i] = ProcessSample(dt);
     }
 }
-
-} // namespace SoundStudio

@@ -1,8 +1,5 @@
 #include "OscillatorNode.hpp"
 
-namespace SoundStudio
-{
-
 OscillatorNode::OscillatorNode()
 {
     AddInputPin("Frequency", EAudioPinType::Float, 440.0f);
@@ -27,5 +24,3 @@ void OscillatorNode::ExecuteDSP(const AudioDSPContext &ctx)
         outBlock.Samples[i] = m_Osc.ProcessSample((float)ctx.SampleRate);
     }
 }
-
-} // namespace SoundStudio

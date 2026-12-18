@@ -6,9 +6,6 @@
 #if defined(TE_HAS_PLUGIN_MCPPLUGIN) || defined(TE_PLUGIN_MCPPLUGIN) || 1
 #include "MCPToolRegistry.hpp"
 
-namespace Skeletal2D
-{
-
 // 1. skel_import_spine
 TE_REGISTER_MCP_TOOL(skel_import_spine,
                      "Import a Spine .json skeleton file and convert it into a native TimeEngine .teskeleton asset.",
@@ -42,7 +39,7 @@ TE_REGISTER_MCP_TOOL(skel_import_spine,
                              return "\"Error: 'json_path' is required\"";
                          }
 
-                         auto asset = SpineJsonImporter::ImportFromJsonFile(TEString(inputPath.c_str()));
+                         auto asset = SpineJsonImporter::ImportFromJsonFile(inputPath);
                          if (!asset)
                          {
                              return "\"Error: Failed to import Spine JSON\"";
@@ -85,14 +82,12 @@ TE_REGISTER_MCP_TOOL(
         }
 
         auto asset = CreateRef<SkeletalDataAsset>();
-        asset->OnContentBrowserCreate(TEString(outputPath.c_str()));
-        return "\"Success: Created new 2D skeletal rig at " + TEString(outputPath.c_str()) + "\"";
+        asset->OnContentBrowserCreate(outputPath);
+        return "\"Success: Created new 2D skeletal rig at " + outputPath + "\"";
     });
 
 void SkeletalMCPTools::RegisterTools()
 {
     // Registration handled via TE_REGISTER_MCP_TOOL macros
 }
-
-} // namespace Skeletal2D
 #endif // TE_HAS_PLUGIN_MCPPLUGIN

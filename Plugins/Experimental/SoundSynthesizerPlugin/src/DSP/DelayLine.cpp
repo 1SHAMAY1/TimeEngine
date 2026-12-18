@@ -1,11 +1,6 @@
 #include "DelayLine.hpp"
 #include "AudioDSPUtils.hpp"
 #include "GameplayUtils.hpp"
-#include <algorithm>
-#include <cmath>
-
-namespace SoundStudio
-{
 
 DelayLine::DelayLine(uint32_t maxDelaySamples) { m_Buffer.resize(maxDelaySamples, 0.0f); }
 
@@ -50,8 +45,9 @@ void DelayLine::ProcessBlock(const AudioBufferBlock &inBlock, AudioBufferBlock &
 
 void DelayLine::Reset()
 {
-    std::fill(m_Buffer.begin(), m_Buffer.end(), 0.0f);
+    if (!m_Buffer.empty())
+    {
+        TEMemory::Zero(m_Buffer.data(), m_Buffer.size() * sizeof(float));
+    }
     m_WriteIndex = 0;
 }
-
-} // namespace SoundStudio

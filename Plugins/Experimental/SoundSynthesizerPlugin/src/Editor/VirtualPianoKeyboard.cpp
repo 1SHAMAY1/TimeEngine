@@ -2,9 +2,6 @@
 #include "EngineTypes/TEString.hpp"
 #include "TimeGUI.hpp"
 
-namespace SoundStudio
-{
-
 static const char *s_NoteNames[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const bool s_IsBlackKey[12] = {false, true, false, true, false, false, true, false, true, false, true, false};
 
@@ -46,5 +43,3 @@ void VirtualPianoKeyboard::Draw(float width, float height)
     }
     TimeGUI::NewLine();
 }
-
-} // namespace SoundStudio

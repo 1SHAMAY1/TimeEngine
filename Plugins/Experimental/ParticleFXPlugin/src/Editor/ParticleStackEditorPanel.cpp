@@ -7,7 +7,7 @@ ParticleStackEditorPanel::ParticleStackEditorPanel() : IEditorPanel("Particle FX
     m_StandaloneEmitter.ApplyFirePreset();
 }
 
-void ParticleStackEditorPanel::OnTimeGUIRender(Ref<EditorLayer> editor) { OnTimeGUIRender(); }
+void ParticleStackEditorPanel::OnTimeGUIRender(TERef<EditorLayer> editor) { OnTimeGUIRender(); }
 
 void ParticleStackEditorPanel::OnTimeGUIRender()
 {

@@ -1,7 +1,5 @@
 #include "MathNodes.hpp"
-
-namespace SoundStudio
-{
+#include "MathUtils.hpp"
 
 GainNode::GainNode()
 {
@@ -56,7 +54,7 @@ BPMClockNode::BPMClockNode()
 
 void BPMClockNode::ExecuteDSP(const AudioDSPContext &ctx)
 {
-    float bpm = std::max(10.0f, GetInputValueFloat("BPM", ctx));
+    float bpm = Max(10.0f, GetInputValueFloat("BPM", ctx));
     float beatPeriod = 60.0f / bpm;
 
     m_Accumulator += (float)AUDIO_BLOCK_SIZE * ctx.DeltaTime;
@@ -66,5 +64,3 @@ void BPMClockNode::ExecuteDSP(const AudioDSPContext &ctx)
         FireOutputTrigger("Trigger Out");
     }
 }
-
-} // namespace SoundStudio

@@ -3,9 +3,6 @@
 #include "../../DSP/WaveTableOscillator.hpp"
 #include "../SoundGraphNode.hpp"
 
-namespace SoundStudio
-{
-
 class OscillatorNode : public SoundGraphNode
 {
 public:
@@ -22,5 +19,3 @@ private:
     WaveTableOscillator m_Osc;
     EWaveformType m_Waveform = EWaveformType::Sine;
 };
-
-} // namespace SoundStudio

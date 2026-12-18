@@ -2,7 +2,7 @@
 #include "Components/ParticleEmitterComponent.hpp"
 #include "Log.h"
 #include "AssetEditorRegistry.hpp"
-#include "Editor/ParticleGraphAssetEditor.hpp"
+#include "Editor/ParticleAssetEditor.hpp"
 #include "Editor/ParticleStackEditorPanel.hpp"
 
 void ParticleFXPlugin::OnLoad()
@@ -12,8 +12,8 @@ void ParticleFXPlugin::OnLoad()
     TE_CORE_INFO("[ParticleFXPlugin] Registered ParticleStackEditorPanel in Editor Workspace.");
 
     // Register Particle Graph Asset Editor
-    AssetEditorRegistry::Register(CreateRef<ParticleGraphAssetEditor>());
-    TE_CORE_INFO("[ParticleFXPlugin] Registered ParticleGraphAssetEditor with Core Graph Engine.");
+    AssetEditorRegistry::Register(CreateRef<ParticleAssetEditor>());
+    TE_CORE_INFO("[ParticleFXPlugin] Registered ParticleAssetEditor.");
 
     TE_CORE_INFO("[ParticleFXPlugin] Initialized ParticleSystemGameplayLib (TFunctionLibrary).");
     TE_CORE_INFO("[ParticleFXPlugin] ParticleFXPlugin loaded successfully.");

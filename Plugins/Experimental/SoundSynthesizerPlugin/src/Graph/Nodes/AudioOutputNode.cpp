@@ -1,8 +1,5 @@
 #include "AudioOutputNode.hpp"
 
-namespace SoundStudio
-{
-
 AudioOutputNode::AudioOutputNode()
 {
     AddInputPin("Left In", EAudioPinType::AudioSignal, 0.0f);
@@ -22,5 +19,3 @@ void AudioOutputNode::ExecuteDSP(const AudioDSPContext &ctx)
         m_RightBlock.Samples[i] = inR.Samples[i] * vol;
     }
 }
-
-} // namespace SoundStudio

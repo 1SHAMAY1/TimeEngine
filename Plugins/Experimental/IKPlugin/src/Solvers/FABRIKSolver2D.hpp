@@ -2,11 +2,6 @@
 
 #include "GameplayUtils.hpp"
 #include "MathUtils.hpp"
-#include <cmath>
-
-namespace IK
-{
-
 class FABRIKSolver2D
 {
 public:
@@ -60,5 +55,3 @@ public:
         return true;
     }
 };
-
-} // namespace IK

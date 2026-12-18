@@ -1,9 +1,6 @@
 #include "AudioStudioLayer.hpp"
 
-namespace SoundStudio
-{
-
-AudioStudioLayer::AudioStudioLayer(SoundGraphAssetEditor *editor) : Layer("AudioStudioLayer"), m_Editor(editor) {}
+AudioStudioLayer::AudioStudioLayer(SoundAssetEditor *editor) : Layer("AudioStudioLayer"), m_Editor(editor) {}
 
 void AudioStudioLayer::OnTimeGUIRender()
 {
@@ -11,10 +8,8 @@ void AudioStudioLayer::OnTimeGUIRender()
     {
         EditorTab tab;
         tab.Title = "Audio Studio";
-        tab.Type = "SoundGraph";
+        tab.Type = "SoundSynth";
         tab.AssetPath = "NewSoundGraph.tesoundgraph";
         m_Editor->DrawEditor(tab);
     }
 }
-
-} // namespace SoundStudio

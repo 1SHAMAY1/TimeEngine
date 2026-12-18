@@ -5,9 +5,6 @@
 #include "AssetEditor.hpp"
 #include "TimeGUI.hpp"
 
-namespace Skeletal2D
-{
-
 class SkeletalAssetEditor : public AssetEditor
 {
 public:
@@ -32,5 +29,3 @@ private:
     bool m_IsPlaying = false;
     TEString m_SelectedAnimation = "idle";
 };
-
-} // namespace Skeletal2D

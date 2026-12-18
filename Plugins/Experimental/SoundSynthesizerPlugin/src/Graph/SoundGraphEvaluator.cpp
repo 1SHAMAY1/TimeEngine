@@ -1,9 +1,6 @@
 #include "SoundGraphEvaluator.hpp"
 #include "DSP/AudioDSPUtils.hpp"
 
-namespace SoundStudio
-{
-
 SoundGraphEvaluator::SoundGraphEvaluator(TERef<SoundGraph> graph) { SetGraph(graph); }
 
 void SoundGraphEvaluator::SetGraph(TERef<SoundGraph> graph)
@@ -17,10 +14,11 @@ void SoundGraphEvaluator::SetGraph(TERef<SoundGraph> graph)
         {
             if (pair.second->GetNodeTypeName() == "Audio Output")
             {
-                m_OutputNode = std::dynamic_pointer_cast<AudioOutputNode>(pair.second);
+                m_OutputNode = DynamicCastRef<AudioOutputNode>(pair.second);
                 break;
             }
         }
+
     }
 }
 
@@ -96,7 +94,7 @@ void SoundGraphEvaluator::TriggerNote(int midiNote, float velocity)
         }
         else if (node->GetNodeTypeName() == "ADSR Envelope")
         {
-            auto envNode = std::dynamic_pointer_cast<ADSREnvelopeNode>(node);
+            auto envNode = DynamicCastRef<ADSREnvelopeNode>(node);
             if (envNode)
                 envNode->TriggerAttack();
         }
@@ -112,12 +110,13 @@ void SoundGraphEvaluator::TriggerNoteOff()
     {
         if (pair.second->GetNodeTypeName() == "ADSR Envelope")
         {
-            auto envNode = std::dynamic_pointer_cast<ADSREnvelopeNode>(pair.second);
+            auto envNode = DynamicCastRef<ADSREnvelopeNode>(pair.second);
             if (envNode)
                 envNode->TriggerRelease();
         }
     }
 }
+
 
 void SoundGraphEvaluator::Reset()
 {
@@ -125,5 +124,3 @@ void SoundGraphEvaluator::Reset()
         m_Graph->ResetAllNodes();
     m_Context.CurrentSampleIndex = 0;
 }
-
-} // namespace SoundStudio

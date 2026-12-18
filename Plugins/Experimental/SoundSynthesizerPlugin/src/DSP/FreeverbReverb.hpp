@@ -2,11 +2,6 @@
 
 #include "../SoundStudioTypes.hpp"
 #include "GameplayUtils.hpp"
-#include <algorithm>
-#include <vector>
-
-namespace SoundStudio
-{
 
 struct CombFilter
 {
@@ -35,7 +30,7 @@ struct CombFilter
 
     void Mute()
     {
-        std::fill(Buffer.begin(), Buffer.end(), 0.0f);
+        Buffer.Fill(0.0f);
         FilterStore = 0.0f;
     }
 };
@@ -62,7 +57,7 @@ struct AllPassFilter
         return output;
     }
 
-    void Mute() { std::fill(Buffer.begin(), Buffer.end(), 0.0f); }
+    void Mute() { Buffer.Fill(0.0f); }
 };
 
 class FreeverbReverb
@@ -90,5 +85,3 @@ private:
     float m_Dry = 0.67f;
     float m_Width = 1.0f;
 };
-
-} // namespace SoundStudio

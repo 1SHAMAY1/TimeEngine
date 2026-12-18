@@ -14,7 +14,7 @@ static bool s_DrawDebugBones = false;
 static float s_FootRaycastDistance = 1.5f;
 } // namespace
 
-void IKProjectSettings::OnDrawSettingsUI(Ref<EditorLayer> editor)
+void IKProjectSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
 {
     TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "IK Solver Parameters");
     TimeGUI::Separator();

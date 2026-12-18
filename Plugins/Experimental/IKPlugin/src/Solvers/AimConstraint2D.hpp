@@ -1,12 +1,6 @@
 #pragma once
 
 #include "MathUtils.hpp"
-#include <algorithm>
-#include <cmath>
-
-namespace IK
-{
-
 class AimConstraint2D
 {
 public:
@@ -14,10 +8,10 @@ public:
                        float minAngle, float maxAngle, float maxSpeed = 10.0f, float dt = 0.016f)
     {
         TEVector2 diff = targetWorldPos - boneWorldPos;
-        float targetAngle = std::atan2(diff.y, diff.x);
+        float targetAngle = Atan2(diff.y, diff.x);
 
         // Clamp to allowed angle arc
-        targetAngle = std::clamp(targetAngle, minAngle, maxAngle);
+        targetAngle = Clamp(targetAngle, minAngle, maxAngle);
 
         // Smooth angle step
         float diffAngle = targetAngle - currentRotation;
@@ -27,9 +21,7 @@ public:
             diffAngle += 6.2831853f;
 
         float maxStep = maxSpeed * dt;
-        diffAngle = std::clamp(diffAngle, -maxStep, maxStep);
+        diffAngle = Clamp(diffAngle, -maxStep, maxStep);
         return currentRotation + diffAngle;
     }
 };
-
-} // namespace IK

@@ -5,11 +5,6 @@
 #include "SoundPinTypes.hpp"
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"
-#include <map>
-#include <vector>
-
-namespace SoundStudio
-{
 
 class SoundGraphNode
 {
@@ -56,5 +51,3 @@ protected:
     TEArray<SoundPin> m_Outputs;
     uint64_t m_NextPinId = 1;
 };
-
-} // namespace SoundStudio

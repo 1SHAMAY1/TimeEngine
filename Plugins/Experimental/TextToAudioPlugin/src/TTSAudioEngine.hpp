@@ -4,14 +4,6 @@
 #include "TTSAudioTypes.hpp"
 #include "EngineTypes/TEString.hpp"
 
-#include <atomic>
-#include <condition_variable>
-#include <memory>
-#include <mutex>
-#include <queue>
-#include <thread>
-#include <vector>
-
 class TTSAudioEngine
 {
 public:
@@ -40,12 +32,13 @@ private:
 
 private:
     TEScope<ITTSAudioBackend> m_Backend;
-    std::atomic<bool> m_Initialized{false};
-    std::atomic<bool> m_Running{false};
-    std::atomic<bool> m_IsSpeaking{false};
+    TEAtomic<bool> m_Initialized{false};
+    TEAtomic<bool> m_Running{false};
+    TEAtomic<bool> m_IsSpeaking{false};
 
-    std::thread m_WorkerThread;
-    std::mutex m_QueueMutex;
-    std::condition_variable m_QueueCV;
-    std::queue<TTSSpeakRequest> m_Queue;
+    TEThread m_WorkerThread;
+    TEMutex m_QueueMutex;
+    TEConditionVariable m_QueueCV;
+    TEArray<TTSSpeakRequest> m_Queue;
 };
+

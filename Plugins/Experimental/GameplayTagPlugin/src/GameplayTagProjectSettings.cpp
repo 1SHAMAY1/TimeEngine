@@ -44,7 +44,7 @@ void DrawTagTreeRecursive(const GameplayTagTreeNode &node)
 }
 } // namespace
 
-void GameplayTagProjectSettings::OnDrawSettingsUI(Ref<EditorLayer> editor)
+void GameplayTagProjectSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
 {
     auto &manager = GameplayTagManager::Get();
 

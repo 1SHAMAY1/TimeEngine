@@ -15,7 +15,7 @@ public:
     virtual const TEString &GetHoverDescription() const override;
 
     virtual TEString GetDefaultExtension() const override { return ".tepcg"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/PCGIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Plugins/Experimental/PCGPlugin/Resources/Icons/PluginIcon.png"; }
 
     virtual TERef<Asset> Clone() const override;
     virtual bool LoadFromFile(const TEString &path) override;

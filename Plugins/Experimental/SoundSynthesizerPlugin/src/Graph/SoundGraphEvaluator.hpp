@@ -3,11 +3,6 @@
 #include "DSP/AudioDSPContext.hpp"
 #include "Nodes/DSPNodes.hpp"
 #include "SoundGraph.hpp"
-#include <memory>
-#include <vector>
-
-namespace SoundStudio
-{
 
 class SoundGraphEvaluator
 {
@@ -29,5 +24,3 @@ private:
     AudioDSPContext m_Context;
     TERef<AudioOutputNode> m_OutputNode;
 };
-
-} // namespace SoundStudio

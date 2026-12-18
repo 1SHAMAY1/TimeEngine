@@ -3,9 +3,6 @@
 #include "../../DSP/BiquadFilter.hpp"
 #include "../SoundGraphNode.hpp"
 
-namespace SoundStudio
-{
-
 class FilterNode : public SoundGraphNode
 {
 public:
@@ -22,5 +19,3 @@ private:
     BiquadFilter m_Filter;
     EFilterType m_FilterType = EFilterType::LowPass12;
 };
-
-} // namespace SoundStudio

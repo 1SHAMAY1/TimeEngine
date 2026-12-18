@@ -26,7 +26,7 @@ static TEString IKSolveTwoBone2DHandler(const TEString &paramsJson)
         {
             int colon = jsonStr.Find(":", ESearchCase::IgnoreCase, ESearchDir::FromStart, (int)pos);
             if (colon != -1)
-                return std::stof(jsonStr.Substr(colon + 1).c_str());
+                return jsonStr.Substr(colon + 1).ToFloat();
         }
         return defaultVal;
     };
@@ -45,7 +45,7 @@ static TEString IKSolveTwoBone2DHandler(const TEString &paramsJson)
     float angleA = 0.0f;
     float angleB = 0.0f;
 
-    bool success = IK::TwoBoneIKSolver2D::Solve(root, la, lb, target, bendPos, midPos, angleA, angleB);
+    bool success = TwoBoneIKSolver2D::Solve(root, la, lb, target, bendPos, midPos, angleA, angleB);
     if (success)
     {
         TEString res = "{";
@@ -71,13 +71,8 @@ TE_REGISTER_MCP_TOOL(ik_solve_twobone2d,
                      ",\"required\":[\"root_x\",\"root_y\",\"length_a\",\"length_b\",\"target_x\",\"target_y\"]}",
                      IKSolveTwoBone2DHandler);
 
-namespace IK
-{
-
 void IKMCPTools::RegisterTools()
 {
     // Registration handled through static macros
 }
-
-} // namespace IK
 #endif // TE_HAS_PLUGIN_MCPPLUGIN

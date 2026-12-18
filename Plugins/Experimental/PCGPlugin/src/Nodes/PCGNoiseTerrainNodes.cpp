@@ -1,5 +1,5 @@
 #include "Nodes/PCGNoiseTerrainNodes.hpp"
-#include <cmath>
+#include "MathUtils.hpp"
 
 // Helper hash-based 2D noise generator
 static float Hash2D(int x, int y, uint32_t seed)
@@ -12,14 +12,14 @@ static float Hash2D(int x, int y, uint32_t seed)
 static float Interpolate(float a, float b, float t)
 {
     float ft = t * 3.1415927f;
-    float f = (1.0f - std::cos(ft)) * 0.5f;
+    float f = (1.0f - Cos(ft)) * 0.5f;
     return a * (1.0f - f) + b * f;
 }
 
 static float Perlin2D(float x, float y, uint32_t seed)
 {
-    int ix = static_cast<int>(std::floor(x));
-    int iy = static_cast<int>(std::floor(y));
+    int ix = static_cast<int>(Floor(x));
+    int iy = static_cast<int>(Floor(y));
     float fx = x - static_cast<float>(ix);
     float fy = y - static_cast<float>(iy);
 
@@ -58,8 +58,8 @@ bool PCGPerlinNoiseNode::Execute(PCGExecutionContext &ctx)
     if (!inData)
         return false;
 
-    float scale = std::stof(GetProperty("Scale", "0.05").c_str());
-    float threshold = std::stof(GetProperty("Threshold", "0.4").c_str());
+    float scale = GetProperty("Scale", "0.05").ToFloat();
+    float threshold = GetProperty("Threshold", "0.4").ToFloat();
     bool modDensity = GetProperty("ModulateDensity", "true") == "true";
 
     auto outData = CreateRef<PCGPointData>();
@@ -107,8 +107,8 @@ bool PCGSimplexNoiseNode::Execute(PCGExecutionContext &ctx)
     if (!inData)
         return false;
 
-    float freq = std::stof(GetProperty("Frequency", "0.08").c_str());
-    int octaves = std::max(1, std::stoi(GetProperty("Octaves", "3").c_str()));
+    float freq = GetProperty("Frequency", "0.08").ToFloat();
+    int octaves = Max(1, GetProperty("Octaves", "3").ToInt());
 
     auto outData = CreateRef<PCGPointData>();
     const auto &points = inData->GetPoints();
@@ -164,7 +164,7 @@ bool PCGWorleyNoiseNode::Execute(PCGExecutionContext &ctx)
     if (!inData)
         return false;
 
-    float cellSize = std::max(1.0f, std::stof(GetProperty("CellSize", "15.0").c_str()));
+    float cellSize = Max(1.0f, GetProperty("CellSize", "15.0").ToFloat());
     bool invert = GetProperty("Invert", "false") == "true";
 
     auto outData = CreateRef<PCGPointData>();
@@ -173,8 +173,8 @@ bool PCGWorleyNoiseNode::Execute(PCGExecutionContext &ctx)
     for (size_t i = 0; i < points.Size(); ++i)
     {
         PCGPoint pt = points[i];
-        int cellX = static_cast<int>(std::floor(pt.Position.x / cellSize));
-        int cellY = static_cast<int>(std::floor(pt.Position.y / cellSize));
+        int cellX = static_cast<int>(Floor(pt.Position.x / cellSize));
+        int cellY = static_cast<int>(Floor(pt.Position.y / cellSize));
 
         float minDist = cellSize * 2.0f;
 
@@ -187,12 +187,12 @@ bool PCGWorleyNoiseNode::Execute(PCGExecutionContext &ctx)
                 float fx = static_cast<float>(cx) * cellSize + Hash2D(cx, cy, ctx.Seed) * cellSize;
                 float fy = static_cast<float>(cy) * cellSize + Hash2D(cx, cy, ctx.Seed + 99) * cellSize;
 
-                float dist = std::hypot(pt.Position.x - fx, pt.Position.y - fy);
-                minDist = std::min(minDist, dist);
+                float dist = Hypot(pt.Position.x - fx, pt.Position.y - fy);
+                minDist = Min(minDist, dist);
             }
         }
 
-        float normVal = std::clamp(minDist / cellSize, 0.0f, 1.0f);
+        float normVal = Clamp(minDist / cellSize, 0.0f, 1.0f);
         if (invert)
             normVal = 1.0f - normVal;
 
@@ -230,9 +230,9 @@ bool PCGElevationSlopeNode::Execute(PCGExecutionContext &ctx)
     if (!inData)
         return false;
 
-    float minElev = std::stof(GetProperty("MinElevation", "-100.0").c_str());
-    float maxElev = std::stof(GetProperty("MaxElevation", "100.0").c_str());
-    float maxSlope = std::stof(GetProperty("MaxSlopeAngleDeg", "45.0").c_str());
+    float minElev = GetProperty("MinElevation", "-100.0").ToFloat();
+    float maxElev = GetProperty("MaxElevation", "100.0").ToFloat();
+    float maxSlope = GetProperty("MaxSlopeAngleDeg", "45.0").ToFloat();
 
     auto outData = CreateRef<PCGPointData>();
     const auto &points = inData->GetPoints();
@@ -245,7 +245,7 @@ bool PCGElevationSlopeNode::Execute(PCGExecutionContext &ctx)
             // Compute simulated slope from normal rotation
             TEVector up = pt.Rotation * TEVector(0.0f, 1.0f, 0.0f);
             float upDotUp = up.x * 0.0f + up.y * 1.0f + up.z * 0.0f; // dot with (0,1,0)
-            float slopeAngle = std::acos(std::clamp(upDotUp, -1.0f, 1.0f)) * (180.0f / 3.1415927f);
+            float slopeAngle = Acos(Clamp(upDotUp, -1.0f, 1.0f)) * (180.0f / 3.1415927f);
 
             if (slopeAngle <= maxSlope)
             {

@@ -23,7 +23,7 @@ public:
     virtual void OnInitialize() override;
     virtual void Tick(float deltaTime) override;
 
-    bool Generate(Ref<Scene> scene = nullptr);
+    bool Generate(TERef<Scene> scene = nullptr);
     void ClearGenerated();
 
     const PCGGraph &GetRuntimeGraph() const { return m_RuntimeGraph; }

@@ -1,11 +1,6 @@
 #pragma once
 
 #include "MathUtils.hpp"
-#include <algorithm>
-#include <cmath>
-
-namespace IK
-{
 
 struct FootPlacement2DResult
 {
@@ -30,7 +25,7 @@ public:
             result.FootTargetPosition = defaultFootPos;
             result.FootTargetPosition.y = raycastHitY;
             result.SurfaceNormal = groundNormal;
-            result.PelvisOffset = std::min(0.0f, heightDiff);
+            result.PelvisOffset = Min(0.0f, heightDiff);
             result.IsGrounded = true;
         }
         else
@@ -43,5 +38,3 @@ public:
         return result;
     }
 };
-
-} // namespace IK

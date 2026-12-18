@@ -3,9 +3,6 @@
 #include "../SoundStudioTypes.hpp"
 #include "AudioDSPContext.hpp"
 
-namespace SoundStudio
-{
-
 enum class EEnvelopeState
 {
     Idle = 0,
@@ -20,10 +17,10 @@ class ADSREnvelope
 public:
     ADSREnvelope() = default;
 
-    void SetAttackTime(float seconds) { m_AttackTime = std::max(0.001f, seconds); }
-    void SetDecayTime(float seconds) { m_DecayTime = std::max(0.001f, seconds); }
-    void SetSustainLevel(float level) { m_SustainLevel = std::max(0.0f, std::min(1.0f, level)); }
-    void SetReleaseTime(float seconds) { m_ReleaseTime = std::max(0.001f, seconds); }
+    void SetAttackTime(float seconds) { m_AttackTime = Max(0.001f, seconds); }
+    void SetDecayTime(float seconds) { m_DecayTime = Max(0.001f, seconds); }
+    void SetSustainLevel(float level) { m_SustainLevel = Max(0.0f, Min(1.0f, level)); }
+    void SetReleaseTime(float seconds) { m_ReleaseTime = Max(0.001f, seconds); }
 
     void TriggerAttack();
     void TriggerRelease();
@@ -44,5 +41,3 @@ private:
     EEnvelopeState m_State = EEnvelopeState::Idle;
     float m_CurrentLevel = 0.0f;
 };
-
-} // namespace SoundStudio

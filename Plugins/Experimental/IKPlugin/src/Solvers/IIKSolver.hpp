@@ -3,9 +3,6 @@
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"
 
-namespace IK
-{
-
 enum class IKSolverType
 {
     TwoBone2D,
@@ -31,4 +28,3 @@ struct IKJoint3D
     float Length = 50.0f;
 };
 
-} // namespace IK

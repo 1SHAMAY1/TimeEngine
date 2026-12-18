@@ -1,8 +1,5 @@
 #include "WavePlayerNode.hpp"
-#include <cmath>
-
-namespace SoundStudio
-{
+#include "MathUtils.hpp"
 
 WavePlayerNode::WavePlayerNode()
 {
@@ -15,7 +12,7 @@ WavePlayerNode::WavePlayerNode()
     m_SampleBuffer.resize(44100, 0.0f);
     for (size_t i = 0; i < m_SampleBuffer.size(); ++i)
     {
-        m_SampleBuffer[i] = std::sin((float)i * 440.0f * 6.2831853f / 44100.0f);
+        m_SampleBuffer[i] = Sin((float)i * 440.0f * 6.2831853f / 44100.0f);
     }
 }
 
@@ -32,7 +29,7 @@ void WavePlayerNode::ExecuteDSP(const AudioDSPContext &ctx)
         m_IsPlaying = true;
     }
 
-    float pitch = std::max(0.01f, GetInputValueFloat("Pitch", ctx));
+    float pitch = Max(0.01f, GetInputValueFloat("Pitch", ctx));
     bool loop = GetInputValueFloat("Loop", ctx) > 0.5f;
 
     auto &outBlock = GetOutputBuffer("Audio Out");
@@ -66,5 +63,3 @@ void WavePlayerNode::ExecuteDSP(const AudioDSPContext &ctx)
         }
     }
 }
-
-} // namespace SoundStudio

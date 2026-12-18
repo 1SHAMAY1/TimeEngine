@@ -1,12 +1,6 @@
 #pragma once
 
 #include "SoundGraphNode.hpp"
-#include <map>
-#include <memory>
-#include <vector>
-
-namespace SoundStudio
-{
 
 class SoundGraph
 {
@@ -45,5 +39,3 @@ private:
     uint64_t m_NextNodeId = 1;
     uint64_t m_NextConnectionId = 1;
 };
-
-} // namespace SoundStudio

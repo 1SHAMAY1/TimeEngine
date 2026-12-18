@@ -1,11 +1,10 @@
 #include "RichTextAnimator.hpp"
-#include <cmath>
-#include <cstdlib>
+#include "MathUtils.hpp"
 
 static TEColor HSLToRGB(float h, float s, float l)
 {
-    float c = (1.0f - std::abs(2.0f * l - 1.0f)) * s;
-    float x = c * (1.0f - std::abs(std::fmod(h / 60.0f, 2.0f) - 1.0f));
+    float c = (1.0f - Abs(2.0f * l - 1.0f)) * s;
+    float x = c * (1.0f - Abs(Mod(h / 60.0f, 2.0f) - 1.0f));
     float m = l - c / 2.0f;
 
     float r = 0, g = 0, b = 0;
@@ -53,7 +52,7 @@ void RichTextAnimator::AnimateLayout(RichTextLayoutResult &layout, float totalTi
                                      float typewriterProgress)
 {
     size_t visibleCharLimit =
-        static_cast<size_t>(layout.TotalCharacterCount * std::clamp(typewriterProgress, 0.0f, 1.0f));
+        TECast<size_t>(layout.TotalCharacterCount * Clamp(typewriterProgress, 0.0f, 1.0f));
 
     for (auto &glyph : layout.GlyphQuads)
     {
@@ -74,15 +73,15 @@ void RichTextAnimator::AnimateLayout(RichTextLayoutResult &layout, float totalTi
         {
             float amp = style.EffectParams.x > 0.0f ? style.EffectParams.x : 4.0f;
             float speed = style.EffectParams.y > 0.0f ? style.EffectParams.y : 3.0f;
-            float waveOffset = std::sin(totalTime * speed + glyph.CharacterIndex * 0.4f) * amp;
+            float waveOffset = Sin(totalTime * speed + glyph.CharacterIndex * 0.4f) * amp;
             glyph.Position.y += waveOffset;
         }
         // Shake effect
         else if (style.Effect == ERichTextEffect::Shake)
         {
             float intensity = style.EffectParams.x > 0.0f ? style.EffectParams.x : 2.0f;
-            float shakeX = (((std::rand() % 100) / 50.0f) - 1.0f) * intensity;
-            float shakeY = (((std::rand() % 100) / 50.0f) - 1.0f) * intensity;
+            float shakeX = (((::rand() % 100) / 50.0f) - 1.0f) * intensity;
+            float shakeY = (((::rand() % 100) / 50.0f) - 1.0f) * intensity;
             glyph.Position.x += shakeX;
             glyph.Position.y += shakeY;
         }
@@ -90,7 +89,7 @@ void RichTextAnimator::AnimateLayout(RichTextLayoutResult &layout, float totalTi
         else if (style.Effect == ERichTextEffect::Rainbow)
         {
             float speed = style.EffectParams.x > 0.0f ? style.EffectParams.x : 2.0f;
-            float hue = std::fmod((totalTime * speed * 60.0f + glyph.CharacterIndex * 20.0f), 360.0f);
+            float hue = Mod(totalTime * speed * 60.0f + glyph.CharacterIndex * 20.0f, 360.0f);
             glyph.Color = HSLToRGB(hue, 0.9f, 0.6f);
         }
     }

@@ -1,9 +1,9 @@
 #include "RichTextRenderer.hpp"
 #include "TimeGUI.hpp"
 
-void RichTextRenderer::DrawToImGui(const RichTextLayoutResult &layout, const TERef<FontAsset> &font,
+void RichTextRenderer::DrawToTimeGUI(const RichTextLayoutResult &layout, const TERef<FontAsset> &font,
                                    const TEVector2 &screenPos,
-                                   const std::function<void(const TEString &)> &onLinkClicked)
+                                   const TEFunction<void(const TEString &)> &onLinkClicked)
 {
     if (!font || layout.GlyphQuads.IsEmpty())
         return;

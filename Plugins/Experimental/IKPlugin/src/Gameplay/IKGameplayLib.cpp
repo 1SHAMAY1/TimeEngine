@@ -47,5 +47,5 @@ bool IKGameplayLib::EnableIK(Entity entity, bool enabled)
 bool IKGameplayLib::SolveTwoBone2D(const TEVector2 &root, float lenA, float lenB, const TEVector2 &target, bool bendPos,
                                    TEVector2 &outMid, float &outAngleA, float &outAngleB)
 {
-    return IK::TwoBoneIKSolver2D::Solve(root, lenA, lenB, target, bendPos, outMid, outAngleA, outAngleB);
+    return TwoBoneIKSolver2D::Solve(root, lenA, lenB, target, bendPos, outMid, outAngleA, outAngleB);
 }

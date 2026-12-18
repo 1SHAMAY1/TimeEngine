@@ -1,4 +1,7 @@
 #include "AdaptiveDifficultyPlugin.hpp"
+#include "MathUtils.hpp"
+#include "TestHarness.hpp"
+#include "TestRegistry.hpp"
 
 TE_REGISTER_PLUGIN(AdaptiveDifficultyPlugin)
 
@@ -11,9 +14,6 @@ void AdaptiveDifficultyPlugin::OnUnload()
 {
     // TODO: Cleanup component registrations
 }
-
-#include "TestHarness.hpp"
-#include "TestRegistry.hpp"
 
 void AdaptiveDifficultyPlugin::RegisterTests()
 {
@@ -31,8 +31,8 @@ void AdaptiveDifficultyPlugin::RegisterTests()
 
                                    // Negative score clamping
                                    float lowSkill = 0.1f;
-                                   float adjustedLow = std::max(0.0f, targetDifficulty + (lowSkill - targetDifficulty) *
-                                                                                             adjustmentSpeed);
+                                   float adjustedLow = Max(0.0f, targetDifficulty + (lowSkill - targetDifficulty) *
+                                                                                            adjustmentSpeed);
                                    TE_CHECK(adjustedLow < targetDifficulty);
                                    TE_CHECK(adjustedLow >= 0.0f);
                                });

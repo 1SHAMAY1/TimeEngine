@@ -1,4 +1,7 @@
 #include "AnalyticsHeatmapPlugin.hpp"
+#include "MathUtils.hpp"
+#include "TestHarness.hpp"
+#include "TestRegistry.hpp"
 
 TE_REGISTER_PLUGIN(AnalyticsHeatmapPlugin)
 
@@ -11,9 +14,6 @@ void AnalyticsHeatmapPlugin::OnUnload()
 {
     // TODO: Cleanup overlay registrations
 }
-
-#include "TestHarness.hpp"
-#include "TestRegistry.hpp"
 
 void AnalyticsHeatmapPlugin::RegisterTests()
 {
@@ -32,8 +32,8 @@ void AnalyticsHeatmapPlugin::RegisterTests()
 
                                    for (const auto &pt : deathEvents)
                                    {
-                                       int gx = std::clamp(static_cast<int>(pt.x / 10.0f), 0, GridSize - 1);
-                                       int gy = std::clamp(static_cast<int>(pt.y / 10.0f), 0, GridSize - 1);
+                                       int gx = Clamp(TECast<int>(pt.x / 10.0f), 0, GridSize - 1);
+                                       int gy = Clamp(TECast<int>(pt.y / 10.0f), 0, GridSize - 1);
                                        grid[gy][gx]++;
                                    }
 

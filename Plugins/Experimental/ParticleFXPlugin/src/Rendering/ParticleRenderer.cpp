@@ -127,8 +127,8 @@ void ParticleRenderer::Flush()
     m_Shader->SetUniformMat4("u_ViewProjection", m_ViewProjection);
 
     m_VBO->Bind();
-    m_VBO->SetData(reinterpret_cast<float *>(m_VertexBufferBase.Data()),
-                   (uint32_t)(m_VertexBufferBase.Num() * sizeof(ParticleVertex)));
+    m_VBO->SetData(static_cast<const void *>(m_VertexBufferBase.Data()),
+                   static_cast<uint32_t>(m_VertexBufferBase.Num() * sizeof(ParticleVertex)));
     m_VAO->Bind();
     RenderCommand::DrawIndexed(m_VAO->GetRendererID(), m_IndexCount);
 

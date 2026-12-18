@@ -1,9 +1,6 @@
 #include "SoundTransportBar.hpp"
 #include "TimeGUI.hpp"
 
-namespace SoundStudio
-{
-
 void SoundTransportBar::Draw(bool isPlaying, float &masterGain)
 {
     if (TimeGUI::Button(isPlaying ? "Stop (Space)" : "Play (Space)", TEVector2(110.0f, 28.0f)))
@@ -26,5 +23,3 @@ void SoundTransportBar::Draw(bool isPlaying, float &masterGain)
 
     TimeGUI::Separator();
 }
-
-} // namespace SoundStudio

@@ -4,8 +4,7 @@
 #include "PreRequisites.h"
 #include "GameplayUtils.hpp"
 #include "MathUtils.hpp"
-#include <atomic>
-#include <random>
+#include "EngineTypes/TEThreading.hpp"
 
 class Scene;
 
@@ -19,7 +18,7 @@ struct PCGExecutionContext
     Scene *TargetScene = nullptr;
     uint32_t TargetEntityID = 0;
 
-    std::atomic<bool> Cancelled{false};
+    TEAtomic<bool> Cancelled{false};
 
     // Cache of output point datasets per Pin ID
     TEMap<uint64_t, PCGPointDataRef> PinDataCache;
@@ -44,15 +43,11 @@ struct PCGExecutionContext
 
     float RandomFloat(float minVal = 0.0f, float maxVal = 1.0f)
     {
-        static thread_local std::mt19937 gen(Seed);
-        std::uniform_real_distribution<float> dist(minVal, maxVal);
-        return dist(gen);
+        return ::RandomFloat(minVal, maxVal);
     }
 
     int RandomInt(int minVal, int maxVal)
     {
-        static thread_local std::mt19937 gen(Seed);
-        std::uniform_int_distribution<int> dist(minVal, maxVal);
-        return dist(gen);
+        return ::RandomInt(minVal, maxVal);
     }
 };

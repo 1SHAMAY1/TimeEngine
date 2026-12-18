@@ -3,17 +3,14 @@
 #include "../SoundStudioTypes.hpp"
 #include "AudioDSPContext.hpp"
 
-namespace SoundStudio
-{
-
 class WaveTableOscillator
 {
 public:
     WaveTableOscillator() = default;
 
     void SetWaveform(EWaveformType type) { m_Type = type; }
-    void SetFrequency(float freq) { m_Frequency = std::max(0.1f, freq); }
-    void SetPulseWidth(float pw) { m_PulseWidth = std::max(0.01f, std::min(0.99f, pw)); }
+    void SetFrequency(float freq) { m_Frequency = Max(0.1f, freq); }
+    void SetPulseWidth(float pw) { m_PulseWidth = Max(0.01f, Min(0.99f, pw)); }
     void SetPhase(float phase) { m_Phase = phase; }
 
     float ProcessSample(float sampleRate);
@@ -29,5 +26,3 @@ private:
     // Pink noise generator state
     float m_B0 = 0.0f, m_B1 = 0.0f, m_B2 = 0.0f, m_B3 = 0.0f, m_B4 = 0.0f, m_B5 = 0.0f, m_B6 = 0.0f;
 };
-
-} // namespace SoundStudio

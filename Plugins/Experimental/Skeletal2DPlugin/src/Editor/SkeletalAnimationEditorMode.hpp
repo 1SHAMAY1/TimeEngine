@@ -7,9 +7,6 @@
 #include "SkeletalEditorTypes.hpp"
 #include "TimeGUI.hpp"
 
-namespace Skeletal2D
-{
-
 class SkeletalAnimationEditorMode : public EditorMode
 {
 public:
@@ -27,7 +24,7 @@ public:
 
     virtual TEString GetName() const override { return "Skeletal Rig"; }
     virtual TEString GetWorkspaceWindowName() const override { return "Skeletal Rig Studio"; }
-    virtual TEString GetIcon() const override { return "Resources/Editor/SkeletalIcon.png"; }
+    virtual TEString GetIcon() const override { return "Plugins/Experimental/Skeletal2DPlugin/Resources/Icons/PluginIcon.png"; }
 
     // Asset Management
     void SetActiveAsset(TERef<SkeletalDataAsset> asset);
@@ -91,5 +88,3 @@ private:
     TEArray<SkeletalModeState> m_RedoStack;
     bool m_IsUndoingRedoing = false;
 };
-
-} // namespace Skeletal2D

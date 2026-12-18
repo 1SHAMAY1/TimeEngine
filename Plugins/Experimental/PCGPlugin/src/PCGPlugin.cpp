@@ -4,7 +4,7 @@
 #include "Log.h"
 #include "ECS/PCGVolumeComponent.hpp"
 #include "AssetEditorRegistry.hpp"
-#include "Editor/PCGGraphAssetEditor.hpp"
+#include "Editor/PCGAssetEditor.hpp"
 
 void PCGPlugin::OnLoad()
 {
@@ -14,9 +14,9 @@ void PCGPlugin::OnLoad()
     AssetManager::RegisterAssetType(CreateRef<PCGGraphAsset>());
     TE_CORE_INFO("[PCGPlugin] Registered Asset Type: PCGGraph (.tepcg)");
 
-    // Register PCGGraphAssetEditor into AssetEditorRegistry
-    AssetEditorRegistry::Register(CreateRef<PCGGraphAssetEditor>());
-    TE_CORE_INFO("[PCGPlugin] Registered PCGGraphAssetEditor for asset type: PCGGraph");
+    // Register PCGAssetEditor into AssetEditorRegistry
+    AssetEditorRegistry::Register(CreateRef<PCGAssetEditor>());
+    TE_CORE_INFO("[PCGPlugin] Registered PCGAssetEditor for asset type: PCG");
 
     TE_CORE_INFO("[PCGPlugin] PCG Toolset, 12 Specialized Processors, and Asset Editor ready.");
 }

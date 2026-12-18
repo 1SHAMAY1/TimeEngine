@@ -3,9 +3,6 @@
 #include "../Graph/SoundGraphEvaluator.hpp"
 #include "EngineTypes/TEString.hpp"
 
-namespace SoundStudio
-{
-
 struct SoundBakeOptions
 {
     TEString OutputPath = "Assets/Sounds/BakedSound.wav";
@@ -21,5 +18,3 @@ class SoundBaker
 public:
     static bool BakeGraphToWAV(TERef<SoundGraph> graph, const SoundBakeOptions &options);
 };
-
-} // namespace SoundStudio

@@ -6,9 +6,6 @@
 #if defined(TE_HAS_PLUGIN_MCPPLUGIN) || defined(TE_PLUGIN_MCPPLUGIN) || 1
 #include "MCPToolRegistry.hpp"
 
-namespace SoundStudio
-{
-
 // 1. synth_list_nodes
 TE_REGISTER_MCP_TOOL(synth_list_nodes,
                      "List all available DSP sound synthesis nodes (Oscillators, Filters, Envelopes, Effects, Mixers) "
@@ -67,7 +64,7 @@ TE_REGISTER_MCP_TOOL(
             size_t valStart = jsonStr.find(':', durKey);
             if (valStart != TEString::npos)
             {
-                duration = std::stof(jsonStr.substr(valStart + 1));
+                duration = jsonStr.substr(valStart + 1).ToFloat();
             }
         }
 
@@ -78,9 +75,10 @@ TE_REGISTER_MCP_TOOL(
             size_t valStart = jsonStr.find(':', noteKey);
             if (valStart != TEString::npos)
             {
-                note = std::stoi(jsonStr.substr(valStart + 1));
+                note = jsonStr.substr(valStart + 1).ToInt();
             }
         }
+
 
         // Create a default graph to bake
         auto graph = CreateRef<SoundGraph>();
@@ -117,5 +115,4 @@ void SoundSynthMCPTools::RegisterTools()
     // Static initializers through TE_REGISTER_MCP_TOOL handle registration
 }
 
-} // namespace SoundStudio
 #endif // TE_HAS_PLUGIN_MCPPLUGIN

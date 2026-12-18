@@ -2,7 +2,6 @@
 #include "PreRequisites.h"
 #include "GameplayUtils.hpp"
 #include "MathUtils.hpp"
-#include <algorithm>
 
 enum class EEmissionShape : uint8_t
 {
@@ -50,7 +49,7 @@ struct ColorGradient
         if (Stops.IsEmpty())
             return {1.0f, 1.0f, 1.0f, 1.0f};
 
-        t = std::clamp(t, 0.0f, 1.0f);
+        t = Clamp(t, 0.0f, 1.0f);
         if (t <= Stops.front().Position)
             return Stops.front().Color;
         if (t >= Stops.back().Position)
@@ -84,13 +83,13 @@ struct FloatCurve
         if (Keys.IsEmpty())
             return 1.0f;
 
-        t = std::clamp(t, 0.0f, 1.0f);
+        t = Clamp(t, 0.0f, 1.0f);
         if (t <= Keys.front().Time)
             return Keys.front().Value;
         if (t >= Keys.back().Time)
             return Keys.back().Value;
 
-        for (size_t i = 0; i < Keys.size() - 1; ++i)
+        for (size_t i = 0; i < Keys.Num() - 1; ++i)
         {
             if (t >= Keys[i].Time && t <= Keys[i + 1].Time)
             {

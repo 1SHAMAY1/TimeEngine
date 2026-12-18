@@ -2,7 +2,6 @@
 
 #include "Plugin/IPlugin.hpp"
 #include "GameplayTagManagerLayer.hpp"
-#include <memory>
 
 class GameplayTagPlugin : public IPlugin
 {

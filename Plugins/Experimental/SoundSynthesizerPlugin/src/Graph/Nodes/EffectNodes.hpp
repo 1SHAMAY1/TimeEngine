@@ -4,9 +4,6 @@
 #include "../../DSP/FreeverbReverb.hpp"
 #include "../SoundGraphNode.hpp"
 
-namespace SoundStudio
-{
-
 class DelayNode : public SoundGraphNode
 {
 public:
@@ -32,5 +29,3 @@ public:
 private:
     FreeverbReverb m_Reverb;
 };
-
-} // namespace SoundStudio

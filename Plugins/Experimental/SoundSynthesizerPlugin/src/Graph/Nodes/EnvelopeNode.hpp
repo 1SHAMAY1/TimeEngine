@@ -3,9 +3,6 @@
 #include "../../DSP/ADSREnvelope.hpp"
 #include "../SoundGraphNode.hpp"
 
-namespace SoundStudio
-{
-
 class ADSREnvelopeNode : public SoundGraphNode
 {
 public:
@@ -23,5 +20,3 @@ private:
 };
 
 using EnvelopeNode = ADSREnvelopeNode;
-
-} // namespace SoundStudio

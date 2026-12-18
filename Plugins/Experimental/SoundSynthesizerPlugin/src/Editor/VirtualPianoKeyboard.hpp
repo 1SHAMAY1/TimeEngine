@@ -1,19 +1,14 @@
 #pragma once
 
-#include <functional>
-
-namespace SoundStudio
-{
+#include "EngineTypes/TEFunction.hpp"
 
 class VirtualPianoKeyboard
 {
 public:
     VirtualPianoKeyboard() = default;
 
-    std::function<void(int midiNote, float velocity)> OnNoteOn;
-    std::function<void()> OnNoteOff;
+    TEFunction<void(int midiNote, float velocity)> OnNoteOn;
+    TEFunction<void()> OnNoteOff;
 
     void Draw(float width, float height);
 };
-
-} // namespace SoundStudio

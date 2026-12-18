@@ -10,9 +10,6 @@ TE_DEFINE_GAMEPLAY_TAG_COMMENT(TAG_Audio_Synth_Muted, "Audio.Synth.Muted",
                                "Mutes procedural sound synthesizer playback")
 #endif
 
-namespace SoundStudio
-{
-
 bool SoundGameplayTagFilter::IsSynthMuted()
 {
 #if defined(TE_HAS_PLUGIN_GAMEPLAYTAGPLUGIN) || defined(TE_PLUGIN_GAMEPLAYTAGPLUGIN)
@@ -27,5 +24,3 @@ bool SoundGameplayTagFilter::IsSynthMuted()
 bool SoundGameplayTagFilter::ShouldSynthesize() { return !IsSynthMuted(); }
 
 float SoundGameplayTagFilter::GetTagVolumeMultiplier() { return IsSynthMuted() ? 0.0f : 1.0f; }
-
-} // namespace SoundStudio

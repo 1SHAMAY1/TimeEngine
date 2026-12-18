@@ -1,7 +1,10 @@
 #include "Asset/PCGGraphAsset.hpp"
+#include "AssetManager.hpp"
 #include "Asset/PCGGraphSerializer.hpp"
 #include "Nodes/PCGGeneratorNodes.hpp"
 #include "Nodes/PCGSpawnerNodes.hpp"
+
+TE_REGISTER_ASSET(PCGGraphAsset);
 
 PCGGraphAsset::PCGGraphAsset() { m_Graph.SetName("New PCG Graph"); }
 

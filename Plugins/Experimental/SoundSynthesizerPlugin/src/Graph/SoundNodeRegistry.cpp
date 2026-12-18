@@ -1,12 +1,9 @@
 #include "SoundNodeRegistry.hpp"
 
-namespace SoundStudio
-{
-
 static TEMap<TEString, SoundNodeInfo> s_Registry;
 
 void SoundNodeRegistry::RegisterNode(const TEString &typeName, const TEString &category,
-                                     std::function<TERef<SoundGraphNode>()> factory)
+                                     TEFunction<TERef<SoundGraphNode>()> factory)
 {
     s_Registry[typeName] = {typeName, category, factory};
 }
@@ -40,5 +37,3 @@ void SoundNodeRegistry::InitializeDefaults()
     RegisterNode("Wave Player", "Generators", []() { return CreateRef<WavePlayerNode>(); });
     RegisterNode("Audio Output", "Output", []() { return CreateRef<AudioOutputNode>(); });
 }
-
-} // namespace SoundStudio

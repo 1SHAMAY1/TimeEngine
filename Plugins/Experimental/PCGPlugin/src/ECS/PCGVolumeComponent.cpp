@@ -22,7 +22,7 @@ void PCGVolumeComponent::Tick(float deltaTime)
     }
 }
 
-bool PCGVolumeComponent::Generate(Ref<Scene> scene)
+bool PCGVolumeComponent::Generate(TERef<Scene> scene)
 {
     if (GraphAssetPath.empty())
     {

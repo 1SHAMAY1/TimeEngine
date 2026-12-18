@@ -1,10 +1,8 @@
 #include "SkeletalTimelinePanel.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
-
-namespace Skeletal2D
-{
 
 SkeletalAssetEditor::SkeletalAssetEditor() {}
 
@@ -25,7 +23,7 @@ TEString SkeletalAssetEditor::CreateDefaultTemplate(const TEString &name) const
 
 void SkeletalAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto asset = std::dynamic_pointer_cast<SkeletalDataAsset>(tab.LoadedAsset);
+    auto asset = DynamicCastRef<SkeletalDataAsset>(tab.LoadedAsset);
     if (!asset)
     {
         asset = CreateRef<SkeletalDataAsset>();
@@ -87,10 +85,10 @@ void SkeletalAssetEditor::DrawEditor(EditorTab &tab)
         {
             for (const auto &pair : anims)
             {
-                bool isSelected = (m_SelectedAnimation == pair.first.c_str());
+                bool isSelected = (m_SelectedAnimation == pair.first);
                 if (TimeGUI::Selectable(pair.first.c_str(), isSelected))
                 {
-                    m_SelectedAnimation = pair.first.c_str();
+                    m_SelectedAnimation = pair.first;
                     if (m_IsPlaying)
                     {
                         m_Evaluator.SetAnimation(0, pair.second, true, 0.2f);
@@ -140,30 +138,31 @@ void SkeletalAssetEditor::DrawEditor(EditorTab &tab)
 
 void SkeletalAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "Skeletal2DPlugin/PluginIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
     float h = max.y - min.y;
     float pad = w * 0.12f;
 
     // Background in Amber / Bronze
-    dl.AddRectFilled(min, max, IM_COL32(130, 80, 25, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(130, 80, 25, 230), 4.0f);
 
     TEVector2 cMin(min.x + pad, min.y + pad);
     TEVector2 cMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(cMin, cMax, IM_COL32(32, 22, 12, 255), 2.0f);
+    dl.AddRectFilled(cMin, cMax, TIMEGUI_COL32(32, 22, 12, 255), 2.0f);
 
     // 2D Bone links icon
     float cx = (cMin.x + cMax.x) * 0.5f;
     float cy = (cMin.y + cMax.y) * 0.5f;
 
-    dl.AddCircleFilled(TEVector2(cx - 8.0f, cy + 8.0f), 3.0f, IM_COL32(255, 200, 100, 255), 16);
-    dl.AddCircleFilled(TEVector2(cx, cy - 2.0f), 3.5f, IM_COL32(255, 220, 140, 255), 16);
-    dl.AddCircleFilled(TEVector2(cx + 8.0f, cy - 8.0f), 3.0f, IM_COL32(255, 200, 100, 255), 16);
+    dl.AddCircleFilled(TEVector2(cx - 8.0f, cy + 8.0f), 3.0f, TIMEGUI_COL32(255, 200, 100, 255), 16);
+    dl.AddCircleFilled(TEVector2(cx, cy - 2.0f), 3.5f, TIMEGUI_COL32(255, 220, 140, 255), 16);
+    dl.AddCircleFilled(TEVector2(cx + 8.0f, cy - 8.0f), 3.0f, TIMEGUI_COL32(255, 200, 100, 255), 16);
 
-    dl.AddLine(TEVector2(cx - 8.0f, cy + 8.0f), TEVector2(cx, cy - 2.0f), IM_COL32(240, 160, 50, 255), 2.5f);
-    dl.AddLine(TEVector2(cx, cy - 2.0f), TEVector2(cx + 8.0f, cy - 8.0f), IM_COL32(240, 160, 50, 255), 2.5f);
+    dl.AddLine(TEVector2(cx - 8.0f, cy + 8.0f), TEVector2(cx, cy - 2.0f), TIMEGUI_COL32(240, 160, 50, 255), 2.5f);
+    dl.AddLine(TEVector2(cx, cy - 2.0f), TEVector2(cx + 8.0f, cy - 8.0f), TIMEGUI_COL32(240, 160, 50, 255), 2.5f);
+    */
 }
 
 TE_REGISTER_ASSET_EDITOR(SkeletalAssetEditor);
-
-} // namespace Skeletal2D

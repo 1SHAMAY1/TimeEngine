@@ -3,9 +3,6 @@
 #include "SkeletalDataAsset.hpp"
 #include "EngineTypes/TEString.hpp"
 
-namespace Skeletal2D
-{
-
 class SpineJsonImporter
 {
 public:
@@ -13,5 +10,3 @@ public:
     static TERef<SkeletalDataAsset> ImportFromJsonString(const TEString &jsonContent,
                                                          const TEString &name = "SpineCharacter");
 };
-
-} // namespace Skeletal2D

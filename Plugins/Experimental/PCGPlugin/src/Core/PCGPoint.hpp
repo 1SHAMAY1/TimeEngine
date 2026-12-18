@@ -4,7 +4,6 @@
 #include "GameplayUtils.hpp"
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"
-#include <variant>
 
 enum class PCGAttributeType
 {
@@ -20,39 +19,45 @@ enum class PCGAttributeType
 struct PCGAttributeValue
 {
     PCGAttributeType Type = PCGAttributeType::Float;
-    std::variant<float, int, TEString, TEVector2, TEVector, TEVector4, bool> Value;
+    float FloatVal = 0.0f;
+    int IntVal = 0;
+    TEString StringVal;
+    TEVector2 Vec2Val = {0.0f, 0.0f};
+    TEVector Vec3Val = {0.0f, 0.0f, 0.0f};
+    TEVector4 Vec4Val = {0.0f, 0.0f, 0.0f, 0.0f};
+    bool BoolVal = false;
 
-    PCGAttributeValue() : Type(PCGAttributeType::Float), Value(0.0f) {}
-    PCGAttributeValue(float v) : Type(PCGAttributeType::Float), Value(v) {}
-    PCGAttributeValue(int v) : Type(PCGAttributeType::Int), Value(v) {}
-    PCGAttributeValue(const TEString &v) : Type(PCGAttributeType::String), Value(v) {}
-    PCGAttributeValue(const TEVector2 &v) : Type(PCGAttributeType::Vec2), Value(v) {}
-    PCGAttributeValue(const TEVector &v) : Type(PCGAttributeType::Vec3), Value(v) {}
-    PCGAttributeValue(const TEVector4 &v) : Type(PCGAttributeType::Vec4), Value(v) {}
-    PCGAttributeValue(bool v) : Type(PCGAttributeType::Bool), Value(v) {}
+    PCGAttributeValue() : Type(PCGAttributeType::Float), FloatVal(0.0f) {}
+    PCGAttributeValue(float v) : Type(PCGAttributeType::Float), FloatVal(v) {}
+    PCGAttributeValue(int v) : Type(PCGAttributeType::Int), IntVal(v) {}
+    PCGAttributeValue(const TEString &v) : Type(PCGAttributeType::String), StringVal(v) {}
+    PCGAttributeValue(const TEVector2 &v) : Type(PCGAttributeType::Vec2), Vec2Val(v) {}
+    PCGAttributeValue(const TEVector &v) : Type(PCGAttributeType::Vec3), Vec3Val(v) {}
+    PCGAttributeValue(const TEVector4 &v) : Type(PCGAttributeType::Vec4), Vec4Val(v) {}
+    PCGAttributeValue(bool v) : Type(PCGAttributeType::Bool), BoolVal(v) {}
 
     float AsFloat() const
     {
-        if (std::holds_alternative<float>(Value))
-            return std::get<float>(Value);
-        if (std::holds_alternative<int>(Value))
-            return static_cast<float>(std::get<int>(Value));
+        if (Type == PCGAttributeType::Float)
+            return FloatVal;
+        if (Type == PCGAttributeType::Int)
+            return TECast<float>(IntVal);
         return 0.0f;
     }
 
     int AsInt() const
     {
-        if (std::holds_alternative<int>(Value))
-            return std::get<int>(Value);
-        if (std::holds_alternative<float>(Value))
-            return static_cast<int>(std::get<float>(Value));
+        if (Type == PCGAttributeType::Int)
+            return IntVal;
+        if (Type == PCGAttributeType::Float)
+            return TECast<int>(FloatVal);
         return 0;
     }
 
     TEString AsString() const
     {
-        if (std::holds_alternative<TEString>(Value))
-            return std::get<TEString>(Value);
+        if (Type == PCGAttributeType::String)
+            return StringVal;
         return "";
     }
 };

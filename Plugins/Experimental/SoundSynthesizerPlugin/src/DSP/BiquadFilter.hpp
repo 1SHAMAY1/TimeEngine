@@ -3,9 +3,6 @@
 #include "../SoundStudioTypes.hpp"
 #include "AudioDSPContext.hpp"
 
-namespace SoundStudio
-{
-
 class BiquadFilter
 {
 public:
@@ -22,5 +19,3 @@ private:
     float m_X1 = 0.0f, m_X2 = 0.0f;
     float m_Y1 = 0.0f, m_Y2 = 0.0f;
 };
-
-} // namespace SoundStudio

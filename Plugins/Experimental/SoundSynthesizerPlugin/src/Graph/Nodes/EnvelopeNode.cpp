@@ -1,8 +1,5 @@
 #include "EnvelopeNode.hpp"
 
-namespace SoundStudio
-{
-
 ADSREnvelopeNode::ADSREnvelopeNode()
 {
     AddInputPin("Attack (s)", EAudioPinType::Float, 0.05f);
@@ -28,5 +25,3 @@ void ADSREnvelopeNode::ExecuteDSP(const AudioDSPContext &ctx)
     auto &outBlock = GetOutputBuffer("Envelope Out");
     m_Env.ProcessBlock(ctx.DeltaTime, outBlock);
 }
-
-} // namespace SoundStudio

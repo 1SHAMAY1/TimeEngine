@@ -9,11 +9,11 @@ void Skeletal2DPlugin::OnLoad()
     TE_CORE_INFO("[Skeletal2DPlugin] Initializing Skeletal2DPlugin...");
 
     // 1. Register Skeletal Rig Editor Mode
-    EditorModeRegistry::RegisterMode<Skeletal2D::SkeletalAnimationEditorMode>();
+    EditorModeRegistry::RegisterMode<SkeletalAnimationEditorMode>();
     TE_CORE_INFO("[Skeletal2DPlugin] Registered SkeletalAnimationEditorMode in EditorModeRegistry.");
 
     // 2. Initialize MCP Tools
-    Skeletal2D::SkeletalMCPTools::RegisterTools();
+    SkeletalMCPTools::RegisterTools();
 
     TE_CORE_INFO("[Skeletal2DPlugin] Skeletal2DPlugin loaded successfully.");
 }

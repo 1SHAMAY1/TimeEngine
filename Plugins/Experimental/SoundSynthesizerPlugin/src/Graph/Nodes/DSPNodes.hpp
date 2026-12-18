@@ -7,9 +7,6 @@
 #include "../../DSP/WaveTableOscillator.hpp"
 #include "../SoundGraphNode.hpp"
 
-namespace SoundStudio
-{
-
 // 1. Oscillator Node
 class OscillatorNode : public SoundGraphNode
 {
@@ -141,5 +138,3 @@ private:
     AudioBufferBlock m_LeftBlock;
     AudioBufferBlock m_RightBlock;
 };
-
-} // namespace SoundStudio

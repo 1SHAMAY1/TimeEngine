@@ -3,9 +3,6 @@
 #include "../SoundStudioTypes.hpp"
 #include <cstdint>
 
-namespace SoundStudio
-{
-
 struct AudioDSPContext
 {
     uint32_t SampleRate = DEFAULT_SAMPLE_RATE;
@@ -15,5 +12,3 @@ struct AudioDSPContext
     float GlobalBPM = 120.0f;
     uint64_t CurrentSampleIndex = 0;
 };
-
-} // namespace SoundStudio

@@ -1,15 +1,8 @@
 #pragma once
 
-#include <vector>
-
 #include "AnimationTrack.hpp"
 #include "BoneHierarchy.hpp"
 #include "SkinTable.hpp"
-#include <functional>
-#include <unordered_map>
-
-namespace Skeletal2D
-{
 
 class SkeletalPoseEvaluator
 {
@@ -46,7 +39,7 @@ public:
     void EvaluateDeformedMeshes();
 
     // Event Dispatch
-    using EventCallback = std::function<void(const EventKeyframe &)>;
+    using EventCallback = TEFunction<void(const EventKeyframe &)>;
     void SetEventCallback(EventCallback callback) { m_EventCallback = callback; }
 
 private:
@@ -60,5 +53,3 @@ private:
     float m_GlobalTimeScale = 1.0f;
     EventCallback m_EventCallback = nullptr;
 };
-
-} // namespace Skeletal2D

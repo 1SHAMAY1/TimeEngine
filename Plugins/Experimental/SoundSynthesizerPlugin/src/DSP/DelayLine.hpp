@@ -2,10 +2,6 @@
 
 #include "../SoundStudioTypes.hpp"
 #include "GameplayUtils.hpp"
-#include <vector>
-
-namespace SoundStudio
-{
 
 class DelayLine
 {
@@ -25,5 +21,3 @@ private:
     float m_DryWet = 0.3f;
     float m_SampleRate = 44100.0f;
 };
-
-} // namespace SoundStudio

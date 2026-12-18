@@ -5,9 +5,6 @@
 #include "GameplayTag.hpp"
 #include "GameplayTagContainer.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include <algorithm>
-#include <fstream>
-#include <mutex>
 
 struct TagValidationIssue
 {
@@ -33,11 +30,11 @@ public:
 
     GameplayTag RegisterTag(const TEString &tagString, const TEString &description = "")
     {
-        std::lock_guard<std::mutex> lock(m_Mutex);
+        TELockGuard<TEMutex> lock(m_Mutex);
         GameplayTag tag(tagString);
         if (tag.IsValid())
         {
-            if (m_RegisteredTags.find(tag) == m_RegisteredTags.end() || !description.empty())
+            if (!m_RegisteredTags.Contains(tag) || !description.IsEmpty())
             {
                 m_RegisteredTags[tag] = description;
                 TE_CORE_INFO("[GameplayTagManager] Registered tag: '{0}' (Description: '{1}')", tagString, description);
@@ -47,7 +44,7 @@ public:
             GameplayTag parent = tag.GetParentTag();
             while (parent.IsValid())
             {
-                if (m_RegisteredTags.find(parent) == m_RegisteredTags.end())
+                if (!m_RegisteredTags.Contains(parent))
                 {
                     m_RegisteredTags[parent] = "Implicit Parent Tag";
                     TE_CORE_INFO("[GameplayTagManager] Implicitly registered ancestor tag: '{0}'", parent.ToString());
@@ -67,8 +64,8 @@ public:
         GameplayTag tag = RegisterTag(tagString, description);
         if (tag.IsValid())
         {
-            std::lock_guard<std::mutex> lock(m_Mutex);
-            m_NativeTags.insert(tag);
+            TELockGuard<TEMutex> lock(m_Mutex);
+            m_NativeTags.Add(tag);
             TE_CORE_INFO("[GameplayTagManager] Registered native gameplay tag: '{0}'", tagString);
         }
         return tag;
@@ -76,27 +73,26 @@ public:
 
     bool IsTagRegistered(const GameplayTag &tag) const
     {
-        std::lock_guard<std::mutex> lock(m_Mutex);
-        return m_RegisteredTags.find(tag) != m_RegisteredTags.end();
+        TELockGuard<TEMutex> lock(m_Mutex);
+        return m_RegisteredTags.Contains(tag);
     }
 
     bool IsTagRegistered(const TEString &tagString) const { return IsTagRegistered(GameplayTag(tagString)); }
 
     bool IsNativeTag(const GameplayTag &tag) const
     {
-        std::lock_guard<std::mutex> lock(m_Mutex);
-        return m_NativeTags.find(tag) != m_NativeTags.end();
+        TELockGuard<TEMutex> lock(m_Mutex);
+        return m_NativeTags.Contains(tag);
     }
 
     bool RemoveTag(const GameplayTag &tag)
     {
-        std::lock_guard<std::mutex> lock(m_Mutex);
-        auto it = m_RegisteredTags.find(tag);
-        if (it != m_RegisteredTags.end())
+        TELockGuard<TEMutex> lock(m_Mutex);
+        if (m_RegisteredTags.Contains(tag))
         {
             TEString tagStr = tag.ToString();
-            m_RegisteredTags.erase(it);
-            m_NativeTags.erase(tag);
+            m_RegisteredTags.Remove(tag);
+            m_NativeTags.Remove(tag);
             TE_CORE_INFO("[GameplayTagManager] Removed tag: '{0}'", tagStr);
             return true;
         }
@@ -107,17 +103,17 @@ public:
 
     bool RenameTag(const GameplayTag &oldTag, const TEString &newTagName)
     {
-        std::lock_guard<std::mutex> lock(m_Mutex);
-        auto it = m_RegisteredTags.find(oldTag);
-        if (it == m_RegisteredTags.end())
+        TELockGuard<TEMutex> lock(m_Mutex);
+        auto *descPtr = m_RegisteredTags.Find(oldTag);
+        if (!descPtr)
             return false;
 
-        TEString desc = it->second;
-        bool isNative = m_NativeTags.find(oldTag) != m_NativeTags.end();
+        TEString desc = *descPtr;
+        bool isNative = m_NativeTags.Contains(oldTag);
         TEString oldStr = oldTag.ToString();
 
-        m_RegisteredTags.erase(it);
-        m_NativeTags.erase(oldTag);
+        m_RegisteredTags.Remove(oldTag);
+        m_NativeTags.Remove(oldTag);
 
         GameplayTag newTag(newTagName);
         if (newTag.IsValid())
@@ -125,14 +121,14 @@ public:
             m_RegisteredTags[newTag] = desc;
             if (isNative)
             {
-                m_NativeTags.insert(newTag);
+                m_NativeTags.Add(newTag);
             }
 
             // Register parents of new tag
             GameplayTag parent = newTag.GetParentTag();
             while (parent.IsValid())
             {
-                if (m_RegisteredTags.find(parent) == m_RegisteredTags.end())
+                if (!m_RegisteredTags.Contains(parent))
                 {
                     m_RegisteredTags[parent] = "Implicit Parent Tag";
                 }
@@ -146,18 +142,18 @@ public:
 
     TEString GetTagDescription(const GameplayTag &tag) const
     {
-        std::lock_guard<std::mutex> lock(m_Mutex);
-        auto it = m_RegisteredTags.find(tag);
-        if (it != m_RegisteredTags.end())
+        TELockGuard<TEMutex> lock(m_Mutex);
+        auto *descPtr = m_RegisteredTags.Find(tag);
+        if (descPtr)
         {
-            return it->second;
+            return *descPtr;
         }
         return "";
     }
 
     void SetTagDescription(const GameplayTag &tag, const TEString &description)
     {
-        std::lock_guard<std::mutex> lock(m_Mutex);
+        TELockGuard<TEMutex> lock(m_Mutex);
         if (tag.IsValid())
         {
             m_RegisteredTags[tag] = description;
@@ -166,14 +162,14 @@ public:
 
     TEArray<GameplayTag> GetRegisteredTags() const
     {
-        std::lock_guard<std::mutex> lock(m_Mutex);
+        TELockGuard<TEMutex> lock(m_Mutex);
         TEArray<GameplayTag> tags;
-        tags.Reserve(static_cast<int32_t>(m_RegisteredTags.size()));
-        for (const auto &pair : m_RegisteredTags)
+        tags.Reserve(m_RegisteredTags.Num());
+        m_RegisteredTags.ForEach([&tags](const GameplayTag &k, const TEString &v)
         {
-            tags.Add(pair.first);
-        }
-        std::sort(tags.GetData(), tags.GetData() + tags.Num());
+            tags.Add(k);
+        });
+        tags.Sort();
         return tags;
     }
 
@@ -181,15 +177,15 @@ public:
 
     size_t GetTagCount() const
     {
-        std::lock_guard<std::mutex> lock(m_Mutex);
+        TELockGuard<TEMutex> lock(m_Mutex);
         return m_RegisteredTags.Num();
     }
 
     void Clear()
     {
-        std::lock_guard<std::mutex> lock(m_Mutex);
-        m_RegisteredTags.clear();
-        m_NativeTags.clear();
+        TELockGuard<TEMutex> lock(m_Mutex);
+        m_RegisteredTags.Clear();
+        m_NativeTags.Clear();
     }
 
     // ===== INI File Management =====
@@ -239,7 +235,7 @@ public:
                             {
                                 int64_t tagStart = tagKeyPos + 5;
                                 int64_t tagEnd = inner.Find("\"", ESearchCase::CaseSensitive, ESearchDir::FromStart,
-                                                            static_cast<int>(tagStart));
+                                                            TECast<int>(tagStart));
                                 if (tagEnd != -1)
                                     tagStr = inner.Mid(tagStart, tagEnd - tagStart);
                             }
@@ -249,7 +245,7 @@ public:
                             {
                                 int64_t devStart = devKeyPos + 12;
                                 int64_t devEnd = inner.Find("\"", ESearchCase::CaseSensitive, ESearchDir::FromStart,
-                                                            static_cast<int>(devStart));
+                                                            TECast<int>(devStart));
                                 if (devEnd != -1)
                                     commentStr = inner.Mid(devStart, devEnd - devStart);
                             }
@@ -318,64 +314,62 @@ public:
             TEFileSystem::CreateDirectories(filePath.GetParentPath());
         }
 
-        std::ofstream file(filePath.c_str());
-        if (!file.is_open())
-        {
-            TE_CORE_ERROR("[GameplayTagManager] Failed to open INI file for writing: '{0}'", filePath);
-            return false;
-        }
+        TELockGuard<TEMutex> lock(m_Mutex);
 
-        std::lock_guard<std::mutex> lock(m_Mutex);
-
-        file << "[GameplayTags]\n";
-        file << "; TimeEngine Gameplay Tag Configuration\n\n";
+        TEString content = "[GameplayTags]\n; TimeEngine Gameplay Tag Configuration\n\n";
 
         TEArray<GameplayTag> tags;
-        for (const auto &pair : m_RegisteredTags)
+        m_RegisteredTags.ForEach([&tags](const GameplayTag &k, const TEString &v)
         {
-            tags.push_back(pair.first);
-        }
-        std::sort(tags.begin(), tags.end());
+            tags.Add(k);
+        });
+        tags.Sort();
 
         for (const auto &tag : tags)
         {
-            auto it = m_RegisteredTags.find(tag);
-            TEString comment = (it != m_RegisteredTags.end()) ? it->second : "";
+            auto *descPtr = m_RegisteredTags.Find(tag);
+            TEString comment = descPtr ? *descPtr : "";
 
             if (!comment.IsEmpty())
             {
-                file << "+Tag=(Tag=\"" << tag.ToString().c_str() << "\",DevComment=\"" << comment.c_str() << "\")\n";
+                content += "+Tag=(Tag=\"" + tag.ToString() + "\",DevComment=\"" + comment + "\")\n";
             }
             else
             {
-                file << "+Tag=(Tag=\"" << tag.ToString().c_str() << "\")\n";
+                content += "+Tag=(Tag=\"" + tag.ToString() + "\")\n";
             }
+        }
+
+        if (!TEFileSystem::WriteAllText(filePath, content))
+        {
+            TE_CORE_ERROR("[GameplayTagManager] Failed to write INI file: '{0}'", filePath);
+            return false;
         }
 
         TE_CORE_INFO("[GameplayTagManager] Saved {0} tags to INI file: '{1}'", tags.Num(), filePath);
         return true;
     }
 
+
     // ===== Validation & Auto-Fix =====
 
     TEArray<TagValidationIssue> ValidateTags() const
     {
-        std::lock_guard<std::mutex> lock(m_Mutex);
+        TELockGuard<TEMutex> lock(m_Mutex);
         TEArray<TagValidationIssue> issues;
 
-        for (const auto &pair : m_RegisteredTags)
+        m_RegisteredTags.ForEach([&](const GameplayTag &tag, const TEString &val)
         {
-            const GameplayTag &tag = pair.first;
             const TEString &tagStr = tag.ToString();
 
-            if (tagStr.empty())
+            if (tagStr.IsEmpty())
             {
                 issues.Add({tag, "Empty tag name found.", TagValidationIssue::Severity::Error});
-                continue;
+                return;
             }
 
             // Check for consecutive dots
-            if (tagStr.find("..") != TEString::npos)
+            if (tagStr.Contains(".."))
             {
                 issues.Add({tag, "Tag contains consecutive dots (empty segment): '" + tagStr + "'",
                             TagValidationIssue::Severity::Error});
@@ -384,7 +378,8 @@ public:
             // Check for invalid characters
             for (char c : tagStr)
             {
-                if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '_')
+                bool isAlphaNum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+                if (!isAlphaNum && c != '.' && c != '_')
                 {
                     issues.Add({tag, TEString("Tag contains invalid character '") + c + "': '" + tagStr + "'",
                                 TagValidationIssue::Severity::Warning});
@@ -392,18 +387,19 @@ public:
                 }
             }
 
+
             // Check if ancestor tags are registered
             GameplayTag parent = tag.GetParentTag();
             while (parent.IsValid())
             {
-                if (m_RegisteredTags.find(parent) == m_RegisteredTags.end())
+                if (!m_RegisteredTags.Contains(parent))
                 {
                     issues.Add({tag, "Missing ancestor parent tag '" + parent.ToString() + "' for tag '" + tagStr + "'",
                                 TagValidationIssue::Severity::Warning});
                 }
                 parent = parent.GetParentTag();
             }
-        }
+        });
 
         if (!issues.IsEmpty())
         {
@@ -419,29 +415,31 @@ public:
 
     size_t FixTags()
     {
-        std::lock_guard<std::mutex> lock(m_Mutex);
+        TELockGuard<TEMutex> lock(m_Mutex);
         size_t fixCount = 0;
 
         TEMap<GameplayTag, TEString> oldMap = m_RegisteredTags;
         TESet<GameplayTag> oldNative = m_NativeTags;
 
-        m_RegisteredTags.clear();
-        m_NativeTags.clear();
+        m_RegisteredTags.Clear();
+        m_NativeTags.Clear();
 
-        for (const auto &pair : oldMap)
+        oldMap.ForEach([&](const GameplayTag &oldTag, const TEString &oldVal)
         {
             TEString cleaned;
             bool lastWasDot = false;
-            for (char c : pair.first.ToString())
+            for (char c : oldTag.ToString())
             {
-                if (std::isalnum(static_cast<unsigned char>(c)) || c == '_')
+                bool isAlphaNum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+                if (isAlphaNum || c == '_')
                 {
                     cleaned += c;
                     lastWasDot = false;
                 }
+
                 else if (c == '.')
                 {
-                    if (!cleaned.empty() && !lastWasDot)
+                    if (!cleaned.IsEmpty() && !lastWasDot)
                     {
                         cleaned += '.';
                         lastWasDot = true;
@@ -449,7 +447,7 @@ public:
                 }
                 else if (c == ' ' || c == '-' || c == ':')
                 {
-                    if (!cleaned.empty() && !lastWasDot)
+                    if (!cleaned.IsEmpty() && !lastWasDot)
                     {
                         cleaned += '.';
                         lastWasDot = true;
@@ -466,33 +464,33 @@ public:
             if (cleaned.IsEmpty())
             {
                 fixCount++;
-                continue;
+                return;
             }
 
-            if (cleaned != pair.first.ToString())
+            if (cleaned != oldTag.ToString())
             {
                 fixCount++;
             }
 
             GameplayTag newTag(cleaned);
-            m_RegisteredTags[newTag] = pair.second;
-            if (oldNative.find(pair.first) != oldNative.end())
+            m_RegisteredTags[newTag] = oldVal;
+            if (oldNative.Contains(oldTag))
             {
-                m_NativeTags.insert(newTag);
+                m_NativeTags.Add(newTag);
             }
 
             // Ensure parent hierarchy is fully populated
             GameplayTag parent = newTag.GetParentTag();
             while (parent.IsValid())
             {
-                if (m_RegisteredTags.find(parent) == m_RegisteredTags.end())
+                if (!m_RegisteredTags.Contains(parent))
                 {
                     m_RegisteredTags[parent] = "Implicit Parent Tag";
                     fixCount++;
                 }
                 parent = parent.GetParentTag();
             }
-        }
+        });
 
         TE_CORE_INFO("[GameplayTagManager] FixTags completed. Repaired/resolved {0} issue(s).", fixCount);
         return fixCount;
@@ -506,7 +504,7 @@ private:
     GameplayTagManager &operator=(const GameplayTagManager &) = delete;
 
 private:
-    mutable std::mutex m_Mutex;
+    mutable TEMutex m_Mutex;
     TEMap<GameplayTag, TEString> m_RegisteredTags;
     TESet<GameplayTag> m_NativeTags;
 };

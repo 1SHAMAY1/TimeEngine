@@ -1,41 +1,33 @@
 #include "SoundGraphSerializer.hpp"
 #include "../Graph/SoundNodeRegistry.hpp"
 #include "Log.h"
-#include <fstream>
-
-namespace SoundStudio
-{
+#include "Utils/TEFileSystem.hpp"
 
 bool SoundGraphSerializer::Serialize(TERef<SoundGraph> graph, const TEString &filepath)
 {
     if (!graph)
         return false;
 
-    std::ofstream out(filepath.c_str());
-    if (!out.is_open())
-        return false;
-
-    out << "SoundGraph: 1.0\n";
-    out << "Nodes:\n";
+    TEString out = "SoundGraph: 1.0\n";
+    out += "Nodes:\n";
 
     for (const auto &pair : graph->GetNodes())
     {
         auto node = pair.second;
-        out << "  - ID: " << node->GetID() << "\n";
-        out << "    Type: " << node->GetNodeTypeName().c_str() << "\n";
-        out << "    PosX: " << node->GetPosition().x << "\n";
-        out << "    PosY: " << node->GetPosition().y << "\n";
+        out += "  - ID: " + TEString::FromInt(TECast<int>(node->GetID())) + "\n";
+        out += "    Type: " + node->GetNodeTypeName() + "\n";
+        out += "    PosX: " + TEString::FromFloat(node->GetPosition().x) + "\n";
+        out += "    PosY: " + TEString::FromFloat(node->GetPosition().y) + "\n";
     }
 
-    out << "Connections:\n";
+    out += "Connections:\n";
     for (const auto &conn : graph->GetConnections())
     {
-        out << "  - OutPin: " << conn.OutputPinID << "\n";
-        out << "    InPin: " << conn.InputPinID << "\n";
+        out += "  - OutPin: " + TEString::FromInt(TECast<int>(conn.OutputPinID)) + "\n";
+        out += "    InPin: " + TEString::FromInt(TECast<int>(conn.InputPinID)) + "\n";
     }
 
-    out.close();
-    return true;
+    return TEFileSystem::WriteAllText(filepath, out);
 }
 
 bool SoundGraphSerializer::Deserialize(TERef<SoundGraph> graph, const TEString &filepath)
@@ -43,28 +35,95 @@ bool SoundGraphSerializer::Deserialize(TERef<SoundGraph> graph, const TEString &
     if (!graph)
         return false;
 
-    std::ifstream in(filepath.c_str());
-    if (!in.is_open())
+    if (!TEFileSystem::Exists(filepath))
         return false;
 
-    TEString content;
-    in.seekg(0, std::ios::end);
-    size_t size = (size_t)in.tellg();
-    in.seekg(0, std::ios::beg);
-    content.Reserve(size + 1);
-    in.read(content.Data(), size);
-    content.Data()[size] = '\0';
-    content.SyncFromBuffer();
+    graph->Clear();
 
+    TEString content = TEFileSystem::ReadAllText(filepath);
     TEArray<TEString> lines = content.Split('\n');
+
+    enum class Section
+    {
+        None,
+        Nodes,
+        Connections
+    };
+    Section currentSection = Section::None;
+
     for (size_t i = 0; i < lines.Size(); ++i)
     {
         TEString line = lines[i].Trim();
         if (line.IsEmpty() || line.StartsWith("#"))
             continue;
+
+        if (line.StartsWith("Nodes:"))
+        {
+            currentSection = Section::Nodes;
+            continue;
+        }
+        else if (line.StartsWith("Connections:"))
+        {
+            currentSection = Section::Connections;
+            continue;
+        }
+
+        if (currentSection == Section::Nodes)
+        {
+            if (line.StartsWith("- ID:"))
+            {
+                TEString typeName = "";
+                float posX = 100.0f;
+                float posY = 100.0f;
+
+                while (i + 1 < lines.Size())
+                {
+                    TEString nextLine = lines[i + 1].Trim();
+                    if (nextLine.StartsWith("- ID:") || nextLine.StartsWith("Connections:") || nextLine.IsEmpty())
+                        break;
+
+                    if (nextLine.StartsWith("Type:"))
+                        typeName = nextLine.substr(5).Trim();
+                    else if (nextLine.StartsWith("PosX:"))
+                        posX = nextLine.substr(5).Trim().ToFloat();
+                    else if (nextLine.StartsWith("PosY:"))
+                        posY = nextLine.substr(5).Trim().ToFloat();
+
+                    ++i;
+                }
+
+                if (!typeName.IsEmpty())
+                {
+                    auto node = SoundNodeRegistry::CreateNode(typeName);
+                    if (node)
+                    {
+                        node->SetPosition(TEVector2(posX, posY));
+                        graph->AddNode(node);
+                    }
+                }
+            }
+        }
+        else if (currentSection == Section::Connections)
+        {
+            if (line.StartsWith("- OutPin:"))
+            {
+                TEString outPinStr = line.substr(9).Trim();
+                uint64_t outPin = TECast<uint64_t>(outPinStr.ToInt());
+
+                if (i + 1 < lines.Size())
+                {
+                    TEString nextLine = lines[i + 1].Trim();
+                    if (nextLine.StartsWith("InPin:"))
+                    {
+                        TEString inPinStr = nextLine.substr(6).Trim();
+                        uint64_t inPin = TECast<uint64_t>(inPinStr.ToInt());
+                        graph->ConnectPins(outPin, inPin);
+                        ++i;
+                    }
+                }
+            }
+        }
     }
 
     return true;
 }
-
-} // namespace SoundStudio

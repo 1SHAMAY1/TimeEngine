@@ -2,7 +2,6 @@
 
 #include "../TTSAudioTypes.hpp"
 #include "EngineTypes/TEString.hpp"
-#include <vector>
 
 class ITTSAudioBackend
 {

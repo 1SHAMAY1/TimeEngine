@@ -1,8 +1,5 @@
 #include "Nodes/PCGEcsProcessorNodes.hpp"
 #include "MathUtils.hpp"
-#include <algorithm>
-#include <cmath>
-#include <queue>
 
 // =========================================================================
 // 1. Voronoi Partitioning Node
@@ -27,7 +24,7 @@ bool PCGVoronoiPartitionNode::Execute(PCGExecutionContext &ctx)
     if (!inData)
         return false;
 
-    int siteCount = std::clamp(std::stoi(GetProperty("SiteCount", "8").c_str()), 2, 64);
+    int siteCount = Clamp(GetProperty("SiteCount", "8").ToInt(), 2, 64);
     TEArray<TEVector2> sites;
     for (int s = 0; s < siteCount; ++s)
     {
@@ -86,7 +83,7 @@ bool PCGDelaunayTriangulationNode::Execute(PCGExecutionContext &ctx)
     if (!inData)
         return false;
 
-    float maxDist = std::stof(GetProperty("MaxConnectionDistance", "25.0").c_str());
+    float maxDist = GetProperty("MaxConnectionDistance", "25.0").ToFloat();
     float maxDistSq = maxDist * maxDist;
 
     auto outData = CreateRef<PCGPointData>();
@@ -141,9 +138,9 @@ bool PCGPhysicsPointRelaxerNode::Execute(PCGExecutionContext &ctx)
     if (!inData)
         return false;
 
-    int iterations = std::clamp(std::stoi(GetProperty("Iterations", "5").c_str()), 1, 30);
-    float relaxDist = std::max(0.1f, std::stof(GetProperty("RelaxDistance", "2.0").c_str()));
-    float stiffness = std::clamp(std::stof(GetProperty("Stiffness", "0.5").c_str()), 0.01f, 1.0f);
+    int iterations = Clamp(GetProperty("Iterations", "5").ToInt(), 1, 30);
+    float relaxDist = Max(0.1f, GetProperty("RelaxDistance", "2.0").ToFloat());
+    float stiffness = Clamp(GetProperty("Stiffness", "0.5").ToFloat(), 0.01f, 1.0f);
 
     auto outData = CreateRef<PCGPointData>();
     auto points = inData->GetPoints();
@@ -173,8 +170,8 @@ bool PCGPhysicsPointRelaxerNode::Execute(PCGExecutionContext &ctx)
             if (neighbors > 0)
             {
                 points[i].Position += delta / static_cast<float>(neighbors);
-                points[i].Position.x = std::clamp(points[i].Position.x, ctx.BoundsMin.x, ctx.BoundsMax.x);
-                points[i].Position.y = std::clamp(points[i].Position.y, ctx.BoundsMin.y, ctx.BoundsMax.y);
+                points[i].Position.x = Clamp(points[i].Position.x, ctx.BoundsMin.x, ctx.BoundsMax.x);
+                points[i].Position.y = Clamp(points[i].Position.y, ctx.BoundsMin.y, ctx.BoundsMax.y);
             }
         }
     }
@@ -212,7 +209,7 @@ bool PCGRaycastProjectionNode::Execute(PCGExecutionContext &ctx)
     if (!inData)
         return false;
 
-    float surfaceZ = std::stof(GetProperty("SurfaceHeight", "0.0").c_str());
+    float surfaceZ = GetProperty("SurfaceHeight", "0.0").ToFloat();
     bool alignNormal = GetProperty("AlignToNormal", "true") == "true";
 
     auto outData = CreateRef<PCGPointData>();
@@ -260,9 +257,9 @@ bool PCGBoundsExclusionNode::Execute(PCGExecutionContext &ctx)
     if (!inData)
         return false;
 
-    float r = std::stof(GetProperty("ExclusionRadius", "10.0").c_str());
-    float cx = std::stof(GetProperty("CenterX", "0.0").c_str());
-    float cy = std::stof(GetProperty("CenterY", "0.0").c_str());
+    float r = GetProperty("ExclusionRadius", "10.0").ToFloat();
+    float cx = GetProperty("CenterX", "0.0").ToFloat();
+    float cy = GetProperty("CenterY", "0.0").ToFloat();
     float rSq = r * r;
 
     TEVector2 center(cx, cy);
@@ -390,9 +387,9 @@ bool PCGLSystemGeneratorNode::Execute(PCGExecutionContext &ctx)
 {
     TEString axiom = GetProperty("Axiom", "F");
     TEString rule = GetProperty("Rule", "FF+[+F-F-F]-[-F+F+F]");
-    int iters = std::clamp(std::stoi(GetProperty("Iterations", "3").c_str()), 1, 4);
-    float branchLen = std::max(0.5f, std::stof(GetProperty("BranchLength", "4.0").c_str()));
-    float branchAngle = std::stof(GetProperty("BranchAngleDeg", "25.0").c_str()) * (3.1415927f / 180.0f);
+    int iters = Clamp(GetProperty("Iterations", "3").ToInt(), 1, 4);
+    float branchLen = Max(0.5f, GetProperty("BranchLength", "4.0").ToFloat());
+    float branchAngle = GetProperty("BranchAngleDeg", "25.0").ToFloat() * (3.1415927f / 180.0f);
 
     TEString current = axiom;
     for (int i = 0; i < iters; ++i)
@@ -424,7 +421,7 @@ bool PCGLSystemGeneratorNode::Execute(PCGExecutionContext &ctx)
     {
         if (c == 'F')
         {
-            turtle.pos += TEVector2(std::cos(turtle.angle), std::sin(turtle.angle)) * branchLen;
+            turtle.pos += TEVector2(Cos(turtle.angle), Sin(turtle.angle)) * branchLen;
             outData->AddPoint(PCGPoint(TEVector(turtle.pos.x, turtle.pos.y, 0.0f), 1.0f, 0.5f));
         }
         else if (c == '+')
@@ -442,7 +439,7 @@ bool PCGLSystemGeneratorNode::Execute(PCGExecutionContext &ctx)
         else if (c == ']' && !stack.IsEmpty())
         {
             turtle = stack.Back();
-            stack.pop_back();
+            stack.PopBack();
         }
     }
 
@@ -474,8 +471,8 @@ bool PCGEdgeExtractorNode::Execute(PCGExecutionContext &ctx)
     if (!inData)
         return false;
 
-    float neighborDist = std::stof(GetProperty("NeighborDistance", "5.0").c_str());
-    int maxNeighbors = std::stoi(GetProperty("MaxNeighborCount", "3").c_str());
+    float neighborDist = GetProperty("NeighborDistance", "5.0").ToFloat();
+    int maxNeighbors = GetProperty("MaxNeighborCount", "3").ToInt();
     float distSq = neighborDist * neighborDist;
 
     auto outData = CreateRef<PCGPointData>();
@@ -531,8 +528,8 @@ bool PCGKMeansClusteringNode::Execute(PCGExecutionContext &ctx)
     if (!inData)
         return false;
 
-    int k = std::clamp(std::stoi(GetProperty("Clusters", "4").c_str()), 1, 16);
-    int iters = std::clamp(std::stoi(GetProperty("Iterations", "10").c_str()), 1, 50);
+    int k = Clamp(GetProperty("Clusters", "4").ToInt(), 1, 16);
+    int iters = Clamp(GetProperty("Iterations", "10").ToInt(), 1, 50);
 
     const auto &points = inData->GetPoints();
     if (points.IsEmpty())
@@ -624,10 +621,10 @@ bool PCGAStarTraversalNode::Execute(PCGExecutionContext &ctx)
     if (!inData)
         return false;
 
-    float sx = std::stof(GetProperty("StartX", "-40.0").c_str());
-    float sy = std::stof(GetProperty("StartY", "-40.0").c_str());
-    float ex = std::stof(GetProperty("EndX", "40.0").c_str());
-    float ey = std::stof(GetProperty("EndY", "40.0").c_str());
+    float sx = GetProperty("StartX", "-40.0").ToFloat();
+    float sy = GetProperty("StartY", "-40.0").ToFloat();
+    float ex = GetProperty("EndX", "40.0").ToFloat();
+    float ey = GetProperty("EndY", "40.0").ToFloat();
 
     TEVector2 start(sx, sy);
     TEVector2 goal(ex, ey);
@@ -691,8 +688,8 @@ bool PCGComponentProximityMutatorNode::Execute(PCGExecutionContext &ctx)
     if (!inData)
         return false;
 
-    float radius = std::max(0.1f, std::stof(GetProperty("InfluenceRadius", "15.0").c_str()));
-    float minScale = std::stof(GetProperty("MinScaleMultiplier", "0.2").c_str());
+    float radius = Max(0.1f, GetProperty("InfluenceRadius", "15.0").ToFloat());
+    float minScale = GetProperty("MinScaleMultiplier", "0.2").ToFloat();
 
     auto outData = CreateRef<PCGPointData>();
     const auto &points = inData->GetPoints();
