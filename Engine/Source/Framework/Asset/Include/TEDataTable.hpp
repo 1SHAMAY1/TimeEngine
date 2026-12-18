@@ -19,12 +19,16 @@ public:
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
 
     virtual TEString GetDefaultExtension() const override { return ".tedatatable"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/FileIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/Data/DataTableIcon.png"; }
 
     virtual TERef<Asset> Clone() const override;
     virtual bool LoadFromFile(const TEString &path) override;
     virtual bool SaveToFile(const TEString &path);
     virtual void OnContentBrowserCreate(const TEString &path) override;
+
+    virtual TEArray<TEString> GetSupportedImportExtensions() const override { return {".csv"}; }
+    virtual bool ImportFromSource(const TEString &sourceFilePath, const struct AssetImportConfig &config,
+                                  const TEString &destinationAssetPath) override;
 
     virtual size_t GetRowCount() const override { return m_RowOrder.size(); }
     virtual TEArray<TEString> GetRowNames() const override { return m_RowOrder; }
@@ -46,10 +50,10 @@ public:
 
     template <typename T> TERef<T> GetRowAs(const TEString &rowName) const
     {
-        static_assert(std::is_base_of<DataAsset, T>::value, "T must inherit from DataAsset");
+        static_assert(TEIsBaseOf<DataAsset, T>::Value, "T must inherit from DataAsset");
         auto row = GetRow(rowName);
         if (row)
-            return std::dynamic_pointer_cast<T>(row);
+            return DynamicCastRef<T>(row);
         return nullptr;
     }
 

@@ -10,6 +10,10 @@ public:
     static bool Exists(AssetHandle handle);
     static bool Exists(const TEString &path);
     static void Unregister(AssetHandle handle);
+    static void Clear();
+
+    static TEArray<TEPair<AssetHandle, TEString>> GetAllAssets();
+    static TEArray<TEPair<AssetHandle, TEString>> GetAssetsByExtensions(const TEArray<TEString> &exts);
 
     static void Save(const TEString &path);
     static void Load(const TEString &path);

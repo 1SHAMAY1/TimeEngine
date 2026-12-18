@@ -4,12 +4,11 @@
 #include "GameplayUtils.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include <functional>
 
 class TE_API AssetFileWatcher
 {
 public:
-    using FileChangeCallback = std::function<void(const TEString &path)>;
+    using FileChangeCallback = TEFunction<void(const TEString &path)>;
 
     static void Init();
     static void Shutdown();

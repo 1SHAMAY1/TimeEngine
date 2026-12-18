@@ -1,13 +1,11 @@
 #pragma once
 #include "PreRequisites.h"
-#include <atomic>
-#include <cstdint>
 
 TE_CLASS()
 class TE_API TObject
 {
 protected:
-    static inline std::atomic<uint64_t> IDCounter = 1;
+    static inline TEAtomic<uint64_t> IDCounter = 1;
 
     TEPROPERTY()
     uint64_t ID = IDCounter++;

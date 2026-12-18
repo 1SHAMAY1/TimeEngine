@@ -1,10 +1,11 @@
 #include "PreRequisites.h"
 #include "TEDataTable.hpp"
+#include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
-#include <sstream>
+
+TE_REGISTER_ASSET(TEDataTable);
 
 TEDataTable::TEDataTable() {}
 
@@ -20,7 +21,7 @@ TERef<Asset> TEDataTable::Clone() const
     for (const auto &pair : m_Rows)
     {
         if (pair.second)
-            copy->m_Rows[pair.first] = std::static_pointer_cast<DataAsset>(pair.second->Clone());
+            copy->m_Rows[pair.first] = StaticCastRef<DataAsset>(pair.second->Clone());
     }
     return copy;
 }
@@ -75,31 +76,29 @@ bool TEDataTable::LoadFromFile(const TEString &path)
 
 bool TEDataTable::SaveToFile(const TEString &path)
 {
-    std::ofstream hout(path.c_str());
-    if (!hout.is_open())
-    {
-        TE_CORE_ERROR("TEDataTable: Failed to open file for writing: {0}", path);
-        return false;
-    }
-
-    hout << "DataTable: " << m_Name.c_str() << "\n";
-    hout << "RowDataType: " << m_RowDataTypeName.c_str() << "\n";
-    hout << "RowCount: " << m_RowOrder.Num() << "\n";
+    TEString content;
+    content += "DataTable: " + m_Name + "\n";
+    content += "RowDataType: " + m_RowDataTypeName + "\n";
+    content += "RowCount: " + TEString::FromInt(static_cast<int>(m_RowOrder.Num())) + "\n";
 
     for (const auto &rowName : m_RowOrder)
     {
         auto *rowPtr = m_Rows.Find(rowName);
         if (rowPtr && *rowPtr)
         {
-            hout << "Row: " << rowName.c_str() << "|" << (*rowPtr)->SerializeRowString().c_str() << "\n";
+            content += "Row: " + rowName + "|" + (*rowPtr)->SerializeRowString() + "\n";
         }
         else
         {
-            hout << "Row: " << rowName.c_str() << "|\n";
+            content += "Row: " + rowName + "|\n";
         }
     }
 
-    hout.close();
+    if (!TEFileSystem::WriteAllText(path, content))
+    {
+        TE_CORE_ERROR("TEDataTable: Failed to open file for writing: {0}", path);
+        return false;
+    }
     return true;
 }
 
@@ -151,21 +150,15 @@ void TEDataTable::ClearRows()
 
 bool TEDataTable::ExportToCSV(const TEString &csvPath) const
 {
-    std::ofstream hout(csvPath.c_str());
-    if (!hout.is_open())
-        return false;
-
     if (m_RowOrder.empty())
     {
-        hout.close();
-        return true;
+        return TEFileSystem::WriteAllText(csvPath, "");
     }
 
     auto firstRow = GetRow(m_RowOrder[0]);
     if (!firstRow)
     {
-        hout.close();
-        return true;
+        return TEFileSystem::WriteAllText(csvPath, "");
     }
 
     TEArray<TEString> propNames;
@@ -174,12 +167,12 @@ bool TEDataTable::ExportToCSV(const TEString &csvPath) const
         propNames.push_back(pair.first);
     }
 
-    hout << "RowName";
+    TEString content = "RowName";
     for (const auto &prop : propNames)
     {
-        hout << "," << prop.c_str();
+        content += "," + prop;
     }
-    hout << "\n";
+    content += "\n";
 
     for (const auto &rowName : m_RowOrder)
     {
@@ -187,16 +180,15 @@ bool TEDataTable::ExportToCSV(const TEString &csvPath) const
         if (!rowData)
             continue;
 
-        hout << rowName.c_str();
+        content += rowName;
         for (const auto &prop : propNames)
         {
-            hout << "," << rowData->GetString(prop).c_str();
+            content += "," + rowData->GetString(prop);
         }
-        hout << "\n";
+        content += "\n";
     }
 
-    hout.close();
-    return true;
+    return TEFileSystem::WriteAllText(csvPath, content);
 }
 
 bool TEDataTable::ImportFromCSV(const TEString &csvPath)
@@ -235,4 +227,15 @@ bool TEDataTable::ImportFromCSV(const TEString &csvPath)
                               });
 
     return true;
+}
+
+bool TEDataTable::ImportFromSource(const TEString &sourceFilePath, const AssetImportConfig &config,
+                                  const TEString &destinationAssetPath)
+{
+    m_Name = destinationAssetPath.GetStem();
+    if (!ImportFromCSV(sourceFilePath))
+    {
+        return false;
+    }
+    return SaveToFile(destinationAssetPath);
 }

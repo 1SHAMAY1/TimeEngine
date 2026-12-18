@@ -2,6 +2,12 @@
 #include "StringTableFunctionLibrary.hpp"
 #include "AssetRegistry.hpp"
 #include "Log.h"
+#include "Reflection/TEReflection.hpp"
+#include "TScriptValue.hpp"
+
+TE_FUNCTION("StringTable.GetLocalizedString", &StringTableFunctionLibrary::GetLocalizedString)
+TE_FUNCTION("StringTable.SetActiveCulture", &StringTableFunctionLibrary::SetActiveCulture)
+TE_FUNCTION("StringTable.GetActiveCulture", &StringTableFunctionLibrary::GetActiveCulture)
 
 TEString StringTableFunctionLibrary::GetLocalizedString(AssetHandle tableHandle, const TEString &ns,
                                                         const TEString &key, const TEString &culture)

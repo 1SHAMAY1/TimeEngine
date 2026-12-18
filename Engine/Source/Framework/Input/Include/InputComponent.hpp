@@ -2,7 +2,6 @@
 #include "ComponentRegistry.hpp"
 #include "TComponent.hpp"
 #include "InputAction.hpp"
-#include <functional>
 
 TE_CLASS()
 class TE_API InputComponent : public TComponent
@@ -16,7 +15,7 @@ public:
     void OnAttach() override;
     void OnDetach() override;
 
-    using ActionBinding = std::function<void(const InputActionValue &)>;
+    using ActionBinding = TEFunction<void(const InputActionValue &)>;
 
     void BindAction(const TEString &actionName, ActionBinding callback) { m_ActionBindings[actionName] = callback; }
 

@@ -5,12 +5,18 @@
 #include "Log.h"
 #include "Texture.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
-#include <sstream>
 
-FontAsset::FontAsset() {}
+TE_REGISTER_ASSET(FontAsset);
 
-FontAsset::FontAsset(const TEString &name, float pixelSize) : m_Name(name), m_PixelSize(pixelSize) {}
+FontAsset::FontAsset()
+{
+    m_Styles["Regular"] = FontStyleEntry{"Regular", "", m_PixelSize};
+}
+
+FontAsset::FontAsset(const TEString &name, float pixelSize) : m_Name(name), m_PixelSize(pixelSize)
+{
+    m_Styles["Regular"] = FontStyleEntry{"Regular", "", m_PixelSize};
+}
 
 TERef<Asset> FontAsset::Clone() const
 {
@@ -25,6 +31,8 @@ TERef<Asset> FontAsset::Clone() const
     copy->m_Descent = m_Descent;
     copy->m_Glyphs = m_Glyphs;
     copy->m_Kerning = m_Kerning;
+    copy->m_Styles = m_Styles;
+    copy->m_ActiveStyle = m_ActiveStyle;
     copy->m_AtlasTexture = m_AtlasTexture;
     return copy;
 }
@@ -42,6 +50,7 @@ bool FontAsset::BakeFromTTF(const TEString &ttfPath, float pixelSize, uint32_t a
     m_PixelSize = pixelSize;
     m_AtlasWidth = atlasWidth;
     m_AtlasHeight = atlasHeight;
+    m_Styles[m_ActiveStyle] = FontStyleEntry{m_ActiveStyle, ttfPath, pixelSize};
 
     TEArray<uint8_t> rgbaBitmap;
     if (!AssetManager::BakeFontAtlas(ttfBuffer, pixelSize, atlasWidth, atlasHeight, m_Ascent, m_Descent, m_LineHeight,
@@ -131,7 +140,7 @@ TEVector2 FontAsset::MeasureString(const TEString &text, float scale) const
         char c = text.c_str()[i];
         if (c == '\n')
         {
-            maxWidth = (std::max)(maxWidth, x);
+            maxWidth = Max(maxWidth, x);
             x = 0.0f;
             totalHeight += m_LineHeight * scale;
             continue;
@@ -144,7 +153,7 @@ TEVector2 FontAsset::MeasureString(const TEString &text, float scale) const
             x += g.AdvanceX * scale;
         }
     }
-    maxWidth = (std::max)(maxWidth, x);
+    maxWidth = Max(maxWidth, x);
     return TEVector2(maxWidth, totalHeight);
 }
 
@@ -159,6 +168,8 @@ bool FontAsset::LoadFromFile(const TEString &path)
     m_Handle = AssetRegistry::RegisterPath(path);
     m_Glyphs.Clear();
     m_Kerning.clear();
+    m_Styles.Clear();
+    m_ActiveStyle = "Regular";
 
     bool success =
         TEFileSystem::ForEachLine(path,
@@ -178,32 +189,50 @@ bool FontAsset::LoadFromFile(const TEString &path)
                                       }
                                       else if (line.StartsWith("PixelSize: "))
                                       {
-                                          m_PixelSize = std::stof(line.Mid(11).c_str());
+                                          m_PixelSize = line.Mid(11).ToFloat();
                                       }
                                       else if (line.StartsWith("AtlasWidth: "))
                                       {
-                                          m_AtlasWidth = static_cast<uint32_t>(std::stoul(line.Mid(12).c_str()));
+                                          m_AtlasWidth = static_cast<uint32_t>(line.Mid(12).ToUInt64());
                                       }
                                       else if (line.StartsWith("AtlasHeight: "))
                                       {
-                                          m_AtlasHeight = static_cast<uint32_t>(std::stoul(line.Mid(13).c_str()));
+                                          m_AtlasHeight = static_cast<uint32_t>(line.Mid(13).ToUInt64());
                                       }
                                       else if (line.StartsWith("LineHeight: "))
                                       {
-                                          m_LineHeight = std::stof(line.Mid(12).c_str());
+                                          m_LineHeight = line.Mid(12).ToFloat();
                                       }
                                       else if (line.StartsWith("Ascent: "))
                                       {
-                                          m_Ascent = std::stof(line.Mid(8).c_str());
+                                          m_Ascent = line.Mid(8).ToFloat();
                                       }
                                       else if (line.StartsWith("Descent: "))
                                       {
-                                          m_Descent = std::stof(line.Mid(9).c_str());
+                                          m_Descent = line.Mid(9).ToFloat();
+                                      }
+                                      else if (line.StartsWith("ActiveStyle: "))
+                                      {
+                                          m_ActiveStyle = line.Mid(13).Trim();
+                                      }
+                                      else if (line.StartsWith("Style: "))
+                                      {
+                                          auto parts = line.Mid(7).Split("|");
+                                          if (parts.Num() >= 2)
+                                          {
+                                              FontStyleEntry entry;
+                                              entry.StyleName = parts[0].Trim();
+                                              entry.PixelSize = parts[1].ToFloat();
+                                              if (parts.Num() >= 3)
+                                                  entry.SourcePath = parts[2].Trim();
+                                              if (!entry.StyleName.IsEmpty())
+                                                  m_Styles[entry.StyleName] = entry;
+                                          }
                                       }
                                       else if (line.StartsWith("Glyph: "))
                                       {
                                           auto parts = line.Mid(7).Split("|");
-                                          if (parts.size() >= 7)
+                                          if (parts.Num() >= 7)
                                           {
                                               FontGlyph g;
                                               g.Character = parts[0];
@@ -214,7 +243,7 @@ bool FontAsset::LoadFromFile(const TEString &path)
                                               g.Height = parts[5].ToFloat();
 
                                               auto uvParts = parts[6].Split(" ");
-                                              if (uvParts.size() >= 4)
+                                              if (uvParts.Num() >= 4)
                                               {
                                                   g.UV.x = uvParts[0].ToFloat();
                                                   g.UV.y = uvParts[1].ToFloat();
@@ -228,7 +257,7 @@ bool FontAsset::LoadFromFile(const TEString &path)
                                       else if (line.StartsWith("Kerning: "))
                                       {
                                           auto parts = line.Mid(9).Split("|");
-                                          if (parts.size() >= 3)
+                                          if (parts.Num() >= 3)
                                           {
                                               TEString key = parts[0] + "_" + parts[1];
                                               m_Kerning[key] = parts[2].ToFloat();
@@ -236,6 +265,11 @@ bool FontAsset::LoadFromFile(const TEString &path)
                                       }
                                       return true;
                                   });
+
+    if (m_Styles.IsEmpty())
+    {
+        m_Styles[m_ActiveStyle] = FontStyleEntry{m_ActiveStyle, m_SourcePath, m_PixelSize};
+    }
 
     // Load texture atlas
     if (!m_AtlasTexturePath.IsEmpty())
@@ -248,41 +282,48 @@ bool FontAsset::LoadFromFile(const TEString &path)
 
 bool FontAsset::SaveToFile(const TEString &path)
 {
-    std::ofstream hout(path.c_str());
-    if (!hout.is_open())
+    TEString out;
+    out += TEString("FontAsset: ") + m_Name + "\n";
+    out += TEString("SourcePath: ") + m_SourcePath + "\n";
+    out += TEString("AtlasTexturePath: ") + m_AtlasTexturePath + "\n";
+    out += TEString("PixelSize: ") + TEString::FromFloat(m_PixelSize) + "\n";
+    out += TEString("AtlasWidth: ") + TEString::FromInt(m_AtlasWidth) + "\n";
+    out += TEString("AtlasHeight: ") + TEString::FromInt(m_AtlasHeight) + "\n";
+    out += TEString("LineHeight: ") + TEString::FromFloat(m_LineHeight) + "\n";
+    out += TEString("Ascent: ") + TEString::FromFloat(m_Ascent) + "\n";
+    out += TEString("Descent: ") + TEString::FromFloat(m_Descent) + "\n";
+    out += TEString("ActiveStyle: ") + m_ActiveStyle + "\n";
+    for (const auto &[sName, sEntry] : m_Styles)
+    {
+        out += TEString("Style: ") + sEntry.StyleName + "|" + TEString::FromFloat(sEntry.PixelSize) + "|" +
+               sEntry.SourcePath + "\n";
+    }
+    out += TEString("GlyphCount: ") + TEString::FromInt(static_cast<int>(m_Glyphs.size())) + "\n";
+
+    for (const auto &[ch, g] : m_Glyphs)
+    {
+        out += TEString("Glyph: ") + g.Character + "|" + TEString::FromFloat(g.AdvanceX) + "|" +
+               TEString::FromFloat(g.BearingX) + "|" + TEString::FromFloat(g.BearingY) + "|" +
+               TEString::FromFloat(g.Width) + "|" + TEString::FromFloat(g.Height) + "|" +
+               TEString::FromFloat(g.UV.x) + " " + TEString::FromFloat(g.UV.y) + " " +
+               TEString::FromFloat(g.UV.z) + " " + TEString::FromFloat(g.UV.w) + "\n";
+    }
+
+    out += TEString("KerningCount: ") + TEString::FromInt(static_cast<int>(m_Kerning.size())) + "\n";
+    for (const auto &[key, kern] : m_Kerning)
+    {
+        auto keyParts = key.Split("_");
+        if (keyParts.Num() >= 2)
+        {
+            out += TEString("Kerning: ") + keyParts[0] + "|" + keyParts[1] + "|" + TEString::FromFloat(kern) + "\n";
+        }
+    }
+
+    if (!TEFileSystem::WriteAllText(path, out))
     {
         TE_CORE_ERROR("FontAsset: Failed to open file for writing: {0}", path);
         return false;
     }
-
-    hout << "FontAsset: " << m_Name.c_str() << "\n";
-    hout << "SourcePath: " << m_SourcePath.c_str() << "\n";
-    hout << "AtlasTexturePath: " << m_AtlasTexturePath.c_str() << "\n";
-    hout << "PixelSize: " << m_PixelSize << "\n";
-    hout << "AtlasWidth: " << m_AtlasWidth << "\n";
-    hout << "AtlasHeight: " << m_AtlasHeight << "\n";
-    hout << "LineHeight: " << m_LineHeight << "\n";
-    hout << "Ascent: " << m_Ascent << "\n";
-    hout << "Descent: " << m_Descent << "\n";
-    hout << "GlyphCount: " << m_Glyphs.size() << "\n";
-
-    for (const auto &[ch, g] : m_Glyphs)
-    {
-        hout << "Glyph: " << g.Character.c_str() << "|" << g.AdvanceX << "|" << g.BearingX << "|" << g.BearingY << "|"
-             << g.Width << "|" << g.Height << "|" << g.UV.x << " " << g.UV.y << " " << g.UV.z << " " << g.UV.w << "\n";
-    }
-
-    hout << "KerningCount: " << m_Kerning.size() << "\n";
-    for (const auto &[key, kern] : m_Kerning)
-    {
-        auto keyParts = key.Split("_");
-        if (keyParts.size() >= 2)
-        {
-            hout << "Kerning: " << keyParts[0].c_str() << "|" << keyParts[1].c_str() << "|" << kern << "\n";
-        }
-    }
-
-    hout.close();
     return true;
 }
 
@@ -293,3 +334,122 @@ void FontAsset::OnContentBrowserCreate(const TEString &path)
 }
 
 float FontAsset::MeasureStringWidth(const TEString &text, float scale) const { return MeasureString(text, scale).x; }
+
+bool FontAsset::ImportFromSource(const TEString &sourceFilePath, const AssetImportConfig &config,
+                                const TEString &destinationAssetPath)
+{
+    m_Name = destinationAssetPath.GetStem();
+    float fontSize = (config.FontSize > 0.0f) ? config.FontSize : 32.0f;
+    uint32_t atlasW = (config.AtlasWidth > 0) ? config.AtlasWidth : 1024;
+    uint32_t atlasH = (config.AtlasHeight > 0) ? config.AtlasHeight : 1024;
+
+    if (!BakeFromTTF(sourceFilePath, fontSize, atlasW, atlasH))
+    {
+        return false;
+    }
+
+    return SaveToFile(destinationAssetPath);
+}
+
+bool FontAsset::AddStyle(const TEString &styleName, const TEString &ttfPath, float pixelSize)
+{
+    TEString trimmed = styleName.Trim();
+    if (trimmed.IsEmpty() || m_Styles.Find(trimmed) != nullptr)
+        return false;
+
+    FontStyleEntry entry;
+    entry.StyleName = trimmed;
+    entry.SourcePath = ttfPath;
+    entry.PixelSize = (pixelSize > 0.0f) ? pixelSize : m_PixelSize;
+    m_Styles[trimmed] = entry;
+    m_ActiveStyle = trimmed;
+    m_SourcePath = entry.SourcePath;
+    m_PixelSize = entry.PixelSize;
+
+    if (!entry.SourcePath.IsEmpty() && TEFileSystem::Exists(entry.SourcePath))
+    {
+        BakeFromTTF(entry.SourcePath, entry.PixelSize, m_AtlasWidth, m_AtlasHeight);
+    }
+    else
+    {
+        m_AtlasTexture = nullptr;
+        m_AtlasTexturePath = "";
+        m_Glyphs.Clear();
+        m_Kerning.clear();
+    }
+    return true;
+}
+
+bool FontAsset::RemoveStyle(const TEString &styleName)
+{
+    if (m_Styles.Num() <= 1 || !m_Styles.Find(styleName))
+        return false;
+
+    m_Styles.Remove(styleName);
+    if (m_ActiveStyle == styleName)
+    {
+        for (const auto &[k, v] : m_Styles)
+        {
+            SetActiveStyle(k);
+            break;
+        }
+    }
+    return true;
+}
+
+bool FontAsset::RenameStyle(const TEString &oldName, const TEString &newName)
+{
+    TEString trimmed = newName.Trim();
+    if (trimmed.IsEmpty() || oldName == trimmed || m_Styles.Find(trimmed) != nullptr)
+        return false;
+
+    auto *existing = m_Styles.Find(oldName);
+    if (!existing)
+        return false;
+
+    FontStyleEntry updated = *existing;
+    updated.StyleName = trimmed;
+    m_Styles.Remove(oldName);
+    m_Styles[trimmed] = updated;
+    if (m_ActiveStyle == oldName)
+        m_ActiveStyle = trimmed;
+    return true;
+}
+
+bool FontAsset::SetActiveStyle(const TEString &styleName)
+{
+    auto *entry = m_Styles.Find(styleName);
+    if (!entry)
+        return false;
+
+    m_ActiveStyle = styleName;
+    m_SourcePath = entry->SourcePath;
+    m_PixelSize = entry->PixelSize;
+    if (!entry->SourcePath.IsEmpty() && TEFileSystem::Exists(entry->SourcePath))
+    {
+        BakeFromTTF(entry->SourcePath, entry->PixelSize, m_AtlasWidth, m_AtlasHeight);
+    }
+    else
+    {
+        m_AtlasTexture = nullptr;
+        m_AtlasTexturePath = "";
+        m_Glyphs.Clear();
+        m_Kerning.clear();
+    }
+    return true;
+}
+
+TEArray<TEString> FontAsset::GetStyleNames() const
+{
+    TEArray<TEString> names;
+    for (const auto &[k, v] : m_Styles)
+    {
+        names.Add(k);
+    }
+    return names;
+}
+
+const FontStyleEntry *FontAsset::GetStyle(const TEString &styleName) const
+{
+    return m_Styles.Find(styleName);
+}

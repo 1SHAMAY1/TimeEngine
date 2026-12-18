@@ -41,33 +41,37 @@ bool PlayerAsset::LoadFromFile(const TEString &path)
                                   else if (line.StartsWith("MovementMode: "))
                                   {
                                       TEString modeStr = line.Mid(14).Trim();
-                                      m_MovementMode = (modeStr == "SideScroller")
-                                                           ? EPlayerAssetMovementMode::SideScroller
-                                                           : EPlayerAssetMovementMode::TopDown;
+                                      if (modeStr == "SideScroller" || modeStr == "Walking")
+                                          modeStr = "Walk";
+                                      else if (modeStr == "TopDown")
+                                          modeStr = "Fly";
+                                      else if (modeStr == "Falling")
+                                          modeStr = "Fall";
+                                      m_DefaultMovementMode = modeStr.IsEmpty() ? "Walk" : modeStr;
                                   }
                                   else if (line.StartsWith("MaxSpeed: "))
                                   {
-                                      m_MaxSpeed = std::stof(line.Mid(10).Trim().c_str());
+                                      m_MaxSpeed = line.Mid(10).Trim().ToFloat();
                                   }
                                   else if (line.StartsWith("Acceleration: "))
                                   {
-                                      m_Acceleration = std::stof(line.Mid(14).Trim().c_str());
+                                      m_Acceleration = line.Mid(14).Trim().ToFloat();
                                   }
                                   else if (line.StartsWith("Friction: "))
                                   {
-                                      m_Friction = std::stof(line.Mid(10).Trim().c_str());
+                                      m_Friction = line.Mid(10).Trim().ToFloat();
                                   }
                                   else if (line.StartsWith("JumpForce: "))
                                   {
-                                      m_JumpForce = std::stof(line.Mid(11).Trim().c_str());
+                                      m_JumpForce = line.Mid(11).Trim().ToFloat();
                                   }
                                   else if (line.StartsWith("ColliderSize: "))
                                   {
                                       auto parts = line.Mid(14).Trim().Split(' ');
                                       if (parts.Num() >= 2)
                                       {
-                                          m_ColliderSize.x = std::stof(parts[0].c_str());
-                                          m_ColliderSize.y = std::stof(parts[1].c_str());
+                                          m_ColliderSize.x = parts[0].ToFloat();
+                                          m_ColliderSize.y = parts[1].ToFloat();
                                       }
                                   }
                                   else if (line == "---BeginTScript---")
@@ -83,21 +87,23 @@ bool PlayerAsset::LoadFromFile(const TEString &path)
 
 bool PlayerAsset::SaveToFile(const TEString &path)
 {
-    TEString content = "PlayerAsset: " + m_Name + "\n";
+    TEString content = "---BeginTScript---\n";
+    content += m_SourceText;
+    if (!m_SourceText.EndsWith("\n"))
+        content += "\n";
+    content += "---EndTScript---\n\n";
+
+    content += "---BeginMetadata---\n";
+    content += "PlayerAsset: " + m_Name + "\n";
     content += "SpritePath: " + m_SpritePath + "\n";
-    content += "MovementMode: " +
-               TEString((m_MovementMode == EPlayerAssetMovementMode::SideScroller) ? "SideScroller" : "TopDown") + "\n";
+    content += "MovementMode: " + m_DefaultMovementMode + "\n";
     content += "MaxSpeed: " + TEString::FromFloat(m_MaxSpeed) + "\n";
     content += "Acceleration: " + TEString::FromFloat(m_Acceleration) + "\n";
     content += "Friction: " + TEString::FromFloat(m_Friction) + "\n";
     content += "JumpForce: " + TEString::FromFloat(m_JumpForce) + "\n";
     content +=
         "ColliderSize: " + TEString::FromFloat(m_ColliderSize.x) + " " + TEString::FromFloat(m_ColliderSize.y) + "\n";
-    content += "---BeginTScript---\n";
-    content += m_SourceText;
-    if (!m_SourceText.EndsWith("\n"))
-        content += "\n";
-    content += "---EndTScript---\n";
+    content += "---EndMetadata---\n";
 
     m_AssetPath = path;
     return TEFileSystem::WriteAllText(path, content);

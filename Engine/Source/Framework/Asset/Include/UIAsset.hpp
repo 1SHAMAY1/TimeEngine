@@ -7,7 +7,7 @@
 
 struct UIWidgetNodeDef
 {
-    TEString Type = "UIBorder"; // UIBorder, UIButton, UISlider, UIScrollBox, UISizeBox, UIText, UIImage
+    TEString Type = "UIBorder"; // UIBorder, UIButton, UISlider, UIScrollBox, UISizeBox, UIStackBox, UIText, UIImage
     TEString ID = "Widget";
     TEVector2 Position = {0.0f, 0.0f};
     TEVector2 Size = {100.0f, 40.0f};
@@ -17,6 +17,13 @@ struct UIWidgetNodeDef
     float MinValue = 0.0f;
     float MaxValue = 1.0f;
     int ParentIndex = -1;
+
+    // Common UI & Layout properties
+    UICanvasSlot CanvasSlot;
+    UIMargin NineSliceMargins;
+    uint32_t TextureID = 0;
+    TEString InputActionName = "";
+    TEString TScriptPath = "";
 };
 
 class TE_API UIAsset : public Asset
@@ -32,7 +39,7 @@ public:
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
 
     virtual TEString GetDefaultExtension() const override { return ".teui"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/FileIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/2D/UIAssetIcon.png"; }
 
     virtual TERef<Asset> Clone() const override;
     virtual bool LoadFromFile(const TEString &path) override;

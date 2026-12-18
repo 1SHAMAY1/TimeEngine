@@ -26,14 +26,16 @@
 #include "Log.h"
 #include "Texture.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
-#include <sstream>
-#include <unordered_set>
-
-#include <mutex>
+#include "DataAsset.hpp"
+#include "StateTreeAsset.hpp"
+#include "MarkdownAsset.hpp"
+#include "TEDataTable.hpp"
+#include "TEStringTable.hpp"
+#include "TextureSerializer.hpp"
+#include "PropertyDrawers.hpp"
 
 TEMap<AssetHandle, TERef<Asset>> AssetManager::s_LoadedAssets;
-static std::mutex s_AssetTypeRegistryMutex;
+static TEMutex s_AssetTypeRegistryMutex;
 
 TERef<Asset> AssetManager::GetAssetRaw(AssetHandle handle)
 {
@@ -53,15 +55,9 @@ static TEMap<TEString, AssetTypeMetadata> &GetAssetTypeRegistryMap()
 
 const TEMap<TEString, AssetTypeMetadata> &AssetManager::GetRegisteredAssetTypes()
 {
-    std::lock_guard<std::mutex> lock(s_AssetTypeRegistryMutex);
+    TELockGuard<TEMutex> lock(s_AssetTypeRegistryMutex);
     return GetAssetTypeRegistryMap();
 }
-
-#include "DataAsset.hpp"
-#include "FontAsset.hpp"
-#include "StateTreeAsset.hpp"
-#include "TEDataTable.hpp"
-#include "TEStringTable.hpp"
 
 void AssetManager::Init()
 {
@@ -71,6 +67,7 @@ void AssetManager::Init()
     RegisterAssetType(CreateRef<TEStringTable>());
     RegisterAssetType(CreateRef<FontAsset>());
     RegisterAssetType(CreateRef<StateTreeAsset>());
+    RegisterAssetType(CreateRef<MarkdownAsset>());
 }
 
 void AssetManager::Shutdown()
@@ -204,8 +201,10 @@ AssetHandle AssetManager::LoadAsset(const TEString &path)
             auto newAsset = CreateFromPrototype(ext);
             if (newAsset && newAsset->LoadFromFile(finalPath))
             {
-                AddAsset(newAsset->GetHandle(), newAsset);
-                return newAsset->GetHandle();
+                newAsset->SetHandle(handle);
+                newAsset->SetAssetPath(finalPath);
+                AddAsset(handle, newAsset);
+                return handle;
             }
         }
     }
@@ -240,7 +239,7 @@ void AssetManager::RegisterAssetType(TERef<Asset> prototype)
     metadata.Prototype = prototype;
 
     {
-        std::lock_guard<std::mutex> lock(s_AssetTypeRegistryMutex);
+        TELockGuard<TEMutex> lock(s_AssetTypeRegistryMutex);
         GetAssetTypeRegistryMap()[metadata.Type] = metadata;
     }
     TE_CORE_INFO("AssetManager: Registered asset type {0} (.{1}) -> {2}", metadata.Type, metadata.Extension,
@@ -291,7 +290,18 @@ ImageData AssetManager::ImportImage(const TEString &filepath, int desiredChannel
         img.Width = w;
         img.Height = h;
         img.Channels = (desiredChannels > 0) ? desiredChannels : c;
-        size_t totalBytes = static_cast<size_t>(img.Width * img.Height * img.Channels);
+        if (img.Width <= 0 || img.Height <= 0 || img.Channels <= 0)
+        {
+            stbi_image_free(rawPixels);
+            return img;
+        }
+        uint64_t totalBytes64 = static_cast<uint64_t>(img.Width) * static_cast<uint64_t>(img.Height) * static_cast<uint64_t>(img.Channels);
+        if (totalBytes64 > 0x7FFFFFFFULL)
+        {
+            stbi_image_free(rawPixels);
+            return img;
+        }
+        size_t totalBytes = static_cast<size_t>(totalBytes64);
         img.Pixels.Reserve(totalBytes);
         for (size_t i = 0; i < totalBytes; ++i)
         {
@@ -444,8 +454,13 @@ bool AssetManager::BakeFontAtlas(const TEArray<uint8_t> &ttfData, float pixelSiz
     const int numChars = 96;
     TEArray<stbtt_bakedchar> bakedChars;
     bakedChars.Resize(numChars);
+    if (atlasWidth == 0 || atlasHeight == 0 || atlasWidth > 8192 || atlasHeight > 8192)
+    {
+        return false;
+    }
+    uint64_t monoSize = static_cast<uint64_t>(atlasWidth) * static_cast<uint64_t>(atlasHeight);
     TEArray<uint8_t> monoBitmap;
-    monoBitmap.Resize(atlasWidth * atlasHeight, 0);
+    monoBitmap.Resize(static_cast<size_t>(monoSize), 0);
 
     int result = stbtt_BakeFontBitmap(ttfData.GetData(), 0, pixelSize, monoBitmap.GetData(), atlasWidth, atlasHeight,
                                       firstChar, numChars, bakedChars.GetData());
@@ -477,7 +492,7 @@ bool AssetManager::BakeFontAtlas(const TEArray<uint8_t> &ttfData, float pixelSiz
         outGlyphs[chStr] = glyph;
     }
 
-    outRgbaBitmap.Resize(atlasWidth * atlasHeight * 4);
+    outRgbaBitmap.Resize(static_cast<size_t>(monoSize) * 4);
     for (size_t i = 0; i < monoBitmap.Num(); ++i)
     {
         outRgbaBitmap[i * 4 + 0] = 255;
@@ -489,7 +504,17 @@ bool AssetManager::BakeFontAtlas(const TEArray<uint8_t> &ttfData, float pixelSiz
     return true;
 }
 
-#include "TextureSerializer.hpp"
+TERef<Asset> AssetManager::FindPrototypeForSourceExtension(const TEString &sourceExt)
+{
+    for (const auto &[typeName, meta] : GetAssetTypeRegistryMap())
+    {
+        if (meta.Prototype && meta.Prototype->CanImportExtension(sourceExt))
+        {
+            return meta.Prototype;
+        }
+    }
+    return nullptr;
+}
 
 bool AssetManager::ImportAsset(const AssetImportConfig &config, TEString &outCreatedAssetPath)
 {
@@ -525,95 +550,23 @@ bool AssetManager::ImportAsset(const AssetImportConfig &config, TEString &outCre
         }
     }
 
-    // 2. Generate engine asset metadata
-    if (targetExt.Equals(".tetexture", ESearchCase::IgnoreCase))
+    outCreatedAssetPath = config.TargetDirectory / (targetName + targetExt);
+
+    // 2. Dynamic prototype resolution & polymorphic import (Zero hardcoded extensions)
+    auto asset = CreateFromPrototype(targetExt);
+    if (asset)
     {
-        outCreatedAssetPath = config.TargetDirectory / (targetName + ".tetexture");
-
-        auto tex = CreateRef<Texture>(targetSourcePath);
-        if (tex)
+        if (asset->ImportFromSource(targetSourcePath, config, outCreatedAssetPath))
         {
-            tex->SetName(targetName);
-            tex->SetFilePath(copiedSourceName);
-            tex->SetFilterMode((config.TextureFilterMode == 1) ? TextureFilterMode::Nearest
-                                                               : TextureFilterMode::Linear);
-
-            TextureWrapMode wrap = TextureWrapMode::Repeat;
-            if (config.TextureWrapMode == 1)
-                wrap = TextureWrapMode::ClampToEdge;
-            else if (config.TextureWrapMode == 2)
-                wrap = TextureWrapMode::MirroredRepeat;
-            tex->SetWrapMode(wrap);
-
-            tex->SetGenerateMipmaps(config.GenerateMipmaps);
-            tex->SetPremultipliedAlpha(config.PremultipliedAlpha);
-
-            TextureSerializer serializer(tex);
-            if (!serializer.Serialize(outCreatedAssetPath))
-            {
-                TE_CORE_ERROR("AssetManager::ImportAsset: Failed to serialize texture to '{0}'",
-                              outCreatedAssetPath.c_str());
-                return false;
-            }
-        }
-
-        else
-        {
-            // Direct write fallback
-            TEString filterStr = (config.TextureFilterMode == 1) ? "Nearest" : "Linear";
-            TEString wrapStr = (config.TextureWrapMode == 1)
-                                   ? "ClampToEdge"
-                                   : ((config.TextureWrapMode == 2) ? "MirroredRepeat" : "Repeat");
-            TEString content = "Texture2D: " + targetName + "\n";
-            content += "ImagePath: " + copiedSourceName + "\n";
-            content += "FilterMode: " + filterStr + "\n";
-            content += "WrapMode: " + wrapStr + "\n";
-            content += "GenerateMipmaps: " + TEString(config.GenerateMipmaps ? "true" : "false") + "\n";
-            content += "PremultipliedAlpha: " + TEString(config.PremultipliedAlpha ? "true" : "false") + "\n";
-            TEFileSystem::WriteAllText(outCreatedAssetPath, content);
+            TE_CORE_INFO("AssetManager::ImportAsset: Successfully imported '{0}' as '{1}'",
+                         config.SourceFilePath.c_str(), outCreatedAssetPath.c_str());
+            return true;
         }
     }
-    else if (targetExt.Equals(".tefont", ESearchCase::IgnoreCase))
-    {
-        outCreatedAssetPath = config.TargetDirectory / (targetName + ".tefont");
-        auto font = CreateRef<FontAsset>();
-        if (font)
-        {
-            font->SetName(targetName);
-            font->BakeFromTTF(targetSourcePath, config.FontSize, config.AtlasWidth, config.AtlasHeight);
-            font->SaveToFile(outCreatedAssetPath);
-        }
-    }
-    else if (targetExt.Equals(".tedatatable", ESearchCase::IgnoreCase))
-    {
-        outCreatedAssetPath = config.TargetDirectory / (targetName + ".tedatatable");
-        auto table = CreateRef<TEDataTable>();
-        if (table)
-        {
-            table->SetName(targetName);
-            table->ImportFromCSV(targetSourcePath);
-            table->SaveToFile(outCreatedAssetPath);
-        }
-    }
-    else if (targetExt.Equals(".testringtable", ESearchCase::IgnoreCase))
-    {
-        outCreatedAssetPath = config.TargetDirectory / (targetName + ".testringtable");
-        auto strTable = CreateRef<TEStringTable>();
-        if (strTable)
-        {
-            strTable->SetName(targetName);
-            strTable->ImportFromCSV(targetSourcePath);
-            strTable->SaveToFile(outCreatedAssetPath);
-        }
-    }
-    else
-    {
-        outCreatedAssetPath = config.TargetDirectory / (targetName + targetExt);
-    }
 
-    TE_CORE_INFO("AssetManager::ImportAsset: Successfully imported '{0}' as '{1}'", config.SourceFilePath.c_str(),
-                 outCreatedAssetPath.c_str());
-    return true;
+    TE_CORE_WARN("AssetManager::ImportAsset: Prototype for '{0}' did not handle import from '{1}'",
+                 targetExt.c_str(), config.SourceFilePath.c_str());
+    return false;
 }
 
 bool AssetManager::ReimportAsset(const TEString &assetPath)
@@ -679,3 +632,115 @@ bool AssetManager::ReimportAssetWithNewSource(const TEString &assetPath, const T
 
     return ReimportAsset(assetPath);
 }
+
+// ====================================================================================
+// Type-Safe Property Drawer Helper Implementations
+// ====================================================================================
+
+bool TEPropertyDrawerAssetHelpers::DrawClassPicker(const TEString &displayName, const TEString &ext, TEString &outPath,
+                                                  uint64 &outHandle)
+{
+    bool edited = false;
+    TEString assetDir = Project::GetAssetDirectory();
+    TEString preview = outPath.empty() ? "[None - Select Class]" : outPath.GetFilename();
+
+    if (TimeGUI::BeginCombo(displayName.c_str(), preview.c_str()))
+    {
+        if (TimeGUI::Selectable("[None]", outPath.empty()))
+        {
+            outPath = "";
+            outHandle = 0;
+            edited = true;
+        }
+
+        if (!assetDir.empty() && TEFileSystem::Exists(assetDir))
+        {
+            auto files = TEFileSystem::GetFiles(assetDir, ext, true);
+            for (const auto &filePath : files)
+            {
+                TEString filename = filePath.GetFilename();
+                bool isSelected = (outPath == filePath || outPath == filename);
+                if (TimeGUI::Selectable(filename.c_str(), isSelected))
+                {
+                    outPath = filePath;
+                    outHandle = AssetManager::LoadAsset(filePath);
+                    edited = true;
+                }
+            }
+        }
+        TimeGUI::EndCombo();
+    }
+
+    if (TimeGUI::BeginDragDropTarget())
+    {
+        if (const auto *payload = TimeGUI::AcceptDragDropPayload("TE_DND_ASSET_PATH"))
+        {
+            TEString droppedPath(TECast<const char *>(payload->Data), payload->DataSize);
+            if (droppedPath.EndsWith(ext))
+            {
+                outPath = droppedPath;
+                outHandle = AssetManager::LoadAsset(droppedPath);
+                edited = true;
+            }
+        }
+        TimeGUI::EndDragDropTarget();
+    }
+    return edited;
+}
+
+bool TEPropertyDrawerAssetHelpers::DrawAssetPicker(const TEString &displayName, const TEString &ext, TEString &outPath,
+                                                  uint64 &outHandle)
+{
+    bool edited = false;
+    TEString assetDir = Project::GetAssetDirectory();
+    TEString preview = outPath.empty() ? "[None - Select Asset]" : outPath.GetFilename();
+
+    if (TimeGUI::BeginCombo(displayName.c_str(), preview.c_str()))
+    {
+        if (TimeGUI::Selectable("[None]", outPath.empty()))
+        {
+            outPath = "";
+            outHandle = 0;
+            edited = true;
+        }
+
+        if (!assetDir.empty() && TEFileSystem::Exists(assetDir))
+        {
+            auto files = TEFileSystem::GetFiles(assetDir, ext, true);
+            for (const auto &filePath : files)
+            {
+                TEString filename = filePath.GetFilename();
+                bool isSelected = (outPath == filePath || outPath == filename);
+                if (TimeGUI::Selectable(filename.c_str(), isSelected))
+                {
+                    outPath = filePath;
+                    outHandle = AssetManager::LoadAsset(filePath);
+                    edited = true;
+                }
+            }
+        }
+        TimeGUI::EndCombo();
+    }
+
+    if (TimeGUI::BeginDragDropTarget())
+    {
+        if (const auto *payload = TimeGUI::AcceptDragDropPayload("TE_DND_ASSET_PATH"))
+        {
+            TEString droppedPath(TECast<const char *>(payload->Data), payload->DataSize);
+            if (droppedPath.EndsWith(ext))
+            {
+                outPath = droppedPath;
+                outHandle = AssetManager::LoadAsset(droppedPath);
+                edited = true;
+            }
+        }
+        TimeGUI::EndDragDropTarget();
+    }
+    return edited;
+}
+
+uint64 TEPropertyDrawerAssetHelpers::ResolveAssetHandle(const TEString &path)
+{
+    return AssetManager::LoadAsset(path);
+}
+

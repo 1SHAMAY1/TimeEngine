@@ -4,7 +4,6 @@
 #include "PreRequisites.h"
 #include "GameplayUtils.hpp"
 #include <cstdint>
-#include <functional>
 
 enum class KeyModifier : uint8_t
 {
@@ -17,12 +16,12 @@ enum class KeyModifier : uint8_t
 
 inline KeyModifier operator|(KeyModifier a, KeyModifier b)
 {
-    return static_cast<KeyModifier>(static_cast<uint8_t>(a) | static_cast<uint8_t>(b));
+    return TECast<KeyModifier>(TECast<uint8_t>(a) | TECast<uint8_t>(b));
 }
 
 inline KeyModifier operator&(KeyModifier a, KeyModifier b)
 {
-    return static_cast<KeyModifier>(static_cast<uint8_t>(a) & static_cast<uint8_t>(b));
+    return TECast<KeyModifier>(TECast<uint8_t>(a) & TECast<uint8_t>(b));
 }
 
 inline KeyModifier &operator|=(KeyModifier &a, KeyModifier b)
@@ -33,24 +32,24 @@ inline KeyModifier &operator|=(KeyModifier &a, KeyModifier b)
 
 inline bool HasModifier(KeyModifier mask, KeyModifier flag)
 {
-    return (static_cast<uint8_t>(mask) & static_cast<uint8_t>(flag)) != 0;
+    return (TECast<uint8_t>(mask) & TECast<uint8_t>(flag)) != 0;
 }
 
 struct TE_API Shortcut
 {
-    TEString ID;                                     // Unique key, e.g. "Editor.SaveAll", "Editor.Undo"
-    TEString DisplayName;                            // Human-readable title: "Save All", "Undo"
-    TEString Category = "General";                   // "File", "Edit", "Viewport", "PixelPaint", etc.
-    TEString Context = "Global";                     // Context/Scope name ("Global", "Editor", "PixelPaint")
-    KeyCode Key = 0;                                 // Primary key (e.g. Key::S, Key::Z)
-    KeyModifier Modifiers = KeyModifier::None;       // Modifier mask (Ctrl, Shift, Alt)
-    std::function<void()> Callback = nullptr;        // Optional direct callback
-    std::function<bool()> IsContextActive = nullptr; // Optional predicate to check if context is active
-    bool Enabled = true;                             // Master toggle
+    TEString ID;                                   // Unique key, e.g. "Editor.SaveAll", "Editor.Undo"
+    TEString DisplayName;                          // Human-readable title: "Save All", "Undo"
+    TEString Category = "General";                 // "File", "Edit", "Viewport", "PixelPaint", etc.
+    TEString Context = "Global";                   // Context/Scope name ("Global", "Editor", "PixelPaint")
+    KeyCode Key = 0;                               // Primary key (e.g. Key::S, Key::Z)
+    KeyModifier Modifiers = KeyModifier::None;     // Modifier mask (Ctrl, Shift, Alt)
+    TEFunction<void()> Callback = nullptr;         // Optional direct callback
+    TEFunction<bool()> IsContextActive = nullptr;  // Optional predicate to check if context is active
+    bool Enabled = true;                           // Master toggle
 };
 
 // Shortcut listener delegate: returns true if the event was consumed
-using ShortcutListenerFn = std::function<bool(const TEString &shortcutId)>;
+using ShortcutListenerFn = TEFunction<bool(const TEString &shortcutId)>;
 
 class TE_API ShortcutManager
 {

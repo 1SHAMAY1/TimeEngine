@@ -44,7 +44,7 @@ bool PlayerControllerAsset::LoadFromFile(const TEString &path)
                                   }
                                   else if (line.StartsWith("Deadzone: "))
                                   {
-                                      m_Deadzone = std::stof(line.Mid(10).Trim().c_str());
+                                      m_Deadzone = line.Mid(10).Trim().ToFloat();
                                   }
                                   else if (line == "---BeginTScript---")
                                   {

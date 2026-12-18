@@ -63,6 +63,12 @@ private:
     TEString m_MappingContextPath = "";
     bool m_bEnableLookAtCursor = false;
     float m_Deadzone = 0.15f;
-    TEString m_SourceText = "// TimeEngine Player Controller Script\nfunction OnInputUpdate(dt) {\n    // Custom input "
-                            "combos and reactions\n}\n";
+    TEString m_SourceText =
+        "class GamePlayerController : TComponent\n\n"
+        "    on_ready() {\n"
+        "    }\n\n"
+        "    on_action(string actionName) {\n"
+        "        if (actionName == \"Jump\") {\n"
+        "        }\n"
+        "    }\n";
 };

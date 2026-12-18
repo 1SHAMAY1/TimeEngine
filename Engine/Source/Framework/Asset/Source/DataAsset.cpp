@@ -3,7 +3,6 @@
 #include "AssetRegistry.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
 
 TEString DataPropertyValue::ToString() const
 {
@@ -44,44 +43,16 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
     switch (type)
     {
     case EDataPropertyType::Int:
-        try
-        {
-            val.IntVal = std::stoi(str.c_str());
-        }
-        catch (...)
-        {
-            val.IntVal = 0;
-        }
+        val.IntVal = str.ToInt();
         break;
     case EDataPropertyType::Int64:
-        try
-        {
-            val.Int64Val = std::stoll(str.c_str());
-        }
-        catch (...)
-        {
-            val.Int64Val = 0;
-        }
+        val.Int64Val = str.ToInt64();
         break;
     case EDataPropertyType::Float:
-        try
-        {
-            val.FloatVal = std::stof(str.c_str());
-        }
-        catch (...)
-        {
-            val.FloatVal = 0.0f;
-        }
+        val.FloatVal = str.ToFloat();
         break;
     case EDataPropertyType::Double:
-        try
-        {
-            val.DoubleVal = std::stod(str.c_str());
-        }
-        catch (...)
-        {
-            val.DoubleVal = 0.0;
-        }
+        val.DoubleVal = str.ToDouble();
         break;
     case EDataPropertyType::Bool:
         val.BoolVal = (str == "true" || str == "1");
@@ -94,20 +65,8 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
         TEArray<TEString> parts = str.Split(' ');
         if (parts.Num() >= 2)
         {
-            try
-            {
-                val.Vec2Val.x = std::stof(parts[0].c_str());
-            }
-            catch (...)
-            {
-            }
-            try
-            {
-                val.Vec2Val.y = std::stof(parts[1].c_str());
-            }
-            catch (...)
-            {
-            }
+            val.Vec2Val.x = parts[0].ToFloat();
+            val.Vec2Val.y = parts[1].ToFloat();
         }
         break;
     }
@@ -116,34 +75,10 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
         TEArray<TEString> parts = str.Split(' ');
         if (parts.Num() >= 4)
         {
-            try
-            {
-                val.Vec4Val.x = std::stof(parts[0].c_str());
-            }
-            catch (...)
-            {
-            }
-            try
-            {
-                val.Vec4Val.y = std::stof(parts[1].c_str());
-            }
-            catch (...)
-            {
-            }
-            try
-            {
-                val.Vec4Val.z = std::stof(parts[2].c_str());
-            }
-            catch (...)
-            {
-            }
-            try
-            {
-                val.Vec4Val.w = std::stof(parts[3].c_str());
-            }
-            catch (...)
-            {
-            }
+            val.Vec4Val.x = parts[0].ToFloat();
+            val.Vec4Val.y = parts[1].ToFloat();
+            val.Vec4Val.z = parts[2].ToFloat();
+            val.Vec4Val.w = parts[3].ToFloat();
         }
         break;
     }
@@ -153,47 +88,16 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
         float r = 1.0f, g = 1.0f, b = 1.0f, a = 1.0f;
         if (parts.Num() >= 4)
         {
-            try
-            {
-                r = std::stof(parts[0].c_str());
-            }
-            catch (...)
-            {
-            }
-            try
-            {
-                g = std::stof(parts[1].c_str());
-            }
-            catch (...)
-            {
-            }
-            try
-            {
-                b = std::stof(parts[2].c_str());
-            }
-            catch (...)
-            {
-            }
-            try
-            {
-                a = std::stof(parts[3].c_str());
-            }
-            catch (...)
-            {
-            }
+            r = parts[0].ToFloat();
+            g = parts[1].ToFloat();
+            b = parts[2].ToFloat();
+            a = parts[3].ToFloat();
         }
         val.ColorVal = TEColor(r, g, b, a);
         break;
     }
     case EDataPropertyType::AssetHandle:
-        try
-        {
-            val.HandleVal = std::stoull(str.c_str());
-        }
-        catch (...)
-        {
-            val.HandleVal = 0;
-        }
+        val.HandleVal = str.ToUInt64();
         break;
     }
     return val;
@@ -305,24 +209,21 @@ bool DataAsset::LoadFromFile(const TEString &path)
 
 bool DataAsset::SaveToFile(const TEString &path)
 {
-    std::ofstream hout(path.c_str());
-    if (!hout.is_open())
+    TEString content;
+    content += "DataAsset: " + m_Name + "\n";
+    content += "Type: " + m_DataAssetTypeName + "\n";
+    content += "PropertyCount: " + TEString::FromInt(m_Properties.Num()) + "\n";
+
+    for (const auto &[key, val] : m_Properties)
+    {
+        content += "Property: " + key + "|" + PropertyTypeToString(val.Type) + "|" + val.ToString() + "\n";
+    }
+
+    if (!TEFileSystem::WriteAllText(path, content))
     {
         TE_CORE_ERROR("DataAsset: Failed to open file for writing: {0}", path);
         return false;
     }
-
-    hout << "DataAsset: " << m_Name.c_str() << "\n";
-    hout << "Type: " << m_DataAssetTypeName.c_str() << "\n";
-    hout << "PropertyCount: " << m_Properties.Num() << "\n";
-
-    for (const auto &[key, val] : m_Properties)
-    {
-        hout << "Property: " << key.c_str() << "|" << PropertyTypeToString(val.Type).c_str() << "|"
-             << val.ToString().c_str() << "\n";
-    }
-
-    hout.close();
     return true;
 }
 

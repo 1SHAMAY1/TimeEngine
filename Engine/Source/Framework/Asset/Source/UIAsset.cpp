@@ -2,7 +2,6 @@
 #include "UIAsset.hpp"
 #include "AssetRegistry.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
 
 UIAsset::UIAsset() {}
 
@@ -55,10 +54,20 @@ bool UIAsset::LoadFromFile(const TEString &path)
 
                                                  if (parts.Num() > 14)
                                                  {
-                                                     TEString textCombined;
-                                                     for (size_t p = 14; p < parts.Num(); ++p)
+                                                     // Extra fields: TextureID InputActionName TScriptPath [Text...]
+                                                     size_t textStart = 14;
+                                                     if (parts.Num() > 17 && parts[14].StartsWith("TEX:") && parts[15].StartsWith("ACT:") && parts[16].StartsWith("SCR:"))
                                                      {
-                                                         if (p > 14)
+                                                         node.TextureID = static_cast<uint32_t>(parts[14].Mid(4).ToInt());
+                                                         node.InputActionName = parts[15].Mid(4);
+                                                         node.TScriptPath = parts[16].Mid(4);
+                                                         textStart = 17;
+                                                     }
+
+                                                     TEString textCombined;
+                                                     for (size_t p = textStart; p < parts.Num(); ++p)
+                                                     {
+                                                         if (p > textStart)
                                                              textCombined += " ";
                                                          textCombined += parts[p];
                                                      }
@@ -73,20 +82,24 @@ bool UIAsset::LoadFromFile(const TEString &path)
 
 bool UIAsset::SaveToFile(const TEString &path)
 {
-    std::ofstream file(path.c_str());
-    if (!file.is_open())
-        return false;
-
-    file << "# TimeEngine UI Layout Asset\n";
+    TEString output = "# TimeEngine UI Layout Asset\n";
     for (size_t i = 0; i < m_Nodes.Num(); ++i)
     {
         const auto &n = m_Nodes[i];
-        file << "Node: " << n.Type.c_str() << " " << n.ID.c_str() << " " << n.Position.x << " " << n.Position.y << " "
-             << n.Size.x << " " << n.Size.y << " " << n.Color.x << " " << n.Color.y << " " << n.Color.z << " "
-             << n.Color.w << " " << n.Value << " " << n.MinValue << " " << n.MaxValue << " " << n.ParentIndex << " "
-             << n.Text.c_str() << "\n";
+        TEString texTag = "TEX:" + TEString::FromInt(static_cast<int>(n.TextureID));
+        TEString actTag = "ACT:" + (n.InputActionName.empty() ? "_" : n.InputActionName);
+        TEString scrTag = "SCR:" + (n.TScriptPath.empty() ? "_" : n.TScriptPath);
+
+        output += "Node: " + n.Type + " " + n.ID + " " +
+                  TEString::FromFloat(n.Position.x) + " " + TEString::FromFloat(n.Position.y) + " " +
+                  TEString::FromFloat(n.Size.x) + " " + TEString::FromFloat(n.Size.y) + " " +
+                  TEString::FromFloat(n.Color.x) + " " + TEString::FromFloat(n.Color.y) + " " +
+                  TEString::FromFloat(n.Color.z) + " " + TEString::FromFloat(n.Color.w) + " " +
+                  TEString::FromFloat(n.Value) + " " + TEString::FromFloat(n.MinValue) + " " +
+                  TEString::FromFloat(n.MaxValue) + " " + TEString::FromInt(n.ParentIndex) + " " +
+                  texTag + " " + actTag + " " + scrTag + " " + n.Text + "\n";
     }
-    return true;
+    return TEFileSystem::WriteAllText(path, output);
 }
 
 void UIAsset::OnContentBrowserCreate(const TEString &path)
@@ -133,7 +146,12 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree() const
 
         if (def.Type == "UIButton")
         {
-            widget = CreateRef<UIButton>(def.Text.empty() ? def.ID : def.Text, def.Size, def.ID);
+            auto btn = CreateRef<UIButton>(def.Text.empty() ? def.ID : def.Text, def.Size, def.ID);
+            if (!def.InputActionName.empty() && def.InputActionName != "_")
+            {
+                btn->SetInputActionName(def.InputActionName);
+            }
+            widget = btn;
         }
         else if (def.Type == "UISlider")
         {
@@ -147,16 +165,31 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree() const
         {
             widget = CreateRef<UISizeBox>(def.Size, def.ID);
         }
+        else if (def.Type == "UIStackBox")
+        {
+            widget = CreateRef<UIStackBox>(EUIStackOrientation::Vertical, 4.0f, def.ID);
+        }
         else
         {
             // Default UIBorder container
-            widget = CreateRef<UIBorder>(def.Color, TEVector4(0.2f, 0.2f, 0.2f, 1.0f), 6.0f, def.ID);
-            widget->SetSize(def.Size);
+            auto border = CreateRef<UIBorder>(def.Color, TEVector4(0.2f, 0.2f, 0.2f, 1.0f), 6.0f, def.ID);
+            border->SetSize(def.Size);
+            if (def.TextureID != 0)
+            {
+                border->SetNineSliceTexture(def.TextureID, def.NineSliceMargins);
+            }
+            widget = border;
         }
 
         if (widget)
         {
             widget->SetPosition(def.Position);
+            widget->SetSize(def.Size);
+            widget->SetCanvasSlot(def.CanvasSlot);
+            if (!def.TScriptPath.empty() && def.TScriptPath != "_")
+            {
+                widget->SetTScriptBinding(def.TScriptPath);
+            }
         }
         createdWidgets.Add(widget);
     }

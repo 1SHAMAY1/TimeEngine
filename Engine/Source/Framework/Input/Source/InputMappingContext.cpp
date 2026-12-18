@@ -31,7 +31,7 @@ bool InputMappingContext::LoadFromFile(const TEString &filepath)
         return false;
 
     ContextName.Empty();
-    Mappings.clear();
+    Mappings.Clear();
 
     ActionKeyMapping currentMapping;
     bool hasCurrentMapping = false;
@@ -52,7 +52,7 @@ bool InputMappingContext::LoadFromFile(const TEString &filepath)
             {
                 if (hasCurrentMapping)
                 {
-                    Mappings.push_back(currentMapping);
+                    Mappings.Add(currentMapping);
                 }
                 currentMapping = ActionKeyMapping();
                 currentMapping.Action.Name = trimmed.Substr(10);
@@ -61,15 +61,15 @@ bool InputMappingContext::LoadFromFile(const TEString &filepath)
             else if (trimmed.StartsWith("ValueType: ") && hasCurrentMapping)
             {
                 currentMapping.Action.ValueType =
-                    static_cast<EInputActionValueType>(std::stoi(trimmed.Substr(11).c_str()));
+                    TECast<EInputActionValueType>(trimmed.Substr(11).ToInt());
             }
             else if (trimmed.StartsWith("BindingType: ") && hasCurrentMapping)
             {
-                currentMapping.BindingType = static_cast<EInputBindingType>(std::stoi(trimmed.Substr(13).c_str()));
+                currentMapping.BindingType = TECast<EInputBindingType>(trimmed.Substr(13).ToInt());
             }
             else if (trimmed.StartsWith("Code: ") && hasCurrentMapping)
             {
-                currentMapping.Code = static_cast<uint32_t>(std::stoul(trimmed.Substr(6).c_str()));
+                currentMapping.Code = TECast<uint32_t>(trimmed.Substr(6).ToInt());
             }
             else if (trimmed.StartsWith("Remappable: ") && hasCurrentMapping)
             {
@@ -81,18 +81,18 @@ bool InputMappingContext::LoadFromFile(const TEString &filepath)
             }
             else if (trimmed.StartsWith("Multiplier: ") && hasCurrentMapping)
             {
-                currentMapping.Modifier.Multiplier = std::stof(trimmed.Substr(12).c_str());
+                currentMapping.Modifier.Multiplier = trimmed.Substr(12).ToFloat();
             }
             else if (trimmed.StartsWith("Deadzone: ") && hasCurrentMapping)
             {
-                currentMapping.Modifier.Deadzone = std::stof(trimmed.Substr(10).c_str());
+                currentMapping.Modifier.Deadzone = trimmed.Substr(10).ToFloat();
             }
             return true;
         });
 
     if (hasCurrentMapping)
     {
-        Mappings.push_back(currentMapping);
+        Mappings.Add(currentMapping);
     }
 
     return success;

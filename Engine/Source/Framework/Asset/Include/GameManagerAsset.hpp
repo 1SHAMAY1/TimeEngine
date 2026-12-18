@@ -58,6 +58,11 @@ private:
     TEString m_Name = "NewGameManager";
     TEString m_PlayerAssetPath = "";
     TEString m_ControllerAssetPath = "";
-    TEString m_SourceText = "// TimeEngine Game Manager Script\nfunction OnGameStart() {\n    // Initialize score, "
-                            "rules & spawns\n}\n\nfunction OnUpdate(dt) {\n}\n";
+    TEString m_SourceText =
+        "class GameRuleManager : TComponent\n\n"
+        "    on_ready() {\n"
+        "        TE_CORE_INFO(\"Game Manager initialized.\");\n"
+        "    }\n\n"
+        "    on_update(float dt) {\n"
+        "    }\n";
 };

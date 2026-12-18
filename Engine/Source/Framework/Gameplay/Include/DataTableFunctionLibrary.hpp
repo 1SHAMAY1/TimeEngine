@@ -17,7 +17,7 @@ public:
 
     template <typename T> static TERef<T> GetDataTableRowAs(AssetHandle tableHandle, const TEString &rowName)
     {
-        static_assert(std::is_base_of<DataAsset, T>::value, "T must inherit from DataAsset");
+        static_assert(TEIsBaseOf_v<DataAsset, T>, "T must inherit from DataAsset");
         auto table = AssetManager::GetAsset<TEDataTable>(tableHandle);
         if (table)
             return table->GetRowAs<T>(rowName);

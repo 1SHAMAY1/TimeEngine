@@ -11,9 +11,24 @@
 #include "UIAsset.hpp"
 #include "PhysicsWorld.hpp"
 #include "Renderer2D.hpp"
+#include "SceneManager.hpp"
+#include "AssetManager.hpp"
+#include "SpriteComponent.hpp"
+#include "FlipBookComponent.hpp"
+#include "AnimationStateMachine2DComponent.hpp"
+#include "Texture.hpp"
+#include "Reflection/TEReflection.hpp"
+#include "TScriptValue.hpp"
 
-#include <algorithm>
-#include <sstream>
+// ── Declarative Function Auto-Registrations via TE_FUNCTION ──────────────────
+TE_FUNCTION("GameplayUtils.IsShippingBuild", &GameplayUtils::IsShippingBuild)
+TE_FUNCTION("GameplayUtils.IsDevelopmentBuild", &GameplayUtils::IsDevelopmentBuild)
+TE_FUNCTION("GameplayUtils.IsEditor", &GameplayUtils::IsEditor)
+TE_FUNCTION("GameplayUtils.IsStandalone", &GameplayUtils::IsStandalone)
+TE_FUNCTION("GameplayUtils.QuitGame", &GameplayUtils::QuitGame)
+TE_FUNCTION("Player.SetSprite", &GameplayUtils::SetPlayerSprite)
+TE_FUNCTION("Player.SetSpriteFrame", &GameplayUtils::SetPlayerSpriteFrame)
+TE_FUNCTION("Player.SetFlipBook", &GameplayUtils::SetPlayerFlipBook)
 
 TEString GameplayUtils::GetEntityDisplayName(EntityManager &mgr, Entity entity)
 {
@@ -53,25 +68,29 @@ TEMatrix4 GameplayUtils::ResolveWorldTransform(EntityManager &mgr, Entity entity
         }
     }
 
-    std::reverse(entityMatrices.begin(), entityMatrices.end());
+    entityMatrices.Reverse();
     for (const auto &mat : entityMatrices)
     {
         entityWorldModel = entityWorldModel * mat;
     }
 
-    // Walk the component parent chain
-    TEArray<TComponent *> chain;
-    TComponent *curr = comp;
-    while (curr)
-    {
-        chain.push_back(curr);
-        curr = curr->GetParentComponent();
-    }
-    std::reverse(chain.begin(), chain.end());
-
+    // Walk the component parent chain (skip if comp is the root TransformComponent already factored into entityWorldModel)
     TEMatrix4 model = entityWorldModel;
-    for (auto *node : chain)
-        model = model * node->Transform.GetMatrix();
+    auto *rootTC = mgr.GetComponent<TransformComponent>(entity);
+    if (comp && comp != rootTC)
+    {
+        TEArray<TComponent *> chain;
+        TComponent *curr = comp;
+        while (curr)
+        {
+            chain.push_back(curr);
+            curr = curr->GetParentComponent();
+        }
+        chain.Reverse();
+
+        for (auto *node : chain)
+            model = model * node->Transform.GetMatrix();
+    }
 
     return model;
 }
@@ -367,4 +386,124 @@ TEArray<TESpatialHitResult> GameplayUtils::MultiSweepCustom(const TEVector2 &sta
         }
     }
     return results;
+}
+
+void GameplayUtils::SetPlayerSprite(uint64_t entityId, const TEString &spriteOrTexturePath)
+{
+    auto scene = SceneManager::Get().GetActiveScene();
+    if (!scene)
+        return;
+
+    Entity entity(static_cast<EntityID>(entityId));
+    auto &mgr = scene->GetEntityManager();
+    if (!mgr.HasComponent<SpriteComponent>(entity))
+        return;
+
+    auto *sprite = mgr.GetComponent<SpriteComponent>(entity);
+    if (!sprite)
+        return;
+
+    sprite->TexturePath = spriteOrTexturePath;
+    sprite->TextureHandle = 0;
+    sprite->TextureRef.Reset();
+
+    if (!spriteOrTexturePath.IsEmpty())
+    {
+        AssetHandle handle = AssetManager::LoadAsset(spriteOrTexturePath);
+        if (handle != 0)
+        {
+            sprite->TextureHandle = handle;
+            sprite->TextureRef = AssetManager::GetAsset<Texture>(handle);
+        }
+        if (!sprite->TextureRef)
+        {
+            sprite->TextureRef = CreateRef<Texture>(spriteOrTexturePath);
+        }
+    }
+}
+
+void GameplayUtils::SetPlayerSpriteFrame(uint64_t entityId, int frameIndex)
+{
+    if (frameIndex < 0)
+        return;
+
+    auto scene = SceneManager::Get().GetActiveScene();
+    if (!scene)
+        return;
+
+    Entity entity(static_cast<EntityID>(entityId));
+    auto &mgr = scene->GetEntityManager();
+    const size_t idx = static_cast<size_t>(frameIndex);
+
+    if (mgr.HasComponent<FlipBookComponent>(entity))
+    {
+        if (auto *fbComp = mgr.GetComponent<FlipBookComponent>(entity))
+        {
+            fbComp->SetCurrentFrame(idx);
+            if (auto fb = fbComp->GetAnimation())
+            {
+                if (const auto *frame = fb->GetFrame(idx))
+                {
+                    fbComp->SetCurrentUVRect(frame->UVRect);
+                }
+            }
+        }
+    }
+
+    if (mgr.HasComponent<AnimationStateMachine2DComponent>(entity))
+    {
+        if (auto *animComp = mgr.GetComponent<AnimationStateMachine2DComponent>(entity))
+        {
+            animComp->SetCurrentFrame(idx);
+            if (auto sm = animComp->GetStateMachine())
+            {
+                if (auto fb = sm->GetStateFlipBook(animComp->CurrentState))
+                {
+                    if (const auto *frame = fb->GetFrame(idx))
+                    {
+                        animComp->SetCurrentUVRect(frame->UVRect);
+                    }
+                }
+            }
+        }
+    }
+}
+
+void GameplayUtils::SetPlayerFlipBook(uint64_t entityId, const TEString &flipBookPath)
+{
+    auto scene = SceneManager::Get().GetActiveScene();
+    if (!scene)
+        return;
+
+    Entity entity(static_cast<EntityID>(entityId));
+    auto &mgr = scene->GetEntityManager();
+    if (!mgr.HasComponent<FlipBookComponent>(entity))
+        return;
+
+    auto *fbComp = mgr.GetComponent<FlipBookComponent>(entity);
+    if (!fbComp)
+        return;
+
+    fbComp->AnimationAssetPath = flipBookPath;
+    fbComp->SetCurrentTime(0.0f);
+    fbComp->SetCurrentFrame(0);
+
+    TERef<FlipBookAnimation> fb;
+    if (!flipBookPath.IsEmpty())
+    {
+        AssetHandle handle = AssetManager::LoadAsset(flipBookPath);
+        if (handle != 0)
+        {
+            fb = AssetManager::GetAsset<FlipBookAnimation>(handle);
+        }
+        if (!fb)
+        {
+            fb = CreateRef<FlipBookAnimation>();
+            if (!fb->LoadFromFile(flipBookPath))
+            {
+                fb.Reset();
+            }
+        }
+    }
+    fbComp->SetAnimation(fb);
 }

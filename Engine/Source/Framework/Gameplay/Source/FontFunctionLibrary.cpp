@@ -2,6 +2,13 @@
 #include "FontFunctionLibrary.hpp"
 #include "AssetRegistry.hpp"
 #include "Log.h"
+#include "Reflection/TEReflection.hpp"
+#include "TScriptValue.hpp"
+
+// ── Declarative Function Auto-Registrations via TE_FUNCTION ──────────────────
+TE_FUNCTION("Font.MeasureTextWidth", &FontFunctionLibrary::MeasureTextWidth)
+TE_FUNCTION("Font.GetFontLineHeight", &FontFunctionLibrary::GetFontLineHeight)
+TE_FUNCTION("Font.MeasureText", &FontFunctionLibrary::MeasureText)
 
 TERef<FontAsset> FontFunctionLibrary::GetFont(AssetHandle fontHandle)
 {

@@ -4,10 +4,6 @@
 #include "TEColor.hpp"
 #include "MathUtils.hpp"
 #include "EntityManager.hpp"
-#include <algorithm>
-#include <functional>
-#include <initializer_list>
-#include <type_traits>
 
 class Scene;
 class Entity;
@@ -16,20 +12,17 @@ class TComponent;
 class TObject;
 
 // ==========================================
-// Managed Memory Allocation & Lifetime Helpers
+// Managed Memory Allocation & Lifetime Helpers (Global Scope)
 // ==========================================
-namespace Memory
+template <typename T, typename... Args> inline TEScope<T> NewScope(Args &&...args)
 {
-template <typename T, typename... Args> inline Scope<T> NewScope(Args &&...args)
-{
-    return CreateScope<T>(std::forward<Args>(args)...);
+    return CreateScope<T>(TEForward<Args>(args)...);
 }
 
-template <typename T, typename... Args> inline Ref<T> NewRef(Args &&...args)
+template <typename T, typename... Args> inline TERef<T> NewRef(Args &&...args)
 {
-    return CreateRef<T>(std::forward<Args>(args)...);
+    return CreateRef<T>(TEForward<Args>(args)...);
 }
-} // namespace Memory
 
 // ==========================================
 // Spatial Query & Sweep Result Structure
@@ -114,9 +107,9 @@ public:
                         Args &&...args)
     {
         Entity entity = SpawnEntity(scene, name, position);
-        if constexpr (!std::is_same_v<T, void>)
+        if constexpr (!TEIsSame_v<T, void>)
         {
-            entity.template AddComponent<T>(std::forward<Args>(args)...);
+            entity.template AddComponent<T>(TEForward<Args>(args)...);
         }
         return entity;
     }
@@ -127,6 +120,11 @@ public:
     static Entity SpawnControllableGameObject(Scene &scene, const TEString &name = "ControllableObject",
                                               const TEVector2 &position = {0.0f, 0.0f});
     static TERef<class UIWidget> CreateWidget(const TEString &uiAssetPath);
+
+    // ── Player & Sprite Runtime APIs ──────────────────────────────────────
+    static void SetPlayerSprite(uint64_t entityId, const TEString &spriteOrTexturePath);
+    static void SetPlayerSpriteFrame(uint64_t entityId, int frameIndex);
+    static void SetPlayerFlipBook(uint64_t entityId, const TEString &flipBookPath);
 
     // ── Spatial Sweep Pipeline ───────────────────────────────────────────
     static TESpatialHitResult SweepLine(const TEVector2 &start, const TEVector2 &end, Scene *scene = nullptr,

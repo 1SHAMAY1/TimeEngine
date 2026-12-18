@@ -4,12 +4,6 @@
 #include "AssetRegistry.hpp"
 #include "MathUtils.hpp"
 
-enum class EPlayerAssetMovementMode
-{
-    TopDown = 0,
-    SideScroller = 1
-};
-
 class TE_API PlayerAsset : public Asset
 {
 public:
@@ -42,7 +36,7 @@ public:
         auto clone = CreateRef<PlayerAsset>();
         clone->m_Name = m_Name;
         clone->m_SpritePath = m_SpritePath;
-        clone->m_MovementMode = m_MovementMode;
+        clone->m_DefaultMovementMode = m_DefaultMovementMode;
         clone->m_MaxSpeed = m_MaxSpeed;
         clone->m_Acceleration = m_Acceleration;
         clone->m_Friction = m_Friction;
@@ -59,8 +53,8 @@ public:
     const TEString &GetSpritePath() const { return m_SpritePath; }
     void SetSpritePath(const TEString &path) { m_SpritePath = path; }
 
-    EPlayerAssetMovementMode GetMovementMode() const { return m_MovementMode; }
-    void SetMovementMode(EPlayerAssetMovementMode mode) { m_MovementMode = mode; }
+    const TEString &GetDefaultMovementMode() const { return m_DefaultMovementMode; }
+    void SetDefaultMovementMode(const TEString &mode) { m_DefaultMovementMode = mode; }
 
     float GetMaxSpeed() const { return m_MaxSpeed; }
     void SetMaxSpeed(float speed) { m_MaxSpeed = speed; }
@@ -84,12 +78,17 @@ private:
     AssetHandle m_Handle = 0;
     TEString m_Name = "NewPlayer";
     TEString m_SpritePath = "";
-    EPlayerAssetMovementMode m_MovementMode = EPlayerAssetMovementMode::TopDown;
+    TEString m_DefaultMovementMode = "Walk";
     float m_MaxSpeed = 8.0f;
     float m_Acceleration = 30.0f;
     float m_Friction = 12.0f;
     float m_JumpForce = 10.0f;
     TEVector2 m_ColliderSize = {1.0f, 1.0f};
     TEString m_SourceText =
-        "// TimeEngine Player Script\nfunction OnPlayerReady() {\n}\n\nfunction OnUpdate(dt) {\n}\n";
+        "class PlayerController : TComponent\n\n"
+        "    on_ready() {\n"
+        "        TE_CORE_INFO(\"Player ready.\");\n"
+        "    }\n\n"
+        "    on_update(float dt) {\n"
+        "    }\n";
 };

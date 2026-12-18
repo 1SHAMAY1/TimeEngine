@@ -2,7 +2,6 @@
 #include "AssetRegistry.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
 
 TEMap<AssetHandle, TEString> AssetRegistry::s_HandleToPath;
 TEMap<TEString, AssetHandle> AssetRegistry::s_PathToHandle;
@@ -46,23 +45,55 @@ void AssetRegistry::Unregister(AssetHandle handle)
     }
 }
 
-void AssetRegistry::Save(const TEString &path)
+void AssetRegistry::Clear()
 {
-    std::ofstream fout(path.c_str());
-    if (!fout.is_open())
-        return;
+    s_HandleToPath.Clear();
+    s_PathToHandle.Clear();
+    s_NextHandle = 1;
+}
 
+TEArray<TEPair<AssetHandle, TEString>> AssetRegistry::GetAllAssets()
+{
+    TEArray<TEPair<AssetHandle, TEString>> list;
     for (auto const &[handle, p] : s_HandleToPath)
     {
-        fout << handle << ": " << p.c_str() << "\n";
+        list.Add({handle, p});
     }
-    fout.close();
+    return list;
+}
+
+TEArray<TEPair<AssetHandle, TEString>> AssetRegistry::GetAssetsByExtensions(const TEArray<TEString> &exts)
+{
+    TEArray<TEPair<AssetHandle, TEString>> list;
+    for (auto const &[handle, p] : s_HandleToPath)
+    {
+        TEString ext = p.GetExtension();
+        for (const auto &e : exts)
+        {
+            if (ext.Equals(e, ESearchCase::IgnoreCase))
+            {
+                list.Add({handle, p});
+                break;
+            }
+        }
+    }
+    return list;
+}
+
+void AssetRegistry::Save(const TEString &path)
+{
+    TEString out;
+    for (auto const &[handle, p] : s_HandleToPath)
+    {
+        out += TEString::FromUInt64(handle) + ": " + p + "\n";
+    }
+    TEFileSystem::WriteAllText(path, out);
 }
 
 void AssetRegistry::Load(const TEString &path)
 {
-    s_HandleToPath.clear();
-    s_PathToHandle.clear();
+    s_HandleToPath.Clear();
+    s_PathToHandle.Clear();
 
     TEFileSystem::ForEachLine(path,
                               [](const TEString &line)
@@ -70,7 +101,7 @@ void AssetRegistry::Load(const TEString &path)
                                   int colonPos = line.Find(": ");
                                   if (colonPos >= 0)
                                   {
-                                      AssetHandle handle = std::stoull(line.Left(colonPos).c_str());
+                                      AssetHandle handle = static_cast<AssetHandle>(line.Left(colonPos).ToUInt64());
                                       TEString p = line.Mid(colonPos + 2);
                                       s_HandleToPath[handle] = p;
                                       s_PathToHandle[p] = handle;

@@ -2,7 +2,6 @@
 #include "PreRequisites.h"
 #include "MathUtils.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
 
 #include "TScriptInstance.hpp"
 #include "TScriptMacros.hpp"
@@ -79,7 +78,7 @@ public:
 
     void RemoveScript(AssetHandle scriptHandle)
     {
-        for (int i = 0; i < m_Scripts.size(); i++)
+        for (size_t i = 0; i < m_Scripts.Num(); ++i)
         {
             if (m_Scripts[i].ScriptHandle == scriptHandle)
             {
@@ -91,14 +90,14 @@ public:
 
     void RemoveScriptAt(size_t index)
     {
-        if (index < m_Scripts.size())
+        if (index < m_Scripts.Num())
             m_Scripts.RemoveAt(index);
     }
 
     TEArray<TScriptInstance> &GetScripts() { return m_Scripts; }
     const TEArray<TScriptInstance> &GetScripts() const { return m_Scripts; }
 
-    void InitScripts(uint64_t entityID, Ref<Scene> scene)
+    void InitScripts(uint64_t entityID, TERef<Scene> scene)
     {
         for (auto &script : m_Scripts)
         {
@@ -146,7 +145,7 @@ public:
     virtual uint32_t GetEventVisibilityMask() const { return 0; }
     bool HasEventVisibility(TScriptEventType type) const
     {
-        return (GetEventVisibilityMask() & static_cast<uint32_t>(type)) != 0;
+        return (GetEventVisibilityMask() & TECast<uint32_t>(type)) != 0;
     }
 
     // ===== Universal Geometry Interface =====

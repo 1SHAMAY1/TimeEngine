@@ -2,6 +2,13 @@
 #include "DataTableFunctionLibrary.hpp"
 #include "AssetRegistry.hpp"
 #include "Log.h"
+#include "Reflection/TEReflection.hpp"
+#include "TScriptValue.hpp"
+
+// ── Declarative Function Auto-Registrations via TE_FUNCTION ──────────────────
+TE_FUNCTION("DataTable.DoesDataTableRowExist", &DataTableFunctionLibrary::DoesDataTableRowExist)
+TE_FUNCTION("DataTable.GetDataTableRowCount", &DataTableFunctionLibrary::GetDataTableRowCount)
+TE_FUNCTION("DataTable.RemoveDataTableRow", &DataTableFunctionLibrary::RemoveDataTableRow)
 
 TERef<DataAsset> DataTableFunctionLibrary::GetDataTableRow(AssetHandle tableHandle, const TEString &rowName)
 {

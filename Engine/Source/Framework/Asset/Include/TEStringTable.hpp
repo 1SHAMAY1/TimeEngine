@@ -27,12 +27,16 @@ public:
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
 
     virtual TEString GetDefaultExtension() const override { return ".testringtable"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/FileIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/Data/StringTableIcon.png"; }
 
     virtual TERef<Asset> Clone() const override;
     virtual bool LoadFromFile(const TEString &path) override;
     virtual bool SaveToFile(const TEString &path);
     virtual void OnContentBrowserCreate(const TEString &path) override;
+
+    virtual TEArray<TEString> GetSupportedImportExtensions() const override { return {".csv"}; }
+    virtual bool ImportFromSource(const TEString &sourceFilePath, const struct AssetImportConfig &config,
+                                  const TEString &destinationAssetPath) override;
 
     // TETable Overrides
     virtual size_t GetRowCount() const override { return m_Entries.Num(); }
