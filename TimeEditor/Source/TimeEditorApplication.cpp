@@ -2,6 +2,7 @@
 #include "Project/Project.hpp"
 #include "Layers/LogoLayer.hpp"
 #include "Layers/RuntimeLayer.hpp"
+#include "Layers/TestRenderLayer.hpp"
 #include "Utils/TEFileSystem.hpp"
 #ifdef TE_EDITOR
 #include "Layers/EditorLayer.hpp"
@@ -11,6 +12,8 @@
 #include "Utils/PlatformUtils.hpp"
 #include "Application.hpp"
 #include "EntryPoint.h"
+#include "Crash/EditorCrashHandler.hpp"
+#include "IPC/EditorIPC.hpp"
 
 #ifdef _WIN32
 // Enable high-performance discrete GPU by default (must be in the main executable, not a DLL)
@@ -21,35 +24,41 @@ extern "C"
 }
 #endif
 
+#define TE_ENABLE_TEST_RENDER_LAYER 0
+
 class TimeEditor : public Application
 {
 public:
     TimeEditor(const TEString &startProject, const TEString &startScene = "", bool isStandalone = false)
     {
-        TE_CORE_INFO("TimeEditor Constructor started (Standalone: %s).", isStandalone ? "TRUE" : "FALSE");
+        TE_CORE_INFO("TimeEditor Constructor started (Standalone: {0}).", isStandalone ? "TRUE" : "FALSE");
 
         if (isStandalone)
         {
             PluginManager::LoadAllDiscoveredPlugins();
             if (!startProject.IsEmpty() && TEFileSystem::Exists(startProject))
             {
-                TE_CORE_INFO("Loading project for standalone execution: %s", startProject.c_str());
+                TE_CORE_INFO("Loading project for standalone execution: {0}", startProject.c_str());
                 Project::Load(startProject);
             }
 
-            TE_CORE_INFO("Launching Standalone RuntimeLayer (Scene: %s)",
+            TE_CORE_INFO("Launching Standalone RuntimeLayer (Scene: {0})",
                          startScene.IsEmpty() ? "Default" : startScene.c_str());
             PushLayer(CreateRef<RuntimeLayer>(startScene));
             return;
         }
 
+#if TE_ENABLE_TEST_RENDER_LAYER
+        TE_CORE_INFO("Launching TestRenderLayer for render testing verification...");
+        PushLayer(CreateRef<TestRenderLayer>());
+#else
         auto logoLayer = CreateRef<LogoLayer>();
         logoLayer->LogoFinishedDelegate.Add(
             [this, startProject, startScene]()
             {
                 if (!startProject.IsEmpty() && TEFileSystem::Exists(startProject))
                 {
-                    TE_CORE_INFO("Attempting to load project: %s", startProject.c_str());
+                    TE_CORE_INFO("Attempting to load project: {0}", startProject.c_str());
 #ifdef TE_EDITOR
                     if (Project::Load(startProject))
                     {
@@ -58,7 +67,7 @@ public:
                     }
                     else
                     {
-                        TE_CORE_ERROR("Failed to load project from args: %s", startProject.c_str());
+                        TE_CORE_ERROR("Failed to load project from args: {0}", startProject.c_str());
                         MarkLayerForAddition(CreateRef<ProjectHubLayer>());
                     }
 #else
@@ -69,7 +78,7 @@ public:
                     }
                     else
                     {
-                        TE_CORE_ERROR("Failed to load project from args: %s", startProject.c_str());
+                        TE_CORE_ERROR("Failed to load project from args: {0}", startProject.c_str());
                     }
 #endif
                 }
@@ -87,10 +96,17 @@ public:
             });
 
         PushLayer(logoLayer);
+#endif
+    }
+
+    virtual ~TimeEditor() override
+    {
+        EditorIPC::StopServerThread();
+        TE_CORE_INFO("TimeEditor Destructor completed.");
     }
 };
 
-Scope<Application> CreateApplication(int argc, char **argv)
+TEScope<Application> CreateApplication(int argc, char **argv)
 {
     if (HeadlessTestRunner::ShouldRunTests(argc, argv))
     {
@@ -103,7 +119,7 @@ Scope<Application> CreateApplication(int argc, char **argv)
     // Auto-register .teproj extension if not already pointing to this executable
     if (!PlatformUtils::IsFileAssociationRegistered(".teproj", executablePath))
     {
-        TE_CORE_INFO("Registering .teproj file association to: %s", executablePath.c_str());
+        TE_CORE_INFO("Registering .teproj file association to: {0}", executablePath.c_str());
         PlatformUtils::RegisterFileAssociation(".teproj", "TimeEngine.Project", executablePath,
                                                "TimeEngine Project File");
     }
@@ -112,13 +128,83 @@ Scope<Application> CreateApplication(int argc, char **argv)
     TEString startScene = "";
     bool isStandalone = false;
 
+    // Parse command-line arguments
+    for (int i = 1; i < argc; ++i)
+    {
+        TEString arg = argv[i];
+        if (arg == "--register")
+        {
+            TE_CORE_INFO("Registration complete. Exiting...");
+            return nullptr;
+        }
+        else if (arg == "--game" || arg == "-game" || arg == "--server" || arg == "-server" || arg == "--standalone")
+        {
+            isStandalone = true;
+        }
+        else if (arg == "--project" && (i + 1) < argc)
+        {
+            startProject = argv[++i];
+            if (startProject.StartsWith("\"") && startProject.EndsWith("\"") && startProject.Length() >= 2)
+                startProject = startProject.Substr(1, startProject.Length() - 2);
+        }
+        else if (arg == "--scene" && (i + 1) < argc)
+        {
+            startScene = argv[++i];
+            if (startScene.StartsWith("\"") && startScene.EndsWith("\"") && startScene.Length() >= 2)
+                startScene = startScene.Substr(1, startScene.Length() - 2);
+        }
+        else if (!arg.StartsWith("-"))
+        {
+            if (arg.EndsWith(".teproj"))
+            {
+                startProject = arg;
+            }
+            else if (arg.EndsWith(".tescene"))
+            {
+                // Find parent project directory
+                TEString currentDir = arg.GetParentPath();
+                TEString foundProj = "";
+                while (!currentDir.empty() && currentDir != currentDir.GetParentPath())
+                {
+                    auto projFiles = TEFileSystem::GetFiles(currentDir, ".teproj", false);
+                    if (!projFiles.IsEmpty())
+                    {
+                        foundProj = projFiles[0];
+                        break;
+                    }
+                    currentDir = currentDir.GetParentPath();
+                }
+                if (!foundProj.empty())
+                    startProject = foundProj;
+                startScene = arg;
+            }
+            else if (startProject.IsEmpty())
+            {
+                startProject = arg;
+            }
+        }
+    }
+
+    // Initialize OS Crash Dump Handler
+    EditorCrashHandler::Initialize();
+
+    // Check Single-Instance Named Pipe Guard (if another editor is open and this is not a game/server, forward arguments and exit)
+    if (!isStandalone)
+    {
+        if (EditorIPC::CheckSingleInstanceAndForward(argc, argv))
+        {
+            return nullptr;
+        }
+        EditorIPC::StartServerThread();
+    }
+
     // Check if running from a packaged standalone build directory (contains Config/DefaultEngine.ini or Content/)
     TEString appDir = executablePath.GetParentPath();
     TEString defaultEngineIni = appDir / "Config" / "DefaultEngine.ini";
     if (TEFileSystem::Exists(defaultEngineIni))
     {
         isStandalone = true;
-        TE_CORE_INFO("Packaged standalone environment detected via %s", defaultEngineIni.c_str());
+        TE_CORE_INFO("Packaged standalone environment detected via {0}", defaultEngineIni.c_str());
 
         // Parse startup settings from DefaultEngine.ini
         TEFileSystem::ForEachLine(defaultEngineIni,
@@ -153,58 +239,6 @@ Scope<Application> CreateApplication(int argc, char **argv)
                                   });
     }
 
-    for (int i = 1; i < argc; ++i)
-    {
-        TEString arg = argv[i];
-        if (arg == "--register")
-        {
-            TE_CORE_INFO("Registration complete. Exiting...");
-            return nullptr;
-        }
-        else if (arg == "--game" || arg == "-game" || arg == "--standalone")
-        {
-            isStandalone = true;
-        }
-        else if (arg == "--project" && (i + 1) < argc)
-        {
-            startProject = argv[++i];
-        }
-        else if (arg == "--scene" && (i + 1) < argc)
-        {
-            startScene = argv[++i];
-        }
-        else if (!arg.StartsWith("-"))
-        {
-            if (arg.EndsWith(".teproj"))
-            {
-                startProject = arg;
-            }
-            else if (arg.EndsWith(".tescene"))
-            {
-                // Find parent project directory
-                TEString currentDir = arg.GetParentPath();
-                TEString foundProj = "";
-                while (!currentDir.empty() && currentDir != currentDir.GetParentPath())
-                {
-                    auto projFiles = TEFileSystem::GetFiles(currentDir, ".teproj", false);
-                    if (!projFiles.IsEmpty())
-                    {
-                        foundProj = projFiles[0];
-                        break;
-                    }
-                    currentDir = currentDir.GetParentPath();
-                }
-                if (!foundProj.empty())
-                    startProject = foundProj;
-                startScene = arg;
-            }
-            else if (startProject.IsEmpty())
-            {
-                startProject = arg;
-            }
-        }
-    }
-
     if (!startProject.IsEmpty())
     {
         TEString projPath = startProject;
@@ -217,16 +251,10 @@ Scope<Application> CreateApplication(int argc, char **argv)
                                       {
                                           if (found)
                                               return false;
-                                          if (line.find("TargetAPI: ") == 0)
+                                          if (line.StartsWith("TargetAPI: "))
                                           {
-                                              try
-                                              {
-                                                  int api = std::stoi(line.substr(11));
-                                                  RendererContext::SetAPI((GraphicsAPI)api);
-                                              }
-                                              catch (...)
-                                              {
-                                              }
+                                              int api = line.Substr(11).ToInt();
+                                              RendererContext::SetAPI((GraphicsAPI)api);
                                               found = true;
                                               return false;
                                           }
