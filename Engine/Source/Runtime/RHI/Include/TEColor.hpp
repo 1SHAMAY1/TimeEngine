@@ -28,6 +28,7 @@ public:
     // ===== Utilities =====
     static TEColor ToLinear(const TEColor &srgb);
     static TEColor FromHex(const TEString &hex); // "#RRGGBB" or "#RRGGBBAA"
+    struct TEVector4 ToVector4() const;
 
     // ===== Accessor =====
     const TEColor &GetValue() const { return *this; }

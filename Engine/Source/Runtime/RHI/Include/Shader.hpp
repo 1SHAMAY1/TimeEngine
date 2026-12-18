@@ -6,6 +6,7 @@
 class TE_API Shader : public Asset
 {
 public:
+    static TERef<Shader> Create(const TEString &filepath);
     static TERef<Shader> Create(const TEString &vertexSrc, const TEString &fragmentSrc);
 
     virtual ~Shader() = default;
@@ -32,7 +33,7 @@ public:
         static TEString desc = "Shader Asset";
         return desc;
     }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/ShaderIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/Core/ShaderIcon.png"; }
 
     virtual TERef<class Texture> GetIcon() const override { return nullptr; }
     virtual TERef<class Texture> GetThumbnail() const override { return nullptr; }

@@ -1,14 +1,14 @@
 #include "PreRequisites.h"
 #include "Renderer/Vulkan/VulkanVertexBuffer.hpp"
 #include "Renderer/Vulkan/VulkanContext.hpp"
-#include <iostream>
+#include "Log.h"
 
 VulkanVertexBuffer::VulkanVertexBuffer(float *vertices, uint32_t size)
 {
     VkDevice device = VulkanContext::GetDevice();
     if (device == VK_NULL_HANDLE)
     {
-        std::cout << "[Vulkan] Error: Device is null, skipping Vertex Buffer creation\n";
+        TE_CORE_ERROR("[Vulkan] Error: Device is null, skipping Vertex Buffer creation");
         return;
     }
 
@@ -20,7 +20,7 @@ VulkanVertexBuffer::VulkanVertexBuffer(float *vertices, uint32_t size)
 
     if (vkCreateBuffer(device, &bufferInfo, nullptr, &m_Buffer) != VK_SUCCESS)
     {
-        std::cout << "[Vulkan] Error: Failed to create VkBuffer\n";
+        TE_CORE_ERROR("[Vulkan] Error: Failed to create VkBuffer");
     }
 }
 
@@ -45,14 +45,19 @@ void VulkanVertexBuffer::Bind() const
 
 void VulkanVertexBuffer::Unbind() const {}
 
-void VulkanVertexBuffer::SetData(float *vertices, uint32_t size) const
+void VulkanVertexBuffer::SetData(const void *data, uint32_t size)
 {
     VkDevice device = VulkanContext::GetDevice();
-    if (device != VK_NULL_HANDLE && m_Memory != VK_NULL_HANDLE)
+    if (device != VK_NULL_HANDLE && m_Memory != VK_NULL_HANDLE && data)
     {
-        void *data;
-        vkMapMemory(device, m_Memory, 0, size, 0, &data);
-        memcpy(data, vertices, (size_t)size);
+        void *mapped = nullptr;
+        vkMapMemory(device, m_Memory, 0, size, 0, &mapped);
+        TEMemory::Copy(mapped, data, size);
         vkUnmapMemory(device, m_Memory);
     }
+}
+
+void VulkanVertexBuffer::SetData(float *vertices, uint32_t size) const
+{
+    const_cast<VulkanVertexBuffer *>(this)->SetData((const void *)vertices, size);
 }

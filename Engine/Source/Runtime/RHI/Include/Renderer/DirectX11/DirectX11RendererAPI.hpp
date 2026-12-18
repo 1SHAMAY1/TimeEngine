@@ -10,6 +10,8 @@ struct ID3D11RenderTargetView;
 struct ID3D11DepthStencilView;
 struct ID3D11Texture2D;
 struct ID3D11BlendState;
+struct ID3D11DepthStencilState;
+struct ID3D11RasterizerState;
 
 // Central D3D11 device context shared by all DX11 resource classes.
 // Populated by DirectX11RendererAPI::InitWithWindow().
@@ -70,4 +72,8 @@ private:
     uint32_t m_ViewportW = 0;
     uint32_t m_ViewportH = 0;
     TEString m_GPUDescription;
+
+    ID3D11DepthStencilState *m_DepthStateEnabled = nullptr;
+    ID3D11DepthStencilState *m_DepthStateDisabled = nullptr;
+    ID3D11RasterizerState *m_RasterizerState = nullptr;
 };

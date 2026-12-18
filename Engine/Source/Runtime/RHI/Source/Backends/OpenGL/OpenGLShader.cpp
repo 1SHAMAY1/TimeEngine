@@ -1,8 +1,8 @@
 #include "PreRequisites.h"
 #include "Renderer/OpenGL/OpenGLShader.hpp"
+#include "Utils/TEFileSystem.hpp"
 #include "Log.h"
 #include <glad/glad.h>
-#include <iostream>
 
 static uint32_t CompileShader(uint32_t type, const TEString &source)
 {
@@ -27,6 +27,88 @@ static uint32_t CompileShader(uint32_t type, const TEString &source)
     }
 
     return shader;
+}
+
+static GLenum ShaderTypeFromString(const TEString &type)
+{
+    TEString lowerType = type.ToLower();
+    if (lowerType == "vertex")
+        return GL_VERTEX_SHADER;
+    if (lowerType == "fragment" || lowerType == "pixel")
+        return GL_FRAGMENT_SHADER;
+    if (lowerType == "compute")
+        return GL_COMPUTE_SHADER;
+    return 0;
+}
+
+OpenGLShader::OpenGLShader(const TEString &filepath)
+    : m_RendererID(0)
+{
+    if (!glad_glCreateProgram)
+        return;
+
+    TEString source = TEFileSystem::ReadAllText(filepath);
+    if (source.IsEmpty())
+    {
+        TE_CORE_ERROR("Failed to load shader file: {0}", filepath.c_str());
+        return;
+    }
+
+    TEMap<GLenum, TEString> shaderSources;
+    const char *typeToken = "#type";
+    size_t typeTokenLength = strlen(typeToken);
+    size_t pos = source.Find(typeToken, 0);
+
+    while (pos != TEString::npos)
+    {
+        size_t eol = source.Find("\n", pos);
+        if (eol == TEString::npos)
+            eol = source.Length();
+
+        size_t begin = pos + typeTokenLength + 1;
+        TEString type = source.Mid(begin, eol - begin).Trim();
+        GLenum shaderType = ShaderTypeFromString(type);
+
+        size_t nextLinePos = (eol < source.Length()) ? eol + 1 : eol;
+        pos = source.Find(typeToken, nextLinePos);
+
+        TEString shaderCode = (pos == TEString::npos) ? source.Mid(nextLinePos) : source.Mid(nextLinePos, pos - nextLinePos);
+        shaderSources[shaderType] = shaderCode;
+    }
+
+    if (shaderSources.GetSize() == 0)
+    {
+        TE_CORE_ERROR("No shader stages found in file: {0}", filepath.c_str());
+        return;
+    }
+
+    m_RendererID = glCreateProgram();
+    TEArray<uint32_t> shaderIDs;
+
+    for (const auto &[stageType, stageSource] : shaderSources)
+    {
+        uint32_t shader = CompileShader(stageType, stageSource);
+        glAttachShader(m_RendererID, shader);
+        shaderIDs.Add(shader);
+    }
+
+    glLinkProgram(m_RendererID);
+
+    int success;
+    glGetProgramiv(m_RendererID, GL_LINK_STATUS, &success);
+    if (!success)
+    {
+        TEString infoLog;
+        infoLog.Reserve(512);
+        glGetProgramInfoLog(m_RendererID, 512, nullptr, infoLog.Data());
+        TE_CORE_ERROR("Shader linking failed ({0}): {1}", filepath.c_str(), infoLog.c_str());
+    }
+
+    for (uint32_t id : shaderIDs)
+    {
+        glDetachShader(m_RendererID, id);
+        glDeleteShader(id);
+    }
 }
 
 OpenGLShader::OpenGLShader(const TEString &vertexSrc, const TEString &fragmentSrc)
@@ -59,7 +141,7 @@ OpenGLShader::OpenGLShader(const TEString &vertexSrc, const TEString &fragmentSr
     glDeleteShader(fragmentShader);
 }
 
-OpenGLShader::OpenGLShader(const TEString &computeSrc)
+OpenGLShader::OpenGLShader(ComputeTag, const TEString &computeSrc)
 {
     if (!glad_glCreateProgram)
     {
@@ -110,7 +192,10 @@ void OpenGLShader::Unbind() const
     }
 }
 
-int OpenGLShader::GetUniformLocation(const TEString &name) { return glGetUniformLocation(m_RendererID, name.c_str()); }
+int OpenGLShader::GetUniformLocation(const TEString &name)
+{
+    return glGetUniformLocation(m_RendererID, name.c_str());
+}
 
 void OpenGLShader::SetUniformMat4(const TEString &name, const TEMatrix4 &value)
 {
@@ -132,6 +217,12 @@ void OpenGLShader::SetUniform2f(const TEString &name, const TEVector2 &value)
     glUniform2f(GetUniformLocation(name), value.x, value.y);
 }
 
-void OpenGLShader::SetUniform1f(const TEString &name, float value) { glUniform1f(GetUniformLocation(name), value); }
+void OpenGLShader::SetUniform1f(const TEString &name, float value)
+{
+    glUniform1f(GetUniformLocation(name), value);
+}
 
-void OpenGLShader::SetUniform1i(const TEString &name, int value) { glUniform1i(GetUniformLocation(name), value); }
+void OpenGLShader::SetUniform1i(const TEString &name, int value)
+{
+    glUniform1i(GetUniformLocation(name), value);
+}

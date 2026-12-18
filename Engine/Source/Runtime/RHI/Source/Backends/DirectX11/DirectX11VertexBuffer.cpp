@@ -7,17 +7,16 @@
 #endif
 #include "Renderer/DirectX11/DirectX11RendererAPI.hpp"
 #include "Renderer/DirectX11/DirectX11VertexBuffer.hpp"
+#include "Log.h"
 #include <Windows.h>
-#include <cstring>
 #include <d3d11.h>
-#include <iostream>
 
 DirectX11VertexBuffer::DirectX11VertexBuffer(float *vertices, uint32_t size) : m_Size(size)
 {
     DX11Context &ctx = DX11Context::Get();
     if (!ctx.Device)
     {
-        std::cerr << "[DirectX11] VertexBuffer: Device is null. Did you call InitWithWindow first?\n";
+        TE_CORE_ERROR("[DirectX11] VertexBuffer: Device is null. Did you call InitWithWindow first?");
         return;
     }
 
@@ -32,7 +31,7 @@ DirectX11VertexBuffer::DirectX11VertexBuffer(float *vertices, uint32_t size) : m
 
     HRESULT hr = ctx.Device->CreateBuffer(&bufDesc, vertices ? &initData : nullptr, &m_Buffer);
     if (FAILED(hr))
-        std::cerr << "[DirectX11] Failed to create vertex buffer: 0x" << std::hex << hr << "\n";
+        TE_CORE_ERROR("[DirectX11] Failed to create vertex buffer: {0}", (uint32_t)hr);
 }
 
 DirectX11VertexBuffer::~DirectX11VertexBuffer()
@@ -63,21 +62,26 @@ void DirectX11VertexBuffer::Unbind() const
     ctx.DeviceContext->IASetVertexBuffers(0, 1, &nullBuf, &stride, &offset);
 }
 
-void DirectX11VertexBuffer::SetData(float *vertices, uint32_t size) const
+void DirectX11VertexBuffer::SetData(const void *data, uint32_t size)
 {
     DX11Context &ctx = DX11Context::Get();
-    if (!ctx.DeviceContext || !m_Buffer || !vertices)
+    if (!ctx.DeviceContext || !m_Buffer || !data)
         return;
 
     D3D11_MAPPED_SUBRESOURCE mapped;
     HRESULT hr = ctx.DeviceContext->Map(m_Buffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
     if (SUCCEEDED(hr))
     {
-        std::memcpy(mapped.pData, vertices, size);
+        TEMemory::Copy(mapped.pData, data, size);
         ctx.DeviceContext->Unmap(m_Buffer, 0);
     }
     else
     {
-        std::cerr << "[DirectX11] Failed to map vertex buffer: 0x" << std::hex << hr << "\n";
+        TE_CORE_ERROR("[DirectX11] Failed to map vertex buffer: {0}", (uint32_t)hr);
     }
+}
+
+void DirectX11VertexBuffer::SetData(float *vertices, uint32_t size) const
+{
+    const_cast<DirectX11VertexBuffer *>(this)->SetData((const void *)vertices, size);
 }

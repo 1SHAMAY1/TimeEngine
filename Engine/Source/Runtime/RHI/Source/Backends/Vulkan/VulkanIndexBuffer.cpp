@@ -1,14 +1,14 @@
 #include "PreRequisites.h"
 #include "Renderer/Vulkan/VulkanIndexBuffer.hpp"
 #include "Renderer/Vulkan/VulkanContext.hpp"
-#include <iostream>
+#include "Log.h"
 
 VulkanIndexBuffer::VulkanIndexBuffer(uint32_t *indices, uint32_t Count) : m_Count(Count)
 {
     VkDevice device = VulkanContext::GetDevice();
     if (device == VK_NULL_HANDLE)
     {
-        std::cout << "[Vulkan] Error: Device is null, skipping Index Buffer creation\n";
+        TE_CORE_ERROR("[Vulkan] Error: Device is null, skipping Index Buffer creation");
         return;
     }
 
@@ -20,7 +20,7 @@ VulkanIndexBuffer::VulkanIndexBuffer(uint32_t *indices, uint32_t Count) : m_Coun
 
     if (vkCreateBuffer(device, &bufferInfo, nullptr, &m_Buffer) != VK_SUCCESS)
     {
-        std::cout << "[Vulkan] Error: Failed to create Index VkBuffer\n";
+        TE_CORE_ERROR("[Vulkan] Error: Failed to create Index VkBuffer");
     }
 }
 

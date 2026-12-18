@@ -3,8 +3,8 @@
 #include "GraphicsAPI.hpp"
 #include "Renderer/OpenGL/OpenGLShader.hpp"
 #include "RendererContext.hpp"
+#include "Log.h"
 #include <glad/glad.h>
-#include <iostream>
 
 // ===== OpenGL-Specific Shader Creation =====
 TERef<OpenGLShader> OpenGLShaderLibrary::CreateOpenGLBasicShader()
@@ -53,6 +53,11 @@ TERef<OpenGLShader> OpenGLShaderLibrary::CreateOpenGLUIShader()
 TERef<OpenGLShader> OpenGLShaderLibrary::CreateOpenGLLight2DShader()
 {
     return CreateRef<OpenGLShader>(ShaderLibrary::GetLight2DVertexShader(), ShaderLibrary::GetLight2DFragmentShader());
+}
+
+TERef<OpenGLShader> OpenGLShaderLibrary::CreateOpenGLBatch2DShader()
+{
+    return CreateRef<OpenGLShader>(ShaderLibrary::GetBatch2DVertexShader(), ShaderLibrary::GetBatch2DFragmentShader());
 }
 
 TERef<OpenGLShader> OpenGLShaderLibrary::CreateOpenGLComputeShader(const TEString &computeSource)
@@ -444,6 +449,5 @@ void GLAPIENTRY OpenGLShaderLibrary::DebugCallback(GLenum source, GLenum type, u
         break;
     }
 
-    std::cout << "OpenGL Debug [" << sourceStr << "][" << typeStr << "][" << severityStr << "] " << id << ": "
-              << message << std::endl;
+    TE_CORE_TRACE("OpenGL Debug [{0}][{1}][{2}] {3}: {4}", sourceStr.c_str(), typeStr.c_str(), severityStr.c_str(), id, message);
 }

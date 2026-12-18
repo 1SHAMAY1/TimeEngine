@@ -2,39 +2,63 @@
 #include "MaterialSerializer.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
-#include <sstream>
 
-#include "Utils/TEFileSystem.hpp"
 MaterialSerializer::MaterialSerializer(const TERef<Material> &material) : m_Material(material) {}
 
 bool MaterialSerializer::Serialize(const TEString &filepath)
 {
-    std::ofstream hout(filepath.c_str());
-    if (!hout.is_open())
+    TEString content;
+    
+    // 1. Script Section
+    content += "---BeginTScript---\n";
+    content += "material \"" + m_Material->GetName() + "\" {\n";
+    auto matColor = m_Material->GetColor().GetValue();
+    content += "    color = [" + TEString::FromFloat(matColor.r) + ", " + TEString::FromFloat(matColor.g) + ", " +
+               TEString::FromFloat(matColor.b) + ", " + TEString::FromFloat(matColor.a) + "]\n";
+    
+    for (const auto &node : m_Material->GetPassStack())
     {
-        TE_CORE_ERROR("MaterialSerializer: Failed to open file for writing at {0}", filepath.c_str());
-        return false;
+        content += "    pass \"" + node.Name + "\" {\n";
+        content += "        type = " + TEString::FromInt64((int64_t)node.Type) + "\n";
+        content += "        enabled = " + TEString(node.Enabled ? "true" : "false") + "\n";
+        if (!node.TexturePath.IsEmpty())
+            content += "        texture = \"" + node.TexturePath + "\"\n";
+        content += "        color = [" + TEString::FromFloat(node.Color.x) + ", " + TEString::FromFloat(node.Color.y) + ", " +
+                   TEString::FromFloat(node.Color.z) + ", " + TEString::FromFloat(node.Color.w) + "]\n";
+        content += "        roughness = " + TEString::FromFloat(node.FloatVal1) + "\n";
+        content += "        metallic = " + TEString::FromFloat(node.FloatVal2) + "\n";
+        content += "        blend = " + TEString::FromInt64((int64_t)node.BlendMode) + "\n";
+        content += "    }\n";
     }
+    content += "}\n";
+    content += "---EndTScript---\n\n";
 
-    hout << "Material: " << m_Material->GetName() << "\n";
+    // 2. Metadata Section (with Node Locations)
+    content += "---BeginMetadata---\n";
+    content += "Material: " + m_Material->GetName() + "\n";
 
     auto color = m_Material->GetColor().GetValue();
-    hout << "Color: " << color.r << " " << color.g << " " << color.b << " " << color.a << "\n";
+    content += "Color: " + TEString::FromFloat(color.r) + " " + TEString::FromFloat(color.g) + " " +
+               TEString::FromFloat(color.b) + " " + TEString::FromFloat(color.a) + "\n";
 
     const auto &stack = m_Material->GetPassStack();
-    hout << "PassStackCount: " << stack.Num() << "\n";
+    content += "PassStackCount: " + TEString::FromInt64((int64_t)stack.Num()) + "\n";
     for (const auto &node : stack)
     {
-        hout << "Node: " << node.Name << "|" << (int)node.Type << "|" << (node.Enabled ? 1 : 0) << "|"
-             << node.TexturePath << "|" << node.Color.x << " " << node.Color.y << " " << node.Color.z << " "
-             << node.Color.w << "|" << node.FloatVal1 << "|" << node.FloatVal2 << "|" << node.FloatVal3 << "|"
-             << node.FloatVal4 << "|" << node.BlendMode << "|" << node.TargetQueueIndex << "|" << node.QueueName
-             << "\n";
+        content += "Node: " + node.Name + "|" + TEString::FromInt64((int64_t)node.Type) + "|" +
+                   (node.Enabled ? "1" : "0") + "|" + node.TexturePath + "|" +
+                   TEString::FromFloat(node.Color.x) + " " + TEString::FromFloat(node.Color.y) + " " +
+                   TEString::FromFloat(node.Color.z) + " " + TEString::FromFloat(node.Color.w) + "|" +
+                   TEString::FromFloat(node.FloatVal1) + "|" + TEString::FromFloat(node.FloatVal2) + "|" +
+                   TEString::FromFloat(node.FloatVal3) + "|" + TEString::FromFloat(node.FloatVal4) + "|" +
+                   TEString::FromInt64((int64_t)node.BlendMode) + "|" +
+                   TEString::FromInt64((int64_t)node.TargetQueueIndex) + "|" + node.QueueName + "|" +
+                   TEString::FromFloat(node.Position.x) + " " + TEString::FromFloat(node.Position.y) + "|" +
+                   TEString::FromFloat(node.Size.x) + " " + TEString::FromFloat(node.Size.y) + "\n";
     }
+    content += "---EndMetadata---\n";
 
-    hout.close();
-    return true;
+    return TEFileSystem::WriteAllText(filepath, content);
 }
 
 bool MaterialSerializer::Deserialize(const TEString &filepath)
@@ -45,35 +69,38 @@ bool MaterialSerializer::Deserialize(const TEString &filepath)
     if (!TEFileSystem::Exists(filepath))
         return false;
 
+    float currentAutoX = 60.0f;
+    float currentAutoY = 100.0f;
+
     TEFileSystem::ForEachLine(filepath,
                               [&](const TEString &line) -> bool
                               {
-                                  if (line.find("Material: ") == 0)
+                                  if (line.StartsWith("Material: "))
                                   {
-                                      m_Material->SetName(line.substr(10));
+                                      m_Material->SetName(line.Substr(10));
                                   }
-                                  else if (line.find("Color: ") == 0)
+                                  else if (line.StartsWith("Color: "))
                                   {
-                                      TEArray<TEString> colorParts = line.substr(7).Split(' ');
+                                      TEArray<TEString> colorParts = line.Substr(7).Split(' ');
                                       float r = colorParts.Num() > 0 ? colorParts[0].ToFloat() : 0.0f;
                                       float g = colorParts.Num() > 1 ? colorParts[1].ToFloat() : 0.0f;
                                       float b = colorParts.Num() > 2 ? colorParts[2].ToFloat() : 0.0f;
                                       float a = colorParts.Num() > 3 ? colorParts[3].ToFloat() : 1.0f;
                                       m_Material->SetColor(TEColor(r, g, b, a));
                                   }
-                                  else if (line.find("Node: ") == 0)
+                                  else if (line.StartsWith("Node: "))
                                   {
-                                      TEString content = line.substr(6);
+                                      TEString content = line.Substr(6);
                                       TEArray<TEString> parts = content.Split('|');
 
                                       if (parts.Num() >= 10)
                                       {
                                           MaterialPassNode node;
                                           node.Name = parts[0];
-                                          node.Type = (MaterialPassNodeType)std::stoi(parts[1]);
-                                          node.Enabled = (std::stoi(parts[2]) != 0);
+                                          node.Type = (MaterialPassNodeType)parts[1].ToInt64();
+                                          node.Enabled = (parts[2].ToInt64() != 0);
                                           node.TexturePath = parts[3];
-                                          if (!node.TexturePath.empty() && TEFileSystem::Exists(node.TexturePath))
+                                          if (!node.TexturePath.IsEmpty() && TEFileSystem::Exists(node.TexturePath))
                                           {
                                               node.TextureRef = CreateRef<Texture>(node.TexturePath);
                                           }
@@ -84,16 +111,45 @@ bool MaterialSerializer::Deserialize(const TEString &filepath)
                                           node.Color.z = colorParts.Num() > 2 ? colorParts[2].ToFloat() : 0.0f;
                                           node.Color.w = colorParts.Num() > 3 ? colorParts[3].ToFloat() : 1.0f;
 
-                                          node.FloatVal1 = std::stof(parts[5]);
-                                          node.FloatVal2 = std::stof(parts[6]);
-                                          node.FloatVal3 = std::stof(parts[7]);
-                                          node.FloatVal4 = std::stof(parts[8]);
-                                          node.BlendMode = std::stoi(parts[9]);
+                                          node.FloatVal1 = parts[5].ToFloat();
+                                          node.FloatVal2 = parts[6].ToFloat();
+                                          node.FloatVal3 = parts[7].ToFloat();
+                                          node.FloatVal4 = parts[8].ToFloat();
+                                          node.BlendMode = (int)parts[9].ToInt64();
 
                                           if (parts.Num() >= 12)
                                           {
-                                              node.TargetQueueIndex = std::stoi(parts[10]);
+                                              node.TargetQueueIndex = (int)parts[10].ToInt64();
                                               node.QueueName = parts[11];
+                                          }
+
+                                          // Read Position (PosX PosY)
+                                          if (parts.Num() >= 13)
+                                          {
+                                              TEArray<TEString> posParts = parts[12].Split(' ');
+                                              if (posParts.Num() >= 2)
+                                              {
+                                                  node.Position.x = posParts[0].ToFloat();
+                                                  node.Position.y = posParts[1].ToFloat();
+                                              }
+                                          }
+
+                                          // Read Size (SizeX SizeY)
+                                          if (parts.Num() >= 14)
+                                          {
+                                              TEArray<TEString> sizeParts = parts[13].Split(' ');
+                                              if (sizeParts.Num() >= 2)
+                                              {
+                                                  node.Size.x = sizeParts[0].ToFloat();
+                                                  node.Size.y = sizeParts[1].ToFloat();
+                                              }
+                                          }
+
+                                          // Auto-layout fallback if position was never set
+                                          if (node.Position.x == 0.0f && node.Position.y == 0.0f)
+                                          {
+                                              node.Position = TEVector2(currentAutoX, currentAutoY);
+                                              currentAutoX += 240.0f;
                                           }
 
                                           stack.Add(node);

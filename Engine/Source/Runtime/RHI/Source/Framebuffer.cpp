@@ -17,7 +17,7 @@
 #include "Renderer/Metal/MetalFramebuffer.hpp"
 #endif
 
-#if defined(TE_PLATFORM_WINDOWS)
+#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
 #include "Renderer/DirectX11/DirectX11Framebuffer.hpp"
 #endif
 
@@ -31,7 +31,7 @@ TERef<Framebuffer> Framebuffer::Create(const FramebufferSpecification &spec)
     case GraphicsAPI::OpenGL:
         return CreateRef<OpenGLFramebuffer>(spec);
 #endif
-#if defined(TE_PLATFORM_WINDOWS)
+#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
     case GraphicsAPI::DirectX11:
         return CreateRef<DirectX11Framebuffer>(spec);
 #endif

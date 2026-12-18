@@ -160,7 +160,9 @@ SamplerState g_Sampler : register(s0);
 
 cbuffer PerMaterial : register(b0)
 {
-    float4 u_Color;
+    float4x4 _vs_Transform;
+    float4x4 _vs_ViewProj;
+    float4   u_Color;
 };
 
 struct PS_INPUT
@@ -193,8 +195,6 @@ cbuffer PerDraw : register(b0)
 struct VS_INPUT
 {
     float3 Position : POSITION;
-    float4 Color    : COLOR;
-    float2 TexCoord : TEXCOORD;
 };
 
 struct PS_INPUT
@@ -207,7 +207,7 @@ PS_INPUT VSMain(VS_INPUT input)
 {
     PS_INPUT output;
     output.Position = mul(u_ViewProjection, mul(u_Transform, float4(input.Position, 1.0f)));
-    output.LocalPos = input.Position.xy;
+    output.LocalPos = input.Position.xy * 2.0f;
     return output;
 }
 )";
@@ -218,15 +218,17 @@ TEString DirectX11ShaderLibrary::GetHLSLLight2DPixelShader()
     return R"(
 cbuffer LightParams : register(b0)
 {
-    float4 u_Color;
-    float  u_Radius;
-    float  u_Intensity;
-    float  u_FalloffExponent;
-    int    u_LightType;
-    float3 u_Direction;
-    float  u_InnerSpotAngle;
-    float  u_OuterSpotAngle;
-    float  u_LineLength;
+    float4x4 _vs_Transform;
+    float4x4 _vs_ViewProj;
+    float4   u_Color;
+    float    u_Intensity;
+    int      u_LightType;
+    float2   u_Direction;
+    float    u_InnerAngle;
+    float    u_OuterAngle;
+    float    u_LineLength;
+    float    u_Radius;
+    float    u_FalloffExponent;
 };
 
 struct PS_INPUT
@@ -237,11 +239,48 @@ struct PS_INPUT
 
 float4 PSMain(PS_INPUT input) : SV_TARGET
 {
-    float dist = length(input.LocalPos);
-    if (dist > 1.0f)
-        discard;
+    float falloff = 0.0f;
 
-    float falloff = pow(saturate(1.0f - dist), max(u_FalloffExponent, 0.001f)) * u_Intensity;
+    if (u_LightType == 0 || u_LightType == 1) // Point & Spot
+    {
+        float dist = length(input.LocalPos);
+        if (dist > 1.0f)
+            discard;
+
+        float baseFalloff = pow(saturate(1.0f - dist), max(u_FalloffExponent, 0.001f));
+        float core = exp(-dist * 10.0f) * 2.0f;
+        falloff = (baseFalloff + core) * max(u_Intensity, 0.0f);
+
+        if (u_LightType == 1) // Spot
+        {
+            float radInner = radians(u_InnerAngle);
+            float radOuter = radians(u_OuterAngle);
+            float cosTheta = dot(normalize(input.LocalPos), normalize(u_Direction));
+            float cosInner = cos(radInner);
+            float cosOuter = cos(radOuter);
+
+            float spotEffect = smoothstep(cosOuter, cosInner, cosTheta);
+            falloff *= spotEffect;
+        }
+    }
+    else if (u_LightType == 2) // Line
+    {
+        float halfLen = u_LineLength * 0.5f;
+        float r = max(u_Radius, 0.001f);
+        float quadX = u_LineLength + r * 2.0f;
+        float quadY = r * 2.0f;
+        float2 p = input.LocalPos * float2(quadX * 0.5f, quadY * 0.5f);
+
+        float d = length(p - float2(clamp(p.x, -halfLen, halfLen), 0.0f));
+        float dist = d / r;
+        if (dist > 1.0f)
+            discard;
+
+        float baseFalloff = pow(saturate(1.0f - dist), max(u_FalloffExponent, 0.001f));
+        float core = exp(-dist * 12.0f) * 1.5f;
+        falloff = (baseFalloff + core) * max(u_Intensity, 0.0f);
+    }
+
     return float4(u_Color.rgb * falloff, falloff);
 }
 )";
@@ -252,12 +291,14 @@ TEString DirectX11ShaderLibrary::GetHLSLAmbientGradientPixelShader()
     return R"(
 cbuffer AmbientParams : register(b0)
 {
-    float4 u_SkyColor;
-    float4 u_HorizonColor;
-    float4 u_GroundColor;
-    float  u_Intensity;
-    float  u_HorizonHeight;
-    float  u_HorizonSpread;
+    float4x4 _vs_Transform;
+    float4x4 _vs_ViewProj;
+    float4   u_SkyColor;
+    float4   u_HorizonColor;
+    float4   u_GroundColor;
+    float    u_Intensity;
+    float    u_HorizonHeight;
+    float    u_HorizonSpread;
 };
 
 struct PS_INPUT

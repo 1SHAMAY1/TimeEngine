@@ -1,6 +1,5 @@
-﻿#pragma once
+#pragma once
 #include "Material.hpp"
-#include <memory>
 
 class TE_API MaterialInstance
 {

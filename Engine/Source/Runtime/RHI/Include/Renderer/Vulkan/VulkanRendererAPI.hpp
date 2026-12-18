@@ -12,6 +12,7 @@ public:
     virtual void Clear() override;
     virtual void DrawIndexed(uint32_t vao, uint32_t indexCount) override;
     virtual void SetBlendMode(int blendMode) override;
+    virtual void Present() override;
 
     virtual bool LoadLoader(void *(*loadProc)(const char *)) override;
     virtual TEString GetVersionString() override;
@@ -24,4 +25,16 @@ public:
     virtual void SetBlendFunc(BlendFactor src, BlendFactor dst) override;
     virtual void SetBlendFuncSeparate(BlendFactor srcRGB, BlendFactor dstRGB, BlendFactor srcAlpha,
                                       BlendFactor dstAlpha) override;
+
+private:
+    TEVector4 m_ClearColor = {0.04f, 0.05f, 0.08f, 1.0f};
+    int m_ViewportX = 0;
+    int m_ViewportY = 0;
+    int m_ViewportW = 1280;
+    int m_ViewportH = 720;
+    int m_BlendMode = 0;
+    BlendFactor m_SrcRGB = BlendFactor::SrcAlpha;
+    BlendFactor m_DstRGB = BlendFactor::OneMinusSrcAlpha;
+    BlendFactor m_SrcAlpha = BlendFactor::One;
+    BlendFactor m_DstAlpha = BlendFactor::Zero;
 };

@@ -20,14 +20,18 @@ public:
     virtual const TEString &GetHoverDescription() const override { return m_TexturePath; }
 
     virtual TEString GetDefaultExtension() const override { return ".tesprite"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/SpriteIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/2D/SpriteIcon.png"; }
 
     virtual TERef<Asset> Clone() const override { return CreateRef<Sprite>(); }
     virtual bool LoadFromFile(const TEString &path) override;
+    virtual bool SaveToFile(const TEString &path) override;
 
     virtual void OnContentBrowserCreate(const TEString &path) override;
 
     // Sprite Properties
+    AssetHandle GetTextureHandle() const { return m_TextureHandle; }
+    void SetTextureHandle(AssetHandle handle);
+
     const TEString &GetTexturePath() const { return m_TexturePath; }
     void SetTexturePath(const TEString &path);
 
@@ -70,6 +74,7 @@ public:
 
 private:
     AssetHandle m_Handle = 0;
+    AssetHandle m_TextureHandle = 0;
     TEString m_Name = "New Sprite";
     TEString m_TexturePath;
     TERef<Texture> m_Texture;

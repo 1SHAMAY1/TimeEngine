@@ -3,7 +3,7 @@
 #include "Camera.hpp"
 #include "MathUtils.hpp"
 
-class PerspectiveCamera : public Camera
+class TE_API PerspectiveCamera : public Camera
 {
 public:
     PerspectiveCamera(float fovDegrees, float aspectRatio, float nearClip, float farClip);

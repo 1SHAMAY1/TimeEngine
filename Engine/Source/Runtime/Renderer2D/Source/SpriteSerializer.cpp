@@ -94,17 +94,11 @@ bool SpriteSerializer::Deserialize(const TEString &filepath)
                 TEArray<TEString> parts = line.Mid(5).Split(' ');
                 if (parts.Num() >= 4)
                 {
-                    try
-                    {
-                        float u0 = std::stof(parts[0].c_str());
-                        float v0 = std::stof(parts[1].c_str());
-                        float u1 = std::stof(parts[2].c_str());
-                        float v1 = std::stof(parts[3].c_str());
-                        m_Sprite->SetUVs(u0, v0, u1, v1);
-                    }
-                    catch (...)
-                    {
-                    }
+                    float u0 = parts[0].ToFloat();
+                    float v0 = parts[1].ToFloat();
+                    float u1 = parts[2].ToFloat();
+                    float v1 = parts[3].ToFloat();
+                    m_Sprite->SetUVs(u0, v0, u1, v1);
                 }
             }
             else if (line.StartsWith("Pivot: "))
@@ -112,49 +106,31 @@ bool SpriteSerializer::Deserialize(const TEString &filepath)
                 TEArray<TEString> parts = line.Mid(7).Split(' ');
                 if (parts.Num() >= 2)
                 {
-                    try
-                    {
-                        float px = std::stof(parts[0].c_str());
-                        float py = std::stof(parts[1].c_str());
-                        m_Sprite->SetPivot(px, py);
-                    }
-                    catch (...)
-                    {
-                    }
+                    float px = parts[0].ToFloat();
+                    float py = parts[1].ToFloat();
+                    m_Sprite->SetPivot(px, py);
                 }
             }
             else if (line.StartsWith("PixelsPerUnit: "))
             {
-                try
-                {
-                    float ppu = std::stof(line.Mid(15).Trim().c_str());
-                    m_Sprite->SetPixelsPerUnit(ppu);
-                }
-                catch (...)
-                {
-                }
+                float ppu = line.Mid(15).Trim().ToFloat();
+                m_Sprite->SetPixelsPerUnit(ppu);
             }
             else if (line.StartsWith("ColliderPoints: "))
             {
                 TEArray<TEString> parts = line.Mid(16).Split(' ');
                 if (parts.Num() >= 1)
                 {
-                    try
+                    size_t count = static_cast<size_t>(parts[0].ToUInt64());
+                    TEArray<TEVector2> pts;
+                    size_t idx = 1;
+                    for (size_t i = 0; i < count && idx + 1 < parts.Num(); ++i)
                     {
-                        size_t count = std::stoul(parts[0].c_str());
-                        TEArray<TEVector2> pts;
-                        size_t idx = 1;
-                        for (size_t i = 0; i < count && idx + 1 < parts.Num(); ++i)
-                        {
-                            float x = std::stof(parts[idx++].c_str());
-                            float y = std::stof(parts[idx++].c_str());
-                            pts.Add({x, y});
-                        }
-                        m_Sprite->SetCustomColliderPoints(pts);
+                        float x = parts[idx++].ToFloat();
+                        float y = parts[idx++].ToFloat();
+                        pts.Add({x, y});
                     }
-                    catch (...)
-                    {
-                    }
+                    m_Sprite->SetCustomColliderPoints(pts);
                 }
             }
             return true;

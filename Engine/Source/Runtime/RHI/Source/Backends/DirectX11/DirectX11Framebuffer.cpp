@@ -187,7 +187,7 @@ void DirectX11Framebuffer::Resize(uint32_t width, uint32_t height)
     Invalidate();
 }
 
-uintptr_t DirectX11Framebuffer::GetColorAttachmentRendererID() const
+uintptr_t DirectX11Framebuffer::GetColorAttachmentRendererID(uint32_t index) const
 {
     return reinterpret_cast<uintptr_t>(m_ShaderResourceView);
 }

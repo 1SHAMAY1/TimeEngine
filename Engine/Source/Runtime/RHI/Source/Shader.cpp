@@ -18,6 +18,19 @@
 #include "Renderer/Metal/MetalShader.hpp"
 #endif
 
+TERef<Shader> Shader::Create(const TEString &filepath)
+{
+    switch (RendererContext::GetAPI())
+    {
+#ifdef TE_SUPPORT_OPENGL
+    case GraphicsAPI::OpenGL:
+        return CreateRef<OpenGLShader>(filepath);
+#endif
+    default:
+        return nullptr;
+    }
+}
+
 TERef<Shader> Shader::Create(const TEString &vertexSrc, const TEString &fragmentSrc)
 {
     switch (RendererContext::GetAPI())

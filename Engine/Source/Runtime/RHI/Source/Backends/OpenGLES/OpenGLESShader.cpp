@@ -2,7 +2,6 @@
 #include "Renderer/OpenGLES/OpenGLESShader.hpp"
 #include "Log.h"
 #include <glad/glad.h>
-#include <iostream>
 
 static uint32_t CompileGLESShader(uint32_t type, const TEString &source)
 {

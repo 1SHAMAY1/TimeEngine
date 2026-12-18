@@ -8,22 +8,25 @@
 
 void OpenGLRendererAPI::Init()
 {
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    if (glad_glEnable && glad_glBlendFunc)
+    {
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    }
 
-    if (m_Vendor.IsEmpty())
+    if (m_Vendor.IsEmpty() && glad_glGetString)
     {
         const char *vendor = (const char *)glGetString(GL_VENDOR);
         if (vendor)
             m_Vendor = vendor;
     }
-    if (m_Renderer.IsEmpty())
+    if (m_Renderer.IsEmpty() && glad_glGetString)
     {
         const char *renderer = (const char *)glGetString(GL_RENDERER);
         if (renderer)
             m_Renderer = renderer;
     }
-    if (m_Version.IsEmpty())
+    if (m_Version.IsEmpty() && glad_glGetString)
     {
         const char *version = (const char *)glGetString(GL_VERSION);
         if (version)
@@ -33,21 +36,36 @@ void OpenGLRendererAPI::Init()
 
 void OpenGLRendererAPI::SetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
 {
-    glViewport(x, y, width, height);
+    if (glad_glViewport)
+        glViewport(x, y, width, height);
 }
 
-void OpenGLRendererAPI::SetClearColor(const TEVector4 &color) { glClearColor(color.x, color.y, color.z, color.w); }
+void OpenGLRendererAPI::SetClearColor(const TEVector4 &color)
+{
+    if (glad_glClearColor)
+        glClearColor(color.x, color.y, color.z, color.w);
+}
 
-void OpenGLRendererAPI::Clear() { glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); }
+void OpenGLRendererAPI::Clear()
+{
+    if (glad_glClear)
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+}
 
 void OpenGLRendererAPI::DrawIndexed(uint32_t vao, uint32_t indexCount)
 {
-    glBindVertexArray(vao);
-    glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, nullptr);
+    if (glad_glBindVertexArray && glad_glDrawElements)
+    {
+        glBindVertexArray(vao);
+        glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, nullptr);
+    }
 }
 
 void OpenGLRendererAPI::SetBlendMode(int blendMode)
 {
+    if (!glad_glEnable || !glad_glBlendFunc || !glad_glDisable)
+        return;
+
     glEnable(GL_BLEND);
     if (blendMode == 1) // Additive
     {

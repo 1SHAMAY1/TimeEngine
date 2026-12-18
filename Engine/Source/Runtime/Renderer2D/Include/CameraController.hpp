@@ -1,8 +1,8 @@
-﻿#pragma once
+#pragma once
 
 #include "MathUtils.hpp"
 
-class CameraController
+class TE_API CameraController
 {
 public:
     CameraController();

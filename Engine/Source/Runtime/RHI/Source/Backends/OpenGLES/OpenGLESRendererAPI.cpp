@@ -2,7 +2,7 @@
 #include "Renderer/OpenGLES/OpenGLESRendererAPI.hpp"
 #include "RendererContext.hpp"
 #include <glad/glad.h>
-#include <iostream>
+#include "Log.h"
 
 // NOTE: RendererAPI::GetAPI() and RendererAPI::Create() are defined in
 // DirectX11RendererAPI.cpp so that all backends are visible in one place.
@@ -33,7 +33,7 @@ void OpenGLESRendererAPI::Init()
 {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    std::cout << "[OpenGL ES] Initialized OpenGLESRendererAPI\n";
+    TE_CORE_INFO("[OpenGL ES] Initialized OpenGLESRendererAPI");
 }
 
 void OpenGLESRendererAPI::SetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height)

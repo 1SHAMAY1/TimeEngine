@@ -1,6 +1,6 @@
 #include "PreRequisites.h"
 #include "Renderer/OpenGLES/OpenGLESShaderLibrary.hpp"
-#include <iostream>
+#include "Log.h"
 
 // ---------------------------------------------------------------------------
 // Shader Creation
@@ -465,14 +465,12 @@ void OpenGLESShaderLibrary::VertexAttribDivisor(unsigned int index, unsigned int
 void OpenGLESShaderLibrary::EnableDebugOutput()
 {
     // Requires GL_KHR_debug or ES 3.2
-    // glEnable(GL_DEBUG_OUTPUT);
-    // glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
-    std::cout << "[OpenGL ES] Debug output enable (requires KHR_debug extension)\n";
+    TE_CORE_INFO("[OpenGL ES] Debug output enable (requires KHR_debug extension)");
 }
 void OpenGLESShaderLibrary::SetDebugCallback()
 {
     // glDebugMessageCallback(DebugCallback, nullptr);
-    std::cout << "[OpenGL ES] Debug callback set (requires KHR_debug extension)\n";
+    TE_CORE_INFO("[OpenGL ES] Debug callback set (requires KHR_debug extension)");
 }
 void OpenGLESShaderLibrary::PushDebugGroup(const TEString &message)
 {
@@ -495,8 +493,12 @@ void GLAPIENTRY OpenGLESShaderLibrary::DebugCallback(GLenum source, GLenum type,
                                                      GLsizei /*length*/, const TEString &message,
                                                      const void * /*userParam*/)
 {
-    std::cerr << "[OpenGL ES Debug] source=0x" << std::hex << source << " type=0x" << type << " id=" << std::dec << id
-              << " severity=0x" << std::hex << severity << "\n  Message: " << message << "\n";
+    TE_CORE_ERROR("[OpenGL ES Debug] source=0x{0} type=0x{1} id={2} severity=0x{3}\n  Message: {4}",
+                  TEString::ToHex(static_cast<uint32_t>(source)),
+                  TEString::ToHex(static_cast<uint32_t>(type)),
+                  TEString::FromUInt64(id),
+                  TEString::ToHex(static_cast<uint32_t>(severity)),
+                  message);
 }
 
 // ---------------------------------------------------------------------------

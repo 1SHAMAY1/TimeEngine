@@ -1,6 +1,5 @@
 #include "PreRequisites.h"
 #include "Renderer/Vulkan/VulkanShaderLibrary.hpp"
-#include <iostream>
 
 TERef<VulkanShader> VulkanShaderLibrary::CreateVulkanBasicShader() { return nullptr; }
 TERef<VulkanShader> VulkanShaderLibrary::CreateVulkanTextureShader() { return nullptr; }

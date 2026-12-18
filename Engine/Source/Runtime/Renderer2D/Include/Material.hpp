@@ -44,6 +44,9 @@ struct MaterialPassNode
     float FloatVal3 = 1.0f; // e.g. Tiling X
     float FloatVal4 = 1.0f; // e.g. Tiling Y
     int BlendMode = 1;      // 0 = Opaque, 1 = AlphaBlend, 2 = Additive, 3 = Multiply
+
+    TEVector2 Position = {0.0f, 0.0f};
+    TEVector2 Size = {180.0f, 100.0f};
 };
 
 class TE_API Material : public Asset
@@ -93,7 +96,7 @@ public:
         return desc;
     }
     virtual TEString GetDefaultExtension() const override { return ".tematerial"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/MaterialIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Plugins/Shipping/MaterialSystemPlugin/Resources/Icons/MaterialIcon.png"; }
 
     virtual TERef<class Texture> GetIcon() const override { return nullptr; }
     virtual TERef<class Texture> GetThumbnail() const override { return nullptr; }

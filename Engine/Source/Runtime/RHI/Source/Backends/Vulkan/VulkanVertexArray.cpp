@@ -1,6 +1,5 @@
 #include "PreRequisites.h"
 #include "Renderer/Vulkan/VulkanVertexArray.hpp"
-#include <iostream>
 
 VulkanVertexArray::VulkanVertexArray() {}
 

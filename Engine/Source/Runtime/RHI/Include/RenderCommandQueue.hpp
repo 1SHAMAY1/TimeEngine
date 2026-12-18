@@ -1,7 +1,6 @@
-﻿#pragma once
+#pragma once
 #include "PreRequisites.h"
 #include "GameplayUtils.hpp"
-#include <functional>
 
 class RenderCommand
 {
