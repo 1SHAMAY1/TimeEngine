@@ -2,14 +2,13 @@
 
 group "ThirdParty"
     project "Velox"
-        location "Velox"
         kind "SharedLib"
         language "C++"
         cppdialect "C++20"
         staticruntime "off"
 
-        targetdir ("%{wks.location}/Artifacts/Bin/" .. outputdir .. "/%{prj.name}")
-        objdir ("%{wks.location}/Artifacts/Bin-Intermediate/" .. outputdir .. "/%{prj.name}")
+        targetdir (wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/%{prj.name}")
+        objdir (wksRoot .. "/Artifacts/Intermediate/" .. outputdir .. "/%{prj.name}")
 
         filter "system:windows"
             disablewarnings { "4267" }
@@ -49,16 +48,24 @@ group "ThirdParty"
                 "VELOX_EXPORTS"
             }
 
+        filter "system:linux"
+            defines { "VELOX_EXPORTS" }
+            links { "pthread" }
+
+        filter "system:macosx"
+            defines { "VELOX_EXPORTS" }
+        filter {}
+
         filter { "system:windows", "action:vs*" }
             postbuildcommands {
-                'xcopy /Y /D /Q "%{wks.location}\\Artifacts\\Bin\\' .. outputdir .. '\\Velox\\Velox.dll" "%{wks.location}\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul',
-                'xcopy /Y /D /Q "%{wks.location}\\Artifacts\\Bin\\' .. outputdir .. '\\Velox\\Velox.lib" "%{wks.location}\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul'
+                'xcopy /Y /Q "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\Velox\\Velox.dll" "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul',
+                'xcopy /Y /Q "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\Velox\\Velox.lib" "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul'
             }
 
         filter { "system:windows", "action:gmake*" }
             postbuildcommands {
-                '{COPY} "%{wks.location}/Artifacts/Bin/' .. outputdir .. '/Velox/Velox.dll" "%{wks.location}/Artifacts/Bin/' .. outputdir .. '/TimeEditor/"',
-                '{COPY} "%{wks.location}/Artifacts/Bin/' .. outputdir .. '/Velox/Velox.lib" "%{wks.location}/Artifacts/Bin/' .. outputdir .. '/TimeEditor/"'
+                '{COPY} "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/Velox/Velox.dll" "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/TimeEditor/"',
+                '{COPY} "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/Velox/Velox.lib" "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/TimeEditor/"'
             }
 
         filter "configurations:Debug"
@@ -72,14 +79,12 @@ group "ThirdParty"
         filter {}
 
     project "Logger"
-        location "Customizable_Logger"
         kind "Utility"
         language "C++"
         files { }
         includedirs { "%{IncludeDir.ThirdParty_Logger}" }
 
     project "ForgeUI"
-        location "ForgeUI"
         filter "system:macosx"
             kind "None"
         filter "system:not macosx"
@@ -89,8 +94,8 @@ group "ThirdParty"
         cppdialect "C++20"
         staticruntime "off"
 
-        targetdir ("%{wks.location}/Artifacts/Bin/" .. outputdir .. "/%{prj.name}")
-        objdir ("%{wks.location}/Artifacts/Bin-Intermediate/" .. outputdir .. "/%{prj.name}")
+        targetdir (wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/%{prj.name}")
+        objdir (wksRoot .. "/Artifacts/Intermediate/" .. outputdir .. "/%{prj.name}")
 
         files {
             "ForgeUI/include/**.h",

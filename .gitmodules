@@ -29,3 +29,6 @@
 [submodule "ThirdParty/ForgeUI"]
 	path = ThirdParty/ForgeUI
 	url = https://github.com/TimeEngineOrg/ForgeUI.git
+[submodule "ThirdParty/md4c"]
+	path = ThirdParty/md4c
+	url = https://github.com/mity/md4c.git
