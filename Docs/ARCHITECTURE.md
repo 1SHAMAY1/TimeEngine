@@ -24,7 +24,10 @@ This document provides a concise high-level architecture index and build configu
 
 ## 🛠️ Build System (`Premake5.lua`) & Build Commands
 
-TimeEngine uses **Premake5** ([`Premake5.lua`](Premake5.lua)) with a **Tiered Parallel Compilation Pipeline** outputting all binaries to `Artifacts/Bin/` and `Artifacts/Bin-Intermediate/`:
+TimeEngine uses **Premake5** ([`Premake5.lua`](Premake5.lua)) with a **Tiered Parallel Compilation Pipeline** where:
+- All generated solution and project files reside cleanly in `Artifacts/Intermediate/ProjectFiles/<toolset>/`
+- All compiled intermediate object files (`.obj`, `.o`, `.pch`) reside in `Artifacts/Intermediate/<config>/`
+- All compiled binaries (`.dll`, `.exe`, `.pdb`, `.so`, `.dylib`) reside in `Artifacts/Bin/<config>/`
 
 ```
 Tier 1: ThirdParty Libraries (GLM, GLFW, Velox, ForgeUI, Logger)
@@ -38,16 +41,36 @@ Tier 4: Concrete Backends & Subsystems in Parallel (OpenGL, Vulkan, DX11, GLES, 
 Tier 5: TimeEditor & Marketplace Plugins in Parallel
 ```
 
-### Building on Windows (MSVC)
+### 1. Generating & Opening Project Files
+
+| Platform & Toolset | Generation Script | Generated Workspace / Solution Path |
+|---|---|---|
+| **Windows (MSVC)** | `Scripts\Windows\MSVC\GenerateProjectFiles.bat` | `Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln` |
+| **Windows (Clang-cl)** | `Scripts\Windows\Clang\GenerateProjectFiles.bat` | `Artifacts\Intermediate\ProjectFiles\clangcl\TimeEngine.sln` |
+| **Windows (MinGW)** | `Scripts\Windows\MinGW\GenerateProjectFiles.bat` | `Artifacts\Intermediate\ProjectFiles\mingw\` |
+| **macOS (Xcode)** | `bash Scripts/Mac/Xcode/GenerateProjectFiles.sh` | `Artifacts/Intermediate/ProjectFiles/xcode/TimeEngine.xcworkspace` |
+| **macOS (Makefiles)** | `bash Scripts/Mac/Makefiles/GenerateProjectFiles.sh` | `Artifacts/Intermediate/ProjectFiles/gmake-mac/` |
+| **Linux (GCC)** | `bash Scripts/Linux/GCC/GenerateProjectFiles.sh` | `Artifacts/Intermediate/ProjectFiles/gmake-linux/` |
+| **Linux (Clang)** | `bash Scripts/Linux/Clang/GenerateProjectFiles.sh` | `Artifacts/Intermediate/ProjectFiles/gmake-clang/` |
+
+### 2. Opening in Visual Studio & Debugging
+1. Open `Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln`.
+2. In Solution Explorer, right-click **`TimeEditor`** and select **Set as Startup Project**.
+3. Select your build configuration (e.g., `Debug` or `CommercialRelease`) and target `x64`.
+4. Press **F5** to compile and run with the Visual Studio debugger attached.
+
+### 3. Command-Line Building
+
+#### Windows (MSVC)
 ```bat
 :: Generate Visual Studio 2022 project files
-Scripts\Windows\GenerateProjectFiles.bat
+Scripts\Windows\MSVC\GenerateProjectFiles.bat
 
 :: Compile x64 Debug build via multi-threaded MSBuild
 Scripts\Windows\MSVC\BuildDebug.bat
 ```
 
-### Building on Linux / Unix (GCC / Clang)
+#### Linux / Unix (GCC / Clang)
 ```bash
 # 1. Setup submodules & dependencies (installs required packages + mold linker)
 bash Scripts/Linux/SetupSubmodules.sh

@@ -47,10 +47,13 @@
 - Components live under `Engine/Source/Runtime/Scene/Include/` and register via macros (e.g. `T_REGISTER_COMPONENT`).
 
 ## Setup
-1. Run the workspace generation script in `Scripts/` (e.g. `Scripts/Windows/GenerateProjectFiles.bat` for Windows).
-2. Build with platform build scripts (e.g. `Scripts/Windows/MSVC/BuildDebug.bat`).
-3. Output binaries are generated cleanly in `Artifacts/Bin/` and `Artifacts/Bin-Intermediate/`.
-4. Launch TimeEditor to access the Project Hub.
+1. Run the workspace generation script in `Scripts/` (e.g. `Scripts/Windows/MSVC/GenerateProjectFiles.bat` for Windows MSVC).
+2. Open the generated IDE project:
+   - Visual Studio: `Artifacts/Intermediate/ProjectFiles/vs2022/TimeEngine.sln`
+   - Xcode: `Artifacts/Intermediate/ProjectFiles/xcode/TimeEngine.xcworkspace`
+3. Or build via platform build scripts (e.g. `Scripts/Windows/MSVC/BuildDebug.bat`).
+4. Output binaries are generated cleanly in `Artifacts/Bin/` and intermediate objects in `Artifacts/Intermediate/`.
+5. Launch TimeEditor to access the Project Hub.
 
 | Pattern | Rule |
 |---|---|
@@ -91,7 +94,9 @@ All third-party libraries have strict wrappers that isolate raw vendor classes, 
 ## Modular File Layout
 ```
 TimeEngine/
-├── Artifacts/              # Centralized build output (Bin/, Bin-Intermediate/)
+├── Artifacts/              # Centralized build outputs
+│   ├── Bin/                # Compiled binaries (.exe, .dll, .so, .dylib, .pdb)
+│   └── Intermediate/       # IDE ProjectFiles/ and compiled .obj/.o objects
 ├── Docs/                   # Documentation & in-IDE Solution Project
 ├── Engine/
 │   ├── Source/

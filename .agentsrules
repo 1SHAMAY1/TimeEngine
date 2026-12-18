@@ -2,28 +2,34 @@
 
 When assisting with the TimeEngine codebase, follow these rules:
 
-## 1. Coding Standards & Engine Types
+## 1. Coding Standards & 100% Standalone Engine Types
 - **Always** use `#pragma once` in headers.
 - **Naming Conventions**:
   - Classes/Structs: `PascalCase`
   - Variables/Members: `camelCase` (or `m_camelCase` for private members)
   - Macros: `SCREAMING_SNAKE_CASE` (prefixed with `TE_`)
 - **Logging**: Use `TE_CORE_INFO`, `TE_CORE_WARN`, `TE_CORE_ERROR` for engine code, and `TE_CLIENT_*` for sandbox/game code.
+- **Strict STL & `std::` Ban**:
+  - Never include STL headers (`<vector>`, `<string>`, `<map>`, `<set>`, `<memory>`, `<optional>`, `<span>`, `<utility>`, `<iostream>`, `<fstream>`, `<sstream>`, `<filesystem>`, `<cstring>`, `<cctype>`, `<algorithm>`) in engine code.
+  - Never use `std::` prefix (use engine replacements `TEMove`, `TEForward`, `TEPair`, `TEFixedArray`, `TEArray`, `TEMap`, `TESet`, `TEString`, `TEScope`, `TERef`).
 - **Memory Management (No Raw Owning Pointers)**:
   - Never use raw owning pointers (`new`/`delete` or unmanaged raw pointers).
-  - Use `TE::Scope<T>` / `CreateScope<T>(...)` for unique/exclusive ownership (`std::unique_ptr`).
-  - Use `TE::Ref<T>` / `CreateRef<T>(...)` for shared ownership (`std::shared_ptr`).
-  - Use `TE::WeakRef<T>` for non-owning observers to break reference cycles (`std::weak_ptr`).
-- **Engine Strings**:
-  - Always use `TEString` (from `Utils/TEString.hpp` via `Core/PreRequisites.h`) and `TEStringView` for string operations, function signatures, and component properties instead of raw `std::string` or `const char*`.
+  - Use `TEScope<T>` / `CreateScope<T>(...)` for unique/exclusive ownership (`std::unique_ptr`).
+  - Use `TERef<T>` / `CreateRef<T>(...)` for shared ownership (`std::shared_ptr`).
+  - Use `TEWeakRef<T>` for non-owning observers to break reference cycles (`std::weak_ptr`).
+- **Engine Strings & Text**:
+  - Always use `TEString` (from `Engine/Source/Runtime/Core/Include/EngineTypes/TEString.hpp` via `PreRequisites.h`) and `TEStringView` for all string operations, function signatures, and component properties instead of raw `std::string` or `const char*`.
+- **Exact-Width Numerics & Safe Casts**:
+  - Use engine numeric types (`int8`..`int64`, `uint8`..`uint64`, `float32`, `float64`, `TEInt8`..`TEInt64`, `TEUInt8`..`TEUInt64`, `TEFloat32`, `TEFloat64` from `EngineTypes/TENumeric.hpp`).
+  - Use `TECast<To>(from)` and `TECastCheck` instead of raw C-style casts `(int)x` or `(float)x`.
 - **File I/O & Filesystem**:
   - Always use `TEFileSystem` (`WriteAllText`, `ReadAllText`, `ForEachLine`, `Exists`, `CreateDirectories`) for file operations instead of raw `std::ofstream`, `std::ifstream`, `std::fstream`, or `std::filesystem`.
 - **Gameplay Containers & Utilities**:
-  - Prefer `TEArray<T>`, `TEOption<T>`, `TESpan<T>`, and `TEResult<T, E>` (from `GameFrameWork/GameplayUtils.hpp`).
+  - Exclusively use `TEArray<T>`, `TEMap<K, V>`, `TESet<T>`, `TEOption<T>`, `TESpan<T>`, and `TEResult<T, E>` (from `Engine/Source/Runtime/Core/Include/EngineTypes/`).
 - **Math & Vectors**:
-  - Always use engine math types (`TEVector2`, `TEVector`, `TEVector4`, `TEMatrix4`, `TEQuat` from `Utils/MathUtils.hpp`) instead of raw GLM types or raw vendor vectors.
+  - Always use engine math types (`TEVector2`, `TEVector`, `TEVector4`, `TEMatrix4`, `TEQuat` from `Engine/Source/Runtime/Math/Include/MathUtils.hpp`) instead of raw GLM types or raw vendor vectors.
 - **Resources**: Use existing classes like `Texture2D`, `Shader`, and `VertexArray` instead of raw OpenGL/DirectX/Vulkan calls where possible.
-- **GUI Rendering**: Never use raw `ImGui` or include `imgui.h`/`imgui_internal.h` outside of the wrapper layer. All engine layers and systems MUST use the clean non-vendor GUI wrapper namespace (`TE::TimeGUI`) and wrapper classes (`TimeGUIViewport`, `TimeGUIDrawList`, `TimeGUIFont`, etc.). Do not expose or return vendor types (like `ImVec4`, `ImDrawList*`, `ImFont*`) in function signatures or variables outside the wrapper implementation. Conversely, `TimeGUI` must NEVER be called or included within `Engine/src/UI/` backends (`ImGui`, `ForgeUI`, or backend render glue); dependencies flow strictly one-way (`TimeGUI` -> `UIEngine`/`UIAPI` -> Backends).
+- **GUI Rendering**: Never use raw `ImGui` or include `imgui.h`/`imgui_internal.h` outside of the wrapper layer. All engine layers and systems MUST use the clean non-vendor GUI wrapper namespace (`TimeGUI`) and wrapper classes (`TimeGUIViewport`, `TimeGUIDrawList`, `TimeGUIFont`, etc.). Conversely, `TimeGUI` must NEVER be called or included within `Engine/Source/Runtime/UI/` backends; dependencies flow strictly one-way (`TimeGUI` -> `UIEngine`/`UIAPI` -> Backends).
 
 ## 2. Architecture Guidelines
 - Follow the **ECS** (Entity-Component System) pattern for scene objects.
@@ -38,4 +44,3 @@ When assisting with the TimeEngine codebase, follow these rules:
 ## 4. Vision: Time Manipulation
 - When implementing new logic, consider if it is **deterministic**.
 - Avoid storing non-serializable state in components if they need to support time-reversal in the future.
-

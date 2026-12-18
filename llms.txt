@@ -59,9 +59,13 @@
 - Components live under `Engine/Include/Core/Scene/` and register via macros (e.g. `T_REGISTER_COMPONENT`).
 
 ## Setup
-1. Run the workspace generation script in `Scripts/` (e.g. `Scripts/Windows/GenerateProjectFiles.bat` for Windows).
-2. Build with platform build scripts (e.g. `Scripts/Windows/MSVC/BuildDebug.bat`).
-3. Launch TimeEditor to access the Project Hub.
+1. Run the workspace generation script in `Scripts/` (e.g. `Scripts/Windows/MSVC/GenerateProjectFiles.bat` for Windows MSVC).
+2. Open the generated IDE project:
+   - Visual Studio: `Artifacts/Intermediate/ProjectFiles/vs2022/TimeEngine.sln`
+   - Xcode: `Artifacts/Intermediate/ProjectFiles/xcode/TimeEngine.xcworkspace`
+3. Or build via platform build scripts (e.g. `Scripts/Windows/MSVC/BuildDebug.bat`).
+4. Output binaries are generated cleanly in `Artifacts/Bin/` and intermediate objects in `Artifacts/Intermediate/`.
+5. Launch TimeEditor to access the Project Hub.
 
 ## NOT yet implemented (do not hallucinate these)
 - Time Manipulation runtime (rewind, snapshots, branching) — design phase only

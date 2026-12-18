@@ -80,36 +80,54 @@ Traditional game development forces creators to constantly context-switch betwee
      ```
 
 3. **Generate Workspace & Project Files**:
-   * **Windows (Visual Studio / MSVC)**:
+   * **Windows (Visual Studio 2022 / MSVC)**:
      ```cmd
      Scripts\Windows\MSVC\GenerateProjectFiles.bat
      ```
+     *Generated Solution Location:* `Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln`
    * **Windows (MinGW / GCC)**:
      ```cmd
      Scripts\Windows\MinGW\GenerateProjectFiles.bat
      ```
+     *Generated Makefiles Location:* `Artifacts\Intermediate\ProjectFiles\mingw\`
    * **Windows (LLVM Clang-cl)**:
      ```cmd
      Scripts\Windows\Clang\GenerateProjectFiles.bat
      ```
+     *Generated Solution Location:* `Artifacts\Intermediate\ProjectFiles\clangcl\TimeEngine.sln`
    * **macOS (Xcode)**:
      ```bash
      bash Scripts/Mac/Xcode/GenerateProjectFiles.sh
      ```
+     *Generated Xcode Workspace:* `Artifacts/Intermediate/ProjectFiles/xcode/TimeEngine.xcworkspace`
    * **macOS (Makefiles / Apple Clang)**:
      ```bash
      bash Scripts/Mac/Makefiles/GenerateProjectFiles.sh
      ```
+     *Generated Makefiles Location:* `Artifacts/Intermediate/ProjectFiles/gmake-mac/`
    * **Linux (GCC)**:
      ```bash
      bash Scripts/Linux/GCC/GenerateProjectFiles.sh
      ```
+     *Generated Makefiles Location:* `Artifacts/Intermediate/ProjectFiles/gmake-linux/`
    * **Linux (Clang)**:
      ```bash
      bash Scripts/Linux/Clang/GenerateProjectFiles.sh
      ```
+     *Generated Makefiles Location:* `Artifacts/Intermediate/ProjectFiles/gmake-clang/`
 
-4. **Build the Engine & Editor**:
+4. **Opening the Solution in your IDE**:
+   * **Visual Studio 2022 (Windows)**:
+     * Open `Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln` (or `clangcl\TimeEngine.sln`).
+     * Set **`TimeEditor`** as the Startup Project.
+     * Select configuration (`Debug` or `Release`) and platform (`x64`), then press **F5** to build and launch with debugging.
+   * **Xcode (macOS)**:
+     * Open `Artifacts/Intermediate/ProjectFiles/xcode/TimeEngine.xcworkspace`.
+     * Select the **`TimeEditor`** scheme and click **Run**.
+   * **VS Code / CLion / Terminal**:
+     * Open the root `TimeEngine` folder. Makefiles and projects are anchored cleanly inside `Artifacts/Intermediate/ProjectFiles/`.
+
+5. **Building via Command Line & Project Scripts**:
    * **Windows (MSVC)**:
      * Debug: `Scripts\Windows\MSVC\BuildDebug.bat`
      * Commercial Release: `Scripts\Windows\MSVC\BuildCommercialRelease.bat`
@@ -134,7 +152,9 @@ Traditional game development forces creators to constantly context-switch betwee
    * **Linux (Headless Automated Test Suite)**:
      * Run Tests: `bash Scripts/Linux/RunTests.sh`
 
-5. **Clean & Maintenance Scripts**:
+   *All compiled binaries (`.exe`, `.dll`, `.pdb`) are output to `Artifacts/Bin/$(Config)-$(Platform)-$(Arch)-$(Toolset)/`.*
+
+6. **Clean & Maintenance Scripts**:
    * **Windows Clean**: `Scripts\Windows\CleanProjectFiles.bat`
    * **macOS Clean**: `bash Scripts/Mac/Xcode/CleanProjectFiles.sh` or `bash Scripts/Mac/Makefiles/CleanProjectFiles.sh`
    * **Linux Clean**: `bash Scripts/Linux/CleanProjectFiles.sh`
@@ -147,18 +167,21 @@ Traditional game development forces creators to constantly context-switch betwee
 
 ## ⚡ Performance Benchmarks & Stress Testing
 
-TimeEngine is architected for zero unnecessary allocations, high data locality, and native multithreaded scalability. The test harness runs automated headless stress suites and hardware benchmarks (`--stress-test`):
+TimeEngine is architected for zero unnecessary allocations, high data locality, 100% standalone engine types (`TEArray`, `TEString`, `TEMap`, `TESet`, `TEBitSet`), and native multithreaded scalability. The test harness runs automated headless stress suites and hardware benchmarks (`--stress-test`):
 
 | Benchmark Subsystem | Workload / Scale | Execution Time | Throughput |
 | :--- | :--- | :--- | :--- |
-| **ECS Iteration & Queries** | Query & Iterate 100,000 entities | **1.69 ms** | **59,084,195 ops/s** |
-| **ECS Direct Entity Spawning** | Spawn 100,000 entities with Pos & Vel | **1,231.33 ms** | **81,213 ops/s** |
-| **ECS Entity Destruction** | Destroy 100,000 entities | **430.23 ms** | **232,433 ops/s** |
-| **Event System Dispatch** | 1,000,000 dispatched keyboard/app events | **22.68 ms** | **44,097,155 ops/s** |
-| **Transform Hierarchy Mutations** | 200,000 transform node updates | **93.94 ms** | **2,129,084 ops/s** |
-| **Physics 2D Simulation** | Step 1,000 stacking bodies (60 ticks) | **853.98 ms** | **70 ticks/s (14.2 ms/tick)** |
-| **Drag & Drop Pipeline** | 50,000 window drop event dispatches | **180.27 ms** | **277,363 ops/s** |
-| **Binary Path Serialization** | 10,000 batch encode/decode (50 paths/batch) | **1,688.99 ms** | **5,921 ops/s** |
+| **Pure ECS Iteration & Queries** | Archetype query & mutate 100,000 entities | **2.04 ms** | **48,947,626 ops/s** |
+| **ECS Direct Entity Spawning** | Spawn 100,000 entities with Pos & Vel | **969.18 ms** | **103,180 ops/s** |
+| **ECS Entity Allocation Stress** | Batch spawn 200,000 entities + transforms | **3,651.00 ms** | **54,780 ops/s** |
+| **ECS Archetype Churn Stability** | Continuous spawn & immediate destroy (50k iterations) | **933.44 ms** | **53,566 ops/s** |
+| **ECS Entity Destruction** | Destroy 100,000 entities | **432.62 ms** | **231,152 ops/s** |
+| **Event System Dispatch** | 1,000,000 dispatched keyboard/app events | **35.67 ms** | **28,033,506 ops/s** |
+| **Transform Hierarchy Mutations** | 200,000 transform node position updates | **93.96 ms** | **2,128,516 ops/s** |
+| **Physics 2D Dynamic Collisions (Velox)** | Step 1,000 dense dynamic bodies (60 ticks) | **1,109.61 ms** | **54 ticks/s (18.5 ms/tick)** |
+| **Physics 2D Settled Sleep Islands** | Step 1,000 settled bodies (60 ticks) | **1,222.75 ms** | **49 ticks/s (20.3 ms/tick)** |
+| **Drag & Drop Pipeline** | 50,000 window drop event dispatches | **177.61 ms** | **281,512 ops/s** |
+| **Binary Path Serialization** | 10,000 batch encode/decode (50 paths/batch) | **1,701.40 ms** | **5,877 ops/s** |
 
 ---
 
