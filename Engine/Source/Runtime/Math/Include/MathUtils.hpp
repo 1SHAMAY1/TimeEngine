@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cmath>
+#include <math.h>
 
 #include "PreRequisites.h"
 
@@ -11,14 +11,14 @@ struct TE_API TEVector2
 {
     float x = 0.0f, y = 0.0f;
 
-    TEVector2() = default;
-    TEVector2(float x, float y) : x(x), y(y) {}
+    constexpr TEVector2() = default;
+    constexpr TEVector2(float x, float y) : x(x), y(y) {}
     TEVector2(const struct TEVector4 &v);
 
     static float Length(const TEVector2 &v) { return v.Length(); }
     static TEVector2 Perpendicular(const TEVector2 &v) { return v.Perpendicular(); }
 
-    float Length() const { return std::sqrt(x * x + y * y); }
+    float Length() const { return ::sqrtf(x * x + y * y); }
     float LengthSquared() const { return x * x + y * y; }
 
     TEVector2 Normalized() const
@@ -72,7 +72,7 @@ inline float Distance(const TEVector2 &a, const TEVector2 &b)
 {
     float dx = a.x - b.x;
     float dy = a.y - b.y;
-    return std::sqrt(dx * dx + dy * dy);
+    return ::sqrtf(dx * dx + dy * dy);
 }
 
 inline float DistanceSquared(const TEVector2 &a, const TEVector2 &b)
@@ -87,13 +87,13 @@ struct TE_API TEVector
 {
     float x = 0.0f, y = 0.0f, z = 0.0f;
 
-    TEVector() = default;
-    TEVector(float x, float y, float z) : x(x), y(y), z(z) {}
+    constexpr TEVector() = default;
+    constexpr TEVector(float x, float y, float z) : x(x), y(y), z(z) {}
     TEVector(const struct TEVector4 &v);
 
     static float Length(const TEVector &v) { return v.Length(); }
 
-    float Length() const { return std::sqrt(x * x + y * y + z * z); }
+    float Length() const { return ::sqrtf(x * x + y * y + z * z); }
     float LengthSquared() const { return x * x + y * y + z * z; }
 
     TEVector Normalized() const
@@ -151,7 +151,7 @@ inline TEVector operator*(float scalar, const TEVector &v) { return v * scalar; 
 inline float Distance(const TEVector &a, const TEVector &b)
 {
     float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
-    return std::sqrt(dx * dx + dy * dy + dz * dz);
+    return ::sqrtf(dx * dx + dy * dy + dz * dz);
 }
 
 using TEVector3 = TEVector;
@@ -167,8 +167,8 @@ struct TE_API TEVector4
 {
     float x = 0.0f, y = 0.0f, z = 0.0f, w = 0.0f;
 
-    TEVector4() = default;
-    TEVector4(float x, float y, float z, float w) : x(x), y(y), z(z), w(w) {}
+    constexpr TEVector4() = default;
+    constexpr TEVector4(float x, float y, float z, float w) : x(x), y(y), z(z), w(w) {}
     TEVector4(const TEColor &c);
 
     float &operator[](int index)
@@ -257,6 +257,8 @@ struct TE_API TEMatrix4
     static TEMatrix4 Scale(const TEMatrix4 &mat, const TEVector &scale);
     static TEMatrix4 Translate(const TEMatrix4 &mat, const TEVector &translation);
     static TEMatrix4 Ortho(float left, float right, float bottom, float top, float zNear, float zFar);
+    static TEMatrix4 Perspective(float fovRadians, float aspect, float zNear, float zFar);
+    static TEMatrix4 LookAt(const TEVector &eye, const TEVector &center, const TEVector &up);
 };
 
 // ===== Forward Declare =====
@@ -398,19 +400,50 @@ template <typename T> inline T SmoothStep(T edge0, T edge1, T x)
     return t * t * (T(3) - T(2) * t);
 }
 
-inline float Sqrt(float val) { return std::sqrt(val); }
-inline double Sqrt(double val) { return std::sqrt(val); }
+inline float Sqrt(float val) { return ::sqrtf(val); }
+inline double Sqrt(double val) { return ::sqrt(val); }
+inline float Hypot(float x, float y) { return ::hypotf(x, y); }
+inline double Hypot(double x, double y) { return ::hypot(x, y); }
+inline float Cbrt(float val) { return ::cbrtf(val); }
+inline double Cbrt(double val) { return ::cbrt(val); }
 
-inline float Sin(float radians) { return std::sin(radians); }
-inline float Cos(float radians) { return std::cos(radians); }
-inline float Tan(float radians) { return std::tan(radians); }
-inline float Atan2(float y, float x) { return std::atan2(y, x); }
+inline float Sin(float radians) { return ::sinf(radians); }
+inline double Sin(double radians) { return ::sin(radians); }
+inline float Cos(float radians) { return ::cosf(radians); }
+inline double Cos(double radians) { return ::cos(radians); }
+inline float Tan(float radians) { return ::tanf(radians); }
+inline double Tan(double radians) { return ::tan(radians); }
+inline float Asin(float val) { return ::asinf(val); }
+inline double Asin(double val) { return ::asin(val); }
+inline float Acos(float val) { return ::acosf(val); }
+inline double Acos(double val) { return ::acos(val); }
+inline float Atan(float val) { return ::atanf(val); }
+inline double Atan(double val) { return ::atan(val); }
+inline float Atan2(float y, float x) { return ::atan2f(y, x); }
+inline double Atan2(double y, double x) { return ::atan2(y, x); }
+inline float Exp(float val) { return ::expf(val); }
+inline double Exp(double val) { return ::exp(val); }
+inline float Log(float val) { return ::logf(val); }
+inline double Log(double val) { return ::log(val); }
+inline float Log2(float val) { return ::log2f(val); }
+inline double Log2(double val) { return ::log2(val); }
+inline float Log10(float val) { return ::log10f(val); }
+inline double Log10(double val) { return ::log10(val); }
+inline float Pow(float base, float exp) { return ::powf(base, exp); }
+inline double Pow(double base, double exp) { return ::pow(base, exp); }
 
-inline float Mod(float x, float y) { return std::fmod(x, y); }
+inline float Round(float val) { return ::roundf(val); }
+inline double Round(double val) { return ::round(val); }
+inline float Floor(float val) { return ::floorf(val); }
+inline double Floor(double val) { return ::floor(val); }
+inline float Ceil(float val) { return ::ceilf(val); }
+inline double Ceil(double val) { return ::ceil(val); }
 
-inline double Mod(double x, double y) { return std::fmod(x, y); }
-
+inline float Mod(float x, float y) { return ::fmodf(x, y); }
+inline double Mod(double x, double y) { return ::fmod(x, y); }
 inline int Mod(int x, int y) { return x % y; }
+inline float Fmod(float x, float y) { return ::fmodf(x, y); }
+inline double Fmod(double x, double y) { return ::fmod(x, y); }
 
 // ===== Vector Math Overloads =====
 
@@ -448,10 +481,34 @@ template <typename T> inline float Angle(const T &a, const T &b)
     if (lenProduct <= 0.0f)
         return 0.0f;
     float cosAngle = Clamp(Dot(a, b) / lenProduct, -1.0f, 1.0f);
-    return std::acos(cosAngle);
+    return Acos(cosAngle);
 }
 
 template <typename T> inline T Reflect(const T &inDirection, const T &inNormal)
 {
     return inDirection - 2.0f * Dot(inDirection, inNormal) * inNormal;
 }
+
+// ===== Pseudo-Random Utilities =====
+inline float RandomFloat(float minVal = 0.0f, float maxVal = 1.0f)
+{
+    static uint32_t state = 2463534242u;
+    state ^= state << 13;
+    state ^= state >> 17;
+    state ^= state << 5;
+    float normalized = static_cast<float>(state) / 4294967295.0f;
+    return minVal + normalized * (maxVal - minVal);
+}
+
+inline int RandomInt(int minVal, int maxVal)
+{
+    if (minVal >= maxVal)
+        return minVal;
+    return minVal + static_cast<int>(RandomFloat(0.0f, 1.0f) * (maxVal - minVal + 1));
+}
+
+inline bool RandomBool()
+{
+    return RandomFloat(0.0f, 1.0f) >= 0.5f;
+}
+

@@ -105,11 +105,41 @@ inline void TaskSystem::RestartThread(TaskType type) {
         case TaskType::WIDGET:
             threadPools[type] = CreateScope<ThreadPool>(GetThreadCountForPercentage(5.0f));
             break;
+        case TaskType::AUDIO:
+            InitAudioThread();
+            break;
         default:
             break;
     }
 
     threadEnabled[type] = true;
+}
+
+inline void TaskSystem::InitAudioThread() {
+    threadEnabled[TaskType::AUDIO] = true;
+    if (!s_AudioThread)
+    {
+        s_AudioThread = CreateScope<AudioThread>();
+    }
+}
+
+inline void TaskSystem::ShutdownAudioThread() {
+    if (s_AudioThread)
+    {
+        s_AudioThread->Shutdown();
+        s_AudioThread.reset();
+    }
+}
+
+inline void TaskSystem::SubmitAudioTask(const TEAction &audioJob) {
+    if (s_AudioThread)
+    {
+        s_AudioThread->SubmitTask(audioJob);
+    }
+    else if (audioJob)
+    {
+        audioJob();
+    }
 }
 
 inline void TaskSystem::Submit(TaskType type, const std::function<void()>& job) {
@@ -126,7 +156,13 @@ inline void TaskSystem::Submit(TaskType type, const std::function<void()>& job) 
         return;
     }
 
+    if (type == TaskType::AUDIO) {
+        SubmitAudioTask(job);
+        return;
+    }
+
     auto *pool = threadPools.Find(type);
     if (pool && *pool)
         (*pool)->Enqueue(job);
 }
+

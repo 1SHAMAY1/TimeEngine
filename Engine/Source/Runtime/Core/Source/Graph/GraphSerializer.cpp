@@ -2,25 +2,15 @@
 #include "Graph/GraphSerializer.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
 
 GraphSerializer::GraphSerializer(Graph &graph) : m_Graph(graph) {}
 
 bool GraphSerializer::Serialize(const TEString &filepath)
 {
-    std::ofstream hout(filepath.c_str());
-    if (!hout.is_open())
-    {
-        TE_CORE_ERROR("GraphSerializer: Failed to open file for writing at {0}", filepath);
-        return false;
-    }
-
     TEString serialized;
     if (SerializeToString(serialized))
     {
-        hout << serialized.c_str();
-        hout.close();
-        return true;
+        return TEFileSystem::WriteAllText(filepath, serialized);
     }
     return false;
 }
@@ -248,6 +238,32 @@ bool GraphSerializer::DeserializeFromString(const TEString &text, NodeFactoryFn 
 
                 GraphConnection conn(id, srcNode, srcPin, dstNode, dstPin);
                 m_Graph.GetConnections().Add(conn);
+            }
+        }
+    }
+
+    // Auto-layout fallback if nodes are overlapping at (0, 0)
+    auto &nodes = m_Graph.GetNodes();
+    if (nodes.Size() > 1)
+    {
+        bool allZero = true;
+        for (const auto &node : nodes)
+        {
+            if (node->Position.x != 0.0f || node->Position.y != 0.0f)
+            {
+                allZero = false;
+                break;
+            }
+        }
+
+        if (allZero)
+        {
+            float startX = 60.0f;
+            float startY = 120.0f;
+            for (size_t i = 0; i < nodes.Size(); ++i)
+            {
+                nodes[i]->Position = TEVector2(startX + static_cast<float>(i % 4) * 260.0f,
+                                               startY + static_cast<float>(i / 4) * 160.0f);
             }
         }
     }

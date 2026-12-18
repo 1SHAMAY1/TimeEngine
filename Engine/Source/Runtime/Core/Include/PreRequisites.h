@@ -2,38 +2,14 @@
 
 #ifdef __cplusplus
 // ====================================================================================
-// Standard Library Includes
+// Core Foundation Includes
 // ====================================================================================
-// These headers provide core C++ STL functionality used across the engine.
-
-#include <algorithm>     // Algorithms (sort, max, etc.)
-#include <atomic>        // Atomic operations
-#include <cassert>       // Assert macro
-#include <chrono>        // Timing and profiling
-#include <fstream>       // File I/O
-#include <functional>    // Functional utilities (function, bind)
-#include <iostream>      // Standard I/O stream
-#include <map>           // Ordered map
-#include <memory>        // Smart pointers (unique_ptr, shared_ptr)
-#include <mutex>         // Mutex for thread safety
-#include <optional>      // Optional values
-#include <queue>         // Queue operations
-#include <set>           // Ordered set
-#include <span>          // Safe contiguous views
-#include <sstream>       // String stream operations
-#include <string>        // String operations
-#include <string_view>   // Non-owning string slices
-#include <thread>        // Threading support
-#include <unordered_map> // Hash-based map
-#include <unordered_set> // Hash-based set
-#include <utility>       // Utilities (move, swap, etc.)
-#include <variant>       // Type-safe algebraic unions
-#include <vector>        // Dynamic array container
-
-#include <cstring>
-#if defined(__MINGW32__) && __has_include(<sec_api/string_s.h>)
-#include <sec_api/string_s.h>
-#endif
+#include <cstdint>
+#include <cstddef>
+#include <cassert>
+#include <type_traits>
+#include <functional>
+#include <atomic>
 
 // ====================================================================================
 // Platform Detection & API Export Macros
@@ -78,97 +54,7 @@
 // Common Macros
 // ====================================================================================
 // Bit masking macro to set a specific bit (used for flags, event categories, etc.)
-
 #define BIT(x) (1 << x)
-
-// ====================================================================================
-// Delegate System
-// ====================================================================================
-// Provides a flexible event/delegate system using std::function and std::bind
-
-// -------------------------------------
-// Single-Cast Delegate Declaration
-// Usage: DECLARE_DELEGATE(OnSomethingHappened)
-// -------------------------------------
-#define DECLARE_DELEGATE(Name)                                                                                         \
-    struct Name                                                                                                        \
-    {                                                                                                                  \
-        std::function<void()> Func;                                                                                    \
-        void Bind(const std::function<void()> &f) { Func = f; }                                                        \
-        void Execute() const                                                                                           \
-        {                                                                                                              \
-            if (Func)                                                                                                  \
-                Func();                                                                                                \
-        }                                                                                                              \
-        void ExecuteIfBound() const                                                                                    \
-        {                                                                                                              \
-            if (Func)                                                                                                  \
-                Func();                                                                                                \
-        }                                                                                                              \
-        bool IsBound() const { return static_cast<bool>(Func); }                                                       \
-    };
-
-// -------------------------------------
-// Multi-Cast Delegate Declaration
-// Usage: DECLARE_MULTICAST_DELEGATE(OnSomethingBroadcast)
-// -------------------------------------
-#define DECLARE_MULTICAST_DELEGATE(Name)                                                                               \
-    struct Name                                                                                                        \
-    {                                                                                                                  \
-        TEArray<std::function<void()>> Listeners;                                                                      \
-        void Add(const std::function<void()> &listener) { Listeners.Add(listener); }                                   \
-        void Broadcast() const                                                                                         \
-        {                                                                                                              \
-            for (size_t i = 0; i < Listeners.Num(); ++i)                                                               \
-                Listeners[i]();                                                                                        \
-        }                                                                                                              \
-        void Clear() { Listeners.Clear(); }                                                                            \
-        bool IsBound() const { return !Listeners.IsEmpty(); }                                                          \
-    };
-
-// ====================================================================================
-// Binding Helpers
-// ====================================================================================
-// These macros simplify binding member functions and lambdas to delegates.
-// Use SINGLE for DECLARE_DELEGATE and MULTI for DECLARE_MULTICAST_DELEGATE.
-
-// -----------------------------
-// Single-Cast Delegate Binders
-// -----------------------------
-
-// Bind non-const member function (no args)
-#define BIND_FN_SINGLE(delegate, obj, func)                                                                            \
-    delegate.Bind(std::bind(&std::remove_reference<decltype(*obj)>::type::func, obj))
-
-// Bind member function with 1 argument
-#define BIND_FN_SINGLE_ARGS(delegate, obj, func)                                                                       \
-    delegate.Bind(std::bind(&std::remove_reference<decltype(*obj)>::type::func, obj, std::placeholders::_1))
-
-// Bind const member function (no args)
-#define BIND_FN_SINGLE_CONST(delegate, obj, func)                                                                      \
-    delegate.Bind(std::bind(&std::remove_reference<decltype(*obj)>::type::func, obj))
-
-// Bind lambda or static function (no args)
-#define BIND_LAMBDA_SINGLE(delegate, lambda) delegate.Bind(std::function<void()>(lambda))
-
-// -----------------------------
-// Multi-Cast Delegate Binders
-// -----------------------------
-
-// Add non-const member function (no args)
-#define BIND_FN_MULTI(delegate, obj, func)                                                                             \
-    delegate.Add(std::bind(&std::remove_reference<decltype(*obj)>::type::func, obj))
-
-// Add member function with 1 argument
-#define BIND_FN_MULTI_ARGS(delegate, obj, func)                                                                        \
-    delegate.Add(std::bind(&std::remove_reference<decltype(*obj)>::type::func, obj, std::placeholders::_1))
-
-// Add const member function (no args)
-#define BIND_FN_MULTI_CONST(delegate, obj, func)                                                                       \
-    delegate.Add(std::bind(&std::remove_reference<decltype(*obj)>::type::func, obj))
-
-// Add lambda or static function (no args)
-#define BIND_LAMBDA_MULTI(delegate, lambda) delegate.Add(std::function<void()>(lambda))
 
 // === [Meta Marker Macros for Classes, Structs, Enums] ===
 // Marker macros for header parsing and reflection
@@ -304,16 +190,40 @@ inline HMODULE LoadLibraryW(const wchar_t *wpath)
 // ====================================================================================
 // Centralized Graphics API Support Detection
 // ====================================================================================
-#ifdef TE_PLATFORM_WINDOWS
-#define TE_SUPPORT_OPENGL
-#define TE_SUPPORT_DIRECTX11
-#define TE_SUPPORT_VULKAN
-#elif defined(__APPLE__)
-#define TE_SUPPORT_METAL
-// OpenGL, Vulkan, and DX11 are excluded or unsupported on macOS
-#else // Linux
-#define TE_SUPPORT_OPENGL
-#define TE_SUPPORT_VULKAN
+#if defined(TE_PLATFORM_MACOS)
+    // macOS strictly supports only Metal
+    #if defined(TE_TARGET_API_DX11) || defined(TE_TARGET_API_OPENGL) || defined(TE_TARGET_API_VULKAN) || defined(TE_TARGET_API_OPENGLES)
+        #error "macOS strictly supports only the Metal graphics backend. Other graphics backends cannot be targeted on macOS."
+    #else
+        #define TE_SUPPORT_METAL
+    #endif
+#else
+    // Non-macOS Platforms (Windows & Linux)
+    #if defined(TE_TARGET_API_DX11)
+        #if defined(TE_PLATFORM_WINDOWS)
+            #define TE_SUPPORT_DIRECTX11
+        #else
+            #error "DirectX 11 backend is only supported on Windows platforms."
+        #endif
+    #elif defined(TE_TARGET_API_OPENGL)
+        #define TE_SUPPORT_OPENGL
+    #elif defined(TE_TARGET_API_VULKAN)
+        #define TE_SUPPORT_VULKAN
+    #elif defined(TE_TARGET_API_OPENGLES)
+        #define TE_SUPPORT_OPENGLES
+    #elif defined(TE_TARGET_API_METAL)
+        #error "Metal backend is only supported on macOS."
+    #else
+        // Default (All): Multi-Backend Support based on Host Platform
+        #if defined(TE_PLATFORM_WINDOWS)
+            #define TE_SUPPORT_OPENGL
+            #define TE_SUPPORT_DIRECTX11
+            #define TE_SUPPORT_VULKAN
+        #elif defined(TE_PLATFORM_LINUX)
+            #define TE_SUPPORT_OPENGL
+            #define TE_SUPPORT_VULKAN
+        #endif
+    #endif
 #endif
 
 // ====================================================================================

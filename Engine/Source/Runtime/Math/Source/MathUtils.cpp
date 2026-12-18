@@ -64,3 +64,13 @@ TEMatrix4 TEMatrix4::Ortho(float left, float right, float bottom, float top, flo
 {
     return MathEngine::Get().GetActiveAPI()->Ortho(left, right, bottom, top, zNear, zFar);
 }
+
+TEMatrix4 TEMatrix4::Perspective(float fovRadians, float aspect, float zNear, float zFar)
+{
+    return MathEngine::Get().GetActiveAPI()->Perspective(fovRadians, aspect, zNear, zFar);
+}
+
+TEMatrix4 TEMatrix4::LookAt(const TEVector &eye, const TEVector &center, const TEVector &up)
+{
+    return MathEngine::Get().GetActiveAPI()->LookAt(eye, center, up);
+}

@@ -1,7 +1,6 @@
 #include "PreRequisites.h"
 #include "Graph/Graph.hpp"
 #include "Log.h"
-#include <queue>
 
 Graph::Graph(const TEString &name) : m_Name(name) {}
 
@@ -270,18 +269,18 @@ bool Graph::GetTopologicalOrder(TEArray<TERef<GraphNode>> &outOrder) const
         inDegree[conn.TargetNodeID]++;
     }
 
-    std::queue<uint64_t> q;
-    for (const auto &pair : inDegree)
+    TEArray<uint64_t> q;
+    for (const auto &[nodeId, degree] : inDegree)
     {
-        if (pair.second == 0)
-            q.push(pair.first);
+        if (degree == 0)
+            q.Add(nodeId);
     }
 
-    size_t visitedCount = 0;
-    while (!q.empty())
+    int visitedCount = 0;
+    int head = 0;
+    while (head < q.Num())
     {
-        uint64_t u = q.front();
-        q.pop();
+        uint64_t u = q[head++];
         visitedCount++;
 
         auto node = FindNode(u);
@@ -292,11 +291,11 @@ bool Graph::GetTopologicalOrder(TEArray<TERef<GraphNode>> &outOrder) const
         {
             inDegree[v]--;
             if (inDegree[v] == 0)
-                q.push(v);
+                q.Add(v);
         }
     }
 
-    return visitedCount == m_Nodes.Size();
+    return visitedCount == m_Nodes.Num();
 }
 
 void Graph::Clear()

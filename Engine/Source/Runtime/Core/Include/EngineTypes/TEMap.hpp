@@ -1,16 +1,14 @@
 #pragma once
 #include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TEPlumbing.hpp"
 #include <unordered_map>
-#include <map>
 #include <utility>
 #include <functional>
 
 // ==========================================
 // TEMap - Engine Hash Map Template
 // ==========================================
-// TEMap - Engine Hash Map Template
-// ==========================================
-template <typename KeyType, typename ValueType, typename Hasher = std::hash<KeyType>> class TEMap
+template <typename KeyType, typename ValueType, typename Hasher = TEHash<KeyType>> class TEMap
 {
 private:
     std::unordered_map<KeyType, ValueType, Hasher> m_Map;
@@ -30,40 +28,24 @@ public:
     TEMap() = default;
     TEMap(std::initializer_list<value_type> initList) : m_Map(initList) {}
 
-    // Implicit conversion / assignment with std::unordered_map
-    TEMap(const std::unordered_map<KeyType, ValueType, Hasher> &other) : m_Map(other) {}
-    TEMap(std::unordered_map<KeyType, ValueType, Hasher> &&other) : m_Map(std::move(other)) {}
-    TEMap &operator=(const std::unordered_map<KeyType, ValueType, Hasher> &other)
-    {
-        m_Map = other;
-        return *this;
-    }
-    TEMap &operator=(std::unordered_map<KeyType, ValueType, Hasher> &&other)
-    {
-        m_Map = std::move(other);
-        return *this;
-    }
-    operator std::unordered_map<KeyType, ValueType, Hasher> &() { return m_Map; }
-    operator const std::unordered_map<KeyType, ValueType, Hasher> &() const { return m_Map; }
-
     size_t Num() const { return m_Map.size(); }
     size_t Size() const { return m_Map.size(); }
+    size_t GetSize() const { return m_Map.size(); }
     size_t size() const { return m_Map.size(); }
     bool IsEmpty() const { return m_Map.empty(); }
     bool empty() const { return m_Map.empty(); }
 
     void Add(const KeyType &key, const ValueType &value) { m_Map[key] = value; }
-    void Add(const KeyType &key, ValueType &&value) { m_Map[key] = std::move(value); }
+    void Add(const KeyType &key, ValueType &&value) { m_Map[key] = TEMove(value); }
 
     ValueType &operator[](const KeyType &key) { return m_Map[key]; }
-    ValueType &operator[](KeyType &&key) { return m_Map[std::move(key)]; }
+    ValueType &operator[](KeyType &&key) { return m_Map[TEMove(key)]; }
 
     bool Contains(const KeyType &key) const { return m_Map.find(key) != m_Map.end(); }
 
     size_t count(const KeyType &key) const { return m_Map.count(key); }
 
     ValueType &at(const KeyType &key) { return m_Map.at(key); }
-
     const ValueType &at(const KeyType &key) const { return m_Map.at(key); }
 
     ValueType *Find(const KeyType &key)
@@ -82,7 +64,6 @@ public:
     const_iterator find(const KeyType &key) const { return m_Map.find(key); }
 
     bool Remove(const KeyType &key) { return m_Map.erase(key) > 0; }
-
     bool Erase(const KeyType &key) { return m_Map.erase(key) > 0; }
 
     size_t erase(const KeyType &key) { return m_Map.erase(key); }
@@ -117,6 +98,17 @@ public:
     const_iterator end() const { return m_Map.end(); }
     const_iterator cbegin() const { return m_Map.cbegin(); }
     const_iterator cend() const { return m_Map.cend(); }
-};
+    template <typename Func>
+    void ForEach(Func &&func) const
+    {
+        for (const auto &kv : m_Map)
+            func(kv.first, kv.second);
+    }
 
-template <typename KeyType, typename ValueType> using TEOrderedMap = std::map<KeyType, ValueType>;
+    template <typename Func>
+    void ForEach(Func &&func)
+    {
+        for (auto &kv : m_Map)
+            func(kv.first, kv.second);
+    }
+};

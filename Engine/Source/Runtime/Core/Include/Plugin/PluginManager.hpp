@@ -47,6 +47,7 @@ public:
 
     static void UnloadPlugin(const TEString &name);
     static void SetPluginEnabled(const TEString &name, bool enabled);
+    static void SyncWithProject(TERef<class Project> project);
 
     static TERef<IPlugin> GetPluginInstance(const TEString &name);
     static const TEArray<PluginInfo> &GetLoadedPlugins() { return s_LoadedPlugins; }

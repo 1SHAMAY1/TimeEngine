@@ -52,11 +52,9 @@ void LinuxWindow::Init(const WindowProps &props)
     {
     case GraphicsAPI::OpenGL:
         glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
         glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-#if defined(__APPLE__)
         glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
-#endif
         break;
     case GraphicsAPI::OpenGLES:
         glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);

@@ -3,7 +3,6 @@
 #include "CustomizableLogger.hpp"
 #include "PreRequisites.h"
 #include "EngineTypes/TEString.hpp"
-#include <sstream>
 
 struct LogMessage
 {
@@ -17,6 +16,7 @@ class TE_API Log
 {
 public:
     static void Init(bool logToFile = true, const TEString &file = "TimeEngineLog.json", bool silentBanner = false);
+    static void Shutdown();
 
     static CustomizableLogger &GetCoreLogger();
     static CustomizableLogger &GetClientLogger();
@@ -35,12 +35,62 @@ private:
     static TEScope<CustomizableLogger> s_ClientLogger;
 };
 
-// Simple variadic string joiner for logs to avoid fmt dependency issues
-template <typename... Args> TEString LogFormat(Args &&...args)
+template <typename T> inline TEString Detail_LogArgToString(const T &arg)
 {
-    std::ostringstream ss;
-    (ss << ... << args);
-    return ss.str();
+    using CleanT = TEDecay_t<T>;
+
+    if constexpr (TEIsSame_v<CleanT, TEString>)
+    {
+        return arg;
+    }
+    else if constexpr (TEIsSame_v<CleanT, const char *> || TEIsSame_v<CleanT, char *>)
+    {
+        return arg ? TEString(arg) : TEString("(null)");
+    }
+    else if constexpr (requires { TEString(arg); })
+    {
+        return TEString(arg);
+    }
+    else if constexpr (requires { arg.ToString(); })
+    {
+        return arg.ToString();
+    }
+    else if constexpr (TEIsSame_v<CleanT, bool>)
+    {
+        return TEString::FromBool(arg);
+    }
+    else if constexpr (TEIsFloatingPoint_v<CleanT>)
+    {
+        return TEString::FromDouble(static_cast<double>(arg));
+    }
+    else if constexpr (TEIsIntegral_v<CleanT> && TEIsSigned_v<CleanT>)
+    {
+        return TEString::FromInt64(static_cast<int64_t>(arg));
+    }
+    else if constexpr (TEIsIntegral_v<CleanT> && TEIsUnsigned_v<CleanT>)
+    {
+        return TEString::FromUInt64(static_cast<uint64_t>(arg));
+    }
+    else if constexpr (TEIsEnum_v<CleanT>)
+    {
+        return TEString::FromInt64(static_cast<int64_t>(arg));
+    }
+    else if constexpr (TEIsPointer_v<CleanT>)
+    {
+        return arg == nullptr ? TEString("(nullptr)") : TEString::ToHex64(reinterpret_cast<uint64_t>(arg), true, true);
+    }
+    else
+    {
+        return TEString("[Unformattable Type]");
+    }
+}
+
+// Simple variadic string joiner for logs to avoid fmt dependency issues
+template <typename... Args> inline TEString LogFormat(Args &&...args)
+{
+    TEString res;
+    ((res.Append(Detail_LogArgToString(args))), ...);
+    return res;
 }
 
 #ifndef TE_MINIMIZED
@@ -79,6 +129,15 @@ template <typename... Args> TEString LogFormat(Args &&...args)
     } while (0)
 
 // Support variadic (msg + args) - simplified to just stream them
+#define TE_CORE_TRACE(...)                                                                                             \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        TEString msg = LogFormat(__VA_ARGS__);                                                                         \
+        if (Log::HasCoreLogger())                                                                                      \
+            Log::GetCoreLogger().log("Core", msg, "TRACE");                                                            \
+        if (Log::ShouldLog("Core", "TRACE"))                                                                           \
+            Log::AddMessage("Core", msg, "TRACE");                                                                     \
+    } while (0)
 #define TE_CORE_INFO(...)                                                                                              \
     do                                                                                                                 \
     {                                                                                                                  \

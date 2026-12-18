@@ -3,25 +3,19 @@
 #include "PreRequisites.h"
 #include "Threading/TaskSystem.hpp"
 #include "Threading/ThreadPool.hpp"
-
-#include <condition_variable>
-#include <mutex>
-#include <optional>
-#include <queue>
-#include <shared_mutex>
-#include <utility>
+#include "Log.h"
 
 // ====================================================================================
-// TEMutex<T> - Safe Mutex Guard wrapping inner value
+// TEMutexValue<T> - Safe Mutex Guard wrapping inner value
 // Data is inaccessible without acquiring the RAII guard.
 // ====================================================================================
-template <typename T> class TEMutex
+template <typename T> class TEMutexValue
 {
 public:
     class Guard
     {
     public:
-        Guard(std::mutex &mtx, T &val) : m_Lock(mtx), m_Value(val) {}
+        Guard(TEMutex &mtx, T &val) : m_Lock(mtx), m_Value(val) {}
         ~Guard() = default;
 
         Guard(const Guard &) = delete;
@@ -39,21 +33,21 @@ public:
         const T &Get() const { return m_Value; }
 
     private:
-        std::unique_lock<std::mutex> m_Lock;
+        TEUniqueLock<TEMutex> m_Lock;
         T &m_Value;
     };
 
-    template <typename... Args> explicit TEMutex(Args &&...args) : m_Value(std::forward<Args>(args)...) {}
+    template <typename... Args> explicit TEMutexValue(Args &&...args) : m_Value(TEForward<Args>(args)...) {}
 
-    ~TEMutex() = default;
+    ~TEMutexValue() = default;
 
-    TEMutex(const TEMutex &) = delete;
-    TEMutex &operator=(const TEMutex &) = delete;
+    TEMutexValue(const TEMutexValue &) = delete;
+    TEMutexValue &operator=(const TEMutexValue &) = delete;
 
     Guard Lock() { return Guard(m_Mutex, m_Value); }
 
 private:
-    std::mutex m_Mutex;
+    TEMutex m_Mutex;
     T m_Value;
 };
 
@@ -67,7 +61,7 @@ public:
     class ReadGuard
     {
     public:
-        ReadGuard(std::shared_mutex &mtx, const T &val) : m_Lock(mtx), m_Value(val) {}
+        ReadGuard(TEMutex &mtx, const T &val) : m_Lock(mtx), m_Value(val) {}
         ~ReadGuard() = default;
 
         ReadGuard(const ReadGuard &) = delete;
@@ -79,14 +73,14 @@ public:
         const T &Get() const { return m_Value; }
 
     private:
-        std::shared_lock<std::shared_mutex> m_Lock;
+        TELockGuard<TEMutex> m_Lock;
         const T &m_Value;
     };
 
     class WriteGuard
     {
     public:
-        WriteGuard(std::shared_mutex &mtx, T &val) : m_Lock(mtx), m_Value(val) {}
+        WriteGuard(TEMutex &mtx, T &val) : m_Lock(mtx), m_Value(val) {}
         ~WriteGuard() = default;
 
         WriteGuard(const WriteGuard &) = delete;
@@ -103,23 +97,23 @@ public:
         const T &Get() const { return m_Value; }
 
     private:
-        std::unique_lock<std::shared_mutex> m_Lock;
+        TELockGuard<TEMutex> m_Lock;
         T &m_Value;
     };
 
-    template <typename... Args> explicit TERwLock(Args &&...args) : m_Value(std::forward<Args>(args)...) {}
+    template <typename... Args> explicit TERwLock(Args &&...args) : m_Value(TEForward<Args>(args)...) {}
 
     ~TERwLock() = default;
 
     TERwLock(const TERwLock &) = delete;
     TERwLock &operator=(const TERwLock &) = delete;
 
-    ReadGuard Read() const { return ReadGuard(const_cast<std::shared_mutex &>(m_Mutex), m_Value); }
+    ReadGuard Read() const { return ReadGuard(const_cast<TEMutex &>(m_Mutex), m_Value); }
 
     WriteGuard Write() { return WriteGuard(m_Mutex, m_Value); }
 
 private:
-    mutable std::shared_mutex m_Mutex;
+    mutable TEMutex m_Mutex;
     T m_Value;
 };
 
@@ -140,10 +134,10 @@ public:
     void Send(const T &item)
     {
         {
-            std::lock_guard lock(m_Mutex);
+            TELockGuard<TEMutex> lock(m_Mutex);
             if (m_Closed)
                 return;
-            m_Queue.push(item);
+            m_Queue.Add(item);
         }
         m_Condition.notify_one();
     }
@@ -151,37 +145,37 @@ public:
     void Send(T &&item)
     {
         {
-            std::lock_guard lock(m_Mutex);
+            TELockGuard<TEMutex> lock(m_Mutex);
             if (m_Closed)
                 return;
-            m_Queue.push(std::move(item));
+            m_Queue.Add(TEMove(item));
         }
         m_Condition.notify_one();
     }
 
-    // Blocking receive (Consumer) - Returns std::nullopt if channel is closed and empty
-    std::optional<T> Receive()
+    // Blocking receive (Consumer) - Returns TENone if channel is closed and empty
+    TEOption<T> Receive()
     {
-        std::unique_lock lock(m_Mutex);
+        TEUniqueLock<TEMutex> lock(m_Mutex);
         m_Condition.wait(lock, [this]() { return m_Closed || !m_Queue.empty(); });
 
         if (m_Queue.empty())
-            return std::nullopt;
+            return TENone;
 
-        T item = std::move(m_Queue.front());
-        m_Queue.pop();
+        T item = TEMove(m_Queue.Front());
+        m_Queue.RemoveAt(0);
         return item;
     }
 
     // Non-blocking try-receive
-    std::optional<T> TryReceive()
+    TEOption<T> TryReceive()
     {
-        std::lock_guard lock(m_Mutex);
+        TELockGuard<TEMutex> lock(m_Mutex);
         if (m_Queue.empty())
-            return std::nullopt;
+            return TENone;
 
-        T item = std::move(m_Queue.front());
-        m_Queue.pop();
+        T item = TEMove(m_Queue.Front());
+        m_Queue.RemoveAt(0);
         return item;
     }
 
@@ -189,7 +183,7 @@ public:
     void Close()
     {
         {
-            std::lock_guard lock(m_Mutex);
+            TELockGuard<TEMutex> lock(m_Mutex);
             m_Closed = true;
         }
         m_Condition.notify_all();
@@ -197,26 +191,26 @@ public:
 
     bool IsClosed() const
     {
-        std::lock_guard lock(m_Mutex);
+        TELockGuard<TEMutex> lock(m_Mutex);
         return m_Closed;
     }
 
     size_t Size() const
     {
-        std::lock_guard lock(m_Mutex);
+        TELockGuard<TEMutex> lock(m_Mutex);
         return m_Queue.size();
     }
 
     bool IsEmpty() const
     {
-        std::lock_guard lock(m_Mutex);
+        TELockGuard<TEMutex> lock(m_Mutex);
         return m_Queue.empty();
     }
 
 private:
-    std::queue<T> m_Queue;
-    mutable std::mutex m_Mutex;
-    std::condition_variable m_Condition;
+    TEArray<T> m_Queue;
+    mutable TEMutex m_Mutex;
+    TEConditionVariable m_Condition;
     bool m_Closed;
 };
 
@@ -231,6 +225,7 @@ private:
 #define INIT_AI_THREAD() TaskSystem::InitAIThread()
 #define INIT_CALC_THREAD() TaskSystem::InitCalcThread()
 #define INIT_WIDGET_THREAD() TaskSystem::InitWidgetThread()
+#define INIT_AUDIO_THREAD() TaskSystem::InitAudioThread()
 
 // === ENABLE/DISABLE MACROS ===
 #define ENABLE_THREAD(type) TaskSystem::SetThreadEnabled(TaskType::type, true)
@@ -243,9 +238,10 @@ private:
 #define SUBMIT_AI(job) TaskSystem::Submit(TaskType::AI, job)
 #define SUBMIT_CALC(job) TaskSystem::Submit(TaskType::CALC, job)
 #define SUBMIT_WIDGET(job) TaskSystem::Submit(TaskType::WIDGET, job)
+#define SUBMIT_AUDIO(job) TaskSystem::SubmitAudioTask(job)
 
 // === RESTART MACRO ===
 #define RESTART_THREAD(type) TaskSystem::RestartThread(TaskType::type)
 
 // === DEBUG LOG ===
-#define THREAD_LOG(name) std::cout << "[THREAD] " << name << " | ID: " << std::this_thread::get_id() << std::endl;
+#define THREAD_LOG(name) TE_CORE_INFO("[THREAD] {0}", name);

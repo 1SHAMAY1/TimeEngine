@@ -10,5 +10,5 @@ public:
 
     virtual TEString GetCategory() const override { return "Audio"; }
     virtual TEString GetDisplayName() const override { return "Audio Master"; }
-    virtual void OnDrawSettingsUI(Ref<EditorLayer> editor) override;
+    virtual void OnDrawSettingsUI(TERef<EditorLayer> editor) override;
 };

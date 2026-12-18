@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "Utils/PlatformUtils.hpp"
+#include "Utils/TEFileSystem.hpp"
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEString.hpp"
 
@@ -9,7 +10,6 @@
 #include <signal.h>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 
 static TEString ExecuteDialogCommand(const TEString &cmd)
 {
@@ -22,9 +22,9 @@ static TEString ExecuteDialogCommand(const TEString &cmd)
 
     TEArray<uint8_t> chunk;
     chunk.Resize(1024, 0);
-    while (fgets(reinterpret_cast<char *>(chunk.Data()), 1024, pipe) != nullptr)
+    while (fgets(ReinterpretCast<char *>(chunk.GetData()), 1024, pipe) != nullptr)
     {
-        result.Append(reinterpret_cast<const char *>(chunk.Data()));
+        result.Append(ReinterpretCast<const char *>(chunk.GetData()));
     }
     pclose(pipe);
 
@@ -35,13 +35,13 @@ static TEString ExecuteDialogCommand(const TEString &cmd)
 TEString PlatformUtils::OpenFolder(const char *initialPath)
 {
     TEString cmd = "zenity --file-selection --directory 2>/dev/null";
-    if (initialPath && strlen(initialPath) > 0)
+    if (initialPath && initialPath[0] != '\0')
     {
         cmd += TEString(" --filename=\"") + initialPath + "\"";
     }
 
     TEString result = ExecuteDialogCommand(cmd);
-    if (result.empty())
+    if (result.IsEmpty())
     {
         // Fallback to kdialog if zenity is not installed
         TEString kcmd = "kdialog --getexistingdirectory 2>/dev/null";
@@ -55,7 +55,7 @@ TEString PlatformUtils::OpenFile(const char *filter)
 {
     TEString cmd = "zenity --file-selection 2>/dev/null";
     TEString result = ExecuteDialogCommand(cmd);
-    if (result.empty())
+    if (result.IsEmpty())
     {
         TEString kcmd = "kdialog --getopenfilename . 2>/dev/null";
         result = ExecuteDialogCommand(kcmd);
@@ -67,7 +67,7 @@ TEString PlatformUtils::SaveFile(const char *filter)
 {
     TEString cmd = "zenity --file-selection --save --confirm-overwrite 2>/dev/null";
     TEString result = ExecuteDialogCommand(cmd);
-    if (result.empty())
+    if (result.IsEmpty())
     {
         TEString kcmd = "kdialog --getsavefilename . 2>/dev/null";
         result = ExecuteDialogCommand(kcmd);
@@ -88,13 +88,47 @@ TEString PlatformUtils::GetExecutablePath()
 {
     TEArray<uint8_t> buffer;
     buffer.Resize(1024, 0);
-    ssize_t len = readlink("/proc/self/exe", reinterpret_cast<char *>(buffer.Data()), 1023);
+    ssize_t len = readlink("/proc/self/exe", ReinterpretCast<char *>(buffer.GetData()), 1023);
     if (len > 0)
     {
-        buffer[static_cast<size_t>(len)] = 0;
-        return TEString(reinterpret_cast<const char *>(buffer.Data()));
+        buffer[TECast<size_t>(len)] = 0;
+        return TEString(ReinterpretCast<const char *>(buffer.GetData()));
     }
     return TEString();
+}
+
+TEString PlatformUtils::GetEngineRootDirectory()
+{
+    static TEString s_EngineRoot = "";
+    if (!s_EngineRoot.IsEmpty())
+        return s_EngineRoot;
+
+    TEString exeDir = GetExecutablePath().GetParentPath();
+    TEString current = exeDir;
+    for (int i = 0; i < 6 && !current.IsEmpty(); ++i)
+    {
+        if (TEFileSystem::Exists(current / "Premake5.lua") || TEFileSystem::Exists(current / "Engine"))
+        {
+            s_EngineRoot = current;
+            return s_EngineRoot;
+        }
+        current = current.GetParentPath();
+    }
+
+    TEString cwd = TEFileSystem::GetCurrentWorkingDirectory();
+    current = cwd;
+    for (int i = 0; i < 6 && !current.IsEmpty(); ++i)
+    {
+        if (TEFileSystem::Exists(current / "Premake5.lua") || TEFileSystem::Exists(current / "Engine"))
+        {
+            s_EngineRoot = current;
+            return s_EngineRoot;
+        }
+        current = current.GetParentPath();
+    }
+
+    s_EngineRoot = cwd;
+    return s_EngineRoot;
 }
 
 bool PlatformUtils::LaunchProcess(const TEString &executablePath, const TEString &commandLineArgs,
@@ -117,7 +151,7 @@ bool PlatformUtils::LaunchProcess(const TEString &executablePath, const TEString
     // Parent process
     if (outProcessId)
     {
-        *outProcessId = static_cast<uint32_t>(pid);
+        *outProcessId = TECast<uint32_t>(pid);
     }
     return true;
 }
@@ -128,7 +162,7 @@ bool PlatformUtils::IsProcessRunning(uint32_t processId)
     {
         return false;
     }
-    return kill(static_cast<pid_t>(processId), 0) == 0;
+    return kill(TECast<pid_t>(processId), 0) == 0;
 }
 
 bool PlatformUtils::KillProcess(uint32_t processId)
@@ -137,5 +171,33 @@ bool PlatformUtils::KillProcess(uint32_t processId)
     {
         return false;
     }
-    return kill(static_cast<pid_t>(processId), SIGKILL) == 0;
+    return kill(TECast<pid_t>(processId), SIGKILL) == 0;
+}
+
+bool PlatformUtils::ExecuteProcess(const TEString &command, const TEString &workingDir,
+                                   int &outExitCode, TEString &outStdOut, TEString &outStdErr)
+{
+    TEString cmd = command;
+    if (!workingDir.IsEmpty())
+    {
+        cmd = "cd \"" + workingDir + "\" && " + command;
+    }
+
+    FILE *pipe = popen(cmd.c_str(), "r");
+    if (!pipe)
+    {
+        outExitCode = -1;
+        outStdErr = "Failed to run command";
+        return false;
+    }
+
+    TEArray<uint8_t> readBuf;
+    readBuf.Resize(4096);
+    while (fgets(reinterpret_cast<char *>(readBuf.Data()), static_cast<int>(readBuf.Num()), pipe) != nullptr)
+    {
+        outStdOut.Append(reinterpret_cast<const char *>(readBuf.Data()));
+    }
+
+    outExitCode = pclose(pipe);
+    return (outExitCode == 0);
 }

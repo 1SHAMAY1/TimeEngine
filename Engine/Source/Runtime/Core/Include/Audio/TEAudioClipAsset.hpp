@@ -17,11 +17,16 @@ public:
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
 
     virtual TEString GetDefaultExtension() const override { return ".teaudio"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/AudioIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/Core/AudioIcon.png"; }
 
     virtual TERef<Asset> Clone() const override;
     virtual bool LoadFromFile(const TEString &path) override;
+    virtual bool SaveToFile(const TEString &path);
     virtual void OnContentBrowserCreate(const TEString &path) override;
+
+    virtual TEArray<TEString> GetSupportedImportExtensions() const override { return {".wav", ".mp3", ".ogg", ".flac"}; }
+    virtual bool ImportFromSource(const TEString &sourceFilePath, const struct AssetImportConfig &config,
+                                  const TEString &destinationAssetPath) override;
 
     AudioClipHandle GetAudioClipHandle() const { return m_ClipHandle; }
     const TEString &GetSourceFilePath() const { return m_SourceFilePath; }

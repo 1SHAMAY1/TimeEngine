@@ -172,6 +172,10 @@ public:
 
     int Find(const TEString &sub, ESearchCase searchCase = ESearchCase::CaseSensitive,
              ESearchDir searchDir = ESearchDir::FromStart, int startIdx = 0) const;
+    int Find(const TEString &sub, int startIdx) const
+    {
+        return Find(sub, ESearchCase::CaseSensitive, ESearchDir::FromStart, startIdx);
+    }
     int FindLast(const TEString &sub, ESearchCase searchCase = ESearchCase::CaseSensitive) const;
 
     TEString Left(size_t count) const;
@@ -223,12 +227,14 @@ public:
     bool ToBool() const;
     int ToInt() const;
     int64_t ToInt64() const;
+    uint64_t ToUInt64() const;
     float ToFloat() const;
     double ToDouble() const;
 
     static TEString FromBool(bool val);
     static TEString FromInt(int val);
     static TEString FromInt64(int64_t val);
+    static TEString FromUInt64(uint64_t val);
     static TEString FromFloat(float val, int precision = 2);
     static TEString FromDouble(double val, int precision = 4);
     static TEString FromVector(const TEVector &v);

@@ -169,6 +169,12 @@ TEString TEFileSystem::GetAbsolutePath(const TEString &relativePath)
     return TEString(fs::absolute(fs::path(relativePath.c_str()), ec).string());
 }
 
+TEString TEFileSystem::GetTempDirectory()
+{
+    std::error_code ec;
+    return TEString(fs::temp_directory_path(ec).string());
+}
+
 TEString TEFileSystem::ReadAllText(const TEString &path)
 {
     if (!Exists(path) || IsDirectory(path))

@@ -3,8 +3,6 @@
 #include "AudioListenerComponent.hpp"
 #include "AudioSource2DComponent.hpp"
 
-#include <algorithm>
-
 AudioWorld::~AudioWorld()
 {
     m_Sources.Clear();

@@ -23,6 +23,8 @@ void IWindow::SwapBuffers(void *nativeWindow)
         glfwSwapBuffers(static_cast<GLFWwindow *>(nativeWindow));
 }
 
+void *IWindow::GetProcAddressFunction() { return (void *)glfwGetProcAddress; }
+
 TEScope<IWindow> IWindow::Create(const WindowProps &props)
 {
 #ifdef TE_PLATFORM_WINDOWS

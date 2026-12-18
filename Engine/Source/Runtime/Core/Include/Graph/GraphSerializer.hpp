@@ -3,9 +3,8 @@
 #include "Graph/Graph.hpp"
 #include "PreRequisites.h"
 #include "EngineTypes/TEString.hpp"
-#include <functional>
 
-using NodeFactoryFn = std::function<TERef<GraphNode>(const TEString &nodeType)>;
+using NodeFactoryFn = TEFunction<TERef<GraphNode>(const TEString &nodeType)>;
 
 class TE_API GraphSerializer
 {

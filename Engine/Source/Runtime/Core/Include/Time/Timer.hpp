@@ -2,12 +2,11 @@
 
 #include "PreRequisites.h"
 #include "GameplayUtils.hpp"
-#include <functional>
 
 class Timer
 {
 public:
-    using Callback = std::function<void()>;
+    using Callback = TEFunction<void()>;
 
     struct TimerRef
     {

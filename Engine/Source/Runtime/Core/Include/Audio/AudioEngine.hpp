@@ -65,6 +65,15 @@ public:
     static void SetClipPosition(AudioClipHandle handle, const TEVector2 &pos);
     static void SetClipLoop(AudioClipHandle handle, bool loop);
 
+    // Static script reflection wrappers
+    static void PlayClip(AudioClipHandle handle) { Play(handle); }
+    static void PlayClipWithVolume(AudioClipHandle handle, float volume)
+    {
+        AudioPlayParams p;
+        p.Volume = volume;
+        Play(handle, p);
+    }
+
     // Procedural PCM Submission (used by TTS, synthesized instruments, audio generators)
     static void SubmitPCMFrames(const void *pFrames, uint64_t frameCount, uint32_t sampleRate = 44100,
                                 uint32_t channels = 2);

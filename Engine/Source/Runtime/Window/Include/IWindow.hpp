@@ -18,7 +18,7 @@ struct WindowProps
 class IWindow
 {
 public:
-    using EventCallbackFn = std::function<void(Event &)>;
+    using EventCallbackFn = TEFunction<void(Event &)>;
 
     virtual ~IWindow() = default;
 
@@ -42,6 +42,7 @@ public:
     static void *GetCurrentContext();
     static void MakeContextCurrent(void *context);
     static void SwapBuffers(void *nativeWindow);
+    static void *GetProcAddressFunction();
 
     static TEScope<IWindow> Create(const WindowProps &props = WindowProps());
 };

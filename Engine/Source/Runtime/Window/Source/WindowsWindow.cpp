@@ -28,7 +28,7 @@
 #include <GLFW/glfw3native.h>
 #endif
 
-// Engine headers (windows.h already in scope — no macro surprise)
+// Engine headers (windows.h already in scope â€” no macro surprise)
 #include "AssetManager.hpp"
 #include "Events/ApplicationEvent.h"
 #include "Events/KeyEvent.h"
@@ -36,7 +36,10 @@
 #include "Log.h"
 #include "Settings/EngineSettings.hpp"
 #include "Input.hpp"
+#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
 #include "Renderer/DirectX11/DirectX11RendererAPI.hpp"
+#endif
+#include "Renderer/Vulkan/VulkanContext.hpp"
 #include "RenderCommand.hpp"
 #include "RendererContext.hpp"
 #include "Utils/TEFileSystem.hpp"
@@ -76,8 +79,16 @@ void WindowsWindow::Init(const WindowProps &props)
     switch (RendererContext::GetAPI())
     {
     case GraphicsAPI::OpenGL:
+        glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_API);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
+        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+        glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+        break;
     case GraphicsAPI::OpenGLES:
-        // Default GLFW context creation
+        glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
         break;
     case GraphicsAPI::Vulkan:
     case GraphicsAPI::DirectX11:
@@ -105,8 +116,9 @@ void WindowsWindow::Init(const WindowProps &props)
         HWND hWnd = glfwGetWin32Window(m_Window);
         if (hWnd)
         {
-            // 1. Black background brush prevents white unpainted GDI flash
-            SetClassLongPtrW(hWnd, GCLP_HBRBACKGROUND, (LONG_PTR)GetStockObject(BLACK_BRUSH));
+            // 1. Dark background brush (#0B0E14) prevents white unpainted GDI flash
+            static HBRUSH s_DarkBrush = CreateSolidBrush(RGB(11, 14, 20));
+            SetClassLongPtrW(hWnd, GCLP_HBRBACKGROUND, (LONG_PTR)s_DarkBrush);
 
             // 2. Windows 10/11 Dark Mode Title Bar
             BOOL darkMode = TRUE;
@@ -161,10 +173,11 @@ void WindowsWindow::Init(const WindowProps &props)
     {
         glfwMakeContextCurrent(m_Window);
     }
-#ifdef TE_PLATFORM_WINDOWS
+#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
     else if (RendererContext::GetAPI() == GraphicsAPI::DirectX11)
     {
         HWND hwnd = glfwGetWin32Window(m_Window);
+        RenderCommand::RecreateAPI();
         auto *apiInstance = RenderCommand::GetAPIInstance();
         auto *dx11API = dynamic_cast<DirectX11RendererAPI *>(apiInstance);
         if (dx11API)
@@ -177,6 +190,13 @@ void WindowsWindow::Init(const WindowProps &props)
         }
     }
 #endif
+    else if (RendererContext::GetAPI() == GraphicsAPI::Vulkan)
+    {
+#ifdef TE_SUPPORT_VULKAN
+        RenderCommand::RecreateAPI();
+        VulkanContext::Init(m_Window);
+#endif
+    }
     glfwSetWindowUserPointer(m_Window, &m_Data);
 
     Input::Init(m_Window); // Register window with input system
@@ -351,8 +371,10 @@ void WindowsWindow::OnUpdate()
 
 void WindowsWindow::SetVSync(bool enabled)
 {
-    if (m_Window)
+    if (m_Window && (RendererContext::GetAPI() == GraphicsAPI::OpenGL || RendererContext::GetAPI() == GraphicsAPI::OpenGLES))
+    {
         glfwSwapInterval(enabled ? 1 : 0);
+    }
     m_Data.VSync = enabled;
 }
 

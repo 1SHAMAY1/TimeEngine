@@ -104,20 +104,39 @@ public:
 private:
     void ThreadLoop()
     {
-        GraphicsAPI currentAPI = RendererContext::GetAPI();
+        GraphicsAPI activeContextAPI = GraphicsAPI::None;
 
-        if (currentAPI == GraphicsAPI::OpenGL || currentAPI == GraphicsAPI::OpenGLES)
-        {
+        auto updateContext = [this, &activeContextAPI](GraphicsAPI targetAPI) {
+            if (activeContextAPI == targetAPI)
+                return;
+
+            if (activeContextAPI == GraphicsAPI::OpenGL || activeContextAPI == GraphicsAPI::OpenGLES)
+            {
 #if defined(TE_SUPPORT_OPENGL)
-            if (m_NativeWindow)
-                IWindow::MakeContextCurrent(m_NativeWindow);
+                IWindow::MakeContextCurrent(nullptr);
 #endif
-        }
+            }
+
+            activeContextAPI = targetAPI;
+            if (activeContextAPI == GraphicsAPI::OpenGL || activeContextAPI == GraphicsAPI::OpenGLES)
+            {
+#if defined(TE_SUPPORT_OPENGL)
+                if (m_NativeWindow)
+                {
+                    IWindow::MakeContextCurrent(m_NativeWindow);
+                    void *proc = IWindow::GetProcAddressFunction();
+                    if (proc)
+                        RenderCommand::LoadLoader((void *(*)(const char *))proc);
+                }
+#endif
+            }
+        };
+
+        updateContext(RendererContext::GetAPI());
 
 #if defined(TE_EDITOR)
         TimeGUI::InitOpenGLBackend(); // routes to active render backend
 #endif
-
         while (true)
         {
             std::function<void()> currentJob = nullptr;
@@ -140,6 +159,10 @@ private:
                 }
             }
 
+            GraphicsAPI currentAPI = RendererContext::GetAPI();
+            if (activeContextAPI != currentAPI)
+                updateContext(currentAPI);
+
             for (size_t i = 0; i < tasks.Num(); ++i)
             {
                 if (tasks[i])
@@ -153,9 +176,8 @@ private:
                 switch (currentAPI)
                 {
                 case GraphicsAPI::DirectX11:
-#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
+                case GraphicsAPI::Vulkan:
                     RenderCommand::Present();
-#endif
                     break;
                 case GraphicsAPI::OpenGL:
                 case GraphicsAPI::OpenGLES:
@@ -181,7 +203,7 @@ private:
 #if defined(TE_EDITOR)
         TimeGUI::ShutdownOpenGLBackend();
 #endif
-        if (currentAPI == GraphicsAPI::OpenGL || currentAPI == GraphicsAPI::OpenGLES)
+        if (activeContextAPI == GraphicsAPI::OpenGL || activeContextAPI == GraphicsAPI::OpenGLES)
         {
 #if defined(TE_SUPPORT_OPENGL)
             IWindow::MakeContextCurrent(nullptr);
@@ -280,6 +302,70 @@ private:
     bool m_FrameDone = true;
 };
 
+class AudioThread
+{
+public:
+    AudioThread() : m_Running(true) { m_Thread = TEThread(&AudioThread::ThreadLoop, this); }
+
+    ~AudioThread() { Shutdown(); }
+
+    void Shutdown()
+    {
+        if (m_Running)
+        {
+            {
+                TELockGuard<TEMutex> lock(m_Mutex);
+                m_Running = false;
+            }
+            m_WorkCV.notify_all();
+            if (m_Thread.joinable())
+                m_Thread.join();
+        }
+    }
+
+    void SubmitTask(const TEAction &task)
+    {
+        if (!task)
+            return;
+        {
+            TELockGuard<TEMutex> lock(m_Mutex);
+            m_PendingTasks.Add(task);
+        }
+        m_WorkCV.notify_one();
+    }
+
+private:
+    void ThreadLoop()
+    {
+        while (true)
+        {
+            TEArray<TEAction> tasks;
+            {
+                TEUniqueLock<TEMutex> lock(m_Mutex);
+                m_WorkCV.wait(lock, [this]() { return !m_PendingTasks.IsEmpty() || !m_Running; });
+
+                if (!m_Running && m_PendingTasks.IsEmpty())
+                    break;
+
+                tasks = TEMove(m_PendingTasks);
+                m_PendingTasks.Clear();
+            }
+
+            for (size_t i = 0; i < tasks.Num(); ++i)
+            {
+                if (tasks[i])
+                    tasks[i]();
+            }
+        }
+    }
+
+    TEThread m_Thread;
+    TEArray<TEAction> m_PendingTasks;
+    TEMutex m_Mutex;
+    TEConditionVariable m_WorkCV;
+    bool m_Running = false;
+};
+
 enum class TaskType
 {
     MAIN,
@@ -287,7 +373,8 @@ enum class TaskType
     GAMEPLAY,
     AI,
     CALC,
-    WIDGET
+    WIDGET,
+    AUDIO
 };
 
 class TaskSystem
@@ -312,11 +399,17 @@ public:
     static void SubmitWidgetFrame(const std::function<void()> &widgetJob);
     static void WaitWidgetFrame();
 
+    // Audio Thread
+    static void InitAudioThread();
+    static void ShutdownAudioThread();
+    static void SubmitAudioTask(const TEAction &audioJob);
+
 private:
     inline static TEMap<TaskType, TEScope<ThreadPool>> threadPools;
     inline static TEMap<TaskType, bool> threadEnabled;
     inline static TEScope<RenderThread> s_RenderThread;
     inline static TEScope<WidgetThread> s_WidgetThread;
+    inline static TEScope<AudioThread> s_AudioThread;
 };
 
 #include "TaskSystem.inl"

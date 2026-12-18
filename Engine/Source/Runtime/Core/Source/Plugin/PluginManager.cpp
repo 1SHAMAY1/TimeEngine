@@ -7,8 +7,22 @@
 #include "ShortcutManager.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
-#include <sstream>
+#include "AssetManager.hpp"
+#include "Settings/EngineSettingsRegistry.hpp"
+#include "AssetEditorRegistry.hpp"
+#include "EditorMenubarRegistry.hpp"
+#include "EditorSettingsRegistry.hpp"
+#include "EditorToolbarRegistry.hpp"
+#include "Editor/Panels/IEditorPanel.hpp"
+#include "ProjectSettingsRegistry.hpp"
+#include "ViewportOverlayRegistry.hpp"
+#include "EditorMode.hpp"
+#include "EditorMenubarOverlay.hpp"
+#include "EditorToolbarOverlay.hpp"
+#include "Editor/DragDrop/DragDropRegistry.hpp"
+#include "TestRegistry.hpp"
+#include "Reflection/TEReflection.hpp"
+#include "MathUtils.hpp"
 
 #ifndef TE_PLATFORM_WINDOWS
 #include <dlfcn.h>
@@ -93,29 +107,12 @@ static TEString ResolvePluginLibraryPath(const PluginInfo &info, const TEString 
 
 using CreatePluginFn = void (*)(TERef<IPlugin> &);
 
-#include "AssetManager.hpp"
-#include "Settings/EngineSettingsRegistry.hpp"
-#include "AssetEditorRegistry.hpp"
-#include "EditorMenubarRegistry.hpp"
-#include "EditorSettingsRegistry.hpp"
-#include "EditorToolbarRegistry.hpp"
-#include "Editor/Panels/IEditorPanel.hpp"
-#include "ProjectSettingsRegistry.hpp"
-#include "ViewportOverlayRegistry.hpp"
-#include "EditorMode.hpp"
-#include "EditorMenubarOverlay.hpp"
-#include "EditorToolbarOverlay.hpp"
-#include "Editor/DragDrop/DragDropRegistry.hpp"
-#include "TestRegistry.hpp"
-#include <mutex>
-#include <algorithm>
-
 static TEChannel<PluginProgressMessage> s_AsyncProgressChannel;
 static TEScope<ThreadPool> s_AsyncLoadingPool = nullptr;
-static std::atomic<bool> s_AsyncLoadingStarted{false};
-static std::atomic<bool> s_AsyncLoadingComplete{false};
-static std::atomic<bool> s_AsyncLoadingCancelled{false};
-static std::mutex s_PluginManagerMutex;
+static TEAtomic<bool> s_AsyncLoadingStarted{false};
+static TEAtomic<bool> s_AsyncLoadingComplete{false};
+static TEAtomic<bool> s_AsyncLoadingCancelled{false};
+static TEMutex s_PluginManagerMutex;
 
 void PluginManager::Initialize()
 {
@@ -151,7 +148,7 @@ bool PluginManager::StepLoadNextPlugin(TEString &outCurrentPluginName, size_t &o
 
     outTotalCount = totalEnabled;
     {
-        std::lock_guard<std::mutex> lock(s_PluginManagerMutex);
+        TELockGuard<TEMutex> lock(s_PluginManagerMutex);
         outLoadedCount = s_LoadedPluginInstances.Size();
     }
 
@@ -163,7 +160,7 @@ bool PluginManager::StepLoadNextPlugin(TEString &outCurrentPluginName, size_t &o
             outCurrentPluginName = info.Name;
             LoadPlugin(info.Path);
             {
-                std::lock_guard<std::mutex> lock(s_PluginManagerMutex);
+                TELockGuard<TEMutex> lock(s_PluginManagerMutex);
                 outLoadedCount = s_LoadedPluginInstances.Size();
             }
             return true;
@@ -207,15 +204,15 @@ void PluginManager::StartAsyncLoading()
         return;
     }
 
-    unsigned int hwThreads = std::thread::hardware_concurrency();
-    size_t poolThreads = std::clamp(hwThreads > 0 ? hwThreads : 4u, 2u, 8u);
+    unsigned int hwThreads = TEGetHardwareConcurrency();
+    size_t poolThreads = Clamp(hwThreads > 0 ? (size_t)hwThreads : 4u, (size_t)2u, (size_t)8u);
 
     if (!s_AsyncLoadingPool)
     {
         s_AsyncLoadingPool = CreateScope<ThreadPool>(poolThreads);
     }
 
-    auto completedCount = CreateRef<std::atomic<size_t>>(0);
+    auto completedCount = CreateRef<TEAtomic<size_t>>(0);
     size_t totalPlugins = totalEnabled;
 
     for (size_t i = 0; i < s_DiscoveredPlugins.Size(); ++i)
@@ -230,7 +227,7 @@ void PluginManager::StartAsyncLoading()
         s_AsyncLoadingPool->Enqueue(
             [pluginPath, pluginName, totalPlugins, completedCount]()
             {
-                if (s_AsyncLoadingCancelled.load(std::memory_order_relaxed))
+                if (s_AsyncLoadingCancelled.load())
                     return;
 
                 PluginProgressMessage startMsg;
@@ -298,7 +295,7 @@ float PluginManager::GetLoadProgress()
     }
     if (total == 0)
         return 1.0f;
-    std::lock_guard<std::mutex> lock(s_PluginManagerMutex);
+    TELockGuard<TEMutex> lock(s_PluginManagerMutex);
     return (float)s_LoadedPluginInstances.Size() / (float)total;
 }
 
@@ -328,25 +325,40 @@ void PluginManager::Shutdown()
     EditorToolbarOverlayRegistry::Clear();
     DragDropRegistry::Clear();
     TestRegistry::Clear();
+    TEReflectionRegistry::Get().ClearPluginRegistrations();
 
     // Unload in reverse order of loading
-    std::lock_guard<std::mutex> lock(s_PluginManagerMutex);
+    TELockGuard<TEMutex> lock(s_PluginManagerMutex);
+    
+    // Step 1: Call OnUnload on all plugin instances
     for (auto it = s_LoadedPluginInstances.rbegin(); it != s_LoadedPluginInstances.rend(); ++it)
     {
         if (it->Instance)
         {
             TE_CORE_INFO("Unloading plugin: ", it->Info.Name);
             it->Instance->OnUnload();
-            it->Instance = nullptr;
         }
-        if (it->Module)
+    }
+
+    // Step 2: Destroy all IPlugin shared pointers while ALL DLLs remain mapped in memory
+    for (auto &inst : s_LoadedPluginInstances)
+    {
+        inst.Instance.reset();
+    }
+    s_LoadedPlugins.Clear();
+    s_DiscoveredPlugins.Clear();
+    TEReflectionRegistry::Get().ClearPluginRegistrations();
+
+    // Step 3: Now that zero plugin objects or control blocks exist, safely unload DLL modules
+    for (auto &inst : s_LoadedPluginInstances)
+    {
+        if (inst.Module)
         {
-            FreeLibrary(it->Module);
+            FreeLibrary(inst.Module);
+            inst.Module = nullptr;
         }
     }
     s_LoadedPluginInstances.Clear();
-    s_LoadedPlugins.Clear();
-    s_DiscoveredPlugins.Clear();
     s_NextLoadIndex = 0;
     s_FullyLoaded = false;
 }
@@ -479,6 +491,11 @@ void PluginManager::DiscoverPlugins()
             }
         }
     }
+
+    if (auto activeProject = Project::GetActive())
+    {
+        SyncWithProject(activeProject);
+    }
 }
 
 bool PluginManager::ParsePluginDescriptor(const TEString &path, PluginInfo &outInfo)
@@ -515,7 +532,7 @@ bool PluginManager::ParsePluginDescriptor(const TEString &path, PluginInfo &outI
 
 TERef<IPlugin> PluginManager::GetPluginInstance(const TEString &name)
 {
-    std::lock_guard<std::mutex> lock(s_PluginManagerMutex);
+    TELockGuard<TEMutex> lock(s_PluginManagerMutex);
     for (const auto &instance : s_LoadedPluginInstances)
     {
         if (instance.Info.Name == name)
@@ -537,13 +554,19 @@ void PluginManager::LoadPlugin(const TEString &pluginDescriptorPath)
 
     // Check if already loaded
     {
-        std::lock_guard<std::mutex> lock(s_PluginManagerMutex);
+        TELockGuard<TEMutex> lock(s_PluginManagerMutex);
         for (const auto &instance : s_LoadedPluginInstances)
         {
             if (instance.Info.Name == info.Name)
                 return;
         }
     }
+
+    struct PluginReflectionScope
+    {
+        PluginReflectionScope() { TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(true); }
+        ~PluginReflectionScope() { TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false); }
+    } reflectionScope;
 
     TE_CORE_INFO("Loading plugin library: ", info.LibraryPath);
 #ifdef TE_PLATFORM_WINDOWS
@@ -584,7 +607,7 @@ void PluginManager::LoadPlugin(const TEString &pluginDescriptorPath)
     loaded.Instance = instance;
 
     {
-        std::lock_guard<std::mutex> lock(s_PluginManagerMutex);
+        TELockGuard<TEMutex> lock(s_PluginManagerMutex);
         s_LoadedPluginInstances.Add(loaded);
         s_LoadedPlugins.Add(info);
     }
@@ -596,7 +619,7 @@ void PluginManager::LoadPlugin(const TEString &pluginDescriptorPath)
 
 void PluginManager::UnloadPlugin(const TEString &name)
 {
-    std::lock_guard<std::mutex> lock(s_PluginManagerMutex);
+    TELockGuard<TEMutex> lock(s_PluginManagerMutex);
     for (size_t i = 0; i < s_LoadedPluginInstances.Size(); ++i)
     {
         if (s_LoadedPluginInstances[i].Info.Name == name)
@@ -606,6 +629,7 @@ void PluginManager::UnloadPlugin(const TEString &name)
                 s_LoadedPluginInstances[i].Instance->OnUnload();
                 s_LoadedPluginInstances[i].Instance.reset();
             }
+            TEReflectionRegistry::Get().ClearPluginRegistrations();
             if (s_LoadedPluginInstances[i].Module)
             {
                 FreeLibrary(s_LoadedPluginInstances[i].Module);
@@ -621,6 +645,21 @@ void PluginManager::UnloadPlugin(const TEString &name)
         {
             s_LoadedPlugins.RemoveAt(i);
             break;
+        }
+    }
+}
+
+void PluginManager::SyncWithProject(TERef<Project> project)
+{
+    if (!project)
+        return;
+
+    const auto &config = project->GetConfig();
+    if (!config.EnabledPlugins.IsEmpty())
+    {
+        for (auto &info : s_DiscoveredPlugins)
+        {
+            info.Enabled = config.EnabledPlugins.Contains(info.Name);
         }
     }
 }
@@ -641,37 +680,42 @@ void PluginManager::SetPluginEnabled(const TEString &name, bool enabled)
                                       {
                                           if (line.StartsWith("Enabled:"))
                                           {
-                                              lines.push_back("Enabled: " + TEString(enabled ? "true" : "false"));
+                                              lines.Add("Enabled: " + TEString(enabled ? "true" : "false"));
                                               hasEnabled = true;
                                           }
                                           else
                                           {
-                                              lines.push_back(line);
+                                              lines.Add(line);
                                           }
                                           return true;
                                       });
 
             if (!hasEnabled)
             {
-                lines.push_back("Enabled: " + TEString(enabled ? "true" : "false"));
+                lines.Add("Enabled: " + TEString(enabled ? "true" : "false"));
             }
 
-            std::ofstream hout(info.Path.c_str());
-            if (hout.is_open())
+            TEString fileContent;
+            for (const auto &l : lines)
             {
-                for (const auto &l : lines)
+                fileContent += l + "\n";
+            }
+            TEFileSystem::WriteAllText(info.Path, fileContent);
+
+            if (auto activeProject = Project::GetActive())
+            {
+                auto &config = activeProject->GetConfig();
+                if (enabled)
                 {
-                    hout << l.c_str() << "\n";
+                    if (!config.EnabledPlugins.Contains(name))
+                        config.EnabledPlugins.Add(name);
                 }
-            }
-
-            if (enabled)
-            {
-                LoadPlugin(info.Path);
-            }
-            else
-            {
-                UnloadPlugin(name);
+                else
+                {
+                    config.EnabledPlugins.Remove(name);
+                }
+                TEString projPath = Project::GetProjectDirectory() / (config.Name + ".teproj");
+                Project::SaveActive(projPath);
             }
             break;
         }

@@ -716,6 +716,18 @@ int64_t TEString::ToInt64() const
     }
 }
 
+uint64_t TEString::ToUInt64() const
+{
+    try
+    {
+        return std::stoull(m_Data);
+    }
+    catch (...)
+    {
+        return 0;
+    }
+}
+
 float TEString::ToFloat() const
 {
     try
@@ -745,6 +757,8 @@ TEString TEString::FromBool(bool val) { return val ? "true" : "false"; }
 TEString TEString::FromInt(int val) { return std::to_string(val); }
 
 TEString TEString::FromInt64(int64_t val) { return std::to_string(val); }
+
+TEString TEString::FromUInt64(uint64_t val) { return std::to_string(val); }
 
 TEString TEString::FromFloat(float val, int precision)
 {

@@ -1,11 +1,11 @@
-﻿#pragma once
+#pragma once
 
-#include <functional>
+#include "PreRequisites.h"
 
 class Ticker
 {
 public:
-    using Callback = std::function<void(float &deltaTime, float totalTime)>;
+    using Callback = TEFunction<void(float &deltaTime, float totalTime)>;
 
     Ticker(Callback callback, float rate = 0.0f);
     ~Ticker();
