@@ -14,11 +14,14 @@ public:
     TerminalPanel();
     TEString GetID() const override { return "Terminal"; }
     TEString GetTitle() const override { return "Console & Terminal"; }
+    bool IsDefaultOpen() const override { return true; }
+    EDockLocation GetDefaultDockLocation() const override { return EDockLocation::Bottom; }
+    int GetDefaultDockPriority() const override { return 20; }
     void OnAttach() override;
-    void OnTimeGUIRender(Ref<EditorLayer> editor) override;
+    void OnTimeGUIRender(TERef<EditorLayer> editor) override;
 
 private:
-    void ExecuteTerminalCommand(const TEString &commandLine, Ref<EditorLayer> editor);
+    void ExecuteTerminalCommand(const TEString &commandLine, TERef<EditorLayer> editor);
     void ExecuteSystemCLI(const TEString &cmd);
 
     ETerminalViewMode m_ViewMode = ETerminalViewMode::ConsoleLogs;

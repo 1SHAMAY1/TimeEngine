@@ -18,7 +18,7 @@ static bool s_IsSavingAndExiting = false;
 static bool s_IsRestartPending = false;
 static float s_ExitTimer = 0.0f;
 static TEMap<TEString, bool> s_SaveSelectionMap;
-static std::function<void()> s_OnSaveProceedCallback = nullptr;
+static TEFunction<void()> s_OnSaveProceedCallback = nullptr;
 
 void SaveAllToolbarOverlay::OpenSaveModal(bool isAppExit)
 {
@@ -37,7 +37,7 @@ void SaveAllToolbarOverlay::OpenSaveModal(bool isAppExit)
     s_ShowSaveModal = true;
     s_PendingOpenSaveModal = true;
     s_IsAppExitCloseModal = isAppExit;
-    s_SaveSelectionMap.clear();
+    s_SaveSelectionMap.Clear();
     for (size_t i = 0; i < dirtyList.Num(); ++i)
     {
         auto &savable = dirtyList[i];
@@ -46,13 +46,13 @@ void SaveAllToolbarOverlay::OpenSaveModal(bool isAppExit)
     }
 }
 
-void SaveAllToolbarOverlay::OpenSaveModalWithAction(std::function<void()> onProceed)
+void SaveAllToolbarOverlay::OpenSaveModalWithAction(TEFunction<void()> onProceed)
 {
     s_OnSaveProceedCallback = onProceed;
     s_ShowSaveModal = true;
     s_PendingOpenSaveModal = true;
     s_IsAppExitCloseModal = false;
-    s_SaveSelectionMap.clear();
+    s_SaveSelectionMap.Clear();
     auto dirtyList = EditorSaveManager::GetDirtySavables();
     for (size_t i = 0; i < dirtyList.Num(); ++i)
     {
@@ -62,22 +62,30 @@ void SaveAllToolbarOverlay::OpenSaveModalWithAction(std::function<void()> onProc
     }
 }
 
-bool SaveAllToolbarOverlay::OnShortcut(const TEString &shortcutId, Ref<EditorLayer> editor)
+bool SaveAllToolbarOverlay::OnShortcut(const TEString &shortcutId, TERef<EditorLayer> editor)
 {
     if (shortcutId == "Editor_SaveAll")
     {
-        OpenSaveModal();
+        EditorSaveManager::SaveAll();
+        return true;
+    }
+    if (shortcutId == "Editor_Save")
+    {
+        if (EditorSaveManager::GetActiveSavable())
+            EditorSaveManager::SaveActive();
+        else
+            OpenSaveModal(false);
         return true;
     }
     return false;
 }
 
-void SaveAllToolbarOverlay::RegisterToolbarItems(Ref<EditorLayer> editor)
+void SaveAllToolbarOverlay::RegisterToolbarItems(TERef<EditorLayer> editor)
 {
     // Register interface-decoupled save prompt callbacks so EditorLayer/Menubar/ContentBrowser
     // can call EditorSaveManager::RequestSavePrompt() without knowing about this toolbar class.
     EditorSaveManager::SetSavePromptCallback([](bool isAppExit) { SaveAllToolbarOverlay::OpenSaveModal(isAppExit); });
-    EditorSaveManager::SetSavePromptWithActionCallback([](std::function<void()> action)
+    EditorSaveManager::SetSavePromptWithActionCallback([](TEFunction<void()> action)
                                                        { SaveAllToolbarOverlay::OpenSaveModalWithAction(action); });
 
     EditorToolbarItem item;
@@ -90,7 +98,7 @@ void SaveAllToolbarOverlay::RegisterToolbarItems(Ref<EditorLayer> editor)
     EditorToolbarRegistry::RegisterItem(item);
 }
 
-void SaveAllToolbarOverlay::OnCustomRender(const TEString &itemId, Ref<EditorLayer> editor)
+void SaveAllToolbarOverlay::OnCustomRender(const TEString &itemId, TERef<EditorLayer> editor)
 {
     bool hasDirty = EditorSaveManager::HasUnsavedChanges();
     size_t dirtyCount = EditorSaveManager::GetDirtyCount();
@@ -144,16 +152,17 @@ void SaveAllToolbarOverlay::OnCustomRender(const TEString &itemId, Ref<EditorLay
     if (TimeGUI::BeginPopupModal("Save Content", &s_ShowSaveModal, TimeGUI::TimeGUIWindowFlags_NoResize))
     {
         TEVector2 headerIconPos = TimeGUI::GetCursorScreenPos();
-        EditorUtils::DrawSaveIcon(TEVector2(headerIconPos.x, headerIconPos.y + 2.0f),
-                                  TEVector2(headerIconPos.x + 18.0f, headerIconPos.y + 20.0f), hasDirty);
-        TimeGUI::SetCursorPosX(TimeGUI::GetCursorPosX() + 24.0f);
+        TimeGUI::Dummy(TEVector2(18.0f, 18.0f));
+        EditorUtils::DrawSaveIcon(TEVector2(headerIconPos.x, headerIconPos.y + 1.0f),
+                                  TEVector2(headerIconPos.x + 18.0f, headerIconPos.y + 19.0f), hasDirty);
+        TimeGUI::SameLine(0.0f, 8.0f);
         TimeGUI::TextColored(TEColor(0.95f, 0.95f, 0.95f, 1.0f), TEString("Save Content / Modified Files"));
         TimeGUI::TextDisabled("Select the files/assets you wish to save to disk.");
         TimeGUI::Separator();
 
         auto dirtyList = EditorSaveManager::GetDirtySavables();
 
-        if (TimeGUI::Button("Select All", TEVector2(90.0f, 22.0f)))
+        if (TimeGUI::Button("Select All", TEVector2(100.0f, 26.0f)))
         {
             for (size_t i = 0; i < dirtyList.Num(); ++i)
             {
@@ -163,7 +172,7 @@ void SaveAllToolbarOverlay::OnCustomRender(const TEString &itemId, Ref<EditorLay
             }
         }
         TimeGUI::SameLine(0, 8);
-        if (TimeGUI::Button("Deselect All", TEVector2(90.0f, 22.0f)))
+        if (TimeGUI::Button("Deselect All", TEVector2(110.0f, 26.0f)))
         {
             for (size_t i = 0; i < dirtyList.Num(); ++i)
             {
@@ -234,9 +243,7 @@ void SaveAllToolbarOverlay::OnCustomRender(const TEString &itemId, Ref<EditorLay
         if (s_IsAppExitCloseModal || s_OnSaveProceedCallback != nullptr)
         {
             TimeGUI::SameLine(0, 8);
-            TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.55f, 0.22f, 0.22f, 0.95f));
-            TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.70f, 0.28f, 0.28f, 1.0f));
-            if (TimeGUI::Button("Don't Save", TEVector2(100.0f, 28.0f)))
+            if (EditorUtils::DangerButton("Don't Save", TEVector2(100.0f, 28.0f)))
             {
                 s_ShowSaveModal = false;
                 TimeGUI::CloseCurrentPopup();
@@ -260,13 +267,10 @@ void SaveAllToolbarOverlay::OnCustomRender(const TEString &itemId, Ref<EditorLay
                     action();
                 }
             }
-            TimeGUI::PopStyleColor(2);
         }
 
         TimeGUI::SameLine(0, 12);
-        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.18f, 0.52f, 0.28f, 0.95f));
-        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.22f, 0.62f, 0.35f, 1.0f));
-        if (TimeGUI::Button("Save Selected", TEVector2(140.0f, 28.0f)))
+        if (EditorUtils::SuccessButton("Save Selected", TEVector2(140.0f, 28.0f)))
         {
             for (size_t i = 0; i < dirtyList.Num(); ++i)
             {
@@ -288,12 +292,9 @@ void SaveAllToolbarOverlay::OnCustomRender(const TEString &itemId, Ref<EditorLay
                 action();
             }
         }
-        TimeGUI::PopStyleColor(2);
 
         TimeGUI::SameLine(0, 8);
-        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.20f, 0.40f, 0.75f, 0.95f));
-        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.26f, 0.50f, 0.90f, 1.0f));
-        if (TimeGUI::Button("Save All", TEVector2(100.0f, 28.0f)))
+        if (EditorUtils::SuccessButton("Save All", TEVector2(100.0f, 28.0f)))
         {
             EditorSaveManager::SaveAll();
             s_ShowSaveModal = false;
@@ -310,7 +311,6 @@ void SaveAllToolbarOverlay::OnCustomRender(const TEString &itemId, Ref<EditorLay
                 action();
             }
         }
-        TimeGUI::PopStyleColor(2);
         TimeGUI::EndPopup();
     }
 
@@ -336,8 +336,8 @@ void SaveAllToolbarOverlay::OnCustomRender(const TEString &itemId, Ref<EditorLay
             float barW = TimeGUI::GetContentRegionAvail().x;
             float barH = 16.0f;
             TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-            dl.AddRectFilled(pMin, TEVector2(pMin.x + barW, pMin.y + barH), IM_COL32(30, 36, 48, 255), 4.0f);
-            dl.AddRectFilled(pMin, TEVector2(pMin.x + barW * progress, pMin.y + barH), IM_COL32(50, 160, 90, 255),
+            dl.AddRectFilled(pMin, TEVector2(pMin.x + barW, pMin.y + barH), TIMEGUI_COL32(30, 36, 48, 255), 4.0f);
+            dl.AddRectFilled(pMin, TEVector2(pMin.x + barW * progress, pMin.y + barH), TIMEGUI_COL32(50, 160, 90, 255),
                              4.0f);
             TimeGUI::EndPopup();
         }

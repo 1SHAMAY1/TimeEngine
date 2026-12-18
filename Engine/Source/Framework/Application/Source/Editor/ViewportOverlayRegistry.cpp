@@ -1,6 +1,5 @@
 #include "PreRequisites.h"
 #include "ViewportOverlayRegistry.hpp"
-#include <algorithm>
 
 static TEMap<TEString, ViewportOverlayItem> &GetItemsMap()
 {
@@ -10,7 +9,7 @@ static TEMap<TEString, ViewportOverlayItem> &GetItemsMap()
 
 void ViewportOverlayRegistry::RegisterItem(const ViewportOverlayItem &item)
 {
-    if (!item.id.empty())
+    if (!item.id.IsEmpty())
     {
         GetItemsMap()[item.id] = item;
     }
@@ -33,8 +32,7 @@ TEArray<ViewportOverlayItem> ViewportOverlayRegistry::GetItems(ViewportOverlayCo
         }
     }
 
-    std::sort(result.begin(), result.end(),
-              [](const ViewportOverlayItem &a, const ViewportOverlayItem &b) { return a.priority < b.priority; });
+    result.Sort([](const ViewportOverlayItem &a, const ViewportOverlayItem &b) { return a.priority < b.priority; });
 
     return result;
 }

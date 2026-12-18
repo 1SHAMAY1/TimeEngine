@@ -1,6 +1,10 @@
 #include "PreRequisites.h"
 #include "SpriteSheetAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "Editor/UIIconAtlas.hpp"
+#include "EditorUtils.hpp"
+#include "Editor/History/EditorCommandHistory.hpp"
+#include "Editor/History/Commands/ChangeAssetTextureCommand.hpp"
 #include "SpriteSheet.hpp"
 #include "SpriteSheetSerializer.hpp"
 #include "Texture.hpp"
@@ -10,7 +14,7 @@
 
 void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto sheet = std::dynamic_pointer_cast<SpriteSheet>(tab.LoadedAsset);
+    auto sheet = DynamicCastRef<SpriteSheet>(tab.LoadedAsset);
     if (!sheet)
     {
         sheet = CreateRef<SpriteSheet>();
@@ -33,6 +37,11 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
     // --- LEFT PANEL: Controls, Grid Cutter & Anim Sequence Manager ---
     TimeGUI::BeginChild("SheetLeftPanel", TEVector2(0.0f, 0.0f), false);
 
+    if (sheet->GetName().empty() || sheet->GetName() == "New Sprite Sheet")
+    {
+        sheet->SetName(tab.AssetPath.GetStem());
+    }
+
     TimeGUI::Text("SpriteSheet Settings & Slicer");
     TimeGUI::TextDisabled("Name: %s", sheet->GetName().c_str());
     TimeGUI::SameLine();
@@ -44,36 +53,43 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TEString curTexPath = sheet->GetTexturePath();
-    if (!curTexPath.empty() && !sheet->GetTexture())
+    if (!sheet->GetTexture())
     {
-        TEString parentRel = tab.AssetPath.GetParentPath() / curTexPath;
-        if (TEFileSystem::Exists(parentRel))
-            sheet->SetTexturePath(parentRel);
-        else
+        if (!curTexPath.empty())
         {
-            TEString fnRel = tab.AssetPath.GetParentPath() / curTexPath.GetFilename();
-            if (TEFileSystem::Exists(fnRel))
-                sheet->SetTexturePath(fnRel);
+            TEString parentRel = (tab.AssetPath.GetParentPath() / curTexPath).LexicallyNormal();
+            if (TEFileSystem::Exists(parentRel))
+                sheet->SetTexturePath(parentRel);
+            else
+            {
+                TEString fnRel = (tab.AssetPath.GetParentPath() / curTexPath.GetFilename()).LexicallyNormal();
+                if (TEFileSystem::Exists(fnRel))
+                    sheet->SetTexturePath(fnRel);
+            }
+        }
+
+        // Auto-resolve matching .tetexture engine asset with the same base name in asset directory
+        if (!sheet->GetTexture())
+        {
+            TEString stem = tab.AssetPath.GetStem();
+            TEString parentDir = tab.AssetPath.GetParentPath();
+            TEString candidateTetex = (parentDir / (stem + ".tetexture")).LexicallyNormal();
+
+            if (TEFileSystem::Exists(candidateTetex))
+                sheet->SetTexturePath(candidateTetex);
         }
     }
 
-    TEString texPathBuf = sheet->GetTexturePath();
-    if (TimeGUI::InputText("Source Texture", texPathBuf))
+    AssetHandle oldHandle = sheet->GetTextureHandle();
+    AssetHandle currentTexHandle = oldHandle;
+    TERef<Texture> currentTexRef = sheet->GetTexture();
+    bool texDirty = false;
+    if (EditorUtils::DrawTextureAssetPicker("Source Texture", currentTexHandle, currentTexRef, &texDirty))
     {
-        sheet->SetTexturePath(texPathBuf);
+        auto cmd = CreateRef<ChangeAssetTextureCommand<SpriteSheet>>(sheet, oldHandle, currentTexHandle, tab.AssetPath);
+        EditorCommandHistory::Get().ExecuteCommand(cmd);
+        sheet->SetTextureHandle(currentTexHandle);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-    }
-    TimeGUI::SameLine();
-    if (TimeGUI::Button("Browse..."))
-    {
-        TEString filepath =
-            PlatformUtils::OpenFile("Texture Files (*.png;*.jpg;*.tetexture)\0*.png;*.jpg;*.tetexture\0All Files "
-                                    "(*.*)\0*.*\0");
-        if (!filepath.empty())
-        {
-            sheet->SetTexturePath(filepath);
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
     }
 
     TimeGUI::Separator();
@@ -346,12 +362,14 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
 void SpriteSheetAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/2D/SpriteSheetIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
     float h = max.y - min.y;
     float pad = w * 0.12f;
 
     // Background Card
-    dl.AddRectFilled(min, max, IM_COL32(245, 160, 40, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(245, 160, 40, 230), 4.0f);
     // 2x2 Grid of Sprite Cells
     float cellW = (w - pad * 3.0f) * 0.5f;
     float cellH = (h - pad * 3.0f) * 0.5f;
@@ -361,10 +379,11 @@ void SpriteSheetAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max
         {
             TEVector2 cMin(min.x + pad + x * (cellW + pad), min.y + pad + y * (cellH + pad));
             TEVector2 cMax(cMin.x + cellW, cMin.y + cellH);
-            dl.AddRectFilled(cMin, cMax, IM_COL32(35, 35, 42, 255), 1.5f);
-            dl.AddRect(cMin, cMax, IM_COL32(255, 215, 100, 200), 1.5f, 0, 1.0f);
+            dl.AddRectFilled(cMin, cMax, TIMEGUI_COL32(35, 35, 42, 255), 1.5f);
+            dl.AddRect(cMin, cMax, TIMEGUI_COL32(255, 215, 100, 200), 1.5f, 0, 1.0f);
         }
     }
+    */
 }
 
 TE_REGISTER_ASSET_EDITOR(SpriteSheetAssetEditor);

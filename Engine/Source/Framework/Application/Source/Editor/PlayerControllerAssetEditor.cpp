@@ -1,56 +1,115 @@
 #include "PreRequisites.h"
 #include "PlayerControllerAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Project/Project.hpp"
+#include "TScriptParser.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
 
 TE_REGISTER_ASSET_EDITOR(PlayerControllerAssetEditor)
 
-PlayerControllerAssetEditor::PlayerControllerAssetEditor() : m_CodeEdit("##PCCodeEdit")
+PlayerControllerAssetEditor::PlayerControllerAssetEditor() : DualViewAssetEditor(/*hasViewport=*/false)
 {
-    m_CodeEdit.SetLanguage(ECodeLanguage::TScript);
+    m_CodeEditor.SetLanguage(ECodeLanguage::TScript);
 }
 
 void PlayerControllerAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/Gameplay/PlayerControllerIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
     float pad = w * 0.12f;
 
     // Card background in Vibrant Purple
-    dl.AddRectFilled(min, max, IM_COL32(165, 80, 220, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(165, 80, 220, 230), 4.0f);
     TEVector2 iMin(min.x + pad, min.y + pad);
     TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, IM_COL32(28, 20, 36, 255), 2.0f);
+    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(28, 20, 36, 255), 2.0f);
 
-    // Gamepad Silhouette
     float cx = (iMin.x + iMax.x) * 0.5f;
     float cy = (iMin.y + iMax.y) * 0.5f;
 
     // Gamepad body
-    dl.AddRectFilled(TEVector2(cx - 13.0f, cy - 7.5f), TEVector2(cx + 13.0f, cy + 7.5f), IM_COL32(200, 130, 255, 255),
+    dl.AddRectFilled(TEVector2(cx - 13.0f, cy - 7.5f), TEVector2(cx + 13.0f, cy + 7.5f), TIMEGUI_COL32(200, 130, 255, 255),
                      3.5f);
 
     // Left D-Pad cross
     float dx = cx - 6.5f;
     float ds = 3.5f;
-    dl.AddRectFilled(TEVector2(dx - 1.2f, cy - ds), TEVector2(dx + 1.2f, cy + ds), IM_COL32(28, 20, 36, 255), 0.5f);
-    dl.AddRectFilled(TEVector2(dx - ds, cy - 1.2f), TEVector2(dx + ds, cy + 1.2f), IM_COL32(28, 20, 36, 255), 0.5f);
+    dl.AddRectFilled(TEVector2(dx - 1.2f, cy - ds), TEVector2(dx + 1.2f, cy + ds), TIMEGUI_COL32(28, 20, 36, 255), 0.5f);
+    dl.AddRectFilled(TEVector2(dx - ds, cy - 1.2f), TEVector2(dx + ds, cy + 1.2f), TIMEGUI_COL32(28, 20, 36, 255), 0.5f);
 
     // Right Action Buttons (4 dots)
     float bx = cx + 6.5f;
     float br = 1.2f;
-    dl.AddCircleFilled(TEVector2(bx, cy - 2.8f), br, IM_COL32(255, 120, 120, 255));
-    dl.AddCircleFilled(TEVector2(bx, cy + 2.8f), br, IM_COL32(120, 255, 120, 255));
-    dl.AddCircleFilled(TEVector2(bx - 2.8f, cy), br, IM_COL32(120, 180, 255, 255));
-    dl.AddCircleFilled(TEVector2(bx + 2.8f, cy), br, IM_COL32(255, 220, 100, 255));
+    dl.AddCircleFilled(TEVector2(bx, cy - 2.8f), br, TIMEGUI_COL32(255, 120, 120, 255));
+    dl.AddCircleFilled(TEVector2(bx, cy + 2.8f), br, TIMEGUI_COL32(120, 255, 120, 255));
+    dl.AddCircleFilled(TEVector2(bx - 2.8f, cy), br, TIMEGUI_COL32(120, 180, 255, 255));
+    dl.AddCircleFilled(TEVector2(bx + 2.8f, cy), br, TIMEGUI_COL32(255, 220, 100, 255));
+    */
 }
 
-void PlayerControllerAssetEditor::DrawEditor(EditorTab &tab)
+TEString PlayerControllerAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    auto pcAsset = std::dynamic_pointer_cast<PlayerControllerAsset>(tab.LoadedAsset);
+    TEString className = name.IsEmpty() ? "GamePlayerController" : name;
+    return "---BeginTScript---\n"
+           "class " + className + " : TComponent\n\n"
+           "    on_ready() {\n"
+           "    }\n\n"
+           "    on_action(string actionName) {\n"
+           "        if (actionName == \"Jump\") {\n"
+           "        }\n"
+           "    }\n"
+           "---EndTScript---\n\n"
+           "MappingContextPath: \n"
+           "EnableLookAtCursor: false\n"
+           "Deadzone: 0.15\n";
+}
+
+bool PlayerControllerAssetEditor::OnLoadTab(EditorTab &tab, TEString &outScript, Graph &outGraph)
+{
+    auto pcAsset = DynamicCastRef<PlayerControllerAsset>(tab.LoadedAsset);
+    if (!pcAsset)
+    {
+        pcAsset = CreateRef<PlayerControllerAsset>();
+        if (TEFileSystem::Exists(tab.AssetPath))
+            pcAsset->LoadFromFile(tab.AssetPath);
+        tab.LoadedAsset = pcAsset;
+    }
+
+    outScript = pcAsset->GetSourceText();
+    if (outScript.IsEmpty())
+        OnGraphToScript(outGraph, outScript);
+    return true;
+}
+
+bool PlayerControllerAssetEditor::OnSaveTab(EditorTab &tab, const TEString &inScript, const Graph &inGraph)
+{
+    auto pcAsset = DynamicCastRef<PlayerControllerAsset>(tab.LoadedAsset);
+    if (!pcAsset)
+    {
+        pcAsset = CreateRef<PlayerControllerAsset>();
+        if (TEFileSystem::Exists(tab.AssetPath))
+            pcAsset->LoadFromFile(tab.AssetPath);
+        tab.LoadedAsset = pcAsset;
+    }
+
+    pcAsset->SetSourceText(inScript);
+    return pcAsset->SaveToFile(tab.AssetPath);
+}
+
+void PlayerControllerAssetEditor::OnSyncScriptToAsset(EditorTab &tab, const TEString &inScript)
+{
+    if (auto pcAsset = DynamicCastRef<PlayerControllerAsset>(tab.LoadedAsset))
+        pcAsset->SetSourceText(inScript);
+}
+
+void PlayerControllerAssetEditor::OnDrawVarEdit(EditorTab &tab)
+{
+    auto pcAsset = DynamicCastRef<PlayerControllerAsset>(tab.LoadedAsset);
     if (!pcAsset)
     {
         pcAsset = CreateRef<PlayerControllerAsset>();
@@ -58,55 +117,23 @@ void PlayerControllerAssetEditor::DrawEditor(EditorTab &tab)
         tab.LoadedAsset = pcAsset;
     }
     if (!pcAsset)
-    {
-        TimeGUI::TextColored(TEColor(1.0f, 0.3f, 0.3f, 1.0f), "Failed to load PlayerController asset.");
         return;
-    }
 
-    if (m_LastLoadedPath != tab.AssetPath)
-    {
-        m_CodeEdit.SetText(pcAsset->GetSourceText());
-        m_LastLoadedPath = tab.AssetPath;
-
-        m_CodeEdit.OnTextChanged = [&tab, pcAsset](const TEString &newText)
-        {
-            pcAsset->SetSourceText(newText);
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        };
-    }
-
-    // Top Header & Save Button
-    TimeGUI::TextColored(TEColor(0.85f, 0.88f, 0.92f, 1.0f), "Player Controller: %s", pcAsset->GetName().c_str());
-    TimeGUI::SameLine();
-    TimeGUI::TextDisabled("(%s)", tab.AssetPath.c_str());
-
-    TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 110.0f);
-    if (TimeGUI::Button("Save Asset", TEVector2(95.0f, 24.0f)))
-    {
-        pcAsset->SetSourceText(m_CodeEdit.GetText());
-        pcAsset->SaveToFile(tab.AssetPath);
-        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
-    }
-
-    TimeGUI::Separator();
-
-    // Input Mapping Context & Settings
     TimeGUI::TextColored(TEColor(1.0f, 0.8f, 0.2f, 1.0f), "Input Mapping Context & Controls");
 
-    // IMC Dropdown Combo
     TEString currentImc = pcAsset->GetMappingContextPath();
-    TEString imcPreview = currentImc.empty() ? "[None]" : currentImc.GetFilename();
+    TEString imcPreview = currentImc.IsEmpty() ? "[None]" : currentImc.GetFilename();
 
-    if (TimeGUI::BeginCombo("Input Mapping Context (.teimc)", imcPreview.c_str()))
+    if (TimeGUI::BeginCombo("Input Mapping (.teimc)", imcPreview.c_str()))
     {
-        if (TimeGUI::Selectable("[None]", currentImc.empty()))
+        if (TimeGUI::Selectable("[None]", currentImc.IsEmpty()))
         {
             pcAsset->SetMappingContextPath("");
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
 
         TEString assetDir = Project::GetAssetDirectory();
-        if (!assetDir.empty() && TEFileSystem::Exists(assetDir))
+        if (!assetDir.IsEmpty() && TEFileSystem::Exists(assetDir))
         {
             TEArray<TEString> imcFiles = TEFileSystem::GetFiles(assetDir, ".teimc", true);
             for (const auto &filePath : imcFiles)
@@ -123,23 +150,68 @@ void PlayerControllerAssetEditor::DrawEditor(EditorTab &tab)
         TimeGUI::EndCombo();
     }
 
+    TimeGUI::Separator();
+    TimeGUI::TextColored(TEColor(0.2f, 0.85f, 1.0f, 1.0f), "Controller Settings");
     bool lookAtCursor = pcAsset->GetEnableLookAtCursor();
-    if (TimeGUI::Checkbox("Rotate Towards Mouse Cursor (Look At Cursor)", &lookAtCursor))
+    if (TimeGUI::Checkbox("Look At Cursor", &lookAtCursor))
     {
         pcAsset->SetEnableLookAtCursor(lookAtCursor);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
-
     float deadzone = pcAsset->GetDeadzone();
-    if (TimeGUI::SliderFloat("Analog Stick Deadzone", &deadzone, 0.0f, 0.5f, "%.2f"))
+    if (TimeGUI::DragFloat("Deadzone", &deadzone, 0.01f, 0.0f, 1.0f))
     {
         pcAsset->SetDeadzone(deadzone);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
+}
 
-    TimeGUI::Separator();
+void PlayerControllerAssetEditor::OnGraphToScript(Graph &graph, TEString &outScript)
+{
+    if (outScript.IsEmpty())
+    {
+        outScript = "class GamePlayerController : TComponent\n"
+                    "\n"
+                    "    on_ready() {\n"
+                    "    }\n"
+                    "\n"
+                    "    on_action(string actionName) {\n"
+                    "        if (actionName == \"Jump\") {\n"
+                    "        }\n"
+                    "    }\n";
+    }
+}
 
-    // Embedded TScript Code Editor
-    TimeGUI::TextColored(TEColor(0.2f, 0.8f, 1.0f, 1.0f), "Player Controller Script Logic (TScript)");
-    m_CodeEdit.DrawSelf();
+bool PlayerControllerAssetEditor::OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError)
+{
+    TScriptDiagnostic diag;
+    if (!TScriptParser::ValidateSource(inScript, &diag))
+    {
+        outError = diag.message;
+        return false;
+    }
+
+    if (outGraph.GetNodes().IsEmpty())
+    {
+        auto inputNode = CreateRef<GraphNode>();
+        inputNode->ID = 1;
+        inputNode->Title = "InputAction";
+        inputNode->NodeType = "InputActionNode";
+        inputNode->Position = TEVector2(80.0f, 120.0f);
+
+        GraphPinType flowPinType(GraphPinKind::Flow, "Exec", TEColor(0.2f, 0.8f, 1.0f, 1.0f));
+        inputNode->OutputPins.Add(GraphPin(101, 1, "Triggered", flowPinType, PinDirection::Output));
+
+        auto routeNode = CreateRef<GraphNode>();
+        routeNode->ID = 2;
+        routeNode->Title = "RouteToPlayer";
+        routeNode->NodeType = "RouteNode";
+        routeNode->Position = TEVector2(360.0f, 120.0f);
+        routeNode->InputPins.Add(GraphPin(201, 2, "Exec", flowPinType, PinDirection::Input));
+
+        outGraph.GetNodes().Add(inputNode);
+        outGraph.GetNodes().Add(routeNode);
+        outGraph.GetConnections().Add(GraphConnection(1, 1, 101, 2, 201));
+    }
+    return true;
 }

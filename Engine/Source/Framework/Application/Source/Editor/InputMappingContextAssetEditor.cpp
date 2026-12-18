@@ -1,12 +1,12 @@
-#include "PreRequisites.h"
+﻿#include "PreRequisites.h"
 #include "InputMappingContextAssetEditor.hpp"
 #include "KeyCodes.hpp"
 #include "MouseCodes.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Input.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
 
 #include "Utils/TEFileSystem.hpp"
 static const char *s_ValueTypeNames[] = {"Digital (Bool)", "Axis 1D (Float)", "Axis 2D (Vector2)"};
@@ -82,7 +82,7 @@ static TEString GetBindingDisplayName(EInputBindingType type, uint32_t code)
 
 void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
 {
-    TERef<InputMappingContext> contextAsset = std::dynamic_pointer_cast<InputMappingContext>(tab.LoadedAsset);
+    TERef<InputMappingContext> contextAsset = DynamicCastRef<InputMappingContext>(tab.LoadedAsset);
     if (!contextAsset)
     {
         contextAsset = CreateRef<InputMappingContext>();
@@ -220,6 +220,8 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
             TimeGUI::SameLine();
 
             // Fallback Dropdown Selector
+            float comboW = Max(60.0f, TimeGUI::GetContentRegionAvail().x);
+            TimeGUI::SetNextItemWidth(comboW);
             if (TimeGUI::BeginCombo("##SelectDropdown", "Select..."))
             {
                 TimeGUI::TextDisabled("--- Mouse Axes (Un-detectable) ---");
@@ -306,23 +308,26 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
 void InputMappingContextAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/Gameplay/InputMappingIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
     float h = max.y - min.y;
     float pad = w * 0.12f;
 
     // Card background in Neon Green / Forest
-    dl.AddRectFilled(min, max, IM_COL32(30, 160, 80, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(30, 160, 80, 230), 4.0f);
     TEVector2 iMin(min.x + pad, min.y + pad);
     TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, IM_COL32(18, 30, 22, 255), 2.0f);
+    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(18, 30, 22, 255), 2.0f);
 
     // Gamepad / D-Pad Cross
     float cx = (iMin.x + iMax.x) * 0.5f;
     float cy = (iMin.y + iMax.y) * 0.5f;
-    dl.AddRectFilled(TEVector2(cx - 8.0f, cy - 3.0f), TEVector2(cx + 8.0f, cy + 3.0f), IM_COL32(80, 230, 120, 255),
+    dl.AddRectFilled(TEVector2(cx - 8.0f, cy - 3.0f), TEVector2(cx + 8.0f, cy + 3.0f), TIMEGUI_COL32(80, 230, 120, 255),
                      1.0f);
-    dl.AddRectFilled(TEVector2(cx - 3.0f, cy - 8.0f), TEVector2(cx + 3.0f, cy + 8.0f), IM_COL32(80, 230, 120, 255),
+    dl.AddRectFilled(TEVector2(cx - 3.0f, cy - 8.0f), TEVector2(cx + 3.0f, cy + 8.0f), TIMEGUI_COL32(80, 230, 120, 255),
                      1.0f);
+    */
 }
 
 TE_REGISTER_ASSET_EDITOR(InputMappingContextAssetEditor);

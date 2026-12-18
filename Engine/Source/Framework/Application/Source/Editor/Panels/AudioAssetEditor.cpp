@@ -2,132 +2,316 @@
 #include "Editor/Panels/AudioAssetEditor.hpp"
 #include "Audio/AudioEngine.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "Editor/DualViewDSLParser.hpp"
+#include "EditorUtils.hpp"
+#include "Editor/UIIconAtlas.hpp"
+#include "Utils/TEFileSystem.hpp"
+#include "Utils/PlatformUtils.hpp"
+#include "MathUtils.hpp"
 #include "TimeGUI.hpp"
 
-AudioAssetEditor::AudioAssetEditor() {}
+static TEString ResolveAudioClipPath(const TEString &clipPath)
+{
+    if (clipPath.IsEmpty() || TEFileSystem::Exists(clipPath))
+        return clipPath;
+
+    TEString root = PlatformUtils::GetEngineRootDirectory();
+    if (!root.IsEmpty() && TEFileSystem::Exists(root / clipPath))
+        return root / clipPath;
+
+    TEArray<TEString> seeds;
+    seeds.Add(TEFileSystem::GetCurrentWorkingDirectory());
+    seeds.Add(PlatformUtils::GetExecutablePath());
+
+    for (const auto &seed : seeds)
+    {
+        TEString dir = seed;
+        for (int depth = 0; depth < 6 && !dir.IsEmpty(); ++depth)
+        {
+            if (TEFileSystem::Exists(dir / clipPath))
+                return dir / clipPath;
+
+            int lastSlash = -1;
+            for (int idx = (int)dir.Length() - 1; idx >= 0; --idx)
+            {
+                if (dir[(size_t)idx] == '/' || dir[(size_t)idx] == '\\')
+                {
+                    lastSlash = idx;
+                    break;
+                }
+            }
+            if (lastSlash <= 0)
+                break;
+            dir = dir.Substr(0, (size_t)lastSlash);
+        }
+    }
+
+    return clipPath;
+}
 
 TEString AudioAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "{\n"
-           "  \"Name\": \"" +
-           name +
-           "\",\n"
-           "  \"AssetType\": \"AudioClip\",\n"
-           "  \"Volume\": 1.0,\n"
-           "  \"Pitch\": 1.0,\n"
-           "  \"Loop\": false,\n"
-           "  \"Spatial\": false\n"
-           "}";
+    return "---BeginTScript---\n"
+           "sound_cue \"" + name + "\" {\n"
+           "    clip = \"Resources/Audio/SampleTone.wav\"\n"
+           "    volume = 1.0\n"
+           "    pitch = 1.0\n"
+           "    loop = false\n"
+           "    spatial = false\n"
+           "}\n"
+           "---EndTScript---\n";
+}
+
+void AudioAssetEditor::LoadFromFileIfNeeded(const TEString &assetPath)
+{
+    if (m_LoadedPath == assetPath)
+        return;
+
+    m_LoadedPath = assetPath;
+    m_LastPlayError.Clear();
+
+    if (!TEFileSystem::Exists(assetPath))
+        return;
+
+    TEString content = TEFileSystem::ReadAllText(assetPath);
+    int sStart = content.Find("---BeginTScript---");
+    int sEnd = content.Find("---EndTScript---");
+    if (sStart >= 0 && sEnd > sStart)
+    {
+        content = content.Mid(sStart + 18, sEnd - (sStart + 18)).Trim();
+    }
+
+    DSLBlock root;
+    TEString err;
+    if (!DualViewDSLParser::ParseDSL(content, root, err))
+        return;
+
+    for (const auto &child : root.Children)
+    {
+        if (child.Keyword == "sound_cue")
+        {
+            if (const TEString *v = child.Properties.Find("clip"))
+                m_ClipPath = DualViewDSLParser::Unquote(*v);
+            if (const TEString *v = child.Properties.Find("volume"))
+                m_ClipVolume = v->ToFloat();
+            if (const TEString *v = child.Properties.Find("pitch"))
+                m_ClipPitch = v->ToFloat();
+            if (const TEString *v = child.Properties.Find("loop"))
+                m_ClipLoop = v->Equals("true", ESearchCase::IgnoreCase);
+            if (const TEString *v = child.Properties.Find("spatial"))
+                m_IsSpatial = v->Equals("true", ESearchCase::IgnoreCase);
+        }
+    }
 }
 
 void AudioAssetEditor::DrawEditor(EditorTab &tab)
 {
-    // 1. Audio Clip Info & Transport Bar
+    LoadFromFileIfNeeded(tab.AssetPath);
+
     TimeGUI::TextColored(TEVector4(0.3f, 0.85f, 0.95f, 1.0f), "Audio Clip: %s", tab.AssetPath.c_str());
+    TimeGUI::SameLine();
+    if (EditorUtils::SuccessButton("Save (Ctrl+S)##AudioSave"))
+    {
+        SaveTab(tab);
+    }
     TimeGUI::Separator();
 
-    // Playback controls
-    if (TimeGUI::Button("Play Preview", TEVector2(120.0f, 32.0f)))
+    // Waveform preview
+    TEString resolvedClip = ResolveAudioClipPath(m_ClipPath);
+    bool clipExists = !m_ClipPath.IsEmpty() && TEFileSystem::Exists(resolvedClip);
+    size_t activeVoices = AudioEngine::IsInitialized() ? AudioEngine::GetActiveSoundCount() : 0;
+
+    TimeGUI::TextDisabled("Clip: %s (%s) | Vol: %.2f | Pitch: %.2f",
+                          m_ClipPath.IsEmpty() ? "<none>" : m_ClipPath.c_str(),
+                          clipExists ? "Ready" : "Missing",
+                          m_ClipVolume, m_ClipPitch);
+
+    TEVector2 avail = TimeGUI::GetContentRegionAvail();
+    float w = Max(160.0f, avail.x);
+    float h = 110.0f;
+    TEVector2 p0 = TimeGUI::GetCursorScreenPos();
+    TEVector2 p1(p0.x + w, p0.y + h);
+
+    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    dl.AddRectFilled(p0, p1, TIMEGUI_COL32(16, 22, 32, 255), 4.0f);
+    dl.AddRect(p0, p1, TIMEGUI_COL32(45, 70, 95, 255), 4.0f);
+
+    float cy = (p0.y + p1.y) * 0.5f;
+    dl.AddLine(TEVector2(p0.x + 8.0f, cy), TEVector2(p1.x - 8.0f, cy), TIMEGUI_COL32(40, 65, 85, 180), 1.0f);
+
+    const int barCount = 40;
+    float barStep = (w - 16.0f) / (float)barCount;
+    double timeSec = TimeGUI::GetTime();
+    bool playing = activeVoices > 0;
+
+    for (int i = 0; i < barCount; ++i)
     {
-        AudioClipHandle handle = AudioEngine::LoadClip(tab.AssetPath);
-        if (handle != InvalidAudioClip)
+        float phase = (float)i * 0.42f + (playing ? (float)timeSec * 8.0f * m_ClipPitch : 0.0f);
+        float env = Sin(((float)i / (float)(barCount - 1)) * 3.14159265f);
+        float amp = playing
+            ? (0.25f + 0.75f * Abs(Sin(phase))) * env * Clamp(m_ClipVolume, 0.1f, 1.5f)
+            : (0.15f + 0.35f * Abs(Sin((float)i * 0.55f))) * env;
+        float barH = Max(3.0f, amp * (h * 0.38f));
+        float bx = p0.x + 8.0f + i * barStep + barStep * 0.2f;
+        float bw = Max(2.0f, barStep * 0.6f);
+        uint32 col = playing ? TIMEGUI_COL32(60, 220, 255, 230) : TIMEGUI_COL32(70, 120, 160, 160);
+        dl.AddRectFilled(TEVector2(bx, cy - barH), TEVector2(bx + bw, cy + barH), col, 1.5f);
+    }
+
+    TimeGUI::Dummy(TEVector2(w, h));
+    TimeGUI::Spacing();
+
+    bool changed = false;
+
+    EditorUtils::DrawSectionHeader("Audio Clip");
+    if (TimeGUI::InputText("Clip Path##AudioClipPath", m_ClipPath))
+    {
+        m_LastPlayError.Clear();
+        changed = true;
+    }
+    TimeGUI::SameLine();
+    if (EditorUtils::PrimaryButton("Browse##AudioClipBrowse", TEVector2(70.0f, 0.0f)))
+    {
+        TEString picked = PlatformUtils::OpenFile(
+            "Audio Files (*.wav;*.mp3;*.ogg;*.flac)\0*.wav;*.mp3;*.ogg;*.flac\0All Files (*.*)\0*.*\0");
+        if (!picked.IsEmpty())
         {
-            AudioPlayParams params;
-            params.Volume = m_ClipVolume;
-            params.Pitch = m_ClipPitch;
-            params.Loop = m_ClipLoop;
-            params.Spatial = false;
-            AudioEngine::Play(handle, params);
+            TEString root = PlatformUtils::GetEngineRootDirectory();
+            if (!root.IsEmpty() && picked.StartsWith(root))
+            {
+                TEString rel = picked.Substr(root.Length());
+                if (rel.StartsWith("/") || rel.StartsWith("\\"))
+                    rel = rel.Substr(1);
+                m_ClipPath = rel;
+            }
+            else
+            {
+                m_ClipPath = picked;
+            }
+            m_LastPlayError.Clear();
+            changed = true;
+        }
+    }
+
+    if (m_ClipPath.IsEmpty() || !clipExists)
+    {
+        TimeGUI::TextColored(TEVector4(1.0f, 0.45f, 0.35f, 1.0f), "Audio file not found: %s", m_ClipPath.c_str());
+    }
+
+    TimeGUI::Spacing();
+    EditorUtils::DrawSectionHeader("Playback");
+    if (EditorUtils::SuccessButton("Play Preview", TEVector2(120.0f, 32.0f)))
+    {
+        if (!AudioEngine::IsInitialized())
+            AudioEngine::Initialize();
+
+        if (m_ClipPath.IsEmpty() || !clipExists)
+        {
+            m_LastPlayError = "Missing audio clip: " + m_ClipPath;
+        }
+        else
+        {
+            AudioClipHandle handle = AudioEngine::LoadClip(resolvedClip);
+            if (handle != InvalidAudioClip)
+            {
+                AudioPlayParams params;
+                params.Volume = m_ClipVolume;
+                params.Pitch = m_ClipPitch;
+                params.Loop = m_ClipLoop;
+                params.Spatial = m_IsSpatial;
+                AudioEngine::Play(handle, params);
+                m_LastPlayError.Clear();
+            }
+            else
+            {
+                m_LastPlayError = "Failed to decode audio clip: " + resolvedClip;
+            }
         }
     }
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Stop All##AudioStop", TEVector2(100.0f, 32.0f)))
+    if (EditorUtils::DangerButton("Stop All##AudioStop", TEVector2(90.0f, 32.0f)))
     {
-        AudioEngine::StopAll();
+        if (AudioEngine::IsInitialized())
+            AudioEngine::StopAll();
+    }
+
+    if (!m_LastPlayError.IsEmpty())
+    {
+        TimeGUI::TextColored(TEVector4(1.0f, 0.35f, 0.35f, 1.0f), "%s", m_LastPlayError.c_str());
     }
 
     TimeGUI::Spacing();
-    TimeGUI::TextColored(TEVector4(0.9f, 0.7f, 0.3f, 1.0f), "Clip Parameters");
-    TimeGUI::SliderFloat("Volume##ClipVol", &m_ClipVolume, 0.0f, 2.0f, "%.2f");
-    TimeGUI::SliderFloat("Pitch##ClipPitch", &m_ClipPitch, 0.2f, 3.0f, "%.2f");
-    TimeGUI::Checkbox("Loop##ClipLoop", &m_ClipLoop);
+    EditorUtils::DrawSectionHeader("Sound Parameters");
+    if (TimeGUI::SliderFloat("Volume##ClipVol", &m_ClipVolume, 0.0f, 2.0f, "%.2f"))
+        changed = true;
+    if (TimeGUI::SliderFloat("Pitch##ClipPitch", &m_ClipPitch, 0.2f, 3.0f, "%.2f"))
+        changed = true;
+    if (TimeGUI::Checkbox("Loop##ClipLoop", &m_ClipLoop))
+        changed = true;
+    if (TimeGUI::Checkbox("Spatial 3D##ClipSpatial", &m_IsSpatial))
+        changed = true;
 
-    TimeGUI::Spacing();
-    TimeGUI::Separator();
-
-    // 2. Audio Master Volumes
-    TimeGUI::TextColored(TEVector4(0.3f, 0.8f, 0.4f, 1.0f), "Audio Mixer & Master Volumes");
-    TimeGUI::Separator();
-
-    float masterVol = AudioEngine::GetMasterVolume();
-    if (TimeGUI::SliderFloat("Master Volume", &masterVol, 0.0f, 2.0f, "%.2f"))
-        AudioEngine::SetMasterVolume(masterVol);
-
-    float musicVol = AudioEngine::GetMusicVolume();
-    if (TimeGUI::SliderFloat("Music Volume", &musicVol, 0.0f, 2.0f, "%.2f"))
-        AudioEngine::SetMusicVolume(musicVol);
-
-    float sfxVol = AudioEngine::GetSFXVolume();
-    if (TimeGUI::SliderFloat("SFX Volume", &sfxVol, 0.0f, 2.0f, "%.2f"))
-        AudioEngine::SetSFXVolume(sfxVol);
-
-    float voiceVol = AudioEngine::GetVoiceVolume();
-    if (TimeGUI::SliderFloat("Voice Volume", &voiceVol, 0.0f, 2.0f, "%.2f"))
-        AudioEngine::SetVoiceVolume(voiceVol);
-
-    TimeGUI::Spacing();
-    TimeGUI::Separator();
-
-    // 3. Hardware Devices
-    TimeGUI::TextColored(TEVector4(0.4f, 0.7f, 0.95f, 1.0f), "Audio Hardware Devices");
-    auto devices = AudioEngine::GetOutputDevices();
-    if (!devices.empty())
+    if (changed)
     {
-        TEArray<const char *> deviceCstrs;
-        for (const auto &d : devices)
-            deviceCstrs.push_back(d.c_str());
-
-        if (m_SelectedDeviceIndex < 0 || m_SelectedDeviceIndex >= (int)devices.size())
-            m_SelectedDeviceIndex = 0;
-
-        if (TimeGUI::Combo("Output Device", &m_SelectedDeviceIndex, deviceCstrs.data(), (int)deviceCstrs.size()))
-            AudioEngine::SetOutputDevice(devices[m_SelectedDeviceIndex]);
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     TimeGUI::Spacing();
-    TimeGUI::TextDisabled("Active Sounds: %zu | Loaded Clips: %zu | Dilation: %.2fx",
-                          AudioEngine::GetActiveSoundCount(), AudioEngine::GetLoadedClipCount(),
-                          AudioEngine::GetTimeDilationFactor());
+    TimeGUI::Separator();
+    TimeGUI::TextDisabled("Active Voices: %zu | Loaded Clips: %zu",
+                          AudioEngine::IsInitialized() ? AudioEngine::GetActiveSoundCount() : (size_t)0,
+                          AudioEngine::IsInitialized() ? AudioEngine::GetLoadedClipCount() : (size_t)0);
+}
+
+bool AudioAssetEditor::SaveTab(EditorTab &tab)
+{
+    TEString content = "---BeginTScript---\n"
+                       "sound_cue \"AudioCue\" {\n"
+                       "    clip = \"" + m_ClipPath + "\"\n"
+                       "    volume = " + TEString::FromFloat(m_ClipVolume) + "\n"
+                       "    pitch = " + TEString::FromFloat(m_ClipPitch) + "\n"
+                       "    loop = " + TEString(m_ClipLoop ? "true" : "false") + "\n"
+                       "    spatial = " + TEString(m_IsSpatial ? "true" : "false") + "\n"
+                       "}\n"
+                       "---EndTScript---\n";
+
+    if (TEFileSystem::WriteAllText(tab.AssetPath, content))
+    {
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
+        return true;
+    }
+    return false;
 }
 
 void AudioAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/Core/AudioIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
-    float h = max.y - min.y;
     float pad = w * 0.12f;
 
     // Background in Ocean Blue
-    dl.AddRectFilled(min, max, IM_COL32(25, 95, 160, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(25, 95, 160, 230), 4.0f);
 
     TEVector2 cMin(min.x + pad, min.y + pad);
     TEVector2 cMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(cMin, cMax, IM_COL32(15, 28, 45, 255), 2.0f);
+    dl.AddRectFilled(cMin, cMax, TIMEGUI_COL32(15, 28, 45, 255), 2.0f);
 
-    // Speaker cone + sound wave rings
     float cx = (cMin.x + cMax.x) * 0.5f - 4.0f;
     float cy = (cMin.y + cMax.y) * 0.5f;
 
     // Speaker body
-    dl.AddRectFilled(TEVector2(cx - 8.0f, cy - 6.0f), TEVector2(cx - 2.0f, cy + 6.0f), IM_COL32(0, 210, 255, 255),
+    dl.AddRectFilled(TEVector2(cx - 8.0f, cy - 6.0f), TEVector2(cx - 2.0f, cy + 6.0f), TIMEGUI_COL32(0, 210, 255, 255),
                      1.0f);
     dl.AddTriangleFilled(TEVector2(cx - 2.0f, cy - 6.0f), TEVector2(cx + 4.0f, cy - 11.0f),
-                         TEVector2(cx + 4.0f, cy + 11.0f), IM_COL32(0, 210, 255, 255));
+                         TEVector2(cx + 4.0f, cy + 11.0f), TIMEGUI_COL32(0, 210, 255, 255));
 
     // Sound waves
-    dl.AddCircle(TEVector2(cx + 4.0f, cy), 8.0f, IM_COL32(100, 230, 255, 200), 16, 2.0f);
-    dl.AddCircle(TEVector2(cx + 4.0f, cy), 14.0f, IM_COL32(100, 230, 255, 120), 16, 1.5f);
+    dl.AddCircle(TEVector2(cx + 4.0f, cy), 8.0f, TIMEGUI_COL32(100, 230, 255, 200), 16, 2.0f);
+    dl.AddCircle(TEVector2(cx + 4.0f, cy), 14.0f, TIMEGUI_COL32(100, 230, 255, 120), 16, 1.5f);
+    */
 }
 
 TE_REGISTER_ASSET_EDITOR(AudioAssetEditor);

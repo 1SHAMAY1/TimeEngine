@@ -8,7 +8,7 @@ class TE_API IEditorMenubarOverlay
 {
 public:
     virtual ~IEditorMenubarOverlay() = default;
-    virtual void RegisterMenubarItems(Ref<EditorLayer> editor) = 0;
+    virtual void RegisterMenubarItems(TERef<EditorLayer> editor) = 0;
 };
 
 class TE_API EditorMenubarOverlayRegistry
@@ -30,11 +30,11 @@ template <typename T> struct EditorMenubarOverlayRegisterer
 class TE_API FileMenubarOverlay : public IEditorMenubarOverlay
 {
 public:
-    void RegisterMenubarItems(Ref<EditorLayer> editor) override;
+    void RegisterMenubarItems(TERef<EditorLayer> editor) override;
 };
 
 class TE_API EditMenubarOverlay : public IEditorMenubarOverlay
 {
 public:
-    void RegisterMenubarItems(Ref<EditorLayer> editor) override;
+    void RegisterMenubarItems(TERef<EditorLayer> editor) override;
 };

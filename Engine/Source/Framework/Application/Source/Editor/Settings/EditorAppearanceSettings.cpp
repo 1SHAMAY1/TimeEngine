@@ -9,7 +9,7 @@ TE_REGISTER_EDITOR_SETTINGS(EditorAppearanceSettings);
 namespace
 {
 static int s_SelectedThemePreset = 0;
-static const char *s_ThemePresets[] = {"Modern Dark (Default)", "Glass Dark", "Cyberpunk Neon", "Custom"};
+static const char *s_ThemePresets[] = {"Modern Dark (Default)", "Glass Dark", "Cyberpunk Neon", "Nordic Slate", "Custom"};
 constexpr int s_PresetCount = sizeof(s_ThemePresets) / sizeof(s_ThemePresets[0]);
 
 static float s_UIScaling = 1.0f;
@@ -32,68 +32,98 @@ static void ApplyPreset(int presetIdx)
     }
     else if (presetIdx == 1) // Glass Dark (Frosted Glassmorphism)
     {
-        colors[TimeGUICol_WindowBg] = TEColor(0.08f, 0.09f, 0.12f, 0.78f);
-        colors[TimeGUICol_ChildBg] = TEColor(0.10f, 0.12f, 0.15f, 0.70f);
-        colors[TimeGUICol_PopupBg] = TEColor(0.09f, 0.10f, 0.13f, 0.96f);
-        colors[TimeGUICol_MenuBarBg] = TEColor(0.07f, 0.08f, 0.10f, 0.85f);
-        colors[TimeGUICol_FrameBg] = TEColor(0.12f, 0.14f, 0.18f, 0.65f);
-        colors[TimeGUICol_FrameBgHovered] = TEColor(0.18f, 0.22f, 0.28f, 0.80f);
-        colors[TimeGUICol_FrameBgActive] = TEColor(0.15f, 0.18f, 0.23f, 0.90f);
-        colors[TimeGUICol_Tab] = TEColor(0.09f, 0.11f, 0.14f, 0.70f);
-        colors[TimeGUICol_TabHovered] = TEColor(0.18f, 0.22f, 0.28f, 0.85f);
-        colors[TimeGUICol_TabSelected] = TEColor(0.14f, 0.17f, 0.22f, 0.90f);
-        colors[TimeGUICol_TabSelectedOverline] = TEColor(0.60f, 0.70f, 0.85f, 0.40f);
-        colors[TimeGUICol_Button] = TEColor(0.14f, 0.17f, 0.22f, 0.70f);
-        colors[TimeGUICol_ButtonHovered] = TEColor(0.22f, 0.26f, 0.34f, 0.85f);
-        colors[TimeGUICol_ButtonActive] = TEColor(0.17f, 0.20f, 0.27f, 1.0f);
-        colors[TimeGUICol_Header] = TEColor(0.15f, 0.18f, 0.24f, 0.65f);
-        colors[TimeGUICol_HeaderHovered] = TEColor(0.20f, 0.25f, 0.32f, 0.80f);
-        colors[TimeGUICol_HeaderActive] = TEColor(0.17f, 0.21f, 0.28f, 0.95f);
-        colors[TimeGUICol_Text] = TEColor(0.94f, 0.95f, 0.98f, 1.0f);
-        colors[TimeGUICol_TextDisabled] = TEColor(0.50f, 0.54f, 0.60f, 1.0f);
-        colors[TimeGUICol_InputTextCursor] = TEColor(1.0f, 1.0f, 1.0f, 1.0f); // Bright Pure White
-        colors[TimeGUICol_CheckMark] = TEColor(1.0f, 1.0f, 1.0f, 1.0f);
-        colors[TimeGUICol_SliderGrab] = TEColor(0.55f, 0.62f, 0.72f, 0.90f);
-        colors[TimeGUICol_SliderGrabActive] = TEColor(0.98f, 0.99f, 1.00f, 1.0f); // Radiant White Glow
-        colors[TimeGUICol_Border] = TEColor(0.28f, 0.32f, 0.40f, 0.65f);
-        colors[TimeGUICol_Separator] = TEColor(0.24f, 0.28f, 0.36f, 0.50f);
-        colors[TimeGUICol_DockingPreview] = TEColor(0.35f, 0.42f, 0.55f, 0.40f);
+        colors[TimeGUICol_WindowBg] = TEColor(0.08f, 0.09f, 0.12f, 0.82f);
+        colors[TimeGUICol_ChildBg] = TEColor(0.10f, 0.12f, 0.15f, 0.72f);
+        colors[TimeGUICol_PopupBg] = TEColor(0.09f, 0.10f, 0.13f, 0.98f);
+        colors[TimeGUICol_MenuBarBg] = TEColor(0.07f, 0.08f, 0.10f, 0.88f);
+        colors[TimeGUICol_FrameBg] = TEColor(0.13f, 0.16f, 0.20f, 0.70f);
+        colors[TimeGUICol_FrameBgHovered] = TEColor(0.20f, 0.24f, 0.32f, 0.85f);
+        colors[TimeGUICol_FrameBgActive] = TEColor(0.17f, 0.20f, 0.27f, 0.95f);
+        colors[TimeGUICol_Tab] = TEColor(0.08f, 0.10f, 0.13f, 0.75f);
+        colors[TimeGUICol_TabHovered] = TEColor(0.20f, 0.25f, 0.32f, 0.90f);
+        colors[TimeGUICol_TabSelected] = TEColor(0.15f, 0.18f, 0.24f, 0.95f);
+        colors[TimeGUICol_TabSelectedOverline] = TEColor(0.38f, 0.68f, 0.98f, 0.95f); // Ice blue luminous overline
+        colors[TimeGUICol_Button] = TEColor(0.16f, 0.20f, 0.26f, 0.75f);
+        colors[TimeGUICol_ButtonHovered] = TEColor(0.24f, 0.30f, 0.40f, 0.90f);
+        colors[TimeGUICol_ButtonActive] = TEColor(0.30f, 0.38f, 0.50f, 1.0f);
+        colors[TimeGUICol_Header] = TEColor(0.16f, 0.20f, 0.27f, 0.70f);
+        colors[TimeGUICol_HeaderHovered] = TEColor(0.22f, 0.28f, 0.36f, 0.85f);
+        colors[TimeGUICol_HeaderActive] = TEColor(0.20f, 0.25f, 0.34f, 0.95f);
+        colors[TimeGUICol_Text] = TEColor(0.95f, 0.96f, 0.99f, 1.0f);
+        colors[TimeGUICol_TextDisabled] = TEColor(0.50f, 0.55f, 0.62f, 1.0f);
+        colors[TimeGUICol_InputTextCursor] = TEColor(1.0f, 1.0f, 1.0f, 1.0f);
+        colors[TimeGUICol_CheckMark] = TEColor(0.38f, 0.68f, 0.98f, 1.0f);
+        colors[TimeGUICol_SliderGrab] = TEColor(0.38f, 0.68f, 0.98f, 0.85f);
+        colors[TimeGUICol_SliderGrabActive] = TEColor(0.65f, 0.85f, 1.00f, 1.0f);
+        colors[TimeGUICol_Border] = TEColor(0.26f, 0.32f, 0.42f, 0.70f);
+        colors[TimeGUICol_Separator] = TEColor(0.22f, 0.28f, 0.38f, 0.60f);
+        colors[TimeGUICol_DockingPreview] = TEColor(0.38f, 0.68f, 0.98f, 0.35f);
         colors[TimeGUICol_DockingEmptyBg] = TEColor(0.07f, 0.08f, 0.10f, 1.0f);
     }
     else if (presetIdx == 2) // Cyberpunk Neon
     {
-        colors[TimeGUICol_WindowBg] = TEColor(0.05f, 0.05f, 0.07f, 1.0f);
-        colors[TimeGUICol_ChildBg] = TEColor(0.07f, 0.08f, 0.10f, 0.95f);
-        colors[TimeGUICol_PopupBg] = TEColor(0.06f, 0.07f, 0.09f, 1.0f);
-        colors[TimeGUICol_MenuBarBg] = TEColor(0.04f, 0.04f, 0.06f, 1.0f);
-        colors[TimeGUICol_FrameBg] = TEColor(0.10f, 0.11f, 0.14f, 0.90f);
-        colors[TimeGUICol_FrameBgHovered] = TEColor(0.16f, 0.18f, 0.22f, 1.0f);
-        colors[TimeGUICol_FrameBgActive] = TEColor(0.13f, 0.14f, 0.18f, 1.0f);
-        colors[TimeGUICol_Tab] = TEColor(0.07f, 0.08f, 0.10f, 1.0f);
-        colors[TimeGUICol_TabHovered] = TEColor(0.20f, 0.15f, 0.22f, 1.0f);
-        colors[TimeGUICol_TabSelected] = TEColor(0.15f, 0.10f, 0.18f, 1.0f);
-        colors[TimeGUICol_TabSelectedOverline] = TEColor(0.98f, 0.60f, 0.10f, 1.0f);
-        colors[TimeGUICol_Button] = TEColor(0.14f, 0.12f, 0.18f, 0.90f);
-        colors[TimeGUICol_ButtonHovered] = TEColor(0.28f, 0.16f, 0.32f, 1.0f);
-        colors[TimeGUICol_ButtonActive] = TEColor(0.38f, 0.20f, 0.40f, 1.0f);
-        colors[TimeGUICol_Header] = TEColor(0.18f, 0.12f, 0.22f, 0.75f);
-        colors[TimeGUICol_HeaderHovered] = TEColor(0.28f, 0.16f, 0.30f, 0.90f);
-        colors[TimeGUICol_HeaderActive] = TEColor(0.35f, 0.18f, 0.36f, 1.0f);
-        colors[TimeGUICol_Text] = TEColor(0.96f, 0.96f, 0.98f, 1.0f);
-        colors[TimeGUICol_TextDisabled] = TEColor(0.45f, 0.48f, 0.52f, 1.0f);
-        colors[TimeGUICol_InputTextCursor] = TEColor(1.0f, 1.0f, 1.0f, 1.0f); // Bright Pure White
-        colors[TimeGUICol_CheckMark] = TEColor(1.0f, 1.0f, 1.0f, 1.0f);
-        colors[TimeGUICol_SliderGrab] = TEColor(0.95f, 0.60f, 0.10f, 0.90f);
-        colors[TimeGUICol_SliderGrabActive] = TEColor(1.00f, 0.85f, 0.25f, 1.0f); // Blazing Bright Gold
-        colors[TimeGUICol_Border] = TEColor(0.90f, 0.50f, 0.10f, 0.80f);
-        colors[TimeGUICol_Separator] = TEColor(0.40f, 0.25f, 0.10f, 0.80f);
-        colors[TimeGUICol_DockingPreview] = TEColor(0.95f, 0.55f, 0.10f, 0.40f);
-        colors[TimeGUICol_DockingEmptyBg] = TEColor(0.04f, 0.04f, 0.06f, 1.0f);
+        colors[TimeGUICol_WindowBg] = TEColor(0.06f, 0.06f, 0.08f, 1.0f);
+        colors[TimeGUICol_ChildBg] = TEColor(0.08f, 0.08f, 0.11f, 0.95f);
+        colors[TimeGUICol_PopupBg] = TEColor(0.07f, 0.07f, 0.10f, 1.0f);
+        colors[TimeGUICol_MenuBarBg] = TEColor(0.05f, 0.05f, 0.07f, 1.0f);
+        colors[TimeGUICol_FrameBg] = TEColor(0.12f, 0.12f, 0.16f, 0.90f);
+        colors[TimeGUICol_FrameBgHovered] = TEColor(0.18f, 0.18f, 0.24f, 1.0f);
+        colors[TimeGUICol_FrameBgActive] = TEColor(0.15f, 0.15f, 0.20f, 1.0f);
+        colors[TimeGUICol_Tab] = TEColor(0.07f, 0.07f, 0.10f, 1.0f);
+        colors[TimeGUICol_TabHovered] = TEColor(0.24f, 0.15f, 0.26f, 1.0f);
+        colors[TimeGUICol_TabSelected] = TEColor(0.18f, 0.11f, 0.22f, 1.0f);
+        colors[TimeGUICol_TabSelectedOverline] = TEColor(0.96f, 0.62f, 0.12f, 1.0f); // Blazing neon amber
+        colors[TimeGUICol_Button] = TEColor(0.18f, 0.14f, 0.24f, 0.90f);
+        colors[TimeGUICol_ButtonHovered] = TEColor(0.32f, 0.18f, 0.38f, 1.0f);
+        colors[TimeGUICol_ButtonActive] = TEColor(0.44f, 0.22f, 0.48f, 1.0f);
+        colors[TimeGUICol_Header] = TEColor(0.22f, 0.14f, 0.26f, 0.80f);
+        colors[TimeGUICol_HeaderHovered] = TEColor(0.32f, 0.18f, 0.36f, 0.95f);
+        colors[TimeGUICol_HeaderActive] = TEColor(0.40f, 0.20f, 0.44f, 1.0f);
+        colors[TimeGUICol_Text] = TEColor(0.97f, 0.97f, 0.99f, 1.0f);
+        colors[TimeGUICol_TextDisabled] = TEColor(0.48f, 0.50f, 0.56f, 1.0f);
+        colors[TimeGUICol_InputTextCursor] = TEColor(1.0f, 1.0f, 1.0f, 1.0f);
+        colors[TimeGUICol_CheckMark] = TEColor(0.96f, 0.62f, 0.12f, 1.0f);
+        colors[TimeGUICol_SliderGrab] = TEColor(0.96f, 0.62f, 0.12f, 0.90f);
+        colors[TimeGUICol_SliderGrabActive] = TEColor(1.00f, 0.88f, 0.28f, 1.0f);
+        colors[TimeGUICol_Border] = TEColor(0.85f, 0.45f, 0.12f, 0.65f);
+        colors[TimeGUICol_Separator] = TEColor(0.36f, 0.22f, 0.12f, 0.80f);
+        colors[TimeGUICol_DockingPreview] = TEColor(0.96f, 0.62f, 0.12f, 0.35f);
+        colors[TimeGUICol_DockingEmptyBg] = TEColor(0.05f, 0.05f, 0.07f, 1.0f);
+    }
+    else if (presetIdx == 3) // Nordic Slate
+    {
+        colors[TimeGUICol_WindowBg] = TEColor(0.18f, 0.20f, 0.25f, 1.0f);  // #2e3440
+        colors[TimeGUICol_ChildBg] = TEColor(0.15f, 0.17f, 0.21f, 1.0f);   // #242933
+        colors[TimeGUICol_PopupBg] = TEColor(0.17f, 0.19f, 0.24f, 0.98f);
+        colors[TimeGUICol_MenuBarBg] = TEColor(0.13f, 0.15f, 0.18f, 1.0f);
+        colors[TimeGUICol_FrameBg] = TEColor(0.23f, 0.26f, 0.32f, 0.90f);  // #3b4252
+        colors[TimeGUICol_FrameBgHovered] = TEColor(0.28f, 0.32f, 0.40f, 1.0f);
+        colors[TimeGUICol_FrameBgActive] = TEColor(0.25f, 0.29f, 0.36f, 1.0f);
+        colors[TimeGUICol_Tab] = TEColor(0.16f, 0.18f, 0.22f, 1.0f);
+        colors[TimeGUICol_TabHovered] = TEColor(0.28f, 0.33f, 0.42f, 1.0f);
+        colors[TimeGUICol_TabSelected] = TEColor(0.23f, 0.26f, 0.32f, 1.0f);
+        colors[TimeGUICol_TabSelectedOverline] = TEColor(0.53f, 0.75f, 0.82f, 1.0f); // Frost teal #88c0d0
+        colors[TimeGUICol_Button] = TEColor(0.26f, 0.30f, 0.37f, 0.90f);
+        colors[TimeGUICol_ButtonHovered] = TEColor(0.33f, 0.38f, 0.47f, 1.0f);
+        colors[TimeGUICol_ButtonActive] = TEColor(0.40f, 0.46f, 0.56f, 1.0f);
+        colors[TimeGUICol_Header] = TEColor(0.25f, 0.29f, 0.36f, 0.80f);
+        colors[TimeGUICol_HeaderHovered] = TEColor(0.32f, 0.37f, 0.46f, 0.95f);
+        colors[TimeGUICol_HeaderActive] = TEColor(0.28f, 0.33f, 0.42f, 1.0f);
+        colors[TimeGUICol_Text] = TEColor(0.93f, 0.94f, 0.96f, 1.0f);     // #eceff4
+        colors[TimeGUICol_TextDisabled] = TEColor(0.54f, 0.58f, 0.65f, 1.0f);
+        colors[TimeGUICol_InputTextCursor] = TEColor(1.0f, 1.0f, 1.0f, 1.0f);
+        colors[TimeGUICol_CheckMark] = TEColor(0.53f, 0.75f, 0.82f, 1.0f); // #88c0d0
+        colors[TimeGUICol_SliderGrab] = TEColor(0.53f, 0.75f, 0.82f, 0.85f);
+        colors[TimeGUICol_SliderGrabActive] = TEColor(0.67f, 0.85f, 0.90f, 1.0f);
+        colors[TimeGUICol_Border] = TEColor(0.28f, 0.33f, 0.40f, 0.60f);
+        colors[TimeGUICol_Separator] = TEColor(0.26f, 0.30f, 0.38f, 0.70f);
+        colors[TimeGUICol_DockingPreview] = TEColor(0.53f, 0.75f, 0.82f, 0.35f);
+        colors[TimeGUICol_DockingEmptyBg] = TEColor(0.13f, 0.15f, 0.18f, 1.0f);
     }
 }
 } // namespace
 
-void EditorAppearanceSettings::OnDrawSettingsUI(Ref<EditorLayer> editor)
+void EditorAppearanceSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
 {
     auto &style = TimeGUI::GetStyle();
     auto &colors = style.Colors;

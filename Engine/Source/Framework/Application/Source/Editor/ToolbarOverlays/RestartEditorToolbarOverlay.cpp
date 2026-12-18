@@ -15,7 +15,7 @@ TE_REGISTER_TOOLBAR_OVERLAY(RestartEditorToolbarOverlay);
 
 static bool s_IsRestartPending = false;
 
-void RestartEditorToolbarOverlay::RegisterToolbarItems(Ref<EditorLayer> editor)
+void RestartEditorToolbarOverlay::RegisterToolbarItems(TERef<EditorLayer> editor)
 {
     EditorToolbarItem item;
     item.id = "RestartEditorButton";
@@ -28,7 +28,7 @@ void RestartEditorToolbarOverlay::RegisterToolbarItems(Ref<EditorLayer> editor)
     EditorToolbarRegistry::RegisterItem(item);
 }
 
-void RestartEditorToolbarOverlay::OnCustomRender(const TEString &itemId, Ref<EditorLayer> editor)
+void RestartEditorToolbarOverlay::OnCustomRender(const TEString &itemId, TERef<EditorLayer> editor)
 {
     float btnWidth = 32.0f;
     float btnHeight = 30.0f;

@@ -2,7 +2,6 @@
 #include "PreRequisites.h"
 #include "GameplayUtils.hpp"
 #include "Texture.hpp"
-#include <functional>
 
 enum class ViewportOverlayCorner
 {
@@ -27,14 +26,18 @@ public:
     virtual ~IViewportOverlay() = default;
 
     virtual void OnClicked(const TEString &itemId) {}
+    virtual void OnClicked(const TEString &itemId, TERef<EditorLayer> editor) { OnClicked(itemId); }
     virtual void OnHovered(const TEString &itemId) {}
+    virtual void OnHovered(const TEString &itemId, TERef<EditorLayer> editor) { OnHovered(itemId); }
     virtual void OnRightClicked(const TEString &itemId) {}
+    virtual void OnRightClicked(const TEString &itemId, TERef<EditorLayer> editor) { OnRightClicked(itemId); }
     virtual void OnRenderCustom(const TEString &itemId) {}
+    virtual void OnRenderCustom(const TEString &itemId, TERef<EditorLayer> editor) { OnRenderCustom(itemId); }
 
     // Gizmo rendering lifecycle hooks
-    virtual void OnRenderGizmo(Ref<EditorLayer> editor) {}
-    virtual bool OnGizmoDrag(Ref<EditorLayer> editor) { return false; }
-    virtual bool OnShortcut(const TEString &shortcutId, Ref<EditorLayer> editor) { return false; }
+    virtual void OnRenderGizmo(TERef<EditorLayer> editor) {}
+    virtual bool OnGizmoDrag(TERef<EditorLayer> editor) { return false; }
+    virtual bool OnShortcut(const TEString &shortcutId, TERef<EditorLayer> editor) { return false; }
 };
 
 class TE_API ViewportOverlayOwnerRegistry
@@ -64,15 +67,15 @@ struct ViewportOverlayItem
     TERef<Texture> icon = nullptr;
     IViewportOverlay *ownerOverlay = nullptr;
 
-    std::function<bool()> isVisible = nullptr;
-    std::function<bool()> isEnabled = nullptr;
-    std::function<bool()> isActive = nullptr; // Highlight active state
-    std::function<void()> onClick = nullptr;
-    std::function<void()> onRightClick = nullptr;
-    std::function<void()> onHover = nullptr;
+    TEFunction<bool()> isVisible = nullptr;
+    TEFunction<bool()> isEnabled = nullptr;
+    TEFunction<bool()> isActive = nullptr; // Highlight active state
+    TEFunction<void()> onClick = nullptr;
+    TEFunction<void()> onRightClick = nullptr;
+    TEFunction<void()> onHover = nullptr;
 
     // Optional custom delegate for complex overlay widgets
-    std::function<void()> onCustomRender = nullptr;
+    TEFunction<void()> onCustomRender = nullptr;
 };
 
 class TE_API ViewportOverlayRegistry

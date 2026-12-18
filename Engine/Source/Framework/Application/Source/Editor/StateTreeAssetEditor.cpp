@@ -3,162 +3,197 @@
 #include "AI/StateTreeGraph.hpp"
 #include "StateTreeAsset.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "Editor/UIIconAtlas.hpp"
+#include "Editor/DualViewDSLParser.hpp"
+#include "EditorUtils.hpp"
 #include "TimeGUI.hpp"
 
-StateTreeAssetEditor::StateTreeAssetEditor() {}
+StateTreeAssetEditor::StateTreeAssetEditor() : DualViewAssetEditor(/*hasViewport=*/false) {}
 
-void StateTreeAssetEditor::DrawEditor(EditorTab &tab)
+void StateTreeAssetEditor::OnDrawVarEdit(EditorTab &tab)
 {
-    auto asset = std::dynamic_pointer_cast<StateTreeAsset>(tab.LoadedAsset);
-    if (!asset)
-    {
-        asset = CreateRef<StateTreeAsset>();
-        asset->LoadFromFile(tab.AssetPath);
-        tab.LoadedAsset = asset;
-    }
-    if (!asset || !asset->GetGraph())
-        return;
-
-    auto graph = asset->GetGraph();
-
-    // Top Toolbar
-    if (TimeGUI::Button("Save StateTree"))
-    {
-        if (asset->SaveToFile(tab.AssetPath))
-        {
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
-        }
-    }
-    TimeGUI::SameLine();
-    if (TimeGUI::Button("Add State"))
-    {
-        graph->CreateState("NewState", {200.0f, 150.0f});
-        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-    }
-    TimeGUI::SameLine();
-    if (TimeGUI::Button("Add Root"))
-    {
-        graph->CreateRootNode({50.0f, 150.0f});
-        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-    }
-    TimeGUI::SameLine();
-    if (TimeGUI::Button("Zoom To Fit"))
-    {
-        m_Canvas.ZoomToFit(*graph);
-    }
-
+    TimeGUI::TextColored(TEColor(0.2f, 0.85f, 1.0f, 1.0f), "State Tree: %s", m_TreeName.c_str());
     TimeGUI::Separator();
 
-    TimeGUI::Columns(2, "StateTreeEditorSplitter", true);
+    bool changed = false;
 
-    // Left Column: Node Canvas
-    TimeGUI::BeginChild("StateTreeCanvasChild", TEVector2(0.0f, 0.0f), false);
-    m_Canvas.Draw(*graph);
-    TimeGUI::EndChild();
+    EditorUtils::DrawSectionHeader("States");
 
-    TimeGUI::NextColumn();
-
-    // Right Column: State Node Inspector
-    TimeGUI::BeginChild("StateTreeInspectorChild", TEVector2(0.0f, 0.0f), false);
-    TimeGUI::Text("State Inspector");
-    TimeGUI::Separator();
-
-    auto selectedNode = m_Canvas.GetPrimarySelectedNode(*graph);
-    if (selectedNode)
+    TimeGUI::InputTextWithHint("##NewStateName", "New state name...", m_NewStateName);
+    TimeGUI::SameLine();
+    if (TimeGUI::Button("+ Add##AddState") && !m_NewStateName.IsEmpty())
     {
-        m_SelectedNodeID = selectedNode->ID;
-        auto stateNode = std::dynamic_pointer_cast<StateNode>(selectedNode);
-        if (stateNode)
+        bool exists = false;
+        for (const auto &s : m_ParsedStates)
         {
-            TimeGUI::Text("Node Type: StateNode");
-            TimeGUI::Text("ID: %llu", (unsigned long long)stateNode->ID);
-
-            TEString stateName = stateNode->StateName;
-            if (TimeGUI::InputText("State Name", stateName))
+            if (s == m_NewStateName)
             {
-                stateNode->StateName = stateName;
-                stateNode->Title = stateName;
-                AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-            }
-
-            TimeGUI::Separator();
-            TimeGUI::Text("Enter Tasks (%d)", (int)stateNode->EnterTasks.size());
-            for (size_t i = 0; i < stateNode->EnterTasks.size(); ++i)
-            {
-                if (stateNode->EnterTasks[i])
-                {
-                    TimeGUI::Text("  • %s", stateNode->EnterTasks[i]->GetTaskType().c_str());
-                }
-            }
-
-            TimeGUI::Separator();
-            TimeGUI::Text("Tick Tasks (%d)", (int)stateNode->TickTasks.size());
-            for (size_t i = 0; i < stateNode->TickTasks.size(); ++i)
-            {
-                if (stateNode->TickTasks[i])
-                {
-                    TimeGUI::Text("  • %s", stateNode->TickTasks[i]->GetTaskType().c_str());
-                }
-            }
-
-            TimeGUI::Separator();
-            TimeGUI::Text("Exit Tasks (%d)", (int)stateNode->ExitTasks.size());
-            for (size_t i = 0; i < stateNode->ExitTasks.size(); ++i)
-            {
-                if (stateNode->ExitTasks[i])
-                {
-                    TimeGUI::Text("  • %s", stateNode->ExitTasks[i]->GetTaskType().c_str());
-                }
-            }
-
-            TimeGUI::Separator();
-            TimeGUI::Text("Outgoing Transitions");
-            if (!stateNode->OutputPins.empty())
-            {
-                auto conns = graph->GetConnectionsForPin(stateNode->OutputPins[0].ID);
-                for (size_t i = 0; i < conns.size(); ++i)
-                {
-                    auto target = graph->FindNode(conns[i].TargetNodeID);
-                    TEString targetName = target ? target->Title : "Unknown";
-                    TimeGUI::Text("  -> %s (Pin %llu)", targetName.c_str(), (unsigned long long)conns[i].TargetPinID);
-                }
+                exists = true;
+                break;
             }
         }
-        else
+        if (!exists)
         {
-            TimeGUI::Text("Node Type: %s", selectedNode->NodeType.c_str());
-            TimeGUI::Text("Title: %s", selectedNode->Title.c_str());
+            m_ParsedStates.Add(m_NewStateName);
+            m_SelectedStateIndex = (int)m_ParsedStates.GetSize() - 1;
+            m_NewStateName.Clear();
+            changed = true;
+        }
+    }
+
+    if (m_ParsedStates.IsEmpty())
+    {
+        TimeGUI::TextDisabled("No states parsed yet. Edit script or add a state.");
+    }
+    else
+    {
+        if (m_SelectedStateIndex < 0 || m_SelectedStateIndex >= (int)m_ParsedStates.GetSize())
+            m_SelectedStateIndex = 0;
+
+        if (TimeGUI::BeginCombo("Active State##StateCombo", m_ParsedStates[m_SelectedStateIndex].c_str()))
+        {
+            for (int i = 0; i < (int)m_ParsedStates.GetSize(); ++i)
+            {
+                bool isSel = (i == m_SelectedStateIndex);
+                if (TimeGUI::Selectable(m_ParsedStates[i].c_str(), isSel))
+                    m_SelectedStateIndex = i;
+                if (isSel)
+                    TimeGUI::SetItemDefaultFocus();
+            }
+            TimeGUI::EndCombo();
+        }
+
+        TEString editName = m_ParsedStates[m_SelectedStateIndex];
+        if (TimeGUI::InputText("Rename##StateRename", editName) && !editName.IsEmpty())
+        {
+            m_ParsedStates[m_SelectedStateIndex] = editName;
+            changed = true;
+        }
+        TimeGUI::SameLine();
+        if (m_ParsedStates.GetSize() > 1 && TimeGUI::Button("X##RemoveState"))
+        {
+            m_ParsedStates.RemoveAt((size_t)m_SelectedStateIndex);
+            if (m_SelectedStateIndex >= (int)m_ParsedStates.GetSize())
+                m_SelectedStateIndex = (int)m_ParsedStates.GetSize() - 1;
+            changed = true;
+        }
+
+        TimeGUI::Spacing();
+        TimeGUI::TextDisabled("Total States: %zu", m_ParsedStates.GetSize());
+    }
+
+    if (changed)
+    {
+        TEString updatedScript;
+        OnGraphToScript(m_WorkingGraph, updatedScript);
+        m_CodeEditor.SetText(updatedScript);
+        m_TabScripts[tab.AssetPath] = updatedScript;
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+    }
+}
+
+void StateTreeAssetEditor::OnGraphToScript(Graph &graph, TEString &outScript)
+{
+    TEString treeName = m_TreeName.IsEmpty() ? (graph.GetName().IsEmpty() ? "StateTree" : graph.GetName()) : m_TreeName;
+    outScript = "state_tree \"" + treeName + "\" {\n";
+    if (!m_ParsedStates.IsEmpty())
+    {
+        for (const auto &stateName : m_ParsedStates)
+        {
+            outScript += "    state \"" + stateName + "\" {\n";
+            outScript += "        on_enter() { Log(\"Entered " + stateName + "\"); }\n";
+            outScript += "    }\n";
         }
     }
     else
     {
-        TimeGUI::TextDisabled("Select a State Node to edit tasks and transitions.");
+        for (const auto &node : graph.GetNodes())
+        {
+            outScript += "    state \"" + node->Title + "\" {\n";
+            outScript += "        on_enter() {}\n";
+            outScript += "        on_tick(float dt) {}\n";
+            outScript += "    }\n";
+        }
+    }
+    outScript += "}\n";
+}
+
+bool StateTreeAssetEditor::OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError)
+{
+    DSLBlock root;
+    if (!DualViewDSLParser::ParseDSL(inScript, root, outError))
+        return false;
+
+    m_ParsedStates.Clear();
+    for (const auto &block : root.Children)
+    {
+        if (block.Keyword == "state_tree")
+        {
+            if (!block.Label.IsEmpty())
+                m_TreeName = DualViewDSLParser::Unquote(block.Label);
+            for (const auto &sub : block.Children)
+            {
+                if (sub.Keyword == "state")
+                {
+                    TEString sName = !sub.Label.IsEmpty() ? DualViewDSLParser::Unquote(sub.Label) : sub.Name;
+                    if (!sName.IsEmpty())
+                        m_ParsedStates.Add(sName);
+                }
+            }
+        }
+        else if (block.Keyword == "state")
+        {
+            TEString sName = !block.Label.IsEmpty() ? DualViewDSLParser::Unquote(block.Label) : block.Name;
+            if (!sName.IsEmpty())
+                m_ParsedStates.Add(sName);
+        }
     }
 
-    TimeGUI::EndChild();
-    TimeGUI::Columns(1);
+    if (outGraph.GetNodes().IsEmpty())
+    {
+        auto rootNode = CreateRef<GraphNode>();
+        rootNode->ID = 1;
+        rootNode->Title = "Root";
+        rootNode->NodeType = "StateRootNode";
+        rootNode->Position = TEVector2(60.0f, 120.0f);
+
+        auto idleNode = CreateRef<GraphNode>();
+        idleNode->ID = 2;
+        idleNode->Title = m_ParsedStates.IsEmpty() ? "Idle" : m_ParsedStates[0];
+        idleNode->NodeType = "StateNode";
+        idleNode->Position = TEVector2(320.0f, 120.0f);
+
+        outGraph.GetNodes().Add(rootNode);
+        outGraph.GetNodes().Add(idleNode);
+    }
+    return true;
 }
 
 void StateTreeAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/Gameplay/StateTreeIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
-    float h = max.y - min.y;
     float pad = w * 0.12f;
 
-    // Card background in Purple/Plum
-    dl.AddRectFilled(min, max, IM_COL32(130, 50, 180, 230), 4.0f);
+    // Card background in Purple / Magenta
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(140, 45, 185, 230), 4.0f);
     TEVector2 iMin(min.x + pad, min.y + pad);
     TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, IM_COL32(26, 18, 36, 255), 2.0f);
+    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(28, 16, 38, 255), 2.0f);
 
-    // State Tree Graph Nodes & Link
     float cx = (iMin.x + iMax.x) * 0.5f;
     float cy = (iMin.y + iMax.y) * 0.5f;
-    dl.AddLine(TEVector2(iMin.x + 6.0f, cy), TEVector2(iMax.x - 6.0f, cy), IM_COL32(180, 120, 255, 200), 1.5f);
-    dl.AddCircleFilled(TEVector2(iMin.x + 6.0f, cy), 4.0f, IM_COL32(255, 160, 50, 255));
-    dl.AddCircleFilled(TEVector2(cx, cy), 4.0f, IM_COL32(140, 220, 255, 255));
-    dl.AddCircleFilled(TEVector2(iMax.x - 6.0f, cy), 4.0f, IM_COL32(80, 240, 140, 255));
+
+    // Branching Tree icon
+    dl.AddCircleFilled(TEVector2(cx, cy - 8.0f), 4.0f, TIMEGUI_COL32(220, 120, 255, 255));
+    dl.AddCircleFilled(TEVector2(cx - 8.0f, cy + 6.0f), 3.5f, TIMEGUI_COL32(180, 80, 240, 255));
+    dl.AddCircleFilled(TEVector2(cx + 8.0f, cy + 6.0f), 3.5f, TIMEGUI_COL32(180, 80, 240, 255));
+
+    dl.AddLine(TEVector2(cx, cy - 4.0f), TEVector2(cx - 8.0f, cy + 3.0f), TIMEGUI_COL32(200, 100, 255, 255), 1.5f);
+    dl.AddLine(TEVector2(cx, cy - 4.0f), TEVector2(cx + 8.0f, cy + 3.0f), TIMEGUI_COL32(200, 100, 255, 255), 1.5f);
+    */
 }
 
 TE_REGISTER_ASSET_EDITOR(StateTreeAssetEditor);

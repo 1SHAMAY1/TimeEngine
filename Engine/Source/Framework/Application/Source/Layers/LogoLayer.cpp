@@ -5,7 +5,7 @@
 #include "Plugin/PluginManager.hpp"
 #include "MathUtils.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
+
 
 LogoLayer::LogoLayer(const TEString &name) : Layer(name), m_ShouldClose(false)
 {

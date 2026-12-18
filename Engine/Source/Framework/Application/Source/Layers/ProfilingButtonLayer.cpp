@@ -22,7 +22,7 @@ void ProfilingButtonLayer::OnDetach()
     m_ProfilingLayer->OnDetach();
 }
 
-void ProfilingButtonLayer::OnUpdate() { m_ProfilingLayer->OnUpdate(); }
+void ProfilingButtonLayer::OnUpdate(Timestep ts) { m_ProfilingLayer->OnUpdate(ts); }
 
 void ProfilingButtonLayer::OnTimeGUIRender()
 {

@@ -1,9 +1,9 @@
 #include "PreRequisites.h"
 #include "EditorMode.hpp"
-#include <algorithm>
-#include <mutex>
+#include "Threading/Threading.hpp"
+#include "TimeGUI.hpp"
 
-static std::mutex s_EditorModeRegistryMutex;
+static TEMutex s_EditorModeRegistryMutex;
 
 EditorModeRegistry &EditorModeRegistry::Instance()
 {
@@ -15,8 +15,8 @@ void EditorModeRegistry::RegisterModeInternal(TEScope<EditorMode> mode)
 {
     if (mode)
     {
-        std::lock_guard<std::mutex> lock(s_EditorModeRegistryMutex);
-        Instance().m_Modes.push_back(std::move(mode));
+        TELockGuard<TEMutex> lock(s_EditorModeRegistryMutex);
+        Instance().m_Modes.Add(TEMove(mode));
     }
 }
 
@@ -29,12 +29,18 @@ void EditorModeRegistry::UnregisterMode(const TEString &name)
         instance.m_ActiveMode = nullptr;
     }
 
-    auto it = std::remove_if(instance.m_Modes.begin(), instance.m_Modes.end(),
-                             [&name](const TEScope<EditorMode> &mode) { return mode && mode->GetName() == name; });
-    instance.m_Modes.erase(it, instance.m_Modes.end());
+    for (size_t i = 0; i < instance.m_Modes.Num();)
+    {
+        if (instance.m_Modes[i] && instance.m_Modes[i]->GetName() == name)
+        {
+            instance.m_Modes.RemoveAt(i);
+        }
+        else
+        {
+            ++i;
+        }
+    }
 }
-
-#include "TimeGUI.hpp"
 
 void EditorModeRegistry::SetActiveMode(const TEString &name)
 {
@@ -72,5 +78,5 @@ void EditorModeRegistry::Clear()
         instance.m_ActiveMode->OnExit();
         instance.m_ActiveMode = nullptr;
     }
-    instance.m_Modes.clear();
+    instance.m_Modes.Clear();
 }

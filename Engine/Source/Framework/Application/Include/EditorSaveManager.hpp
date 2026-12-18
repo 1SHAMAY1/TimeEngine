@@ -41,8 +41,8 @@ public:
     // Called by EditorLayer, Menubar, ContentBrowser — no knowledge of toolbar impl needed.
     // SaveAllToolbarOverlay registers its callbacks at startup.
     static void RequestSavePrompt(bool isAppExit = false);
-    static void RequestSavePromptWithAction(std::function<void()> onProceed);
+    static void RequestSavePromptWithAction(TEFunction<void()> onProceed);
 
-    static void SetSavePromptCallback(std::function<void(bool)> onRequest);
-    static void SetSavePromptWithActionCallback(std::function<void(std::function<void()>)> onRequest);
+    static void SetSavePromptCallback(TEFunction<void(bool)> onRequest);
+    static void SetSavePromptWithActionCallback(TEFunction<void(TEFunction<void()>)> onRequest);
 };

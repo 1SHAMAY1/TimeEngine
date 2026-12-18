@@ -24,8 +24,10 @@ public:
     static TERef<AssetEditor> GetEditorForImportExtension(const TEString &sourceExt);
     static TEString BuildImportFileDialogFilter();
     static void OpenImportDialog(const TEString &targetDirectory, const TEString &sourceFilePath = "");
+    static void OpenBatchImportDialog(const TEString &targetDirectory, const TEArray<TEString> &sourceFilePaths);
 
 private:
+    friend class AssetTabSavable;
     static TEMap<TEString, TERef<AssetEditor>> &GetEditorsMap();
     static TEArray<EditorTab> &GetOpenTabs();
 };

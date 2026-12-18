@@ -17,7 +17,7 @@ bool WindowsPlatformPackager::ValidateEnvironment(const PackageOptions &options,
 }
 
 bool WindowsPlatformPackager::DeployBinaryAndDependencies(const PackageOptions &options, const TEString &targetDir,
-                                                          std::function<void(float, const TEString &)> onProgress)
+                                                           TEFunction<void(float, const TEString &)> onProgress)
 {
     TEString hostExe = PlatformUtils::GetExecutablePath();
     TEString targetExeName = options.OutputExecutableName;

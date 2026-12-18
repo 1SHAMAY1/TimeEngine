@@ -128,7 +128,7 @@ bool DragDropManager::BeginSourceEntityArray(const TEArray<uint64_t> &entityIds,
 // -----------------------------------------------------------------------------
 // DragDropManager Targets
 // -----------------------------------------------------------------------------
-bool DragDropManager::ExecuteTarget(const TEString &targetContextId, void *userData, Ref<EditorLayer> editor,
+bool DragDropManager::ExecuteTarget(const TEString &targetContextId, void *userData, TERef<EditorLayer> editor,
                                     const TEString &allowedPayloadType)
 {
     if (TimeGUI::BeginDragDropTarget())
@@ -339,7 +339,7 @@ bool DragDropManager::ValidateExtension(const TEString &path, const TEString &ex
     return false;
 }
 
-bool DragDropManager::IsDescendantOf(Ref<Scene> scene, uint64_t candidateChildId, uint64_t candidateParentId)
+bool DragDropManager::IsDescendantOf(TERef<Scene> scene, uint64_t candidateChildId, uint64_t candidateParentId)
 {
     if (!scene || candidateChildId == 0 || candidateParentId == 0)
         return false;

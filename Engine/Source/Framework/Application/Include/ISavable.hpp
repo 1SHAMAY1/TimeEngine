@@ -1,6 +1,5 @@
 #pragma once
 #include "PreRequisites.h"
-#include <functional>
 
 class TE_API ISavable
 {
@@ -38,7 +37,7 @@ public:
     }
 
     /// Callback hook when dirty state changes (used by tab asterisks and menubar indicators)
-    std::function<void(ISavable *, bool)> OnDirtyStateChanged = nullptr;
+    TEFunction<void(ISavable *, bool)> OnDirtyStateChanged = nullptr;
 
 protected:
     bool m_IsDirty = false;

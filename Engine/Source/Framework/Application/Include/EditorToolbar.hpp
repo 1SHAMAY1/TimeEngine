@@ -3,6 +3,7 @@
 #include "EditorSaveManager.hpp"
 #include "EditorToolbarRegistry.hpp"
 #include "EditorUtils.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Texture.hpp"
 #include "TimeGUI.hpp"
 
@@ -126,6 +127,9 @@ private:
             TimeGUI::PushStyleColor(TimeGUI::TimeGUICol_Button, TEColor(0.2f, 0.55f, 0.9f, 1.0f));
         }
 
+        TEString currentLabel = item.getLabel ? item.getLabel() : item.label;
+        TEString currentTooltip = item.getTooltip ? item.getTooltip() : item.tooltip;
+
         float btnSize = TimeGUI::GetFrameHeight();
         TEString btnId = "##" + item.id;
         bool clicked = false;
@@ -135,36 +139,61 @@ private:
             TimeGUI::TimeGUITextureID iconID = (TimeGUI::TimeGUITextureID)(uintptr_t)item.icon->GetRendererID();
             clicked = TimeGUI::ImageButton(btnId.c_str(), iconID, TEVector2(btnSize, btnSize));
         }
-        else if (item.id == "PlayButton" || item.id == "PauseButton" || item.id == "StopButton")
+        else if (item.id == "PlayButton" || item.id == "PauseButton" || item.id == "StopButton" ||
+                 item.id == "RewindButton")
         {
             // Procedural vector icon buttons
             float btnW = 32.0f;
             float btnH = 26.0f;
 
-            if (item.id == "PlayButton")
-                TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.18f, 0.52f, 0.28f, 0.90f));
-            else if (item.id == "PauseButton")
-                TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.60f, 0.45f, 0.15f, 0.90f));
-            else if (item.id == "StopButton")
-                TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.65f, 0.20f, 0.20f, 0.90f));
+            if (!enabled)
+            {
+                TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.12f, 0.14f, 0.18f, 0.40f));
+                TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.12f, 0.14f, 0.18f, 0.40f));
+                TimeGUI::PushStyleColor(TimeGUICol_ButtonActive, TEVector4(0.12f, 0.14f, 0.18f, 0.40f));
+            }
+            else
+            {
+                if (item.id == "PlayButton")
+                {
+                    if (currentLabel == "Restart")
+                        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.85f, 0.45f, 0.10f, 0.90f));
+                    else
+                        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.18f, 0.52f, 0.28f, 0.90f));
+                }
+                else if (item.id == "PauseButton")
+                    TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.60f, 0.45f, 0.15f, 0.90f));
+                else if (item.id == "StopButton")
+                    TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.65f, 0.20f, 0.20f, 0.90f));
+                else if (item.id == "RewindButton")
+                    TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.12f, 0.14f, 0.18f, 0.40f));
+            }
 
             clicked = TimeGUI::Button(btnId.c_str(), TEVector2(btnW, btnH));
-            TimeGUI::PopStyleColor();
+            TimeGUI::PopStyleColor(enabled ? 1 : 3);
 
             TEVector2 bMin = TimeGUI::GetItemRectMin();
             TEVector2 bCenter = TEVector2(bMin.x + btnW * 0.5f, bMin.y + btnH * 0.5f);
             TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+            uint32_t iconColor = enabled ? 0xFFFFFFFF : 0x44FFFFFF;
 
             if (item.id == "PlayButton")
-                EditorUtils::DrawPlayIcon(dl, bCenter, 16.0f, 0xFFFFFFFF);
+            {
+                if (currentLabel == "Restart")
+                    EditorUtils::DrawRestartIcon(dl, bCenter, 16.0f, iconColor);
+                else
+                    EditorUtils::DrawPlayIcon(dl, bCenter, 16.0f, iconColor);
+            }
             else if (item.id == "PauseButton")
-                EditorUtils::DrawPauseIcon(dl, bCenter, 16.0f, 0xFFFFFFFF);
+                EditorUtils::DrawPauseIcon(dl, bCenter, 16.0f, iconColor);
             else if (item.id == "StopButton")
-                EditorUtils::DrawStopIcon(dl, bCenter, 16.0f, 0xFFFFFFFF);
+                EditorUtils::DrawStopIcon(dl, bCenter, 16.0f, iconColor);
+            else if (item.id == "RewindButton")
+                EditorUtils::DrawRewindIcon(dl, bCenter, 16.0f, iconColor);
         }
         else
         {
-            TEString btnText = item.label.empty() ? item.id : item.label;
+            TEString btnText = currentLabel.empty() ? item.id : currentLabel;
             clicked = TimeGUI::Button(btnText.c_str());
         }
 
@@ -173,9 +202,9 @@ private:
             item.onClick();
         }
 
-        if (!item.tooltip.empty() && TimeGUI::IsItemHovered())
+        if (!currentTooltip.empty() && TimeGUI::IsItemHovered())
         {
-            TimeGUI::SetTooltip(item.tooltip.c_str());
+            TimeGUI::SetTooltip(currentTooltip.c_str());
         }
 
         if (active)

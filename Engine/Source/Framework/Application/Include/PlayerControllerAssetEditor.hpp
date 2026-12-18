@@ -1,9 +1,9 @@
 #pragma once
-#include "PlayerControllerAsset.hpp"
-#include "AssetEditor.hpp"
-#include "Widgets/UICodeEdit.hpp"
 
-class TE_API PlayerControllerAssetEditor : public AssetEditor
+#include "PlayerControllerAsset.hpp"
+#include "DualViewAssetEditor.hpp"
+
+class TE_API PlayerControllerAssetEditor : public DualViewAssetEditor
 {
 public:
     PlayerControllerAssetEditor();
@@ -15,13 +15,17 @@ public:
     virtual TEString GetAssetCategory() const override { return "Gameplay"; }
     virtual TEString GetAssetDescription() const override
     {
-        return "Player Controller Asset: Defines input routing and action evaluation via InputMappingContext.";
+        return "Player Controller Asset: Defines input routing, action evaluation, and event binding graph.";
     }
 
-    virtual void DrawEditor(EditorTab &tab) override;
+    virtual TEString CreateDefaultTemplate(const TEString &name) const override;
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
 
-private:
-    UICodeEdit m_CodeEdit;
-    TEString m_LastLoadedPath = "";
+protected:
+    virtual bool OnLoadTab(EditorTab &tab, TEString &outScript, Graph &outGraph) override;
+    virtual bool OnSaveTab(EditorTab &tab, const TEString &inScript, const Graph &inGraph) override;
+    virtual void OnSyncScriptToAsset(EditorTab &tab, const TEString &inScript) override;
+    virtual void OnDrawVarEdit(EditorTab &tab) override;
+    virtual void OnGraphToScript(Graph &graph, TEString &outScript) override;
+    virtual bool OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError) override;
 };

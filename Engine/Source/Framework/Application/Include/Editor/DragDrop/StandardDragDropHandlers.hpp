@@ -27,7 +27,7 @@ class TE_API Sprite2DViewportDropHandler : public IDragDropHandler
 public:
     TEString GetSupportedPayloadType() const override { return TE_DND_ASSET_PATH; }
     TEString GetSupportedTargetContext() const override { return DragDropTargetContext::Viewport; }
-    TEString GetSupportedExtensions() const override { return ".png,.jpg,.jpeg,.tga,.bmp"; }
+    TEString GetSupportedExtensions() const override { return ".tesprite,.tetexture,.png,.jpg,.jpeg,.tga,.bmp"; }
     int GetPriority() const override { return 10; }
 
     bool CanHandle(const DragDropContext &context, const DragDropPayload &payload) const override;

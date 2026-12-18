@@ -1,7 +1,6 @@
 #pragma once
 #include "AssetEditor.hpp"
 #include "Editor/Panels/IEditorPanel.hpp"
-#include <memory>
 
 class TE_API ContentBrowserPanel : public IEditorPanel
 {
@@ -15,9 +14,12 @@ public:
     ContentBrowserPanel();
     TEString GetID() const override { return "ContentBrowser"; }
     TEString GetTitle() const override { return "Content Browser"; }
+    bool IsDefaultOpen() const override { return true; }
+    EDockLocation GetDefaultDockLocation() const override { return EDockLocation::Bottom; }
+    int GetDefaultDockPriority() const override { return 10; }
     void OnAttach() override;
-    void OnTimeGUIRender(Ref<EditorLayer> editor) override;
-    bool OnShortcut(const TEString &shortcutId, Ref<EditorLayer> editor) override;
+    void OnTimeGUIRender(TERef<EditorLayer> editor) override;
+    bool OnShortcut(const TEString &shortcutId, TERef<EditorLayer> editor) override;
 
     ContentRoot GetActiveRoot() const { return m_ActiveRoot; }
     void SetActiveRoot(ContentRoot root);

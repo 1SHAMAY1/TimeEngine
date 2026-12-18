@@ -53,7 +53,9 @@ public:
     TEString GetID() const override { return "ProfilerPanel"; }
     TEString GetTitle() const override { return "Profiling Tool"; }
     bool IsWindowMenuExposed() const override { return true; }
-    void OnTimeGUIRender(Ref<EditorLayer> editor) override
+    bool IsDefaultOpen() const override { return false; }
+    EDockLocation GetDefaultDockLocation() const override { return EDockLocation::None; }
+    void OnTimeGUIRender(TERef<EditorLayer> editor) override
     {
         (void)editor;
         OnTimeGUIRender();
@@ -61,7 +63,7 @@ public:
 
     virtual void OnAttach() override;
     virtual void OnDetach() override;
-    virtual void OnUpdate() override;
+    virtual void OnUpdate(Timestep ts = Timestep()) override;
     virtual void OnTimeGUIRender() override;
     virtual void OnEvent(Event &event) override;
 

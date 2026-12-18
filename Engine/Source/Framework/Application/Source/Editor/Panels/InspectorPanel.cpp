@@ -17,7 +17,7 @@
 #include "TimeGUI.hpp"
 #include "Editor/DragDrop/DragDropManager.hpp"
 
-static void DrawTScriptSlots(TComponent *comp, Ref<Scene> activeScene, Ref<EditorLayer> editor)
+static void DrawTScriptSlots(TComponent *comp, TERef<Scene> activeScene, TERef<EditorLayer> editor)
 {
     if (!comp)
         return;
@@ -146,7 +146,7 @@ InspectorPanel::InspectorPanel() : IEditorPanel("Inspector")
     m_SearchBar = CreateRef<UISearchBar>("Search properties...", "##InspectorSearchBar");
 }
 
-void InspectorPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
+void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 {
     if (!editor || !m_Visible)
         return;
@@ -213,7 +213,27 @@ void InspectorPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
             continue;
 
         TEString headerLabel = displayName + "###" + compName + "_" + TEString::FromInt64((uint64_t)comp);
-        if (TimeGUI::CollapsingHeader(headerLabel, TimeGUITreeNodeFlags_DefaultOpen))
+        bool isProtected = (compName == "TransformComponent" || compName == "TagComponent");
+
+        bool headerOpen = TimeGUI::CollapsingHeader(headerLabel, TimeGUITreeNodeFlags_DefaultOpen);
+        if (!isProtected)
+        {
+            TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 32.0f);
+            TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.65f, 0.18f, 0.18f, 0.70f));
+            TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.85f, 0.22f, 0.22f, 0.95f));
+            if (TimeGUI::Button((TEString("✕##DelComp_") + compName).c_str(), TEVector2(20.0f, 20.0f)))
+            {
+                editor->QueueComponentDeletion(primaryEntity.GetID(), comp);
+                activeScene->MarkDirty(true);
+            }
+            if (TimeGUI::IsItemHovered())
+            {
+                TimeGUI::SetTooltip("Remove Component");
+            }
+            TimeGUI::PopStyleColor(2);
+        }
+
+        if (headerOpen)
         {
             TimeGUI::PushID(headerLabel);
             if (meta)
@@ -262,7 +282,11 @@ void InspectorPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
     {
         for (const auto &[className, meta] : ComponentRegistry::Get().GetComponents())
         {
-            if (TimeGUI::MenuItem(meta.DisplayName.empty() ? className : meta.DisplayName))
+            if (meta.IsInternal)
+                continue;
+
+            TEString label = (meta.DisplayName.empty() ? className : meta.DisplayName) + "##" + className;
+            if (TimeGUI::MenuItem(label))
             {
                 if (meta.Factory)
                 {

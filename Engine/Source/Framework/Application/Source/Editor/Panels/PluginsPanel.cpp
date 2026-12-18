@@ -1,11 +1,15 @@
 #include "PreRequisites.h"
 #include "Editor/Panels/PluginsPanel.hpp"
 #include "Plugin/PluginManager.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Project/Project.hpp"
 #include "Editor/Panels/IEditorPanel.hpp"
 #include "Layers/EditorLayer.hpp"
 #include "Widgets/UISearchBar.hpp"
 #include "Widgets/UIToggleSwitch.hpp"
+#include "Editor/ToolbarOverlays/RestartEditorToolbarOverlay.hpp"
+
+static bool s_PluginRestartRequired = false;
 
 PluginsPanel::PluginsPanel() : IEditorPanel("Plugins")
 {
@@ -13,7 +17,7 @@ PluginsPanel::PluginsPanel() : IEditorPanel("Plugins")
     m_SearchBar = CreateRef<UISearchBar>("Search installed plugins...", "##PluginsSearchBar");
 }
 
-void PluginsPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
+void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 {
     if (!editor || !m_Visible)
         return;
@@ -89,14 +93,21 @@ void PluginsPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
             bool isHovered = TimeGUI::IsItemHovered();
             TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
 
-            // Background & Border with hover highlight
+            // Background & Border with 9-slice PanelFrame
             bool isEnabled = plugin.Enabled;
-            unsigned int bgCol =
-                isHovered ? (isEnabled ? 0xDD1B2433 : 0xBB161A22) : (isEnabled ? 0xBB141B26 : 0x8811151D);
-            unsigned int borderCol =
-                isHovered ? (isEnabled ? 0xFF4A88E8 : 0x88405068) : (isEnabled ? 0x66334D6E : 0x44242C38);
-            dl.AddRectFilled(cardMin, cardMax, bgCol, 8.0f);
-            dl.AddRect(cardMin, cardMax, borderCol, 8.0f, 0, 1.2f);
+            TEVector4 cardTint = isHovered ? (isEnabled ? TEVector4(1.0f, 1.0f, 1.0f, 1.0f) : TEVector4(0.8f, 0.8f, 0.8f, 0.85f))
+                                           : (isEnabled ? TEVector4(0.9f, 0.9f, 0.95f, 0.95f) : TEVector4(0.7f, 0.7f, 0.75f, 0.75f));
+            if (!UIIconAtlas::Get().DrawNineSlice("PanelFrame", cardMin,
+                                                  TEVector2(cardMax.x - cardMin.x, cardMax.y - cardMin.y),
+                                                  TEVector4(10.0f, 10.0f, 10.0f, 10.0f), cardTint))
+            {
+                unsigned int bgCol =
+                    isHovered ? (isEnabled ? 0xDD1B2433 : 0xBB161A22) : (isEnabled ? 0xBB141B26 : 0x8811151D);
+                unsigned int borderCol =
+                    isHovered ? (isEnabled ? 0xFF4A88E8 : 0x88405068) : (isEnabled ? 0x66334D6E : 0x44242C38);
+                dl.AddRectFilled(cardMin, cardMax, bgCol, 8.0f);
+                dl.AddRect(cardMin, cardMax, borderCol, 8.0f, 0, 1.2f);
+            }
 
             // Left Thumbnail / Icon Box (64x64, vertically centered with 16px padding)
             float thumbSize = 64.0f;
@@ -104,18 +115,21 @@ void PluginsPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
             TEVector2 thumbMin = TEVector2(cardMin.x + 16.0f, cardMin.y + thumbPad);
             TEVector2 thumbMax = TEVector2(thumbMin.x + thumbSize, thumbMin.y + thumbSize);
 
-            auto instance = PluginManager::GetPluginInstance(plugin.Name);
-            if (instance)
+            if (!UIIconAtlas::Get().DrawIcon(dl, plugin.Name + "/PluginIcon", thumbMin, thumbMax))
             {
-                instance->DrawThumbnail(dl, thumbMin, thumbMax);
-            }
-            else
-            {
-                dl.AddRectFilled(thumbMin, thumbMax, 0xFF161E2A, 8.0f);
-                dl.AddRect(thumbMin, thumbMax, 0xFF2B3A4F, 8.0f, 0, 1.0f);
-                TEVector2 center = TEVector2(thumbMin.x + thumbSize * 0.5f, thumbMin.y + thumbSize * 0.5f);
-                dl.AddCircleFilled(center, 14.0f, 0xFF24344A);
-                dl.AddCircle(center, 14.0f, 0xFF446690, 16, 1.5f);
+                auto instance = PluginManager::GetPluginInstance(plugin.Name);
+                if (instance)
+                {
+                    instance->DrawThumbnail(dl, thumbMin, thumbMax);
+                }
+                else
+                {
+                    dl.AddRectFilled(thumbMin, thumbMax, 0xFF161E2A, 8.0f);
+                    dl.AddRect(thumbMin, thumbMax, 0xFF2B3A4F, 8.0f, 0, 1.0f);
+                    TEVector2 center = TEVector2(thumbMin.x + thumbSize * 0.5f, thumbMin.y + thumbSize * 0.5f);
+                    dl.AddCircleFilled(center, 14.0f, 0xFF24344A);
+                    dl.AddCircle(center, 14.0f, 0xFF446690, 16, 1.5f);
+                }
             }
 
             // Right Metadata Column (starts with comfortable 20px gap from thumbnail)
@@ -155,21 +169,7 @@ void PluginsPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
             if (UIToggleSwitch::DrawToggle("##PluginToggle", switchState, TEVector2(switchWidth, switchHeight)))
             {
                 PluginManager::SetPluginEnabled(plugin.Name, switchState);
-                if (auto activeProject = Project::GetActive())
-                {
-                    auto &config = activeProject->GetConfig();
-                    if (switchState)
-                    {
-                        if (!config.EnabledPlugins.Contains(plugin.Name))
-                            config.EnabledPlugins.Add(plugin.Name);
-                    }
-                    else
-                    {
-                        config.EnabledPlugins.Remove(plugin.Name);
-                    }
-                    TEString projPath = Project::GetProjectDirectory() / (config.Name + ".teproj");
-                    Project::SaveActive(projPath);
-                }
+                s_PluginRestartRequired = true;
             }
 
             // Generous vertical spacing between cards (12px)
@@ -184,6 +184,27 @@ void PluginsPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
         }
 
         TimeGUI::EndChild();
+    }
+
+    if (s_PluginRestartRequired)
+    {
+        TimeGUI::Spacing();
+        TimeGUI::Separator();
+        TimeGUI::Spacing();
+        TimeGUI::PushStyleColor(TimeGUICol_ChildBg, TEVector4(0.18f, 0.12f, 0.05f, 0.95f));
+        TimeGUI::BeginChild("##PluginRestartNotice", TEVector2(0.0f, 44.0f), true);
+        TimeGUI::AlignTextToFramePadding();
+        TimeGUI::TextColored(TEColor(1.0f, 0.75f, 0.25f, 1.0f), "  Plugin changes require an editor restart to take effect.");
+        TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 150.0f);
+        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.85f, 0.45f, 0.15f, 0.95f));
+        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.95f, 0.55f, 0.20f, 1.0f));
+        if (TimeGUI::Button("Restart Editor", TEVector2(130.0f, 28.0f)))
+        {
+            RestartEditorToolbarOverlay::RequestRestart();
+        }
+        TimeGUI::PopStyleColor(2);
+        TimeGUI::EndChild();
+        TimeGUI::PopStyleColor();
     }
 
     TimeGUI::End();

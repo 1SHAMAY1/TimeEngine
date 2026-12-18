@@ -1,4 +1,4 @@
-#include "PreRequisites.h"
+﻿#include "PreRequisites.h"
 #include "Editor/ToolbarOverlays/PackageGameToolbarOverlay.hpp"
 #include "Log.h"
 #include "Packaging/GamePackager.hpp"
@@ -54,7 +54,7 @@ void PackageGameToolbarOverlay::OpenPackageModal()
     }
 }
 
-void PackageGameToolbarOverlay::RegisterToolbarItems(Ref<EditorLayer> editor)
+void PackageGameToolbarOverlay::RegisterToolbarItems(TERef<EditorLayer> editor)
 {
     EditorToolbarItem item;
     item.id = "PackageGameButton";
@@ -67,7 +67,7 @@ void PackageGameToolbarOverlay::RegisterToolbarItems(Ref<EditorLayer> editor)
     EditorToolbarRegistry::RegisterItem(item);
 }
 
-void PackageGameToolbarOverlay::OnCustomRender(const TEString &itemId, Ref<EditorLayer> editor)
+void PackageGameToolbarOverlay::OnCustomRender(const TEString &itemId, TERef<EditorLayer> editor)
 {
     float btnWidth = 34.0f;
     float btnHeight = 28.0f;
@@ -105,8 +105,8 @@ void PackageGameToolbarOverlay::OnCustomRender(const TEString &itemId, Ref<Edito
         TEVector2 headerStart = TimeGUI::GetCursorScreenPos();
         float fullW = TimeGUI::GetContentRegionAvail().x;
         dl.AddRectFilled(headerStart, TEVector2(headerStart.x + fullW, headerStart.y + 48.0f),
-                         IM_COL32(16, 20, 26, 255), 6.0f);
-        dl.AddRect(headerStart, TEVector2(headerStart.x + fullW, headerStart.y + 48.0f), IM_COL32(32, 40, 52, 255),
+                         TIMEGUI_COL32(16, 20, 26, 255), 6.0f);
+        dl.AddRect(headerStart, TEVector2(headerStart.x + fullW, headerStart.y + 48.0f), TIMEGUI_COL32(32, 40, 52, 255),
                    6.0f, 0, 1.0f);
 
         EditorUtils::DrawPackageIcon(dl, TEVector2(headerStart.x + 24.0f, headerStart.y + 24.0f), 24.0f, 0xFF55EE99);
@@ -208,12 +208,12 @@ void PackageGameToolbarOverlay::OnCustomRender(const TEString &itemId, Ref<Edito
         TEVector2 pMin = TimeGUI::GetCursorScreenPos();
         float barW = TimeGUI::GetContentRegionAvail().x;
         float barH = 14.0f;
-        dl.AddRectFilled(pMin, TEVector2(pMin.x + barW, pMin.y + barH), IM_COL32(18, 22, 28, 255), 4.0f);
+        dl.AddRectFilled(pMin, TEVector2(pMin.x + barW, pMin.y + barH), TIMEGUI_COL32(18, 22, 28, 255), 4.0f);
         if (s_PackageProgress > 0.0f)
         {
             unsigned int barColor =
-                s_PackagingFinished ? (s_PackagingSucceeded ? IM_COL32(40, 190, 100, 255) : IM_COL32(210, 50, 50, 255))
-                                    : IM_COL32(35, 160, 230, 255);
+                s_PackagingFinished ? (s_PackagingSucceeded ? TIMEGUI_COL32(40, 190, 100, 255) : TIMEGUI_COL32(210, 50, 50, 255))
+                                    : TIMEGUI_COL32(35, 160, 230, 255);
             dl.AddRectFilled(pMin, TEVector2(pMin.x + barW * s_PackageProgress, pMin.y + barH), barColor, 4.0f);
         }
         TimeGUI::Dummy(TEVector2(barW, barH + 4.0f));

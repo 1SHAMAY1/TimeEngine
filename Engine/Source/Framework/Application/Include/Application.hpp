@@ -6,6 +6,8 @@
 #include "VertexArray.hpp"
 #include "VertexBuffer.hpp"
 #include "IndexBuffer.hpp"
+#include "Time/Timestep.hpp"
+#include "IGame.hpp"
 
 class Layer;
 class TimeGUILayer;
@@ -21,7 +23,7 @@ public:
     void ForceClose() { m_Running = false; }
     bool IsRunning() const { return m_Running; }
 
-    virtual void OnUpdate() {}
+    virtual void OnUpdate(Timestep ts = Timestep()) { (void)ts; }
 
     void PushLayer(TERef<Layer> layer);
     void PushOverlay(TERef<Layer> overlay);
@@ -39,7 +41,11 @@ public:
     IWindow &GetWindow() const { return *m_Window; }
     const LayerStack &GetLayerStack() const { return m_LayerStack; }
 
+    void SetGame(TEScope<class IGame> game) { m_Game = TEMove(game); }
+    class IGame *GetGame() const { return m_Game.get(); }
+
 private:
+    TEScope<class IGame> m_Game;
     TEScope<IWindow> m_Window;
     bool m_Running;
 
@@ -51,8 +57,10 @@ private:
     // Deferred layer addition
     TEArray<TERef<Layer>> m_LayersToAdd;
     TEArray<TERef<Layer>> m_OverlaysToAdd;
+    TERef<class Renderer2D> m_DefaultSceneRenderer;
 
     static Application *s_Instance;
+    float m_LastFrameTime = 0.0f;
 
     unsigned int I_IndexBuffer, I_VertexArray, I_VertexBuffer, I_ShaderProgram;
     TEScope<VertexBuffer> m_VertexBuffer;

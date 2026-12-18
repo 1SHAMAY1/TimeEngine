@@ -1,9 +1,9 @@
 #include "PreRequisites.h"
 #include "MCPToolRegistry.hpp"
 
-std::mutex &MCPToolRegistry::GetMutex()
+TEMutex &MCPToolRegistry::GetMutex()
 {
-    static std::mutex s_Mutex;
+    static TEMutex s_Mutex;
     return s_Mutex;
 }
 
@@ -21,11 +21,11 @@ TEArray<MCPToolDefinition> &MCPToolRegistry::GetToolsList()
 
 void MCPToolRegistry::RegisterTool(const MCPToolDefinition &tool)
 {
-    std::lock_guard<std::mutex> lock(GetMutex());
+    TELockGuard<TEMutex> lock(GetMutex());
     auto &map = GetToolsMap();
-    if (map.find(tool.Name) == map.end())
+    if (!map.Contains(tool.Name))
     {
-        GetToolsList().push_back(tool);
+        GetToolsList().Add(tool);
         map[tool.Name] = tool;
     }
     else
@@ -44,14 +44,14 @@ void MCPToolRegistry::RegisterTool(const MCPToolDefinition &tool)
 
 void MCPToolRegistry::UnregisterTool(const TEString &toolName)
 {
-    std::lock_guard<std::mutex> lock(GetMutex());
-    GetToolsMap().erase(toolName);
+    TELockGuard<TEMutex> lock(GetMutex());
+    GetToolsMap().Remove(toolName);
     auto &list = GetToolsList();
-    for (auto it = list.begin(); it != list.end(); ++it)
+    for (size_t i = 0; i < list.Num(); ++i)
     {
-        if (it->Name == toolName)
+        if (list[i].Name == toolName)
         {
-            list.erase(it);
+            list.RemoveAt(i);
             break;
         }
     }
@@ -59,26 +59,29 @@ void MCPToolRegistry::UnregisterTool(const TEString &toolName)
 
 void MCPToolRegistry::Clear()
 {
-    std::lock_guard<std::mutex> lock(GetMutex());
-    GetToolsMap().clear();
-    GetToolsList().clear();
+    TELockGuard<TEMutex> lock(GetMutex());
+    GetToolsMap().Clear();
+    GetToolsList().Clear();
 }
 
 const TEArray<MCPToolDefinition> &MCPToolRegistry::GetTools()
 {
-    std::lock_guard<std::mutex> lock(GetMutex());
+    TELockGuard<TEMutex> lock(GetMutex());
     return GetToolsList();
 }
 
 bool MCPToolRegistry::ExecuteTool(const TEString &toolName, const TEString &paramsJson, TEString &outResult)
 {
-    std::lock_guard<std::mutex> lock(GetMutex());
+    TELockGuard<TEMutex> lock(GetMutex());
     auto &map = GetToolsMap();
-    auto it = map.find(toolName);
-    if (it != map.end() && it->second.Handler)
+    if (map.Contains(toolName))
     {
-        outResult = it->second.Handler(paramsJson);
-        return true;
+        const auto &def = map[toolName];
+        if (def.Handler)
+        {
+            outResult = def.Handler(paramsJson);
+            return true;
+        }
     }
     return false;
 }

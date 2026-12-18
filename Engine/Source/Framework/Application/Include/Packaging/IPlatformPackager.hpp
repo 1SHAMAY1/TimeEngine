@@ -4,7 +4,6 @@
 #include "GameplayUtils.hpp"
 #include "GraphicsAPI.hpp"
 #include "EngineTypes/TEString.hpp"
-#include <functional>
 
 enum class EPackagePlatform : uint32_t
 {
@@ -55,7 +54,7 @@ public:
 
     virtual bool ValidateEnvironment(const PackageOptions &options, TEString &outError) = 0;
     virtual bool DeployBinaryAndDependencies(const PackageOptions &options, const TEString &targetDir,
-                                             std::function<void(float, const TEString &)> onProgress) = 0;
+                                             TEFunction<void(float, const TEString &)> onProgress) = 0;
     virtual bool GeneratePlatformManifest(const PackageOptions &options, const TEString &targetDir) = 0;
     virtual bool FinalizePackage(const PackageOptions &options, const TEString &targetDir) = 0;
 };

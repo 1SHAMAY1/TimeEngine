@@ -4,6 +4,7 @@
 #include "GameplayUtils.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "TimeGUI.hpp"
+#include "Widgets/UICodeEdit.hpp"
 
 enum class TScriptSyntaxTokenType
 {
@@ -34,6 +35,7 @@ class TE_API TScriptSyntaxHighlighter
 {
 public:
     static TEArray<TScriptHighlightedToken> Highlight(const TEString &source);
+    static TEArray<CodeHighlightToken> HighlightLine(const TEString &lineText);
     static unsigned int GetColorForTokenType(TScriptSyntaxTokenType type);
     static bool IsKeyword(const TEString &word);
     static bool IsType(const TEString &word);

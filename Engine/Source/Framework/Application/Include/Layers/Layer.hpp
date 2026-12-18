@@ -1,9 +1,9 @@
 #pragma once
 
 #include "PreRequisites.h"
-#include "EngineTypes/TEString.hpp"
+#include "Time/Timestep.hpp"
 
-class TE_API Layer : public std::enable_shared_from_this<Layer>
+class TE_API Layer : public TEEnableSharedFromThis<Layer>
 {
 public:
     Layer(const TEString &name = "Layer");
@@ -11,7 +11,7 @@ public:
 
     virtual void OnAttach();
     virtual void OnDetach();
-    virtual void OnUpdate();
+    virtual void OnUpdate(Timestep ts);
     virtual void OnRender();
     virtual void OnTimeGUIRender();
     virtual void OnEvent(class Event &event);

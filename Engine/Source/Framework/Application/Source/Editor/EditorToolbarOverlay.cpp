@@ -4,7 +4,6 @@
 #include "Editor/ToolbarOverlays/SaveAllToolbarOverlay.hpp"
 #include "Editor/ToolbarOverlays/EditorModeSelectorOverlay.hpp"
 #include "Editor/ToolbarOverlays/SimulationToolbarOverlay.hpp"
-#include "Editor/ToolbarOverlays/StandaloneToolbarOverlay.hpp"
 #include "Editor/ToolbarOverlays/PackageGameToolbarOverlay.hpp"
 #include "Editor/ToolbarOverlays/RestartEditorToolbarOverlay.hpp"
 
@@ -28,7 +27,8 @@ static void EnsureDefaultOverlaysRegistered()
     EditorToolbarOverlayRegistry::RegisterOverlay(CreateRef<PlayToolbarOverlay>());
     EditorToolbarOverlayRegistry::RegisterOverlay(CreateRef<PauseToolbarOverlay>());
     EditorToolbarOverlayRegistry::RegisterOverlay(CreateRef<StopToolbarOverlay>());
-    EditorToolbarOverlayRegistry::RegisterOverlay(CreateRef<StandaloneToolbarOverlay>());
+    EditorToolbarOverlayRegistry::RegisterOverlay(CreateRef<RewindToolbarOverlay>());
+    EditorToolbarOverlayRegistry::RegisterOverlay(CreateRef<PlaySettingsToolbarOverlay>());
     EditorToolbarOverlayRegistry::RegisterOverlay(CreateRef<PackageGameToolbarOverlay>());
     EditorToolbarOverlayRegistry::RegisterOverlay(CreateRef<RestartEditorToolbarOverlay>());
 }

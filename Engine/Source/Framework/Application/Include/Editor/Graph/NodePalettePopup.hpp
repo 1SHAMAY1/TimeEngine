@@ -5,7 +5,7 @@
 #include "GameplayUtils.hpp"
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"
-#include <functional>
+#include "EngineTypes/TEFunction.hpp"
 
 struct TE_API NodePaletteEntry
 {
@@ -13,7 +13,7 @@ struct TE_API NodePaletteEntry
     TEString Category;
     TEString NodeType;
     TEString Description;
-    std::function<TERef<GraphNode>()> Factory;
+    TEFunction<TERef<GraphNode>()> Factory;
 };
 
 class TE_API NodePalettePopup
@@ -24,7 +24,7 @@ public:
     void Clear();
     void RegisterNode(const NodePaletteEntry &entry);
     void RegisterNode(const TEString &name, const TEString &category, const TEString &nodeType, const TEString &desc,
-                      std::function<TERef<GraphNode>()> factory);
+                      TEFunction<TERef<GraphNode>()> factory);
 
     void Open(const TEVector2 &spawnGraphPos);
     bool IsOpen() const { return m_IsOpen; }

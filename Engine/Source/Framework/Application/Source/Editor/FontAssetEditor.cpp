@@ -2,12 +2,22 @@
 #include "FontAssetEditor.hpp"
 #include "FontAsset.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "TimeGUI.hpp"
 
 void FontAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto fontAsset = std::dynamic_pointer_cast<FontAsset>(tab.LoadedAsset);
+    auto fontAsset = DynamicCastRef<FontAsset>(tab.LoadedAsset);
+    if (!fontAsset)
+    {
+        fontAsset = CreateRef<FontAsset>(tab.AssetPath.GetStem());
+        if (TEFileSystem::Exists(tab.AssetPath))
+        {
+            fontAsset->LoadFromFile(tab.AssetPath);
+        }
+        tab.LoadedAsset = fontAsset;
+    }
     if (!fontAsset)
         return;
 
@@ -19,37 +29,13 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::Separator();
 
-    static TEString s_SampleText = "The quick brown fox jumps over the lazy dog! 1234567890";
+    static TEString s_SampleText = "This is how your font looks in the game, number like this : 0123456789";
     static float s_TestScale = 1.0f;
     static float s_RebakePixelSize = 32.0f;
+    static TEString s_NewStyleName = "";
+    static TEString s_RenameStyleBuf = "";
 
-    // Controls
-    TimeGUI::Text("Source TTF: %s", fontAsset->GetSourcePath().empty() ? "(None)" : fontAsset->GetSourcePath().c_str());
-    TimeGUI::SameLine();
-    if (TimeGUI::Button("Select TTF File..."))
-    {
-        TEString ttfPath = PlatformUtils::OpenFile("Font Files (*.ttf;*.otf)\0*.ttf;*.otf\0");
-        if (!ttfPath.empty())
-        {
-            fontAsset->BakeFromTTF(ttfPath, fontAsset->GetPixelSize());
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
-    }
-
-    TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(100.0f);
-    TimeGUI::DragFloat("Bake Size##PixelSize", &s_RebakePixelSize, 1.0f, 12.0f, 128.0f, "%.0f px");
-    TimeGUI::SameLine();
-    if (TimeGUI::Button("Rebake Atlas"))
-    {
-        if (!fontAsset->GetSourcePath().empty())
-        {
-            fontAsset->BakeFromTTF(fontAsset->GetSourcePath(), s_RebakePixelSize);
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
-    }
-
-    TimeGUI::SameLine();
+    // Row 1: Save Font
     if (TimeGUI::Button("Save Font"))
     {
         if (fontAsset->SaveToFile(tab.AssetPath))
@@ -58,41 +44,129 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
         }
     }
 
+    // Row 2: Styles (Dropdown + Rename + Delete + Empty Add)
+    TEArray<TEString> styleNames = fontAsset->GetStyleNames();
+    TimeGUI::SetNextItemWidth(130.0f);
+    if (TimeGUI::BeginCombo("##FontStyle", fontAsset->GetActiveStyle().c_str()))
+    {
+        for (size_t i = 0; i < styleNames.Num(); ++i)
+        {
+            bool isSelected = (styleNames[i] == fontAsset->GetActiveStyle());
+            if (TimeGUI::Selectable(styleNames[i].c_str(), isSelected))
+            {
+                fontAsset->SetActiveStyle(styleNames[i]);
+                s_RebakePixelSize = fontAsset->GetPixelSize();
+                s_RenameStyleBuf = fontAsset->GetActiveStyle();
+            }
+        }
+        TimeGUI::EndCombo();
+    }
+    TimeGUI::SameLine();
+    if (s_RenameStyleBuf.IsEmpty())
+        s_RenameStyleBuf = fontAsset->GetActiveStyle();
+    TimeGUI::SetNextItemWidth(110.0f);
+    TimeGUI::InputTextWithHint("##RenameStyleInput", "Rename...", s_RenameStyleBuf);
+    TimeGUI::SameLine();
+    if (TimeGUI::Button("Rename"))
+    {
+        if (fontAsset->RenameStyle(fontAsset->GetActiveStyle(), s_RenameStyleBuf))
+        {
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
+    }
+    if (styleNames.Num() > 1)
+    {
+        TimeGUI::SameLine();
+        if (TimeGUI::Button("Delete"))
+        {
+            if (fontAsset->RemoveStyle(fontAsset->GetActiveStyle()))
+            {
+                s_RebakePixelSize = fontAsset->GetPixelSize();
+                s_RenameStyleBuf = fontAsset->GetActiveStyle();
+                AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+            }
+        }
+    }
+    TimeGUI::SameLine();
+    TimeGUI::SetNextItemWidth(110.0f);
+    TimeGUI::InputTextWithHint("##NewStyleName", "New style...", s_NewStyleName);
+    TimeGUI::SameLine();
+    if (TimeGUI::Button("Add"))
+    {
+        if (fontAsset->AddStyle(s_NewStyleName, "", s_RebakePixelSize))
+        {
+            s_NewStyleName = "";
+            s_RenameStyleBuf = fontAsset->GetActiveStyle();
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
+    }
+
+    // Row 3: Source TTF & Bake
+    TimeGUI::Text("Source TTF: %s", fontAsset->GetSourcePath().IsEmpty() ? "(None)" : fontAsset->GetSourcePath().c_str());
+    TimeGUI::SameLine();
+    if (TimeGUI::Button("Select TTF File..."))
+    {
+        TEString ttfPath = PlatformUtils::OpenFile("Font Files (*.ttf;*.otf)\0*.ttf;*.otf\0");
+        if (!ttfPath.IsEmpty())
+        {
+            fontAsset->BakeFromTTF(ttfPath, s_RebakePixelSize);
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
+    }
+    TimeGUI::SameLine();
+    TimeGUI::SetNextItemWidth(80.0f);
+    TimeGUI::DragFloat("##PixelSize", &s_RebakePixelSize, 1.0f, 12.0f, 128.0f, "%.0f px");
+    TimeGUI::SameLine();
+    if (TimeGUI::Button("Rebake Atlas"))
+    {
+        if (!fontAsset->GetSourcePath().IsEmpty())
+        {
+            fontAsset->BakeFromTTF(fontAsset->GetSourcePath(), s_RebakePixelSize);
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
+    }
+
     TimeGUI::Separator();
 
-    // Two Column layout: Left = Live Typography Tester, Right = Texture Atlas Preview
+    // Main Area: 2 Columns (Left = Live Preview, Right = Glyph Atlas)
     TimeGUI::Columns(2, "FontEditorColumns", true);
 
-    // Left Column
     TimeGUI::Text("Live Typography Preview:");
     TimeGUI::SetNextItemWidth(-1.0f);
     TimeGUI::InputText("##SampleText", s_SampleText);
-    TimeGUI::SliderFloat("Preview Scale", &s_TestScale, 0.5f, 3.0f, "%.2fx");
-
+    TimeGUI::SliderFloat("Scale", &s_TestScale, 0.5f, 3.0f, "%.2fx");
     TEVector2 textSize = fontAsset->MeasureString(s_SampleText, s_TestScale);
     TimeGUI::TextDisabled("Measured Bounds: %.1f x %.1f px", textSize.x, textSize.y);
 
-    // Render Preview Box
+    TimeGUI::BeginChild("FontTypographyPreview", TEVector2(0.0f, 0.0f), true);
     TEVector2 canvasP0 = TimeGUI::GetCursorScreenPos();
-    TEVector2 canvasSz = TEVector2(TimeGUI::GetContentRegionAvail().x, 200.0f);
-    TEVector2 canvasP1 = TEVector2(canvasP0.x + canvasSz.x, canvasP0.y + canvasSz.y);
-
-    TimeGUIDrawList drawList = TimeGUI::GetWindowDrawList();
-    drawList.AddRectFilled(canvasP0, canvasP1, TIMEGUI_COL32(20, 24, 30, 255));
-    drawList.AddRect(canvasP0, canvasP1, TIMEGUI_COL32(60, 70, 85, 255));
+    float availW = TimeGUI::GetContentRegionAvail().x;
+    float wrapLimit = canvasP0.x + Max(60.0f, availW - 10.0f);
+    float lineStep = Max(12.0f, fontAsset->GetLineHeight()) * s_TestScale;
+    float maxY = canvasP0.y + 180.0f;
 
     auto atlasTex = fontAsset->GetAtlasTexture();
     if (atlasTex && atlasTex->GetRendererID() != 0)
     {
         TimeGUITextureID texId = (TimeGUITextureID)(intptr_t)atlasTex->GetRendererID();
+        TimeGUIDrawList drawList = TimeGUI::GetWindowDrawList();
         float cursorX = canvasP0.x + 10.0f;
-        float cursorY = canvasP0.y + 30.0f + fontAsset->GetAscent() * s_TestScale;
+        float cursorY = canvasP0.y + 12.0f + fontAsset->GetAscent() * s_TestScale;
         TEString prevChar = "";
 
         TEString sampleText(s_SampleText);
         for (size_t i = 0; i < sampleText.Len(); ++i)
         {
-            TEString curChar(&sampleText.c_str()[i], 1);
+            char ch = sampleText.c_str()[i];
+            if (ch == '\n')
+            {
+                cursorX = canvasP0.x + 10.0f;
+                cursorY += lineStep;
+                prevChar = "";
+                continue;
+            }
+
+            TEString curChar(&ch, 1);
             if (!prevChar.IsEmpty())
             {
                 cursorX += fontAsset->GetKerning(prevChar, curChar) * s_TestScale;
@@ -101,8 +175,35 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
             FontGlyph glyph;
             if (fontAsset->GetGlyph(curChar, glyph))
             {
+                if (ch != ' ' && (i == 0 || sampleText.c_str()[i - 1] == ' ' || sampleText.c_str()[i - 1] == '\n'))
+                {
+                    float wordW = 0.0f;
+                    for (size_t j = i; j < sampleText.Len(); ++j)
+                    {
+                        char wch = sampleText.c_str()[j];
+                        if (wch == ' ' || wch == '\n')
+                            break;
+                        TEString wStr(&wch, 1);
+                        FontGlyph wg;
+                        if (fontAsset->GetGlyph(wStr, wg))
+                            wordW += wg.AdvanceX * s_TestScale;
+                    }
+                    if (cursorX > canvasP0.x + 10.0f && cursorX + wordW > wrapLimit)
+                    {
+                        cursorX = canvasP0.x + 10.0f;
+                        cursorY += lineStep;
+                        prevChar = "";
+                    }
+                }
+                else if (cursorX > canvasP0.x + 10.0f && cursorX + glyph.AdvanceX * s_TestScale > wrapLimit)
+                {
+                    cursorX = canvasP0.x + 10.0f;
+                    cursorY += lineStep;
+                    prevChar = "";
+                }
+
                 float x0 = cursorX + glyph.BearingX * s_TestScale;
-                float y0 = cursorY - glyph.BearingY * s_TestScale;
+                float y0 = cursorY + glyph.BearingY * s_TestScale;
                 float x1 = x0 + glyph.Width * s_TestScale;
                 float y1 = y0 + glyph.Height * s_TestScale;
 
@@ -110,22 +211,28 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
                                   TEVector2(glyph.UV.z, glyph.UV.w), TIMEGUI_COL32(255, 255, 255, 255));
 
                 cursorX += glyph.AdvanceX * s_TestScale;
+                if (y1 + 12.0f > maxY)
+                    maxY = y1 + 12.0f;
             }
             prevChar = curChar;
         }
     }
-    TimeGUI::Dummy(canvasSz);
+    else
+    {
+        TimeGUI::TextDisabled("(No Atlas Generated - select a TTF file to bake)");
+    }
+    TimeGUI::Dummy(TEVector2(Max(10.0f, availW - 4.0f), maxY - canvasP0.y));
+    TimeGUI::EndChild();
 
     TimeGUI::NextColumn();
 
-    // Right Column: Texture Atlas View
     TimeGUI::Text("Glyph Atlas Texture (%u x %u):", fontAsset->GetAtlasWidth(), fontAsset->GetAtlasHeight());
     if (atlasTex && atlasTex->GetRendererID() != 0)
     {
         TimeGUITextureID texId = (TimeGUITextureID)(intptr_t)atlasTex->GetRendererID();
-        float availW = TimeGUI::GetContentRegionAvail().x;
-        float previewH = availW * ((float)fontAsset->GetAtlasHeight() / (float)fontAsset->GetAtlasWidth());
-        TimeGUI::Image(texId, TEVector2(availW, previewH), TEVector2(0, 0), TEVector2(1, 1));
+        float atlasAvailW = TimeGUI::GetContentRegionAvail().x;
+        float previewH = atlasAvailW * ((float)fontAsset->GetAtlasHeight() / (float)fontAsset->GetAtlasWidth());
+        TimeGUI::Image(texId, TEVector2(atlasAvailW, previewH), TEVector2(0, 0), TEVector2(1, 1));
     }
     else
     {
@@ -138,23 +245,26 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
 void FontAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/2D/FontIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
     float h = max.y - min.y;
     float pad = w * 0.12f;
 
     // Card background in Crimson / Rose
-    dl.AddRectFilled(min, max, IM_COL32(210, 50, 80, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(210, 50, 80, 230), 4.0f);
     TEVector2 iMin(min.x + pad, min.y + pad);
     TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, IM_COL32(35, 20, 28, 255), 2.0f);
+    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(35, 20, 28, 255), 2.0f);
 
     // Bold Typography 'A'
     float cx = (iMin.x + iMax.x) * 0.5f;
     float cy = (iMin.y + iMax.y) * 0.5f;
     dl.AddTriangleFilled(TEVector2(cx, iMin.y + 4.0f), TEVector2(iMin.x + 4.0f, iMax.y - 4.0f),
-                         TEVector2(iMax.x - 4.0f, iMax.y - 4.0f), IM_COL32(255, 120, 150, 255));
+                         TEVector2(iMax.x - 4.0f, iMax.y - 4.0f), TIMEGUI_COL32(255, 120, 150, 255));
     dl.AddTriangleFilled(TEVector2(cx, iMin.y + 10.0f), TEVector2(cx - 3.0f, cy + 3.0f),
-                         TEVector2(cx + 3.0f, cy + 3.0f), IM_COL32(35, 20, 28, 255));
+                         TEVector2(cx + 3.0f, cy + 3.0f), TIMEGUI_COL32(35, 20, 28, 255));
+    */
 }
 
 void FontAssetEditor::DrawImportSettings(AssetImportConfig &config)

@@ -2,13 +2,13 @@
 #include "Editor/DragDrop/DragDropRegistry.hpp"
 #include "Log.h"
 
-TEArray<Ref<IDragDropHandler>> &DragDropRegistry::GetHandlersList()
+TEArray<TERef<IDragDropHandler>> &DragDropRegistry::GetHandlersList()
 {
-    static TEArray<Ref<IDragDropHandler>> s_Handlers;
+    static TEArray<TERef<IDragDropHandler>> s_Handlers;
     return s_Handlers;
 }
 
-void DragDropRegistry::RegisterHandler(Ref<IDragDropHandler> handler)
+void DragDropRegistry::RegisterHandler(TERef<IDragDropHandler> handler)
 {
     if (!handler)
         return;
@@ -41,7 +41,7 @@ void DragDropRegistry::RegisterHandler(Ref<IDragDropHandler> handler)
                   handler->GetSupportedTargetContext(), handler->GetSupportedPayloadType(), handler->GetPriority());
 }
 
-void DragDropRegistry::UnregisterHandler(Ref<IDragDropHandler> handler)
+void DragDropRegistry::UnregisterHandler(TERef<IDragDropHandler> handler)
 {
     if (!handler)
         return;
@@ -57,9 +57,9 @@ void DragDropRegistry::UnregisterHandler(Ref<IDragDropHandler> handler)
     }
 }
 
-TEArray<Ref<IDragDropHandler>> DragDropRegistry::GetHandlers() { return GetHandlersList(); }
+TEArray<TERef<IDragDropHandler>> DragDropRegistry::GetHandlers() { return GetHandlersList(); }
 
-Ref<IDragDropHandler> DragDropRegistry::FindHandler(const DragDropContext &context, const DragDropPayload &payload)
+TERef<IDragDropHandler> DragDropRegistry::FindHandler(const DragDropContext &context, const DragDropPayload &payload)
 {
     auto &handlers = GetHandlersList();
     for (size_t i = 0; i < handlers.Size(); ++i)

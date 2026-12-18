@@ -5,7 +5,7 @@
 
 TE_REGISTER_PROJECT_SETTINGS(ProjectUISettings, true);
 
-void ProjectUISettings::OnDrawSettingsUI(Ref<EditorLayer> /*editor*/)
+void ProjectUISettings::OnDrawSettingsUI(TERef<EditorLayer> /*editor*/)
 {
     TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "Active UI Backend");
     TimeGUI::Separator();

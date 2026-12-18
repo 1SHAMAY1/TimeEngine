@@ -2,7 +2,7 @@
 #include "PreRequisites.h"
 #include "GameplayUtils.hpp"
 #include "Texture.hpp"
-#include <functional>
+#include "EngineTypes/TEFunction.hpp"
 
 enum class EditorToolbarAlignment
 {
@@ -22,13 +22,15 @@ struct EditorToolbarItem
     TERef<Texture> icon = nullptr;
     float width = 0.0f;
 
-    std::function<bool()> isVisible = nullptr;
-    std::function<bool()> isEnabled = nullptr;
-    std::function<bool()> isActive = nullptr;
-    std::function<void()> onClick = nullptr;
+    TEFunction<bool()> isVisible = nullptr;
+    TEFunction<bool()> isEnabled = nullptr;
+    TEFunction<bool()> isActive = nullptr;
+    TEFunction<void()> onClick = nullptr;
+    TEFunction<TEString()> getLabel = nullptr;
+    TEFunction<TEString()> getTooltip = nullptr;
 
     // Optional custom TimeGUI render delegate (for combos, sliders, popups)
-    std::function<void()> onCustomRender = nullptr;
+    TEFunction<void()> onCustomRender = nullptr;
 
     float GetWidth() const;
 };

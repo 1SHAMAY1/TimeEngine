@@ -24,13 +24,13 @@ public:
     // -- Panel helpers ------------------------------------------------
 
     /// Finds a panel by its ID string. Returns nullptr if not found.
-    static TERef<IEditorPanel> FindPanel(Ref<EditorLayer> editor, const TEString &id);
+    static TERef<IEditorPanel> FindPanel(TERef<EditorLayer> editor, const TEString &id);
 
     /// Toggles panel visibility by ID.
-    static void TogglePanel(Ref<EditorLayer> editor, const TEString &id);
+    static void TogglePanel(TERef<EditorLayer> editor, const TEString &id);
 
     /// Returns true if the panel with the given ID is currently visible.
-    static bool IsPanelVisible(Ref<EditorLayer> editor, const TEString &id);
+    static bool IsPanelVisible(TERef<EditorLayer> editor, const TEString &id);
 
     // -- UI helpers ---------------------------------------------------
 
@@ -47,10 +47,20 @@ public:
     static void DrawBadge(const TEString &label, float r, float g, float b, float a = 1.0f);
 
     /// Begins a collapsible card-style group with a header. Returns true if expanded.
-    static bool BeginCard(const char *id, const char *header);
+    static bool BeginCard(const char *id, const char *header, bool autoResizeY = true);
 
     /// Ends a card group opened with BeginCard.
     static void EndCard();
+
+    /// Semantic button helpers (Green = confirm/create/play/save, Red = destructive/delete/stop, Cyan = primary/compile/browse, Amber = warning/modified).
+    static TEVector4 SemanticSuccessTint();
+    static TEVector4 SemanticDangerTint();
+    static TEVector4 SemanticPrimaryTint();
+    static TEVector4 SemanticWarningTint();
+    static bool SuccessButton(const TEString &label, const TEVector2 &size = {0.0f, 0.0f});
+    static bool DangerButton(const TEString &label, const TEVector2 &size = {0.0f, 0.0f});
+    static bool PrimaryButton(const TEString &label, const TEVector2 &size = {0.0f, 0.0f});
+    static bool WarningButton(const TEString &label, const TEVector2 &size = {0.0f, 0.0f});
 
     /// Draws a procedural engine-style save/floppy icon into a draw list at the specified rectangle.
     static void DrawSaveIcon(const TEVector2 &min, const TEVector2 &max, bool isDirty = false,
@@ -73,13 +83,13 @@ public:
     // -- Scene / State helpers ----------------------------------------
 
     /// Returns "Edit", "Play", or "Pause" string for the current scene state.
-    static const char *SceneStateLabel(Ref<EditorLayer> editor);
+    static const char *SceneStateLabel(TERef<EditorLayer> editor);
 
     /// Saves the active scene to disk. Returns false if no path is set (needs Save-As).
-    static bool QuickSaveScene(Ref<EditorLayer> editor);
+    static bool QuickSaveScene(TERef<EditorLayer> editor);
 
     /// Returns true if the editor is currently in play or pause mode.
-    static bool IsInPlayMode(Ref<EditorLayer> editor);
+    static bool IsInPlayMode(TERef<EditorLayer> editor);
 
     /// Applies the professional AAA dark glass editor theme matching the showcase.
     static void SetEditorThemeColors();
@@ -95,11 +105,24 @@ public:
     static void DrawTransformGizmo(TimeGUIDrawList &dl, const TEVector2 &screenPos, int gizmoType,
                                    bool isHovered = false, bool isDragging = false);
 
+    /// Draws an alternating high-contrast black/white dotted line
+    static void DrawDottedLine(TimeGUIDrawList &dl, const TEVector2 &p1, const TEVector2 &p2,
+                               unsigned int colA = 0xFFFFFFFF, unsigned int colB = 0xFF000000,
+                               float segmentLength = 6.0f, float thickness = 1.5f);
+
+    /// Draws a circular protractor overlay for interactive rotation
+    static void DrawProtractorGizmo(TimeGUIDrawList &dl, const TEVector2 &center, float radius,
+                                    float startAngleDeg, float currentAngleDeg, float snapStepDeg);
+
+    /// Draws a floating delta / measurement badge in the viewport
+    static void DrawDeltaBadge(TimeGUIDrawList &dl, const TEVector2 &screenPos, const TEString &text);
+
     /// Vector Icon Drawing Helpers for UI Toolbars and Overlays
-    static void DrawHamburgerIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawVerticalEllipsisIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
     static void DrawPlayIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
     static void DrawPauseIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
     static void DrawStopIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawRewindIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
     static void DrawRestartIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
     static void DrawStandaloneIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
     static void DrawPackageIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
@@ -111,6 +134,9 @@ public:
     static void DrawCrossIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
     static void DrawChevronLeftIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
     static void DrawChevronRightIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawVCSIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawVCSIcon(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max, bool isModified = false,
+                            bool isSyncing = false, unsigned int tintColor = 0xFFFFFFFF);
     static bool DrawNavIconButton(const char *strID, bool isForward, bool enabled,
                                   const TEVector2 &btnSize = TEVector2(24.0f, 24.0f));
 
@@ -126,24 +152,30 @@ public:
 
     // -- In-Engine Visual File Browser Dialog ---------------------------
     static void OpenFileBrowser(const FileBrowserConfig &config,
-                                std::function<void(const TEString &selectedPath)> onConfirm);
+                                TEFunction<void(const TEString &selectedPath)> onConfirm);
     static void OpenFileBrowser(const TEString &title, const TEString &actionButtonText,
                                 const TEString &defaultFilename, const TEString &filterExtension,
-                                bool allowFilenameInput, std::function<void(const TEString &selectedPath)> onConfirm);
+                                bool allowFilenameInput, TEFunction<void(const TEString &selectedPath)> onConfirm);
     static void DrawFileBrowserModal();
     static bool IsFileBrowserOpen();
 
-    // -- Managed Allocation Helpers for Editor Resources -----------------
+    // -- Texture Asset Picker Dropdown with Drag-and-Drop Slot ----------
+    static bool DrawTextureAssetPicker(const TEString &label, AssetHandle &handle, TERef<class Texture> &outTexture,
+                                       bool *outDirty = nullptr);
 
-    template <typename T, typename... Args> static Ref<T> CreateEditorResource(Args &&...args)
+    template <typename T, typename... Args> static TERef<T> CreateEditorResource(Args &&...args)
     {
-        return CreateRef<T>(std::forward<Args>(args)...);
+        return CreateRef<T>(TEForward<Args>(args)...);
     }
 
-    template <typename T, typename... Args> static Scope<T> CreateEditorScope(Args &&...args)
+    template <typename T, typename... Args> static TEScope<T> CreateEditorScope(Args &&...args)
     {
-        return CreateScope<T>(std::forward<Args>(args)...);
+        return CreateScope<T>(TEForward<Args>(args)...);
     }
 
-    template <typename T> static void DestroyEditorResource(Ref<T> &ptr) { ptr.Reset(); }
+    template <typename T> static void DestroyEditorResource(TERef<T> &ptr) { ptr.Reset(); }
+
+    // -- Editor Scripting & Diagnostic Logging --------------------------
+    static void Log(const TEString &category, const TEString &message, const TEString &level = "INFO",
+                    const TEVector4 &color = TEVector4(1.0f, 1.0f, 1.0f, 1.0f));
 };

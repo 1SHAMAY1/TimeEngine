@@ -3,10 +3,10 @@
 #include "Log.h"
 #include "EditorSaveManager.hpp"
 #include "Layers/EditorLayer.hpp"
+#include "Editor/Panels/IEditorPanel.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
-
-#include "Utils/TEFileSystem.hpp"
+#include "EditorMode.hpp"
 EditorLayoutManager &EditorLayoutManager::Get()
 {
     static EditorLayoutManager s_Instance;
@@ -17,6 +17,7 @@ void EditorLayoutManager::Init(const TEString &projectConfigDir)
 {
     TEFileSystem::CreateDirectories(projectConfigDir);
     m_LayoutIniPath = projectConfigDir / "Layout.ini";
+    m_LayoutIniPath.Replace("\\", "/");
 
     // Register with universal SaveManager
     EditorSaveManager::RegisterSavable(TERef<ISavable>(&Get(), [](ISavable *) {}));
@@ -30,8 +31,6 @@ void EditorLayoutManager::Init(const TEString &projectConfigDir)
         m_NeedsDefaultRebuild = true;
     }
 }
-
-#include "EditorMode.hpp"
 
 void EditorLayoutManager::BuildDefaultTopology(unsigned int dockspaceID)
 {
@@ -55,9 +54,6 @@ void EditorLayoutManager::BuildDefaultTopology(unsigned int dockspaceID)
     unsigned int dock_id_right_bottom =
         TimeGUI::DockBuilderSplitNode(dock_id_right, TimeGUI::TimeGUIDir_Down, 0.55f, nullptr, &dock_id_right);
 
-    // Dock standard panels
-    TimeGUI::DockBuilderDockWindow("Viewport", dock_main_id);
-
     // Dynamically dock all registered fullscreen editor modes
     for (const auto &mode : EditorModeRegistry::GetModes())
     {
@@ -66,19 +62,57 @@ void EditorLayoutManager::BuildDefaultTopology(unsigned int dockspaceID)
             TimeGUI::DockBuilderDockWindow(mode->GetWorkspaceWindowName(), dock_main_id);
         }
     }
-    TimeGUI::DockBuilderDockWindow("Scene Hierarchy", dock_id_right);
-    TimeGUI::DockBuilderDockWindow("Properties", dock_id_right_bottom);
-    TimeGUI::DockBuilderDockWindow("Editor Settings", dock_id_right_bottom);
-    TimeGUI::DockBuilderDockWindow("Project Settings", dock_id_right_bottom);
-    TimeGUI::DockBuilderDockWindow("Content Browser", dock_id_bottom);
-    TimeGUI::DockBuilderDockWindow("Console & Terminal", dock_id_bottom);
+
+    // Query registered panels and sort them by priority for deterministic tab ordering
+    TEArray<TERef<IEditorPanel>> panels = EditorPanelRegistry::GetPanels();
+    panels.Sort([](const TERef<IEditorPanel> &a, const TERef<IEditorPanel> &b) {
+        if (!a || !b)
+            return a != nullptr;
+        return a->GetDefaultDockPriority() < b->GetDefaultDockPriority();
+    });
+
+    for (const auto &panel : panels)
+    {
+        if (!panel)
+            continue;
+
+        switch (panel->GetDefaultDockLocation())
+        {
+        case EDockLocation::Center:
+            TimeGUI::DockBuilderDockWindow(panel->GetTitle(), dock_main_id);
+            break;
+        case EDockLocation::RightTop:
+            TimeGUI::DockBuilderDockWindow(panel->GetTitle(), dock_id_right);
+            break;
+        case EDockLocation::RightBottom:
+            TimeGUI::DockBuilderDockWindow(panel->GetTitle(), dock_id_right_bottom);
+            break;
+        case EDockLocation::Bottom:
+            TimeGUI::DockBuilderDockWindow(panel->GetTitle(), dock_id_bottom);
+            break;
+        case EDockLocation::None:
+        default:
+            break;
+        }
+    }
 
     TimeGUI::DockBuilderFinish(dockspaceID);
-    TE_CORE_INFO("EditorLayoutManager: Default dock topology created.");
+    TE_CORE_INFO("EditorLayoutManager: Default dock topology created dynamically.");
 }
 
-void EditorLayoutManager::ResetToDefaultLayout(Ref<EditorLayer> editor)
+void EditorLayoutManager::ResetToDefaultLayout(TERef<EditorLayer> editor)
 {
+    if (editor)
+    {
+        for (auto &panel : editor->GetRegisteredPanels())
+        {
+            if (panel)
+            {
+                panel->SetVisible(panel->IsDefaultOpen());
+            }
+        }
+    }
+
     m_NeedsDefaultRebuild = true;
     MarkDirty(true);
 }
@@ -138,6 +172,6 @@ bool EditorLayoutManager::Load()
 
     TimeGUI::LoadIniSettingsFromDisk(m_LayoutIniPath.c_str());
     MarkDirty(false);
-    TE_CORE_INFO("EditorLayoutManager: Workspace layout loaded from {0}.", m_LayoutIniPath);
+    TE_CORE_INFO("EditorLayoutManager: Workspace layout loaded from: {0}", m_LayoutIniPath);
     return true;
 }

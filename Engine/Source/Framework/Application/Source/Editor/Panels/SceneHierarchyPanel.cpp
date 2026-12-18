@@ -6,6 +6,7 @@
 #include "Scene.hpp"
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
+#include "FolderComponent.hpp"
 #include "EditorSaveManager.hpp"
 #include "EditorUtils.hpp"
 #include "ViewportContextMenu.hpp"
@@ -14,6 +15,9 @@
 #include "Widgets/UISearchBar.hpp"
 #include "TimeGUI.hpp"
 #include "Editor/DragDrop/DragDropManager.hpp"
+#include "Editor/History/EditorCommandHistory.hpp"
+#include "Editor/History/Commands/CreateEntityCommand.hpp"
+#include "Editor/History/Commands/DestroyEntityCommand.hpp"
 
 static Entity s_ContextEntity = Entity();
 static bool s_ShouldOpenHierarchyContextMenu = false;
@@ -25,7 +29,7 @@ SceneHierarchyPanel::SceneHierarchyPanel() : IEditorPanel("Scene Hierarchy")
         CreateRef<UISearchBar>("Search Entity or Component type...", "##CreateEntityModalSearchBar");
 }
 
-void SceneHierarchyPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
+void SceneHierarchyPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 {
     if (!editor || !m_Visible)
         return;
@@ -152,14 +156,16 @@ void SceneHierarchyPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
         TimeGUI::SetCursorPosX(TimeGUI::GetWindowWidth() - (btnWidth * 2.0f + 24.0f));
 
         TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.20f, 0.45f, 0.85f, 0.95f));
-        if (TimeGUI::Button("Create", TEVector2(btnWidth, 28.0f)))
+        if (EditorUtils::SuccessButton("Create", TEVector2(btnWidth, 28.0f)))
         {
             if (m_SelectedPresetName == "Empty Entity")
             {
-                Entity e = activeScene->CreateEntity("Empty Entity");
+                auto cmd = CreateRef<CreateEntityCommand>(activeScene, "Empty Entity");
+                EditorCommandHistory::Get().ExecuteCommand(cmd);
                 editor->ClearSelection();
-                editor->SelectEntity(e);
-                activeScene->MarkDirty(true);
+                Entity e(cmd->GetCreatedEntityID(), &em);
+                if (e.IsValid())
+                    editor->SelectEntity(e);
             }
             else
             {
@@ -167,12 +173,12 @@ void SceneHierarchyPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
                 {
                     if (preset.Name == m_SelectedPresetName)
                     {
-                        Entity e = activeScene->CreateEntity(preset.Name);
-                        if (preset.Create)
-                            preset.Create(e.GetID(), &em);
+                        auto cmd = CreateRef<CreateEntityCommand>(activeScene, preset.Name, preset.Create);
+                        EditorCommandHistory::Get().ExecuteCommand(cmd);
                         editor->ClearSelection();
-                        editor->SelectEntity(e);
-                        activeScene->MarkDirty(true);
+                        Entity e(cmd->GetCreatedEntityID(), &em);
+                        if (e.IsValid())
+                            editor->SelectEntity(e);
                         break;
                     }
                 }
@@ -217,9 +223,9 @@ void SceneHierarchyPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
 
     if (entityToDelete.IsValid())
     {
-        activeScene->DestroyEntity(entityToDelete);
+        auto cmd = CreateRef<DestroyEntityCommand>(activeScene, entityToDelete);
+        EditorCommandHistory::Get().ExecuteCommand(cmd);
         editor->ClearSelection();
-        activeScene->MarkDirty(true);
     }
 
     // Render active Scene Hierarchy Context Menu
@@ -249,11 +255,13 @@ void SceneHierarchyPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
                 {
                     if (meta.IsInternal)
                         continue;
-                    if (TimeGUI::MenuItem(meta.DisplayName.empty() ? className : meta.DisplayName))
+                    TEString label = (meta.DisplayName.empty() ? className : meta.DisplayName) + "##" + className;
+                    if (TimeGUI::MenuItem(label))
                     {
                         if (meta.Factory)
                         {
                             meta.Factory(&em, s_ContextEntity.GetID());
+                            editor->SelectEntity(s_ContextEntity, false, false);
                             activeScene->MarkDirty(true);
                         }
                     }
@@ -304,6 +312,61 @@ void SceneHierarchyPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
                 TimeGUI::EndMenu();
             }
 
+            if (TimeGUI::MenuItem("📁 New Folder"))
+            {
+                Entity folder = activeScene->CreateEntity("New Folder");
+                folder.AddComponent<FolderComponent>();
+                if (hasEntity)
+                {
+                    activeScene->SetParent(folder, s_ContextEntity);
+                }
+                editor->ClearSelection();
+                editor->SelectEntity(folder);
+                activeScene->MarkDirty(true);
+            }
+
+            if (!editor->GetSelectedEntities().IsEmpty())
+            {
+                if (TimeGUI::MenuItem("🗂 Group Selected (Ctrl+G)"))
+                {
+                    Entity folder = activeScene->CreateEntity("New Folder");
+                    folder.AddComponent<FolderComponent>();
+                    for (Entity sel : editor->GetSelectedEntities())
+                    {
+                        if (sel.IsValid() && sel != folder)
+                        {
+                            activeScene->SetParent(sel, folder);
+                        }
+                    }
+                    editor->ClearSelection();
+                    editor->SelectEntity(folder);
+                    activeScene->MarkDirty(true);
+                }
+            }
+
+            if (hasEntity && em.HasComponent<FolderComponent>(s_ContextEntity))
+            {
+                if (TimeGUI::MenuItem("Ungroup Folder (Ctrl+Shift+G)"))
+                {
+                    auto *tc = em.GetComponent<TransformComponent>(s_ContextEntity);
+                    if (tc)
+                    {
+                        Entity folderParent = tc->Parent != 0 ? Entity(tc->Parent, &em) : Entity();
+                        auto childrenCopy = tc->Children;
+                        for (EntityID childId : childrenCopy)
+                        {
+                            if (em.IsValid(childId))
+                            {
+                                activeScene->SetParent(Entity(childId, &em), folderParent);
+                            }
+                        }
+                    }
+                    auto cmd = CreateRef<DestroyEntityCommand>(activeScene, s_ContextEntity);
+                    EditorCommandHistory::Get().ExecuteCommand(cmd);
+                    editor->ClearSelection();
+                }
+            }
+
             TimeGUI::Separator();
 
             if (TimeGUI::MenuItem("Duplicate Entity"))
@@ -334,9 +397,38 @@ void SceneHierarchyPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
 
             if (TimeGUI::MenuItem("Delete Entity (Del)"))
             {
-                activeScene->DestroyEntity(s_ContextEntity);
+                auto cmd = CreateRef<DestroyEntityCommand>(activeScene, s_ContextEntity);
+                EditorCommandHistory::Get().ExecuteCommand(cmd);
                 editor->ClearSelection();
+            }
+        }
+        else
+        {
+            if (TimeGUI::MenuItem("📁 New Folder"))
+            {
+                Entity folder = activeScene->CreateEntity("New Folder");
+                folder.AddComponent<FolderComponent>();
+                editor->ClearSelection();
+                editor->SelectEntity(folder);
                 activeScene->MarkDirty(true);
+            }
+            if (!editor->GetSelectedEntities().IsEmpty())
+            {
+                if (TimeGUI::MenuItem("🗂 Group Selected (Ctrl+G)"))
+                {
+                    Entity folder = activeScene->CreateEntity("New Folder");
+                    folder.AddComponent<FolderComponent>();
+                    for (Entity sel : editor->GetSelectedEntities())
+                    {
+                        if (sel.IsValid() && sel != folder)
+                        {
+                            activeScene->SetParent(sel, folder);
+                        }
+                    }
+                    editor->ClearSelection();
+                    editor->SelectEntity(folder);
+                    activeScene->MarkDirty(true);
+                }
             }
         }
         TimeGUI::EndPopup();
@@ -345,7 +437,7 @@ void SceneHierarchyPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
     TimeGUI::End();
 }
 
-void SceneHierarchyPanel::DrawEntityNode(EntityID entityID, EntityManager &em, Ref<EditorLayer> editor,
+void SceneHierarchyPanel::DrawEntityNode(EntityID entityID, EntityManager &em, TERef<EditorLayer> editor,
                                          Entity &entityToDelete)
 {
     Entity entity(entityID, &em);
@@ -367,8 +459,15 @@ void SceneHierarchyPanel::DrawEntityNode(EntityID entityID, EntityManager &em, R
                                  TimeGUITreeNodeFlags_FramePadding | TimeGUITreeNodeFlags_AllowOverlap;
     if (isSelected)
         flags |= TimeGUITreeNodeFlags_Selected;
-    if (!hasChildren)
+    bool isFolder = em.HasComponent<FolderComponent>(entity);
+    if (isFolder)
+    {
+        entityName = "📁 " + entityName;
+    }
+    else if (!hasChildren)
+    {
         flags |= TimeGUITreeNodeFlags_Leaf;
+    }
 
     bool nodeOpen = TimeGUI::TreeNodeEx((void *)(uintptr_t)entityID, (int)flags, entityName);
 
@@ -399,7 +498,7 @@ void SceneHierarchyPanel::DrawEntityNode(EntityID entityID, EntityManager &em, R
     // 1. '+' Action Button (Launches Context Menu for this entity)
     TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.20f, 0.25f, 0.35f, 0.70f));
     TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.24f, 0.65f, 0.35f, 0.95f));
-    if (TimeGUI::Button((TEString("##AddAction_") + TEString::FromInt64(static_cast<int64_t>(entityID))).c_str(),
+    if (EditorUtils::SuccessButton((TEString("##AddAction_") + TEString::FromInt64(static_cast<int64_t>(entityID))).c_str(),
                         TEVector2(btnSize, btnSize)))
     {
         TE_CORE_INFO("[Hierarchy] '+' button clicked on entity '{0}' (ID: {1})", entityName, (uint64_t)entityID);
@@ -450,7 +549,7 @@ void SceneHierarchyPanel::DrawEntityNode(EntityID entityID, EntityManager &em, R
     }
 }
 
-bool SceneHierarchyPanel::OnShortcut(const TEString &shortcutId, Ref<EditorLayer> editor)
+bool SceneHierarchyPanel::OnShortcut(const TEString &shortcutId, TERef<EditorLayer> editor)
 {
     if (!editor || !m_Focused)
         return false;
@@ -483,6 +582,59 @@ bool SceneHierarchyPanel::OnShortcut(const TEString &shortcutId, Ref<EditorLayer
     {
         editor->ClearSelection();
         return true;
+    }
+    if (shortcutId == "Editor_GroupSelected")
+    {
+        auto activeScene = editor->GetActiveScene();
+        if (activeScene && !editor->GetSelectedEntities().IsEmpty())
+        {
+            Entity folder = activeScene->CreateEntity("New Folder");
+            folder.AddComponent<FolderComponent>();
+            for (Entity sel : editor->GetSelectedEntities())
+            {
+                if (sel.IsValid() && sel != folder)
+                {
+                    activeScene->SetParent(sel, folder);
+                }
+            }
+            editor->ClearSelection();
+            editor->SelectEntity(folder);
+            activeScene->MarkDirty(true);
+            return true;
+        }
+        return false;
+    }
+    if (shortcutId == "Editor_UngroupSelected")
+    {
+        auto activeScene = editor->GetActiveScene();
+        if (activeScene)
+        {
+            auto &em = activeScene->GetEntityManager();
+            for (Entity sel : editor->GetSelectedEntities())
+            {
+                if (sel.IsValid() && em.HasComponent<FolderComponent>(sel))
+                {
+                    auto *tc = em.GetComponent<TransformComponent>(sel);
+                    if (tc)
+                    {
+                        Entity folderParent = tc->Parent != 0 ? Entity(tc->Parent, &em) : Entity();
+                        auto childrenCopy = tc->Children;
+                        for (EntityID childId : childrenCopy)
+                        {
+                            if (em.IsValid(childId))
+                            {
+                                activeScene->SetParent(Entity(childId, &em), folderParent);
+                            }
+                        }
+                    }
+                    auto cmd = CreateRef<DestroyEntityCommand>(activeScene, sel);
+                    EditorCommandHistory::Get().ExecuteCommand(cmd);
+                }
+            }
+            editor->ClearSelection();
+            return true;
+        }
+        return false;
     }
     return false;
 }

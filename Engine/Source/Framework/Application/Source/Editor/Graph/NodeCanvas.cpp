@@ -1,8 +1,7 @@
 #include "PreRequisites.h"
 #include "Editor/Graph/NodeCanvas.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
-#include <cmath>
+#include "MathUtils.hpp"
 
 NodeCanvas::NodeCanvas() {}
 
@@ -41,11 +40,12 @@ void NodeCanvas::ZoomToFit(const Graph &graph)
     float minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
     for (const auto &node : nodes)
     {
-        minX = std::min(minX, node->Position.x);
-        minY = std::min(minY, node->Position.y);
-        maxX = std::max(maxX, node->Position.x + node->Size.x);
-        maxY = std::max(maxY, node->Position.y + node->Size.y);
+        minX = Min(minX, node->Position.x);
+        minY = Min(minY, node->Position.y);
+        maxX = Max(maxX, node->Position.x + node->Size.x);
+        maxY = Max(maxY, node->Position.y + node->Size.y);
     }
+
 
     float centerX = (minX + maxX) * 0.5f;
     float centerY = (minY + maxY) * 0.5f;
@@ -117,7 +117,7 @@ void NodeCanvas::Draw(Graph &graph, const TEVector2 &canvasSize)
         if (mouseWheel != 0.0f)
         {
             float prevZoom = m_Zoom;
-            m_Zoom = std::clamp(m_Zoom + mouseWheel * 0.1f, 0.25f, 2.5f);
+            m_Zoom = Clamp(m_Zoom + mouseWheel * 0.1f, 0.25f, 2.5f);
 
             // Zoom towards mouse cursor
             TEVector2 mouseRel = mousePos - canvasScreenPos - m_ScrollOffset;
@@ -125,11 +125,27 @@ void NodeCanvas::Draw(Graph &graph, const TEVector2 &canvasSize)
         }
     }
 
-    // Panning (Middle Mouse Drag or Alt + Left Mouse Drag)
-    if (isCanvasActive && (TimeGUI::IsMouseDragging(2) || (TimeGUI::GetIO().KeyAlt && TimeGUI::IsMouseDragging(0))))
+    // Viewport-style Navigation: Hold RMB to pan, Click & Release RMB to spawn palette
+    if (isCanvasHovered && TimeGUI::IsMouseClicked(1))
     {
-        TEVector2 dragDelta = TimeGUI::GetIO().MouseDelta;
-        m_ScrollOffset = m_ScrollOffset + dragDelta;
+        m_RMBDown = true;
+        m_RMBStartPos = mousePos;
+        m_IsRMBPanning = false;
+    }
+
+    if (m_RMBDown && TimeGUI::IsMouseDown(1))
+    {
+        if ((mousePos - m_RMBStartPos).Length() > 4.0f)
+        {
+            m_IsRMBPanning = true;
+            m_ScrollOffset = m_ScrollOffset + TimeGUI::GetIO().MouseDelta;
+        }
+    }
+
+    // Middle Mouse or Alt+LMB also pan
+    if (isCanvasHovered && (TimeGUI::IsMouseDragging(2) || (TimeGUI::GetIO().KeyAlt && TimeGUI::IsMouseDragging(0))))
+    {
+        m_ScrollOffset = m_ScrollOffset + TimeGUI::GetIO().MouseDelta;
     }
 
     TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
@@ -141,8 +157,8 @@ void NodeCanvas::Draw(Graph &graph, const TEVector2 &canvasSize)
     if (m_Zoom > 0.15f)
     {
         float scaledGrid = m_Style.GridSpacing * m_Zoom;
-        float startX = std::fmod(m_ScrollOffset.x, scaledGrid);
-        float startY = std::fmod(m_ScrollOffset.y, scaledGrid);
+        float startX = Mod(m_ScrollOffset.x, scaledGrid);
+        float startY = Mod(m_ScrollOffset.y, scaledGrid);
 
         unsigned int gridCol = TimeGUI::GetColorU32(m_Style.GridColor);
 
@@ -168,8 +184,8 @@ void NodeCanvas::Draw(Graph &graph, const TEVector2 &canvasSize)
         GraphPin *srcPin = graph.FindPin(conn.SourcePinID);
         TEColor pinColor = srcPin ? srcPin->Type.GetColor() : TEColor(0.8f, 0.8f, 0.8f, 1.0f);
 
-        float dx = std::abs(p2.x - p1.x) * 0.5f;
-        dx = std::max(dx, 40.0f * m_Zoom);
+        float dx = Abs(p2.x - p1.x) * 0.5f;
+        dx = Max(dx, 40.0f * m_Zoom);
 
         TEVector2 cp1 = p1 + TEVector2(dx, 0.0f);
         TEVector2 cp2 = p2 - TEVector2(dx, 0.0f);
@@ -184,8 +200,8 @@ void NodeCanvas::Draw(Graph &graph, const TEVector2 &canvasSize)
         GraphPin *srcPin = graph.FindPin(m_ConnectingPinID);
         TEColor pinColor = srcPin ? srcPin->Type.GetColor() : TEColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-        float dx = std::abs(mousePos.x - p1.x) * 0.5f;
-        dx = std::max(dx, 30.0f * m_Zoom);
+        float dx = Abs(mousePos.x - p1.x) * 0.5f;
+        dx = Max(dx, 30.0f * m_Zoom);
 
         TEVector2 cp1 = (srcPin && srcPin->Direction == PinDirection::Input) ? (p1 - TEVector2(dx, 0.0f))
                                                                              : (p1 + TEVector2(dx, 0.0f));
@@ -232,8 +248,8 @@ void NodeCanvas::Draw(Graph &graph, const TEVector2 &canvasSize)
         TEVector2 nodeMin = WorldToScreen(node->Position, canvasScreenPos);
         float nodeWidth = node->Size.x * m_Zoom;
         float headerHeight = 28.0f * m_Zoom;
-        size_t maxPins = std::max(node->InputPins.Size(), node->OutputPins.Size());
-        float bodyHeight = std::max(node->Size.y * m_Zoom, headerHeight + (maxPins * 22.0f + 16.0f) * m_Zoom);
+        size_t maxPins = Max(node->InputPins.Size(), node->OutputPins.Size());
+        float bodyHeight = Max(node->Size.y * m_Zoom, headerHeight + (maxPins * 22.0f + 16.0f) * m_Zoom);
         TEVector2 nodeMax = nodeMin + TEVector2(nodeWidth, bodyHeight);
 
         bool isSelected = m_SelectedNodeIDs.Contains(node->ID);
@@ -243,20 +259,33 @@ void NodeCanvas::Draw(Graph &graph, const TEVector2 &canvasSize)
         if (isNodeHovered && isCanvasHovered)
             hoveredNodeID = node->ID;
 
-        // Node Background
-        dl.AddRectFilled(nodeMin, nodeMax, TimeGUI::GetColorU32(m_Style.NodeBgColor), m_Style.NodeRounding * m_Zoom);
+        // Node Drop Shadow
+        dl.AddRectFilled(nodeMin + TEVector2(3.0f, 3.0f) * m_Zoom,
+                         nodeMax + TEVector2(5.0f, 5.0f) * m_Zoom,
+                         TIMEGUI_COL32(0, 0, 0, 95), (m_Style.NodeRounding + 3.0f) * m_Zoom);
 
-        // Header
+        // Node Body Background (Sleek dark translucent glass)
+        dl.AddRectFilled(nodeMin, nodeMax, TIMEGUI_COL32(22, 26, 35, 240), m_Style.NodeRounding * m_Zoom);
+
+        // Header (Accent color with crisp divider)
         TEVector2 headerMax = TEVector2(nodeMax.x, nodeMin.y + headerHeight);
         dl.AddRectFilled(nodeMin, headerMax, TimeGUI::GetColorU32(node->HeaderColor), m_Style.NodeRounding * m_Zoom);
+        dl.AddLine(TEVector2(nodeMin.x, headerMax.y), headerMax, TIMEGUI_COL32(255, 255, 255, 45), 1.0f);
 
-        // Header Title
+        // Header Title (Clean bold text with shadow)
+        dl.AddText(nodeMin + TEVector2(11.0f * m_Zoom, 7.0f * m_Zoom), TIMEGUI_COL32(0, 0, 0, 160), node->Title);
         dl.AddText(nodeMin + TEVector2(10.0f * m_Zoom, 6.0f * m_Zoom), TIMEGUI_COL32_WHITE, node->Title);
 
-        // Border
-        TEColor borderColor = isSelected ? m_Style.NodeSelectedBorderColor : m_Style.NodeBorderColor;
-        float borderWidth = isSelected ? 2.5f : m_Style.NodeBorderWidth;
-        dl.AddRect(nodeMin, nodeMax, TimeGUI::GetColorU32(borderColor), m_Style.NodeRounding * m_Zoom, 0, borderWidth);
+        // Outer Glow / Border
+        if (isSelected)
+        {
+            dl.AddRect(nodeMin - TEVector2(2.0f, 2.0f) * m_Zoom, nodeMax + TEVector2(2.0f, 2.0f) * m_Zoom,
+                       TIMEGUI_COL32(255, 185, 45, 220), (m_Style.NodeRounding + 2.0f) * m_Zoom, 0, 2.0f);
+        }
+        else
+        {
+            dl.AddRect(nodeMin, nodeMax, TIMEGUI_COL32(48, 56, 74, 255), m_Style.NodeRounding * m_Zoom, 0, 1.0f);
+        }
 
         // Input Pins
         float pinRowHeight = 22.0f * m_Zoom;
@@ -273,7 +302,36 @@ void NodeCanvas::Draw(Graph &graph, const TEVector2 &canvasSize)
             }
 
             TEColor pinCol = pin.Type.GetColor();
-            dl.AddCircleFilled(pinCenter, m_Style.PinRadius * m_Zoom, TimeGUI::GetColorU32(pinCol));
+            bool isFlow = (pin.Type.GetKind() == GraphPinKind::Flow);
+
+            if (isFlow)
+            {
+                // Flow Exec pin: Chevron / Pentagon
+                float r = m_Style.PinRadius * m_Zoom * 0.9f;
+                TEVector2 p0 = pinCenter + TEVector2(-r, -r);
+                TEVector2 p1 = pinCenter + TEVector2(r * 0.2f, -r);
+                TEVector2 p2 = pinCenter + TEVector2(r * 1.1f, 0.0f);
+                TEVector2 p3 = pinCenter + TEVector2(r * 0.2f, r);
+                TEVector2 p4 = pinCenter + TEVector2(-r, r);
+
+                dl.AddQuadFilled(p0, p1, p3, p4, TimeGUI::GetColorU32(pinCol));
+                dl.AddTriangleFilled(p1, p2, p3, TimeGUI::GetColorU32(pinCol));
+                dl.AddLine(p0, p1, TIMEGUI_COL32_WHITE, 1.0f);
+                dl.AddLine(p1, p2, TIMEGUI_COL32_WHITE, 1.0f);
+                dl.AddLine(p2, p3, TIMEGUI_COL32_WHITE, 1.0f);
+                dl.AddLine(p3, p4, TIMEGUI_COL32_WHITE, 1.0f);
+                dl.AddLine(p4, p0, TIMEGUI_COL32_WHITE, 1.0f);
+            }
+            else
+            {
+                dl.AddCircleFilled(pinCenter, m_Style.PinRadius * m_Zoom, TimeGUI::GetColorU32(pinCol));
+                dl.AddCircle(pinCenter, m_Style.PinRadius * m_Zoom, TIMEGUI_COL32_WHITE, 12, 1.0f);
+            }
+
+            if (isPinHovered)
+            {
+                dl.AddCircle(pinCenter, (m_Style.PinRadius + 3.0f) * m_Zoom, TIMEGUI_COL32(255, 255, 255, 180), 12, 1.5f);
+            }
 
             dl.AddText(pinCenter + TEVector2(12.0f * m_Zoom, -6.0f * m_Zoom), TIMEGUI_COL32(220, 220, 220, 255),
                        pin.Name);
@@ -293,7 +351,35 @@ void NodeCanvas::Draw(Graph &graph, const TEVector2 &canvasSize)
             }
 
             TEColor pinCol = pin.Type.GetColor();
-            dl.AddCircleFilled(pinCenter, m_Style.PinRadius * m_Zoom, TimeGUI::GetColorU32(pinCol));
+            bool isFlow = (pin.Type.GetKind() == GraphPinKind::Flow);
+
+            if (isFlow)
+            {
+                float r = m_Style.PinRadius * m_Zoom * 0.9f;
+                TEVector2 p0 = pinCenter + TEVector2(-r, -r);
+                TEVector2 p1 = pinCenter + TEVector2(r * 0.2f, -r);
+                TEVector2 p2 = pinCenter + TEVector2(r * 1.1f, 0.0f);
+                TEVector2 p3 = pinCenter + TEVector2(r * 0.2f, r);
+                TEVector2 p4 = pinCenter + TEVector2(-r, r);
+
+                dl.AddQuadFilled(p0, p1, p3, p4, TimeGUI::GetColorU32(pinCol));
+                dl.AddTriangleFilled(p1, p2, p3, TimeGUI::GetColorU32(pinCol));
+                dl.AddLine(p0, p1, TIMEGUI_COL32_WHITE, 1.0f);
+                dl.AddLine(p1, p2, TIMEGUI_COL32_WHITE, 1.0f);
+                dl.AddLine(p2, p3, TIMEGUI_COL32_WHITE, 1.0f);
+                dl.AddLine(p3, p4, TIMEGUI_COL32_WHITE, 1.0f);
+                dl.AddLine(p4, p0, TIMEGUI_COL32_WHITE, 1.0f);
+            }
+            else
+            {
+                dl.AddCircleFilled(pinCenter, m_Style.PinRadius * m_Zoom, TimeGUI::GetColorU32(pinCol));
+                dl.AddCircle(pinCenter, m_Style.PinRadius * m_Zoom, TIMEGUI_COL32_WHITE, 12, 1.0f);
+            }
+
+            if (isPinHovered)
+            {
+                dl.AddCircle(pinCenter, (m_Style.PinRadius + 3.0f) * m_Zoom, TIMEGUI_COL32(255, 255, 255, 180), 12, 1.5f);
+            }
 
             float textOffset = (float)(pin.Name.length() * 7) * m_Zoom + 14.0f * m_Zoom;
             dl.AddText(pinCenter - TEVector2(textOffset, 6.0f * m_Zoom), TIMEGUI_COL32(220, 220, 220, 255), pin.Name);
@@ -364,8 +450,9 @@ void NodeCanvas::Draw(Graph &graph, const TEVector2 &canvasSize)
     if (m_IsBoxSelecting)
     {
         m_BoxSelectEnd = mousePos;
-        TEVector2 bMin(std::min(m_BoxSelectStart.x, m_BoxSelectEnd.x), std::min(m_BoxSelectStart.y, m_BoxSelectEnd.y));
-        TEVector2 bMax(std::max(m_BoxSelectStart.x, m_BoxSelectEnd.x), std::max(m_BoxSelectStart.y, m_BoxSelectEnd.y));
+        TEVector2 bMin(Min(m_BoxSelectStart.x, m_BoxSelectEnd.x), Min(m_BoxSelectStart.y, m_BoxSelectEnd.y));
+        TEVector2 bMax(Max(m_BoxSelectStart.x, m_BoxSelectEnd.x), Max(m_BoxSelectStart.y, m_BoxSelectEnd.y));
+
 
         dl.AddRectFilled(bMin, bMax, TIMEGUI_COL32(60, 140, 240, 40));
         dl.AddRect(bMin, bMax, TIMEGUI_COL32(80, 160, 255, 200), 0.0f, 0, 1.0f);
@@ -393,12 +480,21 @@ void NodeCanvas::Draw(Graph &graph, const TEVector2 &canvasSize)
             graph.RemoveNode(id);
         }
         m_SelectedNodeIDs.Clear();
+        if (OnGraphChanged)
+        {
+            OnGraphChanged();
+        }
     }
 
-    // Open Node Palette on Right-Click
-    if (isCanvasHovered && TimeGUI::IsMouseClicked(1))
+    // Open Node Palette on Right-Click (Click and Release without dragging)
+    if (TimeGUI::IsMouseReleased(1) && m_RMBDown)
     {
-        m_Palette.Open(worldMousePos);
+        if (!m_IsRMBPanning && (mousePos - m_RMBStartPos).Length() < 4.0f)
+        {
+            m_Palette.Open(worldMousePos);
+        }
+        m_RMBDown = false;
+        m_IsRMBPanning = false;
     }
 
     // Draw Palette
@@ -407,5 +503,9 @@ void NodeCanvas::Draw(Graph &graph, const TEVector2 &canvasSize)
     {
         graph.AddNode(spawnedNode);
         SelectNode(spawnedNode->ID, true);
+        if (OnGraphChanged)
+        {
+            OnGraphChanged();
+        }
     }
 }

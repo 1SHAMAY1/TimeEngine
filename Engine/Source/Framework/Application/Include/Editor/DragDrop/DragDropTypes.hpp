@@ -15,16 +15,16 @@
 #define TE_DND_OS_FILES "TE_DND_OS_FILES"
 
 // Standard Context Type Identifiers
-namespace DragDropTargetContext
+struct DragDropTargetContext
 {
-inline const TEString Viewport = "Viewport";
-inline const TEString Inspector = "Inspector";
-inline const TEString SceneHierarchy = "SceneHierarchy";
-inline const TEString ContentBrowser = "ContentBrowser";
-inline const TEString ContentBrowserFolder = "ContentBrowserFolder";
-inline const TEString AssetEditor = "AssetEditor";
-inline const TEString Universal = "*";
-} // namespace DragDropTargetContext
+    inline static const TEString Viewport = "Viewport";
+    inline static const TEString Inspector = "Inspector";
+    inline static const TEString SceneHierarchy = "SceneHierarchy";
+    inline static const TEString ContentBrowser = "ContentBrowser";
+    inline static const TEString ContentBrowserFolder = "ContentBrowserFolder";
+    inline static const TEString AssetEditor = "AssetEditor";
+    inline static const TEString Universal = "*";
+};
 
 class EditorLayer;
 class Scene;
@@ -35,8 +35,8 @@ struct TE_API DragDropContext
     TEVector2 ScreenPosition = {0.0f, 0.0f};
     TEVector2 LocalTargetPosition = {0.0f, 0.0f};
     void *TargetUserData = nullptr;
-    Ref<EditorLayer> Editor = nullptr;
-    Ref<Scene> ActiveScene = nullptr;
+    TERef<EditorLayer> Editor = nullptr;
+    TERef<Scene> ActiveScene = nullptr;
 };
 
 struct TE_API DragDropPayload

@@ -25,6 +25,7 @@ public:
     virtual TEString GetAssetDescription() const { return ""; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const { return ""; }
     virtual void DrawEditor(EditorTab &tab) = 0;
+    virtual bool SaveTab(EditorTab &tab) { return false; }
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const {}
 
     // Decentralized Import & Reimport hooks

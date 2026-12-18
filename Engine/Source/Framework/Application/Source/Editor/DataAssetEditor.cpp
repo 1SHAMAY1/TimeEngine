@@ -1,12 +1,13 @@
-#include "PreRequisites.h"
+﻿#include "PreRequisites.h"
 #include "DataAssetEditor.hpp"
 #include "DataAsset.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "TimeGUI.hpp"
 
 void DataAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto dataAsset = std::dynamic_pointer_cast<DataAsset>(tab.LoadedAsset);
+    auto dataAsset = DynamicCastRef<DataAsset>(tab.LoadedAsset);
     if (!dataAsset)
     {
         dataAsset = CreateRef<DataAsset>();
@@ -168,24 +169,27 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
 void DataAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/DataAssetIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
     float h = max.y - min.y;
     float pad = w * 0.12f;
 
     // Card background in Steel Blue
-    dl.AddRectFilled(min, max, IM_COL32(40, 120, 200, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(40, 120, 200, 230), 4.0f);
     TEVector2 iMin(min.x + pad, min.y + pad);
     TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, IM_COL32(24, 30, 44, 255), 2.0f);
+    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(24, 30, 44, 255), 2.0f);
 
     // Data rows
     float rowH = (iMax.y - iMin.y - 8.0f) / 3.0f;
     for (int i = 0; i < 3; ++i)
     {
         float ry = iMin.y + 3.0f + i * (rowH + 2.0f);
-        dl.AddLine(TEVector2(iMin.x + 4.0f, ry), TEVector2(iMin.x + 12.0f, ry), IM_COL32(100, 180, 255, 255), 1.5f);
-        dl.AddLine(TEVector2(iMin.x + 16.0f, ry), TEVector2(iMax.x - 4.0f, ry), IM_COL32(200, 220, 255, 200), 1.5f);
+        dl.AddLine(TEVector2(iMin.x + 4.0f, ry), TEVector2(iMin.x + 12.0f, ry), TIMEGUI_COL32(100, 180, 255, 255), 1.5f);
+        dl.AddLine(TEVector2(iMin.x + 16.0f, ry), TEVector2(iMax.x - 4.0f, ry), TIMEGUI_COL32(200, 220, 255, 200), 1.5f);
     }
+    */
 }
 
 TE_REGISTER_ASSET_EDITOR(DataAssetEditor);

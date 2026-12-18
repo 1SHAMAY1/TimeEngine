@@ -3,6 +3,7 @@
 #include "Core.h"
 #include "GameplayUtils.hpp"
 #include "EngineTypes/TEString.hpp"
+#include "Widgets/UICodeEdit.hpp"
 
 enum class TScriptCompletionKind
 {
@@ -26,6 +27,11 @@ struct TScriptCompletionItem
 class TE_API TScriptAutoComplete
 {
 public:
-    static TEArray<TScriptCompletionItem> GetCompletions(const TEString &contextWord, const TEString &linePrefix);
+    static TEArray<TScriptCompletionItem> GetCompletions(const TEString &contextWord, const TEString &linePrefix,
+                                                       const TEString &scriptSource = "");
+    static TEArray<CodeCompletionItem> GetCodeCompletions(const TEString &contextWord, const TEString &linePrefix,
+                                                          const TEString &scriptSource = "");
+    static TEArray<CodeDiagnostic> ValidateTScript(const TEString &source);
+    static void RegisterWithUICodeEdit();
     static const TEArray<TScriptCompletionItem> &GetAllBuiltins();
 };

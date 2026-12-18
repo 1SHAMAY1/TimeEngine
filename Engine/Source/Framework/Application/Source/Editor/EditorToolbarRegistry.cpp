@@ -1,7 +1,6 @@
 #include "PreRequisites.h"
 #include "EditorToolbarRegistry.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
 
 float EditorToolbarItem::GetWidth() const
 {
@@ -44,8 +43,7 @@ TEArray<EditorToolbarItem> EditorToolbarRegistry::GetItems(EditorToolbarAlignmen
         }
     }
 
-    std::sort(result.begin(), result.end(),
-              [](const EditorToolbarItem &a, const EditorToolbarItem &b) { return a.priority < b.priority; });
+    result.Sort([](const EditorToolbarItem &a, const EditorToolbarItem &b) { return a.priority < b.priority; });
 
     return result;
 }

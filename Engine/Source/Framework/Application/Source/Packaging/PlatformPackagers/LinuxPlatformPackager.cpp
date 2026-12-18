@@ -7,7 +7,7 @@
 bool LinuxPlatformPackager::ValidateEnvironment(const PackageOptions &options, TEString &outError) { return true; }
 
 bool LinuxPlatformPackager::DeployBinaryAndDependencies(const PackageOptions &options, const TEString &targetDir,
-                                                        std::function<void(float, const TEString &)> onProgress)
+                                                        TEFunction<void(float, const TEString &)> onProgress)
 {
     TEString targetBinName = options.OutputExecutableName;
     if (targetBinName.IsEmpty())

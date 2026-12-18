@@ -22,7 +22,7 @@ void EngineSettingsButtonLayer::OnDetach()
     m_EngineSettingsLayer->OnDetach();
 }
 
-void EngineSettingsButtonLayer::OnUpdate() { m_EngineSettingsLayer->OnUpdate(); }
+void EngineSettingsButtonLayer::OnUpdate(Timestep ts) { m_EngineSettingsLayer->OnUpdate(ts); }
 
 void EngineSettingsButtonLayer::OnTimeGUIRender()
 {

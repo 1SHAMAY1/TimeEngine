@@ -6,9 +6,8 @@
 #include "Editor/Graph/NodePalettePopup.hpp"
 #include "GameplayUtils.hpp"
 #include "MathUtils.hpp"
-#include <functional>
 
-using NodeBodyDrawerFn = std::function<void(const TERef<GraphNode> &node)>;
+using NodeBodyDrawerFn = TEFunction<void(const TERef<GraphNode> &node)>;
 
 class TE_API NodeCanvas
 {
@@ -42,6 +41,9 @@ public:
     TEVector2 WorldToScreen(const TEVector2 &worldPos, const TEVector2 &screenOrigin) const;
     TEVector2 ScreenToWorld(const TEVector2 &screenPos, const TEVector2 &screenOrigin) const;
 
+    // Graph changed delegate
+    TEFunction<void()> OnGraphChanged;
+
 private:
     TEVector2 GetPinScreenPos(const Graph &graph, uint64_t pinId, const TEVector2 &origin) const;
 
@@ -51,6 +53,9 @@ private:
 
     TEVector2 m_ScrollOffset = {0.0f, 0.0f};
     float m_Zoom = 1.0f;
+    bool m_RMBDown = false;
+    bool m_IsRMBPanning = false;
+    TEVector2 m_RMBStartPos = {0.0f, 0.0f};
 
     TESet<uint64_t> m_SelectedNodeIDs;
     uint64_t m_DraggingNodeID = 0;

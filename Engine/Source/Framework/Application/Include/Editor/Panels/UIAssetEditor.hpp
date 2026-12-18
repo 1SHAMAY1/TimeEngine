@@ -1,10 +1,10 @@
 #pragma once
 
 #include "UIAsset.hpp"
-#include "AssetEditor.hpp"
+#include "DualViewAssetEditor.hpp"
 #include "TimeGUI.hpp"
 
-class TE_API UIAssetEditor : public AssetEditor
+class TE_API UIAssetEditor : public DualViewAssetEditor
 {
 public:
     UIAssetEditor();
@@ -17,16 +17,19 @@ public:
     virtual TEString GetAssetDescription() const override { return "Visual UI Layout & Canvas Designer"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override;
 
-    virtual void DrawEditor(EditorTab &tab) override;
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
 
+protected:
+    virtual void OnDrawViewport(EditorTab &tab, const TEVector2 &size) override;
+    virtual void OnDrawVarEdit(EditorTab &tab) override;
+    virtual void OnGraphToScript(Graph &graph, TEString &outScript) override;
+    virtual bool OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError) override;
+
 private:
-    void RenderPalette(UIAsset &asset, TERef<UIWidget> &previewRoot, bool &isDirty, int selectedNodeIndex);
-    void RenderHierarchy(UIAsset &asset, int &selectedNodeIndex);
-    void RenderCanvasPreview(TERef<UIWidget> previewRoot);
-    void RenderInspector(UIAsset &asset, TERef<UIWidget> &previewRoot, bool &isDirty, int selectedNodeIndex);
+    void CollectPreviewNodes(const struct DSLBlock &block, int parentIndex);
 
     int m_SelectedNodeIndex = -1;
     TERef<UIWidget> m_PreviewRoot = nullptr;
-    bool m_IsDirty = false;
+    TEArray<UIWidgetNodeDef> m_PreviewNodes;
+    TEString m_PreviewError;
 };

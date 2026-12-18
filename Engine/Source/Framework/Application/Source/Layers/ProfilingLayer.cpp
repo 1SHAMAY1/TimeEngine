@@ -9,10 +9,22 @@
 #include <sstream>
 
 #ifdef _WIN32
-#include <pdh.h>
 #include <psapi.h>
 #include <windows.h>
-#pragma comment(lib, "pdh.lib")
+#elif defined(__APPLE__)
+#include <mach/mach.h>
+#include <mach/mach_host.h>
+#include <mach/processor_info.h>
+#include <mach/vm_map.h>
+#include <sys/sysctl.h>
+#include <sys/types.h>
+#include <unistd.h>
+#elif defined(__linux__)
+#include <sys/sysinfo.h>
+#include <sys/types.h>
+#include <unistd.h>
+#include <cstdio>
+#include "Utils/TEFileSystem.hpp"
 #endif
 
 ProfilingLayer *ProfilingLayer::s_Instance = nullptr;
@@ -115,7 +127,7 @@ void ProfilingLayer::OnAttach()
 
 void ProfilingLayer::OnDetach() { TE_CORE_INFO("ProfilingLayer: OnDetach called."); }
 
-void ProfilingLayer::OnUpdate() { BeginFrame(); }
+void ProfilingLayer::OnUpdate(Timestep ts) { (void)ts; BeginFrame(); }
 
 void ProfilingLayer::OnTimeGUIRender() { RenderPerformanceWindow(); }
 
@@ -241,6 +253,52 @@ void ProfilingLayer::UpdateMetrics()
         float heapMB = (float)totalHeapBytes / (1024.0f * 1024.0f);
         m_HeapHistory.push_back(heapMB);
     }
+#elif defined(__APPLE__)
+    mach_task_basic_info_data_t taskInfo;
+    mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+    if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, (task_info_t)&taskInfo, &count) == KERN_SUCCESS)
+    {
+        float residentMB = (float)taskInfo.resident_size / (1024.0f * 1024.0f);
+        m_HeapHistory.push_back(residentMB);
+        m_ClassAllocations["Resident Memory"].className = "Resident Memory";
+        m_ClassAllocations["Resident Memory"].count = 1;
+        m_ClassAllocations["Resident Memory"].sizeBytes = taskInfo.resident_size;
+        m_ClassAllocations["Resident Memory"].isHeap = true;
+    }
+    else
+    {
+        size_t totalHeapBytes = 0;
+        for (const auto &pair : m_ClassAllocations)
+            totalHeapBytes += pair.second.sizeBytes;
+        float heapMB = (float)totalHeapBytes / (1024.0f * 1024.0f);
+        m_HeapHistory.push_back(heapMB);
+    }
+#elif defined(__linux__)
+    TEString statmContent = TEFileSystem::ReadAllText("/proc/self/statm");
+    if (!statmContent.empty())
+    {
+        auto parts = statmContent.Split(" ");
+        if (parts.Num() > 1)
+        {
+            long rssPages = parts[1].ToInt();
+            long pageSize = sysconf(_SC_PAGESIZE);
+            size_t rssBytes = static_cast<size_t>(rssPages) * (pageSize > 0 ? pageSize : 4096);
+            float residentMB = (float)rssBytes / (1024.0f * 1024.0f);
+            m_HeapHistory.push_back(residentMB);
+            m_ClassAllocations["Resident Memory"].className = "Resident Memory";
+            m_ClassAllocations["Resident Memory"].count = 1;
+            m_ClassAllocations["Resident Memory"].sizeBytes = rssBytes;
+            m_ClassAllocations["Resident Memory"].isHeap = true;
+        }
+    }
+    else
+    {
+        size_t totalHeapBytes = 0;
+        for (const auto &pair : m_ClassAllocations)
+            totalHeapBytes += pair.second.sizeBytes;
+        float heapMB = (float)totalHeapBytes / (1024.0f * 1024.0f);
+        m_HeapHistory.push_back(heapMB);
+    }
 #else
     size_t totalHeapBytes = 0;
     for (const auto &pair : m_ClassAllocations)
@@ -342,23 +400,136 @@ void ProfilingLayer::CalculateAverages()
 float ProfilingLayer::GetSystemCPUUsage()
 {
 #ifdef _WIN32
-    static PDH_HQUERY cpuQuery = NULL;
-    static PDH_HCOUNTER cpuTotal = NULL;
+    static FILETIME prevIdleTime = {};
+    static FILETIME prevKernelTime = {};
+    static FILETIME prevUserTime = {};
 
-    if (cpuQuery == NULL)
+    FILETIME idleTime, kernelTime, userTime;
+    if (!GetSystemTimes(&idleTime, &kernelTime, &userTime))
+        return 0.0f;
+
+    auto FileTimeToUInt64 = [](const FILETIME &ft) -> uint64_t {
+        return (static_cast<uint64_t>(ft.dwHighDateTime) << 32) | static_cast<uint64_t>(ft.dwLowDateTime);
+    };
+
+    uint64_t idle = FileTimeToUInt64(idleTime);
+    uint64_t kernel = FileTimeToUInt64(kernelTime);
+    uint64_t user = FileTimeToUInt64(userTime);
+
+    uint64_t prevIdle = FileTimeToUInt64(prevIdleTime);
+    uint64_t prevKernel = FileTimeToUInt64(prevKernelTime);
+    uint64_t prevUser = FileTimeToUInt64(prevUserTime);
+
+    prevIdleTime = idleTime;
+    prevKernelTime = kernelTime;
+    prevUserTime = userTime;
+
+    if (prevKernel == 0 && prevUser == 0)
+        return 0.0f;
+
+    uint64_t totalSys = (kernel - prevKernel) + (user - prevUser);
+    uint64_t totalIdle = idle - prevIdle;
+
+    if (totalSys == 0)
+        return 0.0f;
+
+    float cpuUsage = (1.0f - (float)totalIdle / (float)totalSys) * 100.0f;
+    return std::clamp(cpuUsage, 0.0f, 100.0f);
+
+#elif defined(__APPLE__)
+    static host_cpu_load_info_data_t prevCpuLoad = {};
+    static bool hasPrev = false;
+
+    host_cpu_load_info_data_t cpuLoad;
+    mach_msg_type_number_t count = HOST_CPU_LOAD_INFO_COUNT;
+    kern_return_t kr = host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, (host_info_t)&cpuLoad, &count);
+    if (kr != KERN_SUCCESS)
+        return 0.0f;
+
+    if (!hasPrev)
     {
-        PdhOpenQueryW(NULL, 0, &cpuQuery);
-        PdhAddCounterW(cpuQuery, L"\\Processor(_Total)\\% Processor Time", 0, &cpuTotal);
-        PdhCollectQueryData(cpuQuery);
+        prevCpuLoad = cpuLoad;
+        hasPrev = true;
         return 0.0f;
     }
 
-    PDH_FMT_COUNTERVALUE counterVal;
-    PdhCollectQueryData(cpuQuery);
-    PdhGetFormattedCounterValue(cpuTotal, PDH_FMT_DOUBLE, NULL, &counterVal);
-    return (float)counterVal.doubleValue;
+    uint64_t user = cpuLoad.cpu_ticks[CPU_STATE_USER] - prevCpuLoad.cpu_ticks[CPU_STATE_USER];
+    uint64_t sys = cpuLoad.cpu_ticks[CPU_STATE_SYSTEM] - prevCpuLoad.cpu_ticks[CPU_STATE_SYSTEM];
+    uint64_t nice = cpuLoad.cpu_ticks[CPU_STATE_NICE] - prevCpuLoad.cpu_ticks[CPU_STATE_NICE];
+    uint64_t idle = cpuLoad.cpu_ticks[CPU_STATE_IDLE] - prevCpuLoad.cpu_ticks[CPU_STATE_IDLE];
+
+    prevCpuLoad = cpuLoad;
+
+    uint64_t total = user + sys + nice + idle;
+    if (total == 0)
+        return 0.0f;
+
+    float cpuUsage = (float)(user + sys + nice) / (float)total * 100.0f;
+    return std::clamp(cpuUsage, 0.0f, 100.0f);
+
+#elif defined(__linux__)
+    static uint64_t prevUser = 0, prevNice = 0, prevSystem = 0, prevIdle = 0;
+    static uint64_t prevIowait = 0, prevIrq = 0, prevSoftirq = 0, prevSteal = 0;
+    static bool hasPrev = false;
+
+    TEString statContent = TEFileSystem::ReadAllText("/proc/stat");
+    if (statContent.empty())
+        return 0.0f;
+
+    uint64_t user = 0, nice = 0, system = 0, idle = 0;
+    uint64_t iowait = 0, irq = 0, softirq = 0, steal = 0;
+    auto statLines = statContent.Split("\n");
+    if (statLines.Num() > 0)
+    {
+        auto tokens = statLines[0].Split(" ");
+        TEArray<TEString> parts;
+        for (size_t i = 0; i < tokens.Num(); ++i)
+        {
+            if (!tokens[i].empty())
+                parts.Add(tokens[i]);
+        }
+        if (parts.Num() >= 5 && parts[0] == "cpu")
+        {
+            user = parts[1].ToUInt64();
+            nice = parts[2].ToUInt64();
+            system = parts[3].ToUInt64();
+            idle = parts[4].ToUInt64();
+            if (parts.Num() > 5) iowait = parts[5].ToUInt64();
+            if (parts.Num() > 6) irq = parts[6].ToUInt64();
+            if (parts.Num() > 7) softirq = parts[7].ToUInt64();
+            if (parts.Num() > 8) steal = parts[8].ToUInt64();
+        }
+    }
+
+    if (!hasPrev)
+    {
+        prevUser = user; prevNice = nice; prevSystem = system; prevIdle = idle;
+        prevIowait = iowait; prevIrq = irq; prevSoftirq = softirq; prevSteal = steal;
+        hasPrev = true;
+        return 0.0f;
+    }
+
+    uint64_t prevTotalIdle = prevIdle + prevIowait;
+    uint64_t totalIdle = idle + iowait;
+
+    uint64_t prevNonIdle = prevUser + prevNice + prevSystem + prevIrq + prevSoftirq + prevSteal;
+    uint64_t nonIdle = user + nice + system + irq + softirq + steal;
+
+    uint64_t prevTotal = prevTotalIdle + prevNonIdle;
+    uint64_t total = totalIdle + nonIdle;
+
+    uint64_t totalDelta = total - prevTotal;
+    uint64_t idleDelta = totalIdle - prevTotalIdle;
+
+    prevUser = user; prevNice = nice; prevSystem = system; prevIdle = idle;
+    prevIowait = iowait; prevIrq = irq; prevSoftirq = softirq; prevSteal = steal;
+
+    if (totalDelta == 0)
+        return 0.0f;
+
+    float cpuUsage = (float)(totalDelta - idleDelta) / (float)totalDelta * 100.0f;
+    return std::clamp(cpuUsage, 0.0f, 100.0f);
 #else
-    // Linux implementation would go here
     return 0.0f;
 #endif
 }
@@ -370,8 +541,28 @@ float ProfilingLayer::GetSystemRAMUsage()
     memInfo.dwLength = sizeof(MEMORYSTATUSEX);
     GlobalMemoryStatusEx(&memInfo);
     return (float)(100.0 - memInfo.ullAvailPhys * 100.0 / memInfo.ullTotalPhys);
+#elif defined(__APPLE__)
+    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+    vm_statistics64_data_t vmStat;
+    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vmStat, &count) == KERN_SUCCESS)
+    {
+        int64_t totalPages = vmStat.active_count + vmStat.inactive_count + vmStat.wire_count + vmStat.free_count;
+        int64_t usedPages = vmStat.active_count + vmStat.inactive_count + vmStat.wire_count;
+        if (totalPages > 0)
+        {
+            return (float)usedPages / (float)totalPages * 100.0f;
+        }
+    }
+    return 0.0f;
+#elif defined(__linux__)
+    struct sysinfo info;
+    if (sysinfo(&info) == 0 && info.totalram > 0)
+    {
+        uint64_t usedRam = info.totalram - info.freeram;
+        return (float)usedRam / (float)info.totalram * 100.0f;
+    }
+    return 0.0f;
 #else
-    // Linux implementation would go here
     return 0.0f;
 #endif
 }
@@ -415,12 +606,83 @@ void ProfilingLayer::GetSystemInfo()
     m_GPUName = RendererContext::GetGPUVendor() + " / " + RendererContext::GetGPURenderer() + " (" +
                 RendererContext::GetGPUType() + ")";
     m_VRAMTotal = 0; // Would need to query GPU VRAM
+#elif defined(__APPLE__)
+    TEString cpuModel;
+    cpuModel.Reserve(256);
+    size_t len = 256;
+    if (sysctlbyname("machdep.cpu.brand_string", cpuModel.Data(), &len, NULL, 0) == 0)
+    {
+        m_CPUName = cpuModel.c_str();
+    }
+    else
+    {
+        m_CPUName = "Apple Silicon / Intel Mac";
+    }
+
+    int ncpu = 1;
+    len = sizeof(ncpu);
+    if (sysctlbyname("hw.ncpu", &ncpu, &len, NULL, 0) == 0)
+    {
+        m_CPUCores = static_cast<uint32_t>(ncpu);
+    }
+    else
+    {
+        m_CPUCores = 1;
+    }
+
+    int64_t memSize = 0;
+    len = sizeof(memSize);
+    if (sysctlbyname("hw.memsize", &memSize, &len, NULL, 0) == 0)
+    {
+        m_RAMTotal = static_cast<uint32_t>(memSize / (1024 * 1024));
+    }
+    else
+    {
+        m_RAMTotal = 0;
+    }
+
+    m_GPUName = RendererContext::GetGPUVendor() + " / " + RendererContext::GetGPURenderer() + " (" +
+                RendererContext::GetGPUType() + ")";
+    m_VRAMTotal = 0;
+#elif defined(__linux__)
+    TEFileSystem::ForEachLine("/proc/cpuinfo", [this](const TEString &line) {
+        if (line.StartsWith("model name"))
+        {
+            auto parts = line.Split(":");
+            if (parts.Num() > 1)
+            {
+                m_CPUName = parts[1].Trim();
+                return false;
+            }
+        }
+        return true;
+    });
+    if (m_CPUName.empty())
+    {
+        m_CPUName = "Linux Processor";
+    }
+
+    long nprocs = sysconf(_SC_NPROCESSORS_ONLN);
+    m_CPUCores = (nprocs > 0) ? static_cast<uint32_t>(nprocs) : 1;
+
+    struct sysinfo info;
+    if (sysinfo(&info) == 0)
+    {
+        m_RAMTotal = static_cast<uint32_t>((info.totalram * info.mem_unit) / (1024 * 1024));
+    }
+    else
+    {
+        m_RAMTotal = 0;
+    }
+
+    m_GPUName = RendererContext::GetGPUVendor() + " / " + RendererContext::GetGPURenderer() + " (" +
+                RendererContext::GetGPUType() + ")";
+    m_VRAMTotal = 0;
 #else
-    // Linux implementation would go here
     m_CPUName = "Unknown CPU";
     m_GPUName = RendererContext::GetGPUVendor() + " / " + RendererContext::GetGPURenderer() + " (" +
                 RendererContext::GetGPUType() + ")";
-    m_CPUCores = 0;
+    m_CPUCores = 1;
     m_RAMTotal = 0;
     m_VRAMTotal = 0;
 #endif
@@ -553,7 +815,7 @@ void ProfilingLayer::RenderSystemInfo()
     TimeGUI::TimeGUIDrawList drawList = TimeGUI::GetWindowDrawList();
 
     // Draw background
-    drawList.AddRectFilled(barPos, TEVector2(barPos.x + width, barPos.y + height), IM_COL32(30, 30, 30, 255));
+    drawList.AddRectFilled(barPos, TEVector2(barPos.x + width, barPos.y + height), TIMEGUI_COL32(30, 30, 30, 255));
 
     float currentX = barPos.x;
     if (sumTime > 0.001f)
@@ -562,32 +824,32 @@ void ProfilingLayer::RenderSystemInfo()
         if (wGame > 0.0f)
         {
             drawList.AddRectFilled(TEVector2(currentX, barPos.y), TEVector2(currentX + wGame, barPos.y + height),
-                                   IM_COL32(50, 205, 50, 255));
+                                   TIMEGUI_COL32(50, 205, 50, 255));
             currentX += wGame;
         }
         float wRender = width * renderPct;
         if (wRender > 0.0f)
         {
             drawList.AddRectFilled(TEVector2(currentX, barPos.y), TEVector2(currentX + wRender, barPos.y + height),
-                                   IM_COL32(30, 144, 255, 255));
+                                   TIMEGUI_COL32(30, 144, 255, 255));
             currentX += wRender;
         }
         float wPhysics = width * physicsPct;
         if (wPhysics > 0.0f)
         {
             drawList.AddRectFilled(TEVector2(currentX, barPos.y), TEVector2(currentX + wPhysics, barPos.y + height),
-                                   IM_COL32(255, 127, 80, 255));
+                                   TIMEGUI_COL32(255, 127, 80, 255));
             currentX += wPhysics;
         }
         float wUI = width * uiPct;
         if (wUI > 0.0f)
         {
             drawList.AddRectFilled(TEVector2(currentX, barPos.y), TEVector2(currentX + wUI, barPos.y + height),
-                                   IM_COL32(255, 215, 0, 255));
+                                   TIMEGUI_COL32(255, 215, 0, 255));
             currentX += wUI;
         }
     }
-    drawList.AddRect(barPos, TEVector2(barPos.x + width, barPos.y + height), IM_COL32(100, 100, 100, 255));
+    drawList.AddRect(barPos, TEVector2(barPos.x + width, barPos.y + height), TIMEGUI_COL32(100, 100, 100, 255));
 
     // Move cursor past the bar
     TimeGUI::SetCursorScreenPos(TEVector2(barPos.x, barPos.y + height + 10));
@@ -821,13 +1083,13 @@ void ProfilingLayer::DrawLineGraph(TimeGUI::TimeGUIDrawList drawList, const TEVe
         return;
 
     // Draw background with subtle rounded border
-    drawList.AddRectFilled(pos, TEVector2(pos.x + size.x, pos.y + size.y), IM_COL32(18, 20, 24, 255), 4.0f);
+    drawList.AddRectFilled(pos, TEVector2(pos.x + size.x, pos.y + size.y), TIMEGUI_COL32(18, 20, 24, 255), 4.0f);
 
     // Draw grid lines
     for (int i = 0; i <= 4; i++)
     {
         float y = pos.y + (size.y * i / 4.0f);
-        drawList.AddLine(TEVector2(pos.x, y), TEVector2(pos.x + size.x, y), IM_COL32(40, 44, 52, 200));
+        drawList.AddLine(TEVector2(pos.x, y), TEVector2(pos.x + size.x, y), TIMEGUI_COL32(40, 44, 52, 200));
     }
 
     // Draw data line & shaded area
@@ -838,9 +1100,9 @@ void ProfilingLayer::DrawLineGraph(TimeGUI::TimeGUIDrawList drawList, const TEVe
             range = 1.0f;
 
         uint32_t fillCol =
-            IM_COL32((int)(color.x * 255), (int)(color.y * 255), (int)(color.z * 255), (int)(color.w * 45));
+            TIMEGUI_COL32((int)(color.x * 255), (int)(color.y * 255), (int)(color.z * 255), (int)(color.w * 45));
         uint32_t lineCol =
-            IM_COL32((int)(color.x * 255), (int)(color.y * 255), (int)(color.z * 255), (int)(color.w * 255));
+            TIMEGUI_COL32((int)(color.x * 255), (int)(color.y * 255), (int)(color.z * 255), (int)(color.w * 255));
 
         // Draw translucent filled strip under curve
         for (size_t i = 1; i < data.size(); i++)
@@ -865,7 +1127,7 @@ void ProfilingLayer::DrawLineGraph(TimeGUI::TimeGUIDrawList drawList, const TEVe
     }
 
     // Draw card border
-    drawList.AddRect(pos, TEVector2(pos.x + size.x, pos.y + size.y), IM_COL32(60, 66, 78, 200), 4.0f);
+    drawList.AddRect(pos, TEVector2(pos.x + size.x, pos.y + size.y), TIMEGUI_COL32(60, 66, 78, 200), 4.0f);
 }
 
 void ProfilingLayer::DrawBarGraph(TimeGUI::TimeGUIDrawList drawList, const TEVector2 &pos, const TEVector2 &size,
@@ -876,7 +1138,7 @@ void ProfilingLayer::DrawBarGraph(TimeGUI::TimeGUIDrawList drawList, const TEVec
         return;
 
     // Draw background
-    drawList.AddRectFilled(pos, TEVector2(pos.x + size.x, pos.y + size.y), IM_COL32(20, 20, 20, 255));
+    drawList.AddRectFilled(pos, TEVector2(pos.x + size.x, pos.y + size.y), TIMEGUI_COL32(20, 20, 20, 255));
 
     // Draw bars
     float barWidth = size.x / data.size();
@@ -891,11 +1153,11 @@ void ProfilingLayer::DrawBarGraph(TimeGUI::TimeGUIDrawList drawList, const TEVec
         float y = pos.y + size.y - barHeight;
 
         drawList.AddRectFilled(TEVector2(x, y), TEVector2(x + barWidth - 1, pos.y + size.y),
-                               IM_COL32(color.x * 255, color.y * 255, color.z * 255, color.w * 255));
+                               TIMEGUI_COL32(color.x * 255, color.y * 255, color.z * 255, color.w * 255));
     }
 
     // Draw border
-    drawList.AddRect(pos, TEVector2(pos.x + size.x, pos.y + size.y), IM_COL32(100, 100, 100, 255));
+    drawList.AddRect(pos, TEVector2(pos.x + size.x, pos.y + size.y), TIMEGUI_COL32(100, 100, 100, 255));
 }
 
 TEString ProfilingLayer::FormatBytes(uint64_t bytes)

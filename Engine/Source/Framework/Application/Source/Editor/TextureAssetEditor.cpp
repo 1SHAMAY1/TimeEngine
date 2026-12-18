@@ -3,6 +3,7 @@
 
 #include "Log.h"
 #include "AssetEditorRegistry.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Texture.hpp"
 #include "TextureSerializer.hpp"
 #include "Utils/PlatformUtils.hpp"
@@ -11,7 +12,7 @@
 
 void TextureAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto tex = std::dynamic_pointer_cast<Texture>(tab.LoadedAsset);
+    auto tex = DynamicCastRef<Texture>(tab.LoadedAsset);
     if (!tex)
     {
         tex = CreateRef<Texture>(tab.AssetPath);
@@ -205,23 +206,26 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
 void TextureAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/2D/TextureIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
     float h = max.y - min.y;
     float pad = w * 0.12f;
 
     // Outer Photo Frame in Slate Blue
-    dl.AddRectFilled(min, max, IM_COL32(50, 140, 230, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(50, 140, 230, 230), 4.0f);
     TEVector2 iMin(min.x + pad, min.y + pad);
     TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, IM_COL32(25, 30, 45, 255), 2.0f);
+    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(25, 30, 45, 255), 2.0f);
 
     // Sun
     dl.AddCircleFilled(TEVector2(iMin.x + (iMax.x - iMin.x) * 0.72f, iMin.y + (iMax.y - iMin.y) * 0.32f),
-                       (iMax.x - iMin.x) * 0.14f, IM_COL32(255, 220, 80, 255));
+                       (iMax.x - iMin.x) * 0.14f, TIMEGUI_COL32(255, 220, 80, 255));
     // Mountain Peak
     dl.AddTriangleFilled(TEVector2(iMin.x + (iMax.x - iMin.x) * 0.15f, iMax.y),
                          TEVector2(iMin.x + (iMax.x - iMin.x) * 0.50f, iMin.y + (iMax.y - iMin.y) * 0.40f),
-                         TEVector2(iMin.x + (iMax.x - iMin.x) * 0.85f, iMax.y), IM_COL32(60, 180, 140, 255));
+                         TEVector2(iMin.x + (iMax.x - iMin.x) * 0.85f, iMax.y), TIMEGUI_COL32(60, 180, 140, 255));
+    */
 }
 
 bool TextureAssetEditor::CanImportExtension(const TEString &sourceExt) const

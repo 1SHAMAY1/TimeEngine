@@ -8,7 +8,7 @@
 
 TE_REGISTER_PROJECT_SETTINGS(ProjectGeneralSettings);
 
-void ProjectGeneralSettings::OnDrawSettingsUI(Ref<EditorLayer> editor)
+void ProjectGeneralSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
 {
     auto activeProject = Project::GetActive();
     if (!activeProject)

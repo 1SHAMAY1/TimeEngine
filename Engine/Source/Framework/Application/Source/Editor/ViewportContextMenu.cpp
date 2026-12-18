@@ -5,7 +5,6 @@
 #include "Scene.hpp"
 #include "EditorSaveManager.hpp"
 #include "Layers/EditorLayer.hpp"
-#include <map>
 
 bool ViewportContextMenu::s_IsOpen = false;
 bool ViewportContextMenu::s_ShouldOpen = false;

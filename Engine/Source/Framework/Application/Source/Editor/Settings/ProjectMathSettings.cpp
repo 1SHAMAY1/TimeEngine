@@ -5,7 +5,7 @@
 
 TE_REGISTER_PROJECT_SETTINGS(ProjectMathSettings);
 
-void ProjectMathSettings::OnDrawSettingsUI(Ref<EditorLayer> /*editor*/)
+void ProjectMathSettings::OnDrawSettingsUI(TERef<EditorLayer> /*editor*/)
 {
     TimeGUI::Text("Math Engine Backend Configuration");
     TimeGUI::Separator();

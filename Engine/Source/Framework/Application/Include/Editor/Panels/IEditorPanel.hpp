@@ -5,6 +5,16 @@
 
 class EditorLayer;
 
+enum class EDockLocation
+{
+    None = 0,
+    Center,
+    RightTop,
+    RightBottom,
+    Bottom,
+    Left
+};
+
 class TE_API IEditorPanel : public Layer
 {
 public:
@@ -17,11 +27,16 @@ public:
     virtual void SetVisible(bool visible) { m_Visible = visible; }
     virtual bool IsWindowMenuExposed() const { return true; }
 
-    virtual void OnTimeGUIRender(Ref<EditorLayer> editor) {}
+    // === Default Layout Properties ===
+    virtual bool IsDefaultOpen() const { return true; }
+    virtual EDockLocation GetDefaultDockLocation() const { return EDockLocation::None; }
+    virtual int GetDefaultDockPriority() const { return 100; }
+
+    virtual void OnTimeGUIRender(TERef<EditorLayer> editor) {}
     virtual void OnTimeGUIRender() override {}
 
     // Shortcut listener hook for panel-specific handling
-    virtual bool OnShortcut(const TEString &shortcutId, Ref<EditorLayer> editor) { return false; }
+    virtual bool OnShortcut(const TEString &shortcutId, TERef<EditorLayer> editor) { return false; }
 
 protected:
     bool m_Visible = true;

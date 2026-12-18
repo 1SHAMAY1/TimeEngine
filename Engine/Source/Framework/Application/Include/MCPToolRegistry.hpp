@@ -2,16 +2,15 @@
 
 #include "PreRequisites.h"
 #include "GameplayUtils.hpp"
-#include <functional>
-#include <map>
-#include <mutex>
+#include "EngineTypes/TEFunction.hpp"
+#include "Threading/Threading.hpp"
 
 struct TE_API MCPToolDefinition
 {
     TEString Name;
     TEString Description;
     TEString InputSchemaJson;
-    std::function<TEString(const TEString &paramsJson)> Handler;
+    TEFunction<TEString(const TEString &paramsJson)> Handler;
 };
 
 class TE_API MCPToolRegistry
@@ -24,7 +23,7 @@ public:
     static bool ExecuteTool(const TEString &toolName, const TEString &paramsJson, TEString &outResult);
 
 private:
-    static std::mutex &GetMutex();
+    static TEMutex &GetMutex();
     static TEMap<TEString, MCPToolDefinition> &GetToolsMap();
     static TEArray<MCPToolDefinition> &GetToolsList();
 };

@@ -1,8 +1,6 @@
 #pragma once
 #include "PreRequisites.h"
 #include "GameplayUtils.hpp"
-#include <functional>
-
 class EditorLayer;
 
 class TE_API EditorMode
@@ -22,7 +20,7 @@ public:
     virtual bool IsPanelAllowed(const TEString &panelId) const { return !ShouldHideStandardPanels(); }
     virtual bool WantsFullscreenWorkspace() const { return false; }
     virtual TEString GetWorkspaceWindowName() const { return GetName() + " Studio"; }
-    virtual void RegisterMenubarItems(Ref<EditorLayer> editor) {}
+    virtual void RegisterMenubarItems(TERef<EditorLayer> editor) {}
 };
 
 class TE_API EditorModeRegistry
@@ -35,7 +33,7 @@ public:
 
     template <typename T, typename... Args> static void RegisterMode(Args &&...args)
     {
-        RegisterModeInternal(CreateScope<T>(std::forward<Args>(args)...));
+        RegisterModeInternal(CreateScope<T>(TEForward<Args>(args)...));
     }
 
     static void RegisterModeInternal(TEScope<EditorMode> mode);

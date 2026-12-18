@@ -10,7 +10,7 @@
 
 TE_REGISTER_PROJECT_SETTINGS(ProjectRenderingSettings, true);
 
-void ProjectRenderingSettings::OnDrawSettingsUI(Ref<EditorLayer> editor)
+void ProjectRenderingSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
 {
     auto &settings = GeneralEngineSettings::Get();
 

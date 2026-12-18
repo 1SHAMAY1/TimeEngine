@@ -1,15 +1,13 @@
 #include "PreRequisites.h"
 #include "Editor/Graph/NodePalettePopup.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
-#include <cstring>
 
 void NodePalettePopup::Clear() { m_Entries.Empty(); }
 
 void NodePalettePopup::RegisterNode(const NodePaletteEntry &entry) { m_Entries.Add(entry); }
 
 void NodePalettePopup::RegisterNode(const TEString &name, const TEString &category, const TEString &nodeType,
-                                    const TEString &desc, std::function<TERef<GraphNode>()> factory)
+                                    const TEString &desc, TEFunction<TERef<GraphNode>()> factory)
 {
     NodePaletteEntry entry;
     entry.Name = name;
@@ -51,7 +49,6 @@ TERef<GraphNode> NodePalettePopup::Draw()
         TimeGUI::InputTextWithHint("##NodeSearch", "Search nodes...", m_SearchBuffer, sizeof(m_SearchBuffer));
 
         TEString searchLower = m_SearchBuffer.ToLower();
-        std::transform(searchLower.begin(), searchLower.end(), searchLower.begin(), ::tolower);
 
         TimeGUI::Separator();
         TimeGUI::BeginChild("NodePaletteList", TEVector2(0, 0), false);
@@ -60,28 +57,26 @@ TERef<GraphNode> NodePalettePopup::Draw()
         TEMap<TEString, TEArray<NodePaletteEntry>> categories;
         for (const auto &entry : m_Entries)
         {
-            if (!searchLower.empty())
+            if (!searchLower.IsEmpty())
             {
                 TEString nameLower = entry.Name.ToLower();
-                std::transform(nameLower.begin(), nameLower.end(), nameLower.begin(), ::tolower);
                 TEString catLower = entry.Category.ToLower();
-                std::transform(catLower.begin(), catLower.end(), catLower.begin(), ::tolower);
-
                 if (!nameLower.Contains(searchLower) && !catLower.Contains(searchLower))
-                {
                     continue;
-                }
             }
-
             categories[entry.Category].Add(entry);
         }
 
-        for (const auto &pair : categories)
+        // Iterate using ForEach — avoids std::pair, uses engine types only
+        categories.ForEach([&](const TEString &cat, const TEArray<NodePaletteEntry> &entries)
         {
-            bool showCat = searchLower.empty() ? TimeGUI::TreeNodeEx(pair.first) : true;
+            if (spawnedNode)
+                return;
+
+            bool showCat = searchLower.IsEmpty() ? TimeGUI::TreeNodeEx(cat) : true;
             if (showCat)
             {
-                for (const auto &entry : pair.second)
+                for (const auto &entry : entries)
                 {
                     if (TimeGUI::Selectable(entry.Name))
                     {
@@ -89,25 +84,21 @@ TERef<GraphNode> NodePalettePopup::Draw()
                         {
                             spawnedNode = entry.Factory();
                             if (spawnedNode)
-                            {
                                 spawnedNode->Position = m_SpawnGraphPos;
-                            }
                         }
                         m_IsOpen = false;
                         TimeGUI::CloseCurrentPopup();
                         break;
                     }
-                    if (!entry.Description.empty() && TimeGUI::IsItemHovered())
-                    {
+                    if (spawnedNode)
+                        break;
+                    if (!entry.Description.IsEmpty() && TimeGUI::IsItemHovered())
                         TimeGUI::SetTooltip(entry.Description.c_str());
-                    }
                 }
-                if (searchLower.empty())
+                if (searchLower.IsEmpty())
                     TimeGUI::TreePop();
             }
-            if (spawnedNode)
-                break;
-        }
+        });
 
         TimeGUI::EndChild();
         TimeGUI::EndPopup();

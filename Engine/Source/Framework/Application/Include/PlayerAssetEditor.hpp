@@ -1,9 +1,10 @@
 #pragma once
-#include "PlayerAsset.hpp"
-#include "AssetEditor.hpp"
-#include "Widgets/UICodeEdit.hpp"
 
-class TE_API PlayerAssetEditor : public AssetEditor
+#include "PlayerAsset.hpp"
+#include "DualViewAssetEditor.hpp"
+#include "Texture.hpp"
+
+class TE_API PlayerAssetEditor : public DualViewAssetEditor
 {
 public:
     PlayerAssetEditor();
@@ -18,10 +19,21 @@ public:
         return "Player Asset: Defines player appearance, physics attributes, and movement characteristics.";
     }
 
-    virtual void DrawEditor(EditorTab &tab) override;
+    virtual TEString CreateDefaultTemplate(const TEString &name) const override;
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
 
+protected:
+    virtual bool OnLoadTab(EditorTab &tab, TEString &outScript, Graph &outGraph) override;
+    virtual bool OnSaveTab(EditorTab &tab, const TEString &inScript, const Graph &inGraph) override;
+    virtual void OnSyncScriptToAsset(EditorTab &tab, const TEString &inScript) override;
+    virtual void OnDrawViewport(EditorTab &tab, const TEVector2 &size) override;
+    virtual void OnDrawVarEdit(EditorTab &tab) override;
+    virtual void OnGraphToScript(Graph &graph, TEString &outScript) override;
+    virtual bool OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError) override;
+
 private:
-    UICodeEdit m_CodeEdit;
-    TEString m_LastLoadedPath = "";
+    TEString m_CachedSpritePath;
+    TERef<Texture2D> m_CachedSpriteTex;
+    TEVector2 m_CachedUVMin = TEVector2(0.0f, 0.0f);
+    TEVector2 m_CachedUVMax = TEVector2(1.0f, 1.0f);
 };

@@ -1,13 +1,14 @@
-#include "PreRequisites.h"
+﻿#include "PreRequisites.h"
 #include "DataTableAssetEditor.hpp"
 #include "TEDataTable.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "TimeGUI.hpp"
 
 void DataTableAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto dataTable = std::dynamic_pointer_cast<TEDataTable>(tab.LoadedAsset);
+    auto dataTable = DynamicCastRef<TEDataTable>(tab.LoadedAsset);
     if (!dataTable)
     {
         dataTable = CreateRef<TEDataTable>();
@@ -158,24 +159,27 @@ void DataTableAssetEditor::DrawEditor(EditorTab &tab)
 void DataTableAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/DataTableIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
     float h = max.y - min.y;
     float pad = w * 0.12f;
 
     // Card background in Indigo/Navy
-    dl.AddRectFilled(min, max, IM_COL32(30, 90, 180, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(30, 90, 180, 230), 4.0f);
     TEVector2 iMin(min.x + pad, min.y + pad);
     TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, IM_COL32(20, 25, 38, 255), 2.0f);
+    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(20, 25, 38, 255), 2.0f);
 
     // Table Header Row
     float rowH = (iMax.y - iMin.y) * 0.30f;
-    dl.AddRectFilled(iMin, TEVector2(iMax.x, iMin.y + rowH), IM_COL32(50, 130, 220, 255), 2.0f);
+    dl.AddRectFilled(iMin, TEVector2(iMax.x, iMin.y + rowH), TIMEGUI_COL32(50, 130, 220, 255), 2.0f);
     // Table Grid Lines
     float midX = (iMin.x + iMax.x) * 0.5f;
-    dl.AddLine(TEVector2(midX, iMin.y), TEVector2(midX, iMax.y), IM_COL32(100, 160, 240, 200), 1.0f);
+    dl.AddLine(TEVector2(midX, iMin.y), TEVector2(midX, iMax.y), TIMEGUI_COL32(100, 160, 240, 200), 1.0f);
     float row2Y = iMin.y + rowH + (iMax.y - iMin.y - rowH) * 0.5f;
-    dl.AddLine(TEVector2(iMin.x, row2Y), TEVector2(iMax.x, row2Y), IM_COL32(100, 160, 240, 200), 1.0f);
+    dl.AddLine(TEVector2(iMin.x, row2Y), TEVector2(iMax.x, row2Y), TIMEGUI_COL32(100, 160, 240, 200), 1.0f);
+    */
 }
 
 void DataTableAssetEditor::DrawImportSettings(AssetImportConfig &config)

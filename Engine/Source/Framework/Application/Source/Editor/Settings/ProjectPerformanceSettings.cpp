@@ -6,7 +6,7 @@
 
 TE_REGISTER_PROJECT_SETTINGS(ProjectPerformanceSettings);
 
-void ProjectPerformanceSettings::OnDrawSettingsUI(Ref<EditorLayer> editor)
+void ProjectPerformanceSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
 {
     auto &settings = GeneralEngineSettings::Get();
 

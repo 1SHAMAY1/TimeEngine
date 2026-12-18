@@ -1,7 +1,11 @@
 #include "PreRequisites.h"
 #include "SpriteAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "AssetManager.hpp"
+#include "EditorUtils.hpp"
+#include "Editor/History/EditorCommandHistory.hpp"
+#include "Editor/History/Commands/ChangeAssetTextureCommand.hpp"
 #include "Sprite.hpp"
 #include "SpriteSerializer.hpp"
 #include "Texture.hpp"
@@ -12,7 +16,7 @@
 
 void SpriteAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto sprite = std::dynamic_pointer_cast<Sprite>(tab.LoadedAsset);
+    auto sprite = DynamicCastRef<Sprite>(tab.LoadedAsset);
     if (!sprite)
     {
         sprite = CreateRef<Sprite>();
@@ -30,6 +34,11 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
 
     // --- LEFT PANEL: Sprite Parameters & Collider Editor ---
     TimeGUI::BeginChild("SpriteLeftPanel", TEVector2(0.0f, 0.0f), false);
+
+    if (sprite->GetName().empty() || sprite->GetName() == "New Sprite")
+    {
+        sprite->SetName(tab.AssetPath.GetStem());
+    }
 
     TimeGUI::Text("Sprite Asset Inspector");
     TimeGUI::TextDisabled("Name: %s", sprite->GetName().c_str());
@@ -57,41 +66,28 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
             }
         }
 
-        // Auto-resolve matching image source with the same base name in asset directory
+        // Auto-resolve matching .tetexture engine asset with the same base name in asset directory
         if (!sprite->GetTexture())
         {
             TEString stem = tab.AssetPath.GetStem();
             TEString parentDir = tab.AssetPath.GetParentPath();
-            TEString candidatePng = (parentDir / (stem + ".png")).LexicallyNormal();
-            TEString candidateJpg = (parentDir / (stem + ".jpg")).LexicallyNormal();
             TEString candidateTetex = (parentDir / (stem + ".tetexture")).LexicallyNormal();
 
-            if (TEFileSystem::Exists(candidatePng))
-                sprite->SetTexturePath(candidatePng);
-            else if (TEFileSystem::Exists(candidateJpg))
-                sprite->SetTexturePath(candidateJpg);
-            else if (TEFileSystem::Exists(candidateTetex))
+            if (TEFileSystem::Exists(candidateTetex))
                 sprite->SetTexturePath(candidateTetex);
         }
     }
 
-    TEString spriteTexBuf = sprite->GetTexturePath();
-    if (TimeGUI::InputText("Source Texture", spriteTexBuf))
+    AssetHandle oldHandle = sprite->GetTextureHandle();
+    AssetHandle currentTexHandle = oldHandle;
+    TERef<Texture> currentTexRef = sprite->GetTexture();
+    bool texDirty = false;
+    if (EditorUtils::DrawTextureAssetPicker("Source Texture", currentTexHandle, currentTexRef, &texDirty))
     {
-        sprite->SetTexturePath(spriteTexBuf);
+        auto cmd = CreateRef<ChangeAssetTextureCommand<Sprite>>(sprite, oldHandle, currentTexHandle, tab.AssetPath);
+        EditorCommandHistory::Get().ExecuteCommand(cmd);
+        sprite->SetTextureHandle(currentTexHandle);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-    }
-    TimeGUI::SameLine();
-    if (TimeGUI::Button("Select..."))
-    {
-        TEString filepath =
-            PlatformUtils::OpenFile("Texture Files (*.png;*.jpg;*.tetexture)\0*.png;*.jpg;*.tetexture\0All Files "
-                                    "(*.*)\0*.*\0");
-        if (!filepath.empty())
-        {
-            sprite->SetTexturePath(filepath);
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
     }
 
     TimeGUI::Spacing();
@@ -420,22 +416,25 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
 void SpriteAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/2D/SpriteIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
     float h = max.y - min.y;
     float pad = w * 0.12f;
 
     // Background Card
-    dl.AddRectFilled(min, max, IM_COL32(235, 145, 30, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(235, 145, 30, 230), 4.0f);
     // Inner Sprite Frame
     TEVector2 iMin(min.x + pad, min.y + pad);
     TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, IM_COL32(35, 35, 42, 255), 2.0f);
+    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(35, 35, 42, 255), 2.0f);
     // Stylized Playful Sprite Diamond
     float cx = (iMin.x + iMax.x) * 0.5f;
     float cy = (iMin.y + iMax.y) * 0.5f;
     float r = (iMax.x - iMin.x) * 0.35f;
     dl.AddQuadFilled(TEVector2(cx, cy - r), TEVector2(cx + r, cy), TEVector2(cx, cy + r), TEVector2(cx - r, cy),
-                     IM_COL32(255, 205, 80, 255));
+                     TIMEGUI_COL32(255, 205, 80, 255));
+    */
 }
 
 TE_REGISTER_ASSET_EDITOR(SpriteAssetEditor);

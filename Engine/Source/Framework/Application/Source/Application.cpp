@@ -1,14 +1,20 @@
 #include "PreRequisites.h"
 #include "Application.h"
+#include "IGame.hpp"
 #include "AssetManager.hpp"
+#include "AssetEditorRegistry.hpp"
 #include "Audio/AudioEngine.hpp"
 #include "Plugin/PluginManager.hpp"
+#include "Reflection/TEReflection.hpp"
 #include "Settings/GeneralEngineSettings.hpp"
 #include "Threading/Threading.hpp"
 #include "Events/ApplicationEvent.h"
 #include "ShortcutManager.hpp"
 #include "Layers/ProfilingLayer.hpp"
+#include "Layers/RuntimeLayer.hpp"
 #include "Layers/TimeGUILayer.hpp"
+#include "Time/Timer.hpp"
+#include "Time/Timestep.hpp"
 #include "Log.h"
 #include "RenderCommand.hpp"
 #include "RendererContext.hpp"
@@ -17,6 +23,9 @@
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
 #include "IWindow.hpp"
+#include "SceneManager.hpp"
+#include "Scene.hpp"
+#include "Renderer2D.hpp"
 
 Application *Application::s_Instance = nullptr;
 
@@ -40,6 +49,9 @@ Application::Application() : m_Running(true)
     {
         settings.LoadFromFile("EngineSettings.ini");
     }
+
+    // Ensure RenderCommand matches active GraphicsAPI from loaded settings
+    RenderCommand::RecreateAPI();
 
     // Initialize Thread pools
     INIT_MAIN_THREAD();
@@ -89,12 +101,15 @@ Application::Application() : m_Running(true)
     // === TimeGUI Layer Setup (Initialize while OpenGL context is active) ===
     m_TimeGUILayer = CreateRef<TimeGUILayer>();
     PushOverlay(m_TimeGUILayer);
+#else
+    PushLayer(CreateRef<RuntimeLayer>());
 #endif
 
     // Release context from Main Thread so Dedicated Render Thread exclusively owns it
     IWindow::MakeContextCurrent(nullptr);
     TaskSystem::InitWidgetThread();
     TaskSystem::InitRenderThread(m_Window->GetNativeWindow());
+    TaskSystem::InitAudioThread();
 
     m_Window->SetEventCallback(
         [this](Event &e)
@@ -150,7 +165,10 @@ Application::Application() : m_Running(true)
 
 Application::~Application()
 {
-    MathEngine::Get().Shutdown();
+    if (m_Game)
+    {
+        m_Game->OnGameShutdown();
+    }
     TE_CORE_INFO("Application Destructor called.");
 }
 
@@ -160,10 +178,37 @@ void Application::Run()
 {
     TE_CORE_INFO("Application Run started.");
 
-    float time = 0.0f;
+    if (m_Game)
+    {
+        bool hasRuntimeLayer = false;
+        for (Layer *l : m_LayerStack)
+        {
+            if (l && l->GetName() == "RuntimeLayer")
+            {
+                hasRuntimeLayer = true;
+                break;
+            }
+        }
+        if (!hasRuntimeLayer)
+        {
+            PushLayer(CreateRef<RuntimeLayer>());
+        }
+
+        m_Game->OnGameStart();
+    }
+
+    auto lastTime = TETimePoint::Now();
 
     while (m_Running)
     {
+        auto currentTime = TETimePoint::Now();
+        float timeSeconds = (currentTime - lastTime).AsSecondsF();
+        lastTime = currentTime;
+        Timestep timestep(timeSeconds);
+
+        // Advance core timer system
+        Timer::Update(timestep.GetSeconds());
+
         auto *profiler = ProfilingLayer::GetInstance();
         if (profiler)
             profiler->OnUpdate();
@@ -175,17 +220,22 @@ void Application::Run()
         TimeGUI::PrepareGLFWFrame();
 #endif
 
-        auto gameStartTime = std::chrono::high_resolution_clock::now();
-        OnUpdate();
+        auto gameStartTime = TETimePoint::Now();
+        if (m_Game)
+        {
+            m_Game->OnGameUpdate(timestep.GetSeconds());
+        }
+        OnUpdate(timestep);
+        AudioEngine::OnUpdate(timestep.GetSeconds());
         for (Layer *layer : m_LayerStack)
         {
             if (layer)
-                layer->OnUpdate();
+                layer->OnUpdate(timestep);
         }
-        auto gameEndTime = std::chrono::high_resolution_clock::now();
+        auto gameEndTime = TETimePoint::Now();
         if (profiler)
         {
-            float gameDurationMs = std::chrono::duration<float, std::milli>(gameEndTime - gameStartTime).count();
+            float gameDurationMs = (gameEndTime - gameStartTime).AsMillisecondsF();
             profiler->RecordGameTime(gameDurationMs);
         }
 
@@ -196,7 +246,7 @@ void Application::Run()
         TaskSystem::SubmitWidgetFrame(
             [this, &drawData, profiler]()
             {
-                auto uiStartTime = std::chrono::high_resolution_clock::now();
+                auto uiStartTime = TETimePoint::Now();
                 m_TimeGUILayer->Begin();
                 for (Layer *layer : m_LayerStack)
                 {
@@ -204,10 +254,10 @@ void Application::Run()
                         layer->OnTimeGUIRender();
                 }
                 drawData = m_TimeGUILayer->End();
-                auto uiEndTime = std::chrono::high_resolution_clock::now();
+                auto uiEndTime = TETimePoint::Now();
                 if (profiler)
                 {
-                    float uiDurationMs = std::chrono::duration<float, std::milli>(uiEndTime - uiStartTime).count();
+                    float uiDurationMs = (uiEndTime - uiStartTime).AsMillisecondsF();
                     profiler->RecordUITime(uiDurationMs);
                 }
             });
@@ -221,12 +271,18 @@ void Application::Run()
         TaskSystem::SubmitRenderFrame(
             [this, drawData, winW, winH, profiler]()
             {
-                auto renderStartTime = std::chrono::high_resolution_clock::now();
+                auto renderStartTime = TETimePoint::Now();
                 RenderCommand::SetViewport(0, 0, winW, winH);
                 RenderCommand::SetClearColor(TEColor::Black());
                 RenderCommand::Clear();
 
-                // Execute layer scene render passes (framebuffers, Renderer2D, lights, etc.)
+                // 1. Custom Game Render Hook (if any)
+                if (m_Game)
+                {
+                    m_Game->OnGameRender();
+                }
+
+                // 2. Execute layer scene render passes (framebuffers, Renderer2D, RuntimeLayer, lights, etc.)
                 for (Layer *layer : m_LayerStack)
                 {
                     if (layer)
@@ -237,11 +293,11 @@ void Application::Run()
                 if (drawData)
                     TimeGUI::RenderDrawData(drawData);
 #endif
-                auto renderEndTime = std::chrono::high_resolution_clock::now();
+                RenderCommand::Present();
+                auto renderEndTime = TETimePoint::Now();
                 if (profiler)
                 {
-                    float renderDurationMs =
-                        std::chrono::duration<float, std::milli>(renderEndTime - renderStartTime).count();
+                    float renderDurationMs = (renderEndTime - renderStartTime).AsMillisecondsF();
                     profiler->RecordRenderTime(renderDurationMs);
                 }
             });
@@ -258,26 +314,43 @@ void Application::Run()
 
     TE_CORE_INFO("Application Run ended. Cleaning up subsystems...");
 
-    // 1. Shut down dedicated worker threads FIRST (flushes pending render/widget jobs before subsystems are destroyed)
+    // 1. Shut down dedicated worker threads FIRST (flushes pending render/widget/audio jobs before subsystems are destroyed)
     TaskSystem::ShutdownWidgetThread();
     TaskSystem::ShutdownRenderThread();
+    TaskSystem::ShutdownAudioThread();
 
-    // 2. Release asset prototypes while plugin DLL code is still loaded in memory
-    AssetManager::Shutdown();
-
-    // 3. Shut down plugins and audio while layers are intact
-    PluginManager::Shutdown();
-    AudioEngine::Shutdown();
-
-    // 4. Detach & release all active layers
+    // 2. Detach & release all active layers WHILE plugin DLLs are still resident in memory
     m_LayerStack.Clear();
     m_LayersToAdd.Clear();
     m_OverlaysToAdd.Clear();
+#ifdef TE_EDITOR
+    m_TimeGUILayer.reset();
+#endif
 
-    // 5. Shut down shortcuts after threads and layers are done
+    // 3. Release registered asset editors while all subsystems and shortcut listeners are still valid
+    AssetEditorRegistry::Clear();
+
+    // 4. Shut down shortcuts after layers and asset editors are detached
     ShortcutManager::Shutdown();
 
-    // 6. Destroy window and terminate OpenGL/GLFW
+    // 5. Release asset prototypes while plugin DLL code is still loaded in memory
+    AssetManager::Shutdown();
+
+    // 6. Cleanly clear static registries and unload plugin DLLs via FreeLibrary
+    PluginManager::Shutdown();
+    TEReflectionRegistry::Get().Clear();
+    AudioEngine::Shutdown();
+
+    // 6. Release any allocated GPU buffers and shaders before destroying the graphics context
+    m_VertexBuffer.reset();
+    m_VertexArray.reset();
+    m_IndexBuffer.reset();
+    m_Shader.reset();
+
+    // 7. Shut down Math subsystem
+    MathEngine::Get().Shutdown();
+
+    // 8. Destroy window and terminate OpenGL/GLFW
     m_Window.reset();
     IWindow::Terminate();
 }

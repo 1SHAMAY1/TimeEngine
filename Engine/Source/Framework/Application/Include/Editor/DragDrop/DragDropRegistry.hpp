@@ -6,16 +6,16 @@
 class TE_API DragDropRegistry
 {
 public:
-    static void RegisterHandler(Ref<IDragDropHandler> handler);
-    static void UnregisterHandler(Ref<IDragDropHandler> handler);
-    static TEArray<Ref<IDragDropHandler>> GetHandlers();
-    static Ref<IDragDropHandler> FindHandler(const DragDropContext &context, const DragDropPayload &payload);
+    static void RegisterHandler(TERef<IDragDropHandler> handler);
+    static void UnregisterHandler(TERef<IDragDropHandler> handler);
+    static TEArray<TERef<IDragDropHandler>> GetHandlers();
+    static TERef<IDragDropHandler> FindHandler(const DragDropContext &context, const DragDropPayload &payload);
     static bool HandleDrop(const DragDropContext &context, const DragDropPayload &payload);
     static bool HandleHover(const DragDropContext &context, const DragDropPayload &payload);
     static void Clear();
 
 private:
-    static TEArray<Ref<IDragDropHandler>> &GetHandlersList();
+    static TEArray<TERef<IDragDropHandler>> &GetHandlersList();
 };
 
 template <typename T> struct DragDropHandlerAutoRegister
