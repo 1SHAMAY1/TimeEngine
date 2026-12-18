@@ -10,14 +10,14 @@ struct TestEntry
     TEString Category;
     TEString Name;
     bool IsStressTest = false;
-    std::function<void(TestContext &)> Function;
+    TEFunction<void(TestContext &)> Function;
 };
 
 class TE_API TestRegistry
 {
 public:
     static bool RegisterTest(const TEString &category, const TEString &name, bool isStress,
-                             std::function<void(TestContext &)> func);
+                             TEFunction<void(TestContext &)> func);
     static TEArray<TestEntry> &GetTests();
     static void Clear();
 };

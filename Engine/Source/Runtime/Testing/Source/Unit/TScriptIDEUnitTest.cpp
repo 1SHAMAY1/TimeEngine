@@ -1,0 +1,248 @@
+#include "PreRequisites.h"
+#include "TestHarness.hpp"
+#include "TestRegistry.hpp"
+#include "TScriptLexer.hpp"
+#include "TScriptParser.hpp"
+#include "TScriptAutoComplete.hpp"
+#include "TScriptSyntaxHighlighter.hpp"
+#include "Editor/DualViewDSLParser.hpp"
+#include "Widgets/UICodeEdit.hpp"
+#include "Reflection/TEReflection.hpp"
+#include "ComponentRegistry.hpp"
+#include "TransformComponent.hpp"
+
+TE_TEST_CASE(TScriptIDE, ParserDiagnosticsForInvalidClassAndBareIdentifier)
+{
+    // 1. Invalid class-body token ('sada')
+    TEString badClassBody = "class TestComp : TComponent\n"
+                            "    on_ready() {\n"
+                            "    }\n"
+                            "    sada\n";
+    auto diags1 = TScriptAutoComplete::ValidateTScript(badClassBody);
+    TE_CHECK(!diags1.IsEmpty());
+    TE_CHECK_EQ(diags1[0].Line, 4);
+    TE_CHECK(diags1[0].Column >= 1);
+    TE_CHECK(diags1[0].Length >= 1);
+    TE_CHECK(!diags1[0].Message.IsEmpty());
+
+    // 2. Bare identifier inside function ('asd')
+    TEString badStmt = "class TestComp : TComponent\n"
+                       "    on_update(float dt) {\n"
+                       "        asd\n"
+                       "    }\n";
+    auto diags2 = TScriptAutoComplete::ValidateTScript(badStmt);
+    TE_CHECK(!diags2.IsEmpty());
+    TE_CHECK_EQ(diags2[0].Line, 3);
+    TE_CHECK(diags2[0].Column >= 1);
+    TE_CHECK(!diags2[0].Suggestion.IsEmpty());
+
+    // 3. Valid custom typed & untyped methods
+    TEString validScript = "class TestComp : TComponent\n"
+                           "    on_ready() {\n"
+                           "        my_helper()\n"
+                           "    }\n"
+                           "    void my_helper() {\n"
+                           "        TE_CORE_INFO(\"Hello\")\n"
+                           "    }\n";
+    auto diags3 = TScriptAutoComplete::ValidateTScript(validScript);
+    TE_CHECK(diags3.IsEmpty());
+}
+
+TE_TEST_CASE(TScriptIDE, AutoCompleteLocalReflectionAndComponents)
+{
+    // Register a test function in TEReflectionRegistry
+    TEReflectionRegistry::Get().RegisterFunction(
+        "TestAPI.Ping", [](const TEArray<TScriptValue> &) -> TScriptValue { return TScriptValue(); });
+
+    TEString source = "class TestComp : TComponent\n"
+                      "    float moveSpeed = 10.0\n"
+                      "    void my_custom_fn(int count)\n"
+                      "    {\n"
+                      "    }\n";
+
+    // Local multi-line function
+    auto fnCompletions = TScriptAutoComplete::GetCodeCompletions("my_cus", "        my_cus", source);
+    bool foundCustomFn = false;
+    for (const auto &c : fnCompletions)
+    {
+        if (c.Label == "my_custom_fn")
+        {
+            foundCustomFn = true;
+            break;
+        }
+    }
+    TE_CHECK(foundCustomFn);
+
+    // Local variable & parameter
+    auto varCompletions = TScriptAutoComplete::GetCodeCompletions("moveSp", "        moveSp", source);
+    bool foundVar = false;
+    for (const auto &c : varCompletions)
+    {
+        if (c.Label == "moveSpeed")
+        {
+            foundVar = true;
+            break;
+        }
+    }
+    TE_CHECK(foundVar);
+
+    // Dotted TEReflectionRegistry function
+    auto apiCompletions = TScriptAutoComplete::GetCodeCompletions("TestAPI.", "        TestAPI.", source);
+    bool foundApi = false;
+    for (const auto &c : apiCompletions)
+    {
+        if (c.Label == "TestAPI.Ping")
+        {
+            foundApi = true;
+            break;
+        }
+    }
+    TE_CHECK(foundApi);
+
+    // ComponentRegistry type recognition in highlighter
+    ComponentRegistry::Get().RegisterComponent<TransformComponent>("TransformComponent", "Transform");
+    TE_CHECK(TScriptSyntaxHighlighter::IsType("TransformComponent"));
+    TE_CHECK(TScriptSyntaxHighlighter::IsGlobalAPI("TestAPI"));
+}
+
+TE_TEST_CASE(TScriptIDE, UICodeEditDiagnosticsAndUndoRedo)
+{
+    UICodeEdit edit("##TestCodeEdit");
+    edit.SetLanguage(ECodeLanguage::TScript);
+    edit.SetText("line1");
+    edit.SetCursor(0, 5);
+    edit.InsertTextAtCursor("_added");
+    TE_CHECK_EQ(edit.GetText(), TEString("line1_added"));
+
+    edit.Undo();
+    TE_CHECK_EQ(edit.GetText(), TEString("line1"));
+
+    edit.Redo();
+    TE_CHECK_EQ(edit.GetText(), TEString("line1_added"));
+
+    CodeDiagnostic diag;
+    diag.Line = 1;
+    diag.Column = 2;
+    diag.Length = 4;
+    diag.Message = "Unexpected token";
+    diag.Suggestion = "Check syntax";
+    TEArray<CodeDiagnostic> diags;
+    diags.Add(diag);
+    edit.SetDiagnostics(diags);
+
+    TE_CHECK_EQ(edit.GetDiagnostics().Num(), (size_t)1);
+    TE_CHECK_EQ(edit.GetErrorLine(), 1);
+    TE_CHECK(edit.GetErrorMessage().Contains("Unexpected token"));
+
+    edit.ClearDiagnostics();
+    TE_CHECK(edit.GetDiagnostics().IsEmpty());
+    TE_CHECK_EQ(edit.GetErrorLine(), 0);
+}
+
+TE_TEST_CASE(TScriptIDE, ReflectionRegistryPluginUnloadPreservesStaticEntries)
+{
+    TEReflectionRegistry::Get().RegisterFunction(
+        "StaticEngine.KeepMe", [](const TEArray<TScriptValue> &) -> TScriptValue { return TScriptValue(); });
+
+    TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(true);
+    TEReflectionRegistry::Get().RegisterFunction(
+        "DynamicPlugin.UnloadMe", [](const TEArray<TScriptValue> &) -> TScriptValue { return TScriptValue(); });
+    TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false);
+
+    TE_CHECK(TEReflectionRegistry::Get().FindFunction("StaticEngine.KeepMe") != nullptr);
+    TE_CHECK(TEReflectionRegistry::Get().FindFunction("DynamicPlugin.UnloadMe") != nullptr);
+
+    TEReflectionRegistry::Get().ClearPluginRegistrations();
+
+    TE_CHECK(TEReflectionRegistry::Get().FindFunction("StaticEngine.KeepMe") != nullptr);
+    TE_CHECK(TEReflectionRegistry::Get().FindFunction("DynamicPlugin.UnloadMe") == nullptr);
+}
+
+TE_TEST_CASE(TScriptIDE, DSLLanguageHighlightingAndIsolation)
+{
+    DualViewDSLParser::RegisterWithUICodeEdit();
+
+    UICodeEdit dslEdit("##TestDSLEdit");
+    dslEdit.SetLanguage(ECodeLanguage::DSL);
+    TE_CHECK(dslEdit.GetLanguage() == ECodeLanguage::DSL);
+
+    auto tokens = DualViewDSLParser::HighlightLine("ui_canvas \"MainHUD\" {");
+    TE_CHECK(!tokens.IsEmpty());
+    bool foundKeywordColor = false;
+    bool foundStringColor = false;
+    for (const auto &tok : tokens)
+    {
+        if (tok.Text == "ui_canvas" && tok.Color != 0xFFDCDCDC)
+            foundKeywordColor = true;
+        if (tok.Text == "\"MainHUD\"" && tok.Color != 0xFFDCDCDC)
+            foundStringColor = true;
+    }
+    TE_CHECK(foundKeywordColor);
+    TE_CHECK(foundStringColor);
+
+    const char *dslSamples[] = {
+        "ui_canvas \"MainHUD\" {\n    panel \"Root\" {\n        size = [400.0, 300.0]\n    }\n}\n",
+        "material \"LitMat\" {\n    roughness = 0.5\n}\n",
+        "sound_cue \"Footstep\" {\n    volume = 0.8\n}\n",
+        "state_tree \"EnemyAI\" {\n    root = \"Patrol\"\n}\n"};
+
+    for (const char *sample : dslSamples)
+    {
+        DSLBlock root;
+        TEString err;
+        TE_CHECK(DualViewDSLParser::ParseDSL(sample, root, err));
+        TE_CHECK(err.IsEmpty());
+    }
+}
+
+TE_TEST_CASE(TScriptIDE, ValidateSourceAndEditorTemplates)
+{
+    TEString gameManagerTemplate = "class GameRuleManager : TComponent\n\n"
+                                   "    on_ready() {\n"
+                                   "        TE_CORE_INFO(\"Game Manager initialized.\");\n"
+                                   "    }\n";
+    TScriptDiagnostic gmDiag;
+    TScriptProgram gmProgram;
+    TE_CHECK(TScriptParser::ValidateSource(gameManagerTemplate, &gmDiag, &gmProgram));
+    TE_CHECK_EQ(gmProgram.classes.Num(), (size_t)1);
+
+    TEString playerTemplate = "class PlayerController : TComponent\n\n"
+                              "    on_ready() {\n"
+                              "        TE_CORE_INFO(\"Player ready.\");\n"
+                              "    }\n\n"
+                              "    on_update(float dt) {\n"
+                              "    }\n";
+    TScriptDiagnostic playerDiag;
+    TScriptProgram playerProgram;
+    TE_CHECK(TScriptParser::ValidateSource(playerTemplate, &playerDiag, &playerProgram));
+    TE_CHECK_EQ(playerProgram.classes.Num(), (size_t)1);
+}
+
+TE_TEST_CASE(TScriptIDE, ClassBodyAccessRegionKeywords)
+{
+    TEString scriptWithSections = "class SectionedComp : TComponent\n"
+                                  "    public:\n"
+                                  "    float speed = 5.0\n"
+                                  "    private:\n"
+                                  "    int internalState = 0\n"
+                                  "    protected:\n"
+                                  "    on_ready() {\n"
+                                  "    }\n";
+    TScriptDiagnostic diag;
+    TE_CHECK(TScriptParser::ValidateSource(scriptWithSections, &diag));
+
+    auto hasCompletion = [](const TEString &prefix, const TEString &expected) -> bool
+    {
+        auto items = TScriptAutoComplete::GetCodeCompletions(prefix, "    " + prefix, "");
+        for (const auto &item : items)
+        {
+            if (item.Label == expected)
+                return true;
+        }
+        return false;
+    };
+
+    TE_CHECK(hasCompletion("pub", "public:"));
+    TE_CHECK(hasCompletion("pri", "private:"));
+    TE_CHECK(hasCompletion("pro", "protected:"));
+}

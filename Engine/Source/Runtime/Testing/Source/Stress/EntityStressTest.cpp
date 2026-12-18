@@ -26,7 +26,7 @@ TE_STRESS_TEST_CASE(Stress, EntityScaleMillionBenchmark)
                      }
                  });
 
-    TE_CHECK_EQ(scene->GetEntityManager().GetAliveEntities().size(), entityCount);
+    TE_CHECK_EQ(scene->GetEntityManager().GetAliveEntities().Num(), entityCount);
 
     TE_BENCHMARK("Transform Mutation (200k)", entityCount,
                  [&]()
@@ -51,7 +51,7 @@ TE_STRESS_TEST_CASE(Stress, EntityScaleMillionBenchmark)
                      }
                  });
 
-    TE_CHECK_EQ(scene->GetEntityManager().GetAliveEntities().size(), 0);
+    TE_CHECK_EQ(scene->GetEntityManager().GetAliveEntities().Num(), 0);
 }
 
 TE_STRESS_TEST_CASE(Stress, GameplayUtilsContinuousSpawnDestroyChurn)
@@ -73,5 +73,5 @@ TE_STRESS_TEST_CASE(Stress, GameplayUtilsContinuousSpawnDestroyChurn)
                      }
                  });
 
-    TE_CHECK_EQ(scene->GetEntityManager().GetAliveEntities().size(), 0);
+    TE_CHECK_EQ(scene->GetEntityManager().GetAliveEntities().Num(), 0);
 }

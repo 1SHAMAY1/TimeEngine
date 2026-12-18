@@ -2,12 +2,11 @@
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 #include "AssetManager.hpp"
+#include "AssetRegistry.hpp"
 #include "AssetFileWatcher.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "TextureSerializer.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include <thread>
-#include <chrono>
 
 TE_TEST_CASE(AssetImport, ExtensionValidation)
 {
@@ -45,7 +44,7 @@ TE_TEST_CASE(AssetImport, ExtensionValidation)
 
 TE_TEST_CASE(AssetImport, SourceCopyAndRename)
 {
-    TEString tempDir = "TempTest_AssetImport";
+    TEString tempDir = "Artifacts/Intermediate/TempTest_AssetImport";
     if (TEFileSystem::Exists(tempDir))
         TEFileSystem::RemoveAll(tempDir);
     TEFileSystem::CreateDirectories(tempDir);
@@ -98,7 +97,7 @@ TE_TEST_CASE(AssetImport, SourceCopyAndRename)
 
 TE_TEST_CASE(AssetImport, ReimportWorkflow)
 {
-    TEString tempDir = "TempTest_Reimport";
+    TEString tempDir = "Artifacts/Intermediate/TempTest_Reimport";
     if (TEFileSystem::Exists(tempDir))
         TEFileSystem::RemoveAll(tempDir);
     TEFileSystem::CreateDirectories(tempDir);
@@ -155,7 +154,7 @@ TE_TEST_CASE(AssetImport, FileWatcherTimestampDetection)
     AssetFileWatcher::Watch(tempFile, [&](const TEString &path) { changeDetected = true; });
 
     // Advance time and update file
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    TEThreadUtils::SleepForMilliseconds(100);
     TEFileSystem::WriteAllText(tempFile, "Modified Content");
 
     uint64_t t2 = TEFileSystem::GetLastWriteTime(tempFile);
@@ -170,3 +169,37 @@ TE_TEST_CASE(AssetImport, FileWatcherTimestampDetection)
 
     TEFileSystem::Remove(tempFile);
 }
+
+TE_TEST_CASE(AssetImport, BatchImportAndAssetExtensions)
+{
+    // Test AssetRegistry::GetAssetsByExtensions
+    AssetRegistry::Clear();
+    AssetHandle h1 = AssetRegistry::RegisterPath("Assets/Textures/player.png");
+    AssetHandle h2 = AssetRegistry::RegisterPath("Assets/Audio/jump.wav");
+    AssetHandle h3 = AssetRegistry::RegisterPath("Assets/Textures/background.jpg");
+    AssetHandle h4 = AssetRegistry::RegisterPath("Assets/Fonts/arial.ttf");
+
+    auto textures = AssetRegistry::GetAssetsByExtensions({".png", ".jpg", ".jpeg", ".bmp", ".tetexture"});
+    TE_CHECK_EQ(textures.Num(), 2u);
+
+    bool foundPlayer = false;
+    bool foundBg = false;
+    for (const auto &pair : textures)
+    {
+        if (pair.Key == h1 && pair.Value.Contains("player.png"))
+            foundPlayer = true;
+        if (pair.Key == h3 && pair.Value.Contains("background.jpg"))
+            foundBg = true;
+    }
+    TE_CHECK(foundPlayer);
+    TE_CHECK(foundBg);
+
+    // Test OpenBatchImportDialog does not crash with empty or valid files
+    TEArray<TEString> sourceFiles;
+    sourceFiles.Add("Assets/Textures/player.png");
+    sourceFiles.Add("Assets/Audio/jump.wav");
+    AssetEditorRegistry::OpenBatchImportDialog("Assets/Imported", sourceFiles);
+
+    AssetRegistry::Clear();
+}
+

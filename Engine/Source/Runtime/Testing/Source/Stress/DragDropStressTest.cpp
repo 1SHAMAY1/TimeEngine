@@ -26,8 +26,8 @@ TE_STRESS_TEST_CASE(DragDropStress, PayloadEncodingBenchmark)
                      for (int i = 0; i < 10000; ++i)
                      {
                          auto encoded = DragDropManager::EncodeStringArray(samplePaths);
-                         auto decoded = DragDropManager::DecodeStringArray(encoded.GetData(), encoded.Size());
-                         TE_CHECK_EQ(decoded.Size(), 50);
+                         auto decoded = DragDropManager::DecodeStringArray(encoded.Data(), encoded.Num());
+                         TE_CHECK_EQ(decoded.Num(), 50);
                      }
                  });
 }

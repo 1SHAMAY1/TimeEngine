@@ -11,6 +11,18 @@
 #include "AssetManager.hpp"
 #include "FontAsset.hpp"
 #include "Reflection/TEReflection.hpp"
+#include "AnimatedSpriteComponent.hpp"
+#include "EntityManager.hpp"
+#include "Scene.hpp"
+#include "SpriteComponent.hpp"
+#include "Sprite.hpp"
+#include "SpriteSerializer.hpp"
+#include "SpriteSheet.hpp"
+#include "SpriteSheetSerializer.hpp"
+#include "Texture.hpp"
+#include "TextureSerializer.hpp"
+#include "Utils/TEFileSystem.hpp"
+#include "PhysicsWorld.hpp"
 
 TE_TEST_CASE(CoreTypes, TEStringOperations)
 {
@@ -95,18 +107,6 @@ TE_TEST_CASE(CoreTypes, MathUtilsTransformations)
     TE_CHECK_EQ(transformed.y, 20.0f);
     TE_CHECK_EQ(transformed.z, 30.0f);
 }
-
-#include "AnimatedSpriteComponent.hpp"
-#include "EntityManager.hpp"
-#include "Scene.hpp"
-#include "SpriteComponent.hpp"
-#include "Sprite.hpp"
-#include "SpriteSerializer.hpp"
-#include "SpriteSheet.hpp"
-#include "SpriteSheetSerializer.hpp"
-#include "Texture.hpp"
-#include "TextureSerializer.hpp"
-#include "Utils/TEFileSystem.hpp"
 
 TE_TEST_CASE(TwoDAssetPipeline, SpritePropertiesAndSerialization)
 {
@@ -271,8 +271,6 @@ TE_TEST_CASE(TwoDAssetPipeline, SpriteComponentProperties)
 // ==========================================
 // Spatial Sweep Tests
 // ==========================================
-#include "PhysicsWorld.hpp"
-
 TE_TEST_CASE(SpatialSweep, SweepLineHitAndMiss)
 {
     PhysicsWorld world;
