@@ -3,9 +3,13 @@
 #include "GameplayUtils.hpp"
 #include "MathUtils.hpp"
 #include "TimeGUI.hpp"
-#include <functional>
+#include "UIAnchor.hpp"
+#include "EngineTypes/TEString.hpp"
+#include "EngineTypes/TEArray.hpp"
 
-class TE_API UIWidget : public std::enable_shared_from_this<UIWidget>
+struct TScriptValue;
+
+class TE_API UIWidget : public TEEnableSharedFromThis<UIWidget>
 {
 public:
     UIWidget(const TEString &id = "");
@@ -18,12 +22,22 @@ public:
     const TEArray<TERef<UIWidget>> &GetChildren() const { return m_Children; }
     TERef<UIWidget> GetParent() const { return m_Parent.lock(); }
 
-    // Transform & Layout
+    // Transform, Anchoring & Layout (UMG Standard)
     void SetPosition(const TEVector2 &pos) { m_Position = pos; }
     const TEVector2 &GetPosition() const { return m_Position; }
 
     void SetSize(const TEVector2 &size) { m_Size = size; }
     const TEVector2 &GetSize() const { return m_Size; }
+
+    void SetCanvasSlot(const UICanvasSlot &slot) { m_CanvasSlot = slot; }
+    const UICanvasSlot &GetCanvasSlot() const { return m_CanvasSlot; }
+    UICanvasSlot &GetCanvasSlot() { return m_CanvasSlot; }
+
+    // Resolves layout given parent dimensions
+    TEVector4 GetResolvedLayout(const TEVector2 &parentSize) const
+    {
+        return m_CanvasSlot.ResolveRect(parentSize);
+    }
 
     void SetVisible(bool visible) { m_IsVisible = visible; }
     bool IsVisible() const { return m_IsVisible; }
@@ -33,6 +47,35 @@ public:
 
     const TEString &GetID() const { return m_ID; }
     void SetID(const TEString &id) { m_ID = id; }
+
+    // Common UI Activation Lifecycle & Modal Management
+    virtual void Activate();
+    virtual void Deactivate();
+    bool IsActive() const { return m_IsActive; }
+    bool IsActivated() const { return m_IsActive; }
+
+    void SetModal(bool isModal) { m_IsModal = isModal; }
+    bool IsModal() const { return m_IsModal; }
+
+    void SetAutoHandleBackButton(bool autoHandle) { m_AutoHandleBackButton = autoHandle; }
+    bool DoesAutoHandleBackButton() const { return m_AutoHandleBackButton; }
+
+    // Screen / Layer Stack Operations (Common UI Activatable Stack)
+    void PushScreen(TERef<UIWidget> screen);
+    TERef<UIWidget> PopScreen();
+    TERef<UIWidget> GetActiveScreen() const;
+    size_t GetScreenStackDepth() const { return m_ScreenStack.Num(); }
+    void ClearScreenStack();
+
+    // TScript Code Binding & Event Dispatcher
+    void BindScript(const TEString &tscriptPath) { m_TScriptPath = tscriptPath; }
+    const TEString &GetBoundScript() const { return m_TScriptPath; }
+    void SetTScriptBinding(const TEString &tscriptPath) { m_TScriptPath = tscriptPath; }
+    const TEString &GetTScriptBinding() const { return m_TScriptPath; }
+    void DispatchEvent(const TEString &eventName, const TEArray<TScriptValue> &args = {});
+
+    // Recursive Named Search
+    TERef<UIWidget> FindWidget(const TEString &id);
 
     // Core Drawing & Updates
     virtual void Draw();
@@ -48,22 +91,36 @@ public:
     static void UpdateViewportWidgets(float dt);
     static void ClearViewportWidgets();
 
-    // Event Callbacks
-    std::function<void(UIWidget *)> OnHovered;
-    std::function<void(UIWidget *)> OnUnhovered;
-    std::function<void(UIWidget *)> OnClicked;
+    // Event Delegates & Dispatchers
+    DECLARE_MULTICAST_DELEGATE_ONE_PARAM(FOnWidgetEvent, UIWidget *);
+    FOnWidgetEvent OnHovered;
+    FOnWidgetEvent OnUnhovered;
+    FOnWidgetEvent OnClicked;
+    FOnWidgetEvent OnActivated;
+    FOnWidgetEvent OnDeactivated;
 
 protected:
-    virtual void DrawSelf() = 0;
+    virtual void DrawSelf() {}
+    virtual void NativeConstruct() {}
+    virtual void NativeTick(float dt) {}
+    virtual void NativeDestruct() {}
 
     TEString m_ID;
     TEVector2 m_Position = {0.0f, 0.0f};
     TEVector2 m_Size = {0.0f, 0.0f};
+    UICanvasSlot m_CanvasSlot;
+
     bool m_IsVisible = true;
     bool m_IsEnabled = true;
     bool m_IsInViewport = false;
+    bool m_IsActive = false;
+    bool m_IsModal = false;
+    bool m_AutoHandleBackButton = true;
     int m_ZOrder = 0;
+
+    TEString m_TScriptPath;
 
     TEWeakRef<UIWidget> m_Parent;
     TEArray<TERef<UIWidget>> m_Children;
+    TEArray<TERef<UIWidget>> m_ScreenStack;
 };

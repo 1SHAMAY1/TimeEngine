@@ -113,6 +113,7 @@ public:
                const TEVector4 &tintCol = {1, 1, 1, 1}) override;
     bool ImageButton(const TEString &strId, void *userTextureId, const TEVector2 &size, const TEVector2 &uv0 = {0, 0},
                      const TEVector2 &uv1 = {1, 1}) override;
+    void InvalidateTexture(void *userTextureId) override;
 
     // Layout, Groups, Spacing
     void Separator() override;

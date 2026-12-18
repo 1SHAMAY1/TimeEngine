@@ -11,16 +11,6 @@
 #define TIMEGUI_COL32_BLACK TIMEGUI_COL32(0, 0, 0, 255)
 #endif
 
-#ifndef IM_COL32
-#define IM_COL32(R, G, B, A) TIMEGUI_COL32(R, G, B, A)
-#endif
-#ifndef IM_COL32_WHITE
-#define IM_COL32_WHITE TIMEGUI_COL32_WHITE
-#endif
-#ifndef IM_COL32_BLACK
-#define IM_COL32_BLACK TIMEGUI_COL32_BLACK
-#endif
-
 // Convenience alias for 32-bit packed RGBA color
 typedef unsigned int TimeGUIColor32;
 
@@ -118,33 +108,33 @@ enum TimeGUIKey_
     TimeGUIKey_Space = 524,
     TimeGUIKey_Enter = 525,
     TimeGUIKey_Escape = 526,
-    TimeGUIKey_A = 542,
-    TimeGUIKey_B = 543,
-    TimeGUIKey_C = 544,
-    TimeGUIKey_D = 545,
-    TimeGUIKey_E = 546,
-    TimeGUIKey_F = 547,
-    TimeGUIKey_G = 548,
-    TimeGUIKey_H = 549,
-    TimeGUIKey_I = 550,
-    TimeGUIKey_J = 551,
-    TimeGUIKey_K = 552,
-    TimeGUIKey_L = 553,
-    TimeGUIKey_M = 554,
-    TimeGUIKey_N = 555,
-    TimeGUIKey_O = 556,
-    TimeGUIKey_P = 557,
-    TimeGUIKey_Q = 558,
-    TimeGUIKey_R = 559,
-    TimeGUIKey_S = 560,
-    TimeGUIKey_T = 561,
-    TimeGUIKey_U = 562,
-    TimeGUIKey_V = 563,
-    TimeGUIKey_W = 564,
-    TimeGUIKey_X = 565,
-    TimeGUIKey_Y = 566,
-    TimeGUIKey_Z = 567,
-    TimeGUIKey_F2 = 583,
+    TimeGUIKey_A = 546,
+    TimeGUIKey_B = 547,
+    TimeGUIKey_C = 548,
+    TimeGUIKey_D = 549,
+    TimeGUIKey_E = 550,
+    TimeGUIKey_F = 551,
+    TimeGUIKey_G = 552,
+    TimeGUIKey_H = 553,
+    TimeGUIKey_I = 554,
+    TimeGUIKey_J = 555,
+    TimeGUIKey_K = 556,
+    TimeGUIKey_L = 557,
+    TimeGUIKey_M = 558,
+    TimeGUIKey_N = 559,
+    TimeGUIKey_O = 560,
+    TimeGUIKey_P = 561,
+    TimeGUIKey_Q = 562,
+    TimeGUIKey_R = 563,
+    TimeGUIKey_S = 564,
+    TimeGUIKey_T = 565,
+    TimeGUIKey_U = 566,
+    TimeGUIKey_V = 567,
+    TimeGUIKey_W = 568,
+    TimeGUIKey_X = 569,
+    TimeGUIKey_Y = 570,
+    TimeGUIKey_Z = 571,
+    TimeGUIKey_F2 = 573,
 };
 typedef int TimeGUIKey;
 
@@ -625,7 +615,7 @@ TE_API void RenderDrawData(void *drawData);
 TE_API TimeGUIIO &GetIO();
 TE_API TimeGUIStyle &GetStyle();
 TE_API TimeGUIDrawList GetWindowDrawList();
-TE_API void *GetDrawListSharedData(); // For IM_NEW(ImDrawList) uses in grid drawing
+TE_API void *GetDrawListSharedData(); // Shared draw data for grid and custom canvas rendering
 
 // Basic window and widget controls
 TE_API bool Begin(const TEString &name, bool *open = nullptr, TimeGUIWindowFlags flags = 0);
@@ -655,7 +645,7 @@ TE_API bool InvisibleButton(const TEString &strId, const TEVector2 &size, int fl
 TE_API void Text(const TEString &text);
 template <typename... Args> inline void Text(const TEString &fmt, Args &&...args)
 {
-    Text(TEString::Format(fmt, std::forward<Args>(args)...));
+    Text(TEString::Format(fmt, TEForward<Args>(args)...));
 }
 
 TE_API void TextUnformatted(const TEString &text);
@@ -664,25 +654,25 @@ TE_API void AlignTextToFramePadding();
 TE_API void TextDisabled(const TEString &text);
 template <typename... Args> inline void TextDisabled(const TEString &fmt, Args &&...args)
 {
-    TextDisabled(TEString::Format(fmt, std::forward<Args>(args)...));
+    TextDisabled(TEString::Format(fmt, TEForward<Args>(args)...));
 }
 
 TE_API void TextColored(const TEColor &color, const TEString &text);
 template <typename... Args> inline void TextColored(const TEColor &color, const TEString &fmt, Args &&...args)
 {
-    TextColored(color, TEString::Format(fmt, std::forward<Args>(args)...));
+    TextColored(color, TEString::Format(fmt, TEForward<Args>(args)...));
 }
 
 TE_API void TextColored(const TEVector4 &color, const TEString &text);
 template <typename... Args> inline void TextColored(const TEVector4 &color, const TEString &fmt, Args &&...args)
 {
-    TextColored(color, TEString::Format(fmt, std::forward<Args>(args)...));
+    TextColored(color, TEString::Format(fmt, TEForward<Args>(args)...));
 }
 
 TE_API void TextWrapped(const TEString &text);
 template <typename... Args> inline void TextWrapped(const TEString &fmt, Args &&...args)
 {
-    TextWrapped(TEString::Format(fmt, std::forward<Args>(args)...));
+    TextWrapped(TEString::Format(fmt, TEForward<Args>(args)...));
 }
 
 TE_API bool Checkbox(const TEString &label, bool *checked);
@@ -775,8 +765,30 @@ TE_API void SetNextItemAllowOverlap();
 
 TE_API void Image(TimeGUITextureID userTextureId, const TEVector2 &size, const TEVector2 &uv0 = {0, 0},
                   const TEVector2 &uv1 = {1, 1}, const TEVector4 &tintCol = {1, 1, 1, 1});
+TE_API void DrawImageNineSlice(TimeGUITextureID userTextureId, const TEVector2 &pos, const TEVector2 &size,
+                               const TEVector4 &margins, const TEVector2 &texSize = {100, 100},
+                               const TEVector4 &tintCol = {1, 1, 1, 1}, const TEVector2 &uv0 = {0, 0},
+                               const TEVector2 &uv1 = {1, 1});
+
+struct TE_API NineSliceSkin
+{
+    TimeGUITextureID TextureID = nullptr;
+    TEVector2 UVMin = {0.0f, 0.0f};
+    TEVector2 UVMax = {1.0f, 1.0f};
+    TEVector2 TexSize = {64.0f, 64.0f};
+    TEVector4 Margins = {8.0f, 8.0f, 8.0f, 8.0f};
+};
+
+TE_API void RegisterNineSliceSkin(const TEString &name, const NineSliceSkin &skin);
+TE_API bool HasNineSliceSkin(const TEString &name);
+TE_API bool DrawNineSliceSkin(const TEString &name, const TEVector2 &pos, const TEVector2 &size,
+                              const TEVector4 &tintCol = {1.0f, 1.0f, 1.0f, 1.0f});
+TE_API void ClearNineSliceSkins();
+TE_API void PushButtonTint(const TEVector4 &tint);
+TE_API void PopButtonTint();
 TE_API bool ImageButton(const TEString &strId, TimeGUITextureID userTextureId, const TEVector2 &size,
                         const TEVector2 &uv0 = {0, 0}, const TEVector2 &uv1 = {1, 1});
+TE_API void InvalidateTexture(TimeGUITextureID userTextureId);
 
 TE_API float GetWindowWidth();
 TE_API float GetWindowHeight();

@@ -2,8 +2,6 @@
 #include "ImGuiMetalBackend.hpp"
 #include "Log.h"
 
-#ifdef TE_SUPPORT_METAL
-
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <Cocoa/Cocoa.h>
@@ -20,9 +18,7 @@ static CAMetalLayer *s_MetalLayer = nil;
 static GLFWwindow *s_Window = nullptr;
 static id<MTLTexture> s_DummyTexture = nil;
 
-extern "C" {
-
-bool ImGui_InitMetalBackend(void *nativeWindow)
+bool ImGuiMetalBackend::Init(void *nativeWindow)
 {
     @autoreleasepool {
         s_MetalDevice = MTLCreateSystemDefaultDevice();
@@ -69,39 +65,47 @@ bool ImGui_InitMetalBackend(void *nativeWindow)
         ImGuiIO &io = ImGui::GetIO();
         io.Fonts->Build();
 
+        m_Initialized = true;
         TE_CORE_INFO("[ImGuiMetalBackend] Metal backend initialized successfully.");
         return true;
     }
 }
 
-void ImGui_ShutdownMetalBackend()
+void ImGuiMetalBackend::Shutdown()
 {
-    @autoreleasepool {
-        ImGui_ImplMetal_Shutdown();
-        s_DummyTexture = nil;
-        s_CommandQueue = nil;
-        s_MetalDevice = nil;
-        s_MetalLayer = nil;
-        s_Window = nullptr;
+    if (m_Initialized)
+    {
+        @autoreleasepool {
+            ImGui_ImplMetal_Shutdown();
+            s_DummyTexture = nil;
+            s_CommandQueue = nil;
+            s_MetalDevice = nil;
+            s_MetalLayer = nil;
+            s_Window = nullptr;
+            m_Initialized = false;
+        }
     }
 }
 
-void ImGui_PrepareMetalFrame()
+void ImGuiMetalBackend::PrepareFrame()
 {
-    @autoreleasepool {
-        MTLRenderPassDescriptor *renderPassDesc = [MTLRenderPassDescriptor renderPassDescriptor];
-        renderPassDesc.colorAttachments[0].texture = s_DummyTexture;
-        renderPassDesc.colorAttachments[0].loadAction = MTLLoadActionClear;
-        renderPassDesc.colorAttachments[0].clearColor = MTLClearColorMake(0.1, 0.1, 0.1, 1.0);
-        renderPassDesc.colorAttachments[0].storeAction = MTLStoreActionStore;
+    if (m_Initialized)
+    {
+        @autoreleasepool {
+            MTLRenderPassDescriptor *renderPassDesc = [MTLRenderPassDescriptor renderPassDescriptor];
+            renderPassDesc.colorAttachments[0].texture = s_DummyTexture;
+            renderPassDesc.colorAttachments[0].loadAction = MTLLoadActionClear;
+            renderPassDesc.colorAttachments[0].clearColor = MTLClearColorMake(0.1, 0.1, 0.1, 1.0);
+            renderPassDesc.colorAttachments[0].storeAction = MTLStoreActionStore;
 
-        ImGui_ImplMetal_NewFrame(renderPassDesc);
+            ImGui_ImplMetal_NewFrame(renderPassDesc);
+        }
     }
 }
 
-void ImGui_RenderMetalDrawData(void *drawData)
+void ImGuiMetalBackend::RenderDrawData(void *drawData)
 {
-    if (!drawData || !s_CommandQueue || !s_MetalLayer)
+    if (!drawData || !s_CommandQueue || !s_MetalLayer || !m_Initialized)
         return;
 
     @autoreleasepool {
@@ -143,7 +147,3 @@ void ImGui_RenderMetalDrawData(void *drawData)
         [commandBuffer commit];
     }
 }
-
-}
-
-#endif

@@ -1,20 +1,18 @@
 #pragma once
 #include "PreRequisites.h"
+#include "IImGuiRenderBackend.hpp"
 
-#ifdef TE_SUPPORT_METAL
-
-#ifdef __cplusplus
-extern "C"
+class ImGuiMetalBackend final : public IImGuiRenderBackend
 {
-#endif
+public:
+    ImGuiMetalBackend() = default;
+    ~ImGuiMetalBackend() override { Shutdown(); }
 
-    bool ImGui_InitMetalBackend(void *nativeWindow);
-    void ImGui_ShutdownMetalBackend();
-    void ImGui_PrepareMetalFrame();
-    void ImGui_RenderMetalDrawData(void *drawData);
+    bool Init(void *nativeWindow) override;
+    void Shutdown() override;
+    void PrepareFrame() override;
+    void RenderDrawData(void *drawData) override;
 
-#ifdef __cplusplus
-}
-#endif
-
-#endif
+private:
+    bool m_Initialized = false;
+};

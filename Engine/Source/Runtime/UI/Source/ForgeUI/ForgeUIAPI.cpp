@@ -887,6 +887,8 @@ bool ForgeUIAPI::ImageButton(const TEString &strId, void *userTextureId, const T
     return false;
 }
 
+void ForgeUIAPI::InvalidateTexture(void *userTextureId) {}
+
 // -------------------------------------------------------------------------
 // Layout, Groups, Spacing
 // -------------------------------------------------------------------------
@@ -1436,7 +1438,7 @@ void ForgeUIAPI::DrawListAddLine(void *drawList, const TEVector2 &p1, const TEVe
 
     float th = (thickness > 0.0f) ? thickness : 1.0f;
     TEVector2 dir = p2 - p1;
-    float len = std::sqrt(dir.x * dir.x + dir.y * dir.y);
+    float len = Sqrt(dir.x * dir.x + dir.y * dir.y);
     if (len < 0.0001f)
         return;
 

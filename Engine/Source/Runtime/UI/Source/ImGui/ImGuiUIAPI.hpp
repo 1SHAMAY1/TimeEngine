@@ -1,6 +1,7 @@
 #pragma once
 #include "PreRequisites.h"
 #include "UIAPI.hpp"
+#include "IImGuiRenderBackend.hpp"
 
 /// Dear ImGui concrete UI backend implementation.
 /// Sole location where ImGui vendor headers and symbols are used.
@@ -112,6 +113,7 @@ public:
                const TEVector4 &tintCol = {1, 1, 1, 1}) override;
     bool ImageButton(const TEString &strId, void *userTextureId, const TEVector2 &size, const TEVector2 &uv0 = {0, 0},
                      const TEVector2 &uv1 = {1, 1}) override;
+    void InvalidateTexture(void *userTextureId) override;
 
     // Layout, Groups, Spacing
     void Separator() override;
@@ -314,7 +316,7 @@ public:
 private:
     void *m_Context = nullptr; // ImGuiContext*
     bool m_Initialized = false;
-    bool m_RenderInitialized = false;
+    TEScope<IImGuiRenderBackend> m_RenderBackend;
     UIIO m_IO;
     UIStyle m_Style;
     TimeGUIPayload m_CurrentPayload;

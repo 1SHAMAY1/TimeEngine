@@ -2,7 +2,9 @@
 #include "TimeGUI.hpp"
 #include "UIEngine.hpp"
 #include "Log.h"
-#include <cmath>
+#include "MathUtils.hpp"
+#include "Reflection/TEReflection.hpp"
+#include "TScriptValue.hpp"
 
 namespace TimeGUI
 {
@@ -190,11 +192,99 @@ bool MenuItem(const TEString &label, const TEString &shortcut, bool *p_selected,
 
 bool Button(const TEString &label, float width, float height) { return Button(label, TEVector2(width, height)); }
 
+TEString CleanLabel(const TEString &label);
+static TEMap<TEString, NineSliceSkin> s_NineSliceSkins;
+
+void RegisterNineSliceSkin(const TEString &name, const NineSliceSkin &skin) { s_NineSliceSkins[name] = skin; }
+
+bool HasNineSliceSkin(const TEString &name) { return s_NineSliceSkins.Find(name) != nullptr; }
+
+bool DrawNineSliceSkin(const TEString &name, const TEVector2 &pos, const TEVector2 &size, const TEVector4 &tintCol)
+{
+    const NineSliceSkin *skin = s_NineSliceSkins.Find(name);
+    if (!skin || !skin->TextureID)
+        return false;
+    DrawImageNineSlice(skin->TextureID, pos, size, skin->Margins, skin->TexSize, tintCol, skin->UVMin, skin->UVMax);
+    return true;
+}
+
+void ClearNineSliceSkins() { s_NineSliceSkins.Clear(); }
+
+static TEArray<TEVector4> s_ButtonTintStack;
+
+void PushButtonTint(const TEVector4 &tint) { s_ButtonTintStack.Add(tint); }
+
+void PopButtonTint()
+{
+    if (!s_ButtonTintStack.IsEmpty())
+        s_ButtonTintStack.PopBack();
+}
+
 bool Button(const TEString &label, const TEVector2 &size)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->Button(label, size);
-    return false;
+    auto *api = UIEngine::Get().GetUIAPI();
+    if (!api)
+        return false;
+
+    if (HasNineSliceSkin("ButtonNormal"))
+    {
+        TEString visible = CleanLabel(label);
+        TEVector2 btnSize = size;
+        const auto &style = GetStyle();
+        if (btnSize.x <= 0.0f || btnSize.y <= 0.0f)
+        {
+            TEVector2 textSize = CalcTextSize(visible.empty() ? " " : visible.c_str());
+            if (btnSize.x <= 0.0f)
+                btnSize.x = textSize.x + style.FramePadding.x * 2.0f;
+            if (btnSize.y <= 0.0f)
+                btnSize.y = textSize.y + style.FramePadding.y * 2.0f;
+        }
+
+        bool clicked = api->InvisibleButton(label, btnSize, 0);
+        TEVector2 bMin = GetItemRectMin();
+        TEVector2 bMax = GetItemRectMax();
+        TEVector2 bSize(bMax.x - bMin.x, bMax.y - bMin.y);
+
+        const char *skinName = IsItemActive() ? "ButtonPressed" : (IsItemHovered() ? "ButtonHover" : "ButtonNormal");
+        if (!HasNineSliceSkin(skinName))
+            skinName = "ButtonNormal";
+
+        if (!s_ButtonTintStack.IsEmpty())
+        {
+            const TEVector4 &t = s_ButtonTintStack.Back();
+            float mul = IsItemActive() ? 0.92f : (IsItemHovered() ? 1.12f : 1.0f);
+            TEVector4 tint(t.x * mul, t.y * mul, t.z * mul, t.w);
+            DrawNineSliceSkin(skinName, bMin, bSize, tint);
+        }
+        else
+        {
+            // Read live pushed TimeGUICol_Button color (supports transparent nav buttons and semantic green/amber/red tints)
+            unsigned int liveCol = GetColorU32(TimeGUICol_Button);
+            float a = StaticCast<float>((liveCol >> 24) & 0xFF) / 255.0f;
+            if (a > 0.05f)
+            {
+                float r = StaticCast<float>(liveCol & 0xFF) / 255.0f;
+                float g = StaticCast<float>((liveCol >> 8) & 0xFF) / 255.0f;
+                float b = StaticCast<float>((liveCol >> 16) & 0xFF) / 255.0f;
+                // Neutral slate buttons get untinted 9-slice art; semantic colored buttons (green/red/amber) tint the 9-slice
+                bool isSemanticTint = (g > r + 0.12f) || (r > g + 0.12f) || (r > 0.45f && g > 0.35f && b < 0.25f);
+                TEVector4 tint = isSemanticTint ? TEVector4(r * 1.35f + 0.2f, g * 1.35f + 0.2f, b * 1.35f + 0.2f, 1.0f)
+                                                : TEVector4(1.0f, 1.0f, 1.0f, 1.0f);
+                DrawNineSliceSkin(skinName, bMin, bSize, tint);
+            }
+        }
+
+        if (!visible.empty())
+        {
+            TEVector2 textSize = CalcTextSize(visible.c_str());
+            TEVector2 textPos(bMin.x + (bSize.x - textSize.x) * 0.5f, bMin.y + (bSize.y - textSize.y) * 0.5f);
+            unsigned int textCol = ColorConvertFloat4ToU32(style.Colors[TimeGUICol_Text]);
+            GetWindowDrawList().AddText(textPos, textCol, visible.c_str());
+        }
+        return clicked;
+    }
+
+    return api->Button(label, size);
 }
 
 bool InvisibleButton(const TEString &strId, const TEVector2 &size, int flags)
@@ -247,23 +337,67 @@ void TextWrapped(const TEString &text)
 
 bool Checkbox(const TEString &label, bool *checked)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->Checkbox(label, checked);
-    return false;
+    auto *api = UIEngine::Get().GetUIAPI();
+    if (!api)
+        return false;
+
+    if (checked && HasNineSliceSkin("CheckboxOn") && HasNineSliceSkin("CheckboxOff"))
+    {
+        const auto &style = GetStyle();
+        TEString visible = CleanLabel(label);
+        float boxSz = GetFrameHeight();
+        TEVector2 textSize = visible.empty() ? TEVector2(0.0f, 0.0f) : CalcTextSize(visible.c_str());
+        float totalW = boxSz + (visible.empty() ? 0.0f : style.ItemSpacing.x + textSize.x);
+
+        bool clicked = api->InvisibleButton(label, TEVector2(totalW, boxSz), 0);
+        if (clicked)
+            *checked = !(*checked);
+
+        TEVector2 rMin = GetItemRectMin();
+        DrawNineSliceSkin(*checked ? "CheckboxOn" : "CheckboxOff", rMin, TEVector2(boxSz, boxSz),
+                          IsItemHovered() ? TEVector4(1.0f, 1.0f, 1.0f, 1.0f) : TEVector4(0.92f, 0.92f, 0.92f, 1.0f));
+
+        if (!visible.empty())
+        {
+            TEVector2 textPos(rMin.x + boxSz + style.ItemSpacing.x, rMin.y + (boxSz - textSize.y) * 0.5f);
+            GetWindowDrawList().AddText(textPos, ColorConvertFloat4ToU32(style.Colors[TimeGUICol_Text]), visible.c_str());
+        }
+        return clicked;
+    }
+
+    return api->Checkbox(label, checked);
 }
 
 bool RadioButton(const TEString &label, bool active)
 {
     if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->RadioButton(label, active);
+    {
+        bool pressed = api->RadioButton(label, active);
+        TEVector2 rMin = GetItemRectMin();
+        float sz = GetFrameHeight();
+        if (sz > 4.0f)
+        {
+            TEVector2 center(rMin.x + sz * 0.5f, rMin.y + sz * 0.5f);
+            float radius = (sz * 0.5f) - 2.0f;
+            TimeGUIDrawList dl = GetWindowDrawList();
+            dl.AddCircleFilled(center, radius, 0xFF1E1917, 20);
+            unsigned int borderCol = active ? 0xFFFEBE38 : (IsItemHovered() ? 0xFF907A68 : 0xFF4A423A);
+            dl.AddCircle(center, radius, borderCol, 20, 1.5f);
+            if (active)
+                dl.AddCircleFilled(center, radius * 0.46f, 0xFFFEBE38, 16);
+        }
+        return pressed;
+    }
     return false;
 }
 
 bool RadioButton(const TEString &label, int *v, int v_button)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->RadioButton(label, v, v_button);
-    return false;
+    bool active = (v != nullptr) && (*v == v_button);
+    bool pressed = RadioButton(label, active);
+    if (pressed && v != nullptr)
+        *v = v_button;
+    return pressed;
 }
 
 // =========================================================================
@@ -313,17 +447,158 @@ bool InputInt(const TEString &label, int *v, int step, int step_fast, int flags)
     return false;
 }
 
+static void DrawNineSliceSliderChrome(const TEVector2 &pos, const TEVector2 &size, float t, bool hovered, bool active)
+{
+    if (!HasNineSliceSkin("SliderTrack") || size.x <= 0.0f || size.y <= 0.0f)
+        return;
+
+    float clampedT = Clamp(t, 0.0f, 1.0f);
+    float trackH = Max(16.0f, size.y * 0.85f);
+    TEVector2 trackPos(pos.x, pos.y + (size.y - trackH) * 0.5f);
+    TEVector2 trackSize(size.x, trackH);
+    DrawNineSliceSkin("SliderTrack", trackPos, trackSize);
+
+    float fillW = trackSize.x * clampedT;
+    if (fillW > 2.0f && HasNineSliceSkin("SliderFill"))
+    {
+        TimeGUIDrawList dl = GetWindowDrawList();
+        dl.PushClipRect(trackPos, TEVector2(trackPos.x + fillW, trackPos.y + trackSize.y), true);
+        DrawNineSliceSkin("SliderFill", trackPos, trackSize);
+        dl.PopClipRect();
+    }
+
+    if (HasNineSliceSkin("SliderKnob"))
+    {
+        float knobSz = Max(14.0f, size.y - 2.0f);
+        float usableW = Max(0.0f, trackSize.x - knobSz);
+        float knobX = trackPos.x + usableW * clampedT;
+        float knobY = pos.y + (size.y - knobSz) * 0.5f;
+        TEVector4 tint = active ? TEVector4(1.15f, 1.15f, 1.15f, 1.0f)
+                                : (hovered ? TEVector4(1.08f, 1.08f, 1.08f, 1.0f) : TEVector4(1.0f, 1.0f, 1.0f, 1.0f));
+        DrawNineSliceSkin("SliderKnob", TEVector2(knobX, knobY), TEVector2(knobSz, knobSz), tint);
+    }
+}
+
+static TEString ExtractVisibleLabel(const TEString &label)
+{
+    int hashIdx = label.Find("##");
+    if (hashIdx == 0)
+        return "";
+    if (hashIdx > 0)
+        return label.Substr(0, static_cast<size_t>(hashIdx));
+    return label;
+}
+
+template <typename TApiCall, typename TParseFn>
+static bool SkinnedSliderWithReadout(const TEString &label, float t, const TEString &displayVal,
+                                     TApiCall &&apiTrackCall, TParseFn &&parseAndApply)
+{
+    const bool useSkin = HasNineSliceSkin("SliderTrack");
+    if (!useSkin)
+        return apiTrackCall(label);
+
+    float totalW = CalcItemWidth();
+
+    PushID(label.c_str());
+
+    TEString visibleLabel = ExtractVisibleLabel(label);
+    if (!visibleLabel.IsEmpty())
+    {
+        TextUnformatted(visibleLabel);
+        SameLine(0.0f, 8.0f);
+    }
+
+    float readoutW = Clamp(totalW * 0.28f, 44.0f, 64.0f);
+    float trackW = Max(36.0f, totalW - readoutW - 6.0f);
+
+    const TEColor transparent(0.0f, 0.0f, 0.0f, 0.0f);
+    PushStyleColor(TimeGUICol_FrameBg, transparent);
+    PushStyleColor(TimeGUICol_FrameBgHovered, transparent);
+    PushStyleColor(TimeGUICol_FrameBgActive, transparent);
+    PushStyleColor(TimeGUICol_SliderGrab, transparent);
+    PushStyleColor(TimeGUICol_SliderGrabActive, transparent);
+    SetNextItemWidth(trackW);
+    bool changed = apiTrackCall("##trk");
+    PopStyleColor(5);
+
+    TEVector2 trkMin = GetItemRectMin();
+    TEVector2 trkMax = GetItemRectMax();
+    DrawNineSliceSliderChrome(trkMin, TEVector2(trkMax.x - trkMin.x, trkMax.y - trkMin.y), t, IsItemHovered(),
+                              IsItemActive());
+
+    SameLine(0.0f, 6.0f);
+    SetNextItemWidth(readoutW);
+    TEString editBuf = displayVal;
+    bool committed = InputText("##val", editBuf, TimeGUIInputTextFlags_EnterReturnsTrue | TimeGUIInputTextFlags_CharsDecimal);
+    if ((committed || IsItemDeactivatedAfterEdit()) && editBuf != displayVal)
+    {
+        if (parseAndApply(editBuf))
+            changed = true;
+    }
+
+    PopID();
+    return changed;
+}
+
 bool SliderFloat(const TEString &label, float *v, float v_min, float v_max, const TEString &format, int flags)
 {
     if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->SliderFloat(label, v, v_min, v_max, format, flags);
+    {
+        float denom = (v_max - v_min);
+        float t = (v && denom != 0.0f) ? (*v - v_min) / denom : 0.0f;
+        const char *fmt = format.IsEmpty() ? "%.2f" : format.c_str();
+        TEString displayVal = v ? TEString::Format(fmt, *v) : "0.00";
+        return SkinnedSliderWithReadout(
+            label, t, displayVal,
+            [&](const TEString &trkLabel)
+            {
+                TEString emptyFmt = HasNineSliceSkin("SliderTrack") ? "" : format;
+                return api->SliderFloat(trkLabel, v, v_min, v_max, emptyFmt, flags);
+            },
+            [&](const TEString &text) -> bool
+            {
+                if (!v)
+                    return false;
+                float parsed = Clamp(text.ToFloat(), v_min, v_max);
+                if (parsed != *v)
+                {
+                    *v = parsed;
+                    return true;
+                }
+                return false;
+            });
+    }
     return false;
 }
 
 bool SliderInt(const TEString &label, int *v, int v_min, int v_max, const TEString &format, int flags)
 {
     if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->SliderInt(label, v, v_min, v_max, format, flags);
+    {
+        float denom = static_cast<float>(v_max - v_min);
+        float t = (v && denom != 0.0f) ? static_cast<float>(*v - v_min) / denom : 0.0f;
+        const char *fmt = format.IsEmpty() ? "%d" : format.c_str();
+        TEString displayVal = v ? TEString::Format(fmt, *v) : "0";
+        return SkinnedSliderWithReadout(
+            label, t, displayVal,
+            [&](const TEString &trkLabel)
+            {
+                TEString emptyFmt = HasNineSliceSkin("SliderTrack") ? "" : format;
+                return api->SliderInt(trkLabel, v, v_min, v_max, emptyFmt, flags);
+            },
+            [&](const TEString &text) -> bool
+            {
+                if (!v)
+                    return false;
+                int parsed = Clamp(text.ToInt(), v_min, v_max);
+                if (parsed != *v)
+                {
+                    *v = parsed;
+                    return true;
+                }
+                return false;
+            });
+    }
     return false;
 }
 
@@ -366,18 +641,38 @@ bool SmallButton(const TEString &label)
 // Combos & Selectables
 // =========================================================================
 
+static void DrawNineSliceComboChrome(const TEVector2 &rMin, const TEVector2 &rMax, float frameW, bool opened)
+{
+    if (!HasNineSliceSkin("InputBox"))
+        return;
+
+    float boxW = (frameW > 0.0f) ? Min(rMax.x - rMin.x, frameW) : (rMax.x - rMin.x);
+    const char *skin = (opened || IsItemHovered() || IsItemActive()) ? "InputBoxFocused" : "InputBox";
+    DrawNineSliceSkin(skin, rMin, TEVector2(boxW, rMax.y - rMin.y));
+}
+
 bool Combo(const TEString &label, int *currentItem, const char *const items[], int itemsCount,
            int popupMaxHeightInItems)
 {
     if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->Combo(label, currentItem, items, itemsCount, popupMaxHeightInItems);
+    {
+        float frameW = CalcItemWidth();
+        bool changed = api->Combo(label, currentItem, items, itemsCount, popupMaxHeightInItems);
+        DrawNineSliceComboChrome(GetItemRectMin(), GetItemRectMax(), frameW, false);
+        return changed;
+    }
     return false;
 }
 
 bool BeginCombo(const TEString &label, const TEString &previewValue, int flags)
 {
     if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->BeginCombo(label, previewValue, flags);
+    {
+        float frameW = CalcItemWidth();
+        bool opened = api->BeginCombo(label, previewValue, flags);
+        DrawNineSliceComboChrome(GetItemRectMin(), GetItemRectMax(), frameW, opened);
+        return opened;
+    }
     return false;
 }
 
@@ -408,7 +703,17 @@ bool Selectable(const TEString &label, bool *selected, int flags, const TEVector
 bool InputText(const TEString &label, TEString &value, int flags)
 {
     if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->InputText(label, value, flags);
+    {
+        bool changed = api->InputText(label, value, flags);
+        if (HasNineSliceSkin("InputBox"))
+        {
+            const char *skin = (IsItemActive() || IsItemFocused()) ? "InputBoxFocused" : "InputBox";
+            TEVector2 rMin = GetItemRectMin();
+            TEVector2 rMax = GetItemRectMax();
+            DrawNineSliceSkin(skin, rMin, TEVector2(rMax.x - rMin.x, rMax.y - rMin.y));
+        }
+        return changed;
+    }
     return false;
 }
 
@@ -429,7 +734,17 @@ bool InputText(const TEString &label, char *buf, size_t bufSize, int flags)
 bool InputTextWithHint(const TEString &label, const TEString &hint, TEString &value, int flags)
 {
     if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->InputTextWithHint(label, hint, value, flags);
+    {
+        bool changed = api->InputTextWithHint(label, hint, value, flags);
+        if (HasNineSliceSkin("InputBox"))
+        {
+            const char *skin = (IsItemActive() || IsItemFocused()) ? "InputBoxFocused" : "InputBox";
+            TEVector2 rMin = GetItemRectMin();
+            TEVector2 rMax = GetItemRectMax();
+            DrawNineSliceSkin(skin, rMin, TEVector2(rMax.x - rMin.x, rMax.y - rMin.y));
+        }
+        return changed;
+    }
     return false;
 }
 
@@ -944,7 +1259,22 @@ void DockBuilderFinish(unsigned int nodeId)
 bool BeginTabItem(const TEString &label, bool *open, int flags)
 {
     if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->BeginTabItem(label, open, flags);
+    {
+        bool active = api->BeginTabItem(label, open, flags);
+        if (active && HasNineSliceSkin("TabActive"))
+        {
+            TEVector2 rMin = GetItemRectMin();
+            TEVector2 rMax = GetItemRectMax();
+            TEVector2 tabSize(rMax.x - rMin.x, rMax.y - rMin.y);
+            if (tabSize.x > 0.0f && tabSize.y > 0.0f)
+            {
+                DrawNineSliceSkin("TabActive", rMin, tabSize, TEVector4(1.0f, 1.0f, 1.0f, 0.55f));
+                TimeGUIDrawList dl = GetWindowDrawList();
+                dl.AddRectFilled(rMin, TEVector2(rMax.x, rMin.y + 2.0f), 0xFFFEBE38);
+            }
+        }
+        return active;
+    }
     return false;
 }
 
@@ -997,6 +1327,12 @@ bool ImageButton(const TEString &strId, TimeGUITextureID userTextureId, const TE
     if (auto *api = UIEngine::Get().GetUIAPI())
         return api->ImageButton(strId, userTextureId, size, uv0, uv1);
     return false;
+}
+
+void InvalidateTexture(TimeGUITextureID userTextureId)
+{
+    if (auto *api = UIEngine::Get().GetUIAPI())
+        api->InvalidateTexture(userTextureId);
 }
 
 // =========================================================================
@@ -1471,7 +1807,7 @@ void ColorConvertHSVtoRGB(float h, float s, float v, float &out_r, float &out_g,
         return;
     }
 
-    h = std::fmod(h, 1.0f) / (60.0f / 360.0f);
+    h = Mod(h, 1.0f) / (60.0f / 360.0f);
     int i = (int)h;
     float f = h - (float)i;
     float p = v * (1.0f - s);
@@ -1519,17 +1855,17 @@ void ColorConvertRGBtoHSV(float r, float g, float b, float &out_h, float &out_s,
     float K = 0.f;
     if (g < b)
     {
-        std::swap(g, b);
+        float tmp = g; g = b; b = tmp;
         K = -1.f;
     }
     if (r < g)
     {
-        std::swap(r, g);
+        float tmp = r; r = g; g = tmp;
         K = -2.f / 6.f - K;
     }
 
     float chroma = r - (g < b ? g : b);
-    out_h = std::fabs(K + (g - b) / (6.f * chroma + 1e-20f));
+    out_h = Abs(K + (g - b) / (6.f * chroma + 1e-20f));
     out_s = chroma / (r + 1e-20f);
     out_v = r;
 }
@@ -1694,6 +2030,70 @@ void TimeGUIDrawList::AddImage(TimeGUITextureID user_texture_id, const TEVector2
 {
     if (auto *api = UIEngine::Get().GetUIAPI())
         api->DrawListAddImage(nativeDrawList, user_texture_id, p_min, p_max, uv_min, uv_max, col);
+}
+
+void DrawImageNineSlice(TimeGUITextureID userTextureId, const TEVector2 &pos, const TEVector2 &size,
+                        const TEVector4 &margins, const TEVector2 &texSize, const TEVector4 &tintCol,
+                        const TEVector2 &uv0, const TEVector2 &uv1)
+{
+    if (!userTextureId || size.x <= 0.0f || size.y <= 0.0f)
+        return;
+
+    auto drawList = GetWindowDrawList();
+    unsigned int col = ColorConvertFloat4ToU32(tintCol);
+
+    float tw = texSize.x > 0.0f ? texSize.x : 100.0f;
+    float th = texSize.y > 0.0f ? texSize.y : 100.0f;
+
+    if (size.x <= 0.0f || size.y <= 0.0f)
+        return;
+
+    float srcML = margins.x; // Left margin in source texels
+    float srcMT = margins.y; // Top margin in source texels
+    float srcMR = margins.z; // Right margin in source texels
+    float srcMB = margins.w; // Bottom margin in source texels
+
+    float dstML = srcML;
+    float dstMT = srcMT;
+    float dstMR = srcMR;
+    float dstMB = srcMB;
+
+    if (dstML + dstMR > size.x && (dstML + dstMR) > 0.0f)
+    {
+        float scaleX = size.x / (dstML + dstMR);
+        dstML *= scaleX;
+        dstMR *= scaleX;
+    }
+    if (dstMT + dstMB > size.y && (dstMT + dstMB) > 0.0f)
+    {
+        float scaleY = size.y / (dstMT + dstMB);
+        dstMT *= scaleY;
+        dstMB *= scaleY;
+    }
+
+    float x[4] = {pos.x, pos.x + dstML, pos.x + size.x - dstMR, pos.x + size.x};
+    float y[4] = {pos.y, pos.y + dstMT, pos.y + size.y - dstMB, pos.y + size.y};
+
+    float uvW = uv1.x - uv0.x;
+    float uvH = uv1.y - uv0.y;
+    float u[4] = {uv0.x, uv0.x + (srcML / tw) * uvW, uv1.x - (srcMR / tw) * uvW, uv1.x};
+    float v[4] = {uv0.y, uv0.y + (srcMT / th) * uvH, uv1.y - (srcMB / th) * uvH, uv1.y};
+
+    for (int row = 0; row < 3; ++row)
+    {
+        for (int colIdx = 0; colIdx < 3; ++colIdx)
+        {
+            TEVector2 pMin(x[colIdx], y[row]);
+            TEVector2 pMax(x[colIdx + 1], y[row + 1]);
+            TEVector2 uvMin(u[colIdx], v[row]);
+            TEVector2 uvMax(u[colIdx + 1], v[row + 1]);
+
+            if (pMax.x > pMin.x && pMax.y > pMin.y)
+            {
+                drawList.AddImage(userTextureId, pMin, pMax, uvMin, uvMax, col);
+            }
+        }
+    }
 }
 
 int TimeGUIDrawList::GetVertexCount() const
@@ -1965,3 +2365,452 @@ bool DrawPlusButton(const TEString &id, float size, float fontScale)
 }
 
 } // namespace TimeGUI
+
+// ── Register TimeGUI Scripting Built-ins via T_REGISTER_FUNCTION ────────────
+T_REGISTER_FUNCTION("TimeGUI.Begin", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        return TScriptValue::Bool(TimeGUI::Begin(args[0].ToString()));
+    }
+    return TScriptValue::Bool(false);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.End", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::End();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.BeginChild", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TEVector2 size = (args.size() >= 2) ? args[1].AsVec2() : TEVector2(0.0f, 0.0f);
+        bool border = (args.size() >= 3) ? args[2].AsBool() : false;
+        return TScriptValue::Bool(TimeGUI::BeginChild(args[0].ToString(), size, border));
+    }
+    return TScriptValue::Bool(false);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.EndChild", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::EndChild();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.Text", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TimeGUI::Text(args[0].ToString());
+    }
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.TextUnformatted", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TimeGUI::TextUnformatted(args[0].ToString());
+    }
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.TextDisabled", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TimeGUI::TextDisabled(args[0].ToString());
+    }
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.TextWrapped", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TimeGUI::TextWrapped(args[0].ToString());
+    }
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.Button", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TEVector2 size = (args.size() >= 2) ? args[1].AsVec2() : TEVector2(0.0f, 0.0f);
+        return TScriptValue::Bool(TimeGUI::Button(args[0].ToString(), size));
+    }
+    return TScriptValue::Bool(false);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.SmallButton", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        return TScriptValue::Bool(TimeGUI::SmallButton(args[0].ToString()));
+    }
+    return TScriptValue::Bool(false);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.InvisibleButton", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 2) {
+        return TScriptValue::Bool(TimeGUI::InvisibleButton(args[0].ToString(), args[1].AsVec2()));
+    }
+    return TScriptValue::Bool(false);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.Checkbox", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        bool checked = (args.size() >= 2) ? args[1].AsBool() : false;
+        TimeGUI::Checkbox(args[0].ToString(), &checked);
+        return TScriptValue::Bool(checked);
+    }
+    return TScriptValue::Bool(false);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.RadioButton", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 2) {
+        return TScriptValue::Bool(TimeGUI::RadioButton(args[0].ToString(), args[1].AsBool()));
+    }
+    return TScriptValue::Bool(false);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.InputText", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TEString val = (args.size() >= 2) ? args[1].ToString() : "";
+        TimeGUI::InputText(args[0].ToString(), val);
+        return TScriptValue::String(val);
+    }
+    return TScriptValue::String("");
+});
+
+T_REGISTER_FUNCTION("TimeGUI.InputInt", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        int val = (args.size() >= 2) ? static_cast<int>(args[1].AsNumber()) : 0;
+        TimeGUI::InputInt(args[0].ToString(), &val);
+        return TScriptValue::Number(val);
+    }
+    return TScriptValue::Number(0);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.SliderFloat", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 3) {
+        float val = static_cast<float>(args[1].AsNumber());
+        float v_min = static_cast<float>(args[2].AsNumber());
+        float v_max = (args.size() >= 4) ? static_cast<float>(args[3].AsNumber()) : 1.0f;
+        TimeGUI::SliderFloat(args[0].ToString(), &val, v_min, v_max);
+        return TScriptValue::Number(val);
+    }
+    return TScriptValue::Number(0.0);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.SliderInt", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 3) {
+        int val = static_cast<int>(args[1].AsNumber());
+        int v_min = static_cast<int>(args[2].AsNumber());
+        int v_max = (args.size() >= 4) ? static_cast<int>(args[3].AsNumber()) : 100;
+        TimeGUI::SliderInt(args[0].ToString(), &val, v_min, v_max);
+        return TScriptValue::Number(val);
+    }
+    return TScriptValue::Number(0);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.DragFloat", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 2) {
+        float val = static_cast<float>(args[1].AsNumber());
+        float speed = (args.size() >= 3) ? static_cast<float>(args[2].AsNumber()) : 1.0f;
+        float v_min = (args.size() >= 4) ? static_cast<float>(args[3].AsNumber()) : 0.0f;
+        float v_max = (args.size() >= 5) ? static_cast<float>(args[4].AsNumber()) : 0.0f;
+        TimeGUI::DragFloat(args[0].ToString(), &val, speed, v_min, v_max);
+        return TScriptValue::Number(val);
+    }
+    return TScriptValue::Number(0.0);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.DragInt", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 2) {
+        int val = static_cast<int>(args[1].AsNumber());
+        float speed = (args.size() >= 3) ? static_cast<float>(args[2].AsNumber()) : 1.0f;
+        int v_min = (args.size() >= 4) ? static_cast<int>(args[3].AsNumber()) : 0;
+        int v_max = (args.size() >= 5) ? static_cast<int>(args[4].AsNumber()) : 0;
+        TimeGUI::DragInt(args[0].ToString(), &val, speed, v_min, v_max);
+        return TScriptValue::Number(val);
+    }
+    return TScriptValue::Number(0);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.SameLine", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    float offset = (args.size() >= 1) ? static_cast<float>(args[0].AsNumber()) : 0.0f;
+    float spacing = (args.size() >= 2) ? static_cast<float>(args[1].AsNumber()) : -1.0f;
+    TimeGUI::SameLine(offset, spacing);
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.NewLine", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::NewLine();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.Separator", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::Separator();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.Spacing", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::Spacing();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.Dummy", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TimeGUI::Dummy(args[0].AsVec2());
+    }
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.BeginGroup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::BeginGroup();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.EndGroup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::EndGroup();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.Indent", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    float w = (args.size() >= 1) ? static_cast<float>(args[0].AsNumber()) : 0.0f;
+    TimeGUI::Indent(w);
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.Unindent", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    float w = (args.size() >= 1) ? static_cast<float>(args[0].AsNumber()) : 0.0f;
+    TimeGUI::Unindent(w);
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.Columns", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    int count = (args.size() >= 1) ? static_cast<int>(args[0].AsNumber()) : 1;
+    bool border = (args.size() >= 2) ? args[1].AsBool() : true;
+    TimeGUI::Columns(count, nullptr, border);
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.NextColumn", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::NextColumn();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.SetColumnWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 2) {
+        TimeGUI::SetColumnWidth(static_cast<int>(args[0].AsNumber()), static_cast<float>(args[1].AsNumber()));
+    }
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.PushItemWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TimeGUI::PushItemWidth(static_cast<float>(args[0].AsNumber()));
+    }
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.PopItemWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::PopItemWidth();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.SetNextItemWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TimeGUI::SetNextItemWidth(static_cast<float>(args[0].AsNumber()));
+    }
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.BeginDisabled", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    bool disabled = (args.size() >= 1) ? args[0].AsBool() : true;
+    TimeGUI::BeginDisabled(disabled);
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.EndDisabled", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::EndDisabled();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.TreeNode", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        return TScriptValue::Bool(TimeGUI::TreeNodeEx(args[0].ToString()));
+    }
+    return TScriptValue::Bool(false);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.TreePop", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::TreePop();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.CollapsingHeader", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        return TScriptValue::Bool(TimeGUI::CollapsingHeader(args[0].ToString()));
+    }
+    return TScriptValue::Bool(false);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.OpenPopup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TimeGUI::OpenPopup(args[0].ToString());
+    }
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.BeginPopup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        return TScriptValue::Bool(TimeGUI::BeginPopup(args[0].ToString()));
+    }
+    return TScriptValue::Bool(false);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.EndPopup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::EndPopup();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.CloseCurrentPopup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::CloseCurrentPopup();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.GetWindowWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Number(TimeGUI::GetWindowWidth());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.GetWindowHeight", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Number(TimeGUI::GetWindowHeight());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.GetWindowSize", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Vec2(TimeGUI::GetWindowSize());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.GetWindowPos", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Vec2(TimeGUI::GetWindowPos());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.GetCursorPosX", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Number(TimeGUI::GetCursorPosX());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.GetCursorPosY", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Number(TimeGUI::GetCursorPosY());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.SetCursorPos", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TimeGUI::SetCursorPos(args[0].AsVec2());
+    }
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.GetMousePos", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Vec2(TimeGUI::GetMousePos());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.GetContentRegionAvail", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Vec2(TimeGUI::GetContentRegionAvail());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.IsItemHovered", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Bool(TimeGUI::IsItemHovered());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.IsItemActive", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Bool(TimeGUI::IsItemActive());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.IsItemClicked", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    int button = (args.size() >= 1) ? static_cast<int>(args[0].AsNumber()) : 0;
+    return TScriptValue::Bool(TimeGUI::IsItemClicked(button));
+});
+
+T_REGISTER_FUNCTION("TimeGUI.IsWindowHovered", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Bool(TimeGUI::IsWindowHovered());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.IsWindowFocused", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Bool(TimeGUI::IsWindowFocused());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.GetScrollY", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Number(TimeGUI::GetScrollY());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.GetScrollMaxY", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Number(TimeGUI::GetScrollMaxY());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.SetScrollY", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TimeGUI::SetScrollY(static_cast<float>(args[0].AsNumber()));
+    }
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.SetClipboardText", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TimeGUI::SetClipboardText(args[0].ToString());
+    }
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.GetClipboardText", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::String(TimeGUI::GetClipboardText());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.BeginMenuBar", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    return TScriptValue::Bool(TimeGUI::BeginMenuBar());
+});
+
+T_REGISTER_FUNCTION("TimeGUI.EndMenuBar", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::EndMenuBar();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.BeginMenu", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        bool enabled = (args.size() >= 2) ? args[1].AsBool() : true;
+        return TScriptValue::Bool(TimeGUI::BeginMenu(args[0].ToString(), enabled));
+    }
+    return TScriptValue::Bool(false);
+});
+
+T_REGISTER_FUNCTION("TimeGUI.EndMenu", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    (void)args;
+    TimeGUI::EndMenu();
+    return TScriptValue::Nil();
+});
+
+T_REGISTER_FUNCTION("TimeGUI.MenuItem", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 1) {
+        TEString shortcut = (args.size() >= 2) ? args[1].ToString() : "";
+        bool selected = (args.size() >= 3) ? args[2].AsBool() : false;
+        bool enabled = (args.size() >= 4) ? args[3].AsBool() : true;
+        return TScriptValue::Bool(TimeGUI::MenuItem(args[0].ToString(), shortcut, selected, enabled));
+    }
+    return TScriptValue::Bool(false);
+});

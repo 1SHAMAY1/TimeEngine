@@ -31,7 +31,60 @@ protected:
 };
 
 // =========================================================================
-// UIBorder - Glass styled card container
+// UIStackBox - Flow Stack container (Horizontal / Vertical)
+// =========================================================================
+enum class EUIStackOrientation
+{
+    Vertical,
+    Horizontal
+};
+
+class TE_API UIStackBox : public UIWidget
+{
+public:
+    UIStackBox(EUIStackOrientation orientation = EUIStackOrientation::Vertical, float spacing = 4.0f, const TEString &id = "##UIStackBox")
+        : UIWidget(id), m_Orientation(orientation), m_Spacing(spacing)
+    {
+    }
+
+    void SetOrientation(EUIStackOrientation orientation) { m_Orientation = orientation; }
+    EUIStackOrientation GetOrientation() const { return m_Orientation; }
+
+    void SetSpacing(float spacing) { m_Spacing = spacing; }
+    float GetSpacing() const { return m_Spacing; }
+
+    void Draw() override
+    {
+        if (!m_IsVisible)
+            return;
+
+        TimeGUI::BeginGroup();
+        DrawSelf();
+        for (size_t i = 0; i < m_Children.Num(); ++i)
+        {
+            auto &child = m_Children[i];
+            if (child && child->IsVisible())
+            {
+                if (i > 0 && m_Orientation == EUIStackOrientation::Horizontal)
+                {
+                    TimeGUI::SameLine(0.0f, m_Spacing);
+                }
+                child->Draw();
+            }
+        }
+        TimeGUI::EndGroup();
+    }
+
+protected:
+    void DrawSelf() override {}
+
+private:
+    EUIStackOrientation m_Orientation = EUIStackOrientation::Vertical;
+    float m_Spacing = 4.0f;
+};
+
+// =========================================================================
+// UIBorder - Glass styled card container with Optional 9-Slice Support
 // =========================================================================
 class TE_API UIBorder : public UIWidget
 {
@@ -54,10 +107,29 @@ public:
     void SetPadding(const TEVector2 &pad) { m_Padding = pad; }
     const TEVector2 &GetPadding() const { return m_Padding; }
 
+    void SetNineSliceTexture(uint32_t textureId, const UIMargin &margins, const TEVector2 &texSize = {0.0f, 0.0f})
+    {
+        m_TextureID = textureId;
+        m_NineSliceMargins = margins;
+        m_TextureSize = texSize;
+    }
+
+    uint32_t GetNineSliceTexture() const { return m_TextureID; }
+    const UIMargin &GetNineSliceMargins() const { return m_NineSliceMargins; }
+
     void Draw() override
     {
         if (!m_IsVisible)
             return;
+
+        if (m_TextureID != 0)
+        {
+            TEVector2 screenPos = TimeGUI::GetCursorScreenPos();
+            TEVector4 margins(m_NineSliceMargins.Left, m_NineSliceMargins.Top, m_NineSliceMargins.Right, m_NineSliceMargins.Bottom);
+            TimeGUI::DrawImageNineSlice(reinterpret_cast<TimeGUI::TimeGUITextureID>(static_cast<uintptr_t>(m_TextureID)),
+                                        screenPos, m_Size, margins, m_TextureSize,
+                                        m_BgColor.value_or(TEVector4(1.0f, 1.0f, 1.0f, 1.0f)));
+        }
 
         int pushedVars = 0;
         int pushedCols = 0;
@@ -70,7 +142,7 @@ public:
         TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowPadding, m_Padding);
         pushedVars++;
 
-        if (m_BgColor.has_value())
+        if (m_TextureID == 0 && m_BgColor.has_value())
         {
             TimeGUI::PushStyleColor(TimeGUICol_ChildBg, m_BgColor.value());
             pushedCols++;
@@ -81,7 +153,7 @@ public:
             pushedCols++;
         }
 
-        TimeGUI::BeginChild(m_ID, m_Size, true);
+        TimeGUI::BeginChild(m_ID, m_Size, m_TextureID == 0);
         DrawSelf();
         for (auto &child : m_Children)
         {
@@ -104,6 +176,10 @@ private:
     TEOption<TEVector4> m_BorderColor;
     TEOption<float> m_Rounding;
     TEVector2 m_Padding = {8.0f, 8.0f};
+
+    uint32_t m_TextureID = 0;
+    UIMargin m_NineSliceMargins;
+    TEVector2 m_TextureSize = {0.0f, 0.0f};
 };
 
 // =========================================================================
@@ -136,7 +212,7 @@ protected:
 };
 
 // =========================================================================
-// UIButton - Modular Action Button with Per-Instance Customization
+// UIButton - Modular Action Button with Per-Instance Customization & Input Glyph Badges
 // =========================================================================
 class TE_API UIButton : public UIWidget
 {
@@ -149,6 +225,9 @@ public:
 
     void SetLabel(const TEString &label) { m_Label = label; }
     const TEString &GetLabel() const { return m_Label; }
+
+    void SetInputActionName(const TEString &actionName) { m_InputActionName = actionName; }
+    const TEString &GetInputActionName() const { return m_InputActionName; }
 
     // Per-Instance Style Overrides
     void SetCustomNormalColor(const TEOption<TEVector4> &col) { m_CustomNormalColor = col; }
@@ -198,15 +277,23 @@ protected:
             pushedVars++;
         }
 
-        if (TimeGUI::Button(m_Label + m_ID, m_Size))
+        TEString displayLabel = m_Label;
+        if (!m_InputActionName.empty())
+        {
+            displayLabel = "[" + m_InputActionName + "] " + m_Label;
+        }
+
+        if (TimeGUI::Button(displayLabel + m_ID, m_Size))
         {
             if (OnClicked)
                 OnClicked(this);
+            DispatchEvent("OnClicked");
         }
         if (TimeGUI::IsItemHovered())
         {
             if (OnHovered)
                 OnHovered(this);
+            DispatchEvent("OnHovered");
         }
 
         if (pushedCols > 0)
@@ -217,6 +304,7 @@ protected:
 
 private:
     TEString m_Label;
+    TEString m_InputActionName;
     TEOption<TEVector4> m_CustomNormalColor;
     TEOption<TEVector4> m_CustomHoveredColor;
     TEOption<TEVector4> m_CustomActiveColor;
@@ -260,7 +348,7 @@ public:
     void SetCustomRounding(const TEOption<float> &rounding) { m_CustomRounding = rounding; }
     const TEOption<float> &GetCustomRounding() const { return m_CustomRounding; }
 
-    std::function<void(float)> OnValueChanged;
+    TEFunction<void(float)> OnValueChanged;
 
 protected:
     void DrawSelf() override
@@ -268,29 +356,29 @@ protected:
         int pushedCols = 0;
         int pushedVars = 0;
 
-        if (m_CustomFrameBg.has_value())
+        if (m_CustomFrameBg.HasValue())
         {
-            TimeGUI::PushStyleColor(TimeGUICol_FrameBg, m_CustomFrameBg.value());
+            TimeGUI::PushStyleColor(TimeGUICol_FrameBg, TEColor(m_CustomFrameBg.Value()));
             pushedCols++;
         }
-        if (m_CustomGrabColor.has_value())
+        if (m_CustomGrabColor.HasValue())
         {
-            TimeGUI::PushStyleColor(TimeGUICol_SliderGrab, m_CustomGrabColor.value());
+            TimeGUI::PushStyleColor(TimeGUICol_SliderGrab, TEColor(m_CustomGrabColor.Value()));
             pushedCols++;
         }
-        if (m_CustomGrabActiveColor.has_value())
+        if (m_CustomGrabActiveColor.HasValue())
         {
-            TimeGUI::PushStyleColor(TimeGUICol_SliderGrabActive, m_CustomGrabActiveColor.value());
+            TimeGUI::PushStyleColor(TimeGUICol_SliderGrabActive, TEColor(m_CustomGrabActiveColor.Value()));
             pushedCols++;
         }
-        if (m_CustomTextColor.has_value())
+        if (m_CustomTextColor.HasValue())
         {
-            TimeGUI::PushStyleColor(TimeGUICol_Text, m_CustomTextColor.value());
+            TimeGUI::PushStyleColor(TimeGUICol_Text, TEColor(m_CustomTextColor.Value()));
             pushedCols++;
         }
-        if (m_CustomRounding.has_value())
+        if (m_CustomRounding.HasValue())
         {
-            TimeGUI::PushStyleVar(TimeGUIStyleVar_GrabRounding, m_CustomRounding.value());
+            TimeGUI::PushStyleVar(TimeGUIStyleVar_GrabRounding, m_CustomRounding.Value());
             pushedVars++;
         }
 

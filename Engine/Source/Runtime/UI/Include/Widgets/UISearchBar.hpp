@@ -2,7 +2,6 @@
 
 #include "UIWidget.hpp"
 #include "Widgets/UITextBox.hpp"
-#include <functional>
 
 struct PredictiveMatchResult
 {
@@ -54,8 +53,8 @@ public:
     UITextBox &GetTextBox() { return m_TextBox; }
     const UITextBox &GetTextBox() const { return m_TextBox; }
 
-    std::function<void(const TEString &)> OnQueryChanged;
-    std::function<void(const TEString &)> OnSearchSubmitted;
+    TEFunction<void(const TEString &)> OnQueryChanged;
+    TEFunction<void(const TEString &)> OnSearchSubmitted;
 
 private:
     void DrawAutocompletePopup();

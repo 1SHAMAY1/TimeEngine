@@ -2,8 +2,6 @@
 #include "Widgets/UISearchBar.hpp"
 #include "MathUtils.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
-#include <cctype>
 
 int UISearchBar::ComputeLevenshteinDistance(const TEString &s1, const TEString &s2)
 {
@@ -26,13 +24,13 @@ int UISearchBar::ComputeLevenshteinDistance(const TEString &s1, const TEString &
     for (size_t i = 0; i < len1; ++i)
     {
         currRow[0] = (int)(i + 1);
-        char c1 = (char)std::tolower((unsigned char)s1[i]);
+        char c1 = (char)::tolower((unsigned char)s1[i]);
 
         for (size_t j = 0; j < len2; ++j)
         {
-            char c2 = (char)std::tolower((unsigned char)s2[j]);
+            char c2 = (char)::tolower((unsigned char)s2[j]);
             int cost = (c1 == c2) ? 0 : 1;
-            currRow[j + 1] = std::min({currRow[j] + 1, prevRow[j + 1] + 1, prevRow[j] + cost});
+            currRow[j + 1] = Min(Min(currRow[j] + 1, prevRow[j + 1] + 1), prevRow[j] + cost);
         }
         prevRow = currRow;
     }
@@ -42,7 +40,7 @@ int UISearchBar::ComputeLevenshteinDistance(const TEString &s1, const TEString &
 
 bool UISearchBar::FuzzyMatch(const TEString &pattern, const TEString &target, float *outScore)
 {
-    if (pattern.empty())
+    if (pattern.IsEmpty())
     {
         if (outScore)
             *outScore = 1.0f;
@@ -83,11 +81,11 @@ bool UISearchBar::FuzzyMatch(const TEString &pattern, const TEString &target, fl
     for (size_t i = 0; i < target.Length(); ++i)
     {
         char c = target[i];
-        if (std::isupper((unsigned char)c) || nextIsAcronym)
+        if (::isupper((unsigned char)c) || nextIsAcronym)
         {
-            if (std::isalnum((unsigned char)c))
+            if (::isalnum((unsigned char)c))
             {
-                acronym.Append((char)std::tolower((unsigned char)c));
+                acronym.Append((char)::tolower((unsigned char)c));
                 nextIsAcronym = false;
             }
         }
@@ -97,7 +95,7 @@ bool UISearchBar::FuzzyMatch(const TEString &pattern, const TEString &target, fl
         }
     }
 
-    if (!acronym.empty() && acronym.Contains(p))
+    if (!acronym.IsEmpty() && acronym.Contains(p))
     {
         if (outScore)
             *outScore = 80.0f;
@@ -147,7 +145,7 @@ UISearchBar::UISearchBar(const TEString &placeholder, const TEString &id)
 
     m_TextBox.OnEnterPressed = [this](const TEString &query)
     {
-        if (m_SelectedPredictionIndex >= 0 && m_SelectedPredictionIndex < (int)m_ActivePredictions.Size())
+        if (m_SelectedPredictionIndex >= 0 && m_SelectedPredictionIndex < (int)m_ActivePredictions.Num())
         {
             SetQuery(m_ActivePredictions[m_SelectedPredictionIndex].Candidate);
             m_ShowPopup = false;
@@ -177,7 +175,7 @@ bool UISearchBar::Matches(const TEString &text) const { return FuzzyMatch(m_Text
 
 void UISearchBar::DrawAutocompletePopup()
 {
-    if (m_ActivePredictions.empty())
+    if (m_ActivePredictions.IsEmpty())
         return;
 
     TEVector2 pos = TimeGUI::GetItemRectMin();
@@ -193,7 +191,7 @@ void UISearchBar::DrawAutocompletePopup()
 
     if (TimeGUI::Begin("##SearchPredictionsPopup", nullptr, popupFlags))
     {
-        for (int i = 0; i < (int)m_ActivePredictions.Size(); ++i)
+        for (int i = 0; i < (int)m_ActivePredictions.Num(); ++i)
         {
             bool isSelected = (i == m_SelectedPredictionIndex);
             const auto &pred = m_ActivePredictions[i];
@@ -219,7 +217,7 @@ void UISearchBar::DrawSelf()
     m_TextBox.Draw();
 
     // Clear Button (X)
-    if (!GetQuery().empty())
+    if (!GetQuery().IsEmpty())
     {
         TimeGUI::SameLine(0, 4.0f);
         if (TimeGUI::SmallButton("X"))
@@ -230,7 +228,7 @@ void UISearchBar::DrawSelf()
 
     // Predictive Autocomplete Processing
     TEString query = GetQuery();
-    if (!query.empty() && !m_Candidates.empty() && m_TextBox.IsFocused())
+    if (!query.IsEmpty() && !m_Candidates.IsEmpty() && m_TextBox.IsFocused())
     {
         m_ActivePredictions.Clear();
         for (const auto &cand : m_Candidates)
@@ -247,16 +245,16 @@ void UISearchBar::DrawSelf()
         }
 
         // Sort predictions by relevance score descending
-        std::sort(m_ActivePredictions.begin(), m_ActivePredictions.end(),
-                  [](const PredictiveMatchResult &a, const PredictiveMatchResult &b) { return a.Score > b.Score; });
+        m_ActivePredictions.SortBy([](const PredictiveMatchResult &a, const PredictiveMatchResult &b)
+                                   { return a.Score > b.Score; });
 
         // Limit to top 6 predictions
-        if (m_ActivePredictions.Size() > 6)
+        if (m_ActivePredictions.Num() > 6)
         {
             m_ActivePredictions.Resize(6);
         }
 
-        if (!m_ActivePredictions.empty())
+        if (!m_ActivePredictions.IsEmpty())
         {
             DrawAutocompletePopup();
         }
