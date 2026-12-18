@@ -9,16 +9,22 @@ for _, p in ipairs(os.matchfiles(rootDir .. "/Plugins/Experimental/*/*.teplugin"
 for _, pluginDescriptor in ipairs(allPlugins) do
     local pluginDir = path.getdirectory(pluginDescriptor)
     local pluginName = path.getbasename(pluginDescriptor)
+    local isShipping = string.find(pluginDir, "Plugins/Shipping") or string.find(pluginDir, "Plugins\\Shipping")
+
+    if isShipping then
+        group "Plugins/Shipping"
+    else
+        group "Plugins/Experimental"
+    end
 
     project(pluginName)
-        location(pluginDir)
         kind "SharedLib"
         language "C++"
         cppdialect "C++20"
         staticruntime "off"
 
-        targetdir ("%{wks.location}/Artifacts/Bin/" .. outputdir .. "/TimeEditor/Plugins/" .. pluginName)
-        objdir ("%{wks.location}/Artifacts/Bin-Intermediate/" .. outputdir .. "/Plugins/" .. pluginName)
+        targetdir (wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/TimeEditor/Plugins/" .. pluginName)
+        objdir (wksRoot .. "/Artifacts/Intermediate/" .. outputdir .. "/Plugins/" .. pluginName)
 
         files {
             pluginDir .. "/Include/**.h",
@@ -77,19 +83,19 @@ for _, pluginDescriptor in ipairs(allPlugins) do
 
         filter "action:vs*"
             libdirs {
-                "%{wks.location}/ThirdParty/Customizable_Logger/build/lib",
-                "%{wks.location}/ThirdParty/Customizable_Logger/build/lib/%{cfg.buildcfg}",
-                "%{wks.location}/ThirdParty/GLFW/build/src",
-                "%{wks.location}/ThirdParty/GLFW/build/src/%{cfg.buildcfg}",
-                "%{wks.location}/Artifacts/Bin/" .. outputdir .. "/Engine",
-                "%{wks.location}/Artifacts/Bin/" .. outputdir .. "/Velox"
+                wksRoot .. "/ThirdParty/Customizable_Logger/build/lib",
+                wksRoot .. "/ThirdParty/Customizable_Logger/build/lib/%{cfg.buildcfg}",
+                wksRoot .. "/ThirdParty/GLFW/build/src",
+                wksRoot .. "/ThirdParty/GLFW/build/src/%{cfg.buildcfg}",
+                wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/Engine",
+                wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/Velox"
             }
         filter "action:gmake* or action:xcode*"
             libdirs {
-                "%{wks.location}/ThirdParty/Customizable_Logger/build/lib",
-                "%{wks.location}/ThirdParty/GLFW/build/src",
-                "%{wks.location}/Artifacts/Bin/" .. outputdir .. "/Engine",
-                "%{wks.location}/Artifacts/Bin/" .. outputdir .. "/Velox"
+                wksRoot .. "/ThirdParty/Customizable_Logger/build/lib",
+                wksRoot .. "/ThirdParty/GLFW/build/src",
+                wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/Engine",
+                wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/Velox"
             }
         filter {}
 
@@ -111,12 +117,30 @@ for _, pluginDescriptor in ipairs(allPlugins) do
             defines { "TE_PLATFORM_WINDOWS", "TE_BUILD_PLUGIN" }
             links { "ws2_32", "ole32", "uuid", "oleaut32" }
 
+        filter "system:linux"
+            defines { "TE_PLATFORM_LINUX", "TE_BUILD_PLUGIN" }
+            links { "pthread", "dl" }
+
+        filter "system:macosx"
+            defines { "TE_PLATFORM_MACOS", "TE_BUILD_PLUGIN" }
+            xcodebuildsettings {
+                ["LD_DYLIB_INSTALL_NAME"] = "@rpath/" .. pluginName .. ".dylib"
+            }
+            links {
+                "Cocoa.framework",
+                "IOKit.framework",
+                "CoreFoundation.framework",
+                "CoreVideo.framework",
+                "QuartzCore.framework"
+            }
+        filter {}
+
         filter { "system:windows", "action:vs*" }
             postbuildcommands {
                 'xcopy /Y /Q "' .. pluginDir .. '\\*.teplugin" "$(OutDir)" > nul'
             }
 
-        filter { "system:windows", "action:gmake*" }
+        filter { "action:gmake*" }
             postbuildcommands {
                 '{COPY} "' .. pluginDescriptor .. '" "%{cfg.targetdir}/"'
             }
@@ -133,3 +157,5 @@ for _, pluginDescriptor in ipairs(allPlugins) do
             defines { "TE_DIST", "TE_PACKAGED" }
             optimize "On"
 end
+
+group ""
