@@ -1,0 +1,16 @@
+SpriteSheet: Obstacle_Cactus
+TexturePath: Assets/Sprites/Obstacle_Cactus.png
+CellWidth: 128
+CellHeight: 256
+PaddingX: 0
+PaddingY: 0
+OffsetX: 0
+OffsetY: 0
+SubFrameCount: 6
+SubFrame: Cactus_Small_1,0,0,0,128,256,0.0,0.0,0.333333,0.5
+SubFrame: Cactus_Small_2,1,128,0,128,256,0.333333,0.0,0.666667,0.5
+SubFrame: Cactus_Double,2,256,0,128,256,0.666667,0.0,1.0,0.5
+SubFrame: Cactus_Tall_1,3,0,256,128,256,0.0,0.5,0.333333,1.0
+SubFrame: Cactus_Tall_2,4,128,256,128,256,0.333333,0.5,0.666667,1.0
+SubFrame: Cactus_Triple,5,256,256,128,256,0.666667,0.5,1.0,1.0
+AnimCount: 0

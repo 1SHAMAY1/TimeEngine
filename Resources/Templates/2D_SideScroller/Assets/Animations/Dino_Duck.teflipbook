@@ -1,0 +1,23 @@
+{
+  "FlipBookAnimation": {
+    "Name": "Dino_Duck",
+    "LoopMode": 0,
+    "FPS": 12.0,
+    "Frames": [
+      {
+        "TexturePath": "Assets/Sprites/Dino_Duck.png",
+        "Duration": 0.1,
+        "UVMin": [0.0, 0.0],
+        "UVMax": [0.5, 1.0],
+        "EventTrigger": ""
+      },
+      {
+        "TexturePath": "Assets/Sprites/Dino_Duck.png",
+        "Duration": 0.1,
+        "UVMin": [0.5, 0.0],
+        "UVMax": [1.0, 1.0],
+        "EventTrigger": ""
+      }
+    ]
+  }
+}

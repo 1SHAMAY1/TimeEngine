@@ -1,0 +1,15 @@
+SpriteSheet: Dino_Duck
+TexturePath: Assets/Sprites/Dino_Duck.png
+CellWidth: 256
+CellHeight: 160
+PaddingX: 0
+PaddingY: 0
+OffsetX: 0
+OffsetY: 0
+SubFrameCount: 4
+SubFrame: Duck_0,0,0,0,256,160,0.0,0.0,0.5,0.5
+SubFrame: Duck_1,1,256,0,256,160,0.5,0.0,1.0,0.5
+SubFrame: Duck_2,2,0,160,256,160,0.0,0.5,0.5,1.0
+SubFrame: Duck_3,3,256,160,256,160,0.5,0.5,1.0,1.0
+AnimCount: 1
+Anim: Duck,8.0,1,0;1;2;3

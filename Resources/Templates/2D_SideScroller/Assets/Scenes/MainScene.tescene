@@ -1,2 +1,11 @@
-Scene: MainScene.tescene
+Scene: MainScene
 Entities:
+  - Entity: 1
+    Tag: Game Manager
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    GameManagerComponent:
+      GameManagerClass: E:\TimeEngine\Resources\Templates\2D_SideScroller/Assets\Game\SideScrollerGameManager.tegamemanager

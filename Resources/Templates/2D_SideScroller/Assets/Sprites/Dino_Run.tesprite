@@ -1,6 +1,0 @@
-Sprite: Dino_Run
-TexturePath: Sprites/Dino_Run.png
-UVs: 0.00 0.00 1.00 1.00
-Pivot: 0.50 0.50
-PixelsPerUnit: 32.00
-ColliderPoints: 0

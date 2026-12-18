@@ -1,15 +1,15 @@
 PlayerAsset: SideScrollerPlayer
-SpritePath: Assets/Sprites/Dino_Run.tesprite
+SpritePath: Assets/Sprites/Dino_Run.tespritesheet
 MovementMode: SideScroller
-MaxSpeed: 8.000000
-Acceleration: 25.000000
-Friction: 12.000000
-JumpForce: 14.000000
-ColliderSize: 1.000000, 1.200000
+MaxSpeed: 8.00
+Acceleration: 25.00
+Friction: 12.00
+JumpForce: 14.00
+ColliderSize: 1.00 1.20
 ---BeginTScript---
 class SideScrollerPlayer {
     function OnBeginPlay() {
-        Log("SideScrollerPlayer spawned and initialized.");
+        Log("Dino Player ready with Jump & Duck mechanics.");
     }
 }
 ---EndTScript---

@@ -4,7 +4,7 @@ ControllerAsset: Assets/Game/SideScrollerController.tecontroller
 ---BeginTScript---
 class SideScrollerGameManager {
     function OnBeginPlay() {
-        Log("SideScrollerGameManager initialized.");
+        Log("SideScrollerGameManager initialized. High score & endless run loop active.");
     }
 }
 ---EndTScript---

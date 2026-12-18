@@ -1,0 +1,9 @@
+Texture2D: Audiowide-Regular_Atlas
+ImagePath: Audiowide-Regular_Atlas.png
+Width: 0
+Height: 0
+Channels: 0
+FilterMode: Linear
+WrapMode: Repeat
+GenerateMipmaps: false
+PremultipliedAlpha: false
