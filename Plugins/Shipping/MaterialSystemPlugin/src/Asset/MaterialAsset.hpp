@@ -37,7 +37,7 @@ public:
         return s_Desc;
     }
     virtual TEString GetDefaultExtension() const override { return ".tematerial"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/MaterialIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Plugins/Shipping/MaterialSystemPlugin/Resources/Icons/MaterialIcon.png"; }
 
     virtual TERef<Asset> Clone() const override;
     virtual bool LoadFromFile(const TEString &path) override;

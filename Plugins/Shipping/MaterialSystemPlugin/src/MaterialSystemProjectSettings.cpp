@@ -14,7 +14,7 @@ static int s_TextureCompressionLevel = 1; // 0: None, 1: Fast, 2: High Quality
 static bool s_StrictUniformValidation = false;
 } // namespace
 
-void MaterialSystemProjectSettings::OnDrawSettingsUI(Ref<EditorLayer> editor)
+void MaterialSystemProjectSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
 {
     TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "Shader Compilation & Cache");
     TimeGUI::Separator();

@@ -10,9 +10,9 @@
 #include "Runtime/NarrativeBlackboard.hpp"
 #include "Runtime/NarrativeValue.hpp"
 #include "Runtime/QuestManager.hpp"
-#include <functional>
+#include "EngineTypes/TEFunction.hpp"
 
-using NarrativeExternalFunction = std::function<NarrativeValue(const TEArray<NarrativeValue> &args)>;
+using NarrativeExternalFunction = TEFunction<NarrativeValue(const TEArray<NarrativeValue> &args)>;
 
 enum class StorySourceType : uint8_t
 {

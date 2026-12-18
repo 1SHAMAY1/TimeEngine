@@ -1,11 +1,9 @@
 #include "YarnNodeRunner.hpp"
-#include <algorithm>
-#include <sstream>
 
 bool YarnNodeRunner::LoadFromYarnSource(const TEString &yarnText)
 {
     Reset();
-    if (yarnText.empty())
+    if (yarnText.IsEmpty())
         return false;
 
     ParseNodes(yarnText);
@@ -15,7 +13,7 @@ bool YarnNodeRunner::LoadFromYarnSource(const TEString &yarnText)
     {
         JumpToNode("Start");
     }
-    else if (!m_Nodes.empty())
+    else if (!m_Nodes.IsEmpty())
     {
         JumpToNode(m_Nodes.begin()->first);
     }
@@ -32,12 +30,12 @@ void YarnNodeRunner::ParseNodes(const TEString &yarnText)
     for (TEString line : lines)
     {
         // Strip trailing \r
-        if (!line.empty() && line[line.Length() - 1] == '\r')
+        if (!line.IsEmpty() && line[line.Length() - 1] == '\r')
             line = line.Substr(0, line.Length() - 1);
 
         if (line == "===")
         {
-            if (!currentNode.Title.empty())
+            if (!currentNode.Title.IsEmpty())
             {
                 m_Nodes[currentNode.Title] = currentNode;
             }
@@ -52,23 +50,23 @@ void YarnNodeRunner::ParseNodes(const TEString &yarnText)
             {
                 inBody = true;
             }
-            else if (line.find("title:") == 0)
+            else if (line.Find("title:") == 0)
             {
-                currentNode.Title = line.substr(6);
-                while (!currentNode.Title.empty() && isspace((unsigned char)currentNode.Title[0]))
+                currentNode.Title = line.Substr(6);
+                while (!currentNode.Title.IsEmpty() && isspace(TECast<unsigned char>(currentNode.Title[0])))
                     currentNode.Title = currentNode.Title.Substr(1);
-                while (!currentNode.Title.empty() &&
-                       isspace((unsigned char)currentNode.Title[currentNode.Title.Length() - 1]))
+                while (!currentNode.Title.IsEmpty() &&
+                       isspace(TECast<unsigned char>(currentNode.Title[currentNode.Title.Length() - 1])))
                     currentNode.Title = currentNode.Title.Substr(0, currentNode.Title.Length() - 1);
             }
         }
         else
         {
-            currentNode.BodyLines.push_back(line);
+            currentNode.BodyLines.Add(line);
         }
     }
 
-    if (!currentNode.Title.empty())
+    if (!currentNode.Title.IsEmpty())
     {
         m_Nodes[currentNode.Title] = currentNode;
     }
@@ -88,51 +86,52 @@ TEString YarnNodeRunner::Continue(NarrativeBlackboard *blackboard)
         return "";
     }
 
-    m_CurrentChoices.clear();
+    m_CurrentChoices.Clear();
 
-    while (m_CurrentLineIndex < node->BodyLines.size())
+    while (m_CurrentLineIndex < node->BodyLines.Num())
     {
         TEString line = node->BodyLines[m_CurrentLineIndex++];
 
         // Trim leading spaces
-        while (!line.empty() && isspace((unsigned char)line[0]))
+        while (!line.IsEmpty() && isspace(TECast<unsigned char>(line[0])))
             line = line.Substr(1);
 
-        if (line.empty() || line.find("//") == 0)
+        if (line.IsEmpty() || line.Find("//") == 0)
             continue;
 
         // Command <<...>>
-        if (line.find("<<") == 0 && line.rfind(">>") != TEString::npos)
+        if (line.StartsWith("<<") && line.FindLast(">>") != -1)
         {
-            TEString cmd = line.substr(2, line.rfind(">>") - 2);
+            int rFindPos = line.FindLast(">>");
+            TEString cmd = line.Substr(2, static_cast<size_t>(rFindPos) - 2);
             EvaluateCommandLine(cmd, blackboard);
             continue;
         }
 
         // Choice option ->
-        if (line.find("->") == 0)
+        if (line.StartsWith("->"))
         {
             StoryChoice choice;
-            choice.Index = static_cast<int>(m_CurrentChoices.size());
-            choice.Text = line.substr(2);
-            while (!choice.Text.empty() && isspace((unsigned char)choice.Text[0]))
+            choice.Index = TECast<int>(m_CurrentChoices.Num());
+            choice.Text = line.Substr(2);
+            while (!choice.Text.IsEmpty() && isspace(TECast<unsigned char>(choice.Text[0])))
                 choice.Text = choice.Text.Substr(1);
-            m_CurrentChoices.push_back(choice);
+            m_CurrentChoices.Add(choice);
 
             // Collect all adjacent choices
-            while (m_CurrentLineIndex < node->BodyLines.size())
+            while (m_CurrentLineIndex < node->BodyLines.Num())
             {
                 TEString nextLine = node->BodyLines[m_CurrentLineIndex];
-                while (!nextLine.empty() && isspace((unsigned char)nextLine[0]))
+                while (!nextLine.IsEmpty() && isspace(TECast<unsigned char>(nextLine[0])))
                     nextLine = nextLine.Substr(1);
-                if (nextLine.find("->") == 0)
+                if (nextLine.StartsWith("->"))
                 {
                     StoryChoice nextChoice;
-                    nextChoice.Index = static_cast<int>(m_CurrentChoices.size());
-                    nextChoice.Text = nextLine.substr(2);
-                    while (!nextChoice.Text.empty() && isspace((unsigned char)nextChoice.Text[0]))
+                    nextChoice.Index = TECast<int>(m_CurrentChoices.Num());
+                    nextChoice.Text = nextLine.Substr(2);
+                    while (!nextChoice.Text.IsEmpty() && isspace(TECast<unsigned char>(nextChoice.Text[0])))
                         nextChoice.Text = nextChoice.Text.Substr(1);
-                    m_CurrentChoices.push_back(nextChoice);
+                    m_CurrentChoices.Add(nextChoice);
                     m_CurrentLineIndex++;
                 }
                 else
@@ -146,12 +145,12 @@ TEString YarnNodeRunner::Continue(NarrativeBlackboard *blackboard)
         }
 
         // Regular dialogue line
-        size_t colon = line.find(':');
-        if (colon != TEString::npos && colon < 20)
+        int colon = line.Find(":");
+        if (colon != -1 && colon < 20)
         {
-            m_CurrentSpeaker = line.substr(0, colon);
-            line = line.substr(colon + 1);
-            while (!line.empty() && line[0] == ' ')
+            m_CurrentSpeaker = line.Substr(0, static_cast<size_t>(colon));
+            line = line.Substr(static_cast<size_t>(colon) + 1);
+            while (!line.IsEmpty() && line[0] == ' ')
                 line = line.Substr(1);
         }
         else
@@ -159,7 +158,7 @@ TEString YarnNodeRunner::Continue(NarrativeBlackboard *blackboard)
             m_CurrentSpeaker.Clear();
         }
 
-        if (m_CurrentLineIndex >= node->BodyLines.size())
+        if (m_CurrentLineIndex >= node->BodyLines.Num())
         {
             m_bCanContinue = false;
         }
@@ -177,26 +176,26 @@ void YarnNodeRunner::EvaluateCommandLine(const TEString &cmd, NarrativeBlackboar
         return;
 
     TEString trimmed = cmd;
-    while (!trimmed.empty() && isspace((unsigned char)trimmed[0]))
+    while (!trimmed.IsEmpty() && isspace(TECast<unsigned char>(trimmed[0])))
         trimmed = trimmed.Substr(1);
 
-    if (trimmed.find("set ") == 0)
+    if (trimmed.StartsWith("set "))
     {
         // <<set $var = val>>
-        TEString expr = trimmed.substr(4);
-        size_t eq = expr.find('=');
-        if (eq != TEString::npos)
+        TEString expr = trimmed.Substr(4);
+        int eq = expr.Find("=");
+        if (eq != -1)
         {
-            TEString var = expr.substr(0, eq);
-            TEString val = expr.substr(eq + 1);
-            while (!var.empty() && (isspace((unsigned char)var[0]) || var[0] == '$'))
+            TEString var = expr.Substr(0, static_cast<size_t>(eq));
+            TEString val = expr.Substr(static_cast<size_t>(eq) + 1);
+            while (!var.IsEmpty() && (isspace(TECast<unsigned char>(var[0])) || var[0] == '$'))
                 var = var.Substr(1);
-            while (!var.empty() && isspace((unsigned char)var[var.Length() - 1]))
+            while (!var.IsEmpty() && isspace(TECast<unsigned char>(var[var.Length() - 1])))
                 var = var.Substr(0, var.Length() - 1);
 
-            while (!val.empty() && isspace((unsigned char)val[0]))
+            while (!val.IsEmpty() && isspace(TECast<unsigned char>(val[0])))
                 val = val.Substr(1);
-            while (!val.empty() && isspace((unsigned char)val[val.Length() - 1]))
+            while (!val.IsEmpty() && isspace(TECast<unsigned char>(val[val.Length() - 1])))
                 val = val.Substr(0, val.Length() - 1);
 
             blackboard->Set(var, NarrativeValue::Parse(val));
@@ -206,14 +205,14 @@ void YarnNodeRunner::EvaluateCommandLine(const TEString &cmd, NarrativeBlackboar
 
 bool YarnNodeRunner::ChooseChoiceIndex(int index)
 {
-    if (index < 0 || index >= static_cast<int>(m_CurrentChoices.size()))
+    if (index < 0 || index >= TECast<int>(m_CurrentChoices.Num()))
         return false;
 
-    m_CurrentChoices.clear();
+    m_CurrentChoices.Clear();
     auto *node = m_Nodes.Find(m_CurrentNodeTitle);
     if (node)
     {
-        m_bCanContinue = m_CurrentLineIndex < node->BodyLines.size();
+        m_bCanContinue = m_CurrentLineIndex < node->BodyLines.Num();
         return true;
     }
     return false;
@@ -226,8 +225,8 @@ bool YarnNodeRunner::JumpToNode(const TEString &nodeTitle)
     {
         m_CurrentNodeTitle = nodeTitle;
         m_CurrentLineIndex = 0;
-        m_bCanContinue = !node->BodyLines.empty();
-        m_CurrentChoices.clear();
+        m_bCanContinue = !node->BodyLines.IsEmpty();
+        m_CurrentChoices.Clear();
         return true;
     }
     return false;
@@ -239,6 +238,6 @@ void YarnNodeRunner::Reset()
     m_CurrentNodeTitle.Clear();
     m_CurrentLineIndex = 0;
     m_CurrentSpeaker.Clear();
-    m_CurrentChoices.clear();
+    m_CurrentChoices.Clear();
     m_bCanContinue = false;
 }

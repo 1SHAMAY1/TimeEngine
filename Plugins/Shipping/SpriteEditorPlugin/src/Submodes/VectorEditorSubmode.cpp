@@ -1,10 +1,8 @@
-#include "VectorEditorSubmode.hpp"
+﻿#include "VectorEditorSubmode.hpp"
 #include "../SpriteEditorLayer.hpp"
 #include "../SpriteMode.hpp"
-#include "Input.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
-#include <cmath>
+#include "MathUtils.hpp"
 
 void VectorEditorSubmode::OnEnter(SpriteMode *mode)
 {
@@ -262,7 +260,7 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     dl.PushClipRect(canvasPos, TEVector2(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y), true);
     dl.AddRectFilled(canvasPos, TEVector2(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y),
-                     IM_COL32(20, 20, 25, 255));
+                     TIMEGUI_COL32(20, 20, 25, 255));
 
     // Checkerboard Background
     float checkSize = 16.0f;
@@ -272,7 +270,7 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
         {
             int ix = (int)(x / checkSize);
             int iy = (int)(y / checkSize);
-            unsigned int col = ((ix + iy) % 2 == 0) ? IM_COL32(28, 28, 34, 255) : IM_COL32(36, 36, 44, 255);
+            unsigned int col = ((ix + iy) % 2 == 0) ? TIMEGUI_COL32(28, 28, 34, 255) : TIMEGUI_COL32(36, 36, 44, 255);
             dl.AddRectFilled(TEVector2(canvasPos.x + x, canvasPos.y + y),
                              TEVector2(canvasPos.x + Min(x + checkSize, canvasSize.x),
                                        canvasPos.y + Min(y + checkSize, canvasSize.y)),
@@ -394,7 +392,7 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
                         const auto &elem = (*elements)[i];
                         if (!elem.Points.IsEmpty())
                         {
-                            float dist = std::hypot(elem.Points[0].x - normPos.x, elem.Points[0].y - normPos.y);
+                            float dist = Hypot(elem.Points[0].x - normPos.x, elem.Points[0].y - normPos.y);
                             if (dist < 0.1f)
                             {
                                 mode->m_SelectedElementIdx = i;
@@ -446,7 +444,7 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
             else if (previewElem.Type == VectorShapeType::Circle || previewElem.Type == VectorShapeType::Semicircle)
             {
                 previewElem.Points.Add(m_StartNormPos);
-                previewElem.Radius = std::hypot(normPos.x - m_StartNormPos.x, normPos.y - m_StartNormPos.y);
+                previewElem.Radius = Hypot(normPos.x - m_StartNormPos.x, normPos.y - m_StartNormPos.y);
             }
             else if (previewElem.Type == VectorShapeType::Triangle)
             {
@@ -524,7 +522,7 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
                 else if (newElem.Type == VectorShapeType::Circle || newElem.Type == VectorShapeType::Semicircle)
                 {
                     newElem.Points.Add(m_StartNormPos);
-                    newElem.Radius = std::hypot(normPos.x - m_StartNormPos.x, normPos.y - m_StartNormPos.y);
+                    newElem.Radius = Hypot(normPos.x - m_StartNormPos.x, normPos.y - m_StartNormPos.y);
                 }
                 else if (newElem.Type == VectorShapeType::Triangle)
                 {
@@ -555,10 +553,10 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
             screenPts.Add(mousePos);
         }
 
-        dl.AddPolyline(screenPts.Data(), (int)screenPts.Size(), IM_COL32(0, 200, 255, 255), 0, 2.0f);
+        dl.AddPolyline(screenPts.Data(), (int)screenPts.Size(), TIMEGUI_COL32(0, 200, 255, 255), 0, 2.0f);
         for (const auto &sp : screenPts)
         {
-            dl.AddCircleFilled(sp, 3.5f, IM_COL32(255, 255, 255, 255));
+            dl.AddCircleFilled(sp, 3.5f, TIMEGUI_COL32(255, 255, 255, 255));
         }
     }
 
@@ -580,7 +578,7 @@ void VectorEditorSubmode::DrawPropertiesSidebar(SpriteMode *mode)
 
     dl.PushClipRect(previewPos, TEVector2(previewPos.x + previewBox, previewPos.y + previewBox), true);
     dl.AddRectFilled(previewPos, TEVector2(previewPos.x + previewBox, previewPos.y + previewBox),
-                     IM_COL32(15, 15, 20, 255), 4.0f);
+                     TIMEGUI_COL32(15, 15, 20, 255), 4.0f);
 
     if (!mode->m_VectorFrames.IsEmpty() && m_PreviewFrameIndex >= 0 &&
         m_PreviewFrameIndex < (int)mode->m_VectorFrames.Size())

@@ -1,7 +1,6 @@
 #include "../SpriteMode.hpp"
 #include "../SpriteScriptRuntime.hpp"
 #include "EditorMode.hpp"
-#include <cstdlib>
 
 #if defined(TE_HAS_PLUGIN_MCPPLUGIN) || defined(TE_PLUGIN_MCPPLUGIN) || 1
 
@@ -21,7 +20,7 @@ static TEVector4 HexToColor(const TEString &hex)
 
     if (h.length() == 6)
     {
-        unsigned long val = std::strtoul(h.c_str(), nullptr, 16);
+        unsigned long val = ::strtoul(h.c_str(), nullptr, 16);
         float r = ((val >> 16) & 0xFF) / 255.0f;
         float g = ((val >> 8) & 0xFF) / 255.0f;
         float b = (val & 0xFF) / 255.0f;
@@ -29,7 +28,7 @@ static TEVector4 HexToColor(const TEString &hex)
     }
     else if (h.length() >= 8)
     {
-        unsigned long val = std::strtoul(h.c_str(), nullptr, 16);
+        unsigned long val = ::strtoul(h.c_str(), nullptr, 16);
         float r = ((val >> 24) & 0xFF) / 255.0f;
         float g = ((val >> 16) & 0xFF) / 255.0f;
         float b = ((val >> 8) & 0xFF) / 255.0f;

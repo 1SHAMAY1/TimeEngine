@@ -23,6 +23,8 @@
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "TestHarness.hpp"
+#include "TestRegistry.hpp"
 #include "EditorMode.hpp"
 #include "Layers/EditorLayer.hpp"
 #include "MCPToolRegistry.hpp"
@@ -45,12 +47,6 @@
 #endif
 
 #include "Utils/TEFileSystem.hpp"
-#include <algorithm>
-#include <cctype>
-#include <fstream>
-#include <sstream>
-#include <thread>
-#include <vector>
 
 TE_REGISTER_PLUGIN(MCPPlugin);
 
@@ -62,7 +58,7 @@ void MCPPlugin::OnLoad()
 {
     TE_CORE_INFO("[MCPPlugin] Starting HTTP/SSE MCP server...");
     m_Running = true;
-    m_ServerThread = std::thread(&MCPPlugin::ServerThreadMain, this);
+    m_ServerThread = TEThread(&MCPPlugin::ServerThreadMain, this);
 }
 
 void MCPPlugin::OnUnload()
@@ -78,7 +74,7 @@ void MCPPlugin::OnUnload()
     }
     // Close all SSE clients
     {
-        std::lock_guard<std::mutex> lock(m_SSEMutex);
+        TELockGuard lock(m_SSEMutex);
         for (auto &c : m_SSEClients)
         {
             if (c.Active)
@@ -94,7 +90,7 @@ void MCPPlugin::OnUnload()
     }
     // Close all SSE clients
     {
-        std::lock_guard<std::mutex> lock(m_SSEMutex);
+        TELockGuard lock(m_SSEMutex);
         for (auto &c : m_SSEClients)
         {
             if (c.Active)
@@ -109,9 +105,6 @@ void MCPPlugin::OnUnload()
 
     TE_CORE_INFO("[MCPPlugin] MCP server stopped.");
 }
-
-#include "TestHarness.hpp"
-#include "TestRegistry.hpp"
 
 void MCPPlugin::RegisterTests()
 {
@@ -259,7 +252,7 @@ void MCPPlugin::ServerThreadMain()
             {
                 // Handle each connection on its own thread so SSE streams don't block
                 uintptr_t clientHandle = (uintptr_t)client;
-                std::thread([this, clientHandle]() { HandleConnection(clientHandle); }).detach();
+                TEThread([this, clientHandle]() { HandleConnection(clientHandle); }).detach();
             }
         }
 
@@ -337,7 +330,7 @@ void MCPPlugin::HandleConnection(uintptr_t clientSocket)
 
         // Register as an active SSE client
         {
-            std::lock_guard<std::mutex> lock(m_SSEMutex);
+            TELockGuard<TEMutex> lock(m_SSEMutex);
             m_SSEClients.Add({clientSocket, true});
         }
 
@@ -353,12 +346,12 @@ void MCPPlugin::HandleConnection(uintptr_t clientSocket)
 #endif
             // Sleep 15 s in 100 ms increments so we respect m_Running
             for (int i = 0; i < 150 && m_Running; ++i)
-                std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                TESleepForMilliseconds(100);
         }
 
         // Mark client as inactive
         {
-            std::lock_guard<std::mutex> lock(m_SSEMutex);
+            TELockGuard<TEMutex> lock(m_SSEMutex);
             for (auto &c : m_SSEClients)
             {
                 if (c.Socket == clientSocket)
@@ -476,25 +469,19 @@ void MCPPlugin::HandleConnection(uintptr_t clientSocket)
         // ------------------------------------------------------------------
         else if (rpcMethod == "tools/list")
         {
-            std::ostringstream json;
-            json << "{\"jsonrpc\":\"2.0\",\"id\":" << idStr << ",\"result\":{\"tools\":[";
+            TEString json = "{\"jsonrpc\":\"2.0\",\"id\":" + idStr + ",\"result\":{\"tools\":[";
 
             const auto &tools = MCPToolRegistry::GetTools();
-            for (size_t i = 0; i < tools.size(); i++)
+            for (size_t i = 0; i < tools.Num(); i++)
             {
                 if (i > 0)
-                    json << ",";
-                json << "{"
-                     << "\"name\":\"" << tools[i].Name << "\","
-                     << "\"description\":\"" << tools[i].Description << "\","
-                     << "\"inputSchema\":"
-                     << (tools[i].InputSchemaJson.empty() ? "{\"type\":\"object\",\"properties\":{}}"
-                                                          : tools[i].InputSchemaJson)
-                     << "}";
+                    json += ",";
+                json += "{\"name\":\"" + tools[i].Name + "\",\"description\":\"" + tools[i].Description + "\",\"inputSchema\":" +
+                        (tools[i].InputSchemaJson.IsEmpty() ? "{\"type\":\"object\",\"properties\":{}}" : tools[i].InputSchemaJson) + "}";
             }
 
-            json << "]}}";
-            responseJson = json.str();
+            json += "]}}";
+            responseJson = json;
         }
         // ------------------------------------------------------------------
         // MCP: tools/call
@@ -620,8 +607,7 @@ TEString MCPPlugin::Tool_GetSceneHierarchy()
         if (!scene)
             break;
 
-        std::ostringstream ss;
-        ss << "Scene: " << scene->GetName() << "\\nEntities:";
+        TEString ss = "Scene: " + scene->GetName() + "\\nEntities:";
         auto &manager = scene->GetEntityManager();
         for (EntityID id : manager.GetAliveEntities())
         {
@@ -629,9 +615,9 @@ TEString MCPPlugin::Tool_GetSceneHierarchy()
             TEString name = "Entity";
             if (entity.HasComponent<TagComponent>())
                 name = entity.GetComponent<TagComponent>()->Tag;
-            ss << "\\n- [" << id << "] " << name;
+            ss += "\\n- [" + TEString::FromUInt64(id) + "] " + name;
         }
-        return "\"" + ss.str() + "\"";
+        return "\"" + ss + "\"";
     }
     return "\"No active scene\"";
 }
@@ -639,7 +625,7 @@ TEString MCPPlugin::Tool_GetSceneHierarchy()
 TEString MCPPlugin::Tool_CreateEntity(const TEString &paramsJson)
 {
     TEString name = ExtractString(paramsJson, "name");
-    if (name.empty())
+    if (name.IsEmpty())
         name = "NewEntity";
 
     const auto &layers = Application::Get().GetLayerStack();
@@ -700,14 +686,9 @@ TEString MCPPlugin::Tool_CreateSprite(const TEString &paramsJson)
     TEString fullPath = Project::GetAssetDirectory() / relPath / (name + ".tesprite");
     TEFileSystem::CreateDirectories(fullPath.GetParentPath());
 
-    std::ofstream file(fullPath.c_str());
-    if (!file.is_open())
+    TEString content = "Sprite: " + name + "\nTexture: 0\nUVs: 0 0 1 1\n";
+    if (!TEFileSystem::WriteAllText(fullPath, content))
         return "\"Error: Cannot write to " + fullPath + "\"";
-
-    file << "Sprite: " << name.c_str() << "\n";
-    file << "Texture: 0\n";
-    file << "UVs: 0 0 1 1\n";
-    file.close();
 
     return "\"Created sprite at: " + fullPath + "\"";
 }
@@ -1030,7 +1011,7 @@ TEString MCPPlugin::Tool_SetEntityProperties(const TEString &paramsJson)
             {
                 if (c)
                 {
-                    const auto *meta = Scene::GetGlobalComponentRegistry().GetMetadata(std::type_index(typeid(*c)));
+                    const auto *meta = Scene::GetGlobalComponentRegistry().GetMetadata(typeid(*c).hash_code());
                     TEString cClassName = meta ? meta->ClassName : "";
                     if (cClassName.empty() && typeid(*c) == typeid(TransformComponent))
                     {
@@ -1318,7 +1299,7 @@ void MCPPlugin::SendSSEEvent(uintptr_t socket, const TEString &eventName, const 
 
 void MCPPlugin::BroadcastSSE(const TEString &eventName, const TEString &data)
 {
-    std::lock_guard<std::mutex> lock(m_SSEMutex);
+    TELockGuard lock(m_SSEMutex);
     for (auto &client : m_SSEClients)
     {
         if (!client.Active)
@@ -1335,7 +1316,7 @@ void MCPPlugin::BroadcastSSE(const TEString &eventName, const TEString &data)
 
 void MCPPlugin::CleanupSSEClients()
 {
-    std::lock_guard<std::mutex> lock(m_SSEMutex);
+    TELockGuard lock(m_SSEMutex);
     for (int32_t i = (int32_t)m_SSEClients.Num() - 1; i >= 0; --i)
     {
         if (!m_SSEClients[i].Active)
@@ -1415,14 +1396,7 @@ int64_t MCPPlugin::ExtractInt(const TEString &json, const TEString &key)
         }
     }
     TEString numStr = json.Substr(valStart, valEnd - valStart);
-    try
-    {
-        return std::stoll(numStr);
-    }
-    catch (...)
-    {
-        return -1;
-    }
+    return numStr.ToInt64();
 }
 
 // Extract a JSON object value: finds the '{' after the key and returns balanced braces

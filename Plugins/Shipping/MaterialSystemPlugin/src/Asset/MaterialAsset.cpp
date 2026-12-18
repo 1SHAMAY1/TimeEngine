@@ -1,9 +1,12 @@
 #include "Asset/MaterialAsset.hpp"
+#include "AssetManager.hpp"
 #include "Asset/MaterialAssetSerializer.hpp"
 #include "Log.h"
 #include "Graph/MaterialNodes_Inputs.hpp"
 #include "Graph/MaterialNodes_Slabs.hpp"
 #include "Graph/MaterialOutputNode.hpp"
+
+TE_REGISTER_ASSET(MaterialAsset);
 
 MaterialAsset::MaterialAsset(const TEString &name) : m_Name(name), m_Graph(name) {}
 

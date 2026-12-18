@@ -6,7 +6,6 @@
 #include "TScriptParser.hpp"
 #include "TScriptValue.hpp"
 #include "TimeGUI.hpp"
-#include <functional>
 
 struct SpriteScriptContext
 {
@@ -26,7 +25,7 @@ struct SpriteScriptContext
 class SpriteScriptRuntime
 {
 public:
-    using NativeFn = std::function<TScriptValue(const TEArray<TScriptValue> &)>;
+    using NativeFn = TEFunction<TScriptValue(const TEArray<TScriptValue> &)>;
 
     SpriteScriptRuntime();
     ~SpriteScriptRuntime() = default;
@@ -34,7 +33,9 @@ public:
     bool Compile(const TEString &sourceCode);
     bool IsValid() const { return m_IsValid; }
     const TEString &GetCompileError() const { return m_CompileError; }
+    const TScriptDiagnostic &GetCompileDiagnostic() const { return m_CompileDiagnostic; }
     const TEString &GetRuntimeError() const { return m_RuntimeError; }
+    TEArray<TEString> GetBuiltinFunctionNames() const;
 
     void Execute(TimeGUI::TimeGUIDrawList dl, const TEVector2 &origin, const TEVector2 &canvasSize, float time,
                  float dt, int frameIndex, int totalFrames, int pixelWidth = 32, int pixelHeight = 32);
@@ -70,6 +71,7 @@ private:
     bool m_IsValid = false;
     TEString m_SourceCode;
     TEString m_CompileError;
+    TScriptDiagnostic m_CompileDiagnostic;
     TEString m_RuntimeError;
 
     SpriteScriptContext m_Context;

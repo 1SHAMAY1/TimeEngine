@@ -1,5 +1,4 @@
 #include "StoryInstance.hpp"
-#include <sstream>
 
 StoryInstance::StoryInstance() { Reset(); }
 
@@ -93,7 +92,7 @@ TEString StoryInstance::Continue()
         {
             m_CurrentSpeaker = node->Speaker;
             TEString raw = node->Text;
-            if (!node->LocalizedKey.empty() && m_StringTable.HasString(node->LocalizedKey))
+            if (!node->LocalizedKey.IsEmpty() && m_StringTable.HasString(node->LocalizedKey))
             {
                 raw = m_StringTable.GetRawString(node->LocalizedKey);
             }
@@ -110,16 +109,16 @@ TEString StoryInstance::Continue()
             m_CurrentSpeaker = node->Speaker;
             // Gather choices with their target connection node IDs
             auto conns = m_Graph.GetConnectionsFromNode(node->ID);
-            for (size_t c = 0; c < node->Choices.Size(); ++c)
+            for (size_t c = 0; c < node->Choices.Num(); ++c)
             {
                 StoryChoice choice = node->Choices[c];
                 choice.Index = static_cast<int>(c);
 
                 // Find connection attached to output pin for this choice
-                if (c < node->OutputPins.Size())
+                if (c < node->OutputPins.Num())
                 {
                     uint64_t pinId = node->OutputPins[c].ID;
-                    for (size_t k = 0; k < conns.Size(); ++k)
+                    for (size_t k = 0; k < conns.Num(); ++k)
                     {
                         if (conns[k].SourcePinID == pinId)
                         {
@@ -128,7 +127,7 @@ TEString StoryInstance::Continue()
                         }
                     }
                 }
-                m_CurrentChoices.push_back(choice);
+                m_CurrentChoices.Add(choice);
             }
 
             m_bCanContinue = false; // Pause at choice
@@ -138,8 +137,8 @@ TEString StoryInstance::Continue()
         case NarrativeNodeType::Condition:
         {
             bool eval = m_Blackboard.EvaluateCondition(node->ConditionVar, node->ConditionOp, node->ConditionValue);
-            uint64_t truePinId = node->OutputPins.Size() > 0 ? node->OutputPins[0].ID : 0;
-            uint64_t falsePinId = node->OutputPins.Size() > 1 ? node->OutputPins[1].ID : 0;
+            uint64_t truePinId = node->OutputPins.Num() > 0 ? node->OutputPins[0].ID : 0;
+            uint64_t falsePinId = node->OutputPins.Num() > 1 ? node->OutputPins[1].ID : 0;
 
             uint64_t nextPin = eval ? truePinId : falsePinId;
             m_CurrentNodeID = m_Graph.GetNextNode(node->ID, nextPin);
@@ -148,23 +147,23 @@ TEString StoryInstance::Continue()
 
         case NarrativeNodeType::Action:
         {
-            if (!node->ActionVar.empty())
+            if (!node->ActionVar.IsEmpty())
             {
                 m_Blackboard.ApplyMutation(node->ActionVar, node->ActionOp, node->ActionValue);
             }
 
-            if (!node->CustomFunction.empty())
+            if (!node->CustomFunction.IsEmpty())
             {
                 TEArray<NarrativeValue> args;
-                if (!node->CustomArgs.empty())
+                if (!node->CustomArgs.IsEmpty())
                     args.Add(NarrativeValue::Parse(node->CustomArgs));
                 CallFunction(node->CustomFunction, args);
             }
 
-            if (!node->QuestID.empty())
+            if (!node->QuestID.IsEmpty())
             {
                 m_QuestManager.SetQuestStatus(node->QuestID, node->TargetQuestStatus);
-                if (!node->ObjectiveID.empty())
+                if (!node->ObjectiveID.IsEmpty())
                 {
                     m_QuestManager.CompleteObjective(node->QuestID, node->ObjectiveID);
                 }
@@ -176,7 +175,7 @@ TEString StoryInstance::Continue()
 
         case NarrativeNodeType::Divert:
         {
-            if (!node->DivertTargetKnot.empty())
+            if (!node->DivertTargetKnot.IsEmpty())
             {
                 JumpToKnot(node->DivertTargetKnot);
             }
@@ -239,11 +238,11 @@ bool StoryInstance::ChooseChoiceIndex(int index)
         return m_YarnRunner.ChooseChoiceIndex(index);
     }
 
-    if (index < 0 || index >= static_cast<int>(m_CurrentChoices.size()))
+    if (index < 0 || index >= static_cast<int>(m_CurrentChoices.Num()))
         return false;
 
     uint64_t targetNodeId = m_CurrentChoices[index].TargetNodeID;
-    m_CurrentChoices.clear();
+    m_CurrentChoices.Clear();
 
     if (targetNodeId != 0)
     {
@@ -312,7 +311,7 @@ TEString StoryInstance::SaveStateNativeText() const
 {
     TEString result;
     result += "StoryState: Version 1\n";
-    result += "CurrentNodeID: " + TEString(std::to_string(m_CurrentNodeID).c_str()) + "\n";
+    result += "CurrentNodeID: " + TEString::FromUInt64(m_CurrentNodeID) + "\n";
     result += m_Blackboard.SerializeNativeText();
     result += m_QuestManager.SerializeNativeText();
     return result;
@@ -320,7 +319,7 @@ TEString StoryInstance::SaveStateNativeText() const
 
 bool StoryInstance::LoadStateNativeText(const TEString &text)
 {
-    if (text.empty())
+    if (text.IsEmpty())
         return false;
 
     TEArray<TEString> lines = text.Split('\n');
@@ -328,9 +327,9 @@ bool StoryInstance::LoadStateNativeText(const TEString &text)
     {
         line = line.Trim();
 
-        if (line.find("CurrentNodeID: ") == 0)
+        if (line.Find("CurrentNodeID: ") == 0)
         {
-            m_CurrentNodeID = std::stoull(line.substr(15));
+            m_CurrentNodeID = line.Substr(15).ToUInt64();
             m_bCanContinue = (m_CurrentNodeID != 0);
         }
     }

@@ -32,11 +32,15 @@ void SpriteEditorLayer::OnDetach()
     }
 }
 
-void SpriteEditorLayer::OnUpdate()
+void SpriteEditorLayer::OnUpdate(Timestep ts)
 {
-    float dt = TimeGUI::GetIO().DeltaTime;
-    if (dt > 0.05f)
-        dt = 0.05f;
+    float dt = ts.GetSeconds();
+    if (dt <= 0.0f || dt > 0.1f)
+    {
+        dt = TimeGUI::GetIO().DeltaTime;
+        if (dt <= 0.0f || dt > 0.1f)
+            dt = 0.016f;
+    }
 
     if (m_SpriteMode)
     {

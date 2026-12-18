@@ -2,7 +2,6 @@
 
 #include "../SpriteEditorTypes.hpp"
 #include "ISubmode.hpp"
-#include <vector>
 
 enum class PixelToolType
 {

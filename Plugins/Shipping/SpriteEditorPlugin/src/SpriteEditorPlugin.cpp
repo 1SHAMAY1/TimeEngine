@@ -2,6 +2,8 @@
 #include "Log.h"
 #include "EditorMode.hpp"
 #include "SpriteMode.hpp"
+#include "TestHarness.hpp"
+#include "TestRegistry.hpp"
 
 void SpriteEditorPlugin::OnLoad()
 {
@@ -14,9 +16,6 @@ void SpriteEditorPlugin::OnUnload()
     TE_CORE_INFO("[SpriteEditorPlugin] Unloading...");
     EditorModeRegistry::UnregisterMode("Sprite Mode");
 }
-
-#include "TestHarness.hpp"
-#include "TestRegistry.hpp"
 
 void SpriteEditorPlugin::RegisterTests()
 {

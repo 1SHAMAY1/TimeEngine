@@ -4,8 +4,7 @@
 #include "Submodes/CodeEditorSubmode.hpp"
 #include "Submodes/PixelPaintSubmode.hpp"
 #include "Submodes/VectorEditorSubmode.hpp"
-#include <algorithm>
-#include <cstring>
+#include "MathUtils.hpp"
 
 SpriteMode::SpriteMode()
 {
@@ -14,7 +13,7 @@ SpriteMode::SpriteMode()
 
     // Seed default procedural script template
     auto templates = SpriteModeLibrary::GetPresetTemplates();
-    if (!templates.empty())
+    if (!templates.IsEmpty())
     {
         m_ProcBuffer = templates[0].Code;
         m_ScriptRuntime->Compile(m_ProcBuffer);
@@ -42,7 +41,7 @@ SpriteMode::SpriteMode()
     PixelFrame initialFrame;
     PixelLayer initialLayer;
     initialLayer.Name = "Layer 1";
-    initialLayer.Pixels.resize(m_PixelGridWidth * m_PixelGridHeight, TEVector4(0, 0, 0, 0));
+    initialLayer.Pixels.Resize(m_PixelGridWidth * m_PixelGridHeight, TEVector4(0, 0, 0, 0));
     initialFrame.Layers.Add(initialLayer);
     m_PixelFrames.Add(initialFrame);
     m_ActiveFrameIndex = 0;
@@ -88,20 +87,20 @@ void SpriteMode::OnUpdate(float dt)
 
     if (m_ExportLayer && m_ExportLayer->IsOpen())
     {
-        m_ExportLayer->OnUpdate();
+        m_ExportLayer->OnUpdate(Timestep(dt));
     }
 
     // Advance procedural animation timeline
     if (m_ProcAnimPlaying && m_ProcFPS > 0.0f)
     {
         m_ProcAnimTime += dt;
-        int nextFrame = (int)(m_ProcAnimTime * m_ProcFPS);
+        int nextFrame = TECast<int>(m_ProcAnimTime * m_ProcFPS);
         if (m_ProcTotalFrames > 0)
         {
             if (m_ProcAnimLoop)
                 m_ProcAnimFrame = nextFrame % m_ProcTotalFrames;
             else
-                m_ProcAnimFrame = std::min(nextFrame, m_ProcTotalFrames - 1);
+                m_ProcAnimFrame = Min(nextFrame, m_ProcTotalFrames - 1);
         }
     }
 }
@@ -121,7 +120,7 @@ void SpriteMode::OnTimeGUIRender()
     TEVector4 activeCol(0.20f, 0.45f, 0.85f, 1.0f);
     TEVector4 inactiveCol(0.18f, 0.18f, 0.22f, 1.0f);
 
-    for (int i = 0; i < (int)m_Submodes.Size(); i++)
+    for (int i = 0; i < m_Submodes.Num(); i++)
     {
         const auto &submode = m_Submodes[i];
         if (!submode)
@@ -153,7 +152,7 @@ void SpriteMode::OnTimeGUIRender()
     TimeGUI::Separator();
 
     // ── Render Active Submode ──────────────────────────────────────────────────
-    if (m_ActiveSubmodeIndex >= 0 && m_ActiveSubmodeIndex < (int)m_Submodes.Size())
+    if (m_ActiveSubmodeIndex >= 0 && m_ActiveSubmodeIndex < m_Submodes.Num())
     {
         m_Submodes[m_ActiveSubmodeIndex]->OnTimeGUIRender(nullptr, this);
     }
@@ -170,7 +169,7 @@ void SpriteMode::OnTimeGUIRender()
 
 void SpriteMode::OnExit()
 {
-    if (m_ActiveSubmodeIndex >= 0 && m_ActiveSubmodeIndex < (int)m_Submodes.Size())
+    if (m_ActiveSubmodeIndex >= 0 && m_ActiveSubmodeIndex < m_Submodes.Num())
     {
         m_Submodes[m_ActiveSubmodeIndex]->OnExit(this);
     }
@@ -189,7 +188,7 @@ bool SpriteMode::OnShortcut(const TEString &shortcutId)
         return true;
     }
 
-    if (m_ActiveSubmodeIndex >= 0 && m_ActiveSubmodeIndex < (int)m_Submodes.Size())
+    if (m_ActiveSubmodeIndex >= 0 && m_ActiveSubmodeIndex < m_Submodes.Num())
     {
         return m_Submodes[m_ActiveSubmodeIndex]->OnShortcut(shortcutId, this);
     }
@@ -203,12 +202,12 @@ void SpriteMode::AddColorToHistory(TEVector4 color)
     m_ColorHistory.RemoveBy(
         [&](const TEVector4 &c)
         {
-            return std::abs(c.x - color.x) < 0.001f && std::abs(c.y - color.y) < 0.001f &&
-                   std::abs(c.z - color.z) < 0.001f && std::abs(c.w - color.w) < 0.001f;
+            return Abs(c.x - color.x) < 0.001f && Abs(c.y - color.y) < 0.001f &&
+                   Abs(c.z - color.z) < 0.001f && Abs(c.w - color.w) < 0.001f;
         });
     m_ColorHistory.Insert(0, color);
-    if (m_ColorHistory.Size() > 16)
-        m_ColorHistory.RemoveAt(m_ColorHistory.Size() - 1);
+    if (m_ColorHistory.Num() > 16)
+        m_ColorHistory.RemoveAt(m_ColorHistory.Num() - 1);
 }
 
 void SpriteMode::SaveUndoState()
@@ -216,7 +215,7 @@ void SpriteMode::SaveUndoState()
     if (m_IsUndoingRedoing)
         return;
 
-    m_RedoStack.clear();
+    m_RedoStack.Clear();
 
     SpriteModeState state;
     state.VectorElements = m_VectorElements;
@@ -229,18 +228,18 @@ void SpriteMode::SaveUndoState()
     state.ActiveLayerIndex = m_ActiveLayerIndex;
 
     m_UndoStack.Add(state);
-    if (m_UndoStack.Size() > 50)
+    if (m_UndoStack.Num() > 50)
         m_UndoStack.RemoveAt(0);
 }
 
 void SpriteMode::Undo()
 {
-    if (m_UndoStack.Size() <= 1)
+    if (m_UndoStack.Num() <= 1)
         return;
 
     m_IsUndoingRedoing = true;
     m_RedoStack.Add(m_UndoStack.Last());
-    m_UndoStack.RemoveAt(m_UndoStack.Size() - 1);
+    m_UndoStack.RemoveAt(m_UndoStack.Num() - 1);
 
     auto &state = m_UndoStack.Last();
     m_VectorElements = state.VectorElements;
@@ -267,7 +266,7 @@ void SpriteMode::Redo()
 
     m_IsUndoingRedoing = true;
     auto state = m_RedoStack.Last();
-    m_RedoStack.RemoveAt(m_RedoStack.Size() - 1);
+    m_RedoStack.RemoveAt(m_RedoStack.Num() - 1);
     m_UndoStack.Add(state);
 
     m_VectorElements = state.VectorElements;
@@ -313,7 +312,7 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
 {
     const TEArray<VectorElement> *elementsToDraw = &m_VectorElements;
     int idx = (frameIndex >= 0) ? frameIndex : m_ActiveVectorFrameIndex;
-    if (idx >= 0 && idx < (int)m_VectorFrames.Size())
+    if (idx >= 0 && idx < m_VectorFrames.Num())
     {
         elementsToDraw = &m_VectorFrames[idx].Elements;
     }
@@ -321,13 +320,13 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
     if (!elementsToDraw)
         return;
 
-    for (int i = 0; i < (int)elementsToDraw->size(); i++)
+    for (int i = 0; i < elementsToDraw->Num(); i++)
     {
         const auto &elem = (*elementsToDraw)[i];
         unsigned int fillCol = TimeGUI::ColorConvertFloat4ToU32(elem.FillColor);
         unsigned int strokeCol = TimeGUI::ColorConvertFloat4ToU32(elem.StrokeColor);
 
-        if (elem.Type == VectorShapeType::Rectangle && elem.Points.size() >= 2)
+        if (elem.Type == VectorShapeType::Rectangle && elem.Points.Num() >= 2)
         {
             TEVector2 p1 = TEVector2(origin.x + (elem.Points[0].x * cellSize.x + pan.x) * zoom,
                                      origin.y + (elem.Points[0].y * cellSize.y + pan.y) * zoom);
@@ -337,7 +336,7 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
             if (elem.StrokeThickness > 0.0f)
                 dl.AddRect(p1, p2, strokeCol, elem.StrokeRounding, 0, elem.StrokeThickness * zoom);
         }
-        else if (elem.Type == VectorShapeType::Circle && !elem.Points.empty())
+        else if (elem.Type == VectorShapeType::Circle && !elem.Points.IsEmpty())
         {
             TEVector2 center = TEVector2(origin.x + (elem.Points[0].x * cellSize.x + pan.x) * zoom,
                                          origin.y + (elem.Points[0].y * cellSize.y + pan.y) * zoom);
@@ -346,7 +345,7 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
             if (elem.StrokeThickness > 0.0f)
                 dl.AddCircle(center, r, strokeCol, 0, elem.StrokeThickness * zoom);
         }
-        else if (elem.Type == VectorShapeType::Triangle && elem.Points.size() >= 3)
+        else if (elem.Type == VectorShapeType::Triangle && elem.Points.Num() >= 3)
         {
             TEVector2 p1 = TEVector2(origin.x + (elem.Points[0].x * cellSize.x + pan.x) * zoom,
                                      origin.y + (elem.Points[0].y * cellSize.y + pan.y) * zoom);
@@ -361,54 +360,54 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
                 dl.AddPolyline(triPts, 4, strokeCol, 0, elem.StrokeThickness * zoom);
             }
         }
-        else if (elem.Type == VectorShapeType::Semicircle && elem.Points.size() >= 1)
+        else if (elem.Type == VectorShapeType::Semicircle && elem.Points.Num() >= 1)
         {
             TEVector2 center = TEVector2(origin.x + (elem.Points[0].x * cellSize.x + pan.x) * zoom,
                                          origin.y + (elem.Points[0].y * cellSize.y + pan.y) * zoom);
             float r = elem.Radius * cellSize.x * zoom;
             const int segs = 32;
             TEArray<TEVector2> arcPts;
-            arcPts.reserve(segs + 2);
-            arcPts.push_back(center);
+            arcPts.Reserve(segs + 2);
+            arcPts.Add(center);
             for (int s = 0; s <= segs; s++)
             {
                 float a = 3.14159265f + (3.14159265f * (float)s / (float)segs);
-                arcPts.push_back(TEVector2(center.x + std::cos(a) * r, center.y + std::sin(a) * r));
+                arcPts.Add(TEVector2(center.x + Cos(a) * r, center.y + Sin(a) * r));
             }
-            dl.AddConvexPolyFilled(arcPts.data(), (int)arcPts.size(), fillCol);
+            dl.AddConvexPolyFilled(arcPts.GetData(), arcPts.Num(), fillCol);
             if (elem.StrokeThickness > 0.0f)
             {
-                arcPts.push_back(center);
-                dl.AddPolyline(arcPts.data(), (int)arcPts.size(), strokeCol, 0, elem.StrokeThickness * zoom);
+                arcPts.Add(center);
+                dl.AddPolyline(arcPts.GetData(), arcPts.Num(), strokeCol, 0, elem.StrokeThickness * zoom);
             }
         }
-        else if (elem.Type == VectorShapeType::Pen && elem.Points.size() >= 2)
+        else if (elem.Type == VectorShapeType::Pen && elem.Points.Num() >= 2)
         {
             TEArray<TEVector2> screenPts;
-            screenPts.reserve(elem.Points.size());
+            screenPts.Reserve(elem.Points.Num());
             for (const auto &pt : elem.Points)
             {
-                screenPts.push_back(TEVector2(origin.x + (pt.x * cellSize.x + pan.x) * zoom,
-                                              origin.y + (pt.y * cellSize.y + pan.y) * zoom));
+                screenPts.Add(TEVector2(origin.x + (pt.x * cellSize.x + pan.x) * zoom,
+                                        origin.y + (pt.y * cellSize.y + pan.y) * zoom));
             }
-            if (elem.FillColor.w > 0.01f && screenPts.size() >= 3)
+            if (elem.FillColor.w > 0.01f && screenPts.Num() >= 3)
             {
-                dl.AddConvexPolyFilled(screenPts.data(), (int)screenPts.size(), fillCol);
+                dl.AddConvexPolyFilled(screenPts.GetData(), screenPts.Num(), fillCol);
             }
             if (elem.StrokeThickness > 0.0f)
             {
-                dl.AddPolyline(screenPts.data(), (int)screenPts.size(), strokeCol, 0, elem.StrokeThickness * zoom);
+                dl.AddPolyline(screenPts.GetData(), screenPts.Num(), strokeCol, 0, elem.StrokeThickness * zoom);
             }
         }
 
         if (i == selectedIdx)
         {
             // Draw selection halo
-            if (!elem.Points.empty())
+            if (!elem.Points.IsEmpty())
             {
                 TEVector2 p1 = TEVector2(origin.x + (elem.Points[0].x * cellSize.x + pan.x) * zoom,
                                          origin.y + (elem.Points[0].y * cellSize.y + pan.y) * zoom);
-                dl.AddCircle(p1, 6.0f, IM_COL32(0, 200, 255, 255), 0, 2.0f);
+                dl.AddCircle(p1, 6.0f, TIMEGUI_COL32(0, 200, 255, 255), 0, 2.0f);
             }
         }
     }
@@ -418,7 +417,7 @@ void SpriteMode::RenderPixelGrid(TimeGUI::TimeGUIDrawList dl, TEVector2 origin, 
                                  TEVector2 pan, int frameIndex)
 {
     int idx = (frameIndex >= 0) ? frameIndex : m_ActiveFrameIndex;
-    if (idx < 0 || idx >= (int)m_PixelFrames.size())
+    if (idx < 0 || idx >= m_PixelFrames.Num())
         return;
 
     const auto &frame = m_PixelFrames[idx];
@@ -428,7 +427,7 @@ void SpriteMode::RenderPixelGrid(TimeGUI::TimeGUIDrawList dl, TEVector2 origin, 
     // Composite all visible layers
     for (const auto &layer : frame.Layers)
     {
-        if (!layer.Visible || layer.Pixels.size() < (size_t)(m_PixelGridWidth * m_PixelGridHeight))
+        if (!layer.Visible || layer.Pixels.Num() < TECast<int>(m_PixelGridWidth * m_PixelGridHeight))
             continue;
 
         for (int y = 0; y < m_PixelGridHeight; y++)

@@ -1,11 +1,10 @@
 #pragma once
 
 #include "PreRequisites.h"
-#include "AssetEditor.hpp"
-#include "Editor/Graph/NodeCanvas.hpp"
+#include "DualViewAssetEditor.hpp"
 #include "Editor/MaterialPreviewViewport.hpp"
 
-class MaterialAssetEditor : public AssetEditor
+class MaterialAssetEditor : public DualViewAssetEditor
 {
 public:
     MaterialAssetEditor();
@@ -14,19 +13,22 @@ public:
     virtual TEString GetAssetType() const override { return "MaterialAsset"; }
     virtual TEString GetAssetExtension() const override { return ".tematerial"; }
     virtual TEString GetAssetCategory() const override { return "Rendering"; }
-    virtual TEString GetAssetDescription() const override { return "Modular node-based shader graph material"; }
-    virtual TEString CreateDefaultTemplate(const TEString &name) const override
-    {
-        return "{\n  \"Material\": {\n    \"Name\": \"" + name +
-               "\",\n    \"Shader\": \"DefaultPBR\",\n    \"Nodes\": []\n  }\n}";
-    }
-    virtual void DrawEditor(EditorTab &tab) override;
+    virtual TEString GetAssetDescription() const override { return "PBR shader & surface material definition"; }
+    virtual TEString CreateDefaultTemplate(const TEString &name) const override;
+
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
 
-private:
-    void DrawDetailsPanel(Graph &graph, const TERef<GraphNode> &selectedNode);
+protected:
+    virtual void OnGraphToScript(Graph &graph, TEString &outScript) override;
+    virtual bool OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError) override;
+    virtual void OnDrawVarEdit(EditorTab &tab) override;
+    virtual void OnDrawViewport(const TEVector2 &size) override;
 
-    NodeCanvas m_Canvas;
+private:
     MaterialPreviewViewport m_PreviewViewport;
-    bool m_PaletteInitialized = false;
+    TEString m_MaterialName = "Material";
+    TEColor m_BaseColor = TEColor(1.0f, 1.0f, 1.0f, 1.0f);
+    float m_Roughness = 0.5f;
+    float m_Metallic = 0.0f;
+    float m_NormalScale = 1.0f;
 };

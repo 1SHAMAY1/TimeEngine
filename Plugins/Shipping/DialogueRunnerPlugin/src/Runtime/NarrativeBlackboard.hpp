@@ -4,9 +4,8 @@
 #include "GameplayUtils.hpp"
 #include "../NarrativeTypes.hpp"
 #include "NarrativeValue.hpp"
-#include <functional>
 
-using VariableChangeCallback = std::function<void(const TEString &varName, const NarrativeValue &newValue)>;
+using VariableChangeCallback = TEFunction<void(const TEString &varName, const NarrativeValue &newValue)>;
 
 class NarrativeBlackboard
 {

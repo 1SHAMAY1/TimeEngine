@@ -1,6 +1,9 @@
 #include "DialogueTreeAsset.hpp"
+#include "AssetManager.hpp"
 #include "Log.h"
 #include "DialogueTreeSerializer.hpp"
+
+TE_REGISTER_ASSET(DialogueTreeAsset);
 
 DialogueTreeAsset::DialogueTreeAsset() { m_Graph.ResetToDefaultEntry(); }
 

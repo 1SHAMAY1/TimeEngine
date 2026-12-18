@@ -3,10 +3,6 @@
 #include "Plugin/IPlugin.hpp"
 #include "PreRequisites.h"
 #include "GameplayUtils.hpp"
-#include <atomic>
-#include <functional>
-#include <mutex>
-#include <thread>
 
 // Represents a connected SSE client waiting for server-sent events
 struct SSEClient
@@ -81,10 +77,10 @@ private:
     void CleanupSSEClients();
 
 private:
-    std::thread m_ServerThread;
-    std::atomic<bool> m_Running{false};
+    TEThread m_ServerThread;
+    TEAtomic<bool> m_Running{false};
     uintptr_t m_ListenSocket = 0; // SOCKET
 
-    std::mutex m_SSEMutex;
+    TEMutex m_SSEMutex;
     TEArray<SSEClient> m_SSEClients;
 };

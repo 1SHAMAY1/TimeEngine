@@ -3,7 +3,15 @@
 #include "AssetManager.hpp"
 #include "Log.h"
 #include "AssetEditorRegistry.hpp"
-#include "Editor/DialogueGraphAssetEditor.hpp"
+#include "Editor/DialogueAssetEditor.hpp"
+#include "TestHarness.hpp"
+#include "TestRegistry.hpp"
+#include "Runtime/NarrativeValue.hpp"
+#include "Runtime/NarrativeBlackboard.hpp"
+#include "Runtime/QuestManager.hpp"
+#include "Runtime/StoryInstance.hpp"
+#include "Runtime/Localization/NarrativeStringTable.hpp"
+#include "Graph/DialogueGraph.hpp"
 
 void DialogueRunnerPlugin::OnLoad()
 {
@@ -15,8 +23,8 @@ void DialogueRunnerPlugin::OnLoad()
 
     // Register the visual graph editor into the AssetEditorRegistry
     // so ContentBrowserPanel can open .tedialogue files by double-click
-    AssetEditorRegistry::Register(CreateRef<DialogueGraphAssetEditor>());
-    TE_CORE_INFO("[DialogueRunnerPlugin] Registered DialogueGraphAssetEditor for asset type: DialogueTree");
+    AssetEditorRegistry::Register(CreateRef<DialogueAssetEditor>());
+    TE_CORE_INFO("[DialogueRunnerPlugin] Registered DialogueAssetEditor for asset type: DialogueTree");
 
     TE_CORE_INFO("[DialogueRunnerPlugin] Ready. Runtime, Visual Graph Editor, and Quest System loaded.");
 }
@@ -26,15 +34,6 @@ void DialogueRunnerPlugin::OnUnload()
     TE_CORE_INFO("[DialogueRunnerPlugin] Unloading...");
     TE_CORE_INFO("[DialogueRunnerPlugin] Unloaded.");
 }
-
-#include "TestHarness.hpp"
-#include "TestRegistry.hpp"
-#include "Runtime/NarrativeValue.hpp"
-#include "Runtime/NarrativeBlackboard.hpp"
-#include "Runtime/QuestManager.hpp"
-#include "Runtime/StoryInstance.hpp"
-#include "Runtime/Localization/NarrativeStringTable.hpp"
-#include "Graph/DialogueGraph.hpp"
 
 void DialogueRunnerPlugin::RegisterTests()
 {
@@ -50,7 +49,7 @@ void DialogueRunnerPlugin::RegisterTests()
                                    TE_CHECK_EQ(vInt.AsInt(), 42);
 
                                    TE_CHECK_EQ(vFloat.GetType(), NarrativeValueType::Float);
-                                   TE_CHECK(std::abs(vFloat.AsFloat() - 3.14f) < 0.001f);
+                                   TE_CHECK(Abs(vFloat.AsFloat() - 3.14f) < 0.001f);
 
                                    TE_CHECK_EQ(vBool.GetType(), NarrativeValueType::Bool);
                                    TE_CHECK_EQ(vBool.AsBool(), true);

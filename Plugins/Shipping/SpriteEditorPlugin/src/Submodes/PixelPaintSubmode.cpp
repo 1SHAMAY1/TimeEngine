@@ -1,23 +1,23 @@
-#include "PixelPaintSubmode.hpp"
+﻿#include "PixelPaintSubmode.hpp"
 #include "../SpriteEditorLayer.hpp"
 #include "../SpriteMode.hpp"
 #include "Input.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
-#include <queue>
+#include "MathUtils.hpp"
+#include "EngineTypes/TEPlumbing.hpp"
 
 PixelPaintSubmode::PixelPaintSubmode() {}
 
 void PixelPaintSubmode::OnEnter(SpriteMode *mode)
 {
-    if (mode && mode->m_PixelFrames.empty())
+    if (mode && mode->m_PixelFrames.IsEmpty())
     {
         PixelFrame frame;
         PixelLayer layer;
         layer.Name = "Layer 1";
-        layer.Pixels.resize(mode->m_PixelGridWidth * mode->m_PixelGridHeight, TEVector4(0, 0, 0, 0));
-        frame.Layers.push_back(layer);
-        mode->m_PixelFrames.push_back(frame);
+        layer.Pixels.Resize(mode->m_PixelGridWidth * mode->m_PixelGridHeight, TEVector4(0, 0, 0, 0));
+        frame.Layers.Add(layer);
+        mode->m_PixelFrames.Add(frame);
         mode->m_ActiveFrameIndex = 0;
         mode->m_ActiveLayerIndex = 0;
     }
@@ -25,7 +25,7 @@ void PixelPaintSubmode::OnEnter(SpriteMode *mode)
 
 void PixelPaintSubmode::OnUpdate(float dt, SpriteMode *mode)
 {
-    if (!mode || mode->m_PixelFrames.empty())
+    if (!mode || mode->m_PixelFrames.IsEmpty())
         return;
 
     // Live looping animation player
@@ -36,7 +36,7 @@ void PixelPaintSubmode::OnUpdate(float dt, SpriteMode *mode)
         if (m_AnimationTimer >= frameDuration)
         {
             m_AnimationTimer -= frameDuration;
-            m_PreviewFrameIndex = (m_PreviewFrameIndex + 1) % (int)mode->m_PixelFrames.size();
+            m_PreviewFrameIndex = (m_PreviewFrameIndex + 1) % mode->m_PixelFrames.Num();
         }
     }
 }
@@ -87,14 +87,14 @@ void PixelPaintSubmode::OnTimeGUIRender(SpriteEditorLayer *layer, SpriteMode *mo
         return;
 
     // Ensure at least one frame & layer exist
-    if (mode->m_PixelFrames.empty())
+    if (mode->m_PixelFrames.IsEmpty())
     {
         PixelFrame frame;
         PixelLayer l;
         l.Name = "Layer 1";
-        l.Pixels.resize(mode->m_PixelGridWidth * mode->m_PixelGridHeight, TEVector4(0, 0, 0, 0));
-        frame.Layers.push_back(l);
-        mode->m_PixelFrames.push_back(frame);
+        l.Pixels.Resize(mode->m_PixelGridWidth * mode->m_PixelGridHeight, TEVector4(0, 0, 0, 0));
+        frame.Layers.Add(l);
+        mode->m_PixelFrames.Add(frame);
         mode->m_ActiveFrameIndex = 0;
         mode->m_ActiveLayerIndex = 0;
     }
@@ -145,7 +145,7 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
     TimeGUI::Separator();
 
     float availW = TimeGUI::GetContentRegionAvail().x;
-    float btnW = std::max(56.0f, (availW - 8.0f) * 0.5f);
+    float btnW = Max(56.0f, (availW - 8.0f) * 0.5f);
 
     auto ToolBtn = [&](const TEString &label, PixelToolType type, const char *tooltip)
     {
@@ -217,7 +217,7 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
     TimeGUI::SameLine();
     if (TimeGUI::Button("<->", TEVector2(32, 24)))
     {
-        std::swap(mode->m_PixelPaintColor, m_SecondaryColor);
+        TESwap(mode->m_PixelPaintColor, m_SecondaryColor);
     }
     TimeGUI::SameLine();
     TimeGUI::ColorEdit4("##Sec", (float *)&m_SecondaryColor,
@@ -244,7 +244,7 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
         }
         else
         {
-            int maxFrame = Max(0, (int)mode->m_PixelFrames.size() - 1);
+            int maxFrame = (mode->m_PixelFrames.Num() > 0) ? static_cast<int>(mode->m_PixelFrames.Num() - 1) : 0;
             TimeGUI::SliderInt("Keyframe", &m_OnionKeyframeIndex, 0, maxFrame);
         }
         TimeGUI::SliderFloat("Ghost Alpha", &m_OnionOpacity, 0.05f, 0.80f, "%.2f");
@@ -322,19 +322,19 @@ void PixelPaintSubmode::DrawAnimationFrameStrip(SpriteMode *mode)
         PixelFrame newFrame;
         PixelLayer newLayer;
         newLayer.Name = "Layer 1";
-        newLayer.Pixels.resize(mode->m_PixelGridWidth * mode->m_PixelGridHeight, TEVector4(0, 0, 0, 0));
-        newFrame.Layers.push_back(newLayer);
-        mode->m_PixelFrames.push_back(newFrame);
-        mode->m_ActiveFrameIndex = (int)mode->m_PixelFrames.size() - 1;
+        newLayer.Pixels.Resize(mode->m_PixelGridWidth * mode->m_PixelGridHeight, TEVector4(0, 0, 0, 0));
+        newFrame.Layers.Add(newLayer);
+        mode->m_PixelFrames.Add(newFrame);
+        mode->m_ActiveFrameIndex = mode->m_PixelFrames.Num() - 1;
         mode->SaveUndoState();
     }
 
     if (TimeGUI::Button("Duplicate", TEVector2(-1, 24)))
     {
-        if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < (int)mode->m_PixelFrames.size())
+        if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
         {
             PixelFrame copy = mode->m_PixelFrames[mode->m_ActiveFrameIndex];
-            mode->m_PixelFrames.insert(mode->m_PixelFrames.begin() + mode->m_ActiveFrameIndex + 1, copy);
+            mode->m_PixelFrames.Insert(mode->m_ActiveFrameIndex + 1, copy);
             mode->m_ActiveFrameIndex++;
             mode->SaveUndoState();
         }
@@ -343,7 +343,7 @@ void PixelPaintSubmode::DrawAnimationFrameStrip(SpriteMode *mode)
     TimeGUI::Separator();
 
     // Frame Cards Stack
-    for (int i = 0; i < (int)mode->m_PixelFrames.size(); i++)
+    for (int i = 0; i < mode->m_PixelFrames.Num(); i++)
     {
         TimeGUI::PushID(i);
         bool isCurrent = (mode->m_ActiveFrameIndex == i);
@@ -363,11 +363,11 @@ void PixelPaintSubmode::DrawAnimationFrameStrip(SpriteMode *mode)
         TimeGUI::SameLine();
         if (TimeGUI::Button("X", TEVector2(26, 42)))
         {
-            if (mode->m_PixelFrames.size() > 1)
+            if (mode->m_PixelFrames.Num() > 1)
             {
-                mode->m_PixelFrames.erase(mode->m_PixelFrames.begin() + i);
-                if (mode->m_ActiveFrameIndex >= (int)mode->m_PixelFrames.size())
-                    mode->m_ActiveFrameIndex = (int)mode->m_PixelFrames.size() - 1;
+                mode->m_PixelFrames.RemoveAt(i);
+                if (mode->m_ActiveFrameIndex >= mode->m_PixelFrames.Num())
+                    mode->m_ActiveFrameIndex = mode->m_PixelFrames.Num() - 1;
                 mode->SaveUndoState();
                 TimeGUI::PopID();
                 break;
@@ -384,7 +384,7 @@ static void DrawPixelBufferSpans(TimeGUI::TimeGUIDrawList &dl, const TEArray<TEV
                                  const TEVector2 &origin, float cellDim, float opacity = 1.0f,
                                  const TEVector4 &tint = TEVector4(1.0f, 1.0f, 1.0f, 1.0f))
 {
-    if (pixels.empty() || gridW <= 0 || gridH <= 0 || pixels.size() < (size_t)(gridW * gridH))
+    if (pixels.IsEmpty() || gridW <= 0 || gridH <= 0 || pixels.Num() < gridW * gridH)
         return;
 
     for (int y = 0; y < gridH; ++y)
@@ -407,8 +407,8 @@ static void DrawPixelBufferSpans(TimeGUI::TimeGUIDrawList &dl, const TEArray<TEV
                     startX = x;
                     runColor = c;
                 }
-                else if (fabsf(c.x - runColor.x) > 0.001f || fabsf(c.y - runColor.y) > 0.001f ||
-                         fabsf(c.z - runColor.z) > 0.001f || fabsf(c.w - runColor.w) > 0.001f)
+                else if (Abs(c.x - runColor.x) > 0.001f || Abs(c.y - runColor.y) > 0.001f ||
+                         Abs(c.z - runColor.z) > 0.001f || Abs(c.w - runColor.w) > 0.001f)
                 {
                     // Flush run
                     TEVector2 p1 = TEVector2(origin.x + startX * cellDim, origin.y + y * cellDim);
@@ -450,7 +450,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     dl.PushClipRect(canvasPos, TEVector2(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y), true);
     dl.AddRectFilled(canvasPos, TEVector2(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y),
-                     IM_COL32(18, 18, 22, 255));
+                     TIMEGUI_COL32(18, 18, 22, 255));
 
     int gridW = Max(1, mode->m_PixelGridWidth);
     int gridH = Max(1, mode->m_PixelGridHeight);
@@ -460,15 +460,15 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
         return;
     }
 
-    if (mode->m_CanvasZoom <= 0.01f || std::isnan(mode->m_CanvasZoom) || std::isinf(mode->m_CanvasZoom))
+    if (mode->m_CanvasZoom <= 0.01f || mode->m_CanvasZoom != mode->m_CanvasZoom || mode->m_CanvasZoom > 1e30f || mode->m_CanvasZoom < -1e30f)
         mode->m_CanvasZoom = 1.0f;
-    if (std::isnan(mode->m_CanvasPan.x) || std::isinf(mode->m_CanvasPan.x))
+    if (mode->m_CanvasPan.x != mode->m_CanvasPan.x || mode->m_CanvasPan.x > 1e30f || mode->m_CanvasPan.x < -1e30f)
         mode->m_CanvasPan.x = 0.0f;
-    if (std::isnan(mode->m_CanvasPan.y) || std::isinf(mode->m_CanvasPan.y))
+    if (mode->m_CanvasPan.y != mode->m_CanvasPan.y || mode->m_CanvasPan.y > 1e30f || mode->m_CanvasPan.y < -1e30f)
         mode->m_CanvasPan.y = 0.0f;
 
     float cellDim = Min(canvasSize.x / (float)gridW, canvasSize.y / (float)gridH) * mode->m_CanvasZoom;
-    if (cellDim <= 0.001f || std::isnan(cellDim) || std::isinf(cellDim))
+    if (cellDim <= 0.001f || cellDim != cellDim || cellDim > 1e30f || cellDim < -1e30f)
         cellDim = 1.0f;
 
     TEVector2 origin = TEVector2(canvasPos.x + (canvasSize.x - gridW * cellDim) * 0.5f + mode->m_CanvasPan.x,
@@ -476,7 +476,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
 
     // 1. Checkerboard Background (Batched base rect + alternating grid blocks)
     dl.AddRectFilled(origin, TEVector2(origin.x + gridW * cellDim, origin.y + gridH * cellDim),
-                     IM_COL32(26, 26, 30, 255));
+                     TIMEGUI_COL32(26, 26, 30, 255));
     float checkSize = Max(16.0f, cellDim);
     for (float y = 0; y < gridH * cellDim; y += checkSize)
     {
@@ -489,14 +489,14 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                 dl.AddRectFilled(TEVector2(origin.x + x, origin.y + y),
                                  TEVector2(origin.x + Min(x + checkSize, gridW * cellDim),
                                            origin.y + Min(y + checkSize, gridH * cellDim)),
-                                 IM_COL32(34, 34, 40, 255));
+                                 TIMEGUI_COL32(34, 34, 40, 255));
             }
         }
     }
 
     // 2. Seamless 3x3 Tilemap Wrap Preview
     if (m_SeamlessTileWrap && mode->m_ActiveFrameIndex >= 0 &&
-        mode->m_ActiveFrameIndex < (int)mode->m_PixelFrames.size())
+        mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
     {
         const auto &frame = mode->m_PixelFrames[mode->m_ActiveFrameIndex];
         for (int dy = -1; dy <= 1; ++dy)
@@ -519,10 +519,10 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
     }
 
     // 3. Bidirectional Onion Skinning (Past & Future Frames + Specific Keyframe)
-    if (m_EnableOnionSkin && mode->m_PixelFrames.size() > 1)
+    if (m_EnableOnionSkin && mode->m_PixelFrames.Num() > 1)
     {
         int curF = mode->m_ActiveFrameIndex;
-        int totalF = (int)mode->m_PixelFrames.size();
+        int totalF = mode->m_PixelFrames.Num();
 
         auto DrawGhost = [&](int fIdx, float baseAlpha, const TEVector4 &tint)
         {
@@ -567,10 +567,10 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
     }
 
     // 4. Composite Visible Layers of Active Frame (with Span Merging)
-    if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < (int)mode->m_PixelFrames.size())
+    if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
     {
         auto &frame = mode->m_PixelFrames[mode->m_ActiveFrameIndex];
-        for (size_t l = 0; l < frame.Layers.size(); l++)
+        for (int l = 0; l < frame.Layers.Num(); l++)
         {
             const auto &layer = frame.Layers[l];
             if (layer.Visible)
@@ -586,12 +586,12 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
         for (int y = 0; y <= gridH; y++)
         {
             dl.AddLine(TEVector2(origin.x, origin.y + y * cellDim),
-                       TEVector2(origin.x + gridW * cellDim, origin.y + y * cellDim), IM_COL32(50, 50, 55, 100));
+                       TEVector2(origin.x + gridW * cellDim, origin.y + y * cellDim), TIMEGUI_COL32(50, 50, 55, 100));
         }
         for (int x = 0; x <= gridW; x++)
         {
             dl.AddLine(TEVector2(origin.x + x * cellDim, origin.y),
-                       TEVector2(origin.x + x * cellDim, origin.y + gridH * cellDim), IM_COL32(50, 50, 55, 100));
+                       TEVector2(origin.x + x * cellDim, origin.y + gridH * cellDim), TIMEGUI_COL32(50, 50, 55, 100));
         }
     }
 
@@ -599,16 +599,16 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
     if (m_ActiveTool == PixelToolType::MirrorPen)
     {
         float midX = origin.x + (gridW * 0.5f) * cellDim;
-        dl.AddLine(TEVector2(midX, origin.y), TEVector2(midX, origin.y + gridH * cellDim), IM_COL32(0, 200, 255, 180),
+        dl.AddLine(TEVector2(midX, origin.y), TEVector2(midX, origin.y + gridH * cellDim), TIMEGUI_COL32(0, 200, 255, 180),
                    1.5f);
     }
 
     // 6. Interactive Painting
     bool hovered = TimeGUI::IsWindowHovered();
-    if (hovered && mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < (int)mode->m_PixelFrames.size())
+    if (hovered && mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
     {
         auto &frame = mode->m_PixelFrames[mode->m_ActiveFrameIndex];
-        if (mode->m_ActiveLayerIndex >= 0 && mode->m_ActiveLayerIndex < (int)frame.Layers.size())
+        if (mode->m_ActiveLayerIndex >= 0 && mode->m_ActiveLayerIndex < frame.Layers.Num())
         {
             auto &layer = frame.Layers[mode->m_ActiveLayerIndex];
             if (!layer.Locked)
@@ -622,14 +622,14 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                     // Hover Cursor Highlight
                     TEVector2 h1 = TEVector2(origin.x + cellX * cellDim, origin.y + cellY * cellDim);
                     TEVector2 h2 = TEVector2(h1.x + cellDim, h1.y + cellDim);
-                    dl.AddRect(h1, h2, IM_COL32(255, 255, 255, 200), 0.0f, 0, 1.5f);
+                    dl.AddRect(h1, h2, TIMEGUI_COL32(255, 255, 255, 200), 0.0f, 0, 1.5f);
 
                     if (m_ActiveTool == PixelToolType::MirrorPen)
                     {
                         int mirrorX = gridW - 1 - cellX;
                         TEVector2 m1 = TEVector2(origin.x + mirrorX * cellDim, origin.y + cellY * cellDim);
                         TEVector2 m2 = TEVector2(m1.x + cellDim, m1.y + cellDim);
-                        dl.AddRect(m1, m2, IM_COL32(0, 200, 255, 200), 0.0f, 0, 1.5f);
+                        dl.AddRect(m1, m2, TIMEGUI_COL32(0, 200, 255, 200), 0.0f, 0, 1.5f);
                     }
 
                     if (TimeGUI::IsMouseDown(TimeGUIMouseButton_Left))
@@ -692,7 +692,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
         float wheel = TimeGUI::GetIO().MouseWheel;
         if (wheel != 0.0f)
         {
-            mode->m_CanvasZoom = std::clamp(mode->m_CanvasZoom + wheel * 0.15f, 0.2f, 20.0f);
+            mode->m_CanvasZoom = Clamp(mode->m_CanvasZoom + wheel * 0.15f, 0.2f, 20.0f);
         }
         if (TimeGUI::IsMouseDragging(TimeGUIMouseButton_Right) || TimeGUI::IsMouseDragging(TimeGUIMouseButton_Middle))
         {
@@ -705,7 +705,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
     TimeGUI::SetCursorPos(TEVector2(12, canvasSize.y - 28));
     TimeGUI::TextColored(TEVector4(0.8f, 0.8f, 0.8f, 0.9f), "x%.2f [%dx%d] Frame %d/%d", mode->m_CanvasZoom,
                          mode->m_PixelGridWidth, mode->m_PixelGridHeight, mode->m_ActiveFrameIndex + 1,
-                         (int)mode->m_PixelFrames.size());
+                         mode->m_PixelFrames.Num());
 
     dl.PopClipRect();
     TimeGUI::EndChild();
@@ -723,10 +723,10 @@ void PixelPaintSubmode::DrawLiveAnimatedPreview(SpriteMode *mode)
 
     dl.PushClipRect(previewPos, TEVector2(previewPos.x + previewBox, previewPos.y + previewBox), true);
     dl.AddRectFilled(previewPos, TEVector2(previewPos.x + previewBox, previewPos.y + previewBox),
-                     IM_COL32(15, 15, 20, 255), 4.0f);
+                     TIMEGUI_COL32(15, 15, 20, 255), 4.0f);
 
-    if (!mode->m_PixelFrames.empty() && m_PreviewFrameIndex >= 0 &&
-        m_PreviewFrameIndex < (int)mode->m_PixelFrames.size())
+    if (!mode->m_PixelFrames.IsEmpty() && m_PreviewFrameIndex >= 0 &&
+        m_PreviewFrameIndex < mode->m_PixelFrames.Num())
     {
         const auto &frame = mode->m_PixelFrames[m_PreviewFrameIndex];
         int gridW = Max(1, mode->m_PixelGridWidth);
@@ -766,23 +766,23 @@ void PixelPaintSubmode::DrawLayersPanel(SpriteMode *mode)
     TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "LAYERS");
     TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 36);
 
-    if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < (int)mode->m_PixelFrames.size())
+    if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
     {
         auto &frame = mode->m_PixelFrames[mode->m_ActiveFrameIndex];
 
         if (TimeGUI::Button("+", TEVector2(26, 20)))
         {
             PixelLayer newLayer;
-            newLayer.Name = "Layer " + TEString::FromInt(static_cast<int>(frame.Layers.size()) + 1);
-            newLayer.Pixels.resize(mode->m_PixelGridWidth * mode->m_PixelGridHeight, TEVector4(0, 0, 0, 0));
-            frame.Layers.push_back(newLayer);
-            mode->m_ActiveLayerIndex = (int)frame.Layers.size() - 1;
+            newLayer.Name = "Layer " + TEString::FromInt(frame.Layers.Num() + 1);
+            newLayer.Pixels.Resize(mode->m_PixelGridWidth * mode->m_PixelGridHeight, TEVector4(0, 0, 0, 0));
+            frame.Layers.Add(newLayer);
+            mode->m_ActiveLayerIndex = frame.Layers.Num() - 1;
             mode->SaveUndoState();
         }
 
         TimeGUI::Separator();
 
-        for (int l = (int)frame.Layers.size() - 1; l >= 0; l--)
+        for (int l = frame.Layers.Num() - 1; l >= 0; l--)
         {
             TimeGUI::PushID(l);
             auto &layer = frame.Layers[l];
@@ -792,7 +792,7 @@ void PixelPaintSubmode::DrawLayersPanel(SpriteMode *mode)
             TimeGUI::SameLine();
 
             float totalRowW = TimeGUI::GetContentRegionAvail().x;
-            float nameW = std::max(50.0f, totalRowW - 48.0f);
+            float nameW = Max(50.0f, totalRowW - 48.0f);
 
             if (TimeGUI::Selectable(layer.Name.c_str(), active, 0, TEVector2(nameW, 20)))
             {
@@ -816,17 +816,17 @@ void PixelPaintSubmode::DrawTransformPanel(SpriteMode *mode)
     TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "TRANSFORM");
     TimeGUI::Separator();
 
-    if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < (int)mode->m_PixelFrames.size())
+    if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
     {
         auto &frame = mode->m_PixelFrames[mode->m_ActiveFrameIndex];
-        if (mode->m_ActiveLayerIndex >= 0 && mode->m_ActiveLayerIndex < (int)frame.Layers.size())
+        if (mode->m_ActiveLayerIndex >= 0 && mode->m_ActiveLayerIndex < frame.Layers.Num())
         {
             auto &layer = frame.Layers[mode->m_ActiveLayerIndex];
             int w = mode->m_PixelGridWidth;
             int h = mode->m_PixelGridHeight;
 
             float availW = TimeGUI::GetContentRegionAvail().x;
-            float btnW = std::max(60.0f, (availW - 8.0f) * 0.5f);
+            float btnW = Max(60.0f, (availW - 8.0f) * 0.5f);
 
             // Flip Horizontal
             if (TimeGUI::Button("Flip Horiz", TEVector2(btnW, 24)))
@@ -835,7 +835,7 @@ void PixelPaintSubmode::DrawTransformPanel(SpriteMode *mode)
                 {
                     for (int x = 0; x < w / 2; x++)
                     {
-                        std::swap(layer.Pixels[y * w + x], layer.Pixels[y * w + (w - 1 - x)]);
+                        TESwap(layer.Pixels[y * w + x], layer.Pixels[y * w + (w - 1 - x)]);
                     }
                 }
                 mode->SaveUndoState();
@@ -849,7 +849,7 @@ void PixelPaintSubmode::DrawTransformPanel(SpriteMode *mode)
                 {
                     for (int x = 0; x < w; x++)
                     {
-                        std::swap(layer.Pixels[y * w + x], layer.Pixels[(h - 1 - y) * w + x]);
+                        TESwap(layer.Pixels[y * w + x], layer.Pixels[(h - 1 - y) * w + x]);
                     }
                 }
                 mode->SaveUndoState();
@@ -882,7 +882,7 @@ void PixelPaintSubmode::DrawPalettesPanel(SpriteMode *mode)
     TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "PALETTES");
     TimeGUI::Separator();
 
-    for (int i = 0; i < (int)mode->m_ColorHistory.size() && i < 16; i++)
+    for (int i = 0; i < (int)mode->m_ColorHistory.Num() && i < 16; i++)
     {
         TimeGUI::PushID(i);
         const auto &col = mode->m_ColorHistory[i];
@@ -890,7 +890,7 @@ void PixelPaintSubmode::DrawPalettesPanel(SpriteMode *mode)
         {
             mode->m_PixelPaintColor = col;
         }
-        if ((i + 1) % 6 != 0 && i + 1 < (int)mode->m_ColorHistory.size())
+        if ((i + 1) % 6 != 0 && i + 1 < (int)mode->m_ColorHistory.Num())
             TimeGUI::SameLine();
         TimeGUI::PopID();
     }
@@ -909,8 +909,8 @@ void PixelPaintSubmode::DrawResizeModal(SpriteMode *mode)
         TimeGUI::InputInt("Width", &m_NewResizeWidth);
         TimeGUI::InputInt("Height", &m_NewResizeHeight);
 
-        m_NewResizeWidth = std::clamp(m_NewResizeWidth, 4, 512);
-        m_NewResizeHeight = std::clamp(m_NewResizeHeight, 4, 512);
+        m_NewResizeWidth = Clamp(m_NewResizeWidth, 4, 512);
+        m_NewResizeHeight = Clamp(m_NewResizeHeight, 4, 512);
 
         TimeGUI::Spacing();
         TimeGUI::Checkbox("Maintain Aspect Ratio", &m_MaintainAspectRatio);
@@ -932,8 +932,8 @@ void PixelPaintSubmode::DrawResizeModal(SpriteMode *mode)
                 {
                     TEArray<TEVector4> resized;
                     resized.Resize(newW * newH, TEVector4(0, 0, 0, 0));
-                    int copyW = std::min(oldW, newW);
-                    int copyH = std::min(oldH, newH);
+                    int copyW = Min(oldW, newW);
+                    int copyH = Min(oldH, newH);
 
                     for (int y = 0; y < copyH; y++)
                     {
@@ -1006,30 +1006,32 @@ void PixelPaintSubmode::FloodFill(TEArray<TEVector4> &pixels, int width, int hei
 {
     if (startX < 0 || startX >= width || startY < 0 || startY >= height)
         return;
-    if (std::abs(targetCol.x - fillCol.x) < 0.001f && std::abs(targetCol.y - fillCol.y) < 0.001f &&
-        std::abs(targetCol.z - fillCol.z) < 0.001f && std::abs(targetCol.w - fillCol.w) < 0.001f)
+    if (Abs(targetCol.x - fillCol.x) < 0.001f && Abs(targetCol.y - fillCol.y) < 0.001f &&
+        Abs(targetCol.z - fillCol.z) < 0.001f && Abs(targetCol.w - fillCol.w) < 0.001f)
         return;
 
-    std::queue<std::pair<int, int>> q;
-    q.push({startX, startY});
+    TEArray<TEPair<int, int>> q;
+    q.Add({startX, startY});
+    size_t head = 0;
 
-    while (!q.empty())
+    while (head < q.Num())
     {
-        auto [cx, cy] = q.front();
-        q.pop();
+        auto pt = q[head++];
+        int cx = pt.Key;
+        int cy = pt.Value;
 
         if (cx < 0 || cx >= width || cy < 0 || cy >= height)
             continue;
 
         auto &c = pixels[cy * width + cx];
-        if (std::abs(c.x - targetCol.x) < 0.01f && std::abs(c.y - targetCol.y) < 0.01f &&
-            std::abs(c.z - targetCol.z) < 0.01f && std::abs(c.w - targetCol.w) < 0.01f)
+        if (Abs(c.x - targetCol.x) < 0.01f && Abs(c.y - targetCol.y) < 0.01f &&
+            Abs(c.z - targetCol.z) < 0.01f && Abs(c.w - targetCol.w) < 0.01f)
         {
             c = fillCol;
-            q.push({cx + 1, cy});
-            q.push({cx - 1, cy});
-            q.push({cx, cy + 1});
-            q.push({cx, cy - 1});
+            q.Add({cx + 1, cy});
+            q.Add({cx - 1, cy});
+            q.Add({cx, cy + 1});
+            q.Add({cx, cy - 1});
         }
     }
 }
@@ -1042,8 +1044,8 @@ void PixelPaintSubmode::ReplaceColor(TEArray<TEVector4> &pixels, int width, int 
         for (int x = 0; x < width; x++)
         {
             auto &c = pixels[y * width + x];
-            if (std::abs(c.x - targetCol.x) < 0.01f && std::abs(c.y - targetCol.y) < 0.01f &&
-                std::abs(c.z - targetCol.z) < 0.01f && std::abs(c.w - targetCol.w) < 0.01f)
+            if (Abs(c.x - targetCol.x) < 0.01f && Abs(c.y - targetCol.y) < 0.01f &&
+                Abs(c.z - targetCol.z) < 0.01f && Abs(c.w - targetCol.w) < 0.01f)
             {
                 c = fillCol;
             }
@@ -1055,3 +1057,4 @@ void PixelPaintSubmode::DrawBresenhamLine(TEArray<TEVector4> &pixels, int width,
                                           int y1, const TEVector4 &col, int size)
 {
 }
+

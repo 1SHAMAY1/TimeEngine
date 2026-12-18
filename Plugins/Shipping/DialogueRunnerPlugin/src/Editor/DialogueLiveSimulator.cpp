@@ -1,6 +1,6 @@
 #include "DialogueLiveSimulator.hpp"
 #include "TimeGUI.hpp"
-#include <sstream>
+
 
 void DialogueLiveSimulator::StartSimulation(const DialogueGraph &graph)
 {

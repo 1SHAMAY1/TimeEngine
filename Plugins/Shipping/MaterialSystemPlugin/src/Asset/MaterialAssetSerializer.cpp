@@ -3,31 +3,29 @@
 #include "Log.h"
 #include "Graph/MaterialNodeRegistry.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
 
 bool MaterialAssetSerializer::SerializeMaterial(const MaterialAsset &asset, const TEString &filepath)
 {
-    std::ofstream hout(filepath.c_str());
-    if (!hout.is_open())
-    {
-        TE_CORE_ERROR("MaterialAssetSerializer: Failed to open {0} for writing", filepath);
-        return false;
-    }
-
-    hout << "MaterialAsset: " << asset.GetName().c_str() << "\n";
-    hout << "Handle: " << asset.GetHandle() << "\n";
-    hout << "BlendMode: " << asset.GetCompileResult().BlendMode.c_str() << "\n";
-    hout << "ShadingModel: " << asset.GetCompileResult().ShadingModel.c_str() << "\n";
-    hout << "TwoSided: " << (asset.GetCompileResult().TwoSided ? 1 : 0) << "\n\n";
+    TEString text;
+    text += "MaterialAsset: " + asset.GetName() + "\n";
+    text += "Handle: " + TEString::FromUInt64(asset.GetHandle()) + "\n";
+    text += "BlendMode: " + asset.GetCompileResult().BlendMode + "\n";
+    text += "ShadingModel: " + asset.GetCompileResult().ShadingModel + "\n";
+    text += "TwoSided: " + TEString::FromInt(asset.GetCompileResult().TwoSided ? 1 : 0) + "\n\n";
 
     GraphSerializer graphSer(const_cast<Graph &>(asset.GetGraph()));
     TEString graphText;
     if (graphSer.SerializeToString(graphText))
     {
-        hout << graphText.c_str();
+        text += graphText;
     }
 
-    hout.close();
+    if (!TEFileSystem::WriteAllText(filepath, text))
+    {
+        TE_CORE_ERROR("MaterialAssetSerializer: Failed to open {0} for writing", filepath);
+        return false;
+    }
+
     return true;
 }
 
@@ -53,7 +51,7 @@ bool MaterialAssetSerializer::DeserializeMaterial(MaterialAsset &asset, const TE
         }
         else if (line.StartsWith("Handle: "))
         {
-            asset.SetHandle(static_cast<uint64_t>(line.Mid(8).ToInt64()));
+            asset.SetHandle(TECast<uint64_t>(line.Mid(8).ToInt64()));
         }
         else if (line.StartsWith("Graph: "))
         {
@@ -79,37 +77,37 @@ bool MaterialAssetSerializer::DeserializeMaterial(MaterialAsset &asset, const TE
 
 bool MaterialAssetSerializer::SerializeInstance(const MaterialInstanceAsset &asset, const TEString &filepath)
 {
-    std::ofstream hout(filepath.c_str());
-    if (!hout.is_open())
+    TEString text;
+    text += "MaterialInstanceAsset: " + asset.GetName() + "\n";
+    text += "Handle: " + TEString::FromUInt64(asset.GetHandle()) + "\n";
+    text += "ParentMaterial: " + asset.GetParentMaterialPath() + "\n";
+
+    text += "ScalarOverridesCount: " + TEString::FromInt(TECast<int>(asset.GetScalarOverrides().Num())) + "\n";
+    for (const auto &pair : asset.GetScalarOverrides())
+    {
+        text += "  Scalar: " + pair.first + "=" + TEString::FromFloat(pair.second) + "\n";
+    }
+
+    text += "VectorOverridesCount: " + TEString::FromInt(TECast<int>(asset.GetVectorOverrides().Num())) + "\n";
+    for (const auto &pair : asset.GetVectorOverrides())
+    {
+        const auto &v = pair.second;
+        text += "  Vector: " + pair.first + "=" + TEString::FromFloat(v.x) + " " + TEString::FromFloat(v.y) + " "
+             + TEString::FromFloat(v.z) + " " + TEString::FromFloat(v.w) + "\n";
+    }
+
+    text += "TextureOverridesCount: " + TEString::FromInt(TECast<int>(asset.GetTextureOverrides().Num())) + "\n";
+    for (const auto &pair : asset.GetTextureOverrides())
+    {
+        text += "  Texture: " + pair.first + "=" + pair.second + "\n";
+    }
+
+    if (!TEFileSystem::WriteAllText(filepath, text))
     {
         TE_CORE_ERROR("MaterialAssetSerializer: Failed to open instance {0} for writing", filepath);
         return false;
     }
 
-    hout << "MaterialInstanceAsset: " << asset.GetName().c_str() << "\n";
-    hout << "Handle: " << asset.GetHandle() << "\n";
-    hout << "ParentMaterial: " << asset.GetParentMaterialPath().c_str() << "\n";
-
-    hout << "ScalarOverridesCount: " << asset.GetScalarOverrides().Num() << "\n";
-    for (const auto &pair : asset.GetScalarOverrides())
-    {
-        hout << "  Scalar: " << pair.first.c_str() << "=" << pair.second << "\n";
-    }
-
-    hout << "VectorOverridesCount: " << asset.GetVectorOverrides().Num() << "\n";
-    for (const auto &pair : asset.GetVectorOverrides())
-    {
-        const auto &v = pair.second;
-        hout << "  Vector: " << pair.first.c_str() << "=" << v.x << " " << v.y << " " << v.z << " " << v.w << "\n";
-    }
-
-    hout << "TextureOverridesCount: " << asset.GetTextureOverrides().Num() << "\n";
-    for (const auto &pair : asset.GetTextureOverrides())
-    {
-        hout << "  Texture: " << pair.first.c_str() << "=" << pair.second.c_str() << "\n";
-    }
-
-    hout.close();
     return true;
 }
 
@@ -133,7 +131,7 @@ bool MaterialAssetSerializer::DeserializeInstance(MaterialInstanceAsset &asset, 
         }
         else if (line.StartsWith("Handle: "))
         {
-            asset.SetHandle(static_cast<uint64_t>(line.Mid(8).ToInt64()));
+            asset.SetHandle(TECast<uint64_t>(line.Mid(8).ToInt64()));
         }
         else if (line.StartsWith("ParentMaterial: "))
         {

@@ -13,7 +13,7 @@ void SpriteExportLayer::OnAttach() {}
 
 void SpriteExportLayer::OnDetach() {}
 
-void SpriteExportLayer::OnUpdate()
+void SpriteExportLayer::OnUpdate(Timestep ts)
 {
     if (!m_IsOpen || !m_SpriteMode)
         return;
@@ -29,7 +29,9 @@ void SpriteExportLayer::OnUpdate()
     if (frameCount <= 0)
         return;
 
-    float dt = TimeGUI::GetIO().DeltaTime;
+    float dt = ts.GetSeconds();
+    if (dt <= 0.0f || dt > 0.1f)
+        dt = TimeGUI::GetIO().DeltaTime;
 
     // Advance live playback timer for spritesheet animation preview
     if (m_AnimPlaying && m_AnimFPS > 0)
@@ -99,7 +101,7 @@ void SpriteExportLayer::Open(SpriteMode *mode)
 
     if (frameCount > 0)
     {
-        m_SheetCols = Clamp((int)std::ceil(Sqrt((float)frameCount)), 1, frameCount);
+        m_SheetCols = Clamp(TECast<int>(Ceil(Sqrt(TECast<float>(frameCount)))), 1, frameCount);
         m_SheetRows = (frameCount + m_SheetCols - 1) / m_SheetCols;
     }
     else
@@ -398,9 +400,9 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
 
     // 1. Background Box & Clip Rect
     dl.AddRectFilled(previewPos, TEVector2(previewPos.x + previewSize.x, previewPos.y + previewSize.y),
-                     IM_COL32(18, 18, 22, 255), 4.0f);
+                     TIMEGUI_COL32(18, 18, 22, 255), 4.0f);
     dl.AddRect(previewPos, TEVector2(previewPos.x + previewSize.x, previewPos.y + previewSize.y),
-               IM_COL32(45, 45, 55, 255), 4.0f);
+               TIMEGUI_COL32(45, 45, 55, 255), 4.0f);
 
     dl.PushClipRect(previewPos, TEVector2(previewPos.x + previewSize.x, previewPos.y + previewSize.y), true);
 
@@ -468,7 +470,7 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
     }
 
     // 4. Outer Sprite Frame Border
-    dl.AddRect(origin, TEVector2(origin.x + gridW * cellDim, origin.y + gridH * cellDim), IM_COL32(90, 90, 110, 255),
+    dl.AddRect(origin, TEVector2(origin.x + gridW * cellDim, origin.y + gridH * cellDim), TIMEGUI_COL32(90, 90, 110, 255),
                0.0f, 0, 1.5f);
 
     // 5. Interactive Crop Region Overlay
@@ -489,19 +491,19 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
 
         // Top band
         if (cropP1.y > frameP1.y)
-            dl.AddRectFilled(frameP1, TEVector2(frameP2.x, cropP1.y), IM_COL32(0, 0, 0, 150));
+            dl.AddRectFilled(frameP1, TEVector2(frameP2.x, cropP1.y), TIMEGUI_COL32(0, 0, 0, 150));
         // Bottom band
         if (cropP2.y < frameP2.y)
-            dl.AddRectFilled(TEVector2(frameP1.x, cropP2.y), frameP2, IM_COL32(0, 0, 0, 150));
+            dl.AddRectFilled(TEVector2(frameP1.x, cropP2.y), frameP2, TIMEGUI_COL32(0, 0, 0, 150));
         // Left band
         if (cropP1.x > frameP1.x)
-            dl.AddRectFilled(TEVector2(frameP1.x, cropP1.y), TEVector2(cropP1.x, cropP2.y), IM_COL32(0, 0, 0, 150));
+            dl.AddRectFilled(TEVector2(frameP1.x, cropP1.y), TEVector2(cropP1.x, cropP2.y), TIMEGUI_COL32(0, 0, 0, 150));
         // Right band
         if (cropP2.x < frameP2.x)
-            dl.AddRectFilled(TEVector2(cropP2.x, cropP1.y), TEVector2(frameP2.x, cropP2.y), IM_COL32(0, 0, 0, 150));
+            dl.AddRectFilled(TEVector2(cropP2.x, cropP1.y), TEVector2(frameP2.x, cropP2.y), TIMEGUI_COL32(0, 0, 0, 150));
 
         // Crop Bounding Box Outline
-        dl.AddRect(cropP1, cropP2, IM_COL32(0, 220, 255, 255), 0.0f, 0, 2.0f);
+        dl.AddRect(cropP1, cropP2, TIMEGUI_COL32(0, 220, 255, 255), 0.0f, 0, 2.0f);
 
         // Corner & Edge Handles
         float handleSize = 7.0f;
@@ -509,10 +511,10 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
         {
             dl.AddRectFilled(TEVector2(center.x - handleSize * 0.5f, center.y - handleSize * 0.5f),
                              TEVector2(center.x + handleSize * 0.5f, center.y + handleSize * 0.5f),
-                             IM_COL32(255, 255, 255, 255), 1.0f);
+                             TIMEGUI_COL32(255, 255, 255, 255), 1.0f);
             dl.AddRect(TEVector2(center.x - handleSize * 0.5f, center.y - handleSize * 0.5f),
                        TEVector2(center.x + handleSize * 0.5f, center.y + handleSize * 0.5f),
-                       IM_COL32(0, 150, 220, 255), 1.0f, 0, 1.5f);
+                       TIMEGUI_COL32(0, 150, 220, 255), 1.0f, 0, 1.5f);
         };
 
         drawHandle(cropP1);                                            // TL (1)
@@ -526,7 +528,7 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
 
         // Text Dimensions overlay
         TEString dimText = TEString::Format("%d x %d", m_CropW, m_CropH);
-        dl.AddText(TEVector2(cropP1.x + 4.0f, cropP1.y + 4.0f), IM_COL32(0, 230, 255, 255), dimText);
+        dl.AddText(TEVector2(cropP1.x + 4.0f, cropP1.y + 4.0f), TIMEGUI_COL32(0, 230, 255, 255), dimText);
     }
 
     dl.PopClipRect();
@@ -846,9 +848,9 @@ void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, cons
 
     // Background Container
     dl.AddRectFilled(previewPos, TEVector2(previewPos.x + previewSize.x, previewPos.y + previewSize.y),
-                     IM_COL32(18, 18, 22, 255), 4.0f);
+                     TIMEGUI_COL32(18, 18, 22, 255), 4.0f);
     dl.AddRect(previewPos, TEVector2(previewPos.x + previewSize.x, previewPos.y + previewSize.y),
-               IM_COL32(45, 45, 55, 255), 4.0f);
+               TIMEGUI_COL32(45, 45, 55, 255), 4.0f);
 
     dl.PushClipRect(previewPos, TEVector2(previewPos.x + previewSize.x, previewPos.y + previewSize.y), true);
 
@@ -913,7 +915,7 @@ void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, cons
         }
 
         dl.AddRect(origin, TEVector2(origin.x + gridW * baseCellDim, origin.y + gridH * baseCellDim),
-                   IM_COL32(90, 90, 110, 255), 0.0f, 0, 1.5f);
+                   TIMEGUI_COL32(90, 90, 110, 255), 0.0f, 0, 1.5f);
     }
     else
     {
@@ -997,12 +999,12 @@ void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, cons
             // Cell boundary line
             dl.AddRect(TEVector2(cellOriginX, cellOriginY),
                        TEVector2(cellOriginX + cellW * finalScale, cellOriginY + cellH * finalScale),
-                       IM_COL32(80, 80, 100, 150), 0.0f, 0, 1.0f);
+                       TIMEGUI_COL32(80, 80, 100, 150), 0.0f, 0, 1.0f);
         }
 
         // Sheet outer border
         dl.AddRect(origin, TEVector2(origin.x + totalPreviewW * finalScale, origin.y + totalPreviewH * finalScale),
-                   IM_COL32(0, 200, 255, 255), 0.0f, 0, 2.0f);
+                   TIMEGUI_COL32(0, 200, 255, 255), 0.0f, 0, 2.0f);
     }
 
     dl.PopClipRect();
@@ -1044,7 +1046,7 @@ void SpriteExportLayer::RenderCheckerboard(TimeGUI::TimeGUIDrawList &dl, const T
         {
             int ix = (int)(x / checkSize);
             int iy = (int)(y / checkSize);
-            unsigned int col = ((ix + iy) % 2 == 0) ? IM_COL32(28, 28, 34, 255) : IM_COL32(38, 38, 46, 255);
+            unsigned int col = ((ix + iy) % 2 == 0) ? TIMEGUI_COL32(28, 28, 34, 255) : TIMEGUI_COL32(38, 38, 46, 255);
             dl.AddRectFilled(TEVector2(pos.x + x, pos.y + y),
                              TEVector2(pos.x + Min(x + checkSize, size.x), pos.y + Min(y + checkSize, size.y)), col);
         }
@@ -1123,16 +1125,16 @@ void SpriteExportLayer::CompositeFramePixels(int frameIndex, int width, int heig
             const auto &vecFrame = m_SpriteMode->m_VectorFrames[vecIdx];
             for (const auto &elem : vecFrame.Elements)
             {
-                if (elem.Type == VectorShapeType::Rectangle && elem.Points.size() >= 2)
+                if (elem.Type == VectorShapeType::Rectangle && elem.Points.Num() >= 2)
                 {
-                    int x0 = Clamp((int)(elem.Points[0].x * width), 0, width - 1);
-                    int y0 = Clamp((int)(elem.Points[0].y * height), 0, height - 1);
-                    int x1 = Clamp((int)(elem.Points[1].x * width), 0, width - 1);
-                    int y1 = Clamp((int)(elem.Points[1].y * height), 0, height - 1);
+                    int x0 = Clamp(TECast<int>(elem.Points[0].x * width), 0, width - 1);
+                    int y0 = Clamp(TECast<int>(elem.Points[0].y * height), 0, height - 1);
+                    int x1 = Clamp(TECast<int>(elem.Points[1].x * width), 0, width - 1);
+                    int y1 = Clamp(TECast<int>(elem.Points[1].y * height), 0, height - 1);
                     if (x0 > x1)
-                        std::swap(x0, x1);
+                        TESwap(x0, x1);
                     if (y0 > y1)
-                        std::swap(y0, y1);
+                        TESwap(y0, y1);
 
                     for (int y = y0; y <= y1; y++)
                     {
@@ -1141,38 +1143,40 @@ void SpriteExportLayer::CompositeFramePixels(int frameIndex, int width, int heig
                             int idx = (y * width + x) * 4;
                             if (elem.FillColor.w > 0.01f)
                             {
-                                outPixels[idx + 0] = (unsigned char)(elem.FillColor.x * 255.0f);
-                                outPixels[idx + 1] = (unsigned char)(elem.FillColor.y * 255.0f);
-                                outPixels[idx + 2] = (unsigned char)(elem.FillColor.z * 255.0f);
-                                outPixels[idx + 3] = (unsigned char)(elem.FillColor.w * 255.0f);
+                                outPixels[idx + 0] = TECast<unsigned char>(elem.FillColor.x * 255.0f);
+                                outPixels[idx + 1] = TECast<unsigned char>(elem.FillColor.y * 255.0f);
+                                outPixels[idx + 2] = TECast<unsigned char>(elem.FillColor.z * 255.0f);
+                                outPixels[idx + 3] = TECast<unsigned char>(elem.FillColor.w * 255.0f);
                             }
                         }
                     }
                 }
                 else if ((elem.Type == VectorShapeType::Circle || elem.Type == VectorShapeType::Semicircle) &&
-                         !elem.Points.empty())
+                         !elem.Points.IsEmpty())
                 {
                     float cx = elem.Points[0].x * width;
                     float cy = elem.Points[0].y * height;
                     float r = elem.Radius * width;
-                    int x0 = Clamp((int)(cx - r), 0, width - 1);
-                    int x1 = Clamp((int)(cx + r), 0, width - 1);
-                    int y0 = Clamp((int)(cy - r), 0, height - 1);
-                    int y1 = Clamp((int)(cy + r), 0, height - 1);
+                    int x0 = Clamp(TECast<int>(cx - r), 0, width - 1);
+                    int x1 = Clamp(TECast<int>(cx + r), 0, width - 1);
+                    int y0 = Clamp(TECast<int>(cy - r), 0, height - 1);
+                    int y1 = Clamp(TECast<int>(cy + r), 0, height - 1);
 
                     for (int y = y0; y <= y1; y++)
                     {
                         for (int x = x0; x <= x1; x++)
                         {
-                            float d = std::hypot((float)x - cx, (float)y - cy);
+                            float dx = TECast<float>(x) - cx;
+                            float dy = TECast<float>(y) - cy;
+                            float d = Sqrt(dx * dx + dy * dy);
                             if (d <= r)
                             {
                                 int idx = (y * width + x) * 4;
                                 if (elem.FillColor.w > 0.01f)
                                 {
-                                    outPixels[idx + 0] = (unsigned char)(elem.FillColor.x * 255.0f);
-                                    outPixels[idx + 1] = (unsigned char)(elem.FillColor.y * 255.0f);
-                                    outPixels[idx + 2] = (unsigned char)(elem.FillColor.z * 255.0f);
+                                    outPixels[idx + 0] = TECast<unsigned char>(elem.FillColor.x * 255.0f);
+                                    outPixels[idx + 1] = TECast<unsigned char>(elem.FillColor.y * 255.0f);
+                                    outPixels[idx + 2] = TECast<unsigned char>(elem.FillColor.z * 255.0f);
                                     outPixels[idx + 3] = (unsigned char)(elem.FillColor.w * 255.0f);
                                 }
                             }

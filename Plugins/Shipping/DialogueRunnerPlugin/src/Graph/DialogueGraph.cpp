@@ -1,5 +1,4 @@
 #include "DialogueGraph.hpp"
-#include <algorithm>
 
 DialogueGraph::DialogueGraph() { ResetToDefaultEntry(); }
 
@@ -15,7 +14,7 @@ DialogueGraphNode *DialogueGraph::AddNode(NarrativeNodeType type, const TEVector
     switch (type)
     {
     case NarrativeNodeType::Entry:
-        node.Title = title.empty() ? "Entry Node" : title;
+        node.Title = title.IsEmpty() ? "Entry Node" : title;
         node.Size = {180.0f, 90.0f};
         node.OutputPins.Add(DialogueGraphPin(GenerateID(), node.ID, "Out", PinType::Flow, PinDirection::Output));
         if (m_EntryNodeID == 0)
@@ -23,7 +22,7 @@ DialogueGraphNode *DialogueGraph::AddNode(NarrativeNodeType type, const TEVector
         break;
 
     case NarrativeNodeType::Dialogue:
-        node.Title = title.empty() ? "Dialogue Line" : title;
+        node.Title = title.IsEmpty() ? "Dialogue Line" : title;
         node.Speaker = "NPC";
         node.Text = "Hello traveler! Welcome to our village.";
         node.Size = {240.0f, 150.0f};
@@ -33,7 +32,7 @@ DialogueGraphNode *DialogueGraph::AddNode(NarrativeNodeType type, const TEVector
 
     case NarrativeNodeType::Choice:
     {
-        node.Title = title.empty() ? "Branching Choices" : title;
+        node.Title = title.IsEmpty() ? "Branching Choices" : title;
         node.Speaker = "Player";
         node.Size = {250.0f, 170.0f};
         node.InputPins.Add(DialogueGraphPin(GenerateID(), node.ID, "In", PinType::Flow, PinDirection::Input));
@@ -56,7 +55,7 @@ DialogueGraphNode *DialogueGraph::AddNode(NarrativeNodeType type, const TEVector
     }
 
     case NarrativeNodeType::Condition:
-        node.Title = title.empty() ? "Branch Check" : title;
+        node.Title = title.IsEmpty() ? "Branch Check" : title;
         node.ConditionVar = "player_has_key";
         node.ConditionOp = ComparisonOp::Equal;
         node.ConditionValue = NarrativeValue(true);
@@ -67,7 +66,7 @@ DialogueGraphNode *DialogueGraph::AddNode(NarrativeNodeType type, const TEVector
         break;
 
     case NarrativeNodeType::Action:
-        node.Title = title.empty() ? "Action / Event" : title;
+        node.Title = title.IsEmpty() ? "Action / Event" : title;
         node.ActionVar = "gold_amount";
         node.ActionOp = MutationOp::Add;
         node.ActionValue = NarrativeValue(50);
@@ -77,14 +76,14 @@ DialogueGraphNode *DialogueGraph::AddNode(NarrativeNodeType type, const TEVector
         break;
 
     case NarrativeNodeType::Divert:
-        node.Title = title.empty() ? "Divert to Knot" : title;
+        node.Title = title.IsEmpty() ? "Divert to Knot" : title;
         node.DivertTargetKnot = "main_quest_part2";
         node.Size = {200.0f, 100.0f};
         node.InputPins.Add(DialogueGraphPin(GenerateID(), node.ID, "In", PinType::Flow, PinDirection::Input));
         break;
 
     case NarrativeNodeType::Exit:
-        node.Title = title.empty() ? "End Conversation" : title;
+        node.Title = title.IsEmpty() ? "End Conversation" : title;
         node.Size = {180.0f, 80.0f};
         node.InputPins.Add(DialogueGraphPin(GenerateID(), node.ID, "In", PinType::Flow, PinDirection::Input));
         break;

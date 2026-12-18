@@ -10,5 +10,5 @@ public:
 
     virtual TEString GetCategory() const override { return "Rendering"; }
     virtual TEString GetDisplayName() const override { return "Material System"; }
-    virtual void OnDrawSettingsUI(Ref<EditorLayer> editor) override;
+    virtual void OnDrawSettingsUI(TERef<EditorLayer> editor) override;
 };

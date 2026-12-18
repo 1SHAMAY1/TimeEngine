@@ -1,7 +1,6 @@
 #include "SpriteScriptRuntime.hpp"
 #include "Log.h"
-#include <algorithm>
-#include <cmath>
+#include "MathUtils.hpp"
 
 SpriteScriptRuntime::SpriteScriptRuntime() { RegisterBuiltins(); }
 
@@ -9,10 +8,11 @@ bool SpriteScriptRuntime::Compile(const TEString &sourceCode)
 {
     m_SourceCode = sourceCode;
     m_CompileError = "";
+    m_CompileDiagnostic = TScriptDiagnostic{};
     m_RuntimeError = "";
     m_IsValid = false;
 
-    if (sourceCode.empty())
+    if (sourceCode.IsEmpty())
     {
         m_IsValid = true;
         return true;
@@ -21,24 +21,25 @@ bool SpriteScriptRuntime::Compile(const TEString &sourceCode)
     TScriptLexer lexer(sourceCode);
     auto tokens = lexer.Tokenize();
 
-    TScriptParser parser(std::move(tokens));
+    TScriptParser parser(TEMove(tokens));
     m_Program = parser.ParseProgram();
 
     if (parser.HasError())
     {
         m_CompileError = parser.GetError();
+        m_CompileDiagnostic = parser.GetDiagnostic();
         m_IsValid = false;
         return false;
     }
 
-    m_EventMap.clear();
+    m_EventMap.Clear();
     for (const auto &cls : m_Program.classes)
     {
         for (const auto &member : cls->members)
         {
             if (member->type == ASTNodeType::EventFunc)
             {
-                auto evt = std::static_pointer_cast<EventFuncNode>(member);
+                auto evt = StaticCastRef<EventFuncNode>(member);
                 m_EventMap[evt->eventName] = evt.get();
             }
         }
@@ -48,7 +49,7 @@ bool SpriteScriptRuntime::Compile(const TEString &sourceCode)
     {
         if (stmt->type == ASTNodeType::EventFunc)
         {
-            auto evt = std::static_pointer_cast<EventFuncNode>(stmt);
+            auto evt = StaticCastRef<EventFuncNode>(stmt);
             m_EventMap[evt->eventName] = evt.get();
         }
     }
@@ -70,17 +71,20 @@ void SpriteScriptRuntime::Execute(TimeGUI::TimeGUIDrawList dl, const TEVector2 &
     m_Context.Time = time;
     m_Context.DeltaTime = dt;
     m_Context.FrameIndex = frameIndex;
-    m_Context.TotalFrames = std::max(1, totalFrames);
+    m_Context.TotalFrames = Max(1, totalFrames);
     m_Context.FrameProgress = (m_Context.TotalFrames > 0) ? (float)frameIndex / (float)m_Context.TotalFrames : 0.0f;
-    m_Context.PixelWidth = std::max(1, pixelWidth);
-    m_Context.PixelHeight = std::max(1, pixelHeight);
+    m_Context.PixelWidth = Max(1, pixelWidth);
+    m_Context.PixelHeight = Max(1, pixelHeight);
 
     size_t requiredPixels = (size_t)(m_Context.PixelWidth * m_Context.PixelHeight);
-    if (m_Context.PixelBuffer.size() != requiredPixels)
+    if (m_Context.PixelBuffer.Num() != requiredPixels)
     {
         m_Context.PixelBuffer.Resize(requiredPixels, TEVector4(0.0f, 0.0f, 0.0f, 0.0f));
     }
-    std::fill(m_Context.PixelBuffer.begin(), m_Context.PixelBuffer.end(), TEVector4(0.0f, 0.0f, 0.0f, 0.0f));
+    for (size_t i = 0; i < m_Context.PixelBuffer.Num(); ++i)
+    {
+        m_Context.PixelBuffer[i] = TEVector4(0.0f, 0.0f, 0.0f, 0.0f);
+    }
 
     ResetGlobals();
 
@@ -94,17 +98,17 @@ void SpriteScriptRuntime::Execute(TimeGUI::TimeGUIDrawList dl, const TEVector2 &
     }
 
     // Execute on_update event if present
-    auto itUpdate = m_EventMap.find("on_update");
-    if (itUpdate != m_EventMap.end() && itUpdate->second && itUpdate->second->body)
+    auto itUpdate = m_EventMap.Find("on_update");
+    if (itUpdate && *itUpdate && (*itUpdate)->body)
     {
-        ExecBlock(*itUpdate->second->body);
+        ExecBlock(*((*itUpdate)->body));
     }
 
     // Execute on_frame event if present
-    auto itFrame = m_EventMap.find("on_frame");
-    if (itFrame != m_EventMap.end() && itFrame->second && itFrame->second->body)
+    auto itFrame = m_EventMap.Find("on_frame");
+    if (itFrame && *itFrame && (*itFrame)->body)
     {
-        ExecBlock(*itFrame->second->body);
+        ExecBlock(*((*itFrame)->body));
     }
 
     // Rasterize pixel buffer onto draw list
@@ -141,12 +145,12 @@ void SpriteScriptRuntime::Execute(TimeGUI::TimeGUIDrawList dl, const TEVector2 &
 
 void SpriteScriptRuntime::RegisterFunction(const TEString &name, NativeFn fn)
 {
-    m_NativeFunctions[name] = std::move(fn);
+    m_NativeFunctions[name] = TEMove(fn);
 }
 
 void SpriteScriptRuntime::ResetGlobals()
 {
-    m_Globals.clear();
+    m_Globals.Clear();
 
     // Standard Math & Environment Globals
     m_Globals["time"] = TScriptValue::Number(m_Context.Time);
@@ -182,72 +186,72 @@ void SpriteScriptRuntime::RegisterBuiltins()
     // ==========================================
     RegisterFunction(
         "sin", [](const TEArray<TScriptValue> &a) -> TScriptValue
-        { return (a.size() >= 1) ? TScriptValue::Number(std::sin(a[0].AsNumber())) : TScriptValue::Number(0.0); });
+        { return (a.Num() >= 1) ? TScriptValue::Number(Sin(a[0].AsNumber())) : TScriptValue::Number(0.0); });
 
     RegisterFunction(
         "cos", [](const TEArray<TScriptValue> &a) -> TScriptValue
-        { return (a.size() >= 1) ? TScriptValue::Number(std::cos(a[0].AsNumber())) : TScriptValue::Number(0.0); });
+        { return (a.Num() >= 1) ? TScriptValue::Number(Cos(a[0].AsNumber())) : TScriptValue::Number(0.0); });
 
     RegisterFunction(
         "tan", [](const TEArray<TScriptValue> &a) -> TScriptValue
-        { return (a.size() >= 1) ? TScriptValue::Number(std::tan(a[0].AsNumber())) : TScriptValue::Number(0.0); });
+        { return (a.Num() >= 1) ? TScriptValue::Number(Tan(a[0].AsNumber())) : TScriptValue::Number(0.0); });
 
     RegisterFunction("atan2",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         return (a.size() >= 2) ? TScriptValue::Number(std::atan2(a[0].AsNumber(), a[1].AsNumber()))
+                         return (a.Num() >= 2) ? TScriptValue::Number(Atan2(a[0].AsNumber(), a[1].AsNumber()))
                                                 : TScriptValue::Number(0.0);
                      });
 
     RegisterFunction("sqrt",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         return (a.size() >= 1) ? TScriptValue::Number(std::sqrt(std::max(0.0, a[0].AsNumber())))
+                         return (a.Num() >= 1) ? TScriptValue::Number(Sqrt(Max(0.0, a[0].AsNumber())))
                                                 : TScriptValue::Number(0.0);
                      });
 
     RegisterFunction(
         "abs", [](const TEArray<TScriptValue> &a) -> TScriptValue
-        { return (a.size() >= 1) ? TScriptValue::Number(std::abs(a[0].AsNumber())) : TScriptValue::Number(0.0); });
+        { return (a.Num() >= 1) ? TScriptValue::Number(Abs(a[0].AsNumber())) : TScriptValue::Number(0.0); });
 
     RegisterFunction("min",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         return (a.size() >= 2) ? TScriptValue::Number(std::min(a[0].AsNumber(), a[1].AsNumber()))
+                         return (a.Num() >= 2) ? TScriptValue::Number(Min(a[0].AsNumber(), a[1].AsNumber()))
                                                 : TScriptValue::Number(0.0);
                      });
 
     RegisterFunction("max",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         return (a.size() >= 2) ? TScriptValue::Number(std::max(a[0].AsNumber(), a[1].AsNumber()))
+                         return (a.Num() >= 2) ? TScriptValue::Number(Max(a[0].AsNumber(), a[1].AsNumber()))
                                                 : TScriptValue::Number(0.0);
                      });
 
     RegisterFunction("clamp",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 3)
+                         if (a.Num() < 3)
                              return TScriptValue::Number(0.0);
-                         return TScriptValue::Number(std::clamp(a[0].AsNumber(), a[1].AsNumber(), a[2].AsNumber()));
+                         return TScriptValue::Number(Clamp(a[0].AsNumber(), a[1].AsNumber(), a[2].AsNumber()));
                      });
 
     RegisterFunction("lerp",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 3)
+                         if (a.Num() < 3)
                              return TScriptValue::Number(0.0);
                          double start = a[0].AsNumber();
                          double end = a[1].AsNumber();
-                         double t = std::clamp(a[2].AsNumber(), 0.0, 1.0);
+                         double t = Clamp(a[2].AsNumber(), 0.0, 1.0);
                          return TScriptValue::Number(start + (end - start) * t);
                      });
 
     RegisterFunction("random",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         double mn = (a.size() > 0) ? a[0].AsNumber() : 0.0;
-                         double mx = (a.size() > 1) ? a[1].AsNumber() : 1.0;
+                         double mn = (a.Num() > 0) ? a[0].AsNumber() : 0.0;
+                         double mx = (a.Num() > 1) ? a[1].AsNumber() : 1.0;
                          double r = (double)rand() / (double)RAND_MAX;
                          return TScriptValue::Number(mn + (mx - mn) * r);
                      });
@@ -255,19 +259,19 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("noise",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.empty())
+                         if (a.IsEmpty())
                              return TScriptValue::Number(0.0);
                          float x = (float)a[0].AsNumber();
-                         float y = (a.size() > 1) ? (float)a[1].AsNumber() : 0.0f;
-                         float z = (a.size() > 2) ? (float)a[2].AsNumber() : 0.0f;
+                         float y = (a.Num() > 1) ? (float)a[1].AsNumber() : 0.0f;
+                         float z = (a.Num() > 2) ? (float)a[2].AsNumber() : 0.0f;
                          auto hash2 = [](int n) -> float
                          {
                              n = (n << 13) ^ n;
                              return (1.0f - ((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff) / 1073741824.0f);
                          };
-                         int xi = (int)std::floor(x);
-                         int yi = (int)std::floor(y);
-                         int zi = (int)std::floor(z);
+                         int xi = (int)Floor(x);
+                         int yi = (int)Floor(y);
+                         int zi = (int)Floor(z);
                          float xf = x - (float)xi;
                          float yf = y - (float)yi;
                          float zf = z - (float)zi;
@@ -288,30 +292,30 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("smoothstep",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 3)
+                         if (a.Num() < 3)
                              return TScriptValue::Number(0.0);
                          float edge0 = (float)a[0].AsNumber();
                          float edge1 = (float)a[1].AsNumber();
                          float x = (float)a[2].AsNumber();
-                         float t = std::clamp((x - edge0) / std::max(0.00001f, edge1 - edge0), 0.0f, 1.0f);
+                         float t = Clamp((x - edge0) / Max(0.00001f, edge1 - edge0), 0.0f, 1.0f);
                          return TScriptValue::Number(t * t * (3.0f - 2.0f * t));
                      });
 
     RegisterFunction("ease_in_out",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.empty())
+                         if (a.IsEmpty())
                              return TScriptValue::Number(0.0);
-                         float t = std::clamp((float)a[0].AsNumber(), 0.0f, 1.0f);
+                         float t = Clamp((float)a[0].AsNumber(), 0.0f, 1.0f);
                          return TScriptValue::Number(t * t * (3.0f - 2.0f * t));
                      });
 
     RegisterFunction("ease_bounce",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.empty())
+                         if (a.IsEmpty())
                              return TScriptValue::Number(0.0);
-                         float t = std::clamp((float)a[0].AsNumber(), 0.0f, 1.0f);
+                         float t = Clamp((float)a[0].AsNumber(), 0.0f, 1.0f);
                          const float n1 = 7.5625f;
                          const float d1 = 2.75f;
                          float res = 0.0f;
@@ -356,20 +360,20 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("animate_wave",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         double speed = (a.size() > 0) ? a[0].AsNumber() : 1.0;
-                         double mn = (a.size() > 1) ? a[1].AsNumber() : 0.0;
-                         double mx = (a.size() > 2) ? a[2].AsNumber() : 1.0;
-                         double s = std::sin(m_Context.Time * speed) * 0.5 + 0.5;
+                         double speed = (a.Num() > 0) ? a[0].AsNumber() : 1.0;
+                         double mn = (a.Num() > 1) ? a[1].AsNumber() : 0.0;
+                         double mx = (a.Num() > 2) ? a[2].AsNumber() : 1.0;
+                         double s = Sin(m_Context.Time * speed) * 0.5 + 0.5;
                          return TScriptValue::Number(mn + (mx - mn) * s);
                      });
 
     RegisterFunction("animate_pingpong",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         double speed = (a.size() > 0) ? a[0].AsNumber() : 1.0;
-                         double mn = (a.size() > 1) ? a[1].AsNumber() : 0.0;
-                         double mx = (a.size() > 2) ? a[2].AsNumber() : 1.0;
-                         double t = std::fmod(m_Context.Time * speed, 2.0);
+                         double speed = (a.Num() > 0) ? a[0].AsNumber() : 1.0;
+                         double mn = (a.Num() > 1) ? a[1].AsNumber() : 0.0;
+                         double mx = (a.Num() > 2) ? a[2].AsNumber() : 1.0;
+                         double t = Mod(m_Context.Time * speed, 2.0);
                          if (t > 1.0)
                              t = 2.0 - t;
                          return TScriptValue::Number(mn + (mx - mn) * t);
@@ -378,14 +382,14 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("animate_rotate",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         double speed = (a.size() > 0) ? a[0].AsNumber() : 1.0;
-                         return TScriptValue::Number(std::fmod(m_Context.Time * speed, 6.283185307179586));
+                         double speed = (a.Num() > 0) ? a[0].AsNumber() : 1.0;
+                         return TScriptValue::Number(Mod(m_Context.Time * speed, 6.283185307179586));
                      });
 
     RegisterFunction("set_loop_frames",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (!a.empty())
+                         if (!a.IsEmpty())
                          {
                              int frames = (int)a[0].AsNumber();
                              if (frames >= 1)
@@ -397,7 +401,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("set_total_frames",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (!a.empty())
+                         if (!a.IsEmpty())
                          {
                              int frames = (int)a[0].AsNumber();
                              if (frames >= 1)
@@ -431,7 +435,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
                          // Returns 360.0 / total_frames (the exact degree increment per frame)
-                         int total = std::max(1, m_Context.TotalFrames);
+                         int total = Max(1, m_Context.TotalFrames);
                          return TScriptValue::Number(360.0 / (double)total);
                      });
 
@@ -471,7 +475,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("is_mouse_down",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         int btn = (a.size() > 0) ? (int)a[0].AsNumber() : 0;
+                         int btn = (a.Num() > 0) ? (int)a[0].AsNumber() : 0;
                          return TScriptValue::Bool(TimeGUI::IsMouseDown(btn));
                      });
 
@@ -481,9 +485,9 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("rgb",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         float r = (a.size() > 0) ? (float)a[0].AsNumber() : 1.0f;
-                         float g = (a.size() > 1) ? (float)a[1].AsNumber() : 1.0f;
-                         float b = (a.size() > 2) ? (float)a[2].AsNumber() : 1.0f;
+                         float r = (a.Num() > 0) ? (float)a[0].AsNumber() : 1.0f;
+                         float g = (a.Num() > 1) ? (float)a[1].AsNumber() : 1.0f;
+                         float b = (a.Num() > 2) ? (float)a[2].AsNumber() : 1.0f;
                          if (r > 1.0f || g > 1.0f || b > 1.0f)
                          {
                              r /= 255.0f;
@@ -497,10 +501,10 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("rgba",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         float r = (a.size() > 0) ? (float)a[0].AsNumber() : 1.0f;
-                         float g = (a.size() > 1) ? (float)a[1].AsNumber() : 1.0f;
-                         float b = (a.size() > 2) ? (float)a[2].AsNumber() : 1.0f;
-                         float alpha = (a.size() > 3) ? (float)a[3].AsNumber() : 1.0f;
+                         float r = (a.Num() > 0) ? (float)a[0].AsNumber() : 1.0f;
+                         float g = (a.Num() > 1) ? (float)a[1].AsNumber() : 1.0f;
+                         float b = (a.Num() > 2) ? (float)a[2].AsNumber() : 1.0f;
+                         float alpha = (a.Num() > 3) ? (float)a[3].AsNumber() : 1.0f;
                          if (r > 1.0f || g > 1.0f || b > 1.0f)
                          {
                              r /= 255.0f;
@@ -517,10 +521,10 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("hsv",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         float h = (a.size() > 0) ? (float)a[0].AsNumber() : 0.0f;
-                         float s = (a.size() > 1) ? (float)a[1].AsNumber() : 1.0f;
-                         float v = (a.size() > 2) ? (float)a[2].AsNumber() : 1.0f;
-                         float alpha = (a.size() > 3) ? (float)a[3].AsNumber() : 1.0f;
+                         float h = (a.Num() > 0) ? (float)a[0].AsNumber() : 0.0f;
+                         float s = (a.Num() > 1) ? (float)a[1].AsNumber() : 1.0f;
+                         float v = (a.Num() > 2) ? (float)a[2].AsNumber() : 1.0f;
+                         float alpha = (a.Num() > 3) ? (float)a[3].AsNumber() : 1.0f;
                          float r, g, b;
                          TimeGUI::ColorConvertHSVtoRGB(h, s, v, r, g, b);
                          return TScriptValue::String(TEString::Format("#%02X%02X%02X%02X", (int)(r * 255.0f),
@@ -531,7 +535,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("hex",
                      [](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.empty())
+                         if (a.IsEmpty())
                              return TScriptValue::String("#FFFFFFFF");
                          return TScriptValue::String(a[0].ToString());
                      });
@@ -539,11 +543,11 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("lerp_color",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 3)
+                         if (a.Num() < 3)
                              return TScriptValue::String("#FFFFFFFF");
                          TEVector4 c1 = ValueToColorVec4(a[0]);
                          TEVector4 c2 = ValueToColorVec4(a[1]);
-                         float t = std::clamp((float)a[2].AsNumber(), 0.0f, 1.0f);
+                         float t = Clamp((float)a[2].AsNumber(), 0.0f, 1.0f);
                          TEVector4 res = c1 + (c2 - c1) * t;
                          return TScriptValue::String(TEString::Format("#%02X%02X%02X%02X", (int)(res.x * 255.0f),
                                                                       (int)(res.y * 255.0f), (int)(res.z * 255.0f),
@@ -556,20 +560,20 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_rect",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 5)
+                         if (a.Num() < 5)
                              return TScriptValue::Nil();
                          float x = (float)a[0].AsNumber();
                          float y = (float)a[1].AsNumber();
                          float w = (float)a[2].AsNumber();
                          float h = (float)a[3].AsNumber();
                          unsigned int col = ValueToColorU32(a[4]);
-                         float rounding = (a.size() > 5) ? (float)a[5].AsNumber() : 0.0f;
-                         float thickness = (a.size() > 6) ? (float)a[6].AsNumber() : 1.0f;
+                         float rounding = (a.Num() > 5) ? (float)a[5].AsNumber() : 0.0f;
+                         float thickness = (a.Num() > 6) ? (float)a[6].AsNumber() : 1.0f;
 
                          TEVector2 p1 = ToScreenPos(x, y);
                          TEVector2 p2 = ToScreenPos(x + w, y + h);
                          if (thickness <= 0.0f)
-                             m_Context.DrawList.AddRectFilled(p1, p2, col, rounding);
+                              m_Context.DrawList.AddRectFilled(p1, p2, col, rounding);
                          else
                              m_Context.DrawList.AddRect(p1, p2, col, rounding, 0, thickness);
                          return TScriptValue::Nil();
@@ -578,14 +582,14 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_rect_filled",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 5)
+                         if (a.Num() < 5)
                              return TScriptValue::Nil();
                          float x = (float)a[0].AsNumber();
                          float y = (float)a[1].AsNumber();
                          float w = (float)a[2].AsNumber();
                          float h = (float)a[3].AsNumber();
                          unsigned int col = ValueToColorU32(a[4]);
-                         float rounding = (a.size() > 5) ? (float)a[5].AsNumber() : 0.0f;
+                         float rounding = (a.Num() > 5) ? (float)a[5].AsNumber() : 0.0f;
 
                          TEVector2 p1 = ToScreenPos(x, y);
                          TEVector2 p2 = ToScreenPos(x + w, y + h);
@@ -596,15 +600,15 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_rect_outline",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 5)
+                         if (a.Num() < 5)
                              return TScriptValue::Nil();
                          float x = (float)a[0].AsNumber();
                          float y = (float)a[1].AsNumber();
                          float w = (float)a[2].AsNumber();
                          float h = (float)a[3].AsNumber();
                          unsigned int col = ValueToColorU32(a[4]);
-                         float thickness = (a.size() > 5) ? (float)a[5].AsNumber() : 1.0f;
-                         float rounding = (a.size() > 6) ? (float)a[6].AsNumber() : 0.0f;
+                         float thickness = (a.Num() > 5) ? (float)a[5].AsNumber() : 1.0f;
+                         float rounding = (a.Num() > 6) ? (float)a[6].AsNumber() : 0.0f;
 
                          TEVector2 p1 = ToScreenPos(x, y);
                          TEVector2 p2 = ToScreenPos(x + w, y + h);
@@ -615,13 +619,13 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_circle",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 4)
+                         if (a.Num() < 4)
                              return TScriptValue::Nil();
                          float x = (float)a[0].AsNumber();
                          float y = (float)a[1].AsNumber();
                          float r = (float)a[2].AsNumber();
                          unsigned int col = ValueToColorU32(a[3]);
-                         float thickness = (a.size() > 4) ? (float)a[4].AsNumber() : 0.0f;
+                         float thickness = (a.Num() > 4) ? (float)a[4].AsNumber() : 0.0f;
 
                          TEVector2 c = ToScreenPos(x, y);
                          if (thickness <= 0.0f)
@@ -634,7 +638,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_circle_filled",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 4)
+                         if (a.Num() < 4)
                              return TScriptValue::Nil();
                          float x = (float)a[0].AsNumber();
                          float y = (float)a[1].AsNumber();
@@ -649,13 +653,13 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_circle_outline",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 4)
+                         if (a.Num() < 4)
                              return TScriptValue::Nil();
                          float x = (float)a[0].AsNumber();
                          float y = (float)a[1].AsNumber();
                          float r = (float)a[2].AsNumber();
                          unsigned int col = ValueToColorU32(a[3]);
-                         float thickness = (a.size() > 4) ? (float)a[4].AsNumber() : 1.0f;
+                         float thickness = (a.Num() > 4) ? (float)a[4].AsNumber() : 1.0f;
 
                          TEVector2 c = ToScreenPos(x, y);
                          m_Context.DrawList.AddCircle(c, r, col, 64, thickness);
@@ -665,7 +669,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_ring",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 5)
+                         if (a.Num() < 5)
                              return TScriptValue::Nil();
                          float x = (float)a[0].AsNumber();
                          float y = (float)a[1].AsNumber();
@@ -683,14 +687,14 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_line",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 5)
+                         if (a.Num() < 5)
                              return TScriptValue::Nil();
                          float x1 = (float)a[0].AsNumber();
                          float y1 = (float)a[1].AsNumber();
                          float x2 = (float)a[2].AsNumber();
                          float y2 = (float)a[3].AsNumber();
                          unsigned int col = ValueToColorU32(a[4]);
-                         float thickness = (a.size() > 5) ? (float)a[5].AsNumber() : 1.0f;
+                         float thickness = (a.Num() > 5) ? (float)a[5].AsNumber() : 1.0f;
 
                          TEVector2 p1 = ToScreenPos(x1, y1);
                          TEVector2 p2 = ToScreenPos(x2, y2);
@@ -701,13 +705,13 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_triangle",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 7)
+                         if (a.Num() < 7)
                              return TScriptValue::Nil();
                          TEVector2 p1 = ToScreenPos((float)a[0].AsNumber(), (float)a[1].AsNumber());
                          TEVector2 p2 = ToScreenPos((float)a[2].AsNumber(), (float)a[3].AsNumber());
                          TEVector2 p3 = ToScreenPos((float)a[4].AsNumber(), (float)a[5].AsNumber());
                          unsigned int col = ValueToColorU32(a[6]);
-                         float thickness = (a.size() > 7) ? (float)a[7].AsNumber() : 0.0f;
+                         float thickness = (a.Num() > 7) ? (float)a[7].AsNumber() : 0.0f;
 
                          if (thickness <= 0.0f)
                          {
@@ -724,7 +728,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_triangle_filled",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 7)
+                         if (a.Num() < 7)
                              return TScriptValue::Nil();
                          TEVector2 p1 = ToScreenPos((float)a[0].AsNumber(), (float)a[1].AsNumber());
                          TEVector2 p2 = ToScreenPos((float)a[2].AsNumber(), (float)a[3].AsNumber());
@@ -737,7 +741,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_quad",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 9)
+                         if (a.Num() < 9)
                              return TScriptValue::Nil();
                          TEVector2 p1 = ToScreenPos((float)a[0].AsNumber(), (float)a[1].AsNumber());
                          TEVector2 p2 = ToScreenPos((float)a[2].AsNumber(), (float)a[3].AsNumber());
@@ -751,25 +755,25 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_ellipse",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 5)
+                         if (a.Num() < 5)
                              return TScriptValue::Nil();
                          float cx = (float)a[0].AsNumber();
                          float cy = (float)a[1].AsNumber();
                          float rx = (float)a[2].AsNumber();
                          float ry = (float)a[3].AsNumber();
                          unsigned int col = ValueToColorU32(a[4]);
-                         float rot = (a.size() > 5) ? (float)a[5].AsNumber() : 0.0f;
-                         float thickness = (a.size() > 6) ? (float)a[6].AsNumber() : 0.0f;
+                         float rot = (a.Num() > 5) ? (float)a[5].AsNumber() : 0.0f;
+                         float thickness = (a.Num() > 6) ? (float)a[6].AsNumber() : 0.0f;
 
                          const int segments = 64;
                          TEVector2 pts[segments];
                          TEVector2 center = ToScreenPos(cx, cy);
-                         float cosR = std::cos(rot), sinR = std::sin(rot);
+                         float cosR = Cos(rot), sinR = Sin(rot);
 
                          for (int i = 0; i < segments; i++)
                          {
                              float t = (float)i * 6.2831853f / (float)segments;
-                             float lx = rx * std::cos(t), ly = ry * std::sin(t);
+                             float lx = rx * Cos(t), ly = ry * Sin(t);
                              pts[i] = TEVector2(center.x + lx * cosR - ly * sinR, center.y + lx * sinR + ly * cosR);
                          }
 
@@ -783,24 +787,24 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_ellipse_filled",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 5)
+                         if (a.Num() < 5)
                              return TScriptValue::Nil();
                          float cx = (float)a[0].AsNumber();
                          float cy = (float)a[1].AsNumber();
                          float rx = (float)a[2].AsNumber();
                          float ry = (float)a[3].AsNumber();
                          unsigned int col = ValueToColorU32(a[4]);
-                         float rot = (a.size() > 5) ? (float)a[5].AsNumber() : 0.0f;
+                         float rot = (a.Num() > 5) ? (float)a[5].AsNumber() : 0.0f;
 
                          const int segments = 64;
                          TEVector2 pts[segments];
                          TEVector2 center = ToScreenPos(cx, cy);
-                         float cosR = std::cos(rot), sinR = std::sin(rot);
+                         float cosR = Cos(rot), sinR = Sin(rot);
 
                          for (int i = 0; i < segments; i++)
                          {
                              float t = (float)i * 6.2831853f / (float)segments;
-                             float lx = rx * std::cos(t), ly = ry * std::sin(t);
+                             float lx = rx * Cos(t), ly = ry * Sin(t);
                              pts[i] = TEVector2(center.x + lx * cosR - ly * sinR, center.y + lx * sinR + ly * cosR);
                          }
                          m_Context.DrawList.AddConvexPolyFilled(pts, segments, col);
@@ -810,14 +814,14 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_bezier",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 9)
+                         if (a.Num() < 9)
                              return TScriptValue::Nil();
                          TEVector2 p1 = ToScreenPos((float)a[0].AsNumber(), (float)a[1].AsNumber());
                          TEVector2 p2 = ToScreenPos((float)a[2].AsNumber(), (float)a[3].AsNumber());
                          TEVector2 p3 = ToScreenPos((float)a[4].AsNumber(), (float)a[5].AsNumber());
                          TEVector2 p4 = ToScreenPos((float)a[6].AsNumber(), (float)a[7].AsNumber());
                          unsigned int col = ValueToColorU32(a[8]);
-                         float thickness = (a.size() > 9) ? (float)a[9].AsNumber() : 1.0f;
+                         float thickness = (a.Num() > 9) ? (float)a[9].AsNumber() : 1.0f;
                          m_Context.DrawList.AddBezierCubic(p1, p2, p3, p4, col, thickness);
                          return TScriptValue::Nil();
                      });
@@ -825,27 +829,27 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_star",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 6)
+                         if (a.Num() < 6)
                              return TScriptValue::Nil();
                          float cx = (float)a[0].AsNumber();
                          float cy = (float)a[1].AsNumber();
-                         int spikes = std::max(3, (int)a[2].AsNumber());
+                         int spikes = Max(3, (int)a[2].AsNumber());
                          float outer_r = (float)a[3].AsNumber();
                          float inner_r = (float)a[4].AsNumber();
                          unsigned int col = ValueToColorU32(a[5]);
-                         float rot = (a.size() > 6) ? (float)a[6].AsNumber() : 0.0f;
-                         float thickness = (a.size() > 7) ? (float)a[7].AsNumber() : 0.0f;
+                         float rot = (a.Num() > 6) ? (float)a[6].AsNumber() : 0.0f;
+                         float thickness = (a.Num() > 7) ? (float)a[7].AsNumber() : 0.0f;
 
                          int totalPts = spikes * 2;
                          TEArray<TEVector2> pts;
-                         pts.reserve(totalPts);
+                         pts.Reserve(totalPts);
                          TEVector2 center = ToScreenPos(cx, cy);
 
                          for (int i = 0; i < totalPts; i++)
                          {
                              float r = (i % 2 == 0) ? outer_r : inner_r;
                              float angle = rot + (float)i * 3.14159265f / (float)spikes;
-                             pts.push_back(TEVector2(center.x + std::cos(angle) * r, center.y + std::sin(angle) * r));
+                             pts.Add(TEVector2(center.x + Cos(angle) * r, center.y + Sin(angle) * r));
                          }
 
                          if (thickness <= 0.0f)
@@ -868,30 +872,30 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_polygon",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 5)
+                         if (a.Num() < 5)
                              return TScriptValue::Nil();
                          float cx = (float)a[0].AsNumber();
                          float cy = (float)a[1].AsNumber();
                          float r = (float)a[2].AsNumber();
-                         int sides = std::max(3, (int)a[3].AsNumber());
+                         int sides = Max(3, (int)a[3].AsNumber());
                          unsigned int col = ValueToColorU32(a[4]);
-                         float rot = (a.size() > 5) ? (float)a[5].AsNumber() : 0.0f;
-                         float thickness = (a.size() > 6) ? (float)a[6].AsNumber() : 0.0f;
+                         float rot = (a.Num() > 5) ? (float)a[5].AsNumber() : 0.0f;
+                         float thickness = (a.Num() > 6) ? (float)a[6].AsNumber() : 0.0f;
 
                          TEArray<TEVector2> pts;
-                         pts.reserve(sides);
+                         pts.Reserve(sides);
                          TEVector2 center = ToScreenPos(cx, cy);
 
                          for (int i = 0; i < sides; i++)
                          {
                              float angle = rot + (float)i * 6.2831853f / (float)sides;
-                             pts.push_back(TEVector2(center.x + std::cos(angle) * r, center.y + std::sin(angle) * r));
+                             pts.Add(TEVector2(center.x + Cos(angle) * r, center.y + Sin(angle) * r));
                          }
 
                          if (thickness <= 0.0f)
-                             m_Context.DrawList.AddConvexPolyFilled(pts.data(), sides, col);
+                             m_Context.DrawList.AddConvexPolyFilled(pts.Data(), sides, col);
                          else
-                             m_Context.DrawList.AddPolyline(pts.data(), sides, col, TimeGUIDrawFlags_Closed, thickness);
+                             m_Context.DrawList.AddPolyline(pts.Data(), sides, col, TimeGUIDrawFlags_Closed, thickness);
                          return TScriptValue::Nil();
                      });
 
@@ -901,7 +905,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_text",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 4)
+                         if (a.Num() < 4)
                              return TScriptValue::Nil();
                          float x = (float)a[0].AsNumber();
                          float y = (float)a[1].AsNumber();
@@ -916,14 +920,14 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_text_outlined",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 5)
+                         if (a.Num() < 5)
                              return TScriptValue::Nil();
                          float x = (float)a[0].AsNumber();
                          float y = (float)a[1].AsNumber();
                          TEString text = a[2].ToString();
                          unsigned int col = ValueToColorU32(a[3]);
                          unsigned int outlineCol = ValueToColorU32(a[4]);
-                         float thickness = (a.size() > 5) ? (float)a[5].AsNumber() : 1.0f;
+                         float thickness = (a.Num() > 5) ? (float)a[5].AsNumber() : 1.0f;
 
                          TEVector2 pos = ToScreenPos(x, y);
                          for (float dx = -thickness; dx <= thickness; dx += thickness)
@@ -942,7 +946,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_text_shadowed",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 5)
+                         if (a.Num() < 5)
                              return TScriptValue::Nil();
                          float x = (float)a[0].AsNumber();
                          float y = (float)a[1].AsNumber();
@@ -964,12 +968,12 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("set_grid_size",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() >= 2)
+                         if (a.Num() >= 2)
                          {
-                             m_Context.PixelWidth = std::max(1, (int)a[0].AsNumber());
-                             m_Context.PixelHeight = std::max(1, (int)a[1].AsNumber());
+                             m_Context.PixelWidth = Max(1, (int)a[0].AsNumber());
+                             m_Context.PixelHeight = Max(1, (int)a[1].AsNumber());
                              size_t req = (size_t)(m_Context.PixelWidth * m_Context.PixelHeight);
-                             if (m_Context.PixelBuffer.size() != req)
+                             if (m_Context.PixelBuffer.Num() != req)
                                  m_Context.PixelBuffer.Resize(req, TEVector4(0.0f, 0.0f, 0.0f, 0.0f));
                          }
                          return TScriptValue::Nil();
@@ -978,7 +982,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("set_pixel",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 3)
+                         if (a.Num() < 3)
                              return TScriptValue::Nil();
                          int px = (int)a[0].AsNumber();
                          int py = (int)a[1].AsNumber();
@@ -994,7 +998,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("pixel",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 3)
+                         if (a.Num() < 3)
                              return TScriptValue::Nil();
                          int px = (int)a[0].AsNumber();
                          int py = (int)a[1].AsNumber();
@@ -1010,7 +1014,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("get_pixel",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 2)
+                         if (a.Num() < 2)
                              return TScriptValue::String("#00000000");
                          int px = (int)a[0].AsNumber();
                          int py = (int)a[1].AsNumber();
@@ -1028,7 +1032,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_pixel_rect",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 5)
+                         if (a.Num() < 5)
                              return TScriptValue::Nil();
                          int rx = (int)a[0].AsNumber();
                          int ry = (int)a[1].AsNumber();
@@ -1052,7 +1056,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_pixel_line",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 5)
+                         if (a.Num() < 5)
                              return TScriptValue::Nil();
                          int x0 = (int)a[0].AsNumber();
                          int y0 = (int)a[1].AsNumber();
@@ -1060,8 +1064,8 @@ void SpriteScriptRuntime::RegisterBuiltins()
                          int y1 = (int)a[3].AsNumber();
                          TEVector4 col = ValueToColorVec4(a[4]);
 
-                         int dx = std::abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
-                         int dy = -std::abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+                         int dx = Abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+                         int dy = -Abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
                          int err = dx + dy;
 
                          while (true)
@@ -1090,7 +1094,7 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("draw_pixel_circle",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         if (a.size() < 4)
+                         if (a.Num() < 4)
                              return TScriptValue::Nil();
                          int cx = (int)a[0].AsNumber();
                          int cy = (int)a[1].AsNumber();
@@ -1118,16 +1122,16 @@ void SpriteScriptRuntime::RegisterBuiltins()
     RegisterFunction("clear_pixels",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         TEVector4 col = (a.size() > 0) ? ValueToColorVec4(a[0]) : TEVector4(0.0f, 0.0f, 0.0f, 0.0f);
-                         m_Context.PixelBuffer.Assign(m_Context.PixelBuffer.size(), col);
+                         TEVector4 col = (a.Num() > 0) ? ValueToColorVec4(a[0]) : TEVector4(0.0f, 0.0f, 0.0f, 0.0f);
+                         m_Context.PixelBuffer.Assign(m_Context.PixelBuffer.Num(), col);
                          return TScriptValue::Nil();
                      });
 
     RegisterFunction("fill_pixels",
                      [this](const TEArray<TScriptValue> &a) -> TScriptValue
                      {
-                         TEVector4 col = (a.size() > 0) ? ValueToColorVec4(a[0]) : TEVector4(1.0f, 1.0f, 1.0f, 1.0f);
-                         m_Context.PixelBuffer.Assign(m_Context.PixelBuffer.size(), col);
+                         TEVector4 col = (a.Num() > 0) ? ValueToColorVec4(a[0]) : TEVector4(1.0f, 1.0f, 1.0f, 1.0f);
+                         m_Context.PixelBuffer.Assign(m_Context.PixelBuffer.Num(), col);
                          return TScriptValue::Nil();
                      });
 }
@@ -1141,20 +1145,20 @@ TScriptValue SpriteScriptRuntime::EvalExpr(const ExprNode &node)
     {
     case ASTNodeType::Literal:
     {
-        auto lit = std::static_pointer_cast<LiteralNode>(node);
+        auto lit = StaticCastRef<LiteralNode>(node);
         return lit->value;
     }
     case ASTNodeType::Variable:
     {
-        auto varNode = std::static_pointer_cast<VariableNode>(node);
-        auto it = m_Globals.find(varNode->name);
-        if (it != m_Globals.end())
-            return it->second;
+        auto varNode = StaticCastRef<VariableNode>(node);
+        auto it = m_Globals.Find(varNode->name);
+        if (it)
+            return *it;
         return TScriptValue::Nil();
     }
     case ASTNodeType::Assign:
     {
-        auto assign = std::static_pointer_cast<AssignNode>(node);
+        auto assign = StaticCastRef<AssignNode>(node);
         TScriptValue rhs = EvalExpr(assign->value);
         if (assign->op == "=")
             m_Globals[assign->name] = rhs;
@@ -1170,7 +1174,7 @@ TScriptValue SpriteScriptRuntime::EvalExpr(const ExprNode &node)
     }
     case ASTNodeType::BinaryOp:
     {
-        auto bin = std::static_pointer_cast<BinaryOpNode>(node);
+        auto bin = StaticCastRef<BinaryOpNode>(node);
         TScriptValue lhs = EvalExpr(bin->left);
         TScriptValue rhs = EvalExpr(bin->right);
 
@@ -1187,9 +1191,9 @@ TScriptValue SpriteScriptRuntime::EvalExpr(const ExprNode &node)
         if (bin->op == "/")
             return TScriptValue::Number(lhs.AsNumber() / (rhs.AsNumber() != 0.0 ? rhs.AsNumber() : 1.0));
         if (bin->op == "%")
-            return TScriptValue::Number(std::fmod(lhs.AsNumber(), rhs.AsNumber() != 0.0 ? rhs.AsNumber() : 1.0));
+            return TScriptValue::Number(Mod(lhs.AsNumber(), rhs.AsNumber() != 0.0 ? rhs.AsNumber() : 1.0));
         if (bin->op == "**")
-            return TScriptValue::Number(std::pow(lhs.AsNumber(), rhs.AsNumber()));
+            return TScriptValue::Number(Pow(lhs.AsNumber(), rhs.AsNumber()));
         if (bin->op == "==")
             return TScriptValue::Bool(lhs == rhs);
         if (bin->op == "!=")
@@ -1210,7 +1214,7 @@ TScriptValue SpriteScriptRuntime::EvalExpr(const ExprNode &node)
     }
     case ASTNodeType::UnaryOp:
     {
-        auto un = std::static_pointer_cast<UnaryOpNode>(node);
+        auto un = StaticCastRef<UnaryOpNode>(node);
         TScriptValue val = EvalExpr(un->operand);
         if (un->op == "-" && val.IsNumber())
             return TScriptValue::Number(-val.AsNumber());
@@ -1220,10 +1224,10 @@ TScriptValue SpriteScriptRuntime::EvalExpr(const ExprNode &node)
     }
     case ASTNodeType::Call:
     {
-        auto call = std::static_pointer_cast<CallNode>(node);
+        auto call = StaticCastRef<CallNode>(node);
         TEArray<TScriptValue> args;
         for (const auto &a : call->args)
-            args.push_back(EvalExpr(a));
+            args.Add(EvalExpr(a));
         return CallBuiltin(call->name, args);
     }
     default:
@@ -1241,13 +1245,13 @@ void SpriteScriptRuntime::ExecStmt(const StmtNode &node)
     {
     case ASTNodeType::Block:
     {
-        auto block = std::static_pointer_cast<BlockNode>(node);
+        auto block = StaticCastRef<BlockNode>(node);
         ExecBlock(*block);
         break;
     }
     case ASTNodeType::VarDecl:
     {
-        auto varDecl = std::static_pointer_cast<VarDeclNode>(node);
+        auto varDecl = StaticCastRef<VarDeclNode>(node);
         if (varDecl->init)
             m_Globals[varDecl->name] = EvalExpr(varDecl->init);
         else
@@ -1256,7 +1260,7 @@ void SpriteScriptRuntime::ExecStmt(const StmtNode &node)
     }
     case ASTNodeType::If:
     {
-        auto ifNode = std::static_pointer_cast<IfNode>(node);
+        auto ifNode = StaticCastRef<IfNode>(node);
         if (EvalExpr(ifNode->condition).IsTruthy())
         {
             if (ifNode->thenBlock)
@@ -1270,7 +1274,7 @@ void SpriteScriptRuntime::ExecStmt(const StmtNode &node)
     }
     case ASTNodeType::While:
     {
-        auto whileNode = std::static_pointer_cast<WhileNode>(node);
+        auto whileNode = StaticCastRef<WhileNode>(node);
         int maxIter = 10000;
         while (EvalExpr(whileNode->condition).IsTruthy() && --maxIter > 0)
         {
@@ -1281,7 +1285,7 @@ void SpriteScriptRuntime::ExecStmt(const StmtNode &node)
     }
     case ASTNodeType::ForRange:
     {
-        auto forNode = std::static_pointer_cast<ForRangeNode>(node);
+        auto forNode = StaticCastRef<ForRangeNode>(node);
         TScriptValue collVal = EvalExpr(forNode->collection);
         if (collVal.IsNumber())
         {
@@ -1298,7 +1302,7 @@ void SpriteScriptRuntime::ExecStmt(const StmtNode &node)
     }
     case ASTNodeType::ForCStyle:
     {
-        auto forNode = std::static_pointer_cast<ForCStyleNode>(node);
+        auto forNode = StaticCastRef<ForCStyleNode>(node);
         if (forNode->init)
             ExecStmt(forNode->init);
         int maxIter = 10000;
@@ -1327,10 +1331,10 @@ void SpriteScriptRuntime::ExecBlock(const BlockNode &block)
 
 TScriptValue SpriteScriptRuntime::CallBuiltin(const TEString &name, const TEArray<TScriptValue> &args)
 {
-    auto it = m_NativeFunctions.find(name);
-    if (it != m_NativeFunctions.end() && it->second)
+    auto it = m_NativeFunctions.Find(name);
+    if (it && *it)
     {
-        return it->second(args);
+        return (*it)(args);
     }
     return TScriptValue::Nil();
 }
@@ -1347,20 +1351,19 @@ TEVector4 SpriteScriptRuntime::ValueToColorVec4(const TScriptValue &val)
     if (val.IsString())
     {
         TEString s = val.AsString();
-        if (!s.empty() && s[0] == '#')
+        if (!s.IsEmpty() && s[0] == '#')
         {
-            unsigned int hexVal = 0;
-            if (s.length() == 7) // #RRGGBB
+            if (s.Len() == 7) // #RRGGBB
             {
-                unsigned long hexVal = std::strtoul(s.c_str() + 1, nullptr, 16);
+                unsigned long hexVal = ::strtoul(s.c_str() + 1, nullptr, 16);
                 float r = ((hexVal >> 16) & 0xFF) / 255.0f;
                 float g = ((hexVal >> 8) & 0xFF) / 255.0f;
                 float b = (hexVal & 0xFF) / 255.0f;
                 return TEVector4(r, g, b, 1.0f);
             }
-            else if (s.length() == 9) // #RRGGBBAA
+            else if (s.Len() == 9) // #RRGGBBAA
             {
-                unsigned long hexVal = std::strtoul(s.c_str() + 1, nullptr, 16);
+                unsigned long hexVal = ::strtoul(s.c_str() + 1, nullptr, 16);
                 float r = ((hexVal >> 24) & 0xFF) / 255.0f;
                 float g = ((hexVal >> 16) & 0xFF) / 255.0f;
                 float b = ((hexVal >> 8) & 0xFF) / 255.0f;
@@ -1459,4 +1462,11 @@ TEString SpriteScriptRuntime::GetApiDocumentationMarkdown()
            "`clamp(v, min, max)`, `random(min, max)`, `noise(x)`\n"
            "- Canvas: `get_width()`, `get_height()`, `get_center()`, `get_center_x()`, `get_center_y()`, "
            "`get_mouse_pos()`, `is_mouse_down()`\n";
+}
+
+TEArray<TEString> SpriteScriptRuntime::GetBuiltinFunctionNames() const
+{
+    TEArray<TEString> names;
+    m_NativeFunctions.ForEach([&](const TEString &name, const NativeFn &) { names.Add(name); });
+    return names;
 }

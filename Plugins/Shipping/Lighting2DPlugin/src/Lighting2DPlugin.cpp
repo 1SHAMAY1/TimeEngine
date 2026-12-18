@@ -1,21 +1,19 @@
 #include "Lighting2DPlugin.hpp"
 #include "Log.h"
+#include "MathUtils.hpp"
+#include "TestHarness.hpp"
+#include "TestRegistry.hpp"
+#include "Core/Lighting2DTypes.hpp"
 
 void Lighting2DPlugin::OnLoad()
 {
     TE_CORE_INFO("[Lighting2DPlugin] 2D Dynamic Lighting & Ray Tracing Plugin Loaded Successfully.");
 }
 
-#include <cmath>
-
 void Lighting2DPlugin::OnUnload()
 {
     TE_CORE_INFO("[Lighting2DPlugin] Unloading 2D Dynamic Lighting & Ray Tracing Plugin...");
 }
-
-#include "TestHarness.hpp"
-#include "TestRegistry.hpp"
-#include "Core/Lighting2DTypes.hpp"
 
 void Lighting2DPlugin::RegisterTests()
 {
@@ -75,8 +73,8 @@ void Lighting2DPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, 
     for (int i = 0; i < 8; ++i)
     {
         float ang = i * (3.14159265f / 4.0f);
-        float cosA = cosf(ang);
-        float sinA = sinf(ang);
+        float cosA = Cos(ang);
+        float sinA = Sin(ang);
         TEVector2 r1(c.x + cosA * rayDistMin, c.y + sinA * rayDistMin);
         TEVector2 r2(c.x + cosA * rayDistMax, c.y + sinA * rayDistMax);
         dl.AddLine(r1, r2, 0xCCF9CA24, 1.5f);

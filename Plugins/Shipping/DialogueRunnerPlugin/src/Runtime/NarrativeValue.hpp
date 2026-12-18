@@ -2,7 +2,6 @@
 
 #include "PreRequisites.h"
 #include "EngineTypes/TEString.hpp"
-#include <variant>
 
 enum class NarrativeValueType : uint8_t
 {
@@ -16,14 +15,14 @@ enum class NarrativeValueType : uint8_t
 class NarrativeValue
 {
 public:
-    NarrativeValue() : m_Type(NarrativeValueType::Null), m_Data(std::monostate{}) {}
-    NarrativeValue(bool val) : m_Type(NarrativeValueType::Bool), m_Data(val) {}
-    NarrativeValue(int val) : m_Type(NarrativeValueType::Int), m_Data(val) {}
-    NarrativeValue(int64_t val) : m_Type(NarrativeValueType::Int), m_Data(static_cast<int>(val)) {}
-    NarrativeValue(float val) : m_Type(NarrativeValueType::Float), m_Data(val) {}
-    NarrativeValue(double val) : m_Type(NarrativeValueType::Float), m_Data(static_cast<float>(val)) {}
-    NarrativeValue(const char *val) : m_Type(NarrativeValueType::String), m_Data(TEString(val ? val : "")) {}
-    NarrativeValue(const TEString &val) : m_Type(NarrativeValueType::String), m_Data(val) {}
+    NarrativeValue() : m_Type(NarrativeValueType::Null), m_BoolVal(false) {}
+    NarrativeValue(bool val) : m_Type(NarrativeValueType::Bool), m_BoolVal(val) {}
+    NarrativeValue(int val) : m_Type(NarrativeValueType::Int), m_IntVal(val) {}
+    NarrativeValue(int64_t val) : m_Type(NarrativeValueType::Int), m_IntVal(static_cast<int>(val)) {}
+    NarrativeValue(float val) : m_Type(NarrativeValueType::Float), m_FloatVal(val) {}
+    NarrativeValue(double val) : m_Type(NarrativeValueType::Float), m_FloatVal(static_cast<float>(val)) {}
+    NarrativeValue(const char *val) : m_Type(NarrativeValueType::String), m_StringVal(val ? val : "") {}
+    NarrativeValue(const TEString &val) : m_Type(NarrativeValueType::String), m_StringVal(val) {}
 
     NarrativeValueType GetType() const { return m_Type; }
     bool IsNull() const { return m_Type == NarrativeValueType::Null; }
@@ -53,5 +52,8 @@ public:
 
 private:
     NarrativeValueType m_Type = NarrativeValueType::Null;
-    std::variant<std::monostate, bool, int, float, TEString> m_Data;
+    bool m_BoolVal = false;
+    int m_IntVal = 0;
+    float m_FloatVal = 0.0f;
+    TEString m_StringVal;
 };

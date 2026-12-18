@@ -3,9 +3,9 @@
 #include "Core.h"
 #include "GameplayUtils.hpp"
 #include "NarrativeTypes.hpp"
-#include <functional>
+#include "EngineTypes/TEFunction.hpp"
 
-using QuestStatusChangeCallback = std::function<void(const TEString &questID, QuestStatus newStatus)>;
+using QuestStatusChangeCallback = TEFunction<void(const TEString &questID, QuestStatus newStatus)>;
 
 class QuestManager
 {

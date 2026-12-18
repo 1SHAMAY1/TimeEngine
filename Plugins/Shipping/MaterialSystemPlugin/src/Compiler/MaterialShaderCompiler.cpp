@@ -56,16 +56,16 @@ TEString MaterialShaderCompiler::GenerateFragmentShader(const Graph &graph, Mate
         if (node->NodeType == "ScalarParameter")
         {
             TEString name = node->GetProperty("ParamName", "Param_Scalar");
-            float defVal = std::stof(node->GetProperty("DefaultValue", "1.0").c_str());
+            float defVal = node->GetProperty("DefaultValue", "1.0").ToFloat();
             outUniforms.ScalarParameters[name] = {name, defVal, -1};
         }
         else if (node->NodeType == "VectorParameter")
         {
             TEString name = node->GetProperty("ParamName", "Param_Color");
-            float r = std::stof(node->GetProperty("DefaultR", "1.0").c_str());
-            float g = std::stof(node->GetProperty("DefaultG", "1.0").c_str());
-            float b = std::stof(node->GetProperty("DefaultB", "1.0").c_str());
-            float a = std::stof(node->GetProperty("DefaultA", "1.0").c_str());
+            float r = node->GetProperty("DefaultR", "1.0").ToFloat();
+            float g = node->GetProperty("DefaultG", "1.0").ToFloat();
+            float b = node->GetProperty("DefaultB", "1.0").ToFloat();
+            float a = node->GetProperty("DefaultA", "1.0").ToFloat();
             outUniforms.VectorParameters[name] = {name, TEVector4(r, g, b, a), -1};
         }
         else if (node->NodeType == "Texture2DParameter")

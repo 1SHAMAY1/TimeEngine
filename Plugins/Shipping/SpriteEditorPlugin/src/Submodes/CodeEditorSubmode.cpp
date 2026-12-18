@@ -2,7 +2,38 @@
 #include "../SpriteEditorLayer.hpp"
 #include "../SpriteMode.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
+#include "MathUtils.hpp"
+
+void CodeEditorSubmode::CompileAndPushDiagnostics(SpriteMode *mode, const TEString &source)
+{
+    if (!mode || !mode->m_ScriptRuntime)
+        return;
+
+    if (mode->m_ScriptRuntime->Compile(source))
+    {
+        m_CodeEditor.ClearDiagnostics();
+        int req = mode->m_ScriptRuntime->GetRequestedTotalFrames();
+        if (req >= 1)
+        {
+            mode->m_ProcTotalFrames = req;
+            mode->m_ProcAnimFrame = 0;
+        }
+    }
+    else
+    {
+        const TScriptDiagnostic &d = mode->m_ScriptRuntime->GetCompileDiagnostic();
+        CodeDiagnostic diag;
+        diag.Line = d.line > 0 ? d.line : 1;
+        diag.Column = d.column > 0 ? d.column : 1;
+        diag.Length = d.length > 0 ? d.length : 1;
+        diag.Message = d.message.IsEmpty() ? mode->m_ScriptRuntime->GetCompileError() : d.message;
+        diag.Suggestion = d.suggestion;
+        diag.IsWarning = false;
+        TEArray<CodeDiagnostic> diags;
+        diags.Add(diag);
+        m_CodeEditor.SetDiagnostics(diags);
+    }
+}
 
 void CodeEditorSubmode::OnEnter(SpriteMode *mode)
 {
@@ -10,9 +41,30 @@ void CodeEditorSubmode::OnEnter(SpriteMode *mode)
     if (mode)
     {
         m_CodeEditor.SetText(mode->m_ProcBuffer);
+        m_CodeEditor.OnTextChanged = [mode](const TEString &newText)
+        {
+            if (mode)
+                mode->m_ProcBuffer = newText;
+        };
+        m_CodeEditor.OnValidateRequested = [this, mode](const TEString &src)
+        {
+            CompileAndPushDiagnostics(mode, src);
+        };
+
         if (mode->m_ScriptRuntime)
         {
-            mode->m_ScriptRuntime->Compile(mode->m_ProcBuffer);
+            TEArray<CodeCompletionItem> extras;
+            for (const auto &fnName : mode->m_ScriptRuntime->GetBuiltinFunctionNames())
+            {
+                CodeCompletionItem item;
+                item.Label = fnName;
+                item.InsertText = fnName + "(${1})";
+                item.Detail = "Sprite Script Builtin";
+                item.Kind = ECodeCompletionKind::Function;
+                extras.Add(item);
+            }
+            m_CodeEditor.SetExtraCompletions(extras);
+            CompileAndPushDiagnostics(mode, mode->m_ProcBuffer);
         }
     }
 }
@@ -113,16 +165,7 @@ void CodeEditorSubmode::DrawCodeEditorPanel(SpriteMode *mode)
                 mode->m_ProcBuffer = templates[i].Code;
                 m_CodeEditor.Clear();
                 m_CodeEditor.SetText(mode->m_ProcBuffer);
-                if (mode->m_ScriptRuntime)
-                {
-                    mode->m_ScriptRuntime->Compile(mode->m_ProcBuffer);
-                    int req = mode->m_ScriptRuntime->GetRequestedTotalFrames();
-                    if (req >= 1)
-                    {
-                        mode->m_ProcTotalFrames = req;
-                        mode->m_ProcAnimFrame = 0;
-                    }
-                }
+                CompileAndPushDiagnostics(mode, mode->m_ProcBuffer);
                 mode->SaveUndoState();
             }
             if (TimeGUI::IsItemHovered())
@@ -138,8 +181,7 @@ void CodeEditorSubmode::DrawCodeEditorPanel(SpriteMode *mode)
     if (TimeGUI::Button("Run / Recompile", TEVector2(120, 24)))
     {
         mode->m_ProcBuffer = m_CodeEditor.GetText();
-        if (mode->m_ScriptRuntime)
-            mode->m_ScriptRuntime->Compile(mode->m_ProcBuffer);
+        CompileAndPushDiagnostics(mode, mode->m_ProcBuffer);
         mode->SaveUndoState();
     }
     TimeGUI::PopStyleColor();
@@ -178,15 +220,6 @@ void CodeEditorSubmode::DrawCodeEditorPanel(SpriteMode *mode)
     m_CodeEditor.SetSize(TEVector2(avail.x, avail.y - 4.0f));
     m_CodeEditor.Draw();
 
-    if (m_CodeEditor.GetText() != mode->m_ProcBuffer)
-    {
-        mode->m_ProcBuffer = m_CodeEditor.GetText();
-        if (mode->m_ScriptRuntime)
-        {
-            mode->m_ScriptRuntime->Compile(mode->m_ProcBuffer);
-        }
-    }
-
     TimeGUI::EndChild();
 }
 
@@ -197,19 +230,19 @@ void CodeEditorSubmode::DrawPreviewAndTimelinePanel(SpriteMode *mode)
     // ── Top Header: Title, Canvas Info ───────────────────────────────────────
     TimeGUI::TextColored(TEVector4(0.4f, 0.85f, 1.0f, 1.0f), "LIVE ANIMATION PREVIEW");
     TimeGUI::SameLine();
-    TimeGUI::TextDisabled("(Frame %d / %d)", mode->m_ProcAnimFrame + 1, std::max(1, mode->m_ProcTotalFrames));
+    TimeGUI::TextDisabled("(Frame %d / %d)", mode->m_ProcAnimFrame + 1, Max(1, mode->m_ProcTotalFrames));
 
     TimeGUI::Separator();
 
     // ── Live Canvas Viewport ──────────────────────────────────────────────────
     TEVector2 avail = TimeGUI::GetContentRegionAvail();
     float timelineHeight = 72.0f;
-    float previewMax = std::max(64.0f, std::min(avail.x - 16.0f, avail.y - timelineHeight - 16.0f));
+    float previewMax = Max(64.0f, Min(avail.x - 16.0f, avail.y - timelineHeight - 16.0f));
 
     TEVector2 canvasSize = TEVector2(previewMax, previewMax);
 
     // Center the preview
-    float padX = std::max(0.0f, (avail.x - canvasSize.x) * 0.5f);
+    float padX = Max(0.0f, (avail.x - canvasSize.x) * 0.5f);
     if (padX > 0)
     {
         TimeGUI::SetCursorPosX(TimeGUI::GetCursorPosX() + padX);
@@ -220,8 +253,8 @@ void CodeEditorSubmode::DrawPreviewAndTimelinePanel(SpriteMode *mode)
 
     // Background Container
     dl.AddRectFilled(canvasPos, TEVector2(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y),
-                     IM_COL32(20, 20, 24, 255), 4.0f);
-    dl.AddRect(canvasPos, TEVector2(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y), IM_COL32(40, 40, 50, 255),
+                     TIMEGUI_COL32(20, 20, 24, 255), 4.0f);
+    dl.AddRect(canvasPos, TEVector2(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y), TIMEGUI_COL32(40, 40, 50, 255),
                4.0f);
 
     // Checkerboard Background
@@ -232,10 +265,10 @@ void CodeEditorSubmode::DrawPreviewAndTimelinePanel(SpriteMode *mode)
         {
             int ix = (int)(x / checkSize);
             int iy = (int)(y / checkSize);
-            unsigned int col = ((ix + iy) % 2 == 0) ? IM_COL32(26, 26, 32, 255) : IM_COL32(34, 34, 42, 255);
+            unsigned int col = ((ix + iy) % 2 == 0) ? TIMEGUI_COL32(26, 26, 32, 255) : TIMEGUI_COL32(34, 34, 42, 255);
             dl.AddRectFilled(TEVector2(canvasPos.x + x, canvasPos.y + y),
-                             TEVector2(canvasPos.x + std::min(x + checkSize, canvasSize.x),
-                                       canvasPos.y + std::min(y + checkSize, canvasSize.y)),
+                             TEVector2(canvasPos.x + Min(x + checkSize, canvasSize.x),
+                                       canvasPos.y + Min(y + checkSize, canvasSize.y)),
                              col);
         }
     }
@@ -245,8 +278,16 @@ void CodeEditorSubmode::DrawPreviewAndTimelinePanel(SpriteMode *mode)
     {
         if (mode->m_ProcAnimFrame >= mode->m_ProcTotalFrames)
         {
-            mode->m_ProcAnimFrame = mode->m_ProcAnimLoop ? 0 : mode->m_ProcTotalFrames - 1;
-            mode->m_ProcAnimTime = (float)mode->m_ProcAnimFrame / std::max(1.0f, mode->m_ProcFPS);
+            if (mode->m_ProcAnimLoop)
+            {
+                mode->m_ProcAnimFrame = 0;
+                mode->m_ProcAnimTime = 0.0f;
+            }
+            else
+            {
+                mode->m_ProcAnimFrame = mode->m_ProcTotalFrames - 1;
+                mode->m_ProcAnimPlaying = false;
+            }
         }
         else if (mode->m_ProcAnimFrame < 0)
         {
@@ -282,7 +323,7 @@ void CodeEditorSubmode::DrawPreviewAndTimelinePanel(SpriteMode *mode)
     if (TimeGUI::Button("|<", TEVector2(28, 26)))
     {
         mode->m_ProcAnimFrame = (mode->m_ProcAnimFrame - 1 + mode->m_ProcTotalFrames) % mode->m_ProcTotalFrames;
-        mode->m_ProcAnimTime = (float)mode->m_ProcAnimFrame / std::max(1.0f, mode->m_ProcFPS);
+        mode->m_ProcAnimTime = (float)mode->m_ProcAnimFrame / Max(1.0f, mode->m_ProcFPS);
     }
     TimeGUI::SameLine();
 
@@ -290,17 +331,17 @@ void CodeEditorSubmode::DrawPreviewAndTimelinePanel(SpriteMode *mode)
     if (TimeGUI::Button(">|", TEVector2(28, 26)))
     {
         mode->m_ProcAnimFrame = (mode->m_ProcAnimFrame + 1) % mode->m_ProcTotalFrames;
-        mode->m_ProcAnimTime = (float)mode->m_ProcAnimFrame / std::max(1.0f, mode->m_ProcFPS);
+        mode->m_ProcAnimTime = (float)mode->m_ProcAnimFrame / Max(1.0f, mode->m_ProcFPS);
     }
     TimeGUI::SameLine();
 
     // Frame Scrubber
     int frameSlider = mode->m_ProcAnimFrame + 1;
     TimeGUI::SetNextItemWidth(120);
-    if (TimeGUI::SliderInt("##FrameSlider", &frameSlider, 1, std::max(1, mode->m_ProcTotalFrames)))
+    if (TimeGUI::SliderInt("##FrameSlider", &frameSlider, 1, Max(1, mode->m_ProcTotalFrames)))
     {
         mode->m_ProcAnimFrame = frameSlider - 1;
-        mode->m_ProcAnimTime = (float)mode->m_ProcAnimFrame / std::max(1.0f, mode->m_ProcFPS);
+        mode->m_ProcAnimTime = (float)mode->m_ProcAnimFrame / Max(1.0f, mode->m_ProcFPS);
     }
     TimeGUI::SameLine();
 

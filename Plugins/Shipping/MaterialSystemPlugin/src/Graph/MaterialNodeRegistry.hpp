@@ -5,7 +5,6 @@
 #include "Editor/Graph/NodePalettePopup.hpp"
 #include "GameplayUtils.hpp"
 #include "EngineTypes/TEString.hpp"
-#include <functional>
 
 class MaterialNodeRegistry
 {

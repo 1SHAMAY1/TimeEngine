@@ -1,12 +1,13 @@
-#include "Editor/MaterialInstanceEditor.hpp"
+﻿#include "Editor/MaterialInstanceEditor.hpp"
 #include "Asset/MaterialAssetSerializer.hpp"
 #include "Asset/MaterialInstanceAsset.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "TimeGUI.hpp"
 
 void MaterialInstanceEditor::DrawEditor(EditorTab &tab)
 {
-    auto instance = std::dynamic_pointer_cast<MaterialInstanceAsset>(tab.LoadedAsset);
+    auto instance = DynamicCastRef<MaterialInstanceAsset>(tab.LoadedAsset);
     if (!instance)
     {
         instance = CreateRef<MaterialInstanceAsset>();
@@ -91,19 +92,22 @@ void MaterialInstanceEditor::DrawEditor(EditorTab &tab)
 void MaterialInstanceEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "MaterialSystemPlugin/MaterialIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
     float h = max.y - min.y;
 
     // Card background in Cyan/Teal
-    dl.AddRectFilled(min, max, IM_COL32(20, 160, 175, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(20, 160, 175, 230), 4.0f);
     // 3D Shader Sphere
     float cx = (min.x + max.x) * 0.5f;
     float cy = (min.y + max.y) * 0.5f;
     float r = w * 0.32f;
-    dl.AddCircleFilled(TEVector2(cx, cy), r, IM_COL32(15, 75, 90, 255));
-    dl.AddCircleFilled(TEVector2(cx - r * 0.2f, cy - r * 0.2f), r * 0.65f, IM_COL32(35, 200, 225, 255));
-    dl.AddCircleFilled(TEVector2(cx - r * 0.35f, cy - r * 0.35f), r * 0.25f, IM_COL32(225, 250, 255, 255));
+    dl.AddCircleFilled(TEVector2(cx, cy), r, TIMEGUI_COL32(15, 75, 90, 255));
+    dl.AddCircleFilled(TEVector2(cx - r * 0.2f, cy - r * 0.2f), r * 0.65f, TIMEGUI_COL32(35, 200, 225, 255));
+    dl.AddCircleFilled(TEVector2(cx - r * 0.35f, cy - r * 0.35f), r * 0.25f, TIMEGUI_COL32(225, 250, 255, 255));
 
     // Link/Instance Indicator Dot
-    dl.AddCircleFilled(TEVector2(max.x - 7.0f, min.y + 7.0f), 4.0f, IM_COL32(255, 215, 0, 255));
+    dl.AddCircleFilled(TEVector2(max.x - 7.0f, min.y + 7.0f), 4.0f, TIMEGUI_COL32(255, 215, 0, 255));
+    */
 }

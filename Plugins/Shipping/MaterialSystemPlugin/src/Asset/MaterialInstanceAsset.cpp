@@ -1,5 +1,8 @@
 #include "Asset/MaterialInstanceAsset.hpp"
+#include "AssetManager.hpp"
 #include "Asset/MaterialAssetSerializer.hpp"
+
+TE_REGISTER_ASSET(MaterialInstanceAsset);
 
 MaterialInstanceAsset::MaterialInstanceAsset(const TEString &name) : m_Name(name) {}
 

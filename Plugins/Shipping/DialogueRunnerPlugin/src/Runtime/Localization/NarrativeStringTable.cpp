@@ -1,12 +1,12 @@
 #include "NarrativeStringTable.hpp"
-#include <sstream>
 
 static TEString EscapePipes(const TEString &str)
 {
     TEString result;
-    result.reserve(str.size() + 8);
-    for (char c : str)
+    result.Reserve(str.Length() + 8);
+    for (size_t i = 0; i < str.Length(); ++i)
     {
+        char c = str[i];
         if (c == '|')
             result += "\\|";
         else if (c == '\\')
@@ -24,23 +24,35 @@ static TEString EscapePipes(const TEString &str)
 static TEString UnescapePipes(const TEString &str)
 {
     TEString result;
-    result.reserve(str.size());
-    for (size_t i = 0; i < str.size(); ++i)
+    result.Reserve(str.Length());
+    for (size_t i = 0; i < str.Length(); ++i)
     {
-        if (str[i] == '\\' && i + 1 < str.size())
+        if (str[i] == '\\' && i + 1 < str.Length())
         {
-            char next = str[i + 1];
-            if (next == '|')
+            if (str[i + 1] == '|')
+            {
                 result += '|';
-            else if (next == '\\')
+                ++i;
+            }
+            else if (str[i + 1] == '\\')
+            {
                 result += '\\';
-            else if (next == 'n')
+                ++i;
+            }
+            else if (str[i + 1] == 'n')
+            {
                 result += '\n';
-            else if (next == 'r')
+                ++i;
+            }
+            else if (str[i + 1] == 'r')
+            {
                 result += '\r';
+                ++i;
+            }
             else
-                result += next;
-            ++i;
+            {
+                result += str[i];
+            }
         }
         else
         {
@@ -50,27 +62,29 @@ static TEString UnescapePipes(const TEString &str)
     return result;
 }
 
-void NarrativeStringTable::SetString(const TEString &languageCode, const TEString &key, const TEString &value)
+void NarrativeStringTable::SetString(const TEString &language, const TEString &key, const TEString &localizedText)
 {
-    m_Tables[languageCode][key] = value;
+    m_Tables[language][key] = localizedText;
 }
 
-TEString NarrativeStringTable::GetRawString(const TEString &key) const
+TEString NarrativeStringTable::GetString(const TEString &key, const TEString &languageOverride) const
 {
-    auto *activeTable = m_Tables.Find(m_ActiveLanguage);
-    if (activeTable)
+    TEString lang = languageOverride.IsEmpty() ? m_ActiveLanguage : languageOverride;
+
+    const auto *langTable = m_Tables.Find(lang);
+    if (langTable)
     {
-        auto *val = activeTable->Find(key);
+        const auto *val = langTable->Find(key);
         if (val)
             return *val;
     }
 
-    if (m_ActiveLanguage != m_FallbackLanguage)
+    if (lang != m_FallbackLanguage)
     {
-        auto *fallbackTable = m_Tables.Find(m_FallbackLanguage);
+        const auto *fallbackTable = m_Tables.Find(m_FallbackLanguage);
         if (fallbackTable)
         {
-            auto *val = fallbackTable->Find(key);
+            const auto *val = fallbackTable->Find(key);
             if (val)
                 return *val;
         }
@@ -79,57 +93,75 @@ TEString NarrativeStringTable::GetRawString(const TEString &key) const
     return key;
 }
 
-bool NarrativeStringTable::HasString(const TEString &key) const
+bool NarrativeStringTable::HasString(const TEString &key, const TEString &language) const
 {
-    auto *activeTable = m_Tables.Find(m_ActiveLanguage);
-    if (activeTable && activeTable->Find(key))
-        return true;
-    auto *fallbackTable = m_Tables.Find(m_FallbackLanguage);
-    if (fallbackTable && fallbackTable->Find(key))
-        return true;
+    TEString lang = language.IsEmpty() ? m_ActiveLanguage : language;
+    const auto *langTable = m_Tables.Find(lang);
+    if (langTable)
+        return langTable->Find(key) != nullptr;
     return false;
+}
+
+void NarrativeStringTable::RemoveString(const TEString &key, const TEString &language)
+{
+    TEString lang = language.IsEmpty() ? m_ActiveLanguage : language;
+    auto *langTable = m_Tables.Find(lang);
+    if (langTable)
+        langTable->Remove(key);
+}
+
+TEArray<TEString> NarrativeStringTable::GetAvailableLanguages() const
+{
+    TEArray<TEString> languages;
+    m_Tables.ForEach([&](const TEString &lang, const TEMap<TEString, TEString> &) {
+        languages.Add(lang);
+    });
+    return languages;
+}
+
+TEArray<TEString> NarrativeStringTable::GetKeysForLanguage(const TEString &language) const
+{
+    TEArray<TEString> keys;
+    const auto *langTable = m_Tables.Find(language);
+    if (langTable)
+    {
+        langTable->ForEach([&](const TEString &key, const TEString &) {
+            keys.Add(key);
+        });
+    }
+    return keys;
+}
+
+TEString NarrativeStringTable::Format(const TEString &key, const NarrativeBlackboard *blackboard) const
+{
+    TEString text = GetString(key);
+    return FormatString(text, blackboard);
 }
 
 TEString NarrativeStringTable::FormatString(const TEString &input, const NarrativeBlackboard *blackboard) const
 {
-    TEString text = HasString(input) ? GetRawString(input) : input;
     if (!blackboard)
-        return text;
+        return input;
 
     TEString result;
-    result.reserve(text.size() + 32);
-
     size_t i = 0;
-    while (i < text.size())
+    while (i < input.Length())
     {
-        if (text[i] == '{')
+        if (input[i] == '{')
         {
-            size_t endBrace = text.find('}', i + 1);
-            if (endBrace != TEString::npos)
+            int closeBrace = input.Find("}", ESearchCase::CaseSensitive, ESearchDir::FromStart, TECast<int>(i));
+            if (closeBrace != -1)
             {
-                TEString token = text.substr(i + 1, endBrace - i - 1);
-                // Strip leading '$' or spaces if present
-                if (!token.empty() && token[0] == '$')
-                    token = token.substr(1);
-                while (!token.empty() && isspace((unsigned char)token[0]))
-                    token = token.Substr(1);
-                while (!token.empty() && isspace((unsigned char)token[token.Length() - 1]))
-                    token = token.Substr(0, token.Length() - 1);
-
-                if (blackboard->Has(token))
+                TEString varName = input.Substr(i + 1, static_cast<size_t>(closeBrace) - i - 1).Trim();
+                if (blackboard->Has(varName))
                 {
-                    result += blackboard->Get(token).AsString();
+                    result += blackboard->Get(varName).AsString();
+                    i = static_cast<size_t>(closeBrace) + 1;
+                    continue;
                 }
-                else
-                {
-                    // Leave unreplaced token
-                    result += "{" + token + "}";
-                }
-                i = endBrace + 1;
-                continue;
             }
         }
-        result += text[i];
+        result += input.Substr(i, 1);
         ++i;
     }
     return result;
@@ -139,43 +171,40 @@ void NarrativeStringTable::Clear() { m_Tables.Clear(); }
 
 TEString NarrativeStringTable::SerializeNativeText() const
 {
-    std::ostringstream ss;
-    ss << "ActiveLanguage: " << m_ActiveLanguage << "\n";
-    ss << "FallbackLanguage: " << m_FallbackLanguage << "\n";
-    for (auto itLang = m_Tables.begin(); itLang != m_Tables.end(); ++itLang)
-    {
-        for (auto itKey = itLang->second.begin(); itKey != itLang->second.end(); ++itKey)
-        {
-            ss << "LocString: " << itLang->first << "|" << EscapePipes(itKey->first) << "|"
-               << EscapePipes(itKey->second) << "\n";
-        }
-    }
-    return ss.str();
+    TEString result;
+    result += "ActiveLanguage: " + m_ActiveLanguage + "\n";
+    result += "FallbackLanguage: " + m_FallbackLanguage + "\n";
+    m_Tables.ForEach([&](const TEString &lang, const TEMap<TEString, TEString> &table) {
+        table.ForEach([&](const TEString &key, const TEString &val) {
+            result += "LocString: " + lang + "|" + EscapePipes(key) + "|" + EscapePipes(val) + "\n";
+        });
+    });
+    return result;
 }
 
 bool NarrativeStringTable::DeserializeNativeText(const TEString &text)
 {
     Clear();
-    if (text.empty())
+    if (text.IsEmpty())
         return true;
 
     TEArray<TEString> lines = text.Split('\n');
     for (TEString line : lines)
     {
-        if (!line.empty() && line[line.Length() - 1] == '\r')
+        if (!line.IsEmpty() && line[line.Length() - 1] == '\r')
             line = line.Substr(0, line.Length() - 1);
 
-        if (line.find("ActiveLanguage: ") == 0)
+        if (line.Find("ActiveLanguage: ") == 0)
         {
-            m_ActiveLanguage = line.substr(16);
+            m_ActiveLanguage = line.Substr(16);
         }
-        else if (line.find("FallbackLanguage: ") == 0)
+        else if (line.Find("FallbackLanguage: ") == 0)
         {
-            m_FallbackLanguage = line.substr(18);
+            m_FallbackLanguage = line.Substr(18);
         }
-        else if (line.find("LocString: ") == 0)
+        else if (line.Find("LocString: ") == 0)
         {
-            TEString content = line.substr(11);
+            TEString content = line.Substr(11);
             TEArray<TEString> parts = content.Split('|');
             if (parts.Num() >= 3)
             {

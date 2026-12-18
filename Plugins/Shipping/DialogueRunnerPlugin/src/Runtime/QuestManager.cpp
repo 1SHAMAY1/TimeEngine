@@ -1,5 +1,4 @@
 #include "QuestManager.hpp"
-#include <sstream>
 
 void QuestManager::RegisterQuest(const QuestData &quest) { m_Quests[quest.ID] = quest; }
 
@@ -42,7 +41,7 @@ bool QuestManager::SetObjectiveProgress(const TEString &questID, const TEString 
     if (!quest)
         return false;
 
-    for (size_t i = 0; i < quest->Objectives.Size(); ++i)
+    for (int i = 0; i < quest->Objectives.Num(); ++i)
     {
         if (quest->Objectives[i].ID == objectiveID)
         {
@@ -63,7 +62,7 @@ bool QuestManager::CompleteObjective(const TEString &questID, const TEString &ob
     if (!quest)
         return false;
 
-    for (size_t i = 0; i < quest->Objectives.Size(); ++i)
+    for (int i = 0; i < quest->Objectives.Num(); ++i)
     {
         if (quest->Objectives[i].ID == objectiveID)
         {
@@ -75,34 +74,33 @@ bool QuestManager::CompleteObjective(const TEString &questID, const TEString &ob
     return false;
 }
 
-void QuestManager::AddObserver(QuestStatusChangeCallback callback) { m_Observers.push_back(callback); }
+void QuestManager::AddObserver(QuestStatusChangeCallback callback) { m_Observers.Add(callback); }
 
-void QuestManager::ClearObservers() { m_Observers.clear(); }
+void QuestManager::ClearObservers() { m_Observers.Clear(); }
 
 void QuestManager::Clear() { m_Quests.Clear(); }
 
 TEString QuestManager::SerializeNativeText() const
 {
-    std::ostringstream ss;
-    ss << "QuestCount: " << m_Quests.Size() << "\n";
-    for (auto it = m_Quests.begin(); it != m_Quests.end(); ++it)
+    TEString out;
+    out += "QuestCount: " + TEString::FromInt(static_cast<int>(m_Quests.Num())) + "\n";
+    m_Quests.ForEach([&out](const TEString &k, const QuestData &q)
     {
-        const auto &q = it->second;
-        ss << "Quest: " << q.ID << "|" << q.Title << "|" << q.Description << "|" << static_cast<int>(q.Status) << "\n";
-        for (size_t i = 0; i < q.Objectives.Size(); ++i)
+        out += "Quest: " + q.ID + "|" + q.Title + "|" + q.Description + "|" + TEString::FromInt(static_cast<int>(q.Status)) + "\n";
+        for (int i = 0; i < q.Objectives.Num(); ++i)
         {
             const auto &obj = q.Objectives[i];
-            ss << "QuestObj: " << q.ID << "|" << obj.ID << "|" << obj.Description << "|" << (obj.bIsCompleted ? 1 : 0)
-               << "|" << obj.CurrentProgress << "|" << obj.TargetProgress << "\n";
+            out += "QuestObj: " + q.ID + "|" + obj.ID + "|" + obj.Description + "|" + (obj.bIsCompleted ? "1" : "0")
+                + "|" + TEString::FromInt(obj.CurrentProgress) + "|" + TEString::FromInt(obj.TargetProgress) + "\n";
         }
-    }
-    return ss.str();
+    });
+    return out;
 }
 
 bool QuestManager::DeserializeNativeText(const TEString &text)
 {
     Clear();
-    if (text.empty())
+    if (text.IsEmpty())
         return true;
 
     TEArray<TEString> lines = text.Split('\n');
@@ -110,9 +108,9 @@ bool QuestManager::DeserializeNativeText(const TEString &text)
     {
         line = line.Trim();
 
-        if (line.find("Quest: ") == 0)
+        if (line.StartsWith("Quest: "))
         {
-            TEString content = line.substr(7);
+            TEString content = line.Substr(7);
             TEArray<TEString> parts = content.Split('|');
             if (parts.Num() >= 4)
             {
@@ -120,13 +118,13 @@ bool QuestManager::DeserializeNativeText(const TEString &text)
                 q.ID = parts[0];
                 q.Title = parts[1];
                 q.Description = parts[2];
-                q.Status = static_cast<QuestStatus>(std::stoi(parts[3]));
+                q.Status = static_cast<QuestStatus>(parts[3].ToInt());
                 m_Quests[parts[0]] = q;
             }
         }
-        else if (line.find("QuestObj: ") == 0)
+        else if (line.StartsWith("QuestObj: "))
         {
-            TEString content = line.substr(10);
+            TEString content = line.Substr(10);
             TEArray<TEString> parts = content.Split('|');
             if (parts.Num() >= 6)
             {
@@ -136,9 +134,9 @@ bool QuestManager::DeserializeNativeText(const TEString &text)
                     QuestObjective obj;
                     obj.ID = parts[1];
                     obj.Description = parts[2];
-                    obj.bIsCompleted = (std::stoi(parts[3]) != 0);
-                    obj.CurrentProgress = std::stoi(parts[4]);
-                    obj.TargetProgress = std::stoi(parts[5]);
+                    obj.bIsCompleted = (parts[3].ToInt() != 0);
+                    obj.CurrentProgress = parts[4].ToInt();
+                    obj.TargetProgress = parts[5].ToInt();
                     q->Objectives.Add(obj);
                 }
             }

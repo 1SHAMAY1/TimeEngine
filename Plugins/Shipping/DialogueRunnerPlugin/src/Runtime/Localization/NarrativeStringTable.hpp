@@ -14,9 +14,15 @@ public:
     const TEString &GetActiveLanguage() const { return m_ActiveLanguage; }
 
     void SetString(const TEString &languageCode, const TEString &key, const TEString &value);
-    TEString GetRawString(const TEString &key) const;
-    bool HasString(const TEString &key) const;
+    TEString GetString(const TEString &key, const TEString &languageOverride = "") const;
+    TEString GetRawString(const TEString &key) const { return GetString(key); }
+    bool HasString(const TEString &key, const TEString &language = "") const;
+    void RemoveString(const TEString &key, const TEString &language = "");
 
+    TEArray<TEString> GetAvailableLanguages() const;
+    TEArray<TEString> GetKeysForLanguage(const TEString &language) const;
+
+    TEString Format(const TEString &key, const NarrativeBlackboard *blackboard = nullptr) const;
     TEString FormatString(const TEString &input, const NarrativeBlackboard *blackboard = nullptr) const;
 
     void Clear();

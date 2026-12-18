@@ -15,7 +15,7 @@ public:
     virtual const TEString &GetHoverDescription() const override;
 
     virtual TEString GetDefaultExtension() const override { return ".tedialogue"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/DialogueIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Plugins/Shipping/DialogueRunnerPlugin/Resources/Icons/PluginIcon.png"; }
 
     virtual TERef<Asset> Clone() const override;
     virtual bool LoadFromFile(const TEString &path) override;

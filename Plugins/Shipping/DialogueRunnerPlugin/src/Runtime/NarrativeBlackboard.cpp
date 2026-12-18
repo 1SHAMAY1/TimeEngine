@@ -1,5 +1,4 @@
 #include "NarrativeBlackboard.hpp"
-#include <sstream>
 
 void NarrativeBlackboard::Set(const TEString &name, const NarrativeValue &value)
 {
@@ -71,26 +70,26 @@ void NarrativeBlackboard::ApplyMutation(const TEString &varName, MutationOp op, 
     }
 }
 
-void NarrativeBlackboard::AddObserver(VariableChangeCallback callback) { m_Observers.push_back(callback); }
+void NarrativeBlackboard::AddObserver(VariableChangeCallback callback) { m_Observers.Add(callback); }
 
-void NarrativeBlackboard::ClearObservers() { m_Observers.clear(); }
+void NarrativeBlackboard::ClearObservers() { m_Observers.Clear(); }
 
 TEString NarrativeBlackboard::SerializeNativeText() const
 {
-    std::ostringstream ss;
-    ss << "BlackboardVarCount: " << m_Variables.Size() << "\n";
+    TEString result;
+    result += "BlackboardVarCount: " + TEString::FromInt(TECast<int>(m_Variables.Size())) + "\n";
     for (auto it = m_Variables.begin(); it != m_Variables.end(); ++it)
     {
-        ss << "BlackboardVar: " << it->first << "|" << static_cast<int>(it->second.GetType()) << "|"
-           << it->second.AsString() << "\n";
+        result += "BlackboardVar: " + it->first + "|" + TEString::FromInt(TECast<int>(it->second.GetType())) + "|"
+               + it->second.AsString() + "\n";
     }
-    return ss.str();
+    return result;
 }
 
 bool NarrativeBlackboard::DeserializeNativeText(const TEString &text)
 {
     Clear();
-    if (text.empty())
+    if (text.IsEmpty())
         return true;
 
     TEArray<TEString> lines = text.Split('\n');

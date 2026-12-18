@@ -19,6 +19,7 @@ public:
     virtual TEString GetIcon() const override { return "{ }"; }
 
 private:
+    void CompileAndPushDiagnostics(SpriteMode *mode, const TEString &source);
     void DrawCodeEditorPanel(SpriteMode *mode);
     void DrawPreviewAndTimelinePanel(SpriteMode *mode);
     void DrawApiHelpModal(SpriteMode *mode);

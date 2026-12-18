@@ -7,6 +7,8 @@
 #include "Editor/MaterialAssetEditor.hpp"
 #include "Editor/MaterialInstanceEditor.hpp"
 #include "Integration/MaterialMCPTools.hpp"
+#include "TestHarness.hpp"
+#include "TestRegistry.hpp"
 
 void MaterialSystemPlugin::OnLoad()
 {
@@ -35,9 +37,6 @@ void MaterialSystemPlugin::OnUnload()
     MaterialMCPTools::UnregisterTools();
     TE_CORE_INFO("[MaterialSystemPlugin] Unloaded.");
 }
-
-#include "TestHarness.hpp"
-#include "TestRegistry.hpp"
 
 void MaterialSystemPlugin::RegisterTests()
 {

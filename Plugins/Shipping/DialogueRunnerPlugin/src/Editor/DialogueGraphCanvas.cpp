@@ -1,9 +1,6 @@
 #include "DialogueGraphCanvas.hpp"
 #include "Asset/DialogueTreeSerializer.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
-#include <cmath>
-#include <sstream>
 
 // ── Node type colour palette ──────────────────────────────────────────────────
 static unsigned int GetNodeHeaderColor(NarrativeNodeType type)
@@ -133,8 +130,8 @@ void DialogueGraphCanvas::DrawGrid(const TEVector2 &canvasPos, const TEVector2 &
 // ── Bezier spline helper ──────────────────────────────────────────────────────
 static void DrawBezier(TimeGUIDrawList &dl, TEVector2 p0, TEVector2 p1, unsigned int col, float thickness)
 {
-    float dx = fabsf(p1.x - p0.x) * 0.5f;
-    dx = std::max(dx, 50.0f);
+    float dx = Abs(p1.x - p0.x) * 0.5f;
+    dx = Max(dx, 50.0f);
     TEVector2 cp0(p0.x + dx, p0.y);
     TEVector2 cp1(p1.x - dx, p1.y);
     dl.AddBezierCubic(p0, cp0, cp1, p1, col, thickness, 24);
@@ -245,17 +242,17 @@ void DialogueGraphCanvas::DrawNode(DialogueGraph &graph, DialogueGraphNode &node
                 speakerLine);
             contentY += rowH * 0.8f;
         }
-        TEString preview = node.Text.size() > 36 ? node.Text.substr(0, 36) + "…" : node.Text;
+        TEString preview = node.Text.Length() > 36 ? node.Text.Substr(0, 36) + "…" : node.Text;
         dl.AddText(TEVector2(tl.x + 8 * zoom, contentY),
                    TimeGUI::ColorConvertFloat4ToU32(TEVector4(210.0f / 255.0f, 210.0f / 255.0f, 210.0f / 255.0f, 0.8f)),
                    preview);
     }
     else if (node.Type == NarrativeNodeType::Choice)
     {
-        for (size_t c = 0; c < std::min((size_t)node.Choices.Size(), (size_t)3); ++c)
+        for (size_t c = 0; c < Min(node.Choices.Num(), TECast<size_t>(3)); ++c)
         {
-            TEString line = "• " + (node.Choices[c].Text.size() > 28 ? node.Choices[c].Text.substr(0, 28) + "…"
-                                                                     : node.Choices[c].Text);
+            TEString line = "• " + (node.Choices[c].Text.Length() > 28 ? node.Choices[c].Text.Substr(0, 28) + "…"
+                                                                       : node.Choices[c].Text);
             dl.AddText(
                 TEVector2(tl.x + 8 * zoom, contentY + c * rowH * 0.85f),
                 TimeGUI::ColorConvertFloat4ToU32(TEVector4(250.0f / 255.0f, 215.0f / 255.0f, 100.0f / 255.0f, 0.8f)),
@@ -501,7 +498,7 @@ void DialogueGraphCanvas::Draw(DialogueGraph &graph, uint64_t highlightNodeID)
         if (wheel != 0.0f)
         {
             float zoomDelta = wheel * 0.1f * m_Zoom;
-            m_Zoom = std::max(0.2f, std::min(m_Zoom + zoomDelta, 2.5f));
+            m_Zoom = Clamp(m_Zoom + zoomDelta, 0.2f, 2.5f);
         }
     }
 
@@ -541,21 +538,21 @@ void DialogueGraphCanvas::Draw(DialogueGraph &graph, uint64_t highlightNodeID)
 // ── Undo ──────────────────────────────────────────────────────────────────────
 void DialogueGraphCanvas::PushUndoState(const DialogueGraph &graph)
 {
-    if (m_UndoStack.size() >= s_MaxUndoDepth)
-        m_UndoStack.erase(m_UndoStack.begin());
+    if (m_UndoStack.Num() >= s_MaxUndoDepth)
+        m_UndoStack.RemoveAt(0);
     GraphUndoState state;
     state.SerializedGraph = DialogueTreeSerializer::SerializeToNativeText(graph);
-    m_UndoStack.push_back(std::move(state));
+    m_UndoStack.Add(TEMove(state));
 }
 
-bool DialogueGraphCanvas::CanUndo() const { return !m_UndoStack.empty(); }
+bool DialogueGraphCanvas::CanUndo() const { return !m_UndoStack.IsEmpty(); }
 
 void DialogueGraphCanvas::Undo(DialogueGraph &graph)
 {
-    if (m_UndoStack.empty())
+    if (m_UndoStack.IsEmpty())
         return;
-    GraphUndoState state = m_UndoStack.back();
-    m_UndoStack.pop_back();
+    GraphUndoState state = m_UndoStack.Last();
+    m_UndoStack.RemoveAt(m_UndoStack.Num() - 1);
     DialogueTreeSerializer::DeserializeFromNativeText(graph, state.SerializedGraph);
     m_bIsDirty = true;
 }

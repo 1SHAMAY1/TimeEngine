@@ -1,25 +1,21 @@
 #include "NarrativeValue.hpp"
-#include <algorithm>
-#include <cctype>
-#include <cmath>
-#include <sstream>
+#include "MathUtils.hpp"
 
 bool NarrativeValue::AsBool() const
 {
     switch (m_Type)
     {
     case NarrativeValueType::Bool:
-        return std::get<bool>(m_Data);
+        return m_BoolVal;
     case NarrativeValueType::Int:
-        return std::get<int>(m_Data) != 0;
+        return m_IntVal != 0;
     case NarrativeValueType::Float:
-        return std::abs(std::get<float>(m_Data)) > 1e-6f;
+        return Abs(m_FloatVal) > 1e-6f;
     case NarrativeValueType::String:
     {
-        const TEString &str = std::get<TEString>(m_Data);
-        if (str == "true" || str == "True" || str == "1")
+        if (m_StringVal == "true" || m_StringVal == "True" || m_StringVal == "1")
             return true;
-        return !str.empty() && str != "false" && str != "False" && str != "0";
+        return !m_StringVal.empty() && m_StringVal != "false" && m_StringVal != "False" && m_StringVal != "0";
     }
     default:
         return false;
@@ -31,22 +27,13 @@ int NarrativeValue::AsInt() const
     switch (m_Type)
     {
     case NarrativeValueType::Bool:
-        return std::get<bool>(m_Data) ? 1 : 0;
+        return m_BoolVal ? 1 : 0;
     case NarrativeValueType::Int:
-        return std::get<int>(m_Data);
+        return m_IntVal;
     case NarrativeValueType::Float:
-        return static_cast<int>(std::get<float>(m_Data));
+        return static_cast<int>(m_FloatVal);
     case NarrativeValueType::String:
-    {
-        try
-        {
-            return std::stoi(std::get<TEString>(m_Data));
-        }
-        catch (...)
-        {
-            return 0;
-        }
-    }
+        return m_StringVal.ToInt();
     default:
         return 0;
     }
@@ -57,22 +44,13 @@ float NarrativeValue::AsFloat() const
     switch (m_Type)
     {
     case NarrativeValueType::Bool:
-        return std::get<bool>(m_Data) ? 1.0f : 0.0f;
+        return m_BoolVal ? 1.0f : 0.0f;
     case NarrativeValueType::Int:
-        return static_cast<float>(std::get<int>(m_Data));
+        return static_cast<float>(m_IntVal);
     case NarrativeValueType::Float:
-        return std::get<float>(m_Data);
+        return m_FloatVal;
     case NarrativeValueType::String:
-    {
-        try
-        {
-            return std::stof(std::get<TEString>(m_Data));
-        }
-        catch (...)
-        {
-            return 0.0f;
-        }
-    }
+        return m_StringVal.ToFloat();
     default:
         return 0.0f;
     }
@@ -83,12 +61,12 @@ TEString NarrativeValue::AsString() const
     switch (m_Type)
     {
     case NarrativeValueType::Bool:
-        return std::get<bool>(m_Data) ? "true" : "false";
+        return m_BoolVal ? "true" : "false";
     case NarrativeValueType::Int:
-        return TEString::FromInt(std::get<int>(m_Data));
+        return TEString::FromInt(m_IntVal);
     case NarrativeValueType::Float:
     {
-        TEString s = TEString::FromFloat(std::get<float>(m_Data));
+        TEString s = TEString::FromFloat(m_FloatVal);
         // Strip trailing zeros if fractional
         if (s.Find(".") != TEString::npos)
         {
@@ -100,7 +78,7 @@ TEString NarrativeValue::AsString() const
         return s;
     }
     case NarrativeValueType::String:
-        return std::get<TEString>(m_Data);
+        return m_StringVal;
     default:
         return "";
     }
@@ -113,7 +91,7 @@ bool NarrativeValue::operator==(const NarrativeValue &other) const
 
     if (IsNumeric() && other.IsNumeric())
     {
-        return std::abs(AsFloat() - other.AsFloat()) < 1e-6f;
+        return Abs(AsFloat() - other.AsFloat()) < 1e-6f;
     }
 
     if (m_Type == NarrativeValueType::Bool || other.m_Type == NarrativeValueType::Bool)
@@ -191,7 +169,7 @@ NarrativeValue NarrativeValue::Parse(const TEString &str)
             }
             hasDot = true;
         }
-        else if (!std::isdigit(static_cast<unsigned char>(str[i])))
+        else if (str[i] < '0' || str[i] > '9')
         {
             isNumeric = false;
             break;
@@ -201,8 +179,8 @@ NarrativeValue NarrativeValue::Parse(const TEString &str)
     if (isNumeric && str.size() > start)
     {
         if (hasDot)
-            return NarrativeValue(std::stof(str));
-        return NarrativeValue(std::stoi(str));
+            return NarrativeValue(str.ToFloat());
+        return NarrativeValue(str.ToInt());
     }
 
     // Default to string

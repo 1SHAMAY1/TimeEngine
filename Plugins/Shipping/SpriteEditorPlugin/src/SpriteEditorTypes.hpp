@@ -7,10 +7,7 @@
 #include "RenderCommand.hpp"
 #include "SpriteModeLibrary.hpp"
 #include "MathUtils.hpp"
-#include <algorithm>
-#include <cmath>
-#include <cstring>
-#include <functional>
+
 
 enum class SpriteCreationMode
 {

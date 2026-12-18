@@ -1,7 +1,7 @@
 #include "Editor/MaterialPreviewViewport.hpp"
 #include "Runtime/MaterialRuntime.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
+
 
 MaterialPreviewViewport::MaterialPreviewViewport() {}
 
@@ -53,7 +53,7 @@ void MaterialPreviewViewport::Draw(const TERef<MaterialAsset> &material)
         {
             int check = ((int)((x - pMin.x) / tileSize) + (int)((y - pMin.y) / tileSize)) % 2;
             TimeGUIColor32 col = (check == 0) ? TIMEGUI_COL32(32, 32, 36, 255) : TIMEGUI_COL32(40, 40, 46, 255);
-            TEVector2 tMax(std::min(x + tileSize, pMax.x), std::min(y + tileSize, pMax.y));
+            TEVector2 tMax(Min(x + tileSize, pMax.x), Min(y + tileSize, pMax.y));
             dl.AddRectFilled(TEVector2(x, y), tMax, col);
         }
     }
@@ -72,10 +72,10 @@ void MaterialPreviewViewport::Draw(const TERef<MaterialAsset> &material)
         {
             if (node->NodeType == "VectorParameter" && node->GetProperty("ParamName") == "BaseColor")
             {
-                float r = std::stof(node->GetProperty("DefaultR", "1.0").c_str());
-                float g = std::stof(node->GetProperty("DefaultG", "1.0").c_str());
-                float b = std::stof(node->GetProperty("DefaultB", "1.0").c_str());
-                float a = std::stof(node->GetProperty("DefaultA", "1.0").c_str());
+                float r = node->GetProperty("DefaultR", "1.0").ToFloat();
+                float g = node->GetProperty("DefaultG", "1.0").ToFloat();
+                float b = node->GetProperty("DefaultB", "1.0").ToFloat();
+                float a = node->GetProperty("DefaultA", "1.0").ToFloat();
                 surfaceColor = TEColor(r, g, b, a);
                 break;
             }
