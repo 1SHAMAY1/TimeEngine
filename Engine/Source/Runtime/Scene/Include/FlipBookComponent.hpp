@@ -1,0 +1,48 @@
+#pragma once
+#include "PreRequisites.h"
+#include "ComponentRegistry.hpp"
+#include "TComponent.hpp"
+#include "FlipBookAnimation.hpp"
+#include "AnimationStateMachine2D.hpp"
+
+class TE_API FlipBookComponent : public TComponent
+{
+public:
+    GENERATED_BODY(FlipBookComponent)
+
+    T_PROPERTY(TEString, AnimationAssetPath, "Animation Asset", "")
+    T_PROPERTY(float, PlaybackRate, "Playback Rate", 1.0f)
+    T_PROPERTY(bool, AutoPlay, "Auto Play", true)
+    T_PROPERTY(bool, FlipX, "Flip X", false)
+    T_PROPERTY(bool, FlipY, "Flip Y", false)
+
+    FlipBookComponent() = default;
+    virtual ~FlipBookComponent() override = default;
+
+    void SetAnimation(const TERef<FlipBookAnimation> &anim) { m_Animation = anim; }
+    TERef<FlipBookAnimation> GetAnimation() const { return m_Animation; }
+
+    void Play() { m_IsPlaying = true; }
+    void Pause() { m_IsPlaying = false; }
+    void Resume() { m_IsPlaying = true; }
+    void Stop() { m_IsPlaying = false; m_CurrentTime = 0.0f; m_CurrentFrame = 0; }
+    bool IsPlaying() const { return m_IsPlaying; }
+
+    size_t GetCurrentFrame() const { return m_CurrentFrame; }
+    void SetCurrentFrame(size_t frame) { m_CurrentFrame = frame; }
+
+    float GetCurrentTime() const { return m_CurrentTime; }
+    void SetCurrentTime(float time) { m_CurrentTime = time; }
+
+    const TEVector4 &GetCurrentUVRect() const { return m_CurrentUVRect; }
+    void SetCurrentUVRect(const TEVector4 &uv) { m_CurrentUVRect = uv; }
+
+    virtual TEString GetClassName() const override { return StaticClassName; }
+
+private:
+    TERef<FlipBookAnimation> m_Animation;
+    float m_CurrentTime = 0.0f;
+    size_t m_CurrentFrame = 0;
+    TEVector4 m_CurrentUVRect = {0.0f, 0.0f, 1.0f, 1.0f};
+    bool m_IsPlaying = true;
+};

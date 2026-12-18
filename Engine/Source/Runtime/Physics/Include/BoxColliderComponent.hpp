@@ -30,7 +30,7 @@ public:
         if (!renderer)
             return;
         TEVector4 pos4 = worldTransform * TEVector4(Offset.x, Offset.y, 0.0f, 1.0f);
-        renderer->SubmitRectOutline(TEVector2(pos4.x, pos4.y), Size, 1.5f, TEColor(0.0f, 1.0f, 0.0f, 0.75f));
+        renderer->DrawRectOutline(TEVector2(pos4.x, pos4.y), Size, 1.5f, TEColor(0.0f, 1.0f, 0.0f, 0.75f));
     }
 };
 

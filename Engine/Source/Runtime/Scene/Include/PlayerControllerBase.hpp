@@ -3,6 +3,7 @@
 #include "TComponent.hpp"
 #include "Input.hpp"
 #include "InputMappingContext.hpp"
+#include "MathUtils.hpp"
 
 TE_CLASS()
 class TE_API PlayerControllerBase : public TComponent
@@ -55,7 +56,7 @@ public:
             }
 
             // Apply deadzone & scale negate modifiers
-            if (std::abs(rawValue) < m.Modifier.Deadzone)
+            if (Abs(rawValue) < m.Modifier.Deadzone)
                 rawValue = 0.0f;
             if (m.Modifier.ScaleNegate)
                 rawValue = -rawValue;
@@ -64,11 +65,11 @@ public:
 
             if (m.Action.ValueType == EInputActionValueType::Digital)
             {
-                result.Value = (rawValue > 0.5f);
+                result = InputActionValue(rawValue > 0.5f);
             }
             else if (m.Action.ValueType == EInputActionValueType::Axis1D)
             {
-                result.Value = rawValue;
+                result = InputActionValue(rawValue);
             }
             return result;
         }

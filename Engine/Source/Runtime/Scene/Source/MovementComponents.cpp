@@ -4,7 +4,6 @@
 #include "PlayerMovementComponent2D.hpp"
 #include "ProjectileMovementComponent.hpp"
 #include "RotationComponent.hpp"
-#include <cmath>
 
 // Helper to ensure an entity has a RigidBodyComponent
 static RigidBodyComponent *EnsureRigidBody(Entity entity)
@@ -20,8 +19,204 @@ static RigidBodyComponent *EnsureRigidBody(Entity entity)
 }
 
 // ==========================================
+// Built-in 2D Movement Modes (Walk, Run, Fall, Fly)
+// ==========================================
+namespace
+{
+class WalkMovementMode : public MovementMode
+{
+public:
+    WalkMovementMode() : MovementMode("Walk") {}
+
+    virtual bool CanTransitionTo(const TEString &targetMode, const MovementComponentBase &base) const override
+    {
+        const auto *pmc = static_cast<const PlayerMovementComponent2D *>(&base);
+        if (targetMode == "Fall")
+            return !pmc->bIsGrounded;
+        return true;
+    }
+
+    virtual TEString EvaluateTransitions(const MovementComponentBase &base) const override
+    {
+        const auto *pmc = static_cast<const PlayerMovementComponent2D *>(&base);
+        if (!pmc->bIsGrounded)
+            return "Fall";
+        return "";
+    }
+
+    virtual void SimulationTick(float dt, MovementComponentBase &base) override
+    {
+        auto *pmc = static_cast<PlayerMovementComponent2D *>(&base);
+        TEVector2 input = pmc->GetInputVector();
+        float targetVelX = input.x * pmc->MaxSpeed;
+        pmc->Velocity.x += (targetVelX - pmc->Velocity.x) * Min(1.0f, pmc->Acceleration * dt);
+
+        if (input.x == 0.0f)
+            pmc->Velocity.x -= pmc->Velocity.x * Min(1.0f, pmc->Friction * dt);
+    }
+};
+
+class RunMovementMode : public MovementMode
+{
+public:
+    RunMovementMode() : MovementMode("Run") { SetFloat("SprintMultiplier", 1.5f); }
+
+    virtual bool CanTransitionTo(const TEString &targetMode, const MovementComponentBase &base) const override
+    {
+        const auto *pmc = static_cast<const PlayerMovementComponent2D *>(&base);
+        if (targetMode == "Fall")
+            return !pmc->bIsGrounded;
+        return true;
+    }
+
+    virtual TEString EvaluateTransitions(const MovementComponentBase &base) const override
+    {
+        const auto *pmc = static_cast<const PlayerMovementComponent2D *>(&base);
+        if (!pmc->bIsGrounded)
+            return "Fall";
+        return "";
+    }
+
+    virtual void SimulationTick(float dt, MovementComponentBase &base) override
+    {
+        auto *pmc = static_cast<PlayerMovementComponent2D *>(&base);
+        TEVector2 input = pmc->GetInputVector();
+        float mult = GetFloat("SprintMultiplier", 1.5f);
+        float targetVelX = input.x * pmc->MaxSpeed * mult;
+        pmc->Velocity.x += (targetVelX - pmc->Velocity.x) * Min(1.0f, pmc->Acceleration * dt);
+
+        if (input.x == 0.0f)
+            pmc->Velocity.x -= pmc->Velocity.x * Min(1.0f, pmc->Friction * dt);
+    }
+};
+
+class FallMovementMode : public MovementMode
+{
+public:
+    FallMovementMode() : MovementMode("Fall") {}
+
+    virtual bool CanTransitionTo(const TEString &targetMode, const MovementComponentBase &base) const override
+    {
+        const auto *pmc = static_cast<const PlayerMovementComponent2D *>(&base);
+        if (targetMode == "Walk" || targetMode == "Run")
+            return pmc->bIsGrounded;
+        return true;
+    }
+
+    virtual TEString EvaluateTransitions(const MovementComponentBase &base) const override
+    {
+        const auto *pmc = static_cast<const PlayerMovementComponent2D *>(&base);
+        if (pmc->bIsGrounded)
+            return "Walk";
+        return "";
+    }
+
+    virtual void SimulationTick(float dt, MovementComponentBase &base) override
+    {
+        auto *pmc = static_cast<PlayerMovementComponent2D *>(&base);
+        TEVector2 input = pmc->GetInputVector();
+        float targetVelX = input.x * pmc->MaxSpeed;
+        pmc->Velocity.x += (targetVelX - pmc->Velocity.x) * Min(1.0f, pmc->Acceleration * 0.5f * dt);
+    }
+};
+
+class FlyMovementMode : public MovementMode
+{
+public:
+    FlyMovementMode() : MovementMode("Fly") {}
+
+    virtual void SimulationTick(float dt, MovementComponentBase &base) override
+    {
+        auto *pmc = static_cast<PlayerMovementComponent2D *>(&base);
+        TEVector2 input = pmc->GetInputVector();
+        TEVector2 targetVel = {0.0f, 0.0f};
+        if (input.LengthSquared() > 0.001f)
+        {
+            input = input.Normalized();
+            targetVel = input * pmc->MaxSpeed;
+        }
+
+        pmc->Velocity.x += (targetVel.x - pmc->Velocity.x) * Min(1.0f, pmc->Acceleration * dt);
+        pmc->Velocity.y += (targetVel.y - pmc->Velocity.y) * Min(1.0f, pmc->Acceleration * dt);
+
+        if (input.LengthSquared() <= 0.001f)
+        {
+            pmc->Velocity.x -= pmc->Velocity.x * Min(1.0f, pmc->Friction * dt);
+            pmc->Velocity.y -= pmc->Velocity.y * Min(1.0f, pmc->Friction * dt);
+        }
+    }
+};
+} // namespace
+
+// ==========================================
 // PlayerMovementComponent2D Implementation
 // ==========================================
+
+PlayerMovementComponent2D::PlayerMovementComponent2D()
+{
+    EnsureDefaultModesRegistered();
+}
+
+void PlayerMovementComponent2D::EnsureDefaultModesRegistered()
+{
+    if (!m_MovementModes.Find("Walk"))
+        m_MovementModes["Walk"] = CreateRef<WalkMovementMode>();
+    if (!m_MovementModes.Find("Run"))
+        m_MovementModes["Run"] = CreateRef<RunMovementMode>();
+    if (!m_MovementModes.Find("Fall"))
+        m_MovementModes["Fall"] = CreateRef<FallMovementMode>();
+    if (!m_MovementModes.Find("Fly"))
+        m_MovementModes["Fly"] = CreateRef<FlyMovementMode>();
+}
+
+void PlayerMovementComponent2D::RegisterMovementMode(const TEString &name, const TERef<MovementMode> &mode)
+{
+    if (!name.IsEmpty() && mode)
+        m_MovementModes[name] = mode;
+}
+
+void PlayerMovementComponent2D::SetMovementMode(const TEString &name)
+{
+    EnsureDefaultModesRegistered();
+    if (name == ActiveMovementMode || !m_MovementModes.Find(name))
+        return;
+
+    if (auto cur = GetActiveMovementMode())
+    {
+        if (!cur->CanTransitionTo(name, *this))
+            return;
+        cur->OnExitMode(*this);
+    }
+
+    ActiveMovementMode = name;
+
+    if (auto next = GetActiveMovementMode())
+        next->OnEnterMode(*this);
+}
+
+TERef<MovementMode> PlayerMovementComponent2D::GetActiveMovementMode() const
+{
+    auto *found = m_MovementModes.Find(ActiveMovementMode);
+    return found ? *found : nullptr;
+}
+
+TERef<MovementMode> PlayerMovementComponent2D::GetDefaultMovementMode() const
+{
+    auto *found = m_MovementModes.Find(DefaultMovementMode);
+    return found ? *found : nullptr;
+}
+
+void PlayerMovementComponent2D::SetDefaultMovementMode(const TEString &name)
+{
+    EnsureDefaultModesRegistered();
+    if (m_MovementModes.Find(name))
+        DefaultMovementMode = name;
+}
+
+void PlayerMovementComponent2D::ResetToDefaultMovementMode()
+{
+    SetMovementMode(DefaultMovementMode);
+}
 
 void PlayerMovementComponent2D::AddInputVector(const TEVector2 &input)
 {
@@ -34,11 +229,12 @@ void PlayerMovementComponent2D::Jump()
     Entity ownerEntity = GetOwnerEntity();
     RigidBodyComponent *rb = EnsureRigidBody(ownerEntity);
 
-    if (MovementMode == EPlayerMovementMode::SideScroller && rb)
+    if (ActiveMovementMode != "Fly" && rb)
     {
         Velocity.y = JumpForce;
         rb->Body.Velocity.y = JumpForce;
         bIsGrounded = false;
+        SetMovementMode("Fall");
     }
 }
 
@@ -47,51 +243,36 @@ void PlayerMovementComponent2D::UpdateMovement(float dt)
     if (!bMovementEnabled || dt <= 0.0f)
         return;
 
+    EnsureDefaultModesRegistered();
+
     Entity ownerEntity = GetOwnerEntity();
     RigidBodyComponent *rb = EnsureRigidBody(ownerEntity);
     if (!rb)
         return;
 
-    TEVector2 targetVel = {0.0f, 0.0f};
-
-    if (MovementMode == EPlayerMovementMode::TopDown)
+    // 1. Evaluate auto-transitions on active mode
+    if (auto activeMode = GetActiveMovementMode())
     {
-        if (m_InputVector.LengthSquared() > 0.001f)
+        TEString nextMode = activeMode->EvaluateTransitions(*this);
+        if (!nextMode.IsEmpty() && nextMode != ActiveMovementMode)
         {
-            m_InputVector = m_InputVector.Normalized();
-            targetVel = m_InputVector * MaxSpeed;
+            SetMovementMode(nextMode);
+            activeMode = GetActiveMovementMode();
         }
 
-        // Smooth acceleration
-        Velocity.x += (targetVel.x - Velocity.x) * std::min(1.0f, Acceleration * dt);
-        Velocity.y += (targetVel.y - Velocity.y) * std::min(1.0f, Acceleration * dt);
+        // Preserve physics gravity Y when not in Fly mode
+        if (ActiveMovementMode != "Fly")
+            Velocity.y = rb->Body.Velocity.y;
 
-        // Apply friction when input is zero
-        if (m_InputVector.LengthSquared() <= 0.001f)
-        {
-            Velocity.x -= Velocity.x * std::min(1.0f, Friction * dt);
-            Velocity.y -= Velocity.y * std::min(1.0f, Friction * dt);
-        }
-    }
-    else // SideScroller
-    {
-        targetVel.x = m_InputVector.x * MaxSpeed;
-        Velocity.x += (targetVel.x - Velocity.x) * std::min(1.0f, Acceleration * dt);
-
-        if (m_InputVector.x == 0.0f)
-        {
-            Velocity.x -= Velocity.x * std::min(1.0f, Friction * dt);
-        }
-
-        // Velocity.y is driven by physics gravity
-        Velocity.y = rb->Body.Velocity.y;
+        if (activeMode)
+            activeMode->SimulationTick(dt, *this);
     }
 
-    // Apply velocity directly to Physics RigidBody
+    // 2. Apply velocity directly to Physics RigidBody
     rb->Body.Velocity = Velocity;
 
-    // Reset input vector for next tick
-    m_InputVector = {0.0f, 0.0f};
+    // 3. Reset input vector for next tick
+    ClearInputVector();
 }
 
 // ==========================================
@@ -138,7 +319,7 @@ void ProjectileMovementComponent::UpdateMovement(float dt)
 
     if (bRotationFollowsVelocity && Velocity.LengthSquared() > 0.01f)
     {
-        float angleRad = std::atan2(Velocity.y, Velocity.x);
+        float angleRad = Atan2(Velocity.y, Velocity.x);
         Transform.Rotation.Roll = angleRad * (180.0f / 3.14159265f);
     }
 }
@@ -165,12 +346,13 @@ void RotationComponent::UpdateMovement(float dt)
     {
         float current = Transform.Rotation.Roll;
         float diff = TargetAngle - current;
-        if (std::abs(diff) > 0.1f)
+        if (Abs(diff) > 0.1f)
         {
             float step = (diff > 0 ? 1.0f : -1.0f) * RotationSpeed * dt;
-            if (std::abs(step) > std::abs(diff))
+            if (Abs(step) > Abs(diff))
                 step = diff;
             Transform.Rotation.Roll += step;
         }
     }
 }
+

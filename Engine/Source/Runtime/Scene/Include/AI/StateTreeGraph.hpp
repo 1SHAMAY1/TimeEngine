@@ -4,8 +4,6 @@
 #include "AI/StateTreeTasks.hpp"
 #include "Graph/Graph.hpp"
 #include "Graph/GraphNode.hpp"
-#include <memory>
-#include <vector>
 
 class TE_API StateNode : public GraphNode
 {

@@ -47,7 +47,7 @@ struct LiteralNode : public ASTNode
 struct VariableNode : public ASTNode
 {
     TEString name;
-    VariableNode(TEString n) : ASTNode(ASTNodeType::Variable), name(std::move(n)) {}
+    VariableNode(TEString n) : ASTNode(ASTNodeType::Variable), name(TEMove(n)) {}
 };
 
 struct AssignNode : public ASTNode
@@ -56,7 +56,7 @@ struct AssignNode : public ASTNode
     TEString op; // "=", "+=", "-=", "*=", "/="
     ExprNode value;
     AssignNode(TEString n, TEString o, ExprNode val)
-        : ASTNode(ASTNodeType::Assign), name(std::move(n)), op(std::move(o)), value(std::move(val))
+        : ASTNode(ASTNodeType::Assign), name(TEMove(n)), op(TEMove(o)), value(TEMove(val))
     {
     }
 };
@@ -66,7 +66,7 @@ struct PropertyAccessNode : public ASTNode
     ExprNode object;
     TEString field;
     PropertyAccessNode(ExprNode obj, TEString f)
-        : ASTNode(ASTNodeType::PropertyAccess), object(std::move(obj)), field(std::move(f))
+        : ASTNode(ASTNodeType::PropertyAccess), object(TEMove(obj)), field(TEMove(f))
     {
     }
 };
@@ -78,8 +78,8 @@ struct PropertySetNode : public ASTNode
     TEString op;
     ExprNode value;
     PropertySetNode(ExprNode obj, TEString f, TEString o, ExprNode val)
-        : ASTNode(ASTNodeType::PropertySet), object(std::move(obj)), field(std::move(f)), op(std::move(o)),
-          value(std::move(val))
+        : ASTNode(ASTNodeType::PropertySet), object(TEMove(obj)), field(TEMove(f)), op(TEMove(o)),
+          value(TEMove(val))
     {
     }
 };
@@ -90,7 +90,7 @@ struct BinaryOpNode : public ASTNode
     ExprNode left;
     ExprNode right;
     BinaryOpNode(TEString o, ExprNode l, ExprNode r)
-        : ASTNode(ASTNodeType::BinaryOp), op(std::move(o)), left(std::move(l)), right(std::move(r))
+        : ASTNode(ASTNodeType::BinaryOp), op(TEMove(o)), left(TEMove(l)), right(TEMove(r))
     {
     }
 };
@@ -99,7 +99,7 @@ struct UnaryOpNode : public ASTNode
 {
     TEString op;
     ExprNode operand;
-    UnaryOpNode(TEString o, ExprNode expr) : ASTNode(ASTNodeType::UnaryOp), op(std::move(o)), operand(std::move(expr))
+    UnaryOpNode(TEString o, ExprNode expr) : ASTNode(ASTNodeType::UnaryOp), op(TEMove(o)), operand(TEMove(expr))
     {
     }
 };
@@ -110,7 +110,7 @@ struct CallNode : public ASTNode
     ExprNode callee; // Non-null if member call like obj.method()
     TEArray<ExprNode> args;
     CallNode(TEString n, TEArray<ExprNode> a, ExprNode c = nullptr)
-        : ASTNode(ASTNodeType::Call), name(std::move(n)), callee(std::move(c)), args(std::move(a))
+        : ASTNode(ASTNodeType::Call), name(TEMove(n)), callee(TEMove(c)), args(TEMove(a))
     {
     }
 };
@@ -118,7 +118,7 @@ struct CallNode : public ASTNode
 struct BlockNode : public ASTNode
 {
     TEArray<StmtNode> statements;
-    BlockNode(TEArray<StmtNode> stmts = {}) : ASTNode(ASTNodeType::Block), statements(std::move(stmts)) {}
+    BlockNode(TEArray<StmtNode> stmts = {}) : ASTNode(ASTNodeType::Block), statements(TEMove(stmts)) {}
 };
 
 struct IfNode : public ASTNode
@@ -127,7 +127,7 @@ struct IfNode : public ASTNode
     TERef<BlockNode> thenBlock;
     TERef<BlockNode> elseBlock;
     IfNode(ExprNode cond, TERef<BlockNode> t, TERef<BlockNode> e = nullptr)
-        : ASTNode(ASTNodeType::If), condition(std::move(cond)), thenBlock(std::move(t)), elseBlock(std::move(e))
+        : ASTNode(ASTNodeType::If), condition(TEMove(cond)), thenBlock(TEMove(t)), elseBlock(TEMove(e))
     {
     }
 };
@@ -137,7 +137,7 @@ struct WhileNode : public ASTNode
     ExprNode condition;
     TERef<BlockNode> body;
     WhileNode(ExprNode cond, TERef<BlockNode> b)
-        : ASTNode(ASTNodeType::While), condition(std::move(cond)), body(std::move(b))
+        : ASTNode(ASTNodeType::While), condition(TEMove(cond)), body(TEMove(b))
     {
     }
 };
@@ -148,7 +148,7 @@ struct ForRangeNode : public ASTNode
     ExprNode collection;
     TERef<BlockNode> body;
     ForRangeNode(TEString var, ExprNode coll, TERef<BlockNode> b)
-        : ASTNode(ASTNodeType::ForRange), varName(std::move(var)), collection(std::move(coll)), body(std::move(b))
+        : ASTNode(ASTNodeType::ForRange), varName(TEMove(var)), collection(TEMove(coll)), body(TEMove(b))
     {
     }
 };
@@ -160,8 +160,8 @@ struct ForCStyleNode : public ASTNode
     StmtNode step;
     TERef<BlockNode> body;
     ForCStyleNode(StmtNode i, ExprNode c, StmtNode s, TERef<BlockNode> b)
-        : ASTNode(ASTNodeType::ForCStyle), init(std::move(i)), condition(std::move(c)), step(std::move(s)),
-          body(std::move(b))
+        : ASTNode(ASTNodeType::ForCStyle), init(TEMove(i)), condition(TEMove(c)), step(TEMove(s)),
+          body(TEMove(b))
     {
     }
 };
@@ -169,7 +169,7 @@ struct ForCStyleNode : public ASTNode
 struct ReturnNode : public ASTNode
 {
     ExprNode value;
-    ReturnNode(ExprNode val = nullptr) : ASTNode(ASTNodeType::Return), value(std::move(val)) {}
+    ReturnNode(ExprNode val = nullptr) : ASTNode(ASTNodeType::Return), value(TEMove(val)) {}
 };
 
 struct VarDeclNode : public ASTNode
@@ -178,7 +178,7 @@ struct VarDeclNode : public ASTNode
     TEString name;
     ExprNode init;
     VarDeclNode(TEString t, TEString n, ExprNode i = nullptr)
-        : ASTNode(ASTNodeType::VarDecl), type(std::move(t)), name(std::move(n)), init(std::move(i))
+        : ASTNode(ASTNodeType::VarDecl), type(TEMove(t)), name(TEMove(n)), init(TEMove(i))
     {
     }
 };
@@ -189,7 +189,7 @@ struct PropertyDeclNode : public ASTNode
     TEString name;
     TScriptValue defaultValue;
     PropertyDeclNode(TEString t, TEString n, TScriptValue def)
-        : ASTNode(ASTNodeType::PropertyDecl), type(std::move(t)), name(std::move(n)), defaultValue(std::move(def))
+        : ASTNode(ASTNodeType::PropertyDecl), type(TEMove(t)), name(TEMove(n)), defaultValue(TEMove(def))
     {
     }
 };
@@ -220,7 +220,7 @@ struct EventFuncNode : public ASTNode
     TERef<BlockNode> body;
     AccessModifierNode access{ScriptAccessModifier::Public};
     EventFuncNode(TEString name, TEArray<ScriptParam> p, TERef<BlockNode> b)
-        : ASTNode(ASTNodeType::EventFunc), eventName(std::move(name)), params(std::move(p)), body(std::move(b))
+        : ASTNode(ASTNodeType::EventFunc), eventName(TEMove(name)), params(TEMove(p)), body(TEMove(b))
     {
     }
 };
@@ -231,7 +231,7 @@ struct ClassDeclNode : public ASTNode
     TEArray<TEString> baseClasses;
     TEArray<StmtNode> members; // VarDeclNode, PropertyDeclNode, EventFuncNode, AccessModifierNode
     ClassDeclNode(TEString name, TEArray<TEString> bases = {})
-        : ASTNode(ASTNodeType::ClassDecl), className(std::move(name)), baseClasses(std::move(bases))
+        : ASTNode(ASTNodeType::ClassDecl), className(TEMove(name)), baseClasses(TEMove(bases))
     {
     }
 };

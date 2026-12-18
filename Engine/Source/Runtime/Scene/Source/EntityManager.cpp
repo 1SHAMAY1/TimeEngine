@@ -8,7 +8,7 @@ Entity TComponent::GetOwnerEntity() const { return Entity((EntityID)Owner, Manag
 
 EntityManager::EntityManager()
 {
-    ComponentMask emptyMask;
+    TEBitSet<MaxComponentTypes> emptyMask;
     TEArray<ComponentTypeInfo> emptyTypes;
     m_Archetypes.Add(Archetype(emptyMask, emptyTypes));
     m_MaskToArchetype[emptyMask] = 0;
@@ -17,7 +17,23 @@ EntityManager::EntityManager()
 Entity EntityManager::CreateEntity()
 {
     EntityID id = m_NextEntityID++;
-    m_AliveEntities.insert(id);
+    m_AliveEntities.Add(id);
+
+    size_t row = m_Archetypes[0].AddEntity(id);
+    m_EntityLocations[id] = {0, row};
+
+    return Entity(id, this);
+}
+
+Entity EntityManager::CreateEntityWithID(EntityID id)
+{
+    if (IsValid(id))
+        return CreateEntity();
+
+    if (id >= m_NextEntityID)
+        m_NextEntityID = id + 1;
+
+    m_AliveEntities.Add(id);
 
     size_t row = m_Archetypes[0].AddEntity(id);
     m_EntityLocations[id] = {0, row};
@@ -31,17 +47,17 @@ void EntityManager::DestroyEntity(Entity entity)
     if (!IsValid(id))
         return;
 
-    m_AliveEntities.erase(id);
-    auto locIt = m_EntityLocations.find(id);
-    if (locIt != m_EntityLocations.end())
+    m_AliveEntities.Remove(id);
+    const EntityLocation *locPtr = m_EntityLocations.Find(id);
+    if (locPtr)
     {
-        EntityLocation loc = locIt->second;
+        EntityLocation loc = *locPtr;
         EntityID movedEntity = m_Archetypes[loc.ArchetypeIndex].RemoveEntitySwapLast(loc.Row);
         if (movedEntity != NullEntity)
         {
             m_EntityLocations[movedEntity].Row = loc.Row;
         }
-        m_EntityLocations.erase(id);
+        m_EntityLocations.Remove(id);
     }
 }
 
@@ -50,8 +66,8 @@ void EntityManager::RemoveAllComponents(EntityID entityID)
     if (!IsValid(entityID))
         return;
 
-    auto locIt = m_EntityLocations.find(entityID);
-    if (locIt == m_EntityLocations.end() || locIt->second.ArchetypeIndex == 0)
+    const EntityLocation *locPtr = m_EntityLocations.Find(entityID);
+    if (!locPtr || locPtr->ArchetypeIndex == 0)
         return;
 
     MoveEntity(entityID, 0);
@@ -62,11 +78,11 @@ void EntityManager::RemoveComponentInstance(EntityID entityID, TComponent *insta
     if (!instance || !IsValid(entityID))
         return;
 
-    auto locIt = m_EntityLocations.find(entityID);
-    if (locIt == m_EntityLocations.end())
+    const EntityLocation *locPtr = m_EntityLocations.Find(entityID);
+    if (!locPtr)
         return;
 
-    EntityLocation loc = locIt->second;
+    EntityLocation loc = *locPtr;
     Archetype &arch = m_Archetypes[loc.ArchetypeIndex];
 
     for (const auto &typeInfo : arch.GetTypeInfos())
@@ -74,8 +90,8 @@ void EntityManager::RemoveComponentInstance(EntityID entityID, TComponent *insta
         void *compPtr = arch.GetComponentRaw(typeInfo.ID, loc.Row);
         if (compPtr == static_cast<void *>(instance))
         {
-            ComponentMask newMask = arch.GetMask();
-            newMask.reset(typeInfo.ID);
+            TEBitSet<MaxComponentTypes> newMask = arch.GetMask();
+            newMask.Reset(typeInfo.ID);
 
             TEArray<ComponentTypeInfo> newTypes;
             for (const auto &t : arch.GetTypeInfos())
@@ -94,11 +110,11 @@ void EntityManager::RemoveComponentInstance(EntityID entityID, TComponent *insta
 TEArray<TComponent *> EntityManager::GetAllComponents(EntityID entityID) const
 {
     TEArray<TComponent *> results;
-    auto locIt = m_EntityLocations.find(entityID);
-    if (locIt == m_EntityLocations.end())
+    const EntityLocation *locPtr = m_EntityLocations.Find(entityID);
+    if (!locPtr)
         return results;
 
-    const EntityLocation &loc = locIt->second;
+    const EntityLocation &loc = *locPtr;
     if (loc.ArchetypeIndex >= m_Archetypes.Num())
         return results;
 
@@ -114,7 +130,7 @@ TEArray<TComponent *> EntityManager::GetAllComponents(EntityID entityID) const
     return results;
 }
 
-TEArray<Archetype *> EntityManager::GetArchetypesMatching(const ComponentMask &mask)
+TEArray<Archetype *> EntityManager::GetArchetypesMatching(const TEBitSet<MaxComponentTypes> &mask)
 {
     TEArray<Archetype *> matches;
     for (auto &arch : m_Archetypes)
@@ -127,12 +143,11 @@ TEArray<Archetype *> EntityManager::GetArchetypesMatching(const ComponentMask &m
     return matches;
 }
 
-size_t EntityManager::GetOrCreateArchetype(const ComponentMask &mask, const TEArray<ComponentTypeInfo> &typeInfos)
+size_t EntityManager::GetOrCreateArchetype(const TEBitSet<MaxComponentTypes> &mask, const TEArray<ComponentTypeInfo> &typeInfos)
 {
-    auto it = m_MaskToArchetype.find(mask);
-    if (it != m_MaskToArchetype.end())
+    if (const size_t *found = m_MaskToArchetype.Find(mask))
     {
-        return it->second;
+        return *found;
     }
 
     size_t newIdx = m_Archetypes.Num();
@@ -143,11 +158,11 @@ size_t EntityManager::GetOrCreateArchetype(const ComponentMask &mask, const TEAr
 
 void EntityManager::MoveEntity(EntityID entityID, size_t targetArchetypeIndex)
 {
-    auto locIt = m_EntityLocations.find(entityID);
-    if (locIt == m_EntityLocations.end())
+    const EntityLocation *locPtr = m_EntityLocations.Find(entityID);
+    if (!locPtr)
         return;
 
-    EntityLocation srcLoc = locIt->second;
+    EntityLocation srcLoc = *locPtr;
     if (srcLoc.ArchetypeIndex == targetArchetypeIndex)
         return;
 

@@ -40,7 +40,7 @@ bool STDistanceCondition::Evaluate(Entity agent) const
 
     float dx = tT.Position.x - aT.Position.x;
     float dy = tT.Position.y - aT.Position.y;
-    float dist = std::hypot(dx, dy);
+    float dist = Sqrt(dx * dx + dy * dy);
 
     return (dist >= MinDistance && dist <= MaxDistance);
 }

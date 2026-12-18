@@ -6,7 +6,6 @@
 #include "TScriptParser.hpp"
 
 #include <cassert>
-#include <iostream>
 
 void TestLexer()
 {
@@ -23,7 +22,7 @@ void TestLexer()
     TScriptLexer lexer(code);
     auto tokens = lexer.Tokenize();
     assert(!tokens.empty());
-    std::cout << "[TestLexer] Passed. Tokens count: " << tokens.size() << std::endl;
+    TE_CORE_INFO("[TestLexer] Passed. Tokens count: {0}", tokens.size());
 }
 
 void TestParserAndInterpreter()
@@ -60,14 +59,14 @@ void TestParserAndInterpreter()
     assert(interpreter.GetGlobals().at("health").AsNumber() == 99.0);
     assert(interpreter.GetGlobals().at("score").AsNumber() == 55.0);
 
-    std::cout << "[TestParserAndInterpreter] Passed!" << std::endl;
+    TE_CORE_INFO("[TestParserAndInterpreter] Passed!");
 }
 
 int main()
 {
-    std::cout << "--- Running TScript Standalone Tests ---" << std::endl;
+    TE_CORE_INFO("--- Running TScript Standalone Tests ---");
     TestLexer();
     TestParserAndInterpreter();
-    std::cout << "--- All TScript Tests Succeeded ---" << std::endl;
+    TE_CORE_INFO("--- All TScript Tests Succeeded ---");
     return 0;
 }

@@ -14,7 +14,7 @@ struct TE_API TScriptInstance
     TScriptInterpreter Interpreter;
     bool Enabled = true;
 
-    void Init(uint64_t entityID, Ref<Scene> scene);
+    void Init(uint64_t entityID, TERef<Scene> scene);
     void DispatchReady();
     void DispatchUpdate(float dt);
     void DispatchCollision(uint64_t otherEntityID);

@@ -1,25 +1,23 @@
 #pragma once
 #include <cstdint>
-#include <type_traits>
+#include "EngineTypes/TENumeric.hpp"
+#include "EngineTypes/TEPlumbing.hpp"
 
 using ComponentID = uint32_t;
-inline constexpr ComponentID NullComponentID = static_cast<ComponentID>(-1);
-
-namespace Detail
-{
-inline ComponentID GetNextComponentID()
-{
-    static ComponentID s_Counter = 0;
-    return s_Counter++;
-}
-} // namespace Detail
+inline constexpr ComponentID NullComponentID = TECast<ComponentID>(-1);
 
 struct ComponentTypeID
 {
+    static ComponentID GetNextID()
+    {
+        static ComponentID s_Counter = 0;
+        return s_Counter++;
+    }
+
     template <typename T> static ComponentID Get()
     {
-        using CleanT = std::remove_cvref_t<T>;
-        static const ComponentID s_ID = Detail::GetNextComponentID();
+        using CleanT = TERemoveRef_t<T>;
+        static const ComponentID s_ID = GetNextID();
         return s_ID;
     }
 };

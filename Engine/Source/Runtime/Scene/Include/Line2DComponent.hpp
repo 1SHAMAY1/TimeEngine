@@ -10,7 +10,7 @@ class TE_API Line2DComponent : public TComponent
 public:
     GENERATED_BODY(Line2DComponent)
 
-    T_PROPERTY(float, Width, "Width", 2.0f)
+    T_PROPERTY(float, Width, "Width", 0.05f)
     T_PROPERTY(TEColor, Color, "Color", TEColor::White())
     T_PROPERTY(bool, Closed, "Closed Loop", false)
     T_PROPERTY(bool, Visible, "Visible", true)

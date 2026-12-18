@@ -4,7 +4,7 @@
 #include "TEColor.hpp"
 #include "Texture.hpp"
 
-class SpriteComponent : public TComponent
+class TE_API SpriteComponent : public TComponent
 {
 public:
     GENERATED_BODY(SpriteComponent)

@@ -3,8 +3,6 @@
 #include "CollisionComponent.hpp"
 #include "ComponentRegistry.hpp"
 #include "GameplayUtils.hpp"
-#include <functional>
-#include <unordered_set>
 
 class TE_API Area2DComponent : public CollisionComponent
 {
@@ -15,8 +13,8 @@ public:
     T_PROPERTY(TEVector2, Size, "Size", TEVector2(100.0f, 100.0f))
     T_PROPERTY(bool, MonitoringEnabled, "Monitoring Enabled", true)
 
-    std::function<void(EntityID)> OnAreaEntered;
-    std::function<void(EntityID)> OnAreaExited;
+    TEFunction<void(EntityID)> OnAreaEntered;
+    TEFunction<void(EntityID)> OnAreaExited;
 
     Area2DComponent();
     virtual ~Area2DComponent() override = default;

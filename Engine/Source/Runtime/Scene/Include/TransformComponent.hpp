@@ -1,6 +1,9 @@
 #pragma once
 #include "TComponent.hpp"
 #include "MathUtils.hpp"
+#ifdef TE_EDITOR
+#include "ComponentRegistry.hpp"
+#endif
 
 class TransformComponent : public TComponent
 {
@@ -17,7 +20,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-#include "ComponentRegistry.hpp"
 T_REGISTER_COMPONENT(TransformComponent, "Transform Component")
 T_REGISTER_PROPERTY(TransformComponent, EntityID, Parent, "Parent")
 T_COMPONENT_INTERNAL(TransformComponent)

@@ -1,5 +1,8 @@
 #pragma once
 #include "TComponent.hpp"
+#ifdef TE_EDITOR
+#include "ComponentRegistry.hpp"
+#endif
 
 class TagComponent : public TComponent
 {
@@ -15,7 +18,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-#include "ComponentRegistry.hpp"
 T_REGISTER_COMPONENT(TagComponent, "Tag Component")
 T_REGISTER_PROPERTY(TagComponent, TEString, Tag, "Tag")
 T_COMPONENT_INTERNAL(TagComponent)

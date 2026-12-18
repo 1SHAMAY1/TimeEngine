@@ -2,8 +2,7 @@
 #include "PhysicsWorld.hpp"
 #include "Log.h"
 #include "Layers/ProfilingLayer.hpp"
-#include <algorithm>
-#include <chrono>
+#include "MathUtils.hpp"
 #include <velox/VeloxAPI.h>
 
 PhysicsWorld::PhysicsWorld()
@@ -108,7 +107,7 @@ void PhysicsWorld::Step(float dt)
 
     StackProfileScope scope("PhysicsWorld::Step", sizeof(PhysicsWorld) + sizeof(dt));
 
-    auto startTime = std::chrono::high_resolution_clock::now();
+    TETimePoint startTime = TETimePoint::Now();
 
     // 1. Sync manual forces/velocities for dynamic bodies
     for (auto *body : m_Bodies)
@@ -144,8 +143,8 @@ void PhysicsWorld::Step(float dt)
         }
     }
 
-    auto endTime = std::chrono::high_resolution_clock::now();
-    float durationMs = std::chrono::duration<float, std::milli>(endTime - startTime).count();
+    TETimePoint endTime = TETimePoint::Now();
+    float durationMs = (endTime - startTime).AsMillisecondsF();
 
     if (auto *profiler = ProfilingLayer::GetInstance())
     {
@@ -370,8 +369,8 @@ static inline float Dot2D(const TEVector2 &a, const TEVector2 &b) { return a.x *
 
 static inline TEVector2 RotateVec2(const TEVector2 &v, float rad)
 {
-    float c = std::cos(rad);
-    float s = std::sin(rad);
+    float c = Cos(rad);
+    float s = Sin(rad);
     return {v.x * c - v.y * s, v.x * s + v.y * c};
 }
 
@@ -380,7 +379,7 @@ static bool RaycastSegment(const TEVector2 &p, const TEVector2 &d, const TEVecto
 {
     TEVector2 edge = {b.x - a.x, b.y - a.y};
     float denom = Cross2D(d, edge);
-    if (std::abs(denom) < 1e-6f)
+    if (Abs(denom) < 1e-6f)
         return false;
 
     TEVector2 ap = {a.x - p.x, a.y - p.y};
@@ -391,7 +390,7 @@ static bool RaycastSegment(const TEVector2 &p, const TEVector2 &d, const TEVecto
     {
         outT = t;
         TEVector2 normal = {-edge.y, edge.x};
-        float len = std::sqrt(normal.x * normal.x + normal.y * normal.y);
+        float len = Sqrt(normal.x * normal.x + normal.y * normal.y);
         if (len > 1e-6f)
             normal = normal / len;
         if (Dot2D(normal, d) > 0.0f)
@@ -414,7 +413,7 @@ static bool RaycastCircle(const TEVector2 &p, const TEVector2 &d, const TEVector
     {
         outT = 0.0f;
         outPenetrating = true;
-        float flen = std::sqrt(f.x * f.x + f.y * f.y);
+        float flen = Sqrt(f.x * f.x + f.y * f.y);
         outNormal = (flen > 1e-6f) ? (f / flen) : TEVector2{0.0f, 1.0f};
         return true;
     }
@@ -426,7 +425,7 @@ static bool RaycastCircle(const TEVector2 &p, const TEVector2 &d, const TEVector
     if (disc < 0.0f)
         return false;
 
-    float sqrtDisc = std::sqrt(disc);
+    float sqrtDisc = Sqrt(disc);
     float t = (-b - sqrtDisc) / (2.0f * a);
     if (t >= 0.0f && t <= 1.0f)
     {
@@ -434,7 +433,7 @@ static bool RaycastCircle(const TEVector2 &p, const TEVector2 &d, const TEVector
         outPenetrating = false;
         TEVector2 hitP = p + d * t;
         TEVector2 diff = hitP - center;
-        float len = std::sqrt(diff.x * diff.x + diff.y * diff.y);
+        float len = Sqrt(diff.x * diff.x + diff.y * diff.y);
         outNormal = (len > 1e-6f) ? (diff / len) : TEVector2{0.0f, 1.0f};
         return true;
     }
@@ -479,7 +478,7 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepLine(const TEVector2 &start,
 {
     TEArray<TESpatialHitResult> hits;
     TEVector2 delta = end - start;
-    float totalDist = std::sqrt(delta.x * delta.x + delta.y * delta.y);
+    float totalDist = Sqrt(delta.x * delta.x + delta.y * delta.y);
 
     for (size_t bIdx = 0; bIdx < m_Bodies.Num(); ++bIdx)
     {
@@ -542,8 +541,7 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepLine(const TEVector2 &start,
         }
     }
 
-    std::sort(hits.begin(), hits.end(),
-              [](const TESpatialHitResult &a, const TESpatialHitResult &b) { return a.Fraction < b.Fraction; });
+    hits.SortBy([](const TESpatialHitResult &a, const TESpatialHitResult &b) { return a.Fraction < b.Fraction; });
 
     return hits;
 }
@@ -562,7 +560,7 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepCircle(const TEVector2 &star
 {
     TEArray<TESpatialHitResult> hits;
     TEVector2 delta = end - start;
-    float totalDist = std::sqrt(delta.x * delta.x + delta.y * delta.y);
+    float totalDist = Sqrt(delta.x * delta.x + delta.y * delta.y);
     float avgRadius = (radius.x + radius.y) * 0.5f;
 
     for (size_t bIdx = 0; bIdx < m_Bodies.Num(); ++bIdx)
@@ -606,7 +604,7 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepCircle(const TEVector2 &star
             {
                 size_t next = (i + 1) % pts.Num();
                 TEVector2 edge = pts[next] - pts[i];
-                float elen = std::sqrt(edge.x * edge.x + edge.y * edge.y);
+                float elen = Sqrt(edge.x * edge.x + edge.y * edge.y);
                 if (elen > 1e-6f)
                 {
                     TEVector2 enorm = {-edge.y / elen, edge.x / elen};
@@ -650,8 +648,7 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepCircle(const TEVector2 &star
         }
     }
 
-    std::sort(hits.begin(), hits.end(),
-              [](const TESpatialHitResult &a, const TESpatialHitResult &b) { return a.Fraction < b.Fraction; });
+    hits.SortBy([](const TESpatialHitResult &a, const TESpatialHitResult &b) { return a.Fraction < b.Fraction; });
 
     return hits;
 }
@@ -670,7 +667,7 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepBox(const TEVector2 &start, 
 {
     TEArray<TESpatialHitResult> hits;
     TEVector2 delta = end - start;
-    float totalDist = std::sqrt(delta.x * delta.x + delta.y * delta.y);
+    float totalDist = Sqrt(delta.x * delta.x + delta.y * delta.y);
 
     // Construct oriented box vertices relative to center
     TEVector2 localVerts[4] = {RotateVec2({-halfExtents.x, -halfExtents.y}, angleRadians),
@@ -772,8 +769,7 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepBox(const TEVector2 &start, 
         }
     }
 
-    std::sort(hits.begin(), hits.end(),
-              [](const TESpatialHitResult &a, const TESpatialHitResult &b) { return a.Fraction < b.Fraction; });
+    hits.SortBy([](const TESpatialHitResult &a, const TESpatialHitResult &b) { return a.Fraction < b.Fraction; });
 
     return hits;
 }
@@ -823,7 +819,7 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepCustom(const TEVector2 &star
 
     TEArray<TESpatialHitResult> hits;
     TEVector2 delta = end - start;
-    float totalDist = std::sqrt(delta.x * delta.x + delta.y * delta.y);
+    float totalDist = Sqrt(delta.x * delta.x + delta.y * delta.y);
 
     for (size_t bIdx = 0; bIdx < m_Bodies.Num(); ++bIdx)
     {
@@ -896,8 +892,7 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepCustom(const TEVector2 &star
         }
     }
 
-    std::sort(hits.begin(), hits.end(),
-              [](const TESpatialHitResult &a, const TESpatialHitResult &b) { return a.Fraction < b.Fraction; });
+    hits.SortBy([](const TESpatialHitResult &a, const TESpatialHitResult &b) { return a.Fraction < b.Fraction; });
 
     return hits;
 }

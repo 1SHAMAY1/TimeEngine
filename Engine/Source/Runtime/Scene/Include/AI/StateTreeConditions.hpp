@@ -4,7 +4,6 @@
 #include "Scene.hpp"
 #include "GameplayUtils.hpp"
 #include "EngineTypes/TEString.hpp"
-#include <memory>
 
 #if defined(TE_HAS_PLUGIN_GAMEPLAYTAGPLUGIN) || defined(TE_PLUGIN_GAMEPLAYTAGPLUGIN)
 #include "../../../Plugins/GameplayTagPlugin/src/GameplayTag.hpp"

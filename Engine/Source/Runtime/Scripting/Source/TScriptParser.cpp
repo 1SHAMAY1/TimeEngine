@@ -1,8 +1,7 @@
 #include "PreRequisites.h"
 #include "TScriptParser.hpp"
-#include <cmath>
 
-TScriptParser::TScriptParser(TEArray<TScriptToken> tokens) : m_Tokens(std::move(tokens)) {}
+TScriptParser::TScriptParser(TEArray<TScriptToken> tokens) : m_Tokens(TEMove(tokens)) {}
 
 const TScriptToken &TScriptParser::Peek() const
 {
@@ -188,8 +187,22 @@ StmtNode TScriptParser::ParseMemberDecl()
 
     if (Check(TScriptTokenType::OnReady) || Check(TScriptTokenType::OnUpdate) || Check(TScriptTokenType::OnCollision) ||
         Check(TScriptTokenType::OnInput) || Check(TScriptTokenType::OnTimer) || Check(TScriptTokenType::OnDestroy) ||
-        (Check(TScriptTokenType::Identifier) && Peek().lexeme.find("on_") == 0))
+        (Check(TScriptTokenType::Identifier) && Peek().lexeme.find("on_") == 0) ||
+        (Check(TScriptTokenType::Identifier) && m_Current + 1 < m_Tokens.size() &&
+         m_Tokens[m_Current + 1].type == TScriptTokenType::LParen))
     {
+        return ParseEventFunc();
+    }
+
+    // Typed function/method declaration: e.g. void my_func() { ... } or float Check() { ... }
+    if ((Check(TScriptTokenType::Identifier) || Check(TScriptTokenType::FloatKw) || Check(TScriptTokenType::IntKw) ||
+         Check(TScriptTokenType::StringKw) || Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw) ||
+         Check(TScriptTokenType::Var)) &&
+        m_Current + 2 < m_Tokens.size() &&
+        m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
+        m_Tokens[m_Current + 2].type == TScriptTokenType::LParen)
+    {
+        Advance(); // Consume return type token
         return ParseEventFunc();
     }
 
@@ -199,7 +212,17 @@ StmtNode TScriptParser::ParseMemberDecl()
         return ParseVarDecl();
     }
 
-    return ParseStatement();
+    // Typed member variable declaration: e.g. TEVector velocity = ...
+    if (Check(TScriptTokenType::Identifier) && m_Current + 1 < m_Tokens.size() &&
+        m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier)
+    {
+        return ParseVarDecl();
+    }
+
+    SetError("Unexpected token in class body; expected property, variable, or method declaration",
+             "Declare a variable (e.g. float speed = 5.0) or method (e.g. void my_func() { ... })");
+    Advance();
+    return nullptr;
 }
 
 StmtNode TScriptParser::ParsePropertyDecl()
@@ -215,7 +238,7 @@ StmtNode TScriptParser::ParsePropertyDecl()
     TScriptValue defVal = TScriptValue::Nil();
     if (Check(TScriptTokenType::Number))
     {
-        defVal = TScriptValue::Number(std::stod(Advance().lexeme));
+        defVal = TScriptValue::Number(Advance().lexeme.ToDouble());
     }
     else if (Check(TScriptTokenType::String))
     {
@@ -229,9 +252,9 @@ StmtNode TScriptParser::ParsePropertyDecl()
     {
         if (Previous().type == TScriptTokenType::Vec2Kw)
             Consume(TScriptTokenType::LBrace, "Expected '{'");
-        double x = std::stod(Consume(TScriptTokenType::Number, "Expected X value").lexeme);
+        double x = Consume(TScriptTokenType::Number, "Expected X value").lexeme.ToDouble();
         Consume(TScriptTokenType::Comma, "Expected ','");
-        double y = std::stod(Consume(TScriptTokenType::Number, "Expected Y value").lexeme);
+        double y = Consume(TScriptTokenType::Number, "Expected Y value").lexeme.ToDouble();
         Consume(TScriptTokenType::RBrace, "Expected '}'");
         defVal = TScriptValue::Vec2(TEVector2{static_cast<float>(x), static_cast<float>(y)});
     }
@@ -440,7 +463,20 @@ StmtNode TScriptParser::ParseReturnStatement()
 
 StmtNode TScriptParser::ParseExpressionStatement()
 {
+    TScriptToken startTok = Peek();
     ExprNode expr = ParseExpression();
+    if (expr && expr->type == ASTNodeType::Variable && !HasError())
+    {
+        auto varNode = StaticCastRef<VariableNode>(expr);
+        m_Diagnostic.line = startTok.line;
+        m_Diagnostic.column = startTok.column;
+        m_Diagnostic.length = (int)startTok.lexeme.length() > 0 ? (int)startTok.lexeme.length() : 1;
+        m_Diagnostic.message = "Unexpected standalone identifier '" + varNode->name + "'";
+        m_Diagnostic.suggestion = "Did you mean a function call (e.g. " + varNode->name + "()), assignment, or variable declaration?";
+        m_Error = "Line " + TEString::FromInt(startTok.line) + ":" + TEString::FromInt(startTok.column) + ": " +
+                  m_Diagnostic.message + " [Suggestion: " + m_Diagnostic.suggestion + "]";
+        return nullptr;
+    }
     return expr;
 }
 
@@ -458,12 +494,12 @@ ExprNode TScriptParser::ParseAssignment()
 
         if (expr->type == ASTNodeType::Variable)
         {
-            auto varNode = std::static_pointer_cast<VariableNode>(expr);
+            auto varNode = StaticCastRef<VariableNode>(expr);
             return CreateRef<AssignNode>(varNode->name, opTok.lexeme, val);
         }
         else if (expr->type == ASTNodeType::PropertyAccess)
         {
-            auto propNode = std::static_pointer_cast<PropertyAccessNode>(expr);
+            auto propNode = StaticCastRef<PropertyAccessNode>(expr);
             return CreateRef<PropertySetNode>(propNode->object, propNode->field, opTok.lexeme, val);
         }
         m_Error = "Invalid assignment target.";
@@ -607,7 +643,7 @@ ExprNode TScriptParser::ParseCallOrAccess()
             // Function call: func(arg1, arg2)
             if (expr->type == ASTNodeType::Variable)
             {
-                TEString funcName = std::static_pointer_cast<VariableNode>(expr)->name;
+                TEString funcName = StaticCastRef<VariableNode>(expr)->name;
                 TEArray<ExprNode> args;
                 if (!Check(TScriptTokenType::RParen))
                 {
@@ -638,7 +674,7 @@ ExprNode TScriptParser::ParsePrimary()
 {
     if (Match(TScriptTokenType::Number))
     {
-        return CreateRef<LiteralNode>(TScriptValue::Number(std::stod(Previous().lexeme)));
+        return CreateRef<LiteralNode>(TScriptValue::Number(Previous().lexeme.ToDouble()));
     }
     if (Match(TScriptTokenType::String))
     {
@@ -671,4 +707,37 @@ ExprNode TScriptParser::ParsePrimary()
 
     m_Error = "Unexpected token '" + Peek().lexeme + "'";
     return CreateRef<LiteralNode>(TScriptValue::Nil());
+}
+
+bool TScriptParser::ValidateSource(const TEString &source, TScriptDiagnostic *outDiagnostic,
+                                   TScriptProgram *outProgram)
+{
+    TScriptLexer lexer(source);
+    TEArray<TScriptToken> tokens = lexer.Tokenize();
+
+    TScriptParser parser(TEMove(tokens));
+    TScriptProgram program = parser.ParseProgram();
+    if (outProgram)
+    {
+        *outProgram = TEMove(program);
+    }
+
+    if (parser.HasError())
+    {
+        if (outDiagnostic)
+        {
+            *outDiagnostic = parser.GetDiagnostic();
+            if (outDiagnostic->message.IsEmpty())
+            {
+                outDiagnostic->message = parser.GetError();
+            }
+        }
+        return false;
+    }
+
+    if (outDiagnostic)
+    {
+        *outDiagnostic = TScriptDiagnostic{};
+    }
+    return true;
 }

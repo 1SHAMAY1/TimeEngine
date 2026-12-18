@@ -4,6 +4,8 @@
 #include "ComponentRegistry.hpp"
 #include "TComponent.hpp"
 #include "MathUtils.hpp"
+#include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TEString.hpp"
 
 struct TileData
 {
@@ -11,6 +13,16 @@ struct TileData
     bool FlipH = false;
     bool FlipV = false;
     int RotationSteps = 0; // 0=0 deg, 1=90 deg, 2=180 deg, 3=270 deg
+};
+
+struct TilemapLayer
+{
+    TEString Name = "Layer";
+    int ZIndex = 0;
+    float Opacity = 1.0f;
+    bool bIsVisible = true;
+    bool bIsCollidable = true;
+    TEArray<TileData> Tiles;
 };
 
 class TE_API TilemapComponent : public TComponent
@@ -28,10 +40,28 @@ public:
 
     virtual void OnAttach() override;
 
+    // Multi-Layer Management
+    size_t GetLayerCount() const { return m_Layers.Num(); }
+    int AddLayer(const TEString &name, int zIndex = 0, bool collidable = true);
+    void RemoveLayer(size_t layerIndex);
+    TilemapLayer *GetLayer(size_t layerIndex);
+    const TilemapLayer *GetLayer(size_t layerIndex) const;
+
+    // Single / Default Layer Accessors (Layer 0)
     void SetTile(int x, int y, int tileID, bool flipH = false, bool flipV = false);
     TileData GetTile(int x, int y) const;
     void ClearTile(int x, int y);
     void ClearAll();
+
+    // Multi-Layer Explicit Tile Operations
+    void SetTileOnLayer(size_t layerIndex, int x, int y, int tileID, bool flipH = false, bool flipV = false);
+    TileData GetTileOnLayer(size_t layerIndex, int x, int y) const;
+    void ClearTileOnLayer(size_t layerIndex, int x, int y);
+
+    // Advanced Painting & Editing Operations
+    void FillRect(size_t layerIndex, int x0, int y0, int x1, int y1, int tileID);
+    void FloodFill(size_t layerIndex, int startX, int startY, int newTileID);
+    void PaintAutotile(size_t layerIndex, int x, int y, int terrainID, const class TileSetAsset *tileSet);
 
     void Resize(int newWidth, int newHeight);
     void RebuildColliders();
@@ -39,7 +69,11 @@ public:
     void SetTileSetHandle(AssetHandle handle) { m_TileSetHandle = handle; }
     AssetHandle GetTileSetHandle() const { return m_TileSetHandle; }
 
-    const TEArray<TileData> &GetTiles() const { return m_Tiles; }
+    const TEArray<TilemapLayer> &GetLayers() const { return m_Layers; }
+    const TEArray<TileData> &GetTiles() const; // Compatibility with legacy single-layer callers
+
+    // External Map Import
+    bool LoadFromTMX(const TEString &tmxFilePath);
 
     virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
                           const TERef<class Material> &material) const override;
@@ -48,7 +82,7 @@ public:
 
 private:
     AssetHandle m_TileSetHandle = 0;
-    TEArray<TileData> m_Tiles;
+    TEArray<TilemapLayer> m_Layers;
 };
 
 #ifdef TE_EDITOR

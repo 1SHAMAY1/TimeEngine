@@ -4,7 +4,7 @@
 #include "TScriptAsset.hpp"
 #include "Scene.hpp"
 
-void TScriptInstance::Init(uint64_t entityID, Ref<Scene> scene)
+void TScriptInstance::Init(uint64_t entityID, TERef<Scene> scene)
 {
     if (ScriptHandle == 0)
         return;

@@ -10,7 +10,7 @@ bool TScriptValue::IsTruthy() const
     if (IsNumber())
         return AsNumber() != 0.0;
     if (IsString())
-        return !AsString().empty();
+        return !AsString().IsEmpty();
     if (IsVec2())
         return AsVec2().x != 0.0f || AsVec2().y != 0.0f;
     if (IsEntity())
@@ -49,7 +49,7 @@ TEString TScriptValue::ToString() const
 
 bool TScriptValue::operator==(const TScriptValue &other) const
 {
-    if (data.index() != other.data.index())
+    if (type != other.type)
         return false;
     if (IsNil())
         return true;

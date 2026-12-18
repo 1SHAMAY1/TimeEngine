@@ -1,17 +1,17 @@
 #pragma once
+#include "PreRequisites.h"
+#include "EngineTypes/TEBitSet.hpp"
 #include "ECS/ComponentTypeID.hpp"
-#include <bitset>
-#include <cstddef>
 
-constexpr size_t MaxComponentTypes = 256;
-using ComponentMask = std::bitset<MaxComponentTypes>;
+constexpr size_t MaxComponentTypes = 1024;
 
-template <typename... Components> inline ComponentMask MakeComponentMask()
+template <typename... Components>
+inline TEBitSet<MaxComponentTypes> MakeComponentBitSet()
 {
-    ComponentMask mask;
+    TEBitSet<MaxComponentTypes> mask;
     if constexpr (sizeof...(Components) > 0)
     {
-        ((mask.set(ComponentTypeID::Get<Components>())), ...);
+        ((mask.Set(ComponentTypeID::Get<Components>())), ...);
     }
     return mask;
 }

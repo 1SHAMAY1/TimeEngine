@@ -1,8 +1,6 @@
 #pragma once
 
 #include "MathUtils.hpp"
-#include <cstdint>
-#include <variant>
 
 struct TScriptEntityRef
 {
@@ -12,46 +10,55 @@ struct TScriptEntityRef
     bool operator!=(const TScriptEntityRef &other) const { return entityID != other.entityID; }
 };
 
-using TScriptValueData = std::variant<std::monostate,  // Nil / Uninitialized
-                                      bool,            // Bool
-                                      double,          // Number (int and float stored as double)
-                                      TEString,        // String
-                                      TEVector2,       // Vector2
-                                      TScriptEntityRef // Entity reference
-                                      >;
+enum class EScriptValueType : uint8_t
+{
+    Nil,
+    Bool,
+    Number,
+    String,
+    Vec2,
+    Entity
+};
 
 struct TE_API TScriptValue
 {
-    TScriptValueData data;
+    EScriptValueType type = EScriptValueType::Nil;
+    union
+    {
+        bool boolVal;
+        double numberVal;
+        TEVector2 vec2Val;
+        TScriptEntityRef entityVal;
+    };
+    TEString stringVal;
 
-    TScriptValue() : data(std::monostate{}) {}
-    TScriptValue(std::monostate v) : data(v) {}
-    TScriptValue(bool b) : data(b) {}
-    TScriptValue(double n) : data(n) {}
-    TScriptValue(int n) : data(static_cast<double>(n)) {}
-    TScriptValue(const TEString &s) : data(s) {}
-    TScriptValue(TEVector2 v) : data(v) {}
-    TScriptValue(TScriptEntityRef e) : data(e) {}
+    TScriptValue() : type(EScriptValueType::Nil), numberVal(0.0) {}
+    TScriptValue(bool b) : type(EScriptValueType::Bool), boolVal(b) {}
+    TScriptValue(double n) : type(EScriptValueType::Number), numberVal(n) {}
+    TScriptValue(int n) : type(EScriptValueType::Number), numberVal(static_cast<double>(n)) {}
+    TScriptValue(const TEString &s) : type(EScriptValueType::String), stringVal(s) {}
+    TScriptValue(TEVector2 v) : type(EScriptValueType::Vec2), vec2Val(v) {}
+    TScriptValue(TScriptEntityRef e) : type(EScriptValueType::Entity), entityVal(e) {}
 
-    static TScriptValue Nil() { return TScriptValue(std::monostate{}); }
+    static TScriptValue Nil() { return TScriptValue(); }
     static TScriptValue Bool(bool b) { return TScriptValue(b); }
     static TScriptValue Number(double n) { return TScriptValue(n); }
-    static TScriptValue String(TEString s) { return TScriptValue(s); }
+    static TScriptValue String(const TEString &s) { return TScriptValue(s); }
     static TScriptValue Vec2(TEVector2 v) { return TScriptValue(v); }
     static TScriptValue Entity(uint64_t id) { return TScriptValue(TScriptEntityRef{id}); }
 
-    bool IsNil() const { return std::holds_alternative<std::monostate>(data); }
-    bool IsBool() const { return std::holds_alternative<bool>(data); }
-    bool IsNumber() const { return std::holds_alternative<double>(data); }
-    bool IsString() const { return std::holds_alternative<TEString>(data); }
-    bool IsVec2() const { return std::holds_alternative<TEVector2>(data); }
-    bool IsEntity() const { return std::holds_alternative<TScriptEntityRef>(data); }
+    bool IsNil() const { return type == EScriptValueType::Nil; }
+    bool IsBool() const { return type == EScriptValueType::Bool; }
+    bool IsNumber() const { return type == EScriptValueType::Number; }
+    bool IsString() const { return type == EScriptValueType::String; }
+    bool IsVec2() const { return type == EScriptValueType::Vec2; }
+    bool IsEntity() const { return type == EScriptValueType::Entity; }
 
-    bool AsBool() const { return std::get<bool>(data); }
-    double AsNumber() const { return std::get<double>(data); }
-    TEString AsString() const { return std::get<TEString>(data); }
-    TEVector2 AsVec2() const { return std::get<TEVector2>(data); }
-    TScriptEntityRef AsEntity() const { return std::get<TScriptEntityRef>(data); }
+    bool AsBool() const { return type == EScriptValueType::Bool ? boolVal : false; }
+    double AsNumber() const { return type == EScriptValueType::Number ? numberVal : 0.0; }
+    TEString AsString() const { return type == EScriptValueType::String ? stringVal : TEString(); }
+    TEVector2 AsVec2() const { return type == EScriptValueType::Vec2 ? vec2Val : TEVector2{0.0f, 0.0f}; }
+    TScriptEntityRef AsEntity() const { return type == EScriptValueType::Entity ? entityVal : TScriptEntityRef{0}; }
 
     bool IsTruthy() const;
     TEString ToString() const;

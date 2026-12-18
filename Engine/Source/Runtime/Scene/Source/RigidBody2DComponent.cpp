@@ -2,6 +2,7 @@
 #include "RigidBody2DComponent.hpp"
 #include "Scene.hpp"
 #include "TransformComponent.hpp"
+#include "MathUtils.hpp"
 
 RigidBody2DComponent::RigidBody2DComponent()
 {
@@ -38,11 +39,11 @@ void RigidBody2DComponent::Tick(float deltaTime)
     {
         if (LinearDamping > 0.0f)
         {
-            m_InternalBody.Velocity *= std::max(0.0f, 1.0f - LinearDamping * deltaTime);
+            m_InternalBody.Velocity *= Max(0.0f, 1.0f - LinearDamping * deltaTime);
         }
         if (AngularDamping > 0.0f)
         {
-            m_AngularVelocity *= std::max(0.0f, 1.0f - AngularDamping * deltaTime);
+            m_AngularVelocity *= Max(0.0f, 1.0f - AngularDamping * deltaTime);
         }
     }
 }
@@ -70,7 +71,7 @@ void RigidBody2DComponent::SyncFromPhysics(PhysicsWorld *physicsWorld)
             transform->Transform.Position.x = m_InternalBody.Position.x;
             transform->Transform.Position.y = m_InternalBody.Position.y;
 
-            if (!FixedRotation && std::abs(m_AngularVelocity) > 0.0001f)
+            if (!FixedRotation && Abs(m_AngularVelocity) > 0.0001f)
             {
                 transform->Transform.Rotation.Roll += m_AngularVelocity;
             }

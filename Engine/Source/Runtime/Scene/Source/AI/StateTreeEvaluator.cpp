@@ -56,7 +56,7 @@ void StateTreeEvaluator::TransitionTo(uint64_t targetNodeId)
     if (!m_Graph)
         return;
 
-    auto targetNode = std::dynamic_pointer_cast<StateNode>(m_Graph->FindNode(targetNodeId));
+    auto targetNode = DynamicCastRef<StateNode>(m_Graph->FindNode(targetNodeId));
     if (!targetNode)
         return;
 

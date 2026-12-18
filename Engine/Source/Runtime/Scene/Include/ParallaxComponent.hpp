@@ -3,22 +3,60 @@
 #include "TComponent.hpp"
 #include "MathUtils.hpp"
 
-class ParallaxComponent : public TComponent
+class TE_API ParallaxComponent : public TComponent
 {
 public:
     GENERATED_BODY(ParallaxComponent)
 
     T_PROPERTY(TEVector2, ScrollFactor, "Scroll Factor", TEVector2(0.5f, 0.5f))
+    T_PROPERTY(TEVector2, AutoScrollSpeed, "Auto Scroll Speed", TEVector2(0.0f, 0.0f))
+    T_PROPERTY(bool, bInfiniteRepeatX, "Infinite Repeat X", false)
+    T_PROPERTY(bool, bInfiniteRepeatY, "Infinite Repeat Y", false)
+    T_PROPERTY(TEVector2, RepeatBounds, "Repeat Bounds Size", TEVector2(100.0f, 100.0f))
 
     ParallaxComponent() = default;
     ParallaxComponent(const TEVector2 &scrollFactor) : ScrollFactor(scrollFactor) {}
+    virtual ~ParallaxComponent() override = default;
+
+    virtual void Tick(float deltaTime) override
+    {
+        m_AccumulatedTime += deltaTime;
+    }
+
+    // Calculates the effective offset for this parallax layer given primary camera position
+    TEVector2 CalculateLayerPosition(const TEVector2 &cameraPos) const
+    {
+        // P_layer = P_cam * (1 - Factor) + AutoScroll * time
+        TEVector2 offset;
+        offset.x = cameraPos.x * (1.0f - ScrollFactor.x) + AutoScrollSpeed.x * m_AccumulatedTime;
+        offset.y = cameraPos.y * (1.0f - ScrollFactor.y) + AutoScrollSpeed.y * m_AccumulatedTime;
+
+        if (bInfiniteRepeatX && RepeatBounds.x > 0.0001f)
+        {
+            offset.x = Mod(offset.x, RepeatBounds.x);
+        }
+
+        if (bInfiniteRepeatY && RepeatBounds.y > 0.0001f)
+        {
+            offset.y = Mod(offset.y, RepeatBounds.y);
+        }
+
+        return offset;
+    }
 
     virtual TEString GetClassName() const override { return StaticClassName; }
+
+private:
+    float m_AccumulatedTime = 0.0f;
 };
 
 #ifdef TE_EDITOR
 T_REGISTER_COMPONENT(ParallaxComponent, "Parallax Component")
 T_REGISTER_PROPERTY(ParallaxComponent, TEVector2, ScrollFactor, "Scroll Factor")
+T_REGISTER_PROPERTY(ParallaxComponent, TEVector2, AutoScrollSpeed, "Auto Scroll Speed")
+T_REGISTER_PROPERTY(ParallaxComponent, bool, bInfiniteRepeatX, "Infinite Repeat X")
+T_REGISTER_PROPERTY(ParallaxComponent, bool, bInfiniteRepeatY, "Infinite Repeat Y")
+T_REGISTER_PROPERTY(ParallaxComponent, TEVector2, RepeatBounds, "Repeat Bounds Size")
 T_REGISTER_PRESET(ParallaxComponent, "Parallax Layer", "2D Rendering",
                   [](EntityID id, EntityManager *em) { em->AddComponent<ParallaxComponent>(id); })
 #endif

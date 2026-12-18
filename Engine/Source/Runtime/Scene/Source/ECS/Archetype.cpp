@@ -1,10 +1,10 @@
 #include "PreRequisites.h"
 #include "ECS/Archetype.hpp"
 
-Archetype::Archetype(const ComponentMask &mask, const TEArray<ComponentTypeInfo> &types)
+Archetype::Archetype(const TEBitSet<MaxComponentTypes> &mask, const TEArray<ComponentTypeInfo> &types)
     : m_Mask(mask), m_TypeInfos(types)
 {
-    m_FastColumnMap.fill(static_cast<size_t>(-1));
+    m_FastColumnMap.Fill(static_cast<size_t>(-1));
     for (size_t i = 0; i < m_TypeInfos.Num(); ++i)
     {
         const auto &info = m_TypeInfos[i];

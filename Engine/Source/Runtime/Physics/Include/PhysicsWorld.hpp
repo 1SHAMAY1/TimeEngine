@@ -1,7 +1,5 @@
 #pragma once
 #include "CollisionTypes.hpp"
-#include <memory>
-#include <vector>
 
 struct RigidBody
 {

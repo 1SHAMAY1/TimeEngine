@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "UIWidgetComponent.hpp"
 #include "UIAsset.hpp"
+#include "Renderer2D.hpp"
 
 void UIWidgetComponent::OnAttach()
 {
@@ -33,8 +34,6 @@ bool UIWidgetComponent::LoadFromUIAsset(const TEString &path)
     return false;
 }
 
-#include "Renderer2D.hpp"
-
 void UIWidgetComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel,
                                  const TERef<Material> &material) const
 {
@@ -42,6 +41,6 @@ void UIWidgetComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMod
         return;
 
     TEVector4 centerWorld = worldModel * TEVector4(0.0f, 0.0f, 0.0f, 1.0f);
-    renderer->SubmitRectOutline(TEVector2(centerWorld.x, centerWorld.y), DrawSize, 1.0f,
+    renderer->DrawRectOutline(TEVector2(centerWorld.x, centerWorld.y), DrawSize, 1.0f,
                                 TEColor(0.2f, 0.8f, 1.0f, 0.5f));
 }

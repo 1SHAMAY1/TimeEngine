@@ -2,6 +2,7 @@
 
 #include "CollisionComponent.hpp"
 #include "ComponentRegistry.hpp"
+#include "MathUtils.hpp"
 
 class TE_API CapsuleColliderComponent : public CollisionComponent
 {
@@ -22,7 +23,7 @@ public:
         float scaleY = TEVector::Length(TEVector(worldTransform[1]));
         float scaleX = TEVector::Length(TEVector(worldTransform[0]));
         float worldRadius = Radius * scaleX;
-        float halfSegment = std::max(0.0f, (Height * scaleY - worldRadius * 2.0f) * 0.5f);
+        float halfSegment = Max(0.0f, (Height * scaleY - worldRadius * 2.0f) * 0.5f);
 
         shape.capsule.point1 = {pos.x, pos.y - halfSegment};
         shape.capsule.point2 = {pos.x, pos.y + halfSegment};

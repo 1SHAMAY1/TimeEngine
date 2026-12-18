@@ -15,7 +15,7 @@ void SystemScheduler::Register(const TEString &name, ESystemPhase phase, SystemF
             return;
     }
 
-    s_Systems[idx].Add({name, phase, std::move(func)});
+    s_Systems[idx].Add({name, phase, TEMove(func)});
 }
 
 void SystemScheduler::Execute(ESystemPhase phase, EntityManager &manager, float dt)

@@ -41,7 +41,7 @@ public:
         {
             TEVector2 pos = {worldModel.m[3][0], worldModel.m[3][1]};
             float rot = Atan2(worldModel.m[0][1], worldModel.m[0][0]);
-            renderer->SubmitLight(*this, pos, rot);
+            renderer->DrawLight(*this, pos, rot);
         }
     }
 

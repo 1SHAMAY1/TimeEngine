@@ -1,7 +1,7 @@
 #include "PreRequisites.h"
 #include "CollisionSystem.hpp"
 #include "CollisionTypes.hpp"
-#include <algorithm>
+
 #include <cfloat>
 
 void CollisionSystem::Process()
@@ -204,7 +204,7 @@ bool CollisionSystem::CircleVsPoly(const BoundsCircle &circle, TESpan<TEVector2>
         TEVector2 seg = {v2.x - v1.x, v2.y - v1.y};
         TEVector2 rel = {circle.center.x - v1.x, circle.center.y - v1.y};
         float t = (rel.x * seg.x + rel.y * seg.y) / (seg.x * seg.x + seg.y * seg.y);
-        t = std::max(0.0f, std::min(1.0f, t));
+        t = Clamp01(t);
 
         TEVector2 p = {v1.x + t * seg.x, v1.y + t * seg.y};
         float dx = circle.center.x - p.x;

@@ -82,7 +82,7 @@ TERef<StateNode> StateTreeGraph::GetInitialState() const
     {
         auto node = FindNode(InitialStateNodeID);
         if (node && node->NodeType == "StateNode")
-            return std::dynamic_pointer_cast<StateNode>(node);
+            return DynamicCastRef<StateNode>(node);
     }
 
     // Otherwise check if RootNode has a connection
@@ -97,7 +97,7 @@ TERef<StateNode> StateTreeGraph::GetInitialState() const
                 {
                     auto target = FindNode(conns[0].TargetNodeID);
                     if (target && target->NodeType == "StateNode")
-                        return std::dynamic_pointer_cast<StateNode>(target);
+                        return DynamicCastRef<StateNode>(target);
                 }
             }
         }
@@ -107,7 +107,7 @@ TERef<StateNode> StateTreeGraph::GetInitialState() const
     for (const auto &node : m_Nodes)
     {
         if (node && node->NodeType == "StateNode")
-            return std::dynamic_pointer_cast<StateNode>(node);
+            return DynamicCastRef<StateNode>(node);
     }
 
     return nullptr;
@@ -119,13 +119,14 @@ TERef<StateNode> StateTreeGraph::FindStateByName(const TEString &name) const
     {
         if (node && node->NodeType == "StateNode")
         {
-            auto sn = std::dynamic_pointer_cast<StateNode>(node);
+            auto sn = DynamicCastRef<StateNode>(node);
             if (sn && sn->StateName == name)
                 return sn;
         }
     }
     return nullptr;
 }
+
 
 TERef<StateNode> StateTreeGraph::CreateState(const TEString &name, const TEVector2 &pos)
 {
@@ -181,7 +182,7 @@ bool StateTreeGraph::ConnectStates(uint64_t fromStateNodeId, uint64_t toStateNod
 
     if (AddConnection(srcPin, dstPin))
     {
-        auto sn = std::dynamic_pointer_cast<StateNode>(fromNode);
+        auto sn = DynamicCastRef<StateNode>(fromNode);
         if (sn && condition)
         {
             sn->TransitionConditions.Add(condition);
@@ -190,3 +191,4 @@ bool StateTreeGraph::ConnectStates(uint64_t fromStateNodeId, uint64_t toStateNod
     }
     return false;
 }
+

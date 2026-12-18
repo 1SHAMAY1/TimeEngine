@@ -39,7 +39,7 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(RigidBodyComponent, "RigidBody 2D Component")
-T_REGISTER_PRESET(RigidBodyComponent, "RigidBody 2D", "Physics & Collisions",
+T_REGISTER_COMPONENT(RigidBodyComponent, "RigidBody 3D Component")
+T_REGISTER_PRESET(RigidBodyComponent, "RigidBody 3D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<RigidBodyComponent>(id); })
 #endif

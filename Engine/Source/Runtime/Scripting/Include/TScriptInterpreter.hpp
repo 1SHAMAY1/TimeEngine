@@ -22,7 +22,7 @@ public:
     const TEString &GetRuntimeError() const { return m_RuntimeError; }
 
     // Bind entity context & reflection bridge
-    void BindEntity(uint64_t entityID, Ref<Scene> scene);
+    void BindEntity(uint64_t entityID, TERef<Scene> scene);
 
     // Event dispatchers
     void DispatchReady();

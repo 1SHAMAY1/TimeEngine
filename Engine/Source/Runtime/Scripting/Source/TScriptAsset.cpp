@@ -5,7 +5,7 @@
 
 TE_REGISTER_ASSET(TScriptAsset)
 
-TScriptAsset::TScriptAsset(TEString sourceText) : SourceText(std::move(sourceText)) { Recompile(); }
+TScriptAsset::TScriptAsset(TEString sourceText) : SourceText(TEMove(sourceText)) { Recompile(); }
 
 bool TScriptAsset::LoadFromFile(const TEString &path)
 {
@@ -31,19 +31,18 @@ void TScriptAsset::Recompile()
     ErrorLine = 0;
     ErrorColumn = 0;
 
-    TScriptLexer lexer(SourceText);
-    auto tokens = lexer.Tokenize();
-
-    TScriptParser parser(std::move(tokens));
-    CachedAST = parser.ParseProgram();
-
-    if (parser.HasError())
+    TScriptDiagnostic diag;
+    if (!TScriptParser::ValidateSource(SourceText, &diag, &CachedAST))
     {
-        CompileError = parser.GetError();
-        Diagnostic = parser.GetDiagnostic();
-        CompileSuggestion = parser.GetSuggestion();
-        ErrorLine = parser.GetErrorLine();
-        ErrorColumn = parser.GetErrorColumn();
+        Diagnostic = diag;
+        CompileSuggestion = diag.suggestion;
+        ErrorLine = diag.line;
+        ErrorColumn = diag.column;
+        CompileError = "Line " + TEString::FromInt(diag.line) + ":" + TEString::FromInt(diag.column) + ": " + diag.message;
+        if (!diag.suggestion.IsEmpty())
+        {
+            CompileError += " [Suggestion: " + diag.suggestion + "]";
+        }
         ASTValid = false;
     }
     else

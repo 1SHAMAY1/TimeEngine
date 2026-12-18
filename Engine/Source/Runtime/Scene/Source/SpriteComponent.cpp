@@ -30,9 +30,10 @@ void SpriteComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel
 
     if (tex)
     {
-        tex->Bind(0);
+        renderer->DrawQuad(worldModel, tex, 1.0f, Color);
     }
-
-    auto renderMat = material ? material : Material::GetDefault();
-    renderer->SubmitQuad(worldModel, Color, renderMat);
+    else
+    {
+        renderer->DrawQuad(worldModel, Color);
+    }
 }

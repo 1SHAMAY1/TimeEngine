@@ -44,7 +44,7 @@ public:
         if (!bIsVisible || !renderer)
             return;
 
-        renderer->SubmitQuad(TEMatrix4::Scale(worldModel, TEVector(Size.x, Size.y, 1.0f)), BaseColor, material);
+        renderer->DrawQuad(TEMatrix4::Scale(worldModel, TEVector(Size.x, Size.y, 1.0f)), BaseColor);
     }
 };
 

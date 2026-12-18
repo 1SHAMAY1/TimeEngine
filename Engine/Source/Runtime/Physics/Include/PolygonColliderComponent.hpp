@@ -1,7 +1,6 @@
 #pragma once
 #include "CollisionComponent.hpp"
 #include "ComponentRegistry.hpp"
-#include <vector>
 
 class PolygonColliderComponent : public CollisionComponent
 {

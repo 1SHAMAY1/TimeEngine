@@ -1,6 +1,5 @@
 #include "PreRequisites.h"
 #include "TScriptLexer.hpp"
-#include <cctype>
 
 static const TEMap<TEString, TScriptTokenType> s_Keywords = {
     {"var", TScriptTokenType::Var},
@@ -33,7 +32,7 @@ static const TEMap<TEString, TScriptTokenType> s_Keywords = {
     {"on_timer", TScriptTokenType::OnTimer},
     {"on_destroy", TScriptTokenType::OnDestroy}};
 
-TScriptLexer::TScriptLexer(TEString source) : m_Source(std::move(source)) {}
+TScriptLexer::TScriptLexer(TEString source) : m_Source(TEMove(source)) {}
 
 char TScriptLexer::Peek() const
 {
@@ -44,7 +43,7 @@ char TScriptLexer::Peek() const
 
 char TScriptLexer::PeekNext() const
 {
-    if (m_Current + 1 >= m_Source.size())
+    if (m_Current + 1 >= m_Source.Length())
         return '\0';
     return m_Source[m_Current + 1];
 }
@@ -134,11 +133,11 @@ TScriptToken TScriptLexer::MakeErrorToken(const TEString &message)
     return TScriptToken{TScriptTokenType::Error, message, m_Line, m_Column};
 }
 
-static inline bool SafeIsDigit(char c) { return std::isdigit(static_cast<unsigned char>(c)); }
+static inline bool SafeIsDigit(char c) { return c >= '0' && c <= '9'; }
 
-static inline bool SafeIsAlpha(char c) { return std::isalpha(static_cast<unsigned char>(c)); }
+static inline bool SafeIsAlpha(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; }
 
-static inline bool SafeIsAlnum(char c) { return std::isalnum(static_cast<unsigned char>(c)); }
+static inline bool SafeIsAlnum(char c) { return SafeIsAlpha(c) || SafeIsDigit(c); }
 
 TScriptToken TScriptLexer::LexNumber()
 {

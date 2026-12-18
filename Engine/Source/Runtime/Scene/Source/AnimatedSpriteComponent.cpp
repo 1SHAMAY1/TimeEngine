@@ -3,6 +3,7 @@
 #include "AssetManager.hpp"
 #include "SpriteSheet.hpp"
 #include "Texture.hpp"
+#include "Renderer2D.hpp"
 
 AnimatedSpriteComponent::AnimatedSpriteComponent()
 {
@@ -157,13 +158,11 @@ TEVector4 AnimatedSpriteComponent::GetCurrentUVRect() const
     }
 
     if (FlipX)
-        std::swap(u0, u1);
+        Swap(u0, u1);
     if (FlipY)
-        std::swap(v0, v1);
+        Swap(v0, v1);
     return {u0, v0, u1, v1};
 }
-
-#include "Renderer2D.hpp"
 
 void AnimatedSpriteComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel,
                                        const TERef<Material> &material) const
@@ -193,9 +192,10 @@ void AnimatedSpriteComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &wo
     TERef<Texture> tex = sheet ? sheet->GetTexture() : nullptr;
     if (tex)
     {
-        tex->Bind(0);
+        renderer->DrawQuad(worldModel, tex, 1.0f, Color);
     }
-
-    auto renderMat = material ? material : Material::GetDefault();
-    renderer->SubmitQuad(worldModel, Color, renderMat);
+    else
+    {
+        renderer->DrawQuad(worldModel, Color);
+    }
 }

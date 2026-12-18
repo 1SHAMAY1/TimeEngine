@@ -3,7 +3,7 @@
 #include "CollisionComponent.hpp"
 #include "PhysicsWorld.hpp"
 #include "TransformComponent.hpp"
-#include <cmath>
+
 
 void CharacterBody2DComponent::Tick(float deltaTime)
 {
@@ -23,7 +23,7 @@ void CharacterBody2DComponent::MoveAndSlide(float dt)
 
     // Calculate displacement
     TEVector2 displacement = Velocity * dt;
-    float maxSlopeCos = std::cos(MaxSlopeAngle * 0.0174532925f);
+    float maxSlopeCos = Cos(MaxSlopeAngle * 0.0174532925f);
 
     // Iterative slide iterations (max 4 passes to handle corners/creases)
     int maxBounces = 4;
@@ -43,7 +43,7 @@ void CharacterBody2DComponent::MoveAndSlide(float dt)
         transform->Transform.Position.y = nextPos.y;
 
         // Determine floor/wall/ceiling states based on velocity vector orientation
-        if (Velocity.y < 0.0f && std::abs(Velocity.x) <= MaxSpeed)
+        if (Velocity.y < 0.0f && Abs(Velocity.x) <= MaxSpeed)
         {
             m_IsOnFloor = true;
             m_FloorNormal = {0.0f, 1.0f};
@@ -53,7 +53,7 @@ void CharacterBody2DComponent::MoveAndSlide(float dt)
             m_IsOnCeiling = true;
         }
 
-        if (std::abs(Velocity.x) > 0.001f)
+        if (Abs(Velocity.x) > 0.001f)
         {
             // If horizontal movement was resisted
             // m_IsOnWall = true;

@@ -1,6 +1,5 @@
 #pragma once
 #include "PreRequisites.h"
-#include <functional>
 
 class EntityManager;
 
@@ -14,7 +13,7 @@ enum class ESystemPhase : uint8_t
     Count = 5
 };
 
-using SystemFunction = std::function<void(EntityManager &, float)>;
+using SystemFunction = TEFunction<void(EntityManager &, float)>;
 
 struct RegisteredSystem
 {

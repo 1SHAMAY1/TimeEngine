@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "AI/StateTreeTasks.hpp"
 #include "Log.h"
+#include "MathUtils.hpp"
 #include "AnimatedSpriteComponent.hpp"
 #include "AudioSource2DComponent.hpp"
 #include "EntityManager.hpp"
@@ -151,9 +152,10 @@ StateTaskStatus STLookAtTask::TickState(Entity agent, float dt)
 
     float dx = targetT.Position.x - agentT.Position.x;
     float dy = targetT.Position.y - agentT.Position.y;
-    float angle = std::atan2(dy, dx) * (180.0f / 3.14159265f);
+    float angle = Atan2(dy, dx) * (180.0f / 3.14159265f);
 
     agent.GetTransform().Rotation.Yaw = angle;
+
     return StateTaskStatus::Running;
 }
 

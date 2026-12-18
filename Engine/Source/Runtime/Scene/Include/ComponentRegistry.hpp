@@ -1,9 +1,7 @@
 #pragma once
 #include "TimeGUI.hpp"
-#include <algorithm>
-#include <cstddef>
-#include <functional>
-#include <typeindex>
+#include "EngineTypes/TEFunction.hpp"
+#include "EngineTypes/TEPlumbing.hpp"
 
 template <typename T> struct TEPropertyDrawer;
 
@@ -11,7 +9,7 @@ class TComponent;
 class EntityManager;
 using EntityID = uint64_t;
 
-using PropertyDrawFunc = std::function<bool(void *, const TEString &)>;
+using PropertyDrawFunc = TEFunction<bool(void *, const TEString &)>;
 
 struct PropertyMetadata
 {
@@ -19,16 +17,16 @@ struct PropertyMetadata
     TEString DisplayName;
     PropertyDrawFunc DrawFunc;
     size_t Offset;
-    std::function<bool(void *)> Condition = nullptr; // Returns true if property should be visible
+    TEFunction<bool(void *)> Condition = nullptr; // Returns true if property should be visible
     TEString EnumName;                               // If set, this property is an enum
-    std::function<TEString(void *)> SerializeFunc = nullptr;
-    std::function<void(void *, const TEString &)> DeserializeFunc = nullptr;
+    TEFunction<TEString(void *)> SerializeFunc = nullptr;
+    TEFunction<void(void *, const TEString &)> DeserializeFunc = nullptr;
 };
 
-using ComponentFactory = std::function<TComponent *(EntityManager *, EntityID)>;
+using ComponentFactory = TEFunction<TComponent *(EntityManager *, EntityID)>;
 
 // Factory that is given the newly created entity and can add / configure any components
-using EntityPresetFactory = std::function<void(EntityID, EntityManager *)>;
+using EntityPresetFactory = TEFunction<void(EntityID, EntityManager *)>;
 
 struct EntityPreset
 {
@@ -43,14 +41,14 @@ struct ComponentMetadata
     TEString DisplayName;
     ComponentFactory Factory;
     TEArray<PropertyMetadata> Properties;
-    std::type_index TypeIndex = std::type_index(typeid(void));
+    size_t TypeHashCode = typeid(void).hash_code();
     bool IsInternal = false; // If true, hidden from Hierarchy component tree (shown in Properties only)
 };
 
 struct EnumMetadata
 {
     TEString Name;
-    TEArray<std::pair<TEString, int>> Values;
+    TEArray<TEPair<TEString, int>> Values;
 };
 
 class ComponentRegistry
@@ -66,7 +64,7 @@ public:
 
     template <typename Class, typename Type>
     bool RegisterProperty(const TEString &className, const TEString &propName, const TEString &displayName,
-                          Type Class::*member, std::function<bool(void *)> condition = nullptr)
+                          Type Class::*member, TEFunction<bool(void *)> condition = nullptr)
     {
         auto &meta = m_Components[className];
         for (const auto &p : meta.Properties)
@@ -74,31 +72,31 @@ public:
             if (p.Name == propName)
                 return true;
         }
-        meta.Properties.push_back({propName, displayName,
-                                   [member, propName](void *instance, const TEString &label) -> bool
-                                   {
-                                       TEString uiLabel = label + "###" + propName;
-                                       Type *ptr = &(static_cast<Class *>(instance)->*member);
-                                       return TEPropertyDrawer<Type>::Draw(ptr, uiLabel);
-                                   },
-                                   0, // Offset no longer used directly, but kept in struct for ABI or other uses
-                                   condition, "",
-                                   [member](void *instance) -> TEString
-                                   {
-                                       Type *ptr = &(static_cast<Class *>(instance)->*member);
-                                       return TEPropertyDrawer<Type>::Serialize(ptr);
-                                   },
-                                   [member](void *instance, const TEString &data)
-                                   {
-                                       Type *ptr = &(static_cast<Class *>(instance)->*member);
-                                       TEPropertyDrawer<Type>::Deserialize(ptr, data);
-                                   }});
+        meta.Properties.Add({propName, displayName,
+                             [member, propName](void *instance, const TEString &label) -> bool
+                             {
+                                 TEString uiLabel = label + "###" + propName;
+                                 Type *ptr = &(static_cast<Class *>(instance)->*member);
+                                 return TEPropertyDrawer<Type>::Draw(ptr, uiLabel);
+                             },
+                             0, // Offset no longer used directly, but kept in struct for ABI or other uses
+                             condition, "",
+                             [member](void *instance) -> TEString
+                             {
+                                 Type *ptr = &(static_cast<Class *>(instance)->*member);
+                                 return TEPropertyDrawer<Type>::Serialize(ptr);
+                             },
+                             [member](void *instance, const TEString &data)
+                             {
+                                 Type *ptr = &(static_cast<Class *>(instance)->*member);
+                                 TEPropertyDrawer<Type>::Deserialize(ptr, data);
+                             }});
         return true;
     }
 
     template <typename Class, typename Type>
     bool RegisterProperty(const TEString &className, const TEString &propName, const TEString &displayName,
-                          std::function<Type *(void *)> getPtr, std::function<bool(void *)> condition = nullptr)
+                          TEFunction<Type *(void *)> getPtr, TEFunction<bool(void *)> condition = nullptr)
     {
         auto &meta = m_Components[className];
         for (const auto &p : meta.Properties)
@@ -106,27 +104,27 @@ public:
             if (p.Name == propName)
                 return true;
         }
-        meta.Properties.push_back({propName, displayName,
-                                   [getPtr, propName](void *instance, const TEString &label) -> bool
-                                   {
-                                       TEString uiLabel = label + "###" + propName;
-                                       Type *ptr = getPtr(instance);
-                                       if (ptr)
-                                           return TEPropertyDrawer<Type>::Draw(ptr, uiLabel);
-                                       return false;
-                                   },
-                                   0, condition, "",
-                                   [getPtr](void *instance) -> TEString
-                                   {
-                                       Type *ptr = getPtr(instance);
-                                       return ptr ? TEPropertyDrawer<Type>::Serialize(ptr) : "";
-                                   },
-                                   [getPtr](void *instance, const TEString &data)
-                                   {
-                                       Type *ptr = getPtr(instance);
-                                       if (ptr)
-                                           TEPropertyDrawer<Type>::Deserialize(ptr, data);
-                                   }});
+        meta.Properties.Add({propName, displayName,
+                             [getPtr, propName](void *instance, const TEString &label) -> bool
+                             {
+                                 TEString uiLabel = label + "###" + propName;
+                                 Type *ptr = getPtr(instance);
+                                 if (ptr)
+                                     return TEPropertyDrawer<Type>::Draw(ptr, uiLabel);
+                                 return false;
+                             },
+                             0, condition, "",
+                             [getPtr](void *instance) -> TEString
+                             {
+                                 Type *ptr = getPtr(instance);
+                                 return ptr ? TEPropertyDrawer<Type>::Serialize(ptr) : "";
+                             },
+                             [getPtr](void *instance, const TEString &data)
+                             {
+                                 Type *ptr = getPtr(instance);
+                                 if (ptr)
+                                     TEPropertyDrawer<Type>::Deserialize(ptr, data);
+                             }});
         return true;
     }
 
@@ -140,7 +138,7 @@ public:
             if (p.Name == propName)
                 return true;
         }
-        meta.Properties.push_back(
+        meta.Properties.Add(
             {propName, displayName,
              [member, enumName, propName](void *instance, const TEString &label) -> bool
              {
@@ -153,9 +151,9 @@ public:
                      const char *current = "Unknown";
                      for (const auto &pair : enumMeta->Values)
                      {
-                         if (pair.second == *val)
+                         if (pair.Value == *val)
                          {
-                             current = pair.first.c_str();
+                             current = pair.Key.c_str();
                              break;
                          }
                      }
@@ -165,13 +163,13 @@ public:
                      {
                          for (const auto &pair : enumMeta->Values)
                          {
-                             bool isSelected = (pair.second == *val);
+                             bool isSelected = (pair.Value == *val);
                              // Use ### with value to ensure unique ID even if names match (or are
                              // duplicated)
-                             TEString selectableId = pair.first + "###" + TEString::FromInt(pair.second);
+                             TEString selectableId = pair.Key + "###" + TEString::FromInt(pair.Value);
                              if (TimeGUI::Selectable(selectableId.c_str(), isSelected))
                              {
-                                 *val = pair.second;
+                                 *val = pair.Value;
                                  changed = true;
                              }
                              if (isSelected)
@@ -195,24 +193,24 @@ public:
              },
              [member](void *instance, const TEString &data)
              {
-                 if (data.empty())
+                 if (data.IsEmpty())
                      return;
                  EnumType *valPtr = &(static_cast<Class *>(instance)->*member);
-                 *valPtr = static_cast<EnumType>(std::stoi(data));
+                 *valPtr = static_cast<EnumType>(data.ToInt());
              }});
         return true;
     }
 
-    template <typename E> bool RegisterEnum(const TEString &name, const TEArray<std::pair<TEString, E>> &values)
+    template <typename E> bool RegisterEnum(const TEString &name, const TEArray<TEPair<TEString, E>> &values)
     {
         auto &meta = m_Enums[name];
-        if (!meta.Values.empty())
+        if (!meta.Values.IsEmpty())
             return true; // Already registered
 
         meta.Name = name;
         for (const auto &[vName, value] : values)
         {
-            meta.Values.push_back({vName, (int)value});
+            meta.Values.Add({vName, (int)value});
         }
         return true;
     }
@@ -221,26 +219,20 @@ public:
 
     const ComponentMetadata *GetMetadata(const TEString &className) const
     {
-        auto it = m_Components.find(className);
-        if (it != m_Components.end())
-            return &it->second;
-        return nullptr;
+        return m_Components.Find(className);
     }
 
-    const ComponentMetadata *GetMetadata(std::type_index type) const
+    const ComponentMetadata *GetMetadata(size_t typeHashCode) const
     {
-        auto itN = m_TypeToName.find(type);
-        if (itN != m_TypeToName.end())
-            return GetMetadata(itN->second);
+        const TEString *name = m_TypeToName.Find(typeHashCode);
+        if (name)
+            return GetMetadata(*name);
         return nullptr;
     }
 
     const EnumMetadata *GetEnumMetadata(const TEString &name) const
     {
-        auto it = m_Enums.find(name);
-        if (it != m_Enums.end())
-            return &it->second;
-        return nullptr;
+        return m_Enums.Find(name);
     }
 
     TEMap<TEString, ComponentFactory> GetEntries() const
@@ -262,16 +254,16 @@ public:
                 return true;
         }
 
-        m_EntityPresets.push_back({name, category, std::move(factory)});
+        m_EntityPresets.Add({name, category, TEMove(factory)});
 
         // Sort by category then name for clean grouping in the UI
-        std::sort(m_EntityPresets.begin(), m_EntityPresets.end(),
-                  [](const EntityPreset &a, const EntityPreset &b)
-                  {
-                      if (a.Category != b.Category)
-                          return a.Category < b.Category;
-                      return a.Name < b.Name;
-                  });
+        m_EntityPresets.Sort(
+            [](const EntityPreset &a, const EntityPreset &b)
+            {
+                if (a.Category != b.Category)
+                    return a.Category < b.Category;
+                return a.Name < b.Name;
+            });
 
         return true;
     }
@@ -280,16 +272,16 @@ public:
 
     bool MarkInternal(const TEString &className)
     {
-        auto it = m_Components.find(className);
-        if (it != m_Components.end())
-            it->second.IsInternal = true;
+        ComponentMetadata *meta = m_Components.Find(className);
+        if (meta)
+            meta->IsInternal = true;
         return true;
     }
 
 private:
     ComponentRegistry() : m_Components(), m_TypeToName(), m_Enums() {}
     TEMap<TEString, ComponentMetadata> m_Components;
-    TEMap<std::type_index, TEString> m_TypeToName;
+    TEMap<size_t, TEString> m_TypeToName;
     TEMap<TEString, EnumMetadata> m_Enums;
     TEArray<EntityPreset> m_EntityPresets;
 };
@@ -305,7 +297,7 @@ struct TEPresetRegistrar
 {
     TEPresetRegistrar(const char *displayName, const TEString &category, EntityPresetFactory factory)
     {
-        ComponentRegistry::Get().RegisterEntityPreset(displayName, category, std::move(factory));
+        ComponentRegistry::Get().RegisterEntityPreset(displayName, category, TEMove(factory));
     }
 };
 

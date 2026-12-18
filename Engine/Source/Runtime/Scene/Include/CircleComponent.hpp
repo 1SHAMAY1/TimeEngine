@@ -55,7 +55,7 @@ public:
         TEVector2 worldPos = {worldModel.m[3][0], worldModel.m[3][1]};
         float scaleX = worldModel.m[0][0], scaleY = worldModel.m[0][1], scaleZ = worldModel.m[0][2];
         float radius = Radius * Sqrt(scaleX * scaleX + scaleY * scaleY + scaleZ * scaleZ);
-        renderer->SubmitCircle(worldPos, radius, BaseColor, material);
+        renderer->DrawCircle(worldPos, radius, BaseColor);
     }
 };
 

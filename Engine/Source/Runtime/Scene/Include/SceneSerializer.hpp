@@ -12,6 +12,9 @@ public:
     bool SerializeToString(TEString &outString);
     bool DeserializeFromString(const TEString &inString);
 
+    static bool SerializeEntityToString(Scene *scene, Entity entity, TEString &outString);
+    static Entity DeserializeEntityFromString(Scene *scene, const TEString &inString, EntityID preferredID = 0);
+
 private:
     TERef<Scene> m_Scene;
 };
