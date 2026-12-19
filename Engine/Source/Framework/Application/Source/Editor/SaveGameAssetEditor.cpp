@@ -127,14 +127,17 @@ void SaveGameAssetEditor::OnDrawVarEdit(EditorTab &tab)
 
     // Quick Slot Test
     TimeGUI::Spacing();
-    float testBtnW = Max(80.0f, (TimeGUI::GetContentRegionAvail().x - 8.0f) * 0.5f);
-    if (EditorUtils::SuccessIconButton("Test Save Slot", "UI/SaveIcon", TEVector2(testBtnW, 24.0f)))
+    float availW = TimeGUI::GetContentRegionAvail().x;
+    bool twoCol = availW >= 210.0f;
+    float testBtnW = twoCol ? Max(80.0f, (availW - 8.0f) * 0.5f) : availW;
+    if (EditorUtils::SuccessIconButton("Save Slot##TestSaveSlot", "UI/SaveIcon", TEVector2(testBtnW, 24.0f)))
     {
         bool ok = SaveGameManager::SaveGameToSlot(saveAsset, saveAsset->SlotName);
         m_StatusMsg = ok ? ("Saved slot '" + saveAsset->SlotName + "'") : "Failed to save slot";
     }
-    TimeGUI::SameLine();
-    if (EditorUtils::PrimaryIconButton("Test Load Slot", "UI/ImportIcon", TEVector2(testBtnW, 24.0f)))
+    if (twoCol)
+        TimeGUI::SameLine();
+    if (EditorUtils::PrimaryIconButton("Load Slot##TestLoadSlot", "UI/ImportIcon", TEVector2(testBtnW, 24.0f)))
     {
         auto loaded = SaveGameManager::LoadGameFromSlot(saveAsset->SlotName);
         if (loaded)
