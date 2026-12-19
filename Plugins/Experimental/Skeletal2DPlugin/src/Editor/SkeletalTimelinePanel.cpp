@@ -472,7 +472,7 @@ void SkeletalAssetEditor::DrawEditor(EditorTab &tab)
     // Advance playback smoothly
     if (m_IsPlaying && m_ActiveAsset)
     {
-        m_Evaluator.Update(TimeGUI::GetIO().DeltaTime);
+        m_Evaluator.Update(TimeGUI::GetIO().DeltaTime, TEMatrix4(1.0f));
         if (TrackEntry *track = m_Evaluator.GetTrack(0))
             m_CurrentTime = track->TrackTime;
     }
