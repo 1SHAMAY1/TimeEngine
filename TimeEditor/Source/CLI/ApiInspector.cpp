@@ -1,4 +1,5 @@
 #include "ApiInspector.hpp"
+#include "AssetManager.hpp"
 #include "Utils/TEFileSystem.hpp"
 
 TEString ApiInspector::EscapeJson(const TEString &input)
@@ -90,11 +91,32 @@ TEArray<ApiEntry> ApiInspector::CollectTScriptApis()
     return apis;
 }
 
+TEArray<ApiEntry> ApiInspector::CollectAssetApis()
+{
+    TEArray<ApiEntry> apis;
+    const auto &registered = AssetManager::GetRegisteredAssetTypes();
+    for (auto it = registered.begin(); it != registered.end(); ++it)
+    {
+        ApiEntry e;
+        e.Scope = "asset";
+        e.Category = "extension";
+        e.Name = it->second.Extension;
+        e.Signature = "Type: " + it->second.TypeName;
+        e.SourcePath = it->second.IconPath;
+        apis.push_back(e);
+    }
+    return apis;
+}
+
 TEArray<ApiEntry> ApiInspector::CollectCppApis(const TEString &engineRoot)
 {
     TEArray<ApiEntry> apis;
-    TEString engineSrc = engineRoot.empty() ? "Engine/Source" : (engineRoot / "Engine/Source");
-    if (!TEFileSystem::Exists(engineSrc))
+    TEString engineSrc;
+    if (!engineRoot.empty() && TEFileSystem::Exists(engineRoot / "Engine/Source"))
+        engineSrc = engineRoot / "Engine/Source";
+    else if (TEFileSystem::Exists("Engine/Source"))
+        engineSrc = "Engine/Source";
+    else
         return apis;
 
     TEArray<TEString> files = TEFileSystem::GetFiles(engineSrc, "", true);
@@ -159,6 +181,13 @@ TEArray<ApiEntry> ApiInspector::Query(const ApiQueryOptions &options, const TESt
         TEArray<ApiEntry> ts = CollectTScriptApis();
         for (size_t i = 0; i < ts.size(); ++i)
             combined.push_back(ts[i]);
+    }
+
+    if (scopeLower == "all" || scopeLower == "asset" || scopeLower == "assets")
+    {
+        TEArray<ApiEntry> assets = CollectAssetApis();
+        for (size_t i = 0; i < assets.size(); ++i)
+            combined.push_back(assets[i]);
     }
 
     if (scopeLower == "all" || scopeLower == "cpp")

@@ -24,6 +24,7 @@ class ApiInspector
 {
 public:
     static TEArray<ApiEntry> CollectTScriptApis();
+    static TEArray<ApiEntry> CollectAssetApis();
     static TEArray<ApiEntry> CollectCppApis(const TEString &engineRoot);
     static TEArray<ApiEntry> Query(const ApiQueryOptions &options, const TEString &engineRoot);
 
