@@ -58,6 +58,159 @@ void TilemapComponent::RemoveLayer(size_t layerIndex)
     }
 }
 
+void TilemapComponent::ClearLayers()
+{
+    m_Layers.Clear();
+    m_CollidersDirty = true;
+}
+
+void TilemapComponent::SerializeLayersToLines(TEArray<TEString> &outLines) const
+{
+    constexpr size_t kTilesPerLine = 32;
+
+    for (size_t layerIdx = 0; layerIdx < m_Layers.Num(); ++layerIdx)
+    {
+        const TilemapLayer &layer = m_Layers[layerIdx];
+
+        TEString safeName;
+        for (size_t i = 0; i < layer.Name.Length(); ++i)
+        {
+            char c = layer.Name[i];
+            if (c == '|' || c == '\n' || c == '\r')
+                safeName += '_';
+            else
+                safeName += c;
+        }
+        if (safeName.IsEmpty())
+            safeName = "Layer";
+
+        TEString header = "Layer: ";
+        header += safeName;
+        header += "|";
+        header += TEString::FromInt(layer.ZIndex);
+        header += "|";
+        header += TEString::FromFloat(layer.Opacity);
+        header += "|";
+        header += (layer.bIsVisible ? "1" : "0");
+        header += "|";
+        header += (layer.bIsCollidable ? "1" : "0");
+        outLines.Add(header);
+
+        TEString chunk;
+        size_t chunkCount = 0;
+
+        for (int y = 0; y < GridHeight; ++y)
+        {
+            for (int x = 0; x < GridWidth; ++x)
+            {
+                size_t idx = static_cast<size_t>(y * GridWidth + x);
+                if (idx >= layer.Tiles.Num())
+                    continue;
+
+                const TileData &tile = layer.Tiles[idx];
+                if (tile.TileID < 0)
+                    continue;
+
+                if (chunkCount > 0)
+                    chunk += "|";
+
+                chunk += TEString::FromInt(x);
+                chunk += ",";
+                chunk += TEString::FromInt(y);
+                chunk += ",";
+                chunk += TEString::FromInt(tile.TileID);
+
+                int rot = tile.RotationSteps & 3;
+                if (tile.FlipH || tile.FlipV || rot != 0)
+                {
+                    chunk += ",";
+                    chunk += (tile.FlipH ? "1" : "0");
+                    chunk += ",";
+                    chunk += (tile.FlipV ? "1" : "0");
+                    chunk += ",";
+                    chunk += TEString::FromInt(rot);
+                }
+
+                chunkCount++;
+                if (chunkCount >= kTilesPerLine)
+                {
+                    outLines.Add(TEString("Tiles: ") + chunk);
+                    chunk = "";
+                    chunkCount = 0;
+                }
+            }
+        }
+
+        if (chunkCount > 0)
+        {
+            outLines.Add(TEString("Tiles: ") + chunk);
+        }
+    }
+}
+
+bool TilemapComponent::DeserializeLayerLine(const TEString &line)
+{
+    TEString trimmed = line.Trim();
+    if (trimmed.StartsWith("Layer:"))
+    {
+        TEString payload = trimmed.Mid(6).Trim();
+        TEArray<TEString> parts = payload.Split("|");
+        if (parts.IsEmpty())
+            return false;
+
+        TEString name = parts[0].Trim();
+        if (name.IsEmpty())
+            name = "Layer";
+        int zIndex = (parts.Num() > 1) ? parts[1].Trim().ToInt() : 0;
+        float opacity = (parts.Num() > 2) ? parts[2].Trim().ToFloat() : 1.0f;
+        bool visible = (parts.Num() > 3) ? (parts[3].Trim().ToInt() != 0) : true;
+        bool collidable = (parts.Num() > 4) ? (parts[4].Trim().ToInt() != 0) : true;
+
+        int layerIdx = AddLayer(name, zIndex, collidable);
+        if (layerIdx >= 0 && static_cast<size_t>(layerIdx) < m_Layers.Num())
+        {
+            m_Layers[static_cast<size_t>(layerIdx)].Opacity = opacity;
+            m_Layers[static_cast<size_t>(layerIdx)].bIsVisible = visible;
+            return true;
+        }
+        return false;
+    }
+
+    if (trimmed.StartsWith("Tiles:"))
+    {
+        if (m_Layers.IsEmpty())
+            return false;
+
+        size_t layerIdx = m_Layers.Num() - 1;
+        TEString payload = trimmed.Mid(6).Trim();
+        if (payload.IsEmpty())
+            return true;
+
+        TEArray<TEString> entries = payload.Split("|");
+        for (size_t i = 0; i < entries.Num(); ++i)
+        {
+            TEString entry = entries[i].Trim();
+            if (entry.IsEmpty())
+                continue;
+
+            TEArray<TEString> fields = entry.Split(",");
+            if (fields.Num() >= 3)
+            {
+                int x = fields[0].Trim().ToInt();
+                int y = fields[1].Trim().ToInt();
+                int tileID = fields[2].Trim().ToInt();
+                bool flipH = (fields.Num() > 3) ? (fields[3].Trim().ToInt() != 0) : false;
+                bool flipV = (fields.Num() > 4) ? (fields[4].Trim().ToInt() != 0) : false;
+                int rot = (fields.Num() > 5) ? (fields[5].Trim().ToInt() & 3) : 0;
+                SetTileOnLayer(layerIdx, x, y, tileID, flipH, flipV, rot);
+            }
+        }
+        return true;
+    }
+
+    return false;
+}
+
 void TilemapComponent::MoveLayer(size_t fromIndex, size_t toIndex)
 {
     if (fromIndex >= m_Layers.Num() || toIndex >= m_Layers.Num() || fromIndex == toIndex)

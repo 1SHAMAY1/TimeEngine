@@ -3,6 +3,7 @@
 #include "Log.h"
 #include "ComponentRegistry.hpp"
 #include "TagComponent.hpp"
+#include "TilemapComponent.hpp"
 #include "TransformComponent.hpp"
 #include "Utils/TEFileSystem.hpp"
 
@@ -98,6 +99,23 @@ bool SceneSerializer::SerializeToString(TEString &outString)
                         out += "\n";
                     }
                 }
+
+                if (compName == "TilemapComponent")
+                {
+                    auto *tilemap = static_cast<TilemapComponent *>(comp);
+                    TEArray<TEString> layerLines;
+                    tilemap->SerializeLayersToLines(layerLines);
+                    if (!layerLines.IsEmpty())
+                    {
+                        out += "      TileLayers:\n";
+                        for (const auto &layerLine : layerLines)
+                        {
+                            out += "        - ";
+                            out += layerLine;
+                            out += "\n";
+                        }
+                    }
+                }
             }
         }
     }
@@ -135,6 +153,7 @@ bool SceneSerializer::DeserializeFromString(const TEString &inString)
     TComponent *currentComponent = nullptr;
     TEString currentComponentName = "";
     bool readingScripts = false;
+    bool readingTileLayers = false;
 
     // Extract embedded SceneScript section if present
     int scriptStart = inString.Find("---BeginSceneScript---");
@@ -181,6 +200,7 @@ bool SceneSerializer::DeserializeFromString(const TEString &inString)
         if (line.StartsWith("- Entity:"))
         {
             readingScripts = false;
+            readingTileLayers = false;
             TEString idStr = line.Mid(9).Trim();
 
             EntityID oldID = 0;
@@ -216,6 +236,7 @@ bool SceneSerializer::DeserializeFromString(const TEString &inString)
         if (indent == 4 && line.EndsWith(":"))
         {
             readingScripts = false;
+            readingTileLayers = false;
             TEString compName = line.Left(line.Length() - 1).Trim();
             currentComponentName = compName;
 
@@ -238,6 +259,27 @@ bool SceneSerializer::DeserializeFromString(const TEString &inString)
         if (indent == 6 && line == "Scripts:")
         {
             readingScripts = true;
+            readingTileLayers = false;
+            continue;
+        }
+
+        if (indent == 6 && line == "TileLayers:")
+        {
+            readingTileLayers = true;
+            readingScripts = false;
+            if (currentComponent && currentComponentName == "TilemapComponent")
+            {
+                static_cast<TilemapComponent *>(currentComponent)->ClearLayers();
+            }
+            continue;
+        }
+
+        if (indent == 8 && readingTileLayers && line.StartsWith("- "))
+        {
+            if (currentComponent && currentComponentName == "TilemapComponent")
+            {
+                static_cast<TilemapComponent *>(currentComponent)->DeserializeLayerLine(line.Mid(2));
+            }
             continue;
         }
 
@@ -398,6 +440,23 @@ bool SceneSerializer::SerializeEntityToString(Scene *scene, Entity entity, TEStr
                     out += "\n";
                 }
             }
+
+            if (compName == "TilemapComponent")
+            {
+                auto *tilemap = static_cast<TilemapComponent *>(comp);
+                TEArray<TEString> layerLines;
+                tilemap->SerializeLayersToLines(layerLines);
+                if (!layerLines.IsEmpty())
+                {
+                    out += "    TileLayers:\n";
+                    for (const auto &layerLine : layerLines)
+                    {
+                        out += "      - ";
+                        out += layerLine;
+                        out += "\n";
+                    }
+                }
+            }
         }
     }
 
@@ -417,6 +476,7 @@ Entity SceneSerializer::DeserializeEntityFromString(Scene *scene, const TEString
     TComponent *currentComponent = nullptr;
     TEString currentComponentName = "";
     bool readingScripts = false;
+    bool readingTileLayers = false;
 
     for (const auto &rawLine : lines)
     {
@@ -454,6 +514,7 @@ Entity SceneSerializer::DeserializeEntityFromString(Scene *scene, const TEString
             currentComponent = nullptr;
             currentComponentName = "";
             readingScripts = false;
+            readingTileLayers = false;
             continue;
         }
 
@@ -471,9 +532,10 @@ Entity SceneSerializer::DeserializeEntityFromString(Scene *scene, const TEString
             continue;
         }
 
-        if ((indent == 2 || indent == 4) && line.EndsWith(":"))
+        if ((indent == 2 || indent == 4) && line.EndsWith(":") && line != "Scripts:" && line != "TileLayers:")
         {
             readingScripts = false;
+            readingTileLayers = false;
             TEString compName = line.Left(line.Length() - 1).Trim();
             currentComponentName = compName;
 
@@ -500,6 +562,27 @@ Entity SceneSerializer::DeserializeEntityFromString(Scene *scene, const TEString
         if ((indent == 4 || indent == 6) && line == "Scripts:")
         {
             readingScripts = true;
+            readingTileLayers = false;
+            continue;
+        }
+
+        if ((indent == 4 || indent == 6) && line == "TileLayers:")
+        {
+            readingTileLayers = true;
+            readingScripts = false;
+            if (currentComponent && currentComponentName == "TilemapComponent")
+            {
+                static_cast<TilemapComponent *>(currentComponent)->ClearLayers();
+            }
+            continue;
+        }
+
+        if ((indent == 6 || indent == 8) && readingTileLayers && line.StartsWith("- "))
+        {
+            if (currentComponent && currentComponentName == "TilemapComponent")
+            {
+                static_cast<TilemapComponent *>(currentComponent)->DeserializeLayerLine(line.Mid(2));
+            }
             continue;
         }
 

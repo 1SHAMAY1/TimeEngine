@@ -46,7 +46,12 @@ public:
     size_t GetLayerCount() const { return m_Layers.Num(); }
     int AddLayer(const TEString &name, int zIndex = 0, bool collidable = true);
     void RemoveLayer(size_t layerIndex);
+    void ClearLayers();
     void MoveLayer(size_t fromIndex, size_t toIndex);
+
+    // Native Pipe-Separated ('|') Serialization
+    void SerializeLayersToLines(TEArray<TEString> &outLines) const;
+    bool DeserializeLayerLine(const TEString &line);
     void SetLayerVisibility(size_t layerIndex, bool visible);
     void SetLayerCollidable(size_t layerIndex, bool collidable);
     TilemapLayer *GetLayer(size_t layerIndex);
