@@ -1351,6 +1351,17 @@ bool EditorUtils::DrawTextureAssetPicker(const TEString &label, AssetHandle &han
             changed = true;
         }
 
+        // Auto-discover & register any .tetexture files under the active project's Assets directory
+        TEString assetDir = Project::GetAssetDirectory();
+        if (!assetDir.empty() && TEFileSystem::IsDirectory(assetDir))
+        {
+            TEArray<TEString> diskTextures = TEFileSystem::GetFiles(assetDir, ".tetexture", true);
+            for (const auto &texPath : diskTextures)
+            {
+                AssetRegistry::RegisterPath(texPath);
+            }
+        }
+
         // Strictly query .tetexture engine assets only
         auto textureAssets = AssetRegistry::GetAssetsByExtensions({".tetexture"});
         for (const auto &pair : textureAssets)
