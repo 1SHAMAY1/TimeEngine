@@ -101,7 +101,7 @@ TEArray<ApiEntry> ApiInspector::CollectAssetApis()
         e.Scope = "asset";
         e.Category = "extension";
         e.Name = it->second.Extension;
-        e.Signature = "Type: " + it->second.TypeName;
+        e.Signature = "Type: " + it->second.Type;
         e.SourcePath = it->second.IconPath;
         apis.push_back(e);
     }
