@@ -532,12 +532,12 @@ bool ImGuiUIAPI::InputText(const TEString &label, TEString &value, int flags)
 {
     TEFixedArray<char, 1024> buf{};
     strncpy_s(buf.Data(), buf.Num(), value.c_str(), _TRUNCATE);
-    if (ImGui::InputText(label.c_str(), buf.Data(), buf.Num(), ConvertInputTextFlags(flags)))
+    bool result = ImGui::InputText(label.c_str(), buf.Data(), buf.Num(), ConvertInputTextFlags(flags));
+    if (result || value != buf.Data())
     {
         value = buf.Data();
-        return true;
     }
-    return false;
+    return result;
 }
 
 bool ImGuiUIAPI::InputText(const TEString &label, char *buf, size_t bufSize, int flags)
@@ -551,7 +551,7 @@ bool ImGuiUIAPI::InputTextWithHint(const TEString &label, const TEString &hint, 
     strncpy_s(buf.Data(), buf.Num(), value.c_str(), _TRUNCATE);
     bool result = ImGui::InputTextWithHint(label.c_str(), hint.c_str(), buf.Data(), buf.Num(),
                                            ConvertInputTextFlags(flags));
-    if (result)
+    if (result || value != buf.Data())
     {
         value = buf.Data();
     }
@@ -569,13 +569,14 @@ bool ImGuiUIAPI::InputTextMultiline(const TEString &label, TEString &value, cons
     size_t needed = (std::max)(value.Length() + 1024, static_cast<size_t>(4096));
     buf.Resize(needed, 0);
     strncpy_s(reinterpret_cast<char *>(buf.Data()), buf.Num(), value.c_str(), _TRUNCATE);
-    if (ImGui::InputTextMultiline(label.c_str(), reinterpret_cast<char *>(buf.Data()), buf.Num(), ToImVec2(size),
-                                  ConvertInputTextFlags(flags)))
+    bool result = ImGui::InputTextMultiline(label.c_str(), reinterpret_cast<char *>(buf.Data()), buf.Num(),
+                                            ToImVec2(size), ConvertInputTextFlags(flags));
+    const char *newText = reinterpret_cast<const char *>(buf.Data());
+    if (result || value != newText)
     {
-        value = reinterpret_cast<char *>(buf.Data());
-        return true;
+        value = newText;
     }
-    return false;
+    return result;
 }
 
 bool ImGuiUIAPI::InputTextMultiline(const TEString &label, char *buf, size_t bufSize, const TEVector2 &size, int flags)

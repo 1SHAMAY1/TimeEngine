@@ -158,8 +158,6 @@ UISearchBar::UISearchBar(const TEString &placeholder, const TEString &id)
 void UISearchBar::SetQuery(const TEString &query)
 {
     m_TextBox.SetText(query);
-    if (OnQueryChanged)
-        OnQueryChanged(query);
 }
 
 void UISearchBar::Clear()
@@ -173,24 +171,26 @@ void UISearchBar::Focus() { m_TextBox.Focus(); }
 
 bool UISearchBar::Matches(const TEString &text) const { return FuzzyMatch(m_TextBox.GetText(), text); }
 
-void UISearchBar::DrawAutocompletePopup()
+void UISearchBar::DrawAutocompletePopup(const TEVector2 &anchorPos, const TEVector2 &anchorSize)
 {
     if (m_ActivePredictions.IsEmpty())
         return;
 
-    TEVector2 pos = TimeGUI::GetItemRectMin();
-    TEVector2 size = TimeGUI::GetItemRectSize();
-    pos.y += size.y + 2.0f;
+    TEVector2 pos = anchorPos;
+    pos.y += anchorSize.y + 2.0f;
 
     TimeGUI::SetNextWindowPos(pos);
-    TimeGUI::SetNextWindowSize(TEVector2(size.x, 0.0f));
+    TimeGUI::SetNextWindowSize(TEVector2(anchorSize.x, 0.0f));
 
     TimeGUIWindowFlags popupFlags = TimeGUIWindowFlags_NoTitleBar | TimeGUIWindowFlags_NoResize |
                                     TimeGUIWindowFlags_NoMove | TimeGUIWindowFlags_NoSavedSettings |
-                                    TimeGUIWindowFlags_AlwaysAutoResize;
+                                    TimeGUIWindowFlags_AlwaysAutoResize | TimeGUIWindowFlags_NoFocusOnAppearing;
 
-    if (TimeGUI::Begin("##SearchPredictionsPopup", nullptr, popupFlags))
+    TEString popupId = "##SearchPredictionsPopup_" + m_ID;
+    bool popupHovered = false;
+    if (TimeGUI::Begin(popupId, nullptr, popupFlags))
     {
+        popupHovered = TimeGUI::IsWindowHovered(TimeGUIHoveredFlags_RootAndChildWindows);
         for (int i = 0; i < (int)m_ActivePredictions.Num(); ++i)
         {
             bool isSelected = (i == m_SelectedPredictionIndex);
@@ -209,6 +209,11 @@ void UISearchBar::DrawAutocompletePopup()
         }
         TimeGUI::End();
     }
+
+    if (!m_TextBox.IsFocused() && !popupHovered)
+    {
+        m_ShowPopup = false;
+    }
 }
 
 void UISearchBar::DrawSelf()
@@ -216,11 +221,15 @@ void UISearchBar::DrawSelf()
     m_TextBox.SetSize(m_Size);
     m_TextBox.Draw();
 
+    TEVector2 textBoxPos = TimeGUI::GetItemRectMin();
+    TEVector2 textBoxSize = TimeGUI::GetItemRectSize();
+
     // Clear Button (X)
     if (!GetQuery().IsEmpty())
     {
         TimeGUI::SameLine(0, 4.0f);
-        if (TimeGUI::SmallButton("X"))
+        TEString clearBtnId = "X##Clear_" + m_ID;
+        if (TimeGUI::SmallButton(clearBtnId))
         {
             Clear();
         }
@@ -228,35 +237,50 @@ void UISearchBar::DrawSelf()
 
     // Predictive Autocomplete Processing
     TEString query = GetQuery();
-    if (!query.IsEmpty() && !m_Candidates.IsEmpty() && m_TextBox.IsFocused())
+    if (!query.IsEmpty() && !m_Candidates.IsEmpty())
     {
-        m_ActivePredictions.Clear();
-        for (const auto &cand : m_Candidates)
+        if (m_TextBox.IsFocused())
+            m_ShowPopup = true;
+
+        if (m_ShowPopup)
         {
-            float score = 0.0f;
-            if (FuzzyMatch(query, cand, &score))
+            m_ActivePredictions.Clear();
+            for (const auto &cand : m_Candidates)
             {
-                PredictiveMatchResult res;
-                res.Candidate = cand;
-                res.Score = score;
-                res.IsDirectMatch = (cand.ToLower().Find(query.ToLower()) != -1);
-                m_ActivePredictions.Add(res);
+                float score = 0.0f;
+                if (FuzzyMatch(query, cand, &score))
+                {
+                    PredictiveMatchResult res;
+                    res.Candidate = cand;
+                    res.Score = score;
+                    res.IsDirectMatch = (cand.ToLower().Find(query.ToLower()) != -1);
+                    m_ActivePredictions.Add(res);
+                }
+            }
+
+            // Sort predictions by relevance score descending
+            m_ActivePredictions.SortBy([](const PredictiveMatchResult &a, const PredictiveMatchResult &b)
+                                       { return a.Score > b.Score; });
+
+            // Limit to top 6 predictions
+            if (m_ActivePredictions.Num() > 6)
+            {
+                m_ActivePredictions.Resize(6);
+            }
+
+            if (!m_ActivePredictions.IsEmpty())
+            {
+                DrawAutocompletePopup(textBoxPos, textBoxSize);
+            }
+            else if (!m_TextBox.IsFocused())
+            {
+                m_ShowPopup = false;
             }
         }
-
-        // Sort predictions by relevance score descending
-        m_ActivePredictions.SortBy([](const PredictiveMatchResult &a, const PredictiveMatchResult &b)
-                                   { return a.Score > b.Score; });
-
-        // Limit to top 6 predictions
-        if (m_ActivePredictions.Num() > 6)
-        {
-            m_ActivePredictions.Resize(6);
-        }
-
-        if (!m_ActivePredictions.IsEmpty())
-        {
-            DrawAutocompletePopup();
-        }
+    }
+    else
+    {
+        m_ActivePredictions.Clear();
+        m_ShowPopup = false;
     }
 }

@@ -57,7 +57,7 @@ public:
     TEFunction<void(const TEString &)> OnSearchSubmitted;
 
 private:
-    void DrawAutocompletePopup();
+    void DrawAutocompletePopup(const TEVector2 &anchorPos, const TEVector2 &anchorSize);
 
     UITextBox m_TextBox;
     TEArray<TEString> m_Candidates;
