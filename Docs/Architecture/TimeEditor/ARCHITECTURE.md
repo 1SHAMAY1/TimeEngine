@@ -9,10 +9,11 @@ The `TimeEditor` directory contains the Integrated Game Development Environment 
 
 ## 📂 Subsystem Breakdown & Architecture Links
 
-* 🚀 **[Editor Application Entry & Lifecycle](src/ARCHITECTURE.md)** (`TimeEditor/src/`) — Client entry point (`TimeEditorApplication.cpp`), high-performance discrete GPU exports, `.teproj` Win32 file extension registration, and `LogoLayer` $\rightarrow$ `ProjectHubLayer` $\rightarrow$ `EditorLayer` startup sequence.
-* 🛠️ **[Engine Editor Subsystem](../Engine/src/Editor/ARCHITECTURE.md)** — Workspace modes (`EditorModeRegistry`), modular UI widgets (`UIWidget`), universal save system (`EditorSaveManager`), layout manager (`EditorLayoutManager`), and toolbar controls (`EditorToolbar`).
-* 🥞 **[Layers Architecture](../Engine/src/Core/Layers/ARCHITECTURE.md)** — `ProjectHubLayer` launcher, `EditorLayer` workspace, `ProfilingLayer`, `EngineSettingsLayer`, and `TimeGUILayer`.
-* 🏠 **[Root Architecture Index](../Docs/ARCHITECTURE.md)** — Master TimeEngine architecture index.
+* 🚀 **[Editor Application Entry & Lifecycle](Source/ARCHITECTURE.md)** (`TimeEditor/Source/`) — Client entry point (`TimeEditorApplication.cpp`), CLI/IPC/Crash modules, and `AssetEditorHost`.
+* 🛠️ **[Engine Editor Subsystem](../Engine/Source/Framework/Application/Source/Editor/ARCHITECTURE.md)** — Workspace modes (`EditorModeRegistry`), asset editors (`AssetEditorRegistry`), universal save system (`EditorSaveManager`), layout manager (`EditorLayoutManager`), and toolbar controls (`EditorToolbar`).
+* 🥞 **[Layers Architecture](../Engine/Source/Framework/Application/Source/Layers/ARCHITECTURE.md)** — `ProjectHubLayer` launcher, `EditorLayer` workspace, `ProfilingLayer`, `EngineSettingsLayer`, and `TimeGUILayer`.
+* 🏠 **[Root Architecture Index](../../ARCHITECTURE.md)** — Master TimeEngine architecture index.
+* 📖 **[User Guide](../../UserGuide.md)** — Designer & Programmer guides for all Asset Editors and Plugins.
 
 
 ---

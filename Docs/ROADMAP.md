@@ -51,17 +51,18 @@ This document outlines the current state and planned features of TimeEngine, str
   - [/] Subissue: Integrate `ParallaxComponent` into `Renderer2D` rendering pass
   - [ ] Subissue: Expose depth speed inspectors inside `TEPropertyDrawer`
 
-#### [Issue: "Animated Sprite Flipbook Renderer" | Tags: ECS, Renderer, 2D | Status: todo]
-- **Description**: Implement full flipbook render loop integration into the batched renderer.
+#### [Issue: "Animated Sprite Flipbook Renderer" | Tags: ECS, Renderer, 2D | Status: in-progress]
+- **Description**: Implement full flipbook render loop integration into the batched renderer (`FlipBookAssetEditor` / `.teflipbook` and `AnimationStateMachineAssetEditor` / `.teanimstate` are implemented).
 - **Sub-tasks**:
-  - [ ] Subissue: Integrate flipbook animation player with clip maps and sequence tags into `Renderer2D`
+  - [x] Subissue: FlipBook & AnimationStateMachine asset editors (`.teflipbook`, `.teanimstate`)
+  - [/] Subissue: Integrate flipbook animation player with clip maps and sequence tags into `Renderer2D`
   - [ ] Subissue: Texture atlas dynamic UV coordinate calculations
 
-#### [Issue: "2D Gameplay Controller & Logic Framework" | Tags: ECS, GameFrameWork | Status: todo]
-- **Description**: Complete the player base controller stubs and implement level trigger volumes and game loop state bindings.
+#### [Issue: "2D Gameplay Controller & Logic Framework" | Tags: ECS, GameFrameWork | Status: in-progress]
+- **Description**: Asset editors (`PlayerAssetEditor`, `MovementModeAssetEditor`, `PlayerControllerAssetEditor`, `GameManagerAssetEditor`, `SaveGameAssetEditor`) are implemented; expand runtime gameplay loop systems and trigger volumes.
 - **Sub-tasks**:
-  - [ ] Subissue: Complete `PlayerControllerBase.hpp` and `2DPlayerController.hpp`
-  - [ ] Subissue: Implement gameplay logic systems, trigger volumes, and game loop managers
+  - [x] Subissue: Core gameplay asset editors (`.teplayer`, `.temovemode`, `.tecontroller`, `.tegamemanager`, `.tesave`)
+  - [/] Subissue: Implement gameplay logic systems, trigger volumes, and game loop managers
 
 #### [Issue: "Tilemap & Level Design Core System" | Tags: Editor, 2D, Physics | Status: todo]
 - **Description**: Tilemap painting system with custom brushes and compound static collider compilation.
@@ -75,18 +76,18 @@ This document outlines the current state and planned features of TimeEngine, str
   - [ ] Subissue: Fast scripting language integration with state-safe variable sandboxes
   - [ ] Subissue: Instant state serialize/deserialize routines for frame rollbacks
 
-#### [Issue: "Visual Behavior Tree & AI Node Graph" | Tags: AI Agents, Editor, ECS | Status: todo]
-- **Description**: Visual node graph for Selector, Sequence, Decorator, and Action nodes with real-time execution debugger.
+#### [Issue: "Visual Behavior Tree & AI Node Graph" | Tags: AI Agents, Editor, ECS | Status: in-progress]
+- **Description**: Hierarchical AI decision tree (`StateTreeAssetEditor`, `.testatetree`) is implemented; add real-time execution debugger and automatic gameplay task scanning.
 - **Sub-tasks**:
-  - [ ] Subissue: Interactive node graph linking selectors, sequences, decorators, and actions
+  - [x] Subissue: Interactive hierarchical state tree editor (`StateTreeAssetEditor`, `StateTreeGraph`, `StateTreeTasks`, `StateTreeConditions`)
   - [ ] Subissue: Real-time simulation debugger with active execution path highlighting
   - [ ] Subissue: Automatic task registrator scanning gameplay code
 
-#### [Issue: "VFX & Particle Designer Studio" | Tags: Renderer, Editor, 2D | Status: todo]
-- **Description**: Particle emitter node graph with visual curves for lifetimes, velocity, color gradients, and real-time playback preview.
+#### [Issue: "VFX & Particle Designer Studio" | Tags: Renderer, Editor, 2D | Status: in-progress]
+- **Description**: `ParticleFXPlugin` (`Plugins/Experimental/ParticleFXPlugin/`) provides `ParticleAssetEditor` (`.teparticle`), `ParticleStackEditorPanel`, spawn/update modules, and `ParticleEmitterComponent`.
 - **Sub-tasks**:
-  - [ ] Subissue: Emitter node graph for particle lifetimes, velocity curves, and gravity modifiers
-  - [ ] Subissue: Viewport VFX playback panel for real-time previewing without starting game loop
+  - [x] Subissue: Emitter node graph & stack module editor (`ParticleAssetEditor`, `ParticleStackEditorPanel`)
+  - [/] Subissue: Viewport VFX playback polish and production promotion to `Shipping/`
 
 ---
 

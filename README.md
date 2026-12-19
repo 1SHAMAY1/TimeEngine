@@ -194,6 +194,7 @@ TimeEngine is architected for zero unnecessary allocations, high data locality, 
 
 ## 📚 Documentation & Developer Guides
 
+* 📖 **[Docs/UserGuide.md](Docs/UserGuide.md)** — Designer & Programmer User Guides for all 22 core Asset Editors, 23 Plugins (`Shipping/` & `Experimental/`), and TimeEditor workflows.
 * 🏛️ **[Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md)** — Core subsystems, ECS components, rendering backends, vendor wrappers, and MCP automation specs.
 * 📄 **[Docs/ROADMAP.md](Docs/ROADMAP.md)** — Feature milestones and time-manipulation architecture plans.
 * 🤖 **[llms.txt](llms.txt)** / **[llms.md](llms.md)** — LLM architecture summary, coding rules, vendor wrapping guidelines, and MCP server tools.
