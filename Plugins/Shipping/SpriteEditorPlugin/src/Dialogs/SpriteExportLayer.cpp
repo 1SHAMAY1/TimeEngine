@@ -801,6 +801,14 @@ void SpriteExportLayer::DrawSpritesheetPipeline()
         if (m_SpriteMode && m_SpriteMode->m_ActiveSubmodeIndex == 1)
         {
             TimeGUI::Checkbox("Export Selected Group Only", &m_ExportSelectedGroupOnly);
+            TimeGUI::Checkbox("Cull / Trim Empty Borders", &m_TrimTransparent);
+            if (TimeGUI::IsItemHovered())
+                TimeGUI::SetTooltip("Trim fully transparent outer pixels to shrink PNG/spritesheet size.");
+            if (m_TrimTransparent)
+            {
+                TimeGUI::SetNextItemWidth(120.0f);
+                TimeGUI::SliderInt("Trim Padding", &m_TrimPadding, 0, 4, "%d px");
+            }
         }
 
         TimeGUI::Spacing();
@@ -1293,6 +1301,38 @@ void SpriteExportLayer::ExecuteSingleFrameExport()
         cropH = Clamp(m_CropH, 1, origH - cropY);
     }
 
+    if (m_TrimTransparent)
+    {
+        int minX = cropX + cropW, minY = cropY + cropH, maxX = -1, maxY = -1;
+        for (int y = cropY; y < cropY + cropH; ++y)
+        {
+            for (int x = cropX; x < cropX + cropW; ++x)
+            {
+                if (fullFramePixels[(y * origW + x) * 4 + 3] > 0)
+                {
+                    if (x < minX)
+                        minX = x;
+                    if (y < minY)
+                        minY = y;
+                    if (x > maxX)
+                        maxX = x;
+                    if (y > maxY)
+                        maxY = y;
+                }
+            }
+        }
+        if (maxX >= minX && maxY >= minY)
+        {
+            int pad = Clamp(m_TrimPadding, 0, 4);
+            cropX = Max(0, minX - pad);
+            cropY = Max(0, minY - pad);
+            int endX = Min(origW - 1, maxX + pad);
+            int endY = Min(origH - 1, maxY + pad);
+            cropW = Max(1, endX - cropX + 1);
+            cropH = Max(1, endY - cropY + 1);
+        }
+    }
+
     int scale = Max(1, m_ScaleMultiplier);
     int finalW = cropW * scale;
     int finalH = cropH * scale;
@@ -1355,8 +1395,71 @@ void SpriteExportLayer::ExecuteSpritesheetExport()
     GetEffectiveGridDimensions(gridW, gridH);
     int scale = Max(1, m_ScaleMultiplier);
 
-    int cellW = gridW * scale;
-    int cellH = gridH * scale;
+    TEArray<TEArray<unsigned char>> allFrames;
+    allFrames.Resize(frameCount);
+    TEArray<int> trimX, trimY, trimW, trimH;
+    trimX.Resize(frameCount, 0);
+    trimY.Resize(frameCount, 0);
+    trimW.Resize(frameCount, gridW);
+    trimH.Resize(frameCount, gridH);
+
+    int maxCellSrcW = gridW;
+    int maxCellSrcH = gridH;
+    if (m_TrimTransparent)
+    {
+        maxCellSrcW = 1;
+        maxCellSrcH = 1;
+    }
+
+    for (int f = 0; f < frameCount; ++f)
+    {
+        CompositeFramePixels(f, gridW, gridH, allFrames[f]);
+        if (m_TrimTransparent)
+        {
+            int minX = gridW, minY = gridH, maxX = -1, maxY = -1;
+            for (int y = 0; y < gridH; ++y)
+            {
+                for (int x = 0; x < gridW; ++x)
+                {
+                    if (allFrames[f][(y * gridW + x) * 4 + 3] > 0)
+                    {
+                        if (x < minX)
+                            minX = x;
+                        if (y < minY)
+                            minY = y;
+                        if (x > maxX)
+                            maxX = x;
+                        if (y > maxY)
+                            maxY = y;
+                    }
+                }
+            }
+            if (maxX >= minX && maxY >= minY)
+            {
+                int pad = Clamp(m_TrimPadding, 0, 4);
+                trimX[f] = Max(0, minX - pad);
+                trimY[f] = Max(0, minY - pad);
+                int endX = Min(gridW - 1, maxX + pad);
+                int endY = Min(gridH - 1, maxY + pad);
+                trimW[f] = Max(1, endX - trimX[f] + 1);
+                trimH[f] = Max(1, endY - trimY[f] + 1);
+            }
+            else
+            {
+                trimX[f] = 0;
+                trimY[f] = 0;
+                trimW[f] = 1;
+                trimH[f] = 1;
+            }
+            if (trimW[f] > maxCellSrcW)
+                maxCellSrcW = trimW[f];
+            if (trimH[f] > maxCellSrcH)
+                maxCellSrcH = trimH[f];
+        }
+    }
+
+    int cellW = maxCellSrcW * scale;
+    int cellH = maxCellSrcH * scale;
     int cols = Max(1, m_SheetCols);
     int rows = Max(1, (frameCount + cols - 1) / cols);
 
@@ -1368,19 +1471,18 @@ void SpriteExportLayer::ExecuteSpritesheetExport()
 
     for (int f = 0; f < frameCount; f++)
     {
-        TEArray<unsigned char> framePixels;
-        CompositeFramePixels(f, gridW, gridH, framePixels);
+        const auto &framePixels = allFrames[f];
 
         int c = f % cols;
         int r = f / cols;
         int cellOriginX = m_SheetPadding + c * (cellW + m_SheetSpacing);
         int cellOriginY = m_SheetPadding + r * (cellH + m_SheetSpacing);
 
-        for (int y = 0; y < gridH; y++)
+        for (int y = 0; y < trimH[f]; y++)
         {
-            for (int x = 0; x < gridW; x++)
+            for (int x = 0; x < trimW[f]; x++)
             {
-                int srcIdx = (y * gridW + x) * 4;
+                int srcIdx = ((trimY[f] + y) * gridW + (trimX[f] + x)) * 4;
                 unsigned char pr = framePixels[srcIdx + 0];
                 unsigned char pg = framePixels[srcIdx + 1];
                 unsigned char pb = framePixels[srcIdx + 2];
@@ -1440,7 +1542,22 @@ void SpriteExportLayer::ExecuteSpritesheetExport()
         if (basePath.EndsWith(".png") || basePath.EndsWith(".PNG"))
             basePath = basePath.Left(basePath.Length() - 4);
 
-        ExportMetadataTESheet(basePath + ".tesheet", finalPath, sheetW, sheetH, cellW, cellH, cols, rows, frameCount);
+        TEString sheetMetaPath = basePath + ".tesheet";
+        ExportMetadataTESheet(sheetMetaPath, finalPath, sheetW, sheetH, cellW, cellH, cols, rows, frameCount);
+        if (m_TrimTransparent)
+        {
+            TEString extra = TEFileSystem::ReadAllText(sheetMetaPath);
+            extra += "Trimmed: 1\n";
+            extra += "OrigCellWidth: " + TEString::FromInt(gridW * scale) + "\n";
+            extra += "OrigCellHeight: " + TEString::FromInt(gridH * scale) + "\n";
+            for (int f = 0; f < frameCount; ++f)
+            {
+                extra += "TrimOffset: Frame_" + TEString::FromInt(f) + "," + TEString::FromInt(trimX[f] * scale) +
+                         "," + TEString::FromInt(trimY[f] * scale) + "," + TEString::FromInt(trimW[f] * scale) + "," +
+                         TEString::FromInt(trimH[f] * scale) + "\n";
+            }
+            TEFileSystem::WriteAllText(sheetMetaPath, extra);
+        }
     }
 }
 

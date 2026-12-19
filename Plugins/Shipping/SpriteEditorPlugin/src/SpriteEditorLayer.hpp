@@ -22,4 +22,5 @@ public:
 
 private:
     TEScope<SpriteMode> m_SpriteMode;
+    bool m_IsStudioFocused = false;
 };

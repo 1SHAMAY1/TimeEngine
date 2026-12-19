@@ -58,6 +58,8 @@ private:
     bool m_ExportTransparent = true;
     bool m_GenerateNormalMap = false;
     bool m_ExportSelectedGroupOnly = false;
+    bool m_TrimTransparent = false;
+    int m_TrimPadding = 0;
     TEVector4 m_BackgroundColor = TEVector4(0.0f, 0.0f, 0.0f, 1.0f);
     int m_ScaleMultiplier = 1;
 

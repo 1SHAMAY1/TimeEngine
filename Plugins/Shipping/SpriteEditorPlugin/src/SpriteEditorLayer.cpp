@@ -18,8 +18,8 @@ void SpriteEditorLayer::OnAttach()
     }
 
     // Register Sprite Studio shortcuts with ShortcutManager (remappable, no hardcoded key polling)
-    auto Reg = [](const char *id, const char *display, const char *category, const char *context, KeyCode key,
-                  KeyModifier mods = KeyModifier::None)
+    auto Reg = [this](const char *id, const char *display, const char *category, const char *context, KeyCode key,
+                      KeyModifier mods = KeyModifier::None)
     {
         Shortcut sc;
         sc.ID = id;
@@ -28,6 +28,7 @@ void SpriteEditorLayer::OnAttach()
         sc.Context = context;
         sc.Key = key;
         sc.Modifiers = mods;
+        sc.IsContextActive = [this]() { return m_IsStudioFocused && !TimeGUI::GetIO().WantTextInput; };
         ShortcutManager::RegisterShortcut(sc);
     };
 
@@ -65,6 +66,7 @@ void SpriteEditorLayer::OnAttach()
 void SpriteEditorLayer::OnDetach()
 {
     TE_CORE_INFO("[SpriteEditorLayer] Detached.");
+    m_IsStudioFocused = false;
     ShortcutManager::RemoveListener("SpriteEditorLayer");
 
     const char *registeredIds[] = {
@@ -109,6 +111,8 @@ void SpriteEditorLayer::OnTimeGUIRender()
     TimeGUI::PushStyleVar(TimeGUIStyleVar_ItemSpacing, TEVector2(8, 8));
 
     TimeGUI::Begin("Sprite Studio", nullptr, TimeGUIWindowFlags_NoCollapse | TimeGUIWindowFlags_NoMove);
+    m_IsStudioFocused = TimeGUI::IsWindowFocused(TimeGUIFocusedFlags_ChildWindows) ||
+                        TimeGUI::IsWindowHovered(TimeGUIHoveredFlags_ChildWindows);
 
     // ── Top Submode Navigation Header ──────────────────────────────────────────
     TimeGUI::BeginChild("##SubmodeNavHeader", TEVector2(0, 38), false, TimeGUIWindowFlags_NoScrollbar);

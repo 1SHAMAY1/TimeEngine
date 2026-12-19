@@ -128,6 +128,8 @@ private:
 
     // 3x3 Seamless Tilemap Wrap State
     bool m_SeamlessTileWrap = false;
+    bool m_MirrorX = false;
+    bool m_MirrorY = false;
 
     // Color Swatches (Primary Left-Click, Secondary Right-Click)
     TEVector4 m_SecondaryColor = TEVector4(0.0f, 0.0f, 0.0f, 1.0f);

@@ -205,10 +205,10 @@ void VectorEditorSubmode::OnTimeGUIRender(SpriteEditorLayer *layer, SpriteMode *
 
     if (TimeGUI::BeginTable("##VectorStudioLayout", 4, TimeGUITableFlags_Resizable | TimeGUITableFlags_BordersInnerV))
     {
-        TimeGUI::TableSetupColumn("Tools", TimeGUITableColumnFlags_WidthFixed, 228.0f);
+        TimeGUI::TableSetupColumn("Tools", TimeGUITableColumnFlags_WidthFixed, 256.0f);
         TimeGUI::TableSetupColumn("Frames", TimeGUITableColumnFlags_WidthFixed, 134.0f);
         TimeGUI::TableSetupColumn("Canvas", TimeGUITableColumnFlags_WidthStretch, 0.6f);
-        TimeGUI::TableSetupColumn("Properties", TimeGUITableColumnFlags_WidthFixed, 275.0f);
+        TimeGUI::TableSetupColumn("Properties", TimeGUITableColumnFlags_WidthFixed, 278.0f);
 
         TimeGUI::TableNextColumn();
         DrawToolSidebar(mode);
@@ -236,7 +236,7 @@ void VectorEditorSubmode::DrawToolSidebar(SpriteMode *mode)
     float gap = 6.0f;
     float btnW = Max(60.0f, (availW - gap) * 0.5f);
 
-    auto ToolBtn = [&](const TEString &label, VectorShapeType type, const char *iconKey)
+    auto ToolBtn = [&](const TEString &label, VectorShapeType type, const char *iconKey, const char *tooltip)
     {
         bool active = (mode->m_ActiveVectorTool == type);
         if (SpriteGizmoHelper::DrawHighlightButton(label, TEVector2(btnW, 30.0f), active, iconKey))
@@ -247,27 +247,39 @@ void VectorEditorSubmode::DrawToolSidebar(SpriteMode *mode)
             m_DraggingBezierHandle = false;
             m_DraggingHandlePart = AnchorHandlePart::None;
         }
+        if (tooltip && TimeGUI::IsItemHovered())
+            TimeGUI::SetTooltip(tooltip);
     };
 
-    ToolBtn("Select", VectorShapeType::Selection, SpriteIcons::Select);
+    ToolBtn("Select", VectorShapeType::Selection, SpriteIcons::Select,
+            "Select [Q]: Select, move [W], rotate [E], or scale [R] vector shapes.");
     TimeGUI::SameLine(0.0f, gap);
-    ToolBtn("Node Edit", VectorShapeType::NodeEdit, SpriteIcons::NodeEdit);
+    ToolBtn("Node Edit", VectorShapeType::NodeEdit, SpriteIcons::NodeEdit,
+            "Node Edit [N]: Drag individual vertices and cubic Bezier tangent handles.");
 
-    ToolBtn("Add Vtx", VectorShapeType::AddVertex, SpriteIcons::AddVertex);
+    ToolBtn("Add Vtx", VectorShapeType::AddVertex, SpriteIcons::AddVertex,
+            "Add Vertex [K]: Click any edge to insert a new editable vertex on that line.");
     TimeGUI::SameLine(0.0f, gap);
-    ToolBtn("Bezier", VectorShapeType::Pen, SpriteIcons::BezierPen);
+    ToolBtn("Bezier", VectorShapeType::Pen, SpriteIcons::BezierPen,
+            "Bezier Pen: Click for corner, drag for smooth tangent, Enter or RMB to finish.");
 
-    ToolBtn("Arc", VectorShapeType::CurveArc, SpriteIcons::CurveArc);
+    ToolBtn("Arc", VectorShapeType::CurveArc, SpriteIcons::CurveArc,
+            "Arc / Curve [U]: 3-point quadratic curve with live draggable midpoint.");
     TimeGUI::SameLine(0.0f, gap);
-    ToolBtn("Polygon", VectorShapeType::Polygon, SpriteIcons::Polygon);
+    ToolBtn("Polygon", VectorShapeType::Polygon, SpriteIcons::Polygon,
+            "Polygon [Y]: Drag to draw a regular N-sided polygon (adjust Sides below).");
 
-    ToolBtn("Rect", VectorShapeType::Rectangle, SpriteIcons::Rect);
+    ToolBtn("Rect", VectorShapeType::Rectangle, SpriteIcons::Rect,
+            "Rectangle: Drag to draw a rectangle (supports corner rounding and rotation).");
     TimeGUI::SameLine(0.0f, gap);
-    ToolBtn("Circle", VectorShapeType::Circle, SpriteIcons::Circle);
+    ToolBtn("Circle", VectorShapeType::Circle, SpriteIcons::Circle,
+            "Circle: Drag to draw a circle from center to radius.");
 
-    ToolBtn("Triangle", VectorShapeType::Triangle, SpriteIcons::Triangle);
+    ToolBtn("Triangle", VectorShapeType::Triangle, SpriteIcons::Triangle,
+            "Triangle: Drag to draw an isosceles triangle.");
     TimeGUI::SameLine(0.0f, gap);
-    ToolBtn("SemiCir", VectorShapeType::Semicircle, SpriteIcons::Circle);
+    ToolBtn("SemiCir", VectorShapeType::Semicircle, SpriteIcons::Circle,
+            "Semicircle: Drag to draw a rotatable semicircle.");
 
     // Gizmo Mode Bar (reuses EditorUtils icons)
     TimeGUI::Spacing();
@@ -395,6 +407,9 @@ void VectorEditorSubmode::DrawToolSidebar(SpriteMode *mode)
     {
         StampFrameToPixelLayer(mode);
     }
+    if (TimeGUI::IsItemHovered())
+        TimeGUI::SetTooltip(
+            "CPU-rasterize the current Vector frame onto the active Pixel Paint layer using the Boolean mode above.");
 
     TimeGUI::EndChild();
 }
@@ -681,6 +696,15 @@ void VectorEditorSubmode::TransformElement(VectorElement &elem, const TEVector2 
             a.HandleOut = TEVector2(ox * c - oy * s, ox * s + oy * c);
         }
     }
+    else if (elem.Type == VectorShapeType::Rectangle)
+    {
+        // Keep Points[0..1] unrotated for Rectangles so RotationDeg is never double-applied!
+        for (auto &p : elem.Points)
+        {
+            p.x = pivotNorm.x + (p.x - pivotNorm.x) * scaleFactor.x + deltaNorm.x;
+            p.y = pivotNorm.y + (p.y - pivotNorm.y) * scaleFactor.y + deltaNorm.y;
+        }
+    }
     else
     {
         for (auto &p : elem.Points)
@@ -864,7 +888,28 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
         ComputeElementBounds(sel, bMin, bMax);
         TEVector2 sMin = NormToScreen(bMin);
         TEVector2 sMax = NormToScreen(bMax);
-        SpriteGizmoHelper::DrawSelectionBox(dl, sMin, sMax);
+        if (sel.Anchors.IsEmpty() && sel.Type == VectorShapeType::Rectangle && Abs(sel.RotationDeg) > 0.01f)
+        {
+            TEVector2 cScreen((sMin.x + sMax.x) * 0.5f, (sMin.y + sMax.y) * 0.5f);
+            float rad = sel.RotationDeg * (3.14159265f / 180.0f);
+            float cs = Cos(rad);
+            float sn = Sin(rad);
+            auto Rot = [&](const TEVector2 &p) -> TEVector2
+            {
+                float dx = p.x - cScreen.x;
+                float dy = p.y - cScreen.y;
+                return TEVector2(cScreen.x + dx * cs - dy * sn, cScreen.y + dx * sn + dy * cs);
+            };
+            TEVector2 q[4] = {Rot(TEVector2(sMin.x, sMin.y)), Rot(TEVector2(sMax.x, sMin.y)),
+                              Rot(TEVector2(sMax.x, sMax.y)), Rot(TEVector2(sMin.x, sMax.y))};
+            const uint32 boxCol = TIMEGUI_COL32(56, 189, 248, 255);
+            for (int e = 0; e < 4; ++e)
+                EditorUtils::DrawDottedLine(dl, q[e], q[(e + 1) % 4], boxCol, 1.5f, 5.0f, 4.0f);
+        }
+        else
+        {
+            SpriteGizmoHelper::DrawSelectionBox(dl, sMin, sMax);
+        }
 
         TEVector2 pivotNorm((bMin.x + bMax.x) * 0.5f, (bMin.y + bMax.y) * 0.5f);
         if (mode->m_ActiveVectorTool == VectorShapeType::NodeEdit && m_ActiveAnchorIdx >= 0 &&
@@ -1014,7 +1059,7 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
             if (TimeGUI::IsMouseReleased(TimeGUIMouseButton_Left))
                 m_DraggingBezierHandle = false;
 
-            if (TimeGUI::IsMouseClicked(TimeGUIMouseButton_Right) || TimeGUI::IsKeyPressed(TimeGUIKey_Enter))
+            if (TimeGUI::IsMouseClicked(TimeGUIMouseButton_Right))
             {
                 if (m_BezierCurrentAnchors.Num() >= 2)
                 {
@@ -1239,53 +1284,72 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
 
             if (TimeGUI::IsMouseDown(TimeGUIMouseButton_Left))
             {
-                TEVector2 p1 = NormToScreen(m_StartNormPos);
-                TEVector2 p2 = NormToScreen(normPos);
-                if (mode->m_ActiveVectorTool == VectorShapeType::Rectangle)
+                auto DrawShapePreview = [&](const TEVector2 &sn, const TEVector2 &en, float alphaMul)
                 {
-                    if (fVec.w > 0.01f)
-                        dl.AddRectFilled(TEVector2(Min(p1.x, p2.x), Min(p1.y, p2.y)),
-                                         TEVector2(Max(p1.x, p2.x), Max(p1.y, p2.y)), fillCol);
-                    if (sw > 0.0f)
-                        dl.AddRect(TEVector2(Min(p1.x, p2.x), Min(p1.y, p2.y)),
-                                   TEVector2(Max(p1.x, p2.x), Max(p1.y, p2.y)), strokeCol, 0.0f, 0, sw);
-                }
-                else if (mode->m_ActiveVectorTool == VectorShapeType::Circle ||
-                         mode->m_ActiveVectorTool == VectorShapeType::Semicircle)
-                {
-                    float r = Hypot(normPos.x - m_StartNormPos.x, normPos.y - m_StartNormPos.y) * canvasSize.x *
-                              mode->m_CanvasZoom;
-                    if (fVec.w > 0.01f)
-                        dl.AddCircleFilled(p1, r, fillCol);
-                    if (sw > 0.0f)
-                        dl.AddCircle(p1, r, strokeCol, 0, sw);
-                }
-                else if (mode->m_ActiveVectorTool == VectorShapeType::Triangle)
-                {
-                    TEVector2 t1 = NormToScreen(TEVector2((m_StartNormPos.x + normPos.x) * 0.5f, m_StartNormPos.y));
-                    TEVector2 t2 = NormToScreen(TEVector2(m_StartNormPos.x, normPos.y));
-                    TEVector2 t3 = p2;
-                    if (fVec.w > 0.01f)
-                        dl.AddTriangleFilled(t1, t2, t3, fillCol);
-                    TEVector2 tri[4] = {t1, t2, t3, t1};
-                    dl.AddPolyline(tri, 4, strokeCol, 0, sw);
-                }
-                else if (mode->m_ActiveVectorTool == VectorShapeType::Polygon)
-                {
-                    float r = Hypot(normPos.x - m_StartNormPos.x, normPos.y - m_StartNormPos.y);
-                    int sides = Clamp(m_DefaultPolygonSides, 3, 24);
-                    TEArray<TEVector2> pts;
-                    const float pi = 3.14159265f;
-                    for (int i = 0; i < sides; ++i)
+                    TEVector4 fv = fVec;
+                    TEVector4 sv = mode->m_ActiveStrokeColor;
+                    fv.w *= alphaMul;
+                    sv.w *= alphaMul;
+                    unsigned int fc = TimeGUI::ColorConvertFloat4ToU32(fv);
+                    unsigned int sc = TimeGUI::ColorConvertFloat4ToU32(sv);
+                    TEVector2 p1 = NormToScreen(sn);
+                    TEVector2 p2 = NormToScreen(en);
+                    if (mode->m_ActiveVectorTool == VectorShapeType::Rectangle)
                     {
-                        float a = -pi * 0.5f + 2.0f * pi * i / sides;
-                        pts.Add(NormToScreen(TEVector2(m_StartNormPos.x + Cos(a) * r, m_StartNormPos.y + Sin(a) * r)));
+                        if (fv.w > 0.01f)
+                            dl.AddRectFilled(TEVector2(Min(p1.x, p2.x), Min(p1.y, p2.y)),
+                                             TEVector2(Max(p1.x, p2.x), Max(p1.y, p2.y)), fc);
+                        if (sw > 0.0f)
+                            dl.AddRect(TEVector2(Min(p1.x, p2.x), Min(p1.y, p2.y)),
+                                       TEVector2(Max(p1.x, p2.x), Max(p1.y, p2.y)), sc, 0.0f, 0, sw);
                     }
-                    if (fVec.w > 0.01f && pts.Num() >= 3)
-                        dl.AddConvexPolyFilled(pts.GetData(), pts.Num(), fillCol);
-                    if (sw > 0.0f && pts.Num() >= 2)
-                        dl.AddPolyline(pts.GetData(), pts.Num(), strokeCol, 1, sw);
-                }
+                    else if (mode->m_ActiveVectorTool == VectorShapeType::Circle ||
+                             mode->m_ActiveVectorTool == VectorShapeType::Semicircle)
+                    {
+                        float r = Hypot(en.x - sn.x, en.y - sn.y) * canvasSize.x * mode->m_CanvasZoom;
+                        if (fv.w > 0.01f)
+                            dl.AddCircleFilled(p1, r, fc);
+                        if (sw > 0.0f)
+                            dl.AddCircle(p1, r, sc, 0, sw);
+                    }
+                    else if (mode->m_ActiveVectorTool == VectorShapeType::Triangle)
+                    {
+                        TEVector2 t1 = NormToScreen(TEVector2((sn.x + en.x) * 0.5f, sn.y));
+                        TEVector2 t2 = NormToScreen(TEVector2(sn.x, en.y));
+                        TEVector2 t3 = p2;
+                        if (fv.w > 0.01f)
+                            dl.AddTriangleFilled(t1, t2, t3, fc);
+                        TEVector2 tri[4] = {t1, t2, t3, t1};
+                        dl.AddPolyline(tri, 4, sc, 0, sw);
+                    }
+                    else if (mode->m_ActiveVectorTool == VectorShapeType::Polygon)
+                    {
+                        float r = Hypot(en.x - sn.x, en.y - sn.y);
+                        int sides = Clamp(m_DefaultPolygonSides, 3, 24);
+                        TEArray<TEVector2> pts;
+                        const float pi = 3.14159265f;
+                        for (int i = 0; i < sides; ++i)
+                        {
+                            float a = -pi * 0.5f + 2.0f * pi * i / sides;
+                            pts.Add(NormToScreen(TEVector2(sn.x + Cos(a) * r, sn.y + Sin(a) * r)));
+                        }
+                        if (fv.w > 0.01f && pts.Num() >= 3)
+                            dl.AddConvexPolyFilled(pts.GetData(), pts.Num(), fc);
+                        if (sw > 0.0f && pts.Num() >= 2)
+                            dl.AddPolyline(pts.GetData(), pts.Num(), sc, 1, sw);
+                    }
+                };
+
+                DrawShapePreview(m_StartNormPos, normPos, 1.0f);
+                if (m_MirrorX)
+                    DrawShapePreview(TEVector2(1.0f - m_StartNormPos.x, m_StartNormPos.y),
+                                     TEVector2(1.0f - normPos.x, normPos.y), 0.65f);
+                if (m_MirrorY)
+                    DrawShapePreview(TEVector2(m_StartNormPos.x, 1.0f - m_StartNormPos.y),
+                                     TEVector2(normPos.x, 1.0f - normPos.y), 0.65f);
+                if (m_MirrorX && m_MirrorY)
+                    DrawShapePreview(TEVector2(1.0f - m_StartNormPos.x, 1.0f - m_StartNormPos.y),
+                                     TEVector2(1.0f - normPos.x, 1.0f - normPos.y), 0.55f);
             }
             else if (TimeGUI::IsMouseReleased(TimeGUIMouseButton_Left) && elements)
             {
@@ -1333,17 +1397,31 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
         }
     }
 
-    // Arc Stage 1 preview (live bending!)
+    // Arc Stage 1 preview (live bending + live Mirror X/Y!)
     if (m_ArcStage == 1 && mode->m_ActiveVectorTool == VectorShapeType::CurveArc)
     {
-        TEArray<TEVector2> pts;
-        for (int s = 0; s <= 24; ++s)
+        auto DrawArcPreview = [&](const TEVector2 &a0, const TEVector2 &c0, const TEVector2 &a1, uint32 col)
         {
-            float t = TECast<float>(s) / 24.0f;
-            pts.Add(NormToScreen(SpriteGizmoHelper::EvalQuadBezier(m_ArcStart, normPos, m_ArcEnd, t)));
-        }
-        dl.AddPolyline(pts.GetData(), pts.Num(), TIMEGUI_COL32(56, 189, 248, 255), 0, 2.0f);
-        dl.AddCircleFilled(NormToScreen(normPos), 5.0f, TIMEGUI_COL32(56, 189, 248, 255));
+            TEArray<TEVector2> pts;
+            for (int s = 0; s <= 24; ++s)
+            {
+                float t = TECast<float>(s) / 24.0f;
+                pts.Add(NormToScreen(SpriteGizmoHelper::EvalQuadBezier(a0, c0, a1, t)));
+            }
+            dl.AddPolyline(pts.GetData(), pts.Num(), col, 0, 2.0f);
+            dl.AddCircleFilled(NormToScreen(c0), 4.5f, col);
+        };
+        DrawArcPreview(m_ArcStart, normPos, m_ArcEnd, TIMEGUI_COL32(56, 189, 248, 255));
+        if (m_MirrorX)
+            DrawArcPreview(TEVector2(1.0f - m_ArcStart.x, m_ArcStart.y), TEVector2(1.0f - normPos.x, normPos.y),
+                           TEVector2(1.0f - m_ArcEnd.x, m_ArcEnd.y), TIMEGUI_COL32(56, 189, 248, 160));
+        if (m_MirrorY)
+            DrawArcPreview(TEVector2(m_ArcStart.x, 1.0f - m_ArcStart.y), TEVector2(normPos.x, 1.0f - normPos.y),
+                           TEVector2(m_ArcEnd.x, 1.0f - m_ArcEnd.y), TIMEGUI_COL32(56, 189, 248, 160));
+        if (m_MirrorX && m_MirrorY)
+            DrawArcPreview(TEVector2(1.0f - m_ArcStart.x, 1.0f - m_ArcStart.y),
+                           TEVector2(1.0f - normPos.x, 1.0f - normPos.y),
+                           TEVector2(1.0f - m_ArcEnd.x, 1.0f - m_ArcEnd.y), TIMEGUI_COL32(56, 189, 248, 140));
     }
 
     // Active Bezier Pen Path preview
@@ -1460,7 +1538,17 @@ void VectorEditorSubmode::DrawSelectedShapeInspector(SpriteMode *mode, VectorFra
 
     TimeGUI::Text("Rotation");
     TimeGUI::SetNextItemWidth(-1);
-    TimeGUI::DragFloat("##ElemRot", &elem.RotationDeg, 1.0f, -360.0f, 360.0f, "%.1f deg");
+    float prevRot = elem.RotationDeg;
+    if (TimeGUI::DragFloat("##ElemRot", &elem.RotationDeg, 1.0f, -360.0f, 360.0f, "%.1f deg"))
+    {
+        float deltaRot = elem.RotationDeg - prevRot;
+        if (!elem.Anchors.IsEmpty() && Abs(deltaRot) > 1e-4f)
+        {
+            // Rotate anchors & handles directly around pivot so Rotation works even after Node Edit!
+            elem.RotationDeg = prevRot;
+            TransformElement(elem, TEVector2(0.0f, 0.0f), deltaRot, TEVector2(1.0f, 1.0f), piv);
+        }
+    }
 
     const char *fillModes[] = {"Solid", "Linear Grad", "Radial Grad"};
     int fm = TECast<int>(elem.FillMode);
@@ -1487,9 +1575,14 @@ void VectorEditorSubmode::DrawSelectedShapeInspector(SpriteMode *mode, VectorFra
     TimeGUI::SetNextItemWidth(-1);
     TimeGUI::DragFloat("##SelThick", &elem.StrokeThickness, 0.1f, 0.0f, 32.0f, "Thick %.1f");
 
-    TimeGUI::SetNextItemWidth(-1);
-    TimeGUI::DragFloat("##SelRound", &elem.FillRounding, 0.5f, 0.0f, 64.0f, "Round %.1f");
-    elem.StrokeRounding = elem.FillRounding;
+    if (elem.Type == VectorShapeType::Rectangle && elem.Anchors.IsEmpty())
+    {
+        TimeGUI::SetNextItemWidth(-1);
+        TimeGUI::DragFloat("##SelRound", &elem.FillRounding, 0.5f, 0.0f, 64.0f, "Round %.1f");
+        elem.StrokeRounding = elem.FillRounding;
+        if (TimeGUI::IsItemHovered())
+            TimeGUI::SetTooltip("Corner rounding radius for rectangles (works at any rotation angle).");
+    }
 
     if (elem.Type == VectorShapeType::Polygon)
     {
@@ -1694,15 +1787,21 @@ void VectorEditorSubmode::DrawPartPresetsSection(SpriteMode *mode, VectorFrame *
                     preset.Elements.Add(e);
         }
         if (!preset.Elements.IsEmpty())
+        {
             mode->m_PartPresets.Add(preset);
+            mode->SavePartPresetsToIni();
+        }
     }
+    if (TimeGUI::IsItemHovered())
+        TimeGUI::SetTooltip("Save selected shape or group to Config/SpritePartPresets.ini so it persists across restarts.");
 
     for (int i = 0; i < mode->m_PartPresets.Num(); ++i)
     {
         TimeGUI::PushID(2000 + i);
         const auto &p = mode->m_PartPresets[i];
         TimeGUI::Text("%s", p.Name.c_str());
-        TimeGUI::SameLine(availW - 58.0f);
+        bool isCustom = (p.Category != "Basic");
+        TimeGUI::SameLine(availW - (isCustom ? 86.0f : 58.0f));
         if (EditorUtils::ButtonWithIcon("Add##Ins", SpriteIcons::Import, TEVector4(0, 0, 0, 0), TEVector2(54, 20)) &&
             frame)
         {
@@ -1713,6 +1812,17 @@ void VectorEditorSubmode::DrawPartPresetsSection(SpriteMode *mode, VectorFrame *
                 mode->m_SelectedElementIdx = frame->Elements.Num() - 1;
             }
             mode->SaveUndoState();
+        }
+        if (isCustom)
+        {
+            TimeGUI::SameLine(0.0f, 4.0f);
+            if (TimeGUI::Button("X##DelPr", TEVector2(24, 20)))
+            {
+                mode->m_PartPresets.RemoveAt(i);
+                mode->SavePartPresetsToIni();
+                TimeGUI::PopID();
+                break;
+            }
         }
         TimeGUI::PopID();
     }

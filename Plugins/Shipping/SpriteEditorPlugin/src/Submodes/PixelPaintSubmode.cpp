@@ -233,10 +233,10 @@ void PixelPaintSubmode::OnTimeGUIRender(SpriteEditorLayer *layer, SpriteMode *mo
 
     if (TimeGUI::BeginTable("##PiskelStudioLayout", 4, TimeGUITableFlags_Resizable | TimeGUITableFlags_BordersInnerV))
     {
-        TimeGUI::TableSetupColumn("Tools", TimeGUITableColumnFlags_WidthFixed, 228.0f);
+        TimeGUI::TableSetupColumn("Tools", TimeGUITableColumnFlags_WidthFixed, 256.0f);
         TimeGUI::TableSetupColumn("Frames", TimeGUITableColumnFlags_WidthFixed, 134.0f);
         TimeGUI::TableSetupColumn("Canvas", TimeGUITableColumnFlags_WidthStretch, 0.6f);
-        TimeGUI::TableSetupColumn("Preview & Layers", TimeGUITableColumnFlags_WidthFixed, 240.0f);
+        TimeGUI::TableSetupColumn("Preview & Layers", TimeGUITableColumnFlags_WidthFixed, 272.0f);
 
         // 1. Tool Strip (Left)
         TimeGUI::TableNextColumn();
@@ -280,7 +280,7 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
     float gap = 6.0f;
     float btnW = Max(60.0f, (availW - gap) * 0.5f);
 
-    auto ToolBtn = [&](const TEString &label, PixelToolType type, const char *iconKey)
+    auto ToolBtn = [&](const TEString &label, PixelToolType type, const char *iconKey, const char *tooltip)
     {
         bool active = (m_ActiveTool == type);
         if (SpriteGizmoHelper::DrawHighlightButton(label, TEVector2(btnW, 30.0f), active, iconKey))
@@ -301,32 +301,46 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
             }
             m_ActiveTool = type;
         }
+        if (tooltip && TimeGUI::IsItemHovered())
+            TimeGUI::SetTooltip(tooltip);
     };
 
     // 2-Column Icon Tool Grid
-    ToolBtn("Pen", PixelToolType::Pencil, SpriteIcons::Pen);
+    ToolBtn("Pen", PixelToolType::Pencil, SpriteIcons::Pen,
+            "Pen: Paint pixels (1-64px). LMB paint | RMB erase | [ / ] brush size.");
     TimeGUI::SameLine(0.0f, gap);
-    ToolBtn("Mirror", PixelToolType::MirrorPen, SpriteIcons::MirrorPen);
+    ToolBtn("Mirror", PixelToolType::MirrorPen, SpriteIcons::MirrorPen,
+            "Mirror Pen: Paint symmetrically across Mirror X (and Mirror Y if enabled). LMB paint | RMB erase.");
 
-    ToolBtn("Bucket", PixelToolType::PaintBucket, SpriteIcons::Bucket);
+    ToolBtn("Bucket", PixelToolType::PaintBucket, SpriteIcons::Bucket,
+            "Bucket: Flood-fill contiguous pixels matching the clicked color.");
     TimeGUI::SameLine(0.0f, gap);
-    ToolBtn("All Col", PixelToolType::ColorReplaceBucket, SpriteIcons::ColorReplace);
+    ToolBtn("All Col", PixelToolType::ColorReplaceBucket, SpriteIcons::ColorReplace,
+            "Replace Color: Replace every matching pixel across the entire layer.");
 
-    ToolBtn("Eraser", PixelToolType::Eraser, SpriteIcons::Eraser);
+    ToolBtn("Eraser", PixelToolType::Eraser, SpriteIcons::Eraser,
+            "Eraser: Clear pixels to transparent using active brush size.");
     TimeGUI::SameLine(0.0f, gap);
-    ToolBtn("Dither", PixelToolType::DitheringPen, SpriteIcons::Dither);
+    ToolBtn("Dither", PixelToolType::DitheringPen, SpriteIcons::Dither,
+            "Dither: Paint a checkerboard dither pattern. LMB dither | RMB erase.");
 
-    ToolBtn("Line", PixelToolType::Line, SpriteIcons::Line);
+    ToolBtn("Line", PixelToolType::Line, SpriteIcons::Line,
+            "Line: Drag to draw a crisp integer Bresenham line. Mirrors live if enabled.");
     TimeGUI::SameLine(0.0f, gap);
-    ToolBtn("Picker", PixelToolType::ColorPicker, SpriteIcons::ColorPicker);
+    ToolBtn("Picker", PixelToolType::ColorPicker, SpriteIcons::ColorPicker,
+            "Color Picker: Sample the pixel color under cursor into the active swatch.");
 
-    ToolBtn("Rect", PixelToolType::Rectangle, SpriteIcons::Rect);
+    ToolBtn("Rect", PixelToolType::Rectangle, SpriteIcons::Rect,
+            "Rectangle: Drag to draw a pixel-aligned rectangle outline. Mirrors live if enabled.");
     TimeGUI::SameLine(0.0f, gap);
-    ToolBtn("Circle", PixelToolType::Circle, SpriteIcons::Circle);
+    ToolBtn("Circle", PixelToolType::Circle, SpriteIcons::Circle,
+            "Circle: Drag to draw an integer midpoint circle outline. Mirrors live if enabled.");
 
-    ToolBtn("Select", PixelToolType::MarqueeSelect, SpriteIcons::Marquee);
+    ToolBtn("Select", PixelToolType::MarqueeSelect, SpriteIcons::Marquee,
+            "Rect Marquee [M]: Drag to select a rectangular pixel region for moving/transforming.");
     TimeGUI::SameLine(0.0f, gap);
-    ToolBtn("Wand", PixelToolType::MagicWand, SpriteIcons::MagicWand);
+    ToolBtn("Wand", PixelToolType::MagicWand, SpriteIcons::MagicWand,
+            "Magic Wand [G]: Click to select contiguous matching-color pixels within Tolerance.");
 
     // Selection Boolean Mode & Gizmo Bar
     TimeGUI::Spacing();
@@ -336,18 +350,22 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
 
     float bGap = 4.0f;
     float bBtnW = Max(28.0f, (availW - bGap * 3.0f) * 0.25f);
-    auto BoolBtn = [&](const char *id, const char *iconKey, PixelBooleanOp op)
+    auto BoolBtn = [&](const char *id, const char *iconKey, PixelBooleanOp op, const char *tooltip)
     {
         if (SpriteGizmoHelper::DrawHighlightButton(id, TEVector2(bBtnW, 26.0f), m_SelectionBoolOp == op, iconKey))
             m_SelectionBoolOp = op;
+        if (tooltip && TimeGUI::IsItemHovered())
+            TimeGUI::SetTooltip(tooltip);
     };
-    BoolBtn("##pb_rep", SpriteIcons::Rect, PixelBooleanOp::Replace);
+    BoolBtn("##pb_rep", SpriteIcons::Rect, PixelBooleanOp::Replace, "Selection Mode: Replace current selection.");
     TimeGUI::SameLine(0.0f, bGap);
-    BoolBtn("##pb_add", SpriteIcons::BoolUnion, PixelBooleanOp::Add);
+    BoolBtn("##pb_add", SpriteIcons::BoolUnion, PixelBooleanOp::Add, "Selection Mode: Add (Union) to selection.");
     TimeGUI::SameLine(0.0f, bGap);
-    BoolBtn("##pb_sub", SpriteIcons::BoolSubtract, PixelBooleanOp::Subtract);
+    BoolBtn("##pb_sub", SpriteIcons::BoolSubtract, PixelBooleanOp::Subtract,
+            "Selection Mode: Subtract from selection.");
     TimeGUI::SameLine(0.0f, bGap);
-    BoolBtn("##pb_int", SpriteIcons::BoolIntersect, PixelBooleanOp::Intersect);
+    BoolBtn("##pb_int", SpriteIcons::BoolIntersect, PixelBooleanOp::Intersect,
+            "Selection Mode: Intersect with selection.");
 
     if (m_ActiveTool == PixelToolType::MagicWand)
     {
@@ -448,6 +466,24 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
         m_NewResizeWidth = mode->m_PixelGridWidth;
         m_NewResizeHeight = mode->m_PixelGridHeight;
     }
+
+    // Symmetry & View Controls
+    TimeGUI::Spacing();
+    TimeGUI::Checkbox("Mirror X", &m_MirrorX);
+    if (TimeGUI::IsItemHovered())
+        TimeGUI::SetTooltip("Mirror strokes and shape previews horizontally across the center axis.");
+    TimeGUI::SameLine(0.0f, 8.0f);
+    TimeGUI::Checkbox("Mirror Y", &m_MirrorY);
+    if (TimeGUI::IsItemHovered())
+        TimeGUI::SetTooltip("Mirror strokes and shape previews vertically across the center axis.");
+
+    if (TimeGUI::Button("Reset View", TEVector2(availW, 22.0f)))
+    {
+        mode->m_CanvasPan = TEVector2(0.0f, 0.0f);
+        mode->m_CanvasZoom = 1.0f;
+    }
+    if (TimeGUI::IsItemHovered())
+        TimeGUI::SetTooltip("Re-center canvas and reset scroll zoom to 1.0x. Pan only with Middle Mouse.");
 
     // Swatches
     TimeGUI::Spacing();
@@ -819,7 +855,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
         }
     }
 
-    // 6. Live Shape Preview Overlay (Line, Rect, Circle)
+    // 6. Live Shape Preview Overlay (Line, Rect, Circle) with live Mirror X/Y
     if (m_IsDraggingShape)
     {
         TEArray<TEVector4> preview;
@@ -828,15 +864,25 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
         int y0 = TECast<int>(m_ShapeStartCoord.y);
         int x1 = TECast<int>(m_ShapeCurrentCoord.x);
         int y1 = TECast<int>(m_ShapeCurrentCoord.y);
-        if (m_ActiveTool == PixelToolType::Line)
-            DrawBresenhamLine(preview, gridW, gridH, x0, y0, x1, y1, mode->m_PixelPaintColor, m_BrushSize);
-        else if (m_ActiveTool == PixelToolType::Rectangle)
-            DrawRectOutline(preview, gridW, gridH, x0, y0, x1, y1, mode->m_PixelPaintColor, m_BrushSize);
-        else if (m_ActiveTool == PixelToolType::Circle)
+        auto DrawShapeInto = [&](TEArray<TEVector4> &buf, int sx0, int sy0, int sx1, int sy1)
         {
-            int r = TECast<int>(Hypot(TECast<float>(x1 - x0), TECast<float>(y1 - y0)));
-            DrawMidpointCircle(preview, gridW, gridH, x0, y0, r, mode->m_PixelPaintColor, m_BrushSize);
-        }
+            if (m_ActiveTool == PixelToolType::Line)
+                DrawBresenhamLine(buf, gridW, gridH, sx0, sy0, sx1, sy1, mode->m_PixelPaintColor, m_BrushSize);
+            else if (m_ActiveTool == PixelToolType::Rectangle)
+                DrawRectOutline(buf, gridW, gridH, sx0, sy0, sx1, sy1, mode->m_PixelPaintColor, m_BrushSize);
+            else if (m_ActiveTool == PixelToolType::Circle)
+            {
+                int r = TECast<int>(Hypot(TECast<float>(sx1 - sx0), TECast<float>(sy1 - sy0)));
+                DrawMidpointCircle(buf, gridW, gridH, sx0, sy0, r, mode->m_PixelPaintColor, m_BrushSize);
+            }
+        };
+        DrawShapeInto(preview, x0, y0, x1, y1);
+        if (m_MirrorX)
+            DrawShapeInto(preview, gridW - 1 - x0, y0, gridW - 1 - x1, y1);
+        if (m_MirrorY)
+            DrawShapeInto(preview, x0, gridH - 1 - y0, x1, gridH - 1 - y1);
+        if (m_MirrorX && m_MirrorY)
+            DrawShapeInto(preview, gridW - 1 - x0, gridH - 1 - y0, gridW - 1 - x1, gridH - 1 - y1);
         DrawPixelBufferSpans(dl, preview, gridW, gridH, origin, cellDim, 0.85f);
     }
 
@@ -851,11 +897,17 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                        TEVector2(origin.x + x * cellDim, origin.y + gridH * cellDim), TIMEGUI_COL32(50, 50, 55, 100));
     }
 
-    // 8. Mirror Pen Symmetry Axis
-    if (m_ActiveTool == PixelToolType::MirrorPen)
+    // 8. Mirror Symmetry Axes (X and/or Y)
+    if (m_ActiveTool == PixelToolType::MirrorPen || m_MirrorX)
     {
         float midX = origin.x + (gridW * 0.5f) * cellDim;
         dl.AddLine(TEVector2(midX, origin.y), TEVector2(midX, origin.y + gridH * cellDim), TIMEGUI_COL32(0, 200, 255, 180),
+                   1.5f);
+    }
+    if (m_MirrorY)
+    {
+        float midY = origin.y + (gridH * 0.5f) * cellDim;
+        dl.AddLine(TEVector2(origin.x, midY), TEVector2(origin.x + gridW * cellDim, midY), TIMEGUI_COL32(0, 200, 255, 180),
                    1.5f);
     }
 
@@ -1047,18 +1099,28 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                             int y0 = TECast<int>(m_ShapeStartCoord.y);
                             int x1 = TECast<int>(m_ShapeCurrentCoord.x);
                             int y1 = TECast<int>(m_ShapeCurrentCoord.y);
-                            if (m_ActiveTool == PixelToolType::Line)
-                                DrawBresenhamLine(layer.Pixels, gridW, gridH, x0, y0, x1, y1, mode->m_PixelPaintColor,
-                                                  m_BrushSize);
-                            else if (m_ActiveTool == PixelToolType::Rectangle)
-                                DrawRectOutline(layer.Pixels, gridW, gridH, x0, y0, x1, y1, mode->m_PixelPaintColor,
-                                                m_BrushSize);
-                            else if (m_ActiveTool == PixelToolType::Circle)
+                            auto CommitShape = [&](int sx0, int sy0, int sx1, int sy1)
                             {
-                                int r = TECast<int>(Hypot(TECast<float>(x1 - x0), TECast<float>(y1 - y0)));
-                                DrawMidpointCircle(layer.Pixels, gridW, gridH, x0, y0, r, mode->m_PixelPaintColor,
-                                                   m_BrushSize);
-                            }
+                                if (m_ActiveTool == PixelToolType::Line)
+                                    DrawBresenhamLine(layer.Pixels, gridW, gridH, sx0, sy0, sx1, sy1,
+                                                      mode->m_PixelPaintColor, m_BrushSize);
+                                else if (m_ActiveTool == PixelToolType::Rectangle)
+                                    DrawRectOutline(layer.Pixels, gridW, gridH, sx0, sy0, sx1, sy1,
+                                                    mode->m_PixelPaintColor, m_BrushSize);
+                                else if (m_ActiveTool == PixelToolType::Circle)
+                                {
+                                    int r = TECast<int>(Hypot(TECast<float>(sx1 - sx0), TECast<float>(sy1 - sy0)));
+                                    DrawMidpointCircle(layer.Pixels, gridW, gridH, sx0, sy0, r, mode->m_PixelPaintColor,
+                                                       m_BrushSize);
+                                }
+                            };
+                            CommitShape(x0, y0, x1, y1);
+                            if (m_MirrorX)
+                                CommitShape(gridW - 1 - x0, y0, gridW - 1 - x1, y1);
+                            if (m_MirrorY)
+                                CommitShape(x0, gridH - 1 - y0, x1, gridH - 1 - y1);
+                            if (m_MirrorX && m_MirrorY)
+                                CommitShape(gridW - 1 - x0, gridH - 1 - y0, gridW - 1 - x1, gridH - 1 - y1);
                             mode->AddColorToHistory(mode->m_PixelPaintColor);
                             mode->SaveUndoState();
                         }
@@ -1066,29 +1128,49 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                 }
                 else if (inBounds)
                 {
-                    if (TimeGUI::IsMouseDown(TimeGUIMouseButton_Left))
+                    bool rightDown = TimeGUI::IsMouseDown(TimeGUIMouseButton_Right);
+                    bool leftDown = TimeGUI::IsMouseDown(TimeGUIMouseButton_Left);
+                    auto StampWithSymmetry = [&](int px, int py, const TEVector4 &col, bool dither)
+                    {
+                        auto Put = [&](int tx, int ty)
+                        {
+                            if (dither)
+                                DrawDitherPixel(layer.Pixels, gridW, gridH, tx, ty, col, m_BrushSize);
+                            else
+                                DrawBrushPixel(layer.Pixels, gridW, gridH, tx, ty, col, m_BrushSize);
+                        };
+                        bool mx = m_MirrorX || (m_ActiveTool == PixelToolType::MirrorPen);
+                        Put(px, py);
+                        if (mx)
+                            Put(gridW - 1 - px, py);
+                        if (m_MirrorY)
+                            Put(px, gridH - 1 - py);
+                        if (mx && m_MirrorY)
+                            Put(gridW - 1 - px, gridH - 1 - py);
+                    };
+
+                    if (rightDown &&
+                        (m_ActiveTool == PixelToolType::Pencil || m_ActiveTool == PixelToolType::MirrorPen ||
+                         m_ActiveTool == PixelToolType::DitheringPen || m_ActiveTool == PixelToolType::Eraser))
+                    {
+                        StampWithSymmetry(cellX, cellY, TEVector4(0, 0, 0, 0), false);
+                    }
+                    else if (leftDown)
                     {
                         TEVector4 drawCol = mode->m_PixelPaintColor;
-                        if (m_ActiveTool == PixelToolType::Pencil)
+                        if (m_ActiveTool == PixelToolType::Pencil || m_ActiveTool == PixelToolType::MirrorPen)
                         {
-                            DrawBrushPixel(layer.Pixels, gridW, gridH, cellX, cellY, drawCol, m_BrushSize);
-                            mode->AddColorToHistory(drawCol);
-                        }
-                        else if (m_ActiveTool == PixelToolType::MirrorPen)
-                        {
-                            DrawBrushPixel(layer.Pixels, gridW, gridH, cellX, cellY, drawCol, m_BrushSize);
-                            DrawBrushPixel(layer.Pixels, gridW, gridH, gridW - 1 - cellX, cellY, drawCol, m_BrushSize);
+                            StampWithSymmetry(cellX, cellY, drawCol, false);
                             mode->AddColorToHistory(drawCol);
                         }
                         else if (m_ActiveTool == PixelToolType::DitheringPen)
                         {
-                            DrawDitherPixel(layer.Pixels, gridW, gridH, cellX, cellY, drawCol, m_BrushSize);
+                            StampWithSymmetry(cellX, cellY, drawCol, true);
                             mode->AddColorToHistory(drawCol);
                         }
                         else if (m_ActiveTool == PixelToolType::Eraser)
                         {
-                            DrawBrushPixel(layer.Pixels, gridW, gridH, cellX, cellY, TEVector4(0, 0, 0, 0),
-                                           m_BrushSize);
+                            StampWithSymmetry(cellX, cellY, TEVector4(0, 0, 0, 0), false);
                         }
                         else if (m_ActiveTool == PixelToolType::PaintBucket &&
                                  TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left))
@@ -1114,7 +1196,8 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                         }
                     }
 
-                    if (TimeGUI::IsMouseReleased(TimeGUIMouseButton_Left) &&
+                    if ((TimeGUI::IsMouseReleased(TimeGUIMouseButton_Left) ||
+                         TimeGUI::IsMouseReleased(TimeGUIMouseButton_Right)) &&
                         (m_ActiveTool == PixelToolType::Pencil || m_ActiveTool == PixelToolType::MirrorPen ||
                          m_ActiveTool == PixelToolType::DitheringPen || m_ActiveTool == PixelToolType::Eraser))
                     {
@@ -1124,13 +1207,13 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
             }
         }
 
-        // Pan & Zoom
+        // Scroll-Wheel Zoom (fixed centered canvas; MMB-only pan when zoomed in)
         float wheel = TimeGUI::GetIO().MouseWheel;
         if (wheel != 0.0f)
         {
             mode->m_CanvasZoom = Clamp(mode->m_CanvasZoom + wheel * 0.15f, 0.2f, 20.0f);
         }
-        if (TimeGUI::IsMouseDragging(TimeGUIMouseButton_Right) || TimeGUI::IsMouseDragging(TimeGUIMouseButton_Middle))
+        if (TimeGUI::IsMouseDragging(TimeGUIMouseButton_Middle))
         {
             mode->m_CanvasPan.x += TimeGUI::GetIO().MouseDelta.x;
             mode->m_CanvasPan.y += TimeGUI::GetIO().MouseDelta.y;

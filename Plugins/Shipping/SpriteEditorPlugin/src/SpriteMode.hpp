@@ -51,6 +51,8 @@ public:
                          TEVector2 pan = TEVector2(0, 0), int frameIndex = -1);
 
     void AddColorToHistory(TEVector4 color);
+    void SavePartPresetsToIni() const;
+    void LoadPartPresetsFromIni();
 
 public:
     // Shared Mode State
