@@ -723,9 +723,9 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
         return;
     }
 
-    if (mode->m_CanvasZoom <= 0.01f || mode->m_CanvasZoom != mode->m_CanvasZoom || mode->m_CanvasZoom > 1e30f ||
-        mode->m_CanvasZoom < -1e30f)
+    if (mode->m_CanvasZoom != mode->m_CanvasZoom || mode->m_CanvasZoom > 1e30f || mode->m_CanvasZoom < -1e30f)
         mode->m_CanvasZoom = 1.0f;
+    mode->m_CanvasZoom = Clamp(mode->m_CanvasZoom, 1.0f, 20.0f);
     if (mode->m_CanvasPan.x != mode->m_CanvasPan.x || mode->m_CanvasPan.x > 1e30f || mode->m_CanvasPan.x < -1e30f)
         mode->m_CanvasPan.x = 0.0f;
     if (mode->m_CanvasPan.y != mode->m_CanvasPan.y || mode->m_CanvasPan.y > 1e30f || mode->m_CanvasPan.y < -1e30f)
@@ -735,8 +735,15 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
     if (cellDim <= 0.001f || cellDim != cellDim || cellDim > 1e30f || cellDim < -1e30f)
         cellDim = 1.0f;
 
-    TEVector2 origin = TEVector2(canvasPos.x + (canvasSize.x - gridW * cellDim) * 0.5f + mode->m_CanvasPan.x,
-                                 canvasPos.y + (canvasSize.y - gridH * cellDim) * 0.5f + mode->m_CanvasPan.y);
+    float drawW = gridW * cellDim;
+    float drawH = gridH * cellDim;
+    float maxPanX = Max(0.0f, (drawW - canvasSize.x) * 0.5f);
+    float maxPanY = Max(0.0f, (drawH - canvasSize.y) * 0.5f);
+    mode->m_CanvasPan.x = Clamp(mode->m_CanvasPan.x, -maxPanX, maxPanX);
+    mode->m_CanvasPan.y = Clamp(mode->m_CanvasPan.y, -maxPanY, maxPanY);
+
+    TEVector2 origin = TEVector2(canvasPos.x + (canvasSize.x - drawW) * 0.5f + mode->m_CanvasPan.x,
+                                 canvasPos.y + (canvasSize.y - drawH) * 0.5f + mode->m_CanvasPan.y);
 
     // 1. Checkerboard Background
     dl.AddRectFilled(origin, TEVector2(origin.x + gridW * cellDim, origin.y + gridH * cellDim),
@@ -1207,17 +1214,23 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
             }
         }
 
-        // Scroll-Wheel Zoom (fixed centered canvas; MMB-only pan when zoomed in)
+        // Scroll-Wheel Zoom (min 1.0x fit-to-center; MMB-only pan clamped within bounds when zoomed in)
         float wheel = TimeGUI::GetIO().MouseWheel;
         if (wheel != 0.0f)
         {
-            mode->m_CanvasZoom = Clamp(mode->m_CanvasZoom + wheel * 0.15f, 0.2f, 20.0f);
+            mode->m_CanvasZoom = Clamp(mode->m_CanvasZoom + wheel * 0.15f, 1.0f, 20.0f);
         }
-        if (TimeGUI::IsMouseDragging(TimeGUIMouseButton_Middle))
+        float zDrawW = gridW * Min(canvasSize.x / (float)gridW, canvasSize.y / (float)gridH) * mode->m_CanvasZoom;
+        float zDrawH = gridH * Min(canvasSize.x / (float)gridW, canvasSize.y / (float)gridH) * mode->m_CanvasZoom;
+        float zMaxPanX = Max(0.0f, (zDrawW - canvasSize.x) * 0.5f);
+        float zMaxPanY = Max(0.0f, (zDrawH - canvasSize.y) * 0.5f);
+        if (TimeGUI::IsMouseDragging(TimeGUIMouseButton_Middle) && (zMaxPanX > 0.0f || zMaxPanY > 0.0f))
         {
             mode->m_CanvasPan.x += TimeGUI::GetIO().MouseDelta.x;
             mode->m_CanvasPan.y += TimeGUI::GetIO().MouseDelta.y;
         }
+        mode->m_CanvasPan.x = Clamp(mode->m_CanvasPan.x, -zMaxPanX, zMaxPanX);
+        mode->m_CanvasPan.y = Clamp(mode->m_CanvasPan.y, -zMaxPanY, zMaxPanY);
     }
 
     // Bottom Status Coordinates

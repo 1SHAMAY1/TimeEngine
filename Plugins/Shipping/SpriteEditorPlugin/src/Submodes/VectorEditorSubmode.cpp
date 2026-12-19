@@ -752,10 +752,27 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
         }
     }
 
+    // Clamp zoom to [1.0, 10.0] and keep artboard centered; pan only allowed within bounds when zoomed in
+    if (mode->m_CanvasZoom != mode->m_CanvasZoom || mode->m_CanvasZoom > 1e30f || mode->m_CanvasZoom < -1e30f)
+        mode->m_CanvasZoom = 1.0f;
+    mode->m_CanvasZoom = Clamp(mode->m_CanvasZoom, 1.0f, 10.0f);
+    if (mode->m_CanvasPan.x != mode->m_CanvasPan.x || mode->m_CanvasPan.x > 1e30f || mode->m_CanvasPan.x < -1e30f)
+        mode->m_CanvasPan.x = 0.0f;
+    if (mode->m_CanvasPan.y != mode->m_CanvasPan.y || mode->m_CanvasPan.y > 1e30f || mode->m_CanvasPan.y < -1e30f)
+        mode->m_CanvasPan.y = 0.0f;
+
+    float maxPanX = Max(0.0f, canvasSize.x * (mode->m_CanvasZoom - 1.0f) * 0.5f / mode->m_CanvasZoom);
+    float maxPanY = Max(0.0f, canvasSize.y * (mode->m_CanvasZoom - 1.0f) * 0.5f / mode->m_CanvasZoom);
+    mode->m_CanvasPan.x = Clamp(mode->m_CanvasPan.x, -maxPanX, maxPanX);
+    mode->m_CanvasPan.y = Clamp(mode->m_CanvasPan.y, -maxPanY, maxPanY);
+
+    TEVector2 artOrigin(canvasPos.x + (canvasSize.x - canvasSize.x * mode->m_CanvasZoom) * 0.5f,
+                        canvasPos.y + (canvasSize.y - canvasSize.y * mode->m_CanvasZoom) * 0.5f);
+
     auto NormToScreen = [&](const TEVector2 &n) -> TEVector2
     {
-        return TEVector2(canvasPos.x + (n.x * canvasSize.x + mode->m_CanvasPan.x) * mode->m_CanvasZoom,
-                         canvasPos.y + (n.y * canvasSize.y + mode->m_CanvasPan.y) * mode->m_CanvasZoom);
+        return TEVector2(artOrigin.x + (n.x * canvasSize.x + mode->m_CanvasPan.x) * mode->m_CanvasZoom,
+                         artOrigin.y + (n.y * canvasSize.y + mode->m_CanvasPan.y) * mode->m_CanvasZoom);
     };
 
     // Subtle Grid Guide
@@ -791,26 +808,26 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
         for (int p = 1; p <= m_OnionPastFrames; ++p)
         {
             if (curF - p >= 0)
-                mode->RenderVectorShapes(dl, canvasPos, canvasSize, mode->m_CanvasZoom, mode->m_CanvasPan, -1, -1,
+                mode->RenderVectorShapes(dl, artOrigin, canvasSize, mode->m_CanvasZoom, mode->m_CanvasPan, -1, -1,
                                          curF - p);
         }
         for (int f = 1; f <= m_OnionFutureFrames; ++f)
         {
             if (curF + f < totalF)
-                mode->RenderVectorShapes(dl, canvasPos, canvasSize, mode->m_CanvasZoom, mode->m_CanvasPan, -1, -1,
+                mode->RenderVectorShapes(dl, artOrigin, canvasSize, mode->m_CanvasZoom, mode->m_CanvasPan, -1, -1,
                                          curF + f);
         }
     }
 
     // Active Frame Shapes
-    mode->RenderVectorShapes(dl, canvasPos, canvasSize, mode->m_CanvasZoom, mode->m_CanvasPan, -1,
+    mode->RenderVectorShapes(dl, artOrigin, canvasSize, mode->m_CanvasZoom, mode->m_CanvasPan, -1,
                              mode->m_SelectedElementIdx, mode->m_ActiveVectorFrameIndex);
 
     bool hovered = TimeGUI::IsWindowHovered();
     TEVector2 mousePos = TimeGUI::GetMousePos();
     TEVector2 rawNorm = TEVector2(
-        (mousePos.x - canvasPos.x - mode->m_CanvasPan.x * mode->m_CanvasZoom) / (canvasSize.x * mode->m_CanvasZoom),
-        (mousePos.y - canvasPos.y - mode->m_CanvasPan.y * mode->m_CanvasZoom) / (canvasSize.y * mode->m_CanvasZoom));
+        (mousePos.x - artOrigin.x - mode->m_CanvasPan.x * mode->m_CanvasZoom) / (canvasSize.x * mode->m_CanvasZoom),
+        (mousePos.y - artOrigin.y - mode->m_CanvasPan.y * mode->m_CanvasZoom) / (canvasSize.y * mode->m_CanvasZoom));
     TEVector2 normPos = SnapPoint(rawNorm);
 
     VectorFrame *frame =
@@ -864,17 +881,21 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
         }
     };
 
-    // Pan & Zoom (keyboard shortcuts are routed via ShortcutManager -> OnShortcut)
+    // Pan & Zoom (min 1.0x centered & locked; MMB-only pan clamped within bounds when zoomed in)
     if (hovered)
     {
         float wheel = TimeGUI::GetIO().MouseWheel;
         if (wheel != 0.0f)
-            mode->m_CanvasZoom = Clamp(mode->m_CanvasZoom + wheel * 0.1f, 0.2f, 10.0f);
-        if (TimeGUI::IsMouseDragging(TimeGUIMouseButton_Right) || TimeGUI::IsMouseDragging(TimeGUIMouseButton_Middle))
+            mode->m_CanvasZoom = Clamp(mode->m_CanvasZoom + wheel * 0.1f, 1.0f, 10.0f);
+        float zMaxPanX = Max(0.0f, canvasSize.x * (mode->m_CanvasZoom - 1.0f) * 0.5f / mode->m_CanvasZoom);
+        float zMaxPanY = Max(0.0f, canvasSize.y * (mode->m_CanvasZoom - 1.0f) * 0.5f / mode->m_CanvasZoom);
+        if (TimeGUI::IsMouseDragging(TimeGUIMouseButton_Middle) && (zMaxPanX > 0.0f || zMaxPanY > 0.0f))
         {
             mode->m_CanvasPan.x += TimeGUI::GetIO().MouseDelta.x / mode->m_CanvasZoom;
             mode->m_CanvasPan.y += TimeGUI::GetIO().MouseDelta.y / mode->m_CanvasZoom;
         }
+        mode->m_CanvasPan.x = Clamp(mode->m_CanvasPan.x, -zMaxPanX, zMaxPanX);
+        mode->m_CanvasPan.y = Clamp(mode->m_CanvasPan.y, -zMaxPanY, zMaxPanY);
     }
 
     // Selected Shape Dotted Bounding Box, Node/Handle Overlays & EditorUtils Gizmo
