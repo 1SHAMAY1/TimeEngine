@@ -16,6 +16,7 @@
 #include "Settings/EngineSettings.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "Editor/Modes/SelectionMode.hpp"
+#include "Editor/Modes/TilemapPainterMode.hpp"
 #include "EditorGizmoOverlays.hpp"
 #include "EditorLayoutManager.hpp"
 #include "EditorMenubarOverlay.hpp"
@@ -150,6 +151,7 @@ void EditorLayer::OnAttach()
     }
 
     EditorModeRegistry::RegisterMode<SelectionMode>();
+    EditorModeRegistry::RegisterMode<TilemapPainterMode>();
     EditorModeRegistry::SetActiveMode("Selection Mode");
 
     // Connect universal shortcut listener

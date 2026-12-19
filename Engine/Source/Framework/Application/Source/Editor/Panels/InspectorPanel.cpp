@@ -7,6 +7,9 @@
 #include "Scene.hpp"
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
+#include "TilemapComponent.hpp"
+#include "SubSceneComponent.hpp"
+#include "EditorMode.hpp"
 #include "TScriptAsset.hpp"
 #include "EditorSaveManager.hpp"
 #include "EditorUtils.hpp"
@@ -263,6 +266,38 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             if (TimeGUI::IsItemDeactivatedAfterEdit() || TimeGUI::IsItemActive())
             {
                 activeScene->MarkDirty(true);
+            }
+
+            if (compName == "TilemapComponent")
+            {
+                auto *tm = static_cast<TilemapComponent *>(comp);
+                TimeGUI::Spacing();
+                if (TimeGUI::Button("Open Tilemap Painter"))
+                {
+                    EditorModeRegistry::SetActiveMode("Tilemap Painter");
+                }
+                TimeGUI::SameLine();
+                if (TimeGUI::Button("Rebuild Colliders"))
+                {
+                    tm->RebuildColliders();
+                    activeScene->MarkDirty(true);
+                }
+            }
+            else if (compName == "SubSceneComponent")
+            {
+                auto *ss = static_cast<SubSceneComponent *>(comp);
+                TimeGUI::Spacing();
+                if (TimeGUI::Button("Reload Sub-Scene"))
+                {
+                    ss->Reload();
+                    activeScene->MarkDirty(true);
+                }
+                TimeGUI::SameLine();
+                if (TimeGUI::Button("Clear Instance"))
+                {
+                    ss->ClearInstance();
+                    activeScene->MarkDirty(true);
+                }
             }
 
             DrawTScriptSlots(comp, activeScene, editor);
