@@ -289,6 +289,9 @@ void AudioEngine::UnloadAllClips()
     s_State.Sounds.Clear();
 }
 
+static float GetEffectiveBusGainUnlocked(const TEString &busName);
+static float GetEffectiveBusPitchUnlocked(const TEString &busName);
+
 void AudioEngine::Play(AudioClipHandle handle, const AudioPlayParams &params, AudioPlayMode mode)
 {
     TELockGuard<TEMutex> lock(s_State.Mutex);
@@ -303,8 +306,8 @@ void AudioEngine::Play(AudioClipHandle handle, const AudioPlayParams &params, Au
     inst->Params = params;
 
     // Apply volume, pitch (adjusted by time dilation & AudioBus hierarchy), pan, loop
-    float busGain = GetEffectiveBusGain(params.BusName);
-    float busPitch = GetEffectiveBusPitch(params.BusName);
+    float busGain = GetEffectiveBusGainUnlocked(params.BusName);
+    float busPitch = GetEffectiveBusPitchUnlocked(params.BusName);
     float effectivePitch = Max(0.01f, params.Pitch * busPitch * s_State.TimeDilation);
     float effectiveVol = Max(0.0f, params.Volume * busGain * s_State.SFXVolume * s_State.MasterVolume);
 
@@ -781,11 +784,10 @@ float AudioEngine::GetBusPitch(const TEString &busName)
     return bus ? bus->Pitch : 1.0f;
 }
 
-float AudioEngine::GetEffectiveBusGain(const TEString &busName)
+static float GetEffectiveBusGainUnlocked(const TEString &busName)
 {
     if (busName.IsEmpty())
         return 1.0f;
-    TELockGuard<TEMutex> lock(s_State.Mutex);
 
     bool anySolo = false;
     for (const auto &pair : s_State.Buses)
@@ -820,11 +822,10 @@ float AudioEngine::GetEffectiveBusGain(const TEString &busName)
     return gain;
 }
 
-float AudioEngine::GetEffectiveBusPitch(const TEString &busName)
+static float GetEffectiveBusPitchUnlocked(const TEString &busName)
 {
     if (busName.IsEmpty())
         return 1.0f;
-    TELockGuard<TEMutex> lock(s_State.Mutex);
     float pitch = 1.0f;
     TEString cur = busName;
     for (int hop = 0; hop < 16 && !cur.IsEmpty(); ++hop)
@@ -838,6 +839,22 @@ float AudioEngine::GetEffectiveBusPitch(const TEString &busName)
         cur = bus->ParentBusName;
     }
     return Clamp(pitch, 0.25f, 4.0f);
+}
+
+float AudioEngine::GetEffectiveBusGain(const TEString &busName)
+{
+    if (busName.IsEmpty())
+        return 1.0f;
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    return GetEffectiveBusGainUnlocked(busName);
+}
+
+float AudioEngine::GetEffectiveBusPitch(const TEString &busName)
+{
+    if (busName.IsEmpty())
+        return 1.0f;
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    return GetEffectiveBusPitchUnlocked(busName);
 }
 
 void AudioEngine::StopBus(const TEString &busName)

@@ -1,62 +1,207 @@
 #include "Editor/DialogueAssetEditor.hpp"
-#include "Log.h"
 #include "Editor/UIIconAtlas.hpp"
+#include "EditorUtils.hpp"
+#include "Log.h"
+#include "Reflection/TEReflection.hpp"
+#include "TScriptMacros.hpp"
 #include "TimeGUI.hpp"
+#include "Utils/TEFileSystem.hpp"
+
+namespace
+{
+    TEString ExtractQuoted(const TEString &s, size_t startPos, size_t &outEndPos)
+    {
+        size_t q1 = s.find('"', startPos);
+        if (q1 == TEString::npos)
+        {
+            outEndPos = TEString::npos;
+            return "";
+        }
+        size_t q2 = s.find('"', q1 + 1);
+        if (q2 == TEString::npos)
+        {
+            outEndPos = TEString::npos;
+            return "";
+        }
+        outEndPos = q2 + 1;
+        return s.Mid(q1 + 1, q2 - q1 - 1);
+    }
+
+    struct RuntimeChoice
+    {
+        TEString Text;
+        TEString TargetNode;
+    };
+
+    struct RuntimeDialogueNode
+    {
+        TEString ID;
+        TEString Speaker;
+        TEString Text;
+        TEArray<RuntimeChoice> Choices;
+    };
+
+    struct DialogueRuntimeState
+    {
+        bool Active = false;
+        TEString CurrentNodeID;
+        TEMap<TEString, RuntimeDialogueNode> Nodes;
+    };
+
+    DialogueRuntimeState &GetDialogueRuntimeState()
+    {
+        static DialogueRuntimeState s_State;
+        return s_State;
+    }
+
+    void ParseRuntimeDialogue(const TEString &script, TEMap<TEString, RuntimeDialogueNode> &outNodes,
+                              TEString &outFirstNode)
+    {
+        outNodes.Clear();
+        outFirstNode = "";
+        TEArray<TEString> lines = script.Split('\n');
+        RuntimeDialogueNode cur;
+        bool inNode = false;
+        for (const auto &raw : lines)
+        {
+            TEString t = raw.Trim();
+            if (!inNode)
+            {
+                if (t.StartsWith("dialogue "))
+                {
+                    size_t endPos = 0;
+                    TEString id = ExtractQuoted(t, 9, endPos);
+                    if (!id.IsEmpty())
+                    {
+                        cur = RuntimeDialogueNode();
+                        cur.ID = id;
+                        inNode = true;
+                        if (outFirstNode.IsEmpty())
+                            outFirstNode = id;
+                    }
+                }
+            }
+            else
+            {
+                if (t == "}")
+                {
+                    outNodes[cur.ID] = cur;
+                    inNode = false;
+                }
+                else if (t.StartsWith("speaker:"))
+                {
+                    size_t endPos = 0;
+                    cur.Speaker = ExtractQuoted(t, 8, endPos);
+                }
+                else if (t.StartsWith("text:"))
+                {
+                    size_t endPos = 0;
+                    cur.Text = ExtractQuoted(t, 5, endPos);
+                }
+                else if (t.StartsWith("choice "))
+                {
+                    size_t endPos = 0;
+                    TEString cText = ExtractQuoted(t, 7, endPos);
+                    TEString cTarget;
+                    if (endPos != TEString::npos)
+                    {
+                        size_t arrow = t.find("->", endPos);
+                        if (arrow != TEString::npos)
+                            cTarget = ExtractQuoted(t, arrow + 2, endPos);
+                    }
+                    if (!cText.IsEmpty())
+                        cur.Choices.Add({cText, cTarget});
+                }
+            }
+        }
+    }
+} // namespace
+
+TE_FUNCTION_LAMBDA("Dialogue.Start", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.empty())
+        return TScriptValue::Bool(false);
+    TEString path = args[0].AsString();
+    if (!TEFileSystem::Exists(path))
+        return TScriptValue::Bool(false);
+    auto &st = GetDialogueRuntimeState();
+    TEString firstNode;
+    ParseRuntimeDialogue(TEFileSystem::ReadAllText(path), st.Nodes, firstNode);
+    TEString startNode = (args.size() >= 2 && !args[1].AsString().IsEmpty()) ? args[1].AsString() : firstNode;
+    if (!st.Nodes.Contains(startNode))
+        return TScriptValue::Bool(false);
+    st.CurrentNodeID = startNode;
+    st.Active = true;
+    return TScriptValue::Bool(true);
+});
+
+TE_FUNCTION_LAMBDA("Dialogue.SelectChoice", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    auto &st = GetDialogueRuntimeState();
+    if (!st.Active)
+        return TScriptValue::Bool(false);
+    const auto *node = st.Nodes.Find(st.CurrentNodeID);
+    int idx = args.empty() ? 0 : static_cast<int>(args[0].AsNumber());
+    if (!node || idx < 0 || idx >= static_cast<int>(node->Choices.size()))
+    {
+        st.Active = false;
+        return TScriptValue::Bool(false);
+    }
+    TEString target = node->Choices[static_cast<size_t>(idx)].TargetNode;
+    if (target.IsEmpty() || !st.Nodes.Contains(target))
+    {
+        st.Active = false;
+        return TScriptValue::Bool(false);
+    }
+    st.CurrentNodeID = target;
+    return TScriptValue::Bool(true);
+});
+
+TE_FUNCTION_LAMBDA("Dialogue.GetCurrentSpeaker", [](const TEArray<TScriptValue> &) -> TScriptValue {
+    auto &st = GetDialogueRuntimeState();
+    const auto *node = st.Active ? st.Nodes.Find(st.CurrentNodeID) : nullptr;
+    return TScriptValue::String(node ? node->Speaker : "");
+});
+
+TE_FUNCTION_LAMBDA("Dialogue.GetCurrentText", [](const TEArray<TScriptValue> &) -> TScriptValue {
+    auto &st = GetDialogueRuntimeState();
+    const auto *node = st.Active ? st.Nodes.Find(st.CurrentNodeID) : nullptr;
+    return TScriptValue::String(node ? node->Text : "");
+});
+
+TE_FUNCTION_LAMBDA("Dialogue.GetChoiceCount", [](const TEArray<TScriptValue> &) -> TScriptValue {
+    auto &st = GetDialogueRuntimeState();
+    const auto *node = st.Active ? st.Nodes.Find(st.CurrentNodeID) : nullptr;
+    return TScriptValue::Number(node ? static_cast<double>(node->Choices.size()) : 0.0);
+});
+
+TE_FUNCTION_LAMBDA("Dialogue.IsActive", [](const TEArray<TScriptValue> &) -> TScriptValue {
+    return TScriptValue::Bool(GetDialogueRuntimeState().Active);
+});
 
 DialogueAssetEditor::DialogueAssetEditor() : DualViewAssetEditor(/*hasViewport=*/true)
 {
-    auto &palette = m_Canvas.GetPalette();
-
-    palette.RegisterNode("Dialogue Line", "Dialogue", "DialogueLineNode", "Single line of spoken dialogue with speaker name",
-        []() -> TERef<GraphNode>
-        {
-            auto node = CreateRef<GraphNode>();
-            node->Title = "Dialogue Line";
-            node->NodeType = "DialogueLineNode";
-            node->Category = "Dialogue";
-            node->HeaderColor = TEColor(0.4f, 0.3f, 0.8f, 1.0f);
-            GraphPinType flowType(GraphPinKind::Flow, "Flow", TEColor::White());
-            node->InputPins.Add(GraphPin(0, 0, "In", flowType, PinDirection::Input));
-            node->OutputPins.Add(GraphPin(0, 0, "Next", flowType, PinDirection::Output));
-            return node;
-        });
-
-    palette.RegisterNode("Player Choice", "Choices", "DialogueChoiceNode", "Branching choices presented to the player",
-        []() -> TERef<GraphNode>
-        {
-            auto node = CreateRef<GraphNode>();
-            node->Title = "Choice";
-            node->NodeType = "DialogueChoiceNode";
-            node->Category = "Choices";
-            node->HeaderColor = TEColor(0.2f, 0.6f, 0.8f, 1.0f);
-            GraphPinType flowType(GraphPinKind::Flow, "Flow", TEColor::White());
-            node->InputPins.Add(GraphPin(0, 0, "In", flowType, PinDirection::Input));
-            node->OutputPins.Add(GraphPin(0, 0, "Choice 1", flowType, PinDirection::Output));
-            node->OutputPins.Add(GraphPin(0, 0, "Choice 2", flowType, PinDirection::Output));
-            return node;
-        });
+    m_CodeEditor.SetLanguage(ECodeLanguage::TScript);
 }
 
 TEString DialogueAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
+    (void)name;
     return "---BeginTScript---\n"
            "// TimeEngine Narrative Dialogue Tree\n"
            "dialogue \"Start\" {\n"
            "    speaker: \"Narrator\";\n"
-           "    text: \"Welcome to TimeEngine! Where would you like to go?\";\n"
-           "\n"
+           "    text: \"Welcome to TimeEngine! Where would you like to go?\";\n\n"
            "    choice \"Visit the Town\" -> \"Town\";\n"
            "    choice \"Explore the Ruins\" -> \"Ruins\";\n"
-           "}\n"
-           "\n"
+           "}\n\n"
            "dialogue \"Town\" {\n"
            "    speaker: \"Merchant\";\n"
-           "    text: \"Safe travels, adventurer!\";\n"
-           "}\n"
-           "\n"
+           "    text: \"Safe travels, adventurer!\";\n\n"
+           "    choice \"Back to Crossroads\" -> \"Start\";\n"
+           "}\n\n"
            "dialogue \"Ruins\" {\n"
            "    speaker: \"Narrator\";\n"
-           "    text: \"An ancient clockwork mechanism hums softly.\";\n"
+           "    text: \"An ancient clockwork mechanism hums softly.\";\n\n"
+           "    choice \"Back to Crossroads\" -> \"Start\";\n"
            "}\n"
            "---EndTScript---\n";
 }
@@ -65,118 +210,292 @@ void DialogueAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) c
 {
     TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     UIIconAtlas::Get().DrawIcon(dl, "DialogueRunnerPlugin/PluginIcon", min, max);
-    /* Legacy procedural icon:
-    float w = max.x - min.x;
-    float pad = w * 0.12f;
+}
 
-    // Indigo / Violet background
-    dl.AddRectFilled(min, max, TIMEGUI_COL32(95, 60, 180, 230), 4.0f);
+void DialogueAssetEditor::ParseDialogueFromScript(const TEString &script)
+{
+    m_LastParsedScript = script;
+    m_Nodes.Clear();
 
-    TEVector2 cMin(min.x + pad, min.y + pad);
-    TEVector2 cMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(cMin, cMax, TIMEGUI_COL32(20, 15, 35, 255), 2.0f);
+    TEArray<TEString> lines = script.Split('\n');
+    ParsedDialogueNode cur;
+    bool inNode = false;
 
-    float cx = (cMin.x + cMax.x) * 0.5f;
-    float cy = (cMin.y + cMax.y) * 0.5f;
+    for (const auto &raw : lines)
+    {
+        TEString t = raw.Trim();
+        if (!inNode)
+        {
+            if (t.StartsWith("dialogue "))
+            {
+                size_t endPos = 0;
+                TEString id = ExtractQuoted(t, 9, endPos);
+                if (!id.IsEmpty())
+                {
+                    cur = ParsedDialogueNode();
+                    cur.ID = id;
+                    inNode = true;
+                }
+            }
+        }
+        else
+        {
+            if (t == "}")
+            {
+                m_Nodes.Add(cur);
+                inNode = false;
+            }
+            else if (t.StartsWith("speaker:"))
+            {
+                size_t endPos = 0;
+                cur.Speaker = ExtractQuoted(t, 8, endPos);
+            }
+            else if (t.StartsWith("text:"))
+            {
+                size_t endPos = 0;
+                cur.Text = ExtractQuoted(t, 5, endPos);
+            }
+            else if (t.StartsWith("choice "))
+            {
+                size_t endPos = 0;
+                TEString cText = ExtractQuoted(t, 7, endPos);
+                TEString cTarget;
+                if (endPos != TEString::npos)
+                {
+                    size_t arrow = t.find("->", endPos);
+                    if (arrow != TEString::npos)
+                        cTarget = ExtractQuoted(t, arrow + 2, endPos);
+                }
+                if (!cText.IsEmpty())
+                    cur.Choices.Add({cText, cTarget});
+            }
+        }
+    }
 
-    // Chat speech bubble icon
-    dl.AddRectFilled(TEVector2(cx - 7.0f, cy - 5.0f), TEVector2(cx + 7.0f, cy + 3.0f), TIMEGUI_COL32(160, 130, 255, 255), 2.0f);
-    dl.AddTriangleFilled(TEVector2(cx - 3.0f, cy + 3.0f), TEVector2(cx - 6.0f, cy + 7.0f), TEVector2(cx + 1.0f, cy + 3.0f), TIMEGUI_COL32(160, 130, 255, 255));
-    */
+    if (!m_Nodes.IsEmpty() && !FindNode(m_ActiveNodeID))
+        m_ActiveNodeID = m_Nodes[0].ID;
+}
+
+void DialogueAssetEditor::SyncNodesToScript(EditorTab &tab)
+{
+    TEString out = "// TimeEngine Narrative Dialogue Tree\n";
+    for (size_t i = 0; i < m_Nodes.size(); ++i)
+    {
+        const auto &n = m_Nodes[i];
+        out += "dialogue \"" + n.ID + "\" {\n";
+        out += "    speaker: \"" + n.Speaker + "\";\n";
+        out += "    text: \"" + n.Text + "\";\n";
+        if (!n.Choices.IsEmpty())
+            out += "\n";
+        for (const auto &c : n.Choices)
+            out += "    choice \"" + c.Text + "\" -> \"" + c.TargetNode + "\";\n";
+        out += "}\n";
+        if (i + 1 < m_Nodes.size())
+            out += "\n";
+    }
+    m_LastParsedScript = out;
+    m_CodeEditor.SetText(out);
+    AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+}
+
+DialogueAssetEditor::ParsedDialogueNode *DialogueAssetEditor::FindNode(const TEString &id)
+{
+    for (auto &n : m_Nodes)
+    {
+        if (n.ID == id)
+            return &n;
+    }
+    return nullptr;
+}
+
+void DialogueAssetEditor::OnSyncScriptToAsset(EditorTab &tab, const TEString &inScript)
+{
+    (void)tab;
+    if (inScript != m_LastParsedScript)
+        ParseDialogueFromScript(inScript);
 }
 
 void DialogueAssetEditor::OnDrawViewport(const TEVector2 &size)
 {
-    TimeGUI::TextColored(TEColor(0.6f, 0.5f, 1.0f, 1.0f), "Dialogue Live Playback Simulator");
-    TimeGUI::Separator();
+    TEString curText = m_CodeEditor.GetText();
+    if (curText != m_LastParsedScript)
+        ParseDialogueFromScript(curText);
 
-    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    EditorUtils::DrawSectionHeader("Dialogue Live Playback Simulator");
+
+    if (EditorUtils::WarningIconButton("Restart", "Playback/RestartIcon", TEVector2(88.0f, 24.0f)))
+    {
+        m_History.Clear();
+        if (!m_Nodes.IsEmpty())
+            m_ActiveNodeID = m_Nodes[0].ID;
+    }
+    TimeGUI::SameLine();
+    if (EditorUtils::PrimaryIconButton("Back", "UI/LeftArrowIcon", TEVector2(74.0f, 24.0f)) && !m_History.IsEmpty())
+    {
+        m_ActiveNodeID = m_History[m_History.size() - 1];
+        m_History.RemoveAt(m_History.size() - 1);
+    }
+    TimeGUI::TextDisabled("Node: [%s]", m_ActiveNodeID.c_str());
+
+    TimeGUI::Spacing();
+
+    ParsedDialogueNode *active = FindNode(m_ActiveNodeID);
+    if (!active)
+    {
+        TimeGUI::TextDisabled("No dialogue nodes parsed.");
+        return;
+    }
+
     TEVector2 cursor = TimeGUI::GetCursorScreenPos();
-    float previewW = size.x;
-    float previewH = Max(100.0f, size.y - 30.0f);
+    float previewW = Max(160.0f, size.x - 8.0f);
+    float previewH = Max(120.0f, size.y - 88.0f);
+    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    dl.AddRectFilled(cursor, TEVector2(cursor.x + previewW, cursor.y + previewH), TIMEGUI_COL32(18, 15, 30, 255), 6.0f);
+    dl.AddRect(cursor, TEVector2(cursor.x + previewW, cursor.y + previewH), TIMEGUI_COL32(95, 70, 175, 255), 6.0f, 1.5f);
 
-    dl.AddRectFilled(cursor, TEVector2(cursor.x + previewW, cursor.y + previewH), TIMEGUI_COL32(15, 12, 25, 255), 4.0f);
+    TimeGUI::SetCursorScreenPos(TEVector2(cursor.x + 12.0f, cursor.y + 10.0f));
+    TimeGUI::BeginChild("##DialogueSimBox", TEVector2(previewW - 24.0f, previewH - 20.0f), false);
 
-    // Render dialogue preview box
-    TEVector2 boxMin(cursor.x + 10.0f, cursor.y + previewH * 0.55f);
-    TEVector2 boxMax(cursor.x + previewW - 10.0f, cursor.y + previewH - 10.0f);
-    dl.AddRectFilled(boxMin, boxMax, TIMEGUI_COL32(28, 22, 45, 240), 4.0f);
-    dl.AddRect(boxMin, boxMax, TIMEGUI_COL32(110, 80, 200, 255), 4.0f, 1.5f);
+    TimeGUI::TextColored(TEColor(0.95f, 0.78f, 0.30f, 1.0f), "%s", active->Speaker.c_str());
+    TimeGUI::Separator();
+    TimeGUI::TextWrapped("%s", active->Text.c_str());
+    TimeGUI::Spacing();
+
+    for (size_t i = 0; i < active->Choices.size(); ++i)
+    {
+        const auto &c = active->Choices[i];
+        TEString btnLabel = c.Text + "##SimChoice" + TEString::FromInt(static_cast<int>(i));
+        if (EditorUtils::PrimaryButton(btnLabel.c_str(), TEVector2(-1.0f, 24.0f)))
+        {
+            if (!c.TargetNode.IsEmpty() && FindNode(c.TargetNode))
+            {
+                m_History.Add(m_ActiveNodeID);
+                m_ActiveNodeID = c.TargetNode;
+            }
+        }
+    }
+
+    TimeGUI::EndChild();
 }
 
 void DialogueAssetEditor::OnDrawVarEdit(EditorTab &tab)
 {
-    TimeGUI::TextColored(TEColor(0.2f, 0.85f, 1.0f, 1.0f), "Dialogue Node Properties");
-    TimeGUI::Separator();
+    TEString curText = m_CodeEditor.GetText();
+    if (curText != m_LastParsedScript)
+        ParseDialogueFromScript(curText);
 
-    static TEString speaker = "Narrator";
-    TimeGUI::InputText("Speaker Name", speaker);
+    const float fieldStartX = 96.0f;
+    const float fieldW = Max(80.0f, TimeGUI::GetContentRegionAvail().x - fieldStartX - 10.0f);
 
-    static TEString text = "Welcome to the world!";
-    TimeGUI::InputTextMultiline("Dialogue Line", text, TEVector2(-1.0f, 60.0f));
+    EditorUtils::DrawSectionHeader("Dialogue Node Properties");
 
-    TimeGUI::Spacing();
-    TimeGUI::TextColored(TEColor(0.8f, 0.7f, 1.0f, 1.0f), "Choices & Branching");
-    TimeGUI::Separator();
-    if (TimeGUI::Button("+ Add Choice Option", TEVector2(-1.0f, 24.0f)))
+    if (m_Nodes.IsEmpty())
     {
+        TimeGUI::TextWrapped("Add a dialogue \"Start\" { ... } block in the script.");
+        return;
     }
+
+    TimeGUI::Text("Active Node");
+    TimeGUI::SameLine();
+    TimeGUI::SetCursorPosX(fieldStartX);
+    TimeGUI::SetNextItemWidth(fieldW);
+    if (TimeGUI::BeginCombo("##ActiveDialogueNode", m_ActiveNodeID.c_str()))
+    {
+        for (const auto &n : m_Nodes)
+        {
+            if (TimeGUI::Selectable(n.ID.c_str(), n.ID == m_ActiveNodeID))
+                m_ActiveNodeID = n.ID;
+        }
+        TimeGUI::EndCombo();
+    }
+
+    ParsedDialogueNode *active = FindNode(m_ActiveNodeID);
+    if (!active)
+        return;
+
+    bool changed = false;
+
+    TimeGUI::Text("Speaker");
+    TimeGUI::SameLine();
+    TimeGUI::SetCursorPosX(fieldStartX);
+    TimeGUI::SetNextItemWidth(fieldW);
+    if (TimeGUI::InputText("##DialogueSpeaker", active->Speaker))
+        changed = true;
+
+    TimeGUI::Text("Line");
+    TimeGUI::SameLine();
+    TimeGUI::SetCursorPosX(fieldStartX);
+    if (TimeGUI::InputTextMultiline("##DialogueLine", active->Text, TEVector2(fieldW, 64.0f)))
+        changed = true;
+
+    EditorUtils::DrawSectionHeader("Choices & Branching");
+
+    if (EditorUtils::SuccessButton("+ Add Choice", TEVector2(-1.0f, 22.0f)))
+    {
+        active->Choices.Add({"Continue", m_Nodes[0].ID});
+        changed = true;
+    }
+
+    int removeChoiceIdx = -1;
+    const float iconColX = TimeGUI::GetWindowWidth() - 30.0f;
+    const float choiceAvail = Max(80.0f, iconColX - 12.0f);
+
+    for (size_t i = 0; i < active->Choices.size(); ++i)
+    {
+        TimeGUI::PushID(static_cast<int>(i));
+        auto &c = active->Choices[i];
+
+        TimeGUI::SetNextItemWidth(choiceAvail * 0.52f);
+        if (TimeGUI::InputText("##CText", c.Text))
+            changed = true;
+
+        TimeGUI::SameLine();
+        TimeGUI::SetNextItemWidth(choiceAvail * 0.44f);
+        if (TimeGUI::InputText("##CTarget", c.TargetNode))
+            changed = true;
+
+        TimeGUI::SameLine();
+        TimeGUI::SetCursorPosX(iconColX);
+        if (TimeGUI::InvisibleButton("##DelChoice", TEVector2(20.0f, 20.0f)))
+            removeChoiceIdx = static_cast<int>(i);
+        {
+            TEVector2 bMin = TimeGUI::GetItemRectMin();
+            TEVector2 bMax = TimeGUI::GetItemRectMax();
+            TEVector2 center((bMin.x + bMax.x) * 0.5f, (bMin.y + bMax.y) * 0.5f);
+            TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+            unsigned int col = TimeGUI::IsItemHovered() ? 0xFF8888FF : TIMEGUI_COL32(235, 95, 95, 255);
+            UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", TEVector2(center.x - 6.0f, center.y - 6.0f),
+                                        TEVector2(center.x + 6.0f, center.y + 6.0f), col);
+        }
+
+        TimeGUI::PopID();
+    }
+
+    if (removeChoiceIdx >= 0)
+    {
+        active->Choices.RemoveAt(static_cast<size_t>(removeChoiceIdx));
+        changed = true;
+    }
+
+    if (changed)
+        SyncNodesToScript(tab);
 }
 
 void DialogueAssetEditor::OnGraphToScript(Graph &graph, TEString &outScript)
 {
+    (void)graph;
     if (outScript.IsEmpty())
-    {
-        outScript = "// TimeEngine Narrative Dialogue Script\n"
-                    "dialogue_node StartNode {\n"
-                    "    speaker: \"Narrator\";\n"
-                    "    text: \"Welcome to TimeEngine!\";\n"
-                    "\n"
-                    "    choice \"Continue Journey\" -> Node_Town;\n"
-                    "    choice \"Explore Ruins\" -> Node_Ruins;\n"
-                    "}\n";
-    }
+        outScript = CreateDefaultTemplate("DialogueTree");
 }
 
 bool DialogueAssetEditor::OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError)
 {
-    if (outGraph.GetNodes().IsEmpty())
+    (void)outGraph;
+    ParseDialogueFromScript(inScript);
+    if (m_Nodes.IsEmpty())
     {
-        GraphPinType flowType(GraphPinKind::Flow, "Flow", TEColor(1.0f, 1.0f, 1.0f, 1.0f));
-
-        auto startNode = CreateRef<GraphNode>();
-        startNode->ID = 1;
-        startNode->Title = "Start: Welcome";
-        startNode->NodeType = "DialogueLineNode";
-        startNode->Position = TEVector2(80.0f, 120.0f);
-        startNode->InputPins.Add(GraphPin(101, 1, "Entry", flowType, PinDirection::Input));
-        startNode->OutputPins.Add(GraphPin(102, 1, "Option A", flowType, PinDirection::Output));
-        startNode->OutputPins.Add(GraphPin(103, 1, "Option B", flowType, PinDirection::Output));
-
-        auto townNode = CreateRef<GraphNode>();
-        townNode->ID = 2;
-        townNode->Title = "Town Square";
-        townNode->NodeType = "DialogueLineNode";
-        townNode->Position = TEVector2(360.0f, 60.0f);
-        townNode->InputPins.Add(GraphPin(201, 2, "Enter", flowType, PinDirection::Input));
-        townNode->OutputPins.Add(GraphPin(202, 2, "Exit", flowType, PinDirection::Output));
-
-        auto ruinsNode = CreateRef<GraphNode>();
-        ruinsNode->ID = 3;
-        ruinsNode->Title = "Ancient Ruins";
-        ruinsNode->NodeType = "DialogueLineNode";
-        ruinsNode->Position = TEVector2(360.0f, 200.0f);
-        ruinsNode->InputPins.Add(GraphPin(301, 3, "Enter", flowType, PinDirection::Input));
-        ruinsNode->OutputPins.Add(GraphPin(302, 3, "Exit", flowType, PinDirection::Output));
-
-        outGraph.GetNodes().Add(startNode);
-        outGraph.GetNodes().Add(townNode);
-        outGraph.GetNodes().Add(ruinsNode);
-
-        outGraph.GetConnections().Add(GraphConnection(1, 1, 102, 2, 201));
-        outGraph.GetConnections().Add(GraphConnection(2, 1, 103, 3, 301));
+        outError = "No dialogue \"NodeID\" { ... } blocks found.";
+        return false;
     }
     return true;
 }
-
-TE_REGISTER_ASSET_EDITOR(DialogueAssetEditor);

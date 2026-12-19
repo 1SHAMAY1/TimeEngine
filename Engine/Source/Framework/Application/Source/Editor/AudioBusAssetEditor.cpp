@@ -42,7 +42,7 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     TimeGUI::TextDisabled("(%s)", tab.AssetPath.GetFilename().c_str());
 
-    TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 220.0f);
+    TimeGUI::SameLine(Max(220.0f, TimeGUI::GetWindowWidth() - 256.0f));
     if (EditorUtils::PrimaryIconButton("Test Bus", "Playback/PlayButtonIcon", TEVector2(102.0f, 24.0f)))
     {
         if (!AudioEngine::IsInitialized())

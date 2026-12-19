@@ -110,7 +110,7 @@ void AudioAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::TextColored(TEVector4(0.3f, 0.85f, 0.95f, 1.0f), "Audio Clip: %s", tab.AssetPath.c_str());
     TimeGUI::SameLine();
-    if (EditorUtils::SuccessButton("Save (Ctrl+S)##AudioSave"))
+    if (EditorUtils::SuccessIconButton("Save (Ctrl+S)##AudioSave", "UI/SaveIcon"))
     {
         SaveTab(tab);
     }
@@ -164,13 +164,14 @@ void AudioAssetEditor::DrawEditor(EditorTab &tab)
     bool changed = false;
 
     EditorUtils::DrawSectionHeader("Audio Clip");
-    if (TimeGUI::InputText("Clip Path##AudioClipPath", m_ClipPath))
+    TimeGUI::SetNextItemWidth(Max(120.0f, TimeGUI::GetContentRegionAvail().x - 102.0f));
+    if (TimeGUI::InputText("##AudioClipPath", m_ClipPath))
     {
         m_LastPlayError.Clear();
         changed = true;
     }
     TimeGUI::SameLine();
-    if (EditorUtils::PrimaryButton("Browse##AudioClipBrowse", TEVector2(70.0f, 0.0f)))
+    if (EditorUtils::PrimaryIconButton("Browse##AudioClipBrowse", "Assets/Core/FolderIcon", TEVector2(90.0f, 24.0f)))
     {
         TEString picked = PlatformUtils::OpenFile(
             "Audio Files (*.wav;*.mp3;*.ogg;*.flac)\0*.wav;*.mp3;*.ogg;*.flac\0All Files (*.*)\0*.*\0");
@@ -200,7 +201,7 @@ void AudioAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::Spacing();
     EditorUtils::DrawSectionHeader("Playback");
-    if (EditorUtils::SuccessButton("Play Preview", TEVector2(120.0f, 32.0f)))
+    if (EditorUtils::SuccessIconButton("Play Preview", "Playback/PlayButtonIcon", TEVector2(132.0f, 32.0f)))
     {
         if (!AudioEngine::IsInitialized())
             AudioEngine::Initialize();
@@ -230,7 +231,7 @@ void AudioAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TimeGUI::SameLine();
-    if (EditorUtils::DangerButton("Stop All##AudioStop", TEVector2(90.0f, 32.0f)))
+    if (EditorUtils::DangerIconButton("Stop All##AudioStop", "Playback/StopIcon", TEVector2(102.0f, 32.0f)))
     {
         if (AudioEngine::IsInitialized())
             AudioEngine::StopAll();

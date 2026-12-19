@@ -70,6 +70,13 @@ bool DualViewAssetEditor::LoadTwoSectionAsset(const TEString &filepath, TEString
                 }
                 return true;
             }
+            else
+            {
+                outScript = defaultTemplate.Trim();
+                TEString parseErr;
+                OnScriptToGraph(outScript, outGraph, parseErr);
+                return true;
+            }
         }
         return false;
     }
@@ -169,8 +176,12 @@ void DualViewAssetEditor::OnDrawToolbar(EditorTab &tab)
 
     TimeGUI::TextColored(TEColor(0.25f, 0.85f, 1.0f, 1.0f), "%s", displayName.c_str());
 
-    float availX = TimeGUI::GetContentRegionAvail().x;
-    float buttonGroupWidth = 250.0f + 105.0f; // View buttons + Save button
+    TEVector2 avail = TimeGUI::GetContentRegionAvail();
+    float availX = avail.x;
+    float compileW = 142.0f;
+    float saveW = 124.0f;
+    float graphBtnW = 114.0f;
+    float buttonGroupWidth = compileW + saveW + 8.0f + (m_AllowGraphView ? (graphBtnW * 2.0f + 16.0f) : 0.0f);
 
     // Dynamically right-align toolbar buttons without colliding with title
     if (availX > buttonGroupWidth + 10.0f)
@@ -185,7 +196,9 @@ void DualViewAssetEditor::OnDrawToolbar(EditorTab &tab)
     if (m_AllowGraphView)
     {
         bool isGraph = (m_ViewMode != DualEditorViewMode::CodeOnly);
-        if (TimeGUI::Button(isGraph ? "[Visual Graph]" : "Visual Graph", TEVector2(110.0f, 24.0f)))
+        bool graphClicked = isGraph ? EditorUtils::PrimaryButton("[Visual Graph]", TEVector2(graphBtnW, 24.0f))
+                                    : TimeGUI::Button("Visual Graph", TEVector2(graphBtnW, 24.0f));
+        if (graphClicked)
         {
             if (m_ViewMode == DualEditorViewMode::CodeOnly)
             {
@@ -195,7 +208,9 @@ void DualViewAssetEditor::OnDrawToolbar(EditorTab &tab)
             m_ViewMode = DualEditorViewMode::GraphOnly;
         }
         TimeGUI::SameLine();
-        if (TimeGUI::Button(!isGraph ? "[Code Editor]" : "Code Editor", TEVector2(110.0f, 24.0f)))
+        bool codeClicked = !isGraph ? EditorUtils::PrimaryButton("[Code Editor]", TEVector2(graphBtnW, 24.0f))
+                                    : TimeGUI::Button("Code Editor", TEVector2(graphBtnW, 24.0f));
+        if (codeClicked)
         {
             if (m_ViewMode != DualEditorViewMode::CodeOnly)
             {
@@ -207,25 +222,19 @@ void DualViewAssetEditor::OnDrawToolbar(EditorTab &tab)
         }
         TimeGUI::SameLine();
     }
-    if (EditorUtils::PrimaryButton("Compile / Check", TEVector2(115.0f, 24.0f)))
+    if (EditorUtils::PrimaryIconButton("Compile / Check", "UI/CompileIcon", TEVector2(compileW, 24.0f)))
     {
         ValidateAndSyncScript(tab.AssetPath, m_CodeEditor.GetText(), &tab);
     }
     TimeGUI::SameLine();
 
     bool isDirty = AssetEditorRegistry::IsAssetDirty(tab.AssetPath);
-    if (isDirty)
-    {
-        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.70f, 0.45f, 0.12f, 0.90f));
-        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.85f, 0.55f, 0.18f, 1.00f));
-    }
-    if (EditorUtils::SuccessButton("Save (Ctrl+S)", TEVector2(95.0f, 24.0f)))
+    bool saveClicked = isDirty
+                           ? EditorUtils::WarningIconButton("Save (Ctrl+S)", "UI/SaveIcon", TEVector2(saveW, 24.0f))
+                           : EditorUtils::SuccessIconButton("Save (Ctrl+S)", "UI/SaveIcon", TEVector2(saveW, 24.0f));
+    if (saveClicked)
     {
         SaveTab(tab);
-    }
-    if (isDirty)
-    {
-        TimeGUI::PopStyleColor(2);
     }
 }
 

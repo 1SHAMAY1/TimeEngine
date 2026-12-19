@@ -181,13 +181,14 @@ void ParticleAssetEditor::OnDrawViewport(const TEVector2 &size)
     SyncFromScript(m_CodeEditor.GetText());
 
     // Simulation Toolbar
-    if (m_SimPlaying ? EditorUtils::WarningButton("Pause", TEVector2(60.0f, 22.0f))
-                     : EditorUtils::SuccessButton("Play", TEVector2(60.0f, 22.0f)))
+    float toolbarAvailW = TimeGUI::GetContentRegionAvail().x;
+    if (m_SimPlaying ? EditorUtils::WarningButton("Pause", TEVector2(54.0f, 22.0f))
+                     : EditorUtils::SuccessButton("Play", TEVector2(54.0f, 22.0f)))
     {
         m_SimPlaying = !m_SimPlaying;
     }
     TimeGUI::SameLine();
-    if (EditorUtils::PrimaryButton("Burst +20", TEVector2(80.0f, 22.0f)))
+    if (EditorUtils::PrimaryButton("Burst +20", TEVector2(74.0f, 22.0f)))
     {
         for (int b = 0; b < 20; ++b)
         {
@@ -204,9 +205,10 @@ void ParticleAssetEditor::OnDrawViewport(const TEVector2 &size)
         }
     }
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Reset", TEVector2(54.0f, 22.0f)))
+    if (TimeGUI::Button("Reset", TEVector2(48.0f, 22.0f)))
         m_Particles.Clear();
-    TimeGUI::SameLine();
+    if (toolbarAvailW >= 275.0f)
+        TimeGUI::SameLine();
     TimeGUI::TextDisabled("Active: %zu", m_Particles.Size());
 
     // Step simulation
@@ -290,7 +292,7 @@ void ParticleAssetEditor::OnDrawVarEdit(EditorTab &tab)
     SyncFromScript(m_CodeEditor.GetText());
 
     EditorUtils::DrawSectionHeader("Emitter Parameters");
-    const float labelW = 130.0f;
+    const float labelW = Clamp(TimeGUI::GetContentRegionAvail().x * 0.36f, 84.0f, 110.0f);
     const float fieldX = TimeGUI::GetCursorPosX() + labelW;
     const float fieldW = Max(100.0f, TimeGUI::GetContentRegionAvail().x - labelW - 10.0f);
     bool changed = false;
