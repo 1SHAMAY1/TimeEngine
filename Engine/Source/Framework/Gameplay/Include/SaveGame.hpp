@@ -118,5 +118,15 @@ protected:
     TEMap<TEString, bool> m_BoolData;
 
     TEString m_SerializedWorldState;
-    TEString m_SourceText = "// TimeEngine SaveGame Script\nfunction OnSave() {\n}\n\nfunction OnLoad() {\n}\n";
+    TEString m_SourceText =
+        "// TimeEngine SaveGame Script\n"
+        "class GameSaveData : SaveGame\n\n"
+        "    on_save() {\n"
+        "        SaveGame.CaptureWorldState()\n"
+        "        TE_CORE_INFO(\"Saved game state.\")\n"
+        "    }\n\n"
+        "    on_load() {\n"
+        "        SaveGame.RestoreWorldState()\n"
+        "        TE_CORE_INFO(\"Loaded game state.\")\n"
+        "    }\n";
 };

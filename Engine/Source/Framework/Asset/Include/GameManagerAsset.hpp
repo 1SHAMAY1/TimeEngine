@@ -36,6 +36,8 @@ public:
         clone->m_Name = m_Name;
         clone->m_PlayerAssetPath = m_PlayerAssetPath;
         clone->m_ControllerAssetPath = m_ControllerAssetPath;
+        clone->m_bAutoSpawnPlayer = m_bAutoSpawnPlayer;
+        clone->m_DefaultTimeScale = m_DefaultTimeScale;
         clone->m_SourceText = m_SourceText;
         return clone;
     }
@@ -50,6 +52,12 @@ public:
     const TEString &GetControllerAssetPath() const { return m_ControllerAssetPath; }
     void SetControllerAssetPath(const TEString &path) { m_ControllerAssetPath = path; }
 
+    bool GetAutoSpawnPlayer() const { return m_bAutoSpawnPlayer; }
+    void SetAutoSpawnPlayer(bool autoSpawn) { m_bAutoSpawnPlayer = autoSpawn; }
+
+    float GetDefaultTimeScale() const { return m_DefaultTimeScale; }
+    void SetDefaultTimeScale(float scale) { m_DefaultTimeScale = scale; }
+
     const TEString &GetSourceText() const { return m_SourceText; }
     void SetSourceText(const TEString &text) { m_SourceText = text; }
 
@@ -58,10 +66,17 @@ private:
     TEString m_Name = "NewGameManager";
     TEString m_PlayerAssetPath = "";
     TEString m_ControllerAssetPath = "";
+    bool m_bAutoSpawnPlayer = true;
+    float m_DefaultTimeScale = 1.0f;
     TEString m_SourceText =
+        "// TimeEngine Game Manager Script\n"
         "class GameRuleManager : TComponent\n\n"
+        "    int score = 0\n"
+        "    float match_time = 120.00\n"
+        "    bool is_paused = false\n\n"
         "    on_ready() {\n"
-        "        TE_CORE_INFO(\"Game Manager initialized.\");\n"
+        "        GameManager.StartMatch()\n"
+        "        TE_CORE_INFO(\"Game Manager initialized.\")\n"
         "    }\n\n"
         "    on_update(float dt) {\n"
         "    }\n";

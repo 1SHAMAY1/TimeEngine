@@ -12,6 +12,7 @@ public:
     virtual ~StateNode() override = default;
 
     TEString StateName = "State";
+    uint64_t ParentStateID = 0;
     TEArray<TERef<IStateTask>> EnterTasks;
     TEArray<TERef<IStateTask>> TickTasks;
     TEArray<TERef<IStateTask>> ExitTasks;

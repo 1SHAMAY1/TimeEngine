@@ -10,10 +10,34 @@ public:
 
     virtual void UpdateInput() override
     {
-        // Evaluates movement input mapped from active InputMappingContext
-        if (MappingContext)
+        if (!bInputEnabled || !MappingContext)
+            return;
+        if (GetControlledObject() && !GetControlledObject()->IsInputEnabled())
+            return;
+
+        TEArray<InputActionBinding> activeBindings;
+        for (const auto &m : MappingContext->Mappings)
         {
-            // Evaluate mapped actions (MoveLeft, MoveRight, MoveUp, MoveDown, Jump)
+            InputActionValue val = GetActionValue(m.Action.Name);
+            bool triggered = (m.Action.ValueType == EInputActionValueType::Digital) ? val.GetDigital() : (Abs(val.GetAxis1D()) > 0.0f);
+            if (!triggered)
+                continue;
+
+            InputActionBinding binding;
+            binding.actionName = m.Action.Name;
+            binding.isTriggered = true;
+            binding.axisValue = val.GetAxis1D();
+            activeBindings.Add(binding);
+        }
+
+        if (!activeBindings.IsEmpty())
+        {
+            for (auto &script : m_Scripts)
+            {
+                script.DispatchInput(activeBindings);
+                for (const auto &b : activeBindings)
+                    script.DispatchAction(b.actionName, b.axisValue);
+            }
         }
     }
 

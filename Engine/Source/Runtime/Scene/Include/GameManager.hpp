@@ -14,6 +14,12 @@ public:
     void RegisterGameplayComponents();
     void Init();
     void Update(float dt);
+
+    void SetActiveController(PlayerControllerBase *controller) { m_ActiveController = controller; }
+    PlayerControllerBase *GetActiveController() const { return m_ActiveController; }
+
+private:
+    PlayerControllerBase *m_ActiveController = nullptr;
 };
 
 TE_CLASS()

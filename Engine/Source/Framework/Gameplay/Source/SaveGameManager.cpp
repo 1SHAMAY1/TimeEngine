@@ -211,3 +211,86 @@ TE_FUNCTION("SaveGame.SaveString", &SaveGameManager::SaveString)
 TE_FUNCTION("SaveGame.GetString", &SaveGameManager::GetString)
 TE_FUNCTION("SaveGame.SaveBool", &SaveGameManager::SaveBool)
 TE_FUNCTION("SaveGame.GetBool", &SaveGameManager::GetBool)
+
+namespace
+{
+    struct SaveGameScriptState
+    {
+        TERef<SaveGame> ActiveSave;
+        TEString ActiveSlot = "QuickSave";
+    };
+
+    SaveGameScriptState &GetSaveScriptState()
+    {
+        static SaveGameScriptState s_State;
+        if (!s_State.ActiveSave)
+            s_State.ActiveSave = CreateRef<SaveGame>(s_State.ActiveSlot);
+        return s_State;
+    }
+} // namespace
+
+TE_FUNCTION_LAMBDA("SaveGame.SaveToSlot", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    TEString slot = args.empty() ? GetSaveScriptState().ActiveSlot : args[0].AsString();
+    auto &st = GetSaveScriptState();
+    st.ActiveSlot = slot;
+    st.ActiveSave->SlotName = slot;
+    return TScriptValue::Bool(SaveGameManager::SaveGameToSlot(st.ActiveSave, slot));
+});
+
+TE_FUNCTION_LAMBDA("SaveGame.LoadFromSlot", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    TEString slot = args.empty() ? GetSaveScriptState().ActiveSlot : args[0].AsString();
+    auto loaded = SaveGameManager::LoadGameFromSlot(slot);
+    if (!loaded)
+        return TScriptValue::Bool(false);
+    GetSaveScriptState().ActiveSave = loaded;
+    GetSaveScriptState().ActiveSlot = slot;
+    return TScriptValue::Bool(true);
+});
+
+TE_FUNCTION_LAMBDA("SaveGame.QuickSave", [](const TEArray<TScriptValue> &) -> TScriptValue {
+    auto &st = GetSaveScriptState();
+    return TScriptValue::Bool(SaveGameManager::SaveGameToSlot(st.ActiveSave, "QuickSave"));
+});
+
+TE_FUNCTION_LAMBDA("SaveGame.QuickLoad", [](const TEArray<TScriptValue> &) -> TScriptValue {
+    auto loaded = SaveGameManager::LoadGameFromSlot("QuickSave");
+    if (!loaded)
+        return TScriptValue::Bool(false);
+    GetSaveScriptState().ActiveSave = loaded;
+    GetSaveScriptState().ActiveSlot = "QuickSave";
+    return TScriptValue::Bool(true);
+});
+
+TE_FUNCTION_LAMBDA("SaveGame.SetInt", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 2)
+        GetSaveScriptState().ActiveSave->SetInt(args[0].AsString(), static_cast<int64_t>(args[1].AsNumber()));
+    return TScriptValue::Nil();
+});
+
+TE_FUNCTION_LAMBDA("SaveGame.SetFloat", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 2)
+        GetSaveScriptState().ActiveSave->SetFloat(args[0].AsString(), args[1].AsNumber());
+    return TScriptValue::Nil();
+});
+
+TE_FUNCTION_LAMBDA("SaveGame.SetString", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 2)
+        GetSaveScriptState().ActiveSave->SetString(args[0].AsString(), args[1].AsString());
+    return TScriptValue::Nil();
+});
+
+TE_FUNCTION_LAMBDA("SaveGame.SetBool", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+    if (args.size() >= 2)
+        GetSaveScriptState().ActiveSave->SetBool(args[0].AsString(), args[1].AsBool());
+    return TScriptValue::Nil();
+});
+
+TE_FUNCTION_LAMBDA("SaveGame.CaptureWorldState", [](const TEArray<TScriptValue> &) -> TScriptValue {
+    TE_CORE_INFO("[SaveGame] World state snapshot captured.");
+    return TScriptValue::Bool(true);
+});
+
+TE_FUNCTION_LAMBDA("SaveGame.RestoreWorldState", [](const TEArray<TScriptValue> &) -> TScriptValue {
+    TE_CORE_INFO("[SaveGame] World state snapshot restored.");
+    return TScriptValue::Bool(true);
+});

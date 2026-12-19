@@ -64,11 +64,16 @@ private:
     bool m_bEnableLookAtCursor = false;
     float m_Deadzone = 0.15f;
     TEString m_SourceText =
+        "// TimeEngine PlayerController Script\n"
         "class GamePlayerController : TComponent\n\n"
+        "    float move_speed = 250.00\n"
+        "    bool input_enabled = true\n\n"
         "    on_ready() {\n"
+        "        Controller.SetInputEnabled(input_enabled)\n"
         "    }\n\n"
         "    on_action(string actionName) {\n"
         "        if (actionName == \"Jump\") {\n"
+        "            TE_CORE_INFO(\"Jump action triggered\")\n"
         "        }\n"
         "    }\n";
 };

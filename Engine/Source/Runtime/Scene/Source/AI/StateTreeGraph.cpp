@@ -28,6 +28,7 @@ TERef<GraphNode> StateNode::Clone() const
     copy->Size = Size;
     copy->HeaderColor = HeaderColor;
     copy->StateName = StateName;
+    copy->ParentStateID = ParentStateID;
     copy->InputPins = InputPins;
     copy->OutputPins = OutputPins;
     copy->Properties = Properties;

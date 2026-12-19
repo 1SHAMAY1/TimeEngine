@@ -140,3 +140,19 @@ public:
     virtual TEString GetTaskType() const override { return "STSetTagTask"; }
     virtual TERef<IStateTask> Clone() const override { return CreateRef<STSetTagTask>(*this); }
 };
+
+// 9. Debug print log task
+class TE_API STDebugLogTask : public IStateTask
+{
+public:
+    TEString Message = "StateTree Debug Log";
+
+    virtual void EnterState(Entity agent) override;
+    virtual StateTaskStatus TickState(Entity agent, float dt) override;
+    virtual void ExitState(Entity agent) override;
+    virtual TEString GetTaskType() const override { return "STDebugLogTask"; }
+    virtual TERef<IStateTask> Clone() const override { return CreateRef<STDebugLogTask>(*this); }
+};
+
+TE_API TEArray<TEString> GetRegisteredStateTaskTypes();
+TE_API TERef<IStateTask> CreateStateTaskByType(const TEString &typeName);

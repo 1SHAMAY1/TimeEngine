@@ -93,3 +93,6 @@ public:
     virtual TEString GetConditionType() const override { return "STTScriptCondition"; }
     virtual TERef<IStateCondition> Clone() const override { return CreateRef<STTScriptCondition>(*this); }
 };
+
+TE_API TEArray<TEString> GetRegisteredStateConditionTypes();
+TE_API TERef<IStateCondition> CreateStateConditionByType(const TEString &typeName);

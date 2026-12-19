@@ -42,6 +42,14 @@ bool GameManagerAsset::LoadFromFile(const TEString &path)
                                   {
                                       m_ControllerAssetPath = line.Mid(17).Trim();
                                   }
+                                  else if (line.StartsWith("AutoSpawnPlayer: "))
+                                  {
+                                      m_bAutoSpawnPlayer = (line.Mid(17).Trim() == "true");
+                                  }
+                                  else if (line.StartsWith("DefaultTimeScale: "))
+                                  {
+                                      m_DefaultTimeScale = line.Mid(18).Trim().ToFloat();
+                                  }
                                   else if (line == "---BeginTScript---")
                                   {
                                       inSource = true;
@@ -58,6 +66,8 @@ bool GameManagerAsset::SaveToFile(const TEString &path)
     TEString content = "GameManagerAsset: " + m_Name + "\n";
     content += "PlayerAsset: " + m_PlayerAssetPath + "\n";
     content += "ControllerAsset: " + m_ControllerAssetPath + "\n";
+    content += "AutoSpawnPlayer: " + TEString(m_bAutoSpawnPlayer ? "true" : "false") + "\n";
+    content += "DefaultTimeScale: " + TEString::FromFloat(m_DefaultTimeScale) + "\n";
     content += "---BeginTScript---\n";
     content += m_SourceText;
     if (!m_SourceText.EndsWith("\n"))

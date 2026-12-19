@@ -35,7 +35,9 @@ void StateTreeComponent::Tick(float deltaTime)
         }
     }
 
+    StateTreeEvaluator::SetActiveScriptEvaluator(&m_Evaluator);
     m_Evaluator.Tick(deltaTime);
+    StateTreeEvaluator::SetActiveScriptEvaluator(nullptr);
 }
 
 const TEString &StateTreeComponent::GetActiveStateName() const
