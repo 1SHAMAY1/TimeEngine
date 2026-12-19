@@ -41,6 +41,7 @@ public:
 private:
     StateTreeEvaluator m_Evaluator;
     TERef<StateTreeAsset> m_Asset = nullptr;
+    mutable TEString m_CachedActiveStateName;
 };
 
 #ifdef TE_EDITOR

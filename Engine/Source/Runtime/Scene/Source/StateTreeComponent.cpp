@@ -42,12 +42,11 @@ void StateTreeComponent::Tick(float deltaTime)
 
 const TEString &StateTreeComponent::GetActiveStateName() const
 {
-    static TEString s_None = "None";
+    static const TEString s_None = "None";
     if (m_Evaluator.GetGraph())
     {
-        static TEString s_Current;
-        s_Current = m_Evaluator.GetActiveStateName();
-        return s_Current;
+        m_CachedActiveStateName = m_Evaluator.GetActiveStateName();
+        return m_CachedActiveStateName;
     }
     return s_None;
 }
