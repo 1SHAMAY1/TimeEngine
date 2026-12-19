@@ -1,6 +1,0 @@
-{
-  "AnimationStateMachine": {
-    "Name": "Dino_Character",
-    "EntryState": "Run"
-  }
-}
