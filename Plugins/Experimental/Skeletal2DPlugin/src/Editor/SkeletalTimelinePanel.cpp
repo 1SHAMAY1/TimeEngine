@@ -22,7 +22,28 @@ void SkeletalAssetEditor::DrawEditor(EditorTab &tab)
     if (!asset)
     {
         asset = CreateRef<SkeletalDataAsset>();
-        asset->LoadFromFile(tab.AssetPath);
+        if (TEFileSystem::Exists(tab.AssetPath))
+        {
+            asset->LoadFromFile(tab.AssetPath);
+        }
+        else
+        {
+            // Seed a default in-memory rig (e.g. when launched from Asset Editor Test Studio)
+            asset->SetName(tab.AssetPath.GetStem().IsEmpty() ? "SampleSkeleton" : tab.AssetPath.GetStem());
+            BoneTransform rootPose;
+            rootPose.Position = {0.0f, -50.0f};
+            int rootIdx = asset->GetHierarchy().AddBone("root", -1, rootPose, 50.0f);
+            BoneTransform torsoPose;
+            torsoPose.Position = {0.0f, 50.0f};
+            asset->GetHierarchy().AddBone("torso", rootIdx, torsoPose, 60.0f);
+            asset->GetHierarchy().CalculateBindPoseMatrices();
+
+            auto idleClip = CreateRef<AnimationClip>();
+            idleClip->Name = "idle";
+            idleClip->Duration = 1.0f;
+            idleClip->IsLooping = true;
+            asset->AddAnimation("idle", idleClip);
+        }
         tab.LoadedAsset = asset;
         m_ActiveAsset = asset;
         needsSync = true;
