@@ -1,5 +1,6 @@
 #include "ApiInspector.hpp"
 #include "AssetManager.hpp"
+#include "Reflection/TEReflection.hpp"
 #include "Utils/TEFileSystem.hpp"
 
 TEString ApiInspector::EscapeJson(const TEString &input)
@@ -108,6 +109,49 @@ TEArray<ApiEntry> ApiInspector::CollectAssetApis()
     return apis;
 }
 
+TEArray<ApiEntry> ApiInspector::CollectReflectionApis()
+{
+    TEArray<ApiEntry> apis;
+    const auto &classes = TEReflectionRegistry::Get().GetAllClasses();
+    for (auto it = classes.begin(); it != classes.end(); ++it)
+    {
+        const TEClass &cls = it->second;
+        ApiEntry clsEntry;
+        clsEntry.Scope = "reflection";
+        clsEntry.Category = "class";
+        clsEntry.Name = cls.GetName();
+        clsEntry.Signature = cls.GetParentName().empty() ? "class" : ("inherits " + cls.GetParentName());
+        clsEntry.SourcePath = "TEReflectionRegistry";
+        apis.push_back(clsEntry);
+
+        const TEArray<TEProperty> &props = cls.GetProperties();
+        for (size_t i = 0; i < props.size(); ++i)
+        {
+            ApiEntry propEntry;
+            propEntry.Scope = "reflection";
+            propEntry.Category = "property";
+            propEntry.Name = cls.GetName() + "." + props[i].GetName();
+            propEntry.Signature = props[i].GetTypeName();
+            propEntry.SourcePath = "TEReflectionRegistry";
+            apis.push_back(propEntry);
+        }
+    }
+
+    const auto &funcs = TEReflectionRegistry::Get().GetAllFunctions();
+    for (auto it = funcs.begin(); it != funcs.end(); ++it)
+    {
+        ApiEntry fnEntry;
+        fnEntry.Scope = "reflection";
+        fnEntry.Category = "function";
+        fnEntry.Name = it->first;
+        fnEntry.Signature = "reflected function";
+        fnEntry.SourcePath = "TEReflectionRegistry";
+        apis.push_back(fnEntry);
+    }
+
+    return apis;
+}
+
 TEArray<ApiEntry> ApiInspector::CollectCppApis(const TEString &engineRoot)
 {
     TEArray<ApiEntry> apis;
@@ -188,6 +232,13 @@ TEArray<ApiEntry> ApiInspector::Query(const ApiQueryOptions &options, const TESt
         TEArray<ApiEntry> assets = CollectAssetApis();
         for (size_t i = 0; i < assets.size(); ++i)
             combined.push_back(assets[i]);
+    }
+
+    if (scopeLower == "all" || scopeLower == "reflection")
+    {
+        TEArray<ApiEntry> refl = CollectReflectionApis();
+        for (size_t i = 0; i < refl.size(); ++i)
+            combined.push_back(refl[i]);
     }
 
     if (scopeLower == "all" || scopeLower == "cpp")
