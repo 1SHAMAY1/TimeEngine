@@ -228,6 +228,74 @@ TScriptValue TScriptInterpreter::CallBuiltin(const TEString &name, const TEArray
         return TScriptValue::Nil();
     }
 
+    if (name == "add_component" && args.size() >= 1 && m_Scene != nullptr)
+    {
+        TEString compName = args[0].ToString();
+        uint64_t targetId = (args.size() >= 2 && args[1].IsEntity()) ? args[1].AsEntity().entityID : m_BoundEntityID;
+        if (targetId != 0)
+        {
+            const auto *meta = ComponentRegistry::Get().GetMetadata(compName);
+            if (meta && meta->Factory)
+            {
+                TComponent *comp = meta->Factory(&m_Scene->GetEntityManager(), targetId);
+                return TScriptValue::Bool(comp != nullptr);
+            }
+        }
+        return TScriptValue::Bool(false);
+    }
+
+    if (name == "has_component" && args.size() >= 1 && m_Scene != nullptr)
+    {
+        TEString compName = args[0].ToString();
+        uint64_t targetId = (args.size() >= 2 && args[1].IsEntity()) ? args[1].AsEntity().entityID : m_BoundEntityID;
+        if (targetId != 0)
+        {
+            if (compName == "TransformComponent" || compName == "transform")
+                return TScriptValue::Bool(m_Scene->GetEntityManager().GetComponent<TransformComponent>(targetId) != nullptr);
+            if (compName == "TagComponent" || compName == "tag")
+                return TScriptValue::Bool(m_Scene->GetEntityManager().GetComponent<TagComponent>(targetId) != nullptr);
+            auto allComps = m_Scene->GetEntityManager().GetAllComponents(targetId);
+            for (TComponent *comp : allComps)
+            {
+                if (comp && comp->GetClassName() == compName)
+                    return TScriptValue::Bool(true);
+            }
+        }
+        return TScriptValue::Bool(false);
+    }
+
+    if (name == "get_parent" && m_Scene != nullptr)
+    {
+        uint64_t targetId = (args.size() >= 1 && args[0].IsEntity()) ? args[0].AsEntity().entityID : m_BoundEntityID;
+        if (targetId != 0)
+        {
+            auto *tc = m_Scene->GetEntityManager().GetComponent<TransformComponent>(targetId);
+            if (tc && tc->Parent != 0)
+                return TScriptValue::Entity(tc->Parent);
+        }
+        return TScriptValue::Nil();
+    }
+
+    if (name == "get_child" && args.size() >= 1 && m_Scene != nullptr)
+    {
+        TEString childName = args[0].ToString();
+        uint64_t targetId = (args.size() >= 2 && args[1].IsEntity()) ? args[1].AsEntity().entityID : m_BoundEntityID;
+        if (targetId != 0)
+        {
+            auto *tc = m_Scene->GetEntityManager().GetComponent<TransformComponent>(targetId);
+            if (tc)
+            {
+                for (EntityID childID : tc->Children)
+                {
+                    auto *tagComp = m_Scene->GetEntityManager().GetComponent<TagComponent>(childID);
+                    if (tagComp && tagComp->Tag == childName)
+                        return TScriptValue::Entity(childID);
+                }
+            }
+        }
+        return TScriptValue::Nil();
+    }
+
     // Fallback to Global Reflected Functions
     const auto *fn = TEReflectionRegistry::Get().FindFunction(name);
     if (fn && *fn)
