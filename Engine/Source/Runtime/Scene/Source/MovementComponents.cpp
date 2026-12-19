@@ -1,21 +1,21 @@
 #include "PreRequisites.h"
-#include "RigidBodyComponent.hpp"
+#include "RigidBody2DComponent.hpp"
 #include "EntityManager.hpp"
 #include "PlayerMovementComponent2D.hpp"
 #include "ProjectileMovementComponent.hpp"
 #include "RotationComponent.hpp"
 
-// Helper to ensure an entity has a RigidBodyComponent
-static RigidBodyComponent *EnsureRigidBody(Entity entity)
+// Helper to ensure an entity has a RigidBody2DComponent
+static RigidBody2DComponent *EnsureRigidBody2D(Entity entity)
 {
     if (!entity.IsValid())
         return nullptr;
 
-    if (!entity.HasComponent<RigidBodyComponent>())
+    if (!entity.HasComponent<RigidBody2DComponent>())
     {
-        return entity.AddComponent<RigidBodyComponent>();
+        return entity.AddComponent<RigidBody2DComponent>();
     }
-    return entity.GetComponent<RigidBodyComponent>();
+    return entity.GetComponent<RigidBody2DComponent>();
 }
 
 // ==========================================
@@ -227,12 +227,14 @@ void PlayerMovementComponent2D::AddInputVector(const TEVector2 &input)
 void PlayerMovementComponent2D::Jump()
 {
     Entity ownerEntity = GetOwnerEntity();
-    RigidBodyComponent *rb = EnsureRigidBody(ownerEntity);
+    RigidBody2DComponent *rb = EnsureRigidBody2D(ownerEntity);
 
     if (ActiveMovementMode != "Fly" && rb)
     {
         Velocity.y = JumpForce;
-        rb->Body.Velocity.y = JumpForce;
+        TEVector2 vel = rb->GetLinearVelocity();
+        vel.y = JumpForce;
+        rb->SetLinearVelocity(vel);
         bIsGrounded = false;
         SetMovementMode("Fall");
     }
@@ -246,7 +248,7 @@ void PlayerMovementComponent2D::UpdateMovement(float dt)
     EnsureDefaultModesRegistered();
 
     Entity ownerEntity = GetOwnerEntity();
-    RigidBodyComponent *rb = EnsureRigidBody(ownerEntity);
+    RigidBody2DComponent *rb = EnsureRigidBody2D(ownerEntity);
     if (!rb)
         return;
 
@@ -262,14 +264,14 @@ void PlayerMovementComponent2D::UpdateMovement(float dt)
 
         // Preserve physics gravity Y when not in Fly mode
         if (ActiveMovementMode != "Fly")
-            Velocity.y = rb->Body.Velocity.y;
+            Velocity.y = rb->GetLinearVelocity().y;
 
         if (activeMode)
             activeMode->SimulationTick(dt, *this);
     }
 
-    // 2. Apply velocity directly to Physics RigidBody
-    rb->Body.Velocity = Velocity;
+    // 2. Apply velocity directly to RigidBody2D
+    rb->SetLinearVelocity(Velocity);
 
     // 3. Reset input vector for next tick
     ClearInputVector();
@@ -285,10 +287,10 @@ void ProjectileMovementComponent::OnAttach()
     m_Age = 0.0f;
 
     Entity ownerEntity = GetOwnerEntity();
-    RigidBodyComponent *rb = EnsureRigidBody(ownerEntity);
+    RigidBody2DComponent *rb = EnsureRigidBody2D(ownerEntity);
     if (rb)
     {
-        rb->Body.Velocity = Velocity;
+        rb->SetLinearVelocity(Velocity);
     }
 }
 
@@ -298,7 +300,7 @@ void ProjectileMovementComponent::UpdateMovement(float dt)
         return;
 
     Entity ownerEntity = GetOwnerEntity();
-    RigidBodyComponent *rb = EnsureRigidBody(ownerEntity);
+    RigidBody2DComponent *rb = EnsureRigidBody2D(ownerEntity);
     if (!rb)
         return;
 
@@ -306,7 +308,7 @@ void ProjectileMovementComponent::UpdateMovement(float dt)
     if (Lifespan > 0.0f && m_Age >= Lifespan)
     {
         bMovementEnabled = false;
-        rb->Body.Velocity = {0.0f, 0.0f};
+        rb->SetLinearVelocity({0.0f, 0.0f});
         return;
     }
 
@@ -315,7 +317,7 @@ void ProjectileMovementComponent::UpdateMovement(float dt)
         Velocity.y -= 9.81f * GravityScale * dt;
     }
 
-    rb->Body.Velocity = Velocity;
+    rb->SetLinearVelocity(Velocity);
 
     if (bRotationFollowsVelocity && Velocity.LengthSquared() > 0.01f)
     {
@@ -332,9 +334,6 @@ void RotationComponent::UpdateMovement(float dt)
 {
     if (!bMovementEnabled || dt <= 0.0f)
         return;
-
-    Entity ownerEntity = GetOwnerEntity();
-    RigidBodyComponent *rb = EnsureRigidBody(ownerEntity);
 
     if (bAutoRotate)
     {

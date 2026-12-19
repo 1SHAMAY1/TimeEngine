@@ -569,7 +569,7 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepLine(const TEVector2 &start,
             continue;
 
         TESpatialHitResult hit;
-        hit.EntityID = body->m_VeloxEntityID;
+        hit.EntityID = (body->OwnerEntityID != 0) ? static_cast<uint32_t>(body->OwnerEntityID) : body->m_VeloxEntityID;
         hit.EntityName = body->EntityName;
         hit.EntityTag = body->EntityTag;
         hit.Component = body->Component;
@@ -652,7 +652,7 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepCircle(const TEVector2 &star
             continue;
 
         TESpatialHitResult hit;
-        hit.EntityID = body->m_VeloxEntityID;
+        hit.EntityID = (body->OwnerEntityID != 0) ? static_cast<uint32_t>(body->OwnerEntityID) : body->m_VeloxEntityID;
         hit.EntityName = body->EntityName;
         hit.EntityTag = body->EntityTag;
         hit.Component = body->Component;
@@ -764,7 +764,7 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepBox(const TEVector2 &start, 
             continue;
 
         TESpatialHitResult hit;
-        hit.EntityID = body->m_VeloxEntityID;
+        hit.EntityID = (body->OwnerEntityID != 0) ? static_cast<uint32_t>(body->OwnerEntityID) : body->m_VeloxEntityID;
         hit.EntityName = body->EntityName;
         hit.EntityTag = body->EntityTag;
         hit.Component = body->Component;
@@ -910,7 +910,7 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepCustom(const TEVector2 &star
             continue;
 
         TESpatialHitResult hit;
-        hit.EntityID = body->m_VeloxEntityID;
+        hit.EntityID = (body->OwnerEntityID != 0) ? static_cast<uint32_t>(body->OwnerEntityID) : body->m_VeloxEntityID;
         hit.EntityName = body->EntityName;
         hit.EntityTag = body->EntityTag;
         hit.Component = body->Component;

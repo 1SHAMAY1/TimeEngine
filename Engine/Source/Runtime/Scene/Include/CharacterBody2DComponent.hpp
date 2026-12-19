@@ -24,7 +24,7 @@ public:
     virtual void Tick(float deltaTime) override;
 
     // Core movement resolution
-    void MoveAndSlide(float dt);
+    void MoveAndSlide(float dt, class PhysicsWorld *physicsWorld = nullptr);
 
     bool IsOnFloor() const { return m_IsOnFloor; }
     bool IsOnWall() const { return m_IsOnWall; }
