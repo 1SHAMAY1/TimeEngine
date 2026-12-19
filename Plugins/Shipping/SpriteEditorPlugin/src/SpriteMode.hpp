@@ -46,7 +46,7 @@ public:
     void ExecuteProceduralCode(TimeGUI::TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float dt);
     void RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom = 1.0f,
                             TEVector2 pan = TEVector2(0, 0), int hoveredIdx = -1, int selectedIdx = -1,
-                            int frameIndex = -1);
+                            int frameIndex = -1, int onlyGroupIdx = -1);
     void RenderPixelGrid(TimeGUI::TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom = 1.0f,
                          TEVector2 pan = TEVector2(0, 0), int frameIndex = -1);
 
@@ -63,13 +63,17 @@ public:
     int m_ActiveVectorFrameIndex = 0;
     TEArray<VectorElement> m_VectorElements;
     VectorShapeType m_ActiveVectorTool = VectorShapeType::Pen;
-    TEVector4 m_ActiveFillColor = TEVector4(1.0f, 1.0f, 1.0f, 0.0f);
+    TEVector4 m_ActiveFillColor = TEVector4(0.25f, 0.55f, 0.95f, 1.0f);
+    bool m_ActiveFillEnabled = true;
     TEVector4 m_ActiveStrokeColor = TEVector4(1.0f, 1.0f, 1.0f, 1.0f);
     float m_ActiveStrokeThickness = 2.0f;
     float m_DefaultStrokeRounding = 0.0f;
     float m_DefaultFillRounding = 0.0f;
     bool m_DefaultSubtract = false;
+    VectorBooleanOp m_DefaultBooleanOp = VectorBooleanOp::None;
     int m_SelectedElementIdx = -1;
+    int m_SelectedGroupIdx = -1;
+    TEArray<VectorPartPreset> m_PartPresets;
     VectorElement m_CurrentDrawingElement;
     bool m_IsDrawing = false;
     int m_ActiveAnchorIdx = -1;

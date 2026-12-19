@@ -57,6 +57,7 @@ private:
     TEString m_ExportPath = "Resources/SavedSprites/Sprite.png";
     bool m_ExportTransparent = true;
     bool m_GenerateNormalMap = false;
+    bool m_ExportSelectedGroupOnly = false;
     TEVector4 m_BackgroundColor = TEVector4(0.0f, 0.0f, 0.0f, 1.0f);
     int m_ScaleMultiplier = 1;
 

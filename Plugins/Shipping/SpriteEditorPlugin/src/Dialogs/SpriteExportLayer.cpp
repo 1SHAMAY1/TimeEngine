@@ -1,5 +1,6 @@
 #include "SpriteExportLayer.hpp"
 #include "../SpriteMode.hpp"
+#include "../Submodes/VectorEditorSubmode.hpp"
 #include "AssetManager.hpp"
 #include "Log.h"
 #include "Project/Project.hpp"
@@ -797,6 +798,10 @@ void SpriteExportLayer::DrawSpritesheetPipeline()
         }
 
         TimeGUI::Checkbox("Generate 2D Normal Map (_normal.png)", &m_GenerateNormalMap);
+        if (m_SpriteMode && m_SpriteMode->m_ActiveSubmodeIndex == 1)
+        {
+            TimeGUI::Checkbox("Export Selected Group Only", &m_ExportSelectedGroupOnly);
+        }
 
         TimeGUI::Spacing();
         TimeGUI::Text("Pixel Scaling Multiplier:");
@@ -1116,72 +1121,36 @@ void SpriteExportLayer::CompositeFramePixels(int frameIndex, int width, int heig
 
     if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
     {
-        // Rasterize vector shapes
         int vecIdx = (frameIndex >= 0 && frameIndex < (int)m_SpriteMode->m_VectorFrames.Size())
                          ? frameIndex
                          : m_SpriteMode->m_ActiveVectorFrameIndex;
-        if (vecIdx >= 0 && vecIdx < (int)m_SpriteMode->m_VectorFrames.Size())
+        int groupFilter = m_ExportSelectedGroupOnly ? m_SpriteMode->m_SelectedGroupIdx : -1;
+        TEArray<TEVector4> vecBuf;
+        VectorEditorSubmode::RasterizeFrameToBuffer(m_SpriteMode, vecIdx, width, height, vecBuf, groupFilter);
+        int count = width * height;
+        if (vecBuf.Num() >= count)
         {
-            const auto &vecFrame = m_SpriteMode->m_VectorFrames[vecIdx];
-            for (const auto &elem : vecFrame.Elements)
+            for (int i = 0; i < count; ++i)
             {
-                if (elem.Type == VectorShapeType::Rectangle && elem.Points.Num() >= 2)
+                const auto &c = vecBuf[i];
+                int idx = i * 4;
+                if (m_ExportTransparent)
                 {
-                    int x0 = Clamp(TECast<int>(elem.Points[0].x * width), 0, width - 1);
-                    int y0 = Clamp(TECast<int>(elem.Points[0].y * height), 0, height - 1);
-                    int x1 = Clamp(TECast<int>(elem.Points[1].x * width), 0, width - 1);
-                    int y1 = Clamp(TECast<int>(elem.Points[1].y * height), 0, height - 1);
-                    if (x0 > x1)
-                        TESwap(x0, x1);
-                    if (y0 > y1)
-                        TESwap(y0, y1);
-
-                    for (int y = y0; y <= y1; y++)
-                    {
-                        for (int x = x0; x <= x1; x++)
-                        {
-                            int idx = (y * width + x) * 4;
-                            if (elem.FillColor.w > 0.01f)
-                            {
-                                outPixels[idx + 0] = TECast<unsigned char>(elem.FillColor.x * 255.0f);
-                                outPixels[idx + 1] = TECast<unsigned char>(elem.FillColor.y * 255.0f);
-                                outPixels[idx + 2] = TECast<unsigned char>(elem.FillColor.z * 255.0f);
-                                outPixels[idx + 3] = TECast<unsigned char>(elem.FillColor.w * 255.0f);
-                            }
-                        }
-                    }
+                    outPixels[idx + 0] = TECast<unsigned char>(Clamp(c.x, 0.0f, 1.0f) * 255.0f);
+                    outPixels[idx + 1] = TECast<unsigned char>(Clamp(c.y, 0.0f, 1.0f) * 255.0f);
+                    outPixels[idx + 2] = TECast<unsigned char>(Clamp(c.z, 0.0f, 1.0f) * 255.0f);
+                    outPixels[idx + 3] = TECast<unsigned char>(Clamp(c.w, 0.0f, 1.0f) * 255.0f);
                 }
-                else if ((elem.Type == VectorShapeType::Circle || elem.Type == VectorShapeType::Semicircle) &&
-                         !elem.Points.IsEmpty())
+                else
                 {
-                    float cx = elem.Points[0].x * width;
-                    float cy = elem.Points[0].y * height;
-                    float r = elem.Radius * width;
-                    int x0 = Clamp(TECast<int>(cx - r), 0, width - 1);
-                    int x1 = Clamp(TECast<int>(cx + r), 0, width - 1);
-                    int y0 = Clamp(TECast<int>(cy - r), 0, height - 1);
-                    int y1 = Clamp(TECast<int>(cy + r), 0, height - 1);
-
-                    for (int y = y0; y <= y1; y++)
-                    {
-                        for (int x = x0; x <= x1; x++)
-                        {
-                            float dx = TECast<float>(x) - cx;
-                            float dy = TECast<float>(y) - cy;
-                            float d = Sqrt(dx * dx + dy * dy);
-                            if (d <= r)
-                            {
-                                int idx = (y * width + x) * 4;
-                                if (elem.FillColor.w > 0.01f)
-                                {
-                                    outPixels[idx + 0] = TECast<unsigned char>(elem.FillColor.x * 255.0f);
-                                    outPixels[idx + 1] = TECast<unsigned char>(elem.FillColor.y * 255.0f);
-                                    outPixels[idx + 2] = TECast<unsigned char>(elem.FillColor.z * 255.0f);
-                                    outPixels[idx + 3] = (unsigned char)(elem.FillColor.w * 255.0f);
-                                }
-                            }
-                        }
-                    }
+                    float a = Clamp(c.w, 0.0f, 1.0f);
+                    float r = c.x * a + m_BackgroundColor.x * (1.0f - a);
+                    float g = c.y * a + m_BackgroundColor.y * (1.0f - a);
+                    float b = c.z * a + m_BackgroundColor.z * (1.0f - a);
+                    outPixels[idx + 0] = TECast<unsigned char>(Clamp(r, 0.0f, 1.0f) * 255.0f);
+                    outPixels[idx + 1] = TECast<unsigned char>(Clamp(g, 0.0f, 1.0f) * 255.0f);
+                    outPixels[idx + 2] = TECast<unsigned char>(Clamp(b, 0.0f, 1.0f) * 255.0f);
+                    outPixels[idx + 3] = 255;
                 }
             }
         }
