@@ -332,6 +332,31 @@ void ProfilingLayer::UpdateMetrics()
     }
 
     CalculateAverages();
+
+    // Update smoothed FPS and latched status with hysteresis to prevent UI flicker
+    m_SmoothedFPS = m_FPSHistory.empty() ? m_CurrentMetrics.fps : GetAverageFPS();
+    switch (m_FPSStatus)
+    {
+    case EPerformanceStatus::Critical:
+        if (m_SmoothedFPS >= 60.0f)
+            m_FPSStatus = EPerformanceStatus::Good;
+        else if (m_SmoothedFPS >= 30.0f)
+            m_FPSStatus = EPerformanceStatus::Notice;
+        break;
+    case EPerformanceStatus::Notice:
+        if (m_SmoothedFPS < 28.0f)
+            m_FPSStatus = EPerformanceStatus::Critical;
+        else if (m_SmoothedFPS >= 60.0f)
+            m_FPSStatus = EPerformanceStatus::Good;
+        break;
+    case EPerformanceStatus::Good:
+    default:
+        if (m_SmoothedFPS < 28.0f)
+            m_FPSStatus = EPerformanceStatus::Critical;
+        else if (m_SmoothedFPS < 58.0f)
+            m_FPSStatus = EPerformanceStatus::Notice;
+        break;
+    }
 }
 
 void ProfilingLayer::UpdateSystemMetrics()
@@ -913,14 +938,18 @@ void ProfilingLayer::RenderRenderingInfo()
 
     TimeGUI::Separator();
 
-    // Performance metrics
-    if (m_CurrentMetrics.fps < 30.0f)
+    // Performance metrics (always reserve one status line to prevent layout jitter)
+    if (m_FPSStatus == EPerformanceStatus::Critical)
     {
         TimeGUI::TextColored(m_CriticalColor, "WARNING: Low FPS detected!");
     }
-    else if (m_CurrentMetrics.fps < 60.0f)
+    else if (m_FPSStatus == EPerformanceStatus::Notice)
     {
         TimeGUI::TextColored(m_WarningColor, "Notice: FPS below 60");
+    }
+    else
+    {
+        TimeGUI::TextColored(m_FPSColor, "Status: Good (60+ FPS)");
     }
 }
 
@@ -938,7 +967,7 @@ void ProfilingLayer::RenderMemoryInfo()
 
     TimeGUI::Separator();
 
-    // Memory warnings
+    // Memory warnings (always reserve status lines to prevent layout jitter)
     if (m_CurrentMetrics.ramUsage > 90.0f)
     {
         TimeGUI::TextColored(m_CriticalColor, "CRITICAL: High RAM usage!");
@@ -946,6 +975,10 @@ void ProfilingLayer::RenderMemoryInfo()
     else if (m_CurrentMetrics.ramUsage > 80.0f)
     {
         TimeGUI::TextColored(m_WarningColor, "Warning: High RAM usage");
+    }
+    else
+    {
+        TimeGUI::TextColored(m_FPSColor, "RAM Status: Good");
     }
 
     if (m_CurrentMetrics.vramUsage > 90.0f)
@@ -955,6 +988,10 @@ void ProfilingLayer::RenderMemoryInfo()
     else if (m_CurrentMetrics.vramUsage > 80.0f)
     {
         TimeGUI::TextColored(m_WarningColor, "Warning: High VRAM usage");
+    }
+    else
+    {
+        TimeGUI::TextColored(m_FPSColor, "VRAM Status: Good");
     }
 
     // Graphs

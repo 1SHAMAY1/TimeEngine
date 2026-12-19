@@ -127,7 +127,16 @@ private:
     static ProfilingLayer *s_Instance;
 
     // ===== Performance Data =====
+    enum class EPerformanceStatus : uint8
+    {
+        Good,
+        Notice,
+        Critical
+    };
+
     PerformanceMetrics m_CurrentMetrics;
+    EPerformanceStatus m_FPSStatus = EPerformanceStatus::Good;
+    float m_SmoothedFPS = 60.0f;
     std::deque<PerformanceMetrics> m_MetricsHistory;
     std::deque<float> m_FPSHistory;
     std::deque<float> m_FrameTimeHistory;
