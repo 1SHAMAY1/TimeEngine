@@ -67,13 +67,14 @@ private:
     void DrawInteractiveCanvas();
     void DrawOutlinerAndInspector();
     void DrawBoneTreeRecursive(int boneIndex, int depth);
-    void DrawTimelineDock();
+    void DrawTimelineDock(float height);
     void DrawDopesheetGrid(float width, float height);
 
     // Camera / Stage Navigation
     void ResetCamera();
     void FrameStage();
     void ClampCamera();
+    float GetMinZoomForCanvas(const TEVector2 &canvasSize) const;
 
     // Canvas Rendering Helpers
     void RenderStage(TimeGUI::TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, const TEVector2 &canvasSize);
@@ -132,6 +133,7 @@ private:
     float m_CanvasZoom = 1.0f;
     TEVector2 m_LastCanvasSize = TEVector2(800.0f, 500.0f);
     TEVector2 m_StageSize = TEVector2(1024.0f, 1024.0f);
+    bool m_NeedsInitialFrame = true;
 
     // Bone Creation Dragging State
     BoneCreationDrag m_BoneDrag;

@@ -907,34 +907,46 @@ int SkeletalAnimationEditorMode::PickSocketAtPosition(const BoneHierarchy &poseH
     return -1;
 }
 
+float SkeletalAnimationEditorMode::GetMinZoomForCanvas(const TEVector2 &canvasSize) const
+{
+    if (canvasSize.x <= 10.0f || canvasSize.y <= 10.0f)
+        return 0.5f;
+    float pad = 28.0f;
+    float zx = Max(1.0f, canvasSize.x - pad) / m_StageSize.x;
+    float zy = Max(1.0f, canvasSize.y - pad) / m_StageSize.y;
+    return Clamp(Min(zx, zy), 0.1f, 4.0f);
+}
+
 void SkeletalAnimationEditorMode::ResetCamera()
 {
     m_CanvasPan = TEVector2(0.0f, 0.0f);
-    m_CanvasZoom = 1.0f;
+    m_NeedsInitialFrame = true;
+    m_CanvasZoom = GetMinZoomForCanvas(m_LastCanvasSize);
 }
 
 void SkeletalAnimationEditorMode::FrameStage()
 {
-    if (m_LastCanvasSize.x > 10.0f && m_LastCanvasSize.y > 10.0f)
-    {
-        float zx = (m_LastCanvasSize.x - 40.0f) / m_StageSize.x;
-        float zy = (m_LastCanvasSize.y - 40.0f) / m_StageSize.y;
-        m_CanvasZoom = Clamp(Min(zx, zy), 0.25f, 4.0f);
-    }
-    else
-    {
-        m_CanvasZoom = 0.65f;
-    }
+    m_CanvasZoom = GetMinZoomForCanvas(m_LastCanvasSize);
     m_CanvasPan = TEVector2(0.0f, 0.0f);
+    m_NeedsInitialFrame = false;
 }
 
 void SkeletalAnimationEditorMode::ClampCamera()
 {
-    m_CanvasZoom = Clamp(m_CanvasZoom, 0.25f, 4.0f);
-    float halfW = m_StageSize.x * 0.55f;
-    float halfH = m_StageSize.y * 0.55f;
-    m_CanvasPan.x = Clamp(m_CanvasPan.x, -halfW, halfW);
-    m_CanvasPan.y = Clamp(m_CanvasPan.y, -halfH, halfH);
+    float minZoom = GetMinZoomForCanvas(m_LastCanvasSize);
+    m_CanvasZoom = Clamp(m_CanvasZoom, minZoom, 4.0f);
+
+    // At full-stage zoom out, lock stage dead-center (0, 0).
+    // As you zoom in past the stage edges, smoothly unlock panning inside the stage.
+    float halfStageW = m_StageSize.x * 0.5f;
+    float halfStageH = m_StageSize.y * 0.5f;
+    float halfViewW = (m_LastCanvasSize.x * 0.5f) / m_CanvasZoom;
+    float halfViewH = (m_LastCanvasSize.y * 0.5f) / m_CanvasZoom;
+
+    float maxPanX = Max(0.0f, halfStageW - halfViewW + 16.0f / m_CanvasZoom);
+    float maxPanY = Max(0.0f, halfStageH - halfViewH + 16.0f / m_CanvasZoom);
+    m_CanvasPan.x = Clamp(m_CanvasPan.x, -maxPanX, maxPanX);
+    m_CanvasPan.y = Clamp(m_CanvasPan.y, -maxPanY, maxPanY);
 }
 
 void SkeletalAnimationEditorMode::SyncTexturePickerForSelectedBone()
@@ -970,8 +982,8 @@ void SkeletalAnimationEditorMode::SyncTexturePickerForSelectedBone()
 void SkeletalAnimationEditorMode::RenderStage(TimeGUI::TimeGUIDrawList &dl, const TEVector2 &canvasOrigin,
                                               const TEVector2 &canvasSize)
 {
-    // Subtle dark backdrop filling the entire viewport
-    dl.AddRectFilled(canvasOrigin, canvasOrigin + canvasSize, 0xFF0B111E);
+    // Subtle dark slate backdrop filling the entire viewport (TIMEGUI_COL32 = R, G, B, A)
+    dl.AddRectFilled(canvasOrigin, canvasOrigin + canvasSize, TIMEGUI_COL32(11, 17, 30, 255));
 
     // Bounded animation stage centered at world (0, 0)
     TEVector2 half = m_StageSize * 0.5f;
@@ -979,7 +991,7 @@ void SkeletalAnimationEditorMode::RenderStage(TimeGUI::TimeGUIDrawList &dl, cons
     TEVector2 stageMax = CanvasToScreen(TEVector2(half.x, half.y), canvasOrigin, canvasSize);
 
     // Stage interior fill
-    dl.AddRectFilled(stageMin, stageMax, 0xFF111827);
+    dl.AddRectFilled(stageMin, stageMax, TIMEGUI_COL32(17, 24, 39, 255));
 
     // Clipped interior grid lines inside the stage only
     dl.PushClipRect(stageMin, stageMax, true);
@@ -994,13 +1006,13 @@ void SkeletalAnimationEditorMode::RenderStage(TimeGUI::TimeGUIDrawList &dl, cons
         {
             TEVector2 p0 = CanvasToScreen(TEVector2(x, -half.y), canvasOrigin, canvasSize);
             TEVector2 p1 = CanvasToScreen(TEVector2(x, half.y), canvasOrigin, canvasSize);
-            dl.AddLine(p0, p1, 0x22FFFFFF, 1.0f);
+            dl.AddLine(p0, p1, TIMEGUI_COL32(255, 255, 255, 22), 1.0f);
         }
         for (float y = -half.y; y <= half.y; y += minorStep)
         {
             TEVector2 p0 = CanvasToScreen(TEVector2(-half.x, y), canvasOrigin, canvasSize);
             TEVector2 p1 = CanvasToScreen(TEVector2(half.x, y), canvasOrigin, canvasSize);
-            dl.AddLine(p0, p1, 0x22FFFFFF, 1.0f);
+            dl.AddLine(p0, p1, TIMEGUI_COL32(255, 255, 255, 22), 1.0f);
         }
     }
 
@@ -1008,28 +1020,30 @@ void SkeletalAnimationEditorMode::RenderStage(TimeGUI::TimeGUIDrawList &dl, cons
     {
         TEVector2 p0 = CanvasToScreen(TEVector2(x, -half.y), canvasOrigin, canvasSize);
         TEVector2 p1 = CanvasToScreen(TEVector2(x, half.y), canvasOrigin, canvasSize);
-        dl.AddLine(p0, p1, 0x4464748B, 1.0f);
+        dl.AddLine(p0, p1, TIMEGUI_COL32(100, 116, 139, 70), 1.0f);
     }
     for (float y = -half.y; y <= half.y; y += majorStep)
     {
         TEVector2 p0 = CanvasToScreen(TEVector2(-half.x, y), canvasOrigin, canvasSize);
         TEVector2 p1 = CanvasToScreen(TEVector2(half.x, y), canvasOrigin, canvasSize);
-        dl.AddLine(p0, p1, 0x4464748B, 1.0f);
+        dl.AddLine(p0, p1, TIMEGUI_COL32(100, 116, 139, 70), 1.0f);
     }
 
     // Ground/origin axes (X red-tinted, Y green-tinted)
     TEVector2 originScreen = CanvasToScreen(TEVector2(0.0f, 0.0f), canvasOrigin, canvasSize);
-    dl.AddLine(TEVector2(stageMin.x, originScreen.y), TEVector2(stageMax.x, originScreen.y), 0x88EF4444, 1.5f);
-    dl.AddLine(TEVector2(originScreen.x, stageMin.y), TEVector2(originScreen.x, stageMax.y), 0x8822C55E, 1.5f);
-    dl.AddCircle(originScreen, 5.0f, 0xAAFFFFFF, 12, 1.2f);
+    dl.AddLine(TEVector2(stageMin.x, originScreen.y), TEVector2(stageMax.x, originScreen.y),
+               TIMEGUI_COL32(239, 68, 68, 150), 1.5f);
+    dl.AddLine(TEVector2(originScreen.x, stageMin.y), TEVector2(originScreen.x, stageMax.y),
+               TIMEGUI_COL32(34, 197, 94, 150), 1.5f);
+    dl.AddCircle(originScreen, 5.0f, TIMEGUI_COL32(255, 255, 255, 180), 12, 1.2f);
 
     dl.PopClipRect();
 
     // Stage border & subtle dimension tag
-    dl.AddRect(stageMin, stageMax, 0xFF334155, 0.0f, 0, 1.5f);
+    dl.AddRect(stageMin, stageMax, TIMEGUI_COL32(71, 85, 105, 255), 0.0f, 0, 1.5f);
     TEString dimLabel = "STAGE " + TEString::FromInt(TECast<int>(m_StageSize.x)) + "x" +
                         TEString::FromInt(TECast<int>(m_StageSize.y));
-    dl.AddText(TEVector2(stageMin.x + 6.0f, stageMin.y - 16.0f), 0xFF64748B, dimLabel.c_str());
+    dl.AddText(TEVector2(stageMin.x + 6.0f, stageMin.y - 16.0f), TIMEGUI_COL32(148, 163, 184, 255), dimLabel.c_str());
 }
 
 void SkeletalAnimationEditorMode::OnTimeGUIRender()
@@ -1046,11 +1060,14 @@ void SkeletalAnimationEditorMode::OnTimeGUIRender()
     DrawTopHeader();
     TimeGUI::Separator();
 
-    // Reserve explicit height so bottom dopesheet timeline dock is ALWAYS docked cleanly below the canvas
+    // Hard-constrain top studio area and bottom timeline dock inside explicit child windows
+    // so the timeline is ALWAYS docked visibly below the canvas.
     float totalAvailHeight = TimeGUI::GetContentRegionAvail().y;
-    float timelineHeight = Clamp(totalAvailHeight * 0.28f, 170.0f, 235.0f);
+    float timelineHeight = Clamp(totalAvailHeight * 0.28f, 170.0f, 230.0f);
     float mainAreaHeight = Max(160.0f, totalAvailHeight - timelineHeight - 10.0f);
 
+    TimeGUI::BeginChild("##StudioMainArea", TEVector2(0, mainAreaHeight), false,
+                        TimeGUIWindowFlags_NoScrollbar | TimeGUIWindowFlags_NoScrollWithMouse);
     if (TimeGUI::BeginTable("##StudioLayout", 3, TimeGUITableFlags_Resizable | TimeGUITableFlags_BordersInnerV,
                             TEVector2(0, mainAreaHeight)))
     {
@@ -1069,9 +1086,10 @@ void SkeletalAnimationEditorMode::OnTimeGUIRender()
 
         TimeGUI::EndTable();
     }
+    TimeGUI::EndChild();
 
     TimeGUI::Separator();
-    DrawTimelineDock();
+    DrawTimelineDock(timelineHeight);
 
     TimeGUI::End();
     TimeGUI::PopStyleVar(3);
@@ -1557,21 +1575,28 @@ void SkeletalAnimationEditorMode::DrawInteractiveCanvas()
     TEVector2 canvasSize = TimeGUI::GetContentRegionAvail();
     m_LastCanvasSize = canvasSize;
 
+    // Auto-frame stage cleanly once canvas dimensions are known
+    if (m_NeedsInitialFrame && canvasSize.x > 20.0f && canvasSize.y > 20.0f)
+        FrameStage();
+    else
+        ClampCamera();
+
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     dl.PushClipRect(canvasOrigin, canvasOrigin + canvasSize, true);
 
     TEVector2 mousePos = TimeGUI::GetMousePos();
     bool hovered = TimeGUI::IsWindowHovered(0);
 
-    // Handle Pan & Zoom (cursor-centered zoom + clamped bounded stage)
+    // Handle Pan & Zoom (cursor-centered zoom, max zoom-out = entire stage only)
     if (hovered)
     {
         float wheel = TimeGUI::GetIO().MouseWheel;
         if (wheel != 0.0f)
         {
             TEVector2 beforeCanvas = ScreenToCanvas(mousePos, canvasOrigin, canvasSize);
+            float minZoom = GetMinZoomForCanvas(canvasSize);
             float zoomFactor = (wheel > 0.0f) ? 1.12f : (1.0f / 1.12f);
-            m_CanvasZoom = Clamp(m_CanvasZoom * zoomFactor, 0.25f, 4.0f);
+            m_CanvasZoom = Clamp(m_CanvasZoom * zoomFactor, minZoom, 4.0f);
             TEVector2 afterCanvas = ScreenToCanvas(mousePos, canvasOrigin, canvasSize);
             m_CanvasPan += (afterCanvas - beforeCanvas);
             ClampCamera();
@@ -1678,17 +1703,20 @@ void SkeletalAnimationEditorMode::DrawInteractiveCanvas()
 
     // Mode badge in top-left corner of canvas
     TEString modeLabel = (m_WorkMode == SkeletalWorkMode::Setup) ? "SETUP MODE (Rest Pose)" : "ANIMATE MODE (Keyframes)";
-    unsigned int modeCol = (m_WorkMode == SkeletalWorkMode::Setup) ? 0xFF38BDF8 : 0xFFF472B6;
+    unsigned int modeCol = (m_WorkMode == SkeletalWorkMode::Setup) ? TIMEGUI_COL32(56, 189, 248, 255)
+                                                                   : TIMEGUI_COL32(244, 114, 182, 255);
     dl.AddRectFilled(TEVector2(canvasOrigin.x + 8.0f, canvasOrigin.y + 8.0f),
-                     TEVector2(canvasOrigin.x + 190.0f, canvasOrigin.y + 28.0f), 0xCC0F172A, 4.0f);
+                     TEVector2(canvasOrigin.x + 190.0f, canvasOrigin.y + 28.0f), TIMEGUI_COL32(15, 23, 42, 210), 4.0f);
     dl.AddText(TEVector2(canvasOrigin.x + 14.0f, canvasOrigin.y + 11.0f), modeCol, modeLabel.c_str());
 
     // Navigation HUD in bottom-left corner
     int zoomPct = TECast<int>(m_CanvasZoom * 100.0f + 0.5f);
     TEString hud = "Zoom: " + TEString::FromInt(zoomPct) + "%  |  Scroll: Zoom  |  RMB/MMB: Pan  |  F: Frame";
     dl.AddRectFilled(TEVector2(canvasOrigin.x + 8.0f, canvasOrigin.y + canvasSize.y - 26.0f),
-                     TEVector2(canvasOrigin.x + 365.0f, canvasOrigin.y + canvasSize.y - 6.0f), 0xBB0F172A, 4.0f);
-    dl.AddText(TEVector2(canvasOrigin.x + 14.0f, canvasOrigin.y + canvasSize.y - 23.0f), 0xFFCBD5E1, hud.c_str());
+                     TEVector2(canvasOrigin.x + 365.0f, canvasOrigin.y + canvasSize.y - 6.0f),
+                     TIMEGUI_COL32(15, 23, 42, 195), 4.0f);
+    dl.AddText(TEVector2(canvasOrigin.x + 14.0f, canvasOrigin.y + canvasSize.y - 23.0f),
+               TIMEGUI_COL32(203, 213, 225, 255), hud.c_str());
 
     dl.PopClipRect();
     TimeGUI::EndChild();
@@ -2105,9 +2133,9 @@ void SkeletalAnimationEditorMode::DrawOutlinerAndInspector()
     TimeGUI::EndChild();
 }
 
-void SkeletalAnimationEditorMode::DrawTimelineDock()
+void SkeletalAnimationEditorMode::DrawTimelineDock(float height)
 {
-    TimeGUI::BeginChild("##TimelineDock", TEVector2(0, 0), true,
+    TimeGUI::BeginChild("##TimelineDock", TEVector2(0, height), true,
                         TimeGUIWindowFlags_NoScrollbar | TimeGUIWindowFlags_NoScrollWithMouse);
 
     TERef<AnimationClip> clip = GetActiveClip();
