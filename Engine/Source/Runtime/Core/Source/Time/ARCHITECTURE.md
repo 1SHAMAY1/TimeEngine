@@ -51,17 +51,29 @@ TE::Timer::Clear(myTimerRef);
 
 ---
 
-### 2. `TE::Ticker` (Metronome / Interval Accumulator)
+#### `Timer::Pause(ref)`, `Timer::Resume(ref)`, `Timer::IsActive(ref)` & `Timer::Shutdown()`
+- **When Used**: Pause, resume, or query an active timer handle. `Timer::Shutdown()` is called during `Application` shutdown to release all active timers. `TimerComponent` delegates its scheduling, pausing, resuming, and cleanup directly to `Timer`.
 
-#### `Ticker::Update(deltaTime)`
-- **When Used**: Progresses accumulator `m_Elapsed` and fires `m_Callback(deltaTime, m_Total)` when `m_Elapsed >= m_Rate`.
+---
+
+### 2. `Ticker` & `TickerManager` (Unified Ticking Framework)
+
+`Ticker` is the engine's reusable ticking framework supporting three modes (`ETickMode`):
+- **`PerFrame`**: Fires every frame with frame `dt` (`rate == 0.0f`).
+- **`RateLimited`**: Fires when `m_Elapsed >= m_Rate` (e.g., `0.1f` for 10 Hz AI/navigation updates).
+- **`FixedStep`**: Drift-free fixed-timestep accumulator (`UpdateFixed(dt, maxSubsteps = 8)`) that subtracts `m_Rate` per substep and clamps excess backlog to prevent spiral of death.
+
+`TickerManager` organizes ticks into ordered `ETickPhase` buckets:
+`Input` → `PrePhysics` → `FixedPhysics` → `PostPhysics` → `Logic` → `PostLogic` → `Render`.
+
+Use `TE_REGISTER_TICKER(Name, Phase, Mode, Rate, Func)` to auto-register engine-wide ticker callbacks.
 
 ```cpp
-// Create ticker firing 10 times per second (rate = 0.1s)
-TE::Ticker ticker([](float& dt, float total) {
-    // Fixed update logic
-}, 0.1f);
+// Create a deterministic 60 Hz fixed-step ticker
+Ticker fixedTicker([](float& fixedDt, float total) {
+    // Fixed update logic (physics, network tick)
+}, 1.0f / 60.0f, ETickMode::FixedStep);
 
-// Update inside layer loop
-ticker.Update(dt);
+// Update inside runtime loop
+fixedTicker.UpdateFixed(dt, 8);
 ```

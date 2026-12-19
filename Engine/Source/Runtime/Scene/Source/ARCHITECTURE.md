@@ -38,7 +38,13 @@ Entity player = m_ActiveScene->CreateEntity("Player");
 - **When Used**: Invoked by `EditorLayer` when toggling Play / Stop modes in the editor toolbar. Initializes physics simulation (`PhysicsWorld`) and game component runtime state.
 
 #### `Scene::OnUpdateRuntime(float dt)`
-- **When Used**: Invoked every frame during active game playback to update physics, movement components, and script controllers.
+- **When Used**: Invoked every frame during active game playback. Runs a single, deterministic, phase-ordered pipeline powered by `Ticker` and `SystemScheduler` (no duplicate generic component tick loop):
+  1. **Input**: `InputSystem::Get().Update(dt)` + `TickerManager::TickPhase(ETickPhase::Input, dt)`
+  2. **PrePhysics**: `SystemScheduler::Execute(ESystemPhase::PrePhysics, ...)`
+  3. **FixedPhysics (60 Hz `Ticker`, `maxSubsteps = 8`)**: Kinematic `RigidBody2D` sync → `PhysicsWorld::Step(1/60s)` → Dynamic `RigidBody2D` (Pos + Rot) sync → `CharacterBody2D::MoveAndSlide` → `Area2D` overlap queries → `NetworkManager::OnFixedTick(1/60s)`
+  4. **PostPhysics**: `SweepLine2DComponent` + `SystemScheduler::Execute(ESystemPhase::PostPhysics, ...)`
+  5. **Logic**: `Ticker`-backed ECS systems registered via `TE_REGISTER_SYSTEM` (`MovementSystem`, `AnimationSystem`, `AudioSystem`, `GameplayLogicSystem`, `NavigationSystem` @ 10 Hz, `StateTreeSystem` @ 10 Hz, `ScriptSystem`)
+  6. **PostLogic**: Cached `m_SceneScriptInstance` update + `UIWidget::UpdateViewportWidgets(dt)`
 
 ---
 
