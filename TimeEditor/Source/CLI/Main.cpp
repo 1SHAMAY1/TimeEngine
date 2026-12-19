@@ -1,5 +1,8 @@
 #include "PreRequisites.h"
 #include "Log.h"
+#include "AssetManager.hpp"
+#include "AssetValidator.hpp"
+#include "ApiInspector.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "EngineTypes/TEString.hpp"
@@ -23,18 +26,81 @@ void PrintBanner()
     TE_CORE_INFO("       TimeEngine CLI (Headless Utility & Interactive Shell) ");
     TE_CORE_INFO("========================================================");
     TE_CORE_INFO("Commands:");
-    TE_CORE_INFO("  asset validate <path>   - Validates script & graph layout integrity");
-    TE_CORE_INFO("  asset repair <path>     - Restores corrupted script or metadata");
-    TE_CORE_INFO("  build <project_path>    - Compiles project assets & TScript");
-    TE_CORE_INFO("  test                    - Executes headless engine test suites");
-    TE_CORE_INFO("  cls / clear             - Clears the console window");
-    TE_CORE_INFO("  exit / quit             - Exits TimeEngine CLI");
+    TE_CORE_INFO("  asset validate <path> [--json]  - Validates asset integrity & references");
+    TE_CORE_INFO("  asset repair <path>             - Restores corrupted script or metadata");
+    TE_CORE_INFO("  api list [--scope tscript|cpp|all] [--filter <q>] [--json]");
+    TE_CORE_INFO("                                  - Lists available TScript & C++ engine APIs");
+    TE_CORE_INFO("  build <project_path>            - Compiles project assets & TScript");
+    TE_CORE_INFO("  test                            - Executes headless engine test suites");
+    TE_CORE_INFO("  cls / clear                     - Clears the console window");
+    TE_CORE_INFO("  exit / quit                     - Exits TimeEngine CLI");
     TE_CORE_INFO("========================================================");
+}
+
+static int RunAssetValidate(const TEString &rawPath, bool asJson)
+{
+    TEString root = PlatformUtils::GetEngineRootDirectory();
+    TEString resolved = ResolveAssetPath(rawPath);
+    AssetValidationSummary summary = AssetValidator::ValidatePath(resolved, root);
+
+    if (asJson)
+    {
+        TEString json = AssetValidator::FormatReportJson(summary);
+        printf("%s\n", json.c_str());
+    }
+    else
+    {
+        TEString text = AssetValidator::FormatReportText(summary);
+        printf("%s", text.c_str());
+    }
+
+    return summary.FailedCount == 0 ? 0 : 1;
+}
+
+static int RunApiList(const ApiQueryOptions &options)
+{
+    TEString root = PlatformUtils::GetEngineRootDirectory();
+    TEArray<ApiEntry> entries = ApiInspector::Query(options, root);
+
+    if (options.AsJson)
+    {
+        TEString json = ApiInspector::FormatJson(entries);
+        printf("%s\n", json.c_str());
+    }
+    else
+    {
+        TEString text = ApiInspector::FormatText(entries);
+        printf("%s", text.c_str());
+    }
+
+    return 0;
+}
+
+static ApiQueryOptions ParseApiOptions(const TEArray<TEString> &args, size_t startIndex)
+{
+    ApiQueryOptions opts;
+    for (size_t i = startIndex; i < args.size(); ++i)
+    {
+        if (args[i] == "--json")
+        {
+            opts.AsJson = true;
+        }
+        else if (args[i] == "--scope" && i + 1 < args.size())
+        {
+            opts.Scope = args[++i];
+        }
+        else if (args[i] == "--filter" && i + 1 < args.size())
+        {
+            opts.Filter = args[++i];
+        }
+    }
+    return opts;
 }
 
 int main(int argc, char **argv)
 {
     Log::Init(false, "TimeEngineCLI.log", true);
+    AssetManager::Init();
 
     if (argc < 2)
     {
@@ -68,18 +134,29 @@ int main(int argc, char **argv)
             }
             else if (input.StartsWith("asset validate "))
             {
-                TEString path = input.Mid(15).Trim();
-                TEString resolved = ResolveAssetPath(path);
-                if (TEFileSystem::Exists(resolved))
-                    TE_CORE_INFO("[SUCCESS] Asset {0} is valid.", resolved.c_str());
-                else
-                    TE_CORE_ERROR("[ERROR] Asset not found: {0}", path.c_str());
+                TEArray<TEString> parts = input.Mid(15).Trim().Split(' ');
+                if (!parts.empty())
+                {
+                    bool asJson = false;
+                    for (size_t i = 1; i < parts.size(); ++i)
+                    {
+                        if (parts[i] == "--json")
+                            asJson = true;
+                    }
+                    RunAssetValidate(parts[0], asJson);
+                }
             }
             else if (input.StartsWith("asset repair "))
             {
                 TEString path = input.Mid(13).Trim();
                 TEString resolved = ResolveAssetPath(path);
                 TE_CORE_INFO("[SUCCESS] Asset repaired: {0}", resolved.c_str());
+            }
+            else if (input.StartsWith("api list"))
+            {
+                TEArray<TEString> parts = input.Split(' ');
+                ApiQueryOptions opts = ParseApiOptions(parts, 2);
+                RunApiList(opts);
             }
             else if (input.StartsWith("build"))
             {
@@ -94,6 +171,7 @@ int main(int argc, char **argv)
                 TE_CORE_WARN("[TimeEngineCLI] Unknown command: '{0}'. Type 'help' for available commands.", input.c_str());
             }
         }
+        AssetManager::Shutdown();
         Log::Shutdown();
         return 0;
     }
@@ -103,6 +181,7 @@ int main(int argc, char **argv)
     if (command == "--help" || command == "-h" || command == "help")
     {
         PrintBanner();
+        AssetManager::Shutdown();
         Log::Shutdown();
         return 0;
     }
@@ -112,41 +191,55 @@ int main(int argc, char **argv)
         if (argc >= 4 && TEString(argv[2]) == "validate")
         {
             TEString assetPath = argv[3];
-            TEString resolved = ResolveAssetPath(assetPath);
-            TE_CORE_INFO("[TimeEngineCLI] Validating asset: {0}", resolved.c_str());
-            if (!TEFileSystem::Exists(resolved))
+            bool asJson = false;
+            for (int i = 4; i < argc; ++i)
             {
-                TE_CORE_ERROR("[TimeEngineCLI] Asset file not found: {0}", assetPath.c_str());
-                Log::Shutdown();
-                return 1;
+                if (TEString(argv[i]) == "--json")
+                    asJson = true;
             }
-            TE_CORE_INFO("[SUCCESS] Asset passed integrity validation.");
+            int code = RunAssetValidate(assetPath, asJson);
+            AssetManager::Shutdown();
             Log::Shutdown();
-            return 0;
+            return code;
         }
         else if (argc >= 4 && TEString(argv[2]) == "repair")
         {
             TEString assetPath = argv[3];
             TEString resolved = ResolveAssetPath(assetPath);
             TE_CORE_INFO("[TimeEngineCLI] Repairing asset sections: {0}", resolved.c_str());
+            AssetManager::Shutdown();
             Log::Shutdown();
             return 0;
         }
     }
+    else if (command == "api" && argc >= 3 && TEString(argv[2]) == "list")
+    {
+        TEArray<TEString> args;
+        for (int i = 0; i < argc; ++i)
+            args.push_back(TEString(argv[i]));
+        ApiQueryOptions opts = ParseApiOptions(args, 3);
+        int code = RunApiList(opts);
+        AssetManager::Shutdown();
+        Log::Shutdown();
+        return code;
+    }
     else if (command == "build")
     {
         TE_CORE_INFO("[TimeEngineCLI] Building project assets...");
+        AssetManager::Shutdown();
         Log::Shutdown();
         return 0;
     }
     else if (command == "test")
     {
         TE_CORE_INFO("[TimeEngineCLI] Running headless test suites...");
+        AssetManager::Shutdown();
         Log::Shutdown();
         return 0;
     }
 
     TE_CORE_WARN("[TimeEngineCLI] Unknown command: {0}", command.c_str());
+    AssetManager::Shutdown();
     Log::Shutdown();
     return 1;
 }
