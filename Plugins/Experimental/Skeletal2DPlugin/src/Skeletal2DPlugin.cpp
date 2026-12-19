@@ -1,7 +1,9 @@
 #include "Skeletal2DPlugin.hpp"
+#include "AssetEditorRegistry.hpp"
 #include "Log.h"
 #include "EditorMode.hpp"
 #include "Editor/SkeletalAnimationEditorMode.hpp"
+#include "Editor/SkeletalTimelinePanel.hpp"
 #include "MCP/SkeletalMCPTools.hpp"
 
 void Skeletal2DPlugin::OnLoad()
@@ -12,7 +14,11 @@ void Skeletal2DPlugin::OnLoad()
     EditorModeRegistry::RegisterMode<SkeletalAnimationEditorMode>();
     TE_CORE_INFO("[Skeletal2DPlugin] Registered SkeletalAnimationEditorMode in EditorModeRegistry.");
 
-    // 2. Initialize MCP Tools
+    // 2. Register .teskeleton Asset Editor (so it appears in Asset Editor Test Studio & opens .teskeleton tabs)
+    AssetEditorRegistry::Register(CreateRef<SkeletalAssetEditor>());
+    TE_CORE_INFO("[Skeletal2DPlugin] Registered SkeletalAssetEditor in AssetEditorRegistry.");
+
+    // 3. Initialize MCP Tools
     SkeletalMCPTools::RegisterTools();
 
     TE_CORE_INFO("[Skeletal2DPlugin] Skeletal2DPlugin loaded successfully.");
