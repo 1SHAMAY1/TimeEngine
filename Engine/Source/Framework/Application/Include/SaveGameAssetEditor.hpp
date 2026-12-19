@@ -1,10 +1,9 @@
 #pragma once
 
 #include "SaveGame.hpp"
-#include "AssetEditor.hpp"
-#include "Widgets/UICodeEdit.hpp"
+#include "DualViewAssetEditor.hpp"
 
-class TE_API SaveGameAssetEditor : public AssetEditor
+class TE_API SaveGameAssetEditor : public DualViewAssetEditor
 {
 public:
     SaveGameAssetEditor();
@@ -16,13 +15,22 @@ public:
     virtual TEString GetAssetCategory() const override { return "Gameplay"; }
     virtual TEString GetAssetDescription() const override
     {
-        return "SaveGame Asset: Configures persistent variables, world snapshots, and save/load scripting.";
+        return "SaveGame Asset: Configures persistent slot metadata, variables, and TScript save/load hooks.";
     }
 
-    virtual void DrawEditor(EditorTab &tab) override;
+    virtual TEString CreateDefaultTemplate(const TEString &name) const override;
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
 
+protected:
+    virtual bool OnLoadTab(EditorTab &tab, TEString &outScript, Graph &outGraph) override;
+    virtual bool OnSaveTab(EditorTab &tab, const TEString &inScript, const Graph &inGraph) override;
+    virtual void OnSyncScriptToAsset(EditorTab &tab, const TEString &inScript) override;
+    virtual void OnDrawVarEdit(EditorTab &tab) override;
+    virtual void OnGraphToScript(Graph &graph, TEString &outScript) override;
+    virtual bool OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError) override;
+
 private:
-    UICodeEdit m_CodeEdit;
-    TEString m_LastLoadedPath = "";
+    TEString m_NewVarKey = "NewKey";
+    int m_SelectedTypeIdx = 0;
+    TEString m_StatusMsg;
 };

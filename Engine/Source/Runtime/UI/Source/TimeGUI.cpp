@@ -497,6 +497,7 @@ static bool SkinnedSliderWithReadout(const TEString &label, float t, const TEStr
     if (!useSkin)
         return apiTrackCall(label);
 
+    TEVector2 avail = GetContentRegionAvail();
     float totalW = CalcItemWidth();
 
     PushID(label.c_str());
@@ -506,10 +507,20 @@ static bool SkinnedSliderWithReadout(const TEString &label, float t, const TEStr
     {
         TextUnformatted(visibleLabel);
         SameLine(0.0f, 8.0f);
+        avail = GetContentRegionAvail();
     }
 
-    float readoutW = Clamp(totalW * 0.28f, 44.0f, 64.0f);
-    float trackW = Max(36.0f, totalW - readoutW - 6.0f);
+    float maxAvailW = Max(96.0f, avail.x);
+    float sliderTotalW = (totalW > 0.0f) ? Min(totalW, maxAvailW) : maxAvailW;
+    if (!visibleLabel.IsEmpty() && totalW > maxAvailW)
+    {
+        sliderTotalW = maxAvailW;
+    }
+
+    float measuredReadout = CalcTextSize(displayVal).x + 18.0f;
+    float maxReadout = Max(68.0f, sliderTotalW * 0.48f);
+    float readoutW = Clamp(Max(sliderTotalW * 0.28f, measuredReadout), 46.0f, maxReadout);
+    float trackW = Max(36.0f, sliderTotalW - readoutW - 6.0f);
 
     const TEColor transparent(0.0f, 0.0f, 0.0f, 0.0f);
     PushStyleColor(TimeGUICol_FrameBg, transparent);
@@ -704,13 +715,15 @@ bool InputText(const TEString &label, TEString &value, int flags)
 {
     if (auto *api = UIEngine::Get().GetUIAPI())
     {
+        float frameW = CalcItemWidth();
         bool changed = api->InputText(label, value, flags);
         if (HasNineSliceSkin("InputBox"))
         {
             const char *skin = (IsItemActive() || IsItemFocused()) ? "InputBoxFocused" : "InputBox";
             TEVector2 rMin = GetItemRectMin();
             TEVector2 rMax = GetItemRectMax();
-            DrawNineSliceSkin(skin, rMin, TEVector2(rMax.x - rMin.x, rMax.y - rMin.y));
+            float boxW = (frameW > 0.0f) ? Min(rMax.x - rMin.x, frameW) : (rMax.x - rMin.x);
+            DrawNineSliceSkin(skin, rMin, TEVector2(boxW, rMax.y - rMin.y));
         }
         return changed;
     }
@@ -735,13 +748,15 @@ bool InputTextWithHint(const TEString &label, const TEString &hint, TEString &va
 {
     if (auto *api = UIEngine::Get().GetUIAPI())
     {
+        float frameW = CalcItemWidth();
         bool changed = api->InputTextWithHint(label, hint, value, flags);
         if (HasNineSliceSkin("InputBox"))
         {
             const char *skin = (IsItemActive() || IsItemFocused()) ? "InputBoxFocused" : "InputBox";
             TEVector2 rMin = GetItemRectMin();
             TEVector2 rMax = GetItemRectMax();
-            DrawNineSliceSkin(skin, rMin, TEVector2(rMax.x - rMin.x, rMax.y - rMin.y));
+            float boxW = (frameW > 0.0f) ? Min(rMax.x - rMin.x, frameW) : (rMax.x - rMin.x);
+            DrawNineSliceSkin(skin, rMin, TEVector2(boxW, rMax.y - rMin.y));
         }
         return changed;
     }

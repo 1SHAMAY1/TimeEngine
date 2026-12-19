@@ -98,8 +98,8 @@ void TileSetAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     TimeGUI::TextDisabled("(%s)", tab.AssetPath.c_str());
 
-    TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 110.0f);
-    if (TimeGUI::Button("Save Asset", TEVector2(95.0f, 24.0f)))
+    TimeGUI::SameLine(Max(180.0f, TimeGUI::GetWindowWidth() - 125.0f));
+    if (EditorUtils::SuccessIconButton("Save Asset", "UI/SaveIcon", TEVector2(110.0f, 24.0f)))
     {
         tileset->SaveToFile(tab.AssetPath);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
@@ -170,7 +170,7 @@ void TileSetAssetEditor::DrawAtlasPane(const TERef<TileSetAsset> &tileset, const
     int margin = tileset->GetMargin();
     int spacing = tileset->GetSpacing();
 
-    TimeGUI::PushItemWidth(75.0f);
+    TimeGUI::PushItemWidth(90.0f);
     if (TimeGUI::InputInt("Atlas W", &atlasW))
     {
         tileset->SetAtlasWidth(atlasW);
@@ -182,7 +182,7 @@ void TileSetAssetEditor::DrawAtlasPane(const TERef<TileSetAsset> &tileset, const
         tileset->SetAtlasHeight(atlasH);
         AssetEditorRegistry::MarkAssetDirty(assetPath, true);
     }
-    TimeGUI::SameLine();
+
     if (TimeGUI::InputInt("Tile W", &tileW))
     {
         tileset->SetTileWidth(tileW);
@@ -209,7 +209,7 @@ void TileSetAssetEditor::DrawAtlasPane(const TERef<TileSetAsset> &tileset, const
     TimeGUI::PopItemWidth();
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Slice Grid", TEVector2(110.0f, 22.0f)))
+    if (EditorUtils::PrimaryButton("Slice Grid", TEVector2(105.0f, 24.0f)))
     {
         tileset->ClearTiles();
         int aw = tileset->GetAtlasWidth();
@@ -356,12 +356,12 @@ void TileSetAssetEditor::DrawSelectMode(const TERef<TileSetAsset> &tileset, cons
     TimeGUI::EndGroup();
 
     TimeGUI::Spacing();
-    if (TimeGUI::Button("Edit Tile...", TEVector2(140.0f, 28.0f)))
+    if (EditorUtils::PrimaryButton("Edit Tile...", TEVector2(130.0f, 28.0f)))
     {
         m_OpenTileEditModal = true;
     }
     TimeGUI::SameLine();
-    if (TimeGUI::Button("+ Register as Prop", TEVector2(160.0f, 28.0f)))
+    if (EditorUtils::SuccessIconButton("Register as Prop", "UI/AddIcon", TEVector2(165.0f, 28.0f)))
     {
         auto &props = tileset->GetPropsMutable();
         TilePropEntry newProp;
@@ -618,7 +618,7 @@ void TileSetAssetEditor::DrawTileEditModal(const TERef<TileSetAsset> &tileset, c
             TimeGUI::PopItemWidth();
             TimeGUI::PopID();
         }
-        if (TimeGUI::Button("+ Add Frame", TEVector2(110.0f, 22.0f)))
+        if (EditorUtils::SuccessIconButton("Add Frame", "UI/AddIcon", TEVector2(115.0f, 22.0f)))
         {
             anim->FrameTileIDs.Add(tile.TileID);
             AssetEditorRegistry::MarkAssetDirty(assetPath, true);
@@ -626,7 +626,7 @@ void TileSetAssetEditor::DrawTileEditModal(const TERef<TileSetAsset> &tileset, c
     }
 
     TimeGUI::Separator();
-    if (TimeGUI::Button("Done", TEVector2(120.0f, 26.0f)))
+    if (EditorUtils::SuccessButton("Done", TEVector2(120.0f, 26.0f)))
     {
         TimeGUI::CloseCurrentPopup();
     }
@@ -695,7 +695,7 @@ void TileSetAssetEditor::DrawPropsMode(const TERef<TileSetAsset> &tileset, const
             TimeGUI::InputInt("OffY", &m_NewPropCellOffsetY);
             TimeGUI::PopItemWidth();
             TimeGUI::SameLine();
-            if (TimeGUI::Button("+ Add Selected Tile", TEVector2(145.0f, 22.0f)))
+            if (EditorUtils::SuccessIconButton("Add Selected Tile", "UI/AddIcon", TEVector2(155.0f, 22.0f)))
             {
                 TilePropCell cell;
                 cell.OffsetX = m_NewPropCellOffsetX;
@@ -706,7 +706,7 @@ void TileSetAssetEditor::DrawPropsMode(const TERef<TileSetAsset> &tileset, const
             }
         }
 
-        if (TimeGUI::Button("Delete Prop", TEVector2(100.0f, 22.0f)))
+        if (EditorUtils::DangerIconButton("Delete Prop", "UI/DeleteIcon", TEVector2(115.0f, 22.0f)))
         {
             props.RemoveAt(i);
             AssetEditorRegistry::MarkAssetDirty(assetPath, true);
@@ -725,7 +725,7 @@ void TileSetAssetEditor::DrawTerrainsMode(const TERef<TileSetAsset> &tileset, co
     TimeGUI::TextDisabled("Used by Tilemap PaintAutotile to auto-connect edges & corners.");
     auto &terrains = tileset->GetTerrainRulesMutable();
 
-    if (TimeGUI::Button("+ Add Terrain", TEVector2(130.0f, 24.0f)))
+    if (EditorUtils::SuccessIconButton("Add Terrain", "UI/AddIcon", TEVector2(135.0f, 24.0f)))
     {
         int newID = static_cast<int>(terrains.Num());
         TerrainAutotileRule rule;
@@ -775,7 +775,7 @@ void TileSetAssetEditor::DrawTerrainsMode(const TERef<TileSetAsset> &tileset, co
         if (m_SelectedTileIndex >= 0 && m_SelectedTileIndex < static_cast<int>(tiles.Num()))
         {
             int selTileID = tiles[static_cast<size_t>(m_SelectedTileIndex)].TileID;
-            if (TimeGUI::Button("Bind to Selected Tile", TEVector2(170.0f, 26.0f)))
+            if (EditorUtils::PrimaryButton("Bind to Selected Tile", TEVector2(170.0f, 26.0f)))
             {
                 uint8_t mask = TileSetAsset::CalculateWangBitmask(
                     m_Neighbors[1], m_Neighbors[2], m_Neighbors[4], m_Neighbors[7],

@@ -2,6 +2,7 @@
 #include "FontAssetEditor.hpp"
 #include "FontAsset.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "TimeGUI.hpp"
@@ -36,7 +37,7 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
     static TEString s_RenameStyleBuf = "";
 
     // Row 1: Save Font
-    if (TimeGUI::Button("Save Font"))
+    if (EditorUtils::SuccessIconButton("Save Font", "UI/SaveIcon"))
     {
         if (fontAsset->SaveToFile(tab.AssetPath))
         {
@@ -67,7 +68,7 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SetNextItemWidth(110.0f);
     TimeGUI::InputTextWithHint("##RenameStyleInput", "Rename...", s_RenameStyleBuf);
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Rename"))
+    if (EditorUtils::PrimaryButton("Rename"))
     {
         if (fontAsset->RenameStyle(fontAsset->GetActiveStyle(), s_RenameStyleBuf))
         {
@@ -77,7 +78,7 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
     if (styleNames.Num() > 1)
     {
         TimeGUI::SameLine();
-        if (TimeGUI::Button("Delete"))
+        if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
         {
             if (fontAsset->RemoveStyle(fontAsset->GetActiveStyle()))
             {
@@ -91,7 +92,7 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SetNextItemWidth(110.0f);
     TimeGUI::InputTextWithHint("##NewStyleName", "New style...", s_NewStyleName);
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Add"))
+    if (EditorUtils::SuccessIconButton("Add", "UI/AddIcon"))
     {
         if (fontAsset->AddStyle(s_NewStyleName, "", s_RebakePixelSize))
         {
@@ -104,7 +105,7 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
     // Row 3: Source TTF & Bake
     TimeGUI::Text("Source TTF: %s", fontAsset->GetSourcePath().IsEmpty() ? "(None)" : fontAsset->GetSourcePath().c_str());
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Select TTF File..."))
+    if (EditorUtils::PrimaryIconButton("Select TTF File...", "Assets/Core/FolderIcon"))
     {
         TEString ttfPath = PlatformUtils::OpenFile("Font Files (*.ttf;*.otf)\0*.ttf;*.otf\0");
         if (!ttfPath.IsEmpty())
@@ -114,10 +115,12 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
         }
     }
     TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(80.0f);
+    TimeGUI::TextDisabled("Size:");
+    TimeGUI::SameLine();
+    TimeGUI::SetNextItemWidth(78.0f);
     TimeGUI::DragFloat("##PixelSize", &s_RebakePixelSize, 1.0f, 12.0f, 128.0f, "%.0f px");
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Rebake Atlas"))
+    if (EditorUtils::PrimaryIconButton("Rebake Atlas", "Playback/RestartIcon"))
     {
         if (!fontAsset->GetSourcePath().IsEmpty())
         {

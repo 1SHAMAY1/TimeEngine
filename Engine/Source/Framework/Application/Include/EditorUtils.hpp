@@ -61,6 +61,12 @@ public:
     static bool DangerButton(const TEString &label, const TEVector2 &size = {0.0f, 0.0f});
     static bool PrimaryButton(const TEString &label, const TEVector2 &size = {0.0f, 0.0f});
     static bool WarningButton(const TEString &label, const TEVector2 &size = {0.0f, 0.0f});
+    static bool ButtonWithIcon(const TEString &label, const TEString &iconKey, const TEVector4 &tint = {0.0f, 0.0f, 0.0f, 0.0f},
+                               const TEVector2 &size = {0.0f, 0.0f}, unsigned int iconTint = 0xFFFFFFFF);
+    static bool SuccessIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size = {0.0f, 0.0f});
+    static bool DangerIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size = {0.0f, 0.0f});
+    static bool PrimaryIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size = {0.0f, 0.0f});
+    static bool WarningIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size = {0.0f, 0.0f});
 
     /// Draws a procedural engine-style save/floppy icon into a draw list at the specified rectangle.
     static void DrawSaveIcon(const TEVector2 &min, const TEVector2 &max, bool isDirty = false,

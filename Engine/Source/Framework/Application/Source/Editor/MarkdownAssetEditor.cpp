@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "MarkdownAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
@@ -45,7 +46,7 @@ void MarkdownAssetEditor::DrawEditor(EditorTab &tab)
 
     // Single Edit (Split View) / Preview toggle
     bool isEditing = (m_ViewMode != EMarkdownEditorMode::Preview);
-    if (TimeGUI::Button(isEditing ? "Preview##MDToggle" : "Edit##MDToggle"))
+    if (EditorUtils::PrimaryButton(isEditing ? "Preview##MDToggle" : "Edit##MDToggle"))
     {
         m_ViewMode = isEditing ? EMarkdownEditorMode::Preview : EMarkdownEditorMode::Split;
     }
@@ -54,7 +55,7 @@ void MarkdownAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Spacing();
     TimeGUI::SameLine();
 
-    if (TimeGUI::Button("Save Document"))
+    if (EditorUtils::SuccessIconButton("Save Document", "UI/SaveIcon"))
     {
         if (mdAsset->SaveToFile(tab.AssetPath))
         {

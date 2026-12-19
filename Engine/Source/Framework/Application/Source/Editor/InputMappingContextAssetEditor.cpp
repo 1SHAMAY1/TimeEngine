@@ -3,12 +3,11 @@
 #include "KeyCodes.hpp"
 #include "MouseCodes.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Input.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
-
-#include "Utils/TEFileSystem.hpp"
 static const char *s_ValueTypeNames[] = {"Digital (Bool)", "Axis 1D (Float)", "Axis 2D (Vector2)"};
 static const char *s_BindingTypeNames[] = {"Keyboard Key", "Mouse Button", "Mouse Axis"};
 static const char *s_MouseAxisNames[] = {"Mouse Delta X", "Mouse Delta Y", "Mouse Scroll Wheel"};
@@ -101,13 +100,14 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Separator();
 
     // Context Header Controls
+    TimeGUI::SetNextItemWidth(Max(180.0f, TimeGUI::GetContentRegionAvail().x - 240.0f));
     if (TimeGUI::InputText("Context Name", contextAsset->ContextName))
     {
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Save Asset"))
+    if (EditorUtils::SuccessIconButton("Save Asset", "UI/SaveIcon"))
     {
         if (contextAsset->SaveToFile(tab.AssetPath))
         {
@@ -117,7 +117,7 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::Separator();
 
-    if (TimeGUI::Button("+ Add Action Mapping"))
+    if (EditorUtils::SuccessIconButton("Add Action Mapping", "UI/AddIcon"))
     {
         ActionKeyMapping newMapping;
         newMapping.Action.Name = "NewAction";
@@ -164,7 +164,7 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
             }
         }
 
-        if (TimeGUI::Button("Cancel Auto-Detect"))
+        if (EditorUtils::WarningButton("Cancel Auto-Detect"))
         {
             m_ListeningIndex = -1;
         }
@@ -285,7 +285,7 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
 
             // Column 6: Actions / Delete
             TimeGUI::TableNextColumn();
-            if (TimeGUI::Button("Delete"))
+            if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
             {
                 toRemove = i;
             }

@@ -9,6 +9,7 @@
 #include "FolderComponent.hpp"
 #include "EditorSaveManager.hpp"
 #include "EditorUtils.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "ViewportContextMenu.hpp"
 #include "TComponent.hpp"
 #include "Layers/EditorLayer.hpp"
@@ -509,7 +510,8 @@ void SceneHierarchyPanel::DrawEntityNode(EntityID entityID, EntityManager &em, T
     TEVector2 addMin = TimeGUI::GetItemRectMin();
     TEVector2 addCenter = TEVector2(addMin.x + btnSize * 0.5f, addMin.y + btnSize * 0.5f);
     TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    EditorUtils::DrawAddIcon(dl, addCenter, 14.0f, 0xFFFFFFFF);
+    UIIconAtlas::Get().DrawIcon(dl, "UI/AddIcon", TEVector2(addCenter.x - 7.0f, addCenter.y - 7.0f),
+                                TEVector2(addCenter.x + 7.0f, addCenter.y + 7.0f), 0xFFFFFFFF);
     if (TimeGUI::IsItemHovered())
         TimeGUI::SetTooltip("Add Component / Action");
     TimeGUI::PopStyleColor(2);
@@ -528,7 +530,8 @@ void SceneHierarchyPanel::DrawEntityNode(EntityID entityID, EntityManager &em, T
     }
     TEVector2 delMin = TimeGUI::GetItemRectMin();
     TEVector2 delCenter = TEVector2(delMin.x + btnSize * 0.5f, delMin.y + btnSize * 0.5f);
-    EditorUtils::DrawCrossIcon(dl, delCenter, 14.0f, 0xFFFFFFFF);
+    UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", TEVector2(delCenter.x - 7.0f, delCenter.y - 7.0f),
+                                TEVector2(delCenter.x + 7.0f, delCenter.y + 7.0f), 0xFFFFFFFF);
     if (TimeGUI::IsItemHovered())
         TimeGUI::SetTooltip("Delete Entity");
     TimeGUI::PopStyleColor(3);

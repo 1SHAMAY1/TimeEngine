@@ -28,4 +28,23 @@ protected:
     virtual void OnDrawVarEdit(EditorTab &tab) override;
     virtual void OnGraphToScript(Graph &graph, TEString &outScript) override;
     virtual bool OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError) override;
+
+private:
+    struct GameManagerVar
+    {
+        TEString Name;
+        TEString Type = "Float"; // Float, Int, Bool, String
+        float FloatVal = 0.0f;
+        int IntVal = 0;
+        bool BoolVal = false;
+        TEString StrVal;
+    };
+
+    void ParseVarsFromScript(const TEString &script);
+    void SyncVarsToScript(EditorTab &tab);
+
+    TEArray<GameManagerVar> m_Vars;
+    TEString m_NewVarName = "NewVar";
+    int m_NewVarTypeIdx = 0;
+    TEString m_LastParsedScript;
 };

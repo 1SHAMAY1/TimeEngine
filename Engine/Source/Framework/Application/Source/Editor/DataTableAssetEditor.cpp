@@ -2,6 +2,7 @@
 #include "DataTableAssetEditor.hpp"
 #include "TEDataTable.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "TimeGUI.hpp"
@@ -33,7 +34,7 @@ void DataTableAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SetNextItemWidth(180.0f);
     TimeGUI::InputTextWithHint("##NewRowName", "New Row Key / Name", s_NewRowName);
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Add Row"))
+    if (EditorUtils::SuccessIconButton("Add Row", "UI/AddIcon"))
     {
         if (!s_NewRowName.empty())
         {
@@ -45,7 +46,7 @@ void DataTableAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Save Table"))
+    if (EditorUtils::SuccessIconButton("Save Table", "UI/SaveIcon"))
     {
         if (dataTable->SaveToFile(tab.AssetPath))
         {
@@ -54,7 +55,7 @@ void DataTableAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Export to CSV"))
+    if (EditorUtils::PrimaryIconButton("Export to CSV", "UI/SaveIcon"))
     {
         TEString csvPath = PlatformUtils::SaveFile("CSV Files (*.csv)\0*.csv\0");
         if (!csvPath.empty())
@@ -64,7 +65,7 @@ void DataTableAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Import from CSV"))
+    if (EditorUtils::PrimaryIconButton("Import from CSV", "UI/ImportIcon"))
     {
         TEString csvPath = PlatformUtils::OpenFile("CSV Files (*.csv)\0*.csv\0");
         if (!csvPath.empty())
@@ -135,7 +136,7 @@ void DataTableAssetEditor::DrawEditor(EditorTab &tab)
 
             TimeGUI::TableNextColumn();
             TimeGUI::PushID(static_cast<int>(i + 1000));
-            if (TimeGUI::Button("Delete"))
+            if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
             {
                 rowToDelete = rowName;
             }

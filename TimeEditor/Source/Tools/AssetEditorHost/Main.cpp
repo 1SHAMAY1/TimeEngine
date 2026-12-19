@@ -32,7 +32,8 @@ class AssetEditorHostLayer : public Layer
 {
 public:
     AssetEditorHostLayer(const TEString &initialAssetPath, const TEString &initialEditorType)
-        : Layer("AssetEditorHostLayer"), m_InitialAsset(initialAssetPath), m_InitialEditor(initialEditorType)
+        : Layer("AssetEditorHostLayer"), m_InitialAsset(initialAssetPath), m_InitialEditor(initialEditorType),
+          m_ShowCatalog(initialAssetPath.IsEmpty() && initialEditorType.IsEmpty())
     {
     }
 
@@ -86,15 +87,17 @@ public:
         // Render the active asset editor tabs
         AssetEditorRegistry::OnTimeGUIRender();
 
-        // Render the Visual Asset Editor Studio Selector window
-        UI_DrawEditorCatalog();
+        // Render the Visual Asset Editor Studio Selector window when visible
+        if (m_ShowCatalog)
+            UI_DrawEditorCatalog();
     }
 
 private:
     void UI_DrawEditorCatalog()
     {
-        TimeGUI::SetNextWindowSize(TEVector2(780.0f, 520.0f), TimeGUICond_FirstUseEver);
-        if (TimeGUI::Begin("Asset Editor Test Studio", nullptr, TimeGUIWindowFlags_MenuBar | TimeGUIWindowFlags_NoCollapse))
+        TimeGUI::SetNextWindowSize(TEVector2(1020.0f, 640.0f), TimeGUICond_FirstUseEver);
+        bool openCatalog = m_ShowCatalog;
+        if (TimeGUI::Begin("Asset Editor Test Studio", &openCatalog, TimeGUIWindowFlags_MenuBar | TimeGUIWindowFlags_NoCollapse))
         {
             if (TimeGUI::BeginMenuBar())
             {
@@ -173,7 +176,7 @@ private:
 
                             if (!ext.IsEmpty())
                             {
-                                TimeGUI::SameLine();
+                                TimeGUI::Spacing();
                                 EditorUtils::DrawBadge(ext, 0.22f, 0.75f, 0.98f, 0.22f);
                             }
 
@@ -205,10 +208,12 @@ private:
             }
         }
         TimeGUI::End();
+        m_ShowCatalog = openCatalog;
     }
 
     TEString m_InitialAsset;
     TEString m_InitialEditor;
+    bool m_ShowCatalog = true;
 };
 
 class AssetEditorHostApp : public Application

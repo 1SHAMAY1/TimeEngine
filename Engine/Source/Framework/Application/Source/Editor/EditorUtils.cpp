@@ -147,6 +147,85 @@ bool EditorUtils::WarningButton(const TEString &label, const TEVector2 &size)
     return clicked;
 }
 
+bool EditorUtils::ButtonWithIcon(const TEString &label, const TEString &iconKey, const TEVector4 &tint,
+                                 const TEVector2 &size, unsigned int iconTint)
+{
+    int hashIdx = label.Find("##");
+    TEString visText = (hashIdx == 0) ? TEString("") : ((hashIdx > 0) ? label.Substr(0, TECast<size_t>(hashIdx)) : label);
+    TEString idOnly = (hashIdx >= 0) ? (TEString("##") + label.Mid(TECast<size_t>(hashIdx))) : (TEString("##btn_") + label);
+    if (idOnly == "##")
+        idOnly = "##iconbtn";
+
+    TEVector2 textSize = visText.IsEmpty() ? TEVector2(0.0f, 0.0f) : TimeGUI::CalcTextSize(visText);
+    float btnH = (size.y > 0.0f) ? size.y : Max(24.0f, textSize.y + 8.0f);
+    bool hasIcon = !iconKey.IsEmpty() && (UIIconAtlas::Get().Find(iconKey) != nullptr);
+    float iconSize = Clamp(btnH - 9.0f, 12.0f, 16.0f);
+    float gap = (hasIcon && !visText.IsEmpty()) ? 6.0f : 0.0f;
+    float contentW = (hasIcon ? iconSize : 0.0f) + gap + textSize.x;
+
+    float btnW = size.x;
+    if (btnW < 0.0f)
+    {
+        btnW = Max(contentW + 16.0f, TimeGUI::GetContentRegionAvail().x);
+    }
+    else if (btnW == 0.0f)
+    {
+        btnW = contentW + (visText.IsEmpty() ? 12.0f : 20.0f);
+    }
+    else if (!visText.IsEmpty())
+    {
+        btnW = Max(btnW, contentW + 14.0f);
+    }
+
+    const bool hasTint = (tint.w > 0.0f);
+    if (hasTint)
+        TimeGUI::PushButtonTint(tint);
+    bool clicked = TimeGUI::Button(idOnly, TEVector2(btnW, btnH));
+    if (hasTint)
+        TimeGUI::PopButtonTint();
+
+    TEVector2 rMin = TimeGUI::GetItemRectMin();
+    TEVector2 rMax = TimeGUI::GetItemRectMax();
+    float realW = rMax.x - rMin.x;
+    float realH = rMax.y - rMin.y;
+    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+
+    float startX = rMin.x + Max(6.0f, (realW - contentW) * 0.5f);
+    if (hasIcon)
+    {
+        float iconY = rMin.y + (realH - iconSize) * 0.5f;
+        UIIconAtlas::Get().DrawIcon(dl, iconKey, TEVector2(startX, iconY),
+                                    TEVector2(startX + iconSize, iconY + iconSize), iconTint);
+        startX += iconSize + gap;
+    }
+    if (!visText.IsEmpty())
+    {
+        float textY = rMin.y + (realH - textSize.y) * 0.5f;
+        dl.AddText(TEVector2(startX, textY), TIMEGUI_COL32(236, 242, 248, 255), visText);
+    }
+    return clicked;
+}
+
+bool EditorUtils::SuccessIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size)
+{
+    return ButtonWithIcon(label, iconKey, SemanticSuccessTint(), size);
+}
+
+bool EditorUtils::DangerIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size)
+{
+    return ButtonWithIcon(label, iconKey, SemanticDangerTint(), size);
+}
+
+bool EditorUtils::PrimaryIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size)
+{
+    return ButtonWithIcon(label, iconKey, SemanticPrimaryTint(), size);
+}
+
+bool EditorUtils::WarningIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size)
+{
+    return ButtonWithIcon(label, iconKey, SemanticWarningTint(), size);
+}
+
 void EditorUtils::DrawSaveIcon(const TEVector2 &min, const TEVector2 &max, bool isDirty, unsigned int tintColor)
 {
     auto dl = TimeGUI::GetWindowDrawList();

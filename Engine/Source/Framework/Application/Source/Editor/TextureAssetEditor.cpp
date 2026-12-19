@@ -3,6 +3,7 @@
 
 #include "Log.h"
 #include "AssetEditorRegistry.hpp"
+#include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Texture.hpp"
 #include "TextureSerializer.hpp"
@@ -91,7 +92,7 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Separator();
     TimeGUI::Text("Reimport Options");
 
-    if (TimeGUI::Button("Reimport", TEVector2(120.0f, 0.0f)))
+    if (EditorUtils::PrimaryIconButton("Reimport", "UI/ImportIcon", TEVector2(115.0f, 24.0f)))
     {
         AssetManager::ReimportAsset(tab.AssetPath);
         auto reloadedTex = CreateRef<Texture>();
@@ -102,7 +103,7 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         }
     }
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Reimport With New Source...", TEVector2(180.0f, 0.0f)))
+    if (EditorUtils::PrimaryIconButton("Reimport With New Source...", "Assets/Core/FolderIcon", TEVector2(220.0f, 24.0f)))
     {
         TEString filepath = PlatformUtils::OpenFile(
             "Image Files (*.png;*.jpg;*.jpeg;*.tga;*.bmp)\0*.png;*.jpg;*.jpeg;*.tga;*.bmp\0All Files (*.*)\0*.*\0");
@@ -128,8 +129,7 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::BeginChild("TextureRightPanel", TEVector2(0.0f, 0.0f), false);
 
     TimeGUI::Text("Texture Preview Canvas");
-    TimeGUI::SameLine();
-    TimeGUI::Text(" | Channels:");
+    TimeGUI::Text("Channels:");
     TimeGUI::SameLine();
     TimeGUI::Checkbox("R", &s_ChannelR);
     TimeGUI::SameLine();
@@ -139,18 +139,22 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     TimeGUI::Checkbox("A", &s_ChannelA);
 
+    float rightAvail = Max(200.0f, TimeGUI::GetContentRegionAvail().x);
+    float resetBtnW = 112.0f;
     float zoomPercent = s_CanvasZoom * 100.0f;
+    TimeGUI::SetNextItemWidth(Max(120.0f, rightAvail - resetBtnW - 60.0f));
     if (TimeGUI::SliderFloat("Zoom", &zoomPercent, 10.0f, 500.0f, "%.0f%%"))
         s_CanvasZoom = zoomPercent / 100.0f;
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Reset Zoom"))
+    if (EditorUtils::WarningIconButton("Reset Zoom", "Playback/RestartIcon", TEVector2(resetBtnW, 24.0f)))
     {
         s_CanvasZoom = 1.0f;
     }
 
+    TimeGUI::SetNextItemWidth(Max(120.0f, rightAvail - resetBtnW - 85.0f));
     TimeGUI::SliderFloat("UV Tiling", &s_UVTiling, 0.5f, 4.0f, "%.1fx");
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Reset Tiling"))
+    if (EditorUtils::WarningIconButton("Reset Tiling", "Playback/RestartIcon", TEVector2(resetBtnW, 24.0f)))
     {
         s_UVTiling = 1.0f;
     }

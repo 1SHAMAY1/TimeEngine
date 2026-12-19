@@ -2,6 +2,7 @@
 #include "StringTableAssetEditor.hpp"
 #include "TEStringTable.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "TimeGUI.hpp"
@@ -45,19 +46,19 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     TimeGUI::TextDisabled("(Entries: %zu)", stringTable->GetAllEntries().Num());
 
-    if (TimeGUI::Button("Save (Ctrl+S)"))
+    if (EditorUtils::SuccessIconButton("Save (Ctrl+S)", "UI/SaveIcon"))
     {
         SaveTab(tab);
     }
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Export CSV"))
+    if (EditorUtils::PrimaryIconButton("Export CSV", "UI/SaveIcon"))
     {
         TEString csvPath = PlatformUtils::SaveFile("CSV Files (*.csv)\0*.csv\0");
         if (!csvPath.IsEmpty())
             stringTable->ExportToCSV(csvPath);
     }
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Import CSV"))
+    if (EditorUtils::PrimaryIconButton("Import CSV", "UI/ImportIcon"))
     {
         TEString csvPath = PlatformUtils::OpenFile("CSV Files (*.csv)\0*.csv\0");
         if (!csvPath.IsEmpty())
@@ -92,7 +93,7 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
     if (!cultures.Contains(state.CultureFilter))
         state.CultureFilter = "All";
 
-    TimeGUI::SetNextItemWidth(220.0f);
+    TimeGUI::SetNextItemWidth(280.0f);
     TimeGUI::InputTextWithHint("##SearchFilter", "Search key, namespace, translation...", state.SearchFilter);
     TimeGUI::SameLine();
     TimeGUI::SetNextItemWidth(100.0f);
@@ -123,13 +124,13 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
 
     float availX = TimeGUI::GetContentRegionAvail().x;
-    float transWidth = availX - 75.0f;
+    float transWidth = availX - 96.0f;
     if (transWidth < 110.0f)
         transWidth = 110.0f;
     TimeGUI::SetNextItemWidth(transWidth);
     TimeGUI::InputTextWithHint("##NewTrans", "Source String / Translation", state.NewTranslation);
     TimeGUI::SameLine();
-    if (TimeGUI::Button("+ Add"))
+    if (EditorUtils::SuccessIconButton("Add", "UI/AddIcon"))
     {
         if (!state.NewKey.IsEmpty() && !state.NewTranslation.IsEmpty())
         {
@@ -217,10 +218,10 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
 
             TimeGUI::TableNextColumn();
             bool isRowSelected = (state.SelectedIndex == TECast<int>(i));
-            if (TimeGUI::Button(isRowSelected ? "*" : "Sel"))
+            if (isRowSelected ? EditorUtils::PrimaryButton("*") : TimeGUI::Button("Sel"))
                 state.SelectedIndex = isRowSelected ? -1 : TECast<int>(i);
             TimeGUI::SameLine();
-            if (TimeGUI::Button("Del"))
+            if (EditorUtils::DangerIconButton("Del", "UI/DeleteIcon"))
                 entryToDelete = TECast<int>(i);
 
             TimeGUI::PopID();
@@ -257,13 +258,13 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
         TimeGUI::SetNextItemWidth(70.0f);
         TimeGUI::InputTextWithHint("##VarCulture", "fr-FR", state.VariantCulture);
         TimeGUI::SameLine();
-        float varW = TimeGUI::GetContentRegionAvail().x - 95.0f;
+        float varW = TimeGUI::GetContentRegionAvail().x - 115.0f;
         if (varW < 100.0f)
             varW = 100.0f;
         TimeGUI::SetNextItemWidth(varW);
         TimeGUI::InputTextWithHint("##VarTrans", "Translated text...", state.VariantTranslation);
         TimeGUI::SameLine();
-        if (TimeGUI::Button("Add Var"))
+        if (EditorUtils::SuccessIconButton("Add Var", "UI/AddIcon"))
         {
             if (!state.VariantCulture.IsEmpty() && !state.VariantTranslation.IsEmpty())
             {

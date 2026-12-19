@@ -609,12 +609,12 @@ void AnimationStateMachineAssetEditor::OnDrawViewport(EditorTab &tab, const TEVe
     }
     if (hasAnimation)
     {
-        TimeGUI::TextDisabled("State: %s | Loop: %s | Speed: %.2fx", activeInfo.Name.c_str(),
-                              activeInfo.Loop ? "true" : "false", activeInfo.Speed);
+        TimeGUI::TextWrapped("State: %s | Loop: %s | Speed: %.2fx", activeInfo.Name.c_str(),
+                               activeInfo.Loop ? "true" : "false", activeInfo.Speed);
     }
     else
     {
-        TimeGUI::TextDisabled("State: %s | Static (no clip or Anim procedural code)", activeInfo.Name.c_str());
+        TimeGUI::TextWrapped("State: %s | Static (no clip or Anim code)", activeInfo.Name.c_str());
     }
 
     TimeGUI::EndChild();
@@ -791,8 +791,10 @@ void AnimationStateMachineAssetEditor::OnDrawVarEdit(EditorTab &tab)
     {
         TEVector2 bMin = TimeGUI::GetItemRectMin();
         TEVector2 bMax = TimeGUI::GetItemRectMax();
+        TEVector2 center((bMin.x + bMax.x) * 0.5f, (bMin.y + bMax.y) * 0.5f);
         TimeGUI::TimeGUIDrawList btnDl = TimeGUI::GetWindowDrawList();
-        EditorUtils::DrawAddIcon(btnDl, TEVector2((bMin.x + bMax.x) * 0.5f, (bMin.y + bMax.y) * 0.5f), 10.0f, 0xFFFFFFFF);
+        UIIconAtlas::Get().DrawIcon(btnDl, "UI/AddIcon", TEVector2(center.x - 7.0f, center.y - 7.0f),
+                                    TEVector2(center.x + 7.0f, center.y + 7.0f));
     }
 
     int removeVarIdx = -1;
@@ -802,13 +804,13 @@ void AnimationStateMachineAssetEditor::OnDrawVarEdit(EditorTab &tab)
         TimeGUI::PushID(static_cast<int>(i));
         if (v.Type == AnimParamType::Int)
         {
-            TimeGUI::SetNextItemWidth(130.0f);
+            TimeGUI::SetNextItemWidth(105.0f);
             if (TimeGUI::InputInt(v.Name.c_str(), &v.IntVal))
                 AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
         else if (v.Type == AnimParamType::Float)
         {
-            TimeGUI::SetNextItemWidth(130.0f);
+            TimeGUI::SetNextItemWidth(105.0f);
             if (TimeGUI::InputText(v.Name.c_str(), v.StringVal))
             {
                 v.FloatVal = v.StringVal.ToFloat();
@@ -822,7 +824,7 @@ void AnimationStateMachineAssetEditor::OnDrawVarEdit(EditorTab &tab)
         }
         else
         {
-            TimeGUI::SetNextItemWidth(130.0f);
+            TimeGUI::SetNextItemWidth(105.0f);
             if (TimeGUI::InputText(v.Name.c_str(), v.StringVal))
                 AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }

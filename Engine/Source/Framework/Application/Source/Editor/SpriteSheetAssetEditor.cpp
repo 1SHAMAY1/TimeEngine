@@ -45,7 +45,7 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Text("SpriteSheet Settings & Slicer");
     TimeGUI::TextDisabled("Name: %s", sheet->GetName().c_str());
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Save SpriteSheet", TEVector2(120.0f, 22.0f)))
+    if (EditorUtils::SuccessIconButton("Save SpriteSheet", "UI/SaveIcon", TEVector2(140.0f, 24.0f)))
     {
         SpriteSheetSerializer serializer(sheet);
         serializer.Serialize(tab.AssetPath);
@@ -124,13 +124,13 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
-    if (TimeGUI::Button("Slice Grid", 140.0f, 26.0f))
+    if (EditorUtils::PrimaryButton("Slice Grid", TEVector2(140.0f, 26.0f)))
     {
         sheet->SliceGrid();
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Auto Contour Slice", 150.0f, 26.0f))
+    if (EditorUtils::PrimaryButton("Auto Contour Slice", TEVector2(150.0f, 26.0f)))
     {
         sheet->SliceAutoAlpha(0.05f);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
@@ -142,7 +142,7 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
     // Animation Sequences
     TimeGUI::Separator();
     TimeGUI::Text("Animation Sequences");
-    if (TimeGUI::Button("Add Sequence"))
+    if (EditorUtils::SuccessIconButton("Add Sequence", "UI/AddIcon"))
     {
         sheet->AddAnimation("NewAnim");
         s_SelectedAnimIdx = (int)sheet->GetAnimations().size() - 1;
@@ -163,7 +163,7 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
             s_AnimTimer = 0.0f;
         }
         TimeGUI::SameLine();
-        if (TimeGUI::Button("X", 22.0f, 22.0f))
+        if (EditorUtils::DangerIconButton("##DelSeq", "UI/DeleteIcon", TEVector2(24.0f, 22.0f)))
         {
             sheet->RemoveAnimation(a);
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
@@ -205,7 +205,7 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
         TimeGUI::InputInt("Start Frame", &startFrame);
         TimeGUI::InputInt("End Frame", &endFrame);
 
-        if (TimeGUI::Button("Apply Frame Range"))
+        if (EditorUtils::PrimaryButton("Apply Frame Range"))
         {
             selectedAnim.FrameIndices.clear();
             int totalFrames = (int)sheet->GetSubFrames().size();
@@ -235,8 +235,8 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
     if (TimeGUI::RadioButton("Live Animation Player", s_ActiveViewMode == 1))
         s_ActiveViewMode = 1;
 
-    TimeGUI::SameLine();
     float sheetZoomPercent = s_SheetZoom * 100.0f;
+    TimeGUI::SetNextItemWidth(Max(180.0f, TimeGUI::GetContentRegionAvail().x * 0.65f));
     if (TimeGUI::SliderFloat("Zoom", &sheetZoomPercent, 20.0f, 400.0f, "%.0f%%"))
         s_SheetZoom = sheetZoomPercent / 100.0f;
 
@@ -301,7 +301,8 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
                 TimeGUI::Text("Playing: %s | FPS: %.0f | Frames: %zu", seq.Name.c_str(), seq.FPS,
                               seq.FrameIndices.Num());
                 TimeGUI::SameLine();
-                if (TimeGUI::Button(s_AnimPlaying ? "Pause" : "Play"))
+                if (s_AnimPlaying ? EditorUtils::WarningIconButton("Pause", "Playback/PauseIcon")
+                                  : EditorUtils::SuccessIconButton("Play", "Playback/PlayButtonIcon"))
                 {
                     s_AnimPlaying = !s_AnimPlaying;
                 }

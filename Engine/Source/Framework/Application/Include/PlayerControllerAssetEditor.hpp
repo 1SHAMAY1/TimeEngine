@@ -2,6 +2,7 @@
 
 #include "PlayerControllerAsset.hpp"
 #include "DualViewAssetEditor.hpp"
+#include "InputMappingContext.hpp"
 
 class TE_API PlayerControllerAssetEditor : public DualViewAssetEditor
 {
@@ -15,7 +16,7 @@ public:
     virtual TEString GetAssetCategory() const override { return "Gameplay"; }
     virtual TEString GetAssetDescription() const override
     {
-        return "Player Controller Asset: Defines input routing, action evaluation, and event binding graph.";
+        return "Player Controller Asset: Defines input routing, ControllableGameObject possession, and TScript action handling.";
     }
 
     virtual TEString CreateDefaultTemplate(const TEString &name) const override;
@@ -28,4 +29,27 @@ protected:
     virtual void OnDrawVarEdit(EditorTab &tab) override;
     virtual void OnGraphToScript(Graph &graph, TEString &outScript) override;
     virtual bool OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError) override;
+
+private:
+    struct ControllerVar
+    {
+        TEString Name;
+        TEString Type = "Float"; // Float, Int, Bool, String
+        float FloatVal = 0.0f;
+        int IntVal = 0;
+        bool BoolVal = false;
+        TEString StrVal;
+    };
+
+    void ParseVarsFromScript(const TEString &script);
+    void SyncVarsToScript(EditorTab &tab);
+    void RefreshCachedMappingContext(const TEString &path);
+
+    TEArray<ControllerVar> m_Vars;
+    TEString m_NewVarName = "NewVar";
+    int m_NewVarTypeIdx = 0;
+    TEString m_LastParsedScript;
+
+    TEString m_CachedImcPath;
+    TERef<InputMappingContext> m_CachedImc;
 };

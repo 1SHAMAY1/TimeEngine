@@ -2,6 +2,7 @@
 #include "DataAssetEditor.hpp"
 #include "DataAsset.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "TimeGUI.hpp"
 
@@ -30,14 +31,14 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
 
     // Add Property Section
     TimeGUI::Text("Add Property:");
-    TimeGUI::SetNextItemWidth(150.0f);
-    TimeGUI::InputText("##NewPropName", s_NewPropName);
+    TimeGUI::SetNextItemWidth(160.0f);
+    TimeGUI::InputTextWithHint("##NewPropName", "Property Name...", s_NewPropName);
     TimeGUI::SameLine();
     TimeGUI::SetNextItemWidth(120.0f);
     TimeGUI::Combo("##NewPropType", &s_SelectedTypeIdx, s_TypeNames,
                    (int)(sizeof(s_TypeNames) / sizeof(s_TypeNames[0])));
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Add Property"))
+    if (EditorUtils::SuccessIconButton("Add Property", "UI/AddIcon"))
     {
         if (!s_NewPropName.empty())
         {
@@ -50,7 +51,7 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Save Asset"))
+    if (EditorUtils::SuccessIconButton("Save Asset", "UI/SaveIcon"))
     {
         if (dataAsset->SaveToFile(tab.AssetPath))
         {
@@ -146,7 +147,7 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
         }
 
         TimeGUI::SameLine();
-        if (TimeGUI::Button("Delete"))
+        if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
         {
             propsToRemove.Add(key);
             modified = true;
