@@ -158,6 +158,70 @@ TE_TEST_CASE(TScriptIDE, ReflectionRegistryPluginUnloadPreservesStaticEntries)
     TE_CHECK(TEReflectionRegistry::Get().FindFunction("DynamicPlugin.UnloadMe") == nullptr);
 }
 
+TE_TEST_CASE(TScriptIDE, ReflectionRegistryConcurrentPluginOwnershipIsolation)
+{
+    TEReflectionRegistry::Get().RegisterFunction(
+        "StaticEngine.ConcurrentKeep", [](const TEArray<TScriptValue> &) -> TScriptValue { return TScriptValue(); });
+
+    TEAtomic<bool> threadAEntered{false};
+    TEAtomic<bool> threadBExited{false};
+
+    TEThread threadA(
+        [&]()
+        {
+            TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(true);
+            threadAEntered.store(true);
+            while (!threadBExited.load())
+            {
+                TEYieldThread();
+            }
+            TE_CHECK(TEReflectionRegistry::Get().IsRegistrationOwnerPlugin());
+            TEReflectionRegistry::Get().RegisterFunction(
+                "DynamicPlugin.ThreadA", [](const TEArray<TScriptValue> &) -> TScriptValue { return TScriptValue(); });
+            TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false);
+            TE_CHECK(!TEReflectionRegistry::Get().IsRegistrationOwnerPlugin());
+        });
+
+    TEThread threadB(
+        [&]()
+        {
+            while (!threadAEntered.load())
+            {
+                TEYieldThread();
+            }
+            TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(true);
+            TEReflectionRegistry::Get().RegisterFunction(
+                "DynamicPlugin.ThreadB", [](const TEArray<TScriptValue> &) -> TScriptValue { return TScriptValue(); });
+            TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false);
+            threadBExited.store(true);
+        });
+
+    threadA.join();
+    threadB.join();
+
+    // Verify nested scopes on the same thread
+    TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(true);
+    TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(true);
+    TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false);
+    TE_CHECK(TEReflectionRegistry::Get().IsRegistrationOwnerPlugin());
+    TEReflectionRegistry::Get().RegisterFunction(
+        "DynamicPlugin.Nested", [](const TEArray<TScriptValue> &) -> TScriptValue { return TScriptValue(); });
+    TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false);
+    TE_CHECK(!TEReflectionRegistry::Get().IsRegistrationOwnerPlugin());
+
+    TE_CHECK(TEReflectionRegistry::Get().FindFunction("StaticEngine.ConcurrentKeep") != nullptr);
+    TE_CHECK(TEReflectionRegistry::Get().FindFunction("DynamicPlugin.ThreadA") != nullptr);
+    TE_CHECK(TEReflectionRegistry::Get().FindFunction("DynamicPlugin.ThreadB") != nullptr);
+    TE_CHECK(TEReflectionRegistry::Get().FindFunction("DynamicPlugin.Nested") != nullptr);
+
+    TEReflectionRegistry::Get().ClearPluginRegistrations();
+
+    TE_CHECK(TEReflectionRegistry::Get().FindFunction("StaticEngine.ConcurrentKeep") != nullptr);
+    TE_CHECK(TEReflectionRegistry::Get().FindFunction("DynamicPlugin.ThreadA") == nullptr);
+    TE_CHECK(TEReflectionRegistry::Get().FindFunction("DynamicPlugin.ThreadB") == nullptr);
+    TE_CHECK(TEReflectionRegistry::Get().FindFunction("DynamicPlugin.Nested") == nullptr);
+}
+
 TE_TEST_CASE(TScriptIDE, DSLLanguageHighlightingAndIsolation)
 {
     DualViewDSLParser::RegisterWithUICodeEdit();

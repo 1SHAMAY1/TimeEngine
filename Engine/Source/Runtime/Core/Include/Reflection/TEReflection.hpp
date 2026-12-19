@@ -203,7 +203,7 @@ public:
     {
         TELockGuard<TEMutex> lock(m_Mutex);
         m_Classes[cls.GetName()] = cls;
-        if (m_RegistrationOwnerIsPlugin)
+        if (IsRegistrationOwnerPlugin())
             m_PluginOwnedClasses.Add(cls.GetName());
     }
     void AddClass(const TEClass &cls) { RegisterType(cls); }
@@ -229,16 +229,8 @@ public:
         m_PluginOwnedFunctions.Clear();
     }
 
-    void SetRegistrationOwnerIsPlugin(bool isPlugin)
-    {
-        TELockGuard<TEMutex> lock(m_Mutex);
-        m_RegistrationOwnerIsPlugin = isPlugin;
-    }
-    bool IsRegistrationOwnerPlugin() const
-    {
-        TELockGuard<TEMutex> lock(m_Mutex);
-        return m_RegistrationOwnerIsPlugin;
-    }
+    void SetRegistrationOwnerIsPlugin(bool isPlugin);
+    bool IsRegistrationOwnerPlugin() const;
 
     void ClearPluginRegistrations()
     {
@@ -260,7 +252,7 @@ public:
     {
         TELockGuard<TEMutex> lock(m_Mutex);
         m_Functions[name] = fn;
-        if (m_RegistrationOwnerIsPlugin)
+        if (IsRegistrationOwnerPlugin())
             m_PluginOwnedFunctions.Add(name);
     }
 
@@ -282,7 +274,6 @@ private:
     TEMap<TEString, TEFunctionThunk> m_Functions;
     TESet<TEString> m_PluginOwnedClasses;
     TESet<TEString> m_PluginOwnedFunctions;
-    bool m_RegistrationOwnerIsPlugin = false;
 };
 
 #define TE_REFLECT_TYPE_NAME(Type) #Type
