@@ -8,6 +8,8 @@ public:
 
     bool Serialize(const TEString &filepath);
     bool Deserialize(const TEString &filepath);
+    bool DeserializeInto(const TEString &filepath, EntityID parentEntity, TEArray<EntityID> &outSpawnedRoots,
+                         TEArray<EntityID> &outAllSpawnedEntities);
 
     bool SerializeToString(TEString &outString);
     bool DeserializeFromString(const TEString &inString);

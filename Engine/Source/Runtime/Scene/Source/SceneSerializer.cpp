@@ -544,3 +544,43 @@ Entity SceneSerializer::DeserializeEntityFromString(Scene *scene, const TEString
 
     return currentEntity;
 }
+
+bool SceneSerializer::DeserializeInto(const TEString &filepath, EntityID parentEntity,
+                                      TEArray<EntityID> &outSpawnedRoots,
+                                      TEArray<EntityID> &outAllSpawnedEntities)
+{
+    if (!m_Scene || !TEFileSystem::Exists(filepath))
+        return false;
+
+    auto &em = m_Scene->GetEntityManager();
+    TESet<EntityID> existingBefore;
+    for (EntityID id : em.GetAliveEntities())
+        existingBefore.Add(id);
+
+    TEString content = TEFileSystem::ReadAllText(filepath);
+    if (!DeserializeFromString(content))
+        return false;
+
+    for (EntityID id : em.GetAliveEntities())
+    {
+        if (!existingBefore.Contains(id))
+        {
+            outAllSpawnedEntities.Add(id);
+        }
+    }
+
+    for (EntityID id : outAllSpawnedEntities)
+    {
+        auto *tc = em.GetComponent<TransformComponent>(id);
+        if (!tc || tc->Parent == 0)
+        {
+            outSpawnedRoots.Add(id);
+            if (parentEntity != 0 && em.IsValid(parentEntity))
+            {
+                m_Scene->SetParent(Entity(id, &em), Entity(parentEntity, &em));
+            }
+        }
+    }
+
+    return true;
+}
