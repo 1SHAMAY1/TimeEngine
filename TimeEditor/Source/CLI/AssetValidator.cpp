@@ -17,18 +17,20 @@ static void AddIssue(AssetValidationResult &result, EAssetIssueSeverity severity
 
 TEString AssetValidator::GetFileExtensionLower(const TEString &filePath)
 {
-    size_t dotPos = filePath.find_last_of('.');
-    if (dotPos == TEString::npos)
+    int dotPos = filePath.FindLast(".");
+    if (dotPos < 0)
         return "";
-    return filePath.substr(dotPos).ToLower();
+    return filePath.substr(static_cast<size_t>(dotPos)).ToLower();
 }
 
 TEString AssetValidator::GetParentDirectory(const TEString &filePath)
 {
-    size_t sepPos = filePath.find_last_of("/\\");
-    if (sepPos == TEString::npos)
+    int lastSlash = filePath.FindLast("/");
+    int lastBackslash = filePath.FindLast("\\");
+    int sepPos = lastSlash > lastBackslash ? lastSlash : lastBackslash;
+    if (sepPos < 0)
         return ".";
-    return filePath.substr(0, sepPos);
+    return filePath.substr(0, static_cast<size_t>(sepPos));
 }
 
 bool AssetValidator::IsAssetExtension(const TEString &ext)
@@ -153,7 +155,7 @@ AssetValidationResult AssetValidator::ValidateFile(const TEString &filePath, con
         if (!TScriptParser::ValidateSource(content, &diag))
         {
             AddIssue(result, EAssetIssueSeverity::Error, "TSCRIPT_PARSE_ERROR",
-                     "Line " + TEString::ToString(diag.line) + ": " + diag.message);
+                     "Line " + TEString::FromInt(diag.line) + ": " + diag.message);
         }
         return result;
     }
@@ -233,8 +235,9 @@ AssetValidationSummary AssetValidator::ValidatePath(const TEString &targetPath, 
 TEString AssetValidator::FormatReportText(const AssetValidationSummary &summary)
 {
     TEString out;
-    out += "Asset Validation Summary: " + TEString::ToString(summary.PassedCount) + " passed, " +
-           TEString::ToString(summary.FailedCount) + " failed (" + TEString::ToString(summary.TotalChecked) +
+    out += "Asset Validation Summary: " + TEString::FromInt(static_cast<int>(summary.PassedCount)) + " passed, " +
+           TEString::FromInt(static_cast<int>(summary.FailedCount)) + " failed (" +
+           TEString::FromInt(static_cast<int>(summary.TotalChecked)) +
            " total)\n";
 
     for (size_t i = 0; i < summary.Results.size(); ++i)
@@ -261,9 +264,9 @@ TEString AssetValidator::FormatReportText(const AssetValidationSummary &summary)
 TEString AssetValidator::FormatReportJson(const AssetValidationSummary &summary)
 {
     TEString out = "{\n";
-    out += "  \"total\": " + TEString::ToString(summary.TotalChecked) + ",\n";
-    out += "  \"passed\": " + TEString::ToString(summary.PassedCount) + ",\n";
-    out += "  \"failed\": " + TEString::ToString(summary.FailedCount) + ",\n";
+    out += "  \"total\": " + TEString::FromInt(static_cast<int>(summary.TotalChecked)) + ",\n";
+    out += "  \"passed\": " + TEString::FromInt(static_cast<int>(summary.PassedCount)) + ",\n";
+    out += "  \"failed\": " + TEString::FromInt(static_cast<int>(summary.FailedCount)) + ",\n";
     out += "  \"results\": [\n";
 
     for (size_t i = 0; i < summary.Results.size(); ++i)

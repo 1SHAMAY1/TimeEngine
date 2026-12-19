@@ -189,7 +189,7 @@ TEArray<ApiEntry> ApiInspector::Query(const ApiQueryOptions &options, const TESt
 TEString ApiInspector::FormatText(const TEArray<ApiEntry> &entries)
 {
     TEString out;
-    out += "Discovered " + TEString::ToString(static_cast<uint32_t>(entries.size())) + " API entries:\n";
+    out += "Discovered " + TEString::FromInt(static_cast<int>(entries.size())) + " API entries:\n";
     for (size_t i = 0; i < entries.size(); ++i)
     {
         const ApiEntry &e = entries[i];
@@ -203,7 +203,7 @@ TEString ApiInspector::FormatText(const TEArray<ApiEntry> &entries)
 
 TEString ApiInspector::FormatJson(const TEArray<ApiEntry> &entries)
 {
-    TEString out = "{\n  \"count\": " + TEString::ToString(static_cast<uint32_t>(entries.size())) +
+    TEString out = "{\n  \"count\": " + TEString::FromInt(static_cast<int>(entries.size())) +
                    ",\n  \"apis\": [\n";
     for (size_t i = 0; i < entries.size(); ++i)
     {
