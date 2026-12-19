@@ -2,7 +2,11 @@
 #include "Asset.hpp"
 #include "EntityManager.hpp"
 
+#include "Time/Ticker.hpp"
+#include "TScriptInstance.hpp"
+
 class PhysicsWorld;
+class NetworkManager;
 
 class TE_API Scene : public Asset, public TEEnableSharedFromThis<Scene>
 {
@@ -64,6 +68,9 @@ public:
     EntityManager &GetEntityManager() { return m_EntityManager; }
     TERef<PhysicsWorld> GetPhysicsWorld() const { return m_PhysicsWorld; }
 
+    void SetNetworkManager(TERef<NetworkManager> netMgr) { m_NetworkManager = netMgr; }
+    TERef<NetworkManager> GetNetworkManager() const { return m_NetworkManager; }
+
     static class ComponentRegistry &GetGlobalComponentRegistry();
 
     // Embedded Scene Script (Dual View: Code + Graph along Viewport)
@@ -78,6 +85,9 @@ public:
 private:
     EntityManager m_EntityManager;
     TERef<PhysicsWorld> m_PhysicsWorld;
+    TERef<NetworkManager> m_NetworkManager;
+    TEScope<TScriptInstance> m_SceneScriptInstance;
+    Ticker m_FixedTicker;
     AssetHandle m_Handle;
     TEString m_Name;
     bool m_IsRuntimeRunning = false;

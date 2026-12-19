@@ -1,17 +1,22 @@
 #include "PreRequisites.h"
 #include "ECS/SystemScheduler.hpp"
-#include "ECS/Query.hpp"
-#include "ECS/ScriptComponent.hpp"
+#include "TComponent.hpp"
 
 void UpdateScriptSystem(EntityManager &manager, float dt)
 {
-    ComponentQuery<ScriptComponent> scriptQuery(manager);
-    scriptQuery.ForEach([dt](EntityID entityID, ScriptComponent &scriptComp) { scriptComp.DispatchScriptUpdate(dt); });
+    // Dispatch scripts across all entity components exactly once per frame
+    const auto &aliveEntities = manager.GetAliveEntities();
+    for (EntityID id : aliveEntities)
+    {
+        auto comps = manager.GetAllComponents(id);
+        for (auto *comp : comps)
+        {
+            if (comp)
+            {
+                comp->DispatchScriptUpdate(dt);
+            }
+        }
+    }
 }
 
-struct ScriptSystemRegistrar
-{
-    ScriptSystemRegistrar() { SystemScheduler::Register("ScriptSystem", ESystemPhase::Logic, UpdateScriptSystem); }
-};
-
-static ScriptSystemRegistrar s_ScriptSysReg;
+TE_REGISTER_SYSTEM("ScriptSystem", ESystemPhase::Logic, ETickMode::PerFrame, 0.0f, UpdateScriptSystem)

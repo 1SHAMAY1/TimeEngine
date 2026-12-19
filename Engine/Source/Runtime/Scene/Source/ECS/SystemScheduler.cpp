@@ -3,7 +3,8 @@
 
 TEArray<RegisteredSystem> SystemScheduler::s_Systems[static_cast<size_t>(ESystemPhase::Count)];
 
-void SystemScheduler::Register(const TEString &name, ESystemPhase phase, SystemFunction func)
+void SystemScheduler::Register(const TEString &name, ESystemPhase phase, SystemFunction func, ETickMode mode,
+                               float rate)
 {
     size_t idx = static_cast<size_t>(phase);
     if (idx >= static_cast<size_t>(ESystemPhase::Count))
@@ -15,7 +16,12 @@ void SystemScheduler::Register(const TEString &name, ESystemPhase phase, SystemF
             return;
     }
 
-    s_Systems[idx].Add({name, phase, TEMove(func)});
+    RegisteredSystem entry;
+    entry.Name = name;
+    entry.Phase = phase;
+    entry.Func = TEMove(func);
+    entry.SystemTicker = Ticker(nullptr, rate, mode);
+    s_Systems[idx].Add(TEMove(entry));
 }
 
 void SystemScheduler::Execute(ESystemPhase phase, EntityManager &manager, float dt)
@@ -26,10 +32,11 @@ void SystemScheduler::Execute(ESystemPhase phase, EntityManager &manager, float 
 
     for (auto &sys : s_Systems[idx])
     {
-        if (sys.Func)
-        {
-            sys.Func(manager, dt);
-        }
+        if (!sys.Func)
+            continue;
+
+        sys.SystemTicker.SetCallback([&sys, &manager](float &tickDt, float) { sys.Func(manager, tickDt); });
+        sys.SystemTicker.Update(dt);
     }
 }
 

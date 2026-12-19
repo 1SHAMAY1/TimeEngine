@@ -4,7 +4,6 @@
 #include "AssetRegistry.hpp"
 #include "Log.h"
 #include "PhysicsWorld.hpp"
-#include "RigidBodyComponent.hpp"
 #include "ComponentRegistry.hpp"
 #include "MovementComponentBase.hpp"
 #include "SceneSerializer.hpp"
@@ -14,13 +13,16 @@
 #include "Utils/TEFileSystem.hpp"
 #include "ECS/SystemScheduler.hpp"
 #include "ECS/ScriptComponent.hpp"
+#include "NetworkManager.hpp"
 
 #include "Project/Project.hpp"
 #include "EditorSaveManager.hpp"
 #include "EditorUtils.hpp"
-#include "Utils/TEFileSystem.hpp"
 #include "SweepLine2DComponent.hpp"
 #include "RigidBody2DComponent.hpp"
+#include "StaticBody2DComponent.hpp"
+#include "CharacterBody2DComponent.hpp"
+#include "Area2DComponent.hpp"
 #include "UIWidget.hpp"
 #include "Renderer2D.hpp"
 #include "PlayerCameraComponent.hpp"
@@ -317,18 +319,28 @@ void Scene::OnRuntimeStart()
 {
     m_IsRuntimeRunning = true;
     m_PhysicsWorld = CreateRef<PhysicsWorld>();
+    m_SceneScriptInstance.reset();
 
     const auto &aliveEntities = m_EntityManager.GetAliveEntities();
     for (EntityID id : aliveEntities)
     {
         Entity entity(id, &m_EntityManager);
         auto *transform = entity.GetComponent<TransformComponent>();
-        auto *rb = entity.GetComponent<RigidBodyComponent>();
-        if (transform && rb)
+
+        // Ensure enabled StaticBody2D entities always have a static RigidBody2D registered
+        auto *staticBody = entity.GetComponent<StaticBody2DComponent>();
+        if (staticBody && staticBody->Enabled)
         {
-            rb->Body.m_VeloxEntityID = static_cast<uint32_t>(id);
-            rb->Body.Position = {transform->Transform.Position.x, transform->Transform.Position.y};
-            m_PhysicsWorld->AddBody(&rb->Body);
+            auto *rb2d = entity.GetComponent<RigidBody2DComponent>();
+            if (!rb2d)
+            {
+                rb2d = entity.AddComponent<RigidBody2DComponent>();
+            }
+            if (rb2d)
+            {
+                rb2d->SetRigidBodyType(ERigidBodyType2D::Static);
+                rb2d->Mass = 0.0f;
+            }
         }
 
         auto *rb2d = entity.GetComponent<RigidBody2DComponent>();
@@ -350,21 +362,21 @@ void Scene::OnRuntimeStart()
         }
     }
 
-    // 1. Run Embedded Scene Script (if scene has an embedded script)
+    // 1. Cache and run Embedded Scene Script (if scene has an embedded script)
     if (HasEmbeddedScript())
     {
         TScriptAsset tempScript(m_EmbeddedScriptSource);
         if (tempScript.ASTValid)
         {
-            TScriptInstance sceneScriptInst;
-            sceneScriptInst.Interpreter.LoadProgram(tempScript.CachedAST);
-            sceneScriptInst.Interpreter.BindEntity(0, shared_from_this());
-            sceneScriptInst.DispatchReady();
+            m_SceneScriptInstance = CreateScope<TScriptInstance>();
+            m_SceneScriptInstance->Interpreter.LoadProgram(tempScript.CachedAST);
+            m_SceneScriptInstance->Interpreter.BindEntity(0, shared_from_this());
+            m_SceneScriptInstance->DispatchReady();
         }
     }
     else
     {
-        // 2. Fallback: Auto-detect and run matching Scene Script (<SceneName>.tscript) if present on disk
+        // 2. Fallback: Auto-detect, cache, and run matching Scene Script (<SceneName>.tscript) once
         TEString scenePath = GetAssetPath();
         if (!scenePath.IsEmpty())
         {
@@ -380,16 +392,83 @@ void Scene::OnRuntimeStart()
                         scriptAsset->Recompile();
                     if (scriptAsset->ASTValid)
                     {
-                        TScriptInstance sceneScriptInst;
-                        sceneScriptInst.ScriptHandle = scriptAsset->GetHandle();
-                        sceneScriptInst.Interpreter.LoadProgram(scriptAsset->CachedAST);
-                        sceneScriptInst.Interpreter.BindEntity(0, shared_from_this());
-                        sceneScriptInst.DispatchReady();
+                        m_SceneScriptInstance = CreateScope<TScriptInstance>();
+                        m_SceneScriptInstance->ScriptHandle = scriptAsset->GetHandle();
+                        m_SceneScriptInstance->Interpreter.LoadProgram(scriptAsset->CachedAST);
+                        m_SceneScriptInstance->Interpreter.BindEntity(0, shared_from_this());
+                        m_SceneScriptInstance->DispatchReady();
                     }
                 }
             }
         }
     }
+
+    // Configure deterministic 60 Hz fixed-timestep driver via Ticker
+    constexpr float kFixedDeltaTime = 1.0f / 60.0f;
+    m_FixedTicker = Ticker(
+        [this](float &fixedDt, float)
+        {
+            const auto &entities = m_EntityManager.GetAliveEntities();
+
+            if (m_PhysicsWorld)
+            {
+                // Sync kinematic bodies -> Velox
+                for (EntityID id : entities)
+                {
+                    Entity entity(id, &m_EntityManager);
+                    auto *rb2d = entity.GetComponent<RigidBody2DComponent>();
+                    if (rb2d && rb2d->GetRigidBodyType() == ERigidBodyType2D::Kinematic)
+                    {
+                        rb2d->SyncToPhysics(m_PhysicsWorld.get());
+                    }
+                }
+
+                // Step Velox simulation at deterministic fixed timestep
+                m_PhysicsWorld->Step(fixedDt);
+
+                // Sync dynamic bodies (Pos + Rot) <- Velox, resolve CharacterBody2D & Area2D overlaps
+                for (EntityID id : entities)
+                {
+                    Entity entity(id, &m_EntityManager);
+                    auto *rb2d = entity.GetComponent<RigidBody2DComponent>();
+                    if (rb2d && rb2d->GetRigidBodyType() == ERigidBodyType2D::Dynamic)
+                    {
+                        rb2d->SyncFromPhysics(m_PhysicsWorld.get());
+                    }
+
+                    auto *charBody = entity.GetComponent<CharacterBody2DComponent>();
+                    if (charBody)
+                    {
+                        charBody->MoveAndSlide(fixedDt, m_PhysicsWorld.get());
+                    }
+
+                    auto *area = entity.GetComponent<Area2DComponent>();
+                    if (area && area->MonitoringEnabled)
+                    {
+                        TEMatrix4 worldMat = GameplayUtils::ResolveWorldTransform(m_EntityManager, entity, area);
+                        area->OnUpdateShape(worldMat);
+                        TEVector2 center = {worldMat[3].x, worldMat[3].y};
+                        TEVector2 halfExtents = {area->Size.x * 0.5f, area->Size.y * 0.5f};
+                        TEArray<uint64_t> rawOverlaps = m_PhysicsWorld->OverlapBox(center, halfExtents, id);
+                        TEArray<EntityID> overlaps;
+                        overlaps.Reserve(rawOverlaps.Num());
+                        for (size_t i = 0; i < rawOverlaps.Num(); ++i)
+                        {
+                            overlaps.Add(static_cast<EntityID>(rawOverlaps[i]));
+                        }
+                        area->UpdateOverlaps(overlaps);
+                    }
+                }
+            }
+
+            if (m_NetworkManager)
+            {
+                m_NetworkManager->OnFixedTick(fixedDt);
+            }
+
+            TickerManager::Get().TickPhase(ETickPhase::FixedPhysics, fixedDt);
+        },
+        kFixedDeltaTime, ETickMode::FixedStep);
 }
 
 void Scene::OnRuntimeStop()
@@ -408,6 +487,13 @@ void Scene::OnRuntimeStop()
         }
     }
 
+    if (m_SceneScriptInstance)
+    {
+        m_SceneScriptInstance->DispatchDestroy();
+        m_SceneScriptInstance.reset();
+    }
+
+    m_FixedTicker.Reset();
     UIWidget::ClearViewportWidgets();
     m_PhysicsWorld.reset();
 }
@@ -416,33 +502,23 @@ void Scene::OnUpdateRuntime(float dt)
 {
     const auto &aliveEntities = m_EntityManager.GetAliveEntities();
 
-    // 1. PrePhysics Phase
-    SystemScheduler::Execute(ESystemPhase::PrePhysics, m_EntityManager, dt);
+    // 1. Input Phase
+    InputSystem::Get().Update(dt);
+    TickerManager::Get().TickPhase(ETickPhase::Input, dt);
 
+    // 2. PrePhysics Phase
+    SystemScheduler::Execute(ESystemPhase::PrePhysics, m_EntityManager, dt);
+    TickerManager::Get().TickPhase(ETickPhase::PrePhysics, dt);
+
+    // 3. FixedPhysics Phase (60 Hz deterministic Ticker accumulator)
+    m_FixedTicker.UpdateFixed(dt, 8);
+
+    // 4. PostPhysics Phase
     if (m_PhysicsWorld)
     {
         for (EntityID id : aliveEntities)
         {
             Entity entity(id, &m_EntityManager);
-            auto *rb2d = entity.GetComponent<RigidBody2DComponent>();
-            if (rb2d && rb2d->GetRigidBodyType() == ERigidBodyType2D::Kinematic)
-            {
-                rb2d->SyncToPhysics(m_PhysicsWorld.get());
-            }
-        }
-
-        m_PhysicsWorld->Step(dt);
-
-        // 2. PostPhysics Phase
-        for (EntityID id : aliveEntities)
-        {
-            Entity entity(id, &m_EntityManager);
-            auto *rb2d = entity.GetComponent<RigidBody2DComponent>();
-            if (rb2d && rb2d->GetRigidBodyType() == ERigidBodyType2D::Dynamic)
-            {
-                rb2d->SyncFromPhysics(m_PhysicsWorld.get());
-            }
-
             auto *sweep = entity.GetComponent<SweepLine2DComponent>();
             if (sweep)
             {
@@ -450,49 +526,20 @@ void Scene::OnUpdateRuntime(float dt)
             }
         }
     }
-
     SystemScheduler::Execute(ESystemPhase::PostPhysics, m_EntityManager, dt);
+    TickerManager::Get().TickPhase(ETickPhase::PostPhysics, dt);
 
-    // 3. Viewport UI Widgets
-    UIWidget::UpdateViewportWidgets(dt);
-
-    // 4. Logic Phase (Systems)
+    // 5. Logic Phase (Single authoritative path via Ticker-backed SystemScheduler)
     SystemScheduler::Execute(ESystemPhase::Logic, m_EntityManager, dt);
+    TickerManager::Get().TickPhase(ETickPhase::Logic, dt);
 
-    // Dispatch component ticks and script updates
-    for (EntityID id : aliveEntities)
+    // 6. PostLogic Phase (Cached Scene Script & Viewport UI Widgets)
+    if (m_SceneScriptInstance)
     {
-        auto comps = m_EntityManager.GetAllComponents(id);
-        for (auto *comp : comps)
-        {
-            if (comp)
-            {
-                comp->Tick(dt);
-                comp->DispatchScriptUpdate(dt);
-            }
-        }
+        m_SceneScriptInstance->DispatchUpdate(dt);
     }
-
-    // Tick matching Scene Script if present
-    TEString scenePath = GetAssetPath();
-    if (!scenePath.IsEmpty())
-    {
-        int dotIdx = scenePath.FindLast(".");
-        TEString tscriptPath = (dotIdx != -1 ? scenePath.Left(dotIdx) : scenePath) + ".tscript";
-        if (TEFileSystem::Exists(tscriptPath))
-        {
-            AssetHandle handle = AssetManager::LoadAsset(tscriptPath);
-            auto scriptAsset = AssetManager::GetAsset<TScriptAsset>(handle);
-            if (scriptAsset && scriptAsset->ASTValid)
-            {
-                TScriptInstance sceneScriptInst;
-                sceneScriptInst.ScriptHandle = scriptAsset->GetHandle();
-                sceneScriptInst.Interpreter.LoadProgram(scriptAsset->CachedAST);
-                sceneScriptInst.Interpreter.BindEntity(0, shared_from_this());
-                sceneScriptInst.DispatchUpdate(dt);
-            }
-        }
-    }
+    UIWidget::UpdateViewportWidgets(dt);
+    TickerManager::Get().TickPhase(ETickPhase::PostLogic, dt);
 }
 
 void Scene::OnRenderRuntime(Renderer2D *renderer, uint32_t viewportWidth, uint32_t viewportHeight)
