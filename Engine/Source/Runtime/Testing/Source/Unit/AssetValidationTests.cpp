@@ -23,7 +23,7 @@ TE_TEST_CASE(AssetValidation, EmptyAssetFileDetected)
 TE_TEST_CASE(AssetValidation, ValidAndInvalidTScriptSyntax)
 {
     TScriptDiagnostic diag;
-    TEString validScript = "var speed = 10\non_update(dt) {\n    speed = speed + dt\n}\n";
+    TEString validScript = "var speed = 10\non_update(float dt) {\n    speed = speed + dt\n}\n";
     TE_CHECK(TScriptParser::ValidateSource(validScript, &diag));
 
     TEString brokenScript = "on_update(dt) {\n    var x = (\n";
