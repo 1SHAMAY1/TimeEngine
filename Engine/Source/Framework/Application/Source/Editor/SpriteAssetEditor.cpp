@@ -43,7 +43,7 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Text("Sprite Asset Inspector");
     TimeGUI::TextDisabled("Name: %s", sprite->GetName().c_str());
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Save Sprite", TEVector2(90.0f, 22.0f)))
+    if (EditorUtils::SuccessIconButton("Save Sprite", "UI/SaveIcon", TEVector2(110.0f, 24.0f)))
     {
         SpriteSerializer serializer(sprite);
         serializer.Serialize(tab.AssetPath);
@@ -91,7 +91,7 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TimeGUI::Spacing();
-    if (TimeGUI::Button("Reimport Texture", TEVector2(140.0f, 0.0f)))
+    if (EditorUtils::PrimaryIconButton("Reimport Texture", "UI/ImportIcon", TEVector2(150.0f, 24.0f)))
     {
         TEString tPath = sprite->GetTexturePath();
         if (!tPath.empty())
@@ -102,29 +102,19 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
         }
     }
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Reimport With New Source...", TEVector2(190.0f, 0.0f)))
+    if (EditorUtils::PrimaryIconButton("Select Texture (.tetexture)...", "Assets/Core/FolderIcon", TEVector2(210.0f, 24.0f)))
     {
-        TEString filepath = PlatformUtils::OpenFile(
-            "Image Files (*.png;*.jpg;*.jpeg;*.tga;*.bmp)\0*.png;*.jpg;*.jpeg;*.tga;*.bmp\0All Files (*.*)\0*.*\0");
-        if (!filepath.IsEmpty())
-        {
-            TEString tPath = sprite->GetTexturePath();
-            if (tPath.EndsWith(".tetexture"))
-            {
-                AssetManager::ReimportAssetWithNewSource(tPath, filepath);
-                sprite->SetTexturePath(tPath);
-            }
-            else
-            {
-                // Direct image link: copy new source and update path using asset stem
-                TEString destDir = tab.AssetPath.GetParentPath();
-                TEString assetStem = tab.AssetPath.GetStem().IsEmpty() ? sprite->GetName() : tab.AssetPath.GetStem();
-                TEString destFile = (destDir / (assetStem + filepath.GetExtension())).LexicallyNormal();
-                TEFileSystem::CopyFile(filepath, destFile, true);
-                sprite->SetTexturePath(destFile);
-            }
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
+        EditorUtils::FileBrowserConfig cfg;
+        cfg.Title = "Select Texture Asset (.tetexture)";
+        cfg.ActionButtonText = "Select";
+        cfg.InitialDirectory = tab.AssetPath.GetParentPath();
+        cfg.FilterExtension = ".tetexture";
+        cfg.AllowFilenameInput = false;
+        TEString tabPath = tab.AssetPath;
+        EditorUtils::OpenFileBrowser(cfg, [sprite, tabPath](const TEString &selectedPath) {
+            sprite->SetTexturePath(selectedPath);
+            AssetEditorRegistry::MarkAssetDirty(tabPath, true);
+        });
     }
 
     TimeGUI::Separator();
@@ -148,7 +138,7 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
-    if (TimeGUI::Button("Reset Full Image UVs (0..1)"))
+    if (EditorUtils::WarningIconButton("Reset Full Image UVs (0..1)", "Playback/RestartIcon"))
     {
         sprite->SetUVs(0.0f, 0.0f, 1.0f, 1.0f);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
@@ -200,19 +190,19 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::Separator();
     TimeGUI::Text("2D Physics Polygon Collider");
-    if (TimeGUI::Button("Auto Box Contour"))
+    if (EditorUtils::PrimaryButton("Auto Box Contour"))
     {
         sprite->GenerateAutoContourCollider(0.1f);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Clear Points"))
+    if (EditorUtils::DangerIconButton("Clear Points", "UI/DeleteIcon"))
     {
         sprite->GetCustomColliderPoints().clear();
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
-    if (TimeGUI::Button("Add Vertex Point"))
+    if (EditorUtils::SuccessIconButton("Add Vertex Point", "UI/AddIcon"))
     {
         sprite->GetCustomColliderPoints().push_back({0.0f, 0.0f});
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
@@ -252,8 +242,8 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
     if (TimeGUI::RadioButton("Collider Editor", s_SpriteViewMode == 2))
         s_SpriteViewMode = 2;
 
-    TimeGUI::SameLine();
     float zoomPercent = s_SpriteZoom * 100.0f;
+    TimeGUI::SetNextItemWidth(Max(180.0f, TimeGUI::GetContentRegionAvail().x * 0.65f));
     if (TimeGUI::SliderFloat("Zoom", &zoomPercent, 20.0f, 500.0f, "%.0f%%"))
         s_SpriteZoom = zoomPercent / 100.0f;
 

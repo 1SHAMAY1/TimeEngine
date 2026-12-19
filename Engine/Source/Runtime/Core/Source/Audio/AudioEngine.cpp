@@ -123,6 +123,16 @@ struct EngineInternalState
     float VoiceVolume = 1.0f;
     float TimeDilation = 1.0f;
 
+    struct AudioBusRuntimeState
+    {
+        TEString ParentBusName = "Master";
+        float Volume = 1.0f;
+        float Pitch = 1.0f;
+        bool Muted = false;
+        bool Solo = false;
+    };
+    TEMap<TEString, AudioBusRuntimeState> Buses;
+
     TEVector2 ListenerPos = {0.0f, 0.0f};
     TEVector2 ListenerVel = {0.0f, 0.0f};
 };
@@ -156,6 +166,9 @@ bool AudioEngine::Initialize()
     s_State.TimeDilation = 1.0f;
     s_State.ListenerPos = {0.0f, 0.0f};
     s_State.ListenerVel = {0.0f, 0.0f};
+
+    s_State.Buses.Clear();
+    s_State.Buses["Master"] = {"", 1.0f, 1.0f, false, false};
 
     // Set initial listener position
     ma_engine_listener_set_position(&s_State.Engine, 0, 0.0f, 0.0f, 0.0f);
@@ -289,9 +302,11 @@ void AudioEngine::Play(AudioClipHandle handle, const AudioPlayParams &params, Au
     auto &inst = *it;
     inst->Params = params;
 
-    // Apply volume, pitch (adjusted by time dilation), pan, loop
-    float effectivePitch = Max(0.01f, params.Pitch * s_State.TimeDilation);
-    float effectiveVol = Max(0.0f, params.Volume * s_State.SFXVolume * s_State.MasterVolume);
+    // Apply volume, pitch (adjusted by time dilation & AudioBus hierarchy), pan, loop
+    float busGain = GetEffectiveBusGain(params.BusName);
+    float busPitch = GetEffectiveBusPitch(params.BusName);
+    float effectivePitch = Max(0.01f, params.Pitch * busPitch * s_State.TimeDilation);
+    float effectiveVol = Max(0.0f, params.Volume * busGain * s_State.SFXVolume * s_State.MasterVolume);
 
     ma_sound_set_volume(&inst->Sound, effectiveVol);
     ma_sound_set_pitch(&inst->Sound, effectivePitch);
@@ -670,3 +685,177 @@ TE_FUNCTION("Audio.SetVoiceVolume", &AudioEngine::SetVoiceVolume)
 TE_FUNCTION("Audio.GetVoiceVolume", &AudioEngine::GetVoiceVolume)
 TE_FUNCTION("Audio.SetTimeDilationFactor", &AudioEngine::SetTimeDilationFactor)
 TE_FUNCTION("Audio.GetTimeDilationFactor", &AudioEngine::GetTimeDilationFactor)
+
+// ── AudioBus Routing & Mixing ────────────────────────────────────────────────
+void AudioEngine::RegisterBus(const TEString &busName, const TEString &parentBusName, float volume, float pitch,
+                              bool muted, bool solo)
+{
+    if (busName.IsEmpty())
+        return;
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    EngineInternalState::AudioBusRuntimeState st;
+    if (busName == "Master")
+        st.ParentBusName = "";
+    else
+        st.ParentBusName = parentBusName.IsEmpty() ? TEString("Master") : parentBusName;
+    st.Volume = Clamp(volume, 0.0f, 2.0f);
+    st.Pitch = Clamp(pitch, 0.25f, 4.0f);
+    st.Muted = muted;
+    st.Solo = solo;
+    s_State.Buses[busName] = st;
+}
+
+void AudioEngine::SetBusVolume(const TEString &busName, float volume)
+{
+    if (busName.IsEmpty())
+        return;
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    auto &bus = s_State.Buses[busName];
+    if (bus.ParentBusName.IsEmpty() && busName != "Master")
+        bus.ParentBusName = "Master";
+    bus.Volume = Clamp(volume, 0.0f, 2.0f);
+}
+
+TEArray<TEString> AudioEngine::GetRegisteredBusNames()
+{
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    TEArray<TEString> names;
+    names.Reserve(s_State.Buses.Size());
+    for (const auto &kv : s_State.Buses)
+        names.Add(kv.first);
+    return names;
+}
+
+float AudioEngine::GetBusVolume(const TEString &busName)
+{
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    const auto *bus = s_State.Buses.Find(busName);
+    return bus ? bus->Volume : 1.0f;
+}
+
+void AudioEngine::SetBusMuted(const TEString &busName, bool muted)
+{
+    if (busName.IsEmpty())
+        return;
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    auto &bus = s_State.Buses[busName];
+    bus.Muted = muted;
+}
+
+bool AudioEngine::IsBusMuted(const TEString &busName)
+{
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    const auto *bus = s_State.Buses.Find(busName);
+    return bus ? bus->Muted : false;
+}
+
+void AudioEngine::SetBusSolo(const TEString &busName, bool solo)
+{
+    if (busName.IsEmpty())
+        return;
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    auto &bus = s_State.Buses[busName];
+    bus.Solo = solo;
+}
+
+bool AudioEngine::IsBusSolo(const TEString &busName)
+{
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    const auto *bus = s_State.Buses.Find(busName);
+    return bus ? bus->Solo : false;
+}
+
+void AudioEngine::SetBusPitch(const TEString &busName, float pitch)
+{
+    if (busName.IsEmpty())
+        return;
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    auto &bus = s_State.Buses[busName];
+    bus.Pitch = Clamp(pitch, 0.25f, 4.0f);
+}
+
+float AudioEngine::GetBusPitch(const TEString &busName)
+{
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    const auto *bus = s_State.Buses.Find(busName);
+    return bus ? bus->Pitch : 1.0f;
+}
+
+float AudioEngine::GetEffectiveBusGain(const TEString &busName)
+{
+    if (busName.IsEmpty())
+        return 1.0f;
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+
+    bool anySolo = false;
+    for (const auto &pair : s_State.Buses)
+    {
+        if (pair.second.Solo)
+        {
+            anySolo = true;
+            break;
+        }
+    }
+
+    float gain = 1.0f;
+    TEString cur = busName;
+    bool selfOrParentSolo = false;
+    for (int hop = 0; hop < 16 && !cur.IsEmpty(); ++hop)
+    {
+        const auto *bus = s_State.Buses.Find(cur);
+        if (!bus)
+            break;
+        if (bus->Muted)
+            return 0.0f;
+        if (bus->Solo)
+            selfOrParentSolo = true;
+        gain *= bus->Volume;
+        if (cur == bus->ParentBusName)
+            break;
+        cur = bus->ParentBusName;
+    }
+
+    if (anySolo && !selfOrParentSolo)
+        return 0.0f;
+    return gain;
+}
+
+float AudioEngine::GetEffectiveBusPitch(const TEString &busName)
+{
+    if (busName.IsEmpty())
+        return 1.0f;
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    float pitch = 1.0f;
+    TEString cur = busName;
+    for (int hop = 0; hop < 16 && !cur.IsEmpty(); ++hop)
+    {
+        const auto *bus = s_State.Buses.Find(cur);
+        if (!bus)
+            break;
+        pitch *= bus->Pitch;
+        if (cur == bus->ParentBusName)
+            break;
+        cur = bus->ParentBusName;
+    }
+    return Clamp(pitch, 0.25f, 4.0f);
+}
+
+void AudioEngine::StopBus(const TEString &busName)
+{
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    for (auto &pair : s_State.Sounds)
+    {
+        if (pair.second && pair.second->IsInitialized && pair.second->Params.BusName == busName)
+        {
+            ma_sound_stop(&pair.second->Sound);
+            ma_sound_seek_to_pcm_frame(&pair.second->Sound, 0);
+        }
+    }
+}
+
+TE_FUNCTION("AudioBus.SetVolume", &AudioEngine::SetBusVolume)
+TE_FUNCTION("AudioBus.GetVolume", &AudioEngine::GetBusVolume)
+TE_FUNCTION("AudioBus.SetMuted", &AudioEngine::SetBusMuted)
+TE_FUNCTION("AudioBus.IsMuted", &AudioEngine::IsBusMuted)
+TE_FUNCTION("AudioBus.SetPitch", &AudioEngine::SetBusPitch)
+TE_FUNCTION("AudioBus.StopBus", &AudioEngine::StopBus)

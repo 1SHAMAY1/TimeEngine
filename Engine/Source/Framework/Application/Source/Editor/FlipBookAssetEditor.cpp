@@ -3,10 +3,11 @@
 #include "AssetEditorRegistry.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorUtils.hpp"
-#include "Project/Project.hpp"
-#include "Utils/TEFileSystem.hpp"
-#include "TimeGUI.hpp"
 #include "Log.h"
+#include "Project/Project.hpp"
+#include "TextureSerializer.hpp"
+#include "TimeGUI.hpp"
+#include "Utils/TEFileSystem.hpp"
 
 TE_REGISTER_ASSET_EDITOR(FlipBookAssetEditor)
 
@@ -14,21 +15,22 @@ void FlipBookAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) c
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     UIIconAtlas::Get().DrawIcon(dl, "Assets/2D/FlipBookIcon", min, max);
-    /* Legacy procedural icon:
-    float w = max.x - min.x;
-    float pad = w * 0.12f;
+}
 
-    // Card background in Coral/Orange
-    dl.AddRectFilled(min, max, TIMEGUI_COL32(230, 95, 45, 230), 4.0f);
-    TEVector2 iMin(min.x + pad, min.y + pad);
-    TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(32, 20, 16, 255), 2.0f);
+void FlipBookAssetEditor::LoadSpriteSheet(const TEString &sheetPath)
+{
+    m_SelectedSheetPath = sheetPath;
+    m_LoadedSheet = nullptr;
+    if (sheetPath.IsEmpty() || !TEFileSystem::Exists(sheetPath))
+        return;
 
-    // Filmstrip / Flipbook Page representation
-    float cx = (iMin.x + iMax.x) * 0.5f;
-    float cy = (iMin.y + iMax.y) * 0.5f;
-    dl.AddRectFilled(TEVector2(cx - 8.0f, cy - 8.0f), TEVector2(cx + 8.0f, cy + 8.0f), TIMEGUI_COL32(255, 140, 80, 255), 2.0f);
-    */
+    auto sheet = CreateRef<SpriteSheet>();
+    if (sheet->LoadFromFile(sheetPath))
+    {
+        if (sheet->GetSubFrames().IsEmpty())
+            sheet->SliceGrid();
+        m_LoadedSheet = sheet;
+    }
 }
 
 void FlipBookAssetEditor::DrawEditor(EditorTab &tab)
@@ -37,7 +39,8 @@ void FlipBookAssetEditor::DrawEditor(EditorTab &tab)
     if (!flipbook)
     {
         flipbook = CreateRef<FlipBookAnimation>(tab.Title);
-        flipbook->LoadFromFile(tab.AssetPath);
+        if (TEFileSystem::Exists(tab.AssetPath))
+            flipbook->LoadFromFile(tab.AssetPath);
         tab.LoadedAsset = flipbook;
     }
 
@@ -50,10 +53,10 @@ void FlipBookAssetEditor::DrawEditor(EditorTab &tab)
     // Top Header & Save Button
     TimeGUI::TextColored(TEColor(0.95f, 0.65f, 0.35f, 1.0f), "FlipBook Animation: %s", flipbook->GetName().c_str());
     TimeGUI::SameLine();
-    TimeGUI::TextDisabled("(%s)", tab.AssetPath.c_str());
+    TimeGUI::TextDisabled("(%s)", tab.AssetPath.GetFilename().c_str());
 
-    TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 110.0f);
-    if (EditorUtils::SuccessButton("Save Asset", TEVector2(95.0f, 24.0f)))
+    TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 135.0f);
+    if (EditorUtils::SuccessButton("Save (Ctrl+S)", TEVector2(120.0f, 24.0f)))
     {
         flipbook->SaveToFile(tab.AssetPath);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
@@ -64,7 +67,7 @@ void FlipBookAssetEditor::DrawEditor(EditorTab &tab)
 
     // Toolbar Settings
     float fps = flipbook->GetFramesPerSecond();
-    TimeGUI::SetNextItemWidth(100.0f);
+    TimeGUI::SetNextItemWidth(110.0f);
     if (TimeGUI::SliderFloat("FPS", &fps, 1.0f, 60.0f, "%.0f"))
     {
         flipbook->SetFramesPerSecond(fps);
@@ -82,23 +85,23 @@ void FlipBookAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TimeGUI::SameLine();
-    TimeGUI::Text("Total Duration: %.2fs | Frames: %zu", flipbook->GetTotalDuration(), flipbook->GetFrameCount());
+    TimeGUI::Text("Duration: %.2fs | Frames: %zu", flipbook->GetTotalDuration(), flipbook->GetFrameCount());
 
     TimeGUI::Separator();
 
-    // Split Columns: Left = Viewport & Timeline, Right = Source Texture & Frame Configuration
+    // Split Columns: Left = Viewport & UE5-style Event Sequencer, Right = SpriteSheet Grid Picker & Frame Inspector
     TimeGUI::Columns(2, "FlipBookSplitColumns", true);
 
-    // Left Column
     TimeGUI::BeginChild("FlipBookLeftPanel", TEVector2(0.0f, 0.0f), false);
     DrawPlaybackViewport(*flipbook);
+    TimeGUI::Spacing();
+    DrawEventSequencer(*flipbook, tab.AssetPath);
     TimeGUI::EndChild();
 
     TimeGUI::NextColumn();
 
-    // Right Column
     TimeGUI::BeginChild("FlipBookRightPanel", TEVector2(0.0f, 0.0f), false);
-    DrawFrameTimelineAndProperties(*flipbook, tab.AssetPath);
+    DrawSpriteSheetPickerAndInspector(*flipbook, tab.AssetPath);
     TimeGUI::EndChild();
 
     TimeGUI::Columns(1);
@@ -106,45 +109,41 @@ void FlipBookAssetEditor::DrawEditor(EditorTab &tab)
 
 void FlipBookAssetEditor::DrawPlaybackViewport(FlipBookAnimation &flipbook)
 {
-    TimeGUI::TextColored(TEColor(1.0f, 0.8f, 0.2f, 1.0f), "Live Animation Preview");
-    TimeGUI::Separator();
+    EditorUtils::DrawSectionHeader("Live Animation Preview");
 
-    // Playback buttons
-    if (m_IsPlaying ? EditorUtils::WarningButton("Pause", TEVector2(60.0f, 24.0f)) : EditorUtils::SuccessButton("Play", TEVector2(60.0f, 24.0f)))
+    if (m_IsPlaying ? EditorUtils::WarningButton("Pause", TEVector2(64.0f, 24.0f))
+                    : EditorUtils::SuccessButton("Play", TEVector2(64.0f, 24.0f)))
     {
         m_IsPlaying = !m_IsPlaying;
     }
     TimeGUI::SameLine();
-    if (TimeGUI::Button("<< Prev", TEVector2(65.0f, 24.0f)))
+    if (TimeGUI::Button("<< Prev", TEVector2(68.0f, 24.0f)) && flipbook.GetFrameCount() > 0)
     {
-        if (flipbook.GetFrameCount() > 0)
-        {
-            m_SelectedFrameIndex = (m_SelectedFrameIndex - 1 + TECast<int32>(flipbook.GetFrameCount())) % TECast<int32>(flipbook.GetFrameCount());
-        }
+        m_IsPlaying = false;
+        m_SelectedFrameIndex =
+            (m_SelectedFrameIndex - 1 + TECast<int32>(flipbook.GetFrameCount())) % TECast<int32>(flipbook.GetFrameCount());
     }
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Next >>", TEVector2(65.0f, 24.0f)))
+    if (TimeGUI::Button("Next >>", TEVector2(68.0f, 24.0f)) && flipbook.GetFrameCount() > 0)
     {
-        if (flipbook.GetFrameCount() > 0)
-        {
-            m_SelectedFrameIndex = (m_SelectedFrameIndex + 1) % TECast<int32>(flipbook.GetFrameCount());
-        }
+        m_IsPlaying = false;
+        m_SelectedFrameIndex = (m_SelectedFrameIndex + 1) % TECast<int32>(flipbook.GetFrameCount());
     }
 
-    // Determine current active preview frame
     size_t activeFrameIdx = 0;
     if (flipbook.GetFrameCount() > 0)
     {
         if (m_IsPlaying)
         {
-            m_PlaybackTime += 0.016f;
+            m_PlaybackTime += Clamp(TimeGUI::GetIO().DeltaTime, 0.001f, 0.05f);
             float totalDur = flipbook.GetTotalDuration();
             if (totalDur > 0.0f)
             {
                 float wrapped = m_PlaybackTime;
                 if (flipbook.GetLoopMode() == FlipBookLoopMode::Looping)
                 {
-                    while (wrapped >= totalDur) wrapped -= totalDur;
+                    while (wrapped >= totalDur)
+                        wrapped -= totalDur;
                 }
                 else if (wrapped > totalDur)
                 {
@@ -170,225 +169,299 @@ void FlipBookAssetEditor::DrawPlaybackViewport(FlipBookAnimation &flipbook)
         }
     }
 
-    TimeGUI::Spacing();
-    TimeGUI::Text("Previewing Frame: %zu / %zu", activeFrameIdx + 1, flipbook.GetFrameCount());
+    TimeGUI::SameLine();
+    TimeGUI::TextDisabled("Frame %zu / %zu", flipbook.GetFrameCount() > 0 ? activeFrameIdx + 1 : 0,
+                          flipbook.GetFrameCount());
 
-    // Preview Canvas Box
-    TimeGUI::BeginChild("FlipBookCanvasBox", TEVector2(0.0f, 260.0f), true);
+    TimeGUI::BeginChild("FlipBookCanvasBox", TEVector2(0.0f, 220.0f), true);
     if (flipbook.GetFrameCount() > 0)
     {
         const auto *curFrame = flipbook.GetFrame(activeFrameIdx);
         if (curFrame)
         {
-            TimeGUI::TextColored(TEColor(0.2f, 0.9f, 0.4f, 1.0f), "[ Playing Frame #%zu ]", activeFrameIdx + 1);
-            TimeGUI::Text("Texture: %s", curFrame->TexturePath.empty() ? "[Default Quad]" : curFrame->TexturePath.c_str());
-            TimeGUI::Text("UV Bounds: (%.2f, %.2f) -> (%.2f, %.2f)", curFrame->UVRect.x, curFrame->UVRect.y, curFrame->UVRect.z, curFrame->UVRect.w);
-            TimeGUI::Text("Duration: %.2fs", curFrame->Duration);
+            TERef<Texture> tex = m_LoadedSheet ? m_LoadedSheet->GetTexture() : nullptr;
+            if (!tex && !curFrame->TexturePath.IsEmpty() && curFrame->TexturePath.EndsWith(".tetexture"))
+            {
+                if (m_CachedPreviewTexPath != curFrame->TexturePath)
+                {
+                    m_CachedPreviewTexPath = curFrame->TexturePath;
+                    m_CachedPreviewTex = CreateRef<Texture>();
+                    TextureSerializer ser(m_CachedPreviewTex);
+                    if (!ser.Deserialize(curFrame->TexturePath))
+                        m_CachedPreviewTex = nullptr;
+                }
+                tex = m_CachedPreviewTex;
+            }
+
+            TEVector2 avail = TimeGUI::GetContentRegionAvail();
+            if (tex && tex->GetRendererID() != 0)
+            {
+                float boxSz = Min(avail.x - 16.0f, avail.y - 36.0f);
+                boxSz = Max(64.0f, boxSz);
+                TimeGUI::SetCursorPosX(TimeGUI::GetCursorPosX() + (avail.x - boxSz) * 0.5f);
+                TimeGUI::Image((void *)(uintptr_t)tex->GetRendererID(), TEVector2(boxSz, boxSz),
+                               TEVector2(curFrame->UVRect.x, curFrame->UVRect.y),
+                               TEVector2(curFrame->UVRect.z, curFrame->UVRect.w));
+            }
+            else
+            {
+                TimeGUI::Text("UV: (%.2f, %.2f) -> (%.2f, %.2f)", curFrame->UVRect.x, curFrame->UVRect.y,
+                              curFrame->UVRect.z, curFrame->UVRect.w);
+            }
+
             if (!curFrame->EventTrigger.IsEmpty())
             {
-                TimeGUI::TextColored(TEColor(1.0f, 0.4f, 0.2f, 1.0f), "Event Marker: %s", curFrame->EventTrigger.c_str());
+                TimeGUI::TextColored(TEColor(1.0f, 0.55f, 0.2f, 1.0f), "Notify Event: %s",
+                                     curFrame->EventTrigger.c_str());
             }
         }
     }
     else
     {
-        TimeGUI::TextDisabled("No frames added yet. Use the right panel to add frames.");
+        TimeGUI::TextDisabled("Select a .tespritesheet on the right and click grid cells to build frames.");
     }
     TimeGUI::EndChild();
 }
 
-void FlipBookAssetEditor::DrawFrameTimelineAndProperties(FlipBookAnimation &flipbook, const TEString &assetPath)
+void FlipBookAssetEditor::DrawEventSequencer(FlipBookAnimation &flipbook, const TEString &assetPath)
 {
-    TimeGUI::TextColored(TEColor(1.0f, 0.8f, 0.2f, 1.0f), "Source Texture & SpriteSheet");
-    TimeGUI::Separator();
+    EditorUtils::DrawSectionHeader("Animation Sequencer & Event Notifies");
 
-    // Source Texture / SpriteSheet Dropdown
-    TEString assetDir = Project::GetAssetDirectory();
-    TEString previewName = m_SelectedTexturePath.IsEmpty() ? "[Select Texture / SpriteSheet]" : m_SelectedTexturePath.GetFilename();
-
-    if (TimeGUI::BeginCombo("Source Asset", previewName.c_str()))
+    if (flipbook.GetFrameCount() == 0)
     {
-        if (TimeGUI::Selectable("[None]", m_SelectedTexturePath.IsEmpty()))
+        TimeGUI::TextDisabled("No frames in sequence yet.");
+        return;
+    }
+
+    TimeGUI::BeginChild("FlipBookSequencerStrip", TEVector2(0.0f, 130.0f), true,
+                        TimeGUI::TimeGUIWindowFlags_HorizontalScrollbar);
+    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+
+    for (size_t i = 0; i < flipbook.GetFrameCount(); ++i)
+    {
+        const auto *fr = flipbook.GetFrame(i);
+        bool isSelected = (m_SelectedFrameIndex == TECast<int32>(i));
+        TimeGUI::PushID(TECast<int>(i));
+
+        if (i > 0)
+            TimeGUI::SameLine();
+
+        TEVector2 p0 = TimeGUI::GetCursorScreenPos();
+        const float cellW = 54.0f;
+        const float cellH = 72.0f;
+        TEVector2 p1(p0.x + cellW, p0.y + cellH);
+
+        if (TimeGUI::InvisibleButton("##SeqCell", TEVector2(cellW, cellH)))
         {
-            m_SelectedTexturePath = "";
+            m_SelectedFrameIndex = TECast<int32>(i);
+            m_IsPlaying = false;
         }
+
+        unsigned int bg = isSelected ? TIMEGUI_COL32(45, 95, 155, 255) : TIMEGUI_COL32(28, 32, 42, 255);
+        unsigned int border = isSelected ? TIMEGUI_COL32(95, 195, 255, 255) : TIMEGUI_COL32(60, 68, 84, 255);
+        dl.AddRectFilled(p0, p1, bg, 4.0f);
+        dl.AddRect(p0, p1, border, 4.0f, 0, isSelected ? 2.0f : 1.0f);
+
+        TEString idxLbl = TEString::Format("#%zu", i + 1);
+        dl.AddText(TEVector2(p0.x + 6.0f, p0.y + 6.0f), 0xFFFFFFFF, idxLbl.c_str());
+
+        TEString durLbl = TEString::Format("%.2fs", fr->Duration);
+        dl.AddText(TEVector2(p0.x + 6.0f, p0.y + 24.0f), TIMEGUI_COL32(170, 180, 195, 255), durLbl.c_str());
+
+        // Event Notify diamond marker track at bottom of sequencer cell
+        if (!fr->EventTrigger.IsEmpty())
+        {
+            TEVector2 c(p0.x + cellW * 0.5f, p0.y + 52.0f);
+            dl.AddQuadFilled(TEVector2(c.x, c.y - 6.0f), TEVector2(c.x + 6.0f, c.y),
+                             TEVector2(c.x, c.y + 6.0f), TEVector2(c.x - 6.0f, c.y),
+                             TIMEGUI_COL32(255, 155, 40, 255));
+            TEString evShort = fr->EventTrigger.Length() > 7 ? fr->EventTrigger.Mid(0, 6) + "." : fr->EventTrigger;
+            dl.AddText(TEVector2(p0.x + 4.0f, p0.y + 58.0f), TIMEGUI_COL32(255, 200, 110, 255), evShort.c_str());
+        }
+
+        TimeGUI::PopID();
+    }
+
+    TimeGUI::EndChild();
+
+    // Quick Event Declare Bar for the active frame
+    if (m_SelectedFrameIndex >= 0 && m_SelectedFrameIndex < TECast<int32>(flipbook.GetFrameCount()))
+    {
+        FlipBookFrame *sel = flipbook.GetFrame(TECast<size_t>(m_SelectedFrameIndex));
+        if (sel)
+        {
+            TimeGUI::Text("Frame #%d Notify:", m_SelectedFrameIndex + 1);
+            TimeGUI::SameLine();
+            TimeGUI::SetNextItemWidth(Max(120.0f, TimeGUI::GetContentRegionAvail().x - 10.0f));
+            if (TimeGUI::InputTextWithHint("##SeqEvent", "Gameplay event (e.g. Footstep, HitboxOn)", sel->EventTrigger))
+                AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+        }
+    }
+}
+
+void FlipBookAssetEditor::DrawSpriteSheetPickerAndInspector(FlipBookAnimation &flipbook, const TEString &assetPath)
+{
+    EditorUtils::DrawSectionHeader("Source SpriteSheet (.tespritesheet)");
+
+    TEString assetDir = Project::GetAssetDirectory();
+    TEString previewName = m_SelectedSheetPath.IsEmpty() ? "[Select .tespritesheet]" : m_SelectedSheetPath.GetFilename();
+
+    const float availW = TimeGUI::GetContentRegionAvail().x;
+    TimeGUI::SetNextItemWidth(Max(140.0f, availW - 36.0f));
+    if (TimeGUI::BeginCombo("##SourceSpriteSheet", previewName.c_str()))
+    {
+        if (TimeGUI::Selectable("[None]", m_SelectedSheetPath.IsEmpty()))
+            LoadSpriteSheet("");
 
         if (!assetDir.IsEmpty() && TEFileSystem::Exists(assetDir))
         {
-            TEArray<TEString> extensions = {".png", ".tetexture", ".tespritesheet", ".tesheet", ".tesprite"};
-            for (const auto &ext : extensions)
+            TEArray<TEString> sheets = TEFileSystem::GetFiles(assetDir, ".tespritesheet", true);
+            for (const auto &sheetPath : sheets)
             {
-                TEArray<TEString> files = TEFileSystem::GetFiles(assetDir, ext, true);
-                for (const auto &filePath : files)
+                bool isSelected = (m_SelectedSheetPath == sheetPath);
+                if (TimeGUI::Selectable(sheetPath.GetFilename().c_str(), isSelected))
                 {
-                    TEString filename = filePath.GetFilename();
-                    bool isSelected = (m_SelectedTexturePath == filePath || m_SelectedTexturePath == filename);
-                    if (TimeGUI::Selectable(filename.c_str(), isSelected))
+                    LoadSpriteSheet(sheetPath);
+                    if (m_LoadedSheet && flipbook.GetFrameCount() == 0)
                     {
-                        m_SelectedTexturePath = filePath;
+                        float frameDur = 1.0f / Max(1.0f, flipbook.GetFramesPerSecond());
+                        for (const auto &sub : m_LoadedSheet->GetSubFrames())
+                        {
+                            FlipBookFrame f;
+                            f.TextureHandle = m_LoadedSheet->GetTextureHandle();
+                            f.TexturePath = m_LoadedSheet->GetTexturePath();
+                            f.UVRect = TEVector4(sub.U0, sub.V0, sub.U1, sub.V1);
+                            f.Duration = frameDur;
+                            flipbook.AddFrame(f);
+                        }
+                        m_SelectedFrameIndex = 0;
+                        AssetEditorRegistry::MarkAssetDirty(assetPath, true);
                     }
                 }
             }
         }
         TimeGUI::EndCombo();
     }
-
-    // Quick Add Frames from Slices button
-    if (!m_SelectedTexturePath.IsEmpty())
+    TimeGUI::SameLine();
+    if (TimeGUI::Button("...##BrowseSheet", TEVector2(28.0f, 0.0f)))
     {
-        TimeGUI::SameLine();
-        if (EditorUtils::SuccessButton("Append Frame"))
-        {
-            FlipBookFrame newFrame;
-            newFrame.TexturePath = m_SelectedTexturePath;
-            newFrame.Duration = 1.0f / Max(1.0f, flipbook.GetFramesPerSecond());
-            newFrame.UVRect = TEVector4(0.0f, 0.0f, 1.0f, 1.0f);
-            flipbook.AddFrame(newFrame);
-            m_SelectedFrameIndex = TECast<int32>(flipbook.GetFrameCount() - 1);
-            AssetEditorRegistry::MarkAssetDirty(assetPath, true);
-        }
-
-        // Quick 2-frame / 4-frame grid split buttons
-        if (TimeGUI::Button("Split 2 Horizontal Frames"))
-        {
-            flipbook.ClearFrames();
-            float frameDur = 1.0f / Max(1.0f, flipbook.GetFramesPerSecond());
-            FlipBookFrame f0{0, m_SelectedTexturePath, TEVector4(0.0f, 0.0f, 0.5f, 1.0f), frameDur, ""};
-            FlipBookFrame f1{0, m_SelectedTexturePath, TEVector4(0.5f, 0.0f, 1.0f, 1.0f), frameDur, ""};
-            flipbook.AddFrame(f0);
-            flipbook.AddFrame(f1);
-            m_SelectedFrameIndex = 0;
-            AssetEditorRegistry::MarkAssetDirty(assetPath, true);
-        }
-        TimeGUI::SameLine();
-        if (TimeGUI::Button("Split 4 Horizontal Frames"))
-        {
-            flipbook.ClearFrames();
-            float frameDur = 1.0f / Max(1.0f, flipbook.GetFramesPerSecond());
-            for (int i = 0; i < 4; ++i)
+        EditorUtils::FileBrowserConfig cfg;
+        cfg.Title = "Select SpriteSheet (.tespritesheet)";
+        cfg.ActionButtonText = "Select";
+        cfg.InitialDirectory = assetDir;
+        cfg.FilterExtension = ".tespritesheet";
+        cfg.AllowFilenameInput = false;
+        EditorUtils::OpenFileBrowser(cfg, [this, &flipbook, assetPath](const TEString &selected) {
+            LoadSpriteSheet(selected);
+            if (m_LoadedSheet && flipbook.GetFrameCount() == 0)
             {
-                float uMin = TECast<float>(i) * 0.25f;
-                float uMax = uMin + 0.25f;
-                FlipBookFrame f{0, m_SelectedTexturePath, TEVector4(uMin, 0.0f, uMax, 1.0f), frameDur, ""};
+                float frameDur = 1.0f / Max(1.0f, flipbook.GetFramesPerSecond());
+                for (const auto &sub : m_LoadedSheet->GetSubFrames())
+                {
+                    FlipBookFrame f;
+                    f.TextureHandle = m_LoadedSheet->GetTextureHandle();
+                    f.TexturePath = m_LoadedSheet->GetTexturePath();
+                    f.UVRect = TEVector4(sub.U0, sub.V0, sub.U1, sub.V1);
+                    f.Duration = frameDur;
+                    flipbook.AddFrame(f);
+                }
+                m_SelectedFrameIndex = 0;
+                AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+            }
+        });
+    }
+
+    if (m_LoadedSheet)
+    {
+        const auto &subs = m_LoadedSheet->GetSubFrames();
+        if (EditorUtils::SuccessButton("Select All Serial", TEVector2(140.0f, 22.0f)))
+        {
+            flipbook.ClearFrames();
+            float frameDur = 1.0f / Max(1.0f, flipbook.GetFramesPerSecond());
+            for (const auto &sub : subs)
+            {
+                FlipBookFrame f;
+                f.TextureHandle = m_LoadedSheet->GetTextureHandle();
+                f.TexturePath = m_LoadedSheet->GetTexturePath();
+                f.UVRect = TEVector4(sub.U0, sub.V0, sub.U1, sub.V1);
+                f.Duration = frameDur;
                 flipbook.AddFrame(f);
             }
             m_SelectedFrameIndex = 0;
             AssetEditorRegistry::MarkAssetDirty(assetPath, true);
         }
-    }
-
-    TimeGUI::Separator();
-    TimeGUI::TextColored(TEColor(0.2f, 0.8f, 1.0f, 1.0f), "Frame Timeline & Inspector");
-
-    // Frame Selection Combo Dropdown
-    if (flipbook.GetFrameCount() > 0)
-    {
-        TEString curFrameLabel = TEString::Format("Frame #%d (%.2fs)", m_SelectedFrameIndex + 1,
-            flipbook.GetFrame(TECast<size_t>(m_SelectedFrameIndex)) ? flipbook.GetFrame(TECast<size_t>(m_SelectedFrameIndex))->Duration : 0.1f);
-
-        if (TimeGUI::BeginCombo("Select Frame", curFrameLabel.c_str()))
+        TimeGUI::SameLine();
+        if (EditorUtils::DangerButton("Clear Frames", TEVector2(110.0f, 22.0f)))
         {
-            for (size_t i = 0; i < flipbook.GetFrameCount(); ++i)
-            {
-                const auto *f = flipbook.GetFrame(i);
-                TEString itemLabel = TEString::Format("Frame #%zu: %s (%.2fs)", i + 1, f->TexturePath.GetFilename().c_str(), f->Duration);
-                bool isSelected = (m_SelectedFrameIndex == TECast<int32>(i));
-                if (TimeGUI::Selectable(itemLabel.c_str(), isSelected))
-                {
-                    m_SelectedFrameIndex = TECast<int32>(i);
-                }
-            }
-            TimeGUI::EndCombo();
+            flipbook.ClearFrames();
+            m_SelectedFrameIndex = 0;
+            AssetEditorRegistry::MarkAssetDirty(assetPath, true);
         }
 
-        // Current Frame Property Editing
-        FlipBookFrame *selectedFrame = flipbook.GetFrame(TECast<size_t>(m_SelectedFrameIndex));
-        if (selectedFrame)
+        EditorUtils::DrawSectionHeader("Click Grid Cells to Append Frames");
+        TimeGUI::BeginChild("SpriteSheetGridCells", TEVector2(0.0f, 165.0f), true);
+        TERef<Texture> sheetTex = m_LoadedSheet->GetTexture();
+        const float cellSize = 48.0f;
+        const int cols = Max(1, TECast<int>(TimeGUI::GetContentRegionAvail().x / (cellSize + 8.0f)));
+        for (size_t i = 0; i < subs.Size(); ++i)
         {
-            TimeGUI::Spacing();
-            TimeGUI::TextColored(TEColor(0.85f, 0.88f, 0.92f, 1.0f), "Editing Frame #%d:", m_SelectedFrameIndex + 1);
-
-            // Frame Texture Selector Dropdown
-            TEString curTexPreview = selectedFrame->TexturePath.IsEmpty() ? "[None]" : selectedFrame->TexturePath.GetFilename();
-            if (TimeGUI::BeginCombo("Frame Texture", curTexPreview.c_str()))
+            if (i % cols != 0)
+                TimeGUI::SameLine();
+            const auto &sub = subs[i];
+            TimeGUI::PushID(TECast<int>(i));
+            bool clicked = false;
+            if (sheetTex && sheetTex->GetRendererID() != 0)
             {
-                if (TimeGUI::Selectable("[None]", selectedFrame->TexturePath.IsEmpty()))
-                {
-                    selectedFrame->TexturePath = "";
-                    AssetEditorRegistry::MarkAssetDirty(assetPath, true);
-                }
-
-                if (!assetDir.IsEmpty() && TEFileSystem::Exists(assetDir))
-                {
-                    TEArray<TEString> extensions = {".png", ".tetexture", ".tespritesheet", ".tesheet", ".tesprite"};
-                    for (const auto &ext : extensions)
-                    {
-                        TEArray<TEString> files = TEFileSystem::GetFiles(assetDir, ext, true);
-                        for (const auto &filePath : files)
-                        {
-                            TEString filename = filePath.GetFilename();
-                            bool isSelected = (selectedFrame->TexturePath == filePath || selectedFrame->TexturePath == filename);
-                            if (TimeGUI::Selectable(filename.c_str(), isSelected))
-                            {
-                                selectedFrame->TexturePath = filePath;
-                                AssetEditorRegistry::MarkAssetDirty(assetPath, true);
-                            }
-                        }
-                    }
-                }
-                TimeGUI::EndCombo();
+                clicked = TimeGUI::ImageButton("##SubCell", (void *)(uintptr_t)sheetTex->GetRendererID(),
+                                               TEVector2(cellSize, cellSize), TEVector2(sub.U0, sub.V0),
+                                               TEVector2(sub.U1, sub.V1));
             }
-
-            // Duration
-            if (TimeGUI::DragFloat("Frame Duration (s)", &selectedFrame->Duration, 0.01f, 0.01f, 5.0f, "%.2fs"))
+            else
             {
-                AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+                TEString lbl = TEString::Format("#%zu", i + 1);
+                clicked = TimeGUI::Button(lbl.c_str(), TEVector2(cellSize, cellSize));
             }
-
-            // UV Rect
-            if (TimeGUI::DragFloat4("UV Rect (MinU, MinV, MaxU, MaxV)", &selectedFrame->UVRect.x, 0.01f, 0.0f, 1.0f))
+            if (clicked)
             {
-                AssetEditorRegistry::MarkAssetDirty(assetPath, true);
-            }
-
-            // Event Marker Tag
-            if (TimeGUI::InputText("Event Marker (e.g. Footstep)", selectedFrame->EventTrigger))
-            {
-                AssetEditorRegistry::MarkAssetDirty(assetPath, true);
-            }
-
-            TimeGUI::Spacing();
-            if (TimeGUI::Button("Duplicate Frame"))
-            {
-                FlipBookFrame dup = *selectedFrame;
-                flipbook.AddFrame(dup);
+                FlipBookFrame f;
+                f.TextureHandle = m_LoadedSheet->GetTextureHandle();
+                f.TexturePath = m_LoadedSheet->GetTexturePath();
+                f.UVRect = TEVector4(sub.U0, sub.V0, sub.U1, sub.V1);
+                f.Duration = 1.0f / Max(1.0f, flipbook.GetFramesPerSecond());
+                flipbook.AddFrame(f);
                 m_SelectedFrameIndex = TECast<int32>(flipbook.GetFrameCount() - 1);
                 AssetEditorRegistry::MarkAssetDirty(assetPath, true);
             }
-            TimeGUI::SameLine();
-            if (EditorUtils::DangerButton("Delete Frame"))
+            TimeGUI::PopID();
+        }
+        TimeGUI::EndChild();
+    }
+
+    EditorUtils::DrawSectionHeader("Selected Frame Properties");
+    if (flipbook.GetFrameCount() > 0 && m_SelectedFrameIndex >= 0 &&
+        m_SelectedFrameIndex < TECast<int32>(flipbook.GetFrameCount()))
+    {
+        FlipBookFrame *selectedFrame = flipbook.GetFrame(TECast<size_t>(m_SelectedFrameIndex));
+        if (selectedFrame)
+        {
+            TimeGUI::Text("Editing Frame #%d", m_SelectedFrameIndex + 1);
+            if (TimeGUI::DragFloat("Duration (s)", &selectedFrame->Duration, 0.01f, 0.01f, 5.0f, "%.2fs"))
+                AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+
+            if (TimeGUI::InputText("Event Trigger", selectedFrame->EventTrigger))
+                AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+
+            if (EditorUtils::DangerButton("Remove Frame", TEVector2(120.0f, 22.0f)))
             {
                 flipbook.RemoveFrame(TECast<size_t>(m_SelectedFrameIndex));
                 if (m_SelectedFrameIndex >= TECast<int32>(flipbook.GetFrameCount()) && m_SelectedFrameIndex > 0)
-                {
                     m_SelectedFrameIndex--;
-                }
                 AssetEditorRegistry::MarkAssetDirty(assetPath, true);
             }
         }
     }
     else
     {
-        TimeGUI::TextDisabled("No frames defined in this flipbook.");
-        if (EditorUtils::SuccessButton("+ Add First Frame"))
-        {
-            FlipBookFrame f;
-            f.Duration = 0.1f;
-            f.UVRect = TEVector4(0.0f, 0.0f, 1.0f, 1.0f);
-            f.TexturePath = m_SelectedTexturePath;
-            flipbook.AddFrame(f);
-            m_SelectedFrameIndex = 0;
-            AssetEditorRegistry::MarkAssetDirty(assetPath, true);
-        }
+        TimeGUI::TextDisabled("No frame selected.");
     }
 }

@@ -1,4 +1,7 @@
 ﻿#include "ParticleSystemGameplayLib.hpp"
+#include "Reflection/TEReflection.hpp"
+#include "Scene.hpp"
+#include "SceneManager.hpp"
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
 
@@ -205,3 +208,103 @@ bool ParticleSystemGameplayLib::StopAndDestroyEmitter(EntityManager &em, Entity 
     em.DestroyEntity(emitterEntity);
     return true;
 }
+
+// ── TScript TE_FUNCTION Wrappers (Active Scene) ─────────────────────────────
+static uint32_t TScript_Particle_SpawnAtLocation(float x, float y, float z, TEString preset, float autoDestroy)
+{
+    auto scene = SceneManager::Get().GetActiveScene();
+    if (!scene)
+        return 0;
+    Entity e = ParticleSystemGameplayLib::SpawnEmitterAtLocation(scene->GetEntityManager(), TEVector(x, y, z),
+                                                                   preset, autoDestroy);
+    return e.IsValid() ? static_cast<uint32_t>(e.GetID()) : 0;
+}
+
+static uint32_t TScript_Particle_SpawnAttached(uint32_t parentID, float ox, float oy, float oz, TEString preset)
+{
+    auto scene = SceneManager::Get().GetActiveScene();
+    if (!scene)
+        return 0;
+    EntityManager &em = scene->GetEntityManager();
+    Entity parent(static_cast<EntityID>(parentID), &em);
+    Entity e = ParticleSystemGameplayLib::SpawnEmitterAttached(em, parent, TEVector(ox, oy, oz), preset);
+    return e.IsValid() ? static_cast<uint32_t>(e.GetID()) : 0;
+}
+
+static uint32_t TScript_Particle_SpawnHitSparks(float x, float y, float nx, float ny, int count)
+{
+    auto scene = SceneManager::Get().GetActiveScene();
+    if (!scene)
+        return 0;
+    Entity e = ParticleSystemGameplayLib::SpawnHitImpactSparks(
+        scene->GetEntityManager(), TEVector(x, y, 0.0f), TEVector(nx, ny, 0.0f),
+        static_cast<uint32_t>(Max(1, count)));
+    return e.IsValid() ? static_cast<uint32_t>(e.GetID()) : 0;
+}
+
+static uint32_t TScript_Particle_SpawnExplosion(float x, float y, int burstCount, float speed)
+{
+    auto scene = SceneManager::Get().GetActiveScene();
+    if (!scene)
+        return 0;
+    Entity e = ParticleSystemGameplayLib::SpawnExplosion(scene->GetEntityManager(), TEVector(x, y, 0.0f),
+                                                         static_cast<uint32_t>(Max(1, burstCount)), speed);
+    return e.IsValid() ? static_cast<uint32_t>(e.GetID()) : 0;
+}
+
+static uint32_t TScript_Particle_SpawnSmokePuff(float x, float y, float size, float lifetime)
+{
+    auto scene = SceneManager::Get().GetActiveScene();
+    if (!scene)
+        return 0;
+    Entity e = ParticleSystemGameplayLib::SpawnSmokePuff(scene->GetEntityManager(), TEVector(x, y, 0.0f), size,
+                                                         lifetime);
+    return e.IsValid() ? static_cast<uint32_t>(e.GetID()) : 0;
+}
+
+static bool TScript_Particle_TriggerBurst(uint32_t emitterID, int count)
+{
+    auto scene = SceneManager::Get().GetActiveScene();
+    if (!scene)
+        return false;
+    EntityManager &em = scene->GetEntityManager();
+    return ParticleSystemGameplayLib::TriggerBurst(em, Entity(static_cast<EntityID>(emitterID), &em),
+                                                   static_cast<uint32_t>(Max(1, count)));
+}
+
+static bool TScript_Particle_SetActive(uint32_t emitterID, bool active)
+{
+    auto scene = SceneManager::Get().GetActiveScene();
+    if (!scene)
+        return false;
+    EntityManager &em = scene->GetEntityManager();
+    return ParticleSystemGameplayLib::SetEmitterActive(em, Entity(static_cast<EntityID>(emitterID), &em), active);
+}
+
+static bool TScript_Particle_Reset(uint32_t emitterID)
+{
+    auto scene = SceneManager::Get().GetActiveScene();
+    if (!scene)
+        return false;
+    EntityManager &em = scene->GetEntityManager();
+    return ParticleSystemGameplayLib::ResetEmitter(em, Entity(static_cast<EntityID>(emitterID), &em));
+}
+
+static bool TScript_Particle_Destroy(uint32_t emitterID)
+{
+    auto scene = SceneManager::Get().GetActiveScene();
+    if (!scene)
+        return false;
+    EntityManager &em = scene->GetEntityManager();
+    return ParticleSystemGameplayLib::StopAndDestroyEmitter(em, Entity(static_cast<EntityID>(emitterID), &em));
+}
+
+TE_FUNCTION("Particle.SpawnAtLocation", &TScript_Particle_SpawnAtLocation)
+TE_FUNCTION("Particle.SpawnAttached", &TScript_Particle_SpawnAttached)
+TE_FUNCTION("Particle.SpawnHitSparks", &TScript_Particle_SpawnHitSparks)
+TE_FUNCTION("Particle.SpawnExplosion", &TScript_Particle_SpawnExplosion)
+TE_FUNCTION("Particle.SpawnSmokePuff", &TScript_Particle_SpawnSmokePuff)
+TE_FUNCTION("Particle.TriggerBurst", &TScript_Particle_TriggerBurst)
+TE_FUNCTION("Particle.SetActive", &TScript_Particle_SetActive)
+TE_FUNCTION("Particle.Reset", &TScript_Particle_Reset)
+TE_FUNCTION("Particle.Destroy", &TScript_Particle_Destroy)

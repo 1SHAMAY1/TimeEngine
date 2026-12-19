@@ -2,6 +2,7 @@
 
 #include "UIAsset.hpp"
 #include "DualViewAssetEditor.hpp"
+#include "Texture.hpp"
 #include "TimeGUI.hpp"
 
 class TE_API UIAssetEditor : public DualViewAssetEditor
@@ -31,5 +32,6 @@ private:
     int m_SelectedNodeIndex = -1;
     TERef<UIWidget> m_PreviewRoot = nullptr;
     TEArray<UIWidgetNodeDef> m_PreviewNodes;
+    TEMap<TEString, TERef<Texture>> m_TextureCache;
     TEString m_PreviewError;
 };

@@ -1,9 +1,48 @@
 #include "Editor/ParticleAssetEditor.hpp"
-#include "Log.h"
 #include "AssetEditorRegistry.hpp"
 #include "Editor/UIIconAtlas.hpp"
-#include "TimeGUI.hpp"
+#include "EditorUtils.hpp"
+#include "Log.h"
 #include "MathUtils.hpp"
+#include "TimeGUI.hpp"
+
+namespace
+{
+    static float ParseFirstFloat(const TEString &val, float fallback)
+    {
+        if (val.IsEmpty())
+            return fallback;
+        return TECast<float>(val.ToDouble());
+    }
+
+    static TEVector2 ParseVec2Call(const TEString &val, const TEVector2 &fallback)
+    {
+        int p0 = val.Find("(");
+        int p1 = val.Find(")");
+        if (p0 < 0 || p1 <= p0)
+            return fallback;
+        TEArray<TEString> parts = val.Mid(p0 + 1, p1 - p0 - 1).Split(',');
+        if (parts.Size() < 2)
+            return fallback;
+        return TEVector2(TECast<float>(parts[0].Trim().ToDouble()),
+                         TECast<float>(parts[1].Trim().ToDouble()));
+    }
+
+    static TEColor ParseRgbaCall(const TEString &val, const TEColor &fallback)
+    {
+        int p0 = val.Find("(");
+        int p1 = val.Find(")");
+        if (p0 < 0 || p1 <= p0)
+            return fallback;
+        TEArray<TEString> parts = val.Mid(p0 + 1, p1 - p0 - 1).Split(',');
+        if (parts.Size() < 4)
+            return fallback;
+        return TEColor(TECast<float>(parts[0].Trim().ToDouble()),
+                       TECast<float>(parts[1].Trim().ToDouble()),
+                       TECast<float>(parts[2].Trim().ToDouble()),
+                       TECast<float>(parts[3].Trim().ToDouble()));
+    }
+} // namespace
 
 ParticleAssetEditor::ParticleAssetEditor() : DualViewAssetEditor(/*hasViewport=*/true)
 {
@@ -64,7 +103,7 @@ TEString ParticleAssetEditor::CreateDefaultTemplate(const TEString &name) const
            "    gravity: vec2(0.0, -98.0);\n"
            "    color_start: rgba(1.0, 0.6, 0.1, 1.0);\n"
            "    color_end: rgba(1.0, 0.1, 0.1, 0.0);\n"
-           "    size_curve: linear(16.0, 2.0);\n"
+           "    size_curve: linear(12.0, 2.0);\n"
            "}\n"
            "---EndTScript---\n";
 }
@@ -73,72 +112,262 @@ void ParticleAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) c
 {
     TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     UIIconAtlas::Get().DrawIcon(dl, "ParticleFXPlugin/PluginIcon", min, max);
-    /* Legacy procedural icon:
-    float w = max.x - min.x;
-    float pad = w * 0.12f;
+}
 
-    // Amber / Orange background
-    dl.AddRectFilled(min, max, TIMEGUI_COL32(230, 110, 25, 230), 4.0f);
+void ParticleAssetEditor::SyncFromScript(const TEString &script)
+{
+    if (script == m_LastSyncedScript)
+        return;
+    m_LastSyncedScript = script;
 
-    TEVector2 cMin(min.x + pad, min.y + pad);
-    TEVector2 cMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(cMin, cMax, TIMEGUI_COL32(35, 18, 10, 255), 2.0f);
+    TEArray<TEString> lines = script.Split('\n');
+    for (const auto &raw : lines)
+    {
+        TEString line = raw.Trim();
+        int colon = line.Find(":");
+        if (colon <= 0)
+            continue;
+        TEString key = line.Mid(0, colon).Trim();
+        TEString val = line.Mid(colon + 1).Trim();
+        if (val.EndsWith(";"))
+            val = val.Mid(0, val.Length() - 1).Trim();
 
-    float cx = (cMin.x + cMax.x) * 0.5f;
-    float cy = (cMin.y + cMax.y) * 0.5f;
+        if (key == "spawn_rate")
+            m_SpawnRate = Clamp(ParseFirstFloat(val, m_SpawnRate), 1.0f, 500.0f);
+        else if (key == "lifetime")
+            m_Lifetime = Clamp(ParseFirstFloat(val, m_Lifetime), 0.1f, 10.0f);
+        else if (key == "initial_velocity")
+            m_InitialVelocity = ParseVec2Call(val, m_InitialVelocity);
+        else if (key == "gravity")
+            m_Gravity = ParseVec2Call(val, m_Gravity);
+        else if (key == "color_start")
+            m_ColorStart = ParseRgbaCall(val, m_ColorStart);
+        else if (key == "color_end")
+            m_ColorEnd = ParseRgbaCall(val, m_ColorEnd);
+        else if (key == "size_curve")
+        {
+            TEVector2 sz = ParseVec2Call(val, TEVector2(m_SizeStart, m_SizeEnd));
+            m_SizeStart = Clamp(sz.x, 1.0f, 64.0f);
+            m_SizeEnd = Clamp(sz.y, 0.5f, 64.0f);
+        }
+    }
+}
 
-    // Particle spark / burst icon
-    dl.AddCircleFilled(TEVector2(cx, cy), 3.0f, TIMEGUI_COL32(255, 200, 80, 255));
-    dl.AddLine(TEVector2(cx - 5.0f, cy), TEVector2(cx + 5.0f, cy), TIMEGUI_COL32(255, 140, 40, 255), 1.5f);
-    dl.AddLine(TEVector2(cx, cy - 5.0f), TEVector2(cx, cy + 5.0f), TIMEGUI_COL32(255, 140, 40, 255), 1.5f);
-    */
+void ParticleAssetEditor::WriteParamsToScript(EditorTab &tab)
+{
+    TEString name = tab.AssetPath.GetStem().IsEmpty() ? "ParticleSystem" : tab.AssetPath.GetStem();
+    TEString newScript = TEString::Format(
+        "// TimeEngine Particle Effect Definition\n"
+        "particle_system %s {\n"
+        "    spawn_rate: %.1f;\n"
+        "    lifetime: %.2f;\n"
+        "    initial_velocity: vec2(%.1f, %.1f);\n"
+        "    gravity: vec2(%.1f, %.1f);\n"
+        "    color_start: rgba(%.2f, %.2f, %.2f, %.2f);\n"
+        "    color_end: rgba(%.2f, %.2f, %.2f, %.2f);\n"
+        "    size_curve: linear(%.1f, %.1f);\n"
+        "}\n",
+        name.c_str(), m_SpawnRate, m_Lifetime, m_InitialVelocity.x, m_InitialVelocity.y, m_Gravity.x, m_Gravity.y,
+        m_ColorStart.r, m_ColorStart.g, m_ColorStart.b, m_ColorStart.a, m_ColorEnd.r, m_ColorEnd.g, m_ColorEnd.b,
+        m_ColorEnd.a, m_SizeStart, m_SizeEnd);
+
+    m_LastSyncedScript = newScript;
+    m_CodeEditor.SetText(newScript);
+    AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
 }
 
 void ParticleAssetEditor::OnDrawViewport(const TEVector2 &size)
 {
-    TimeGUI::TextColored(TEColor(1.0f, 0.6f, 0.2f, 1.0f), "Live Particle Emitter Simulation");
-    TimeGUI::Separator();
+    SyncFromScript(m_CodeEditor.GetText());
+
+    // Simulation Toolbar
+    if (m_SimPlaying ? EditorUtils::WarningButton("Pause", TEVector2(60.0f, 22.0f))
+                     : EditorUtils::SuccessButton("Play", TEVector2(60.0f, 22.0f)))
+    {
+        m_SimPlaying = !m_SimPlaying;
+    }
+    TimeGUI::SameLine();
+    if (EditorUtils::PrimaryButton("Burst +20", TEVector2(80.0f, 22.0f)))
+    {
+        for (int b = 0; b < 20; ++b)
+        {
+            m_RngState = m_RngState * 1664525u + 1013904223u;
+            float rx = TECast<float>((m_RngState & 0xFFFFu)) / 65535.0f - 0.5f;
+            m_RngState = m_RngState * 1664525u + 1013904223u;
+            float ry = TECast<float>((m_RngState & 0xFFFFu)) / 65535.0f - 0.5f;
+            ParticleSimDot p;
+            p.Pos = TEVector2(0.0f, 0.0f);
+            p.Vel = TEVector2(m_InitialVelocity.x + rx * 90.0f, m_InitialVelocity.y + ry * 60.0f);
+            p.Age = 0.0f;
+            p.MaxAge = m_Lifetime;
+            m_Particles.Add(p);
+        }
+    }
+    TimeGUI::SameLine();
+    if (TimeGUI::Button("Reset", TEVector2(54.0f, 22.0f)))
+        m_Particles.Clear();
+    TimeGUI::SameLine();
+    TimeGUI::TextDisabled("Active: %zu", m_Particles.Size());
+
+    // Step simulation
+    float dt = Clamp(TimeGUI::GetIO().DeltaTime, 0.001f, 0.05f);
+    if (m_SimPlaying)
+    {
+        m_SpawnAccum += m_SpawnRate * dt;
+        int toSpawn = TECast<int>(m_SpawnAccum);
+        if (toSpawn > 0)
+            m_SpawnAccum -= TECast<float>(toSpawn);
+        toSpawn = Min(toSpawn, 16);
+        for (int s = 0; s < toSpawn && m_Particles.Size() < 400; ++s)
+        {
+            m_RngState = m_RngState * 1664525u + 1013904223u;
+            float rx = TECast<float>((m_RngState & 0xFFFFu)) / 65535.0f - 0.5f;
+            m_RngState = m_RngState * 1664525u + 1013904223u;
+            float ry = TECast<float>((m_RngState & 0xFFFFu)) / 65535.0f - 0.5f;
+            ParticleSimDot p;
+            p.Pos = TEVector2(rx * 12.0f, 0.0f);
+            p.Vel = TEVector2(m_InitialVelocity.x + rx * 55.0f, m_InitialVelocity.y + ry * 35.0f);
+            p.Age = 0.0f;
+            p.MaxAge = m_Lifetime;
+            m_Particles.Add(p);
+        }
+
+        for (size_t i = 0; i < m_Particles.Size();)
+        {
+            auto &p = m_Particles[i];
+            p.Age += dt;
+            if (p.Age >= p.MaxAge)
+            {
+                m_Particles.RemoveAt(i);
+                continue;
+            }
+            p.Vel.x += m_Gravity.x * dt;
+            p.Vel.y += m_Gravity.y * dt;
+            p.Pos.x += p.Vel.x * dt;
+            p.Pos.y += p.Vel.y * dt;
+            ++i;
+        }
+    }
+
+    TEVector2 avail = TimeGUI::GetContentRegionAvail();
+    float previewW = Max(120.0f, avail.x);
+    float previewH = Max(120.0f, Max(size.y - 38.0f, avail.y));
+    TEVector2 cursor = TimeGUI::GetCursorScreenPos();
+    TEVector2 boxMax(cursor.x + previewW, cursor.y + previewH);
 
     TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    TEVector2 cursor = TimeGUI::GetCursorScreenPos();
-    float previewW = size.x;
-    float previewH = Max(100.0f, size.y - 30.0f);
+    dl.AddRectFilled(cursor, boxMax, TIMEGUI_COL32(14, 16, 22, 255), 4.0f);
+    dl.AddRect(cursor, boxMax, TIMEGUI_COL32(55, 65, 85, 255), 4.0f);
+    dl.PushClipRect(cursor, boxMax, true);
 
-    dl.AddRectFilled(cursor, TEVector2(cursor.x + previewW, cursor.y + previewH), TIMEGUI_COL32(18, 12, 12, 255), 4.0f);
+    TEVector2 emitterOrigin(cursor.x + previewW * 0.5f, cursor.y + previewH * 0.80f);
+    dl.AddCircle(emitterOrigin, 5.0f, TIMEGUI_COL32(255, 180, 60, 180), 12, 1.5f);
 
-    // Render animated particle stream
-    float cx = cursor.x + previewW * 0.5f;
-    float cy = cursor.y + previewH * 0.8f;
-    for (int i = 0; i < 24; ++i)
+    for (const auto &p : m_Particles)
     {
-        float t = (float)i / 24.0f;
-        float px = cx + Sin(t * 12.0f) * (t * 28.0f);
-        float py = cy - t * (previewH * 0.7f);
-        float radius = (1.0f - t) * 4.5f + 1.0f;
-        dl.AddCircleFilled(TEVector2(px, py), radius, TIMEGUI_COL32(255, (int)(180 * (1.0f - t)), 30, (int)(255 * (1.0f - t))));
+        float t = Clamp(p.Age / Max(0.01f, p.MaxAge), 0.0f, 1.0f);
+        float r = m_ColorStart.r + (m_ColorEnd.r - m_ColorStart.r) * t;
+        float g = m_ColorStart.g + (m_ColorEnd.g - m_ColorStart.g) * t;
+        float b = m_ColorStart.b + (m_ColorEnd.b - m_ColorStart.b) * t;
+        float a = m_ColorStart.a + (m_ColorEnd.a - m_ColorStart.a) * t;
+        float rad = Max(1.0f, (m_SizeStart + (m_SizeEnd - m_SizeStart) * t) * 0.5f);
+
+        // Y-up simulation mapped onto Y-down screen space
+        TEVector2 sp(emitterOrigin.x + p.Pos.x, emitterOrigin.y - p.Pos.y);
+        unsigned int col = TIMEGUI_COL32(static_cast<uint8_t>(Clamp(r, 0.0f, 1.0f) * 255.0f),
+                                         static_cast<uint8_t>(Clamp(g, 0.0f, 1.0f) * 255.0f),
+                                         static_cast<uint8_t>(Clamp(b, 0.0f, 1.0f) * 255.0f),
+                                         static_cast<uint8_t>(Clamp(a, 0.0f, 1.0f) * 255.0f));
+        dl.AddCircleFilled(sp, rad, col);
     }
+
+    dl.PopClipRect();
+    TimeGUI::Dummy(TEVector2(previewW, previewH));
 }
 
 void ParticleAssetEditor::OnDrawVarEdit(EditorTab &tab)
 {
-    TimeGUI::TextColored(TEColor(0.2f, 0.85f, 1.0f, 1.0f), "Emitter Parameters");
-    TimeGUI::Separator();
+    SyncFromScript(m_CodeEditor.GetText());
 
-    static float spawnRate = 60.0f;
-    TimeGUI::DragFloat("Spawn Rate (pts/sec)", &spawnRate, 1.0f, 1.0f, 500.0f);
+    EditorUtils::DrawSectionHeader("Emitter Parameters");
+    const float labelW = 130.0f;
+    const float fieldX = TimeGUI::GetCursorPosX() + labelW;
+    const float fieldW = Max(100.0f, TimeGUI::GetContentRegionAvail().x - labelW - 10.0f);
+    bool changed = false;
 
-    static float lifetime = 1.5f;
-    TimeGUI::DragFloat("Particle Lifetime (s)", &lifetime, 0.05f, 0.1f, 10.0f);
+    TimeGUI::Text("Spawn Rate");
+    TimeGUI::SameLine();
+    TimeGUI::SetCursorPosX(fieldX);
+    TimeGUI::SetNextItemWidth(fieldW);
+    if (TimeGUI::DragFloat("##SpawnRate", &m_SpawnRate, 1.0f, 1.0f, 500.0f, "%.1f /s"))
+        changed = true;
 
-    static TEVector2 initialVel(0.0f, 120.0f);
-    TimeGUI::DragFloat2("Initial Velocity", (float *)&initialVel, 1.0f);
+    TimeGUI::Text("Lifetime");
+    TimeGUI::SameLine();
+    TimeGUI::SetCursorPosX(fieldX);
+    TimeGUI::SetNextItemWidth(fieldW);
+    if (TimeGUI::DragFloat("##Lifetime", &m_Lifetime, 0.05f, 0.1f, 10.0f, "%.2f s"))
+        changed = true;
 
-    static TEVector2 gravity(0.0f, -98.0f);
-    TimeGUI::DragFloat2("Gravity Force", (float *)&gravity, 1.0f);
+    TimeGUI::Text("Initial Velocity");
+    TimeGUI::SameLine();
+    TimeGUI::SetCursorPosX(fieldX);
+    TimeGUI::SetNextItemWidth(fieldW);
+    if (TimeGUI::DragFloat2("##InitialVel", &m_InitialVelocity.x, 1.0f))
+        changed = true;
+
+    TimeGUI::Text("Gravity");
+    TimeGUI::SameLine();
+    TimeGUI::SetCursorPosX(fieldX);
+    TimeGUI::SetNextItemWidth(fieldW);
+    if (TimeGUI::DragFloat2("##Gravity", &m_Gravity.x, 1.0f))
+        changed = true;
+
+    EditorUtils::DrawSectionHeader("Color & Size Over Life");
+
+    TimeGUI::Text("Color Start");
+    TimeGUI::SameLine();
+    TimeGUI::SetCursorPosX(fieldX);
+    TimeGUI::SetNextItemWidth(fieldW);
+    TEVector4 cs(m_ColorStart.r, m_ColorStart.g, m_ColorStart.b, m_ColorStart.a);
+    if (TimeGUI::ColorEdit4("##ColorStart", &cs.x))
+    {
+        m_ColorStart = TEColor(cs.x, cs.y, cs.z, cs.w);
+        changed = true;
+    }
+
+    TimeGUI::Text("Color End");
+    TimeGUI::SameLine();
+    TimeGUI::SetCursorPosX(fieldX);
+    TimeGUI::SetNextItemWidth(fieldW);
+    TEVector4 ce(m_ColorEnd.r, m_ColorEnd.g, m_ColorEnd.b, m_ColorEnd.a);
+    if (TimeGUI::ColorEdit4("##ColorEnd", &ce.x))
+    {
+        m_ColorEnd = TEColor(ce.x, ce.y, ce.z, ce.w);
+        changed = true;
+    }
+
+    TimeGUI::Text("Size Start");
+    TimeGUI::SameLine();
+    TimeGUI::SetCursorPosX(fieldX);
+    TimeGUI::SetNextItemWidth(fieldW);
+    if (TimeGUI::DragFloat("##SizeStart", &m_SizeStart, 0.5f, 1.0f, 64.0f, "%.1f px"))
+        changed = true;
+
+    TimeGUI::Text("Size End");
+    TimeGUI::SameLine();
+    TimeGUI::SetCursorPosX(fieldX);
+    TimeGUI::SetNextItemWidth(fieldW);
+    if (TimeGUI::DragFloat("##SizeEnd", &m_SizeEnd, 0.5f, 0.5f, 64.0f, "%.1f px"))
+        changed = true;
+
+    if (changed)
+        WriteParamsToScript(tab);
 }
 
 void ParticleAssetEditor::OnGraphToScript(Graph &graph, TEString &outScript)
 {
+    (void)graph;
     if (outScript.IsEmpty())
     {
         outScript = "// TimeEngine Particle Effect Script\n"
@@ -149,13 +378,15 @@ void ParticleAssetEditor::OnGraphToScript(Graph &graph, TEString &outScript)
                     "    gravity: vec2(0.0, -98.0);\n"
                     "    color_start: rgba(1.0, 0.6, 0.1, 1.0);\n"
                     "    color_end: rgba(1.0, 0.1, 0.1, 0.0);\n"
-                    "    size_curve: linear(16.0, 2.0);\n"
+                    "    size_curve: linear(12.0, 2.0);\n"
                     "}\n";
     }
 }
 
 bool ParticleAssetEditor::OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError)
 {
+    (void)outError;
+    SyncFromScript(inScript);
     if (outGraph.GetNodes().IsEmpty())
     {
         GraphPinType floatType(GraphPinKind::Float, "Float", TEColor(0.4f, 0.8f, 0.3f, 1.0f));

@@ -16,10 +16,12 @@ public:
     const TEString &GetParentMaterialPath() const { return m_ParentMaterialPath; }
 
     void SetScalarOverride(const TEString &name, float value) { m_ScalarOverrides[name] = value; }
+    void RemoveScalarOverride(const TEString &name) { m_ScalarOverrides.erase(name); }
     float GetScalarOverride(const TEString &name, float defaultValue = 0.0f) const;
     bool HasScalarOverride(const TEString &name) const;
 
     void SetVectorOverride(const TEString &name, const TEVector4 &value) { m_VectorOverrides[name] = value; }
+    void RemoveVectorOverride(const TEString &name) { m_VectorOverrides.erase(name); }
     TEVector4 GetVectorOverride(const TEString &name, const TEVector4 &defaultValue = {1, 1, 1, 1}) const;
     bool HasVectorOverride(const TEString &name) const;
 
@@ -27,6 +29,7 @@ public:
     {
         m_TextureOverrides[name] = texturePath;
     }
+    void RemoveTextureOverride(const TEString &name) { m_TextureOverrides.erase(name); }
     TEString GetTextureOverride(const TEString &name) const;
     bool HasTextureOverride(const TEString &name) const;
 

@@ -3,7 +3,11 @@
 #include "Editor/DualViewDSLParser.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "Editor/UIIconAtlas.hpp"
+#include "EditorUtils.hpp"
 #include "Layers/EditorLayer.hpp"
+#include "Project/Project.hpp"
+#include "TextureSerializer.hpp"
+#include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
 
 UIAssetEditor::UIAssetEditor() : DualViewAssetEditor(/*hasViewport=*/true)
@@ -77,6 +81,8 @@ static TEString NormalizeUIWidgetType(const TEString &keyword)
         return "UISizeBox";
     if (keyword.Equals("UIStackBox", ESearchCase::IgnoreCase) || keyword.Equals("stackbox", ESearchCase::IgnoreCase))
         return "UIStackBox";
+    if (keyword.Equals("UIImage", ESearchCase::IgnoreCase) || keyword.Equals("image", ESearchCase::IgnoreCase))
+        return "UIImage";
     return keyword;
 }
 
@@ -151,6 +157,28 @@ void UIAssetEditor::CollectPreviewNodes(const DSLBlock &block, int parentIndex)
         if (auto *mx = block.Properties.Find("max"))
             def.MaxValue = mx->ToFloat();
 
+        if (auto *tex = block.Properties.Find("texture"))
+            def.TexturePath = DualViewDSLParser::Unquote(*tex);
+
+        const TEString *sliceProp = block.Properties.Find("nine_slice");
+        if (!sliceProp)
+            sliceProp = block.Properties.Find("margins");
+        if (sliceProp)
+        {
+            TEArray<float> vals;
+            if (DualViewDSLParser::ParseFloatArray(*sliceProp, vals))
+            {
+                if (vals.Num() >= 4)
+                {
+                    def.NineSliceMargins = UIMargin(vals[0], vals[1], vals[2], vals[3]);
+                }
+                else if (vals.Num() >= 1)
+                {
+                    def.NineSliceMargins = UIMargin(vals[0], vals[0], vals[0], vals[0]);
+                }
+            }
+        }
+
         myIndex = static_cast<int>(m_PreviewNodes.Num());
         m_PreviewNodes.Add(def);
     }
@@ -164,7 +192,7 @@ void UIAssetEditor::CollectPreviewNodes(const DSLBlock &block, int parentIndex)
 void UIAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
 {
     TimeGUI::BeginChild("UIViewportBox", size, true);
-    TimeGUI::TextColored(TEColor(0.2f, 0.85f, 0.5f, 1.0f), "[ Interactive UI Canvas Viewport ]");
+    TimeGUI::TextColored(TEColor(0.2f, 0.85f, 0.5f, 1.0f), "[ UI Canvas Viewport ]");
 
     if (!m_PreviewError.IsEmpty())
     {
@@ -236,18 +264,102 @@ void UIAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
         uint8_t a = static_cast<uint8_t>(Clamp(node.Color.w, 0.0f, 1.0f) * 255.0f);
         uint32_t fillCol = TIMEGUI_COL32(r, g, b, a);
 
+        auto getTex = [&](const TEString &path) -> TERef<Texture> {
+            if (path.IsEmpty() || !path.EndsWith(".tetexture"))
+                return nullptr;
+            if (auto *found = m_TextureCache.Find(path))
+                return *found;
+            if (!TEFileSystem::Exists(path))
+                return nullptr;
+            auto tex = CreateRef<Texture>();
+            TextureSerializer ser(tex);
+            if (ser.Deserialize(path))
+            {
+                m_TextureCache[path] = tex;
+                return tex;
+            }
+            return nullptr;
+        };
+
+        TERef<Texture> nodeTex = getTex(node.TexturePath);
+        const bool hasNineSlice =
+            (node.NineSliceMargins.Left > 0.0f || node.NineSliceMargins.Top > 0.0f ||
+             node.NineSliceMargins.Right > 0.0f || node.NineSliceMargins.Bottom > 0.0f);
+
         if (node.Type == "UIBorder")
         {
-            dl.AddRectFilled(wMin, wMax, fillCol, 4.0f);
-            dl.AddRect(wMin, wMax, TIMEGUI_COL32(60, 180, 120, 255), 4.0f);
+            if (nodeTex && nodeTex->GetRendererID() != 0)
+            {
+                if (hasNineSlice)
+                {
+                    TimeGUI::DrawImageNineSlice(
+                        (void *)(uintptr_t)nodeTex->GetRendererID(), wMin, wMax,
+                        TEVector4(node.NineSliceMargins.Left, node.NineSliceMargins.Top,
+                                  node.NineSliceMargins.Right, node.NineSliceMargins.Bottom),
+                        TEVector2(TECast<float>(nodeTex->GetWidth()), TECast<float>(nodeTex->GetHeight())),
+                        node.Color);
+                }
+                else
+                {
+                    dl.AddImage((void *)(uintptr_t)nodeTex->GetRendererID(), wMin, wMax, TEVector2(0, 0),
+                                TEVector2(1, 1), fillCol);
+                }
+            }
+            else
+            {
+                dl.AddRectFilled(wMin, wMax, fillCol, 4.0f);
+                dl.AddRect(wMin, wMax, TIMEGUI_COL32(60, 180, 120, 255), 4.0f);
+            }
         }
         else if (node.Type == "UIButton")
         {
-            dl.AddRectFilled(wMin, wMax, fillCol, 3.0f);
+            if (nodeTex && nodeTex->GetRendererID() != 0 && hasNineSlice)
+            {
+                TimeGUI::DrawImageNineSlice(
+                    (void *)(uintptr_t)nodeTex->GetRendererID(), wMin, wMax,
+                    TEVector4(node.NineSliceMargins.Left, node.NineSliceMargins.Top,
+                              node.NineSliceMargins.Right, node.NineSliceMargins.Bottom),
+                    TEVector2(TECast<float>(nodeTex->GetWidth()), TECast<float>(nodeTex->GetHeight())),
+                    node.Color);
+            }
+            else if (nodeTex && nodeTex->GetRendererID() != 0)
+            {
+                dl.AddImage((void *)(uintptr_t)nodeTex->GetRendererID(), wMin, wMax, TEVector2(0, 0), TEVector2(1, 1),
+                            fillCol);
+            }
+            else
+            {
+                dl.AddRectFilled(wMin, wMax, fillCol, 3.0f);
+            }
             TEString label = node.Text.IsEmpty() ? node.ID : node.Text;
             TEVector2 txtSz = TimeGUI::CalcTextSize(label);
             TEVector2 txtPos(wMin.x + (wSize.x - txtSz.x) * 0.5f, wMin.y + (wSize.y - txtSz.y) * 0.5f);
             dl.AddText(txtPos, 0xFFFFFFFF, label.c_str());
+        }
+        else if (node.Type == "UIImage")
+        {
+            if (nodeTex && nodeTex->GetRendererID() != 0)
+            {
+                if (hasNineSlice)
+                {
+                    TimeGUI::DrawImageNineSlice(
+                        (void *)(uintptr_t)nodeTex->GetRendererID(), wMin, wMax,
+                        TEVector4(node.NineSliceMargins.Left, node.NineSliceMargins.Top,
+                                  node.NineSliceMargins.Right, node.NineSliceMargins.Bottom),
+                        TEVector2(TECast<float>(nodeTex->GetWidth()), TECast<float>(nodeTex->GetHeight())),
+                        node.Color);
+                }
+                else
+                {
+                    dl.AddImage((void *)(uintptr_t)nodeTex->GetRendererID(), wMin, wMax, TEVector2(0, 0),
+                                TEVector2(1, 1), fillCol);
+                }
+            }
+            else
+            {
+                dl.AddRectFilled(wMin, wMax, fillCol, 2.0f);
+                dl.AddText(wMin + TEVector2(6.0f, 4.0f), 0xFFFFFFFF, "[UIImage: assign .tetexture]");
+            }
         }
         else if (node.Type == "UIText")
         {
@@ -297,11 +409,30 @@ void UIAssetEditor::OnDrawVarEdit(EditorTab &tab)
         if (m_SelectedNodeIndex >= 0 && m_SelectedNodeIndex < static_cast<int>(m_PreviewNodes.Num()))
         {
             const auto &node = m_PreviewNodes[static_cast<size_t>(m_SelectedNodeIndex)];
-            TimeGUI::Separator();
+            EditorUtils::DrawSectionHeader("Selected Widget");
             TimeGUI::Text("Type: %s", node.Type.c_str());
             TimeGUI::Text("Size: %.1f x %.1f", node.Size.x, node.Size.y);
             if (!node.Text.IsEmpty())
                 TimeGUI::Text("Text: %s", node.Text.c_str());
+            if (!node.TexturePath.IsEmpty())
+                TimeGUI::Text("Texture (.tetexture): %s", node.TexturePath.GetFilename().c_str());
+            TimeGUI::Text("9-Slice Margins: [%.0f, %.0f, %.0f, %.0f]", node.NineSliceMargins.Left,
+                          node.NineSliceMargins.Top, node.NineSliceMargins.Right, node.NineSliceMargins.Bottom);
+        }
+
+        // Quick .tetexture + 9-slice helper
+        EditorUtils::DrawSectionHeader("Insert Modular Widget Snippet");
+        if (EditorUtils::PrimaryButton("+ 9-Slice UIBorder (.tetexture)", TEVector2(-1.0f, 24.0f)))
+        {
+            TEString snippet =
+                "\n// Example 9-Slice UIBorder\n"
+                "// border \"Panel\" {\n"
+                "//     size = [320.0, 180.0]\n"
+                "//     texture = \"Assets/UI/Panel.tetexture\"\n"
+                "//     nine_slice = [12, 12, 12, 12]\n"
+                "// }\n";
+            m_CodeEditor.SetText(m_CodeEditor.GetText() + snippet);
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
     }
     else

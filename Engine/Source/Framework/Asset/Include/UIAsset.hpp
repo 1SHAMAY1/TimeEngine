@@ -22,6 +22,7 @@ struct UIWidgetNodeDef
     UICanvasSlot CanvasSlot;
     UIMargin NineSliceMargins;
     uint32_t TextureID = 0;
+    TEString TexturePath = "";
     TEString InputActionName = "";
     TEString TScriptPath = "";
 };
