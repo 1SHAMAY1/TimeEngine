@@ -28,7 +28,8 @@ private:
     TEString m_NewStyleName = "CustomStyle";
     TEString m_TestMarkup = "<Header>TimeEngine RichText</Header>\n"
                             "<Default>Reusable style table for UI & Dialogue.</Default>\n"
-                            "<Damage>-250 CRITICAL!</Damage>  <Highlight>Quest Updated</Highlight>  <Link>Open Docs</Link>";
+                            "<Damage>-250 CRITICAL!</Damage>  <Highlight>Quest Updated</Highlight>\n"
+                            "<Link>Open Docs</Link>";
     float m_TotalTime = 0.0f;
     bool m_EnableAnim = true;
 };

@@ -335,7 +335,6 @@ void DialogueAssetEditor::OnDrawViewport(const TEVector2 &size)
         m_ActiveNodeID = m_History[m_History.size() - 1];
         m_History.RemoveAt(m_History.size() - 1);
     }
-    TimeGUI::TextDisabled("Node: [%s]", m_ActiveNodeID.c_str());
 
     TimeGUI::Spacing();
 
@@ -347,16 +346,19 @@ void DialogueAssetEditor::OnDrawViewport(const TEVector2 &size)
     }
 
     TEVector2 cursor = TimeGUI::GetCursorScreenPos();
-    float previewW = Max(160.0f, size.x - 8.0f);
-    float previewH = Max(120.0f, size.y - 88.0f);
+    TEVector2 avail = TimeGUI::GetContentRegionAvail();
+    float previewW = Max(120.0f, avail.x);
+    float previewH = Max(90.0f, avail.y - 4.0f);
     TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     dl.AddRectFilled(cursor, TEVector2(cursor.x + previewW, cursor.y + previewH), TIMEGUI_COL32(18, 15, 30, 255), 6.0f);
-    dl.AddRect(cursor, TEVector2(cursor.x + previewW, cursor.y + previewH), TIMEGUI_COL32(95, 70, 175, 255), 6.0f, 1.5f);
+    dl.AddRect(cursor, TEVector2(cursor.x + previewW, cursor.y + previewH), TIMEGUI_COL32(95, 70, 175, 255), 6.0f, 0, 1.5f);
 
-    TimeGUI::SetCursorScreenPos(TEVector2(cursor.x + 12.0f, cursor.y + 10.0f));
-    TimeGUI::BeginChild("##DialogueSimBox", TEVector2(previewW - 24.0f, previewH - 20.0f), false);
+    TimeGUI::SetCursorScreenPos(TEVector2(cursor.x + 12.0f, cursor.y + 8.0f));
+    TimeGUI::BeginChild("##DialogueSimBox", TEVector2(previewW - 24.0f, previewH - 16.0f), false);
 
     TimeGUI::TextColored(TEColor(0.95f, 0.78f, 0.30f, 1.0f), "%s", active->Speaker.c_str());
+    TimeGUI::SameLine();
+    TimeGUI::TextDisabled("[%s]", m_ActiveNodeID.c_str());
     TimeGUI::Separator();
     TimeGUI::TextWrapped("%s", active->Text.c_str());
     TimeGUI::Spacing();
@@ -423,9 +425,7 @@ void DialogueAssetEditor::OnDrawVarEdit(EditorTab &tab)
         changed = true;
 
     TimeGUI::Text("Line");
-    TimeGUI::SameLine();
-    TimeGUI::SetCursorPosX(fieldStartX);
-    if (TimeGUI::InputTextMultiline("##DialogueLine", active->Text, TEVector2(fieldW, 64.0f)))
+    if (TimeGUI::InputTextMultiline("##DialogueLine", active->Text, TEVector2(-1.0f, 76.0f)))
         changed = true;
 
     EditorUtils::DrawSectionHeader("Choices & Branching");
@@ -486,6 +486,36 @@ void DialogueAssetEditor::OnGraphToScript(Graph &graph, TEString &outScript)
     (void)graph;
     if (outScript.IsEmpty())
         outScript = CreateDefaultTemplate("DialogueTree");
+}
+
+void DialogueAssetEditor::OnValidateScript(const TEString &inScript, TEArray<CodeDiagnostic> &outDiagnostics)
+{
+    outDiagnostics.Clear();
+    ParseDialogueFromScript(inScript);
+    if (m_Nodes.IsEmpty())
+    {
+        CodeDiagnostic diag;
+        diag.Line = 1;
+        diag.Column = 1;
+        diag.Message = "No dialogue \"NodeID\" { ... } blocks found.";
+        outDiagnostics.Add(diag);
+        return;
+    }
+
+    for (const auto &n : m_Nodes)
+    {
+        for (const auto &c : n.Choices)
+        {
+            if (!c.TargetNode.IsEmpty() && !FindNode(c.TargetNode))
+            {
+                CodeDiagnostic diag;
+                diag.Line = 1;
+                diag.Column = 1;
+                diag.Message = "Dialogue node '" + n.ID + "' references unknown target '" + c.TargetNode + "'.";
+                outDiagnostics.Add(diag);
+            }
+        }
+    }
 }
 
 bool DialogueAssetEditor::OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError)
