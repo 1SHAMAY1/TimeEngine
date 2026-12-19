@@ -11,6 +11,7 @@ public:
     GENERATED_BODY(AudioSource2DComponent)
 
     T_PROPERTY(TEString, ClipPath, "Audio Clip Path", "")
+    T_PROPERTY(TEString, BusName, "Audio Bus", "SFX")
     T_PROPERTY(float, Volume, "Volume", 1.0f)
     T_PROPERTY(float, Pitch, "Pitch", 1.0f)
     T_PROPERTY(float, Pan, "Pan", 0.0f)
@@ -46,6 +47,7 @@ private:
 #ifdef TE_EDITOR
 T_REGISTER_COMPONENT(AudioSource2DComponent, "Audio Source 2D Component")
 T_REGISTER_PROPERTY(AudioSource2DComponent, TEString, ClipPath, "Audio Clip Path")
+T_REGISTER_PROPERTY(AudioSource2DComponent, TEString, BusName, "Audio Bus")
 T_REGISTER_PROPERTY(AudioSource2DComponent, float, Volume, "Volume")
 T_REGISTER_PROPERTY(AudioSource2DComponent, float, Pitch, "Pitch")
 T_REGISTER_PROPERTY(AudioSource2DComponent, float, Pan, "Pan")

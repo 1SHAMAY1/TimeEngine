@@ -113,6 +113,19 @@ void TScriptInterpreter::DispatchInput(const TEArray<InputActionBinding> &bindin
     }
 }
 
+void TScriptInterpreter::DispatchAction(const TEString &actionName, float axisValue)
+{
+    auto it = m_EventMap.find("on_action");
+    if (it != m_EventMap.end() && it->second->body)
+    {
+        if (!it->second->params.empty())
+            m_Globals[it->second->params[0].name] = TScriptValue::String(actionName);
+        if (it->second->params.size() >= 2)
+            m_Globals[it->second->params[1].name] = TScriptValue::Number(axisValue);
+        ExecBlock(*it->second->body);
+    }
+}
+
 void TScriptInterpreter::DispatchTimer(const TEString &name)
 {
     auto it = m_EventMap.find("on_timer");

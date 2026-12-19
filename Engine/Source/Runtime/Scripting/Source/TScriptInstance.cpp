@@ -48,6 +48,12 @@ void TScriptInstance::DispatchInput(const TEArray<InputActionBinding> &bindings)
         Interpreter.DispatchInput(bindings);
 }
 
+void TScriptInstance::DispatchAction(const TEString &actionName, float axisValue)
+{
+    if (Enabled)
+        Interpreter.DispatchAction(actionName, axisValue);
+}
+
 void TScriptInstance::DispatchTimer(const TEString &name)
 {
     if (Enabled)
