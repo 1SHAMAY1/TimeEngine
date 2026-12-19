@@ -53,6 +53,7 @@ struct SkinSlot
     int Index = 0;
     TEString Name;
     int BoneIndex = 0;
+    int DrawOrder = 0;
     TEColor Color = TEColor::White();
     TEString ActiveAttachmentName;
     TEMap<TEString, SkinAttachment> Attachments;

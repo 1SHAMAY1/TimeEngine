@@ -2,7 +2,7 @@
 #include "Asset.hpp"
 #include "GameplayUtils.hpp"
 
-class AssetRegistry
+class TE_API AssetRegistry
 {
 public:
     static AssetHandle RegisterPath(const TEString &path);

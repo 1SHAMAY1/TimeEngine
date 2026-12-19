@@ -57,6 +57,54 @@ struct BoneTimeline
         outScale = EvaluateVector2(ScaleKeys, time, defaultScale);
     }
 
+    template <typename T>
+    static void SetOrInsertKey(TEArray<Keyframe<T>> &keys, float time, const T &value,
+                               EasingCurve curve = EasingCurve::Linear, float snapEps = 0.005f)
+    {
+        for (size_t i = 0; i < keys.Num(); ++i)
+        {
+            if (Abs(keys[i].Time - time) <= snapEps)
+            {
+                keys[i].Time = time;
+                keys[i].Value = value;
+                keys[i].Curve = curve;
+                return;
+            }
+        }
+        Keyframe<T> k;
+        k.Time = time;
+        k.Value = value;
+        k.Curve = curve;
+        keys.Add(k);
+        SortKeys(keys);
+    }
+
+    template <typename T> static void SortKeys(TEArray<Keyframe<T>> &keys)
+    {
+        for (size_t i = 1; i < keys.Num(); ++i)
+        {
+            Keyframe<T> cur = keys[i];
+            size_t j = i;
+            while (j > 0 && keys[j - 1].Time > cur.Time)
+            {
+                keys[j] = keys[j - 1];
+                --j;
+            }
+            keys[j] = cur;
+        }
+    }
+
+    static float EvaluateFloatPublic(const TEArray<Keyframe<float>> &keys, float time, float defaultVal)
+    {
+        return EvaluateFloat(keys, time, defaultVal);
+    }
+
+    static TEVector2 EvaluateVector2Public(const TEArray<Keyframe<TEVector2>> &keys, float time,
+                                           const TEVector2 &defaultVal)
+    {
+        return EvaluateVector2(keys, time, defaultVal);
+    }
+
 private:
     static float EvaluateFloat(const TEArray<Keyframe<float>> &keys, float time, float defaultVal)
     {
@@ -112,6 +160,23 @@ struct EventKeyframe
     TEString StringValue;
 };
 
+struct IKTimeline
+{
+    TEString ConstraintName;
+    TEArray<Keyframe<float>> MixKeys; // 0.0 (FK) -> 1.0 (IK)
+    TEArray<Keyframe<TEVector2>> TargetOffsetKeys;
+
+    float EvaluateMix(float time, float defaultMix) const
+    {
+        return BoneTimeline::EvaluateFloatPublic(MixKeys, time, defaultMix);
+    }
+
+    TEVector2 EvaluateTargetOffset(float time, const TEVector2 &defaultOffset) const
+    {
+        return BoneTimeline::EvaluateVector2Public(TargetOffsetKeys, time, defaultOffset);
+    }
+};
+
 struct AnimationClip
 {
     TEString Name;
@@ -119,7 +184,70 @@ struct AnimationClip
     bool IsLooping = true;
 
     TEArray<BoneTimeline> BoneTimelines;
+    TEArray<IKTimeline> IKTimelines;
     TEArray<EventKeyframe> EventKeys;
+
+    BoneTimeline *FindOrCreateBoneTimeline(int boneIndex, const TEString &boneName)
+    {
+        for (size_t i = 0; i < BoneTimelines.Num(); ++i)
+        {
+            if (BoneTimelines[i].BoneName == boneName)
+            {
+                BoneTimelines[i].BoneIndex = boneIndex;
+                return &BoneTimelines[i];
+            }
+        }
+        BoneTimeline tl;
+        tl.BoneIndex = boneIndex;
+        tl.BoneName = boneName;
+        BoneTimelines.Add(tl);
+        return &BoneTimelines[BoneTimelines.Num() - 1];
+    }
+
+    BoneTimeline *FindBoneTimeline(const TEString &boneName)
+    {
+        for (size_t i = 0; i < BoneTimelines.Num(); ++i)
+        {
+            if (BoneTimelines[i].BoneName == boneName)
+                return &BoneTimelines[i];
+        }
+        return nullptr;
+    }
+
+    IKTimeline *FindOrCreateIKTimeline(const TEString &constraintName)
+    {
+        for (size_t i = 0; i < IKTimelines.Num(); ++i)
+        {
+            if (IKTimelines[i].ConstraintName == constraintName)
+                return &IKTimelines[i];
+        }
+        IKTimeline tl;
+        tl.ConstraintName = constraintName;
+        IKTimelines.Add(tl);
+        return &IKTimelines[IKTimelines.Num() - 1];
+    }
+
+    IKTimeline *FindIKTimeline(const TEString &constraintName)
+    {
+        for (size_t i = 0; i < IKTimelines.Num(); ++i)
+        {
+            if (IKTimelines[i].ConstraintName == constraintName)
+                return &IKTimelines[i];
+        }
+        return nullptr;
+    }
+
+    TERef<AnimationClip> Clone() const
+    {
+        auto copy = CreateRef<AnimationClip>();
+        copy->Name = Name;
+        copy->Duration = Duration;
+        copy->IsLooping = IsLooping;
+        copy->BoneTimelines = BoneTimelines;
+        copy->IKTimelines = IKTimelines;
+        copy->EventKeys = EventKeys;
+        return copy;
+    }
 };
 
 struct TrackEntry
