@@ -70,7 +70,13 @@ private:
     void DrawTimelineDock();
     void DrawDopesheetGrid(float width, float height);
 
+    // Camera / Stage Navigation
+    void ResetCamera();
+    void FrameStage();
+    void ClampCamera();
+
     // Canvas Rendering Helpers
+    void RenderStage(TimeGUI::TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, const TEVector2 &canvasSize);
     void RenderAttachments(TimeGUI::TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
     void RenderBones(TimeGUI::TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
     void RenderIKConstraints(TimeGUI::TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
@@ -86,6 +92,7 @@ private:
     int PickSocketAtPosition(const BoneHierarchy &poseHierarchy, const TEVector2 &canvasPos, float tolerance = 14.0f) const;
 
     void SyncEvaluatorFromAsset(bool reevaluate = true);
+    void SyncTexturePickerForSelectedBone();
     void MarkDirty() { m_IsDirty = true; }
     TERef<Texture> ResolveTextureCached(const TEString &path, AssetHandle handle = 0);
 
@@ -120,18 +127,21 @@ private:
     bool m_Loop = true;
     bool m_AutoKey = true;
 
-    // Viewport Navigation
+    // Viewport Navigation (Bounded Animation Stage)
     TEVector2 m_CanvasPan = TEVector2(0.0f, 0.0f);
     float m_CanvasZoom = 1.0f;
     TEVector2 m_LastCanvasSize = TEVector2(800.0f, 500.0f);
+    TEVector2 m_StageSize = TEVector2(1024.0f, 1024.0f);
 
     // Bone Creation Dragging State
     BoneCreationDrag m_BoneDrag;
 
     // Texture Cache for Live Canvas Rendering (.tetexture assets only)
     TEMap<TEString, TERef<Texture>> m_TextureCache;
+    TEMap<TEString, AssetHandle> m_SlotTextureHandles;
     AssetHandle m_PickerTexHandle = 0;
     TERef<Texture> m_PickerTexRef = nullptr;
+    int m_LastSyncedPickerBoneIndex = -2;
 
     // Undo / Redo
     TEArray<SkeletalModeState> m_UndoStack;

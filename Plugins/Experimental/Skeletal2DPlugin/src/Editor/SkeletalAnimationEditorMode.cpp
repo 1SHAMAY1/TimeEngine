@@ -119,8 +119,10 @@ void SkeletalAnimationEditorMode::NewRig()
     m_ActiveAssetPath.Clear();
     m_IsDirty = false;
     m_TextureCache.Clear();
+    m_SlotTextureHandles.Clear();
     m_PickerTexHandle = 0;
     m_PickerTexRef = nullptr;
+    m_LastSyncedPickerBoneIndex = -2;
 
     // Seed default root & torso bones
     BoneTransform rootPose;
@@ -154,6 +156,7 @@ void SkeletalAnimationEditorMode::NewRig()
     m_UndoStack.Clear();
     m_RedoStack.Clear();
     SyncEvaluatorFromAsset(true);
+    ResetCamera();
     SaveUndoState();
 }
 
@@ -163,6 +166,10 @@ void SkeletalAnimationEditorMode::SetActiveAsset(TERef<SkeletalDataAsset> asset)
     m_ActiveAssetPath = asset ? asset->GetSourcePath() : TEString();
     m_IsDirty = false;
     m_TextureCache.Clear();
+    m_SlotTextureHandles.Clear();
+    m_PickerTexHandle = 0;
+    m_PickerTexRef = nullptr;
+    m_LastSyncedPickerBoneIndex = -2;
     m_SelectedBoneIndex = -1;
     m_SelectedIKIndex = -1;
     m_SelectedSocketIndex = -1;
@@ -183,6 +190,7 @@ void SkeletalAnimationEditorMode::SetActiveAsset(TERef<SkeletalDataAsset> asset)
     m_UndoStack.Clear();
     m_RedoStack.Clear();
     SyncEvaluatorFromAsset(true);
+    ResetCamera();
     SaveUndoState();
 }
 
@@ -899,30 +907,156 @@ int SkeletalAnimationEditorMode::PickSocketAtPosition(const BoneHierarchy &poseH
     return -1;
 }
 
+void SkeletalAnimationEditorMode::ResetCamera()
+{
+    m_CanvasPan = TEVector2(0.0f, 0.0f);
+    m_CanvasZoom = 1.0f;
+}
+
+void SkeletalAnimationEditorMode::FrameStage()
+{
+    if (m_LastCanvasSize.x > 10.0f && m_LastCanvasSize.y > 10.0f)
+    {
+        float zx = (m_LastCanvasSize.x - 40.0f) / m_StageSize.x;
+        float zy = (m_LastCanvasSize.y - 40.0f) / m_StageSize.y;
+        m_CanvasZoom = Clamp(Min(zx, zy), 0.25f, 4.0f);
+    }
+    else
+    {
+        m_CanvasZoom = 0.65f;
+    }
+    m_CanvasPan = TEVector2(0.0f, 0.0f);
+}
+
+void SkeletalAnimationEditorMode::ClampCamera()
+{
+    m_CanvasZoom = Clamp(m_CanvasZoom, 0.25f, 4.0f);
+    float halfW = m_StageSize.x * 0.55f;
+    float halfH = m_StageSize.y * 0.55f;
+    m_CanvasPan.x = Clamp(m_CanvasPan.x, -halfW, halfW);
+    m_CanvasPan.y = Clamp(m_CanvasPan.y, -halfH, halfH);
+}
+
+void SkeletalAnimationEditorMode::SyncTexturePickerForSelectedBone()
+{
+    if (m_SelectedBoneIndex == m_LastSyncedPickerBoneIndex)
+        return;
+
+    m_LastSyncedPickerBoneIndex = m_SelectedBoneIndex;
+    m_PickerTexHandle = 0;
+    m_PickerTexRef = nullptr;
+
+    if (!m_ActiveAsset || m_SelectedBoneIndex < 0)
+        return;
+
+    const BoneNode *bone = m_ActiveAsset->GetHierarchy().GetBone(m_SelectedBoneIndex);
+    if (!bone)
+        return;
+
+    TEString slotName = bone->Name + "_slot";
+    auto hIt = m_SlotTextureHandles.find(slotName);
+    if (hIt != m_SlotTextureHandles.end())
+        m_PickerTexHandle = hIt->second;
+
+    auto slotIt = m_ActiveAsset->GetDefaultSkin().Slots.find(slotName);
+    if (slotIt != m_ActiveAsset->GetDefaultSkin().Slots.end())
+    {
+        auto attIt = slotIt->second.Attachments.find(slotIt->second.ActiveAttachmentName);
+        if (attIt != slotIt->second.Attachments.end())
+            m_PickerTexRef = attIt->second.Texture ? attIt->second.Texture : ResolveTextureCached(attIt->second.Path);
+    }
+}
+
+void SkeletalAnimationEditorMode::RenderStage(TimeGUI::TimeGUIDrawList &dl, const TEVector2 &canvasOrigin,
+                                              const TEVector2 &canvasSize)
+{
+    // Subtle dark backdrop filling the entire viewport
+    dl.AddRectFilled(canvasOrigin, canvasOrigin + canvasSize, 0xFF0B111E);
+
+    // Bounded animation stage centered at world (0, 0)
+    TEVector2 half = m_StageSize * 0.5f;
+    TEVector2 stageMin = CanvasToScreen(TEVector2(-half.x, -half.y), canvasOrigin, canvasSize);
+    TEVector2 stageMax = CanvasToScreen(TEVector2(half.x, half.y), canvasOrigin, canvasSize);
+
+    // Stage interior fill
+    dl.AddRectFilled(stageMin, stageMax, 0xFF111827);
+
+    // Clipped interior grid lines inside the stage only
+    dl.PushClipRect(stageMin, stageMax, true);
+
+    float minorStep = 32.0f;
+    float majorStep = 128.0f;
+
+    // Only draw minor grid if spaced comfortably on screen
+    if (minorStep * m_CanvasZoom >= 10.0f)
+    {
+        for (float x = -half.x; x <= half.x; x += minorStep)
+        {
+            TEVector2 p0 = CanvasToScreen(TEVector2(x, -half.y), canvasOrigin, canvasSize);
+            TEVector2 p1 = CanvasToScreen(TEVector2(x, half.y), canvasOrigin, canvasSize);
+            dl.AddLine(p0, p1, 0x22FFFFFF, 1.0f);
+        }
+        for (float y = -half.y; y <= half.y; y += minorStep)
+        {
+            TEVector2 p0 = CanvasToScreen(TEVector2(-half.x, y), canvasOrigin, canvasSize);
+            TEVector2 p1 = CanvasToScreen(TEVector2(half.x, y), canvasOrigin, canvasSize);
+            dl.AddLine(p0, p1, 0x22FFFFFF, 1.0f);
+        }
+    }
+
+    for (float x = -half.x; x <= half.x; x += majorStep)
+    {
+        TEVector2 p0 = CanvasToScreen(TEVector2(x, -half.y), canvasOrigin, canvasSize);
+        TEVector2 p1 = CanvasToScreen(TEVector2(x, half.y), canvasOrigin, canvasSize);
+        dl.AddLine(p0, p1, 0x4464748B, 1.0f);
+    }
+    for (float y = -half.y; y <= half.y; y += majorStep)
+    {
+        TEVector2 p0 = CanvasToScreen(TEVector2(-half.x, y), canvasOrigin, canvasSize);
+        TEVector2 p1 = CanvasToScreen(TEVector2(half.x, y), canvasOrigin, canvasSize);
+        dl.AddLine(p0, p1, 0x4464748B, 1.0f);
+    }
+
+    // Ground/origin axes (X red-tinted, Y green-tinted)
+    TEVector2 originScreen = CanvasToScreen(TEVector2(0.0f, 0.0f), canvasOrigin, canvasSize);
+    dl.AddLine(TEVector2(stageMin.x, originScreen.y), TEVector2(stageMax.x, originScreen.y), 0x88EF4444, 1.5f);
+    dl.AddLine(TEVector2(originScreen.x, stageMin.y), TEVector2(originScreen.x, stageMax.y), 0x8822C55E, 1.5f);
+    dl.AddCircle(originScreen, 5.0f, 0xAAFFFFFF, 12, 1.2f);
+
+    dl.PopClipRect();
+
+    // Stage border & subtle dimension tag
+    dl.AddRect(stageMin, stageMax, 0xFF334155, 0.0f, 0, 1.5f);
+    TEString dimLabel = "STAGE " + TEString::FromInt(TECast<int>(m_StageSize.x)) + "x" +
+                        TEString::FromInt(TECast<int>(m_StageSize.y));
+    dl.AddText(TEVector2(stageMin.x + 6.0f, stageMin.y - 16.0f), 0xFF64748B, dimLabel.c_str());
+}
+
 void SkeletalAnimationEditorMode::OnTimeGUIRender()
 {
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowPadding, TEVector2(8, 8));
+    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowPadding, TEVector2(6, 6));
     TimeGUI::PushStyleVar(TimeGUIStyleVar_FrameRounding, 5.0f);
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_ItemSpacing, TEVector2(6, 6));
+    TimeGUI::PushStyleVar(TimeGUIStyleVar_ItemSpacing, TEVector2(6, 4));
 
     TimeGUI::SetNextWindowDockID(TimeGUI::GetID("MyDockSpace"), TimeGUICond_Always);
     TimeGUI::Begin(GetWorkspaceWindowName().c_str(), nullptr,
-                   TimeGUIWindowFlags_NoCollapse | TimeGUIWindowFlags_NoMove);
+                   TimeGUIWindowFlags_NoCollapse | TimeGUIWindowFlags_NoMove | TimeGUIWindowFlags_NoScrollbar |
+                       TimeGUIWindowFlags_NoScrollWithMouse);
 
     DrawTopHeader();
     TimeGUI::Separator();
 
-    // Reserve explicit height so bottom dopesheet timeline dock is ALWAYS visible
+    // Reserve explicit height so bottom dopesheet timeline dock is ALWAYS docked cleanly below the canvas
     float totalAvailHeight = TimeGUI::GetContentRegionAvail().y;
-    float timelineHeight = 200.0f;
-    float mainAreaHeight = Max(180.0f, totalAvailHeight - timelineHeight - 16.0f);
+    float timelineHeight = Clamp(totalAvailHeight * 0.28f, 170.0f, 235.0f);
+    float mainAreaHeight = Max(160.0f, totalAvailHeight - timelineHeight - 10.0f);
 
     if (TimeGUI::BeginTable("##StudioLayout", 3, TimeGUITableFlags_Resizable | TimeGUITableFlags_BordersInnerV,
                             TEVector2(0, mainAreaHeight)))
     {
         TimeGUI::TableSetupColumn("Tools", TimeGUITableColumnFlags_WidthFixed, 165.0f);
         TimeGUI::TableSetupColumn("Canvas", TimeGUITableColumnFlags_WidthStretch, 0.65f);
-        TimeGUI::TableSetupColumn("Outliner & Inspector", TimeGUITableColumnFlags_WidthFixed, 310.0f);
+        TimeGUI::TableSetupColumn("Outliner & Inspector", TimeGUITableColumnFlags_WidthFixed, 315.0f);
 
         TimeGUI::TableNextColumn();
         DrawToolSidebar();
@@ -990,6 +1124,12 @@ void SkeletalAnimationEditorMode::DrawTopHeader()
     TimeGUI::SameLine();
     if (EditorUtils::ButtonWithIcon("Redo##TopRedo", SkeletalIcons::Redo, TEVector4(0, 0, 0, 0), TEVector2(72, 28)))
         Redo();
+
+    TimeGUI::SameLine();
+    if (TimeGUI::Button("Frame (F)##TopFrame", TEVector2(82, 28)))
+        FrameStage();
+    if (TimeGUI::IsItemHovered())
+        TimeGUI::SetTooltip("Center and fit the animation stage in view (F / Home)");
 
     // Editable Rig Name + Dirty Indicator
     if (m_ActiveAsset)
@@ -1409,6 +1549,7 @@ void SkeletalAnimationEditorMode::HandleCanvasGizmo(TimeGUI::TimeGUIDrawList &dl
 
 void SkeletalAnimationEditorMode::DrawInteractiveCanvas()
 {
+    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowPadding, TEVector2(0, 0));
     TimeGUI::BeginChild("##InteractiveCanvasViewport", TEVector2(0, 0), true,
                         TimeGUIWindowFlags_NoScrollbar | TimeGUIWindowFlags_NoScrollWithMouse);
 
@@ -1417,29 +1558,38 @@ void SkeletalAnimationEditorMode::DrawInteractiveCanvas()
     m_LastCanvasSize = canvasSize;
 
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    dl.PushClipRect(canvasOrigin, canvasOrigin + canvasSize, true);
 
-    // Infinite 2D grid from EditorUtils
-    EditorUtils::DrawInfinite2DGrid(dl, canvasOrigin, canvasSize, m_CanvasPan * -1.0f, m_CanvasZoom, 100.0f, 5.0f);
+    TEVector2 mousePos = TimeGUI::GetMousePos();
+    bool hovered = TimeGUI::IsWindowHovered(0);
 
-    // Subtle mode badge in top-left corner of canvas
-    TEString modeLabel = (m_WorkMode == SkeletalWorkMode::Setup) ? "SETUP MODE (Rest Pose)" : "ANIMATE MODE (Keyframes)";
-    unsigned int modeCol = (m_WorkMode == SkeletalWorkMode::Setup) ? 0xFF38BDF8 : 0xFFF472B6;
-    dl.AddText(TEVector2(canvasOrigin.x + 12.0f, canvasOrigin.y + 10.0f), modeCol, modeLabel.c_str());
-
-    // Handle Pan & Zoom
-    bool hovered = TimeGUI::IsWindowHovered();
+    // Handle Pan & Zoom (cursor-centered zoom + clamped bounded stage)
     if (hovered)
     {
         float wheel = TimeGUI::GetIO().MouseWheel;
         if (wheel != 0.0f)
-            m_CanvasZoom = Clamp(m_CanvasZoom + wheel * 0.1f, 0.1f, 8.0f);
+        {
+            TEVector2 beforeCanvas = ScreenToCanvas(mousePos, canvasOrigin, canvasSize);
+            float zoomFactor = (wheel > 0.0f) ? 1.12f : (1.0f / 1.12f);
+            m_CanvasZoom = Clamp(m_CanvasZoom * zoomFactor, 0.25f, 4.0f);
+            TEVector2 afterCanvas = ScreenToCanvas(mousePos, canvasOrigin, canvasSize);
+            m_CanvasPan += (afterCanvas - beforeCanvas);
+            ClampCamera();
+        }
 
         if (TimeGUI::IsMouseDragging(TimeGUIMouseButton_Right) || TimeGUI::IsMouseDragging(TimeGUIMouseButton_Middle))
         {
             m_CanvasPan.x += TimeGUI::GetIO().MouseDelta.x / m_CanvasZoom;
             m_CanvasPan.y += TimeGUI::GetIO().MouseDelta.y / m_CanvasZoom;
+            ClampCamera();
         }
     }
+
+    if (TimeGUI::IsKeyPressed(TimeGUIKey_F) || TimeGUI::IsKeyPressed(TimeGUIKey_Home))
+        FrameStage();
+
+    // Bounded 2D Animation Stage (replaces infinite grid)
+    RenderStage(dl, canvasOrigin, canvasSize);
 
     // Active pose hierarchy (Setup = rest pose, Animate = live evaluated FK+IK pose)
     BoneHierarchy &poseHierarchy =
@@ -1452,7 +1602,6 @@ void SkeletalAnimationEditorMode::DrawInteractiveCanvas()
     RenderIKConstraints(dl, poseHierarchy, canvasOrigin);
     RenderSockets(dl, poseHierarchy, canvasOrigin);
 
-    TEVector2 mousePos = TimeGUI::GetMousePos();
     TEVector2 mouseCanvasPos = ScreenToCanvas(mousePos, canvasOrigin, canvasSize);
 
     // Gizmos from EditorUtils
@@ -1527,7 +1676,23 @@ void SkeletalAnimationEditorMode::DrawInteractiveCanvas()
         dl.AddCircleFilled(sEnd, 4.0f, 0xFFE74C3C);
     }
 
+    // Mode badge in top-left corner of canvas
+    TEString modeLabel = (m_WorkMode == SkeletalWorkMode::Setup) ? "SETUP MODE (Rest Pose)" : "ANIMATE MODE (Keyframes)";
+    unsigned int modeCol = (m_WorkMode == SkeletalWorkMode::Setup) ? 0xFF38BDF8 : 0xFFF472B6;
+    dl.AddRectFilled(TEVector2(canvasOrigin.x + 8.0f, canvasOrigin.y + 8.0f),
+                     TEVector2(canvasOrigin.x + 190.0f, canvasOrigin.y + 28.0f), 0xCC0F172A, 4.0f);
+    dl.AddText(TEVector2(canvasOrigin.x + 14.0f, canvasOrigin.y + 11.0f), modeCol, modeLabel.c_str());
+
+    // Navigation HUD in bottom-left corner
+    int zoomPct = TECast<int>(m_CanvasZoom * 100.0f + 0.5f);
+    TEString hud = "Zoom: " + TEString::FromInt(zoomPct) + "%  |  Scroll: Zoom  |  RMB/MMB: Pan  |  F: Frame";
+    dl.AddRectFilled(TEVector2(canvasOrigin.x + 8.0f, canvasOrigin.y + canvasSize.y - 26.0f),
+                     TEVector2(canvasOrigin.x + 365.0f, canvasOrigin.y + canvasSize.y - 6.0f), 0xBB0F172A, 4.0f);
+    dl.AddText(TEVector2(canvasOrigin.x + 14.0f, canvasOrigin.y + canvasSize.y - 23.0f), 0xFFCBD5E1, hud.c_str());
+
+    dl.PopClipRect();
     TimeGUI::EndChild();
+    TimeGUI::PopStyleVar();
 }
 
 void SkeletalAnimationEditorMode::DrawBoneTreeRecursive(int boneIndex, int depth)
@@ -1858,12 +2023,23 @@ void SkeletalAnimationEditorMode::DrawOutlinerAndInspector()
 
             TimeGUI::Spacing();
             EditorUtils::DrawSectionHeader(".TETEXTURE ATTACHMENT");
+            SyncTexturePickerForSelectedBone();
+
+            TEString slotName = bone->Name + "_slot";
+            auto slotIt = m_ActiveAsset->GetDefaultSkin().Slots.find(slotName);
+            if (slotIt != m_ActiveAsset->GetDefaultSkin().Slots.end())
+            {
+                auto attCheck = slotIt->second.Attachments.find(slotIt->second.ActiveAttachmentName);
+                if (attCheck != slotIt->second.Attachments.end() && !attCheck->second.Path.IsEmpty())
+                    TimeGUI::TextDisabled("Active: %s", attCheck->second.Path.GetFilename().c_str());
+            }
+
             bool pickerDirty = false;
-            if (EditorUtils::DrawTextureAssetPicker("Texture (.tetexture)##SkelTexPick", m_PickerTexHandle,
-                                                    m_PickerTexRef, &pickerDirty))
+            if (EditorUtils::DrawTextureAssetPicker("Texture", m_PickerTexHandle, m_PickerTexRef, &pickerDirty))
             {
                 if (m_PickerTexHandle != 0)
                 {
+                    m_SlotTextureHandles[slotName] = m_PickerTexHandle;
                     TEString texPath = AssetRegistry::GetPath(m_PickerTexHandle);
                     if (!texPath.IsEmpty())
                         AttachTextureToSelectedBone(texPath);
@@ -1871,8 +2047,7 @@ void SkeletalAnimationEditorMode::DrawOutlinerAndInspector()
             }
 
             // Edit active slot attachment transform & draw order if one exists
-            TEString slotName = bone->Name + "_slot";
-            auto slotIt = m_ActiveAsset->GetDefaultSkin().Slots.find(slotName);
+            slotIt = m_ActiveAsset->GetDefaultSkin().Slots.find(slotName);
             if (slotIt != m_ActiveAsset->GetDefaultSkin().Slots.end())
             {
                 SkinSlot &slot = slotIt->second;
@@ -1932,12 +2107,13 @@ void SkeletalAnimationEditorMode::DrawOutlinerAndInspector()
 
 void SkeletalAnimationEditorMode::DrawTimelineDock()
 {
-    TimeGUI::BeginChild("##TimelineDock", TEVector2(0, 192), true);
+    TimeGUI::BeginChild("##TimelineDock", TEVector2(0, 0), true,
+                        TimeGUIWindowFlags_NoScrollbar | TimeGUIWindowFlags_NoScrollWithMouse);
 
     TERef<AnimationClip> clip = GetActiveClip();
     float maxDuration = clip ? Max(0.1f, clip->Duration) : 1.0f;
 
-    // Row 1: Transport & Clip Controls
+    // Row 1: Transport Controls
     if (EditorUtils::ButtonWithIcon("##Rewind", SkeletalIcons::Rewind, TEVector4(0, 0, 0, 0), TEVector2(28, 24)))
     {
         m_CurrentTime = 0.0f;
@@ -1961,8 +2137,7 @@ void SkeletalAnimationEditorMode::DrawTimelineDock()
         m_Evaluator.EvaluateAtTime(clip, m_CurrentTime, TEMatrix4(1.0f));
     }
     TimeGUI::SameLine();
-    SkeletalGizmoHelper::DrawHighlightIconButton("Loop##TLLoop", TEVector2(68, 24), m_Loop, SkeletalIcons::Loop);
-    if (TimeGUI::IsItemClicked())
+    if (SkeletalGizmoHelper::DrawHighlightIconButton("Loop##TLLoop", TEVector2(68, 24), m_Loop, SkeletalIcons::Loop))
         m_Loop = !m_Loop;
     TimeGUI::SameLine();
     if (SkeletalGizmoHelper::DrawHighlightIconButton("Auto-Key##TLAutoKey", TEVector2(92, 24), m_AutoKey,
@@ -1970,19 +2145,19 @@ void SkeletalAnimationEditorMode::DrawTimelineDock()
         m_AutoKey = !m_AutoKey;
 
     TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(80.0f);
+    TimeGUI::SetNextItemWidth(100.0f);
     TimeGUI::SliderFloat("##TLSpeed", &m_PlaybackSpeed, 0.1f, 3.0f, "%.1fx");
 
     TimeGUI::SameLine();
     TimeGUI::Text("%.2fs / %.2fs", m_CurrentTime, maxDuration);
 
-    // Clip Selector & CRUD
+    // Clip Selector & Quick Add
     if (m_ActiveAsset)
     {
         TimeGUI::SameLine();
         TimeGUI::Spacing();
         TimeGUI::SameLine();
-        TimeGUI::SetNextItemWidth(120.0f);
+        TimeGUI::SetNextItemWidth(130.0f);
         if (TimeGUI::BeginCombo("##TLClipCombo", m_SelectedAnimation.c_str()))
         {
             for (const auto &pair : m_ActiveAsset->GetAnimations())
@@ -2015,94 +2190,143 @@ void SkeletalAnimationEditorMode::DrawTimelineDock()
         if (clip)
         {
             TimeGUI::SameLine();
-            TimeGUI::SetNextItemWidth(65.0f);
-            if (TimeGUI::DragFloat("Dur##TLDur", &clip->Duration, 0.05f, 0.1f, 60.0f, "%.2fs"))
+            TimeGUI::SetNextItemWidth(72.0f);
+            if (TimeGUI::DragFloat("##TLDur", &clip->Duration, 0.05f, 0.1f, 60.0f, "%.2fs"))
             {
                 if (m_CurrentTime > clip->Duration)
                     m_CurrentTime = clip->Duration;
                 MarkDirty();
             }
             TimeGUI::SameLine();
-            if (m_ActiveAsset->GetAnimations().size() > 1 &&
-                EditorUtils::DangerIconButton("##TLDelClip", SkeletalIcons::Delete, TEVector2(28, 24)))
-            {
-                m_ActiveAsset->RemoveAnimation(m_SelectedAnimation);
-                m_SelectedAnimation = m_ActiveAsset->GetAnimations().begin()->first;
-                m_CurrentTime = 0.0f;
-                MarkDirty();
-                SaveUndoState();
-            }
+            TimeGUI::TextDisabled("Dur");
         }
     }
 
-    // Row 2: Manual Key Buttons + Selected Keyframe Easing / Delete
-    if (EditorUtils::ButtonWithIcon("+Pos##KeyP", SkeletalIcons::Keyframe, TEVector4(0, 0, 0, 0), TEVector2(66, 22)))
-        InsertBoneKey(m_SelectedBoneIndex, SelectedKeyChannel::Translation);
-    TimeGUI::SameLine();
-    if (EditorUtils::ButtonWithIcon("+Rot##KeyR", SkeletalIcons::Keyframe, TEVector4(0, 0, 0, 0), TEVector2(66, 22)))
-        InsertBoneKey(m_SelectedBoneIndex, SelectedKeyChannel::Rotation);
-    TimeGUI::SameLine();
-    if (EditorUtils::ButtonWithIcon("+Scl##KeyS", SkeletalIcons::Keyframe, TEVector4(0, 0, 0, 0), TEVector2(66, 22)))
-        InsertBoneKey(m_SelectedBoneIndex, SelectedKeyChannel::Scale);
-    if (m_SelectedIKIndex >= 0)
+    // Tabs for Dopesheet (scrollable) and Clips manager
+    if (TimeGUI::BeginTabBar("##TimelineTabs"))
     {
-        TimeGUI::SameLine();
-        if (EditorUtils::ButtonWithIcon("+IK Mix##KeyIK", SkeletalIcons::Keyframe, TEVector4(0, 0, 0, 0),
-                                        TEVector2(82, 22)))
-            InsertIKMixKey(m_SelectedIKIndex);
-    }
-
-    if (m_SelectedKey.IsValid() && clip)
-    {
-        EasingCurve *curvePtr = nullptr;
-        if (m_SelectedKey.Channel == SelectedKeyChannel::IKMix)
+        if (TimeGUI::BeginTabItem("Dopesheet"))
         {
-            if (IKTimeline *tl = clip->FindIKTimeline(m_SelectedKey.OwnerName))
-                if (m_SelectedKey.KeyIndex < TECast<int>(tl->MixKeys.Num()))
-                    curvePtr = &tl->MixKeys[m_SelectedKey.KeyIndex].Curve;
-        }
-        else if (BoneTimeline *tl = clip->FindBoneTimeline(m_SelectedKey.OwnerName))
-        {
-            if (m_SelectedKey.Channel == SelectedKeyChannel::Translation &&
-                m_SelectedKey.KeyIndex < TECast<int>(tl->TranslationKeys.Num()))
-                curvePtr = &tl->TranslationKeys[m_SelectedKey.KeyIndex].Curve;
-            else if (m_SelectedKey.Channel == SelectedKeyChannel::Rotation &&
-                     m_SelectedKey.KeyIndex < TECast<int>(tl->RotationKeys.Num()))
-                curvePtr = &tl->RotationKeys[m_SelectedKey.KeyIndex].Curve;
-            else if (m_SelectedKey.Channel == SelectedKeyChannel::Scale &&
-                     m_SelectedKey.KeyIndex < TECast<int>(tl->ScaleKeys.Num()))
-                curvePtr = &tl->ScaleKeys[m_SelectedKey.KeyIndex].Curve;
-        }
-
-        if (curvePtr)
-        {
+            // Manual Key Buttons + Selected Keyframe Easing / Delete
+            if (EditorUtils::ButtonWithIcon("+Pos##KeyP", SkeletalIcons::Keyframe, TEVector4(0, 0, 0, 0), TEVector2(66, 22)))
+                InsertBoneKey(m_SelectedBoneIndex, SelectedKeyChannel::Translation);
             TimeGUI::SameLine();
-            TimeGUI::SetNextItemWidth(100.0f);
-            if (TimeGUI::BeginCombo("Ease##KeyEase", CurveLabel(*curvePtr)))
+            if (EditorUtils::ButtonWithIcon("+Rot##KeyR", SkeletalIcons::Keyframe, TEVector4(0, 0, 0, 0), TEVector2(66, 22)))
+                InsertBoneKey(m_SelectedBoneIndex, SelectedKeyChannel::Rotation);
+            TimeGUI::SameLine();
+            if (EditorUtils::ButtonWithIcon("+Scl##KeyS", SkeletalIcons::Keyframe, TEVector4(0, 0, 0, 0), TEVector2(66, 22)))
+                InsertBoneKey(m_SelectedBoneIndex, SelectedKeyChannel::Scale);
+            if (m_SelectedIKIndex >= 0)
             {
-                EasingCurve options[5] = {EasingCurve::Linear, EasingCurve::EaseIn, EasingCurve::EaseOut,
-                                          EasingCurve::EaseInOut, EasingCurve::Stepped};
-                for (int i = 0; i < 5; ++i)
+                TimeGUI::SameLine();
+                if (EditorUtils::ButtonWithIcon("+IK Mix##KeyIK", SkeletalIcons::Keyframe, TEVector4(0, 0, 0, 0),
+                                                TEVector2(82, 22)))
+                    InsertIKMixKey(m_SelectedIKIndex);
+            }
+
+            if (m_SelectedKey.IsValid() && clip)
+            {
+                EasingCurve *curvePtr = nullptr;
+                if (m_SelectedKey.Channel == SelectedKeyChannel::IKMix)
                 {
-                    if (TimeGUI::Selectable(CurveLabel(options[i]), *curvePtr == options[i]))
+                    if (IKTimeline *tl = clip->FindIKTimeline(m_SelectedKey.OwnerName))
+                        if (m_SelectedKey.KeyIndex < TECast<int>(tl->MixKeys.Num()))
+                            curvePtr = &tl->MixKeys[m_SelectedKey.KeyIndex].Curve;
+                }
+                else if (BoneTimeline *tl = clip->FindBoneTimeline(m_SelectedKey.OwnerName))
+                {
+                    if (m_SelectedKey.Channel == SelectedKeyChannel::Translation &&
+                        m_SelectedKey.KeyIndex < TECast<int>(tl->TranslationKeys.Num()))
+                        curvePtr = &tl->TranslationKeys[m_SelectedKey.KeyIndex].Curve;
+                    else if (m_SelectedKey.Channel == SelectedKeyChannel::Rotation &&
+                             m_SelectedKey.KeyIndex < TECast<int>(tl->RotationKeys.Num()))
+                        curvePtr = &tl->RotationKeys[m_SelectedKey.KeyIndex].Curve;
+                    else if (m_SelectedKey.Channel == SelectedKeyChannel::Scale &&
+                             m_SelectedKey.KeyIndex < TECast<int>(tl->ScaleKeys.Num()))
+                        curvePtr = &tl->ScaleKeys[m_SelectedKey.KeyIndex].Curve;
+                }
+
+                if (curvePtr)
+                {
+                    TimeGUI::SameLine();
+                    TimeGUI::SetNextItemWidth(100.0f);
+                    if (TimeGUI::BeginCombo("Ease##KeyEase", CurveLabel(*curvePtr)))
                     {
-                        *curvePtr = options[i];
-                        MarkDirty();
-                        SaveUndoState();
+                        EasingCurve options[5] = {EasingCurve::Linear, EasingCurve::EaseIn, EasingCurve::EaseOut,
+                                                  EasingCurve::EaseInOut, EasingCurve::Stepped};
+                        for (int i = 0; i < 5; ++i)
+                        {
+                            if (TimeGUI::Selectable(CurveLabel(options[i]), *curvePtr == options[i]))
+                            {
+                                *curvePtr = options[i];
+                                MarkDirty();
+                                SaveUndoState();
+                            }
+                        }
+                        TimeGUI::EndCombo();
+                    }
+                    TimeGUI::SameLine();
+                    if (EditorUtils::DangerIconButton("Del Key##DelKF", SkeletalIcons::Delete, TEVector2(80, 22)))
+                        DeleteSelectedKeyframe();
+                }
+            }
+
+            float availW = Max(200.0f, TimeGUI::GetContentRegionAvail().x);
+            float availH = Max(50.0f, TimeGUI::GetContentRegionAvail().y);
+            DrawDopesheetGrid(availW, availH);
+
+            TimeGUI::EndTabItem();
+        }
+
+        if (TimeGUI::BeginTabItem("Clips"))
+        {
+            TimeGUI::BeginChild("##ClipsScroll", TEVector2(0, 0), false);
+            if (m_ActiveAsset)
+            {
+                TEString clipToRemove;
+                for (const auto &pair : m_ActiveAsset->GetAnimations())
+                {
+                    const TEString &cName = pair.first;
+                    TERef<AnimationClip> cPtr = pair.second;
+                    if (!cPtr)
+                        continue;
+
+                    bool selected = (m_SelectedAnimation == cName);
+                    if (TimeGUI::Selectable((cName + "##clipTab_" + cName).c_str(), selected, 0, TEVector2(180, 22)))
+                    {
+                        m_SelectedAnimation = cName;
+                        m_CurrentTime = 0.0f;
+                        m_SelectedKey.Clear();
+                        SyncEvaluatorFromAsset(true);
+                    }
+                    TimeGUI::SameLine();
+                    TimeGUI::Text("Duration: %.2fs  |  Tracks: %d", cPtr->Duration,
+                                  TECast<int>(cPtr->BoneTimelines.size()));
+                    if (m_ActiveAsset->GetAnimations().size() > 1)
+                    {
+                        TimeGUI::SameLine();
+                        if (EditorUtils::DangerIconButton(("Delete##delClip_" + cName).c_str(), SkeletalIcons::Delete,
+                                                          TEVector2(74, 22)))
+                            clipToRemove = cName;
                     }
                 }
-                TimeGUI::EndCombo();
+                if (!clipToRemove.IsEmpty())
+                {
+                    m_ActiveAsset->RemoveAnimation(clipToRemove);
+                    m_SelectedAnimation = m_ActiveAsset->GetAnimations().begin()->first;
+                    m_CurrentTime = 0.0f;
+                    m_SelectedKey.Clear();
+                    MarkDirty();
+                    SyncEvaluatorFromAsset(true);
+                    SaveUndoState();
+                }
             }
-            TimeGUI::SameLine();
-            if (EditorUtils::DangerIconButton("Del Key##DelKF", SkeletalIcons::Delete, TEVector2(80, 22)))
-                DeleteSelectedKeyframe();
+            TimeGUI::EndChild();
+            TimeGUI::EndTabItem();
         }
-    }
 
-    // Row 3: Dopesheet Tracks & Keyframe Diamonds
-    float availW = TimeGUI::GetContentRegionAvail().x;
-    float availH = Max(60.0f, TimeGUI::GetContentRegionAvail().y);
-    DrawDopesheetGrid(availW, availH);
+        TimeGUI::EndTabBar();
+    }
 
     TimeGUI::EndChild();
 }
@@ -2115,32 +2339,105 @@ void SkeletalAnimationEditorMode::DrawDopesheetGrid(float width, float height)
 
     float duration = Max(0.1f, clip->Duration);
     float labelColW = 150.0f;
-    float trackW = Max(120.0f, width - labelColW - 8.0f);
-    float rowH = 18.0f;
+    float trackW = Max(120.0f, width - labelColW - 20.0f);
+    float rowH = 20.0f;
+    float rulerH = 20.0f;
 
+    const auto &bones = m_ActiveAsset->GetHierarchy().GetBones();
+    const auto &iks = m_ActiveAsset->GetIKConstraints();
+    float totalContentH = rulerH + (bones.Num() + iks.Num()) * rowH + 6.0f;
+
+    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowPadding, TEVector2(0, 0));
     TimeGUI::BeginChild("##DopesheetScroll", TEVector2(width, height), false);
-    TEVector2 origin = TimeGUI::GetCursorScreenPos();
+
+    TEVector2 viewPos = TimeGUI::GetCursorScreenPos();
+    float scrollY = TimeGUI::GetScrollY();
+    TEVector2 clipMin(viewPos.x, viewPos.y + scrollY);
+    TEVector2 clipMax(viewPos.x + width, viewPos.y + scrollY + height);
+
+    TEVector2 origin = viewPos;
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    dl.PushClipRect(clipMin, clipMax, true);
 
-    float rulerH = 18.0f;
-    TEVector2 rulerMin(origin.x + labelColW, origin.y);
-    TEVector2 rulerMax(origin.x + labelColW + trackW, origin.y + rulerH);
+    float rulerY = clipMin.y;
+    TEVector2 rulerMin(origin.x + labelColW, rulerY);
+    TEVector2 rulerMax(origin.x + labelColW + trackW, rulerY + rulerH);
 
-    dl.AddRectFilled(origin, TEVector2(origin.x + width, origin.y + rulerH), 0xFF1E293B);
-    dl.AddLine(TEVector2(origin.x + labelColW, origin.y), TEVector2(origin.x + labelColW, origin.y + height), 0xFF475569, 1.0f);
+    // Track rows (scrolled)
+    float y = origin.y + rulerH;
+    TEVector2 mouse = TimeGUI::GetMousePos();
+    bool mouseInView = (mouse.x >= clipMin.x && mouse.x <= clipMax.x && mouse.y >= clipMin.y && mouse.y <= clipMax.y);
 
-    // Ruler ticks
+    auto DrawKeyDiamonds = [&](const TEString &owner, SelectedKeyChannel chan, float yCenter, unsigned int col,
+                               const auto &keys)
+    {
+        for (int k = 0; k < TECast<int>(keys.Num()); ++k)
+        {
+            float kx = rulerMin.x + Clamp(keys[k].Time / duration, 0.0f, 1.0f) * trackW;
+            bool sel = (m_SelectedKey.Channel == chan && m_SelectedKey.OwnerName == owner && m_SelectedKey.KeyIndex == k);
+            float r = sel ? 6.0f : 4.5f;
+            TEVector2 dia[4] = {{kx, yCenter - r}, {kx + r, yCenter}, {kx, yCenter + r}, {kx - r, yCenter}};
+            dl.AddConvexPolyFilled(dia, 4, sel ? 0xFFFFFFFF : col);
+            dl.AddPolyline(dia, 4, sel ? col : 0xFF0F172A, 1, 1.2f);
+
+            if (mouseInView && Hypot(mouse.x - kx, mouse.y - yCenter) <= 7.0f &&
+                TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left))
+            {
+                m_SelectedKey.Channel = chan;
+                m_SelectedKey.OwnerName = owner;
+                m_SelectedKey.KeyIndex = k;
+                m_IsDraggingKey = true;
+            }
+        }
+    };
+
+    for (size_t i = 0; i < bones.Num(); ++i)
+    {
+        const BoneNode &b = bones[i];
+        dl.AddRectFilled(TEVector2(origin.x, y), TEVector2(origin.x + width, y + rowH),
+                         (i % 2 == 0) ? 0xFF0F172A : 0xFF131C2E);
+        dl.AddText(TEVector2(origin.x + 6.0f, y + 3.0f),
+                   (TECast<int>(i) == m_SelectedBoneIndex) ? 0xFFF1C40F : 0xFFE2E8F0, b.Name.c_str());
+
+        if (BoneTimeline *tl = clip->FindBoneTimeline(b.Name))
+        {
+            DrawKeyDiamonds(b.Name, SelectedKeyChannel::Translation, y + rowH * 0.5f, 0xFF38BDF8, tl->TranslationKeys);
+            DrawKeyDiamonds(b.Name, SelectedKeyChannel::Rotation, y + rowH * 0.5f, 0xFFFBBF24, tl->RotationKeys);
+            DrawKeyDiamonds(b.Name, SelectedKeyChannel::Scale, y + rowH * 0.5f, 0xFF34D399, tl->ScaleKeys);
+        }
+        y += rowH;
+    }
+
+    for (size_t i = 0; i < iks.Num(); ++i)
+    {
+        const IKConstraint &ik = iks[i];
+        dl.AddRectFilled(TEVector2(origin.x, y), TEVector2(origin.x + width, y + rowH), 0xFF1F1630);
+        dl.AddText(TEVector2(origin.x + 6.0f, y + 3.0f), 0xFFF472B6, ("IK: " + ik.Name).c_str());
+        if (IKTimeline *tl = clip->FindIKTimeline(ik.Name))
+            DrawKeyDiamonds(ik.Name, SelectedKeyChannel::IKMix, y + rowH * 0.5f, 0xFFF472B6, tl->MixKeys);
+        y += rowH;
+    }
+
+    // Divider between labels and timeline track area
+    dl.AddLine(TEVector2(origin.x + labelColW, clipMin.y), TEVector2(origin.x + labelColW, clipMax.y), 0xFF475569, 1.0f);
+
+    // Sticky Ruler drawn on top of scrolled rows
+    dl.AddRectFilled(TEVector2(origin.x, rulerY), TEVector2(origin.x + width, rulerY + rulerH), 0xFF1E293B);
+    dl.AddLine(TEVector2(origin.x, rulerY + rulerH), TEVector2(origin.x + width, rulerY + rulerH), 0xFF475569, 1.0f);
+
     int tickCount = 10;
     for (int i = 0; i <= tickCount; ++i)
     {
         float t = (duration * i) / tickCount;
         float x = rulerMin.x + (t / duration) * trackW;
-        dl.AddLine(TEVector2(x, rulerMin.y + 4.0f), TEVector2(x, rulerMax.y), 0xFF64748B, 1.0f);
-        dl.AddText(TEVector2(x + 2.0f, rulerMin.y + 1.0f), 0xFFCBD5E1, (TEString::FromFloat(t, 1) + "s").c_str());
+        dl.AddLine(TEVector2(x, rulerY + 4.0f), TEVector2(x, rulerY + rulerH), 0xFF64748B, 1.0f);
+        TEString lbl = TEString::FromFloat(t, 1) + "s";
+        float labelX = (i == tickCount) ? (x - 28.0f) : (x + 2.0f);
+        dl.AddText(TEVector2(labelX, rulerY + 2.0f), 0xFFCBD5E1, lbl.c_str());
     }
 
-    TEVector2 mouse = TimeGUI::GetMousePos();
-    bool inRuler = (mouse.x >= rulerMin.x && mouse.x <= rulerMax.x && mouse.y >= rulerMin.y && mouse.y <= rulerMax.y);
+    bool inRuler = (mouseInView && mouse.x >= rulerMin.x && mouse.x <= rulerMax.x && mouse.y >= rulerY &&
+                    mouse.y <= rulerY + rulerH);
     if (inRuler && TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left))
         m_IsScrubbingRuler = true;
     if (m_IsScrubbingRuler)
@@ -2156,58 +2453,6 @@ void SkeletalAnimationEditorMode::DrawDopesheetGrid(float width, float height)
         {
             m_IsScrubbingRuler = false;
         }
-    }
-
-    auto DrawKeyDiamonds = [&](const TEString &owner, SelectedKeyChannel chan, float yCenter, unsigned int col,
-                               const auto &keys)
-    {
-        for (int k = 0; k < TECast<int>(keys.Num()); ++k)
-        {
-            float kx = rulerMin.x + Clamp(keys[k].Time / duration, 0.0f, 1.0f) * trackW;
-            bool sel = (m_SelectedKey.Channel == chan && m_SelectedKey.OwnerName == owner && m_SelectedKey.KeyIndex == k);
-            float r = sel ? 6.0f : 4.5f;
-            TEVector2 dia[4] = {{kx, yCenter - r}, {kx + r, yCenter}, {kx, yCenter + r}, {kx - r, yCenter}};
-            dl.AddConvexPolyFilled(dia, 4, sel ? 0xFFFFFFFF : col);
-            dl.AddPolyline(dia, 4, sel ? col : 0xFF0F172A, 1, 1.2f);
-
-            if (Hypot(mouse.x - kx, mouse.y - yCenter) <= 7.0f && TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left))
-            {
-                m_SelectedKey.Channel = chan;
-                m_SelectedKey.OwnerName = owner;
-                m_SelectedKey.KeyIndex = k;
-                m_IsDraggingKey = true;
-            }
-        }
-    };
-
-    float y = origin.y + rulerH;
-    const auto &bones = m_ActiveAsset->GetHierarchy().GetBones();
-    for (size_t i = 0; i < bones.Num(); ++i)
-    {
-        const BoneNode &b = bones[i];
-        dl.AddRectFilled(TEVector2(origin.x, y), TEVector2(origin.x + width, y + rowH),
-                         (i % 2 == 0) ? 0xFF0F172A : 0xFF131C2E);
-        dl.AddText(TEVector2(origin.x + 6.0f, y + 2.0f),
-                   (TECast<int>(i) == m_SelectedBoneIndex) ? 0xFFF1C40F : 0xFFE2E8F0, b.Name.c_str());
-
-        if (BoneTimeline *tl = clip->FindBoneTimeline(b.Name))
-        {
-            DrawKeyDiamonds(b.Name, SelectedKeyChannel::Translation, y + rowH * 0.5f, 0xFF38BDF8, tl->TranslationKeys);
-            DrawKeyDiamonds(b.Name, SelectedKeyChannel::Rotation, y + rowH * 0.5f, 0xFFFBBF24, tl->RotationKeys);
-            DrawKeyDiamonds(b.Name, SelectedKeyChannel::Scale, y + rowH * 0.5f, 0xFF34D399, tl->ScaleKeys);
-        }
-        y += rowH;
-    }
-
-    const auto &iks = m_ActiveAsset->GetIKConstraints();
-    for (size_t i = 0; i < iks.Num(); ++i)
-    {
-        const IKConstraint &ik = iks[i];
-        dl.AddRectFilled(TEVector2(origin.x, y), TEVector2(origin.x + width, y + rowH), 0xFF1F1630);
-        dl.AddText(TEVector2(origin.x + 6.0f, y + 2.0f), 0xFFF472B6, ("IK: " + ik.Name).c_str());
-        if (IKTimeline *tl = clip->FindIKTimeline(ik.Name))
-            DrawKeyDiamonds(ik.Name, SelectedKeyChannel::IKMix, y + rowH * 0.5f, 0xFFF472B6, tl->MixKeys);
-        y += rowH;
     }
 
     // Handle dragging selected keyframe horizontally
@@ -2243,9 +2488,15 @@ void SkeletalAnimationEditorMode::DrawDopesheetGrid(float width, float height)
         }
     }
 
-    // Playhead vertical line
+    // Playhead vertical line clipped strictly inside dopesheet view
     float playheadX = rulerMin.x + Clamp(m_CurrentTime / duration, 0.0f, 1.0f) * trackW;
-    dl.AddLine(TEVector2(playheadX, origin.y), TEVector2(playheadX, Max(y, origin.y + height)), 0xFFF43F5E, 2.0f);
+    dl.AddLine(TEVector2(playheadX, clipMin.y), TEVector2(playheadX, clipMax.y), 0xFFF43F5E, 2.0f);
+
+    dl.PopClipRect();
+
+    // Inform TimeGUI of true content height so vertical scrolling works for many tracks
+    TimeGUI::Dummy(TEVector2(width - 4.0f, totalContentH));
 
     TimeGUI::EndChild();
+    TimeGUI::PopStyleVar();
 }
