@@ -24,7 +24,7 @@ This document provides a concise high-level architecture index and build configu
 
 ## 🛠️ Build System (`Premake5.lua`) & Build Commands
 
-TimeEngine uses **Premake5** ([`Premake5.lua`](Premake5.lua)) with a **Tiered Parallel Compilation Pipeline** where:
+TimeEngine uses **Premake5** ([`premake5.lua`](../premake5.lua)) with a **Tiered Parallel Compilation Pipeline** where:
 - All generated solution and project files reside cleanly in `Artifacts/Intermediate/ProjectFiles/<toolset>/`
 - All compiled intermediate object files (`.obj`, `.o`, `.pch`) reside in `Artifacts/Intermediate/<config>/`
 - All compiled binaries (`.dll`, `.exe`, `.pdb`, `.so`, `.dylib`) reside in `Artifacts/Bin/<config>/`
@@ -92,13 +92,13 @@ bash Scripts/Linux/Clang/BuildDebug.sh
 
 ## 📜 Automation & Tooling Scripts (`Scripts/`)
 
-* 🧪 **[`Scripts/Windows/RunTests.bat`](Scripts/Windows/RunTests.bat)** — Runs headless unit and integration test suites.
-* 💥 **[`Scripts/Windows/RunStressTests.bat`](Scripts/Windows/RunStressTests.bat)** — Multi-threaded memory and entity stress testing harness.
-* 📦 **[`Scripts/Linux/SetupSubmodules.sh`](Scripts/Linux/SetupSubmodules.sh)** / **[`Scripts/Windows/SetupSubmodules.bat`](Scripts/Windows/SetupSubmodules.bat)** — Automated dependency validator, submodule updater, and Premake downloader.
-* 🐧 **[`Scripts/Linux/GCC/`](Scripts/Linux/GCC/)** & **[`Scripts/Linux/Clang/`](Scripts/Linux/Clang/)** — Dedicated Linux build scripts with multithreaded compilation and fast `mold`/`lld` linking.
-* 🪟 **[`Scripts/Windows/MSVC/`](Scripts/Windows/MSVC/)**, **[`Scripts/Windows/Clang/`](Scripts/Windows/Clang/)**, **[`Scripts/Windows/MinGW/`](Scripts/Windows/MinGW/)** — Dedicated Windows build scripts.
-* 🍏 **[`Scripts/Mac/Makefiles/`](Scripts/Mac/Makefiles/)** & **[`Scripts/Mac/Xcode/`](Scripts/Mac/Xcode/)** — Dedicated macOS build suites.
-* 🔗 **[`Scripts/Linux/GCC/RegisterFileExtension.sh`](Scripts/Linux/GCC/RegisterFileExtension.sh)** / **[`Scripts/Windows/RegisterFileExtension.bat`](Scripts/Windows/RegisterFileExtension.bat)** — MIME type and OS file association registration utilities.
+* 🧪 **[`Scripts/Windows/RunTests.bat`](../Scripts/Windows/RunTests.bat)** — Runs headless unit and integration test suites.
+* 💥 **[`Scripts/Windows/RunStressTests.bat`](../Scripts/Windows/RunStressTests.bat)** — Multi-threaded memory and entity stress testing harness.
+* 📦 **[`Scripts/Linux/SetupSubmodules.sh`](../Scripts/Linux/SetupSubmodules.sh)** / **[`Scripts/Windows/SetupSubmodules.bat`](../Scripts/Windows/SetupSubmodules.bat)** — Automated dependency validator, submodule updater, and Premake downloader.
+* 🐧 **[`Scripts/Linux/GCC/`](../Scripts/Linux/GCC/)** & **[`Scripts/Linux/Clang/`](../Scripts/Linux/Clang/)** — Dedicated Linux build scripts with multithreaded compilation and fast `mold`/`lld` linking.
+* 🪟 **[`Scripts/Windows/MSVC/`](../Scripts/Windows/MSVC/)**, **[`Scripts/Windows/Clang/`](../Scripts/Windows/Clang/)**, **[`Scripts/Windows/MinGW/`](../Scripts/Windows/MinGW/)** — Dedicated Windows build scripts.
+* 🍏 **[`Scripts/Mac/Makefiles/`](../Scripts/Mac/Makefiles/)** & **[`Scripts/Mac/Xcode/`](../Scripts/Mac/Xcode/)** — Dedicated macOS build suites.
+* 🔗 **[`Scripts/Linux/RegisterFileExtension.sh`](../Scripts/Linux/RegisterFileExtension.sh)** / **[`Scripts/Windows/RegisterFileExtension.bat`](../Scripts/Windows/RegisterFileExtension.bat)** — MIME type and OS file association registration utilities.
 
 ---
 
@@ -121,4 +121,4 @@ Direct calls to third-party vendor APIs outside their designated engine wrapper 
 ## 📄 Further References
 
 * 📄 **[ROADMAP.md](ROADMAP.md)** — Feature milestones and deterministic time-manipulation engine plans.
-* 🤖 **[llms.txt](llms.txt)** / **[llms.md](llms.md)** — Architectural reference files for AI coding assistants.
+* 🤖 **[llms.txt](../llms.txt)** / **[llms.md](../llms.md)** — Architectural reference files for AI coding assistants.
