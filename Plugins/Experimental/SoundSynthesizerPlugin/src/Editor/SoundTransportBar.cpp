@@ -1,9 +1,12 @@
 #include "SoundTransportBar.hpp"
+#include "EditorUtils.hpp"
 #include "TimeGUI.hpp"
 
 void SoundTransportBar::Draw(bool isPlaying, float &masterGain)
 {
-    if (TimeGUI::Button(isPlaying ? "Stop (Space)" : "Play (Space)", TEVector2(110.0f, 28.0f)))
+    bool clicked = isPlaying ? EditorUtils::DangerIconButton("Stop (Space)", "Playback/StopIcon", TEVector2(124.0f, 28.0f))
+                             : EditorUtils::SuccessIconButton("Play (Space)", "Playback/PlayButtonIcon", TEVector2(124.0f, 28.0f));
+    if (clicked)
     {
         if (isPlaying && OnStop)
             OnStop();
@@ -12,7 +15,7 @@ void SoundTransportBar::Draw(bool isPlaying, float &masterGain)
     }
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Bake Audio to WAV", TEVector2(140.0f, 28.0f)))
+    if (EditorUtils::PrimaryIconButton("Bake Audio to WAV", "Assets/Core/AudioIcon", TEVector2(160.0f, 28.0f)))
     {
         if (OnBake)
             OnBake();

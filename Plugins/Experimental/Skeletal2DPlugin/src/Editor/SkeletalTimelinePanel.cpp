@@ -1,5 +1,6 @@
 #include "SkeletalTimelinePanel.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
@@ -38,7 +39,7 @@ void SkeletalAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::TextColored(TEVector4(0.3f, 0.85f, 0.95f, 1.0f), "Skeletal Mesh & Bone Rig: %s", tab.AssetPath.c_str());
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Save Asset##SkelSave"))
+    if (EditorUtils::SuccessIconButton("Save Asset##SkelSave", "UI/SaveIcon"))
     {
         if (m_ActiveAsset && m_ActiveAsset->SaveToFile(tab.AssetPath))
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
@@ -46,7 +47,9 @@ void SkeletalAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Separator();
 
     // Playback Controls
-    if (TimeGUI::Button(m_IsPlaying ? "Pause##SkelPlay" : "Play##SkelPlay"))
+    bool toggleClicked = m_IsPlaying ? EditorUtils::WarningIconButton("Pause##SkelPlay", "Playback/PauseIcon")
+                                     : EditorUtils::SuccessIconButton("Play##SkelPlay", "Playback/PlayButtonIcon");
+    if (toggleClicked)
     {
         m_IsPlaying = !m_IsPlaying;
         if (m_IsPlaying && m_ActiveAsset)
@@ -62,7 +65,7 @@ void SkeletalAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Stop##SkelStop"))
+    if (EditorUtils::DangerIconButton("Stop##SkelStop", "Playback/StopIcon"))
     {
         m_IsPlaying = false;
         m_CurrentTime = 0.0f;

@@ -1,6 +1,7 @@
 ﻿#include "TTSAssetEditor.hpp"
 #include "../TTSAudioEngine.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
@@ -41,7 +42,7 @@ void TTSAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::TextColored(TEVector4(0.3f, 0.85f, 0.95f, 1.0f), "Local Offline Text-to-Audio / Speech Synthesis");
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Save Asset##TTSSave"))
+    if (EditorUtils::SuccessIconButton("Save Asset##TTSSave", "UI/SaveIcon"))
     {
         TEString json = "{\n  \"Text\": \"" + m_InputText + "\",\n  \"Volume\": " + TEString::FromFloat(m_Volume) +
                         ",\n  \"Pitch\": " + TEString::FromFloat(m_Pitch) +
@@ -104,7 +105,7 @@ void TTSAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Separator();
 
     // 4. Playback Buttons
-    if (TimeGUI::Button("Speak (Async)", TEVector2(130.0f, 32.0f)))
+    if (EditorUtils::SuccessIconButton("Speak (Async)", "Playback/PlayButtonIcon", TEVector2(142.0f, 32.0f)))
     {
         TTSSpeakRequest req;
         req.Text = TEString(m_InputText);
@@ -117,7 +118,7 @@ void TTSAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Speak (Sync)", TEVector2(130.0f, 32.0f)))
+    if (EditorUtils::PrimaryIconButton("Speak (Sync)", "Playback/PlayButtonIcon", TEVector2(138.0f, 32.0f)))
     {
         TTSSpeakRequest req;
         req.Text = TEString(m_InputText);
@@ -130,7 +131,7 @@ void TTSAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Stop All", TEVector2(100.0f, 32.0f)))
+    if (EditorUtils::DangerIconButton("Stop All", "Playback/StopIcon", TEVector2(110.0f, 32.0f)))
     {
         TTSAudioEngine::Get().StopAll();
     }

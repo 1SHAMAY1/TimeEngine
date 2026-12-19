@@ -1,4 +1,5 @@
 #include "DialogueLiveSimulator.hpp"
+#include "EditorUtils.hpp"
 #include "TimeGUI.hpp"
 
 
@@ -22,7 +23,7 @@ void DialogueLiveSimulator::DrawSimulatorPanel(const DialogueGraph &graph)
 {
     if (!m_bIsSimulating)
     {
-        if (TimeGUI::Button("▶  Start Simulation"))
+        if (EditorUtils::SuccessIconButton("Start Simulation", "Playback/PlayButtonIcon"))
         {
             StartSimulation(graph);
         }
@@ -31,16 +32,16 @@ void DialogueLiveSimulator::DrawSimulatorPanel(const DialogueGraph &graph)
 
     // Header bar
     TimeGUI::PushStyleColor(TimeGUI::TimeGUICol_Text, TEColor(0.2f, 0.75f, 0.3f, 1.0f));
-    TimeGUI::Text("● LIVE SIMULATION RUNNING");
+    TimeGUI::Text("LIVE SIMULATION RUNNING");
     TimeGUI::PopStyleColor();
     TimeGUI::SameLine();
-    if (TimeGUI::Button("■  Stop"))
+    if (EditorUtils::DangerIconButton("Stop", "Playback/StopIcon"))
     {
         StopSimulation();
         return;
     }
     TimeGUI::SameLine();
-    if (TimeGUI::Button("↺  Restart"))
+    if (EditorUtils::WarningIconButton("Restart", "Playback/RestartIcon"))
     {
         StartSimulation(graph);
     }

@@ -302,7 +302,10 @@ void SoundAssetEditor::OnDrawVarEdit(EditorTab &tab)
 {
     EditorUtils::DrawSectionHeader("Sound DSP Transport");
 
-    if (TimeGUI::Button(m_IsPlaying ? "Stop (Space)##SynthPlay" : "Play (Space)##SynthPlay", TEVector2(-1.0f, 28.0f)))
+    bool playClicked = m_IsPlaying
+                           ? EditorUtils::DangerIconButton("Stop (Space)##SynthPlay", "Playback/StopIcon", TEVector2(-1.0f, 28.0f))
+                           : EditorUtils::SuccessIconButton("Play (Space)##SynthPlay", "Playback/PlayButtonIcon", TEVector2(-1.0f, 28.0f));
+    if (playClicked)
     {
         if (!AudioEngine::IsInitialized())
             AudioEngine::Initialize();
@@ -324,7 +327,7 @@ void SoundAssetEditor::OnDrawVarEdit(EditorTab &tab)
     TimeGUI::SliderFloat("Master Gain##SynthGain", &m_MasterGain, 0.0f, 2.0f, "%.2f");
 
     TimeGUI::Spacing();
-    if (TimeGUI::Button("Bake Audio to WAV##SynthBake", TEVector2(-1.0f, 26.0f)))
+    if (EditorUtils::PrimaryIconButton("Bake Audio to WAV##SynthBake", "Assets/Core/AudioIcon", TEVector2(-1.0f, 26.0f)))
     {
         m_BakingModal.Open(m_ActiveGraph);
     }
@@ -368,7 +371,8 @@ void SoundAssetEditor::OnDrawVarEdit(EditorTab &tab)
         TEVector2 rMin = TimeGUI::GetItemRectMin();
         TEVector2 rMax = TimeGUI::GetItemRectMax();
         TEVector2 center((rMin.x + rMax.x) * 0.5f, (rMin.y + rMax.y) * 0.5f);
-        EditorUtils::DrawAddIcon(dl, center, 12.0f, TIMEGUI_COL32(90, 220, 140, 255));
+        UIIconAtlas::Get().DrawIcon(dl, "UI/AddIcon", TEVector2(center.x - 6.0f, center.y - 6.0f),
+                                    TEVector2(center.x + 6.0f, center.y + 6.0f), TIMEGUI_COL32(90, 220, 140, 255));
     }
 
     TimeGUI::Separator();
@@ -407,7 +411,8 @@ void SoundAssetEditor::OnDrawVarEdit(EditorTab &tab)
             TEVector2 rMin = TimeGUI::GetItemRectMin();
             TEVector2 rMax = TimeGUI::GetItemRectMax();
             TEVector2 center((rMin.x + rMax.x) * 0.5f, (rMin.y + rMax.y) * 0.5f);
-            EditorUtils::DrawCrossIcon(dl, center, 10.0f, TIMEGUI_COL32(220, 90, 90, 255));
+            UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", TEVector2(center.x - 6.0f, center.y - 6.0f),
+                                        TEVector2(center.x + 6.0f, center.y + 6.0f), TIMEGUI_COL32(235, 95, 95, 255));
         }
 
         TimeGUI::PopID();
