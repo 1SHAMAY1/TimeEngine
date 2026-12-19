@@ -28,7 +28,7 @@ Traditional game development forces creators to constantly context-switch betwee
 **TimeEngine aims to eliminate this multi-app overhead** by building an all-in-one, high-performance in-editor ecosystem where designers and programmers can author code, craft procedural 2D assets, profile memory/frame timings, and execute game logic inside a single native workspace.
 
 > [!NOTE]  
-> **Development Status:** The full IGDE multi-app replacement vision (in-engine vector/raster art creation) and deterministic time manipulation (snapshot rewind & time dilation) are core architectural goals currently under active development. See [ROADMAP.md](Docs/ROADMAP.md).
+> **Development Status:** The full IGDE multi-app replacement vision (in-engine vector/raster art creation) and deterministic time manipulation (snapshot rewind & time dilation) are core architectural goals currently under active development.
 
 ---
 
@@ -196,7 +196,6 @@ TimeEngine is architected for zero unnecessary allocations, high data locality, 
 
 * 📖 **[Docs/UserGuide.md](Docs/UserGuide.md)** — Designer & Programmer User Guides for all 22 core Asset Editors, 23 Plugins (`Shipping/` & `Experimental/`), and TimeEditor workflows.
 * 🏛️ **[Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md)** — Core subsystems, ECS components, rendering backends, vendor wrappers, and MCP automation specs.
-* 📄 **[Docs/ROADMAP.md](Docs/ROADMAP.md)** — Feature milestones and time-manipulation architecture plans.
 * 🤖 **[llms.txt](llms.txt)** / **[llms.md](llms.md)** — LLM architecture summary, coding rules, vendor wrapping guidelines, and MCP server tools.
 * 🤝 **[.github/CONTRIBUTING.md](.github/CONTRIBUTING.md)** — Guidelines for code style, submodules, and PR submissions.
 

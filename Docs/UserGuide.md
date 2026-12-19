@@ -9,7 +9,7 @@ Concise reference for **Designers** (editor workflows, asset authoring, plugins)
 - **Editor Workspace & Panels:** [Core Editor Workspace & Tools](UserGuides/CoreEditor/WorkspaceOverview.md) — panels, `Ctrl+Z`/`Ctrl+Y` history, **Edit -> Plugins**, and standalone `AssetEditorHost`.
 - **Extending Asset Editors:** [Asset Editor Framework & Extension API](UserGuides/AssetEditors/Framework.md) — `AssetEditor`, `DualViewAssetEditor`, `AssetEditorRegistry`, `TE_REGISTER_ASSET_EDITOR`.
 - **TScript Language Reference:** [TScriptUserGuide.md](../Engine/Source/Runtime/Scripting/Source/TScriptUserGuide.md)
-- **Architecture & Roadmap:** [ARCHITECTURE.md](ARCHITECTURE.md) | [ROADMAP.md](ROADMAP.md)
+- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ---
 

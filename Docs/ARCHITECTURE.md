@@ -120,5 +120,4 @@ Direct calls to third-party vendor APIs outside their designated engine wrapper 
 
 ## 📄 Further References
 
-* 📄 **[ROADMAP.md](ROADMAP.md)** — Feature milestones and deterministic time-manipulation engine plans.
 * 🤖 **[llms.txt](../llms.txt)** / **[llms.md](../llms.md)** — Architectural reference files for AI coding assistants.
