@@ -1,0 +1,9 @@
+Texture2D: Mannequin2D_SideScroller_Male_Sheet
+ImagePath: Resources/StandardAssets/Mannequin2D/SideScroller/Male/Mannequin2D_SideScroller_Male_Sheet.png
+Width: 192
+Height: 128
+Channels: 4
+FilterMode: Nearest
+WrapMode: Clamp
+GenerateMipmaps: false
+PremultipliedAlpha: false

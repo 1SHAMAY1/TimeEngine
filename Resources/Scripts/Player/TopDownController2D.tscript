@@ -1,0 +1,19 @@
+// TopDownController2D.tscript
+class TopDownController2D : TComponent
+
+    T_REGISTER_PROPERTY(float, move_speed, 6.5)
+    T_REGISTER_PROPERTY(float, dash_multiplier, 2.2)
+    T_REGISTER_PROPERTY(float, dash_duration, 0.16)
+
+    private:
+        float m_dash_timer = 0.0
+
+    on_ready() {
+        TE_CORE_INFO("TopDownController2D initialized.")
+    }
+
+    on_update(float dt) {
+        if (m_dash_timer > 0.0) {
+            m_dash_timer -= dt
+        }
+    }

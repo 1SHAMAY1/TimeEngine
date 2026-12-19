@@ -1,0 +1,19 @@
+SoundGraph: 1.0
+Nodes:
+  - ID: 1
+    Type: WaveTableOscillatorNode
+    PosX: 100.0
+    PosY: 150.0
+  - ID: 2
+    Type: ADSREnvelopeNode
+    PosX: 320.0
+    PosY: 150.0
+  - ID: 3
+    Type: AudioOutputNode
+    PosX: 540.0
+    PosY: 150.0
+Connections:
+  - OutPin: 101
+    InPin: 201
+  - OutPin: 202
+    InPin: 301

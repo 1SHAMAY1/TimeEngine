@@ -1,0 +1,9 @@
+---BeginTScript---
+sound_cue "Cue_Spatial_Campfire" {
+    clip = "Resources/Audio/Ambience/Ambience_Campfire.wav"
+    volume = 0.85
+    pitch = 1.00
+    loop = true
+    spatial = true
+}
+---EndTScript---

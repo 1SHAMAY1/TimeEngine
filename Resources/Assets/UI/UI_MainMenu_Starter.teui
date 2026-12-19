@@ -1,0 +1,35 @@
+---BeginTScript---
+ui_canvas "UI_MainMenu_Starter" {
+    root: UIBorder {
+        size = [480.0, 360.0]
+        color = [0.10, 0.12, 0.18, 0.92]
+        button "PlayBtn" {
+            text = "Play Game"
+            size = [200.0, 44.0]
+        }
+        button "SettingsBtn" {
+            text = "Settings"
+            size = [200.0, 44.0]
+        }
+        button "QuitBtn" {
+            text = "Quit"
+            size = [200.0, 44.0]
+        }
+    }
+}
+---EndTScript---
+
+---BeginMetadata---
+AssetType: UIAsset
+Node: 1|UIBorderNode|MenuPanel|UI|80.0 140.0|200.0 120.0|0.12 0.16 0.24 1.0
+OutPin: 101|Children
+Node: 2|UIButtonNode|PlayBtn|UI|360.0 60.0|160.0 70.0|0.25 0.78 0.45 1.0
+InPin: 201|Parent
+Node: 3|UIButtonNode|SettingsBtn|UI|360.0 150.0|160.0 70.0|0.30 0.55 0.90 1.0
+InPin: 301|Parent
+Node: 4|UIButtonNode|QuitBtn|UI|360.0 240.0|160.0 70.0|0.85 0.30 0.30 1.0
+InPin: 401|Parent
+Conn: 1|1|101|2|201
+Conn: 2|1|101|3|301
+Conn: 3|1|101|4|401
+---EndMetadata---

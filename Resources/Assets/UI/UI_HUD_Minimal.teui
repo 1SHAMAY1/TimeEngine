@@ -1,0 +1,28 @@
+---BeginTScript---
+ui_canvas "UI_HUD_Minimal" {
+    root: UIBorder {
+        size = [1280.0, 720.0]
+        color = [0.00, 0.00, 0.00, 0.00]
+        text "ScoreLabel" {
+            text = "SCORE: 0000"
+            size = [200.0, 32.0]
+        }
+        text "HealthLabel" {
+            text = "HP: 100"
+            size = [160.0, 32.0]
+        }
+    }
+}
+---EndTScript---
+
+---BeginMetadata---
+AssetType: UIAsset
+Node: 1|UIBorderNode|RootHUD|UI|80.0 120.0|200.0 120.0|0.15 0.20 0.30 0.0
+OutPin: 101|Children
+Node: 2|UITextNode|ScoreLabel|UI|360.0 80.0|180.0 70.0|0.95 0.85 0.30 1.0
+InPin: 201|Parent
+Node: 3|UITextNode|HealthLabel|UI|360.0 180.0|180.0 70.0|0.30 0.88 0.45 1.0
+InPin: 301|Parent
+Conn: 1|1|101|2|201
+Conn: 2|1|101|3|301
+---EndMetadata---

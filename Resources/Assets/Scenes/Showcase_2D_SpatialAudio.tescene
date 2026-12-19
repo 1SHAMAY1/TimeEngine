@@ -1,0 +1,52 @@
+Scene: Showcase_2D_SpatialAudio
+Entities:
+  - Entity: 1
+    Tag: Audio Listener Camera
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 10.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+  - Entity: 2
+    Tag: BGM Controller (Overworld Day)
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+  - Entity: 3
+    Tag: Spatial Emitter - Campfire Left
+    TransformComponent:
+      Parent: 0
+      Position: -6.00 -1.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    LightComponent:
+      Type: 0
+      Intensity: 1.10
+      Color: 1.00 0.55 0.18 1.00
+      Radius: 4.50
+      FalloffExponent: 2.00
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50
+  - Entity: 4
+    Tag: Spatial Emitter - Waterfall Right
+    TransformComponent:
+      Parent: 0
+      Position: 6.50 0.50 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    LightComponent:
+      Type: 0
+      Intensity: 0.90
+      Color: 0.25 0.72 1.00 1.00
+      Radius: 5.00
+      FalloffExponent: 2.00
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50

@@ -1,0 +1,51 @@
+Scene: Showcase_2D_Platformer_Playground
+Entities:
+  - Entity: 1
+    Tag: Main Camera
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 1.50 10.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+  - Entity: 2
+    Tag: Player (Mannequin2D SideScroller)
+    TransformComponent:
+      Parent: 0
+      Position: -4.00 0.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.50 1.50 1.00
+  - Entity: 3
+    Tag: Ground Floor
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 -2.50 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 16.00 1.00 1.00
+  - Entity: 4
+    Tag: Elevated Platform A
+    TransformComponent:
+      Parent: 0
+      Position: -1.50 0.50 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 4.00 0.50 1.00
+  - Entity: 5
+    Tag: Elevated Platform B
+    TransformComponent:
+      Parent: 0
+      Position: 4.00 2.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 4.00 0.50 1.00
+  - Entity: 6
+    Tag: Collectible Coin 1
+    TransformComponent:
+      Parent: 0
+      Position: -1.50 1.50 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 0.75 0.75 1.00
+  - Entity: 7
+    Tag: Collectible Coin 2
+    TransformComponent:
+      Parent: 0
+      Position: 4.00 3.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 0.75 0.75 1.00

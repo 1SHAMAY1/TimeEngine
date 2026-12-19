@@ -1,0 +1,29 @@
+---BeginTScript---
+material "PP_ColorGrade_Night" {
+    color = [0.48, 0.62, 0.95, 0.30]
+    pass "Base Surface Slab" {
+        type = 0
+        enabled = true
+        color = [0.48, 0.62, 0.95, 0.30]
+        roughness = 0.50
+        metallic = 0.00
+        blend = 1
+    }
+    pass "Blend Output State" {
+        type = 1
+        enabled = true
+        color = [1.00, 1.00, 1.00, 1.00]
+        roughness = 0.50
+        metallic = 0.00
+        blend = 1
+    }
+}
+---EndTScript---
+
+---BeginMetadata---
+Material: PP_ColorGrade_Night
+Color: 0.48 0.62 0.95 0.30
+PassStackCount: 2
+Node: Base Surface Slab|0|1||0.48 0.62 0.95 0.30|0.50|0.00|0.00|0.00|1|0|Default|60.0 100.0|180.0 110.0
+Node: Blend Output State|1|1||1.00 1.00 1.00 1.00|0.50|0.00|0.00|0.00|1|0|Default|300.0 100.0|180.0 110.0
+---EndMetadata---

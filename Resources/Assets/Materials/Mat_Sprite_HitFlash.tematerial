@@ -1,0 +1,29 @@
+---BeginTScript---
+material "Mat_Sprite_HitFlash" {
+    color = [1.00, 1.00, 1.00, 1.00]
+    pass "Base Surface Slab" {
+        type = 0
+        enabled = true
+        color = [1.00, 1.00, 1.00, 1.00]
+        roughness = 0.00
+        metallic = 0.00
+        blend = 1
+    }
+    pass "Blend Output State" {
+        type = 1
+        enabled = true
+        color = [1.00, 1.00, 1.00, 1.00]
+        roughness = 0.00
+        metallic = 0.00
+        blend = 1
+    }
+}
+---EndTScript---
+
+---BeginMetadata---
+Material: Mat_Sprite_HitFlash
+Color: 1.00 1.00 1.00 1.00
+PassStackCount: 2
+Node: Base Surface Slab|0|1||1.00 1.00 1.00 1.00|0.00|0.00|0.00|0.00|1|0|Default|60.0 100.0|180.0 110.0
+Node: Blend Output State|1|1||1.00 1.00 1.00 1.00|0.00|0.00|0.00|0.00|1|0|Default|300.0 100.0|180.0 110.0
+---EndMetadata---

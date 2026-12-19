@@ -1,0 +1,23 @@
+Scene: Showcase_2D_UI_HUD
+Entities:
+  - Entity: 1
+    Tag: UI Camera
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 10.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+  - Entity: 2
+    Tag: HUD Canvas Root (UI_HUD_Minimal)
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+  - Entity: 3
+    Tag: Main Menu Overlay (UI_MainMenu_Starter)
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00

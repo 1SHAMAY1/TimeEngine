@@ -1,0 +1,12 @@
+{
+  "DataAsset": {
+    "Name": "DA_PlayerStats",
+    "Properties": {
+      "MaxHealth": 100.0,
+      "MoveSpeed": 8.0,
+      "JumpForce": 14.5,
+      "DashCooldown": 1.25,
+      "InvulnerabilityTime": 0.75
+    }
+  }
+}

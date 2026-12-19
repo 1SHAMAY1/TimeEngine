@@ -1,0 +1,5 @@
+FlipBook: FB_Mannequin_SS_Run
+SpriteSheet: Resources/Assets/Sprites/Mannequin2D_SideScroller_Male.tesheet
+FPS: 12.0
+Loop: true
+Frames: 2;3;4;5;6;7
