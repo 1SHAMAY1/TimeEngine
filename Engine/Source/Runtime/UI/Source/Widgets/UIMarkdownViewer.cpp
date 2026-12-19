@@ -3,6 +3,160 @@
 #include "TimeGUI.hpp"
 #include <md4c.h>
 
+static void RenderInlineText(const TEString &text, const TEColor &baseColor = TEColor(0.90f, 0.92f, 0.95f, 1.0f))
+{
+    if (text.empty())
+        return;
+
+    struct InlineSpan
+    {
+        TEString Text;
+        TEColor Color;
+        TEString Tooltip;
+        bool IsCode = false;
+    };
+
+    const TEColor boldColor(1.0f, 1.0f, 1.0f, 1.0f);
+    const TEColor italicColor(0.84f, 0.88f, 0.96f, 1.0f);
+    const TEColor codeColor(0.98f, 0.82f, 0.50f, 1.0f);
+    const TEColor linkColor(0.36f, 0.78f, 1.0f, 1.0f);
+
+    TEArray<InlineSpan> spans;
+    const size_t len = text.length();
+    size_t i = 0;
+
+    auto pushPlain = [&](const TEString &s)
+    {
+        if (!s.empty())
+            spans.Add({s, baseColor, "", false});
+    };
+
+    TEString plain;
+    while (i < len)
+    {
+        // Inline code: `...`
+        if (text[i] == '`')
+        {
+            size_t end = text.find('`', i + 1);
+            if (end != TEString::npos)
+            {
+                pushPlain(plain);
+                plain.Clear();
+                spans.Add({text.substr(i + 1, end - i - 1), codeColor, "", true});
+                i = end + 1;
+                continue;
+            }
+        }
+
+        // Link: [label](url)
+        if (text[i] == '[')
+        {
+            size_t closeBracket = text.find(']', i + 1);
+            if (closeBracket != TEString::npos && closeBracket + 1 < len && text[closeBracket + 1] == '(')
+            {
+                size_t closeParen = text.find(')', closeBracket + 2);
+                if (closeParen != TEString::npos)
+                {
+                    pushPlain(plain);
+                    plain.Clear();
+                    TEString label = text.substr(i + 1, closeBracket - i - 1);
+                    TEString url = text.substr(closeBracket + 2, closeParen - closeBracket - 2);
+                    // Strip backticks inside link label if present
+                    label = label.Replace("`", "");
+                    spans.Add({label, linkColor, url, false});
+                    i = closeParen + 1;
+                    continue;
+                }
+            }
+        }
+
+        // Bold: **...**
+        if (i + 1 < len && text[i] == '*' && text[i + 1] == '*')
+        {
+            size_t end = text.find("**", i + 2);
+            if (end != TEString::npos)
+            {
+                pushPlain(plain);
+                plain.Clear();
+                TEString inner = text.substr(i + 2, end - i - 2);
+                // Handle **[label](url)** cleanly
+                if (inner.StartsWith("[") && inner.Contains("](") && inner.EndsWith(")"))
+                {
+                    int cb = inner.Find("](");
+                    TEString label = inner.Mid(1, (size_t)cb - 1).Replace("`", "");
+                    TEString url = inner.Mid((size_t)cb + 2, inner.length() - (size_t)cb - 3);
+                    spans.Add({label, linkColor, url, false});
+                }
+                else
+                {
+                    inner = inner.Replace("`", "");
+                    spans.Add({inner, boldColor, "", false});
+                }
+                i = end + 2;
+                continue;
+            }
+        }
+
+        // Italic: *...*
+        if (text[i] == '*')
+        {
+            size_t end = text.find('*', i + 1);
+            if (end != TEString::npos && end > i + 1)
+            {
+                pushPlain(plain);
+                plain.Clear();
+                spans.Add({text.substr(i + 1, end - i - 1), italicColor, "", false});
+                i = end + 1;
+                continue;
+            }
+        }
+
+        plain += text[i];
+        ++i;
+    }
+    pushPlain(plain);
+
+    float availW = TimeGUI::GetContentRegionAvail().x;
+    float curX = 0.0f;
+    bool firstOnLine = true;
+
+    for (const auto &span : spans)
+    {
+        if (span.Text.empty())
+            continue;
+
+        // Split span into words for clean wrapping
+        TEArray<TEString> words = span.Text.Split(' ');
+        for (size_t w = 0; w < words.Num(); ++w)
+        {
+            TEString piece = words[w];
+            if (w + 1 < words.Num())
+                piece += " ";
+
+            if (piece.empty())
+                continue;
+
+            float pieceW = TimeGUI::CalcTextSize(piece.c_str()).x;
+            if (!firstOnLine && curX + pieceW > availW && availW > 40.0f)
+            {
+                curX = 0.0f;
+                firstOnLine = true;
+            }
+            if (!firstOnLine)
+                TimeGUI::SameLine(0.0f, 0.0f);
+
+            TimeGUI::TextColored(span.Color, "%s", piece.c_str());
+            if (!span.Tooltip.empty() && TimeGUI::IsItemHovered())
+            {
+                TimeGUI::SetTooltip(span.Tooltip.c_str());
+            }
+
+            curX += pieceW;
+            firstOnLine = false;
+        }
+    }
+}
+
 void UIMarkdownViewer::RenderAlertBox(const TEString &alertType, const TEString &alertBody)
     {
         TEColor bannerColor(0.2f, 0.6f, 1.0f, 1.0f); // Default NOTE blue
@@ -383,19 +537,19 @@ void UIMarkdownViewer::RenderAlertBox(const TEString &alertType, const TEString 
             // Headings
             if (trimmed.StartsWith("# "))
             {
-                TimeGUI::TextColored(TEColor(0.3f, 0.7f, 1.0f, 1.0f), "%s", trimmed.Mid(2).c_str());
+                RenderInlineText(trimmed.Mid(2), TEColor(0.3f, 0.7f, 1.0f, 1.0f));
                 TimeGUI::Separator();
                 continue;
             }
             if (trimmed.StartsWith("## "))
             {
-                TimeGUI::TextColored(TEColor(0.4f, 0.8f, 0.9f, 1.0f), "%s", trimmed.Mid(3).c_str());
+                RenderInlineText(trimmed.Mid(3), TEColor(0.4f, 0.8f, 0.9f, 1.0f));
                 TimeGUI::Separator();
                 continue;
             }
             if (trimmed.StartsWith("### "))
             {
-                TimeGUI::TextColored(TEColor(0.85f, 0.85f, 0.85f, 1.0f), "%s", trimmed.Mid(4).c_str());
+                RenderInlineText(trimmed.Mid(4), TEColor(0.85f, 0.85f, 0.85f, 1.0f));
                 continue;
             }
 
@@ -433,7 +587,7 @@ void UIMarkdownViewer::RenderAlertBox(const TEString &alertType, const TEString 
             // Bullet points
             if (trimmed.StartsWith("- ") || trimmed.StartsWith("* "))
             {
-                TimeGUI::Text("- %s", trimmed.Mid(2).c_str());
+                RenderInlineText("- " + trimmed.Mid(2));
                 continue;
             }
 
@@ -447,7 +601,7 @@ void UIMarkdownViewer::RenderAlertBox(const TEString &alertType, const TEString 
             // Regular paragraph text
             if (!trimmed.empty())
             {
-                TimeGUI::TextWrapped("%s", line.c_str());
+                RenderInlineText(trimmed);
             }
             else
             {
