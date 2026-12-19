@@ -22,10 +22,19 @@ public:
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
 
 private:
+    void DrawPreviewViewport(float width, float height);
+    void DrawBoneTreeRecursive(int boneIndex, int depth, bool isLastChild);
+    void DrawSelectedBoneDetails();
+
     TERef<SkeletalDataAsset> m_ActiveAsset = nullptr;
     SkeletalPoseEvaluator m_Evaluator;
     int m_SelectedBoneIndex = -1;
     float m_CurrentTime = 0.0f;
     bool m_IsPlaying = false;
     TEString m_SelectedAnimation = "idle";
+
+    // Preview viewport camera
+    TEVector2 m_PreviewPan = TEVector2(0.0f, 0.0f);
+    float m_PreviewZoom = 1.0f;
+    TEMap<TEString, TERef<Texture>> m_TextureCache;
 };
