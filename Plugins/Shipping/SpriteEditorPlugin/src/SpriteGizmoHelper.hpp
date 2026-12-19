@@ -127,8 +127,9 @@ struct SpriteGizmoHelper
 
     /// Alternating high-contrast dotted selection rectangle using EditorUtils::DrawDottedLine.
     static inline void DrawSelectionBox(TimeGUI::TimeGUIDrawList &dl, const TEVector2 &minP, const TEVector2 &maxP,
-                                 unsigned int colA = 0xFF38BDF8, unsigned int colB = 0xFF0F172A,
-                                 float segLen = 6.0f, float thickness = 1.6f)
+                                        unsigned int colA = TIMEGUI_COL32(56, 189, 248, 255),
+                                        unsigned int colB = TIMEGUI_COL32(15, 23, 42, 255),
+                                        float segLen = 6.0f, float thickness = 1.6f)
     {
         TEVector2 tr(maxP.x, minP.y);
         TEVector2 bl(minP.x, maxP.y);

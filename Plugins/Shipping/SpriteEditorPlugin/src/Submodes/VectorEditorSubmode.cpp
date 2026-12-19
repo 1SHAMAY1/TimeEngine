@@ -87,6 +87,104 @@ bool VectorEditorSubmode::OnShortcut(const TEString &shortcutId, SpriteMode *mod
         mode->m_ActiveVectorTool = VectorShapeType::Triangle;
         return true;
     }
+    if (shortcutId == "Vector_NodeEdit")
+    {
+        mode->m_ActiveVectorTool = VectorShapeType::NodeEdit;
+        return true;
+    }
+    if (shortcutId == "Vector_AddVertex")
+    {
+        mode->m_ActiveVectorTool = VectorShapeType::AddVertex;
+        return true;
+    }
+    if (shortcutId == "Vector_Arc")
+    {
+        mode->m_ActiveVectorTool = VectorShapeType::CurveArc;
+        m_ArcStage = 0;
+        return true;
+    }
+    if (shortcutId == "Vector_Polygon")
+    {
+        mode->m_ActiveVectorTool = VectorShapeType::Polygon;
+        return true;
+    }
+    if (shortcutId == "Gizmo_Select")
+    {
+        m_GizmoState.Mode = SpriteGizmoMode::None;
+        return true;
+    }
+    if (shortcutId == "Gizmo_Translate")
+    {
+        m_GizmoState.Mode = SpriteGizmoMode::Translate;
+        return true;
+    }
+    if (shortcutId == "Gizmo_Rotate")
+    {
+        m_GizmoState.Mode = SpriteGizmoMode::Rotate;
+        return true;
+    }
+    if (shortcutId == "Gizmo_Scale")
+    {
+        m_GizmoState.Mode = SpriteGizmoMode::Scale;
+        return true;
+    }
+    if (shortcutId == "Sprite_Cancel")
+    {
+        m_IsInteracting = false;
+        m_IsDraggingShape = false;
+        m_BezierCurrentAnchors.Clear();
+        m_ArcStage = 0;
+        return true;
+    }
+    if (shortcutId == "Sprite_Commit" && m_BezierCurrentAnchors.Num() >= 2)
+    {
+        if (mode->m_ActiveVectorFrameIndex >= 0 && mode->m_ActiveVectorFrameIndex < mode->m_VectorFrames.Num())
+        {
+            auto &frame = mode->m_VectorFrames[mode->m_ActiveVectorFrameIndex];
+            VectorElement elem;
+            elem.Type = VectorShapeType::Pen;
+            elem.Name = "Bezier Path";
+            elem.GroupIndex = Max(0, mode->m_SelectedGroupIdx);
+            elem.Anchors = m_BezierCurrentAnchors;
+            elem.Closed = m_DefaultClosePath;
+            elem.FillColor = mode->m_ActiveFillColor;
+            if (!mode->m_ActiveFillEnabled)
+                elem.FillColor.w = 0.0f;
+            elem.StrokeColor = mode->m_ActiveStrokeColor;
+            elem.StrokeThickness = mode->m_ActiveStrokeThickness;
+            elem.BooleanOp = mode->m_DefaultBooleanOp;
+            elem.Subtract = (elem.BooleanOp == VectorBooleanOp::Subtract);
+            frame.Elements.Add(elem);
+            mode->m_SelectedElementIdx = frame.Elements.Num() - 1;
+            mode->SaveUndoState();
+        }
+        m_BezierCurrentAnchors.Clear();
+        return true;
+    }
+    if (shortcutId == "Sprite_Delete" && mode->m_SelectedElementIdx >= 0 &&
+        mode->m_ActiveVectorFrameIndex >= 0 && mode->m_ActiveVectorFrameIndex < mode->m_VectorFrames.Num())
+    {
+        auto &elements = mode->m_VectorFrames[mode->m_ActiveVectorFrameIndex].Elements;
+        if (mode->m_SelectedElementIdx < elements.Num())
+        {
+            auto &sel = elements[mode->m_SelectedElementIdx];
+            if (mode->m_ActiveVectorTool == VectorShapeType::NodeEdit && m_ActiveAnchorIdx >= 0 &&
+                sel.Anchors.Num() > 2 && m_ActiveAnchorIdx < sel.Anchors.Num())
+            {
+                sel.Anchors.RemoveAt(m_ActiveAnchorIdx);
+                m_ActiveAnchorIdx = -1;
+            }
+            else
+            {
+                elements.RemoveAt(mode->m_SelectedElementIdx);
+                if (mode->m_SelectedElementIdx >= elements.Num())
+                    mode->m_SelectedElementIdx = elements.Num() - 1;
+                m_ActiveAnchorIdx = -1;
+            }
+            mode->SaveUndoState();
+            return true;
+        }
+    }
     return false;
 }
 
@@ -742,16 +840,9 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
         }
     };
 
-    // Keyboard shortcuts
+    // Pan & Zoom (keyboard shortcuts are routed via ShortcutManager -> OnShortcut)
     if (hovered)
     {
-        if (TimeGUI::IsKeyPressed(TimeGUIKey_W))
-            m_GizmoState.Mode = SpriteGizmoMode::Translate;
-        else if (TimeGUI::IsKeyPressed(TimeGUIKey_E))
-            m_GizmoState.Mode = SpriteGizmoMode::Rotate;
-        else if (TimeGUI::IsKeyPressed(TimeGUIKey_R))
-            m_GizmoState.Mode = SpriteGizmoMode::Scale;
-
         float wheel = TimeGUI::GetIO().MouseWheel;
         if (wheel != 0.0f)
             mode->m_CanvasZoom = Clamp(mode->m_CanvasZoom + wheel * 0.1f, 0.2f, 10.0f);
@@ -1123,34 +1214,7 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
         }
     }
 
-    // Escape / Delete shortcuts
-    if (TimeGUI::IsKeyPressed(TimeGUIKey_Escape))
-    {
-        m_IsInteracting = false;
-        m_IsDraggingShape = false;
-        m_BezierCurrentAnchors.Clear();
-        m_ArcStage = 0;
-    }
-    if ((TimeGUI::IsKeyPressed(TimeGUIKey_Delete) || TimeGUI::IsKeyPressed(TimeGUIKey_Backspace)) && elements &&
-        mode->m_SelectedElementIdx >= 0 && mode->m_SelectedElementIdx < elements->Num())
-    {
-        auto &sel = (*elements)[mode->m_SelectedElementIdx];
-        if (mode->m_ActiveVectorTool == VectorShapeType::NodeEdit && m_ActiveAnchorIdx >= 0 &&
-            sel.Anchors.Num() > 2 && m_ActiveAnchorIdx < sel.Anchors.Num())
-        {
-            sel.Anchors.RemoveAt(m_ActiveAnchorIdx);
-            m_ActiveAnchorIdx = -1;
-            mode->SaveUndoState();
-        }
-        else
-        {
-            elements->RemoveAt(mode->m_SelectedElementIdx);
-            if (mode->m_SelectedElementIdx >= elements->Num())
-                mode->m_SelectedElementIdx = elements->Num() - 1;
-            m_ActiveAnchorIdx = -1;
-            mode->SaveUndoState();
-        }
-    }
+    // Right-click finishes active Bezier path (Enter/Escape/Delete go through ShortcutManager -> OnShortcut)
 
     // Live Drag Previews for Shape & Arc Tools
     if (m_IsInteracting)

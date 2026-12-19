@@ -94,6 +94,122 @@ bool PixelPaintSubmode::OnShortcut(const TEString &shortcutId, SpriteMode *mode)
         m_ActiveTool = PixelToolType::ColorPicker;
         return true;
     }
+    if (shortcutId == "Pixel_Marquee")
+    {
+        m_ActiveTool = PixelToolType::MarqueeSelect;
+        return true;
+    }
+    if (shortcutId == "Pixel_MagicWand")
+    {
+        m_ActiveTool = PixelToolType::MagicWand;
+        return true;
+    }
+    if (shortcutId == "Pixel_BrushDec")
+    {
+        m_BrushSize = Max(1, m_BrushSize - 1);
+        return true;
+    }
+    if (shortcutId == "Pixel_BrushInc")
+    {
+        m_BrushSize = Min(64, m_BrushSize + 1);
+        return true;
+    }
+    if (shortcutId == "Gizmo_Select")
+    {
+        m_GizmoState.Mode = SpriteGizmoMode::None;
+        return true;
+    }
+    if (shortcutId == "Gizmo_Translate")
+    {
+        m_GizmoState.Mode = SpriteGizmoMode::Translate;
+        return true;
+    }
+    if (shortcutId == "Gizmo_Rotate")
+    {
+        m_GizmoState.Mode = SpriteGizmoMode::Rotate;
+        return true;
+    }
+    if (shortcutId == "Gizmo_Scale")
+    {
+        m_GizmoState.Mode = SpriteGizmoMode::Scale;
+        return true;
+    }
+
+    int gridW = Max(1, mode->m_PixelGridWidth);
+    int gridH = Max(1, mode->m_PixelGridHeight);
+    if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
+    {
+        auto &frame = mode->m_PixelFrames[mode->m_ActiveFrameIndex];
+        if (mode->m_ActiveLayerIndex >= 0 && mode->m_ActiveLayerIndex < frame.Layers.Num())
+        {
+            auto &layer = frame.Layers[mode->m_ActiveLayerIndex];
+            if (shortcutId == "Sprite_SelectAll")
+            {
+                SelectRectMarquee(0, 0, gridW - 1, gridH - 1, gridW, gridH);
+                return true;
+            }
+            if (shortcutId == "Sprite_Copy" && m_Selection.Active)
+            {
+                if (!m_Selection.HasFloating)
+                {
+                    m_Clipboard = m_Selection;
+                    m_Clipboard.Pixels.Resize(m_Selection.Width * m_Selection.Height, TEVector4(0, 0, 0, 0));
+                    for (int sy = 0; sy < m_Selection.Height; ++sy)
+                    {
+                        for (int sx = 0; sx < m_Selection.Width; ++sx)
+                        {
+                            int gx = m_Selection.OriginX + sx;
+                            int gy = m_Selection.OriginY + sy;
+                            if (m_Selection.Mask[sy * m_Selection.Width + sx] && gx >= 0 && gx < gridW && gy >= 0 &&
+                                gy < gridH)
+                                m_Clipboard.Pixels[sy * m_Selection.Width + sx] = layer.Pixels[gy * gridW + gx];
+                        }
+                    }
+                    m_Clipboard.HasFloating = true;
+                }
+                else
+                {
+                    m_Clipboard = m_Selection;
+                }
+                return true;
+            }
+            if (shortcutId == "Sprite_Cut" && m_Selection.Active)
+            {
+                if (!m_Selection.HasFloating)
+                    LiftSelectionToFloating(layer, gridW, gridH);
+                m_Clipboard = m_Selection;
+                m_Selection.Clear();
+                mode->SaveUndoState();
+                return true;
+            }
+            if (shortcutId == "Sprite_Paste" && m_Clipboard.HasFloating)
+            {
+                if (m_Selection.HasFloating)
+                    CommitFloatingSelection(layer, gridW, gridH, m_StampBoolOp);
+                m_Selection = m_Clipboard;
+                m_Selection.OffsetX += 2.0f;
+                m_Selection.OffsetY += 2.0f;
+                return true;
+            }
+            if (shortcutId == "Sprite_Commit" && m_Selection.Active)
+            {
+                CommitFloatingSelection(layer, gridW, gridH, m_StampBoolOp);
+                mode->SaveUndoState();
+                return true;
+            }
+            if (shortcutId == "Sprite_Cancel" && m_Selection.Active)
+            {
+                CancelOrClearSelection(layer, gridW, gridH, true);
+                return true;
+            }
+            if (shortcutId == "Sprite_Delete" && m_Selection.Active)
+            {
+                CancelOrClearSelection(layer, gridW, gridH, false);
+                mode->SaveUndoState();
+                return true;
+            }
+        }
+    }
     return false;
 }
 
@@ -796,92 +912,8 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                                             TEVector2(origin.x + x1 * cellDim, origin.y + y1 * cellDim));
     }
 
-    // 10. Interactive Keyboard Shortcuts
-    if (hovered)
-    {
-        if (TimeGUI::IsKeyPressed(TimeGUIKey_W))
-            m_GizmoState.Mode = SpriteGizmoMode::Translate;
-        else if (TimeGUI::IsKeyPressed(TimeGUIKey_E))
-            m_GizmoState.Mode = SpriteGizmoMode::Rotate;
-        else if (TimeGUI::IsKeyPressed(TimeGUIKey_R))
-            m_GizmoState.Mode = SpriteGizmoMode::Scale;
-        else if (TimeGUI::IsKeyPressed(TimeGUIKey_PageDown))
-            m_BrushSize = Max(1, m_BrushSize - 1);
-        else if (TimeGUI::IsKeyPressed(TimeGUIKey_PageUp))
-            m_BrushSize = Min(64, m_BrushSize + 1);
-
-        if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
-        {
-            auto &frame = mode->m_PixelFrames[mode->m_ActiveFrameIndex];
-            if (mode->m_ActiveLayerIndex >= 0 && mode->m_ActiveLayerIndex < frame.Layers.Num())
-            {
-                auto &layer = frame.Layers[mode->m_ActiveLayerIndex];
-                bool ctrlHeld = TimeGUI::GetIO().KeyCtrl;
-
-                if (ctrlHeld && TimeGUI::IsKeyPressed(TimeGUIKey_A))
-                {
-                    SelectRectMarquee(0, 0, gridW - 1, gridH - 1, gridW, gridH);
-                }
-                else if (ctrlHeld && TimeGUI::IsKeyPressed(TimeGUIKey_C) && m_Selection.Active)
-                {
-                    if (!m_Selection.HasFloating)
-                    {
-                        m_Clipboard = m_Selection;
-                        m_Clipboard.Pixels.Resize(m_Selection.Width * m_Selection.Height, TEVector4(0, 0, 0, 0));
-                        for (int sy = 0; sy < m_Selection.Height; ++sy)
-                        {
-                            for (int sx = 0; sx < m_Selection.Width; ++sx)
-                            {
-                                int gx = m_Selection.OriginX + sx;
-                                int gy = m_Selection.OriginY + sy;
-                                if (m_Selection.Mask[sy * m_Selection.Width + sx] && gx >= 0 && gx < gridW && gy >= 0 &&
-                                    gy < gridH)
-                                    m_Clipboard.Pixels[sy * m_Selection.Width + sx] = layer.Pixels[gy * gridW + gx];
-                            }
-                        }
-                        m_Clipboard.HasFloating = true;
-                    }
-                    else
-                    {
-                        m_Clipboard = m_Selection;
-                    }
-                }
-                else if (ctrlHeld && TimeGUI::IsKeyPressed(TimeGUIKey_X) && m_Selection.Active)
-                {
-                    if (!m_Selection.HasFloating)
-                        LiftSelectionToFloating(layer, gridW, gridH);
-                    m_Clipboard = m_Selection;
-                    m_Selection.Clear();
-                    mode->SaveUndoState();
-                }
-                else if (ctrlHeld && TimeGUI::IsKeyPressed(TimeGUIKey_V) && m_Clipboard.HasFloating)
-                {
-                    if (m_Selection.HasFloating)
-                        CommitFloatingSelection(layer, gridW, gridH, m_StampBoolOp);
-                    m_Selection = m_Clipboard;
-                    m_Selection.OffsetX += 2.0f;
-                    m_Selection.OffsetY += 2.0f;
-                }
-                else if (TimeGUI::IsKeyPressed(TimeGUIKey_Enter) && m_Selection.Active)
-                {
-                    CommitFloatingSelection(layer, gridW, gridH, m_StampBoolOp);
-                    mode->SaveUndoState();
-                }
-                else if (TimeGUI::IsKeyPressed(TimeGUIKey_Escape) && m_Selection.Active)
-                {
-                    CancelOrClearSelection(layer, gridW, gridH, true);
-                }
-                else if ((TimeGUI::IsKeyPressed(TimeGUIKey_Delete) || TimeGUI::IsKeyPressed(TimeGUIKey_Backspace)) &&
-                         m_Selection.Active)
-                {
-                    CancelOrClearSelection(layer, gridW, gridH, false);
-                    mode->SaveUndoState();
-                }
-            }
-        }
-    }
-
-    // 11. Interactive Painting / Shape / Selection Mouse Handling
+    // 10. Interactive Painting / Shape / Selection Mouse Handling
+    // (All keyboard shortcuts are routed via ShortcutManager -> OnShortcut)
     if (hovered && !gizmoConsumed && mode->m_ActiveFrameIndex >= 0 &&
         mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
     {

@@ -403,6 +403,102 @@ void SpriteMode::ExecuteProceduralCode(TimeGUI::TimeGUIDrawList dl, TEVector2 or
     }
 }
 
+static float Cross2D(const TEVector2 &a, const TEVector2 &b, const TEVector2 &c)
+{
+    return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+static bool PointInTri2D(const TEVector2 &p, const TEVector2 &a, const TEVector2 &b, const TEVector2 &c)
+{
+    float d1 = Cross2D(a, b, p);
+    float d2 = Cross2D(b, c, p);
+    float d3 = Cross2D(c, a, p);
+    bool hasNeg = (d1 < -1e-4f) || (d2 < -1e-4f) || (d3 < -1e-4f);
+    bool hasPos = (d1 > 1e-4f) || (d2 > 1e-4f) || (d3 > 1e-4f);
+    return !(hasNeg && hasPos);
+}
+
+/// Ear-clipping triangulator for arbitrary simple concave OR convex polygons (handles CW & CCW).
+static void FillConcavePolygon(TimeGUI::TimeGUIDrawList &dl, const TEArray<TEVector2> &pts, unsigned int col)
+{
+    int n = TECast<int>(pts.Num());
+    if (n < 3)
+        return;
+    if (n == 3)
+    {
+        dl.AddTriangleFilled(pts[0], pts[1], pts[2], col);
+        return;
+    }
+
+    // Build index list excluding consecutive duplicate vertices
+    TEArray<int> indices;
+    indices.Reserve(n);
+    for (int i = 0; i < n; ++i)
+    {
+        const auto &cur = pts[i];
+        const auto &nxt = pts[(i + 1) % n];
+        if (Hypot(nxt.x - cur.x, nxt.y - cur.y) > 0.05f)
+            indices.Add(i);
+    }
+    if (indices.Num() < 3)
+        return;
+
+    // Ensure positive signed area (CCW in math coords; handle both screen orientations)
+    float area2 = 0.0f;
+    for (size_t i = 0; i < indices.Num(); ++i)
+    {
+        const auto &p0 = pts[indices[i]];
+        const auto &p1 = pts[indices[(i + 1) % indices.Num()]];
+        area2 += (p0.x * p1.y - p1.x * p0.y);
+    }
+    float sign = (area2 >= 0.0f) ? 1.0f : -1.0f;
+
+    int guard = TECast<int>(indices.Num()) * TECast<int>(indices.Num()) + 16;
+    while (indices.Num() > 3 && guard-- > 0)
+    {
+        bool clipped = false;
+        int m = TECast<int>(indices.Num());
+        for (int i = 0; i < m; ++i)
+        {
+            int iPrev = indices[(i + m - 1) % m];
+            int iCurr = indices[i];
+            int iNext = indices[(i + 1) % m];
+            const TEVector2 &a = pts[iPrev];
+            const TEVector2 &b = pts[iCurr];
+            const TEVector2 &c = pts[iNext];
+
+            // Must be a convex corner relative to polygon winding
+            if (Cross2D(a, b, c) * sign <= 1e-4f)
+                continue;
+
+            bool containsOther = false;
+            for (int j = 0; j < m; ++j)
+            {
+                int iTest = indices[j];
+                if (iTest == iPrev || iTest == iCurr || iTest == iNext)
+                    continue;
+                if (PointInTri2D(pts[iTest], a, b, c))
+                {
+                    containsOther = true;
+                    break;
+                }
+            }
+            if (!containsOther)
+            {
+                dl.AddTriangleFilled(a, b, c, col);
+                indices.RemoveAt(i);
+                clipped = true;
+                break;
+            }
+        }
+        if (!clipped)
+            break;
+    }
+
+    if (indices.Num() == 3)
+        dl.AddTriangleFilled(pts[indices[0]], pts[indices[1]], pts[indices[2]], col);
+}
+
 static TEVector2 RotatePointAround(const TEVector2 &p, const TEVector2 &pivot, float deg)
 {
     if (Abs(deg) < 0.01f)
@@ -599,7 +695,7 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
             BuildElementScreenPolyline(elem, origin, cellSize, zoom, pan, offNorm, screenPts, closed);
             if (closed && fColVec.w > 0.001f && screenPts.Num() >= 3)
             {
-                dl.AddConvexPolyFilled(screenPts.GetData(), screenPts.Num(), fillCol);
+                FillConcavePolygon(dl, screenPts, fillCol);
             }
             if (strokeW > 0.0f && screenPts.Num() >= 2)
             {
@@ -703,7 +799,7 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
             bool closed = false;
             BuildElementScreenPolyline(elem, origin, cellSize, zoom, pan, offNorm, screenPts, closed);
             if (closed && fColVec.w > 0.001f && screenPts.Num() >= 3)
-                dl.AddConvexPolyFilled(screenPts.GetData(), screenPts.Num(), fillCol);
+                FillConcavePolygon(dl, screenPts, fillCol);
             if (strokeW > 0.0f && screenPts.Num() >= 2)
                 dl.AddPolyline(screenPts.GetData(), screenPts.Num(), strokeCol, closed ? 1 : 0, strokeW);
         }

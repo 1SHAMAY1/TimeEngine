@@ -17,6 +17,47 @@ void SpriteEditorLayer::OnAttach()
         m_SpriteMode->OnEnter();
     }
 
+    // Register Sprite Studio shortcuts with ShortcutManager (remappable, no hardcoded key polling)
+    auto Reg = [](const char *id, const char *display, const char *category, const char *context, KeyCode key,
+                  KeyModifier mods = KeyModifier::None)
+    {
+        Shortcut sc;
+        sc.ID = id;
+        sc.DisplayName = display;
+        sc.Category = category;
+        sc.Context = context;
+        sc.Key = key;
+        sc.Modifiers = mods;
+        ShortcutManager::RegisterShortcut(sc);
+    };
+
+    // Gizmo shortcuts (shared IDs with EditorGizmoOverlays)
+    Reg("Gizmo_Select", "Gizmo: Select", "Sprite Studio", "SpriteStudio", Key::Q);
+    Reg("Gizmo_Translate", "Gizmo: Translate", "Sprite Studio", "SpriteStudio", Key::W);
+    Reg("Gizmo_Rotate", "Gizmo: Rotate", "Sprite Studio", "SpriteStudio", Key::E);
+    Reg("Gizmo_Scale", "Gizmo: Scale", "Sprite Studio", "SpriteStudio", Key::R);
+
+    // Pixel Paint shortcuts
+    Reg("Pixel_Marquee", "Rect Marquee Select", "Pixel Paint", "SpriteStudio", Key::M);
+    Reg("Pixel_MagicWand", "Magic Wand Select", "Pixel Paint", "SpriteStudio", Key::G);
+    Reg("Pixel_BrushDec", "Decrease Brush Size", "Pixel Paint", "SpriteStudio", Key::LeftBracket);
+    Reg("Pixel_BrushInc", "Increase Brush Size", "Pixel Paint", "SpriteStudio", Key::RightBracket);
+
+    // Vector Editor shortcuts
+    Reg("Vector_NodeEdit", "Node / Vertex Edit", "Vector Editor", "SpriteStudio", Key::N);
+    Reg("Vector_AddVertex", "Add Vertex on Edge", "Vector Editor", "SpriteStudio", Key::K);
+    Reg("Vector_Arc", "Arc / Curve Tool", "Vector Editor", "SpriteStudio", Key::U);
+    Reg("Vector_Polygon", "Polygon Tool", "Vector Editor", "SpriteStudio", Key::Y);
+
+    // Common selection / clipboard / action shortcuts
+    Reg("Sprite_SelectAll", "Select All Pixels", "Sprite Studio", "SpriteStudio", Key::A, KeyModifier::Ctrl);
+    Reg("Sprite_Copy", "Copy Selection", "Sprite Studio", "SpriteStudio", Key::C, KeyModifier::Ctrl);
+    Reg("Sprite_Cut", "Cut Selection", "Sprite Studio", "SpriteStudio", Key::X, KeyModifier::Ctrl);
+    Reg("Sprite_Paste", "Paste Selection", "Sprite Studio", "SpriteStudio", Key::V, KeyModifier::Ctrl);
+    Reg("Sprite_Commit", "Commit Path / Selection", "Sprite Studio", "SpriteStudio", Key::Enter);
+    Reg("Sprite_Cancel", "Cancel Path / Selection", "Sprite Studio", "SpriteStudio", Key::Escape);
+    Reg("Sprite_Delete", "Delete Selected", "Sprite Studio", "SpriteStudio", Key::Delete);
+
     ShortcutManager::AddListener("SpriteEditorLayer",
                                  [this](const TEString &shortcutId) { return OnShortcut(shortcutId); });
 }
@@ -25,6 +66,16 @@ void SpriteEditorLayer::OnDetach()
 {
     TE_CORE_INFO("[SpriteEditorLayer] Detached.");
     ShortcutManager::RemoveListener("SpriteEditorLayer");
+
+    const char *registeredIds[] = {
+        "Gizmo_Select",   "Gizmo_Translate",  "Gizmo_Rotate",     "Gizmo_Scale",
+        "Pixel_Marquee",  "Pixel_MagicWand",  "Pixel_BrushDec",   "Pixel_BrushInc",
+        "Vector_NodeEdit","Vector_AddVertex", "Vector_Arc",       "Vector_Polygon",
+        "Sprite_SelectAll","Sprite_Copy",     "Sprite_Cut",       "Sprite_Paste",
+        "Sprite_Commit",  "Sprite_Cancel",    "Sprite_Delete"
+    };
+    for (const char *id : registeredIds)
+        ShortcutManager::UnregisterShortcut(id);
 
     if (m_SpriteMode)
     {
