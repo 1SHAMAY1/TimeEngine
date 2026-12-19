@@ -81,7 +81,7 @@ void CharacterBody2DComponent::MoveAndSlide(float dt, PhysicsWorld *physicsWorld
         const float travel = Max(0.0f, bestHit.Fraction - (skinWidth / moveLen));
         position += remainingMove * travel;
 
-        const TEVector2 normal = bestHit.HitNormal;
+        const TEVector2 normal = bestHit.Normal;
         const float upDot = normal.y; // Assuming +Y up
 
         if (upDot >= maxSlopeCos)
@@ -100,10 +100,10 @@ void CharacterBody2DComponent::MoveAndSlide(float dt, PhysicsWorld *physicsWorld
 
         // Project remaining displacement and velocity onto the slide plane
         const TEVector2 leftover = remainingMove * (1.0f - bestHit.Fraction);
-        const float leftoverDot = TEVector2::Dot(leftover, normal);
+        const float leftoverDot = leftover.x * normal.x + leftover.y * normal.y;
         remainingMove = leftover - normal * leftoverDot;
 
-        const float velDot = TEVector2::Dot(Velocity, normal);
+        const float velDot = Velocity.x * normal.x + Velocity.y * normal.y;
         if (velDot < 0.0f)
         {
             Velocity -= normal * velDot;

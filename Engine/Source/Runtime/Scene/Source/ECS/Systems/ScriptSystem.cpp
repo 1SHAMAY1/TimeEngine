@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "ECS/SystemScheduler.hpp"
+#include "EntityManager.hpp"
 #include "TComponent.hpp"
 
 void UpdateScriptSystem(EntityManager &manager, float dt)
