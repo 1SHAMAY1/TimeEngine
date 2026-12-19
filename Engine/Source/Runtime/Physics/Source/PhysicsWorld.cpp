@@ -35,10 +35,11 @@ void PhysicsWorld::AddBody(RigidBody *body)
     body->m_VeloxEntityID = id;
 
     // 2. Add Transform Component
-    Velox_AddTransform((VeloxWorld *)m_VeloxWorld, id, body->Position.x, body->Position.y, 0.0f);
+    Velox_AddTransform((VeloxWorld *)m_VeloxWorld, id, body->Position.x, body->Position.y, body->Rotation);
 
     // 3. Add RigidBody Component
     Velox_AddRigidBody((VeloxWorld *)m_VeloxWorld, id, body->Mass, body->IsStatic);
+    Velox_SetFixedRotation((VeloxWorld *)m_VeloxWorld, id, body->FixedRotation);
 
     // 4. Add Movement Component (stores velocity)
     Velox_AddMovement((VeloxWorld *)m_VeloxWorld, id);
@@ -138,6 +139,12 @@ void PhysicsWorld::Step(float dt)
                 float x = 0.0f, y = 0.0f, rot = 0.0f;
                 Velox_GetPosition((VeloxWorld *)m_VeloxWorld, body->m_VeloxEntityID, &x, &y, &rot);
                 body->Position = {x, y};
+                body->Rotation = rot;
+
+                float vx = 0.0f, vy = 0.0f, angVel = 0.0f;
+                Velox_GetVelocity((VeloxWorld *)m_VeloxWorld, body->m_VeloxEntityID, &vx, &vy, &angVel);
+                body->Velocity = {vx, vy};
+                body->AngularVelocity = angVel;
             }
             body->IsSleeping = sleeping;
         }
@@ -164,6 +171,81 @@ void PhysicsWorld::SetGravity(const TEVector2 &gravity)
     {
         Velox_SetGravity((VeloxWorld *)m_VeloxWorld, m_Gravity.x, m_Gravity.y);
     }
+}
+
+void PhysicsWorld::SetBodyTransform(uint32_t veloxEntityID, const TEVector2 &position, float rotationRadians)
+{
+    if (m_VeloxWorld && veloxEntityID != 0)
+    {
+        Velox_SetTransform((VeloxWorld *)m_VeloxWorld, veloxEntityID, position.x, position.y, rotationRadians);
+    }
+}
+
+void PhysicsWorld::SetBodyVelocity(uint32_t veloxEntityID, const TEVector2 &velocity)
+{
+    if (m_VeloxWorld && veloxEntityID != 0)
+    {
+        Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, veloxEntityID, velocity.x, velocity.y);
+    }
+}
+
+void PhysicsWorld::SetBodyFixedRotation(uint32_t veloxEntityID, bool fixedRotation)
+{
+    if (m_VeloxWorld && veloxEntityID != 0)
+    {
+        Velox_SetFixedRotation((VeloxWorld *)m_VeloxWorld, veloxEntityID, fixedRotation);
+    }
+}
+
+TEArray<uint64_t> PhysicsWorld::OverlapBox(const TEVector2 &center, const TEVector2 &halfExtents,
+                                           uint64_t ignoreEntityID) const
+{
+    TEArray<uint64_t> overlapping;
+    const TEVector2 qMin = {center.x - halfExtents.x, center.y - halfExtents.y};
+    const TEVector2 qMax = {center.x + halfExtents.x, center.y + halfExtents.y};
+
+    for (size_t i = 0; i < m_Bodies.Num(); ++i)
+    {
+        const RigidBody *body = m_Bodies[i];
+        if (!body)
+            continue;
+
+        const uint64_t entityId = (body->OwnerEntityID != 0) ? body->OwnerEntityID : body->m_VeloxEntityID;
+        if (ignoreEntityID != 0 && entityId == ignoreEntityID)
+            continue;
+
+        bool hit = false;
+        const auto &s = body->Shape;
+        if (s.type == CollisionType::Circle)
+        {
+            TEVector2 c = body->Position + s.circle.center;
+            float cx = Max(qMin.x, Min(c.x, qMax.x));
+            float cy = Max(qMin.y, Min(c.y, qMax.y));
+            float dx = c.x - cx;
+            float dy = c.y - cy;
+            hit = (dx * dx + dy * dy) <= (s.circle.radius * s.circle.radius);
+        }
+        else if (s.type == CollisionType::AABB)
+        {
+            TEVector2 bMin = body->Position + s.aabb.min;
+            TEVector2 bMax = body->Position + s.aabb.max;
+            hit = (qMin.x <= bMax.x && qMax.x >= bMin.x && qMin.y <= bMax.y && qMax.y >= bMin.y);
+        }
+        else
+        {
+            // Fallback bounding box around body origin (matching AddBody default half-extents of 0.5 or 25.0)
+            TEVector2 bMin = {body->Position.x - 25.0f, body->Position.y - 25.0f};
+            TEVector2 bMax = {body->Position.x + 25.0f, body->Position.y + 25.0f};
+            hit = (qMin.x <= bMax.x && qMax.x >= bMin.x && qMin.y <= bMax.y && qMax.y >= bMin.y);
+        }
+
+        if (hit)
+        {
+            overlapping.Add(entityId);
+        }
+    }
+
+    return overlapping;
 }
 
 void PhysicsWorld::AddDistanceJoint(uint32_t entityA, uint32_t entityB, const TEVector2 &anchorA,

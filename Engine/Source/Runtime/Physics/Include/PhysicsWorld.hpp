@@ -4,7 +4,9 @@
 struct RigidBody
 {
     TEVector2 Position;
+    float Rotation = 0.0f;
     TEVector2 Velocity;
+    float AngularVelocity = 0.0f;
     TEVector2 Force;
     float Mass = 1.0f;
     float InverseMass = 1.0f;
@@ -13,9 +15,11 @@ struct RigidBody
     float DynamicFriction = 0.3f;
     bool IsStatic = false;
     bool IsSleeping = false;
+    bool FixedRotation = false;
 
     CollisionShape Shape;
     uint32_t m_VeloxEntityID = 0;
+    uint64_t OwnerEntityID = 0;
     TEString EntityName;
     TEString EntityTag;
     class TComponent *Component = nullptr;
@@ -76,6 +80,13 @@ public:
     // Sensor & Group Configuration
     void SetColliderSensor(uint32_t entityID, bool isSensor);
     void SetColliderGroupId(uint32_t entityID, int groupId);
+
+    // Direct Transform / Velocity Control (for Kinematic & Sync)
+    void SetBodyTransform(uint32_t veloxEntityID, const TEVector2 &position, float rotationRadians);
+    void SetBodyVelocity(uint32_t veloxEntityID, const TEVector2 &velocity);
+    void SetBodyFixedRotation(uint32_t veloxEntityID, bool fixedRotation);
+    TEArray<uint64_t> OverlapBox(const TEVector2 &center, const TEVector2 &halfExtents,
+                                 uint64_t ignoreEntityID = 0) const;
 
     // Advanced Components & Lifecycle
     void AddRotation(uint32_t entityID, float speed, int direction = 1, int mode = 0);
