@@ -34,27 +34,33 @@ public:
     T_PROPERTY(int, GridHeight, "Grid Height", 32)
     T_PROPERTY(TEVector2, TileSize, "Tile Size", TEVector2(32.0f, 32.0f))
     T_PROPERTY(bool, AutoColliders, "Auto Colliders", true)
+    T_PROPERTY(AssetHandle, TileSetHandle, "TileSet Asset", 0)
 
     TilemapComponent();
     virtual ~TilemapComponent() override = default;
 
     virtual void OnAttach() override;
+    virtual void Tick(float deltaTime) override;
 
     // Multi-Layer Management
     size_t GetLayerCount() const { return m_Layers.Num(); }
     int AddLayer(const TEString &name, int zIndex = 0, bool collidable = true);
     void RemoveLayer(size_t layerIndex);
+    void MoveLayer(size_t fromIndex, size_t toIndex);
+    void SetLayerVisibility(size_t layerIndex, bool visible);
+    void SetLayerCollidable(size_t layerIndex, bool collidable);
     TilemapLayer *GetLayer(size_t layerIndex);
     const TilemapLayer *GetLayer(size_t layerIndex) const;
 
     // Single / Default Layer Accessors (Layer 0)
-    void SetTile(int x, int y, int tileID, bool flipH = false, bool flipV = false);
+    void SetTile(int x, int y, int tileID, bool flipH = false, bool flipV = false, int rotationSteps = 0);
     TileData GetTile(int x, int y) const;
     void ClearTile(int x, int y);
     void ClearAll();
 
     // Multi-Layer Explicit Tile Operations
-    void SetTileOnLayer(size_t layerIndex, int x, int y, int tileID, bool flipH = false, bool flipV = false);
+    void SetTileOnLayer(size_t layerIndex, int x, int y, int tileID, bool flipH = false, bool flipV = false,
+                        int rotationSteps = 0);
     TileData GetTileOnLayer(size_t layerIndex, int x, int y) const;
     void ClearTileOnLayer(size_t layerIndex, int x, int y);
 
@@ -62,14 +68,24 @@ public:
     void FillRect(size_t layerIndex, int x0, int y0, int x1, int y1, int tileID);
     void FloodFill(size_t layerIndex, int startX, int startY, int newTileID);
     void PaintAutotile(size_t layerIndex, int x, int y, int terrainID, const class TileSetAsset *tileSet);
+    void EraseAutotile(size_t layerIndex, int x, int y, int terrainID, const class TileSetAsset *tileSet);
+    void StampProp(size_t layerIndex, int anchorX, int anchorY, int propID, const class TileSetAsset *tileSet);
+    bool TileBelongsToTerrain(int tileID, int terrainID, const class TileSetAsset *tileSet) const;
+
+    // Coordinate Helpers
+    bool WorldToGrid(const TEVector2 &worldPos, const TEMatrix4 &worldModel, int &outX, int &outY) const;
+    TEVector2 GridToWorldCenter(int gx, int gy, const TEMatrix4 &worldModel) const;
 
     void Resize(int newWidth, int newHeight);
     void RebuildColliders();
+    void MarkCollidersDirty() { m_CollidersDirty = true; }
+    bool AreCollidersDirty() const { return m_CollidersDirty; }
 
-    void SetTileSetHandle(AssetHandle handle) { m_TileSetHandle = handle; }
-    AssetHandle GetTileSetHandle() const { return m_TileSetHandle; }
+    void SetTileSetHandle(AssetHandle handle) { TileSetHandle = handle; }
+    AssetHandle GetTileSetHandle() const { return TileSetHandle; }
 
     const TEArray<TilemapLayer> &GetLayers() const { return m_Layers; }
+    TEArray<TilemapLayer> &GetLayersMutable() { return m_Layers; }
     const TEArray<TileData> &GetTiles() const; // Compatibility with legacy single-layer callers
 
     // External Map Import
@@ -81,8 +97,10 @@ public:
     virtual TEString GetClassName() const override { return StaticClassName; }
 
 private:
-    AssetHandle m_TileSetHandle = 0;
     TEArray<TilemapLayer> m_Layers;
+    TEArray<EntityID> m_GeneratedColliderEntities;
+    float m_AnimTime = 0.0f;
+    bool m_CollidersDirty = false;
 };
 
 #ifdef TE_EDITOR
@@ -91,6 +109,7 @@ T_REGISTER_PROPERTY(TilemapComponent, int, GridWidth, "Grid Width")
 T_REGISTER_PROPERTY(TilemapComponent, int, GridHeight, "Grid Height")
 T_REGISTER_PROPERTY(TilemapComponent, TEVector2, TileSize, "Tile Size")
 T_REGISTER_PROPERTY(TilemapComponent, bool, AutoColliders, "Auto Colliders")
+T_REGISTER_PROPERTY(TilemapComponent, AssetHandle, TileSetHandle, "TileSet Asset")
 T_REGISTER_PRESET(TilemapComponent, "Tilemap Layer", "2D Rendering",
                   [](EntityID id, EntityManager *em) { em->AddComponent<TilemapComponent>(id); })
 #endif
