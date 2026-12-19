@@ -13,6 +13,7 @@
 #include "Layers/ProfilingLayer.hpp"
 #include "Layers/RuntimeLayer.hpp"
 #include "Layers/TimeGUILayer.hpp"
+#include "Time/Ticker.hpp"
 #include "Time/Timer.hpp"
 #include "Time/Timestep.hpp"
 #include "Log.h"
@@ -337,6 +338,8 @@ void Application::Run()
     AssetManager::Shutdown();
 
     // 6. Cleanly clear static registries and unload plugin DLLs via FreeLibrary
+    Timer::Shutdown();
+    TickerManager::Get().Clear();
     PluginManager::Shutdown();
     TEReflectionRegistry::Get().Clear();
     AudioEngine::Shutdown();

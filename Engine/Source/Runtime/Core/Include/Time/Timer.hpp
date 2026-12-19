@@ -18,6 +18,9 @@ public:
     static TimerRef NextFrame(Callback callback);
 
     static void Clear(const TimerRef &ref);
+    static void Pause(const TimerRef &ref);
+    static void Resume(const TimerRef &ref);
+    static bool IsActive(const TimerRef &ref);
     static void Update(float deltaTime);
     static void Shutdown();
 
@@ -30,6 +33,7 @@ private:
         bool loop = false;
         bool frameMode = false;
         int framesRemaining = 0;
+        bool paused = false;
     };
 
     inline static TEMap<TEString, TimerData> s_Timers;

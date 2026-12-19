@@ -1,16 +1,44 @@
 #include "PreRequisites.h"
 #include "TimerComponent.hpp"
 
+TimerComponent::~TimerComponent() { ClearAllTimers(); }
+
+void TimerComponent::OnDetach() { ClearAllTimers(); }
+
+Timer::TimerRef TimerComponent::ScheduleInternal(const TEString &name, float interval, bool repeat)
+{
+    return Timer::Set(
+        interval,
+        [this, name, repeat]()
+        {
+            DispatchScriptTimer(name);
+            if (!repeat)
+            {
+                for (int i = 0; i < (int)m_Timers.size(); ++i)
+                {
+                    if (m_Timers[i].Name == name)
+                    {
+                        m_Timers.RemoveAt(i);
+                        break;
+                    }
+                }
+            }
+        },
+        repeat);
+}
+
 void TimerComponent::AddTimer(const TEString &name, float interval, bool repeat)
 {
     for (auto &timer : m_Timers)
     {
         if (timer.Name == name)
         {
+            Timer::Clear(timer.Handle);
             timer.Interval = interval;
             timer.Remaining = interval;
             timer.bRepeat = repeat;
             timer.bActive = true;
+            timer.Handle = ScheduleInternal(name, interval, repeat);
             return;
         }
     }
@@ -21,6 +49,7 @@ void TimerComponent::AddTimer(const TEString &name, float interval, bool repeat)
     entry.Remaining = interval;
     entry.bRepeat = repeat;
     entry.bActive = true;
+    entry.Handle = ScheduleInternal(name, interval, repeat);
     m_Timers.Add(entry);
 }
 
@@ -30,6 +59,7 @@ void TimerComponent::RemoveTimer(const TEString &name)
     {
         if (m_Timers[i].Name == name)
         {
+            Timer::Clear(m_Timers[i].Handle);
             m_Timers.RemoveAt(i);
             break;
         }
@@ -42,8 +72,10 @@ void TimerComponent::ResetTimer(const TEString &name)
     {
         if (timer.Name == name)
         {
+            Timer::Clear(timer.Handle);
             timer.Remaining = timer.Interval;
             timer.bActive = true;
+            timer.Handle = ScheduleInternal(timer.Name, timer.Interval, timer.bRepeat);
             break;
         }
     }
@@ -56,6 +88,7 @@ void TimerComponent::PauseTimer(const TEString &name)
         if (timer.Name == name)
         {
             timer.bActive = false;
+            Timer::Pause(timer.Handle);
             break;
         }
     }
@@ -68,6 +101,7 @@ void TimerComponent::ResumeTimer(const TEString &name)
         if (timer.Name == name)
         {
             timer.bActive = true;
+            Timer::Resume(timer.Handle);
             break;
         }
     }
@@ -83,30 +117,11 @@ bool TimerComponent::HasTimer(const TEString &name) const
     return false;
 }
 
-void TimerComponent::Tick(float deltaTime)
+void TimerComponent::ClearAllTimers()
 {
-    for (int i = 0; i < (int)m_Timers.size(); ++i)
+    for (auto &timer : m_Timers)
     {
-        auto &timer = m_Timers[i];
-        if (!timer.bActive)
-            continue;
-
-        timer.Remaining -= deltaTime;
-        if (timer.Remaining <= 0.0f)
-        {
-            DispatchScriptTimer(timer.Name);
-
-            if (timer.bRepeat)
-            {
-                timer.Remaining += timer.Interval;
-                if (timer.Remaining <= 0.0f)
-                    timer.Remaining = timer.Interval;
-            }
-            else
-            {
-                m_Timers.RemoveAt(i);
-                --i;
-            }
-        }
+        Timer::Clear(timer.Handle);
     }
+    m_Timers.Clear();
 }
