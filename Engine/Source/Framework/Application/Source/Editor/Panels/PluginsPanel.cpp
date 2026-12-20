@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "Editor/Panels/PluginsPanel.hpp"
 #include "Plugin/PluginManager.hpp"
+#include "Utils/TEFileSystem.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Project/Project.hpp"
 #include "Editor/Panels/IEditorPanel.hpp"
@@ -25,18 +26,29 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     TimeGUI::SetNextWindowSize(TEVector2(720.0f, 520.0f), TimeGUICond_FirstUseEver);
     TimeGUI::Begin(GetTitle().c_str(), &m_Visible);
 
-    // ── 1. Top Action Bar: Search Bar & Refresh Button ────────────────────────
+    // ── 1. Top Action Bar: Search Bar, + Create Plugin & Refresh Button ───────
     float availWidth = TimeGUI::GetContentRegionAvail().x;
-    float refreshBtnWidth = 140.0f;
-    float searchWidth = availWidth - refreshBtnWidth - 12.0f;
+    float createBtnWidth = 140.0f;
+    float refreshBtnWidth = 135.0f;
+    float searchWidth = availWidth - createBtnWidth - refreshBtnWidth - 24.0f;
 
     if (m_SearchBar)
     {
-        m_SearchBar->SetSize(TEVector2(searchWidth > 180.0f ? searchWidth : 180.0f, 0.0f));
+        m_SearchBar->SetSize(TEVector2(searchWidth > 160.0f ? searchWidth : 160.0f, 0.0f));
         m_SearchBar->Draw();
     }
 
-    TimeGUI::SameLine(0, 12.0f);
+    TimeGUI::SameLine(0, 10.0f);
+    TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.16f, 0.52f, 0.36f, 0.95f));
+    TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.20f, 0.65f, 0.45f, 1.0f));
+    if (TimeGUI::Button("+ Create Plugin", TEVector2(createBtnWidth, 30.0f)))
+    {
+        m_ShowCreateWizard = !m_ShowCreateWizard;
+        m_WizardStatusMsg = "";
+    }
+    TimeGUI::PopStyleColor(2);
+
+    TimeGUI::SameLine(0, 10.0f);
     TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.18f, 0.22f, 0.30f, 0.95f));
     TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.24f, 0.32f, 0.44f, 1.0f));
     if (TimeGUI::Button("Refresh Plugins", TEVector2(refreshBtnWidth, 30.0f)))
@@ -44,6 +56,75 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         PluginManager::DiscoverPlugins();
     }
     TimeGUI::PopStyleColor(2);
+
+    if (m_ShowCreateWizard)
+    {
+        TimeGUI::Spacing();
+        TimeGUI::PushStyleColor(TimeGUICol_ChildBg, TEVector4(0.11f, 0.15f, 0.20f, 0.98f));
+        TimeGUI::BeginChild("##CreatePluginWizard", TEVector2(0.0f, 205.0f), true);
+        TimeGUI::TextColored(TEVector4(0.45f, 0.92f, 0.70f, 1.0f), "New Designer Plugin Wizard (Zero Engine C++ Required)");
+        TimeGUI::Separator();
+
+        TimeGUI::InputText("Plugin Name", m_NewPluginName);
+        TimeGUI::InputText("Author", m_NewPluginAuthor);
+        TimeGUI::InputText("Description", m_NewPluginDesc);
+
+        static const char *s_TypeLabels[] = {
+            "Designer Plugin (Zero-C++ TScript + .tecomp Components)",
+            "Content Pack (.tecomp Components + Assets Only)",
+            "C++ Native Plugin Skeleton (.dll / .so)"
+        };
+        if (TimeGUI::BeginCombo("Plugin Template", s_TypeLabels[m_NewPluginTypeIdx]))
+        {
+            for (int t = 0; t < 3; ++t)
+            {
+                bool sel = (m_NewPluginTypeIdx == t);
+                if (TimeGUI::Selectable(s_TypeLabels[t], sel))
+                    m_NewPluginTypeIdx = t;
+            }
+            TimeGUI::EndCombo();
+        }
+
+        TimeGUI::Checkbox("Generate starter .tecomp Component (auto-Inspector & .tescene ready)", &m_IncludeStarterComp);
+
+        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.18f, 0.60f, 0.40f, 1.0f));
+        if (TimeGUI::Button("Create & Enable Plugin", TEVector2(180.0f, 28.0f)))
+        {
+            TEString rootDir = Project::GetActive()
+                                   ? (Project::GetProjectDirectory() / "Plugins")
+                                   : (TEFileSystem::GetCurrentWorkingDirectory() / "Plugins/User");
+            TEString typeCode = (m_NewPluginTypeIdx == 0) ? "Script" : ((m_NewPluginTypeIdx == 1) ? "Content" : "Native");
+            TEString descPath;
+            if (PluginManager::CreateUserPlugin(rootDir, m_NewPluginName, m_NewPluginAuthor, m_NewPluginDesc, typeCode,
+                                                m_IncludeStarterComp, descPath))
+            {
+                PluginManager::DiscoverPlugins();
+                if (m_NewPluginTypeIdx != 2)
+                {
+                    PluginManager::LoadPlugin(descPath);
+                }
+                m_WizardStatusMsg = "Created & loaded: " + descPath;
+                m_ShowCreateWizard = false;
+            }
+            else
+            {
+                m_WizardStatusMsg = "Failed to create plugin. Check plugin name.";
+            }
+        }
+        TimeGUI::PopStyleColor();
+        TimeGUI::SameLine();
+        if (TimeGUI::Button("Cancel", TEVector2(90.0f, 28.0f)))
+        {
+            m_ShowCreateWizard = false;
+        }
+        if (!m_WizardStatusMsg.IsEmpty())
+        {
+            TimeGUI::SameLine();
+            TimeGUI::TextDisabled(m_WizardStatusMsg.c_str());
+        }
+        TimeGUI::EndChild();
+        TimeGUI::PopStyleColor();
+    }
 
     TimeGUI::Spacing();
     TimeGUI::Separator();
@@ -169,7 +250,10 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             if (UIToggleSwitch::DrawToggle("##PluginToggle", switchState, TEVector2(switchWidth, switchHeight)))
             {
                 PluginManager::SetPluginEnabled(plugin.Name, switchState);
-                s_PluginRestartRequired = true;
+                const bool isHot = plugin.Type.Equals("Script", ESearchCase::IgnoreCase) ||
+                                   plugin.Type.Equals("Content", ESearchCase::IgnoreCase);
+                if (!isHot)
+                    s_PluginRestartRequired = true;
             }
 
             // Generous vertical spacing between cards (12px)

@@ -14,4 +14,11 @@ public:
 
 private:
     TERef<class UISearchBar> m_SearchBar;
+    bool m_ShowCreateWizard = false;
+    TEString m_NewPluginName = "MyGameplayPlugin";
+    TEString m_NewPluginAuthor = "Creator";
+    TEString m_NewPluginDesc = "Custom designer gameplay plugin";
+    int m_NewPluginTypeIdx = 0; // 0 = Script, 1 = Content, 2 = Native
+    bool m_IncludeStarterComp = true;
+    TEString m_WizardStatusMsg;
 };

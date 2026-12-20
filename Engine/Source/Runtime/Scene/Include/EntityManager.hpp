@@ -349,6 +349,7 @@ inline bool ComponentRegistry::RegisterComponent(const TEString &className, cons
     meta.DisplayName = displayName;
     meta.TypeHashCode = typeid(T).hash_code();
     meta.Factory = [](EntityManager *em, EntityID id) { return TECast<TComponent *>(em->AddComponent<T>(id)); };
+    meta.OwnerPlugin = m_CurrentOwnerPlugin;
     m_TypeToName[meta.TypeHashCode] = className;
     return true;
 }

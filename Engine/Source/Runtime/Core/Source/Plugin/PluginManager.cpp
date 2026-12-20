@@ -1,5 +1,10 @@
 #include "PreRequisites.h"
 #include "Plugin/PluginManager.hpp"
+#include "Plugin/GameplayMessageBus.hpp"
+#include "ComponentRegistry.hpp"
+#include "DynamicSchemaComponent.hpp"
+#include "TScriptInterpreter.hpp"
+#include "TScriptParser.hpp"
 #include "Log.h"
 #include "Project/Project.hpp"
 #include "Threading/Threading.hpp"
@@ -113,6 +118,69 @@ static TEAtomic<bool> s_AsyncLoadingStarted{false};
 static TEAtomic<bool> s_AsyncLoadingComplete{false};
 static TEAtomic<bool> s_AsyncLoadingCancelled{false};
 static TEMutex s_PluginManagerMutex;
+static TEArray<TEString> s_CustomSearchDirectories;
+
+namespace
+{
+    class ScriptContentPluginInstance : public IPlugin
+    {
+    public:
+        explicit ScriptContentPluginInstance(const PluginInfo &info) : m_Info(info) {}
+        virtual void OnLoad() override {}
+        virtual void OnUnload() override {}
+        virtual TEString GetName() const override { return m_Info.Name; }
+        virtual TEString GetVersion() const override { return m_Info.Version; }
+        virtual TEString GetAuthor() const override { return m_Info.Author; }
+        virtual TEString GetDescription() const override { return m_Info.Description; }
+
+    private:
+        PluginInfo m_Info;
+    };
+
+    void RegisterPluginDynamicSchemas(const TEString &pluginDir, const TEString &pluginName)
+    {
+        if (pluginDir.IsEmpty() || !TEFileSystem::Exists(pluginDir))
+            return;
+
+        TEString compsDir = pluginDir / "Components";
+        if (TEFileSystem::Exists(compsDir) && TEFileSystem::IsDirectory(compsDir))
+        {
+            auto compFiles = TEFileSystem::GetFiles(compsDir, ".tecomp", true);
+            for (const auto &f : compFiles)
+            {
+                DynamicSchemaRegistry::Get().RegisterSchemaFromFile(f, pluginName);
+            }
+        }
+
+        auto rootCompFiles = TEFileSystem::GetFiles(pluginDir, ".tecomp", false);
+        for (const auto &f : rootCompFiles)
+        {
+            DynamicSchemaRegistry::Get().RegisterSchemaFromFile(f, pluginName);
+        }
+    }
+
+    void RunPluginEntryScript(const TEString &pluginDir, const PluginInfo &info, bool isUnload = false)
+    {
+        if (info.EntryScript.IsEmpty())
+            return;
+
+        TEString scriptPath = pluginDir / info.EntryScript;
+        if (!TEFileSystem::Exists(scriptPath))
+            return;
+
+        TEString src = TEFileSystem::ReadAllText(scriptPath);
+        TScriptProgram program;
+        if (TScriptParser::ValidateSource(src, nullptr, &program))
+        {
+            TScriptInterpreter interp;
+            interp.LoadProgram(program);
+            if (isUnload)
+                interp.DispatchDestroy();
+            else
+                interp.DispatchReady();
+        }
+    }
+}
 
 void PluginManager::Initialize()
 {
@@ -392,6 +460,13 @@ void PluginManager::DiscoverPlugins()
         searchDirs.Add(Project::GetProjectDirectory() / "Plugins");
     }
 
+    // 4. Custom registered plugin directories (user workspaces & tests)
+    for (const auto &customDir : s_CustomSearchDirectories)
+    {
+        if (!customDir.IsEmpty())
+            searchDirs.Add(customDir);
+    }
+
     // Deduplicate valid directories
     TEArray<TEString> uniqueDirs;
     for (const auto &dir : searchDirs)
@@ -521,6 +596,10 @@ bool PluginManager::ParsePluginDescriptor(const TEString &path, PluginInfo &outI
                                                      outInfo.Author = val;
                                                  else if (key == "Description")
                                                      outInfo.Description = val;
+                                                 else if (key == "Type")
+                                                     outInfo.Type = val;
+                                                 else if (key == "EntryScript")
+                                                     outInfo.EntryScript = val;
                                                  else if (key == "Enabled")
                                                      outInfo.Enabled = (val == "true" || val == "1");
 
@@ -564,9 +643,46 @@ void PluginManager::LoadPlugin(const TEString &pluginDescriptorPath)
 
     struct PluginReflectionScope
     {
-        PluginReflectionScope() { TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(true); }
-        ~PluginReflectionScope() { TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false); }
-    } reflectionScope;
+        TEString PrevCompOwner;
+        explicit PluginReflectionScope(const TEString &pluginName)
+        {
+            TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(true);
+            PrevCompOwner = ComponentRegistry::Get().GetCurrentRegistrationPlugin();
+            ComponentRegistry::Get().SetCurrentRegistrationPlugin(pluginName);
+        }
+        ~PluginReflectionScope()
+        {
+            ComponentRegistry::Get().SetCurrentRegistrationPlugin(PrevCompOwner);
+            TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false);
+        }
+    } reflectionScope(info.Name);
+
+    TEString pluginDir = pluginDescriptorPath.GetParentPath();
+    RegisterPluginDynamicSchemas(pluginDir, info.Name);
+
+    const bool isScriptOrContent =
+        info.Type.Equals("Script", ESearchCase::IgnoreCase) ||
+        info.Type.Equals("Content", ESearchCase::IgnoreCase);
+
+    if (isScriptOrContent)
+    {
+        auto instance = CreateRef<ScriptContentPluginInstance>(info);
+        LoadedPluginInstance loaded;
+        loaded.Info = info;
+        loaded.Module = nullptr;
+        loaded.Instance = instance;
+
+        {
+            TELockGuard<TEMutex> lock(s_PluginManagerMutex);
+            s_LoadedPluginInstances.Add(loaded);
+            s_LoadedPlugins.Add(info);
+        }
+
+        instance->OnLoad();
+        RunPluginEntryScript(pluginDir, info, false);
+        TE_CORE_INFO("Loaded zero-C++ designer plugin: ", info.Name, " (Type: ", info.Type, ")");
+        return;
+    }
 
     TE_CORE_INFO("Loading plugin library: ", info.LibraryPath);
 #ifdef TE_PLATFORM_WINDOWS
@@ -624,14 +740,18 @@ void PluginManager::UnloadPlugin(const TEString &name)
     {
         if (s_LoadedPluginInstances[i].Info.Name == name)
         {
+            TEString pluginDir = s_LoadedPluginInstances[i].Info.Path.GetParentPath();
+            RunPluginEntryScript(pluginDir, s_LoadedPluginInstances[i].Info, true);
             if (s_LoadedPluginInstances[i].Instance)
             {
                 s_LoadedPluginInstances[i].Instance->OnUnload();
                 s_LoadedPluginInstances[i].Instance.reset();
             }
-            TEReflectionRegistry::Get().ClearPluginRegistrations();
+            DynamicSchemaRegistry::Get().UnloadPluginSchemas(name);
+            GameplayMessageBus::Get().UnsubscribeByOwner(name);
             if (s_LoadedPluginInstances[i].Module)
             {
+                TEReflectionRegistry::Get().ClearPluginRegistrations();
                 FreeLibrary(s_LoadedPluginInstances[i].Module);
             }
             s_LoadedPluginInstances.RemoveAt(i);
@@ -717,7 +837,108 @@ void PluginManager::SetPluginEnabled(const TEString &name, bool enabled)
                 TEString projPath = Project::GetProjectDirectory() / (config.Name + ".teproj");
                 Project::SaveActive(projPath);
             }
+
+            // Zero-C++ Script/Content plugins hot-toggle instantly without editor restart!
+            const bool isHotToggleable =
+                info.Type.Equals("Script", ESearchCase::IgnoreCase) ||
+                info.Type.Equals("Content", ESearchCase::IgnoreCase);
+            if (isHotToggleable)
+            {
+                if (enabled)
+                    LoadPlugin(info.Path);
+                else
+                    UnloadPlugin(name);
+            }
             break;
         }
     }
+}
+
+void PluginManager::AddCustomSearchDirectory(const TEString &dir)
+{
+    if (dir.IsEmpty())
+        return;
+    for (const auto &existing : s_CustomSearchDirectories)
+    {
+        if (existing.Equals(dir, ESearchCase::IgnoreCase))
+            return;
+    }
+    s_CustomSearchDirectories.Add(dir);
+}
+
+bool PluginManager::IsPluginLoaded(const TEString &name)
+{
+    TELockGuard<TEMutex> lock(s_PluginManagerMutex);
+    for (const auto &inst : s_LoadedPluginInstances)
+    {
+        if (inst.Info.Name == name)
+            return true;
+    }
+    return false;
+}
+
+bool PluginManager::CreateUserPlugin(const TEString &pluginsRootDir, const TEString &name, const TEString &author,
+                                     const TEString &description, const TEString &pluginType,
+                                     bool includeSampleComponent, TEString &outDescriptorPath)
+{
+    TEString cleanName;
+    for (size_t i = 0; i < name.Length(); ++i)
+    {
+        char c = name[i];
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')
+            cleanName += c;
+    }
+    if (cleanName.IsEmpty() || pluginsRootDir.IsEmpty())
+        return false;
+
+    TEString pluginDir = pluginsRootDir / cleanName;
+    TEFileSystem::CreateDirectories(pluginDir / "Components");
+    TEFileSystem::CreateDirectories(pluginDir / "Scripts");
+    TEFileSystem::CreateDirectories(pluginDir / "Assets");
+
+    TEString resolvedType = pluginType.IsEmpty() ? TEString("Script") : pluginType;
+    TEString resolvedAuthor = author.IsEmpty() ? TEString("Creator") : author;
+    TEString resolvedDesc = description.IsEmpty() ? (cleanName + " user plugin") : description;
+
+    TEString descContent;
+    descContent += "Name: " + cleanName + "\n";
+    descContent += "Version: 1.0.0\n";
+    descContent += "Author: " + resolvedAuthor + "\n";
+    descContent += "Description: " + resolvedDesc + "\n";
+    descContent += "Type: " + resolvedType + "\n";
+    if (resolvedType.Equals("Script", ESearchCase::IgnoreCase))
+    {
+        descContent += "EntryScript: Scripts/plugin_main.tscript\n";
+    }
+    descContent += "Enabled: true\n";
+
+    outDescriptorPath = pluginDir / (cleanName + ".teplugin");
+    if (!TEFileSystem::WriteAllText(outDescriptorPath, descContent))
+        return false;
+
+    if (includeSampleComponent)
+    {
+        TEString compName = cleanName + "Component";
+        TEString compSchema;
+        compSchema += "# Designer-First Dynamic Component Schema (.tecomp)\n";
+        compSchema += "Component: " + compName + "\n";
+        compSchema += "DisplayName: " + cleanName + " Data\n";
+        compSchema += "Category: User Plugins\n";
+        compSchema += "Prop: Enabled|bool|Enabled|true\n";
+        compSchema += "Prop: Value|float|Value|100.0\n";
+        compSchema += "Prop: Tag|string|Tag|Default\n";
+        TEFileSystem::WriteAllText(pluginDir / "Components" / (compName + ".tecomp"), compSchema);
+    }
+
+    if (resolvedType.Equals("Script", ESearchCase::IgnoreCase))
+    {
+        TEString scriptSrc;
+        scriptSrc += "fn ready() {\n";
+        scriptSrc += "    broadcast_message(\"Plugin.Loaded\", \"" + cleanName + "\")\n";
+        scriptSrc += "}\n";
+        TEFileSystem::WriteAllText(pluginDir / "Scripts/plugin_main.tscript", scriptSrc);
+    }
+
+    AddCustomSearchDirectory(pluginsRootDir);
+    return true;
 }

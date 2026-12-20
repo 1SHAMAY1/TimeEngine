@@ -16,9 +16,11 @@ struct PluginInfo
     TEString Version;
     TEString Author = "TimeEngine Team";
     TEString Description;
+    TEString Type = "Native"; // "Native" (.dll/.so), "Script" (.tscript + .tecomp), or "Content" (.tecomp + assets)
+    TEString EntryScript;     // Optional relative path (e.g. "Scripts/plugin_main.tscript")
     bool Enabled = true;
     TEString Path;        // Path to the .teplugin file
-    TEString LibraryPath; // Path to the compiled .dll
+    TEString LibraryPath; // Path to the compiled .dll (if Native)
 };
 
 struct PluginProgressMessage
@@ -55,6 +57,11 @@ public:
 
     static void DiscoverPlugins();
     static bool ParsePluginDescriptor(const TEString &path, PluginInfo &outInfo);
+    static void AddCustomSearchDirectory(const TEString &dir);
+    static bool IsPluginLoaded(const TEString &name);
+    static bool CreateUserPlugin(const TEString &pluginsRootDir, const TEString &name, const TEString &author,
+                                 const TEString &description, const TEString &pluginType, bool includeSampleComponent,
+                                 TEString &outDescriptorPath);
 
 private:
     struct LoadedPluginInstance

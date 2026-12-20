@@ -33,6 +33,7 @@ struct EntityPreset
     TEString Name;     // Display name in the menu (e.g. "Point Light")
     TEString Category; // Optional category header (e.g. "Lights", "Shapes")
     EntityPresetFactory Create;
+    TEString OwnerPlugin;
 };
 
 struct ComponentMetadata
@@ -43,6 +44,7 @@ struct ComponentMetadata
     TEArray<PropertyMetadata> Properties;
     size_t TypeHashCode = typeid(void).hash_code();
     bool IsInternal = false; // If true, hidden from Hierarchy component tree (shown in Properties only)
+    TEString OwnerPlugin;
 };
 
 struct EnumMetadata
@@ -61,6 +63,58 @@ public:
     }
 
     template <typename T> bool RegisterComponent(const TEString &className, const TEString &displayName);
+
+    bool RegisterCustomComponent(const TEString &className, const TEString &displayName, ComponentFactory factory,
+                                 size_t typeHashCode = 0, const TEString &explicitOwnerPlugin = "")
+    {
+        TEString owner = explicitOwnerPlugin.IsEmpty() ? m_CurrentOwnerPlugin : explicitOwnerPlugin;
+        auto &meta = m_Components[className];
+        meta.ClassName = className;
+        meta.DisplayName = displayName;
+        meta.Factory = TEMove(factory);
+        if (typeHashCode != 0)
+        {
+            meta.TypeHashCode = typeHashCode;
+            m_TypeToName[typeHashCode] = className;
+        }
+        meta.OwnerPlugin = owner;
+        return true;
+    }
+
+    void SetCurrentRegistrationPlugin(const TEString &pluginName) { m_CurrentOwnerPlugin = pluginName; }
+    const TEString &GetCurrentRegistrationPlugin() const { return m_CurrentOwnerPlugin; }
+
+    void UnregisterPlugin(const TEString &pluginName)
+    {
+        if (pluginName.IsEmpty())
+            return;
+
+        TEArray<TEString> toRemove;
+        for (const auto &pair : m_Components)
+        {
+            if (pair.second.OwnerPlugin == pluginName)
+            {
+                toRemove.Add(pair.first);
+            }
+        }
+        for (size_t i = 0; i < toRemove.Num(); ++i)
+        {
+            const ComponentMetadata *meta = m_Components.Find(toRemove[i]);
+            if (meta && meta->TypeHashCode != 0)
+            {
+                m_TypeToName.Remove(meta->TypeHashCode);
+            }
+            m_Components.Remove(toRemove[i]);
+        }
+
+        for (size_t i = m_EntityPresets.Num(); i > 0; --i)
+        {
+            if (m_EntityPresets[i - 1].OwnerPlugin == pluginName)
+            {
+                m_EntityPresets.RemoveAt(i - 1);
+            }
+        }
+    }
 
     template <typename Class, typename Type>
     bool RegisterProperty(const TEString &className, const TEString &propName, const TEString &displayName,
@@ -254,7 +308,7 @@ public:
                 return true;
         }
 
-        m_EntityPresets.Add({name, category, TEMove(factory)});
+        m_EntityPresets.Add({name, category, TEMove(factory), m_CurrentOwnerPlugin});
 
         // Sort by category then name for clean grouping in the UI
         m_EntityPresets.Sort(
@@ -284,6 +338,7 @@ private:
     TEMap<size_t, TEString> m_TypeToName;
     TEMap<TEString, EnumMetadata> m_Enums;
     TEArray<EntityPreset> m_EntityPresets;
+    TEString m_CurrentOwnerPlugin;
 };
 
 // Mark a component as internal (hidden from Scene Hierarchy component tree)
