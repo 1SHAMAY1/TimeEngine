@@ -33,6 +33,8 @@ protected:
     virtual void OnDrawViewport(const TEVector2 &size) {}
     virtual void OnDrawViewport(EditorTab &tab, const TEVector2 &size) { OnDrawViewport(size); }
     virtual void OnDrawVarEdit(EditorTab &tab) {}
+    virtual bool HasHierarchyPanel() const { return false; }
+    virtual void OnDrawHierarchyPanel(EditorTab &tab) {}
     virtual void OnDrawCustomNodeBody(const TERef<GraphNode> &node) {}
 
     virtual void OnGraphToScript(Graph &graph, TEString &outScript) {}

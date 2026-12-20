@@ -324,14 +324,36 @@ void DualViewAssetEditor::DrawEditor(EditorTab &tab)
     if (avail.x <= 10.0f || avail.y <= 10.0f)
         return;
 
-    // Responsive partitioning: ensure right panel (Column 3) is preserved and center has full room
+    // Responsive partitioning: optional Left Hierarchy (matches UIAssetEditor 3-pane layout), Center Code/Graph, Right Preview/Properties
+    const bool showHierarchy = HasHierarchyPanel();
+    float leftPanelWidth = 0.0f;
+    if (showHierarchy)
+    {
+        leftPanelWidth = Clamp(avail.x * 0.24f, 220.0f, 320.0f);
+    }
+
     float rightPanelWidth = m_HasViewport ? (avail.x * m_ViewportSplitRatio) : 260.0f;
     if (rightPanelWidth < 220.0f)
         rightPanelWidth = 220.0f;
 
-    float remainingWidth = avail.x - rightPanelWidth - 8.0f;
+    float remainingWidth = avail.x - leftPanelWidth - rightPanelWidth - (showHierarchy ? 16.0f : 8.0f);
     if (remainingWidth < 200.0f)
         remainingWidth = 200.0f;
+
+    // Column 1 (Optional): Hierarchy & Component Details (Left — matches UIAssetEditor)
+    if (showHierarchy)
+    {
+        TimeGUI::BeginChild("##DualHierarchyChild", TEVector2(leftPanelWidth, avail.y), false);
+        if (EditorUtils::BeginCard("##DualHierarchyCard", nullptr, false))
+        {
+            TimeGUI::TextColored(TEColor(0.65f, 0.82f, 1.0f, 1.0f), "Hierarchy & Components");
+            TimeGUI::Separator();
+            OnDrawHierarchyPanel(tab);
+        }
+        EditorUtils::EndCard();
+        TimeGUI::EndChild();
+        TimeGUI::SameLine();
+    }
 
     // Center Workspace: Either Visual Graph OR Code Editor at full remaining width
     if (!m_AllowGraphView || m_ViewMode == DualEditorViewMode::CodeOnly)

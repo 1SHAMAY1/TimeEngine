@@ -29,6 +29,8 @@ protected:
     virtual void OnSyncScriptToAsset(EditorTab &tab, const TEString &inScript) override;
     virtual void OnDrawViewport(EditorTab &tab, const TEVector2 &size) override;
     virtual void OnDrawVarEdit(EditorTab &tab) override;
+    virtual bool HasHierarchyPanel() const override { return true; }
+    virtual void OnDrawHierarchyPanel(EditorTab &tab) override;
     virtual void OnGraphToScript(Graph &graph, TEString &outScript) override;
     virtual bool OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError) override;
 

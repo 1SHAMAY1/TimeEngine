@@ -1528,7 +1528,15 @@ bool EditorUtils::DrawAssetPicker(const TEString &label, AssetHandle &handle, co
     }
 
     TimeGUI::Text("%s", label.c_str());
-    TimeGUI::SameLine(130.0f);
+    float rowAvail = TimeGUI::GetContentRegionAvail().x;
+    float labelTextW = TimeGUI::CalcTextSize(label.c_str()).x;
+    float targetComboX = Max(labelTextW + 10.0f, Min(120.0f, rowAvail * 0.36f));
+    if (rowAvail > 140.0f)
+        TimeGUI::SameLine(targetComboX);
+    else
+        TimeGUI::SameLine();
+    float clearReserve = (handle != 0) ? 28.0f : 0.0f;
+    TimeGUI::SetNextItemWidth(Max(60.0f, TimeGUI::GetContentRegionAvail().x - clearReserve));
 
     static TEString s_AssetSearch;
     if (TimeGUI::BeginCombo(("##" + label + "_AssetCombo").c_str(), currentName.c_str()))

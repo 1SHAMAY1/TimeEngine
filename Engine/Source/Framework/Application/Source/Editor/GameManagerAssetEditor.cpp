@@ -429,19 +429,27 @@ void GameManagerAssetEditor::OnDrawVarEdit(EditorTab &tab)
 
     if (varsChanged)
         SyncVarsToScript(tab);
+}
 
-    // ── Embedded ECS Components (Filtered to GameManager-Relevant Components) ─
-    TimeGUI::Spacing();
-    if (TimeGUI::CollapsingHeader("Components (ECS)##GameManagerECS", TimeGUITreeNodeFlags_DefaultOpen))
+void GameManagerAssetEditor::OnDrawHierarchyPanel(EditorTab &tab)
+{
+    auto gmAsset = DynamicCastRef<GameManagerAsset>(tab.LoadedAsset);
+    if (!gmAsset)
     {
-        static const TEArray<TEString> s_GMAllowedComponents = {
-            "StateTreeComponent", "ScriptComponent", "AudioSource2DComponent",
-            "TimerComponent", "TagComponent", "TransformComponent"
-        };
-        if (m_ECSHierarchyPanel.Draw(gmAsset->GetComponents(), "GameManagerAddCompPopup", s_GMAllowedComponents))
-        {
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
+        gmAsset = CreateRef<GameManagerAsset>();
+        gmAsset->LoadFromFile(tab.AssetPath);
+        tab.LoadedAsset = gmAsset;
+    }
+    if (!gmAsset)
+        return;
+
+    static const TEArray<TEString> s_GMAllowedComponents = {
+        "StateTreeComponent", "ScriptComponent", "AudioSource2DComponent",
+        "TimerComponent", "TagComponent", "TransformComponent"
+    };
+    if (m_ECSHierarchyPanel.Draw(gmAsset->GetComponents(), "GameManagerAddCompPopup", s_GMAllowedComponents))
+    {
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 }
 

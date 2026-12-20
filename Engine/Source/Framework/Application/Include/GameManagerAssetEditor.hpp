@@ -27,6 +27,8 @@ protected:
     virtual bool OnSaveTab(EditorTab &tab, const TEString &inScript, const Graph &inGraph) override;
     virtual void OnSyncScriptToAsset(EditorTab &tab, const TEString &inScript) override;
     virtual void OnDrawVarEdit(EditorTab &tab) override;
+    virtual bool HasHierarchyPanel() const override { return true; }
+    virtual void OnDrawHierarchyPanel(EditorTab &tab) override;
     virtual void OnGraphToScript(Graph &graph, TEString &outScript) override;
     virtual bool OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError) override;
 

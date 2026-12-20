@@ -277,9 +277,6 @@ void TileSetAssetEditor::DrawAtlasPane(const TERef<TileSetAsset> &tileset, const
         {
             dl.AddRectFilled(origin, TEVector2(origin.x + canvasSize.x, origin.y + canvasSize.y),
                              TIMEGUI_COL32(25, 28, 34, 255));
-            const char *msg = m_CachedAtlasTexture ? "Atlas texture GPU handle unloaded (ID: 0)"
-                                                   : "No atlas texture assigned";
-            dl.AddText(TEVector2(origin.x + 12.0f, origin.y + 12.0f), TIMEGUI_COL32(220, 120, 100, 255), msg);
         }
 
         // Reserve layout space & capture clicks
@@ -336,6 +333,26 @@ void TileSetAssetEditor::DrawAtlasPane(const TERef<TileSetAsset> &tileset, const
                 }
                 m_SelectedTileIndex = idx;
             }
+        }
+
+        // Draw unloaded/missing texture status banner ABOVE grid lines so lines never cut through text
+        if (atlasTexID == 0)
+        {
+            const char *msg = (tileset->GetTextureAtlasHandle() != 0)
+                                  ? "Assigned texture unloaded (GPU ID: 0)"
+                                  : "No atlas texture assigned";
+            TEVector2 textSz = TimeGUI::CalcTextSize(msg);
+            float padX = 10.0f;
+            float padY = 6.0f;
+            float bannerX = origin.x + Max(6.0f, (canvasSize.x - (textSz.x + padX * 2.0f)) * 0.5f);
+            float bannerY = origin.y + Max(6.0f, (canvasSize.y - (textSz.y + padY * 2.0f)) * 0.5f);
+            dl.AddRectFilled(TEVector2(bannerX, bannerY),
+                             TEVector2(bannerX + textSz.x + padX * 2.0f, bannerY + textSz.y + padY * 2.0f),
+                             TIMEGUI_COL32(18, 20, 28, 235), 4.0f);
+            dl.AddRect(TEVector2(bannerX, bannerY),
+                       TEVector2(bannerX + textSz.x + padX * 2.0f, bannerY + textSz.y + padY * 2.0f),
+                       TIMEGUI_COL32(200, 95, 80, 180), 4.0f, 0, 1.0f);
+            dl.AddText(TEVector2(bannerX + padX, bannerY + padY), TIMEGUI_COL32(235, 130, 110, 255), msg);
         }
     }
     TimeGUI::EndChild();

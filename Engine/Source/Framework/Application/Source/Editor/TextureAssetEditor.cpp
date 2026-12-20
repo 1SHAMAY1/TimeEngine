@@ -135,10 +135,12 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     TimeGUI::Checkbox("A", &state.ChannelA);
 
-    float rightAvail = Max(200.0f, TimeGUI::GetContentRegionAvail().x);
-    float resetBtnW = 112.0f;
+    float rightAvail = Max(180.0f, TimeGUI::GetContentRegionAvail().x);
+    float resetBtnW = 104.0f;
+    float zoomLabelW = TimeGUI::CalcTextSize("Zoom").x + 12.0f;
+    float tilingLabelW = TimeGUI::CalcTextSize("UV Tiling").x + 12.0f;
     float zoomPercent = state.CanvasZoom * 100.0f;
-    TimeGUI::SetNextItemWidth(Max(120.0f, rightAvail - resetBtnW - 60.0f));
+    TimeGUI::SetNextItemWidth(Max(60.0f, rightAvail - resetBtnW - zoomLabelW - 8.0f));
     if (TimeGUI::SliderFloat("Zoom", &zoomPercent, 10.0f, 500.0f, "%.0f%%"))
         state.CanvasZoom = zoomPercent / 100.0f;
     TimeGUI::SameLine();
@@ -147,7 +149,7 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         state.CanvasZoom = 1.0f;
     }
 
-    TimeGUI::SetNextItemWidth(Max(120.0f, rightAvail - resetBtnW - 85.0f));
+    TimeGUI::SetNextItemWidth(Max(60.0f, rightAvail - resetBtnW - tilingLabelW - 8.0f));
     TimeGUI::SliderFloat("UV Tiling", &state.UVTiling, 0.5f, 4.0f, "%.1fx");
     TimeGUI::SameLine();
     if (EditorUtils::WarningIconButton("Reset Tiling", "Playback/RestartIcon", TEVector2(resetBtnW, 24.0f)))
@@ -202,8 +204,19 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     else
     {
         TimeGUI::Dummy(displaySize);
-        drawList.AddText(TEVector2(canvasPos.x + 12.0f, canvasPos.y + displaySize.y * 0.5f - 8.0f),
-                         TIMEGUI_COL32(230, 80, 80, 255), "Texture GPU Handle Unloaded (ID: 0)");
+        const char *line1 = "Texture GPU Handle Unloaded";
+        const char *line2 = "(ID: 0)";
+        TEVector2 s1 = TimeGUI::CalcTextSize(line1);
+        TEVector2 s2 = TimeGUI::CalcTextSize(line2);
+        float cy = canvasPos.y + displaySize.y * 0.5f;
+        float cx = canvasPos.x + displaySize.x * 0.5f;
+        float boxW = Min(displaySize.x - 16.0f, Max(s1.x, s2.x) + 20.0f);
+        float boxH = s1.y + s2.y + 16.0f;
+        drawList.AddRectFilled(TEVector2(cx - boxW * 0.5f, cy - boxH * 0.5f),
+                               TEVector2(cx + boxW * 0.5f, cy + boxH * 0.5f),
+                               TIMEGUI_COL32(18, 20, 28, 225), 4.0f);
+        drawList.AddText(TEVector2(cx - s1.x * 0.5f, cy - s1.y - 1.0f), TIMEGUI_COL32(230, 95, 90, 255), line1);
+        drawList.AddText(TEVector2(cx - s2.x * 0.5f, cy + 2.0f), TIMEGUI_COL32(215, 130, 120, 235), line2);
     }
 
     drawList.AddRect(canvasPos, TEVector2(canvasPos.x + displaySize.x, canvasPos.y + displaySize.y),

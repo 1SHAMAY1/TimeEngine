@@ -1177,7 +1177,7 @@ void UIAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
         if (n.ParentIndex < 0)
         {
             outMin = origin + n.Position;
-            outMax = outMin + TEVector2(Max(20.0f, n.Size.x), Max(20.0f, n.Size.y));
+            outMax = outMin + TEVector2(Max(20.0f, rootSz.x), Max(20.0f, rootSz.y));
             return true;
         }
         TEVector2 pMin(0.0f, 0.0f), pMax(0.0f, 0.0f);

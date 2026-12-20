@@ -453,25 +453,33 @@ void PlayerAssetEditor::OnDrawVarEdit(EditorTab &tab)
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
     TimeGUI::PopItemWidth();
+}
 
-    // ── Embedded ECS Components (Filtered to Player-Relevant Components) ────
-    TimeGUI::Spacing();
-    if (TimeGUI::CollapsingHeader("Components (ECS)##PlayerECS", TimeGUITreeNodeFlags_DefaultOpen))
+void PlayerAssetEditor::OnDrawHierarchyPanel(EditorTab &tab)
+{
+    auto playerAsset = DynamicCastRef<PlayerAsset>(tab.LoadedAsset);
+    if (!playerAsset)
     {
-        static const TEArray<TEString> s_PlayerAllowedComponents = {
-            "TransformComponent", "TagComponent", "SpriteComponent", "AnimatedSpriteComponent",
-            "FlipBookComponent", "AnimationStateMachine2DComponent", "ProceduralSpriteComponent",
-            "BoxColliderComponent", "CircleColliderComponent", "CapsuleColliderComponent",
-            "PolygonColliderComponent", "TriangleColliderComponent", "RigidBody2DComponent",
-            "StaticBody2DComponent", "CharacterBody2DComponent", "Area2DComponent",
-            "PlayerMovementComponent2D", "PlayerCameraComponent", "AudioSource2DComponent",
-            "AudioListenerComponent", "InputComponent", "ScriptComponent",
-            "StateTreeComponent", "TimerComponent", "VisibilityNotifierComponent"
-        };
-        if (m_ECSHierarchyPanel.Draw(playerAsset->GetComponents(), "PlayerAddCompPopup", s_PlayerAllowedComponents))
-        {
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
+        playerAsset = CreateRef<PlayerAsset>();
+        playerAsset->LoadFromFile(tab.AssetPath);
+        tab.LoadedAsset = playerAsset;
+    }
+    if (!playerAsset)
+        return;
+
+    static const TEArray<TEString> s_PlayerAllowedComponents = {
+        "TransformComponent", "TagComponent", "SpriteComponent", "AnimatedSpriteComponent",
+        "FlipBookComponent", "AnimationStateMachine2DComponent", "ProceduralSpriteComponent",
+        "BoxColliderComponent", "CircleColliderComponent", "CapsuleColliderComponent",
+        "PolygonColliderComponent", "TriangleColliderComponent", "RigidBody2DComponent",
+        "StaticBody2DComponent", "CharacterBody2DComponent", "Area2DComponent",
+        "PlayerMovementComponent2D", "PlayerCameraComponent", "AudioSource2DComponent",
+        "AudioListenerComponent", "InputComponent", "ScriptComponent",
+        "StateTreeComponent", "TimerComponent", "VisibilityNotifierComponent"
+    };
+    if (m_ECSHierarchyPanel.Draw(playerAsset->GetComponents(), "PlayerAddCompPopup", s_PlayerAllowedComponents))
+    {
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 }
 
