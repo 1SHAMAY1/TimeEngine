@@ -226,6 +226,9 @@ void EditorLayer::OnUpdate(Timestep ts)
 
 void EditorLayer::OnRender()
 {
+    // Safe to release last frame's retired framebuffer now: its RenderDrawData already executed.
+    m_RetiredFramebuffer.Reset();
+
     if (!m_Framebuffer)
     {
         uint32_t initialW = (m_PendingViewportSize.x > 0.0f) ? (uint32_t)m_PendingViewportSize.x : 1280;
@@ -243,7 +246,13 @@ void EditorLayer::OnRender()
         const FramebufferSpecification &spec = m_Framebuffer->GetSpecification();
         if (spec.Width != targetW || spec.Height != targetH)
         {
-            m_Framebuffer->Resize(targetW, targetH);
+            // Keep the previous framebuffer alive until next frame so ImGui drawData recorded
+            // on the Widget thread this frame does not bind a freed SRV/texture in RenderDrawData.
+            m_RetiredFramebuffer = m_Framebuffer;
+            FramebufferSpecification newSpec = spec;
+            newSpec.Width = targetW;
+            newSpec.Height = targetH;
+            m_Framebuffer = Framebuffer::Create(newSpec);
             if (m_LightMapFramebuffer)
                 m_LightMapFramebuffer->Resize(targetW, targetH);
         }

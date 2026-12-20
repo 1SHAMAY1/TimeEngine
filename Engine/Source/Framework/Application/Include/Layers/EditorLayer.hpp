@@ -162,6 +162,7 @@ private:
 
     // Rendering
     TERef<class Framebuffer> m_Framebuffer;
+    TERef<class Framebuffer> m_RetiredFramebuffer;
     TERef<class Framebuffer> m_LightMapFramebuffer;
     TERef<class Renderer2D> m_Renderer2D;
 
