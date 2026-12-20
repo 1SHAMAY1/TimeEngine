@@ -3,12 +3,10 @@
 #include "EngineTypes/EngineTypes.hpp"
 #include "Threading/Threading.hpp"
 #include "TScriptValue.hpp"
+#include "Reflection/TETypeIds.hpp"
 #include <cstddef>
 #include <type_traits>
 #include <utility>
-
-using TETypeId = uint32_t;
-static constexpr TETypeId TE_INVALID_TYPE_ID = 0;
 
 enum class TETypeKind : uint8_t
 {
@@ -25,12 +23,6 @@ enum class TETypeSource : uint8_t
     Plugin,
     TScript,
     EditorAsset
-};
-
-enum class TEContainerKind : uint8_t
-{
-    Single,
-    Array
 };
 
 enum TETypeFilterFlags : uint32_t
@@ -123,7 +115,7 @@ struct TE_API TEEnumEntry
     }
 };
 
-struct TE_API TEEnum
+struct TE_API TEReflectedEnum
 {
     TETypeId TypeId = TE_INVALID_TYPE_ID;
     TEString Name;
@@ -131,8 +123,8 @@ struct TE_API TEEnum
     TETypeSource Source = TETypeSource::Native;
     TEString SourceAssetPath;
 
-    TEEnum() = default;
-    TEEnum(const TEString &name, TETypeSource source = TETypeSource::Native, const TEString &assetPath = "")
+    TEReflectedEnum() = default;
+    TEReflectedEnum(const TEString &name, TETypeSource source = TETypeSource::Native, const TEString &assetPath = "")
         : Name(name), Source(source), SourceAssetPath(assetPath)
     {
     }
@@ -401,7 +393,7 @@ public:
     void RegisterStruct(const TEStruct &st);
     void UnregisterStruct(const TEString &name);
 
-    void RegisterEnum(const TEEnum &en);
+    void RegisterEnum(const TEReflectedEnum &en);
     void UnregisterEnum(const TEString &name);
 
     void RegisterAssetType(const TEString &typeName, const TEArray<TEString> &extensions,
@@ -414,14 +406,14 @@ public:
 
     const TEClass *FindClass(const TEString &name) const;
     const TEStruct *FindStruct(const TEString &name) const;
-    const TEEnum *FindEnum(const TEString &name) const;
+    const TEReflectedEnum *FindEnum(const TEString &name) const;
     const TEAssetTypeInfo *FindAssetType(const TEString &name) const;
     const TETypeDescriptor *FindDescriptor(TETypeId typeId) const;
     const TETypeDescriptor *FindDescriptor(const TEString &name) const;
 
     const TEMap<TEString, TEClass> &GetAllClasses() const { return m_Classes; }
     const TEMap<TEString, TEStruct> &GetAllStructs() const { return m_Structs; }
-    const TEMap<TEString, TEEnum> &GetAllEnums() const { return m_Enums; }
+    const TEMap<TEString, TEReflectedEnum> &GetAllEnums() const { return m_Enums; }
     const TEMap<TEString, TEAssetTypeInfo> &GetAllAssetTypes() const { return m_AssetTypes; }
     const TEArray<TETypeDescriptor> &GetAllTypeDescriptors() const { return m_Descriptors; }
 
@@ -477,7 +469,7 @@ private:
 
     TEMap<TEString, TEClass> m_Classes;
     TEMap<TEString, TEStruct> m_Structs;
-    TEMap<TEString, TEEnum> m_Enums;
+    TEMap<TEString, TEReflectedEnum> m_Enums;
     TEMap<TEString, TEAssetTypeInfo> m_AssetTypes;
     TEMap<TEString, TEFunctionThunk> m_Functions;
 
@@ -558,7 +550,7 @@ private:
     {                                                                                                                  \
         EnumType##_EnumReflector()                                                                                     \
         {                                                                                                              \
-            TEEnum en(#EnumType, TETypeSource::Native);
+            TEReflectedEnum en(#EnumType, TETypeSource::Native);
 
 #define TE_REGISTER_ENUM_VALUE(EnumType, ValueName)                                                                    \
     en.AddEntry(#ValueName, static_cast<int64_t>(EnumType::ValueName), #ValueName);

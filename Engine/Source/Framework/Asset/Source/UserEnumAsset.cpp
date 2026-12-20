@@ -34,7 +34,7 @@ void UserEnumAsset::RegisterInReflection() const
     if (!m_SourcePath.IsEmpty())
         reg.UnregisterTypesBySourcePath(m_SourcePath);
 
-    TEEnum en(m_Name, TETypeSource::EditorAsset, m_SourcePath);
+    TEReflectedEnum en(m_Name, TETypeSource::EditorAsset, m_SourcePath);
     en.Entries = m_Entries;
     reg.RegisterEnum(en);
 }

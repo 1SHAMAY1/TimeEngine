@@ -2063,8 +2063,9 @@ void SkeletalAnimationEditorMode::DrawOutlinerAndInspector()
             }
 
             bool pickerDirty = false;
-            if (EditorUtils::DrawTextureAssetPicker("Texture", m_PickerTexHandle, m_PickerTexRef, &pickerDirty))
+            if (EditorUtils::DrawAssetPicker("Texture", m_PickerTexHandle, "Texture", &pickerDirty))
             {
+                m_PickerTexRef.Reset();
                 if (m_PickerTexHandle != 0)
                 {
                     m_SlotTextureHandles[slotName] = m_PickerTexHandle;

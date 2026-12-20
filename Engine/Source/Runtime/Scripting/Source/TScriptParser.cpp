@@ -243,7 +243,7 @@ void TScriptParser::ParseStructDecl(TScriptProgram &program)
             continue;
         }
 
-        if (Match(TScriptTokenType::Equal))
+        if (Match(TScriptTokenType::Assign))
         {
             if (!IsAtEnd() && !Check(TScriptTokenType::Newline) && !Check(TScriptTokenType::Semicolon) &&
                 !Check(TScriptTokenType::RBrace))
@@ -288,7 +288,7 @@ void TScriptParser::ParseEnumDecl(TScriptProgram &program)
         {
             TScriptToken eName = Advance();
             int64_t val = nextVal;
-            if (Match(TScriptTokenType::Equal))
+            if (Match(TScriptTokenType::Assign))
             {
                 TScriptToken numTok = Advance();
                 val = numTok.lexeme.ToInt64();

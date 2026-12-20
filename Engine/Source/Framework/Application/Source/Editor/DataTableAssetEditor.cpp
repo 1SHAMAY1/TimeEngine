@@ -125,7 +125,7 @@ void DataTableAssetEditor::DrawEditor(EditorTab &tab)
                     TimeGUI::SameLine();
                     TEString inputLabel = "##" + key;
                     TimeGUI::SetNextItemWidth(100.0f);
-                    if (TimeGUI::InputText(inputLabel, val.StringVal))
+                    if (EditorUtils::DrawPropertyValueEditor(inputLabel, val, &modified))
                     {
                         modified = true;
                     }

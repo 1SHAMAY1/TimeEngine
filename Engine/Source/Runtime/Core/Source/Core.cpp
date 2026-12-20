@@ -237,10 +237,10 @@ void TEReflectionRegistry::UnregisterStruct(const TEString &name)
     }
 }
 
-void TEReflectionRegistry::RegisterEnum(const TEEnum &en)
+void TEReflectionRegistry::RegisterEnum(const TEReflectedEnum &en)
 {
     TELockGuard<TEMutex> lock(m_Mutex);
-    TEEnum copy = en;
+    TEReflectedEnum copy = en;
     TETypeId id = InternTypeIdLocked(copy.Name);
     copy.TypeId = id;
 
@@ -396,7 +396,7 @@ const TEStruct *TEReflectionRegistry::FindStruct(const TEString &name) const
     return m_Structs.Find(name);
 }
 
-const TEEnum *TEReflectionRegistry::FindEnum(const TEString &name) const
+const TEReflectedEnum *TEReflectionRegistry::FindEnum(const TEString &name) const
 {
     TELockGuard<TEMutex> lock(m_Mutex);
     return m_Enums.Find(name);
@@ -536,8 +536,8 @@ TScriptValue TEReflectionRegistry::CallUnifiedFunction(const TEString &name, TES
         return TScriptValue::Nil();
 
     TEArray<TScriptValue> arr;
-    arr.Reserve(args.Size());
-    for (size_t i = 0; i < args.Size(); ++i)
+    arr.Reserve(args.size());
+    for (size_t i = 0; i < args.size(); ++i)
         arr.Add(args[i]);
     return (*fn)(arr);
 }

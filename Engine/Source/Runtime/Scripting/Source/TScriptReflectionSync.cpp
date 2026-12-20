@@ -13,7 +13,7 @@ void TScriptReflectionSync::RegisterProgram(const TScriptProgram &program, const
         if (!enNode || enNode->enumName.IsEmpty())
             continue;
 
-        TEEnum en(enNode->enumName, TETypeSource::TScript, assetPath);
+        TEReflectedEnum en(enNode->enumName, TETypeSource::TScript, assetPath);
         for (size_t j = 0; j < enNode->entries.Num(); ++j)
         {
             en.AddEntry(enNode->entries[j].name, enNode->entries[j].value, enNode->entries[j].name);

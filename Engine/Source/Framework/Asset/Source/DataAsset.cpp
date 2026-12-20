@@ -137,7 +137,7 @@ DataPropertyValue DataPropertyValue::CreateDefaultForType(const TEString &typeNa
     {
         val.EnumVal = 0;
         val.SetTypeName(typeName);
-        if (const TEEnum *en = TEReflectionRegistry::Get().FindEnum(typeName))
+        if (const TEReflectedEnum *en = TEReflectionRegistry::Get().FindEnum(typeName))
         {
             if (en->Entries.Num() > 0)
             {
@@ -310,7 +310,7 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
     case EDataPropertyType::Enum:
     {
         val.EnumVal = 0;
-        if (const TEEnum *en = TEReflectionRegistry::Get().FindEnum(typeName))
+        if (const TEReflectedEnum *en = TEReflectionRegistry::Get().FindEnum(typeName))
         {
             int64_t parsed = 0;
             if (en->FindValueByName(str, parsed))
@@ -330,15 +330,15 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
     case EDataPropertyType::Struct:
     {
         auto &fields = val.EnsureStructFields();
-        TEArray<TEString> pairs = str.Split(';');
+        TEArray<TEString> pairs = str.Split(";");
         for (size_t i = 0; i < pairs.Num(); ++i)
         {
-            int c1 = pairs[i].Find(':');
+            int c1 = pairs[i].Find(":");
             if (c1 < 0)
                 continue;
             TEString fieldName = pairs[i].Left(c1);
             TEString rest = pairs[i].Mid(c1 + 1);
-            int c2 = rest.Find(':');
+            int c2 = rest.Find(":");
             if (c2 < 0)
                 continue;
             TEString fieldType = rest.Left(c2);

@@ -34,15 +34,13 @@ struct TE_API TScriptInstance
         return Interpreter.CallFunction(name, args);
     }
 
-    template <typename T>
-    T GetProperty(const TEString &name, const T &defaultVal = T{}) const
+    TScriptValue GetPropertyValue(const TEString &name) const
     {
-        return Interpreter.GetProperty<T>(name, defaultVal);
+        return Interpreter.GetPropertyValue(name);
     }
 
-    template <typename T>
-    void SetProperty(const TEString &name, const T &val)
+    void SetPropertyValue(const TEString &name, const TScriptValue &val)
     {
-        Interpreter.SetProperty<T>(name, val);
+        Interpreter.SetPropertyValue(name, val);
     }
 };

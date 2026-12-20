@@ -3,7 +3,7 @@
 #include "PreRequisites.h"
 #include "TScriptValue.hpp"
 #include "TScriptLexer.hpp"
-#include "Reflection/TEReflection.hpp"
+#include "Reflection/TETypeIds.hpp"
 
 enum class ASTNodeType
 {

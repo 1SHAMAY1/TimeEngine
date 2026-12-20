@@ -1386,7 +1386,7 @@ bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName,
     if (const TETypeDescriptor *desc = TEReflectionRegistry::Get().FindDescriptor(inOutTypeName))
         pillColor = GetTypeKindColor(desc->Kind);
 
-    TimeGUI::PushStyleColor(TimeGUIColor::Text, pillColor);
+    TimeGUI::PushStyleColor(TimeGUICol_Text, pillColor);
     bool openCombo = TimeGUI::BeginCombo(("##TypePicker_" + id).c_str(), display.c_str());
     TimeGUI::PopStyleColor();
 
@@ -1557,7 +1557,7 @@ bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyVal
     {
         TEString elemType = value.GetTypeName();
         auto &elems = value.EnsureArrayElements();
-        if (TimeGUI::TreeNode((label + " [" + TEString::FromInt(elems.Num()) + " " + elemType + "]").c_str()))
+        if (TimeGUI::TreeNodeEx((label + " [" + TEString::FromInt(elems.Num()) + " " + elemType + "]").c_str()))
         {
             if (TimeGUI::Button(("+ Add Element##" + label).c_str()))
             {
@@ -1679,7 +1679,7 @@ bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyVal
     case EDataPropertyType::Enum:
     {
         TEString typeName = value.GetTypeName();
-        const TEEnum *en = TEReflectionRegistry::Get().FindEnum(typeName);
+        const TEReflectedEnum *en = TEReflectionRegistry::Get().FindEnum(typeName);
         if (en && en->Entries.Num() > 0)
         {
             TEString current = en->FindDisplayNameByValue(value.EnumVal);
@@ -1716,7 +1716,7 @@ bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyVal
     {
         TEString typeName = value.GetTypeName();
         auto &fields = value.EnsureStructFields();
-        if (TimeGUI::TreeNode((label + " (" + typeName + ")").c_str()))
+        if (TimeGUI::TreeNodeEx((label + " (" + typeName + ")").c_str()))
         {
             if (const TEStruct *st = TEReflectionRegistry::Get().FindStruct(typeName))
             {

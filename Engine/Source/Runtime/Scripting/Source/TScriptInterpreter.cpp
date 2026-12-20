@@ -90,7 +90,7 @@ TScriptValue TScriptInterpreter::CallFunction(const TEString &name, TESpan<const
         return TScriptValue::Nil();
 
     const size_t paramCount = it->second->params.Num();
-    for (size_t i = 0; i < paramCount && i < args.Size(); ++i)
+    for (size_t i = 0; i < paramCount && i < args.size(); ++i)
     {
         m_Globals[it->second->params[i].name] = args[i];
     }
@@ -558,7 +558,7 @@ TScriptValue TScriptInterpreter::CallBuiltin(const TEString &name, const TEArray
             return TScriptValue::Bool(val.IsTruthy());
         if (targetType.Equals("String", ESearchCase::IgnoreCase))
             return TScriptValue::String(val.ToString());
-        if (const TEEnum *en = TEReflectionRegistry::Get().FindEnum(targetType))
+        if (const TEReflectedEnum *en = TEReflectionRegistry::Get().FindEnum(targetType))
         {
             if (val.IsString())
             {

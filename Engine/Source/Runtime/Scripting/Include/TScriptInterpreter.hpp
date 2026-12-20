@@ -2,7 +2,7 @@
 
 #include "TScriptAST.hpp"
 #include "TScriptValue.hpp"
-#include "Reflection/TEReflection.hpp"
+#include "Reflection/TETypeIds.hpp"
 
 // Forward declarations for engine types
 class Scene;
@@ -49,19 +49,15 @@ public:
 
     TScriptValue CallFunction(const TEString &name, TESpan<const TScriptValue> args = {});
 
-    template <typename T>
-    T GetProperty(const TEString &name, const T &defaultVal = T{}) const
+    TScriptValue GetPropertyValue(const TEString &name) const
     {
         const TScriptValue *found = m_Globals.Find(name);
-        if (!found)
-            return defaultVal;
-        return TEValueConverter<T>::FromValue(*found);
+        return found ? *found : TScriptValue::Nil();
     }
 
-    template <typename T>
-    void SetProperty(const TEString &name, const T &val)
+    void SetPropertyValue(const TEString &name, const TScriptValue &val)
     {
-        m_Globals[name] = TEValueConverter<T>::ToValue(val);
+        m_Globals[name] = val;
     }
 
 private:

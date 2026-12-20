@@ -11,7 +11,7 @@ class TE_API TScriptHeaderGen
 {
 public:
     static bool GenerateForProgram(const TScriptProgram &program, const TEString &outputHeaderPath);
-    static bool GenerateForEnum(const TEEnum &en, const TEString &outputHeaderPath);
+    static bool GenerateForEnum(const TEReflectedEnum &en, const TEString &outputHeaderPath);
     static bool GenerateForStruct(const TEStruct &st, const TEString &outputHeaderPath);
 
     static TEString MapTypeToCpp(const TEString &typeName, TEContainerKind container = TEContainerKind::Single);
