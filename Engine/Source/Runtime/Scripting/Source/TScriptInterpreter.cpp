@@ -10,6 +10,9 @@
 #include "EntityManager.hpp"
 #include "TransformComponent.hpp"
 #include "TagComponent.hpp"
+#include "ComponentRegistry.hpp"
+#include "SceneSerializer.hpp"
+#include "Plugin/GameplayMessageBus.hpp"
 
 void TScriptInterpreter::LoadProgram(const TScriptProgram &program)
 {
@@ -294,6 +297,214 @@ TScriptValue TScriptInterpreter::CallBuiltin(const TEString &name, const TEArray
             }
         }
         return TScriptValue::Nil();
+    }
+
+    if (name == "get_child_count" && m_Scene != nullptr)
+    {
+        uint64_t targetId = (args.size() >= 1 && args[0].IsEntity()) ? args[0].AsEntity().entityID : m_BoundEntityID;
+        if (targetId != 0)
+        {
+            if (auto *tc = m_Scene->GetEntityManager().GetComponent<TransformComponent>(targetId))
+                return TScriptValue::Number(static_cast<double>(tc->Children.Num()));
+        }
+        return TScriptValue::Number(0.0);
+    }
+
+    if (name == "get_child_at" && args.size() >= 1 && m_Scene != nullptr)
+    {
+        int idx = static_cast<int>(args[0].AsNumber());
+        uint64_t targetId = (args.size() >= 2 && args[1].IsEntity()) ? args[1].AsEntity().entityID : m_BoundEntityID;
+        if (targetId != 0 && idx >= 0)
+        {
+            if (auto *tc = m_Scene->GetEntityManager().GetComponent<TransformComponent>(targetId))
+            {
+                if (static_cast<size_t>(idx) < tc->Children.Num())
+                    return TScriptValue::Entity(tc->Children[static_cast<size_t>(idx)]);
+            }
+        }
+        return TScriptValue::Nil();
+    }
+
+    if (name == "remove_component" && args.size() >= 1 && m_Scene != nullptr)
+    {
+        TEString compName = args[0].ToString();
+        uint64_t targetId = (args.size() >= 2 && args[1].IsEntity()) ? args[1].AsEntity().entityID : m_BoundEntityID;
+        if (targetId != 0 && compName != "TransformComponent" && compName != "TagComponent")
+        {
+            auto &em = m_Scene->GetEntityManager();
+            auto allComps = em.GetAllComponents(targetId);
+            for (TComponent *comp : allComps)
+            {
+                if (comp && comp->GetClassName() == compName)
+                {
+                    em.RemoveComponentInstance(targetId, comp);
+                    return TScriptValue::Bool(true);
+                }
+            }
+        }
+        return TScriptValue::Bool(false);
+    }
+
+    if (name == "get_component_prop" && args.size() >= 2 && m_Scene != nullptr)
+    {
+        TEString compName = args[0].ToString();
+        TEString propName = args[1].ToString();
+        uint64_t targetId = (args.size() >= 3 && args[2].IsEntity()) ? args[2].AsEntity().entityID : m_BoundEntityID;
+        if (targetId != 0)
+        {
+            const auto *meta = ComponentRegistry::Get().GetMetadata(compName);
+            if (meta)
+            {
+                auto allComps = m_Scene->GetEntityManager().GetAllComponents(targetId);
+                for (TComponent *comp : allComps)
+                {
+                    if (comp && comp->GetClassName() == compName)
+                    {
+                        for (const auto &prop : meta->Properties)
+                        {
+                            if (prop.Name == propName && prop.SerializeFunc)
+                            {
+                                TEString raw = prop.SerializeFunc(comp);
+                                if (raw == "true")
+                                    return TScriptValue::Bool(true);
+                                if (raw == "false")
+                                    return TScriptValue::Bool(false);
+                                // Numeric check (single scalar number)
+                                bool isNum = !raw.IsEmpty();
+                                bool seenDot = false;
+                                for (size_t c = 0; c < raw.Length(); ++c)
+                                {
+                                    char ch = raw[c];
+                                    if (c == 0 && (ch == '-' || ch == '+'))
+                                        continue;
+                                    if (ch == '.' && !seenDot)
+                                    {
+                                        seenDot = true;
+                                        continue;
+                                    }
+                                    if (ch < '0' || ch > '9')
+                                    {
+                                        isNum = false;
+                                        break;
+                                    }
+                                }
+                                if (isNum && !(raw.Length() == 1 && (raw[0] == '-' || raw[0] == '+' || raw[0] == '.')))
+                                    return TScriptValue::Number(static_cast<double>(raw.ToFloat()));
+                                return TScriptValue::String(raw);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return TScriptValue::Nil();
+    }
+
+    if (name == "set_component_prop" && args.size() >= 3 && m_Scene != nullptr)
+    {
+        TEString compName = args[0].ToString();
+        TEString propName = args[1].ToString();
+        TEString serializedVal = args[2].ToString();
+        uint64_t targetId = (args.size() >= 4 && args[3].IsEntity()) ? args[3].AsEntity().entityID : m_BoundEntityID;
+        if (targetId != 0)
+        {
+            const auto *meta = ComponentRegistry::Get().GetMetadata(compName);
+            if (meta)
+            {
+                auto allComps = m_Scene->GetEntityManager().GetAllComponents(targetId);
+                for (TComponent *comp : allComps)
+                {
+                    if (comp && comp->GetClassName() == compName)
+                    {
+                        for (const auto &prop : meta->Properties)
+                        {
+                            if (prop.Name == propName && prop.DeserializeFunc)
+                            {
+                                prop.DeserializeFunc(comp, serializedVal);
+                                return TScriptValue::Bool(true);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return TScriptValue::Bool(false);
+    }
+
+    if (name == "instantiate_subscene" && args.size() >= 1 && m_Scene != nullptr)
+    {
+        TEString scenePath = args[0].ToString();
+        EntityID parentId = (args.size() >= 2 && args[1].IsEntity()) ? args[1].AsEntity().entityID : m_BoundEntityID;
+        SceneSerializer ser(TERef<Scene>(m_Scene, [](Scene *) {}));
+        TEArray<EntityID> roots;
+        TEArray<EntityID> allSpawned;
+        if (ser.DeserializeInto(scenePath, parentId, roots, allSpawned) && !roots.IsEmpty())
+        {
+            for (EntityID sid : allSpawned)
+            {
+                if (auto *tc = m_Scene->GetEntityManager().GetComponent<TransformComponent>(sid))
+                    tc->bIsSubSceneInstance = true;
+            }
+            return TScriptValue::Entity(roots[0]);
+        }
+        return TScriptValue::Nil();
+    }
+
+    if (name == "broadcast_message" && args.size() >= 1)
+    {
+        TEString channel = args[0].ToString();
+        GameplayMessagePayload payload;
+        if (args.size() == 2)
+        {
+            payload.SetString("value", args[1].ToString());
+        }
+        else
+        {
+            for (size_t i = 1; i + 1 < args.size(); i += 2)
+            {
+                payload.SetString(args[i].ToString(), args[i + 1].ToString());
+            }
+        }
+        GameplayMessageBus::Get().Broadcast(channel, payload);
+        return TScriptValue::Bool(true);
+    }
+
+    if (name == "get_message_field" && args.size() >= 1)
+    {
+        TEString channel = args[0].ToString();
+        TEString key = (args.size() >= 2) ? args[1].ToString() : TEString("value");
+        GameplayMessagePayload payload;
+        if (GameplayMessageBus::Get().TryGetLastPayload(channel, payload) && payload.Contains(key))
+        {
+            return TScriptValue::String(payload.GetString(key));
+        }
+        return TScriptValue::Nil();
+    }
+
+    if (name == "get_message_count" && args.size() >= 1)
+    {
+        return TScriptValue::Number(
+            static_cast<double>(GameplayMessageBus::Get().GetBroadcastCount(args[0].ToString())));
+    }
+
+    if (name == "lerp_float" && args.size() >= 3)
+    {
+        double a = args[0].AsNumber();
+        double b = args[1].AsNumber();
+        double t = args[2].AsNumber();
+        return TScriptValue::Number(a + (b - a) * t);
+    }
+
+    if (name == "smoothstep" && args.size() >= 3)
+    {
+        double e0 = args[0].AsNumber();
+        double e1 = args[1].AsNumber();
+        double x = args[2].AsNumber();
+        double denom = (e1 - e0);
+        double t = (denom != 0.0) ? ((x - e0) / denom) : 0.0;
+        if (t < 0.0) t = 0.0;
+        if (t > 1.0) t = 1.0;
+        return TScriptValue::Number(t * t * (3.0 - 2.0 * t));
     }
 
     // Fallback to Global Reflected Functions
