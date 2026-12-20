@@ -162,6 +162,35 @@ bool UIAsset::LoadFromFile(const TEString &path)
                 }
                 return true;
             }
+            if (trimmed.StartsWith("SubWidget: "))
+            {
+                TEArray<TEString> parts = trimmed.Mid(11).Split("|");
+                if (parts.Num() >= 2)
+                {
+                    int idx = parts[0].ToInt();
+                    if (idx >= 0 && idx < static_cast<int>(m_Nodes.Num()))
+                    {
+                        m_Nodes[static_cast<size_t>(idx)].SubWidgetAssetPath = parts[1];
+                    }
+                }
+                return true;
+            }
+            if (trimmed.StartsWith("Override: "))
+            {
+                TEArray<TEString> parts = trimmed.Mid(10).Split("|");
+                if (parts.Num() >= 4)
+                {
+                    int idx = parts[0].ToInt();
+                    if (idx >= 0 && idx < static_cast<int>(m_Nodes.Num()))
+                    {
+                        UIAssetVariableDef ov;
+                        ov.Name = parts[1];
+                        ov.Value = DataPropertyValue::FromString(DataPropertyValue::TypeFromTypeName(parts[2]), parts[3], parts[2]);
+                        m_Nodes[static_cast<size_t>(idx)].InstanceOverrides.Add(ov);
+                    }
+                }
+                return true;
+            }
             if (trimmed.StartsWith("ECSNode: ") || trimmed.StartsWith("ECSComp: ") || trimmed.StartsWith("ECSProp: "))
             {
                 ecsText += trimmed + "\n";
@@ -274,6 +303,16 @@ bool UIAsset::SaveToFile(const TEString &path)
         {
             output += "TexPath: " + TEString::FromInt(static_cast<int>(i)) + "|" + n.TexturePath + "\n";
         }
+        if (!n.SubWidgetAssetPath.IsEmpty())
+        {
+            output += "SubWidget: " + TEString::FromInt(static_cast<int>(i)) + "|" + n.SubWidgetAssetPath + "\n";
+            for (size_t ov = 0; ov < n.InstanceOverrides.Num(); ++ov)
+            {
+                const auto &v = n.InstanceOverrides[ov];
+                output += "Override: " + TEString::FromInt(static_cast<int>(i)) + "|" + v.Name + "|" +
+                          v.Value.GetTypeName() + "|" + v.Value.ToString() + "\n";
+            }
+        }
         for (size_t b = 0; b < n.Bindings.Num(); ++b)
         {
             output += "Bind: " + TEString::FromInt(static_cast<int>(i)) + "|" + n.Bindings[b].TargetProperty + "|" +
@@ -314,15 +353,15 @@ void UIAsset::OnContentBrowserCreate(const TEString &path)
     SaveToFile(finalPath);
 }
 
-TERef<UIWidget> UIAsset::InstantiateWidgetTree() const
+TERef<UIWidget> UIAsset::InstantiateWidgetTree(int recursionDepth, const TESet<TEString> *visitedPaths) const
 {
-    if (m_Nodes.Num() == 0)
+    if (m_Nodes.Num() == 0 || recursionDepth >= 16)
         return nullptr;
 
     TEArray<TERef<UIWidget>> createdWidgets;
     createdWidgets.Reserve(m_Nodes.Num());
 
-    // Instantiate default ViewModel & seed with UIAsset's variable container
+    // Instantiate default ViewModel & seed with UIAsset's variable container (CDO defaults)
     TERef<TEViewModel> vm = TEViewModelRegistry::Get().Create(m_DefaultViewModelType);
     if (!vm)
         vm = CreateRef<TEViewModel>();
@@ -334,14 +373,62 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree() const
     for (size_t i = 0; i < m_Nodes.Num(); ++i)
     {
         const auto &def = m_Nodes[i];
-        TERef<UIWidget> widget = UIWidgetRegistry::Get().Create(def.Type, def.ID);
-        if (!widget)
+        TERef<UIWidget> widget = nullptr;
+
+        // Composable UserWidget (.teui inside .teui) with CDO -> Instance Override separation & cycle guard
+        if (!def.SubWidgetAssetPath.IsEmpty())
         {
-            auto border = CreateRef<UIBorder>(def.Color, TEVector4(0.24f, 0.30f, 0.42f, 1.0f), 6.0f, def.ID);
-            widget = border;
+            bool hasCycle = (visitedPaths && visitedPaths->Contains(def.SubWidgetAssetPath));
+            if (!hasCycle && TEFileSystem::Exists(def.SubWidgetAssetPath))
+            {
+                UIAsset subAsset;
+                if (subAsset.LoadFromFile(def.SubWidgetAssetPath))
+                {
+                    // Apply per-instance overrides on top of subAsset's loaded CDO defaults
+                    auto &subVars = subAsset.GetVariablesMutable();
+                    for (size_t ov = 0; ov < def.InstanceOverrides.Num(); ++ov)
+                    {
+                        const auto &ovDef = def.InstanceOverrides[ov];
+                        bool matched = false;
+                        for (size_t sv = 0; sv < subVars.Num(); ++sv)
+                        {
+                            if (subVars[sv].Name == ovDef.Name)
+                            {
+                                subVars[sv].Value = ovDef.Value;
+                                matched = true;
+                                break;
+                            }
+                        }
+                        if (!matched)
+                            subVars.Add(ovDef);
+                    }
+                    TESet<TEString> nextVisited;
+                    if (visitedPaths)
+                        nextVisited = *visitedPaths;
+                    nextVisited.Add(def.SubWidgetAssetPath);
+                    widget = subAsset.InstantiateWidgetTree(recursionDepth + 1, &nextVisited);
+                }
+            }
+            if (!widget)
+            {
+                auto placeholder = CreateRef<UIBorder>(TEVector4(0.28f, 0.16f, 0.18f, 0.90f),
+                                                       TEVector4(0.85f, 0.32f, 0.32f, 1.0f), 4.0f, def.ID);
+                widget = placeholder;
+            }
+        }
+        else
+        {
+            widget = UIWidgetRegistry::Get().Create(def.Type, def.ID);
+            if (!widget)
+            {
+                auto border = CreateRef<UIBorder>(def.Color, TEVector4(0.24f, 0.30f, 0.42f, 1.0f), 6.0f, def.ID);
+                widget = border;
+            }
         }
 
-        if (def.Type == "UIBorder")
+        if (def.SubWidgetAssetPath.IsEmpty())
+        {
+            if (def.Type == "UIBorder")
         {
             auto border = StaticCastRef<UIBorder>(widget);
             border->SetCustomBackgroundColor(def.Color);
@@ -391,6 +478,7 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree() const
             auto cb = StaticCastRef<UICheckBox>(widget);
             cb->SetLabel(def.Text.empty() ? def.ID : def.Text);
             cb->SetChecked(def.Value > 0.5f);
+        }
         }
 
         if (widget)

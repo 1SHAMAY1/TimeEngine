@@ -6,6 +6,7 @@
 #include "UIWidget.hpp"
 #include "Widgets/UIContainers.hpp"
 #include "EngineTypes/TEString.hpp"
+#include "EngineTypes/TESet.hpp"
 
 struct UIAssetVariableDef
 {
@@ -32,6 +33,8 @@ struct UIWidgetNodeDef
     UIMargin NineSliceMargins;
     uint32_t TextureID = 0;
     TEString TexturePath = "";
+    TEString SubWidgetAssetPath = ""; // Composable UserWidget (.teui) CDO reference (e.g., HealthBar.teui)
+    TEArray<UIAssetVariableDef> InstanceOverrides; // Per-instance overrides over SubWidget's CDO variables
     TEString InputActionName = "";
     TEString TScriptPath = "";
     TEArray<UIBindingEntry> Bindings;
@@ -75,7 +78,7 @@ public:
     AssetComponentContainer &GetComponentContainer() { return m_Components; }
     const AssetComponentContainer &GetComponentContainer() const { return m_Components; }
 
-    TERef<UIWidget> InstantiateWidgetTree() const;
+    TERef<UIWidget> InstantiateWidgetTree(int recursionDepth = 0, const TESet<TEString> *visitedPaths = nullptr) const;
 
     // Gameplay Widget Factory API (usable from C++ and TScript)
     static TERef<UIWidget> CreateWidget(const TEString &uiAssetPath);

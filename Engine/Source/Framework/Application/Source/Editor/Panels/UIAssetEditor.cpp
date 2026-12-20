@@ -2,6 +2,7 @@
 #include "Editor/Panels/UIAssetEditor.hpp"
 #include "Editor/DualViewDSLParser.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorUtils.hpp"
 #include "Layers/EditorLayer.hpp"
@@ -51,47 +52,26 @@ void UIAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 
 static TEString NormalizeUIWidgetType(const TEString &keyword)
 {
-    if (keyword.Equals("UIBorder", ESearchCase::IgnoreCase) || keyword.Equals("border", ESearchCase::IgnoreCase))
-        return "UIBorder";
-    if (keyword.Equals("UIButton", ESearchCase::IgnoreCase) || keyword.Equals("button", ESearchCase::IgnoreCase))
-        return "UIButton";
-    if (keyword.Equals("UIText", ESearchCase::IgnoreCase) || keyword.Equals("text", ESearchCase::IgnoreCase) ||
-        keyword.Equals("label", ESearchCase::IgnoreCase))
+    if (keyword.Equals("label", ESearchCase::IgnoreCase))
         return "UIText";
-    if (keyword.Equals("UISlider", ESearchCase::IgnoreCase) || keyword.Equals("slider", ESearchCase::IgnoreCase))
-        return "UISlider";
-    if (keyword.Equals("UIScrollBox", ESearchCase::IgnoreCase) || keyword.Equals("scrollbox", ESearchCase::IgnoreCase))
-        return "UIScrollBox";
-    if (keyword.Equals("UISizeBox", ESearchCase::IgnoreCase) || keyword.Equals("sizebox", ESearchCase::IgnoreCase))
-        return "UISizeBox";
-    if (keyword.Equals("UIStackBox", ESearchCase::IgnoreCase) || keyword.Equals("stackbox", ESearchCase::IgnoreCase))
-        return "UIStackBox";
-    if (keyword.Equals("UIImage", ESearchCase::IgnoreCase) || keyword.Equals("image", ESearchCase::IgnoreCase))
-        return "UIImage";
-    if (keyword.Equals("UIProgressBar", ESearchCase::IgnoreCase) || keyword.Equals("progressbar", ESearchCase::IgnoreCase))
-        return "UIProgressBar";
-    if (keyword.Equals("UICheckBox", ESearchCase::IgnoreCase) || keyword.Equals("checkbox", ESearchCase::IgnoreCase))
-        return "UICheckBox";
-    if (keyword.Equals("UIComboBox", ESearchCase::IgnoreCase) || keyword.Equals("combobox", ESearchCase::IgnoreCase))
-        return "UIComboBox";
-    if (keyword.Equals("UICanvasPanel", ESearchCase::IgnoreCase) || keyword.Equals("canvas", ESearchCase::IgnoreCase))
-        return "UICanvasPanel";
-    if (keyword.Equals("UIGridPanel", ESearchCase::IgnoreCase) || keyword.Equals("grid", ESearchCase::IgnoreCase))
-        return "UIGridPanel";
-    if (keyword.Equals("UISpacer", ESearchCase::IgnoreCase) || keyword.Equals("spacer", ESearchCase::IgnoreCase))
-        return "UISpacer";
-    if (keyword.Equals("UITextBox", ESearchCase::IgnoreCase) || keyword.Equals("textbox", ESearchCase::IgnoreCase))
-        return "UITextBox";
-    if (keyword.Equals("UIToggleSwitch", ESearchCase::IgnoreCase) || keyword.Equals("toggle", ESearchCase::IgnoreCase))
+    if (keyword.Equals("toggle", ESearchCase::IgnoreCase))
         return "UIToggleSwitch";
-    if (keyword.Equals("UISearchBar", ESearchCase::IgnoreCase) || keyword.Equals("searchbar", ESearchCase::IgnoreCase))
-        return "UISearchBar";
-    if (keyword.Equals("UITileView", ESearchCase::IgnoreCase) || keyword.Equals("tileview", ESearchCase::IgnoreCase))
-        return "UITileView";
-    if (keyword.Equals("UITreeView", ESearchCase::IgnoreCase) || keyword.Equals("treeview", ESearchCase::IgnoreCase))
-        return "UITreeView";
-    if (keyword.Equals("UICodeEdit", ESearchCase::IgnoreCase) || keyword.Equals("codeedit", ESearchCase::IgnoreCase))
-        return "UICodeEdit";
+    if (keyword.Equals("canvas", ESearchCase::IgnoreCase))
+        return "UICanvasPanel";
+    if (keyword.Equals("grid", ESearchCase::IgnoreCase))
+        return "UIGridPanel";
+    if (keyword.Equals("subwidget", ESearchCase::IgnoreCase) || keyword.Equals("userwidget", ESearchCase::IgnoreCase))
+        return "UISubWidget";
+
+    const auto &all = UIWidgetRegistry::Get().GetAll();
+    for (size_t i = 0; i < all.Num(); ++i)
+    {
+        const TEString &t = all[i].TypeName;
+        if (t.Equals(keyword, ESearchCase::IgnoreCase))
+            return t;
+        if (t.StartsWith("UI") && t.Mid(2).Equals(keyword, ESearchCase::IgnoreCase))
+            return t;
+    }
     return keyword;
 }
 
@@ -171,6 +151,8 @@ void UIAssetEditor::CollectPreviewNodes(const DSLBlock &block, int parentIndex)
             def.MaxValue = mx->ToFloat();
         if (auto *tex = block.Properties.Find("texture"))
             def.TexturePath = DualViewDSLParser::Unquote(*tex);
+        if (auto *sw = block.Properties.Find("subwidget"))
+            def.SubWidgetAssetPath = DualViewDSLParser::Unquote(*sw);
 
         const TEString *sliceProp = block.Properties.Find("nine_slice");
         if (!sliceProp)
@@ -284,6 +266,8 @@ void UIAssetEditor::SyncNodesToScript(EditorTab &tab)
             out += indent + "    text = \"" + n.Text + "\"\n";
         if (!n.TexturePath.IsEmpty())
             out += indent + "    texture = \"" + n.TexturePath + "\"\n";
+        if (!n.SubWidgetAssetPath.IsEmpty())
+            out += indent + "    subwidget = \"" + n.SubWidgetAssetPath + "\"\n";
         if (n.NineSliceMargins.Left != 0.0f || n.NineSliceMargins.Top != 0.0f ||
             n.NineSliceMargins.Right != 0.0f || n.NineSliceMargins.Bottom != 0.0f)
         {
@@ -454,6 +438,44 @@ void UIAssetEditor::DrawEditor(EditorTab &tab)
                     TimeGUI::EndMenu();
                 }
             }
+            if (TimeGUI::BeginMenu("User Created (.teui)"))
+            {
+                TEArray<TEPair<AssetHandle, TEString>> uiAssets = AssetRegistry::GetAssetsByExtensions({".teui"});
+                int addedCount = 0;
+                for (size_t u = 0; u < uiAssets.Num(); ++u)
+                {
+                    const TEString &path = uiAssets[u].Value;
+                    if (path == tab.AssetPath)
+                        continue; // Prevent self-recursion
+                    TEString assetName = path.GetStem();
+                    if (!m_PaletteFilter.IsEmpty() && !assetName.Contains(m_PaletteFilter, ESearchCase::IgnoreCase))
+                        continue;
+                    addedCount++;
+                    if (TimeGUI::MenuItem(assetName.c_str()))
+                    {
+                        UIWidgetNodeDef nd;
+                        nd.Type = "UISubWidget";
+                        nd.ID = assetName + "_" + TEString::FromInt(static_cast<int>(m_PreviewNodes.Num()));
+                        nd.ParentIndex = (m_SelectedNodeIndex >= 0) ? m_SelectedNodeIndex : (m_PreviewNodes.IsEmpty() ? -1 : 0);
+                        nd.SubWidgetAssetPath = path;
+                        nd.Size = TEVector2(220.0f, 80.0f);
+
+                        // Seed instance overrides with the child UserWidget's CDO variables
+                        UIAsset subCDO;
+                        if (subCDO.LoadFromFile(path))
+                        {
+                            nd.InstanceOverrides = subCDO.GetVariables();
+                        }
+
+                        m_SelectedNodeIndex = static_cast<int>(m_PreviewNodes.Num());
+                        m_PreviewNodes.Add(nd);
+                        SyncNodesToScript(tab);
+                    }
+                }
+                if (addedCount == 0)
+                    TimeGUI::TextDisabled("(No other .teui assets registered)");
+                TimeGUI::EndMenu();
+            }
             TimeGUI::EndPopup();
         }
 
@@ -596,6 +618,22 @@ void UIAssetEditor::DrawSelectedWidgetDetails(EditorTab &tab)
 
     TimeGUI::TextColored(TEColor(1.0f, 0.82f, 0.35f, 1.0f), "%s (%s)", node.ID.c_str(), node.Type.c_str());
     TimeGUI::TextDisabled(isRoot ? "CDO / Root Defaults (saved to .teui)" : "CDO / Child Defaults (saved to .teui)");
+    if (!node.SubWidgetAssetPath.IsEmpty())
+    {
+        TimeGUI::TextColored(TEColor(0.45f, 0.85f, 1.0f, 1.0f), "UserWidget CDO: %s", node.SubWidgetAssetPath.c_str());
+        if (node.InstanceOverrides.Num() > 0)
+        {
+            TimeGUI::TextDisabled("Instance Overrides (does not modify CDO):");
+            for (size_t ov = 0; ov < node.InstanceOverrides.Num(); ++ov)
+            {
+                TimeGUI::PushID(static_cast<int>(ov) + 10000);
+                bool ovDirty = false;
+                if (EditorUtils::DrawPropertyValueEditor(node.InstanceOverrides[ov].Name, node.InstanceOverrides[ov].Value, &ovDirty) || ovDirty)
+                    changed = true;
+                TimeGUI::PopID();
+            }
+        }
+    }
     TimeGUI::Separator();
 
     changed |= TimeGUI::InputText("ID", node.ID);
