@@ -289,9 +289,25 @@ void UIWidget::SetReflectedProperty(const TEString &propName, const TScriptValue
 
 void UIWidget::DrawDebugOverlay(TimeGUIDrawList &dl, const TEVector2 &minPos, const TEVector2 &maxPos) const
 {
-    dl.AddRect(minPos, maxPos, TIMEGUI_COL32(80, 210, 255, 190), 0.0f, 0, 1.0f);
-    TEString tag = m_ID.IsEmpty() ? GetWidgetTypeName() : (m_ID + " [" + GetWidgetTypeName() + "]");
-    dl.AddText(TEVector2(minPos.x + 2.0f, minPos.y + 1.0f), TIMEGUI_COL32(120, 230, 255, 220), tag.c_str());
+    dl.AddRect(minPos, maxPos, TIMEGUI_COL32(80, 210, 255, 210), 0.0f, 0, 1.2f);
+    float w = maxPos.x - minPos.x;
+    float h = maxPos.y - minPos.y;
+    TEString tag = (m_ID.IsEmpty() ? GetWidgetTypeName() : (m_ID + " [" + GetWidgetTypeName() + "]")) +
+                   "  " + TEString::FromInt(static_cast<int>(w)) + "x" + TEString::FromInt(static_cast<int>(h));
+    dl.AddText(TEVector2(minPos.x + 3.0f, minPos.y + 2.0f), TIMEGUI_COL32(130, 235, 255, 240), tag.c_str());
+
+    // Pivot / Alignment marker
+    TEVector2 pivot(minPos.x + w * m_CanvasSlot.Alignment.x, minPos.y + h * m_CanvasSlot.Alignment.y);
+    dl.AddCircleFilled(pivot, 3.0f, TIMEGUI_COL32(255, 210, 60, 235), 8);
+
+    // Anchor indicator lines
+    const auto &aMin = m_CanvasSlot.Anchors.Minimum;
+    const auto &aMax = m_CanvasSlot.Anchors.Maximum;
+    if (aMin.x != 0.0f || aMin.y != 0.0f || aMax.x != 0.0f || aMax.y != 0.0f)
+    {
+        dl.AddLine(TEVector2(minPos.x, minPos.y - 6.0f), TEVector2(minPos.x, minPos.y), TIMEGUI_COL32(80, 240, 140, 200), 1.0f);
+        dl.AddLine(TEVector2(minPos.x - 6.0f, minPos.y), TEVector2(minPos.x, minPos.y), TIMEGUI_COL32(80, 240, 140, 200), 1.0f);
+    }
 }
 
 TERef<UIWidget> UIWidget::FindWidget(const TEString &id)

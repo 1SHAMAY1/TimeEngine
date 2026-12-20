@@ -383,8 +383,8 @@ void UIAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     // ── Exact UE5-Style 3-Column Layout: Left | Middle | Right ───────────────
-    float leftW = Max(240.0f, avail.x * 0.25f);
-    float midW = Max(260.0f, avail.x * 0.36f);
+    float leftW = Max(290.0f, avail.x * 0.28f);
+    float midW = Max(250.0f, avail.x * 0.34f);
     float rightW = Max(240.0f, avail.x - leftW - midW - 12.0f);
 
     // LEFT: Palette (+ Add Widget) + Hierarchy Tree + Details / ECS Tabs
@@ -583,44 +583,76 @@ void UIAssetEditor::DrawSelectedWidgetDetails(EditorTab &tab)
 
     UIWidgetNodeDef &node = m_PreviewNodes[static_cast<size_t>(m_SelectedNodeIndex)];
     bool changed = false;
+    bool isRoot = (node.ParentIndex < 0);
+    bool isContainer = (node.Type == "UIBorder" || node.Type == "UICanvasPanel" || node.Type == "UIScrollBox" ||
+                        node.Type == "UIStackBox" || node.Type == "UISizeBox" || node.Type == "UIGridPanel" ||
+                        node.Type == "UISpacer");
 
     TimeGUI::TextColored(TEColor(1.0f, 0.82f, 0.35f, 1.0f), "%s (%s)", node.ID.c_str(), node.Type.c_str());
+    TimeGUI::TextDisabled(isRoot ? "CDO / Root Defaults (saved to .teui)" : "CDO / Child Defaults (saved to .teui)");
+    TimeGUI::Separator();
+
     changed |= TimeGUI::InputText("ID", node.ID);
-    changed |= TimeGUI::InputText("Text", node.Text);
-    changed |= TimeGUI::DrawVec2Control("Size", node.Size, 100.0f);
-    if (TimeGUI::DrawVec2Control("Position", node.Position, 0.0f))
+    if (!isContainer)
+        changed |= TimeGUI::InputText("Text", node.Text);
+
+    if (TimeGUI::DrawVec2Control("Size", node.Size, 100.0f))
     {
-        node.CanvasSlot.Offsets.Left = node.Position.x;
-        node.CanvasSlot.Offsets.Top = node.Position.y;
+        node.Size.x = Max(1.0f, node.Size.x);
+        node.Size.y = Max(1.0f, node.Size.y);
+        if (!isRoot && node.CanvasSlot.Anchors.Minimum.x == node.CanvasSlot.Anchors.Maximum.x)
+            node.CanvasSlot.Offsets.Right = node.Size.x;
+        if (!isRoot && node.CanvasSlot.Anchors.Minimum.y == node.CanvasSlot.Anchors.Maximum.y)
+            node.CanvasSlot.Offsets.Bottom = node.Size.y;
         changed = true;
     }
+
+    if (!isRoot)
+    {
+        if (TimeGUI::DrawVec2Control("Position", node.Position, 0.0f))
+        {
+            node.CanvasSlot.Offsets.Left = node.Position.x;
+            node.CanvasSlot.Offsets.Top = node.Position.y;
+            changed = true;
+        }
+    }
+
     TEColor col(node.Color.x, node.Color.y, node.Color.z, node.Color.w);
     if (TimeGUI::DrawColorControl("Color", col))
     {
         node.Color = col.ToVector4();
         changed = true;
     }
-    changed |= TimeGUI::InputText("Texture (.tetexture)", node.TexturePath);
 
-    // Default-on 9-slice margins ([0,0,0,0] = full image, always routed through DrawImageNineSlice)
-    TEVector4 margins(node.NineSliceMargins.Left, node.NineSliceMargins.Top,
-                      node.NineSliceMargins.Right, node.NineSliceMargins.Bottom);
-    if (TimeGUI::DrawVec4Control("9-Slice [L,T,R,B]", margins, 0.0f))
+    TimeGUI::TextDisabled("Texture (.tetexture)");
+    changed |= TimeGUI::InputText("##WidgetTexPath", node.TexturePath);
+
+    // Compact 2-row 9-slice margins (no horizontal clipping)
+    TimeGUI::TextDisabled("9-Slice Margins [L/T, R/B]");
+    TEVector2 nsLT(node.NineSliceMargins.Left, node.NineSliceMargins.Top);
+    TEVector2 nsRB(node.NineSliceMargins.Right, node.NineSliceMargins.Bottom);
+    if (TimeGUI::DrawVec2Control("L / T##NS", nsLT, 0.0f) | TimeGUI::DrawVec2Control("R / B##NS", nsRB, 0.0f))
     {
-        node.NineSliceMargins = UIMargin(Max(0.0f, margins.x), Max(0.0f, margins.y),
-                                         Max(0.0f, margins.z), Max(0.0f, margins.w));
+        node.NineSliceMargins = UIMargin(Max(0.0f, nsLT.x), Max(0.0f, nsLT.y),
+                                         Max(0.0f, nsRB.x), Max(0.0f, nsRB.y));
         changed = true;
     }
 
-    TEVector4 pad(node.Padding.Left, node.Padding.Top, node.Padding.Right, node.Padding.Bottom);
-    if (TimeGUI::DrawVec4Control("Padding [L,T,R,B]", pad, 8.0f))
+    if (isContainer)
     {
-        node.Padding = UIMargin(Max(0.0f, pad.x), Max(0.0f, pad.y),
-                                Max(0.0f, pad.z), Max(0.0f, pad.w));
-        changed = true;
+        TimeGUI::TextDisabled("Padding [L/T, R/B]");
+        TEVector2 pLT(node.Padding.Left, node.Padding.Top);
+        TEVector2 pRB(node.Padding.Right, node.Padding.Bottom);
+        if (TimeGUI::DrawVec2Control("L / T##Pad", pLT, 8.0f) | TimeGUI::DrawVec2Control("R / B##Pad", pRB, 8.0f))
+        {
+            node.Padding = UIMargin(Max(0.0f, pLT.x), Max(0.0f, pLT.y),
+                                    Max(0.0f, pRB.x), Max(0.0f, pRB.y));
+            changed = true;
+        }
     }
 
-    if (TimeGUI::CollapsingHeader("Canvas Slot", TimeGUITreeNodeFlags_DefaultOpen))
+    // Canvas Slot ONLY applies to child widgets (root has no parent container)
+    if (!isRoot && TimeGUI::CollapsingHeader("Canvas Slot", TimeGUITreeNodeFlags_DefaultOpen))
     {
         UICanvasSlot &slot = node.CanvasSlot;
 
@@ -638,14 +670,20 @@ void UIAssetEditor::DrawSelectedWidgetDetails(EditorTab &tab)
         TimeGUI::SameLine();
         if (TimeGUI::SmallButton("V")) { slot.Anchors = UIAnchor::StretchVert(); changed = true; }
 
-        changed |= TimeGUI::DrawVec2Control("Anchors Min", slot.Anchors.Minimum, 0.0f);
-        changed |= TimeGUI::DrawVec2Control("Anchors Max", slot.Anchors.Maximum, 0.0f);
+        changed |= TimeGUI::DrawVec2Control("Min", slot.Anchors.Minimum, 0.0f);
+        changed |= TimeGUI::DrawVec2Control("Max", slot.Anchors.Maximum, 0.0f);
 
-        TEVector4 offsets(slot.Offsets.Left, slot.Offsets.Top, slot.Offsets.Right, slot.Offsets.Bottom);
-        if (TimeGUI::DrawVec4Control("Offsets [L,T,R,B]", offsets, 0.0f))
+        TimeGUI::TextDisabled("Offsets [Pos/L,T | Size/R,B]");
+        TEVector2 oLT(slot.Offsets.Left, slot.Offsets.Top);
+        TEVector2 oRB(slot.Offsets.Right, slot.Offsets.Bottom);
+        if (TimeGUI::DrawVec2Control("L / T##Off", oLT, 0.0f) | TimeGUI::DrawVec2Control("R / B##Off", oRB, 0.0f))
         {
-            slot.Offsets = UIMargin(offsets.x, offsets.y, offsets.z, offsets.w);
-            node.Position = TEVector2(offsets.x, offsets.y);
+            slot.Offsets = UIMargin(oLT.x, oLT.y, oRB.x, oRB.y);
+            node.Position = TEVector2(oLT.x, oLT.y);
+            if (slot.Anchors.Minimum.x == slot.Anchors.Maximum.x)
+                node.Size.x = Max(1.0f, oRB.x);
+            if (slot.Anchors.Minimum.y == slot.Anchors.Maximum.y)
+                node.Size.y = Max(1.0f, oRB.y);
             changed = true;
         }
         changed |= TimeGUI::DrawVec2Control("Alignment", slot.Alignment, 0.0f);
@@ -755,7 +793,7 @@ void UIAssetEditor::DrawWidgetDebugRecursive(TimeGUI::TimeGUIDrawList &dl, const
 void UIAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
 {
     TimeGUI::BeginChild("UIViewportBox", size, true);
-    TimeGUI::TextColored(TEColor(0.24f, 0.88f, 0.56f, 1.0f), "[ Live UIWidget Preview ]");
+    TimeGUI::TextColored(TEColor(0.24f, 0.88f, 0.56f, 1.0f), "[ Live Runtime Preview Instance ]");
 
     if (!m_PreviewError.IsEmpty())
     {
@@ -780,7 +818,46 @@ void UIAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
 
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     if (m_DebugOverlay)
+    {
         DrawWidgetDebugRecursive(dl, m_PreviewRoot, origin);
+        // Padding inner guide for selected container & 9-slice guides
+        if (m_SelectedNodeIndex >= 0 && m_SelectedNodeIndex < static_cast<int>(m_PreviewNodes.Num()))
+        {
+            const auto &dbgNode = m_PreviewNodes[static_cast<size_t>(m_SelectedNodeIndex)];
+            TEVector2 basePos = dbgNode.Position;
+            int p = dbgNode.ParentIndex;
+            int s = 0;
+            while (p >= 0 && p < static_cast<int>(m_PreviewNodes.Num()) && s++ < 32)
+            {
+                basePos = basePos + m_PreviewNodes[static_cast<size_t>(p)].Position +
+                          TEVector2(m_PreviewNodes[static_cast<size_t>(p)].Padding.Left,
+                                    m_PreviewNodes[static_cast<size_t>(p)].Padding.Top);
+                p = m_PreviewNodes[static_cast<size_t>(p)].ParentIndex;
+            }
+            TEVector2 dMin = origin + basePos;
+            TEVector2 dMax = dMin + dbgNode.Size;
+            const auto &pad = dbgNode.Padding;
+            if (pad.Left > 0.0f || pad.Top > 0.0f || pad.Right > 0.0f || pad.Bottom > 0.0f)
+            {
+                dl.AddRect(TEVector2(dMin.x + pad.Left, dMin.y + pad.Top),
+                           TEVector2(dMax.x - pad.Right, dMax.y - pad.Bottom),
+                           TIMEGUI_COL32(80, 235, 130, 175), 0.0f, 0, 1.0f);
+            }
+            const auto &ns = dbgNode.NineSliceMargins;
+            if (ns.Left > 0.0f || ns.Top > 0.0f || ns.Right > 0.0f || ns.Bottom > 0.0f)
+            {
+                uint32_t nsCol = TIMEGUI_COL32(190, 120, 255, 200);
+                if (ns.Left > 0.0f)
+                    dl.AddLine(TEVector2(dMin.x + ns.Left, dMin.y), TEVector2(dMin.x + ns.Left, dMax.y), nsCol, 1.0f);
+                if (ns.Right > 0.0f)
+                    dl.AddLine(TEVector2(dMax.x - ns.Right, dMin.y), TEVector2(dMax.x - ns.Right, dMax.y), nsCol, 1.0f);
+                if (ns.Top > 0.0f)
+                    dl.AddLine(TEVector2(dMin.x, dMin.y + ns.Top), TEVector2(dMax.x, dMin.y + ns.Top), nsCol, 1.0f);
+                if (ns.Bottom > 0.0f)
+                    dl.AddLine(TEVector2(dMin.x, dMax.y - ns.Bottom), TEVector2(dMax.x, dMax.y - ns.Bottom), nsCol, 1.0f);
+            }
+        }
+    }
 
     // Interactive Drag-to-Move + Selection Box for the selected widget
     if (m_SelectedNodeIndex >= 0 && m_SelectedNodeIndex < static_cast<int>(m_PreviewNodes.Num()))

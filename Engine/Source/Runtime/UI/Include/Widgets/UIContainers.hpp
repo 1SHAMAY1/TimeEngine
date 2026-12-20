@@ -104,8 +104,19 @@ public:
     void SetCustomRounding(const TEOption<float> &rounding) { m_Rounding = rounding; }
     const TEOption<float> &GetCustomRounding() const { return m_Rounding; }
 
-    void SetPadding(const TEVector2 &pad) { m_Padding = pad; }
+    void SetPadding(const TEVector2 &pad)
+    {
+        m_Padding = pad;
+        m_PaddingMargin = UIMargin(pad.x, pad.y, pad.x, pad.y);
+    }
     const TEVector2 &GetPadding() const { return m_Padding; }
+
+    void SetPaddingMargin(const UIMargin &pad)
+    {
+        m_PaddingMargin = pad;
+        m_Padding = TEVector2(pad.Left, pad.Top);
+    }
+    const UIMargin &GetPaddingMargin() const { return m_PaddingMargin; }
 
     void SetNineSliceTexture(uint32_t textureId, const UIMargin &margins, const TEVector2 &texSize = {0.0f, 0.0f})
     {
@@ -154,11 +165,40 @@ public:
         }
 
         TimeGUI::BeginChild(m_ID, m_Size, m_TextureID == 0);
+        TEVector2 childOrigin = TimeGUI::GetCursorScreenPos();
+        TEVector2 parentSz = (m_Size.x > 0.0f && m_Size.y > 0.0f) ? m_Size : TimeGUI::GetContentRegionAvail();
+        TEVector2 innerOrigin(childOrigin.x, childOrigin.y);
+        TEVector2 innerSize(Max(0.0f, parentSz.x - m_PaddingMargin.Left - m_PaddingMargin.Right),
+                            Max(0.0f, parentSz.y - m_PaddingMargin.Top - m_PaddingMargin.Bottom));
+
         DrawSelf();
         for (auto &child : m_Children)
         {
-            if (child && child->IsVisible())
-                child->Draw();
+            if (!child || !child->IsVisible())
+                continue;
+
+            const UICanvasSlot &slot = child->GetCanvasSlot();
+            bool hasStretchOrAnchor = (slot.Anchors.Minimum.x != 0.0f || slot.Anchors.Minimum.y != 0.0f ||
+                                       slot.Anchors.Maximum.x != 0.0f || slot.Anchors.Maximum.y != 0.0f);
+            TEVector2 drawPos = child->GetPosition();
+            if (hasStretchOrAnchor)
+            {
+                UICanvasSlot eff = slot;
+                if (eff.Anchors.Minimum.x == eff.Anchors.Maximum.x && child->GetSize().x > 0.0f)
+                    eff.Offsets.Right = child->GetSize().x;
+                if (eff.Anchors.Minimum.y == eff.Anchors.Maximum.y && child->GetSize().y > 0.0f)
+                    eff.Offsets.Bottom = child->GetSize().y;
+                TEVector4 rect = eff.ResolveRect(innerSize);
+                drawPos = TEVector2(rect.x, rect.y);
+                if (eff.Anchors.Minimum.x != eff.Anchors.Maximum.x || eff.Anchors.Minimum.y != eff.Anchors.Maximum.y)
+                    child->SetSize(TEVector2(Max(1.0f, rect.z), Max(1.0f, rect.w)));
+            }
+
+            TEVector2 savedCursor = TimeGUI::GetCursorScreenPos();
+            TimeGUI::SetCursorScreenPos(innerOrigin + drawPos);
+            child->Draw();
+            TimeGUI::SetCursorScreenPos(savedCursor);
+            TimeGUI::Dummy(TEVector2(0.0f, 0.0f));
         }
         TimeGUI::EndChild();
 
@@ -176,6 +216,7 @@ private:
     TEOption<TEVector4> m_BorderColor;
     TEOption<float> m_Rounding;
     TEVector2 m_Padding = {8.0f, 8.0f};
+    UIMargin m_PaddingMargin = {8.0f, 8.0f, 8.0f, 8.0f};
 
     uint32_t m_TextureID = 0;
     UIMargin m_NineSliceMargins;

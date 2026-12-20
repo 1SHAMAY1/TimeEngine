@@ -347,7 +347,7 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree() const
             border->SetCustomBackgroundColor(def.Color);
             border->SetCustomBorderColor(TEVector4(0.26f, 0.34f, 0.48f, 1.0f));
             border->SetCustomRounding(6.0f);
-            border->SetPadding(TEVector2(def.Padding.Left, def.Padding.Top));
+            border->SetPaddingMargin(def.Padding);
             if (def.TextureID != 0)
                 border->SetNineSliceTexture(def.TextureID, def.NineSliceMargins);
         }
