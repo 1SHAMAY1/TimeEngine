@@ -15,6 +15,9 @@ UIWidget::~UIWidget()
     for (size_t i = 0; i < m_ViewModelListenerHandles.Num(); ++i)
         TEReflectedDelegateHub::Get().Unbind(m_ViewModelListenerHandles[i]);
     m_ViewModelListenerHandles.Clear();
+    for (const auto &[k, handle] : m_NamedVMHandles)
+        TEReflectedDelegateHub::Get().Unbind(handle);
+    m_NamedVMHandles.Clear();
     TEReflectedDelegateHub::Get().ClearForInstance(this);
 }
 
@@ -220,24 +223,9 @@ void UIWidget::SetViewModel(TERef<TEViewModel> vm)
                 if (auto self = weakSelf.lock())
                 {
                     if (args.size() > 0)
-                    {
-                        TEString changedField = args[0].ToString();
-                        TERef<TEViewModel> activeVM = self->GetViewModel();
-                        if (!activeVM)
-                            return;
-                        for (size_t i = 0; i < self->m_Bindings.Num(); ++i)
-                        {
-                            if (self->m_Bindings[i].SourceField == changedField)
-                            {
-                                self->SetReflectedProperty(self->m_Bindings[i].TargetProperty,
-                                                           activeVM->GetFieldValue(changedField));
-                            }
-                        }
-                    }
+                        self->NotifyBoundFieldChanged(args[0].ToString(), "");
                     else
-                    {
                         self->SyncBindingsFromViewModel();
-                    }
                 }
             });
         if (h != 0)
@@ -255,23 +243,157 @@ TERef<TEViewModel> UIWidget::GetViewModel() const
     return nullptr;
 }
 
+void UIWidget::BindViewModel(const TEString &vmName, TERef<TEViewModel> vm)
+{
+    if (vmName.IsEmpty())
+        return;
+    RemoveViewModel(vmName);
+    if (!vm)
+        return;
+
+    m_NamedViewModels[vmName] = vm;
+    TEWeakRef<UIWidget> weakSelf = shared_from_this();
+    uint64_t h = TEReflectedDelegateHub::Get().Bind(
+        vm.get(), "OnFieldChanged",
+        [weakSelf, vmName](TESpan<const TScriptValue> args)
+        {
+            if (auto self = weakSelf.lock())
+            {
+                if (args.size() > 0)
+                    self->NotifyBoundFieldChanged(args[0].ToString(), vmName);
+                else
+                    self->SyncBindingsFromViewModel();
+            }
+        });
+    if (h != 0)
+        m_NamedVMHandles[vmName] = h;
+    SyncBindingsFromViewModel();
+}
+
+TERef<TEViewModel> UIWidget::GetNamedViewModel(const TEString &vmName) const
+{
+    if (const TERef<TEViewModel> *found = m_NamedViewModels.Find(vmName))
+        return *found;
+    if (auto parent = m_Parent.lock())
+        return parent->GetNamedViewModel(vmName);
+    return nullptr;
+}
+
+void UIWidget::RemoveViewModel(const TEString &vmName)
+{
+    if (const uint64_t *handle = m_NamedVMHandles.Find(vmName))
+    {
+        TEReflectedDelegateHub::Get().Unbind(*handle);
+        m_NamedVMHandles.Remove(vmName);
+    }
+    m_NamedViewModels.Remove(vmName);
+}
+
+TScriptValue UIWidget::ApplyBindingOp(const UIBindingEntry &binding, const TScriptValue &rawVal)
+{
+    switch (binding.Op)
+    {
+    case EUIBindingOp::Direct:
+        return rawVal;
+    case EUIBindingOp::ToText:
+        return TScriptValue::String(rawVal.ToString());
+    case EUIBindingOp::FormatText:
+    {
+        TEString fmt = binding.FormatParam.IsEmpty() ? TEString("{0}") : binding.FormatParam;
+        return TScriptValue::String(fmt.Replace("{0}", rawVal.ToString()));
+    }
+    case EUIBindingOp::InvertBool:
+    {
+        bool b = rawVal.IsBool() ? rawVal.AsBool() : (rawVal.AsNumber() != 0.0);
+        return TScriptValue::Bool(!b);
+    }
+    case EUIBindingOp::BoolToVisible:
+    {
+        bool b = rawVal.IsBool() ? rawVal.AsBool() : (rawVal.AsNumber() != 0.0);
+        return TScriptValue::Bool(b);
+    }
+    case EUIBindingOp::Normalize:
+    {
+        float denom = (Abs(binding.ParamA) > 0.0001f) ? binding.ParamA : 100.0f;
+        return TScriptValue::Number(Clamp(static_cast<float>(rawVal.AsNumber()) / denom, 0.0f, 1.0f));
+    }
+    case EUIBindingOp::Negate:
+        return TScriptValue::Number(-rawVal.AsNumber());
+    case EUIBindingOp::ScaleOffset:
+        return TScriptValue::Number(rawVal.AsNumber() * binding.ParamA + binding.ParamB);
+    case EUIBindingOp::Clamp:
+    {
+        float lo = Min(binding.ParamA, binding.ParamB);
+        float hi = Max(binding.ParamA, binding.ParamB);
+        return TScriptValue::Number(Clamp(static_cast<float>(rawVal.AsNumber()), lo, hi));
+    }
+    default:
+        return rawVal;
+    }
+}
+
+void UIWidget::NotifyBoundFieldChanged(const TEString &fieldName, const TEString &vmName)
+{
+    TEString qualifiedKey = vmName.IsEmpty() ? fieldName : (vmName + "." + fieldName);
+    for (size_t i = 0; i < m_Bindings.Num(); ++i)
+    {
+        const auto &b = m_Bindings[i];
+        bool matches = (!vmName.IsEmpty() && b.SourceField == qualifiedKey) ||
+                       (vmName.IsEmpty() && b.SourceField == fieldName);
+        if (!matches)
+            continue;
+
+        TERef<TEViewModel> srcVM = vmName.IsEmpty() ? GetViewModel() : GetNamedViewModel(vmName);
+        if (srcVM && srcVM->HasField(fieldName))
+            SetReflectedProperty(b.TargetProperty, ApplyBindingOp(b, srcVM->GetFieldValue(fieldName)));
+    }
+
+    // Propagate live push notification down to ALL children (fixes root-only listener bug)
+    for (size_t c = 0; c < m_Children.Num(); ++c)
+    {
+        if (m_Children[c])
+            m_Children[c]->NotifyBoundFieldChanged(fieldName, vmName);
+    }
+    for (size_t s = 0; s < m_ScreenStack.Num(); ++s)
+    {
+        if (m_ScreenStack[s])
+            m_ScreenStack[s]->NotifyBoundFieldChanged(fieldName, vmName);
+    }
+}
+
 void UIWidget::AddBinding(const UIBindingEntry &binding)
 {
     m_Bindings.Add(binding);
-    if (auto vm = GetViewModel())
-    {
-        SetReflectedProperty(binding.TargetProperty, vm->GetFieldValue(binding.SourceField));
-    }
+    SyncBindingsFromViewModel();
 }
 
 void UIWidget::SyncBindingsFromViewModel()
 {
-    TERef<TEViewModel> vm = GetViewModel();
-    if (!vm)
-        return;
     for (size_t i = 0; i < m_Bindings.Num(); ++i)
     {
-        SetReflectedProperty(m_Bindings[i].TargetProperty, vm->GetFieldValue(m_Bindings[i].SourceField));
+        const auto &b = m_Bindings[i];
+        int dot = b.SourceField.Find(".");
+        if (dot > 0)
+        {
+            TEString vmName = b.SourceField.Substr(0, static_cast<size_t>(dot));
+            TEString fName = b.SourceField.Substr(static_cast<size_t>(dot + 1));
+            if (auto vm = GetNamedViewModel(vmName))
+            {
+                if (vm->HasField(fName))
+                    SetReflectedProperty(b.TargetProperty, ApplyBindingOp(b, vm->GetFieldValue(fName)));
+                continue;
+            }
+        }
+        if (auto vm = GetViewModel())
+        {
+            if (vm->HasField(b.SourceField))
+                SetReflectedProperty(b.TargetProperty, ApplyBindingOp(b, vm->GetFieldValue(b.SourceField)));
+        }
+    }
+    for (size_t c = 0; c < m_Children.Num(); ++c)
+    {
+        if (m_Children[c])
+            m_Children[c]->SyncBindingsFromViewModel();
     }
 }
 

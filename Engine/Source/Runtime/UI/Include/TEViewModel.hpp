@@ -61,6 +61,85 @@ public:
 
     TEArray<TEString> GetFieldNames() const { return m_SlotNames; }
 
+    /**
+     * Updates a field only when changed (returns true if changed).
+     * When notifyImmediate is false, marks TEInlineBitset dirty until FlushNotifications().
+     */
+    bool UpdateField(const TEString &fieldName, const TScriptValue &value, bool notifyImmediate = true)
+    {
+        if (fieldName.IsEmpty())
+            return false;
+
+        if (const TScriptValue *existing = m_FieldValues.Find(fieldName))
+        {
+            if (existing->ToString() == value.ToString() && existing->type == value.type)
+                return false;
+        }
+        SetFieldValue(fieldName, value, notifyImmediate);
+        return true;
+    }
+
+    /**
+     * Listen to changes on a single field. Returns a handle usable with Unlisten().
+     */
+    uint64_t Listen(const TEString &fieldName, TEFunction<void(const TScriptValue &)> callback)
+    {
+        if (fieldName.IsEmpty() || !callback)
+            return 0;
+        TEWeakRef<TEViewModel> weakSelf = shared_from_this();
+        return TEReflectedDelegateHub::Get().Bind(
+            this, "OnFieldChanged",
+            [weakSelf, fieldName, cb = TEMove(callback)](TESpan<const TScriptValue> args)
+            {
+                if (args.size() > 0 && args[0].ToString() != fieldName)
+                    return;
+                if (auto self = weakSelf.lock())
+                    cb(self->GetFieldValue(fieldName));
+            });
+    }
+
+    /**
+     * Listen to ALL field changes on this ViewModel. Callback receives (fieldName, newValue).
+     */
+    uint64_t ListenAll(TEFunction<void(const TEString &, const TScriptValue &)> callback)
+    {
+        if (!callback)
+            return 0;
+        TEWeakRef<TEViewModel> weakSelf = shared_from_this();
+        return TEReflectedDelegateHub::Get().Bind(
+            this, "OnFieldChanged",
+            [weakSelf, cb = TEMove(callback)](TESpan<const TScriptValue> args)
+            {
+                if (auto self = weakSelf.lock())
+                {
+                    if (args.size() > 0)
+                    {
+                        TEString fName = args[0].ToString();
+                        cb(fName, self->GetFieldValue(fName));
+                    }
+                    else
+                    {
+                        for (size_t i = 0; i < self->m_SlotNames.Num(); ++i)
+                            cb(self->m_SlotNames[i], self->GetFieldValue(self->m_SlotNames[i]));
+                    }
+                }
+            });
+    }
+
+    void Unlisten(uint64_t handle)
+    {
+        if (handle != 0)
+            TEReflectedDelegateHub::Get().Unbind(handle);
+    }
+
+    void BroadcastFieldChanged(const TEString &fieldName) { NotifyFieldChanged(fieldName); }
+
+    void BroadcastAll()
+    {
+        for (size_t i = 0; i < m_SlotNames.Num(); ++i)
+            NotifyFieldChanged(m_SlotNames[i]);
+    }
+
     void NotifyFieldChanged(uint32_t fieldIndex)
     {
         if (fieldIndex < m_SlotNames.Num())

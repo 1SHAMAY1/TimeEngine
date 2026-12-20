@@ -9,6 +9,7 @@
 #include "Project/Project.hpp"
 #include "TextureSerializer.hpp"
 #include "TEViewModel.hpp"
+#include "ViewModelAsset.hpp"
 #include "UIWidgetRegistry.hpp"
 #include "Widgets/UICoreWidgets.hpp"
 #include "Utils/TEFileSystem.hpp"
@@ -360,12 +361,14 @@ void UIAssetEditor::DrawEditor(EditorTab &tab)
                                     TEVector2(c.x + 7.0f, c.y + 7.0f), TIMEGUI_COL32(255, 255, 255, 235));
     };
 
+    float winW = TimeGUI::GetWindowWidth();
     TimeGUI::TextColored(TEColor(0.32f, 0.85f, 1.0f, 1.0f), "%s", tab.Title.c_str());
-    TimeGUI::SameLine(Max(180.0f, TimeGUI::GetWindowWidth() - 520.0f));
+    if (winW > 780.0f)
+        TimeGUI::SameLine(Max(180.0f, winW - 500.0f));
 
     if (m_DebugOverlay)
         TimeGUI::PushButtonTint(TEVector4(0.18f, 0.56f, 0.90f, 1.0f));
-    if (TimeGUI::Button(m_DebugOverlay ? "Debug: ON" : "Debug: OFF", TEVector2(102.0f, 26.0f)))
+    if (TimeGUI::Button(m_DebugOverlay ? "Debug: ON" : "Debug: OFF", TEVector2(94.0f, 26.0f)))
         m_DebugOverlay = !m_DebugOverlay;
     if (m_DebugOverlay)
         TimeGUI::PopButtonTint();
@@ -373,14 +376,15 @@ void UIAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     if (m_FullViewPreview)
         TimeGUI::PushButtonTint(TEVector4(0.18f, 0.56f, 0.90f, 1.0f));
-    if (TimeGUI::Button(m_FullViewPreview ? "   Exit Full View" : "   Full Preview", TEVector2(126.0f, 26.0f)))
+    if (TimeGUI::Button(m_FullViewPreview ? "   Exit Full" : "   Full View", TEVector2(110.0f, 26.0f)))
         m_FullViewPreview = !m_FullViewPreview;
     drawToolbarIcon("UI/StandaloneIcon", TimeGUI::GetItemRectMin(), TimeGUI::GetItemRectMax(), 14.0f);
     if (m_FullViewPreview)
         TimeGUI::PopButtonTint();
 
-    TimeGUI::SameLine();
-    if (TimeGUI::Button("   Compile / Check", TEVector2(142.0f, 26.0f)))
+    if (winW > 520.0f)
+        TimeGUI::SameLine();
+    if (TimeGUI::Button("   Compile", TEVector2(98.0f, 26.0f)))
     {
         TEString err;
         OnScriptToGraph(m_CodeEditor.GetText(), m_WorkingGraph, err);
@@ -390,7 +394,7 @@ void UIAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::SameLine();
     TimeGUI::PushButtonTint(TEVector4(0.18f, 0.62f, 0.42f, 1.0f));
-    if (TimeGUI::Button("   Save", TEVector2(90.0f, 26.0f)))
+    if (TimeGUI::Button("   Save", TEVector2(80.0f, 26.0f)))
     {
         SaveTab(tab);
     }
@@ -405,10 +409,11 @@ void UIAssetEditor::DrawEditor(EditorTab &tab)
         return;
     }
 
-    // ── Exact UE5-Style 3-Column Layout: Left | Middle | Right ───────────────
-    float leftW = Max(290.0f, avail.x * 0.28f);
-    float midW = Max(250.0f, avail.x * 0.34f);
-    float rightW = Max(240.0f, avail.x - leftW - midW - 12.0f);
+    // ── Responsive UE5-Style 3-Column Layout: Left | Middle | Right ─────────
+    float usableW = Max(300.0f, avail.x - 12.0f);
+    float leftW = (usableW >= 780.0f) ? Max(280.0f, usableW * 0.28f) : usableW * 0.34f;
+    float midW = (usableW >= 780.0f) ? Max(240.0f, usableW * 0.35f) : usableW * 0.33f;
+    float rightW = Max(100.0f, usableW - leftW - midW);
 
     // LEFT: Palette (+ Add Widget) + Hierarchy Tree + Details / ECS Tabs
     if (TimeGUI::BeginChild("##UILeftPane", TEVector2(leftW, avail.y), true))
@@ -779,15 +784,144 @@ void UIAssetEditor::DrawSelectedWidgetDetails(EditorTab &tab)
 
     TimeGUI::Spacing();
     TimeGUI::TextColored(TEColor(0.60f, 0.88f, 0.72f, 1.0f), "MVVM Bindings");
+
+    // Existing bindings (ASCII arrow — zero missing glyphs + Delete button)
+    int removeBindIdx = -1;
     for (size_t b = 0; b < node.Bindings.Num(); ++b)
     {
-        TimeGUI::Text("• %s ← %s", node.Bindings[b].TargetProperty.c_str(), node.Bindings[b].SourceField.c_str());
+        const auto &be = node.Bindings[b];
+        TimeGUI::PushID(static_cast<int>(1000 + b));
+        TEString opTag = (be.Op != EUIBindingOp::Direct) ? (TEString(" [") + UIBindingOpToString(be.Op) + "]") : TEString("");
+        TimeGUI::Text("%s <- %s%s", be.TargetProperty.c_str(), be.SourceField.c_str(), opTag.c_str());
+        TimeGUI::SameLine();
+        if (TimeGUI::SmallButton("X"))
+            removeBindIdx = static_cast<int>(b);
+        TimeGUI::PopID();
     }
-    TimeGUI::InputTextWithHint("##BindProp", "Target Prop (Text/Value/Visible)", m_NewBindProp);
-    TimeGUI::InputTextWithHint("##BindSrc", "ViewModel Field / Variable", m_NewBindSource);
+    if (removeBindIdx >= 0)
+    {
+        node.Bindings.RemoveAt(static_cast<size_t>(removeBindIdx));
+        changed = true;
+    }
+
+    // Dropdown-only Target Property picker driven by TimeEngine's true TEReflectionRegistry
+    // (automatically supports Bool, Float, Int, String, Color, Vec2, Texture, Material, Enum, Struct, AssetRef)
+    TEArray<TEProperty> targetProps;
+    {
+        auto &refl = TEReflectionRegistry::Get();
+        TEString curClass = node.Type;
+        int depthGuard = 0;
+        while (!curClass.IsEmpty() && depthGuard++ < 16)
+        {
+            const TEClass *cls = refl.FindClass(curClass);
+            if (!cls)
+                break;
+            const auto &clsProps = cls->GetProperties();
+            for (size_t p = 0; p < clsProps.Num(); ++p)
+                targetProps.Add(clsProps[p]);
+            curClass = cls->GetParentName();
+        }
+        if (targetProps.IsEmpty())
+        {
+            if (const TEClass *baseCls = refl.FindClass("UIWidget"))
+                targetProps = baseCls->GetProperties();
+        }
+    }
+    if (m_NewBindProp.IsEmpty() && !targetProps.IsEmpty())
+        m_NewBindProp = targetProps[0].GetName();
+    if (TimeGUI::BeginCombo("Target##BindTarget", m_NewBindProp.IsEmpty() ? "(Select Target)" : m_NewBindProp.c_str()))
+    {
+        for (size_t p = 0; p < targetProps.Num(); ++p)
+        {
+            const TEString &pName = targetProps[p].GetName();
+            TEString label = pName + " (" + targetProps[p].GetTypeName() + ")";
+            if (TimeGUI::Selectable(label.c_str(), m_NewBindProp == pName))
+                m_NewBindProp = pName;
+        }
+        TimeGUI::EndCombo();
+    }
+
+    // Dropdown-only Source Field picker (attached ViewModels + Local Variables)
+    TEArray<TEString> sourceChoices;
+    if (m_WorkingAsset)
+    {
+        const auto &vms = m_WorkingAsset->GetAttachedViewModels();
+        for (size_t v = 0; v < vms.Num(); ++v)
+        {
+            if (vms[v].bIsAsset && TEFileSystem::Exists(vms[v].PathOrType))
+            {
+                ViewModelAsset vmAsset;
+                if (vmAsset.LoadFromFile(vms[v].PathOrType))
+                {
+                    const auto &fields = vmAsset.GetFields();
+                    for (size_t f = 0; f < fields.Num(); ++f)
+                        sourceChoices.Add(vms[v].Alias + "." + fields[f].Name);
+                }
+            }
+        }
+        const auto &localVars = m_WorkingAsset->GetVariables();
+        for (size_t lv = 0; lv < localVars.Num(); ++lv)
+            sourceChoices.Add(localVars[lv].Name);
+    }
+    const char *srcPreview = m_NewBindSource.IsEmpty()
+                                 ? (sourceChoices.IsEmpty() ? "(Add Var or Attach VM)" : "(Select Source)")
+                                 : m_NewBindSource.c_str();
+    if (TimeGUI::BeginCombo("Source##BindSrc", srcPreview))
+    {
+        for (size_t s = 0; s < sourceChoices.Num(); ++s)
+        {
+            if (TimeGUI::Selectable(sourceChoices[s].c_str(), m_NewBindSource == sourceChoices[s]))
+                m_NewBindSource = sourceChoices[s];
+        }
+        TimeGUI::EndCombo();
+    }
+
+    // Conversion / Operation Helper dropdown (UE5 MVVM-style)
+    if (TimeGUI::BeginCombo("Op##BindOp", UIBindingOpToString(m_NewBindOp)))
+    {
+        const EUIBindingOp ops[] = {EUIBindingOp::Direct, EUIBindingOp::ToText, EUIBindingOp::FormatText,
+                                    EUIBindingOp::InvertBool, EUIBindingOp::BoolToVisible, EUIBindingOp::Normalize,
+                                    EUIBindingOp::Negate, EUIBindingOp::ScaleOffset, EUIBindingOp::Clamp};
+        for (size_t oi = 0; oi < 9; ++oi)
+        {
+            if (TimeGUI::Selectable(UIBindingOpToString(ops[oi]), m_NewBindOp == ops[oi]))
+                m_NewBindOp = ops[oi];
+        }
+        TimeGUI::EndCombo();
+    }
+    if (m_NewBindOp == EUIBindingOp::FormatText)
+        TimeGUI::InputTextWithHint("##BindFmt", "Format e.g. {0} HP", m_NewBindFormat);
+    else if (m_NewBindOp == EUIBindingOp::Normalize)
+        TimeGUI::DragFloat("Max##BindNorm", &m_NewBindParamA, 1.0f, 0.001f, 100000.0f);
+    else if (m_NewBindOp == EUIBindingOp::ScaleOffset)
+    {
+        TEVector2 so(m_NewBindParamA, m_NewBindParamB);
+        if (TimeGUI::DrawVec2Control("Scale / Off", so, 1.0f))
+        {
+            m_NewBindParamA = so.x;
+            m_NewBindParamB = so.y;
+        }
+    }
+    else if (m_NewBindOp == EUIBindingOp::Clamp)
+    {
+        TEVector2 cl(m_NewBindParamA, m_NewBindParamB);
+        if (TimeGUI::DrawVec2Control("Min / Max", cl, 0.0f))
+        {
+            m_NewBindParamA = cl.x;
+            m_NewBindParamB = cl.y;
+        }
+    }
+
     if (TimeGUI::Button("+ Add Binding", TEVector2(-1.0f, 22.0f)) && !m_NewBindProp.IsEmpty() && !m_NewBindSource.IsEmpty())
     {
-        node.Bindings.Add({m_NewBindProp, m_NewBindSource, false});
+        UIBindingEntry entry;
+        entry.TargetProperty = m_NewBindProp;
+        entry.SourceField = m_NewBindSource;
+        entry.Op = m_NewBindOp;
+        entry.FormatParam = m_NewBindFormat;
+        entry.ParamA = m_NewBindParamA;
+        entry.ParamB = m_NewBindParamB;
+        node.Bindings.Add(entry);
         m_NewBindSource = "";
         changed = true;
     }
@@ -796,30 +930,111 @@ void UIAssetEditor::DrawSelectedWidgetDetails(EditorTab &tab)
         SyncNodesToScript(tab);
 }
 
+void UIAssetEditor::DrawViewModelsPanel(EditorTab &tab)
+{
+    if (!m_WorkingAsset)
+        return;
+
+    TimeGUI::TextColored(TEColor(0.55f, 0.85f, 1.0f, 1.0f), "Attached ViewModels (Optional)");
+    TimeGUI::TextDisabled("0 = zero overhead. Attach .tevm assets or C++ ViewModels.");
+    TimeGUI::Separator();
+
+    // Alias + Picker for .tevm assets or C++ TEViewModel subclasses
+    TimeGUI::InputTextWithHint("##VMAlias", "Alias (e.g. Player)", m_NewVMAlias);
+    auto vmAssets = AssetRegistry::GetAssetsByExtensions({".tevm"});
+    auto cppVMs = TEViewModelRegistry::Get().GetRegisteredTypes();
+    const char *vmPickPreview = m_NewVMPath.IsEmpty() ? "(Pick .tevm or C++ VM)" : m_NewVMPath.c_str();
+    if (TimeGUI::BeginCombo("##VMPicker", vmPickPreview))
+    {
+        for (size_t i = 0; i < vmAssets.Num(); ++i)
+        {
+            TEString path = vmAssets[i].Value;
+            TEString label = "[.tevm] " + path.GetStem();
+            if (TimeGUI::Selectable(label.c_str(), m_NewVMIsAsset && m_NewVMPath == path))
+            {
+                m_NewVMPath = path;
+                m_NewVMIsAsset = true;
+                if (m_NewVMAlias.IsEmpty() || m_NewVMAlias == "Player")
+                    m_NewVMAlias = path.GetStem();
+            }
+        }
+        for (size_t i = 0; i < cppVMs.Num(); ++i)
+        {
+            if (cppVMs[i] == "TEViewModel")
+                continue;
+            TEString label = "[C++] " + cppVMs[i];
+            if (TimeGUI::Selectable(label.c_str(), !m_NewVMIsAsset && m_NewVMPath == cppVMs[i]))
+            {
+                m_NewVMPath = cppVMs[i];
+                m_NewVMIsAsset = false;
+            }
+        }
+        TimeGUI::EndCombo();
+    }
+
+    if (TimeGUI::Button("+ Attach ViewModel", TEVector2(-1.0f, 22.0f)) && !m_NewVMAlias.IsEmpty() && !m_NewVMPath.IsEmpty())
+    {
+        UIAssetViewModelRef vmr;
+        vmr.Alias = m_NewVMAlias;
+        vmr.PathOrType = m_NewVMPath;
+        vmr.bIsAsset = m_NewVMIsAsset;
+        m_WorkingAsset->GetAttachedViewModelsMutable().Add(vmr);
+        m_NewVMPath = "";
+        RebuildPreviewTree();
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+    }
+
+    TimeGUI::Spacing();
+    auto &attached = m_WorkingAsset->GetAttachedViewModelsMutable();
+    int removeIdx = -1;
+    for (size_t i = 0; i < attached.Num(); ++i)
+    {
+        TimeGUI::PushID(static_cast<int>(2000 + i));
+        TEString tag = attached[i].Alias + " (" + (attached[i].bIsAsset ? attached[i].PathOrType.GetStem() : attached[i].PathOrType) + ")";
+        TimeGUI::Text("%s", tag.c_str());
+        TimeGUI::SameLine();
+        if (TimeGUI::SmallButton("X"))
+            removeIdx = static_cast<int>(i);
+        TimeGUI::PopID();
+    }
+    if (removeIdx >= 0)
+    {
+        attached.RemoveAt(static_cast<size_t>(removeIdx));
+        RebuildPreviewTree();
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+    }
+}
+
 void UIAssetEditor::DrawVariablesContainer(EditorTab &tab)
 {
     if (!m_WorkingAsset)
         return;
 
-    TimeGUI::TextColored(TEColor(1.0f, 0.82f, 0.35f, 1.0f), "Variables & ViewModel");
-    TimeGUI::Separator();
+    // Dedicated sub-tabs: Local Variables (UI-only / TScript) | ViewModels (shared optional .tevm)
+    if (m_RightSubTab == 0)
+        TimeGUI::PushButtonTint(TEVector4(0.18f, 0.56f, 0.90f, 1.0f));
+    if (TimeGUI::Button("Local Variables", TEVector2(TimeGUI::GetContentRegionAvail().x * 0.48f, 24.0f)))
+        m_RightSubTab = 0;
+    if (m_RightSubTab == 0)
+        TimeGUI::PopButtonTint();
 
-    // Default ViewModel picker
-    TEString curVM = m_WorkingAsset->GetDefaultViewModelType();
-    if (TimeGUI::BeginCombo("ViewModel", curVM.c_str()))
+    TimeGUI::SameLine();
+    if (m_RightSubTab == 1)
+        TimeGUI::PushButtonTint(TEVector4(0.18f, 0.56f, 0.90f, 1.0f));
+    if (TimeGUI::Button("ViewModels", TEVector2(-1.0f, 24.0f)))
+        m_RightSubTab = 1;
+    if (m_RightSubTab == 1)
+        TimeGUI::PopButtonTint();
+
+    TimeGUI::Separator();
+    if (m_RightSubTab == 1)
     {
-        TEArray<TEString> vmTypes = TEViewModelRegistry::Get().GetRegisteredTypes();
-        for (size_t i = 0; i < vmTypes.Num(); ++i)
-        {
-            if (TimeGUI::Selectable(vmTypes[i].c_str(), vmTypes[i] == curVM))
-            {
-                m_WorkingAsset->SetDefaultViewModelType(vmTypes[i]);
-                RebuildPreviewTree();
-                AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-            }
-        }
-        TimeGUI::EndCombo();
+        DrawViewModelsPanel(tab);
+        return;
     }
+
+    TimeGUI::TextColored(TEColor(1.0f, 0.82f, 0.35f, 1.0f), "Local Variables (UI / TScript)");
+    TimeGUI::TextDisabled("Scoped to this .teui only; usable directly in script.");
 
     // Add new typed variable (unified reflection picker)
     TimeGUI::InputTextWithHint("##NewUIVarName", "Var Name", m_NewVarName);
@@ -881,6 +1096,23 @@ void UIAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
     TimeGUI::BeginChild("UIViewportBox", size, true);
     TimeGUI::TextColored(TEColor(0.24f, 0.88f, 0.56f, 1.0f), "[ Live Runtime Preview Instance ]");
 
+    if (m_FullViewPreview)
+    {
+        TimeGUI::SameLine();
+        const char *presets[] = {"Fit", "100%", "1280x720", "1920x1080", "Phone"};
+        for (int p = 0; p < 5; ++p)
+        {
+            if (m_PreviewPreset == p)
+                TimeGUI::PushButtonTint(TEVector4(0.18f, 0.56f, 0.90f, 1.0f));
+            if (TimeGUI::SmallButton(presets[p]))
+                m_PreviewPreset = p;
+            if (m_PreviewPreset == p)
+                TimeGUI::PopButtonTint();
+            if (p < 4)
+                TimeGUI::SameLine();
+        }
+    }
+
     if (!m_PreviewError.IsEmpty())
     {
         TimeGUI::TextColored(TEColor(1.0f, 0.35f, 0.35f, 1.0f), "Script Error: %s", m_PreviewError.c_str());
@@ -900,6 +1132,17 @@ void UIAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
 
     TEVector2 baseOrigin = TimeGUI::GetCursorScreenPos();
     TEVector2 availPreview = TimeGUI::GetContentRegionAvail();
+    if (m_FullViewPreview)
+    {
+        if (m_PreviewPreset == 0) // Fit
+            m_PreviewRoot->SetSize(TEVector2(Max(120.0f, availPreview.x - 16.0f), Max(80.0f, availPreview.y - 16.0f)));
+        else if (m_PreviewPreset == 2) // 1280x720
+            m_PreviewRoot->SetSize(TEVector2(1280.0f, 720.0f));
+        else if (m_PreviewPreset == 3) // 1920x1080
+            m_PreviewRoot->SetSize(TEVector2(1920.0f, 1080.0f));
+        else if (m_PreviewPreset == 4) // Phone
+            m_PreviewRoot->SetSize(TEVector2(390.0f, 844.0f));
+    }
     TEVector2 rootSz = m_PreviewRoot->GetSize();
     TEVector2 origin = baseOrigin;
     if (availPreview.x > rootSz.x + 8.0f)

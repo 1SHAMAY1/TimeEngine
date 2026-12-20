@@ -1,8 +1,11 @@
 #include "PreRequisites.h"
 #include "MarkdownAsset.hpp"
+#include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "Log.h"
+
+TE_REGISTER_ASSET(MarkdownAsset);
 
 MarkdownAsset::MarkdownAsset()
 {

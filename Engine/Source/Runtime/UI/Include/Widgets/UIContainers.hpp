@@ -255,8 +255,10 @@ protected:
 // =========================================================================
 // UIButton - Modular Action Button with Per-Instance Customization & Input Glyph Badges
 // =========================================================================
+TE_CLASS()
 class TE_API UIButton : public UIWidget
 {
+    friend struct UIButton_Reflector;
 public:
     UIButton(const TEString &label, const TEVector2 &size = {0.0f, 0.0f}, const TEString &id = "")
         : UIWidget(id.empty() ? label : id), m_Label(label)
@@ -403,8 +405,10 @@ private:
 // =========================================================================
 // UISlider - Float / Value control with Per-Instance Customization
 // =========================================================================
+TE_CLASS()
 class TE_API UISlider : public UIWidget
 {
+    friend struct UISlider_Reflector;
 public:
     UISlider(const TEString &label, float minVal = 0.0f, float maxVal = 1.0f, const TEString &id = "")
         : UIWidget(id.empty() ? label : id), m_Label(label), m_Min(minVal), m_Max(maxVal)

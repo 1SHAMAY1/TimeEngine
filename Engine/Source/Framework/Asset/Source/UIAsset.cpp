@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "UIAsset.hpp"
 #include "AssetRegistry.hpp"
+#include "ViewModelAsset.hpp"
 #include "TEViewModel.hpp"
 #include "UIWidgetRegistry.hpp"
 #include "Widgets/UICoreWidgets.hpp"
@@ -46,6 +47,7 @@ TERef<Asset> UIAsset::Clone() const
     clone->m_DefaultViewModelType = m_DefaultViewModelType;
     clone->m_Nodes = m_Nodes;
     clone->m_Variables = m_Variables;
+    clone->m_AttachedViewModels = m_AttachedViewModels;
     return clone;
 }
 
@@ -57,7 +59,8 @@ bool UIAsset::LoadFromFile(const TEString &path)
     m_Handle = AssetRegistry::RegisterPath(path);
     m_Nodes.Clear();
     m_Variables.Clear();
-    m_DefaultViewModelType = "TEViewModel";
+    m_AttachedViewModels.Clear();
+    m_DefaultViewModelType = "";
     TEString ecsText;
 
     bool ok = TEFileSystem::ForEachLine(
@@ -70,7 +73,21 @@ bool UIAsset::LoadFromFile(const TEString &path)
 
             if (trimmed.StartsWith("ViewModel: "))
             {
-                m_DefaultViewModelType = trimmed.Mid(11).Trim();
+                TEString vmType = trimmed.Mid(11).Trim();
+                m_DefaultViewModelType = (vmType == "None") ? TEString("") : vmType;
+                return true;
+            }
+            if (trimmed.StartsWith("AttachedVM: "))
+            {
+                TEArray<TEString> parts = trimmed.Mid(12).Split("|");
+                if (parts.Num() >= 2)
+                {
+                    UIAssetViewModelRef vmRef;
+                    vmRef.Alias = parts[0];
+                    vmRef.PathOrType = parts[1];
+                    vmRef.bIsAsset = (parts.Num() < 3 || parts[2] == "1");
+                    m_AttachedViewModels.Add(vmRef);
+                }
                 return true;
             }
             if (trimmed.StartsWith("Var: "))
@@ -97,6 +114,14 @@ bool UIAsset::LoadFromFile(const TEString &path)
                         b.TargetProperty = parts[1];
                         b.SourceField = parts[2];
                         b.TwoWay = (parts.Num() >= 4 && parts[3] == "1");
+                        if (parts.Num() >= 5)
+                            b.Op = UIBindingOpFromString(parts[4]);
+                        if (parts.Num() >= 6)
+                            b.FormatParam = parts[5];
+                        if (parts.Num() >= 7)
+                            b.ParamA = parts[6].ToFloat();
+                        if (parts.Num() >= 8)
+                            b.ParamB = parts[7].ToFloat();
                         m_Nodes[static_cast<size_t>(idx)].Bindings.Add(b);
                     }
                 }
@@ -253,7 +278,14 @@ bool UIAsset::LoadFromFile(const TEString &path)
 bool UIAsset::SaveToFile(const TEString &path)
 {
     TEString output = "# TimeEngine UI Layout Asset\n";
-    output += "ViewModel: " + (m_DefaultViewModelType.IsEmpty() ? TEString("TEViewModel") : m_DefaultViewModelType) + "\n";
+    if (!m_DefaultViewModelType.IsEmpty())
+        output += "ViewModel: " + m_DefaultViewModelType + "\n";
+
+    for (size_t i = 0; i < m_AttachedViewModels.Num(); ++i)
+    {
+        const auto &vmr = m_AttachedViewModels[i];
+        output += "AttachedVM: " + vmr.Alias + "|" + vmr.PathOrType + "|" + (vmr.bIsAsset ? "1" : "0") + "\n";
+    }
 
     for (size_t i = 0; i < m_Variables.Num(); ++i)
     {
@@ -315,8 +347,10 @@ bool UIAsset::SaveToFile(const TEString &path)
         }
         for (size_t b = 0; b < n.Bindings.Num(); ++b)
         {
-            output += "Bind: " + TEString::FromInt(static_cast<int>(i)) + "|" + n.Bindings[b].TargetProperty + "|" +
-                      n.Bindings[b].SourceField + "|" + (n.Bindings[b].TwoWay ? "1" : "0") + "\n";
+            const auto &be = n.Bindings[b];
+            output += "Bind: " + TEString::FromInt(static_cast<int>(i)) + "|" + be.TargetProperty + "|" +
+                      be.SourceField + "|" + (be.TwoWay ? "1" : "0") + "|" + UIBindingOpToString(be.Op) + "|" +
+                      be.FormatParam + "|" + TEString::FromFloat(be.ParamA) + "|" + TEString::FromFloat(be.ParamB) + "\n";
         }
     }
 
@@ -361,13 +395,16 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree(int recursionDepth, const TESet<T
     TEArray<TERef<UIWidget>> createdWidgets;
     createdWidgets.Reserve(m_Nodes.Num());
 
-    // Instantiate default ViewModel & seed with UIAsset's variable container (CDO defaults)
-    TERef<TEViewModel> vm = TEViewModelRegistry::Get().Create(m_DefaultViewModelType);
-    if (!vm)
+    // Zero-overhead optional ViewModel: allocate ONLY if a type is specified or local vars exist
+    TERef<TEViewModel> vm = nullptr;
+    if (!m_DefaultViewModelType.IsEmpty())
+        vm = TEViewModelRegistry::Get().Create(m_DefaultViewModelType);
+    if (!vm && (!m_Variables.IsEmpty() || !m_DefaultViewModelType.IsEmpty()))
         vm = CreateRef<TEViewModel>();
-    for (size_t v = 0; v < m_Variables.Num(); ++v)
+    if (vm)
     {
-        vm->SetFieldValue(m_Variables[v].Name, DataValueToScriptValue(m_Variables[v].Value), false);
+        for (size_t v = 0; v < m_Variables.Num(); ++v)
+            vm->SetFieldValue(m_Variables[v].Name, DataValueToScriptValue(m_Variables[v].Value), false);
     }
 
     for (size_t i = 0; i < m_Nodes.Num(); ++i)
@@ -512,12 +549,23 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree(int recursionDepth, const TESet<T
     TERef<UIWidget> result = rootWidget ? rootWidget : (createdWidgets.Num() > 0 ? createdWidgets[0] : nullptr);
     if (result)
     {
-        result->SetViewModel(vm);
-        for (size_t i = 0; i < createdWidgets.Num(); ++i)
+        if (vm)
+            result->SetViewModel(vm);
+
+        // Bind any optional attached ViewModels (.tevm assets or C++ TEViewModel subclasses)
+        for (size_t i = 0; i < m_AttachedViewModels.Num(); ++i)
         {
-            if (createdWidgets[i])
-                createdWidgets[i]->SyncBindingsFromViewModel();
+            const auto &vmr = m_AttachedViewModels[i];
+            if (vmr.Alias.IsEmpty() || vmr.PathOrType.IsEmpty())
+                continue;
+            TERef<TEViewModel> attached = vmr.bIsAsset
+                                              ? ViewModelAsset::CreateFromPath(vmr.PathOrType)
+                                              : TEViewModelRegistry::Get().Create(vmr.PathOrType);
+            if (attached)
+                result->BindViewModel(vmr.Alias, attached);
         }
+
+        result->SyncBindingsFromViewModel();
     }
     return result;
 }

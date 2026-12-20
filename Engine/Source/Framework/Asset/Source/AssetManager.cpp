@@ -27,11 +27,6 @@
 #include "Log.h"
 #include "Texture.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include "DataAsset.hpp"
-#include "StateTreeAsset.hpp"
-#include "MarkdownAsset.hpp"
-#include "TEDataTable.hpp"
-#include "TEStringTable.hpp"
 #include "TextureSerializer.hpp"
 #include "PropertyDrawers.hpp"
 
@@ -63,12 +58,6 @@ const TEMap<TEString, AssetTypeMetadata> &AssetManager::GetRegisteredAssetTypes(
 void AssetManager::Init()
 {
     TE_CORE_INFO("AssetManager initializing...");
-    RegisterAssetType(CreateRef<DataAsset>());
-    RegisterAssetType(CreateRef<TEDataTable>());
-    RegisterAssetType(CreateRef<TEStringTable>());
-    RegisterAssetType(CreateRef<FontAsset>());
-    RegisterAssetType(CreateRef<StateTreeAsset>());
-    RegisterAssetType(CreateRef<MarkdownAsset>());
 }
 
 void AssetManager::Shutdown()

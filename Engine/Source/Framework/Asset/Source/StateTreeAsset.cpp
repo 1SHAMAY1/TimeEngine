@@ -1,7 +1,10 @@
 #include "PreRequisites.h"
 #include "StateTreeAsset.hpp"
+#include "AssetManager.hpp"
 #include "Graph/GraphSerializer.hpp"
 #include "Log.h"
+
+TE_REGISTER_ASSET(StateTreeAsset);
 
 StateTreeAsset::StateTreeAsset() { m_Graph = CreateRef<StateTreeGraph>(m_Name); }
 

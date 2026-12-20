@@ -34,6 +34,7 @@ private:
     void DrawHierarchyNodeRecursive(int index, EditorTab &tab);
     void DrawSelectedWidgetDetails(EditorTab &tab);
     void DrawVariablesContainer(EditorTab &tab);
+    void DrawViewModelsPanel(EditorTab &tab);
     void SyncNodesToScript(EditorTab &tab);
     void DrawWidgetDebugRecursive(TimeGUI::TimeGUIDrawList &dl, const TERef<UIWidget> &widget, const TEVector2 &origin);
 
@@ -45,11 +46,20 @@ private:
     TEVector2 m_DragStartPos = {0.0f, 0.0f};
     TEVector2 m_LastPreviewOrigin = {0.0f, 0.0f};
     int m_LeftTab = 0; // 0 = Widget Details, 1 = ECS Components
+    int m_RightSubTab = 0; // 0 = Local Variables, 1 = ViewModels
+    int m_PreviewPreset = 0; // 0 = Fit, 1 = 100%, 2 = 1280x720, 3 = 1920x1080, 4 = Phone
     TEString m_PaletteFilter;
     TEString m_NewVarName = "NewVar";
     TEString m_NewVarType = "Float";
-    TEString m_NewBindProp = "Text";
+    TEString m_NewBindProp = "";
     TEString m_NewBindSource = "";
+    EUIBindingOp m_NewBindOp = EUIBindingOp::Direct;
+    TEString m_NewBindFormat = "{0}";
+    float m_NewBindParamA = 100.0f;
+    float m_NewBindParamB = 0.0f;
+    TEString m_NewVMAlias = "Player";
+    TEString m_NewVMPath = "";
+    bool m_NewVMIsAsset = true;
     TERef<UIAsset> m_WorkingAsset;
     TERef<UIWidget> m_PreviewRoot = nullptr;
     TEArray<UIWidgetNodeDef> m_PreviewNodes;

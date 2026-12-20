@@ -1238,6 +1238,24 @@ template <typename T> struct TEPropertyStringCodec
     ;                                                                                                                  \
     static inline ClassType##_Reflector s_##ClassType##_Reflector_Instance;
 
+#define TE_REGISTER_CLASS_PROPERTY(ClassType, MemberName, MemberType)                                                  \
+    {                                                                                                                  \
+        TEProperty _teProp(                                                                                            \
+            #MemberName, #MemberType, offsetof(ClassType, MemberName), sizeof(MemberType),                             \
+            [](const void *inst) -> TEString                                                                           \
+            {                                                                                                          \
+                const ClassType *obj = reinterpret_cast<const ClassType *>(inst);                                      \
+                return TEPropertyStringCodec<MemberType>::ToString(obj->MemberName);                                   \
+            },                                                                                                         \
+            [](void *inst, const TEString &str) -> bool                                                                \
+            {                                                                                                          \
+                ClassType *obj = reinterpret_cast<ClassType *>(inst);                                                  \
+                return TEPropertyStringCodec<MemberType>::FromString(obj->MemberName, str);                            \
+            });                                                                                                        \
+        _teProp.SetTypeId(TEReflectionRegistry::Get().InternTypeId(#MemberType));                                      \
+        cls.AddProperty(_teProp);                                                                                      \
+    }
+
 #define TE_REGISTER_STRUCT_BEGIN(StructType)                                                                           \
     struct StructType##_StructReflector                                                                                \
     {                                                                                                                  \

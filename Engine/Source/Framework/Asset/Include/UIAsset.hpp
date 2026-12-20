@@ -14,6 +14,13 @@ struct UIAssetVariableDef
     DataPropertyValue Value;
 };
 
+struct UIAssetViewModelRef
+{
+    TEString Alias = "VM";       // Binding prefix, e.g. "Player" -> "Player.Health"
+    TEString PathOrType = "";    // ".tevm" asset path OR registered C++ TEViewModel type name
+    bool bIsAsset = true;        // true = ViewModelAsset (.tevm), false = C++ TEViewModelRegistry
+};
+
 struct UIWidgetNodeDef
 {
     TEString Type = "UIBorder"; // Any widget type registered in UIWidgetRegistry
@@ -68,9 +75,14 @@ public:
     void AddNode(const UIWidgetNodeDef &node) { m_Nodes.Add(node); }
     void ClearNodes() { m_Nodes.Clear(); }
 
-    // UIAsset-owned typed variable container & default MVVM ViewModel type
+    // UIAsset-owned local variable container (UI-only, accessible in TScript)
     TEArray<UIAssetVariableDef> &GetVariablesMutable() { return m_Variables; }
     const TEArray<UIAssetVariableDef> &GetVariables() const { return m_Variables; }
+
+    // Optional attached ViewModels (0, 1, or many .tevm assets / C++ TEViewModel subclasses)
+    TEArray<UIAssetViewModelRef> &GetAttachedViewModelsMutable() { return m_AttachedViewModels; }
+    const TEArray<UIAssetViewModelRef> &GetAttachedViewModels() const { return m_AttachedViewModels; }
+
     void SetDefaultViewModelType(const TEString &typeName) { m_DefaultViewModelType = typeName; }
     const TEString &GetDefaultViewModelType() const { return m_DefaultViewModelType; }
 
@@ -88,8 +100,9 @@ private:
     TEString m_Name = "NewUIAsset";
     TEString m_AssetTypeName = "UIAsset";
     TEString m_Description = "TimeEngine UI Layout Asset (.teui)";
-    TEString m_DefaultViewModelType = "TEViewModel";
+    TEString m_DefaultViewModelType = ""; // Empty = None (zero ViewModel overhead by default)
     TEArray<UIWidgetNodeDef> m_Nodes;
     TEArray<UIAssetVariableDef> m_Variables;
+    TEArray<UIAssetViewModelRef> m_AttachedViewModels;
     AssetComponentContainer m_Components;
 };

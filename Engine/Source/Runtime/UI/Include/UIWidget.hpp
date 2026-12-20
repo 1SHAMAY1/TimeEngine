@@ -6,20 +6,95 @@
 #include "UIAnchor.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TEMap.hpp"
 
 struct TScriptValue;
 class TScriptInterpreter;
 class TEViewModel;
 
+/**
+ * Zero-allocation UE5-style MVVM conversion / operation helper applied when
+ * pushing a ViewModel field or Local Variable into a widget property.
+ */
+enum class EUIBindingOp : uint8_t
+{
+    Direct = 0,
+    ToText,
+    FormatText,    // Uses ParamStr e.g. "{0} HP" or "{0}%"
+    InvertBool,    // !b
+    BoolToVisible, // bool -> Visible
+    Normalize,     // val / ParamA (defaults to 100.0f)
+    Negate,        // -val
+    ScaleOffset,   // val * ParamA + ParamB
+    Clamp          // Clamp(val, ParamA, ParamB)
+};
+
+inline const char *UIBindingOpToString(EUIBindingOp op)
+{
+    switch (op)
+    {
+    case EUIBindingOp::Direct: return "Direct";
+    case EUIBindingOp::ToText: return "ToText";
+    case EUIBindingOp::FormatText: return "FormatText";
+    case EUIBindingOp::InvertBool: return "InvertBool";
+    case EUIBindingOp::BoolToVisible: return "BoolToVisible";
+    case EUIBindingOp::Normalize: return "Normalize";
+    case EUIBindingOp::Negate: return "Negate";
+    case EUIBindingOp::ScaleOffset: return "ScaleOffset";
+    case EUIBindingOp::Clamp: return "Clamp";
+    default: return "Direct";
+    }
+}
+
+inline EUIBindingOp UIBindingOpFromString(const TEString &s)
+{
+    if (s == "ToText") return EUIBindingOp::ToText;
+    if (s == "FormatText") return EUIBindingOp::FormatText;
+    if (s == "InvertBool") return EUIBindingOp::InvertBool;
+    if (s == "BoolToVisible") return EUIBindingOp::BoolToVisible;
+    if (s == "Normalize") return EUIBindingOp::Normalize;
+    if (s == "Negate") return EUIBindingOp::Negate;
+    if (s == "ScaleOffset") return EUIBindingOp::ScaleOffset;
+    if (s == "Clamp") return EUIBindingOp::Clamp;
+    return EUIBindingOp::Direct;
+}
+
 struct TE_API UIBindingEntry
 {
     TEString TargetProperty; // e.g. "Text", "Percent", "Value", "Checked", "Visible"
-    TEString SourceField;    // ViewModel field name or UIAsset variable name
+    TEString SourceField;    // ViewModel field ("VMName.Field") or Local Variable name
     bool TwoWay = false;
+    EUIBindingOp Op = EUIBindingOp::Direct;
+    TEString FormatParam;    // Format string for FormatText, e.g. "{0} HP"
+    float ParamA = 100.0f;   // Scale / Denominator / ClampMin
+    float ParamB = 0.0f;     // Offset / ClampMax
 };
 
+/**
+ * Lightweight UIBrush supporting Color / Texture (.tetexture + default-on 9-slice) / Material (.temat).
+ */
+enum class EUIBrushKind : uint8_t
+{
+    Color = 0,
+    Texture,
+    Material
+};
+
+struct TE_API UIBrush
+{
+    EUIBrushKind Kind = EUIBrushKind::Color;
+    TEVector4 TintColor = {1.0f, 1.0f, 1.0f, 1.0f};
+    uint32_t TextureID = 0;
+    TEString TexturePath;
+    TEString MaterialPath;
+    UIMargin NineSliceMargins;
+    float Rounding = 4.0f;
+};
+
+TE_CLASS()
 class TE_API UIWidget : public TEEnableSharedFromThis<UIWidget>
 {
+    friend struct UIWidget_Reflector;
 public:
     UIWidget(const TEString &id = "");
     virtual ~UIWidget();
@@ -84,13 +159,21 @@ public:
     void DispatchEvent(const TEString &eventName, const TEArray<TScriptValue> &args = {});
     uint64_t BindWidgetEvent(const TEString &widgetId, const TEString &delegateName, const TEString &handlerFn);
 
-    // MVVM ViewModel & Declarative Property Bindings
+    // MVVM ViewModel & Declarative Property Bindings (optional: zero overhead when none attached)
     void SetViewModel(TERef<TEViewModel> vm);
     TERef<TEViewModel> GetViewModel() const;
+    void BindViewModel(const TEString &vmName, TERef<TEViewModel> vm);
+    TERef<TEViewModel> GetNamedViewModel(const TEString &vmName) const;
+    void RemoveViewModel(const TEString &vmName);
+    const TEMap<TEString, TERef<TEViewModel>> &GetBoundViewModels() const { return m_NamedViewModels; }
+
     void AddBinding(const UIBindingEntry &binding);
     const TEArray<UIBindingEntry> &GetBindings() const { return m_Bindings; }
     void ClearBindings() { m_Bindings.Clear(); }
     void SyncBindingsFromViewModel();
+    void NotifyBoundFieldChanged(const TEString &fieldName, const TEString &vmName = "");
+    static TScriptValue ApplyBindingOp(const UIBindingEntry &binding, const TScriptValue &rawVal);
+
     virtual void SetReflectedProperty(const TEString &propName, const TScriptValue &val);
     virtual TEString GetWidgetTypeName() const { return "UIWidget"; }
     virtual void DrawDebugOverlay(TimeGUIDrawList &dl, const TEVector2 &minPos, const TEVector2 &maxPos) const;
@@ -127,11 +210,15 @@ protected:
     virtual void NativeDestruct() {}
 
     TEString m_ID;
+    TE_PROPERTY()
     TEVector2 m_Position = {0.0f, 0.0f};
+    TE_PROPERTY()
     TEVector2 m_Size = {0.0f, 0.0f};
     UICanvasSlot m_CanvasSlot;
 
+    TE_PROPERTY()
     bool m_IsVisible = true;
+    TE_PROPERTY()
     bool m_IsEnabled = true;
     bool m_IsInViewport = false;
     bool m_IsActive = false;
@@ -143,6 +230,8 @@ protected:
     TEString m_CachedScriptPath;
     TERef<TScriptInterpreter> m_CachedInterpreter;
     TERef<TEViewModel> m_ViewModel;
+    TEMap<TEString, TERef<TEViewModel>> m_NamedViewModels;
+    TEMap<TEString, uint64_t> m_NamedVMHandles;
     TEArray<UIBindingEntry> m_Bindings;
     TEArray<uint64_t> m_ViewModelListenerHandles;
 

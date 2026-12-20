@@ -26,8 +26,10 @@ inline void TEUIDrawTexturedNineSlice(uint32_t textureID, const TEVector2 &pos, 
 // =========================================================================
 // COMMON: UIText, UIImage (UIButton lives in UIContainers.hpp with 9-slice)
 // =========================================================================
+TE_CLASS()
 class TE_API UIText : public UIWidget
 {
+    friend struct UIText_Reflector;
 public:
     UIText(const TEString &id = "Text") : UIWidget(id), m_Text(id)
     {
@@ -48,9 +50,18 @@ public:
             m_Text = val.ToString();
         else if (propName == "Color" && (val.IsVec4() || val.IsColor()))
             m_Color = val.AsVec4();
+        else if (propName == "FontSize")
+            m_FontSize = Max(8.0f, static_cast<float>(val.AsNumber()));
+        else if (propName == "FontPath")
+            m_FontPath = val.ToString();
         else
             UIWidget::SetReflectedProperty(propName, val);
     }
+
+    void SetFontSize(float size) { m_FontSize = Max(8.0f, size); }
+    float GetFontSize() const { return m_FontSize; }
+    void SetFontPath(const TEString &path) { m_FontPath = path; }
+    const TEString &GetFontPath() const { return m_FontPath; }
 
 protected:
     void DrawSelf() override
@@ -59,12 +70,20 @@ protected:
     }
 
 private:
+    TE_PROPERTY()
     TEString m_Text;
+    TE_PROPERTY()
     TEVector4 m_Color = {0.94f, 0.96f, 0.98f, 1.0f};
+    TE_PROPERTY()
+    float m_FontSize = 15.0f;
+    TE_PROPERTY()
+    TEString m_FontPath;
 };
 
+TE_CLASS()
 class TE_API UIImage : public UIWidget
 {
+    friend struct UIImage_Reflector;
 public:
     UIImage(const TEString &id = "Image") : UIWidget(id)
     {
@@ -117,6 +136,7 @@ protected:
 private:
     uint32_t m_TextureID = 0;
     TEVector2 m_TextureSize = {0.0f, 0.0f};
+    TE_PROPERTY()
     TEVector4 m_Tint = {1.0f, 1.0f, 1.0f, 1.0f};
     UIMargin m_NineSliceMargins;
 };
@@ -199,8 +219,10 @@ protected:
 // =========================================================================
 // INPUT: UICheckBox, UIComboBox (UISlider lives in UIContainers.hpp)
 // =========================================================================
+TE_CLASS()
 class TE_API UICheckBox : public UIWidget
 {
+    friend struct UICheckBox_Reflector;
 public:
     UICheckBox(const TEString &id = "CheckBox") : UIWidget(id), m_Label(id)
     {
@@ -235,7 +257,9 @@ protected:
     }
 
 private:
+    TE_PROPERTY()
     TEString m_Label;
+    TE_PROPERTY()
     bool m_Checked = false;
 };
 
@@ -289,8 +313,10 @@ private:
 // =========================================================================
 // DISPLAY: UIProgressBar
 // =========================================================================
+TE_CLASS()
 class TE_API UIProgressBar : public UIWidget
 {
+    friend struct UIProgressBar_Reflector;
 public:
     UIProgressBar(const TEString &id = "ProgressBar") : UIWidget(id)
     {
@@ -335,7 +361,9 @@ protected:
     }
 
 private:
+    TE_PROPERTY()
     float m_Percent = 0.65f;
+    TE_PROPERTY()
     TEVector4 m_FillColor = {0.20f, 0.78f, 0.52f, 1.0f};
 };
 
@@ -377,3 +405,44 @@ inline static bool s_UIContainerWidgets_Reg = []() {
                  [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UICodeEdit>(id); });
     return true;
 }();
+
+// True TimeEngine reflection registration using TE_REGISTER_CLASS_* / TE_REGISTER_CLASS_PROPERTY
+// (zero hardcoded metadata structs; works for Bool, Float, Int, String, Vec2, Vec4, Color, Texture, Material, Enum, Struct, AssetRef)
+TE_REGISTER_CLASS_BEGIN(UIWidget)
+    TE_REGISTER_CLASS_PROPERTY(UIWidget, m_IsVisible, bool)
+    TE_REGISTER_CLASS_PROPERTY(UIWidget, m_IsEnabled, bool)
+    TE_REGISTER_CLASS_PROPERTY(UIWidget, m_Position, TEVector2)
+    TE_REGISTER_CLASS_PROPERTY(UIWidget, m_Size, TEVector2)
+TE_REGISTER_CLASS_END(UIWidget)
+
+TE_REGISTER_CLASS_BEGIN_DERIVED(UIText, UIWidget)
+    TE_REGISTER_CLASS_PROPERTY(UIText, m_Text, TEString)
+    TE_REGISTER_CLASS_PROPERTY(UIText, m_Color, TEVector4)
+    TE_REGISTER_CLASS_PROPERTY(UIText, m_FontSize, float)
+    TE_REGISTER_CLASS_PROPERTY(UIText, m_FontPath, TEString)
+TE_REGISTER_CLASS_END(UIText)
+
+TE_REGISTER_CLASS_BEGIN_DERIVED(UIImage, UIWidget)
+    TE_REGISTER_CLASS_PROPERTY(UIImage, m_Tint, TEVector4)
+TE_REGISTER_CLASS_END(UIImage)
+
+TE_REGISTER_CLASS_BEGIN_DERIVED(UICheckBox, UIWidget)
+    TE_REGISTER_CLASS_PROPERTY(UICheckBox, m_Checked, bool)
+    TE_REGISTER_CLASS_PROPERTY(UICheckBox, m_Label, TEString)
+TE_REGISTER_CLASS_END(UICheckBox)
+
+TE_REGISTER_CLASS_BEGIN_DERIVED(UIProgressBar, UIWidget)
+    TE_REGISTER_CLASS_PROPERTY(UIProgressBar, m_Percent, float)
+    TE_REGISTER_CLASS_PROPERTY(UIProgressBar, m_FillColor, TEVector4)
+TE_REGISTER_CLASS_END(UIProgressBar)
+
+TE_REGISTER_CLASS_BEGIN_DERIVED(UIButton, UIWidget)
+    TE_REGISTER_CLASS_PROPERTY(UIButton, m_Label, TEString)
+TE_REGISTER_CLASS_END(UIButton)
+
+TE_REGISTER_CLASS_BEGIN_DERIVED(UISlider, UIWidget)
+    TE_REGISTER_CLASS_PROPERTY(UISlider, m_Value, float)
+TE_REGISTER_CLASS_END(UISlider)
+
+TE_REGISTER_CLASS_BEGIN_DERIVED(UIBorder, UIWidget)
+TE_REGISTER_CLASS_END(UIBorder)

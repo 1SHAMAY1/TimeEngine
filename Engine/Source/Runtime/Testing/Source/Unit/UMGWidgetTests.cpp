@@ -3,7 +3,9 @@
 #include "UIWidget.hpp"
 #include "UIWidgetRegistry.hpp"
 #include "UIAsset.hpp"
+#include "ViewModelAsset.hpp"
 #include "TEViewModel.hpp"
+#include "Reflection/TEReflection.hpp"
 #include "Widgets/UIContainers.hpp"
 #include "Widgets/UICoreWidgets.hpp"
 #include "Utils/TEFileSystem.hpp"
@@ -248,4 +250,183 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_ComposableSubWidgetOverridesAndCycleGuard)
 
     TEFileSystem::Remove(childPath);
     TEFileSystem::Remove(parentPath);
+}
+
+TE_TEST_CASE(UMGWidgetSuite, UMG_ViewModelListenUpdateBroadcastAPI)
+{
+    auto vm = CreateRef<TEViewModel>();
+    int singleCount = 0;
+    double lastHealth = 0.0;
+    uint64_t hSingle = vm->Listen("Health", [&](const TScriptValue &val)
+                                  {
+                                      singleCount++;
+                                      lastHealth = val.AsNumber();
+                                  });
+
+    int allCount = 0;
+    TEString lastField;
+    uint64_t hAll = vm->ListenAll([&](const TEString &f, const TScriptValue &)
+                                  {
+                                      allCount++;
+                                      lastField = f;
+                                  });
+
+    TE_CHECK(vm->UpdateField("Health", TScriptValue::Number(100.0)));
+    TE_CHECK_EQ(singleCount, 1);
+    TE_CHECK_EQ(allCount, 1);
+    TE_CHECK_EQ(lastHealth, 100.0);
+    TE_CHECK_EQ(lastField, "Health");
+
+    // Duplicate value must NOT fire notification
+    TE_CHECK(!vm->UpdateField("Health", TScriptValue::Number(100.0)));
+    TE_CHECK_EQ(singleCount, 1);
+
+    // Deferred batched update with TEInlineBitset
+    TE_CHECK(vm->UpdateField("Health", TScriptValue::Number(60.0), false));
+    TE_CHECK(vm->HasDirtyFields());
+    TE_CHECK_EQ(singleCount, 1);
+    vm->FlushNotifications();
+    TE_CHECK(!vm->HasDirtyFields());
+    TE_CHECK_EQ(singleCount, 2);
+    TE_CHECK_EQ(lastHealth, 60.0);
+
+    // Explicit BroadcastFieldChanged + BroadcastAll
+    vm->BroadcastFieldChanged("Health");
+    TE_CHECK_EQ(singleCount, 3);
+    vm->BroadcastAll();
+    TE_CHECK_EQ(singleCount, 4);
+
+    // Unlisten stops further callbacks
+    vm->Unlisten(hSingle);
+    vm->Unlisten(hAll);
+    vm->SetFieldValue("Health", TScriptValue::Number(25.0));
+    TE_CHECK_EQ(singleCount, 4);
+    TE_CHECK_EQ(allCount, 4);
+}
+
+TE_TEST_CASE(UMGWidgetSuite, UMG_ViewModelLiveBindingUpdatesChildren)
+{
+    auto root = CreateRef<UIBorder>(TEOption<TEVector4>(), TEOption<TEVector4>(), TEOption<float>(), "Root");
+    auto hpText = CreateRef<UIText>("HPText");
+    auto hpBar = CreateRef<UIProgressBar>("HPBar");
+
+    UIBindingEntry textBind;
+    textBind.TargetProperty = "Text";
+    textBind.SourceField = "Health";
+    textBind.Op = EUIBindingOp::FormatText;
+    textBind.FormatParam = "{0} HP";
+    hpText->AddBinding(textBind);
+
+    UIBindingEntry barBind;
+    barBind.TargetProperty = "Percent";
+    barBind.SourceField = "Health";
+    barBind.Op = EUIBindingOp::Normalize;
+    barBind.ParamA = 100.0f;
+    hpBar->AddBinding(barBind);
+
+    UIBindingEntry visBind;
+    visBind.TargetProperty = "Visible";
+    visBind.SourceField = "IsAlive";
+    visBind.Op = EUIBindingOp::BoolToVisible;
+    hpBar->AddBinding(visBind);
+
+    root->AddChild(hpText);
+    root->AddChild(hpBar);
+
+    auto vm = CreateRef<TEViewModel>();
+    vm->SetFieldValue("Health", TScriptValue::Number(80.0), false);
+    vm->SetFieldValue("IsAlive", TScriptValue::Bool(true), false);
+    root->SetViewModel(vm);
+
+    // Initial sync
+    TE_CHECK_EQ(hpText->GetText(), "80 HP");
+    TE_CHECK(Abs(hpBar->GetPercent() - 0.8f) < 0.001f);
+    TE_CHECK(hpBar->IsVisible());
+
+    // Live push AFTER instantiation MUST propagate from root to children
+    vm->SetFieldValue("Health", TScriptValue::Number(35.0));
+    TE_CHECK_EQ(hpText->GetText(), "35 HP");
+    TE_CHECK(Abs(hpBar->GetPercent() - 0.35f) < 0.001f);
+
+    vm->SetFieldValue("IsAlive", TScriptValue::Bool(false));
+    TE_CHECK(!hpBar->IsVisible());
+}
+
+TE_TEST_CASE(UMGWidgetSuite, UMG_NamedMultiViewModelsAndOps)
+{
+    auto root = CreateRef<UIBorder>(TEOption<TEVector4>(), TEOption<TEVector4>(), TEOption<float>(), "HUD");
+    auto coinsTxt = CreateRef<UIText>("CoinsTxt");
+    UIBindingEntry bCoins;
+    bCoins.TargetProperty = "Text";
+    bCoins.SourceField = "Player.Coins";
+    bCoins.Op = EUIBindingOp::FormatText;
+    bCoins.FormatParam = "{0}G";
+    coinsTxt->AddBinding(bCoins);
+    root->AddChild(coinsTxt);
+
+    auto playerVM = CreateRef<TEViewModel>();
+    playerVM->SetFieldValue("Coins", TScriptValue::Number(120.0), false);
+    root->BindViewModel("Player", playerVM);
+    TE_CHECK_EQ(coinsTxt->GetText(), "120G");
+
+    playerVM->SetFieldValue("Coins", TScriptValue::Number(250.0));
+    TE_CHECK_EQ(coinsTxt->GetText(), "250G");
+
+    // Verify all EUIBindingOp conversions
+    UIBindingEntry opInv;
+    opInv.Op = EUIBindingOp::InvertBool;
+    TE_CHECK(!UIWidget::ApplyBindingOp(opInv, TScriptValue::Bool(true)).AsBool());
+
+    UIBindingEntry opNeg;
+    opNeg.Op = EUIBindingOp::Negate;
+    TE_CHECK_EQ(UIWidget::ApplyBindingOp(opNeg, TScriptValue::Number(12.0)).AsNumber(), -12.0);
+
+    UIBindingEntry opScale;
+    opScale.Op = EUIBindingOp::ScaleOffset;
+    opScale.ParamA = 2.0f;
+    opScale.ParamB = 5.0f;
+    TE_CHECK_EQ(UIWidget::ApplyBindingOp(opScale, TScriptValue::Number(10.0)).AsNumber(), 25.0);
+
+    UIBindingEntry opClamp;
+    opClamp.Op = EUIBindingOp::Clamp;
+    opClamp.ParamA = 0.0f;
+    opClamp.ParamB = 1.0f;
+    TE_CHECK_EQ(UIWidget::ApplyBindingOp(opClamp, TScriptValue::Number(3.5)).AsNumber(), 1.0);
+}
+
+TE_TEST_CASE(UMGWidgetSuite, UMG_ViewModelAssetRoundTripAndReflection)
+{
+    const TEString vmPath = "TempTest_PlayerVM.tevm";
+    ViewModelAsset vmAsset("PlayerVM");
+    ViewModelFieldDef f;
+    f.Name = "Gold";
+    f.Value.Type = EDataPropertyType::Float;
+    f.Value.FloatVal = 42.0f;
+    vmAsset.AddField(f);
+    TE_CHECK(vmAsset.SaveToFile(vmPath));
+
+    auto rtVM = ViewModelAsset::CreateFromPath(vmPath);
+    TE_CHECK(rtVM != nullptr);
+    TE_CHECK(rtVM->HasField("Gold"));
+    TE_CHECK_EQ(rtVM->GetFieldValue("Gold").AsNumber(), 42.0);
+    TEFileSystem::Remove(vmPath);
+
+    // Optional ViewModel: UIAsset with 0 vars and no VM type allocates NO TEViewModel
+    UIAsset emptyUI("StaticCard");
+    UIWidgetNodeDef r;
+    r.Type = "UIBorder";
+    r.ID = "CardRoot";
+    r.ParentIndex = -1;
+    emptyUI.AddNode(r);
+    auto staticTree = emptyUI.InstantiateWidgetTree();
+    TE_CHECK(staticTree != nullptr);
+    TE_CHECK(staticTree->GetViewModel() == nullptr);
+
+    // True TEReflectionRegistry registration for UIWidget & core subclasses
+    auto &refl = TEReflectionRegistry::Get();
+    TE_CHECK(refl.FindClass("UIWidget") != nullptr);
+    TE_CHECK(refl.FindClass("UIText") != nullptr);
+    TE_CHECK(refl.FindClass("UIProgressBar") != nullptr);
+    TE_CHECK(refl.FindClass("UIButton") != nullptr);
+    TE_CHECK(refl.FindClass("UIImage") != nullptr);
 }

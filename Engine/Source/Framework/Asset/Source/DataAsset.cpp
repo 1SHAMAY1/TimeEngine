@@ -1,8 +1,11 @@
 #include "PreRequisites.h"
 #include "DataAsset.hpp"
+#include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
+
+TE_REGISTER_ASSET(DataAsset);
 
 TEString DataPropertyValue::DefaultTypeName(EDataPropertyType type)
 {
