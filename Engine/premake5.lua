@@ -196,7 +196,6 @@ project "Engine"
             "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLBackend.*",
             "Source/Runtime/UI/Source/ImGui/ImGuiVulkanBackend.*",
             "Source/Runtime/UI/Source/ImGui/ImGuiMetalBackend.*",
-            wksRoot .. "/ThirdParty/GLAD/src/glad.c",
             wksRoot .. "/ThirdParty/volk/volk.c",
             wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.*",
             wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.*",
