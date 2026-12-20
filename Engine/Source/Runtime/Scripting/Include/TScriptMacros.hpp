@@ -30,5 +30,5 @@ inline constexpr TScriptEventType operator~(TScriptEventType a)
 
 inline constexpr bool operator!(TScriptEventType a) { return static_cast<uint32_t>(a) == 0; }
 
-#define T_EVENT_VISIBLE(EventType)                                                                                     \
+#define TE_EVENT_VISIBLE(EventType)                                                                                    \
     virtual uint32_t GetEventVisibilityMask() const override { return static_cast<uint32_t>(EventType); }

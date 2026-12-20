@@ -37,18 +37,15 @@ private:
     static TEArray<RegisteredSystem> s_Systems[static_cast<size_t>(ESystemPhase::Count)];
 };
 
-#define TE_SYS_CONCAT_IMPL(a, b) a##b
-#define TE_SYS_CONCAT(a, b) TE_SYS_CONCAT_IMPL(a, b)
-
 #define TE_REGISTER_SYSTEM(Name, Phase, Mode, Rate, Func)                                                              \
     namespace                                                                                                          \
     {                                                                                                                  \
-    struct TE_SYS_CONCAT(SystemAutoReg_, __LINE__)                                                                     \
+    struct TE_CONCAT(SystemAutoReg_, __LINE__)                                                                         \
     {                                                                                                                  \
-        TE_SYS_CONCAT(SystemAutoReg_, __LINE__)()                                                                      \
+        TE_CONCAT(SystemAutoReg_, __LINE__)()                                                                          \
         {                                                                                                              \
             SystemScheduler::Register(Name, Phase, Func, Mode, Rate);                                                  \
         }                                                                                                              \
     };                                                                                                                 \
-    static TE_SYS_CONCAT(SystemAutoReg_, __LINE__) TE_SYS_CONCAT(s_SystemAutoReg_, __LINE__);                          \
+    static TE_CONCAT(SystemAutoReg_, __LINE__) TE_CONCAT(s_SystemAutoReg_, __LINE__);                                  \
     }

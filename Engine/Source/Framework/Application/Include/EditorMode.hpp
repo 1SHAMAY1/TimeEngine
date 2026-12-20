@@ -64,4 +64,4 @@ template <typename T> struct EditorModeRegisterer
     EditorModeRegisterer() { EditorModeRegistry::RegisterMode<T>(); }
 };
 
-#define T_REGISTER_EDITOR_MODE(Type) static EditorModeRegisterer<Type> Type##_Registerer;
+#define TE_REGISTER_EDITOR_MODE(Type) static EditorModeRegisterer<Type> Type##_Registerer;

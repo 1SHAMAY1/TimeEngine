@@ -36,48 +36,18 @@ public:
     bool IsLocalPlayer() const { return Role == ENetworkRole::AutonomousProxy; }
     bool IsServer() const { return Role == ENetworkRole::Authority; }
 
-    // Initializes Shadow State Buffer for delta diffing
+    // Initializes target metadata for push-dirty replication (zero shadow buffer)
     void InitializeTarget(const TEString& targetClassName, void* componentInstance, size_t instanceSize)
     {
         m_TargetClassName = targetClassName;
         m_InstancePtr = componentInstance;
         m_InstanceSize = instanceSize;
-        if (instanceSize > 0)
-        {
-            m_ShadowBuffer.Resize(instanceSize);
-            if (componentInstance)
-            {
-                TEMemory::Copy(m_ShadowBuffer.Data(), componentInstance, instanceSize);
-            }
-        }
     }
 
-    // Shadow Buffer Diffing: Checks which registered properties modified since last tick
-    void PollDirtyProperties()
+    void MarkPropertyDirty(uint32_t slotIndex)
     {
-        if (!HasAuthority() || m_TargetClassName.IsEmpty() || !m_InstancePtr) return;
-
-        const auto* repProps = NetworkRegistry::Get().GetReplicatedProperties(m_TargetClassName);
-        if (!repProps) return;
-
-        for (size_t i = 0; i < repProps->Size(); ++i)
-        {
-            const auto& prop = (*repProps)[i];
-            size_t offset = prop.GetOffset();
-            size_t size = prop.GetSize();
-
-            if (offset + size <= m_InstanceSize)
-            {
-                const void* currentLoc = static_cast<const void*>(static_cast<const uint8_t*>(m_InstancePtr) + offset);
-                void* shadowLoc = static_cast<void*>(m_ShadowBuffer.Data() + offset);
-
-                if (TEMemory::Compare(currentLoc, shadowLoc, size) != 0)
-                {
-                    DirtyMask |= (uint64_t(1) << prop.GetSlotIndex());
-                    TEMemory::Copy(shadowLoc, currentLoc, size);
-                }
-            }
-        }
+        if (slotIndex < 64)
+            DirtyMask |= (uint64_t(1) << slotIndex);
     }
 
     // Serializes only dirty properties into outgoing bitstream
@@ -114,7 +84,7 @@ public:
             const auto& prop = (*repProps)[i];
             if ((incomingDirtyMask & (uint64_t(1) << prop.GetSlotIndex())) != 0)
             {
-                prop.Deserialize(m_InstancePtr, reader, m_ShadowBuffer.Data());
+                prop.Deserialize(m_InstancePtr, reader, nullptr);
             }
         }
     }
@@ -126,5 +96,4 @@ private:
     TEString m_TargetClassName;
     void* m_InstancePtr = nullptr;
     size_t m_InstanceSize = 0;
-    TEArray<uint8_t> m_ShadowBuffer;
 };

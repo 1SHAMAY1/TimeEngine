@@ -110,31 +110,3 @@ struct TMulticastDelegate<void(Args...)>
     { \
         friend class OwningType; \
     };
-
-// ----------------------------------------------------------------------------
-// Binding Helpers
-// ----------------------------------------------------------------------------
-
-// Single-Cast Delegate Binders
-#define BIND_FN_SINGLE(delegate, obj, func) \
-    delegate.Bind([obj](auto&&... args) { obj->func(TEForward<decltype(args)>(args)...); })
-
-#define BIND_FN_SINGLE_ARGS(delegate, obj, func) \
-    delegate.Bind([obj](auto&&... args) { obj->func(TEForward<decltype(args)>(args)...); })
-
-#define BIND_FN_SINGLE_CONST(delegate, obj, func) \
-    delegate.Bind([obj](auto&&... args) { obj->func(TEForward<decltype(args)>(args)...); })
-
-#define BIND_LAMBDA_SINGLE(delegate, lambda) delegate.Bind(lambda)
-
-// Multi-Cast Delegate Binders
-#define BIND_FN_MULTI(delegate, obj, func) \
-    delegate.Add([obj](auto&&... args) { obj->func(TEForward<decltype(args)>(args)...); })
-
-#define BIND_FN_MULTI_ARGS(delegate, obj, func) \
-    delegate.Add([obj](auto&&... args) { obj->func(TEForward<decltype(args)>(args)...); })
-
-#define BIND_FN_MULTI_CONST(delegate, obj, func) \
-    delegate.Add([obj](auto&&... args) { obj->func(TEForward<decltype(args)>(args)...); })
-
-#define BIND_LAMBDA_MULTI(delegate, lambda) delegate.Add(lambda)

@@ -56,15 +56,14 @@
 // Bit masking macro to set a specific bit (used for flags, event categories, etc.)
 #define BIT(x) (1 << x)
 
+#define TE_CONCAT_INNER(a, b) a##b
+#define TE_CONCAT(a, b) TE_CONCAT_INNER(a, b)
+
 // === [Meta Marker Macros for Classes, Structs, Enums] ===
 // Marker macros for header parsing and reflection
 #define TE_CLASS(...)
 #define TE_STRUCT(...)
 #define TE_ENUM(...)
-
-// === [Property Marker Macro] ===
-// Marker only (zero runtime overhead)
-#define TEPROPERTY(...) [[maybe_unused]]
 
 // ====================================================================================
 // Cross-Platform Compiler Helpers

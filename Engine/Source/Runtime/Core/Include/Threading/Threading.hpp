@@ -215,33 +215,11 @@ private:
 };
 
 // ====================================================================================
-// Threading & Task Submission Macros
+// Threading & Task Submission Macros (All 7 dedicated reserved threads preserved)
+// Types: MAIN, RENDER, GAMEPLAY, AI, CALC, WIDGET, AUDIO
 // ====================================================================================
-
-// === INIT MACROS ===
-#define INIT_MAIN_THREAD() TaskSystem::InitMainThread()
-#define INIT_RENDER_THREAD() TaskSystem::InitRenderThread()
-#define INIT_GAMEPLAY_THREAD() TaskSystem::InitGameplayThread()
-#define INIT_AI_THREAD() TaskSystem::InitAIThread()
-#define INIT_CALC_THREAD() TaskSystem::InitCalcThread()
-#define INIT_WIDGET_THREAD() TaskSystem::InitWidgetThread()
-#define INIT_AUDIO_THREAD() TaskSystem::InitAudioThread()
-
-// === ENABLE/DISABLE MACROS ===
-#define ENABLE_THREAD(type) TaskSystem::SetThreadEnabled(TaskType::type, true)
-#define DISABLE_THREAD(type) TaskSystem::SetThreadEnabled(TaskType::type, false)
-
-// === SUBMIT JOB MACROS ===
-#define SUBMIT_MAIN(job) TaskSystem::Submit(TaskType::MAIN, job)
-#define SUBMIT_RENDER(job) TaskSystem::Submit(TaskType::RENDER, job)
-#define SUBMIT_GAMEPLAY(job) TaskSystem::Submit(TaskType::GAMEPLAY, job)
-#define SUBMIT_AI(job) TaskSystem::Submit(TaskType::AI, job)
-#define SUBMIT_CALC(job) TaskSystem::Submit(TaskType::CALC, job)
-#define SUBMIT_WIDGET(job) TaskSystem::Submit(TaskType::WIDGET, job)
-#define SUBMIT_AUDIO(job) TaskSystem::SubmitAudioTask(job)
-
-// === RESTART MACRO ===
-#define RESTART_THREAD(type) TaskSystem::RestartThread(TaskType::type)
-
-// === DEBUG LOG ===
-#define THREAD_LOG(name) TE_CORE_INFO("[THREAD] {0}", name);
+#define TE_INIT_THREAD(Type)                 TaskSystem::Init##Type##Thread()
+#define TE_SUBMIT_TASK(Type, Job)            TaskSystem::Submit(TaskType::Type, Job)
+#define TE_SUBMIT_AUDIO_TASK(Job)            TaskSystem::SubmitAudioTask(Job)
+#define TE_SET_THREAD_ENABLED(Type, Enabled) TaskSystem::SetThreadEnabled(TaskType::Type, Enabled)
+#define TE_RESTART_THREAD(Type)              TaskSystem::RestartThread(TaskType::Type)

@@ -538,8 +538,6 @@ private:
     TESet<TEString> m_PluginOwnedFunctions;
 };
 
-#define TE_REFLECT_TYPE_NAME(Type) #Type
-
 #define TE_REGISTER_CLASS_BEGIN(ClassType)                                                                             \
     struct ClassType##_Reflector                                                                                       \
     {                                                                                                                  \
@@ -638,20 +636,6 @@ template <typename T> struct TEPropertyStringCodec
     }
 };
 
-#define TE_REGISTER_PROPERTY(ClassType, MemberName, MemberType)                                                        \
-    cls.AddProperty(TEProperty(                                                                                        \
-        #MemberName, #MemberType, offsetof(ClassType, MemberName), sizeof(MemberType),                                 \
-        [](const void *inst) -> TEString                                                                               \
-        {                                                                                                              \
-            const ClassType *obj = reinterpret_cast<const ClassType *>(inst);                                          \
-            return TEPropertyStringCodec<MemberType>::ToString(obj->MemberName);                                       \
-        },                                                                                                             \
-        [](void *inst, const TEString &str) -> bool                                                                    \
-        {                                                                                                              \
-            ClassType *obj = reinterpret_cast<ClassType *>(inst);                                                      \
-            return TEPropertyStringCodec<MemberType>::FromString(obj->MemberName, str);                                \
-        }));
-
 #define TE_REGISTER_CLASS_END(ClassType)                                                                               \
     TEReflectionRegistry::Get().RegisterType(cls);                                                                     \
     }                                                                                                                  \
@@ -722,36 +706,14 @@ template <typename T> struct TEPropertyStringCodec
     ;                                                                                                                  \
     static inline EnumType##_EnumReflector s_##EnumType##_EnumReflector_Instance;
 
-#define TE_EXPAND_MACRO(x) x
-#define TE_STRINGIFY_MACRO(x) #x
-#define TE_CONCAT_INNER(a, b) a##b
-#define TE_CONCAT(a, b) TE_CONCAT_INNER(a, b)
-
-#define TE_REGISTER_ASSET_TYPE_IMPL(AssetTypeName, ExtStr, IconPathStr, Line)                                          \
-    namespace                                                                                                          \
-    {                                                                                                                  \
-    struct TE_CONCAT(TEAssetTypeAutoReg_, Line)                                                                        \
-    {                                                                                                                  \
-        TE_CONCAT(TEAssetTypeAutoReg_, Line)()                                                                         \
-        {                                                                                                              \
-            TEArray<TEString> exts = TEString(ExtStr).Split(';');                                                      \
-            ::TEReflectionRegistry::Get().RegisterAssetType(AssetTypeName, exts, IconPathStr);                         \
-        }                                                                                                              \
-    };                                                                                                                 \
-    static TE_CONCAT(TEAssetTypeAutoReg_, Line) TE_CONCAT(s_TEAssetTypeAutoRegInst_, Line);                            \
-    }
-
-#define TE_REGISTER_ASSET_TYPE(AssetTypeName, ExtStr, IconPathStr)                                                     \
-    TE_REGISTER_ASSET_TYPE_IMPL(AssetTypeName, ExtStr, IconPathStr, __LINE__)
-
 // -----------------------------------------------------------------------------
-// Declarative Function Registration (Matching TEPROPERTY / T_REGISTER_PROPERTY)
+// Declarative Function Registration (unified TE_FUNCTION in Phase 2)
 // -----------------------------------------------------------------------------
 #define TE_FUNCTION_IMPL(NameStr, FuncPtr, Line)                                                                      \
     namespace {                                                                                                        \
     struct TE_CONCAT(TEFuncAutoReg_, Line)                                                                             \
     {                                                                                                                  \
-        TE_CONCAT(TEFuncAutoReg_, Line)()                                                                             \
+        TE_CONCAT(TEFuncAutoReg_, Line)()                                                                              \
         {                                                                                                              \
             ::TEReflectionRegistry::Get().RegisterFunction(NameStr, ::CreateFunctionThunk(FuncPtr));                   \
         }                                                                                                              \
@@ -760,23 +722,3 @@ template <typename T> struct TEPropertyStringCodec
     }
 
 #define TE_FUNCTION(NameStr, FuncPtr) TE_FUNCTION_IMPL(NameStr, FuncPtr, __LINE__)
-
-// Lambda registration macro for custom multi-parameter UI layouts / legacy bindings
-#define TE_FUNCTION_LAMBDA_IMPL(NameStr, LambdaFn, Line)                                                              \
-    namespace {                                                                                                        \
-    struct TE_CONCAT(TEFuncCustomReg_, Line)                                                                           \
-    {                                                                                                                  \
-        TE_CONCAT(TEFuncCustomReg_, Line)()                                                                            \
-        {                                                                                                              \
-            ::TEReflectionRegistry::Get().RegisterFunction(NameStr, LambdaFn);                                        \
-        }                                                                                                              \
-    };                                                                                                                 \
-    static TE_CONCAT(TEFuncCustomReg_, Line) TE_CONCAT(s_TEFuncCustomRegInst_, Line);                                 \
-    }
-
-#define TE_FUNCTION_LAMBDA(NameStr, LambdaFn) TE_FUNCTION_LAMBDA_IMPL(NameStr, LambdaFn, __LINE__)
-
-// Overload macro dispatcher for T_REGISTER_FUNCTION: supports T_REGISTER_FUNCTION(Class, Method) and T_REGISTER_FUNCTION(NameStr, Lambda)
-#define T_REGISTER_FUNCTION_MEMBER(Class, Method) TE_FUNCTION(#Class "." #Method, &Class::Method)
-#define T_REGISTER_FUNCTION_LAMBDA(NameStr, Lambda) TE_FUNCTION_LAMBDA(NameStr, Lambda)
-#define T_REGISTER_FUNCTION(Arg1, Arg2) T_REGISTER_FUNCTION_LAMBDA(Arg1, Arg2)
