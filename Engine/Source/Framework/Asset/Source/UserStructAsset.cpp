@@ -3,6 +3,9 @@
 #include "AssetRegistry.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
+#include "AssetManager.hpp"
+
+TE_REGISTER_ASSET(UserStructAsset);
 
 UserStructAsset::UserStructAsset(const TEString &name) : m_Name(name) {}
 

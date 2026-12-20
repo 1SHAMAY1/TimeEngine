@@ -126,9 +126,16 @@ TScriptProgram TScriptParser::ParseProgram()
         {
             ParseStructDecl(program);
         }
+        else if (Check(TScriptTokenType::Identifier) && Peek().lexeme == "bitmask" &&
+                 m_Current + 1 < m_Tokens.Num() && m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
+                 m_Tokens[m_Current + 1].lexeme == "enum")
+        {
+            Advance(); // 'bitmask'
+            ParseEnumDecl(program, true);
+        }
         else if (Check(TScriptTokenType::Identifier) && Peek().lexeme == "enum")
         {
-            ParseEnumDecl(program);
+            ParseEnumDecl(program, false);
         }
         else
         {
@@ -260,17 +267,18 @@ void TScriptParser::ParseStructDecl(TScriptProgram &program)
     program.structs.Add(stNode);
 }
 
-void TScriptParser::ParseEnumDecl(TScriptProgram &program)
+void TScriptParser::ParseEnumDecl(TScriptProgram &program, bool isBitmask)
 {
     Advance(); // 'enum'
     TScriptToken nameTok = Consume(TScriptTokenType::Identifier, "Expected enum name");
     auto enNode = CreateRef<EnumDeclNode>(nameTok.lexeme);
+    enNode->isBitmask = isBitmask;
     SkipNewlinesAndSemicolons();
 
     bool hasBraces = Match(TScriptTokenType::LBrace);
     SkipNewlinesAndSemicolons();
 
-    int64_t nextVal = 0;
+    int64_t nextVal = isBitmask ? 1 : 0;
     while (!IsAtEnd() && !HasError())
     {
         if (hasBraces && Check(TScriptTokenType::RBrace))
@@ -279,7 +287,7 @@ void TScriptParser::ParseEnumDecl(TScriptProgram &program)
             break;
         }
         if (!hasBraces && (Check(TScriptTokenType::ClassKw) ||
-                           (Check(TScriptTokenType::Identifier) && (Peek().lexeme == "struct" || Peek().lexeme == "enum"))))
+                           (Check(TScriptTokenType::Identifier) && (Peek().lexeme == "struct" || Peek().lexeme == "enum" || Peek().lexeme == "bitmask"))))
         {
             break;
         }
@@ -297,7 +305,7 @@ void TScriptParser::ParseEnumDecl(TScriptProgram &program)
             entry.name = eName.lexeme;
             entry.value = val;
             enNode->entries.Add(entry);
-            nextVal = val + 1;
+            nextVal = isBitmask ? ((val <= 0) ? 1 : (val << 1)) : (val + 1);
         }
         else
         {

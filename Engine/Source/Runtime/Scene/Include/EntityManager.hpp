@@ -351,5 +351,7 @@ inline bool ComponentRegistry::RegisterComponent(const TEString &className, cons
     meta.Factory = [](EntityManager *em, EntityID id) { return TECast<TComponent *>(em->AddComponent<T>(id)); };
     meta.OwnerPlugin = m_CurrentOwnerPlugin;
     m_TypeToName[meta.TypeHashCode] = className;
+
+    TEBridgeRegisterComponent(className, sizeof(T), !m_CurrentOwnerPlugin.IsEmpty());
     return true;
 }

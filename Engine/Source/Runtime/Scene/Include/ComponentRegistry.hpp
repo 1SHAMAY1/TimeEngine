@@ -3,6 +3,11 @@
 #include "EngineTypes/TEFunction.hpp"
 #include "EngineTypes/TEPlumbing.hpp"
 
+// Out-of-line bridges into TEReflectionRegistry (defined in EntityManager.cpp) to avoid circular includes.
+TE_API void TEBridgeRegisterEnum(const TEString &name, const TEArray<TEPair<TEString, int>> &values, bool isBitmask,
+                                 bool isPlugin);
+TE_API void TEBridgeRegisterComponent(const TEString &className, size_t sizeBytes, bool isPlugin);
+
 template <typename T> struct TEPropertyDrawer;
 
 class TComponent;
@@ -51,6 +56,7 @@ struct EnumMetadata
 {
     TEString Name;
     TEArray<TEPair<TEString, int>> Values;
+    bool IsBitmask = false;
 };
 
 class ComponentRegistry
@@ -202,34 +208,94 @@ public:
                  auto enumMeta = ComponentRegistry::Get().GetEnumMetadata(enumName);
                  if (enumMeta)
                  {
-                     const char *current = "Unknown";
-                     for (const auto &pair : enumMeta->Values)
-                     {
-                         if (pair.Value == *val)
-                         {
-                             current = pair.Key.c_str();
-                             break;
-                         }
-                     }
-                     // Use ### for unique ID while keeping display label
                      TEString imguiLabel = label + "###" + propName;
-                     if (TimeGUI::BeginCombo(imguiLabel.c_str(), current))
+                     if (enumMeta->IsBitmask)
                      {
-                         for (const auto &pair : enumMeta->Values)
+                         TEString preview;
+                         if (*val == 0)
                          {
-                             bool isSelected = (pair.Value == *val);
-                             // Use ### with value to ensure unique ID even if names match (or are
-                             // duplicated)
-                             TEString selectableId = pair.Key + "###" + TEString::FromInt(pair.Value);
-                             if (TimeGUI::Selectable(selectableId.c_str(), isSelected))
+                             for (const auto &pair : enumMeta->Values)
                              {
-                                 *val = pair.Value;
+                                 if (pair.Value == 0)
+                                 {
+                                     preview = pair.Key;
+                                     break;
+                                 }
+                             }
+                             if (preview.IsEmpty())
+                                 preview = "None";
+                         }
+                         else
+                         {
+                             for (const auto &pair : enumMeta->Values)
+                             {
+                                 if (pair.Value != 0 && (*val & pair.Value) == pair.Value)
+                                 {
+                                     if (!preview.IsEmpty())
+                                         preview += " | ";
+                                     preview += pair.Key;
+                                 }
+                             }
+                             if (preview.IsEmpty())
+                                 preview = TEString::FromInt(*val);
+                         }
+
+                         if (TimeGUI::BeginCombo(imguiLabel.c_str(), preview.c_str()))
+                         {
+                             if (TimeGUI::Selectable("None (Clear)", *val == 0))
+                             {
+                                 *val = 0;
                                  changed = true;
                              }
-                             if (isSelected)
-                                 TimeGUI::SetItemDefaultFocus();
+                             TimeGUI::Separator();
+                             for (const auto &pair : enumMeta->Values)
+                             {
+                                 if (pair.Value == 0)
+                                     continue;
+                                 bool hasFlag = (*val & pair.Value) == pair.Value;
+                                 TEString checkLabel = pair.Key + "###flag_" + TEString::FromInt(pair.Value);
+                                 if (TimeGUI::Checkbox(checkLabel.c_str(), &hasFlag))
+                                 {
+                                     if (hasFlag)
+                                         *val |= pair.Value;
+                                     else
+                                         *val &= ~pair.Value;
+                                     changed = true;
+                                 }
+                             }
+                             TimeGUI::EndCombo();
                          }
-                         TimeGUI::EndCombo();
+                     }
+                     else
+                     {
+                         const char *current = "Unknown";
+                         for (const auto &pair : enumMeta->Values)
+                         {
+                             if (pair.Value == *val)
+                             {
+                                 current = pair.Key.c_str();
+                                 break;
+                             }
+                         }
+                         // Use ### for unique ID while keeping display label
+                         if (TimeGUI::BeginCombo(imguiLabel.c_str(), current))
+                         {
+                             for (const auto &pair : enumMeta->Values)
+                             {
+                                 bool isSelected = (pair.Value == *val);
+                                 // Use ### with value to ensure unique ID even if names match (or are
+                                 // duplicated)
+                                 TEString selectableId = pair.Key + "###" + TEString::FromInt(pair.Value);
+                                 if (TimeGUI::Selectable(selectableId.c_str(), isSelected))
+                                 {
+                                     *val = pair.Value;
+                                     changed = true;
+                                 }
+                                 if (isSelected)
+                                     TimeGUI::SetItemDefaultFocus();
+                             }
+                             TimeGUI::EndCombo();
+                         }
                      }
                  }
                  else
@@ -255,17 +321,20 @@ public:
         return true;
     }
 
-    template <typename E> bool RegisterEnum(const TEString &name, const TEArray<TEPair<TEString, E>> &values)
+    template <typename E>
+    bool RegisterEnum(const TEString &name, const TEArray<TEPair<TEString, E>> &values, bool isBitmask = false)
     {
         auto &meta = m_Enums[name];
         if (!meta.Values.IsEmpty())
             return true; // Already registered
 
         meta.Name = name;
+        meta.IsBitmask = isBitmask;
         for (const auto &[vName, value] : values)
         {
             meta.Values.Add({vName, (int)value});
         }
+        TEBridgeRegisterEnum(name, meta.Values, isBitmask, !m_CurrentOwnerPlugin.IsEmpty());
         return true;
     }
 
@@ -399,6 +468,10 @@ struct TEPresetRegistrar
 // Enum registration (must be used INSIDE a namespace)
 #define T_ENUM(EnumType, ...)                                                                                          \
     inline static bool EnumType##_Reg = ComponentRegistry::Get().RegisterEnum<EnumType>(#EnumType, {__VA_ARGS__});
+
+#define T_ENUM_BITMASK(EnumType, ...)                                                                                  \
+    inline static bool EnumType##_Reg =                                                                                \
+        ComponentRegistry::Get().RegisterEnum<EnumType>(#EnumType, {__VA_ARGS__}, true);
 
 // Mark a component as internal (hidden from Scene Hierarchy component tree)
 // Use this for engine-internal components like TagComponent and TransformComponent

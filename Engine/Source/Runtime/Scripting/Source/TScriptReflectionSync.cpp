@@ -14,6 +14,7 @@ void TScriptReflectionSync::RegisterProgram(const TScriptProgram &program, const
             continue;
 
         TEReflectedEnum en(enNode->enumName, TETypeSource::TScript, assetPath);
+        en.IsBitmask = enNode->isBitmask;
         for (size_t j = 0; j < enNode->entries.Num(); ++j)
         {
             en.AddEntry(enNode->entries[j].name, enNode->entries[j].value, enNode->entries[j].name);

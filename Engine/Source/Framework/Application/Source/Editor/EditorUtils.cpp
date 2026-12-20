@@ -1427,7 +1427,8 @@ bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName,
                     continue;
 
                 bool selected = (inOutTypeName == d.Name);
-                if (TimeGUI::Selectable(("  " + d.DisplayName + "##" + id + "_" + d.Name).c_str(), selected))
+                TEString itemLabel = d.IsBitmask ? ("  " + d.DisplayName + " [Flags]") : ("  " + d.DisplayName);
+                if (TimeGUI::Selectable((itemLabel + "##" + id + "_" + d.Name).c_str(), selected))
                 {
                     inOutTypeName = d.Name;
                     changed = true;
@@ -1687,23 +1688,58 @@ bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyVal
         const TEReflectedEnum *en = TEReflectionRegistry::Get().FindEnum(typeName);
         if (en && en->Entries.Num() > 0)
         {
-            TEString current = en->FindDisplayNameByValue(value.EnumVal);
-            if (current.IsEmpty())
-                current = en->Entries[0].DisplayName;
-            if (TimeGUI::BeginCombo(label.c_str(), current.c_str()))
+            if (en->IsBitmask)
             {
-                for (size_t i = 0; i < en->Entries.Num(); ++i)
+                TEString preview = en->FormatFlags(value.EnumVal);
+                if (TimeGUI::BeginCombo(label.c_str(), preview.c_str()))
                 {
-                    const TEEnumEntry &entry = en->Entries[i];
-                    bool selected = (value.EnumVal == entry.Value);
-                    if (TimeGUI::Selectable(entry.DisplayName.c_str(), selected))
+                    if (TimeGUI::Selectable("None (Clear)", value.EnumVal == 0))
                     {
-                        value.EnumVal = entry.Value;
-                        value.SetEnumName(entry.Name);
+                        value.EnumVal = 0;
+                        value.SetEnumName("None");
                         changed = true;
                     }
+                    TimeGUI::Separator();
+                    for (size_t i = 0; i < en->Entries.Num(); ++i)
+                    {
+                        const TEEnumEntry &entry = en->Entries[i];
+                        if (entry.Value == 0)
+                            continue;
+                        bool hasFlag = (value.EnumVal & entry.Value) == entry.Value;
+                        TEString checkLabel = entry.DisplayName + "##flag_" + TEString::FromInt64(entry.Value);
+                        if (TimeGUI::Checkbox(checkLabel.c_str(), &hasFlag))
+                        {
+                            if (hasFlag)
+                                value.EnumVal |= entry.Value;
+                            else
+                                value.EnumVal &= ~entry.Value;
+                            value.SetEnumName(en->FormatFlags(value.EnumVal));
+                            changed = true;
+                        }
+                    }
+                    TimeGUI::EndCombo();
                 }
-                TimeGUI::EndCombo();
+            }
+            else
+            {
+                TEString current = en->FindDisplayNameByValue(value.EnumVal);
+                if (current.IsEmpty())
+                    current = en->Entries[0].DisplayName;
+                if (TimeGUI::BeginCombo(label.c_str(), current.c_str()))
+                {
+                    for (size_t i = 0; i < en->Entries.Num(); ++i)
+                    {
+                        const TEEnumEntry &entry = en->Entries[i];
+                        bool selected = (value.EnumVal == entry.Value);
+                        if (TimeGUI::Selectable(entry.DisplayName.c_str(), selected))
+                        {
+                            value.EnumVal = entry.Value;
+                            value.SetEnumName(entry.Name);
+                            changed = true;
+                        }
+                    }
+                    TimeGUI::EndCombo();
+                }
             }
         }
         else

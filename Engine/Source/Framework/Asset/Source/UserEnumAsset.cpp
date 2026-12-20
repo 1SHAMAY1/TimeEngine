@@ -3,6 +3,9 @@
 #include "AssetRegistry.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
+#include "AssetManager.hpp"
+
+TE_REGISTER_ASSET(UserEnumAsset);
 
 UserEnumAsset::UserEnumAsset(const TEString &name) : m_Name(name) {}
 
@@ -11,6 +14,7 @@ TERef<Asset> UserEnumAsset::Clone() const
     auto copy = CreateRef<UserEnumAsset>(m_Name);
     copy->m_Entries = m_Entries;
     copy->m_SourcePath = m_SourcePath;
+    copy->m_IsBitmask = m_IsBitmask;
     return copy;
 }
 
@@ -36,6 +40,7 @@ void UserEnumAsset::RegisterInReflection() const
 
     TEReflectedEnum en(m_Name, TETypeSource::EditorAsset, m_SourcePath);
     en.Entries = m_Entries;
+    en.IsBitmask = m_IsBitmask;
     reg.RegisterEnum(en);
 }
 
@@ -50,6 +55,7 @@ bool UserEnumAsset::LoadFromFile(const TEString &path)
     m_SourcePath = path;
     m_Handle = AssetRegistry::RegisterPath(path);
     m_Entries.Clear();
+    m_IsBitmask = false;
 
     bool ok = TEFileSystem::ForEachLine(path,
                                         [this](const TEString &line)
@@ -57,6 +63,11 @@ bool UserEnumAsset::LoadFromFile(const TEString &path)
                                             if (line.StartsWith("UserEnum: "))
                                             {
                                                 m_Name = line.Mid(10).Trim();
+                                            }
+                                            else if (line.StartsWith("Bitmask: "))
+                                            {
+                                                TEString bStr = line.Mid(9).Trim();
+                                                m_IsBitmask = (bStr == "1" || bStr.Equals("true", ESearchCase::IgnoreCase));
                                             }
                                             else if (line.StartsWith("Entry: "))
                                             {
@@ -81,6 +92,7 @@ bool UserEnumAsset::SaveToFile(const TEString &path)
     m_SourcePath = path;
     TEString content;
     content += "UserEnum: " + m_Name + "\n";
+    content += TEString("Bitmask: ") + (m_IsBitmask ? "1" : "0") + "\n";
     content += "EntryCount: " + TEString::FromInt(m_Entries.Num()) + "\n";
     for (size_t i = 0; i < m_Entries.Num(); ++i)
     {

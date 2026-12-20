@@ -108,7 +108,7 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
 void UserStructAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/DataAssetIcon", min, max);
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/UserStructIcon", min, max);
 }
 
 TE_REGISTER_ASSET_EDITOR(UserStructAssetEditor);

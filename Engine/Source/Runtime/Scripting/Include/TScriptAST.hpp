@@ -267,6 +267,7 @@ struct EnumEntryDecl
 struct EnumDeclNode : public ASTNode
 {
     TEString enumName;
+    bool isBitmask = false;
     TEArray<EnumEntryDecl> entries;
     EnumDeclNode(TEString name) : ASTNode(ASTNodeType::EnumDecl), enumName(TEMove(name)) {}
 };

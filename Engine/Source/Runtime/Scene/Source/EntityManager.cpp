@@ -3,6 +3,7 @@
 #include "TComponent.hpp"
 #include "TransformComponent.hpp"
 #include "ECS/ScriptComponent.hpp"
+#include "Reflection/TEReflection.hpp"
 
 Entity TComponent::GetOwnerEntity() const { return Entity((EntityID)Owner, Manager); }
 
@@ -243,4 +244,23 @@ const TEArray<TScriptInstance> &Entity::GetScripts() const
         return sc->Scripts;
 
     return s_Empty;
+}
+
+void TEBridgeRegisterEnum(const TEString &name, const TEArray<TEPair<TEString, int>> &values, bool isBitmask,
+                          bool isPlugin)
+{
+    TEReflectedEnum reflected(name, isPlugin ? TETypeSource::Plugin : TETypeSource::Native);
+    reflected.IsBitmask = isBitmask;
+    for (size_t i = 0; i < values.Num(); ++i)
+    {
+        reflected.AddEntry(values[i].Key, static_cast<int64_t>(values[i].Value), values[i].Key);
+    }
+    TEReflectionRegistry::Get().RegisterEnum(reflected);
+}
+
+void TEBridgeRegisterComponent(const TEString &className, size_t sizeBytes, bool isPlugin)
+{
+    TEClass cls(className, "TComponent", sizeBytes, nullptr,
+                isPlugin ? TETypeSource::Plugin : TETypeSource::Native);
+    TEReflectionRegistry::Get().RegisterType(cls);
 }

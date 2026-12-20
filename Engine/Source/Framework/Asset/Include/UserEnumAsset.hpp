@@ -15,7 +15,7 @@ public:
     virtual const TEString &GetName() const override { return m_Name; }
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
     virtual TEString GetDefaultExtension() const override { return ".teenum"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/Data/DataAssetIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/Data/UserEnumIcon.png"; }
 
     virtual TERef<Asset> Clone() const override;
     virtual bool LoadFromFile(const TEString &path) override;
@@ -32,6 +32,9 @@ public:
     void AddEntry(const TEString &name, int64_t value, const TEString &displayName = "");
     void RemoveEntry(size_t index);
 
+    bool IsBitmask() const { return m_IsBitmask; }
+    void SetIsBitmask(bool isBitmask) { m_IsBitmask = isBitmask; }
+
     void RegisterInReflection() const;
 
 private:
@@ -40,5 +43,6 @@ private:
     TEString m_SourcePath;
     TEString m_AssetTypeName = "UserEnum";
     TEString m_Description = "User-defined reflected enum asset";
+    bool m_IsBitmask = false;
     TEArray<TEEnumEntry> m_Entries;
 };

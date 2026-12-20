@@ -42,7 +42,7 @@ private:
 
     void ParseClassDecl(TScriptProgram &program);
     void ParseStructDecl(TScriptProgram &program);
-    void ParseEnumDecl(TScriptProgram &program);
+    void ParseEnumDecl(TScriptProgram &program, bool isBitmask = false);
     StmtNode ParseMemberDecl();
     StmtNode ParseVarDecl();
     StmtNode ParsePropertyDecl();

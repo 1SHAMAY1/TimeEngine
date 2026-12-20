@@ -260,6 +260,7 @@ void TEReflectionRegistry::RegisterEnum(const TEReflectedEnum &en)
     desc.Source = copy.Source;
     desc.SourceAssetPath = copy.SourceAssetPath;
     desc.IsAssignableVariable = true;
+    desc.IsBitmask = copy.IsBitmask;
     UpsertDescriptorLocked(desc, "");
     ++m_Generation;
 }
@@ -596,3 +597,76 @@ void TEReflectionRegistry::ClearPluginRegistrations()
     RebuildAllAncestorsLocked();
     ++m_Generation;
 }
+
+// -----------------------------------------------------------------------------
+// Global Bitwise / Bitmask Enum Helpers (Available to C++ & TScript)
+// -----------------------------------------------------------------------------
+TE_FUNCTION_LAMBDA("HasFlag",
+                   [](const TEArray<TScriptValue> &args) -> TScriptValue
+                   {
+                       if (args.Num() < 2)
+                           return TScriptValue::Bool(false);
+                       int64_t mask = static_cast<int64_t>(args[0].AsNumber());
+                       int64_t flag = static_cast<int64_t>(args[1].AsNumber());
+                       return TScriptValue::Bool(flag != 0 ? (mask & flag) == flag : mask == 0);
+                   });
+
+TE_FUNCTION_LAMBDA("SetFlag",
+                   [](const TEArray<TScriptValue> &args) -> TScriptValue
+                   {
+                       if (args.Num() < 2)
+                           return TScriptValue::Number(0.0);
+                       int64_t mask = static_cast<int64_t>(args[0].AsNumber());
+                       int64_t flag = static_cast<int64_t>(args[1].AsNumber());
+                       return TScriptValue::Number(static_cast<double>(mask | flag));
+                   });
+
+TE_FUNCTION_LAMBDA("ClearFlag",
+                   [](const TEArray<TScriptValue> &args) -> TScriptValue
+                   {
+                       if (args.Num() < 2)
+                           return TScriptValue::Number(0.0);
+                       int64_t mask = static_cast<int64_t>(args[0].AsNumber());
+                       int64_t flag = static_cast<int64_t>(args[1].AsNumber());
+                       return TScriptValue::Number(static_cast<double>(mask & ~flag));
+                   });
+
+TE_FUNCTION_LAMBDA("ToggleFlag",
+                   [](const TEArray<TScriptValue> &args) -> TScriptValue
+                   {
+                       if (args.Num() < 2)
+                           return TScriptValue::Number(0.0);
+                       int64_t mask = static_cast<int64_t>(args[0].AsNumber());
+                       int64_t flag = static_cast<int64_t>(args[1].AsNumber());
+                       return TScriptValue::Number(static_cast<double>(mask ^ flag));
+                   });
+
+TE_FUNCTION_LAMBDA("BitAnd",
+                   [](const TEArray<TScriptValue> &args) -> TScriptValue
+                   {
+                       if (args.Num() < 2)
+                           return TScriptValue::Number(0.0);
+                       int64_t a = static_cast<int64_t>(args[0].AsNumber());
+                       int64_t b = static_cast<int64_t>(args[1].AsNumber());
+                       return TScriptValue::Number(static_cast<double>(a & b));
+                   });
+
+TE_FUNCTION_LAMBDA("BitOr",
+                   [](const TEArray<TScriptValue> &args) -> TScriptValue
+                   {
+                       if (args.Num() < 2)
+                           return TScriptValue::Number(0.0);
+                       int64_t a = static_cast<int64_t>(args[0].AsNumber());
+                       int64_t b = static_cast<int64_t>(args[1].AsNumber());
+                       return TScriptValue::Number(static_cast<double>(a | b));
+                   });
+
+TE_FUNCTION_LAMBDA("BitXor",
+                   [](const TEArray<TScriptValue> &args) -> TScriptValue
+                   {
+                       if (args.Num() < 2)
+                           return TScriptValue::Number(0.0);
+                       int64_t a = static_cast<int64_t>(args[0].AsNumber());
+                       int64_t b = static_cast<int64_t>(args[1].AsNumber());
+                       return TScriptValue::Number(static_cast<double>(a ^ b));
+                   });

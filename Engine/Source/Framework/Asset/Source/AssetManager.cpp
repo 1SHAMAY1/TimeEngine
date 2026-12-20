@@ -10,6 +10,7 @@
 
 #include "AssetManager.hpp"
 #include "FontAsset.hpp"
+#include "Reflection/TEReflection.hpp"
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -241,6 +242,13 @@ void AssetManager::RegisterAssetType(TERef<Asset> prototype)
     {
         TELockGuard<TEMutex> lock(s_AssetTypeRegistryMutex);
         GetAssetTypeRegistryMap()[metadata.Type] = metadata;
+    }
+    if (!metadata.Type.IsEmpty())
+    {
+        TEArray<TEString> exts;
+        if (!metadata.Extension.IsEmpty())
+            exts.Add(metadata.Extension);
+        TEReflectionRegistry::Get().RegisterAssetType(metadata.Type, exts, metadata.IconPath, "Asset");
     }
     TE_CORE_INFO("AssetManager: Registered asset type {0} (.{1}) -> {2}", metadata.Type, metadata.Extension,
                  metadata.IconPath);

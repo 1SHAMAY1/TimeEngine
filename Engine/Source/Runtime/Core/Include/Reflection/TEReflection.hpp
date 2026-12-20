@@ -122,6 +122,7 @@ struct TE_API TEReflectedEnum
     TEArray<TEEnumEntry> Entries;
     TETypeSource Source = TETypeSource::Native;
     TEString SourceAssetPath;
+    bool IsBitmask = false;
 
     TEReflectedEnum() = default;
     TEReflectedEnum(const TEString &name, TETypeSource source = TETypeSource::Native, const TEString &assetPath = "")
@@ -165,6 +166,62 @@ struct TE_API TEReflectedEnum
                 return Entries[i].DisplayName;
         }
         return "";
+    }
+
+    TEString FormatFlags(int64_t mask) const
+    {
+        if (mask == 0)
+        {
+            TEString zeroName = FindDisplayNameByValue(0);
+            return zeroName.IsEmpty() ? TEString("None") : zeroName;
+        }
+        TEString out;
+        for (size_t i = 0; i < Entries.Num(); ++i)
+        {
+            const TEEnumEntry &e = Entries[i];
+            if (e.Value != 0 && (mask & e.Value) == e.Value)
+            {
+                if (!out.IsEmpty())
+                    out += " | ";
+                out += e.DisplayName;
+            }
+        }
+        if (out.IsEmpty())
+            return TEString::FromInt64(mask);
+        return out;
+    }
+
+    bool ParseFlags(const TEString &str, int64_t &outMask) const
+    {
+        TEString trimmed = str.Trim();
+        if (trimmed.IsEmpty() || trimmed.Equals("None", ESearchCase::IgnoreCase))
+        {
+            outMask = 0;
+            return true;
+        }
+        TEArray<TEString> tokens = trimmed.Split("|");
+        int64_t result = 0;
+        bool matchedAny = false;
+        for (size_t i = 0; i < tokens.Num(); ++i)
+        {
+            TEString tok = tokens[i].Trim();
+            if (tok.IsEmpty())
+                continue;
+            int64_t val = 0;
+            if (FindValueByName(tok, val))
+            {
+                result |= val;
+                matchedAny = true;
+            }
+            else
+            {
+                result |= tok.ToInt64();
+                matchedAny = true;
+            }
+        }
+        if (matchedAny)
+            outMask = result;
+        return matchedAny;
     }
 };
 
@@ -222,6 +279,7 @@ struct TE_API TETypeDescriptor
     TEString SourceAssetPath;
     TEString AssetExtension;
     bool IsAssignableVariable = true;
+    bool IsBitmask = false;
 
     bool MatchesFilter(uint32_t filterFlags) const
     {
@@ -498,20 +556,100 @@ private:
             TEClass cls(#ClassType, #ParentType, sizeof(ClassType),                                                    \
                         []() -> void * { return static_cast<void *>(new ClassType()); });
 
+template <typename T> struct TEPropertyStringCodec
+{
+    static TEString ToString(const T &val)
+    {
+        if constexpr (std::is_same_v<T, bool>)
+            return val ? TEString("true") : TEString("false");
+        else if constexpr (std::is_same_v<T, int32_t>)
+            return TEString::FromInt(val);
+        else if constexpr (std::is_same_v<T, uint32_t>)
+            return TEString::FromInt64(static_cast<int64_t>(val));
+        else if constexpr (std::is_same_v<T, int64_t>)
+            return TEString::FromInt64(val);
+        else if constexpr (std::is_same_v<T, uint64_t>)
+            return TEString::FromUInt64(val);
+        else if constexpr (std::is_same_v<T, float>)
+            return TEString::FromFloat(val);
+        else if constexpr (std::is_same_v<T, double>)
+            return TEString::FromFloat(static_cast<float>(val));
+        else if constexpr (std::is_same_v<T, TEString>)
+            return val;
+        else if constexpr (std::is_enum_v<T>)
+            return TEString::FromInt64(static_cast<int64_t>(val));
+        else
+            return "";
+    }
+
+    static bool FromString(T &outVal, const TEString &str)
+    {
+        if constexpr (std::is_same_v<T, bool>)
+        {
+            outVal = (str.Equals("true", ESearchCase::IgnoreCase) || str == "1");
+            return true;
+        }
+        else if constexpr (std::is_same_v<T, int32_t>)
+        {
+            outVal = str.ToInt();
+            return true;
+        }
+        else if constexpr (std::is_same_v<T, uint32_t>)
+        {
+            outVal = static_cast<uint32_t>(str.ToUInt64());
+            return true;
+        }
+        else if constexpr (std::is_same_v<T, int64_t>)
+        {
+            outVal = str.ToInt64();
+            return true;
+        }
+        else if constexpr (std::is_same_v<T, uint64_t>)
+        {
+            outVal = str.ToUInt64();
+            return true;
+        }
+        else if constexpr (std::is_same_v<T, float>)
+        {
+            outVal = str.ToFloat();
+            return true;
+        }
+        else if constexpr (std::is_same_v<T, double>)
+        {
+            outVal = str.ToDouble();
+            return true;
+        }
+        else if constexpr (std::is_same_v<T, TEString>)
+        {
+            outVal = str;
+            return true;
+        }
+        else if constexpr (std::is_enum_v<T>)
+        {
+            outVal = static_cast<T>(str.ToInt64());
+            return true;
+        }
+        else
+        {
+            (void)outVal;
+            (void)str;
+            return false;
+        }
+    }
+};
+
 #define TE_REGISTER_PROPERTY(ClassType, MemberName, MemberType)                                                        \
     cls.AddProperty(TEProperty(                                                                                        \
         #MemberName, #MemberType, offsetof(ClassType, MemberName), sizeof(MemberType),                                 \
         [](const void *inst) -> TEString                                                                               \
         {                                                                                                              \
             const ClassType *obj = reinterpret_cast<const ClassType *>(inst);                                          \
-            return TEString::Format("{0}", obj->MemberName);                                                           \
+            return TEPropertyStringCodec<MemberType>::ToString(obj->MemberName);                                       \
         },                                                                                                             \
         [](void *inst, const TEString &str) -> bool                                                                    \
         {                                                                                                              \
             ClassType *obj = reinterpret_cast<ClassType *>(inst);                                                      \
-            (void)obj;                                                                                                 \
-            (void)str;                                                                                                 \
-            return true;                                                                                               \
+            return TEPropertyStringCodec<MemberType>::FromString(obj->MemberName, str);                                \
         }));
 
 #define TE_REGISTER_CLASS_END(ClassType)                                                                               \
@@ -536,7 +674,18 @@ private:
             TEStruct st(#StructType, #ParentType, sizeof(StructType), TETypeSource::Native);
 
 #define TE_REGISTER_STRUCT_PROPERTY(StructType, MemberName, MemberType)                                                \
-    st.AddProperty(TEProperty(#MemberName, #MemberType, offsetof(StructType, MemberName), sizeof(MemberType)));
+    st.AddProperty(TEProperty(                                                                                         \
+        #MemberName, #MemberType, offsetof(StructType, MemberName), sizeof(MemberType),                                \
+        [](const void *inst) -> TEString                                                                               \
+        {                                                                                                              \
+            const StructType *obj = reinterpret_cast<const StructType *>(inst);                                        \
+            return TEPropertyStringCodec<MemberType>::ToString(obj->MemberName);                                       \
+        },                                                                                                             \
+        [](void *inst, const TEString &str) -> bool                                                                    \
+        {                                                                                                              \
+            StructType *obj = reinterpret_cast<StructType *>(inst);                                                    \
+            return TEPropertyStringCodec<MemberType>::FromString(obj->MemberName, str);                                \
+        }));
 
 #define TE_REGISTER_STRUCT_END(StructType)                                                                             \
     TEReflectionRegistry::Get().RegisterStruct(st);                                                                    \
@@ -551,6 +700,14 @@ private:
         EnumType##_EnumReflector()                                                                                     \
         {                                                                                                              \
             TEReflectedEnum en(#EnumType, TETypeSource::Native);
+
+#define TE_REGISTER_ENUM_BEGIN_BITMASK(EnumType)                                                                       \
+    struct EnumType##_EnumReflector                                                                                    \
+    {                                                                                                                  \
+        EnumType##_EnumReflector()                                                                                     \
+        {                                                                                                              \
+            TEReflectedEnum en(#EnumType, TETypeSource::Native);                                                       \
+            en.IsBitmask = true;
 
 #define TE_REGISTER_ENUM_VALUE(EnumType, ValueName)                                                                    \
     en.AddEntry(#ValueName, static_cast<int64_t>(EnumType::ValueName), #ValueName);

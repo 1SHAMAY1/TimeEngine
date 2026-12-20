@@ -20,6 +20,35 @@ void UserEnumAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::TextColored(TEColor(0.95f, 0.75f, 0.25f, 1.0f), "User Enum: %s", enumAsset->GetName().c_str());
     TimeGUI::SameLine();
+    bool isBitmask = enumAsset->IsBitmask();
+    if (TimeGUI::Checkbox("Bitmask Flags", &isBitmask))
+    {
+        enumAsset->SetIsBitmask(isBitmask);
+        enumAsset->RegisterInReflection();
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+    }
+    if (isBitmask)
+    {
+        TimeGUI::SameLine();
+        if (EditorUtils::PrimaryButton("Auto Power-of-2"))
+        {
+            auto &entries = enumAsset->GetEntries();
+            int64_t bit = 1;
+            for (size_t i = 0; i < entries.Num(); ++i)
+            {
+                if (entries[i].Name.Equals("None", ESearchCase::IgnoreCase))
+                    entries[i].Value = 0;
+                else
+                {
+                    entries[i].Value = bit;
+                    bit <<= 1;
+                }
+            }
+            enumAsset->RegisterInReflection();
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
+    }
+    TimeGUI::SameLine();
     if (EditorUtils::SuccessIconButton("Save Enum", "UI/SaveIcon"))
     {
         if (enumAsset->SaveToFile(tab.AssetPath))
@@ -30,6 +59,8 @@ void UserEnumAssetEditor::DrawEditor(EditorTab &tab)
 
     static TEString s_NewEntryName = "";
     static int s_NewEntryValue = 0;
+    if (isBitmask && s_NewEntryValue == 0)
+        s_NewEntryValue = 1;
 
     TimeGUI::Text("Add Entry:");
     TimeGUI::SetNextItemWidth(160.0f);
@@ -46,7 +77,10 @@ void UserEnumAssetEditor::DrawEditor(EditorTab &tab)
             enumAsset->RegisterInReflection();
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
             s_NewEntryName.Clear();
-            ++s_NewEntryValue;
+            if (isBitmask)
+                s_NewEntryValue = (s_NewEntryValue <= 0) ? 1 : (s_NewEntryValue << 1);
+            else
+                ++s_NewEntryValue;
         }
     }
 
@@ -82,6 +116,12 @@ void UserEnumAssetEditor::DrawEditor(EditorTab &tab)
             modified = true;
         }
 
+        if (isBitmask)
+        {
+            TimeGUI::SameLine();
+            TimeGUI::TextDisabled("0x%llX", static_cast<unsigned long long>(e.Value));
+        }
+
         TimeGUI::SameLine();
         if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
         {
@@ -105,7 +145,7 @@ void UserEnumAssetEditor::DrawEditor(EditorTab &tab)
 void UserEnumAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/DataAssetIcon", min, max);
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/UserEnumIcon", min, max);
 }
 
 TE_REGISTER_ASSET_EDITOR(UserEnumAssetEditor);

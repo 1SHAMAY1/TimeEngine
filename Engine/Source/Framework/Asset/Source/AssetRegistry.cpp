@@ -34,8 +34,8 @@ void AssetRegistry::RegisterBuiltinAssetTypes()
     registerBuiltIn("SaveGame", ".tesave", "Assets/Gameplay/SaveGameIcon");
     registerBuiltIn("AnimationStateMachine", ".teanim", "Assets/Animation/AnimSMIcon");
     registerBuiltIn("StateTree", ".testatetree", "Assets/AI/StateTreeIcon");
-    registerBuiltIn("UserStruct", ".testruct", "Assets/Data/DataAssetIcon");
-    registerBuiltIn("UserEnum", ".teenum", "Assets/Data/DataAssetIcon");
+    registerBuiltIn("UserStruct", ".testruct", "Assets/Data/UserStructIcon");
+    registerBuiltIn("UserEnum", ".teenum", "Assets/Data/UserEnumIcon");
     registerBuiltIn("InputMappingContext", ".teimc", "Assets/Input/InputIcon");
 }
 
