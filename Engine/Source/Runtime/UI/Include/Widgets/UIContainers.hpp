@@ -229,6 +229,27 @@ public:
     void SetInputActionName(const TEString &actionName) { m_InputActionName = actionName; }
     const TEString &GetInputActionName() const { return m_InputActionName; }
 
+    void SetNineSliceTexture(uint32_t textureId, const UIMargin &margins = UIMargin(), const TEVector2 &texSize = {0.0f, 0.0f})
+    {
+        m_TextureID = textureId;
+        m_NineSliceMargins = margins;
+        m_TextureSize = texSize;
+    }
+    void SetNineSliceMargins(const UIMargin &margins) { m_NineSliceMargins = margins; }
+    const UIMargin &GetNineSliceMargins() const { return m_NineSliceMargins; }
+
+    TEString GetWidgetTypeName() const override { return "UIButton"; }
+
+    void SetReflectedProperty(const TEString &propName, const TScriptValue &val) override
+    {
+        if (propName == "Text" || propName == "Label")
+            m_Label = val.ToString();
+        else if (propName == "Color" && (val.IsVec4() || val.IsColor()))
+            m_CustomNormalColor = val.AsVec4();
+        else
+            UIWidget::SetReflectedProperty(propName, val);
+    }
+
     // Per-Instance Style Overrides
     void SetCustomNormalColor(const TEOption<TEVector4> &col) { m_CustomNormalColor = col; }
     const TEOption<TEVector4> &GetCustomNormalColor() const { return m_CustomNormalColor; }
@@ -283,7 +304,30 @@ protected:
             displayLabel = "[" + m_InputActionName + "] " + m_Label;
         }
 
-        if (TimeGUI::Button(displayLabel + m_ID, m_Size))
+        bool clicked = false;
+        if (m_TextureID != 0)
+        {
+            TEVector2 pos = TimeGUI::GetCursorScreenPos();
+            TEVector2 sz(m_Size.x > 0.0f ? m_Size.x : 120.0f, m_Size.y > 0.0f ? m_Size.y : 35.0f);
+            clicked = TimeGUI::InvisibleButton(displayLabel + "##" + m_ID, sz, 0);
+            float mul = TimeGUI::IsItemActive() ? 0.88f : (TimeGUI::IsItemHovered() ? 1.12f : 1.0f);
+            TEVector4 baseCol = m_CustomNormalColor.has_value() ? m_CustomNormalColor.value() : TEVector4(1.0f, 1.0f, 1.0f, 1.0f);
+            TEVector4 tint(Clamp(baseCol.x * mul, 0.0f, 1.0f), Clamp(baseCol.y * mul, 0.0f, 1.0f),
+                           Clamp(baseCol.z * mul, 0.0f, 1.0f), baseCol.w);
+            TEVector4 m(m_NineSliceMargins.Left, m_NineSliceMargins.Top, m_NineSliceMargins.Right, m_NineSliceMargins.Bottom);
+            TimeGUI::DrawImageNineSlice(reinterpret_cast<TimeGUI::TimeGUITextureID>(static_cast<uintptr_t>(m_TextureID)),
+                                        pos, sz, m, m_TextureSize, tint);
+            TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+            TEVector2 tSz = TimeGUI::CalcTextSize(displayLabel);
+            dl.AddText(TEVector2(pos.x + (sz.x - tSz.x) * 0.5f, pos.y + (sz.y - tSz.y) * 0.5f),
+                       TIMEGUI_COL32(255, 255, 255, 255), displayLabel.c_str());
+        }
+        else
+        {
+            clicked = TimeGUI::Button(displayLabel + "##" + m_ID, m_Size);
+        }
+
+        if (clicked)
         {
             if (OnClicked)
                 OnClicked(this);
@@ -310,6 +354,9 @@ private:
     TEOption<TEVector4> m_CustomActiveColor;
     TEOption<TEVector4> m_CustomTextColor;
     TEOption<float> m_CustomRounding;
+    uint32_t m_TextureID = 0;
+    TEVector2 m_TextureSize = {0.0f, 0.0f};
+    UIMargin m_NineSliceMargins;
 };
 
 // =========================================================================
@@ -350,6 +397,16 @@ public:
 
     TEFunction<void(float)> OnValueChanged;
 
+    TEString GetWidgetTypeName() const override { return "UISlider"; }
+
+    void SetReflectedProperty(const TEString &propName, const TScriptValue &val) override
+    {
+        if (propName == "Value")
+            m_Value = Clamp(static_cast<float>(val.AsNumber()), m_Min, m_Max);
+        else
+            UIWidget::SetReflectedProperty(propName, val);
+    }
+
 protected:
     void DrawSelf() override
     {
@@ -385,10 +442,13 @@ protected:
         if (m_Size.x > 0.0f)
             TimeGUI::SetNextItemWidth(m_Size.x);
 
-        if (TimeGUI::SliderFloat(m_Label + m_ID, &m_Value, m_Min, m_Max))
+        if (TimeGUI::SliderFloat(m_Label + "##" + m_ID, &m_Value, m_Min, m_Max))
         {
             if (OnValueChanged)
                 OnValueChanged(m_Value);
+            TEArray<TScriptValue> args;
+            args.Add(TScriptValue::Number(static_cast<double>(m_Value)));
+            DispatchEvent("OnValueChanged", args);
         }
 
         if (pushedCols > 0)
@@ -408,4 +468,7 @@ private:
     TEOption<TEVector4> m_CustomGrabActiveColor;
     TEOption<TEVector4> m_CustomTextColor;
     TEOption<float> m_CustomRounding;
+    uint32_t m_TextureID = 0;
+    TEVector2 m_TextureSize = {0.0f, 0.0f};
+    UIMargin m_NineSliceMargins;
 };

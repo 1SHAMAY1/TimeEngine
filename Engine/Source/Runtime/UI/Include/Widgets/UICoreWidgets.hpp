@@ -18,86 +18,8 @@ inline void TEUIDrawTexturedNineSlice(uint32_t textureID, const TEVector2 &pos, 
 }
 
 // =========================================================================
-// COMMON: UIButton, UIText, UIImage
+// COMMON: UIText, UIImage (UIButton lives in UIContainers.hpp with 9-slice)
 // =========================================================================
-class TE_API UIButton : public UIWidget
-{
-public:
-    UIButton(const TEString &id = "Button") : UIWidget(id), m_Text(id)
-    {
-        m_Size = {140.0f, 36.0f};
-    }
-
-    TEString GetWidgetTypeName() const override { return "UIButton"; }
-
-    void SetText(const TEString &text) { m_Text = text; }
-    const TEString &GetText() const { return m_Text; }
-
-    void SetColor(const TEVector4 &col) { m_Color = col; }
-    const TEVector4 &GetColor() const { return m_Color; }
-
-    void SetTexture(uint32_t texId, const UIMargin &margins = UIMargin(), const TEVector2 &texSize = {0.0f, 0.0f})
-    {
-        m_TextureID = texId;
-        m_NineSliceMargins = margins;
-        m_TextureSize = texSize;
-    }
-    void SetNineSliceMargins(const UIMargin &margins) { m_NineSliceMargins = margins; }
-    const UIMargin &GetNineSliceMargins() const { return m_NineSliceMargins; }
-
-    void SetReflectedProperty(const TEString &propName, const TScriptValue &val) override
-    {
-        if (propName == "Text")
-            m_Text = val.ToString();
-        else if (propName == "Color" && (val.IsVec4() || val.IsColor()))
-            m_Color = val.AsVec4();
-        else
-            UIWidget::SetReflectedProperty(propName, val);
-    }
-
-protected:
-    void DrawSelf() override
-    {
-        TEVector2 pos = TimeGUI::GetCursorScreenPos();
-        TEVector2 sz(m_Size.x > 0.0f ? m_Size.x : 140.0f, m_Size.y > 0.0f ? m_Size.y : 36.0f);
-        TimeGUI::PushButtonTint(m_Color);
-        bool clicked = false;
-        if (m_TextureID != 0)
-        {
-            clicked = TimeGUI::InvisibleButton((m_Text + "##" + m_ID).c_str(), sz, 0);
-            bool hov = TimeGUI::IsItemHovered();
-            bool act = TimeGUI::IsItemActive();
-            float mul = act ? 0.88f : (hov ? 1.12f : 1.0f);
-            TEVector4 tint(Clamp(m_Color.x * mul, 0.0f, 1.0f), Clamp(m_Color.y * mul, 0.0f, 1.0f),
-                           Clamp(m_Color.z * mul, 0.0f, 1.0f), m_Color.w);
-            TEUIDrawTexturedNineSlice(m_TextureID, pos, sz, m_NineSliceMargins, m_TextureSize, tint);
-            TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-            TEVector2 tSz = TimeGUI::CalcTextSize(m_Text);
-            dl.AddText(TEVector2(pos.x + (sz.x - tSz.x) * 0.5f, pos.y + (sz.y - tSz.y) * 0.5f),
-                       TIMEGUI_COL32(255, 255, 255, 255), m_Text.c_str());
-        }
-        else
-        {
-            clicked = TimeGUI::Button((m_Text + "##" + m_ID).c_str(), sz);
-        }
-        TimeGUI::PopButtonTint();
-
-        if (clicked && m_IsEnabled)
-        {
-            if (OnClicked)
-                OnClicked(this);
-            DispatchEvent("OnClicked");
-        }
-    }
-
-private:
-    TEString m_Text;
-    TEVector4 m_Color = {0.20f, 0.52f, 0.90f, 1.0f};
-    uint32_t m_TextureID = 0;
-    TEVector2 m_TextureSize = {0.0f, 0.0f};
-    UIMargin m_NineSliceMargins;
-};
-
 class TE_API UIText : public UIWidget
 {
 public:
@@ -269,48 +191,8 @@ protected:
 };
 
 // =========================================================================
-// INPUT: UISlider, UICheckBox, UIComboBox
+// INPUT: UICheckBox, UIComboBox (UISlider lives in UIContainers.hpp)
 // =========================================================================
-class TE_API UISlider : public UIWidget
-{
-public:
-    UISlider(const TEString &id = "Slider") : UIWidget(id)
-    {
-        m_Size = {180.0f, 24.0f};
-    }
-    TEString GetWidgetTypeName() const override { return "UISlider"; }
-
-    void SetValue(float v) { m_Value = Clamp(v, m_Min, m_Max); }
-    float GetValue() const { return m_Value; }
-    void SetRange(float mn, float mx) { m_Min = mn; m_Max = mx; m_Value = Clamp(m_Value, mn, mx); }
-
-    void SetReflectedProperty(const TEString &propName, const TScriptValue &val) override
-    {
-        if (propName == "Value")
-            SetValue(static_cast<float>(val.AsNumber()));
-        else
-            UIWidget::SetReflectedProperty(propName, val);
-    }
-
-protected:
-    void DrawSelf() override
-    {
-        TimeGUI::PushItemWidth(m_Size.x > 0.0f ? m_Size.x : 180.0f);
-        if (TimeGUI::SliderFloat(("##" + m_ID).c_str(), &m_Value, m_Min, m_Max))
-        {
-            TEArray<TScriptValue> args;
-            args.Add(TScriptValue::Number(static_cast<double>(m_Value)));
-            DispatchEvent("OnValueChanged", args);
-        }
-        TimeGUI::PopItemWidth();
-    }
-
-private:
-    float m_Value = 0.5f;
-    float m_Min = 0.0f;
-    float m_Max = 1.0f;
-};
-
 class TE_API UICheckBox : public UIWidget
 {
 public:
@@ -452,19 +334,21 @@ private:
 };
 
 // Self-register organized UE5-style Palette entries
-TE_REGISTER_UI_WIDGET(UIButton, "Button", "Common")
 TE_REGISTER_UI_WIDGET(UIText, "Text Block", "Common")
 TE_REGISTER_UI_WIDGET(UIImage, "Image (9-Slice)", "Common")
 TE_REGISTER_UI_WIDGET(UICanvasPanel, "Canvas Panel", "Layout")
 TE_REGISTER_UI_WIDGET(UIGridPanel, "Grid Panel", "Layout")
 TE_REGISTER_UI_WIDGET(UISpacer, "Spacer", "Layout")
-TE_REGISTER_UI_WIDGET(UISlider, "Slider", "Input")
 TE_REGISTER_UI_WIDGET(UICheckBox, "Check Box", "Input")
 TE_REGISTER_UI_WIDGET(UIComboBox, "Combo Box", "Input")
 TE_REGISTER_UI_WIDGET(UIProgressBar, "Progress Bar", "Display")
 
 inline static bool s_UIContainerWidgets_Reg = []() {
     auto &reg = UIWidgetRegistry::Get();
+    reg.Register("UIButton", "Button (9-Slice)", "Common",
+                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UIButton>(id, TEVector2(140.0f, 36.0f), id); });
+    reg.Register("UISlider", "Slider", "Input",
+                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UISlider>(id, 0.0f, 1.0f, id); });
     reg.Register("UIBorder", "Border (9-Slice)", "Layout",
                  [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UIBorder>(TEOption<TEVector4>(), TEOption<TEVector4>(), TEOption<float>(), id); });
     reg.Register("UIScrollBox", "Scroll Box", "Layout",

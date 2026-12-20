@@ -1,16 +1,24 @@
 #pragma once
 
 #include "Asset.hpp"
+#include "AssetComponentContainer.hpp"
+#include "DataAsset.hpp"
 #include "UIWidget.hpp"
 #include "Widgets/UIContainers.hpp"
 #include "EngineTypes/TEString.hpp"
 
+struct UIAssetVariableDef
+{
+    TEString Name = "NewVar";
+    DataPropertyValue Value;
+};
+
 struct UIWidgetNodeDef
 {
-    TEString Type = "UIBorder"; // UIBorder, UIButton, UISlider, UIScrollBox, UISizeBox, UIStackBox, UIText, UIImage
+    TEString Type = "UIBorder"; // Any widget type registered in UIWidgetRegistry
     TEString ID = "Widget";
     TEVector2 Position = {0.0f, 0.0f};
-    TEVector2 Size = {100.0f, 40.0f};
+    TEVector2 Size = {140.0f, 36.0f};
     TEString Text = "";
     TEVector4 Color = {1.0f, 1.0f, 1.0f, 1.0f};
     float Value = 0.0f;
@@ -18,13 +26,14 @@ struct UIWidgetNodeDef
     float MaxValue = 1.0f;
     int ParentIndex = -1;
 
-    // Common UI & Layout properties
+    // Common UI & Layout properties (9-slice is always active when textured; [0,0,0,0] = full image)
     UICanvasSlot CanvasSlot;
     UIMargin NineSliceMargins;
     uint32_t TextureID = 0;
     TEString TexturePath = "";
     TEString InputActionName = "";
     TEString TScriptPath = "";
+    TEArray<UIBindingEntry> Bindings;
 };
 
 class TE_API UIAsset : public Asset
@@ -51,15 +60,32 @@ public:
     void SetHandle(AssetHandle handle) { m_Handle = handle; }
 
     const TEArray<UIWidgetNodeDef> &GetNodes() const { return m_Nodes; }
+    TEArray<UIWidgetNodeDef> &GetNodesMutable() { return m_Nodes; }
     void AddNode(const UIWidgetNodeDef &node) { m_Nodes.Add(node); }
     void ClearNodes() { m_Nodes.Clear(); }
 
+    // UIAsset-owned typed variable container & default MVVM ViewModel type
+    TEArray<UIAssetVariableDef> &GetVariablesMutable() { return m_Variables; }
+    const TEArray<UIAssetVariableDef> &GetVariables() const { return m_Variables; }
+    void SetDefaultViewModelType(const TEString &typeName) { m_DefaultViewModelType = typeName; }
+    const TEString &GetDefaultViewModelType() const { return m_DefaultViewModelType; }
+
+    // Lazy ECS component container (non-DataAsset hierarchy)
+    AssetComponentContainer &GetComponentContainer() { return m_Components; }
+    const AssetComponentContainer &GetComponentContainer() const { return m_Components; }
+
     TERef<UIWidget> InstantiateWidgetTree() const;
+
+    // Gameplay Widget Factory API (usable from C++ and TScript)
+    static TERef<UIWidget> CreateWidget(const TEString &uiAssetPath);
 
 private:
     AssetHandle m_Handle = 0;
     TEString m_Name = "NewUIAsset";
     TEString m_AssetTypeName = "UIAsset";
     TEString m_Description = "TimeEngine UI Layout Asset (.teui)";
+    TEString m_DefaultViewModelType = "TEViewModel";
     TEArray<UIWidgetNodeDef> m_Nodes;
+    TEArray<UIAssetVariableDef> m_Variables;
+    AssetComponentContainer m_Components;
 };

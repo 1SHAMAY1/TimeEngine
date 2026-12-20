@@ -7,11 +7,15 @@
 #include "Layers/EditorLayer.hpp"
 #include "Project/Project.hpp"
 #include "TextureSerializer.hpp"
+#include "TEViewModel.hpp"
+#include "UIWidgetRegistry.hpp"
+#include "Widgets/UICoreWidgets.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
 
 UIAssetEditor::UIAssetEditor() : DualViewAssetEditor(/*hasViewport=*/true)
 {
+    m_WorkingAsset = CreateRef<UIAsset>("PreviewUIAsset");
 }
 
 TEString UIAssetEditor::CreateDefaultTemplate(const TEString &name) const
@@ -19,22 +23,17 @@ TEString UIAssetEditor::CreateDefaultTemplate(const TEString &name) const
     return "---BeginTScript---\n"
            "ui_canvas \"" + name + "\" {\n"
            "    root: UIBorder {\n"
-           "        size = [400.0, 300.0]\n"
-           "        color = [0.15, 0.18, 0.25, 0.95]\n"
+           "        size = [400.0, 280.0]\n"
+           "        color = [0.14, 0.17, 0.24, 0.96]\n"
            "        button \"ActionBtn\" {\n"
            "            text = \"Click Me\"\n"
-           "            size = [120.0, 35.0]\n"
+           "            size = [140.0, 36.0]\n"
            "        }\n"
            "    }\n"
            "}\n"
            "---EndTScript---\n\n"
            "---BeginMetadata---\n"
            "AssetType: UIAsset\n"
-           "Node: 1|UIBorderNode|RootBorder|UI|80.0 120.0|200.0 120.0|0.2 0.5 0.9 1.0\n"
-           "OutPin: 101|Children\n"
-           "Node: 2|UIButtonNode|ActionBtn|UI|360.0 120.0|160.0 80.0|0.3 0.8 0.4 1.0\n"
-           "InPin: 201|Parent\n"
-           "Conn: 1|1|101|2|201\n"
            "---EndMetadata---\n";
 }
 
@@ -42,26 +41,6 @@ void UIAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     UIIconAtlas::Get().DrawIcon(dl, "Assets/2D/UIAssetIcon", min, max);
-    /* Legacy procedural icon:
-    float w = max.x - min.x;
-    float pad = w * 0.12f;
-
-    // Background in Emerald / Mint Green
-    dl.AddRectFilled(min, max, TIMEGUI_COL32(35, 175, 120, 230), 4.0f);
-    TEVector2 cMin(min.x + pad, min.y + pad);
-    TEVector2 cMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(cMin, cMax, TIMEGUI_COL32(18, 35, 26, 255), 2.0f);
-
-    float cx = (cMin.x + cMax.x) * 0.5f;
-    float cy = (cMin.y + cMax.y) * 0.5f;
-
-    // Window / Panel Layout Icon
-    dl.AddRectFilled(TEVector2(cx - 10.0f, cy - 8.0f), TEVector2(cx + 10.0f, cy + 8.0f), TIMEGUI_COL32(45, 220, 150, 255),
-                     2.0f);
-    dl.AddRectFilled(TEVector2(cx - 10.0f, cy - 8.0f), TEVector2(cx + 10.0f, cy - 3.0f), TIMEGUI_COL32(20, 140, 90, 255),
-                     2.0f);
-    dl.AddRectFilled(TEVector2(cx - 7.0f, cy), TEVector2(cx + 7.0f, cy + 5.0f), TIMEGUI_COL32(18, 35, 26, 255), 1.0f);
-    */
 }
 
 static TEString NormalizeUIWidgetType(const TEString &keyword)
@@ -83,6 +62,18 @@ static TEString NormalizeUIWidgetType(const TEString &keyword)
         return "UIStackBox";
     if (keyword.Equals("UIImage", ESearchCase::IgnoreCase) || keyword.Equals("image", ESearchCase::IgnoreCase))
         return "UIImage";
+    if (keyword.Equals("UIProgressBar", ESearchCase::IgnoreCase) || keyword.Equals("progressbar", ESearchCase::IgnoreCase))
+        return "UIProgressBar";
+    if (keyword.Equals("UICheckBox", ESearchCase::IgnoreCase) || keyword.Equals("checkbox", ESearchCase::IgnoreCase))
+        return "UICheckBox";
+    if (keyword.Equals("UIComboBox", ESearchCase::IgnoreCase) || keyword.Equals("combobox", ESearchCase::IgnoreCase))
+        return "UIComboBox";
+    if (keyword.Equals("UICanvasPanel", ESearchCase::IgnoreCase) || keyword.Equals("canvas", ESearchCase::IgnoreCase))
+        return "UICanvasPanel";
+    if (keyword.Equals("UIGridPanel", ESearchCase::IgnoreCase) || keyword.Equals("grid", ESearchCase::IgnoreCase))
+        return "UIGridPanel";
+    if (keyword.Equals("UISpacer", ESearchCase::IgnoreCase) || keyword.Equals("spacer", ESearchCase::IgnoreCase))
+        return "UISpacer";
     return keyword;
 }
 
@@ -98,38 +89,42 @@ void UIAssetEditor::CollectPreviewNodes(const DSLBlock &block, int parentIndex)
 
         if (def.Type == "UIButton")
         {
-            def.Size = TEVector2(120.0f, 35.0f);
-            def.Color = TEVector4(0.18f, 0.47f, 0.86f, 1.0f);
+            def.Size = TEVector2(140.0f, 36.0f);
+            def.Color = TEVector4(0.18f, 0.48f, 0.88f, 1.0f);
             def.Text = def.ID;
         }
         else if (def.Type == "UIBorder")
         {
-            def.Size = TEVector2(400.0f, 300.0f);
-            def.Color = TEVector4(0.15f, 0.18f, 0.25f, 0.95f);
+            def.Size = TEVector2(400.0f, 280.0f);
+            def.Color = TEVector4(0.14f, 0.17f, 0.24f, 0.96f);
         }
         else if (def.Type == "UIText")
         {
             def.Size = TEVector2(140.0f, 24.0f);
-            def.Color = TEVector4(1.0f, 1.0f, 1.0f, 1.0f);
+            def.Color = TEVector4(0.95f, 0.96f, 0.98f, 1.0f);
             def.Text = def.ID;
         }
         else if (def.Type == "UISlider")
         {
-            def.Size = TEVector2(160.0f, 22.0f);
-            def.Color = TEVector4(0.25f, 0.70f, 0.95f, 1.0f);
+            def.Size = TEVector2(160.0f, 24.0f);
+            def.Color = TEVector4(0.24f, 0.72f, 0.96f, 1.0f);
             def.Value = 0.5f;
+        }
+        else if (def.Type == "UIProgressBar")
+        {
+            def.Size = TEVector2(200.0f, 18.0f);
+            def.Color = TEVector4(0.20f, 0.78f, 0.52f, 1.0f);
+            def.Value = 0.65f;
         }
 
         if (auto *txt = block.Properties.Find("text"))
             def.Text = DualViewDSLParser::Unquote(*txt);
-
         if (auto *sz = block.Properties.Find("size"))
         {
             TEArray<float> vals;
             if (DualViewDSLParser::ParseFloatArray(*sz, vals) && vals.Num() >= 2)
                 def.Size = TEVector2(vals[0], vals[1]);
         }
-
         const TEString *posProp = block.Properties.Find("position");
         if (!posProp)
             posProp = block.Properties.Find("pos");
@@ -139,7 +134,6 @@ void UIAssetEditor::CollectPreviewNodes(const DSLBlock &block, int parentIndex)
             if (DualViewDSLParser::ParseFloatArray(*posProp, vals) && vals.Num() >= 2)
                 def.Position = TEVector2(vals[0], vals[1]);
         }
-
         if (auto *col = block.Properties.Find("color"))
         {
             TEArray<float> vals;
@@ -149,14 +143,12 @@ void UIAssetEditor::CollectPreviewNodes(const DSLBlock &block, int parentIndex)
                 def.Color = TEVector4(vals[0], vals[1], vals[2], a);
             }
         }
-
         if (auto *v = block.Properties.Find("value"))
             def.Value = v->ToFloat();
         if (auto *mn = block.Properties.Find("min"))
             def.MinValue = mn->ToFloat();
         if (auto *mx = block.Properties.Find("max"))
             def.MaxValue = mx->ToFloat();
-
         if (auto *tex = block.Properties.Find("texture"))
             def.TexturePath = DualViewDSLParser::Unquote(*tex);
 
@@ -169,13 +161,9 @@ void UIAssetEditor::CollectPreviewNodes(const DSLBlock &block, int parentIndex)
             if (DualViewDSLParser::ParseFloatArray(*sliceProp, vals))
             {
                 if (vals.Num() >= 4)
-                {
                     def.NineSliceMargins = UIMargin(vals[0], vals[1], vals[2], vals[3]);
-                }
                 else if (vals.Num() >= 1)
-                {
                     def.NineSliceMargins = UIMargin(vals[0], vals[0], vals[0], vals[0]);
-                }
             }
         }
 
@@ -184,15 +172,466 @@ void UIAssetEditor::CollectPreviewNodes(const DSLBlock &block, int parentIndex)
     }
 
     for (size_t i = 0; i < block.Children.Num(); ++i)
-    {
         CollectPreviewNodes(block.Children[i], myIndex);
+}
+
+void UIAssetEditor::RebuildPreviewTree()
+{
+    if (!m_WorkingAsset)
+        m_WorkingAsset = CreateRef<UIAsset>("PreviewUIAsset");
+
+    m_WorkingAsset->ClearNodes();
+    for (size_t i = 0; i < m_PreviewNodes.Num(); ++i)
+    {
+        UIWidgetNodeDef def = m_PreviewNodes[i];
+        if (!def.TexturePath.IsEmpty() && def.TexturePath.EndsWith(".tetexture"))
+        {
+            TERef<Texture> tex = nullptr;
+            if (auto *found = m_TextureCache.Find(def.TexturePath))
+                tex = *found;
+            else if (TEFileSystem::Exists(def.TexturePath))
+            {
+                auto loaded = CreateRef<Texture>();
+                TextureSerializer ser(loaded);
+                if (ser.Deserialize(def.TexturePath))
+                {
+                    m_TextureCache[def.TexturePath] = loaded;
+                    tex = loaded;
+                }
+            }
+            if (tex)
+                def.TextureID = tex->GetRendererID();
+        }
+        m_WorkingAsset->AddNode(def);
     }
+    m_PreviewRoot = m_WorkingAsset->InstantiateWidgetTree();
+}
+
+void UIAssetEditor::SyncNodesToScript(EditorTab &tab)
+{
+    TEString out = "ui_canvas \"" + tab.Title + "\" {\n";
+    TEFunction<void(int, int)> writeRec = [&](int idx, int depth)
+    {
+        const auto &n = m_PreviewNodes[static_cast<size_t>(idx)];
+        TEString indent;
+        for (int d = 0; d < depth; ++d)
+            indent += "    ";
+        out += indent + n.Type + " \"" + n.ID + "\" {\n";
+        out += indent + "    size = [" + TEString::FromFloat(n.Size.x) + ", " + TEString::FromFloat(n.Size.y) + "]\n";
+        if (n.Position.x != 0.0f || n.Position.y != 0.0f)
+            out += indent + "    position = [" + TEString::FromFloat(n.Position.x) + ", " + TEString::FromFloat(n.Position.y) + "]\n";
+        out += indent + "    color = [" + TEString::FromFloat(n.Color.x) + ", " + TEString::FromFloat(n.Color.y) + ", " +
+               TEString::FromFloat(n.Color.z) + ", " + TEString::FromFloat(n.Color.w) + "]\n";
+        if (!n.Text.IsEmpty())
+            out += indent + "    text = \"" + n.Text + "\"\n";
+        if (!n.TexturePath.IsEmpty())
+            out += indent + "    texture = \"" + n.TexturePath + "\"\n";
+        if (n.NineSliceMargins.Left != 0.0f || n.NineSliceMargins.Top != 0.0f ||
+            n.NineSliceMargins.Right != 0.0f || n.NineSliceMargins.Bottom != 0.0f)
+        {
+            out += indent + "    nine_slice = [" + TEString::FromFloat(n.NineSliceMargins.Left) + ", " +
+                   TEString::FromFloat(n.NineSliceMargins.Top) + ", " +
+                   TEString::FromFloat(n.NineSliceMargins.Right) + ", " +
+                   TEString::FromFloat(n.NineSliceMargins.Bottom) + "]\n";
+        }
+        for (size_t c = 0; c < m_PreviewNodes.Num(); ++c)
+        {
+            if (m_PreviewNodes[c].ParentIndex == idx)
+                writeRec(static_cast<int>(c), depth + 1);
+        }
+        out += indent + "}\n";
+    };
+
+    for (size_t i = 0; i < m_PreviewNodes.Num(); ++i)
+    {
+        if (m_PreviewNodes[i].ParentIndex < 0)
+            writeRec(static_cast<int>(i), 1);
+    }
+    out += "}\n";
+    m_CodeEditor.SetText(out);
+    RebuildPreviewTree();
+    AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+}
+
+void UIAssetEditor::DrawEditor(EditorTab &tab)
+{
+    if (!m_WorkingAsset)
+        m_WorkingAsset = CreateRef<UIAsset>(tab.Title);
+
+    if (m_LastLoadedPath != tab.AssetPath)
+    {
+        TEString loadedScript;
+        if (OnLoadTab(tab, loadedScript, m_WorkingGraph))
+        {
+            m_CodeEditor.SetText(loadedScript);
+            m_LastLoadedPath = tab.AssetPath;
+            TEString err;
+            OnScriptToGraph(loadedScript, m_WorkingGraph, err);
+        }
+    }
+
+    // ── Top Toolbar ──────────────────────────────────────────────────────────
+    TimeGUI::TextColored(TEColor(0.32f, 0.85f, 1.0f, 1.0f), "%s", tab.Title.c_str());
+    TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 470.0f);
+
+    if (TimeGUI::Button(m_DebugOverlay ? "Debug: ON" : "Debug: OFF", TEVector2(96.0f, 24.0f)))
+        m_DebugOverlay = !m_DebugOverlay;
+    TimeGUI::SameLine();
+    if (TimeGUI::Button(m_FullViewPreview ? "Exit Full View" : "Full Preview", TEVector2(106.0f, 24.0f)))
+        m_FullViewPreview = !m_FullViewPreview;
+    TimeGUI::SameLine();
+    if (TimeGUI::Button("Compile / Check", TEVector2(124.0f, 24.0f)))
+    {
+        TEString err;
+        OnScriptToGraph(m_CodeEditor.GetText(), m_WorkingGraph, err);
+        m_CompileError = err;
+    }
+    TimeGUI::SameLine();
+    TimeGUI::PushButtonTint(TEVector4(0.18f, 0.62f, 0.42f, 1.0f));
+    if (TimeGUI::Button("Save", TEVector2(80.0f, 24.0f)))
+    {
+        SaveTab(tab);
+    }
+    TimeGUI::PopButtonTint();
+    TimeGUI::Separator();
+
+    TEVector2 avail = TimeGUI::GetContentRegionAvail();
+    if (m_FullViewPreview)
+    {
+        OnDrawViewport(tab, avail);
+        return;
+    }
+
+    // ── Exact UE5-Style 3-Column Layout: Left | Middle | Right ───────────────
+    float leftW = Max(240.0f, avail.x * 0.25f);
+    float midW = Max(260.0f, avail.x * 0.36f);
+    float rightW = Max(240.0f, avail.x - leftW - midW - 12.0f);
+
+    // LEFT: Palette (+ Add Widget) + Hierarchy Tree + Details / ECS Tabs
+    if (TimeGUI::BeginChild("##UILeftPane", TEVector2(leftW, avail.y), true))
+    {
+        TimeGUI::PushButtonTint(TEVector4(0.18f, 0.62f, 0.42f, 1.0f));
+        bool addClicked = TimeGUI::Button("   Add Widget", TEVector2(-1.0f, 26.0f));
+        TimeGUI::PopButtonTint();
+        {
+            TEVector2 bMin = TimeGUI::GetItemRectMin();
+            TEVector2 bMax = TimeGUI::GetItemRectMax();
+            TEVector2 c((bMin.x + bMax.x) * 0.5f - 42.0f, (bMin.y + bMax.y) * 0.5f);
+            TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+            UIIconAtlas::Get().DrawIcon(dl, "UI/AddIcon", TEVector2(c.x - 7.0f, c.y - 7.0f),
+                                        TEVector2(c.x + 7.0f, c.y + 7.0f), TIMEGUI_COL32(255, 255, 255, 245));
+        }
+        if (addClicked)
+            TimeGUI::OpenPopup("UIWidgetPalettePopup");
+
+        if (TimeGUI::BeginPopup("UIWidgetPalettePopup"))
+        {
+            TimeGUI::InputTextWithHint("##PaletteSearch", "Search widgets...", &m_PaletteFilter);
+            TimeGUI::Separator();
+            TEArray<TEString> cats = UIWidgetRegistry::Get().GetCategories();
+            const auto &allWidgets = UIWidgetRegistry::Get().GetAll();
+            for (size_t c = 0; c < cats.Num(); ++c)
+            {
+                if (TimeGUI::BeginMenu(cats[c].c_str()))
+                {
+                    for (size_t w = 0; w < allWidgets.Num(); ++w)
+                    {
+                        const auto &info = allWidgets[w];
+                        if (info.Category != cats[c])
+                            continue;
+                        if (!m_PaletteFilter.IsEmpty() &&
+                            !info.DisplayName.Contains(m_PaletteFilter, ESearchCase::IgnoreCase) &&
+                            !info.TypeName.Contains(m_PaletteFilter, ESearchCase::IgnoreCase))
+                            continue;
+                        if (TimeGUI::MenuItem(info.DisplayName.c_str()))
+                        {
+                            UIWidgetNodeDef nd;
+                            nd.Type = info.TypeName;
+                            nd.ID = info.TypeName + "_" + TEString::FromInt(static_cast<int>(m_PreviewNodes.Num()));
+                            nd.ParentIndex = (m_SelectedNodeIndex >= 0) ? m_SelectedNodeIndex : (m_PreviewNodes.IsEmpty() ? -1 : 0);
+                            nd.Text = info.DisplayName;
+                            nd.Size = (nd.Type == "UIBorder" || nd.Type == "UICanvasPanel") ? TEVector2(300.0f, 200.0f) : TEVector2(140.0f, 34.0f);
+                            nd.Color = (nd.Type == "UIBorder") ? TEVector4(0.14f, 0.17f, 0.24f, 0.96f) : TEVector4(0.20f, 0.52f, 0.90f, 1.0f);
+                            m_SelectedNodeIndex = static_cast<int>(m_PreviewNodes.Num());
+                            m_PreviewNodes.Add(nd);
+                            SyncNodesToScript(tab);
+                        }
+                    }
+                    TimeGUI::EndMenu();
+                }
+            }
+            TimeGUI::EndPopup();
+        }
+
+        TimeGUI::Spacing();
+        TimeGUI::TextColored(TEColor(0.65f, 0.85f, 1.0f, 1.0f), "Hierarchy");
+        TimeGUI::Separator();
+        if (TimeGUI::BeginChild("##UIHierarchyBox", TEVector2(0.0f, 165.0f), true))
+        {
+            for (size_t i = 0; i < m_PreviewNodes.Num(); ++i)
+            {
+                if (m_PreviewNodes[i].ParentIndex < 0)
+                    DrawHierarchyNodeRecursive(static_cast<int>(i), tab);
+            }
+        }
+        TimeGUI::EndChild();
+
+        TimeGUI::Spacing();
+        if (TimeGUI::Button("Widget Details", TEVector2(leftW * 0.46f, 22.0f)))
+            m_LeftTab = 0;
+        TimeGUI::SameLine();
+        if (TimeGUI::Button("ECS Components", TEVector2(-1.0f, 22.0f)))
+            m_LeftTab = 1;
+        TimeGUI::Separator();
+
+        if (m_LeftTab == 0)
+        {
+            DrawSelectedWidgetDetails(tab);
+        }
+        else if (m_WorkingAsset)
+        {
+            if (m_ECSHierarchyPanel.Draw(m_WorkingAsset->GetComponentContainer(), "UIAssetECSAddComp"))
+                AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
+    }
+    TimeGUI::EndChild();
+
+    TimeGUI::SameLine();
+
+    // MIDDLE: Current Code Editor + Output / Logs
+    if (TimeGUI::BeginChild("##UIMiddlePane", TEVector2(midW, avail.y), true))
+    {
+        TimeGUI::TextColored(TEColor(0.75f, 0.82f, 0.95f, 1.0f), "TScript / Code");
+        float codeH = Max(160.0f, avail.y - 125.0f);
+        if (m_CodeEditor.Draw(TEVector2(0.0f, codeH)))
+        {
+            m_ScriptIsDirty = true;
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
+        TimeGUI::Separator();
+        if (TimeGUI::CollapsingHeader("Output / Logs", TimeGUITreeNodeFlags_DefaultOpen))
+        {
+            if (!m_PreviewError.IsEmpty())
+                TimeGUI::TextColored(TEColor(1.0f, 0.35f, 0.35f, 1.0f), "%s", m_PreviewError.c_str());
+            else
+                TimeGUI::TextColored(TEColor(0.35f, 0.90f, 0.55f, 1.0f), "Ready (%d widgets)", static_cast<int>(m_PreviewNodes.Num()));
+        }
+    }
+    TimeGUI::EndChild();
+
+    TimeGUI::SameLine();
+
+    // RIGHT: Real Live Preview Viewport + UI Asset Variables Container
+    if (TimeGUI::BeginChild("##UIRightPane", TEVector2(rightW, avail.y), true))
+    {
+        float previewH = Max(200.0f, avail.y * 0.58f);
+        OnDrawViewport(tab, TEVector2(0.0f, previewH));
+        TimeGUI::Spacing();
+        DrawVariablesContainer(tab);
+    }
+    TimeGUI::EndChild();
+}
+
+void UIAssetEditor::DrawHierarchyNodeRecursive(int index, EditorTab &tab)
+{
+    const auto &node = m_PreviewNodes[static_cast<size_t>(index)];
+    bool hasChildren = false;
+    for (size_t i = 0; i < m_PreviewNodes.Num(); ++i)
+    {
+        if (m_PreviewNodes[i].ParentIndex == index)
+        {
+            hasChildren = true;
+            break;
+        }
+    }
+
+    int flags = TimeGUITreeNodeFlags_OpenOnArrow | TimeGUITreeNodeFlags_DefaultOpen | TimeGUITreeNodeFlags_SpanAvailWidth;
+    if (!hasChildren)
+        flags |= TimeGUITreeNodeFlags_Leaf;
+    if (m_SelectedNodeIndex == index)
+        flags |= TimeGUITreeNodeFlags_Selected;
+
+    TEString label = node.ID + " (" + node.Type + ")##UINode_" + TEString::FromInt(index);
+    bool open = TimeGUI::TreeNodeEx(label.c_str(), flags);
+    if (TimeGUI::IsItemClicked())
+        m_SelectedNodeIndex = index;
+
+    if (index > 0)
+    {
+        TEVector2 rMin = TimeGUI::GetItemRectMin();
+        TEVector2 rMax = TimeGUI::GetItemRectMax();
+        float sz = Max(14.0f, (rMax.y - rMin.y) - 4.0f);
+        float bx = rMax.x - sz - 2.0f;
+        float by = rMin.y + (rMax.y - rMin.y - sz) * 0.5f;
+        TEVector2 prev = TimeGUI::GetCursorScreenPos();
+        TimeGUI::SetCursorScreenPos(TEVector2(bx, by));
+        bool del = TimeGUI::InvisibleButton(("##DelUINode_" + TEString::FromInt(index)).c_str(), TEVector2(sz, sz));
+        bool hov = TimeGUI::IsItemHovered();
+        TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+        UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", TEVector2(bx + 2.0f, by + 2.0f),
+                                    TEVector2(bx + sz - 2.0f, by + sz - 2.0f),
+                                    hov ? TIMEGUI_COL32(255, 95, 95, 255) : TIMEGUI_COL32(170, 120, 120, 180));
+        TimeGUI::SetCursorScreenPos(prev);
+        if (del)
+        {
+            m_PreviewNodes.RemoveAt(static_cast<size_t>(index));
+            if (m_SelectedNodeIndex >= static_cast<int>(m_PreviewNodes.Num()))
+                m_SelectedNodeIndex = -1;
+            SyncNodesToScript(tab);
+            if (open)
+                TimeGUI::TreePop();
+            return;
+        }
+    }
+
+    if (open)
+    {
+        for (size_t i = 0; i < m_PreviewNodes.Num(); ++i)
+        {
+            if (m_PreviewNodes[i].ParentIndex == index)
+                DrawHierarchyNodeRecursive(static_cast<int>(i), tab);
+        }
+        TimeGUI::TreePop();
+    }
+}
+
+void UIAssetEditor::DrawSelectedWidgetDetails(EditorTab &tab)
+{
+    if (m_SelectedNodeIndex < 0 || m_SelectedNodeIndex >= static_cast<int>(m_PreviewNodes.Num()))
+    {
+        TimeGUI::TextDisabled("Select a widget in the hierarchy.");
+        return;
+    }
+
+    UIWidgetNodeDef &node = m_PreviewNodes[static_cast<size_t>(m_SelectedNodeIndex)];
+    bool changed = false;
+
+    TimeGUI::TextColored(TEColor(1.0f, 0.82f, 0.35f, 1.0f), "%s (%s)", node.ID.c_str(), node.Type.c_str());
+    changed |= TimeGUI::InputText("ID", &node.ID);
+    changed |= TimeGUI::InputText("Text", &node.Text);
+    changed |= TimeGUI::DrawVec2Control("Size", node.Size, 100.0f);
+    changed |= TimeGUI::DrawVec2Control("Position", node.Position, 0.0f);
+    TEColor col(node.Color.x, node.Color.y, node.Color.z, node.Color.w);
+    if (TimeGUI::DrawColorControl("Color", col))
+    {
+        node.Color = col.ToVector4();
+        changed = true;
+    }
+    changed |= TimeGUI::InputText("Texture (.tetexture)", &node.TexturePath);
+
+    // Default-on 9-slice margins ([0,0,0,0] = full image, always routed through DrawImageNineSlice)
+    TEVector4 margins(node.NineSliceMargins.Left, node.NineSliceMargins.Top,
+                      node.NineSliceMargins.Right, node.NineSliceMargins.Bottom);
+    if (TimeGUI::DrawVec4Control("9-Slice [L,T,R,B]", margins, 0.0f))
+    {
+        node.NineSliceMargins = UIMargin(Max(0.0f, margins.x), Max(0.0f, margins.y),
+                                         Max(0.0f, margins.z), Max(0.0f, margins.w));
+        changed = true;
+    }
+
+    TimeGUI::Spacing();
+    TimeGUI::TextColored(TEColor(0.60f, 0.88f, 0.72f, 1.0f), "MVVM Bindings");
+    for (size_t b = 0; b < node.Bindings.Num(); ++b)
+    {
+        TimeGUI::Text("• %s ← %s", node.Bindings[b].TargetProperty.c_str(), node.Bindings[b].SourceField.c_str());
+    }
+    TimeGUI::InputTextWithHint("##BindProp", "Target Prop (Text/Value/Visible)", &m_NewBindProp);
+    TimeGUI::InputTextWithHint("##BindSrc", "ViewModel Field / Variable", &m_NewBindSource);
+    if (TimeGUI::Button("+ Add Binding", TEVector2(-1.0f, 22.0f)) && !m_NewBindProp.IsEmpty() && !m_NewBindSource.IsEmpty())
+    {
+        node.Bindings.Add({m_NewBindProp, m_NewBindSource, false});
+        m_NewBindSource = "";
+        changed = true;
+    }
+
+    if (changed)
+        SyncNodesToScript(tab);
+}
+
+void UIAssetEditor::DrawVariablesContainer(EditorTab &tab)
+{
+    if (!m_WorkingAsset)
+        return;
+
+    TimeGUI::TextColored(TEColor(1.0f, 0.82f, 0.35f, 1.0f), "Variables & ViewModel");
+    TimeGUI::Separator();
+
+    // Default ViewModel picker
+    TEString curVM = m_WorkingAsset->GetDefaultViewModelType();
+    if (TimeGUI::BeginCombo("ViewModel", curVM.c_str()))
+    {
+        TEArray<TEString> vmTypes = TEViewModelRegistry::Get().GetRegisteredTypes();
+        for (size_t i = 0; i < vmTypes.Num(); ++i)
+        {
+            if (TimeGUI::Selectable(vmTypes[i].c_str(), vmTypes[i] == curVM))
+            {
+                m_WorkingAsset->SetDefaultViewModelType(vmTypes[i]);
+                RebuildPreviewTree();
+                AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+            }
+        }
+        TimeGUI::EndCombo();
+    }
+
+    // Add new typed variable (unified reflection picker)
+    TimeGUI::InputTextWithHint("##NewUIVarName", "Var Name", &m_NewVarName);
+    EditorUtils::DrawTypePicker("##NewUIVarType", m_NewVarType);
+    if (TimeGUI::Button("+ Add Variable", TEVector2(-1.0f, 22.0f)) && !m_NewVarName.IsEmpty())
+    {
+        UIAssetVariableDef vdef;
+        vdef.Name = m_NewVarName;
+        vdef.Value.SetTypeName(m_NewVarType);
+        m_WorkingAsset->GetVariablesMutable().Add(vdef);
+        m_NewVarName = "Var_" + TEString::FromInt(static_cast<int>(m_WorkingAsset->GetVariables().Num()));
+        RebuildPreviewTree();
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+    }
+
+    TimeGUI::Spacing();
+    auto &vars = m_WorkingAsset->GetVariablesMutable();
+    int removeIdx = -1;
+    for (size_t i = 0; i < vars.Num(); ++i)
+    {
+        TimeGUI::PushID(static_cast<int>(i));
+        bool dirty = false;
+        if (EditorUtils::DrawPropertyValueEditor(vars[i].Name, vars[i].Value, &dirty) || dirty)
+        {
+            RebuildPreviewTree();
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
+        TimeGUI::SameLine();
+        if (TimeGUI::SmallButton("X"))
+            removeIdx = static_cast<int>(i);
+        TimeGUI::PopID();
+    }
+    if (removeIdx >= 0)
+    {
+        vars.RemoveAt(static_cast<size_t>(removeIdx));
+        RebuildPreviewTree();
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+    }
+}
+
+void UIAssetEditor::DrawWidgetDebugRecursive(TimeGUI::TimeGUIDrawList &dl, const TERef<UIWidget> &widget,
+                                             const TEVector2 &origin)
+{
+    if (!widget)
+        return;
+    TEVector2 wMin = origin + widget->GetPosition();
+    TEVector2 sz = widget->GetSize();
+    if (sz.x < 10.0f) sz.x = 120.0f;
+    if (sz.y < 10.0f) sz.y = 32.0f;
+    TEVector2 wMax = wMin + sz;
+    widget->DrawDebugOverlay(dl, wMin, wMax);
+    const auto &children = widget->GetChildren();
+    for (size_t i = 0; i < children.Num(); ++i)
+        DrawWidgetDebugRecursive(dl, children[i], wMin);
 }
 
 void UIAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
 {
     TimeGUI::BeginChild("UIViewportBox", size, true);
-    TimeGUI::TextColored(TEColor(0.2f, 0.85f, 0.5f, 1.0f), "[ UI Canvas Viewport ]");
+    TimeGUI::TextColored(TEColor(0.24f, 0.88f, 0.56f, 1.0f), "[ Live UIWidget Preview ]");
 
     if (!m_PreviewError.IsEmpty())
     {
@@ -201,244 +640,31 @@ void UIAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
         return;
     }
 
-    if (m_PreviewNodes.IsEmpty())
+    if (!m_PreviewRoot)
+        RebuildPreviewTree();
+
+    if (!m_PreviewRoot)
     {
-        TimeGUI::TextDisabled("(No UI widgets parsed from TScript)");
+        TimeGUI::TextDisabled("(No UI widgets — click + Add Widget on the left)");
         TimeGUI::EndChild();
         return;
     }
 
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    TEVector2 avail = TimeGUI::GetContentRegionAvail();
-    TEVector2 cpMin = TimeGUI::GetCursorScreenPos();
-    TEVector2 cpMax(cpMin.x + avail.x, cpMin.y + avail.y);
-    dl.PushClipRect(cpMin, cpMax, true);
+    TEVector2 origin = TimeGUI::GetCursorScreenPos();
+    m_PreviewRoot->Draw();
 
-    TEVector2 rootSize = m_PreviewNodes[0].Size;
-    if (rootSize.x <= 1.0f)
-        rootSize.x = 400.0f;
-    if (rootSize.y <= 1.0f)
-        rootSize.y = 300.0f;
-
-    float pad = 12.0f;
-    float scaleX = (avail.x - pad * 2.0f) / rootSize.x;
-    float scaleY = (avail.y - pad * 2.0f) / rootSize.y;
-    float scale = Min(scaleX, scaleY);
-    if (scale <= 0.05f)
-        scale = 0.05f;
-    if (scale > 1.0f)
-        scale = 1.0f;
-
-    TEVector2 scaledRoot(rootSize.x * scale, rootSize.y * scale);
-    TEVector2 rootOrigin(cpMin.x + (avail.x - scaledRoot.x) * 0.5f, cpMin.y + (avail.y - scaledRoot.y) * 0.5f);
-
-    TEArray<TEVector2> computedMin(m_PreviewNodes.Num());
-    TEArray<TEVector2> computedSize(m_PreviewNodes.Num());
-
-    for (size_t i = 0; i < m_PreviewNodes.Num(); ++i)
+    if (m_DebugOverlay)
     {
-        const auto &node = m_PreviewNodes[i];
-        TEVector2 wSize(Max(20.0f, node.Size.x * scale), Max(14.0f, node.Size.y * scale));
-        TEVector2 wMin;
-        if (node.ParentIndex < 0)
-        {
-            wMin = rootOrigin + node.Position * scale;
-        }
-        else
-        {
-            TEVector2 pMin = computedMin[static_cast<size_t>(node.ParentIndex)];
-            TEVector2 pSize = computedSize[static_cast<size_t>(node.ParentIndex)];
-            if (node.Position.x != 0.0f || node.Position.y != 0.0f)
-                wMin = pMin + node.Position * scale;
-            else
-                wMin = TEVector2(pMin.x + (pSize.x - wSize.x) * 0.5f, pMin.y + (pSize.y - wSize.y) * 0.5f);
-        }
-
-        computedMin[i] = wMin;
-        computedSize[i] = wSize;
-        TEVector2 wMax(wMin.x + wSize.x, wMin.y + wSize.y);
-
-        uint8_t r = static_cast<uint8_t>(Clamp(node.Color.x, 0.0f, 1.0f) * 255.0f);
-        uint8_t g = static_cast<uint8_t>(Clamp(node.Color.y, 0.0f, 1.0f) * 255.0f);
-        uint8_t b = static_cast<uint8_t>(Clamp(node.Color.z, 0.0f, 1.0f) * 255.0f);
-        uint8_t a = static_cast<uint8_t>(Clamp(node.Color.w, 0.0f, 1.0f) * 255.0f);
-        uint32_t fillCol = TIMEGUI_COL32(r, g, b, a);
-
-        auto getTex = [&](const TEString &path) -> TERef<Texture> {
-            if (path.IsEmpty() || !path.EndsWith(".tetexture"))
-                return nullptr;
-            if (auto *found = m_TextureCache.Find(path))
-                return *found;
-            if (!TEFileSystem::Exists(path))
-                return nullptr;
-            auto tex = CreateRef<Texture>();
-            TextureSerializer ser(tex);
-            if (ser.Deserialize(path))
-            {
-                m_TextureCache[path] = tex;
-                return tex;
-            }
-            return nullptr;
-        };
-
-        TERef<Texture> nodeTex = getTex(node.TexturePath);
-        const bool hasNineSlice =
-            (node.NineSliceMargins.Left > 0.0f || node.NineSliceMargins.Top > 0.0f ||
-             node.NineSliceMargins.Right > 0.0f || node.NineSliceMargins.Bottom > 0.0f);
-
-        if (node.Type == "UIBorder")
-        {
-            if (nodeTex && nodeTex->GetRendererID() != 0)
-            {
-                if (hasNineSlice)
-                {
-                    TimeGUI::DrawImageNineSlice(
-                        (void *)(uintptr_t)nodeTex->GetRendererID(), wMin, wMax,
-                        TEVector4(node.NineSliceMargins.Left, node.NineSliceMargins.Top,
-                                  node.NineSliceMargins.Right, node.NineSliceMargins.Bottom),
-                        TEVector2(TECast<float>(nodeTex->GetWidth()), TECast<float>(nodeTex->GetHeight())),
-                        node.Color);
-                }
-                else
-                {
-                    dl.AddImage((void *)(uintptr_t)nodeTex->GetRendererID(), wMin, wMax, TEVector2(0, 0),
-                                TEVector2(1, 1), fillCol);
-                }
-            }
-            else
-            {
-                dl.AddRectFilled(wMin, wMax, fillCol, 4.0f);
-                dl.AddRect(wMin, wMax, TIMEGUI_COL32(60, 180, 120, 255), 4.0f);
-            }
-        }
-        else if (node.Type == "UIButton")
-        {
-            if (nodeTex && nodeTex->GetRendererID() != 0 && hasNineSlice)
-            {
-                TimeGUI::DrawImageNineSlice(
-                    (void *)(uintptr_t)nodeTex->GetRendererID(), wMin, wMax,
-                    TEVector4(node.NineSliceMargins.Left, node.NineSliceMargins.Top,
-                              node.NineSliceMargins.Right, node.NineSliceMargins.Bottom),
-                    TEVector2(TECast<float>(nodeTex->GetWidth()), TECast<float>(nodeTex->GetHeight())),
-                    node.Color);
-            }
-            else if (nodeTex && nodeTex->GetRendererID() != 0)
-            {
-                dl.AddImage((void *)(uintptr_t)nodeTex->GetRendererID(), wMin, wMax, TEVector2(0, 0), TEVector2(1, 1),
-                            fillCol);
-            }
-            else
-            {
-                dl.AddRectFilled(wMin, wMax, fillCol, 3.0f);
-            }
-            TEString label = node.Text.IsEmpty() ? node.ID : node.Text;
-            TEVector2 txtSz = TimeGUI::CalcTextSize(label);
-            TEVector2 txtPos(wMin.x + (wSize.x - txtSz.x) * 0.5f, wMin.y + (wSize.y - txtSz.y) * 0.5f);
-            dl.AddText(txtPos, 0xFFFFFFFF, label.c_str());
-        }
-        else if (node.Type == "UIImage")
-        {
-            if (nodeTex && nodeTex->GetRendererID() != 0)
-            {
-                if (hasNineSlice)
-                {
-                    TimeGUI::DrawImageNineSlice(
-                        (void *)(uintptr_t)nodeTex->GetRendererID(), wMin, wMax,
-                        TEVector4(node.NineSliceMargins.Left, node.NineSliceMargins.Top,
-                                  node.NineSliceMargins.Right, node.NineSliceMargins.Bottom),
-                        TEVector2(TECast<float>(nodeTex->GetWidth()), TECast<float>(nodeTex->GetHeight())),
-                        node.Color);
-                }
-                else
-                {
-                    dl.AddImage((void *)(uintptr_t)nodeTex->GetRendererID(), wMin, wMax, TEVector2(0, 0),
-                                TEVector2(1, 1), fillCol);
-                }
-            }
-            else
-            {
-                dl.AddRectFilled(wMin, wMax, fillCol, 2.0f);
-                dl.AddText(wMin + TEVector2(6.0f, 4.0f), 0xFFFFFFFF, "[UIImage: assign .tetexture]");
-            }
-        }
-        else if (node.Type == "UIText")
-        {
-            TEString label = node.Text.IsEmpty() ? node.ID : node.Text;
-            dl.AddText(wMin, fillCol, label.c_str());
-        }
-        else if (node.Type == "UISlider")
-        {
-            dl.AddRectFilled(wMin, wMax, TIMEGUI_COL32(35, 42, 55, 255), 3.0f);
-            float t = (node.MaxValue > node.MinValue)
-                          ? Clamp((node.Value - node.MinValue) / (node.MaxValue - node.MinValue), 0.0f, 1.0f)
-                          : 0.5f;
-            dl.AddRectFilled(wMin, TEVector2(wMin.x + wSize.x * t, wMax.y), fillCol, 3.0f);
-        }
-        else
-        {
-            dl.AddRect(wMin, wMax, TIMEGUI_COL32(120, 180, 220, 200), 2.0f);
-        }
-
-        if (m_SelectedNodeIndex == static_cast<int>(i))
-        {
-            dl.AddRect(wMin, wMax, TIMEGUI_COL32(255, 205, 50, 255), 3.0f, 0, 2.0f);
-        }
+        TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+        DrawWidgetDebugRecursive(dl, m_PreviewRoot, origin);
     }
 
-    dl.PopClipRect();
     TimeGUI::EndChild();
 }
 
 void UIAssetEditor::OnDrawVarEdit(EditorTab &tab)
 {
-    TimeGUI::TextColored(TEColor(1.0f, 0.8f, 0.2f, 1.0f), "Widget Properties");
-    TimeGUI::Separator();
-
-    if (!m_PreviewNodes.IsEmpty())
-    {
-        for (size_t i = 0; i < m_PreviewNodes.Num(); ++i)
-        {
-            bool selected = (m_SelectedNodeIndex == static_cast<int>(i));
-            TEString label = m_PreviewNodes[i].ID + " (" + m_PreviewNodes[i].Type + ")";
-            if (TimeGUI::Selectable(label.c_str(), selected))
-            {
-                m_SelectedNodeIndex = static_cast<int>(i);
-            }
-        }
-
-        if (m_SelectedNodeIndex >= 0 && m_SelectedNodeIndex < static_cast<int>(m_PreviewNodes.Num()))
-        {
-            const auto &node = m_PreviewNodes[static_cast<size_t>(m_SelectedNodeIndex)];
-            EditorUtils::DrawSectionHeader("Selected Widget");
-            TimeGUI::Text("Type: %s", node.Type.c_str());
-            TimeGUI::Text("Size: %.1f x %.1f", node.Size.x, node.Size.y);
-            if (!node.Text.IsEmpty())
-                TimeGUI::Text("Text: %s", node.Text.c_str());
-            if (!node.TexturePath.IsEmpty())
-                TimeGUI::Text("Texture (.tetexture): %s", node.TexturePath.GetFilename().c_str());
-            TimeGUI::Text("9-Slice Margins: [%.0f, %.0f, %.0f, %.0f]", node.NineSliceMargins.Left,
-                          node.NineSliceMargins.Top, node.NineSliceMargins.Right, node.NineSliceMargins.Bottom);
-        }
-
-        // Quick .tetexture + 9-slice helper
-        EditorUtils::DrawSectionHeader("Insert Modular Widget Snippet");
-        if (EditorUtils::PrimaryButton("+ 9-Slice UIBorder (.tetexture)", TEVector2(-1.0f, 24.0f)))
-        {
-            TEString snippet =
-                "\n// Example 9-Slice UIBorder\n"
-                "// border \"Panel\" {\n"
-                "//     size = [320.0, 180.0]\n"
-                "//     texture = \"Assets/UI/Panel.tetexture\"\n"
-                "//     nine_slice = [12, 12, 12, 12]\n"
-                "// }\n";
-            m_CodeEditor.SetText(m_CodeEditor.GetText() + snippet);
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
-    }
-    else
-    {
-        TimeGUI::TextDisabled("Select a widget node to inspect properties.");
-    }
+    DrawVariablesContainer(tab);
 }
 
 void UIAssetEditor::OnGraphToScript(Graph &graph, TEString &outScript)
@@ -447,7 +673,7 @@ void UIAssetEditor::OnGraphToScript(Graph &graph, TEString &outScript)
     {
         outScript = "ui_canvas \"" + graph.GetName() + "\" {\n"
                     "    root: UIBorder {\n"
-                    "        size = [400.0, 300.0]\n"
+                    "        size = [400.0, 280.0]\n"
                     "    }\n"
                     "}\n";
     }
@@ -468,6 +694,7 @@ bool UIAssetEditor::OnScriptToGraph(const TEString &inScript, Graph &outGraph, T
     CollectPreviewNodes(root, -1);
     if (m_SelectedNodeIndex >= static_cast<int>(m_PreviewNodes.Num()))
         m_SelectedNodeIndex = -1;
+    RebuildPreviewTree();
 
     outGraph.Clear();
     for (size_t i = 0; i < m_PreviewNodes.Num(); ++i)
