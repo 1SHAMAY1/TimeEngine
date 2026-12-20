@@ -2,6 +2,7 @@
 
 #include "PlayerControllerAsset.hpp"
 #include "DualViewAssetEditor.hpp"
+#include "Editor/Panels/AssetComponentHierarchyPanel.hpp"
 #include "InputMappingContext.hpp"
 
 class TE_API PlayerControllerAssetEditor : public DualViewAssetEditor
@@ -52,4 +53,5 @@ private:
 
     TEString m_CachedImcPath;
     TERef<InputMappingContext> m_CachedImc;
+    AssetComponentHierarchyPanel m_ECSHierarchyPanel;
 };

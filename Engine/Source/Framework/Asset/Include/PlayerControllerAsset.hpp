@@ -1,5 +1,6 @@
 #pragma once
 #include "Asset.hpp"
+#include "AssetComponentContainer.hpp"
 #include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
 
@@ -38,6 +39,8 @@ public:
         clone->m_bEnableLookAtCursor = m_bEnableLookAtCursor;
         clone->m_Deadzone = m_Deadzone;
         clone->m_SourceText = m_SourceText;
+        if (m_Components.IsInitialized())
+            clone->m_Components.DeserializeFromText(m_Components.SerializeToText());
         return clone;
     }
 
@@ -57,7 +60,11 @@ public:
     const TEString &GetSourceText() const { return m_SourceText; }
     void SetSourceText(const TEString &text) { m_SourceText = text; }
 
+    AssetComponentContainer &GetComponents() { return m_Components; }
+    const AssetComponentContainer &GetComponents() const { return m_Components; }
+
 private:
+    AssetComponentContainer m_Components;
     AssetHandle m_Handle = 0;
     TEString m_Name = "NewPlayerController";
     TEString m_MappingContextPath = "";

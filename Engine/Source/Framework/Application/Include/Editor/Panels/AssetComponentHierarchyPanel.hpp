@@ -20,7 +20,8 @@ public:
     void SetSelectedNodeID(EntityID id) { m_SelectedNodeID = id; }
 
     /** Draws the panel and returns true if the asset was modified (caller should mark dirty). */
-    bool Draw(AssetComponentContainer &container, const TEString &popupId = "AssetAddCompPopup")
+    bool Draw(AssetComponentContainer &container, const TEString &popupId = "AssetAddCompPopup",
+              const TEArray<TEString> &allowedComponents = {})
     {
         bool dirty = false;
         container.EnsureInitialized("Root");
@@ -59,6 +60,8 @@ public:
             for (const auto &[className, meta] : ComponentRegistry::Get().GetComponents())
             {
                 if (meta.IsInternal)
+                    continue;
+                if (!allowedComponents.IsEmpty() && !allowedComponents.Contains(className))
                     continue;
                 TEString disp = meta.DisplayName.IsEmpty() ? className : meta.DisplayName;
                 if (!m_SearchFilter.IsEmpty() && !disp.Contains(m_SearchFilter, ESearchCase::IgnoreCase) &&
@@ -115,9 +118,9 @@ public:
                 bool clicked = TimeGUI::InvisibleButton(("##DelAssetComp_" + headerId).c_str(), TEVector2(sz, sz));
                 bool hov = TimeGUI::IsItemHovered();
                 TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-                if (hov)
-                    dl.AddRectFilled(TEVector2(bx, by), TEVector2(bx + sz, by + sz), TIMEGUI_COL32(215, 60, 60, 180), 3.0f);
-                uint32_t tint = hov ? TIMEGUI_COL32(255, 255, 255, 255) : TIMEGUI_COL32(210, 110, 110, 220);
+                dl.AddRectFilled(TEVector2(bx, by), TEVector2(bx + sz, by + sz),
+                                 hov ? TIMEGUI_COL32(72, 24, 24, 235) : TIMEGUI_COL32(20, 24, 34, 220), 3.0f);
+                uint32_t tint = hov ? TIMEGUI_COL32(255, 96, 96, 255) : TIMEGUI_COL32(205, 130, 130, 210);
                 if (!UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", TEVector2(bx + 2.0f, by + 2.0f),
                                                  TEVector2(bx + sz - 2.0f, by + sz - 2.0f), tint))
                     dl.AddText(TEVector2(bx + 2.0f, by + 1.0f), tint, "X");
@@ -182,7 +185,17 @@ private:
         if (m_SelectedNodeID == nodeId)
             flags |= TimeGUITreeNodeFlags_Selected;
 
-        TEString label = node->Name + "##AssetNode_" + TEString::FromInt64(static_cast<int64>(nodeId));
+        TEString displayText = node->Name;
+        float rowAvail = TimeGUI::GetContentRegionAvail().x;
+        const float deleteReserve = (nodeId != container.GetRootID()) ? 24.0f : 0.0f;
+        float maxTextW = Max(24.0f, rowAvail - deleteReserve - 22.0f);
+        if (TimeGUI::CalcTextSize(displayText.c_str()).x > maxTextW)
+        {
+            while (displayText.Length() > 4 && TimeGUI::CalcTextSize((displayText + "...").c_str()).x > maxTextW)
+                displayText = displayText.Substr(0, displayText.Length() - 1);
+            displayText += "...";
+        }
+        TEString label = displayText + "##AssetNode_" + TEString::FromInt64(static_cast<int64>(nodeId));
         bool open = TimeGUI::TreeNodeEx(label.c_str(), flags);
         if (TimeGUI::IsItemClicked())
             m_SelectedNodeID = nodeId;
@@ -211,9 +224,11 @@ private:
             }
             bool hov = TimeGUI::IsItemHovered();
             TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+            dl.AddRectFilled(TEVector2(bx, by), TEVector2(bx + sz, by + sz),
+                             hov ? TIMEGUI_COL32(72, 24, 24, 235) : TIMEGUI_COL32(20, 24, 34, 220), 3.0f);
             UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", TEVector2(bx + 2.0f, by + 2.0f),
                                         TEVector2(bx + sz - 2.0f, by + sz - 2.0f),
-                                        hov ? TIMEGUI_COL32(255, 95, 95, 255) : TIMEGUI_COL32(170, 120, 120, 180));
+                                        hov ? TIMEGUI_COL32(255, 96, 96, 255) : TIMEGUI_COL32(205, 130, 130, 210));
             TimeGUI::SetCursorScreenPos(prev);
             TimeGUI::Dummy(TEVector2(0.0f, 0.0f));
         }

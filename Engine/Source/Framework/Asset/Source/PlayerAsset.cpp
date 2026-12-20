@@ -15,7 +15,9 @@ bool PlayerAsset::LoadFromFile(const TEString &path)
     m_Name = path.GetStem();
 
     bool inSource = false;
+    bool inECS = false;
     TEString sourceBuffer = "";
+    TEString ecsBuffer = "";
 
     TEFileSystem::ForEachLine(path,
                               [&](const TEString &line)
@@ -33,6 +35,18 @@ bool PlayerAsset::LoadFromFile(const TEString &path)
                                       }
                                       return true;
                                   }
+                                  if (inECS)
+                                  {
+                                      if (line == "---EndECS---")
+                                      {
+                                          inECS = false;
+                                      }
+                                      else
+                                      {
+                                          ecsBuffer += line + "\n";
+                                      }
+                                      return true;
+                                  }
 
                                   if (line.StartsWith("SpritePath: "))
                                   {
@@ -43,8 +57,6 @@ bool PlayerAsset::LoadFromFile(const TEString &path)
                                       TEString modeStr = line.Mid(14).Trim();
                                       if (modeStr == "SideScroller" || modeStr == "Walking")
                                           modeStr = "Walk";
-                                      else if (modeStr == "TopDown")
-                                          modeStr = "Fly";
                                       else if (modeStr == "Falling")
                                           modeStr = "Fall";
                                       m_DefaultMovementMode = modeStr.IsEmpty() ? "Walk" : modeStr;
@@ -79,8 +91,17 @@ bool PlayerAsset::LoadFromFile(const TEString &path)
                                       inSource = true;
                                       sourceBuffer = "";
                                   }
+                                  else if (line == "---BeginECS---")
+                                  {
+                                      inECS = true;
+                                      ecsBuffer = "";
+                                  }
                                   return true;
                               });
+
+    m_Components.Clear();
+    if (!ecsBuffer.IsEmpty())
+        m_Components.DeserializeFromText(ecsBuffer);
 
     return true;
 }
@@ -104,6 +125,13 @@ bool PlayerAsset::SaveToFile(const TEString &path)
     content +=
         "ColliderSize: " + TEString::FromFloat(m_ColliderSize.x) + " " + TEString::FromFloat(m_ColliderSize.y) + "\n";
     content += "---EndMetadata---\n";
+
+    if (m_Components.IsInitialized())
+    {
+        TEString ecsText = m_Components.SerializeToText();
+        if (!ecsText.IsEmpty())
+            content += "---BeginECS---\n" + ecsText + "---EndECS---\n";
+    }
 
     m_AssetPath = path;
     return TEFileSystem::WriteAllText(path, content);

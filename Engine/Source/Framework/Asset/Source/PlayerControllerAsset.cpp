@@ -15,7 +15,9 @@ bool PlayerControllerAsset::LoadFromFile(const TEString &path)
     m_Name = path.GetStem();
 
     bool inSource = false;
+    bool inECS = false;
     TEString sourceBuffer = "";
+    TEString ecsBuffer = "";
 
     TEFileSystem::ForEachLine(path,
                               [&](const TEString &line)
@@ -30,6 +32,18 @@ bool PlayerControllerAsset::LoadFromFile(const TEString &path)
                                       else
                                       {
                                           sourceBuffer += line + "\n";
+                                      }
+                                      return true;
+                                  }
+                                  if (inECS)
+                                  {
+                                      if (line == "---EndECS---")
+                                      {
+                                          inECS = false;
+                                      }
+                                      else
+                                      {
+                                          ecsBuffer += line + "\n";
                                       }
                                       return true;
                                   }
@@ -51,8 +65,17 @@ bool PlayerControllerAsset::LoadFromFile(const TEString &path)
                                       inSource = true;
                                       sourceBuffer = "";
                                   }
+                                  else if (line == "---BeginECS---")
+                                  {
+                                      inECS = true;
+                                      ecsBuffer = "";
+                                  }
                                   return true;
                               });
+
+    m_Components.Clear();
+    if (!ecsBuffer.IsEmpty())
+        m_Components.DeserializeFromText(ecsBuffer);
 
     return true;
 }
@@ -68,6 +91,13 @@ bool PlayerControllerAsset::SaveToFile(const TEString &path)
     if (!m_SourceText.EndsWith("\n"))
         content += "\n";
     content += "---EndTScript---\n";
+
+    if (m_Components.IsInitialized())
+    {
+        TEString ecsText = m_Components.SerializeToText();
+        if (!ecsText.IsEmpty())
+            content += "---BeginECS---\n" + ecsText + "---EndECS---\n";
+    }
 
     m_AssetPath = path;
     return TEFileSystem::WriteAllText(path, content);

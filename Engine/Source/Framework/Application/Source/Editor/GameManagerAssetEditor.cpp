@@ -429,6 +429,20 @@ void GameManagerAssetEditor::OnDrawVarEdit(EditorTab &tab)
 
     if (varsChanged)
         SyncVarsToScript(tab);
+
+    // ── Embedded ECS Components (Filtered to GameManager-Relevant Components) ─
+    TimeGUI::Spacing();
+    if (TimeGUI::CollapsingHeader("Components (ECS)##GameManagerECS", TimeGUITreeNodeFlags_DefaultOpen))
+    {
+        static const TEArray<TEString> s_GMAllowedComponents = {
+            "StateTreeComponent", "ScriptComponent", "AudioSource2DComponent",
+            "TimerComponent", "TagComponent", "TransformComponent"
+        };
+        if (m_ECSHierarchyPanel.Draw(gmAsset->GetComponents(), "GameManagerAddCompPopup", s_GMAllowedComponents))
+        {
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
+    }
 }
 
 void GameManagerAssetEditor::OnGraphToScript(Graph &graph, TEString &outScript)

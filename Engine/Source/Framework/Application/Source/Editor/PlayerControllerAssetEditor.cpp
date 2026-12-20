@@ -493,6 +493,22 @@ void PlayerControllerAssetEditor::OnDrawVarEdit(EditorTab &tab)
             TimeGUI::TextDisabled("[%s]", ActionValueTypeToString(m.Action.ValueType));
         }
     }
+
+    // ── Embedded ECS Components (Filtered to Controller-Relevant Components) ─
+    TimeGUI::Spacing();
+    if (TimeGUI::CollapsingHeader("Components (ECS)##ControllerECS", TimeGUITreeNodeFlags_DefaultOpen))
+    {
+        static const TEArray<TEString> s_ControllerAllowedComponents = {
+            "InputComponent", "PlayerCameraComponent", "AudioListenerComponent",
+            "AudioSource2DComponent", "StateTreeComponent", "ScriptComponent",
+            "TimerComponent", "TagComponent", "TransformComponent"
+        };
+        if (m_ECSHierarchyPanel.Draw(pcAsset->GetComponents(), "ControllerAddCompPopup",
+                                     s_ControllerAllowedComponents))
+        {
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
+    }
     (void)labelWidth;
 }
 

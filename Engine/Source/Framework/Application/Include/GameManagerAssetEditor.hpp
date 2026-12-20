@@ -2,6 +2,7 @@
 
 #include "GameManagerAsset.hpp"
 #include "DualViewAssetEditor.hpp"
+#include "Editor/Panels/AssetComponentHierarchyPanel.hpp"
 
 class TE_API GameManagerAssetEditor : public DualViewAssetEditor
 {
@@ -47,4 +48,5 @@ private:
     TEString m_NewVarName = "NewVar";
     int m_NewVarTypeIdx = 0;
     TEString m_LastParsedScript;
+    AssetComponentHierarchyPanel m_ECSHierarchyPanel;
 };

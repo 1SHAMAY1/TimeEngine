@@ -2,6 +2,7 @@
 
 #include "PlayerAsset.hpp"
 #include "DualViewAssetEditor.hpp"
+#include "Editor/Panels/AssetComponentHierarchyPanel.hpp"
 #include "Texture.hpp"
 
 class TE_API PlayerAssetEditor : public DualViewAssetEditor
@@ -41,4 +42,5 @@ private:
     float m_PreviewAnimTime = 0.0f;
     int m_AppearanceKindIdx = 0; // 0=Sprite, 1=Texture, 2=FlipBook, 3=SpriteSheet
     TEString m_LastAppearanceSyncPath;
+    AssetComponentHierarchyPanel m_ECSHierarchyPanel;
 };
