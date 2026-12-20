@@ -2061,6 +2061,12 @@ void TimeGUIDrawList::AddImage(TimeGUITextureID user_texture_id, const TEVector2
         api->DrawListAddImage(nativeDrawList, user_texture_id, p_min, p_max, uv_min, uv_max, col);
 }
 
+void TimeGUIDrawList::SetSamplerNearest(bool nearest)
+{
+    if (auto *api = UIEngine::Get().GetUIAPI())
+        api->DrawListSetSamplerNearest(nativeDrawList, nearest);
+}
+
 void DrawImageNineSlice(TimeGUITextureID userTextureId, const TEVector2 &pos, const TEVector2 &size,
                         const TEVector4 &margins, const TEVector2 &texSize, const TEVector4 &tintCol,
                         const TEVector2 &uv0, const TEVector2 &uv1)

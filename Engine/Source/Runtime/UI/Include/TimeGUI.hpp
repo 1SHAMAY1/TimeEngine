@@ -594,6 +594,7 @@ struct TE_API TimeGUIDrawList
                        unsigned int color);
     void AddImage(TimeGUITextureID user_texture_id, const TEVector2 &p_min, const TEVector2 &p_max,
                   const TEVector2 &uv_min = {0, 0}, const TEVector2 &uv_max = {1, 1}, unsigned int col = 0xFFFFFFFF);
+    void SetSamplerNearest(bool nearest);
     int GetVertexCount() const;
     int GetCommandCount() const;
 

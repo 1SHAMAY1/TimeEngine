@@ -204,6 +204,9 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         float tileW = displaySize.x / tiling;
         float tileH = displaySize.y / tiling;
         TextureWrapMode wrapMode = tex->GetWrapMode();
+        bool useNearest = (tex->GetFilterMode() == TextureFilterMode::Nearest);
+        if (useNearest)
+            drawList.SetSamplerNearest(true);
 
         if (wrapMode == TextureWrapMode::ClampToEdge)
         {
@@ -262,6 +265,8 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
                 }
             }
         }
+        if (useNearest)
+            drawList.SetSamplerNearest(false);
     }
     else
     {

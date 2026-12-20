@@ -1091,6 +1091,20 @@ void ImGuiUIAPI::DrawListAddImage(void *drawList, void *texture_id, const TEVect
                  ToImVec2(uv_min), ToImVec2(uv_max), (ImU32)col);
 }
 
+void ImGuiUIAPI::DrawListSetSamplerNearest(void *drawList, bool nearest)
+{
+    auto *dl = static_cast<ImDrawList *>(drawList);
+    if (!dl)
+        return;
+
+    ImGuiPlatformIO &platformIO = ImGui::GetPlatformIO();
+    ImDrawCallback cb = nearest ? platformIO.DrawCallback_SetSamplerNearest : platformIO.DrawCallback_SetSamplerLinear;
+    if (cb)
+    {
+        dl->AddCallback(cb, nullptr);
+    }
+}
+
 void ImGuiUIAPI::DrawListAddBezierCubic(void *drawList, const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3,
                                         const TEVector2 &p4, unsigned int color, float thickness, int num_segments)
 {

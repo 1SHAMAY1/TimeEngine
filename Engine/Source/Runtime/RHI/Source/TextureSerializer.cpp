@@ -81,6 +81,11 @@ bool TextureSerializer::Deserialize(const TEString &filepath)
                                   return true;
                               });
 
+    m_Texture->SetFilterMode(filter);
+    m_Texture->SetWrapMode(wrap);
+    m_Texture->SetGenerateMipmaps(mipmaps);
+    m_Texture->SetPremultipliedAlpha(premultAlpha);
+
     if (!imagePath.IsEmpty())
     {
         TEString resolvedPath = imagePath;
@@ -117,11 +122,6 @@ bool TextureSerializer::Deserialize(const TEString &filepath)
             m_Texture->LoadImageSource(resolvedPath);
         }
     }
-
-    m_Texture->SetFilterMode(filter);
-    m_Texture->SetWrapMode(wrap);
-    m_Texture->SetGenerateMipmaps(mipmaps);
-    m_Texture->SetPremultipliedAlpha(premultAlpha);
 
     return true;
 }
