@@ -1,8 +1,10 @@
 local scriptDir = path.getdirectory(_SCRIPT) or "."
+local generatedDir = wksRoot .. "/Artifacts/Intermediate/ProjectFiles/" .. (_ACTION or "vs2022")
+os.mkdir(generatedDir)
 
 -- Generate macOS Info.plist dynamically for Xcode application bundle
 if os.target() == "macosx" or _ACTION == "xcode4" then
-    local plistFile = io.open(scriptDir .. "/Info.plist", "w")
+    local plistFile = io.open(generatedDir .. "/Info.plist", "w")
     if plistFile then
         plistFile:write([[<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -45,11 +47,12 @@ end
 
 -- Generate Windows Resource Script (.rc) dynamically
 if os.target() == "windows" or (_ACTION and string.startswith(_ACTION, "vs")) then
-    local rcFile = io.open(scriptDir .. "/TimeEditor.rc", "w")
+    local rcFile = io.open(generatedDir .. "/TimeEditor.rc", "w")
     if rcFile then
+        local iconPath = path.getrelative(generatedDir, wksRoot .. "/Resources/Branding/TimeEngineIcon.ico")
         rcFile:write([[// TimeEngine TimeEditor Windows Resource Script (Auto-Generated)
 #define IDI_ICON1 101
-IDI_ICON1 ICON "../Resources/Branding/TimeEngineIcon.ico"
+IDI_ICON1 ICON "]] .. iconPath .. [["
 ]])
         rcFile:close()
     end
@@ -63,9 +66,9 @@ project "TimeEditor"
 
     filter { "system:macosx", "action:xcode*" }
         kind "WindowedApp"
-        files { "Info.plist" }
+        files { generatedDir .. "/Info.plist" }
         xcodebuildsettings {
-            ["INFOPLIST_FILE"] = "Info.plist",
+            ["INFOPLIST_FILE"] = generatedDir .. "/Info.plist",
             ["LD_RUNPATH_SEARCH_PATHS"] = "@executable_path"
         }
 
@@ -76,7 +79,7 @@ project "TimeEditor"
             'mkdir -p "%{cfg.targetdir}/TimeEditor.app/Contents/MacOS"',
             'mkdir -p "%{cfg.targetdir}/TimeEditor.app/Contents/Resources"',
             'cp -f "%{cfg.targetdir}/TimeEditor" "%{cfg.targetdir}/TimeEditor.app/Contents/MacOS/TimeEditor"',
-            'cp -f "' .. wksRoot .. '/TimeEditor/Info.plist" "%{cfg.targetdir}/TimeEditor.app/Contents/Info.plist" 2>/dev/null || true',
+            'cp -f "' .. generatedDir .. '/Info.plist" "%{cfg.targetdir}/TimeEditor.app/Contents/Info.plist" 2>/dev/null || true',
             'cp -f "' .. wksRoot .. '/Resources/Branding/TimeEngineIcon.png" "%{cfg.targetdir}/TimeEditor.app/Contents/Resources/" 2>/dev/null || true',
             'cp -f "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/Engine/libEngine.dylib" "%{cfg.targetdir}/TimeEditor.app/Contents/MacOS/" 2>/dev/null || true',
             'cp -f "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/Velox/libVelox.dylib" "%{cfg.targetdir}/TimeEditor.app/Contents/MacOS/" 2>/dev/null || true',
@@ -115,7 +118,7 @@ project "TimeEditor"
     }
 
     filter { "system:windows", "action:vs*" }
-        files { "TimeEditor.rc" }
+        files { generatedDir .. "/TimeEditor.rc" }
     filter {}
 
     includedirs {
@@ -257,6 +260,10 @@ project "TimeEngineCLI"
         "Source/CLI/**.cpp"
     }
 
+    filter { "system:windows", "action:vs*" }
+        files { generatedDir .. "/TimeEditor.rc" }
+    filter {}
+
     includedirs {
         "Source",
         "%{IncludeDir.Engine_Source}",
@@ -354,6 +361,10 @@ project "AssetEditorHost"
         "Source/Tools/AssetEditorHost/**.hpp",
         "Source/Tools/AssetEditorHost/**.cpp"
     }
+
+    filter { "system:windows", "action:vs*" }
+        files { generatedDir .. "/TimeEditor.rc" }
+    filter {}
 
     includedirs {
         "Source",
