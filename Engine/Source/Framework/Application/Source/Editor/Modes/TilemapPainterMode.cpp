@@ -7,7 +7,9 @@
 #include "Scene.hpp"
 #include "SceneManager.hpp"
 #include "EntityManager.hpp"
+#include "GameplayUtils.hpp"
 #include "TagComponent.hpp"
+#include "TransformComponent.hpp"
 #include "TimeGUI.hpp"
 
 TilemapStrokeCommand::TilemapStrokeCommand(const TERef<Scene> &scene, EntityID entityID,
@@ -472,4 +474,241 @@ void TilemapPainterMode::OnTimeGUIRender()
     }
 
     TimeGUI::End();
+}
+
+void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVector2 &vpMin, const TEVector2 &vpSize)
+{
+    if (!editor || vpSize.x <= 1.0f || vpSize.y <= 1.0f)
+        return;
+
+    auto scene = editor->GetActiveScene();
+    if (!scene)
+        return;
+
+    auto &em = scene->GetEntityManager();
+    EntityID targetEntity = 0;
+    TilemapComponent *tilemap = nullptr;
+
+    const auto &selected = editor->GetSelectedEntities();
+    if (!selected.empty())
+    {
+        Entity primary = *selected.begin();
+        tilemap = em.GetComponent<TilemapComponent>(primary.GetID());
+        if (tilemap)
+            targetEntity = primary.GetID();
+    }
+    if (!tilemap)
+    {
+        for (EntityID id : em.GetAliveEntities())
+        {
+            if (auto *cand = em.GetComponent<TilemapComponent>(id))
+            {
+                tilemap = cand;
+                targetEntity = id;
+                break;
+            }
+        }
+    }
+    if (!tilemap || tilemap->GetLayerCount() == 0)
+        return;
+
+    if (m_ActiveLayer >= tilemap->GetLayerCount())
+        m_ActiveLayer = 0;
+
+    TEMatrix4 worldMat = GameplayUtils::ResolveWorldTransform(em, Entity(targetEntity, &em), nullptr);
+    TEVector camPos = editor->GetCameraPosition();
+    float camZoom = editor->GetCameraZoom();
+    TEVector2 camPos2D(camPos.x, camPos.y);
+    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+
+    auto toScreen = [&](const TEVector2 &localPt) -> TEVector2
+    {
+        TEVector4 wp = worldMat * TEVector4(localPt.x, localPt.y, 0.0f, 1.0f);
+        return vpMin + GameplayUtils::WorldToViewportPixel(TEVector2(wp.x, wp.y), vpSize, camPos2D, camZoom);
+    };
+
+    const float mapW = static_cast<float>(tilemap->GridWidth) * tilemap->TileSize.x;
+    const float mapH = static_cast<float>(tilemap->GridHeight) * tilemap->TileSize.y;
+
+    // 1. Subtle Tilemap Grid Bounds & Cell Lines
+    if (m_ShowGrid)
+    {
+        for (int gx = 0; gx <= tilemap->GridWidth; ++gx)
+        {
+            float lx = static_cast<float>(gx) * tilemap->TileSize.x;
+            dl.AddLine(toScreen(TEVector2(lx, 0.0f)), toScreen(TEVector2(lx, mapH)), 0x3366AA88, 1.0f);
+        }
+        for (int gy = 0; gy <= tilemap->GridHeight; ++gy)
+        {
+            float ly = static_cast<float>(gy) * tilemap->TileSize.y;
+            dl.AddLine(toScreen(TEVector2(0.0f, ly)), toScreen(TEVector2(mapW, ly)), 0x3366AA88, 1.0f);
+        }
+        dl.AddRect(toScreen(TEVector2(0.0f, mapH)), toScreen(TEVector2(mapW, 0.0f)), 0xAA44CC88, 0.0f, 0, 1.5f);
+    }
+
+    // 2. Screen-to-World-to-Grid Cursor Conversion
+    TEVector2 mousePos = TimeGUI::GetMousePos();
+    const bool insideVP = (mousePos.x >= vpMin.x && mousePos.x <= vpMin.x + vpSize.x &&
+                           mousePos.y >= vpMin.y && mousePos.y <= vpMin.y + vpSize.y);
+    float aspect = (vpSize.y > 0.0f) ? (vpSize.x / vpSize.y) : 1.0f;
+    float worldPerPixelX = (aspect * camZoom * 2.0f) / vpSize.x;
+    float worldPerPixelY = (camZoom * 2.0f) / vpSize.y;
+    TEVector2 centerOffset = mousePos - (vpMin + vpSize * 0.5f);
+    TEVector2 mouseWorld(camPos.x + centerOffset.x * worldPerPixelX, camPos.y - centerOffset.y * worldPerPixelY);
+
+    int gx = -1;
+    int gy = -1;
+    const bool inGrid = insideVP && tilemap->WorldToGrid(mouseWorld, worldMat, gx, gy);
+
+    TERef<TileSetAsset> tileSet =
+        tilemap->GetTileSetHandle() != 0 ? AssetManager::GetAsset<TileSetAsset>(tilemap->GetTileSetHandle()) : nullptr;
+
+    // 3. Live Ghost Cell / Rect Preview & Bottom-Left Artist Status Pill
+    if (inGrid)
+    {
+        TEVector2 cMin = toScreen(TEVector2(static_cast<float>(gx) * tilemap->TileSize.x,
+                                            static_cast<float>(gy + 1) * tilemap->TileSize.y));
+        TEVector2 cMax = toScreen(TEVector2(static_cast<float>(gx + 1) * tilemap->TileSize.x,
+                                            static_cast<float>(gy) * tilemap->TileSize.y));
+        dl.AddRectFilled(cMin, cMax, 0x3344EE99);
+        dl.AddRect(cMin, cMax, 0xFF44EE99, 0.0f, 0, 2.0f);
+
+        if (m_IsPaintingStroke && m_ActiveTool == TilemapBrushTool::RectFill)
+        {
+            int rx0 = (m_RectStartX < gx) ? m_RectStartX : gx;
+            int ry0 = (m_RectStartY < gy) ? m_RectStartY : gy;
+            int rx1 = (m_RectStartX > gx) ? m_RectStartX : gx;
+            int ry1 = (m_RectStartY > gy) ? m_RectStartY : gy;
+            TEVector2 rMin = toScreen(TEVector2(static_cast<float>(rx0) * tilemap->TileSize.x,
+                                                static_cast<float>(ry1 + 1) * tilemap->TileSize.y));
+            TEVector2 rMax = toScreen(TEVector2(static_cast<float>(rx1 + 1) * tilemap->TileSize.x,
+                                                static_cast<float>(ry0) * tilemap->TileSize.y));
+            dl.AddRectFilled(rMin, rMax, 0x4433BBFF);
+            dl.AddRect(rMin, rMax, 0xFF33CCFF, 0.0f, 0, 2.0f);
+        }
+    }
+
+    const TilemapLayer *activeLayerPtr = tilemap->GetLayer(m_ActiveLayer);
+    TEString statusLine = "Tilemap Painter | Layer: " + (activeLayerPtr ? activeLayerPtr->Name : TEString("0"));
+    if (inGrid)
+        statusLine += " | Cell: (" + TEString::FromInt(gx) + ", " + TEString::FromInt(gy) + ")";
+    statusLine += " | Tile #" + TEString::FromInt(m_SelectedTileID) +
+                  " | Rot " + TEString::FromInt(m_RotationSteps * 90) + " deg | [LMB Paint] [RMB Erase] [Alt Pick]";
+    TEVector2 pillPos(vpMin.x + 14.0f, vpMin.y + vpSize.y - 34.0f);
+    dl.AddRectFilled(pillPos, TEVector2(pillPos.x + 560.0f, pillPos.y + 24.0f), 0xCC121820, 5.0f);
+    dl.AddText(TEVector2(pillPos.x + 8.0f, pillPos.y + 4.0f), 0xFFD8F3E5, statusLine.c_str());
+
+    // 4. Interactive Mouse Painting + Atomic Stroke Undo/Redo
+    const bool viewportInteractive = editor->IsViewportHovered();
+    const bool altHeld = TimeGUI::GetIO().KeyAlt;
+
+    // Alt+LMB or Eyedropper picks tile & transform directly from hovered cell
+    if (viewportInteractive && inGrid && TimeGUI::IsMouseClicked(0) &&
+        (altHeld || m_ActiveTool == TilemapBrushTool::Eyedropper))
+    {
+        TileData picked = tilemap->GetTileOnLayer(m_ActiveLayer, gx, gy);
+        if (picked.TileID >= 0)
+        {
+            m_SelectedTileID = picked.TileID;
+            m_FlipH = picked.FlipH;
+            m_FlipV = picked.FlipV;
+            m_RotationSteps = picked.RotationSteps & 3;
+            if (m_ActiveTool == TilemapBrushTool::Eyedropper)
+                m_ActiveTool = TilemapBrushTool::Brush;
+        }
+        return;
+    }
+
+    if (!m_IsPaintingStroke && viewportInteractive && inGrid && (TimeGUI::IsMouseClicked(0) || TimeGUI::IsMouseClicked(1)))
+    {
+        if (const TilemapLayer *layer = tilemap->GetLayer(m_ActiveLayer))
+        {
+            m_IsPaintingStroke = true;
+            m_StrokeMouseButton = TimeGUI::IsMouseClicked(1) ? 1 : 0;
+            m_StrokeLayerIndex = m_ActiveLayer;
+            m_StrokeBeforeSnapshot = layer->Tiles;
+            m_RectStartX = gx;
+            m_RectStartY = gy;
+            m_LastPaintedX = -99999;
+            m_LastPaintedY = -99999;
+        }
+    }
+
+    if (m_IsPaintingStroke)
+    {
+        const bool buttonDown = TimeGUI::IsMouseDown(m_StrokeMouseButton);
+        if (buttonDown && inGrid && (gx != m_LastPaintedX || gy != m_LastPaintedY))
+        {
+            m_LastPaintedX = gx;
+            m_LastPaintedY = gy;
+
+            if (m_StrokeMouseButton == 1 || m_ActiveTool == TilemapBrushTool::Erase)
+            {
+                if (m_ActiveTool == TilemapBrushTool::Autotile && tileSet)
+                    tilemap->EraseAutotile(m_StrokeLayerIndex, gx, gy, m_SelectedTerrainID, tileSet.get());
+                else
+                    tilemap->ClearTileOnLayer(m_StrokeLayerIndex, gx, gy);
+            }
+            else if (m_ActiveTool == TilemapBrushTool::Brush)
+            {
+                tilemap->SetTileOnLayer(m_StrokeLayerIndex, gx, gy, m_SelectedTileID, m_FlipH, m_FlipV, m_RotationSteps);
+            }
+            else if (m_ActiveTool == TilemapBrushTool::FloodFill)
+            {
+                tilemap->FloodFill(m_StrokeLayerIndex, gx, gy, m_SelectedTileID);
+            }
+            else if (m_ActiveTool == TilemapBrushTool::Autotile && tileSet)
+            {
+                tilemap->PaintAutotile(m_StrokeLayerIndex, gx, gy, m_SelectedTerrainID, tileSet.get());
+            }
+            else if (m_ActiveTool == TilemapBrushTool::Prop && tileSet)
+            {
+                tilemap->StampProp(m_StrokeLayerIndex, gx, gy, m_SelectedPropID, tileSet.get());
+            }
+        }
+
+        if (!buttonDown)
+        {
+            if (m_StrokeMouseButton == 0 && m_ActiveTool == TilemapBrushTool::RectFill && inGrid)
+            {
+                tilemap->FillRect(m_StrokeLayerIndex, m_RectStartX, m_RectStartY, gx, gy, m_SelectedTileID);
+            }
+
+            // Diff before vs after snapshot and commit one atomic TilemapStrokeCommand
+            if (const TilemapLayer *afterLayer = tilemap->GetLayer(m_StrokeLayerIndex))
+            {
+                TEArray<TileChangeEntry> changes;
+                const size_t count = (m_StrokeBeforeSnapshot.Num() < afterLayer->Tiles.Num())
+                                         ? m_StrokeBeforeSnapshot.Num()
+                                         : afterLayer->Tiles.Num();
+                for (size_t idx = 0; idx < count; ++idx)
+                {
+                    const TileData &b = m_StrokeBeforeSnapshot[idx];
+                    const TileData &a = afterLayer->Tiles[idx];
+                    if (b.TileID != a.TileID || b.FlipH != a.FlipH || b.FlipV != a.FlipV ||
+                        b.RotationSteps != a.RotationSteps)
+                    {
+                        TileChangeEntry entry;
+                        entry.LayerIndex = m_StrokeLayerIndex;
+                        entry.X = static_cast<int>(idx) % tilemap->GridWidth;
+                        entry.Y = static_cast<int>(idx) / tilemap->GridWidth;
+                        entry.Before = b;
+                        entry.After = a;
+                        changes.Add(entry);
+                    }
+                }
+
+                if (!changes.IsEmpty())
+                {
+                    if (m_AutoRebuildColliders)
+                        tilemap->RebuildColliders();
+                    auto cmd = CreateRef<TilemapStrokeCommand>(scene, targetEntity, "Paint Tilemap Stroke", changes);
+                    EditorCommandHistory::Get().ExecuteCommand(cmd);
+                }
+            }
+
+            m_IsPaintingStroke = false;
+            m_StrokeBeforeSnapshot.Clear();
+        }
+    }
 }

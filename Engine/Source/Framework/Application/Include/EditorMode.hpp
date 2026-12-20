@@ -10,6 +10,12 @@ public:
     virtual void OnEnter() {}
     virtual void OnUpdate(float dt) {}
     virtual void OnTimeGUIRender() {}
+    virtual void OnViewportOverlayRender(EditorLayer *editor, const TEVector2 &vpMin, const TEVector2 &vpSize)
+    {
+        (void)editor;
+        (void)vpMin;
+        (void)vpSize;
+    }
     virtual void OnExit() {}
     virtual bool OnShortcut(const TEString &shortcutId) { return false; }
     virtual TEString GetName() const = 0;

@@ -63,6 +63,7 @@ public:
     virtual void OnEnter() override;
     virtual void OnUpdate(float dt) override;
     virtual void OnTimeGUIRender() override;
+    virtual void OnViewportOverlayRender(EditorLayer *editor, const TEVector2 &vpMin, const TEVector2 &vpSize) override;
     virtual void OnExit() override;
 
     void SetActiveTool(TilemapBrushTool tool) { m_ActiveTool = tool; }
@@ -104,4 +105,14 @@ private:
     float m_ThumbnailSize = 40.0f;
     float m_AnimPreviewTimer = 0.0f;
     TEString m_TagFilter;
+
+    // Stroke & Rect-Fill Live Interaction State
+    bool m_IsPaintingStroke = false;
+    int m_StrokeMouseButton = 0;
+    int m_RectStartX = 0;
+    int m_RectStartY = 0;
+    int m_LastPaintedX = -99999;
+    int m_LastPaintedY = -99999;
+    size_t m_StrokeLayerIndex = 0;
+    TEArray<TileData> m_StrokeBeforeSnapshot;
 };

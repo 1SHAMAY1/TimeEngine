@@ -13,6 +13,7 @@
 #include "RendererAPI.hpp"
 #include "TimeGUI.hpp"
 #include "StickyNoteComponent.hpp"
+#include "EditorMode.hpp"
 #include "Editor/DragDrop/DragDropManager.hpp"
 
 static float s_CurrentSnap = 1.0f;
@@ -90,12 +91,19 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         {
             dl.AddRectFilled(vpMin, vpMin + vpSize, 0xFF181818);
         }
+
+        if (EditorMode *activeMode = EditorModeRegistry::GetActiveMode())
+        {
+            activeMode->OnViewportOverlayRender(editor.get(), vpMin, vpSize);
+        }
     }
 
     bool isGizmoHovered = false;
+    const bool isTilemapPainterActive =
+        (EditorModeRegistry::GetActiveMode() && EditorModeRegistry::GetActiveMode()->GetName() == "Tilemap Painter");
 
     // ── Interactive Transform Gizmo for Selected Entity ───────────────────────
-    if (activeScene && editor->GetGizmoType() != EditorLayer::GizmoType::None)
+    if (!isTilemapPainterActive && activeScene && editor->GetGizmoType() != EditorLayer::GizmoType::None)
     {
         const auto &selected = editor->GetSelectedEntities();
         if (!selected.empty())
