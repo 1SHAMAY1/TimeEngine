@@ -150,8 +150,9 @@ void TileSetAssetEditor::DrawAtlasPane(const TERef<TileSetAsset> &tileset, const
 {
     AssetHandle atlasHandle = tileset->GetTextureAtlasHandle();
     bool texDirty = false;
-    if (EditorUtils::DrawTextureAssetPicker("Texture", atlasHandle, m_CachedAtlasTexture, &texDirty))
+    if (EditorUtils::DrawAssetPicker("Texture", atlasHandle, "Texture", &texDirty))
     {
+        m_CachedAtlasTexture = (atlasHandle != 0) ? AssetManager::GetAsset<Texture>(atlasHandle) : nullptr;
         tileset->SetTextureAtlasHandle(atlasHandle);
         if (m_CachedAtlasTexture)
         {

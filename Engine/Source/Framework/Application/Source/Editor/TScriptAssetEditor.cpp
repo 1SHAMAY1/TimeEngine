@@ -7,6 +7,7 @@
 #include "TScriptSyntaxHighlighter.hpp"
 #include "TScriptLexer.hpp"
 #include "TScriptParser.hpp"
+#include "TScriptReflectionSync.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "ComponentRegistry.hpp"
 #include "TimeGUI.hpp"
@@ -356,7 +357,8 @@ bool TScriptAssetEditor::OnScriptToGraph(const TEString &inScript, Graph &outGra
     m_LastCachedDiagnostics.Clear();
 
     TScriptDiagnostic diag;
-    if (!TScriptParser::ValidateSource(inScript, &diag))
+    TScriptProgram parsedProgram;
+    if (!TScriptParser::ValidateSource(inScript, &diag, &parsedProgram))
     {
         CodeDiagnostic codeDiag;
         codeDiag.Line = diag.line > 0 ? diag.line : 1;
@@ -370,6 +372,9 @@ bool TScriptAssetEditor::OnScriptToGraph(const TEString &inScript, Graph &outGra
         outError = diag.message;
         return false;
     }
+
+    // Register any parsed classes, structs, and enums immediately in TEReflectionRegistry
+    TScriptReflectionSync::RegisterProgram(parsedProgram, "");
     // Helper to calculate exact node dimensions based on title and pins
     auto CalcNodeDimensions = [](const TERef<GraphNode> &node, float &outWidth, float &outHeight)
     {

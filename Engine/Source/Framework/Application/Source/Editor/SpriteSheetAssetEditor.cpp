@@ -84,8 +84,9 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
     AssetHandle currentTexHandle = oldHandle;
     TERef<Texture> currentTexRef = sheet->GetTexture();
     bool texDirty = false;
-    if (EditorUtils::DrawTextureAssetPicker("Source Texture", currentTexHandle, currentTexRef, &texDirty))
+    if (EditorUtils::DrawAssetPicker("Source Texture", currentTexHandle, "Texture", &texDirty))
     {
+        currentTexRef = (currentTexHandle != 0) ? AssetManager::GetAsset<Texture>(currentTexHandle) : nullptr;
         auto cmd = CreateRef<ChangeAssetTextureCommand<SpriteSheet>>(sheet, oldHandle, currentTexHandle, tab.AssetPath);
         EditorCommandHistory::Get().ExecuteCommand(cmd);
         sheet->SetTextureHandle(currentTexHandle);
