@@ -310,3 +310,74 @@ TE_TEST_CASE(TScriptIDE, ClassBodyAccessRegionKeywords)
     TE_CHECK(hasCompletion("pri", "private:"));
     TE_CHECK(hasCompletion("pro", "protected:"));
 }
+
+TE_TEST_CASE(ReflectionTypes, EngineContainersAndTScriptRoundTrip)
+{
+    TEArray<int32_t> arr;
+    arr.Add(10);
+    arr.Add(20);
+    arr.Add(30);
+    TScriptValue svArr = TEValueConverter<TEArray<int32_t>>::ToValue(arr);
+    TE_CHECK(svArr.IsArray());
+    TEArray<int32_t> backArr = TEValueConverter<TEArray<int32_t>>::FromValue(svArr);
+    TE_CHECK_EQ(backArr.Num(), (size_t)3);
+    TE_CHECK_EQ(backArr[1], 20);
+
+    TEMap<TEString, int32_t> map;
+    map["hp"] = 100;
+    map["mp"] = 50;
+    TScriptValue svMap = TEValueConverter<TEMap<TEString, int32_t>>::ToValue(map);
+    TE_CHECK(svMap.IsMap());
+    TE_CHECK(svMap.MapContains(TScriptValue::String("hp")));
+    TEMap<TEString, int32_t> backMap = TEValueConverter<TEMap<TEString, int32_t>>::FromValue(svMap);
+    TE_CHECK_EQ(backMap["mp"], 50);
+
+    TESet<TEString> set;
+    set.Add("Fire");
+    set.Add("Ice");
+    TScriptValue svSet = TEValueConverter<TESet<TEString>>::ToValue(set);
+    TE_CHECK(svSet.IsSet());
+    TE_CHECK(svSet.SetContains(TScriptValue::String("Fire")));
+    TE_CHECK(!svSet.SetAdd(TScriptValue::String("Fire")));
+    TESet<TEString> backSet = TEValueConverter<TESet<TEString>>::FromValue(svSet);
+    TE_CHECK_EQ(backSet.Num(), (size_t)2);
+
+    TScriptValue v3 = TEValueConverter<TEVector>::ToValue(TEVector(1.0f, 2.0f, 3.0f));
+    TE_CHECK(v3.IsVec3());
+    TE_CHECK_EQ(TEValueConverter<TEVector>::FromValue(v3).z, 3.0f);
+
+    TScriptValue assetRef = TScriptValue::AssetRef(42ULL, 7u);
+    TE_CHECK(assetRef.IsAssetRef());
+    TE_CHECK_EQ(assetRef.AsHandle().id, 42ULL);
+
+    // Verify free-list ID recycling on unregister + re-register
+    auto &reg = TEReflectionRegistry::Get();
+    TEStruct tempStruct("TempRecycleStruct", "", 8, TETypeSource::TScript, "temp://recycle.tscript");
+    reg.RegisterStruct(tempStruct);
+    TETypeId id1 = reg.FindTypeId("TempRecycleStruct");
+    TE_CHECK(id1 != TE_INVALID_TYPE_ID);
+    reg.UnregisterTypesBySourcePath("temp://recycle.tscript");
+    TE_CHECK_EQ(reg.FindTypeId("TempRecycleStruct"), TE_INVALID_TYPE_ID);
+    TEStruct tempStruct2("TempRecycleStruct2", "", 8, TETypeSource::TScript, "temp://recycle2.tscript");
+    reg.RegisterStruct(tempStruct2);
+    TETypeId id2 = reg.FindTypeId("TempRecycleStruct2");
+    TE_CHECK_EQ(id2, id1);
+    reg.UnregisterTypesBySourcePath("temp://recycle2.tscript");
+
+    // Verify TEInlineBitset inline fast-path and >64 promotion
+    TEInlineBitset bits;
+    bits.SetBit(3);
+    bits.SetBit(63);
+    bits.SetBit(130);
+    TE_CHECK(bits.TestBit(3));
+    TE_CHECK(bits.TestBit(63));
+    TE_CHECK(bits.TestBit(130));
+    TE_CHECK(!bits.TestBit(64));
+    TEArray<uint32_t> seen;
+    bits.ConsumeSetBits([&](uint32_t b) { seen.Add(b); });
+    TE_CHECK_EQ(seen.Num(), (size_t)3);
+    TE_CHECK_EQ(seen[0], 3u);
+    TE_CHECK_EQ(seen[1], 63u);
+    TE_CHECK_EQ(seen[2], 130u);
+    TE_CHECK(!bits.IsAnySet());
+}

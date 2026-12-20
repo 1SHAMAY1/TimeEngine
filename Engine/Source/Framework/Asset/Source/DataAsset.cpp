@@ -22,12 +22,16 @@ TEString DataPropertyValue::DefaultTypeName(EDataPropertyType type)
         return "String";
     case EDataPropertyType::Vector2:
         return "Vector2";
+    case EDataPropertyType::Vector3:
+        return "Vector3";
     case EDataPropertyType::Vector4:
         return "Vector4";
     case EDataPropertyType::Color:
         return "Color";
     case EDataPropertyType::AssetHandle:
         return "Asset";
+    case EDataPropertyType::ObjectRef:
+        return "Object";
     case EDataPropertyType::Enum:
         return "Enum";
     case EDataPropertyType::Struct:
@@ -36,6 +40,10 @@ TEString DataPropertyValue::DefaultTypeName(EDataPropertyType type)
         return "Class";
     case EDataPropertyType::Array:
         return "Array";
+    case EDataPropertyType::Map:
+        return "Map";
+    case EDataPropertyType::Set:
+        return "Set";
     }
     return "String";
 }
@@ -56,12 +64,16 @@ EDataPropertyType DataPropertyValue::TypeFromTypeName(const TEString &typeName)
         return EDataPropertyType::String;
     if (typeName.Equals("Vector2", ESearchCase::IgnoreCase) || typeName.Equals("TEVector2", ESearchCase::IgnoreCase))
         return EDataPropertyType::Vector2;
+    if (typeName.Equals("Vector3", ESearchCase::IgnoreCase) || typeName.Equals("TEVector", ESearchCase::IgnoreCase))
+        return EDataPropertyType::Vector3;
     if (typeName.Equals("Vector4", ESearchCase::IgnoreCase) || typeName.Equals("TEVector4", ESearchCase::IgnoreCase))
         return EDataPropertyType::Vector4;
     if (typeName.Equals("Color", ESearchCase::IgnoreCase) || typeName.Equals("TEColor", ESearchCase::IgnoreCase))
         return EDataPropertyType::Color;
     if (typeName.Equals("AssetHandle", ESearchCase::IgnoreCase))
         return EDataPropertyType::AssetHandle;
+    if (typeName.Equals("Object", ESearchCase::IgnoreCase) || typeName.Equals("ObjectRef", ESearchCase::IgnoreCase))
+        return EDataPropertyType::ObjectRef;
 
     auto &reg = TEReflectionRegistry::Get();
     if (const TETypeDescriptor *desc = reg.FindDescriptor(typeName))
@@ -95,6 +107,20 @@ DataPropertyValue DataPropertyValue::CreateDefaultForType(const TEString &typeNa
         val.EnsureArrayElements();
         return val;
     }
+    if (container == TEContainerKind::Map)
+    {
+        val.Type = EDataPropertyType::Map;
+        val.SetTypeName(typeName);
+        val.EnsureMapEntries();
+        return val;
+    }
+    if (container == TEContainerKind::Set)
+    {
+        val.Type = EDataPropertyType::Set;
+        val.SetTypeName(typeName);
+        val.EnsureSetElements();
+        return val;
+    }
 
     val.Type = TypeFromTypeName(typeName);
     val.TypeId = TEReflectionRegistry::Get().InternTypeId(typeName);
@@ -123,6 +149,9 @@ DataPropertyValue DataPropertyValue::CreateDefaultForType(const TEString &typeNa
     case EDataPropertyType::Vector2:
         val.Vec2Val = TEVector2(0.0f, 0.0f);
         break;
+    case EDataPropertyType::Vector3:
+        val.Vec3Val = TEVector(0.0f, 0.0f, 0.0f);
+        break;
     case EDataPropertyType::Vector4:
         val.Vec4Val = TEVector4(0.0f, 0.0f, 0.0f, 0.0f);
         break;
@@ -130,6 +159,7 @@ DataPropertyValue DataPropertyValue::CreateDefaultForType(const TEString &typeNa
         val.ColorVal = TEColor(1.0f, 1.0f, 1.0f, 1.0f);
         break;
     case EDataPropertyType::AssetHandle:
+    case EDataPropertyType::ObjectRef:
         val.HandleVal = 0;
         val.SetTypeName(typeName);
         break;
@@ -169,6 +199,14 @@ DataPropertyValue DataPropertyValue::CreateDefaultForType(const TEString &typeNa
         val.SetTypeName(typeName);
         val.EnsureArrayElements();
         break;
+    case EDataPropertyType::Map:
+        val.SetTypeName(typeName);
+        val.EnsureMapEntries();
+        break;
+    case EDataPropertyType::Set:
+        val.SetTypeName(typeName);
+        val.EnsureSetElements();
+        break;
     }
     return val;
 }
@@ -179,6 +217,35 @@ TEString DataPropertyValue::ToString() const
     {
         TEString out;
         if (const auto *elems = GetArrayElements())
+        {
+            for (size_t i = 0; i < elems->Num(); ++i)
+            {
+                if (i > 0)
+                    out += ";";
+                out += (*elems)[i].ToString();
+            }
+        }
+        return out;
+    }
+
+    if (Container == TEContainerKind::Map || Type == EDataPropertyType::Map)
+    {
+        TEString out;
+        if (const auto *entries = GetMapEntries())
+        {
+            for (size_t i = 0; i < entries->Num(); ++i)
+            {
+                if (i > 0)
+                    out += ";";
+                out += (*entries)[i].Key.ToString() + "=" + (*entries)[i].Value.ToString();
+            }
+        }
+        return out;
+    }
+    if (Container == TEContainerKind::Set || Type == EDataPropertyType::Set)
+    {
+        TEString out;
+        if (const auto *elems = GetSetElements())
         {
             for (size_t i = 0; i < elems->Num(); ++i)
             {
@@ -206,6 +273,9 @@ TEString DataPropertyValue::ToString() const
         return GetStringVal();
     case EDataPropertyType::Vector2:
         return TEString::FromFloat(Vec2Val.x) + " " + TEString::FromFloat(Vec2Val.y);
+    case EDataPropertyType::Vector3:
+        return TEString::FromFloat(Vec3Val.x) + " " + TEString::FromFloat(Vec3Val.y) + " " +
+               TEString::FromFloat(Vec3Val.z);
     case EDataPropertyType::Vector4:
         return TEString::FromFloat(Vec4Val.x) + " " + TEString::FromFloat(Vec4Val.y) + " " +
                TEString::FromFloat(Vec4Val.z) + " " + TEString::FromFloat(Vec4Val.w);
@@ -213,6 +283,7 @@ TEString DataPropertyValue::ToString() const
         return TEString::FromFloat(ColorVal.r) + " " + TEString::FromFloat(ColorVal.g) + " " +
                TEString::FromFloat(ColorVal.b) + " " + TEString::FromFloat(ColorVal.a);
     case EDataPropertyType::AssetHandle:
+    case EDataPropertyType::ObjectRef:
         return TEString::FromUInt64(HandleVal);
     case EDataPropertyType::Enum:
         return Complex && !Complex->EnumName.IsEmpty()
@@ -278,6 +349,17 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
         }
         break;
     }
+    case EDataPropertyType::Vector3:
+    {
+        TEArray<TEString> parts = str.Split(' ');
+        if (parts.Num() >= 3)
+        {
+            val.Vec3Val.x = parts[0].ToFloat();
+            val.Vec3Val.y = parts[1].ToFloat();
+            val.Vec3Val.z = parts[2].ToFloat();
+        }
+        break;
+    }
     case EDataPropertyType::Vector4:
     {
         TEArray<TEString> parts = str.Split(' ');
@@ -305,6 +387,7 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
         break;
     }
     case EDataPropertyType::AssetHandle:
+    case EDataPropertyType::ObjectRef:
         val.HandleVal = str.ToUInt64();
         break;
     case EDataPropertyType::Enum:
@@ -362,13 +445,58 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
         }
         break;
     }
+    case EDataPropertyType::Map:
+    {
+        val.Container = TEContainerKind::Map;
+        auto &entries = val.EnsureMapEntries();
+        if (!str.IsEmpty())
+        {
+            TEArray<TEString> items = str.Split(';');
+            EDataPropertyType valType = TypeFromTypeName(typeName);
+            for (size_t i = 0; i < items.Num(); ++i)
+            {
+                int eq = items[i].Find("=");
+                if (eq < 0)
+                    continue;
+                TEString k = items[i].Left(static_cast<size_t>(eq));
+                TEString v = items[i].Mid(static_cast<size_t>(eq + 1));
+                entries.Add({FromString(EDataPropertyType::String, k, "String"), FromString(valType, v, typeName)});
+            }
+        }
+        break;
+    }
+    case EDataPropertyType::Set:
+    {
+        val.Container = TEContainerKind::Set;
+        auto &elems = val.EnsureSetElements();
+        if (!str.IsEmpty())
+        {
+            TEArray<TEString> items = str.Split(';');
+            EDataPropertyType elemType = TypeFromTypeName(typeName);
+            for (size_t i = 0; i < items.Num(); ++i)
+            {
+                elems.Add(FromString(elemType, items[i], typeName));
+            }
+        }
+        break;
+    }
     }
     return val;
 }
 
 static TEString ContainerToString(TEContainerKind container)
 {
-    return container == TEContainerKind::Array ? "Array" : "Single";
+    switch (container)
+    {
+    case TEContainerKind::Array:
+        return "Array";
+    case TEContainerKind::Map:
+        return "Map";
+    case TEContainerKind::Set:
+        return "Set";
+    default:
+        return "Single";
+    }
 }
 
 DataAsset::DataAsset() {}

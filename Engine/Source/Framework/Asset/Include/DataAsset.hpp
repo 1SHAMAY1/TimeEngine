@@ -16,13 +16,17 @@ enum class EDataPropertyType : uint8_t
     Bool,
     String,
     Vector2,
+    Vector3,
     Vector4,
     Color,
     AssetHandle,
+    ObjectRef,
     Enum,
     Struct,
     ClassRef,
-    Array
+    Array,
+    Map,
+    Set
 };
 
 struct DataPropertyValue;
@@ -31,10 +35,13 @@ struct TE_API DataComplexPayload
 {
     TEString StringVal;
     TEString TypeName;
+    TEString KeyTypeName;
     TEString EnumName;
     TEString ClassRefName;
     TEMap<TEString, DataPropertyValue> StructFields;
     TEArray<DataPropertyValue> ArrayElements;
+    TEArray<TEPair<DataPropertyValue, DataPropertyValue>> MapEntries;
+    TEArray<DataPropertyValue> SetElements;
 };
 
 struct TE_API DataPropertyValue
@@ -51,6 +58,7 @@ struct TE_API DataPropertyValue
         double DoubleVal;
         bool BoolVal;
         TEVector2 Vec2Val;
+        TEVector Vec3Val;
         TEVector4 Vec4Val;
         TEColor ColorVal;
         AssetHandle HandleVal;
@@ -113,6 +121,19 @@ struct TE_API DataPropertyValue
 
     TEArray<DataPropertyValue> &EnsureArrayElements() { return EnsureComplex().ArrayElements; }
     const TEArray<DataPropertyValue> *GetArrayElements() const { return Complex ? &Complex->ArrayElements : nullptr; }
+
+    TEArray<TEPair<DataPropertyValue, DataPropertyValue>> &EnsureMapEntries() { return EnsureComplex().MapEntries; }
+    const TEArray<TEPair<DataPropertyValue, DataPropertyValue>> *GetMapEntries() const { return Complex ? &Complex->MapEntries : nullptr; }
+
+    TEArray<DataPropertyValue> &EnsureSetElements() { return EnsureComplex().SetElements; }
+    const TEArray<DataPropertyValue> *GetSetElements() const { return Complex ? &Complex->SetElements : nullptr; }
+
+    const TEString &GetKeyTypeName() const
+    {
+        static const TEString s_Default = "String";
+        return (Complex && !Complex->KeyTypeName.IsEmpty()) ? Complex->KeyTypeName : s_Default;
+    }
+    void SetKeyTypeName(const TEString &keyType) { EnsureComplex().KeyTypeName = keyType; }
 
     TEString ToString() const;
     static DataPropertyValue FromString(EDataPropertyType type, const TEString &str, const TEString &typeName = "");

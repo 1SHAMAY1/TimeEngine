@@ -575,6 +575,10 @@ struct TEValueConverter
             return val.ToString();
         else if constexpr (std::is_same_v<T, TEVector2>)
             return val.IsVec2() ? val.AsVec2() : TEVector2(0.0f, 0.0f);
+        else if constexpr (std::is_same_v<T, TEVector>)
+            return val.IsVec3() ? val.AsVec3() : TEVector(0.0f, 0.0f, 0.0f);
+        else if constexpr (std::is_same_v<T, TEVector4>)
+            return (val.IsVec4() || val.IsColor()) ? val.AsVec4() : TEVector4(0.0f, 0.0f, 0.0f, 0.0f);
         else if constexpr (std::is_same_v<T, TScriptEntityRef>)
             return val.IsEntity() ? val.AsEntity() : TScriptEntityRef{0};
         else if constexpr (std::is_enum_v<T>)
@@ -595,12 +599,91 @@ struct TEValueConverter
             return TScriptValue::String(val);
         else if constexpr (std::is_same_v<T, TEVector2>)
             return TScriptValue::Vec2(val);
+        else if constexpr (std::is_same_v<T, TEVector>)
+            return TScriptValue::Vec3(val);
+        else if constexpr (std::is_same_v<T, TEVector4>)
+            return TScriptValue::Vec4(val);
         else if constexpr (std::is_same_v<T, TScriptEntityRef>)
             return TScriptValue::Entity(val.entityID);
         else if constexpr (std::is_enum_v<T>)
             return TScriptValue::Number(static_cast<double>(static_cast<int64_t>(val)));
         else
             return TScriptValue::Nil();
+    }
+};
+
+template <typename T>
+struct TEValueConverter<TEArray<T>>
+{
+    static TEArray<T> FromValue(const TScriptValue &val)
+    {
+        TEArray<T> out;
+        if (const auto *elems = val.GetArray())
+        {
+            out.Reserve(elems->Num());
+            for (size_t i = 0; i < elems->Num(); ++i)
+                out.Add(TEValueConverter<T>::FromValue((*elems)[i]));
+        }
+        return out;
+    }
+
+    static TScriptValue ToValue(const TEArray<T> &arr)
+    {
+        TScriptValue out = TScriptValue::Array();
+        auto &dst = out.EnsureComplex().arrayVal;
+        dst.Reserve(arr.Num());
+        for (size_t i = 0; i < arr.Num(); ++i)
+            dst.Add(TEValueConverter<T>::ToValue(arr[i]));
+        return out;
+    }
+};
+
+template <typename K, typename V>
+struct TEValueConverter<TEMap<K, V>>
+{
+    static TEMap<K, V> FromValue(const TScriptValue &val)
+    {
+        TEMap<K, V> out;
+        if (const auto *entries = val.GetMapEntries())
+        {
+            for (size_t i = 0; i < entries->Num(); ++i)
+                out[TEValueConverter<K>::FromValue((*entries)[i].Key)] = TEValueConverter<V>::FromValue((*entries)[i].Value);
+        }
+        return out;
+    }
+
+    static TScriptValue ToValue(const TEMap<K, V> &map)
+    {
+        TScriptValue out = TScriptValue::Map();
+        map.ForEach(
+            [&](const K &k, const V &v)
+            {
+                out.MapSet(TEValueConverter<K>::ToValue(k), TEValueConverter<V>::ToValue(v));
+            });
+        return out;
+    }
+};
+
+template <typename T>
+struct TEValueConverter<TESet<T>>
+{
+    static TESet<T> FromValue(const TScriptValue &val)
+    {
+        TESet<T> out;
+        if (const auto *elems = val.GetSetElements())
+        {
+            for (size_t i = 0; i < elems->Num(); ++i)
+                out.Add(TEValueConverter<T>::FromValue((*elems)[i]));
+        }
+        return out;
+    }
+
+    static TScriptValue ToValue(const TESet<T> &set)
+    {
+        TScriptValue out = TScriptValue::Set();
+        for (const auto &elem : set)
+            out.SetAdd(TEValueConverter<T>::ToValue(elem));
+        return out;
     }
 };
 

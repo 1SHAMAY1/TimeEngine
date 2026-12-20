@@ -1592,6 +1592,77 @@ bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyVal
         return changed;
     }
 
+    if (value.Container == TEContainerKind::Map || value.Type == EDataPropertyType::Map)
+    {
+        TEString valType = value.GetTypeName();
+        TEString keyType = value.GetKeyTypeName();
+        auto &entries = value.EnsureMapEntries();
+        if (TimeGUI::TreeNodeEx((label + " {" + TEString::FromInt(static_cast<int>(entries.Num())) + " " + keyType + "->" + valType + "}").c_str()))
+        {
+            if (TimeGUI::Button(("+ Add Entry##" + label).c_str()))
+            {
+                entries.Add({DataPropertyValue::CreateDefaultForType(keyType, TEContainerKind::Single),
+                             DataPropertyValue::CreateDefaultForType(valType, TEContainerKind::Single)});
+                changed = true;
+            }
+            int removeIdx = -1;
+            for (size_t i = 0; i < entries.Num(); ++i)
+            {
+                TEString idxStr = TEString::FromInt(static_cast<int>(i));
+                if (DrawPropertyValueEditor("Key[" + idxStr + "]##mapk_" + label, entries[i].Key, outDirty))
+                    changed = true;
+                TimeGUI::SameLine();
+                if (DrawPropertyValueEditor("Val[" + idxStr + "]##mapv_" + label, entries[i].Value, outDirty))
+                    changed = true;
+                TimeGUI::SameLine();
+                if (TimeGUI::Button(("X##MapRem_" + label + "_" + idxStr).c_str()))
+                    removeIdx = static_cast<int>(i);
+            }
+            if (removeIdx >= 0)
+            {
+                entries.RemoveAt(static_cast<size_t>(removeIdx));
+                changed = true;
+            }
+            TimeGUI::TreePop();
+        }
+        if (changed && outDirty)
+            *outDirty = true;
+        return changed;
+    }
+
+    if (value.Container == TEContainerKind::Set || value.Type == EDataPropertyType::Set)
+    {
+        TEString elemType = value.GetTypeName();
+        auto &elems = value.EnsureSetElements();
+        if (TimeGUI::TreeNodeEx((label + " {" + TEString::FromInt(static_cast<int>(elems.Num())) + " unique " + elemType + "}").c_str()))
+        {
+            if (TimeGUI::Button(("+ Add Item##" + label).c_str()))
+            {
+                elems.Add(DataPropertyValue::CreateDefaultForType(elemType, TEContainerKind::Single));
+                changed = true;
+            }
+            int removeIdx = -1;
+            for (size_t i = 0; i < elems.Num(); ++i)
+            {
+                TEString idxStr = TEString::FromInt(static_cast<int>(i));
+                if (DrawPropertyValueEditor("[" + idxStr + "]##set_" + label, elems[i], outDirty))
+                    changed = true;
+                TimeGUI::SameLine();
+                if (TimeGUI::Button(("X##SetRem_" + label + "_" + idxStr).c_str()))
+                    removeIdx = static_cast<int>(i);
+            }
+            if (removeIdx >= 0)
+            {
+                elems.RemoveAt(static_cast<size_t>(removeIdx));
+                changed = true;
+            }
+            TimeGUI::TreePop();
+        }
+        if (changed && outDirty)
+            *outDirty = true;
+        return changed;
+    }
+
     switch (value.Type)
     {
     case EDataPropertyType::Int:
@@ -1656,6 +1727,16 @@ bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyVal
         }
         break;
     }
+    case EDataPropertyType::Vector3:
+    {
+        float v[3] = {value.Vec3Val.x, value.Vec3Val.y, value.Vec3Val.z};
+        if (TimeGUI::DragFloat3(label.c_str(), v, 0.1f))
+        {
+            value.Vec3Val = TEVector(v[0], v[1], v[2]);
+            changed = true;
+        }
+        break;
+    }
     case EDataPropertyType::Vector4:
     {
         float v[4] = {value.Vec4Val.x, value.Vec4Val.y, value.Vec4Val.z, value.Vec4Val.w};
@@ -1680,6 +1761,16 @@ bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyVal
     {
         if (DrawAssetPicker(label, value.HandleVal, value.GetTypeName(), outDirty))
             changed = true;
+        break;
+    }
+    case EDataPropertyType::ObjectRef:
+    {
+        int v = static_cast<int>(value.HandleVal);
+        if (TimeGUI::DragInt((label + " (ObjectID)").c_str(), &v))
+        {
+            value.HandleVal = v >= 0 ? static_cast<uint64_t>(v) : 0;
+            changed = true;
+        }
         break;
     }
     case EDataPropertyType::Enum:
@@ -1785,6 +1876,8 @@ bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyVal
         break;
     }
     case EDataPropertyType::Array:
+    case EDataPropertyType::Map:
+    case EDataPropertyType::Set:
         break;
     }
 
