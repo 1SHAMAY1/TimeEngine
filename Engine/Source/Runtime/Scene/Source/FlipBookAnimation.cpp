@@ -90,13 +90,13 @@ static TEString ExtractJsonStringValue(const TEString &block, const TEString &ke
     int kPos = block.Find(token);
     if (kPos < 0)
         return "";
-    int colon = block.Find(":", static_cast<size_t>(kPos + token.Length()));
+    int colon = block.Find(":", kPos + static_cast<int>(token.Length()));
     if (colon < 0)
         return "";
-    int q1 = block.Find("\"", static_cast<size_t>(colon + 1));
+    int q1 = block.Find("\"", colon + 1);
     if (q1 < 0)
         return "";
-    int q2 = block.Find("\"", static_cast<size_t>(q1 + 1));
+    int q2 = block.Find("\"", q1 + 1);
     if (q2 <= q1)
         return "";
     return block.Mid(static_cast<size_t>(q1 + 1), static_cast<size_t>(q2 - q1 - 1));
@@ -108,7 +108,7 @@ static bool ExtractJsonFloatValue(const TEString &block, const TEString &key, fl
     int kPos = block.Find(token);
     if (kPos < 0)
         return false;
-    int colon = block.Find(":", static_cast<size_t>(kPos + token.Length()));
+    int colon = block.Find(":", kPos + static_cast<int>(token.Length()));
     if (colon < 0)
         return false;
     size_t i = static_cast<size_t>(colon + 1);
@@ -129,10 +129,10 @@ static bool ExtractJsonVec2Value(const TEString &block, const TEString &key, flo
     int kPos = block.Find(token);
     if (kPos < 0)
         return false;
-    int openB = block.Find("[", static_cast<size_t>(kPos + token.Length()));
+    int openB = block.Find("[", kPos + static_cast<int>(token.Length()));
     if (openB < 0)
         return false;
-    int closeB = block.Find("]", static_cast<size_t>(openB + 1));
+    int closeB = block.Find("]", openB + 1);
     if (closeB <= openB)
         return false;
     auto parts = block.Mid(static_cast<size_t>(openB + 1), static_cast<size_t>(closeB - openB - 1)).Split(",");

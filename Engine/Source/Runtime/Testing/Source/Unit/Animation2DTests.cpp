@@ -4,6 +4,7 @@
 #include "FlipBookAnimation.hpp"
 #include "AnimationSubsystem.hpp"
 #include "AnimGraphFunctionLibrary.hpp"
+#include "Utils/TEFileSystem.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 
@@ -138,4 +139,80 @@ TE_TEST_CASE(Animation2DSystem, AnimationSubsystem_ThreadedBatchEvaluation)
     {
         TE_CHECK_EQ(results[i].NextState, "Idle");
     }
+}
+
+TE_TEST_CASE(Animation2DSystem, FlipBook_PingPongPlaybackAndOnceClamp)
+{
+    auto fb = CreateRef<FlipBookAnimation>("PingPongTest");
+    for (int i = 0; i < 3; ++i)
+    {
+        FlipBookFrame f;
+        f.Duration = 0.1f;
+        fb->AddFrame(f);
+    }
+
+    // Looping wraps back to frame 0 after totalDur (0.3s)
+    fb->SetLoopMode(FlipBookLoopMode::Looping);
+    TE_CHECK_EQ(fb->GetFrameIndexAtTime(0.05f), 0);
+    TE_CHECK_EQ(fb->GetFrameIndexAtTime(0.15f), 1);
+    TE_CHECK_EQ(fb->GetFrameIndexAtTime(0.25f), 2);
+    TE_CHECK_EQ(fb->GetFrameIndexAtTime(0.35f), 0);
+
+    // Once clamps to final frame
+    fb->SetLoopMode(FlipBookLoopMode::Once);
+    TE_CHECK_EQ(fb->GetFrameIndexAtTime(0.05f), 0);
+    TE_CHECK_EQ(fb->GetFrameIndexAtTime(0.25f), 2);
+    TE_CHECK_EQ(fb->GetFrameIndexAtTime(1.50f), 2);
+
+    // PingPong plays forward (0->1->2) then reverse (2->1->0)
+    fb->SetLoopMode(FlipBookLoopMode::PingPong);
+    TE_CHECK_EQ(fb->GetFrameIndexAtTime(0.05f), 0);
+    TE_CHECK_EQ(fb->GetFrameIndexAtTime(0.15f), 1);
+    TE_CHECK_EQ(fb->GetFrameIndexAtTime(0.25f), 2);
+    TE_CHECK_EQ(fb->GetFrameIndexAtTime(0.35f), 2);
+    TE_CHECK_EQ(fb->GetFrameIndexAtTime(0.45f), 1);
+    TE_CHECK_EQ(fb->GetFrameIndexAtTime(0.55f), 0);
+    TE_CHECK_EQ(fb->GetFrameIndexAtTime(0.65f), 0);
+}
+
+TE_TEST_CASE(Animation2DSystem, FlipBook_SaveLoadRoundTrip)
+{
+    TEString tempDir = "Artifacts/Intermediate/TempTest_FlipBookRoundTrip";
+    if (TEFileSystem::Exists(tempDir))
+        TEFileSystem::RemoveAll(tempDir);
+    TEFileSystem::CreateDirectories(tempDir);
+
+    TEString path = tempDir / "hero_attack.teflipbook";
+    auto src = CreateRef<FlipBookAnimation>("HeroAttack");
+    src->SetLoopMode(FlipBookLoopMode::PingPong);
+    src->SetFramesPerSecond(18.0f);
+
+    FlipBookFrame f0;
+    f0.TexturePath = "Assets/Hero.tetexture";
+    f0.Duration = 0.08f;
+    f0.UVRect = TEVector4(0.0f, 0.0f, 0.5f, 1.0f);
+    f0.EventTrigger = "Windup";
+    src->AddFrame(f0);
+
+    FlipBookFrame f1;
+    f1.TexturePath = "Assets/Hero.tetexture";
+    f1.Duration = 0.12f;
+    f1.UVRect = TEVector4(0.5f, 0.0f, 1.0f, 1.0f);
+    f1.EventTrigger = "HitboxOn";
+    src->AddFrame(f1);
+
+    TE_CHECK(src->SaveToFile(path));
+
+    auto dst = CreateRef<FlipBookAnimation>();
+    TE_CHECK(dst->LoadFromFile(path));
+    TE_CHECK_EQ(dst->GetName(), "HeroAttack");
+    TE_CHECK_EQ(static_cast<int>(dst->GetLoopMode()), static_cast<int>(FlipBookLoopMode::PingPong));
+    TE_CHECK_EQ(dst->GetFramesPerSecond(), 18.0f);
+    TE_CHECK_EQ(dst->GetFrameCount(), 2u);
+    TE_CHECK_EQ(dst->GetFrame(0)->TexturePath, "Assets/Hero.tetexture");
+    TE_CHECK_EQ(dst->GetFrame(0)->EventTrigger, "Windup");
+    TE_CHECK_EQ(dst->GetFrame(1)->EventTrigger, "HitboxOn");
+    TE_CHECK_EQ(dst->GetFrame(1)->UVRect.x, 0.5f);
+
+    TEFileSystem::RemoveAll(tempDir);
 }
