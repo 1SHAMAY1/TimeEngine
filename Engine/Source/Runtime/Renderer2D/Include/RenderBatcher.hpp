@@ -45,6 +45,8 @@ public:
 
     void DrawQuad(const TEMatrix4 &transform, const TEVector4 &color, int entityID = -1);
     void DrawQuad(const TEMatrix4 &transform, const TERef<Texture> &texture, float tilingFactor, const TEVector4 &tintColor, int entityID = -1);
+    void DrawQuadSubRect(const TEMatrix4 &transform, const TERef<Texture> &texture, const TEVector4 &uvRect,
+                         const TEVector4 &tintColor, int entityID = -1);
 
     void SetViewProjection(const TEMatrix4 &viewProjection) { m_ViewProjection = viewProjection; }
 

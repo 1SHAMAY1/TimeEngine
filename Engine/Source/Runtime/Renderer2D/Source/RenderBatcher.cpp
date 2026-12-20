@@ -183,6 +183,59 @@ void RenderBatcher::DrawQuad(const TEMatrix4 &transform, const TERef<Texture> &t
     m_Stats.QuadCount++;
 }
 
+void RenderBatcher::DrawQuadSubRect(const TEMatrix4 &transform, const TERef<Texture> &texture,
+                                    const TEVector4 &uvRect, const TEVector4 &tintColor, int entityID)
+{
+    constexpr size_t quadVertexCount = 4;
+    const TEVector2 textureCoords[] = {
+        {uvRect.x, uvRect.y},
+        {uvRect.z, uvRect.y},
+        {uvRect.z, uvRect.w},
+        {uvRect.x, uvRect.w}
+    };
+
+    if (m_QuadIndexCount >= MaxIndices)
+        NextBatch();
+
+    float textureIndex = 0.0f;
+    if (texture)
+    {
+        for (uint32_t i = 1; i < m_TextureSlotIndex; i++)
+        {
+            if (m_TextureSlots[i] == texture)
+            {
+                textureIndex = (float)i;
+                break;
+            }
+        }
+
+        if (textureIndex == 0.0f)
+        {
+            if (m_TextureSlotIndex >= MaxTextureSlots)
+                NextBatch();
+
+            textureIndex = (float)m_TextureSlotIndex;
+            m_TextureSlots[m_TextureSlotIndex] = texture;
+            m_TextureSlotIndex++;
+        }
+    }
+
+    for (size_t i = 0; i < quadVertexCount; i++)
+    {
+        TEVector4 p = transform * m_QuadVertexPositions[i];
+        m_QuadVertexBufferPtr->Position = { p.x, p.y, p.z };
+        m_QuadVertexBufferPtr->Color = tintColor;
+        m_QuadVertexBufferPtr->TexCoord = textureCoords[i];
+        m_QuadVertexBufferPtr->TexIndex = textureIndex;
+        m_QuadVertexBufferPtr->TilingFactor = 1.0f;
+        m_QuadVertexBufferPtr->EntityID = entityID;
+        m_QuadVertexBufferPtr++;
+    }
+
+    m_QuadIndexCount += 6;
+    m_Stats.QuadCount++;
+}
+
 void RenderBatcher::Flush()
 {
     // 1. Flush dynamic quad batch

@@ -406,6 +406,24 @@ void Renderer2D::DrawRotatedQuad(const TEVector &position, const TEVector2 &size
     DrawQuad(transform, texture, tilingFactor, tintColor);
 }
 
+void Renderer2D::DrawQuadSubRect(const TEVector2 &position, const TEVector2 &size, const TERef<Texture> &texture,
+                                 const TEVector4 &uvRect, const TEColor &tintColor, int entityID)
+{
+    TEMatrix4 transform = MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), TEVector(position.x, position.y, 0.0f)) *
+                          MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(size.x, size.y, 1.0f));
+    m_Batcher.DrawQuadSubRect(transform, texture, uvRect, tintColor.ToVector4(), entityID);
+}
+
+void Renderer2D::DrawRotatedQuadSubRect(const TEVector2 &position, const TEVector2 &size, float rotation,
+                                        const TERef<Texture> &texture, const TEVector4 &uvRect,
+                                        const TEColor &tintColor, int entityID)
+{
+    TEMatrix4 transform = MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), TEVector(position.x, position.y, 0.0f)) *
+                          MathEngine::Get().GetActiveAPI()->Rotate(TEMatrix4(1.0f), rotation, TEVector(0.0f, 0.0f, 1.0f)) *
+                          MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(size.x, size.y, 1.0f));
+    m_Batcher.DrawQuadSubRect(transform, texture, uvRect, tintColor.ToVector4(), entityID);
+}
+
 void Renderer2D::ResetStats()
 {
     m_Batcher.ResetStats();

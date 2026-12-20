@@ -822,14 +822,43 @@ void TilemapComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMode
                 TEVector4 tileWorldPos = worldModel * TEVector4(tilePos.x, tilePos.y, 0.0f, 1.0f);
                 float rotRad = static_cast<float>(tile.RotationSteps & 3) * (3.14159265f * 0.5f);
 
-                if (atlasTex)
+                if (tileSet && atlasTex)
                 {
+                    int resolvedID = tile.TileID;
+                    if (const AnimatedTileEntry *anim = tileSet->FindAnimatedTile(tile.TileID))
+                    {
+                        if (!anim->FrameTileIDs.IsEmpty() && anim->FrameRate > 0.0f)
+                        {
+                            size_t frameIdx = static_cast<size_t>(m_AnimTime * anim->FrameRate) % anim->FrameTileIDs.Num();
+                            resolvedID = anim->FrameTileIDs[frameIdx];
+                        }
+                    }
+
+                    TEVector4 uvRect(0.0f, 0.0f, 1.0f, 1.0f);
+                    if (const TileSetEntry *entry = tileSet->FindTile(resolvedID))
+                    {
+                        uvRect = entry->UVRect;
+                    }
+
+                    if (tile.FlipH)
+                    {
+                        float tmp = uvRect.x;
+                        uvRect.x = uvRect.z;
+                        uvRect.z = tmp;
+                    }
+                    if (tile.FlipV)
+                    {
+                        float tmp = uvRect.y;
+                        uvRect.y = uvRect.w;
+                        uvRect.w = tmp;
+                    }
+
                     if (rotRad != 0.0f)
-                        renderer->DrawRotatedQuad(TEVector2(tileWorldPos.x, tileWorldPos.y), TileSize, rotRad, atlasTex,
-                                                  1.0f, layerTint);
+                        renderer->DrawRotatedQuadSubRect(TEVector2(tileWorldPos.x, tileWorldPos.y), TileSize, rotRad,
+                                                         atlasTex, uvRect, layerTint);
                     else
-                        renderer->DrawQuad(TEVector2(tileWorldPos.x, tileWorldPos.y), TileSize, atlasTex, 1.0f,
-                                           layerTint);
+                        renderer->DrawQuadSubRect(TEVector2(tileWorldPos.x, tileWorldPos.y), TileSize, atlasTex,
+                                                  uvRect, layerTint);
                 }
                 else
                 {

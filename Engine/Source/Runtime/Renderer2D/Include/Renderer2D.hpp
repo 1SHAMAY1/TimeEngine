@@ -53,6 +53,13 @@ public:
     void DrawRotatedQuad(const TEVector2 &position, const TEVector2 &size, float rotation, const TERef<Texture> &texture, float tilingFactor = 1.0f, const TEColor &tintColor = TEColor::White());
     void DrawRotatedQuad(const TEVector &position, const TEVector2 &size, float rotation, const TERef<Texture> &texture, float tilingFactor = 1.0f, const TEColor &tintColor = TEColor::White());
 
+    // Sub-Rect (Atlas / Tilemap / SpriteSheet) Quads
+    void DrawQuadSubRect(const TEVector2 &position, const TEVector2 &size, const TERef<Texture> &texture,
+                         const TEVector4 &uvRect, const TEColor &tintColor = TEColor::White(), int entityID = -1);
+    void DrawRotatedQuadSubRect(const TEVector2 &position, const TEVector2 &size, float rotation,
+                                const TERef<Texture> &texture, const TEVector4 &uvRect,
+                                const TEColor &tintColor = TEColor::White(), int entityID = -1);
+
     // Shapes & Primitives
     void DrawTriangle(const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3, const TEColor &color = TEColor::White());
     void DrawCircle(const TEVector2 &center, float radius, const TEColor &color = TEColor::White());
