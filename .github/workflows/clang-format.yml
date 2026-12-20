@@ -13,7 +13,8 @@ concurrency:
 
 jobs:
   clang-format:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
@@ -23,6 +24,7 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 1
 
       - name: Get changed files
         id: changed-files
@@ -36,22 +38,22 @@ jobs:
       - name: Install clang-format
         if: steps.changed-files.outputs.any_changed == 'true' || github.event_name == 'workflow_dispatch'
         run: |
-          choco install llvm -y
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-format
 
       - name: Run clang-format and fix
         if: steps.changed-files.outputs.any_changed == 'true'
-        shell: pwsh
+        shell: bash
         run: |
-          $changedFiles = "${{ steps.changed-files.outputs.all_changed_files }}"
-          if ($changedFiles.Trim() -ne "") {
-            $files = $changedFiles -split ' '
-            foreach ($file in $files) {
-              if (Test-Path $file) {
-                Write-Host "Formatting $file"
-                clang-format -i $file
-              }
-            }
-          }
+          CHANGED_FILES="${{ steps.changed-files.outputs.all_changed_files }}"
+          if [ -n "$CHANGED_FILES" ]; then
+            for file in $CHANGED_FILES; do
+              if [ -f "$file" ]; then
+                echo "Formatting $file"
+                clang-format -i "$file"
+              fi
+            done
+          fi
 
       - name: Commit changes (Same repository branches)
         if: steps.changed-files.outputs.any_changed == 'true' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -61,12 +63,17 @@ jobs:
 
       - name: Verify Formatting (Fork Pull Requests)
         if: steps.changed-files.outputs.any_changed == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
-        shell: pwsh
+        shell: bash
         run: |
-          $diff = git status --porcelain
-          if ($diff) {
-            Write-Host "Formatting violations found on fork PR."
-            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### ❌ Code Formatting Violations (Clang-Format)`n`nFormatting differences were detected in your PR. Because this PR is from a fork, GitHub Actions cannot auto-commit directly to your branch.`n`nPlease run `clang-format -i <file>` locally on all changed files, commit, and push."
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "Formatting violations found on fork PR."
+            {
+              echo "### ❌ Code Formatting Violations (Clang-Format)"
+              echo ""
+              echo "Formatting differences were detected in your PR. Because this PR is from a fork, GitHub Actions cannot auto-commit directly to your branch."
+              echo ""
+              echo 'Please run `clang-format -i <file>` locally on all changed files, commit, and push.'
+            } >> "$GITHUB_STEP_SUMMARY"
             git diff
             exit 1
-          }
+          fi
