@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AssetEditor.hpp"
+#include "EngineTypes/TEMap.hpp"
 
 class TE_API FontAssetEditor : public AssetEditor
 {
@@ -32,4 +33,16 @@ public:
     }
     virtual void DrawImportSettings(AssetImportConfig &config) override;
     virtual bool SupportsReimport() const override { return true; }
+
+private:
+    struct FontTabState
+    {
+        TEString SampleText = "This is how your font looks in the game, number like this : 0123456789";
+        float TestScale = 1.0f;
+        float RebakePixelSize = 32.0f;
+        TEString NewStyleName;
+        TEString RenameStyleBuf;
+        bool Initialized = false;
+    };
+    TEMap<TEString, FontTabState> m_TabStates;
 };

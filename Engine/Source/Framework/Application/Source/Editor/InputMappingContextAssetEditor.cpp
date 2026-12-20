@@ -16,7 +16,7 @@ static const char *s_MouseButtonNames[] = {"Left Button", "Right Button", "Middl
 
 static struct KeyOption
 {
-    const TEString &Name;
+    const char *Name;
     KeyCode Code;
 } s_KeyOptions[] = {{"W", Key::W},
                     {"A", Key::A},
@@ -24,8 +24,13 @@ static struct KeyOption
                     {"D", Key::D},
                     {"Space", Key::Space},
                     {"Left Shift", Key::LeftShift},
+                    {"Right Shift", Key::RightShift},
                     {"Left Ctrl", Key::LeftControl},
+                    {"Right Ctrl", Key::RightControl},
                     {"Left Alt", Key::LeftAlt},
+                    {"Right Alt", Key::RightAlt},
+                    {"Left Super", Key::LeftSuper},
+                    {"Right Super", Key::RightSuper},
                     {"Escape", Key::Escape},
                     {"Enter", Key::Enter},
                     {"Tab", Key::Tab},
@@ -51,7 +56,36 @@ static struct KeyOption
                     {"7", Key::D7},
                     {"8", Key::D8},
                     {"9", Key::D9},
-                    {"0", Key::D0}};
+                    {"0", Key::D0},
+                    {"F1", Key::F1},
+                    {"F2", Key::F2},
+                    {"F3", Key::F3},
+                    {"F4", Key::F4},
+                    {"F5", Key::F5},
+                    {"F6", Key::F6},
+                    {"F7", Key::F7},
+                    {"F8", Key::F8},
+                    {"F9", Key::F9},
+                    {"F10", Key::F10},
+                    {"F11", Key::F11},
+                    {"F12", Key::F12},
+                    {"Numpad 0", Key::KP0},
+                    {"Numpad 1", Key::KP1},
+                    {"Numpad 2", Key::KP2},
+                    {"Numpad 3", Key::KP3},
+                    {"Numpad 4", Key::KP4},
+                    {"Numpad 5", Key::KP5},
+                    {"Numpad 6", Key::KP6},
+                    {"Numpad 7", Key::KP7},
+                    {"Numpad 8", Key::KP8},
+                    {"Numpad 9", Key::KP9},
+                    {"Numpad .", Key::KPDecimal},
+                    {"Numpad /", Key::KPDivide},
+                    {"Numpad *", Key::KPMultiply},
+                    {"Numpad -", Key::KPSubtract},
+                    {"Numpad +", Key::KPAdd},
+                    {"Numpad Enter", Key::KPEnter},
+                    {"Numpad =", Key::KPEqual}};
 
 static TEString GetBindingDisplayName(EInputBindingType type, uint32_t code)
 {
@@ -144,6 +178,7 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
             {
                 contextAsset->Mappings[m_ListeningIndex].BindingType = EInputBindingType::Keyboard;
                 contextAsset->Mappings[m_ListeningIndex].Code = opt.Code;
+                AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
                 m_ListeningIndex = -1;
                 break;
             }
@@ -158,6 +193,7 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
                 {
                     contextAsset->Mappings[m_ListeningIndex].BindingType = EInputBindingType::MouseButton;
                     contextAsset->Mappings[m_ListeningIndex].Code = b;
+                    AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
                     m_ListeningIndex = -1;
                     break;
                 }

@@ -3,11 +3,15 @@
 #include "MovementModeAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "Editor/UIIconAtlas.hpp"
+#include "EditorUtils.hpp"
+#include "FlipBookAnimation.hpp"
 #include "Project/Project.hpp"
 #include "Sprite.hpp"
 #include "SpriteSerializer.hpp"
+#include "SpriteSheet.hpp"
 #include "TScriptParser.hpp"
 #include "Texture.hpp"
+#include "TextureSerializer.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
@@ -110,6 +114,10 @@ bool PlayerAssetEditor::OnLoadTab(EditorTab &tab, TEString &outScript, Graph &ou
 {
     m_CachedSpritePath.Clear();
     m_CachedSpriteTex.Reset();
+    m_CachedFlipBook.Reset();
+    m_CachedFlipBookTexPath.Clear();
+    m_LastAppearanceSyncPath.Clear();
+    m_PreviewAnimTime = 0.0f;
 
     auto playerAsset = DynamicCastRef<PlayerAsset>(tab.LoadedAsset);
     if (!playerAsset)
@@ -164,7 +172,7 @@ void PlayerAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
     if (playerAsset)
     {
         const TEString &modeName = playerAsset->GetDefaultMovementMode();
-        const bool isPlatformer = (modeName != "Fly");
+        const bool isPlatformer = (modeName == "Walk" || modeName == "Run" || modeName == "Fall");
         TEVector2 colSize = playerAsset->GetColliderSize();
         if (isPlatformer)
             TimeGUI::TextDisabled("%s | Spd: %.1f | Jmp: %.1f", modeName.c_str(), playerAsset->GetMaxSpeed(),
@@ -178,6 +186,8 @@ void PlayerAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
         {
             m_CachedSpritePath = spritePath;
             m_CachedSpriteTex.Reset();
+            m_CachedFlipBook.Reset();
+            m_CachedFlipBookTexPath.Clear();
             m_CachedUVMin = TEVector2(0.0f, 0.0f);
             m_CachedUVMax = TEVector2(1.0f, 1.0f);
 
@@ -211,11 +221,73 @@ void PlayerAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
                             spr->GetUVs(m_CachedUVMin.x, m_CachedUVMin.y, m_CachedUVMax.x, m_CachedUVMax.y);
                         }
                     }
+                    else if (resolved.EndsWith(".teflipbook", ESearchCase::IgnoreCase))
+                    {
+                        auto fb = CreateRef<FlipBookAnimation>();
+                        if (fb->LoadFromFile(resolved) && fb->GetFrameCount() > 0)
+                            m_CachedFlipBook = fb;
+                    }
+                    else if (resolved.EndsWith(".tespritesheet", ESearchCase::IgnoreCase) ||
+                             resolved.EndsWith(".tesheet", ESearchCase::IgnoreCase))
+                    {
+                        auto sheet = CreateRef<SpriteSheet>();
+                        if (sheet->LoadFromFile(resolved))
+                        {
+                            if (sheet->GetSubFrames().IsEmpty())
+                                sheet->SliceGrid();
+                            if (sheet->GetTexture() && sheet->GetTexture()->GetRendererID() != 0)
+                            {
+                                m_CachedSpriteTex = sheet->GetTexture();
+                                if (!sheet->GetSubFrames().IsEmpty())
+                                {
+                                    const auto &sf = sheet->GetSubFrames()[0];
+                                    m_CachedUVMin = TEVector2(sf.U0, sf.V0);
+                                    m_CachedUVMax = TEVector2(sf.U1, sf.V1);
+                                }
+                            }
+                        }
+                    }
+                    else if (resolved.EndsWith(".tetexture", ESearchCase::IgnoreCase))
+                    {
+                        auto tex = CreateRef<Texture>();
+                        TextureSerializer ser(tex);
+                        if (ser.Deserialize(resolved) && tex->GetRendererID() != 0)
+                            m_CachedSpriteTex = tex;
+                    }
                     else
                     {
                         auto tex = CreateRef<Texture>(resolved);
                         if (tex && tex->GetRendererID() != 0)
                             m_CachedSpriteTex = tex;
+                    }
+                }
+            }
+        }
+
+        // Advance live FlipBook preview if assigned
+        if (m_CachedFlipBook && m_CachedFlipBook->GetFrameCount() > 0)
+        {
+            float dt = TimeGUI::GetIO().DeltaTime;
+            m_PreviewAnimTime += (dt > 0.0f && dt < 0.25f) ? dt : 0.016f;
+            const FlipBookFrame *fr = m_CachedFlipBook->GetFrameAtTime(m_PreviewAnimTime);
+            if (fr)
+            {
+                m_CachedUVMin = TEVector2(fr->UVRect.x, fr->UVRect.y);
+                m_CachedUVMax = TEVector2(fr->UVRect.z, fr->UVRect.w);
+                if (!fr->TexturePath.IsEmpty() && fr->TexturePath != m_CachedFlipBookTexPath &&
+                    TEFileSystem::Exists(fr->TexturePath))
+                {
+                    m_CachedFlipBookTexPath = fr->TexturePath;
+                    if (fr->TexturePath.EndsWith(".tetexture", ESearchCase::IgnoreCase))
+                    {
+                        auto tex = CreateRef<Texture>();
+                        TextureSerializer ser(tex);
+                        m_CachedSpriteTex = (ser.Deserialize(fr->TexturePath) && tex->GetRendererID() != 0) ? tex : nullptr;
+                    }
+                    else
+                    {
+                        auto tex = CreateRef<Texture>(fr->TexturePath);
+                        m_CachedSpriteTex = (tex && tex->GetRendererID() != 0) ? tex : nullptr;
                     }
                 }
             }
@@ -292,49 +364,51 @@ void PlayerAssetEditor::OnDrawVarEdit(EditorTab &tab)
     TimeGUI::TextColored(TEColor(1.0f, 0.8f, 0.2f, 1.0f), "Appearance & Sprite");
 
     TEString currentSprite = playerAsset->GetSpritePath();
-    TEString spritePreview = currentSprite.IsEmpty() ? "[None]" : currentSprite.GetFilename();
-
-    if (TimeGUI::BeginCombo("Appearance", spritePreview.c_str()))
+    if (m_LastAppearanceSyncPath != currentSprite)
     {
-        if (TimeGUI::Selectable("[None]", currentSprite.IsEmpty()))
-        {
-            playerAsset->SetSpritePath("");
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
+        m_LastAppearanceSyncPath = currentSprite;
+        if (currentSprite.EndsWith(".teflipbook", ESearchCase::IgnoreCase))
+            m_AppearanceKindIdx = 2;
+        else if (currentSprite.EndsWith(".tespritesheet", ESearchCase::IgnoreCase) ||
+                 currentSprite.EndsWith(".tesheet", ESearchCase::IgnoreCase))
+            m_AppearanceKindIdx = 3;
+        else if (currentSprite.EndsWith(".tetexture", ESearchCase::IgnoreCase) ||
+                 currentSprite.EndsWith(".png", ESearchCase::IgnoreCase) ||
+                 currentSprite.EndsWith(".jpg", ESearchCase::IgnoreCase))
+            m_AppearanceKindIdx = 1;
+        else
+            m_AppearanceKindIdx = 0;
+    }
 
-        TEString assetDir = Project::GetAssetDirectory();
-        if (!assetDir.IsEmpty() && TEFileSystem::Exists(assetDir))
-        {
-            TEArray<TEString> extensions = {".tesprite", ".tetexture", ".tespritesheet", ".teflipbook", ".teanimstate2d"};
-            for (const auto &ext : extensions)
-            {
-                TEArray<TEString> files = TEFileSystem::GetFiles(assetDir, ext, true);
-                for (const auto &filePath : files)
-                {
-                    TEString filename = filePath.GetFilename();
-                    bool isSelected = (currentSprite == filePath || currentSprite == filename);
-                    if (TimeGUI::Selectable(filename.c_str(), isSelected))
-                    {
-                        playerAsset->SetSpritePath(filePath);
-                        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-                    }
-                }
-            }
-        }
-        TimeGUI::EndCombo();
+    const char *appearanceKinds[] = {"Sprite", "Texture", "FlipBook", "SpriteSheet"};
+    if (TimeGUI::Combo("Visual Type", &m_AppearanceKindIdx, appearanceKinds, 4))
+    {
+        playerAsset->SetSpritePath("");
+        currentSprite = "";
+        m_LastAppearanceSyncPath = "";
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+    }
+
+    const char *pickerType = appearanceKinds[m_AppearanceKindIdx];
+    if (EditorUtils::DrawAssetPathPicker("Appearance", currentSprite, pickerType))
+    {
+        playerAsset->SetSpritePath(currentSprite);
+        m_LastAppearanceSyncPath = currentSprite;
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     TimeGUI::Separator();
     TimeGUI::TextColored(TEColor(1.0f, 0.8f, 0.2f, 1.0f), "Movement Physics");
 
-    const char *modeNames[] = {"Walk", "Run", "Fall", "Fly"};
+    const char *modeNames[] = {"Walk", "Run", "Fall", "Fly", "TopDown"};
     const TEString &curMode = playerAsset->GetDefaultMovementMode();
     int modeIdx = 0;
     if (curMode == "Run") modeIdx = 1;
     else if (curMode == "Fall") modeIdx = 2;
     else if (curMode == "Fly") modeIdx = 3;
+    else if (curMode == "TopDown") modeIdx = 4;
 
-    if (TimeGUI::Combo("Default Mode", &modeIdx, modeNames, 4))
+    if (TimeGUI::Combo("Default Mode", &modeIdx, modeNames, 5))
     {
         playerAsset->SetDefaultMovementMode(modeNames[modeIdx]);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
@@ -361,7 +435,8 @@ void PlayerAssetEditor::OnDrawVarEdit(EditorTab &tab)
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
-    if (playerAsset->GetDefaultMovementMode() != "Fly")
+    const TEString &activeMode = playerAsset->GetDefaultMovementMode();
+    if (activeMode == "Walk" || activeMode == "Run" || activeMode == "Fall")
     {
         float jumpForce = playerAsset->GetJumpForce();
         if (TimeGUI::SliderFloat("Jump Force", &jumpForce, 1.0f, 50.0f, "%.1f"))

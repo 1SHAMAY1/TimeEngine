@@ -36,4 +36,9 @@ private:
     TERef<Texture2D> m_CachedSpriteTex;
     TEVector2 m_CachedUVMin = TEVector2(0.0f, 0.0f);
     TEVector2 m_CachedUVMax = TEVector2(1.0f, 1.0f);
+    TERef<class FlipBookAnimation> m_CachedFlipBook;
+    TEString m_CachedFlipBookTexPath;
+    float m_PreviewAnimTime = 0.0f;
+    int m_AppearanceKindIdx = 0; // 0=Sprite, 1=Texture, 2=FlipBook, 3=SpriteSheet
+    TEString m_LastAppearanceSyncPath;
 };

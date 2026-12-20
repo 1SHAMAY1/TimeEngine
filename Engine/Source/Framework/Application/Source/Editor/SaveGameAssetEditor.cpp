@@ -157,25 +157,27 @@ void SaveGameAssetEditor::OnDrawVarEdit(EditorTab &tab)
     // ── Persistent Variables ─────────────────────────────────────────────────
     EditorUtils::DrawSectionHeader("Persistent Variables");
 
-    static TEString s_NewSaveType = "Int";
+    static const char *s_SaveVarTypes[] = {"Int", "Float", "Bool", "String"};
     TimeGUI::SetNextItemWidth(100.0f);
-    TimeGUI::InputText("##NewSaveKey", m_NewVarKey);
+    TimeGUI::InputTextWithHint("##NewSaveKey", "Key name...", m_NewVarKey);
     TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(120.0f);
-    EditorUtils::DrawTypePicker("##NewSaveType", s_NewSaveType, nullptr, TETypeFilter_All);
+    TimeGUI::SetNextItemWidth(90.0f);
+    TimeGUI::Combo("##NewSaveType", &m_SelectedTypeIdx, s_SaveVarTypes, 4);
     TimeGUI::SameLine();
     if (TimeGUI::InvisibleButton("##AddSaveVar", TEVector2(22.0f, 22.0f)))
     {
-        if (!m_NewVarKey.IsEmpty())
+        TEString trimmedKey = m_NewVarKey.Trim();
+        if (!trimmedKey.IsEmpty())
         {
-            if (s_NewSaveType.Equals("Int", ESearchCase::IgnoreCase) || s_NewSaveType.Equals("Int64", ESearchCase::IgnoreCase))
-                saveAsset->SetInt(m_NewVarKey, 0);
-            else if (s_NewSaveType.Equals("Float", ESearchCase::IgnoreCase) || s_NewSaveType.Equals("Double", ESearchCase::IgnoreCase))
-                saveAsset->SetFloat(m_NewVarKey, 0.0);
-            else if (s_NewSaveType.Equals("Bool", ESearchCase::IgnoreCase))
-                saveAsset->SetBool(m_NewVarKey, false);
+            if (m_SelectedTypeIdx == 0)
+                saveAsset->SetInt(trimmedKey, 0);
+            else if (m_SelectedTypeIdx == 1)
+                saveAsset->SetFloat(trimmedKey, 0.0);
+            else if (m_SelectedTypeIdx == 2)
+                saveAsset->SetBool(trimmedKey, false);
             else
-                saveAsset->SetString(m_NewVarKey, "");
+                saveAsset->SetString(trimmedKey, "");
+            m_NewVarKey = "";
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
     }
@@ -193,7 +195,7 @@ void SaveGameAssetEditor::OnDrawVarEdit(EditorTab &tab)
 
     TEString keyToRemove;
     int typeToRemove = -1;
-    const float iconColX = TimeGUI::GetWindowWidth() - 30.0f;
+    const float iconColX = TimeGUI::GetCursorPosX() + Max(180.0f, TimeGUI::GetContentRegionAvail().x - 24.0f);
     const float inputW = Max(60.0f, iconColX - fieldStartX - 8.0f);
 
     auto drawRemoveIcon = [&](const char *id) -> bool {

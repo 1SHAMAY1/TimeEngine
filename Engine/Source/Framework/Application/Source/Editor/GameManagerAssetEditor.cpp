@@ -264,111 +264,24 @@ void GameManagerAssetEditor::OnDrawVarEdit(EditorTab &tab)
         return;
 
     const float fieldStartX = 112.0f;
-    const float browseW = 28.0f;
 
     // ── Gameplay Bindings ────────────────────────────────────────────────────
     EditorUtils::DrawSectionHeader("Gameplay Bindings");
 
     // Player Asset (.teplayer)
     TEString currentPlayer = gmAsset->GetPlayerAssetPath();
-    TEString playerPreview = currentPlayer.IsEmpty() ? "[None]" : currentPlayer.GetFilename();
-
-    TimeGUI::Text("Player");
-    if (TimeGUI::IsItemHovered())
-        TimeGUI::SetTooltip("Default Player asset (.teplayer)");
-    TimeGUI::SameLine();
-    TimeGUI::SetCursorPosX(fieldStartX);
-    float availW = TimeGUI::GetContentRegionAvail().x;
-    TimeGUI::SetNextItemWidth(Max(80.0f, availW - browseW - 10.0f));
-    if (TimeGUI::BeginCombo("##PlayerAssetCombo", playerPreview.c_str()))
+    if (EditorUtils::DrawAssetPathPicker("Player", currentPlayer, "Player"))
     {
-        if (TimeGUI::Selectable("[None]", currentPlayer.IsEmpty()))
-        {
-            gmAsset->SetPlayerAssetPath("");
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
-
-        TEString assetDir = Project::GetAssetDirectory();
-        if (!assetDir.IsEmpty() && TEFileSystem::Exists(assetDir))
-        {
-            TEArray<TEString> playerFiles = TEFileSystem::GetFiles(assetDir, ".teplayer", true);
-            for (const auto &filePath : playerFiles)
-            {
-                TEString filename = filePath.GetFilename();
-                bool isSelected = (currentPlayer == filePath || currentPlayer == filename);
-                if (TimeGUI::Selectable(filename.c_str(), isSelected))
-                {
-                    gmAsset->SetPlayerAssetPath(filePath);
-                    AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-                }
-            }
-        }
-        TimeGUI::EndCombo();
-    }
-    TimeGUI::SameLine();
-    if (EditorUtils::PrimaryIconButton("##BrowsePlayer", "Assets/Core/FolderIcon", TEVector2(browseW, 22.0f)))
-    {
-        EditorUtils::FileBrowserConfig cfg;
-        cfg.Title = "Select Default Player (.teplayer)";
-        cfg.ActionButtonText = "Select";
-        cfg.InitialDirectory = Project::GetAssetDirectory();
-        cfg.FilterExtension = ".teplayer";
-        cfg.AllowFilenameInput = false;
-        TEString assetPath = tab.AssetPath;
-        EditorUtils::OpenFileBrowser(cfg, [gmAsset, assetPath](const TEString &selectedPath) {
-            gmAsset->SetPlayerAssetPath(selectedPath);
-            AssetEditorRegistry::MarkAssetDirty(assetPath, true);
-        });
+        gmAsset->SetPlayerAssetPath(currentPlayer);
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     // Controller Asset (.tecontroller)
     TEString currentPC = gmAsset->GetControllerAssetPath();
-    TEString pcPreview = currentPC.IsEmpty() ? "[None]" : currentPC.GetFilename();
-
-    TimeGUI::Text("Controller");
-    TimeGUI::SameLine();
-    TimeGUI::SetCursorPosX(fieldStartX);
-    availW = TimeGUI::GetContentRegionAvail().x;
-    TimeGUI::SetNextItemWidth(Max(80.0f, availW - browseW - 10.0f));
-    if (TimeGUI::BeginCombo("##ControllerAssetCombo", pcPreview.c_str()))
+    if (EditorUtils::DrawAssetPathPicker("Controller", currentPC, "PlayerController"))
     {
-        if (TimeGUI::Selectable("[None]", currentPC.IsEmpty()))
-        {
-            gmAsset->SetControllerAssetPath("");
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
-
-        TEString assetDir = Project::GetAssetDirectory();
-        if (!assetDir.IsEmpty() && TEFileSystem::Exists(assetDir))
-        {
-            TEArray<TEString> pcFiles = TEFileSystem::GetFiles(assetDir, ".tecontroller", true);
-            for (const auto &filePath : pcFiles)
-            {
-                TEString filename = filePath.GetFilename();
-                bool isSelected = (currentPC == filePath || currentPC == filename);
-                if (TimeGUI::Selectable(filename.c_str(), isSelected))
-                {
-                    gmAsset->SetControllerAssetPath(filePath);
-                    AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-                }
-            }
-        }
-        TimeGUI::EndCombo();
-    }
-    TimeGUI::SameLine();
-    if (EditorUtils::PrimaryIconButton("##BrowseController", "Assets/Core/FolderIcon", TEVector2(browseW, 22.0f)))
-    {
-        EditorUtils::FileBrowserConfig cfg;
-        cfg.Title = "Select Player Controller (.tecontroller)";
-        cfg.ActionButtonText = "Select";
-        cfg.InitialDirectory = Project::GetAssetDirectory();
-        cfg.FilterExtension = ".tecontroller";
-        cfg.AllowFilenameInput = false;
-        TEString assetPath = tab.AssetPath;
-        EditorUtils::OpenFileBrowser(cfg, [gmAsset, assetPath](const TEString &selectedPath) {
-            gmAsset->SetControllerAssetPath(selectedPath);
-            AssetEditorRegistry::MarkAssetDirty(assetPath, true);
-        });
+        gmAsset->SetControllerAssetPath(currentPC);
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     // ── Match Defaults ───────────────────────────────────────────────────────
@@ -398,21 +311,22 @@ void GameManagerAssetEditor::OnDrawVarEdit(EditorTab &tab)
     // ── Variables (Local Registry) ───────────────────────────────────────────
     EditorUtils::DrawSectionHeader("Variables (Local Registry)");
 
-    static TEString s_NewGMVarType = "Float";
+    static const char *s_GMVarTypes[] = {"Float", "Int", "Bool", "String"};
     TimeGUI::SetNextItemWidth(100.0f);
-    TimeGUI::InputText("##NewGMVarName", m_NewVarName);
+    TimeGUI::InputTextWithHint("##NewGMVarName", "Var name...", m_NewVarName);
     TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(120.0f);
-    EditorUtils::DrawTypePicker("##NewGMVarType", s_NewGMVarType, nullptr, TETypeFilter_All);
+    TimeGUI::SetNextItemWidth(90.0f);
+    TimeGUI::Combo("##NewGMVarType", &m_NewVarTypeIdx, s_GMVarTypes, 4);
     TimeGUI::SameLine();
     if (TimeGUI::InvisibleButton("##AddGMVar", TEVector2(22.0f, 22.0f)))
     {
-        if (!m_NewVarName.IsEmpty())
+        TEString trimmedName = m_NewVarName.Trim();
+        if (!trimmedName.IsEmpty())
         {
             bool exists = false;
             for (const auto &v : m_Vars)
             {
-                if (v.Name == m_NewVarName)
+                if (v.Name == trimmedName)
                 {
                     exists = true;
                     break;
@@ -421,9 +335,10 @@ void GameManagerAssetEditor::OnDrawVarEdit(EditorTab &tab)
             if (!exists)
             {
                 GameManagerVar nv;
-                nv.Name = m_NewVarName;
-                nv.Type = s_NewGMVarType;
+                nv.Name = trimmedName;
+                nv.Type = s_GMVarTypes[Clamp(m_NewVarTypeIdx, 0, 3)];
                 m_Vars.Add(nv);
+                m_NewVarName = "";
                 SyncVarsToScript(tab);
             }
         }
@@ -442,7 +357,7 @@ void GameManagerAssetEditor::OnDrawVarEdit(EditorTab &tab)
 
     bool varsChanged = false;
     int removeIdx = -1;
-    const float iconColX = TimeGUI::GetWindowWidth() - 30.0f;
+    const float iconColX = TimeGUI::GetCursorPosX() + Max(180.0f, TimeGUI::GetContentRegionAvail().x - 24.0f);
     const float inputW = Max(60.0f, iconColX - fieldStartX - 8.0f);
 
     for (size_t i = 0; i < m_Vars.size(); ++i)

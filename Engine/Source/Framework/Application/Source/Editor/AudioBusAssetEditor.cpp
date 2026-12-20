@@ -34,7 +34,8 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
         }
         tab.LoadedAsset = busAsset;
         AudioEngine::RegisterBus(busAsset->BusName, busAsset->ParentBusName, busAsset->Volume, busAsset->Pitch,
-                                 busAsset->bMuted, busAsset->bSolo);
+                                 busAsset->bMuted, busAsset->bSolo, busAsset->MaxConcurrentVoices,
+                                 busAsset->DuckingTargetBus, busAsset->DuckingAmount);
     }
 
     // Top Header Toolbar
@@ -42,13 +43,16 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     TimeGUI::TextDisabled("(%s)", tab.AssetPath.GetFilename().c_str());
 
-    TimeGUI::SameLine(Max(220.0f, TimeGUI::GetWindowWidth() - 256.0f));
+    float availHeader = TimeGUI::GetContentRegionAvail().x;
+    if (availHeader > 246.0f)
+        TimeGUI::SameLine(TimeGUI::GetCursorPosX() + availHeader - 238.0f);
     if (EditorUtils::PrimaryIconButton("Test Bus", "Playback/PlayButtonIcon", TEVector2(102.0f, 24.0f)))
     {
         if (!AudioEngine::IsInitialized())
             AudioEngine::Initialize();
         AudioEngine::RegisterBus(busAsset->BusName, busAsset->ParentBusName, busAsset->Volume, busAsset->Pitch,
-                                 busAsset->bMuted, busAsset->bSolo);
+                                 busAsset->bMuted, busAsset->bSolo, busAsset->MaxConcurrentVoices,
+                                 busAsset->DuckingTargetBus, busAsset->DuckingAmount);
 
         float gain = AudioEngine::GetEffectiveBusGain(busAsset->BusName);
         float pitch = AudioEngine::GetEffectiveBusPitch(busAsset->BusName);
@@ -228,8 +232,49 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     TimeGUI::SetCursorPosX(fieldStartX);
     TimeGUI::SetNextItemWidth(fieldWidth);
-    if (TimeGUI::InputText("##DuckTarget", busAsset->DuckingTargetBus))
-        dirty = true;
+    TEString duckPreview = busAsset->DuckingTargetBus.IsEmpty() ? "[None]" : busAsset->DuckingTargetBus;
+    static TEString s_DuckSearch;
+    if (TimeGUI::BeginCombo("##DuckTargetCombo", duckPreview.c_str()))
+    {
+        TimeGUI::SetNextItemWidth(Max(120.0f, fieldWidth - 16.0f));
+        TimeGUI::InputTextWithHint("##DuckTargetSearch", "Search buses...", s_DuckSearch);
+        TimeGUI::Separator();
+
+        if (TimeGUI::Selectable("[None]", busAsset->DuckingTargetBus.IsEmpty()))
+        {
+            busAsset->DuckingTargetBus = "";
+            dirty = true;
+        }
+
+        TEArray<TEString> listedDuckBuses;
+        auto offerDuckBus = [&](const TEString &candidate)
+        {
+            if (candidate.IsEmpty() || candidate == busAsset->BusName || listedDuckBuses.Contains(candidate))
+                return;
+            if (!s_DuckSearch.IsEmpty() && !candidate.Contains(s_DuckSearch, ESearchCase::IgnoreCase))
+                return;
+            if (TimeGUI::Selectable(candidate.c_str(), busAsset->DuckingTargetBus == candidate))
+            {
+                busAsset->DuckingTargetBus = candidate;
+                dirty = true;
+            }
+            listedDuckBuses.Add(candidate);
+        };
+
+        offerDuckBus("Master");
+        TEString assetDir = Project::GetAssetDirectory();
+        if (!assetDir.IsEmpty() && TEFileSystem::Exists(assetDir))
+        {
+            TEArray<TEString> busFiles = TEFileSystem::GetFiles(assetDir, ".teaudiobus", true);
+            for (const auto &filePath : busFiles)
+                offerDuckBus(filePath.GetStem());
+        }
+        TEArray<TEString> liveBuses = AudioEngine::GetRegisteredBusNames();
+        for (const auto &liveName : liveBuses)
+            offerDuckBus(liveName);
+
+        TimeGUI::EndCombo();
+    }
 
     TimeGUI::Text("Duck Amount");
     TimeGUI::SameLine();
@@ -237,11 +282,13 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SetNextItemWidth(fieldWidth);
     if (TimeGUI::SliderFloat("##DuckAmount", &busAsset->DuckingAmount, 0.0f, 1.0f, "%.2f"))
         dirty = true;
+    TimeGUI::TextDisabled("Note: Voice cap & ducking are forwarded to AudioEngine; DSP auto-mix pending.");
 
     if (dirty)
     {
         AudioEngine::RegisterBus(busAsset->BusName, busAsset->ParentBusName, busAsset->Volume, busAsset->Pitch,
-                                 busAsset->bMuted, busAsset->bSolo);
+                                 busAsset->bMuted, busAsset->bSolo, busAsset->MaxConcurrentVoices,
+                                 busAsset->DuckingTargetBus, busAsset->DuckingAmount);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 }

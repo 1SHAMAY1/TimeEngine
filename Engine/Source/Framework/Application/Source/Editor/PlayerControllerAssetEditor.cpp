@@ -304,57 +304,11 @@ void PlayerControllerAssetEditor::OnDrawVarEdit(EditorTab &tab)
     EditorUtils::DrawSectionHeader("Input Mapping Context");
 
     TEString currentImc = pcAsset->GetMappingContextPath();
-    TEString imcPreview = currentImc.IsEmpty() ? "[None]" : currentImc.GetFilename();
-
-    TimeGUI::Text("Mapping (.teimc)");
-    TimeGUI::SameLine();
-    TimeGUI::SetCursorPosX(fieldStartX);
-    float availW = TimeGUI::GetContentRegionAvail().x;
-    float browseW = 26.0f;
-    TimeGUI::SetNextItemWidth(Max(80.0f, availW - browseW - 10.0f));
-    if (TimeGUI::BeginCombo("##IMCCombo", imcPreview.c_str()))
+    if (EditorUtils::DrawAssetPathPicker("Mapping (.teimc)", currentImc, "InputMappingContext"))
     {
-        if (TimeGUI::Selectable("[None]", currentImc.IsEmpty()))
-        {
-            pcAsset->SetMappingContextPath("");
-            RefreshCachedMappingContext("");
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
-
-        TEString assetDir = Project::GetAssetDirectory();
-        if (!assetDir.IsEmpty() && TEFileSystem::Exists(assetDir))
-        {
-            TEArray<TEString> imcFiles = TEFileSystem::GetFiles(assetDir, ".teimc", true);
-            for (const auto &filePath : imcFiles)
-            {
-                TEString filename = filePath.GetFilename();
-                bool isSelected = (currentImc == filePath || currentImc == filename);
-                if (TimeGUI::Selectable(filename.c_str(), isSelected))
-                {
-                    pcAsset->SetMappingContextPath(filePath);
-                    RefreshCachedMappingContext(filePath);
-                    AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-                }
-            }
-        }
-        TimeGUI::EndCombo();
-    }
-
-    TimeGUI::SameLine();
-    if (EditorUtils::PrimaryIconButton("##BrowseIMC", "Assets/Core/FolderIcon", TEVector2(28.0f, 22.0f)))
-    {
-        EditorUtils::FileBrowserConfig cfg;
-        cfg.Title = "Select Input Mapping Context (.teimc)";
-        cfg.ActionButtonText = "Select";
-        cfg.InitialDirectory = Project::GetAssetDirectory();
-        cfg.FilterExtension = ".teimc";
-        cfg.AllowFilenameInput = false;
-        TEString assetPath = tab.AssetPath;
-        EditorUtils::OpenFileBrowser(cfg, [this, pcAsset, assetPath](const TEString &selectedPath) {
-            pcAsset->SetMappingContextPath(selectedPath);
-            RefreshCachedMappingContext(selectedPath);
-            AssetEditorRegistry::MarkAssetDirty(assetPath, true);
-        });
+        pcAsset->SetMappingContextPath(currentImc);
+        RefreshCachedMappingContext(currentImc);
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     // ── Controller Settings ──────────────────────────────────────────────────
@@ -384,21 +338,22 @@ void PlayerControllerAssetEditor::OnDrawVarEdit(EditorTab &tab)
     // ── Variables (Local Registry) ───────────────────────────────────────────
     EditorUtils::DrawSectionHeader("Variables (Local Registry)");
 
-    static TEString s_NewCtrlVarType = "Float";
+    static const char *s_CtrlVarTypes[] = {"Float", "Int", "Bool", "String"};
     TimeGUI::SetNextItemWidth(100.0f);
-    TimeGUI::InputText("##NewCtrlVarName", m_NewVarName);
+    TimeGUI::InputTextWithHint("##NewCtrlVarName", "Var name...", m_NewVarName);
     TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(120.0f);
-    EditorUtils::DrawTypePicker("##NewCtrlVarType", s_NewCtrlVarType, nullptr, TETypeFilter_All);
+    TimeGUI::SetNextItemWidth(90.0f);
+    TimeGUI::Combo("##NewCtrlVarType", &m_NewVarTypeIdx, s_CtrlVarTypes, 4);
     TimeGUI::SameLine();
     if (TimeGUI::InvisibleButton("##AddCtrlVar", TEVector2(22.0f, 22.0f)))
     {
-        if (!m_NewVarName.IsEmpty())
+        TEString trimmedName = m_NewVarName.Trim();
+        if (!trimmedName.IsEmpty())
         {
             bool exists = false;
             for (const auto &v : m_Vars)
             {
-                if (v.Name == m_NewVarName)
+                if (v.Name == trimmedName)
                 {
                     exists = true;
                     break;
@@ -407,9 +362,10 @@ void PlayerControllerAssetEditor::OnDrawVarEdit(EditorTab &tab)
             if (!exists)
             {
                 ControllerVar nv;
-                nv.Name = m_NewVarName;
-                nv.Type = s_NewCtrlVarType;
+                nv.Name = trimmedName;
+                nv.Type = s_CtrlVarTypes[Clamp(m_NewVarTypeIdx, 0, 3)];
                 m_Vars.Add(nv);
+                m_NewVarName = "";
                 SyncVarsToScript(tab);
             }
         }
@@ -428,7 +384,7 @@ void PlayerControllerAssetEditor::OnDrawVarEdit(EditorTab &tab)
 
     bool varsChanged = false;
     int removeIdx = -1;
-    const float iconColX = TimeGUI::GetWindowWidth() - 30.0f;
+    const float iconColX = TimeGUI::GetCursorPosX() + Max(180.0f, TimeGUI::GetContentRegionAvail().x - 24.0f);
     const float inputW = Max(60.0f, iconColX - fieldStartX - 8.0f);
 
     for (size_t i = 0; i < m_Vars.size(); ++i)

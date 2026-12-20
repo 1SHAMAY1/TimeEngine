@@ -30,11 +30,13 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::Separator();
 
-    static TEString s_SampleText = "This is how your font looks in the game, number like this : 0123456789";
-    static float s_TestScale = 1.0f;
-    static float s_RebakePixelSize = 32.0f;
-    static TEString s_NewStyleName = "";
-    static TEString s_RenameStyleBuf = "";
+    FontTabState &state = m_TabStates[tab.AssetPath];
+    if (!state.Initialized)
+    {
+        state.Initialized = true;
+        state.RebakePixelSize = fontAsset->GetPixelSize() > 0.0f ? fontAsset->GetPixelSize() : 32.0f;
+        state.RenameStyleBuf = fontAsset->GetActiveStyle();
+    }
 
     // Row 1: Save Font
     if (EditorUtils::SuccessIconButton("Save Font", "UI/SaveIcon"))
@@ -56,21 +58,21 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
             if (TimeGUI::Selectable(styleNames[i].c_str(), isSelected))
             {
                 fontAsset->SetActiveStyle(styleNames[i]);
-                s_RebakePixelSize = fontAsset->GetPixelSize();
-                s_RenameStyleBuf = fontAsset->GetActiveStyle();
+                state.RebakePixelSize = fontAsset->GetPixelSize();
+                state.RenameStyleBuf = fontAsset->GetActiveStyle();
             }
         }
         TimeGUI::EndCombo();
     }
     TimeGUI::SameLine();
-    if (s_RenameStyleBuf.IsEmpty())
-        s_RenameStyleBuf = fontAsset->GetActiveStyle();
+    if (state.RenameStyleBuf.IsEmpty())
+        state.RenameStyleBuf = fontAsset->GetActiveStyle();
     TimeGUI::SetNextItemWidth(110.0f);
-    TimeGUI::InputTextWithHint("##RenameStyleInput", "Rename...", s_RenameStyleBuf);
+    TimeGUI::InputTextWithHint("##RenameStyleInput", "Rename...", state.RenameStyleBuf);
     TimeGUI::SameLine();
     if (EditorUtils::PrimaryButton("Rename"))
     {
-        if (fontAsset->RenameStyle(fontAsset->GetActiveStyle(), s_RenameStyleBuf))
+        if (fontAsset->RenameStyle(fontAsset->GetActiveStyle(), state.RenameStyleBuf))
         {
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
@@ -82,22 +84,22 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
         {
             if (fontAsset->RemoveStyle(fontAsset->GetActiveStyle()))
             {
-                s_RebakePixelSize = fontAsset->GetPixelSize();
-                s_RenameStyleBuf = fontAsset->GetActiveStyle();
+                state.RebakePixelSize = fontAsset->GetPixelSize();
+                state.RenameStyleBuf = fontAsset->GetActiveStyle();
                 AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
             }
         }
     }
     TimeGUI::SameLine();
     TimeGUI::SetNextItemWidth(110.0f);
-    TimeGUI::InputTextWithHint("##NewStyleName", "New style...", s_NewStyleName);
+    TimeGUI::InputTextWithHint("##NewStyleName", "New style...", state.NewStyleName);
     TimeGUI::SameLine();
     if (EditorUtils::SuccessIconButton("Add", "UI/AddIcon"))
     {
-        if (fontAsset->AddStyle(s_NewStyleName, "", s_RebakePixelSize))
+        if (fontAsset->AddStyle(state.NewStyleName, "", state.RebakePixelSize))
         {
-            s_NewStyleName = "";
-            s_RenameStyleBuf = fontAsset->GetActiveStyle();
+            state.NewStyleName = "";
+            state.RenameStyleBuf = fontAsset->GetActiveStyle();
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
     }
@@ -110,23 +112,32 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
         TEString ttfPath = PlatformUtils::OpenFile("Font Files (*.ttf;*.otf)\0*.ttf;*.otf\0");
         if (!ttfPath.IsEmpty())
         {
-            fontAsset->BakeFromTTF(ttfPath, s_RebakePixelSize);
+            fontAsset->BakeFromTTF(ttfPath, state.RebakePixelSize);
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
     }
     TimeGUI::SameLine();
     TimeGUI::TextDisabled("Size:");
+    if (TimeGUI::IsItemHovered())
+        TimeGUI::SetTooltip("Target glyph pixel size. Click 'Rebake Atlas' to apply.");
     TimeGUI::SameLine();
     TimeGUI::SetNextItemWidth(78.0f);
-    TimeGUI::DragFloat("##PixelSize", &s_RebakePixelSize, 1.0f, 12.0f, 128.0f, "%.0f px");
+    TimeGUI::DragFloat("##PixelSize", &state.RebakePixelSize, 1.0f, 12.0f, 128.0f, "%.0f px");
+    if (TimeGUI::IsItemHovered())
+        TimeGUI::SetTooltip("Applies on 'Rebake Atlas'.");
     TimeGUI::SameLine();
     if (EditorUtils::PrimaryIconButton("Rebake Atlas", "Playback/RestartIcon"))
     {
         if (!fontAsset->GetSourcePath().IsEmpty())
         {
-            fontAsset->BakeFromTTF(fontAsset->GetSourcePath(), s_RebakePixelSize);
+            fontAsset->BakeFromTTF(fontAsset->GetSourcePath(), state.RebakePixelSize);
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
+    }
+    if (Abs(state.RebakePixelSize - fontAsset->GetPixelSize()) > 0.25f)
+    {
+        TimeGUI::TextDisabled("Pending bake size: %.0f px (currently baked at %.0f px) — click 'Rebake Atlas' to apply.",
+                              state.RebakePixelSize, fontAsset->GetPixelSize());
     }
 
     TimeGUI::Separator();
@@ -136,16 +147,16 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::Text("Live Typography Preview:");
     TimeGUI::SetNextItemWidth(-1.0f);
-    TimeGUI::InputText("##SampleText", s_SampleText);
-    TimeGUI::SliderFloat("Scale", &s_TestScale, 0.5f, 3.0f, "%.2fx");
-    TEVector2 textSize = fontAsset->MeasureString(s_SampleText, s_TestScale);
+    TimeGUI::InputText("##SampleText", state.SampleText);
+    TimeGUI::SliderFloat("Scale", &state.TestScale, 0.5f, 3.0f, "%.2fx");
+    TEVector2 textSize = fontAsset->MeasureString(state.SampleText, state.TestScale);
     TimeGUI::TextDisabled("Measured Bounds: %.1f x %.1f px", textSize.x, textSize.y);
 
     TimeGUI::BeginChild("FontTypographyPreview", TEVector2(0.0f, 0.0f), true);
     TEVector2 canvasP0 = TimeGUI::GetCursorScreenPos();
     float availW = TimeGUI::GetContentRegionAvail().x;
     float wrapLimit = canvasP0.x + Max(60.0f, availW - 10.0f);
-    float lineStep = Max(12.0f, fontAsset->GetLineHeight()) * s_TestScale;
+    float lineStep = Max(12.0f, fontAsset->GetLineHeight()) * state.TestScale;
     float maxY = canvasP0.y + 180.0f;
 
     auto atlasTex = fontAsset->GetAtlasTexture();
@@ -154,10 +165,10 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
         TimeGUITextureID texId = (TimeGUITextureID)(intptr_t)atlasTex->GetRendererID();
         TimeGUIDrawList drawList = TimeGUI::GetWindowDrawList();
         float cursorX = canvasP0.x + 10.0f;
-        float cursorY = canvasP0.y + 12.0f + fontAsset->GetAscent() * s_TestScale;
+        float cursorY = canvasP0.y + 12.0f + fontAsset->GetAscent() * state.TestScale;
         TEString prevChar = "";
 
-        TEString sampleText(s_SampleText);
+        TEString sampleText(state.SampleText);
         for (size_t i = 0; i < sampleText.Len(); ++i)
         {
             char ch = sampleText.c_str()[i];
@@ -172,7 +183,7 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
             TEString curChar(&ch, 1);
             if (!prevChar.IsEmpty())
             {
-                cursorX += fontAsset->GetKerning(prevChar, curChar) * s_TestScale;
+                cursorX += fontAsset->GetKerning(prevChar, curChar) * state.TestScale;
             }
 
             FontGlyph glyph;
@@ -189,7 +200,7 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
                         TEString wStr(&wch, 1);
                         FontGlyph wg;
                         if (fontAsset->GetGlyph(wStr, wg))
-                            wordW += wg.AdvanceX * s_TestScale;
+                            wordW += wg.AdvanceX * state.TestScale;
                     }
                     if (cursorX > canvasP0.x + 10.0f && cursorX + wordW > wrapLimit)
                     {
@@ -198,22 +209,22 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
                         prevChar = "";
                     }
                 }
-                else if (cursorX > canvasP0.x + 10.0f && cursorX + glyph.AdvanceX * s_TestScale > wrapLimit)
+                else if (cursorX > canvasP0.x + 10.0f && cursorX + glyph.AdvanceX * state.TestScale > wrapLimit)
                 {
                     cursorX = canvasP0.x + 10.0f;
                     cursorY += lineStep;
                     prevChar = "";
                 }
 
-                float x0 = cursorX + glyph.BearingX * s_TestScale;
-                float y0 = cursorY + glyph.BearingY * s_TestScale;
-                float x1 = x0 + glyph.Width * s_TestScale;
-                float y1 = y0 + glyph.Height * s_TestScale;
+                float x0 = cursorX + glyph.BearingX * state.TestScale;
+                float y0 = cursorY + glyph.BearingY * state.TestScale;
+                float x1 = x0 + glyph.Width * state.TestScale;
+                float y1 = y0 + glyph.Height * state.TestScale;
 
                 drawList.AddImage(texId, TEVector2(x0, y0), TEVector2(x1, y1), TEVector2(glyph.UV.x, glyph.UV.y),
                                   TEVector2(glyph.UV.z, glyph.UV.w), TIMEGUI_COL32(255, 255, 255, 255));
 
-                cursorX += glyph.AdvanceX * s_TestScale;
+                cursorX += glyph.AdvanceX * state.TestScale;
                 if (y1 + 12.0f > maxY)
                     maxY = y1 + 12.0f;
             }

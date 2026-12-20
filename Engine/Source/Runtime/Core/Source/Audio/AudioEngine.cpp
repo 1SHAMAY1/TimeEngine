@@ -130,6 +130,9 @@ struct EngineInternalState
         float Pitch = 1.0f;
         bool Muted = false;
         bool Solo = false;
+        int MaxConcurrentVoices = 0;
+        TEString DuckingTargetBus;
+        float DuckingAmount = 0.0f;
     };
     TEMap<TEString, AudioBusRuntimeState> Buses;
 
@@ -691,7 +694,8 @@ TE_FUNCTION("Audio.GetTimeDilationFactor", &AudioEngine::GetTimeDilationFactor)
 
 // ── AudioBus Routing & Mixing ────────────────────────────────────────────────
 void AudioEngine::RegisterBus(const TEString &busName, const TEString &parentBusName, float volume, float pitch,
-                              bool muted, bool solo)
+                              bool muted, bool solo, int maxConcurrentVoices, const TEString &duckingTargetBus,
+                              float duckingAmount)
 {
     if (busName.IsEmpty())
         return;
@@ -705,6 +709,9 @@ void AudioEngine::RegisterBus(const TEString &busName, const TEString &parentBus
     st.Pitch = Clamp(pitch, 0.25f, 4.0f);
     st.Muted = muted;
     st.Solo = solo;
+    st.MaxConcurrentVoices = Max(0, maxConcurrentVoices);
+    st.DuckingTargetBus = duckingTargetBus;
+    st.DuckingAmount = Clamp(duckingAmount, 0.0f, 1.0f);
     s_State.Buses[busName] = st;
 }
 

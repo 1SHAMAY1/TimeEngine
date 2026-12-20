@@ -25,12 +25,7 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         return;
     }
 
-    static bool s_ChannelR = true;
-    static bool s_ChannelG = true;
-    static bool s_ChannelB = true;
-    static bool s_ChannelA = true;
-    static float s_CanvasZoom = 1.0f;
-    static float s_UVTiling = 1.0f;
+    TextureTabState &state = m_TabStates[tab.AssetPath];
 
     TimeGUI::Columns(2, "TextureEditorMainSplitter", true);
 
@@ -38,6 +33,11 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::BeginChild("TextureLeftPanel", TEVector2(0.0f, 0.0f), false);
 
     TimeGUI::Text("Texture Settings & Metadata");
+    TimeGUI::SameLine();
+    if (EditorUtils::SuccessIconButton("Save", "UI/SaveIcon", TEVector2(86.0f, 24.0f)))
+    {
+        SaveTab(tab);
+    }
     TimeGUI::TextDisabled("Name: %s", tex->GetName().c_str());
     TimeGUI::TextDisabled("Resolution: %u x %u", tex->GetWidth(), tex->GetHeight());
     TimeGUI::TextDisabled("Channels: %u", tex->GetChannels());
@@ -50,8 +50,7 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     if (TimeGUI::Combo("Filter Mode", &filterIdx, filterItems, 2))
     {
         tex->SetFilterMode((filterIdx == 1) ? TextureFilterMode::Nearest : TextureFilterMode::Linear);
-        TextureSerializer serializer(tex);
-        serializer.Serialize(tab.AssetPath);
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     int wrapIdx = 0;
@@ -69,24 +68,21 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         else if (wrapIdx == 2)
             newWrap = TextureWrapMode::MirroredRepeat;
         tex->SetWrapMode(newWrap);
-        TextureSerializer serializer(tex);
-        serializer.Serialize(tab.AssetPath);
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     bool mipmaps = tex->GetGenerateMipmaps();
     if (TimeGUI::Checkbox("Generate Mipmaps", &mipmaps))
     {
         tex->SetGenerateMipmaps(mipmaps);
-        TextureSerializer serializer(tex);
-        serializer.Serialize(tab.AssetPath);
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     bool premultAlpha = tex->GetPremultipliedAlpha();
     if (TimeGUI::Checkbox("Premultiplied Alpha", &premultAlpha))
     {
         tex->SetPremultipliedAlpha(premultAlpha);
-        TextureSerializer serializer(tex);
-        serializer.Serialize(tab.AssetPath);
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     TimeGUI::Separator();
@@ -131,42 +127,42 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Text("Texture Preview Canvas");
     TimeGUI::Text("Channels:");
     TimeGUI::SameLine();
-    TimeGUI::Checkbox("R", &s_ChannelR);
+    TimeGUI::Checkbox("R", &state.ChannelR);
     TimeGUI::SameLine();
-    TimeGUI::Checkbox("G", &s_ChannelG);
+    TimeGUI::Checkbox("G", &state.ChannelG);
     TimeGUI::SameLine();
-    TimeGUI::Checkbox("B", &s_ChannelB);
+    TimeGUI::Checkbox("B", &state.ChannelB);
     TimeGUI::SameLine();
-    TimeGUI::Checkbox("A", &s_ChannelA);
+    TimeGUI::Checkbox("A", &state.ChannelA);
 
     float rightAvail = Max(200.0f, TimeGUI::GetContentRegionAvail().x);
     float resetBtnW = 112.0f;
-    float zoomPercent = s_CanvasZoom * 100.0f;
+    float zoomPercent = state.CanvasZoom * 100.0f;
     TimeGUI::SetNextItemWidth(Max(120.0f, rightAvail - resetBtnW - 60.0f));
     if (TimeGUI::SliderFloat("Zoom", &zoomPercent, 10.0f, 500.0f, "%.0f%%"))
-        s_CanvasZoom = zoomPercent / 100.0f;
+        state.CanvasZoom = zoomPercent / 100.0f;
     TimeGUI::SameLine();
     if (EditorUtils::WarningIconButton("Reset Zoom", "Playback/RestartIcon", TEVector2(resetBtnW, 24.0f)))
     {
-        s_CanvasZoom = 1.0f;
+        state.CanvasZoom = 1.0f;
     }
 
     TimeGUI::SetNextItemWidth(Max(120.0f, rightAvail - resetBtnW - 85.0f));
-    TimeGUI::SliderFloat("UV Tiling", &s_UVTiling, 0.5f, 4.0f, "%.1fx");
+    TimeGUI::SliderFloat("UV Tiling", &state.UVTiling, 0.5f, 4.0f, "%.1fx");
     TimeGUI::SameLine();
     if (EditorUtils::WarningIconButton("Reset Tiling", "Playback/RestartIcon", TEVector2(resetBtnW, 24.0f)))
     {
-        s_UVTiling = 1.0f;
+        state.UVTiling = 1.0f;
     }
 
     TimeGUI::Separator();
 
     float previewW = (tex->GetWidth() > 0) ? (float)tex->GetWidth() : 256.0f;
     float previewH = (tex->GetHeight() > 0) ? (float)tex->GetHeight() : 256.0f;
-    TEVector2 displaySize = TEVector2(previewW * s_CanvasZoom, previewH * s_CanvasZoom);
+    TEVector2 displaySize = TEVector2(previewW * state.CanvasZoom, previewH * state.CanvasZoom);
 
-    TEVector4 tintCol = TEVector4(s_ChannelR ? 1.0f : 0.0f, s_ChannelG ? 1.0f : 0.0f, s_ChannelB ? 1.0f : 0.0f,
-                                  s_ChannelA ? 1.0f : 0.0f);
+    TEVector4 tintCol = TEVector4(state.ChannelR ? 1.0f : 0.0f, state.ChannelG ? 1.0f : 0.0f,
+                                  state.ChannelB ? 1.0f : 0.0f, state.ChannelA ? 1.0f : 0.0f);
 
     TEVector2 canvasPos = TimeGUI::GetCursorScreenPos();
     auto drawList = TimeGUI::GetWindowDrawList();
@@ -196,15 +192,39 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         }
     }
 
-    // Render preview image with dynamic tiling UVs and channel tint mask
-    TimeGUI::Image((void *)(uintptr_t)tex->GetRendererID(), displaySize, TEVector2(0.0f, 0.0f),
-                   TEVector2(s_UVTiling, s_UVTiling), tintCol);
+    // Render preview image with dynamic tiling UVs and channel tint mask (guarded against ID 0)
+    uintptr_t rendererID = (uintptr_t)tex->GetRendererID();
+    if (rendererID != 0)
+    {
+        TimeGUI::Image((void *)rendererID, displaySize, TEVector2(0.0f, 0.0f),
+                       TEVector2(state.UVTiling, state.UVTiling), tintCol);
+    }
+    else
+    {
+        TimeGUI::Dummy(displaySize);
+        drawList.AddText(TEVector2(canvasPos.x + 12.0f, canvasPos.y + displaySize.y * 0.5f - 8.0f),
+                         TIMEGUI_COL32(230, 80, 80, 255), "Texture GPU Handle Unloaded (ID: 0)");
+    }
 
     drawList.AddRect(canvasPos, TEVector2(canvasPos.x + displaySize.x, canvasPos.y + displaySize.y),
                      TIMEGUI_COL32(75, 120, 200, 220), 0.0f, 0, 1.5f);
 
     TimeGUI::EndChild();
     TimeGUI::Columns(1);
+}
+
+bool TextureAssetEditor::SaveTab(EditorTab &tab)
+{
+    auto tex = DynamicCastRef<Texture>(tab.LoadedAsset);
+    if (!tex)
+        return false;
+    TextureSerializer serializer(tex);
+    if (serializer.Serialize(tab.AssetPath))
+    {
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
+        return true;
+    }
+    return false;
 }
 
 void TextureAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
