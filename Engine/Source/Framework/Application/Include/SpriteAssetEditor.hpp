@@ -1,5 +1,6 @@
 #pragma once
 #include "AssetEditor.hpp"
+#include "EngineTypes/TEMap.hpp"
 
 class TE_API SpriteAssetEditor : public AssetEditor
 {
@@ -19,4 +20,13 @@ public:
     }
     virtual void DrawEditor(EditorTab &tab) override;
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
+
+private:
+    struct SpriteTabState
+    {
+        float Zoom = 1.0f;
+        int ViewMode = 0; // 0 = Preview, 1 = Pivot Tool, 2 = Collider Editor
+        int DraggedVertexIdx = -1;
+    };
+    TEMap<TEString, SpriteTabState> m_TabStates;
 };

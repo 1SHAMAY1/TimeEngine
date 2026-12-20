@@ -1,5 +1,6 @@
 #pragma once
 #include "AssetEditor.hpp"
+#include "EngineTypes/TEMap.hpp"
 #include "FlipBookAnimation.hpp"
 #include "SpriteSheet.hpp"
 
@@ -13,7 +14,7 @@ public:
     virtual TEString GetAssetExtension() const override { return ".teflipbook"; }
     virtual TEArray<TEString> GetSupportedExtensions() const override { return {".teflipbook"}; }
     virtual TEString GetAssetCategory() const override { return "2D Animation"; }
-    virtual TEString GetAssetDescription() const override { return "SpriteSheet-driven 2D FlipBook & Event Sequencer"; }
+    virtual TEString GetAssetDescription() const override { return "Single-animation 2D FlipBook & Event Sequencer"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override
     {
         return "{\n  \"FlipBookAnimation\": {\n    \"Name\": \"" + name +
@@ -24,16 +25,24 @@ public:
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
 
 private:
-    void LoadSpriteSheet(const TEString &sheetPath);
-    void DrawPlaybackViewport(FlipBookAnimation &flipbook);
-    void DrawEventSequencer(FlipBookAnimation &flipbook, const TEString &assetPath);
-    void DrawSpriteSheetPickerAndInspector(FlipBookAnimation &flipbook, const TEString &assetPath);
+    struct FlipBookTabState
+    {
+        float PlaybackTime = 0.0f;
+        bool IsPlaying = true;
+        int32 SelectedFrameIndex = 0;
+        bool AutoResolved = false;
+        TEString SelectedSheetPath;
+        TERef<SpriteSheet> LoadedSheet;
+        TERef<Texture> CachedPreviewTex;
+        TEString CachedPreviewTexPath;
+    };
 
-    float m_PlaybackTime = 0.0f;
-    bool m_IsPlaying = true;
-    int32 m_SelectedFrameIndex = 0;
-    TEString m_SelectedSheetPath;
-    TERef<SpriteSheet> m_LoadedSheet;
-    TERef<Texture> m_CachedPreviewTex;
-    TEString m_CachedPreviewTexPath;
+    void LoadSpriteSheet(FlipBookTabState &state, const TEString &sheetPath);
+    void AutoResolvePreview(FlipBookTabState &state, const FlipBookAnimation &flipbook);
+    void DrawPlaybackViewport(FlipBookTabState &state, FlipBookAnimation &flipbook);
+    void DrawEventSequencer(FlipBookTabState &state, FlipBookAnimation &flipbook, const TEString &assetPath);
+    void DrawSpriteSheetPickerAndInspector(FlipBookTabState &state, FlipBookAnimation &flipbook,
+                                           const TEString &assetPath);
+
+    TEMap<TEString, FlipBookTabState> m_TabStates;
 };

@@ -7,6 +7,7 @@
 #include "Sprite.hpp"
 #include "SpriteSerializer.hpp"
 #include "Texture.hpp"
+#include "TextureSerializer.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
@@ -93,7 +94,10 @@ void AnimationStateMachineAssetEditor::DrawIcon(const TEVector2 &min, const TEVe
 bool AnimationStateMachineAssetEditor::OnLoadTab(EditorTab &tab, TEString &outScript, Graph &outGraph)
 {
     m_States.Clear();
+    m_Variables.Clear();
     m_SelectedStateIndex = 0;
+    m_LastRenameSyncStateIndex = -1;
+    m_RenameStateBuf = "";
 
     if (TEFileSystem::Exists(tab.AssetPath))
     {
@@ -558,6 +562,40 @@ void AnimationStateMachineAssetEditor::OnDrawViewport(EditorTab &tab, const TEVe
                 drewClip = true;
             }
         }
+        else if (TEFileSystem::Exists(resolved) && resolved.EndsWith(".teflipbook", ESearchCase::IgnoreCase))
+        {
+            if (m_CachedFlipBookPath != resolved || !m_CachedFlipBook)
+            {
+                m_CachedFlipBookPath = resolved;
+                m_CachedFlipBook = CreateRef<FlipBookAnimation>();
+                if (!m_CachedFlipBook->LoadFromFile(resolved))
+                    m_CachedFlipBook = nullptr;
+            }
+            if (m_CachedFlipBook && m_CachedFlipBook->GetFrameCount() > 0)
+            {
+                float dur = m_CachedFlipBook->GetTotalDuration();
+                const FlipBookFrame *fr = m_CachedFlipBook->GetFrameAtTime(m_AnimPhase * (dur > 0.0f ? dur : 1.0f));
+                if (fr && !fr->TexturePath.IsEmpty() && TEFileSystem::Exists(fr->TexturePath))
+                {
+                    if (m_CachedClipTexPath != fr->TexturePath || !m_CachedClipTex)
+                    {
+                        m_CachedClipTexPath = fr->TexturePath;
+                        m_CachedClipTex = CreateRef<Texture>();
+                        TextureSerializer tSer(m_CachedClipTex);
+                        if (!tSer.Deserialize(fr->TexturePath))
+                            m_CachedClipTex = nullptr;
+                    }
+                    if (m_CachedClipTex && m_CachedClipTex->GetRendererID() != 0)
+                    {
+                        TimeGUITextureID texId = (TimeGUITextureID)(intptr_t)m_CachedClipTex->GetRendererID();
+                        dl.AddImage(texId, drawCenter - halfBox, drawCenter + halfBox,
+                                    TEVector2(fr->UVRect.x, fr->UVRect.y), TEVector2(fr->UVRect.z, fr->UVRect.w),
+                                    TIMEGUI_COL32(255, 255, 255, 255));
+                        drewClip = true;
+                    }
+                }
+            }
+        }
     }
 
     if (!drewClip)
@@ -681,10 +719,12 @@ void AnimationStateMachineAssetEditor::OnDrawVarEdit(EditorTab &tab)
     if (idx < 0)
         return;
 
-    static TEString s_RenameStateBuf = "";
     auto &activeState = m_States[static_cast<size_t>(idx)];
-    if (s_RenameStateBuf.IsEmpty())
-        s_RenameStateBuf = activeState.Name;
+    if (m_LastRenameSyncStateIndex != idx)
+    {
+        m_RenameStateBuf = activeState.Name;
+        m_LastRenameSyncStateIndex = idx;
+    }
 
     // 1. State Dropdown + Play/Pause
     TimeGUI::SetNextItemWidth(150.0f);
@@ -696,7 +736,8 @@ void AnimationStateMachineAssetEditor::OnDrawVarEdit(EditorTab &tab)
             if (TimeGUI::Selectable(m_States[i].Name.c_str(), isSel))
             {
                 m_SelectedStateIndex = static_cast<int>(i);
-                s_RenameStateBuf = m_States[i].Name;
+                m_RenameStateBuf = m_States[i].Name;
+                m_LastRenameSyncStateIndex = static_cast<int>(i);
             }
         }
         TimeGUI::EndCombo();
@@ -709,11 +750,11 @@ void AnimationStateMachineAssetEditor::OnDrawVarEdit(EditorTab &tab)
 
     // 2. Rename
     TimeGUI::SetNextItemWidth(150.0f);
-    TimeGUI::InputTextWithHint("##RenameStateBuf", "Rename...", s_RenameStateBuf);
+    TimeGUI::InputTextWithHint("##RenameStateBuf", "Rename...", m_RenameStateBuf);
     TimeGUI::SameLine();
     if (EditorUtils::PrimaryButton("Rename"))
     {
-        TEString trimmed = s_RenameStateBuf.Trim();
+        TEString trimmed = m_RenameStateBuf.Trim();
         bool dup = trimmed.IsEmpty() || trimmed == activeState.Name;
         for (size_t i = 0; i < m_States.Num() && !dup; ++i)
         {
@@ -727,70 +768,75 @@ void AnimationStateMachineAssetEditor::OnDrawVarEdit(EditorTab &tab)
         }
     }
 
-    // 3. Visual (Flipbook/Sprite OR Shape)
-    const char *visualNames[] = {"box", "circle", "triangle", "Flipbook / Sprite"};
+    // 3. Visual (Shape OR FlipBook / Sprite via Asset Picker)
+    const char *visualNames[] = {"box", "circle", "triangle", "FlipBook (.teflipbook)", "Sprite (.tesprite)"};
     int visIdx = 0;
-    if (!activeState.ClipPath.IsEmpty()) visIdx = 3;
-    else if (activeState.Shape == "circle") visIdx = 1;
-    else if (activeState.Shape == "triangle") visIdx = 2;
+    if (!activeState.ClipPath.IsEmpty())
+        visIdx = activeState.ClipPath.EndsWith(".tesprite", ESearchCase::IgnoreCase) ? 4 : 3;
+    else if (activeState.Shape == "circle")
+        visIdx = 1;
+    else if (activeState.Shape == "triangle")
+        visIdx = 2;
 
-    TimeGUI::SetNextItemWidth(150.0f);
-    if (TimeGUI::Combo("Visual", &visIdx, visualNames, 4))
+    TimeGUI::SetNextItemWidth(175.0f);
+    if (TimeGUI::Combo("Visual", &visIdx, visualNames, 5))
     {
         if (visIdx < 3)
         {
             activeState.Shape = visualNames[visIdx];
             activeState.ClipPath = "";
         }
-        else if (activeState.ClipPath.IsEmpty())
+        else
         {
-            activeState.ClipPath = "clip.teflipbook";
+            // Keep compatible clip path or clear so picker prompts user (no fake filename)
+            TEString wantExt = (visIdx == 3) ? ".teflipbook" : ".tesprite";
+            if (!activeState.ClipPath.EndsWith(wantExt, ESearchCase::IgnoreCase))
+                activeState.ClipPath = "";
         }
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
     if (visIdx == 3)
     {
-        TEString clipBuf = activeState.ClipPath;
-        TimeGUI::SetNextItemWidth(150.0f);
-        if (TimeGUI::InputTextWithHint("Clip", ".teflipbook / .tesprite...", clipBuf))
-        {
-            activeState.ClipPath = clipBuf;
+        if (EditorUtils::DrawAssetPathPicker("FlipBook", activeState.ClipPath, "FlipBook"))
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
+    }
+    else if (visIdx == 4)
+    {
+        if (EditorUtils::DrawAssetPathPicker("Sprite", activeState.ClipPath, "Sprite"))
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
-    // 4. Vars (Global State Machine Variables)
+    // 4. Vars (Global State Machine Variables — restricted to supported AnimParamType values)
     TimeGUI::Separator();
     TimeGUI::Text("Vars (%zu)", m_Variables.Num());
 
-    static TEString s_NewVarName = "";
-    static TEString s_NewVarType = "Float";
+    static const char *s_AnimVarTypes[] = {"Float", "Int", "Bool", "String"};
     TimeGUI::SetNextItemWidth(95.0f);
-    TimeGUI::InputTextWithHint("##NewVarName", "Var name...", s_NewVarName);
+    TimeGUI::InputTextWithHint("##NewVarName", "Var name...", m_NewVarName);
     TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(110.0f);
-    EditorUtils::DrawTypePicker("##NewVarType", s_NewVarType, nullptr, TETypeFilter_All);
+    TimeGUI::SetNextItemWidth(90.0f);
+    TimeGUI::Combo("##NewVarType", &m_NewVarTypeIdx, s_AnimVarTypes, 4);
     TimeGUI::SameLine();
     if (EditorUtils::SuccessButton("##AddVarBtn", TEVector2(24.0f, 20.0f)))
     {
-        TEString vName = s_NewVarName.Trim();
+        TEString vName = m_NewVarName.Trim();
         if (!vName.IsEmpty())
         {
             EditorAnimVariable v;
             v.Name = vName;
-            if (s_NewVarType.Equals("Int", ESearchCase::IgnoreCase) || s_NewVarType.Equals("Int64", ESearchCase::IgnoreCase))
+            if (m_NewVarTypeIdx == 1)
                 v.Type = AnimParamType::Int;
-            else if (s_NewVarType.Equals("Float", ESearchCase::IgnoreCase) || s_NewVarType.Equals("Double", ESearchCase::IgnoreCase))
+            else if (m_NewVarTypeIdx == 0)
             {
                 v.Type = AnimParamType::Float;
                 v.StringVal = "0.0";
             }
-            else if (s_NewVarType.Equals("Bool", ESearchCase::IgnoreCase))
+            else if (m_NewVarTypeIdx == 2)
                 v.Type = AnimParamType::Bool;
             else
                 v.Type = AnimParamType::String;
             m_Variables.Add(v);
-            s_NewVarName = "";
+            m_NewVarName = "";
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
     }
@@ -817,9 +863,9 @@ void AnimationStateMachineAssetEditor::OnDrawVarEdit(EditorTab &tab)
         else if (v.Type == AnimParamType::Float)
         {
             TimeGUI::SetNextItemWidth(105.0f);
-            if (TimeGUI::InputText(v.Name.c_str(), v.StringVal))
+            if (TimeGUI::DragFloat(v.Name.c_str(), &v.FloatVal, 0.05f, 0.0f, 0.0f, "%.2f"))
             {
-                v.FloatVal = v.StringVal.ToFloat();
+                v.StringVal = TEString::FromFloat(v.FloatVal);
                 AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
             }
         }

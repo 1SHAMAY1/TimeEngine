@@ -10,43 +10,82 @@
 #include "MathUtils.hpp"
 #include "TimeGUI.hpp"
 
-static TEString ResolveAudioClipPath(const TEString &clipPath)
+static TEString ResolveAudioClipPath(const TEString &clipPath, const TEString &ownerAssetPath = "", int depth = 0)
 {
-    if (clipPath.IsEmpty() || TEFileSystem::Exists(clipPath))
+    if (clipPath.IsEmpty() || depth > 2)
         return clipPath;
 
-    TEString root = PlatformUtils::GetEngineRootDirectory();
-    if (!root.IsEmpty() && TEFileSystem::Exists(root / clipPath))
-        return root / clipPath;
-
-    TEArray<TEString> seeds;
-    seeds.Add(TEFileSystem::GetCurrentWorkingDirectory());
-    seeds.Add(PlatformUtils::GetExecutablePath());
-
-    for (const auto &seed : seeds)
+    TEString resolved = clipPath;
+    if (!TEFileSystem::Exists(resolved))
     {
-        TEString dir = seed;
-        for (int depth = 0; depth < 6 && !dir.IsEmpty(); ++depth)
+        TEString root = PlatformUtils::GetEngineRootDirectory();
+        if (!root.IsEmpty() && TEFileSystem::Exists(root / clipPath))
         {
-            if (TEFileSystem::Exists(dir / clipPath))
-                return dir / clipPath;
+            resolved = root / clipPath;
+        }
+        else
+        {
+            TEArray<TEString> seeds;
+            seeds.Add(TEFileSystem::GetCurrentWorkingDirectory());
+            seeds.Add(PlatformUtils::GetExecutablePath());
 
-            int lastSlash = -1;
-            for (int idx = (int)dir.Length() - 1; idx >= 0; --idx)
+            bool found = false;
+            for (const auto &seed : seeds)
             {
-                if (dir[(size_t)idx] == '/' || dir[(size_t)idx] == '\\')
+                TEString dir = seed;
+                for (int d = 0; d < 6 && !dir.IsEmpty(); ++d)
                 {
-                    lastSlash = idx;
-                    break;
+                    if (TEFileSystem::Exists(dir / clipPath))
+                    {
+                        resolved = dir / clipPath;
+                        found = true;
+                        break;
+                    }
+
+                    int lastSlash = -1;
+                    for (int idx = (int)dir.Length() - 1; idx >= 0; --idx)
+                    {
+                        if (dir[(size_t)idx] == '/' || dir[(size_t)idx] == '\\')
+                        {
+                            lastSlash = idx;
+                            break;
+                        }
+                    }
+                    if (lastSlash <= 0)
+                        break;
+                    dir = dir.Substr(0, (size_t)lastSlash);
                 }
+                if (found)
+                    break;
             }
-            if (lastSlash <= 0)
-                break;
-            dir = dir.Substr(0, (size_t)lastSlash);
         }
     }
 
-    return clipPath;
+    // Dereference .teaudio wrappers (Source: or DSL clip =) safely without self-recursion
+    if (resolved.EndsWith(".teaudio", ESearchCase::IgnoreCase) && TEFileSystem::Exists(resolved) &&
+        (ownerAssetPath.IsEmpty() || resolved.LexicallyNormal() != ownerAssetPath.LexicallyNormal()))
+    {
+        TEString text = TEFileSystem::ReadAllText(resolved);
+        auto lines = text.Split("\n");
+        for (size_t i = 0; i < lines.Num(); ++i)
+        {
+            TEString ln = lines[i].Trim();
+            if (ln.StartsWith("Source:"))
+            {
+                TEString inner = ln.Mid(7).Trim();
+                if (!inner.IsEmpty())
+                    return ResolveAudioClipPath(inner, ownerAssetPath, depth + 1);
+            }
+            if (ln.StartsWith("clip ="))
+            {
+                TEString inner = DualViewDSLParser::Unquote(ln.Mid(6).Trim());
+                if (!inner.IsEmpty())
+                    return ResolveAudioClipPath(inner, ownerAssetPath, depth + 1);
+            }
+        }
+    }
+
+    return resolved;
 }
 
 TEString AudioAssetEditor::CreateDefaultTemplate(const TEString &name) const
@@ -66,6 +105,12 @@ void AudioAssetEditor::LoadFromFileIfNeeded(const TEString &assetPath)
 {
     if (m_LoadedPath == assetPath)
         return;
+
+    if (m_ActivePreviewClip != InvalidAudioClip && AudioEngine::IsInitialized())
+    {
+        AudioEngine::Stop(m_ActivePreviewClip);
+        m_ActivePreviewClip = InvalidAudioClip;
+    }
 
     m_LoadedPath = assetPath;
     m_LastPlayError.Clear();
@@ -117,7 +162,7 @@ void AudioAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Separator();
 
     // Waveform preview
-    TEString resolvedClip = ResolveAudioClipPath(m_ClipPath);
+    TEString resolvedClip = ResolveAudioClipPath(m_ClipPath, tab.AssetPath);
     bool clipExists = !m_ClipPath.IsEmpty() && TEFileSystem::Exists(resolvedClip);
     size_t activeVoices = AudioEngine::IsInitialized() ? AudioEngine::GetActiveSoundCount() : 0;
 
@@ -164,19 +209,28 @@ void AudioAssetEditor::DrawEditor(EditorTab &tab)
     bool changed = false;
 
     EditorUtils::DrawSectionHeader("Audio Clip");
-    TimeGUI::SetNextItemWidth(Max(120.0f, TimeGUI::GetContentRegionAvail().x - 102.0f));
-    if (TimeGUI::InputText("##AudioClipPath", m_ClipPath))
+    if (EditorUtils::DrawAssetPathPicker("Audio Clip", m_ClipPath, "AudioClip"))
     {
+        if (m_ActivePreviewClip != InvalidAudioClip && AudioEngine::IsInitialized())
+        {
+            AudioEngine::Stop(m_ActivePreviewClip);
+            m_ActivePreviewClip = InvalidAudioClip;
+        }
         m_LastPlayError.Clear();
         changed = true;
     }
     TimeGUI::SameLine();
-    if (EditorUtils::PrimaryIconButton("Browse##AudioClipBrowse", "Assets/Core/FolderIcon", TEVector2(90.0f, 24.0f)))
+    if (EditorUtils::PrimaryIconButton("Import...##AudioClipImport", "Assets/Core/FolderIcon", TEVector2(94.0f, 24.0f)))
     {
         TEString picked = PlatformUtils::OpenFile(
             "Audio Files (*.wav;*.mp3;*.ogg;*.flac)\0*.wav;*.mp3;*.ogg;*.flac\0All Files (*.*)\0*.*\0");
         if (!picked.IsEmpty())
         {
+            if (m_ActivePreviewClip != InvalidAudioClip && AudioEngine::IsInitialized())
+            {
+                AudioEngine::Stop(m_ActivePreviewClip);
+                m_ActivePreviewClip = InvalidAudioClip;
+            }
             TEString root = PlatformUtils::GetEngineRootDirectory();
             if (!root.IsEmpty() && picked.StartsWith(root))
             {
@@ -206,6 +260,12 @@ void AudioAssetEditor::DrawEditor(EditorTab &tab)
         if (!AudioEngine::IsInitialized())
             AudioEngine::Initialize();
 
+        if (m_ActivePreviewClip != InvalidAudioClip)
+        {
+            AudioEngine::Stop(m_ActivePreviewClip);
+            m_ActivePreviewClip = InvalidAudioClip;
+        }
+
         if (m_ClipPath.IsEmpty() || !clipExists)
         {
             m_LastPlayError = "Missing audio clip: " + m_ClipPath;
@@ -221,6 +281,7 @@ void AudioAssetEditor::DrawEditor(EditorTab &tab)
                 params.Loop = m_ClipLoop;
                 params.Spatial = m_IsSpatial;
                 AudioEngine::Play(handle, params);
+                m_ActivePreviewClip = handle;
                 m_LastPlayError.Clear();
             }
             else
@@ -235,6 +296,7 @@ void AudioAssetEditor::DrawEditor(EditorTab &tab)
     {
         if (AudioEngine::IsInitialized())
             AudioEngine::StopAll();
+        m_ActivePreviewClip = InvalidAudioClip;
     }
 
     if (!m_LastPlayError.IsEmpty())

@@ -311,15 +311,48 @@ void TEReflectionRegistry::RegisterAssetType(const TEString &typeName, const TEA
 {
     TELockGuard<TEMutex> lock(m_Mutex);
     TEAssetTypeInfo info;
-    info.TypeId = InternTypeIdLocked(typeName);
-    info.TypeName = typeName;
-    info.ParentType = parentType;
-    info.Extensions = extensions;
-    info.IconPath = iconPath;
-    info.Source = IsRegistrationOwnerPlugin() && source == TETypeSource::Native ? TETypeSource::Plugin : source;
-    info.SourceAssetPath = sourceAssetPath;
+    auto *existing = m_AssetTypes.Find(typeName);
+    if (existing)
+    {
+        info = *existing;
+    }
+    else
+    {
+        info.TypeId = InternTypeIdLocked(typeName);
+        info.TypeName = typeName;
+        info.ParentType = parentType;
+        info.IconPath = iconPath;
+        info.Source = IsRegistrationOwnerPlugin() && source == TETypeSource::Native ? TETypeSource::Plugin : source;
+        info.SourceAssetPath = sourceAssetPath;
+    }
 
-    if (info.Source == TETypeSource::Plugin)
+    if (info.ParentType.IsEmpty() && !parentType.IsEmpty())
+        info.ParentType = parentType;
+    if (info.IconPath.IsEmpty() && !iconPath.IsEmpty())
+        info.IconPath = iconPath;
+    if (info.SourceAssetPath.IsEmpty() && !sourceAssetPath.IsEmpty())
+        info.SourceAssetPath = sourceAssetPath;
+
+    // Merge extensions without wiping previously registered aliases (e.g. .tesheet + .tespritesheet)
+    for (size_t i = 0; i < extensions.Num(); ++i)
+    {
+        const TEString &ext = extensions[i];
+        if (ext.IsEmpty())
+            continue;
+        bool exists = false;
+        for (size_t j = 0; j < info.Extensions.Num(); ++j)
+        {
+            if (info.Extensions[j].Equals(ext, ESearchCase::IgnoreCase))
+            {
+                exists = true;
+                break;
+            }
+        }
+        if (!exists)
+            info.Extensions.Add(ext);
+    }
+
+    if (info.Source == TETypeSource::Plugin && !m_PluginOwnedAssetTypes.Contains(typeName))
         m_PluginOwnedAssetTypes.Add(typeName);
 
     m_AssetTypes[typeName] = info;
@@ -330,10 +363,10 @@ void TEReflectionRegistry::RegisterAssetType(const TEString &typeName, const TEA
     desc.Category = "Assets";
     desc.Kind = TETypeKind::Asset;
     desc.Source = info.Source;
-    desc.SourceAssetPath = sourceAssetPath;
-    desc.AssetExtension = extensions.Num() > 0 ? extensions[0] : "";
+    desc.SourceAssetPath = info.SourceAssetPath;
+    desc.AssetExtension = info.Extensions.Num() > 0 ? info.Extensions[0] : "";
     desc.IsAssignableVariable = true;
-    UpsertDescriptorLocked(desc, parentType);
+    UpsertDescriptorLocked(desc, info.ParentType);
     ++m_Generation;
 }
 

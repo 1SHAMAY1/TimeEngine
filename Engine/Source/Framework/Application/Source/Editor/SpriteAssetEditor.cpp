@@ -27,8 +27,7 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
     if (!sprite)
         return;
 
-    static float s_SpriteZoom = 1.0f;
-    static int s_SpriteViewMode = 0; // 0 = Preview, 1 = Pivot Tool, 2 = Collider Editor
+    SpriteTabState &tabState = m_TabStates[tab.AssetPath];
 
     TimeGUI::Columns(2, "SpriteResizingColumns", true);
 
@@ -102,21 +101,6 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
     }
-    TimeGUI::SameLine();
-    if (EditorUtils::PrimaryIconButton("Select Texture (.tetexture)...", "Assets/Core/FolderIcon", TEVector2(210.0f, 24.0f)))
-    {
-        EditorUtils::FileBrowserConfig cfg;
-        cfg.Title = "Select Texture Asset (.tetexture)";
-        cfg.ActionButtonText = "Select";
-        cfg.InitialDirectory = tab.AssetPath.GetParentPath();
-        cfg.FilterExtension = ".tetexture";
-        cfg.AllowFilenameInput = false;
-        TEString tabPath = tab.AssetPath;
-        EditorUtils::OpenFileBrowser(cfg, [sprite, tabPath](const TEString &selectedPath) {
-            sprite->SetTexturePath(selectedPath);
-            AssetEditorRegistry::MarkAssetDirty(tabPath, true);
-        });
-    }
 
     TimeGUI::Separator();
     TimeGUI::Text("UV Bounds");
@@ -159,6 +143,7 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
     if (pivotChanged)
     {
         sprite->SetPivot(px, py);
+        tabState.ViewMode = 1;
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
@@ -166,17 +151,20 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
     if (TimeGUI::Button("Center (0.5, 0.5)"))
     {
         sprite->SetPivot(0.5f, 0.5f);
+        tabState.ViewMode = 1;
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
     TimeGUI::SameLine();
     if (TimeGUI::Button("Bottom-Center (0.5, 0.0)"))
     {
         sprite->SetPivot(0.5f, 0.0f);
+        tabState.ViewMode = 1;
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
     if (TimeGUI::Button("Top-Left (0.0, 1.0)"))
     {
         sprite->SetPivot(0.0f, 1.0f);
+        tabState.ViewMode = 1;
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
@@ -194,23 +182,27 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
     if (EditorUtils::PrimaryButton("Auto Box Contour"))
     {
         sprite->GenerateAutoContourCollider(0.1f);
+        tabState.ViewMode = 2;
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
     TimeGUI::SameLine();
     if (EditorUtils::DangerIconButton("Clear Points", "UI/DeleteIcon"))
     {
-        sprite->GetCustomColliderPoints().clear();
+        sprite->GetCustomColliderPoints().Clear();
+        tabState.DraggedVertexIdx = -1;
+        tabState.ViewMode = 2;
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     if (EditorUtils::SuccessIconButton("Add Vertex Point", "UI/AddIcon"))
     {
-        sprite->GetCustomColliderPoints().push_back({0.0f, 0.0f});
+        sprite->GetCustomColliderPoints().Add({0.0f, 0.0f});
+        tabState.ViewMode = 2;
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     auto &pts = sprite->GetCustomColliderPoints();
-    for (size_t ptIdx = 0; ptIdx < pts.size(); ++ptIdx)
+    for (size_t ptIdx = 0; ptIdx < pts.Num(); ++ptIdx)
     {
         TimeGUI::PushID((int)ptIdx);
         bool ptChanged = false;
@@ -222,6 +214,7 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
             ptChanged = true;
         if (ptChanged)
         {
+            tabState.ViewMode = 2;
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
         TimeGUI::PopID();
@@ -234,27 +227,27 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
     // --- RIGHT PANEL: Interactive Viewport Canvas ---
     TimeGUI::BeginChild("SpriteRightPanel", TEVector2(0.0f, 0.0f), false);
 
-    if (TimeGUI::RadioButton("Preview", s_SpriteViewMode == 0))
-        s_SpriteViewMode = 0;
+    if (TimeGUI::RadioButton("Preview", tabState.ViewMode == 0))
+        tabState.ViewMode = 0;
     TimeGUI::SameLine();
-    if (TimeGUI::RadioButton("Pivot Tool", s_SpriteViewMode == 1))
-        s_SpriteViewMode = 1;
+    if (TimeGUI::RadioButton("Pivot Tool", tabState.ViewMode == 1))
+        tabState.ViewMode = 1;
     TimeGUI::SameLine();
-    if (TimeGUI::RadioButton("Collider Editor", s_SpriteViewMode == 2))
-        s_SpriteViewMode = 2;
+    if (TimeGUI::RadioButton("Collider Editor", tabState.ViewMode == 2))
+        tabState.ViewMode = 2;
 
-    float zoomPercent = s_SpriteZoom * 100.0f;
+    float zoomPercent = tabState.Zoom * 100.0f;
     TimeGUI::SetNextItemWidth(Max(180.0f, TimeGUI::GetContentRegionAvail().x * 0.65f));
     if (TimeGUI::SliderFloat("Zoom", &zoomPercent, 20.0f, 500.0f, "%.0f%%"))
-        s_SpriteZoom = zoomPercent / 100.0f;
+        tabState.Zoom = zoomPercent / 100.0f;
 
     TimeGUI::Separator();
 
     auto tex = sprite->GetTexture();
     if (tex)
     {
-        float fullW = (float)tex->GetWidth() * s_SpriteZoom;
-        float fullH = (float)tex->GetHeight() * s_SpriteZoom;
+        float fullW = Max(32.0f, (float)tex->GetWidth() * tabState.Zoom);
+        float fullH = Max(32.0f, (float)tex->GetHeight() * tabState.Zoom);
 
         float su0, sv0, su1, sv1;
         sprite->GetUVs(su0, sv0, su1, sv1);
@@ -289,11 +282,11 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
         uintptr_t rendererID = (uintptr_t)tex->GetRendererID();
         if (rendererID != 0)
         {
-            TimeGUI::Image((void *)rendererID, TEVector2(fullW, fullH), TEVector2(su0, sv0), TEVector2(su1, sv1));
+            drawList.AddImage((void *)rendererID, canvasPos, TEVector2(canvasPos.x + fullW, canvasPos.y + fullH),
+                              TEVector2(su0, sv0), TEVector2(su1, sv1));
         }
         else
         {
-            TimeGUI::Dummy(TEVector2(fullW, fullH));
             TEVector2 textPos = TEVector2(canvasPos.x + 12.0f, canvasPos.y + (fullH * 0.5f) - 8.0f);
             drawList.AddText(textPos, TIMEGUI_COL32(230, 80, 80, 255), "Texture GPU Handle Unloaded (ID: 0)");
         }
@@ -301,18 +294,21 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
         drawList.AddRect(canvasPos, TEVector2(canvasPos.x + fullW, canvasPos.y + fullH),
                          TIMEGUI_COL32(75, 120, 200, 220), 0.0f, 0, 1.5f);
 
+        // Capture pointer interaction over canvas so dragging pivot/vertices never drags the parent window
+        TimeGUI::InvisibleButton("##SpriteCanvasHit", TEVector2(fullW, fullH));
         bool isCanvasHovered = TimeGUI::IsItemHovered();
+        bool isCanvasActive = TimeGUI::IsItemActive();
         bool isMouseDown = TimeGUI::IsMouseDown(0);
         TEVector2 mousePos = TimeGUI::GetMousePos();
 
         // Mode 1: Pivot Tool (Draw yellow crosshair + Direct Canvas Dragging)
-        if (s_SpriteViewMode == 1)
+        if (tabState.ViewMode == 1)
         {
             float spx, spy;
             sprite->GetPivot(spx, spy);
 
             // Direct Mouse Dragging for Pivot
-            if (isCanvasHovered && isMouseDown)
+            if ((isCanvasActive || (isCanvasHovered && isMouseDown)) && isMouseDown)
             {
                 float newPx = (mousePos.x - canvasPos.x) / fullW;
                 float newPy = 1.0f - ((mousePos.y - canvasPos.y) / fullH);
@@ -336,18 +332,17 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
             drawList.AddCircle(TEVector2(pivotScreenX, pivotScreenY), 12.0f, TIMEGUI_COL32(255, 230, 0, 255), 0, 1.5f);
         }
         // Mode 2: Physics Polygon Collider Editor (Draw red wireframe + Direct Dragging Vertices)
-        else if (s_SpriteViewMode == 2)
+        else if (tabState.ViewMode == 2)
         {
             auto &cPoints = sprite->GetCustomColliderPoints();
-            static int s_DraggedVertexIdx = -1;
 
             if (!isMouseDown)
             {
-                s_DraggedVertexIdx = -1;
+                tabState.DraggedVertexIdx = -1;
             }
 
             // Check dragging or selecting vertex
-            if (isCanvasHovered && isMouseDown && s_DraggedVertexIdx == -1)
+            if ((isCanvasActive || isCanvasHovered) && isMouseDown && tabState.DraggedVertexIdx == -1)
             {
                 for (size_t i = 0; i < cPoints.Num(); ++i)
                 {
@@ -356,39 +351,46 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
                     float distSq = (mousePos.x - vx) * (mousePos.x - vx) + (mousePos.y - vy) * (mousePos.y - vy);
                     if (distSq <= 144.0f) // 12px radius handle
                     {
-                        s_DraggedVertexIdx = (int)i;
+                        tabState.DraggedVertexIdx = (int)i;
                         break;
                     }
                 }
             }
 
             // Perform Dragging
-            if (s_DraggedVertexIdx >= 0 && s_DraggedVertexIdx < (int)cPoints.Num() && isMouseDown)
+            if (tabState.DraggedVertexIdx >= 0 && tabState.DraggedVertexIdx < (int)cPoints.Num() && isMouseDown)
             {
-                float newX = (mousePos.x - canvasPos.x) / fullW - 0.5f;
-                float newY = 0.5f - ((mousePos.y - canvasPos.y) / fullH);
-                cPoints[s_DraggedVertexIdx] = {newX, newY};
+                float newX = Clamp((mousePos.x - canvasPos.x) / fullW - 0.5f, -1.0f, 1.0f);
+                float newY = Clamp(0.5f - ((mousePos.y - canvasPos.y) / fullH), -1.0f, 1.0f);
+                cPoints[tabState.DraggedVertexIdx] = {newX, newY};
                 AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
             }
 
-            // Render wireframe and handles
-            if (cPoints.Num() >= 2)
+            // Render wireframe (>= 2 points) and vertex handles (>= 1 point so 1st added vertex shows immediately)
+            if (cPoints.Num() >= 1)
             {
+                if (cPoints.Num() >= 2)
+                {
+                    for (size_t i = 0; i < cPoints.Num(); ++i)
+                    {
+                        size_t nextIdx = (i + 1) % cPoints.Num();
+                        TEVector2 p1 = cPoints[i];
+                        TEVector2 p2 = cPoints[nextIdx];
+
+                        float x1 = canvasPos.x + (p1.x + 0.5f) * fullW;
+                        float y1 = canvasPos.y + (0.5f - p1.y) * fullH;
+                        float x2 = canvasPos.x + (p2.x + 0.5f) * fullW;
+                        float y2 = canvasPos.y + (0.5f - p2.y) * fullH;
+
+                        drawList.AddLine(TEVector2(x1, y1), TEVector2(x2, y2), TIMEGUI_COL32(255, 60, 60, 255), 2.5f);
+                    }
+                }
                 for (size_t i = 0; i < cPoints.Num(); ++i)
                 {
-                    size_t nextIdx = (i + 1) % cPoints.Num();
-                    TEVector2 p1 = cPoints[i];
-                    TEVector2 p2 = cPoints[nextIdx];
-
-                    float x1 = canvasPos.x + (p1.x + 0.5f) * fullW;
-                    float y1 = canvasPos.y + (0.5f - p1.y) * fullH;
-                    float x2 = canvasPos.x + (p2.x + 0.5f) * fullW;
-                    float y2 = canvasPos.y + (0.5f - p2.y) * fullH;
-
-                    drawList.AddLine(TEVector2(x1, y1), TEVector2(x2, y2), TIMEGUI_COL32(255, 60, 60, 255), 2.5f);
-
-                    uint32_t handleColor = (s_DraggedVertexIdx == (int)i) ? TIMEGUI_COL32(255, 255, 0, 255)
-                                                                          : TIMEGUI_COL32(255, 60, 60, 255);
+                    float x1 = canvasPos.x + (cPoints[i].x + 0.5f) * fullW;
+                    float y1 = canvasPos.y + (0.5f - cPoints[i].y) * fullH;
+                    uint32_t handleColor = (tabState.DraggedVertexIdx == (int)i) ? TIMEGUI_COL32(255, 255, 0, 255)
+                                                                                 : TIMEGUI_COL32(255, 60, 60, 255);
                     drawList.AddCircleFilled(TEVector2(x1, y1), 6.0f, handleColor);
                     drawList.AddCircle(TEVector2(x1, y1), 10.0f, handleColor, 0, 1.5f);
                 }

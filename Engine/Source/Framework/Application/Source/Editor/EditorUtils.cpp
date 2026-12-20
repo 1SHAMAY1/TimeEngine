@@ -1356,10 +1356,35 @@ namespace
 
     static uint64_t s_CachedAssetGen = 0;
     static uint64_t s_CachedAssetRefGen = 0;
+    static TEString s_CachedDiskAssetDir;
+    static TEMap<TEString, TEArray<TEString>> s_DiskFilesByExt;
     static TEMap<TEString, TEArray<TEPair<AssetHandle, TEString>>> s_CachedAssetsByType;
+
+    static void EnsureDiskAssetIndex()
+    {
+        TEString assetDir = Project::GetAssetDirectory();
+        if (assetDir == s_CachedDiskAssetDir)
+            return;
+        s_CachedDiskAssetDir = assetDir;
+        s_DiskFilesByExt.Clear();
+        s_CachedAssetsByType.Clear();
+        if (assetDir.IsEmpty() || !TEFileSystem::Exists(assetDir))
+            return;
+
+        TEArray<TEString> allFiles = TEFileSystem::GetFiles(assetDir, "", true);
+        for (size_t i = 0; i < allFiles.Num(); ++i)
+        {
+            TEString ext = allFiles[i].GetExtension().ToLower();
+            if (!ext.IsEmpty())
+                s_DiskFilesByExt[ext].Add(allFiles[i]);
+        }
+    }
 
     static const TEArray<TEPair<AssetHandle, TEString>> &GetCachedAssetsForType(const TEString &assetType)
     {
+        EnsureTypePickerCache();
+        EnsureDiskAssetIndex();
+
         uint64_t assetGen = AssetRegistry::GetGeneration();
         uint64_t refGen = TEReflectionRegistry::Get().GetGeneration();
         if (assetGen != s_CachedAssetGen || refGen != s_CachedAssetRefGen)
@@ -1373,6 +1398,29 @@ namespace
             return *cached;
 
         TEArray<TEPair<AssetHandle, TEString>> queried = AssetRegistry::GetAssetsByType(assetType);
+        TESet<TEString> seenPaths;
+        for (size_t i = 0; i < queried.Num(); ++i)
+            seenPaths.Add(queried[i].Value.LexicallyNormal());
+
+        // Merge unopened project assets matching registered extensions without mutating AssetRegistry handles
+        TEArray<TEString> exts = TEReflectionRegistry::Get().GetExtensionsForAssetType(assetType);
+        for (size_t e = 0; e < exts.Num(); ++e)
+        {
+            TEString lowerExt = exts[e].ToLower();
+            if (const auto *files = s_DiskFilesByExt.Find(lowerExt))
+            {
+                for (size_t f = 0; f < files->Num(); ++f)
+                {
+                    TEString norm = (*files)[f].LexicallyNormal();
+                    if (!seenPaths.Contains(norm))
+                    {
+                        seenPaths.Add(norm);
+                        queried.Add({0, (*files)[f]});
+                    }
+                }
+            }
+        }
+
         s_CachedAssetsByType[assetType] = queried;
         return s_CachedAssetsByType[assetType];
     }
@@ -1503,10 +1551,13 @@ bool EditorUtils::DrawAssetPicker(const TEString &label, AssetHandle &handle, co
             TEString displayName = aPath.GetStem();
             if (!s_AssetSearch.IsEmpty() && !displayName.Contains(s_AssetSearch, ESearchCase::IgnoreCase))
                 continue;
-            bool isSelected = (handle == aHandle);
-            if (TimeGUI::Selectable((displayName + "##" + TEString::FromUInt64(aHandle)).c_str(), isSelected))
+            bool isSelected = (aHandle != 0 && handle == aHandle) ||
+                              (handle != 0 && AssetRegistry::GetPath(handle).LexicallyNormal() == aPath.LexicallyNormal());
+            TEString itemId = displayName + "##" + TEString::FromUInt64(static_cast<uint64_t>(i)) + "_" +
+                              TEString::FromUInt64(aHandle);
+            if (TimeGUI::Selectable(itemId.c_str(), isSelected))
             {
-                handle = aHandle;
+                handle = (aHandle != 0) ? aHandle : AssetRegistry::RegisterPath(aPath);
                 changed = true;
             }
         }
@@ -1521,7 +1572,8 @@ bool EditorUtils::DrawAssetPicker(const TEString &label, AssetHandle &handle, co
             TEString assetPath = TEString((const char *)payload->Data, payload->DataSize);
             TEString ext = assetPath.GetExtension();
             TEArray<TEString> allowed = TEReflectionRegistry::Get().GetExtensionsForAssetType(typeLabel);
-            bool matches = allowed.Num() == 0;
+            bool matches = (allowed.Num() == 0) &&
+                           (typeLabel.IsEmpty() || typeLabel == "Asset" || typeLabel == "Any");
             for (size_t i = 0; i < allowed.Num(); ++i)
             {
                 if (ext.Equals(allowed[i], ESearchCase::IgnoreCase))
@@ -1552,6 +1604,18 @@ bool EditorUtils::DrawAssetPicker(const TEString &label, AssetHandle &handle, co
     if (changed && outDirty)
         *outDirty = true;
 
+    return changed;
+}
+
+bool EditorUtils::DrawAssetPathPicker(const TEString &label, TEString &assetPath, const TEString &expectedAssetType,
+                                      bool *outDirty)
+{
+    AssetHandle handle = assetPath.IsEmpty() ? 0 : AssetRegistry::RegisterPath(assetPath);
+    bool changed = DrawAssetPicker(label, handle, expectedAssetType, outDirty);
+    if (changed)
+    {
+        assetPath = (handle != 0) ? AssetRegistry::GetPath(handle) : TEString("");
+    }
     return changed;
 }
 

@@ -585,7 +585,18 @@ void UIAssetEditor::DrawHierarchyNodeRecursive(int index, EditorTab &tab)
     if (m_SelectedNodeIndex == index)
         flags |= TimeGUITreeNodeFlags_Selected;
 
-    TEString label = node.ID + " (" + node.Type + ")##UINode_" + TEString::FromInt(index);
+    TEString displayText = node.ID + " (" + node.Type + ")";
+    float rowAvail = TimeGUI::GetContentRegionAvail().x;
+    const float deleteReserve = (index > 0) ? 24.0f : 0.0f;
+    // Truncate label cleanly if it would collide with the right-aligned delete icon
+    float maxTextW = Max(24.0f, rowAvail - deleteReserve - 22.0f);
+    if (TimeGUI::CalcTextSize(displayText.c_str()).x > maxTextW)
+    {
+        while (displayText.Length() > 4 && TimeGUI::CalcTextSize((displayText + "...").c_str()).x > maxTextW)
+            displayText = displayText.Substr(0, displayText.Length() - 1);
+        displayText += "...";
+    }
+    TEString label = displayText + "##UINode_" + TEString::FromInt(index);
     bool open = TimeGUI::TreeNodeEx(label.c_str(), flags);
     if (TimeGUI::IsItemClicked())
         m_SelectedNodeIndex = index;
@@ -600,9 +611,11 @@ void UIAssetEditor::DrawHierarchyNodeRecursive(int index, EditorTab &tab)
         TEVector2 mouse = TimeGUI::GetMousePos();
         bool hov = (mouse.x >= bx && mouse.x <= bx + sz && mouse.y >= by && mouse.y <= by + sz);
         TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+        dl.AddRectFilled(TEVector2(bx, by), TEVector2(bx + sz, by + sz),
+                         hov ? TIMEGUI_COL32(72, 24, 24, 235) : TIMEGUI_COL32(20, 24, 34, 220), 3.0f);
         UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", TEVector2(bx + 2.0f, by + 2.0f),
                                     TEVector2(bx + sz - 2.0f, by + sz - 2.0f),
-                                    hov ? TIMEGUI_COL32(255, 80, 80, 255) : TIMEGUI_COL32(200, 120, 120, 200));
+                                    hov ? TIMEGUI_COL32(255, 96, 96, 255) : TIMEGUI_COL32(205, 130, 130, 210));
         if (hov && TimeGUI::IsMouseClicked(0))
         {
             int removeIdx = index;
@@ -702,8 +715,7 @@ void UIAssetEditor::DrawSelectedWidgetDetails(EditorTab &tab)
         changed = true;
     }
 
-    TimeGUI::TextDisabled("Texture (.tetexture)");
-    changed |= TimeGUI::InputText("##WidgetTexPath", node.TexturePath);
+    changed |= EditorUtils::DrawAssetPathPicker("Texture", node.TexturePath, "Texture");
 
     // Compact 2-row 9-slice margins (no horizontal clipping)
     TimeGUI::TextDisabled("9-Slice Margins [L/T, R/B]");

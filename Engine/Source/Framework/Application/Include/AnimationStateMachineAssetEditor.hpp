@@ -94,6 +94,15 @@ private:
     bool m_ScriptHasAnimLogic = false;
     TEString m_LastScript;
     TEArray<EditorAnimVariable> m_Variables;
-
     TEArray<EditorAnimStateInfo> m_States;
+
+    TEString m_RenameStateBuf;
+    int m_LastRenameSyncStateIndex = -1;
+    TEString m_NewVarName;
+    int m_NewVarTypeIdx = 0; // 0=Float, 1=Int, 2=Bool, 3=String
+
+    TEString m_CachedFlipBookPath;
+    TERef<FlipBookAnimation> m_CachedFlipBook;
+    TEString m_CachedClipTexPath;
+    TERef<class Texture> m_CachedClipTex;
 };

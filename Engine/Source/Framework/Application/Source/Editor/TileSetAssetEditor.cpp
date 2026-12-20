@@ -55,15 +55,18 @@ TEVector4 TileSetAssetEditor::GetLiveTileUV(const TERef<TileSetAsset> &tileset, 
 void TileSetAssetEditor::DrawTileThumbnail(const TERef<TileSetAsset> &tileset, int tileID, const TEVector2 &size) const
 {
     const auto *tile = tileset->FindTile(tileID);
-    if (m_CachedAtlasTexture && tile)
+    uintptr_t texID = m_CachedAtlasTexture ? static_cast<uintptr_t>(m_CachedAtlasTexture->GetRendererID()) : 0;
+    if (texID != 0 && tile)
     {
         TEVector4 uv = GetLiveTileUV(tileset, *tile);
-        uintptr_t texID = static_cast<uintptr_t>(m_CachedAtlasTexture->GetRendererID());
         TimeGUI::Image(reinterpret_cast<void *>(texID), size, TEVector2(uv.x, uv.y), TEVector2(uv.z, uv.w));
     }
     else
     {
-        TimeGUI::Button(("##thumb_" + TEString::FromInt(tileID)).c_str(), size);
+        TimeGUI::BeginDisabled(true);
+        TimeGUI::Button((tile ? TEString::FromInt(tileID) : TEString("?")) + "##thumb_" + TEString::FromInt(tileID),
+                        size);
+        TimeGUI::EndDisabled();
     }
 }
 
@@ -98,7 +101,9 @@ void TileSetAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     TimeGUI::TextDisabled("(%s)", tab.AssetPath.c_str());
 
-    TimeGUI::SameLine(Max(180.0f, TimeGUI::GetWindowWidth() - 125.0f));
+    float availSaveW = TimeGUI::GetContentRegionAvail().x;
+    if (availSaveW > 120.0f)
+        TimeGUI::SameLine(TimeGUI::GetCursorPosX() + availSaveW - 114.0f);
     if (EditorUtils::SuccessIconButton("Save Asset", "UI/SaveIcon", TEVector2(110.0f, 24.0f)))
     {
         tileset->SaveToFile(tab.AssetPath);
@@ -262,14 +267,19 @@ void TileSetAssetEditor::DrawAtlasPane(const TERef<TileSetAsset> &tileset, const
         TEVector2 origin = TimeGUI::GetCursorScreenPos();
         TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
 
-        if (m_CachedAtlasTexture)
+        uintptr_t atlasTexID = m_CachedAtlasTexture ? static_cast<uintptr_t>(m_CachedAtlasTexture->GetRendererID()) : 0;
+        if (atlasTexID != 0)
         {
-            uintptr_t texID = static_cast<uintptr_t>(m_CachedAtlasTexture->GetRendererID());
-            dl.AddImage(reinterpret_cast<void *>(texID), origin, TEVector2(origin.x + canvasSize.x, origin.y + canvasSize.y));
+            dl.AddImage(reinterpret_cast<void *>(atlasTexID), origin,
+                        TEVector2(origin.x + canvasSize.x, origin.y + canvasSize.y));
         }
         else
         {
-            dl.AddRectFilled(origin, TEVector2(origin.x + canvasSize.x, origin.y + canvasSize.y), TIMEGUI_COL32(25, 28, 34, 255));
+            dl.AddRectFilled(origin, TEVector2(origin.x + canvasSize.x, origin.y + canvasSize.y),
+                             TIMEGUI_COL32(25, 28, 34, 255));
+            const char *msg = m_CachedAtlasTexture ? "Atlas texture GPU handle unloaded (ID: 0)"
+                                                   : "No atlas texture assigned";
+            dl.AddText(TEVector2(origin.x + 12.0f, origin.y + 12.0f), TIMEGUI_COL32(220, 120, 100, 255), msg);
         }
 
         // Reserve layout space & capture clicks
@@ -284,11 +294,11 @@ void TileSetAssetEditor::DrawAtlasPane(const TERef<TileSetAsset> &tileset, const
             TEVector2 pMax(origin.x + t.UVRect.z * canvasSize.x, origin.y + t.UVRect.w * canvasSize.y);
 
             // Live animated tile overlay
-            if (m_CachedAtlasTexture && tileset->FindAnimatedTile(t.TileID))
+            if (atlasTexID != 0 && tileset->FindAnimatedTile(t.TileID))
             {
                 TEVector4 liveUV = GetLiveTileUV(tileset, t);
-                uintptr_t texID = static_cast<uintptr_t>(m_CachedAtlasTexture->GetRendererID());
-                dl.AddImage(reinterpret_cast<void *>(texID), pMin, pMax, TEVector2(liveUV.x, liveUV.y), TEVector2(liveUV.z, liveUV.w));
+                dl.AddImage(reinterpret_cast<void *>(atlasTexID), pMin, pMax, TEVector2(liveUV.x, liveUV.y),
+                            TEVector2(liveUV.z, liveUV.w));
                 dl.AddRect(pMin, pMax, TIMEGUI_COL32(90, 200, 255, 200), 0.0f, 0, 1.5f);
             }
             else
@@ -464,21 +474,28 @@ void TileSetAssetEditor::DrawTileEditModal(const TERef<TileSetAsset> &tileset, c
         AssetEditorRegistry::MarkAssetDirty(assetPath, true);
     }
 
+    if (!tile.IsCollidable && tile.CollisionType != TileCollisionType::None)
+    {
+        TimeGUI::TextColored(TEColor(1.0f, 0.72f, 0.25f, 1.0f),
+                             "Warning: 'Is Collidable' is OFF — shape is inactive at runtime.");
+    }
+
     // Zoomed Live Preview + Interactive Collision Polygon Canvas
     TEVector2 previewSize(160.0f, 160.0f);
     TEVector2 pMin = TimeGUI::GetCursorScreenPos();
     TEVector2 pMax(pMin.x + previewSize.x, pMin.y + previewSize.y);
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
 
-    if (m_CachedAtlasTexture)
+    uintptr_t modalTexID = m_CachedAtlasTexture ? static_cast<uintptr_t>(m_CachedAtlasTexture->GetRendererID()) : 0;
+    if (modalTexID != 0)
     {
         TEVector4 uv = GetLiveTileUV(tileset, tile);
-        uintptr_t texID = static_cast<uintptr_t>(m_CachedAtlasTexture->GetRendererID());
-        dl.AddImage(reinterpret_cast<void *>(texID), pMin, pMax, TEVector2(uv.x, uv.y), TEVector2(uv.z, uv.w));
+        dl.AddImage(reinterpret_cast<void *>(modalTexID), pMin, pMax, TEVector2(uv.x, uv.y), TEVector2(uv.z, uv.w));
     }
     else
     {
         dl.AddRectFilled(pMin, pMax, TIMEGUI_COL32(30, 34, 40, 255));
+        dl.AddText(TEVector2(pMin.x + 10.0f, pMin.y + 72.0f), TIMEGUI_COL32(210, 130, 110, 255), "No Atlas Texture");
     }
 
     TimeGUI::InvisibleButton("##TilePolyCanvas", previewSize);
@@ -605,6 +622,19 @@ void TileSetAssetEditor::DrawTileEditModal(const TERef<TileSetAsset> &tileset, c
 
     if (auto *anim = anims.Find(tile.TileID))
     {
+        int minTileID = 0;
+        int maxTileID = 0;
+        if (!tiles.IsEmpty())
+        {
+            minTileID = tiles[0].TileID;
+            maxTileID = tiles[0].TileID;
+            for (size_t ti = 1; ti < tiles.Num(); ++ti)
+            {
+                if (tiles[ti].TileID < minTileID) minTileID = tiles[ti].TileID;
+                if (tiles[ti].TileID > maxTileID) maxTileID = tiles[ti].TileID;
+            }
+        }
+
         if (TimeGUI::DragFloat("FPS", &anim->FrameRate, 0.25f, 1.0f, 60.0f))
             AssetEditorRegistry::MarkAssetDirty(assetPath, true);
 
@@ -615,7 +645,10 @@ void TileSetAssetEditor::DrawTileEditModal(const TERef<TileSetAsset> &tileset, c
             TimeGUI::SameLine();
             TimeGUI::PushItemWidth(80.0f);
             if (TimeGUI::InputInt("Tile ID", &anim->FrameTileIDs[f]))
+            {
+                anim->FrameTileIDs[f] = Clamp(anim->FrameTileIDs[f], minTileID, maxTileID);
                 AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+            }
             TimeGUI::PopItemWidth();
             TimeGUI::PopID();
         }
@@ -660,16 +693,17 @@ void TileSetAssetEditor::DrawPropsMode(const TERef<TileSetAsset> &tileset, const
         TEVector2 boxOrigin = TimeGUI::GetCursorScreenPos();
         TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
 
+        uintptr_t propTexID = m_CachedAtlasTexture ? static_cast<uintptr_t>(m_CachedAtlasTexture->GetRendererID()) : 0;
         for (size_t c = 0; c < prop.Cells.Num(); ++c)
         {
             const auto *t = tileset->FindTile(prop.Cells[c].TileID);
             TEVector2 cMin(boxOrigin.x + prop.Cells[c].OffsetX * cellPx, boxOrigin.y + prop.Cells[c].OffsetY * cellPx);
             TEVector2 cMax(cMin.x + cellPx, cMin.y + cellPx);
-            if (m_CachedAtlasTexture && t)
+            if (propTexID != 0 && t)
             {
                 TEVector4 uv = GetLiveTileUV(tileset, *t);
-                uintptr_t texID = static_cast<uintptr_t>(m_CachedAtlasTexture->GetRendererID());
-                dl.AddImage(reinterpret_cast<void *>(texID), cMin, cMax, TEVector2(uv.x, uv.y), TEVector2(uv.z, uv.w));
+                dl.AddImage(reinterpret_cast<void *>(propTexID), cMin, cMax, TEVector2(uv.x, uv.y),
+                            TEVector2(uv.z, uv.w));
             }
             else
             {
@@ -728,7 +762,12 @@ void TileSetAssetEditor::DrawTerrainsMode(const TERef<TileSetAsset> &tileset, co
 
     if (EditorUtils::SuccessIconButton("Add Terrain", "UI/AddIcon", TEVector2(135.0f, 24.0f)))
     {
-        int newID = static_cast<int>(terrains.Num());
+        int newID = 0;
+        for (const auto &kv : terrains)
+        {
+            if (kv.first >= newID)
+                newID = kv.first + 1;
+        }
         TerrainAutotileRule rule;
         rule.TerrainID = newID;
         rule.TerrainName = "Terrain_" + TEString::FromInt(newID);
@@ -737,14 +776,45 @@ void TileSetAssetEditor::DrawTerrainsMode(const TERef<TileSetAsset> &tileset, co
         AssetEditorRegistry::MarkAssetDirty(assetPath, true);
     }
 
-    TimeGUI::Separator();
-
     auto *activeRule = terrains.Find(m_SelectedTerrainID);
     if (!activeRule && terrains.Num() > 0)
     {
         m_SelectedTerrainID = terrains.begin()->first;
         activeRule = &terrains.begin()->second;
     }
+
+    if (terrains.Num() > 0)
+    {
+        TimeGUI::SameLine();
+        TEString selName = activeRule ? activeRule->TerrainName : "[Select Terrain]";
+        TimeGUI::SetNextItemWidth(160.0f);
+        if (TimeGUI::BeginCombo("##TerrainSelector", selName.c_str()))
+        {
+            for (const auto &kv : terrains)
+            {
+                bool isSel = (kv.first == m_SelectedTerrainID);
+                TEString lbl = kv.second.TerrainName + "##Terrain_" + TEString::FromInt(kv.first);
+                if (TimeGUI::Selectable(lbl.c_str(), isSel))
+                {
+                    m_SelectedTerrainID = kv.first;
+                    activeRule = terrains.Find(m_SelectedTerrainID);
+                }
+            }
+            TimeGUI::EndCombo();
+        }
+
+        TimeGUI::SameLine();
+        if (EditorUtils::DangerIconButton("Delete##DelTerrain", "UI/DeleteIcon", TEVector2(86.0f, 24.0f)) && activeRule)
+        {
+            int removeID = m_SelectedTerrainID;
+            terrains.Remove(removeID);
+            m_SelectedTerrainID = terrains.Num() > 0 ? terrains.begin()->first : 0;
+            activeRule = terrains.Num() > 0 ? &terrains.begin()->second : nullptr;
+            AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+        }
+    }
+
+    TimeGUI::Separator();
 
     if (activeRule)
     {
@@ -762,7 +832,9 @@ void TileSetAssetEditor::DrawTerrainsMode(const TERef<TileSetAsset> &tileset, co
                     TimeGUI::SameLine();
                 if (r == 1 && c == 1)
                 {
+                    TimeGUI::BeginDisabled(true);
                     TimeGUI::Button("[*]", TEVector2(36.0f, 24.0f));
+                    TimeGUI::EndDisabled();
                 }
                 else
                 {

@@ -34,6 +34,7 @@ private:
     TEString m_LoadedPath;
     TEString m_ClipPath = "Resources/Audio/SampleTone.wav";
     TEString m_LastPlayError;
+    uint64_t m_ActivePreviewClip = 0;
     float m_ClipVolume = 1.0f;
     float m_ClipPitch = 1.0f;
     bool m_ClipLoop = false;

@@ -21,22 +21,27 @@ void AssetRegistry::RegisterBuiltinAssetTypes()
 
     registerBuiltIn("Texture", ".tetexture;.png;.jpg;.jpeg;.bmp;.tga", "Assets/Visual/TextureIcon");
     registerBuiltIn("Sprite", ".tesprite", "Assets/Visual/SpriteIcon");
-    registerBuiltIn("SpriteSheet", ".tesheet", "Assets/Visual/SpriteSheetIcon");
+    registerBuiltIn("SpriteSheet", ".tespritesheet;.tesheet", "Assets/Visual/SpriteSheetIcon");
     registerBuiltIn("TileSet", ".tetileset", "Assets/World/TileSetIcon");
     registerBuiltIn("FlipBook", ".teflipbook", "Assets/Visual/FlipBookIcon");
-    registerBuiltIn("AudioClip", ".wav;.ogg;.mp3", "Assets/Audio/AudioIcon");
-    registerBuiltIn("AudioBus", ".tebus", "Assets/Audio/AudioBusIcon");
-    registerBuiltIn("Font", ".ttf;.otf;.tefont", "Assets/UI/FontIcon");
+    registerBuiltIn("FlipBookAnimation", ".teflipbook", "Assets/Visual/FlipBookIcon");
+    registerBuiltIn("AudioClip", ".teaudio;.wav;.ogg;.mp3;.flac", "Assets/Audio/AudioIcon");
+    registerBuiltIn("AudioBus", ".teaudiobus;.tebus", "Assets/Audio/AudioBusIcon");
+    registerBuiltIn("Font", ".tefont;.ttf;.otf", "Assets/UI/FontIcon");
+    registerBuiltIn("Material", ".tematerial;.temat", "Assets/Visual/MaterialIcon");
     registerBuiltIn("DataAsset", ".tedata", "Assets/Data/DataAssetIcon");
     registerBuiltIn("DataTable", ".tedatatable;.tetable", "Assets/Data/DataTableIcon");
     registerBuiltIn("StringTable", ".testrtable", "Assets/Data/StringTableIcon");
     registerBuiltIn("TScript", ".tscript", "Assets/Code/TScriptIcon");
     registerBuiltIn("SaveGame", ".tesave", "Assets/Gameplay/SaveGameIcon");
-    registerBuiltIn("AnimationStateMachine", ".teanim", "Assets/Animation/AnimSMIcon");
+    registerBuiltIn("AnimationStateMachine", ".teanimstate;.teanimstate2d;.teanim", "Assets/Animation/AnimSMIcon");
     registerBuiltIn("StateTree", ".testatetree", "Assets/AI/StateTreeIcon");
     registerBuiltIn("UserStruct", ".testruct", "Assets/Data/UserStructIcon");
     registerBuiltIn("UserEnum", ".teenum", "Assets/Data/UserEnumIcon");
     registerBuiltIn("InputMappingContext", ".teimc", "Assets/Input/InputIcon");
+    registerBuiltIn("Player", ".teplayer", "Assets/Gameplay/PlayerIcon");
+    registerBuiltIn("PlayerController", ".tecontroller", "Assets/Gameplay/PlayerControllerIcon");
+    registerBuiltIn("GameManager", ".tegamemanager", "Assets/Gameplay/GameManagerIcon");
 }
 
 AssetHandle AssetRegistry::RegisterPath(const TEString &path)

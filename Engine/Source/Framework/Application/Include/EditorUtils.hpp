@@ -175,6 +175,8 @@ public:
     // -- Unified Asset Picker Dropdown with Search, Clear & Drag-and-Drop Slot ----------
     static bool DrawAssetPicker(const TEString &label, AssetHandle &handle, const TEString &expectedAssetType,
                                 bool *outDirty = nullptr);
+    static bool DrawAssetPathPicker(const TEString &label, TEString &assetPath, const TEString &expectedAssetType,
+                                    bool *outDirty = nullptr);
 
     // -- Unified Dynamic Property Value Editor (Primitive / Enum / Struct / Asset / ClassRef / Array) --
     static bool DrawPropertyValueEditor(const TEString &label, DataPropertyValue &value, bool *outDirty = nullptr);

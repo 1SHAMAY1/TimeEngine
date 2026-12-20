@@ -146,14 +146,14 @@ void StateTreeAssetEditor::DrawTaskInspector(const TEString &label, TEArray<TERe
         else if (tType == "STPlaySoundTask")
         {
             auto *t = static_cast<STPlaySoundTask *>(task.get());
-            drawFieldLabel("Sound Clip");
-            if (TimeGUI::InputText("##SoundClip", t->SoundClip)) dirty = true;
+            if (EditorUtils::DrawAssetPathPicker("Sound Clip", t->SoundClip, "AudioClip", &dirty))
+                dirty = true;
         }
         else if (tType == "STExecuteTScriptTask")
         {
             auto *t = static_cast<STExecuteTScriptTask *>(task.get());
-            drawFieldLabel("Script Path");
-            if (TimeGUI::InputText("##ScriptPath", t->ScriptPath)) dirty = true;
+            if (EditorUtils::DrawAssetPathPicker("Script", t->ScriptPath, "TScript", &dirty))
+                dirty = true;
             drawFieldLabel("Function");
             if (TimeGUI::InputText("##ScriptFunc", t->FunctionName)) dirty = true;
         }
