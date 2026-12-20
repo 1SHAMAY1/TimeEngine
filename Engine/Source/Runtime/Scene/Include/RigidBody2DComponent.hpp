@@ -31,6 +31,7 @@ public:
 
     virtual void OnAttach() override;
     virtual void OnDetach() override;
+    virtual void OnPropertyChanged(const TEString &propertyName) override;
     virtual void Tick(float deltaTime) override;
 
     // Transform synchronization with PhysicsWorld

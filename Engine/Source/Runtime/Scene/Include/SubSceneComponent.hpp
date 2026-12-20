@@ -19,6 +19,7 @@ public:
 
     virtual void OnAttach() override;
     virtual void OnDetach() override;
+    virtual void OnPropertyChanged(const TEString &propertyName) override;
 
     bool Instantiate();
     void ClearInstance();

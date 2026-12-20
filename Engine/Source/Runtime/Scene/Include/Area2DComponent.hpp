@@ -22,6 +22,8 @@ public:
     virtual void OnAttach() override;
     virtual void Tick(float deltaTime) override;
     virtual void OnUpdateShape(const TEMatrix4 &worldTransform) override;
+    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
+                          const TERef<class Material> &material) const override;
 
     void UpdateOverlaps(const TEArray<EntityID> &newOverlaps);
     const TESet<EntityID> &GetOverlappingEntities() const { return m_CurrentOverlaps; }

@@ -29,6 +29,7 @@ public:
 
     virtual void OnAttach() override;
     virtual void Tick(float deltaTime) override;
+    virtual void OnPropertyChanged(const TEString &propertyName) override;
 
     void SetWidget(TERef<UIWidget> widget) { m_RootWidget = widget; }
     TERef<UIWidget> GetWidget() const { return m_RootWidget; }

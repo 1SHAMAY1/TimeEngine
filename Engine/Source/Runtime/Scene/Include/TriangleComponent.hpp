@@ -26,6 +26,19 @@ public:
         collider->Vertices2 = Point3;
     }
 
+    virtual void OnPropertyChanged(const TEString &propertyName) override
+    {
+        if (propertyName == "Point1" || propertyName == "Point2" || propertyName == "Point3")
+        {
+            if (auto *collider = GetOwnerEntity().GetComponent<TriangleColliderComponent>())
+            {
+                collider->Vertices0 = Point1;
+                collider->Vertices1 = Point2;
+                collider->Vertices2 = Point3;
+            }
+        }
+    }
+
     virtual TEString GetClassName() const override { return StaticClassName; }
 
     TEArray<TEVector2> GetWorldVertices(const TEMatrix4 &worldModel) const override

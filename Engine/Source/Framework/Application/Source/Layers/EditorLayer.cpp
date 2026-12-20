@@ -13,6 +13,7 @@
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
 #include "PlayerCameraComponent.hpp"
+#include "AmbientLightComponent.hpp"
 #include "Settings/EngineSettings.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "Editor/Modes/SelectionMode.hpp"
@@ -332,6 +333,16 @@ void EditorLayer::OnRender()
             {
                 auto &entityManager = m_ActiveScene->GetEntityManager();
                 const auto &entities = entityManager.GetAliveEntities();
+                for (EntityID id : entities)
+                {
+                    Entity entity(id, &entityManager);
+                    if (auto *amb = entity.GetComponent<AmbientLightComponent>())
+                    {
+                        m_Renderer2D->SetAmbientGradient(amb->SkyColor, amb->HorizonColor, amb->GroundColor,
+                                                         amb->Intensity, amb->HorizonHeight, amb->HorizonSpread);
+                        break;
+                    }
+                }
                 for (EntityID id : entities)
                 {
                     Entity entity(id, &entityManager);

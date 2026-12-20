@@ -66,6 +66,19 @@ void RigidBody2DComponent::OnDetach()
     // Removal from PhysicsWorld is handled by Scene when entity is destroyed or runtime stops
 }
 
+void RigidBody2DComponent::OnPropertyChanged(const TEString &propertyName)
+{
+    (void)propertyName;
+    Entity owner = GetOwnerEntity();
+    m_InternalBody.Mass = Mass;
+    m_InternalBody.InverseMass =
+        (Mass > 0.0f && GetRigidBodyType() == ERigidBodyType2D::Dynamic) ? 1.0f / Mass : 0.0f;
+    m_InternalBody.Restitution = Restitution;
+    m_InternalBody.FixedRotation = FixedRotation;
+    m_InternalBody.IsStatic = (GetRigidBodyType() == ERigidBodyType2D::Static);
+    SyncColliderShapeToBody(owner, m_InternalBody);
+}
+
 void RigidBody2DComponent::Tick(float deltaTime)
 {
     if (GetRigidBodyType() == ERigidBodyType2D::Dynamic)

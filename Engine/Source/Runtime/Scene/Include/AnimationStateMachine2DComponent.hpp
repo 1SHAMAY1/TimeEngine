@@ -67,3 +67,13 @@ private:
     size_t m_CurrentFrame = 0;
     TEVector4 m_CurrentUVRect = {0.0f, 0.0f, 1.0f, 1.0f};
 };
+
+#ifdef TE_EDITOR
+TE_REGISTER_COMPONENT(AnimationStateMachine2DComponent, "Animation State Machine 2D")
+TE_REGISTER_PROPERTY(AnimationStateMachine2DComponent, TEString, StateMachineAssetPath, "State Machine Asset")
+TE_REGISTER_PROPERTY(AnimationStateMachine2DComponent, TEString, CurrentState, "Current State")
+TE_REGISTER_PROPERTY(AnimationStateMachine2DComponent, float, PlaybackSpeed, "Playback Speed")
+TE_REGISTER_PROPERTY(AnimationStateMachine2DComponent, bool, AutoPlay, "Auto Play")
+TE_REGISTER_PRESET(AnimationStateMachine2DComponent, "Animation State Machine 2D", "2D Rendering",
+                  [](EntityID id, EntityManager *em) { em->AddComponent<AnimationStateMachine2DComponent>(id); })
+#endif

@@ -28,6 +28,7 @@ public:
     void OnInitialize() override;
     void OnAttach() override;
     void OnDetach() override;
+    void OnPropertyChanged(const TEString &propertyName) override;
     void Tick(float deltaTime) override;
 
     // Runtime playback controls

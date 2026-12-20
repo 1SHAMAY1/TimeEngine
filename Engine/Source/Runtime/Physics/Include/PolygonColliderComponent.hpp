@@ -1,6 +1,7 @@
 #pragma once
 #include "CollisionComponent.hpp"
 #include "ComponentRegistry.hpp"
+#include "Renderer2D.hpp"
 
 class PolygonColliderComponent : public CollisionComponent
 {
@@ -22,6 +23,24 @@ public:
         {
             TEVector4 p = worldTransform * TEVector4(v.x + Offset.x, v.y + Offset.y, 0.0f, 1.0f);
             shape.polygon.points.Add({p.x, p.y});
+        }
+    }
+
+    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
+                          const TERef<class Material> &material) const override
+    {
+        if (!renderer || Vertices.Num() < 2)
+            return;
+        const float kThickness = 0.03f;
+        TEColor col = isTrigger ? TEColor(1.0f, 0.85f, 0.15f, 0.90f) : TEColor(0.20f, 0.95f, 0.35f, 0.90f);
+        size_t count = Vertices.Num();
+        for (size_t i = 0; i < count; ++i)
+        {
+            const TEVector2 &v0 = Vertices[i];
+            const TEVector2 &v1 = Vertices[(i + 1) % count];
+            TEVector4 p0 = worldTransform * TEVector4(v0.x + Offset.x, v0.y + Offset.y, 0.0f, 1.0f);
+            TEVector4 p1 = worldTransform * TEVector4(v1.x + Offset.x, v1.y + Offset.y, 0.0f, 1.0f);
+            renderer->DrawLine(TEVector2(p0.x, p0.y), TEVector2(p1.x, p1.y), kThickness, col);
         }
     }
 };

@@ -18,6 +18,7 @@
 #include "Widgets/UISearchBar.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Editor/DragDrop/DragDropManager.hpp"
 
 static void DrawTScriptSlots(TComponent *comp, TERef<Scene> activeScene, TERef<EditorLayer> editor)
@@ -221,19 +222,36 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         bool headerOpen = TimeGUI::CollapsingHeader(headerLabel, TimeGUITreeNodeFlags_DefaultOpen);
         if (!isProtected)
         {
-            TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 32.0f);
-            TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.65f, 0.18f, 0.18f, 0.70f));
-            TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.85f, 0.22f, 0.22f, 0.95f));
-            if (TimeGUI::Button((TEString("✕##DelComp_") + compName).c_str(), TEVector2(20.0f, 20.0f)))
+            TEVector2 hdrMin = TimeGUI::GetItemRectMin();
+            TEVector2 hdrMax = TimeGUI::GetItemRectMax();
+            float btnSize = Max(16.0f, (hdrMax.y - hdrMin.y) - 4.0f);
+            float btnX = hdrMax.x - btnSize - 4.0f;
+            float btnY = hdrMin.y + (hdrMax.y - hdrMin.y - btnSize) * 0.5f;
+            TEVector2 prevCursor = TimeGUI::GetCursorScreenPos();
+            TimeGUI::SetCursorScreenPos(TEVector2(btnX, btnY));
+            bool delClicked = TimeGUI::InvisibleButton((TEString("##DelComp_") + compName + "_" + TEString::FromInt64((int64_t)reinterpret_cast<uintptr_t>(comp))).c_str(),
+                                                       TEVector2(btnSize, btnSize));
+            bool delHovered = TimeGUI::IsItemHovered();
+            TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+            TEVector2 iMin(btnX + 2.0f, btnY + 2.0f);
+            TEVector2 iMax(btnX + btnSize - 2.0f, btnY + btnSize - 2.0f);
+            if (delHovered)
+                dl.AddRectFilled(TEVector2(btnX, btnY), TEVector2(btnX + btnSize, btnY + btnSize), TIMEGUI_COL32(215, 60, 60, 180), 4.0f);
+            uint32_t iconTint = delHovered ? TIMEGUI_COL32(255, 255, 255, 255) : TIMEGUI_COL32(210, 110, 110, 220);
+            if (!UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", iMin, iMax, iconTint))
+            {
+                dl.AddText(iMin, iconTint, "X");
+            }
+            if (delClicked)
             {
                 editor->QueueComponentDeletion(primaryEntity.GetID(), comp);
                 activeScene->MarkDirty(true);
             }
-            if (TimeGUI::IsItemHovered())
+            if (delHovered)
             {
                 TimeGUI::SetTooltip("Remove Component");
             }
-            TimeGUI::PopStyleColor(2);
+            TimeGUI::SetCursorScreenPos(prevCursor);
         }
 
         if (headerOpen)
@@ -254,7 +272,12 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                         TimeGUI::PushID(prop.Name.c_str());
                         bool edited = prop.DrawFunc(comp, prop.DisplayName);
                         TimeGUI::PopID();
-                        if (edited || TimeGUI::IsItemDeactivatedAfterEdit() || TimeGUI::IsItemActive())
+                        if (edited || TimeGUI::IsItemDeactivatedAfterEdit())
+                        {
+                            comp->OnPropertyChanged(prop.Name);
+                            activeScene->MarkDirty(true);
+                        }
+                        else if (TimeGUI::IsItemActive())
                         {
                             activeScene->MarkDirty(true);
                         }
@@ -308,7 +331,18 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     TimeGUI::Spacing();
 
     // ── Add Component Button ─────────────────────────────────────────────────
-    if (TimeGUI::Button("+ Add Component", TEVector2(-1, 28)))
+    TimeGUI::PushButtonTint(TEVector4(0.18f, 0.62f, 0.42f, 1.0f));
+    bool addClicked = TimeGUI::Button("   Add Component", TEVector2(-1, 28));
+    TimeGUI::PopButtonTint();
+    {
+        TEVector2 abMin = TimeGUI::GetItemRectMin();
+        TEVector2 abMax = TimeGUI::GetItemRectMax();
+        TEVector2 center((abMin.x + abMax.x) * 0.5f - 54.0f, (abMin.y + abMax.y) * 0.5f);
+        TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+        UIIconAtlas::Get().DrawIcon(dl, "UI/AddIcon", TEVector2(center.x - 8.0f, center.y - 8.0f),
+                                    TEVector2(center.x + 8.0f, center.y + 8.0f), TIMEGUI_COL32(255, 255, 255, 245));
+    }
+    if (addClicked)
     {
         TimeGUI::OpenPopup("AddComponentPopup");
     }

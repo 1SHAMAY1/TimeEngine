@@ -192,7 +192,26 @@ void AnimatedSpriteComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &wo
     TERef<Texture> tex = sheet ? sheet->GetTexture() : nullptr;
     if (tex)
     {
-        renderer->DrawQuad(worldModel, tex, 1.0f, Color);
+        TEVector4 uv = GetCurrentUVRect();
+        if (FlipX)
+        {
+            float tmp = uv.x;
+            uv.x = uv.z;
+            uv.z = tmp;
+        }
+        if (FlipY)
+        {
+            float tmp = uv.y;
+            uv.y = uv.w;
+            uv.w = tmp;
+        }
+        TEVector2 pos(worldModel[3].x, worldModel[3].y);
+        TEVector2 scale(TEVector::Length(TEVector(worldModel[0])), TEVector::Length(TEVector(worldModel[1])));
+        float rot = Atan2(worldModel[0].y, worldModel[0].x);
+        if (Abs(rot) > 0.0001f)
+            renderer->DrawRotatedQuadSubRect(pos, scale, rot, tex, uv, Color);
+        else
+            renderer->DrawQuadSubRect(pos, scale, tex, uv, Color);
     }
     else
     {

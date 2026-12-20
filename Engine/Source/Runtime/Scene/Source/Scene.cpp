@@ -26,6 +26,7 @@
 #include "UIWidget.hpp"
 #include "Renderer2D.hpp"
 #include "PlayerCameraComponent.hpp"
+#include "AmbientLightComponent.hpp"
 #include "GameplayUtils.hpp"
 #include "TScriptAsset.hpp"
 #include "TScriptInstance.hpp"
@@ -608,7 +609,17 @@ void Scene::OnRenderRuntime(Renderer2D *renderer, uint32_t viewportWidth, uint32
     // 2. Begin 2D Batch Render Pass
     renderer->BeginFrame(viewProjection);
 
-    // 3. Render all alive entities with renderable components
+    // 3. Apply scene ambient light if present, then render all alive entities
+    for (EntityID id : aliveEntities)
+    {
+        Entity entity(id, &m_EntityManager);
+        if (auto *amb = entity.GetComponent<AmbientLightComponent>())
+        {
+            renderer->SetAmbientGradient(amb->SkyColor, amb->HorizonColor, amb->GroundColor,
+                                         amb->Intensity, amb->HorizonHeight, amb->HorizonSpread);
+            break;
+        }
+    }
     for (EntityID id : aliveEntities)
     {
         Entity entity(id, &m_EntityManager);

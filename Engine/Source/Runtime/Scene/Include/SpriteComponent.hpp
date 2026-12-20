@@ -22,6 +22,7 @@ public:
 
     TERef<class Texture> TextureRef;
 
+    virtual void OnPropertyChanged(const TEString &propertyName) override;
     virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
                           const TERef<class Material> &material) const override;
 

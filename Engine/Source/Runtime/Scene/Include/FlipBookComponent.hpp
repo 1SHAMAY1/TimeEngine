@@ -46,3 +46,14 @@ private:
     TEVector4 m_CurrentUVRect = {0.0f, 0.0f, 1.0f, 1.0f};
     bool m_IsPlaying = true;
 };
+
+#ifdef TE_EDITOR
+TE_REGISTER_COMPONENT(FlipBookComponent, "FlipBook Component")
+TE_REGISTER_PROPERTY(FlipBookComponent, TEString, AnimationAssetPath, "Animation Asset")
+TE_REGISTER_PROPERTY(FlipBookComponent, float, PlaybackRate, "Playback Rate")
+TE_REGISTER_PROPERTY(FlipBookComponent, bool, AutoPlay, "Auto Play")
+TE_REGISTER_PROPERTY(FlipBookComponent, bool, FlipX, "Flip X")
+TE_REGISTER_PROPERTY(FlipBookComponent, bool, FlipY, "Flip Y")
+TE_REGISTER_PRESET(FlipBookComponent, "FlipBook 2D", "2D Rendering",
+                  [](EntityID id, EntityManager *em) { em->AddComponent<FlipBookComponent>(id); })
+#endif

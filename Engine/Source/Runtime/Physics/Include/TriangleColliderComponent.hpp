@@ -1,6 +1,7 @@
 #pragma once
 #include "CollisionComponent.hpp"
 #include "ComponentRegistry.hpp"
+#include "Renderer2D.hpp"
 
 class TriangleColliderComponent : public CollisionComponent
 {
@@ -24,6 +25,21 @@ public:
             TEVector4 p = worldTransform * TEVector4(pts[i].x + Offset.x, pts[i].y + Offset.y, 0.0f, 1.0f);
             shape.triangle.points[i] = {p.x, p.y};
         }
+    }
+
+    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
+                          const TERef<class Material> &material) const override
+    {
+        if (!renderer)
+            return;
+        const float kThickness = 0.03f;
+        TEColor col = isTrigger ? TEColor(1.0f, 0.85f, 0.15f, 0.90f) : TEColor(0.20f, 0.95f, 0.35f, 0.90f);
+        TEVector4 p0 = worldTransform * TEVector4(Vertices0.x + Offset.x, Vertices0.y + Offset.y, 0.0f, 1.0f);
+        TEVector4 p1 = worldTransform * TEVector4(Vertices1.x + Offset.x, Vertices1.y + Offset.y, 0.0f, 1.0f);
+        TEVector4 p2 = worldTransform * TEVector4(Vertices2.x + Offset.x, Vertices2.y + Offset.y, 0.0f, 1.0f);
+        renderer->DrawLine(TEVector2(p0.x, p0.y), TEVector2(p1.x, p1.y), kThickness, col);
+        renderer->DrawLine(TEVector2(p1.x, p1.y), TEVector2(p2.x, p2.y), kThickness, col);
+        renderer->DrawLine(TEVector2(p2.x, p2.y), TEVector2(p0.x, p0.y), kThickness, col);
     }
 };
 

@@ -779,8 +779,8 @@ void TilemapComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMode
     float totalH = static_cast<float>(GridHeight) * TileSize.y;
     TEVector2 gridCenter(totalW * 0.5f, totalH * 0.5f);
     TEVector4 centerWorld = worldModel * TEVector4(gridCenter.x, gridCenter.y, 0.0f, 1.0f);
-    renderer->DrawRectOutline(TEVector2(centerWorld.x, centerWorld.y), TEVector2(totalW, totalH), 1.0f,
-                              TEColor(0.3f, 0.7f, 1.0f, 0.4f));
+    renderer->DrawRectOutline(TEVector2(centerWorld.x, centerWorld.y), TEVector2(totalW, totalH), 0.03f,
+                              TEColor(0.3f, 0.7f, 1.0f, 0.55f));
 
     TERef<TileSetAsset> tileSet =
         TileSetHandle != 0 ? AssetManager::GetAsset<TileSetAsset>(TileSetHandle) : nullptr;

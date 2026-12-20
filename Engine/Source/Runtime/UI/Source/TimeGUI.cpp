@@ -211,6 +211,7 @@ bool DrawNineSliceSkin(const TEString &name, const TEVector2 &pos, const TEVecto
 void ClearNineSliceSkins() { s_NineSliceSkins.Clear(); }
 
 static TEArray<TEVector4> s_ButtonTintStack;
+static TEArray<TEPair<TimeGUICol, TEColor>> s_StyleColorStack;
 
 void PushButtonTint(const TEVector4 &tint) { s_ButtonTintStack.Add(tint); }
 
@@ -266,8 +267,9 @@ bool Button(const TEString &label, const TEVector2 &size)
                 float r = StaticCast<float>(liveCol & 0xFF) / 255.0f;
                 float g = StaticCast<float>((liveCol >> 8) & 0xFF) / 255.0f;
                 float b = StaticCast<float>((liveCol >> 16) & 0xFF) / 255.0f;
-                // Neutral slate buttons get untinted 9-slice art; semantic colored buttons (green/red/amber) tint the 9-slice
-                bool isSemanticTint = (g > r + 0.12f) || (r > g + 0.12f) || (r > 0.45f && g > 0.35f && b < 0.25f);
+                // Neutral slate buttons get untinted 9-slice art; semantic colored buttons (red/green/blue/amber/purple) tint the 9-slice
+                bool isSemanticTint = (g > r + 0.12f) || (r > g + 0.12f) || (b > r + 0.12f && b > g + 0.05f) ||
+                                      (r > 0.45f && g > 0.35f && b < 0.25f) || (r > g + 0.10f && b > g + 0.10f);
                 TEVector4 tint = isSemanticTint ? TEVector4(r * 1.35f + 0.2f, g * 1.35f + 0.2f, b * 1.35f + 0.2f, 1.0f)
                                                 : TEVector4(1.0f, 1.0f, 1.0f, 1.0f);
                 DrawNineSliceSkin(skinName, bMin, bSize, tint);
@@ -940,12 +942,15 @@ void EndDisabled()
 
 void PushStyleColor(TimeGUICol idx, const TEColor &color)
 {
+    s_StyleColorStack.Add({idx, color});
     if (auto *api = UIEngine::Get().GetUIAPI())
         api->PushStyleColor(idx, color);
 }
 
 void PopStyleColor(int count)
 {
+    for (int i = 0; i < count && !s_StyleColorStack.IsEmpty(); ++i)
+        s_StyleColorStack.PopBack();
     if (auto *api = UIEngine::Get().GetUIAPI())
         api->PopStyleColor(count);
 }
@@ -1789,6 +1794,15 @@ unsigned int GetColorU32(const TEColor &color)
 
 unsigned int GetColorU32(TimeGUICol idx, float alpha_mul)
 {
+    for (int i = StaticCast<int>(s_StyleColorStack.Num()) - 1; i >= 0; --i)
+    {
+        if (s_StyleColorStack[i].Key == idx)
+        {
+            TEColor c = s_StyleColorStack[i].Value;
+            c.a *= alpha_mul;
+            return GetColorU32(c);
+        }
+    }
     if (idx >= 0 && idx < TimeGUICol_COUNT)
     {
         TEColor c = s_StyleInstance.Colors[idx];
@@ -2149,15 +2163,21 @@ bool DrawVec3Control(const TEString &label, TEVector &values, float resetValue, 
 
     PushMultiItemsWidths(3, CalcItemWidth());
 
-    PushStyleColor(TimeGUICol_Button, TEColor(0.8f, 0.1f, 0.15f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.9f, 0.2f, 0.2f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.8f, 0.1f, 0.15f, 1.0f));
+    const TEVector4 axisX(0.88f, 0.24f, 0.24f, 1.0f);
+    const TEVector4 axisY(0.24f, 0.72f, 0.28f, 1.0f);
+    const TEVector4 axisZ(0.22f, 0.48f, 0.92f, 1.0f);
+
+    PushButtonTint(axisX);
+    PushStyleColor(TimeGUICol_Button, TEColor(0.85f, 0.22f, 0.22f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.95f, 0.30f, 0.30f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.75f, 0.16f, 0.16f, 1.0f));
     if (Button("X", TEVector2(0, 0)))
     {
         values.x = resetValue;
         changed = true;
     }
     PopStyleColor(3);
+    PopButtonTint();
 
     SameLine();
     if (DragFloat("##X", &values.x, 0.1f, 0.0f, 0.0f, "%.2f"))
@@ -2165,15 +2185,17 @@ bool DrawVec3Control(const TEString &label, TEVector &values, float resetValue, 
     PopItemWidth();
     SameLine();
 
-    PushStyleColor(TimeGUICol_Button, TEColor(0.2f, 0.7f, 0.2f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.3f, 0.8f, 0.3f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.2f, 0.7f, 0.2f, 1.0f));
+    PushButtonTint(axisY);
+    PushStyleColor(TimeGUICol_Button, TEColor(0.24f, 0.68f, 0.26f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.32f, 0.78f, 0.34f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.18f, 0.58f, 0.20f, 1.0f));
     if (Button("Y", TEVector2(0, 0)))
     {
         values.y = resetValue;
         changed = true;
     }
     PopStyleColor(3);
+    PopButtonTint();
 
     SameLine();
     if (DragFloat("##Y", &values.y, 0.1f, 0.0f, 0.0f, "%.2f"))
@@ -2181,15 +2203,17 @@ bool DrawVec3Control(const TEString &label, TEVector &values, float resetValue, 
     PopItemWidth();
     SameLine();
 
-    PushStyleColor(TimeGUICol_Button, TEColor(0.1f, 0.25f, 0.8f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.2f, 0.35f, 0.9f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.1f, 0.25f, 0.8f, 1.0f));
+    PushButtonTint(axisZ);
+    PushStyleColor(TimeGUICol_Button, TEColor(0.22f, 0.46f, 0.88f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.32f, 0.56f, 0.96f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.16f, 0.38f, 0.78f, 1.0f));
     if (Button("Z", TEVector2(0, 0)))
     {
         values.z = resetValue;
         changed = true;
     }
     PopStyleColor(3);
+    PopButtonTint();
 
     SameLine();
     if (DragFloat("##Z", &values.z, 0.1f, 0.0f, 0.0f, "%.2f"))
@@ -2213,15 +2237,17 @@ bool DrawVec2Control(const TEString &label, TEVector2 &values, float resetValue,
 
     PushMultiItemsWidths(2, CalcItemWidth());
 
-    PushStyleColor(TimeGUICol_Button, TEColor(0.8f, 0.1f, 0.15f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.9f, 0.2f, 0.2f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.8f, 0.1f, 0.15f, 1.0f));
+    PushButtonTint(TEVector4(0.88f, 0.24f, 0.24f, 1.0f));
+    PushStyleColor(TimeGUICol_Button, TEColor(0.85f, 0.22f, 0.22f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.95f, 0.30f, 0.30f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.75f, 0.16f, 0.16f, 1.0f));
     if (Button("X", TEVector2(0, 0)))
     {
         values.x = resetValue;
         changed = true;
     }
     PopStyleColor(3);
+    PopButtonTint();
 
     SameLine();
     if (DragFloat("##X", &values.x, 0.1f, 0.0f, 0.0f, "%.2f"))
@@ -2229,15 +2255,17 @@ bool DrawVec2Control(const TEString &label, TEVector2 &values, float resetValue,
     PopItemWidth();
     SameLine();
 
-    PushStyleColor(TimeGUICol_Button, TEColor(0.2f, 0.7f, 0.2f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.3f, 0.8f, 0.3f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.2f, 0.7f, 0.2f, 1.0f));
+    PushButtonTint(TEVector4(0.24f, 0.72f, 0.28f, 1.0f));
+    PushStyleColor(TimeGUICol_Button, TEColor(0.24f, 0.68f, 0.26f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.32f, 0.78f, 0.34f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.18f, 0.58f, 0.20f, 1.0f));
     if (Button("Y", TEVector2(0, 0)))
     {
         values.y = resetValue;
         changed = true;
     }
     PopStyleColor(3);
+    PopButtonTint();
 
     SameLine();
     if (DragFloat("##Y", &values.y, 0.1f, 0.0f, 0.0f, "%.2f"))
@@ -2261,15 +2289,17 @@ bool DrawVec4Control(const TEString &label, TEVector4 &values, float resetValue,
 
     PushMultiItemsWidths(4, CalcItemWidth());
 
-    PushStyleColor(TimeGUICol_Button, TEColor(0.8f, 0.1f, 0.15f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.9f, 0.2f, 0.2f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.8f, 0.1f, 0.15f, 1.0f));
+    PushButtonTint(TEVector4(0.88f, 0.24f, 0.24f, 1.0f));
+    PushStyleColor(TimeGUICol_Button, TEColor(0.85f, 0.22f, 0.22f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.95f, 0.30f, 0.30f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.75f, 0.16f, 0.16f, 1.0f));
     if (Button("X", TEVector2(0, 0)))
     {
         values.x = resetValue;
         changed = true;
     }
     PopStyleColor(3);
+    PopButtonTint();
 
     SameLine();
     if (DragFloat("##X", &values.x, 0.1f, 0.0f, 0.0f, "%.2f"))
@@ -2277,15 +2307,17 @@ bool DrawVec4Control(const TEString &label, TEVector4 &values, float resetValue,
     PopItemWidth();
     SameLine();
 
-    PushStyleColor(TimeGUICol_Button, TEColor(0.2f, 0.7f, 0.2f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.3f, 0.8f, 0.3f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.2f, 0.7f, 0.2f, 1.0f));
+    PushButtonTint(TEVector4(0.24f, 0.72f, 0.28f, 1.0f));
+    PushStyleColor(TimeGUICol_Button, TEColor(0.24f, 0.68f, 0.26f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.32f, 0.78f, 0.34f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.18f, 0.58f, 0.20f, 1.0f));
     if (Button("Y", TEVector2(0, 0)))
     {
         values.y = resetValue;
         changed = true;
     }
     PopStyleColor(3);
+    PopButtonTint();
 
     SameLine();
     if (DragFloat("##Y", &values.y, 0.1f, 0.0f, 0.0f, "%.2f"))
@@ -2293,15 +2325,17 @@ bool DrawVec4Control(const TEString &label, TEVector4 &values, float resetValue,
     PopItemWidth();
     SameLine();
 
-    PushStyleColor(TimeGUICol_Button, TEColor(0.1f, 0.25f, 0.8f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.2f, 0.35f, 0.9f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.1f, 0.25f, 0.8f, 1.0f));
+    PushButtonTint(TEVector4(0.22f, 0.48f, 0.92f, 1.0f));
+    PushStyleColor(TimeGUICol_Button, TEColor(0.22f, 0.46f, 0.88f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.32f, 0.56f, 0.96f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.16f, 0.38f, 0.78f, 1.0f));
     if (Button("Z", TEVector2(0, 0)))
     {
         values.z = resetValue;
         changed = true;
     }
     PopStyleColor(3);
+    PopButtonTint();
 
     SameLine();
     if (DragFloat("##Z", &values.z, 0.1f, 0.0f, 0.0f, "%.2f"))
@@ -2309,15 +2343,17 @@ bool DrawVec4Control(const TEString &label, TEVector4 &values, float resetValue,
     PopItemWidth();
     SameLine();
 
-    PushStyleColor(TimeGUICol_Button, TEColor(0.5f, 0.5f, 0.5f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.6f, 0.6f, 0.6f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.5f, 0.5f, 0.5f, 1.0f));
+    PushButtonTint(TEVector4(0.58f, 0.42f, 0.88f, 1.0f));
+    PushStyleColor(TimeGUICol_Button, TEColor(0.55f, 0.40f, 0.80f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.65f, 0.50f, 0.90f, 1.0f));
+    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.45f, 0.32f, 0.70f, 1.0f));
     if (Button("W", TEVector2(0, 0)))
     {
         values.w = resetValue;
         changed = true;
     }
     PopStyleColor(3);
+    PopButtonTint();
 
     SameLine();
     if (DragFloat("##W", &values.w, 0.1f, 0.0f, 0.0f, "%.2f"))

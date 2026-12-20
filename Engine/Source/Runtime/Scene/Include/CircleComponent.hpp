@@ -22,6 +22,15 @@ public:
         collider->Radius = Radius;
     }
 
+    virtual void OnPropertyChanged(const TEString &propertyName) override
+    {
+        if (propertyName == "Radius")
+        {
+            if (auto *collider = GetOwnerEntity().GetComponent<CircleColliderComponent>())
+                collider->Radius = Radius;
+        }
+    }
+
     virtual TEString GetClassName() const override { return StaticClassName; }
 
     TEArray<TEVector2> GetWorldVertices(const TEMatrix4 &worldModel) const override

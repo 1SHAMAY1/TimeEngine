@@ -30,6 +30,17 @@ void SubSceneComponent::OnDetach()
     ClearInstance();
 }
 
+void SubSceneComponent::OnPropertyChanged(const TEString &propertyName)
+{
+    if (propertyName == "ScenePath" && bAutoLoad)
+    {
+        if (!ScenePath.IsEmpty())
+            Reload();
+        else
+            ClearInstance();
+    }
+}
+
 bool SubSceneComponent::Instantiate()
 {
     if (ScenePath.IsEmpty())

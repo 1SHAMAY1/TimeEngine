@@ -17,7 +17,7 @@ class TE_API LightComponent : public TComponent
 public:
     GENERATED_BODY(LightComponent)
 
-    TE_PROPERTY(float, Intensity, "Intensity", 1.0f, Intensity, Intensity)
+    TE_PROPERTY(float, Intensity, "Intensity", 1.0f)
     TE_PROPERTY(TEColor, Color, "Color", TEColor::White())
     TE_PROPERTY(float, Radius, "Radius", 5.0f)
     TE_PROPERTY(float, InnerAngle, "Inner Angle", 15.0f)

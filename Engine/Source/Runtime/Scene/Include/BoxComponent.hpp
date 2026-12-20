@@ -23,6 +23,15 @@ public:
         collider->Size = Size;
     }
 
+    virtual void OnPropertyChanged(const TEString &propertyName) override
+    {
+        if (propertyName == "Size")
+        {
+            if (auto *collider = GetOwnerEntity().GetComponent<BoxColliderComponent>())
+                collider->Size = Size;
+        }
+    }
+
     virtual TEString GetClassName() const override { return StaticClassName; }
 
     TEArray<TEVector2> GetWorldVertices(const TEMatrix4 &worldModel) const override

@@ -179,6 +179,9 @@ public:
     /// Returns true if this component should block light (for shadow casting).
     virtual bool CastsOcclusionShadow() const { return false; }
 
+    /// Called whenever a reflected property is edited live in the Inspector or tooling.
+    virtual void OnPropertyChanged(const TEString &propertyName) {}
+
     /// Renders the component specifically for the editor/scene view.
     virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
                           const TERef<class Material> &material) const

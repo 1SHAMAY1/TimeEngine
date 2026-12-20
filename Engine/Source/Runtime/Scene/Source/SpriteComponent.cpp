@@ -5,6 +5,14 @@
 #include "Renderer2D.hpp"
 #include "Texture.hpp"
 
+void SpriteComponent::OnPropertyChanged(const TEString &propertyName)
+{
+    if (propertyName == "TexturePath" || propertyName == "TextureHandle")
+    {
+        TextureRef = nullptr;
+    }
+}
+
 void SpriteComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<Material> &material) const
 {
     if (!renderer)
