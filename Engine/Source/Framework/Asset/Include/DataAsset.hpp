@@ -187,6 +187,23 @@ public:
     AssetHandle GetAssetHandle(const TEString &propName, AssetHandle defaultVal = 0) const;
     void SetAssetHandle(const TEString &propName, AssetHandle val);
 
+    // Extended Typed Helpers (Enum, Struct, Array, ClassRef)
+    int64_t GetEnumValue(const TEString &propName, int64_t defaultVal = 0) const;
+    TEString GetEnumName(const TEString &propName, const TEString &defaultVal = "") const;
+    void SetEnum(const TEString &propName, const TEString &enumTypeName, int64_t value, const TEString &entryName = "");
+
+    const TEMap<TEString, DataPropertyValue> *GetStructFields(const TEString &propName) const;
+    bool GetStructField(const TEString &propName, const TEString &fieldName, DataPropertyValue &outVal) const;
+    void SetStructField(const TEString &propName, const TEString &structTypeName, const TEString &fieldName,
+                        const DataPropertyValue &val);
+
+    const TEArray<DataPropertyValue> *GetArray(const TEString &propName) const;
+    void SetArray(const TEString &propName, const TEString &elementTypeName,
+                  const TEArray<DataPropertyValue> &elements);
+
+    TEString GetClassRefName(const TEString &propName, const TEString &defaultVal = "") const;
+    void SetClassRef(const TEString &propName, const TEString &baseClassName, const TEString &selectedClassName);
+
     // TimeEngine Native Text (Key-Value + |) Helpers
     virtual TEString SerializeRowString() const;
     virtual bool DeserializeRowString(const TEString &rowStr);

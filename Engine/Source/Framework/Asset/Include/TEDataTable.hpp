@@ -47,6 +47,19 @@ public:
 
     void AddRow(const TEString &rowName, const TERef<DataAsset> &rowData);
     TERef<DataAsset> GetRow(const TEString &rowName) const;
+    bool TryGetRow(const TEString &rowName, TERef<DataAsset> &outRow) const;
+    bool TryGetRowProperty(const TEString &rowName, const TEString &propName, DataPropertyValue &outValue) const;
+    void ForEachRow(const TEFunction<bool(const TEString &, const TERef<DataAsset> &)> &callback) const;
+
+    // Runtime Schema Validation & Struct Reading
+    void ApplyRowSchema(DataAsset &row) const;
+    void SyncAllRowsToSchema();
+    bool ReadRowIntoStruct(const TEString &rowName, void *outStruct) const;
+
+    template <typename T> bool ReadRowAsStruct(const TEString &rowName, T &outStruct) const
+    {
+        return ReadRowIntoStruct(rowName, &outStruct);
+    }
 
     template <typename T> TERef<T> GetRowAs(const TEString &rowName) const
     {

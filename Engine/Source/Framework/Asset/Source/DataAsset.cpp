@@ -616,6 +616,118 @@ void DataAsset::SetAssetHandle(const TEString &propName, AssetHandle val)
     m_Properties[propName] = prop;
 }
 
+int64_t DataAsset::GetEnumValue(const TEString &propName, int64_t defaultVal) const
+{
+    auto *found = m_Properties.Find(propName);
+    return (found && found->Type == EDataPropertyType::Enum) ? found->EnumVal : defaultVal;
+}
+
+TEString DataAsset::GetEnumName(const TEString &propName, const TEString &defaultVal) const
+{
+    auto *found = m_Properties.Find(propName);
+    if (!found || found->Type != EDataPropertyType::Enum)
+        return defaultVal;
+    const TEString &name = found->GetEnumName();
+    return name.IsEmpty() ? defaultVal : name;
+}
+
+void DataAsset::SetEnum(const TEString &propName, const TEString &enumTypeName, int64_t value,
+                        const TEString &entryName)
+{
+    DataPropertyValue prop;
+    prop.Type = EDataPropertyType::Enum;
+    prop.EnumVal = value;
+    prop.SetTypeName(enumTypeName);
+    if (!entryName.IsEmpty())
+    {
+        prop.SetEnumName(entryName);
+    }
+    else if (const TEReflectedEnum *en = TEReflectionRegistry::Get().FindEnum(enumTypeName))
+    {
+        TEString resolved = en->FindNameByValue(value);
+        if (!resolved.IsEmpty())
+            prop.SetEnumName(resolved);
+    }
+    m_Properties[propName] = prop;
+}
+
+const TEMap<TEString, DataPropertyValue> *DataAsset::GetStructFields(const TEString &propName) const
+{
+    auto *found = m_Properties.Find(propName);
+    if (!found || found->Type != EDataPropertyType::Struct)
+        return nullptr;
+    return found->GetStructFields();
+}
+
+bool DataAsset::GetStructField(const TEString &propName, const TEString &fieldName, DataPropertyValue &outVal) const
+{
+    const auto *fields = GetStructFields(propName);
+    if (!fields)
+        return false;
+    const auto *field = fields->Find(fieldName);
+    if (!field)
+        return false;
+    outVal = *field;
+    return true;
+}
+
+void DataAsset::SetStructField(const TEString &propName, const TEString &structTypeName, const TEString &fieldName,
+                               const DataPropertyValue &val)
+{
+    auto *found = m_Properties.Find(propName);
+    if (!found)
+    {
+        DataPropertyValue prop;
+        prop.Type = EDataPropertyType::Struct;
+        prop.SetTypeName(structTypeName);
+        prop.EnsureStructFields().Add(fieldName, val);
+        m_Properties[propName] = prop;
+        return;
+    }
+    if (!structTypeName.IsEmpty())
+        found->SetTypeName(structTypeName);
+    found->EnsureStructFields()[fieldName] = val;
+}
+
+const TEArray<DataPropertyValue> *DataAsset::GetArray(const TEString &propName) const
+{
+    auto *found = m_Properties.Find(propName);
+    if (!found)
+        return nullptr;
+    return found->GetArrayElements();
+}
+
+void DataAsset::SetArray(const TEString &propName, const TEString &elementTypeName,
+                         const TEArray<DataPropertyValue> &elements)
+{
+    DataPropertyValue prop;
+    prop.Type = EDataPropertyType::Array;
+    prop.Container = TEContainerKind::Array;
+    if (!elementTypeName.IsEmpty())
+        prop.SetTypeName(elementTypeName);
+    prop.EnsureArrayElements() = elements;
+    m_Properties[propName] = prop;
+}
+
+TEString DataAsset::GetClassRefName(const TEString &propName, const TEString &defaultVal) const
+{
+    auto *found = m_Properties.Find(propName);
+    if (!found || found->Type != EDataPropertyType::ClassRef)
+        return defaultVal;
+    const TEString &clsName = found->GetClassRefName();
+    return clsName.IsEmpty() ? defaultVal : clsName;
+}
+
+void DataAsset::SetClassRef(const TEString &propName, const TEString &baseClassName, const TEString &selectedClassName)
+{
+    DataPropertyValue prop;
+    prop.Type = EDataPropertyType::ClassRef;
+    if (!baseClassName.IsEmpty())
+        prop.SetTypeName(baseClassName);
+    prop.SetClassRefName(selectedClassName);
+    m_Properties[propName] = prop;
+}
+
 TEString DataAsset::SerializeRowString() const
 {
     TEString result;

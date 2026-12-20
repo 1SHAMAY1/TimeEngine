@@ -7,24 +7,6 @@
 #include "Utils/PlatformUtils.hpp"
 #include "TimeGUI.hpp"
 
-namespace
-{
-    void EnsureRowMatchesStruct(DataAsset &row, const TEStruct &rowStruct)
-    {
-        auto &props = row.GetAllProperties();
-        for (size_t f = 0; f < rowStruct.Properties.Num(); ++f)
-        {
-            const TEProperty &prop = rowStruct.Properties[f];
-            if (props.Find(prop.GetName()) == nullptr)
-            {
-                DataPropertyValue defaultVal =
-                    DataPropertyValue::CreateDefaultForType(prop.GetTypeName(), prop.GetContainerKind());
-                props.Add(prop.GetName(), defaultVal);
-            }
-        }
-    }
-}
-
 void DataTableAssetEditor::DrawEditor(EditorTab &tab)
 {
     auto dataTable = DynamicCastRef<TEDataTable>(tab.LoadedAsset);
@@ -53,19 +35,8 @@ void DataTableAssetEditor::DrawEditor(EditorTab &tab)
                                     TETypeFilter_Struct | TETypeFilter_Asset))
     {
         dataTable->SetRowDataTypeName(rowTypeName);
+        dataTable->SyncAllRowsToSchema();
         modified = true;
-
-        const TEStruct *newStruct = TEReflectionRegistry::Get().FindStruct(rowTypeName);
-        if (newStruct)
-        {
-            TEArray<TEString> existingRows = dataTable->GetRowNames();
-            for (size_t i = 0; i < existingRows.Num(); ++i)
-            {
-                auto rowAsset = dataTable->GetRow(existingRows[i]);
-                if (rowAsset)
-                    EnsureRowMatchesStruct(*rowAsset, *newStruct);
-            }
-        }
     }
 
     const TEStruct *rowStruct = TEReflectionRegistry::Get().FindStruct(dataTable->GetRowDataTypeName());
@@ -86,8 +57,7 @@ void DataTableAssetEditor::DrawEditor(EditorTab &tab)
         if (!s_NewRowName.empty())
         {
             auto dataAsset = CreateRef<DataAsset>(s_NewRowName, dataTable->GetRowDataTypeName());
-            if (rowStruct)
-                EnsureRowMatchesStruct(*dataAsset, *rowStruct);
+            dataTable->ApplyRowSchema(*dataAsset);
             dataTable->AddRow(s_NewRowName, dataAsset);
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
             s_NewRowName.Clear();
@@ -188,7 +158,7 @@ void DataTableAssetEditor::DrawEditor(EditorTab &tab)
                 if (!rowAsset)
                     continue;
 
-                EnsureRowMatchesStruct(*rowAsset, *rowStruct);
+                dataTable->ApplyRowSchema(*rowAsset);
 
                 TimeGUI::TableNextRow();
                 TimeGUI::TableNextColumn();
