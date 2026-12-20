@@ -7,6 +7,24 @@
 #include "Utils/PlatformUtils.hpp"
 #include "TimeGUI.hpp"
 
+namespace
+{
+    void EnsureRowMatchesStruct(DataAsset &row, const TEStruct &rowStruct)
+    {
+        auto &props = row.GetAllProperties();
+        for (size_t f = 0; f < rowStruct.Properties.Num(); ++f)
+        {
+            const TEProperty &prop = rowStruct.Properties[f];
+            if (props.Find(prop.GetName()) == nullptr)
+            {
+                DataPropertyValue defaultVal =
+                    DataPropertyValue::CreateDefaultForType(prop.GetTypeName(), prop.GetContainerKind());
+                props.Add(prop.GetName(), defaultVal);
+            }
+        }
+    }
+}
+
 void DataTableAssetEditor::DrawEditor(EditorTab &tab)
 {
     auto dataTable = DynamicCastRef<TEDataTable>(tab.LoadedAsset);
@@ -19,16 +37,45 @@ void DataTableAssetEditor::DrawEditor(EditorTab &tab)
     if (!dataTable)
         return;
 
+    bool modified = false;
+
     TimeGUI::TextColored(TEColor(0.2f, 0.8f, 1.0f, 1.0f), "DataTable: %s", dataTable->GetName().c_str());
     TimeGUI::SameLine();
-    TimeGUI::TextDisabled("(Row DataType: %s | Rows: %zu)", dataTable->GetRowDataTypeName().c_str(),
-                          dataTable->GetRowCount());
+    TimeGUI::TextDisabled("(Rows: %zu)", dataTable->GetRowCount());
+
+    // Row Schema Picker (UE5-style: pick a Struct or DataAsset type)
+    TEString rowTypeName = dataTable->GetRowDataTypeName();
+    TimeGUI::SameLine();
+    TimeGUI::TextDisabled("| Row Type:");
+    TimeGUI::SameLine();
+    TimeGUI::SetNextItemWidth(200.0f);
+    if (EditorUtils::DrawTypePicker("##RowSchemaType", rowTypeName, nullptr,
+                                    TETypeFilter_Struct | TETypeFilter_Asset))
+    {
+        dataTable->SetRowDataTypeName(rowTypeName);
+        modified = true;
+
+        const TEStruct *newStruct = TEReflectionRegistry::Get().FindStruct(rowTypeName);
+        if (newStruct)
+        {
+            TEArray<TEString> existingRows = dataTable->GetRowNames();
+            for (size_t i = 0; i < existingRows.Num(); ++i)
+            {
+                auto rowAsset = dataTable->GetRow(existingRows[i]);
+                if (rowAsset)
+                    EnsureRowMatchesStruct(*rowAsset, *newStruct);
+            }
+        }
+    }
+
+    const TEStruct *rowStruct = TEReflectionRegistry::Get().FindStruct(dataTable->GetRowDataTypeName());
 
     TimeGUI::Separator();
 
     static TEString s_NewRowName = "";
-    static TEString s_NewRowPropKey = "";
-    static TEString s_NewRowPropVal = "";
+    static TEString s_NewPropName = "";
+    static TEString s_NewPropType = "Float";
+    static TEContainerKind s_NewPropContainer = TEContainerKind::Single;
 
     // Toolbar & Controls
     TimeGUI::SetNextItemWidth(180.0f);
@@ -39,6 +86,8 @@ void DataTableAssetEditor::DrawEditor(EditorTab &tab)
         if (!s_NewRowName.empty())
         {
             auto dataAsset = CreateRef<DataAsset>(s_NewRowName, dataTable->GetRowDataTypeName());
+            if (rowStruct)
+                EnsureRowMatchesStruct(*dataAsset, *rowStruct);
             dataTable->AddRow(s_NewRowName, dataAsset);
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
             s_NewRowName.Clear();
@@ -75,16 +124,104 @@ void DataTableAssetEditor::DrawEditor(EditorTab &tab)
         }
     }
 
+    // Free-form mode: allow adding custom properties to every row
+    if (!rowStruct)
+    {
+        TimeGUI::Separator();
+        TimeGUI::TextDisabled("Add Column / Property:");
+        TimeGUI::SameLine();
+        TimeGUI::SetNextItemWidth(150.0f);
+        TimeGUI::InputTextWithHint("##NewPropName", "Property Name", s_NewPropName);
+        TimeGUI::SameLine();
+        TimeGUI::SetNextItemWidth(170.0f);
+        EditorUtils::DrawTypePicker("##NewPropType", s_NewPropType, &s_NewPropContainer, TETypeFilter_All);
+        TimeGUI::SameLine();
+        if (EditorUtils::PrimaryIconButton("Add Field", "UI/AddIcon"))
+        {
+            if (!s_NewPropName.IsEmpty())
+            {
+                TEArray<TEString> existingRows = dataTable->GetRowNames();
+                for (size_t i = 0; i < existingRows.Num(); ++i)
+                {
+                    auto rowAsset = dataTable->GetRow(existingRows[i]);
+                    if (rowAsset && rowAsset->GetAllProperties().Find(s_NewPropName) == nullptr)
+                    {
+                        rowAsset->GetAllProperties().Add(
+                            s_NewPropName,
+                            DataPropertyValue::CreateDefaultForType(s_NewPropType, s_NewPropContainer));
+                    }
+                }
+                s_NewPropName.Clear();
+                modified = true;
+            }
+        }
+    }
+
     TimeGUI::Separator();
 
     // Table / Grid Viewer
     TEArray<TEString> rowNames = dataTable->GetRowNames();
     TEString rowToDelete = "";
-    bool modified = false;
 
-    if (TimeGUI::BeginTable("DataTableGrid", 4,
-                            TimeGUITableFlags_Borders | TimeGUITableFlags_RowBg | TimeGUITableFlags_Resizable |
-                                TimeGUITableFlags_ScrollY))
+    if (rowStruct)
+    {
+        // Struct-driven spreadsheet view (UE5 UDataTable style)
+        int colCount = static_cast<int>(rowStruct->Properties.Num()) + 2; // Row Name + Fields + Actions
+        if (TimeGUI::BeginTable("DataTableStructGrid", colCount,
+                                TimeGUITableFlags_Borders | TimeGUITableFlags_RowBg | TimeGUITableFlags_Resizable |
+                                    TimeGUITableFlags_ScrollY | TimeGUITableFlags_ScrollX))
+        {
+            TimeGUI::TableSetupColumn("Row Name", TimeGUITableColumnFlags_WidthFixed, 140.0f);
+            for (size_t f = 0; f < rowStruct->Properties.Num(); ++f)
+            {
+                const TEProperty &prop = rowStruct->Properties[f];
+                TEString header = prop.GetName() + " (" + prop.GetTypeName() + ")";
+                TimeGUI::TableSetupColumn(header.c_str(), TimeGUITableColumnFlags_WidthStretch);
+            }
+            TimeGUI::TableSetupColumn("Actions", TimeGUITableColumnFlags_WidthFixed, 80.0f);
+            TimeGUI::TableHeadersRow();
+
+            for (size_t i = 0; i < rowNames.Num(); ++i)
+            {
+                const auto &rowName = rowNames[i];
+                auto rowAsset = dataTable->GetRow(rowName);
+                if (!rowAsset)
+                    continue;
+
+                EnsureRowMatchesStruct(*rowAsset, *rowStruct);
+
+                TimeGUI::TableNextRow();
+                TimeGUI::TableNextColumn();
+                TimeGUI::TextColored(TEColor(1.0f, 0.84f, 0.0f, 1.0f), "%s", rowName.c_str());
+
+                TimeGUI::PushID(static_cast<int>(i));
+                for (size_t f = 0; f < rowStruct->Properties.Num(); ++f)
+                {
+                    const TEProperty &prop = rowStruct->Properties[f];
+                    TimeGUI::TableNextColumn();
+                    auto *valPtr = rowAsset->GetAllProperties().Find(prop.GetName());
+                    if (valPtr)
+                    {
+                        TEString cellId = "##" + prop.GetName();
+                        if (EditorUtils::DrawPropertyValueEditor(cellId, *valPtr, &modified))
+                            modified = true;
+                    }
+                }
+                TimeGUI::PopID();
+
+                TimeGUI::TableNextColumn();
+                TimeGUI::PushID(static_cast<int>(i + 10000));
+                if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
+                    rowToDelete = rowName;
+                TimeGUI::PopID();
+            }
+
+            TimeGUI::EndTable();
+        }
+    }
+    else if (TimeGUI::BeginTable("DataTableGrid", 4,
+                                 TimeGUITableFlags_Borders | TimeGUITableFlags_RowBg | TimeGUITableFlags_Resizable |
+                                     TimeGUITableFlags_ScrollY))
     {
         TimeGUI::TableSetupColumn("Row Name", TimeGUITableColumnFlags_WidthFixed, 150.0f);
         TimeGUI::TableSetupColumn("Properties Summary", TimeGUITableColumnFlags_WidthStretch);
