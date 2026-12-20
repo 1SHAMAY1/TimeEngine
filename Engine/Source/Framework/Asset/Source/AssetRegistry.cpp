@@ -28,7 +28,7 @@ void AssetRegistry::RegisterBuiltinAssetTypes()
     registerBuiltIn("AudioBus", ".tebus", "Assets/Audio/AudioBusIcon");
     registerBuiltIn("Font", ".ttf;.otf;.tefont", "Assets/UI/FontIcon");
     registerBuiltIn("DataAsset", ".tedata", "Assets/Data/DataAssetIcon");
-    registerBuiltIn("DataTable", ".tetable", "Assets/Data/DataTableIcon");
+    registerBuiltIn("DataTable", ".tedatatable;.tetable", "Assets/Data/DataTableIcon");
     registerBuiltIn("StringTable", ".testrtable", "Assets/Data/StringTableIcon");
     registerBuiltIn("TScript", ".tscript", "Assets/Code/TScriptIcon");
     registerBuiltIn("SaveGame", ".tesave", "Assets/Gameplay/SaveGameIcon");

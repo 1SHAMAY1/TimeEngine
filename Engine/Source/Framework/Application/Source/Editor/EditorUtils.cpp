@@ -1322,7 +1322,12 @@ namespace
     static void EnsureTypePickerCache()
     {
         auto &reg = TEReflectionRegistry::Get();
-        reg.RegisterPrimitives();
+        static bool s_BuiltinsRegistered = false;
+        if (!s_BuiltinsRegistered)
+        {
+            AssetRegistry::RegisterBuiltinAssetTypes();
+            s_BuiltinsRegistered = true;
+        }
         uint64_t gen = reg.GetGeneration();
         if (gen != s_CachedTypePickerGen)
         {
