@@ -1314,93 +1314,441 @@ void EditorUtils::Log(const TEString &category, const TEString &message, const T
     }
 }
 
-bool EditorUtils::DrawTextureAssetPicker(const TEString &label, AssetHandle &handle, TERef<Texture> &outTexture,
-                                         bool *outDirty)
+namespace
+{
+    static uint64_t s_CachedTypePickerGen = 0;
+    static TEArray<TETypeDescriptor> s_CachedTypeDescriptors;
+
+    static void EnsureTypePickerCache()
+    {
+        auto &reg = TEReflectionRegistry::Get();
+        reg.RegisterPrimitives();
+        uint64_t gen = reg.GetGeneration();
+        if (gen != s_CachedTypePickerGen)
+        {
+            s_CachedTypeDescriptors = reg.GetAssignableTypes(TETypeFilter_All);
+            s_CachedTypePickerGen = gen;
+        }
+    }
+
+    static TEColor GetTypeKindColor(TETypeKind kind)
+    {
+        switch (kind)
+        {
+        case TETypeKind::Primitive:
+            return TEColor(0.35f, 0.85f, 0.55f, 1.0f);
+        case TETypeKind::Enum:
+            return TEColor(0.95f, 0.75f, 0.25f, 1.0f);
+        case TETypeKind::Struct:
+            return TEColor(0.30f, 0.65f, 0.98f, 1.0f);
+        case TETypeKind::Asset:
+            return TEColor(0.85f, 0.45f, 0.95f, 1.0f);
+        case TETypeKind::Class:
+            return TEColor(0.25f, 0.85f, 0.95f, 1.0f);
+        }
+        return TEColor::White();
+    }
+
+    static uint64_t s_CachedAssetGen = 0;
+    static uint64_t s_CachedAssetRefGen = 0;
+    static TEMap<TEString, TEArray<TEPair<AssetHandle, TEString>>> s_CachedAssetsByType;
+
+    static const TEArray<TEPair<AssetHandle, TEString>> &GetCachedAssetsForType(const TEString &assetType)
+    {
+        uint64_t assetGen = AssetRegistry::GetGeneration();
+        uint64_t refGen = TEReflectionRegistry::Get().GetGeneration();
+        if (assetGen != s_CachedAssetGen || refGen != s_CachedAssetRefGen)
+        {
+            s_CachedAssetsByType.Clear();
+            s_CachedAssetGen = assetGen;
+            s_CachedAssetRefGen = refGen;
+        }
+
+        if (auto *cached = s_CachedAssetsByType.Find(assetType))
+            return *cached;
+
+        TEArray<TEPair<AssetHandle, TEString>> queried = AssetRegistry::GetAssetsByType(assetType);
+        s_CachedAssetsByType[assetType] = queried;
+        return s_CachedAssetsByType[assetType];
+    }
+}
+
+bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName,
+                                 TEContainerKind *inOutContainer, uint32_t filterFlags)
 {
     bool changed = false;
-    TEString currentName = "[None - Select Texture]";
+    EnsureTypePickerCache();
+
+    static TEString s_SearchQuery;
+    TEString display = inOutTypeName.IsEmpty() ? "[Select Type]" : inOutTypeName;
+
+    TEColor pillColor = TEColor(0.7f, 0.7f, 0.7f, 1.0f);
+    if (const TETypeDescriptor *desc = TEReflectionRegistry::Get().FindDescriptor(inOutTypeName))
+        pillColor = GetTypeKindColor(desc->Kind);
+
+    TimeGUI::PushStyleColor(TimeGUIColor::Text, pillColor);
+    bool openCombo = TimeGUI::BeginCombo(("##TypePicker_" + id).c_str(), display.c_str());
+    TimeGUI::PopStyleColor();
+
+    if (openCombo)
+    {
+        TimeGUI::SetNextItemWidth(180.0f);
+        TimeGUI::InputTextWithHint(("##TypeSearch_" + id).c_str(), "Search types...", s_SearchQuery);
+        TimeGUI::Separator();
+
+        auto drawCategory = [&](const char *categoryLabel, TETypeKind kind)
+        {
+            bool anyMatch = false;
+            for (size_t i = 0; i < s_CachedTypeDescriptors.Num(); ++i)
+            {
+                const TETypeDescriptor &d = s_CachedTypeDescriptors[i];
+                if (d.Kind != kind || !d.MatchesFilter(filterFlags))
+                    continue;
+                if (!s_SearchQuery.IsEmpty() && !d.Name.Contains(s_SearchQuery, ESearchCase::IgnoreCase))
+                    continue;
+                anyMatch = true;
+                break;
+            }
+            if (!anyMatch)
+                return;
+
+            TimeGUI::TextColored(GetTypeKindColor(kind), "%s", categoryLabel);
+            for (size_t i = 0; i < s_CachedTypeDescriptors.Num(); ++i)
+            {
+                const TETypeDescriptor &d = s_CachedTypeDescriptors[i];
+                if (d.Kind != kind || !d.MatchesFilter(filterFlags))
+                    continue;
+                if (!s_SearchQuery.IsEmpty() && !d.Name.Contains(s_SearchQuery, ESearchCase::IgnoreCase))
+                    continue;
+
+                bool selected = (inOutTypeName == d.Name);
+                if (TimeGUI::Selectable(("  " + d.DisplayName + "##" + id + "_" + d.Name).c_str(), selected))
+                {
+                    inOutTypeName = d.Name;
+                    changed = true;
+                }
+            }
+        };
+
+        if (filterFlags & TETypeFilter_Primitive)
+            drawCategory("Primitives", TETypeKind::Primitive);
+        if (filterFlags & TETypeFilter_Enum)
+            drawCategory("Enums", TETypeKind::Enum);
+        if (filterFlags & TETypeFilter_Struct)
+            drawCategory("Structs", TETypeKind::Struct);
+        if (filterFlags & TETypeFilter_Asset)
+            drawCategory("Assets", TETypeKind::Asset);
+        if (filterFlags & TETypeFilter_Class)
+            drawCategory("Classes", TETypeKind::Class);
+
+        TimeGUI::EndCombo();
+    }
+
+    if (inOutContainer != nullptr)
+    {
+        TimeGUI::SameLine();
+        bool isArray = (*inOutContainer == TEContainerKind::Array);
+        if (TimeGUI::Button((isArray ? "[]##Arr_" : "1##Arr_") + id))
+        {
+            *inOutContainer = isArray ? TEContainerKind::Single : TEContainerKind::Array;
+            changed = true;
+        }
+    }
+
+    return changed;
+}
+
+bool EditorUtils::DrawAssetPicker(const TEString &label, AssetHandle &handle, const TEString &expectedAssetType,
+                                  bool *outDirty)
+{
+    bool changed = false;
+    TEString typeLabel = expectedAssetType.IsEmpty() ? "Asset" : expectedAssetType;
+    TEString currentName = "[None - " + typeLabel + "]";
     if (handle != 0)
     {
-        if (auto asset = AssetManager::GetAsset<Texture>(handle))
-        {
-            currentName = asset->GetName().empty() ? ("Texture #" + TEString::FromInt64(static_cast<int64_t>(handle)))
-                                                   : asset->GetName();
-            outTexture = asset;
-        }
+        TEString path = AssetRegistry::GetPath(handle);
+        if (!path.empty())
+            currentName = path.GetStem();
         else
-        {
-            TEString path = AssetRegistry::GetPath(handle);
-            if (!path.empty())
-            {
-                currentName = path.GetFilename();
-                outTexture = AssetManager::GetAsset<Texture>(handle);
-            }
-        }
+            currentName = typeLabel + " #" + TEString::FromUInt64(handle);
     }
 
     TimeGUI::Text("%s", label.c_str());
     TimeGUI::SameLine(130.0f);
 
-    // 1. Dropdown Combo listing all registered Texture assets
-    if (TimeGUI::BeginCombo(("##" + label + "_Combo").c_str(), currentName.c_str()))
+    static TEString s_AssetSearch;
+    if (TimeGUI::BeginCombo(("##" + label + "_AssetCombo").c_str(), currentName.c_str()))
     {
+        TimeGUI::SetNextItemWidth(180.0f);
+        TimeGUI::InputTextWithHint(("##AssetSearch_" + label).c_str(), "Search...", s_AssetSearch);
+        TimeGUI::Separator();
+
         if (TimeGUI::Selectable("[None]", handle == 0))
         {
             handle = 0;
-            outTexture = nullptr;
             changed = true;
         }
 
-        // Auto-discover & register any .tetexture files under the active project's Assets directory
-        TEString assetDir = Project::GetAssetDirectory();
-        if (!assetDir.empty() && TEFileSystem::IsDirectory(assetDir))
+        const auto &assets = GetCachedAssetsForType(typeLabel);
+        for (size_t i = 0; i < assets.Num(); ++i)
         {
-            TEArray<TEString> diskTextures = TEFileSystem::GetFiles(assetDir, ".tetexture", true);
-            for (const auto &texPath : diskTextures)
-            {
-                AssetRegistry::RegisterPath(texPath);
-            }
-        }
-
-        // Strictly query .tetexture engine assets only
-        auto textureAssets = AssetRegistry::GetAssetsByExtensions({".tetexture"});
-        for (const auto &pair : textureAssets)
-        {
-            AssetHandle aHandle = pair.Key;
-            TEString aPath = pair.Value;
-            bool isSelected = (handle == aHandle);
+            AssetHandle aHandle = assets[i].Key;
+            const TEString &aPath = assets[i].Value;
             TEString displayName = aPath.GetStem();
-            if (TimeGUI::Selectable(displayName.c_str(), isSelected))
+            if (!s_AssetSearch.IsEmpty() && !displayName.Contains(s_AssetSearch, ESearchCase::IgnoreCase))
+                continue;
+            bool isSelected = (handle == aHandle);
+            if (TimeGUI::Selectable((displayName + "##" + TEString::FromUInt64(aHandle)).c_str(), isSelected))
             {
                 handle = aHandle;
-                outTexture = AssetManager::GetAsset<Texture>(handle);
                 changed = true;
             }
         }
         TimeGUI::EndCombo();
     }
 
-    // 2. Drag & Drop target strictly accepting .tetexture assets
+    // Drag & Drop target accepting any extension registered for expectedAssetType
     if (TimeGUI::BeginDragDropTarget())
     {
         if (const auto *payload = TimeGUI::AcceptDragDropPayload("TE_DND_ASSET_PATH"))
         {
             TEString assetPath = TEString((const char *)payload->Data, payload->DataSize);
             TEString ext = assetPath.GetExtension();
-            if (ext.Equals(".tetexture", ESearchCase::IgnoreCase))
+            TEArray<TEString> allowed = TEReflectionRegistry::Get().GetExtensionsForAssetType(typeLabel);
+            bool matches = allowed.Num() == 0;
+            for (size_t i = 0; i < allowed.Num(); ++i)
+            {
+                if (ext.Equals(allowed[i], ESearchCase::IgnoreCase))
+                {
+                    matches = true;
+                    break;
+                }
+            }
+            if (matches)
             {
                 handle = AssetRegistry::RegisterPath(assetPath);
-                outTexture = AssetManager::GetAsset<Texture>(handle);
                 changed = true;
             }
         }
         TimeGUI::EndDragDropTarget();
     }
 
-    if (changed && outDirty)
+    if (handle != 0)
     {
-        *outDirty = true;
+        TimeGUI::SameLine();
+        if (TimeGUI::Button(("X##Clear_" + label).c_str()))
+        {
+            handle = 0;
+            changed = true;
+        }
     }
+
+    if (changed && outDirty)
+        *outDirty = true;
+
+    return changed;
+}
+
+bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyValue &value, bool *outDirty)
+{
+    bool changed = false;
+
+    if (value.Container == TEContainerKind::Array || value.Type == EDataPropertyType::Array)
+    {
+        TEString elemType = value.GetTypeName();
+        auto &elems = value.EnsureArrayElements();
+        if (TimeGUI::TreeNode((label + " [" + TEString::FromInt(elems.Num()) + " " + elemType + "]").c_str()))
+        {
+            if (TimeGUI::Button(("+ Add Element##" + label).c_str()))
+            {
+                elems.Add(DataPropertyValue::CreateDefaultForType(elemType, TEContainerKind::Single));
+                changed = true;
+            }
+            int removeIdx = -1;
+            for (size_t i = 0; i < elems.Num(); ++i)
+            {
+                TEString elemLabel = "[" + TEString::FromInt(static_cast<int>(i)) + "]##" + label;
+                if (DrawPropertyValueEditor(elemLabel, elems[i], outDirty))
+                    changed = true;
+                TimeGUI::SameLine();
+                if (TimeGUI::Button(("X##Rem_" + label + "_" + TEString::FromInt(static_cast<int>(i))).c_str()))
+                    removeIdx = static_cast<int>(i);
+            }
+            if (removeIdx >= 0)
+            {
+                elems.RemoveAt(static_cast<size_t>(removeIdx));
+                changed = true;
+            }
+            TimeGUI::TreePop();
+        }
+        if (changed && outDirty)
+            *outDirty = true;
+        return changed;
+    }
+
+    switch (value.Type)
+    {
+    case EDataPropertyType::Int:
+    {
+        int v = value.IntVal;
+        if (TimeGUI::DragInt(label.c_str(), &v))
+        {
+            value.IntVal = v;
+            changed = true;
+        }
+        break;
+    }
+    case EDataPropertyType::Int64:
+    {
+        int v = static_cast<int>(value.Int64Val);
+        if (TimeGUI::DragInt(label.c_str(), &v))
+        {
+            value.Int64Val = static_cast<int64_t>(v);
+            changed = true;
+        }
+        break;
+    }
+    case EDataPropertyType::Float:
+    {
+        if (TimeGUI::DragFloat(label.c_str(), &value.FloatVal, 0.1f))
+            changed = true;
+        break;
+    }
+    case EDataPropertyType::Double:
+    {
+        float v = static_cast<float>(value.DoubleVal);
+        if (TimeGUI::DragFloat(label.c_str(), &v, 0.1f))
+        {
+            value.DoubleVal = static_cast<double>(v);
+            changed = true;
+        }
+        break;
+    }
+    case EDataPropertyType::Bool:
+    {
+        if (TimeGUI::Checkbox(label.c_str(), &value.BoolVal))
+            changed = true;
+        break;
+    }
+    case EDataPropertyType::String:
+    {
+        TEString s = value.GetStringVal();
+        if (TimeGUI::InputText(label.c_str(), s))
+        {
+            value.SetStringVal(s);
+            changed = true;
+        }
+        break;
+    }
+    case EDataPropertyType::Vector2:
+    {
+        float v[2] = {value.Vec2Val.x, value.Vec2Val.y};
+        if (TimeGUI::DragFloat2(label.c_str(), v, 0.1f))
+        {
+            value.Vec2Val = TEVector2(v[0], v[1]);
+            changed = true;
+        }
+        break;
+    }
+    case EDataPropertyType::Vector4:
+    {
+        float v[4] = {value.Vec4Val.x, value.Vec4Val.y, value.Vec4Val.z, value.Vec4Val.w};
+        if (TimeGUI::DragFloat4(label.c_str(), v, 0.1f))
+        {
+            value.Vec4Val = TEVector4(v[0], v[1], v[2], v[3]);
+            changed = true;
+        }
+        break;
+    }
+    case EDataPropertyType::Color:
+    {
+        float c[4] = {value.ColorVal.r, value.ColorVal.g, value.ColorVal.b, value.ColorVal.a};
+        if (TimeGUI::ColorEdit4(label.c_str(), c))
+        {
+            value.ColorVal = TEColor(c[0], c[1], c[2], c[3]);
+            changed = true;
+        }
+        break;
+    }
+    case EDataPropertyType::AssetHandle:
+    {
+        if (DrawAssetPicker(label, value.HandleVal, value.GetTypeName(), outDirty))
+            changed = true;
+        break;
+    }
+    case EDataPropertyType::Enum:
+    {
+        TEString typeName = value.GetTypeName();
+        const TEEnum *en = TEReflectionRegistry::Get().FindEnum(typeName);
+        if (en && en->Entries.Num() > 0)
+        {
+            TEString current = en->FindDisplayNameByValue(value.EnumVal);
+            if (current.IsEmpty())
+                current = en->Entries[0].DisplayName;
+            if (TimeGUI::BeginCombo(label.c_str(), current.c_str()))
+            {
+                for (size_t i = 0; i < en->Entries.Num(); ++i)
+                {
+                    const TEEnumEntry &entry = en->Entries[i];
+                    bool selected = (value.EnumVal == entry.Value);
+                    if (TimeGUI::Selectable(entry.DisplayName.c_str(), selected))
+                    {
+                        value.EnumVal = entry.Value;
+                        value.SetEnumName(entry.Name);
+                        changed = true;
+                    }
+                }
+                TimeGUI::EndCombo();
+            }
+        }
+        else
+        {
+            int v = static_cast<int>(value.EnumVal);
+            if (TimeGUI::DragInt(label.c_str(), &v))
+            {
+                value.EnumVal = static_cast<int64_t>(v);
+                changed = true;
+            }
+        }
+        break;
+    }
+    case EDataPropertyType::Struct:
+    {
+        TEString typeName = value.GetTypeName();
+        auto &fields = value.EnsureStructFields();
+        if (TimeGUI::TreeNode((label + " (" + typeName + ")").c_str()))
+        {
+            if (const TEStruct *st = TEReflectionRegistry::Get().FindStruct(typeName))
+            {
+                for (size_t i = 0; i < st->Properties.Num(); ++i)
+                {
+                    const TEProperty &prop = st->Properties[i];
+                    if (!fields.Find(prop.GetName()))
+                        fields[prop.GetName()] = DataPropertyValue::CreateDefaultForType(prop.GetTypeName(), prop.GetContainerKind());
+                    if (DrawPropertyValueEditor(prop.GetName() + "##" + label + "_" + prop.GetName(), fields[prop.GetName()], outDirty))
+                        changed = true;
+                }
+            }
+            TimeGUI::TreePop();
+        }
+        break;
+    }
+    case EDataPropertyType::ClassRef:
+    {
+        TEString className = value.GetClassRefName();
+        if (DrawTypePicker(label, className, nullptr, TETypeFilter_Class))
+        {
+            value.SetClassRefName(className);
+            changed = true;
+        }
+        break;
+    }
+    case EDataPropertyType::Array:
+        break;
+    }
+
+    if (changed && outDirty)
+        *outDirty = true;
 
     return changed;
 }

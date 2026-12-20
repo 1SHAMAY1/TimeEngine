@@ -19,7 +19,7 @@ void AssetRegistry::RegisterBuiltinAssetTypes()
         reg.RegisterAssetType(typeName, TEString(exts).Split(';'), icon, "Asset", TETypeSource::Native, "");
     };
 
-    registerBuiltIn("Texture", ".png;.jpg;.jpeg;.bmp;.tga", "Assets/Visual/TextureIcon");
+    registerBuiltIn("Texture", ".tetexture;.png;.jpg;.jpeg;.bmp;.tga", "Assets/Visual/TextureIcon");
     registerBuiltIn("Sprite", ".tesprite", "Assets/Visual/SpriteIcon");
     registerBuiltIn("SpriteSheet", ".tesheet", "Assets/Visual/SpriteSheetIcon");
     registerBuiltIn("TileSet", ".tetileset", "Assets/World/TileSetIcon");

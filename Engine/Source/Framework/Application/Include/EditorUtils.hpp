@@ -1,5 +1,7 @@
 #pragma once
 #include "Asset.hpp"
+#include "DataAsset.hpp"
+#include "Reflection/TEReflection.hpp"
 #include "PreRequisites.h"
 #include "TFunctionLibrary.hpp"
 #include "MathUtils.hpp"
@@ -165,9 +167,17 @@ public:
     static void DrawFileBrowserModal();
     static bool IsFileBrowserOpen();
 
-    // -- Texture Asset Picker Dropdown with Drag-and-Drop Slot ----------
-    static bool DrawTextureAssetPicker(const TEString &label, AssetHandle &handle, TERef<class Texture> &outTexture,
-                                       bool *outDirty = nullptr);
+    // -- Unified Reflection Type Picker (Primitives, Enums, Structs, Assets, Classes) --
+    static bool DrawTypePicker(const TEString &id, TEString &inOutTypeName,
+                               TEContainerKind *inOutContainer = nullptr,
+                               uint32_t filterFlags = TETypeFilter_All);
+
+    // -- Unified Asset Picker Dropdown with Search, Clear & Drag-and-Drop Slot ----------
+    static bool DrawAssetPicker(const TEString &label, AssetHandle &handle, const TEString &expectedAssetType,
+                                bool *outDirty = nullptr);
+
+    // -- Unified Dynamic Property Value Editor (Primitive / Enum / Struct / Asset / ClassRef / Array) --
+    static bool DrawPropertyValueEditor(const TEString &label, DataPropertyValue &value, bool *outDirty = nullptr);
 
     template <typename T, typename... Args> static TERef<T> CreateEditorResource(Args &&...args)
     {
