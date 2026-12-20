@@ -124,6 +124,7 @@ public:
                 if (clicked)
                     pendingRemove = comp;
                 TimeGUI::SetCursorScreenPos(prev);
+                TimeGUI::Dummy(TEVector2(0.0f, 0.0f));
             }
 
             if (open && meta)
@@ -203,6 +204,7 @@ private:
                     m_SelectedNodeID = parent != 0 ? parent : container.GetRootID();
                 dirty = true;
                 TimeGUI::SetCursorScreenPos(prev);
+                TimeGUI::Dummy(TEVector2(0.0f, 0.0f));
                 if (open)
                     TimeGUI::TreePop();
                 return;
@@ -213,6 +215,7 @@ private:
                                         TEVector2(bx + sz - 2.0f, by + sz - 2.0f),
                                         hov ? TIMEGUI_COL32(255, 95, 95, 255) : TIMEGUI_COL32(170, 120, 120, 180));
             TimeGUI::SetCursorScreenPos(prev);
+            TimeGUI::Dummy(TEVector2(0.0f, 0.0f));
         }
 
         if (open)

@@ -4,6 +4,12 @@
 #include "UIWidget.hpp"
 #include "UIWidgetRegistry.hpp"
 #include "Widgets/UIContainers.hpp"
+#include "Widgets/UITextBox.hpp"
+#include "Widgets/UIToggleSwitch.hpp"
+#include "Widgets/UISearchBar.hpp"
+#include "Widgets/UITileView.hpp"
+#include "Widgets/UITreeView.hpp"
+#include "Widgets/UICodeEdit.hpp"
 #include "TimeGUI.hpp"
 
 // Helper: always renders textured widgets through 9-slice (default [0,0,0,0] acts as full image).
@@ -355,5 +361,19 @@ inline static bool s_UIContainerWidgets_Reg = []() {
                  [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UIScrollBox>(TEVector2(240.0f, 160.0f), id); });
     reg.Register("UIStackBox", "Stack Box", "Layout",
                  [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UIStackBox>(EUIStackOrientation::Vertical, 4.0f, id); });
+    reg.Register("UISizeBox", "Size Box", "Layout",
+                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UISizeBox>(TEVector2(180.0f, 120.0f), id); });
+    reg.Register("UITextBox", "Text Box", "Input",
+                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UITextBox>("Enter text...", id); });
+    reg.Register("UIToggleSwitch", "Toggle Switch", "Input",
+                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UIToggleSwitch>(false, TEVector2(52.0f, 28.0f), id); });
+    reg.Register("UISearchBar", "Search Bar", "Input",
+                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UISearchBar>("Search...", id); });
+    reg.Register("UITileView", "Tile View", "Display",
+                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UITileView>(TEVector2(96.0f, 110.0f), id); });
+    reg.Register("UITreeView", "Tree View", "Display",
+                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UITreeView>(id); });
+    reg.Register("UICodeEdit", "Code Editor", "Advanced",
+                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UICodeEdit>(id); });
     return true;
 }();

@@ -80,6 +80,18 @@ static TEString NormalizeUIWidgetType(const TEString &keyword)
         return "UIGridPanel";
     if (keyword.Equals("UISpacer", ESearchCase::IgnoreCase) || keyword.Equals("spacer", ESearchCase::IgnoreCase))
         return "UISpacer";
+    if (keyword.Equals("UITextBox", ESearchCase::IgnoreCase) || keyword.Equals("textbox", ESearchCase::IgnoreCase))
+        return "UITextBox";
+    if (keyword.Equals("UIToggleSwitch", ESearchCase::IgnoreCase) || keyword.Equals("toggle", ESearchCase::IgnoreCase))
+        return "UIToggleSwitch";
+    if (keyword.Equals("UISearchBar", ESearchCase::IgnoreCase) || keyword.Equals("searchbar", ESearchCase::IgnoreCase))
+        return "UISearchBar";
+    if (keyword.Equals("UITileView", ESearchCase::IgnoreCase) || keyword.Equals("tileview", ESearchCase::IgnoreCase))
+        return "UITileView";
+    if (keyword.Equals("UITreeView", ESearchCase::IgnoreCase) || keyword.Equals("treeview", ESearchCase::IgnoreCase))
+        return "UITreeView";
+    if (keyword.Equals("UICodeEdit", ESearchCase::IgnoreCase) || keyword.Equals("codeedit", ESearchCase::IgnoreCase))
+        return "UICodeEdit";
     return keyword;
 }
 
@@ -131,6 +143,8 @@ void UIAssetEditor::CollectPreviewNodes(const DSLBlock &block, int parentIndex)
             if (DualViewDSLParser::ParseFloatArray(*sz, vals) && vals.Num() >= 2)
                 def.Size = TEVector2(vals[0], vals[1]);
         }
+        def.CanvasSlot.Offsets.Right = def.Size.x;
+        def.CanvasSlot.Offsets.Bottom = def.Size.y;
         const TEString *posProp = block.Properties.Find("position");
         if (!posProp)
             posProp = block.Properties.Find("pos");
@@ -457,22 +471,9 @@ void UIAssetEditor::DrawEditor(EditorTab &tab)
         TimeGUI::EndChild();
 
         TimeGUI::Spacing();
-        if (TimeGUI::Button("Widget Details", TEVector2(leftW * 0.46f, 22.0f)))
-            m_LeftTab = 0;
-        TimeGUI::SameLine();
-        if (TimeGUI::Button("ECS Components", TEVector2(-1.0f, 22.0f)))
-            m_LeftTab = 1;
+        TimeGUI::TextColored(TEColor(0.65f, 0.85f, 1.0f, 1.0f), "Widget Details");
         TimeGUI::Separator();
-
-        if (m_LeftTab == 0)
-        {
-            DrawSelectedWidgetDetails(tab);
-        }
-        else if (m_WorkingAsset)
-        {
-            if (m_ECSHierarchyPanel.Draw(m_WorkingAsset->GetComponentContainer(), "UIAssetECSAddComp"))
-                AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
+        DrawSelectedWidgetDetails(tab);
     }
     TimeGUI::EndChild();
 
@@ -537,24 +538,29 @@ void UIAssetEditor::DrawHierarchyNodeRecursive(int index, EditorTab &tab)
     {
         TEVector2 rMin = TimeGUI::GetItemRectMin();
         TEVector2 rMax = TimeGUI::GetItemRectMax();
-        float sz = Max(14.0f, (rMax.y - rMin.y) - 4.0f);
+        float sz = Max(16.0f, (rMax.y - rMin.y) - 2.0f);
         float bx = rMax.x - sz - 2.0f;
         float by = rMin.y + (rMax.y - rMin.y - sz) * 0.5f;
-        TEVector2 prev = TimeGUI::GetCursorScreenPos();
-        TimeGUI::SetCursorScreenPos(TEVector2(bx, by));
-        bool del = TimeGUI::InvisibleButton(("##DelUINode_" + TEString::FromInt(index)).c_str(), TEVector2(sz, sz));
-        bool hov = TimeGUI::IsItemHovered();
+        TEVector2 mouse = TimeGUI::GetMousePos();
+        bool hov = (mouse.x >= bx && mouse.x <= bx + sz && mouse.y >= by && mouse.y <= by + sz);
         TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
         UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", TEVector2(bx + 2.0f, by + 2.0f),
                                     TEVector2(bx + sz - 2.0f, by + sz - 2.0f),
-                                    hov ? TIMEGUI_COL32(255, 95, 95, 255) : TIMEGUI_COL32(170, 120, 120, 180));
-        TimeGUI::SetCursorScreenPos(prev);
-        TimeGUI::Dummy(TEVector2(0.0f, 0.0f));
-        if (del)
+                                    hov ? TIMEGUI_COL32(255, 80, 80, 255) : TIMEGUI_COL32(200, 120, 120, 200));
+        if (hov && TimeGUI::IsMouseClicked(0))
         {
-            m_PreviewNodes.RemoveAt(static_cast<size_t>(index));
+            int removeIdx = index;
+            // Remove subtree or re-parent children safely
+            for (int c = static_cast<int>(m_PreviewNodes.Num()) - 1; c >= 0; --c)
+            {
+                if (m_PreviewNodes[static_cast<size_t>(c)].ParentIndex == removeIdx)
+                    m_PreviewNodes[static_cast<size_t>(c)].ParentIndex = node.ParentIndex;
+                else if (m_PreviewNodes[static_cast<size_t>(c)].ParentIndex > removeIdx)
+                    m_PreviewNodes[static_cast<size_t>(c)].ParentIndex--;
+            }
+            m_PreviewNodes.RemoveAt(static_cast<size_t>(removeIdx));
             if (m_SelectedNodeIndex >= static_cast<int>(m_PreviewNodes.Num()))
-                m_SelectedNodeIndex = -1;
+                m_SelectedNodeIndex = m_PreviewNodes.IsEmpty() ? -1 : 0;
             SyncNodesToScript(tab);
             if (open)
                 TimeGUI::TreePop();
@@ -817,34 +823,72 @@ void UIAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
     m_PreviewRoot->Draw();
 
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+
+    TEFunction<bool(int, TEVector2 &, TEVector2 &)> computeNodeRect = [&](int idx, TEVector2 &outMin, TEVector2 &outMax) -> bool
+    {
+        if (idx < 0 || idx >= static_cast<int>(m_PreviewNodes.Num()))
+            return false;
+        const auto &n = m_PreviewNodes[static_cast<size_t>(idx)];
+        if (n.ParentIndex < 0)
+        {
+            outMin = origin + n.Position;
+            outMax = outMin + TEVector2(Max(20.0f, n.Size.x), Max(20.0f, n.Size.y));
+            return true;
+        }
+        TEVector2 pMin(0.0f, 0.0f), pMax(0.0f, 0.0f);
+        if (!computeNodeRect(n.ParentIndex, pMin, pMax))
+            return false;
+        const auto &pNode = m_PreviewNodes[static_cast<size_t>(n.ParentIndex)];
+        TEVector2 innerOrigin(pMin.x + pNode.Padding.Left, pMin.y + pNode.Padding.Top);
+        TEVector2 innerSize(Max(0.0f, (pMax.x - pMin.x) - pNode.Padding.Left - pNode.Padding.Right),
+                            Max(0.0f, (pMax.y - pMin.y) - pNode.Padding.Top - pNode.Padding.Bottom));
+
+        const UICanvasSlot &slot = n.CanvasSlot;
+        bool hasAnchor = (slot.Anchors.Minimum.x != 0.0f || slot.Anchors.Minimum.y != 0.0f ||
+                          slot.Anchors.Maximum.x != 0.0f || slot.Anchors.Maximum.y != 0.0f);
+        TEVector2 drawPos = n.Position;
+        TEVector2 drawSize(Max(20.0f, n.Size.x), Max(20.0f, n.Size.y));
+        if (hasAnchor)
+        {
+            UICanvasSlot eff = slot;
+            if (eff.Anchors.Minimum.x == eff.Anchors.Maximum.x && n.Size.x > 0.0f)
+                eff.Offsets.Right = n.Size.x;
+            if (eff.Anchors.Minimum.y == eff.Anchors.Maximum.y && n.Size.y > 0.0f)
+                eff.Offsets.Bottom = n.Size.y;
+            TEVector4 r = eff.ResolveRect(innerSize);
+            drawPos = TEVector2(r.x, r.y);
+            drawSize = TEVector2(Max(20.0f, r.z), Max(20.0f, r.w));
+        }
+        outMin = innerOrigin + drawPos;
+        outMax = outMin + drawSize;
+        return true;
+    };
+
     if (m_DebugOverlay)
     {
-        DrawWidgetDebugRecursive(dl, m_PreviewRoot, origin);
-        // Padding inner guide for selected container & 9-slice guides
-        if (m_SelectedNodeIndex >= 0 && m_SelectedNodeIndex < static_cast<int>(m_PreviewNodes.Num()))
+        for (size_t i = 0; i < m_PreviewNodes.Num(); ++i)
         {
-            const auto &dbgNode = m_PreviewNodes[static_cast<size_t>(m_SelectedNodeIndex)];
-            TEVector2 basePos = dbgNode.Position;
-            int p = dbgNode.ParentIndex;
-            int s = 0;
-            while (p >= 0 && p < static_cast<int>(m_PreviewNodes.Num()) && s++ < 32)
-            {
-                basePos = basePos + m_PreviewNodes[static_cast<size_t>(p)].Position +
-                          TEVector2(m_PreviewNodes[static_cast<size_t>(p)].Padding.Left,
-                                    m_PreviewNodes[static_cast<size_t>(p)].Padding.Top);
-                p = m_PreviewNodes[static_cast<size_t>(p)].ParentIndex;
-            }
-            TEVector2 dMin = origin + basePos;
-            TEVector2 dMax = dMin + dbgNode.Size;
+            TEVector2 dMin(0.0f, 0.0f), dMax(0.0f, 0.0f);
+            if (!computeNodeRect(static_cast<int>(i), dMin, dMax))
+                continue;
+            const auto &dbgNode = m_PreviewNodes[i];
+            dl.AddRect(dMin, dMax, TIMEGUI_COL32(80, 210, 255, 200), 0.0f, 0, 1.1f);
+            TEString tag = dbgNode.ID + " [" + dbgNode.Type + "] " +
+                           TEString::FromInt(static_cast<int>(dMax.x - dMin.x)) + "x" +
+                           TEString::FromInt(static_cast<int>(dMax.y - dMin.y));
+            dl.AddText(TEVector2(dMin.x + 3.0f, dMin.y + 2.0f), TIMEGUI_COL32(130, 235, 255, 240), tag.c_str());
+
             const auto &pad = dbgNode.Padding;
-            if (pad.Left > 0.0f || pad.Top > 0.0f || pad.Right > 0.0f || pad.Bottom > 0.0f)
+            if (i == static_cast<size_t>(m_SelectedNodeIndex) &&
+                (pad.Left > 0.0f || pad.Top > 0.0f || pad.Right > 0.0f || pad.Bottom > 0.0f))
             {
                 dl.AddRect(TEVector2(dMin.x + pad.Left, dMin.y + pad.Top),
                            TEVector2(dMax.x - pad.Right, dMax.y - pad.Bottom),
                            TIMEGUI_COL32(80, 235, 130, 175), 0.0f, 0, 1.0f);
             }
             const auto &ns = dbgNode.NineSliceMargins;
-            if (ns.Left > 0.0f || ns.Top > 0.0f || ns.Right > 0.0f || ns.Bottom > 0.0f)
+            if (i == static_cast<size_t>(m_SelectedNodeIndex) &&
+                (ns.Left > 0.0f || ns.Top > 0.0f || ns.Right > 0.0f || ns.Bottom > 0.0f))
             {
                 uint32_t nsCol = TIMEGUI_COL32(190, 120, 255, 200);
                 if (ns.Left > 0.0f)
@@ -863,42 +907,34 @@ void UIAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
     if (m_SelectedNodeIndex >= 0 && m_SelectedNodeIndex < static_cast<int>(m_PreviewNodes.Num()))
     {
         UIWidgetNodeDef &sel = m_PreviewNodes[static_cast<size_t>(m_SelectedNodeIndex)];
-        TEVector2 wPos = sel.Position;
-        int curParent = sel.ParentIndex;
-        int safety = 0;
-        while (curParent >= 0 && curParent < static_cast<int>(m_PreviewNodes.Num()) && safety++ < 32)
+        TEVector2 wMin(0.0f, 0.0f), wMax(0.0f, 0.0f);
+        if (computeNodeRect(m_SelectedNodeIndex, wMin, wMax))
         {
-            const auto &pNode = m_PreviewNodes[static_cast<size_t>(curParent)];
-            wPos = wPos + pNode.Position + TEVector2(pNode.Padding.Left, pNode.Padding.Top);
-            curParent = pNode.ParentIndex;
-        }
-        TEVector2 wMin = origin + wPos;
-        TEVector2 wMax = wMin + TEVector2(Max(20.0f, sel.Size.x), Max(20.0f, sel.Size.y));
+            dl.AddRect(wMin, wMax, TIMEGUI_COL32(255, 195, 55, 220), 2.0f, 0, 1.5f);
 
-        dl.AddRect(wMin, wMax, TIMEGUI_COL32(255, 195, 55, 220), 2.0f, 0, 1.5f);
-
-        TEVector2 mouse = TimeGUI::GetMousePos();
-        bool insideSel = (mouse.x >= wMin.x && mouse.x <= wMax.x && mouse.y >= wMin.y && mouse.y <= wMax.y);
-        if (!m_IsDraggingPreviewNode && insideSel && TimeGUI::IsWindowHovered() && TimeGUI::IsMouseClicked(0))
-        {
-            m_IsDraggingPreviewNode = true;
-            m_DragStartMouse = mouse;
-            m_DragStartPos = sel.Position;
-        }
-        if (m_IsDraggingPreviewNode)
-        {
-            if (TimeGUI::IsMouseDown(0))
+            TEVector2 mouse = TimeGUI::GetMousePos();
+            bool insideSel = (mouse.x >= wMin.x && mouse.x <= wMax.x && mouse.y >= wMin.y && mouse.y <= wMax.y);
+            if (sel.ParentIndex >= 0 && !m_IsDraggingPreviewNode && insideSel && TimeGUI::IsWindowHovered() && TimeGUI::IsMouseClicked(0))
             {
-                TEVector2 delta = mouse - m_DragStartMouse;
-                sel.Position = m_DragStartPos + delta;
-                sel.CanvasSlot.Offsets.Left = sel.Position.x;
-                sel.CanvasSlot.Offsets.Top = sel.Position.y;
-                RebuildPreviewTree();
+                m_IsDraggingPreviewNode = true;
+                m_DragStartMouse = mouse;
+                m_DragStartPos = sel.Position;
             }
-            else
+            if (m_IsDraggingPreviewNode)
             {
-                m_IsDraggingPreviewNode = false;
-                SyncNodesToScript(tab);
+                if (TimeGUI::IsMouseDown(0))
+                {
+                    TEVector2 delta = mouse - m_DragStartMouse;
+                    sel.Position = m_DragStartPos + delta;
+                    sel.CanvasSlot.Offsets.Left = sel.Position.x;
+                    sel.CanvasSlot.Offsets.Top = sel.Position.y;
+                    RebuildPreviewTree();
+                }
+                else
+                {
+                    m_IsDraggingPreviewNode = false;
+                    SyncNodesToScript(tab);
+                }
             }
         }
     }
