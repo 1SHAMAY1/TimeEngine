@@ -24,7 +24,6 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
-          fetch-depth: 1
 
       - name: Get changed files
         id: changed-files
@@ -44,8 +43,9 @@ jobs:
       - name: Run clang-format and fix
         if: steps.changed-files.outputs.any_changed == 'true'
         shell: bash
+        env:
+          CHANGED_FILES: ${{ steps.changed-files.outputs.all_changed_files }}
         run: |
-          CHANGED_FILES="${{ steps.changed-files.outputs.all_changed_files }}"
           if [ -n "$CHANGED_FILES" ]; then
             for file in $CHANGED_FILES; do
               if [ -f "$file" ]; then
@@ -72,7 +72,7 @@ jobs:
               echo ""
               echo "Formatting differences were detected in your PR. Because this PR is from a fork, GitHub Actions cannot auto-commit directly to your branch."
               echo ""
-              echo 'Please run `clang-format -i <file>` locally on all changed files, commit, and push.'
+              echo "Please run \`clang-format -i <file>\` locally on all changed files, commit, and push."
             } >> "$GITHUB_STEP_SUMMARY"
             git diff
             exit 1

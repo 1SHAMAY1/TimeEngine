@@ -22,7 +22,7 @@ jobs:
     outputs:
       has_code_changes: ${{ steps.filter.outputs.code_any_changed }}
     steps:
-      - name: Checkout repository
+      - name: Checkout repository (treeless clone)
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -91,17 +91,14 @@ jobs:
           path: ThirdParty/Premake/Linux
           key: premake5-linux-v5.0.0-beta4
 
-      - name: Install Premake5
-        if: steps.premake-cache.outputs.cache-hit != 'true'
+      - name: Install Premake5 & Run Architecture Rules Check
         run: |
-          mkdir -p ThirdParty/Premake/Linux
-          wget -q https://github.com/premake/premake-core/releases/download/v5.0.0-beta4/premake-5.0.0-beta4-linux.tar.gz
-          tar -xzf premake-5.0.0-beta4-linux.tar.gz -C ThirdParty/Premake/Linux
-          rm -f premake-5.0.0-beta4-linux.tar.gz
-          chmod +x ThirdParty/Premake/Linux/premake5
-
-      - name: Run Architecture Rules Check
-        run: |
+          if [ ! -f ThirdParty/Premake/Linux/premake5 ]; then
+            mkdir -p ThirdParty/Premake/Linux
+            wget -q https://github.com/premake/premake-core/releases/download/v5.0.0-beta4/premake-5.0.0-beta4-linux.tar.gz
+            tar -xzf premake-5.0.0-beta4-linux.tar.gz -C ThirdParty/Premake/Linux
+            rm -f premake-5.0.0-beta4-linux.tar.gz
+          fi
           chmod +x ThirdParty/Premake/Linux/premake5
           ThirdParty/Premake/Linux/premake5 --file=Premake5.lua check-rules
 
@@ -189,7 +186,6 @@ jobs:
             compiler: xcode
             action: xcode
             use_ccache: false
-
     steps:
       - name: Checkout code (shallow)
         uses: actions/checkout@v4
@@ -197,24 +193,57 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
-      # ---------------- Linux Dependencies ----------------
-      - name: Install Linux System Dependencies
-        if: matrix.os_type == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ${{ matrix.cc }} libgl1-mesa-dev libglu1-mesa-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxxf86vm-dev xorg-dev libvulkan-dev libasound2-dev libpulse-dev zenity
+      - name: Setup ccache
+        if: matrix.use_ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ccache-${{ matrix.os_type }}-${{ matrix.compiler }}-${{ github.ref_name }}
+          restore-keys: |
+            ccache-${{ matrix.os_type }}-${{ matrix.compiler }}-${{ github.event.repository.default_branch }}
+            ccache-${{ matrix.os_type }}-${{ matrix.compiler }}-
+          max-size: 1G
 
-      # ---------------- Premake5 Cache & Install ----------------
       - name: Cache Premake5 (Linux)
         if: matrix.os_type == 'linux'
-        id: premake-cache-linux
         uses: actions/cache@v4
         with:
           path: ThirdParty/Premake/Linux
           key: premake5-linux-v5.0.0-beta4
 
+      - name: Cache Premake5 (Windows)
+        if: matrix.os_type == 'windows'
+        uses: actions/cache@v4
+        with:
+          path: ThirdParty/Premake/Windows
+          key: premake5-windows-v5.0.0-beta4
+
+      - name: Cache Premake5 (macOS)
+        if: matrix.os_type == 'macos'
+        uses: actions/cache@v4
+        with:
+          path: ThirdParty/Premake/Mac
+          key: premake5-macos-v5.0.0-beta4
+
+      - name: Cache Prebuilt ThirdParty Dependencies
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ThirdParty/Customizable_Logger/build
+            ThirdParty/GLFW/build
+          key: deps-${{ matrix.os_type }}-${{ matrix.compiler }}-${{ hashFiles('ThirdParty/Customizable_Logger/**', 'ThirdParty/GLFW/**') }}
+
+      # -------------------- LINUX --------------------
+      - name: Install Linux System Dependencies
+        if: matrix.os_type == 'linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ${{ matrix.cc }} libgl1-mesa-dev libglu1-mesa-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxxf86vm-dev xorg-dev libvulkan-dev libasound2-dev libpulse-dev zenity
+
       - name: Install Premake5 (Linux)
         if: matrix.os_type == 'linux'
+        shell: bash
         run: |
           if [ ! -f ThirdParty/Premake/Linux/premake5 ]; then
             mkdir -p ThirdParty/Premake/Linux
@@ -225,66 +254,9 @@ jobs:
           chmod +x ThirdParty/Premake/Linux/premake5
           sudo ln -sf "$(pwd)/ThirdParty/Premake/Linux/premake5" /usr/local/bin/premake5
 
-      - name: Cache Premake5 (macOS)
-        if: matrix.os_type == 'macos'
-        id: premake-cache-macos
-        uses: actions/cache@v4
-        with:
-          path: ThirdParty/Premake/Mac
-          key: premake5-macos-v5.0.0-beta4
-
-      - name: Install Premake5 (macOS)
-        if: matrix.os_type == 'macos'
-        run: |
-          if [ ! -f ThirdParty/Premake/Mac/premake5 ]; then
-            mkdir -p ThirdParty/Premake/Mac
-            wget -q https://github.com/premake/premake-core/releases/download/v5.0.0-beta4/premake-5.0.0-beta4-macosx.tar.gz
-            tar -xzf premake-5.0.0-beta4-macosx.tar.gz -C ThirdParty/Premake/Mac
-            rm -f premake-5.0.0-beta4-macosx.tar.gz
-          fi
-          chmod +x ThirdParty/Premake/Mac/premake5
-          sudo ln -sf "$(pwd)/ThirdParty/Premake/Mac/premake5" /usr/local/bin/premake5
-
-      - name: Cache Premake5 (Windows)
-        if: matrix.os_type == 'windows'
-        id: premake-cache-windows
-        uses: actions/cache@v4
-        with:
-          path: ThirdParty/Premake/Windows
-          key: premake5-windows-v5.0.0-beta4
-
-      - name: Install Premake5 (Windows)
-        if: matrix.os_type == 'windows'
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "ThirdParty\Premake\Windows\premake5.exe")) {
-            New-Item -ItemType Directory -Force -Path "ThirdParty\Premake\Windows" | Out-Null
-            Invoke-WebRequest -Uri "https://github.com/premake/premake-core/releases/download/v5.0.0-beta4/premake-5.0.0-beta4-windows.zip" -OutFile "premake5.zip"
-            Expand-Archive -Path "premake5.zip" -DestinationPath "ThirdParty\Premake\Windows" -Force
-            Remove-Item "premake5.zip" -Force
-          }
-          echo "$((Get-Item .).FullName)\ThirdParty\Premake\Windows" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-
-      # ---------------- Compiler Cache (ccache) ----------------
-      - name: Setup ccache
-        if: matrix.use_ccache
-        uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          key: ccache-${{ matrix.os_type }}-${{ matrix.compiler }}
-
-      # ---------------- ThirdParty Prebuilt Dependency Cache ----------------
-      - name: Cache Prebuilt ThirdParty Dependencies
-        id: deps-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            ThirdParty/Customizable_Logger/build
-            ThirdParty/GLFW/build
-          key: deps-${{ matrix.os_type }}-${{ matrix.compiler }}-${{ hashFiles('ThirdParty/Customizable_Logger/**', 'ThirdParty/GLFW/**') }}
-
-      # Linux ThirdParty Builds
       - name: Build Logger Dependency (Linux)
         if: matrix.os_type == 'linux' && steps.deps-cache.outputs.cache-hit != 'true'
+        shell: bash
         run: |
           mkdir -p ThirdParty/Customizable_Logger/build
           cd ThirdParty/Customizable_Logger/build
@@ -293,13 +265,46 @@ jobs:
 
       - name: Build GLFW Dependency (Linux)
         if: matrix.os_type == 'linux' && steps.deps-cache.outputs.cache-hit != 'true'
+        shell: bash
         run: |
           mkdir -p ThirdParty/GLFW/build
           cd ThirdParty/GLFW/build
           cmake ../glfw -DGLFW_BUILD_WAYLAND=OFF -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Debug -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
           cmake --build . --config Debug --parallel
 
-      # Windows ThirdParty Builds
+      - name: Patch ThirdParty Platform Compatibility (POSIX)
+        if: matrix.os_type == 'linux' || matrix.os_type == 'macos'
+        shell: bash
+        run: |
+          python3 -c "
+          import os
+          path = 'ThirdParty/Velox/src/core/Containers.h'
+          if os.path.exists(path):
+              with open(path, 'r', encoding='utf-8') as f:
+                  content = f.read()
+              content = content.replace('#include <immintrin.h>', '#if defined(__x86_64__) || defined(_M_X64)\n#include <immintrin.h>\n#endif')
+              content = content.replace('_aligned_malloc(newWordCount * sizeof(uint64_t), 32)', 'aligned_alloc(32, newWordCount * sizeof(uint64_t))')
+              content = content.replace('_aligned_malloc(m_capacity, 64)', 'aligned_alloc(64, m_capacity)')
+              content = content.replace('_aligned_free', 'free')
+              with open(path, 'w', encoding='utf-8') as f:
+                  f.write(content)
+          "
+
+      - name: Generate Makefiles & Build (Linux)
+        if: matrix.os_type == 'linux'
+        shell: bash
+        run: |
+          premake5 gmake2 --file=Premake5.lua
+          make config=debug -j$(nproc) CC="ccache ${{ matrix.cc }}" CXX="ccache ${{ matrix.cxx }}"
+
+      - name: Run Headless Engine Tests (Linux)
+        if: matrix.os_type == 'linux'
+        shell: bash
+        run: |
+          chmod -R +x Scripts/
+          ./Scripts/Linux/RunTests.sh
+
+      # -------------------- WINDOWS --------------------
       - name: Build Logger Dependency (Windows MSVC/ClangCL)
         if: matrix.os_type == 'windows' && matrix.compiler != 'mingw' && steps.deps-cache.outputs.cache-hit != 'true'
         shell: cmd
@@ -318,7 +323,7 @@ jobs:
           if not exist build mkdir build
           cd build
           cmake .. -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
-          mingw32-make -j%NUMBER_OF_PROCESSORS% SHELL=cmd.exe
+          mingw32-make SHELL=cmd.exe -j%NUMBER_OF_PROCESSORS%
 
       - name: Build GLFW Dependency (Windows MSVC/ClangCL)
         if: matrix.os_type == 'windows' && matrix.compiler != 'mingw' && steps.deps-cache.outputs.cache-hit != 'true'
@@ -338,42 +343,19 @@ jobs:
           if not exist build mkdir build
           cd build
           cmake ../glfw -G "MinGW Makefiles" -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
-          mingw32-make -j%NUMBER_OF_PROCESSORS% SHELL=cmd.exe
+          mingw32-make SHELL=cmd.exe -j%NUMBER_OF_PROCESSORS%
 
-      # macOS ThirdParty Builds
-      - name: Build Logger Dependency (macOS)
-        if: matrix.os_type == 'macos' && steps.deps-cache.outputs.cache-hit != 'true'
+      - name: Install Premake5 (Windows)
+        if: matrix.os_type == 'windows'
+        shell: pwsh
         run: |
-          mkdir -p ThirdParty/Customizable_Logger/build
-          cd ThirdParty/Customizable_Logger/build
-          cmake .. -DCMAKE_BUILD_TYPE=Debug -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-          cmake --build . --config Debug --parallel
-
-      - name: Build GLFW Dependency (macOS)
-        if: matrix.os_type == 'macos' && steps.deps-cache.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p ThirdParty/GLFW/build
-          cd ThirdParty/GLFW/build
-          cmake ../glfw -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Debug -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-          cmake --build . --config Debug --parallel
-
-      # ---------------- Platform Compatibility Patches ----------------
-      - name: Patch ThirdParty Platform Compatibility (Linux/macOS)
-        if: matrix.os_type != 'windows'
-        run: |
-          python3 -c "
-          import os
-          path = 'ThirdParty/Velox/src/core/Containers.h'
-          if os.path.exists(path):
-              with open(path, 'r', encoding='utf-8') as f:
-                  content = f.read()
-              content = content.replace('#include <immintrin.h>', '#if defined(__x86_64__) || defined(_M_X64)\n#include <immintrin.h>\n#endif')
-              content = content.replace('_aligned_malloc(newWordCount * sizeof(uint64_t), 32)', 'aligned_alloc(32, newWordCount * sizeof(uint64_t))')
-              content = content.replace('_aligned_malloc(m_capacity, 64)', 'aligned_alloc(64, m_capacity)')
-              content = content.replace('_aligned_free', 'free')
-              with open(path, 'w', encoding='utf-8') as f:
-                  f.write(content)
-          "
+          if (-not (Test-Path "ThirdParty\Premake\Windows\premake5.exe")) {
+            New-Item -ItemType Directory -Force -Path "ThirdParty\Premake\Windows" | Out-Null
+            Invoke-WebRequest -Uri "https://github.com/premake/premake-core/releases/download/v5.0.0-beta4/premake-5.0.0-beta4-windows.zip" -OutFile "premake5.zip"
+            Expand-Archive -Path "premake5.zip" -DestinationPath "ThirdParty\Premake\Windows" -Force
+            Remove-Item "premake5.zip" -Force
+          }
+          echo "$((Get-Item .).FullName)\ThirdParty\Premake\Windows" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Patch ThirdParty Platform Compatibility (Windows)
         if: matrix.os_type == 'windows'
@@ -387,54 +369,78 @@ jobs:
             Set-Content -Path $storagePath -Value $content -NoNewline
           }
 
-      # ---------------- Generate & Build ----------------
-      - name: Generate & Build Solution (Linux)
-        if: matrix.os_type == 'linux'
-        run: |
-          premake5 gmake2 --file=Premake5.lua
-          make config=debug -j$(nproc) CC="ccache ${{ matrix.cc }}" CXX="ccache ${{ matrix.cxx }}"
-
-      - name: Run Headless Engine Tests (Linux)
-        if: matrix.os_type == 'linux'
-        run: |
-          chmod -R +x Scripts/
-          ./Scripts/Linux/RunTests.sh
-
-      - name: Generate Solution with Premake (Windows VS2022)
+      - name: Generate Solution with Premake (VS2022)
         if: matrix.os_type == 'windows' && matrix.compiler != 'mingw'
         shell: cmd
         run: ThirdParty\Premake\Windows\premake5.exe vs2022
 
-      - name: Setup MSBuild (Windows)
+      - name: Generate Solution with Premake (MinGW)
+        if: matrix.compiler == 'mingw'
+        shell: cmd
+        run: ThirdParty\Premake\Windows\premake5.exe gmake2
+
+      - name: Setup MSBuild
         if: matrix.os_type == 'windows' && matrix.compiler != 'mingw'
         uses: microsoft/setup-msbuild@v2
 
-      - name: Build Solution (Windows MSVC)
+      - name: Build Solution (MSVC)
         if: matrix.compiler == 'msvc'
         shell: cmd
         run: msbuild TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /m
 
-      - name: Build Solution (Windows ClangCL)
+      - name: Build Solution (ClangCL)
         if: matrix.compiler == 'clangcl'
         shell: cmd
         run: msbuild TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=ClangCL /m
 
-      - name: Generate & Build Solution (Windows MinGW)
+      - name: Build Solution (MinGW)
         if: matrix.compiler == 'mingw'
         shell: cmd
-        run: |
-          ThirdParty\Premake\Windows\premake5.exe gmake2
-          mingw32-make config=debug -j%NUMBER_OF_PROCESSORS% SHELL=cmd.exe CC="ccache gcc" CXX="ccache g++"
+        run: mingw32-make config=debug -j%NUMBER_OF_PROCESSORS% SHELL=cmd.exe CC="ccache gcc" CXX="ccache g++"
 
-      - name: Build with Makefiles (macOS Apple Clang)
+      # -------------------- MACOS --------------------
+      - name: Install Premake5 (macOS)
+        if: matrix.os_type == 'macos'
+        shell: bash
+        run: |
+          if [ ! -f ThirdParty/Premake/Mac/premake5 ]; then
+            mkdir -p ThirdParty/Premake/Mac
+            wget -q https://github.com/premake/premake-core/releases/download/v5.0.0-beta4/premake-5.0.0-beta4-macosx.tar.gz
+            tar -xzf premake-5.0.0-beta4-macosx.tar.gz -C ThirdParty/Premake/Mac
+            rm -f premake-5.0.0-beta4-macosx.tar.gz
+          fi
+          chmod +x ThirdParty/Premake/Mac/premake5
+          sudo ln -sf "$(pwd)/ThirdParty/Premake/Mac/premake5" /usr/local/bin/premake5
+
+      - name: Build Logger Dependency (macOS)
+        if: matrix.os_type == 'macos' && steps.deps-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p ThirdParty/Customizable_Logger/build
+          cd ThirdParty/Customizable_Logger/build
+          cmake .. -DCMAKE_BUILD_TYPE=Debug -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          cmake --build . --config Debug --parallel
+
+      - name: Build GLFW Dependency (macOS)
+        if: matrix.os_type == 'macos' && steps.deps-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p ThirdParty/GLFW/build
+          cd ThirdParty/GLFW/build
+          cmake ../glfw -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Debug -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          cmake --build . --config Debug --parallel
+
+      - name: Build with Makefiles (Apple Clang)
         if: matrix.compiler == 'apple-clang'
+        shell: bash
         run: |
           chmod -R +x Scripts/
           premake5 gmake2 --file=Premake5.lua
           make config=debug -j$(sysctl -n hw.ncpu) CC="ccache clang" CXX="ccache clang++"
 
-      - name: Build with Xcode (macOS)
+      - name: Build with Xcode
         if: matrix.compiler == 'xcode'
+        shell: bash
         run: |
           chmod -R +x Scripts/
           premake5 xcode4 --file=Premake5.lua
