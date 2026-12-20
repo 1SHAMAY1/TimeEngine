@@ -99,6 +99,20 @@ TScriptValue TScriptInterpreter::CallFunction(const TEString &name, TESpan<const
     return TScriptValue::Nil();
 }
 
+uint64_t TScriptInterpreter::BindDelegate(void *target, const TEString &delegateName, const TEString &handlerName)
+{
+    if (!target || delegateName.IsEmpty() || handlerName.IsEmpty())
+        return 0;
+    return TEReflectedDelegateHub::Get().Bind(
+        target, delegateName,
+        [this, handlerName](TESpan<const TScriptValue> args) { this->CallFunction(handlerName, args); });
+}
+
+void TScriptInterpreter::UnbindDelegate(uint64_t handle)
+{
+    TEReflectedDelegateHub::Get().Unbind(handle);
+}
+
 void TScriptInterpreter::BindEntity(uint64_t entityID, TERef<Scene> scene)
 {
     m_BoundEntityID = entityID;

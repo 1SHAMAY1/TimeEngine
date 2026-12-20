@@ -48,6 +48,11 @@ public:
     bool IsA(const TEString &typeName) const;
 
     TScriptValue CallFunction(const TEString &name, TESpan<const TScriptValue> args = {});
+    bool HasFunction(const TEString &name) const { return m_EventMap.Find(name) != nullptr; }
+
+    // Unified reflected delegate bindings (zero per-component glue)
+    uint64_t BindDelegate(void *target, const TEString &delegateName, const TEString &handlerName);
+    void UnbindDelegate(uint64_t handle);
 
     TScriptValue GetPropertyValue(const TEString &name) const
     {

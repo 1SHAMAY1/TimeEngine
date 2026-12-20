@@ -4,9 +4,46 @@
 #include "TScriptInterpreter.hpp"
 #include "TScriptLexer.hpp"
 #include "TScriptParser.hpp"
+#include "TEViewModel.hpp"
+#include "Reflection/TEReflection.hpp"
 #include "Utils/TEFileSystem.hpp"
 
 UIWidget::UIWidget(const TEString &id) : m_ID(id) {}
+
+UIWidget::~UIWidget()
+{
+    for (size_t i = 0; i < m_ViewModelListenerHandles.Num(); ++i)
+        TEReflectedDelegateHub::Get().Unbind(m_ViewModelListenerHandles[i]);
+    m_ViewModelListenerHandles.Clear();
+    TEReflectedDelegateHub::Get().ClearForInstance(this);
+}
+
+void UIWidget::BindScript(const TEString &tscriptPath)
+{
+    if (m_TScriptPath == tscriptPath && m_CachedInterpreter)
+        return;
+    m_TScriptPath = tscriptPath;
+    m_CachedScriptPath = "";
+    m_CachedInterpreter = nullptr;
+    if (tscriptPath.IsEmpty() || !TEFileSystem::Exists(tscriptPath))
+        return;
+
+    TEString source = TEFileSystem::ReadAllText(tscriptPath);
+    if (source.IsEmpty())
+        return;
+    TScriptLexer lexer(source);
+    auto tokens = lexer.Tokenize();
+    TScriptParser parser(tokens);
+    TScriptProgram program = parser.ParseProgram();
+    if (!parser.HasError())
+    {
+        auto interp = CreateRef<TScriptInterpreter>();
+        interp->LoadProgram(program);
+        interp->DispatchReady();
+        m_CachedInterpreter = interp;
+        m_CachedScriptPath = tscriptPath;
+    }
+}
 
 void UIWidget::AddChild(TERef<UIWidget> child)
 {
@@ -138,24 +175,123 @@ void UIWidget::ClearScreenStack()
 
 void UIWidget::DispatchEvent(const TEString &eventName, const TEArray<TScriptValue> &args)
 {
-    // Dispatch to registered TScript file interpreter if path is specified
-    if (!m_TScriptPath.empty() && TEFileSystem::Exists(m_TScriptPath))
+    // 1. Broadcast to unified reflected delegate listeners (C++ and TScript)
+    TESpan<const TScriptValue> argSpan(args.Data(), args.Num());
+    TEReflectedDelegateHub::Get().Broadcast(this, eventName, argSpan);
+
+    // 2. Lazily cache interpreter once per script path (zero re-lex/re-parse on clicks)
+    if (!m_TScriptPath.IsEmpty() && (!m_CachedInterpreter || m_CachedScriptPath != m_TScriptPath))
     {
-        TEString source = TEFileSystem::ReadAllText(m_TScriptPath);
-        if (!source.empty())
-        {
-            TScriptLexer lexer(source);
-            auto tokens = lexer.Tokenize();
-            TScriptParser parser(tokens);
-            TScriptProgram program = parser.ParseProgram();
-            if (!parser.HasError())
-            {
-                TScriptInterpreter runner;
-                runner.LoadProgram(program);
-                runner.DispatchReady();
-            }
-        }
+        BindScript(m_TScriptPath);
     }
+    if (m_CachedInterpreter)
+    {
+        if (m_CachedInterpreter->HasFunction(eventName))
+            m_CachedInterpreter->CallFunction(eventName, argSpan);
+    }
+}
+
+uint64_t UIWidget::BindWidgetEvent(const TEString &widgetId, const TEString &delegateName, const TEString &handlerFn)
+{
+    TERef<UIWidget> target = widgetId.IsEmpty() ? shared_from_this() : FindWidget(widgetId);
+    if (!target)
+        return 0;
+    if (!m_TScriptPath.IsEmpty() && (!m_CachedInterpreter || m_CachedScriptPath != m_TScriptPath))
+        BindScript(m_TScriptPath);
+    if (!m_CachedInterpreter)
+        return 0;
+    return m_CachedInterpreter->BindDelegate(target.get(), delegateName, handlerFn);
+}
+
+void UIWidget::SetViewModel(TERef<TEViewModel> vm)
+{
+    for (size_t i = 0; i < m_ViewModelListenerHandles.Num(); ++i)
+        TEReflectedDelegateHub::Get().Unbind(m_ViewModelListenerHandles[i]);
+    m_ViewModelListenerHandles.Clear();
+
+    m_ViewModel = vm;
+    if (m_ViewModel)
+    {
+        TEWeakRef<UIWidget> weakSelf = shared_from_this();
+        uint64_t h = TEReflectedDelegateHub::Get().Bind(
+            m_ViewModel.get(), "OnFieldChanged",
+            [weakSelf](TESpan<const TScriptValue> args)
+            {
+                if (auto self = weakSelf.lock())
+                {
+                    if (args.size() > 0)
+                    {
+                        TEString changedField = args[0].ToString();
+                        TERef<TEViewModel> activeVM = self->GetViewModel();
+                        if (!activeVM)
+                            return;
+                        for (size_t i = 0; i < self->m_Bindings.Num(); ++i)
+                        {
+                            if (self->m_Bindings[i].SourceField == changedField)
+                            {
+                                self->SetReflectedProperty(self->m_Bindings[i].TargetProperty,
+                                                           activeVM->GetFieldValue(changedField));
+                            }
+                        }
+                    }
+                    else
+                    {
+                        self->SyncBindingsFromViewModel();
+                    }
+                }
+            });
+        if (h != 0)
+            m_ViewModelListenerHandles.Add(h);
+        SyncBindingsFromViewModel();
+    }
+}
+
+TERef<TEViewModel> UIWidget::GetViewModel() const
+{
+    if (m_ViewModel)
+        return m_ViewModel;
+    if (auto parent = m_Parent.lock())
+        return parent->GetViewModel();
+    return nullptr;
+}
+
+void UIWidget::AddBinding(const UIBindingEntry &binding)
+{
+    m_Bindings.Add(binding);
+    if (auto vm = GetViewModel())
+    {
+        SetReflectedProperty(binding.TargetProperty, vm->GetFieldValue(binding.SourceField));
+    }
+}
+
+void UIWidget::SyncBindingsFromViewModel()
+{
+    TERef<TEViewModel> vm = GetViewModel();
+    if (!vm)
+        return;
+    for (size_t i = 0; i < m_Bindings.Num(); ++i)
+    {
+        SetReflectedProperty(m_Bindings[i].TargetProperty, vm->GetFieldValue(m_Bindings[i].SourceField));
+    }
+}
+
+void UIWidget::SetReflectedProperty(const TEString &propName, const TScriptValue &val)
+{
+    if (propName == "Visible")
+        m_IsVisible = val.IsBool() ? val.AsBool() : (val.AsNumber() != 0.0);
+    else if (propName == "Enabled")
+        m_IsEnabled = val.IsBool() ? val.AsBool() : (val.AsNumber() != 0.0);
+    else if (propName == "Size" && val.IsVec2())
+        m_Size = val.AsVec2();
+    else if (propName == "Position" && val.IsVec2())
+        m_Position = val.AsVec2();
+}
+
+void UIWidget::DrawDebugOverlay(TimeGUIDrawList &dl, const TEVector2 &minPos, const TEVector2 &maxPos) const
+{
+    dl.AddRect(minPos, maxPos, TIMEGUI_COL32(80, 210, 255, 190), 0.0f, 0, 1.0f);
+    TEString tag = m_ID.IsEmpty() ? GetWidgetTypeName() : (m_ID + " [" + GetWidgetTypeName() + "]");
+    dl.AddText(TEVector2(minPos.x + 2.0f, minPos.y + 1.0f), TIMEGUI_COL32(120, 230, 255, 220), tag.c_str());
 }
 
 TERef<UIWidget> UIWidget::FindWidget(const TEString &id)

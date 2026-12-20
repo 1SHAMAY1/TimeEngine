@@ -8,12 +8,21 @@
 #include "EngineTypes/TEArray.hpp"
 
 struct TScriptValue;
+class TScriptInterpreter;
+class TEViewModel;
+
+struct TE_API UIBindingEntry
+{
+    TEString TargetProperty; // e.g. "Text", "Percent", "Value", "Checked", "Visible"
+    TEString SourceField;    // ViewModel field name or UIAsset variable name
+    bool TwoWay = false;
+};
 
 class TE_API UIWidget : public TEEnableSharedFromThis<UIWidget>
 {
 public:
     UIWidget(const TEString &id = "");
-    virtual ~UIWidget() = default;
+    virtual ~UIWidget();
 
     // Hierarchy Management
     void AddChild(TERef<UIWidget> child);
@@ -67,12 +76,24 @@ public:
     size_t GetScreenStackDepth() const { return m_ScreenStack.Num(); }
     void ClearScreenStack();
 
-    // TScript Code Binding & Event Dispatcher
-    void BindScript(const TEString &tscriptPath) { m_TScriptPath = tscriptPath; }
+    // TScript Code Binding & Unified Reflected Delegate Dispatcher
+    void BindScript(const TEString &tscriptPath);
     const TEString &GetBoundScript() const { return m_TScriptPath; }
-    void SetTScriptBinding(const TEString &tscriptPath) { m_TScriptPath = tscriptPath; }
+    void SetTScriptBinding(const TEString &tscriptPath) { BindScript(tscriptPath); }
     const TEString &GetTScriptBinding() const { return m_TScriptPath; }
     void DispatchEvent(const TEString &eventName, const TEArray<TScriptValue> &args = {});
+    uint64_t BindWidgetEvent(const TEString &widgetId, const TEString &delegateName, const TEString &handlerFn);
+
+    // MVVM ViewModel & Declarative Property Bindings
+    void SetViewModel(TERef<TEViewModel> vm);
+    TERef<TEViewModel> GetViewModel() const;
+    void AddBinding(const UIBindingEntry &binding);
+    const TEArray<UIBindingEntry> &GetBindings() const { return m_Bindings; }
+    void ClearBindings() { m_Bindings.Clear(); }
+    void SyncBindingsFromViewModel();
+    virtual void SetReflectedProperty(const TEString &propName, const TScriptValue &val);
+    virtual TEString GetWidgetTypeName() const { return "UIWidget"; }
+    virtual void DrawDebugOverlay(TimeGUIDrawList &dl, const TEVector2 &minPos, const TEVector2 &maxPos) const;
 
     // Recursive Named Search
     TERef<UIWidget> FindWidget(const TEString &id);
@@ -119,6 +140,11 @@ protected:
     int m_ZOrder = 0;
 
     TEString m_TScriptPath;
+    TEString m_CachedScriptPath;
+    TERef<TScriptInterpreter> m_CachedInterpreter;
+    TERef<TEViewModel> m_ViewModel;
+    TEArray<UIBindingEntry> m_Bindings;
+    TEArray<uint64_t> m_ViewModelListenerHandles;
 
     TEWeakRef<UIWidget> m_Parent;
     TEArray<TERef<UIWidget>> m_Children;

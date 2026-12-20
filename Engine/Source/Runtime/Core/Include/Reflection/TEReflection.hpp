@@ -474,6 +474,120 @@ struct TE_API TEFunctionDesc
     bool IsNetRPC() const { return (Flags & (TEFunc_NetServer | TEFunc_NetClient | TEFunc_NetMulticast)) != 0; }
 };
 
+// =============================================================================
+// Unified Reflected Delegate Bridge (Zero Per-Instance Overhead)
+// Any TComponent, UIWidget, or TEViewModel delegate works automatically with
+// Bind / Unbind / Broadcast in both C++ and TScript.
+// =============================================================================
+using TEDelegateListenerFn = TEFunction<void(TESpan<const TScriptValue>)>;
+
+struct TE_API TEDelegateDesc
+{
+    TEString Name;
+    TETypeId OwnerTypeId = TE_INVALID_TYPE_ID;
+    TEArray<TETypeId> ParamTypes;
+};
+
+class TE_API TEReflectedDelegateHub
+{
+public:
+    static TEReflectedDelegateHub &Get()
+    {
+        static TEReflectedDelegateHub s_Instance;
+        return s_Instance;
+    }
+
+    uint64_t Bind(void *instance, const TEString &delegateName, TEDelegateListenerFn listener)
+    {
+        if (!instance || delegateName.IsEmpty() || !listener)
+            return 0;
+        const uint64_t handle = m_NextHandle++;
+        const TEString key = MakeKey(instance, delegateName);
+        m_Buckets[key].Add({handle, TEMove(listener)});
+        m_HandleToKey[handle] = key;
+        return handle;
+    }
+
+    void Unbind(uint64_t handle)
+    {
+        if (handle == 0)
+            return;
+        const TEString *key = m_HandleToKey.Find(handle);
+        if (!key)
+            return;
+        if (auto *list = m_Buckets.Find(*key))
+        {
+            for (int i = static_cast<int>(list->Num()) - 1; i >= 0; --i)
+            {
+                if ((*list)[static_cast<size_t>(i)].Key == handle)
+                {
+                    list->RemoveAt(static_cast<size_t>(i));
+                    break;
+                }
+            }
+            if (list->IsEmpty())
+                m_Buckets.Remove(*key);
+        }
+        m_HandleToKey.Remove(handle);
+    }
+
+    void Broadcast(void *instance, const TEString &delegateName, TESpan<const TScriptValue> args = {})
+    {
+        if (!instance || delegateName.IsEmpty())
+            return;
+        const TEString key = MakeKey(instance, delegateName);
+        const auto *list = m_Buckets.Find(key);
+        if (!list || list->IsEmpty())
+            return;
+        // Copy listeners so callbacks may safely Bind/Unbind during broadcast
+        TEArray<TEPair<uint64_t, TEDelegateListenerFn>> snapshot = *list;
+        for (size_t i = 0; i < snapshot.Num(); ++i)
+        {
+            if (snapshot[i].Value)
+                snapshot[i].Value(args);
+        }
+    }
+
+    void ClearForInstance(void *instance)
+    {
+        if (!instance)
+            return;
+        const TEString prefix = TEString::FromInt64(static_cast<int64_t>(reinterpret_cast<uintptr_t>(instance))) + "::";
+        TEArray<TEString> keysToRemove;
+        for (const auto &[k, list] : m_Buckets)
+        {
+            if (k.StartsWith(prefix))
+            {
+                keysToRemove.Add(k);
+                for (size_t i = 0; i < list.Num(); ++i)
+                    m_HandleToKey.Remove(list[i].Key);
+            }
+        }
+        for (size_t i = 0; i < keysToRemove.Num(); ++i)
+            m_Buckets.Remove(keysToRemove[i]);
+    }
+
+    size_t GetListenerCount(void *instance, const TEString &delegateName) const
+    {
+        if (!instance || delegateName.IsEmpty())
+            return 0;
+        const auto *list = m_Buckets.Find(MakeKey(instance, delegateName));
+        return list ? list->Num() : 0;
+    }
+
+private:
+    TEReflectedDelegateHub() = default;
+
+    static TEString MakeKey(void *instance, const TEString &delegateName)
+    {
+        return TEString::FromInt64(static_cast<int64_t>(reinterpret_cast<uintptr_t>(instance))) + "::" + delegateName;
+    }
+
+    uint64_t m_NextHandle = 1;
+    TEMap<TEString, TEArray<TEPair<uint64_t, TEDelegateListenerFn>>> m_Buckets;
+    TEMap<uint64_t, TEString> m_HandleToKey;
+};
+
 class TE_API TEClass
 {
 public:
@@ -513,6 +627,19 @@ public:
 
     void AddMethod(const TEFunctionDesc &method) { m_Methods.Add(method); }
     const TEArray<TEFunctionDesc> &GetMethods() const { return m_Methods; }
+
+    void AddDelegate(const TEDelegateDesc &del) { m_Delegates.Add(del); }
+    const TEArray<TEDelegateDesc> &GetDelegates() const { return m_Delegates; }
+
+    const TEDelegateDesc *FindDelegate(const TEString &name) const
+    {
+        for (size_t i = 0; i < m_Delegates.Num(); ++i)
+        {
+            if (m_Delegates[i].Name == name)
+                return &m_Delegates[i];
+        }
+        return nullptr;
+    }
 
     const TEFunctionDesc *FindMethod(const TEString &name) const
     {
@@ -554,6 +681,7 @@ private:
     TEString m_SourceAssetPath;
     TEArray<TEProperty> m_Properties;
     TEArray<TEFunctionDesc> m_Methods;
+    TEArray<TEDelegateDesc> m_Delegates;
     TEFunction<void *()> m_Constructor;
 };
 
