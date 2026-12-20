@@ -10,6 +10,7 @@ class TransformComponent : public TComponent
 public:
     EntityID Parent = 0;
     TEArray<EntityID> Children;
+    bool bIsSubSceneInstance = false; // Transient: skipped when saving parent scene
 
     TransformComponent() = default;
     TransformComponent(const TEVector &position) { Transform.Position = position; }

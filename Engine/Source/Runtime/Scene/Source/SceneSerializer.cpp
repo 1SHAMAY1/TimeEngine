@@ -42,6 +42,13 @@ bool SceneSerializer::SerializeToString(TEString &outString)
     {
         Entity entity(id, &entityManager);
 
+        // Skip transient entities spawned by SubSceneComponent
+        if (auto *tc = entityManager.GetComponent<TransformComponent>(entity))
+        {
+            if (tc->bIsSubSceneInstance)
+                continue;
+        }
+
         out += "  - Entity: ";
         out += TEString::FromInt64(static_cast<int64_t>(id));
         out += "\n";

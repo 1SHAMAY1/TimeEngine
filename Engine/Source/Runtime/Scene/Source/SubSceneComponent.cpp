@@ -73,6 +73,14 @@ bool SubSceneComponent::Instantiate()
         return false;
     }
 
+    for (EntityID spawnedID : m_AllSpawnedEntities)
+    {
+        if (auto *tc = em->GetComponent<TransformComponent>(spawnedID))
+        {
+            tc->bIsSubSceneInstance = true;
+        }
+    }
+
     return true;
 }
 
