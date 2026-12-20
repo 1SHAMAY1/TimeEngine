@@ -65,14 +65,16 @@
 #define TE_STRUCT(...)
 #define TE_ENUM(...)
 
-// === [Generated Bodies — keep standalone TEString] ===
+// === [Generated Bodies — keep standalone TEString + TEHT reflector access] ===
 #define GENERATED_BODY(Class)                                                                                          \
     using SelfType = Class;                                                                                            \
-    inline static const TEString StaticClassName = #Class;
+    inline static const TEString StaticClassName = #Class;                                                             \
+    friend struct TEHT_##Class##_Reflector;
 
 #define GENERATED_STRUCT_BODY(Struct)                                                                                  \
     using SelfType = Struct;                                                                                           \
-    inline static const TEString StaticStructName = #Struct;
+    inline static const TEString StaticStructName = #Struct;                                                           \
+    friend struct TEHT_##Struct##_Reflector;
 
 // === [Unified TE_PROPERTY Declaration & Marker Macro] ===
 // 0-3 args: metadata marker ([[maybe_unused]])

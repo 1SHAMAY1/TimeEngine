@@ -44,6 +44,9 @@ project "Engine"
         "Source/Framework/**.hpp",
         "Source/Framework/**.cpp",
 
+        -- Auto-generated reflection (TEHT)
+        wksRoot .. "/Artifacts/Generated/Reflection/Engine.gen.cpp",
+
         -- ThirdParty Glue
         wksRoot .. "/ThirdParty/GLAD/src/glad.c",
         wksRoot .. "/ThirdParty/IMGUI/ImGui/*.cpp",
@@ -315,19 +318,21 @@ project "Engine"
         }
     filter {}
 
-    dependson { "Logger", "Velox" }
+    dependson { "Logger", "Velox", "TEHT" }
 
     filter "action:vs*"
         buildoptions { "/utf-8", "/FS", "/bigobj" }
     filter {}
 
-    -- Master rule checker runs once before Engine compiles (Engine is the core dependency for TimeEditor and all Plugins)
+    -- TEHT reflection codegen + Master rule checker run before Engine compiles
     filter { "system:windows", "action:vs*" }
         prebuildcommands {
+            '"' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\TEHT\\TEHT.exe" --root "' .. wksRoot:gsub("/", "\\") .. '" --out "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Generated\\Reflection\\Engine.gen.cpp" --cache "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Intermediate\\TEHT\\.teht_cache"',
             '"' .. wksRoot:gsub("/", "\\") .. '\\ThirdParty\\Premake\\Windows\\premake5.exe" --file="' .. wksRoot:gsub("/", "\\") .. '\\Premake5.lua" check-rules'
         }
     filter { "system:windows", "action:gmake*" }
         prebuildcommands {
+            '"' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/TEHT/TEHT.exe" --root "' .. wksRoot .. '" --out "' .. wksRoot .. '/Artifacts/Generated/Reflection/Engine.gen.cpp" --cache "' .. wksRoot .. '/Artifacts/Intermediate/TEHT/.teht_cache"',
             '"' .. wksRoot .. '/ThirdParty/Premake/Windows/premake5.exe" --file="' .. wksRoot .. '/Premake5.lua" check-rules'
         }
     filter { "system:linux" }

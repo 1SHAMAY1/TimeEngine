@@ -29,8 +29,8 @@ inline void TEUIDrawTexturedNineSlice(uint32_t textureID, const TEVector2 &pos, 
 TE_CLASS()
 class TE_API UIText : public UIWidget
 {
-    friend struct UIText_Reflector;
 public:
+    GENERATED_BODY(UIText)
     UIText(const TEString &id = "Text") : UIWidget(id), m_Text(id)
     {
         m_Size = {140.0f, 24.0f};
@@ -83,8 +83,8 @@ private:
 TE_CLASS()
 class TE_API UIImage : public UIWidget
 {
-    friend struct UIImage_Reflector;
 public:
+    GENERATED_BODY(UIImage)
     UIImage(const TEString &id = "Image") : UIWidget(id)
     {
         m_Size = {120.0f, 120.0f};
@@ -222,8 +222,8 @@ protected:
 TE_CLASS()
 class TE_API UICheckBox : public UIWidget
 {
-    friend struct UICheckBox_Reflector;
 public:
+    GENERATED_BODY(UICheckBox)
     UICheckBox(const TEString &id = "CheckBox") : UIWidget(id), m_Label(id)
     {
         m_Size = {140.0f, 24.0f};
@@ -316,8 +316,8 @@ private:
 TE_CLASS()
 class TE_API UIProgressBar : public UIWidget
 {
-    friend struct UIProgressBar_Reflector;
 public:
+    GENERATED_BODY(UIProgressBar)
     UIProgressBar(const TEString &id = "ProgressBar") : UIWidget(id)
     {
         m_Size = {200.0f, 18.0f};
@@ -405,44 +405,3 @@ inline static bool s_UIContainerWidgets_Reg = []() {
                  [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UICodeEdit>(id); });
     return true;
 }();
-
-// True TimeEngine reflection registration using TE_REGISTER_CLASS_* / TE_REGISTER_CLASS_PROPERTY
-// (zero hardcoded metadata structs; works for Bool, Float, Int, String, Vec2, Vec4, Color, Texture, Material, Enum, Struct, AssetRef)
-TE_REGISTER_CLASS_BEGIN(UIWidget)
-    TE_REGISTER_CLASS_PROPERTY(UIWidget, m_IsVisible, bool)
-    TE_REGISTER_CLASS_PROPERTY(UIWidget, m_IsEnabled, bool)
-    TE_REGISTER_CLASS_PROPERTY(UIWidget, m_Position, TEVector2)
-    TE_REGISTER_CLASS_PROPERTY(UIWidget, m_Size, TEVector2)
-TE_REGISTER_CLASS_END(UIWidget)
-
-TE_REGISTER_CLASS_BEGIN_DERIVED(UIText, UIWidget)
-    TE_REGISTER_CLASS_PROPERTY(UIText, m_Text, TEString)
-    TE_REGISTER_CLASS_PROPERTY(UIText, m_Color, TEVector4)
-    TE_REGISTER_CLASS_PROPERTY(UIText, m_FontSize, float)
-    TE_REGISTER_CLASS_PROPERTY(UIText, m_FontPath, TEString)
-TE_REGISTER_CLASS_END(UIText)
-
-TE_REGISTER_CLASS_BEGIN_DERIVED(UIImage, UIWidget)
-    TE_REGISTER_CLASS_PROPERTY(UIImage, m_Tint, TEVector4)
-TE_REGISTER_CLASS_END(UIImage)
-
-TE_REGISTER_CLASS_BEGIN_DERIVED(UICheckBox, UIWidget)
-    TE_REGISTER_CLASS_PROPERTY(UICheckBox, m_Checked, bool)
-    TE_REGISTER_CLASS_PROPERTY(UICheckBox, m_Label, TEString)
-TE_REGISTER_CLASS_END(UICheckBox)
-
-TE_REGISTER_CLASS_BEGIN_DERIVED(UIProgressBar, UIWidget)
-    TE_REGISTER_CLASS_PROPERTY(UIProgressBar, m_Percent, float)
-    TE_REGISTER_CLASS_PROPERTY(UIProgressBar, m_FillColor, TEVector4)
-TE_REGISTER_CLASS_END(UIProgressBar)
-
-TE_REGISTER_CLASS_BEGIN_DERIVED(UIButton, UIWidget)
-    TE_REGISTER_CLASS_PROPERTY(UIButton, m_Label, TEString)
-TE_REGISTER_CLASS_END(UIButton)
-
-TE_REGISTER_CLASS_BEGIN_DERIVED(UISlider, UIWidget)
-    TE_REGISTER_CLASS_PROPERTY(UISlider, m_Value, float)
-TE_REGISTER_CLASS_END(UISlider)
-
-TE_REGISTER_CLASS_BEGIN_DERIVED(UIBorder, UIWidget)
-TE_REGISTER_CLASS_END(UIBorder)

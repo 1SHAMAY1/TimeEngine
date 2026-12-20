@@ -1135,20 +1135,7 @@ inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Callable &&fn, uint
     return desc;
 }
 
-#define TE_REGISTER_CLASS_BEGIN(ClassType)                                                                             \
-    struct ClassType##_Reflector                                                                                       \
-    {                                                                                                                  \
-        ClassType##_Reflector()                                                                                        \
-        {                                                                                                              \
-            TEClass cls(#ClassType, "", sizeof(ClassType), nullptr);
-
-#define TE_REGISTER_CLASS_BEGIN_DERIVED(ClassType, ParentType)                                                         \
-    struct ClassType##_Reflector                                                                                       \
-    {                                                                                                                  \
-        ClassType##_Reflector()                                                                                        \
-        {                                                                                                              \
-            TEClass cls(#ClassType, #ParentType, sizeof(ClassType), nullptr);
-
+// String codec used by TEHT-generated reflection files (Artifacts/Generated/Reflection/*.gen.cpp).
 template <typename T> struct TEPropertyStringCodec
 {
     static TEString ToString(const T &val)
@@ -1231,93 +1218,8 @@ template <typename T> struct TEPropertyStringCodec
     }
 };
 
-#define TE_REGISTER_CLASS_END(ClassType)                                                                               \
-    TEReflectionRegistry::Get().RegisterType(cls);                                                                     \
-    }                                                                                                                  \
-    }                                                                                                                  \
-    ;                                                                                                                  \
-    static inline ClassType##_Reflector s_##ClassType##_Reflector_Instance;
-
-#define TE_REGISTER_CLASS_PROPERTY(ClassType, MemberName, MemberType)                                                  \
-    {                                                                                                                  \
-        TEProperty _teProp(                                                                                            \
-            #MemberName, #MemberType, offsetof(ClassType, MemberName), sizeof(MemberType),                             \
-            [](const void *inst) -> TEString                                                                           \
-            {                                                                                                          \
-                const ClassType *obj = reinterpret_cast<const ClassType *>(inst);                                      \
-                return TEPropertyStringCodec<MemberType>::ToString(obj->MemberName);                                   \
-            },                                                                                                         \
-            [](void *inst, const TEString &str) -> bool                                                                \
-            {                                                                                                          \
-                ClassType *obj = reinterpret_cast<ClassType *>(inst);                                                  \
-                return TEPropertyStringCodec<MemberType>::FromString(obj->MemberName, str);                            \
-            });                                                                                                        \
-        _teProp.SetTypeId(TEReflectionRegistry::Get().InternTypeId(#MemberType));                                      \
-        cls.AddProperty(_teProp);                                                                                      \
-    }
-
-#define TE_REGISTER_STRUCT_BEGIN(StructType)                                                                           \
-    struct StructType##_StructReflector                                                                                \
-    {                                                                                                                  \
-        StructType##_StructReflector()                                                                                 \
-        {                                                                                                              \
-            TEStruct st(#StructType, "", sizeof(StructType), TETypeSource::Native);
-
-#define TE_REGISTER_STRUCT_BEGIN_DERIVED(StructType, ParentType)                                                       \
-    struct StructType##_StructReflector                                                                                \
-    {                                                                                                                  \
-        StructType##_StructReflector()                                                                                 \
-        {                                                                                                              \
-            TEStruct st(#StructType, #ParentType, sizeof(StructType), TETypeSource::Native);
-
-#define TE_REGISTER_STRUCT_PROPERTY(StructType, MemberName, MemberType)                                                \
-    st.AddProperty(TEProperty(                                                                                         \
-        #MemberName, #MemberType, offsetof(StructType, MemberName), sizeof(MemberType),                                \
-        [](const void *inst) -> TEString                                                                               \
-        {                                                                                                              \
-            const StructType *obj = reinterpret_cast<const StructType *>(inst);                                        \
-            return TEPropertyStringCodec<MemberType>::ToString(obj->MemberName);                                       \
-        },                                                                                                             \
-        [](void *inst, const TEString &str) -> bool                                                                    \
-        {                                                                                                              \
-            StructType *obj = reinterpret_cast<StructType *>(inst);                                                    \
-            return TEPropertyStringCodec<MemberType>::FromString(obj->MemberName, str);                                \
-        }));
-
-#define TE_REGISTER_STRUCT_END(StructType)                                                                             \
-    TEReflectionRegistry::Get().RegisterStruct(st);                                                                    \
-    }                                                                                                                  \
-    }                                                                                                                  \
-    ;                                                                                                                  \
-    static inline StructType##_StructReflector s_##StructType##_StructReflector_Instance;
-
-#define TE_REGISTER_ENUM_BEGIN(EnumType)                                                                               \
-    struct EnumType##_EnumReflector                                                                                    \
-    {                                                                                                                  \
-        EnumType##_EnumReflector()                                                                                     \
-        {                                                                                                              \
-            TEReflectedEnum en(#EnumType, TETypeSource::Native);
-
-#define TE_REGISTER_ENUM_BEGIN_BITMASK(EnumType)                                                                       \
-    struct EnumType##_EnumReflector                                                                                    \
-    {                                                                                                                  \
-        EnumType##_EnumReflector()                                                                                     \
-        {                                                                                                              \
-            TEReflectedEnum en(#EnumType, TETypeSource::Native);                                                       \
-            en.IsBitmask = true;
-
-#define TE_REGISTER_ENUM_VALUE(EnumType, ValueName)                                                                    \
-    en.AddEntry(#ValueName, static_cast<int64_t>(EnumType::ValueName), #ValueName);
-
-#define TE_REGISTER_ENUM_VALUE_DISPLAY(EnumType, ValueName, DisplayStr)                                                \
-    en.AddEntry(#ValueName, static_cast<int64_t>(EnumType::ValueName), DisplayStr);
-
-#define TE_REGISTER_ENUM_END(EnumType)                                                                                 \
-    TEReflectionRegistry::Get().RegisterEnum(en);                                                                      \
-    }                                                                                                                  \
-    }                                                                                                                  \
-    ;                                                                                                                  \
-    static inline EnumType##_EnumReflector s_##EnumType##_EnumReflector_Instance;
+// Legacy manual TE_REGISTER_CLASS_*, TE_REGISTER_STRUCT_*, and TE_REGISTER_ENUM_* macros
+// have been deleted. Use TE_CLASS(), TE_STRUCT(), TE_ENUM(), TE_PROPERTY(), and TEHT codegen.
 
 // -----------------------------------------------------------------------------
 // Single Unified Function Registration (Free Fn, Member Fn, Lambda + Optional Flags)

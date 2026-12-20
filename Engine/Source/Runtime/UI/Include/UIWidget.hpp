@@ -94,8 +94,8 @@ struct TE_API UIBrush
 TE_CLASS()
 class TE_API UIWidget : public TEEnableSharedFromThis<UIWidget>
 {
-    friend struct UIWidget_Reflector;
 public:
+    GENERATED_BODY(UIWidget)
     UIWidget(const TEString &id = "");
     virtual ~UIWidget();
 

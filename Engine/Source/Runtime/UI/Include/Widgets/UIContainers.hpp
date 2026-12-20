@@ -86,9 +86,11 @@ private:
 // =========================================================================
 // UIBorder - Glass styled card container with Optional 9-Slice Support
 // =========================================================================
+TE_CLASS()
 class TE_API UIBorder : public UIWidget
 {
 public:
+    GENERATED_BODY(UIBorder)
     UIBorder(const TEOption<TEVector4> &bgColor = {}, const TEOption<TEVector4> &borderColor = {},
              const TEOption<float> &rounding = {}, const TEString &id = "##UIBorder")
         : UIWidget(id), m_BgColor(bgColor), m_BorderColor(borderColor), m_Rounding(rounding)
@@ -258,8 +260,8 @@ protected:
 TE_CLASS()
 class TE_API UIButton : public UIWidget
 {
-    friend struct UIButton_Reflector;
 public:
+    GENERATED_BODY(UIButton)
     UIButton(const TEString &label, const TEVector2 &size = {0.0f, 0.0f}, const TEString &id = "")
         : UIWidget(id.empty() ? label : id), m_Label(label)
     {
@@ -390,6 +392,7 @@ protected:
     }
 
 private:
+    TE_PROPERTY()
     TEString m_Label;
     TEString m_InputActionName;
     TEOption<TEVector4> m_CustomNormalColor;
@@ -408,8 +411,8 @@ private:
 TE_CLASS()
 class TE_API UISlider : public UIWidget
 {
-    friend struct UISlider_Reflector;
 public:
+    GENERATED_BODY(UISlider)
     UISlider(const TEString &label, float minVal = 0.0f, float maxVal = 1.0f, const TEString &id = "")
         : UIWidget(id.empty() ? label : id), m_Label(label), m_Min(minVal), m_Max(maxVal)
     {
@@ -503,7 +506,9 @@ protected:
     }
 
 private:
+    TE_PROPERTY()
     TEString m_Label;
+    TE_PROPERTY()
     float m_Value = 0.0f;
     float m_Min = 0.0f;
     float m_Max = 1.0f;
