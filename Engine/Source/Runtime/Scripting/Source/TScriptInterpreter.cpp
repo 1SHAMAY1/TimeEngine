@@ -20,6 +20,14 @@ void TScriptInterpreter::LoadProgram(const TScriptProgram &program)
     m_Globals.clear();
     m_EventMap.clear();
     m_RuntimeError = "";
+    m_ClassName = "";
+    m_ClassTypeId = TE_INVALID_TYPE_ID;
+
+    if (m_Program.classes.Num() > 0 && m_Program.classes[0])
+    {
+        m_ClassName = m_Program.classes[0]->className;
+        m_ClassTypeId = TEReflectionRegistry::Get().InternTypeId(m_ClassName);
+    }
 
     // Process top-level and class elements
     for (const auto &cls : m_Program.classes)
@@ -63,6 +71,32 @@ void TScriptInterpreter::LoadProgram(const TScriptProgram &program)
             ExecStmt(stmt);
         }
     }
+}
+
+bool TScriptInterpreter::IsA(TETypeId typeId) const
+{
+    return TEReflectionRegistry::Get().IsTypeAssignableTo(m_ClassTypeId, typeId);
+}
+
+bool TScriptInterpreter::IsA(const TEString &typeName) const
+{
+    return TEReflectionRegistry::Get().IsTypeAssignableTo(m_ClassName, typeName);
+}
+
+TScriptValue TScriptInterpreter::CallFunction(const TEString &name, TESpan<const TScriptValue> args)
+{
+    auto it = m_EventMap.find(name);
+    if (it == m_EventMap.end() || !it->second || !it->second->body)
+        return TScriptValue::Nil();
+
+    const size_t paramCount = it->second->params.Num();
+    for (size_t i = 0; i < paramCount && i < args.Size(); ++i)
+    {
+        m_Globals[it->second->params[i].name] = args[i];
+    }
+
+    ExecBlock(*it->second->body);
+    return TScriptValue::Nil();
 }
 
 void TScriptInterpreter::BindEntity(uint64_t entityID, TERef<Scene> scene)
@@ -505,6 +539,36 @@ TScriptValue TScriptInterpreter::CallBuiltin(const TEString &name, const TEArray
         if (t < 0.0) t = 0.0;
         if (t > 1.0) t = 1.0;
         return TScriptValue::Number(t * t * (3.0 - 2.0 * t));
+    }
+
+    // Unified Reflection Casting & Hierarchy Queries
+    if (name == "IsA" && args.Num() >= 1)
+    {
+        return TScriptValue::Bool(IsA(args[0].ToString()));
+    }
+    if (name == "Cast" && args.Num() >= 2)
+    {
+        const TScriptValue &val = args[0];
+        TEString targetType = args[1].ToString();
+        if (targetType.Equals("Int", ESearchCase::IgnoreCase) || targetType.Equals("int32", ESearchCase::IgnoreCase))
+            return TScriptValue::Number(static_cast<double>(static_cast<int32_t>(val.AsNumber())));
+        if (targetType.Equals("Float", ESearchCase::IgnoreCase) || targetType.Equals("Double", ESearchCase::IgnoreCase))
+            return TScriptValue::Number(val.AsNumber());
+        if (targetType.Equals("Bool", ESearchCase::IgnoreCase))
+            return TScriptValue::Bool(val.IsTruthy());
+        if (targetType.Equals("String", ESearchCase::IgnoreCase))
+            return TScriptValue::String(val.ToString());
+        if (const TEEnum *en = TEReflectionRegistry::Get().FindEnum(targetType))
+        {
+            if (val.IsString())
+            {
+                int64_t enumVal = 0;
+                if (en->FindValueByName(val.AsString(), enumVal))
+                    return TScriptValue::Number(static_cast<double>(enumVal));
+            }
+            return TScriptValue::Number(val.AsNumber());
+        }
+        return IsA(targetType) ? val : TScriptValue::Nil();
     }
 
     // Fallback to Global Reflected Functions

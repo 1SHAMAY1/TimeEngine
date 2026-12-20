@@ -2,6 +2,7 @@
 
 #include "TScriptAST.hpp"
 #include "TScriptValue.hpp"
+#include "Reflection/TEReflection.hpp"
 
 // Forward declarations for engine types
 class Scene;
@@ -37,9 +38,31 @@ public:
     TEMap<TEString, TScriptValue> SnapshotVariables() const;
     void RestoreVariables(const TEMap<TEString, TScriptValue> &snapshot);
 
-    // Getters for editor inspection
+    // Getters for editor inspection & bidirectional C++ <-> TScript interop
     const TEMap<TEString, TScriptValue> &GetGlobals() const { return m_Globals; }
     void SetGlobal(const TEString &name, const TScriptValue &val) { m_Globals[name] = val; }
+
+    const TEString &GetClassName() const { return m_ClassName; }
+    TETypeId GetClassTypeId() const { return m_ClassTypeId; }
+    bool IsA(TETypeId typeId) const;
+    bool IsA(const TEString &typeName) const;
+
+    TScriptValue CallFunction(const TEString &name, TESpan<const TScriptValue> args = {});
+
+    template <typename T>
+    T GetProperty(const TEString &name, const T &defaultVal = T{}) const
+    {
+        const TScriptValue *found = m_Globals.Find(name);
+        if (!found)
+            return defaultVal;
+        return TEValueConverter<T>::FromValue(*found);
+    }
+
+    template <typename T>
+    void SetProperty(const TEString &name, const T &val)
+    {
+        m_Globals[name] = TEValueConverter<T>::ToValue(val);
+    }
 
 private:
     TScriptValue EvalExpr(const ExprNode &node);
@@ -56,5 +79,7 @@ private:
 
     uint64_t m_BoundEntityID = 0;
     Scene *m_Scene = nullptr;
+    TEString m_ClassName;
+    TETypeId m_ClassTypeId = TE_INVALID_TYPE_ID;
     TEString m_RuntimeError;
 };

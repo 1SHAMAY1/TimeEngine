@@ -3,6 +3,7 @@
 #include "PreRequisites.h"
 #include "TScriptValue.hpp"
 #include "TScriptLexer.hpp"
+#include "Reflection/TEReflection.hpp"
 
 enum class ASTNodeType
 {
@@ -24,7 +25,9 @@ enum class ASTNodeType
     PropertyDecl,
     AccessModifier,
     EventFunc,
-    ClassDecl
+    ClassDecl,
+    StructDecl,
+    EnumDecl
 };
 
 struct ASTNode
@@ -236,8 +239,42 @@ struct ClassDeclNode : public ASTNode
     }
 };
 
+struct StructFieldDecl
+{
+    TEString type;
+    TEString name;
+    TEContainerKind container = TEContainerKind::Single;
+    TEString defaultValue;
+};
+
+struct StructDeclNode : public ASTNode
+{
+    TEString structName;
+    TEString parentName;
+    TEArray<StructFieldDecl> fields;
+    StructDeclNode(TEString name, TEString parent = "")
+        : ASTNode(ASTNodeType::StructDecl), structName(TEMove(name)), parentName(TEMove(parent))
+    {
+    }
+};
+
+struct EnumEntryDecl
+{
+    TEString name;
+    int64_t value = 0;
+};
+
+struct EnumDeclNode : public ASTNode
+{
+    TEString enumName;
+    TEArray<EnumEntryDecl> entries;
+    EnumDeclNode(TEString name) : ASTNode(ASTNodeType::EnumDecl), enumName(TEMove(name)) {}
+};
+
 struct TScriptProgram
 {
     TEArray<TERef<ClassDeclNode>> classes;
+    TEArray<TERef<StructDeclNode>> structs;
+    TEArray<TERef<EnumDeclNode>> enums;
     TEArray<StmtNode> topLevel; // Fallback top-level statements / functions if outside class
 };

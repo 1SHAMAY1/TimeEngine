@@ -41,6 +41,8 @@ private:
     void SkipNewlinesAndSemicolons();
 
     void ParseClassDecl(TScriptProgram &program);
+    void ParseStructDecl(TScriptProgram &program);
+    void ParseEnumDecl(TScriptProgram &program);
     StmtNode ParseMemberDecl();
     StmtNode ParseVarDecl();
     StmtNode ParsePropertyDecl();

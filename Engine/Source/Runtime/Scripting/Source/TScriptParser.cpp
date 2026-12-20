@@ -122,6 +122,14 @@ TScriptProgram TScriptParser::ParseProgram()
         {
             ParseClassDecl(program);
         }
+        else if (Check(TScriptTokenType::Identifier) && Peek().lexeme == "struct")
+        {
+            ParseStructDecl(program);
+        }
+        else if (Check(TScriptTokenType::Identifier) && Peek().lexeme == "enum")
+        {
+            ParseEnumDecl(program);
+        }
         else
         {
             StmtNode stmt = ParseStatement();
@@ -151,7 +159,9 @@ void TScriptParser::ParseClassDecl(TScriptProgram &program)
     auto classNode = CreateRef<ClassDeclNode>(classNameToken.lexeme, baseClasses);
     SkipNewlinesAndSemicolons();
 
-    while (!IsAtEnd() && !Check(TScriptTokenType::ClassKw) && !HasError())
+    while (!IsAtEnd() && !Check(TScriptTokenType::ClassKw) &&
+           !(Check(TScriptTokenType::Identifier) && (Peek().lexeme == "struct" || Peek().lexeme == "enum")) &&
+           !HasError())
     {
         StmtNode member = ParseMemberDecl();
         if (member)
@@ -160,6 +170,144 @@ void TScriptParser::ParseClassDecl(TScriptProgram &program)
     }
 
     program.classes.push_back(classNode);
+}
+
+void TScriptParser::ParseStructDecl(TScriptProgram &program)
+{
+    Advance(); // 'struct'
+    TScriptToken nameTok = Consume(TScriptTokenType::Identifier, "Expected struct name");
+    TEString parentName;
+    if (Match(TScriptTokenType::Colon))
+    {
+        TScriptToken baseTok = Consume(TScriptTokenType::Identifier, "Expected parent struct name");
+        parentName = baseTok.lexeme;
+    }
+
+    auto stNode = CreateRef<StructDeclNode>(nameTok.lexeme, parentName);
+    SkipNewlinesAndSemicolons();
+
+    bool hasBraces = Match(TScriptTokenType::LBrace);
+    SkipNewlinesAndSemicolons();
+
+    while (!IsAtEnd() && !HasError())
+    {
+        if (hasBraces && Check(TScriptTokenType::RBrace))
+        {
+            Advance();
+            break;
+        }
+        if (!hasBraces && (Check(TScriptTokenType::ClassKw) ||
+                           (Check(TScriptTokenType::Identifier) && (Peek().lexeme == "struct" || Peek().lexeme == "enum"))))
+        {
+            break;
+        }
+
+        // Supports: "var name: Type" or "Type name"
+        StructFieldDecl field;
+        if (Check(TScriptTokenType::Identifier) && Peek().lexeme == "var")
+        {
+            Advance();
+            TScriptToken fName = Consume(TScriptTokenType::Identifier, "Expected field name");
+            field.name = fName.lexeme;
+            if (Match(TScriptTokenType::Colon))
+            {
+                TScriptToken fType = Consume(TScriptTokenType::Identifier, "Expected field type");
+                field.type = fType.lexeme;
+                if (Match(TScriptTokenType::LBracket))
+                {
+                    Consume(TScriptTokenType::RBracket, "Expected ']' after array marker");
+                    field.container = TEContainerKind::Array;
+                }
+            }
+            else
+            {
+                field.type = "Float";
+            }
+        }
+        else if (Check(TScriptTokenType::Identifier))
+        {
+            TScriptToken fType = Advance();
+            field.type = fType.lexeme;
+            if (Match(TScriptTokenType::LBracket))
+            {
+                Consume(TScriptTokenType::RBracket, "Expected ']' after array marker");
+                field.container = TEContainerKind::Array;
+            }
+            TScriptToken fName = Consume(TScriptTokenType::Identifier, "Expected field name");
+            field.name = fName.lexeme;
+        }
+        else
+        {
+            Advance();
+            SkipNewlinesAndSemicolons();
+            continue;
+        }
+
+        if (Match(TScriptTokenType::Equal))
+        {
+            if (!IsAtEnd() && !Check(TScriptTokenType::Newline) && !Check(TScriptTokenType::Semicolon) &&
+                !Check(TScriptTokenType::RBrace))
+            {
+                field.defaultValue = Advance().lexeme;
+            }
+        }
+
+        stNode->fields.Add(field);
+        Match(TScriptTokenType::Comma);
+        SkipNewlinesAndSemicolons();
+    }
+
+    program.structs.Add(stNode);
+}
+
+void TScriptParser::ParseEnumDecl(TScriptProgram &program)
+{
+    Advance(); // 'enum'
+    TScriptToken nameTok = Consume(TScriptTokenType::Identifier, "Expected enum name");
+    auto enNode = CreateRef<EnumDeclNode>(nameTok.lexeme);
+    SkipNewlinesAndSemicolons();
+
+    bool hasBraces = Match(TScriptTokenType::LBrace);
+    SkipNewlinesAndSemicolons();
+
+    int64_t nextVal = 0;
+    while (!IsAtEnd() && !HasError())
+    {
+        if (hasBraces && Check(TScriptTokenType::RBrace))
+        {
+            Advance();
+            break;
+        }
+        if (!hasBraces && (Check(TScriptTokenType::ClassKw) ||
+                           (Check(TScriptTokenType::Identifier) && (Peek().lexeme == "struct" || Peek().lexeme == "enum"))))
+        {
+            break;
+        }
+
+        if (Check(TScriptTokenType::Identifier))
+        {
+            TScriptToken eName = Advance();
+            int64_t val = nextVal;
+            if (Match(TScriptTokenType::Equal))
+            {
+                TScriptToken numTok = Advance();
+                val = numTok.lexeme.ToInt64();
+            }
+            EnumEntryDecl entry;
+            entry.name = eName.lexeme;
+            entry.value = val;
+            enNode->entries.Add(entry);
+            nextVal = val + 1;
+        }
+        else
+        {
+            Advance();
+        }
+        Match(TScriptTokenType::Comma);
+        SkipNewlinesAndSemicolons();
+    }
+
+    program.enums.Add(enNode);
 }
 
 StmtNode TScriptParser::ParseMemberDecl()
