@@ -247,7 +247,9 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
     samplerInfo.unnormalizedCoordinates = VK_FALSE;
     samplerInfo.compareEnable = VK_FALSE;
     samplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
-    samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    samplerInfo.mipmapMode = (filterMode == 1) ? VK_SAMPLER_MIPMAP_MODE_NEAREST : VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    samplerInfo.minLod = 0.0f;
+    samplerInfo.maxLod = generateMipmaps ? VK_LOD_CLAMP_NONE : 0.0f;
 
     VkSampler sampler = VK_NULL_HANDLE;
     if (vkCreateSampler(device, &samplerInfo, nullptr, &sampler) != VK_SUCCESS)
@@ -307,9 +309,44 @@ void VulkanUnbindTexture(uint32_t slot)
     // No-op for Vulkan
 }
 
-void VulkanUpdateTextureParameters(void *sampler, int filterMode, int wrapMode, bool generateMipmaps)
+void VulkanUpdateTextureParameters(void **ioSampler, int filterMode, int wrapMode, bool generateMipmaps)
 {
-    // In Vulkan, sampler objects are immutable. Dynamic updates re-create the sampler if needed.
+    if (!ioSampler)
+        return;
+
+    VkDevice device = VulkanContext::GetDevice();
+    if (device == VK_NULL_HANDLE)
+        return;
+
+    VkSamplerCreateInfo samplerInfo{};
+    samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+    samplerInfo.magFilter = (filterMode == 1) ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
+    samplerInfo.minFilter = (filterMode == 1) ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
+    samplerInfo.addressModeU = (wrapMode == 1) ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE
+                            : (wrapMode == 2) ? VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT
+                                              : VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    samplerInfo.addressModeV = samplerInfo.addressModeU;
+    samplerInfo.addressModeW = samplerInfo.addressModeU;
+    samplerInfo.anisotropyEnable = VK_FALSE;
+    samplerInfo.maxAnisotropy = 1.0f;
+    samplerInfo.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK;
+    samplerInfo.unnormalizedCoordinates = VK_FALSE;
+    samplerInfo.compareEnable = VK_FALSE;
+    samplerInfo.compareOp = VK_COMPARE_OP_ALWAYS;
+    samplerInfo.mipmapMode = (filterMode == 1) ? VK_SAMPLER_MIPMAP_MODE_NEAREST : VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    samplerInfo.minLod = 0.0f;
+    samplerInfo.maxLod = generateMipmaps ? VK_LOD_CLAMP_NONE : 0.0f;
+
+    VkSampler newSampler = VK_NULL_HANDLE;
+    if (vkCreateSampler(device, &samplerInfo, nullptr, &newSampler) == VK_SUCCESS)
+    {
+        if (*ioSampler != nullptr)
+        {
+            vkDeviceWaitIdle(device);
+            vkDestroySampler(device, StaticCast<VkSampler>(*ioSampler), nullptr);
+        }
+        *ioSampler = StaticCast<void *>(newSampler);
+    }
 }
 
 #endif

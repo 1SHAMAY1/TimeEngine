@@ -9,6 +9,6 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
 void VulkanDestroyTexture(void *image, void *imageView, void *sampler);
 void VulkanBindTexture(void *imageView, void *sampler, uint32_t slot);
 void VulkanUnbindTexture(uint32_t slot);
-void VulkanUpdateTextureParameters(void *sampler, int filterMode, int wrapMode, bool generateMipmaps);
+void VulkanUpdateTextureParameters(void **ioSampler, int filterMode, int wrapMode, bool generateMipmaps);
 
 #endif

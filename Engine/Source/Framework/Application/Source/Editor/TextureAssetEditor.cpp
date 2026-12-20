@@ -136,11 +136,11 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Checkbox("A", &state.ChannelA);
 
     float rightAvail = Max(180.0f, TimeGUI::GetContentRegionAvail().x);
-    float resetBtnW = 104.0f;
-    float zoomLabelW = TimeGUI::CalcTextSize("Zoom").x + 12.0f;
-    float tilingLabelW = TimeGUI::CalcTextSize("UV Tiling").x + 12.0f;
+    float resetBtnW = 122.0f;
+    float zoomLabelW = TimeGUI::CalcTextSize("Zoom").x + 16.0f;
+    float tilingLabelW = TimeGUI::CalcTextSize("UV Tiling").x + 16.0f;
     float zoomPercent = state.CanvasZoom * 100.0f;
-    TimeGUI::SetNextItemWidth(Max(60.0f, rightAvail - resetBtnW - zoomLabelW - 8.0f));
+    TimeGUI::SetNextItemWidth(Max(60.0f, rightAvail - resetBtnW - zoomLabelW - 14.0f));
     if (TimeGUI::SliderFloat("Zoom", &zoomPercent, 10.0f, 500.0f, "%.0f%%"))
         state.CanvasZoom = zoomPercent / 100.0f;
     TimeGUI::SameLine();
@@ -149,7 +149,7 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         state.CanvasZoom = 1.0f;
     }
 
-    TimeGUI::SetNextItemWidth(Max(60.0f, rightAvail - resetBtnW - tilingLabelW - 8.0f));
+    TimeGUI::SetNextItemWidth(Max(60.0f, rightAvail - resetBtnW - tilingLabelW - 14.0f));
     TimeGUI::SliderFloat("UV Tiling", &state.UVTiling, 0.5f, 4.0f, "%.1fx");
     TimeGUI::SameLine();
     if (EditorUtils::WarningIconButton("Reset Tiling", "Playback/RestartIcon", TEVector2(resetBtnW, 24.0f)))
@@ -162,9 +162,6 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     float previewW = (tex->GetWidth() > 0) ? (float)tex->GetWidth() : 256.0f;
     float previewH = (tex->GetHeight() > 0) ? (float)tex->GetHeight() : 256.0f;
     TEVector2 displaySize = TEVector2(previewW * state.CanvasZoom, previewH * state.CanvasZoom);
-
-    TEVector4 tintCol = TEVector4(state.ChannelR ? 1.0f : 0.0f, state.ChannelG ? 1.0f : 0.0f,
-                                  state.ChannelB ? 1.0f : 0.0f, state.ChannelA ? 1.0f : 0.0f);
 
     TEVector2 canvasPos = TimeGUI::GetCursorScreenPos();
     auto drawList = TimeGUI::GetWindowDrawList();
@@ -194,16 +191,80 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         }
     }
 
-    // Render preview image with dynamic tiling UVs and channel tint mask (guarded against ID 0)
+    // Render preview image with explicit tiled quads so Wrap Mode & UV Tiling match across all graphics APIs
+    // (DX11/Vulkan/Metal ImGui backends bind their own clamp sampler, which would otherwise suppress tiling).
     uintptr_t rendererID = (uintptr_t)tex->GetRendererID();
+    TimeGUI::Dummy(displaySize);
     if (rendererID != 0)
     {
-        TimeGUI::Image((void *)rendererID, displaySize, TEVector2(0.0f, 0.0f),
-                       TEVector2(state.UVTiling, state.UVTiling), tintCol);
+        uint32_t tintColU32 = TIMEGUI_COL32(state.ChannelR ? 255 : 0, state.ChannelG ? 255 : 0,
+                                            state.ChannelB ? 255 : 0, state.ChannelA ? 255 : 0);
+        void *texId = (void *)rendererID;
+        float tiling = Max(0.5f, state.UVTiling);
+        float tileW = displaySize.x / tiling;
+        float tileH = displaySize.y / tiling;
+        TextureWrapMode wrapMode = tex->GetWrapMode();
+
+        if (wrapMode == TextureWrapMode::ClampToEdge)
+        {
+            float mainW = Min(tileW, displaySize.x);
+            float mainH = Min(tileH, displaySize.y);
+            float mainU = Min(tiling, 1.0f);
+            float mainV = Min(tiling, 1.0f);
+            drawList.AddImage(texId, canvasPos, TEVector2(canvasPos.x + mainW, canvasPos.y + mainH),
+                              TEVector2(0.0f, 0.0f), TEVector2(mainU, mainV), tintColU32);
+            if (mainW < displaySize.x)
+            {
+                drawList.AddImage(texId, TEVector2(canvasPos.x + mainW, canvasPos.y),
+                                  TEVector2(canvasPos.x + displaySize.x, canvasPos.y + mainH),
+                                  TEVector2(1.0f, 0.0f), TEVector2(1.0f, mainV), tintColU32);
+            }
+            if (mainH < displaySize.y)
+            {
+                drawList.AddImage(texId, TEVector2(canvasPos.x, canvasPos.y + mainH),
+                                  TEVector2(canvasPos.x + mainW, canvasPos.y + displaySize.y),
+                                  TEVector2(0.0f, 1.0f), TEVector2(mainU, 1.0f), tintColU32);
+            }
+            if (mainW < displaySize.x && mainH < displaySize.y)
+            {
+                drawList.AddImage(texId, TEVector2(canvasPos.x + mainW, canvasPos.y + mainH),
+                                  TEVector2(canvasPos.x + displaySize.x, canvasPos.y + displaySize.y),
+                                  TEVector2(1.0f, 1.0f), TEVector2(1.0f, 1.0f), tintColU32);
+            }
+        }
+        else
+        {
+            bool mirrored = (wrapMode == TextureWrapMode::MirroredRepeat);
+            for (int ty = 0;; ++ty)
+            {
+                float y0 = ty * tileH;
+                if (y0 >= displaySize.y - 0.001f)
+                    break;
+                float y1 = Min(displaySize.y, y0 + tileH);
+                float fracY = (y1 - y0) / tileH;
+                float v0 = (mirrored && (ty % 2 == 1)) ? 1.0f : 0.0f;
+                float v1 = (mirrored && (ty % 2 == 1)) ? (1.0f - fracY) : fracY;
+
+                for (int tx = 0;; ++tx)
+                {
+                    float x0 = tx * tileW;
+                    if (x0 >= displaySize.x - 0.001f)
+                        break;
+                    float x1 = Min(displaySize.x, x0 + tileW);
+                    float fracX = (x1 - x0) / tileW;
+                    float u0 = (mirrored && (tx % 2 == 1)) ? 1.0f : 0.0f;
+                    float u1 = (mirrored && (tx % 2 == 1)) ? (1.0f - fracX) : fracX;
+
+                    drawList.AddImage(texId,
+                                      TEVector2(canvasPos.x + x0, canvasPos.y + y0),
+                                      TEVector2(canvasPos.x + x1, canvasPos.y + y1),
+                                      TEVector2(u0, v0), TEVector2(u1, v1), tintColU32);
+                }
+            }
+        }
     }
     else
     {
-        TimeGUI::Dummy(displaySize);
         const char *line1 = "Texture GPU Handle Unloaded";
         const char *line2 = "(ID: 0)";
         TEVector2 s1 = TimeGUI::CalcTextSize(line1);

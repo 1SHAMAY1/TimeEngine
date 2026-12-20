@@ -57,7 +57,7 @@ public:
     void SetGenerateMipmaps(bool generate);
 
     bool GetPremultipliedAlpha() const { return m_PremultipliedAlpha; }
-    void SetPremultipliedAlpha(bool enable) { m_PremultipliedAlpha = enable; }
+    void SetPremultipliedAlpha(bool enable);
 
     bool LoadImageSource(const TEString &path);
     void UpdateGPUParameters();
@@ -101,6 +101,7 @@ private:
     TextureWrapMode m_WrapMode = TextureWrapMode::Repeat;
     bool m_GenerateMipmaps = false;
     bool m_PremultipliedAlpha = false;
+    bool m_HasMipmapsAllocated = false;
 
     TEString m_FilePath;
     TEString m_Name;
