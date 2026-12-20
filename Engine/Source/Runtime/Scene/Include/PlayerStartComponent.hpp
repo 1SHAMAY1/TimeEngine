@@ -10,8 +10,8 @@ class TE_API PlayerStartComponent : public TComponent
 public:
     GENERATED_BODY(PlayerStartComponent)
 
-    T_PROPERTY(int, PlayerIndex, "Player Index", 0)
-    T_PROPERTY(bool, bIsEnabled, "Enabled", true)
+    TE_PROPERTY(int, PlayerIndex, "Player Index", 0)
+    TE_PROPERTY(bool, bIsEnabled, "Enabled", true)
 
     PlayerStartComponent() = default;
     virtual ~PlayerStartComponent() override = default;
@@ -32,9 +32,9 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(PlayerStartComponent, "Player Start Component")
-T_REGISTER_PROPERTY(PlayerStartComponent, int, PlayerIndex, "Player Index")
-T_REGISTER_PROPERTY(PlayerStartComponent, bool, bIsEnabled, "Enabled")
-T_REGISTER_PRESET(PlayerStart, "Player Start", "Gameplay",
+TE_REGISTER_COMPONENT(PlayerStartComponent, "Player Start Component")
+TE_REGISTER_PROPERTY(PlayerStartComponent, int, PlayerIndex, "Player Index")
+TE_REGISTER_PROPERTY(PlayerStartComponent, bool, bIsEnabled, "Enabled")
+TE_REGISTER_PRESET(PlayerStart, "Player Start", "Gameplay",
                   [](EntityID id, EntityManager *em) { em->AddComponent<PlayerStartComponent>(id); })
 #endif

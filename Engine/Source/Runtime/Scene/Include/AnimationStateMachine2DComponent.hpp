@@ -10,10 +10,10 @@ class TE_API AnimationStateMachine2DComponent : public TComponent
 public:
     GENERATED_BODY(AnimationStateMachine2DComponent)
 
-    T_PROPERTY(TEString, StateMachineAssetPath, "State Machine Asset", "")
-    T_PROPERTY(TEString, CurrentState, "Current State", "Idle")
-    T_PROPERTY(float, PlaybackSpeed, "Playback Speed", 1.0f)
-    T_PROPERTY(bool, AutoPlay, "Auto Play", true)
+    TE_PROPERTY(TEString, StateMachineAssetPath, "State Machine Asset", "")
+    TE_PROPERTY(TEString, CurrentState, "Current State", "Idle")
+    TE_PROPERTY(float, PlaybackSpeed, "Playback Speed", 1.0f)
+    TE_PROPERTY(bool, AutoPlay, "Auto Play", true)
 
     AnimationStateMachine2DComponent() = default;
     virtual ~AnimationStateMachine2DComponent() override = default;

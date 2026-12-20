@@ -2,11 +2,18 @@
 #include "TimeGUI.hpp"
 #include "EngineTypes/TEFunction.hpp"
 #include "EngineTypes/TEPlumbing.hpp"
+#include "Reflection/TETypeIds.hpp"
 
 // Out-of-line bridges into TEReflectionRegistry (defined in EntityManager.cpp) to avoid circular includes.
 TE_API void TEBridgeRegisterEnum(const TEString &name, const TEArray<TEPair<TEString, int>> &values, bool isBitmask,
                                  bool isPlugin);
 TE_API void TEBridgeRegisterComponent(const TEString &className, size_t sizeBytes, bool isPlugin);
+TE_API void TEBridgeRegisterComponentProperty(const TEString &className, const TEString &propName,
+                                              const TEString &displayName, const TEString &typeName, size_t sizeBytes,
+                                              uint32_t flags, TEContainerKind container,
+                                              TEFunction<bool(void *)> condition,
+                                              TEFunction<bool(void *, const TEString &)> drawFn,
+                                              TEFunction<void(void *, const void *)> onRepFn);
 
 template <typename T> struct TEPropertyDrawer;
 
@@ -124,7 +131,10 @@ public:
 
     template <typename Class, typename Type>
     bool RegisterProperty(const TEString &className, const TEString &propName, const TEString &displayName,
-                          Type Class::*member, TEFunction<bool(void *)> condition = nullptr)
+                          const TEString &typeName, Type Class::*member,
+                          TEFunction<bool(void *)> condition = nullptr,
+                          uint32_t flags = TEProp_EditAnywhere | TEProp_ScriptReadWrite,
+                          TEFunction<void(void *, const void *)> onRepFn = nullptr)
     {
         auto &meta = m_Components[className];
         for (const auto &p : meta.Properties)
@@ -132,26 +142,170 @@ public:
             if (p.Name == propName)
                 return true;
         }
-        meta.Properties.Add({propName, displayName,
-                             [member, propName](void *instance, const TEString &label) -> bool
-                             {
-                                 TEString uiLabel = label + "###" + propName;
-                                 Type *ptr = &(static_cast<Class *>(instance)->*member);
-                                 return TEPropertyDrawer<Type>::Draw(ptr, uiLabel);
-                             },
-                             0, // Offset no longer used directly, but kept in struct for ABI or other uses
-                             condition, "",
-                             [member](void *instance) -> TEString
-                             {
-                                 Type *ptr = &(static_cast<Class *>(instance)->*member);
-                                 return TEPropertyDrawer<Type>::Serialize(ptr);
-                             },
-                             [member](void *instance, const TEString &data)
-                             {
-                                 Type *ptr = &(static_cast<Class *>(instance)->*member);
-                                 TEPropertyDrawer<Type>::Deserialize(ptr, data);
-                             }});
+
+        PropertyDrawFunc drawFn;
+        TEFunction<TEString(void *)> serFn;
+        TEFunction<void(void *, const TEString &)> deserFn;
+        TEString enumName;
+
+        if constexpr (TEIsEnum_v<Type>)
+        {
+            enumName = typeName;
+            drawFn = [member, enumName, propName](void *instance, const TEString &label) -> bool
+            {
+                bool changed = false;
+                Type *valPtr = &(static_cast<Class *>(instance)->*member);
+                int *val = reinterpret_cast<int *>(valPtr);
+                auto enumMeta = ComponentRegistry::Get().GetEnumMetadata(enumName);
+                if (enumMeta)
+                {
+                    TEString imguiLabel = label + "###" + propName;
+                    if (enumMeta->IsBitmask)
+                    {
+                        TEString preview;
+                        if (*val == 0)
+                        {
+                            for (const auto &pair : enumMeta->Values)
+                            {
+                                if (pair.Value == 0)
+                                {
+                                    preview = pair.Key;
+                                    break;
+                                }
+                            }
+                            if (preview.IsEmpty())
+                                preview = "None";
+                        }
+                        else
+                        {
+                            for (const auto &pair : enumMeta->Values)
+                            {
+                                if (pair.Value != 0 && (*val & pair.Value) == pair.Value)
+                                {
+                                    if (!preview.IsEmpty())
+                                        preview += " | ";
+                                    preview += pair.Key;
+                                }
+                            }
+                            if (preview.IsEmpty())
+                                preview = TEString::FromInt(*val);
+                        }
+
+                        if (TimeGUI::BeginCombo(imguiLabel.c_str(), preview.c_str()))
+                        {
+                            if (TimeGUI::Selectable("None (Clear)", *val == 0))
+                            {
+                                *val = 0;
+                                changed = true;
+                            }
+                            TimeGUI::Separator();
+                            for (const auto &pair : enumMeta->Values)
+                            {
+                                if (pair.Value == 0)
+                                    continue;
+                                bool hasFlag = (*val & pair.Value) == pair.Value;
+                                TEString checkLabel = pair.Key + "###flag_" + TEString::FromInt(pair.Value);
+                                if (TimeGUI::Checkbox(checkLabel.c_str(), &hasFlag))
+                                {
+                                    if (hasFlag)
+                                        *val |= pair.Value;
+                                    else
+                                        *val &= ~pair.Value;
+                                    changed = true;
+                                }
+                            }
+                            TimeGUI::EndCombo();
+                        }
+                    }
+                    else
+                    {
+                        const char *current = "Unknown";
+                        for (const auto &pair : enumMeta->Values)
+                        {
+                            if (pair.Value == *val)
+                            {
+                                current = pair.Key.c_str();
+                                break;
+                            }
+                        }
+                        if (TimeGUI::BeginCombo(imguiLabel.c_str(), current))
+                        {
+                            for (const auto &pair : enumMeta->Values)
+                            {
+                                bool isSelected = (pair.Value == *val);
+                                TEString selectableId = pair.Key + "###" + TEString::FromInt(pair.Value);
+                                if (TimeGUI::Selectable(selectableId.c_str(), isSelected))
+                                {
+                                    *val = pair.Value;
+                                    changed = true;
+                                }
+                                if (isSelected)
+                                    TimeGUI::SetItemDefaultFocus();
+                            }
+                            TimeGUI::EndCombo();
+                        }
+                    }
+                }
+                else
+                {
+                    TimeGUI::Text(TEString::Format("%s: Enum %s not found", label.c_str(), enumName.c_str()));
+                }
+                return changed;
+            };
+            serFn = [member](void *instance) -> TEString
+            {
+                Type *valPtr = &(static_cast<Class *>(instance)->*member);
+                return TEString::FromInt(static_cast<int>(*valPtr));
+            };
+            deserFn = [member](void *instance, const TEString &data)
+            {
+                if (data.IsEmpty())
+                    return;
+                Type *valPtr = &(static_cast<Class *>(instance)->*member);
+                *valPtr = static_cast<Type>(data.ToInt());
+            };
+        }
+        else
+        {
+            drawFn = [member, propName](void *instance, const TEString &label) -> bool
+            {
+                TEString uiLabel = label + "###" + propName;
+                Type *ptr = &(static_cast<Class *>(instance)->*member);
+                return TEPropertyDrawer<Type>::Draw(ptr, uiLabel);
+            };
+            serFn = [member](void *instance) -> TEString
+            {
+                Type *ptr = &(static_cast<Class *>(instance)->*member);
+                return TEPropertyDrawer<Type>::Serialize(ptr);
+            };
+            deserFn = [member](void *instance, const TEString &data)
+            {
+                Type *ptr = &(static_cast<Class *>(instance)->*member);
+                TEPropertyDrawer<Type>::Deserialize(ptr, data);
+            };
+        }
+
+        meta.Properties.Add({propName, displayName, drawFn, 0, condition, enumName, serFn, deserFn});
+        TEBridgeRegisterComponentProperty(className, propName, displayName, typeName, sizeof(Type), flags,
+                                          TEContainerKind::Single, condition, drawFn, onRepFn);
         return true;
+    }
+
+    template <typename Class, typename Type>
+    bool RegisterProperty(const TEString &className, const TEString &propName, const TEString &displayName,
+                          const TEString &typeName, Type Class::*member, uint32_t flags,
+                          TEFunction<bool(void *)> condition = nullptr,
+                          TEFunction<void(void *, const void *)> onRepFn = nullptr)
+    {
+        return RegisterProperty<Class, Type>(className, propName, displayName, typeName, member, condition, flags,
+                                             onRepFn);
+    }
+
+    template <typename Class, typename Type>
+    bool RegisterProperty(const TEString &className, const TEString &propName, const TEString &displayName,
+                          Type Class::*member, TEFunction<bool(void *)> condition = nullptr)
+    {
+        return RegisterProperty<Class, Type>(className, propName, displayName, "", member, condition);
     }
 
     template <typename Class, typename Type>
@@ -185,139 +339,6 @@ public:
                                  if (ptr)
                                      TEPropertyDrawer<Type>::Deserialize(ptr, data);
                              }});
-        return true;
-    }
-
-    template <typename Class, typename EnumType>
-    bool RegisterEnumProperty(const TEString &className, const TEString &propName, const TEString &displayName,
-                              EnumType Class::*member, const TEString &enumName)
-    {
-        auto &meta = m_Components[className];
-        for (const auto &p : meta.Properties)
-        {
-            if (p.Name == propName)
-                return true;
-        }
-        meta.Properties.Add(
-            {propName, displayName,
-             [member, enumName, propName](void *instance, const TEString &label) -> bool
-             {
-                 bool changed = false;
-                 EnumType *valPtr = &(static_cast<Class *>(instance)->*member);
-                 int *val = reinterpret_cast<int *>(valPtr); // Enums are ints in our property system
-                 auto enumMeta = ComponentRegistry::Get().GetEnumMetadata(enumName);
-                 if (enumMeta)
-                 {
-                     TEString imguiLabel = label + "###" + propName;
-                     if (enumMeta->IsBitmask)
-                     {
-                         TEString preview;
-                         if (*val == 0)
-                         {
-                             for (const auto &pair : enumMeta->Values)
-                             {
-                                 if (pair.Value == 0)
-                                 {
-                                     preview = pair.Key;
-                                     break;
-                                 }
-                             }
-                             if (preview.IsEmpty())
-                                 preview = "None";
-                         }
-                         else
-                         {
-                             for (const auto &pair : enumMeta->Values)
-                             {
-                                 if (pair.Value != 0 && (*val & pair.Value) == pair.Value)
-                                 {
-                                     if (!preview.IsEmpty())
-                                         preview += " | ";
-                                     preview += pair.Key;
-                                 }
-                             }
-                             if (preview.IsEmpty())
-                                 preview = TEString::FromInt(*val);
-                         }
-
-                         if (TimeGUI::BeginCombo(imguiLabel.c_str(), preview.c_str()))
-                         {
-                             if (TimeGUI::Selectable("None (Clear)", *val == 0))
-                             {
-                                 *val = 0;
-                                 changed = true;
-                             }
-                             TimeGUI::Separator();
-                             for (const auto &pair : enumMeta->Values)
-                             {
-                                 if (pair.Value == 0)
-                                     continue;
-                                 bool hasFlag = (*val & pair.Value) == pair.Value;
-                                 TEString checkLabel = pair.Key + "###flag_" + TEString::FromInt(pair.Value);
-                                 if (TimeGUI::Checkbox(checkLabel.c_str(), &hasFlag))
-                                 {
-                                     if (hasFlag)
-                                         *val |= pair.Value;
-                                     else
-                                         *val &= ~pair.Value;
-                                     changed = true;
-                                 }
-                             }
-                             TimeGUI::EndCombo();
-                         }
-                     }
-                     else
-                     {
-                         const char *current = "Unknown";
-                         for (const auto &pair : enumMeta->Values)
-                         {
-                             if (pair.Value == *val)
-                             {
-                                 current = pair.Key.c_str();
-                                 break;
-                             }
-                         }
-                         // Use ### for unique ID while keeping display label
-                         if (TimeGUI::BeginCombo(imguiLabel.c_str(), current))
-                         {
-                             for (const auto &pair : enumMeta->Values)
-                             {
-                                 bool isSelected = (pair.Value == *val);
-                                 // Use ### with value to ensure unique ID even if names match (or are
-                                 // duplicated)
-                                 TEString selectableId = pair.Key + "###" + TEString::FromInt(pair.Value);
-                                 if (TimeGUI::Selectable(selectableId.c_str(), isSelected))
-                                 {
-                                     *val = pair.Value;
-                                     changed = true;
-                                 }
-                                 if (isSelected)
-                                     TimeGUI::SetItemDefaultFocus();
-                             }
-                             TimeGUI::EndCombo();
-                         }
-                     }
-                 }
-                 else
-                 {
-                     TimeGUI::Text(TEString::Format("%s: Enum %s not found", label.c_str(), enumName.c_str()));
-                 }
-                 return changed;
-             },
-             0, nullptr, enumName,
-             [member](void *instance) -> TEString
-             {
-                 // Enums will be stored as integers
-                 EnumType *valPtr = &(static_cast<Class *>(instance)->*member);
-                 return TEString::FromInt(static_cast<int>(*valPtr));
-             },
-             [member](void *instance, const TEString &data)
-             {
-                 if (data.IsEmpty())
-                     return;
-                 EnumType *valPtr = &(static_cast<Class *>(instance)->*member);
-                 *valPtr = static_cast<EnumType>(data.ToInt());
-             }});
         return true;
     }
 
@@ -425,10 +446,25 @@ struct TEPresetRegistrar
     }
 };
 
-// Marker for Editor UI and base class helpers
-#define GENERATED_BODY(Class)                                                                                          \
-    using SelfType = Class;                                                                                            \
-    inline static const TEString StaticClassName = #Class;
+// Canonical unified registration macros (all bridged straight into TEReflectionRegistry)
+#define TE_REGISTER_COMPONENT(Class, DisplayName)                                                                      \
+    inline static bool s_##Class##_Reg = ComponentRegistry::Get().RegisterComponent<Class>(#Class, DisplayName);
+
+#define TE_REGISTER_PROPERTY(Class, Type, Var, DName, ...)                                                             \
+    inline static bool s_##Class##_##Var##_Reg =                                                                       \
+        ComponentRegistry::Get().RegisterProperty<Class, Type>(#Class, #Var, DName, #Type, &Class::Var, ##__VA_ARGS__);
+
+#define TE_REGISTER_ENUM(EnumType, ...)                                                                                \
+    inline static bool EnumType##_Reg = ComponentRegistry::Get().RegisterEnum<EnumType>(#EnumType, {__VA_ARGS__});
+
+#define TE_REGISTER_ENUM_BITMASK(EnumType, ...)                                                                        \
+    inline static bool EnumType##_Reg =                                                                                \
+        ComponentRegistry::Get().RegisterEnum<EnumType>(#EnumType, {__VA_ARGS__}, true);
+
+#define TE_COMPONENT_INTERNAL(Class) inline static TEComponentInternalRegistrar s_##Class##_InternalReg(#Class);
+
+#define TE_REGISTER_PRESET(UniqueName, DisplayName, Category, ...)                                                     \
+    inline static TEPresetRegistrar s_preset_##UniqueName##_Reg(DisplayName, Category, __VA_ARGS__);
 
 #include "PropertyDrawers.hpp"
 #include "EntityManager.hpp"

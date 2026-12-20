@@ -7,10 +7,10 @@ class TriangleColliderComponent : public CollisionComponent
 public:
     GENERATED_BODY(TriangleColliderComponent)
 
-    T_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
-    T_PROPERTY(TEVector2, Vertices0, "V1", TEVector2(-0.5f, -0.5f))
-    T_PROPERTY(TEVector2, Vertices1, "V2", TEVector2(0.5f, -0.5f))
-    T_PROPERTY(TEVector2, Vertices2, "V3", TEVector2(0.0f, 0.5f))
+    TE_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
+    TE_PROPERTY(TEVector2, Vertices0, "V1", TEVector2(-0.5f, -0.5f))
+    TE_PROPERTY(TEVector2, Vertices1, "V2", TEVector2(0.5f, -0.5f))
+    TE_PROPERTY(TEVector2, Vertices2, "V3", TEVector2(0.0f, 0.5f))
 
     TriangleColliderComponent() { shape.type = CollisionType::Triangle; }
 
@@ -28,13 +28,13 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(TriangleColliderComponent, "Triangle Collider Component")
-T_REGISTER_PROPERTY(TriangleColliderComponent, TEVector2, Offset, "Offset")
-T_REGISTER_PROPERTY(TriangleColliderComponent, TEVector2, Vertices0, "V1")
-T_REGISTER_PROPERTY(TriangleColliderComponent, TEVector2, Vertices1, "V2")
-T_REGISTER_PROPERTY(TriangleColliderComponent, TEVector2, Vertices2, "V3")
-T_REGISTER_PROPERTY(TriangleColliderComponent, bool, isStatic, "Is Static")
-T_REGISTER_PROPERTY(TriangleColliderComponent, bool, isTrigger, "Is Trigger")
-T_REGISTER_PRESET(TriangleColliderComponent, "Triangle Collider 2D", "Physics & Collisions",
+TE_REGISTER_COMPONENT(TriangleColliderComponent, "Triangle Collider Component")
+TE_REGISTER_PROPERTY(TriangleColliderComponent, TEVector2, Offset, "Offset")
+TE_REGISTER_PROPERTY(TriangleColliderComponent, TEVector2, Vertices0, "V1")
+TE_REGISTER_PROPERTY(TriangleColliderComponent, TEVector2, Vertices1, "V2")
+TE_REGISTER_PROPERTY(TriangleColliderComponent, TEVector2, Vertices2, "V3")
+TE_REGISTER_PROPERTY(TriangleColliderComponent, bool, isStatic, "Is Static")
+TE_REGISTER_PROPERTY(TriangleColliderComponent, bool, isTrigger, "Is Trigger")
+TE_REGISTER_PRESET(TriangleColliderComponent, "Triangle Collider 2D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<TriangleColliderComponent>(id); })
 #endif

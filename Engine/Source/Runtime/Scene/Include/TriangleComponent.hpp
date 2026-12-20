@@ -11,11 +11,11 @@ class TriangleComponent : public ProceduralSpriteComponent
 public:
     GENERATED_BODY(TriangleComponent)
 
-    T_PROPERTY(TEVector2, Point1, "Point 1", TEVector2(-0.5f, -0.5f))
-    T_PROPERTY(TEVector2, Point2, "Point 2", TEVector2(0.5f, -0.5f))
-    T_PROPERTY(TEVector2, Point3, "Point 3", TEVector2(0.0f, 0.5f))
-    T_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
-    T_PROPERTY(bool, bIsVisible, "Visible", true)
+    TE_PROPERTY(TEVector2, Point1, "Point 1", TEVector2(-0.5f, -0.5f))
+    TE_PROPERTY(TEVector2, Point2, "Point 2", TEVector2(0.5f, -0.5f))
+    TE_PROPERTY(TEVector2, Point3, "Point 3", TEVector2(0.0f, 0.5f))
+    TE_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
+    TE_PROPERTY(bool, bIsVisible, "Visible", true)
 
     virtual void OnInitialize() override
     {
@@ -55,12 +55,12 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(TriangleComponent, "Triangle Component")
-T_REGISTER_PROPERTY(TriangleComponent, TEVector2, Point1, "Point 1")
-T_REGISTER_PROPERTY(TriangleComponent, TEVector2, Point2, "Point 2")
-T_REGISTER_PROPERTY(TriangleComponent, TEVector2, Point3, "Point 3")
-T_REGISTER_PROPERTY(TriangleComponent, TEColor, BaseColor, "Base Color")
-T_REGISTER_PROPERTY(TriangleComponent, bool, bIsVisible, "Visible")
-T_REGISTER_PRESET(Triangle, "Triangle", "Shapes",
+TE_REGISTER_COMPONENT(TriangleComponent, "Triangle Component")
+TE_REGISTER_PROPERTY(TriangleComponent, TEVector2, Point1, "Point 1")
+TE_REGISTER_PROPERTY(TriangleComponent, TEVector2, Point2, "Point 2")
+TE_REGISTER_PROPERTY(TriangleComponent, TEVector2, Point3, "Point 3")
+TE_REGISTER_PROPERTY(TriangleComponent, TEColor, BaseColor, "Base Color")
+TE_REGISTER_PROPERTY(TriangleComponent, bool, bIsVisible, "Visible")
+TE_REGISTER_PRESET(Triangle, "Triangle", "Shapes",
                   ([](EntityID id, EntityManager *em) { em->AddComponent<TriangleComponent>(id); }))
 #endif

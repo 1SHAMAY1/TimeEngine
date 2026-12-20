@@ -233,7 +233,7 @@ void ParticleEmitterComponent::ApplyRainPreset()
 
 #ifdef TE_EDITOR
 // Register Presets in Entity Creation menu
-T_REGISTER_PRESET(FireEmitter, "Fire Emitter", "Particles & FX",
+TE_REGISTER_PRESET(FireEmitter, "Fire Emitter", "Particles & FX",
                   [](EntityID id, EntityManager *em)
                   {
                       auto *emitter = em->AddComponent<ParticleEmitterComponent>(id);
@@ -241,7 +241,7 @@ T_REGISTER_PRESET(FireEmitter, "Fire Emitter", "Particles & FX",
                           emitter->ApplyFirePreset();
                   })
 
-T_REGISTER_PRESET(SparksEmitter, "Sparks Emitter", "Particles & FX",
+TE_REGISTER_PRESET(SparksEmitter, "Sparks Emitter", "Particles & FX",
                   [](EntityID id, EntityManager *em)
                   {
                       auto *emitter = em->AddComponent<ParticleEmitterComponent>(id);
@@ -249,7 +249,7 @@ T_REGISTER_PRESET(SparksEmitter, "Sparks Emitter", "Particles & FX",
                           emitter->ApplySparksPreset();
                   })
 
-T_REGISTER_PRESET(ExplosionEmitter, "Explosion Emitter", "Particles & FX",
+TE_REGISTER_PRESET(ExplosionEmitter, "Explosion Emitter", "Particles & FX",
                   [](EntityID id, EntityManager *em)
                   {
                       auto *emitter = em->AddComponent<ParticleEmitterComponent>(id);
@@ -257,7 +257,7 @@ T_REGISTER_PRESET(ExplosionEmitter, "Explosion Emitter", "Particles & FX",
                           emitter->ApplyExplosionPreset();
                   })
 
-T_REGISTER_PRESET(SmokeEmitter, "Smoke Emitter", "Particles & FX",
+TE_REGISTER_PRESET(SmokeEmitter, "Smoke Emitter", "Particles & FX",
                   [](EntityID id, EntityManager *em)
                   {
                       auto *emitter = em->AddComponent<ParticleEmitterComponent>(id);
@@ -265,7 +265,7 @@ T_REGISTER_PRESET(SmokeEmitter, "Smoke Emitter", "Particles & FX",
                           emitter->ApplySmokePreset();
                   })
 
-T_REGISTER_PRESET(RainEmitter, "Rain / Weather Emitter", "Particles & FX",
+TE_REGISTER_PRESET(RainEmitter, "Rain / Weather Emitter", "Particles & FX",
                   [](EntityID id, EntityManager *em)
                   {
                       auto *emitter = em->AddComponent<ParticleEmitterComponent>(id);

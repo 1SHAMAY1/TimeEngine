@@ -6,19 +6,19 @@ TE_CLASS()
 class TE_API ProjectileMovementComponent : public MovementComponentBase
 {
 public:
-    TEPROPERTY()
+    TE_PROPERTY()
     float InitialSpeed = 15.0f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float GravityScale = 0.0f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float Lifespan = 5.0f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bRotationFollowsVelocity = true;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     TEVector2 FlightDirection = {1.0f, 0.0f};
 
     ProjectileMovementComponent() = default;
@@ -35,10 +35,10 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(ProjectileMovementComponent, "Projectile Movement Component")
-T_REGISTER_PROPERTY(ProjectileMovementComponent, float, InitialSpeed, "Initial Speed")
-T_REGISTER_PROPERTY(ProjectileMovementComponent, float, GravityScale, "Gravity Scale")
-T_REGISTER_PROPERTY(ProjectileMovementComponent, float, Lifespan, "Lifespan")
-T_REGISTER_PRESET(ProjectileMovement, "Projectile Movement", "Gameplay",
+TE_REGISTER_COMPONENT(ProjectileMovementComponent, "Projectile Movement Component")
+TE_REGISTER_PROPERTY(ProjectileMovementComponent, float, InitialSpeed, "Initial Speed")
+TE_REGISTER_PROPERTY(ProjectileMovementComponent, float, GravityScale, "Gravity Scale")
+TE_REGISTER_PROPERTY(ProjectileMovementComponent, float, Lifespan, "Lifespan")
+TE_REGISTER_PRESET(ProjectileMovement, "Projectile Movement", "Gameplay",
                   [](EntityID id, EntityManager *em) { em->AddComponent<ProjectileMovementComponent>(id); })
 #endif

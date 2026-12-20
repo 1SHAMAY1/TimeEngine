@@ -220,7 +220,7 @@ void TScriptAssetEditor::OnDrawVarEdit(EditorTab &tab)
     {
         const auto &components = ComponentRegistry::Get().GetComponents();
         const auto &classes = TEReflectionRegistry::Get().GetAllClasses();
-        const auto &functions = TEReflectionRegistry::Get().GetAllFunctions();
+        const auto &functions = TEReflectionRegistry::Get().GetAllFunctionIds();
 
         if (components.IsEmpty() && classes.IsEmpty() && functions.IsEmpty())
         {
@@ -266,7 +266,7 @@ void TScriptAssetEditor::OnDrawVarEdit(EditorTab &tab)
 
             if (!functions.IsEmpty() && TimeGUI::TreeNodeEx("Reflected Engine APIs"))
             {
-                functions.ForEach([&](const TEString &fnName, const TEFunctionThunk &)
+                functions.ForEach([&](const TEString &fnName, const TEFuncId &)
                 {
                     TEString btnLabel = fnName + "()###refl_fn_" + fnName;
                     if (TimeGUI::Button(btnLabel.c_str(), TEVector2(-1.0f, 20.0f)))

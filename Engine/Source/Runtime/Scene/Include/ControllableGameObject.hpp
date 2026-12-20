@@ -10,7 +10,7 @@ class TE_API ControllableGameObject : public TComponent
 public:
     GENERATED_BODY(ControllableGameObject)
 
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bInputEnabled = true;
 
     virtual void EnableInput() { bInputEnabled = true; }

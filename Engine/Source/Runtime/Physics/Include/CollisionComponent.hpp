@@ -7,11 +7,11 @@ class CollisionComponent : public TComponent
 {
 public:
     GENERATED_BODY(CollisionComponent)
-    T_EVENT_VISIBLE(TScriptEventType::CollisionEvent)
+    TE_EVENT_VISIBLE(TScriptEventType::CollisionEvent)
 
     CollisionShape shape;
-    T_PROPERTY(bool, isStatic, "Is Static", false)
-    T_PROPERTY(bool, isTrigger, "Is Trigger", false)
+    TE_PROPERTY(bool, isStatic, "Is Static", false)
+    TE_PROPERTY(bool, isTrigger, "Is Trigger", false)
     bool collided = false;
 
     virtual TEString GetClassName() const override { return StaticClassName; }

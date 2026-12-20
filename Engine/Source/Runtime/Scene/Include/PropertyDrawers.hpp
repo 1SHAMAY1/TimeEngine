@@ -3,19 +3,66 @@
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "EngineTypes/TENumeric.hpp"
+#include "EngineTypes/TEFunction.hpp"
+#include "EngineTypes/TEArray.hpp"
+#include "Reflection/TETypeIds.hpp"
 #include "TimeGUI.hpp"
 #include "Asset.hpp"
+
+// Extensible, flat TETypeId-indexed property drawer registry (zero source edits for plugins/games).
+using TEPropertyDrawFn = TEFunction<bool(void *, const TEString &)>;
+using TEPropertyKindDrawFn = TEFunction<bool(TETypeId, void *, const TEString &)>;
+using TEPropertyContainerDrawFn = TEFunction<bool(TETypeId, TETypeId, void *, const TEString &)>;
+
+class TE_API TEPropertyDrawerRegistry
+{
+public:
+    static TEPropertyDrawerRegistry &Get();
+
+    void RegisterTypeDrawer(TETypeId typeId, TEPropertyDrawFn drawFn);
+    void RegisterTypeDrawerByName(const TEString &typeName, TEPropertyDrawFn drawFn);
+    void RegisterKindDrawer(uint8_t typeKind, TEPropertyKindDrawFn drawFn);
+    void RegisterContainerDrawer(TEContainerKind containerKind, TEPropertyContainerDrawFn drawFn);
+
+    bool DrawByTypeId(TETypeId typeId, void *addr, const TEString &displayName,
+                      TEContainerKind container = TEContainerKind::Single,
+                      TETypeId keyTypeId = TE_INVALID_TYPE_ID) const;
+    bool DrawByTypeName(const TEString &typeName, void *addr, const TEString &displayName,
+                        TEContainerKind container = TEContainerKind::Single) const;
+
+    bool HasTypeDrawer(TETypeId typeId) const;
+    void Clear();
+
+private:
+    TEArray<TEPropertyDrawFn> m_DrawersByTypeId;
+    TEPropertyKindDrawFn m_KindDrawers[5];
+    TEPropertyContainerDrawFn m_ContainerDrawers[4];
+};
 
 template <typename T>
 struct TEPropertyDrawer
 {
     static bool Draw(void *addr, const TEString &displayName)
     {
-        TimeGUI::Text(displayName + ": [No Drawer]");
+        TEString typeName;
+        if constexpr (requires { T::StaticClassName; })
+            typeName = T::StaticClassName;
+        else if constexpr (requires { T::StaticStructName; })
+            typeName = T::StaticStructName;
+        if (!typeName.IsEmpty() && TEPropertyDrawerRegistry::Get().DrawByTypeName(typeName, addr, displayName))
+            return true;
         return false;
     }
-    static TEString Serialize(void *addr) { return ""; }
-    static void Deserialize(void *addr, const TEString &data) {}
+    static TEString Serialize(void *addr)
+    {
+        (void)addr;
+        return "";
+    }
+    static void Deserialize(void *addr, const TEString &data)
+    {
+        (void)addr;
+        (void)data;
+    }
 };
 
 template <>

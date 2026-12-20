@@ -7,63 +7,63 @@ TE_CLASS()
 class TE_API PlayerCameraComponent : public TComponent
 {
 public:
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bFollowOwner = true;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float SmoothSpeed = 8.0f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     TEVector2 FollowOffset = {0.0f, 0.0f};
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float OrthographicSize = 5.0f;
 
     // 3D & Projection Parameters
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bPerspective = false;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float FOV = 60.0f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float NearClip = 0.1f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float FarClip = 1000.0f;
 
     // Deadzone Support
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bUseDeadzone = false;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     TEVector2 DeadzoneSize = {2.0f, 2.0f};
 
     // Pixel-Perfect Snapping
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bPixelPerfect = false;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float PixelsPerUnit = 16.0f;
 
     // Viewport Bounds Clamping
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bClampToBounds = false;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     TEVector2 MinBounds = {-100.0f, -100.0f};
 
-    TEPROPERTY()
+    TE_PROPERTY()
     TEVector2 MaxBounds = {100.0f, 100.0f};
 
     // Trauma Shake Parameters
-    TEPROPERTY()
+    TE_PROPERTY()
     float TraumaDecayRate = 1.2f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float MaxShakeOffset = 1.5f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float MaxShakeRotationDegrees = 5.0f;
 
     PlayerCameraComponent();
@@ -114,22 +114,22 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(PlayerCameraComponent, "Camera Component")
-T_REGISTER_PROPERTY(PlayerCameraComponent, bool, bFollowOwner, "Follow Owner")
-T_REGISTER_PROPERTY(PlayerCameraComponent, float, SmoothSpeed, "Smooth Speed")
-T_REGISTER_PROPERTY(PlayerCameraComponent, TEVector2, FollowOffset, "Follow Offset")
-T_REGISTER_PROPERTY(PlayerCameraComponent, float, OrthographicSize, "Orthographic Size")
-T_REGISTER_PROPERTY(PlayerCameraComponent, bool, bPerspective, "Perspective")
-T_REGISTER_PROPERTY(PlayerCameraComponent, float, FOV, "Field Of View")
-T_REGISTER_PROPERTY(PlayerCameraComponent, float, NearClip, "Near Clip")
-T_REGISTER_PROPERTY(PlayerCameraComponent, float, FarClip, "Far Clip")
-T_REGISTER_PROPERTY(PlayerCameraComponent, bool, bUseDeadzone, "Use Deadzone")
-T_REGISTER_PROPERTY(PlayerCameraComponent, TEVector2, DeadzoneSize, "Deadzone Size")
-T_REGISTER_PROPERTY(PlayerCameraComponent, bool, bPixelPerfect, "Pixel Perfect")
-T_REGISTER_PROPERTY(PlayerCameraComponent, float, PixelsPerUnit, "Pixels Per Unit")
-T_REGISTER_PROPERTY(PlayerCameraComponent, bool, bClampToBounds, "Clamp To Bounds")
-T_REGISTER_PROPERTY(PlayerCameraComponent, TEVector2, MinBounds, "Min Bounds")
-T_REGISTER_PROPERTY(PlayerCameraComponent, TEVector2, MaxBounds, "Max Bounds")
-T_REGISTER_PRESET(PlayerCamera, "Main Camera", "Camera",
+TE_REGISTER_COMPONENT(PlayerCameraComponent, "Camera Component")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, bool, bFollowOwner, "Follow Owner")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, float, SmoothSpeed, "Smooth Speed")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, TEVector2, FollowOffset, "Follow Offset")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, float, OrthographicSize, "Orthographic Size")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, bool, bPerspective, "Perspective")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, float, FOV, "Field Of View")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, float, NearClip, "Near Clip")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, float, FarClip, "Far Clip")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, bool, bUseDeadzone, "Use Deadzone")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, TEVector2, DeadzoneSize, "Deadzone Size")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, bool, bPixelPerfect, "Pixel Perfect")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, float, PixelsPerUnit, "Pixels Per Unit")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, bool, bClampToBounds, "Clamp To Bounds")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, TEVector2, MinBounds, "Min Bounds")
+TE_REGISTER_PROPERTY(PlayerCameraComponent, TEVector2, MaxBounds, "Max Bounds")
+TE_REGISTER_PRESET(PlayerCamera, "Main Camera", "Camera",
                   [](EntityID id, EntityManager *em) { em->AddComponent<PlayerCameraComponent>(id); })
 #endif

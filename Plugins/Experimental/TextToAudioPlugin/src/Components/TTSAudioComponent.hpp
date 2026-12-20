@@ -10,13 +10,13 @@ class TTSAudioComponent : public TComponent
 public:
     GENERATED_BODY(TTSAudioComponent)
 
-    T_PROPERTY(TEString, DefaultText, "Default Text", "Hello from TimeEngine!")
-    T_PROPERTY(float, Volume, "Volume", 1.0f)
-    T_PROPERTY(float, Pitch, "Pitch", 1.0f)
-    T_PROPERTY(float, Rate, "Speed / Rate", 1.0f)
-    T_PROPERTY(bool, AutoSpeakOnStart, "Auto Speak On Start", false)
-    T_PROPERTY(bool, EnableRichTextAcoustics, "Enable RichText Acoustics", true)
-    T_PROPERTY(TEString, VoiceOverride, "Voice Override", "")
+    TE_PROPERTY(TEString, DefaultText, "Default Text", "Hello from TimeEngine!")
+    TE_PROPERTY(float, Volume, "Volume", 1.0f)
+    TE_PROPERTY(float, Pitch, "Pitch", 1.0f)
+    TE_PROPERTY(float, Rate, "Speed / Rate", 1.0f)
+    TE_PROPERTY(bool, AutoSpeakOnStart, "Auto Speak On Start", false)
+    TE_PROPERTY(bool, EnableRichTextAcoustics, "Enable RichText Acoustics", true)
+    TE_PROPERTY(TEString, VoiceOverride, "Voice Override", "")
 
     TTSAudioComponent() = default;
     virtual ~TTSAudioComponent() = default;
@@ -52,14 +52,14 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(TTSAudioComponent, "TTS Audio Component")
-T_REGISTER_PROPERTY(TTSAudioComponent, TEString, DefaultText, "Default Text")
-T_REGISTER_PROPERTY(TTSAudioComponent, float, Volume, "Volume")
-T_REGISTER_PROPERTY(TTSAudioComponent, float, Pitch, "Pitch")
-T_REGISTER_PROPERTY(TTSAudioComponent, float, Rate, "Speed / Rate")
-T_REGISTER_PROPERTY(TTSAudioComponent, bool, AutoSpeakOnStart, "Auto Speak On Start")
-T_REGISTER_PROPERTY(TTSAudioComponent, bool, EnableRichTextAcoustics, "Enable RichText Acoustics")
-T_REGISTER_PROPERTY(TTSAudioComponent, TEString, VoiceOverride, "Voice Override")
-T_REGISTER_PRESET(TTSAudioComponent, "TTS Speaker", "Audio",
+TE_REGISTER_COMPONENT(TTSAudioComponent, "TTS Audio Component")
+TE_REGISTER_PROPERTY(TTSAudioComponent, TEString, DefaultText, "Default Text")
+TE_REGISTER_PROPERTY(TTSAudioComponent, float, Volume, "Volume")
+TE_REGISTER_PROPERTY(TTSAudioComponent, float, Pitch, "Pitch")
+TE_REGISTER_PROPERTY(TTSAudioComponent, float, Rate, "Speed / Rate")
+TE_REGISTER_PROPERTY(TTSAudioComponent, bool, AutoSpeakOnStart, "Auto Speak On Start")
+TE_REGISTER_PROPERTY(TTSAudioComponent, bool, EnableRichTextAcoustics, "Enable RichText Acoustics")
+TE_REGISTER_PROPERTY(TTSAudioComponent, TEString, VoiceOverride, "Voice Override")
+TE_REGISTER_PRESET(TTSAudioComponent, "TTS Speaker", "Audio",
                   [](EntityID id, EntityManager *em) { em->AddComponent<TTSAudioComponent>(id); })
 #endif

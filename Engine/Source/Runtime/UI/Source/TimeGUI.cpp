@@ -2382,20 +2382,20 @@ bool DrawPlusButton(const TEString &id, float size, float fontScale)
 } // namespace TimeGUI
 
 // ── Register TimeGUI Scripting Built-ins via T_REGISTER_FUNCTION ────────────
-T_REGISTER_FUNCTION("TimeGUI.Begin", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.Begin", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         return TScriptValue::Bool(TimeGUI::Begin(args[0].ToString()));
     }
     return TScriptValue::Bool(false);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.End", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.End", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::End();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.BeginChild", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.BeginChild", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TEVector2 size = (args.size() >= 2) ? args[1].AsVec2() : TEVector2(0.0f, 0.0f);
         bool border = (args.size() >= 3) ? args[2].AsBool() : false;
@@ -2404,41 +2404,41 @@ T_REGISTER_FUNCTION("TimeGUI.BeginChild", [](const TEArray<TScriptValue> &args) 
     return TScriptValue::Bool(false);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.EndChild", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.EndChild", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::EndChild();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.Text", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.Text", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TimeGUI::Text(args[0].ToString());
     }
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.TextUnformatted", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.TextUnformatted", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TimeGUI::TextUnformatted(args[0].ToString());
     }
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.TextDisabled", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.TextDisabled", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TimeGUI::TextDisabled(args[0].ToString());
     }
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.TextWrapped", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.TextWrapped", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TimeGUI::TextWrapped(args[0].ToString());
     }
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.Button", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.Button", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TEVector2 size = (args.size() >= 2) ? args[1].AsVec2() : TEVector2(0.0f, 0.0f);
         return TScriptValue::Bool(TimeGUI::Button(args[0].ToString(), size));
@@ -2446,21 +2446,21 @@ T_REGISTER_FUNCTION("TimeGUI.Button", [](const TEArray<TScriptValue> &args) -> T
     return TScriptValue::Bool(false);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.SmallButton", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.SmallButton", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         return TScriptValue::Bool(TimeGUI::SmallButton(args[0].ToString()));
     }
     return TScriptValue::Bool(false);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.InvisibleButton", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.InvisibleButton", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 2) {
         return TScriptValue::Bool(TimeGUI::InvisibleButton(args[0].ToString(), args[1].AsVec2()));
     }
     return TScriptValue::Bool(false);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.Checkbox", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.Checkbox", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         bool checked = (args.size() >= 2) ? args[1].AsBool() : false;
         TimeGUI::Checkbox(args[0].ToString(), &checked);
@@ -2469,14 +2469,14 @@ T_REGISTER_FUNCTION("TimeGUI.Checkbox", [](const TEArray<TScriptValue> &args) ->
     return TScriptValue::Bool(false);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.RadioButton", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.RadioButton", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 2) {
         return TScriptValue::Bool(TimeGUI::RadioButton(args[0].ToString(), args[1].AsBool()));
     }
     return TScriptValue::Bool(false);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.InputText", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.InputText", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TEString val = (args.size() >= 2) ? args[1].ToString() : "";
         TimeGUI::InputText(args[0].ToString(), val);
@@ -2485,7 +2485,7 @@ T_REGISTER_FUNCTION("TimeGUI.InputText", [](const TEArray<TScriptValue> &args) -
     return TScriptValue::String("");
 });
 
-T_REGISTER_FUNCTION("TimeGUI.InputInt", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.InputInt", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         int val = (args.size() >= 2) ? static_cast<int>(args[1].AsNumber()) : 0;
         TimeGUI::InputInt(args[0].ToString(), &val);
@@ -2494,7 +2494,7 @@ T_REGISTER_FUNCTION("TimeGUI.InputInt", [](const TEArray<TScriptValue> &args) ->
     return TScriptValue::Number(0);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.SliderFloat", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.SliderFloat", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 3) {
         float val = static_cast<float>(args[1].AsNumber());
         float v_min = static_cast<float>(args[2].AsNumber());
@@ -2505,7 +2505,7 @@ T_REGISTER_FUNCTION("TimeGUI.SliderFloat", [](const TEArray<TScriptValue> &args)
     return TScriptValue::Number(0.0);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.SliderInt", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.SliderInt", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 3) {
         int val = static_cast<int>(args[1].AsNumber());
         int v_min = static_cast<int>(args[2].AsNumber());
@@ -2516,7 +2516,7 @@ T_REGISTER_FUNCTION("TimeGUI.SliderInt", [](const TEArray<TScriptValue> &args) -
     return TScriptValue::Number(0);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.DragFloat", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.DragFloat", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 2) {
         float val = static_cast<float>(args[1].AsNumber());
         float speed = (args.size() >= 3) ? static_cast<float>(args[2].AsNumber()) : 1.0f;
@@ -2528,7 +2528,7 @@ T_REGISTER_FUNCTION("TimeGUI.DragFloat", [](const TEArray<TScriptValue> &args) -
     return TScriptValue::Number(0.0);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.DragInt", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.DragInt", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 2) {
         int val = static_cast<int>(args[1].AsNumber());
         float speed = (args.size() >= 3) ? static_cast<float>(args[2].AsNumber()) : 1.0f;
@@ -2540,273 +2540,273 @@ T_REGISTER_FUNCTION("TimeGUI.DragInt", [](const TEArray<TScriptValue> &args) -> 
     return TScriptValue::Number(0);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.SameLine", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.SameLine", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     float offset = (args.size() >= 1) ? static_cast<float>(args[0].AsNumber()) : 0.0f;
     float spacing = (args.size() >= 2) ? static_cast<float>(args[1].AsNumber()) : -1.0f;
     TimeGUI::SameLine(offset, spacing);
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.NewLine", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.NewLine", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::NewLine();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.Separator", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.Separator", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::Separator();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.Spacing", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.Spacing", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::Spacing();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.Dummy", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.Dummy", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TimeGUI::Dummy(args[0].AsVec2());
     }
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.BeginGroup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.BeginGroup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::BeginGroup();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.EndGroup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.EndGroup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::EndGroup();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.Indent", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.Indent", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     float w = (args.size() >= 1) ? static_cast<float>(args[0].AsNumber()) : 0.0f;
     TimeGUI::Indent(w);
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.Unindent", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.Unindent", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     float w = (args.size() >= 1) ? static_cast<float>(args[0].AsNumber()) : 0.0f;
     TimeGUI::Unindent(w);
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.Columns", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.Columns", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     int count = (args.size() >= 1) ? static_cast<int>(args[0].AsNumber()) : 1;
     bool border = (args.size() >= 2) ? args[1].AsBool() : true;
     TimeGUI::Columns(count, nullptr, border);
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.NextColumn", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.NextColumn", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::NextColumn();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.SetColumnWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.SetColumnWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 2) {
         TimeGUI::SetColumnWidth(static_cast<int>(args[0].AsNumber()), static_cast<float>(args[1].AsNumber()));
     }
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.PushItemWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.PushItemWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TimeGUI::PushItemWidth(static_cast<float>(args[0].AsNumber()));
     }
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.PopItemWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.PopItemWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::PopItemWidth();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.SetNextItemWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.SetNextItemWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TimeGUI::SetNextItemWidth(static_cast<float>(args[0].AsNumber()));
     }
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.BeginDisabled", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.BeginDisabled", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     bool disabled = (args.size() >= 1) ? args[0].AsBool() : true;
     TimeGUI::BeginDisabled(disabled);
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.EndDisabled", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.EndDisabled", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::EndDisabled();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.TreeNode", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.TreeNode", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         return TScriptValue::Bool(TimeGUI::TreeNodeEx(args[0].ToString()));
     }
     return TScriptValue::Bool(false);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.TreePop", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.TreePop", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::TreePop();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.CollapsingHeader", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.CollapsingHeader", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         return TScriptValue::Bool(TimeGUI::CollapsingHeader(args[0].ToString()));
     }
     return TScriptValue::Bool(false);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.OpenPopup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.OpenPopup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TimeGUI::OpenPopup(args[0].ToString());
     }
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.BeginPopup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.BeginPopup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         return TScriptValue::Bool(TimeGUI::BeginPopup(args[0].ToString()));
     }
     return TScriptValue::Bool(false);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.EndPopup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.EndPopup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::EndPopup();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.CloseCurrentPopup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.CloseCurrentPopup", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::CloseCurrentPopup();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.GetWindowWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.GetWindowWidth", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Number(TimeGUI::GetWindowWidth());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.GetWindowHeight", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.GetWindowHeight", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Number(TimeGUI::GetWindowHeight());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.GetWindowSize", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.GetWindowSize", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Vec2(TimeGUI::GetWindowSize());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.GetWindowPos", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.GetWindowPos", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Vec2(TimeGUI::GetWindowPos());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.GetCursorPosX", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.GetCursorPosX", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Number(TimeGUI::GetCursorPosX());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.GetCursorPosY", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.GetCursorPosY", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Number(TimeGUI::GetCursorPosY());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.SetCursorPos", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.SetCursorPos", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TimeGUI::SetCursorPos(args[0].AsVec2());
     }
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.GetMousePos", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.GetMousePos", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Vec2(TimeGUI::GetMousePos());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.GetContentRegionAvail", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.GetContentRegionAvail", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Vec2(TimeGUI::GetContentRegionAvail());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.IsItemHovered", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.IsItemHovered", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Bool(TimeGUI::IsItemHovered());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.IsItemActive", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.IsItemActive", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Bool(TimeGUI::IsItemActive());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.IsItemClicked", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.IsItemClicked", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     int button = (args.size() >= 1) ? static_cast<int>(args[0].AsNumber()) : 0;
     return TScriptValue::Bool(TimeGUI::IsItemClicked(button));
 });
 
-T_REGISTER_FUNCTION("TimeGUI.IsWindowHovered", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.IsWindowHovered", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Bool(TimeGUI::IsWindowHovered());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.IsWindowFocused", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.IsWindowFocused", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Bool(TimeGUI::IsWindowFocused());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.GetScrollY", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.GetScrollY", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Number(TimeGUI::GetScrollY());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.GetScrollMaxY", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.GetScrollMaxY", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Number(TimeGUI::GetScrollMaxY());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.SetScrollY", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.SetScrollY", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TimeGUI::SetScrollY(static_cast<float>(args[0].AsNumber()));
     }
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.SetClipboardText", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.SetClipboardText", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TimeGUI::SetClipboardText(args[0].ToString());
     }
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.GetClipboardText", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.GetClipboardText", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::String(TimeGUI::GetClipboardText());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.BeginMenuBar", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.BeginMenuBar", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     return TScriptValue::Bool(TimeGUI::BeginMenuBar());
 });
 
-T_REGISTER_FUNCTION("TimeGUI.EndMenuBar", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.EndMenuBar", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::EndMenuBar();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.BeginMenu", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.BeginMenu", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         bool enabled = (args.size() >= 2) ? args[1].AsBool() : true;
         return TScriptValue::Bool(TimeGUI::BeginMenu(args[0].ToString(), enabled));
@@ -2814,13 +2814,13 @@ T_REGISTER_FUNCTION("TimeGUI.BeginMenu", [](const TEArray<TScriptValue> &args) -
     return TScriptValue::Bool(false);
 });
 
-T_REGISTER_FUNCTION("TimeGUI.EndMenu", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.EndMenu", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     (void)args;
     TimeGUI::EndMenu();
     return TScriptValue::Nil();
 });
 
-T_REGISTER_FUNCTION("TimeGUI.MenuItem", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TimeGUI.MenuItem", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 1) {
         TEString shortcut = (args.size() >= 2) ? args[1].ToString() : "";
         bool selected = (args.size() >= 3) ? args[2].AsBool() : false;

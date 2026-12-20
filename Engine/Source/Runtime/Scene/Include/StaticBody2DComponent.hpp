@@ -8,7 +8,7 @@ class TE_API StaticBody2DComponent : public TComponent
 public:
     GENERATED_BODY(StaticBody2DComponent)
 
-    T_PROPERTY(bool, Enabled, "Enabled", true)
+    TE_PROPERTY(bool, Enabled, "Enabled", true)
 
     virtual void OnInitialize() override
     {
@@ -29,9 +29,9 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(StaticBody2DComponent, "StaticBody 2D Component")
-T_REGISTER_PROPERTY(StaticBody2DComponent, bool, Enabled, "Enabled")
-T_REGISTER_PRESET(StaticBody2DComponent, "Static Body 2D", "Physics & Collisions",
+TE_REGISTER_COMPONENT(StaticBody2DComponent, "StaticBody 2D Component")
+TE_REGISTER_PROPERTY(StaticBody2DComponent, bool, Enabled, "Enabled")
+TE_REGISTER_PRESET(StaticBody2DComponent, "Static Body 2D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em)
                   {
                       em->AddComponent<StaticBody2DComponent>(id);

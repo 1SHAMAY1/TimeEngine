@@ -50,15 +50,44 @@ TETypeId TEReflectionRegistry::InternTypeIdLocked(const TEString &typeName)
     if (const TETypeId *existing = m_NameToTypeId.Find(typeName))
         return *existing;
 
-    TETypeId newId = static_cast<TETypeId>(m_Descriptors.Num());
-    TETypeDescriptor desc;
+    TETypeId newId = TE_INVALID_TYPE_ID;
+    if (!m_FreeTypeIds.IsEmpty())
+    {
+        newId = m_FreeTypeIds[m_FreeTypeIds.Num() - 1];
+        m_FreeTypeIds.RemoveAt(m_FreeTypeIds.Num() - 1);
+        m_Descriptors[newId] = TETypeDescriptor{};
+    }
+    else
+    {
+        newId = static_cast<TETypeId>(m_Descriptors.Num());
+        m_Descriptors.Add(TETypeDescriptor{});
+    }
+
+    TETypeDescriptor &desc = m_Descriptors[newId];
     desc.TypeId = newId;
     desc.Name = typeName;
     desc.DisplayName = typeName;
     desc.IsAssignableVariable = false;
-    m_Descriptors.Add(desc);
     m_NameToTypeId[typeName] = newId;
     return newId;
+}
+
+TEFuncId TEReflectionRegistry::AllocFuncIdLocked()
+{
+    if (m_Functions.Num() == 0)
+    {
+        m_Functions.Add(TEFunctionDesc{});
+    }
+    if (!m_FreeFuncIds.IsEmpty())
+    {
+        TEFuncId reused = m_FreeFuncIds[m_FreeFuncIds.Num() - 1];
+        m_FreeFuncIds.RemoveAt(m_FreeFuncIds.Num() - 1);
+        m_Functions[reused] = TEFunctionDesc{};
+        return reused;
+    }
+    TEFuncId id = static_cast<TEFuncId>(m_Functions.Num());
+    m_Functions.Add(TEFunctionDesc{});
+    return id;
 }
 
 TETypeId TEReflectionRegistry::InternTypeId(const TEString &typeName)
@@ -125,12 +154,13 @@ void TEReflectionRegistry::RemoveDescriptorLocked(const TEString &name)
     if (const TETypeId *idPtr = m_NameToTypeId.Find(name))
     {
         TETypeId id = *idPtr;
+        m_NameToTypeId.Remove(name);
         if (id > 0 && id < m_Descriptors.Num())
         {
-            m_Descriptors[id].IsAssignableVariable = false;
-            m_Descriptors[id].SourceAssetPath = "";
-            m_Descriptors[id].ParentTypeId = TE_INVALID_TYPE_ID;
-            m_Descriptors[id].AncestorIds.Clear();
+            m_Descriptors[id] = TETypeDescriptor{};
+            if (id < m_NetSerializers.Num())
+                m_NetSerializers[id] = TENetTypeSerializer{};
+            m_FreeTypeIds.Add(id);
         }
     }
 }
@@ -142,7 +172,7 @@ void TEReflectionRegistry::RegisterPrimitives()
         return;
 
     const char *kPrimitives[] = {
-        "Int", "Int64", "Float", "Double", "Bool", "String",
+        "Int", "Int64", "UInt", "UInt64", "Float", "Double", "Bool", "String",
         "Vector2", "Vector3", "Vector4", "Color", "Entity"
     };
     const size_t count = sizeof(kPrimitives) / sizeof(kPrimitives[0]);
@@ -391,6 +421,12 @@ const TEClass *TEReflectionRegistry::FindClass(const TEString &name) const
     return m_Classes.Find(name);
 }
 
+TEClass *TEReflectionRegistry::FindClassMutable(const TEString &name)
+{
+    TELockGuard<TEMutex> lock(m_Mutex);
+    return m_Classes.Find(name);
+}
+
 const TEStruct *TEReflectionRegistry::FindStruct(const TEString &name) const
 {
     TELockGuard<TEMutex> lock(m_Mutex);
@@ -412,7 +448,7 @@ const TEAssetTypeInfo *TEReflectionRegistry::FindAssetType(const TEString &name)
 const TETypeDescriptor *TEReflectionRegistry::FindDescriptor(TETypeId typeId) const
 {
     TELockGuard<TEMutex> lock(m_Mutex);
-    if (typeId > 0 && typeId < m_Descriptors.Num())
+    if (typeId > 0 && typeId < m_Descriptors.Num() && m_Descriptors[typeId].TypeId != TE_INVALID_TYPE_ID)
         return &m_Descriptors[typeId];
     return nullptr;
 }
@@ -435,7 +471,7 @@ TEArray<TETypeDescriptor> TEReflectionRegistry::GetAssignableTypes(uint32_t filt
     for (size_t i = 1; i < m_Descriptors.Num(); ++i)
     {
         const TETypeDescriptor &desc = m_Descriptors[i];
-        if (desc.IsAssignableVariable && desc.MatchesFilter(filterFlags))
+        if (desc.TypeId != TE_INVALID_TYPE_ID && desc.IsAssignableVariable && desc.MatchesFilter(filterFlags))
         {
             result.Add(desc);
         }
@@ -462,7 +498,6 @@ TEArray<TEString> TEReflectionRegistry::GetExtensionsForAssetType(const TEString
         }
     };
 
-    // Match exact asset type or any derived asset type (via precomputed AncestorIds)
     const TETypeId *baseIdPtr = m_NameToTypeId.Find(typeName);
     bool matchAllAssets = typeName.IsEmpty() || typeName == "Asset" || typeName == "Any";
 
@@ -530,17 +565,140 @@ bool TEReflectionRegistry::IsTypeAssignableTo(const TEString &derivedType, const
     return false;
 }
 
+void TEReflectionRegistry::RegisterNetSerializer(TETypeId typeId, TENetTypeSerializer serializer)
+{
+    if (typeId == TE_INVALID_TYPE_ID)
+        return;
+    TELockGuard<TEMutex> lock(m_Mutex);
+    if (typeId >= m_NetSerializers.Num())
+        m_NetSerializers.Resize(typeId + 1);
+    m_NetSerializers[typeId] = TEMove(serializer);
+}
+
+const TENetTypeSerializer *TEReflectionRegistry::FindNetSerializer(TETypeId typeId) const
+{
+    TELockGuard<TEMutex> lock(m_Mutex);
+    if (typeId > 0 && typeId < m_NetSerializers.Num() &&
+        (m_NetSerializers[typeId].SerializeFn || m_NetSerializers[typeId].DeserializeFn))
+    {
+        return &m_NetSerializers[typeId];
+    }
+    return nullptr;
+}
+
+TEFuncId TEReflectionRegistry::RegisterFunctionDesc(const TEFunctionDesc &desc)
+{
+    if (desc.Name.IsEmpty())
+        return TE_INVALID_FUNC_ID;
+
+    TELockGuard<TEMutex> lock(m_Mutex);
+    TEFuncId id = TE_INVALID_FUNC_ID;
+    if (const TEFuncId *existing = m_NameToFuncId.Find(desc.Name))
+    {
+        id = *existing;
+    }
+    else
+    {
+        id = AllocFuncIdLocked();
+        m_NameToFuncId[desc.Name] = id;
+    }
+
+    TEFunctionDesc copy = desc;
+    copy.FuncId = id;
+    if (copy.DisplayName.IsEmpty())
+        copy.DisplayName = copy.Name;
+    m_Functions[id] = copy;
+
+    if (copy.OwnerTypeId != TE_INVALID_TYPE_ID && copy.OwnerTypeId < m_Descriptors.Num())
+    {
+        const TEString &ownerName = m_Descriptors[copy.OwnerTypeId].Name;
+        if (TEClass *cls = m_Classes.Find(ownerName))
+        {
+            bool replaced = false;
+            auto &methods = const_cast<TEArray<TEFunctionDesc> &>(cls->GetMethods());
+            for (size_t i = 0; i < methods.Num(); ++i)
+            {
+                if (methods[i].Name == copy.Name)
+                {
+                    methods[i] = copy;
+                    replaced = true;
+                    break;
+                }
+            }
+            if (!replaced)
+                cls->AddMethod(copy);
+        }
+    }
+
+    if (IsRegistrationOwnerPlugin())
+        m_PluginOwnedFunctions.Add(copy.Name);
+    ++m_Generation;
+    return id;
+}
+
+void TEReflectionRegistry::RegisterFunction(const TEString &name, TEFunctionThunk fn, uint32_t flags)
+{
+    TEFunctionDesc desc;
+    desc.Name = name;
+    desc.DisplayName = name;
+    desc.Flags = flags;
+    desc.Thunk = TEMove(fn);
+    RegisterFunctionDesc(desc);
+}
+
+void TEReflectionRegistry::UnregisterFunction(const TEString &name)
+{
+    TELockGuard<TEMutex> lock(m_Mutex);
+    if (const TEFuncId *idPtr = m_NameToFuncId.Find(name))
+    {
+        TEFuncId id = *idPtr;
+        m_NameToFuncId.Remove(name);
+        if (id > 0 && id < m_Functions.Num())
+        {
+            m_Functions[id] = TEFunctionDesc{};
+            m_FreeFuncIds.Add(id);
+        }
+        ++m_Generation;
+    }
+}
+
+const TEFunctionDesc *TEReflectionRegistry::FindFunction(const TEString &name) const
+{
+    TELockGuard<TEMutex> lock(m_Mutex);
+    if (const TEFuncId *idPtr = m_NameToFuncId.Find(name))
+    {
+        if (*idPtr > 0 && *idPtr < m_Functions.Num())
+            return &m_Functions[*idPtr];
+    }
+    return nullptr;
+}
+
+const TEFunctionDesc *TEReflectionRegistry::FindFunctionById(TEFuncId funcId) const
+{
+    TELockGuard<TEMutex> lock(m_Mutex);
+    if (funcId > 0 && funcId < m_Functions.Num() && m_Functions[funcId].FuncId != TE_INVALID_FUNC_ID)
+        return &m_Functions[funcId];
+    return nullptr;
+}
+
+TEFuncId TEReflectionRegistry::FindFuncId(const TEString &name) const
+{
+    TELockGuard<TEMutex> lock(m_Mutex);
+    if (const TEFuncId *idPtr = m_NameToFuncId.Find(name))
+        return *idPtr;
+    return TE_INVALID_FUNC_ID;
+}
+
 TScriptValue TEReflectionRegistry::CallUnifiedFunction(const TEString &name, TESpan<const TScriptValue> args) const
 {
-    const TEFunctionThunk *fn = FindFunction(name);
-    if (!fn)
-        return TScriptValue::Nil();
+    const TEFunctionDesc *fn = FindFunction(name);
+    return fn ? fn->Call(args) : TScriptValue::Nil();
+}
 
-    TEArray<TScriptValue> arr;
-    arr.Reserve(args.size());
-    for (size_t i = 0; i < args.size(); ++i)
-        arr.Add(args[i]);
-    return (*fn)(arr);
+TScriptValue TEReflectionRegistry::CallFunctionById(TEFuncId funcId, void *instance, TESpan<const TScriptValue> args) const
+{
+    const TEFunctionDesc *fn = FindFunctionById(funcId);
+    return fn ? fn->CallOn(instance, args) : TScriptValue::Nil();
 }
 
 void TEReflectionRegistry::Clear()
@@ -551,6 +709,9 @@ void TEReflectionRegistry::Clear()
     m_Enums.Clear();
     m_AssetTypes.Clear();
     m_Functions.Clear();
+    m_NameToFuncId.Clear();
+    m_FreeFuncIds.Clear();
+    m_NetSerializers.Clear();
     m_PluginOwnedClasses.Clear();
     m_PluginOwnedStructs.Clear();
     m_PluginOwnedEnums.Clear();
@@ -558,6 +719,7 @@ void TEReflectionRegistry::Clear()
     m_PluginOwnedFunctions.Clear();
     m_NameToTypeId.Clear();
     m_Descriptors.Clear();
+    m_FreeTypeIds.Clear();
     m_PrimitivesRegistered = false;
     ++m_Generation;
 }
@@ -587,7 +749,16 @@ void TEReflectionRegistry::ClearPluginRegistrations()
     }
     for (const auto &fnName : m_PluginOwnedFunctions)
     {
-        m_Functions.Remove(fnName);
+        if (const TEFuncId *idPtr = m_NameToFuncId.Find(fnName))
+        {
+            TEFuncId id = *idPtr;
+            m_NameToFuncId.Remove(fnName);
+            if (id > 0 && id < m_Functions.Num())
+            {
+                m_Functions[id] = TEFunctionDesc{};
+                m_FreeFuncIds.Add(id);
+            }
+        }
     }
     m_PluginOwnedClasses.Clear();
     m_PluginOwnedStructs.Clear();
@@ -601,72 +772,72 @@ void TEReflectionRegistry::ClearPluginRegistrations()
 // -----------------------------------------------------------------------------
 // Global Bitwise / Bitmask Enum Helpers (Available to C++ & TScript)
 // -----------------------------------------------------------------------------
-TE_FUNCTION_LAMBDA("HasFlag",
-                   [](const TEArray<TScriptValue> &args) -> TScriptValue
-                   {
-                       if (args.Num() < 2)
-                           return TScriptValue::Bool(false);
-                       int64_t mask = static_cast<int64_t>(args[0].AsNumber());
-                       int64_t flag = static_cast<int64_t>(args[1].AsNumber());
-                       return TScriptValue::Bool(flag != 0 ? (mask & flag) == flag : mask == 0);
-                   });
+TE_FUNCTION("HasFlag",
+            [](TESpan<const TScriptValue> args) -> TScriptValue
+            {
+                if (args.size() < 2)
+                    return TScriptValue::Bool(false);
+                int64_t mask = static_cast<int64_t>(args[0].AsNumber());
+                int64_t flag = static_cast<int64_t>(args[1].AsNumber());
+                return TScriptValue::Bool(flag != 0 ? (mask & flag) == flag : mask == 0);
+            });
 
-TE_FUNCTION_LAMBDA("SetFlag",
-                   [](const TEArray<TScriptValue> &args) -> TScriptValue
-                   {
-                       if (args.Num() < 2)
-                           return TScriptValue::Number(0.0);
-                       int64_t mask = static_cast<int64_t>(args[0].AsNumber());
-                       int64_t flag = static_cast<int64_t>(args[1].AsNumber());
-                       return TScriptValue::Number(static_cast<double>(mask | flag));
-                   });
+TE_FUNCTION("SetFlag",
+            [](TESpan<const TScriptValue> args) -> TScriptValue
+            {
+                if (args.size() < 2)
+                    return TScriptValue::Number(0.0);
+                int64_t mask = static_cast<int64_t>(args[0].AsNumber());
+                int64_t flag = static_cast<int64_t>(args[1].AsNumber());
+                return TScriptValue::Number(static_cast<double>(mask | flag));
+            });
 
-TE_FUNCTION_LAMBDA("ClearFlag",
-                   [](const TEArray<TScriptValue> &args) -> TScriptValue
-                   {
-                       if (args.Num() < 2)
-                           return TScriptValue::Number(0.0);
-                       int64_t mask = static_cast<int64_t>(args[0].AsNumber());
-                       int64_t flag = static_cast<int64_t>(args[1].AsNumber());
-                       return TScriptValue::Number(static_cast<double>(mask & ~flag));
-                   });
+TE_FUNCTION("ClearFlag",
+            [](TESpan<const TScriptValue> args) -> TScriptValue
+            {
+                if (args.size() < 2)
+                    return TScriptValue::Number(0.0);
+                int64_t mask = static_cast<int64_t>(args[0].AsNumber());
+                int64_t flag = static_cast<int64_t>(args[1].AsNumber());
+                return TScriptValue::Number(static_cast<double>(mask & ~flag));
+            });
 
-TE_FUNCTION_LAMBDA("ToggleFlag",
-                   [](const TEArray<TScriptValue> &args) -> TScriptValue
-                   {
-                       if (args.Num() < 2)
-                           return TScriptValue::Number(0.0);
-                       int64_t mask = static_cast<int64_t>(args[0].AsNumber());
-                       int64_t flag = static_cast<int64_t>(args[1].AsNumber());
-                       return TScriptValue::Number(static_cast<double>(mask ^ flag));
-                   });
+TE_FUNCTION("ToggleFlag",
+            [](TESpan<const TScriptValue> args) -> TScriptValue
+            {
+                if (args.size() < 2)
+                    return TScriptValue::Number(0.0);
+                int64_t mask = static_cast<int64_t>(args[0].AsNumber());
+                int64_t flag = static_cast<int64_t>(args[1].AsNumber());
+                return TScriptValue::Number(static_cast<double>(mask ^ flag));
+            });
 
-TE_FUNCTION_LAMBDA("BitAnd",
-                   [](const TEArray<TScriptValue> &args) -> TScriptValue
-                   {
-                       if (args.Num() < 2)
-                           return TScriptValue::Number(0.0);
-                       int64_t a = static_cast<int64_t>(args[0].AsNumber());
-                       int64_t b = static_cast<int64_t>(args[1].AsNumber());
-                       return TScriptValue::Number(static_cast<double>(a & b));
-                   });
+TE_FUNCTION("BitAnd",
+            [](TESpan<const TScriptValue> args) -> TScriptValue
+            {
+                if (args.size() < 2)
+                    return TScriptValue::Number(0.0);
+                int64_t a = static_cast<int64_t>(args[0].AsNumber());
+                int64_t b = static_cast<int64_t>(args[1].AsNumber());
+                return TScriptValue::Number(static_cast<double>(a & b));
+            });
 
-TE_FUNCTION_LAMBDA("BitOr",
-                   [](const TEArray<TScriptValue> &args) -> TScriptValue
-                   {
-                       if (args.Num() < 2)
-                           return TScriptValue::Number(0.0);
-                       int64_t a = static_cast<int64_t>(args[0].AsNumber());
-                       int64_t b = static_cast<int64_t>(args[1].AsNumber());
-                       return TScriptValue::Number(static_cast<double>(a | b));
-                   });
+TE_FUNCTION("BitOr",
+            [](TESpan<const TScriptValue> args) -> TScriptValue
+            {
+                if (args.size() < 2)
+                    return TScriptValue::Number(0.0);
+                int64_t a = static_cast<int64_t>(args[0].AsNumber());
+                int64_t b = static_cast<int64_t>(args[1].AsNumber());
+                return TScriptValue::Number(static_cast<double>(a | b));
+            });
 
-TE_FUNCTION_LAMBDA("BitXor",
-                   [](const TEArray<TScriptValue> &args) -> TScriptValue
-                   {
-                       if (args.Num() < 2)
-                           return TScriptValue::Number(0.0);
-                       int64_t a = static_cast<int64_t>(args[0].AsNumber());
-                       int64_t b = static_cast<int64_t>(args[1].AsNumber());
-                       return TScriptValue::Number(static_cast<double>(a ^ b));
-                   });
+TE_FUNCTION("BitXor",
+            [](TESpan<const TScriptValue> args) -> TScriptValue
+            {
+                if (args.size() < 2)
+                    return TScriptValue::Number(0.0);
+                int64_t a = static_cast<int64_t>(args[0].AsNumber());
+                int64_t b = static_cast<int64_t>(args[1].AsNumber());
+                return TScriptValue::Number(static_cast<double>(a ^ b));
+            });

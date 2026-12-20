@@ -26,5 +26,5 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(AnalyticsRecorderComponent, "Analytics Recorder Component")
+TE_REGISTER_COMPONENT(AnalyticsRecorderComponent, "Analytics Recorder Component")
 #endif

@@ -11,9 +11,9 @@ class BoxComponent : public ProceduralSpriteComponent
 public:
     GENERATED_BODY(BoxComponent)
 
-    T_PROPERTY(TEVector2, Size, "Size", TEVector2(1.0f, 1.0f))
-    T_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
-    T_PROPERTY(bool, bIsVisible, "Visible", true)
+    TE_PROPERTY(TEVector2, Size, "Size", TEVector2(1.0f, 1.0f))
+    TE_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
+    TE_PROPERTY(bool, bIsVisible, "Visible", true)
 
     virtual void OnInitialize() override
     {
@@ -49,9 +49,9 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(BoxComponent, "Box Component")
-T_REGISTER_PROPERTY(BoxComponent, TEVector2, Size, "Size")
-T_REGISTER_PROPERTY(BoxComponent, TEColor, BaseColor, "Base Color")
-T_REGISTER_PROPERTY(BoxComponent, bool, bIsVisible, "Visible")
-T_REGISTER_PRESET(Box, "Box", "Shapes", ([](EntityID id, EntityManager *em) { em->AddComponent<BoxComponent>(id); }))
+TE_REGISTER_COMPONENT(BoxComponent, "Box Component")
+TE_REGISTER_PROPERTY(BoxComponent, TEVector2, Size, "Size")
+TE_REGISTER_PROPERTY(BoxComponent, TEColor, BaseColor, "Base Color")
+TE_REGISTER_PROPERTY(BoxComponent, bool, bIsVisible, "Visible")
+TE_REGISTER_PRESET(Box, "Box", "Shapes", ([](EntityID id, EntityManager *em) { em->AddComponent<BoxComponent>(id); }))
 #endif

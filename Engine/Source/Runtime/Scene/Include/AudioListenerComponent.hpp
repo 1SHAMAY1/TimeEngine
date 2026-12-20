@@ -9,7 +9,7 @@ class TE_API AudioListenerComponent : public TComponent
 public:
     GENERATED_BODY(AudioListenerComponent)
 
-    T_PROPERTY(bool, Active, "Active Listener", true)
+    TE_PROPERTY(bool, Active, "Active Listener", true)
 
     AudioListenerComponent() = default;
     virtual ~AudioListenerComponent();
@@ -23,8 +23,8 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(AudioListenerComponent, "Audio Listener Component")
-T_REGISTER_PROPERTY(AudioListenerComponent, bool, Active, "Active Listener")
-T_REGISTER_PRESET(AudioListenerComponent, "Audio Listener", "Audio",
+TE_REGISTER_COMPONENT(AudioListenerComponent, "Audio Listener Component")
+TE_REGISTER_PROPERTY(AudioListenerComponent, bool, Active, "Active Listener")
+TE_REGISTER_PRESET(AudioListenerComponent, "Audio Listener", "Audio",
                   [](EntityID id, EntityManager *em) { em->AddComponent<AudioListenerComponent>(id); })
 #endif

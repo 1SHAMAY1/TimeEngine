@@ -7,22 +7,22 @@ TE_CLASS()
 class TE_API PlayerMovementComponent2D : public MovementComponentBase
 {
 public:
-    TEPROPERTY()
+    TE_PROPERTY()
     TEString DefaultMovementMode = "Walk";
 
-    TEPROPERTY()
+    TE_PROPERTY()
     TEString ActiveMovementMode = "Walk";
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float Acceleration = 30.0f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float Friction = 12.0f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float JumpForce = 10.0f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bIsGrounded = false;
 
     PlayerMovementComponent2D();
@@ -59,13 +59,13 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(PlayerMovementComponent2D, "Player Movement 2D Component")
-T_REGISTER_PROPERTY(PlayerMovementComponent2D, TEString, DefaultMovementMode, "Default Movement Mode")
-T_REGISTER_PROPERTY(PlayerMovementComponent2D, TEString, ActiveMovementMode, "Active Movement Mode")
-T_REGISTER_PROPERTY(PlayerMovementComponent2D, float, MaxSpeed, "Max Speed")
-T_REGISTER_PROPERTY(PlayerMovementComponent2D, float, Acceleration, "Acceleration")
-T_REGISTER_PROPERTY(PlayerMovementComponent2D, float, Friction, "Friction")
-T_REGISTER_PROPERTY(PlayerMovementComponent2D, float, JumpForce, "Jump Force")
-T_REGISTER_PRESET(PlayerMovement2D, "Player Movement 2D", "Gameplay",
+TE_REGISTER_COMPONENT(PlayerMovementComponent2D, "Player Movement 2D Component")
+TE_REGISTER_PROPERTY(PlayerMovementComponent2D, TEString, DefaultMovementMode, "Default Movement Mode")
+TE_REGISTER_PROPERTY(PlayerMovementComponent2D, TEString, ActiveMovementMode, "Active Movement Mode")
+TE_REGISTER_PROPERTY(PlayerMovementComponent2D, float, MaxSpeed, "Max Speed")
+TE_REGISTER_PROPERTY(PlayerMovementComponent2D, float, Acceleration, "Acceleration")
+TE_REGISTER_PROPERTY(PlayerMovementComponent2D, float, Friction, "Friction")
+TE_REGISTER_PROPERTY(PlayerMovementComponent2D, float, JumpForce, "Jump Force")
+TE_REGISTER_PRESET(PlayerMovement2D, "Player Movement 2D", "Gameplay",
                   [](EntityID id, EntityManager *em) { em->AddComponent<PlayerMovementComponent2D>(id); })
 #endif

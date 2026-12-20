@@ -21,9 +21,9 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(TransformComponent, "Transform Component")
-T_REGISTER_PROPERTY(TransformComponent, EntityID, Parent, "Parent")
-T_COMPONENT_INTERNAL(TransformComponent)
+TE_REGISTER_COMPONENT(TransformComponent, "Transform Component")
+TE_REGISTER_PROPERTY(TransformComponent, EntityID, Parent, "Parent")
+TE_COMPONENT_INTERNAL(TransformComponent)
 
 inline static bool s_TransformComp_Props_Reg = []()
 {

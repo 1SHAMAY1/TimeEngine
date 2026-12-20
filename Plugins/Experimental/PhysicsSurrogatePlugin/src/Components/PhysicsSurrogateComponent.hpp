@@ -9,8 +9,8 @@ class PhysicsSurrogateComponent : public TComponent
 public:
     GENERATED_BODY(PhysicsSurrogateComponent)
 
-    T_PROPERTY(float, Damping, "Damping", 0.95f)
-    T_PROPERTY(float, Elasticity, "Elasticity", 0.8f)
+    TE_PROPERTY(float, Damping, "Damping", 0.95f)
+    TE_PROPERTY(float, Elasticity, "Elasticity", 0.8f)
 
     virtual TEString GetClassName() const override { return StaticClassName; }
 
@@ -18,7 +18,7 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(PhysicsSurrogateComponent, "Physics Surrogate Component")
-T_REGISTER_PROPERTY(PhysicsSurrogateComponent, float, Damping, "Damping")
-T_REGISTER_PROPERTY(PhysicsSurrogateComponent, float, Elasticity, "Elasticity")
+TE_REGISTER_COMPONENT(PhysicsSurrogateComponent, "Physics Surrogate Component")
+TE_REGISTER_PROPERTY(PhysicsSurrogateComponent, float, Damping, "Damping")
+TE_REGISTER_PROPERTY(PhysicsSurrogateComponent, float, Elasticity, "Elasticity")
 #endif

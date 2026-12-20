@@ -8,8 +8,8 @@ class DifficultyControllerComponent : public TComponent
 public:
     GENERATED_BODY(DifficultyControllerComponent)
 
-    T_PROPERTY(float, CurrentDifficulty, "Current Difficulty", 0.5f)
-    T_PROPERTY(float, TargetKDTRatio, "Target KDT Ratio", 2.5f)
+    TE_PROPERTY(float, CurrentDifficulty, "Current Difficulty", 0.5f)
+    TE_PROPERTY(float, TargetKDTRatio, "Target KDT Ratio", 2.5f)
 
     virtual TEString GetClassName() const override { return StaticClassName; }
 
@@ -32,7 +32,7 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(DifficultyControllerComponent, "Difficulty Controller Component")
-T_REGISTER_PROPERTY(DifficultyControllerComponent, float, CurrentDifficulty, "Current Difficulty")
-T_REGISTER_PROPERTY(DifficultyControllerComponent, float, TargetKDTRatio, "Target KDT Ratio")
+TE_REGISTER_COMPONENT(DifficultyControllerComponent, "Difficulty Controller Component")
+TE_REGISTER_PROPERTY(DifficultyControllerComponent, float, CurrentDifficulty, "Current Difficulty")
+TE_REGISTER_PROPERTY(DifficultyControllerComponent, float, TargetKDTRatio, "Target KDT Ratio")
 #endif

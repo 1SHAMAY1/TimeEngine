@@ -13,13 +13,13 @@ class SkeletalMesh2DComponent : public TComponent
 public:
     GENERATED_BODY(SkeletalMesh2DComponent)
 
-    T_PROPERTY(bool, Playing, "Playing", true)
-    T_PROPERTY(bool, Loop, "Loop", true)
-    T_PROPERTY(float, TimeScale, "Time Scale", 1.0f)
-    T_PROPERTY(TEString, DefaultAnimation, "Default Animation", "idle")
-    T_PROPERTY(TEString, ActiveSkin, "Skin", "default")
-    T_PROPERTY(TEColor, TintColor, "Tint Color", TEColor::White())
-    T_PROPERTY(bool, ShowBoneGizmos, "Show Bone Gizmos", false)
+    TE_PROPERTY(bool, Playing, "Playing", true)
+    TE_PROPERTY(bool, Loop, "Loop", true)
+    TE_PROPERTY(float, TimeScale, "Time Scale", 1.0f)
+    TE_PROPERTY(TEString, DefaultAnimation, "Default Animation", "idle")
+    TE_PROPERTY(TEString, ActiveSkin, "Skin", "default")
+    TE_PROPERTY(TEColor, TintColor, "Tint Color", TEColor::White())
+    TE_PROPERTY(bool, ShowBoneGizmos, "Show Bone Gizmos", false)
 
     SkeletalMesh2DComponent();
     virtual ~SkeletalMesh2DComponent() = default;

@@ -17,15 +17,15 @@ class TE_API LightComponent : public TComponent
 public:
     GENERATED_BODY(LightComponent)
 
-    T_PROPERTY(float, Intensity, "Intensity", 1.0f, Intensity, Intensity)
-    T_PROPERTY(TEColor, Color, "Color", TEColor::White())
-    T_PROPERTY(float, Radius, "Radius", 5.0f)
-    T_PROPERTY(float, InnerAngle, "Inner Angle", 15.0f)
-    T_PROPERTY(float, OuterAngle, "Outer Angle", 30.0f)
-    T_PROPERTY(TEVector2, Direction, "Direction", TEVector2(0.0f, -1.0f))
-    T_PROPERTY(TEVector2, LineOffset, "Line Offset", TEVector2(0.0f, 2.0f))
-    T_PROPERTY(float, Width, "Width", 0.5f)
-    T_PROPERTY(float, FalloffExponent, "Falloff Exponent", 2.0f)
+    TE_PROPERTY(float, Intensity, "Intensity", 1.0f, Intensity, Intensity)
+    TE_PROPERTY(TEColor, Color, "Color", TEColor::White())
+    TE_PROPERTY(float, Radius, "Radius", 5.0f)
+    TE_PROPERTY(float, InnerAngle, "Inner Angle", 15.0f)
+    TE_PROPERTY(float, OuterAngle, "Outer Angle", 30.0f)
+    TE_PROPERTY(TEVector2, Direction, "Direction", TEVector2(0.0f, -1.0f))
+    TE_PROPERTY(TEVector2, LineOffset, "Line Offset", TEVector2(0.0f, 2.0f))
+    TE_PROPERTY(float, Width, "Width", 0.5f)
+    TE_PROPERTY(float, FalloffExponent, "Falloff Exponent", 2.0f)
 
     TELightType Type = TELightType::Point;
 
@@ -55,38 +55,38 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_ENUM(TELightType, {"Point", TELightType::Point}, {"Spot", TELightType::Spot}, {"Line", TELightType::Line})
+TE_REGISTER_ENUM(TELightType, {"Point", TELightType::Point}, {"Spot", TELightType::Spot}, {"Line", TELightType::Line})
 
-T_REGISTER_COMPONENT(LightComponent, "Light Component")
-T_REGISTER_ENUM_PROPERTY(LightComponent, TELightType, Type, "Light Type")
-T_REGISTER_PROPERTY(LightComponent, float, Intensity, "Intensity")
-T_REGISTER_PROPERTY(LightComponent, TEColor, Color, "Color")
+TE_REGISTER_COMPONENT(LightComponent, "Light Component")
+TE_REGISTER_PROPERTY(LightComponent, TELightType, Type, "Light Type")
+TE_REGISTER_PROPERTY(LightComponent, float, Intensity, "Intensity")
+TE_REGISTER_PROPERTY(LightComponent, TEColor, Color, "Color")
 
-T_REGISTER_PROPERTY_COND(LightComponent, float, Radius, "Radius",
+TE_REGISTER_PROPERTY(LightComponent, float, Radius, "Radius",
                          [](void *inst)
                          {
                              return ((LightComponent *)inst)->Type == TELightType::Point ||
                                     ((LightComponent *)inst)->Type == TELightType::Spot;
                          })
-T_REGISTER_PROPERTY_COND(LightComponent, float, FalloffExponent, "Falloff Exponent",
+TE_REGISTER_PROPERTY(LightComponent, float, FalloffExponent, "Falloff Exponent",
                          [](void *inst) { return ((LightComponent *)inst)->Type != TELightType::Line; })
 
-T_REGISTER_PROPERTY_COND(LightComponent, float, InnerAngle, "Inner Angle",
+TE_REGISTER_PROPERTY(LightComponent, float, InnerAngle, "Inner Angle",
                          [](void *inst) { return ((LightComponent *)inst)->Type == TELightType::Spot; })
-T_REGISTER_PROPERTY_COND(LightComponent, float, OuterAngle, "Outer Angle",
+TE_REGISTER_PROPERTY(LightComponent, float, OuterAngle, "Outer Angle",
                          [](void *inst) { return ((LightComponent *)inst)->Type == TELightType::Spot; })
-T_REGISTER_PROPERTY_COND(LightComponent, TEVector2, Direction, "Direction",
+TE_REGISTER_PROPERTY(LightComponent, TEVector2, Direction, "Direction",
                          [](void *inst) { return ((LightComponent *)inst)->Type == TELightType::Spot; })
 
-T_REGISTER_PROPERTY_COND(LightComponent, TEVector2, LineOffset, "Line Offset",
+TE_REGISTER_PROPERTY(LightComponent, TEVector2, LineOffset, "Line Offset",
                          [](void *inst) { return ((LightComponent *)inst)->Type == TELightType::Line; })
-T_REGISTER_PROPERTY_COND(LightComponent, float, Width, "Width",
+TE_REGISTER_PROPERTY(LightComponent, float, Width, "Width",
                          [](void *inst) { return ((LightComponent *)inst)->Type == TELightType::Line; })
 
 // Entity presets registered here - no need to touch EditorLayer.cpp for new light types
-T_REGISTER_PRESET(PointLight, "Point Light", "Lights",
+TE_REGISTER_PRESET(PointLight, "Point Light", "Lights",
                   ([](EntityID id, EntityManager *em) { em->AddComponent<LightComponent>(id); }))
-T_REGISTER_PRESET(SpotLight, "Spot Light", "Lights",
+TE_REGISTER_PRESET(SpotLight, "Spot Light", "Lights",
                   (
                       [](EntityID id, EntityManager *em)
                       {
@@ -94,7 +94,7 @@ T_REGISTER_PRESET(SpotLight, "Spot Light", "Lights",
                           if (l)
                               l->Type = TELightType::Spot;
                       }))
-T_REGISTER_PRESET(LineLight, "Line Light", "Lights",
+TE_REGISTER_PRESET(LineLight, "Line Light", "Lights",
                   (
                       [](EntityID id, EntityManager *em)
                       {

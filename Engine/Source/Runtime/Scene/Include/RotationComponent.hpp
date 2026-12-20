@@ -6,13 +6,13 @@ TE_CLASS()
 class TE_API RotationComponent : public MovementComponentBase
 {
 public:
-    TEPROPERTY()
+    TE_PROPERTY()
     float RotationSpeed = 90.0f; // degrees / sec
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float TargetAngle = 0.0f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bAutoRotate = true;
 
     RotationComponent() = default;
@@ -25,10 +25,10 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(RotationComponent, "Rotation Component")
-T_REGISTER_PROPERTY(RotationComponent, float, RotationSpeed, "Rotation Speed")
-T_REGISTER_PROPERTY(RotationComponent, float, TargetAngle, "Target Angle")
-T_REGISTER_PROPERTY(RotationComponent, bool, bAutoRotate, "Auto Rotate")
-T_REGISTER_PRESET(RotationComponent, "Rotation Component", "Gameplay",
+TE_REGISTER_COMPONENT(RotationComponent, "Rotation Component")
+TE_REGISTER_PROPERTY(RotationComponent, float, RotationSpeed, "Rotation Speed")
+TE_REGISTER_PROPERTY(RotationComponent, float, TargetAngle, "Target Angle")
+TE_REGISTER_PROPERTY(RotationComponent, bool, bAutoRotate, "Auto Rotate")
+TE_REGISTER_PRESET(RotationComponent, "Rotation Component", "Gameplay",
                   [](EntityID id, EntityManager *em) { em->AddComponent<RotationComponent>(id); })
 #endif

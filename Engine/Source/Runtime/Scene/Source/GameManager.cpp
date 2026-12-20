@@ -81,7 +81,7 @@ namespace
     }
 }
 
-TE_FUNCTION_LAMBDA("Controller.Possess", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("Controller.Possess", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.empty())
         return TScriptValue::Bool(false);
     uint64_t entityID = args[0].AsEntity().entityID;
@@ -91,14 +91,14 @@ TE_FUNCTION_LAMBDA("Controller.Possess", [](const TEArray<TScriptValue> &args) -
     return TScriptValue::Bool(entityID != 0);
 });
 
-TE_FUNCTION_LAMBDA("Controller.Unpossess", [](const TEArray<TScriptValue> &) -> TScriptValue {
+TE_FUNCTION("Controller.Unpossess", [](const TEArray<TScriptValue> &) -> TScriptValue {
     if (auto *ctrl = GameManager::Get().GetActiveController())
         ctrl->Unpossess();
     GetControllerScriptState().ControlledEntityID = 0;
     return TScriptValue::Nil();
 });
 
-TE_FUNCTION_LAMBDA("Controller.GetControlledObject", [](const TEArray<TScriptValue> &) -> TScriptValue {
+TE_FUNCTION("Controller.GetControlledObject", [](const TEArray<TScriptValue> &) -> TScriptValue {
     if (auto *ctrl = GameManager::Get().GetActiveController())
     {
         if (ctrl->GetControlledEntityID() != 0)
@@ -107,7 +107,7 @@ TE_FUNCTION_LAMBDA("Controller.GetControlledObject", [](const TEArray<TScriptVal
     return TScriptValue::Entity(GetControllerScriptState().ControlledEntityID);
 });
 
-TE_FUNCTION_LAMBDA("Controller.IsActionPressed", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("Controller.IsActionPressed", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.empty())
         return TScriptValue::Bool(false);
     auto &state = GetControllerScriptState();
@@ -119,7 +119,7 @@ TE_FUNCTION_LAMBDA("Controller.IsActionPressed", [](const TEArray<TScriptValue> 
     return TScriptValue::Bool(Abs(EvaluateContextAction(state.ActiveContext, action)) > 0.5f);
 });
 
-TE_FUNCTION_LAMBDA("Controller.GetActionValue", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("Controller.GetActionValue", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.empty())
         return TScriptValue::Number(0.0);
     auto &state = GetControllerScriptState();
@@ -131,7 +131,7 @@ TE_FUNCTION_LAMBDA("Controller.GetActionValue", [](const TEArray<TScriptValue> &
     return TScriptValue::Number(EvaluateContextAction(state.ActiveContext, action));
 });
 
-TE_FUNCTION_LAMBDA("Controller.GetAxis2D", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("Controller.GetAxis2D", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() < 2)
         return TScriptValue::Vec2(TEVector2(0.0f, 0.0f));
     auto &state = GetControllerScriptState();
@@ -145,7 +145,7 @@ TE_FUNCTION_LAMBDA("Controller.GetAxis2D", [](const TEArray<TScriptValue> &args)
                                         EvaluateContextAction(state.ActiveContext, yAct)));
 });
 
-TE_FUNCTION_LAMBDA("Controller.SetMappingContext", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("Controller.SetMappingContext", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.empty())
         return TScriptValue::Bool(false);
     auto imc = LoadOrGetMappingContext(args[0].AsString());
@@ -157,7 +157,7 @@ TE_FUNCTION_LAMBDA("Controller.SetMappingContext", [](const TEArray<TScriptValue
     return TScriptValue::Bool(true);
 });
 
-TE_FUNCTION_LAMBDA("Controller.AddMappingContext", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("Controller.AddMappingContext", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.empty())
         return TScriptValue::Bool(false);
     auto imc = LoadOrGetMappingContext(args[0].AsString());
@@ -169,7 +169,7 @@ TE_FUNCTION_LAMBDA("Controller.AddMappingContext", [](const TEArray<TScriptValue
     return TScriptValue::Bool(true);
 });
 
-TE_FUNCTION_LAMBDA("Controller.RemoveMappingContext", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("Controller.RemoveMappingContext", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.empty())
         return TScriptValue::Nil();
     auto imc = LoadOrGetMappingContext(args[0].AsString());
@@ -178,11 +178,11 @@ TE_FUNCTION_LAMBDA("Controller.RemoveMappingContext", [](const TEArray<TScriptVa
     return TScriptValue::Nil();
 });
 
-TE_FUNCTION_LAMBDA("Controller.GetCursorWorldPos", [](const TEArray<TScriptValue> &) -> TScriptValue {
+TE_FUNCTION("Controller.GetCursorWorldPos", [](const TEArray<TScriptValue> &) -> TScriptValue {
     return TScriptValue::Vec2(TEVector2(Input::GetMouseX(), Input::GetMouseY()));
 });
 
-TE_FUNCTION_LAMBDA("Controller.SetLookAtCursor", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("Controller.SetLookAtCursor", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     bool enabled = !args.empty() && args[0].AsBool();
     GetControllerScriptState().LookAtCursor = enabled;
     if (auto *ctrl = GameManager::Get().GetActiveController())
@@ -190,7 +190,7 @@ TE_FUNCTION_LAMBDA("Controller.SetLookAtCursor", [](const TEArray<TScriptValue> 
     return TScriptValue::Nil();
 });
 
-TE_FUNCTION_LAMBDA("Controller.SetInputEnabled", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("Controller.SetInputEnabled", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     bool enabled = args.empty() || args[0].AsBool();
     GetControllerScriptState().InputEnabled = enabled;
     if (auto *ctrl = GameManager::Get().GetActiveController())
@@ -198,7 +198,7 @@ TE_FUNCTION_LAMBDA("Controller.SetInputEnabled", [](const TEArray<TScriptValue> 
     return TScriptValue::Nil();
 });
 
-TE_FUNCTION_LAMBDA("Controller.IsInputEnabled", [](const TEArray<TScriptValue> &) -> TScriptValue {
+TE_FUNCTION("Controller.IsInputEnabled", [](const TEArray<TScriptValue> &) -> TScriptValue {
     if (auto *ctrl = GameManager::Get().GetActiveController())
         return TScriptValue::Bool(ctrl->IsInputEnabled());
     return TScriptValue::Bool(GetControllerScriptState().InputEnabled);
@@ -223,7 +223,7 @@ namespace
     }
 } // namespace
 
-TE_FUNCTION_LAMBDA("GameManager.SpawnPlayer", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("GameManager.SpawnPlayer", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     int playerIdx = args.empty() ? 0 : static_cast<int>(args[0].AsNumber());
     auto &gmState = GetGameManagerScriptState();
     auto it = gmState.PlayerEntities.find(playerIdx);
@@ -231,7 +231,7 @@ TE_FUNCTION_LAMBDA("GameManager.SpawnPlayer", [](const TEArray<TScriptValue> &ar
     return TScriptValue::Entity(entityID);
 });
 
-TE_FUNCTION_LAMBDA("GameManager.RespawnPlayer", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("GameManager.RespawnPlayer", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     int playerIdx = args.empty() ? 0 : static_cast<int>(args[0].AsNumber());
     auto &gmState = GetGameManagerScriptState();
     auto it = gmState.PlayerEntities.find(playerIdx);
@@ -239,28 +239,28 @@ TE_FUNCTION_LAMBDA("GameManager.RespawnPlayer", [](const TEArray<TScriptValue> &
     return TScriptValue::Entity(entityID);
 });
 
-TE_FUNCTION_LAMBDA("GameManager.GetPlayer", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("GameManager.GetPlayer", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     int playerIdx = args.empty() ? 0 : static_cast<int>(args[0].AsNumber());
     auto &gmState = GetGameManagerScriptState();
     auto it = gmState.PlayerEntities.find(playerIdx);
     return TScriptValue::Entity(it != gmState.PlayerEntities.end() ? it->second : 0);
 });
 
-TE_FUNCTION_LAMBDA("GameManager.GetController", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("GameManager.GetController", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     int playerIdx = args.empty() ? 0 : static_cast<int>(args[0].AsNumber());
     auto &gmState = GetGameManagerScriptState();
     auto it = gmState.ControllerEntities.find(playerIdx);
     return TScriptValue::Entity(it != gmState.ControllerEntities.end() ? it->second : 0);
 });
 
-TE_FUNCTION_LAMBDA("GameManager.StartMatch", [](const TEArray<TScriptValue> &) -> TScriptValue {
+TE_FUNCTION("GameManager.StartMatch", [](const TEArray<TScriptValue> &) -> TScriptValue {
     auto &gmState = GetGameManagerScriptState();
     gmState.MatchActive = true;
     gmState.Paused = false;
     return TScriptValue::Nil();
 });
 
-TE_FUNCTION_LAMBDA("GameManager.EndMatch", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("GameManager.EndMatch", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     bool victory = !args.empty() && args[0].AsBool();
     auto &gmState = GetGameManagerScriptState();
     gmState.MatchActive = false;
@@ -268,30 +268,30 @@ TE_FUNCTION_LAMBDA("GameManager.EndMatch", [](const TEArray<TScriptValue> &args)
     return TScriptValue::Nil();
 });
 
-TE_FUNCTION_LAMBDA("GameManager.PauseGame", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("GameManager.PauseGame", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     bool paused = args.empty() || args[0].AsBool();
     GetGameManagerScriptState().Paused = paused;
     return TScriptValue::Nil();
 });
 
-TE_FUNCTION_LAMBDA("GameManager.IsPaused", [](const TEArray<TScriptValue> &) -> TScriptValue {
+TE_FUNCTION("GameManager.IsPaused", [](const TEArray<TScriptValue> &) -> TScriptValue {
     return TScriptValue::Bool(GetGameManagerScriptState().Paused);
 });
 
-TE_FUNCTION_LAMBDA("GameManager.LoadScene", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("GameManager.LoadScene", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.empty())
         return TScriptValue::Bool(false);
     GetGameManagerScriptState().PendingScenePath = args[0].AsString();
     return TScriptValue::Bool(!GetGameManagerScriptState().PendingScenePath.IsEmpty());
 });
 
-TE_FUNCTION_LAMBDA("GameManager.SetTimeScale", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("GameManager.SetTimeScale", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     float scale = args.empty() ? 1.0f : static_cast<float>(args[0].AsNumber());
     GetGameManagerScriptState().TimeScale = Max(0.0f, scale);
     return TScriptValue::Nil();
 });
 
-TE_FUNCTION_LAMBDA("GameManager.GetTimeScale", [](const TEArray<TScriptValue> &) -> TScriptValue {
+TE_FUNCTION("GameManager.GetTimeScale", [](const TEArray<TScriptValue> &) -> TScriptValue {
     return TScriptValue::Number(GetGameManagerScriptState().TimeScale);
 });
 

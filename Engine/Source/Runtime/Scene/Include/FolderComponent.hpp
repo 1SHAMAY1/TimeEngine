@@ -17,7 +17,7 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(FolderComponent, "Folder Component")
-T_REGISTER_PROPERTY(FolderComponent, bool, IsOpen, "IsOpen")
-T_COMPONENT_INTERNAL(FolderComponent)
+TE_REGISTER_COMPONENT(FolderComponent, "Folder Component")
+TE_REGISTER_PROPERTY(FolderComponent, bool, IsOpen, "IsOpen")
+TE_COMPONENT_INTERNAL(FolderComponent)
 #endif

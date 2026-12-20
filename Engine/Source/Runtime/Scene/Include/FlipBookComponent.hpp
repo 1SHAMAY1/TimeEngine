@@ -10,11 +10,11 @@ class TE_API FlipBookComponent : public TComponent
 public:
     GENERATED_BODY(FlipBookComponent)
 
-    T_PROPERTY(TEString, AnimationAssetPath, "Animation Asset", "")
-    T_PROPERTY(float, PlaybackRate, "Playback Rate", 1.0f)
-    T_PROPERTY(bool, AutoPlay, "Auto Play", true)
-    T_PROPERTY(bool, FlipX, "Flip X", false)
-    T_PROPERTY(bool, FlipY, "Flip Y", false)
+    TE_PROPERTY(TEString, AnimationAssetPath, "Animation Asset", "")
+    TE_PROPERTY(float, PlaybackRate, "Playback Rate", 1.0f)
+    TE_PROPERTY(bool, AutoPlay, "Auto Play", true)
+    TE_PROPERTY(bool, FlipX, "Flip X", false)
+    TE_PROPERTY(bool, FlipY, "Flip Y", false)
 
     FlipBookComponent() = default;
     virtual ~FlipBookComponent() override = default;

@@ -95,8 +95,8 @@ bool TScriptSyntaxHighlighter::IsGlobalAPI(const TEString &word)
     // Check if word is a dotted namespace prefix in TEReflectionRegistry (e.g. Camera2D, TimeGUI)
     const TEString nsPrefix = word + ".";
     bool foundNamespace = false;
-    TEReflectionRegistry::Get().GetAllFunctions().ForEach(
-        [&](const TEString &fnName, const TEFunctionThunk &)
+    TEReflectionRegistry::Get().GetAllFunctionIds().ForEach(
+        [&](const TEString &fnName, const TEFuncId &)
         {
             if (!foundNamespace && fnName.StartsWith(nsPrefix))
             {
@@ -121,7 +121,9 @@ bool TScriptSyntaxHighlighter::IsGlobalAPI(const TEString &word)
 
 bool TScriptSyntaxHighlighter::IsMacro(const TEString &word)
 {
-    return word == "T_REGISTER_PROPERTY" || word == "TE_REGISTER_PROPERTY";
+    return word == "TE_CLASS" || word == "TE_STRUCT" || word == "TE_ENUM" ||
+           word == "TE_PROPERTY" || word == "TE_REGISTER_PROPERTY" || word == "TE_FUNCTION" ||
+           word == "GENERATED_BODY" || word == "GENERATED_STRUCT_BODY";
 }
 
 TEArray<TScriptHighlightedToken> TScriptSyntaxHighlighter::Highlight(const TEString &source)

@@ -12,10 +12,10 @@ class SoundGraphComponent : public TComponent
 public:
     GENERATED_BODY(SoundGraphComponent)
 
-    T_PROPERTY(TEString, GraphAssetPath, "Sound Graph Asset", "")
-    T_PROPERTY(float, Volume, "Volume", 1.0f)
-    T_PROPERTY(bool, AutoPlay, "Auto Play", true)
-    T_PROPERTY(bool, Spatial, "2D Spatial Audio", true)
+    TE_PROPERTY(TEString, GraphAssetPath, "Sound Graph Asset", "")
+    TE_PROPERTY(float, Volume, "Volume", 1.0f)
+    TE_PROPERTY(bool, AutoPlay, "Auto Play", true)
+    TE_PROPERTY(bool, Spatial, "2D Spatial Audio", true)
 
     SoundGraphComponent() = default;
     virtual ~SoundGraphComponent() = default;
@@ -75,9 +75,9 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(SoundGraphComponent, "Sound Graph Component")
-T_REGISTER_PROPERTY(SoundGraphComponent, TEString, GraphAssetPath, "Sound Graph Asset")
-T_REGISTER_PROPERTY(SoundGraphComponent, float, Volume, "Volume")
-T_REGISTER_PROPERTY(SoundGraphComponent, bool, AutoPlay, "Auto Play")
-T_REGISTER_PROPERTY(SoundGraphComponent, bool, Spatial, "2D Spatial Audio")
+TE_REGISTER_COMPONENT(SoundGraphComponent, "Sound Graph Component")
+TE_REGISTER_PROPERTY(SoundGraphComponent, TEString, GraphAssetPath, "Sound Graph Asset")
+TE_REGISTER_PROPERTY(SoundGraphComponent, float, Volume, "Volume")
+TE_REGISTER_PROPERTY(SoundGraphComponent, bool, AutoPlay, "Auto Play")
+TE_REGISTER_PROPERTY(SoundGraphComponent, bool, Spatial, "2D Spatial Audio")
 #endif

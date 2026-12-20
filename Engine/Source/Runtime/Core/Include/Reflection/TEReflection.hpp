@@ -8,6 +8,10 @@
 #include <type_traits>
 #include <utility>
 
+class BitStreamWriter;
+class BitStreamReader;
+struct DataPropertyValue;
+
 enum class TETypeKind : uint8_t
 {
     Primitive,
@@ -37,6 +41,12 @@ enum TETypeFilterFlags : uint32_t
                        TETypeFilter_Asset | TETypeFilter_Class
 };
 
+struct TE_API TENetTypeSerializer
+{
+    TEFunction<void(const void *, BitStreamWriter &)> SerializeFn;
+    TEFunction<void(void *, BitStreamReader &)> DeserializeFn;
+};
+
 class TE_API TEProperty
 {
 public:
@@ -45,21 +55,100 @@ public:
                TEFunction<TEString(const void *)> toStringFn = nullptr,
                TEFunction<bool(void *, const TEString &)> fromStringFn = nullptr,
                TEContainerKind container = TEContainerKind::Single,
-               const TEString &defaultValue = "")
-        : m_Name(name), m_TypeName(typeName), m_Offset(offset), m_Size(size),
-          m_Container(container), m_DefaultValue(defaultValue),
-          m_ToStringFn(toStringFn), m_FromStringFn(fromStringFn)
+               const TEString &defaultValue = "",
+               uint32_t flags = TEProp_EditAnywhere | TEProp_ScriptReadWrite,
+               const TEString &displayName = "",
+               const TEString &category = "")
+        : m_Name(name),
+          m_DisplayName(displayName.IsEmpty() ? name : displayName),
+          m_Category(category),
+          m_TypeName(typeName),
+          m_Offset(offset),
+          m_Size(size),
+          m_Container(container),
+          m_Flags(flags),
+          m_DefaultValue(defaultValue),
+          m_ToStringFn(toStringFn),
+          m_FromStringFn(fromStringFn)
     {
     }
 
     const TEString &GetName() const { return m_Name; }
+    const TEString &GetDisplayName() const { return m_DisplayName; }
+    const TEString &GetCategory() const { return m_Category; }
     const TEString &GetTypeName() const { return m_TypeName; }
     size_t GetOffset() const { return m_Offset; }
     size_t GetSize() const { return m_Size; }
     TEContainerKind GetContainerKind() const { return m_Container; }
     const TEString &GetDefaultValue() const { return m_DefaultValue; }
     TETypeId GetTypeId() const { return m_TypeId; }
+    TETypeId GetKeyTypeId() const { return m_KeyTypeId; }
+    uint32_t GetFlags() const { return m_Flags; }
+    uint32_t GetRepSlot() const { return m_RepSlot; }
+
+    void SetDisplayName(const TEString &displayName) { m_DisplayName = displayName; }
+    void SetCategory(const TEString &category) { m_Category = category; }
     void SetTypeId(TETypeId id) { m_TypeId = id; }
+    void SetKeyTypeId(TETypeId id) { m_KeyTypeId = id; }
+    void SetFlags(uint32_t flags) { m_Flags = flags; }
+    void SetRepSlot(uint32_t slot) { m_RepSlot = slot; }
+
+    bool HasFlag(uint32_t flag) const { return (m_Flags & flag) != 0; }
+    bool IsReplicated() const { return HasFlag(TEProp_Replicated); }
+
+    void SetValueCodecs(TEFunction<void(const void *, DataPropertyValue &)> toVal,
+                        TEFunction<bool(void *, const DataPropertyValue &)> fromVal)
+    {
+        m_ToValueFn = TEMove(toVal);
+        m_FromValueFn = TEMove(fromVal);
+    }
+
+    void SetNetCodecs(TEFunction<void(const void *, BitStreamWriter &)> netSer,
+                      TEFunction<void(void *, BitStreamReader &)> netDeser,
+                      TEFunction<void(void *, const void *)> onRep = nullptr)
+    {
+        m_NetSerializeFn = TEMove(netSer);
+        m_NetDeserializeFn = TEMove(netDeser);
+        m_OnRepFn = TEMove(onRep);
+    }
+
+    bool HasNetSerialize() const { return m_NetSerializeFn != nullptr; }
+    bool HasNetDeserialize() const { return m_NetDeserializeFn != nullptr; }
+    bool HasOnRep() const { return m_OnRepFn != nullptr; }
+
+    void NetSerialize(const void *instance, BitStreamWriter &writer) const
+    {
+        if (m_NetSerializeFn && instance)
+            m_NetSerializeFn(instance, writer);
+    }
+
+    void NetDeserialize(void *instance, BitStreamReader &reader) const
+    {
+        if (m_NetDeserializeFn && instance)
+            m_NetDeserializeFn(instance, reader);
+    }
+
+    void InvokeOnRep(void *instance, const void *oldValue) const
+    {
+        if (m_OnRepFn && instance)
+            m_OnRepFn(instance, oldValue);
+    }
+
+#if !defined(TE_SHIPPING)
+    void SetEditCondition(TEFunction<bool(void *)> cond) { m_EditCondition = TEMove(cond); }
+    bool ShouldDisplay(void *instance) const { return !m_EditCondition || m_EditCondition(instance); }
+
+    void SetDrawFunc(TEFunction<bool(void *, const TEString &)> drawFn) { m_DrawFn = TEMove(drawFn); }
+    bool HasDrawFunc() const { return m_DrawFn != nullptr; }
+    bool Draw(void *instance, const TEString &label) const
+    {
+        return m_DrawFn ? m_DrawFn(instance, label) : false;
+    }
+#else
+    bool ShouldDisplay(void *) const { return false; }
+    bool HasDrawFunc() const { return false; }
+    bool Draw(void *, const TEString &) const { return false; }
+#endif
 
     template <typename T> const T &GetValue(const void *instance) const
     {
@@ -90,16 +179,47 @@ public:
         return false;
     }
 
+    bool ToDataValue(const void *instance, DataPropertyValue &outVal) const
+    {
+        if (m_ToValueFn && instance)
+        {
+            m_ToValueFn(instance, outVal);
+            return true;
+        }
+        return false;
+    }
+
+    bool FromDataValue(void *instance, const DataPropertyValue &val) const
+    {
+        if (m_FromValueFn && instance)
+            return m_FromValueFn(instance, val);
+        return false;
+    }
+
 private:
     TEString m_Name;
+    TEString m_DisplayName;
+    TEString m_Category;
     TEString m_TypeName;
     size_t m_Offset = 0;
     size_t m_Size = 0;
     TETypeId m_TypeId = TE_INVALID_TYPE_ID;
+    TETypeId m_KeyTypeId = TE_INVALID_TYPE_ID;
     TEContainerKind m_Container = TEContainerKind::Single;
+    uint32_t m_Flags = TEProp_EditAnywhere | TEProp_ScriptReadWrite;
+    uint32_t m_RepSlot = UINT32_MAX;
     TEString m_DefaultValue;
     TEFunction<TEString(const void *)> m_ToStringFn;
     TEFunction<bool(void *, const TEString &)> m_FromStringFn;
+    TEFunction<void(const void *, DataPropertyValue &)> m_ToValueFn;
+    TEFunction<bool(void *, const DataPropertyValue &)> m_FromValueFn;
+    TEFunction<void(const void *, BitStreamWriter &)> m_NetSerializeFn;
+    TEFunction<void(void *, BitStreamReader &)> m_NetDeserializeFn;
+    TEFunction<void(void *, const void *)> m_OnRepFn;
+#if !defined(TE_SHIPPING)
+    TEFunction<bool(void *)> m_EditCondition;
+    TEFunction<bool(void *, const TEString &)> m_DrawFn;
+#endif
 };
 
 struct TE_API TEEnumEntry
@@ -300,6 +420,60 @@ struct TE_API TETypeDescriptor
     }
 };
 
+// =============================================================================
+// Full Function Reflection Descriptors & Zero-Allocation TESpan Thunks
+// =============================================================================
+using TEFunctionThunk = TEFunction<TScriptValue(void *, TESpan<const TScriptValue>)>;
+
+struct TE_API TEFunctionParam
+{
+    TEString Name;
+    TETypeId TypeId = TE_INVALID_TYPE_ID;
+    TEContainerKind Container = TEContainerKind::Single;
+
+    TEFunctionParam() = default;
+    TEFunctionParam(const TEString &name, TETypeId typeId, TEContainerKind container = TEContainerKind::Single)
+        : Name(name), TypeId(typeId), Container(container)
+    {
+    }
+};
+
+struct TE_API TEFunctionDesc
+{
+    TEFuncId FuncId = TE_INVALID_FUNC_ID;
+    TEString Name;
+    TEString DisplayName;
+    TEString Category;
+    TETypeId OwnerTypeId = TE_INVALID_TYPE_ID;
+    TETypeId ReturnTypeId = TE_INVALID_TYPE_ID;
+    TEArray<TEFunctionParam> Params;
+    uint32_t Flags = TEFunc_ScriptCallable;
+    TEFunctionThunk Thunk;
+
+    TScriptValue Call(TESpan<const TScriptValue> args) const
+    {
+        return Thunk ? Thunk(nullptr, args) : TScriptValue::Nil();
+    }
+
+    TScriptValue CallOn(void *instance, TESpan<const TScriptValue> args) const
+    {
+        return Thunk ? Thunk(instance, args) : TScriptValue::Nil();
+    }
+
+    TScriptValue operator()(const TEArray<TScriptValue> &args) const
+    {
+        return Call(TESpan<const TScriptValue>(args.Data(), args.Num()));
+    }
+
+    TScriptValue operator()(TESpan<const TScriptValue> args) const
+    {
+        return Call(args);
+    }
+
+    bool IsValid() const { return Thunk != nullptr; }
+    bool IsNetRPC() const { return (Flags & (TEFunc_NetServer | TEFunc_NetClient | TEFunc_NetMulticast)) != 0; }
+};
+
 class TE_API TEClass
 {
 public:
@@ -324,11 +498,31 @@ public:
     const TEString &GetSourceAssetPath() const { return m_SourceAssetPath; }
     void SetSourceAssetPath(const TEString &path) { m_SourceAssetPath = path; }
 
-    void AddProperty(const TEProperty &prop) { m_Properties.Add(prop); }
+    void AddProperty(const TEProperty &prop)
+    {
+        TEProperty copy = prop;
+        if (copy.IsReplicated() && copy.GetRepSlot() == UINT32_MAX)
+        {
+            copy.SetRepSlot(m_NextRepSlot++);
+        }
+        m_Properties.Add(TEMove(copy));
+    }
     const TEArray<TEProperty> &GetProperties() const { return m_Properties; }
+    TEArray<TEProperty> &GetProperties() { return m_Properties; }
+    uint32_t GetReplicatedPropertyCount() const { return m_NextRepSlot; }
 
-    void AddMethodName(const TEString &methodName) { m_MethodNames.Add(methodName); }
-    const TEArray<TEString> &GetMethodNames() const { return m_MethodNames; }
+    void AddMethod(const TEFunctionDesc &method) { m_Methods.Add(method); }
+    const TEArray<TEFunctionDesc> &GetMethods() const { return m_Methods; }
+
+    const TEFunctionDesc *FindMethod(const TEString &name) const
+    {
+        for (size_t i = 0; i < m_Methods.Num(); ++i)
+        {
+            if (m_Methods[i].Name == name)
+                return &m_Methods[i];
+        }
+        return nullptr;
+    }
 
     const TEProperty *FindProperty(const TEString &name) const
     {
@@ -355,15 +549,16 @@ private:
     TEString m_Name;
     TEString m_ParentName;
     size_t m_Size = 0;
+    uint32_t m_NextRepSlot = 0;
     TETypeSource m_Source = TETypeSource::Native;
     TEString m_SourceAssetPath;
     TEArray<TEProperty> m_Properties;
-    TEArray<TEString> m_MethodNames;
+    TEArray<TEFunctionDesc> m_Methods;
     TEFunction<void *()> m_Constructor;
 };
 
 // =============================================================================
-// C++20 Variadic Reflection Function Converter & Thunk Generator
+// C++20 Variadic Reflection Value Converter & Thunk Generators
 // =============================================================================
 template <typename T>
 struct TEValueConverter
@@ -383,7 +578,7 @@ struct TEValueConverter
         else if constexpr (std::is_same_v<T, TScriptEntityRef>)
             return val.IsEntity() ? val.AsEntity() : TScriptEntityRef{0};
         else if constexpr (std::is_enum_v<T>)
-            return static_cast<T>(static_cast<int>(val.IsNumber() ? val.AsNumber() : 0));
+            return static_cast<T>(static_cast<int64_t>(val.IsNumber() ? val.AsNumber() : 0));
         else
             return T{};
     }
@@ -403,34 +598,75 @@ struct TEValueConverter
         else if constexpr (std::is_same_v<T, TScriptEntityRef>)
             return TScriptValue::Entity(val.entityID);
         else if constexpr (std::is_enum_v<T>)
-            return TScriptValue::Number(static_cast<double>(static_cast<int>(val)));
+            return TScriptValue::Number(static_cast<double>(static_cast<int64_t>(val)));
         else
             return TScriptValue::Nil();
     }
 };
 
-using TEFunctionThunk = TEFunction<TScriptValue(const TEArray<TScriptValue> &)>;
-
-template <typename Ret, typename... Args>
-inline TEFunctionThunk CreateFunctionThunk(Ret (*func)(Args...))
+template <typename T>
+struct TETypeTraits
 {
-    return [func](const TEArray<TScriptValue> &rawArgs) -> TScriptValue
+    static TEString GetName()
     {
-        return [&]<std::size_t... I>(std::index_sequence<I...>) -> TScriptValue
-        {
-            if constexpr (std::is_void_v<Ret>)
-            {
-                func(TEValueConverter<std::decay_t<Args>>::FromValue(I < rawArgs.Size() ? rawArgs[I] : TScriptValue())...);
-                return TScriptValue::Nil();
-            }
-            else
-            {
-                auto res = func(TEValueConverter<std::decay_t<Args>>::FromValue(I < rawArgs.Size() ? rawArgs[I] : TScriptValue())...);
-                return TEValueConverter<std::decay_t<Ret>>::ToValue(res);
-            }
-        }(std::index_sequence_for<Args...>{});
-    };
-}
+        using CleanT = std::decay_t<T>;
+        if constexpr (std::is_same_v<CleanT, void>)
+            return "Void";
+        else if constexpr (std::is_same_v<CleanT, bool>)
+            return "Bool";
+        else if constexpr (std::is_same_v<CleanT, int32_t>)
+            return "Int";
+        else if constexpr (std::is_same_v<CleanT, int64_t>)
+            return "Int64";
+        else if constexpr (std::is_same_v<CleanT, uint32_t>)
+            return "UInt";
+        else if constexpr (std::is_same_v<CleanT, uint64_t>)
+            return "UInt64";
+        else if constexpr (std::is_same_v<CleanT, float>)
+            return "Float";
+        else if constexpr (std::is_same_v<CleanT, double>)
+            return "Double";
+        else if constexpr (std::is_same_v<CleanT, TEString>)
+            return "String";
+        else if constexpr (std::is_same_v<CleanT, TEVector2>)
+            return "Vector2";
+        else if constexpr (std::is_same_v<CleanT, TEVector>)
+            return "Vector3";
+        else if constexpr (std::is_same_v<CleanT, TEVector4>)
+            return "Vector4";
+        else if constexpr (std::is_same_v<CleanT, TScriptEntityRef>)
+            return "Entity";
+        else if constexpr (requires { CleanT::StaticClassName; })
+            return CleanT::StaticClassName;
+        else if constexpr (requires { CleanT::StaticStructName; })
+            return CleanT::StaticStructName;
+        else
+            return "";
+    }
+
+    static TEContainerKind GetContainerKind() { return TEContainerKind::Single; }
+};
+
+template <typename T>
+struct TETypeTraits<TEArray<T>>
+{
+    static TEString GetName() { return TETypeTraits<T>::GetName(); }
+    static TEContainerKind GetContainerKind() { return TEContainerKind::Array; }
+};
+
+template <typename K, typename V>
+struct TETypeTraits<TEMap<K, V>>
+{
+    static TEString GetName() { return TETypeTraits<V>::GetName(); }
+    static TEContainerKind GetContainerKind() { return TEContainerKind::Map; }
+};
+
+template <typename T>
+struct TETypeTraits<TESet<T>>
+{
+    static TEString GetName() { return TETypeTraits<T>::GetName(); }
+    static TEContainerKind GetContainerKind() { return TEContainerKind::Set; }
+};
 
 class TE_API TEReflectionRegistry
 {
@@ -463,6 +699,7 @@ public:
     void UnregisterTypesBySourcePath(const TEString &assetPath);
 
     const TEClass *FindClass(const TEString &name) const;
+    TEClass *FindClassMutable(const TEString &name);
     const TEStruct *FindStruct(const TEString &name) const;
     const TEReflectedEnum *FindEnum(const TEString &name) const;
     const TEAssetTypeInfo *FindAssetType(const TEString &name) const;
@@ -487,32 +724,27 @@ public:
     bool IsRegistrationOwnerPlugin() const;
     void ClearPluginRegistrations();
 
-    // Function Registration & Lookup
-    void RegisterFunction(const TEString &name, TEFunctionThunk fn)
-    {
-        TELockGuard<TEMutex> lock(m_Mutex);
-        m_Functions[name] = fn;
-        if (IsRegistrationOwnerPlugin())
-            m_PluginOwnedFunctions.Add(name);
-        ++m_Generation;
-    }
+    // Pluggable Network Serializers (indexed directly by TETypeId)
+    void RegisterNetSerializer(TETypeId typeId, TENetTypeSerializer serializer);
+    const TENetTypeSerializer *FindNetSerializer(TETypeId typeId) const;
 
-    const TEFunctionThunk *FindFunction(const TEString &name) const
-    {
-        TELockGuard<TEMutex> lock(m_Mutex);
-        return m_Functions.Find(name);
-    }
+    // Function Registration & Dense TEFuncId Table (with free-list recycling)
+    TEFuncId RegisterFunctionDesc(const TEFunctionDesc &desc);
+    void RegisterFunction(const TEString &name, TEFunctionThunk fn, uint32_t flags = TEFunc_ScriptCallable);
+    void UnregisterFunction(const TEString &name);
 
-    const TEMap<TEString, TEFunctionThunk> &GetAllFunctions() const
-    {
-        TELockGuard<TEMutex> lock(m_Mutex);
-        return m_Functions;
-    }
+    const TEFunctionDesc *FindFunction(const TEString &name) const;
+    const TEFunctionDesc *FindFunctionById(TEFuncId funcId) const;
+    TEFuncId FindFuncId(const TEString &name) const;
+    const TEMap<TEString, TEFuncId> &GetAllFunctionIds() const { return m_NameToFuncId; }
+    const TEArray<TEFunctionDesc> &GetAllFunctionDescs() const { return m_Functions; }
 
     TScriptValue CallUnifiedFunction(const TEString &name, TESpan<const TScriptValue> args) const;
+    TScriptValue CallFunctionById(TEFuncId funcId, void *instance, TESpan<const TScriptValue> args) const;
 
 private:
     TETypeId InternTypeIdLocked(const TEString &typeName);
+    TEFuncId AllocFuncIdLocked();
     void RebuildDescriptorAncestorsLocked(TETypeId typeId);
     void RebuildAllAncestorsLocked();
     void UpsertDescriptorLocked(const TETypeDescriptor &desc, const TEString &parentName);
@@ -523,13 +755,19 @@ private:
     bool m_PrimitivesRegistered = false;
 
     TEMap<TEString, TETypeId> m_NameToTypeId;
-    TEArray<TETypeDescriptor> m_Descriptors; // Index 0 is reserved invalid descriptor
+    TEArray<TETypeDescriptor> m_Descriptors; // Index 0 reserved invalid
+    TEArray<TETypeId> m_FreeTypeIds;
+
+    TEArray<TENetTypeSerializer> m_NetSerializers;
 
     TEMap<TEString, TEClass> m_Classes;
     TEMap<TEString, TEStruct> m_Structs;
     TEMap<TEString, TEReflectedEnum> m_Enums;
     TEMap<TEString, TEAssetTypeInfo> m_AssetTypes;
-    TEMap<TEString, TEFunctionThunk> m_Functions;
+
+    TEMap<TEString, TEFuncId> m_NameToFuncId;
+    TEArray<TEFunctionDesc> m_Functions; // Index 0 reserved invalid
+    TEArray<TEFuncId> m_FreeFuncIds;
 
     TESet<TEString> m_PluginOwnedClasses;
     TESet<TEString> m_PluginOwnedStructs;
@@ -538,21 +776,167 @@ private:
     TESet<TEString> m_PluginOwnedFunctions;
 };
 
+template <typename Ret, typename... Args>
+inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Ret (*func)(Args...),
+                                       uint32_t flags = TEFunc_ScriptCallable | TEFunc_Static)
+{
+    TEFunctionDesc desc;
+    desc.Name = name;
+    desc.DisplayName = name;
+    desc.Flags = flags;
+    auto &reg = TEReflectionRegistry::Get();
+    TEString retName = TETypeTraits<Ret>::GetName();
+    desc.ReturnTypeId = retName.IsEmpty() ? TE_INVALID_TYPE_ID : reg.InternTypeId(retName);
+    (desc.Params.Add(TEFunctionParam(
+         "",
+         TETypeTraits<Args>::GetName().IsEmpty() ? TE_INVALID_TYPE_ID : reg.InternTypeId(TETypeTraits<Args>::GetName()),
+         TETypeTraits<Args>::GetContainerKind())),
+     ...);
+    desc.Thunk = [func](void *, TESpan<const TScriptValue> rawArgs) -> TScriptValue
+    {
+        return [&]<std::size_t... I>(std::index_sequence<I...>) -> TScriptValue
+        {
+            if constexpr (std::is_void_v<Ret>)
+            {
+                func(TEValueConverter<std::decay_t<Args>>::FromValue(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
+                return TScriptValue::Nil();
+            }
+            else
+            {
+                auto res = func(TEValueConverter<std::decay_t<Args>>::FromValue(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
+                return TEValueConverter<std::decay_t<Ret>>::ToValue(res);
+            }
+        }(std::index_sequence_for<Args...>{});
+    };
+    return desc;
+}
+
+template <typename Class, typename Ret, typename... Args>
+inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Ret (Class::*method)(Args...),
+                                       uint32_t flags = TEFunc_ScriptCallable)
+{
+    TEFunctionDesc desc;
+    desc.Name = name;
+    desc.DisplayName = name;
+    desc.Flags = flags;
+    auto &reg = TEReflectionRegistry::Get();
+    TEString ownerName = TETypeTraits<Class>::GetName();
+    desc.OwnerTypeId = ownerName.IsEmpty() ? TE_INVALID_TYPE_ID : reg.InternTypeId(ownerName);
+    TEString retName = TETypeTraits<Ret>::GetName();
+    desc.ReturnTypeId = retName.IsEmpty() ? TE_INVALID_TYPE_ID : reg.InternTypeId(retName);
+    (desc.Params.Add(TEFunctionParam(
+         "",
+         TETypeTraits<Args>::GetName().IsEmpty() ? TE_INVALID_TYPE_ID : reg.InternTypeId(TETypeTraits<Args>::GetName()),
+         TETypeTraits<Args>::GetContainerKind())),
+     ...);
+    desc.Thunk = [method](void *instance, TESpan<const TScriptValue> rawArgs) -> TScriptValue
+    {
+        if (!instance)
+            return TScriptValue::Nil();
+        Class *obj = static_cast<Class *>(instance);
+        return [&]<std::size_t... I>(std::index_sequence<I...>) -> TScriptValue
+        {
+            if constexpr (std::is_void_v<Ret>)
+            {
+                (obj->*method)(TEValueConverter<std::decay_t<Args>>::FromValue(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
+                return TScriptValue::Nil();
+            }
+            else
+            {
+                auto res = (obj->*method)(TEValueConverter<std::decay_t<Args>>::FromValue(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
+                return TEValueConverter<std::decay_t<Ret>>::ToValue(res);
+            }
+        }(std::index_sequence_for<Args...>{});
+    };
+    return desc;
+}
+
+template <typename Class, typename Ret, typename... Args>
+inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Ret (Class::*method)(Args...) const,
+                                       uint32_t flags = TEFunc_ScriptCallable | TEFunc_Pure)
+{
+    TEFunctionDesc desc;
+    desc.Name = name;
+    desc.DisplayName = name;
+    desc.Flags = flags;
+    auto &reg = TEReflectionRegistry::Get();
+    TEString ownerName = TETypeTraits<Class>::GetName();
+    desc.OwnerTypeId = ownerName.IsEmpty() ? TE_INVALID_TYPE_ID : reg.InternTypeId(ownerName);
+    TEString retName = TETypeTraits<Ret>::GetName();
+    desc.ReturnTypeId = retName.IsEmpty() ? TE_INVALID_TYPE_ID : reg.InternTypeId(retName);
+    (desc.Params.Add(TEFunctionParam(
+         "",
+         TETypeTraits<Args>::GetName().IsEmpty() ? TE_INVALID_TYPE_ID : reg.InternTypeId(TETypeTraits<Args>::GetName()),
+         TETypeTraits<Args>::GetContainerKind())),
+     ...);
+    desc.Thunk = [method](void *instance, TESpan<const TScriptValue> rawArgs) -> TScriptValue
+    {
+        if (!instance)
+            return TScriptValue::Nil();
+        const Class *obj = static_cast<const Class *>(instance);
+        return [&]<std::size_t... I>(std::index_sequence<I...>) -> TScriptValue
+        {
+            if constexpr (std::is_void_v<Ret>)
+            {
+                (obj->*method)(TEValueConverter<std::decay_t<Args>>::FromValue(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
+                return TScriptValue::Nil();
+            }
+            else
+            {
+                auto res = (obj->*method)(TEValueConverter<std::decay_t<Args>>::FromValue(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
+                return TEValueConverter<std::decay_t<Ret>>::ToValue(res);
+            }
+        }(std::index_sequence_for<Args...>{});
+    };
+    return desc;
+}
+
+template <typename Callable>
+inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Callable &&fn, uint32_t flags = TEFunc_ScriptCallable)
+{
+    using CleanT = std::decay_t<Callable>;
+    TEFunctionDesc desc;
+    desc.Name = name;
+    desc.DisplayName = name;
+    desc.Flags = flags;
+    if constexpr (std::is_invocable_r_v<TScriptValue, CleanT, void *, TESpan<const TScriptValue>>)
+    {
+        desc.Thunk = TEFunctionThunk(TEForward<Callable>(fn));
+    }
+    else if constexpr (std::is_invocable_r_v<TScriptValue, CleanT, TESpan<const TScriptValue>>)
+    {
+        desc.Thunk = [callable = TEForward<Callable>(fn)](void *, TESpan<const TScriptValue> args) -> TScriptValue
+        {
+            return callable(args);
+        };
+    }
+    else if constexpr (std::is_invocable_r_v<TScriptValue, CleanT, const TEArray<TScriptValue> &>)
+    {
+        desc.Thunk = [callable = TEForward<Callable>(fn)](void *, TESpan<const TScriptValue> args) -> TScriptValue
+        {
+            TEArray<TScriptValue> arr;
+            arr.Reserve(args.size());
+            for (size_t i = 0; i < args.size(); ++i)
+                arr.Add(args[i]);
+            return callable(arr);
+        };
+    }
+    return desc;
+}
+
 #define TE_REGISTER_CLASS_BEGIN(ClassType)                                                                             \
     struct ClassType##_Reflector                                                                                       \
     {                                                                                                                  \
         ClassType##_Reflector()                                                                                        \
         {                                                                                                              \
-            TEClass cls(#ClassType, "", sizeof(ClassType),                                                             \
-                        []() -> void * { return static_cast<void *>(new ClassType()); });
+            TEClass cls(#ClassType, "", sizeof(ClassType), nullptr);
 
 #define TE_REGISTER_CLASS_BEGIN_DERIVED(ClassType, ParentType)                                                         \
     struct ClassType##_Reflector                                                                                       \
     {                                                                                                                  \
         ClassType##_Reflector()                                                                                        \
         {                                                                                                              \
-            TEClass cls(#ClassType, #ParentType, sizeof(ClassType),                                                    \
-                        []() -> void * { return static_cast<void *>(new ClassType()); });
+            TEClass cls(#ClassType, #ParentType, sizeof(ClassType), nullptr);
 
 template <typename T> struct TEPropertyStringCodec
 {
@@ -707,18 +1091,19 @@ template <typename T> struct TEPropertyStringCodec
     static inline EnumType##_EnumReflector s_##EnumType##_EnumReflector_Instance;
 
 // -----------------------------------------------------------------------------
-// Declarative Function Registration (unified TE_FUNCTION in Phase 2)
+// Single Unified Function Registration (Free Fn, Member Fn, Lambda + Optional Flags)
 // -----------------------------------------------------------------------------
-#define TE_FUNCTION_IMPL(NameStr, FuncPtr, Line)                                                                      \
+#define TE_FUNCTION_IMPL(NameStr, Callable, Line, ...)                                                                 \
     namespace {                                                                                                        \
     struct TE_CONCAT(TEFuncAutoReg_, Line)                                                                             \
     {                                                                                                                  \
         TE_CONCAT(TEFuncAutoReg_, Line)()                                                                              \
         {                                                                                                              \
-            ::TEReflectionRegistry::Get().RegisterFunction(NameStr, ::CreateFunctionThunk(FuncPtr));                   \
+            ::TEReflectionRegistry::Get().RegisterFunctionDesc(                                                        \
+                ::MakeFunctionDesc(NameStr, Callable, ##__VA_ARGS__));                                                 \
         }                                                                                                              \
     };                                                                                                                 \
     static TE_CONCAT(TEFuncAutoReg_, Line) TE_CONCAT(s_TEFuncAutoRegInst_, Line);                                      \
     }
 
-#define TE_FUNCTION(NameStr, FuncPtr) TE_FUNCTION_IMPL(NameStr, FuncPtr, __LINE__)
+#define TE_FUNCTION(NameStr, Callable, ...) TE_FUNCTION_IMPL(NameStr, Callable, __LINE__, ##__VA_ARGS__)

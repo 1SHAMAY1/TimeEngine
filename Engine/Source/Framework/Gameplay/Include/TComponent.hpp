@@ -15,15 +15,15 @@ TE_CLASS()
 class TE_API TComponent
 {
 protected:
-    TEPROPERTY()
+    TE_PROPERTY()
     TObject *Owner = nullptr;
 
     class EntityManager *Manager = nullptr;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bMarkedPendingDestroy = false;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bInitialized = false;
 
     TComponent *Parent = nullptr;
@@ -32,7 +32,7 @@ protected:
     TEArray<TScriptInstance> m_Scripts;
 
 public:
-    TEPROPERTY()
+    TE_PROPERTY()
     TEString InstanceName;
 
     TETransform Transform;

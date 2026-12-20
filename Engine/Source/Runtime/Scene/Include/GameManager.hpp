@@ -28,7 +28,7 @@ class TE_API GameManagerComponent : public TComponent
 public:
     GENERATED_BODY(GameManagerComponent)
 
-    T_PROPERTY(TEClassPtr<GameManagerAsset>, GameManagerClass, "Game Manager Class", {})
+    TE_PROPERTY(TEClassPtr<GameManagerAsset>, GameManagerClass, "Game Manager Class", {})
 
     GameManagerComponent() = default;
     virtual ~GameManagerComponent() override = default;
@@ -37,8 +37,8 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(GameManagerComponent, "Game Manager")
-T_REGISTER_PROPERTY(GameManagerComponent, TEClassPtr<GameManagerAsset>, GameManagerClass, "Game Manager Class")
-T_REGISTER_PRESET(GameManagerComponent, "Game Manager", "Gameplay & Managers",
+TE_REGISTER_COMPONENT(GameManagerComponent, "Game Manager")
+TE_REGISTER_PROPERTY(GameManagerComponent, TEClassPtr<GameManagerAsset>, GameManagerClass, "Game Manager Class")
+TE_REGISTER_PRESET(GameManagerComponent, "Game Manager", "Gameplay & Managers",
                   [](EntityID id, EntityManager *em) { em->AddComponent<GameManagerComponent>(id); })
 #endif

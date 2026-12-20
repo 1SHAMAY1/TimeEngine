@@ -9,10 +9,10 @@ class AdaptiveMusicComponent : public TComponent
 public:
     GENERATED_BODY(AdaptiveMusicComponent)
 
-    T_PROPERTY(AssetHandle, CalmStem, "Calm Stem", 0)
-    T_PROPERTY(AssetHandle, TenseStem, "Tense Stem", 0)
-    T_PROPERTY(AssetHandle, ActionStem, "Action Stem", 0)
-    T_PROPERTY(float, TensionLevel, "Tension Level", 0.0f)
+    TE_PROPERTY(AssetHandle, CalmStem, "Calm Stem", 0)
+    TE_PROPERTY(AssetHandle, TenseStem, "Tense Stem", 0)
+    TE_PROPERTY(AssetHandle, ActionStem, "Action Stem", 0)
+    TE_PROPERTY(float, TensionLevel, "Tension Level", 0.0f)
 
     virtual TEString GetClassName() const override { return StaticClassName; }
 
@@ -21,9 +21,9 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(AdaptiveMusicComponent, "Adaptive Music Component")
-T_REGISTER_PROPERTY(AdaptiveMusicComponent, AssetHandle, CalmStem, "Calm Stem")
-T_REGISTER_PROPERTY(AdaptiveMusicComponent, AssetHandle, TenseStem, "Tense Stem")
-T_REGISTER_PROPERTY(AdaptiveMusicComponent, AssetHandle, ActionStem, "Action Stem")
-T_REGISTER_PROPERTY(AdaptiveMusicComponent, float, TensionLevel, "Tension Level")
+TE_REGISTER_COMPONENT(AdaptiveMusicComponent, "Adaptive Music Component")
+TE_REGISTER_PROPERTY(AdaptiveMusicComponent, AssetHandle, CalmStem, "Calm Stem")
+TE_REGISTER_PROPERTY(AdaptiveMusicComponent, AssetHandle, TenseStem, "Tense Stem")
+TE_REGISTER_PROPERTY(AdaptiveMusicComponent, AssetHandle, ActionStem, "Action Stem")
+TE_REGISTER_PROPERTY(AdaptiveMusicComponent, float, TensionLevel, "Tension Level")
 #endif

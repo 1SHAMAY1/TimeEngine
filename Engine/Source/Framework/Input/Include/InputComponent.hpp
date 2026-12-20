@@ -36,7 +36,7 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(InputComponent, "Input Component")
-T_REGISTER_PRESET(InputComponent, "Input Component", "Input & Controls",
+TE_REGISTER_COMPONENT(InputComponent, "Input Component")
+TE_REGISTER_PRESET(InputComponent, "Input Component", "Input & Controls",
                   [](EntityID id, EntityManager *em) { em->AddComponent<InputComponent>(id); })
 #endif

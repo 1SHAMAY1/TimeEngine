@@ -89,7 +89,7 @@ const TEArray<TScriptCompletionItem> &TScriptAutoComplete::GetAllBuiltins()
         {"public:", "public:\n    ", "Public class member access section", TScriptCompletionKind::Keyword},
         {"private:", "private:\n    ", "Private class member access section", TScriptCompletionKind::Keyword},
         {"protected:", "protected:\n    ", "Protected class member access section", TScriptCompletionKind::Keyword},
-        {"T_REGISTER_PROPERTY", "T_REGISTER_PROPERTY(${1:float}, ${2:speed})", "Expose property to inspector",
+        {"TE_REGISTER_PROPERTY", "TE_REGISTER_PROPERTY(${1:float}, ${2:speed})", "Expose property to inspector",
          TScriptCompletionKind::Snippet},
 
         // Types
@@ -224,8 +224,8 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
 
     // Wire TEReflectionRegistry functions (including dotted namespaces e.g. Camera2D.*, TimeGUI.*)
     TESet<TEString> reflectedNamespaces;
-    TEReflectionRegistry::Get().GetAllFunctions().ForEach(
-        [&](const TEString &fnName, const TEFunctionThunk &)
+    TEReflectionRegistry::Get().GetAllFunctionIds().ForEach(
+        [&](const TEString &fnName, const TEFuncId &)
         {
             int dotIdx = fnName.Find(".");
             if (dotIdx > 0)

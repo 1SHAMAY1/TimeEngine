@@ -60,19 +60,15 @@ void NetworkManager::OnFixedTick(float deltaFixedTime)
         for (auto& pair : m_NetworkObjects)
         {
             NetworkObjectComponent* obj = pair.second;
-            if (obj && obj->HasAuthority())
+            if (obj && obj->HasAuthority() && obj->DirtyMask != 0)
             {
-                obj->PollDirtyProperties();
-                if (obj->DirtyMask != 0)
-                {
-                    BitStreamWriter writer;
-                    writer.WriteValue<uint32_t>(m_CurrentTick);
-                    writer.WriteValue<NetId>(obj->NetworkId);
-                    obj->SerializeDirty(writer);
+                BitStreamWriter writer;
+                writer.WriteValue<uint32_t>(m_CurrentTick);
+                writer.WriteValue<NetId>(obj->NetworkId);
+                obj->SerializeDirty(writer);
 
-                    // Broadcast delta packet to client
-                    m_Transport->SendPacket(1, ENetChannel::UnreliableSequenced, writer.GetData(), writer.GetByteLength());
-                }
+                // Broadcast delta packet to client (Phase 4 upgrades this to multi-client spatial relevancy + batching)
+                m_Transport->SendPacket(1, ENetChannel::UnreliableSequenced, writer.GetData(), writer.GetByteLength());
             }
         }
     }

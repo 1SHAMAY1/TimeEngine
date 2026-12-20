@@ -9,10 +9,10 @@ class TE_API SpriteComponent : public TComponent
 public:
     GENERATED_BODY(SpriteComponent)
 
-    T_PROPERTY(TEString, TexturePath, "Texture Path", "")
-    T_PROPERTY(AssetHandle, TextureHandle, "Texture Asset", 0)
-    T_PROPERTY(AssetHandle, MaterialHandle, "Material Asset", 0)
-    T_PROPERTY(TEColor, Color, "Color", TEColor::White())
+    TE_PROPERTY(TEString, TexturePath, "Texture Path", "")
+    TE_PROPERTY(AssetHandle, TextureHandle, "Texture Asset", 0)
+    TE_PROPERTY(AssetHandle, MaterialHandle, "Material Asset", 0)
+    TE_PROPERTY(TEColor, Color, "Color", TEColor::White())
 
     SpriteComponent() = default;
     SpriteComponent(const TERef<class Texture> &texture, const TEColor &color = TEColor::White())
@@ -29,11 +29,11 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(SpriteComponent, "Sprite Component")
-T_REGISTER_PROPERTY(SpriteComponent, TEString, TexturePath, "Texture Path")
-T_REGISTER_PROPERTY(SpriteComponent, AssetHandle, TextureHandle, "Texture Asset")
-T_REGISTER_PROPERTY(SpriteComponent, AssetHandle, MaterialHandle, "Material Asset")
-T_REGISTER_PROPERTY(SpriteComponent, TEColor, Color, "Color")
-T_REGISTER_PRESET(SpriteComponent, "Sprite", "2D Rendering",
+TE_REGISTER_COMPONENT(SpriteComponent, "Sprite Component")
+TE_REGISTER_PROPERTY(SpriteComponent, TEString, TexturePath, "Texture Path")
+TE_REGISTER_PROPERTY(SpriteComponent, AssetHandle, TextureHandle, "Texture Asset")
+TE_REGISTER_PROPERTY(SpriteComponent, AssetHandle, MaterialHandle, "Material Asset")
+TE_REGISTER_PROPERTY(SpriteComponent, TEColor, Color, "Color")
+TE_REGISTER_PRESET(SpriteComponent, "Sprite", "2D Rendering",
                   [](EntityID id, EntityManager *em) { em->AddComponent<SpriteComponent>(id); })
 #endif

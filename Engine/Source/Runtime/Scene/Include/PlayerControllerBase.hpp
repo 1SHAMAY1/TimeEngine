@@ -24,19 +24,19 @@ public:
 
     TERef<InputMappingContext> MappingContext;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     TEString MappingContextAssetPath;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     TEString ControllerAssetPath;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bEnableLookAtCursor = false;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float Deadzone = 0.15f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bInputEnabled = true;
 
     virtual void UpdateInput() = 0;

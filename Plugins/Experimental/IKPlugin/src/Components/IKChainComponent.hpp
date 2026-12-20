@@ -11,12 +11,12 @@ class IKChain2DComponent : public TComponent
 public:
     GENERATED_BODY(IKChain2DComponent)
 
-    T_PROPERTY(bool, Enabled, "Enabled", true)
-    T_PROPERTY(float, Weight, "Weight", 1.0f)
-    T_PROPERTY(TEString, RootBoneName, "Root Bone", "thigh_r")
-    T_PROPERTY(TEString, MidBoneName, "Mid Bone", "calf_r")
-    T_PROPERTY(TEString, TipBoneName, "Tip Bone", "foot_r")
-    T_PROPERTY(bool, BendPositive, "Bend Positive", true)
+    TE_PROPERTY(bool, Enabled, "Enabled", true)
+    TE_PROPERTY(float, Weight, "Weight", 1.0f)
+    TE_PROPERTY(TEString, RootBoneName, "Root Bone", "thigh_r")
+    TE_PROPERTY(TEString, MidBoneName, "Mid Bone", "calf_r")
+    TE_PROPERTY(TEString, TipBoneName, "Tip Bone", "foot_r")
+    TE_PROPERTY(bool, BendPositive, "Bend Positive", true)
 
     IKChain2DComponent() = default;
     virtual ~IKChain2DComponent() override = default;
@@ -35,11 +35,11 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(IKChain2DComponent, "IK Chain 2D")
-T_REGISTER_PROPERTY(IKChain2DComponent, bool, Enabled, "Enabled")
-T_REGISTER_PROPERTY(IKChain2DComponent, float, Weight, "Weight")
-T_REGISTER_PROPERTY(IKChain2DComponent, TEString, RootBoneName, "Root Bone")
-T_REGISTER_PROPERTY(IKChain2DComponent, TEString, MidBoneName, "Mid Bone")
-T_REGISTER_PROPERTY(IKChain2DComponent, TEString, TipBoneName, "Tip Bone")
-T_REGISTER_PROPERTY(IKChain2DComponent, bool, BendPositive, "Bend Positive")
+TE_REGISTER_COMPONENT(IKChain2DComponent, "IK Chain 2D")
+TE_REGISTER_PROPERTY(IKChain2DComponent, bool, Enabled, "Enabled")
+TE_REGISTER_PROPERTY(IKChain2DComponent, float, Weight, "Weight")
+TE_REGISTER_PROPERTY(IKChain2DComponent, TEString, RootBoneName, "Root Bone")
+TE_REGISTER_PROPERTY(IKChain2DComponent, TEString, MidBoneName, "Mid Bone")
+TE_REGISTER_PROPERTY(IKChain2DComponent, TEString, TipBoneName, "Tip Bone")
+TE_REGISTER_PROPERTY(IKChain2DComponent, bool, BendPositive, "Bend Positive")
 #endif

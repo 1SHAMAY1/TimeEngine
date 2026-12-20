@@ -384,7 +384,7 @@ namespace
     }
 }
 
-TE_FUNCTION_LAMBDA("DataTableRowCount",
+TE_FUNCTION("DataTableRowCount",
                    [](const TEArray<TScriptValue> &args) -> TScriptValue
                    {
                        if (args.Num() < 1)
@@ -393,7 +393,7 @@ TE_FUNCTION_LAMBDA("DataTableRowCount",
                        return TScriptValue::Number(table ? static_cast<double>(table->GetRowCount()) : 0.0);
                    });
 
-TE_FUNCTION_LAMBDA("DoesDataTableRowExist",
+TE_FUNCTION("DoesDataTableRowExist",
                    [](const TEArray<TScriptValue> &args) -> TScriptValue
                    {
                        if (args.Num() < 2)
@@ -402,7 +402,7 @@ TE_FUNCTION_LAMBDA("DoesDataTableRowExist",
                        return TScriptValue::Bool(table ? table->ContainsRow(args[1].ToString()) : false);
                    });
 
-TE_FUNCTION_LAMBDA("GetDataTableRowNameAt",
+TE_FUNCTION("GetDataTableRowNameAt",
                    [](const TEArray<TScriptValue> &args) -> TScriptValue
                    {
                        if (args.Num() < 2)
@@ -417,7 +417,7 @@ TE_FUNCTION_LAMBDA("GetDataTableRowNameAt",
                        return TScriptValue::String(names[idx]);
                    });
 
-TE_FUNCTION_LAMBDA("GetDataTableRowNames",
+TE_FUNCTION("GetDataTableRowNames",
                    [](const TEArray<TScriptValue> &args) -> TScriptValue
                    {
                        if (args.Num() < 1)
@@ -436,7 +436,7 @@ TE_FUNCTION_LAMBDA("GetDataTableRowNames",
                        return TScriptValue::String(joined);
                    });
 
-TE_FUNCTION_LAMBDA("GetDataTableField",
+TE_FUNCTION("GetDataTableField",
                    [](const TEArray<TScriptValue> &args) -> TScriptValue
                    {
                        if (args.Num() < 3)
@@ -450,7 +450,7 @@ TE_FUNCTION_LAMBDA("GetDataTableField",
                        return PropertyValueToScriptValue(val);
                    });
 
-TE_FUNCTION_LAMBDA("GetDataAssetProperty",
+TE_FUNCTION("GetDataAssetProperty",
                    [](const TEArray<TScriptValue> &args) -> TScriptValue
                    {
                        if (args.Num() < 2)

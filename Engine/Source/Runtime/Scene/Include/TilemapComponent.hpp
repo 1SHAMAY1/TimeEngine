@@ -30,12 +30,12 @@ class TE_API TilemapComponent : public TComponent
 public:
     GENERATED_BODY(TilemapComponent)
 
-    T_PROPERTY(int, GridWidth, "Grid Width", 32)
-    T_PROPERTY(int, GridHeight, "Grid Height", 32)
-    T_PROPERTY(TEVector2, TileSize, "Tile Size", TEVector2(32.0f, 32.0f))
-    T_PROPERTY(bool, AutoColliders, "Auto Colliders", true)
-    T_PROPERTY(AssetHandle, TileSetHandle, "TileSet Asset", 0)
-    T_PROPERTY(AssetHandle, MaterialHandle, "Material Asset", 0)
+    TE_PROPERTY(int, GridWidth, "Grid Width", 32)
+    TE_PROPERTY(int, GridHeight, "Grid Height", 32)
+    TE_PROPERTY(TEVector2, TileSize, "Tile Size", TEVector2(32.0f, 32.0f))
+    TE_PROPERTY(bool, AutoColliders, "Auto Colliders", true)
+    TE_PROPERTY(AssetHandle, TileSetHandle, "TileSet Asset", 0)
+    TE_PROPERTY(AssetHandle, MaterialHandle, "Material Asset", 0)
 
     TilemapComponent();
     virtual ~TilemapComponent() override = default;
@@ -110,13 +110,13 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(TilemapComponent, "Tilemap Component")
-T_REGISTER_PROPERTY(TilemapComponent, int, GridWidth, "Grid Width")
-T_REGISTER_PROPERTY(TilemapComponent, int, GridHeight, "Grid Height")
-T_REGISTER_PROPERTY(TilemapComponent, TEVector2, TileSize, "Tile Size")
-T_REGISTER_PROPERTY(TilemapComponent, bool, AutoColliders, "Auto Colliders")
-T_REGISTER_PROPERTY(TilemapComponent, AssetHandle, TileSetHandle, "TileSet Asset")
-T_REGISTER_PROPERTY(TilemapComponent, AssetHandle, MaterialHandle, "Material Asset")
-T_REGISTER_PRESET(TilemapComponent, "Tilemap Layer", "2D Rendering",
+TE_REGISTER_COMPONENT(TilemapComponent, "Tilemap Component")
+TE_REGISTER_PROPERTY(TilemapComponent, int, GridWidth, "Grid Width")
+TE_REGISTER_PROPERTY(TilemapComponent, int, GridHeight, "Grid Height")
+TE_REGISTER_PROPERTY(TilemapComponent, TEVector2, TileSize, "Tile Size")
+TE_REGISTER_PROPERTY(TilemapComponent, bool, AutoColliders, "Auto Colliders")
+TE_REGISTER_PROPERTY(TilemapComponent, AssetHandle, TileSetHandle, "TileSet Asset")
+TE_REGISTER_PROPERTY(TilemapComponent, AssetHandle, MaterialHandle, "Material Asset")
+TE_REGISTER_PRESET(TilemapComponent, "Tilemap Layer", "2D Rendering",
                   [](EntityID id, EntityManager *em) { em->AddComponent<TilemapComponent>(id); })
 #endif

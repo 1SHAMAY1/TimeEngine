@@ -27,8 +27,8 @@ class MotionMatchingComponent : public TComponent
 public:
     GENERATED_BODY(MotionMatchingComponent)
 
-    T_PROPERTY(AssetHandle, AnimationDatabase, "Animation Database", 0)
-    T_PROPERTY(float, BlendTime, "Blend Time", 0.1f)
+    TE_PROPERTY(AssetHandle, AnimationDatabase, "Animation Database", 0)
+    TE_PROPERTY(float, BlendTime, "Blend Time", 0.1f)
 
     virtual TEString GetClassName() const override { return StaticClassName; }
 
@@ -40,7 +40,7 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(MotionMatchingComponent, "Motion Matching Component")
-T_REGISTER_PROPERTY(MotionMatchingComponent, AssetHandle, AnimationDatabase, "Animation Database")
-T_REGISTER_PROPERTY(MotionMatchingComponent, float, BlendTime, "Blend Time")
+TE_REGISTER_COMPONENT(MotionMatchingComponent, "Motion Matching Component")
+TE_REGISTER_PROPERTY(MotionMatchingComponent, AssetHandle, AnimationDatabase, "Animation Database")
+TE_REGISTER_PROPERTY(MotionMatchingComponent, float, BlendTime, "Blend Time")
 #endif

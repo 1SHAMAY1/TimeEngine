@@ -8,10 +8,10 @@ class TE_API Area2DComponent : public CollisionComponent
 {
 public:
     GENERATED_BODY(Area2DComponent)
-    T_EVENT_VISIBLE(TScriptEventType::CollisionEvent | TScriptEventType::AreaEvent)
+    TE_EVENT_VISIBLE(TScriptEventType::CollisionEvent | TScriptEventType::AreaEvent)
 
-    T_PROPERTY(TEVector2, Size, "Size", TEVector2(100.0f, 100.0f))
-    T_PROPERTY(bool, MonitoringEnabled, "Monitoring Enabled", true)
+    TE_PROPERTY(TEVector2, Size, "Size", TEVector2(100.0f, 100.0f))
+    TE_PROPERTY(bool, MonitoringEnabled, "Monitoring Enabled", true)
 
     TEFunction<void(EntityID)> OnAreaEntered;
     TEFunction<void(EntityID)> OnAreaExited;
@@ -34,9 +34,9 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(Area2DComponent, "Area 2D Component")
-T_REGISTER_PROPERTY(Area2DComponent, TEVector2, Size, "Size")
-T_REGISTER_PROPERTY(Area2DComponent, bool, MonitoringEnabled, "Monitoring Enabled")
-T_REGISTER_PRESET(Area2DComponent, "Area 2D (Trigger)", "Physics & Collisions",
+TE_REGISTER_COMPONENT(Area2DComponent, "Area 2D Component")
+TE_REGISTER_PROPERTY(Area2DComponent, TEVector2, Size, "Size")
+TE_REGISTER_PROPERTY(Area2DComponent, bool, MonitoringEnabled, "Monitoring Enabled")
+TE_REGISTER_PRESET(Area2DComponent, "Area 2D (Trigger)", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<Area2DComponent>(id); })
 #endif

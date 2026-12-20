@@ -17,12 +17,12 @@ class TE_API UIWidgetComponent : public TComponent
 public:
     GENERATED_BODY(UIWidgetComponent)
 
-    T_PROPERTY(int, Space, "Widget Space", static_cast<int>(EWidgetSpace::Screen))
-    T_PROPERTY(TEVector2, DrawSize, "Draw Size", TEVector2(200.0f, 100.0f))
-    T_PROPERTY(TEVector2, Pivot, "Pivot", TEVector2(0.5f, 0.5f))
-    T_PROPERTY(bool, Visible, "Visible", true)
-    T_PROPERTY(bool, Interactable, "Interactable", true)
-    T_PROPERTY(TEString, UIAssetPath, "UI Asset Path", "")
+    TE_PROPERTY(int, Space, "Widget Space", static_cast<int>(EWidgetSpace::Screen))
+    TE_PROPERTY(TEVector2, DrawSize, "Draw Size", TEVector2(200.0f, 100.0f))
+    TE_PROPERTY(TEVector2, Pivot, "Pivot", TEVector2(0.5f, 0.5f))
+    TE_PROPERTY(bool, Visible, "Visible", true)
+    TE_PROPERTY(bool, Interactable, "Interactable", true)
+    TE_PROPERTY(TEString, UIAssetPath, "UI Asset Path", "")
 
     UIWidgetComponent() = default;
     virtual ~UIWidgetComponent() override = default;
@@ -48,13 +48,13 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(UIWidgetComponent, "UI Widget Component")
-T_REGISTER_PROPERTY(UIWidgetComponent, int, Space, "Widget Space")
-T_REGISTER_PROPERTY(UIWidgetComponent, TEVector2, DrawSize, "Draw Size")
-T_REGISTER_PROPERTY(UIWidgetComponent, TEVector2, Pivot, "Pivot")
-T_REGISTER_PROPERTY(UIWidgetComponent, bool, Visible, "Visible")
-T_REGISTER_PROPERTY(UIWidgetComponent, bool, Interactable, "Interactable")
-T_REGISTER_PROPERTY(UIWidgetComponent, TEString, UIAssetPath, "UI Asset Path")
-T_REGISTER_PRESET(UIWidgetComponent, "UI Widget Container", "UI & HUD",
+TE_REGISTER_COMPONENT(UIWidgetComponent, "UI Widget Component")
+TE_REGISTER_PROPERTY(UIWidgetComponent, int, Space, "Widget Space")
+TE_REGISTER_PROPERTY(UIWidgetComponent, TEVector2, DrawSize, "Draw Size")
+TE_REGISTER_PROPERTY(UIWidgetComponent, TEVector2, Pivot, "Pivot")
+TE_REGISTER_PROPERTY(UIWidgetComponent, bool, Visible, "Visible")
+TE_REGISTER_PROPERTY(UIWidgetComponent, bool, Interactable, "Interactable")
+TE_REGISTER_PROPERTY(UIWidgetComponent, TEString, UIAssetPath, "UI Asset Path")
+TE_REGISTER_PRESET(UIWidgetComponent, "UI Widget Container", "UI & HUD",
                   [](EntityID id, EntityManager *em) { em->AddComponent<UIWidgetComponent>(id); })
 #endif

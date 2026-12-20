@@ -573,7 +573,7 @@ TScriptValue TScriptInterpreter::CallBuiltin(const TEString &name, const TEArray
 
     // Fallback to Global Reflected Functions
     const auto *fn = TEReflectionRegistry::Get().FindFunction(name);
-    if (fn && *fn)
+    if (fn && fn->IsValid())
     {
         return (*fn)(args);
     }
@@ -1013,49 +1013,49 @@ TE_FUNCTION("sqrt", &ScriptSqrt)
 TE_FUNCTION("lerp", &ScriptLerp)
 
 // ── Variadic Logging Built-ins ────────────────────────────────────────────────
-TE_FUNCTION_LAMBDA("TELog.Info", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TELog.Info", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     TEString msg;
     for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
     TE_CORE_INFO("[TScript] {0}", msg);
     return TScriptValue::Nil();
 });
-TE_FUNCTION_LAMBDA("TE_CORE_INFO", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TE_CORE_INFO", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     TEString msg;
     for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
     TE_CORE_INFO("[TScript] {0}", msg);
     return TScriptValue::Nil();
 });
-TE_FUNCTION_LAMBDA("TE_CLIENT_LOG", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TE_CLIENT_LOG", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     TEString msg;
     for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
     TE_CORE_INFO("[TScript] {0}", msg);
     return TScriptValue::Nil();
 });
-TE_FUNCTION_LAMBDA("print", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("print", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     TEString msg;
     for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
     TE_CORE_INFO("[TScript] {0}", msg);
     return TScriptValue::Nil();
 });
-TE_FUNCTION_LAMBDA("TELog.Warn", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TELog.Warn", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     TEString msg;
     for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
     TE_CORE_WARN("[TScript] {0}", msg);
     return TScriptValue::Nil();
 });
-TE_FUNCTION_LAMBDA("TE_CORE_WARN", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TE_CORE_WARN", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     TEString msg;
     for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
     TE_CORE_WARN("[TScript] {0}", msg);
     return TScriptValue::Nil();
 });
-TE_FUNCTION_LAMBDA("TELog.Error", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TELog.Error", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     TEString msg;
     for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
     TE_CORE_ERROR("[TScript] {0}", msg);
     return TScriptValue::Nil();
 });
-TE_FUNCTION_LAMBDA("TE_CORE_ERROR", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("TE_CORE_ERROR", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     TEString msg;
     for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
     TE_CORE_ERROR("[TScript] {0}", msg);
@@ -1063,12 +1063,12 @@ TE_FUNCTION_LAMBDA("TE_CORE_ERROR", [](const TEArray<TScriptValue> &args) -> TSc
 });
 
 // ── GameplayUtils Built-ins ──────────────────────────────────────────────────
-TE_FUNCTION_LAMBDA("quit_game", [](const TEArray<TScriptValue> &) -> TScriptValue {
+TE_FUNCTION("quit_game", [](const TEArray<TScriptValue> &) -> TScriptValue {
     GameplayUtils::QuitGame();
     return TScriptValue::Nil();
 });
 
-TE_FUNCTION_LAMBDA("raycast", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("raycast", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 4)
     {
         TEVector2 start(static_cast<float>(args[0].AsNumber()), static_cast<float>(args[1].AsNumber()));
@@ -1084,7 +1084,7 @@ TE_FUNCTION_LAMBDA("raycast", [](const TEArray<TScriptValue> &args) -> TScriptVa
     return TScriptValue::Bool(false);
 });
 
-TE_FUNCTION_LAMBDA("sweep_line", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("sweep_line", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.size() >= 4)
     {
         TEVector2 start(static_cast<float>(args[0].AsNumber()), static_cast<float>(args[1].AsNumber()));

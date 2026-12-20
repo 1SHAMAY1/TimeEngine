@@ -65,7 +65,11 @@ void TScriptReflectionSync::RegisterProgram(const TScriptProgram &program, const
             else if (member->type == ASTNodeType::EventFunc)
             {
                 auto evt = StaticCastRef<EventFuncNode>(member);
-                cls.AddMethodName(evt->eventName);
+                TEFunctionDesc methodDesc;
+                methodDesc.Name = evt->eventName;
+                methodDesc.DisplayName = evt->eventName;
+                methodDesc.Flags = TEFunc_ScriptCallable;
+                cls.AddMethod(methodDesc);
             }
         }
         reg.RegisterType(cls);

@@ -11,9 +11,9 @@ class CircleComponent : public ProceduralSpriteComponent
 public:
     GENERATED_BODY(CircleComponent)
 
-    T_PROPERTY(float, Radius, "Radius", 0.5f)
-    T_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
-    T_PROPERTY(bool, bIsVisible, "Visible", true)
+    TE_PROPERTY(float, Radius, "Radius", 0.5f)
+    TE_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
+    TE_PROPERTY(bool, bIsVisible, "Visible", true)
 
     virtual void OnInitialize() override
     {
@@ -60,10 +60,10 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(CircleComponent, "Circle Component")
-T_REGISTER_PROPERTY(CircleComponent, float, Radius, "Radius")
-T_REGISTER_PROPERTY(CircleComponent, TEColor, BaseColor, "Base Color")
-T_REGISTER_PROPERTY(CircleComponent, bool, bIsVisible, "Visible")
-T_REGISTER_PRESET(Circle, "Circle", "Shapes",
+TE_REGISTER_COMPONENT(CircleComponent, "Circle Component")
+TE_REGISTER_PROPERTY(CircleComponent, float, Radius, "Radius")
+TE_REGISTER_PROPERTY(CircleComponent, TEColor, BaseColor, "Base Color")
+TE_REGISTER_PROPERTY(CircleComponent, bool, bIsVisible, "Visible")
+TE_REGISTER_PRESET(Circle, "Circle", "Shapes",
                   ([](EntityID id, EntityManager *em) { em->AddComponent<CircleComponent>(id); }))
 #endif

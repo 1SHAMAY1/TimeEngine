@@ -8,7 +8,7 @@ TE_CLASS()
 class TE_API VisibilityNotifierComponent : public TComponent
 {
 public:
-    TEPROPERTY()
+    TE_PROPERTY()
     TEVector2 BoundsSize = {32.0f, 32.0f};
 
     VisibilityNotifierComponent() = default;
@@ -26,8 +26,8 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(VisibilityNotifierComponent, "Visibility Notifier Component")
-T_REGISTER_PROPERTY(VisibilityNotifierComponent, TEVector2, BoundsSize, "Bounds Size")
-T_REGISTER_PRESET(VisibilityNotifierPreset, "Visibility Notifier", "Utility",
+TE_REGISTER_COMPONENT(VisibilityNotifierComponent, "Visibility Notifier Component")
+TE_REGISTER_PROPERTY(VisibilityNotifierComponent, TEVector2, BoundsSize, "Bounds Size")
+TE_REGISTER_PRESET(VisibilityNotifierPreset, "Visibility Notifier", "Utility",
                   [](EntityID id, EntityManager *em) { em->AddComponent<VisibilityNotifierComponent>(id); })
 #endif

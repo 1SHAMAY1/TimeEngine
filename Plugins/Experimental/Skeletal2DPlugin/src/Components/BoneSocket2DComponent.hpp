@@ -11,10 +11,10 @@ class BoneSocket2DComponent : public TComponent
 public:
     GENERATED_BODY(BoneSocket2DComponent)
 
-    T_PROPERTY(TEString, TargetBoneName, "Target Bone", "hand_r")
-    T_PROPERTY(TEVector, LocalOffset, "Local Offset", TEVector(0.0f, 0.0f, 0.0f))
-    T_PROPERTY(float, RotationOffset, "Rotation Offset", 0.0f)
-    T_PROPERTY(bool, InheritScale, "Inherit Scale", true)
+    TE_PROPERTY(TEString, TargetBoneName, "Target Bone", "hand_r")
+    TE_PROPERTY(TEVector, LocalOffset, "Local Offset", TEVector(0.0f, 0.0f, 0.0f))
+    TE_PROPERTY(float, RotationOffset, "Rotation Offset", 0.0f)
+    TE_PROPERTY(bool, InheritScale, "Inherit Scale", true)
 
     BoneSocket2DComponent() = default;
     virtual ~BoneSocket2DComponent() = default;

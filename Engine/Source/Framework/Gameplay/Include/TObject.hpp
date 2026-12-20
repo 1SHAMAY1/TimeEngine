@@ -7,19 +7,19 @@ class TE_API TObject
 protected:
     static inline TEAtomic<uint64_t> IDCounter = 1;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     uint64_t ID = IDCounter++;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     TEString Name;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     TObject *Owner = nullptr;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bMarkedPendingDestroy = false;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bInitialized = false;
 
 public:

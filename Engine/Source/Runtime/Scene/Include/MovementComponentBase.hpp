@@ -6,13 +6,13 @@ TE_CLASS()
 class TE_API MovementComponentBase : public TComponent
 {
 public:
-    TEPROPERTY()
+    TE_PROPERTY()
     TEVector2 Velocity = {0.0f, 0.0f};
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float MaxSpeed = 10.0f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bMovementEnabled = true;
 
     MovementComponentBase() = default;

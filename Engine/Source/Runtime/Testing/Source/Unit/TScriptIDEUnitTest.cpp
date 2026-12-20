@@ -52,7 +52,7 @@ TE_TEST_CASE(TScriptIDE, AutoCompleteLocalReflectionAndComponents)
 {
     // Register a test function in TEReflectionRegistry
     TEReflectionRegistry::Get().RegisterFunction(
-        "TestAPI.Ping", [](const TEArray<TScriptValue> &) -> TScriptValue { return TScriptValue(); });
+        "TestAPI.Ping", [](void *, TESpan<const TScriptValue>) -> TScriptValue { return TScriptValue(); });
 
     TEString source = "class TestComp : TComponent\n"
                       "    float moveSpeed = 10.0\n"
@@ -142,11 +142,11 @@ TE_TEST_CASE(TScriptIDE, UICodeEditDiagnosticsAndUndoRedo)
 TE_TEST_CASE(TScriptIDE, ReflectionRegistryPluginUnloadPreservesStaticEntries)
 {
     TEReflectionRegistry::Get().RegisterFunction(
-        "StaticEngine.KeepMe", [](const TEArray<TScriptValue> &) -> TScriptValue { return TScriptValue(); });
+        "StaticEngine.KeepMe", [](void *, TESpan<const TScriptValue>) -> TScriptValue { return TScriptValue(); });
 
     TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(true);
     TEReflectionRegistry::Get().RegisterFunction(
-        "DynamicPlugin.UnloadMe", [](const TEArray<TScriptValue> &) -> TScriptValue { return TScriptValue(); });
+        "DynamicPlugin.UnloadMe", [](void *, TESpan<const TScriptValue>) -> TScriptValue { return TScriptValue(); });
     TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false);
 
     TE_CHECK(TEReflectionRegistry::Get().FindFunction("StaticEngine.KeepMe") != nullptr);
@@ -161,7 +161,7 @@ TE_TEST_CASE(TScriptIDE, ReflectionRegistryPluginUnloadPreservesStaticEntries)
 TE_TEST_CASE(TScriptIDE, ReflectionRegistryConcurrentPluginOwnershipIsolation)
 {
     TEReflectionRegistry::Get().RegisterFunction(
-        "StaticEngine.ConcurrentKeep", [](const TEArray<TScriptValue> &) -> TScriptValue { return TScriptValue(); });
+        "StaticEngine.ConcurrentKeep", [](void *, TESpan<const TScriptValue>) -> TScriptValue { return TScriptValue(); });
 
     TEAtomic<bool> threadAEntered{false};
     TEAtomic<bool> threadBExited{false};
@@ -177,7 +177,7 @@ TE_TEST_CASE(TScriptIDE, ReflectionRegistryConcurrentPluginOwnershipIsolation)
             }
             TE_CHECK(TEReflectionRegistry::Get().IsRegistrationOwnerPlugin());
             TEReflectionRegistry::Get().RegisterFunction(
-                "DynamicPlugin.ThreadA", [](const TEArray<TScriptValue> &) -> TScriptValue { return TScriptValue(); });
+                "DynamicPlugin.ThreadA", [](void *, TESpan<const TScriptValue>) -> TScriptValue { return TScriptValue(); });
             TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false);
             TE_CHECK(!TEReflectionRegistry::Get().IsRegistrationOwnerPlugin());
         });
@@ -191,7 +191,7 @@ TE_TEST_CASE(TScriptIDE, ReflectionRegistryConcurrentPluginOwnershipIsolation)
             }
             TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(true);
             TEReflectionRegistry::Get().RegisterFunction(
-                "DynamicPlugin.ThreadB", [](const TEArray<TScriptValue> &) -> TScriptValue { return TScriptValue(); });
+                "DynamicPlugin.ThreadB", [](void *, TESpan<const TScriptValue>) -> TScriptValue { return TScriptValue(); });
             TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false);
             threadBExited.store(true);
         });
@@ -205,7 +205,7 @@ TE_TEST_CASE(TScriptIDE, ReflectionRegistryConcurrentPluginOwnershipIsolation)
     TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false);
     TE_CHECK(TEReflectionRegistry::Get().IsRegistrationOwnerPlugin());
     TEReflectionRegistry::Get().RegisterFunction(
-        "DynamicPlugin.Nested", [](const TEArray<TScriptValue> &) -> TScriptValue { return TScriptValue(); });
+        "DynamicPlugin.Nested", [](void *, TESpan<const TScriptValue>) -> TScriptValue { return TScriptValue(); });
     TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false);
     TE_CHECK(!TEReflectionRegistry::Get().IsRegistrationOwnerPlugin());
 

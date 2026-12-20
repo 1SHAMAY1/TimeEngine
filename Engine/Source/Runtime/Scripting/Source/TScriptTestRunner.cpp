@@ -29,7 +29,7 @@ void TestParserAndInterpreter()
 {
     TEString code = R"(
         class TestScript : TComponent
-            T_REGISTER_PROPERTY(float, speed, 150.0)
+            TE_REGISTER_PROPERTY(float, speed, 150.0)
 
             public:
                 float health = 100.0

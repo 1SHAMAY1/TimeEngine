@@ -81,5 +81,5 @@ struct TE_API ScriptComponent : public TComponent
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(ScriptComponent, "Script Component")
+TE_REGISTER_COMPONENT(ScriptComponent, "Script Component")
 #endif

@@ -8,8 +8,8 @@ class CircleColliderComponent : public CollisionComponent
 public:
     GENERATED_BODY(CircleColliderComponent)
 
-    T_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
-    T_PROPERTY(float, Radius, "Radius", 0.5f)
+    TE_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
+    TE_PROPERTY(float, Radius, "Radius", 0.5f)
 
     CircleColliderComponent() { shape.type = CollisionType::Circle; }
 
@@ -32,11 +32,11 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(CircleColliderComponent, "Circle Collider Component")
-T_REGISTER_PROPERTY(CircleColliderComponent, TEVector2, Offset, "Offset")
-T_REGISTER_PROPERTY(CircleColliderComponent, float, Radius, "Radius")
-T_REGISTER_PROPERTY(CircleColliderComponent, bool, isStatic, "Is Static")
-T_REGISTER_PROPERTY(CircleColliderComponent, bool, isTrigger, "Is Trigger")
-T_REGISTER_PRESET(CircleColliderComponent, "Circle Collider 2D", "Physics & Collisions",
+TE_REGISTER_COMPONENT(CircleColliderComponent, "Circle Collider Component")
+TE_REGISTER_PROPERTY(CircleColliderComponent, TEVector2, Offset, "Offset")
+TE_REGISTER_PROPERTY(CircleColliderComponent, float, Radius, "Radius")
+TE_REGISTER_PROPERTY(CircleColliderComponent, bool, isStatic, "Is Static")
+TE_REGISTER_PROPERTY(CircleColliderComponent, bool, isTrigger, "Is Trigger")
+TE_REGISTER_PRESET(CircleColliderComponent, "Circle Collider 2D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<CircleColliderComponent>(id); })
 #endif

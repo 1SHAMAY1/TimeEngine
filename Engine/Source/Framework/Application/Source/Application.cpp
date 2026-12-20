@@ -55,11 +55,11 @@ Application::Application() : m_Running(true)
     RenderCommand::RecreateAPI();
 
     // Initialize Thread pools
-    INIT_MAIN_THREAD();
-    INIT_CALC_THREAD();
-    INIT_AI_THREAD();
-    INIT_WIDGET_THREAD();
-    INIT_GAMEPLAY_THREAD();
+    TE_INIT_THREAD(Main);
+    TE_INIT_THREAD(Calc);
+    TE_INIT_THREAD(AI);
+    TE_INIT_THREAD(Widget);
+    TE_INIT_THREAD(Gameplay);
 
     m_Window = IWindow::Create();
 

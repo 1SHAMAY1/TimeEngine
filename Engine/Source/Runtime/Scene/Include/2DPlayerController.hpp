@@ -45,7 +45,7 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(PlayerController2D, "2D Player Controller")
-T_REGISTER_PRESET(PlayerController2D, "2D Player Controller", "Gameplay & Managers",
+TE_REGISTER_COMPONENT(PlayerController2D, "2D Player Controller")
+TE_REGISTER_PRESET(PlayerController2D, "2D Player Controller", "Gameplay & Managers",
                   [](EntityID id, EntityManager *em) { em->AddComponent<PlayerController2D>(id); })
 #endif

@@ -18,7 +18,7 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(TagComponent, "Tag Component")
-T_REGISTER_PROPERTY(TagComponent, TEString, Tag, "Tag")
-T_COMPONENT_INTERNAL(TagComponent)
+TE_REGISTER_COMPONENT(TagComponent, "Tag Component")
+TE_REGISTER_PROPERTY(TagComponent, TEString, Tag, "Tag")
+TE_COMPONENT_INTERNAL(TagComponent)
 #endif

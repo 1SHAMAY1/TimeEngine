@@ -56,14 +56,47 @@
 // Bit masking macro to set a specific bit (used for flags, event categories, etc.)
 #define BIT(x) (1 << x)
 
+#define TE_EXPAND(x) x
 #define TE_CONCAT_INNER(a, b) a##b
 #define TE_CONCAT(a, b) TE_CONCAT_INNER(a, b)
 
 // === [Meta Marker Macros for Classes, Structs, Enums] ===
-// Marker macros for header parsing and reflection
 #define TE_CLASS(...)
 #define TE_STRUCT(...)
 #define TE_ENUM(...)
+
+// === [Generated Bodies — keep standalone TEString] ===
+#define GENERATED_BODY(Class)                                                                                          \
+    using SelfType = Class;                                                                                            \
+    inline static const TEString StaticClassName = #Class;
+
+#define GENERATED_STRUCT_BODY(Struct)                                                                                  \
+    using SelfType = Struct;                                                                                           \
+    inline static const TEString StaticStructName = #Struct;
+
+// === [Unified TE_PROPERTY Declaration & Marker Macro] ===
+// 0-3 args: metadata marker ([[maybe_unused]])
+// 4-5 args: (Type, Var, DisplayName, Default[, Flags]) -> member declaration
+// 6 args:   (Type, Var, DisplayName, Default, Get, Set) -> member + Get/Set accessors
+// 7 args:   (Type, Var, DisplayName, Default, Get, Set, Const) -> member + const Get/Set accessors
+#define TE_PROP_SELECT(_0, _1, _2, _3, _4, _5, _6, _7, NAME, ...) NAME
+#define TE_PROP_0(...) [[maybe_unused]]
+#define TE_PROP_1(...) [[maybe_unused]]
+#define TE_PROP_2(...) [[maybe_unused]]
+#define TE_PROP_3(...) [[maybe_unused]]
+#define TE_PROP_4(Type, Var, DName, Default) Type Var = Default;
+#define TE_PROP_5(Type, Var, DName, Default, Flags) Type Var = Default;
+#define TE_PROP_6(Type, Var, DName, Default, Get, Set)                                                                 \
+    Type Var = Default;                                                                                                \
+    Type Get##Get() { return Var; }                                                                                    \
+    void Set##Set(Type val) { Var = val; }
+#define TE_PROP_7(Type, Var, DName, Default, Get, Set, Const)                                                          \
+    Type Var = Default;                                                                                                \
+    Type Get##Get() Const { return Var; }                                                                              \
+    void Set##Set(Type val) { Var = val; }
+#define TE_PROPERTY(...)                                                                                               \
+    TE_EXPAND(TE_PROP_SELECT(dummy, ##__VA_ARGS__, TE_PROP_7, TE_PROP_6, TE_PROP_5, TE_PROP_4, TE_PROP_3, TE_PROP_2,  \
+                             TE_PROP_1, TE_PROP_0)(__VA_ARGS__))
 
 // ====================================================================================
 // Cross-Platform Compiler Helpers

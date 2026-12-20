@@ -7,7 +7,7 @@ class PolygonColliderComponent : public CollisionComponent
 public:
     GENERATED_BODY(PolygonColliderComponent)
 
-    T_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
+    TE_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
 
     TEArray<TEVector2> Vertices;
 
@@ -27,10 +27,10 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(PolygonColliderComponent, "Polygon Collider Component")
-T_REGISTER_PROPERTY(PolygonColliderComponent, TEVector2, Offset, "Offset")
-T_REGISTER_PROPERTY(PolygonColliderComponent, bool, isStatic, "Is Static")
-T_REGISTER_PROPERTY(PolygonColliderComponent, bool, isTrigger, "Is Trigger")
-T_REGISTER_PRESET(PolygonColliderComponent, "Polygon Collider 2D", "Physics & Collisions",
+TE_REGISTER_COMPONENT(PolygonColliderComponent, "Polygon Collider Component")
+TE_REGISTER_PROPERTY(PolygonColliderComponent, TEVector2, Offset, "Offset")
+TE_REGISTER_PROPERTY(PolygonColliderComponent, bool, isStatic, "Is Static")
+TE_REGISTER_PROPERTY(PolygonColliderComponent, bool, isTrigger, "Is Trigger")
+TE_REGISTER_PRESET(PolygonColliderComponent, "Polygon Collider 2D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<PolygonColliderComponent>(id); })
 #endif

@@ -8,8 +8,8 @@ class BoxColliderComponent : public CollisionComponent
 public:
     GENERATED_BODY(BoxColliderComponent)
 
-    T_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
-    T_PROPERTY(TEVector2, Size, "Size", TEVector2(1.0f, 1.0f))
+    TE_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
+    TE_PROPERTY(TEVector2, Size, "Size", TEVector2(1.0f, 1.0f))
 
     BoxColliderComponent() { shape.type = CollisionType::AABB; }
 
@@ -35,11 +35,11 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(BoxColliderComponent, "Box Collider Component")
-T_REGISTER_PROPERTY(BoxColliderComponent, TEVector2, Offset, "Offset")
-T_REGISTER_PROPERTY(BoxColliderComponent, TEVector2, Size, "Size")
-T_REGISTER_PROPERTY(BoxColliderComponent, bool, isStatic, "Is Static")
-T_REGISTER_PROPERTY(BoxColliderComponent, bool, isTrigger, "Is Trigger")
-T_REGISTER_PRESET(BoxColliderComponent, "Box Collider 2D", "Physics & Collisions",
+TE_REGISTER_COMPONENT(BoxColliderComponent, "Box Collider Component")
+TE_REGISTER_PROPERTY(BoxColliderComponent, TEVector2, Offset, "Offset")
+TE_REGISTER_PROPERTY(BoxColliderComponent, TEVector2, Size, "Size")
+TE_REGISTER_PROPERTY(BoxColliderComponent, bool, isStatic, "Is Static")
+TE_REGISTER_PROPERTY(BoxColliderComponent, bool, isTrigger, "Is Trigger")
+TE_REGISTER_PRESET(BoxColliderComponent, "Box Collider 2D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<BoxColliderComponent>(id); })
 #endif

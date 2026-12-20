@@ -9,9 +9,9 @@ class TE_API CapsuleColliderComponent : public CollisionComponent
 public:
     GENERATED_BODY(CapsuleColliderComponent)
 
-    T_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
-    T_PROPERTY(float, Radius, "Radius", 0.5f)
-    T_PROPERTY(float, Height, "Height", 1.0f)
+    TE_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
+    TE_PROPERTY(float, Radius, "Radius", 0.5f)
+    TE_PROPERTY(float, Height, "Height", 1.0f)
 
     CapsuleColliderComponent() { shape.type = CollisionType::Capsule; }
 
@@ -36,12 +36,12 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(CapsuleColliderComponent, "Capsule Collider Component")
-T_REGISTER_PROPERTY(CapsuleColliderComponent, TEVector2, Offset, "Offset")
-T_REGISTER_PROPERTY(CapsuleColliderComponent, float, Radius, "Radius")
-T_REGISTER_PROPERTY(CapsuleColliderComponent, float, Height, "Height")
-T_REGISTER_PROPERTY(CapsuleColliderComponent, bool, isStatic, "Is Static")
-T_REGISTER_PROPERTY(CapsuleColliderComponent, bool, isTrigger, "Is Trigger")
-T_REGISTER_PRESET(CapsuleColliderComponent, "Capsule Collider 2D", "Physics & Collisions",
+TE_REGISTER_COMPONENT(CapsuleColliderComponent, "Capsule Collider Component")
+TE_REGISTER_PROPERTY(CapsuleColliderComponent, TEVector2, Offset, "Offset")
+TE_REGISTER_PROPERTY(CapsuleColliderComponent, float, Radius, "Radius")
+TE_REGISTER_PROPERTY(CapsuleColliderComponent, float, Height, "Height")
+TE_REGISTER_PROPERTY(CapsuleColliderComponent, bool, isStatic, "Is Static")
+TE_REGISTER_PROPERTY(CapsuleColliderComponent, bool, isTrigger, "Is Trigger")
+TE_REGISTER_PRESET(CapsuleColliderComponent, "Capsule Collider 2D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<CapsuleColliderComponent>(id); })
 #endif

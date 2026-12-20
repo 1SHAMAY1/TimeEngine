@@ -9,13 +9,13 @@ TE_CLASS()
 class TE_API StateTreeComponent : public TComponent
 {
 public:
-    TEPROPERTY()
+    TE_PROPERTY()
     AssetHandle StateTreeAssetHandle = 0;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     TEVector2 TargetPosition = {0.0f, 0.0f};
 
-    TEPROPERTY()
+    TE_PROPERTY()
     uint64_t TargetEntityID = 0;
 
     StateTreeComponent() = default;
@@ -45,8 +45,8 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(StateTreeComponent, "State Tree Component")
-T_REGISTER_PROPERTY(StateTreeComponent, AssetHandle, StateTreeAssetHandle, "State Tree Asset")
-T_REGISTER_PRESET(StateTreePreset, "State Tree Component", "AI",
+TE_REGISTER_COMPONENT(StateTreeComponent, "State Tree Component")
+TE_REGISTER_PROPERTY(StateTreeComponent, AssetHandle, StateTreeAssetHandle, "State Tree Asset")
+TE_REGISTER_PRESET(StateTreePreset, "State Tree Component", "AI",
                   [](EntityID id, EntityManager *em) { em->AddComponent<StateTreeComponent>(id); })
 #endif

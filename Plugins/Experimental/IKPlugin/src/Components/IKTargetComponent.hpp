@@ -10,9 +10,9 @@ class IKTarget2DComponent : public TComponent
 public:
     GENERATED_BODY(IKTarget2DComponent)
 
-    T_PROPERTY(bool, Enabled, "Enabled", true)
-    T_PROPERTY(TEString, TargetTag, "Target Tag", "PlayerHandTarget")
-    T_PROPERTY(TEVector2, TargetPositionOffset, "Offset", TEVector2(0.0f, 0.0f))
+    TE_PROPERTY(bool, Enabled, "Enabled", true)
+    TE_PROPERTY(TEString, TargetTag, "Target Tag", "PlayerHandTarget")
+    TE_PROPERTY(TEVector2, TargetPositionOffset, "Offset", TEVector2(0.0f, 0.0f))
 
     virtual ~IKTarget2DComponent() override = default;
 
@@ -22,8 +22,8 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(IKTarget2DComponent, "IK Target 2D")
-T_REGISTER_PROPERTY(IKTarget2DComponent, bool, Enabled, "Enabled")
-T_REGISTER_PROPERTY(IKTarget2DComponent, TEString, TargetTag, "Target Tag")
-T_REGISTER_PROPERTY(IKTarget2DComponent, TEVector2, TargetPositionOffset, "Offset")
+TE_REGISTER_COMPONENT(IKTarget2DComponent, "IK Target 2D")
+TE_REGISTER_PROPERTY(IKTarget2DComponent, bool, Enabled, "Enabled")
+TE_REGISTER_PROPERTY(IKTarget2DComponent, TEString, TargetTag, "Target Tag")
+TE_REGISTER_PROPERTY(IKTarget2DComponent, TEVector2, TargetPositionOffset, "Offset")
 #endif

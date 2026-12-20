@@ -117,7 +117,7 @@ namespace
     }
 } // namespace
 
-TE_FUNCTION_LAMBDA("Dialogue.Start", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("Dialogue.Start", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     if (args.empty())
         return TScriptValue::Bool(false);
     TEString path = args[0].AsString();
@@ -134,7 +134,7 @@ TE_FUNCTION_LAMBDA("Dialogue.Start", [](const TEArray<TScriptValue> &args) -> TS
     return TScriptValue::Bool(true);
 });
 
-TE_FUNCTION_LAMBDA("Dialogue.SelectChoice", [](const TEArray<TScriptValue> &args) -> TScriptValue {
+TE_FUNCTION("Dialogue.SelectChoice", [](const TEArray<TScriptValue> &args) -> TScriptValue {
     auto &st = GetDialogueRuntimeState();
     if (!st.Active)
         return TScriptValue::Bool(false);
@@ -155,25 +155,25 @@ TE_FUNCTION_LAMBDA("Dialogue.SelectChoice", [](const TEArray<TScriptValue> &args
     return TScriptValue::Bool(true);
 });
 
-TE_FUNCTION_LAMBDA("Dialogue.GetCurrentSpeaker", [](const TEArray<TScriptValue> &) -> TScriptValue {
+TE_FUNCTION("Dialogue.GetCurrentSpeaker", [](const TEArray<TScriptValue> &) -> TScriptValue {
     auto &st = GetDialogueRuntimeState();
     const auto *node = st.Active ? st.Nodes.Find(st.CurrentNodeID) : nullptr;
     return TScriptValue::String(node ? node->Speaker : "");
 });
 
-TE_FUNCTION_LAMBDA("Dialogue.GetCurrentText", [](const TEArray<TScriptValue> &) -> TScriptValue {
+TE_FUNCTION("Dialogue.GetCurrentText", [](const TEArray<TScriptValue> &) -> TScriptValue {
     auto &st = GetDialogueRuntimeState();
     const auto *node = st.Active ? st.Nodes.Find(st.CurrentNodeID) : nullptr;
     return TScriptValue::String(node ? node->Text : "");
 });
 
-TE_FUNCTION_LAMBDA("Dialogue.GetChoiceCount", [](const TEArray<TScriptValue> &) -> TScriptValue {
+TE_FUNCTION("Dialogue.GetChoiceCount", [](const TEArray<TScriptValue> &) -> TScriptValue {
     auto &st = GetDialogueRuntimeState();
     const auto *node = st.Active ? st.Nodes.Find(st.CurrentNodeID) : nullptr;
     return TScriptValue::Number(node ? static_cast<double>(node->Choices.size()) : 0.0);
 });
 
-TE_FUNCTION_LAMBDA("Dialogue.IsActive", [](const TEArray<TScriptValue> &) -> TScriptValue {
+TE_FUNCTION("Dialogue.IsActive", [](const TEArray<TScriptValue> &) -> TScriptValue {
     return TScriptValue::Bool(GetDialogueRuntimeState().Active);
 });
 

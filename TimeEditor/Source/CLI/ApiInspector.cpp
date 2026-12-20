@@ -137,14 +137,30 @@ TEArray<ApiEntry> ApiInspector::CollectReflectionApis()
         }
     }
 
-    const auto &funcs = TEReflectionRegistry::Get().GetAllFunctions();
-    for (auto it = funcs.begin(); it != funcs.end(); ++it)
+    const auto &funcs = TEReflectionRegistry::Get().GetAllFunctionDescs();
+    for (size_t i = 0; i < funcs.Num(); ++i)
     {
+        const TEFunctionDesc &fnDesc = funcs[i];
+        if (fnDesc.FuncId == TE_INVALID_FUNC_ID || fnDesc.Name.IsEmpty())
+            continue;
         ApiEntry fnEntry;
         fnEntry.Scope = "reflection";
-        fnEntry.Category = "function";
-        fnEntry.Name = it->first;
-        fnEntry.Signature = "reflected function";
+        fnEntry.Category = fnDesc.IsNetRPC() ? "rpc" : "function";
+        fnEntry.Name = fnDesc.Name;
+        TEString retName = fnDesc.ReturnTypeId != TE_INVALID_TYPE_ID
+                               ? TEReflectionRegistry::Get().GetTypeName(fnDesc.ReturnTypeId)
+                               : TEString("auto");
+        TEString sig = retName + " " + fnDesc.Name + "(";
+        for (size_t p = 0; p < fnDesc.Params.Num(); ++p)
+        {
+            if (p > 0)
+                sig += ", ";
+            sig += fnDesc.Params[p].TypeId != TE_INVALID_TYPE_ID
+                       ? TEReflectionRegistry::Get().GetTypeName(fnDesc.Params[p].TypeId)
+                       : TEString("any");
+        }
+        sig += ")";
+        fnEntry.Signature = sig;
         fnEntry.SourcePath = "TEReflectionRegistry";
         apis.push_back(fnEntry);
     }
