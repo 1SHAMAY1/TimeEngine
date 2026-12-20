@@ -4,8 +4,192 @@
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
 
+TEString DataPropertyValue::DefaultTypeName(EDataPropertyType type)
+{
+    switch (type)
+    {
+    case EDataPropertyType::Int:
+        return "Int";
+    case EDataPropertyType::Int64:
+        return "Int64";
+    case EDataPropertyType::Float:
+        return "Float";
+    case EDataPropertyType::Double:
+        return "Double";
+    case EDataPropertyType::Bool:
+        return "Bool";
+    case EDataPropertyType::String:
+        return "String";
+    case EDataPropertyType::Vector2:
+        return "Vector2";
+    case EDataPropertyType::Vector4:
+        return "Vector4";
+    case EDataPropertyType::Color:
+        return "Color";
+    case EDataPropertyType::AssetHandle:
+        return "Asset";
+    case EDataPropertyType::Enum:
+        return "Enum";
+    case EDataPropertyType::Struct:
+        return "Struct";
+    case EDataPropertyType::ClassRef:
+        return "Class";
+    case EDataPropertyType::Array:
+        return "Array";
+    }
+    return "String";
+}
+
+EDataPropertyType DataPropertyValue::TypeFromTypeName(const TEString &typeName)
+{
+    if (typeName.Equals("Int", ESearchCase::IgnoreCase) || typeName.Equals("int32", ESearchCase::IgnoreCase))
+        return EDataPropertyType::Int;
+    if (typeName.Equals("Int64", ESearchCase::IgnoreCase))
+        return EDataPropertyType::Int64;
+    if (typeName.Equals("Float", ESearchCase::IgnoreCase) || typeName.Equals("float32", ESearchCase::IgnoreCase))
+        return EDataPropertyType::Float;
+    if (typeName.Equals("Double", ESearchCase::IgnoreCase) || typeName.Equals("float64", ESearchCase::IgnoreCase))
+        return EDataPropertyType::Double;
+    if (typeName.Equals("Bool", ESearchCase::IgnoreCase))
+        return EDataPropertyType::Bool;
+    if (typeName.Equals("String", ESearchCase::IgnoreCase) || typeName.Equals("TEString", ESearchCase::IgnoreCase))
+        return EDataPropertyType::String;
+    if (typeName.Equals("Vector2", ESearchCase::IgnoreCase) || typeName.Equals("TEVector2", ESearchCase::IgnoreCase))
+        return EDataPropertyType::Vector2;
+    if (typeName.Equals("Vector4", ESearchCase::IgnoreCase) || typeName.Equals("TEVector4", ESearchCase::IgnoreCase))
+        return EDataPropertyType::Vector4;
+    if (typeName.Equals("Color", ESearchCase::IgnoreCase) || typeName.Equals("TEColor", ESearchCase::IgnoreCase))
+        return EDataPropertyType::Color;
+    if (typeName.Equals("AssetHandle", ESearchCase::IgnoreCase))
+        return EDataPropertyType::AssetHandle;
+
+    auto &reg = TEReflectionRegistry::Get();
+    if (const TETypeDescriptor *desc = reg.FindDescriptor(typeName))
+    {
+        switch (desc->Kind)
+        {
+        case TETypeKind::Enum:
+            return EDataPropertyType::Enum;
+        case TETypeKind::Struct:
+            return EDataPropertyType::Struct;
+        case TETypeKind::Asset:
+            return EDataPropertyType::AssetHandle;
+        case TETypeKind::Class:
+            return EDataPropertyType::ClassRef;
+        case TETypeKind::Primitive:
+            return EDataPropertyType::String;
+        }
+    }
+
+    return EDataPropertyType::String;
+}
+
+DataPropertyValue DataPropertyValue::CreateDefaultForType(const TEString &typeName, TEContainerKind container)
+{
+    DataPropertyValue val;
+    val.Container = container;
+    if (container == TEContainerKind::Array)
+    {
+        val.Type = EDataPropertyType::Array;
+        val.SetTypeName(typeName);
+        val.EnsureArrayElements();
+        return val;
+    }
+
+    val.Type = TypeFromTypeName(typeName);
+    val.TypeId = TEReflectionRegistry::Get().InternTypeId(typeName);
+
+    switch (val.Type)
+    {
+    case EDataPropertyType::Int:
+        val.IntVal = 0;
+        break;
+    case EDataPropertyType::Int64:
+        val.Int64Val = 0;
+        break;
+    case EDataPropertyType::Float:
+        val.FloatVal = 0.0f;
+        break;
+    case EDataPropertyType::Double:
+        val.DoubleVal = 0.0;
+        break;
+    case EDataPropertyType::Bool:
+        val.BoolVal = false;
+        break;
+    case EDataPropertyType::String:
+        val.SetStringVal("");
+        val.SetTypeName(typeName);
+        break;
+    case EDataPropertyType::Vector2:
+        val.Vec2Val = TEVector2(0.0f, 0.0f);
+        break;
+    case EDataPropertyType::Vector4:
+        val.Vec4Val = TEVector4(0.0f, 0.0f, 0.0f, 0.0f);
+        break;
+    case EDataPropertyType::Color:
+        val.ColorVal = TEColor(1.0f, 1.0f, 1.0f, 1.0f);
+        break;
+    case EDataPropertyType::AssetHandle:
+        val.HandleVal = 0;
+        val.SetTypeName(typeName);
+        break;
+    case EDataPropertyType::Enum:
+    {
+        val.EnumVal = 0;
+        val.SetTypeName(typeName);
+        if (const TEEnum *en = TEReflectionRegistry::Get().FindEnum(typeName))
+        {
+            if (en->Entries.Num() > 0)
+            {
+                val.EnumVal = en->Entries[0].Value;
+                val.SetEnumName(en->Entries[0].Name);
+            }
+        }
+        break;
+    }
+    case EDataPropertyType::Struct:
+    {
+        val.SetTypeName(typeName);
+        auto &fields = val.EnsureStructFields();
+        if (const TEStruct *st = TEReflectionRegistry::Get().FindStruct(typeName))
+        {
+            for (size_t i = 0; i < st->Properties.Num(); ++i)
+            {
+                const TEProperty &prop = st->Properties[i];
+                fields[prop.GetName()] = CreateDefaultForType(prop.GetTypeName(), prop.GetContainerKind());
+            }
+        }
+        break;
+    }
+    case EDataPropertyType::ClassRef:
+        val.SetTypeName(typeName);
+        val.SetClassRefName("");
+        break;
+    case EDataPropertyType::Array:
+        val.SetTypeName(typeName);
+        val.EnsureArrayElements();
+        break;
+    }
+    return val;
+}
+
 TEString DataPropertyValue::ToString() const
 {
+    if (Container == TEContainerKind::Array || Type == EDataPropertyType::Array)
+    {
+        TEString out;
+        if (const auto *elems = GetArrayElements())
+        {
+            for (size_t i = 0; i < elems->Num(); ++i)
+            {
+                if (i > 0)
+                    out += ";";
+                out += (*elems)[i].ToString();
+            }
+        }
+        return out;
+    }
+
     switch (Type)
     {
     case EDataPropertyType::Int:
@@ -19,7 +203,7 @@ TEString DataPropertyValue::ToString() const
     case EDataPropertyType::Bool:
         return BoolVal ? "true" : "false";
     case EDataPropertyType::String:
-        return StringVal;
+        return GetStringVal();
     case EDataPropertyType::Vector2:
         return TEString::FromFloat(Vec2Val.x) + " " + TEString::FromFloat(Vec2Val.y);
     case EDataPropertyType::Vector4:
@@ -29,16 +213,40 @@ TEString DataPropertyValue::ToString() const
         return TEString::FromFloat(ColorVal.r) + " " + TEString::FromFloat(ColorVal.g) + " " +
                TEString::FromFloat(ColorVal.b) + " " + TEString::FromFloat(ColorVal.a);
     case EDataPropertyType::AssetHandle:
-        return TEString::FromInt64((int64_t)HandleVal);
+        return TEString::FromUInt64(HandleVal);
+    case EDataPropertyType::Enum:
+        return Complex && !Complex->EnumName.IsEmpty()
+                   ? Complex->EnumName
+                   : TEString::FromInt64(EnumVal);
+    case EDataPropertyType::ClassRef:
+        return GetClassRefName();
+    case EDataPropertyType::Struct:
+    {
+        TEString out;
+        if (const auto *fields = GetStructFields())
+        {
+            bool first = true;
+            for (const auto &[fieldName, fieldVal] : *fields)
+            {
+                if (!first)
+                    out += ";";
+                out += fieldName + ":" + fieldVal.GetTypeName() + ":" + fieldVal.ToString();
+                first = false;
+            }
+        }
+        return out;
+    }
     default:
         return "";
     }
 }
 
-DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TEString &str)
+DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TEString &str, const TEString &typeName)
 {
     DataPropertyValue val;
     val.Type = type;
+    if (!typeName.IsEmpty())
+        val.SetTypeName(typeName);
 
     switch (type)
     {
@@ -58,7 +266,7 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
         val.BoolVal = (str == "true" || str == "1");
         break;
     case EDataPropertyType::String:
-        val.StringVal = str;
+        val.SetStringVal(str);
         break;
     case EDataPropertyType::Vector2:
     {
@@ -99,61 +307,68 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
     case EDataPropertyType::AssetHandle:
         val.HandleVal = str.ToUInt64();
         break;
+    case EDataPropertyType::Enum:
+    {
+        val.EnumVal = 0;
+        if (const TEEnum *en = TEReflectionRegistry::Get().FindEnum(typeName))
+        {
+            int64_t parsed = 0;
+            if (en->FindValueByName(str, parsed))
+            {
+                val.EnumVal = parsed;
+                val.SetEnumName(str);
+                break;
+            }
+        }
+        val.EnumVal = str.ToInt64();
+        val.SetEnumName(str);
+        break;
+    }
+    case EDataPropertyType::ClassRef:
+        val.SetClassRefName(str);
+        break;
+    case EDataPropertyType::Struct:
+    {
+        auto &fields = val.EnsureStructFields();
+        TEArray<TEString> pairs = str.Split(';');
+        for (size_t i = 0; i < pairs.Num(); ++i)
+        {
+            int c1 = pairs[i].Find(':');
+            if (c1 < 0)
+                continue;
+            TEString fieldName = pairs[i].Left(c1);
+            TEString rest = pairs[i].Mid(c1 + 1);
+            int c2 = rest.Find(':');
+            if (c2 < 0)
+                continue;
+            TEString fieldType = rest.Left(c2);
+            TEString fieldValStr = rest.Mid(c2 + 1);
+            fields[fieldName] = FromString(TypeFromTypeName(fieldType), fieldValStr, fieldType);
+        }
+        break;
+    }
+    case EDataPropertyType::Array:
+    {
+        val.Container = TEContainerKind::Array;
+        auto &elems = val.EnsureArrayElements();
+        if (!str.IsEmpty())
+        {
+            TEArray<TEString> items = str.Split(';');
+            EDataPropertyType elemType = TypeFromTypeName(typeName);
+            for (size_t i = 0; i < items.Num(); ++i)
+            {
+                elems.Add(FromString(elemType, items[i], typeName));
+            }
+        }
+        break;
+    }
     }
     return val;
 }
 
-static TEString PropertyTypeToString(EDataPropertyType type)
+static TEString ContainerToString(TEContainerKind container)
 {
-    switch (type)
-    {
-    case EDataPropertyType::Int:
-        return "int";
-    case EDataPropertyType::Int64:
-        return "int64";
-    case EDataPropertyType::Float:
-        return "float";
-    case EDataPropertyType::Double:
-        return "double";
-    case EDataPropertyType::Bool:
-        return "bool";
-    case EDataPropertyType::String:
-        return "string";
-    case EDataPropertyType::Vector2:
-        return "vector2";
-    case EDataPropertyType::Vector4:
-        return "vector4";
-    case EDataPropertyType::Color:
-        return "color";
-    case EDataPropertyType::AssetHandle:
-        return "AssetHandle";
-    }
-    return "string";
-}
-
-static EDataPropertyType StringToPropertyType(const TEString &str)
-{
-    if (str == "int")
-        return EDataPropertyType::Int;
-    if (str == "int64")
-        return EDataPropertyType::Int64;
-    if (str == "float")
-        return EDataPropertyType::Float;
-    if (str == "double")
-        return EDataPropertyType::Double;
-    if (str == "bool")
-        return EDataPropertyType::Bool;
-    if (str == "string")
-        return EDataPropertyType::String;
-    if (str == "vector2")
-        return EDataPropertyType::Vector2;
-    if (str == "vector4")
-        return EDataPropertyType::Vector4;
-    if (str == "color")
-        return EDataPropertyType::Color;
-    if (str == "AssetHandle")
-        return EDataPropertyType::AssetHandle;
-    return EDataPropertyType::String;
+    return container == TEContainerKind::Array ? "Array" : "Single";
 }
 
 DataAsset::DataAsset() {}
@@ -193,11 +408,21 @@ bool DataAsset::LoadFromFile(const TEString &path)
                                                  {
                                                      TEString content = line.Mid(10);
                                                      TEArray<TEString> parts = content.Split('|');
-                                                     if (parts.Num() >= 3)
+                                                     if (parts.Num() >= 4)
                                                      {
-                                                         EDataPropertyType type = StringToPropertyType(parts[1]);
-                                                         DataPropertyValue val =
-                                                             DataPropertyValue::FromString(type, parts[2]);
+                                                         // Format: name|TypeName|Container|Value
+                                                         TEString typeName = parts[1];
+                                                         bool isArray = parts[2].Equals("Array", ESearchCase::IgnoreCase);
+                                                         EDataPropertyType type = isArray ? EDataPropertyType::Array : DataPropertyValue::TypeFromTypeName(typeName);
+                                                         DataPropertyValue val = DataPropertyValue::FromString(type, parts[3], typeName);
+                                                         val.Container = isArray ? TEContainerKind::Array : TEContainerKind::Single;
+                                                         m_Properties[parts[0]] = val;
+                                                     }
+                                                     else if (parts.Num() == 3)
+                                                     {
+                                                         TEString typeName = parts[1];
+                                                         EDataPropertyType type = DataPropertyValue::TypeFromTypeName(typeName);
+                                                         DataPropertyValue val = DataPropertyValue::FromString(type, parts[2], typeName);
                                                          m_Properties[parts[0]] = val;
                                                      }
                                                  }
@@ -216,7 +441,8 @@ bool DataAsset::SaveToFile(const TEString &path)
 
     for (const auto &[key, val] : m_Properties)
     {
-        content += "Property: " + key + "|" + PropertyTypeToString(val.Type) + "|" + val.ToString() + "\n";
+        content += "Property: " + key + "|" + val.GetTypeName() + "|" +
+                   ContainerToString(val.Container) + "|" + val.ToString() + "\n";
     }
 
     if (!TEFileSystem::WriteAllText(path, content))
@@ -323,14 +549,14 @@ void DataAsset::SetBool(const TEString &propName, bool val)
 TEString DataAsset::GetString(const TEString &propName, const TEString &defaultVal) const
 {
     auto *found = m_Properties.Find(propName);
-    return found ? found->StringVal : defaultVal;
+    return found ? found->GetStringVal() : defaultVal;
 }
 
 void DataAsset::SetString(const TEString &propName, const TEString &val)
 {
     DataPropertyValue prop;
     prop.Type = EDataPropertyType::String;
-    prop.StringVal = val;
+    prop.SetStringVal(val);
     m_Properties[propName] = prop;
 }
 
@@ -398,9 +624,9 @@ TEString DataAsset::SerializeRowString() const
     {
         if (!first)
             result += "|";
-        result += key.c_str();
+        result += key;
         result += "=";
-        result += PropertyTypeToString(val.Type);
+        result += val.GetTypeName();
         result += ":";
         result += val.ToString();
         first = false;
@@ -427,8 +653,8 @@ bool DataAsset::DeserializeRowString(const TEString &rowStr)
         TEString typeStr = remainder.Left(colonPos);
         TEString valStr = remainder.Mid(colonPos + 1);
 
-        EDataPropertyType type = StringToPropertyType(typeStr);
-        DataPropertyValue val = DataPropertyValue::FromString(type, valStr);
+        EDataPropertyType type = DataPropertyValue::TypeFromTypeName(typeStr);
+        DataPropertyValue val = DataPropertyValue::FromString(type, valStr, typeStr);
         m_Properties[key] = val;
     }
     return true;

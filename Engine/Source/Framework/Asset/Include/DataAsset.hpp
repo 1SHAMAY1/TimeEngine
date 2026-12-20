@@ -5,8 +5,9 @@
 #include "TEColor.hpp"
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"
+#include "Reflection/TEReflection.hpp"
 
-enum class EDataPropertyType
+enum class EDataPropertyType : uint8_t
 {
     Int,
     Int64,
@@ -17,25 +18,107 @@ enum class EDataPropertyType
     Vector2,
     Vector4,
     Color,
-    AssetHandle
+    AssetHandle,
+    Enum,
+    Struct,
+    ClassRef,
+    Array
+};
+
+struct DataPropertyValue;
+
+struct TE_API DataComplexPayload
+{
+    TEString StringVal;
+    TEString TypeName;
+    TEString EnumName;
+    TEString ClassRefName;
+    TEMap<TEString, DataPropertyValue> StructFields;
+    TEArray<DataPropertyValue> ArrayElements;
 };
 
 struct TE_API DataPropertyValue
 {
     EDataPropertyType Type = EDataPropertyType::String;
-    int IntVal = 0;
-    int64_t Int64Val = 0;
-    float FloatVal = 0.0f;
-    double DoubleVal = 0.0;
-    bool BoolVal = false;
-    TEString StringVal;
-    TEVector2 Vec2Val{0.0f, 0.0f};
-    TEVector4 Vec4Val{0.0f, 0.0f, 0.0f, 0.0f};
-    TEColor ColorVal{1.0f, 1.0f, 1.0f, 1.0f};
-    AssetHandle HandleVal = 0;
+    TEContainerKind Container = TEContainerKind::Single;
+    TETypeId TypeId = TE_INVALID_TYPE_ID;
+
+    union
+    {
+        int32_t IntVal;
+        int64_t Int64Val;
+        float FloatVal;
+        double DoubleVal;
+        bool BoolVal;
+        TEVector2 Vec2Val;
+        TEVector4 Vec4Val;
+        TEColor ColorVal;
+        AssetHandle HandleVal;
+        int64_t EnumVal;
+    };
+
+    // Lazily allocated only for String, Enum name, Struct fields, ClassRef, Array, or explicit TypeName.
+    TERef<DataComplexPayload> Complex;
+
+    DataPropertyValue() : Type(EDataPropertyType::String), Container(TEContainerKind::Single), TypeId(TE_INVALID_TYPE_ID), Int64Val(0) {}
+
+    DataComplexPayload &EnsureComplex()
+    {
+        if (!Complex)
+            Complex = CreateRef<DataComplexPayload>();
+        return *Complex;
+    }
+
+    TEString GetTypeName() const
+    {
+        if (Complex && !Complex->TypeName.IsEmpty())
+            return Complex->TypeName;
+        if (TypeId != TE_INVALID_TYPE_ID)
+            return TEReflectionRegistry::Get().GetTypeName(TypeId);
+        return DefaultTypeName(Type);
+    }
+
+    void SetTypeName(const TEString &typeName)
+    {
+        if (!typeName.IsEmpty())
+        {
+            TypeId = TEReflectionRegistry::Get().InternTypeId(typeName);
+            EnsureComplex().TypeName = typeName;
+        }
+    }
+
+    const TEString &GetStringVal() const
+    {
+        static const TEString s_Empty = "";
+        return Complex ? Complex->StringVal : s_Empty;
+    }
+    void SetStringVal(const TEString &s) { EnsureComplex().StringVal = s; }
+
+    const TEString &GetEnumName() const
+    {
+        static const TEString s_Empty = "";
+        return Complex ? Complex->EnumName : s_Empty;
+    }
+    void SetEnumName(const TEString &s) { EnsureComplex().EnumName = s; }
+
+    const TEString &GetClassRefName() const
+    {
+        static const TEString s_Empty = "";
+        return Complex ? Complex->ClassRefName : s_Empty;
+    }
+    void SetClassRefName(const TEString &s) { EnsureComplex().ClassRefName = s; }
+
+    TEMap<TEString, DataPropertyValue> &EnsureStructFields() { return EnsureComplex().StructFields; }
+    const TEMap<TEString, DataPropertyValue> *GetStructFields() const { return Complex ? &Complex->StructFields : nullptr; }
+
+    TEArray<DataPropertyValue> &EnsureArrayElements() { return EnsureComplex().ArrayElements; }
+    const TEArray<DataPropertyValue> *GetArrayElements() const { return Complex ? &Complex->ArrayElements : nullptr; }
 
     TEString ToString() const;
-    static DataPropertyValue FromString(EDataPropertyType type, const TEString &str);
+    static DataPropertyValue FromString(EDataPropertyType type, const TEString &str, const TEString &typeName = "");
+    static DataPropertyValue CreateDefaultForType(const TEString &typeName, TEContainerKind container = TEContainerKind::Single);
+    static TEString DefaultTypeName(EDataPropertyType type);
+    static EDataPropertyType TypeFromTypeName(const TEString &typeName);
 };
 
 class TE_API DataAsset : public Asset

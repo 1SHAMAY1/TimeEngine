@@ -12,8 +12,12 @@ public:
     static void Unregister(AssetHandle handle);
     static void Clear();
 
+    static uint64_t GetGeneration() { return s_Generation; }
+    static void RegisterBuiltinAssetTypes();
+
     static TEArray<TEPair<AssetHandle, TEString>> GetAllAssets();
     static TEArray<TEPair<AssetHandle, TEString>> GetAssetsByExtensions(const TEArray<TEString> &exts);
+    static TEArray<TEPair<AssetHandle, TEString>> GetAssetsByType(const TEString &reflectedTypeName);
 
     static void Save(const TEString &path);
     static void Load(const TEString &path);
@@ -22,4 +26,5 @@ private:
     static TEMap<AssetHandle, TEString> s_HandleToPath;
     static TEMap<TEString, AssetHandle> s_PathToHandle;
     static AssetHandle s_NextHandle;
+    static uint64_t s_Generation;
 };

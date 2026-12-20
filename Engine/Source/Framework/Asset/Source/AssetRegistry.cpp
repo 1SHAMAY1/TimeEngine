@@ -1,11 +1,43 @@
 #include "PreRequisites.h"
 #include "AssetRegistry.hpp"
+#include "Reflection/TEReflection.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
 
 TEMap<AssetHandle, TEString> AssetRegistry::s_HandleToPath;
 TEMap<TEString, AssetHandle> AssetRegistry::s_PathToHandle;
 AssetHandle AssetRegistry::s_NextHandle = 1;
+uint64_t AssetRegistry::s_Generation = 1;
+
+void AssetRegistry::RegisterBuiltinAssetTypes()
+{
+    auto &reg = TEReflectionRegistry::Get();
+    reg.RegisterPrimitives();
+
+    auto registerBuiltIn = [&](const char *typeName, const char *exts, const char *icon)
+    {
+        reg.RegisterAssetType(typeName, TEString(exts).Split(';'), icon, "Asset", TETypeSource::Native, "");
+    };
+
+    registerBuiltIn("Texture", ".png;.jpg;.jpeg;.bmp;.tga", "Assets/Visual/TextureIcon");
+    registerBuiltIn("Sprite", ".tesprite", "Assets/Visual/SpriteIcon");
+    registerBuiltIn("SpriteSheet", ".tesheet", "Assets/Visual/SpriteSheetIcon");
+    registerBuiltIn("TileSet", ".tetileset", "Assets/World/TileSetIcon");
+    registerBuiltIn("FlipBook", ".teflipbook", "Assets/Visual/FlipBookIcon");
+    registerBuiltIn("AudioClip", ".wav;.ogg;.mp3", "Assets/Audio/AudioIcon");
+    registerBuiltIn("AudioBus", ".tebus", "Assets/Audio/AudioBusIcon");
+    registerBuiltIn("Font", ".ttf;.otf;.tefont", "Assets/UI/FontIcon");
+    registerBuiltIn("DataAsset", ".tedata", "Assets/Data/DataAssetIcon");
+    registerBuiltIn("DataTable", ".tetable", "Assets/Data/DataTableIcon");
+    registerBuiltIn("StringTable", ".testrtable", "Assets/Data/StringTableIcon");
+    registerBuiltIn("TScript", ".tscript", "Assets/Code/TScriptIcon");
+    registerBuiltIn("SaveGame", ".tesave", "Assets/Gameplay/SaveGameIcon");
+    registerBuiltIn("AnimationStateMachine", ".teanim", "Assets/Animation/AnimSMIcon");
+    registerBuiltIn("StateTree", ".testatetree", "Assets/AI/StateTreeIcon");
+    registerBuiltIn("UserStruct", ".testruct", "Assets/Data/DataAssetIcon");
+    registerBuiltIn("UserEnum", ".teenum", "Assets/Data/DataAssetIcon");
+    registerBuiltIn("InputMappingContext", ".teimc", "Assets/Input/InputIcon");
+}
 
 AssetHandle AssetRegistry::RegisterPath(const TEString &path)
 {
@@ -18,6 +50,7 @@ AssetHandle AssetRegistry::RegisterPath(const TEString &path)
     AssetHandle handle = s_NextHandle++;
     s_HandleToPath[handle] = path;
     s_PathToHandle[path] = handle;
+    ++s_Generation;
     return handle;
 }
 
@@ -40,8 +73,11 @@ void AssetRegistry::Unregister(AssetHandle handle)
     auto *found = s_HandleToPath.Find(handle);
     if (found)
     {
-        s_PathToHandle.Remove(*found);
+        TEString path = *found;
+        s_PathToHandle.Remove(path);
         s_HandleToPath.Remove(handle);
+        TEReflectionRegistry::Get().UnregisterTypesBySourcePath(path);
+        ++s_Generation;
     }
 }
 
@@ -50,6 +86,7 @@ void AssetRegistry::Clear()
     s_HandleToPath.Clear();
     s_PathToHandle.Clear();
     s_NextHandle = 1;
+    ++s_Generation;
 }
 
 TEArray<TEPair<AssetHandle, TEString>> AssetRegistry::GetAllAssets()
@@ -78,6 +115,19 @@ TEArray<TEPair<AssetHandle, TEString>> AssetRegistry::GetAssetsByExtensions(cons
         }
     }
     return list;
+}
+
+TEArray<TEPair<AssetHandle, TEString>> AssetRegistry::GetAssetsByType(const TEString &reflectedTypeName)
+{
+    if (reflectedTypeName.IsEmpty() || reflectedTypeName == "Asset" || reflectedTypeName == "Any")
+    {
+        return GetAllAssets();
+    }
+
+    TEArray<TEString> exts = TEReflectionRegistry::Get().GetExtensionsForAssetType(reflectedTypeName);
+    if (exts.Num() == 0)
+        return {};
+    return GetAssetsByExtensions(exts);
 }
 
 void AssetRegistry::Save(const TEString &path)
@@ -110,4 +160,5 @@ void AssetRegistry::Load(const TEString &path)
                                   }
                                   return true;
                               });
+    ++s_Generation;
 }
