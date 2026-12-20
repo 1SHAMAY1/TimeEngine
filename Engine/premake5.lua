@@ -296,9 +296,25 @@ project "Engine"
         "glfw3"
     }
 
+    local uiBackend = _OPTIONS["ui-backend"] or "all"
+    if uiBackend == "imgui" then
+        defines { "TE_TARGET_UI_IMGUI" }
+        removefiles {
+            "Source/Runtime/UI/Source/ForgeUI/**"
+        }
+    elseif uiBackend == "forgeui" then
+        defines { "TE_TARGET_UI_FORGEUI" }
+        removefiles {
+            "Source/Runtime/UI/Source/ImGui/**",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/**"
+        }
+    end
+
     filter "system:not macosx"
-        links { "ForgeUI" }
-        dependson { "ForgeUI" }
+        if uiBackend ~= "imgui" then
+            links { "ForgeUI" }
+            dependson { "ForgeUI" }
+        end
     filter {}
 
 
@@ -361,7 +377,7 @@ project "Engine"
         }
     filter {}
 
-    if targetAPI == "all" or targetAPI == "opengl" then
+    if targetAPI == "all" or targetAPI == "opengl" or targetAPI == "opengles" then
         defines { "IMGUI_IMPL_OPENGL_LOADER_GLAD" }
         filter "system:windows"
             links { "opengl32" }
