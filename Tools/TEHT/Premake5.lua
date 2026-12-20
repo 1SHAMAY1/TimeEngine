@@ -1,5 +1,5 @@
 -- ========== TEHT (TimeEngine Header Tool) ==========
--- Lightweight standalone incremental reflection header scanner.
+-- Lightweight modular incremental reflection header scanner.
 
 group "Tools"
 project "TEHT"
@@ -12,7 +12,8 @@ project "TEHT"
     objdir (wksRoot .. "/Artifacts/Intermediate/" .. outputdir .. "/%{prj.name}")
 
     files {
-        "TEHT.cpp"
+        "**.hpp",
+        "**.cpp"
     }
 
     filter "configurations:Debug"
