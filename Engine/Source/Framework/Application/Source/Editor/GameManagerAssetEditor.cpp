@@ -398,20 +398,12 @@ void GameManagerAssetEditor::OnDrawVarEdit(EditorTab &tab)
     // ── Variables (Local Registry) ───────────────────────────────────────────
     EditorUtils::DrawSectionHeader("Variables (Local Registry)");
 
-    const char *varTypes[] = {"Float", "Int", "Bool", "String"};
+    static TEString s_NewGMVarType = "Float";
     TimeGUI::SetNextItemWidth(100.0f);
     TimeGUI::InputText("##NewGMVarName", m_NewVarName);
     TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(74.0f);
-    if (TimeGUI::BeginCombo("##NewGMVarType", varTypes[m_NewVarTypeIdx]))
-    {
-        for (int t = 0; t < 4; ++t)
-        {
-            if (TimeGUI::Selectable(varTypes[t], m_NewVarTypeIdx == t))
-                m_NewVarTypeIdx = t;
-        }
-        TimeGUI::EndCombo();
-    }
+    TimeGUI::SetNextItemWidth(120.0f);
+    EditorUtils::DrawTypePicker("##NewGMVarType", s_NewGMVarType, nullptr, TETypeFilter_All);
     TimeGUI::SameLine();
     if (TimeGUI::InvisibleButton("##AddGMVar", TEVector2(22.0f, 22.0f)))
     {
@@ -430,7 +422,7 @@ void GameManagerAssetEditor::OnDrawVarEdit(EditorTab &tab)
             {
                 GameManagerVar nv;
                 nv.Name = m_NewVarName;
-                nv.Type = varTypes[m_NewVarTypeIdx];
+                nv.Type = s_NewGMVarType;
                 m_Vars.Add(nv);
                 SyncVarsToScript(tab);
             }

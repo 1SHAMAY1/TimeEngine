@@ -384,20 +384,12 @@ void PlayerControllerAssetEditor::OnDrawVarEdit(EditorTab &tab)
     // ── Variables (Local Registry) ───────────────────────────────────────────
     EditorUtils::DrawSectionHeader("Variables (Local Registry)");
 
-    const char *varTypes[] = {"Float", "Int", "Bool", "String"};
+    static TEString s_NewCtrlVarType = "Float";
     TimeGUI::SetNextItemWidth(100.0f);
     TimeGUI::InputText("##NewCtrlVarName", m_NewVarName);
     TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(74.0f);
-    if (TimeGUI::BeginCombo("##NewCtrlVarType", varTypes[m_NewVarTypeIdx]))
-    {
-        for (int t = 0; t < 4; ++t)
-        {
-            if (TimeGUI::Selectable(varTypes[t], m_NewVarTypeIdx == t))
-                m_NewVarTypeIdx = t;
-        }
-        TimeGUI::EndCombo();
-    }
+    TimeGUI::SetNextItemWidth(120.0f);
+    EditorUtils::DrawTypePicker("##NewCtrlVarType", s_NewCtrlVarType, nullptr, TETypeFilter_All);
     TimeGUI::SameLine();
     if (TimeGUI::InvisibleButton("##AddCtrlVar", TEVector2(22.0f, 22.0f)))
     {
@@ -416,7 +408,7 @@ void PlayerControllerAssetEditor::OnDrawVarEdit(EditorTab &tab)
             {
                 ControllerVar nv;
                 nv.Name = m_NewVarName;
-                nv.Type = varTypes[m_NewVarTypeIdx];
+                nv.Type = s_NewCtrlVarType;
                 m_Vars.Add(nv);
                 SyncVarsToScript(tab);
             }

@@ -157,33 +157,25 @@ void SaveGameAssetEditor::OnDrawVarEdit(EditorTab &tab)
     // ── Persistent Variables ─────────────────────────────────────────────────
     EditorUtils::DrawSectionHeader("Persistent Variables");
 
-    const char *typeNames[] = {"Int", "Float", "String", "Bool"};
+    static TEString s_NewSaveType = "Int";
     TimeGUI::SetNextItemWidth(100.0f);
     TimeGUI::InputText("##NewSaveKey", m_NewVarKey);
     TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(74.0f);
-    if (TimeGUI::BeginCombo("##NewSaveType", typeNames[m_SelectedTypeIdx]))
-    {
-        for (int t = 0; t < 4; ++t)
-        {
-            if (TimeGUI::Selectable(typeNames[t], m_SelectedTypeIdx == t))
-                m_SelectedTypeIdx = t;
-        }
-        TimeGUI::EndCombo();
-    }
+    TimeGUI::SetNextItemWidth(120.0f);
+    EditorUtils::DrawTypePicker("##NewSaveType", s_NewSaveType, nullptr, TETypeFilter_All);
     TimeGUI::SameLine();
     if (TimeGUI::InvisibleButton("##AddSaveVar", TEVector2(22.0f, 22.0f)))
     {
         if (!m_NewVarKey.IsEmpty())
         {
-            if (m_SelectedTypeIdx == 0)
+            if (s_NewSaveType.Equals("Int", ESearchCase::IgnoreCase) || s_NewSaveType.Equals("Int64", ESearchCase::IgnoreCase))
                 saveAsset->SetInt(m_NewVarKey, 0);
-            else if (m_SelectedTypeIdx == 1)
+            else if (s_NewSaveType.Equals("Float", ESearchCase::IgnoreCase) || s_NewSaveType.Equals("Double", ESearchCase::IgnoreCase))
                 saveAsset->SetFloat(m_NewVarKey, 0.0);
-            else if (m_SelectedTypeIdx == 2)
-                saveAsset->SetString(m_NewVarKey, "");
-            else if (m_SelectedTypeIdx == 3)
+            else if (s_NewSaveType.Equals("Bool", ESearchCase::IgnoreCase))
                 saveAsset->SetBool(m_NewVarKey, false);
+            else
+                saveAsset->SetString(m_NewVarKey, "");
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
     }

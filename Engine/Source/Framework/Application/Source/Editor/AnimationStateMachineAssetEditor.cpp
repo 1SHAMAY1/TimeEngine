@@ -764,13 +764,12 @@ void AnimationStateMachineAssetEditor::OnDrawVarEdit(EditorTab &tab)
     TimeGUI::Text("Vars (%zu)", m_Variables.Num());
 
     static TEString s_NewVarName = "";
-    static int s_NewVarType = 1; // 0=int, 1=float, 2=bool, 3=string
-    const char *varTypes[] = {"int", "float", "bool", "string"};
+    static TEString s_NewVarType = "Float";
     TimeGUI::SetNextItemWidth(95.0f);
     TimeGUI::InputTextWithHint("##NewVarName", "Var name...", s_NewVarName);
     TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(70.0f);
-    TimeGUI::Combo("##NewVarType", &s_NewVarType, varTypes, 4);
+    TimeGUI::SetNextItemWidth(110.0f);
+    EditorUtils::DrawTypePicker("##NewVarType", s_NewVarType, nullptr, TETypeFilter_All);
     TimeGUI::SameLine();
     if (EditorUtils::SuccessButton("##AddVarBtn", TEVector2(24.0f, 20.0f)))
     {
@@ -779,10 +778,17 @@ void AnimationStateMachineAssetEditor::OnDrawVarEdit(EditorTab &tab)
         {
             EditorAnimVariable v;
             v.Name = vName;
-            if (s_NewVarType == 0) v.Type = AnimParamType::Int;
-            else if (s_NewVarType == 1) { v.Type = AnimParamType::Float; v.StringVal = "0.0"; }
-            else if (s_NewVarType == 2) v.Type = AnimParamType::Bool;
-            else v.Type = AnimParamType::String;
+            if (s_NewVarType.Equals("Int", ESearchCase::IgnoreCase) || s_NewVarType.Equals("Int64", ESearchCase::IgnoreCase))
+                v.Type = AnimParamType::Int;
+            else if (s_NewVarType.Equals("Float", ESearchCase::IgnoreCase) || s_NewVarType.Equals("Double", ESearchCase::IgnoreCase))
+            {
+                v.Type = AnimParamType::Float;
+                v.StringVal = "0.0";
+            }
+            else if (s_NewVarType.Equals("Bool", ESearchCase::IgnoreCase))
+                v.Type = AnimParamType::Bool;
+            else
+                v.Type = AnimParamType::String;
             m_Variables.Add(v);
             s_NewVarName = "";
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);

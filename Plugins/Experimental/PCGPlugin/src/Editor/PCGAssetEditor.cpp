@@ -816,13 +816,8 @@ void PCGAssetEditor::OnDrawVarEdit(EditorTab &tab)
     TimeGUI::InputTextWithHint("##PCGVarName", "Var name", m_NewVarName);
     TimeGUI::SameLine();
     TimeGUI::SetNextItemWidth(typeComboW);
-    const char *varTypes[] = {"Float", "Int", "Bool", "String"};
-    if (TimeGUI::BeginCombo("##PCGVarType", varTypes[m_NewVarTypeIdx]))
-    {
-        for (int t = 0; t < 4; ++t)
-            if (TimeGUI::Selectable(varTypes[t], m_NewVarTypeIdx == t)) m_NewVarTypeIdx = t;
-        TimeGUI::EndCombo();
-    }
+    static TEString s_NewPCGVarType = "Float";
+    EditorUtils::DrawTypePicker("##PCGVarType", s_NewPCGVarType, nullptr, TETypeFilter_All);
     TimeGUI::SameLine();
     TimeGUI::SetCursorPosX(delBtnX);
     bool changed = false;
@@ -830,7 +825,14 @@ void PCGAssetEditor::OnDrawVarEdit(EditorTab &tab)
     {
         PCGExportVar v;
         v.Name = m_NewVarName;
-        v.Type = TECast<EPCGVarType>(m_NewVarTypeIdx);
+        if (s_NewPCGVarType.Equals("Int", ESearchCase::IgnoreCase) || s_NewPCGVarType.Equals("Int64", ESearchCase::IgnoreCase))
+            v.Type = EPCGVarType::Int;
+        else if (s_NewPCGVarType.Equals("Bool", ESearchCase::IgnoreCase))
+            v.Type = EPCGVarType::Bool;
+        else if (s_NewPCGVarType.Equals("Float", ESearchCase::IgnoreCase) || s_NewPCGVarType.Equals("Double", ESearchCase::IgnoreCase))
+            v.Type = EPCGVarType::Float;
+        else
+            v.Type = EPCGVarType::String;
         m_Vars.Add(v);
         changed = true;
     }

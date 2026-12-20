@@ -342,17 +342,9 @@ void SoundAssetEditor::OnDrawVarEdit(EditorTab &tab)
     TimeGUI::SetNextItemWidth(110.0f);
     TimeGUI::InputText("##NewSoundVarName", m_NewVarName);
     TimeGUI::SameLine();
-    const char *typeNames[] = {"Float", "Bool", "String"};
-    TimeGUI::SetNextItemWidth(70.0f);
-    if (TimeGUI::BeginCombo("##NewSoundVarType", typeNames[m_NewVarTypeIdx]))
-    {
-        for (int t = 0; t < 3; ++t)
-        {
-            if (TimeGUI::Selectable(typeNames[t], m_NewVarTypeIdx == t))
-                m_NewVarTypeIdx = t;
-        }
-        TimeGUI::EndCombo();
-    }
+    static TEString s_NewSoundVarType = "Float";
+    TimeGUI::SetNextItemWidth(110.0f);
+    EditorUtils::DrawTypePicker("##NewSoundVarType", s_NewSoundVarType, nullptr, TETypeFilter_All);
     TimeGUI::SameLine();
     if (TimeGUI::InvisibleButton("##AddSoundVarBtn", TEVector2(22.0f, 22.0f)))
     {
@@ -360,7 +352,12 @@ void SoundAssetEditor::OnDrawVarEdit(EditorTab &tab)
         {
             SoundSynthVariable nv;
             nv.Name = m_NewVarName;
-            nv.Type = (ESoundVarType)m_NewVarTypeIdx;
+            if (s_NewSoundVarType.Equals("Bool", ESearchCase::IgnoreCase))
+                nv.Type = ESoundVarType::Bool;
+            else if (s_NewSoundVarType.Equals("Float", ESearchCase::IgnoreCase) || s_NewSoundVarType.Equals("Double", ESearchCase::IgnoreCase) || s_NewSoundVarType.Equals("Int", ESearchCase::IgnoreCase))
+                nv.Type = ESoundVarType::Float;
+            else
+                nv.Type = ESoundVarType::String;
             if (nv.Type == ESoundVarType::Float) nv.FloatValue = 1.0f;
             else if (nv.Type == ESoundVarType::String) nv.StringValue = "Sine";
             m_Variables.Add(nv);
