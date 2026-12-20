@@ -4,7 +4,7 @@
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEMap.hpp"
 #include "EngineTypes/TEString.hpp"
-#include "EngineTypes/TEMemory.hpp"
+#include "EngineTypes/SmartPointers.hpp"
 #include "Reflection/TETypeIds.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "TScriptValue.hpp"

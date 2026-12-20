@@ -80,8 +80,7 @@ bool UIAsset::LoadFromFile(const TEString &path)
                 {
                     UIAssetVariableDef vdef;
                     vdef.Name = parts[0];
-                    vdef.Value.SetTypeName(parts[1]);
-                    vdef.Value.FromString(parts[2]);
+                    vdef.Value = DataPropertyValue::FromString(DataPropertyValue::TypeFromTypeName(parts[1]), parts[2], parts[1]);
                     m_Variables.Add(vdef);
                 }
                 return true;

@@ -54,7 +54,7 @@ public:
 
         if (TimeGUI::BeginPopup(popupId.c_str()))
         {
-            TimeGUI::InputTextWithHint("##CompSearch", "Search components...", &m_SearchFilter);
+            TimeGUI::InputTextWithHint("##CompSearch", "Search components...", m_SearchFilter);
             TimeGUI::Separator();
             for (const auto &[className, meta] : ComponentRegistry::Get().GetComponents())
             {

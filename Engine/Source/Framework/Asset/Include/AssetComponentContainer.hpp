@@ -8,7 +8,7 @@
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEMap.hpp"
 #include "EngineTypes/TEString.hpp"
-#include "EngineTypes/TEMemory.hpp"
+#include "EngineTypes/SmartPointers.hpp"
 
 struct TE_API AssetNodeEntry
 {

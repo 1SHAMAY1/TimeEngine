@@ -16,6 +16,12 @@
 UIAssetEditor::UIAssetEditor() : DualViewAssetEditor(/*hasViewport=*/true)
 {
     m_WorkingAsset = CreateRef<UIAsset>("PreviewUIAsset");
+    m_CodeEditor.OnTextChanged = [this](const TEString &)
+    {
+        m_ScriptIsDirty = true;
+        if (!m_LastLoadedPath.IsEmpty())
+            AssetEditorRegistry::MarkAssetDirty(m_LastLoadedPath, true);
+    };
 }
 
 TEString UIAssetEditor::CreateDefaultTemplate(const TEString &name) const
@@ -200,7 +206,7 @@ void UIAssetEditor::RebuildPreviewTree()
                 }
             }
             if (tex)
-                def.TextureID = tex->GetRendererID();
+                def.TextureID = static_cast<uint32_t>(tex->GetRendererID());
         }
         m_WorkingAsset->AddNode(def);
     }
@@ -326,7 +332,7 @@ void UIAssetEditor::DrawEditor(EditorTab &tab)
 
         if (TimeGUI::BeginPopup("UIWidgetPalettePopup"))
         {
-            TimeGUI::InputTextWithHint("##PaletteSearch", "Search widgets...", &m_PaletteFilter);
+            TimeGUI::InputTextWithHint("##PaletteSearch", "Search widgets...", m_PaletteFilter);
             TimeGUI::Separator();
             TEArray<TEString> cats = UIWidgetRegistry::Get().GetCategories();
             const auto &allWidgets = UIWidgetRegistry::Get().GetAll();
@@ -403,11 +409,8 @@ void UIAssetEditor::DrawEditor(EditorTab &tab)
     {
         TimeGUI::TextColored(TEColor(0.75f, 0.82f, 0.95f, 1.0f), "TScript / Code");
         float codeH = Max(160.0f, avail.y - 125.0f);
-        if (m_CodeEditor.Draw(TEVector2(0.0f, codeH)))
-        {
-            m_ScriptIsDirty = true;
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
+        m_CodeEditor.SetSize(TEVector2(0.0f, codeH));
+        m_CodeEditor.Draw();
         TimeGUI::Separator();
         if (TimeGUI::CollapsingHeader("Output / Logs", TimeGUITreeNodeFlags_DefaultOpen))
         {
@@ -507,8 +510,8 @@ void UIAssetEditor::DrawSelectedWidgetDetails(EditorTab &tab)
     bool changed = false;
 
     TimeGUI::TextColored(TEColor(1.0f, 0.82f, 0.35f, 1.0f), "%s (%s)", node.ID.c_str(), node.Type.c_str());
-    changed |= TimeGUI::InputText("ID", &node.ID);
-    changed |= TimeGUI::InputText("Text", &node.Text);
+    changed |= TimeGUI::InputText("ID", node.ID);
+    changed |= TimeGUI::InputText("Text", node.Text);
     changed |= TimeGUI::DrawVec2Control("Size", node.Size, 100.0f);
     changed |= TimeGUI::DrawVec2Control("Position", node.Position, 0.0f);
     TEColor col(node.Color.x, node.Color.y, node.Color.z, node.Color.w);
@@ -517,7 +520,7 @@ void UIAssetEditor::DrawSelectedWidgetDetails(EditorTab &tab)
         node.Color = col.ToVector4();
         changed = true;
     }
-    changed |= TimeGUI::InputText("Texture (.tetexture)", &node.TexturePath);
+    changed |= TimeGUI::InputText("Texture (.tetexture)", node.TexturePath);
 
     // Default-on 9-slice margins ([0,0,0,0] = full image, always routed through DrawImageNineSlice)
     TEVector4 margins(node.NineSliceMargins.Left, node.NineSliceMargins.Top,
@@ -535,8 +538,8 @@ void UIAssetEditor::DrawSelectedWidgetDetails(EditorTab &tab)
     {
         TimeGUI::Text("• %s ← %s", node.Bindings[b].TargetProperty.c_str(), node.Bindings[b].SourceField.c_str());
     }
-    TimeGUI::InputTextWithHint("##BindProp", "Target Prop (Text/Value/Visible)", &m_NewBindProp);
-    TimeGUI::InputTextWithHint("##BindSrc", "ViewModel Field / Variable", &m_NewBindSource);
+    TimeGUI::InputTextWithHint("##BindProp", "Target Prop (Text/Value/Visible)", m_NewBindProp);
+    TimeGUI::InputTextWithHint("##BindSrc", "ViewModel Field / Variable", m_NewBindSource);
     if (TimeGUI::Button("+ Add Binding", TEVector2(-1.0f, 22.0f)) && !m_NewBindProp.IsEmpty() && !m_NewBindSource.IsEmpty())
     {
         node.Bindings.Add({m_NewBindProp, m_NewBindSource, false});
@@ -574,7 +577,7 @@ void UIAssetEditor::DrawVariablesContainer(EditorTab &tab)
     }
 
     // Add new typed variable (unified reflection picker)
-    TimeGUI::InputTextWithHint("##NewUIVarName", "Var Name", &m_NewVarName);
+    TimeGUI::InputTextWithHint("##NewUIVarName", "Var Name", m_NewVarName);
     EditorUtils::DrawTypePicker("##NewUIVarType", m_NewVarType);
     if (TimeGUI::Button("+ Add Variable", TEVector2(-1.0f, 22.0f)) && !m_NewVarName.IsEmpty())
     {
