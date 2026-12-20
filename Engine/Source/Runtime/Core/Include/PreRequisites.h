@@ -251,10 +251,12 @@ inline HMODULE LoadLibraryW(const wchar_t *wpath)
         // Default (All): Multi-Backend Support based on Host Platform
         #if defined(TE_PLATFORM_WINDOWS)
             #define TE_SUPPORT_OPENGL
+            #define TE_SUPPORT_OPENGLES
             #define TE_SUPPORT_DIRECTX11
             #define TE_SUPPORT_VULKAN
         #elif defined(TE_PLATFORM_LINUX)
             #define TE_SUPPORT_OPENGL
+            #define TE_SUPPORT_OPENGLES
             #define TE_SUPPORT_VULKAN
         #endif
     #endif

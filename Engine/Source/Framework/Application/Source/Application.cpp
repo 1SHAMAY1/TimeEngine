@@ -51,6 +51,68 @@ Application::Application() : m_Running(true)
         settings.LoadFromFile("EngineSettings.ini");
     }
 
+    // Validate active GraphicsAPI against compiled backends and switch if unsupported
+    auto IsAPISupported = [](GraphicsAPI api) -> bool
+    {
+        switch (api)
+        {
+        case GraphicsAPI::DirectX11:
+#if defined(TE_SUPPORT_DIRECTX11)
+            return true;
+#else
+            return false;
+#endif
+        case GraphicsAPI::OpenGL:
+#if defined(TE_SUPPORT_OPENGL)
+            return true;
+#else
+            return false;
+#endif
+        case GraphicsAPI::OpenGLES:
+#if defined(TE_SUPPORT_OPENGLES)
+            return true;
+#else
+            return false;
+#endif
+        case GraphicsAPI::Vulkan:
+#if defined(TE_SUPPORT_VULKAN)
+            return true;
+#else
+            return false;
+#endif
+        case GraphicsAPI::Metal:
+#if defined(TE_SUPPORT_METAL)
+            return true;
+#else
+            return false;
+#endif
+        default:
+            return false;
+        }
+    };
+
+    if (!IsAPISupported(RendererContext::GetAPI()))
+    {
+        GraphicsAPI targetAPI = GraphicsAPI::None;
+#if defined(TE_SUPPORT_DIRECTX11)
+        targetAPI = GraphicsAPI::DirectX11;
+#elif defined(TE_SUPPORT_OPENGL)
+        targetAPI = GraphicsAPI::OpenGL;
+#elif defined(TE_SUPPORT_OPENGLES)
+        targetAPI = GraphicsAPI::OpenGLES;
+#elif defined(TE_SUPPORT_VULKAN)
+        targetAPI = GraphicsAPI::Vulkan;
+#elif defined(TE_SUPPORT_METAL)
+        targetAPI = GraphicsAPI::Metal;
+#endif
+        if (targetAPI != GraphicsAPI::None)
+        {
+            TE_CORE_WARN("Requested GraphicsAPI ({0}) is not supported in this build; switching to {1}.",
+                         TECast<int>(RendererContext::GetAPI()), TECast<int>(targetAPI));
+            RendererContext::SetAPI(targetAPI);
+        }
+    }
+
     // Ensure RenderCommand matches active GraphicsAPI from loaded settings
     RenderCommand::RecreateAPI();
 
@@ -70,7 +132,6 @@ Application::Application() : m_Running(true)
                      RenderCommand::GetGPURenderer());
         break;
     case GraphicsAPI::OpenGL:
-    case GraphicsAPI::OpenGLES:
 #if defined(TE_SUPPORT_OPENGL)
         if (!RenderCommand::LoadLoader((void *(*)(const char *))m_Window->GetGLLoaderFunction()))
         {
@@ -82,6 +143,20 @@ Application::Application() : m_Running(true)
                      RenderCommand::GetGPURenderer());
 #else
         TE_CORE_ERROR("OpenGL requested but not supported in this build!");
+#endif
+        break;
+    case GraphicsAPI::OpenGLES:
+#if defined(TE_SUPPORT_OPENGLES)
+        if (!RenderCommand::LoadLoader((void *(*)(const char *))m_Window->GetGLLoaderFunction()))
+        {
+            TE_CORE_ERROR("Failed to initialize GLAD via RenderCommand for OpenGL ES!");
+            m_Running = false;
+            return;
+        }
+        TE_CORE_INFO("Graphics Backend: OpenGL ES (Version: {0}, GPU: {1})", RenderCommand::GetVersionString(),
+                     RenderCommand::GetGPURenderer());
+#else
+        TE_CORE_ERROR("OpenGL ES requested but not supported in this build!");
 #endif
         break;
     case GraphicsAPI::Metal:
