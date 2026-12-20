@@ -116,6 +116,39 @@ bool UIAsset::LoadFromFile(const TEString &path)
                 }
                 return true;
             }
+            if (trimmed.StartsWith("Pad: "))
+            {
+                TEArray<TEString> parts = trimmed.Mid(5).Split("|");
+                if (parts.Num() >= 5)
+                {
+                    int idx = parts[0].ToInt();
+                    if (idx >= 0 && idx < static_cast<int>(m_Nodes.Num()))
+                    {
+                        m_Nodes[static_cast<size_t>(idx)].Padding =
+                            UIMargin(parts[1].ToFloat(), parts[2].ToFloat(), parts[3].ToFloat(), parts[4].ToFloat());
+                    }
+                }
+                return true;
+            }
+            if (trimmed.StartsWith("Slot: "))
+            {
+                TEArray<TEString> parts = trimmed.Mid(6).Split("|");
+                if (parts.Num() >= 13)
+                {
+                    int idx = parts[0].ToInt();
+                    if (idx >= 0 && idx < static_cast<int>(m_Nodes.Num()))
+                    {
+                        UICanvasSlot &slot = m_Nodes[static_cast<size_t>(idx)].CanvasSlot;
+                        slot.Anchors.Minimum = TEVector2(parts[1].ToFloat(), parts[2].ToFloat());
+                        slot.Anchors.Maximum = TEVector2(parts[3].ToFloat(), parts[4].ToFloat());
+                        slot.Offsets = UIMargin(parts[5].ToFloat(), parts[6].ToFloat(), parts[7].ToFloat(), parts[8].ToFloat());
+                        slot.Alignment = TEVector2(parts[9].ToFloat(), parts[10].ToFloat());
+                        slot.ZOrder = parts[11].ToInt();
+                        slot.bAutoSize = (parts[12] == "1");
+                    }
+                }
+                return true;
+            }
             if (trimmed.StartsWith("TexPath: "))
             {
                 TEArray<TEString> parts = trimmed.Mid(9).Split("|");
@@ -224,6 +257,19 @@ bool UIAsset::SaveToFile(const TEString &path)
                       TEString::FromFloat(n.NineSliceMargins.Right) + "|" +
                       TEString::FromFloat(n.NineSliceMargins.Bottom) + "\n";
         }
+        output += "Pad: " + TEString::FromInt(static_cast<int>(i)) + "|" +
+                  TEString::FromFloat(n.Padding.Left) + "|" +
+                  TEString::FromFloat(n.Padding.Top) + "|" +
+                  TEString::FromFloat(n.Padding.Right) + "|" +
+                  TEString::FromFloat(n.Padding.Bottom) + "\n";
+        const auto &sl = n.CanvasSlot;
+        output += "Slot: " + TEString::FromInt(static_cast<int>(i)) + "|" +
+                  TEString::FromFloat(sl.Anchors.Minimum.x) + "|" + TEString::FromFloat(sl.Anchors.Minimum.y) + "|" +
+                  TEString::FromFloat(sl.Anchors.Maximum.x) + "|" + TEString::FromFloat(sl.Anchors.Maximum.y) + "|" +
+                  TEString::FromFloat(sl.Offsets.Left) + "|" + TEString::FromFloat(sl.Offsets.Top) + "|" +
+                  TEString::FromFloat(sl.Offsets.Right) + "|" + TEString::FromFloat(sl.Offsets.Bottom) + "|" +
+                  TEString::FromFloat(sl.Alignment.x) + "|" + TEString::FromFloat(sl.Alignment.y) + "|" +
+                  TEString::FromInt(sl.ZOrder) + "|" + (sl.bAutoSize ? "1" : "0") + "\n";
         if (!n.TexturePath.IsEmpty())
         {
             output += "TexPath: " + TEString::FromInt(static_cast<int>(i)) + "|" + n.TexturePath + "\n";
@@ -301,6 +347,7 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree() const
             border->SetCustomBackgroundColor(def.Color);
             border->SetCustomBorderColor(TEVector4(0.26f, 0.34f, 0.48f, 1.0f));
             border->SetCustomRounding(6.0f);
+            border->SetPadding(TEVector2(def.Padding.Left, def.Padding.Top));
             if (def.TextureID != 0)
                 border->SetNineSliceTexture(def.TextureID, def.NineSliceMargins);
         }

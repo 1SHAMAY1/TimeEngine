@@ -172,6 +172,44 @@ void UIAssetEditor::CollectPreviewNodes(const DSLBlock &block, int parentIndex)
                     def.NineSliceMargins = UIMargin(vals[0], vals[0], vals[0], vals[0]);
             }
         }
+        if (auto *padProp = block.Properties.Find("padding"))
+        {
+            TEArray<float> vals;
+            if (DualViewDSLParser::ParseFloatArray(*padProp, vals))
+            {
+                if (vals.Num() >= 4)
+                    def.Padding = UIMargin(vals[0], vals[1], vals[2], vals[3]);
+                else if (vals.Num() >= 2)
+                    def.Padding = UIMargin(vals[0], vals[1], vals[0], vals[1]);
+                else if (vals.Num() >= 1)
+                    def.Padding = UIMargin(vals[0]);
+            }
+        }
+        if (auto *ancProp = block.Properties.Find("anchors"))
+        {
+            TEArray<float> vals;
+            if (DualViewDSLParser::ParseFloatArray(*ancProp, vals) && vals.Num() >= 4)
+            {
+                def.CanvasSlot.Anchors.Minimum = TEVector2(vals[0], vals[1]);
+                def.CanvasSlot.Anchors.Maximum = TEVector2(vals[2], vals[3]);
+            }
+        }
+        if (auto *offProp = block.Properties.Find("offsets"))
+        {
+            TEArray<float> vals;
+            if (DualViewDSLParser::ParseFloatArray(*offProp, vals) && vals.Num() >= 4)
+                def.CanvasSlot.Offsets = UIMargin(vals[0], vals[1], vals[2], vals[3]);
+        }
+        if (auto *aliProp = block.Properties.Find("alignment"))
+        {
+            TEArray<float> vals;
+            if (DualViewDSLParser::ParseFloatArray(*aliProp, vals) && vals.Num() >= 2)
+                def.CanvasSlot.Alignment = TEVector2(vals[0], vals[1]);
+        }
+        if (auto *zProp = block.Properties.Find("zorder"))
+            def.CanvasSlot.ZOrder = zProp->ToInt();
+        if (auto *asProp = block.Properties.Find("autosize"))
+            def.CanvasSlot.bAutoSize = asProp->Equals("true", ESearchCase::IgnoreCase) || *asProp == "1";
 
         myIndex = static_cast<int>(m_PreviewNodes.Num());
         m_PreviewNodes.Add(def);
@@ -240,6 +278,42 @@ void UIAssetEditor::SyncNodesToScript(EditorTab &tab)
                    TEString::FromFloat(n.NineSliceMargins.Right) + ", " +
                    TEString::FromFloat(n.NineSliceMargins.Bottom) + "]\n";
         }
+        if (n.Padding.Left != 8.0f || n.Padding.Top != 8.0f ||
+            n.Padding.Right != 8.0f || n.Padding.Bottom != 8.0f)
+        {
+            out += indent + "    padding = [" + TEString::FromFloat(n.Padding.Left) + ", " +
+                   TEString::FromFloat(n.Padding.Top) + ", " +
+                   TEString::FromFloat(n.Padding.Right) + ", " +
+                   TEString::FromFloat(n.Padding.Bottom) + "]\n";
+        }
+        const auto &sl = n.CanvasSlot;
+        bool hasCustomAnchors = (sl.Anchors.Minimum.x != 0.0f || sl.Anchors.Minimum.y != 0.0f ||
+                                 sl.Anchors.Maximum.x != 0.0f || sl.Anchors.Maximum.y != 0.0f);
+        if (hasCustomAnchors)
+        {
+            out += indent + "    anchors = [" + TEString::FromFloat(sl.Anchors.Minimum.x) + ", " +
+                   TEString::FromFloat(sl.Anchors.Minimum.y) + ", " +
+                   TEString::FromFloat(sl.Anchors.Maximum.x) + ", " +
+                   TEString::FromFloat(sl.Anchors.Maximum.y) + "]\n";
+        }
+        bool hasCustomOffsets = (sl.Offsets.Left != 0.0f || sl.Offsets.Top != 0.0f ||
+                                 sl.Offsets.Right != 100.0f || sl.Offsets.Bottom != 40.0f);
+        if (hasCustomOffsets)
+        {
+            out += indent + "    offsets = [" + TEString::FromFloat(sl.Offsets.Left) + ", " +
+                   TEString::FromFloat(sl.Offsets.Top) + ", " +
+                   TEString::FromFloat(sl.Offsets.Right) + ", " +
+                   TEString::FromFloat(sl.Offsets.Bottom) + "]\n";
+        }
+        if (sl.Alignment.x != 0.0f || sl.Alignment.y != 0.0f)
+        {
+            out += indent + "    alignment = [" + TEString::FromFloat(sl.Alignment.x) + ", " +
+                   TEString::FromFloat(sl.Alignment.y) + "]\n";
+        }
+        if (sl.ZOrder != 0)
+            out += indent + "    zorder = " + TEString::FromInt(sl.ZOrder) + "\n";
+        if (sl.bAutoSize)
+            out += indent + "    autosize = true\n";
         for (size_t c = 0; c < m_PreviewNodes.Num(); ++c)
         {
             if (m_PreviewNodes[c].ParentIndex == idx)
@@ -514,7 +588,12 @@ void UIAssetEditor::DrawSelectedWidgetDetails(EditorTab &tab)
     changed |= TimeGUI::InputText("ID", node.ID);
     changed |= TimeGUI::InputText("Text", node.Text);
     changed |= TimeGUI::DrawVec2Control("Size", node.Size, 100.0f);
-    changed |= TimeGUI::DrawVec2Control("Position", node.Position, 0.0f);
+    if (TimeGUI::DrawVec2Control("Position", node.Position, 0.0f))
+    {
+        node.CanvasSlot.Offsets.Left = node.Position.x;
+        node.CanvasSlot.Offsets.Top = node.Position.y;
+        changed = true;
+    }
     TEColor col(node.Color.x, node.Color.y, node.Color.z, node.Color.w);
     if (TimeGUI::DrawColorControl("Color", col))
     {
@@ -531,6 +610,47 @@ void UIAssetEditor::DrawSelectedWidgetDetails(EditorTab &tab)
         node.NineSliceMargins = UIMargin(Max(0.0f, margins.x), Max(0.0f, margins.y),
                                          Max(0.0f, margins.z), Max(0.0f, margins.w));
         changed = true;
+    }
+
+    TEVector4 pad(node.Padding.Left, node.Padding.Top, node.Padding.Right, node.Padding.Bottom);
+    if (TimeGUI::DrawVec4Control("Padding [L,T,R,B]", pad, 8.0f))
+    {
+        node.Padding = UIMargin(Max(0.0f, pad.x), Max(0.0f, pad.y),
+                                Max(0.0f, pad.z), Max(0.0f, pad.w));
+        changed = true;
+    }
+
+    if (TimeGUI::CollapsingHeader("Canvas Slot", TimeGUITreeNodeFlags_DefaultOpen))
+    {
+        UICanvasSlot &slot = node.CanvasSlot;
+
+        if (TimeGUI::SmallButton("TL")) { slot.Anchors = UIAnchor::TopLeft(); changed = true; }
+        TimeGUI::SameLine();
+        if (TimeGUI::SmallButton("TC")) { slot.Anchors = UIAnchor::TopCenter(); changed = true; }
+        TimeGUI::SameLine();
+        if (TimeGUI::SmallButton("TR")) { slot.Anchors = UIAnchor::TopRight(); changed = true; }
+        TimeGUI::SameLine();
+        if (TimeGUI::SmallButton("Ctr")) { slot.Anchors = UIAnchor::Center(); changed = true; }
+        TimeGUI::SameLine();
+        if (TimeGUI::SmallButton("Full")) { slot.Anchors = UIAnchor::StretchFull(); changed = true; }
+        TimeGUI::SameLine();
+        if (TimeGUI::SmallButton("H")) { slot.Anchors = UIAnchor::StretchHoriz(); changed = true; }
+        TimeGUI::SameLine();
+        if (TimeGUI::SmallButton("V")) { slot.Anchors = UIAnchor::StretchVert(); changed = true; }
+
+        changed |= TimeGUI::DrawVec2Control("Anchors Min", slot.Anchors.Minimum, 0.0f);
+        changed |= TimeGUI::DrawVec2Control("Anchors Max", slot.Anchors.Maximum, 0.0f);
+
+        TEVector4 offsets(slot.Offsets.Left, slot.Offsets.Top, slot.Offsets.Right, slot.Offsets.Bottom);
+        if (TimeGUI::DrawVec4Control("Offsets [L,T,R,B]", offsets, 0.0f))
+        {
+            slot.Offsets = UIMargin(offsets.x, offsets.y, offsets.z, offsets.w);
+            node.Position = TEVector2(offsets.x, offsets.y);
+            changed = true;
+        }
+        changed |= TimeGUI::DrawVec2Control("Alignment", slot.Alignment, 0.0f);
+        changed |= TimeGUI::DragInt("Z-Order", &slot.ZOrder, 1.0f, -100, 100);
+        changed |= TimeGUI::Checkbox("Auto Size", &slot.bAutoSize);
     }
 
     TimeGUI::Spacing();
@@ -655,12 +775,55 @@ void UIAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
     }
 
     TEVector2 origin = TimeGUI::GetCursorScreenPos();
+    m_LastPreviewOrigin = origin;
     m_PreviewRoot->Draw();
 
+    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     if (m_DebugOverlay)
-    {
-        TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
         DrawWidgetDebugRecursive(dl, m_PreviewRoot, origin);
+
+    // Interactive Drag-to-Move + Selection Box for the selected widget
+    if (m_SelectedNodeIndex >= 0 && m_SelectedNodeIndex < static_cast<int>(m_PreviewNodes.Num()))
+    {
+        UIWidgetNodeDef &sel = m_PreviewNodes[static_cast<size_t>(m_SelectedNodeIndex)];
+        TEVector2 wPos = sel.Position;
+        int curParent = sel.ParentIndex;
+        int safety = 0;
+        while (curParent >= 0 && curParent < static_cast<int>(m_PreviewNodes.Num()) && safety++ < 32)
+        {
+            const auto &pNode = m_PreviewNodes[static_cast<size_t>(curParent)];
+            wPos = wPos + pNode.Position + TEVector2(pNode.Padding.Left, pNode.Padding.Top);
+            curParent = pNode.ParentIndex;
+        }
+        TEVector2 wMin = origin + wPos;
+        TEVector2 wMax = wMin + TEVector2(Max(20.0f, sel.Size.x), Max(20.0f, sel.Size.y));
+
+        dl.AddRect(wMin, wMax, TIMEGUI_COL32(255, 195, 55, 220), 2.0f, 0, 1.5f);
+
+        TEVector2 mouse = TimeGUI::GetMousePos();
+        bool insideSel = (mouse.x >= wMin.x && mouse.x <= wMax.x && mouse.y >= wMin.y && mouse.y <= wMax.y);
+        if (!m_IsDraggingPreviewNode && insideSel && TimeGUI::IsWindowHovered() && TimeGUI::IsMouseClicked(0))
+        {
+            m_IsDraggingPreviewNode = true;
+            m_DragStartMouse = mouse;
+            m_DragStartPos = sel.Position;
+        }
+        if (m_IsDraggingPreviewNode)
+        {
+            if (TimeGUI::IsMouseDown(0))
+            {
+                TEVector2 delta = mouse - m_DragStartMouse;
+                sel.Position = m_DragStartPos + delta;
+                sel.CanvasSlot.Offsets.Left = sel.Position.x;
+                sel.CanvasSlot.Offsets.Top = sel.Position.y;
+                RebuildPreviewTree();
+            }
+            else
+            {
+                m_IsDraggingPreviewNode = false;
+                SyncNodesToScript(tab);
+            }
+        }
     }
 
     TimeGUI::EndChild();
@@ -696,8 +859,10 @@ bool UIAssetEditor::OnScriptToGraph(const TEString &inScript, Graph &outGraph, T
     }
 
     CollectPreviewNodes(root, -1);
-    if (m_SelectedNodeIndex >= static_cast<int>(m_PreviewNodes.Num()))
-        m_SelectedNodeIndex = -1;
+    if (m_SelectedNodeIndex < 0 && !m_PreviewNodes.IsEmpty())
+        m_SelectedNodeIndex = 0;
+    else if (m_SelectedNodeIndex >= static_cast<int>(m_PreviewNodes.Num()))
+        m_SelectedNodeIndex = m_PreviewNodes.IsEmpty() ? -1 : 0;
     RebuildPreviewTree();
 
     outGraph.Clear();

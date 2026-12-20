@@ -40,6 +40,10 @@ private:
     int m_SelectedNodeIndex = -1;
     bool m_FullViewPreview = false;
     bool m_DebugOverlay = false;
+    bool m_IsDraggingPreviewNode = false;
+    TEVector2 m_DragStartMouse = {0.0f, 0.0f};
+    TEVector2 m_DragStartPos = {0.0f, 0.0f};
+    TEVector2 m_LastPreviewOrigin = {0.0f, 0.0f};
     int m_LeftTab = 0; // 0 = Widget Details, 1 = ECS Components
     TEString m_PaletteFilter;
     TEString m_NewVarName = "NewVar";

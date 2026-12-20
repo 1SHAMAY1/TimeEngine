@@ -28,6 +28,7 @@ struct UIWidgetNodeDef
 
     // Common UI & Layout properties (9-slice is always active when textured; [0,0,0,0] = full image)
     UICanvasSlot CanvasSlot;
+    UIMargin Padding = {8.0f, 8.0f, 8.0f, 8.0f};
     UIMargin NineSliceMargins;
     uint32_t TextureID = 0;
     TEString TexturePath = "";
