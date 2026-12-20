@@ -35,6 +35,7 @@ public:
     T_PROPERTY(TEVector2, TileSize, "Tile Size", TEVector2(32.0f, 32.0f))
     T_PROPERTY(bool, AutoColliders, "Auto Colliders", true)
     T_PROPERTY(AssetHandle, TileSetHandle, "TileSet Asset", 0)
+    T_PROPERTY(AssetHandle, MaterialHandle, "Material Asset", 0)
 
     TilemapComponent();
     virtual ~TilemapComponent() override = default;
@@ -115,6 +116,7 @@ T_REGISTER_PROPERTY(TilemapComponent, int, GridHeight, "Grid Height")
 T_REGISTER_PROPERTY(TilemapComponent, TEVector2, TileSize, "Tile Size")
 T_REGISTER_PROPERTY(TilemapComponent, bool, AutoColliders, "Auto Colliders")
 T_REGISTER_PROPERTY(TilemapComponent, AssetHandle, TileSetHandle, "TileSet Asset")
+T_REGISTER_PROPERTY(TilemapComponent, AssetHandle, MaterialHandle, "Material Asset")
 T_REGISTER_PRESET(TilemapComponent, "Tilemap Layer", "2D Rendering",
                   [](EntityID id, EntityManager *em) { em->AddComponent<TilemapComponent>(id); })
 #endif

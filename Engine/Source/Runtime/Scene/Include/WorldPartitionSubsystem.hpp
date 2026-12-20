@@ -2,7 +2,7 @@
 
 #include "PreRequisites.h"
 #include "EngineTypes/TEArray.hpp"
-#include "EngineTypes/TESet.hpp"
+#include "EngineTypes/TEFunction.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "MathUtils.hpp"
 
@@ -28,6 +28,9 @@ public:
     int32_t UnloadRadiusChunks = 3; // Hysteresis prevents boundary thrashing
     float OriginRebaseThreshold = 4096.0f;
 
+    TEFunction<void(const WorldChunkCoord2D &)> OnChunkActivated = nullptr;
+    TEFunction<void(const WorldChunkCoord2D &)> OnChunkDeactivated = nullptr;
+
     WorldChunkCoord2D WorldToChunk(const TEVector2 &worldPos) const
     {
         return {
@@ -47,7 +50,6 @@ public:
 
         WorldChunkCoord2D center = WorldToChunk(observerPos);
 
-        // Queue chunks inside LoadRadiusChunks that are not yet loaded
         for (int32_t dy = -LoadRadiusChunks; dy <= LoadRadiusChunks; ++dy)
         {
             for (int32_t dx = -LoadRadiusChunks; dx <= LoadRadiusChunks; ++dx)
@@ -57,20 +59,27 @@ public:
                 {
                     m_LoadedChunks.Add(coord);
                     outToLoad.Add(coord);
+                    if (OnChunkActivated)
+                    {
+                        OnChunkActivated(coord);
+                    }
                 }
             }
         }
 
-        // Unload chunks strictly beyond UnloadRadiusChunks
         for (size_t i = m_LoadedChunks.Num(); i > 0; --i)
         {
-            const WorldChunkCoord2D &c = m_LoadedChunks[i - 1];
+            WorldChunkCoord2D c = m_LoadedChunks[i - 1];
             int32_t dx = Abs(c.X - center.X);
             int32_t dy = Abs(c.Y - center.Y);
             if (dx > UnloadRadiusChunks || dy > UnloadRadiusChunks)
             {
                 outToUnload.Add(c);
                 m_LoadedChunks.RemoveAt(i - 1);
+                if (OnChunkDeactivated)
+                {
+                    OnChunkDeactivated(c);
+                }
             }
         }
     }
@@ -111,34 +120,4 @@ public:
 private:
     TEArray<WorldChunkCoord2D> m_LoadedChunks;
     TEVector2 m_OriginOffset = TEVector2(0.0f, 0.0f);
-};
-
-class TE_API WorldMapSubsystem
-{
-public:
-    void MarkRoomDiscovered(const TEString &roomID)
-    {
-        if (!roomID.IsEmpty() && !IsRoomDiscovered(roomID))
-        {
-            m_DiscoveredRooms.Add(roomID);
-        }
-    }
-
-    bool IsRoomDiscovered(const TEString &roomID) const
-    {
-        for (const auto &r : m_DiscoveredRooms)
-        {
-            if (r == roomID)
-                return true;
-        }
-        return false;
-    }
-
-    size_t GetDiscoveredRoomCount() const { return m_DiscoveredRooms.Num(); }
-    const TEArray<TEString> &GetDiscoveredRooms() const { return m_DiscoveredRooms; }
-
-    void Clear() { m_DiscoveredRooms.Clear(); }
-
-private:
-    TEArray<TEString> m_DiscoveredRooms;
 };
