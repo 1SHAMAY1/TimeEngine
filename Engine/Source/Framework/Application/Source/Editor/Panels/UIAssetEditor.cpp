@@ -284,34 +284,37 @@ void UIAssetEditor::SyncNodesToScript(EditorTab &tab)
                    TEString::FromFloat(n.Padding.Right) + ", " +
                    TEString::FromFloat(n.Padding.Bottom) + "]\n";
         }
-        const auto &sl = n.CanvasSlot;
-        bool hasCustomAnchors = (sl.Anchors.Minimum.x != 0.0f || sl.Anchors.Minimum.y != 0.0f ||
-                                 sl.Anchors.Maximum.x != 0.0f || sl.Anchors.Maximum.y != 0.0f);
-        if (hasCustomAnchors)
+        if (n.ParentIndex >= 0)
         {
-            out += indent + "    anchors = [" + TEString::FromFloat(sl.Anchors.Minimum.x) + ", " +
-                   TEString::FromFloat(sl.Anchors.Minimum.y) + ", " +
-                   TEString::FromFloat(sl.Anchors.Maximum.x) + ", " +
-                   TEString::FromFloat(sl.Anchors.Maximum.y) + "]\n";
+            const auto &sl = n.CanvasSlot;
+            bool hasCustomAnchors = (sl.Anchors.Minimum.x != 0.0f || sl.Anchors.Minimum.y != 0.0f ||
+                                     sl.Anchors.Maximum.x != 0.0f || sl.Anchors.Maximum.y != 0.0f);
+            if (hasCustomAnchors)
+            {
+                out += indent + "    anchors = [" + TEString::FromFloat(sl.Anchors.Minimum.x) + ", " +
+                       TEString::FromFloat(sl.Anchors.Minimum.y) + ", " +
+                       TEString::FromFloat(sl.Anchors.Maximum.x) + ", " +
+                       TEString::FromFloat(sl.Anchors.Maximum.y) + "]\n";
+            }
+            bool hasCustomOffsets = (sl.Offsets.Left != 0.0f || sl.Offsets.Top != 0.0f ||
+                                     sl.Offsets.Right != n.Size.x || sl.Offsets.Bottom != n.Size.y);
+            if (hasCustomOffsets)
+            {
+                out += indent + "    offsets = [" + TEString::FromFloat(sl.Offsets.Left) + ", " +
+                       TEString::FromFloat(sl.Offsets.Top) + ", " +
+                       TEString::FromFloat(sl.Offsets.Right) + ", " +
+                       TEString::FromFloat(sl.Offsets.Bottom) + "]\n";
+            }
+            if (sl.Alignment.x != 0.0f || sl.Alignment.y != 0.0f)
+            {
+                out += indent + "    alignment = [" + TEString::FromFloat(sl.Alignment.x) + ", " +
+                       TEString::FromFloat(sl.Alignment.y) + "]\n";
+            }
+            if (sl.ZOrder != 0)
+                out += indent + "    zorder = " + TEString::FromInt(sl.ZOrder) + "\n";
+            if (sl.bAutoSize)
+                out += indent + "    autosize = true\n";
         }
-        bool hasCustomOffsets = (sl.Offsets.Left != 0.0f || sl.Offsets.Top != 0.0f ||
-                                 sl.Offsets.Right != 100.0f || sl.Offsets.Bottom != 40.0f);
-        if (hasCustomOffsets)
-        {
-            out += indent + "    offsets = [" + TEString::FromFloat(sl.Offsets.Left) + ", " +
-                   TEString::FromFloat(sl.Offsets.Top) + ", " +
-                   TEString::FromFloat(sl.Offsets.Right) + ", " +
-                   TEString::FromFloat(sl.Offsets.Bottom) + "]\n";
-        }
-        if (sl.Alignment.x != 0.0f || sl.Alignment.y != 0.0f)
-        {
-            out += indent + "    alignment = [" + TEString::FromFloat(sl.Alignment.x) + ", " +
-                   TEString::FromFloat(sl.Alignment.y) + "]\n";
-        }
-        if (sl.ZOrder != 0)
-            out += indent + "    zorder = " + TEString::FromInt(sl.ZOrder) + "\n";
-        if (sl.bAutoSize)
-            out += indent + "    autosize = true\n";
         for (size_t c = 0; c < m_PreviewNodes.Num(); ++c)
         {
             if (m_PreviewNodes[c].ParentIndex == idx)
@@ -349,27 +352,49 @@ void UIAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     // ── Top Toolbar ──────────────────────────────────────────────────────────
-    TimeGUI::TextColored(TEColor(0.32f, 0.85f, 1.0f, 1.0f), "%s", tab.Title.c_str());
-    TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 470.0f);
+    auto drawToolbarIcon = [](const char *iconName, const TEVector2 &bMin, const TEVector2 &bMax, float xOffset)
+    {
+        TEVector2 c(bMin.x + xOffset, (bMin.y + bMax.y) * 0.5f);
+        TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+        UIIconAtlas::Get().DrawIcon(dl, iconName, TEVector2(c.x - 7.0f, c.y - 7.0f),
+                                    TEVector2(c.x + 7.0f, c.y + 7.0f), TIMEGUI_COL32(255, 255, 255, 235));
+    };
 
-    if (TimeGUI::Button(m_DebugOverlay ? "Debug: ON" : "Debug: OFF", TEVector2(96.0f, 24.0f)))
+    TimeGUI::TextColored(TEColor(0.32f, 0.85f, 1.0f, 1.0f), "%s", tab.Title.c_str());
+    TimeGUI::SameLine(Max(180.0f, TimeGUI::GetWindowWidth() - 520.0f));
+
+    if (m_DebugOverlay)
+        TimeGUI::PushButtonTint(TEVector4(0.18f, 0.56f, 0.90f, 1.0f));
+    if (TimeGUI::Button(m_DebugOverlay ? "Debug: ON" : "Debug: OFF", TEVector2(102.0f, 26.0f)))
         m_DebugOverlay = !m_DebugOverlay;
+    if (m_DebugOverlay)
+        TimeGUI::PopButtonTint();
+
     TimeGUI::SameLine();
-    if (TimeGUI::Button(m_FullViewPreview ? "Exit Full View" : "Full Preview", TEVector2(106.0f, 24.0f)))
+    if (m_FullViewPreview)
+        TimeGUI::PushButtonTint(TEVector4(0.18f, 0.56f, 0.90f, 1.0f));
+    if (TimeGUI::Button(m_FullViewPreview ? "   Exit Full View" : "   Full Preview", TEVector2(126.0f, 26.0f)))
         m_FullViewPreview = !m_FullViewPreview;
+    drawToolbarIcon("UI/StandaloneIcon", TimeGUI::GetItemRectMin(), TimeGUI::GetItemRectMax(), 14.0f);
+    if (m_FullViewPreview)
+        TimeGUI::PopButtonTint();
+
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Compile / Check", TEVector2(124.0f, 24.0f)))
+    if (TimeGUI::Button("   Compile / Check", TEVector2(142.0f, 26.0f)))
     {
         TEString err;
         OnScriptToGraph(m_CodeEditor.GetText(), m_WorkingGraph, err);
         m_CompileError = err;
     }
+    drawToolbarIcon("UI/CompileIcon", TimeGUI::GetItemRectMin(), TimeGUI::GetItemRectMax(), 14.0f);
+
     TimeGUI::SameLine();
     TimeGUI::PushButtonTint(TEVector4(0.18f, 0.62f, 0.42f, 1.0f));
-    if (TimeGUI::Button("Save", TEVector2(80.0f, 24.0f)))
+    if (TimeGUI::Button("   Save", TEVector2(90.0f, 26.0f)))
     {
         SaveTab(tab);
     }
+    drawToolbarIcon("UI/SaveIcon", TimeGUI::GetItemRectMin(), TimeGUI::GetItemRectMax(), 16.0f);
     TimeGUI::PopButtonTint();
     TimeGUI::Separator();
 
@@ -429,6 +454,8 @@ void UIAssetEditor::DrawEditor(EditorTab &tab)
                             nd.ParentIndex = (m_SelectedNodeIndex >= 0) ? m_SelectedNodeIndex : (m_PreviewNodes.IsEmpty() ? -1 : 0);
                             nd.Text = info.DisplayName;
                             nd.Size = (nd.Type == "UIBorder" || nd.Type == "UICanvasPanel") ? TEVector2(300.0f, 200.0f) : TEVector2(140.0f, 34.0f);
+                            nd.CanvasSlot.Offsets.Right = nd.Size.x;
+                            nd.CanvasSlot.Offsets.Bottom = nd.Size.y;
                             nd.Color = (nd.Type == "UIBorder") ? TEVector4(0.14f, 0.17f, 0.24f, 0.96f) : TEVector4(0.20f, 0.52f, 0.90f, 1.0f);
                             m_SelectedNodeIndex = static_cast<int>(m_PreviewNodes.Num());
                             m_PreviewNodes.Add(nd);
@@ -459,6 +486,8 @@ void UIAssetEditor::DrawEditor(EditorTab &tab)
                         nd.ParentIndex = (m_SelectedNodeIndex >= 0) ? m_SelectedNodeIndex : (m_PreviewNodes.IsEmpty() ? -1 : 0);
                         nd.SubWidgetAssetPath = path;
                         nd.Size = TEVector2(220.0f, 80.0f);
+                        nd.CanvasSlot.Offsets.Right = nd.Size.x;
+                        nd.CanvasSlot.Offsets.Bottom = nd.Size.y;
 
                         // Seed instance overrides with the child UserWidget's CDO variables
                         UIAsset subCDO;
@@ -700,19 +729,32 @@ void UIAssetEditor::DrawSelectedWidgetDetails(EditorTab &tab)
     {
         UICanvasSlot &slot = node.CanvasSlot;
 
-        if (TimeGUI::SmallButton("TL")) { slot.Anchors = UIAnchor::TopLeft(); changed = true; }
-        TimeGUI::SameLine();
-        if (TimeGUI::SmallButton("TC")) { slot.Anchors = UIAnchor::TopCenter(); changed = true; }
-        TimeGUI::SameLine();
-        if (TimeGUI::SmallButton("TR")) { slot.Anchors = UIAnchor::TopRight(); changed = true; }
-        TimeGUI::SameLine();
-        if (TimeGUI::SmallButton("Ctr")) { slot.Anchors = UIAnchor::Center(); changed = true; }
-        TimeGUI::SameLine();
-        if (TimeGUI::SmallButton("Full")) { slot.Anchors = UIAnchor::StretchFull(); changed = true; }
-        TimeGUI::SameLine();
-        if (TimeGUI::SmallButton("H")) { slot.Anchors = UIAnchor::StretchHoriz(); changed = true; }
-        TimeGUI::SameLine();
-        if (TimeGUI::SmallButton("V")) { slot.Anchors = UIAnchor::StretchVert(); changed = true; }
+        auto anchorBtn = [&](const char *label, const UIAnchor &target, float w, bool sameLine)
+        {
+            bool active = (Abs(slot.Anchors.Minimum.x - target.Minimum.x) < 0.001f &&
+                           Abs(slot.Anchors.Minimum.y - target.Minimum.y) < 0.001f &&
+                           Abs(slot.Anchors.Maximum.x - target.Maximum.x) < 0.001f &&
+                           Abs(slot.Anchors.Maximum.y - target.Maximum.y) < 0.001f);
+            if (active)
+                TimeGUI::PushButtonTint(TEVector4(0.18f, 0.56f, 0.90f, 1.0f));
+            if (TimeGUI::Button(label, TEVector2(w, 24.0f)))
+            {
+                slot.Anchors = target;
+                changed = true;
+            }
+            if (active)
+                TimeGUI::PopButtonTint();
+            if (sameLine)
+                TimeGUI::SameLine();
+        };
+
+        anchorBtn("TL", UIAnchor::TopLeft(), 36.0f, true);
+        anchorBtn("TC", UIAnchor::TopCenter(), 36.0f, true);
+        anchorBtn("TR", UIAnchor::TopRight(), 36.0f, true);
+        anchorBtn("Ctr", UIAnchor::Center(), 42.0f, false);
+        anchorBtn("Full", UIAnchor::StretchFull(), 48.0f, true);
+        anchorBtn("H-Str", UIAnchor::StretchHoriz(), 56.0f, true);
+        anchorBtn("V-Str", UIAnchor::StretchVert(), 56.0f, false);
 
         changed |= TimeGUI::DrawVec2Control("Min", slot.Anchors.Minimum, 0.0f);
         changed |= TimeGUI::DrawVec2Control("Max", slot.Anchors.Maximum, 0.0f);
@@ -856,9 +898,19 @@ void UIAssetEditor::OnDrawViewport(EditorTab &tab, const TEVector2 &size)
         return;
     }
 
-    TEVector2 origin = TimeGUI::GetCursorScreenPos();
+    TEVector2 baseOrigin = TimeGUI::GetCursorScreenPos();
+    TEVector2 availPreview = TimeGUI::GetContentRegionAvail();
+    TEVector2 rootSz = m_PreviewRoot->GetSize();
+    TEVector2 origin = baseOrigin;
+    if (availPreview.x > rootSz.x + 8.0f)
+        origin.x += (availPreview.x - rootSz.x) * 0.5f;
+    if (availPreview.y > rootSz.y + 8.0f)
+        origin.y += (availPreview.y - rootSz.y) * 0.5f;
+    TimeGUI::SetCursorScreenPos(origin);
     m_LastPreviewOrigin = origin;
     m_PreviewRoot->Draw();
+    TimeGUI::SetCursorScreenPos(baseOrigin);
+    TimeGUI::Dummy(TEVector2(0.0f, 0.0f));
 
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
 
