@@ -100,6 +100,69 @@ void DirectX11RendererAPI::Init()
     // No-op: InitWithWindow() is called from WindowsWindow after HWND is available.
 }
 
+bool DirectX11RendererAPI::InitHeadless()
+{
+    DX11Context &ctx = DX11Context::Get();
+    if (ctx.Device && ctx.DeviceContext)
+        return true;
+
+    D3D_FEATURE_LEVEL featureLevel;
+    const D3D_FEATURE_LEVEL featureLevels[] = {D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0};
+
+    HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, featureLevels,
+                                   ARRAYSIZE(featureLevels), D3D11_SDK_VERSION, &ctx.Device, &featureLevel,
+                                   &ctx.DeviceContext);
+    if (FAILED(hr))
+    {
+        hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, featureLevels,
+                               ARRAYSIZE(featureLevels), D3D11_SDK_VERSION, &ctx.Device, &featureLevel,
+                               &ctx.DeviceContext);
+    }
+    if (FAILED(hr) || !ctx.Device || !ctx.DeviceContext)
+        return false;
+
+    D3D11_RASTERIZER_DESC rasterDesc = {};
+    rasterDesc.FillMode = D3D11_FILL_SOLID;
+    rasterDesc.CullMode = D3D11_CULL_NONE;
+    rasterDesc.DepthClipEnable = TRUE;
+    ctx.Device->CreateRasterizerState(&rasterDesc, &m_RasterizerState);
+    if (m_RasterizerState)
+        ctx.DeviceContext->RSSetState(m_RasterizerState);
+
+    D3D11_DEPTH_STENCIL_DESC dsEnabledDesc = {};
+    dsEnabledDesc.DepthEnable = TRUE;
+    dsEnabledDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
+    dsEnabledDesc.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
+    ctx.Device->CreateDepthStencilState(&dsEnabledDesc, &m_DepthStateEnabled);
+
+    D3D11_DEPTH_STENCIL_DESC dsDisabledDesc = {};
+    dsDisabledDesc.DepthEnable = FALSE;
+    dsDisabledDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+    dsDisabledDesc.DepthFunc = D3D11_COMPARISON_ALWAYS;
+    ctx.Device->CreateDepthStencilState(&dsDisabledDesc, &m_DepthStateDisabled);
+    if (m_DepthStateDisabled)
+        ctx.DeviceContext->OMSetDepthStencilState(m_DepthStateDisabled, 1);
+
+    D3D11_BLEND_DESC blendDesc = {};
+    blendDesc.RenderTarget[0].BlendEnable = TRUE;
+    blendDesc.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
+    blendDesc.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+    blendDesc.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+    blendDesc.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+    blendDesc.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+    blendDesc.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    blendDesc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+
+    ID3D11BlendState *blendState = nullptr;
+    if (SUCCEEDED(ctx.Device->CreateBlendState(&blendDesc, &blendState)) && blendState)
+    {
+        ctx.DeviceContext->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
+        blendState->Release();
+    }
+
+    return true;
+}
+
 void DirectX11RendererAPI::Present()
 {
     DX11Context &ctx = DX11Context::Get();

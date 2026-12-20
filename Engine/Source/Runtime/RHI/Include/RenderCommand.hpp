@@ -13,6 +13,12 @@ public:
             s_RendererAPI->Init();
     }
 
+    static bool InitHeadless()
+    {
+        EnsureAPI();
+        return s_RendererAPI ? s_RendererAPI->InitHeadless() : false;
+    }
+
     static void SetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
     {
         EnsureAPI();

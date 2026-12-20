@@ -260,6 +260,10 @@ TERef<Shader> ShaderLibrary::CreateBatch2DShader()
     case GraphicsAPI::OpenGLES:
         return OpenGLShaderLibrary::CreateOpenGLBatch2DShader();
 #endif
+#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
+    case GraphicsAPI::DirectX11:
+        return DirectX11ShaderLibrary::CreateDirectX11Batch2DShader();
+#endif
     default:
         return Shader::Create(GetBatch2DVertexShader(), GetBatch2DFragmentShader());
     }

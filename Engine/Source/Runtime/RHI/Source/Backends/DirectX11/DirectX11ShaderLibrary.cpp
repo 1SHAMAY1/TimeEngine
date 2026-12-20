@@ -60,6 +60,11 @@ TERef<DirectX11Shader> DirectX11ShaderLibrary::CreateDirectX11LightBlendShader()
     return CreateRef<DirectX11Shader>(GetHLSLLightBlendVertexShader(), GetHLSLLightBlendPixelShader());
 }
 
+TERef<DirectX11Shader> DirectX11ShaderLibrary::CreateDirectX11Batch2DShader()
+{
+    return CreateRef<DirectX11Shader>(GetHLSLBatch2DVertexShader(), GetHLSLBatch2DPixelShader());
+}
+
 // ===== HLSL Shader Definitions =====
 
 TEString DirectX11ShaderLibrary::GetHLSLBasicVertexShader()
@@ -344,6 +349,96 @@ float4 PSMain(PS_INPUT input) : SV_TARGET
 {
     float2 uv = input.LocalPos * 0.5f + 0.5f;
     return u_LightTexture.Sample(g_Sampler, uv);
+}
+)";
+}
+
+TEString DirectX11ShaderLibrary::GetHLSLBatch2DVertexShader()
+{
+    return R"(
+cbuffer PerFrame : register(b0)
+{
+    float4x4 u_ViewProjection;
+};
+
+struct VS_INPUT
+{
+    float3 Position     : POSITION0;
+    float4 Color        : COLOR0;
+    float2 TexCoord     : TEXCOORD0;
+    float  TexIndex     : TEXCOORD1;
+    float  TilingFactor : TEXCOORD2;
+    int    EntityID     : TEXCOORD3;
+};
+
+struct PS_INPUT
+{
+    float4 Position     : SV_POSITION;
+    float4 Color        : COLOR0;
+    float2 TexCoord     : TEXCOORD0;
+    float  TexIndex     : TEXCOORD1;
+    float  TilingFactor : TEXCOORD2;
+    nointerpolation int EntityID : TEXCOORD3;
+};
+
+PS_INPUT VSMain(VS_INPUT input)
+{
+    PS_INPUT output;
+    output.Position     = mul(u_ViewProjection, float4(input.Position, 1.0f));
+    output.Color        = input.Color;
+    output.TexCoord     = input.TexCoord;
+    output.TexIndex     = input.TexIndex;
+    output.TilingFactor = input.TilingFactor;
+    output.EntityID     = input.EntityID;
+    return output;
+}
+)";
+}
+
+TEString DirectX11ShaderLibrary::GetHLSLBatch2DPixelShader()
+{
+    return R"(
+Texture2D u_Textures[16] : register(t0);
+SamplerState g_Sampler   : register(s0);
+
+struct PS_INPUT
+{
+    float4 Position     : SV_POSITION;
+    float4 Color        : COLOR0;
+    float2 TexCoord     : TEXCOORD0;
+    float  TexIndex     : TEXCOORD1;
+    float  TilingFactor : TEXCOORD2;
+    nointerpolation int EntityID : TEXCOORD3;
+};
+
+float4 PSMain(PS_INPUT input) : SV_TARGET
+{
+    float4 texColor = input.Color;
+    float2 uv = input.TexCoord * input.TilingFactor;
+    int index = (int)(input.TexIndex + 0.5f);
+    switch (index)
+    {
+        case 0:  texColor *= u_Textures[0].Sample(g_Sampler, uv);  break;
+        case 1:  texColor *= u_Textures[1].Sample(g_Sampler, uv);  break;
+        case 2:  texColor *= u_Textures[2].Sample(g_Sampler, uv);  break;
+        case 3:  texColor *= u_Textures[3].Sample(g_Sampler, uv);  break;
+        case 4:  texColor *= u_Textures[4].Sample(g_Sampler, uv);  break;
+        case 5:  texColor *= u_Textures[5].Sample(g_Sampler, uv);  break;
+        case 6:  texColor *= u_Textures[6].Sample(g_Sampler, uv);  break;
+        case 7:  texColor *= u_Textures[7].Sample(g_Sampler, uv);  break;
+        case 8:  texColor *= u_Textures[8].Sample(g_Sampler, uv);  break;
+        case 9:  texColor *= u_Textures[9].Sample(g_Sampler, uv);  break;
+        case 10: texColor *= u_Textures[10].Sample(g_Sampler, uv); break;
+        case 11: texColor *= u_Textures[11].Sample(g_Sampler, uv); break;
+        case 12: texColor *= u_Textures[12].Sample(g_Sampler, uv); break;
+        case 13: texColor *= u_Textures[13].Sample(g_Sampler, uv); break;
+        case 14: texColor *= u_Textures[14].Sample(g_Sampler, uv); break;
+        case 15: texColor *= u_Textures[15].Sample(g_Sampler, uv); break;
+        default: break;
+    }
+    if (texColor.a <= 0.001f)
+        discard;
+    return texColor;
 }
 )";
 }

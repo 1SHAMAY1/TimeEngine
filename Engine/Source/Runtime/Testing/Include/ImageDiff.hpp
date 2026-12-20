@@ -30,4 +30,7 @@ public:
         uint32 width,
         uint32 height,
         uint8 channelTolerance = 2);
+
+    /// Writes an RGBA8 pixel buffer to a valid PNG file using standalone engine types.
+    static bool SavePNG(const TEString &filepath, const TEArray<uint8> &rgba, uint32 width, uint32 height);
 };

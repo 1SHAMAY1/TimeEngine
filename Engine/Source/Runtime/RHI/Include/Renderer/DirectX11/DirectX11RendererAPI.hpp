@@ -39,6 +39,7 @@ public:
     // Init() satisfies the RendererAPI interface (no-op for D3D11).
     // Call InitWithWindow() after the GLFW window is created to build the swap chain.
     virtual void Init() override;
+    virtual bool InitHeadless() override;
     void InitWithWindow(void *hwnd, uint32_t width, uint32_t height);
 
     virtual void SetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) override;
