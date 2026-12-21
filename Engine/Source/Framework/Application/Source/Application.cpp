@@ -149,7 +149,7 @@ Application::Application() : m_Running(true)
 #if defined(TE_SUPPORT_OPENGLES)
         if (!RenderCommand::LoadLoader((void *(*)(const char *))m_Window->GetGLLoaderFunction()))
         {
-            TE_CORE_ERROR("Failed to initialize GLAD via RenderCommand for OpenGL ES!");
+            TE_CORE_ERROR("Failed to initialize OpenGL ES 3.0 context via RenderCommand!");
             m_Running = false;
             return;
         }
@@ -294,6 +294,9 @@ void Application::Run()
 
 #ifdef TE_EDITOR
         TimeGUI::PrepareGLFWFrame();
+        // Enforce single source of truth for UI delta time using engine's unscaled frame time
+        float uiDeltaTime = timestep.GetSeconds();
+        TimeGUI::GetIO().DeltaTime = uiDeltaTime > 0.0f ? uiDeltaTime : (1.0f / 60.0f);
 #endif
 
         auto gameStartTime = TETimePoint::Now();
