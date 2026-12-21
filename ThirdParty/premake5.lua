@@ -103,6 +103,23 @@ group "ThirdParty"
             "ForgeUI/src/**.h"
         }
 
+        local gapi = _OPTIONS["graphics-api"] or "all"
+        if gapi ~= "dx11" then
+            removefiles { "ForgeUI/src/Backend/ForgeBackend_DX11.cpp" }
+        else
+            defines { "FORGE_ENABLE_DX11=1" }
+        end
+
+        if gapi ~= "vulkan" then
+            removefiles { "ForgeUI/src/Backend/ForgeBackend_Vulkan.cpp" }
+        else
+            defines { "FORGE_ENABLE_VULKAN=1" }
+        end
+
+        if gapi ~= "opengl" and gapi ~= "all" then
+            removefiles { "ForgeUI/src/Backend/ForgeBackend_OpenGL.cpp" }
+        end
+
         includedirs {
             "%{IncludeDir.ThirdParty_ForgeUI}",
             "%{IncludeDir.ThirdParty_GLAD}",
