@@ -34,6 +34,10 @@ public:
 private:
     UIEngine() = default;
 
+#if defined(TE_TARGET_UI_FORGEUI) && !defined(TE_TARGET_UI_IMGUI)
+    UIBackendType m_BackendType = UIBackendType::ForgeUI;
+#else
     UIBackendType m_BackendType = UIBackendType::DearImGui;
+#endif
     TEScope<UIAPI> m_ActiveUIAPI;
 };

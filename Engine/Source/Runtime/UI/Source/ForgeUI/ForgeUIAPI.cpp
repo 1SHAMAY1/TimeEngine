@@ -4,6 +4,7 @@
 #include "Input.hpp"
 #include "RendererContext.hpp"
 #include "ForgeUI/Core/ForgeContext.h"
+#include "ForgeUI/Font/ForgeDefaultFontData.h"
 #include "ForgeUI/Core/ForgeTypes.h"
 #include "ForgeUI/Core/ForgeTheme.h"
 #include "ForgeUI/Widgets/ForgeWidgets.h"
@@ -180,8 +181,15 @@ bool ForgeUIAPI::InitRenderBackend()
     if (m_Context)
     {
         auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
-        uint64_t fontAtlasHandle = CreateForgeDefaultFontAtlas(backend.get());
-        ctx->GetFont().SetAtlasTextureHandle(fontAtlasHandle);
+        if (!ctx->GetFont().GetAtlasTextureHandle())
+        {
+            const uint32_t atlasSize = forge::kDefaultFontAtlasSize;
+            TEArray<uint8_t> pixels;
+            pixels.Resize(static_cast<size_t>(atlasSize) * atlasSize * 4u);
+            forge::UnpackDefaultFontAtlas(pixels.Data(), atlasSize);
+            uint64_t fontAtlasHandle = backend->CreateTexture(atlasSize, atlasSize, pixels.Data(), true);
+            ctx->GetFont().SetAtlasTextureHandle(fontAtlasHandle);
+        }
     }
 
     m_Backend = static_cast<void *>(backend.release());
