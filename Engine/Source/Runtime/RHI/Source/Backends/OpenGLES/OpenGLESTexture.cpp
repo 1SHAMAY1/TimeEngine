@@ -5,7 +5,7 @@
 
 #include "Log.h"
 #include "Threading/TaskSystem.hpp"
-#include <glad/glad.h>
+#include <GLES3/gl3.h>
 
 uint32_t OpenGLESCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, const void *data,
                                bool generateMipmaps, int filterMode, int wrapMode, const char *debugPath)

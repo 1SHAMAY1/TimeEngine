@@ -1,6 +1,6 @@
 #include "PreRequisites.h"
 #include "Renderer/OpenGLES/OpenGLESVertexBuffer.hpp"
-#include <glad/glad.h>
+#include <GLES3/gl3.h>
 
 OpenGLESVertexBuffer::OpenGLESVertexBuffer(float *vertices, uint32_t size)
 {

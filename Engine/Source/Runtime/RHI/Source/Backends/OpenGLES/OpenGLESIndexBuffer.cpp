@@ -1,6 +1,6 @@
 #include "PreRequisites.h"
 #include "Renderer/OpenGLES/OpenGLESIndexBuffer.hpp"
-#include <glad/glad.h>
+#include <GLES3/gl3.h>
 
 OpenGLESIndexBuffer::OpenGLESIndexBuffer(uint32_t *indices, uint32_t count) : m_Count(count)
 {

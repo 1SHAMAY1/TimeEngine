@@ -1,6 +1,6 @@
 #include "PreRequisites.h"
 #include "Renderer/OpenGLES/OpenGLESVertexArray.hpp"
-#include <glad/glad.h>
+#include <GLES3/gl3.h>
 
 OpenGLESVertexArray::OpenGLESVertexArray()
 {

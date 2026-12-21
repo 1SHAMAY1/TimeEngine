@@ -1,7 +1,7 @@
 #include "PreRequisites.h"
 #include "Renderer/OpenGLES/OpenGLESRendererAPI.hpp"
 #include "RendererContext.hpp"
-#include <glad/glad.h>
+#include <GLES3/gl3.h>
 #include "Log.h"
 
 // NOTE: RendererAPI::GetAPI() and RendererAPI::Create() are defined in
@@ -73,20 +73,18 @@ void OpenGLESRendererAPI::SetBlendMode(int blendMode)
 
 bool OpenGLESRendererAPI::LoadLoader(void *(*loadProc)(const char *))
 {
-    bool success = gladLoadGLLoader((GLADloadproc)loadProc);
-    if (success)
-    {
-        const char *vendor = reinterpret_cast<const char *>(glGetString(GL_VENDOR));
-        if (vendor)
-            m_Vendor = vendor;
-        const char *renderer = reinterpret_cast<const char *>(glGetString(GL_RENDERER));
-        if (renderer)
-            m_Renderer = renderer;
-        const char *version = reinterpret_cast<const char *>(glGetString(GL_VERSION));
-        if (version)
-            m_Version = version;
-    }
-    return success;
+    (void)loadProc;
+    const char *version = reinterpret_cast<const char *>(glGetString(GL_VERSION));
+    if (!version)
+        return false;
+    const char *vendor = reinterpret_cast<const char *>(glGetString(GL_VENDOR));
+    if (vendor)
+        m_Vendor = vendor;
+    const char *renderer = reinterpret_cast<const char *>(glGetString(GL_RENDERER));
+    if (renderer)
+        m_Renderer = renderer;
+    m_Version = version;
+    return true;
 }
 
 TEString OpenGLESRendererAPI::GetVersionString()

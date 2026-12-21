@@ -1,7 +1,7 @@
 #include "PreRequisites.h"
 #include "Renderer/OpenGLES/OpenGLESFramebuffer.hpp"
 #include "Log.h"
-#include <glad/glad.h>
+#include <GLES3/gl3.h>
 
 static const uint32_t s_MaxFramebufferSize = 8192;
 
