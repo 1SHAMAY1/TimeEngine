@@ -112,7 +112,7 @@ private:
 
             if (activeContextAPI == GraphicsAPI::OpenGL || activeContextAPI == GraphicsAPI::OpenGLES)
             {
-#if defined(TE_SUPPORT_OPENGL)
+#if defined(TE_SUPPORT_OPENGL) || defined(TE_SUPPORT_OPENGLES)
                 IWindow::MakeContextCurrent(nullptr);
 #endif
             }
@@ -120,7 +120,7 @@ private:
             activeContextAPI = targetAPI;
             if (activeContextAPI == GraphicsAPI::OpenGL || activeContextAPI == GraphicsAPI::OpenGLES)
             {
-#if defined(TE_SUPPORT_OPENGL)
+#if defined(TE_SUPPORT_OPENGL) || defined(TE_SUPPORT_OPENGLES)
                 if (m_NativeWindow)
                 {
                     IWindow::MakeContextCurrent(m_NativeWindow);
@@ -181,7 +181,7 @@ private:
                     break;
                 case GraphicsAPI::OpenGL:
                 case GraphicsAPI::OpenGLES:
-#if defined(TE_SUPPORT_OPENGL)
+#if defined(TE_SUPPORT_OPENGL) || defined(TE_SUPPORT_OPENGLES)
                     if (m_NativeWindow)
                     {
                         IWindow::SwapBuffers(m_NativeWindow);

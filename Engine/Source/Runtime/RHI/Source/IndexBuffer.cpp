@@ -5,7 +5,7 @@
 #include "Renderer/OpenGL/OpenGLIndexBuffer.hpp"
 #endif
 #include "RendererContext.hpp"
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
 #include "Renderer/OpenGLES/OpenGLESIndexBuffer.hpp"
 #endif
 #ifdef TE_SUPPORT_DIRECTX11
@@ -26,7 +26,7 @@ TERef<IndexBuffer> IndexBuffer::Create(uint32_t *indices, uint32_t Count)
     case GraphicsAPI::OpenGL:
         return CreateRef<OpenGLIndexBuffer>(indices, Count);
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
     case GraphicsAPI::OpenGLES:
         return CreateRef<OpenGLESIndexBuffer>(indices, Count);
 #else

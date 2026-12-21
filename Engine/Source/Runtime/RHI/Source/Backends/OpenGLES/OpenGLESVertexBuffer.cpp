@@ -20,3 +20,9 @@ void OpenGLESVertexBuffer::SetData(float *vertices, uint32_t size) const
     glBindBuffer(GL_ARRAY_BUFFER, m_RendererID);
     glBufferData(GL_ARRAY_BUFFER, size, vertices, GL_DYNAMIC_DRAW);
 }
+
+void OpenGLESVertexBuffer::SetData(const void *data, uint32_t size)
+{
+    glBindBuffer(GL_ARRAY_BUFFER, m_RendererID);
+    glBufferData(GL_ARRAY_BUFFER, size, data, GL_DYNAMIC_DRAW);
+}

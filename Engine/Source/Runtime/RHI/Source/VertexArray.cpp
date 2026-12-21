@@ -5,7 +5,7 @@
 #include "Renderer/OpenGL/OpenGLVertexArray.hpp"
 #endif
 #include "RendererContext.hpp"
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
 #include "Renderer/OpenGLES/OpenGLESVertexArray.hpp"
 #endif
 #ifdef TE_SUPPORT_DIRECTX11
@@ -26,7 +26,7 @@ TERef<VertexArray> VertexArray::Create()
     case GraphicsAPI::OpenGL:
         return CreateRef<OpenGLVertexArray>();
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
     case GraphicsAPI::OpenGLES:
         return CreateRef<OpenGLESVertexArray>();
 #else

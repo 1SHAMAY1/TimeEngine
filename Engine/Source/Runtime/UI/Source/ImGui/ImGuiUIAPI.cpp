@@ -100,7 +100,7 @@ bool ImGuiUIAPI::Init(void *nativeWindow)
 
     if (currentAPI == GraphicsAPI::OpenGL || currentAPI == GraphicsAPI::OpenGLES)
     {
-#ifdef TE_SUPPORT_OPENGL
+#if defined(TE_SUPPORT_OPENGL) || defined(TE_SUPPORT_OPENGLES)
         glfwInitSuccess = ImGui_ImplGlfw_InitForOpenGL(window, true);
 #else
         glfwInitSuccess = ImGui_ImplGlfw_InitForOther(window, true);

@@ -5,7 +5,7 @@
 #include "Renderer/OpenGL/OpenGLVertexBuffer.hpp"
 #endif
 #include "RendererContext.hpp"
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
 #include "Renderer/OpenGLES/OpenGLESVertexBuffer.hpp"
 #endif
 #ifdef TE_SUPPORT_DIRECTX11
@@ -28,7 +28,7 @@ TERef<VertexBuffer> VertexBuffer::Create(uint32_t size)
     case GraphicsAPI::OpenGL:
         return CreateRef<OpenGLVertexBuffer>(size);
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
     case GraphicsAPI::OpenGLES:
         return CreateRef<OpenGLESVertexBuffer>(nullptr, size);
 #else
@@ -62,7 +62,7 @@ TERef<VertexBuffer> VertexBuffer::Create(float *vertices, uint32_t size)
     case GraphicsAPI::OpenGL:
         return CreateRef<OpenGLVertexBuffer>(vertices, size);
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
     case GraphicsAPI::OpenGLES:
         return CreateRef<OpenGLESVertexBuffer>(vertices, size);
 #else

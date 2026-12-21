@@ -5,7 +5,7 @@
 #include "Renderer/OpenGL/OpenGLShader.hpp"
 #include "Renderer/OpenGL/OpenGLShaderLibrary.hpp"
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
 #include "Renderer/OpenGLES/OpenGLESShader.hpp"
 #include "Renderer/OpenGLES/OpenGLESShaderLibrary.hpp"
 #endif
@@ -32,7 +32,7 @@ TERef<Shader> ShaderLibrary::CreateBasicShader()
     case GraphicsAPI::OpenGL:
         return OpenGLShaderLibrary::CreateOpenGLBasicShader();
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
     case GraphicsAPI::OpenGLES:
         return OpenGLESShaderLibrary::CreateOpenGLESBasicShader();
 #endif
@@ -57,7 +57,7 @@ TERef<Shader> ShaderLibrary::CreateTextureShader()
     case GraphicsAPI::OpenGL:
         return OpenGLShaderLibrary::CreateOpenGLTextureShader();
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
     case GraphicsAPI::OpenGLES:
         return OpenGLESShaderLibrary::CreateOpenGLESTextureShader();
 #endif
@@ -82,7 +82,7 @@ TERef<Shader> ShaderLibrary::CreateColorShader()
     case GraphicsAPI::OpenGL:
         return OpenGLShaderLibrary::CreateOpenGLColorShader();
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
     case GraphicsAPI::OpenGLES:
         return OpenGLESShaderLibrary::CreateOpenGLESColorShader();
 #endif
@@ -107,7 +107,7 @@ TERef<Shader> ShaderLibrary::CreateStandardShader()
     case GraphicsAPI::OpenGL:
         return OpenGLShaderLibrary::CreateOpenGLStandardShader();
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
     case GraphicsAPI::OpenGLES:
         return OpenGLESShaderLibrary::CreateOpenGLESStandardShader();
 #endif
@@ -132,7 +132,7 @@ TERef<Shader> ShaderLibrary::CreateLightingShader()
     case GraphicsAPI::OpenGL:
         return OpenGLShaderLibrary::CreateOpenGLLightingShader();
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
     case GraphicsAPI::OpenGLES:
         return OpenGLESShaderLibrary::CreateOpenGLESLightingShader();
 #endif
@@ -151,6 +151,10 @@ TERef<Shader> ShaderLibrary::CreateLightingShader()
 
 TERef<Shader> ShaderLibrary::CreateLight2DShader()
 {
+#if defined(TE_SUPPORT_OPENGLES)
+    if (RendererContext::GetAPI() == GraphicsAPI::OpenGLES)
+        return OpenGLESShaderLibrary::CreateOpenGLESLight2DShader();
+#endif
 #if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
     if (RendererContext::GetAPI() == GraphicsAPI::DirectX11)
         return DirectX11ShaderLibrary::CreateDirectX11Light2DShader();
@@ -184,7 +188,7 @@ TERef<Shader> ShaderLibrary::CreateParticleShader()
     case GraphicsAPI::OpenGL:
         return OpenGLShaderLibrary::CreateOpenGLParticleShader();
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
     case GraphicsAPI::OpenGLES:
         return OpenGLESShaderLibrary::CreateOpenGLESParticleShader();
 #endif
@@ -209,7 +213,7 @@ TERef<Shader> ShaderLibrary::CreatePostProcessShader()
     case GraphicsAPI::OpenGL:
         return OpenGLShaderLibrary::CreateOpenGLPostProcessShader();
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
     case GraphicsAPI::OpenGLES:
         return OpenGLESShaderLibrary::CreateOpenGLESPostProcessShader();
 #endif
@@ -234,7 +238,7 @@ TERef<Shader> ShaderLibrary::CreateUIShader()
     case GraphicsAPI::OpenGL:
         return OpenGLShaderLibrary::CreateOpenGLUIShader();
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
     case GraphicsAPI::OpenGLES:
         return OpenGLESShaderLibrary::CreateOpenGLESUIShader();
 #endif
@@ -257,8 +261,11 @@ TERef<Shader> ShaderLibrary::CreateBatch2DShader()
     {
 #ifdef TE_SUPPORT_OPENGL
     case GraphicsAPI::OpenGL:
-    case GraphicsAPI::OpenGLES:
         return OpenGLShaderLibrary::CreateOpenGLBatch2DShader();
+#endif
+#ifdef TE_SUPPORT_OPENGLES
+    case GraphicsAPI::OpenGLES:
+        return OpenGLESShaderLibrary::CreateOpenGLESBatch2DShader();
 #endif
 #if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
     case GraphicsAPI::DirectX11:

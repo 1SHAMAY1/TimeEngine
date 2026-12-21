@@ -5,7 +5,7 @@
 #include "Renderer/OpenGL/OpenGLShader.hpp"
 #endif
 #include "RendererContext.hpp"
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
 #include "Renderer/OpenGLES/OpenGLESShader.hpp"
 #endif
 #ifdef TE_SUPPORT_DIRECTX11
@@ -39,7 +39,7 @@ TERef<Shader> Shader::Create(const TEString &vertexSrc, const TEString &fragment
     case GraphicsAPI::OpenGL:
         return CreateRef<OpenGLShader>(vertexSrc, fragmentSrc);
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
     case GraphicsAPI::OpenGLES:
         return CreateRef<OpenGLESShader>(vertexSrc, fragmentSrc);
 #else

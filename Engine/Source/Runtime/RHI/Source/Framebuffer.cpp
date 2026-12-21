@@ -5,7 +5,7 @@
 #endif
 #include "RendererContext.hpp"
 
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
 #include "Renderer/OpenGLES/OpenGLESFramebuffer.hpp"
 #endif
 
@@ -35,7 +35,7 @@ TERef<Framebuffer> Framebuffer::Create(const FramebufferSpecification &spec)
     case GraphicsAPI::DirectX11:
         return CreateRef<DirectX11Framebuffer>(spec);
 #endif
-#if defined(TE_PLATFORM_MOBILE)
+#if defined(TE_SUPPORT_OPENGLES)
     case GraphicsAPI::OpenGLES:
         return CreateRef<OpenGLESFramebuffer>(spec);
 #endif

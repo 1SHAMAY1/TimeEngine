@@ -35,6 +35,12 @@ void TimeGUILayer::OnAttach()
         return;
     }
 
+    if (!engine.InitializeRenderBackend())
+    {
+        TE_CORE_CRITICAL("UIEngine::InitializeRenderBackend failed!");
+        return;
+    }
+
     TE_CORE_INFO("TimeGUI Layer initialized (backend: {0}).", UIBackendTypeToString(engine.GetBackendType()));
 }
 
