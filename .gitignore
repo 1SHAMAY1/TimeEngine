@@ -34,6 +34,9 @@ Vendor/Premake/Windows/
 Vendor/Premake/Mac/
 Vendor/Premake/Linux/
 
+# ANGLE Prebuilt Binaries & Headers (Downloaded by SetupSubmodules)
+ThirdParty/ANGLE/
+
 # GNU Make & Visual Studio / IDE Generated Files
 Makefile
 *.make

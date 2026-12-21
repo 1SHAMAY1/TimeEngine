@@ -64,6 +64,7 @@ fi
 
 # Premake
 GRAPHICS_API="all"
+UI_BACKEND="all"
 for arg in "$@"; do
     case "$arg" in
         dx11|opengl|vulkan|opengles|metal|all)
@@ -72,10 +73,16 @@ for arg in "$@"; do
         --graphics-api=*)
             GRAPHICS_API="${arg#*=}"
             ;;
+        imgui|forgeui)
+            UI_BACKEND="$arg"
+            ;;
+        --ui-backend=*)
+            UI_BACKEND="${arg#*=}"
+            ;;
     esac
 done
 
-echo "[≡ Generating Makefiles with Premake (Graphics API: $GRAPHICS_API)...]"
+echo "[≡ Generating Makefiles with Premake (Graphics API: $GRAPHICS_API, UI Backend: $UI_BACKEND)...]"
 cd "$ROOT_DIR"
 
 PREMAKE_BIN=""
@@ -98,7 +105,7 @@ else
 fi
 
 if [ -n "$PREMAKE_BIN" ]; then
-    "$PREMAKE_BIN" --graphics-api="$GRAPHICS_API" gmake2 --file=Premake5.lua
+    "$PREMAKE_BIN" --graphics-api="$GRAPHICS_API" --ui-backend="$UI_BACKEND" gmake2 --file=Premake5.lua
 else
     echo "[!] premake5 not found in ThirdParty/Premake/Linux/ or system PATH."
     echo "    Please install premake5 on your system or place it in ThirdParty/Premake/Linux/premake5."

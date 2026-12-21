@@ -134,7 +134,10 @@ if "%PlatformToolset%"=="" if not "%VS_INSTALL_DIR%"=="" (
     )
 )
 if not "%PlatformToolset%"=="" echo [INFO] Detected PlatformToolset: %PlatformToolset%
+set "UI_BACKEND=%~2"
+if "%UI_BACKEND%"=="" set "UI_BACKEND=all"
 echo [INFO] Target Graphics API: %GRAPHICS_API%
+echo [INFO] Target UI Backend: %UI_BACKEND%
 
 :: ========== Logger ==========
 echo [=== CMake configure/build: Logger ===]
@@ -189,8 +192,8 @@ if %errorlevel% neq 0 (
 cd "%ROOT_DIR%"
 
 :: ========== Premake ==========
-echo [=== Generating Visual Studio solution with Premake (Graphics API: %GRAPHICS_API%)... ===]
-ThirdParty\Premake\Windows\premake5.exe --graphics-api=%GRAPHICS_API% vs2022
+echo [=== Generating Visual Studio solution with Premake (Graphics API: %GRAPHICS_API%, UI Backend: %UI_BACKEND%)... ===]
+ThirdParty\Premake\Windows\premake5.exe --graphics-api=%GRAPHICS_API% --ui-backend=%UI_BACKEND% vs2022
 if %errorlevel% neq 0 (
     echo [ERROR] Premake generation failed.
     pause

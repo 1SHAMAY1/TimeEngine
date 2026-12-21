@@ -66,6 +66,7 @@ fi
 
 # Premake
 GRAPHICS_API="all"
+UI_BACKEND="all"
 for arg in "$@"; do
     case "$arg" in
         dx11|opengl|vulkan|opengles|metal|all)
@@ -74,10 +75,16 @@ for arg in "$@"; do
         --graphics-api=*)
             GRAPHICS_API="${arg#*=}"
             ;;
+        imgui|forgeui)
+            UI_BACKEND="$arg"
+            ;;
+        --ui-backend=*)
+            UI_BACKEND="${arg#*=}"
+            ;;
     esac
 done
 
-echo "[≡ Generating Xcode workspace with Premake (Graphics API: $GRAPHICS_API)...]"
+echo "[≡ Generating Xcode workspace with Premake (Graphics API: $GRAPHICS_API, UI Backend: $UI_BACKEND)...]"
 cd "$ROOT_DIR"
 
 PREMAKE_BIN=""
@@ -90,7 +97,7 @@ elif command -v premake5 &> /dev/null; then
 fi
 
 if [ -n "$PREMAKE_BIN" ]; then
-    "$PREMAKE_BIN" --graphics-api="$GRAPHICS_API" xcode4 --file=Premake5.lua
+    "$PREMAKE_BIN" --graphics-api="$GRAPHICS_API" --ui-backend="$UI_BACKEND" xcode4 --file=Premake5.lua
 else
     echo "[!] premake5 not found in ThirdParty/Premake/ or system PATH. Please install premake5 or ensure it is in your PATH."
     read -p "Press Enter to exit..."
