@@ -8,11 +8,27 @@
 #include "ForgeUI/Core/ForgeTypes.h"
 #include "ForgeUI/Core/ForgeTheme.h"
 #include "ForgeUI/Widgets/ForgeWidgets.h"
+#include "ForgeUI/Widgets/ForgeEditorWidgets.h"
 #include "ForgeUI/Render/ForgeDrawList.h"
 #include "ForgeUI/Backend/ForgeBackend_Null.h"
 #include "ForgeUI/Backend/ForgeBackend_OpenGL.h"
 #include "ForgeUI/Platform/ForgePlatform_GLFW.h"
 #include <algorithm>
+
+// Local TimeGUI enum mirrors (keeps strict one-way TimeGUI -> UIAPI -> Backend isolation)
+static constexpr int kForgeVar_WindowPadding = 2;
+static constexpr int kForgeVar_WindowRounding = 3;
+static constexpr int kForgeVar_ChildRounding = 7;
+static constexpr int kForgeVar_FramePadding = 11;
+static constexpr int kForgeVar_FrameRounding = 12;
+static constexpr int kForgeVar_ItemSpacing = 14;
+static constexpr int kForgeWin_NoTitleBar = 1 << 0;
+static constexpr int kForgeWin_NoBackground = 1 << 7;
+static constexpr int kForgeWin_MenuBar = 1 << 10;
+static constexpr int kForgeCond_FirstUseEver = 1 << 2;
+static constexpr int kForgeCond_Appearing = 1 << 3;
+static constexpr int kForgeCfg_NavEnableKeyboard = 1 << 0;
+static constexpr int kForgeCfg_DockingEnable = 1 << 7;
 
 // -------------------------------------------------------------------------
 // Helper Conversions (Strictly Local)
@@ -43,6 +59,37 @@ bool ForgeUIAPI::Init(void *nativeWindow)
 
     forge::SetCurrentContext(static_cast<forge::ForgeContext *>(m_Context));
 
+    // Initialize neutral dark slate defaults in m_Style so unset slots never turn white/black
+    m_Style.WindowRounding = 4.0f;
+    m_Style.ChildRounding = 4.0f;
+    m_Style.FrameRounding = 4.0f;
+    m_Style.PopupRounding = 4.0f;
+    m_Style.TabRounding = 4.0f;
+    m_Style.FramePadding = TEVector2(10.0f, 6.0f);
+    m_Style.ItemSpacing = TEVector2(8.0f, 6.0f);
+    m_Style.WindowPadding = TEVector2(10.0f, 8.0f);
+    for (int i = 0; i < UIStyleCol_COUNT; ++i)
+        m_Style.Colors[i] = TEColor(0.0f, 0.0f, 0.0f, 0.0f);
+    m_Style.Colors[UIStyleCol_Text] = TEColor(0.95f, 0.96f, 0.98f, 1.0f);
+    m_Style.Colors[UIStyleCol_TextDisabled] = TEColor(0.55f, 0.58f, 0.65f, 1.0f);
+    m_Style.Colors[UIStyleCol_WindowBg] = TEColor(0.118f, 0.125f, 0.141f, 1.0f);
+    m_Style.Colors[UIStyleCol_ChildBg] = TEColor(0.0f, 0.0f, 0.0f, 0.0f);
+    m_Style.Colors[UIStyleCol_Border] = TEColor(0.24f, 0.27f, 0.32f, 0.55f);
+    m_Style.Colors[UIStyleCol_MenuBarBg] = TEColor(0.095f, 0.105f, 0.120f, 1.0f);
+    m_Style.Colors[UIStyleCol_FrameBg] = TEColor(0.118f, 0.129f, 0.153f, 1.0f);
+    m_Style.Colors[UIStyleCol_FrameBgHovered] = TEColor(0.165f, 0.184f, 0.220f, 1.0f);
+    m_Style.Colors[UIStyleCol_FrameBgActive] = TEColor(0.196f, 0.220f, 0.263f, 1.0f);
+    m_Style.Colors[UIStyleCol_TitleBg] = TEColor(0.095f, 0.105f, 0.120f, 1.0f);
+    m_Style.Colors[UIStyleCol_TitleBgActive] = TEColor(0.12f, 0.13f, 0.155f, 1.0f);
+    m_Style.Colors[UIStyleCol_Button] = TEColor(0.165f, 0.180f, 0.208f, 1.0f);
+    m_Style.Colors[UIStyleCol_ButtonHovered] = TEColor(0.24f, 0.29f, 0.37f, 1.0f);
+    m_Style.Colors[UIStyleCol_ButtonActive] = TEColor(0.15f, 0.20f, 0.28f, 1.0f);
+    m_Style.Colors[UIStyleCol_Separator] = TEColor(0.30f, 0.33f, 0.38f, 0.55f);
+    m_Style.Colors[UIStyleCol_Tab] = TEColor(0.12f, 0.13f, 0.15f, 1.0f);
+    m_Style.Colors[UIStyleCol_TabHovered] = TEColor(0.16f, 0.18f, 0.22f, 1.0f);
+    m_Style.Colors[UIStyleCol_TabSelected] = TEColor(0.18f, 0.21f, 0.26f, 1.0f);
+
+    m_IO.ConfigFlags |= kForgeCfg_NavEnableKeyboard | kForgeCfg_DockingEnable;
     m_Initialized = true;
     TE_CORE_INFO("ForgeUIAPI: initialized.");
     return true;
@@ -189,6 +236,8 @@ bool ForgeUIAPI::InitRenderBackend()
             forge::UnpackDefaultFontAtlas(pixels.Data(), atlasSize);
             uint64_t fontAtlasHandle = backend->CreateTexture(atlasSize, atlasSize, pixels.Data(), true);
             ctx->GetFont().SetAtlasTextureHandle(fontAtlasHandle);
+            backend->SetTextMode(forge::kDefaultFontIsMSDF ? 1 : 0, forge::kDefaultFontPxRange,
+                                 static_cast<float>(atlasSize));
         }
     }
 
@@ -232,7 +281,10 @@ void ForgeUIAPI::BeginFrame(uint32_t width, uint32_t height)
     if (!ctx)
         return;
 
-    // Sync input from TimeEngine Input system
+    ctx->SetRootDimensions(static_cast<float>(width), static_cast<float>(height));
+    ctx->BeginFrame();
+
+    // Sync input from TimeEngine Input system AFTER ctx->BeginFrame(), which calls ResetFrameDeltas()
     auto [mx, my] = Input::GetMousePosition();
     auto &input = ctx->GetInput();
     input.mouseDelta.x = mx - input.mousePos.x;
@@ -264,8 +316,76 @@ void ForgeUIAPI::BeginFrame(uint32_t width, uint32_t height)
     input.scrollDelta.x = scroll.x;
     input.scrollDelta.y = scroll.y;
 
-    ctx->SetRootDimensions(static_cast<float>(width), static_cast<float>(height));
-    ctx->BeginFrame();
+    // Sync special keys & printable ASCII characters from TimeEngine Input system
+    input.textInputLength = 0;
+    input.textInputBuffer[0] = '\0';
+
+    auto pollKeyEdge = [&](int keyCode) -> bool
+    {
+        if (keyCode < 0 || keyCode >= 512)
+            return false;
+        bool down = Input::IsKeyPressed(static_cast<KeyCode>(keyCode));
+        bool pressed = down && !m_PrevKeys[keyCode];
+        m_PrevKeys[keyCode] = down;
+        return pressed;
+    };
+
+    input.keyBackspace = pollKeyEdge(static_cast<int>(Key::Backspace));
+    input.keyDelete = pollKeyEdge(static_cast<int>(Key::Delete));
+    input.keyEnter = pollKeyEdge(static_cast<int>(Key::Enter));
+    input.keyEscape = pollKeyEdge(static_cast<int>(Key::Escape));
+    input.keyTab = pollKeyEdge(static_cast<int>(Key::Tab));
+
+    bool shiftDown = Input::IsKeyPressed(Key::LeftShift) || Input::IsKeyPressed(Key::RightShift);
+
+    auto pushChar = [&](char ch)
+    {
+        if (input.textInputLength + 1 < sizeof(input.textInputBuffer))
+        {
+            input.textInputBuffer[input.textInputLength++] = ch;
+            input.textInputBuffer[input.textInputLength] = '\0';
+        }
+    };
+
+    // Letters A-Z
+    for (int k = static_cast<int>(Key::A); k <= static_cast<int>(Key::Z); ++k)
+    {
+        if (pollKeyEdge(k))
+            pushChar(static_cast<char>(shiftDown ? ('A' + (k - static_cast<int>(Key::A)))
+                                                 : ('a' + (k - static_cast<int>(Key::A)))));
+    }
+    // Digits 0-9
+    const char *shiftedDigits = ")!@#$%^&*(";
+    for (int k = static_cast<int>(Key::D0); k <= static_cast<int>(Key::D9); ++k)
+    {
+        if (pollKeyEdge(k))
+        {
+            int idx = k - static_cast<int>(Key::D0);
+            pushChar(shiftDown ? shiftedDigits[idx] : static_cast<char>('0' + idx));
+        }
+    }
+    // Common punctuation & space
+    if (pollKeyEdge(static_cast<int>(Key::Space)))
+        pushChar(' ');
+    if (pollKeyEdge(static_cast<int>(Key::Period)))
+        pushChar(shiftDown ? '>' : '.');
+    if (pollKeyEdge(static_cast<int>(Key::Comma)))
+        pushChar(shiftDown ? '<' : ',');
+    if (pollKeyEdge(static_cast<int>(Key::Minus)))
+        pushChar(shiftDown ? '_' : '-');
+    if (pollKeyEdge(static_cast<int>(Key::Slash)))
+        pushChar(shiftDown ? '?' : '/');
+    if (pollKeyEdge(static_cast<int>(Key::Backslash)))
+        pushChar(shiftDown ? '|' : '\\');
+    if (pollKeyEdge(static_cast<int>(Key::Semicolon)))
+        pushChar(shiftDown ? ':' : ';');
+    if (pollKeyEdge(static_cast<int>(Key::Equal)))
+        pushChar(shiftDown ? '+' : '=');
+
+    ++m_FrameCounter;
+    m_DockTabsDrawnFrame.Clear();
+    m_InMenuBar = false;
+    m_InComboPopup = false;
 
     // Ensure initial clip rect is bounded to [0, width] x [0, height] to avoid driver scissor overflow
     ctx->GetDrawList().PushClipRect(
@@ -348,6 +468,75 @@ void ForgeUIAPI::DrawString(float x, float y, unsigned int color, const TEString
     }
 }
 
+TEColor ForgeUIAPI::GetEffectiveStyleColor(int idx, const TEColor &fallback) const
+{
+    for (int i = static_cast<int>(m_StyleColorStack.Size()) - 1; i >= 0; --i)
+    {
+        if (m_StyleColorStack[i].Key == idx)
+            return m_StyleColorStack[i].Value;
+    }
+    if (idx >= 0 && idx < UIStyleCol_COUNT)
+        return m_Style.Colors[idx];
+    return fallback;
+}
+
+float ForgeUIAPI::GetEffectiveStyleVarFloat(int idx, float fallback) const
+{
+    for (int i = static_cast<int>(m_StyleVarFloatStack.Size()) - 1; i >= 0; --i)
+    {
+        if (m_StyleVarFloatStack[i].Key == idx)
+            return m_StyleVarFloatStack[i].Value;
+    }
+    return fallback;
+}
+
+TEVector2 ForgeUIAPI::GetEffectiveStyleVarVec2(int idx, const TEVector2 &fallback) const
+{
+    for (int i = static_cast<int>(m_StyleVarVec2Stack.Size()) - 1; i >= 0; --i)
+    {
+        if (m_StyleVarVec2Stack[i].Key == idx)
+            return m_StyleVarVec2Stack[i].Value;
+    }
+    return fallback;
+}
+
+TEString ForgeUIAPI::StripWindowIdSuffix(const TEString &name) const
+{
+    int hashIdx = name.Find("##");
+    if (hashIdx >= 0)
+        return name.Left(static_cast<size_t>(hashIdx));
+    return name;
+}
+
+uint32_t ForgeUIAPI::FindDockedNodeForWindow(const TEString &name) const
+{
+    if (const uint32_t *nodePtr = m_DockedWindowToNode.Find(name))
+        return *nodePtr;
+
+    int tripleHash = name.Find("###");
+    if (tripleHash >= 0)
+    {
+        TEString idSuffix = name.Mid(static_cast<size_t>(tripleHash + 3));
+        if (const uint32_t *nodePtr = m_DockedWindowToNode.Find(idSuffix))
+            return *nodePtr;
+    }
+
+    TEString stripped = StripWindowIdSuffix(name);
+    if (stripped != name)
+    {
+        if (const uint32_t *nodePtr = m_DockedWindowToNode.Find(stripped))
+            return *nodePtr;
+    }
+    return 0;
+}
+
+bool ForgeUIAPI::IsCurrentWindowClippedOut() const
+{
+    if (m_WindowStack.IsEmpty())
+        return false;
+    return m_WindowStack.Back().isClippedOut;
+}
+
 ForgeUIAPI::WindowLayoutState *ForgeUIAPI::CurrentWindowLayout()
 {
     if (m_WindowStack.IsEmpty())
@@ -366,20 +555,23 @@ TEVector2 ForgeUIAPI::AllocateItem(float width, float height)
         return {0.0f, 0.0f};
     }
 
+    const float itemSpacingY = GetEffectiveStyleVarVec2(kForgeVar_ItemSpacing, {8.0f, 6.0f}).y;
+    const float leftX = win->columns.active ? win->columns.startX[win->columns.current] : win->startX;
     TEVector2 itemPos;
     if (win->sameLine)
     {
         itemPos = win->cursor;
-        win->cursor.x += width + win->sameLineSpacing;
         win->lineHeight = Max(win->lineHeight, height);
         win->sameLine = false;
+        win->cursor.x = leftX;
+        win->cursor.y = itemPos.y + win->lineHeight + itemSpacingY;
     }
     else
     {
         itemPos = win->cursor;
-        win->cursor.y += height + 6.0f;
-        win->cursor.x = win->columns.active ? win->columns.startX[win->columns.current] : win->startX;
         win->lineHeight = height;
+        win->cursor.y = itemPos.y + height + itemSpacingY;
+        win->cursor.x = leftX;
     }
 
     m_LastItemMin = itemPos;
@@ -397,38 +589,175 @@ bool ForgeUIAPI::Begin(const TEString &name, bool *open, int flags)
     if (!ctx)
         return false;
 
+    bool hasExplicitPos =
+        m_HasNextWindowPos && (m_NextWindowPosCond != kForgeCond_FirstUseEver && m_NextWindowPosCond != kForgeCond_Appearing);
+    bool hasExplicitSize =
+        m_HasNextWindowSize && (m_NextWindowSizeCond != kForgeCond_FirstUseEver && m_NextWindowSizeCond != kForgeCond_Appearing);
+    uint32_t dockedNodeId = FindDockedNodeForWindow(name);
+
     float posX = m_HasNextWindowPos ? m_NextWindowPos.x : 0.0f;
     float posY = m_HasNextWindowPos ? m_NextWindowPos.y : 0.0f;
     float width = m_HasNextWindowSize ? m_NextWindowSize.x : 400.0f;
     float height = m_HasNextWindowSize ? m_NextWindowSize.y : 300.0f;
 
+    bool isDocked = false;
+    if (dockedNodeId != 0 && m_HasDockSpace && !hasExplicitPos && !hasExplicitSize)
+    {
+        forge::ForgeRect r = forge::GetDockNodeRect(dockedNodeId, ctx);
+        if (r.w > 1.0f && r.h > 1.0f)
+        {
+            float rootW = Max(1.0f, ctx->RootWidth());
+            float rootH = Max(1.0f, ctx->RootHeight());
+            float sx = m_LastDockSpaceSize.x / rootW;
+            float sy = m_LastDockSpaceSize.y / rootH;
+            posX = m_LastDockSpacePos.x + r.x * sx;
+            posY = m_LastDockSpacePos.y + r.y * sy;
+            width = r.w * sx;
+            height = r.h * sy;
+            isDocked = true;
+        }
+    }
+
     m_HasNextWindowPos = false;
     m_HasNextWindowSize = false;
+    m_NextWindowPosCond = 0;
+    m_NextWindowSizeCond = 0;
 
-    bool noTitleBar = (flags & (1 << 0)) != 0;   // TimeGUIWindowFlags_NoTitleBar
-    bool noBackground = (flags & (1 << 7)) != 0; // TimeGUIWindowFlags_NoBackground
+    bool noTitleBar = (flags & kForgeWin_NoTitleBar) != 0;
+    bool noBackground = (flags & kForgeWin_NoBackground) != 0;
+    bool hasMenuBar = (flags & kForgeWin_MenuBar) != 0;
+
+    TEVector2 winPad = GetEffectiveStyleVarVec2(kForgeVar_WindowPadding,
+                                                noTitleBar ? TEVector2(0.0f, 0.0f) : TEVector2(10.0f, 8.0f));
+    float titleH = noTitleBar ? 0.0f : 26.0f;
+    float winRounding = isDocked ? 0.0f : GetEffectiveStyleVarFloat(kForgeVar_WindowRounding, noTitleBar ? 0.0f : 4.0f);
+
+    bool isClippedOut = false;
+    if (isDocked)
+    {
+        if (const TEArray<TEString> *tabs = m_DockNodeTabs.Find(dockedNodeId))
+        {
+            if (tabs->Size() > 1)
+            {
+                TEString *activePtr = m_ActiveDockTab.Find(dockedNodeId);
+                if (!activePtr || activePtr->IsEmpty())
+                {
+                    m_ActiveDockTab[dockedNodeId] = (*tabs)[0];
+                    activePtr = m_ActiveDockTab.Find(dockedNodeId);
+                }
+                TEString activeKey = activePtr ? *activePtr : (*tabs)[0];
+                TEString myKey = name;
+                int tripleHash = name.Find("###");
+                if (tripleHash >= 0)
+                    myKey = name.Mid(static_cast<size_t>(tripleHash + 3));
+                else
+                    myKey = StripWindowIdSuffix(name);
+
+                bool matchesActive = (activeKey == name || activeKey == myKey || activeKey == StripWindowIdSuffix(name));
+                isClippedOut = !matchesActive;
+            }
+        }
+    }
 
     WindowLayoutState winState{};
+    winState.name = name;
     winState.pos = {posX, posY};
     winState.size = {width, height};
-    winState.startX = posX + (noTitleBar ? 0.0f : 12.0f);
-    winState.startY = posY + (noTitleBar ? 0.0f : 36.0f);
+    winState.padX = winPad.x;
+    winState.padY = winPad.y;
+    winState.startX = posX + winPad.x;
+    winState.startY = posY + titleH + (hasMenuBar ? 24.0f : 0.0f) + winPad.y;
     winState.cursor = {winState.startX, winState.startY};
     winState.lineHeight = 0.0f;
     winState.sameLine = false;
     winState.isChild = false;
+    winState.isNoTitleBar = noTitleBar;
+    winState.isClippedOut = isClippedOut;
     m_WindowStack.Add(winState);
+
+    if (isClippedOut)
+    {
+        ctx->GetDrawList().PushClipRect(forge::ForgeVec4(0.0f, 0.0f, 0.0f, 0.0f));
+        return false;
+    }
+
+    ctx->GetDrawList().PushClipRect(forge::ForgeVec4(posX, posY, posX + width, posY + height));
 
     if (!noBackground)
     {
+        TEColor bg = GetEffectiveStyleColor(UIStyleCol_WindowBg, TEColor(0.118f, 0.125f, 0.141f, 1.0f));
         ctx->GetDrawList().AddRoundedRect(forge::ForgeVec2(posX, posY), forge::ForgeVec2(posX + width, posY + height),
-                                          noTitleBar ? 0.0f : 6.0f, 0xFF1E2024);
+                                          winRounding, ToRGBA(bg));
+        if (isDocked)
+        {
+            TEColor border = GetEffectiveStyleColor(UIStyleCol_Border, TEColor(0.24f, 0.27f, 0.32f, 0.55f));
+            ctx->GetDrawList().AddBorder(forge::ForgeVec2(posX, posY), forge::ForgeVec2(posX + width, posY + height),
+                                         0.0f, 1.0f, ToRGBA(border));
+        }
     }
+
     if (!noTitleBar)
     {
-        ctx->GetDrawList().AddRoundedRect(forge::ForgeVec2(posX, posY), forge::ForgeVec2(posX + width, posY + 28.0f),
-                                          6.0f, 0xFF282C34);
-        DrawString(posX + 10.0f, posY + 7.0f, 0xFFFFFFFF, name);
+        TEColor titleCol = GetEffectiveStyleColor(UIStyleCol_TitleBg, TEColor(0.10f, 0.11f, 0.13f, 1.0f));
+        ctx->GetDrawList().AddRoundedRect(forge::ForgeVec2(posX, posY), forge::ForgeVec2(posX + width, posY + titleH),
+                                          winRounding, ToRGBA(titleCol));
+        ctx->GetDrawList().AddRect(forge::ForgeVec2(posX, posY + titleH - 1.0f),
+                                   forge::ForgeVec2(posX + width, posY + titleH), 0xFF332B26);
+
+        const TEArray<TEString> *tabs = isDocked ? m_DockNodeTabs.Find(dockedNodeId) : nullptr;
+        if (tabs && tabs->Size() > 1)
+        {
+            bool alreadyDrawn = false;
+            for (const auto &entry : m_DockTabsDrawnFrame)
+            {
+                if (entry.Key == dockedNodeId && entry.Value == m_FrameCounter)
+                {
+                    alreadyDrawn = true;
+                    break;
+                }
+            }
+            if (!alreadyDrawn)
+            {
+                m_DockTabsDrawnFrame.Add({dockedNodeId, m_FrameCounter});
+                float tabX = posX + 4.0f;
+                TEVector2 mp = GetMousePos();
+                auto &input = ctx->GetInput();
+                TEString activeKey = m_ActiveDockTab.Find(dockedNodeId) ? m_ActiveDockTab[dockedNodeId] : (*tabs)[0];
+                for (size_t i = 0; i < tabs->Size(); ++i)
+                {
+                    const TEString &tabId = (*tabs)[i];
+                    TEString tabLabel = StripWindowIdSuffix(tabId);
+                    forge::ForgeVec2 tSz = ctx->GetFont().MeasureText(tabLabel.c_str(), 13.0f);
+                    float tabW = Max(68.0f, tSz.x + 20.0f);
+                    bool tabHovered = (mp.x >= tabX && mp.x <= tabX + tabW && mp.y >= posY + 2.0f && mp.y <= posY + titleH);
+                    bool isActiveTab = (activeKey == tabId);
+                    if (tabHovered && input.mousePressed[0])
+                    {
+                        m_ActiveDockTab[dockedNodeId] = tabId;
+                        isActiveTab = true;
+                    }
+                    uint32_t tabBg = isActiveTab ? ToRGBA(GetEffectiveStyleColor(UIStyleCol_TabSelected, TEColor(0.18f, 0.21f, 0.26f, 1.0f)))
+                                                 : (tabHovered ? ToRGBA(GetEffectiveStyleColor(UIStyleCol_TabHovered, TEColor(0.16f, 0.18f, 0.22f, 1.0f)))
+                                                               : ToRGBA(GetEffectiveStyleColor(UIStyleCol_Tab, TEColor(0.12f, 0.13f, 0.15f, 1.0f))));
+                    ctx->GetDrawList().AddRoundedRect(forge::ForgeVec2(tabX, posY + 2.0f),
+                                                      forge::ForgeVec2(tabX + tabW, posY + titleH - 1.0f), 4.0f, tabBg);
+                    if (isActiveTab)
+                    {
+                        ctx->GetDrawList().AddRect(forge::ForgeVec2(tabX + 2.0f, posY + titleH - 3.0f),
+                                                   forge::ForgeVec2(tabX + tabW - 2.0f, posY + titleH - 1.0f), 0xFFFEBE38);
+                    }
+                    DrawString(tabX + 10.0f, posY + 6.0f, isActiveTab ? 0xFFF8F4F0 : 0xFFAFA69E, tabLabel, 13.0f);
+                    tabX += tabW + 4.0f;
+                }
+            }
+        }
+        else
+        {
+            TEString displayTitle = StripWindowIdSuffix(name);
+            DrawString(posX + 10.0f, posY + 6.0f,
+                       ToRGBA(GetEffectiveStyleColor(UIStyleCol_Text, TEColor(0.95f, 0.96f, 0.98f, 1.0f))),
+                       displayTitle, 13.0f);
+        }
     }
 
     return true;
@@ -436,6 +765,9 @@ bool ForgeUIAPI::Begin(const TEString &name, bool *open, int flags)
 
 void ForgeUIAPI::End()
 {
+    auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
+    if (ctx && !m_WindowStack.IsEmpty())
+        ctx->GetDrawList().PopClipRect();
     if (!m_WindowStack.IsEmpty())
         m_WindowStack.pop_back();
 }
@@ -449,6 +781,8 @@ bool ForgeUIAPI::BeginChild(const TEString &strId, const TEVector2 &size, bool b
     WindowLayoutState *parent = CurrentWindowLayout();
     float posX = parent ? parent->cursor.x : 0.0f;
     float posY = parent ? parent->cursor.y : 0.0f;
+    if (parent)
+        parent->sameLine = false;
 
     float availW = 300.0f;
     float availH = 200.0f;
@@ -463,32 +797,40 @@ bool ForgeUIAPI::BeginChild(const TEString &strId, const TEVector2 &size, bool b
     float childH = (size.y > 0.0f) ? size.y : ((size.y < 0.0f) ? Max(10.0f, availH + size.y) : availH);
 
     WindowLayoutState childState{};
+    childState.name = strId;
     childState.pos = {posX, posY};
     childState.size = {childW, childH};
-    childState.startX = posX + 8.0f;
-    childState.startY = posY + 8.0f;
+    childState.padX = 0.0f;
+    childState.padY = 0.0f;
+    childState.startX = posX;
+    childState.startY = posY;
     childState.cursor = {childState.startX, childState.startY};
     childState.isChild = true;
+    childState.isNoTitleBar = true;
+    childState.isClippedOut = parent ? parent->isClippedOut : false;
     m_WindowStack.Add(childState);
 
-    // Draw background if childBg is pushed
-    if (!m_ChildBgColors.IsEmpty())
+    if (!childState.isClippedOut)
     {
-        TEVector4 bgCol = m_ChildBgColors.Back();
-        if (bgCol.w > 0.0f)
+        TEColor bgCol = GetEffectiveStyleColor(UIStyleCol_ChildBg, TEColor(0.0f, 0.0f, 0.0f, 0.0f));
+        if (bgCol.a > 0.0f)
         {
+            float childRounding = GetEffectiveStyleVarFloat(kForgeVar_ChildRounding, 0.0f);
             ctx->GetDrawList().AddRoundedRect(forge::ForgeVec2(posX, posY),
-                                              forge::ForgeVec2(posX + childW, posY + childH), 4.0f, ToRGBA(bgCol));
+                                              forge::ForgeVec2(posX + childW, posY + childH), childRounding,
+                                              ToRGBA(bgCol));
+        }
+        if (border)
+        {
+            TEColor borderCol = GetEffectiveStyleColor(UIStyleCol_Border, TEColor(0.32f, 0.35f, 0.40f, 0.45f));
+            ctx->GetDrawList().AddBorder(forge::ForgeVec2(posX, posY), forge::ForgeVec2(posX + childW, posY + childH),
+                                         4.0f, 1.0f, ToRGBA(borderCol));
         }
     }
-    if (border)
-    {
-        ctx->GetDrawList().AddBorder(forge::ForgeVec2(posX, posY), forge::ForgeVec2(posX + childW, posY + childH), 4.0f,
-                                     1.0f, 0x44FFFFFF);
-    }
 
-    ctx->GetDrawList().PushClipRect(forge::ForgeVec4(posX, posY, posX + childW, posY + childH));
-    return true;
+    ctx->GetDrawList().PushClipRect(childState.isClippedOut ? forge::ForgeVec4(0.0f, 0.0f, 0.0f, 0.0f)
+                                                            : forge::ForgeVec4(posX, posY, posX + childW, posY + childH));
+    return !childState.isClippedOut;
 }
 
 void ForgeUIAPI::EndChild()
@@ -506,29 +848,148 @@ void ForgeUIAPI::EndChild()
         auto *parent = CurrentWindowLayout();
         if (parent)
         {
+            m_LastItemMin = finishedChild.pos;
+            m_LastItemMax = finishedChild.pos + finishedChild.size;
+            m_LastItemSize = finishedChild.size;
+            parent->lineHeight = finishedChild.size.y;
             parent->cursor.y = Max(parent->cursor.y, finishedChild.pos.y + finishedChild.size.y);
+            parent->cursor.x = parent->columns.active ? parent->columns.startX[parent->columns.current] : parent->startX;
         }
     }
 }
 
-bool ForgeUIAPI::BeginMenuBar() { return true; }
+bool ForgeUIAPI::BeginMenuBar()
+{
+    auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
+    auto *win = CurrentWindowLayout();
+    if (!ctx || !win || win->isClippedOut)
+        return false;
 
-void ForgeUIAPI::EndMenuBar() {}
+    const float barH = 24.0f;
+    m_MenuBarSavedCursor = win->cursor;
+    TEColor barBg = GetEffectiveStyleColor(UIStyleCol_MenuBarBg, TEColor(0.095f, 0.105f, 0.120f, 1.0f));
+    ctx->GetDrawList().AddRect(forge::ForgeVec2(win->pos.x, win->pos.y),
+                               forge::ForgeVec2(win->pos.x + win->size.x, win->pos.y + barH), ToRGBA(barBg));
+    ctx->GetDrawList().AddRect(forge::ForgeVec2(win->pos.x, win->pos.y + barH - 1.0f),
+                               forge::ForgeVec2(win->pos.x + win->size.x, win->pos.y + barH), 0xFF332B26);
+    win->cursor = {win->pos.x + 6.0f, win->pos.y + 1.0f};
+    win->lineHeight = 22.0f;
+    win->sameLine = false;
+    m_InMenuBar = true;
+    return true;
+}
 
-bool ForgeUIAPI::BeginMenu(const TEString &label, bool enabled) { return false; }
+void ForgeUIAPI::EndMenuBar()
+{
+    m_InMenuBar = false;
+    if (auto *win = CurrentWindowLayout())
+    {
+        win->cursor = m_MenuBarSavedCursor;
+        win->sameLine = false;
+        win->lineHeight = 0.0f;
+    }
+}
 
-void ForgeUIAPI::EndMenu() {}
+bool ForgeUIAPI::BeginMenu(const TEString &label, bool enabled)
+{
+    auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
+    if (!ctx || !m_InMenuBar)
+        return false;
+
+    TEString displayLabel = StripWindowIdSuffix(label);
+    forge::ForgeVec2 ts = ctx->GetFont().MeasureText(displayLabel.c_str(), 12.5f);
+    float itemW = ts.x + 16.0f;
+    float itemH = 22.0f;
+    auto *win = CurrentWindowLayout();
+    TEVector2 pos = win ? win->cursor : TEVector2(0.0f, 0.0f);
+    if (win)
+    {
+        win->cursor.x += itemW + 2.0f;
+    }
+
+    uint32_t id = GetID(label);
+    TEVector2 mp = GetMousePos();
+    bool hovered = enabled && (mp.x >= pos.x && mp.x <= pos.x + itemW && mp.y >= pos.y && mp.y <= pos.y + itemH);
+    auto &input = ctx->GetInput();
+    if (hovered && input.mousePressed[0])
+    {
+        m_OpenMenuId = (m_OpenMenuId == id) ? 0 : id;
+    }
+    bool isOpen = (m_OpenMenuId == id);
+    if (hovered || isOpen)
+    {
+        uint32_t bg = isOpen ? 0xFF3E3126 : 0xFF2D2724;
+        ctx->GetDrawList().AddRoundedRect(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(itemW, itemH)), 4.0f, bg);
+    }
+    DrawString(pos.x + 8.0f, pos.y + 4.0f, enabled ? 0xFFF8F3F0 : 0x80808088, displayLabel, 12.5f);
+    if (!isOpen)
+        return false;
+
+    WindowLayoutState menuState{};
+    menuState.name = label;
+    menuState.pos = {pos.x, pos.y + itemH + 1.0f};
+    menuState.size = {220.0f, 260.0f};
+    menuState.startX = menuState.pos.x + 4.0f;
+    menuState.startY = menuState.pos.y + 4.0f;
+    menuState.padX = 4.0f;
+    menuState.padY = 4.0f;
+    menuState.cursor = {menuState.startX, menuState.startY};
+    menuState.isChild = true;
+    menuState.isNoTitleBar = true;
+    m_WindowStack.Add(menuState);
+    ctx->GetDrawList().AddRoundedRect(ToForgeVec2(menuState.pos), ToForgeVec2(menuState.pos + menuState.size), 6.0f,
+                                      0xF81B1816);
+    ctx->GetDrawList().AddBorder(ToForgeVec2(menuState.pos), ToForgeVec2(menuState.pos + menuState.size), 6.0f, 1.0f,
+                                 0xFF443A34);
+    ctx->GetDrawList().PushClipRect(
+        forge::ForgeVec4(menuState.pos.x, menuState.pos.y, menuState.pos.x + menuState.size.x,
+                         menuState.pos.y + menuState.size.y));
+    return true;
+}
+
+void ForgeUIAPI::EndMenu()
+{
+    auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
+    if (ctx && !m_WindowStack.IsEmpty())
+        ctx->GetDrawList().PopClipRect();
+    if (!m_WindowStack.IsEmpty())
+        m_WindowStack.pop_back();
+}
 
 bool ForgeUIAPI::MenuItem(const TEString &label, const TEString &shortcut, bool selected, bool enabled)
 {
-    if (!enabled)
+    auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
+    if (!ctx)
         return false;
-    return Button(label, TEVector2(0, 24.0f));
+    auto *win = CurrentWindowLayout();
+    float itemW = win ? Max(120.0f, win->size.x - win->padX * 2.0f) : 180.0f;
+    float itemH = 22.0f;
+    TEVector2 pos = AllocateItem(itemW, itemH);
+    TEVector2 mp = GetMousePos();
+    bool hovered = enabled && !IsCurrentWindowClippedOut() &&
+                   (mp.x >= pos.x && mp.x <= pos.x + itemW && mp.y >= pos.y && mp.y <= pos.y + itemH);
+    if (hovered || selected)
+    {
+        ctx->GetDrawList().AddRoundedRect(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(itemW, itemH)), 4.0f,
+                                          hovered ? 0xFF47372B : 0xFF332922);
+    }
+    TEString displayLabel = StripWindowIdSuffix(label);
+    DrawString(pos.x + 8.0f, pos.y + 4.0f, enabled ? 0xFFF8F3F0 : 0x80808088, displayLabel, 12.5f);
+    if (!shortcut.IsEmpty())
+    {
+        forge::ForgeVec2 ss = ctx->GetFont().MeasureText(shortcut.c_str(), 12.0f);
+        DrawString(pos.x + itemW - ss.x - 8.0f, pos.y + 4.0f, 0xFF9EA5B2, shortcut, 12.0f);
+    }
+    bool clicked = hovered && ctx->GetInput().mousePressed[0];
+    if (clicked)
+        m_OpenMenuId = 0;
+    return clicked;
 }
 
 bool ForgeUIAPI::MenuItem(const TEString &label, const TEString &shortcut, bool *p_selected, bool enabled)
 {
-    bool clicked = MenuItem(label, shortcut, p_selected ? *p_selected : false, enabled);
+    bool sel = p_selected ? *p_selected : false;
+    bool clicked = MenuItem(label, shortcut, sel, enabled);
     if (clicked && p_selected)
         *p_selected = !(*p_selected);
     return clicked;
@@ -550,39 +1011,37 @@ bool ForgeUIAPI::Button(const TEString &label, const TEVector2 &size)
     TEVector2 pos = AllocateItem(btnW, btnH);
 
     TEVector2 mousePos = GetMousePos();
-    bool hovered =
-        (mousePos.x >= pos.x && mousePos.x <= pos.x + btnW && mousePos.y >= pos.y && mousePos.y <= pos.y + btnH);
+    bool clipped = IsCurrentWindowClippedOut();
+    bool hovered = !clipped &&
+                   (mousePos.x >= pos.x && mousePos.x <= pos.x + btnW && mousePos.y >= pos.y && mousePos.y <= pos.y + btnH);
 
     auto &input = ctx->GetInput();
     bool clicked = hovered && input.mousePressed[0];
 
-    // Determine button background color
-    uint32_t bgCol = hovered ? (input.mouseDown[0] ? 0xFF263248 : 0xFF3D4A5E) : 0xFF2A2E35;
-    if (!m_ButtonColors.IsEmpty())
-    {
-        bgCol = ToRGBA(m_ButtonColors.Back());
-    }
+    // Determine button background color from live theme/style stack
+    TEColor normalCol = GetEffectiveStyleColor(UIStyleCol_Button, TEColor(0.165f, 0.180f, 0.208f, 1.0f));
+    TEColor hoverCol = GetEffectiveStyleColor(UIStyleCol_ButtonHovered, TEColor(0.24f, 0.29f, 0.37f, 1.0f));
+    TEColor activeCol = GetEffectiveStyleColor(UIStyleCol_ButtonActive, TEColor(0.15f, 0.20f, 0.28f, 1.0f));
+    uint32_t bgCol = ToRGBA(hovered ? (input.mouseDown[0] ? activeCol : hoverCol) : normalCol);
 
-    float rounding = m_FrameRoundings.IsEmpty() ? 4.0f : m_FrameRoundings.Back();
+    float rounding = GetEffectiveStyleVarFloat(kForgeVar_FrameRounding, 4.0f);
 
     if ((bgCol >> 24) > 0)
     {
         ctx->GetDrawList().AddRoundedRect(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(btnW, btnH)), rounding, bgCol);
         ctx->GetDrawList().AddBorder(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(btnW, btnH)), rounding, 1.0f,
-                                     hovered ? 0xFF667799 : 0xFF3E4654);
+                                     hovered ? 0xFF997766 : 0xFF54463E);
     }
 
     // Strip ## id suffix for rendering
-    TEString displayLabel = label;
-    int hashIdx = displayLabel.Find("##");
-    if (hashIdx >= 0)
-        displayLabel = displayLabel.Left(static_cast<size_t>(hashIdx));
+    TEString displayLabel = StripWindowIdSuffix(label);
 
-    float textW = static_cast<float>(displayLabel.Length() * 8);
-    float textX = pos.x + Max(8.0f, (btnW - textW) * 0.5f);
+    forge::ForgeVec2 textSz = ctx->GetFont().MeasureText(displayLabel.c_str(), 14.0f);
+    float textX = pos.x + Max(6.0f, (btnW - textSz.x) * 0.5f);
     float textY = pos.y + Max(4.0f, (btnH - 14.0f) * 0.5f);
 
-    DrawString(textX, textY, 0xFFFFFFFF, displayLabel);
+    uint32_t textCol = ToRGBA(GetEffectiveStyleColor(UIStyleCol_Text, TEColor(0.95f, 0.96f, 0.98f, 1.0f)));
+    DrawString(textX, textY, textCol, displayLabel);
     return clicked;
 }
 
@@ -590,11 +1049,20 @@ bool ForgeUIAPI::SmallButton(const TEString &label) { return Button(label, TEVec
 
 bool ForgeUIAPI::InvisibleButton(const TEString &strId, const TEVector2 &size, int flags)
 {
-    AllocateItem(size.x, size.y);
-    return false;
+    TEVector2 pos = AllocateItem(size.x, size.y);
+    auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
+    if (!ctx || IsCurrentWindowClippedOut())
+        return false;
+    TEVector2 mousePos = GetMousePos();
+    bool hovered =
+        (mousePos.x >= pos.x && mousePos.x <= pos.x + size.x && mousePos.y >= pos.y && mousePos.y <= pos.y + size.y);
+    return hovered && ctx->GetInput().mousePressed[0];
 }
 
-void ForgeUIAPI::Text(const TEString &text) { TextColored(TEColor(1.0f, 1.0f, 1.0f, 1.0f), text); }
+void ForgeUIAPI::Text(const TEString &text)
+{
+    TextColored(GetEffectiveStyleColor(UIStyleCol_Text, TEColor(0.95f, 0.96f, 0.98f, 1.0f)), text);
+}
 
 void ForgeUIAPI::TextUnformatted(const TEString &text) { Text(text); }
 
@@ -604,14 +1072,18 @@ void ForgeUIAPI::TextColored(const TEColor &color, const TEString &text)
     if (!ctx)
         return;
 
-    float textW = static_cast<float>(text.Length() * 8 + 4);
+    forge::ForgeVec2 measured = ctx->GetFont().MeasureText(text.c_str(), 14.0f);
+    float textW = Max(measured.x, static_cast<float>(text.Length() * 6)) + 2.0f;
     float textH = 18.0f;
     TEVector2 pos = AllocateItem(textW, textH);
 
-    DrawString(pos.x, pos.y, ToRGBA(color), text);
+    DrawString(pos.x, pos.y + 1.0f, ToRGBA(color), text);
 }
 
-void ForgeUIAPI::TextDisabled(const TEString &text) { TextColored(TEColor(0.5f, 0.5f, 0.5f, 1.0f), text); }
+void ForgeUIAPI::TextDisabled(const TEString &text)
+{
+    TextColored(GetEffectiveStyleColor(UIStyleCol_TextDisabled, TEColor(0.55f, 0.58f, 0.62f, 1.0f)), text);
+}
 
 void ForgeUIAPI::TextWrapped(const TEString &text) { Text(text); }
 
@@ -626,24 +1098,24 @@ bool ForgeUIAPI::Checkbox(const TEString &label, bool *checked)
     TEVector2 pos = AllocateItem(totalW, boxSize);
 
     TEVector2 mousePos = GetMousePos();
-    bool hovered =
-        (mousePos.x >= pos.x && mousePos.x <= pos.x + totalW && mousePos.y >= pos.y && mousePos.y <= pos.y + boxSize);
+    bool hovered = !IsCurrentWindowClippedOut() &&
+                   (mousePos.x >= pos.x && mousePos.x <= pos.x + totalW && mousePos.y >= pos.y && mousePos.y <= pos.y + boxSize);
 
     auto &input = ctx->GetInput();
     bool clicked = hovered && input.mousePressed[0];
     if (clicked && checked)
         *checked = !(*checked);
 
-    // Draw checkbox box
+    // Draw checkbox box (ABGR: 0xAABBGGRR)
     ctx->GetDrawList().AddRoundedRect(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(boxSize, boxSize)), 3.0f,
-                                      0xFF1E222A);
+                                      0xFF2A221E);
     ctx->GetDrawList().AddBorder(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(boxSize, boxSize)), 3.0f, 1.0f,
-                                 hovered ? 0xFF5090FF : 0xFF404855);
+                                 hovered ? 0xFFFF9050 : 0xFF554840);
 
     if (checked && *checked)
     {
         ctx->GetDrawList().AddRect(ToForgeVec2(pos + TEVector2(4.0f, 4.0f)),
-                                   ToForgeVec2(pos + TEVector2(boxSize - 4.0f, boxSize - 4.0f)), 0xFF5090FF);
+                                   ToForgeVec2(pos + TEVector2(boxSize - 4.0f, boxSize - 4.0f)), 0xFFFF9050);
     }
 
     DrawString(pos.x + boxSize + 6.0f, pos.y + 2.0f, 0xFFFFFFFF, label);
@@ -690,45 +1162,39 @@ bool ForgeUIAPI::SliderInt(const TEString &label, int *v, int v_min, int v_max, 
 bool ForgeUIAPI::DragFloat(const TEString &label, float *value, float speed, float min, float max,
                            const TEString &format, int flags)
 {
-    return SliderFloat(label, value, min, max, format, flags);
+    return forge::DragFloat(std::string_view(label.c_str(), label.Length()), value, speed, min, max,
+                            format.IsEmpty() ? "%.2f" : format.c_str(),
+                            static_cast<forge::ForgeContext *>(m_Context));
 }
 
 bool ForgeUIAPI::DragFloat2(const TEString &label, float *v, float speed, float min, float max, const TEString &format,
                             int flags)
 {
-    if (!v)
-        return false;
-    bool c1 = SliderFloat(label + ".x", &v[0], min, max, format, flags);
-    bool c2 = SliderFloat(label + ".y", &v[1], min, max, format, flags);
-    return c1 || c2;
+    return forge::DragFloat2(std::string_view(label.c_str(), label.Length()), v, speed, min, max,
+                             format.IsEmpty() ? "%.2f" : format.c_str(),
+                             static_cast<forge::ForgeContext *>(m_Context));
 }
 
 bool ForgeUIAPI::DragFloat3(const TEString &label, float *v, float speed, float min, float max, const TEString &format,
                             int flags)
 {
-    if (!v)
-        return false;
-    bool c1 = SliderFloat(label + ".x", &v[0], min, max, format, flags);
-    bool c2 = SliderFloat(label + ".y", &v[1], min, max, format, flags);
-    bool c3 = SliderFloat(label + ".z", &v[2], min, max, format, flags);
-    return c1 || c2 || c3;
+    return forge::DragFloat3(std::string_view(label.c_str(), label.Length()), v, speed, min, max,
+                             format.IsEmpty() ? "%.2f" : format.c_str(),
+                             static_cast<forge::ForgeContext *>(m_Context));
 }
 
 bool ForgeUIAPI::DragFloat4(const TEString &label, float *v, float speed, float min, float max, const TEString &format,
                             int flags)
 {
-    if (!v)
-        return false;
-    bool c1 = SliderFloat(label + ".x", &v[0], min, max, format, flags);
-    bool c2 = SliderFloat(label + ".y", &v[1], min, max, format, flags);
-    bool c3 = SliderFloat(label + ".z", &v[2], min, max, format, flags);
-    bool c4 = SliderFloat(label + ".w", &v[3], min, max, format, flags);
-    return c1 || c2 || c3 || c4;
+    return forge::DragFloat4(std::string_view(label.c_str(), label.Length()), v, speed, min, max,
+                             format.IsEmpty() ? "%.2f" : format.c_str(),
+                             static_cast<forge::ForgeContext *>(m_Context));
 }
 
 bool ForgeUIAPI::DragInt(const TEString &label, int *v, float speed, int min, int max)
 {
-    return SliderInt(label, v, min, max);
+    return forge::DragInt(std::string_view(label.c_str(), label.Length()), reinterpret_cast<int32_t *>(v), speed, min,
+                          max, static_cast<forge::ForgeContext *>(m_Context));
 }
 
 // -------------------------------------------------------------------------
@@ -741,21 +1207,69 @@ bool ForgeUIAPI::InputText(const TEString &label, TEString &value, int flags)
         return false;
 
     TEVector2 avail = GetContentRegionAvail();
-    float boxW = Min(220.0f, avail.x);
+    float requestedW = CalcItemWidth();
+    m_HasNextItemWidth = false;
+    float boxW = Min(requestedW > 0.0f ? requestedW : 220.0f, Max(40.0f, avail.x));
     float boxH = 28.0f;
     TEVector2 pos = AllocateItem(boxW, boxH);
 
+    bool clipped = IsCurrentWindowClippedOut();
     TEVector2 mousePos = GetMousePos();
-    bool hovered =
-        (mousePos.x >= pos.x && mousePos.x <= pos.x + boxW && mousePos.y >= pos.y && mousePos.y <= pos.y + boxH);
+    bool hovered = !clipped &&
+                   (mousePos.x >= pos.x && mousePos.x <= pos.x + boxW && mousePos.y >= pos.y && mousePos.y <= pos.y + boxH);
+
+    auto &input = ctx->GetInput();
+    uint32_t itemId = GetID(label);
+    if (!clipped && input.mousePressed[0])
+    {
+        if (hovered)
+            m_FocusedInputId = itemId;
+        else if (m_FocusedInputId == itemId)
+            m_FocusedInputId = 0;
+    }
+
+    bool focused = !clipped && (m_FocusedInputId == itemId);
+    bool changed = false;
+    if (focused)
+    {
+        if (input.keyEscape || input.keyEnter)
+        {
+            m_FocusedInputId = 0;
+            focused = false;
+        }
+        else
+        {
+            if (input.keyBackspace && !value.IsEmpty())
+            {
+                value = value.Left(value.Length() - 1);
+                changed = true;
+            }
+            if (input.textInputLength > 0)
+            {
+                value += TEString(input.textInputBuffer);
+                changed = true;
+            }
+        }
+    }
 
     // Draw input box background & border
-    ctx->GetDrawList().AddRoundedRect(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(boxW, boxH)), 4.0f, 0xFF1A1C20);
-    ctx->GetDrawList().AddBorder(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(boxW, boxH)), 4.0f, 1.0f,
-                                 hovered ? 0xFF4080DF : 0xFF353A45);
+    uint32_t borderCol = focused ? 0xFFFEBE38 : (hovered ? 0xFFDF8040 : 0xFF453A35);
+    ctx->GetDrawList().AddRoundedRect(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(boxW, boxH)), 4.0f, 0xFF201C1A);
+    ctx->GetDrawList().AddBorder(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(boxW, boxH)), 4.0f, 1.0f, borderCol);
 
-    // Draw value string inside box
+    // Draw value string & caret clipped inside box bounds
+    ctx->GetDrawList().PushClipRect(forge::ForgeVec4(pos.x + 2.0f, pos.y, pos.x + boxW - 2.0f, pos.y + boxH));
     DrawString(pos.x + 8.0f, pos.y + 7.0f, 0xFFFFFFFF, value);
+
+    // Draw blinking caret when focused
+    if (focused && ((m_FrameCounter / 30) % 2 == 0))
+    {
+        forge::ForgeVec2 sz = ctx->GetFont().MeasureText(value.c_str(), 14.0f);
+        float caretX = pos.x + 8.0f + sz.x + 1.0f;
+        ctx->GetDrawList().AddRect(forge::ForgeVec2(caretX, pos.y + 5.0f),
+                                   forge::ForgeVec2(caretX + 1.5f, pos.y + boxH - 5.0f), 0xFFFEBE38);
+    }
+    ctx->GetDrawList().PopClipRect();
 
     // Draw label outside box (strip ## id)
     TEString displayLabel = label;
@@ -768,7 +1282,7 @@ bool ForgeUIAPI::InputText(const TEString &label, TEString &value, int flags)
         DrawString(pos.x + boxW + 8.0f, pos.y + 7.0f, 0xFFCCCCCC, displayLabel);
     }
 
-    return false;
+    return changed;
 }
 
 bool ForgeUIAPI::InputText(const TEString &label, char *buf, size_t bufSize, int flags)
@@ -788,7 +1302,12 @@ bool ForgeUIAPI::InputText(const TEString &label, char *buf, size_t bufSize, int
 
 bool ForgeUIAPI::InputTextWithHint(const TEString &label, const TEString &hint, TEString &value, int flags)
 {
-    return InputText(label, value, flags);
+    bool changed = InputText(label, value, flags);
+    if (value.IsEmpty() && !hint.IsEmpty())
+    {
+        DrawString(m_LastItemMin.x + 8.0f, m_LastItemMin.y + 7.0f, 0xFF7D8596, hint);
+    }
+    return changed;
 }
 
 bool ForgeUIAPI::InputTextWithHint(const TEString &label, const char *hint, char *buf, size_t bufSize, int flags)
@@ -803,12 +1322,14 @@ bool ForgeUIAPI::InputTextMultiline(const TEString &label, TEString &value, cons
 
 bool ForgeUIAPI::InputTextMultiline(const TEString &label, char *buf, size_t bufSize, const TEVector2 &size, int flags)
 {
-    return InputText(label, buf, bufSize, flags);
+    return forge::InputTextMultiline(std::string_view(label.c_str(), label.Length()), buf, bufSize, ToForgeVec2(size),
+                                     static_cast<forge::ForgeContext *>(m_Context));
 }
 
 bool ForgeUIAPI::InputInt(const TEString &label, int *v, int step, int step_fast, int flags)
 {
-    return SliderInt(label, v, -10000, 10000);
+    return forge::InputInt(std::string_view(label.c_str(), label.Length()), reinterpret_cast<int32_t *>(v), step,
+                           step_fast, static_cast<forge::ForgeContext *>(m_Context));
 }
 
 // -------------------------------------------------------------------------
@@ -837,7 +1358,9 @@ bool ForgeUIAPI::ColorPicker4(const TEString &label, float *col, int flags) { re
 
 bool ForgeUIAPI::ColorButton(const TEString &desc_id, const TEVector4 &col, int flags, const TEVector2 &size)
 {
-    return false;
+    return forge::ColorButton(std::string_view(desc_id.c_str(), desc_id.Length()),
+                              forge::ForgeColor(col.x, col.y, col.z, col.w), ToForgeVec2(size),
+                              static_cast<forge::ForgeContext *>(m_Context));
 }
 
 // -------------------------------------------------------------------------
@@ -853,25 +1376,117 @@ bool ForgeUIAPI::Combo(const TEString &label, int *currentItem, const char *cons
                            ctx);
 }
 
-bool ForgeUIAPI::BeginCombo(const TEString &label, const TEString &previewValue, int flags) { return false; }
+bool ForgeUIAPI::BeginCombo(const TEString &label, const TEString &previewValue, int flags)
+{
+    auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
+    if (!ctx)
+        return false;
 
-void ForgeUIAPI::EndCombo() {}
+    TEVector2 avail = GetContentRegionAvail();
+    float requestedW = CalcItemWidth();
+    m_HasNextItemWidth = false;
+    float comboW = Min(requestedW > 0.0f ? requestedW : 200.0f, Max(60.0f, avail.x));
+    float comboH = 26.0f;
+    TEVector2 pos = AllocateItem(comboW, comboH);
+
+    bool clipped = IsCurrentWindowClippedOut();
+    TEVector2 mp = GetMousePos();
+    bool hovered = !clipped && (mp.x >= pos.x && mp.x <= pos.x + comboW && mp.y >= pos.y && mp.y <= pos.y + comboH);
+
+    uint32_t id = GetID(label);
+    if (!clipped && hovered && ctx->GetInput().mousePressed[0])
+    {
+        m_OpenComboId = (m_OpenComboId == id) ? 0 : id;
+    }
+    bool isOpen = !clipped && (m_OpenComboId == id);
+
+    TEColor bgCol = GetEffectiveStyleColor(hovered ? UIStyleCol_FrameBgHovered : UIStyleCol_FrameBg,
+                                           TEColor(0.118f, 0.129f, 0.153f, 1.0f));
+    float rounding = GetEffectiveStyleVarFloat(kForgeVar_FrameRounding, 4.0f);
+    ctx->GetDrawList().AddRoundedRect(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(comboW, comboH)), rounding,
+                                      ToRGBA(bgCol));
+    ctx->GetDrawList().AddBorder(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(comboW, comboH)), rounding, 1.0f,
+                                 isOpen ? 0xFFFEBE38 : (hovered ? 0xFF997766 : 0xFF453A35));
+
+    ctx->GetDrawList().PushClipRect(forge::ForgeVec4(pos.x + 2.0f, pos.y, pos.x + comboW - 22.0f, pos.y + comboH));
+    DrawString(pos.x + 8.0f, pos.y + 6.0f,
+               ToRGBA(GetEffectiveStyleColor(UIStyleCol_Text, TEColor(0.95f, 0.96f, 0.98f, 1.0f))), previewValue,
+               12.5f);
+    ctx->GetDrawList().PopClipRect();
+
+    // Small downward chevron indicator
+    DrawString(pos.x + comboW - 15.0f, pos.y + 6.0f, 0xFFB5ACA4, "v", 11.5f);
+
+    if (!isOpen)
+        return false;
+
+    WindowLayoutState popupState{};
+    popupState.name = label + "##ComboPopup";
+    popupState.pos = {pos.x, pos.y + comboH + 2.0f};
+    popupState.size = {comboW, 180.0f};
+    popupState.startX = popupState.pos.x + 4.0f;
+    popupState.startY = popupState.pos.y + 4.0f;
+    popupState.padX = 4.0f;
+    popupState.padY = 4.0f;
+    popupState.cursor = {popupState.startX, popupState.startY};
+    popupState.isChild = true;
+    popupState.isNoTitleBar = true;
+    m_WindowStack.Add(popupState);
+    m_InComboPopup = true;
+    ctx->GetDrawList().AddRoundedRect(ToForgeVec2(popupState.pos), ToForgeVec2(popupState.pos + popupState.size), 6.0f,
+                                      0xF81B1816);
+    ctx->GetDrawList().AddBorder(ToForgeVec2(popupState.pos), ToForgeVec2(popupState.pos + popupState.size), 6.0f, 1.0f,
+                                 0xFF443A34);
+    ctx->GetDrawList().PushClipRect(
+        forge::ForgeVec4(popupState.pos.x, popupState.pos.y, popupState.pos.x + popupState.size.x,
+                         popupState.pos.y + popupState.size.y));
+    return true;
+}
+
+void ForgeUIAPI::EndCombo()
+{
+    auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
+    if (m_InComboPopup)
+    {
+        if (ctx && !m_WindowStack.IsEmpty())
+            ctx->GetDrawList().PopClipRect();
+        if (!m_WindowStack.IsEmpty())
+            m_WindowStack.pop_back();
+        m_InComboPopup = false;
+    }
+}
 
 bool ForgeUIAPI::Selectable(const TEString &label, bool selected, int flags, const TEVector2 &size)
 {
-    return Button(label, size);
+    auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
+    if (!ctx)
+        return false;
+
+    TEVector2 avail = GetContentRegionAvail();
+    float itemW = (size.x > 0.0f) ? size.x : Max(20.0f, avail.x);
+    float itemH = (size.y > 0.0f) ? size.y : 22.0f;
+    TEVector2 pos = AllocateItem(itemW, itemH);
+
+    bool clipped = IsCurrentWindowClippedOut();
+    TEVector2 mp = GetMousePos();
+    bool hovered = !clipped && (mp.x >= pos.x && mp.x <= pos.x + itemW && mp.y >= pos.y && mp.y <= pos.y + itemH);
+    if (hovered || selected)
+    {
+        ctx->GetDrawList().AddRoundedRect(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(itemW, itemH)), 4.0f,
+                                          hovered ? 0xFF47372B : 0xFF332922);
+    }
+    TEString displayLabel = StripWindowIdSuffix(label);
+    DrawString(pos.x + 8.0f, pos.y + 4.0f, 0xFFF8F3F0, displayLabel, 12.5f);
+    bool clicked = hovered && ctx->GetInput().mousePressed[0];
+    if (clicked && m_InComboPopup)
+        m_OpenComboId = 0;
+    return clicked;
 }
 
 bool ForgeUIAPI::Selectable(const TEString &label, bool *selected, int flags, const TEVector2 &size)
 {
-    if (!selected)
-        return false;
-    if (Button(label, size))
-    {
-        *selected = !(*selected);
-        return true;
-    }
-    return false;
+    return forge::Selectable(std::string_view(label.c_str(), label.Length()), selected, ToForgeVec2(size),
+                             static_cast<forge::ForgeContext *>(m_Context));
 }
 
 // -------------------------------------------------------------------------
@@ -892,7 +1507,9 @@ void ForgeUIAPI::Image(void *userTextureId, const TEVector2 &size, const TEVecto
 bool ForgeUIAPI::ImageButton(const TEString &strId, void *userTextureId, const TEVector2 &size, const TEVector2 &uv0,
                              const TEVector2 &uv1)
 {
-    return false;
+    uint64_t handle = reinterpret_cast<uintptr_t>(userTextureId);
+    return forge::ImageButton(std::string_view(strId.c_str(), strId.Length()), handle, ToForgeVec2(size),
+                              ToForgeVec2(uv0), ToForgeVec2(uv1), static_cast<forge::ForgeContext *>(m_Context));
 }
 
 void ForgeUIAPI::InvalidateTexture(void *userTextureId) {}
@@ -905,11 +1522,15 @@ void ForgeUIAPI::Separator()
     auto *win = CurrentWindowLayout();
     if (win)
     {
-        TEVector2 pos = AllocateItem(win->size.x - 24.0f, 2.0f);
+        float leftX = win->columns.active ? win->columns.startX[win->columns.current] : win->startX;
+        if (win->sameLine || win->cursor.x > leftX + 0.5f)
+            NewLine();
+        float sepW = Max(10.0f, win->size.x - (leftX - win->pos.x) - Max(win->padX, 8.0f));
+        TEVector2 pos = AllocateItem(sepW, 2.0f);
         if (auto *ctx = static_cast<forge::ForgeContext *>(m_Context))
         {
-            ctx->GetDrawList().AddRect(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(win->size.x - 24.0f, 1.0f)),
-                                       0x33FFFFFF);
+            uint32_t sepCol = ToRGBA(GetEffectiveStyleColor(UIStyleCol_Separator, TEColor(0.32f, 0.35f, 0.40f, 0.45f)));
+            ctx->GetDrawList().AddRect(ToForgeVec2(pos), ToForgeVec2(pos + TEVector2(sepW, 1.0f)), sepCol);
         }
     }
 }
@@ -920,7 +1541,12 @@ void ForgeUIAPI::Spacing()
 {
     auto *win = CurrentWindowLayout();
     if (win)
+    {
+        float leftX = win->columns.active ? win->columns.startX[win->columns.current] : win->startX;
+        if (win->sameLine || win->cursor.x > leftX + 0.5f)
+            NewLine();
         win->cursor.y += 8.0f;
+    }
 }
 
 void ForgeUIAPI::NewLine()
@@ -940,10 +1566,20 @@ void ForgeUIAPI::SameLine(float offset_from_start_x, float spacing)
     auto *win = CurrentWindowLayout();
     if (win)
     {
+        float itemSpacing = (spacing >= 0.0f) ? spacing : 8.0f;
         win->sameLine = true;
-        win->sameLineSpacing = (spacing >= 0.0f) ? spacing : 8.0f;
-        if (offset_from_start_x > 0.0f)
+        win->sameLineSpacing = itemSpacing;
+        if (m_LastItemMax.x > m_LastItemMin.x || m_LastItemMax.y > m_LastItemMin.y)
+        {
+            win->cursor.y = m_LastItemMin.y;
+            win->lineHeight = Max(win->lineHeight, m_LastItemMax.y - m_LastItemMin.y);
+            win->cursor.x =
+                (offset_from_start_x > 0.0f) ? (win->startX + offset_from_start_x) : (m_LastItemMax.x + itemSpacing);
+        }
+        else if (offset_from_start_x > 0.0f)
+        {
             win->cursor.x = win->startX + offset_from_start_x;
+        }
     }
 }
 
@@ -1065,55 +1701,61 @@ unsigned int ForgeUIAPI::GetID(const TEString &strId)
     return 0;
 }
 
-void ForgeUIAPI::PushItemWidth(float itemWidth) {}
-void ForgeUIAPI::PopItemWidth() {}
-void ForgeUIAPI::PushMultiItemsWidths(int components, float width_full) {}
-float ForgeUIAPI::CalcItemWidth() { return 200.0f; }
+void ForgeUIAPI::PushItemWidth(float itemWidth) { m_ItemWidthStack.Add(itemWidth); }
+void ForgeUIAPI::PopItemWidth()
+{
+    if (!m_ItemWidthStack.IsEmpty())
+        m_ItemWidthStack.pop_back();
+}
+void ForgeUIAPI::PushMultiItemsWidths(int components, float width_full)
+{
+    if (components > 0)
+        m_ItemWidthStack.Add(width_full / static_cast<float>(components));
+}
+float ForgeUIAPI::CalcItemWidth()
+{
+    if (m_HasNextItemWidth && m_NextItemWidth > 0.0f)
+        return m_NextItemWidth;
+    if (!m_ItemWidthStack.IsEmpty() && m_ItemWidthStack.Back() > 0.0f)
+        return m_ItemWidthStack.Back();
+    return 220.0f;
+}
 void ForgeUIAPI::BeginDisabled(bool disabled) {}
 void ForgeUIAPI::EndDisabled() {}
 
 // -------------------------------------------------------------------------
 // Styling & Fonts
 // -------------------------------------------------------------------------
-void ForgeUIAPI::PushStyleColor(int idx, const TEColor &color)
-{
-    if (idx == 3) // TimeGUICol_ChildBg
-    {
-        m_ChildBgColors.Add(color);
-    }
-    else if (idx == 21) // TimeGUICol_Button
-    {
-        m_ButtonColors.Add(color);
-    }
-}
+void ForgeUIAPI::PushStyleColor(int idx, const TEColor &color) { m_StyleColorStack.Add({idx, color}); }
 
 void ForgeUIAPI::PopStyleColor(int count)
 {
-    for (int i = 0; i < count; ++i)
-    {
-        if (!m_ChildBgColors.IsEmpty())
-            m_ChildBgColors.pop_back();
-        if (!m_ButtonColors.IsEmpty())
-            m_ButtonColors.pop_back();
-    }
+    for (int i = 0; i < count && !m_StyleColorStack.IsEmpty(); ++i)
+        m_StyleColorStack.pop_back();
 }
 
 void ForgeUIAPI::PushStyleVar(int idx, float val)
 {
-    if (idx == 12) // TimeGUIStyleVar_FrameRounding
-    {
-        m_FrameRoundings.Add(val);
-    }
+    m_StyleVarFloatStack.Add({idx, val});
+    m_StyleVarKindStack.Add(0);
 }
 
-void ForgeUIAPI::PushStyleVar(int idx, const TEVector2 &val) {}
+void ForgeUIAPI::PushStyleVar(int idx, const TEVector2 &val)
+{
+    m_StyleVarVec2Stack.Add({idx, val});
+    m_StyleVarKindStack.Add(1);
+}
 
 void ForgeUIAPI::PopStyleVar(int count)
 {
-    for (int i = 0; i < count; ++i)
+    for (int i = 0; i < count && !m_StyleVarKindStack.IsEmpty(); ++i)
     {
-        if (!m_FrameRoundings.IsEmpty())
-            m_FrameRoundings.pop_back();
+        int kind = m_StyleVarKindStack.Back();
+        m_StyleVarKindStack.pop_back();
+        if (kind == 0 && !m_StyleVarFloatStack.IsEmpty())
+            m_StyleVarFloatStack.pop_back();
+        else if (kind == 1 && !m_StyleVarVec2Stack.IsEmpty())
+            m_StyleVarVec2Stack.pop_back();
     }
 }
 
@@ -1127,20 +1769,34 @@ void *ForgeUIAPI::GetFontAtlasTextureID() { return nullptr; }
 // -------------------------------------------------------------------------
 bool ForgeUIAPI::BeginTable(const TEString &strId, int column, int flags, const TEVector2 &outerSize, float innerWidth)
 {
-    return false;
+    auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
+    return forge::BeginTable(std::string_view(strId.c_str(), strId.Length()), column, outerSize.x, ctx);
 }
-void ForgeUIAPI::EndTable() {}
-void ForgeUIAPI::TableSetupColumn(const TEString &label, int flags, float initWidthOrWeight, unsigned int userId) {}
-void ForgeUIAPI::TableHeadersRow() {}
-bool ForgeUIAPI::TableNextColumn() { return false; }
-void ForgeUIAPI::TableNextRow(float rowMinHeight, int rowFlags) {}
+void ForgeUIAPI::EndTable() { forge::EndTable(static_cast<forge::ForgeContext *>(m_Context)); }
+void ForgeUIAPI::TableSetupColumn(const TEString &label, int flags, float initWidthOrWeight, unsigned int userId)
+{
+    forge::TableSetupColumn(std::string_view(label.c_str(), label.Length()), initWidthOrWeight,
+                            static_cast<forge::ForgeContext *>(m_Context));
+}
+void ForgeUIAPI::TableHeadersRow() { forge::TableHeadersRow(static_cast<forge::ForgeContext *>(m_Context)); }
+bool ForgeUIAPI::TableNextColumn() { return forge::TableNextColumn(static_cast<forge::ForgeContext *>(m_Context)); }
+void ForgeUIAPI::TableNextRow(float rowMinHeight, int rowFlags)
+{
+    forge::TableNextRow(rowMinHeight > 0.0f ? rowMinHeight : 24.0f, static_cast<forge::ForgeContext *>(m_Context));
+}
 
 // -------------------------------------------------------------------------
 // Trees & Collapsing Headers
 // -------------------------------------------------------------------------
-bool ForgeUIAPI::TreeNodeEx(const TEString &label, int flags) { return false; }
-bool ForgeUIAPI::TreeNodeEx(void *ptrId, int flags, const TEString &text) { return false; }
-void ForgeUIAPI::TreePop() {}
+bool ForgeUIAPI::TreeNodeEx(const TEString &label, int flags)
+{
+    auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
+    bool defaultOpen = (flags & (1 << 5)) != 0; // ImGuiTreeNodeFlags_DefaultOpen
+    bool isLeaf = (flags & (1 << 8)) != 0;      // ImGuiTreeNodeFlags_Leaf
+    return forge::TreeNodeEx(std::string_view(label.c_str(), label.Length()), defaultOpen, isLeaf, ctx);
+}
+bool ForgeUIAPI::TreeNodeEx(void *ptrId, int flags, const TEString &text) { return TreeNodeEx(text, flags); }
+void ForgeUIAPI::TreePop() { forge::TreePop(static_cast<forge::ForgeContext *>(m_Context)); }
 
 bool ForgeUIAPI::CollapsingHeader(const TEString &label, int flags)
 {
@@ -1149,80 +1805,245 @@ bool ForgeUIAPI::CollapsingHeader(const TEString &label, int flags)
     return forge::CollapsingHeader(std::string_view(label.c_str(), label.Length()), &s_Expanded, ctx);
 }
 
-void ForgeUIAPI::SetNextItemOpen(bool isOpen) {}
+void ForgeUIAPI::SetNextItemOpen(bool isOpen)
+{
+    forge::SetNextItemOpen(isOpen, static_cast<forge::ForgeContext *>(m_Context));
+}
 
 // -------------------------------------------------------------------------
 // Popups, Tooltips, Focus & Cursor
 // -------------------------------------------------------------------------
-void ForgeUIAPI::OpenPopup(const TEString &strId) {}
-bool ForgeUIAPI::BeginPopup(const TEString &strId, int flags) { return false; }
-bool ForgeUIAPI::BeginPopupContextWindow(const TEString &strId, int mouseButton, bool alsoOverItems) { return false; }
-bool ForgeUIAPI::BeginPopupContextItem(const TEString &strId, int mouseButton) { return false; }
-bool ForgeUIAPI::BeginPopupModal(const TEString &name, bool *open, int flags) { return false; }
-void ForgeUIAPI::EndPopup() {}
-void ForgeUIAPI::CloseCurrentPopup() {}
-bool ForgeUIAPI::IsPopupOpen(const TEString &strId) { return false; }
-void ForgeUIAPI::BeginTooltip() {}
-void ForgeUIAPI::EndTooltip() {}
-void ForgeUIAPI::SetTooltip(const TEString &text) {}
-void ForgeUIAPI::SetItemTooltip(const TEString &text) {}
+void ForgeUIAPI::OpenPopup(const TEString &strId)
+{
+    forge::OpenPopup(std::string_view(strId.c_str(), strId.Length()), static_cast<forge::ForgeContext *>(m_Context));
+}
+bool ForgeUIAPI::BeginPopup(const TEString &strId, int flags)
+{
+    m_HasNextWindowPos = false;
+    m_HasNextWindowSize = false;
+    m_NextWindowPosCond = 0;
+    m_NextWindowSizeCond = 0;
+    return forge::BeginPopup(std::string_view(strId.c_str(), strId.Length()),
+                             static_cast<forge::ForgeContext *>(m_Context));
+}
+bool ForgeUIAPI::BeginPopupContextWindow(const TEString &strId, int mouseButton, bool alsoOverItems)
+{
+    m_HasNextWindowPos = false;
+    m_HasNextWindowSize = false;
+    m_NextWindowPosCond = 0;
+    m_NextWindowSizeCond = 0;
+    return forge::BeginPopupContextWindow(std::string_view(strId.c_str(), strId.Length()), mouseButton,
+                                          static_cast<forge::ForgeContext *>(m_Context));
+}
+bool ForgeUIAPI::BeginPopupContextItem(const TEString &strId, int mouseButton)
+{
+    m_HasNextWindowPos = false;
+    m_HasNextWindowSize = false;
+    m_NextWindowPosCond = 0;
+    m_NextWindowSizeCond = 0;
+    return forge::BeginPopupContextItem(std::string_view(strId.c_str(), strId.Length()), mouseButton,
+                                        static_cast<forge::ForgeContext *>(m_Context));
+}
+bool ForgeUIAPI::BeginPopupModal(const TEString &name, bool *open, int flags)
+{
+    m_HasNextWindowPos = false;
+    m_HasNextWindowSize = false;
+    m_NextWindowPosCond = 0;
+    m_NextWindowSizeCond = 0;
+    return forge::ModalDialog(std::string_view(name.c_str(), name.Length()), open, forge::ForgeDimension::Px(400.0f),
+                              forge::ForgeDimension::Px(250.0f), static_cast<forge::ForgeContext *>(m_Context));
+}
+void ForgeUIAPI::EndPopup() { forge::EndPopup(static_cast<forge::ForgeContext *>(m_Context)); }
+void ForgeUIAPI::CloseCurrentPopup() { forge::CloseCurrentPopup(static_cast<forge::ForgeContext *>(m_Context)); }
+bool ForgeUIAPI::IsPopupOpen(const TEString &strId)
+{
+    return forge::IsPopupOpen(std::string_view(strId.c_str(), strId.Length()),
+                              static_cast<forge::ForgeContext *>(m_Context));
+}
+void ForgeUIAPI::BeginTooltip() { forge::BeginTooltip(static_cast<forge::ForgeContext *>(m_Context)); }
+void ForgeUIAPI::EndTooltip() { forge::EndTooltip(static_cast<forge::ForgeContext *>(m_Context)); }
+void ForgeUIAPI::SetTooltip(const TEString &text)
+{
+    forge::SetTooltip(std::string_view(text.c_str(), text.Length()), static_cast<forge::ForgeContext *>(m_Context));
+}
+void ForgeUIAPI::SetItemTooltip(const TEString &text) { SetTooltip(text); }
 void ForgeUIAPI::SetItemDefaultFocus() {}
 void ForgeUIAPI::SetMouseCursor(int cursorType) {}
 
 // -------------------------------------------------------------------------
 // Drag & Drop
 // -------------------------------------------------------------------------
-bool ForgeUIAPI::BeginDragDropSource(int flags) { return false; }
-bool ForgeUIAPI::SetDragDropPayload(const TEString &type, const void *data, size_t size, int cond) { return false; }
-void ForgeUIAPI::EndDragDropSource() {}
-bool ForgeUIAPI::BeginDragDropTarget() { return false; }
-const TimeGUIPayload *ForgeUIAPI::AcceptDragDropPayload(const TEString &type, int flags) { return nullptr; }
-void ForgeUIAPI::EndDragDropTarget() {}
-const TimeGUIPayload *ForgeUIAPI::GetDragDropPayload() { return nullptr; }
+bool ForgeUIAPI::BeginDragDropSource(int flags)
+{
+    return forge::BeginDragDropSource(static_cast<forge::ForgeContext *>(m_Context));
+}
+bool ForgeUIAPI::SetDragDropPayload(const TEString &type, const void *data, size_t size, int cond)
+{
+    return forge::SetDragDropPayload(std::string_view(type.c_str(), type.Length()), data, size,
+                                     static_cast<forge::ForgeContext *>(m_Context));
+}
+void ForgeUIAPI::EndDragDropSource() { forge::EndDragDropSource(static_cast<forge::ForgeContext *>(m_Context)); }
+bool ForgeUIAPI::BeginDragDropTarget()
+{
+    return forge::BeginDragDropTarget(static_cast<forge::ForgeContext *>(m_Context));
+}
+const TimeGUIPayload *ForgeUIAPI::AcceptDragDropPayload(const TEString &type, int flags)
+{
+    const auto *p = forge::AcceptDragDropPayload(std::string_view(type.c_str(), type.Length()),
+                                                 static_cast<forge::ForgeContext *>(m_Context));
+    return reinterpret_cast<const TimeGUIPayload *>(p);
+}
+void ForgeUIAPI::EndDragDropTarget() { forge::EndDragDropTarget(static_cast<forge::ForgeContext *>(m_Context)); }
+const TimeGUIPayload *ForgeUIAPI::GetDragDropPayload()
+{
+    return reinterpret_cast<const TimeGUIPayload *>(
+        forge::GetDragDropPayload(static_cast<forge::ForgeContext *>(m_Context)));
+}
 
 // -------------------------------------------------------------------------
-// Docking (No-op in ForgeUI)
+// Docking
 // -------------------------------------------------------------------------
-unsigned int ForgeUIAPI::DockSpace(unsigned int id, const TEVector2 &size, int flags) { return 0; }
-void ForgeUIAPI::DockBuilderRemoveNode(unsigned int nodeId) {}
-void ForgeUIAPI::DockBuilderAddNode(unsigned int nodeId, int flags) {}
-void ForgeUIAPI::DockBuilderSetNodeSize(unsigned int nodeId, const TEVector2 &size) {}
+unsigned int ForgeUIAPI::DockSpace(unsigned int id, const TEVector2 &size, int flags)
+{
+    if (auto *win = CurrentWindowLayout())
+    {
+        float availW = (size.x > 0.0f) ? size.x : Max(1.0f, (win->pos.x + win->size.x) - win->cursor.x);
+        float availH = (size.y > 0.0f) ? size.y : Max(1.0f, (win->pos.y + win->size.y) - win->cursor.y);
+        m_LastDockSpaceId = id;
+        m_LastDockSpacePos = win->cursor;
+        m_LastDockSpaceSize = {availW, availH};
+        m_HasDockSpace = true;
+    }
+    unsigned int res = forge::DockSpace(id, ToForgeVec2(size), static_cast<forge::ForgeContext *>(m_Context));
+
+    // When a project already carries an ImGui Layout.ini, BuildDefaultTopology() is skipped by EditorLayoutManager.
+    // Populate ForgeUI's default editor dock layout so panels never stack un-docked at (0,0).
+    if (m_DockedWindowToNode.IsEmpty() && id != 0)
+    {
+        DockBuilderRemoveNode(id);
+        DockBuilderAddNode(id, 0);
+        auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
+        float rw = ctx ? ctx->RootWidth() : static_cast<float>(m_Width);
+        float rh = ctx ? ctx->RootHeight() : static_cast<float>(m_Height);
+        DockBuilderSetNodeSize(id, TEVector2(rw, rh));
+
+        unsigned int mainId = id;
+        unsigned int rightId = DockBuilderSplitNode(mainId, 1, 0.25f, nullptr, &mainId);
+        unsigned int bottomId = DockBuilderSplitNode(mainId, 3, 0.28f, nullptr, &mainId);
+        unsigned int rightBottomId = DockBuilderSplitNode(rightId, 3, 0.55f, nullptr, &rightId);
+
+        DockBuilderDockWindow("Viewport", mainId);
+        DockBuilderDockWindow("Scene Hierarchy", rightId);
+        DockBuilderDockWindow("Properties", rightBottomId);
+        DockBuilderDockWindow("Content Browser", bottomId);
+        DockBuilderDockWindow("Action History", bottomId);
+        DockBuilderDockWindow("Console & Terminal", bottomId);
+        DockBuilderFinish(id);
+    }
+
+    return res;
+}
+void ForgeUIAPI::DockBuilderRemoveNode(unsigned int nodeId)
+{
+    m_DockedWindowToNode.Clear();
+    m_DockNodeTabs.Clear();
+    m_ActiveDockTab.Clear();
+    forge::DockBuilderRemoveNode(nodeId, static_cast<forge::ForgeContext *>(m_Context));
+}
+void ForgeUIAPI::DockBuilderAddNode(unsigned int nodeId, int flags)
+{
+    forge::DockBuilderAddNode(nodeId, static_cast<forge::ForgeContext *>(m_Context));
+}
+void ForgeUIAPI::DockBuilderSetNodeSize(unsigned int nodeId, const TEVector2 &size)
+{
+    forge::DockBuilderSetNodeSize(nodeId, ToForgeVec2(size), static_cast<forge::ForgeContext *>(m_Context));
+}
 unsigned int ForgeUIAPI::DockBuilderSplitNode(unsigned int nodeId, int splitDir, float sizeRatio,
                                               unsigned int *outIdDir1, unsigned int *outIdDir2)
 {
-    return 0;
+    forge::ForgeSplitDir dir = forge::ForgeSplitDir::None;
+    switch (splitDir)
+    {
+    case 0:
+        dir = forge::ForgeSplitDir::Left;
+        break;
+    case 1:
+        dir = forge::ForgeSplitDir::Right;
+        break;
+    case 2:
+        dir = forge::ForgeSplitDir::Up;
+        break;
+    case 3:
+        dir = forge::ForgeSplitDir::Down;
+        break;
+    default:
+        break;
+    }
+    unsigned int idA = 0;
+    unsigned int idB = 0;
+    forge::DockBuilderSplitNode(nodeId, dir, sizeRatio, &idA, &idB,
+                                static_cast<forge::ForgeContext *>(m_Context));
+    // RecomputeDockBounds assigns Right/Down split slice to childB and remainder to childA
+    bool dirIsChildB = (dir == forge::ForgeSplitDir::Right || dir == forge::ForgeSplitDir::Down);
+    unsigned int dirNode = dirIsChildB ? idB : idA;
+    unsigned int oppNode = dirIsChildB ? idA : idB;
+    if (outIdDir1)
+        *outIdDir1 = dirNode;
+    if (outIdDir2)
+        *outIdDir2 = oppNode;
+    return dirNode;
 }
-void ForgeUIAPI::DockBuilderDockWindow(const TEString &windowName, unsigned int nodeId) {}
-void ForgeUIAPI::DockBuilderFinish(unsigned int nodeId) {}
+void ForgeUIAPI::DockBuilderDockWindow(const TEString &windowName, unsigned int nodeId)
+{
+    m_DockedWindowToNode[windowName] = nodeId;
+    TEArray<TEString> &tabs = m_DockNodeTabs[nodeId];
+    if (!tabs.Contains(windowName))
+        tabs.Add(windowName);
+    if (!m_ActiveDockTab.Find(nodeId))
+        m_ActiveDockTab[nodeId] = tabs[0];
+    forge::DockBuilderDockWindow(std::string_view(windowName.c_str(), windowName.Length()), nodeId,
+                                 static_cast<forge::ForgeContext *>(m_Context));
+}
+void ForgeUIAPI::DockBuilderFinish(unsigned int nodeId)
+{
+    forge::DockBuilderFinish(nodeId, static_cast<forge::ForgeContext *>(m_Context));
+}
 
 // -------------------------------------------------------------------------
 // Tabs & Cards
 // -------------------------------------------------------------------------
-bool ForgeUIAPI::BeginTabItem(const TEString &label, bool *open, int flags) { return false; }
-void ForgeUIAPI::EndTabItem() {}
-bool ForgeUIAPI::BeginTabBar(const TEString &strId, int flags) { return false; }
-void ForgeUIAPI::EndTabBar() {}
+bool ForgeUIAPI::BeginTabItem(const TEString &label, bool *open, int flags)
+{
+    return forge::BeginTabItem(std::string_view(label.c_str(), label.Length()), open,
+                               static_cast<forge::ForgeContext *>(m_Context));
+}
+void ForgeUIAPI::EndTabItem() { forge::EndTabItem(static_cast<forge::ForgeContext *>(m_Context)); }
+bool ForgeUIAPI::BeginTabBar(const TEString &strId, int flags)
+{
+    return forge::BeginTabBar(std::string_view(strId.c_str(), strId.Length()),
+                              static_cast<forge::ForgeContext *>(m_Context));
+}
+void ForgeUIAPI::EndTabBar() { forge::EndTabBar(static_cast<forge::ForgeContext *>(m_Context)); }
 bool ForgeUIAPI::BeginProjectCard(const TEString &id, const TEVector2 &size, bool &hovered)
 {
     auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
     if (!ctx)
         return false;
 
-    auto *win = CurrentWindowLayout();
-    TEVector2 pos = win ? win->cursor : TEVector2(0, 0);
+    TEVector2 pos = AllocateItem(size.x, size.y);
 
     TEVector2 mousePos = GetMousePos();
-    hovered =
-        (mousePos.x >= pos.x && mousePos.x <= pos.x + size.x && mousePos.y >= pos.y && mousePos.y <= pos.y + size.y);
+    hovered = !IsCurrentWindowClippedOut() &&
+              (mousePos.x >= pos.x && mousePos.x <= pos.x + size.x && mousePos.y >= pos.y && mousePos.y <= pos.y + size.y);
 
     auto &input = ctx->GetInput();
     bool clicked = hovered && input.mousePressed[0];
 
-    // Card background & border
-    uint32_t bgCol = hovered ? 0xFF282E3A : 0xFF181B22;
+    // Card background & border (ABGR: 0xAABBGGRR)
+    uint32_t bgCol = hovered ? 0xFF3A2E28 : 0xFF221B18;
     ctx->GetDrawList().AddRoundedRect(ToForgeVec2(pos), ToForgeVec2(pos + size), 8.0f, bgCol);
     ctx->GetDrawList().AddBorder(ToForgeVec2(pos), ToForgeVec2(pos + size), 8.0f, 1.0f,
-                                 hovered ? 0xFF5090F0 : 0xFF2A303C);
+                                 hovered ? 0xFFF09050 : 0xFF3C302A);
 
     return clicked;
 }
@@ -1236,18 +2057,24 @@ void ForgeUIAPI::SetNextWindowPos(const TEVector2 &pos, int cond, const TEVector
 {
     m_NextWindowPos = pos;
     m_HasNextWindowPos = true;
+    m_NextWindowPosCond = cond;
 }
 
 void ForgeUIAPI::SetNextWindowSize(const TEVector2 &size, int cond)
 {
     m_NextWindowSize = size;
     m_HasNextWindowSize = true;
+    m_NextWindowSizeCond = cond;
 }
 
 void ForgeUIAPI::SetNextWindowContentSize(const TEVector2 &size) {}
 void ForgeUIAPI::SetNextWindowDockID(unsigned int dockId, int cond) {}
 void ForgeUIAPI::SetNextWindowViewport(unsigned int viewportId) {}
-void ForgeUIAPI::SetNextItemWidth(float itemWidth) {}
+void ForgeUIAPI::SetNextItemWidth(float itemWidth)
+{
+    m_NextItemWidth = itemWidth;
+    m_HasNextItemWidth = true;
+}
 void ForgeUIAPI::SetNextItemAllowOverlap() {}
 
 // -------------------------------------------------------------------------
@@ -1356,9 +2183,9 @@ TEVector2 ForgeUIAPI::GetContentRegionAvail()
         availW =
             win->columns.widths[win->columns.current] - (win->cursor.x - win->columns.startX[win->columns.current]);
     else
-        availW = (win->pos.x + win->size.x) - win->cursor.x - 12.0f;
+        availW = (win->pos.x + win->size.x) - win->cursor.x - win->padX;
 
-    float availH = (win->pos.y + win->size.y) - win->cursor.y - 12.0f;
+    float availH = (win->pos.y + win->size.y) - win->cursor.y - win->padY;
     return TEVector2(Max(0.0f, availW), Max(0.0f, availH));
 }
 
@@ -1409,23 +2236,46 @@ TEVector2 ForgeUIAPI::CalcTextSize(const TEString &text)
 {
     if (auto *ctx = static_cast<forge::ForgeContext *>(m_Context))
     {
-        forge::ForgeVec2 sz = ctx->GetFont().MeasureText(text.c_str(), 14.0f);
+        forge::ForgeVec2 sz = ctx->GetFont().MeasureText(text.c_str(), 12.5f);
         return FromForgeVec2(sz);
     }
-    return {static_cast<float>(text.Length() * 7), 14.0f};
+    return {static_cast<float>(text.Length() * 6.5f), 13.0f};
 }
 
 bool ForgeUIAPI::IsItemDeactivatedAfterEdit() { return false; }
-bool ForgeUIAPI::IsItemHovered(int flags) { return false; }
-bool ForgeUIAPI::IsItemActive() { return false; }
-bool ForgeUIAPI::IsItemFocused() { return false; }
-bool ForgeUIAPI::IsItemClicked(int mouse_button) { return false; }
-bool ForgeUIAPI::IsWindowHovered(int flags) { return false; }
-bool ForgeUIAPI::IsWindowFocused(int flags) { return false; }
+bool ForgeUIAPI::IsItemHovered(int flags)
+{
+    if (IsCurrentWindowClippedOut())
+        return false;
+    TEVector2 mp = GetMousePos();
+    return (mp.x >= m_LastItemMin.x && mp.x <= m_LastItemMax.x && mp.y >= m_LastItemMin.y && mp.y <= m_LastItemMax.y);
+}
+bool ForgeUIAPI::IsItemActive()
+{
+    auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
+    return ctx && IsItemHovered() && ctx->GetInput().mouseDown[0];
+}
+bool ForgeUIAPI::IsItemFocused() { return IsItemActive(); }
+bool ForgeUIAPI::IsItemClicked(int mouse_button)
+{
+    auto *ctx = static_cast<forge::ForgeContext *>(m_Context);
+    if (!ctx || mouse_button < 0 || mouse_button > 2)
+        return false;
+    return IsItemHovered() && ctx->GetInput().mousePressed[mouse_button];
+}
+bool ForgeUIAPI::IsWindowHovered(int flags)
+{
+    auto *win = CurrentWindowLayout();
+    if (!win || win->isClippedOut)
+        return false;
+    TEVector2 mp = GetMousePos();
+    return (mp.x >= win->pos.x && mp.x <= win->pos.x + win->size.x && mp.y >= win->pos.y && mp.y <= win->pos.y + win->size.y);
+}
+bool ForgeUIAPI::IsWindowFocused(int flags) { return IsWindowHovered(flags); }
 bool ForgeUIAPI::IsWindowAppearing() { return false; }
-TEVector2 ForgeUIAPI::GetItemRectMin() { return {0, 0}; }
-TEVector2 ForgeUIAPI::GetItemRectSize() { return {0, 0}; }
-TEVector2 ForgeUIAPI::GetItemRectMax() { return {0, 0}; }
+TEVector2 ForgeUIAPI::GetItemRectMin() { return m_LastItemMin; }
+TEVector2 ForgeUIAPI::GetItemRectSize() { return m_LastItemSize; }
+TEVector2 ForgeUIAPI::GetItemRectMax() { return m_LastItemMax; }
 void ForgeUIAPI::SetKeyboardFocusHere(int offset) {}
 void ForgeUIAPI::SetClipboardText(const TEString &text) {}
 TEString ForgeUIAPI::GetClipboardText() { return ""; }
@@ -1515,7 +2365,7 @@ void ForgeUIAPI::DrawListAddText(void *drawList, const TEVector2 &pos, unsigned 
     if (dl)
     {
         if (auto *ctx = static_cast<forge::ForgeContext *>(m_Context))
-            ctx->GetFont().AppendTextToDrawList(dl, text.c_str(), ToForgeVec2(pos), 14.0f, color);
+            ctx->GetFont().AppendTextToDrawList(dl, text.c_str(), ToForgeVec2(pos), 12.5f, color);
     }
 }
 
