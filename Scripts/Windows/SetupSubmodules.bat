@@ -45,4 +45,22 @@ if not exist "%PREMAKE_EXE%" (
     echo [INFO] Premake 5 binary verified at %PREMAKE_EXE%
 )
 
+set "ANGLE_DIR=%~dp0\..\..\ThirdParty\ANGLE"
+set "ANGLE_LIB=%ANGLE_DIR%\angle-x64\lib\libGLESv2.dll.lib"
+
+if not exist "%ANGLE_LIB%" (
+    echo [INFO] Downloading prebuilt ANGLE (OpenGL ES 3 / EGL) for Windows x64...
+    if not exist "%ANGLE_DIR%" mkdir "%ANGLE_DIR%"
+    powershell -Command "Invoke-WebRequest -Uri 'https://github.com/mmozeiko/build-angle/releases/download/2026-12-20/angle-x64-2026-12-20.zip' -OutFile '%ANGLE_DIR%\angle.zip' -UseBasicParsing"
+    powershell -Command "Expand-Archive -Path '%ANGLE_DIR%\angle.zip' -DestinationPath '%ANGLE_DIR%' -Force"
+    del "%ANGLE_DIR%\angle.zip" 2>nul
+    if exist "%ANGLE_LIB%" (
+        echo [SUCCESS] ANGLE successfully installed to %ANGLE_DIR%
+    ) else (
+        echo [WARN] Could not verify ANGLE installation at %ANGLE_DIR%.
+    )
+) else (
+    echo [INFO] ANGLE verified at %ANGLE_DIR%
+)
+
 echo [SUCCESS] Setup complete! You can now run GenerateProjectFiles to build the workspace.

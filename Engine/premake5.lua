@@ -386,6 +386,18 @@ project "Engine"
         filter {}
     elseif targetAPI == "opengles" then
         defines { "IMGUI_IMPL_OPENGL_ES3" }
+        filter "system:windows"
+            includedirs { wksRoot .. "/ThirdParty/ANGLE/angle-x64/include" }
+            libdirs { wksRoot .. "/ThirdParty/ANGLE/angle-x64/lib" }
+            links { "libEGL.dll.lib", "libGLESv2.dll.lib" }
+            postbuildcommands {
+                'xcopy /Y /Q "' .. wksRoot:gsub("/", "\\") .. '\\ThirdParty\\ANGLE\\angle-x64\\bin\\libEGL.dll" "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul',
+                'xcopy /Y /Q "' .. wksRoot:gsub("/", "\\") .. '\\ThirdParty\\ANGLE\\angle-x64\\bin\\libGLESv2.dll" "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul',
+                'xcopy /Y /Q "' .. wksRoot:gsub("/", "\\") .. '\\ThirdParty\\ANGLE\\angle-x64\\bin\\d3dcompiler_47.dll" "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul'
+            }
+        filter "system:linux"
+            links { "EGL", "GLESv2" }
+        filter {}
     end
 
     if targetAPI == "all" or targetAPI == "dx11" then

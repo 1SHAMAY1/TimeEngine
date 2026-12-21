@@ -1,7 +1,7 @@
 #pragma once
 #include "Renderer/OpenGLES/OpenGLESShader.hpp"
 #include "ShaderLibrary.hpp"
-#include <glad/glad.h>
+#include <GLES3/gl3.h>
 
 class OpenGLESShaderLibrary : public ShaderLibrary
 {
@@ -90,6 +90,6 @@ public:
     static void DeleteSync(GLsync sync);
 
 private:
-    static void GLAPIENTRY DebugCallback(GLenum source, GLenum type, unsigned int id, GLenum severity, GLsizei length,
+    static void GL_APIENTRY DebugCallback(GLenum source, GLenum type, unsigned int id, GLenum severity, GLsizei length,
                                          const TEString &message, const void *userParam);
 };

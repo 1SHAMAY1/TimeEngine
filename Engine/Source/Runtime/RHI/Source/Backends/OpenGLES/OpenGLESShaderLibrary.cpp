@@ -489,7 +489,7 @@ void OpenGLESShaderLibrary::ObjectLabel(GLenum identifier, unsigned int name, co
     (void)name;
     (void)label;
 }
-void GLAPIENTRY OpenGLESShaderLibrary::DebugCallback(GLenum source, GLenum type, unsigned int id, GLenum severity,
+void GL_APIENTRY OpenGLESShaderLibrary::DebugCallback(GLenum source, GLenum type, unsigned int id, GLenum severity,
                                                      GLsizei /*length*/, const TEString &message,
                                                      const void * /*userParam*/)
 {
