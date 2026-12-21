@@ -126,12 +126,26 @@ TEScope<Application> CreateApplication(int argc, char **argv)
 
     TEString startProject = "";
     TEString startScene = "";
+    TEString captureUIPath = "";
+    uint32_t captureUIFrames = 5;
     bool isStandalone = false;
 
     // Parse command-line arguments
     for (int i = 1; i < argc; ++i)
     {
         TEString arg = argv[i];
+        if (arg == "--capture-ui" && i + 1 < argc)
+        {
+            captureUIPath = argv[++i];
+            continue;
+        }
+        if (arg == "--capture-frames" && i + 1 < argc)
+        {
+            int n = TEString(argv[++i]).ToInt();
+            if (n > 0)
+                captureUIFrames = static_cast<uint32_t>(n);
+            continue;
+        }
         if (arg == "--register")
         {
             TE_CORE_INFO("Registration complete. Exiting...");
@@ -263,5 +277,8 @@ TEScope<Application> CreateApplication(int argc, char **argv)
         }
     }
 
-    return CreateScope<TimeEditor>(startProject, startScene, isStandalone);
+    auto app = CreateScope<TimeEditor>(startProject, startScene, isStandalone);
+    if (!captureUIPath.IsEmpty())
+        app->SetCaptureUI(captureUIPath, captureUIFrames);
+    return app;
 }
