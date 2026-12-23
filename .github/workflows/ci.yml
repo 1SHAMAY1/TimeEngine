@@ -295,7 +295,10 @@ jobs:
         shell: bash
         run: |
           premake5 gmake2 --file=Premake5.lua
-          make config=debug -j$(nproc) CC="ccache ${{ matrix.cc }}" CXX="ccache ${{ matrix.cxx }}"
+          make -C Artifacts/Intermediate/ProjectFiles/gmake2 config=debug TEHT -j$(nproc) CC="ccache ${{ matrix.cc }}" CXX="ccache ${{ matrix.cxx }}"
+          TEHT_BIN=$(find Artifacts/Bin -name TEHT -type f | head -n 1)
+          "$TEHT_BIN" --root . --module Engine --include-root Engine/Source --scan Engine/Source/Runtime --scan Engine/Source/Framework --out-dir Artifacts/Generated/Reflection --cache Artifacts/Intermediate/TEHT/Engine.teht_cache
+          make -C Artifacts/Intermediate/ProjectFiles/gmake2 config=debug -j$(nproc) CC="ccache ${{ matrix.cc }}" CXX="ccache ${{ matrix.cxx }}"
 
       - name: Run Headless Engine Tests (Linux)
         if: matrix.os_type == 'linux'
@@ -386,17 +389,20 @@ jobs:
       - name: Build Solution (MSVC)
         if: matrix.compiler == 'msvc'
         shell: cmd
-        run: msbuild TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /m
+        run: msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /m
 
       - name: Build Solution (ClangCL)
         if: matrix.compiler == 'clangcl'
         shell: cmd
-        run: msbuild TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=ClangCL /m
+        run: msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=ClangCL /m
 
       - name: Build Solution (MinGW)
         if: matrix.compiler == 'mingw'
         shell: cmd
-        run: mingw32-make config=debug -j%NUMBER_OF_PROCESSORS% SHELL=cmd.exe CC="ccache gcc" CXX="ccache g++"
+        run: |
+          mingw32-make -C Artifacts\Intermediate\ProjectFiles\gmake2 config=debug TEHT -j%NUMBER_OF_PROCESSORS% SHELL=cmd.exe CC="ccache gcc" CXX="ccache g++"
+          Artifacts\Bin\Debug-windows-x86_64-gmake2\TEHT\TEHT.exe --root . --module Engine --include-root Engine\Source --scan Engine\Source\Runtime --scan Engine\Source\Framework --out-dir Artifacts\Generated\Reflection --cache Artifacts\Intermediate\TEHT\Engine.teht_cache
+          mingw32-make -C Artifacts\Intermediate\ProjectFiles\gmake2 config=debug -j%NUMBER_OF_PROCESSORS% SHELL=cmd.exe CC="ccache gcc" CXX="ccache g++"
 
       # -------------------- MACOS --------------------
       - name: Install Premake5 (macOS)
@@ -436,7 +442,10 @@ jobs:
         run: |
           chmod -R +x Scripts/
           premake5 gmake2 --file=Premake5.lua
-          make config=debug -j$(sysctl -n hw.ncpu) CC="ccache clang" CXX="ccache clang++"
+          make -C Artifacts/Intermediate/ProjectFiles/gmake2 config=debug TEHT -j$(sysctl -n hw.ncpu) CC="ccache clang" CXX="ccache clang++"
+          TEHT_BIN=$(find Artifacts/Bin -name TEHT -type f | head -n 1)
+          "$TEHT_BIN" --root . --module Engine --include-root Engine/Source --scan Engine/Source/Runtime --scan Engine/Source/Framework --out-dir Artifacts/Generated/Reflection --cache Artifacts/Intermediate/TEHT/Engine.teht_cache
+          make -C Artifacts/Intermediate/ProjectFiles/gmake2 config=debug -j$(sysctl -n hw.ncpu) CC="ccache clang" CXX="ccache clang++"
 
       - name: Build with Xcode
         if: matrix.compiler == 'xcode'
@@ -444,4 +453,4 @@ jobs:
         run: |
           chmod -R +x Scripts/
           premake5 xcode4 --file=Premake5.lua
-          xcodebuild -workspace TimeEngine.xcworkspace -scheme TimeEditor -configuration Debug -destination 'platform=macOS' build
+          xcodebuild -workspace Artifacts/Intermediate/ProjectFiles/xcode4/TimeEngine.xcworkspace -scheme TimeEditor -configuration Debug -destination 'platform=macOS' build

@@ -14,7 +14,7 @@ project "Engine"
         pchheader "PreRequisites.h"
         pchsource "Source/Runtime/Core/Source/PreRequisites.cpp"
     filter "action:xcode*"
-        pchheader "Source/Runtime/Core/Include/PreRequisites.h"
+        pchheader (wksRoot .. "/Engine/Source/Runtime/Core/Include/PreRequisites.h")
     filter "action:gmake*"
         pchheader "PreRequisites.h"
         pchsource "Source/Runtime/Core/Source/PreRequisites.cpp"
@@ -353,11 +353,13 @@ project "Engine"
         }
     filter { "system:linux" }
         prebuildcommands {
+            '"' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/TEHT/TEHT" --root "' .. wksRoot .. '" --module Engine --include-root "' .. wksRoot .. '/Engine/Source" --scan "' .. wksRoot .. '/Engine/Source/Runtime" --scan "' .. wksRoot .. '/Engine/Source/Framework" --out-dir "' .. wksRoot .. '/Artifacts/Generated/Reflection" --cache "' .. wksRoot .. '/Artifacts/Intermediate/TEHT/Engine.teht_cache"',
             '"' .. wksRoot .. '/ThirdParty/Premake/Linux/premake5" --file="' .. wksRoot .. '/Premake5.lua" check-rules'
         }
-    filter { "system:macosx", "action:gmake*" }
+    filter { "system:macosx" }
         prebuildcommands {
-            'premake5 --file="' .. wksRoot .. '/Premake5.lua" check-rules'
+            '"' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/TEHT/TEHT" --root "' .. wksRoot .. '" --module Engine --include-root "' .. wksRoot .. '/Engine/Source" --scan "' .. wksRoot .. '/Engine/Source/Runtime" --scan "' .. wksRoot .. '/Engine/Source/Framework" --out-dir "' .. wksRoot .. '/Artifacts/Generated/Reflection" --cache "' .. wksRoot .. '/Artifacts/Intermediate/TEHT/Engine.teht_cache"',
+            '"' .. wksRoot .. '/ThirdParty/Premake/Mac/premake5" --file="' .. wksRoot .. '/Premake5.lua" check-rules'
         }
     filter {}
 

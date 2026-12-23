@@ -7,11 +7,10 @@ cd /d "%~dp0\..\..\.."
 set "ROOT_DIR=%CD%"
 
 set "SLN_PATH=%ROOT_DIR%\Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln"
-if not exist "%SLN_PATH%" if exist "%ROOT_DIR%\TimeEngine.sln" set "SLN_PATH=%ROOT_DIR%\TimeEngine.sln"
 
 if not exist "%SLN_PATH%" (
     echo [ERROR] Solution file not found. Please run GenerateProjectFiles.bat first.
-    pause
+    if not defined CI pause
     exit /b 1
 )
 
@@ -21,7 +20,7 @@ if exist "ThirdParty\Premake\Windows\premake5.exe" (
     "ThirdParty\Premake\Windows\premake5.exe" --file="Premake5.lua" check-rules
     if %errorlevel% neq 0 (
         echo [ERROR] Rule check failed! Build aborted.
-        pause
+        if not defined CI pause
         exit /b 1
     )
 )
@@ -56,7 +55,7 @@ if "%VSWHERE%"=="" (
 
 if "%VSWHERE%"=="" (
     echo [ERROR] vswhere.exe not found on any drive or PATH.
-    pause
+    if not defined CI pause
     exit /b 1
 )
 
@@ -72,7 +71,7 @@ if "%VS_INSTALL_DIR%"=="" (
 
 if "%VS_INSTALL_DIR%"=="" (
     echo [ERROR] Could not locate a Visual Studio installation with MSBuild.
-    pause
+    if not defined CI pause
     exit /b 1
 )
 
@@ -100,10 +99,10 @@ echo [INFO] Running MSBuild (capped parallel projects for system responsiveness)
 msbuild "%SLN_PATH%" /p:Configuration=Debug /p:Platform=x64 %TOOLSET_ARG% /m:4
 if %errorlevel% neq 0 (
     echo [ERROR] Build failed!
-    pause
+    if not defined CI pause
     exit /b 1
 )
 
 echo.
 echo [SUCCESS] Build completed successfully.
-pause
+if not defined CI pause
