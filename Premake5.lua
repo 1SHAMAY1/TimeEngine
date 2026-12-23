@@ -49,7 +49,7 @@ dofile "Scripts/Premake/Rules.lua"
 
 -- Include Sub-Projects in Tiered Order
 include "ThirdParty"
-include "Tools/TEHT"
+include "Tools/TEHT/Premake5.lua"
 include "Engine"
 include "Plugins"
 include "TimeEditor"
