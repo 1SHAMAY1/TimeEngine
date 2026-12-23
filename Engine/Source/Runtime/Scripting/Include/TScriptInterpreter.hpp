@@ -24,6 +24,9 @@ public:
 
     // Bind entity context & reflection bridge
     void BindEntity(uint64_t entityID, TERef<Scene> scene);
+    void BindObject(void *instance, const TEString &className);
+    void *GetBoundObject() const { return m_BoundObject; }
+    const TEString &GetBoundObjectClassName() const { return m_BoundObjectClassName; }
 
     // Event dispatchers
     void DispatchReady();
@@ -70,9 +73,11 @@ private:
     void ExecStmt(const StmtNode &node);
     void ExecBlock(const BlockNode &block);
 
-    TScriptValue CallBuiltin(const TEString &name, const TEArray<TScriptValue> &args);
     TScriptValue GetProperty(const ExprNode &target, const TEString &field);
     void SetProperty(const ExprNode &target, const TEString &field, const TEString &op, const TScriptValue &val);
+    bool ReadReflectedProperty(const TEString &field, TScriptValue &outVal) const;
+    bool WriteReflectedProperty(const TEString &field, const TEString &op, const TScriptValue &val);
+    bool CallReflectedMethod(const TEString &methodName, const TEArray<TScriptValue> &args, TScriptValue &outVal);
 
     TScriptProgram m_Program;
     TEMap<TEString, TScriptValue> m_Globals;
@@ -80,7 +85,12 @@ private:
 
     uint64_t m_BoundEntityID = 0;
     Scene *m_Scene = nullptr;
+    void *m_BoundObject = nullptr;
+    TEString m_BoundObjectClassName;
     TEString m_ClassName;
+    TEArray<TEString> m_BaseClassNames;
     TETypeId m_ClassTypeId = TE_INVALID_TYPE_ID;
+    bool m_HasReturned = false;
+    TScriptValue m_ReturnValue;
     TEString m_RuntimeError;
 };

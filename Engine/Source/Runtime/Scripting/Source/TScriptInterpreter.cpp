@@ -21,11 +21,15 @@ void TScriptInterpreter::LoadProgram(const TScriptProgram &program)
     m_EventMap.clear();
     m_RuntimeError = "";
     m_ClassName = "";
+    m_BaseClassNames.Clear();
     m_ClassTypeId = TE_INVALID_TYPE_ID;
+    m_HasReturned = false;
+    m_ReturnValue = TScriptValue::Nil();
 
     if (m_Program.classes.Num() > 0 && m_Program.classes[0])
     {
         m_ClassName = m_Program.classes[0]->className;
+        m_BaseClassNames = m_Program.classes[0]->baseClasses;
         m_ClassTypeId = TEReflectionRegistry::Get().InternTypeId(m_ClassName);
     }
 
@@ -95,8 +99,13 @@ TScriptValue TScriptInterpreter::CallFunction(const TEString &name, TESpan<const
         m_Globals[it->second->params[i].name] = args[i];
     }
 
+    m_HasReturned = false;
+    m_ReturnValue = TScriptValue::Nil();
     ExecBlock(*it->second->body);
-    return TScriptValue::Nil();
+    TScriptValue result = m_HasReturned ? m_ReturnValue : TScriptValue::Nil();
+    m_HasReturned = false;
+    m_ReturnValue = TScriptValue::Nil();
+    return result;
 }
 
 uint64_t TScriptInterpreter::BindDelegate(void *target, const TEString &delegateName, const TEString &handlerName)
@@ -117,6 +126,182 @@ void TScriptInterpreter::BindEntity(uint64_t entityID, TERef<Scene> scene)
 {
     m_BoundEntityID = entityID;
     m_Scene = scene.get();
+    m_Globals["self_entity"] = TScriptValue::Number(static_cast<double>(entityID));
+    if (m_Scene)
+        m_Globals["scene"] = TScriptValue::ObjectRef(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m_Scene)));
+}
+
+void TScriptInterpreter::BindObject(void *instance, const TEString &className)
+{
+    m_BoundObject = instance;
+    m_BoundObjectClassName = className;
+}
+
+namespace
+{
+static TScriptValue ParseReflectedStringToScriptValue(const TEString &raw)
+{
+    if (raw == "true")
+        return TScriptValue::Bool(true);
+    if (raw == "false")
+        return TScriptValue::Bool(false);
+
+    bool isNum = !raw.IsEmpty();
+    bool seenDot = false;
+    for (size_t c = 0; c < raw.Length(); ++c)
+    {
+        char ch = raw[c];
+        if (c == 0 && (ch == '-' || ch == '+'))
+            continue;
+        if (ch == '.' && !seenDot)
+        {
+            seenDot = true;
+            continue;
+        }
+        if (ch < '0' || ch > '9')
+        {
+            isNum = false;
+            break;
+        }
+    }
+    if (isNum && !(raw.Length() == 1 && (raw[0] == '-' || raw[0] == '+' || raw[0] == '.')))
+        return TScriptValue::Number(static_cast<double>(raw.ToFloat()));
+    return TScriptValue::String(raw);
+}
+
+static const TEProperty *FindReflectedPropertyInHierarchy(const TEString &startClass, const TEString &propName,
+                                                          const TEString &scriptClassName, bool &outIsInherited)
+{
+    auto &reg = TEReflectionRegistry::Get();
+    TEString cur = startClass;
+    bool inherited = (!scriptClassName.IsEmpty() && scriptClassName != startClass);
+    int depth = 0;
+    while (!cur.IsEmpty() && depth < 16)
+    {
+        const TEClass *cls = reg.FindClass(cur);
+        if (!cls)
+            break;
+        if (const TEProperty *prop = cls->FindProperty(propName))
+        {
+            outIsInherited = inherited;
+            return prop;
+        }
+        cur = cls->GetParentName();
+        inherited = true;
+        ++depth;
+    }
+    return nullptr;
+}
+
+static const TEFunctionDesc *FindReflectedMethodInHierarchy(const TEString &startClass, const TEString &methodName,
+                                                            const TEString &scriptClassName, bool &outIsInherited)
+{
+    auto &reg = TEReflectionRegistry::Get();
+    TEString cur = startClass;
+    bool inherited = (!scriptClassName.IsEmpty() && scriptClassName != startClass);
+    int depth = 0;
+    while (!cur.IsEmpty() && depth < 16)
+    {
+        const TEClass *cls = reg.FindClass(cur);
+        if (!cls)
+            break;
+        if (const TEFunctionDesc *fn = cls->FindMethod(methodName))
+        {
+            outIsInherited = inherited;
+            return fn;
+        }
+        cur = cls->GetParentName();
+        inherited = true;
+        ++depth;
+    }
+    return nullptr;
+}
+} // namespace
+
+bool TScriptInterpreter::ReadReflectedProperty(const TEString &field, TScriptValue &outVal) const
+{
+    if (!m_BoundObject || m_BoundObjectClassName.IsEmpty())
+        return false;
+
+    bool isInherited = false;
+    const TEProperty *prop = FindReflectedPropertyInHierarchy(m_BoundObjectClassName, field, m_ClassName, isInherited);
+    if (!prop)
+        return false;
+
+    if (prop->HasFlag(TEProp_Private) && isInherited)
+    {
+        TE_CORE_WARN("[TScript] Access denied: cannot read private property '{}.{}'", m_BoundObjectClassName.c_str(),
+                     field.c_str());
+        return false;
+    }
+
+    outVal = ParseReflectedStringToScriptValue(prop->ToString(m_BoundObject));
+    return true;
+}
+
+bool TScriptInterpreter::WriteReflectedProperty(const TEString &field, const TEString &op, const TScriptValue &val)
+{
+    if (!m_BoundObject || m_BoundObjectClassName.IsEmpty())
+        return false;
+
+    bool isInherited = false;
+    const TEProperty *prop = FindReflectedPropertyInHierarchy(m_BoundObjectClassName, field, m_ClassName, isInherited);
+    if (!prop)
+        return false;
+
+    if (prop->HasFlag(TEProp_Private) && isInherited)
+    {
+        TE_CORE_WARN("[TScript] Access denied: cannot write private property '{}.{}'", m_BoundObjectClassName.c_str(),
+                     field.c_str());
+        return false;
+    }
+
+    if (prop->HasFlag(TEProp_ReadOnly))
+    {
+        TE_CORE_WARN("[TScript] Access denied: property '{}.{}' is ReadOnly", m_BoundObjectClassName.c_str(),
+                     field.c_str());
+        return false;
+    }
+
+    TScriptValue finalVal = val;
+    if (op != "=")
+    {
+        TScriptValue cur = ParseReflectedStringToScriptValue(prop->ToString(m_BoundObject));
+        if (op == "+=")
+            finalVal = TScriptValue::Number(cur.AsNumber() + val.AsNumber());
+        else if (op == "-=")
+            finalVal = TScriptValue::Number(cur.AsNumber() - val.AsNumber());
+        else if (op == "*=")
+            finalVal = TScriptValue::Number(cur.AsNumber() * val.AsNumber());
+        else if (op == "/=")
+            finalVal = TScriptValue::Number(val.AsNumber() != 0.0 ? cur.AsNumber() / val.AsNumber() : cur.AsNumber());
+    }
+
+    return prop->FromString(m_BoundObject, finalVal.ToString());
+}
+
+bool TScriptInterpreter::CallReflectedMethod(const TEString &methodName, const TEArray<TScriptValue> &args,
+                                             TScriptValue &outVal)
+{
+    if (!m_BoundObject || m_BoundObjectClassName.IsEmpty())
+        return false;
+
+    bool isInherited = false;
+    const TEFunctionDesc *fn =
+        FindReflectedMethodInHierarchy(m_BoundObjectClassName, methodName, m_ClassName, isInherited);
+    if (!fn || !fn->IsValid())
+        return false;
+
+    if (fn->HasFlag(TEFunc_Private) && isInherited)
+    {
+        TE_CORE_WARN("[TScript] Access denied: cannot call private method '{}.{}'", m_BoundObjectClassName.c_str(),
+                     methodName.c_str());
+        outVal = TScriptValue::Nil();
+        return true;
+    }
+
+    outVal = fn->CallOn(m_BoundObject, TESpan<const TScriptValue>(args.Data(), args.Num()));
+    return true;
 }
 
 void TScriptInterpreter::DispatchReady()
@@ -203,403 +388,22 @@ TEMap<TEString, TScriptValue> TScriptInterpreter::SnapshotVariables() const { re
 
 void TScriptInterpreter::RestoreVariables(const TEMap<TEString, TScriptValue> &snapshot) { m_Globals = snapshot; }
 
-TScriptValue TScriptInterpreter::CallBuiltin(const TEString &name, const TEArray<TScriptValue> &args)
-{
-    // Context-sensitive Built-ins (requires bound Scene / Entity context)
-    if (name == "find_entity" && args.size() >= 1 && m_Scene != nullptr)
-    {
-        TEString targetTag = args[0].ToString();
-        auto &em = m_Scene->GetEntityManager();
-        for (EntityID id : em.GetAliveEntities())
-        {
-            auto *tagComp = em.GetComponent<TagComponent>(id);
-            if (tagComp && tagComp->Tag == targetTag)
-            {
-                return TScriptValue::Entity(id);
-            }
-        }
-        return TScriptValue::Nil();
-    }
-
-    if (name == "spawn" && m_Scene != nullptr)
-    {
-        TEString entityName = args.size() >= 1 ? args[0].ToString() : "SpawnedEntity";
-        TEVector2 pos = {0.0f, 0.0f};
-        if (args.size() >= 3)
-        {
-            pos.x = static_cast<float>(args[1].AsNumber());
-            pos.y = static_cast<float>(args[2].AsNumber());
-        }
-        else if (args.size() >= 2 && args[1].IsVec2())
-        {
-            pos = args[1].AsVec2();
-        }
-        Entity spawned = GameplayUtils::SpawnEntity(*m_Scene, entityName, pos);
-        return TScriptValue::Entity(spawned.GetID());
-    }
-
-    if (name == "destroy" && args.size() >= 1 && m_Scene != nullptr)
-    {
-        uint64_t targetId = args[0].IsEntity() ? args[0].AsEntity().entityID : static_cast<uint64_t>(args[0].AsNumber());
-        if (targetId != 0)
-        {
-            Entity ent(targetId, &m_Scene->GetEntityManager());
-            GameplayUtils::Destroy(*m_Scene, ent);
-            return TScriptValue::Bool(true);
-        }
-        return TScriptValue::Bool(false);
-    }
-
-    if (name == "destroy_self" && m_BoundEntityID != 0 && m_Scene != nullptr)
-    {
-        Entity ent(m_BoundEntityID, &m_Scene->GetEntityManager());
-        GameplayUtils::Destroy(*m_Scene, ent);
-        return TScriptValue::Bool(true);
-    }
-
-    if (name == "get_component" && args.size() >= 1 && m_Scene != nullptr)
-    {
-        TEString compName = args[0].ToString();
-        uint64_t targetId = (args.size() >= 2 && args[1].IsEntity()) ? args[1].AsEntity().entityID : m_BoundEntityID;
-        if (targetId != 0)
-        {
-            if (compName == "TransformComponent" || compName == "transform")
-            {
-                auto *tc = m_Scene->GetEntityManager().GetComponent<TransformComponent>(targetId);
-                if (tc)
-                    return TScriptValue::Vec2(TEVector2{tc->Transform.Position.x, tc->Transform.Position.y});
-            }
-            if (compName == "TagComponent" || compName == "tag")
-            {
-                auto *tagComp = m_Scene->GetEntityManager().GetComponent<TagComponent>(targetId);
-                if (tagComp)
-                    return TScriptValue::String(tagComp->Tag);
-            }
-        }
-        return TScriptValue::Nil();
-    }
-
-    if (name == "add_component" && args.size() >= 1 && m_Scene != nullptr)
-    {
-        TEString compName = args[0].ToString();
-        uint64_t targetId = (args.size() >= 2 && args[1].IsEntity()) ? args[1].AsEntity().entityID : m_BoundEntityID;
-        if (targetId != 0)
-        {
-            const auto *meta = ComponentRegistry::Get().GetMetadata(compName);
-            if (meta && meta->Factory)
-            {
-                TComponent *comp = meta->Factory(&m_Scene->GetEntityManager(), targetId);
-                return TScriptValue::Bool(comp != nullptr);
-            }
-        }
-        return TScriptValue::Bool(false);
-    }
-
-    if (name == "has_component" && args.size() >= 1 && m_Scene != nullptr)
-    {
-        TEString compName = args[0].ToString();
-        uint64_t targetId = (args.size() >= 2 && args[1].IsEntity()) ? args[1].AsEntity().entityID : m_BoundEntityID;
-        if (targetId != 0)
-        {
-            if (compName == "TransformComponent" || compName == "transform")
-                return TScriptValue::Bool(m_Scene->GetEntityManager().GetComponent<TransformComponent>(targetId) != nullptr);
-            if (compName == "TagComponent" || compName == "tag")
-                return TScriptValue::Bool(m_Scene->GetEntityManager().GetComponent<TagComponent>(targetId) != nullptr);
-            auto allComps = m_Scene->GetEntityManager().GetAllComponents(targetId);
-            for (TComponent *comp : allComps)
-            {
-                if (comp && comp->GetClassName() == compName)
-                    return TScriptValue::Bool(true);
-            }
-        }
-        return TScriptValue::Bool(false);
-    }
-
-    if (name == "get_parent" && m_Scene != nullptr)
-    {
-        uint64_t targetId = (args.size() >= 1 && args[0].IsEntity()) ? args[0].AsEntity().entityID : m_BoundEntityID;
-        if (targetId != 0)
-        {
-            auto *tc = m_Scene->GetEntityManager().GetComponent<TransformComponent>(targetId);
-            if (tc && tc->Parent != 0)
-                return TScriptValue::Entity(tc->Parent);
-        }
-        return TScriptValue::Nil();
-    }
-
-    if (name == "get_child" && args.size() >= 1 && m_Scene != nullptr)
-    {
-        TEString childName = args[0].ToString();
-        uint64_t targetId = (args.size() >= 2 && args[1].IsEntity()) ? args[1].AsEntity().entityID : m_BoundEntityID;
-        if (targetId != 0)
-        {
-            auto *tc = m_Scene->GetEntityManager().GetComponent<TransformComponent>(targetId);
-            if (tc)
-            {
-                for (EntityID childID : tc->Children)
-                {
-                    auto *tagComp = m_Scene->GetEntityManager().GetComponent<TagComponent>(childID);
-                    if (tagComp && tagComp->Tag == childName)
-                        return TScriptValue::Entity(childID);
-                }
-            }
-        }
-        return TScriptValue::Nil();
-    }
-
-    if (name == "get_child_count" && m_Scene != nullptr)
-    {
-        uint64_t targetId = (args.size() >= 1 && args[0].IsEntity()) ? args[0].AsEntity().entityID : m_BoundEntityID;
-        if (targetId != 0)
-        {
-            if (auto *tc = m_Scene->GetEntityManager().GetComponent<TransformComponent>(targetId))
-                return TScriptValue::Number(static_cast<double>(tc->Children.Num()));
-        }
-        return TScriptValue::Number(0.0);
-    }
-
-    if (name == "get_child_at" && args.size() >= 1 && m_Scene != nullptr)
-    {
-        int idx = static_cast<int>(args[0].AsNumber());
-        uint64_t targetId = (args.size() >= 2 && args[1].IsEntity()) ? args[1].AsEntity().entityID : m_BoundEntityID;
-        if (targetId != 0 && idx >= 0)
-        {
-            if (auto *tc = m_Scene->GetEntityManager().GetComponent<TransformComponent>(targetId))
-            {
-                if (static_cast<size_t>(idx) < tc->Children.Num())
-                    return TScriptValue::Entity(tc->Children[static_cast<size_t>(idx)]);
-            }
-        }
-        return TScriptValue::Nil();
-    }
-
-    if (name == "remove_component" && args.size() >= 1 && m_Scene != nullptr)
-    {
-        TEString compName = args[0].ToString();
-        uint64_t targetId = (args.size() >= 2 && args[1].IsEntity()) ? args[1].AsEntity().entityID : m_BoundEntityID;
-        if (targetId != 0 && compName != "TransformComponent" && compName != "TagComponent")
-        {
-            auto &em = m_Scene->GetEntityManager();
-            auto allComps = em.GetAllComponents(targetId);
-            for (TComponent *comp : allComps)
-            {
-                if (comp && comp->GetClassName() == compName)
-                {
-                    em.RemoveComponentInstance(targetId, comp);
-                    return TScriptValue::Bool(true);
-                }
-            }
-        }
-        return TScriptValue::Bool(false);
-    }
-
-    if (name == "get_component_prop" && args.size() >= 2 && m_Scene != nullptr)
-    {
-        TEString compName = args[0].ToString();
-        TEString propName = args[1].ToString();
-        uint64_t targetId = (args.size() >= 3 && args[2].IsEntity()) ? args[2].AsEntity().entityID : m_BoundEntityID;
-        if (targetId != 0)
-        {
-            const auto *meta = ComponentRegistry::Get().GetMetadata(compName);
-            if (meta)
-            {
-                auto allComps = m_Scene->GetEntityManager().GetAllComponents(targetId);
-                for (TComponent *comp : allComps)
-                {
-                    if (comp && comp->GetClassName() == compName)
-                    {
-                        for (const auto &prop : meta->Properties)
-                        {
-                            if (prop.Name == propName && prop.SerializeFunc)
-                            {
-                                TEString raw = prop.SerializeFunc(comp);
-                                if (raw == "true")
-                                    return TScriptValue::Bool(true);
-                                if (raw == "false")
-                                    return TScriptValue::Bool(false);
-                                // Numeric check (single scalar number)
-                                bool isNum = !raw.IsEmpty();
-                                bool seenDot = false;
-                                for (size_t c = 0; c < raw.Length(); ++c)
-                                {
-                                    char ch = raw[c];
-                                    if (c == 0 && (ch == '-' || ch == '+'))
-                                        continue;
-                                    if (ch == '.' && !seenDot)
-                                    {
-                                        seenDot = true;
-                                        continue;
-                                    }
-                                    if (ch < '0' || ch > '9')
-                                    {
-                                        isNum = false;
-                                        break;
-                                    }
-                                }
-                                if (isNum && !(raw.Length() == 1 && (raw[0] == '-' || raw[0] == '+' || raw[0] == '.')))
-                                    return TScriptValue::Number(static_cast<double>(raw.ToFloat()));
-                                return TScriptValue::String(raw);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return TScriptValue::Nil();
-    }
-
-    if (name == "set_component_prop" && args.size() >= 3 && m_Scene != nullptr)
-    {
-        TEString compName = args[0].ToString();
-        TEString propName = args[1].ToString();
-        TEString serializedVal = args[2].ToString();
-        uint64_t targetId = (args.size() >= 4 && args[3].IsEntity()) ? args[3].AsEntity().entityID : m_BoundEntityID;
-        if (targetId != 0)
-        {
-            const auto *meta = ComponentRegistry::Get().GetMetadata(compName);
-            if (meta)
-            {
-                auto allComps = m_Scene->GetEntityManager().GetAllComponents(targetId);
-                for (TComponent *comp : allComps)
-                {
-                    if (comp && comp->GetClassName() == compName)
-                    {
-                        for (const auto &prop : meta->Properties)
-                        {
-                            if (prop.Name == propName && prop.DeserializeFunc)
-                            {
-                                prop.DeserializeFunc(comp, serializedVal);
-                                return TScriptValue::Bool(true);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return TScriptValue::Bool(false);
-    }
-
-    if (name == "instantiate_subscene" && args.size() >= 1 && m_Scene != nullptr)
-    {
-        TEString scenePath = args[0].ToString();
-        EntityID parentId = (args.size() >= 2 && args[1].IsEntity()) ? args[1].AsEntity().entityID : m_BoundEntityID;
-        SceneSerializer ser(TERef<Scene>(m_Scene, [](Scene *) {}));
-        TEArray<EntityID> roots;
-        TEArray<EntityID> allSpawned;
-        if (ser.DeserializeInto(scenePath, parentId, roots, allSpawned) && !roots.IsEmpty())
-        {
-            for (EntityID sid : allSpawned)
-            {
-                if (auto *tc = m_Scene->GetEntityManager().GetComponent<TransformComponent>(sid))
-                    tc->bIsSubSceneInstance = true;
-            }
-            return TScriptValue::Entity(roots[0]);
-        }
-        return TScriptValue::Nil();
-    }
-
-    if (name == "broadcast_message" && args.size() >= 1)
-    {
-        TEString channel = args[0].ToString();
-        GameplayMessagePayload payload;
-        if (args.size() == 2)
-        {
-            payload.SetString("value", args[1].ToString());
-        }
-        else
-        {
-            for (size_t i = 1; i + 1 < args.size(); i += 2)
-            {
-                payload.SetString(args[i].ToString(), args[i + 1].ToString());
-            }
-        }
-        GameplayMessageBus::Get().Broadcast(channel, payload);
-        return TScriptValue::Bool(true);
-    }
-
-    if (name == "get_message_field" && args.size() >= 1)
-    {
-        TEString channel = args[0].ToString();
-        TEString key = (args.size() >= 2) ? args[1].ToString() : TEString("value");
-        GameplayMessagePayload payload;
-        if (GameplayMessageBus::Get().TryGetLastPayload(channel, payload) && payload.Contains(key))
-        {
-            return TScriptValue::String(payload.GetString(key));
-        }
-        return TScriptValue::Nil();
-    }
-
-    if (name == "get_message_count" && args.size() >= 1)
-    {
-        return TScriptValue::Number(
-            static_cast<double>(GameplayMessageBus::Get().GetBroadcastCount(args[0].ToString())));
-    }
-
-    if (name == "lerp_float" && args.size() >= 3)
-    {
-        double a = args[0].AsNumber();
-        double b = args[1].AsNumber();
-        double t = args[2].AsNumber();
-        return TScriptValue::Number(a + (b - a) * t);
-    }
-
-    if (name == "smoothstep" && args.size() >= 3)
-    {
-        double e0 = args[0].AsNumber();
-        double e1 = args[1].AsNumber();
-        double x = args[2].AsNumber();
-        double denom = (e1 - e0);
-        double t = (denom != 0.0) ? ((x - e0) / denom) : 0.0;
-        if (t < 0.0) t = 0.0;
-        if (t > 1.0) t = 1.0;
-        return TScriptValue::Number(t * t * (3.0 - 2.0 * t));
-    }
-
-    // Unified Reflection Casting & Hierarchy Queries
-    if (name == "IsA" && args.Num() >= 1)
-    {
-        return TScriptValue::Bool(IsA(args[0].ToString()));
-    }
-    if (name == "Cast" && args.Num() >= 2)
-    {
-        const TScriptValue &val = args[0];
-        TEString targetType = args[1].ToString();
-        if (targetType.Equals("Int", ESearchCase::IgnoreCase) || targetType.Equals("int32", ESearchCase::IgnoreCase))
-            return TScriptValue::Number(static_cast<double>(static_cast<int32_t>(val.AsNumber())));
-        if (targetType.Equals("Float", ESearchCase::IgnoreCase) || targetType.Equals("Double", ESearchCase::IgnoreCase))
-            return TScriptValue::Number(val.AsNumber());
-        if (targetType.Equals("Bool", ESearchCase::IgnoreCase))
-            return TScriptValue::Bool(val.IsTruthy());
-        if (targetType.Equals("String", ESearchCase::IgnoreCase))
-            return TScriptValue::String(val.ToString());
-        if (const TEReflectedEnum *en = TEReflectionRegistry::Get().FindEnum(targetType))
-        {
-            if (val.IsString())
-            {
-                int64_t enumVal = 0;
-                if (en->FindValueByName(val.AsString(), enumVal))
-                    return TScriptValue::Number(static_cast<double>(enumVal));
-            }
-            return TScriptValue::Number(val.AsNumber());
-        }
-        return IsA(targetType) ? val : TScriptValue::Nil();
-    }
-
-    // Fallback to Global Reflected Functions
-    const auto *fn = TEReflectionRegistry::Get().FindFunction(name);
-    if (fn && fn->IsValid())
-    {
-        return (*fn)(args);
-    }
-    return TScriptValue::Nil();
-}
-
 TScriptValue TScriptInterpreter::GetProperty(const ExprNode &target, const TEString &field)
 {
-    // Special case: target is transform (e.g. transform.position)
+    // Special case: target is self or transform
     if (target && target->type == ASTNodeType::Variable)
     {
         TEString varName = StaticCastRef<VariableNode>(target)->name;
+        if (varName == "self")
+        {
+            const TScriptValue *localProp = m_Globals.Find(field);
+            if (localProp)
+                return *localProp;
+            TScriptValue reflectedVal;
+            if (ReadReflectedProperty(field, reflectedVal))
+                return reflectedVal;
+            return TScriptValue::Nil();
+        }
         if (varName == "transform" && m_BoundEntityID != 0 && m_Scene != nullptr)
         {
             auto *tc = m_Scene->GetEntityManager().GetComponent<TransformComponent>(m_BoundEntityID);
@@ -734,10 +538,32 @@ void TScriptInterpreter::SetProperty(const ExprNode &target, const TEString &fie
         }
     }
 
-    // Special case 2: transform.position = {10, 20} (target is Variable: transform)
+    // Special case 2: self.prop = ... or transform.position = {10, 20}
     if (target && target->type == ASTNodeType::Variable)
     {
         TEString varName = StaticCastRef<VariableNode>(target)->name;
+        if (varName == "self")
+        {
+            if (TScriptValue *localProp = m_Globals.Find(field))
+            {
+                if (op == "=")
+                    *localProp = val;
+                else if (op == "+=")
+                    *localProp = TScriptValue::Number(localProp->AsNumber() + val.AsNumber());
+                else if (op == "-=")
+                    *localProp = TScriptValue::Number(localProp->AsNumber() - val.AsNumber());
+                else if (op == "*=")
+                    *localProp = TScriptValue::Number(localProp->AsNumber() * val.AsNumber());
+                else if (op == "/=")
+                    *localProp = TScriptValue::Number(val.AsNumber() != 0.0 ? localProp->AsNumber() / val.AsNumber()
+                                                                            : localProp->AsNumber());
+                return;
+            }
+            if (WriteReflectedProperty(field, op, val))
+                return;
+            m_Globals[field] = val;
+            return;
+        }
         if (varName == "transform" && m_BoundEntityID != 0 && m_Scene != nullptr)
         {
             auto *tc = m_Scene->GetEntityManager().GetComponent<TransformComponent>(m_BoundEntityID);
@@ -914,18 +740,80 @@ TScriptValue TScriptInterpreter::EvalExpr(const ExprNode &node)
         for (const auto &a : call->args)
             args.push_back(EvalExpr(a));
 
+        // Member or static qualified call: self.Method(...) or ClassName.StaticFunc(...)
+        if (call->callee && call->callee->type == ASTNodeType::Variable)
+        {
+            TEString calleeName = StaticCastRef<VariableNode>(call->callee)->name;
+            if (calleeName == "self")
+            {
+                auto evtIt = m_EventMap.find(call->name);
+                if (evtIt != m_EventMap.end() && evtIt->second && evtIt->second->body)
+                {
+                    return CallFunction(call->name, TESpan<const TScriptValue>(args.Data(), args.Num()));
+                }
+                TScriptValue reflectedRet;
+                if (CallReflectedMethod(call->name, args, reflectedRet))
+                    return reflectedRet;
+                return TScriptValue::Nil();
+            }
+
+            // Static function call on a class or TFunctionLibrary: ClassName.Func(...)
+            TEString qualifiedName = calleeName + "." + call->name;
+            if (const auto *globalFn = TEReflectionRegistry::Get().FindFunction(qualifiedName))
+            {
+                if (globalFn->IsValid())
+                {
+                    if (globalFn->HasFlag(TEFunc_Private))
+                    {
+                        TE_CORE_WARN("[TScript] Access denied: cannot call private static function '{}'",
+                                     qualifiedName.c_str());
+                        return TScriptValue::Nil();
+                    }
+                    return (*globalFn)(args);
+                }
+            }
+            if (const TEClass *cls = TEReflectionRegistry::Get().FindClass(calleeName))
+            {
+                if (const TEFunctionDesc *method = cls->FindMethod(call->name))
+                {
+                    if (method->IsValid() && method->HasFlag(TEFunc_Static))
+                    {
+                        if (method->HasFlag(TEFunc_Private))
+                        {
+                            TE_CORE_WARN("[TScript] Access denied: cannot call private static method '{}'",
+                                         qualifiedName.c_str());
+                            return TScriptValue::Nil();
+                        }
+                        return method->Call(TESpan<const TScriptValue>(args.Data(), args.Num()));
+                    }
+                }
+            }
+            return TScriptValue::Nil();
+        }
+
         auto evtIt = m_EventMap.find(call->name);
         if (evtIt != m_EventMap.end() && evtIt->second && evtIt->second->body)
         {
-            const auto *fn = evtIt->second;
-            for (size_t pi = 0; pi < fn->params.size() && pi < args.size(); ++pi)
-            {
-                m_Globals[fn->params[pi].name] = args[pi];
-            }
-            ExecBlock(*fn->body);
-            return TScriptValue::Nil();
+            return CallFunction(call->name, TESpan<const TScriptValue>(args.Data(), args.Num()));
         }
-        return CallBuiltin(call->name, args);
+
+        TScriptValue reflectedRet;
+        if (CallReflectedMethod(call->name, args, reflectedRet))
+            return reflectedRet;
+
+        if (call->name == "IsA" && args.Num() >= 1)
+            return TScriptValue::Bool(IsA(args[0].ToString()));
+
+        if (const auto *fn = TEReflectionRegistry::Get().FindFunction(call->name); fn && fn->IsValid())
+        {
+            if (fn->HasFlag(TEFunc_Private))
+            {
+                TE_CORE_WARN("[TScript] Access denied: cannot call private reflected function '{}'", call->name.c_str());
+                return TScriptValue::Nil();
+            }
+            return (*fn)(args);
+        }
+        return TScriptValue::Nil();
     }
     default:
         break;
@@ -997,6 +885,13 @@ void TScriptInterpreter::ExecStmt(const StmtNode &node)
         }
         break;
     }
+    case ASTNodeType::Return:
+    {
+        auto retNode = StaticCastRef<ReturnNode>(node);
+        m_ReturnValue = retNode->value ? EvalExpr(retNode->value) : TScriptValue::Nil();
+        m_HasReturned = true;
+        break;
+    }
     default:
         EvalExpr(node);
         break;
@@ -1008,6 +903,8 @@ void TScriptInterpreter::ExecBlock(const BlockNode &block)
     for (const auto &stmt : block.statements)
     {
         ExecStmt(stmt);
+        if (m_HasReturned)
+            break;
     }
 }
 
@@ -1020,96 +917,3 @@ namespace {
     static double ScriptLerp(double a, double b, double t) { return a + (b - a) * t; }
 }
 
-TE_FUNCTION("min", &ScriptMin)
-TE_FUNCTION("max", &ScriptMax)
-TE_FUNCTION("abs", &ScriptAbs)
-TE_FUNCTION("sqrt", &ScriptSqrt)
-TE_FUNCTION("lerp", &ScriptLerp)
-
-// ── Variadic Logging Built-ins ────────────────────────────────────────────────
-TE_FUNCTION("TELog.Info", [](const TEArray<TScriptValue> &args) -> TScriptValue {
-    TEString msg;
-    for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
-    TE_CORE_INFO("[TScript] {0}", msg);
-    return TScriptValue::Nil();
-});
-TE_FUNCTION("TE_CORE_INFO", [](const TEArray<TScriptValue> &args) -> TScriptValue {
-    TEString msg;
-    for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
-    TE_CORE_INFO("[TScript] {0}", msg);
-    return TScriptValue::Nil();
-});
-TE_FUNCTION("TE_CLIENT_LOG", [](const TEArray<TScriptValue> &args) -> TScriptValue {
-    TEString msg;
-    for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
-    TE_CORE_INFO("[TScript] {0}", msg);
-    return TScriptValue::Nil();
-});
-TE_FUNCTION("print", [](const TEArray<TScriptValue> &args) -> TScriptValue {
-    TEString msg;
-    for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
-    TE_CORE_INFO("[TScript] {0}", msg);
-    return TScriptValue::Nil();
-});
-TE_FUNCTION("TELog.Warn", [](const TEArray<TScriptValue> &args) -> TScriptValue {
-    TEString msg;
-    for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
-    TE_CORE_WARN("[TScript] {0}", msg);
-    return TScriptValue::Nil();
-});
-TE_FUNCTION("TE_CORE_WARN", [](const TEArray<TScriptValue> &args) -> TScriptValue {
-    TEString msg;
-    for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
-    TE_CORE_WARN("[TScript] {0}", msg);
-    return TScriptValue::Nil();
-});
-TE_FUNCTION("TELog.Error", [](const TEArray<TScriptValue> &args) -> TScriptValue {
-    TEString msg;
-    for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
-    TE_CORE_ERROR("[TScript] {0}", msg);
-    return TScriptValue::Nil();
-});
-TE_FUNCTION("TE_CORE_ERROR", [](const TEArray<TScriptValue> &args) -> TScriptValue {
-    TEString msg;
-    for (size_t i = 0; i < args.size(); ++i) { msg += args[i].ToString() + (i + 1 < args.size() ? " " : ""); }
-    TE_CORE_ERROR("[TScript] {0}", msg);
-    return TScriptValue::Nil();
-});
-
-// ── GameplayUtils Built-ins ──────────────────────────────────────────────────
-TE_FUNCTION("quit_game", [](const TEArray<TScriptValue> &) -> TScriptValue {
-    GameplayUtils::QuitGame();
-    return TScriptValue::Nil();
-});
-
-TE_FUNCTION("raycast", [](const TEArray<TScriptValue> &args) -> TScriptValue {
-    if (args.size() >= 4)
-    {
-        TEVector2 start(static_cast<float>(args[0].AsNumber()), static_cast<float>(args[1].AsNumber()));
-        TEVector2 end(static_cast<float>(args[2].AsNumber()), static_cast<float>(args[3].AsNumber()));
-        auto hit = GameplayUtils::SweepLine(start, end);
-        return TScriptValue::Bool(hit.Hit);
-    }
-    if (args.size() >= 2 && args[0].IsVec2() && args[1].IsVec2())
-    {
-        auto hit = GameplayUtils::SweepLine(args[0].AsVec2(), args[1].AsVec2());
-        return TScriptValue::Bool(hit.Hit);
-    }
-    return TScriptValue::Bool(false);
-});
-
-TE_FUNCTION("sweep_line", [](const TEArray<TScriptValue> &args) -> TScriptValue {
-    if (args.size() >= 4)
-    {
-        TEVector2 start(static_cast<float>(args[0].AsNumber()), static_cast<float>(args[1].AsNumber()));
-        TEVector2 end(static_cast<float>(args[2].AsNumber()), static_cast<float>(args[3].AsNumber()));
-        auto hit = GameplayUtils::SweepLine(start, end);
-        return TScriptValue::Bool(hit.Hit);
-    }
-    if (args.size() >= 2 && args[0].IsVec2() && args[1].IsVec2())
-    {
-        auto hit = GameplayUtils::SweepLine(args[0].AsVec2(), args[1].AsVec2());
-        return TScriptValue::Bool(hit.Hit);
-    }
-    return TScriptValue::Bool(false);
-});

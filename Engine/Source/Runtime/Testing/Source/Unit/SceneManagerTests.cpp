@@ -96,19 +96,19 @@ TE_TEST_CASE(SceneManagerSystem, SceneManager_ReflectionBindings)
 {
     auto &registry = TEReflectionRegistry::Get();
 
-    auto *createFn = registry.FindFunction("SceneManager.CreateNewScene");
+    auto *createFn = registry.FindFunction("SceneManager.CreateSceneByName");
     TE_CHECK(createFn != nullptr);
 
-    auto *unloadAllFn = registry.FindFunction("SceneManager.UnloadAllScenes");
+    auto *unloadAllFn = registry.FindFunction("SceneManager.CloseAllScenes");
     TE_CHECK(unloadAllFn != nullptr);
 
     auto *getActiveNameFn = registry.FindFunction("SceneManager.GetActiveSceneName");
     TE_CHECK(getActiveNameFn != nullptr);
 
-    auto *isLoadedFn = registry.FindFunction("SceneManager.IsSceneLoaded");
+    auto *isLoadedFn = registry.FindFunction("SceneManager.IsSceneOpen");
     TE_CHECK(isLoadedFn != nullptr);
 
-    auto *getCountFn = registry.FindFunction("SceneManager.GetLoadedSceneCount");
+    auto *getCountFn = registry.FindFunction("SceneManager.GetLoadedCount");
     TE_CHECK(getCountFn != nullptr);
 
     // Call through reflection

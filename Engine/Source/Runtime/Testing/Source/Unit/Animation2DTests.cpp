@@ -3,14 +3,14 @@
 #include "AnimationStateMachine2D.hpp"
 #include "FlipBookAnimation.hpp"
 #include "AnimationSubsystem.hpp"
-#include "AnimGraphFunctionLibrary.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 
 TE_TEST_CASE(Animation2DSystem, FlipBook_CreationAndFrameEvaluation)
 {
-    auto flipBook = AnimGraphFunctionLibrary::CreateFlipBook("HeroRun", 10.0f);
+    auto flipBook = CreateRef<FlipBookAnimation>("HeroRun");
+    flipBook->SetFramesPerSecond(10.0f);
     TE_CHECK(flipBook != nullptr);
     TE_CHECK_EQ(flipBook->GetName(), "HeroRun");
 
@@ -45,21 +45,51 @@ TE_TEST_CASE(Animation2DSystem, FlipBook_CreationAndFrameEvaluation)
 
 TE_TEST_CASE(Animation2DSystem, StateMachine2D_TransitionSolving)
 {
-    auto sm = AnimGraphFunctionLibrary::CreateStateMachine2D("PlayerAnimGraph", "Idle");
+    auto sm = CreateRef<AnimationStateMachine2D>("PlayerAnimGraph");
+    sm->SetEntryState("Idle");
     TE_CHECK(sm != nullptr);
     TE_CHECK_EQ(sm->GetEntryState(), "Idle");
 
-    auto idleAnim = AnimGraphFunctionLibrary::CreateFlipBook("Idle", 10.0f);
-    auto runAnim = AnimGraphFunctionLibrary::CreateFlipBook("Run", 12.0f);
+    auto idleAnim = CreateRef<FlipBookAnimation>("Idle");
+    idleAnim->SetFramesPerSecond(10.0f);
+    auto runAnim = CreateRef<FlipBookAnimation>("Run");
+    runAnim->SetFramesPerSecond(12.0f);
 
-    AnimGraphFunctionLibrary::AddState(sm, "Idle", idleAnim);
-    AnimGraphFunctionLibrary::AddState(sm, "Run", runAnim);
+    AnimStateNode idleState;
+    idleState.Name = "Idle";
+    sm->AddState(idleState);
+    sm->SetStateFlipBook("Idle", idleAnim);
+
+    AnimStateNode runState;
+    runState.Name = "Run";
+    sm->AddState(runState);
+    sm->SetStateFlipBook("Run", runAnim);
 
     // Add Transition: Idle -> Run when Speed > 0.1
-    AnimGraphFunctionLibrary::AddTransition(sm, "Idle", "Run", "Speed", static_cast<int>(AnimTransitionConditionOp::Greater), 0.1f);
+    {
+        AnimStateTransition t;
+        t.SourceState = "Idle";
+        t.TargetState = "Run";
+        AnimTransitionCondition c;
+        c.ParameterName = "Speed";
+        c.Op = AnimTransitionConditionOp::Greater;
+        c.ThresholdFloat = 0.1f;
+        t.Conditions.Add(c);
+        sm->AddTransition(t);
+    }
 
     // Add Transition: Run -> Idle when Speed <= 0.1
-    AnimGraphFunctionLibrary::AddTransition(sm, "Run", "Idle", "Speed", static_cast<int>(AnimTransitionConditionOp::LessEqual), 0.1f);
+    {
+        AnimStateTransition t;
+        t.SourceState = "Run";
+        t.TargetState = "Idle";
+        AnimTransitionCondition c;
+        c.ParameterName = "Speed";
+        c.Op = AnimTransitionConditionOp::LessEqual;
+        c.ThresholdFloat = 0.1f;
+        t.Conditions.Add(c);
+        sm->AddTransition(t);
+    }
 
     // Initial evaluation with Speed = 0.0 -> Should stay Idle
     sm->SetFloat("Speed", 0.0f);
@@ -76,12 +106,22 @@ TE_TEST_CASE(Animation2DSystem, StateMachine2D_TransitionSolving)
 
 TE_TEST_CASE(Animation2DSystem, StateMachine2D_TriggerHandling)
 {
-    auto sm = AnimGraphFunctionLibrary::CreateStateMachine2D("CombatGraph", "Idle");
-    auto idleAnim = AnimGraphFunctionLibrary::CreateFlipBook("Idle", 10.0f);
-    auto attackAnim = AnimGraphFunctionLibrary::CreateFlipBook("Attack", 15.0f);
+    auto sm = CreateRef<AnimationStateMachine2D>("CombatGraph");
+    sm->SetEntryState("Idle");
+    auto idleAnim = CreateRef<FlipBookAnimation>("Idle");
+    idleAnim->SetFramesPerSecond(10.0f);
+    auto attackAnim = CreateRef<FlipBookAnimation>("Attack");
+    attackAnim->SetFramesPerSecond(15.0f);
 
-    AnimGraphFunctionLibrary::AddState(sm, "Idle", idleAnim);
-    AnimGraphFunctionLibrary::AddState(sm, "Attack", attackAnim);
+    AnimStateNode idleState;
+    idleState.Name = "Idle";
+    sm->AddState(idleState);
+    sm->SetStateFlipBook("Idle", idleAnim);
+
+    AnimStateNode attackState;
+    attackState.Name = "Attack";
+    sm->AddState(attackState);
+    sm->SetStateFlipBook("Attack", attackAnim);
 
     AnimStateTransition trans;
     trans.SourceState = "Idle";
@@ -106,12 +146,17 @@ TE_TEST_CASE(Animation2DSystem, AnimationSubsystem_ThreadedBatchEvaluation)
 {
     auto &subsystem = AnimationSubsystem::Get();
 
-    auto sm = AnimGraphFunctionLibrary::CreateStateMachine2D("ThreadedGraph", "Idle");
-    auto idleAnim = AnimGraphFunctionLibrary::CreateFlipBook("Idle", 10.0f);
+    auto sm = CreateRef<AnimationStateMachine2D>("ThreadedGraph");
+    sm->SetEntryState("Idle");
+    auto idleAnim = CreateRef<FlipBookAnimation>("Idle");
+    idleAnim->SetFramesPerSecond(10.0f);
     FlipBookFrame f0;
     f0.Duration = 0.1f;
     idleAnim->AddFrame(f0);
-    AnimGraphFunctionLibrary::AddState(sm, "Idle", idleAnim);
+    AnimStateNode idleState;
+    idleState.Name = "Idle";
+    sm->AddState(idleState);
+    sm->SetStateFlipBook("Idle", idleAnim);
 
     TEArray<AnimEvaluationWorkItem> batch;
     for (uint32_t i = 1; i <= 5; ++i)

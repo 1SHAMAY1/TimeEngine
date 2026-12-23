@@ -4,9 +4,12 @@
 #include "Audio/AudioEngine.hpp"
 #include "EngineTypes/TEString.hpp"
 
+TE_CLASS()
 class TE_API TEAudioClipAsset : public Asset
 {
 public:
+    GENERATED_BODY(TEAudioClipAsset)
+
     TEAudioClipAsset();
     TEAudioClipAsset(const TEString &filePath);
     virtual ~TEAudioClipAsset();

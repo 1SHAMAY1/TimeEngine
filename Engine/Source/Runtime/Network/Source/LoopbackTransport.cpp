@@ -73,6 +73,16 @@ bool LoopbackTransport::SendPacket(uint16_t clientId, ENetChannel channel, const
 {
     if (!m_IsConnected || !dataBuffer || sizeBytes == 0) return false;
 
+    if (m_PacketLossPct > 0.0f)
+    {
+        m_RngState = m_RngState * 1664525u + 1013904223u;
+        float roll = (float)(m_RngState % 10000u) / 100.0f;
+        if (roll < m_PacketLossPct)
+        {
+            return true; // Simulate dropped packet
+        }
+    }
+
     if (m_IsServer)
     {
         if (m_Peers.Contains(clientId))

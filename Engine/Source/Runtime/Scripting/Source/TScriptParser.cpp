@@ -1,7 +1,8 @@
 #include "PreRequisites.h"
 #include "TScriptParser.hpp"
 
-TScriptParser::TScriptParser(TEArray<TScriptToken> tokens) : m_Tokens(TEMove(tokens)) {}
+TScriptParser::TScriptParser(TEArray<TScriptToken> tokens, TScriptParseOptions options)
+    : m_Tokens(TEMove(tokens)), m_Options(options) {}
 
 const TScriptToken &TScriptParser::Peek() const
 {
@@ -120,6 +121,12 @@ TScriptProgram TScriptParser::ParseProgram()
     {
         if (Check(TScriptTokenType::ClassKw))
         {
+            if (!m_Options.AllowClassDecl)
+            {
+                SetError("Class declarations are not allowed in this asset script",
+                         "Use the Parent Class Picker in the toolbar instead of writing 'class ... : ...'");
+                break;
+            }
             ParseClassDecl(program);
         }
         else if (Check(TScriptTokenType::Identifier) && Peek().lexeme == "struct")
@@ -136,6 +143,39 @@ TScriptProgram TScriptParser::ParseProgram()
         else if (Check(TScriptTokenType::Identifier) && Peek().lexeme == "enum")
         {
             ParseEnumDecl(program, false);
+        }
+        else if (Check(TScriptTokenType::OnReady) || Check(TScriptTokenType::OnUpdate) ||
+                 Check(TScriptTokenType::OnCollision) || Check(TScriptTokenType::OnInput) ||
+                 Check(TScriptTokenType::OnTimer) || Check(TScriptTokenType::OnDestroy) ||
+                 (Check(TScriptTokenType::Identifier) && Peek().lexeme.find("on_") == 0) ||
+                 (Check(TScriptTokenType::Identifier) && m_Current + 1 < m_Tokens.size() &&
+                  m_Tokens[m_Current + 1].type == TScriptTokenType::LParen))
+        {
+            StmtNode fn = ParseEventFunc();
+            if (fn)
+                program.topLevel.push_back(fn);
+        }
+        else if ((Check(TScriptTokenType::Identifier) || Check(TScriptTokenType::FloatKw) ||
+                  Check(TScriptTokenType::IntKw) || Check(TScriptTokenType::StringKw) ||
+                  Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw) ||
+                  Check(TScriptTokenType::Var)) &&
+                 m_Current + 2 < m_Tokens.size() &&
+                 m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
+                 m_Tokens[m_Current + 2].type == TScriptTokenType::LParen)
+        {
+            Advance(); // Return type token
+            StmtNode fn = ParseEventFunc();
+            if (fn)
+                program.topLevel.push_back(fn);
+        }
+        else if (!m_Options.AllowTopLevelVar &&
+                 (Check(TScriptTokenType::Var) || Check(TScriptTokenType::FloatKw) ||
+                  Check(TScriptTokenType::IntKw) || Check(TScriptTokenType::StringKw) ||
+                  Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw)))
+        {
+            SetError("Top-level variable declarations are disabled in this asset",
+                     "Declare member variables in the Variable Container panel instead");
+            break;
         }
         else
         {
@@ -365,6 +405,12 @@ StmtNode TScriptParser::ParseMemberDecl()
     if (Check(TScriptTokenType::Var) || Check(TScriptTokenType::FloatKw) || Check(TScriptTokenType::IntKw) ||
         Check(TScriptTokenType::StringKw) || Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw))
     {
+        if (!m_Options.AllowTopLevelVar)
+        {
+            SetError("Class-level variable declarations are disabled in this asset",
+                     "Declare member variables in the Variable Container panel instead");
+            return nullptr;
+        }
         return ParseVarDecl();
     }
 
@@ -866,12 +912,12 @@ ExprNode TScriptParser::ParsePrimary()
 }
 
 bool TScriptParser::ValidateSource(const TEString &source, TScriptDiagnostic *outDiagnostic,
-                                   TScriptProgram *outProgram)
+                                   TScriptProgram *outProgram, TScriptParseOptions options)
 {
     TScriptLexer lexer(source);
     TEArray<TScriptToken> tokens = lexer.Tokenize();
 
-    TScriptParser parser(TEMove(tokens));
+    TScriptParser parser(TEMove(tokens), options);
     TScriptProgram program = parser.ParseProgram();
     if (outProgram)
     {

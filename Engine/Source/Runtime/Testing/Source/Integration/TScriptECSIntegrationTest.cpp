@@ -59,9 +59,9 @@ TE_TEST_CASE(TScriptGameplayIntegration, SpawningAndFindingEntitiesViaScript)
     TEString scriptCode = R"(
         class SpawnerScript : TComponent
             on_ready() {
-                var found = find_entity("TargetPlayer")
+                var found = GameplayUtils.FindEntity(scene, "TargetPlayer")
                 if (found.is_valid) {
-                    spawn("Bullet", 10.0, 20.0)
+                    GameplayUtils.SpawnEntity(scene, "Bullet", found.position)
                 }
             }
     )";
@@ -83,8 +83,10 @@ TE_TEST_CASE(TScriptGameplayIntegration, SpawningAndFindingEntitiesViaScript)
     Entity bullet;
     for (EntityID id : scene->GetEntityManager().GetAliveEntities())
     {
+        if (id == player.GetID() || id == spawner.GetID())
+            continue;
         auto *tc = scene->GetEntityManager().GetComponent<TransformComponent>(id);
-        if (tc && tc->Transform.Position.x == 10.0f && tc->Transform.Position.y == 20.0f)
+        if (tc && tc->Transform.Position.x == 150.0f && tc->Transform.Position.y == 75.0f)
         {
             bullet = Entity(id, &scene->GetEntityManager());
             break;
@@ -93,6 +95,9 @@ TE_TEST_CASE(TScriptGameplayIntegration, SpawningAndFindingEntitiesViaScript)
     TE_CHECK(bullet.IsValid());
     auto *bulletTC = bullet.GetComponent<TransformComponent>();
     TE_CHECK(bulletTC != nullptr);
-    TE_CHECK_EQ(bulletTC->Transform.Position.x, 10.0f);
-    TE_CHECK_EQ(bulletTC->Transform.Position.y, 20.0f);
+    if (bulletTC)
+    {
+        TE_CHECK_EQ(bulletTC->Transform.Position.x, 150.0f);
+        TE_CHECK_EQ(bulletTC->Transform.Position.y, 75.0f);
+    }
 }

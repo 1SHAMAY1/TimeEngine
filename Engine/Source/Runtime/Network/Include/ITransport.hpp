@@ -59,4 +59,12 @@ public:
     virtual bool IsServer() const = 0;
     virtual bool IsConnected() const = 0;
     virtual uint16_t GetLocalClientId() const = 0;
+
+    // Optional Network Emulation (latency/jitter in ms, packetLoss in 0-100%)
+    virtual void SetSimulatedConditions(float latencyMs, float jitterMs, float packetLossPct)
+    {
+        (void)latencyMs;
+        (void)jitterMs;
+        (void)packetLossPct;
+    }
 };

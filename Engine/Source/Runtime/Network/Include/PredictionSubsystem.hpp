@@ -2,6 +2,7 @@
 
 #include "PreRequisites.h"
 #include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TEFunction.hpp"
 #include "MathUtils.hpp"
 
 struct ClientInputFrame
@@ -38,6 +39,8 @@ public:
         m_StateHistory[index] = { tick, predictedPos, predictedVel };
     }
 
+    using SimulationStepFn = TEFunction<void(const ClientInputFrame &input, float dt, TEVector2 &inOutPos, TEVector2 &inOutVel)>;
+
     bool Reconcile(
         uint32_t serverTick,
         const TEVector2& serverPos,
@@ -45,7 +48,9 @@ public:
         TEVector2& outCorrectedPos,
         TEVector2& outCorrectedVel,
         uint32_t currentClientTick,
-        uint32_t& outRewindCount)
+        uint32_t& outRewindCount,
+        float fixedDt = 0.0166f,
+        SimulationStepFn simStep = nullptr)
     {
         size_t index = serverTick % HISTORY_SIZE;
         const auto& recordedState = m_StateHistory[index];
@@ -61,10 +66,17 @@ public:
             {
                 size_t replayIdx = t % HISTORY_SIZE;
                 const auto& input = m_InputHistory[replayIdx];
-                
-                // Re-simulate kinematic movement step
-                outCorrectedVel += input.MoveInput * 500.0f * 0.0166f;
-                outCorrectedPos += outCorrectedVel * 0.0166f;
+
+                if (simStep)
+                {
+                    simStep(input, fixedDt, outCorrectedPos, outCorrectedVel);
+                }
+                else
+                {
+                    // Default fallback kinematic movement step
+                    outCorrectedVel += input.MoveInput * 500.0f * fixedDt;
+                    outCorrectedPos += outCorrectedVel * fixedDt;
+                }
 
                 m_StateHistory[replayIdx] = { t, outCorrectedPos, outCorrectedVel };
             }

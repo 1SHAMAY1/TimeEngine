@@ -2,6 +2,7 @@
 #include "Log.h"
 #include "HeadlessTestRunner.hpp"
 #include "IGame.hpp"
+#include "LaunchArgs.hpp"
 
 #ifdef TE_PLATFORM_WINDOWS
 #ifndef WIN32_LEAN_AND_MEAN
@@ -100,6 +101,7 @@ inline int RunEngine(int argc, char **argv)
 #endif
 
         Log::Init(true, "TimeEngineLog.json", silentMode);
+        LaunchArgs::Parse(argc, argv);
         if (!silentMode)
         {
             TE_CORE_INFO("Log Initialized!");

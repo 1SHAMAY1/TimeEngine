@@ -33,7 +33,11 @@ enum TEPropFlags : uint32_t
     TEProp_OnRep = 1u << 7,
     TEProp_InitialOnly = 1u << 8,
     TEProp_SkipOwner = 1u << 9,
-    TEProp_OwnerOnly = 1u << 10
+    TEProp_OwnerOnly = 1u << 10,
+    TEProp_Public = 1u << 11,
+    TEProp_Protected = 1u << 12,
+    TEProp_Private = 1u << 13,
+    TEProp_Static = 1u << 14
 };
 
 enum TEFuncFlags : uint32_t
@@ -45,7 +49,10 @@ enum TEFuncFlags : uint32_t
     TEFunc_NetServer = 1u << 3,
     TEFunc_NetClient = 1u << 4,
     TEFunc_NetMulticast = 1u << 5,
-    TEFunc_NetReliable = 1u << 6
+    TEFunc_NetReliable = 1u << 6,
+    TEFunc_Public = 1u << 7,
+    TEFunc_Protected = 1u << 8,
+    TEFunc_Private = 1u << 9
 };
 
 // Compact unbounded bitset:

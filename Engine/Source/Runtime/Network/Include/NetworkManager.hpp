@@ -30,10 +30,16 @@ public:
 
     void SetTransport(TERef<ITransport> transport) { m_Transport = transport; }
     TERef<ITransport> GetTransport() const { return m_Transport; }
+    void SetSimulatedConditions(float latencyMs, float jitterMs, float packetLossPct)
+    {
+        if (m_Transport)
+            m_Transport->SetSimulatedConditions(latencyMs, jitterMs, packetLossPct);
+    }
 
     bool StartHost(uint16_t port = 7777, uint16_t maxClients = 16);
     bool StartServer(uint16_t port = 7777, uint16_t maxClients = 16);
     bool StartClient(const TEString &serverIp = "127.0.0.1", uint16_t port = 7777);
+    bool StartFromLaunchArgs();
     void Shutdown();
 
     void OnFixedTick(float deltaFixedTime);

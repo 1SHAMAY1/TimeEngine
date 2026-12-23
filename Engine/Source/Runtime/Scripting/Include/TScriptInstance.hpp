@@ -15,6 +15,7 @@ struct TE_API TScriptInstance
     bool Enabled = true;
 
     void Init(uint64_t entityID, TERef<Scene> scene);
+    void BindObject(void *instance, const TEString &className) { Interpreter.BindObject(instance, className); }
     void DispatchReady();
     void DispatchUpdate(float dt);
     void DispatchCollision(uint64_t otherEntityID);

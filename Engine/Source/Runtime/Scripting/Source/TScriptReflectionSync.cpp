@@ -46,21 +46,45 @@ void TScriptReflectionSync::RegisterProgram(const TScriptProgram &program, const
         TEString parent = clsNode->baseClasses.Num() > 0 ? clsNode->baseClasses[0] : "";
         TEClass cls(clsNode->className, parent, 0, nullptr, TETypeSource::TScript, assetPath);
 
+        ScriptAccessModifier currentAccess = ScriptAccessModifier::Public;
         for (size_t m = 0; m < clsNode->members.Num(); ++m)
         {
             const auto &member = clsNode->members[m];
             if (!member)
                 continue;
+            if (member->type == ASTNodeType::AccessModifier)
+            {
+                currentAccess = StaticCastRef<AccessModifierNode>(member)->modifier;
+                continue;
+            }
+
+            uint32_t propAccessFlag = TEProp_Public;
+            uint32_t funcAccessFlag = TEFunc_Public;
+            if (currentAccess == ScriptAccessModifier::Protected)
+            {
+                propAccessFlag = TEProp_Protected;
+                funcAccessFlag = TEFunc_Protected;
+            }
+            else if (currentAccess == ScriptAccessModifier::Private)
+            {
+                propAccessFlag = TEProp_Private;
+                funcAccessFlag = TEFunc_Private;
+            }
+
             if (member->type == ASTNodeType::PropertyDecl)
             {
                 auto prop = StaticCastRef<PropertyDeclNode>(member);
-                cls.AddProperty(TEProperty(prop->name, prop->type, 0, 0));
+                TEProperty teProp(prop->name, prop->type, 0, 0);
+                teProp.SetFlags(teProp.GetFlags() | propAccessFlag);
+                cls.AddProperty(teProp);
             }
             else if (member->type == ASTNodeType::VarDecl)
             {
                 auto varDecl = StaticCastRef<VarDeclNode>(member);
                 TEString typeName = varDecl->type.IsEmpty() ? "Float" : varDecl->type;
-                cls.AddProperty(TEProperty(varDecl->name, typeName, 0, 0));
+                TEProperty teProp(varDecl->name, typeName, 0, 0);
+                teProp.SetFlags(teProp.GetFlags() | propAccessFlag);
+                cls.AddProperty(teProp);
             }
             else if (member->type == ASTNodeType::EventFunc)
             {
@@ -68,7 +92,7 @@ void TScriptReflectionSync::RegisterProgram(const TScriptProgram &program, const
                 TEFunctionDesc methodDesc;
                 methodDesc.Name = evt->eventName;
                 methodDesc.DisplayName = evt->eventName;
-                methodDesc.Flags = TEFunc_ScriptCallable;
+                methodDesc.Flags = TEFunc_ScriptCallable | funcAccessFlag;
                 cls.AddMethod(methodDesc);
             }
         }

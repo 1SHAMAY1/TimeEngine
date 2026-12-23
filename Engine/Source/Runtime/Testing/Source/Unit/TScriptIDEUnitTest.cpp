@@ -3,9 +3,10 @@
 #include "TestRegistry.hpp"
 #include "TScriptLexer.hpp"
 #include "TScriptParser.hpp"
+#include "TScriptInterpreter.hpp"
+#include "TScriptReflectionSync.hpp"
 #include "TScriptAutoComplete.hpp"
 #include "TScriptSyntaxHighlighter.hpp"
-#include "Editor/DualViewDSLParser.hpp"
 #include "Widgets/UICodeEdit.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "ComponentRegistry.hpp"
@@ -222,43 +223,6 @@ TE_TEST_CASE(TScriptIDE, ReflectionRegistryConcurrentPluginOwnershipIsolation)
     TE_CHECK(TEReflectionRegistry::Get().FindFunction("DynamicPlugin.Nested") == nullptr);
 }
 
-TE_TEST_CASE(TScriptIDE, DSLLanguageHighlightingAndIsolation)
-{
-    DualViewDSLParser::RegisterWithUICodeEdit();
-
-    UICodeEdit dslEdit("##TestDSLEdit");
-    dslEdit.SetLanguage(ECodeLanguage::DSL);
-    TE_CHECK(dslEdit.GetLanguage() == ECodeLanguage::DSL);
-
-    auto tokens = DualViewDSLParser::HighlightLine("ui_canvas \"MainHUD\" {");
-    TE_CHECK(!tokens.IsEmpty());
-    bool foundKeywordColor = false;
-    bool foundStringColor = false;
-    for (const auto &tok : tokens)
-    {
-        if (tok.Text == "ui_canvas" && tok.Color != 0xFFDCDCDC)
-            foundKeywordColor = true;
-        if (tok.Text == "\"MainHUD\"" && tok.Color != 0xFFDCDCDC)
-            foundStringColor = true;
-    }
-    TE_CHECK(foundKeywordColor);
-    TE_CHECK(foundStringColor);
-
-    const char *dslSamples[] = {
-        "ui_canvas \"MainHUD\" {\n    panel \"Root\" {\n        size = [400.0, 300.0]\n    }\n}\n",
-        "material \"LitMat\" {\n    roughness = 0.5\n}\n",
-        "sound_cue \"Footstep\" {\n    volume = 0.8\n}\n",
-        "state_tree \"EnemyAI\" {\n    root = \"Patrol\"\n}\n"};
-
-    for (const char *sample : dslSamples)
-    {
-        DSLBlock root;
-        TEString err;
-        TE_CHECK(DualViewDSLParser::ParseDSL(sample, root, err));
-        TE_CHECK(err.IsEmpty());
-    }
-}
-
 TE_TEST_CASE(TScriptIDE, ValidateSourceAndEditorTemplates)
 {
     TEString gameManagerTemplate = "class GameRuleManager : TComponent\n\n"
@@ -380,4 +344,114 @@ TE_TEST_CASE(ReflectionTypes, EngineContainersAndTScriptRoundTrip)
     TE_CHECK_EQ(seen[1], 63u);
     TE_CHECK_EQ(seen[2], 130u);
     TE_CHECK(!bits.IsAnySet());
+}
+
+TE_TEST_CASE(TScriptIDE, PerClassBindingVisibilityAndStaticCalls)
+{
+    struct NativeTestActor
+    {
+        float PublicHealth = 100.0f;
+        float ProtectedArmor = 25.0f;
+        float PrivateSecret = 999.0f;
+        float Score = 0.0f;
+    };
+
+    auto &reg = TEReflectionRegistry::Get();
+
+    TEClass nativeCls("NativeTestActor", "", sizeof(NativeTestActor));
+    nativeCls.AddProperty(TEProperty(
+        "PublicHealth", "Float", offsetof(NativeTestActor, PublicHealth), sizeof(float),
+        [](const void *inst) -> TEString { return TEString::FromFloat(static_cast<const NativeTestActor *>(inst)->PublicHealth); },
+        [](void *inst, const TEString &s) -> bool { static_cast<NativeTestActor *>(inst)->PublicHealth = s.ToFloat(); return true; },
+        TEContainerKind::Single, "100.0", TEProp_EditAnywhere | TEProp_ScriptReadWrite | TEProp_Public));
+    nativeCls.AddProperty(TEProperty(
+        "ProtectedArmor", "Float", offsetof(NativeTestActor, ProtectedArmor), sizeof(float),
+        [](const void *inst) -> TEString { return TEString::FromFloat(static_cast<const NativeTestActor *>(inst)->ProtectedArmor); },
+        [](void *inst, const TEString &s) -> bool { static_cast<NativeTestActor *>(inst)->ProtectedArmor = s.ToFloat(); return true; },
+        TEContainerKind::Single, "25.0", TEProp_EditAnywhere | TEProp_ScriptReadWrite | TEProp_Protected));
+    nativeCls.AddProperty(TEProperty(
+        "PrivateSecret", "Float", offsetof(NativeTestActor, PrivateSecret), sizeof(float),
+        [](const void *inst) -> TEString { return TEString::FromFloat(static_cast<const NativeTestActor *>(inst)->PrivateSecret); },
+        [](void *inst, const TEString &s) -> bool { static_cast<NativeTestActor *>(inst)->PrivateSecret = s.ToFloat(); return true; },
+        TEContainerKind::Single, "999.0", TEProp_Private));
+
+    TEFunctionDesc addScoreFn;
+    addScoreFn.Name = "AddScore";
+    addScoreFn.Flags = TEFunc_ScriptCallable | TEFunc_Public;
+    addScoreFn.Thunk = [](void *inst, TESpan<const TScriptValue> args) -> TScriptValue
+    {
+        auto *actor = static_cast<NativeTestActor *>(inst);
+        if (actor && args.size() >= 1)
+            actor->Score += static_cast<float>(args[0].AsNumber());
+        return TScriptValue::Number(actor ? static_cast<double>(actor->Score) : 0.0);
+    };
+    nativeCls.AddMethod(addScoreFn);
+
+    TEFunctionDesc privateHelperFn;
+    privateHelperFn.Name = "PrivateHelper";
+    privateHelperFn.Flags = TEFunc_ScriptCallable | TEFunc_Private;
+    privateHelperFn.Thunk = [](void *, TESpan<const TScriptValue>) -> TScriptValue
+    {
+        return TScriptValue::Number(777.0);
+    };
+    nativeCls.AddMethod(privateHelperFn);
+
+    TEFunctionDesc staticDoubleFn;
+    staticDoubleFn.Name = "StaticDouble";
+    staticDoubleFn.Flags = TEFunc_ScriptCallable | TEFunc_Static | TEFunc_Public;
+    staticDoubleFn.Thunk = [](void *, TESpan<const TScriptValue> args) -> TScriptValue
+    {
+        return TScriptValue::Number(args.size() >= 1 ? args[0].AsNumber() * 2.0 : 0.0);
+    };
+    nativeCls.AddMethod(staticDoubleFn);
+
+    reg.RegisterType(nativeCls);
+
+    // Stateless TFunctionLibrary-style global static function (callable without any reference)
+    reg.RegisterFunction(
+        "TestLib.Triple",
+        [](void *, TESpan<const TScriptValue> args) -> TScriptValue
+        { return TScriptValue::Number(args.size() >= 1 ? args[0].AsNumber() * 3.0 : 0.0); });
+
+    TEString scriptSrc =
+        "class DerivedActor : NativeTestActor\n"
+        "    public:\n"
+        "    float bonus = 5.0\n"
+        "    on_ready() {\n"
+        "        self.PublicHealth = 80.0\n"
+        "        self.ProtectedArmor += 15.0\n"
+        "        self.PrivateSecret = 1.0\n"
+        "        float s = self.AddScore(12.0)\n"
+        "        float p = self.PrivateHelper()\n"
+        "        float d = NativeTestActor.StaticDouble(21.0)\n"
+        "        float t = TestLib.Triple(7.0)\n"
+        "    }\n";
+
+    TScriptProgram program;
+    TScriptDiagnostic diag;
+    TE_CHECK(TScriptParser::ValidateSource(scriptSrc, &diag, &program));
+    TScriptReflectionSync::RegisterProgram(program, "temp://derived_actor.tscript");
+
+    NativeTestActor nativeInst;
+    TScriptInterpreter interp;
+    interp.LoadProgram(program);
+    interp.BindObject(&nativeInst, "NativeTestActor");
+
+    TE_CHECK(interp.IsA("NativeTestActor"));
+
+    interp.DispatchReady();
+
+    TE_CHECK_EQ(nativeInst.PublicHealth, 80.0f);
+    TE_CHECK_EQ(nativeInst.ProtectedArmor, 40.0f);
+    // Private property write from subclass must be blocked
+    TE_CHECK_EQ(nativeInst.PrivateSecret, 999.0f);
+    TE_CHECK_EQ(nativeInst.Score, 12.0f);
+    TE_CHECK_EQ(interp.GetPropertyValue("s").AsNumber(), 12.0);
+    // Private method call from subclass must be blocked (returns Nil)
+    TE_CHECK(interp.GetPropertyValue("p").IsNil());
+    // Class-scoped static call & global TFunctionLibrary static call
+    TE_CHECK_EQ(interp.GetPropertyValue("d").AsNumber(), 42.0);
+    TE_CHECK_EQ(interp.GetPropertyValue("t").AsNumber(), 21.0);
+
+    TScriptReflectionSync::UnregisterAsset("temp://derived_actor.tscript");
 }

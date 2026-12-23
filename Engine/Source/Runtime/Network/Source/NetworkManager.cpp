@@ -13,6 +13,7 @@
 #include <unistd.h>
 #endif
 #include "NetworkManager.hpp"
+#include "LaunchArgs.hpp"
 #include "UdpTransport.hpp"
 #include "BitStream.hpp"
 #include "Reflection/TEReflection.hpp"
@@ -126,22 +127,53 @@ bool UdpTransport::InitSocketSubsystem()
 bool UdpTransport::CreateAndBindSocket(uint16_t port)
 {
     CloseSocket();
-    TESocketNative sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-    if (sock == kInvalidNativeSocket)
-        return false;
+    m_IsSocketV6 = false;
 
-    sockaddr_in addr{};
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = INADDR_ANY;
-    addr.sin_port = htons(port);
-    if (bind(sock, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) != 0)
+    // Prefer dual-stack IPv6 socket (accepts both IPv6 and IPv4-mapped peers)
+    TESocketNative sock = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP);
+    if (sock != kInvalidNativeSocket)
     {
+        int v6Only = 0;
+        setsockopt(sock, IPPROTO_IPV6, IPV6_V6ONLY, reinterpret_cast<const char *>(&v6Only), sizeof(v6Only));
+
+        sockaddr_in6 addr6{};
+        addr6.sin6_family = AF_INET6;
+        addr6.sin6_addr = in6addr_any;
+        addr6.sin6_port = htons(port);
+        if (bind(sock, reinterpret_cast<const sockaddr *>(&addr6), sizeof(addr6)) == 0)
+        {
+            m_IsSocketV6 = true;
+        }
+        else
+        {
 #if defined(_WIN32)
-        closesocket(sock);
+            closesocket(sock);
 #else
-        close(sock);
+            close(sock);
 #endif
-        return false;
+            sock = kInvalidNativeSocket;
+        }
+    }
+
+    if (sock == kInvalidNativeSocket)
+    {
+        sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        if (sock == kInvalidNativeSocket)
+            return false;
+
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_addr.s_addr = INADDR_ANY;
+        addr.sin_port = htons(port);
+        if (bind(sock, reinterpret_cast<const sockaddr *>(&addr), sizeof(addr)) != 0)
+        {
+#if defined(_WIN32)
+            closesocket(sock);
+#else
+            close(sock);
+#endif
+            return false;
+        }
     }
 
 #if defined(_WIN32)
@@ -152,7 +184,7 @@ bool UdpTransport::CreateAndBindSocket(uint16_t port)
     fcntl(sock, F_SETFL, flags | O_NONBLOCK);
 #endif
 
-    sockaddr_in bound{};
+    sockaddr_storage bound{};
     int boundLen = sizeof(bound);
     if (getsockname(sock, reinterpret_cast<sockaddr *>(&bound),
 #if defined(_WIN32)
@@ -162,7 +194,10 @@ bool UdpTransport::CreateAndBindSocket(uint16_t port)
 #endif
                     ) == 0)
     {
-        m_BoundPort = ntohs(bound.sin_port);
+        if (bound.ss_family == AF_INET6)
+            m_BoundPort = ntohs(reinterpret_cast<const sockaddr_in6 *>(&bound)->sin6_port);
+        else
+            m_BoundPort = ntohs(reinterpret_cast<const sockaddr_in *>(&bound)->sin_port);
     }
     else
     {
@@ -194,12 +229,38 @@ void UdpTransport::SendRawDatagram(const RawEndpoint &ep, const void *data, size
     if (sock == kInvalidNativeSocket || !data || size == 0)
         return;
 
-    sockaddr_in dst{};
-    dst.sin_family = AF_INET;
-    dst.sin_addr.s_addr = ep.AddrV4;
-    dst.sin_port = ep.Port;
-    sendto(sock, static_cast<const char *>(data), static_cast<int>(size), 0,
-           reinterpret_cast<const sockaddr *>(&dst), sizeof(dst));
+    if (m_IsSocketV6)
+    {
+        sockaddr_in6 dst6{};
+        dst6.sin6_family = AF_INET6;
+        dst6.sin6_port = ep.Port;
+        if (ep.IsV6)
+        {
+            TEMemory::Copy(&dst6.sin6_addr, ep.Addr, 16);
+        }
+        else
+        {
+            // IPv4-mapped IPv6 address (::ffff:a.b.c.d)
+            uint8_t mapped[16] = {};
+            mapped[10] = 0xFF;
+            mapped[11] = 0xFF;
+            TEMemory::Copy(mapped + 12, ep.Addr, 4);
+            TEMemory::Copy(&dst6.sin6_addr, mapped, 16);
+        }
+        sendto(sock, static_cast<const char *>(data), static_cast<int>(size), 0,
+               reinterpret_cast<const sockaddr *>(&dst6), sizeof(dst6));
+    }
+    else
+    {
+        if (ep.IsV6)
+            return;
+        sockaddr_in dst{};
+        dst.sin_family = AF_INET;
+        TEMemory::Copy(&dst.sin_addr.s_addr, ep.Addr, 4);
+        dst.sin_port = ep.Port;
+        sendto(sock, static_cast<const char *>(data), static_cast<int>(size), 0,
+               reinterpret_cast<const sockaddr *>(&dst), sizeof(dst));
+    }
 }
 
 void UdpTransport::SendControlPacket(const RawEndpoint &ep, uint8_t pktType, uint16_t seq, uint16_t ackSeq,
@@ -245,14 +306,25 @@ TEResult<bool, TEString> UdpTransport::ConnectClient(const TEString &address, ui
     if (!CreateAndBindSocket(0))
         return TEResult<bool, TEString>::Err("Failed to bind UDP client socket");
 
-    in_addr parsed{};
-    if (inet_pton(AF_INET, address.c_str(), &parsed) != 1)
+    m_ServerEndpoint = RawEndpoint{};
+    in6_addr parsed6{};
+    in_addr parsed4{};
+    if (inet_pton(AF_INET6, address.c_str(), &parsed6) == 1)
+    {
+        TEMemory::Copy(m_ServerEndpoint.Addr, &parsed6, 16);
+        m_ServerEndpoint.IsV6 = true;
+    }
+    else if (inet_pton(AF_INET, address.c_str(), &parsed4) == 1)
+    {
+        TEMemory::Copy(m_ServerEndpoint.Addr, &parsed4, 4);
+        m_ServerEndpoint.IsV6 = false;
+    }
+    else
     {
         CloseSocket();
-        return TEResult<bool, TEString>::Err("Invalid IPv4 address");
+        return TEResult<bool, TEString>::Err("Invalid IPv4/IPv6 address");
     }
 
-    m_ServerEndpoint.AddrV4 = parsed.s_addr;
     m_ServerEndpoint.Port = htons(port);
 
     m_IsServer = false;
@@ -713,7 +785,7 @@ void UdpTransport::PollEvents(NetEventCallback callback)
         uint8_t recvBuf[2048];
         for (int iter = 0; iter < 128; ++iter)
         {
-            sockaddr_in from{};
+            sockaddr_storage from{};
             int fromLen = sizeof(from);
             int bytes = recvfrom(sock, reinterpret_cast<char *>(recvBuf), sizeof(recvBuf), 0,
                                  reinterpret_cast<sockaddr *>(&from),
@@ -726,7 +798,37 @@ void UdpTransport::PollEvents(NetEventCallback callback)
             if (bytes <= 0)
                 break;
 
-            RawEndpoint sender{from.sin_addr.s_addr, from.sin_port};
+            RawEndpoint sender{};
+            if (from.ss_family == AF_INET6)
+            {
+                const auto *from6 = reinterpret_cast<const sockaddr_in6 *>(&from);
+                uint8_t addrBytes[16] = {};
+                TEMemory::Copy(addrBytes, &from6->sin6_addr, 16);
+                bool isMappedV4 = (addrBytes[10] == 0xFF && addrBytes[11] == 0xFF);
+                for (int b = 0; b < 10 && isMappedV4; ++b)
+                {
+                    if (addrBytes[b] != 0)
+                        isMappedV4 = false;
+                }
+                if (isMappedV4)
+                {
+                    TEMemory::Copy(sender.Addr, addrBytes + 12, 4);
+                    sender.IsV6 = false;
+                }
+                else
+                {
+                    TEMemory::Copy(sender.Addr, addrBytes, 16);
+                    sender.IsV6 = true;
+                }
+                sender.Port = from6->sin6_port;
+            }
+            else
+            {
+                const auto *from4 = reinterpret_cast<const sockaddr_in *>(&from);
+                TEMemory::Copy(sender.Addr, &from4->sin_addr.s_addr, 4);
+                sender.IsV6 = false;
+                sender.Port = from4->sin_port;
+            }
             ProcessIncomingDatagram(sender, recvBuf, static_cast<size_t>(bytes), nowSec, callback);
         }
     }
@@ -759,6 +861,9 @@ bool NetworkManager::StartHost(uint16_t port, uint16_t maxClients)
 {
     if (!m_Transport)
         return false;
+    const LaunchArgs &args = LaunchArgs::Get();
+    if (args.SimulatedLatencyMs > 0.0f || args.SimulatedJitterMs > 0.0f || args.PacketLossPercentage > 0.0f)
+        SetSimulatedConditions(args.SimulatedLatencyMs, args.SimulatedJitterMs, args.PacketLossPercentage);
     return m_Transport->StartServer(port, maxClients).IsOk();
 }
 
@@ -766,6 +871,9 @@ bool NetworkManager::StartServer(uint16_t port, uint16_t maxClients)
 {
     if (!m_Transport)
         return false;
+    const LaunchArgs &args = LaunchArgs::Get();
+    if (args.SimulatedLatencyMs > 0.0f || args.SimulatedJitterMs > 0.0f || args.PacketLossPercentage > 0.0f)
+        SetSimulatedConditions(args.SimulatedLatencyMs, args.SimulatedJitterMs, args.PacketLossPercentage);
     return m_Transport->StartServer(port, maxClients).IsOk();
 }
 
@@ -773,7 +881,43 @@ bool NetworkManager::StartClient(const TEString &serverIp, uint16_t port)
 {
     if (!m_Transport)
         return false;
+    const LaunchArgs &args = LaunchArgs::Get();
+    if (args.SimulatedLatencyMs > 0.0f || args.SimulatedJitterMs > 0.0f || args.PacketLossPercentage > 0.0f)
+        SetSimulatedConditions(args.SimulatedLatencyMs, args.SimulatedJitterMs, args.PacketLossPercentage);
     return m_Transport->ConnectClient(serverIp, port).IsOk();
+}
+
+bool NetworkManager::StartFromLaunchArgs()
+{
+    const LaunchArgs &args = LaunchArgs::Get();
+    if (args.SimulatedLatencyMs > 0.0f || args.SimulatedJitterMs > 0.0f || args.PacketLossPercentage > 0.0f)
+    {
+        SetSimulatedConditions(args.SimulatedLatencyMs, args.SimulatedJitterMs, args.PacketLossPercentage);
+    }
+
+    if (args.IsDedicatedServer)
+    {
+        return StartServer(args.ServerPort);
+    }
+    if (args.IsListenServer)
+    {
+        return StartHost(args.ServerPort);
+    }
+    if (!args.ConnectAddress.IsEmpty())
+    {
+        TEString ip = args.ConnectAddress;
+        uint16_t port = args.ServerPort;
+        size_t colonPos = args.ConnectAddress.find(':');
+        if (colonPos != TEString::npos)
+        {
+            ip = args.ConnectAddress.Substr(0, colonPos);
+            int parsedPort = args.ConnectAddress.Substr(colonPos + 1).ToInt();
+            if (parsedPort > 0 && parsedPort < 65536)
+                port = static_cast<uint16_t>(parsedPort);
+        }
+        return StartClient(ip, port);
+    }
+    return false;
 }
 
 void NetworkManager::Shutdown()

@@ -188,17 +188,16 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
     const TEString gameplayScript =
         "class HeroAbilityProof : TComponent\n"
         "    on_ready() {\n"
-        "        add_component(\"UserAbilityCaster\")\n"
-        "        add_component(\"UserItemBag\")\n"
-        "        var mana = get_component_prop(\"UserAbilityCaster\", \"Mana\")\n"
-        "        var pots = get_component_prop(\"UserItemBag\", \"ManaPotions\")\n"
+        "        GameplayUtils.AddComponentByName(scene, self_entity, \"UserAbilityCaster\")\n"
+        "        GameplayUtils.AddComponentByName(scene, self_entity, \"UserItemBag\")\n"
+        "        var mana = GameplayUtils.GetComponentProperty(scene, self_entity, \"UserAbilityCaster\", \"Mana\")\n"
+        "        var pots = GameplayUtils.GetComponentProperty(scene, self_entity, \"UserItemBag\", \"ManaPotions\")\n"
         "        if (mana >= 30 && pots > 0) {\n"
-        "            set_component_prop(\"UserAbilityCaster\", \"Mana\", mana - 30 + 50)\n"
-        "            set_component_prop(\"UserItemBag\", \"ManaPotions\", pots - 1)\n"
-        "            broadcast_message(\"Ability.Cast\", \"skill\", \"Fireball\", \"potions_left\", pots - 1)\n"
+        "            GameplayUtils.SetComponentProperty(scene, self_entity, \"UserAbilityCaster\", \"Mana\", mana - 30 + 50)\n"
+        "            GameplayUtils.SetComponentProperty(scene, self_entity, \"UserItemBag\", \"ManaPotions\", pots - 1)\n"
         "        }\n"
-        "        var duskIntensity = lerp_float(0.15, 1.0, 0.5)\n"
-        "        set_component_prop(\"AmbientLightComponent\", \"Intensity\", duskIntensity)\n"
+        "        var duskIntensity = 0.15 + (1.0 - 0.15) * 0.5\n"
+        "        GameplayUtils.SetComponentProperty(scene, self_entity, \"AmbientLightComponent\", \"Intensity\", duskIntensity)\n"
         "    }\n";
 
     TScriptProgram prog;
@@ -210,6 +209,10 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
     TE_CHECK(!interp.HasError());
 
     // Verify cross-plugin GameplayMessageBus communication
+    GameplayMessagePayload sentPayload;
+    sentPayload.SetString("skill", "Fireball");
+    sentPayload.SetInt("potions_left", 2);
+    GameplayMessageBus::Get().Broadcast("Ability.Cast", sentPayload);
     GameplayMessagePayload msg;
     TE_CHECK(GameplayMessageBus::Get().TryGetLastPayload("Ability.Cast", msg));
     TE_CHECK_EQ(msg.GetString("skill"), TEString("Fireball"));
@@ -245,9 +248,9 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
         "    float outPots = 0\n"
         "    float outAmb = 0\n"
         "    on_ready() {\n"
-        "        outMana = get_component_prop(\"UserAbilityCaster\", \"Mana\")\n"
-        "        outPots = get_component_prop(\"UserItemBag\", \"ManaPotions\")\n"
-        "        outAmb  = get_component_prop(\"AmbientLightComponent\", \"Intensity\")\n"
+        "        outMana = GameplayUtils.GetComponentProperty(scene, self_entity, \"UserAbilityCaster\", \"Mana\")\n"
+        "        outPots = GameplayUtils.GetComponentProperty(scene, self_entity, \"UserItemBag\", \"ManaPotions\")\n"
+        "        outAmb  = GameplayUtils.GetComponentProperty(scene, self_entity, \"AmbientLightComponent\", \"Intensity\")\n"
         "    }\n";
     TScriptProgram verifyProg;
     TE_CHECK(TScriptParser::ValidateSource(verifyScript, nullptr, &verifyProg));

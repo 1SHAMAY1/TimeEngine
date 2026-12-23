@@ -450,6 +450,8 @@ struct TE_API TEFunctionDesc
     uint32_t Flags = TEFunc_ScriptCallable;
     TEFunctionThunk Thunk;
 
+    bool HasFlag(uint32_t flag) const { return (Flags & flag) != 0; }
+
     TScriptValue Call(TESpan<const TScriptValue> args) const
     {
         return Thunk ? Thunk(nullptr, args) : TScriptValue::Nil();
@@ -733,6 +735,8 @@ struct TEValueConverter
             return TScriptValue::Vec4(val);
         else if constexpr (std::is_same_v<T, TScriptEntityRef>)
             return TScriptValue::Entity(val.entityID);
+        else if constexpr (requires { val.GetID(); val.IsValid(); })
+            return val.IsValid() ? TScriptValue::Entity(static_cast<uint64_t>(val.GetID())) : TScriptValue::Entity(0);
         else if constexpr (std::is_enum_v<T>)
             return TScriptValue::Number(static_cast<double>(static_cast<int64_t>(val)));
         else
@@ -812,6 +816,30 @@ struct TEValueConverter<TESet<T>>
         for (const auto &elem : set)
             out.SetAdd(TEValueConverter<T>::ToValue(elem));
         return out;
+    }
+};
+
+template <>
+struct TEValueConverter<TScriptValue>
+{
+    static TScriptValue FromValue(const TScriptValue &val) { return val; }
+    static TScriptValue ToValue(const TScriptValue &val) { return val; }
+};
+
+template <typename T>
+struct TEValueConverter<T *>
+{
+    static T *FromValue(const TScriptValue &val)
+    {
+        if (val.IsObjectRef())
+            return reinterpret_cast<T *>(static_cast<uintptr_t>(val.AsHandle().id));
+        return nullptr;
+    }
+
+    static TScriptValue ToValue(T *ptr)
+    {
+        return ptr ? TScriptValue::ObjectRef(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)))
+                   : TScriptValue::Nil();
     }
 };
 
@@ -987,6 +1015,56 @@ private:
     TESet<TEString> m_PluginOwnedFunctions;
 };
 
+template <typename Arg> struct TEArgUnwrapper
+{
+    using Decayed = std::decay_t<Arg>;
+    Decayed Value;
+    bool Valid = true;
+
+    explicit TEArgUnwrapper(const TScriptValue &v) : Value(TEValueConverter<Decayed>::FromValue(v)) {}
+    Decayed &Get() { return Value; }
+};
+
+template <typename T> struct TEArgUnwrapper<const T &>
+{
+    using Decayed = std::decay_t<T>;
+    Decayed Value;
+    bool Valid = true;
+
+    explicit TEArgUnwrapper(const TScriptValue &v) : Value(TEValueConverter<Decayed>::FromValue(v)) {}
+    const Decayed &Get() const { return Value; }
+};
+
+template <typename T> struct TEArgUnwrapper<T &>
+{
+    T *Ptr = nullptr;
+    bool Valid = false;
+
+    explicit TEArgUnwrapper(const TScriptValue &v)
+    {
+        Ptr = TEValueConverter<T *>::FromValue(v);
+        Valid = (Ptr != nullptr);
+    }
+    T &Get() { return *Ptr; }
+};
+
+template <typename Ret, typename Fn, typename... UnwrappedArgs>
+inline TScriptValue TEInvokeUnwrapped(Fn &&fn, UnwrappedArgs &&...unwrapped)
+{
+    if (!(unwrapped.Valid && ...))
+        return TScriptValue::Nil();
+    if constexpr (std::is_void_v<Ret>)
+    {
+        fn(unwrapped.Get()...);
+        return TScriptValue::Nil();
+    }
+    else
+    {
+        auto res = fn(unwrapped.Get()...);
+        return TEValueConverter<std::decay_t<Ret>>::ToValue(res);
+    }
+}
+
 template <typename Ret, typename... Args>
 inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Ret (*func)(Args...),
                                        uint32_t flags = TEFunc_ScriptCallable | TEFunc_Static)
@@ -1007,16 +1085,8 @@ inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Ret (*func)(Args...
     {
         return [&]<std::size_t... I>(std::index_sequence<I...>) -> TScriptValue
         {
-            if constexpr (std::is_void_v<Ret>)
-            {
-                func(TEValueConverter<std::decay_t<Args>>::FromValue(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
-                return TScriptValue::Nil();
-            }
-            else
-            {
-                auto res = func(TEValueConverter<std::decay_t<Args>>::FromValue(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
-                return TEValueConverter<std::decay_t<Ret>>::ToValue(res);
-            }
+            return TEInvokeUnwrapped<Ret>(
+                func, TEArgUnwrapper<Args>(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
         }(std::index_sequence_for<Args...>{});
     };
     return desc;
@@ -1047,16 +1117,9 @@ inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Ret (Class::*method
         Class *obj = static_cast<Class *>(instance);
         return [&]<std::size_t... I>(std::index_sequence<I...>) -> TScriptValue
         {
-            if constexpr (std::is_void_v<Ret>)
-            {
-                (obj->*method)(TEValueConverter<std::decay_t<Args>>::FromValue(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
-                return TScriptValue::Nil();
-            }
-            else
-            {
-                auto res = (obj->*method)(TEValueConverter<std::decay_t<Args>>::FromValue(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
-                return TEValueConverter<std::decay_t<Ret>>::ToValue(res);
-            }
+            return TEInvokeUnwrapped<Ret>(
+                [obj, method](Args... a) -> Ret { return (obj->*method)(static_cast<Args>(a)...); },
+                TEArgUnwrapper<Args>(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
         }(std::index_sequence_for<Args...>{});
     };
     return desc;
@@ -1087,16 +1150,9 @@ inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Ret (Class::*method
         const Class *obj = static_cast<const Class *>(instance);
         return [&]<std::size_t... I>(std::index_sequence<I...>) -> TScriptValue
         {
-            if constexpr (std::is_void_v<Ret>)
-            {
-                (obj->*method)(TEValueConverter<std::decay_t<Args>>::FromValue(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
-                return TScriptValue::Nil();
-            }
-            else
-            {
-                auto res = (obj->*method)(TEValueConverter<std::decay_t<Args>>::FromValue(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
-                return TEValueConverter<std::decay_t<Ret>>::ToValue(res);
-            }
+            return TEInvokeUnwrapped<Ret>(
+                [obj, method](Args... a) -> Ret { return (obj->*method)(static_cast<Args>(a)...); },
+                TEArgUnwrapper<Args>(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
         }(std::index_sequence_for<Args...>{});
     };
     return desc;
@@ -1218,23 +1274,67 @@ template <typename T> struct TEPropertyStringCodec
     }
 };
 
-// Legacy manual TE_REGISTER_CLASS_*, TE_REGISTER_STRUCT_*, and TE_REGISTER_ENUM_* macros
-// have been deleted. Use TE_CLASS(), TE_STRUCT(), TE_ENUM(), TE_PROPERTY(), and TEHT codegen.
+// =========================================================================
+// Extensible Native Type Registry (Phase 8A — TE_NATIVE_TYPE)
+// Allows engine and game modules to register first-class native types
+// (e.g. GameplayTag, TECurveFloat, TERuntimeFloatCurve) with zero hardcoding.
+// =========================================================================
+struct TENativeTypeInfo
+{
+    TEString Name;
+    size_t SizeBytes = 0;
+    size_t Alignment = 0;
+    TEString (*ToStringFn)(const void *ptr) = nullptr;
+    bool (*FromStringFn)(void *ptr, const TEString &str) = nullptr;
+};
 
-// -----------------------------------------------------------------------------
-// Single Unified Function Registration (Free Fn, Member Fn, Lambda + Optional Flags)
-// -----------------------------------------------------------------------------
-#define TE_FUNCTION_IMPL(NameStr, Callable, Line, ...)                                                                 \
-    namespace {                                                                                                        \
-    struct TE_CONCAT(TEFuncAutoReg_, Line)                                                                             \
-    {                                                                                                                  \
-        TE_CONCAT(TEFuncAutoReg_, Line)()                                                                              \
-        {                                                                                                              \
-            ::TEReflectionRegistry::Get().RegisterFunctionDesc(                                                        \
-                ::MakeFunctionDesc(NameStr, Callable, ##__VA_ARGS__));                                                 \
-        }                                                                                                              \
-    };                                                                                                                 \
-    static TE_CONCAT(TEFuncAutoReg_, Line) TE_CONCAT(s_TEFuncAutoRegInst_, Line);                                      \
+class TENativeTypeRegistry
+{
+public:
+    static TENativeTypeRegistry &Get()
+    {
+        static TENativeTypeRegistry s_Instance;
+        return s_Instance;
     }
 
-#define TE_FUNCTION(NameStr, Callable, ...) TE_FUNCTION_IMPL(NameStr, Callable, __LINE__, ##__VA_ARGS__)
+    void Register(const TENativeTypeInfo &info)
+    {
+        m_Types[info.Name] = info;
+    }
+
+    const TENativeTypeInfo *Find(const TEString &name) const
+    {
+        return m_Types.Find(name);
+    }
+
+    bool IsRegistered(const TEString &name) const
+    {
+        return m_Types.Find(name) != nullptr;
+    }
+
+    size_t GetCount() const { return m_Types.Size(); }
+
+private:
+    TEMap<TEString, TENativeTypeInfo> m_Types;
+};
+
+template <typename T>
+struct TENativeTypeAutoRegister
+{
+    TENativeTypeAutoRegister(const char *typeName, TEString (*toStr)(const void *) = nullptr,
+                             bool (*fromStr)(void *, const TEString &) = nullptr)
+    {
+        TENativeTypeInfo info;
+        info.Name = typeName;
+        info.SizeBytes = sizeof(T);
+        info.Alignment = alignof(T);
+        info.ToStringFn = toStr;
+        info.FromStringFn = fromStr;
+        TENativeTypeRegistry::Get().Register(info);
+    }
+};
+
+// Note: TE_NATIVE_TYPE(TypeName) is defined in PreRequisites.h alongside TE_CLASS, TE_STRUCT, TE_ENUM, and TE_FUNCTION.
+
+// Legacy manual TE_REGISTER_CLASS_*, TE_REGISTER_STRUCT_*, TE_REGISTER_ENUM_*, and TE_REGISTER_FUNCTION macros
+// have been deleted. Use TE_CLASS(), TE_STRUCT(), TE_ENUM(), TE_PROPERTY(), TE_FUNCTION(), and TEHT codegen.

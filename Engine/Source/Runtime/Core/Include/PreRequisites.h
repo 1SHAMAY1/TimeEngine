@@ -60,10 +60,13 @@
 #define TE_CONCAT_INNER(a, b) a##b
 #define TE_CONCAT(a, b) TE_CONCAT_INNER(a, b)
 
-// === [Meta Marker Macros for Classes, Structs, Enums] ===
+// === [Meta Marker Macros for Classes, Structs, Enums, Functions, Native Types] ===
 #define TE_CLASS(...)
 #define TE_STRUCT(...)
 #define TE_ENUM(...)
+#define TE_FUNCTION(...)
+#define TE_NATIVE_TYPE(TypeName)                                                                                       \
+    inline TENativeTypeAutoRegister<TypeName> s_TENativeTypeReg_##TypeName(#TypeName);
 
 // === [Generated Bodies — keep standalone TEString + TEHT reflector access] ===
 #define GENERATED_BODY(Class)                                                                                          \

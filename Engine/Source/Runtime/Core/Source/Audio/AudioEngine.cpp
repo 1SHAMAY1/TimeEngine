@@ -670,27 +670,6 @@ void AudioEngine::OnUpdate(float dt)
 }
 
 // ── Declarative Function Auto-Registrations via TE_FUNCTION ──────────────────
-TE_FUNCTION("Audio.LoadClip", &AudioEngine::LoadClip)
-TE_FUNCTION("Audio.UnloadClip", &AudioEngine::UnloadClip)
-TE_FUNCTION("Audio.UnloadAllClips", &AudioEngine::UnloadAllClips)
-TE_FUNCTION("Audio.Play", &AudioEngine::PlayClip)
-TE_FUNCTION("Audio.Stop", &AudioEngine::Stop)
-TE_FUNCTION("Audio.StopAll", &AudioEngine::StopAll)
-TE_FUNCTION("Audio.Pause", &AudioEngine::Pause)
-TE_FUNCTION("Audio.Resume", &AudioEngine::Resume)
-TE_FUNCTION("Audio.IsPlaying", &AudioEngine::IsPlaying)
-TE_FUNCTION("Audio.SetClipVolume", &AudioEngine::SetClipVolume)
-TE_FUNCTION("Audio.SetClipPitch", &AudioEngine::SetClipPitch)
-TE_FUNCTION("Audio.SetMasterVolume", &AudioEngine::SetMasterVolume)
-TE_FUNCTION("Audio.GetMasterVolume", &AudioEngine::GetMasterVolume)
-TE_FUNCTION("Audio.SetMusicVolume", &AudioEngine::SetMusicVolume)
-TE_FUNCTION("Audio.GetMusicVolume", &AudioEngine::GetMusicVolume)
-TE_FUNCTION("Audio.SetSFXVolume", &AudioEngine::SetSFXVolume)
-TE_FUNCTION("Audio.GetSFXVolume", &AudioEngine::GetSFXVolume)
-TE_FUNCTION("Audio.SetVoiceVolume", &AudioEngine::SetVoiceVolume)
-TE_FUNCTION("Audio.GetVoiceVolume", &AudioEngine::GetVoiceVolume)
-TE_FUNCTION("Audio.SetTimeDilationFactor", &AudioEngine::SetTimeDilationFactor)
-TE_FUNCTION("Audio.GetTimeDilationFactor", &AudioEngine::GetTimeDilationFactor)
 
 // ── AudioBus Routing & Mixing ────────────────────────────────────────────────
 void AudioEngine::RegisterBus(const TEString &busName, const TEString &parentBusName, float volume, float pitch,
@@ -877,9 +856,3 @@ void AudioEngine::StopBus(const TEString &busName)
     }
 }
 
-TE_FUNCTION("AudioBus.SetVolume", &AudioEngine::SetBusVolume)
-TE_FUNCTION("AudioBus.GetVolume", &AudioEngine::GetBusVolume)
-TE_FUNCTION("AudioBus.SetMuted", &AudioEngine::SetBusMuted)
-TE_FUNCTION("AudioBus.IsMuted", &AudioEngine::IsBusMuted)
-TE_FUNCTION("AudioBus.SetPitch", &AudioEngine::SetBusPitch)
-TE_FUNCTION("AudioBus.StopBus", &AudioEngine::StopBus)

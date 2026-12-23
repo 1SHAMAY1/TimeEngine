@@ -3,9 +3,12 @@
 #include "Asset.hpp"
 #include "EngineTypes/TEString.hpp"
 
+TE_CLASS()
 class TE_API AudioBusAsset : public Asset
 {
 public:
+    GENERATED_BODY(AudioBusAsset)
+
     AudioBusAsset() = default;
     virtual ~AudioBusAsset() override = default;
 

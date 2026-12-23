@@ -43,14 +43,32 @@ public:
 private:
     struct RawEndpoint
     {
-        uint32_t AddrV4 = 0; // network byte order
-        uint16_t Port = 0;   // network byte order
+        uint8_t Addr[16] = {}; // network byte order (IPv4 uses first 4 bytes, IPv6 uses all 16)
+        uint16_t Port = 0;     // network byte order
+        bool IsV6 = false;
 
-        bool operator==(const RawEndpoint &o) const { return AddrV4 == o.AddrV4 && Port == o.Port; }
+        bool operator==(const RawEndpoint &o) const
+        {
+            if (IsV6 != o.IsV6 || Port != o.Port)
+                return false;
+            size_t len = IsV6 ? 16u : 4u;
+            for (size_t i = 0; i < len; ++i)
+            {
+                if (Addr[i] != o.Addr[i])
+                    return false;
+            }
+            return true;
+        }
         bool operator<(const RawEndpoint &o) const
         {
-            if (AddrV4 != o.AddrV4)
-                return AddrV4 < o.AddrV4;
+            if (IsV6 != o.IsV6)
+                return !IsV6 && o.IsV6;
+            size_t len = IsV6 ? 16u : 4u;
+            for (size_t i = 0; i < len; ++i)
+            {
+                if (Addr[i] != o.Addr[i])
+                    return Addr[i] < o.Addr[i];
+            }
             return Port < o.Port;
         }
     };
@@ -112,6 +130,7 @@ private:
     static double GetMonotonicSeconds();
 
     uintptr_t m_SocketHandle = static_cast<uintptr_t>(~0ULL);
+    bool m_IsSocketV6 = false;
     bool m_IsServer = false;
     bool m_IsConnected = false;
     bool m_ConnectPending = false;

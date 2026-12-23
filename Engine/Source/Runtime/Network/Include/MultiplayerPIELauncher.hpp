@@ -60,6 +60,7 @@ struct PIEProcessInstance
     uint32_t ProcessId = 0;
     uint32_t PlayerIndex = 0;
     bool IsServer = false;
+    bool IsHeadless = false;
     TEString WindowTitle;
 };
 
@@ -145,21 +146,16 @@ public:
             outX = (screenW > outW) ? (screenW - outW) / 2 : 50;
             outY = (screenH > outH) ? (screenH - outH) / 2 : 50;
         }
-        else if (totalPlayers == 2)
-        {
-            outW = screenW / 2;
-            outH = screenH - 100;
-            outX = index * outW;
-            outY = 50;
-        }
         else
         {
-            uint32_t cols = (totalPlayers <= 4) ? 2 : 3;
-            uint32_t rows = (totalPlayers <= 4) ? 2 : 2;
-            outW = screenW / cols;
-            outH = (screenH - 100) / rows;
-            outX = (index % cols) * outW;
-            outY = (index / cols) * outH + 50;
+            uint32_t cols = (totalPlayers <= 2) ? 2 : ((totalPlayers <= 4) ? 2 : 3);
+            uint32_t rows = (totalPlayers <= 2) ? 1 : 2;
+            uint32_t maxCellW = screenW / cols;
+            uint32_t maxCellH = (screenH > 100) ? ((screenH - 100) / rows) : (screenH / rows);
+            outW = (m_Settings.WindowWidth > 0 && m_Settings.WindowWidth < maxCellW) ? m_Settings.WindowWidth : maxCellW;
+            outH = (m_Settings.WindowHeight > 0 && m_Settings.WindowHeight < maxCellH) ? m_Settings.WindowHeight : maxCellH;
+            outX = (index % cols) * maxCellW;
+            outY = (index / cols) * maxCellH + 50;
         }
     }
 
@@ -189,7 +185,7 @@ public:
             uint32_t serverPID = 0;
             if (PlatformUtils::LaunchProcess(exePath, serverArgs, &serverPID) && serverPID != 0)
             {
-                m_SpawnedProcesses.Add({serverPID, 0, true, "TimeEngine Dedicated Server"});
+                m_SpawnedProcesses.Add({serverPID, 0, true, true, "TimeEngine Dedicated Server"});
             }
         }
 
@@ -229,14 +225,21 @@ public:
 
             if (settings.NetworkConditions.SimulatedLatencyMs > 0.0f)
             {
-                clientArgs += " --simping " + TEString::FromFloat(settings.NetworkConditions.SimulatedLatencyMs, 1) +
-                              " --simloss " + TEString::FromFloat(settings.NetworkConditions.PacketLossPercentage, 1);
+                clientArgs += " --simping " + TEString::FromFloat(settings.NetworkConditions.SimulatedLatencyMs, 1);
+            }
+            if (settings.NetworkConditions.SimulatedJitterMs > 0.0f)
+            {
+                clientArgs += " --simjitter " + TEString::FromFloat(settings.NetworkConditions.SimulatedJitterMs, 1);
+            }
+            if (settings.NetworkConditions.PacketLossPercentage > 0.0f)
+            {
+                clientArgs += " --simloss " + TEString::FromFloat(settings.NetworkConditions.PacketLossPercentage, 1);
             }
 
             uint32_t pid = 0;
             if (PlatformUtils::LaunchProcess(exePath, clientArgs, &pid) && pid != 0)
             {
-                m_SpawnedProcesses.Add({pid, i, isHost, title});
+                m_SpawnedProcesses.Add({pid, i, isHost, false, title});
             }
         }
 
@@ -253,7 +256,7 @@ public:
         {
             if (PlatformUtils::IsProcessRunning(m_SpawnedProcesses[i].ProcessId))
             {
-                if (!m_SpawnedProcesses[i].IsServer)
+                if (!m_SpawnedProcesses[i].IsHeadless)
                     aliveVisualCount++;
             }
         }
