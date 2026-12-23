@@ -1,6 +1,6 @@
 #pragma once
 #include "Plugin/IPlugin.hpp"
-#include "Gameplay/ParticleSystemGameplayLib.hpp"
+#include "PreRequisites.h"
 
 class ParticleFXPlugin : public IPlugin
 {
@@ -9,11 +9,11 @@ public:
     virtual void OnUnload() override;
 
     virtual TEString GetName() const override { return "ParticleFXPlugin"; }
-    virtual TEString GetVersion() const override { return "1.0.0"; }
+    virtual TEString GetVersion() const override { return "2.0.0"; }
     virtual TEString GetAuthor() const override { return "TimeEngine Team"; }
     virtual TEString GetDescription() const override
     {
-        return "High-performance 2D/3D Particle System & Modular Stack View FX Plugin with Physics Raycast Collision";
+        return "DOD SoA + TScript-driven Particle FX Plugin with Collision Events & Potato-PC Scalability";
     }
 
     virtual void DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max) const override;
