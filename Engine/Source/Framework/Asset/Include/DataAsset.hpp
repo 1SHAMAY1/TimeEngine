@@ -158,23 +158,35 @@ inline const TEString &DataPropertyValue::GetClassRefName() const
 }
 inline void DataPropertyValue::SetClassRefName(const TEString &s) { EnsureComplex().ClassRefName = s; }
 
-inline TEMap<TEString, DataPropertyValue> &DataPropertyValue::EnsureStructFields() { return EnsureComplex().StructFields; }
+inline TEMap<TEString, DataPropertyValue> &DataPropertyValue::EnsureStructFields()
+{
+    return EnsureComplex().StructFields;
+}
 inline const TEMap<TEString, DataPropertyValue> *DataPropertyValue::GetStructFields() const
 {
     return Complex ? &Complex->StructFields : nullptr;
 }
 
 inline TEArray<DataPropertyValue> &DataPropertyValue::EnsureArrayElements() { return EnsureComplex().ArrayElements; }
-inline const TEArray<DataPropertyValue> *DataPropertyValue::GetArrayElements() const { return Complex ? &Complex->ArrayElements : nullptr; }
+inline const TEArray<DataPropertyValue> *DataPropertyValue::GetArrayElements() const
+{
+    return Complex ? &Complex->ArrayElements : nullptr;
+}
 
-inline TEArray<TEPair<DataPropertyValue, DataPropertyValue>> &DataPropertyValue::EnsureMapEntries() { return EnsureComplex().MapEntries; }
+inline TEArray<TEPair<DataPropertyValue, DataPropertyValue>> &DataPropertyValue::EnsureMapEntries()
+{
+    return EnsureComplex().MapEntries;
+}
 inline const TEArray<TEPair<DataPropertyValue, DataPropertyValue>> *DataPropertyValue::GetMapEntries() const
 {
     return Complex ? &Complex->MapEntries : nullptr;
 }
 
 inline TEArray<DataPropertyValue> &DataPropertyValue::EnsureSetElements() { return EnsureComplex().SetElements; }
-inline const TEArray<DataPropertyValue> *DataPropertyValue::GetSetElements() const { return Complex ? &Complex->SetElements : nullptr; }
+inline const TEArray<DataPropertyValue> *DataPropertyValue::GetSetElements() const
+{
+    return Complex ? &Complex->SetElements : nullptr;
+}
 
 inline const TEString &DataPropertyValue::GetKeyTypeName() const
 {

@@ -187,10 +187,31 @@ inline TScriptComplexPayload &TScriptValue::EnsureComplex()
 }
 
 inline TEArray<TScriptValue> *TScriptValue::GetArray() { return (IsArray() && complex) ? &complex->arrayVal : nullptr; }
-inline const TEArray<TScriptValue> *TScriptValue::GetArray() const { return (IsArray() && complex) ? &complex->arrayVal : nullptr; }
-inline TEArray<TEPair<TScriptValue, TScriptValue>> *TScriptValue::GetMapEntries() { return (IsMap() && complex) ? &complex->mapEntries : nullptr; }
-inline const TEArray<TEPair<TScriptValue, TScriptValue>> *TScriptValue::GetMapEntries() const { return (IsMap() && complex) ? &complex->mapEntries : nullptr; }
-inline TEArray<TScriptValue> *TScriptValue::GetSetElements() { return (IsSet() && complex) ? &complex->setElements : nullptr; }
-inline const TEArray<TScriptValue> *TScriptValue::GetSetElements() const { return (IsSet() && complex) ? &complex->setElements : nullptr; }
-inline TEMap<TEString, TScriptValue> *TScriptValue::GetStructFields() { return (IsStruct() && complex) ? &complex->structFields : nullptr; }
-inline const TEMap<TEString, TScriptValue> *TScriptValue::GetStructFields() const { return (IsStruct() && complex) ? &complex->structFields : nullptr; }
+inline const TEArray<TScriptValue> *TScriptValue::GetArray() const
+{
+    return (IsArray() && complex) ? &complex->arrayVal : nullptr;
+}
+inline TEArray<TEPair<TScriptValue, TScriptValue>> *TScriptValue::GetMapEntries()
+{
+    return (IsMap() && complex) ? &complex->mapEntries : nullptr;
+}
+inline const TEArray<TEPair<TScriptValue, TScriptValue>> *TScriptValue::GetMapEntries() const
+{
+    return (IsMap() && complex) ? &complex->mapEntries : nullptr;
+}
+inline TEArray<TScriptValue> *TScriptValue::GetSetElements()
+{
+    return (IsSet() && complex) ? &complex->setElements : nullptr;
+}
+inline const TEArray<TScriptValue> *TScriptValue::GetSetElements() const
+{
+    return (IsSet() && complex) ? &complex->setElements : nullptr;
+}
+inline TEMap<TEString, TScriptValue> *TScriptValue::GetStructFields()
+{
+    return (IsStruct() && complex) ? &complex->structFields : nullptr;
+}
+inline const TEMap<TEString, TScriptValue> *TScriptValue::GetStructFields() const
+{
+    return (IsStruct() && complex) ? &complex->structFields : nullptr;
+}
