@@ -1,0 +1,130 @@
+Scene: Showcase_2D_Lighting_PostProcess
+Entities:
+  - Entity: 1
+    Tag: Main Camera
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.20 10.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+  - Entity: 2
+    Tag: Stage Backdrop
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.60 -0.50
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 16.00 6.00
+      BaseColor: 0.12 0.13 0.18 1.00
+      bIsVisible: true
+  - Entity: 3
+    Tag: Stage Floor
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 -2.40 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 16.00 1.00
+      BaseColor: 0.22 0.24 0.30 1.00
+      bIsVisible: true
+  - Entity: 4
+    Tag: Hero Mannequin
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 -0.80 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 1.20 2.20
+      BaseColor: 0.78 0.80 0.88 1.00
+      bIsVisible: true
+  - Entity: 5
+    Tag: Left Accent Pillar
+    TransformComponent:
+      Parent: 0
+      Position: -4.50 -0.60 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.85 2.60
+      BaseColor: 0.34 0.35 0.42 1.00
+      bIsVisible: true
+  - Entity: 6
+    Tag: Right Accent Pillar
+    TransformComponent:
+      Parent: 0
+      Position: 4.50 -0.60 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.85 2.60
+      BaseColor: 0.34 0.35 0.42 1.00
+      bIsVisible: true
+  - Entity: 7
+    Tag: Warm Key Point Light
+    TransformComponent:
+      Parent: 0
+      Position: -3.50 1.60 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    CircleComponent:
+      Radius: 0.20
+      BaseColor: 1.00 0.76 0.38 1.00
+      bIsVisible: true
+    LightComponent:
+      Type: 0
+      Intensity: 0.60
+      Color: 1.00 0.76 0.40 1.00
+      Radius: 4.50
+      FalloffExponent: 2.20
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50
+  - Entity: 8
+    Tag: Cool Rim Point Light
+    TransformComponent:
+      Parent: 0
+      Position: 3.50 1.50 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    CircleComponent:
+      Radius: 0.20
+      BaseColor: 0.32 0.66 1.00 1.00
+      bIsVisible: true
+    LightComponent:
+      Type: 0
+      Intensity: 0.55
+      Color: 0.32 0.64 1.00 1.00
+      Radius: 4.50
+      FalloffExponent: 2.20
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50
+  - Entity: 9
+    Tag: Magenta Accent Line Light
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 2.60 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 1.80 0.16
+      BaseColor: 0.90 0.35 0.95 1.00
+      bIsVisible: true
+    LightComponent:
+      Type: 2
+      Intensity: 0.45
+      Color: 0.90 0.35 0.95 1.00
+      Radius: 4.00
+      FalloffExponent: 2.20
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 1.80 0.00
+      Width: 0.30

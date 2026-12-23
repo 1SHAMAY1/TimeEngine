@@ -1,0 +1,27 @@
+﻿ParticleFX: FX_Laser_CPU
+MaxParticles: 256
+SpawnRate: 120
+LifetimeMin: 0.15
+LifetimeMax: 0.4
+SizeStart: 10
+SizeEnd: 1.5
+Gravity: 0.0 0.0
+InitialVelocity: 320.0 0.0
+VelocitySpread: 8
+---TSCRIPT---
+// FX_Laser (CPU Simulation)
+var time = 0.0
+
+func OnConfigure()
+{
+    SetParam("SimMode", "CPU")
+    SetParam("ColorStart", "1.00 0.25 0.35 1.0")
+    SetParam("ColorEnd", "1.00 0.70 0.20 0.0")
+}
+
+func OnUpdate(dt)
+{
+    time = time + dt
+    var pulse = 1.0 + 0.25 * Sin(time * 24.0)
+    SetParam("SpawnRate", 120.0 * pulse)
+}

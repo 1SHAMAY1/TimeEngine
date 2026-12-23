@@ -1,0 +1,27 @@
+﻿ParticleFX: FX_Lightning_GPU
+MaxParticles: 1024
+SpawnRate: 67.5
+LifetimeMin: 0.12
+LifetimeMax: 0.35
+SizeStart: 16
+SizeEnd: 2
+Gravity: 0.0 0.0
+InitialVelocity: 0.0 0.0
+VelocitySpread: 180
+---TSCRIPT---
+// FX_Lightning (GPU Simulation)
+var time = 0.0
+
+func OnConfigure()
+{
+    SetParam("SimMode", "GPU")
+    SetParam("ColorStart", "0.65 0.90 1.00 1.0")
+    SetParam("ColorEnd", "0.25 0.55 1.00 0.0")
+}
+
+func OnUpdate(dt)
+{
+    time = time + dt
+    var jitter = Sin(time * 42.0) * 60.0
+    SetParam("VelocitySpread", 150.0 + jitter)
+}

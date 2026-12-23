@@ -1,0 +1,75 @@
+Scene: Showcase_PCG_2D
+Entities:
+  - Entity: 1
+    Tag: Main Camera
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 14.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+  - Entity: 2
+    Tag: PCG Dungeon Floor Frame
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 -0.30
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 15.00 5.50
+      BaseColor: 0.14 0.16 0.20 1.00
+      bIsVisible: true
+  - Entity: 3
+    Tag: PCG Spawn Zone Start
+    TransformComponent:
+      Parent: 0
+      Position: -5.20 0.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.60 2.60
+      BaseColor: 0.20 0.56 0.34 1.00
+      bIsVisible: true
+  - Entity: 4
+    Tag: PCG Corridor A
+    TransformComponent:
+      Parent: 0
+      Position: -2.60 0.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.60 1.20
+      BaseColor: 0.30 0.34 0.42 1.00
+      bIsVisible: true
+  - Entity: 5
+    Tag: PCG Center Combat Room
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.80 3.40
+      BaseColor: 0.28 0.38 0.56 1.00
+      bIsVisible: true
+  - Entity: 6
+    Tag: PCG Corridor B
+    TransformComponent:
+      Parent: 0
+      Position: 2.60 0.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.60 1.20
+      BaseColor: 0.30 0.34 0.42 1.00
+      bIsVisible: true
+  - Entity: 7
+    Tag: PCG Boss Room Marker
+    TransformComponent:
+      Parent: 0
+      Position: 5.30 0.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 3.00 3.80
+      BaseColor: 0.58 0.22 0.26 1.00
+      bIsVisible: true

@@ -1,0 +1,27 @@
+﻿ParticleFX: FX_Lava_GPU
+MaxParticles: 1536
+SpawnRate: 60
+LifetimeMin: 0.9
+LifetimeMax: 2
+SizeStart: 14
+SizeEnd: 4
+Gravity: 0.0 -120.0
+InitialVelocity: 0.0 145.0
+VelocitySpread: 35
+---TSCRIPT---
+// FX_Lava (GPU Simulation)
+var time = 0.0
+
+func OnConfigure()
+{
+    SetParam("SimMode", "GPU")
+    SetParam("ColorStart", "1.00 0.45 0.05 1.0")
+    SetParam("ColorEnd", "0.45 0.08 0.02 0.0")
+}
+
+func OnUpdate(dt)
+{
+    time = time + dt
+    var bubble = 40.0 + Sin(time * 2.2) * 15.0
+    SetParam("SpawnRate", bubble)
+}

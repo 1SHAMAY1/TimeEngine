@@ -1,5 +1,7 @@
-Name: Lighting2DPlugin
+﻿Name: Lighting2DPlugin
 Version: 1.0.0
 Author: TimeEngine Team
 Description: 2D Dynamic Lighting, Soft Shadows, Normal Mapping & 2D Ray Tracing / Radiosity Plugin
-Enabled: true
+State: Shipping
+Category: Engine
+SubCategory: Rendering

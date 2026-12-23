@@ -1,0 +1,27 @@
+﻿ParticleFX: FX_StylizedWind_GPU
+MaxParticles: 1536
+SpawnRate: 82.5
+LifetimeMin: 0.8
+LifetimeMax: 1.8
+SizeStart: 12
+SizeEnd: 2
+Gravity: 35.0 8.0
+InitialVelocity: 220.0 15.0
+VelocitySpread: 18
+---TSCRIPT---
+// FX_StylizedWind (GPU Simulation)
+var time = 0.0
+
+func OnConfigure()
+{
+    SetParam("SimMode", "GPU")
+    SetParam("ColorStart", "0.88 0.96 1.00 0.85")
+    SetParam("ColorEnd", "0.65 0.85 1.00 0.0")
+}
+
+func OnUpdate(dt)
+{
+    time = time + dt
+    var gust = 220.0 + Sin(time * 2.5) * 65.0
+    SetParam("InitialVelocityX", gust)
+}
