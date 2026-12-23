@@ -68,6 +68,10 @@ void MacWindow::Init(const WindowProps &props)
         TE_CORE_ERROR("Failed to create GLFW window for MacWindow!");
         return;
     }
+    if (props.MinWidth > 0 && props.MinHeight > 0)
+    {
+        glfwSetWindowSizeLimits(m_Window, (int)props.MinWidth, (int)props.MinHeight, GLFW_DONT_CARE, GLFW_DONT_CARE);
+    }
 
     // Set Window Icon
     {

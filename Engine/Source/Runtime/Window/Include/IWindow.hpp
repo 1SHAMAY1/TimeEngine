@@ -8,9 +8,12 @@ struct WindowProps
     TEString Title;
     unsigned int Width;
     unsigned int Height;
+    unsigned int MinWidth;
+    unsigned int MinHeight;
 
-    WindowProps(const TEString &title = "Time Engine", unsigned int width = 1280, unsigned int height = 720)
-        : Title(title), Width(width), Height(height)
+    WindowProps(const TEString &title = "Time Engine", unsigned int width = 1280, unsigned int height = 720,
+                unsigned int minWidth = 640, unsigned int minHeight = 480)
+        : Title(title), Width(width), Height(height), MinWidth(minWidth), MinHeight(minHeight)
     {
     }
 };
