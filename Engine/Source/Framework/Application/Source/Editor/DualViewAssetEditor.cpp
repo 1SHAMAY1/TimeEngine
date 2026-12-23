@@ -17,7 +17,7 @@
 DualViewTabState &DualViewAssetEditor::GetOrCreateTabState(EditorTab &tab)
 {
     {
-        TELockGuard lock(m_TabStatesMutex);
+        TELockGuard<TEMutex> lock(m_TabStatesMutex);
         auto *existing = m_TabStates.Find(tab.AssetPath);
         if (existing && *existing)
         {
@@ -85,7 +85,7 @@ DualViewTabState &DualViewAssetEditor::GetOrCreateTabState(EditorTab &tab)
 
     DualViewTabState *resultPtr = state.get();
     {
-        TELockGuard lock(m_TabStatesMutex);
+        TELockGuard<TEMutex> lock(m_TabStatesMutex);
         m_TabStates[tab.AssetPath] = TEMove(state);
     }
     return *resultPtr;
@@ -197,7 +197,7 @@ void DualViewAssetEditor::OnRender(EditorTab &tab)
 
     TERef<DualViewTabState> stateRef;
     {
-        TELockGuard lock(m_TabStatesMutex);
+        TELockGuard<TEMutex> lock(m_TabStatesMutex);
         if (auto *found = m_TabStates.Find(tab.AssetPath))
             stateRef = *found;
     }

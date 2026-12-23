@@ -66,14 +66,14 @@ void AssetEditorRegistry::Register(TERef<AssetEditor> editor)
 {
     if (editor)
     {
-        TELockGuard lock(s_AssetEditorRegistryMutex);
+        TELockGuard<TEMutex> lock(s_AssetEditorRegistryMutex);
         GetEditorsMap()[editor->GetAssetType()] = editor;
     }
 }
 
 TERef<AssetEditor> AssetEditorRegistry::GetEditor(const TEString &assetType)
 {
-    TELockGuard lock(s_AssetEditorRegistryMutex);
+    TELockGuard<TEMutex> lock(s_AssetEditorRegistryMutex);
     auto *found = GetEditorsMap().Find(assetType);
     if (found)
         return *found;
@@ -446,7 +446,7 @@ void AssetEditorRegistry::OnRender()
 {
     TEArray<EditorTab> tabsSnapshot;
     {
-        TELockGuard lock(s_AssetEditorRegistryMutex);
+        TELockGuard<TEMutex> lock(s_AssetEditorRegistryMutex);
         tabsSnapshot = GetOpenTabs();
     }
 
