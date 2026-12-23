@@ -8,7 +8,8 @@ public:
     enum class ContentRoot
     {
         Assets,
-        Resources
+        Resources,
+        Plugins
     };
 
     ContentBrowserPanel();
@@ -36,6 +37,9 @@ public:
 
 private:
     void PasteClipboard(const TEString &targetFolder);
+    TEString ResolveItemPath(const TEString &itemId) const;
+    TEArray<TEPair<TEString, TEString>> GetEnabledPluginResourceRoots() const;
+    bool HasEnabledPluginResources() const;
 
     TERef<class UISearchBar> m_SearchBar;
     TERef<class UITileView> m_TileView;

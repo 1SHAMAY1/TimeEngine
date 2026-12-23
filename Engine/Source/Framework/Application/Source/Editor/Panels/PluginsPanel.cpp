@@ -158,7 +158,8 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         {
             const auto &plugin = plugins[i];
             if (m_SearchBar && !m_SearchBar->Matches(plugin.Name) && !m_SearchBar->Matches(plugin.Description) &&
-                !m_SearchBar->Matches(plugin.Author))
+                !m_SearchBar->Matches(plugin.Author) && !m_SearchBar->Matches(plugin.Category) &&
+                !m_SearchBar->Matches(plugin.SubCategory))
                 continue;
 
             visibleCount++;
@@ -216,7 +217,7 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             // Right Metadata Column (starts with comfortable 20px gap from thumbnail)
             float textStartX = thumbMax.x + 18.0f;
 
-            // Row 1: Plugin Title & Version
+            // Row 1: Plugin Title, Version & State Badge
             TEVector2 titlePos = TEVector2(textStartX, cardMin.y + 14.0f);
             dl.AddText(titlePos, 0xFFFFFFFF, plugin.Name.c_str());
 
@@ -228,8 +229,22 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                              TEVector2(verPos.x + verSize.x + 4.0f, verPos.y + verSize.y + 1.0f), 0x334477AA, 4.0f);
             dl.AddText(verPos, 0xFF9FC4E8, verText.c_str());
 
-            // Row 2: Author
-            TEString authorText = "Author: " + (plugin.Author.empty() ? TEString("TimeEngine Team") : plugin.Author);
+            bool isShipping = (plugin.State == EPluginState::Shipping);
+            TEString stateText = isShipping ? "SHIPPING" : "EXPERIMENTAL";
+            TEVector2 statePos = TEVector2(verPos.x + verSize.x + 14.0f, cardMin.y + 15.0f);
+            TEVector2 stateSize = TimeGUI::CalcTextSize(stateText);
+            dl.AddRectFilled(TEVector2(statePos.x - 4.0f, statePos.y - 1.0f),
+                             TEVector2(statePos.x + stateSize.x + 4.0f, statePos.y + stateSize.y + 1.0f),
+                             isShipping ? 0x3322AA55 : 0x33CC8822, 4.0f);
+            dl.AddText(statePos, isShipping ? 0xFF55DD88 : 0xFFFFB84D, stateText.c_str());
+
+            // Row 2: Category / SubCategory & Author
+            TEString catLabel = (plugin.Category.empty() ? TEString("Engine") : plugin.Category) + " / " +
+                                (plugin.SubCategory.empty() ? TEString("General") : plugin.SubCategory);
+            TEString authorText = catLabel + "  |  Author: " +
+                                  (plugin.Author.empty() ? TEString("TimeEngine Team") : plugin.Author);
+            if (!plugin.DocsURL.IsEmpty())
+                authorText += "  |  Docs: " + plugin.DocsURL;
             TEVector2 authorPos = TEVector2(textStartX, cardMin.y + 38.0f);
             dl.AddText(authorPos, 0xFF6D829A, authorText.c_str());
 
@@ -270,7 +285,7 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         TimeGUI::EndChild();
     }
 
-    if (s_PluginRestartRequired)
+    if (s_PluginRestartRequired || PluginManager::HasPendingRestart())
     {
         TimeGUI::Spacing();
         TimeGUI::Separator();
