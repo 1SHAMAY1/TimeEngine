@@ -1,0 +1,10 @@
+Material: PP_Vignette_Cinematic
+Domain: PostProcess
+EvalMode: GPU
+BlendMode: Opaque
+CullMode: None
+DepthTest: false
+DepthWrite: false
+BaseColor: 1.0 1.0 1.0 1.0
+Param: VignetteRadius|float|0.75
+Param: VignetteSoftness|float|0.45

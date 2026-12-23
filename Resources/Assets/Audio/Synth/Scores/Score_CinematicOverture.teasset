@@ -1,0 +1,28 @@
+SoundScore: Score_CinematicOverture
+BPM: 72.0
+TimeSignature: 3/4
+Key: A Minor
+DurationBeats: 48.0
+Track: Organ | Resources/Assets/Audio/Synth/Inst_CathedralOrgan.teasset | 0.85 | 0.0 | 0.65
+Track: Strings | Resources/Assets/Audio/Synth/Inst_CinematicStrings.teasset | 0.75 | -0.15 | 0.55
+Track: Brass | Resources/Assets/Audio/Synth/Inst_CinematicBrass.teasset | 0.90 | 0.10 | 0.50
+Track: SubBass | Resources/Assets/Audio/Synth/Inst_SubBraaam.teasset | 0.85 | 0.0 | 0.30
+---TSCRIPT---
+// Multi-track epic orchestral cinematic overture
+func OnCompose()
+{
+    // Hypnotic Cathedral Organ arpeggio ostinato
+    PlayNote("Organ", "A3", 0.0, 1.0, 0.75)
+    PlayNote("Organ", "E4", 1.0, 1.0, 0.72)
+    PlayNote("Organ", "A4", 2.0, 1.0, 0.78)
+
+    // Swelling Cinematic Strings progression (Am -> F -> C -> G)
+    PlayChord("Strings", ["A2", "E3", "A3", "C4"], 6.0, 12.0, 0.70)
+    PlayChord("Strings", ["F2", "C3", "F3", "A3"], 18.0, 12.0, 0.82)
+    PlayChord("Strings", ["C2", "G2", "C3", "E3"], 30.0, 18.0, 0.92)
+
+    // Climax: Seismic Sub BRAAAM + Cinematic Brass filter crescendo
+    PlayNote("SubBass", "A1", 24.0, 12.0, 0.95)
+    PlayChord("Brass", ["A2", "A3", "E4"], 24.0, 24.0, 0.90)
+    Automate("Brass", "FilterCutoff", 24.0, 44.0, 400.0, 5200.0)
+}

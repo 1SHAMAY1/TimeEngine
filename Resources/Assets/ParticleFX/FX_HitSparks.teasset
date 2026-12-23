@@ -1,0 +1,23 @@
+ParticleFX: FX_HitSparks
+MaxParticles: 256
+SpawnRate: 0.0
+LifetimeMin: 0.25
+LifetimeMax: 0.55
+SizeStart: 10.0
+SizeEnd: 1.5
+Gravity: 0.0 -180.0
+InitialVelocity: 0.0 140.0
+VelocitySpread: 160.0
+---TSCRIPT---
+// Burst impact sparks triggered from gameplay
+func OnConfigure()
+{
+    SetParam("SpawnRate", 0.0)
+    SetParam("VelocitySpread", 160.0)
+}
+
+func OnImpact(power)
+{
+    var count = 16 + power * 24
+    EmitBurst(count)
+}

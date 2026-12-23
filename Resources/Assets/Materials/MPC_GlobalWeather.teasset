@@ -1,0 +1,5 @@
+MaterialParamCollection: MPC_GlobalWeather
+Param: RainWetness|float|0.0
+Param: FogDensity|float|0.05
+Param: WindDir|TEVector2|1.0 0.0
+Param: AmbientTint|TEColor|1.0 1.0 1.0 1.0

@@ -1,0 +1,4 @@
+CurveFloat: Curve_EaseInOut
+Key: 0.0 | 0.0 | 0.0 | 0.0 | CubicBezier
+Key: 0.5 | 0.5 | 1.5 | 1.5 | CubicBezier
+Key: 1.0 | 1.0 | 0.0 | 0.0 | CubicBezier

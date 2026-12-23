@@ -1,0 +1,13 @@
+PCGAsset: PCG_LinearDungeon
+ModeId: LinearLevel
+GeneratorMode: 2
+QualityTier: 2
+Seed: 777
+Bounds: -256.00|-256.00|256.00|256.00
+RoomCount: 7
+Param: EncounterDifficulty|0.5000|0.0000|1.0000
+---TSCRIPT---
+// Linear Room-and-Corridor Encounter Spine (Start -> Combat -> Treasure -> Boss)
+func OnGenerate(seed: int) {
+    var rooms = PCGUtils.GenerateLinearRoomCount(seed, 7);
+}
