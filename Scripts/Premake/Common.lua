@@ -35,6 +35,10 @@ filter { "action:gmake*" }
     buildoptions { "-pipe" }
 filter {}
 
+filter { "system:windows", "action:gmake*" }
+    linkoptions { "-static-libgcc", "-static-libstdc++", "-Wl,-Bstatic,--whole-archive", "-lwinpthread", "-Wl,--no-whole-archive" }
+filter {}
+
 filter { "system:not windows" }
     pic "On"
 filter {}

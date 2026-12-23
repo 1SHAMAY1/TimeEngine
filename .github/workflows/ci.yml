@@ -52,32 +52,18 @@ jobs:
               - '**/CMakeLists.txt'
               - '.github/workflows/**'
 
-      - name: Resolve Author Email
-        id: author-info
-        run: |
-          AUTHOR_EMAIL="${{ github.event.pusher.email }}"
-          if [ -z "$AUTHOR_EMAIL" ] || [ "$AUTHOR_EMAIL" = "null" ]; then
-            AUTHOR_EMAIL=$(git log -1 --pretty=format:'%ae')
-          fi
-          echo "email=$AUTHOR_EMAIL" >> $GITHUB_OUTPUT
-
       - name: Run Commit Guidelines Validator
         id: run-commit-check
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
-          CAUSER_EMAIL: ${{ steps.author-info.outputs.email }}
+          CAUSER_EMAIL: ${{ github.event.pusher.email }}
           TRIGGER_CONTEXT: ${{ github.event_name }} on ${{ github.ref_name }}
         run: |
           mkdir -p .github/reports
-          BASE_REF="${{ github.event.pull_request.base.sha || github.event.before }}"
-          HEAD_REF="${{ github.event.pull_request.head.sha || github.sha }}"
-          if [ "$BASE_REF" = "0000000000000000000000000000000000000000" ] || [ -z "$BASE_REF" ]; then
-            BASE_REF="HEAD~1"
-          fi
           python .github/scripts/commit_guidelines.py \
-            --base-ref "$BASE_REF" \
-            --head-ref "$HEAD_REF" \
+            --base-ref "${{ github.event.pull_request.base.sha || github.event.before }}" \
+            --head-ref "${{ github.event.pull_request.head.sha || github.sha }}" \
             --pr-title "$PR_TITLE" \
             --pr-body "$PR_BODY" \
             --causer-email "$CAUSER_EMAIL" \
@@ -178,13 +164,11 @@ jobs:
             os: macos-latest
             os_type: macos
             compiler: apple-clang
-            action: make
             use_ccache: true
           - name: macOS (Xcode)
             os: macos-latest
             os_type: macos
             compiler: xcode
-            action: xcode
             use_ccache: false
     steps:
       - name: Checkout code (shallow)
@@ -272,24 +256,6 @@ jobs:
           cmake ../glfw -DGLFW_BUILD_WAYLAND=OFF -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Debug -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
           cmake --build . --config Debug --parallel
 
-      - name: Patch ThirdParty Platform Compatibility (POSIX)
-        if: matrix.os_type == 'linux' || matrix.os_type == 'macos'
-        shell: bash
-        run: |
-          python3 -c "
-          import os
-          path = 'ThirdParty/Velox/src/core/Containers.h'
-          if os.path.exists(path):
-              with open(path, 'r', encoding='utf-8') as f:
-                  content = f.read()
-              content = content.replace('#include <immintrin.h>', '#if defined(__x86_64__) || defined(_M_X64)\n#include <immintrin.h>\n#endif')
-              content = content.replace('_aligned_malloc(newWordCount * sizeof(uint64_t), 32)', 'aligned_alloc(32, newWordCount * sizeof(uint64_t))')
-              content = content.replace('_aligned_malloc(m_capacity, 64)', 'aligned_alloc(64, m_capacity)')
-              content = content.replace('_aligned_free', 'free')
-              with open(path, 'w', encoding='utf-8') as f:
-                  f.write(content)
-          "
-
       - name: Generate Makefiles & Build (Linux)
         if: matrix.os_type == 'linux'
         shell: bash
@@ -360,16 +326,22 @@ jobs:
           }
           echo "$((Get-Item .).FullName)\ThirdParty\Premake\Windows" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
-      - name: Patch ThirdParty Platform Compatibility (Windows)
+      - name: Cache ANGLE (Windows)
+        if: matrix.os_type == 'windows'
+        uses: actions/cache@v4
+        with:
+          path: ThirdParty/ANGLE
+          key: ${{ runner.os }}-angle-2026-12-20
+
+      - name: Install ANGLE (Windows)
         if: matrix.os_type == 'windows'
         shell: pwsh
         run: |
-          $storagePath = "ThirdParty\ForgeUI\src\Core\ForgeStorage.cpp"
-          if (Test-Path $storagePath) {
-            $content = Get-Content $storagePath -Raw
-            $content = $content -replace '#include <cstdlib>', "#include <cstdlib>`n#if defined(_WIN32) || defined(_MSC_VER)`n#include <malloc.h>`n#endif"
-            $content = $content -replace '#if defined\(_MSC_VER\)', '#if defined(_WIN32) || defined(_MSC_VER)'
-            Set-Content -Path $storagePath -Value $content -NoNewline
+          if (-not (Test-Path "ThirdParty\ANGLE\angle-x64\lib\libGLESv2.dll.lib")) {
+            New-Item -ItemType Directory -Force -Path "ThirdParty\ANGLE" | Out-Null
+            Invoke-WebRequest -Uri "https://github.com/mmozeiko/build-angle/releases/download/2026-12-20/angle-x64-2026-12-20.zip" -OutFile "ThirdParty\ANGLE\angle.zip" -UseBasicParsing
+            Expand-Archive -Path "ThirdParty\ANGLE\angle.zip" -DestinationPath "ThirdParty\ANGLE" -Force
+            Remove-Item "ThirdParty\ANGLE\angle.zip" -Force
           }
 
       - name: Generate Solution with Premake (VS2022)
@@ -389,20 +361,34 @@ jobs:
       - name: Build Solution (MSVC)
         if: matrix.compiler == 'msvc'
         shell: cmd
-        run: msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /m
+        run: |
+          msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /t:TEHT /p:Configuration=Debug /p:Platform=x64 /m
+          for /r Artifacts\Bin %%f in (TEHT.exe) do set "TEHT_BIN=%%f"
+          "%TEHT_BIN%" --root . --module Engine --include-root Engine\Source --scan Engine\Source\Runtime --scan Engine\Source\Framework --out-dir Artifacts\Generated\Reflection --cache Artifacts\Intermediate\TEHT\Engine.teht_cache
+          msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /m
 
       - name: Build Solution (ClangCL)
         if: matrix.compiler == 'clangcl'
         shell: cmd
-        run: msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=ClangCL /m
+        run: |
+          msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /t:TEHT /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=ClangCL /m
+          for /r Artifacts\Bin %%f in (TEHT.exe) do set "TEHT_BIN=%%f"
+          "%TEHT_BIN%" --root . --module Engine --include-root Engine\Source --scan Engine\Source\Runtime --scan Engine\Source\Framework --out-dir Artifacts\Generated\Reflection --cache Artifacts\Intermediate\TEHT\Engine.teht_cache
+          msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=ClangCL /m
 
       - name: Build Solution (MinGW)
         if: matrix.compiler == 'mingw'
         shell: cmd
         run: |
           mingw32-make -C Artifacts\Intermediate\ProjectFiles\gmake2 config=debug TEHT -j%NUMBER_OF_PROCESSORS% SHELL=cmd.exe CC="ccache gcc" CXX="ccache g++"
-          Artifacts\Bin\Debug-windows-x86_64-gmake2\TEHT\TEHT.exe --root . --module Engine --include-root Engine\Source --scan Engine\Source\Runtime --scan Engine\Source\Framework --out-dir Artifacts\Generated\Reflection --cache Artifacts\Intermediate\TEHT\Engine.teht_cache
+          for /r Artifacts\Bin %%f in (TEHT.exe) do set "TEHT_BIN=%%f"
+          "%TEHT_BIN%" --root . --module Engine --include-root Engine\Source --scan Engine\Source\Runtime --scan Engine\Source\Framework --out-dir Artifacts\Generated\Reflection --cache Artifacts\Intermediate\TEHT\Engine.teht_cache
           mingw32-make -C Artifacts\Intermediate\ProjectFiles\gmake2 config=debug -j%NUMBER_OF_PROCESSORS% SHELL=cmd.exe CC="ccache gcc" CXX="ccache g++"
+
+      - name: Run Headless Engine Tests (Windows)
+        if: matrix.os_type == 'windows'
+        shell: cmd
+        run: Scripts\Windows\RunTests.bat
 
       # -------------------- MACOS --------------------
       - name: Install Premake5 (macOS)
@@ -440,7 +426,6 @@ jobs:
         if: matrix.compiler == 'apple-clang'
         shell: bash
         run: |
-          chmod -R +x Scripts/
           premake5 gmake2 --file=Premake5.lua
           make -C Artifacts/Intermediate/ProjectFiles/gmake2 config=debug TEHT -j$(sysctl -n hw.ncpu) CC="ccache clang" CXX="ccache clang++"
           TEHT_BIN=$(find Artifacts/Bin -name TEHT -type f | head -n 1)
@@ -451,6 +436,15 @@ jobs:
         if: matrix.compiler == 'xcode'
         shell: bash
         run: |
-          chmod -R +x Scripts/
           premake5 xcode4 --file=Premake5.lua
+          xcodebuild -workspace Artifacts/Intermediate/ProjectFiles/xcode4/TimeEngine.xcworkspace -scheme TEHT -configuration Debug -destination 'platform=macOS' build
+          TEHT_BIN=$(find Artifacts/Bin -name TEHT -type f | head -n 1)
+          "$TEHT_BIN" --root . --module Engine --include-root Engine/Source --scan Engine/Source/Runtime --scan Engine/Source/Framework --out-dir Artifacts/Generated/Reflection --cache Artifacts/Intermediate/TEHT/Engine.teht_cache
           xcodebuild -workspace Artifacts/Intermediate/ProjectFiles/xcode4/TimeEngine.xcworkspace -scheme TimeEditor -configuration Debug -destination 'platform=macOS' build
+
+      - name: Run Headless Engine Tests (macOS)
+        if: matrix.os_type == 'macos'
+        shell: bash
+        run: |
+          chmod +x Scripts/Mac/RunTests.sh
+          ./Scripts/Mac/RunTests.sh

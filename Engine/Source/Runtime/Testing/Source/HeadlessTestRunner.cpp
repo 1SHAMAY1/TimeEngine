@@ -232,6 +232,7 @@ int HeadlessTestRunner::Run(int argc, char **argv)
     }
 
     ShortcutManager::Shutdown();
+    PluginManager::Shutdown();
     s_RunnerExitCode = (failedCount == 0) ? 0 : 1;
     return s_RunnerExitCode;
 }

@@ -200,7 +200,7 @@ project "TimeEditor"
         }
 
     filter "system:windows"
-        links { "opengl32" }
+        links { "opengl32", "dbghelp" }
     filter "system:linux"
         links { "GL" }
     filter {}

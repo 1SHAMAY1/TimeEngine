@@ -46,7 +46,7 @@ struct FramebufferSpecification
     bool SwapChainTarget = false;
 };
 
-class Framebuffer
+class TE_API Framebuffer
 {
 public:
     virtual ~Framebuffer() = default;

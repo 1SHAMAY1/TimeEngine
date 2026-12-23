@@ -40,6 +40,17 @@ void MetalVertexBuffer::Unbind() const
 {
 }
 
+void MetalVertexBuffer::SetData(const void *data, uint32_t size)
+{
+#ifdef TE_SUPPORT_METAL
+    if (m_Buffer && data && size > 0)
+    {
+        id<MTLBuffer> buffer = (__bridge id<MTLBuffer>)m_Buffer;
+        memcpy([buffer contents], data, size);
+    }
+#endif
+}
+
 void MetalVertexBuffer::SetData(float *vertices, uint32_t size) const
 {
 #ifdef TE_SUPPORT_METAL

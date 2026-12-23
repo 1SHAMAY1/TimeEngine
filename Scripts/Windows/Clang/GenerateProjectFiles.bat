@@ -12,7 +12,7 @@ set "SCRIPT_DIR=%ROOT_DIR%\Scripts\Windows\Clang"
 echo [INFO] Cleaning previous build artifacts, CMake, and Visual Studio files...
 
 rd /s /q "%ROOT_DIR%\Artifacts\Bin" >nul 2>&1
-rd /s /q "%ROOT_DIR%\Artifacts\Bin-Intermediate" >nul 2>&1
+rd /s /q "%ROOT_DIR%\Artifacts\Intermediate" >nul 2>&1
 
 rd /s /q "%ROOT_DIR%\ThirdParty\Customizable_Logger\build" >nul 2>&1
 rd /s /q "%ROOT_DIR%\ThirdParty\Customizable_Logger\bin" >nul 2>&1

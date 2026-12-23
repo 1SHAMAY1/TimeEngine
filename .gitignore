@@ -5,7 +5,6 @@
 # Centralized Build Outputs & Intermediates
 Artifacts/
 Bin/
-Bin-Intermediate/
 Build_Release/
 Build_Development/
 **/build/

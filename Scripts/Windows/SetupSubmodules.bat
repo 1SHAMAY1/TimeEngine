@@ -49,7 +49,7 @@ set "ANGLE_DIR=%~dp0\..\..\ThirdParty\ANGLE"
 set "ANGLE_LIB=%ANGLE_DIR%\angle-x64\lib\libGLESv2.dll.lib"
 
 if not exist "%ANGLE_LIB%" (
-    echo [INFO] Downloading prebuilt ANGLE (OpenGL ES 3 / EGL) for Windows x64...
+    echo [INFO] Downloading prebuilt ANGLE ^(OpenGL ES 3 / EGL^) for Windows x64...
     if not exist "%ANGLE_DIR%" mkdir "%ANGLE_DIR%"
     powershell -Command "Invoke-WebRequest -Uri 'https://github.com/mmozeiko/build-angle/releases/download/2026-12-20/angle-x64-2026-12-20.zip' -OutFile '%ANGLE_DIR%\angle.zip' -UseBasicParsing"
     powershell -Command "Expand-Archive -Path '%ANGLE_DIR%\angle.zip' -DestinationPath '%ANGLE_DIR%' -Force"

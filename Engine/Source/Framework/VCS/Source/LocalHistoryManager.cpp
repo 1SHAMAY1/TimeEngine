@@ -117,7 +117,7 @@ bool LocalHistoryManager::CreateSnapshot(const TEString &relativeFilePath, ESnap
     else if (trigger == ESnapshotTrigger::ExternalChange)
         triggerPrefix = "ext";
 
-    TEString snapshotFileName = triggerPrefix + "_" + FormatTimestampString(timeMs) + ".snapshot";
+    TEString snapshotFileName = triggerPrefix + "_" + FormatTimestampString(timeMs) + "_" + contentHash + ".snapshot";
     TEString destSnapshotPath = snapshotSubdir + "/" + snapshotFileName;
 
     if (!TEFileSystem::CopyFile(fullSourcePath, destSnapshotPath, true))

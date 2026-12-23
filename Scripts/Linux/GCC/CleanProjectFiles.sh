@@ -8,7 +8,7 @@ echo "[🧹 Cleaning TimeEngine build artifacts, CMake, and project files...]"
 
 # Root build folders
 rm -rf "$ROOT_DIR/Artifacts/Bin"
-rm -rf "$ROOT_DIR/Artifacts/Bin-Intermediate"
+rm -rf "$ROOT_DIR/Artifacts/Intermediate"
 
 # Logger CMake cleanup
 rm -rf "$ROOT_DIR/ThirdParty/Customizable_Logger/build"

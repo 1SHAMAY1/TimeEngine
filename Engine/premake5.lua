@@ -114,7 +114,8 @@ project "Engine"
             "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLESBackend.*",
             "Source/Runtime/UI/Source/ImGui/ImGuiVulkanBackend.*",
             "Source/Runtime/UI/Source/ForgeUI/**",
-            wksRoot .. "/ThirdParty/volk/**"
+            wksRoot .. "/ThirdParty/volk/**",
+            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.*"
         }
     filter {}
 
@@ -338,6 +339,8 @@ project "Engine"
 
     filter "action:vs*"
         buildoptions { "/utf-8", "/FS", "/bigobj" }
+    filter { "system:windows", "action:gmake*" }
+        buildoptions { "-Wa,-mbig-obj" }
     filter {}
 
     -- TEHT reflection codegen + Master rule checker run before Engine compiles
@@ -394,12 +397,15 @@ project "Engine"
         filter "system:windows"
             includedirs { wksRoot .. "/ThirdParty/ANGLE/angle-x64/include" }
             libdirs { wksRoot .. "/ThirdParty/ANGLE/angle-x64/lib" }
-            links { "libEGL.dll.lib", "libGLESv2.dll.lib" }
             postbuildcommands {
                 'xcopy /Y /Q "' .. wksRoot:gsub("/", "\\") .. '\\ThirdParty\\ANGLE\\angle-x64\\bin\\libEGL.dll" "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul',
                 'xcopy /Y /Q "' .. wksRoot:gsub("/", "\\") .. '\\ThirdParty\\ANGLE\\angle-x64\\bin\\libGLESv2.dll" "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul',
                 'xcopy /Y /Q "' .. wksRoot:gsub("/", "\\") .. '\\ThirdParty\\ANGLE\\angle-x64\\bin\\d3dcompiler_47.dll" "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul'
             }
+        filter { "system:windows", "action:not gmake*" }
+            links { "libEGL.dll.lib", "libGLESv2.dll.lib" }
+        filter { "system:windows", "action:gmake*" }
+            links { ":libEGL.dll.lib", ":libGLESv2.dll.lib" }
         filter "system:linux"
             links { "EGL", "GLESv2" }
         filter {}
