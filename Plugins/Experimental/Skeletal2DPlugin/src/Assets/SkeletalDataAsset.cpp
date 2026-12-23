@@ -78,13 +78,14 @@ struct MiniJsonValue
     double NumVal = 0.0;
     TEString StrVal;
     TEArray<MiniJsonValue> ArrVal;
-    TEMap<TEString, MiniJsonValue> ObjVal;
+    TEMap<TEString, TERef<MiniJsonValue>> ObjVal;
 
     const MiniJsonValue *Get(const char *key) const
     {
         if (Type != MiniJsonType::Object)
             return nullptr;
-        return ObjVal.Find(TEString(key));
+        const auto *found = ObjVal.Find(TEString(key));
+        return found ? found->get() : nullptr;
     }
 
     TEString AsString(const char *def = "") const { return (Type == MiniJsonType::String) ? StrVal : TEString(def); }
@@ -333,7 +334,7 @@ private:
             MiniJsonValue val;
             if (!ParseValue(val))
                 return false;
-            out.ObjVal[key] = val;
+            out.ObjVal[key] = CreateRef<MiniJsonValue>(val);
             SkipWhitespace();
             if (m_Pos < m_Len && m_Src[m_Pos] == ',')
             {

@@ -88,7 +88,7 @@ void TTSAudioEngine::Speak(const TTSSpeakRequest &request)
 
     // 3. Asynchronous mode enqueues to background worker
     {
-        TELockGuard lock(m_QueueMutex);
+        TELockGuard<TEMutex> lock(m_QueueMutex);
         if (request.Interrupt)
         {
             m_Queue.Clear();
@@ -111,7 +111,7 @@ void TTSAudioEngine::SpeakSimple(const TEString &text, TTSSpeakMode mode)
 void TTSAudioEngine::StopAll()
 {
     {
-        TELockGuard lock(m_QueueMutex);
+        TELockGuard<TEMutex> lock(m_QueueMutex);
         m_Queue.Clear();
     }
 
@@ -151,7 +151,7 @@ TEString TTSAudioEngine::GetCurrentVoice() const
 
 size_t TTSAudioEngine::GetQueueSize()
 {
-    TELockGuard lock(m_QueueMutex);
+    TELockGuard<TEMutex> lock(m_QueueMutex);
     return m_Queue.Num();
 }
 
@@ -162,7 +162,7 @@ void TTSAudioEngine::WorkerThreadMain()
         TTSSpeakRequest currentReq;
 
         {
-            TEUniqueLock lock(m_QueueMutex);
+            TEUniqueLock<TEMutex> lock(m_QueueMutex);
             m_QueueCV.wait(lock, [this]() { return !m_Running || !m_Queue.IsEmpty(); });
 
             if (!m_Running)

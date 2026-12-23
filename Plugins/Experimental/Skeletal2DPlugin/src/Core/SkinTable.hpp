@@ -33,7 +33,7 @@ struct SkinAttachment
     TEString Name;
     AttachmentType Type = AttachmentType::Region;
     TEString Path; // Texture or atlas region name
-    TERef<Texture> Texture = nullptr;
+    TERef<::Texture> Texture = nullptr;
 
     // Region Quad Parameters (when Type == Region)
     TEVector2 Offset = {0.0f, 0.0f};

@@ -74,7 +74,7 @@ void MCPPlugin::OnUnload()
     }
     // Close all SSE clients
     {
-        TELockGuard lock(m_SSEMutex);
+        TELockGuard<TEMutex> lock(m_SSEMutex);
         for (auto &c : m_SSEClients)
         {
             if (c.Active)
@@ -90,7 +90,7 @@ void MCPPlugin::OnUnload()
     }
     // Close all SSE clients
     {
-        TELockGuard lock(m_SSEMutex);
+        TELockGuard<TEMutex> lock(m_SSEMutex);
         for (auto &c : m_SSEClients)
         {
             if (c.Active)
@@ -1302,7 +1302,7 @@ void MCPPlugin::SendSSEEvent(uintptr_t socket, const TEString &eventName, const 
 
 void MCPPlugin::BroadcastSSE(const TEString &eventName, const TEString &data)
 {
-    TELockGuard lock(m_SSEMutex);
+    TELockGuard<TEMutex> lock(m_SSEMutex);
     for (auto &client : m_SSEClients)
     {
         if (!client.Active)
@@ -1319,7 +1319,7 @@ void MCPPlugin::BroadcastSSE(const TEString &eventName, const TEString &data)
 
 void MCPPlugin::CleanupSSEClients()
 {
-    TELockGuard lock(m_SSEMutex);
+    TELockGuard<TEMutex> lock(m_SSEMutex);
     for (int32_t i = (int32_t)m_SSEClients.Num() - 1; i >= 0; --i)
     {
         if (!m_SSEClients[i].Active)

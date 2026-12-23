@@ -30,7 +30,7 @@ WinSAPIAudioBackend::~WinSAPIAudioBackend() { Shutdown(); }
 
 bool WinSAPIAudioBackend::Initialize()
 {
-    TELockGuard lock(m_Mutex);
+    TELockGuard<TEMutex> lock(m_Mutex);
     if (m_Initialized)
         return true;
 
@@ -156,7 +156,7 @@ bool WinSAPIAudioBackend::SynthesizeAndPlay(const TTSProcessedSpeech &speech, co
 
 void WinSAPIAudioBackend::Stop()
 {
-    TELockGuard lock(m_Mutex);
+    TELockGuard<TEMutex> lock(m_Mutex);
 #ifdef TE_PLATFORM_WINDOWS
     if (m_pVoice)
     {
@@ -169,7 +169,7 @@ void WinSAPIAudioBackend::Stop()
 TEArray<TEString> WinSAPIAudioBackend::GetAvailableVoices()
 {
     TEArray<TEString> voices;
-    TELockGuard lock(m_Mutex);
+    TELockGuard<TEMutex> lock(m_Mutex);
 
 #ifdef TE_PLATFORM_WINDOWS
     IEnumSpObjectTokens *pEnum = nullptr;
@@ -207,7 +207,7 @@ TEArray<TEString> WinSAPIAudioBackend::GetAvailableVoices()
 
 bool WinSAPIAudioBackend::SetVoice(const TEString &voiceName)
 {
-    TELockGuard lock(m_Mutex);
+    TELockGuard<TEMutex> lock(m_Mutex);
 #ifdef TE_PLATFORM_WINDOWS
     if (!m_pVoice)
         return false;
