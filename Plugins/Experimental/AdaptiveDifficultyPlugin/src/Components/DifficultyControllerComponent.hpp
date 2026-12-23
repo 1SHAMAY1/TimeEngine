@@ -3,6 +3,7 @@
 #include "ComponentRegistry.hpp"
 #include "TComponent.hpp"
 
+TE_CLASS(Component, DisplayName = "Difficulty Controller Component")
 class DifficultyControllerComponent : public TComponent
 {
 public:
@@ -31,8 +32,4 @@ public:
     float GetSpawnRateMultiplier() const { return 0.7f + CurrentDifficulty * 0.6f; }
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(DifficultyControllerComponent, "Difficulty Controller Component")
-TE_REGISTER_PROPERTY(DifficultyControllerComponent, float, CurrentDifficulty, "Current Difficulty")
-TE_REGISTER_PROPERTY(DifficultyControllerComponent, float, TargetKDTRatio, "Target KDT Ratio")
-#endif
+

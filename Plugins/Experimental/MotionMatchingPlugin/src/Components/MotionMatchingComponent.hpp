@@ -22,6 +22,7 @@ struct UnifiedPoseFeature
     float Phase = 0.0f;
 };
 
+TE_CLASS(Component, DisplayName = "Motion Matching Component")
 class MotionMatchingComponent : public TComponent
 {
 public:
@@ -39,8 +40,4 @@ public:
     int FindBestPoseIndex(const UnifiedPoseFeature &query);
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(MotionMatchingComponent, "Motion Matching Component")
-TE_REGISTER_PROPERTY(MotionMatchingComponent, AssetHandle, AnimationDatabase, "Animation Database")
-TE_REGISTER_PROPERTY(MotionMatchingComponent, float, BlendTime, "Blend Time")
-#endif
+

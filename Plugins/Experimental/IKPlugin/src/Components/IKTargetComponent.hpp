@@ -5,6 +5,7 @@
 #include "TComponent.hpp"
 #include "MathUtils.hpp"
 
+TE_CLASS(Component, DisplayName = "IK Target 2D")
 class IKTarget2DComponent : public TComponent
 {
 public:
@@ -21,9 +22,4 @@ public:
     void OnUpdate(float dt);
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(IKTarget2DComponent, "IK Target 2D")
-TE_REGISTER_PROPERTY(IKTarget2DComponent, bool, Enabled, "Enabled")
-TE_REGISTER_PROPERTY(IKTarget2DComponent, TEString, TargetTag, "Target Tag")
-TE_REGISTER_PROPERTY(IKTarget2DComponent, TEVector2, TargetPositionOffset, "Offset")
-#endif
+

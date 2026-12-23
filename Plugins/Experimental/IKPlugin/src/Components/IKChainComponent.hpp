@@ -6,6 +6,7 @@
 #include "TComponent.hpp"
 #include "MathUtils.hpp"
 
+TE_CLASS(Component, DisplayName = "IK Chain 2D")
 class IKChain2DComponent : public TComponent
 {
 public:
@@ -34,12 +35,4 @@ private:
     TEVector2 m_TargetPosition = TEVector2(0.0f, 0.0f);
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(IKChain2DComponent, "IK Chain 2D")
-TE_REGISTER_PROPERTY(IKChain2DComponent, bool, Enabled, "Enabled")
-TE_REGISTER_PROPERTY(IKChain2DComponent, float, Weight, "Weight")
-TE_REGISTER_PROPERTY(IKChain2DComponent, TEString, RootBoneName, "Root Bone")
-TE_REGISTER_PROPERTY(IKChain2DComponent, TEString, MidBoneName, "Mid Bone")
-TE_REGISTER_PROPERTY(IKChain2DComponent, TEString, TipBoneName, "Tip Bone")
-TE_REGISTER_PROPERTY(IKChain2DComponent, bool, BendPositive, "Bend Positive")
-#endif
+

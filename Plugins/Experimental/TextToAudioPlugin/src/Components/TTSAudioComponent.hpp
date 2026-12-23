@@ -5,6 +5,7 @@
 #include "TComponent.hpp"
 #include "EngineTypes/TEString.hpp"
 
+TE_CLASS(Component, DisplayName = "TTS Audio Component")
 class TTSAudioComponent : public TComponent
 {
 public:
@@ -52,14 +53,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(TTSAudioComponent, "TTS Audio Component")
-TE_REGISTER_PROPERTY(TTSAudioComponent, TEString, DefaultText, "Default Text")
-TE_REGISTER_PROPERTY(TTSAudioComponent, float, Volume, "Volume")
-TE_REGISTER_PROPERTY(TTSAudioComponent, float, Pitch, "Pitch")
-TE_REGISTER_PROPERTY(TTSAudioComponent, float, Rate, "Speed / Rate")
-TE_REGISTER_PROPERTY(TTSAudioComponent, bool, AutoSpeakOnStart, "Auto Speak On Start")
-TE_REGISTER_PROPERTY(TTSAudioComponent, bool, EnableRichTextAcoustics, "Enable RichText Acoustics")
-TE_REGISTER_PROPERTY(TTSAudioComponent, TEString, VoiceOverride, "Voice Override")
 TE_REGISTER_PRESET(TTSAudioComponent, "TTS Speaker", "Audio",
                   [](EntityID id, EntityManager *em) { em->AddComponent<TTSAudioComponent>(id); })
 #endif

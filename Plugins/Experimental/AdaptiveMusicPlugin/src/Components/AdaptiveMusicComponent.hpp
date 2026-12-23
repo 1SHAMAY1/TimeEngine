@@ -4,6 +4,7 @@
 #include "ComponentRegistry.hpp"
 #include "TComponent.hpp"
 
+TE_CLASS(Component, DisplayName = "Adaptive Music Component")
 class AdaptiveMusicComponent : public TComponent
 {
 public:
@@ -20,10 +21,4 @@ public:
     void OnUpdate(float dt);
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(AdaptiveMusicComponent, "Adaptive Music Component")
-TE_REGISTER_PROPERTY(AdaptiveMusicComponent, AssetHandle, CalmStem, "Calm Stem")
-TE_REGISTER_PROPERTY(AdaptiveMusicComponent, AssetHandle, TenseStem, "Tense Stem")
-TE_REGISTER_PROPERTY(AdaptiveMusicComponent, AssetHandle, ActionStem, "Action Stem")
-TE_REGISTER_PROPERTY(AdaptiveMusicComponent, float, TensionLevel, "Tension Level")
-#endif
+

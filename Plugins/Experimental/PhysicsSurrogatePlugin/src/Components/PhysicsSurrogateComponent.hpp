@@ -4,6 +4,7 @@
 #include "TComponent.hpp"
 #include "MathUtils.hpp"
 
+TE_CLASS(Component, DisplayName = "Physics Surrogate Component")
 class PhysicsSurrogateComponent : public TComponent
 {
 public:
@@ -17,8 +18,4 @@ public:
     void OnUpdate(float dt);
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(PhysicsSurrogateComponent, "Physics Surrogate Component")
-TE_REGISTER_PROPERTY(PhysicsSurrogateComponent, float, Damping, "Damping")
-TE_REGISTER_PROPERTY(PhysicsSurrogateComponent, float, Elasticity, "Elasticity")
-#endif
+
