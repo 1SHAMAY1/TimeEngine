@@ -3,9 +3,12 @@
 #include "DataAsset.hpp"
 #include "RichTextTypes.hpp"
 
+TE_CLASS()
 class RichTextDataAsset : public DataAsset
 {
 public:
+    GENERATED_BODY(RichTextDataAsset)
+
     RichTextDataAsset();
     RichTextDataAsset(const TEString &styleName);
     virtual ~RichTextDataAsset() = default;

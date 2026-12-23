@@ -20,9 +20,7 @@ void SpriteExportLayer::OnUpdate(Timestep ts)
         return;
 
     int frameCount = 1;
-    if (m_SpriteMode->m_ActiveSubmodeIndex == 2)
-        frameCount = Max(1, m_SpriteMode->m_ProcTotalFrames);
-    else if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
+    if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
         frameCount = Max(1, (int)m_SpriteMode->m_VectorFrames.Size());
     else
         frameCount = Max(1, (int)m_SpriteMode->m_PixelFrames.size());
@@ -79,12 +77,7 @@ void SpriteExportLayer::Open(SpriteMode *mode)
     }
 
     int frameCount = 1;
-    if (m_SpriteMode->m_ActiveSubmodeIndex == 2)
-    {
-        frameCount = Max(1, m_SpriteMode->m_ProcTotalFrames);
-        m_SingleFrameIndex = Clamp(m_SpriteMode->m_ProcAnimFrame, 0, frameCount - 1);
-    }
-    else if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
+    if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
     {
         frameCount = Max(1, (int)m_SpriteMode->m_VectorFrames.Size());
         m_SingleFrameIndex = Clamp(m_SpriteMode->m_ActiveVectorFrameIndex, 0, frameCount - 1);
@@ -133,16 +126,6 @@ void SpriteExportLayer::GetEffectiveGridDimensions(int &outW, int &outH) const
     outH = 32;
     if (!m_SpriteMode)
         return;
-
-    if (m_SpriteMode->m_ActiveSubmodeIndex == 2)
-    {
-        if (m_SpriteMode->m_ScriptRuntime)
-        {
-            outW = Max(1, m_SpriteMode->m_ScriptRuntime->GetPixelWidth());
-            outH = Max(1, m_SpriteMode->m_ScriptRuntime->GetPixelHeight());
-            return;
-        }
-    }
 
     outW = Max(1, m_SpriteMode->m_PixelGridWidth);
     outH = Max(1, m_SpriteMode->m_PixelGridHeight);
@@ -241,7 +224,7 @@ void SpriteExportLayer::DrawSingleFramePipeline()
     if (!m_SpriteMode)
         return;
 
-    int frameCount = (m_SpriteMode->m_ActiveSubmodeIndex == 2) ? Max(1, m_SpriteMode->m_ProcTotalFrames)
+    int frameCount = (m_SpriteMode->m_ActiveSubmodeIndex == 1) ? Max(1, (int)m_SpriteMode->m_VectorFrames.Size())
                                                                : (int)m_SpriteMode->m_PixelFrames.size();
     if (frameCount <= 0)
     {
@@ -427,19 +410,8 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
                          TimeGUI::ColorConvertFloat4ToU32(m_BackgroundColor));
     }
 
-    // 3. Render composited frame pixels, vector shapes, or procedural TScript output
-    if (m_SpriteMode->m_ActiveSubmodeIndex == 2)
-    {
-        // Procedural TScript code preview (strictly deterministic frame-based evaluation)
-        if (m_SpriteMode->m_ScriptRuntime && m_SpriteMode->m_ScriptRuntime->IsValid())
-        {
-            int totalFrames = Max(1, m_SpriteMode->m_ProcTotalFrames);
-            float frameTime = (float)m_SingleFrameIndex / (float)Max(1, m_AnimFPS);
-            m_SpriteMode->m_ScriptRuntime->Execute(dl, origin, TEVector2(gridW * cellDim, gridH * cellDim), frameTime,
-                                                   0.0f, m_SingleFrameIndex, totalFrames, gridW, gridH);
-        }
-    }
-    else if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
+    // 3. Render composited frame pixels or vector shapes
+    if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
     {
         // Vector Shapes preview
         m_SpriteMode->RenderVectorShapes(dl, origin, TEVector2(gridW * cellDim, gridH * cellDim), 1.0f, TEVector2(0, 0),
@@ -688,7 +660,7 @@ void SpriteExportLayer::DrawSpritesheetPipeline()
     if (!m_SpriteMode)
         return;
 
-    int frameCount = (m_SpriteMode->m_ActiveSubmodeIndex == 2) ? Max(1, m_SpriteMode->m_ProcTotalFrames)
+    int frameCount = (m_SpriteMode->m_ActiveSubmodeIndex == 1) ? Max(1, (int)m_SpriteMode->m_VectorFrames.Size())
                                                                : (int)m_SpriteMode->m_PixelFrames.size();
     if (frameCount <= 0)
     {
@@ -870,9 +842,7 @@ void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, cons
     int gridW = 32, gridH = 32;
     GetEffectiveGridDimensions(gridW, gridH);
     int frameCount = 1;
-    if (m_SpriteMode->m_ActiveSubmodeIndex == 2)
-        frameCount = Max(1, m_SpriteMode->m_ProcTotalFrames);
-    else if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
+    if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
         frameCount = Max(1, (int)m_SpriteMode->m_VectorFrames.Size());
     else
         frameCount = Max(1, (int)m_SpriteMode->m_PixelFrames.size());
@@ -887,16 +857,7 @@ void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, cons
 
         RenderCheckerboard(dl, origin, TEVector2(gridW * baseCellDim, gridH * baseCellDim), Max(6.0f, baseCellDim));
 
-        if (m_SpriteMode->m_ActiveSubmodeIndex == 2)
-        {
-            if (m_SpriteMode->m_ScriptRuntime && m_SpriteMode->m_ScriptRuntime->IsValid())
-            {
-                m_SpriteMode->m_ScriptRuntime->Execute(dl, origin, TEVector2(gridW * baseCellDim, gridH * baseCellDim),
-                                                       (float)m_AnimFrameIndex / Max(1, m_AnimFPS), 0.0f,
-                                                       m_AnimFrameIndex, frameCount, gridW, gridH);
-            }
-        }
-        else if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
+        if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
         {
             m_SpriteMode->RenderVectorShapes(dl, origin, TEVector2(gridW * baseCellDim, gridH * baseCellDim), 1.0f,
                                              TEVector2(0, 0), -1, -1, m_AnimFrameIndex);
@@ -965,16 +926,7 @@ void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, cons
             dl.PushClipRect(TEVector2(cellOriginX, cellOriginY),
                             TEVector2(cellOriginX + cellW * finalScale, cellOriginY + cellH * finalScale), true);
 
-            if (m_SpriteMode->m_ActiveSubmodeIndex == 2)
-            {
-                if (m_SpriteMode->m_ScriptRuntime && m_SpriteMode->m_ScriptRuntime->IsValid())
-                {
-                    m_SpriteMode->m_ScriptRuntime->Execute(
-                        dl, TEVector2(cellOriginX, cellOriginY), TEVector2(cellW * finalScale, cellH * finalScale),
-                        (float)f / Max(1, m_AnimFPS), 0.0f, f, frameCount, gridW, gridH);
-                }
-            }
-            else if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
+            if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
             {
                 m_SpriteMode->RenderVectorShapes(dl, TEVector2(cellOriginX, cellOriginY),
                                                  TEVector2(cellW * finalScale, cellH * finalScale), 1.0f,
@@ -1073,59 +1025,6 @@ void SpriteExportLayer::CompositeFramePixels(int frameIndex, int width, int heig
 
     if (!m_SpriteMode)
         return;
-
-    if (m_SpriteMode->m_ActiveSubmodeIndex == 2)
-    {
-        // Procedural TScript code frame compositing
-        if (m_SpriteMode->m_ScriptRuntime && m_SpriteMode->m_ScriptRuntime->IsValid())
-        {
-            int totalFrames = Max(1, m_SpriteMode->m_ProcTotalFrames);
-            float frameTime = (float)frameIndex / (float)Max(1, m_AnimFPS);
-            m_SpriteMode->m_ScriptRuntime->Execute(TimeGUI::TimeGUIDrawList{}, TEVector2(0, 0),
-                                                   TEVector2((float)width, (float)height), frameTime, 0.0f, frameIndex,
-                                                   totalFrames, width, height);
-
-            int bufW = m_SpriteMode->m_ScriptRuntime->GetPixelWidth();
-            int bufH = m_SpriteMode->m_ScriptRuntime->GetPixelHeight();
-            const auto &pixelBuf = m_SpriteMode->m_ScriptRuntime->GetPixelBuffer();
-
-            if (bufW == width && bufH == height && pixelBuf.size() >= (size_t)(width * height))
-            {
-                for (int y = 0; y < height; y++)
-                {
-                    for (int x = 0; x < width; x++)
-                    {
-                        TEVector4 col = pixelBuf[y * width + x];
-                        int idx = (y * width + x) * 4;
-
-                        if (!m_ExportTransparent)
-                        {
-                            float bgR = m_BackgroundColor.x;
-                            float bgG = m_BackgroundColor.y;
-                            float bgB = m_BackgroundColor.z;
-
-                            float finalR = col.x * col.w + bgR * (1.0f - col.w);
-                            float finalG = col.y * col.w + bgG * (1.0f - col.w);
-                            float finalB = col.z * col.w + bgB * (1.0f - col.w);
-
-                            outPixels[idx + 0] = (unsigned char)Clamp((int)(finalR * 255.0f + 0.5f), 0, 255);
-                            outPixels[idx + 1] = (unsigned char)Clamp((int)(finalG * 255.0f + 0.5f), 0, 255);
-                            outPixels[idx + 2] = (unsigned char)Clamp((int)(finalB * 255.0f + 0.5f), 0, 255);
-                            outPixels[idx + 3] = 255;
-                        }
-                        else
-                        {
-                            outPixels[idx + 0] = (unsigned char)Clamp((int)(col.x * 255.0f + 0.5f), 0, 255);
-                            outPixels[idx + 1] = (unsigned char)Clamp((int)(col.y * 255.0f + 0.5f), 0, 255);
-                            outPixels[idx + 2] = (unsigned char)Clamp((int)(col.z * 255.0f + 0.5f), 0, 255);
-                            outPixels[idx + 3] = (unsigned char)Clamp((int)(col.w * 255.0f + 0.5f), 0, 255);
-                        }
-                    }
-                }
-            }
-        }
-        return;
-    }
 
     if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
     {
@@ -1385,9 +1284,8 @@ void SpriteExportLayer::ExecuteSpritesheetExport()
     if (!m_SpriteMode)
         return;
 
-    int frameCount = (m_SpriteMode->m_ActiveSubmodeIndex == 2)   ? Max(1, m_SpriteMode->m_ProcTotalFrames)
-                     : (m_SpriteMode->m_ActiveSubmodeIndex == 1) ? Max(1, (int)m_SpriteMode->m_VectorFrames.Size())
-                                                                 : (int)m_SpriteMode->m_PixelFrames.size();
+    int frameCount = (m_SpriteMode->m_ActiveSubmodeIndex == 1) ? Max(1, (int)m_SpriteMode->m_VectorFrames.Size())
+                                                               : (int)m_SpriteMode->m_PixelFrames.size();
     if (frameCount <= 0)
         return;
 

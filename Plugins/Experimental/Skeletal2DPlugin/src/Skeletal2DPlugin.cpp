@@ -4,7 +4,6 @@
 #include "EditorMode.hpp"
 #include "Editor/SkeletalAnimationEditorMode.hpp"
 #include "Editor/SkeletalTimelinePanel.hpp"
-#include "MCP/SkeletalMCPTools.hpp"
 
 void Skeletal2DPlugin::OnLoad()
 {
@@ -18,8 +17,6 @@ void Skeletal2DPlugin::OnLoad()
     AssetEditorRegistry::Register(CreateRef<SkeletalAssetEditor>());
     TE_CORE_INFO("[Skeletal2DPlugin] Registered SkeletalAssetEditor in AssetEditorRegistry.");
 
-    // 3. Initialize MCP Tools
-    SkeletalMCPTools::RegisterTools();
 
     TE_CORE_INFO("[Skeletal2DPlugin] Skeletal2DPlugin loaded successfully.");
 }

@@ -1,21 +1,19 @@
 #pragma once
 
-#include "AssetEditor.hpp"
+#include "DataAssetEditor.hpp"
 #include "RichTextAnimator.hpp"
 #include "RichTextLayout.hpp"
 #include "RichTextParser.hpp"
 #include "RichTextRenderer.hpp"
 #include "RichTextTable.hpp"
 
-class RichTextAssetEditor : public AssetEditor
+class RichTextAssetEditor : public DataAssetEditor
 {
 public:
     RichTextAssetEditor();
     virtual ~RichTextAssetEditor() override = default;
 
     virtual TEString GetAssetType() const override { return "RichText"; }
-    virtual TEString GetAssetExtension() const override { return ".terichtext"; }
-    virtual TEArray<TEString> GetSupportedExtensions() const override { return {".terichtext"}; }
     virtual TEString GetAssetCategory() const override { return "UI"; }
     virtual TEString GetAssetDescription() const override { return "RichText Style DataTable Asset (.terichtext)"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override;

@@ -4,7 +4,7 @@
 #include "PreRequisites.h"
 
 #if defined(TE_HAS_PLUGIN_GAMEPLAYTAGPLUGIN) || defined(TE_PLUGIN_GAMEPLAYTAGPLUGIN)
-#include "../../../../Plugins/GameplayTagPlugin/src/GameplayTagContainer.hpp"
+#include "../../../GameplayTagPlugin/src/GameplayTagContainer.hpp"
 #endif
 
 class STNeuralActionTask : public IStateTask

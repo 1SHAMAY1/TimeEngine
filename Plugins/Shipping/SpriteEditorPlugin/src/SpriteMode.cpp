@@ -2,7 +2,6 @@
 #include "SpriteGizmoHelper.hpp"
 #include "Log.h"
 #include "SpriteEditorLayer.hpp"
-#include "Submodes/CodeEditorSubmode.hpp"
 #include "Submodes/PixelPaintSubmode.hpp"
 #include "Submodes/VectorEditorSubmode.hpp"
 #include "MathUtils.hpp"
@@ -11,20 +10,10 @@
 SpriteMode::SpriteMode()
 {
     m_ExportLayer = CreateScope<SpriteExportLayer>(this);
-    m_ScriptRuntime = CreateScope<SpriteScriptRuntime>();
-
-    // Seed default procedural script template
-    auto templates = SpriteModeLibrary::GetPresetTemplates();
-    if (!templates.IsEmpty())
-    {
-        m_ProcBuffer = templates[0].Code;
-        m_ScriptRuntime->Compile(m_ProcBuffer);
-    }
 
     // Modular submodes
     m_Submodes.Add(CreateScope<PixelPaintSubmode>());
     m_Submodes.Add(CreateScope<VectorEditorSubmode>());
-    m_Submodes.Add(CreateScope<CodeEditorSubmode>());
     m_ActiveSubmodeIndex = 0; // Default to Pixel Paint studio suite
 
     // Seed default color history
@@ -413,20 +402,6 @@ void SpriteMode::OnUpdate(float dt)
     {
         m_ExportLayer->OnUpdate(Timestep(dt));
     }
-
-    // Advance procedural animation timeline
-    if (m_ProcAnimPlaying && m_ProcFPS > 0.0f)
-    {
-        m_ProcAnimTime += dt;
-        int nextFrame = TECast<int>(m_ProcAnimTime * m_ProcFPS);
-        if (m_ProcTotalFrames > 0)
-        {
-            if (m_ProcAnimLoop)
-                m_ProcAnimFrame = nextFrame % m_ProcTotalFrames;
-            else
-                m_ProcAnimFrame = Min(nextFrame, m_ProcTotalFrames - 1);
-        }
-    }
 }
 
 void SpriteMode::OnTimeGUIRender()
@@ -451,7 +426,7 @@ void SpriteMode::OnTimeGUIRender()
             continue;
 
         bool isActive = (m_ActiveSubmodeIndex == i);
-        const char *iconKey = (i == 0) ? SpriteIcons::SubPixel : (i == 1 ? SpriteIcons::SubVector : SpriteIcons::SubCode);
+        const char *iconKey = (i == 0) ? SpriteIcons::SubPixel : SpriteIcons::SubVector;
         if (SpriteGizmoHelper::DrawHighlightButton(submode->GetName(), TEVector2(146, 30), isActive, iconKey))
         {
             SwitchSubmode(i);
@@ -540,8 +515,6 @@ void SpriteMode::SaveUndoState()
     state.VectorElements = m_VectorElements;
     state.VectorFrames = m_VectorFrames;
     state.ActiveVectorFrameIndex = m_ActiveVectorFrameIndex;
-    state.ProcBuffer = TEString(m_ProcBuffer);
-    state.Keywords = m_Keywords;
     state.PixelFrames = m_PixelFrames;
     state.ActiveFrameIndex = m_ActiveFrameIndex;
     state.ActiveLayerIndex = m_ActiveLayerIndex;
@@ -566,16 +539,11 @@ void SpriteMode::Undo()
     m_VectorElements = state.VectorElements;
     m_VectorFrames = state.VectorFrames;
     m_ActiveVectorFrameIndex = state.ActiveVectorFrameIndex;
-    m_ProcBuffer = state.ProcBuffer;
-    m_Keywords = state.Keywords;
     m_PixelFrames = state.PixelFrames;
     m_ActiveFrameIndex = state.ActiveFrameIndex;
     m_ActiveLayerIndex = state.ActiveLayerIndex;
     m_PixelGridWidth = Max(4, state.PixelGridWidth);
     m_PixelGridHeight = Max(4, state.PixelGridHeight);
-
-    if (m_ScriptRuntime)
-        m_ScriptRuntime->Compile(m_ProcBuffer);
 
     m_SelectedElementIdx = -1;
     m_PreviewDirty = true;
@@ -595,16 +563,11 @@ void SpriteMode::Redo()
     m_VectorElements = state.VectorElements;
     m_VectorFrames = state.VectorFrames;
     m_ActiveVectorFrameIndex = state.ActiveVectorFrameIndex;
-    m_ProcBuffer = state.ProcBuffer;
-    m_Keywords = state.Keywords;
     m_PixelFrames = state.PixelFrames;
     m_ActiveFrameIndex = state.ActiveFrameIndex;
     m_ActiveLayerIndex = state.ActiveLayerIndex;
     m_PixelGridWidth = Max(4, state.PixelGridWidth);
     m_PixelGridHeight = Max(4, state.PixelGridHeight);
-
-    if (m_ScriptRuntime)
-        m_ScriptRuntime->Compile(m_ProcBuffer);
 
     m_SelectedElementIdx = -1;
     m_PreviewDirty = true;
@@ -614,23 +577,6 @@ void SpriteMode::Redo()
 void SpriteMode::RefreshPreview() {}
 
 void SpriteMode::PerformExport() {}
-
-void SpriteMode::ExecuteProceduralCode(TimeGUI::TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float dt)
-{
-    if (m_ScriptRuntime)
-    {
-        int requestedFrames = m_ScriptRuntime->GetRequestedTotalFrames();
-        if (requestedFrames >= 1 && requestedFrames != m_ProcTotalFrames)
-        {
-            m_ProcTotalFrames = requestedFrames;
-            if (m_ProcAnimFrame >= m_ProcTotalFrames)
-                m_ProcAnimFrame = 0;
-        }
-
-        m_ScriptRuntime->Execute(dl, origin, cellSize, m_ProcAnimTime, dt, m_ProcAnimFrame, m_ProcTotalFrames,
-                                 m_PixelGridWidth, m_PixelGridHeight);
-    }
-}
 
 static float Cross2D(const TEVector2 &a, const TEVector2 &b, const TEVector2 &c)
 {

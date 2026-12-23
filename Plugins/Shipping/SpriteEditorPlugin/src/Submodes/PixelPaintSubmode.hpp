@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../SpriteEditorTypes.hpp"
+#include "../SpriteEditorUtils.hpp"
 #include "../SpriteGizmoHelper.hpp"
 #include "ISubmode.hpp"
 
@@ -133,6 +134,15 @@ private:
 
     // Color Swatches (Primary Left-Click, Secondary Right-Click)
     TEVector4 m_SecondaryColor = TEVector4(0.0f, 0.0f, 0.0f, 1.0f);
+
+    // Palette Ramp, Color Locking, Bayer Dithering, Auto-Outline & 9-Slice
+    bool m_UseBayerDither = true;
+    bool m_LockToPalette = false;
+    TEArray<TEVector4> m_ActiveRamp;
+    bool m_OutlineEightWay = false;
+    TEVector4 m_OutlineColor = TEVector4(0.08f, 0.08f, 0.12f, 1.0f);
+    bool m_ShowNineSliceGuides = true;
+    SpriteNineSliceMargins m_NineSliceMargins = SpriteEditorUtils::ComputeDefaultNineSlice(32, 32, 4);
 
     // Live Animation Preview
     float m_AnimationTimer = 0.0f;

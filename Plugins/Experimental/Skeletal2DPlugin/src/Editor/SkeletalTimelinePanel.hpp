@@ -12,8 +12,6 @@ public:
     virtual ~SkeletalAssetEditor() override = default;
 
     virtual TEString GetAssetType() const override { return "Skeletal2D"; }
-    virtual TEString GetAssetExtension() const override { return ".teskeleton"; }
-    virtual TEArray<TEString> GetSupportedExtensions() const override { return {".teskeleton", ".tespine"}; }
     virtual TEString GetAssetCategory() const override { return "Animation"; }
     virtual TEString GetAssetDescription() const override { return "2D Skeletal Mesh & Bone Rig Asset"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override;

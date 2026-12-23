@@ -1,17 +1,15 @@
 #pragma once
 
-#include "AssetEditor.hpp"
+#include "DataAssetEditor.hpp"
 #include "EngineTypes/TEString.hpp"
 
-class TTSAssetEditor : public AssetEditor
+class TTSAssetEditor : public DataAssetEditor
 {
 public:
     TTSAssetEditor();
     virtual ~TTSAssetEditor() override = default;
 
     virtual TEString GetAssetType() const override { return "TTSAudio"; }
-    virtual TEString GetAssetExtension() const override { return ".tetts"; }
-    virtual TEArray<TEString> GetSupportedExtensions() const override { return {".tetts"}; }
     virtual TEString GetAssetCategory() const override { return "Audio"; }
     virtual TEString GetAssetDescription() const override { return "Text-to-Speech & Acoustic Voice Asset"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override;

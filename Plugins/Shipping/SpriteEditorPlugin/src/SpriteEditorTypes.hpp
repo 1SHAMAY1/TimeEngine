@@ -5,13 +5,11 @@
 #include "GameplayUtils.hpp"
 #include "Framebuffer.hpp"
 #include "RenderCommand.hpp"
-#include "SpriteModeLibrary.hpp"
 #include "MathUtils.hpp"
 
 
 enum class SpriteCreationMode
 {
-    Code,
     Vector,
     PixelPaint
 };
@@ -35,6 +33,28 @@ enum class VectorFillMode
     Solid = 0,
     LinearGradient = 1,
     RadialGradient = 2
+};
+
+enum class VectorStrokeCap
+{
+    Butt = 0,
+    Round = 1,
+    Square = 2
+};
+
+enum class VectorStrokeJoin
+{
+    Miter = 0,
+    Round = 1,
+    Bevel = 2
+};
+
+enum class PixelBlendMode
+{
+    Normal = 0,
+    Multiply = 1,
+    Add = 2,
+    Overlay = 3
 };
 
 enum class VectorBooleanOp
@@ -84,11 +104,16 @@ struct VectorElement
     float GradientAngleDeg = 90.0f;
     TEVector4 StrokeColor = TEVector4(1.0f, 1.0f, 1.0f, 1.0f);
     float StrokeThickness = 2.0f;
+    VectorStrokeCap StrokeCap = VectorStrokeCap::Round;
+    VectorStrokeJoin StrokeJoin = VectorStrokeJoin::Round;
     float StrokeRounding = 0.0f;
     float FillRounding = 0.0f;
     bool EnableShadow = false;
     TEVector4 ShadowColor = TEVector4(0.0f, 0.0f, 0.0f, 0.5f);
     TEVector2 ShadowOffset = TEVector2(0.015f, 0.015f);
+    bool EnableGlow = false;
+    TEVector4 GlowColor = TEVector4(0.4f, 0.75f, 1.0f, 0.6f);
+    float GlowRadius = 6.0f;
     VectorBooleanOp BooleanOp = VectorBooleanOp::None;
     bool Subtract = false;
     bool Selected = false;
@@ -133,6 +158,7 @@ struct PixelLayer
     TEString Name = "Layer 1";
     TEArray<TEVector4> Pixels; // GridWidth * GridHeight
     float Opacity = 1.0f;
+    PixelBlendMode BlendMode = PixelBlendMode::Normal;
     bool Visible = true;
     bool Locked = false;
 };
@@ -155,8 +181,6 @@ struct SpriteModeState
     TEArray<VectorElement> VectorElements;
     TEArray<VectorFrame> VectorFrames;
     int ActiveVectorFrameIndex = 0;
-    TEString ProcBuffer;
-    TEArray<CustomKeyword> Keywords;
     TEArray<PixelFrame> PixelFrames;
     int ActiveFrameIndex = 0;
     int ActiveLayerIndex = 0;

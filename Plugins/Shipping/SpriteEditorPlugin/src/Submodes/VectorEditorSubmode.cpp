@@ -800,6 +800,36 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
         dl.AddLine(NormToScreen(TEVector2(0.0f, 0.5f)), NormToScreen(TEVector2(1.0f, 0.5f)),
                    TIMEGUI_COL32(244, 114, 182, 170), 1.5f);
 
+    // Default 9-Slice Guides (for UI chrome, buttons, panels)
+    if (m_ShowNineSliceGuides)
+    {
+        const float gridW = TECast<float>(Max(1, mode->m_PixelGridWidth));
+        const float gridH = TECast<float>(Max(1, mode->m_PixelGridHeight));
+        const SpriteNineSliceMargins clamped =
+            SpriteEditorUtils::ClampNineSlice(m_NineSliceMargins, mode->m_PixelGridWidth, mode->m_PixelGridHeight);
+        const unsigned int sliceCol = TIMEGUI_COL32(250, 204, 21, 165);
+        if (clamped.Left > 0)
+        {
+            float nx = TECast<float>(clamped.Left) / gridW;
+            dl.AddLine(NormToScreen(TEVector2(nx, 0.0f)), NormToScreen(TEVector2(nx, 1.0f)), sliceCol, 1.25f);
+        }
+        if (clamped.Right > 0)
+        {
+            float nx = 1.0f - TECast<float>(clamped.Right) / gridW;
+            dl.AddLine(NormToScreen(TEVector2(nx, 0.0f)), NormToScreen(TEVector2(nx, 1.0f)), sliceCol, 1.25f);
+        }
+        if (clamped.Top > 0)
+        {
+            float ny = TECast<float>(clamped.Top) / gridH;
+            dl.AddLine(NormToScreen(TEVector2(0.0f, ny)), NormToScreen(TEVector2(1.0f, ny)), sliceCol, 1.25f);
+        }
+        if (clamped.Bottom > 0)
+        {
+            float ny = 1.0f - TECast<float>(clamped.Bottom) / gridH;
+            dl.AddLine(NormToScreen(TEVector2(0.0f, ny)), NormToScreen(TEVector2(1.0f, ny)), sliceCol, 1.25f);
+        }
+    }
+
     // Onion Skinning
     if (m_EnableOnionSkin && mode->m_VectorFrames.Num() > 1)
     {
@@ -1588,6 +1618,11 @@ void VectorEditorSubmode::DrawSelectedShapeInspector(SpriteMode *mode, VectorFra
         TimeGUI::Text("Gradient End");
         TimeGUI::SetNextItemWidth(-1);
         TimeGUI::ColorEdit4("##SelGradEnd", (float *)&elem.GradientEndColor, TimeGUIColorEditFlags_AlphaBar);
+        if (elem.FillMode == VectorFillMode::LinearGradient)
+        {
+            TimeGUI::SetNextItemWidth(-1);
+            TimeGUI::SliderFloat("##SelGradAngle", &elem.GradientAngleDeg, 0.0f, 360.0f, "Angle %.0f deg");
+        }
     }
 
     TimeGUI::Text("Stroke Color");
@@ -1595,6 +1630,52 @@ void VectorEditorSubmode::DrawSelectedShapeInspector(SpriteMode *mode, VectorFra
     TimeGUI::ColorEdit4("##SelStroke", (float *)&elem.StrokeColor, TimeGUIColorEditFlags_AlphaBar);
     TimeGUI::SetNextItemWidth(-1);
     TimeGUI::DragFloat("##SelThick", &elem.StrokeThickness, 0.1f, 0.0f, 32.0f, "Thick %.1f");
+
+    const char *capNames[] = {"Butt Cap", "Round Cap", "Square Cap"};
+    int capIdx = TECast<int>(elem.StrokeCap);
+    TimeGUI::SetNextItemWidth(-1);
+    if (TimeGUI::Combo("##SelStrokeCap", &capIdx, capNames, 3))
+        elem.StrokeCap = TECast<VectorStrokeCap>(capIdx);
+
+    const char *joinNames[] = {"Miter Join", "Round Join", "Bevel Join"};
+    int joinIdx = TECast<int>(elem.StrokeJoin);
+    TimeGUI::SetNextItemWidth(-1);
+    if (TimeGUI::Combo("##SelStrokeJoin", &joinIdx, joinNames, 3))
+        elem.StrokeJoin = TECast<VectorStrokeJoin>(joinIdx);
+
+    TimeGUI::Checkbox("Drop Shadow", &elem.EnableShadow);
+    if (elem.EnableShadow)
+    {
+        TimeGUI::SetNextItemWidth(-1);
+        TimeGUI::ColorEdit4("##SelShadowCol", (float *)&elem.ShadowColor, TimeGUIColorEditFlags_AlphaBar);
+        TimeGUI::SetNextItemWidth(-1);
+        TimeGUI::DragFloat2("##SelShadowOff", (float *)&elem.ShadowOffset, 0.002f, -0.25f, 0.25f, "%.3f");
+    }
+
+    TimeGUI::Checkbox("Soft Glow", &elem.EnableGlow);
+    if (elem.EnableGlow)
+    {
+        TimeGUI::SetNextItemWidth(-1);
+        TimeGUI::ColorEdit4("##SelGlowCol", (float *)&elem.GlowColor, TimeGUIColorEditFlags_AlphaBar);
+        TimeGUI::SetNextItemWidth(-1);
+        TimeGUI::SliderFloat("##SelGlowRad", &elem.GlowRadius, 1.0f, 24.0f, "Radius %.1f");
+    }
+
+    TimeGUI::Separator();
+    TimeGUI::Checkbox("9-Slice Guides", &m_ShowNineSliceGuides);
+    if (m_ShowNineSliceGuides)
+    {
+        int32 maxW = Max(1, mode->m_PixelGridWidth / 2);
+        int32 maxH = Max(1, mode->m_PixelGridHeight / 2);
+        TimeGUI::SetNextItemWidth(-1);
+        TimeGUI::SliderInt("Slice L", &m_NineSliceMargins.Left, 0, maxW);
+        TimeGUI::SetNextItemWidth(-1);
+        TimeGUI::SliderInt("Slice R", &m_NineSliceMargins.Right, 0, maxW);
+        TimeGUI::SetNextItemWidth(-1);
+        TimeGUI::SliderInt("Slice T", &m_NineSliceMargins.Top, 0, maxH);
+        TimeGUI::SetNextItemWidth(-1);
+        TimeGUI::SliderInt("Slice B", &m_NineSliceMargins.Bottom, 0, maxH);
+    }
 
     if (elem.Type == VectorShapeType::Rectangle && elem.Anchors.IsEmpty())
     {
@@ -2213,6 +2294,27 @@ void VectorEditorSubmode::RasterizeFrameToBuffer(const SpriteMode *mode, int fra
                     }
                 }
 
+                // Soft Glow pass
+                if (elem.EnableGlow && elem.GlowColor.w > 0.001f && elem.GlowRadius > 0.1f)
+                {
+                    float glowNorm = elem.GlowRadius * invRef;
+                    float minEdgeDist = 1e9f;
+                    int segCount = closed ? poly.Num() : (poly.Num() - 1);
+                    for (int s = 0; s < segCount; ++s)
+                    {
+                        float d = SpriteGizmoHelper::PointToSegmentDist(np, poly[s], poly[(s + 1) % poly.Num()]);
+                        if (d < minEdgeDist)
+                            minEdgeDist = d;
+                    }
+                    if (minEdgeDist < glowNorm)
+                    {
+                        float falloff = 1.0f - (minEdgeDist / glowNorm);
+                        TEVector4 gc = elem.GlowColor;
+                        gc.w *= (falloff * falloff) * elem.Opacity;
+                        BlendPixel(idx, gc);
+                    }
+                }
+
                 if (isCutout)
                 {
                     if (insideFill)
@@ -2231,7 +2333,11 @@ void VectorEditorSubmode::RasterizeFrameToBuffer(const SpriteMode *mode, int fra
                     TEVector4 fc = elem.FillColor;
                     if (elem.FillMode == VectorFillMode::LinearGradient)
                     {
-                        float t = Clamp((ny - bMin.y) / Max(0.001f, bMax.y - bMin.y), 0.0f, 1.0f);
+                        float rad = elem.GradientAngleDeg * (3.14159265f / 180.0f);
+                        float dirX = Cos(rad);
+                        float dirY = Sin(rad);
+                        float proj = (nx - center.x) * dirX + (ny - center.y) * dirY;
+                        float t = Clamp(0.5f + proj / Max(0.001f, maxR * 2.0f), 0.0f, 1.0f);
                         fc = TEVector4(fc.x + (elem.GradientEndColor.x - fc.x) * t,
                                        fc.y + (elem.GradientEndColor.y - fc.y) * t,
                                        fc.z + (elem.GradientEndColor.z - fc.z) * t,
@@ -2252,16 +2358,55 @@ void VectorEditorSubmode::RasterizeFrameToBuffer(const SpriteMode *mode, int fra
                 if (strokeHalf > 0.0001f && elem.StrokeColor.w > 0.001f)
                 {
                     int segCount = closed ? poly.Num() : (poly.Num() - 1);
+                    bool hitStroke = false;
                     for (int s = 0; s < segCount; ++s)
                     {
-                        float d = SpriteGizmoHelper::PointToSegmentDist(np, poly[s], poly[(s + 1) % poly.Num()]);
-                        if (d <= strokeHalf)
+                        const TEVector2 &a = poly[s];
+                        const TEVector2 &b = poly[(s + 1) % poly.Num()];
+                        TEVector2 ab = TEVector2(b.x - a.x, b.y - a.y);
+                        float abLenSq = ab.x * ab.x + ab.y * ab.y;
+                        float t = (abLenSq > 1e-8f) ? (((np.x - a.x) * ab.x + (np.y - a.y) * ab.y) / abLenSq) : 0.0f;
+
+                        // Stroke Cap handling on open endpoints
+                        bool isStartCap = (!closed && s == 0 && t < 0.0f);
+                        bool isEndCap = (!closed && s == segCount - 1 && t > 1.0f);
+                        if (isStartCap || isEndCap)
                         {
-                            TEVector4 sc = elem.StrokeColor;
-                            sc.w *= elem.Opacity;
-                            BlendPixel(idx, sc);
+                            if (elem.StrokeCap == VectorStrokeCap::Butt)
+                                continue;
+                            if (elem.StrokeCap == VectorStrokeCap::Square)
+                            {
+                                float abLen = Sqrt(Max(1e-8f, abLenSq));
+                                float extT = strokeHalf / abLen;
+                                if ((isStartCap && t < -extT) || (isEndCap && t > 1.0f + extT))
+                                    continue;
+                                TEVector2 proj(a.x + ab.x * t, a.y + ab.y * t);
+                                if (Hypot(np.x - proj.x, np.y - proj.y) <= strokeHalf)
+                                {
+                                    hitStroke = true;
+                                    break;
+                                }
+                                continue;
+                            }
+                        }
+
+                        // Stroke Join handling (Bevel trims outer corner distance)
+                        float limit = strokeHalf;
+                        if (elem.StrokeJoin == VectorStrokeJoin::Bevel && (t < 0.0f || t > 1.0f))
+                            limit = strokeHalf * 0.78f;
+
+                        float d = SpriteGizmoHelper::PointToSegmentDist(np, a, b);
+                        if (d <= limit)
+                        {
+                            hitStroke = true;
                             break;
                         }
+                    }
+                    if (hitStroke)
+                    {
+                        TEVector4 sc = elem.StrokeColor;
+                        sc.w *= elem.Opacity;
+                        BlendPixel(idx, sc);
                     }
                 }
             }

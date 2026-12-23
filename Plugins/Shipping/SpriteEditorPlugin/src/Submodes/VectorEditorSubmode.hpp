@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../SpriteEditorTypes.hpp"
+#include "../SpriteEditorUtils.hpp"
 #include "../SpriteGizmoHelper.hpp"
 #include "ISubmode.hpp"
 
@@ -82,6 +83,8 @@ private:
     bool m_SnapToGrid = false;
     int m_GridSubdivisions = 16; // 4, 8, 16, 32, 64
     bool m_ShowGrid = true;
+    bool m_ShowNineSliceGuides = true;
+    SpriteNineSliceMargins m_NineSliceMargins = SpriteEditorUtils::ComputeDefaultNineSlice(32, 32, 4);
     bool m_MirrorX = false;
     bool m_MirrorY = false;
 

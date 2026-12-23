@@ -1323,11 +1323,21 @@ void PixelPaintSubmode::DrawLayersPanel(SpriteMode *mode)
             TimeGUI::SameLine();
 
             float totalRowW = TimeGUI::GetContentRegionAvail().x;
-            float nameW = Max(50.0f, totalRowW - 50.0f);
+            float nameW = Max(40.0f, totalRowW - 108.0f);
 
             if (TimeGUI::Selectable(layer.Name.c_str(), active, 0, TEVector2(nameW, 20)))
             {
                 mode->m_ActiveLayerIndex = l;
+            }
+
+            TimeGUI::SameLine();
+            const char *blendNames[] = {"Norm", "Mult", "Add", "Ovl"};
+            int bIdx = TECast<int>(layer.BlendMode);
+            TimeGUI::SetNextItemWidth(54);
+            if (TimeGUI::Combo("##Blend", &bIdx, blendNames, 4))
+            {
+                layer.BlendMode = TECast<PixelBlendMode>(bIdx);
+                mode->SaveUndoState();
             }
 
             TimeGUI::SameLine();
@@ -1343,8 +1353,8 @@ void PixelPaintSubmode::DrawLayersPanel(SpriteMode *mode)
 
 void PixelPaintSubmode::DrawTransformPanel(SpriteMode *mode)
 {
-    TimeGUI::BeginChild("##TransformPane", TEVector2(0, 110), true);
-    TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "TRANSFORM");
+    TimeGUI::BeginChild("##TransformPane", TEVector2(0, 178), true);
+    TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "TRANSFORM & FX");
     TimeGUI::Separator();
 
     if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
@@ -1385,6 +1395,21 @@ void PixelPaintSubmode::DrawTransformPanel(SpriteMode *mode)
                 layer.Pixels = rotated;
                 mode->SaveUndoState();
             }
+            TimeGUI::SameLine();
+            if (TimeGUI::Button("Auto-Outline", TEVector2(btnW, 24)))
+            {
+                SpriteEditorUtils::ApplyOutline(layer.Pixels, w, h, m_OutlineColor, m_OutlineEightWay);
+                mode->SaveUndoState();
+            }
+
+            TimeGUI::Checkbox("8-Way", &m_OutlineEightWay);
+            TimeGUI::SameLine();
+            TimeGUI::SetNextItemWidth(availW - 80.0f);
+            TimeGUI::ColorEdit4("##OutCol", (float *)&m_OutlineColor, TimeGUIColorEditFlags_NoInputs);
+
+            TimeGUI::Checkbox("Bayer 4x4 Dither", &m_UseBayerDither);
+            TimeGUI::SameLine();
+            TimeGUI::Checkbox("9-Slice", &m_ShowNineSliceGuides);
         }
     }
 
@@ -1394,8 +1419,30 @@ void PixelPaintSubmode::DrawTransformPanel(SpriteMode *mode)
 void PixelPaintSubmode::DrawPalettesPanel(SpriteMode *mode)
 {
     TimeGUI::BeginChild("##PalettePane", TEVector2(0, 0), true);
-    TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "PALETTES");
+    TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "PALETTES & RAMPS");
     TimeGUI::Separator();
+
+    if (TimeGUI::Button("Build 5-Step Ramp", TEVector2(-1, 22)))
+    {
+        m_ActiveRamp = SpriteEditorUtils::GeneratePaletteRamp(mode->m_PixelPaintColor, 5);
+    }
+    TimeGUI::Checkbox("Lock Brush to Ramp", &m_LockToPalette);
+
+    if (!m_ActiveRamp.IsEmpty())
+    {
+        for (int r = 0; r < TECast<int>(m_ActiveRamp.Num()); ++r)
+        {
+            TimeGUI::PushID(1000 + r);
+            if (TimeGUI::ColorButton("##RampSwatch", m_ActiveRamp[r], 0, TEVector2(24, 24)))
+            {
+                mode->m_PixelPaintColor = m_ActiveRamp[r];
+            }
+            if (r + 1 < TECast<int>(m_ActiveRamp.Num()))
+                TimeGUI::SameLine();
+            TimeGUI::PopID();
+        }
+        TimeGUI::Separator();
+    }
 
     for (int i = 0; i < (int)mode->m_ColorHistory.Num() && i < 32; i++)
     {
@@ -1541,6 +1588,10 @@ void PixelPaintSubmode::DrawResizeModal(SpriteMode *mode)
 void PixelPaintSubmode::DrawBrushPixel(TEArray<TEVector4> &pixels, int width, int height, int x, int y,
                                        const TEVector4 &col, int size)
 {
+    TEVector4 paintCol =
+        (m_LockToPalette && !m_ActiveRamp.IsEmpty() && col.w > 0.001f)
+            ? SpriteEditorUtils::QuantizeToPalette(col, m_ActiveRamp)
+            : col;
     int half = size / 2;
     for (int dy = -half; dy < size - half; dy++)
     {
@@ -1549,7 +1600,7 @@ void PixelPaintSubmode::DrawBrushPixel(TEArray<TEVector4> &pixels, int width, in
             int px = x + dx;
             int py = y + dy;
             if (px >= 0 && px < width && py >= 0 && py < height)
-                pixels[py * width + px] = col;
+                pixels[py * width + px] = paintCol;
         }
     }
 }
@@ -1557,6 +1608,10 @@ void PixelPaintSubmode::DrawBrushPixel(TEArray<TEVector4> &pixels, int width, in
 void PixelPaintSubmode::DrawDitherPixel(TEArray<TEVector4> &pixels, int width, int height, int x, int y,
                                         const TEVector4 &col, int size)
 {
+    TEVector4 paintCol =
+        (m_LockToPalette && !m_ActiveRamp.IsEmpty() && col.w > 0.001f)
+            ? SpriteEditorUtils::QuantizeToPalette(col, m_ActiveRamp)
+            : col;
     int half = size / 2;
     for (int dy = -half; dy < size - half; dy++)
     {
@@ -1564,8 +1619,13 @@ void PixelPaintSubmode::DrawDitherPixel(TEArray<TEVector4> &pixels, int width, i
         {
             int px = x + dx;
             int py = y + dy;
-            if (px >= 0 && px < width && py >= 0 && py < height && ((px + py) % 2 == 0))
-                pixels[py * width + px] = col;
+            if (px >= 0 && px < width && py >= 0 && py < height)
+            {
+                bool pass = m_UseBayerDither ? (SpriteEditorUtils::SampleBayer4x4(px, py) < 0.5f)
+                                             : (((px + py) % 2) == 0);
+                if (pass)
+                    pixels[py * width + px] = paintCol;
+            }
         }
     }
 }
@@ -2001,19 +2061,8 @@ TEArray<TEVector4> PixelPaintSubmode::GetCompositeFramePixels(SpriteMode *mode, 
             continue;
         for (int i = 0; i < w * h; ++i)
         {
-            const auto &src = layer.Pixels[i];
-            float sa = src.w * layer.Opacity;
-            if (sa <= 0.001f)
-                continue;
-            float da = out[i].w;
-            float outA = sa + da * (1.0f - sa);
-            if (outA > 0.001f)
-            {
-                out[i].x = (src.x * sa + out[i].x * da * (1.0f - sa)) / outA;
-                out[i].y = (src.y * sa + out[i].y * da * (1.0f - sa)) / outA;
-                out[i].z = (src.z * sa + out[i].z * da * (1.0f - sa)) / outA;
-                out[i].w = outA;
-            }
+            out[i] = SpriteEditorUtils::BlendPixel(out[i], layer.Pixels[i], layer.Opacity,
+                                                   TECast<int32>(layer.BlendMode));
         }
     }
     return out;

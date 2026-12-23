@@ -6,9 +6,12 @@
 #include "../Core/SkinTable.hpp"
 #include "Asset.hpp"
 
+TE_CLASS()
 class SkeletalDataAsset : public Asset
 {
 public:
+    GENERATED_BODY(SkeletalDataAsset)
+
     SkeletalDataAsset();
     virtual ~SkeletalDataAsset() = default;
 

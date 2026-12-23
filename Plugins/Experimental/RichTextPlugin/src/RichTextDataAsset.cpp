@@ -1,4 +1,7 @@
 #include "RichTextDataAsset.hpp"
+#include "AssetManager.hpp"
+
+TE_REGISTER_ASSET(RichTextDataAsset);
 
 RichTextDataAsset::RichTextDataAsset() : DataAsset("NewRichTextStyle", "RichTextDataAsset")
 {

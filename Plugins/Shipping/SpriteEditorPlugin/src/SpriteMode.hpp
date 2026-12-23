@@ -5,8 +5,6 @@
 #include "Framebuffer.hpp"
 #include "RenderCommand.hpp"
 #include "SpriteEditorTypes.hpp"
-#include "SpriteModeLibrary.hpp"
-#include "SpriteScriptRuntime.hpp"
 #include "Submodes/ISubmode.hpp"
 
 class SpriteEditorLayer;
@@ -43,7 +41,6 @@ public:
     // Export & Rendering
     void RefreshPreview();
     void PerformExport();
-    void ExecuteProceduralCode(TimeGUI::TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float dt);
     void RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom = 1.0f,
                             TEVector2 pan = TEVector2(0, 0), int hoveredIdx = -1, int selectedIdx = -1,
                             int frameIndex = -1, int onlyGroupIdx = -1);
@@ -85,17 +82,6 @@ public:
     bool m_IsMarqueeSelecting = false;
     TEVector2 m_MarqueeStart = TEVector2(0, 0);
     TEVector2 m_MarqueeEnd = TEVector2(0, 0);
-
-    // Procedural Code Editor State
-    TEString m_ProcBuffer;
-    TEScope<SpriteScriptRuntime> m_ScriptRuntime;
-    bool m_ProcAnimPlaying = true;
-    float m_ProcAnimTime = 0.0f;
-    int m_ProcAnimFrame = 0;
-    int m_ProcTotalFrames = 8;
-    float m_ProcFPS = 12.0f;
-    bool m_ProcAnimLoop = true;
-    TEArray<CustomKeyword> m_Keywords;
 
     // Pixel Paint / Animation State (Piskel Studio)
     TEArray<PixelFrame> m_PixelFrames;
