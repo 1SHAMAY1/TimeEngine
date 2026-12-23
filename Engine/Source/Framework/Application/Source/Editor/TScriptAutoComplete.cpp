@@ -89,7 +89,7 @@ const TEArray<TScriptCompletionItem> &TScriptAutoComplete::GetAllBuiltins()
         {"public:", "public:\n    ", "Public class member access section", TScriptCompletionKind::Keyword},
         {"private:", "private:\n    ", "Private class member access section", TScriptCompletionKind::Keyword},
         {"protected:", "protected:\n    ", "Protected class member access section", TScriptCompletionKind::Keyword},
-        {"TE_REGISTER_PROPERTY", "TE_REGISTER_PROPERTY(${1:float}, ${2:speed})", "Expose property to inspector",
+        {"TE_PROPERTY", "TE_PROPERTY(${1:DisplayName = \"Name\"})", "Expose property to inspector",
          TScriptCompletionKind::Snippet},
 
         // Types

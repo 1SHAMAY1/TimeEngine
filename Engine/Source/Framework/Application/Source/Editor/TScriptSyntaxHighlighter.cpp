@@ -122,7 +122,7 @@ bool TScriptSyntaxHighlighter::IsGlobalAPI(const TEString &word)
 bool TScriptSyntaxHighlighter::IsMacro(const TEString &word)
 {
     return word == "TE_CLASS" || word == "TE_STRUCT" || word == "TE_ENUM" ||
-           word == "TE_PROPERTY" || word == "TE_REGISTER_PROPERTY" || word == "TE_FUNCTION" ||
+           word == "TE_PROPERTY" || word == "TE_FUNCTION" ||
            word == "GENERATED_BODY" || word == "GENERATED_STRUCT_BODY";
 }
 
