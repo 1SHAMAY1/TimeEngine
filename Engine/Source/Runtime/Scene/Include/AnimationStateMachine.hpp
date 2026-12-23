@@ -134,9 +134,12 @@ struct AnimStateNode
     TEVector2 GraphPosition = {0.0f, 0.0f}; // Position in visual graph editor
 };
 
+TE_CLASS()
 class TE_API AnimationStateMachine : public Asset
 {
 public:
+    GENERATED_BODY(AnimationStateMachine)
+
     AnimationStateMachine() = default;
     AnimationStateMachine(const TEString &name) : m_Name(name) {}
     virtual ~AnimationStateMachine() override = default;

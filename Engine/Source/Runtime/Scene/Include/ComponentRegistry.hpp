@@ -56,6 +56,7 @@ struct ComponentMetadata
     TEArray<PropertyMetadata> Properties;
     size_t TypeHashCode = typeid(void).hash_code();
     bool IsInternal = false; // If true, hidden from Hierarchy component tree (shown in Properties only)
+    TEString Category = "General";
     TEString OwnerPlugin;
 };
 
@@ -422,6 +423,14 @@ public:
         return true;
     }
 
+    bool SetComponentCategory(const TEString &className, const TEString &category)
+    {
+        auto *meta = m_Components.Find(className);
+        if (meta)
+            meta->Category = category;
+        return true;
+    }
+
 private:
     ComponentRegistry() : m_Components(), m_TypeToName(), m_Enums() {}
     TEMap<TEString, ComponentMetadata> m_Components;
@@ -435,6 +444,15 @@ private:
 struct TEComponentInternalRegistrar
 {
     TEComponentInternalRegistrar(const char *className) { ComponentRegistry::Get().MarkInternal(className); }
+};
+
+// Assign a category to a registered component (e.g., "UI", "Physics", "Audio")
+struct TEComponentCategoryRegistrar
+{
+    TEComponentCategoryRegistrar(const char *className, const char *category)
+    {
+        ComponentRegistry::Get().SetComponentCategory(className, category);
+    }
 };
 
 // Self-registering preset helper - registers once at startup
@@ -462,6 +480,9 @@ struct TEPresetRegistrar
         ComponentRegistry::Get().RegisterEnum<EnumType>(#EnumType, {__VA_ARGS__}, true);
 
 #define TE_COMPONENT_INTERNAL(Class) inline static TEComponentInternalRegistrar s_##Class##_InternalReg(#Class);
+
+#define TE_COMPONENT_CATEGORY(Class, Category)                                                                         \
+    inline static TEComponentCategoryRegistrar s_##Class##_CategoryReg(#Class, Category);
 
 #define TE_REGISTER_PRESET(UniqueName, DisplayName, Category, ...)                                                     \
     inline static TEPresetRegistrar s_preset_##UniqueName##_Reg(DisplayName, Category, __VA_ARGS__);

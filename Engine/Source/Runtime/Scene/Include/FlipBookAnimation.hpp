@@ -22,9 +22,12 @@ struct FlipBookFrame
     TEString EventTrigger;                       // Optional event marker (e.g. "Footstep", "HitboxOn")
 };
 
+TE_CLASS()
 class TE_API FlipBookAnimation : public Asset
 {
 public:
+    GENERATED_BODY(FlipBookAnimation)
+
     FlipBookAnimation() = default;
     FlipBookAnimation(const TEString &name) : m_Name(name) {}
     virtual ~FlipBookAnimation() override = default;

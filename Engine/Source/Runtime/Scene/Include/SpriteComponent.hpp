@@ -4,21 +4,35 @@
 #include "TEColor.hpp"
 #include "Texture.hpp"
 
+TE_CLASS()
 class TE_API SpriteComponent : public TComponent
 {
 public:
     GENERATED_BODY(SpriteComponent)
 
-    TE_PROPERTY(TEString, TexturePath, "Texture Path", "")
-    TE_PROPERTY(AssetHandle, TextureHandle, "Texture Asset", 0)
-    TE_PROPERTY(AssetHandle, MaterialHandle, "Material Asset", 0)
-    TE_PROPERTY(TEColor, Color, "Color", TEColor::White())
+    TE_PROPERTY(DisplayName = "Texture Path", Category = "Asset:Texture")
+    TEString TexturePath = "";
+
+    TE_PROPERTY(DisplayName = "Texture Asset", Category = "Rendering")
+    AssetHandle TextureHandle = 0;
+
+    TE_PROPERTY(DisplayName = "Material Asset", Category = "Rendering")
+    AssetHandle MaterialHandle = 0;
+
+    TE_PROPERTY(DisplayName = "Color", Category = "Rendering")
+    TEColor Color = TEColor::White();
 
     SpriteComponent() = default;
     SpriteComponent(const TERef<class Texture> &texture, const TEColor &color = TEColor::White())
         : TextureRef(texture), Color(color)
     {
     }
+
+    TE_FUNCTION()
+    void SetColor(const TEColor &color) { Color = color; }
+
+    TE_FUNCTION()
+    void SetTexturePath(const TEString &path) { TexturePath = path; }
 
     TERef<class Texture> TextureRef;
 

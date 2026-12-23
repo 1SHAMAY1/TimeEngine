@@ -872,3 +872,33 @@ void TilemapComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMode
         }
     }
 }
+
+bool TilemapComponent::GetVisibleTileRange(const TEVector2 &worldMin, const TEVector2 &worldMax,
+                                           const TEVector2 &tilemapOrigin, int &outMinX, int &outMinY, int &outMaxX,
+                                           int &outMaxY) const
+{
+    if (GridWidth <= 0 || GridHeight <= 0 || TileSize.x <= 0.0f || TileSize.y <= 0.0f)
+    {
+        outMinX = outMinY = 0;
+        outMaxX = outMaxY = -1;
+        return false;
+    }
+
+    int minX = static_cast<int>(Floor((worldMin.x - tilemapOrigin.x) / TileSize.x));
+    int minY = static_cast<int>(Floor((worldMin.y - tilemapOrigin.y) / TileSize.y));
+    int maxX = static_cast<int>(Floor((worldMax.x - tilemapOrigin.x) / TileSize.x));
+    int maxY = static_cast<int>(Floor((worldMax.y - tilemapOrigin.y) / TileSize.y));
+
+    if (maxX < 0 || maxY < 0 || minX >= GridWidth || minY >= GridHeight)
+    {
+        outMinX = outMinY = 0;
+        outMaxX = outMaxY = -1;
+        return false;
+    }
+
+    outMinX = minX < 0 ? 0 : minX;
+    outMinY = minY < 0 ? 0 : minY;
+    outMaxX = maxX >= GridWidth ? GridWidth - 1 : maxX;
+    outMaxY = maxY >= GridHeight ? GridHeight - 1 : maxY;
+    return outMinX <= outMaxX && outMinY <= outMaxY;
+}

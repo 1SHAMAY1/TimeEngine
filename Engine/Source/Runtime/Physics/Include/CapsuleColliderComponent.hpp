@@ -5,16 +5,35 @@
 #include "MathUtils.hpp"
 #include "Renderer2D.hpp"
 
+TE_CLASS()
 class TE_API CapsuleColliderComponent : public CollisionComponent
 {
 public:
     GENERATED_BODY(CapsuleColliderComponent)
 
-    TE_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
-    TE_PROPERTY(float, Radius, "Radius", 0.5f)
-    TE_PROPERTY(float, Height, "Height", 1.0f)
+    TE_PROPERTY(DisplayName = "Offset", Category = "Collision")
+    TEVector2 Offset = TEVector2(0.0f, 0.0f);
+
+    TE_PROPERTY(DisplayName = "Radius", Category = "Collision")
+    float Radius = 0.4f;
+
+    TE_PROPERTY(DisplayName = "Height", Category = "Collision")
+    float Height = 1.8f;
 
     CapsuleColliderComponent() { shape.type = CollisionType::Capsule; }
+
+    TE_FUNCTION()
+    void SetCapsuleSize(float radius, float height)
+    {
+        Radius = Max(0.01f, radius);
+        Height = Max(Radius * 2.0f, height);
+    }
+
+    TE_FUNCTION()
+    float GetRadius() const { return Radius; }
+
+    TE_FUNCTION()
+    float GetHeight() const { return Height; }
 
     virtual TEString GetClassName() const override { return StaticClassName; }
 

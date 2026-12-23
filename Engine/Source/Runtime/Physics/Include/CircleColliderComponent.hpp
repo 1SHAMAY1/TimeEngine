@@ -3,15 +3,25 @@
 #include "ComponentRegistry.hpp"
 #include "Renderer2D.hpp"
 
+TE_CLASS()
 class CircleColliderComponent : public CollisionComponent
 {
 public:
     GENERATED_BODY(CircleColliderComponent)
 
-    TE_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
-    TE_PROPERTY(float, Radius, "Radius", 0.5f)
+    TE_PROPERTY(DisplayName = "Offset", Category = "Collision")
+    TEVector2 Offset = TEVector2(0.0f, 0.0f);
+
+    TE_PROPERTY(DisplayName = "Radius", Category = "Collision")
+    float Radius = 0.5f;
 
     CircleColliderComponent() { shape.type = CollisionType::Circle; }
+
+    TE_FUNCTION()
+    void SetRadius(float radius) { Radius = Max(0.01f, radius); }
+
+    TE_FUNCTION()
+    float GetRadius() const { return Radius; }
 
     virtual TEString GetClassName() const override { return StaticClassName; }
 

@@ -300,6 +300,22 @@ void TEBridgeRegisterComponentProperty(const TEString &className, const TEString
 TEPropertyDrawerRegistry &TEPropertyDrawerRegistry::Get()
 {
     static TEPropertyDrawerRegistry s_Instance;
+    static bool s_BuiltinsRegistered = false;
+    if (!s_BuiltinsRegistered)
+    {
+        s_BuiltinsRegistered = true;
+        s_Instance.RegisterTypeDrawerByName("TEString", &TEPropertyDrawer<TEString>::Draw);
+        s_Instance.RegisterTypeDrawerByName("bool", &TEPropertyDrawer<bool>::Draw);
+        s_Instance.RegisterTypeDrawerByName("float", &TEPropertyDrawer<float32>::Draw);
+        s_Instance.RegisterTypeDrawerByName("float32", &TEPropertyDrawer<float32>::Draw);
+        s_Instance.RegisterTypeDrawerByName("int", &TEPropertyDrawer<int32>::Draw);
+        s_Instance.RegisterTypeDrawerByName("int32", &TEPropertyDrawer<int32>::Draw);
+        s_Instance.RegisterTypeDrawerByName("uint64", &TEPropertyDrawer<uint64>::Draw);
+        s_Instance.RegisterTypeDrawerByName("TEVector2", &TEPropertyDrawer<TEVector2>::Draw);
+        s_Instance.RegisterTypeDrawerByName("TEVector", &TEPropertyDrawer<TEVector>::Draw);
+        s_Instance.RegisterTypeDrawerByName("TEVector4", &TEPropertyDrawer<TEVector4>::Draw);
+        s_Instance.RegisterTypeDrawerByName("TEColor", &TEPropertyDrawer<TEColor>::Draw);
+    }
     return s_Instance;
 }
 

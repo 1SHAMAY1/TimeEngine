@@ -1,5 +1,6 @@
 #pragma once
 #include "CollisionTypes.hpp"
+#include "GameplayUtils.hpp"
 
 struct RigidBody
 {

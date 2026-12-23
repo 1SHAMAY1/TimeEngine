@@ -8,9 +8,12 @@
 class PhysicsWorld;
 class NetworkManager;
 
+TE_CLASS()
 class TE_API Scene : public Asset, public TEEnableSharedFromThis<Scene>
 {
 public:
+    GENERATED_BODY(Scene)
+
     Scene();
     Scene(const TEString &name);
     ~Scene() = default;

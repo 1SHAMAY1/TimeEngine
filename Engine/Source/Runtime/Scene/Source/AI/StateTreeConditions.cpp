@@ -25,7 +25,7 @@ bool STDistanceCondition::Evaluate(Entity agent) const
             {
                 if (tagComp && tagComp->Tag == TargetEntityName)
                 {
-                    target = Entity(reinterpret_cast<EntityID>(tagComp->GetOwner()), em);
+                    target = Entity(tagComp->GetOwner(), em);
                     break;
                 }
             }

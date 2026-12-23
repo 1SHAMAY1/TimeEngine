@@ -56,7 +56,7 @@ void StateTreeEvaluator::TransitionTo(uint64_t targetNodeId)
     if (!m_Graph)
         return;
 
-    auto targetNode = DynamicCastRef<StateNode>(m_Graph->FindNode(targetNodeId));
+    auto targetNode = m_Graph->FindStateByID(targetNodeId);
     if (!targetNode)
         return;
 
@@ -113,26 +113,21 @@ void StateTreeEvaluator::EvaluateTransitions()
     if (!m_ActiveNode || !m_Graph || !m_Agent.IsValid())
         return;
 
-    if (m_ActiveNode->OutputPins.empty())
-        return;
-
-    uint64_t outPinId = m_ActiveNode->OutputPins[0].ID;
-    auto conns = m_Graph->GetConnectionsForPin(outPinId);
-
-    for (size_t i = 0; i < conns.size(); ++i)
+    for (size_t i = 0; i < m_Graph->Transitions.size(); ++i)
     {
-        const auto &conn = conns[i];
-        bool canTransition = true;
+        const auto &tr = m_Graph->Transitions[i];
+        if (tr.FromStateID != m_ActiveNodeID)
+            continue;
 
-        // Check if there is an associated condition
-        if (i < m_ActiveNode->TransitionConditions.size() && m_ActiveNode->TransitionConditions[i])
+        bool canTransition = true;
+        if (tr.Condition)
         {
-            canTransition = m_ActiveNode->TransitionConditions[i]->Evaluate(m_Agent);
+            canTransition = tr.Condition->Evaluate(m_Agent);
         }
 
         if (canTransition)
         {
-            TransitionTo(conn.TargetNodeID);
+            TransitionTo(tr.ToStateID);
             break;
         }
     }
@@ -161,17 +156,9 @@ void StateTreeEvaluator::TransitionToByName(const TEString &stateName)
 {
     if (!m_Graph)
         return;
-    for (const auto &node : m_Graph->GetNodes())
+    if (auto state = m_Graph->FindStateByName(stateName))
     {
-        if (node && node->NodeType == "StateNode")
-        {
-            auto *sn = static_cast<StateNode *>(node.get());
-            if (sn && sn->StateName == stateName)
-            {
-                TransitionTo(sn->ID);
-                return;
-            }
-        }
+        TransitionTo(state->ID);
     }
 }
 
@@ -254,13 +241,3 @@ static TEString StateTree_GetString(const TEString &key, const TEString &fallbac
         return eval->GetBlackboardString(key, fallback);
     return fallback;
 }
-
-TE_FUNCTION("StateTree.TransitionTo", &StateTree_TransitionTo)
-TE_FUNCTION("StateTree.GetCurrentState", &StateTree_GetCurrentState)
-TE_FUNCTION("StateTree.GetTimeInState", &StateTree_GetTimeInState)
-TE_FUNCTION("StateTree.SetBool", &StateTree_SetBool)
-TE_FUNCTION("StateTree.GetBool", &StateTree_GetBool)
-TE_FUNCTION("StateTree.SetFloat", &StateTree_SetFloat)
-TE_FUNCTION("StateTree.GetFloat", &StateTree_GetFloat)
-TE_FUNCTION("StateTree.SetString", &StateTree_SetString)
-TE_FUNCTION("StateTree.GetString", &StateTree_GetString)

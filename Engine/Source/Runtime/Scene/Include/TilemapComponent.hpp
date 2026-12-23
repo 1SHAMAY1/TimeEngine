@@ -78,6 +78,10 @@ public:
     void StampProp(size_t layerIndex, int anchorX, int anchorY, int propID, const class TileSetAsset *tileSet);
     bool TileBelongsToTerrain(int tileID, int terrainID, const class TileSetAsset *tileSet) const;
 
+    // Frustum / Viewport Culling Helper
+    bool GetVisibleTileRange(const TEVector2 &worldMin, const TEVector2 &worldMax, const TEVector2 &tilemapOrigin,
+                             int &outMinX, int &outMinY, int &outMaxX, int &outMaxY) const;
+
     // Coordinate Helpers
     bool WorldToGrid(const TEVector2 &worldPos, const TEMatrix4 &worldModel, int &outX, int &outY) const;
     TEVector2 GridToWorldCenter(int gx, int gy, const TEMatrix4 &worldModel) const;

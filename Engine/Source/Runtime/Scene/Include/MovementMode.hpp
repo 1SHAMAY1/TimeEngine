@@ -11,9 +11,12 @@
 
 class MovementComponentBase;
 
+TE_CLASS()
 class TE_API MovementMode : public Asset
 {
 public:
+    GENERATED_BODY(MovementMode)
+
     MovementMode() = default;
     MovementMode(const TEString &name) : m_Name(name) {}
     virtual ~MovementMode() override = default;

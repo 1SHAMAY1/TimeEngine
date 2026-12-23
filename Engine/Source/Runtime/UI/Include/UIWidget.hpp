@@ -16,6 +16,7 @@ class TEViewModel;
  * Zero-allocation UE5-style MVVM conversion / operation helper applied when
  * pushing a ViewModel field or Local Variable into a widget property.
  */
+TE_ENUM()
 enum class EUIBindingOp : uint8_t
 {
     Direct = 0,
@@ -59,20 +60,37 @@ inline EUIBindingOp UIBindingOpFromString(const TEString &s)
     return EUIBindingOp::Direct;
 }
 
+TE_STRUCT()
 struct TE_API UIBindingEntry
 {
+    GENERATED_STRUCT_BODY(UIBindingEntry)
+
+    TE_PROPERTY(DisplayName = "Target Property", Category = "Binding")
     TEString TargetProperty; // e.g. "Text", "Percent", "Value", "Checked", "Visible"
+
+    TE_PROPERTY(DisplayName = "Source Field", Category = "Binding")
     TEString SourceField;    // ViewModel field ("VMName.Field") or Local Variable name
+
+    TE_PROPERTY(DisplayName = "Two Way", Category = "Binding")
     bool TwoWay = false;
+
+    TE_PROPERTY(DisplayName = "Operation", Category = "Binding")
     EUIBindingOp Op = EUIBindingOp::Direct;
+
+    TE_PROPERTY(DisplayName = "Format Param", Category = "Binding")
     TEString FormatParam;    // Format string for FormatText, e.g. "{0} HP"
+
+    TE_PROPERTY(DisplayName = "Param A", Category = "Binding")
     float ParamA = 100.0f;   // Scale / Denominator / ClampMin
+
+    TE_PROPERTY(DisplayName = "Param B", Category = "Binding")
     float ParamB = 0.0f;     // Offset / ClampMax
 };
 
 /**
  * Lightweight UIBrush supporting Color / Texture (.tetexture + default-on 9-slice) / Material (.temat).
  */
+TE_ENUM()
 enum class EUIBrushKind : uint8_t
 {
     Color = 0,
@@ -80,14 +98,28 @@ enum class EUIBrushKind : uint8_t
     Material
 };
 
+TE_STRUCT()
 struct TE_API UIBrush
 {
+    GENERATED_STRUCT_BODY(UIBrush)
+
+    TE_PROPERTY(DisplayName = "Brush Kind", Category = "Brush")
     EUIBrushKind Kind = EUIBrushKind::Color;
+
+    TE_PROPERTY(DisplayName = "Tint Color", Category = "Brush")
     TEVector4 TintColor = {1.0f, 1.0f, 1.0f, 1.0f};
+
     uint32_t TextureID = 0;
+
+    TE_PROPERTY(DisplayName = "Texture Path", Category = "Brush")
     TEString TexturePath;
+
+    TE_PROPERTY(DisplayName = "Material Path", Category = "Brush")
     TEString MaterialPath;
+
     UIMargin NineSliceMargins;
+
+    TE_PROPERTY(DisplayName = "Rounding", Category = "Brush")
     float Rounding = 4.0f;
 };
 

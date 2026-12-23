@@ -7,48 +7,66 @@ TE_CLASS()
 class TE_API PlayerMovementComponent2D : public MovementComponentBase
 {
 public:
-    TE_PROPERTY()
+    GENERATED_BODY(PlayerMovementComponent2D)
+
+    TE_PROPERTY(DisplayName = "Default Movement Mode", Category = "Movement")
     TEString DefaultMovementMode = "Walk";
 
-    TE_PROPERTY()
+    TE_PROPERTY(DisplayName = "Active Movement Mode", Category = "Movement")
     TEString ActiveMovementMode = "Walk";
 
-    TE_PROPERTY()
+    TE_PROPERTY(DisplayName = "Acceleration", Category = "Movement")
     float Acceleration = 30.0f;
 
-    TE_PROPERTY()
+    TE_PROPERTY(DisplayName = "Friction", Category = "Movement")
     float Friction = 12.0f;
 
-    TE_PROPERTY()
+    TE_PROPERTY(DisplayName = "Jump Force", Category = "Movement")
     float JumpForce = 10.0f;
 
-    TE_PROPERTY()
+    TE_PROPERTY(DisplayName = "Is Grounded", Category = "Movement")
     bool bIsGrounded = false;
 
     PlayerMovementComponent2D();
     virtual ~PlayerMovementComponent2D() = default;
 
     void RegisterMovementMode(const TEString &name, const TERef<MovementMode> &mode);
+
+    TE_FUNCTION()
     void SetMovementMode(const TEString &name);
+
     TERef<MovementMode> GetActiveMovementMode() const;
+
+    TE_FUNCTION()
     const TEString &GetActiveMovementModeName() const { return ActiveMovementMode; }
 
     TERef<MovementMode> GetDefaultMovementMode() const;
+
+    TE_FUNCTION()
     const TEString &GetDefaultMovementModeName() const { return DefaultMovementMode; }
+
+    TE_FUNCTION()
     void SetDefaultMovementMode(const TEString &name);
+
+    TE_FUNCTION()
     void ResetToDefaultMovementMode();
 
     const TEMap<TEString, TERef<MovementMode>> &GetMovementModes() const { return m_MovementModes; }
 
+    TE_FUNCTION()
     void AddInputVector(const TEVector2 &input);
+
+    TE_FUNCTION()
     const TEVector2 &GetInputVector() const { return m_InputVector; }
+
+    TE_FUNCTION()
     void ClearInputVector() { m_InputVector = {0.0f, 0.0f}; }
 
+    TE_FUNCTION()
     void Jump();
 
     virtual void UpdateMovement(float dt) override;
 
-    inline static const TEString StaticClassName = "PlayerMovementComponent2D";
     virtual TEString GetClassName() const override { return StaticClassName; }
 
 private:

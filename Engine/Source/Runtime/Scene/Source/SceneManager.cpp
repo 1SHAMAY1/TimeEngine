@@ -265,14 +265,3 @@ void SceneManager::Update(float deltaTime)
 // -----------------------------------------------------------------------------
 // Declarative Function Auto-Registrations via TE_FUNCTION
 // -----------------------------------------------------------------------------
-TE_FUNCTION("SceneManager.LoadScene", &SceneManager::LoadSceneByName)
-TE_FUNCTION("SceneManager.CreateNewScene", &SceneManager::CreateSceneByName)
-TE_FUNCTION("SceneManager.UnloadScene", &SceneManager::CloseScene)
-TE_FUNCTION("SceneManager.UnloadAllScenes", &SceneManager::CloseAllScenes)
-TE_FUNCTION("SceneManager.GetActiveSceneName", &SceneManager::GetActiveSceneName)
-TE_FUNCTION("SceneManager.IsSceneLoaded", &SceneManager::IsSceneOpen)
-TE_FUNCTION("SceneManager.GetLoadedSceneCount", &SceneManager::GetLoadedCount)
-TE_FUNCTION("SceneManager.StartTransition", &SceneManager::TriggerTransition)
-TE_FUNCTION("SceneManager.IsTransitioning", &SceneManager::IsTransitionActive)
-TE_FUNCTION("SceneManager.GetTransitionProgress", &SceneManager::GetCurrentTransitionProgress)
-TE_FUNCTION("SceneManager.GetTransitionAlpha", &SceneManager::GetCurrentTransitionAlpha)

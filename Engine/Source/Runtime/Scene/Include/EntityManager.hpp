@@ -11,7 +11,6 @@
 
 class TransformComponent;
 class EntityManager;
-class TObject;
 
 // Entity wrapper with convenience methods
 class TE_API Entity
@@ -153,7 +152,7 @@ template <typename... Components> Entity EntityManager::CreateEntityWith()
                     Components *c = m_Archetypes[archIdx].template GetComponent<Components>(row);
                     if (c)
                     {
-                        c->SetOwner(ReinterpretCast<TObject *>(id));
+                        c->SetOwner(id);
                         c->SetEntityManager(this);
                     }
                 }
@@ -221,7 +220,7 @@ Component *EntityManager::AddComponent(EntityID entityID, Args &&...args)
         }
         if constexpr (TEIsBaseOf_v<TComponent, Component>)
         {
-            comp->SetOwner(ReinterpretCast<TObject *>(entityID));
+            comp->SetOwner(entityID);
             comp->SetEntityManager(this);
         }
     }

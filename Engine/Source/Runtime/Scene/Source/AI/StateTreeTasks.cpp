@@ -69,7 +69,7 @@ void STMoveToEntityTask::EnterState(Entity agent)
                 {
                     if (tagComp && tagComp->Tag == TargetEntityName)
                     {
-                        EntityID entId = reinterpret_cast<EntityID>(tagComp->GetOwner());
+                        EntityID entId = tagComp->GetOwner();
                         TargetEntityID = entId;
                         nav->SetTargetEntity(entId);
                         break;

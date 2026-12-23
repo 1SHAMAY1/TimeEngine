@@ -3,15 +3,25 @@
 #include "ComponentRegistry.hpp"
 #include "Renderer2D.hpp"
 
+TE_CLASS()
 class BoxColliderComponent : public CollisionComponent
 {
 public:
     GENERATED_BODY(BoxColliderComponent)
 
-    TE_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
-    TE_PROPERTY(TEVector2, Size, "Size", TEVector2(1.0f, 1.0f))
+    TE_PROPERTY(DisplayName = "Offset", Category = "Collision")
+    TEVector2 Offset = TEVector2(0.0f, 0.0f);
+
+    TE_PROPERTY(DisplayName = "Size", Category = "Collision")
+    TEVector2 Size = TEVector2(1.0f, 1.0f);
 
     BoxColliderComponent() { shape.type = CollisionType::AABB; }
+
+    TE_FUNCTION()
+    void SetBoxSize(const TEVector2 &size) { Size = size; }
+
+    TE_FUNCTION()
+    TEVector2 GetBoxSize() const { return Size; }
 
     virtual TEString GetClassName() const override { return StaticClassName; }
 

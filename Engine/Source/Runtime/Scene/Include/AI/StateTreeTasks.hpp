@@ -7,10 +7,10 @@
 #include "EngineTypes/TEString.hpp"
 
 #if defined(TE_HAS_PLUGIN_GAMEPLAYTAGPLUGIN) || defined(TE_PLUGIN_GAMEPLAYTAGPLUGIN)
-#include "../../../Plugins/GameplayTagPlugin/src/GameplayTag.hpp"
-#include "../../../Plugins/GameplayTagPlugin/src/GameplayTagComponent.hpp"
-#include "../../../Plugins/GameplayTagPlugin/src/GameplayTagContainer.hpp"
-#include "../../../Plugins/GameplayTagPlugin/src/GameplayTagManager.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTag.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagComponent.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagContainer.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagManager.hpp"
 #endif
 
 enum class StateTaskStatus
