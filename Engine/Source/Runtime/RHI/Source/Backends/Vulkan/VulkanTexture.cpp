@@ -9,9 +9,8 @@
 
 static TEMap<VkImage, VkDeviceMemory> s_TextureMemories;
 
-bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, const void *data,
-                          bool generateMipmaps, int filterMode, int wrapMode,
-                          void **outImage, void **outImageView, void **outSampler)
+bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, const void *data, bool generateMipmaps,
+                           int filterMode, int wrapMode, void **outImage, void **outImageView, void **outSampler)
 {
     if (!outImage || !outImageView || !outSampler)
         return false;
@@ -59,8 +58,8 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
     VkMemoryAllocateInfo allocInfo{};
     allocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     allocInfo.allocationSize = memRequirements.size;
-    allocInfo.memoryTypeIndex = VulkanContext::FindMemoryType(
-        memRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    allocInfo.memoryTypeIndex =
+        VulkanContext::FindMemoryType(memRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
     VkDeviceMemory imageMemory = VK_NULL_HANDLE;
     if (vkAllocateMemory(device, &allocInfo, nullptr, &imageMemory) != VK_SUCCESS)
@@ -95,8 +94,7 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
             bufAllocInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
             bufAllocInfo.allocationSize = bufMemReqs.size;
             bufAllocInfo.memoryTypeIndex = VulkanContext::FindMemoryType(
-                bufMemReqs.memoryTypeBits,
-                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+                bufMemReqs.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
 
             if (vkAllocateMemory(device, &bufAllocInfo, nullptr, &stagingBufferMemory) == VK_SUCCESS)
             {
@@ -130,9 +128,8 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
                     barrier1.srcAccessMask = 0;
                     barrier1.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
 
-                    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-                                         VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
-                                         0, nullptr, 0, nullptr, 1, &barrier1);
+                    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0,
+                                         nullptr, 0, nullptr, 1, &barrier1);
 
                     // Copy Buffer to Image
                     VkBufferImageCopy region{};
@@ -146,8 +143,7 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
                     region.imageOffset = {0, 0, 0};
                     region.imageExtent = {width, height, 1};
 
-                    vkCmdCopyBufferToImage(cmd, stagingBuffer, image,
-                                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+                    vkCmdCopyBufferToImage(cmd, stagingBuffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
 
                     // Barrier 2: TRANSFER_DST_OPTIMAL -> SHADER_READ_ONLY_OPTIMAL
                     VkImageMemoryBarrier barrier2{};
@@ -165,8 +161,7 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
                     barrier2.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
                     barrier2.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
 
-                    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                         VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0,
+                    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0,
                                          0, nullptr, 0, nullptr, 1, &barrier2);
 
                     VulkanContext::EndSingleTimeCommands(cmd);
@@ -198,9 +193,8 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
             barrier.srcAccessMask = 0;
             barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
 
-            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-                                 VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0,
-                                 0, nullptr, 0, nullptr, 1, &barrier);
+            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0,
+                                 nullptr, 0, nullptr, 1, &barrier);
 
             VulkanContext::EndSingleTimeCommands(cmd);
         }
@@ -236,9 +230,9 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
     samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
     samplerInfo.magFilter = (filterMode == 1) ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
     samplerInfo.minFilter = (filterMode == 1) ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
-    samplerInfo.addressModeU = (wrapMode == 1) ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE
-                            : (wrapMode == 2) ? VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT
-                                              : VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    samplerInfo.addressModeU = (wrapMode == 1)   ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE
+                               : (wrapMode == 2) ? VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT
+                                                 : VK_SAMPLER_ADDRESS_MODE_REPEAT;
     samplerInfo.addressModeV = samplerInfo.addressModeU;
     samplerInfo.addressModeW = samplerInfo.addressModeU;
     samplerInfo.anisotropyEnable = VK_FALSE;
@@ -322,9 +316,9 @@ void VulkanUpdateTextureParameters(void **ioSampler, int filterMode, int wrapMod
     samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
     samplerInfo.magFilter = (filterMode == 1) ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
     samplerInfo.minFilter = (filterMode == 1) ? VK_FILTER_NEAREST : VK_FILTER_LINEAR;
-    samplerInfo.addressModeU = (wrapMode == 1) ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE
-                            : (wrapMode == 2) ? VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT
-                                              : VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    samplerInfo.addressModeU = (wrapMode == 1)   ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE
+                               : (wrapMode == 2) ? VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT
+                                                 : VK_SAMPLER_ADDRESS_MODE_REPEAT;
     samplerInfo.addressModeV = samplerInfo.addressModeU;
     samplerInfo.addressModeW = samplerInfo.addressModeU;
     samplerInfo.anisotropyEnable = VK_FALSE;

@@ -8,8 +8,7 @@
 // ====================================================================================
 
 // 1. Insertion Sort (Fast for small count <= 16 and nearly-sorted arrays, stable)
-template <typename T, typename Predicate>
-inline void TEInsertionSort(T *data, size_t count, Predicate pred)
+template <typename T, typename Predicate> inline void TEInsertionSort(T *data, size_t count, Predicate pred)
 {
     for (size_t i = 1; i < count; ++i)
     {
@@ -24,8 +23,7 @@ inline void TEInsertionSort(T *data, size_t count, Predicate pred)
     }
 }
 
-template <typename T, typename Predicate>
-inline void TEHeapify(T *data, size_t n, size_t i, Predicate pred)
+template <typename T, typename Predicate> inline void TEHeapify(T *data, size_t n, size_t i, Predicate pred)
 {
     size_t largest = i;
     size_t left = 2 * i + 1;
@@ -46,8 +44,7 @@ inline void TEHeapify(T *data, size_t n, size_t i, Predicate pred)
     }
 }
 
-template <typename T, typename Predicate>
-inline void TEHeapSort(T *data, size_t count, Predicate pred)
+template <typename T, typename Predicate> inline void TEHeapSort(T *data, size_t count, Predicate pred)
 {
     for (intptr_t i = (intptr_t)(count / 2) - 1; i >= 0; --i)
         TEHeapify(data, count, (size_t)i, pred);
@@ -77,15 +74,21 @@ inline void TEIntroSortLoop(T *data, size_t count, int maxDepth, Predicate pred)
         size_t mid = count / 2;
         if (pred(data[mid], data[0]))
         {
-            T tmp = data[0]; data[0] = data[mid]; data[mid] = tmp;
+            T tmp = data[0];
+            data[0] = data[mid];
+            data[mid] = tmp;
         }
         if (pred(data[count - 1], data[0]))
         {
-            T tmp = data[0]; data[0] = data[count - 1]; data[count - 1] = tmp;
+            T tmp = data[0];
+            data[0] = data[count - 1];
+            data[count - 1] = tmp;
         }
         if (pred(data[count - 1], data[mid]))
         {
-            T tmp = data[mid]; data[mid] = data[count - 1]; data[count - 1] = tmp;
+            T tmp = data[mid];
+            data[mid] = data[count - 1];
+            data[count - 1] = tmp;
         }
 
         T pivot = data[mid];
@@ -93,10 +96,15 @@ inline void TEIntroSortLoop(T *data, size_t count, int maxDepth, Predicate pred)
         size_t j = count - 1;
         while (true)
         {
-            while (pred(data[i], pivot)) ++i;
-            while (pred(pivot, data[j])) --j;
-            if (i >= j) break;
-            T tmp = data[i]; data[i] = data[j]; data[j] = tmp;
+            while (pred(data[i], pivot))
+                ++i;
+            while (pred(pivot, data[j]))
+                --j;
+            if (i >= j)
+                break;
+            T tmp = data[i];
+            data[i] = data[j];
+            data[j] = tmp;
             ++i;
             --j;
         }
@@ -118,8 +126,7 @@ inline void TEIntroSortLoop(T *data, size_t count, int maxDepth, Predicate pred)
 }
 
 // 2. High-Performance Introsort (General Purpose Unstable Sort, O(N log N) guaranteed)
-template <typename T, typename Predicate>
-inline void TESort(T *data, size_t count, Predicate pred)
+template <typename T, typename Predicate> inline void TESort(T *data, size_t count, Predicate pred)
 {
     if (!data || count <= 1)
         return;
@@ -131,15 +138,13 @@ inline void TESort(T *data, size_t count, Predicate pred)
     TEIntroSortLoop(data, count, maxDepth, pred);
 }
 
-template <typename T>
-inline void TESort(T *data, size_t count)
+template <typename T> inline void TESort(T *data, size_t count)
 {
     TESort(data, count, [](const T &a, const T &b) { return a < b; });
 }
 
 // 3. In-Place Stable Sort (Guaranteed stability for UI, scene hierarchies, layers)
-template <typename T, typename Predicate>
-inline void TEStableSort(T *data, size_t count, Predicate pred)
+template <typename T, typename Predicate> inline void TEStableSort(T *data, size_t count, Predicate pred)
 {
     if (!data || count <= 1)
         return;
@@ -179,8 +184,7 @@ inline void TEStableSort(T *data, size_t count, Predicate pred)
     }
 }
 
-template <typename T>
-inline void TEStableSort(T *data, size_t count)
+template <typename T> inline void TEStableSort(T *data, size_t count)
 {
     TEStableSort(data, count, [](const T &a, const T &b) { return a < b; });
 }

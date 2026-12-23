@@ -144,7 +144,8 @@ TEArray<Archetype *> EntityManager::GetArchetypesMatching(const TEBitSet<MaxComp
     return matches;
 }
 
-size_t EntityManager::GetOrCreateArchetype(const TEBitSet<MaxComponentTypes> &mask, const TEArray<ComponentTypeInfo> &typeInfos)
+size_t EntityManager::GetOrCreateArchetype(const TEBitSet<MaxComponentTypes> &mask,
+                                           const TEArray<ComponentTypeInfo> &typeInfos)
 {
     if (const size_t *found = m_MaskToArchetype.Find(mask))
     {
@@ -260,15 +261,13 @@ void TEBridgeRegisterEnum(const TEString &name, const TEArray<TEPair<TEString, i
 
 void TEBridgeRegisterComponent(const TEString &className, size_t sizeBytes, bool isPlugin)
 {
-    TEClass cls(className, "TComponent", sizeBytes, nullptr,
-                isPlugin ? TETypeSource::Plugin : TETypeSource::Native);
+    TEClass cls(className, "TComponent", sizeBytes, nullptr, isPlugin ? TETypeSource::Plugin : TETypeSource::Native);
     TEReflectionRegistry::Get().RegisterType(cls);
 }
 
-void TEBridgeRegisterComponentProperty(const TEString &className, const TEString &propName,
-                                       const TEString &displayName, const TEString &typeName, size_t sizeBytes,
-                                       uint32_t flags, TEContainerKind container,
-                                       TEFunction<bool(void *)> condition,
+void TEBridgeRegisterComponentProperty(const TEString &className, const TEString &propName, const TEString &displayName,
+                                       const TEString &typeName, size_t sizeBytes, uint32_t flags,
+                                       TEContainerKind container, TEFunction<bool(void *)> condition,
                                        TEFunction<bool(void *, const TEString &)> drawFn,
                                        TEFunction<void(void *, const void *)> onRepFn)
 {

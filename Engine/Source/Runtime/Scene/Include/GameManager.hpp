@@ -38,5 +38,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(GameManagerComponent, "Game Manager", "Gameplay & Managers",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<GameManagerComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<GameManagerComponent>(id); })
 #endif

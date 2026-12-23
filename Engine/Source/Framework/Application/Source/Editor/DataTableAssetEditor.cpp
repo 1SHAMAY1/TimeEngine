@@ -97,7 +97,8 @@ void DataTableAssetEditor::DrawEditor(EditorTab &tab)
 
     if (!rowStruct)
     {
-        TimeGUI::TextDisabled("Select a Row Struct above (create a .testruct asset, TScript struct, or C++ TE_STRUCT) to define columns and add rows.");
+        TimeGUI::TextDisabled("Select a Row Struct above (create a .testruct asset, TScript struct, or C++ TE_STRUCT) "
+                              "to define columns and add rows.");
         return;
     }
 

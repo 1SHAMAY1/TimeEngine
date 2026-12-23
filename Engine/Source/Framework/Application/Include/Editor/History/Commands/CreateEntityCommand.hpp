@@ -58,15 +58,9 @@ public:
         }
     }
 
-    void Redo() override
-    {
-        Execute();
-    }
+    void Redo() override { Execute(); }
 
-    TEString GetDescription() const override
-    {
-        return "Create Entity: " + m_Name;
-    }
+    TEString GetDescription() const override { return "Create Entity: " + m_Name; }
 
     EntityID GetCreatedEntityID() const { return m_CreatedEntityID; }
 

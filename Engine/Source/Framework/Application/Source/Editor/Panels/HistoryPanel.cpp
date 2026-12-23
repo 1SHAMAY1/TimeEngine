@@ -3,9 +3,7 @@
 #include "Layers/EditorLayer.hpp"
 #include "TimeGUI.hpp"
 
-HistoryPanel::HistoryPanel() : IEditorPanel("History")
-{
-}
+HistoryPanel::HistoryPanel() : IEditorPanel("History") {}
 
 void HistoryPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 {

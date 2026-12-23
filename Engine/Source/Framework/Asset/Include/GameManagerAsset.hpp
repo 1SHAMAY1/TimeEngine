@@ -86,16 +86,15 @@ private:
     AssetComponentContainer m_Components;
     AssetHandle m_Handle = 0;
     TEString m_Name = "NewGameManager";
-    TEString m_SourceText =
-        "// GameManager - TScript\n"
-        "// Variables are declared in the Variables panel (Bottom-Left).\n"
-        "// ECS components are managed in the ECS Hierarchy (Top-Left).\n\n"
-        "on_ready() {\n"
-        "    Score = 0;\n"
-        "}\n\n"
-        "on_update(dt) {\n"
-        "    if (MatchDuration > 0.0) {\n"
-        "        MatchDuration = MatchDuration - dt;\n"
-        "    }\n"
-        "}\n";
+    TEString m_SourceText = "// GameManager - TScript\n"
+                            "// Variables are declared in the Variables panel (Bottom-Left).\n"
+                            "// ECS components are managed in the ECS Hierarchy (Top-Left).\n\n"
+                            "on_ready() {\n"
+                            "    Score = 0;\n"
+                            "}\n\n"
+                            "on_update(dt) {\n"
+                            "    if (MatchDuration > 0.0) {\n"
+                            "        MatchDuration = MatchDuration - dt;\n"
+                            "    }\n"
+                            "}\n";
 };

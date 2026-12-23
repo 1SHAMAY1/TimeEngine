@@ -98,15 +98,13 @@ public:
     const_iterator end() const { return m_Map.end(); }
     const_iterator cbegin() const { return m_Map.cbegin(); }
     const_iterator cend() const { return m_Map.cend(); }
-    template <typename Func>
-    void ForEach(Func &&func) const
+    template <typename Func> void ForEach(Func &&func) const
     {
         for (const auto &kv : m_Map)
             func(kv.first, kv.second);
     }
 
-    template <typename Func>
-    void ForEach(Func &&func)
+    template <typename Func> void ForEach(Func &&func)
     {
         for (auto &kv : m_Map)
             func(kv.first, kv.second);

@@ -21,7 +21,8 @@ ParticleFXAssetEditor::ParticleFXAssetEditor()
 
 TEString ParticleFXAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "ParticleFX: " + name + "\n"
+    return "ParticleFX: " + name +
+           "\n"
            "MaxParticles: 512\n"
            "SpawnRate: 60.0\n"
            "LifetimeMin: 0.8\n"
@@ -100,7 +101,8 @@ void ParticleFXAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &stat
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
 
     // Dark warm studio backdrop matching previous ParticleAssetEditor
-    dl.AddRectFilled(pos, TEVector2(pos.x + w, pos.y + h), TimeGUI::ColorConvertFloat4ToU32(TEVector4(0.08f, 0.06f, 0.07f, 1.0f)), 4.0f);
+    dl.AddRectFilled(pos, TEVector2(pos.x + w, pos.y + h),
+                     TimeGUI::ColorConvertFloat4ToU32(TEVector4(0.08f, 0.06f, 0.07f, 1.0f)), 4.0f);
 
     TEVector2 origin(pos.x + w * 0.5f, pos.y + h * 0.78f);
     const auto &pool = m_Emitter.GetParticles();
@@ -108,10 +110,11 @@ void ParticleFXAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &stat
     for (uint32 i = 0; i < count; ++i)
     {
         TEVector2 p(origin.x + pool.PosX[i], origin.y - pool.PosY[i]);
-        uint32 col = TimeGUI::ColorConvertFloat4ToU32(
-            TEVector4(pool.ColorR[i], pool.ColorG[i], pool.ColorB[i], pool.ColorA[i]));
+        uint32 col =
+            TimeGUI::ColorConvertFloat4ToU32(TEVector4(pool.ColorR[i], pool.ColorG[i], pool.ColorB[i], pool.ColorA[i]));
         float32 rad = pool.Size[i] * 0.5f;
-        if (rad < 1.0f) rad = 1.0f;
+        if (rad < 1.0f)
+            rad = 1.0f;
         dl.AddCircleFilled(p, rad, col, 12);
     }
 
@@ -205,7 +208,8 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
 
 TEString ParticleModuleAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "ParticleModule: " + name + "\n"
+    return "ParticleModule: " + name +
+           "\n"
            "Param: Strength|float|1.0\n"
            "---TSCRIPT---\n"
            "// Reusable ParticleModule TScript\n"

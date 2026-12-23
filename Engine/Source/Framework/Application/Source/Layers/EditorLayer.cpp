@@ -296,7 +296,8 @@ void EditorLayer::OnRender()
                         float halfWidth = orthoSize * aspect;
                         float halfHeight = orthoSize;
 
-                        TEMatrix4 proj = TEMatrix4::Ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -1000.0f, 1000.0f);
+                        TEMatrix4 proj =
+                            TEMatrix4::Ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -1000.0f, 1000.0f);
                         TEMatrix4 view = TEMatrix4::Translate(TEMatrix4(1.0f), TEVector(-camPos.x, -camPos.y, 0.0f));
                         viewProj = proj * view;
                         foundCamera = true;
@@ -318,8 +319,10 @@ void EditorLayer::OnRender()
                             float halfWidth = orthoSize * aspect;
                             float halfHeight = orthoSize;
 
-                            TEMatrix4 proj = TEMatrix4::Ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -1000.0f, 1000.0f);
-                            TEMatrix4 view = TEMatrix4::Translate(TEMatrix4(1.0f), TEVector(-tc->Transform.Position.x, -tc->Transform.Position.y, 0.0f));
+                            TEMatrix4 proj =
+                                TEMatrix4::Ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -1000.0f, 1000.0f);
+                            TEMatrix4 view = TEMatrix4::Translate(
+                                TEMatrix4(1.0f), TEVector(-tc->Transform.Position.x, -tc->Transform.Position.y, 0.0f));
                             viewProj = proj * view;
                             foundCamera = true;
                             break;

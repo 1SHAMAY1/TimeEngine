@@ -20,5 +20,3 @@ public:
     void SetTension(float tension);
     void OnUpdate(float dt);
 };
-
-

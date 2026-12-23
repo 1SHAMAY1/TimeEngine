@@ -17,7 +17,6 @@ void Skeletal2DPlugin::OnLoad()
     AssetEditorRegistry::Register(CreateRef<SkeletalAssetEditor>());
     TE_CORE_INFO("[Skeletal2DPlugin] Registered SkeletalAssetEditor in AssetEditorRegistry.");
 
-
     TE_CORE_INFO("[Skeletal2DPlugin] Skeletal2DPlugin loaded successfully.");
 }
 

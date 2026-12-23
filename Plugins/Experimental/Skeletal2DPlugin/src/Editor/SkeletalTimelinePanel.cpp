@@ -61,13 +61,9 @@ void SkeletalAssetEditor::DrawPreviewViewport(float width, float height)
     }
 
     auto ToScreen = [&](const TEVector2 &worldPos) -> TEVector2
-    {
-        return center + (worldPos + m_PreviewPan) * m_PreviewZoom;
-    };
+    { return center + (worldPos + m_PreviewPan) * m_PreviewZoom; };
     auto ToWorld = [&](const TEVector2 &screenPos) -> TEVector2
-    {
-        return (screenPos - center) / m_PreviewZoom - m_PreviewPan;
-    };
+    { return (screenPos - center) / m_PreviewZoom - m_PreviewPan; };
 
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     dl.PushClipRect(origin, origin + size, true);
@@ -266,7 +262,8 @@ void SkeletalAssetEditor::DrawPreviewViewport(float width, float height)
 
     // Subtle HUD
     int zoomPct = TECast<int>(m_PreviewZoom * 100.0f + 0.5f);
-    TEString hud = "PREVIEW  |  Zoom: " + TEString::FromInt(zoomPct) + "%  |  Scroll: Zoom  |  RMB/MMB: Pan  |  F: Reset";
+    TEString hud =
+        "PREVIEW  |  Zoom: " + TEString::FromInt(zoomPct) + "%  |  Scroll: Zoom  |  RMB/MMB: Pan  |  F: Reset";
     dl.AddRectFilled(TEVector2(origin.x + 8.0f, origin.y + size.y - 24.0f),
                      TEVector2(origin.x + 390.0f, origin.y + size.y - 6.0f), TIMEGUI_COL32(15, 23, 42, 195), 4.0f);
     dl.AddText(TEVector2(origin.x + 14.0f, origin.y + size.y - 22.0f), TIMEGUI_COL32(203, 213, 225, 255), hud.c_str());

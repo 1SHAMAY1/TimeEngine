@@ -174,8 +174,8 @@ bool PlatformUtils::KillProcess(uint32_t processId)
     return kill(TECast<pid_t>(processId), SIGKILL) == 0;
 }
 
-bool PlatformUtils::ExecuteProcess(const TEString &command, const TEString &workingDir,
-                                   int &outExitCode, TEString &outStdOut, TEString &outStdErr)
+bool PlatformUtils::ExecuteProcess(const TEString &command, const TEString &workingDir, int &outExitCode,
+                                   TEString &outStdOut, TEString &outStdErr)
 {
     TEString cmd = command;
     if (!workingDir.IsEmpty())

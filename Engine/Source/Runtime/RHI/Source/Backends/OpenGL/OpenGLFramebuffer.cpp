@@ -119,7 +119,8 @@ void OpenGLFramebuffer::Invalidate()
                 break;
             }
 
-            glFramebufferTexture2D(GL_FRAMEBUFFER, (GLenum)(GL_COLOR_ATTACHMENT0 + i), GL_TEXTURE_2D, colorAttachment, 0);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, (GLenum)(GL_COLOR_ATTACHMENT0 + i), GL_TEXTURE_2D, colorAttachment,
+                                   0);
             m_ColorAttachments.Add(colorAttachment);
         }
     }
@@ -135,10 +136,8 @@ void OpenGLFramebuffer::Invalidate()
 
     if (m_ColorAttachments.GetSize() > 1)
     {
-        GLenum buffers[8] = {
-            GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2, GL_COLOR_ATTACHMENT3,
-            GL_COLOR_ATTACHMENT4, GL_COLOR_ATTACHMENT5, GL_COLOR_ATTACHMENT6, GL_COLOR_ATTACHMENT7
-        };
+        GLenum buffers[8] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2, GL_COLOR_ATTACHMENT3,
+                             GL_COLOR_ATTACHMENT4, GL_COLOR_ATTACHMENT5, GL_COLOR_ATTACHMENT6, GL_COLOR_ATTACHMENT7};
         glDrawBuffers((GLsizei)m_ColorAttachments.GetSize(), buffers);
     }
     else if (m_ColorAttachments.GetSize() == 0)
@@ -164,10 +163,7 @@ void OpenGLFramebuffer::Bind()
     glViewport(0, 0, m_Specification.Width, m_Specification.Height);
 }
 
-void OpenGLFramebuffer::Unbind()
-{
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-}
+void OpenGLFramebuffer::Unbind() { glBindFramebuffer(GL_FRAMEBUFFER, 0); }
 
 void OpenGLFramebuffer::Resize(uint32_t width, uint32_t height)
 {
@@ -208,8 +204,8 @@ bool OpenGLFramebuffer::ReadPixels(uint32_t attachmentIndex, TEArray<uint8> &out
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, m_RendererID);
     glReadBuffer((GLenum)(GL_COLOR_ATTACHMENT0 + attachmentIndex));
-    glReadPixels(0, 0, TECast<GLsizei>(m_Specification.Width), TECast<GLsizei>(m_Specification.Height),
-                 GL_RGBA, GL_UNSIGNED_BYTE, outRGBA.Data());
+    glReadPixels(0, 0, TECast<GLsizei>(m_Specification.Width), TECast<GLsizei>(m_Specification.Height), GL_RGBA,
+                 GL_UNSIGNED_BYTE, outRGBA.Data());
     return true;
 }
 

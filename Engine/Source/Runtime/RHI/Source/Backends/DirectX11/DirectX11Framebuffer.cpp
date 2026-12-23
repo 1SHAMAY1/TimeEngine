@@ -217,9 +217,10 @@ bool DirectX11Framebuffer::ReadPixels(uint32_t attachmentIndex, TEArray<uint8> &
     ID3D11DeviceContext *context = DX11Context::Get().DeviceContext;
     if (!device || !context || !m_ColorTexture || m_Specification.Width == 0 || m_Specification.Height == 0)
     {
-        TE_CORE_ERROR("[DirectX11Framebuffer::ReadPixels] Invalid state: device={0}, context={1}, tex={2}, size={3}x{4}",
-                      device != nullptr, context != nullptr, m_ColorTexture != nullptr,
-                      m_Specification.Width, m_Specification.Height);
+        TE_CORE_ERROR(
+            "[DirectX11Framebuffer::ReadPixels] Invalid state: device={0}, context={1}, tex={2}, size={3}x{4}",
+            device != nullptr, context != nullptr, m_ColorTexture != nullptr, m_Specification.Width,
+            m_Specification.Height);
         return false;
     }
 
@@ -257,8 +258,8 @@ bool DirectX11Framebuffer::ReadPixels(uint32_t attachmentIndex, TEArray<uint8> &
 
     for (uint32_t row = 0; row < h; ++row)
     {
-        const uint32_t *srcPixels =
-            reinterpret_cast<const uint32_t *>(static_cast<const BYTE *>(mapped.pData) + static_cast<size_t>(row) * mapped.RowPitch);
+        const uint32_t *srcPixels = reinterpret_cast<const uint32_t *>(static_cast<const BYTE *>(mapped.pData) +
+                                                                       static_cast<size_t>(row) * mapped.RowPitch);
         size_t dstOffset = static_cast<size_t>(row) * rowBytes;
         for (uint32_t col = 0; col < w; ++col)
         {

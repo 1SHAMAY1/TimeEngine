@@ -46,5 +46,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(CharacterBody2DComponent, "Character Body 2D", "Physics & Collisions",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<CharacterBody2DComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<CharacterBody2DComponent>(id); })
 #endif

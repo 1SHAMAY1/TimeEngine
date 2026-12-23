@@ -38,5 +38,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(Area2DComponent, "Area 2D (Trigger)", "Physics & Collisions",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<Area2DComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<Area2DComponent>(id); })
 #endif

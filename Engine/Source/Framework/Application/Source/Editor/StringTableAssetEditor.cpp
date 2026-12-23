@@ -179,11 +179,9 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
 
             if (!searchLower.IsEmpty())
             {
-                bool match = e.Namespace.ToLower().Contains(searchLower) ||
-                             e.Key.ToLower().Contains(searchLower) ||
+                bool match = e.Namespace.ToLower().Contains(searchLower) || e.Key.ToLower().Contains(searchLower) ||
                              e.Culture.ToLower().Contains(searchLower) ||
-                             e.Translation.ToLower().Contains(searchLower) ||
-                             e.Comment.ToLower().Contains(searchLower);
+                             e.Translation.ToLower().Contains(searchLower) || e.Comment.ToLower().Contains(searchLower);
                 if (!match)
                     continue;
             }
@@ -245,8 +243,8 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
     {
         StringTableEntry &sel = entries[state.SelectedIndex];
         TimeGUI::Separator();
-        TimeGUI::TextColored(TEColor(1.0f, 0.84f, 0.0f, 1.0f), "Selected: [%s] %s (%s)",
-                             sel.Namespace.c_str(), sel.Key.c_str(), sel.Culture.c_str());
+        TimeGUI::TextColored(TEColor(1.0f, 0.84f, 0.0f, 1.0f), "Selected: [%s] %s (%s)", sel.Namespace.c_str(),
+                             sel.Key.c_str(), sel.Culture.c_str());
 
         TimeGUI::SetNextItemWidth(260.0f);
         if (TimeGUI::InputTextWithHint("##SelComment", "Metadata / Comment...", sel.Comment))
@@ -268,7 +266,8 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
         {
             if (!state.VariantCulture.IsEmpty() && !state.VariantTranslation.IsEmpty())
             {
-                stringTable->SetEntry(sel.Namespace, sel.Key, state.VariantCulture, state.VariantTranslation, sel.Comment);
+                stringTable->SetEntry(sel.Namespace, sel.Key, state.VariantCulture, state.VariantTranslation,
+                                      sel.Comment);
                 state.VariantTranslation.Clear();
                 modified = true;
             }

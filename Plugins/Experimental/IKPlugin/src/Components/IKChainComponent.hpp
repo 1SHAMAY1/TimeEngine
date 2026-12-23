@@ -34,5 +34,3 @@ public:
 private:
     TEVector2 m_TargetPosition = TEVector2(0.0f, 0.0f);
 };
-
-

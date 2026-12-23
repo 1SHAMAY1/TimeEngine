@@ -17,9 +17,9 @@ struct UIAssetVariableDef
 
 struct UIAssetViewModelRef
 {
-    TEString Alias = "VM";       // Binding prefix, e.g. "Player" -> "Player.Health"
-    TEString PathOrType = "";    // ".tevm" asset path OR registered C++ TEViewModel type name
-    bool bIsAsset = true;        // true = ViewModelAsset (.tevm), false = C++ TEViewModelRegistry
+    TEString Alias = "VM";    // Binding prefix, e.g. "Player" -> "Player.Health"
+    TEString PathOrType = ""; // ".tevm" asset path OR registered C++ TEViewModel type name
+    bool bIsAsset = true;     // true = ViewModelAsset (.tevm), false = C++ TEViewModelRegistry
 };
 
 struct UIWidgetNodeDef
@@ -41,7 +41,7 @@ struct UIWidgetNodeDef
     UIMargin NineSliceMargins;
     uint32_t TextureID = 0;
     TEString TexturePath = "";
-    TEString SubWidgetAssetPath = ""; // Composable UserWidget (.teui) CDO reference (e.g., HealthBar.teui)
+    TEString SubWidgetAssetPath = "";              // Composable UserWidget (.teui) CDO reference (e.g., HealthBar.teui)
     TEArray<UIAssetVariableDef> InstanceOverrides; // Per-instance overrides over SubWidget's CDO variables
     TEString InputActionName = "";
     TEString TScriptPath = "";

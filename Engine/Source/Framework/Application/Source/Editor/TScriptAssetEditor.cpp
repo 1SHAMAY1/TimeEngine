@@ -42,10 +42,7 @@ void TScriptAssetEditor::OnInitVariables(EditorTab &tab, DualViewTabState &state
     state.Variables.Add(enabled);
 }
 
-void TScriptAssetEditor::OnDrawBottomRight(EditorTab &tab, DualViewTabState &state)
-{
-    DrawClassDefaults(tab, state);
-}
+void TScriptAssetEditor::OnDrawBottomRight(EditorTab &tab, DualViewTabState &state) { DrawClassDefaults(tab, state); }
 
 void TScriptAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {

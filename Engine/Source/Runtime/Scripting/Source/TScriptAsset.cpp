@@ -38,7 +38,8 @@ void TScriptAsset::Recompile()
         CompileSuggestion = diag.suggestion;
         ErrorLine = diag.line;
         ErrorColumn = diag.column;
-        CompileError = "Line " + TEString::FromInt(diag.line) + ":" + TEString::FromInt(diag.column) + ": " + diag.message;
+        CompileError =
+            "Line " + TEString::FromInt(diag.line) + ":" + TEString::FromInt(diag.column) + ": " + diag.message;
         if (!diag.suggestion.IsEmpty())
         {
             CompileError += " [Suggestion: " + diag.suggestion + "]";

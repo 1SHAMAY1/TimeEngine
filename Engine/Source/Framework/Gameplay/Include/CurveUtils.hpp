@@ -44,8 +44,8 @@ public:
 
     // Runtime Mutation & Tangent Helpers
     static void AddKey(TECurveFloat &curve, float32 time, float32 value,
-                       ECurveInterpMode mode = ECurveInterpMode::Linear,
-                       float32 arriveTangent = 0.0f, float32 leaveTangent = 0.0f);
+                       ECurveInterpMode mode = ECurveInterpMode::Linear, float32 arriveTangent = 0.0f,
+                       float32 leaveTangent = 0.0f);
     static bool RemoveKey(TECurveFloat &curve, int32 keyIndex);
     static void Clear(TECurveFloat &curve);
     static void SetExtrapolation(TECurveFloat &curve, ECurveExtrapolation mode);

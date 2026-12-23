@@ -27,4 +27,3 @@ struct IKJoint3D
     TEQuat Rotation;
     float Length = 50.0f;
 };
-

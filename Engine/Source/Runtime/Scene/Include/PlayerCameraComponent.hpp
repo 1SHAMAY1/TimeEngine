@@ -116,5 +116,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(PlayerCamera, "Main Camera", "Camera",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<PlayerCameraComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<PlayerCameraComponent>(id); })
 #endif

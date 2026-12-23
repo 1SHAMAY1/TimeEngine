@@ -22,13 +22,13 @@ struct TestInventoryItem : public TEFastArraySerializerItem
 
 struct TestInventoryList : public TEFastArraySerializer<TestInventoryItem, TestInventoryList>
 {
-    void SerializeItem(BitStreamWriter& writer, const TestInventoryItem& item) const
+    void SerializeItem(BitStreamWriter &writer, const TestInventoryItem &item) const
     {
         writer.WriteValue<int32_t>(item.ItemID);
         writer.WriteValue<int32_t>(item.Quantity);
     }
 
-    void DeserializeItem(BitStreamReader& reader, TestInventoryItem& item)
+    void DeserializeItem(BitStreamReader &reader, TestInventoryItem &item)
     {
         item.ItemID = reader.ReadValue<int32_t>();
         item.Quantity = reader.ReadValue<int32_t>();
@@ -79,11 +79,11 @@ TE_TEST_CASE(NetworkSystem, FastArray_DeltaReplication)
     TestInventoryList serverList;
     TestInventoryList clientList;
 
-    auto& item1 = serverList.AddDefaulted();
+    auto &item1 = serverList.AddDefaulted();
     item1.ItemID = 101;
     item1.Quantity = 5;
 
-    auto& item2 = serverList.AddDefaulted();
+    auto &item2 = serverList.AddDefaulted();
     item2.ItemID = 202;
     item2.Quantity = 1;
 
@@ -170,17 +170,18 @@ TE_TEST_CASE(NetworkSystem, Loopback_TransportSendReceive)
     clientTransport->SendPacket(0, ENetChannel::ReliableOrdered, &magicPayload, sizeof(magicPayload));
 
     bool received = false;
-    serverTransport->PollEvents([&received, magicPayload](const NetEvent& evt)
-    {
-        if (evt.Type == ENetEventType::DataReceived && evt.Payload.Size() == sizeof(uint32_t))
+    serverTransport->PollEvents(
+        [&received, magicPayload](const NetEvent &evt)
         {
-            uint32_t val = *reinterpret_cast<const uint32_t*>(evt.Payload.Data());
-            if (val == magicPayload)
+            if (evt.Type == ENetEventType::DataReceived && evt.Payload.Size() == sizeof(uint32_t))
             {
-                received = true;
+                uint32_t val = *reinterpret_cast<const uint32_t *>(evt.Payload.Data());
+                if (val == magicPayload)
+                {
+                    received = true;
+                }
             }
-        }
-    });
+        });
 
     TE_CHECK(received);
 }
@@ -377,16 +378,18 @@ TE_TEST_CASE(NetworkSystem, UdpTransport_LocalhostHandshakeAndFragmentation)
     bool clientConnected = false;
     for (int i = 0; i < 40 && (!serverConnected || !clientConnected); ++i)
     {
-        server.PollEvents([&](const NetEvent &evt)
-        {
-            if (evt.Type == ENetEventType::Connected)
-                serverConnected = true;
-        });
-        client.PollEvents([&](const NetEvent &evt)
-        {
-            if (evt.Type == ENetEventType::Connected)
-                clientConnected = true;
-        });
+        server.PollEvents(
+            [&](const NetEvent &evt)
+            {
+                if (evt.Type == ENetEventType::Connected)
+                    serverConnected = true;
+            });
+        client.PollEvents(
+            [&](const NetEvent &evt)
+            {
+                if (evt.Type == ENetEventType::Connected)
+                    clientConnected = true;
+            });
         if (!serverConnected || !clientConnected)
             TESleepForMilliseconds(5);
     }
@@ -404,13 +407,14 @@ TE_TEST_CASE(NetworkSystem, UdpTransport_LocalhostHandshakeAndFragmentation)
     bool gotBigPayload = false;
     for (int i = 0; i < 40 && !gotBigPayload; ++i)
     {
-        server.PollEvents([&](const NetEvent &evt)
-        {
-            if (evt.Type == ENetEventType::DataReceived && evt.Payload.Num() == bigPayload.Num())
+        server.PollEvents(
+            [&](const NetEvent &evt)
             {
-                gotBigPayload = (TEMemory::Compare(evt.Payload.Data(), bigPayload.Data(), bigPayload.Num()) == 0);
-            }
-        });
+                if (evt.Type == ENetEventType::DataReceived && evt.Payload.Num() == bigPayload.Num())
+                {
+                    gotBigPayload = (TEMemory::Compare(evt.Payload.Data(), bigPayload.Data(), bigPayload.Num()) == 0);
+                }
+            });
         client.PollEvents([](const NetEvent &) {});
         if (!gotBigPayload)
             TESleepForMilliseconds(5);

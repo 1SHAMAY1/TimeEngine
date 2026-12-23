@@ -27,5 +27,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(RotationComponent, "Rotation Component", "Gameplay",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<RotationComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<RotationComponent>(id); })
 #endif

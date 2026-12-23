@@ -53,18 +53,15 @@ const TEArray<TScriptCompletionItem> &TScriptAutoComplete::GetAllBuiltins()
         {"transform.scale", "transform.scale", "Entity scale (x, y)", TScriptCompletionKind::Property},
 
         // Engine Lifecycle Hooks (TScriptParser native)
-        {"on_ready", "on_ready() {\n    ${1}\n}", "Called when entity is ready",
-         TScriptCompletionKind::Hook},
+        {"on_ready", "on_ready() {\n    ${1}\n}", "Called when entity is ready", TScriptCompletionKind::Hook},
         {"on_update", "on_update(float dt) {\n    ${1}\n}", "Called every frame with delta time",
          TScriptCompletionKind::Hook},
         {"on_collision", "on_collision(uint64 otherId) {\n    ${1}\n}", "Called on physics collision",
          TScriptCompletionKind::Hook},
         {"on_input", "on_input(string action) {\n    ${1}\n}", "Called on mapped input action",
          TScriptCompletionKind::Hook},
-        {"on_timer", "on_timer() {\n    ${1}\n}", "Called when script timer fires",
-         TScriptCompletionKind::Hook},
-        {"on_destroy", "on_destroy() {\n    ${1}\n}", "Called when entity is destroyed",
-         TScriptCompletionKind::Hook},
+        {"on_timer", "on_timer() {\n    ${1}\n}", "Called when script timer fires", TScriptCompletionKind::Hook},
+        {"on_destroy", "on_destroy() {\n    ${1}\n}", "Called when entity is destroyed", TScriptCompletionKind::Hook},
 
         // Input Helpers
         {"Input.IsKeyPressed", "Input.IsKeyPressed(Key::${1:Space})", "Check if key is currently down -> bool",
@@ -115,8 +112,10 @@ static bool StartsWithIgnoreCase(const TEString &str, const TEString &prefix)
     {
         char c1 = str.c_str()[i];
         char c2 = prefix.c_str()[i];
-        if (c1 >= 'A' && c1 <= 'Z') c1 += 32;
-        if (c2 >= 'A' && c2 <= 'Z') c2 += 32;
+        if (c1 >= 'A' && c1 <= 'Z')
+            c1 += 32;
+        if (c2 >= 'A' && c2 <= 'Z')
+            c2 += 32;
         if (c1 != c2)
             return false;
     }
@@ -145,8 +144,8 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
         {
             return t.type == TScriptTokenType::Var || t.type == TScriptTokenType::FloatKw ||
                    t.type == TScriptTokenType::IntKw || t.type == TScriptTokenType::StringKw ||
-                   t.type == TScriptTokenType::BoolKw || t.type == TScriptTokenType::Vec2Kw ||
-                   t.lexeme == "void" || t.lexeme == "uint64" || t.lexeme == "double";
+                   t.type == TScriptTokenType::BoolKw || t.type == TScriptTokenType::Vec2Kw || t.lexeme == "void" ||
+                   t.lexeme == "uint64" || t.lexeme == "double";
         };
 
         TScriptLexer lexer(scriptSource);
@@ -214,8 +213,8 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
                     if (contextWord.IsEmpty() || StartsWithIgnoreCase(varName, contextWord))
                     {
                         addedLabels.Add(varName);
-                        results.Add(
-                            {varName, varName, "Script variable (" + tok.lexeme + ")", TScriptCompletionKind::Property});
+                        results.Add({varName, varName, "Script variable (" + tok.lexeme + ")",
+                                     TScriptCompletionKind::Property});
                     }
                 }
             }
@@ -248,13 +247,15 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
 
             if (!addedLabels.Contains(fnName))
             {
-                bool matchesNamespaceDot = (dotIdx > 0 && linePrefix.Find(fnName.Left((size_t)dotIdx + 1)) != TEString::npos);
+                bool matchesNamespaceDot =
+                    (dotIdx > 0 && linePrefix.Find(fnName.Left((size_t)dotIdx + 1)) != TEString::npos);
                 if (contextWord.IsEmpty() || StartsWithIgnoreCase(fnName, contextWord) ||
                     (dotIdx > 0 && StartsWithIgnoreCase(fnName.Mid((size_t)dotIdx + 1), contextWord)) ||
                     matchesNamespaceDot)
                 {
                     addedLabels.Add(fnName);
-                    results.Add({fnName, fnName + "(${1})", "Reflected Engine Function", TScriptCompletionKind::Function});
+                    results.Add(
+                        {fnName, fnName + "(${1})", "Reflected Engine Function", TScriptCompletionKind::Function});
                 }
             }
         });
@@ -283,7 +284,8 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
                          StartsWithIgnoreCase(prop.Name, contextWord)))
                     {
                         addedLabels.Add(fullProp);
-                        results.Add({fullProp, fullProp, "Property (" + compName + ")", TScriptCompletionKind::Property});
+                        results.Add(
+                            {fullProp, fullProp, "Property (" + compName + ")", TScriptCompletionKind::Property});
                     }
                 }
             }
@@ -293,15 +295,14 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
     TEReflectionRegistry::Get().GetAllClasses().ForEach(
         [&](const TEString &clsName, const TEClass &cls)
         {
-            if (!addedLabels.Contains(clsName) &&
-                (contextWord.IsEmpty() || StartsWithIgnoreCase(clsName, contextWord)))
+            if (!addedLabels.Contains(clsName) && (contextWord.IsEmpty() || StartsWithIgnoreCase(clsName, contextWord)))
             {
                 addedLabels.Add(clsName);
                 results.Add({clsName, clsName, "Reflected Engine Class", TScriptCompletionKind::Type});
             }
 
-            bool clsDot = (linePrefix.Find(clsName + ".") != TEString::npos ||
-                           StartsWithIgnoreCase(contextWord, clsName + "."));
+            bool clsDot =
+                (linePrefix.Find(clsName + ".") != TEString::npos || StartsWithIgnoreCase(contextWord, clsName + "."));
             if (clsDot)
             {
                 for (const auto &prop : cls.GetProperties())
@@ -314,7 +315,8 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
                          StartsWithIgnoreCase(prop.GetName(), contextWord)))
                     {
                         addedLabels.Add(fullProp);
-                        results.Add({fullProp, fullProp, "Property (" + clsName + ")", TScriptCompletionKind::Property});
+                        results.Add(
+                            {fullProp, fullProp, "Property (" + clsName + ")", TScriptCompletionKind::Property});
                     }
                 }
             }
@@ -419,8 +421,7 @@ TEArray<CodeCompletionItem> TScriptAutoComplete::GetCodeCompletions(const TEStri
     return out;
 }
 
-TEArray<CodeDiagnostic> TScriptAutoComplete::ValidateTScript(const TEString &source,
-                                                             bool allowClassDecl,
+TEArray<CodeDiagnostic> TScriptAutoComplete::ValidateTScript(const TEString &source, bool allowClassDecl,
                                                              bool allowTopLevelVar)
 {
     TEArray<CodeDiagnostic> diagnostics;
@@ -449,10 +450,9 @@ TEArray<CodeDiagnostic> TScriptAutoComplete::ValidateTScript(const TEString &sou
 
 void TScriptAutoComplete::RegisterWithUICodeEdit()
 {
-    UICodeEdit::RegisterDefaultSyntaxHighlighter(
-        ECodeLanguage::TScript,
-        [](const TEString &lineText) -> TEArray<CodeHighlightToken>
-        { return TScriptSyntaxHighlighter::HighlightLine(lineText); });
+    UICodeEdit::RegisterDefaultSyntaxHighlighter(ECodeLanguage::TScript,
+                                                 [](const TEString &lineText) -> TEArray<CodeHighlightToken>
+                                                 { return TScriptSyntaxHighlighter::HighlightLine(lineText); });
 
     UICodeEdit::RegisterDefaultCompletionProvider(
         ECodeLanguage::TScript,
@@ -463,9 +463,9 @@ void TScriptAutoComplete::RegisterWithUICodeEdit()
 
 namespace
 {
-    struct TScriptUICodeEditAutoRegistrar
-    {
-        TScriptUICodeEditAutoRegistrar() { TScriptAutoComplete::RegisterWithUICodeEdit(); }
-    };
-    static TScriptUICodeEditAutoRegistrar s_TScriptUICodeEditAutoRegistrar;
-}
+struct TScriptUICodeEditAutoRegistrar
+{
+    TScriptUICodeEditAutoRegistrar() { TScriptAutoComplete::RegisterWithUICodeEdit(); }
+};
+static TScriptUICodeEditAutoRegistrar s_TScriptUICodeEditAutoRegistrar;
+} // namespace

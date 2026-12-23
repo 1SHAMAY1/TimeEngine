@@ -13,7 +13,7 @@ TEResult<bool, TEString> LoopbackTransport::StartServer(uint16_t port, uint16_t 
     return TEResult<bool, TEString>::Ok(true);
 }
 
-TEResult<bool, TEString> LoopbackTransport::ConnectClient(const TEString& address, uint16_t port)
+TEResult<bool, TEString> LoopbackTransport::ConnectClient(const TEString &address, uint16_t port)
 {
     m_IsServer = false;
     m_IsConnected = true;
@@ -40,7 +40,7 @@ void LoopbackTransport::Disconnect(uint16_t clientId)
 
 void LoopbackTransport::Shutdown()
 {
-    for (auto& pair : m_Peers)
+    for (auto &pair : m_Peers)
     {
         if (auto peer = pair.second.Lock())
         {
@@ -58,7 +58,8 @@ void LoopbackTransport::Shutdown()
 
 void LoopbackTransport::PollEvents(NetEventCallback callback)
 {
-    if (!callback) return;
+    if (!callback)
+        return;
 
     TEArray<NetEvent> eventsToProcess = m_EventQueue;
     m_EventQueue.Clear();
@@ -69,9 +70,10 @@ void LoopbackTransport::PollEvents(NetEventCallback callback)
     }
 }
 
-bool LoopbackTransport::SendPacket(uint16_t clientId, ENetChannel channel, const void* dataBuffer, size_t sizeBytes)
+bool LoopbackTransport::SendPacket(uint16_t clientId, ENetChannel channel, const void *dataBuffer, size_t sizeBytes)
 {
-    if (!m_IsConnected || !dataBuffer || sizeBytes == 0) return false;
+    if (!m_IsConnected || !dataBuffer || sizeBytes == 0)
+        return false;
 
     if (m_PacketLossPct > 0.0f)
     {
@@ -109,7 +111,8 @@ bool LoopbackTransport::SendPacket(uint16_t clientId, ENetChannel channel, const
 
 void LoopbackTransport::ConnectToPeer(TERef<LoopbackTransport> peerTransport)
 {
-    if (!peerTransport) return;
+    if (!peerTransport)
+        return;
 
     if (m_IsServer)
     {
@@ -136,7 +139,8 @@ void LoopbackTransport::ConnectToPeer(TERef<LoopbackTransport> peerTransport)
     }
 }
 
-void LoopbackTransport::DeliverInboundPacket(uint16_t senderClientId, ENetChannel channel, const void* dataBuffer, size_t sizeBytes)
+void LoopbackTransport::DeliverInboundPacket(uint16_t senderClientId, ENetChannel channel, const void *dataBuffer,
+                                             size_t sizeBytes)
 {
     NetEvent evt;
     evt.Type = ENetEventType::DataReceived;

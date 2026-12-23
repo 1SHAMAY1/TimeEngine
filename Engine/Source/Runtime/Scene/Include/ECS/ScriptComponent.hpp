@@ -79,5 +79,3 @@ struct TE_API ScriptComponent : public TComponent
 
     virtual TEString GetClassName() const override { return StaticClassName; }
 };
-
-

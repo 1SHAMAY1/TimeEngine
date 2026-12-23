@@ -47,12 +47,8 @@ inline void WriteU16(void *dstPtr, size_t offset, uint16_t v)
 
 inline void WriteU32(void *dstPtr, size_t offset, uint32_t v)
 {
-    uint8 b[4] = {
-        static_cast<uint8>(v & 0xFFu),
-        static_cast<uint8>((v >> 8) & 0xFFu),
-        static_cast<uint8>((v >> 16) & 0xFFu),
-        static_cast<uint8>((v >> 24) & 0xFFu)
-    };
+    uint8 b[4] = {static_cast<uint8>(v & 0xFFu), static_cast<uint8>((v >> 8) & 0xFFu),
+                  static_cast<uint8>((v >> 16) & 0xFFu), static_cast<uint8>((v >> 24) & 0xFFu)};
     TEMemory::Copy(static_cast<uint8 *>(dstPtr) + offset, b, 4);
 }
 
@@ -67,8 +63,8 @@ inline uint32_t ReadU32(const void *srcPtr, size_t offset)
 {
     uint8 b[4]{};
     TEMemory::Copy(b, static_cast<const uint8 *>(srcPtr) + offset, 4);
-    return static_cast<uint32_t>(b[0]) | (static_cast<uint32_t>(b[1]) << 8) |
-           (static_cast<uint32_t>(b[2]) << 16) | (static_cast<uint32_t>(b[3]) << 24);
+    return static_cast<uint32_t>(b[0]) | (static_cast<uint32_t>(b[1]) << 8) | (static_cast<uint32_t>(b[2]) << 16) |
+           (static_cast<uint32_t>(b[3]) << 24);
 }
 
 #if defined(_WIN32)
@@ -85,10 +81,7 @@ constexpr TESocketNative kInvalidNativeSocket = -1;
 // ============================================================================
 UdpTransport::UdpTransport() = default;
 
-UdpTransport::~UdpTransport()
-{
-    Shutdown();
-}
+UdpTransport::~UdpTransport() { Shutdown(); }
 
 double UdpTransport::GetMonotonicSeconds()
 {
@@ -518,7 +511,8 @@ void UdpTransport::ProcessIncomingDatagram(const RawEndpoint &sender, const void
             PeerState peer;
             peer.ClientId = newId;
             peer.Endpoint = sender;
-            peer.ChallengeToken = static_cast<uint32_t>((nowSec * 1000000.0)) ^ (static_cast<uint32_t>(newId) * 2654435761u);
+            peer.ChallengeToken =
+                static_cast<uint32_t>((nowSec * 1000000.0)) ^ (static_cast<uint32_t>(newId) * 2654435761u);
             peer.LastHeardTimeSec = nowSec;
             m_Peers[newId] = TEMove(peer);
             SendControlPacket(sender, kPktConnectChallenge, 0, 0, 0, m_Peers[newId].ChallengeToken);
@@ -852,10 +846,7 @@ void UdpTransport::PollEvents(NetEventCallback callback)
 // ============================================================================
 NetworkManager::NetworkManager(TERef<ITransport> transport) : m_Transport(transport) {}
 
-NetworkManager::~NetworkManager()
-{
-    Shutdown();
-}
+NetworkManager::~NetworkManager() { Shutdown(); }
 
 bool NetworkManager::StartHost(uint16_t port, uint16_t maxClients)
 {
@@ -937,10 +928,7 @@ void NetworkManager::RegisterClient(ClientId clientId, const TEVector2 &initialP
     state.BytesSentThisTick = 0;
 }
 
-void NetworkManager::UnregisterClient(ClientId clientId)
-{
-    m_Clients.Remove(clientId);
-}
+void NetworkManager::UnregisterClient(ClientId clientId) { m_Clients.Remove(clientId); }
 
 void NetworkManager::UpdateClientPosition(ClientId clientId, const TEVector2 &worldPos)
 {

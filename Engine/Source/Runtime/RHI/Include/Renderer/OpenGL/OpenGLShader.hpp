@@ -6,7 +6,9 @@ class OpenGLShader : public Shader
 public:
     OpenGLShader(const TEString &filepath);
     OpenGLShader(const TEString &vertexSrc, const TEString &fragmentSrc);
-    struct ComputeTag {};
+    struct ComputeTag
+    {
+    };
     OpenGLShader(ComputeTag, const TEString &computeSrc);
     virtual ~OpenGLShader();
 

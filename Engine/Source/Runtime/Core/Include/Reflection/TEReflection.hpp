@@ -37,8 +37,8 @@ enum TETypeFilterFlags : uint32_t
     TETypeFilter_Struct = 1u << 2,
     TETypeFilter_Asset = 1u << 3,
     TETypeFilter_Class = 1u << 4,
-    TETypeFilter_All = TETypeFilter_Primitive | TETypeFilter_Enum | TETypeFilter_Struct |
-                       TETypeFilter_Asset | TETypeFilter_Class
+    TETypeFilter_All =
+        TETypeFilter_Primitive | TETypeFilter_Enum | TETypeFilter_Struct | TETypeFilter_Asset | TETypeFilter_Class
 };
 
 struct TE_API TENetTypeSerializer
@@ -54,22 +54,12 @@ public:
     TEProperty(const TEString &name, const TEString &typeName, size_t offset = 0, size_t size = 0,
                TEFunction<TEString(const void *)> toStringFn = nullptr,
                TEFunction<bool(void *, const TEString &)> fromStringFn = nullptr,
-               TEContainerKind container = TEContainerKind::Single,
-               const TEString &defaultValue = "",
-               uint32_t flags = TEProp_EditAnywhere | TEProp_ScriptReadWrite,
-               const TEString &displayName = "",
+               TEContainerKind container = TEContainerKind::Single, const TEString &defaultValue = "",
+               uint32_t flags = TEProp_EditAnywhere | TEProp_ScriptReadWrite, const TEString &displayName = "",
                const TEString &category = "")
-        : m_Name(name),
-          m_DisplayName(displayName.IsEmpty() ? name : displayName),
-          m_Category(category),
-          m_TypeName(typeName),
-          m_Offset(offset),
-          m_Size(size),
-          m_Container(container),
-          m_Flags(flags),
-          m_DefaultValue(defaultValue),
-          m_ToStringFn(toStringFn),
-          m_FromStringFn(fromStringFn)
+        : m_Name(name), m_DisplayName(displayName.IsEmpty() ? name : displayName), m_Category(category),
+          m_TypeName(typeName), m_Offset(offset), m_Size(size), m_Container(container), m_Flags(flags),
+          m_DefaultValue(defaultValue), m_ToStringFn(toStringFn), m_FromStringFn(fromStringFn)
     {
     }
 
@@ -140,10 +130,7 @@ public:
 
     void SetDrawFunc(TEFunction<bool(void *, const TEString &)> drawFn) { m_DrawFn = TEMove(drawFn); }
     bool HasDrawFunc() const { return m_DrawFn != nullptr; }
-    bool Draw(void *instance, const TEString &label) const
-    {
-        return m_DrawFn ? m_DrawFn(instance, label) : false;
-    }
+    bool Draw(void *instance, const TEString &label) const { return m_DrawFn ? m_DrawFn(instance, label) : false; }
 #else
     bool ShouldDisplay(void *) const { return false; }
     bool HasDrawFunc() const { return false; }
@@ -467,10 +454,7 @@ struct TE_API TEFunctionDesc
         return Call(TESpan<const TScriptValue>(args.Data(), args.Num()));
     }
 
-    TScriptValue operator()(TESpan<const TScriptValue> args) const
-    {
-        return Call(args);
-    }
+    TScriptValue operator()(TESpan<const TScriptValue> args) const { return Call(args); }
 
     bool IsValid() const { return Thunk != nullptr; }
     bool IsNetRPC() const { return (Flags & (TEFunc_NetServer | TEFunc_NetClient | TEFunc_NetMulticast)) != 0; }
@@ -595,11 +579,10 @@ class TE_API TEClass
 public:
     TEClass() = default;
     TEClass(const TEString &name, const TEString &parentName, size_t size,
-            TEFunction<void *()> defaultConstructor = nullptr,
-            TETypeSource source = TETypeSource::Native,
+            TEFunction<void *()> defaultConstructor = nullptr, TETypeSource source = TETypeSource::Native,
             const TEString &sourceAssetPath = "")
-        : m_Name(name), m_ParentName(parentName), m_Size(size), m_Constructor(defaultConstructor),
-          m_Source(source), m_SourceAssetPath(sourceAssetPath)
+        : m_Name(name), m_ParentName(parentName), m_Size(size), m_Constructor(defaultConstructor), m_Source(source),
+          m_SourceAssetPath(sourceAssetPath)
     {
     }
 
@@ -690,8 +673,7 @@ private:
 // =============================================================================
 // C++20 Variadic Reflection Value Converter & Thunk Generators
 // =============================================================================
-template <typename T>
-struct TEValueConverter
+template <typename T> struct TEValueConverter
 {
     static T FromValue(const TScriptValue &val)
     {
@@ -735,7 +717,10 @@ struct TEValueConverter
             return TScriptValue::Vec4(val);
         else if constexpr (std::is_same_v<T, TScriptEntityRef>)
             return TScriptValue::Entity(val.entityID);
-        else if constexpr (requires { val.GetID(); val.IsValid(); })
+        else if constexpr (requires {
+                               val.GetID();
+                               val.IsValid();
+                           })
             return val.IsValid() ? TScriptValue::Entity(static_cast<uint64_t>(val.GetID())) : TScriptValue::Entity(0);
         else if constexpr (std::is_enum_v<T>)
             return TScriptValue::Number(static_cast<double>(static_cast<int64_t>(val)));
@@ -744,8 +729,7 @@ struct TEValueConverter
     }
 };
 
-template <typename T>
-struct TEValueConverter<TEArray<T>>
+template <typename T> struct TEValueConverter<TEArray<T>>
 {
     static TEArray<T> FromValue(const TScriptValue &val)
     {
@@ -770,8 +754,7 @@ struct TEValueConverter<TEArray<T>>
     }
 };
 
-template <typename K, typename V>
-struct TEValueConverter<TEMap<K, V>>
+template <typename K, typename V> struct TEValueConverter<TEMap<K, V>>
 {
     static TEMap<K, V> FromValue(const TScriptValue &val)
     {
@@ -779,7 +762,8 @@ struct TEValueConverter<TEMap<K, V>>
         if (const auto *entries = val.GetMapEntries())
         {
             for (size_t i = 0; i < entries->Num(); ++i)
-                out[TEValueConverter<K>::FromValue((*entries)[i].Key)] = TEValueConverter<V>::FromValue((*entries)[i].Value);
+                out[TEValueConverter<K>::FromValue((*entries)[i].Key)] =
+                    TEValueConverter<V>::FromValue((*entries)[i].Value);
         }
         return out;
     }
@@ -787,17 +771,13 @@ struct TEValueConverter<TEMap<K, V>>
     static TScriptValue ToValue(const TEMap<K, V> &map)
     {
         TScriptValue out = TScriptValue::Map();
-        map.ForEach(
-            [&](const K &k, const V &v)
-            {
-                out.MapSet(TEValueConverter<K>::ToValue(k), TEValueConverter<V>::ToValue(v));
-            });
+        map.ForEach([&](const K &k, const V &v)
+                    { out.MapSet(TEValueConverter<K>::ToValue(k), TEValueConverter<V>::ToValue(v)); });
         return out;
     }
 };
 
-template <typename T>
-struct TEValueConverter<TESet<T>>
+template <typename T> struct TEValueConverter<TESet<T>>
 {
     static TESet<T> FromValue(const TScriptValue &val)
     {
@@ -819,15 +799,13 @@ struct TEValueConverter<TESet<T>>
     }
 };
 
-template <>
-struct TEValueConverter<TScriptValue>
+template <> struct TEValueConverter<TScriptValue>
 {
     static TScriptValue FromValue(const TScriptValue &val) { return val; }
     static TScriptValue ToValue(const TScriptValue &val) { return val; }
 };
 
-template <typename T>
-struct TEValueConverter<T *>
+template <typename T> struct TEValueConverter<T *>
 {
     static T *FromValue(const TScriptValue &val)
     {
@@ -843,8 +821,7 @@ struct TEValueConverter<T *>
     }
 };
 
-template <typename T>
-struct TETypeTraits
+template <typename T> struct TETypeTraits
 {
     static TEString GetName()
     {
@@ -886,22 +863,19 @@ struct TETypeTraits
     static TEContainerKind GetContainerKind() { return TEContainerKind::Single; }
 };
 
-template <typename T>
-struct TETypeTraits<TEArray<T>>
+template <typename T> struct TETypeTraits<TEArray<T>>
 {
     static TEString GetName() { return TETypeTraits<T>::GetName(); }
     static TEContainerKind GetContainerKind() { return TEContainerKind::Array; }
 };
 
-template <typename K, typename V>
-struct TETypeTraits<TEMap<K, V>>
+template <typename K, typename V> struct TETypeTraits<TEMap<K, V>>
 {
     static TEString GetName() { return TETypeTraits<V>::GetName(); }
     static TEContainerKind GetContainerKind() { return TEContainerKind::Map; }
 };
 
-template <typename T>
-struct TETypeTraits<TESet<T>>
+template <typename T> struct TETypeTraits<TESet<T>>
 {
     static TEString GetName() { return TETypeTraits<T>::GetName(); }
     static TEContainerKind GetContainerKind() { return TEContainerKind::Set; }
@@ -929,9 +903,8 @@ public:
     void RegisterEnum(const TEReflectedEnum &en);
     void UnregisterEnum(const TEString &name);
 
-    void RegisterAssetType(const TEString &typeName, const TEArray<TEString> &extensions,
-                           const TEString &iconPath, const TEString &parentType = "Asset",
-                           TETypeSource source = TETypeSource::Native,
+    void RegisterAssetType(const TEString &typeName, const TEArray<TEString> &extensions, const TEString &iconPath,
+                           const TEString &parentType = "Asset", TETypeSource source = TETypeSource::Native,
                            const TEString &sourceAssetPath = "");
     void UnregisterAssetType(const TEString &typeName);
 
@@ -1085,8 +1058,8 @@ inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Ret (*func)(Args...
     {
         return [&]<std::size_t... I>(std::index_sequence<I...>) -> TScriptValue
         {
-            return TEInvokeUnwrapped<Ret>(
-                func, TEArgUnwrapper<Args>(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
+            return TEInvokeUnwrapped<Ret>(func,
+                                          TEArgUnwrapper<Args>(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
         }(std::index_sequence_for<Args...>{});
     };
     return desc;
@@ -1117,9 +1090,9 @@ inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Ret (Class::*method
         Class *obj = static_cast<Class *>(instance);
         return [&]<std::size_t... I>(std::index_sequence<I...>) -> TScriptValue
         {
-            return TEInvokeUnwrapped<Ret>(
-                [obj, method](Args... a) -> Ret { return (obj->*method)(static_cast<Args>(a)...); },
-                TEArgUnwrapper<Args>(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
+            return TEInvokeUnwrapped<Ret>([obj, method](Args... a) -> Ret
+                                          { return (obj->*method)(static_cast<Args>(a)...); },
+                                          TEArgUnwrapper<Args>(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
         }(std::index_sequence_for<Args...>{});
     };
     return desc;
@@ -1150,9 +1123,9 @@ inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Ret (Class::*method
         const Class *obj = static_cast<const Class *>(instance);
         return [&]<std::size_t... I>(std::index_sequence<I...>) -> TScriptValue
         {
-            return TEInvokeUnwrapped<Ret>(
-                [obj, method](Args... a) -> Ret { return (obj->*method)(static_cast<Args>(a)...); },
-                TEArgUnwrapper<Args>(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
+            return TEInvokeUnwrapped<Ret>([obj, method](Args... a) -> Ret
+                                          { return (obj->*method)(static_cast<Args>(a)...); },
+                                          TEArgUnwrapper<Args>(I < rawArgs.size() ? rawArgs[I] : TScriptValue())...);
         }(std::index_sequence_for<Args...>{});
     };
     return desc;
@@ -1173,9 +1146,7 @@ inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Callable &&fn, uint
     else if constexpr (std::is_invocable_r_v<TScriptValue, CleanT, TESpan<const TScriptValue>>)
     {
         desc.Thunk = [callable = TEForward<Callable>(fn)](void *, TESpan<const TScriptValue> args) -> TScriptValue
-        {
-            return callable(args);
-        };
+        { return callable(args); };
     }
     else if constexpr (std::is_invocable_r_v<TScriptValue, CleanT, const TEArray<TScriptValue> &>)
     {
@@ -1297,20 +1268,11 @@ public:
         return s_Instance;
     }
 
-    void Register(const TENativeTypeInfo &info)
-    {
-        m_Types[info.Name] = info;
-    }
+    void Register(const TENativeTypeInfo &info) { m_Types[info.Name] = info; }
 
-    const TENativeTypeInfo *Find(const TEString &name) const
-    {
-        return m_Types.Find(name);
-    }
+    const TENativeTypeInfo *Find(const TEString &name) const { return m_Types.Find(name); }
 
-    bool IsRegistered(const TEString &name) const
-    {
-        return m_Types.Find(name) != nullptr;
-    }
+    bool IsRegistered(const TEString &name) const { return m_Types.Find(name) != nullptr; }
 
     size_t GetCount() const { return m_Types.Size(); }
 
@@ -1318,8 +1280,7 @@ private:
     TEMap<TEString, TENativeTypeInfo> m_Types;
 };
 
-template <typename T>
-struct TENativeTypeAutoRegister
+template <typename T> struct TENativeTypeAutoRegister
 {
     TENativeTypeAutoRegister(const char *typeName, TEString (*toStr)(const void *) = nullptr,
                              bool (*fromStr)(void *, const TEString &) = nullptr)

@@ -140,8 +140,7 @@ void ProjectHubLayer::OnTimeGUIRender()
             // Draw left Chrono Cyan accent bar for active navigation item
             auto dl = TimeGUI::GetWindowDrawList();
             dl.AddRectFilled(TEVector2(btnPos.x, btnPos.y + 4.0f),
-                             TEVector2(btnPos.x + 3.0f, btnPos.y + btnHeight - 4.0f),
-                             0xFFFEBE38, 2.0f);
+                             TEVector2(btnPos.x + 3.0f, btnPos.y + btnHeight - 4.0f), 0xFFFEBE38, 2.0f);
 
             TimeGUI::PopStyleVar();
             TimeGUI::PopStyleColor(4);
@@ -161,8 +160,7 @@ void ProjectHubLayer::OnTimeGUIRender()
             }
             TEVector2 textSz = TimeGUI::CalcTextSize(label);
             TEVector2 textPos(btnPos.x + 14.0f, btnPos.y + (btnHeight - textSz.y) * 0.5f);
-            dl.AddText(textPos, hovered ? TIMEGUI_COL32(235, 240, 248, 255) : TIMEGUI_COL32(175, 182, 196, 255),
-                       label);
+            dl.AddText(textPos, hovered ? TIMEGUI_COL32(235, 240, 248, 255) : TIMEGUI_COL32(175, 182, 196, 255), label);
         }
     };
 
@@ -318,8 +316,7 @@ void ProjectHubLayer::UI_DrawProjectsList()
             }
             else
             {
-                UIIconAtlas::Get().DrawIcon(drawList, "Assets/Core/SceneIcon",
-                                            TEVector2(iconPos.x + 6, iconPos.y + 6),
+                UIIconAtlas::Get().DrawIcon(drawList, "Assets/Core/SceneIcon", TEVector2(iconPos.x + 6, iconPos.y + 6),
                                             TEVector2(iconPos.x + iconSize.x - 6, iconPos.y + iconSize.y - 6));
             }
 
@@ -640,7 +637,9 @@ void ProjectHubLayer::OpenProject(const TEString &path)
         }
         else
         {
-            TE_CORE_ERROR("[ProjectHub] Failed to launch editor process for project: {0}. Falling back to in-process load.", path.c_str());
+            TE_CORE_ERROR(
+                "[ProjectHub] Failed to launch editor process for project: {0}. Falling back to in-process load.",
+                path.c_str());
             if (Project::Load(path))
             {
                 Application::Get().MarkLayerForAddition(CreateRef<EditorLayer>());
@@ -717,7 +716,7 @@ void ProjectHubLayer::SetDarkThemeColors()
     colors[TimeGUICol_HeaderHovered] = TEVector4{0.26f, 0.30f, 0.38f, 0.75f};
     colors[TimeGUICol_HeaderActive] = TEVector4{0.20f, 0.24f, 0.30f, 0.90f};
 
-    colors[TimeGUICol_Button] = TEVector4{0.18f, 0.20f, 0.25f, 0.90f};            // Chrono Slate idle button
+    colors[TimeGUICol_Button] = TEVector4{0.18f, 0.20f, 0.25f, 0.90f};        // Chrono Slate idle button
     colors[TimeGUICol_ButtonHovered] = TEVector4{0.24f, 0.28f, 0.35f, 0.65f}; // Slate highlight on hover
     colors[TimeGUICol_ButtonActive] = TEVector4{0.18f, 0.22f, 0.28f, 0.90f};
 

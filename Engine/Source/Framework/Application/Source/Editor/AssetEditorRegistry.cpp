@@ -440,10 +440,7 @@ void AssetEditorRegistry::OpenAssetPicker(const TEString &targetDirectory)
 
 static uint32 s_DefaultDockID = 0;
 
-void AssetEditorRegistry::SetDefaultDockID(uint32 dockId)
-{
-    s_DefaultDockID = dockId;
-}
+void AssetEditorRegistry::SetDefaultDockID(uint32 dockId) { s_DefaultDockID = dockId; }
 
 void AssetEditorRegistry::OnRender()
 {
@@ -868,7 +865,8 @@ void AssetEditorRegistry::OnTimeGUIRender()
             for (size_t i = 0; i < s_BatchCandidates.Num(); ++i)
             {
                 auto &c = s_BatchCandidates[i];
-                TEString label = c.Config.SourceFilePath.GetFilename() + " -> " + c.Config.TargetAssetName + c.Config.TargetExtension + " [" + c.Config.AssetType + "]";
+                TEString label = c.Config.SourceFilePath.GetFilename() + " -> " + c.Config.TargetAssetName +
+                                 c.Config.TargetExtension + " [" + c.Config.AssetType + "]";
                 TimeGUI::Checkbox(("##BatchCand_" + TEString::FromInt64((int64_t)i)).c_str(), &c.Selected);
                 TimeGUI::SameLine();
                 TimeGUI::Text("%s", label.c_str());
@@ -983,7 +981,8 @@ void AssetEditorRegistry::OpenImportDialog(const TEString &targetDirectory, cons
     s_OpenImportPopupTriggered = true;
 }
 
-void AssetEditorRegistry::OpenBatchImportDialog(const TEString &targetDirectory, const TEArray<TEString> &sourceFilePaths)
+void AssetEditorRegistry::OpenBatchImportDialog(const TEString &targetDirectory,
+                                                const TEArray<TEString> &sourceFilePaths)
 {
     s_BatchCandidates.Clear();
     for (const auto &source : sourceFilePaths)

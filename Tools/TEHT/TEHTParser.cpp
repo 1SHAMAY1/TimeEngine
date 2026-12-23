@@ -95,15 +95,9 @@ std::string StripComments(const std::string &src)
     return out;
 }
 
-bool IsIdentStart(char c)
-{
-    return std::isalpha(static_cast<unsigned char>(c)) || c == '_';
-}
+bool IsIdentStart(char c) { return std::isalpha(static_cast<unsigned char>(c)) || c == '_'; }
 
-bool IsIdentChar(char c)
-{
-    return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
-}
+bool IsIdentChar(char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; }
 
 bool MatchKeyword(const std::string &s, size_t pos, const char *kw)
 {

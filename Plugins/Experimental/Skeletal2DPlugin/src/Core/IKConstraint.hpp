@@ -11,10 +11,10 @@ struct IKConstraint
     TEArray<int> ChainBoneIndices; // Ordered root -> tip (supports 1-bone aim, 2-bone limb, or N-bone FABRIK)
     int TargetBoneIndex = -1;      // Optional target bone; if -1, uses TargetPosition
     TEVector2 TargetPosition = TEVector2(0.0f, 0.0f);
-    float Mix = 1.0f;         // 0.0 = pure FK, 1.0 = pure IK
-    int BendDirection = 1;    // +1 or -1 pole hint for 2-bone chains
-    int MaxIterations = 12;   // FABRIK iterations
-    float Tolerance = 0.5f;   // Stop threshold in pixels
+    float Mix = 1.0f;       // 0.0 = pure FK, 1.0 = pure IK
+    int BendDirection = 1;  // +1 or -1 pole hint for 2-bone chains
+    int MaxIterations = 12; // FABRIK iterations
+    float Tolerance = 0.5f; // Stop threshold in pixels
     bool Enabled = true;
 };
 
@@ -40,10 +40,7 @@ public:
         return angle;
     }
 
-    static float LerpAngle(float a, float b, float t)
-    {
-        return a + WrapAngle(b - a) * t;
-    }
+    static float LerpAngle(float a, float b, float t) { return a + WrapAngle(b - a) * t; }
 
     static TEVector2 GetBoneWorldPos(const BoneNode &bone)
     {
@@ -166,7 +163,8 @@ public:
             TEVector2 perp(-dir.y, dir.x);
             float l0 = lengths[0];
             float l1 = lengths[1];
-            float cosAngle = Clamp((l0 * l0 + distToTarget * distToTarget - l1 * l1) / (2.0f * l0 * distToTarget), -1.0f, 1.0f);
+            float cosAngle =
+                Clamp((l0 * l0 + distToTarget * distToTarget - l1 * l1) / (2.0f * l0 * distToTarget), -1.0f, 1.0f);
             float sinAngle = Sqrt(Max(0.0f, 1.0f - cosAngle * cosAngle));
             float sign = (constraint.BendDirection >= 0) ? 1.0f : -1.0f;
             joints[1] = rootPos + dir * (l0 * cosAngle) + perp * (l0 * sinAngle * sign);

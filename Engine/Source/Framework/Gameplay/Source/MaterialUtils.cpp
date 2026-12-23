@@ -38,8 +38,10 @@ void MaterialUtils::LerpInstanceFloat(const TERef<MaterialInstance> &target, con
 
 void MaterialUtils::SetMaterialQuality(int32 qualityLevel)
 {
-    if (qualityLevel < 0) qualityLevel = 0;
-    if (qualityLevel > 4) qualityLevel = 4;
+    if (qualityLevel < 0)
+        qualityLevel = 0;
+    if (qualityLevel > 4)
+        qualityLevel = 4;
     MaterialLibrary::SetQualityLevel(static_cast<EMaterialQualityLevel>(qualityLevel));
 }
 

@@ -94,7 +94,7 @@ void TEAudioClipAsset::OnContentBrowserCreate(const TEString &path)
 }
 
 bool TEAudioClipAsset::ImportFromSource(const TEString &sourceFilePath, const AssetImportConfig &config,
-                                       const TEString &destinationAssetPath)
+                                        const TEString &destinationAssetPath)
 {
     m_Name = destinationAssetPath.GetStem();
     m_SourceFilePath = sourceFilePath;

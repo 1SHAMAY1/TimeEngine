@@ -7,381 +7,375 @@ TE_REGISTER_ASSET(SkeletalDataAsset);
 
 namespace
 {
-    static TEString EscapeJsonString(const TEString &s)
+static TEString EscapeJsonString(const TEString &s)
+{
+    TEString out;
+    for (size_t i = 0; i < s.Length(); ++i)
     {
-        TEString out;
-        for (size_t i = 0; i < s.Length(); ++i)
-        {
-            char c = s[i];
-            if (c == '\\')
-                out += "\\\\";
-            else if (c == '"')
-                out += "\\\"";
-            else if (c == '\n')
-                out += "\\n";
-            else if (c == '\r')
-                out += "\\r";
-            else if (c == '\t')
-                out += "\\t";
-            else
-                out += c;
-        }
-        return out;
+        char c = s[i];
+        if (c == '\\')
+            out += "\\\\";
+        else if (c == '"')
+            out += "\\\"";
+        else if (c == '\n')
+            out += "\\n";
+        else if (c == '\r')
+            out += "\\r";
+        else if (c == '\t')
+            out += "\\t";
+        else
+            out += c;
+    }
+    return out;
+}
+
+static const char *CurveToString(EasingCurve curve)
+{
+    switch (curve)
+    {
+    case EasingCurve::EaseIn:
+        return "easeIn";
+    case EasingCurve::EaseOut:
+        return "easeOut";
+    case EasingCurve::EaseInOut:
+        return "easeInOut";
+    case EasingCurve::Stepped:
+        return "stepped";
+    case EasingCurve::Linear:
+    default:
+        return "linear";
+    }
+}
+
+static EasingCurve StringToCurve(const TEString &s)
+{
+    if (s == "easeIn")
+        return EasingCurve::EaseIn;
+    if (s == "easeOut")
+        return EasingCurve::EaseOut;
+    if (s == "easeInOut")
+        return EasingCurve::EaseInOut;
+    if (s == "stepped")
+        return EasingCurve::Stepped;
+    return EasingCurve::Linear;
+}
+
+// Minimal self-contained JSON DOM using only TimeEngine standalone types
+enum class MiniJsonType
+{
+    Null,
+    Bool,
+    Number,
+    String,
+    Array,
+    Object
+};
+
+struct MiniJsonValue
+{
+    MiniJsonType Type = MiniJsonType::Null;
+    bool BoolVal = false;
+    double NumVal = 0.0;
+    TEString StrVal;
+    TEArray<MiniJsonValue> ArrVal;
+    TEMap<TEString, MiniJsonValue> ObjVal;
+
+    const MiniJsonValue *Get(const char *key) const
+    {
+        if (Type != MiniJsonType::Object)
+            return nullptr;
+        return ObjVal.Find(TEString(key));
     }
 
-    static const char *CurveToString(EasingCurve curve)
+    TEString AsString(const char *def = "") const { return (Type == MiniJsonType::String) ? StrVal : TEString(def); }
+
+    double AsNumber(double def = 0.0) const { return (Type == MiniJsonType::Number) ? NumVal : def; }
+
+    float AsFloat(float def = 0.0f) const { return TECast<float>(AsNumber(def)); }
+    int AsInt(int def = 0) const { return TECast<int>(AsNumber(def)); }
+    bool AsBool(bool def = false) const { return (Type == MiniJsonType::Bool) ? BoolVal : def; }
+};
+
+class MiniJsonParser
+{
+public:
+    explicit MiniJsonParser(const TEString &src) : m_Src(src.c_str()), m_Len(src.Length()) {}
+
+    bool Parse(MiniJsonValue &outRoot)
     {
-        switch (curve)
-        {
-        case EasingCurve::EaseIn:
-            return "easeIn";
-        case EasingCurve::EaseOut:
-            return "easeOut";
-        case EasingCurve::EaseInOut:
-            return "easeInOut";
-        case EasingCurve::Stepped:
-            return "stepped";
-        case EasingCurve::Linear:
-        default:
-            return "linear";
-        }
+        SkipWhitespace();
+        return ParseValue(outRoot);
     }
 
-    static EasingCurve StringToCurve(const TEString &s)
+private:
+    void SkipWhitespace()
     {
-        if (s == "easeIn")
-            return EasingCurve::EaseIn;
-        if (s == "easeOut")
-            return EasingCurve::EaseOut;
-        if (s == "easeInOut")
-            return EasingCurve::EaseInOut;
-        if (s == "stepped")
-            return EasingCurve::Stepped;
-        return EasingCurve::Linear;
-    }
-
-    // Minimal self-contained JSON DOM using only TimeEngine standalone types
-    enum class MiniJsonType
-    {
-        Null,
-        Bool,
-        Number,
-        String,
-        Array,
-        Object
-    };
-
-    struct MiniJsonValue
-    {
-        MiniJsonType Type = MiniJsonType::Null;
-        bool BoolVal = false;
-        double NumVal = 0.0;
-        TEString StrVal;
-        TEArray<MiniJsonValue> ArrVal;
-        TEMap<TEString, MiniJsonValue> ObjVal;
-
-        const MiniJsonValue *Get(const char *key) const
+        while (m_Pos < m_Len)
         {
-            if (Type != MiniJsonType::Object)
-                return nullptr;
-            return ObjVal.Find(TEString(key));
-        }
-
-        TEString AsString(const char *def = "") const
-        {
-            return (Type == MiniJsonType::String) ? StrVal : TEString(def);
-        }
-
-        double AsNumber(double def = 0.0) const
-        {
-            return (Type == MiniJsonType::Number) ? NumVal : def;
-        }
-
-        float AsFloat(float def = 0.0f) const { return TECast<float>(AsNumber(def)); }
-        int AsInt(int def = 0) const { return TECast<int>(AsNumber(def)); }
-        bool AsBool(bool def = false) const { return (Type == MiniJsonType::Bool) ? BoolVal : def; }
-    };
-
-    class MiniJsonParser
-    {
-    public:
-        explicit MiniJsonParser(const TEString &src) : m_Src(src.c_str()), m_Len(src.Length()) {}
-
-        bool Parse(MiniJsonValue &outRoot)
-        {
-            SkipWhitespace();
-            return ParseValue(outRoot);
-        }
-
-    private:
-        void SkipWhitespace()
-        {
-            while (m_Pos < m_Len)
-            {
-                char c = m_Src[m_Pos];
-                if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
-                    ++m_Pos;
-                else
-                    break;
-            }
-        }
-
-        bool ParseValue(MiniJsonValue &out)
-        {
-            SkipWhitespace();
-            if (m_Pos >= m_Len)
-                return false;
-
             char c = m_Src[m_Pos];
-            if (c == '{')
-                return ParseObject(out);
-            if (c == '[')
-                return ParseArray(out);
+            if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+                ++m_Pos;
+            else
+                break;
+        }
+    }
+
+    bool ParseValue(MiniJsonValue &out)
+    {
+        SkipWhitespace();
+        if (m_Pos >= m_Len)
+            return false;
+
+        char c = m_Src[m_Pos];
+        if (c == '{')
+            return ParseObject(out);
+        if (c == '[')
+            return ParseArray(out);
+        if (c == '"')
+        {
+            out.Type = MiniJsonType::String;
+            return ParseString(out.StrVal);
+        }
+        if (c == 't' && m_Pos + 4 <= m_Len && m_Src[m_Pos + 1] == 'r' && m_Src[m_Pos + 2] == 'u' &&
+            m_Src[m_Pos + 3] == 'e')
+        {
+            out.Type = MiniJsonType::Bool;
+            out.BoolVal = true;
+            m_Pos += 4;
+            return true;
+        }
+        if (c == 'f' && m_Pos + 5 <= m_Len && m_Src[m_Pos + 1] == 'a' && m_Src[m_Pos + 2] == 'l' &&
+            m_Src[m_Pos + 3] == 's' && m_Src[m_Pos + 4] == 'e')
+        {
+            out.Type = MiniJsonType::Bool;
+            out.BoolVal = false;
+            m_Pos += 5;
+            return true;
+        }
+        if (c == 'n' && m_Pos + 4 <= m_Len && m_Src[m_Pos + 1] == 'u' && m_Src[m_Pos + 2] == 'l' &&
+            m_Src[m_Pos + 3] == 'l')
+        {
+            out.Type = MiniJsonType::Null;
+            m_Pos += 4;
+            return true;
+        }
+        if (c == '-' || (c >= '0' && c <= '9'))
+            return ParseNumber(out);
+        return false;
+    }
+
+    bool ParseString(TEString &out)
+    {
+        if (m_Pos >= m_Len || m_Src[m_Pos] != '"')
+            return false;
+        ++m_Pos;
+        out.Clear();
+        while (m_Pos < m_Len)
+        {
+            char c = m_Src[m_Pos++];
             if (c == '"')
-            {
-                out.Type = MiniJsonType::String;
-                return ParseString(out.StrVal);
-            }
-            if (c == 't' && m_Pos + 4 <= m_Len && m_Src[m_Pos + 1] == 'r' && m_Src[m_Pos + 2] == 'u' &&
-                m_Src[m_Pos + 3] == 'e')
-            {
-                out.Type = MiniJsonType::Bool;
-                out.BoolVal = true;
-                m_Pos += 4;
                 return true;
-            }
-            if (c == 'f' && m_Pos + 5 <= m_Len && m_Src[m_Pos + 1] == 'a' && m_Src[m_Pos + 2] == 'l' &&
-                m_Src[m_Pos + 3] == 's' && m_Src[m_Pos + 4] == 'e')
+            if (c == '\\' && m_Pos < m_Len)
             {
-                out.Type = MiniJsonType::Bool;
-                out.BoolVal = false;
-                m_Pos += 5;
-                return true;
-            }
-            if (c == 'n' && m_Pos + 4 <= m_Len && m_Src[m_Pos + 1] == 'u' && m_Src[m_Pos + 2] == 'l' &&
-                m_Src[m_Pos + 3] == 'l')
-            {
-                out.Type = MiniJsonType::Null;
-                m_Pos += 4;
-                return true;
-            }
-            if (c == '-' || (c >= '0' && c <= '9'))
-                return ParseNumber(out);
-            return false;
-        }
-
-        bool ParseString(TEString &out)
-        {
-            if (m_Pos >= m_Len || m_Src[m_Pos] != '"')
-                return false;
-            ++m_Pos;
-            out.Clear();
-            while (m_Pos < m_Len)
-            {
-                char c = m_Src[m_Pos++];
-                if (c == '"')
-                    return true;
-                if (c == '\\' && m_Pos < m_Len)
-                {
-                    char esc = m_Src[m_Pos++];
-                    if (esc == 'n')
-                        out += '\n';
-                    else if (esc == 'r')
-                        out += '\r';
-                    else if (esc == 't')
-                        out += '\t';
-                    else
-                        out += esc;
-                }
+                char esc = m_Src[m_Pos++];
+                if (esc == 'n')
+                    out += '\n';
+                else if (esc == 'r')
+                    out += '\r';
+                else if (esc == 't')
+                    out += '\t';
                 else
-                {
-                    out += c;
-                }
+                    out += esc;
             }
-            return false;
+            else
+            {
+                out += c;
+            }
         }
+        return false;
+    }
 
-        bool ParseNumber(MiniJsonValue &out)
+    bool ParseNumber(MiniJsonValue &out)
+    {
+        size_t start = m_Pos;
+        if (m_Src[m_Pos] == '-')
+            ++m_Pos;
+        while (m_Pos < m_Len && m_Src[m_Pos] >= '0' && m_Src[m_Pos] <= '9')
+            ++m_Pos;
+        if (m_Pos < m_Len && m_Src[m_Pos] == '.')
         {
-            size_t start = m_Pos;
-            if (m_Src[m_Pos] == '-')
+            ++m_Pos;
+            while (m_Pos < m_Len && m_Src[m_Pos] >= '0' && m_Src[m_Pos] <= '9')
+                ++m_Pos;
+        }
+        if (m_Pos < m_Len && (m_Src[m_Pos] == 'e' || m_Src[m_Pos] == 'E'))
+        {
+            ++m_Pos;
+            if (m_Pos < m_Len && (m_Src[m_Pos] == '+' || m_Src[m_Pos] == '-'))
                 ++m_Pos;
             while (m_Pos < m_Len && m_Src[m_Pos] >= '0' && m_Src[m_Pos] <= '9')
                 ++m_Pos;
-            if (m_Pos < m_Len && m_Src[m_Pos] == '.')
-            {
-                ++m_Pos;
-                while (m_Pos < m_Len && m_Src[m_Pos] >= '0' && m_Src[m_Pos] <= '9')
-                    ++m_Pos;
-            }
-            if (m_Pos < m_Len && (m_Src[m_Pos] == 'e' || m_Src[m_Pos] == 'E'))
-            {
-                ++m_Pos;
-                if (m_Pos < m_Len && (m_Src[m_Pos] == '+' || m_Src[m_Pos] == '-'))
-                    ++m_Pos;
-                while (m_Pos < m_Len && m_Src[m_Pos] >= '0' && m_Src[m_Pos] <= '9')
-                    ++m_Pos;
-            }
-            if (m_Pos == start)
-                return false;
-            TEString numStr(m_Src + start, m_Pos - start);
-            out.Type = MiniJsonType::Number;
-            out.NumVal = ParseDoubleSimple(numStr);
-            return true;
         }
+        if (m_Pos == start)
+            return false;
+        TEString numStr(m_Src + start, m_Pos - start);
+        out.Type = MiniJsonType::Number;
+        out.NumVal = ParseDoubleSimple(numStr);
+        return true;
+    }
 
-        static double ParseDoubleSimple(const TEString &s)
+    static double ParseDoubleSimple(const TEString &s)
+    {
+        double val = 0.0;
+        size_t i = 0;
+        size_t n = s.Length();
+        bool neg = false;
+        if (i < n && s[i] == '-')
         {
-            double val = 0.0;
-            size_t i = 0;
-            size_t n = s.Length();
-            bool neg = false;
-            if (i < n && s[i] == '-')
-            {
-                neg = true;
-                ++i;
-            }
+            neg = true;
+            ++i;
+        }
+        while (i < n && s[i] >= '0' && s[i] <= '9')
+        {
+            val = val * 10.0 + (s[i] - '0');
+            ++i;
+        }
+        if (i < n && s[i] == '.')
+        {
+            ++i;
+            double frac = 0.1;
             while (i < n && s[i] >= '0' && s[i] <= '9')
             {
-                val = val * 10.0 + (s[i] - '0');
+                val += (s[i] - '0') * frac;
+                frac *= 0.1;
                 ++i;
             }
-            if (i < n && s[i] == '.')
-            {
-                ++i;
-                double frac = 0.1;
-                while (i < n && s[i] >= '0' && s[i] <= '9')
-                {
-                    val += (s[i] - '0') * frac;
-                    frac *= 0.1;
-                    ++i;
-                }
-            }
-            if (i < n && (s[i] == 'e' || s[i] == 'E'))
-            {
-                ++i;
-                bool expNeg = false;
-                if (i < n && s[i] == '-')
-                {
-                    expNeg = true;
-                    ++i;
-                }
-                else if (i < n && s[i] == '+')
-                {
-                    ++i;
-                }
-                int exp = 0;
-                while (i < n && s[i] >= '0' && s[i] <= '9')
-                {
-                    exp = exp * 10 + (s[i] - '0');
-                    ++i;
-                }
-                double mult = 1.0;
-                for (int k = 0; k < exp; ++k)
-                    mult *= 10.0;
-                val = expNeg ? (val / mult) : (val * mult);
-            }
-            return neg ? -val : val;
         }
-
-        bool ParseArray(MiniJsonValue &out)
+        if (i < n && (s[i] == 'e' || s[i] == 'E'))
         {
-            out.Type = MiniJsonType::Array;
-            ++m_Pos; // '['
+            ++i;
+            bool expNeg = false;
+            if (i < n && s[i] == '-')
+            {
+                expNeg = true;
+                ++i;
+            }
+            else if (i < n && s[i] == '+')
+            {
+                ++i;
+            }
+            int exp = 0;
+            while (i < n && s[i] >= '0' && s[i] <= '9')
+            {
+                exp = exp * 10 + (s[i] - '0');
+                ++i;
+            }
+            double mult = 1.0;
+            for (int k = 0; k < exp; ++k)
+                mult *= 10.0;
+            val = expNeg ? (val / mult) : (val * mult);
+        }
+        return neg ? -val : val;
+    }
+
+    bool ParseArray(MiniJsonValue &out)
+    {
+        out.Type = MiniJsonType::Array;
+        ++m_Pos; // '['
+        SkipWhitespace();
+        if (m_Pos < m_Len && m_Src[m_Pos] == ']')
+        {
+            ++m_Pos;
+            return true;
+        }
+        while (m_Pos < m_Len)
+        {
+            MiniJsonValue elem;
+            if (!ParseValue(elem))
+                return false;
+            out.ArrVal.Add(elem);
             SkipWhitespace();
+            if (m_Pos < m_Len && m_Src[m_Pos] == ',')
+            {
+                ++m_Pos;
+                continue;
+            }
             if (m_Pos < m_Len && m_Src[m_Pos] == ']')
             {
                 ++m_Pos;
                 return true;
             }
-            while (m_Pos < m_Len)
-            {
-                MiniJsonValue elem;
-                if (!ParseValue(elem))
-                    return false;
-                out.ArrVal.Add(elem);
-                SkipWhitespace();
-                if (m_Pos < m_Len && m_Src[m_Pos] == ',')
-                {
-                    ++m_Pos;
-                    continue;
-                }
-                if (m_Pos < m_Len && m_Src[m_Pos] == ']')
-                {
-                    ++m_Pos;
-                    return true;
-                }
-                return false;
-            }
             return false;
         }
+        return false;
+    }
 
-        bool ParseObject(MiniJsonValue &out)
+    bool ParseObject(MiniJsonValue &out)
+    {
+        out.Type = MiniJsonType::Object;
+        ++m_Pos; // '{'
+        SkipWhitespace();
+        if (m_Pos < m_Len && m_Src[m_Pos] == '}')
         {
-            out.Type = MiniJsonType::Object;
-            ++m_Pos; // '{'
+            ++m_Pos;
+            return true;
+        }
+        while (m_Pos < m_Len)
+        {
             SkipWhitespace();
+            TEString key;
+            if (!ParseString(key))
+                return false;
+            SkipWhitespace();
+            if (m_Pos >= m_Len || m_Src[m_Pos] != ':')
+                return false;
+            ++m_Pos;
+            MiniJsonValue val;
+            if (!ParseValue(val))
+                return false;
+            out.ObjVal[key] = val;
+            SkipWhitespace();
+            if (m_Pos < m_Len && m_Src[m_Pos] == ',')
+            {
+                ++m_Pos;
+                continue;
+            }
             if (m_Pos < m_Len && m_Src[m_Pos] == '}')
             {
                 ++m_Pos;
                 return true;
             }
-            while (m_Pos < m_Len)
-            {
-                SkipWhitespace();
-                TEString key;
-                if (!ParseString(key))
-                    return false;
-                SkipWhitespace();
-                if (m_Pos >= m_Len || m_Src[m_Pos] != ':')
-                    return false;
-                ++m_Pos;
-                MiniJsonValue val;
-                if (!ParseValue(val))
-                    return false;
-                out.ObjVal[key] = val;
-                SkipWhitespace();
-                if (m_Pos < m_Len && m_Src[m_Pos] == ',')
-                {
-                    ++m_Pos;
-                    continue;
-                }
-                if (m_Pos < m_Len && m_Src[m_Pos] == '}')
-                {
-                    ++m_Pos;
-                    return true;
-                }
-                return false;
-            }
             return false;
         }
-
-    private:
-        const char *m_Src = nullptr;
-        size_t m_Len = 0;
-        size_t m_Pos = 0;
-    };
-
-    static void WriteColorJson(TEString &json, const TEColor &c)
-    {
-        json += "[" + TEString::FromFloat(c.r, 3) + ", " + TEString::FromFloat(c.g, 3) + ", " +
-                TEString::FromFloat(c.b, 3) + ", " + TEString::FromFloat(c.a, 3) + "]";
+        return false;
     }
 
-    static TEColor ReadColorJson(const MiniJsonValue *v, const TEColor &def = TEColor::White())
-    {
-        if (!v || v->Type != MiniJsonType::Array || v->ArrVal.Num() < 4)
-            return def;
-        return TEColor(v->ArrVal[0].AsFloat(1.0f), v->ArrVal[1].AsFloat(1.0f), v->ArrVal[2].AsFloat(1.0f),
-                       v->ArrVal[3].AsFloat(1.0f));
-    }
+private:
+    const char *m_Src = nullptr;
+    size_t m_Len = 0;
+    size_t m_Pos = 0;
+};
 
-    static TEVector2 ReadVec2Json(const MiniJsonValue *v, const TEVector2 &def = TEVector2(0.0f, 0.0f))
-    {
-        if (!v || v->Type != MiniJsonType::Array || v->ArrVal.Num() < 2)
-            return def;
-        return TEVector2(v->ArrVal[0].AsFloat(def.x), v->ArrVal[1].AsFloat(def.y));
-    }
+static void WriteColorJson(TEString &json, const TEColor &c)
+{
+    json += "[" + TEString::FromFloat(c.r, 3) + ", " + TEString::FromFloat(c.g, 3) + ", " +
+            TEString::FromFloat(c.b, 3) + ", " + TEString::FromFloat(c.a, 3) + "]";
+}
+
+static TEColor ReadColorJson(const MiniJsonValue *v, const TEColor &def = TEColor::White())
+{
+    if (!v || v->Type != MiniJsonType::Array || v->ArrVal.Num() < 4)
+        return def;
+    return TEColor(v->ArrVal[0].AsFloat(1.0f), v->ArrVal[1].AsFloat(1.0f), v->ArrVal[2].AsFloat(1.0f),
+                   v->ArrVal[3].AsFloat(1.0f));
+}
+
+static TEVector2 ReadVec2Json(const MiniJsonValue *v, const TEVector2 &def = TEVector2(0.0f, 0.0f))
+{
+    if (!v || v->Type != MiniJsonType::Array || v->ArrVal.Num() < 2)
+        return def;
+    return TEVector2(v->ArrVal[0].AsFloat(def.x), v->ArrVal[1].AsFloat(def.y));
+}
 } // namespace
 
 SkeletalDataAsset::SkeletalDataAsset() {}
@@ -439,14 +433,17 @@ TEString SkeletalDataAsset::BuildDefaultTemplateJson(const TEString &name)
     json += "  \"version\": \"2.0\",\n";
     json += "  \"name\": \"" + EscapeJsonString(name) + "\",\n";
     json += "  \"bones\": [\n";
-    json += "    {\"index\": 0, \"name\": \"root\", \"parent\": -1, \"length\": 50.0, \"x\": 0.0, \"y\": -50.0, \"rotation\": 0.0, \"scaleX\": 1.0, \"scaleY\": 1.0, \"shear\": 0.0, \"color\": [1.0, 1.0, 1.0, 1.0]},\n";
-    json += "    {\"index\": 1, \"name\": \"torso\", \"parent\": 0, \"length\": 60.0, \"x\": 0.0, \"y\": 50.0, \"rotation\": 0.0, \"scaleX\": 1.0, \"scaleY\": 1.0, \"shear\": 0.0, \"color\": [1.0, 1.0, 1.0, 1.0]}\n";
+    json += "    {\"index\": 0, \"name\": \"root\", \"parent\": -1, \"length\": 50.0, \"x\": 0.0, \"y\": -50.0, "
+            "\"rotation\": 0.0, \"scaleX\": 1.0, \"scaleY\": 1.0, \"shear\": 0.0, \"color\": [1.0, 1.0, 1.0, 1.0]},\n";
+    json += "    {\"index\": 1, \"name\": \"torso\", \"parent\": 0, \"length\": 60.0, \"x\": 0.0, \"y\": 50.0, "
+            "\"rotation\": 0.0, \"scaleX\": 1.0, \"scaleY\": 1.0, \"shear\": 0.0, \"color\": [1.0, 1.0, 1.0, 1.0]}\n";
     json += "  ],\n";
     json += "  \"slots\": [],\n";
     json += "  \"sockets\": [],\n";
     json += "  \"ikConstraints\": [],\n";
     json += "  \"animations\": [\n";
-    json += "    {\"name\": \"idle\", \"duration\": 1.0, \"loop\": true, \"boneTimelines\": [], \"ikTimelines\": [], \"events\": []}\n";
+    json += "    {\"name\": \"idle\", \"duration\": 1.0, \"loop\": true, \"boneTimelines\": [], \"ikTimelines\": [], "
+            "\"events\": []}\n";
     json += "  ]\n";
     json += "}\n";
     return json;
@@ -558,7 +555,8 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
 
                 SkinSlot slot;
                 slot.Index = sObj.Get("index") ? sObj.Get("index")->AsInt(TECast<int>(i)) : TECast<int>(i);
-                slot.Name = sObj.Get("name") ? sObj.Get("name")->AsString() : ("slot_" + TEString::FromInt(TECast<int>(i)));
+                slot.Name =
+                    sObj.Get("name") ? sObj.Get("name")->AsString() : ("slot_" + TEString::FromInt(TECast<int>(i)));
                 slot.BoneIndex = sObj.Get("boneIndex") ? sObj.Get("boneIndex")->AsInt(0) : 0;
                 slot.DrawOrder = sObj.Get("drawOrder") ? sObj.Get("drawOrder")->AsInt(TECast<int>(i)) : TECast<int>(i);
                 slot.Color = ReadColorJson(sObj.Get("color"), TEColor::White());
@@ -575,7 +573,8 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
                             if (aObj.Type != MiniJsonType::Object)
                                 continue;
                             SkinAttachment att;
-                            att.Name = aObj.Get("name") ? aObj.Get("name")->AsString() : ("att_" + TEString::FromInt(TECast<int>(a)));
+                            att.Name = aObj.Get("name") ? aObj.Get("name")->AsString()
+                                                        : ("att_" + TEString::FromInt(TECast<int>(a)));
                             att.Type = AttachmentType::Region;
                             att.Path = aObj.Get("texturePath") ? aObj.Get("texturePath")->AsString() : TEString();
                             att.Offset = ReadVec2Json(aObj.Get("offset"), TEVector2(0.0f, 0.0f));
@@ -603,7 +602,8 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
                 if (skObj.Type != MiniJsonType::Object)
                     continue;
                 BoneSocketDef sk;
-                sk.Name = skObj.Get("name") ? skObj.Get("name")->AsString() : ("socket_" + TEString::FromInt(TECast<int>(i)));
+                sk.Name =
+                    skObj.Get("name") ? skObj.Get("name")->AsString() : ("socket_" + TEString::FromInt(TECast<int>(i)));
                 sk.BoneIndex = skObj.Get("boneIndex") ? skObj.Get("boneIndex")->AsInt(0) : 0;
                 sk.LocalOffset.x = skObj.Get("x") ? skObj.Get("x")->AsFloat(0.0f) : 0.0f;
                 sk.LocalOffset.y = skObj.Get("y") ? skObj.Get("y")->AsFloat(0.0f) : 0.0f;
@@ -624,7 +624,8 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
                 if (ikObj.Type != MiniJsonType::Object)
                     continue;
                 IKConstraint ik;
-                ik.Name = ikObj.Get("name") ? ikObj.Get("name")->AsString() : ("ik_" + TEString::FromInt(TECast<int>(i)));
+                ik.Name =
+                    ikObj.Get("name") ? ikObj.Get("name")->AsString() : ("ik_" + TEString::FromInt(TECast<int>(i)));
                 ik.TargetBoneIndex = ikObj.Get("targetBoneIndex") ? ikObj.Get("targetBoneIndex")->AsInt(-1) : -1;
                 ik.TargetPosition.x = ikObj.Get("targetX") ? ikObj.Get("targetX")->AsFloat(0.0f) : 0.0f;
                 ik.TargetPosition.y = ikObj.Get("targetY") ? ikObj.Get("targetY")->AsFloat(0.0f) : 0.0f;
@@ -657,7 +658,8 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
                 if (aObj.Type != MiniJsonType::Object)
                     continue;
                 auto clip = CreateRef<AnimationClip>();
-                clip->Name = aObj.Get("name") ? aObj.Get("name")->AsString() : ("clip_" + TEString::FromInt(TECast<int>(i)));
+                clip->Name =
+                    aObj.Get("name") ? aObj.Get("name")->AsString() : ("clip_" + TEString::FromInt(TECast<int>(i)));
                 clip->Duration = aObj.Get("duration") ? Max(0.05f, aObj.Get("duration")->AsFloat(1.0f)) : 1.0f;
                 clip->IsLooping = aObj.Get("loop") ? aObj.Get("loop")->AsBool(true) : true;
 
@@ -672,8 +674,9 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
                                 continue;
                             BoneTimeline tl;
                             tl.BoneName = btObj.Get("boneName") ? btObj.Get("boneName")->AsString() : TEString();
-                            tl.BoneIndex = btObj.Get("boneIndex") ? btObj.Get("boneIndex")->AsInt(m_Hierarchy.FindBoneIndex(tl.BoneName))
-                                                                    : m_Hierarchy.FindBoneIndex(tl.BoneName);
+                            tl.BoneIndex = btObj.Get("boneIndex")
+                                               ? btObj.Get("boneIndex")->AsInt(m_Hierarchy.FindBoneIndex(tl.BoneName))
+                                               : m_Hierarchy.FindBoneIndex(tl.BoneName);
 
                             if (const auto *tkArr = btObj.Get("translationKeys"))
                             {
@@ -685,7 +688,8 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
                                         Keyframe<TEVector2> kf;
                                         kf.Time = kObj.Get("time") ? kObj.Get("time")->AsFloat(0.0f) : 0.0f;
                                         kf.Value = ReadVec2Json(kObj.Get("value"));
-                                        kf.Curve = kObj.Get("curve") ? StringToCurve(kObj.Get("curve")->AsString()) : EasingCurve::Linear;
+                                        kf.Curve = kObj.Get("curve") ? StringToCurve(kObj.Get("curve")->AsString())
+                                                                     : EasingCurve::Linear;
                                         tl.TranslationKeys.Add(kf);
                                     }
                                 }
@@ -700,7 +704,8 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
                                         Keyframe<float> kf;
                                         kf.Time = kObj.Get("time") ? kObj.Get("time")->AsFloat(0.0f) : 0.0f;
                                         kf.Value = kObj.Get("value") ? kObj.Get("value")->AsFloat(0.0f) : 0.0f;
-                                        kf.Curve = kObj.Get("curve") ? StringToCurve(kObj.Get("curve")->AsString()) : EasingCurve::Linear;
+                                        kf.Curve = kObj.Get("curve") ? StringToCurve(kObj.Get("curve")->AsString())
+                                                                     : EasingCurve::Linear;
                                         tl.RotationKeys.Add(kf);
                                     }
                                 }
@@ -715,7 +720,8 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
                                         Keyframe<TEVector2> kf;
                                         kf.Time = kObj.Get("time") ? kObj.Get("time")->AsFloat(0.0f) : 0.0f;
                                         kf.Value = ReadVec2Json(kObj.Get("value"), TEVector2(1.0f, 1.0f));
-                                        kf.Curve = kObj.Get("curve") ? StringToCurve(kObj.Get("curve")->AsString()) : EasingCurve::Linear;
+                                        kf.Curve = kObj.Get("curve") ? StringToCurve(kObj.Get("curve")->AsString())
+                                                                     : EasingCurve::Linear;
                                         tl.ScaleKeys.Add(kf);
                                     }
                                 }
@@ -738,7 +744,8 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
                             if (tlObj.Type != MiniJsonType::Object)
                                 continue;
                             IKTimeline tl;
-                            tl.ConstraintName = tlObj.Get("constraintName") ? tlObj.Get("constraintName")->AsString() : TEString();
+                            tl.ConstraintName =
+                                tlObj.Get("constraintName") ? tlObj.Get("constraintName")->AsString() : TEString();
                             if (const auto *mkArr = tlObj.Get("mixKeys"))
                             {
                                 if (mkArr->Type == MiniJsonType::Array)
@@ -749,7 +756,8 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
                                         Keyframe<float> kf;
                                         kf.Time = kObj.Get("time") ? kObj.Get("time")->AsFloat(0.0f) : 0.0f;
                                         kf.Value = kObj.Get("value") ? kObj.Get("value")->AsFloat(1.0f) : 1.0f;
-                                        kf.Curve = kObj.Get("curve") ? StringToCurve(kObj.Get("curve")->AsString()) : EasingCurve::Linear;
+                                        kf.Curve = kObj.Get("curve") ? StringToCurve(kObj.Get("curve")->AsString())
+                                                                     : EasingCurve::Linear;
                                         tl.MixKeys.Add(kf);
                                     }
                                 }
@@ -764,7 +772,8 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
                                         Keyframe<TEVector2> kf;
                                         kf.Time = kObj.Get("time") ? kObj.Get("time")->AsFloat(0.0f) : 0.0f;
                                         kf.Value = ReadVec2Json(kObj.Get("value"));
-                                        kf.Curve = kObj.Get("curve") ? StringToCurve(kObj.Get("curve")->AsString()) : EasingCurve::Linear;
+                                        kf.Curve = kObj.Get("curve") ? StringToCurve(kObj.Get("curve")->AsString())
+                                                                     : EasingCurve::Linear;
                                         tl.TargetOffsetKeys.Add(kf);
                                     }
                                 }
@@ -853,9 +862,12 @@ bool SkeletalDataAsset::SaveToFile(const TEString &path)
             json += "        {\n";
             json += "          \"name\": \"" + EscapeJsonString(att.Name) + "\",\n";
             json += "          \"texturePath\": \"" + EscapeJsonString(att.Path) + "\",\n";
-            json += "          \"offset\": [" + TEString::FromFloat(att.Offset.x, 3) + ", " + TEString::FromFloat(att.Offset.y, 3) + "],\n";
-            json += "          \"size\": [" + TEString::FromFloat(att.Size.x, 3) + ", " + TEString::FromFloat(att.Size.y, 3) + "],\n";
-            json += "          \"scale\": [" + TEString::FromFloat(att.Scale.x, 3) + ", " + TEString::FromFloat(att.Scale.y, 3) + "],\n";
+            json += "          \"offset\": [" + TEString::FromFloat(att.Offset.x, 3) + ", " +
+                    TEString::FromFloat(att.Offset.y, 3) + "],\n";
+            json += "          \"size\": [" + TEString::FromFloat(att.Size.x, 3) + ", " +
+                    TEString::FromFloat(att.Size.y, 3) + "],\n";
+            json += "          \"scale\": [" + TEString::FromFloat(att.Scale.x, 3) + ", " +
+                    TEString::FromFloat(att.Scale.y, 3) + "],\n";
             json += "          \"rotation\": " + TEString::FromFloat(att.Rotation, 5) + ",\n";
             json += "          \"tint\": ";
             WriteColorJson(json, att.Color);
@@ -873,10 +885,12 @@ bool SkeletalDataAsset::SaveToFile(const TEString &path)
     for (size_t i = 0; i < m_Sockets.Num(); ++i)
     {
         const auto &sk = m_Sockets[i];
-        json += "    {\"name\": \"" + EscapeJsonString(sk.Name) + "\", \"boneIndex\": " +
-                TEString::FromInt(sk.BoneIndex) + ", \"x\": " + TEString::FromFloat(sk.LocalOffset.x, 3) +
-                ", \"y\": " + TEString::FromFloat(sk.LocalOffset.y, 3) + ", \"rotation\": " +
-                TEString::FromFloat(sk.LocalRotation, 5) + "}" + TEString(i + 1 < m_Sockets.Num() ? ",\n" : "\n");
+        json += "    {\"name\": \"" + EscapeJsonString(sk.Name) +
+                "\", \"boneIndex\": " + TEString::FromInt(sk.BoneIndex) +
+                ", \"x\": " + TEString::FromFloat(sk.LocalOffset.x, 3) +
+                ", \"y\": " + TEString::FromFloat(sk.LocalOffset.y, 3) +
+                ", \"rotation\": " + TEString::FromFloat(sk.LocalRotation, 5) + "}" +
+                TEString(i + 1 < m_Sockets.Num() ? ",\n" : "\n");
     }
     json += "  ],\n";
 
@@ -948,8 +962,9 @@ bool SkeletalDataAsset::SaveToFile(const TEString &path)
             for (size_t k = 0; k < tl.RotationKeys.Num(); ++k)
             {
                 const auto &kf = tl.RotationKeys[k];
-                json += "{\"time\": " + TEString::FromFloat(kf.Time, 4) + ", \"value\": " +
-                        TEString::FromFloat(kf.Value, 5) + ", \"curve\": \"" + CurveToString(kf.Curve) + "\"}";
+                json += "{\"time\": " + TEString::FromFloat(kf.Time, 4) +
+                        ", \"value\": " + TEString::FromFloat(kf.Value, 5) + ", \"curve\": \"" +
+                        CurveToString(kf.Curve) + "\"}";
                 if (k + 1 < tl.RotationKeys.Num())
                     json += ", ";
             }
@@ -980,8 +995,9 @@ bool SkeletalDataAsset::SaveToFile(const TEString &path)
             for (size_t k = 0; k < tl.MixKeys.Num(); ++k)
             {
                 const auto &kf = tl.MixKeys[k];
-                json += "{\"time\": " + TEString::FromFloat(kf.Time, 4) + ", \"value\": " +
-                        TEString::FromFloat(kf.Value, 4) + ", \"curve\": \"" + CurveToString(kf.Curve) + "\"}";
+                json += "{\"time\": " + TEString::FromFloat(kf.Time, 4) +
+                        ", \"value\": " + TEString::FromFloat(kf.Value, 4) + ", \"curve\": \"" +
+                        CurveToString(kf.Curve) + "\"}";
                 if (k + 1 < tl.MixKeys.Num())
                     json += ", ";
             }

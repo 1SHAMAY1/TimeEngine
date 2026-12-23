@@ -63,10 +63,7 @@ public:
         return found ? *found : TScriptValue::Nil();
     }
 
-    void SetPropertyValue(const TEString &name, const TScriptValue &val)
-    {
-        m_Globals[name] = val;
-    }
+    void SetPropertyValue(const TEString &name, const TScriptValue &val) { m_Globals[name] = val; }
 
 private:
     TScriptValue EvalExpr(const ExprNode &node);

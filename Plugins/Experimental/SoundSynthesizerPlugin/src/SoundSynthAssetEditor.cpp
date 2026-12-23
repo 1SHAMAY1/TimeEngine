@@ -14,7 +14,8 @@ SoundSynthAssetEditor::SoundSynthAssetEditor()
 
 TEString SoundSynthAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "SoundSynth: " + name + "\n"
+    return "SoundSynth: " + name +
+           "\n"
            "EngineMode: Unison\n"
            "Waveform: Sawtooth\n"
            "UnisonVoices: 5\n"
@@ -46,10 +47,7 @@ void SoundSynthAssetEditor::EnsureLoaded(EditorTab &tab)
     }
 }
 
-void SoundSynthAssetEditor::RenderPreviewWaveform()
-{
-    m_Engine.RenderStereoInterleaved(m_ScopeBuffer, 512);
-}
+void SoundSynthAssetEditor::RenderPreviewWaveform() { m_Engine.RenderStereoInterleaved(m_ScopeBuffer, 512); }
 
 void SoundSynthAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
 {
@@ -76,7 +74,7 @@ void SoundSynthAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &stat
             m_Engine.BakeNoteToWav(tab.AssetPath + ".wav", m_LastMidiNote, 2.5f);
     }
     TimeGUI::SameLine();
-    const char *tiers[] = { "Low (Potato)", "Medium", "High", "Ultra", "Auto" };
+    const char *tiers[] = {"Low (Potato)", "Medium", "High", "Ultra", "Auto"};
     int32 tierIdx = static_cast<int32>(m_Engine.Config.QualityTier);
     if (TimeGUI::Combo("Quality", &tierIdx, tiers, 5))
     {
@@ -129,7 +127,7 @@ void SoundSynthAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &stat
     if (TimeGUI::Button("+Oct") && m_Octave < 6)
         m_Octave++;
 
-    static const char *kNoteLabels[13] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B", "C+" };
+    static const char *kNoteLabels[13] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B", "C+"};
     for (int32 i = 0; i < 13; ++i)
     {
         if (i > 0)
@@ -149,12 +147,12 @@ void SoundSynthAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
     (void)state;
     EnsureLoaded(tab);
     TimeGUI::Text("Synthesis Engine");
-    const char *engines[] = { "Unison (SuperSaw)", "FM Synthesis", "Additive Pipe Organ", "Karplus-Strong" };
+    const char *engines[] = {"Unison (SuperSaw)", "FM Synthesis", "Additive Pipe Organ", "Karplus-Strong"};
     int32 engIdx = static_cast<int32>(m_Engine.Config.EngineMode);
     if (TimeGUI::Combo("Engine Mode", &engIdx, engines, 4))
         m_Engine.Config.EngineMode = static_cast<ESynthEngineMode>(engIdx);
 
-    const char *waves[] = { "Sine", "Square", "Sawtooth", "Triangle", "WhiteNoise", "PinkNoise" };
+    const char *waves[] = {"Sine", "Square", "Sawtooth", "Triangle", "WhiteNoise", "PinkNoise"};
     int32 wfIdx = static_cast<int32>(m_Engine.Config.Waveform);
     if (TimeGUI::Combo("Waveform", &wfIdx, waves, 6))
         m_Engine.Config.Waveform = static_cast<EOscWaveform>(wfIdx);
@@ -198,14 +196,12 @@ void SoundSynthAssetEditor::OnDrawBottomRight(EditorTab &tab, DualViewTabState &
 // =========================================================================
 // SoundScoreAssetEditor
 // =========================================================================
-SoundScoreAssetEditor::SoundScoreAssetEditor()
-{
-    m_Score.Prepare(ESynthQualityTier::High);
-}
+SoundScoreAssetEditor::SoundScoreAssetEditor() { m_Score.Prepare(ESynthQualityTier::High); }
 
 TEString SoundScoreAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "SoundScore: " + name + "\n"
+    return "SoundScore: " + name +
+           "\n"
            "BPM: 72.0\n"
            "TimeSignature: 4/4\n"
            "Key: A Minor\n"
@@ -282,7 +278,8 @@ void SoundScoreAssetEditor::OnDrawBottomRight(EditorTab &tab, DualViewTabState &
 // =========================================================================
 TEString SoundModuleAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "SoundModule: " + name + "\n"
+    return "SoundModule: " + name +
+           "\n"
            "---TSCRIPT---\n"
            "on_update(float dt) {\n"
            "    // Reusable DSP / music modulation logic\n"
@@ -292,7 +289,7 @@ TEString SoundModuleAssetEditor::CreateDefaultTemplate(const TEString &name) con
 void SoundModuleAssetEditor::OnDrawBottomRight(EditorTab &tab, DualViewTabState &state)
 {
     TimeGUI::TextColored(TEVector4(0.45f, 0.78f, 1.0f, 1.0f), "Sound Module");
-    static const char *kCategories[] = { "Oscillator", "Filter", "Envelope", "Modulation", "Effect", "Sequencer" };
+    static const char *kCategories[] = {"Oscillator", "Filter", "Envelope", "Modulation", "Effect", "Sequencer"};
     TimeGUI::Combo("Category", &m_ModuleCategoryIndex, kCategories, 6);
     TimeGUI::Separator();
     DrawVariableContainer(tab, state);
@@ -303,7 +300,8 @@ void SoundModuleAssetEditor::OnDrawBottomRight(EditorTab &tab, DualViewTabState 
 // =========================================================================
 TEString SoundParamCollectionAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "SoundParamCollection: " + name + "\n"
+    return "SoundParamCollection: " + name +
+           "\n"
            "Property: CombatIntensity|Float|0.0\n"
            "Property: Underwater|Float|0.0\n";
 }

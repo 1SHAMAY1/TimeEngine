@@ -47,5 +47,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(TimerPreset, "Timer Component", "Utility",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<TimerComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<TimerComponent>(id); })
 #endif

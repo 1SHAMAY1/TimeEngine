@@ -73,7 +73,8 @@ MaterialParamEntry &Material::FindOrAddParam(const TEString &name, EMaterialPara
         if (m_Params[i].NameHash == h && m_Params[i].Name == name)
         {
             m_Params[i].Type = type;
-            if (outIndex) *outIndex = i;
+            if (outIndex)
+                *outIndex = i;
             return m_Params[i];
         }
     }
@@ -83,7 +84,8 @@ MaterialParamEntry &Material::FindOrAddParam(const TEString &name, EMaterialPara
     entry.Type = type;
     m_Params.Add(entry);
     size_t idx = m_Params.Num() - 1;
-    if (outIndex) *outIndex = idx;
+    if (outIndex)
+        *outIndex = idx;
     return m_Params[idx];
 }
 

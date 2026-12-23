@@ -31,8 +31,8 @@ void AdaptiveDifficultyPlugin::RegisterTests()
 
                                    // Negative score clamping
                                    float lowSkill = 0.1f;
-                                   float adjustedLow = Max(0.0f, targetDifficulty + (lowSkill - targetDifficulty) *
-                                                                                            adjustmentSpeed);
+                                   float adjustedLow =
+                                       Max(0.0f, targetDifficulty + (lowSkill - targetDifficulty) * adjustmentSpeed);
                                    TE_CHECK(adjustedLow < targetDifficulty);
                                    TE_CHECK(adjustedLow >= 0.0f);
                                });

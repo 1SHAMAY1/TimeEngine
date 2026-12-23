@@ -32,28 +32,23 @@ public:
         m_StateHistory.Resize(HISTORY_SIZE);
     }
 
-    void RecordInputAndPredict(uint32_t tick, const ClientInputFrame& input, const TEVector2& predictedPos, const TEVector2& predictedVel)
+    void RecordInputAndPredict(uint32_t tick, const ClientInputFrame &input, const TEVector2 &predictedPos,
+                               const TEVector2 &predictedVel)
     {
         size_t index = tick % HISTORY_SIZE;
         m_InputHistory[index] = input;
-        m_StateHistory[index] = { tick, predictedPos, predictedVel };
+        m_StateHistory[index] = {tick, predictedPos, predictedVel};
     }
 
-    using SimulationStepFn = TEFunction<void(const ClientInputFrame &input, float dt, TEVector2 &inOutPos, TEVector2 &inOutVel)>;
+    using SimulationStepFn =
+        TEFunction<void(const ClientInputFrame &input, float dt, TEVector2 &inOutPos, TEVector2 &inOutVel)>;
 
-    bool Reconcile(
-        uint32_t serverTick,
-        const TEVector2& serverPos,
-        const TEVector2& serverVel,
-        TEVector2& outCorrectedPos,
-        TEVector2& outCorrectedVel,
-        uint32_t currentClientTick,
-        uint32_t& outRewindCount,
-        float fixedDt = 0.0166f,
-        SimulationStepFn simStep = nullptr)
+    bool Reconcile(uint32_t serverTick, const TEVector2 &serverPos, const TEVector2 &serverVel,
+                   TEVector2 &outCorrectedPos, TEVector2 &outCorrectedVel, uint32_t currentClientTick,
+                   uint32_t &outRewindCount, float fixedDt = 0.0166f, SimulationStepFn simStep = nullptr)
     {
         size_t index = serverTick % HISTORY_SIZE;
-        const auto& recordedState = m_StateHistory[index];
+        const auto &recordedState = m_StateHistory[index];
 
         float errorSqr = (recordedState.Position - serverPos).LengthSquared();
         if (errorSqr > 0.0025f) // Error tolerance exceeded (> 0.05 units)
@@ -65,7 +60,7 @@ public:
             for (uint32_t t = serverTick + 1; t <= currentClientTick; ++t)
             {
                 size_t replayIdx = t % HISTORY_SIZE;
-                const auto& input = m_InputHistory[replayIdx];
+                const auto &input = m_InputHistory[replayIdx];
 
                 if (simStep)
                 {
@@ -78,7 +73,7 @@ public:
                     outCorrectedPos += outCorrectedVel * fixedDt;
                 }
 
-                m_StateHistory[replayIdx] = { t, outCorrectedPos, outCorrectedVel };
+                m_StateHistory[replayIdx] = {t, outCorrectedPos, outCorrectedVel};
             }
             return true;
         }

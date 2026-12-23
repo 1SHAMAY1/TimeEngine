@@ -44,8 +44,7 @@ public:
                     for (size_t j = i + 1; j < joints.size(); ++j)
                     {
                         float a = joints[j - 1].Angle;
-                        joints[j].Position =
-                            joints[j - 1].Position + TEVector2(Cos(a), Sin(a)) * joints[j - 1].Length;
+                        joints[j].Position = joints[j - 1].Position + TEVector2(Cos(a), Sin(a)) * joints[j - 1].Length;
                     }
                     endEffector = joints.back().Position;
                 }

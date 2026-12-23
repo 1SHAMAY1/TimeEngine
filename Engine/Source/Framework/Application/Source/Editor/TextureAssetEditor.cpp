@@ -99,7 +99,8 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         }
     }
     TimeGUI::SameLine();
-    if (EditorUtils::PrimaryIconButton("Reimport With New Source...", "Assets/Core/FolderIcon", TEVector2(220.0f, 24.0f)))
+    if (EditorUtils::PrimaryIconButton("Reimport With New Source...", "Assets/Core/FolderIcon",
+                                       TEVector2(220.0f, 24.0f)))
     {
         TEString filepath = PlatformUtils::OpenFile(
             "Image Files (*.png;*.jpg;*.jpeg;*.tga;*.bmp)\0*.png;*.jpg;*.jpeg;*.tga;*.bmp\0All Files (*.*)\0*.*\0");
@@ -219,14 +220,14 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
             if (mainW < displaySize.x)
             {
                 drawList.AddImage(texId, TEVector2(canvasPos.x + mainW, canvasPos.y),
-                                  TEVector2(canvasPos.x + displaySize.x, canvasPos.y + mainH),
-                                  TEVector2(1.0f, 0.0f), TEVector2(1.0f, mainV), tintColU32);
+                                  TEVector2(canvasPos.x + displaySize.x, canvasPos.y + mainH), TEVector2(1.0f, 0.0f),
+                                  TEVector2(1.0f, mainV), tintColU32);
             }
             if (mainH < displaySize.y)
             {
                 drawList.AddImage(texId, TEVector2(canvasPos.x, canvasPos.y + mainH),
-                                  TEVector2(canvasPos.x + mainW, canvasPos.y + displaySize.y),
-                                  TEVector2(0.0f, 1.0f), TEVector2(mainU, 1.0f), tintColU32);
+                                  TEVector2(canvasPos.x + mainW, canvasPos.y + displaySize.y), TEVector2(0.0f, 1.0f),
+                                  TEVector2(mainU, 1.0f), tintColU32);
             }
             if (mainW < displaySize.x && mainH < displaySize.y)
             {
@@ -258,10 +259,9 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
                     float u0 = (mirrored && (tx % 2 == 1)) ? 1.0f : 0.0f;
                     float u1 = (mirrored && (tx % 2 == 1)) ? (1.0f - fracX) : fracX;
 
-                    drawList.AddImage(texId,
-                                      TEVector2(canvasPos.x + x0, canvasPos.y + y0),
-                                      TEVector2(canvasPos.x + x1, canvasPos.y + y1),
-                                      TEVector2(u0, v0), TEVector2(u1, v1), tintColU32);
+                    drawList.AddImage(texId, TEVector2(canvasPos.x + x0, canvasPos.y + y0),
+                                      TEVector2(canvasPos.x + x1, canvasPos.y + y1), TEVector2(u0, v0),
+                                      TEVector2(u1, v1), tintColU32);
                 }
             }
         }
@@ -279,8 +279,7 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         float boxW = Min(displaySize.x - 16.0f, Max(s1.x, s2.x) + 20.0f);
         float boxH = s1.y + s2.y + 16.0f;
         drawList.AddRectFilled(TEVector2(cx - boxW * 0.5f, cy - boxH * 0.5f),
-                               TEVector2(cx + boxW * 0.5f, cy + boxH * 0.5f),
-                               TIMEGUI_COL32(18, 20, 28, 225), 4.0f);
+                               TEVector2(cx + boxW * 0.5f, cy + boxH * 0.5f), TIMEGUI_COL32(18, 20, 28, 225), 4.0f);
         drawList.AddText(TEVector2(cx - s1.x * 0.5f, cy - s1.y - 1.0f), TIMEGUI_COL32(230, 95, 90, 255), line1);
         drawList.AddText(TEVector2(cx - s2.x * 0.5f, cy + 2.0f), TIMEGUI_COL32(215, 130, 120, 235), line2);
     }

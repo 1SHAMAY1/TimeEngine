@@ -39,5 +39,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(SubSceneComponent, "Sub-Scene", "Scene",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<SubSceneComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<SubSceneComponent>(id); })
 #endif

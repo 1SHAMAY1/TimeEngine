@@ -48,5 +48,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(AudioSource2DComponent, "Audio Source 2D", "Audio",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<AudioSource2DComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<AudioSource2DComponent>(id); })
 #endif

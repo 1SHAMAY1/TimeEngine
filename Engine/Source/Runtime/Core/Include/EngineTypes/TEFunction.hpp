@@ -7,7 +7,6 @@
 // Provides TEFunction<Signature> alias globally
 // ============================================================================
 
-template <typename Signature>
-using TEFunction = std::function<Signature>;
+template <typename Signature> using TEFunction = std::function<Signature>;
 
 using TEAction = TEFunction<void()>;

@@ -10,62 +10,39 @@
 #include "TestRegistry.hpp"
 
 // ── Helper static functions for zero-overhead TE_FUNCTION reflection ───────
-namespace {
-    static bool TagMatchesTag(const TEString &tag1, const TEString &tag2)
-    {
-        return GameplayTag(tag1).MatchesTag(GameplayTag(tag2));
-    }
-
-    static bool TagIsValid(const TEString &tag)
-    {
-        return GameplayTag(tag).IsValid();
-    }
-
-    static bool TagRegister(const TEString &tag, const TEString &desc)
-    {
-        return GameplayTagManager::Get().RegisterTag(tag, desc).IsValid();
-    }
-
-    static bool TagRemove(const TEString &tag)
-    {
-        return GameplayTagManager::Get().RemoveTag(tag);
-    }
-
-    static bool TagIsRegistered(const TEString &tag)
-    {
-        return GameplayTagManager::Get().IsTagRegistered(tag);
-    }
-
-    static TEString TagGetParent(const TEString &tag)
-    {
-        return GameplayTag(tag).GetParentTag().ToString();
-    }
-
-    static TEString TagGetLeafName(const TEString &tag)
-    {
-        return GameplayTag(tag).GetLeafName();
-    }
-
-    static TEString TagGetRootName(const TEString &tag)
-    {
-        return GameplayTag(tag).GetRootName();
-    }
-
-    static TEString TagGetDescription(const TEString &tag)
-    {
-        return GameplayTagManager::Get().GetTagDescription(GameplayTag(tag));
-    }
-
-    static size_t TagGetCount()
-    {
-        return GameplayTagManager::Get().GetTagCount();
-    }
-
-    static void TagClearAll()
-    {
-        GameplayTagManager::Get().Clear();
-    }
+namespace
+{
+static bool TagMatchesTag(const TEString &tag1, const TEString &tag2)
+{
+    return GameplayTag(tag1).MatchesTag(GameplayTag(tag2));
 }
+
+static bool TagIsValid(const TEString &tag) { return GameplayTag(tag).IsValid(); }
+
+static bool TagRegister(const TEString &tag, const TEString &desc)
+{
+    return GameplayTagManager::Get().RegisterTag(tag, desc).IsValid();
+}
+
+static bool TagRemove(const TEString &tag) { return GameplayTagManager::Get().RemoveTag(tag); }
+
+static bool TagIsRegistered(const TEString &tag) { return GameplayTagManager::Get().IsTagRegistered(tag); }
+
+static TEString TagGetParent(const TEString &tag) { return GameplayTag(tag).GetParentTag().ToString(); }
+
+static TEString TagGetLeafName(const TEString &tag) { return GameplayTag(tag).GetLeafName(); }
+
+static TEString TagGetRootName(const TEString &tag) { return GameplayTag(tag).GetRootName(); }
+
+static TEString TagGetDescription(const TEString &tag)
+{
+    return GameplayTagManager::Get().GetTagDescription(GameplayTag(tag));
+}
+
+static size_t TagGetCount() { return GameplayTagManager::Get().GetTagCount(); }
+
+static void TagClearAll() { GameplayTagManager::Get().Clear(); }
+} // namespace
 
 // ── Declarative Function Auto-Registrations via TE_FUNCTION ──────────────────
 TE_FUNCTION("GameplayTag.MatchesTag", &TagMatchesTag)

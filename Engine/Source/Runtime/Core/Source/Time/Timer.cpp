@@ -31,10 +31,7 @@ void Timer::Resume(const TimerRef &ref)
         s_Timers[ref.id].paused = false;
 }
 
-bool Timer::IsActive(const TimerRef &ref)
-{
-    return s_Timers.Contains(ref.id) && !s_Timers[ref.id].paused;
-}
+bool Timer::IsActive(const TimerRef &ref) { return s_Timers.Contains(ref.id) && !s_Timers[ref.id].paused; }
 
 void Timer::Update(float deltaTime)
 {

@@ -89,17 +89,15 @@ public:
                 break;
             }
             case EDynamicPropType::Asset:
-                AssetFields[p.Name] = p.DefaultValue.IsEmpty()
-                                          ? static_cast<AssetHandle>(0)
-                                          : static_cast<AssetHandle>(p.DefaultValue.ToInt64());
+                AssetFields[p.Name] = p.DefaultValue.IsEmpty() ? static_cast<AssetHandle>(0)
+                                                               : static_cast<AssetHandle>(p.DefaultValue.ToInt64());
                 break;
             }
         }
     }
 };
 
-template <size_t SlotIndex>
-class DynamicSchemaSlotComponent : public DynamicComponentData
+template <size_t SlotIndex> class DynamicSchemaSlotComponent : public DynamicComponentData
 {
 public:
     inline static TEString s_AssignedClassName = "DynamicSchemaSlot";
@@ -252,10 +250,7 @@ public:
         }
     }
 
-    const DynamicComponentSchema *FindSchema(const TEString &className) const
-    {
-        return m_Schemas.Find(className);
-    }
+    const DynamicComponentSchema *FindSchema(const TEString &className) const { return m_Schemas.Find(className); }
 
 private:
     DynamicSchemaRegistry()
@@ -264,8 +259,7 @@ private:
             m_SlotUsed[i] = false;
     }
 
-    template <size_t I>
-    bool BindSlot(size_t targetSlot, const DynamicComponentSchema &schema)
+    template <size_t I> bool BindSlot(size_t targetSlot, const DynamicComponentSchema &schema)
     {
         if constexpr (I >= MaxDynamicSchemas)
         {
@@ -285,12 +279,9 @@ private:
             reg.SetCurrentRegistrationPlugin(schema.OwnerPlugin);
 
             reg.RegisterCustomComponent(
-                schema.ClassName, schema.DisplayName,
-                [](EntityManager *em, EntityID id) -> TComponent *
-                {
-                    return em ? em->AddComponent<SlotComp>(id) : nullptr;
-                },
-                typeid(SlotComp).hash_code(), schema.OwnerPlugin);
+                schema.ClassName, schema.DisplayName, [](EntityManager *em, EntityID id) -> TComponent *
+                { return em ? em->AddComponent<SlotComp>(id) : nullptr; }, typeid(SlotComp).hash_code(),
+                schema.OwnerPlugin);
 
             for (size_t p = 0; p < schema.Properties.Num(); ++p)
             {
@@ -299,9 +290,9 @@ private:
                 switch (prop.Type)
                 {
                 case EDynamicPropType::Int:
-                    reg.RegisterProperty<SlotComp, int>(
-                        schema.ClassName, prop.Name, prop.DisplayName,
-                        [propKey](void *inst) { return &static_cast<SlotComp *>(inst)->IntFields[propKey]; });
+                    reg.RegisterProperty<SlotComp, int>(schema.ClassName, prop.Name, prop.DisplayName,
+                                                        [propKey](void *inst)
+                                                        { return &static_cast<SlotComp *>(inst)->IntFields[propKey]; });
                     break;
                 case EDynamicPropType::Float:
                     reg.RegisterProperty<SlotComp, float>(
@@ -338,13 +329,12 @@ private:
 
             if (!schema.Category.IsEmpty())
             {
-                reg.RegisterEntityPreset(
-                    schema.DisplayName, schema.Category,
-                    [](EntityID id, EntityManager *em)
-                    {
-                        if (em)
-                            em->AddComponent<SlotComp>(id);
-                    });
+                reg.RegisterEntityPreset(schema.DisplayName, schema.Category,
+                                         [](EntityID id, EntityManager *em)
+                                         {
+                                             if (em)
+                                                 em->AddComponent<SlotComp>(id);
+                                         });
             }
 
             reg.SetCurrentRegistrationPlugin(prevOwner);

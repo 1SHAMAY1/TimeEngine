@@ -8,18 +8,18 @@ struct UIAnchor
     TEVector2 Minimum = {0.0f, 0.0f}; // 0.0 = Top/Left, 1.0 = Bottom/Right
     TEVector2 Maximum = {0.0f, 0.0f};
 
-    static UIAnchor TopLeft()      { return {{0.0f, 0.0f}, {0.0f, 0.0f}}; }
-    static UIAnchor TopCenter()    { return {{0.5f, 0.0f}, {0.5f, 0.0f}}; }
-    static UIAnchor TopRight()     { return {{1.0f, 0.0f}, {1.0f, 0.0f}}; }
-    static UIAnchor CenterLeft()   { return {{0.0f, 0.5f}, {0.0f, 0.5f}}; }
-    static UIAnchor Center()       { return {{0.5f, 0.5f}, {0.5f, 0.5f}}; }
-    static UIAnchor CenterRight()  { return {{1.0f, 0.5f}, {1.0f, 0.5f}}; }
-    static UIAnchor BottomLeft()   { return {{0.0f, 1.0f}, {0.0f, 1.0f}}; }
+    static UIAnchor TopLeft() { return {{0.0f, 0.0f}, {0.0f, 0.0f}}; }
+    static UIAnchor TopCenter() { return {{0.5f, 0.0f}, {0.5f, 0.0f}}; }
+    static UIAnchor TopRight() { return {{1.0f, 0.0f}, {1.0f, 0.0f}}; }
+    static UIAnchor CenterLeft() { return {{0.0f, 0.5f}, {0.0f, 0.5f}}; }
+    static UIAnchor Center() { return {{0.5f, 0.5f}, {0.5f, 0.5f}}; }
+    static UIAnchor CenterRight() { return {{1.0f, 0.5f}, {1.0f, 0.5f}}; }
+    static UIAnchor BottomLeft() { return {{0.0f, 1.0f}, {0.0f, 1.0f}}; }
     static UIAnchor BottomCenter() { return {{0.5f, 1.0f}, {0.5f, 1.0f}}; }
-    static UIAnchor BottomRight()  { return {{1.0f, 1.0f}, {1.0f, 1.0f}}; }
-    static UIAnchor StretchFull()  { return {{0.0f, 0.0f}, {1.0f, 1.0f}}; }
+    static UIAnchor BottomRight() { return {{1.0f, 1.0f}, {1.0f, 1.0f}}; }
+    static UIAnchor StretchFull() { return {{0.0f, 0.0f}, {1.0f, 1.0f}}; }
     static UIAnchor StretchHoriz() { return {{0.0f, 0.0f}, {1.0f, 0.0f}}; }
-    static UIAnchor StretchVert()  { return {{0.0f, 0.0f}, {0.0f, 1.0f}}; }
+    static UIAnchor StretchVert() { return {{0.0f, 0.0f}, {0.0f, 1.0f}}; }
 };
 
 // Offsets or Margins relative to anchor points
@@ -39,8 +39,9 @@ struct UIMargin
 struct UICanvasSlot
 {
     UIAnchor Anchors = UIAnchor::TopLeft();
-    UIMargin Offsets = {0.0f, 0.0f, 100.0f, 40.0f}; // If pinned: (PosX, PosY, Width, Height); If stretched: (Left, Top, Right, Bottom)
-    TEVector2 Alignment = {0.0f, 0.0f};             // Pivot point (0..1, e.g. {0.5, 0.5} for center pivot)
+    UIMargin Offsets = {0.0f, 0.0f, 100.0f,
+                        40.0f}; // If pinned: (PosX, PosY, Width, Height); If stretched: (Left, Top, Right, Bottom)
+    TEVector2 Alignment = {0.0f, 0.0f}; // Pivot point (0..1, e.g. {0.5, 0.5} for center pivot)
     int ZOrder = 0;
     bool bAutoSize = false;
 
@@ -53,7 +54,7 @@ struct UICanvasSlot
         float y1 = Anchors.Maximum.y * parentSize.y - Offsets.Bottom;
 
         bool isHorizPinned = (Anchors.Minimum.x == Anchors.Maximum.x);
-        bool isVertPinned  = (Anchors.Minimum.y == Anchors.Maximum.y);
+        bool isVertPinned = (Anchors.Minimum.y == Anchors.Maximum.y);
 
         float finalX = 0.0f;
         float finalY = 0.0f;

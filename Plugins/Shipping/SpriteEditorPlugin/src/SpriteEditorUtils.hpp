@@ -73,10 +73,14 @@ public:
             {
                 if (buffer[TECast<size_t>(y) * TECast<size_t>(width) + TECast<size_t>(x)].w > alphaThreshold)
                 {
-                    if (x < minX) minX = x;
-                    if (y < minY) minY = y;
-                    if (x > maxX) maxX = x;
-                    if (y > maxY) maxY = y;
+                    if (x < minX)
+                        minX = x;
+                    if (y < minY)
+                        minY = y;
+                    if (x > maxX)
+                        maxX = x;
+                    if (y > maxY)
+                        maxY = y;
                 }
             }
         }
@@ -180,12 +184,7 @@ public:
 
     static inline float SampleBayer4x4(int32 x, int32 y)
     {
-        static const int32 kBayer[16] = {
-            0,  8,  2,  10,
-            12, 4,  14, 6,
-            3,  11, 1,  9,
-            15, 7,  13, 5
-        };
+        static const int32 kBayer[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
         const int32 bx = ((x % 4) + 4) % 4;
         const int32 by = ((y % 4) + 4) % 4;
         return (TECast<float>(kBayer[by * 4 + bx]) + 0.5f) / 16.0f;
@@ -243,9 +242,7 @@ public:
             else if (blendMode == 3) // Overlay
             {
                 auto OverlayCh = [](float d, float s) -> float
-                {
-                    return (d < 0.5f) ? (2.0f * d * s) : (1.0f - 2.0f * (1.0f - d) * (1.0f - s));
-                };
+                { return (d < 0.5f) ? (2.0f * d * s) : (1.0f - 2.0f * (1.0f - d) * (1.0f - s)); };
                 br = Clamp(OverlayCh(dst.x, src.x), 0.0f, 1.0f);
                 bg = Clamp(OverlayCh(dst.y, src.y), 0.0f, 1.0f);
                 bb = Clamp(OverlayCh(dst.z, src.z), 0.0f, 1.0f);

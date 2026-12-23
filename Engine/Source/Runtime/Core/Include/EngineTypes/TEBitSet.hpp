@@ -2,8 +2,7 @@
 #include "EngineTypes/TENumeric.hpp"
 #include "EngineTypes/TEPlumbing.hpp"
 
-template <size_t Bits>
-struct TEBitSet
+template <size_t Bits> struct TEBitSet
 {
     static constexpr size_t NumWords = (Bits + 63) / 64;
     uint64 Words[NumWords] = {0};
@@ -23,10 +22,7 @@ struct TEBitSet
         }
     }
 
-    constexpr void Reset(size_t pos)
-    {
-        Set(pos, false);
-    }
+    constexpr void Reset(size_t pos) { Set(pos, false); }
 
     constexpr void Reset()
     {
@@ -34,10 +30,7 @@ struct TEBitSet
             Words[i] = 0;
     }
 
-    constexpr void Clear()
-    {
-        Reset();
-    }
+    constexpr void Clear() { Reset(); }
 
     [[nodiscard]] constexpr bool Test(size_t pos) const
     {
@@ -46,15 +39,9 @@ struct TEBitSet
         return (Words[pos / 64] & (1ULL << (pos % 64))) != 0;
     }
 
-    [[nodiscard]] constexpr bool Has(size_t pos) const
-    {
-        return Test(pos);
-    }
+    [[nodiscard]] constexpr bool Has(size_t pos) const { return Test(pos); }
 
-    [[nodiscard]] constexpr bool operator[](size_t pos) const
-    {
-        return Test(pos);
-    }
+    [[nodiscard]] constexpr bool operator[](size_t pos) const { return Test(pos); }
 
     [[nodiscard]] constexpr size_t Count() const
     {
@@ -81,10 +68,7 @@ struct TEBitSet
         return false;
     }
 
-    [[nodiscard]] constexpr bool None() const
-    {
-        return !Any();
-    }
+    [[nodiscard]] constexpr bool None() const { return !Any(); }
 
     constexpr TEBitSet operator&(const TEBitSet &rhs) const
     {
@@ -128,10 +112,7 @@ struct TEBitSet
         return true;
     }
 
-    constexpr bool operator!=(const TEBitSet &rhs) const
-    {
-        return !(*this == rhs);
-    }
+    constexpr bool operator!=(const TEBitSet &rhs) const { return !(*this == rhs); }
 
     constexpr bool operator<(const TEBitSet &rhs) const
     {
@@ -146,8 +127,7 @@ struct TEBitSet
     }
 };
 
-template <size_t Bits>
-struct TEHash<TEBitSet<Bits>>
+template <size_t Bits> struct TEHash<TEBitSet<Bits>>
 {
     size_t operator()(const TEBitSet<Bits> &mask) const noexcept
     {

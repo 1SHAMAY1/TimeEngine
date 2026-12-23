@@ -79,12 +79,16 @@ public:
         {
             float a0 = kPi * TECast<float>(i) / TECast<float>(kArcSegments);
             float a1 = kPi * TECast<float>(i + 1) / TECast<float>(kArcSegments);
-            TEVector4 top0 = worldTransform * TEVector4(Offset.x + Cos(a0) * r, Offset.y + halfSeg + Sin(a0) * r, 0.0f, 1.0f);
-            TEVector4 top1 = worldTransform * TEVector4(Offset.x + Cos(a1) * r, Offset.y + halfSeg + Sin(a1) * r, 0.0f, 1.0f);
+            TEVector4 top0 =
+                worldTransform * TEVector4(Offset.x + Cos(a0) * r, Offset.y + halfSeg + Sin(a0) * r, 0.0f, 1.0f);
+            TEVector4 top1 =
+                worldTransform * TEVector4(Offset.x + Cos(a1) * r, Offset.y + halfSeg + Sin(a1) * r, 0.0f, 1.0f);
             renderer->DrawLine(TEVector2(top0.x, top0.y), TEVector2(top1.x, top1.y), kThickness, col);
 
-            TEVector4 bot0 = worldTransform * TEVector4(Offset.x + Cos(a0) * r, Offset.y - halfSeg - Sin(a0) * r, 0.0f, 1.0f);
-            TEVector4 bot1 = worldTransform * TEVector4(Offset.x + Cos(a1) * r, Offset.y - halfSeg - Sin(a1) * r, 0.0f, 1.0f);
+            TEVector4 bot0 =
+                worldTransform * TEVector4(Offset.x + Cos(a0) * r, Offset.y - halfSeg - Sin(a0) * r, 0.0f, 1.0f);
+            TEVector4 bot1 =
+                worldTransform * TEVector4(Offset.x + Cos(a1) * r, Offset.y - halfSeg - Sin(a1) * r, 0.0f, 1.0f);
             renderer->DrawLine(TEVector2(bot0.x, bot0.y), TEVector2(bot1.x, bot1.y), kThickness, col);
         }
     }
@@ -92,5 +96,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(CapsuleColliderComponent, "Capsule Collider 2D", "Physics & Collisions",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<CapsuleColliderComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<CapsuleColliderComponent>(id); })
 #endif

@@ -12,8 +12,7 @@
 // ============================================================================
 
 // Atomic wrapper
-template <typename T>
-using TEAtomic = std::atomic<T>;
+template <typename T> using TEAtomic = std::atomic<T>;
 
 // Thread
 using TEThread = std::thread;
@@ -22,24 +21,16 @@ using TEThread = std::thread;
 using TEMutex = std::mutex;
 using TERecursiveMutex = std::recursive_mutex;
 
-template <typename MutexType = TEMutex>
-using TELockGuard = std::lock_guard<MutexType>;
+template <typename MutexType = TEMutex> using TELockGuard = std::lock_guard<MutexType>;
 
-template <typename MutexType = TEMutex>
-using TEUniqueLock = std::unique_lock<MutexType>;
+template <typename MutexType = TEMutex> using TEUniqueLock = std::unique_lock<MutexType>;
 
 // Condition Variable
 using TEConditionVariable = std::condition_variable;
 
-inline void TESleepForMilliseconds(uint32_t ms)
-{
-    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-}
+inline void TESleepForMilliseconds(uint32_t ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
 
-inline void TEYieldThread()
-{
-    std::this_thread::yield();
-}
+inline void TEYieldThread() { std::this_thread::yield(); }
 
 inline uint32_t TEGetHardwareConcurrency()
 {

@@ -28,16 +28,15 @@ DualViewTabState &DualViewAssetEditor::GetOrCreateTabState(EditorTab &tab)
     auto state = CreateRef<DualViewTabState>();
     state->CodeEditor.SetLanguage(ECodeLanguage::TScript);
     state->CodeEditor.SetCompletionProvider(
-        [](const TEString &prefix, const TEString &linePrefix, const TEString &fullSource) {
-            return TScriptAutoComplete::GetCodeCompletions(prefix, linePrefix, fullSource);
-        });
+        [](const TEString &prefix, const TEString &linePrefix, const TEString &fullSource)
+        { return TScriptAutoComplete::GetCodeCompletions(prefix, linePrefix, fullSource); });
 
     TEString assetPath = tab.AssetPath;
     DualViewTabState *rawState = state.get();
-    state->CodeEditor.OnTextChanged = [assetPath](const TEString &) {
-        AssetEditorRegistry::MarkAssetDirty(assetPath, true);
-    };
-    state->CodeEditor.OnValidateRequested = [this, &tab, rawState](const TEString &src) {
+    state->CodeEditor.OnTextChanged = [assetPath](const TEString &)
+    { AssetEditorRegistry::MarkAssetDirty(assetPath, true); };
+    state->CodeEditor.OnValidateRequested = [this, &tab, rawState](const TEString &src)
+    {
         if (rawState)
         {
             ValidateCodeEditor(tab, *rawState, src);
@@ -320,8 +319,8 @@ void DualViewAssetEditor::DrawECSViewportPreview(EditorTab &tab, DualViewTabStat
         uintptr_t texId = fb ? fb->GetColorAttachmentRendererID() : 0;
         if (texId != 0)
         {
-            bool flipY = (RendererAPI::GetAPI() == GraphicsAPI::OpenGL ||
-                          RendererAPI::GetAPI() == GraphicsAPI::OpenGLES);
+            bool flipY =
+                (RendererAPI::GetAPI() == GraphicsAPI::OpenGL || RendererAPI::GetAPI() == GraphicsAPI::OpenGLES);
             TEVector2 uv0 = flipY ? TEVector2(0.0f, 1.0f) : TEVector2(0.0f, 0.0f);
             TEVector2 uv1 = flipY ? TEVector2(1.0f, 0.0f) : TEVector2(1.0f, 1.0f);
             TimeGUI::Image((TimeGUI::TimeGUITextureID)texId, vpSize, uv0, uv1);
@@ -399,7 +398,8 @@ void DualViewAssetEditor::DrawVariableContainer(EditorTab &tab, DualViewTabState
             DualViewVariable v;
             v.Name = trimmed;
             v.TypeName = state.NewVarTypeName.IsEmpty() ? "float" : state.NewVarTypeName;
-            v.Value = DataPropertyValue::CreateDefaultForType(v.TypeName, state.NewVarContainer, state.NewVarKeyTypeName);
+            v.Value =
+                DataPropertyValue::CreateDefaultForType(v.TypeName, state.NewVarContainer, state.NewVarKeyTypeName);
 
             bool replaced = false;
             for (size_t i = 0; i < state.Variables.Num(); ++i)
@@ -432,10 +432,9 @@ void DualViewAssetEditor::DrawVariableContainer(EditorTab &tab, DualViewTabState
         // Side type-color notch pill + hover tooltip
         TEVector2 cursorPos = TimeGUI::GetCursorScreenPos();
         TEColor typeCol = EditorUtils::GetTypeColor(var.TypeName);
-        TimeGUI::GetWindowDrawList().AddRectFilled(
-            TEVector2(cursorPos.x, cursorPos.y + 3.0f),
-            TEVector2(cursorPos.x + 5.0f, cursorPos.y + 18.0f),
-            TimeGUI::ColorConvertFloat4ToU32(typeCol), 2.5f);
+        TimeGUI::GetWindowDrawList().AddRectFilled(TEVector2(cursorPos.x, cursorPos.y + 3.0f),
+                                                   TEVector2(cursorPos.x + 5.0f, cursorPos.y + 18.0f),
+                                                   TimeGUI::ColorConvertFloat4ToU32(typeCol), 2.5f);
         TimeGUI::Dummy(TEVector2(8.0f, 18.0f));
         if (TimeGUI::IsItemHovered())
         {
@@ -542,11 +541,13 @@ void DualViewAssetEditor::DrawECSHierarchy(EditorTab &tab, DualViewTabState &sta
                     continue;
                 sortedComps.Add(&meta);
             }
-            sortedComps.Sort([](const ComponentMetadata *a, const ComponentMetadata *b) {
-                TEString la = a->DisplayName.IsEmpty() ? a->ClassName : a->DisplayName;
-                TEString lb = b->DisplayName.IsEmpty() ? b->ClassName : b->DisplayName;
-                return la < lb;
-            });
+            sortedComps.Sort(
+                [](const ComponentMetadata *a, const ComponentMetadata *b)
+                {
+                    TEString la = a->DisplayName.IsEmpty() ? a->ClassName : a->DisplayName;
+                    TEString lb = b->DisplayName.IsEmpty() ? b->ClassName : b->DisplayName;
+                    return la < lb;
+                });
 
             for (size_t i = 0; i < sortedComps.Num(); ++i)
             {
@@ -813,8 +814,9 @@ void DualViewAssetEditor::SyncCodeEditorReflection(EditorTab &tab, DualViewTabSt
     TEArray<CodeCompletionItem> items;
     TESet<TEString> seenLabels;
 
-    auto addItem = [&](const TEString &label, const TEString &insertText, const TEString &detail,
-                       ECodeCompletionKind kind) {
+    auto addItem =
+        [&](const TEString &label, const TEString &insertText, const TEString &detail, ECodeCompletionKind kind)
+    {
         if (label.IsEmpty() || seenLabels.Contains(label))
             return;
         seenLabels.Add(label);
@@ -879,8 +881,8 @@ void DualViewAssetEditor::SyncCodeEditorReflection(EditorTab &tab, DualViewTabSt
         const ComponentMetadata &meta = pair.second;
         if (meta.IsInternal)
             continue;
-        addItem(meta.ClassName, meta.ClassName,
-                meta.DisplayName.IsEmpty() ? "ECS Component" : meta.DisplayName, ECodeCompletionKind::Type);
+        addItem(meta.ClassName, meta.ClassName, meta.DisplayName.IsEmpty() ? "ECS Component" : meta.DisplayName,
+                ECodeCompletionKind::Type);
     }
 
     state.CodeEditor.SetExtraCompletions(items);
@@ -951,8 +953,8 @@ void DualViewAssetEditor::ValidateCodeEditor(EditorTab &tab, DualViewTabState &s
                 while (pos < codePart.Length())
                 {
                     char ch = codePart[pos];
-                    bool isIdent = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
-                                   (ch >= '0' && ch <= '9') || ch == '_';
+                    bool isIdent =
+                        (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_';
                     if (!isIdent)
                         break;
                     ++pos;
@@ -966,8 +968,8 @@ void DualViewAssetEditor::ValidateCodeEditor(EditorTab &tab, DualViewTabState &s
                     d.Length = TECast<int>(token.Length());
                     d.IsWarning = true;
                     d.Message = "Component '" + token + "' is not attached to this asset's ECS Hierarchy.";
-                    d.Suggestion = "Attach " + token + " in ECS Hierarchy or guard with has_component(\"" + token +
-                                   "\").";
+                    d.Suggestion =
+                        "Attach " + token + " in ECS Hierarchy or guard with has_component(\"" + token + "\").";
                     diags.Add(d);
                 }
             }
@@ -992,7 +994,8 @@ void DualViewAssetEditor::DrawClassDefaults(EditorTab &tab, DualViewTabState &st
     TEArray<TEString> categoryOrder;
     TEMap<TEString, TEArray<ReflectedEntry>> grouped;
 
-    auto collectClassProps = [&](const TEClass *cls, void *instance, const TEString &fallbackCategory) {
+    auto collectClassProps = [&](const TEClass *cls, void *instance, const TEString &fallbackCategory)
+    {
         if (!cls)
             return;
         const auto &props = cls->GetProperties();
@@ -1105,15 +1108,15 @@ void DualViewAssetEditor::DrawClassDefaults(EditorTab &tab, DualViewTabState &st
                                  TEPropertyDrawerRegistry::Get().HasTypeDrawer(prop.GetTypeId()))
                         {
                             modified = TEPropertyDrawerRegistry::Get().DrawByTypeId(
-                                prop.GetTypeId(), memberAddr, widgetLabel, prop.GetContainerKind(), prop.GetKeyTypeId());
+                                prop.GetTypeId(), memberAddr, widgetLabel, prop.GetContainerKind(),
+                                prop.GetKeyTypeId());
                         }
-                        else if (TEPropertyDrawerRegistry::Get().DrawByTypeName(
-                                     prop.GetTypeName(), memberAddr, widgetLabel, prop.GetContainerKind()))
+                        else if (TEPropertyDrawerRegistry::Get().DrawByTypeName(prop.GetTypeName(), memberAddr,
+                                                                                widgetLabel, prop.GetContainerKind()))
                         {
                             modified = true;
                         }
-                        else if (const TEReflectedEnum *en =
-                                     TEReflectionRegistry::Get().FindEnum(prop.GetTypeName()))
+                        else if (const TEReflectedEnum *en = TEReflectionRegistry::Get().FindEnum(prop.GetTypeName()))
                         {
                             int64 currentVal = 0;
                             size_t sz = prop.GetSize();
@@ -1240,8 +1243,8 @@ void DualViewAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     if (TimeGUI::Button("Validate"))
     {
-        auto diags = TScriptAutoComplete::ValidateTScript(
-            state.CodeEditor.GetText(), AllowClassDeclInCode(), AllowTopLevelVarInCode());
+        auto diags = TScriptAutoComplete::ValidateTScript(state.CodeEditor.GetText(), AllowClassDeclInCode(),
+                                                          AllowTopLevelVarInCode());
         state.CodeEditor.SetDiagnostics(diags);
         if (!UsesMultiPaneLayout())
         {

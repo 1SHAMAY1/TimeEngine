@@ -20,8 +20,7 @@ struct GridCell2D
     }
 };
 
-template <>
-struct TEHash<GridCell2D>
+template <> struct TEHash<GridCell2D>
 {
     size_t operator()(const GridCell2D &c) const noexcept
     {
@@ -37,10 +36,8 @@ public:
 
     GridCell2D GetCell(const TEVector2 &worldPos) const
     {
-        return {
-            static_cast<int32_t>(::Floor(worldPos.x / CellSize)),
-            static_cast<int32_t>(::Floor(worldPos.y / CellSize))
-        };
+        return {static_cast<int32_t>(::Floor(worldPos.x / CellSize)),
+                static_cast<int32_t>(::Floor(worldPos.y / CellSize))};
     }
 
     void UpdateEntity(NetId netId, const TEVector2 &worldPos)

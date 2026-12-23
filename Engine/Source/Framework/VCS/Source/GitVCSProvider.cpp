@@ -4,9 +4,7 @@
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 
-GitVCSProvider::GitVCSProvider()
-{
-}
+GitVCSProvider::GitVCSProvider() {}
 
 bool GitVCSProvider::IsInstalled() const
 {
@@ -37,8 +35,10 @@ bool GitVCSProvider::IsRepository(const TEString &repoPath) const
     TEString normalizedRepo = repoPath;
     normalizedRepo.Replace("\\", "/");
 
-    while (toplevel.EndsWith("/")) toplevel = toplevel.Substr(0, toplevel.Length() - 1);
-    while (normalizedRepo.EndsWith("/")) normalizedRepo = normalizedRepo.Substr(0, normalizedRepo.Length() - 1);
+    while (toplevel.EndsWith("/"))
+        toplevel = toplevel.Substr(0, toplevel.Length() - 1);
+    while (normalizedRepo.EndsWith("/"))
+        normalizedRepo = normalizedRepo.Substr(0, normalizedRepo.Length() - 1);
 
     return normalizedRepo.Equals(toplevel, ESearchCase::IgnoreCase);
 }
@@ -46,296 +46,354 @@ bool GitVCSProvider::IsRepository(const TEString &repoPath) const
 void GitVCSProvider::InitializeRepositoryAsync(const TEString &repoPath,
                                                TEFunction<void(bool success, const TEString &err)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [repoPath, callback]() {
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess("git init", repoPath, exitCode, stdOut, stdErr);
-        bool ok = (exitCode == 0);
-        if (callback)
-        {
-            callback(ok, ok ? "" : stdErr);
-        }
-    });
+    TaskSystem::Submit(TaskType::CALC,
+                       [repoPath, callback]()
+                       {
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess("git init", repoPath, exitCode, stdOut, stdErr);
+                           bool ok = (exitCode == 0);
+                           if (callback)
+                           {
+                               callback(ok, ok ? "" : stdErr);
+                           }
+                       });
 }
 
 void GitVCSProvider::GetStatusAsync(const TEString &repoPath,
-                                   TEFunction<void(const TEResult<VCSStatusResult, TEString> &)> callback)
+                                    TEFunction<void(const TEResult<VCSStatusResult, TEString> &)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [this, repoPath, callback]() {
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess("git status --porcelain=v2 --branch", repoPath, exitCode, stdOut, stdErr);
+    TaskSystem::Submit(TaskType::CALC,
+                       [this, repoPath, callback]()
+                       {
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess("git status --porcelain=v2 --branch", repoPath, exitCode,
+                                                         stdOut, stdErr);
 
-        if (exitCode != 0)
-        {
-            if (callback) callback(TEResult<VCSStatusResult, TEString>::Err(stdErr));
-            return;
-        }
+                           if (exitCode != 0)
+                           {
+                               if (callback)
+                                   callback(TEResult<VCSStatusResult, TEString>::Err(stdErr));
+                               return;
+                           }
 
-        VCSStatusResult status = ParsePorcelainV2(stdOut);
-        status.IsRepository = true;
-        status.ProviderType = EVCSProviderType::Git;
+                           VCSStatusResult status = ParsePorcelainV2(stdOut);
+                           status.IsRepository = true;
+                           status.ProviderType = EVCSProviderType::Git;
 
-        if (callback) callback(TEResult<VCSStatusResult, TEString>::Ok(status));
-    });
+                           if (callback)
+                               callback(TEResult<VCSStatusResult, TEString>::Ok(status));
+                       });
 }
 
 void GitVCSProvider::StageFilesAsync(const TEString &repoPath, const TEArray<TEString> &relativePaths,
-                                    TEFunction<void(bool success, const TEString &err)> callback)
+                                     TEFunction<void(bool success, const TEString &err)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [repoPath, relativePaths, callback]() {
-        TEString cmd = "git add";
-        if (relativePaths.Num() == 0)
-        {
-            cmd += " -A";
-        }
-        else
-        {
-            for (size_t i = 0; i < relativePaths.Num(); ++i)
-            {
-                cmd += " \"" + relativePaths[i] + "\"";
-            }
-        }
+    TaskSystem::Submit(TaskType::CALC,
+                       [repoPath, relativePaths, callback]()
+                       {
+                           TEString cmd = "git add";
+                           if (relativePaths.Num() == 0)
+                           {
+                               cmd += " -A";
+                           }
+                           else
+                           {
+                               for (size_t i = 0; i < relativePaths.Num(); ++i)
+                               {
+                                   cmd += " \"" + relativePaths[i] + "\"";
+                               }
+                           }
 
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
-        bool ok = (exitCode == 0);
-        if (callback) callback(ok, ok ? "" : stdErr);
-    });
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
+                           bool ok = (exitCode == 0);
+                           if (callback)
+                               callback(ok, ok ? "" : stdErr);
+                       });
 }
 
 void GitVCSProvider::UnstageFilesAsync(const TEString &repoPath, const TEArray<TEString> &relativePaths,
-                                      TEFunction<void(bool success, const TEString &err)> callback)
+                                       TEFunction<void(bool success, const TEString &err)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [repoPath, relativePaths, callback]() {
-        TEString cmd = "git restore --staged";
-        if (relativePaths.Num() == 0)
-        {
-            cmd += " .";
-        }
-        else
-        {
-            for (size_t i = 0; i < relativePaths.Num(); ++i)
-            {
-                cmd += " \"" + relativePaths[i] + "\"";
-            }
-        }
+    TaskSystem::Submit(TaskType::CALC,
+                       [repoPath, relativePaths, callback]()
+                       {
+                           TEString cmd = "git restore --staged";
+                           if (relativePaths.Num() == 0)
+                           {
+                               cmd += " .";
+                           }
+                           else
+                           {
+                               for (size_t i = 0; i < relativePaths.Num(); ++i)
+                               {
+                                   cmd += " \"" + relativePaths[i] + "\"";
+                               }
+                           }
 
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
-        bool ok = (exitCode == 0);
-        if (callback) callback(ok, ok ? "" : stdErr);
-    });
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
+                           bool ok = (exitCode == 0);
+                           if (callback)
+                               callback(ok, ok ? "" : stdErr);
+                       });
 }
 
 void GitVCSProvider::DiscardFilesAsync(const TEString &repoPath, const TEArray<TEString> &relativePaths,
-                                      TEFunction<void(bool success, const TEString &err)> callback)
+                                       TEFunction<void(bool success, const TEString &err)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [repoPath, relativePaths, callback]() {
-        TEString cmd = "git restore";
-        if (relativePaths.Num() == 0)
-        {
-            cmd += " .";
-        }
-        else
-        {
-            for (size_t i = 0; i < relativePaths.Num(); ++i)
-            {
-                cmd += " \"" + relativePaths[i] + "\"";
-            }
-        }
+    TaskSystem::Submit(TaskType::CALC,
+                       [repoPath, relativePaths, callback]()
+                       {
+                           TEString cmd = "git restore";
+                           if (relativePaths.Num() == 0)
+                           {
+                               cmd += " .";
+                           }
+                           else
+                           {
+                               for (size_t i = 0; i < relativePaths.Num(); ++i)
+                               {
+                                   cmd += " \"" + relativePaths[i] + "\"";
+                               }
+                           }
 
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
-        bool ok = (exitCode == 0);
-        if (callback) callback(ok, ok ? "" : stdErr);
-    });
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
+                           bool ok = (exitCode == 0);
+                           if (callback)
+                               callback(ok, ok ? "" : stdErr);
+                       });
 }
 
 void GitVCSProvider::CommitAsync(const TEString &repoPath, const TEString &message,
-                                TEFunction<void(bool success, const TEString &err)> callback)
+                                 TEFunction<void(bool success, const TEString &err)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [repoPath, message, callback]() {
-        TEString safeMsg = message;
-        safeMsg.Replace("\"", "\\\"");
-        TEString cmd = "git commit -m \"" + safeMsg + "\"";
+    TaskSystem::Submit(TaskType::CALC,
+                       [repoPath, message, callback]()
+                       {
+                           TEString safeMsg = message;
+                           safeMsg.Replace("\"", "\\\"");
+                           TEString cmd = "git commit -m \"" + safeMsg + "\"";
 
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
-        bool ok = (exitCode == 0);
-        if (callback) callback(ok, ok ? "" : stdErr);
-    });
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
+                           bool ok = (exitCode == 0);
+                           if (callback)
+                               callback(ok, ok ? "" : stdErr);
+                       });
 }
 
-void GitVCSProvider::FetchAsync(const TEString &repoPath,
-                               TEFunction<void(bool success, const TEString &err)> callback)
+void GitVCSProvider::FetchAsync(const TEString &repoPath, TEFunction<void(bool success, const TEString &err)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [repoPath, callback]() {
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess("git fetch --all --prune", repoPath, exitCode, stdOut, stdErr);
-        bool ok = (exitCode == 0);
-        if (callback) callback(ok, ok ? "" : stdErr);
-    });
+    TaskSystem::Submit(TaskType::CALC,
+                       [repoPath, callback]()
+                       {
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess("git fetch --all --prune", repoPath, exitCode, stdOut, stdErr);
+                           bool ok = (exitCode == 0);
+                           if (callback)
+                               callback(ok, ok ? "" : stdErr);
+                       });
 }
 
 void GitVCSProvider::PullAsync(const TEString &repoPath, const TEString &remote, const TEString &branch,
-                              TEFunction<void(bool success, const TEString &err)> callback)
+                               TEFunction<void(bool success, const TEString &err)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [repoPath, remote, branch, callback]() {
-        TEString cmd = "git pull";
-        if (!remote.IsEmpty()) cmd += " " + remote;
-        if (!branch.IsEmpty()) cmd += " " + branch;
+    TaskSystem::Submit(TaskType::CALC,
+                       [repoPath, remote, branch, callback]()
+                       {
+                           TEString cmd = "git pull";
+                           if (!remote.IsEmpty())
+                               cmd += " " + remote;
+                           if (!branch.IsEmpty())
+                               cmd += " " + branch;
 
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
-        bool ok = (exitCode == 0);
-        if (callback) callback(ok, ok ? "" : stdErr);
-    });
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
+                           bool ok = (exitCode == 0);
+                           if (callback)
+                               callback(ok, ok ? "" : stdErr);
+                       });
 }
 
 void GitVCSProvider::PushAsync(const TEString &repoPath, const TEString &remote, const TEString &branch,
-                              TEFunction<void(bool success, const TEString &err)> callback)
+                               TEFunction<void(bool success, const TEString &err)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [repoPath, remote, branch, callback]() {
-        TEString cmd = "git push";
-        if (!remote.IsEmpty()) cmd += " " + remote;
-        if (!branch.IsEmpty()) cmd += " " + branch;
+    TaskSystem::Submit(TaskType::CALC,
+                       [repoPath, remote, branch, callback]()
+                       {
+                           TEString cmd = "git push";
+                           if (!remote.IsEmpty())
+                               cmd += " " + remote;
+                           if (!branch.IsEmpty())
+                               cmd += " " + branch;
 
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
-        bool ok = (exitCode == 0);
-        if (callback) callback(ok, ok ? "" : stdErr);
-    });
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
+                           bool ok = (exitCode == 0);
+                           if (callback)
+                               callback(ok, ok ? "" : stdErr);
+                       });
 }
 
 void GitVCSProvider::StashSaveAsync(const TEString &repoPath, const TEString &message,
-                                   TEFunction<void(bool success, const TEString &err)> callback)
+                                    TEFunction<void(bool success, const TEString &err)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [repoPath, message, callback]() {
-        TEString cmd = "git stash push";
-        if (!message.IsEmpty())
-        {
-            TEString safeMsg = message;
-            safeMsg.Replace("\"", "\\\"");
-            cmd += " -m \"" + safeMsg + "\"";
-        }
+    TaskSystem::Submit(TaskType::CALC,
+                       [repoPath, message, callback]()
+                       {
+                           TEString cmd = "git stash push";
+                           if (!message.IsEmpty())
+                           {
+                               TEString safeMsg = message;
+                               safeMsg.Replace("\"", "\\\"");
+                               cmd += " -m \"" + safeMsg + "\"";
+                           }
 
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
-        bool ok = (exitCode == 0);
-        if (callback) callback(ok, ok ? "" : stdErr);
-    });
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
+                           bool ok = (exitCode == 0);
+                           if (callback)
+                               callback(ok, ok ? "" : stdErr);
+                       });
 }
 
 void GitVCSProvider::StashPopAsync(const TEString &repoPath,
-                                  TEFunction<void(bool success, const TEString &err)> callback)
+                                   TEFunction<void(bool success, const TEString &err)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [repoPath, callback]() {
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess("git stash pop", repoPath, exitCode, stdOut, stdErr);
-        bool ok = (exitCode == 0);
-        if (callback) callback(ok, ok ? "" : stdErr);
-    });
+    TaskSystem::Submit(TaskType::CALC,
+                       [repoPath, callback]()
+                       {
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess("git stash pop", repoPath, exitCode, stdOut, stdErr);
+                           bool ok = (exitCode == 0);
+                           if (callback)
+                               callback(ok, ok ? "" : stdErr);
+                       });
 }
 
 void GitVCSProvider::GetLogAsync(const TEString &repoPath, int32_t maxCount,
-                                TEFunction<void(const TEResult<TEArray<VCSCommitInfo>, TEString> &)> callback)
+                                 TEFunction<void(const TEResult<TEArray<VCSCommitInfo>, TEString> &)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [this, repoPath, maxCount, callback]() {
-        int count = (maxCount > 0) ? maxCount : 50;
-        TEString cmd = "git log --pretty=format:\"%H|%h|%an|%ae|%ct|%s|%P\" -n " + TEString::FromInt(count);
+    TaskSystem::Submit(TaskType::CALC,
+                       [this, repoPath, maxCount, callback]()
+                       {
+                           int count = (maxCount > 0) ? maxCount : 50;
+                           TEString cmd =
+                               "git log --pretty=format:\"%H|%h|%an|%ae|%ct|%s|%P\" -n " + TEString::FromInt(count);
 
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
 
-        if (exitCode != 0)
-        {
-            if (callback) callback(TEResult<TEArray<VCSCommitInfo>, TEString>::Err(stdErr));
-            return;
-        }
+                           if (exitCode != 0)
+                           {
+                               if (callback)
+                                   callback(TEResult<TEArray<VCSCommitInfo>, TEString>::Err(stdErr));
+                               return;
+                           }
 
-        TEArray<VCSCommitInfo> commits = ParseGitLog(stdOut);
-        if (callback) callback(TEResult<TEArray<VCSCommitInfo>, TEString>::Ok(commits));
-    });
+                           TEArray<VCSCommitInfo> commits = ParseGitLog(stdOut);
+                           if (callback)
+                               callback(TEResult<TEArray<VCSCommitInfo>, TEString>::Ok(commits));
+                       });
 }
 
 void GitVCSProvider::GetDiffAsync(const TEString &repoPath, const TEString &filePath, bool staged,
-                                 TEFunction<void(const TEResult<VCSFileDiff, TEString> &)> callback)
+                                  TEFunction<void(const TEResult<VCSFileDiff, TEString> &)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [this, repoPath, filePath, staged, callback]() {
-        TEString cmd = "git diff --unified=3";
-        if (staged) cmd += " --staged";
-        if (!filePath.IsEmpty()) cmd += " -- \"" + filePath + "\"";
+    TaskSystem::Submit(TaskType::CALC,
+                       [this, repoPath, filePath, staged, callback]()
+                       {
+                           TEString cmd = "git diff --unified=3";
+                           if (staged)
+                               cmd += " --staged";
+                           if (!filePath.IsEmpty())
+                               cmd += " -- \"" + filePath + "\"";
 
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
 
-        if (exitCode != 0)
-        {
-            if (callback) callback(TEResult<VCSFileDiff, TEString>::Err(stdErr));
-            return;
-        }
+                           if (exitCode != 0)
+                           {
+                               if (callback)
+                                   callback(TEResult<VCSFileDiff, TEString>::Err(stdErr));
+                               return;
+                           }
 
-        VCSFileDiff diff = ParseGitDiff(stdOut, filePath);
-        if (callback) callback(TEResult<VCSFileDiff, TEString>::Ok(diff));
-    });
+                           VCSFileDiff diff = ParseGitDiff(stdOut, filePath);
+                           if (callback)
+                               callback(TEResult<VCSFileDiff, TEString>::Ok(diff));
+                       });
 }
 
 void GitVCSProvider::GetBranchesAsync(const TEString &repoPath,
-                                     TEFunction<void(const TEResult<TEArray<VCSBranchInfo>, TEString> &)> callback)
+                                      TEFunction<void(const TEResult<TEArray<VCSBranchInfo>, TEString> &)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [this, repoPath, callback]() {
-        TEString cmd = "git branch -a --format=\"%(refname:short)|%(upstream:short)|%(HEAD)\"";
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
+    TaskSystem::Submit(TaskType::CALC,
+                       [this, repoPath, callback]()
+                       {
+                           TEString cmd = "git branch -a --format=\"%(refname:short)|%(upstream:short)|%(HEAD)\"";
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
 
-        if (exitCode != 0)
-        {
-            if (callback) callback(TEResult<TEArray<VCSBranchInfo>, TEString>::Err(stdErr));
-            return;
-        }
+                           if (exitCode != 0)
+                           {
+                               if (callback)
+                                   callback(TEResult<TEArray<VCSBranchInfo>, TEString>::Err(stdErr));
+                               return;
+                           }
 
-        TEArray<VCSBranchInfo> branches = ParseGitBranches(stdOut);
-        if (callback) callback(TEResult<TEArray<VCSBranchInfo>, TEString>::Ok(branches));
-    });
+                           TEArray<VCSBranchInfo> branches = ParseGitBranches(stdOut);
+                           if (callback)
+                               callback(TEResult<TEArray<VCSBranchInfo>, TEString>::Ok(branches));
+                       });
 }
 
 void GitVCSProvider::CreateBranchAsync(const TEString &repoPath, const TEString &branchName,
-                                      TEFunction<void(bool success, const TEString &err)> callback)
+                                       TEFunction<void(bool success, const TEString &err)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [repoPath, branchName, callback]() {
-        TEString cmd = "git checkout -b \"" + branchName + "\"";
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
-        bool ok = (exitCode == 0);
-        if (callback) callback(ok, ok ? "" : stdErr);
-    });
+    TaskSystem::Submit(TaskType::CALC,
+                       [repoPath, branchName, callback]()
+                       {
+                           TEString cmd = "git checkout -b \"" + branchName + "\"";
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
+                           bool ok = (exitCode == 0);
+                           if (callback)
+                               callback(ok, ok ? "" : stdErr);
+                       });
 }
 
 void GitVCSProvider::SwitchBranchAsync(const TEString &repoPath, const TEString &branchName,
-                                      TEFunction<void(bool success, const TEString &err)> callback)
+                                       TEFunction<void(bool success, const TEString &err)> callback)
 {
-    TaskSystem::Submit(TaskType::CALC, [repoPath, branchName, callback]() {
-        TEString cmd = "git checkout \"" + branchName + "\"";
-        int exitCode = 0;
-        TEString stdOut, stdErr;
-        PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
-        bool ok = (exitCode == 0);
-        if (callback) callback(ok, ok ? "" : stdErr);
-    });
+    TaskSystem::Submit(TaskType::CALC,
+                       [repoPath, branchName, callback]()
+                       {
+                           TEString cmd = "git checkout \"" + branchName + "\"";
+                           int exitCode = 0;
+                           TEString stdOut, stdErr;
+                           PlatformUtils::ExecuteProcess(cmd, repoPath, exitCode, stdOut, stdErr);
+                           bool ok = (exitCode == 0);
+                           if (callback)
+                               callback(ok, ok ? "" : stdErr);
+                       });
 }
 
 // -----------------------------------------------------------------------------
@@ -346,14 +404,22 @@ static EVCSFileStatus CharToStatus(char c)
 {
     switch (c)
     {
-        case 'M': return EVCSFileStatus::Modified;
-        case 'A': return EVCSFileStatus::Added;
-        case 'D': return EVCSFileStatus::Deleted;
-        case 'R': return EVCSFileStatus::Renamed;
-        case '?': return EVCSFileStatus::Untracked;
-        case 'U': return EVCSFileStatus::Conflicted;
-        case '!': return EVCSFileStatus::Ignored;
-        default: return EVCSFileStatus::Unmodified;
+    case 'M':
+        return EVCSFileStatus::Modified;
+    case 'A':
+        return EVCSFileStatus::Added;
+    case 'D':
+        return EVCSFileStatus::Deleted;
+    case 'R':
+        return EVCSFileStatus::Renamed;
+    case '?':
+        return EVCSFileStatus::Untracked;
+    case 'U':
+        return EVCSFileStatus::Conflicted;
+    case '!':
+        return EVCSFileStatus::Ignored;
+    default:
+        return EVCSFileStatus::Unmodified;
     }
 }
 
@@ -367,7 +433,8 @@ VCSStatusResult GitVCSProvider::ParsePorcelainV2(const TEString &output)
     for (size_t i = 0; i < lines.Num(); ++i)
     {
         TEString line = lines[i].Trim();
-        if (line.IsEmpty()) continue;
+        if (line.IsEmpty())
+            continue;
 
         if (line.StartsWith("# branch.head "))
         {
@@ -403,7 +470,8 @@ VCSStatusResult GitVCSProvider::ParsePorcelainV2(const TEString &output)
                 {
                     item.StagedStatus = CharToStatus(xy[0]);
                     item.WorkingStatus = CharToStatus(xy[1]);
-                    item.IsStaged = (item.StagedStatus != EVCSFileStatus::Unmodified && item.StagedStatus != EVCSFileStatus::Untracked);
+                    item.IsStaged = (item.StagedStatus != EVCSFileStatus::Unmodified &&
+                                     item.StagedStatus != EVCSFileStatus::Untracked);
                 }
                 result.ChangedFiles.Add(item);
             }
@@ -442,7 +510,8 @@ TEArray<VCSCommitInfo> GitVCSProvider::ParseGitLog(const TEString &output)
     for (size_t i = 0; i < lines.Num(); ++i)
     {
         TEString line = lines[i].Trim();
-        if (line.IsEmpty()) continue;
+        if (line.IsEmpty())
+            continue;
 
         TEArray<TEString> parts = line.Split('|');
         if (parts.Num() >= 6)
@@ -510,7 +579,8 @@ VCSFileDiff GitVCSProvider::ParseGitDiff(const TEString &output, const TEString 
 
                 TEString newRange = line.Mid(plusIdx + 1, (endOldIdx != -1) ? (endOldIdx - plusIdx - 1) : 100);
                 int atAtIdx = newRange.Find(" @@");
-                if (atAtIdx != -1) newRange = newRange.Left(atAtIdx);
+                if (atAtIdx != -1)
+                    newRange = newRange.Left(atAtIdx);
                 TEArray<TEString> newParts = newRange.Split(',');
                 currentHunk.NewStart = newParts[0].ToInt();
                 currentHunk.NewCount = (newParts.Num() > 1) ? newParts[1].ToInt() : 1;
@@ -521,7 +591,8 @@ VCSFileDiff GitVCSProvider::ParseGitDiff(const TEString &output, const TEString 
         }
         else if (inHunk)
         {
-            if (line.IsEmpty()) continue;
+            if (line.IsEmpty())
+                continue;
 
             VCSDiffLine diffLine;
             char op = line[0];
@@ -564,7 +635,8 @@ TEArray<VCSBranchInfo> GitVCSProvider::ParseGitBranches(const TEString &output)
     for (size_t i = 0; i < lines.Num(); ++i)
     {
         TEString line = lines[i].Trim();
-        if (line.IsEmpty()) continue;
+        if (line.IsEmpty())
+            continue;
 
         TEArray<TEString> parts = line.Split('|');
         if (parts.Num() >= 3)

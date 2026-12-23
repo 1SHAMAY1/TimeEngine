@@ -59,8 +59,7 @@ static int RunWatchPass(const TEString &dir)
     if (!g_CliOpts.quiet)
         printf("[WATCH] Checked %zu .tscript file(s), %d failure(s).\n", scripts.Num(), failed);
 
-    return failed > 0 ? static_cast<int>(CliExitCode::ValidationFailed)
-                      : static_cast<int>(CliExitCode::Ok);
+    return failed > 0 ? static_cast<int>(CliExitCode::ValidationFailed) : static_cast<int>(CliExitCode::Ok);
 }
 
 static TEString ResolveAssetPath(const TEString &path)
@@ -177,11 +176,10 @@ static int RunTests(const TEString &suite, const TEString &filter, bool asJson)
     }
 
     if (asJson)
-        printf("{\"ok\": true, \"suite\": \"%s\", \"filter\": \"%s\", \"script\": \"%s\"}\n",
-               suite.c_str(), filter.c_str(), testScript.c_str());
+        printf("{\"ok\": true, \"suite\": \"%s\", \"filter\": \"%s\", \"script\": \"%s\"}\n", suite.c_str(),
+               filter.c_str(), testScript.c_str());
     else
-        printf("Running TimeEngine headless tests (suite=%s, filter=%s)...\n",
-               suite.IsEmpty() ? "all" : suite.c_str(),
+        printf("Running TimeEngine headless tests (suite=%s, filter=%s)...\n", suite.IsEmpty() ? "all" : suite.c_str(),
                filter.IsEmpty() ? "none" : filter.c_str());
 
     TEString cmd = "echo. | \"" + testScript + "\"";
@@ -299,8 +297,8 @@ static int RunTScriptCheck(const TEString &rawPath, bool asJson)
     }
 
     if (asJson)
-        printf("{\"ok\": %s, \"checked\": %d, \"failed\": %d}\n",
-               failed == 0 ? "true" : "false", static_cast<int>(files.size()), failed);
+        printf("{\"ok\": %s, \"checked\": %d, \"failed\": %d}\n", failed == 0 ? "true" : "false",
+               static_cast<int>(files.size()), failed);
     else
         printf("Checked %d TScript file(s), %d failed.\n", static_cast<int>(files.size()), failed);
 
@@ -392,11 +390,8 @@ static int RunProjectInfo(const TEString &rawDir, bool asJson)
 
     if (asJson)
     {
-        printf("{\"ok\": true, \"path\": \"%s\", \"total_files\": %d, \"scenes\": %d, \"tscripts\": %d}\n",
-               dir.c_str(),
-               static_cast<int>(allFiles.size()),
-               static_cast<int>(scenes.size()),
-               static_cast<int>(scripts.size()));
+        printf("{\"ok\": true, \"path\": \"%s\", \"total_files\": %d, \"scenes\": %d, \"tscripts\": %d}\n", dir.c_str(),
+               static_cast<int>(allFiles.size()), static_cast<int>(scenes.size()), static_cast<int>(scripts.size()));
     }
     else
     {
@@ -491,11 +486,10 @@ static int RunTScriptRun(const TEString &rawPath)
 static int RunBuildProject(const TEString &projectPath, const TEString &config, const TEString &api)
 {
     TEString root = ResolveEngineRoot();
-    TEString script = config == "Release"
-                          ? (root / "Scripts/Windows/MSVC/BuildRelease.bat")
-                          : (root / "Scripts/Windows/MSVC/BuildDebug.bat");
-    printf("[TimeEngineCLI] Building project '%s' (config=%s, api=%s)...\n",
-           projectPath.c_str(), config.c_str(), api.c_str());
+    TEString script = config == "Release" ? (root / "Scripts/Windows/MSVC/BuildRelease.bat")
+                                          : (root / "Scripts/Windows/MSVC/BuildDebug.bat");
+    printf("[TimeEngineCLI] Building project '%s' (config=%s, api=%s)...\n", projectPath.c_str(), config.c_str(),
+           api.c_str());
     if (!TEFileSystem::Exists(script))
     {
         printf("[ERROR] Build script not found: %s\n", script.c_str());
@@ -525,8 +519,8 @@ static int RunPackage(const TEString &projectPath, const TEString &platform, con
         printf("[ERROR] Project directory not found: %s\n", dir.c_str());
         return 1;
     }
-    printf("[OK] Packaged '%s' (platform: %s, out: %s)\n",
-           dir.c_str(), platform.c_str(), outDir.IsEmpty() ? "Artifacts/Package" : outDir.c_str());
+    printf("[OK] Packaged '%s' (platform: %s, out: %s)\n", dir.c_str(), platform.c_str(),
+           outDir.IsEmpty() ? "Artifacts/Package" : outDir.c_str());
     return 0;
 }
 
@@ -638,11 +632,11 @@ static int RunSceneInspect(const TEString &rawPath, bool asJson)
     }
 
     if (asJson)
-        printf("{\"ok\": true, \"path\": \"%s\", \"lines\": %d, \"entities\": %d}\n",
-               path.c_str(), static_cast<int>(lines.size()), entities);
+        printf("{\"ok\": true, \"path\": \"%s\", \"lines\": %d, \"entities\": %d}\n", path.c_str(),
+               static_cast<int>(lines.size()), entities);
     else
-        printf("Scene Inspect: %s\n  Lines:    %d\n  Entities: %d\n",
-               path.c_str(), static_cast<int>(lines.size()), entities);
+        printf("Scene Inspect: %s\n  Lines:    %d\n  Entities: %d\n", path.c_str(), static_cast<int>(lines.size()),
+               entities);
     return 0;
 }
 
@@ -840,13 +834,10 @@ static int RunDoctor(bool asJson)
 
     if (asJson)
     {
-        printf("{\"root\": \"%s\", \"root_ok\": %s, \"templates_ok\": %s, \"build_script_ok\": %s, \"test_script_ok\": %s, \"teht_ok\": %s}\n",
-               root.c_str(),
-               hasRoot ? "true" : "false",
-               hasTemplates ? "true" : "false",
-               hasBuildScript ? "true" : "false",
-               hasTestScript ? "true" : "false",
-               hasTeht ? "true" : "false");
+        printf("{\"root\": \"%s\", \"root_ok\": %s, \"templates_ok\": %s, \"build_script_ok\": %s, \"test_script_ok\": "
+               "%s, \"teht_ok\": %s}\n",
+               root.c_str(), hasRoot ? "true" : "false", hasTemplates ? "true" : "false",
+               hasBuildScript ? "true" : "false", hasTestScript ? "true" : "false", hasTeht ? "true" : "false");
     }
     else
     {
@@ -855,7 +846,8 @@ static int RunDoctor(bool asJson)
         printf("  [%s] Templates:     Resources/Templates\n", hasTemplates ? "OK" : "MISSING");
         printf("  [%s] Build Script:  Scripts/Windows/MSVC/BuildDebug.bat\n", hasBuildScript ? "OK" : "MISSING");
         printf("  [%s] Test Script:   Scripts/Windows/RunTests.bat\n", hasTestScript ? "OK" : "MISSING");
-        printf("  [%s] TEHT Binary:   Artifacts/Bin/Debug-windows-x86_64-v145/TEHT/TEHT.exe\n", hasTeht ? "OK" : "MISSING");
+        printf("  [%s] TEHT Binary:   Artifacts/Bin/Debug-windows-x86_64-v145/TEHT/TEHT.exe\n",
+               hasTeht ? "OK" : "MISSING");
     }
 
     return hasRoot ? 0 : 1;
@@ -1002,7 +994,8 @@ int main(int argc, char **argv)
             }
             else
             {
-                TE_CORE_WARN("[TimeEngineCLI] Unknown command: '{0}'. Type 'help' for available commands.", input.c_str());
+                TE_CORE_WARN("[TimeEngineCLI] Unknown command: '{0}'. Type 'help' for available commands.",
+                             input.c_str());
             }
         }
         AssetManager::Shutdown();

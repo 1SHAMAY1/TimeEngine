@@ -8,7 +8,10 @@ public:
     virtual ~SpriteSheetAssetEditor() override = default;
     virtual TEString GetAssetType() const override { return "SpriteSheet"; }
     virtual TEString GetAssetCategory() const override { return "2D Art"; }
-    virtual TEString GetAssetDescription() const override { return "SpriteSheet texture slicer and subframe grid tool"; }
+    virtual TEString GetAssetDescription() const override
+    {
+        return "SpriteSheet texture slicer and subframe grid tool";
+    }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override
     {
         return "SpriteSheet: " + name + "\nTexture: \nFrameCount: 0\n";

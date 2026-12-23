@@ -109,14 +109,13 @@ bool DirectX11RendererAPI::InitHeadless()
     D3D_FEATURE_LEVEL featureLevel;
     const D3D_FEATURE_LEVEL featureLevels[] = {D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0};
 
-    HRESULT hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, featureLevels,
-                                   ARRAYSIZE(featureLevels), D3D11_SDK_VERSION, &ctx.Device, &featureLevel,
-                                   &ctx.DeviceContext);
+    HRESULT hr =
+        D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, featureLevels, ARRAYSIZE(featureLevels),
+                          D3D11_SDK_VERSION, &ctx.Device, &featureLevel, &ctx.DeviceContext);
     if (FAILED(hr))
     {
-        hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, featureLevels,
-                               ARRAYSIZE(featureLevels), D3D11_SDK_VERSION, &ctx.Device, &featureLevel,
-                               &ctx.DeviceContext);
+        hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, featureLevels, ARRAYSIZE(featureLevels),
+                               D3D11_SDK_VERSION, &ctx.Device, &featureLevel, &ctx.DeviceContext);
     }
     if (FAILED(hr) || !ctx.Device || !ctx.DeviceContext)
         return false;
@@ -204,7 +203,8 @@ void DirectX11RendererAPI::InitWithWindow(void *hwnd, uint32_t width, uint32_t h
 
     if (FAILED(hr))
     {
-        TE_CORE_ERROR("[DirectX11] D3D11CreateDeviceAndSwapChain failed: 0x{0}", TEString::ToHex(static_cast<uint32_t>(hr)));
+        TE_CORE_ERROR("[DirectX11] D3D11CreateDeviceAndSwapChain failed: 0x{0}",
+                      TEString::ToHex(static_cast<uint32_t>(hr)));
         return;
     }
 
@@ -424,7 +424,8 @@ void DirectX11RendererAPI::Clear()
     {
         ctx.DeviceContext->ClearRenderTargetView(ctx.RenderTargetView, c.Data());
         if (ctx.DepthStencilView)
-            ctx.DeviceContext->ClearDepthStencilView(ctx.DepthStencilView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+            ctx.DeviceContext->ClearDepthStencilView(ctx.DepthStencilView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL,
+                                                     1.0f, 0);
     }
 }
 

@@ -29,8 +29,8 @@ struct PluginInfo
     TEString Type = "Native"; // "Native" (.dll/.so), "Script" (.tscript + .tecomp), or "Content" (.tecomp + assets)
     TEString EntryScript;     // Optional relative path (e.g. "Scripts/plugin_main.tscript")
     bool Enabled = false;     // Controlled solely by active .teproj EnabledPlugins
-    TEString Path;        // Path to the .teplugin file
-    TEString LibraryPath; // Path to the compiled .dll (if Native)
+    TEString Path;            // Path to the .teplugin file
+    TEString LibraryPath;     // Path to the compiled .dll (if Native)
 };
 
 struct PluginProgressMessage

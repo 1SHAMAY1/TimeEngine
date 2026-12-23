@@ -76,15 +76,9 @@ bool EditorCommandHistory::Redo()
     return true;
 }
 
-bool EditorCommandHistory::CanUndo() const
-{
-    return m_CurrentIndex > 0;
-}
+bool EditorCommandHistory::CanUndo() const { return m_CurrentIndex > 0; }
 
-bool EditorCommandHistory::CanRedo() const
-{
-    return m_CurrentIndex < m_Commands.Num();
-}
+bool EditorCommandHistory::CanRedo() const { return m_CurrentIndex < m_Commands.Num(); }
 
 void EditorCommandHistory::JumpToIndex(size_t targetIndex)
 {

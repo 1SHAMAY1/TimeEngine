@@ -2,10 +2,7 @@
 #include "PostProcessStack.hpp"
 #include "TERenderTargetPool.hpp"
 
-PostProcessStack::~PostProcessStack()
-{
-    Shutdown();
-}
+PostProcessStack::~PostProcessStack() { Shutdown(); }
 
 void PostProcessStack::BeginFrame(uint32_t width, uint32_t height)
 {

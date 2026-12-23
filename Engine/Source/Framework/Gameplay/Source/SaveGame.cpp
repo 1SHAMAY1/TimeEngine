@@ -91,91 +91,90 @@ bool SaveGame::LoadFromFile(const TEString &path)
     TEString worldStateBuffer;
     TEString scriptBuffer;
 
-    bool success = TEFileSystem::ForEachLine(
-        path,
-        [&](const TEString &line) -> bool
-        {
-            TEString trimmed = line.Trim();
+    bool success = TEFileSystem::ForEachLine(path,
+                                             [&](const TEString &line) -> bool
+                                             {
+                                                 TEString trimmed = line.Trim();
 
-            if (trimmed.StartsWith("[") && trimmed.EndsWith("]"))
-            {
-                if (inWorldState)
-                {
-                    m_SerializedWorldState = worldStateBuffer.Trim();
-                    inWorldState = false;
-                }
-                if (inScript)
-                {
-                    m_SourceText = scriptBuffer;
-                    inScript = false;
-                }
+                                                 if (trimmed.StartsWith("[") && trimmed.EndsWith("]"))
+                                                 {
+                                                     if (inWorldState)
+                                                     {
+                                                         m_SerializedWorldState = worldStateBuffer.Trim();
+                                                         inWorldState = false;
+                                                     }
+                                                     if (inScript)
+                                                     {
+                                                         m_SourceText = scriptBuffer;
+                                                         inScript = false;
+                                                     }
 
-                currentSection = trimmed.Substr(1, trimmed.Length() - 2);
-                if (currentSection == "WorldState")
-                {
-                    inWorldState = true;
-                    worldStateBuffer = "";
-                }
-                else if (currentSection == "Script")
-                {
-                    inScript = true;
-                    scriptBuffer = "";
-                }
-                return true;
-            }
+                                                     currentSection = trimmed.Substr(1, trimmed.Length() - 2);
+                                                     if (currentSection == "WorldState")
+                                                     {
+                                                         inWorldState = true;
+                                                         worldStateBuffer = "";
+                                                     }
+                                                     else if (currentSection == "Script")
+                                                     {
+                                                         inScript = true;
+                                                         scriptBuffer = "";
+                                                     }
+                                                     return true;
+                                                 }
 
-            if (inWorldState)
-            {
-                worldStateBuffer += line + "\n";
-                return true;
-            }
+                                                 if (inWorldState)
+                                                 {
+                                                     worldStateBuffer += line + "\n";
+                                                     return true;
+                                                 }
 
-            if (inScript)
-            {
-                scriptBuffer += line + "\n";
-                return true;
-            }
+                                                 if (inScript)
+                                                 {
+                                                     scriptBuffer += line + "\n";
+                                                     return true;
+                                                 }
 
-            if (trimmed.IsEmpty())
-                return true;
+                                                 if (trimmed.IsEmpty())
+                                                     return true;
 
-            int eqIdx = trimmed.Find("=");
-            if (eqIdx == -1)
-                return true;
+                                                 int eqIdx = trimmed.Find("=");
+                                                 if (eqIdx == -1)
+                                                     return true;
 
-            TEString key = trimmed.Substr(0, eqIdx).Trim();
-            TEString val = trimmed.Substr(eqIdx + 1).Trim();
+                                                 TEString key = trimmed.Substr(0, eqIdx).Trim();
+                                                 TEString val = trimmed.Substr(eqIdx + 1).Trim();
 
-            if (currentSection == "TimeEngine.SaveGame")
-            {
-                if (key == "Version")
-                    Version = TECast<uint32_t>(val.ToInt());
-                else if (key == "SlotName")
-                    SlotName = val;
-                else if (key == "Timestamp")
-                    Timestamp = TECast<uint64_t>(val.ToInt());
-                else if (key == "PlaytimeSeconds")
-                    PlaytimeSeconds = val.ToFloat();
-            }
-            else if (currentSection == "IntData")
-            {
-                m_IntData[key] = TECast<int64_t>(val.ToInt());
-            }
-            else if (currentSection == "FloatData")
-            {
-                m_FloatData[key] = TECast<double>(val.ToFloat());
-            }
-            else if (currentSection == "StringData")
-            {
-                m_StringData[key] = val;
-            }
-            else if (currentSection == "BoolData")
-            {
-                m_BoolData[key] = (val.ToLower() == "true" || val == "1");
-            }
+                                                 if (currentSection == "TimeEngine.SaveGame")
+                                                 {
+                                                     if (key == "Version")
+                                                         Version = TECast<uint32_t>(val.ToInt());
+                                                     else if (key == "SlotName")
+                                                         SlotName = val;
+                                                     else if (key == "Timestamp")
+                                                         Timestamp = TECast<uint64_t>(val.ToInt());
+                                                     else if (key == "PlaytimeSeconds")
+                                                         PlaytimeSeconds = val.ToFloat();
+                                                 }
+                                                 else if (currentSection == "IntData")
+                                                 {
+                                                     m_IntData[key] = TECast<int64_t>(val.ToInt());
+                                                 }
+                                                 else if (currentSection == "FloatData")
+                                                 {
+                                                     m_FloatData[key] = TECast<double>(val.ToFloat());
+                                                 }
+                                                 else if (currentSection == "StringData")
+                                                 {
+                                                     m_StringData[key] = val;
+                                                 }
+                                                 else if (currentSection == "BoolData")
+                                                 {
+                                                     m_BoolData[key] = (val.ToLower() == "true" || val == "1");
+                                                 }
 
-            return true;
-        });
+                                                 return true;
+                                             });
 
     if (inWorldState)
     {

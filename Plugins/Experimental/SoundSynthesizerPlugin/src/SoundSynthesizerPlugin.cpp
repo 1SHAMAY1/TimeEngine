@@ -15,16 +15,12 @@
 #include "Utils/TEFileSystem.hpp"
 #include <math.h>
 
-
 void SoundSynthesizerPlugin::OnLoad()
 {
     TE_CORE_INFO("[SoundSynthesizerPlugin] Loaded Cinematic Sound Studio (Synth, Score, Module, ParamCollection)");
 }
 
-void SoundSynthesizerPlugin::OnUnload()
-{
-    TE_CORE_INFO("[SoundSynthesizerPlugin] Unloaded");
-}
+void SoundSynthesizerPlugin::OnUnload() { TE_CORE_INFO("[SoundSynthesizerPlugin] Unloaded"); }
 
 void SoundSynthesizerPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max) const
 {
@@ -59,8 +55,8 @@ TE_REGISTER_ASSET_EDITOR(SoundParamCollectionAssetEditor)
 // =========================================================================
 TE_TEST_CASE(SoundSynth, MultiEngineStereo_UnisonFMAdditiveProduceBoundedAudio)
 {
-    const ESynthEngineMode modes[4] = { ESynthEngineMode::Unison, ESynthEngineMode::FM, ESynthEngineMode::Additive,
-                                        ESynthEngineMode::KarplusStrong };
+    const ESynthEngineMode modes[4] = {ESynthEngineMode::Unison, ESynthEngineMode::FM, ESynthEngineMode::Additive,
+                                       ESynthEngineMode::KarplusStrong};
     TEArray<float32> buf;
     for (int32 m = 0; m < 4; ++m)
     {

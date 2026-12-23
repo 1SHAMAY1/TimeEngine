@@ -30,7 +30,7 @@ struct PropertyMetadata
     PropertyDrawFunc DrawFunc;
     size_t Offset;
     TEFunction<bool(void *)> Condition = nullptr; // Returns true if property should be visible
-    TEString EnumName;                               // If set, this property is an enum
+    TEString EnumName;                            // If set, this property is an enum
     TEFunction<TEString(void *)> SerializeFunc = nullptr;
     TEFunction<void(void *, const TEString &)> DeserializeFunc = nullptr;
 };
@@ -132,8 +132,7 @@ public:
 
     template <typename Class, typename Type>
     bool RegisterProperty(const TEString &className, const TEString &propName, const TEString &displayName,
-                          const TEString &typeName, Type Class::*member,
-                          TEFunction<bool(void *)> condition = nullptr,
+                          const TEString &typeName, Type Class::*member, TEFunction<bool(void *)> condition = nullptr,
                           uint32_t flags = TEProp_EditAnywhere | TEProp_ScriptReadWrite,
                           TEFunction<void(void *, const void *)> onRepFn = nullptr)
     {
@@ -362,10 +361,7 @@ public:
 
     const TEMap<TEString, ComponentMetadata> &GetComponents() const { return m_Components; }
 
-    const ComponentMetadata *GetMetadata(const TEString &className) const
-    {
-        return m_Components.Find(className);
-    }
+    const ComponentMetadata *GetMetadata(const TEString &className) const { return m_Components.Find(className); }
 
     const ComponentMetadata *GetMetadata(size_t typeHashCode) const
     {
@@ -375,10 +371,7 @@ public:
         return nullptr;
     }
 
-    const EnumMetadata *GetEnumMetadata(const TEString &name) const
-    {
-        return m_Enums.Find(name);
-    }
+    const EnumMetadata *GetEnumMetadata(const TEString &name) const { return m_Enums.Find(name); }
 
     TEMap<TEString, ComponentFactory> GetEntries() const
     {
@@ -469,8 +462,7 @@ struct TEPresetRegistrar
     inline static bool EnumType##_Reg = ComponentRegistry::Get().RegisterEnum<EnumType>(#EnumType, {__VA_ARGS__});
 
 #define TE_REGISTER_ENUM_BITMASK(EnumType, ...)                                                                        \
-    inline static bool EnumType##_Reg =                                                                                \
-        ComponentRegistry::Get().RegisterEnum<EnumType>(#EnumType, {__VA_ARGS__}, true);
+    inline static bool EnumType##_Reg = ComponentRegistry::Get().RegisterEnum<EnumType>(#EnumType, {__VA_ARGS__}, true);
 
 #define TE_COMPONENT_INTERNAL(Class) inline static TEComponentInternalRegistrar s_##Class##_InternalReg(#Class);
 

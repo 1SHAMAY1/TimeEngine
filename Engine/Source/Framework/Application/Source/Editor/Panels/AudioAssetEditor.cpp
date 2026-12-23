@@ -92,7 +92,9 @@ static TEString ResolveAudioClipPath(const TEString &clipPath, const TEString &o
 TEString AudioAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
     return "---BeginTScript---\n"
-           "sound_cue \"" + name + "\" {\n"
+           "sound_cue \"" +
+           name +
+           "\" {\n"
            "    clip = \"Resources/Audio/SampleTone.wav\"\n"
            "    volume = 1.0\n"
            "    pitch = 1.0\n"
@@ -170,8 +172,7 @@ void AudioAssetEditor::DrawEditor(EditorTab &tab)
     size_t activeVoices = AudioEngine::IsInitialized() ? AudioEngine::GetActiveSoundCount() : 0;
 
     TimeGUI::TextDisabled("Clip: %s (%s) | Vol: %.2f | Pitch: %.2f",
-                          m_ClipPath.IsEmpty() ? "<none>" : m_ClipPath.c_str(),
-                          clipExists ? "Ready" : "Missing",
+                          m_ClipPath.IsEmpty() ? "<none>" : m_ClipPath.c_str(), clipExists ? "Ready" : "Missing",
                           m_ClipVolume, m_ClipPitch);
 
     TEVector2 avail = TimeGUI::GetContentRegionAvail();
@@ -196,9 +197,8 @@ void AudioAssetEditor::DrawEditor(EditorTab &tab)
     {
         float phase = (float)i * 0.42f + (playing ? (float)timeSec * 8.0f * m_ClipPitch : 0.0f);
         float env = Sin(((float)i / (float)(barCount - 1)) * 3.14159265f);
-        float amp = playing
-            ? (0.25f + 0.75f * Abs(Sin(phase))) * env * Clamp(m_ClipVolume, 0.1f, 1.5f)
-            : (0.15f + 0.35f * Abs(Sin((float)i * 0.55f))) * env;
+        float amp = playing ? (0.25f + 0.75f * Abs(Sin(phase))) * env * Clamp(m_ClipVolume, 0.1f, 1.5f)
+                            : (0.15f + 0.35f * Abs(Sin((float)i * 0.55f))) * env;
         float barH = Max(3.0f, amp * (h * 0.38f));
         float bx = p0.x + 8.0f + i * barStep + barStep * 0.2f;
         float bw = Max(2.0f, barStep * 0.6f);
@@ -334,11 +334,21 @@ bool AudioAssetEditor::SaveTab(EditorTab &tab)
 {
     TEString content = "---BeginTScript---\n"
                        "sound_cue \"AudioCue\" {\n"
-                       "    clip = \"" + m_ClipPath + "\"\n"
-                       "    volume = " + TEString::FromFloat(m_ClipVolume) + "\n"
-                       "    pitch = " + TEString::FromFloat(m_ClipPitch) + "\n"
-                       "    loop = " + TEString(m_ClipLoop ? "true" : "false") + "\n"
-                       "    spatial = " + TEString(m_IsSpatial ? "true" : "false") + "\n"
+                       "    clip = \"" +
+                       m_ClipPath +
+                       "\"\n"
+                       "    volume = " +
+                       TEString::FromFloat(m_ClipVolume) +
+                       "\n"
+                       "    pitch = " +
+                       TEString::FromFloat(m_ClipPitch) +
+                       "\n"
+                       "    loop = " +
+                       TEString(m_ClipLoop ? "true" : "false") +
+                       "\n"
+                       "    spatial = " +
+                       TEString(m_IsSpatial ? "true" : "false") +
+                       "\n"
                        "}\n"
                        "---EndTScript---\n";
 

@@ -193,7 +193,8 @@ bool VulkanContext::CreateSurface()
     if (!s_WindowHandle)
         return false;
 
-    VkResult result = glfwCreateWindowSurface(s_Instance, static_cast<GLFWwindow *>(s_WindowHandle), nullptr, &s_Surface);
+    VkResult result =
+        glfwCreateWindowSurface(s_Instance, static_cast<GLFWwindow *>(s_WindowHandle), nullptr, &s_Surface);
     if (result != VK_SUCCESS)
     {
         TE_CORE_ERROR("[Vulkan] glfwCreateWindowSurface failed with code: {0}", (int)result);
@@ -405,9 +406,9 @@ bool VulkanContext::CreateSwapChain(uint32_t width, uint32_t height)
     else
     {
         extent.width = Clamp(extent.width, swapChainSupport.Capabilities.minImageExtent.width,
-                                        swapChainSupport.Capabilities.maxImageExtent.width);
+                             swapChainSupport.Capabilities.maxImageExtent.width);
         extent.height = Clamp(extent.height, swapChainSupport.Capabilities.minImageExtent.height,
-                                         swapChainSupport.Capabilities.maxImageExtent.height);
+                              swapChainSupport.Capabilities.maxImageExtent.height);
     }
 
     uint32_t imageCount = swapChainSupport.Capabilities.minImageCount + 1;
@@ -828,5 +829,3 @@ void VulkanContext::EndSingleTimeCommands(VkCommandBuffer commandBuffer)
         vkFreeCommandBuffers(s_Device, s_UploadCommandPool, 1, &commandBuffer);
     }
 }
-
-

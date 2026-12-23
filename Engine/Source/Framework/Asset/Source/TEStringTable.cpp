@@ -77,7 +77,8 @@ bool TEStringTable::SaveToFile(const TEString &path)
 
     for (const auto &entry : m_Entries)
     {
-        out += "Entry: " + entry.Namespace + "|" + entry.Key + "|" + entry.Culture + "|" + entry.Translation + "|" + entry.Comment + "\n";
+        out += "Entry: " + entry.Namespace + "|" + entry.Key + "|" + entry.Culture + "|" + entry.Translation + "|" +
+               entry.Comment + "\n";
     }
 
     if (!TEFileSystem::WriteAllText(path, out))
@@ -238,7 +239,7 @@ bool TEStringTable::ImportFromCSV(const TEString &csvPath)
 }
 
 bool TEStringTable::ImportFromSource(const TEString &sourceFilePath, const AssetImportConfig &config,
-                                    const TEString &destinationAssetPath)
+                                     const TEString &destinationAssetPath)
 {
     m_Name = destinationAssetPath.GetStem();
     if (!ImportFromCSV(sourceFilePath))

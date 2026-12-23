@@ -4,11 +4,12 @@
 #include "ComponentRegistry.hpp"
 #include "TScriptAutoComplete.hpp"
 
-namespace {
-    inline bool IsDigit(char c) { return c >= '0' && c <= '9'; }
-    inline bool IsAlpha(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
-    inline bool IsAlNum(char c) { return IsAlpha(c) || IsDigit(c); }
-}
+namespace
+{
+inline bool IsDigit(char c) { return c >= '0' && c <= '9'; }
+inline bool IsAlpha(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+inline bool IsAlNum(char c) { return IsAlpha(c) || IsDigit(c); }
+} // namespace
 
 unsigned int TScriptSyntaxHighlighter::GetColorForTokenType(TScriptSyntaxTokenType type)
 {
@@ -121,9 +122,8 @@ bool TScriptSyntaxHighlighter::IsGlobalAPI(const TEString &word)
 
 bool TScriptSyntaxHighlighter::IsMacro(const TEString &word)
 {
-    return word == "TE_CLASS" || word == "TE_STRUCT" || word == "TE_ENUM" ||
-           word == "TE_PROPERTY" || word == "TE_FUNCTION" ||
-           word == "GENERATED_BODY" || word == "GENERATED_STRUCT_BODY";
+    return word == "TE_CLASS" || word == "TE_STRUCT" || word == "TE_ENUM" || word == "TE_PROPERTY" ||
+           word == "TE_FUNCTION" || word == "GENERATED_BODY" || word == "GENERATED_STRUCT_BODY";
 }
 
 TEArray<TScriptHighlightedToken> TScriptSyntaxHighlighter::Highlight(const TEString &source)

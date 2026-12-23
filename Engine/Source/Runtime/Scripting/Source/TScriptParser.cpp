@@ -2,7 +2,9 @@
 #include "TScriptParser.hpp"
 
 TScriptParser::TScriptParser(TEArray<TScriptToken> tokens, TScriptParseOptions options)
-    : m_Tokens(TEMove(tokens)), m_Options(options) {}
+    : m_Tokens(TEMove(tokens)), m_Options(options)
+{
+}
 
 const TScriptToken &TScriptParser::Peek() const
 {
@@ -133,8 +135,8 @@ TScriptProgram TScriptParser::ParseProgram()
         {
             ParseStructDecl(program);
         }
-        else if (Check(TScriptTokenType::Identifier) && Peek().lexeme == "bitmask" &&
-                 m_Current + 1 < m_Tokens.Num() && m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
+        else if (Check(TScriptTokenType::Identifier) && Peek().lexeme == "bitmask" && m_Current + 1 < m_Tokens.Num() &&
+                 m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
                  m_Tokens[m_Current + 1].lexeme == "enum")
         {
             Advance(); // 'bitmask'
@@ -157,10 +159,8 @@ TScriptProgram TScriptParser::ParseProgram()
         }
         else if ((Check(TScriptTokenType::Identifier) || Check(TScriptTokenType::FloatKw) ||
                   Check(TScriptTokenType::IntKw) || Check(TScriptTokenType::StringKw) ||
-                  Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw) ||
-                  Check(TScriptTokenType::Var)) &&
-                 m_Current + 2 < m_Tokens.size() &&
-                 m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
+                  Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw) || Check(TScriptTokenType::Var)) &&
+                 m_Current + 2 < m_Tokens.size() && m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
                  m_Tokens[m_Current + 2].type == TScriptTokenType::LParen)
         {
             Advance(); // Return type token
@@ -168,10 +168,9 @@ TScriptProgram TScriptParser::ParseProgram()
             if (fn)
                 program.topLevel.push_back(fn);
         }
-        else if (!m_Options.AllowTopLevelVar &&
-                 (Check(TScriptTokenType::Var) || Check(TScriptTokenType::FloatKw) ||
-                  Check(TScriptTokenType::IntKw) || Check(TScriptTokenType::StringKw) ||
-                  Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw)))
+        else if (!m_Options.AllowTopLevelVar && (Check(TScriptTokenType::Var) || Check(TScriptTokenType::FloatKw) ||
+                                                 Check(TScriptTokenType::IntKw) || Check(TScriptTokenType::StringKw) ||
+                                                 Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw)))
         {
             SetError("Top-level variable declarations are disabled in this asset",
                      "Declare member variables in the Variable Container panel instead");
@@ -243,8 +242,9 @@ void TScriptParser::ParseStructDecl(TScriptProgram &program)
             Advance();
             break;
         }
-        if (!hasBraces && (Check(TScriptTokenType::ClassKw) ||
-                           (Check(TScriptTokenType::Identifier) && (Peek().lexeme == "struct" || Peek().lexeme == "enum"))))
+        if (!hasBraces &&
+            (Check(TScriptTokenType::ClassKw) ||
+             (Check(TScriptTokenType::Identifier) && (Peek().lexeme == "struct" || Peek().lexeme == "enum"))))
         {
             break;
         }
@@ -327,7 +327,8 @@ void TScriptParser::ParseEnumDecl(TScriptProgram &program, bool isBitmask)
             break;
         }
         if (!hasBraces && (Check(TScriptTokenType::ClassKw) ||
-                           (Check(TScriptTokenType::Identifier) && (Peek().lexeme == "struct" || Peek().lexeme == "enum" || Peek().lexeme == "bitmask"))))
+                           (Check(TScriptTokenType::Identifier) &&
+                            (Peek().lexeme == "struct" || Peek().lexeme == "enum" || Peek().lexeme == "bitmask"))))
         {
             break;
         }
@@ -394,8 +395,7 @@ StmtNode TScriptParser::ParseMemberDecl()
     if ((Check(TScriptTokenType::Identifier) || Check(TScriptTokenType::FloatKw) || Check(TScriptTokenType::IntKw) ||
          Check(TScriptTokenType::StringKw) || Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw) ||
          Check(TScriptTokenType::Var)) &&
-        m_Current + 2 < m_Tokens.size() &&
-        m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
+        m_Current + 2 < m_Tokens.size() && m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
         m_Tokens[m_Current + 2].type == TScriptTokenType::LParen)
     {
         Advance(); // Consume return type token
@@ -674,7 +674,8 @@ StmtNode TScriptParser::ParseExpressionStatement()
         m_Diagnostic.column = startTok.column;
         m_Diagnostic.length = (int)startTok.lexeme.length() > 0 ? (int)startTok.lexeme.length() : 1;
         m_Diagnostic.message = "Unexpected standalone identifier '" + varNode->name + "'";
-        m_Diagnostic.suggestion = "Did you mean a function call (e.g. " + varNode->name + "()), assignment, or variable declaration?";
+        m_Diagnostic.suggestion =
+            "Did you mean a function call (e.g. " + varNode->name + "()), assignment, or variable declaration?";
         m_Error = "Line " + TEString::FromInt(startTok.line) + ":" + TEString::FromInt(startTok.column) + ": " +
                   m_Diagnostic.message + " [Suggestion: " + m_Diagnostic.suggestion + "]";
         return nullptr;
@@ -911,8 +912,8 @@ ExprNode TScriptParser::ParsePrimary()
     return CreateRef<LiteralNode>(TScriptValue::Nil());
 }
 
-bool TScriptParser::ValidateSource(const TEString &source, TScriptDiagnostic *outDiagnostic,
-                                   TScriptProgram *outProgram, TScriptParseOptions options)
+bool TScriptParser::ValidateSource(const TEString &source, TScriptDiagnostic *outDiagnostic, TScriptProgram *outProgram,
+                                   TScriptParseOptions options)
 {
     TScriptLexer lexer(source);
     TEArray<TScriptToken> tokens = lexer.Tokenize();

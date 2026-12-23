@@ -60,21 +60,21 @@ TE_REGISTER_ENUM(TELightType, {"Point", TELightType::Point}, {"Spot", TELightTyp
 
 // Entity presets registered here - no need to touch EditorLayer.cpp for new light types
 TE_REGISTER_PRESET(PointLight, "Point Light", "Lights",
-                  ([](EntityID id, EntityManager *em) { em->AddComponent<LightComponent>(id); }))
+                   ([](EntityID id, EntityManager *em) { em->AddComponent<LightComponent>(id); }))
 TE_REGISTER_PRESET(SpotLight, "Spot Light", "Lights",
-                  (
-                      [](EntityID id, EntityManager *em)
-                      {
-                          auto *l = em->AddComponent<LightComponent>(id);
-                          if (l)
-                              l->Type = TELightType::Spot;
-                      }))
+                   (
+                       [](EntityID id, EntityManager *em)
+                       {
+                           auto *l = em->AddComponent<LightComponent>(id);
+                           if (l)
+                               l->Type = TELightType::Spot;
+                       }))
 TE_REGISTER_PRESET(LineLight, "Line Light", "Lights",
-                  (
-                      [](EntityID id, EntityManager *em)
-                      {
-                          auto *l = em->AddComponent<LightComponent>(id);
-                          if (l)
-                              l->Type = TELightType::Line;
-                      }))
+                   (
+                       [](EntityID id, EntityManager *em)
+                       {
+                           auto *l = em->AddComponent<LightComponent>(id);
+                           if (l)
+                               l->Type = TELightType::Line;
+                       }))
 #endif

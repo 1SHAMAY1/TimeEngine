@@ -28,10 +28,7 @@ void PCGAsset::Clear()
     m_Result.NoiseTexture.Height = 0;
 }
 
-void PCGAsset::Execute()
-{
-    PCGEngine::Execute(m_Config, m_Result);
-}
+void PCGAsset::Execute() { PCGEngine::Execute(m_Config, m_Result); }
 
 void PCGAsset::SetBounds(float32 minX, float32 minY, float32 maxX, float32 maxY)
 {
@@ -41,8 +38,10 @@ void PCGAsset::SetBounds(float32 minX, float32 minY, float32 maxX, float32 maxY)
 
 void PCGAsset::SetQualityTier(int32 tier)
 {
-    if (tier < 0) tier = 0;
-    if (tier > 4) tier = 4;
+    if (tier < 0)
+        tier = 0;
+    if (tier > 4)
+        tier = 4;
     m_Config.QualityTier = static_cast<EPCGQualityTier>(tier);
 }
 
@@ -167,10 +166,7 @@ void PCGAsset::FillGridByNoise(float32 frequency, int32 octaves, float32 waterTh
     }
 }
 
-void PCGAsset::ClearAutoTileRules()
-{
-    m_Config.AutoTileRules.Clear();
-}
+void PCGAsset::ClearAutoTileRules() { m_Config.AutoTileRules.Clear(); }
 
 void PCGAsset::AddAutoTileRule(const TEString &name, int32 targetCellType, int32 reqMask, int32 forbidMask,
                                int32 minElevDelta, int32 maxElevDelta, const TEString &outputTag, int32 setFlags)
@@ -187,10 +183,7 @@ void PCGAsset::AddAutoTileRule(const TEString &name, int32 targetCellType, int32
     m_Config.AutoTileRules.Add(rule);
 }
 
-void PCGAsset::ApplyAutoTileRules()
-{
-    m_Result.Grid.ApplyAutoTileRules(m_Config.AutoTileRules);
-}
+void PCGAsset::ApplyAutoTileRules() { m_Result.Grid.ApplyAutoTileRules(m_Config.AutoTileRules); }
 
 int32 PCGAsset::PlaceStairs(int32 maxStairs)
 {
@@ -208,10 +201,7 @@ void PCGAsset::AddRoom(const TEString &role, float32 cx, float32 cy, float32 w, 
     m_Result.Rooms.Add(rm);
 }
 
-void PCGAsset::SetParam(const TEString &name, float32 value)
-{
-    m_Params.SetFloat(name, value);
-}
+void PCGAsset::SetParam(const TEString &name, float32 value) { m_Params.SetFloat(name, value); }
 
 float32 PCGAsset::GetParam(const TEString &name, float32 defaultValue) const
 {

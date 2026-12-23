@@ -59,7 +59,8 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         uintptr_t textureID = fb->GetColorAttachmentRendererID();
         if (textureID != 0 && viewportPanelSize.x > 0.0f && viewportPanelSize.y > 0.0f)
         {
-            bool flipY = (RendererAPI::GetAPI() == GraphicsAPI::OpenGL || RendererAPI::GetAPI() == GraphicsAPI::OpenGLES);
+            bool flipY =
+                (RendererAPI::GetAPI() == GraphicsAPI::OpenGL || RendererAPI::GetAPI() == GraphicsAPI::OpenGLES);
             TEVector2 uv0 = flipY ? TEVector2(0, 1) : TEVector2(0, 0);
             TEVector2 uv1 = flipY ? TEVector2(1, 0) : TEVector2(1, 1);
             TimeGUI::Image((TimeGUI::TimeGUITextureID)textureID, TEVector2(viewportPanelSize.x, viewportPanelSize.y),
@@ -223,17 +224,17 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
                                 // Dotted line & delta badge from start to current position
                                 TEVector2 startScreen = vpMin + GameplayUtils::WorldToViewportPixel(
-                                    TEVector2(s_DragStartPos.x, s_DragStartPos.y), vpSize, TEVector2(camPos.x, camPos.y),
-                                    camZoom);
+                                                                    TEVector2(s_DragStartPos.x, s_DragStartPos.y),
+                                                                    vpSize, TEVector2(camPos.x, camPos.y), camZoom);
                                 EditorUtils::DrawDottedLine(dl, startScreen, screenPos, 0xFFFFFFFF, 0xFF000000, 5.0f,
                                                             2.0f);
 
                                 float dX = targetX - s_DragStartPos.x;
                                 float dY = targetY - s_DragStartPos.y;
                                 float dist = Sqrt(dX * dX + dY * dY);
-                                TEString badge = "dX: " + TEString::FromFloat(dX, 2) + "  dY: " +
-                                                 TEString::FromFloat(dY, 2) + "  (Dist: " +
-                                                 TEString::FromFloat(dist, 2) + ")";
+                                TEString badge = "dX: " + TEString::FromFloat(dX, 2) +
+                                                 "  dY: " + TEString::FromFloat(dY, 2) +
+                                                 "  (Dist: " + TEString::FromFloat(dist, 2) + ")";
                                 EditorUtils::DrawDeltaBadge(dl, screenPos + TEVector2(16.0f, 16.0f), badge);
                             }
                             else if (gizmoMode == 2) // Rotate (2D Planar Z-Axis / Roll)
@@ -263,7 +264,7 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
                                 // Render Circular Protractor Overlay
                                 EditorUtils::DrawProtractorGizmo(dl, screenPos, 68.0f, s_DragStartRot, targetRot,
-                                                                snapStep);
+                                                                 snapStep);
                             }
                             else if (gizmoMode == 3) // Scale
                             {
@@ -286,8 +287,8 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                                 tc->Transform.Scale.Scale.x = targetScaleX;
                                 tc->Transform.Scale.Scale.y = targetScaleY;
 
-                                EditorUtils::DrawDottedLine(dl, s_DragStartMouse, mousePos, 0xFFFFFFFF, 0xFF000000, 4.0f,
-                                                            2.0f);
+                                EditorUtils::DrawDottedLine(dl, s_DragStartMouse, mousePos, 0xFFFFFFFF, 0xFF000000,
+                                                            4.0f, 2.0f);
                                 TEString badge = "Sx: " + TEString::FromFloat(targetScaleX, 2) +
                                                  "x  Sy: " + TEString::FromFloat(targetScaleY, 2) + "x";
                                 EditorUtils::DrawDeltaBadge(dl, mousePos + TEVector2(16.0f, 16.0f), badge);
@@ -326,8 +327,8 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 continue;
 
             TEVector2 worldPos(tc->Transform.Position.x, tc->Transform.Position.y);
-            TEVector2 noteScreenPos = vpMin + GameplayUtils::WorldToViewportPixel(
-                                                  worldPos, vpSize, TEVector2(camPos.x, camPos.y), camZoom);
+            TEVector2 noteScreenPos =
+                vpMin + GameplayUtils::WorldToViewportPixel(worldPos, vpSize, TEVector2(camPos.x, camPos.y), camZoom);
 
             uint32_t headerColor = 0xFF42A5F5; // Default Blue
             uint32_t bodyColor = 0xEE1E293B;
@@ -374,7 +375,8 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             // Draw note card background & header
             dl.AddRectFilled(noteScreenPos, noteScreenPos + TEVector2(noteW, noteH), bodyColor, 6.0f);
             dl.AddRectFilled(noteScreenPos, noteScreenPos + TEVector2(noteW, 24.0f), headerColor, 6.0f);
-            dl.AddRect(noteScreenPos, noteScreenPos + TEVector2(noteW, noteH), isSelected ? 0xFFFFFFFF : headerColor, 6.0f, 0, isSelected ? 2.0f : 1.5f);
+            dl.AddRect(noteScreenPos, noteScreenPos + TEVector2(noteW, noteH), isSelected ? 0xFFFFFFFF : headerColor,
+                       6.0f, 0, isSelected ? 2.0f : 1.5f);
 
             // Note title
             dl.AddText(noteScreenPos + TEVector2(8.0f, 4.0f), 0xFFFFFFFF, note->Title.c_str());
@@ -382,7 +384,8 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             // Note body text (if expanded) with boundary text wrapping
             if (!note->IsCollapsed && !note->Content.IsEmpty())
             {
-                dl.PushClipRect(noteScreenPos + TEVector2(6.0f, 26.0f), noteScreenPos + TEVector2(noteW - 6.0f, noteH - 6.0f), true);
+                dl.PushClipRect(noteScreenPos + TEVector2(6.0f, 26.0f),
+                                noteScreenPos + TEVector2(noteW - 6.0f, noteH - 6.0f), true);
 
                 float wrapWidth = noteW - 16.0f;
                 float lineHeight = 16.0f;
@@ -434,11 +437,14 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 if (isSelected)
                 {
                     TEVector2 br = noteScreenPos + TEVector2(noteW, noteH);
-                    dl.AddLine(TEVector2(br.x - 10.0f, br.y - 2.0f), TEVector2(br.x - 2.0f, br.y - 10.0f), 0xFFCCCCCC, 1.5f);
-                    dl.AddLine(TEVector2(br.x - 6.0f, br.y - 2.0f), TEVector2(br.x - 2.0f, br.y - 6.0f), 0xFFCCCCCC, 1.5f);
+                    dl.AddLine(TEVector2(br.x - 10.0f, br.y - 2.0f), TEVector2(br.x - 2.0f, br.y - 10.0f), 0xFFCCCCCC,
+                               1.5f);
+                    dl.AddLine(TEVector2(br.x - 6.0f, br.y - 2.0f), TEVector2(br.x - 2.0f, br.y - 6.0f), 0xFFCCCCCC,
+                               1.5f);
 
                     TEVector2 mPos = TimeGUI::GetMousePos();
-                    bool isOverGrip = (mPos.x >= br.x - 12.0f && mPos.x <= br.x && mPos.y >= br.y - 12.0f && mPos.y <= br.y);
+                    bool isOverGrip =
+                        (mPos.x >= br.x - 12.0f && mPos.x <= br.x && mPos.y >= br.y - 12.0f && mPos.y <= br.y);
                     static EntityID s_ResizingNoteID = 0;
 
                     if (isOverGrip && TimeGUI::IsMouseClicked(0))
@@ -467,15 +473,17 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
     TEVector2 mousePos = TimeGUI::GetMousePos();
     TEVector2 overlayPosLeft = TEVector2(vpMin.x + 12.0f, vpMin.y + 12.0f);
-    
+
     // Dynamically calculate left pill width strictly from registered items
-    auto topLeftItems = ViewportOverlayRegistry::GetItems(ViewportOverlayCorner::TopLeft, ViewportOverlayAlignment::Left);
+    auto topLeftItems =
+        ViewportOverlayRegistry::GetItems(ViewportOverlayCorner::TopLeft, ViewportOverlayAlignment::Left);
     float pillLeftWidth = 8.0f; // Padding
     for (const auto &item : topLeftItems)
     {
         pillLeftWidth += (item.label.IsEmpty() ? 28.0f : (TimeGUI::CalcTextSize(item.label.c_str()).x + 16.0f)) + 4.0f;
     }
-    if (pillLeftWidth < 40.0f) pillLeftWidth = 40.0f;
+    if (pillLeftWidth < 40.0f)
+        pillLeftWidth = 40.0f;
 
     float pillHeight = 32.0f;
     bool isOverLeftPill = (mousePos.x >= overlayPosLeft.x && mousePos.x <= overlayPosLeft.x + pillLeftWidth &&
@@ -511,12 +519,12 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 {
                     TEVector2 snWorldPos(snTc->Transform.Position.x, snTc->Transform.Position.y);
                     TEVector2 snScreen = vpMin + GameplayUtils::WorldToViewportPixel(
-                        snWorldPos, vpSize, TEVector2(camPos.x, camPos.y), camZoom);
+                                                     snWorldPos, vpSize, TEVector2(camPos.x, camPos.y), camZoom);
                     float snW = sn->IsCollapsed ? 140.0f : ((sn->Size.x >= 60.0f) ? sn->Size.x : 220.0f);
                     float snH = sn->IsCollapsed ? 26.0f : ((sn->Size.y >= 40.0f) ? sn->Size.y : 130.0f);
 
-                    if (mousePos.x >= snScreen.x && mousePos.x <= snScreen.x + snW &&
-                        mousePos.y >= snScreen.y && mousePos.y <= snScreen.y + snH)
+                    if (mousePos.x >= snScreen.x && mousePos.x <= snScreen.x + snW && mousePos.y >= snScreen.y &&
+                        mousePos.y <= snScreen.y + snH)
                     {
                         hitEntity = e;
                         break;
@@ -559,8 +567,8 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     {
         dl.AddRectFilled(overlayPosLeft, TEVector2(overlayPosLeft.x + pillLeftWidth, overlayPosLeft.y + pillHeight),
                          0xD013161C, 6.0f);
-        dl.AddRect(overlayPosLeft, TEVector2(overlayPosLeft.x + pillLeftWidth, overlayPosLeft.y + pillHeight), 0x90283040,
-                   6.0f, 0, 1.0f);
+        dl.AddRect(overlayPosLeft, TEVector2(overlayPosLeft.x + pillLeftWidth, overlayPosLeft.y + pillHeight),
+                   0x90283040, 6.0f, 0, 1.0f);
 
         TimeGUI::SetCursorScreenPos(TEVector2(overlayPosLeft.x + 4.0f, overlayPosLeft.y + 3.0f));
         TimeGUI::PushStyleVar(TimeGUIStyleVar_FrameRounding, 4.0f);
@@ -765,7 +773,8 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 TEString scriptSource = activeScene->GetEmbeddedScriptSource();
                 if (scriptSource.IsEmpty())
                 {
-                    scriptSource = "// Embedded Scene Script: " + activeScene->GetName() + "\n"
+                    scriptSource = "// Embedded Scene Script: " + activeScene->GetName() +
+                                   "\n"
                                    "on_ready() {\n"
                                    "    Log(\"Scene ready!\");\n"
                                    "}\n\n"
@@ -810,7 +819,8 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 }
                 else
                 {
-                    m_ScriptStatusMessage = "Saved with " + TEString::FromInt(static_cast<int>(diagnostics.Num())) + " diagnostic(s)";
+                    m_ScriptStatusMessage =
+                        "Saved with " + TEString::FromInt(static_cast<int>(diagnostics.Num())) + " diagnostic(s)";
                     m_ScriptStatusColor = TEVector4(0.95f, 0.72f, 0.25f, 1.0f);
                 }
                 TE_CORE_INFO("[SceneScript] Embedded scene script saved into scene asset.");

@@ -12,9 +12,7 @@
 #include <d3d11.h>
 #include <d3dcompiler.h>
 
-DirectX11VertexArray::DirectX11VertexArray()
-{
-}
+DirectX11VertexArray::DirectX11VertexArray() {}
 
 DirectX11VertexArray::~DirectX11VertexArray()
 {
@@ -181,19 +179,21 @@ void DirectX11VertexArray::AddVertexBuffer(const TERef<VertexBuffer> &vertexBuff
         }
 
         d3dLayout.Add(desc);
-        hlslStruct += "    " + typeStr + " attr" + TEString::FromInt(i) + " : " + desc.SemanticName + TEString::FromInt(desc.SemanticIndex) + ";\n";
+        hlslStruct += "    " + typeStr + " attr" + TEString::FromInt(i) + " : " + desc.SemanticName +
+                      TEString::FromInt(desc.SemanticIndex) + ";\n";
     }
 
     hlslStruct += "};\nfloat4 VSMain(VS_IN input) : SV_POSITION { return float4(0, 0, 0, 1); }\n";
 
     ID3D10Blob *vsBlob = nullptr;
     ID3D10Blob *errBlob = nullptr;
-    HRESULT hr = D3DCompile(hlslStruct.c_str(), hlslStruct.size(), nullptr, nullptr, nullptr, "VSMain", "vs_5_0", 0, 0, &vsBlob, &errBlob);
+    HRESULT hr = D3DCompile(hlslStruct.c_str(), hlslStruct.size(), nullptr, nullptr, nullptr, "VSMain", "vs_5_0", 0, 0,
+                            &vsBlob, &errBlob);
     if (SUCCEEDED(hr) && vsBlob)
     {
-        HRESULT layoutHr = ctx.Device->CreateInputLayout(
-            d3dLayout.GetData(), static_cast<UINT>(d3dLayout.Num()),
-            vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), &m_InputLayout);
+        HRESULT layoutHr =
+            ctx.Device->CreateInputLayout(d3dLayout.GetData(), static_cast<UINT>(d3dLayout.Num()),
+                                          vsBlob->GetBufferPointer(), vsBlob->GetBufferSize(), &m_InputLayout);
         if (FAILED(layoutHr))
         {
             TE_CORE_ERROR("[DirectX11] Failed to create InputLayout: 0x{0:x}", static_cast<uint32_t>(layoutHr));
@@ -204,7 +204,8 @@ void DirectX11VertexArray::AddVertexBuffer(const TERef<VertexBuffer> &vertexBuff
     {
         if (errBlob)
         {
-            TE_CORE_ERROR("[DirectX11] Failed to compile signature VS for InputLayout:\n{0}", static_cast<char *>(errBlob->GetBufferPointer()));
+            TE_CORE_ERROR("[DirectX11] Failed to compile signature VS for InputLayout:\n{0}",
+                          static_cast<char *>(errBlob->GetBufferPointer()));
             errBlob->Release();
         }
     }

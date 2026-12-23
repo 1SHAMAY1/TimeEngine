@@ -111,33 +111,31 @@ TEArray<TEString> SaveGameManager::GetAllSaveSlots()
 }
 
 void SaveGameManager::SaveGameToSlotAsync(TERef<SaveGame> saveObject, const TEString &slotName,
-                                         TEFunction<void(bool success)> onComplete, int userIndex)
+                                          TEFunction<void(bool success)> onComplete, int userIndex)
 {
-    TaskSystem::Submit(
-        TaskType::CALC,
-        [saveObject, slotName, userIndex, onComplete]()
-        {
-            bool success = SaveGameManager::SaveGameToSlot(saveObject, slotName, userIndex);
-            if (onComplete)
-            {
-                onComplete(success);
-            }
-        });
+    TaskSystem::Submit(TaskType::CALC,
+                       [saveObject, slotName, userIndex, onComplete]()
+                       {
+                           bool success = SaveGameManager::SaveGameToSlot(saveObject, slotName, userIndex);
+                           if (onComplete)
+                           {
+                               onComplete(success);
+                           }
+                       });
 }
 
 void SaveGameManager::LoadGameFromSlotAsync(const TEString &slotName,
-                                         TEFunction<void(TERef<SaveGame> loaded)> onComplete, int userIndex)
+                                            TEFunction<void(TERef<SaveGame> loaded)> onComplete, int userIndex)
 {
-    TaskSystem::Submit(
-        TaskType::CALC,
-        [slotName, userIndex, onComplete]()
-        {
-            auto loaded = SaveGameManager::LoadGameFromSlot(slotName, userIndex);
-            if (onComplete)
-            {
-                onComplete(loaded);
-            }
-        });
+    TaskSystem::Submit(TaskType::CALC,
+                       [slotName, userIndex, onComplete]()
+                       {
+                           auto loaded = SaveGameManager::LoadGameFromSlot(slotName, userIndex);
+                           if (onComplete)
+                           {
+                               onComplete(loaded);
+                           }
+                       });
 }
 
 bool SaveGameManager::SaveInt(const TEString &slotName, const TEString &key, int64_t val)

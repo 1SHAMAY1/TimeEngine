@@ -26,7 +26,8 @@ TERef<Project> Project::Load(const TEString &path)
         Log::SetProjectLogDirectory(project->m_ProjectDirectory / "Logs");
         if (!LoadProjectSettings())
         {
-            TE_CORE_ERROR("Failed to initialize project rendering settings for '{0}'. Aborting project load.", path.c_str());
+            TE_CORE_ERROR("Failed to initialize project rendering settings for '{0}'. Aborting project load.",
+                          path.c_str());
             s_ActiveProject.Reset();
             return nullptr;
         }
@@ -93,9 +94,9 @@ bool Project::LoadProjectSettings()
     {
         if (configuredAPI != GraphicsAPI::None)
         {
-            TE_CORE_WARN("Project configured renderer '{0}' is not supported in this build. Automatically falling back to supported renderer '{1}'. Updating project configuration...",
-                         RendererContext::APIToString(configuredAPI),
-                         RendererContext::APIToString(fallbackAPI));
+            TE_CORE_WARN("Project configured renderer '{0}' is not supported in this build. Automatically falling back "
+                         "to supported renderer '{1}'. Updating project configuration...",
+                         RendererContext::APIToString(configuredAPI), RendererContext::APIToString(fallbackAPI));
         }
         else
         {
@@ -110,7 +111,8 @@ bool Project::LoadProjectSettings()
         return true;
     }
 
-    TE_CORE_CRITICAL("FATAL ERROR: Configured renderer '{0}' is not supported and no fallback renderer is available for this platform build!",
+    TE_CORE_CRITICAL("FATAL ERROR: Configured renderer '{0}' is not supported and no fallback renderer is available "
+                     "for this platform build!",
                      RendererContext::APIToString(configuredAPI));
     return false;
 }
@@ -132,9 +134,11 @@ void Project::SaveProjectSettings()
                        "; TimeEngine Project Configuration File (.ini)\n"
                        "; =========================================\n\n"
                        "[Rendering]\n"
-                       "GraphicsAPI=" + apiStr + "\n"
-                       "TargetAPI: " + TEString::FromInt(static_cast<int>(currentAPI)) + "\n";
+                       "GraphicsAPI=" +
+                       apiStr +
+                       "\n"
+                       "TargetAPI: " +
+                       TEString::FromInt(static_cast<int>(currentAPI)) + "\n";
 
     TEFileSystem::WriteAllText(settingsPath, content);
 }
-

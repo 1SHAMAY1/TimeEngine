@@ -2,15 +2,9 @@
 #include "AnimationSubsystem.hpp"
 #include "Log.h"
 
-AnimationSubsystem::AnimationSubsystem()
-{
-    Initialize();
-}
+AnimationSubsystem::AnimationSubsystem() { Initialize(); }
 
-AnimationSubsystem::~AnimationSubsystem()
-{
-    Shutdown();
-}
+AnimationSubsystem::~AnimationSubsystem() { Shutdown(); }
 
 void AnimationSubsystem::Initialize()
 {

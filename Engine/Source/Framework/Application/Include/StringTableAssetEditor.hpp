@@ -12,7 +12,8 @@ public:
     virtual TEString GetAssetDescription() const override { return "Key-value localization dictionary"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override
     {
-        return "StringTable: " + name + "\n"
+        return "StringTable: " + name +
+               "\n"
                "DefaultCulture: en-US\n"
                "EntryCount: 4\n"
                "Entry: UI|PlayButton|en-US|Play Game|Main menu play button\n"

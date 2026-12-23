@@ -32,7 +32,8 @@ static LONG WINAPI TimeEngineUnhandledExceptionFilter(EXCEPTION_POINTERS *pExcep
 
     // 2. Write MiniDump
     TEString dumpFile = dumpDir / "CrashDump.dmp";
-    HANDLE hDumpFile = CreateFileA(dumpFile.c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    HANDLE hDumpFile =
+        CreateFileA(dumpFile.c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (hDumpFile != INVALID_HANDLE_VALUE)
     {
         MINIDUMP_EXCEPTION_INFORMATION dumpInfo;

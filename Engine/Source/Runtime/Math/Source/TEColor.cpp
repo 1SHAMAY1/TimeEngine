@@ -23,10 +23,7 @@ TEColor &TEColor::operator=(const TEVector4 &color)
     return *this;
 }
 
-TEVector4 TEColor::ToVector4() const
-{
-    return TEVector4(r, g, b, a);
-}
+TEVector4 TEColor::ToVector4() const { return TEVector4(r, g, b, a); }
 
 const TEColor &TEColor::Red()
 {

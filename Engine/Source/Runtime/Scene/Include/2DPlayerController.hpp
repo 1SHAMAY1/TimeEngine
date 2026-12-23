@@ -19,7 +19,8 @@ public:
         for (const auto &m : MappingContext->Mappings)
         {
             InputActionValue val = GetActionValue(m.Action.Name);
-            bool triggered = (m.Action.ValueType == EInputActionValueType::Digital) ? val.GetDigital() : (Abs(val.GetAxis1D()) > 0.0f);
+            bool triggered = (m.Action.ValueType == EInputActionValueType::Digital) ? val.GetDigital()
+                                                                                    : (Abs(val.GetAxis1D()) > 0.0f);
             if (!triggered)
                 continue;
 
@@ -46,5 +47,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(PlayerController2D, "2D Player Controller", "Gameplay & Managers",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<PlayerController2D>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<PlayerController2D>(id); })
 #endif

@@ -34,7 +34,8 @@ void PixelPaintSubmode::OnUpdate(float dt, SpriteMode *mode)
         return;
 
     // Keep inline canvas controls in sync after Undo/Redo
-    if (m_Selection.Active && (m_Selection.OriginX >= mode->m_PixelGridWidth || m_Selection.OriginY >= mode->m_PixelGridHeight))
+    if (m_Selection.Active &&
+        (m_Selection.OriginX >= mode->m_PixelGridWidth || m_Selection.OriginY >= mode->m_PixelGridHeight))
     {
         m_Selection.Clear();
     }
@@ -908,14 +909,14 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
     if (m_ActiveTool == PixelToolType::MirrorPen || m_MirrorX)
     {
         float midX = origin.x + (gridW * 0.5f) * cellDim;
-        dl.AddLine(TEVector2(midX, origin.y), TEVector2(midX, origin.y + gridH * cellDim), TIMEGUI_COL32(0, 200, 255, 180),
-                   1.5f);
+        dl.AddLine(TEVector2(midX, origin.y), TEVector2(midX, origin.y + gridH * cellDim),
+                   TIMEGUI_COL32(0, 200, 255, 180), 1.5f);
     }
     if (m_MirrorY)
     {
         float midY = origin.y + (gridH * 0.5f) * cellDim;
-        dl.AddLine(TEVector2(origin.x, midY), TEVector2(origin.x + gridW * cellDim, midY), TIMEGUI_COL32(0, 200, 255, 180),
-                   1.5f);
+        dl.AddLine(TEVector2(origin.x, midY), TEVector2(origin.x + gridW * cellDim, midY),
+                   TIMEGUI_COL32(0, 200, 255, 180), 1.5f);
     }
 
     // 9. Active Selection Dotted Outline & EditorUtils Gizmo
@@ -944,9 +945,9 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
             TEVector2 scaleFactor(1.0f, 1.0f);
 
             bool wasDragging = m_GizmoState.IsDragging;
-            gizmoConsumed = SpriteGizmoHelper::DrawAndHandleGizmo(dl, m_GizmoState, selCenter, mousePos, leftClick,
-                                                                  leftDown, leftRel, shiftHeld, deltaScreen,
-                                                                  deltaAngle, scaleFactor);
+            gizmoConsumed =
+                SpriteGizmoHelper::DrawAndHandleGizmo(dl, m_GizmoState, selCenter, mousePos, leftClick, leftDown,
+                                                      leftRel, shiftHeld, deltaScreen, deltaAngle, scaleFactor);
             if (gizmoConsumed)
             {
                 if (!wasDragging && !m_Selection.HasFloating)
@@ -1016,8 +1017,8 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                 }
 
                 // Selection Drag-to-Move inside bounds
-                if (m_Selection.Active && (m_ActiveTool == PixelToolType::MarqueeSelect ||
-                                           m_ActiveTool == PixelToolType::MoveSelection))
+                if (m_Selection.Active &&
+                    (m_ActiveTool == PixelToolType::MarqueeSelect || m_ActiveTool == PixelToolType::MoveSelection))
                 {
                     TEVector2 selMin, selMax;
                     GetSelectionBoundsScreen(origin, cellDim, selMin, selMax);
@@ -1058,8 +1059,8 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                     }
                     if (m_IsDraggingMarquee)
                     {
-                        m_ShapeCurrentCoord =
-                            TEVector2(TECast<float>(Clamp(cellX, 0, gridW - 1)), TECast<float>(Clamp(cellY, 0, gridH - 1)));
+                        m_ShapeCurrentCoord = TEVector2(TECast<float>(Clamp(cellX, 0, gridW - 1)),
+                                                        TECast<float>(Clamp(cellY, 0, gridH - 1)));
                         if (TimeGUI::IsMouseReleased(TimeGUIMouseButton_Left))
                         {
                             m_IsDraggingMarquee = false;
@@ -1097,8 +1098,8 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                     }
                     if (m_IsDraggingShape)
                     {
-                        m_ShapeCurrentCoord =
-                            TEVector2(TECast<float>(Clamp(cellX, 0, gridW - 1)), TECast<float>(Clamp(cellY, 0, gridH - 1)));
+                        m_ShapeCurrentCoord = TEVector2(TECast<float>(Clamp(cellX, 0, gridW - 1)),
+                                                        TECast<float>(Clamp(cellY, 0, gridH - 1)));
                         if (TimeGUI::IsMouseReleased(TimeGUIMouseButton_Left))
                         {
                             m_IsDraggingShape = false;
@@ -1257,8 +1258,7 @@ void PixelPaintSubmode::DrawLiveAnimatedPreview(SpriteMode *mode)
     dl.AddRectFilled(previewPos, TEVector2(previewPos.x + previewBox, previewPos.y + previewBox),
                      TIMEGUI_COL32(15, 15, 20, 255), 4.0f);
 
-    if (!mode->m_PixelFrames.IsEmpty() && m_PreviewFrameIndex >= 0 &&
-        m_PreviewFrameIndex < mode->m_PixelFrames.Num())
+    if (!mode->m_PixelFrames.IsEmpty() && m_PreviewFrameIndex >= 0 && m_PreviewFrameIndex < mode->m_PixelFrames.Num())
     {
         const auto &frame = mode->m_PixelFrames[m_PreviewFrameIndex];
         int gridW = Max(1, mode->m_PixelGridWidth);
@@ -1281,8 +1281,8 @@ void PixelPaintSubmode::DrawLiveAnimatedPreview(SpriteMode *mode)
     TimeGUI::SliderInt("FPS", &m_PreviewFPS, 1, 30);
 
     if (EditorUtils::ButtonWithIcon(m_IsPlayingPreview ? "Pause" : "Play",
-                                    m_IsPlayingPreview ? SpriteIcons::Pause : SpriteIcons::Play,
-                                    TEVector4(0, 0, 0, 0), TEVector2(88, 26)))
+                                    m_IsPlayingPreview ? SpriteIcons::Pause : SpriteIcons::Play, TEVector4(0, 0, 0, 0),
+                                    TEVector2(88, 26)))
     {
         m_IsPlayingPreview = !m_IsPlayingPreview;
     }
@@ -1588,10 +1588,9 @@ void PixelPaintSubmode::DrawResizeModal(SpriteMode *mode)
 void PixelPaintSubmode::DrawBrushPixel(TEArray<TEVector4> &pixels, int width, int height, int x, int y,
                                        const TEVector4 &col, int size)
 {
-    TEVector4 paintCol =
-        (m_LockToPalette && !m_ActiveRamp.IsEmpty() && col.w > 0.001f)
-            ? SpriteEditorUtils::QuantizeToPalette(col, m_ActiveRamp)
-            : col;
+    TEVector4 paintCol = (m_LockToPalette && !m_ActiveRamp.IsEmpty() && col.w > 0.001f)
+                             ? SpriteEditorUtils::QuantizeToPalette(col, m_ActiveRamp)
+                             : col;
     int half = size / 2;
     for (int dy = -half; dy < size - half; dy++)
     {
@@ -1608,10 +1607,9 @@ void PixelPaintSubmode::DrawBrushPixel(TEArray<TEVector4> &pixels, int width, in
 void PixelPaintSubmode::DrawDitherPixel(TEArray<TEVector4> &pixels, int width, int height, int x, int y,
                                         const TEVector4 &col, int size)
 {
-    TEVector4 paintCol =
-        (m_LockToPalette && !m_ActiveRamp.IsEmpty() && col.w > 0.001f)
-            ? SpriteEditorUtils::QuantizeToPalette(col, m_ActiveRamp)
-            : col;
+    TEVector4 paintCol = (m_LockToPalette && !m_ActiveRamp.IsEmpty() && col.w > 0.001f)
+                             ? SpriteEditorUtils::QuantizeToPalette(col, m_ActiveRamp)
+                             : col;
     int half = size / 2;
     for (int dy = -half; dy < size - half; dy++)
     {
@@ -1621,8 +1619,8 @@ void PixelPaintSubmode::DrawDitherPixel(TEArray<TEVector4> &pixels, int width, i
             int py = y + dy;
             if (px >= 0 && px < width && py >= 0 && py < height)
             {
-                bool pass = m_UseBayerDither ? (SpriteEditorUtils::SampleBayer4x4(px, py) < 0.5f)
-                                             : (((px + py) % 2) == 0);
+                bool pass =
+                    m_UseBayerDither ? (SpriteEditorUtils::SampleBayer4x4(px, py) < 0.5f) : (((px + py) % 2) == 0);
                 if (pass)
                     pixels[py * width + px] = paintCol;
             }
@@ -1819,8 +1817,7 @@ void PixelPaintSubmode::SelectMagicWand(const TEArray<TEVector4> &pixels, int gr
         int cx = pt.Key;
         int cy = pt.Value;
         const auto &c = pixels[cy * gridW + cx];
-        float diff = Max(Max(Abs(c.x - target.x), Abs(c.y - target.y)),
-                         Max(Abs(c.z - target.z), Abs(c.w - target.w)));
+        float diff = Max(Max(Abs(c.x - target.x), Abs(c.y - target.y)), Max(Abs(c.z - target.z), Abs(c.w - target.w)));
         if (diff <= tolerance + 0.005f)
         {
             mask[cy * gridW + cx] = true;
@@ -2017,8 +2014,8 @@ void PixelPaintSubmode::FloodFill(TEArray<TEVector4> &pixels, int width, int hei
             continue;
 
         auto &c = pixels[cy * width + cx];
-        if (Abs(c.x - targetCol.x) < 0.01f && Abs(c.y - targetCol.y) < 0.01f &&
-            Abs(c.z - targetCol.z) < 0.01f && Abs(c.w - targetCol.w) < 0.01f)
+        if (Abs(c.x - targetCol.x) < 0.01f && Abs(c.y - targetCol.y) < 0.01f && Abs(c.z - targetCol.z) < 0.01f &&
+            Abs(c.w - targetCol.w) < 0.01f)
         {
             c = fillCol;
             q.Add({cx + 1, cy});
@@ -2037,8 +2034,8 @@ void PixelPaintSubmode::ReplaceColor(TEArray<TEVector4> &pixels, int width, int 
         for (int x = 0; x < width; x++)
         {
             auto &c = pixels[y * width + x];
-            if (Abs(c.x - targetCol.x) < 0.01f && Abs(c.y - targetCol.y) < 0.01f &&
-                Abs(c.z - targetCol.z) < 0.01f && Abs(c.w - targetCol.w) < 0.01f)
+            if (Abs(c.x - targetCol.x) < 0.01f && Abs(c.y - targetCol.y) < 0.01f && Abs(c.z - targetCol.z) < 0.01f &&
+                Abs(c.w - targetCol.w) < 0.01f)
                 c = fillCol;
         }
     }
@@ -2061,8 +2058,8 @@ TEArray<TEVector4> PixelPaintSubmode::GetCompositeFramePixels(SpriteMode *mode, 
             continue;
         for (int i = 0; i < w * h; ++i)
         {
-            out[i] = SpriteEditorUtils::BlendPixel(out[i], layer.Pixels[i], layer.Opacity,
-                                                   TECast<int32>(layer.BlendMode));
+            out[i] =
+                SpriteEditorUtils::BlendPixel(out[i], layer.Pixels[i], layer.Opacity, TECast<int32>(layer.BlendMode));
         }
     }
     return out;

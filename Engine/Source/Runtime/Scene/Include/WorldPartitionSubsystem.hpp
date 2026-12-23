@@ -33,16 +33,13 @@ public:
 
     WorldChunkCoord2D WorldToChunk(const TEVector2 &worldPos) const
     {
-        return {
-            static_cast<int32_t>(Floor(worldPos.x / ChunkSize)),
-            static_cast<int32_t>(Floor(worldPos.y / ChunkSize))
-        };
+        return {static_cast<int32_t>(Floor(worldPos.x / ChunkSize)),
+                static_cast<int32_t>(Floor(worldPos.y / ChunkSize))};
     }
 
     TEVector2 GetAccumulatedOriginOffset() const { return m_OriginOffset; }
 
-    void UpdateStreaming(const TEVector2 &observerPos,
-                         TEArray<WorldChunkCoord2D> &outToLoad,
+    void UpdateStreaming(const TEVector2 &observerPos, TEArray<WorldChunkCoord2D> &outToLoad,
                          TEArray<WorldChunkCoord2D> &outToUnload)
     {
         outToLoad.Clear();
@@ -87,8 +84,7 @@ public:
     bool TryRebaseOrigin(TEVector2 &inOutObserverPos, TEVector2 &outShift)
     {
         outShift = TEVector2(0.0f, 0.0f);
-        if (Abs(inOutObserverPos.x) < OriginRebaseThreshold &&
-            Abs(inOutObserverPos.y) < OriginRebaseThreshold)
+        if (Abs(inOutObserverPos.x) < OriginRebaseThreshold && Abs(inOutObserverPos.y) < OriginRebaseThreshold)
         {
             return false;
         }

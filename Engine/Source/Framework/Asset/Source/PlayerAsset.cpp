@@ -8,10 +8,7 @@
 
 TE_REGISTER_ASSET(PlayerAsset)
 
-PlayerAsset::PlayerAsset()
-{
-    EnsureDefaultComponents();
-}
+PlayerAsset::PlayerAsset() { EnsureDefaultComponents(); }
 
 void PlayerAsset::EnsureDefaultComponents()
 {

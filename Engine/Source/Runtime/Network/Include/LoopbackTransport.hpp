@@ -12,12 +12,12 @@ public:
     virtual ~LoopbackTransport() override { Shutdown(); }
 
     virtual TEResult<bool, TEString> StartServer(uint16_t port, uint16_t maxClients) override;
-    virtual TEResult<bool, TEString> ConnectClient(const TEString& address, uint16_t port) override;
+    virtual TEResult<bool, TEString> ConnectClient(const TEString &address, uint16_t port) override;
     virtual void Disconnect(uint16_t clientId) override;
     virtual void Shutdown() override;
 
     virtual void PollEvents(NetEventCallback callback) override;
-    virtual bool SendPacket(uint16_t clientId, ENetChannel channel, const void* dataBuffer, size_t sizeBytes) override;
+    virtual bool SendPacket(uint16_t clientId, ENetChannel channel, const void *dataBuffer, size_t sizeBytes) override;
     virtual bool IsServer() const override { return m_IsServer; }
     virtual bool IsConnected() const override { return m_IsConnected; }
     virtual uint16_t GetLocalClientId() const override { return m_LocalClientId; }
@@ -29,7 +29,7 @@ public:
     }
 
     void ConnectToPeer(TERef<LoopbackTransport> peerTransport);
-    void DeliverInboundPacket(uint16_t senderClientId, ENetChannel channel, const void* dataBuffer, size_t sizeBytes);
+    void DeliverInboundPacket(uint16_t senderClientId, ENetChannel channel, const void *dataBuffer, size_t sizeBytes);
 
 private:
     bool m_IsServer = false;

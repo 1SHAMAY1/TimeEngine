@@ -8,8 +8,7 @@ struct TENone_t
 };
 inline constexpr TENone_t TENone{0};
 
-template <typename T>
-class TEOption
+template <typename T> class TEOption
 {
 private:
     std::optional<T> m_Opt;
@@ -22,7 +21,9 @@ public:
     constexpr TEOption(const T &val) : m_Opt(val) {}
     constexpr TEOption(T &&val) noexcept(std::is_nothrow_move_constructible_v<T>) : m_Opt(std::move(val)) {}
     constexpr TEOption(const std::optional<T> &opt) : m_Opt(opt) {}
-    constexpr TEOption(std::optional<T> &&opt) noexcept(std::is_nothrow_move_constructible_v<T>) : m_Opt(std::move(opt)) {}
+    constexpr TEOption(std::optional<T> &&opt) noexcept(std::is_nothrow_move_constructible_v<T>) : m_Opt(std::move(opt))
+    {
+    }
 
     TEOption(const TEOption &) = default;
     TEOption(TEOption &&) noexcept = default;
@@ -69,14 +70,12 @@ public:
     [[nodiscard]] constexpr T *operator->() noexcept { return &(*m_Opt); }
     [[nodiscard]] constexpr const T *operator->() const noexcept { return &(*m_Opt); }
 
-    template <typename U>
-    [[nodiscard]] constexpr T ValueOr(U &&defaultVal) const &
+    template <typename U> [[nodiscard]] constexpr T ValueOr(U &&defaultVal) const &
     {
         return m_Opt.value_or(std::forward<U>(defaultVal));
     }
 
-    template <typename U>
-    [[nodiscard]] constexpr T value_or(U &&defaultVal) const &
+    template <typename U> [[nodiscard]] constexpr T value_or(U &&defaultVal) const &
     {
         return m_Opt.value_or(std::forward<U>(defaultVal));
     }
@@ -84,17 +83,9 @@ public:
     void Reset() noexcept { m_Opt.reset(); }
     void reset() noexcept { m_Opt.reset(); }
 
-    template <typename... Args>
-    T &Emplace(Args &&...args)
-    {
-        return m_Opt.emplace(std::forward<Args>(args)...);
-    }
+    template <typename... Args> T &Emplace(Args &&...args) { return m_Opt.emplace(std::forward<Args>(args)...); }
 
-    template <typename... Args>
-    T &emplace(Args &&...args)
-    {
-        return m_Opt.emplace(std::forward<Args>(args)...);
-    }
+    template <typename... Args> T &emplace(Args &&...args) { return m_Opt.emplace(std::forward<Args>(args)...); }
 
     constexpr bool operator==(const TEOption &other) const { return m_Opt == other.m_Opt; }
     constexpr bool operator!=(const TEOption &other) const { return m_Opt != other.m_Opt; }

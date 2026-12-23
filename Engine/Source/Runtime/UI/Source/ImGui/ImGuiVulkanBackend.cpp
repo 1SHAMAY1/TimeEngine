@@ -8,20 +8,20 @@
 
 namespace
 {
-    static VkDescriptorPool s_UIDescriptorPool = VK_NULL_HANDLE;
-    static VkRenderPass s_UIRenderPass = VK_NULL_HANDLE;
-    static TEArray<VkFramebuffer> s_UIFramebuffers;
-    static TEMap<VkImageView, VkDescriptorSet> s_TextureDescriptors;
-    static TEArray<VkDescriptorSet> s_PendingDescriptorDeletions;
-    static TEMutex s_TextureDescriptorMutex;
+static VkDescriptorPool s_UIDescriptorPool = VK_NULL_HANDLE;
+static VkRenderPass s_UIRenderPass = VK_NULL_HANDLE;
+static TEArray<VkFramebuffer> s_UIFramebuffers;
+static TEMap<VkImageView, VkDescriptorSet> s_TextureDescriptors;
+static TEArray<VkDescriptorSet> s_PendingDescriptorDeletions;
+static TEMutex s_TextureDescriptorMutex;
 
-    static void CheckVkResult(VkResult err)
-    {
-        if (err == 0)
-            return;
-        TE_CORE_ERROR("[Vulkan UI ImGui] Error: VkResult = {0}", (int)err);
-    }
+static void CheckVkResult(VkResult err)
+{
+    if (err == 0)
+        return;
+    TE_CORE_ERROR("[Vulkan UI ImGui] Error: VkResult = {0}", (int)err);
 }
+} // namespace
 
 bool ImGuiVulkanBackend::Init(void *nativeWindow)
 {
@@ -46,19 +46,17 @@ bool ImGuiVulkanBackend::Init(void *nativeWindow)
     volkLoadDevice(device);
 
     // 1. Create Descriptor Pool for ImGui
-    VkDescriptorPoolSize pool_sizes[] = {
-        {VK_DESCRIPTOR_TYPE_SAMPLER, 1000},
-        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1000},
-        {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1000},
-        {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1000},
-        {VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 1000},
-        {VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1000},
-        {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1000},
-        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1000},
-        {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1000},
-        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC, 1000},
-        {VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, 1000}
-    };
+    VkDescriptorPoolSize pool_sizes[] = {{VK_DESCRIPTOR_TYPE_SAMPLER, 1000},
+                                         {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1000},
+                                         {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1000},
+                                         {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1000},
+                                         {VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER, 1000},
+                                         {VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER, 1000},
+                                         {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1000},
+                                         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1000},
+                                         {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1000},
+                                         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER_DYNAMIC, 1000},
+                                         {VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT, 1000}};
     const uint32_t poolSizeCount = static_cast<uint32_t>(sizeof(pool_sizes) / sizeof(pool_sizes[0]));
 
     VkDescriptorPoolCreateInfo pool_info = {};
@@ -318,8 +316,7 @@ void *ImGuiVulkanBackend::GetTextureID(void *userTextureId)
         return StaticCast<void *>(*cachedSet);
     }
 
-    VkDescriptorSet descriptorSet =
-        ImGui_ImplVulkan_AddTexture(imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    VkDescriptorSet descriptorSet = ImGui_ImplVulkan_AddTexture(imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     if (descriptorSet != VK_NULL_HANDLE)
     {
         s_TextureDescriptors.Add(imageView, descriptorSet);

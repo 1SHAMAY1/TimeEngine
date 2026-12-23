@@ -87,7 +87,8 @@ TEMatrix4 GameplayUtils::ResolveWorldTransform(EntityManager &mgr, Entity entity
         entityWorldModel = entityWorldModel * mat;
     }
 
-    // Walk the component parent chain (skip if comp is the root TransformComponent already factored into entityWorldModel)
+    // Walk the component parent chain (skip if comp is the root TransformComponent already factored into
+    // entityWorldModel)
     TEMatrix4 model = entityWorldModel;
     auto *rootTC = mgr.GetComponent<TransformComponent>(entity);
     if (comp && comp != rootTC)

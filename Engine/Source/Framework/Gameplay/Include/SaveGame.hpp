@@ -25,7 +25,10 @@ public:
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
 
     virtual TEString GetDefaultExtension() const override { return ".tesave"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/Gameplay/SaveGameIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override
+    {
+        return "Resources/Editor/Icons/Assets/Gameplay/SaveGameIcon.png";
+    }
 
     virtual TERef<Asset> Clone() const override;
     virtual bool LoadFromFile(const TEString &path) override;
@@ -121,15 +124,14 @@ protected:
     TEMap<TEString, bool> m_BoolData;
 
     TEString m_SerializedWorldState;
-    TEString m_SourceText =
-        "// TimeEngine SaveGame Script\n"
-        "class GameSaveData : SaveGame\n\n"
-        "    on_save() {\n"
-        "        SaveGame.CaptureWorldState()\n"
-        "        TE_CORE_INFO(\"Saved game state.\")\n"
-        "    }\n\n"
-        "    on_load() {\n"
-        "        SaveGame.RestoreWorldState()\n"
-        "        TE_CORE_INFO(\"Loaded game state.\")\n"
-        "    }\n";
+    TEString m_SourceText = "// TimeEngine SaveGame Script\n"
+                            "class GameSaveData : SaveGame\n\n"
+                            "    on_save() {\n"
+                            "        SaveGame.CaptureWorldState()\n"
+                            "        TE_CORE_INFO(\"Saved game state.\")\n"
+                            "    }\n\n"
+                            "    on_load() {\n"
+                            "        SaveGame.RestoreWorldState()\n"
+                            "        TE_CORE_INFO(\"Loaded game state.\")\n"
+                            "    }\n";
 };

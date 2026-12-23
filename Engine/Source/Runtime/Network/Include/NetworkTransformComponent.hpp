@@ -30,21 +30,23 @@ public:
 
     void UpdateInterpolation(float deltaTime)
     {
-        if (SnapshotBuffer.Size() < 2) return;
+        if (SnapshotBuffer.Size() < 2)
+            return;
 
-        const auto& p0 = SnapshotBuffer[0];
-        const auto& p1 = SnapshotBuffer[1];
+        const auto &p0 = SnapshotBuffer[0];
+        const auto &p1 = SnapshotBuffer[1];
         float alpha = 0.5f;
         Position2D = ::Lerp(p0.Position2D, p1.Position2D, alpha);
         RotationAngle = ::Lerp(p0.RotationAngle, p1.RotationAngle, alpha);
     }
 
-    void Serialize(BitStreamWriter& writer) const
+    void Serialize(BitStreamWriter &writer) const
     {
         writer.WriteBit(Is3DMode);
         if (!Is3DMode)
         {
-            writer.WriteQuantizedVector2(Position2D, TEVector2(-10000.0f, -10000.0f), TEVector2(10000.0f, 10000.0f), 16);
+            writer.WriteQuantizedVector2(Position2D, TEVector2(-10000.0f, -10000.0f), TEVector2(10000.0f, 10000.0f),
+                                         16);
             writer.WriteValue<float>(RotationAngle);
             writer.WriteQuantizedVector2(Velocity2D, TEVector2(-2000.0f, -2000.0f), TEVector2(2000.0f, 2000.0f), 12);
         }
@@ -54,16 +56,18 @@ public:
         }
     }
 
-    void Deserialize(BitStreamReader& reader, uint32_t currentTick)
+    void Deserialize(BitStreamReader &reader, uint32_t currentTick)
     {
         Is3DMode = reader.ReadBit();
         TransformSnapshot snap;
         snap.Tick = currentTick;
         if (!Is3DMode)
         {
-            snap.Position2D = reader.ReadQuantizedVector2(TEVector2(-10000.0f, -10000.0f), TEVector2(10000.0f, 10000.0f), 16);
+            snap.Position2D =
+                reader.ReadQuantizedVector2(TEVector2(-10000.0f, -10000.0f), TEVector2(10000.0f, 10000.0f), 16);
             snap.RotationAngle = reader.ReadValue<float>();
-            snap.Velocity2D = reader.ReadQuantizedVector2(TEVector2(-2000.0f, -2000.0f), TEVector2(2000.0f, 2000.0f), 12);
+            snap.Velocity2D =
+                reader.ReadQuantizedVector2(TEVector2(-2000.0f, -2000.0f), TEVector2(2000.0f, 2000.0f), 12);
             Position2D = snap.Position2D;
             RotationAngle = snap.RotationAngle;
             Velocity2D = snap.Velocity2D;

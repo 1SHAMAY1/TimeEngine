@@ -3,7 +3,6 @@
 #include "ECS/ComponentTypeID.hpp"
 #include "ECS/ComponentMask.hpp"
 
-
 using EntityID = uint64_t;
 inline constexpr EntityID NullEntity = 0;
 

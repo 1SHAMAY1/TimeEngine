@@ -147,22 +147,40 @@ struct TE_API TScriptValue
     TEVector AsVec3() const { return type == EScriptValueType::Vec3 ? vec3Val : TEVector{0.0f, 0.0f, 0.0f}; }
     TEVector4 AsVec4() const
     {
-        return (type == EScriptValueType::Vec4 || type == EScriptValueType::Color) ? vec4Val : TEVector4{0.0f, 0.0f, 0.0f, 0.0f};
+        return (type == EScriptValueType::Vec4 || type == EScriptValueType::Color) ? vec4Val
+                                                                                   : TEVector4{0.0f, 0.0f, 0.0f, 0.0f};
     }
     TScriptEntityRef AsEntity() const { return type == EScriptValueType::Entity ? entityVal : TScriptEntityRef{0}; }
     TScriptTypedHandle AsHandle() const
     {
-        return (type == EScriptValueType::AssetRef || type == EScriptValueType::ObjectRef) ? handleVal : TScriptTypedHandle{0, TE_INVALID_TYPE_ID};
+        return (type == EScriptValueType::AssetRef || type == EScriptValueType::ObjectRef)
+                   ? handleVal
+                   : TScriptTypedHandle{0, TE_INVALID_TYPE_ID};
     }
 
     TEArray<TScriptValue> *GetArray() { return (IsArray() && complex) ? &complex->arrayVal : nullptr; }
     const TEArray<TScriptValue> *GetArray() const { return (IsArray() && complex) ? &complex->arrayVal : nullptr; }
-    TEArray<TEPair<TScriptValue, TScriptValue>> *GetMapEntries() { return (IsMap() && complex) ? &complex->mapEntries : nullptr; }
-    const TEArray<TEPair<TScriptValue, TScriptValue>> *GetMapEntries() const { return (IsMap() && complex) ? &complex->mapEntries : nullptr; }
+    TEArray<TEPair<TScriptValue, TScriptValue>> *GetMapEntries()
+    {
+        return (IsMap() && complex) ? &complex->mapEntries : nullptr;
+    }
+    const TEArray<TEPair<TScriptValue, TScriptValue>> *GetMapEntries() const
+    {
+        return (IsMap() && complex) ? &complex->mapEntries : nullptr;
+    }
     TEArray<TScriptValue> *GetSetElements() { return (IsSet() && complex) ? &complex->setElements : nullptr; }
-    const TEArray<TScriptValue> *GetSetElements() const { return (IsSet() && complex) ? &complex->setElements : nullptr; }
-    TEMap<TEString, TScriptValue> *GetStructFields() { return (IsStruct() && complex) ? &complex->structFields : nullptr; }
-    const TEMap<TEString, TScriptValue> *GetStructFields() const { return (IsStruct() && complex) ? &complex->structFields : nullptr; }
+    const TEArray<TScriptValue> *GetSetElements() const
+    {
+        return (IsSet() && complex) ? &complex->setElements : nullptr;
+    }
+    TEMap<TEString, TScriptValue> *GetStructFields()
+    {
+        return (IsStruct() && complex) ? &complex->structFields : nullptr;
+    }
+    const TEMap<TEString, TScriptValue> *GetStructFields() const
+    {
+        return (IsStruct() && complex) ? &complex->structFields : nullptr;
+    }
 
     bool MapContains(const TScriptValue &key) const;
     const TScriptValue *MapFind(const TScriptValue &key) const;

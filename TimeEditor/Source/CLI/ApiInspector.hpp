@@ -6,8 +6,8 @@
 
 struct ApiEntry
 {
-    TEString Scope;      // "tscript" or "cpp"
-    TEString Category;   // "builtin", "event", "property", "class", "struct"
+    TEString Scope;    // "tscript" or "cpp"
+    TEString Category; // "builtin", "event", "property", "class", "struct"
     TEString Name;
     TEString Signature;
     TEString SourcePath;

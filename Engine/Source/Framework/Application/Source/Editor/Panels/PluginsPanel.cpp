@@ -62,18 +62,17 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         TimeGUI::Spacing();
         TimeGUI::PushStyleColor(TimeGUICol_ChildBg, TEVector4(0.11f, 0.15f, 0.20f, 0.98f));
         TimeGUI::BeginChild("##CreatePluginWizard", TEVector2(0.0f, 205.0f), true);
-        TimeGUI::TextColored(TEVector4(0.45f, 0.92f, 0.70f, 1.0f), "New Designer Plugin Wizard (Zero Engine C++ Required)");
+        TimeGUI::TextColored(TEVector4(0.45f, 0.92f, 0.70f, 1.0f),
+                             "New Designer Plugin Wizard (Zero Engine C++ Required)");
         TimeGUI::Separator();
 
         TimeGUI::InputText("Plugin Name", m_NewPluginName);
         TimeGUI::InputText("Author", m_NewPluginAuthor);
         TimeGUI::InputText("Description", m_NewPluginDesc);
 
-        static const char *s_TypeLabels[] = {
-            "Designer Plugin (Zero-C++ TScript + .tecomp Components)",
-            "Content Pack (.tecomp Components + Assets Only)",
-            "C++ Native Plugin Skeleton (.dll / .so)"
-        };
+        static const char *s_TypeLabels[] = {"Designer Plugin (Zero-C++ TScript + .tecomp Components)",
+                                             "Content Pack (.tecomp Components + Assets Only)",
+                                             "C++ Native Plugin Skeleton (.dll / .so)"};
         if (TimeGUI::BeginCombo("Plugin Template", s_TypeLabels[m_NewPluginTypeIdx]))
         {
             for (int t = 0; t < 3; ++t)
@@ -85,15 +84,16 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             TimeGUI::EndCombo();
         }
 
-        TimeGUI::Checkbox("Generate starter .tecomp Component (auto-Inspector & .tescene ready)", &m_IncludeStarterComp);
+        TimeGUI::Checkbox("Generate starter .tecomp Component (auto-Inspector & .tescene ready)",
+                          &m_IncludeStarterComp);
 
         TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.18f, 0.60f, 0.40f, 1.0f));
         if (TimeGUI::Button("Create & Enable Plugin", TEVector2(180.0f, 28.0f)))
         {
-            TEString rootDir = Project::GetActive()
-                                   ? (Project::GetProjectDirectory() / "Plugins")
-                                   : (TEFileSystem::GetCurrentWorkingDirectory() / "Plugins/User");
-            TEString typeCode = (m_NewPluginTypeIdx == 0) ? "Script" : ((m_NewPluginTypeIdx == 1) ? "Content" : "Native");
+            TEString rootDir = Project::GetActive() ? (Project::GetProjectDirectory() / "Plugins")
+                                                    : (TEFileSystem::GetCurrentWorkingDirectory() / "Plugins/User");
+            TEString typeCode =
+                (m_NewPluginTypeIdx == 0) ? "Script" : ((m_NewPluginTypeIdx == 1) ? "Content" : "Native");
             TEString descPath;
             if (PluginManager::CreateUserPlugin(rootDir, m_NewPluginName, m_NewPluginAuthor, m_NewPluginDesc, typeCode,
                                                 m_IncludeStarterComp, descPath))
@@ -177,8 +177,9 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
             // Background & Border with 9-slice PanelFrame
             bool isEnabled = plugin.Enabled;
-            TEVector4 cardTint = isHovered ? (isEnabled ? TEVector4(1.0f, 1.0f, 1.0f, 1.0f) : TEVector4(0.8f, 0.8f, 0.8f, 0.85f))
-                                           : (isEnabled ? TEVector4(0.9f, 0.9f, 0.95f, 0.95f) : TEVector4(0.7f, 0.7f, 0.75f, 0.75f));
+            TEVector4 cardTint =
+                isHovered ? (isEnabled ? TEVector4(1.0f, 1.0f, 1.0f, 1.0f) : TEVector4(0.8f, 0.8f, 0.8f, 0.85f))
+                          : (isEnabled ? TEVector4(0.9f, 0.9f, 0.95f, 0.95f) : TEVector4(0.7f, 0.7f, 0.75f, 0.75f));
             if (!UIIconAtlas::Get().DrawNineSlice("PanelFrame", cardMin,
                                                   TEVector2(cardMax.x - cardMin.x, cardMax.y - cardMin.y),
                                                   TEVector4(10.0f, 10.0f, 10.0f, 10.0f), cardTint))
@@ -241,8 +242,8 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             // Row 2: Category / SubCategory & Author
             TEString catLabel = (plugin.Category.empty() ? TEString("Engine") : plugin.Category) + " / " +
                                 (plugin.SubCategory.empty() ? TEString("General") : plugin.SubCategory);
-            TEString authorText = catLabel + "  |  Author: " +
-                                  (plugin.Author.empty() ? TEString("TimeEngine Team") : plugin.Author);
+            TEString authorText =
+                catLabel + "  |  Author: " + (plugin.Author.empty() ? TEString("TimeEngine Team") : plugin.Author);
             if (!plugin.DocsURL.IsEmpty())
                 authorText += "  |  Docs: " + plugin.DocsURL;
             TEVector2 authorPos = TEVector2(textStartX, cardMin.y + 38.0f);
@@ -293,7 +294,8 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         TimeGUI::PushStyleColor(TimeGUICol_ChildBg, TEVector4(0.18f, 0.12f, 0.05f, 0.95f));
         TimeGUI::BeginChild("##PluginRestartNotice", TEVector2(0.0f, 44.0f), true);
         TimeGUI::AlignTextToFramePadding();
-        TimeGUI::TextColored(TEColor(1.0f, 0.75f, 0.25f, 1.0f), "  Plugin changes require an editor restart to take effect.");
+        TimeGUI::TextColored(TEColor(1.0f, 0.75f, 0.25f, 1.0f),
+                             "  Plugin changes require an editor restart to take effect.");
         TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 150.0f);
         TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.85f, 0.45f, 0.15f, 0.95f));
         TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.95f, 0.55f, 0.20f, 1.0f));

@@ -18,14 +18,10 @@ public:
     }
 
     template <typename ClassType, typename MemberType>
-    uint32_t RegisterReplicatedProperty(
-        const TEString &className,
-        const TEString &propertyName,
-        const TEString &typeName,
-        size_t offset,
-        size_t size,
-        uint32_t flags = TEProp_Replicated,
-        TEReplicatedProperty::OnRepCallbackFn onRepFn = nullptr)
+    uint32_t RegisterReplicatedProperty(const TEString &className, const TEString &propertyName,
+                                        const TEString &typeName, size_t offset, size_t size,
+                                        uint32_t flags = TEProp_Replicated,
+                                        TEReplicatedProperty::OnRepCallbackFn onRepFn = nullptr)
     {
         auto &props = m_ClassReplicatedProperties[className];
         for (size_t i = 0; i < props.Num(); ++i)
@@ -38,11 +34,7 @@ public:
         TETypeId typeId = TEReflectionRegistry::Get().FindTypeId(typeName);
 
         TEReplicatedProperty prop(
-            propertyName,
-            typeName,
-            offset,
-            size,
-            slotIndex,
+            propertyName, typeName, offset, size, slotIndex,
             [offset, typeId](const void *inst, BitStreamWriter &writer)
             {
                 const void *valPtr = static_cast<const uint8_t *>(inst) + offset;
@@ -69,8 +61,7 @@ public:
                 }
                 *reinterpret_cast<MemberType *>(valPtr) = reader.ReadValue<MemberType>();
             },
-            TEMove(onRepFn),
-            flags);
+            TEMove(onRepFn), flags);
 
         props.Add(TEMove(prop));
         return slotIndex;
@@ -101,10 +92,7 @@ public:
         return nullptr;
     }
 
-    void ClearClass(const TEString &className)
-    {
-        m_ClassReplicatedProperties.Remove(className);
-    }
+    void ClearClass(const TEString &className) { m_ClassReplicatedProperties.Remove(className); }
 
 private:
     TEMap<TEString, TEArray<TEReplicatedProperty>> m_ClassReplicatedProperties;

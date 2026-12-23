@@ -50,7 +50,8 @@ void UIComponent::RenderNineSliceQuad(Renderer2D *renderer, const TEVector2 &rec
     if (b > maxHalfH)
         b = maxHalfH;
 
-    TEVector center(rectMin.x + rectSize.x * 0.5f, rectMin.y + rectSize.y * 0.5f, static_cast<float32>(ZOrder) * 0.001f);
+    TEVector center(rectMin.x + rectSize.x * 0.5f, rectMin.y + rectSize.y * 0.5f,
+                    static_cast<float32>(ZOrder) * 0.001f);
     renderer->DrawQuad(center, rectSize, color);
 
     // Subtle 9-slice border frame when margins are non-zero
@@ -58,15 +59,16 @@ void UIComponent::RenderNineSliceQuad(Renderer2D *renderer, const TEVector2 &rec
     {
         TEColor borderCol(color.x * 1.25f > 1.0f ? 1.0f : color.x * 1.25f,
                           color.y * 1.25f > 1.0f ? 1.0f : color.y * 1.25f,
-                          color.z * 1.25f > 1.0f ? 1.0f : color.z * 1.25f,
-                          color.w);
+                          color.z * 1.25f > 1.0f ? 1.0f : color.z * 1.25f, color.w);
         float32 thickness = Max(1.0f, dpiScale);
-        renderer->DrawLine(TEVector2(rectMin.x, rectMin.y), TEVector2(rectMin.x + rectSize.x, rectMin.y), thickness, borderCol);
+        renderer->DrawLine(TEVector2(rectMin.x, rectMin.y), TEVector2(rectMin.x + rectSize.x, rectMin.y), thickness,
+                           borderCol);
         renderer->DrawLine(TEVector2(rectMin.x + rectSize.x, rectMin.y),
                            TEVector2(rectMin.x + rectSize.x, rectMin.y + rectSize.y), thickness, borderCol);
         renderer->DrawLine(TEVector2(rectMin.x + rectSize.x, rectMin.y + rectSize.y),
                            TEVector2(rectMin.x, rectMin.y + rectSize.y), thickness, borderCol);
-        renderer->DrawLine(TEVector2(rectMin.x, rectMin.y + rectSize.y), TEVector2(rectMin.x, rectMin.y), thickness, borderCol);
+        renderer->DrawLine(TEVector2(rectMin.x, rectMin.y + rectSize.y), TEVector2(rectMin.x, rectMin.y), thickness,
+                           borderCol);
     }
 }
 
@@ -125,7 +127,8 @@ void UIToggleSwitchComponent::OnRenderUI(Renderer2D *renderer, const TEVector2 &
     float32 knobSize = rectSize.y - pad * 2.0f;
     if (knobSize > 0.0f)
     {
-        float32 knobX = IsChecked ? (rectMin.x + rectSize.x - pad - knobSize * 0.5f) : (rectMin.x + pad + knobSize * 0.5f);
+        float32 knobX =
+            IsChecked ? (rectMin.x + rectSize.x - pad - knobSize * 0.5f) : (rectMin.x + pad + knobSize * 0.5f);
         TEVector knobCenter(knobX, rectMin.y + rectSize.y * 0.5f, static_cast<float32>(ZOrder) * 0.001f + 0.0004f);
         renderer->DrawQuad(knobCenter, TEVector2(knobSize, knobSize), TEVector4(0.95f, 0.97f, 1.0f, 1.0f));
     }

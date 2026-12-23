@@ -152,7 +152,8 @@ void AnimationStateMachineAssetEditor::OnInitVariables(EditorTab &tab, DualViewT
     AnimSMTabData &animData = GetOrCreateAnimData(tab);
     SyncVariablesToFSM(state, animData);
     animData.CurrentPreviewState = EvaluatePreviewStateFromParams(animData);
-    AppendOutputLog(state, "[FSM] Ready (" + TEString::FromInt((int32)animData.FSM->GetStateOrder().Num()) + " states)");
+    AppendOutputLog(state,
+                    "[FSM] Ready (" + TEString::FromInt((int32)animData.FSM->GetStateOrder().Num()) + " states)");
 }
 
 void AnimationStateMachineAssetEditor::OnVariablesChanged(EditorTab &tab, DualViewTabState &state)
@@ -203,8 +204,7 @@ void AnimationStateMachineAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTab
     }
 
     const AnimStateNode *activeNode = animData.FSM->GetState(animData.CurrentPreviewState);
-    TERef<FlipBookAnimation> fb =
-        activeNode ? GetOrLoadFlipBook(animData, activeNode->AnimationAssetPath) : nullptr;
+    TERef<FlipBookAnimation> fb = activeNode ? GetOrLoadFlipBook(animData, activeNode->AnimationAssetPath) : nullptr;
 
     float32 stateSpeed = activeNode ? activeNode->PlaybackSpeed : 1.0f;
     if (animData.IsPlaying)
@@ -258,8 +258,7 @@ void AnimationStateMachineAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTab
                 TEVector2 imgMin(center.x - side * 0.5f, center.y - side * 0.5f);
                 TEVector2 imgMax(center.x + side * 0.5f, center.y + side * 0.5f);
                 dl.AddImage((void *)(uintptr_t)tex->GetRendererID(), imgMin, imgMax,
-                            TEVector2(frame->UVRect.x, frame->UVRect.y),
-                            TEVector2(frame->UVRect.z, frame->UVRect.w));
+                            TEVector2(frame->UVRect.x, frame->UVRect.y), TEVector2(frame->UVRect.z, frame->UVRect.w));
                 renderedFrame = true;
             }
         }
@@ -272,12 +271,10 @@ void AnimationStateMachineAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTab
 
     if (!renderedFrame)
     {
-        const char *hint = (activeNode && !activeNode->AnimationAssetPath.IsEmpty())
-                               ? "FlipBook not found on disk"
-                               : "No FlipBook assigned";
+        const char *hint = (activeNode && !activeNode->AnimationAssetPath.IsEmpty()) ? "FlipBook not found on disk"
+                                                                                     : "No FlipBook assigned";
         TEVector2 textSize = TimeGUI::CalcTextSize(hint);
-        TEVector2 textPos(canvasPos.x + (avail.x - textSize.x) * 0.5f,
-                          canvasPos.y + (avail.y - textSize.y) * 0.5f);
+        TEVector2 textPos(canvasPos.x + (avail.x - textSize.x) * 0.5f, canvasPos.y + (avail.y - textSize.y) * 0.5f);
         dl.AddText(textPos, TimeGUI::GetColorU32(TEColor(0.55f, 0.60f, 0.68f, 1.0f)), hint);
     }
 

@@ -27,20 +27,11 @@ public:
         return nullptr;
     }
 
-    void DestroyViewport(const TEString &id)
-    {
-        m_Viewports.Remove(id);
-    }
+    void DestroyViewport(const TEString &id) { m_Viewports.Remove(id); }
 
-    TEMap<TEString, TERef<TEViewportContext>> &GetAllViewports()
-    {
-        return m_Viewports;
-    }
+    TEMap<TEString, TERef<TEViewportContext>> &GetAllViewports() { return m_Viewports; }
 
-    const TEMap<TEString, TERef<TEViewportContext>> &GetAllViewports() const
-    {
-        return m_Viewports;
-    }
+    const TEMap<TEString, TERef<TEViewportContext>> &GetAllViewports() const { return m_Viewports; }
 
 private:
     TEMap<TEString, TERef<TEViewportContext>> m_Viewports;

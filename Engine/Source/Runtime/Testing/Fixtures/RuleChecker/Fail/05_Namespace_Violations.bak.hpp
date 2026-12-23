@@ -2,8 +2,10 @@
 
 namespace TE
 {
-    class NestedInTENamespace {};
-}
+class NestedInTENamespace
+{
+};
+} // namespace TE
 
 class TestNamespaceViolations
 {

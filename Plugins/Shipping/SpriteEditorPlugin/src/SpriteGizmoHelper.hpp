@@ -128,8 +128,8 @@ struct SpriteGizmoHelper
     /// Alternating high-contrast dotted selection rectangle using EditorUtils::DrawDottedLine.
     static inline void DrawSelectionBox(TimeGUI::TimeGUIDrawList &dl, const TEVector2 &minP, const TEVector2 &maxP,
                                         unsigned int colA = TIMEGUI_COL32(56, 189, 248, 255),
-                                        unsigned int colB = TIMEGUI_COL32(15, 23, 42, 255),
-                                        float segLen = 6.0f, float thickness = 1.6f)
+                                        unsigned int colB = TIMEGUI_COL32(15, 23, 42, 255), float segLen = 6.0f,
+                                        float thickness = 1.6f)
     {
         TEVector2 tr(maxP.x, minP.y);
         TEVector2 bl(minP.x, maxP.y);
@@ -139,7 +139,8 @@ struct SpriteGizmoHelper
         EditorUtils::DrawDottedLine(dl, bl, minP, colA, colB, segLen, thickness);
     }
 
-    static inline float PointToSegmentDist(const TEVector2 &p, const TEVector2 &a, const TEVector2 &b, float *outT = nullptr)
+    static inline float PointToSegmentDist(const TEVector2 &p, const TEVector2 &a, const TEVector2 &b,
+                                           float *outT = nullptr)
     {
         TEVector2 ab(b.x - a.x, b.y - a.y);
         float lenSq = ab.x * ab.x + ab.y * ab.y;
@@ -156,7 +157,7 @@ struct SpriteGizmoHelper
     }
 
     static inline SpriteGizmoAxis HitTestGizmo(const SpriteGizmoState &state, const TEVector2 &screenCenter,
-                                        const TEVector2 &mousePos)
+                                               const TEVector2 &mousePos)
     {
         if (state.Mode == SpriteGizmoMode::None)
             return SpriteGizmoAxis::None;
@@ -168,9 +169,11 @@ struct SpriteGizmoHelper
         {
             if (Hypot(mousePos.x - screenCenter.x, mousePos.y - screenCenter.y) <= hitPad)
                 return SpriteGizmoAxis::XY;
-            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x + armLen + 8.0f, screenCenter.y)) <= hitPad)
+            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x + armLen + 8.0f, screenCenter.y)) <=
+                hitPad)
                 return SpriteGizmoAxis::X;
-            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x, screenCenter.y - armLen - 8.0f)) <= hitPad)
+            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x, screenCenter.y - armLen - 8.0f)) <=
+                hitPad)
                 return SpriteGizmoAxis::Y;
         }
         else if (state.Mode == SpriteGizmoMode::Rotate)
@@ -184,9 +187,11 @@ struct SpriteGizmoHelper
         {
             if (Hypot(mousePos.x - screenCenter.x, mousePos.y - screenCenter.y) <= hitPad)
                 return SpriteGizmoAxis::ScaleXY;
-            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x + armLen + 6.0f, screenCenter.y)) <= hitPad)
+            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x + armLen + 6.0f, screenCenter.y)) <=
+                hitPad)
                 return SpriteGizmoAxis::ScaleX;
-            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x, screenCenter.y - armLen - 6.0f)) <= hitPad)
+            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x, screenCenter.y - armLen - 6.0f)) <=
+                hitPad)
                 return SpriteGizmoAxis::ScaleY;
         }
         return SpriteGizmoAxis::None;
@@ -195,10 +200,10 @@ struct SpriteGizmoHelper
     /// Draws the EditorUtils transform gizmo, optional protractor, and delta badge,
     /// returning true while actively dragging (or on release).
     static inline bool DrawAndHandleGizmo(TimeGUI::TimeGUIDrawList &dl, SpriteGizmoState &state,
-                                   const TEVector2 &screenCenter, const TEVector2 &mousePos, bool isLeftClicked,
-                                   bool isLeftDown, bool isLeftReleased, bool shiftSnap,
-                                   TEVector2 &outDeltaTranslateScreen, float &outDeltaAngleDeg,
-                                   TEVector2 &outScaleFactor)
+                                          const TEVector2 &screenCenter, const TEVector2 &mousePos, bool isLeftClicked,
+                                          bool isLeftDown, bool isLeftReleased, bool shiftSnap,
+                                          TEVector2 &outDeltaTranslateScreen, float &outDeltaAngleDeg,
+                                          TEVector2 &outScaleFactor)
     {
         outDeltaTranslateScreen = TEVector2(0.0f, 0.0f);
         outDeltaAngleDeg = 0.0f;
@@ -296,8 +301,8 @@ struct SpriteGizmoHelper
                     state.AccumulatedScale.y *= sy;
                     state.LastMouse = mousePos;
 
-                    TEString badge = "x" + TEString::FromFloat(state.AccumulatedScale.x, 2) +
-                                     " y" + TEString::FromFloat(state.AccumulatedScale.y, 2);
+                    TEString badge = "x" + TEString::FromFloat(state.AccumulatedScale.x, 2) + " y" +
+                                     TEString::FromFloat(state.AccumulatedScale.y, 2);
                     EditorUtils::DrawDeltaBadge(dl, TEVector2(mousePos.x + 14.0f, mousePos.y - 26.0f), badge);
                 }
             }
@@ -333,24 +338,22 @@ struct SpriteGizmoHelper
 
     /// Evaluates a cubic Bézier curve at parameter t in [0, 1].
     static inline TEVector2 EvalCubicBezier(const TEVector2 &p0, const TEVector2 &p1, const TEVector2 &p2,
-                                     const TEVector2 &p3, float t)
+                                            const TEVector2 &p3, float t)
     {
         float u = 1.0f - t;
         float tt = t * t;
         float uu = u * u;
         float uuu = uu * u;
         float ttt = tt * t;
-        return TEVector2(
-            uuu * p0.x + 3.0f * uu * t * p1.x + 3.0f * u * tt * p2.x + ttt * p3.x,
-            uuu * p0.y + 3.0f * uu * t * p1.y + 3.0f * u * tt * p2.y + ttt * p3.y);
+        return TEVector2(uuu * p0.x + 3.0f * uu * t * p1.x + 3.0f * u * tt * p2.x + ttt * p3.x,
+                         uuu * p0.y + 3.0f * uu * t * p1.y + 3.0f * u * tt * p2.y + ttt * p3.y);
     }
 
     /// Evaluates a quadratic Bézier curve at parameter t in [0, 1].
     static inline TEVector2 EvalQuadBezier(const TEVector2 &p0, const TEVector2 &p1, const TEVector2 &p2, float t)
     {
         float u = 1.0f - t;
-        return TEVector2(
-            u * u * p0.x + 2.0f * u * t * p1.x + t * t * p2.x,
-            u * u * p0.y + 2.0f * u * t * p1.y + t * t * p2.y);
+        return TEVector2(u * u * p0.x + 2.0f * u * t * p1.x + t * t * p2.x,
+                         u * u * p0.y + 2.0f * u * t * p1.y + t * t * p2.y);
     }
 };

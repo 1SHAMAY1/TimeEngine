@@ -90,10 +90,7 @@ struct VCSStatusResult
     int32_t BehindCount = 0;
     TEArray<VCSFileItem> ChangedFiles;
 
-    bool HasUncommittedChanges() const
-    {
-        return ChangedFiles.Num() > 0;
-    }
+    bool HasUncommittedChanges() const { return ChangedFiles.Num() > 0; }
 };
 
 /// Detailed metadata for a commit in history.

@@ -30,7 +30,7 @@ struct TE_API AudioPlayParams
     float MaxDistance = 50.0f;         // Distance where sound becomes silent
     float RollOff = 1.0f;              // Attenuation curve steepness
     AudioAttenuationModel Attenuation = AudioAttenuationModel::Inverse;
-    TEString BusName = "Master";       // AudioBus routing target
+    TEString BusName = "Master"; // AudioBus routing target
 };
 
 // Playback mode: non-blocking async or blocking sync
@@ -93,10 +93,9 @@ public:
     static float GetVoiceVolume();
 
     // AudioBus routing & mixing
-    static void RegisterBus(const TEString &busName, const TEString &parentBusName = "Master",
-                            float volume = 1.0f, float pitch = 1.0f, bool muted = false, bool solo = false,
-                            int maxConcurrentVoices = 0, const TEString &duckingTargetBus = "",
-                            float duckingAmount = 0.0f);
+    static void RegisterBus(const TEString &busName, const TEString &parentBusName = "Master", float volume = 1.0f,
+                            float pitch = 1.0f, bool muted = false, bool solo = false, int maxConcurrentVoices = 0,
+                            const TEString &duckingTargetBus = "", float duckingAmount = 0.0f);
     static void SetBusVolume(const TEString &busName, float volume);
     static float GetBusVolume(const TEString &busName);
     static void SetBusMuted(const TEString &busName, bool muted);

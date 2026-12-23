@@ -117,7 +117,8 @@ bool UIAsset::LoadFromFile(const TEString &path)
                 {
                     UIAssetVariableDef vdef;
                     vdef.Name = parts[0];
-                    vdef.Value = DataPropertyValue::FromString(DataPropertyValue::TypeFromTypeName(parts[1]), parts[2], parts[1]);
+                    vdef.Value = DataPropertyValue::FromString(DataPropertyValue::TypeFromTypeName(parts[1]), parts[2],
+                                                               parts[1]);
                     m_Variables.Add(vdef);
                 }
                 return true;
@@ -186,7 +187,8 @@ bool UIAsset::LoadFromFile(const TEString &path)
                         UICanvasSlot &slot = m_Nodes[static_cast<size_t>(idx)].CanvasSlot;
                         slot.Anchors.Minimum = TEVector2(parts[1].ToFloat(), parts[2].ToFloat());
                         slot.Anchors.Maximum = TEVector2(parts[3].ToFloat(), parts[4].ToFloat());
-                        slot.Offsets = UIMargin(parts[5].ToFloat(), parts[6].ToFloat(), parts[7].ToFloat(), parts[8].ToFloat());
+                        slot.Offsets =
+                            UIMargin(parts[5].ToFloat(), parts[6].ToFloat(), parts[7].ToFloat(), parts[8].ToFloat());
                         slot.Alignment = TEVector2(parts[9].ToFloat(), parts[10].ToFloat());
                         slot.ZOrder = parts[11].ToInt();
                         slot.bAutoSize = (parts[12] == "1");
@@ -230,7 +232,8 @@ bool UIAsset::LoadFromFile(const TEString &path)
                     {
                         UIAssetVariableDef ov;
                         ov.Name = parts[1];
-                        ov.Value = DataPropertyValue::FromString(DataPropertyValue::TypeFromTypeName(parts[2]), parts[3], parts[2]);
+                        ov.Value = DataPropertyValue::FromString(DataPropertyValue::TypeFromTypeName(parts[2]),
+                                                                 parts[3], parts[2]);
                         m_Nodes[static_cast<size_t>(idx)].InstanceOverrides.Add(ov);
                     }
                 }
@@ -321,37 +324,33 @@ bool UIAsset::SaveToFile(const TEString &path)
         TEString actTag = "ACT:" + (n.InputActionName.empty() ? "_" : n.InputActionName);
         TEString scrTag = "SCR:" + (n.TScriptPath.empty() ? "_" : n.TScriptPath);
 
-        output += "Node: " + n.Type + " " + n.ID + " " +
-                  TEString::FromFloat(n.Position.x) + " " + TEString::FromFloat(n.Position.y) + " " +
-                  TEString::FromFloat(n.Size.x) + " " + TEString::FromFloat(n.Size.y) + " " +
-                  TEString::FromFloat(n.Color.x) + " " + TEString::FromFloat(n.Color.y) + " " +
-                  TEString::FromFloat(n.Color.z) + " " + TEString::FromFloat(n.Color.w) + " " +
-                  TEString::FromFloat(n.Value) + " " + TEString::FromFloat(n.MinValue) + " " +
-                  TEString::FromFloat(n.MaxValue) + " " + TEString::FromInt(n.ParentIndex) + " " +
-                  texTag + " " + actTag + " " + scrTag + " " + n.Text + "\n";
+        output += "Node: " + n.Type + " " + n.ID + " " + TEString::FromFloat(n.Position.x) + " " +
+                  TEString::FromFloat(n.Position.y) + " " + TEString::FromFloat(n.Size.x) + " " +
+                  TEString::FromFloat(n.Size.y) + " " + TEString::FromFloat(n.Color.x) + " " +
+                  TEString::FromFloat(n.Color.y) + " " + TEString::FromFloat(n.Color.z) + " " +
+                  TEString::FromFloat(n.Color.w) + " " + TEString::FromFloat(n.Value) + " " +
+                  TEString::FromFloat(n.MinValue) + " " + TEString::FromFloat(n.MaxValue) + " " +
+                  TEString::FromInt(n.ParentIndex) + " " + texTag + " " + actTag + " " + scrTag + " " + n.Text + "\n";
 
-        if (n.NineSliceMargins.Left != 0.0f || n.NineSliceMargins.Top != 0.0f ||
-            n.NineSliceMargins.Right != 0.0f || n.NineSliceMargins.Bottom != 0.0f)
+        if (n.NineSliceMargins.Left != 0.0f || n.NineSliceMargins.Top != 0.0f || n.NineSliceMargins.Right != 0.0f ||
+            n.NineSliceMargins.Bottom != 0.0f)
         {
             output += "Slice: " + TEString::FromInt(static_cast<int>(i)) + "|" +
-                      TEString::FromFloat(n.NineSliceMargins.Left) + "|" +
-                      TEString::FromFloat(n.NineSliceMargins.Top) + "|" +
-                      TEString::FromFloat(n.NineSliceMargins.Right) + "|" +
+                      TEString::FromFloat(n.NineSliceMargins.Left) + "|" + TEString::FromFloat(n.NineSliceMargins.Top) +
+                      "|" + TEString::FromFloat(n.NineSliceMargins.Right) + "|" +
                       TEString::FromFloat(n.NineSliceMargins.Bottom) + "\n";
         }
-        output += "Pad: " + TEString::FromInt(static_cast<int>(i)) + "|" +
-                  TEString::FromFloat(n.Padding.Left) + "|" +
-                  TEString::FromFloat(n.Padding.Top) + "|" +
-                  TEString::FromFloat(n.Padding.Right) + "|" +
+        output += "Pad: " + TEString::FromInt(static_cast<int>(i)) + "|" + TEString::FromFloat(n.Padding.Left) + "|" +
+                  TEString::FromFloat(n.Padding.Top) + "|" + TEString::FromFloat(n.Padding.Right) + "|" +
                   TEString::FromFloat(n.Padding.Bottom) + "\n";
         const auto &sl = n.CanvasSlot;
-        output += "Slot: " + TEString::FromInt(static_cast<int>(i)) + "|" +
-                  TEString::FromFloat(sl.Anchors.Minimum.x) + "|" + TEString::FromFloat(sl.Anchors.Minimum.y) + "|" +
-                  TEString::FromFloat(sl.Anchors.Maximum.x) + "|" + TEString::FromFloat(sl.Anchors.Maximum.y) + "|" +
-                  TEString::FromFloat(sl.Offsets.Left) + "|" + TEString::FromFloat(sl.Offsets.Top) + "|" +
-                  TEString::FromFloat(sl.Offsets.Right) + "|" + TEString::FromFloat(sl.Offsets.Bottom) + "|" +
-                  TEString::FromFloat(sl.Alignment.x) + "|" + TEString::FromFloat(sl.Alignment.y) + "|" +
-                  TEString::FromInt(sl.ZOrder) + "|" + (sl.bAutoSize ? "1" : "0") + "\n";
+        output += "Slot: " + TEString::FromInt(static_cast<int>(i)) + "|" + TEString::FromFloat(sl.Anchors.Minimum.x) +
+                  "|" + TEString::FromFloat(sl.Anchors.Minimum.y) + "|" + TEString::FromFloat(sl.Anchors.Maximum.x) +
+                  "|" + TEString::FromFloat(sl.Anchors.Maximum.y) + "|" + TEString::FromFloat(sl.Offsets.Left) + "|" +
+                  TEString::FromFloat(sl.Offsets.Top) + "|" + TEString::FromFloat(sl.Offsets.Right) + "|" +
+                  TEString::FromFloat(sl.Offsets.Bottom) + "|" + TEString::FromFloat(sl.Alignment.x) + "|" +
+                  TEString::FromFloat(sl.Alignment.y) + "|" + TEString::FromInt(sl.ZOrder) + "|" +
+                  (sl.bAutoSize ? "1" : "0") + "\n";
         if (!n.TexturePath.IsEmpty())
         {
             output += "TexPath: " + TEString::FromInt(static_cast<int>(i)) + "|" + n.TexturePath + "\n";
@@ -371,7 +370,8 @@ bool UIAsset::SaveToFile(const TEString &path)
             const auto &be = n.Bindings[b];
             output += "Bind: " + TEString::FromInt(static_cast<int>(i)) + "|" + be.TargetProperty + "|" +
                       be.SourceField + "|" + (be.TwoWay ? "1" : "0") + "|" + UIBindingOpToString(be.Op) + "|" +
-                      be.FormatParam + "|" + TEString::FromFloat(be.ParamA) + "|" + TEString::FromFloat(be.ParamB) + "\n";
+                      be.FormatParam + "|" + TEString::FromFloat(be.ParamA) + "|" + TEString::FromFloat(be.ParamB) +
+                      "\n";
         }
     }
 
@@ -487,56 +487,56 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree(int recursionDepth, const TESet<T
         if (def.SubWidgetAssetPath.IsEmpty())
         {
             if (def.Type == "UIBorder")
-        {
-            auto border = StaticCastRef<UIBorder>(widget);
-            border->SetCustomBackgroundColor(def.Color);
-            border->SetCustomBorderColor(TEVector4(0.26f, 0.34f, 0.48f, 1.0f));
-            border->SetCustomRounding(6.0f);
-            border->SetPaddingMargin(def.Padding);
-            if (def.TextureID != 0)
-                border->SetNineSliceTexture(def.TextureID, def.NineSliceMargins);
-        }
-        else if (def.Type == "UIButton")
-        {
-            auto btn = StaticCastRef<UIButton>(widget);
-            btn->SetLabel(def.Text.empty() ? def.ID : def.Text);
-            btn->SetCustomNormalColor(def.Color);
-            if (!def.InputActionName.empty() && def.InputActionName != "_")
-                btn->SetInputActionName(def.InputActionName);
-            if (def.TextureID != 0)
-                btn->SetNineSliceTexture(def.TextureID, def.NineSliceMargins);
-        }
-        else if (def.Type == "UISlider")
-        {
-            auto slider = StaticCastRef<UISlider>(widget);
-            slider->SetRange(def.MinValue, def.MaxValue);
-            slider->SetValue(def.Value);
-        }
-        else if (def.Type == "UIText")
-        {
-            auto txt = StaticCastRef<UIText>(widget);
-            txt->SetText(def.Text.empty() ? def.ID : def.Text);
-            txt->SetColor(def.Color);
-        }
-        else if (def.Type == "UIImage")
-        {
-            auto img = StaticCastRef<UIImage>(widget);
-            img->SetTintColor(def.Color);
-            if (def.TextureID != 0)
-                img->SetTexture(def.TextureID, def.NineSliceMargins);
-        }
-        else if (def.Type == "UIProgressBar")
-        {
-            auto pb = StaticCastRef<UIProgressBar>(widget);
-            pb->SetPercent(def.Value > 0.0f ? def.Value : 0.65f);
-            pb->SetFillColor(def.Color);
-        }
-        else if (def.Type == "UICheckBox")
-        {
-            auto cb = StaticCastRef<UICheckBox>(widget);
-            cb->SetLabel(def.Text.empty() ? def.ID : def.Text);
-            cb->SetChecked(def.Value > 0.5f);
-        }
+            {
+                auto border = StaticCastRef<UIBorder>(widget);
+                border->SetCustomBackgroundColor(def.Color);
+                border->SetCustomBorderColor(TEVector4(0.26f, 0.34f, 0.48f, 1.0f));
+                border->SetCustomRounding(6.0f);
+                border->SetPaddingMargin(def.Padding);
+                if (def.TextureID != 0)
+                    border->SetNineSliceTexture(def.TextureID, def.NineSliceMargins);
+            }
+            else if (def.Type == "UIButton")
+            {
+                auto btn = StaticCastRef<UIButton>(widget);
+                btn->SetLabel(def.Text.empty() ? def.ID : def.Text);
+                btn->SetCustomNormalColor(def.Color);
+                if (!def.InputActionName.empty() && def.InputActionName != "_")
+                    btn->SetInputActionName(def.InputActionName);
+                if (def.TextureID != 0)
+                    btn->SetNineSliceTexture(def.TextureID, def.NineSliceMargins);
+            }
+            else if (def.Type == "UISlider")
+            {
+                auto slider = StaticCastRef<UISlider>(widget);
+                slider->SetRange(def.MinValue, def.MaxValue);
+                slider->SetValue(def.Value);
+            }
+            else if (def.Type == "UIText")
+            {
+                auto txt = StaticCastRef<UIText>(widget);
+                txt->SetText(def.Text.empty() ? def.ID : def.Text);
+                txt->SetColor(def.Color);
+            }
+            else if (def.Type == "UIImage")
+            {
+                auto img = StaticCastRef<UIImage>(widget);
+                img->SetTintColor(def.Color);
+                if (def.TextureID != 0)
+                    img->SetTexture(def.TextureID, def.NineSliceMargins);
+            }
+            else if (def.Type == "UIProgressBar")
+            {
+                auto pb = StaticCastRef<UIProgressBar>(widget);
+                pb->SetPercent(def.Value > 0.0f ? def.Value : 0.65f);
+                pb->SetFillColor(def.Color);
+            }
+            else if (def.Type == "UICheckBox")
+            {
+                auto cb = StaticCastRef<UICheckBox>(widget);
+                cb->SetLabel(def.Text.empty() ? def.ID : def.Text);
+                cb->SetChecked(def.Value > 0.5f);
+            }
         }
 
         if (widget)
@@ -579,9 +579,8 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree(int recursionDepth, const TESet<T
             const auto &vmr = m_AttachedViewModels[i];
             if (vmr.Alias.IsEmpty() || vmr.PathOrType.IsEmpty())
                 continue;
-            TERef<TEViewModel> attached = vmr.bIsAsset
-                                              ? ViewModelAsset::CreateFromPath(vmr.PathOrType)
-                                              : TEViewModelRegistry::Get().Create(vmr.PathOrType);
+            TERef<TEViewModel> attached = vmr.bIsAsset ? ViewModelAsset::CreateFromPath(vmr.PathOrType)
+                                                       : TEViewModelRegistry::Get().Create(vmr.PathOrType);
             if (attached)
                 result->BindViewModel(vmr.Alias, attached);
         }

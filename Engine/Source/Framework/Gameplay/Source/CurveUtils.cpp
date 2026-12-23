@@ -95,10 +95,7 @@ float32 CurveUtils::EvalDecayExp(float32 t, float32 rate)
     return expf(-rate * u);
 }
 
-float32 CurveUtils::GetMinTime(const TECurveFloat &curve)
-{
-    return curve.Keys.IsEmpty() ? 0.0f : curve.Keys[0].Time;
-}
+float32 CurveUtils::GetMinTime(const TECurveFloat &curve) { return curve.Keys.IsEmpty() ? 0.0f : curve.Keys[0].Time; }
 
 float32 CurveUtils::GetMaxTime(const TECurveFloat &curve)
 {
@@ -126,13 +123,10 @@ TEVector2 CurveUtils::GetValueRange(const TECurveFloat &curve)
     return TEVector2(vMin, vMax);
 }
 
-int32 CurveUtils::GetKeyCount(const TECurveFloat &curve)
-{
-    return TECast<int32>(curve.Keys.Size());
-}
+int32 CurveUtils::GetKeyCount(const TECurveFloat &curve) { return TECast<int32>(curve.Keys.Size()); }
 
-void CurveUtils::AddKey(TECurveFloat &curve, float32 time, float32 value, ECurveInterpMode mode,
-                        float32 arriveTangent, float32 leaveTangent)
+void CurveUtils::AddKey(TECurveFloat &curve, float32 time, float32 value, ECurveInterpMode mode, float32 arriveTangent,
+                        float32 leaveTangent)
 {
     curve.AddKey(time, value, mode, arriveTangent, leaveTangent);
 }
@@ -145,15 +139,9 @@ bool CurveUtils::RemoveKey(TECurveFloat &curve, int32 keyIndex)
     return true;
 }
 
-void CurveUtils::Clear(TECurveFloat &curve)
-{
-    curve.Clear();
-}
+void CurveUtils::Clear(TECurveFloat &curve) { curve.Clear(); }
 
-void CurveUtils::SetExtrapolation(TECurveFloat &curve, ECurveExtrapolation mode)
-{
-    curve.Extrapolation = mode;
-}
+void CurveUtils::SetExtrapolation(TECurveFloat &curve, ECurveExtrapolation mode) { curve.Extrapolation = mode; }
 
 void CurveUtils::ComputeAutoTangents(TECurveFloat &curve)
 {

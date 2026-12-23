@@ -104,17 +104,17 @@ private:
     float m_Friction = 12.0f;
     float m_JumpForce = 10.0f;
     TEVector2 m_ColliderSize = {1.0f, 1.0f};
-    TEString m_SourceText =
-        "// Player - TScript\n"
-        "// Variables are declared in the Variables panel (Bottom-Left).\n"
-        "// ECS components (PlayerMovementComponent2D, CapsuleColliderComponent, etc.) are managed in the ECS Hierarchy (Top-Left).\n\n"
-        "on_ready() {\n"
-        "    Health = MaxHealth;\n"
-        "}\n\n"
-        "on_update(float dt) {\n"
-        "    // Deterministic per-tick gameplay logic\n"
-        "}\n\n"
-        "on_collision(other) {\n"
-        "    // Handle ground contact, pickups, or damage\n"
-        "}\n";
+    TEString m_SourceText = "// Player - TScript\n"
+                            "// Variables are declared in the Variables panel (Bottom-Left).\n"
+                            "// ECS components (PlayerMovementComponent2D, CapsuleColliderComponent, etc.) are managed "
+                            "in the ECS Hierarchy (Top-Left).\n\n"
+                            "on_ready() {\n"
+                            "    Health = MaxHealth;\n"
+                            "}\n\n"
+                            "on_update(float dt) {\n"
+                            "    // Deterministic per-tick gameplay logic\n"
+                            "}\n\n"
+                            "on_collision(other) {\n"
+                            "    // Handle ground contact, pickups, or damage\n"
+                            "}\n";
 };

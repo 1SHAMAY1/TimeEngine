@@ -101,10 +101,7 @@ public:
         }
     }
 
-    void CalculateBindPoseMatrices()
-    {
-        UpdateWorldMatrices(TEMatrix4(1.0f));
-    }
+    void CalculateBindPoseMatrices() { UpdateWorldMatrices(TEMatrix4(1.0f)); }
 
     void ResetToRestPose()
     {

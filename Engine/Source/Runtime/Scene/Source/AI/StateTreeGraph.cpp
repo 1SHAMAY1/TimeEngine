@@ -11,10 +11,7 @@ void StateTreeGraph::Clear()
     m_NextID = 1;
 }
 
-TERef<StateNode> StateTreeGraph::GetInitialState() const
-{
-    return FindStateByID(InitialStateNodeID);
-}
+TERef<StateNode> StateTreeGraph::GetInitialState() const { return FindStateByID(InitialStateNodeID); }
 
 TERef<StateNode> StateTreeGraph::FindStateByID(uint64_t id) const
 {

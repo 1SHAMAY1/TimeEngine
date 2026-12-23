@@ -78,5 +78,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(PlayerMovement2D, "Player Movement 2D", "Gameplay",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<PlayerMovementComponent2D>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<PlayerMovementComponent2D>(id); })
 #endif

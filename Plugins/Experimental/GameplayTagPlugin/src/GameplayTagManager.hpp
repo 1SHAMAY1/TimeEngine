@@ -165,10 +165,7 @@ public:
         TELockGuard<TEMutex> lock(m_Mutex);
         TEArray<GameplayTag> tags;
         tags.Reserve(m_RegisteredTags.Num());
-        m_RegisteredTags.ForEach([&tags](const GameplayTag &k, const TEString &v)
-        {
-            tags.Add(k);
-        });
+        m_RegisteredTags.ForEach([&tags](const GameplayTag &k, const TEString &v) { tags.Add(k); });
         tags.Sort();
         return tags;
     }
@@ -319,10 +316,7 @@ public:
         TEString content = "[GameplayTags]\n; TimeEngine Gameplay Tag Configuration\n\n";
 
         TEArray<GameplayTag> tags;
-        m_RegisteredTags.ForEach([&tags](const GameplayTag &k, const TEString &v)
-        {
-            tags.Add(k);
-        });
+        m_RegisteredTags.ForEach([&tags](const GameplayTag &k, const TEString &v) { tags.Add(k); });
         tags.Sort();
 
         for (const auto &tag : tags)
@@ -350,7 +344,6 @@ public:
         return true;
     }
 
-
     // ===== Validation & Auto-Fix =====
 
     TEArray<TagValidationIssue> ValidateTags() const
@@ -358,48 +351,49 @@ public:
         TELockGuard<TEMutex> lock(m_Mutex);
         TEArray<TagValidationIssue> issues;
 
-        m_RegisteredTags.ForEach([&](const GameplayTag &tag, const TEString &val)
-        {
-            const TEString &tagStr = tag.ToString();
-
-            if (tagStr.IsEmpty())
+        m_RegisteredTags.ForEach(
+            [&](const GameplayTag &tag, const TEString &val)
             {
-                issues.Add({tag, "Empty tag name found.", TagValidationIssue::Severity::Error});
-                return;
-            }
+                const TEString &tagStr = tag.ToString();
 
-            // Check for consecutive dots
-            if (tagStr.Contains(".."))
-            {
-                issues.Add({tag, "Tag contains consecutive dots (empty segment): '" + tagStr + "'",
-                            TagValidationIssue::Severity::Error});
-            }
-
-            // Check for invalid characters
-            for (char c : tagStr)
-            {
-                bool isAlphaNum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
-                if (!isAlphaNum && c != '.' && c != '_')
+                if (tagStr.IsEmpty())
                 {
-                    issues.Add({tag, TEString("Tag contains invalid character '") + c + "': '" + tagStr + "'",
-                                TagValidationIssue::Severity::Warning});
-                    break;
+                    issues.Add({tag, "Empty tag name found.", TagValidationIssue::Severity::Error});
+                    return;
                 }
-            }
 
-
-            // Check if ancestor tags are registered
-            GameplayTag parent = tag.GetParentTag();
-            while (parent.IsValid())
-            {
-                if (!m_RegisteredTags.Contains(parent))
+                // Check for consecutive dots
+                if (tagStr.Contains(".."))
                 {
-                    issues.Add({tag, "Missing ancestor parent tag '" + parent.ToString() + "' for tag '" + tagStr + "'",
-                                TagValidationIssue::Severity::Warning});
+                    issues.Add({tag, "Tag contains consecutive dots (empty segment): '" + tagStr + "'",
+                                TagValidationIssue::Severity::Error});
                 }
-                parent = parent.GetParentTag();
-            }
-        });
+
+                // Check for invalid characters
+                for (char c : tagStr)
+                {
+                    bool isAlphaNum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+                    if (!isAlphaNum && c != '.' && c != '_')
+                    {
+                        issues.Add({tag, TEString("Tag contains invalid character '") + c + "': '" + tagStr + "'",
+                                    TagValidationIssue::Severity::Warning});
+                        break;
+                    }
+                }
+
+                // Check if ancestor tags are registered
+                GameplayTag parent = tag.GetParentTag();
+                while (parent.IsValid())
+                {
+                    if (!m_RegisteredTags.Contains(parent))
+                    {
+                        issues.Add({tag,
+                                    "Missing ancestor parent tag '" + parent.ToString() + "' for tag '" + tagStr + "'",
+                                    TagValidationIssue::Severity::Warning});
+                    }
+                    parent = parent.GetParentTag();
+                }
+            });
 
         if (!issues.IsEmpty())
         {
@@ -424,73 +418,74 @@ public:
         m_RegisteredTags.Clear();
         m_NativeTags.Clear();
 
-        oldMap.ForEach([&](const GameplayTag &oldTag, const TEString &oldVal)
-        {
-            TEString cleaned;
-            bool lastWasDot = false;
-            for (char c : oldTag.ToString())
+        oldMap.ForEach(
+            [&](const GameplayTag &oldTag, const TEString &oldVal)
             {
-                bool isAlphaNum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
-                if (isAlphaNum || c == '_')
+                TEString cleaned;
+                bool lastWasDot = false;
+                for (char c : oldTag.ToString())
                 {
-                    cleaned += c;
-                    lastWasDot = false;
-                }
-
-                else if (c == '.')
-                {
-                    if (!cleaned.IsEmpty() && !lastWasDot)
+                    bool isAlphaNum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+                    if (isAlphaNum || c == '_')
                     {
-                        cleaned += '.';
-                        lastWasDot = true;
+                        cleaned += c;
+                        lastWasDot = false;
+                    }
+
+                    else if (c == '.')
+                    {
+                        if (!cleaned.IsEmpty() && !lastWasDot)
+                        {
+                            cleaned += '.';
+                            lastWasDot = true;
+                        }
+                    }
+                    else if (c == ' ' || c == '-' || c == ':')
+                    {
+                        if (!cleaned.IsEmpty() && !lastWasDot)
+                        {
+                            cleaned += '.';
+                            lastWasDot = true;
+                        }
                     }
                 }
-                else if (c == ' ' || c == '-' || c == ':')
+
+                // Strip trailing dot
+                while (!cleaned.IsEmpty() && cleaned.EndsWith("."))
                 {
-                    if (!cleaned.IsEmpty() && !lastWasDot)
-                    {
-                        cleaned += '.';
-                        lastWasDot = true;
-                    }
+                    cleaned = cleaned.Left(cleaned.Len() - 1);
                 }
-            }
 
-            // Strip trailing dot
-            while (!cleaned.IsEmpty() && cleaned.EndsWith("."))
-            {
-                cleaned = cleaned.Left(cleaned.Len() - 1);
-            }
-
-            if (cleaned.IsEmpty())
-            {
-                fixCount++;
-                return;
-            }
-
-            if (cleaned != oldTag.ToString())
-            {
-                fixCount++;
-            }
-
-            GameplayTag newTag(cleaned);
-            m_RegisteredTags[newTag] = oldVal;
-            if (oldNative.Contains(oldTag))
-            {
-                m_NativeTags.Add(newTag);
-            }
-
-            // Ensure parent hierarchy is fully populated
-            GameplayTag parent = newTag.GetParentTag();
-            while (parent.IsValid())
-            {
-                if (!m_RegisteredTags.Contains(parent))
+                if (cleaned.IsEmpty())
                 {
-                    m_RegisteredTags[parent] = "Implicit Parent Tag";
+                    fixCount++;
+                    return;
+                }
+
+                if (cleaned != oldTag.ToString())
+                {
                     fixCount++;
                 }
-                parent = parent.GetParentTag();
-            }
-        });
+
+                GameplayTag newTag(cleaned);
+                m_RegisteredTags[newTag] = oldVal;
+                if (oldNative.Contains(oldTag))
+                {
+                    m_NativeTags.Add(newTag);
+                }
+
+                // Ensure parent hierarchy is fully populated
+                GameplayTag parent = newTag.GetParentTag();
+                while (parent.IsValid())
+                {
+                    if (!m_RegisteredTags.Contains(parent))
+                    {
+                        m_RegisteredTags[parent] = "Implicit Parent Tag";
+                        fixCount++;
+                    }
+                    parent = parent.GetParentTag();
+                }
+            });
 
         TE_CORE_INFO("[GameplayTagManager] FixTags completed. Repaired/resolved {0} issue(s).", fixCount);
         return fixCount;

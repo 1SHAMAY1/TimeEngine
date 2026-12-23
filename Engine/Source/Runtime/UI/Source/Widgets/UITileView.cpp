@@ -173,7 +173,8 @@ void UITileView::DrawSelf()
             float dotRadius = 4.5f;
             TEVector2 dotCenter(itemMax.x - 7.0f, itemMin.y + 7.0f);
             dl.AddCircleFilled(dotCenter, dotRadius + 1.5f, 0xDD000000);
-            dl.AddCircleFilled(dotCenter, dotRadius, 0xFF19AFFF); // Amber/orange glowing dot (ABGR: 0xFF19AFFF -> RGBA: 255, 175, 25, 255)
+            dl.AddCircleFilled(dotCenter, dotRadius,
+                               0xFF19AFFF); // Amber/orange glowing dot (ABGR: 0xFF19AFFF -> RGBA: 255, 175, 25, 255)
         }
 
         TimeGUI::PopID();

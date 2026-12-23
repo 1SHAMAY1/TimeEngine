@@ -26,7 +26,10 @@ struct InputActionValue
 
     bool GetDigital() const { return (Type == EInputActionValueType::Digital) ? BoolVal : (FloatVal != 0.0f); }
     float GetAxis1D() const { return (Type == EInputActionValueType::Axis1D) ? FloatVal : (BoolVal ? 1.0f : 0.0f); }
-    TEVector2 GetAxis2D() const { return (Type == EInputActionValueType::Axis2D) ? Vector2Val : TEVector2(GetAxis1D(), 0.0f); }
+    TEVector2 GetAxis2D() const
+    {
+        return (Type == EInputActionValueType::Axis2D) ? Vector2Val : TEVector2(GetAxis1D(), 0.0f);
+    }
 };
 
 class InputAction

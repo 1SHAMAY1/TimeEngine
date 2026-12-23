@@ -636,8 +636,7 @@ Entity SceneSerializer::DeserializeEntityFromString(Scene *scene, const TEString
 }
 
 bool SceneSerializer::DeserializeInto(const TEString &filepath, EntityID parentEntity,
-                                      TEArray<EntityID> &outSpawnedRoots,
-                                      TEArray<EntityID> &outAllSpawnedEntities)
+                                      TEArray<EntityID> &outSpawnedRoots, TEArray<EntityID> &outAllSpawnedEntities)
 {
     if (!m_Scene || !TEFileSystem::Exists(filepath))
         return false;

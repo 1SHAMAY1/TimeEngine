@@ -15,9 +15,7 @@ void AssetRegistry::RegisterBuiltinAssetTypes()
     reg.RegisterPrimitives();
 
     auto registerBuiltIn = [&](const char *typeName, const char *exts, const char *icon)
-    {
-        reg.RegisterAssetType(typeName, TEString(exts).Split(';'), icon, "Asset", TETypeSource::Native, "");
-    };
+    { reg.RegisterAssetType(typeName, TEString(exts).Split(';'), icon, "Asset", TETypeSource::Native, ""); };
 
     registerBuiltIn("Texture", ".tetexture;.png;.jpg;.jpeg;.bmp;.tga", "Assets/Visual/TextureIcon");
     registerBuiltIn("Sprite", ".tesprite", "Assets/Visual/SpriteIcon");

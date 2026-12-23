@@ -112,29 +112,47 @@ struct TE_API MaterialParamEntry
     {
         switch (type)
         {
-        case EMaterialParamType::Float: return "float";
-        case EMaterialParamType::Int: return "int";
-        case EMaterialParamType::Bool: return "bool";
-        case EMaterialParamType::Vec2: return "TEVector2";
-        case EMaterialParamType::Vec3: return "TEVector";
-        case EMaterialParamType::Vec4: return "TEVector4";
-        case EMaterialParamType::Color: return "TEColor";
-        case EMaterialParamType::Mat4: return "TEMatrix4";
-        case EMaterialParamType::Texture: return "Texture";
-        default: return "float";
+        case EMaterialParamType::Float:
+            return "float";
+        case EMaterialParamType::Int:
+            return "int";
+        case EMaterialParamType::Bool:
+            return "bool";
+        case EMaterialParamType::Vec2:
+            return "TEVector2";
+        case EMaterialParamType::Vec3:
+            return "TEVector";
+        case EMaterialParamType::Vec4:
+            return "TEVector4";
+        case EMaterialParamType::Color:
+            return "TEColor";
+        case EMaterialParamType::Mat4:
+            return "TEMatrix4";
+        case EMaterialParamType::Texture:
+            return "Texture";
+        default:
+            return "float";
         }
     }
 
     static EMaterialParamType StringToType(const TEString &str)
     {
-        if (str == "int" || str == "int32") return EMaterialParamType::Int;
-        if (str == "bool") return EMaterialParamType::Bool;
-        if (str == "TEVector2" || str == "vec2") return EMaterialParamType::Vec2;
-        if (str == "TEVector" || str == "vec3") return EMaterialParamType::Vec3;
-        if (str == "TEVector4" || str == "vec4") return EMaterialParamType::Vec4;
-        if (str == "TEColor" || str == "color") return EMaterialParamType::Color;
-        if (str == "TEMatrix4" || str == "mat4") return EMaterialParamType::Mat4;
-        if (str == "Texture" || str == "texture") return EMaterialParamType::Texture;
+        if (str == "int" || str == "int32")
+            return EMaterialParamType::Int;
+        if (str == "bool")
+            return EMaterialParamType::Bool;
+        if (str == "TEVector2" || str == "vec2")
+            return EMaterialParamType::Vec2;
+        if (str == "TEVector" || str == "vec3")
+            return EMaterialParamType::Vec3;
+        if (str == "TEVector4" || str == "vec4")
+            return EMaterialParamType::Vec4;
+        if (str == "TEColor" || str == "color")
+            return EMaterialParamType::Color;
+        if (str == "TEMatrix4" || str == "mat4")
+            return EMaterialParamType::Mat4;
+        if (str == "Texture" || str == "texture")
+            return EMaterialParamType::Texture;
         return EMaterialParamType::Float;
     }
 };

@@ -464,7 +464,8 @@ void Application::Run()
 
     TE_CORE_INFO("Application Run ended. Cleaning up subsystems...");
 
-    // 1. Shut down dedicated worker threads FIRST (flushes pending render/widget/audio jobs before subsystems are destroyed)
+    // 1. Shut down dedicated worker threads FIRST (flushes pending render/widget/audio jobs before subsystems are
+    // destroyed)
     TaskSystem::ShutdownWidgetThread();
     TaskSystem::ShutdownRenderThread();
     TaskSystem::ShutdownAudioThread();

@@ -7,16 +7,9 @@
 
 TE_REGISTER_ASSET(MarkdownAsset);
 
-MarkdownAsset::MarkdownAsset()
-{
-    m_Handle = AssetRegistry::RegisterPath("");
-}
+MarkdownAsset::MarkdownAsset() { m_Handle = AssetRegistry::RegisterPath(""); }
 
-MarkdownAsset::MarkdownAsset(const TEString &name)
-    : m_Name(name)
-{
-    m_Handle = AssetRegistry::RegisterPath("");
-}
+MarkdownAsset::MarkdownAsset(const TEString &name) : m_Name(name) { m_Handle = AssetRegistry::RegisterPath(""); }
 
 TERef<Asset> MarkdownAsset::Clone() const
 {
@@ -60,7 +53,8 @@ void MarkdownAsset::OnContentBrowserCreate(const TEString &path)
 {
     m_AssetPath = path;
     m_Name = path.GetStem();
-    m_Content = "# " + m_Name + "\n\n"
+    m_Content = "# " + m_Name +
+                "\n\n"
                 "> [!NOTE]\n"
                 "> Created documentation asset in TimeEngine.\n\n"
                 "## Overview\n\n"

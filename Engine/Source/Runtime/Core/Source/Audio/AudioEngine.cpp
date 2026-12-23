@@ -89,21 +89,17 @@ static ma_result PCMStream_OnGetDataFormat(ma_data_source *pDataSource, ma_forma
     (void)pDataSource;
     (void)pChannelMap;
     (void)channelMapCap;
-    if (pFormat) *pFormat = ma_format_f32;
-    if (pChannels) *pChannels = 2;
-    if (pSampleRate) *pSampleRate = 44100;
+    if (pFormat)
+        *pFormat = ma_format_f32;
+    if (pChannels)
+        *pChannels = 2;
+    if (pSampleRate)
+        *pSampleRate = 44100;
     return MA_SUCCESS;
 }
 
 static ma_data_source_vtable g_PCMStreamVTable = {
-    PCMStream_OnRead,
-    PCMStream_OnSeek,
-    PCMStream_OnGetDataFormat,
-    nullptr,
-    nullptr,
-    nullptr,
-    0
-};
+    PCMStream_OnRead, PCMStream_OnSeek, PCMStream_OnGetDataFormat, nullptr, nullptr, nullptr, 0};
 
 struct EngineInternalState
 {
@@ -490,7 +486,8 @@ void AudioEngine::SubmitPCMFrames(const void *pFrames, uint64_t frameCount, uint
             return;
         }
 
-        if (ma_sound_init_from_data_source(&s_State.Engine, &s_State.PCMStream.Base, 0, nullptr, &s_State.PCMStream.Sound) != MA_SUCCESS)
+        if (ma_sound_init_from_data_source(&s_State.Engine, &s_State.PCMStream.Base, 0, nullptr,
+                                           &s_State.PCMStream.Sound) != MA_SUCCESS)
         {
             ma_data_source_uninit(&s_State.PCMStream.Base);
             ma_pcm_rb_uninit(&s_State.PCMStream.RingBuffer);
@@ -510,7 +507,8 @@ void AudioEngine::SubmitPCMFrames(const void *pFrames, uint64_t frameCount, uint
     {
         ma_uint32 framesToWrite = (ma_uint32)framesRemaining;
         void *pWriteBuffer = nullptr;
-        if (ma_pcm_rb_acquire_write(&s_State.PCMStream.RingBuffer, &framesToWrite, &pWriteBuffer) != MA_SUCCESS || framesToWrite == 0)
+        if (ma_pcm_rb_acquire_write(&s_State.PCMStream.RingBuffer, &framesToWrite, &pWriteBuffer) != MA_SUCCESS ||
+            framesToWrite == 0)
         {
             break;
         }
@@ -855,4 +853,3 @@ void AudioEngine::StopBus(const TEString &busName)
         }
     }
 }
-

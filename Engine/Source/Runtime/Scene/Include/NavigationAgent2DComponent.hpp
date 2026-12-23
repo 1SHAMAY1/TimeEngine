@@ -50,5 +50,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(NavigationAgent2D, "Navigation Agent 2D", "AI",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<NavigationAgent2DComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<NavigationAgent2DComponent>(id); })
 #endif

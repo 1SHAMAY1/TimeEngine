@@ -41,7 +41,8 @@ static TEString ExtractAttributeValue(const TEString &tagContent, const TEString
     if (quote == '"' || quote == '\'')
     {
         valStart++;
-        int endQuote = tagContent.Find(TEString(&quote, 1), ESearchCase::CaseSensitive, ESearchDir::FromStart, static_cast<int>(valStart));
+        int endQuote = tagContent.Find(TEString(&quote, 1), ESearchCase::CaseSensitive, ESearchDir::FromStart,
+                                       static_cast<int>(valStart));
         if (endQuote >= 0)
         {
             return tagContent.Mid(valStart, endQuote - static_cast<int>(valStart));
@@ -50,7 +51,8 @@ static TEString ExtractAttributeValue(const TEString &tagContent, const TEString
     }
     else
     {
-        int spacePos = tagContent.Find(" ", ESearchCase::CaseSensitive, ESearchDir::FromStart, static_cast<int>(valStart));
+        int spacePos =
+            tagContent.Find(" ", ESearchCase::CaseSensitive, ESearchDir::FromStart, static_cast<int>(valStart));
         if (spacePos >= 0)
         {
             return tagContent.Mid(valStart, spacePos - static_cast<int>(valStart));
@@ -170,7 +172,6 @@ TEString TTSRichTextPreprocessor::CompileToSSML(const TEString &input)
         ssml.Append(input[i]);
         i++;
     }
-
 
     ssml += "</speak>";
     return ssml;

@@ -106,24 +106,24 @@ public:
         if (!callback)
             return 0;
         TEWeakRef<TEViewModel> weakSelf = shared_from_this();
-        return TEReflectedDelegateHub::Get().Bind(
-            this, "OnFieldChanged",
-            [weakSelf, cb = TEMove(callback)](TESpan<const TScriptValue> args)
-            {
-                if (auto self = weakSelf.lock())
-                {
-                    if (args.size() > 0)
-                    {
-                        TEString fName = args[0].ToString();
-                        cb(fName, self->GetFieldValue(fName));
-                    }
-                    else
-                    {
-                        for (size_t i = 0; i < self->m_SlotNames.Num(); ++i)
-                            cb(self->m_SlotNames[i], self->GetFieldValue(self->m_SlotNames[i]));
-                    }
-                }
-            });
+        return TEReflectedDelegateHub::Get().Bind(this, "OnFieldChanged",
+                                                  [weakSelf, cb = TEMove(callback)](TESpan<const TScriptValue> args)
+                                                  {
+                                                      if (auto self = weakSelf.lock())
+                                                      {
+                                                          if (args.size() > 0)
+                                                          {
+                                                              TEString fName = args[0].ToString();
+                                                              cb(fName, self->GetFieldValue(fName));
+                                                          }
+                                                          else
+                                                          {
+                                                              for (size_t i = 0; i < self->m_SlotNames.Num(); ++i)
+                                                                  cb(self->m_SlotNames[i],
+                                                                     self->GetFieldValue(self->m_SlotNames[i]));
+                                                          }
+                                                      }
+                                                  });
     }
 
     void Unlisten(uint64_t handle)
@@ -229,12 +229,16 @@ public:
     }
 
 private:
-    TEViewModelRegistry() { Register("TEViewModel", []() { return CreateRef<TEViewModel>(); }); }
+    TEViewModelRegistry()
+    {
+        Register("TEViewModel", []() { return CreateRef<TEViewModel>(); });
+    }
     TEMap<TEString, FactoryFn> m_Factories;
 };
 
 #define TE_REGISTER_VIEWMODEL(Type)                                                                                    \
-    inline static bool s_##Type##_VMReg = []() {                                                                       \
+    inline static bool s_##Type##_VMReg = []()                                                                         \
+    {                                                                                                                  \
         TEViewModelRegistry::Get().Register(#Type, []() -> TERef<TEViewModel> { return CreateRef<Type>(); });          \
         return true;                                                                                                   \
     }();

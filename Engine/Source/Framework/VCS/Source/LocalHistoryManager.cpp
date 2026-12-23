@@ -82,7 +82,7 @@ TEString LocalHistoryManager::FormatTimestampString(uint64_t timestamp) const
 }
 
 bool LocalHistoryManager::CreateSnapshot(const TEString &relativeFilePath, ESnapshotTrigger trigger,
-                                        const TEString &label)
+                                         const TEString &label)
 {
     if (!m_Initialized || relativeFilePath.IsEmpty())
         return false;
@@ -110,9 +110,12 @@ bool LocalHistoryManager::CreateSnapshot(const TEString &relativeFilePath, ESnap
     EnsureDirectoryExists(snapshotSubdir);
 
     TEString triggerPrefix = "save";
-    if (trigger == ESnapshotTrigger::AutoInterval) triggerPrefix = "auto";
-    else if (trigger == ESnapshotTrigger::PreGitOperation) triggerPrefix = "pregit";
-    else if (trigger == ESnapshotTrigger::ExternalChange) triggerPrefix = "ext";
+    if (trigger == ESnapshotTrigger::AutoInterval)
+        triggerPrefix = "auto";
+    else if (trigger == ESnapshotTrigger::PreGitOperation)
+        triggerPrefix = "pregit";
+    else if (trigger == ESnapshotTrigger::ExternalChange)
+        triggerPrefix = "ext";
 
     TEString snapshotFileName = triggerPrefix + "_" + FormatTimestampString(timeMs) + ".snapshot";
     TEString destSnapshotPath = snapshotSubdir + "/" + snapshotFileName;
@@ -167,7 +170,8 @@ bool LocalHistoryManager::RestoreSnapshot(const LocalSnapshotEntry &entry)
     TEString targetPath = m_ProjectRoot + "/" + entry.FileRelativePath;
 
     // Create a safety snapshot of current state before restoring
-    CreateSnapshot(entry.FileRelativePath, ESnapshotTrigger::PreGitOperation, "Safety snapshot before restoring " + entry.SnapshotId);
+    CreateSnapshot(entry.FileRelativePath, ESnapshotTrigger::PreGitOperation,
+                   "Safety snapshot before restoring " + entry.SnapshotId);
 
     if (!TEFileSystem::CopyFile(entry.SnapshotFilePath, targetPath, true))
         return false;

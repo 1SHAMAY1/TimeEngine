@@ -9,7 +9,8 @@ TE_REGISTER_EDITOR_SETTINGS(EditorAppearanceSettings);
 namespace
 {
 static int s_SelectedThemePreset = 0;
-static const char *s_ThemePresets[] = {"Modern Dark (Default)", "Glass Dark", "Cyberpunk Neon", "Nordic Slate", "Custom"};
+static const char *s_ThemePresets[] = {"Modern Dark (Default)", "Glass Dark", "Cyberpunk Neon", "Nordic Slate",
+                                       "Custom"};
 constexpr int s_PresetCount = sizeof(s_ThemePresets) / sizeof(s_ThemePresets[0]);
 
 static float s_UIScaling = 1.0f;
@@ -92,11 +93,11 @@ static void ApplyPreset(int presetIdx)
     }
     else if (presetIdx == 3) // Nordic Slate
     {
-        colors[TimeGUICol_WindowBg] = TEColor(0.18f, 0.20f, 0.25f, 1.0f);  // #2e3440
-        colors[TimeGUICol_ChildBg] = TEColor(0.15f, 0.17f, 0.21f, 1.0f);   // #242933
+        colors[TimeGUICol_WindowBg] = TEColor(0.18f, 0.20f, 0.25f, 1.0f); // #2e3440
+        colors[TimeGUICol_ChildBg] = TEColor(0.15f, 0.17f, 0.21f, 1.0f);  // #242933
         colors[TimeGUICol_PopupBg] = TEColor(0.17f, 0.19f, 0.24f, 0.98f);
         colors[TimeGUICol_MenuBarBg] = TEColor(0.13f, 0.15f, 0.18f, 1.0f);
-        colors[TimeGUICol_FrameBg] = TEColor(0.23f, 0.26f, 0.32f, 0.90f);  // #3b4252
+        colors[TimeGUICol_FrameBg] = TEColor(0.23f, 0.26f, 0.32f, 0.90f); // #3b4252
         colors[TimeGUICol_FrameBgHovered] = TEColor(0.28f, 0.32f, 0.40f, 1.0f);
         colors[TimeGUICol_FrameBgActive] = TEColor(0.25f, 0.29f, 0.36f, 1.0f);
         colors[TimeGUICol_Tab] = TEColor(0.16f, 0.18f, 0.22f, 1.0f);
@@ -109,7 +110,7 @@ static void ApplyPreset(int presetIdx)
         colors[TimeGUICol_Header] = TEColor(0.25f, 0.29f, 0.36f, 0.80f);
         colors[TimeGUICol_HeaderHovered] = TEColor(0.32f, 0.37f, 0.46f, 0.95f);
         colors[TimeGUICol_HeaderActive] = TEColor(0.28f, 0.33f, 0.42f, 1.0f);
-        colors[TimeGUICol_Text] = TEColor(0.93f, 0.94f, 0.96f, 1.0f);     // #eceff4
+        colors[TimeGUICol_Text] = TEColor(0.93f, 0.94f, 0.96f, 1.0f); // #eceff4
         colors[TimeGUICol_TextDisabled] = TEColor(0.54f, 0.58f, 0.65f, 1.0f);
         colors[TimeGUICol_InputTextCursor] = TEColor(1.0f, 1.0f, 1.0f, 1.0f);
         colors[TimeGUICol_CheckMark] = TEColor(0.53f, 0.75f, 0.82f, 1.0f); // #88c0d0

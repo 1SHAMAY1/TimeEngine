@@ -54,7 +54,8 @@ public:
     /// Ends a card group opened with BeginCard.
     static void EndCard();
 
-    /// Semantic button helpers (Green = confirm/create/play/save, Red = destructive/delete/stop, Cyan = primary/compile/browse, Amber = warning/modified).
+    /// Semantic button helpers (Green = confirm/create/play/save, Red = destructive/delete/stop, Cyan =
+    /// primary/compile/browse, Amber = warning/modified).
     static TEVector4 SemanticSuccessTint();
     static TEVector4 SemanticDangerTint();
     static TEVector4 SemanticPrimaryTint();
@@ -63,8 +64,9 @@ public:
     static bool DangerButton(const TEString &label, const TEVector2 &size = {0.0f, 0.0f});
     static bool PrimaryButton(const TEString &label, const TEVector2 &size = {0.0f, 0.0f});
     static bool WarningButton(const TEString &label, const TEVector2 &size = {0.0f, 0.0f});
-    static bool ButtonWithIcon(const TEString &label, const TEString &iconKey, const TEVector4 &tint = {0.0f, 0.0f, 0.0f, 0.0f},
-                               const TEVector2 &size = {0.0f, 0.0f}, unsigned int iconTint = 0xFFFFFFFF);
+    static bool ButtonWithIcon(const TEString &label, const TEString &iconKey,
+                               const TEVector4 &tint = {0.0f, 0.0f, 0.0f, 0.0f}, const TEVector2 &size = {0.0f, 0.0f},
+                               unsigned int iconTint = 0xFFFFFFFF);
     static bool SuccessIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size = {0.0f, 0.0f});
     static bool DangerIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size = {0.0f, 0.0f});
     static bool PrimaryIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size = {0.0f, 0.0f});
@@ -119,8 +121,8 @@ public:
                                float segmentLength = 6.0f, float thickness = 1.5f);
 
     /// Draws a circular protractor overlay for interactive rotation
-    static void DrawProtractorGizmo(TimeGUIDrawList &dl, const TEVector2 &center, float radius,
-                                    float startAngleDeg, float currentAngleDeg, float snapStepDeg);
+    static void DrawProtractorGizmo(TimeGUIDrawList &dl, const TEVector2 &center, float radius, float startAngleDeg,
+                                    float currentAngleDeg, float snapStepDeg);
 
     /// Draws a floating delta / measurement badge in the viewport
     static void DrawDeltaBadge(TimeGUIDrawList &dl, const TEVector2 &screenPos, const TEString &text);
@@ -169,10 +171,8 @@ public:
 
     // -- Unified Reflection Type Picker (Primitives, Enums, Structs, Assets, Classes) --
     static TEColor GetTypeColor(const TEString &typeName);
-    static bool DrawTypePicker(const TEString &id, TEString &inOutTypeName,
-                               TEContainerKind *inOutContainer = nullptr,
-                               uint32_t filterFlags = TETypeFilter_All,
-                               TEString *inOutKeyTypeName = nullptr);
+    static bool DrawTypePicker(const TEString &id, TEString &inOutTypeName, TEContainerKind *inOutContainer = nullptr,
+                               uint32_t filterFlags = TETypeFilter_All, TEString *inOutKeyTypeName = nullptr);
 
     // -- Unified Asset Picker Dropdown with Search, Clear & Drag-and-Drop Slot ----------
     static bool DrawAssetPicker(const TEString &label, AssetHandle &handle, const TEString &expectedAssetType,

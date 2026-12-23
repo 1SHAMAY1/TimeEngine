@@ -20,10 +20,7 @@ TERef<PlayerAsset> PlayerAssetEditor::GetOrCreateAsset(EditorTab &tab)
     return asset;
 }
 
-Asset *PlayerAssetEditor::GetClassDefaultsAsset(EditorTab &tab)
-{
-    return GetOrCreateAsset(tab).get();
-}
+Asset *PlayerAssetEditor::GetClassDefaultsAsset(EditorTab &tab) { return GetOrCreateAsset(tab).get(); }
 
 AssetComponentContainer *PlayerAssetEditor::GetAssetComponentContainer(EditorTab &tab)
 {
@@ -57,7 +54,8 @@ TEString PlayerAssetEditor::CreateDefaultTemplate(const TEString &name) const
     TEString s;
     s += "// Player - " + name + "\n";
     s += "// Variables are declared in the Variables panel (Bottom-Left).\n";
-    s += "// ECS components (PlayerMovementComponent2D, CapsuleColliderComponent, etc.) are managed in the ECS Hierarchy (Top-Left).\n\n";
+    s += "// ECS components (PlayerMovementComponent2D, CapsuleColliderComponent, etc.) are managed in the ECS "
+         "Hierarchy (Top-Left).\n\n";
     s += "on_ready() {\n";
     s += "    Health = MaxHealth;\n";
     s += "}\n\n";

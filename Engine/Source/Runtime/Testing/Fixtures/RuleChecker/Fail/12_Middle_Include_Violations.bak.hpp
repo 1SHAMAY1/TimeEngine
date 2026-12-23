@@ -1,9 +1,6 @@
 #pragma once
 
-void SomeFunction()
-{
-    int a = 10;
-}
+void SomeFunction() { int a = 10; }
 
 // Intentional Middle Include Violation
 #include "Scene.hpp"

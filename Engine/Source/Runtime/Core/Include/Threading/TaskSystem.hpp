@@ -106,7 +106,8 @@ private:
     {
         GraphicsAPI activeContextAPI = GraphicsAPI::None;
 
-        auto updateContext = [this, &activeContextAPI](GraphicsAPI targetAPI) {
+        auto updateContext = [this, &activeContextAPI](GraphicsAPI targetAPI)
+        {
             if (activeContextAPI == targetAPI)
                 return;
 

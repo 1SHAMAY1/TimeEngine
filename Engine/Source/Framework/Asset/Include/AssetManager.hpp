@@ -6,7 +6,6 @@
 #include "Project/Project.hpp"
 #include "Utils/TEFileSystem.hpp"
 
-
 enum class DDSCompressionFormat
 {
     Unknown = 0,
@@ -136,4 +135,3 @@ private:
     {                                                                                                                  \
         TEAssetRegistrar_##type() { AssetManager::RegisterAssetType(CreateRef<type>()); }                              \
     } g_TEAssetRegistrar_##type;
-

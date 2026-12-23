@@ -216,18 +216,18 @@ void UIWidget::SetViewModel(TERef<TEViewModel> vm)
     if (m_ViewModel)
     {
         TEWeakRef<UIWidget> weakSelf = shared_from_this();
-        uint64_t h = TEReflectedDelegateHub::Get().Bind(
-            m_ViewModel.get(), "OnFieldChanged",
-            [weakSelf](TESpan<const TScriptValue> args)
-            {
-                if (auto self = weakSelf.lock())
-                {
-                    if (args.size() > 0)
-                        self->NotifyBoundFieldChanged(args[0].ToString(), "");
-                    else
-                        self->SyncBindingsFromViewModel();
-                }
-            });
+        uint64_t h =
+            TEReflectedDelegateHub::Get().Bind(m_ViewModel.get(), "OnFieldChanged",
+                                               [weakSelf](TESpan<const TScriptValue> args)
+                                               {
+                                                   if (auto self = weakSelf.lock())
+                                                   {
+                                                       if (args.size() > 0)
+                                                           self->NotifyBoundFieldChanged(args[0].ToString(), "");
+                                                       else
+                                                           self->SyncBindingsFromViewModel();
+                                                   }
+                                               });
         if (h != 0)
             m_ViewModelListenerHandles.Add(h);
         SyncBindingsFromViewModel();
@@ -253,18 +253,18 @@ void UIWidget::BindViewModel(const TEString &vmName, TERef<TEViewModel> vm)
 
     m_NamedViewModels[vmName] = vm;
     TEWeakRef<UIWidget> weakSelf = shared_from_this();
-    uint64_t h = TEReflectedDelegateHub::Get().Bind(
-        vm.get(), "OnFieldChanged",
-        [weakSelf, vmName](TESpan<const TScriptValue> args)
-        {
-            if (auto self = weakSelf.lock())
-            {
-                if (args.size() > 0)
-                    self->NotifyBoundFieldChanged(args[0].ToString(), vmName);
-                else
-                    self->SyncBindingsFromViewModel();
-            }
-        });
+    uint64_t h =
+        TEReflectedDelegateHub::Get().Bind(vm.get(), "OnFieldChanged",
+                                           [weakSelf, vmName](TESpan<const TScriptValue> args)
+                                           {
+                                               if (auto self = weakSelf.lock())
+                                               {
+                                                   if (args.size() > 0)
+                                                       self->NotifyBoundFieldChanged(args[0].ToString(), vmName);
+                                                   else
+                                                       self->SyncBindingsFromViewModel();
+                                               }
+                                           });
     if (h != 0)
         m_NamedVMHandles[vmName] = h;
     SyncBindingsFromViewModel();
@@ -338,8 +338,8 @@ void UIWidget::NotifyBoundFieldChanged(const TEString &fieldName, const TEString
     for (size_t i = 0; i < m_Bindings.Num(); ++i)
     {
         const auto &b = m_Bindings[i];
-        bool matches = (!vmName.IsEmpty() && b.SourceField == qualifiedKey) ||
-                       (vmName.IsEmpty() && b.SourceField == fieldName);
+        bool matches =
+            (!vmName.IsEmpty() && b.SourceField == qualifiedKey) || (vmName.IsEmpty() && b.SourceField == fieldName);
         if (!matches)
             continue;
 
@@ -414,8 +414,8 @@ void UIWidget::DrawDebugOverlay(TimeGUIDrawList &dl, const TEVector2 &minPos, co
     dl.AddRect(minPos, maxPos, TIMEGUI_COL32(80, 210, 255, 210), 0.0f, 0, 1.2f);
     float w = maxPos.x - minPos.x;
     float h = maxPos.y - minPos.y;
-    TEString tag = (m_ID.IsEmpty() ? GetWidgetTypeName() : (m_ID + " [" + GetWidgetTypeName() + "]")) +
-                   "  " + TEString::FromInt(static_cast<int>(w)) + "x" + TEString::FromInt(static_cast<int>(h));
+    TEString tag = (m_ID.IsEmpty() ? GetWidgetTypeName() : (m_ID + " [" + GetWidgetTypeName() + "]")) + "  " +
+                   TEString::FromInt(static_cast<int>(w)) + "x" + TEString::FromInt(static_cast<int>(h));
     dl.AddText(TEVector2(minPos.x + 3.0f, minPos.y + 2.0f), TIMEGUI_COL32(130, 235, 255, 240), tag.c_str());
 
     // Pivot / Alignment marker
@@ -427,8 +427,10 @@ void UIWidget::DrawDebugOverlay(TimeGUIDrawList &dl, const TEVector2 &minPos, co
     const auto &aMax = m_CanvasSlot.Anchors.Maximum;
     if (aMin.x != 0.0f || aMin.y != 0.0f || aMax.x != 0.0f || aMax.y != 0.0f)
     {
-        dl.AddLine(TEVector2(minPos.x, minPos.y - 6.0f), TEVector2(minPos.x, minPos.y), TIMEGUI_COL32(80, 240, 140, 200), 1.0f);
-        dl.AddLine(TEVector2(minPos.x - 6.0f, minPos.y), TEVector2(minPos.x, minPos.y), TIMEGUI_COL32(80, 240, 140, 200), 1.0f);
+        dl.AddLine(TEVector2(minPos.x, minPos.y - 6.0f), TEVector2(minPos.x, minPos.y),
+                   TIMEGUI_COL32(80, 240, 140, 200), 1.0f);
+        dl.AddLine(TEVector2(minPos.x - 6.0f, minPos.y), TEVector2(minPos.x, minPos.y),
+                   TIMEGUI_COL32(80, 240, 140, 200), 1.0f);
     }
 }
 

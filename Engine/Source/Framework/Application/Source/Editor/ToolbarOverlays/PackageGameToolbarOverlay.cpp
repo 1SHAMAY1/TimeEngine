@@ -211,9 +211,9 @@ void PackageGameToolbarOverlay::OnCustomRender(const TEString &itemId, TERef<Edi
         dl.AddRectFilled(pMin, TEVector2(pMin.x + barW, pMin.y + barH), TIMEGUI_COL32(18, 22, 28, 255), 4.0f);
         if (s_PackageProgress > 0.0f)
         {
-            unsigned int barColor =
-                s_PackagingFinished ? (s_PackagingSucceeded ? TIMEGUI_COL32(40, 190, 100, 255) : TIMEGUI_COL32(210, 50, 50, 255))
-                                    : TIMEGUI_COL32(35, 160, 230, 255);
+            unsigned int barColor = s_PackagingFinished ? (s_PackagingSucceeded ? TIMEGUI_COL32(40, 190, 100, 255)
+                                                                                : TIMEGUI_COL32(210, 50, 50, 255))
+                                                        : TIMEGUI_COL32(35, 160, 230, 255);
             dl.AddRectFilled(pMin, TEVector2(pMin.x + barW * s_PackageProgress, pMin.y + barH), barColor, 4.0f);
         }
         TimeGUI::Dummy(TEVector2(barW, barH + 4.0f));

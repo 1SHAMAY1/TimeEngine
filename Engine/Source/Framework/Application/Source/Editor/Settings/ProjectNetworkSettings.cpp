@@ -54,11 +54,14 @@ void ProjectNetworkSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
     TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "Network Simulation & Bad Connection Emulation");
     TimeGUI::Separator();
 
-    if (TimeGUI::SliderFloat("Simulated Ping (Latency)", &settings.NetworkConditions.SimulatedLatencyMs, 0.0f, 500.0f, "%.0f ms"))
+    if (TimeGUI::SliderFloat("Simulated Ping (Latency)", &settings.NetworkConditions.SimulatedLatencyMs, 0.0f, 500.0f,
+                             "%.0f ms"))
         changed = true;
-    if (TimeGUI::SliderFloat("Simulated Jitter", &settings.NetworkConditions.SimulatedJitterMs, 0.0f, 100.0f, "%.0f ms"))
+    if (TimeGUI::SliderFloat("Simulated Jitter", &settings.NetworkConditions.SimulatedJitterMs, 0.0f, 100.0f,
+                             "%.0f ms"))
         changed = true;
-    if (TimeGUI::SliderFloat("Packet Loss Rate", &settings.NetworkConditions.PacketLossPercentage, 0.0f, 50.0f, "%.1f %%"))
+    if (TimeGUI::SliderFloat("Packet Loss Rate", &settings.NetworkConditions.PacketLossPercentage, 0.0f, 50.0f,
+                             "%.1f %%"))
         changed = true;
 
     TimeGUI::Spacing();

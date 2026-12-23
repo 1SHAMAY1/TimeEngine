@@ -18,5 +18,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(Player2D, "2D Player", "Gameplay & Managers",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<Player2D>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<Player2D>(id); })
 #endif

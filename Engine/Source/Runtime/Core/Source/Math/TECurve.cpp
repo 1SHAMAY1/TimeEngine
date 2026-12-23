@@ -56,10 +56,7 @@ static ECurveInterpMode StrToInterpMode(const TEString &s)
 }
 
 // ---- TECurveFloat ----
-void TECurveFloat::Clear()
-{
-    Keys.Clear();
-}
+void TECurveFloat::Clear() { Keys.Clear(); }
 
 void TECurveFloat::AddKey(float32 time, float32 value, ECurveInterpMode mode, float32 arriveTangent,
                           float32 leaveTangent)
@@ -226,8 +223,8 @@ TEColor TECurveColor::Evaluate(float32 time) const
 
 TEColor TECurveColor::EvaluateNormalized(float32 alpha) const
 {
-    return TEColor(R.EvaluateNormalized(alpha), G.EvaluateNormalized(alpha),
-                   B.EvaluateNormalized(alpha), A.EvaluateNormalized(alpha));
+    return TEColor(R.EvaluateNormalized(alpha), G.EvaluateNormalized(alpha), B.EvaluateNormalized(alpha),
+                   A.EvaluateNormalized(alpha));
 }
 
 // ---- TECurveFloatAsset ----
@@ -249,34 +246,37 @@ bool TECurveFloatAsset::LoadFromFile(const TEString &filePath)
     if (!TEFileSystem::Exists(filePath))
         return false;
     Curve.Clear();
-    TEFileSystem::ForEachLine(filePath, [&](const TEString &rawLine) -> bool {
-        TEString line = TrimCurve(rawLine);
-        if (line.IsEmpty() || line.StartsWith("//"))
-            return true;
-        size_t colon = line.Find(":");
-        if (colon == TEString::npos)
-            return true;
-        TEString key = TrimCurve(line.Substr(0, colon));
-        TEString val = TrimCurve(line.Substr(colon + 1));
-        if (key == "CurveFloat")
-        {
-            Name = val;
-        }
-        else if (key == "Key")
-        {
-            TEArray<TEString> p = SplitCurvePipe(val);
-            if (p.Size() >= 2)
-            {
-                float32 t = static_cast<float32>(atof(p[0].c_str()));
-                float32 v = static_cast<float32>(atof(p[1].c_str()));
-                float32 arr = p.Size() >= 3 ? static_cast<float32>(atof(p[2].c_str())) : 0.0f;
-                float32 lve = p.Size() >= 4 ? static_cast<float32>(atof(p[3].c_str())) : 0.0f;
-                ECurveInterpMode m = p.Size() >= 5 ? StrToInterpMode(p[4]) : ECurveInterpMode::Linear;
-                Curve.AddKey(t, v, m, arr, lve);
-            }
-        }
-        return true;
-    });
+    TEFileSystem::ForEachLine(filePath,
+                              [&](const TEString &rawLine) -> bool
+                              {
+                                  TEString line = TrimCurve(rawLine);
+                                  if (line.IsEmpty() || line.StartsWith("//"))
+                                      return true;
+                                  size_t colon = line.Find(":");
+                                  if (colon == TEString::npos)
+                                      return true;
+                                  TEString key = TrimCurve(line.Substr(0, colon));
+                                  TEString val = TrimCurve(line.Substr(colon + 1));
+                                  if (key == "CurveFloat")
+                                  {
+                                      Name = val;
+                                  }
+                                  else if (key == "Key")
+                                  {
+                                      TEArray<TEString> p = SplitCurvePipe(val);
+                                      if (p.Size() >= 2)
+                                      {
+                                          float32 t = static_cast<float32>(atof(p[0].c_str()));
+                                          float32 v = static_cast<float32>(atof(p[1].c_str()));
+                                          float32 arr = p.Size() >= 3 ? static_cast<float32>(atof(p[2].c_str())) : 0.0f;
+                                          float32 lve = p.Size() >= 4 ? static_cast<float32>(atof(p[3].c_str())) : 0.0f;
+                                          ECurveInterpMode m =
+                                              p.Size() >= 5 ? StrToInterpMode(p[4]) : ECurveInterpMode::Linear;
+                                          Curve.AddKey(t, v, m, arr, lve);
+                                      }
+                                  }
+                                  return true;
+                              });
     return true;
 }
 
@@ -287,8 +287,8 @@ bool TECurveVectorAsset::SaveToFile(const TEString &filePath) const
     {
         float32 t = Curve.X.Keys[i].Time;
         TEVector v = Curve.Evaluate(t);
-        out += "Key: " + TEString::FromFloat(t) + " | " + TEString::FromFloat(v.x) + " | " +
-               TEString::FromFloat(v.y) + " | " + TEString::FromFloat(v.z) + "\n";
+        out += "Key: " + TEString::FromFloat(t) + " | " + TEString::FromFloat(v.x) + " | " + TEString::FromFloat(v.y) +
+               " | " + TEString::FromFloat(v.z) + "\n";
     }
     return TEFileSystem::WriteAllText(filePath, out);
 }
@@ -298,30 +298,32 @@ bool TECurveVectorAsset::LoadFromFile(const TEString &filePath)
     if (!TEFileSystem::Exists(filePath))
         return false;
     Curve.Clear();
-    TEFileSystem::ForEachLine(filePath, [&](const TEString &rawLine) -> bool {
-        TEString line = TrimCurve(rawLine);
-        if (line.IsEmpty() || line.StartsWith("//"))
-            return true;
-        size_t colon = line.Find(":");
-        if (colon == TEString::npos)
-            return true;
-        TEString key = TrimCurve(line.Substr(0, colon));
-        TEString val = TrimCurve(line.Substr(colon + 1));
-        if (key == "CurveVector")
-            Name = val;
-        else if (key == "Key")
-        {
-            TEArray<TEString> p = SplitCurvePipe(val);
-            if (p.Size() >= 4)
-            {
-                Curve.AddKey(static_cast<float32>(atof(p[0].c_str())),
-                             TEVector(static_cast<float32>(atof(p[1].c_str())),
-                                      static_cast<float32>(atof(p[2].c_str())),
-                                      static_cast<float32>(atof(p[3].c_str()))));
-            }
-        }
-        return true;
-    });
+    TEFileSystem::ForEachLine(filePath,
+                              [&](const TEString &rawLine) -> bool
+                              {
+                                  TEString line = TrimCurve(rawLine);
+                                  if (line.IsEmpty() || line.StartsWith("//"))
+                                      return true;
+                                  size_t colon = line.Find(":");
+                                  if (colon == TEString::npos)
+                                      return true;
+                                  TEString key = TrimCurve(line.Substr(0, colon));
+                                  TEString val = TrimCurve(line.Substr(colon + 1));
+                                  if (key == "CurveVector")
+                                      Name = val;
+                                  else if (key == "Key")
+                                  {
+                                      TEArray<TEString> p = SplitCurvePipe(val);
+                                      if (p.Size() >= 4)
+                                      {
+                                          Curve.AddKey(static_cast<float32>(atof(p[0].c_str())),
+                                                       TEVector(static_cast<float32>(atof(p[1].c_str())),
+                                                                static_cast<float32>(atof(p[2].c_str())),
+                                                                static_cast<float32>(atof(p[3].c_str()))));
+                                      }
+                                  }
+                                  return true;
+                              });
     return true;
 }
 
@@ -332,8 +334,8 @@ bool TECurveColorAsset::SaveToFile(const TEString &filePath) const
     {
         float32 t = Curve.R.Keys[i].Time;
         TEColor c = Curve.Evaluate(t);
-        out += "Key: " + TEString::FromFloat(t) + " | " + TEString::FromFloat(c.r) + " | " +
-               TEString::FromFloat(c.g) + " | " + TEString::FromFloat(c.b) + " | " + TEString::FromFloat(c.a) + "\n";
+        out += "Key: " + TEString::FromFloat(t) + " | " + TEString::FromFloat(c.r) + " | " + TEString::FromFloat(c.g) +
+               " | " + TEString::FromFloat(c.b) + " | " + TEString::FromFloat(c.a) + "\n";
     }
     return TEFileSystem::WriteAllText(filePath, out);
 }
@@ -343,30 +345,32 @@ bool TECurveColorAsset::LoadFromFile(const TEString &filePath)
     if (!TEFileSystem::Exists(filePath))
         return false;
     Curve.Clear();
-    TEFileSystem::ForEachLine(filePath, [&](const TEString &rawLine) -> bool {
-        TEString line = TrimCurve(rawLine);
-        if (line.IsEmpty() || line.StartsWith("//"))
-            return true;
-        size_t colon = line.Find(":");
-        if (colon == TEString::npos)
-            return true;
-        TEString key = TrimCurve(line.Substr(0, colon));
-        TEString val = TrimCurve(line.Substr(colon + 1));
-        if (key == "CurveColor")
-            Name = val;
-        else if (key == "Key")
-        {
-            TEArray<TEString> p = SplitCurvePipe(val);
-            if (p.Size() >= 5)
-            {
-                Curve.AddKey(static_cast<float32>(atof(p[0].c_str())),
-                             TEColor(static_cast<float32>(atof(p[1].c_str())),
-                                     static_cast<float32>(atof(p[2].c_str())),
-                                     static_cast<float32>(atof(p[3].c_str())),
-                                     static_cast<float32>(atof(p[4].c_str()))));
-            }
-        }
-        return true;
-    });
+    TEFileSystem::ForEachLine(filePath,
+                              [&](const TEString &rawLine) -> bool
+                              {
+                                  TEString line = TrimCurve(rawLine);
+                                  if (line.IsEmpty() || line.StartsWith("//"))
+                                      return true;
+                                  size_t colon = line.Find(":");
+                                  if (colon == TEString::npos)
+                                      return true;
+                                  TEString key = TrimCurve(line.Substr(0, colon));
+                                  TEString val = TrimCurve(line.Substr(colon + 1));
+                                  if (key == "CurveColor")
+                                      Name = val;
+                                  else if (key == "Key")
+                                  {
+                                      TEArray<TEString> p = SplitCurvePipe(val);
+                                      if (p.Size() >= 5)
+                                      {
+                                          Curve.AddKey(static_cast<float32>(atof(p[0].c_str())),
+                                                       TEColor(static_cast<float32>(atof(p[1].c_str())),
+                                                               static_cast<float32>(atof(p[2].c_str())),
+                                                               static_cast<float32>(atof(p[3].c_str())),
+                                                               static_cast<float32>(atof(p[4].c_str()))));
+                                      }
+                                  }
+                                  return true;
+                              });
     return true;
 }

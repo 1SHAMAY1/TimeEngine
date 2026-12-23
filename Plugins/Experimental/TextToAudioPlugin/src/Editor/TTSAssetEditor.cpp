@@ -162,7 +162,8 @@ void TTSAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
     float cy = (cMin.y + cMax.y) * 0.5f;
     dl.AddCircle(TEVector2(cx, cy), (cMax.x - cMin.x) * 0.28f, TIMEGUI_COL32(0, 220, 180, 255), 24, 2.0f);
     dl.AddLine(TEVector2(cx - 6.0f, cy), TEVector2(cx + 6.0f, cy), TIMEGUI_COL32(255, 255, 255, 255), 2.0f);
-    dl.AddLine(TEVector2(cx - 3.0f, cy - 4.0f), TEVector2(cx + 3.0f, cy - 4.0f), TIMEGUI_COL32(255, 255, 255, 255), 2.0f);
+    dl.AddLine(TEVector2(cx - 3.0f, cy - 4.0f), TEVector2(cx + 3.0f, cy - 4.0f), TIMEGUI_COL32(255, 255, 255,
+    255), 2.0f);
     */
 }
 

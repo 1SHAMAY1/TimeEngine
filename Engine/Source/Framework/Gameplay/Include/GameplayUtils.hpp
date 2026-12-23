@@ -191,9 +191,9 @@ public:
                                                      const TEColor &hitColor = TEColor(1.0f, 0.0f, 0.0f, 1.0f));
 
     TE_FUNCTION(Static, Public)
-    static TESpatialHitResult SweepCustom(const TEVector2 &start, const TEVector2 &end,
-                                          const CollisionShape &shape, float angleRadians = 0.0f,
-                                          Scene *scene = nullptr, bool drawDebug = false, float debugDuration = 0.0f,
+    static TESpatialHitResult SweepCustom(const TEVector2 &start, const TEVector2 &end, const CollisionShape &shape,
+                                          float angleRadians = 0.0f, Scene *scene = nullptr, bool drawDebug = false,
+                                          float debugDuration = 0.0f,
                                           const TEColor &traceColor = TEColor(0.0f, 1.0f, 0.0f, 1.0f),
                                           const TEColor &hitColor = TEColor(1.0f, 0.0f, 0.0f, 1.0f));
     TE_FUNCTION(Static, Public)

@@ -152,8 +152,7 @@ struct TEInlineBitset
 #endif
     }
 
-    template <typename Fn>
-    void ForEachSetBit(Fn &&fn) const
+    template <typename Fn> void ForEachSetBit(Fn &&fn) const
     {
         uint64_t w = InlineWord;
         while (w != 0)
@@ -175,8 +174,7 @@ struct TEInlineBitset
         }
     }
 
-    template <typename Fn>
-    void ConsumeSetBits(Fn &&fn)
+    template <typename Fn> void ConsumeSetBits(Fn &&fn)
     {
         uint64_t w = InlineWord;
         InlineWord = 0;

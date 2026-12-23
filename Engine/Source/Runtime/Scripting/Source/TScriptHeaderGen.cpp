@@ -41,9 +41,11 @@ TEString TScriptHeaderGen::MapTypeToCpp(const TEString &typeName, TEContainerKin
         base = "bool";
     else if (typeName.Equals("String", ESearchCase::IgnoreCase) || typeName.Equals("TEString", ESearchCase::IgnoreCase))
         base = "TEString";
-    else if (typeName.Equals("Vector2", ESearchCase::IgnoreCase) || typeName.Equals("TEVector2", ESearchCase::IgnoreCase))
+    else if (typeName.Equals("Vector2", ESearchCase::IgnoreCase) ||
+             typeName.Equals("TEVector2", ESearchCase::IgnoreCase))
         base = "TEVector2";
-    else if (typeName.Equals("Vector4", ESearchCase::IgnoreCase) || typeName.Equals("TEVector4", ESearchCase::IgnoreCase))
+    else if (typeName.Equals("Vector4", ESearchCase::IgnoreCase) ||
+             typeName.Equals("TEVector4", ESearchCase::IgnoreCase))
         base = "TEVector4";
     else if (typeName.Equals("Color", ESearchCase::IgnoreCase) || typeName.Equals("TEColor", ESearchCase::IgnoreCase))
         base = "TEColor";
@@ -128,7 +130,8 @@ bool TScriptHeaderGen::GenerateForProgram(const TScriptProgram &program, const T
         out += "struct " + st->structName + "\n{\n";
         for (size_t j = 0; j < st->fields.Num(); ++j)
         {
-            out += "    " + MapTypeToCpp(st->fields[j].type, st->fields[j].container) + " " + st->fields[j].name + "{};\n";
+            out +=
+                "    " + MapTypeToCpp(st->fields[j].type, st->fields[j].container) + " " + st->fields[j].name + "{};\n";
         }
         out += "};\n\n";
     }
@@ -156,13 +159,17 @@ bool TScriptHeaderGen::GenerateForProgram(const TScriptProgram &program, const T
             {
                 auto prop = StaticCastRef<PropertyDeclNode>(member);
                 TEString cppType = MapTypeToCpp(prop->type);
-                out += "    " + cppType + " Get_" + prop->name + "() const { return TEValueConverter<" + cppType + ">::FromValue(m_Inst->GetPropertyValue(\"" + prop->name + "\")); }\n";
-                out += "    void Set_" + prop->name + "(const " + cppType + " &v) { m_Inst->SetPropertyValue(\"" + prop->name + "\", TEValueConverter<" + cppType + ">::ToValue(v)); }\n";
+                out += "    " + cppType + " Get_" + prop->name + "() const { return TEValueConverter<" + cppType +
+                       ">::FromValue(m_Inst->GetPropertyValue(\"" + prop->name + "\")); }\n";
+                out += "    void Set_" + prop->name + "(const " + cppType + " &v) { m_Inst->SetPropertyValue(\"" +
+                       prop->name + "\", TEValueConverter<" + cppType + ">::ToValue(v)); }\n";
             }
             else if (member->type == ASTNodeType::EventFunc)
             {
                 auto evt = StaticCastRef<EventFuncNode>(member);
-                out += "    TScriptValue Call_" + evt->eventName + "(TESpan<const TScriptValue> args = {}) { return m_Inst->CallFunction(\"" + evt->eventName + "\", args); }\n";
+                out += "    TScriptValue Call_" + evt->eventName +
+                       "(TESpan<const TScriptValue> args = {}) { return m_Inst->CallFunction(\"" + evt->eventName +
+                       "\", args); }\n";
             }
         }
 

@@ -27,6 +27,6 @@ public:
                               uint32_t *outProcessId = nullptr);
     static bool IsProcessRunning(uint32_t processId);
     static bool KillProcess(uint32_t processId);
-    static bool ExecuteProcess(const TEString &command, const TEString &workingDir,
-                               int &outExitCode, TEString &outStdOut, TEString &outStdErr);
+    static bool ExecuteProcess(const TEString &command, const TEString &workingDir, int &outExitCode,
+                               TEString &outStdOut, TEString &outStdErr);
 };

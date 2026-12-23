@@ -451,7 +451,8 @@ const TEString &ShortcutManager::GetActiveContext() { return s_ActiveContext; }
 // Static Persistent Core Shortcuts Registration
 // ---------------------------------------------------------------------------
 TE_REGISTER_SHORTCUT(Editor_Save, "Save Current", "File", "Global", Key::S, KeyModifier::Ctrl);
-TE_REGISTER_SHORTCUT(Editor_SaveAll, "Save All Content", "File", "Global", Key::S, KeyModifier::Ctrl | KeyModifier::Shift);
+TE_REGISTER_SHORTCUT(Editor_SaveAll, "Save All Content", "File", "Global", Key::S,
+                     KeyModifier::Ctrl | KeyModifier::Shift);
 TE_REGISTER_SHORTCUT(Editor_Undo, "Undo", "Edit", "Global", Key::Z, KeyModifier::Ctrl);
 TE_REGISTER_SHORTCUT(Editor_Redo, "Redo", "Edit", "Global", Key::Y, KeyModifier::Ctrl);
 TE_REGISTER_SHORTCUT(Editor_SelectAll, "Select All", "Edit", "Global", Key::A, KeyModifier::Ctrl);
@@ -467,4 +468,5 @@ TE_REGISTER_SHORTCUT(Editor_GizmoRotate, "Gizmo: Rotate", "Viewport", "Editor", 
 TE_REGISTER_SHORTCUT(Editor_GizmoScale, "Gizmo: Scale", "Viewport", "Editor", Key::R, KeyModifier::None);
 TE_REGISTER_SHORTCUT(Editor_Play, "Play / Start Simulation", "Simulation", "Editor", Key::B, KeyModifier::Ctrl);
 TE_REGISTER_SHORTCUT(Editor_Pause, "Pause / Resume Simulation", "Simulation", "Editor", Key::P, KeyModifier::Ctrl);
-TE_REGISTER_SHORTCUT(Editor_Stop, "Stop Simulation / Exit Play Mode", "Simulation", "Editor", Key::Escape, KeyModifier::None);
+TE_REGISTER_SHORTCUT(Editor_Stop, "Stop Simulation / Exit Play Mode", "Simulation", "Editor", Key::Escape,
+                     KeyModifier::None);

@@ -30,10 +30,7 @@ public:
         return fb ? fb->GetFrameAtTime(stateTime) : nullptr;
     }
 
-    const FlipBookFrame *GetCurrentFrame() const
-    {
-        return GetCurrentFrame(GetEntryState(), 0.0f);
-    }
+    const FlipBookFrame *GetCurrentFrame() const { return GetCurrentFrame(GetEntryState(), 0.0f); }
 
     TEString GetCurrentSprite(const TEString &stateName, float stateTime = 0.0f) const
     {
@@ -44,10 +41,7 @@ public:
         return TEString();
     }
 
-    TEString GetCurrentSprite() const
-    {
-        return GetCurrentSprite(GetEntryState(), 0.0f);
-    }
+    TEString GetCurrentSprite() const { return GetCurrentSprite(GetEntryState(), 0.0f); }
 
 private:
     inline static const TEString s_AssetType2D = "AnimationStateMachine2D";

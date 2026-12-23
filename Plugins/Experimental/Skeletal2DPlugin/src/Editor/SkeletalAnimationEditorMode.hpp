@@ -25,7 +25,10 @@ public:
 
     virtual TEString GetName() const override { return "Skeletal Rig"; }
     virtual TEString GetWorkspaceWindowName() const override { return "Skeletal Rig Studio"; }
-    virtual TEString GetIcon() const override { return "Plugins/Experimental/Skeletal2DPlugin/Resources/Icons/PluginIcon.png"; }
+    virtual TEString GetIcon() const override
+    {
+        return "Plugins/Experimental/Skeletal2DPlugin/Resources/Icons/PluginIcon.png";
+    }
 
     // Asset Management
     void SetActiveAsset(TERef<SkeletalDataAsset> asset);
@@ -78,19 +81,26 @@ private:
 
     // Canvas Rendering Helpers
     void RenderStage(TimeGUI::TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, const TEVector2 &canvasSize);
-    void RenderAttachments(TimeGUI::TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
+    void RenderAttachments(TimeGUI::TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy,
+                           const TEVector2 &canvasOrigin);
     void RenderBones(TimeGUI::TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
-    void RenderIKConstraints(TimeGUI::TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
+    void RenderIKConstraints(TimeGUI::TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy,
+                             const TEVector2 &canvasOrigin);
     void RenderSockets(TimeGUI::TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
     void HandleCanvasGizmo(TimeGUI::TimeGUIDrawList &dl, BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin,
                            const TEVector2 &mousePos, bool hovered);
 
     // Coordinate Conversion & Picking
-    TEVector2 ScreenToCanvas(const TEVector2 &screenPos, const TEVector2 &canvasOrigin, const TEVector2 &canvasSize) const;
-    TEVector2 CanvasToScreen(const TEVector2 &canvasPos, const TEVector2 &canvasOrigin, const TEVector2 &canvasSize) const;
-    int PickBoneAtPosition(const BoneHierarchy &poseHierarchy, const TEVector2 &canvasPos, float tolerance = 14.0f) const;
-    int PickIKTargetAtPosition(const BoneHierarchy &poseHierarchy, const TEVector2 &canvasPos, float tolerance = 16.0f) const;
-    int PickSocketAtPosition(const BoneHierarchy &poseHierarchy, const TEVector2 &canvasPos, float tolerance = 14.0f) const;
+    TEVector2 ScreenToCanvas(const TEVector2 &screenPos, const TEVector2 &canvasOrigin,
+                             const TEVector2 &canvasSize) const;
+    TEVector2 CanvasToScreen(const TEVector2 &canvasPos, const TEVector2 &canvasOrigin,
+                             const TEVector2 &canvasSize) const;
+    int PickBoneAtPosition(const BoneHierarchy &poseHierarchy, const TEVector2 &canvasPos,
+                           float tolerance = 14.0f) const;
+    int PickIKTargetAtPosition(const BoneHierarchy &poseHierarchy, const TEVector2 &canvasPos,
+                               float tolerance = 16.0f) const;
+    int PickSocketAtPosition(const BoneHierarchy &poseHierarchy, const TEVector2 &canvasPos,
+                             float tolerance = 14.0f) const;
 
     void SyncEvaluatorFromAsset(bool reevaluate = true);
     void SyncTexturePickerForSelectedBone();

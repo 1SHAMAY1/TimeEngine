@@ -16,10 +16,7 @@ TE_REGISTER_ASSET_EDITOR(CurveFloatAssetEditor);
 TE_REGISTER_ASSET_EDITOR(CurveVectorAssetEditor);
 TE_REGISTER_ASSET_EDITOR(CurveColorAssetEditor);
 
-CurveEditorTabState &CurveAssetEditorBase::GetTabState(const TEString &assetPath)
-{
-    return m_TabStates[assetPath];
-}
+CurveEditorTabState &CurveAssetEditorBase::GetTabState(const TEString &assetPath) { return m_TabStates[assetPath]; }
 
 static bool DrawReflectedEnumCombo(const char *label, const TEString &enumName, int32 &value)
 {
@@ -27,8 +24,8 @@ static bool DrawReflectedEnumCombo(const char *label, const TEString &enumName, 
     if (!enumInfo || enumInfo->Entries.IsEmpty())
         return false;
 
-    TEString preview = enumInfo->Entries[0].DisplayName.IsEmpty() ? enumInfo->Entries[0].Name
-                                                                  : enumInfo->Entries[0].DisplayName;
+    TEString preview =
+        enumInfo->Entries[0].DisplayName.IsEmpty() ? enumInfo->Entries[0].Name : enumInfo->Entries[0].DisplayName;
     for (size_t i = 0; i < enumInfo->Entries.Num(); ++i)
     {
         if ((int32)enumInfo->Entries[i].Value == value)
@@ -197,8 +194,8 @@ bool CurveAssetEditorBase::DrawCurveWorkspace(EditorTab &tab, const TEString &ti
     TEVector2 sz = TimeGUI::GetContentRegionAvail();
     auto dl = TimeGUI::GetWindowDrawList();
 
-    dl.AddRectFilled(p0, TEVector2(p0.x + sz.x, p0.y + sz.y),
-                     TimeGUI::GetColorU32(TEColor(0.06f, 0.08f, 0.11f, 1.0f)), 4.0f);
+    dl.AddRectFilled(p0, TEVector2(p0.x + sz.x, p0.y + sz.y), TimeGUI::GetColorU32(TEColor(0.06f, 0.08f, 0.11f, 1.0f)),
+                     4.0f);
 
     // Grid lines + Time (X) and Value (Y) axes labels
     const float32 axisLeftW = 46.0f;
@@ -235,7 +232,8 @@ bool CurveAssetEditorBase::DrawCurveWorkspace(EditorTab &tab, const TEString &ti
     dl.AddLine(TEVector2(plotP0.x, plotP0.y + plotSz.y), TEVector2(plotP0.x + plotSz.x, plotP0.y + plotSz.y),
                axisLineCol, 1.5f);
 
-    auto toScreen = [&](float32 t, float32 v) -> TEVector2 {
+    auto toScreen = [&](float32 t, float32 v) -> TEVector2
+    {
         float32 nx = (t - minT) / (maxT - minT);
         float32 ny = 1.0f - (v - viewMinV) / (viewMaxV - viewMinV);
         return TEVector2(plotP0.x + nx * plotSz.x, plotP0.y + ny * plotSz.y);
@@ -409,7 +407,8 @@ bool CurveAssetEditorBase::DrawCurveWorkspace(EditorTab &tab, const TEString &ti
             {
                 TECurveKey &sk = curve->Keys[st.SelectedKey];
                 float32 mouseT = minT + ((mouse.x - plotP0.x) / Max(1.0f, plotSz.x)) * (maxT - minT);
-                float32 mouseV = viewMinV + (1.0f - ((mouse.y - plotP0.y) / Max(1.0f, plotSz.y))) * (viewMaxV - viewMinV);
+                float32 mouseV =
+                    viewMinV + (1.0f - ((mouse.y - plotP0.y) / Max(1.0f, plotSz.y))) * (viewMaxV - viewMinV);
                 float32 dt = mouseT - sk.Time;
                 float32 dv = mouseV - sk.Value;
                 if (st.DraggingTangent == 1)
@@ -488,8 +487,8 @@ bool CurveAssetEditorBase::DrawCurveWorkspace(EditorTab &tab, const TEString &ti
             col.b = Clamp(col.b, 0.0f, 1.0f);
             col.a = Clamp(col.a, 0.0f, 1.0f);
             gdl.AddRectFilled(TEVector2(gp0.x + i * sliceW, gp0.y),
-                              TEVector2(gp0.x + (i + 1) * sliceW + 1.0f, gp0.y + gsz.y),
-                              TimeGUI::GetColorU32(col), 0.0f);
+                              TEVector2(gp0.x + (i + 1) * sliceW + 1.0f, gp0.y + gsz.y), TimeGUI::GetColorU32(col),
+                              0.0f);
         }
         TimeGUI::EndChild();
     }
@@ -565,9 +564,8 @@ bool CurveAssetEditorBase::DrawCurveWorkspace(EditorTab &tab, const TEString &ti
         for (size_t k = 0; k < active->Keys.Num(); ++k)
         {
             TimeGUI::PushID((int32)k + 3000);
-            TEString row = "Key " + TEString::FromInt((int32)k) + "  (t=" +
-                           TEString::FromFloat(active->Keys[k].Time) + ", v=" +
-                           TEString::FromFloat(active->Keys[k].Value) + ")";
+            TEString row = "Key " + TEString::FromInt((int32)k) + "  (t=" + TEString::FromFloat(active->Keys[k].Time) +
+                           ", v=" + TEString::FromFloat(active->Keys[k].Value) + ")";
             if (TimeGUI::Selectable(row.c_str(), (int32)k == st.SelectedKey))
                 st.SelectedKey = (int32)k;
             TimeGUI::PopID();
@@ -591,7 +589,8 @@ bool CurveAssetEditorBase::DrawCurveWorkspace(EditorTab &tab, const TEString &ti
 // ============================================================================
 TEString CurveFloatAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "CurveFloat: " + name + "\n"
+    return "CurveFloat: " + name +
+           "\n"
            "Key: 0.0 | 0.0 | 0.0 | 1.5 | CubicBezier\n"
            "Key: 0.5 | 0.75 | 0.5 | 0.5 | CubicBezier\n"
            "Key: 1.0 | 1.0 | 0.0 | 0.0 | CubicBezier\n";
@@ -603,8 +602,8 @@ void CurveFloatAssetEditor::DrawEditor(EditorTab &tab)
     if (!asset)
     {
         asset = CreateRef<CurveFloatAsset>();
-        bool loaded = !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) &&
-                      asset->LoadFromFile(tab.AssetPath);
+        bool loaded =
+            !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) && asset->LoadFromFile(tab.AssetPath);
         if (!loaded || asset->GetCurveAsset().Curve.IsEmpty())
         {
             asset->GetCurveAsset().Name = tab.AssetPath.IsEmpty() ? "CurveFloat" : tab.AssetPath.GetStem();
@@ -638,7 +637,8 @@ bool CurveFloatAssetEditor::SaveTab(EditorTab &tab)
 // ============================================================================
 TEString CurveVectorAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "CurveVector: " + name + "\n"
+    return "CurveVector: " + name +
+           "\n"
            "Key: 0.0 | 0.0 | 0.0 | 0.0\n"
            "Key: 1.0 | 1.0 | 1.0 | 1.0\n";
 }
@@ -649,8 +649,8 @@ void CurveVectorAssetEditor::DrawEditor(EditorTab &tab)
     if (!asset)
     {
         asset = CreateRef<CurveVectorAsset>();
-        bool loaded = !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) &&
-                      asset->LoadFromFile(tab.AssetPath);
+        bool loaded =
+            !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) && asset->LoadFromFile(tab.AssetPath);
         if (!loaded || asset->GetCurveAsset().Curve.X.IsEmpty())
         {
             asset->GetCurveAsset().Name = tab.AssetPath.IsEmpty() ? "CurveVector" : tab.AssetPath.GetStem();
@@ -686,7 +686,8 @@ bool CurveVectorAssetEditor::SaveTab(EditorTab &tab)
 // ============================================================================
 TEString CurveColorAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "CurveColor: " + name + "\n"
+    return "CurveColor: " + name +
+           "\n"
            "Key: 0.0 | 1.0 | 0.8 | 0.2 | 1.0\n"
            "Key: 1.0 | 1.0 | 0.1 | 0.1 | 0.0\n";
 }
@@ -697,8 +698,8 @@ void CurveColorAssetEditor::DrawEditor(EditorTab &tab)
     if (!asset)
     {
         asset = CreateRef<CurveColorAsset>();
-        bool loaded = !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) &&
-                      asset->LoadFromFile(tab.AssetPath);
+        bool loaded =
+            !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) && asset->LoadFromFile(tab.AssetPath);
         if (!loaded || asset->GetCurveAsset().Curve.R.IsEmpty())
         {
             asset->GetCurveAsset().Name = tab.AssetPath.IsEmpty() ? "CurveColor" : tab.AssetPath.GetStem();

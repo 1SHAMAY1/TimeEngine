@@ -12,8 +12,8 @@
 #include "TransformComponent.hpp"
 #include "TimeGUI.hpp"
 
-TilemapStrokeCommand::TilemapStrokeCommand(const TERef<Scene> &scene, EntityID entityID,
-                                           const TEString &description, const TEArray<TileChangeEntry> &changes)
+TilemapStrokeCommand::TilemapStrokeCommand(const TERef<Scene> &scene, EntityID entityID, const TEString &description,
+                                           const TEArray<TileChangeEntry> &changes)
     : m_Scene(scene), m_EntityID(entityID), m_Description(description), m_Changes(changes)
 {
 }
@@ -86,8 +86,8 @@ TEVector4 TilemapPainterMode::ResolvePreviewUV(const TERef<TileSetAsset> &tileSe
     {
         if (anim->FrameTileIDs.Num() > 0 && anim->FrameRate > 0.0f)
         {
-            int frameIdx = static_cast<int>(m_AnimPreviewTimer * anim->FrameRate) %
-                           static_cast<int>(anim->FrameTileIDs.Num());
+            int frameIdx =
+                static_cast<int>(m_AnimPreviewTimer * anim->FrameRate) % static_cast<int>(anim->FrameTileIDs.Num());
             if (frameIdx < 0)
                 frameIdx = 0;
             int targetID = anim->FrameTileIDs[static_cast<size_t>(frameIdx)];
@@ -296,8 +296,7 @@ void TilemapPainterMode::DrawTilesPalette(const TERef<TileSetAsset> &tileSet, co
         }
         else
         {
-            if (TimeGUI::Button(TEString::FromInt(entry.TileID).c_str(),
-                                TEVector2(m_ThumbnailSize, m_ThumbnailSize)))
+            if (TimeGUI::Button(TEString::FromInt(entry.TileID).c_str(), TEVector2(m_ThumbnailSize, m_ThumbnailSize)))
             {
                 m_SelectedTileID = entry.TileID;
                 m_ActiveTool = TilemapBrushTool::Brush;
@@ -423,15 +422,13 @@ void TilemapPainterMode::OnTimeGUIRender()
     }
 
     auto *tag = em.GetComponent<TagComponent>(targetEntity);
-    TimeGUI::TextColored(TEColor(0.35f, 0.90f, 0.55f, 1.0f), "Target: %s",
-                         tag ? tag->Tag.c_str() : "Tilemap");
+    TimeGUI::TextColored(TEColor(0.35f, 0.90f, 0.55f, 1.0f), "Target: %s", tag ? tag->Tag.c_str() : "Tilemap");
 
     TERef<TileSetAsset> tileSet =
         tilemap->GetTileSetHandle() != 0 ? AssetManager::GetAsset<TileSetAsset>(tilemap->GetTileSetHandle()) : nullptr;
-    TERef<Texture> atlasTex =
-        (tileSet && tileSet->GetTextureAtlasHandle() != 0)
-            ? AssetManager::GetAsset<Texture>(tileSet->GetTextureAtlasHandle())
-            : nullptr;
+    TERef<Texture> atlasTex = (tileSet && tileSet->GetTextureAtlasHandle() != 0)
+                                  ? AssetManager::GetAsset<Texture>(tileSet->GetTextureAtlasHandle())
+                                  : nullptr;
 
     if (tileSet)
     {
@@ -553,8 +550,8 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
 
     // 2. Screen-to-World-to-Grid Cursor Conversion
     TEVector2 mousePos = TimeGUI::GetMousePos();
-    const bool insideVP = (mousePos.x >= vpMin.x && mousePos.x <= vpMin.x + vpSize.x &&
-                           mousePos.y >= vpMin.y && mousePos.y <= vpMin.y + vpSize.y);
+    const bool insideVP = (mousePos.x >= vpMin.x && mousePos.x <= vpMin.x + vpSize.x && mousePos.y >= vpMin.y &&
+                           mousePos.y <= vpMin.y + vpSize.y);
     float aspect = (vpSize.y > 0.0f) ? (vpSize.x / vpSize.y) : 1.0f;
     float worldPerPixelX = (aspect * camZoom * 2.0f) / vpSize.x;
     float worldPerPixelY = (camZoom * 2.0f) / vpSize.y;
@@ -571,10 +568,10 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
     // 3. Live Ghost Cell / Rect Preview & Bottom-Left Artist Status Pill
     if (inGrid)
     {
-        TEVector2 cMin = toScreen(TEVector2(static_cast<float>(gx) * tilemap->TileSize.x,
-                                            static_cast<float>(gy + 1) * tilemap->TileSize.y));
-        TEVector2 cMax = toScreen(TEVector2(static_cast<float>(gx + 1) * tilemap->TileSize.x,
-                                            static_cast<float>(gy) * tilemap->TileSize.y));
+        TEVector2 cMin = toScreen(
+            TEVector2(static_cast<float>(gx) * tilemap->TileSize.x, static_cast<float>(gy + 1) * tilemap->TileSize.y));
+        TEVector2 cMax = toScreen(
+            TEVector2(static_cast<float>(gx + 1) * tilemap->TileSize.x, static_cast<float>(gy) * tilemap->TileSize.y));
         dl.AddRectFilled(cMin, cMax, 0x3344EE99);
         dl.AddRect(cMin, cMax, 0xFF44EE99, 0.0f, 0, 2.0f);
 
@@ -597,8 +594,8 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
     TEString statusLine = "Tilemap Painter | Layer: " + (activeLayerPtr ? activeLayerPtr->Name : TEString("0"));
     if (inGrid)
         statusLine += " | Cell: (" + TEString::FromInt(gx) + ", " + TEString::FromInt(gy) + ")";
-    statusLine += " | Tile #" + TEString::FromInt(m_SelectedTileID) +
-                  " | Rot " + TEString::FromInt(m_RotationSteps * 90) + " deg | [LMB Paint] [RMB Erase] [Alt Pick]";
+    statusLine += " | Tile #" + TEString::FromInt(m_SelectedTileID) + " | Rot " +
+                  TEString::FromInt(m_RotationSteps * 90) + " deg | [LMB Paint] [RMB Erase] [Alt Pick]";
     TEVector2 pillPos(vpMin.x + 14.0f, vpMin.y + vpSize.y - 34.0f);
     dl.AddRectFilled(pillPos, TEVector2(pillPos.x + 560.0f, pillPos.y + 24.0f), 0xCC121820, 5.0f);
     dl.AddText(TEVector2(pillPos.x + 8.0f, pillPos.y + 4.0f), 0xFFD8F3E5, statusLine.c_str());
@@ -624,7 +621,8 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
         return;
     }
 
-    if (!m_IsPaintingStroke && viewportInteractive && inGrid && (TimeGUI::IsMouseClicked(0) || TimeGUI::IsMouseClicked(1)))
+    if (!m_IsPaintingStroke && viewportInteractive && inGrid &&
+        (TimeGUI::IsMouseClicked(0) || TimeGUI::IsMouseClicked(1)))
     {
         if (const TilemapLayer *layer = tilemap->GetLayer(m_ActiveLayer))
         {
@@ -656,7 +654,8 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
             }
             else if (m_ActiveTool == TilemapBrushTool::Brush)
             {
-                tilemap->SetTileOnLayer(m_StrokeLayerIndex, gx, gy, m_SelectedTileID, m_FlipH, m_FlipV, m_RotationSteps);
+                tilemap->SetTileOnLayer(m_StrokeLayerIndex, gx, gy, m_SelectedTileID, m_FlipH, m_FlipV,
+                                        m_RotationSteps);
             }
             else if (m_ActiveTool == TilemapBrushTool::FloodFill)
             {

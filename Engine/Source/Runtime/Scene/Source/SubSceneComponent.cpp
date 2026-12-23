@@ -10,12 +10,12 @@
 
 namespace
 {
-    TEArray<TEString> &GetActiveInstantiationStack()
-    {
-        static TEArray<TEString> s_Stack;
-        return s_Stack;
-    }
+TEArray<TEString> &GetActiveInstantiationStack()
+{
+    static TEArray<TEString> s_Stack;
+    return s_Stack;
 }
+} // namespace
 
 void SubSceneComponent::OnAttach()
 {
@@ -25,10 +25,7 @@ void SubSceneComponent::OnAttach()
     }
 }
 
-void SubSceneComponent::OnDetach()
-{
-    ClearInstance();
-}
+void SubSceneComponent::OnDetach() { ClearInstance(); }
 
 void SubSceneComponent::OnPropertyChanged(const TEString &propertyName)
 {

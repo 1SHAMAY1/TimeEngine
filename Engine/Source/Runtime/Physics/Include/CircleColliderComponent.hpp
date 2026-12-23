@@ -47,5 +47,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(CircleColliderComponent, "Circle Collider 2D", "Physics & Collisions",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<CircleColliderComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<CircleColliderComponent>(id); })
 #endif

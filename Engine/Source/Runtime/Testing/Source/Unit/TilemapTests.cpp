@@ -136,9 +136,9 @@ TE_TEST_CASE(TilemapSystem, Tilemap_TerrainAwareAutotileAndErase)
     TileSetAsset tileSet;
     TerrainAutotileRule rule;
     rule.TerrainID = 1;
-    rule.BitmaskToTileMap[0] = 50;   // Isolated
-    rule.BitmaskToTileMap[4] = 51;   // E neighbor
-    rule.BitmaskToTileMap[64] = 52;  // W neighbor
+    rule.BitmaskToTileMap[0] = 50;  // Isolated
+    rule.BitmaskToTileMap[4] = 51;  // E neighbor
+    rule.BitmaskToTileMap[64] = 52; // W neighbor
     tileSet.RegisterTerrainRule(rule);
 
     TilemapComponent tm;

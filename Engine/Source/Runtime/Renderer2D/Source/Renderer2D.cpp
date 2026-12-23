@@ -14,21 +14,16 @@ Renderer2D::Renderer2D()
     m_Light2DMaterial = CreateRef<Material>(ShaderLibrary::CreateLight2DShader());
 
     // Initialize Unit Quad VAO with full 2D vertex layout (Position, Color, TexCoord)
-    float quadVertices[] = {
-        -0.5f, -0.5f, 0.0f,  1.0f, 1.0f, 1.0f, 1.0f,  0.0f, 0.0f,
-         0.5f, -0.5f, 0.0f,  1.0f, 1.0f, 1.0f, 1.0f,  1.0f, 0.0f,
-         0.5f,  0.5f, 0.0f,  1.0f, 1.0f, 1.0f, 1.0f,  1.0f, 1.0f,
-        -0.5f,  0.5f, 0.0f,  1.0f, 1.0f, 1.0f, 1.0f,  0.0f, 1.0f
-    };
+    float quadVertices[] = {-0.5f, -0.5f, 0.0f, 1.0f,  1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.5f, -0.5f, 0.0f,
+                            1.0f,  1.0f,  1.0f, 1.0f,  1.0f, 0.0f, 0.5f, 0.5f, 0.0f, 1.0f, 1.0f,  1.0f,
+                            1.0f,  1.0f,  1.0f, -0.5f, 0.5f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f,  1.0f};
     uint32_t quadIndices[] = {0, 1, 2, 2, 3, 0};
 
     m_UnitQuadVAO = VertexArray::Create();
     auto vbo = VertexBuffer::Create(quadVertices, sizeof(quadVertices));
-    vbo->SetLayout({
-        { ShaderDataType::Float3, "a_Position" },
-        { ShaderDataType::Float4, "a_Color" },
-        { ShaderDataType::Float2, "a_TexCoord" }
-    });
+    vbo->SetLayout({{ShaderDataType::Float3, "a_Position"},
+                    {ShaderDataType::Float4, "a_Color"},
+                    {ShaderDataType::Float2, "a_TexCoord"}});
     auto ibo = IndexBuffer::Create(quadIndices, 6);
     m_UnitQuadVAO->Bind();
     vbo->Bind();
@@ -85,7 +80,6 @@ void Renderer2D::EndFrame()
 
 void Renderer2D::Flush() { m_Batcher.Flush(); }
 
-
 void Renderer2D::DrawTriangle(const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3, const TEColor &color)
 {
     float vertices[] = {p1.x, p1.y, 0.0f, p2.x, p2.y, 0.0f, p3.x, p3.y, 0.0f};
@@ -93,9 +87,7 @@ void Renderer2D::DrawTriangle(const TEVector2 &p1, const TEVector2 &p2, const TE
 
     auto vao = VertexArray::Create();
     auto vbo = VertexBuffer::Create(vertices, sizeof(vertices));
-    vbo->SetLayout({
-        { ShaderDataType::Float3, "a_Position" }
-    });
+    vbo->SetLayout({{ShaderDataType::Float3, "a_Position"}});
     auto ibo = IndexBuffer::Create(indices, 3);
     vao->Bind();
     vbo->Bind();
@@ -133,9 +125,7 @@ void Renderer2D::DrawCircle(const TEVector2 &center, float radius, const TEColor
 
     auto vao = VertexArray::Create();
     auto vbo = VertexBuffer::Create(vertices.Data(), (uint32_t)(vertices.Num() * sizeof(float)));
-    vbo->SetLayout({
-        { ShaderDataType::Float3, "a_Position" }
-    });
+    vbo->SetLayout({{ShaderDataType::Float3, "a_Position"}});
     auto ibo = IndexBuffer::Create(indices.Data(), (uint32_t)indices.Num());
     vao->Bind();
     vbo->Bind();
@@ -178,15 +168,18 @@ void Renderer2D::DrawLight(const LightComponent &light, const TEVector2 &positio
     if (light.Type == TELightType::Point)
     {
         float diameter = light.Radius * 2.0f;
-        TEMatrix4 translation = MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), TEVector(position.x, position.y, 0.0f));
+        TEMatrix4 translation =
+            MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), TEVector(position.x, position.y, 0.0f));
         TEMatrix4 scale = MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(diameter, diameter, 1.0f));
         transform = translation * scale;
     }
     else if (light.Type == TELightType::Spot)
     {
         float diameter = light.Radius * 2.0f;
-        TEMatrix4 translation = MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), TEVector(position.x, position.y, 0.0f));
-        TEMatrix4 rotation = MathEngine::Get().GetActiveAPI()->Rotate(TEMatrix4(1.0f), rotationRadians, TEVector(0.0f, 0.0f, 1.0f));
+        TEMatrix4 translation =
+            MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), TEVector(position.x, position.y, 0.0f));
+        TEMatrix4 rotation =
+            MathEngine::Get().GetActiveAPI()->Rotate(TEMatrix4(1.0f), rotationRadians, TEVector(0.0f, 0.0f, 1.0f));
         TEMatrix4 scale = MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(diameter, diameter, 1.0f));
         transform = translation * rotation * scale;
     }
@@ -199,18 +192,16 @@ void Renderer2D::DrawLight(const LightComponent &light, const TEVector2 &positio
         float totalAngle = baseAngle + rotationRadians;
         float cosR = Cos(rotationRadians);
         float sinR = Sin(rotationRadians);
-        TEVector2 rotatedOffset = {
-            light.LineOffset.x * cosR - light.LineOffset.y * sinR,
-            light.LineOffset.x * sinR + light.LineOffset.y * cosR
-        };
+        TEVector2 rotatedOffset = {light.LineOffset.x * cosR - light.LineOffset.y * sinR,
+                                   light.LineOffset.x * sinR + light.LineOffset.y * cosR};
 
         float quadW = lineLength + light.Radius * 2.0f;
         float quadH = light.Radius * 2.0f;
 
         TEMatrix4 translation = MathEngine::Get().GetActiveAPI()->Translate(
-            TEMatrix4(1.0f),
-            TEVector(position.x + rotatedOffset.x * 0.5f, position.y + rotatedOffset.y * 0.5f, 0.0f));
-        TEMatrix4 rotation = MathEngine::Get().GetActiveAPI()->Rotate(TEMatrix4(1.0f), totalAngle, TEVector(0.0f, 0.0f, 1.0f));
+            TEMatrix4(1.0f), TEVector(position.x + rotatedOffset.x * 0.5f, position.y + rotatedOffset.y * 0.5f, 0.0f));
+        TEMatrix4 rotation =
+            MathEngine::Get().GetActiveAPI()->Rotate(TEMatrix4(1.0f), totalAngle, TEVector(0.0f, 0.0f, 1.0f));
         TEMatrix4 scale = MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(quadW, quadH, 1.0f));
         transform = translation * rotation * scale;
     }
@@ -276,8 +267,10 @@ void Renderer2D::DrawShadow(const TEVector2 &lightPos, float lightRadius, const 
     TEVector2 farA = cA + dirA * projDist;
     TEVector2 farB = cB + dirB * projDist;
 
-    DrawTriangle(TEVector2(cA.x, cA.y), TEVector2(cB.x, cB.y), TEVector2(farB.x, farB.y), TEColor(0.0f, 0.0f, 0.0f, 1.0f));
-    DrawTriangle(TEVector2(cA.x, cA.y), TEVector2(farB.x, farB.y), TEVector2(farA.x, farA.y), TEColor(0.0f, 0.0f, 0.0f, 1.0f));
+    DrawTriangle(TEVector2(cA.x, cA.y), TEVector2(cB.x, cB.y), TEVector2(farB.x, farB.y),
+                 TEColor(0.0f, 0.0f, 0.0f, 1.0f));
+    DrawTriangle(TEVector2(cA.x, cA.y), TEVector2(farB.x, farB.y), TEVector2(farA.x, farA.y),
+                 TEColor(0.0f, 0.0f, 0.0f, 1.0f));
 }
 
 void Renderer2D::SetAmbientLight(const TEColor &color, float intensity)
@@ -358,12 +351,14 @@ void Renderer2D::DrawQuad(const TEVector &position, const TEVector2 &size, const
     DrawQuad(transform, color);
 }
 
-void Renderer2D::DrawQuad(const TEVector2 &position, const TEVector2 &size, const TERef<Texture> &texture, float tilingFactor, const TEColor &tintColor)
+void Renderer2D::DrawQuad(const TEVector2 &position, const TEVector2 &size, const TERef<Texture> &texture,
+                          float tilingFactor, const TEColor &tintColor)
 {
     DrawQuad(TEVector(position.x, position.y, 0.0f), size, texture, tilingFactor, tintColor);
 }
 
-void Renderer2D::DrawQuad(const TEVector &position, const TEVector2 &size, const TERef<Texture> &texture, float tilingFactor, const TEColor &tintColor)
+void Renderer2D::DrawQuad(const TEVector &position, const TEVector2 &size, const TERef<Texture> &texture,
+                          float tilingFactor, const TEColor &tintColor)
 {
     TEMatrix4 transform = MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), position) *
                           MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(size.x, size.y, 1.0f));
@@ -375,7 +370,8 @@ void Renderer2D::DrawQuad(const TEMatrix4 &transform, const TEColor &color, int 
     m_Batcher.DrawQuad(transform, color.ToVector4(), entityID);
 }
 
-void Renderer2D::DrawQuad(const TEMatrix4 &transform, const TERef<Texture> &texture, float tilingFactor, const TEColor &tintColor, int entityID)
+void Renderer2D::DrawQuad(const TEMatrix4 &transform, const TERef<Texture> &texture, float tilingFactor,
+                          const TEColor &tintColor, int entityID)
 {
     m_Batcher.DrawQuad(transform, texture, tilingFactor, tintColor.ToVector4(), entityID);
 }
@@ -387,30 +383,35 @@ void Renderer2D::DrawRotatedQuad(const TEVector2 &position, const TEVector2 &siz
 
 void Renderer2D::DrawRotatedQuad(const TEVector &position, const TEVector2 &size, float rotation, const TEColor &color)
 {
-    TEMatrix4 transform = MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), position) *
-                          MathEngine::Get().GetActiveAPI()->Rotate(TEMatrix4(1.0f), rotation, TEVector(0.0f, 0.0f, 1.0f)) *
-                          MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(size.x, size.y, 1.0f));
+    TEMatrix4 transform =
+        MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), position) *
+        MathEngine::Get().GetActiveAPI()->Rotate(TEMatrix4(1.0f), rotation, TEVector(0.0f, 0.0f, 1.0f)) *
+        MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(size.x, size.y, 1.0f));
     DrawQuad(transform, color);
 }
 
-void Renderer2D::DrawRotatedQuad(const TEVector2 &position, const TEVector2 &size, float rotation, const TERef<Texture> &texture, float tilingFactor, const TEColor &tintColor)
+void Renderer2D::DrawRotatedQuad(const TEVector2 &position, const TEVector2 &size, float rotation,
+                                 const TERef<Texture> &texture, float tilingFactor, const TEColor &tintColor)
 {
     DrawRotatedQuad(TEVector(position.x, position.y, 0.0f), size, rotation, texture, tilingFactor, tintColor);
 }
 
-void Renderer2D::DrawRotatedQuad(const TEVector &position, const TEVector2 &size, float rotation, const TERef<Texture> &texture, float tilingFactor, const TEColor &tintColor)
+void Renderer2D::DrawRotatedQuad(const TEVector &position, const TEVector2 &size, float rotation,
+                                 const TERef<Texture> &texture, float tilingFactor, const TEColor &tintColor)
 {
-    TEMatrix4 transform = MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), position) *
-                          MathEngine::Get().GetActiveAPI()->Rotate(TEMatrix4(1.0f), rotation, TEVector(0.0f, 0.0f, 1.0f)) *
-                          MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(size.x, size.y, 1.0f));
+    TEMatrix4 transform =
+        MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), position) *
+        MathEngine::Get().GetActiveAPI()->Rotate(TEMatrix4(1.0f), rotation, TEVector(0.0f, 0.0f, 1.0f)) *
+        MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(size.x, size.y, 1.0f));
     DrawQuad(transform, texture, tilingFactor, tintColor);
 }
 
 void Renderer2D::DrawQuadSubRect(const TEVector2 &position, const TEVector2 &size, const TERef<Texture> &texture,
                                  const TEVector4 &uvRect, const TEColor &tintColor, int entityID)
 {
-    TEMatrix4 transform = MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), TEVector(position.x, position.y, 0.0f)) *
-                          MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(size.x, size.y, 1.0f));
+    TEMatrix4 transform =
+        MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), TEVector(position.x, position.y, 0.0f)) *
+        MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(size.x, size.y, 1.0f));
     m_Batcher.DrawQuadSubRect(transform, texture, uvRect, tintColor.ToVector4(), entityID);
 }
 
@@ -418,16 +419,14 @@ void Renderer2D::DrawRotatedQuadSubRect(const TEVector2 &position, const TEVecto
                                         const TERef<Texture> &texture, const TEVector4 &uvRect,
                                         const TEColor &tintColor, int entityID)
 {
-    TEMatrix4 transform = MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), TEVector(position.x, position.y, 0.0f)) *
-                          MathEngine::Get().GetActiveAPI()->Rotate(TEMatrix4(1.0f), rotation, TEVector(0.0f, 0.0f, 1.0f)) *
-                          MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(size.x, size.y, 1.0f));
+    TEMatrix4 transform =
+        MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), TEVector(position.x, position.y, 0.0f)) *
+        MathEngine::Get().GetActiveAPI()->Rotate(TEMatrix4(1.0f), rotation, TEVector(0.0f, 0.0f, 1.0f)) *
+        MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(size.x, size.y, 1.0f));
     m_Batcher.DrawQuadSubRect(transform, texture, uvRect, tintColor.ToVector4(), entityID);
 }
 
-void Renderer2D::ResetStats()
-{
-    m_Batcher.ResetStats();
-}
+void Renderer2D::ResetStats() { m_Batcher.ResetStats(); }
 
 Renderer2D::Statistics Renderer2D::GetStats() const
 {

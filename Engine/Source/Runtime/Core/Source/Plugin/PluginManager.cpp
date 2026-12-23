@@ -122,65 +122,65 @@ static TEArray<TEString> s_CustomSearchDirectories;
 
 namespace
 {
-    class ScriptContentPluginInstance : public IPlugin
+class ScriptContentPluginInstance : public IPlugin
+{
+public:
+    explicit ScriptContentPluginInstance(const PluginInfo &info) : m_Info(info) {}
+    virtual void OnLoad() override {}
+    virtual void OnUnload() override {}
+    virtual TEString GetName() const override { return m_Info.Name; }
+    virtual TEString GetVersion() const override { return m_Info.Version; }
+    virtual TEString GetAuthor() const override { return m_Info.Author; }
+    virtual TEString GetDescription() const override { return m_Info.Description; }
+
+private:
+    PluginInfo m_Info;
+};
+
+void RegisterPluginDynamicSchemas(const TEString &pluginDir, const TEString &pluginName)
+{
+    if (pluginDir.IsEmpty() || !TEFileSystem::Exists(pluginDir))
+        return;
+
+    TEString compsDir = pluginDir / "Components";
+    if (TEFileSystem::Exists(compsDir) && TEFileSystem::IsDirectory(compsDir))
     {
-    public:
-        explicit ScriptContentPluginInstance(const PluginInfo &info) : m_Info(info) {}
-        virtual void OnLoad() override {}
-        virtual void OnUnload() override {}
-        virtual TEString GetName() const override { return m_Info.Name; }
-        virtual TEString GetVersion() const override { return m_Info.Version; }
-        virtual TEString GetAuthor() const override { return m_Info.Author; }
-        virtual TEString GetDescription() const override { return m_Info.Description; }
-
-    private:
-        PluginInfo m_Info;
-    };
-
-    void RegisterPluginDynamicSchemas(const TEString &pluginDir, const TEString &pluginName)
-    {
-        if (pluginDir.IsEmpty() || !TEFileSystem::Exists(pluginDir))
-            return;
-
-        TEString compsDir = pluginDir / "Components";
-        if (TEFileSystem::Exists(compsDir) && TEFileSystem::IsDirectory(compsDir))
-        {
-            auto compFiles = TEFileSystem::GetFiles(compsDir, ".tecomp", true);
-            for (const auto &f : compFiles)
-            {
-                DynamicSchemaRegistry::Get().RegisterSchemaFromFile(f, pluginName);
-            }
-        }
-
-        auto rootCompFiles = TEFileSystem::GetFiles(pluginDir, ".tecomp", false);
-        for (const auto &f : rootCompFiles)
+        auto compFiles = TEFileSystem::GetFiles(compsDir, ".tecomp", true);
+        for (const auto &f : compFiles)
         {
             DynamicSchemaRegistry::Get().RegisterSchemaFromFile(f, pluginName);
         }
     }
 
-    void RunPluginEntryScript(const TEString &pluginDir, const PluginInfo &info, bool isUnload = false)
+    auto rootCompFiles = TEFileSystem::GetFiles(pluginDir, ".tecomp", false);
+    for (const auto &f : rootCompFiles)
     {
-        if (info.EntryScript.IsEmpty())
-            return;
-
-        TEString scriptPath = pluginDir / info.EntryScript;
-        if (!TEFileSystem::Exists(scriptPath))
-            return;
-
-        TEString src = TEFileSystem::ReadAllText(scriptPath);
-        TScriptProgram program;
-        if (TScriptParser::ValidateSource(src, nullptr, &program))
-        {
-            TScriptInterpreter interp;
-            interp.LoadProgram(program);
-            if (isUnload)
-                interp.DispatchDestroy();
-            else
-                interp.DispatchReady();
-        }
+        DynamicSchemaRegistry::Get().RegisterSchemaFromFile(f, pluginName);
     }
 }
+
+void RunPluginEntryScript(const TEString &pluginDir, const PluginInfo &info, bool isUnload = false)
+{
+    if (info.EntryScript.IsEmpty())
+        return;
+
+    TEString scriptPath = pluginDir / info.EntryScript;
+    if (!TEFileSystem::Exists(scriptPath))
+        return;
+
+    TEString src = TEFileSystem::ReadAllText(scriptPath);
+    TScriptProgram program;
+    if (TScriptParser::ValidateSource(src, nullptr, &program))
+    {
+        TScriptInterpreter interp;
+        interp.LoadProgram(program);
+        if (isUnload)
+            interp.DispatchDestroy();
+        else
+            interp.DispatchReady();
+    }
+}
+} // namespace
 
 void PluginManager::Initialize()
 {
@@ -397,7 +397,7 @@ void PluginManager::Shutdown()
 
     // Unload in reverse order of loading
     TELockGuard<TEMutex> lock(s_PluginManagerMutex);
-    
+
     // Step 1: Call OnUnload on all plugin instances
     for (auto it = s_LoadedPluginInstances.rbegin(); it != s_LoadedPluginInstances.rend(); ++it)
     {
@@ -668,8 +668,7 @@ void PluginManager::LoadPlugin(const TEString &pluginDescriptorPath)
     RegisterPluginDynamicSchemas(pluginDir, info.Name);
 
     const bool isScriptOrContent =
-        info.Type.Equals("Script", ESearchCase::IgnoreCase) ||
-        info.Type.Equals("Content", ESearchCase::IgnoreCase);
+        info.Type.Equals("Script", ESearchCase::IgnoreCase) || info.Type.Equals("Content", ESearchCase::IgnoreCase);
 
     if (isScriptOrContent)
     {
@@ -786,10 +785,7 @@ bool PluginManager::IsPluginEnabled(const TEString &name)
     return false;
 }
 
-bool PluginManager::HasPendingRestart()
-{
-    return s_PendingRestart;
-}
+bool PluginManager::HasPendingRestart() { return s_PendingRestart; }
 
 void PluginManager::SyncWithProject(TERef<Project> project)
 {
@@ -844,9 +840,8 @@ void PluginManager::SetPluginEnabled(const TEString &name, bool enabled)
             }
 
             // Zero-C++ Script/Content plugins hot-toggle instantly without editor restart!
-            const bool isHotToggleable =
-                info.Type.Equals("Script", ESearchCase::IgnoreCase) ||
-                info.Type.Equals("Content", ESearchCase::IgnoreCase);
+            const bool isHotToggleable = info.Type.Equals("Script", ESearchCase::IgnoreCase) ||
+                                         info.Type.Equals("Content", ESearchCase::IgnoreCase);
             if (isHotToggleable)
             {
                 if (enabled)

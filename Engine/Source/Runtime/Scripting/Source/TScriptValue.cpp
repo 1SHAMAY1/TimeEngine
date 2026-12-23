@@ -36,10 +36,7 @@ TScriptValue TScriptValue::Struct(TETypeId structTypeId)
     return v;
 }
 
-bool TScriptValue::MapContains(const TScriptValue &key) const
-{
-    return MapFind(key) != nullptr;
-}
+bool TScriptValue::MapContains(const TScriptValue &key) const { return MapFind(key) != nullptr; }
 
 const TScriptValue *TScriptValue::MapFind(const TScriptValue &key) const
 {

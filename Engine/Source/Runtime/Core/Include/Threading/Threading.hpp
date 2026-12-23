@@ -218,8 +218,8 @@ private:
 // Threading & Task Submission Macros (All 7 dedicated reserved threads preserved)
 // Types: MAIN, RENDER, GAMEPLAY, AI, CALC, WIDGET, AUDIO
 // ====================================================================================
-#define TE_INIT_THREAD(Type)                 TaskSystem::Init##Type##Thread()
-#define TE_SUBMIT_TASK(Type, Job)            TaskSystem::Submit(TaskType::Type, Job)
-#define TE_SUBMIT_AUDIO_TASK(Job)            TaskSystem::SubmitAudioTask(Job)
+#define TE_INIT_THREAD(Type) TaskSystem::Init##Type##Thread()
+#define TE_SUBMIT_TASK(Type, Job) TaskSystem::Submit(TaskType::Type, Job)
+#define TE_SUBMIT_AUDIO_TASK(Job) TaskSystem::SubmitAudioTask(Job)
 #define TE_SET_THREAD_ENABLED(Type, Enabled) TaskSystem::SetThreadEnabled(TaskType::Type, Enabled)
-#define TE_RESTART_THREAD(Type)              TaskSystem::RestartThread(TaskType::Type)
+#define TE_RESTART_THREAD(Type) TaskSystem::RestartThread(TaskType::Type)

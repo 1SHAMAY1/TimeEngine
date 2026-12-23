@@ -6,23 +6,23 @@
 
 enum class EViewportTickPolicy : uint8_t
 {
-    FullTick,          // Ticks physics, scripts, and animations at engine tick rate (60 Hz)
-    RenderOnly,        // Shares parent scene simulation, only renders distinct camera/HUD
-    Throttled,         // Ticks/renders at reduced custom FPS (e.g. 15 Hz for security cams / minimaps)
-    OnDemand           // Only renders when explicitly marked dirty or visible on screen
+    FullTick,   // Ticks physics, scripts, and animations at engine tick rate (60 Hz)
+    RenderOnly, // Shares parent scene simulation, only renders distinct camera/HUD
+    Throttled,  // Ticks/renders at reduced custom FPS (e.g. 15 Hz for security cams / minimaps)
+    OnDemand    // Only renders when explicitly marked dirty or visible on screen
 };
 
 enum class EViewportRenderPassFlags : uint32_t
 {
-    None             = 0,
-    DrawSprites      = 1 << 0,
-    DrawTilemaps     = 1 << 1,
-    DrawLighting2D   = 1 << 2,
-    DrawParticles    = 1 << 3,
+    None = 0,
+    DrawSprites = 1 << 0,
+    DrawTilemaps = 1 << 1,
+    DrawLighting2D = 1 << 2,
+    DrawParticles = 1 << 3,
     DrawDebugPhysics = 1 << 4,
-    DrawUI           = 1 << 5,
+    DrawUI = 1 << 5,
     ApplyPostProcess = 1 << 6,
-    DefaultAll       = 0xFFFFFFFF
+    DefaultAll = 0xFFFFFFFF
 };
 
 struct TE_API ViewportPostProcessSettings
@@ -43,7 +43,7 @@ public:
         FramebufferSpecification spec;
         spec.Width = width > 0 ? width : 1280;
         spec.Height = height > 0 ? height : 720;
-        spec.Attachments = { FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::Depth };
+        spec.Attachments = {FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::Depth};
         m_Framebuffer = Framebuffer::Create(spec);
     }
 

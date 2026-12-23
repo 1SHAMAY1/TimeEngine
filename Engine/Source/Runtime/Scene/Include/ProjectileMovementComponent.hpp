@@ -37,5 +37,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(ProjectileMovement, "Projectile Movement", "Gameplay",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<ProjectileMovementComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<ProjectileMovementComponent>(id); })
 #endif

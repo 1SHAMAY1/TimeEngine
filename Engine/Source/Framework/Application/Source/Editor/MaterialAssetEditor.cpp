@@ -18,7 +18,8 @@ MaterialAssetEditor::MaterialAssetEditor()
 
 TEString MaterialAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "Material: " + name + "\n"
+    return "Material: " + name +
+           "\n"
            "Domain: Surface2D\n"
            "EvalMode: Auto\n"
            "BlendMode: AlphaBlend\n"
@@ -88,7 +89,8 @@ void MaterialAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
 
     // Dark studio checkerboard background
-    dl.AddRectFilled(pos, TEVector2(pos.x + w, pos.y + h), TimeGUI::ColorConvertFloat4ToU32(TEVector4(0.11f, 0.12f, 0.14f, 1.0f)), 4.0f);
+    dl.AddRectFilled(pos, TEVector2(pos.x + w, pos.y + h),
+                     TimeGUI::ColorConvertFloat4ToU32(TEVector4(0.11f, 0.12f, 0.14f, 1.0f)), 4.0f);
 
     TEVector2 center(pos.x + w * 0.5f, pos.y + h * 0.5f);
     float32 radius = (w < h ? w : h) * 0.34f * m_PreviewZoom;
@@ -101,8 +103,8 @@ void MaterialAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
     {
         dl.AddRectFilled(TEVector2(center.x - radius, center.y - radius),
                          TEVector2(center.x + radius, center.y + radius), fillCol, 0.0f);
-        dl.AddRect(TEVector2(center.x - radius, center.y - radius),
-                   TEVector2(center.x + radius, center.y + radius), borderCol, 0.0f, 1.5f);
+        dl.AddRect(TEVector2(center.x - radius, center.y - radius), TEVector2(center.x + radius, center.y + radius),
+                   borderCol, 0.0f, 1.5f);
     }
     else if (m_ShapeType == 1)
     {
@@ -113,8 +115,8 @@ void MaterialAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
     {
         dl.AddRectFilled(TEVector2(center.x - radius, center.y - radius),
                          TEVector2(center.x + radius, center.y + radius), fillCol, 16.0f);
-        dl.AddRect(TEVector2(center.x - radius, center.y - radius),
-                   TEVector2(center.x + radius, center.y + radius), borderCol, 16.0f, 1.5f);
+        dl.AddRect(TEVector2(center.x - radius, center.y - radius), TEVector2(center.x + radius, center.y + radius),
+                   borderCol, 16.0f, 1.5f);
     }
 
     // Simulated Light Tester specular highlight
@@ -122,8 +124,10 @@ void MaterialAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
     {
         float32 roughness = m_ActiveMaterial->GetFloat("Roughness", 0.35f);
         float32 specAlpha = (1.0f - roughness) * 0.55f * m_LightIntensity;
-        if (specAlpha > 0.85f) specAlpha = 0.85f;
-        if (specAlpha < 0.05f) specAlpha = 0.05f;
+        if (specAlpha > 0.85f)
+            specAlpha = 0.85f;
+        if (specAlpha < 0.05f)
+            specAlpha = 0.05f;
         TEVector2 lightOffset(cosf(m_LightAngle) * radius * 0.38f, -sinf(m_LightAngle) * radius * 0.38f);
         dl.AddCircleFilled(TEVector2(center.x + lightOffset.x, center.y + lightOffset.y),
                            radius * (0.18f + roughness * 0.25f),
@@ -286,7 +290,8 @@ void MaterialAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &stat
 
 TEString MaterialModuleAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "MaterialModule: " + name + "\n"
+    return "MaterialModule: " + name +
+           "\n"
            "Category: Custom\n"
            "Param: Intensity|float|1.0\n"
            "---TSCRIPT---\n"
@@ -313,7 +318,8 @@ void MaterialModuleAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &
 
 TEString MaterialInstanceAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "MaterialInstance: " + name + "\n"
+    return "MaterialInstance: " + name +
+           "\n"
            "Property: ParentMaterial|Asset|Resources/Assets/Materials/Mat_Sprite_Default.teasset\n"
            "Property: BaseColor|Color|1.000 1.000 1.000 1.000\n"
            "Property: Roughness|Float|0.350\n"
@@ -328,7 +334,8 @@ void MaterialInstanceAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2
 
 TEString MaterialParamCollectionAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "MaterialParamCollection: " + name + "\n"
+    return "MaterialParamCollection: " + name +
+           "\n"
            "Property: GlobalIntensity|Float|1.000\n"
            "Property: GlobalTint|Color|1.000 1.000 1.000 1.000\n";
 }

@@ -14,12 +14,9 @@ static float64 ComputeSqrt(float64 value)
     return x;
 }
 
-TEResult<ImageDiffResult, TEString> TEImageDiff::CompareRGBA8(
-    const TEArray<uint8> &actual,
-    const TEArray<uint8> &expected,
-    uint32 width,
-    uint32 height,
-    uint8 channelTolerance)
+TEResult<ImageDiffResult, TEString> TEImageDiff::CompareRGBA8(const TEArray<uint8> &actual,
+                                                              const TEArray<uint8> &expected, uint32 width,
+                                                              uint32 height, uint8 channelTolerance)
 {
     const size_t expectedBytes = TECast<size_t>(width) * TECast<size_t>(height) * 4;
     if (width == 0 || height == 0)
@@ -60,12 +57,8 @@ TEResult<ImageDiffResult, TEString> TEImageDiff::CompareRGBA8(
     return TEResult<ImageDiffResult, TEString>::Ok(result);
 }
 
-TEArray<uint8> TEImageDiff::BuildDiffImageRGBA8(
-    const TEArray<uint8> &actual,
-    const TEArray<uint8> &expected,
-    uint32 width,
-    uint32 height,
-    uint8 channelTolerance)
+TEArray<uint8> TEImageDiff::BuildDiffImageRGBA8(const TEArray<uint8> &actual, const TEArray<uint8> &expected,
+                                                uint32 width, uint32 height, uint8 channelTolerance)
 {
     const size_t expectedBytes = TECast<size_t>(width) * TECast<size_t>(height) * 4;
     TEArray<uint8> diffOut;
@@ -110,45 +103,45 @@ TEArray<uint8> TEImageDiff::BuildDiffImageRGBA8(
 
 namespace
 {
-    void AppendU32BE(TEArray<uint8> &buf, uint32 v)
-    {
-        buf.Add(TECast<uint8>((v >> 24) & 0xFFu));
-        buf.Add(TECast<uint8>((v >> 16) & 0xFFu));
-        buf.Add(TECast<uint8>((v >> 8) & 0xFFu));
-        buf.Add(TECast<uint8>(v & 0xFFu));
-    }
-
-    uint32 ComputeCRC32(const TEArray<uint8> &buf, size_t start, size_t len)
-    {
-        uint32 crc = 0xFFFFFFFFu;
-        for (size_t i = 0; i < len; ++i)
-        {
-            crc ^= buf[start + i];
-            for (int b = 0; b < 8; ++b)
-            {
-                crc = (crc & 1u) ? ((crc >> 1) ^ 0xEDB88320u) : (crc >> 1);
-            }
-        }
-        return crc ^ 0xFFFFFFFFu;
-    }
-
-    void AppendPNGChunk(TEArray<uint8> &out, const TEString &type, const TEArray<uint8> &payload)
-    {
-        uint32 len = TECast<uint32>(payload.Num());
-        AppendU32BE(out, len);
-        size_t typeStart = out.Num();
-        out.Add(TECast<uint8>(type[0]));
-        out.Add(TECast<uint8>(type[1]));
-        out.Add(TECast<uint8>(type[2]));
-        out.Add(TECast<uint8>(type[3]));
-        for (uint32 i = 0; i < len; ++i)
-        {
-            out.Add(payload[i]);
-        }
-        uint32 crc = ComputeCRC32(out, typeStart, static_cast<size_t>(len) + 4u);
-        AppendU32BE(out, crc);
-    }
+void AppendU32BE(TEArray<uint8> &buf, uint32 v)
+{
+    buf.Add(TECast<uint8>((v >> 24) & 0xFFu));
+    buf.Add(TECast<uint8>((v >> 16) & 0xFFu));
+    buf.Add(TECast<uint8>((v >> 8) & 0xFFu));
+    buf.Add(TECast<uint8>(v & 0xFFu));
 }
+
+uint32 ComputeCRC32(const TEArray<uint8> &buf, size_t start, size_t len)
+{
+    uint32 crc = 0xFFFFFFFFu;
+    for (size_t i = 0; i < len; ++i)
+    {
+        crc ^= buf[start + i];
+        for (int b = 0; b < 8; ++b)
+        {
+            crc = (crc & 1u) ? ((crc >> 1) ^ 0xEDB88320u) : (crc >> 1);
+        }
+    }
+    return crc ^ 0xFFFFFFFFu;
+}
+
+void AppendPNGChunk(TEArray<uint8> &out, const TEString &type, const TEArray<uint8> &payload)
+{
+    uint32 len = TECast<uint32>(payload.Num());
+    AppendU32BE(out, len);
+    size_t typeStart = out.Num();
+    out.Add(TECast<uint8>(type[0]));
+    out.Add(TECast<uint8>(type[1]));
+    out.Add(TECast<uint8>(type[2]));
+    out.Add(TECast<uint8>(type[3]));
+    for (uint32 i = 0; i < len; ++i)
+    {
+        out.Add(payload[i]);
+    }
+    uint32 crc = ComputeCRC32(out, typeStart, static_cast<size_t>(len) + 4u);
+    AppendU32BE(out, crc);
+}
+} // namespace
 
 bool TEImageDiff::SavePNG(const TEString &filepath, const TEArray<uint8> &rgba, uint32 width, uint32 height)
 {

@@ -20,7 +20,7 @@ private:
 public:
     TestViolatingEntity()
     {
-        int* rawPtr = new int(10);
+        int *rawPtr = new int(10);
         std::cout << *rawPtr << std::endl;
         delete rawPtr;
     }

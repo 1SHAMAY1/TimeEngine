@@ -12,8 +12,8 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
     if (!dataAsset)
     {
         dataAsset = CreateRef<DataAsset>();
-        bool loaded = !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) &&
-                      dataAsset->LoadFromFile(tab.AssetPath);
+        bool loaded =
+            !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) && dataAsset->LoadFromFile(tab.AssetPath);
         if (!loaded)
         {
             TEString stem = tab.AssetPath.IsEmpty() ? GetAssetType() : tab.AssetPath.GetStem();
@@ -94,10 +94,9 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
             TEString typeName = val.GetTypeName();
             TEVector2 cursorPos = TimeGUI::GetCursorScreenPos();
             TEColor typeCol = EditorUtils::GetTypeColor(typeName);
-            TimeGUI::GetWindowDrawList().AddRectFilled(
-                TEVector2(cursorPos.x, cursorPos.y + 3.0f),
-                TEVector2(cursorPos.x + 5.0f, cursorPos.y + 18.0f),
-                TimeGUI::ColorConvertFloat4ToU32(typeCol), 2.5f);
+            TimeGUI::GetWindowDrawList().AddRectFilled(TEVector2(cursorPos.x, cursorPos.y + 3.0f),
+                                                       TEVector2(cursorPos.x + 5.0f, cursorPos.y + 18.0f),
+                                                       TimeGUI::ColorConvertFloat4ToU32(typeCol), 2.5f);
             TimeGUI::Dummy(TEVector2(8.0f, 18.0f));
             TimeGUI::SameLine();
             TimeGUI::AlignTextToFramePadding();

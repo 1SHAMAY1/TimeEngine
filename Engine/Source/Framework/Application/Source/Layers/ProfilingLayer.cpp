@@ -127,7 +127,11 @@ void ProfilingLayer::OnAttach()
 
 void ProfilingLayer::OnDetach() { TE_CORE_INFO("ProfilingLayer: OnDetach called."); }
 
-void ProfilingLayer::OnUpdate(Timestep ts) { (void)ts; BeginFrame(); }
+void ProfilingLayer::OnUpdate(Timestep ts)
+{
+    (void)ts;
+    BeginFrame();
+}
 
 void ProfilingLayer::OnTimeGUIRender() { RenderPerformanceWindow(); }
 
@@ -433,9 +437,8 @@ float ProfilingLayer::GetSystemCPUUsage()
     if (!GetSystemTimes(&idleTime, &kernelTime, &userTime))
         return 0.0f;
 
-    auto FileTimeToUInt64 = [](const FILETIME &ft) -> uint64_t {
-        return (static_cast<uint64_t>(ft.dwHighDateTime) << 32) | static_cast<uint64_t>(ft.dwLowDateTime);
-    };
+    auto FileTimeToUInt64 = [](const FILETIME &ft) -> uint64_t
+    { return (static_cast<uint64_t>(ft.dwHighDateTime) << 32) | static_cast<uint64_t>(ft.dwLowDateTime); };
 
     uint64_t idle = FileTimeToUInt64(idleTime);
     uint64_t kernel = FileTimeToUInt64(kernelTime);
@@ -519,17 +522,27 @@ float ProfilingLayer::GetSystemCPUUsage()
             nice = parts[2].ToUInt64();
             system = parts[3].ToUInt64();
             idle = parts[4].ToUInt64();
-            if (parts.Num() > 5) iowait = parts[5].ToUInt64();
-            if (parts.Num() > 6) irq = parts[6].ToUInt64();
-            if (parts.Num() > 7) softirq = parts[7].ToUInt64();
-            if (parts.Num() > 8) steal = parts[8].ToUInt64();
+            if (parts.Num() > 5)
+                iowait = parts[5].ToUInt64();
+            if (parts.Num() > 6)
+                irq = parts[6].ToUInt64();
+            if (parts.Num() > 7)
+                softirq = parts[7].ToUInt64();
+            if (parts.Num() > 8)
+                steal = parts[8].ToUInt64();
         }
     }
 
     if (!hasPrev)
     {
-        prevUser = user; prevNice = nice; prevSystem = system; prevIdle = idle;
-        prevIowait = iowait; prevIrq = irq; prevSoftirq = softirq; prevSteal = steal;
+        prevUser = user;
+        prevNice = nice;
+        prevSystem = system;
+        prevIdle = idle;
+        prevIowait = iowait;
+        prevIrq = irq;
+        prevSoftirq = softirq;
+        prevSteal = steal;
         hasPrev = true;
         return 0.0f;
     }
@@ -546,8 +559,14 @@ float ProfilingLayer::GetSystemCPUUsage()
     uint64_t totalDelta = total - prevTotal;
     uint64_t idleDelta = totalIdle - prevTotalIdle;
 
-    prevUser = user; prevNice = nice; prevSystem = system; prevIdle = idle;
-    prevIowait = iowait; prevIrq = irq; prevSoftirq = softirq; prevSteal = steal;
+    prevUser = user;
+    prevNice = nice;
+    prevSystem = system;
+    prevIdle = idle;
+    prevIowait = iowait;
+    prevIrq = irq;
+    prevSoftirq = softirq;
+    prevSteal = steal;
 
     if (totalDelta == 0)
         return 0.0f;
@@ -670,18 +689,20 @@ void ProfilingLayer::GetSystemInfo()
                 RendererContext::GetGPUType() + ")";
     m_VRAMTotal = 0;
 #elif defined(__linux__)
-    TEFileSystem::ForEachLine("/proc/cpuinfo", [this](const TEString &line) {
-        if (line.StartsWith("model name"))
-        {
-            auto parts = line.Split(":");
-            if (parts.Num() > 1)
-            {
-                m_CPUName = parts[1].Trim();
-                return false;
-            }
-        }
-        return true;
-    });
+    TEFileSystem::ForEachLine("/proc/cpuinfo",
+                              [this](const TEString &line)
+                              {
+                                  if (line.StartsWith("model name"))
+                                  {
+                                      auto parts = line.Split(":");
+                                      if (parts.Num() > 1)
+                                      {
+                                          m_CPUName = parts[1].Trim();
+                                          return false;
+                                      }
+                                  }
+                                  return true;
+                              });
     if (m_CPUName.empty())
     {
         m_CPUName = "Linux Processor";

@@ -98,9 +98,9 @@ private:
 };
 
 #define TE_REGISTER_UI_WIDGET(Type, DisplayName, Category)                                                             \
-    inline static bool s_##Type##_WidgetReg = []() {                                                                   \
-        UIWidgetRegistry::Get().Register(#Type, DisplayName, Category, [](const TEString &id) -> TERef<UIWidget> {     \
-            return CreateRef<Type>(id);                                                                                \
-        });                                                                                                            \
+    inline static bool s_##Type##_WidgetReg = []()                                                                     \
+    {                                                                                                                  \
+        UIWidgetRegistry::Get().Register(#Type, DisplayName, Category,                                                 \
+                                         [](const TEString &id) -> TERef<UIWidget> { return CreateRef<Type>(id); });   \
         return true;                                                                                                   \
     }();

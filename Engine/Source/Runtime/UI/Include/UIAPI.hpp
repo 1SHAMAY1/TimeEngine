@@ -358,7 +358,11 @@ public:
                                  const TEString &text) = 0;
     virtual void DrawListAddImage(void *drawList, void *texture_id, const TEVector2 &p_min, const TEVector2 &p_max,
                                   const TEVector2 &uv_min, const TEVector2 &uv_max, unsigned int col) = 0;
-    virtual void DrawListSetSamplerNearest(void *drawList, bool nearest) { (void)drawList; (void)nearest; }
+    virtual void DrawListSetSamplerNearest(void *drawList, bool nearest)
+    {
+        (void)drawList;
+        (void)nearest;
+    }
     virtual void DrawListAddBezierCubic(void *drawList, const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3,
                                         const TEVector2 &p4, unsigned int color, float thickness, int num_segments) = 0;
     virtual void DrawListPushClipRect(void *drawList, const TEVector2 &clip_rect_min, const TEVector2 &clip_rect_max,

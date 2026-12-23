@@ -26,7 +26,12 @@ public:
     void Play() { m_IsPlaying = true; }
     void Pause() { m_IsPlaying = false; }
     void Resume() { m_IsPlaying = true; }
-    void Stop() { m_IsPlaying = false; m_CurrentTime = 0.0f; m_CurrentFrame = 0; }
+    void Stop()
+    {
+        m_IsPlaying = false;
+        m_CurrentTime = 0.0f;
+        m_CurrentFrame = 0;
+    }
     bool IsPlaying() const { return m_IsPlaying; }
 
     size_t GetCurrentFrame() const { return m_CurrentFrame; }
@@ -50,5 +55,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(FlipBookComponent, "FlipBook 2D", "2D Rendering",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<FlipBookComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<FlipBookComponent>(id); })
 #endif

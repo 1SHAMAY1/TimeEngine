@@ -108,10 +108,7 @@ TEArray<TEPair<TEString, TEString>> ContentBrowserPanel::GetEnabledPluginResourc
     return result;
 }
 
-bool ContentBrowserPanel::HasEnabledPluginResources() const
-{
-    return !GetEnabledPluginResourceRoots().IsEmpty();
-}
+bool ContentBrowserPanel::HasEnabledPluginResources() const { return !GetEnabledPluginResourceRoots().IsEmpty(); }
 
 void ContentBrowserPanel::NavigateTo(const TEString &newDir, bool recordHistory)
 {
@@ -469,10 +466,9 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 item.Subtitle =
                     registeredEditor ? registeredEditor->GetAssetType() : EditorUtils::GetAssetTypeLabel(filePath);
                 item.BadgeText = ext.IsEmpty() ? "FILE" : ext.Mid(1);
-                item.BadgeColor = (ext == ".tescene")
-                                      ? TEVector4(0.25f, 0.55f, 0.90f, 1.0f)
-                                      : (registeredEditor ? TEVector4(0.25f, 0.75f, 0.55f, 1.0f)
-                                                          : TEVector4(0.45f, 0.48f, 0.55f, 1.0f));
+                item.BadgeColor = (ext == ".tescene") ? TEVector4(0.25f, 0.55f, 0.90f, 1.0f)
+                                                      : (registeredEditor ? TEVector4(0.25f, 0.75f, 0.55f, 1.0f)
+                                                                          : TEVector4(0.45f, 0.48f, 0.55f, 1.0f));
                 if (ext == ".tescene")
                 {
                     item.CustomDrawIcon = [](TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
@@ -484,8 +480,8 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 }
                 else
                 {
-                    item.CustomDrawIcon = [assetType = item.Subtitle](TimeGUIDrawList &dl, const TEVector2 &min,
-                                                                      const TEVector2 &max)
+                    item.CustomDrawIcon =
+                        [assetType = item.Subtitle](TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
                     {
                         if (!AssetEditorRegistry::DrawAssetIcon(assetType, min, max))
                         {
@@ -570,79 +566,80 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             }
         }
 
-        auto files = hasSearchQuery ? TEFileSystem::GetFiles(m_CurrentDirectory, "", true)
-                                    : (didAutoImport ? TEFileSystem::GetFiles(m_CurrentDirectory, "", false) : initialFiles);
+        auto files = hasSearchQuery
+                         ? TEFileSystem::GetFiles(m_CurrentDirectory, "", true)
+                         : (didAutoImport ? TEFileSystem::GetFiles(m_CurrentDirectory, "", false) : initialFiles);
         for (const auto &filePath : files)
         {
-                TEString filename = filePath.GetFilename();
-                TEString ext = filePath.GetExtension();
-                TEString stem = filePath.GetStem();
+            TEString filename = filePath.GetFilename();
+            TEString ext = filePath.GetExtension();
+            TEString stem = filePath.GetStem();
 
-                if (m_SearchBar && !m_SearchBar->Matches(filename))
-                    continue;
+            if (m_SearchBar && !m_SearchBar->Matches(filename))
+                continue;
 
-                // Only recognize and show registered/supported engine asset extensions
-                auto registeredEditor = AssetEditorRegistry::GetEditorForPath(filePath);
-                bool isEngineAsset = (registeredEditor != nullptr) || EditorUtils::IsKnownAssetExtension(filePath);
-                if (!isEngineAsset)
-                    continue;
+            // Only recognize and show registered/supported engine asset extensions
+            auto registeredEditor = AssetEditorRegistry::GetEditorForPath(filePath);
+            bool isEngineAsset = (registeredEditor != nullptr) || EditorUtils::IsKnownAssetExtension(filePath);
+            if (!isEngineAsset)
+                continue;
 
-                if (m_ActiveCategoryFilter != "All")
+            if (m_ActiveCategoryFilter != "All")
+            {
+                if (m_ActiveCategoryFilter == "Scenes")
                 {
-                    if (m_ActiveCategoryFilter == "Scenes")
-                    {
-                        if (ext != ".tescene")
-                            continue;
-                    }
-                    else
-                    {
-                        TEString fileCategory = registeredEditor ? registeredEditor->GetAssetCategory() : "";
-                        if (fileCategory != m_ActiveCategoryFilter)
-                            continue;
-                    }
-                }
-
-                UITileItem item;
-                item.ID = hasSearchQuery ? filePath : filename;
-                item.Title = stem;
-                item.Subtitle =
-                    registeredEditor ? registeredEditor->GetAssetType() : EditorUtils::GetAssetTypeLabel(filePath);
-                item.BadgeText = ext.IsEmpty() ? "FILE" : ext.Mid(1);
-
-                bool isDirty = false;
-                if (auto savable = EditorSaveManager::FindSavable(filePath))
-                    isDirty = savable->IsDirty();
-                else if (AssetEditorRegistry::IsAssetDirty(filePath))
-                    isDirty = true;
-                item.IsDirty = isDirty;
-
-                if (ext == ".tescene")
-                {
-                    item.BadgeColor = TEVector4(0.25f, 0.55f, 0.90f, 1.0f);
-                    item.CustomDrawIcon = [](TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
-                    {
-                        float pad = 4.0f;
-                        UIIconAtlas::Get().DrawIcon(dl, "Assets/Core/SceneIcon", TEVector2(min.x + pad, min.y + pad),
-                                                    TEVector2(max.x - pad, max.y - pad));
-                    };
+                    if (ext != ".tescene")
+                        continue;
                 }
                 else
                 {
-                    item.BadgeColor =
-                        registeredEditor ? TEVector4(0.25f, 0.75f, 0.55f, 1.0f) : TEVector4(0.45f, 0.48f, 0.55f, 1.0f);
-
-                    item.CustomDrawIcon = [assetType = item.Subtitle](TimeGUIDrawList &dl, const TEVector2 &min,
-                                                                      const TEVector2 &max)
-                    {
-                        if (!AssetEditorRegistry::DrawAssetIcon(assetType, min, max))
-                        {
-                            dl.AddRectFilled(min, max, TIMEGUI_COL32(40, 45, 58, 230), 4.0f);
-                            dl.AddRect(min, max, TIMEGUI_COL32(80, 90, 110, 200), 4.0f, 0, 1.0f);
-                        }
-                    };
+                    TEString fileCategory = registeredEditor ? registeredEditor->GetAssetCategory() : "";
+                    if (fileCategory != m_ActiveCategoryFilter)
+                        continue;
                 }
+            }
 
-                tileItems.push_back(item);
+            UITileItem item;
+            item.ID = hasSearchQuery ? filePath : filename;
+            item.Title = stem;
+            item.Subtitle =
+                registeredEditor ? registeredEditor->GetAssetType() : EditorUtils::GetAssetTypeLabel(filePath);
+            item.BadgeText = ext.IsEmpty() ? "FILE" : ext.Mid(1);
+
+            bool isDirty = false;
+            if (auto savable = EditorSaveManager::FindSavable(filePath))
+                isDirty = savable->IsDirty();
+            else if (AssetEditorRegistry::IsAssetDirty(filePath))
+                isDirty = true;
+            item.IsDirty = isDirty;
+
+            if (ext == ".tescene")
+            {
+                item.BadgeColor = TEVector4(0.25f, 0.55f, 0.90f, 1.0f);
+                item.CustomDrawIcon = [](TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+                {
+                    float pad = 4.0f;
+                    UIIconAtlas::Get().DrawIcon(dl, "Assets/Core/SceneIcon", TEVector2(min.x + pad, min.y + pad),
+                                                TEVector2(max.x - pad, max.y - pad));
+                };
+            }
+            else
+            {
+                item.BadgeColor =
+                    registeredEditor ? TEVector4(0.25f, 0.75f, 0.55f, 1.0f) : TEVector4(0.45f, 0.48f, 0.55f, 1.0f);
+
+                item.CustomDrawIcon =
+                    [assetType = item.Subtitle](TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+                {
+                    if (!AssetEditorRegistry::DrawAssetIcon(assetType, min, max))
+                    {
+                        dl.AddRectFilled(min, max, TIMEGUI_COL32(40, 45, 58, 230), 4.0f);
+                        dl.AddRect(min, max, TIMEGUI_COL32(80, 90, 110, 200), 4.0f, 0, 1.0f);
+                    }
+                };
+            }
+
+            tileItems.push_back(item);
         }
     }
 

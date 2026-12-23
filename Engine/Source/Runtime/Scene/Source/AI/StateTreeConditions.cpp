@@ -87,23 +87,23 @@ bool STTScriptCondition::Evaluate(Entity agent) const { return true; }
 
 TEArray<TEString> GetRegisteredStateConditionTypes()
 {
-    return {
-        "STDistanceCondition",
-        "STHealthCondition",
-        "STHasTagCondition",
-        "STHasLineOfSightCondition",
-        "STTimerCondition",
-        "STTScriptCondition"
-    };
+    return {"STDistanceCondition",       "STHealthCondition", "STHasTagCondition",
+            "STHasLineOfSightCondition", "STTimerCondition",  "STTScriptCondition"};
 }
 
 TERef<IStateCondition> CreateStateConditionByType(const TEString &typeName)
 {
-    if (typeName == "STDistanceCondition") return CreateRef<STDistanceCondition>();
-    if (typeName == "STHealthCondition") return CreateRef<STHealthCondition>();
-    if (typeName == "STHasTagCondition") return CreateRef<STHasTagCondition>();
-    if (typeName == "STHasLineOfSightCondition") return CreateRef<STHasLineOfSightCondition>();
-    if (typeName == "STTimerCondition") return CreateRef<STTimerCondition>();
-    if (typeName == "STTScriptCondition") return CreateRef<STTScriptCondition>();
+    if (typeName == "STDistanceCondition")
+        return CreateRef<STDistanceCondition>();
+    if (typeName == "STHealthCondition")
+        return CreateRef<STHealthCondition>();
+    if (typeName == "STHasTagCondition")
+        return CreateRef<STHasTagCondition>();
+    if (typeName == "STHasLineOfSightCondition")
+        return CreateRef<STHasLineOfSightCondition>();
+    if (typeName == "STTimerCondition")
+        return CreateRef<STTimerCondition>();
+    if (typeName == "STTScriptCondition")
+        return CreateRef<STTScriptCondition>();
     return nullptr;
 }

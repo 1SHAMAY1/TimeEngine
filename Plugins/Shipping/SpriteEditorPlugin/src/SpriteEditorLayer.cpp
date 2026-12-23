@@ -69,13 +69,11 @@ void SpriteEditorLayer::OnDetach()
     m_IsStudioFocused = false;
     ShortcutManager::RemoveListener("SpriteEditorLayer");
 
-    const char *registeredIds[] = {
-        "Gizmo_Select",   "Gizmo_Translate",  "Gizmo_Rotate",     "Gizmo_Scale",
-        "Pixel_Marquee",  "Pixel_MagicWand",  "Pixel_BrushDec",   "Pixel_BrushInc",
-        "Vector_NodeEdit","Vector_AddVertex", "Vector_Arc",       "Vector_Polygon",
-        "Sprite_SelectAll","Sprite_Copy",     "Sprite_Cut",       "Sprite_Paste",
-        "Sprite_Commit",  "Sprite_Cancel",    "Sprite_Delete"
-    };
+    const char *registeredIds[] = {"Gizmo_Select",     "Gizmo_Translate",  "Gizmo_Rotate",   "Gizmo_Scale",
+                                   "Pixel_Marquee",    "Pixel_MagicWand",  "Pixel_BrushDec", "Pixel_BrushInc",
+                                   "Vector_NodeEdit",  "Vector_AddVertex", "Vector_Arc",     "Vector_Polygon",
+                                   "Sprite_SelectAll", "Sprite_Copy",      "Sprite_Cut",     "Sprite_Paste",
+                                   "Sprite_Commit",    "Sprite_Cancel",    "Sprite_Delete"};
     for (const char *id : registeredIds)
         ShortcutManager::UnregisterShortcut(id);
 

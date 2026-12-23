@@ -67,7 +67,8 @@ bool UserEnumAsset::LoadFromFile(const TEString &path)
                                             else if (line.StartsWith("Bitmask: "))
                                             {
                                                 TEString bStr = line.Mid(9).Trim();
-                                                m_IsBitmask = (bStr == "1" || bStr.Equals("true", ESearchCase::IgnoreCase));
+                                                m_IsBitmask =
+                                                    (bStr == "1" || bStr.Equals("true", ESearchCase::IgnoreCase));
                                             }
                                             else if (line.StartsWith("Entry: "))
                                             {

@@ -5,7 +5,6 @@ void IKPlugin::OnLoad()
 {
     TE_CORE_INFO("[IKPlugin] Initializing 2D IKPlugin...");
 
-
     TE_CORE_INFO("[IKPlugin] Registered 2D Solvers: TwoBoneIK2D, FABRIK2D, CCD2D, AimConstraint2D, FootGrounder2D.");
     TE_CORE_INFO("[IKPlugin] 2D IKPlugin loaded successfully.");
 }

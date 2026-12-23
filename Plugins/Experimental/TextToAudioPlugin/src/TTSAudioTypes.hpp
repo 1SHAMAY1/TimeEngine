@@ -5,7 +5,6 @@
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"
 
-
 enum class TTSSpeakMode
 {
     Async = 0, // Non-blocking worker queue

@@ -6,7 +6,7 @@
 bool WebPlatformPackager::ValidateEnvironment(const PackageOptions &options, TEString &outError) { return true; }
 
 bool WebPlatformPackager::DeployBinaryAndDependencies(const PackageOptions &options, const TEString &targetDir,
-                                                        TEFunction<void(float, const TEString &)> onProgress)
+                                                      TEFunction<void(float, const TEString &)> onProgress)
 {
     TEString appName = options.OutputExecutableName;
     if (appName.IsEmpty())

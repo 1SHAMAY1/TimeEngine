@@ -28,7 +28,8 @@ public:
     virtual void InitializeRepositoryAsync(const TEString &repoPath,
                                            TEFunction<void(bool, const TEString &)> callback) override
     {
-        if (callback) callback(true, "");
+        if (callback)
+            callback(true, "");
     }
 
     virtual void GetStatusAsync(const TEString &repoPath,
@@ -49,59 +50,69 @@ public:
         item.IsStaged = false;
         st.ChangedFiles.Add(item);
 
-        if (callback) callback(TEResult<VCSStatusResult, TEString>::Ok(st));
+        if (callback)
+            callback(TEResult<VCSStatusResult, TEString>::Ok(st));
     }
 
     virtual void StageFilesAsync(const TEString &repoPath, const TEArray<TEString> &relativePaths,
                                  TEFunction<void(bool, const TEString &)> callback) override
     {
-        if (callback) callback(true, "");
+        if (callback)
+            callback(true, "");
     }
 
     virtual void UnstageFilesAsync(const TEString &repoPath, const TEArray<TEString> &relativePaths,
                                    TEFunction<void(bool, const TEString &)> callback) override
     {
-        if (callback) callback(true, "");
+        if (callback)
+            callback(true, "");
     }
 
     virtual void DiscardFilesAsync(const TEString &repoPath, const TEArray<TEString> &relativePaths,
                                    TEFunction<void(bool, const TEString &)> callback) override
     {
-        if (callback) callback(true, "");
+        if (callback)
+            callback(true, "");
     }
 
     virtual void CommitAsync(const TEString &repoPath, const TEString &message,
                              TEFunction<void(bool, const TEString &)> callback) override
     {
-        if (callback) callback(true, "");
+        if (callback)
+            callback(true, "");
     }
 
     virtual void FetchAsync(const TEString &repoPath, TEFunction<void(bool, const TEString &)> callback) override
     {
-        if (callback) callback(true, "");
+        if (callback)
+            callback(true, "");
     }
 
     virtual void PullAsync(const TEString &repoPath, const TEString &remote, const TEString &branch,
                            TEFunction<void(bool, const TEString &)> callback) override
     {
-        if (callback) callback(true, "");
+        if (callback)
+            callback(true, "");
     }
 
     virtual void PushAsync(const TEString &repoPath, const TEString &remote, const TEString &branch,
                            TEFunction<void(bool, const TEString &)> callback) override
     {
-        if (callback) callback(true, "");
+        if (callback)
+            callback(true, "");
     }
 
     virtual void StashSaveAsync(const TEString &repoPath, const TEString &message,
                                 TEFunction<void(bool, const TEString &)> callback) override
     {
-        if (callback) callback(true, "");
+        if (callback)
+            callback(true, "");
     }
 
     virtual void StashPopAsync(const TEString &repoPath, TEFunction<void(bool, const TEString &)> callback) override
     {
-        if (callback) callback(true, "");
+        if (callback)
+            callback(true, "");
     }
 
     virtual void GetLogAsync(const TEString &repoPath, int32_t maxCount,
@@ -114,7 +125,8 @@ public:
         c.Author = "Developer";
         c.Message = "Mock commit message";
         commits.Add(c);
-        if (callback) callback(TEResult<TEArray<VCSCommitInfo>, TEString>::Ok(commits));
+        if (callback)
+            callback(TEResult<TEArray<VCSCommitInfo>, TEString>::Ok(commits));
     }
 
     virtual void GetDiffAsync(const TEString &repoPath, const TEString &filePath, bool staged,
@@ -124,31 +136,48 @@ public:
         diff.FilePath = filePath;
         VCSDiffHunk hunk;
         hunk.Header = "@@ -1,3 +1,4 @@";
-        VCSDiffLine line1; line1.Type = EVCSDiffLineType::Context; line1.Content = "line 1"; hunk.Lines.Add(line1);
-        VCSDiffLine line2; line2.Type = EVCSDiffLineType::Addition; line2.Content = "added line"; hunk.Lines.Add(line2);
+        VCSDiffLine line1;
+        line1.Type = EVCSDiffLineType::Context;
+        line1.Content = "line 1";
+        hunk.Lines.Add(line1);
+        VCSDiffLine line2;
+        line2.Type = EVCSDiffLineType::Addition;
+        line2.Content = "added line";
+        hunk.Lines.Add(line2);
         diff.Hunks.Add(hunk);
-        if (callback) callback(TEResult<VCSFileDiff, TEString>::Ok(diff));
+        if (callback)
+            callback(TEResult<VCSFileDiff, TEString>::Ok(diff));
     }
 
-    virtual void GetBranchesAsync(const TEString &repoPath,
-                                  TEFunction<void(const TEResult<TEArray<VCSBranchInfo>, TEString> &)> callback) override
+    virtual void
+    GetBranchesAsync(const TEString &repoPath,
+                     TEFunction<void(const TEResult<TEArray<VCSBranchInfo>, TEString> &)> callback) override
     {
         TEArray<VCSBranchInfo> list;
-        VCSBranchInfo b1; b1.Name = "main"; b1.IsCurrent = false; list.Add(b1);
-        VCSBranchInfo b2; b2.Name = "feature/mock-branch"; b2.IsCurrent = true; list.Add(b2);
-        if (callback) callback(TEResult<TEArray<VCSBranchInfo>, TEString>::Ok(list));
+        VCSBranchInfo b1;
+        b1.Name = "main";
+        b1.IsCurrent = false;
+        list.Add(b1);
+        VCSBranchInfo b2;
+        b2.Name = "feature/mock-branch";
+        b2.IsCurrent = true;
+        list.Add(b2);
+        if (callback)
+            callback(TEResult<TEArray<VCSBranchInfo>, TEString>::Ok(list));
     }
 
     virtual void CreateBranchAsync(const TEString &repoPath, const TEString &branchName,
                                    TEFunction<void(bool, const TEString &)> callback) override
     {
-        if (callback) callback(true, "");
+        if (callback)
+            callback(true, "");
     }
 
     virtual void SwitchBranchAsync(const TEString &repoPath, const TEString &branchName,
                                    TEFunction<void(bool, const TEString &)> callback) override
     {
-        if (callback) callback(true, "");
+        if (callback)
+            callback(true, "");
     }
 };
 
@@ -216,8 +245,10 @@ TE_TEST_CASE(VCSSuite, GitPorcelainV2_Parser)
         "# branch.head feature/player-controller\n"
         "# branch.upstream origin/feature/player-controller\n"
         "# branch.ab +3 -1\n"
-        "1 .M N... 100644 100644 100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 Source/Player.cpp\n"
-        "1 M. N... 100644 100644 100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 Source/Player.hpp\n"
+        "1 .M N... 100644 100644 100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 "
+        "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 Source/Player.cpp\n"
+        "1 M. N... 100644 100644 100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 "
+        "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 Source/Player.hpp\n"
         "? Assets/Textures/NewSprite.png\n"
         "u UU N... 100644 100644 100644 100644 e69de29 e69de29 e69de29 Assets/Scenes/Main.tescene\n";
 
@@ -257,7 +288,8 @@ TE_TEST_CASE(VCSSuite, GitLogAndDiff_Parsers)
 {
     // Test Git Log Parser
     TEString logOutput =
-        "1234567890abcdef1234567890abcdef12345678|1234567|Alice|alice@timeengine.io|1700000000|Implement ECS Systems|parent1 parent2\n"
+        "1234567890abcdef1234567890abcdef12345678|1234567|Alice|alice@timeengine.io|1700000000|Implement ECS "
+        "Systems|parent1 parent2\n"
         "abcdef1234567890abcdef1234567890abcdef12|abcdef1|Bob|bob@timeengine.io|1699999000|Initial Commit|\n";
 
     TEArray<VCSCommitInfo> commits = GitVCSProvider::ParseGitLog(logOutput);
@@ -269,15 +301,14 @@ TE_TEST_CASE(VCSSuite, GitLogAndDiff_Parsers)
     TE_CHECK_EQ(commits[1].ParentHashes.Num(), 0u);
 
     // Test Git Diff Parser
-    TEString diffOutput =
-        "diff --git a/Source/Main.cpp b/Source/Main.cpp\n"
-        "--- a/Source/Main.cpp\n"
-        "+++ b/Source/Main.cpp\n"
-        "@@ -10,3 +10,4 @@\n"
-        " int a = 1;\n"
-        "-int b = 2;\n"
-        "+int b = 20;\n"
-        "+int c = 30;\n";
+    TEString diffOutput = "diff --git a/Source/Main.cpp b/Source/Main.cpp\n"
+                          "--- a/Source/Main.cpp\n"
+                          "+++ b/Source/Main.cpp\n"
+                          "@@ -10,3 +10,4 @@\n"
+                          " int a = 1;\n"
+                          "-int b = 2;\n"
+                          "+int b = 20;\n"
+                          "+int c = 30;\n";
 
     VCSFileDiff diff = GitVCSProvider::ParseGitDiff(diffOutput, "Source/Main.cpp");
     TE_CHECK_EQ(diff.FilePath, "Source/Main.cpp");

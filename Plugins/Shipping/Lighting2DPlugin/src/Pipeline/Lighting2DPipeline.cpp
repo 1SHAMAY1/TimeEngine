@@ -1,10 +1,7 @@
 #include "Pipeline/Lighting2DPipeline.hpp"
 #include "TERenderTargetPool.hpp"
 
-Lighting2DPipeline::~Lighting2DPipeline()
-{
-    EndFrame();
-}
+Lighting2DPipeline::~Lighting2DPipeline() { EndFrame(); }
 
 void Lighting2DPipeline::BeginFrame(uint32_t width, uint32_t height)
 {

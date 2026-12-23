@@ -476,8 +476,11 @@ void MCPPlugin::HandleConnection(uintptr_t clientSocket)
             {
                 if (i > 0)
                     json += ",";
-                json += "{\"name\":\"" + tools[i].Name + "\",\"description\":\"" + tools[i].Description + "\",\"inputSchema\":" +
-                        (tools[i].InputSchemaJson.IsEmpty() ? "{\"type\":\"object\",\"properties\":{}}" : tools[i].InputSchemaJson) + "}";
+                json += "{\"name\":\"" + tools[i].Name + "\",\"description\":\"" + tools[i].Description +
+                        "\",\"inputSchema\":" +
+                        (tools[i].InputSchemaJson.IsEmpty() ? "{\"type\":\"object\",\"properties\":{}}"
+                                                            : tools[i].InputSchemaJson) +
+                        "}";
             }
 
             json += "]}}";

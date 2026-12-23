@@ -8,10 +8,7 @@
 
 TE_REGISTER_ASSET(FontAsset);
 
-FontAsset::FontAsset()
-{
-    m_Styles["Regular"] = FontStyleEntry{"Regular", "", m_PixelSize};
-}
+FontAsset::FontAsset() { m_Styles["Regular"] = FontStyleEntry{"Regular", "", m_PixelSize}; }
 
 FontAsset::FontAsset(const TEString &name, float pixelSize) : m_Name(name), m_PixelSize(pixelSize)
 {
@@ -171,100 +168,99 @@ bool FontAsset::LoadFromFile(const TEString &path)
     m_Styles.Clear();
     m_ActiveStyle = "Regular";
 
-    bool success =
-        TEFileSystem::ForEachLine(path,
-                                  [this](const TEString &line)
-                                  {
-                                      if (line.StartsWith("FontAsset: "))
-                                      {
-                                          m_Name = line.Mid(11).Trim();
-                                      }
-                                      else if (line.StartsWith("SourcePath: "))
-                                      {
-                                          m_SourcePath = line.Mid(12).Trim();
-                                      }
-                                      else if (line.StartsWith("AtlasTexturePath: "))
-                                      {
-                                          m_AtlasTexturePath = line.Mid(18).Trim();
-                                      }
-                                      else if (line.StartsWith("PixelSize: "))
-                                      {
-                                          m_PixelSize = line.Mid(11).ToFloat();
-                                      }
-                                      else if (line.StartsWith("AtlasWidth: "))
-                                      {
-                                          m_AtlasWidth = static_cast<uint32_t>(line.Mid(12).ToUInt64());
-                                      }
-                                      else if (line.StartsWith("AtlasHeight: "))
-                                      {
-                                          m_AtlasHeight = static_cast<uint32_t>(line.Mid(13).ToUInt64());
-                                      }
-                                      else if (line.StartsWith("LineHeight: "))
-                                      {
-                                          m_LineHeight = line.Mid(12).ToFloat();
-                                      }
-                                      else if (line.StartsWith("Ascent: "))
-                                      {
-                                          m_Ascent = line.Mid(8).ToFloat();
-                                      }
-                                      else if (line.StartsWith("Descent: "))
-                                      {
-                                          m_Descent = line.Mid(9).ToFloat();
-                                      }
-                                      else if (line.StartsWith("ActiveStyle: "))
-                                      {
-                                          m_ActiveStyle = line.Mid(13).Trim();
-                                      }
-                                      else if (line.StartsWith("Style: "))
-                                      {
-                                          auto parts = line.Mid(7).Split("|");
-                                          if (parts.Num() >= 2)
-                                          {
-                                              FontStyleEntry entry;
-                                              entry.StyleName = parts[0].Trim();
-                                              entry.PixelSize = parts[1].ToFloat();
-                                              if (parts.Num() >= 3)
-                                                  entry.SourcePath = parts[2].Trim();
-                                              if (!entry.StyleName.IsEmpty())
-                                                  m_Styles[entry.StyleName] = entry;
-                                          }
-                                      }
-                                      else if (line.StartsWith("Glyph: "))
-                                      {
-                                          auto parts = line.Mid(7).Split("|");
-                                          if (parts.Num() >= 7)
-                                          {
-                                              FontGlyph g;
-                                              g.Character = parts[0];
-                                              g.AdvanceX = parts[1].ToFloat();
-                                              g.BearingX = parts[2].ToFloat();
-                                              g.BearingY = parts[3].ToFloat();
-                                              g.Width = parts[4].ToFloat();
-                                              g.Height = parts[5].ToFloat();
+    bool success = TEFileSystem::ForEachLine(path,
+                                             [this](const TEString &line)
+                                             {
+                                                 if (line.StartsWith("FontAsset: "))
+                                                 {
+                                                     m_Name = line.Mid(11).Trim();
+                                                 }
+                                                 else if (line.StartsWith("SourcePath: "))
+                                                 {
+                                                     m_SourcePath = line.Mid(12).Trim();
+                                                 }
+                                                 else if (line.StartsWith("AtlasTexturePath: "))
+                                                 {
+                                                     m_AtlasTexturePath = line.Mid(18).Trim();
+                                                 }
+                                                 else if (line.StartsWith("PixelSize: "))
+                                                 {
+                                                     m_PixelSize = line.Mid(11).ToFloat();
+                                                 }
+                                                 else if (line.StartsWith("AtlasWidth: "))
+                                                 {
+                                                     m_AtlasWidth = static_cast<uint32_t>(line.Mid(12).ToUInt64());
+                                                 }
+                                                 else if (line.StartsWith("AtlasHeight: "))
+                                                 {
+                                                     m_AtlasHeight = static_cast<uint32_t>(line.Mid(13).ToUInt64());
+                                                 }
+                                                 else if (line.StartsWith("LineHeight: "))
+                                                 {
+                                                     m_LineHeight = line.Mid(12).ToFloat();
+                                                 }
+                                                 else if (line.StartsWith("Ascent: "))
+                                                 {
+                                                     m_Ascent = line.Mid(8).ToFloat();
+                                                 }
+                                                 else if (line.StartsWith("Descent: "))
+                                                 {
+                                                     m_Descent = line.Mid(9).ToFloat();
+                                                 }
+                                                 else if (line.StartsWith("ActiveStyle: "))
+                                                 {
+                                                     m_ActiveStyle = line.Mid(13).Trim();
+                                                 }
+                                                 else if (line.StartsWith("Style: "))
+                                                 {
+                                                     auto parts = line.Mid(7).Split("|");
+                                                     if (parts.Num() >= 2)
+                                                     {
+                                                         FontStyleEntry entry;
+                                                         entry.StyleName = parts[0].Trim();
+                                                         entry.PixelSize = parts[1].ToFloat();
+                                                         if (parts.Num() >= 3)
+                                                             entry.SourcePath = parts[2].Trim();
+                                                         if (!entry.StyleName.IsEmpty())
+                                                             m_Styles[entry.StyleName] = entry;
+                                                     }
+                                                 }
+                                                 else if (line.StartsWith("Glyph: "))
+                                                 {
+                                                     auto parts = line.Mid(7).Split("|");
+                                                     if (parts.Num() >= 7)
+                                                     {
+                                                         FontGlyph g;
+                                                         g.Character = parts[0];
+                                                         g.AdvanceX = parts[1].ToFloat();
+                                                         g.BearingX = parts[2].ToFloat();
+                                                         g.BearingY = parts[3].ToFloat();
+                                                         g.Width = parts[4].ToFloat();
+                                                         g.Height = parts[5].ToFloat();
 
-                                              auto uvParts = parts[6].Split(" ");
-                                              if (uvParts.Num() >= 4)
-                                              {
-                                                  g.UV.x = uvParts[0].ToFloat();
-                                                  g.UV.y = uvParts[1].ToFloat();
-                                                  g.UV.z = uvParts[2].ToFloat();
-                                                  g.UV.w = uvParts[3].ToFloat();
-                                              }
+                                                         auto uvParts = parts[6].Split(" ");
+                                                         if (uvParts.Num() >= 4)
+                                                         {
+                                                             g.UV.x = uvParts[0].ToFloat();
+                                                             g.UV.y = uvParts[1].ToFloat();
+                                                             g.UV.z = uvParts[2].ToFloat();
+                                                             g.UV.w = uvParts[3].ToFloat();
+                                                         }
 
-                                              m_Glyphs[g.Character] = g;
-                                          }
-                                      }
-                                      else if (line.StartsWith("Kerning: "))
-                                      {
-                                          auto parts = line.Mid(9).Split("|");
-                                          if (parts.Num() >= 3)
-                                          {
-                                              TEString key = parts[0] + "_" + parts[1];
-                                              m_Kerning[key] = parts[2].ToFloat();
-                                          }
-                                      }
-                                      return true;
-                                  });
+                                                         m_Glyphs[g.Character] = g;
+                                                     }
+                                                 }
+                                                 else if (line.StartsWith("Kerning: "))
+                                                 {
+                                                     auto parts = line.Mid(9).Split("|");
+                                                     if (parts.Num() >= 3)
+                                                     {
+                                                         TEString key = parts[0] + "_" + parts[1];
+                                                         m_Kerning[key] = parts[2].ToFloat();
+                                                     }
+                                                 }
+                                                 return true;
+                                             });
 
     if (m_Styles.IsEmpty())
     {
@@ -304,9 +300,9 @@ bool FontAsset::SaveToFile(const TEString &path)
     {
         out += TEString("Glyph: ") + g.Character + "|" + TEString::FromFloat(g.AdvanceX) + "|" +
                TEString::FromFloat(g.BearingX) + "|" + TEString::FromFloat(g.BearingY) + "|" +
-               TEString::FromFloat(g.Width) + "|" + TEString::FromFloat(g.Height) + "|" +
-               TEString::FromFloat(g.UV.x) + " " + TEString::FromFloat(g.UV.y) + " " +
-               TEString::FromFloat(g.UV.z) + " " + TEString::FromFloat(g.UV.w) + "\n";
+               TEString::FromFloat(g.Width) + "|" + TEString::FromFloat(g.Height) + "|" + TEString::FromFloat(g.UV.x) +
+               " " + TEString::FromFloat(g.UV.y) + " " + TEString::FromFloat(g.UV.z) + " " +
+               TEString::FromFloat(g.UV.w) + "\n";
     }
 
     out += TEString("KerningCount: ") + TEString::FromInt(static_cast<int>(m_Kerning.size())) + "\n";
@@ -336,7 +332,7 @@ void FontAsset::OnContentBrowserCreate(const TEString &path)
 float FontAsset::MeasureStringWidth(const TEString &text, float scale) const { return MeasureString(text, scale).x; }
 
 bool FontAsset::ImportFromSource(const TEString &sourceFilePath, const AssetImportConfig &config,
-                                const TEString &destinationAssetPath)
+                                 const TEString &destinationAssetPath)
 {
     m_Name = destinationAssetPath.GetStem();
     float fontSize = (config.FontSize > 0.0f) ? config.FontSize : 32.0f;
@@ -449,7 +445,4 @@ TEArray<TEString> FontAsset::GetStyleNames() const
     return names;
 }
 
-const FontStyleEntry *FontAsset::GetStyle(const TEString &styleName) const
-{
-    return m_Styles.Find(styleName);
-}
+const FontStyleEntry *FontAsset::GetStyle(const TEString &styleName) const { return m_Styles.Find(styleName); }

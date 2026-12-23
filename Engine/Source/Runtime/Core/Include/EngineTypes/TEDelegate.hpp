@@ -10,20 +10,15 @@
 // Standalone decentralized delegate and event binding architecture
 // ============================================================================
 
-template <typename Signature>
-struct TDelegate;
+template <typename Signature> struct TDelegate;
 
-template <typename Signature>
-using TEDelegate = TDelegate<Signature>;
+template <typename Signature> using TEDelegate = TDelegate<Signature>;
 
-template <typename Signature>
-struct TMulticastDelegate;
+template <typename Signature> struct TMulticastDelegate;
 
-template <typename Signature>
-using TEMulticastDelegate = TMulticastDelegate<Signature>;
+template <typename Signature> using TEMulticastDelegate = TMulticastDelegate<Signature>;
 
-template <typename Ret, typename... Args>
-struct TDelegate<Ret(Args...)>
+template <typename Ret, typename... Args> struct TDelegate<Ret(Args...)>
 {
     TEFunction<Ret(Args...)> Func;
 
@@ -35,10 +30,7 @@ struct TDelegate<Ret(Args...)>
     void Bind(TEFunction<Ret(Args...)> &&f) { Func = TEMove(f); }
     void Unbind() { Func = nullptr; }
 
-    Ret Execute(Args... args) const
-    {
-        return Func(TEForward<Args>(args)...);
-    }
+    Ret Execute(Args... args) const { return Func(TEForward<Args>(args)...); }
 
     Ret ExecuteIfBound(Args... args) const
     {
@@ -54,20 +46,15 @@ struct TDelegate<Ret(Args...)>
             Func(TEForward<Args>(args)...);
     }
 
-    Ret operator()(Args... args) const
-    {
-        return Execute(TEForward<Args>(args)...);
-    }
+    Ret operator()(Args... args) const { return Execute(TEForward<Args>(args)...); }
 
     [[nodiscard]] bool IsBound() const { return static_cast<bool>(Func); }
     explicit operator bool() const { return IsBound(); }
 };
 
-template <typename Signature>
-struct TMulticastDelegate;
+template <typename Signature> struct TMulticastDelegate;
 
-template <typename... Args>
-struct TMulticastDelegate<void(Args...)>
+template <typename... Args> struct TMulticastDelegate<void(Args...)>
 {
     TEArray<TEFunction<void(Args...)>> Listeners;
 
@@ -80,10 +67,7 @@ struct TMulticastDelegate<void(Args...)>
             Listeners[i](TEForward<Args>(args)...);
     }
 
-    void operator()(Args... args) const
-    {
-        Broadcast(TEForward<Args>(args)...);
-    }
+    void operator()(Args... args) const { Broadcast(TEForward<Args>(args)...); }
 
     void Clear() { Listeners.Clear(); }
     [[nodiscard]] bool IsBound() const { return !Listeners.IsEmpty(); }
@@ -102,11 +86,12 @@ struct TMulticastDelegate<void(Args...)>
 
 #define DECLARE_MULTICAST_DELEGATE(Name) using Name = TMulticastDelegate<void()>;
 #define DECLARE_MULTICAST_DELEGATE_ONE_PARAM(Name, Param1) using Name = TMulticastDelegate<void(Param1)>;
-#define DECLARE_MULTICAST_DELEGATE_TWO_PARAMS(Name, Param1, Param2) using Name = TMulticastDelegate<void(Param1, Param2)>;
+#define DECLARE_MULTICAST_DELEGATE_TWO_PARAMS(Name, Param1, Param2)                                                    \
+    using Name = TMulticastDelegate<void(Param1, Param2)>;
 
 // Event declaration with owning class context
-#define DECLARE_EVENT(OwningType, EventName, ...) \
-    class EventName : public TMulticastDelegate<void(__VA_ARGS__)> \
-    { \
-        friend class OwningType; \
+#define DECLARE_EVENT(OwningType, EventName, ...)                                                                      \
+    class EventName : public TMulticastDelegate<void(__VA_ARGS__)>                                                     \
+    {                                                                                                                  \
+        friend class OwningType;                                                                                       \
     };

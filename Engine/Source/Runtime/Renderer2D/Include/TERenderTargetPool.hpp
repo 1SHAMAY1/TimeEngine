@@ -12,35 +12,38 @@ struct TERenderTargetDescriptor
     FramebufferTextureFormat ColorFormat = FramebufferTextureFormat::RGBA8;
     bool HasDepth = true;
 
-    bool operator==(const TERenderTargetDescriptor& other) const
+    bool operator==(const TERenderTargetDescriptor &other) const
     {
-        return Width == other.Width && Height == other.Height && 
-               ColorFormat == other.ColorFormat && HasDepth == other.HasDepth;
+        return Width == other.Width && Height == other.Height && ColorFormat == other.ColorFormat &&
+               HasDepth == other.HasDepth;
     }
 };
 
 class TE_API TERenderTargetPool
 {
 public:
-    static TERenderTargetPool& Get()
+    static TERenderTargetPool &Get()
     {
         static TERenderTargetPool s_Instance;
         return s_Instance;
     }
 
-    TERef<Framebuffer> AcquireTransientTarget(uint32_t width, uint32_t height, FramebufferTextureFormat format = FramebufferTextureFormat::RGBA8, bool hasDepth = true)
+    TERef<Framebuffer> AcquireTransientTarget(uint32_t width, uint32_t height,
+                                              FramebufferTextureFormat format = FramebufferTextureFormat::RGBA8,
+                                              bool hasDepth = true)
     {
         uint32_t qWidth = ((width + 31) / 32) * 32;
         uint32_t qHeight = ((height + 31) / 32) * 32;
 
         for (size_t i = 0; i < m_AvailablePool.Size(); ++i)
         {
-            auto& entry = m_AvailablePool[i];
-            if (entry.Spec.Width == qWidth && entry.Spec.Height == qHeight && entry.Spec.ColorFormat == format && entry.Spec.HasDepth == hasDepth)
+            auto &entry = m_AvailablePool[i];
+            if (entry.Spec.Width == qWidth && entry.Spec.Height == qHeight && entry.Spec.ColorFormat == format &&
+                entry.Spec.HasDepth == hasDepth)
             {
                 TERef<Framebuffer> target = entry.Buffer;
                 m_AvailablePool.RemoveAt(i);
-                m_InUsePool.Add({ { qWidth, qHeight, format, hasDepth }, target, m_CurrentFrameIndex });
+                m_InUsePool.Add({{qWidth, qHeight, format, hasDepth}, target, m_CurrentFrameIndex});
                 return target;
             }
         }
@@ -48,12 +51,11 @@ public:
         FramebufferSpecification spec;
         spec.Width = qWidth;
         spec.Height = qHeight;
-        spec.Attachments = hasDepth ? 
-            FramebufferAttachmentSpecification({ format, FramebufferTextureFormat::Depth }) :
-            FramebufferAttachmentSpecification({ format });
+        spec.Attachments = hasDepth ? FramebufferAttachmentSpecification({format, FramebufferTextureFormat::Depth})
+                                    : FramebufferAttachmentSpecification({format});
 
         TERef<Framebuffer> newBuffer = Framebuffer::Create(spec);
-        m_InUsePool.Add({ { qWidth, qHeight, format, hasDepth }, newBuffer, m_CurrentFrameIndex });
+        m_InUsePool.Add({{qWidth, qHeight, format, hasDepth}, newBuffer, m_CurrentFrameIndex});
         return newBuffer;
     }
 
@@ -70,10 +72,7 @@ public:
         }
     }
 
-    void TickFrame()
-    {
-        m_CurrentFrameIndex++;
-    }
+    void TickFrame() { m_CurrentFrameIndex++; }
 
 private:
     struct PooledEntry

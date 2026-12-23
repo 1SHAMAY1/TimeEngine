@@ -86,8 +86,7 @@ protected:
 // Type-Safe Asset & Class Reflection Wrappers (ECS-Friendly POD Handles)
 // ====================================================================================
 
-template <typename TClass>
-struct TEClassPtr
+template <typename TClass> struct TEClassPtr
 {
     AssetHandle ClassHandle = 0;
     TEString AssetPath = "";
@@ -104,14 +103,11 @@ struct TEClassPtr
     }
 };
 
-template <typename TClass>
-using TESubclassOf = TEClassPtr<TClass>;
+template <typename TClass> using TESubclassOf = TEClassPtr<TClass>;
 
-template <typename TClass>
-using TSubclassOf = TEClassPtr<TClass>;
+template <typename TClass> using TSubclassOf = TEClassPtr<TClass>;
 
-template <typename TAsset>
-struct TEAssetPtr
+template <typename TAsset> struct TEAssetPtr
 {
     AssetHandle Handle = 0;
     TEString Path = "";
@@ -128,6 +124,4 @@ struct TEAssetPtr
     }
 };
 
-template <typename TAsset>
-using TAssetPtr = TEAssetPtr<TAsset>;
-
+template <typename TAsset> using TAssetPtr = TEAssetPtr<TAsset>;

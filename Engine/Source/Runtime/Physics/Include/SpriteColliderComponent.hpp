@@ -73,5 +73,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(SpriteColliderComponent, "Sprite Collider 2D", "Physics & Collisions",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<SpriteColliderComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<SpriteColliderComponent>(id); })
 #endif

@@ -14,7 +14,7 @@ private:
     TERef<int32> m_SharedData;
 
 public:
-    TestCompliantEntity(const TEString& name)
+    TestCompliantEntity(const TEString &name)
         : m_Name(name), m_ScopedData(CreateScope<int32>(42)), m_SharedData(CreateRef<int32>(100))
     {
         m_Scores.Add(10);
@@ -22,17 +22,14 @@ public:
         m_ActiveFlags.Add(1);
     }
 
-    TEOption<int32> GetAttribute(const TEString& key) const
+    TEOption<int32> GetAttribute(const TEString &key) const
     {
-        if (const int32* val = m_Attributes.Find(key))
+        if (const int32 *val = m_Attributes.Find(key))
         {
             return *val;
         }
         return TENone;
     }
 
-    void SetName(TEString&& newName)
-    {
-        m_Name = TEMove(newName);
-    }
+    void SetName(TEString &&newName) { m_Name = TEMove(newName); }
 };

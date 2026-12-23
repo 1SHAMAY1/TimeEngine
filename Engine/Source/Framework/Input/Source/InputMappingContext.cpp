@@ -36,59 +36,59 @@ bool InputMappingContext::LoadFromFile(const TEString &filepath)
     ActionKeyMapping currentMapping;
     bool hasCurrentMapping = false;
 
-    bool success = TEFileSystem::ForEachLine(
-        filepath,
-        [&](const TEString &line) -> bool
-        {
-            TEString trimmed = line;
-            while (trimmed.StartsWith(" ") || trimmed.StartsWith("\t"))
-                trimmed = trimmed.Substr(1);
+    bool success = TEFileSystem::ForEachLine(filepath,
+                                             [&](const TEString &line) -> bool
+                                             {
+                                                 TEString trimmed = line;
+                                                 while (trimmed.StartsWith(" ") || trimmed.StartsWith("\t"))
+                                                     trimmed = trimmed.Substr(1);
 
-            if (trimmed.StartsWith("InputMappingContext: "))
-            {
-                ContextName = trimmed.Substr(21);
-            }
-            else if (trimmed.StartsWith("- Action: "))
-            {
-                if (hasCurrentMapping)
-                {
-                    Mappings.Add(currentMapping);
-                }
-                currentMapping = ActionKeyMapping();
-                currentMapping.Action.Name = trimmed.Substr(10);
-                hasCurrentMapping = true;
-            }
-            else if (trimmed.StartsWith("ValueType: ") && hasCurrentMapping)
-            {
-                currentMapping.Action.ValueType =
-                    TECast<EInputActionValueType>(trimmed.Substr(11).ToInt());
-            }
-            else if (trimmed.StartsWith("BindingType: ") && hasCurrentMapping)
-            {
-                currentMapping.BindingType = TECast<EInputBindingType>(trimmed.Substr(13).ToInt());
-            }
-            else if (trimmed.StartsWith("Code: ") && hasCurrentMapping)
-            {
-                currentMapping.Code = TECast<uint32_t>(trimmed.Substr(6).ToInt());
-            }
-            else if (trimmed.StartsWith("Remappable: ") && hasCurrentMapping)
-            {
-                currentMapping.IsRemappable = trimmed.Contains("true");
-            }
-            else if (trimmed.StartsWith("ScaleNegate: ") && hasCurrentMapping)
-            {
-                currentMapping.Modifier.ScaleNegate = trimmed.Contains("true");
-            }
-            else if (trimmed.StartsWith("Multiplier: ") && hasCurrentMapping)
-            {
-                currentMapping.Modifier.Multiplier = trimmed.Substr(12).ToFloat();
-            }
-            else if (trimmed.StartsWith("Deadzone: ") && hasCurrentMapping)
-            {
-                currentMapping.Modifier.Deadzone = trimmed.Substr(10).ToFloat();
-            }
-            return true;
-        });
+                                                 if (trimmed.StartsWith("InputMappingContext: "))
+                                                 {
+                                                     ContextName = trimmed.Substr(21);
+                                                 }
+                                                 else if (trimmed.StartsWith("- Action: "))
+                                                 {
+                                                     if (hasCurrentMapping)
+                                                     {
+                                                         Mappings.Add(currentMapping);
+                                                     }
+                                                     currentMapping = ActionKeyMapping();
+                                                     currentMapping.Action.Name = trimmed.Substr(10);
+                                                     hasCurrentMapping = true;
+                                                 }
+                                                 else if (trimmed.StartsWith("ValueType: ") && hasCurrentMapping)
+                                                 {
+                                                     currentMapping.Action.ValueType =
+                                                         TECast<EInputActionValueType>(trimmed.Substr(11).ToInt());
+                                                 }
+                                                 else if (trimmed.StartsWith("BindingType: ") && hasCurrentMapping)
+                                                 {
+                                                     currentMapping.BindingType =
+                                                         TECast<EInputBindingType>(trimmed.Substr(13).ToInt());
+                                                 }
+                                                 else if (trimmed.StartsWith("Code: ") && hasCurrentMapping)
+                                                 {
+                                                     currentMapping.Code = TECast<uint32_t>(trimmed.Substr(6).ToInt());
+                                                 }
+                                                 else if (trimmed.StartsWith("Remappable: ") && hasCurrentMapping)
+                                                 {
+                                                     currentMapping.IsRemappable = trimmed.Contains("true");
+                                                 }
+                                                 else if (trimmed.StartsWith("ScaleNegate: ") && hasCurrentMapping)
+                                                 {
+                                                     currentMapping.Modifier.ScaleNegate = trimmed.Contains("true");
+                                                 }
+                                                 else if (trimmed.StartsWith("Multiplier: ") && hasCurrentMapping)
+                                                 {
+                                                     currentMapping.Modifier.Multiplier = trimmed.Substr(12).ToFloat();
+                                                 }
+                                                 else if (trimmed.StartsWith("Deadzone: ") && hasCurrentMapping)
+                                                 {
+                                                     currentMapping.Modifier.Deadzone = trimmed.Substr(10).ToFloat();
+                                                 }
+                                                 return true;
+                                             });
 
     if (hasCurrentMapping)
     {

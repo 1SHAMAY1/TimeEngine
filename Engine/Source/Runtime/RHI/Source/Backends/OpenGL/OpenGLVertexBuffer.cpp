@@ -50,15 +50,9 @@ OpenGLVertexBuffer::~OpenGLVertexBuffer()
     }
 }
 
-void OpenGLVertexBuffer::Bind() const
-{
-    glBindBuffer(GL_ARRAY_BUFFER, m_RendererID);
-}
+void OpenGLVertexBuffer::Bind() const { glBindBuffer(GL_ARRAY_BUFFER, m_RendererID); }
 
-void OpenGLVertexBuffer::Unbind() const
-{
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-}
+void OpenGLVertexBuffer::Unbind() const { glBindBuffer(GL_ARRAY_BUFFER, 0); }
 
 void OpenGLVertexBuffer::SetData(const void *data, uint32_t size)
 {

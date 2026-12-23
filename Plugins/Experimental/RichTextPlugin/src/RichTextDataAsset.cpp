@@ -45,8 +45,8 @@ TEString RichTextDataAsset::SerializeRowString() const
            (m_Style.Italic ? "1|" : "0|") + (m_Style.Underline ? "1|" : "0|") + (m_Style.Strikethrough ? "1|" : "0|") +
            TEString::FromInt(static_cast<int>(m_Style.Effect)) + "|" + TEString::FromFloat(m_Style.EffectParams.x) +
            " " + TEString::FromFloat(m_Style.EffectParams.y) + " " + TEString::FromFloat(m_Style.EffectParams.z) + " " +
-           TEString::FromFloat(m_Style.EffectParams.w) + "|" + TEString::FromUInt64(m_Style.IconTexture) +
-           "|" + m_Style.SpriteName + "|" + m_Style.LinkID;
+           TEString::FromFloat(m_Style.EffectParams.w) + "|" + TEString::FromUInt64(m_Style.IconTexture) + "|" +
+           m_Style.SpriteName + "|" + m_Style.LinkID;
 }
 
 bool RichTextDataAsset::DeserializeRowString(const TEString &rowStr)

@@ -42,16 +42,22 @@ public:
     // Primitives
     void DrawQuad(const TEVector2 &position, const TEVector2 &size, const TEColor &color);
     void DrawQuad(const TEVector &position, const TEVector2 &size, const TEColor &color);
-    void DrawQuad(const TEVector2 &position, const TEVector2 &size, const TERef<Texture> &texture, float tilingFactor = 1.0f, const TEColor &tintColor = TEColor::White());
-    void DrawQuad(const TEVector &position, const TEVector2 &size, const TERef<Texture> &texture, float tilingFactor = 1.0f, const TEColor &tintColor = TEColor::White());
+    void DrawQuad(const TEVector2 &position, const TEVector2 &size, const TERef<Texture> &texture,
+                  float tilingFactor = 1.0f, const TEColor &tintColor = TEColor::White());
+    void DrawQuad(const TEVector &position, const TEVector2 &size, const TERef<Texture> &texture,
+                  float tilingFactor = 1.0f, const TEColor &tintColor = TEColor::White());
     void DrawQuad(const TEMatrix4 &transform, const TEColor &color, int entityID = -1);
-    void DrawQuad(const TEMatrix4 &transform, const TERef<Texture> &texture, float tilingFactor = 1.0f, const TEColor &tintColor = TEColor::White(), int entityID = -1);
+    void DrawQuad(const TEMatrix4 &transform, const TERef<Texture> &texture, float tilingFactor = 1.0f,
+                  const TEColor &tintColor = TEColor::White(), int entityID = -1);
 
     // Rotated Quads
     void DrawRotatedQuad(const TEVector2 &position, const TEVector2 &size, float rotation, const TEColor &color);
     void DrawRotatedQuad(const TEVector &position, const TEVector2 &size, float rotation, const TEColor &color);
-    void DrawRotatedQuad(const TEVector2 &position, const TEVector2 &size, float rotation, const TERef<Texture> &texture, float tilingFactor = 1.0f, const TEColor &tintColor = TEColor::White());
-    void DrawRotatedQuad(const TEVector &position, const TEVector2 &size, float rotation, const TERef<Texture> &texture, float tilingFactor = 1.0f, const TEColor &tintColor = TEColor::White());
+    void DrawRotatedQuad(const TEVector2 &position, const TEVector2 &size, float rotation,
+                         const TERef<Texture> &texture, float tilingFactor = 1.0f,
+                         const TEColor &tintColor = TEColor::White());
+    void DrawRotatedQuad(const TEVector &position, const TEVector2 &size, float rotation, const TERef<Texture> &texture,
+                         float tilingFactor = 1.0f, const TEColor &tintColor = TEColor::White());
 
     // Sub-Rect (Atlas / Tilemap / SpriteSheet) Quads
     void DrawQuadSubRect(const TEVector2 &position, const TEVector2 &size, const TERef<Texture> &texture,
@@ -61,7 +67,8 @@ public:
                                 const TEColor &tintColor = TEColor::White(), int entityID = -1);
 
     // Shapes & Primitives
-    void DrawTriangle(const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3, const TEColor &color = TEColor::White());
+    void DrawTriangle(const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3,
+                      const TEColor &color = TEColor::White());
     void DrawCircle(const TEVector2 &center, float radius, const TEColor &color = TEColor::White());
     void DrawLine(const TEVector2 &p1, const TEVector2 &p2, float thickness, const TEColor &color);
     void DrawLight(const class LightComponent &light, const TEVector2 &position, float rotation = 0.0f);

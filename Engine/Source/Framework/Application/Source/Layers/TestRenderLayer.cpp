@@ -11,10 +11,7 @@ TestRenderLayer::TestRenderLayer(const TEString &name) : Layer(name) {}
 
 TestRenderLayer::~TestRenderLayer() {}
 
-void TestRenderLayer::OnAttach()
-{
-    TE_CORE_INFO("TestRenderLayer::OnAttach initialized.");
-}
+void TestRenderLayer::OnAttach() { TE_CORE_INFO("TestRenderLayer::OnAttach initialized."); }
 
 void TestRenderLayer::OnDetach()
 {
@@ -57,8 +54,10 @@ void TestRenderLayer::OnRender()
     m_Renderer2D->BeginFrame(viewProjection);
 
     // 1. Rotating Quads
-    m_Renderer2D->DrawRotatedQuad(TEVector2(-250.0f, 0.0f), TEVector2(140.0f, 140.0f), m_Rotation, TEColor(0.2f, 0.8f, 1.0f, 1.0f));
-    m_Renderer2D->DrawRotatedQuad(TEVector2(-250.0f, 0.0f), TEVector2(70.0f, 70.0f), -m_Rotation * 2.0f, TEColor(1.0f, 0.9f, 0.2f, 1.0f));
+    m_Renderer2D->DrawRotatedQuad(TEVector2(-250.0f, 0.0f), TEVector2(140.0f, 140.0f), m_Rotation,
+                                  TEColor(0.2f, 0.8f, 1.0f, 1.0f));
+    m_Renderer2D->DrawRotatedQuad(TEVector2(-250.0f, 0.0f), TEVector2(70.0f, 70.0f), -m_Rotation * 2.0f,
+                                  TEColor(1.0f, 0.9f, 0.2f, 1.0f));
 
     // 2. Static Center Quad
     m_Renderer2D->DrawQuad(TEVector2(0.0f, 0.0f), TEVector2(100.0f, 100.0f), TEColor(1.0f, 0.5f, 0.1f, 1.0f));
@@ -76,8 +75,10 @@ void TestRenderLayer::OnRender()
     m_Renderer2D->DrawCircleOutline(TEVector2(0.0f, -200.0f), 60.0f, 4.0f, TEColor(0.9f, 0.9f, 0.2f, 1.0f));
 
     // 5. Lines
-    m_Renderer2D->DrawLine(TEVector2(-halfW + 40.0f, -halfH + 40.0f), TEVector2(halfW - 40.0f, halfH - 40.0f), 3.0f, TEColor(0.5f, 0.5f, 0.5f, 0.7f));
-    m_Renderer2D->DrawLine(TEVector2(-halfW + 40.0f, halfH - 40.0f), TEVector2(halfW - 40.0f, -halfH + 40.0f), 3.0f, TEColor(0.8f, 0.3f, 0.9f, 0.7f));
+    m_Renderer2D->DrawLine(TEVector2(-halfW + 40.0f, -halfH + 40.0f), TEVector2(halfW - 40.0f, halfH - 40.0f), 3.0f,
+                           TEColor(0.5f, 0.5f, 0.5f, 0.7f));
+    m_Renderer2D->DrawLine(TEVector2(-halfW + 40.0f, halfH - 40.0f), TEVector2(halfW - 40.0f, -halfH + 40.0f), 3.0f,
+                           TEColor(0.8f, 0.3f, 0.9f, 0.7f));
 
     m_Renderer2D->EndFrame();
     m_Renderer2D->Flush();
@@ -85,7 +86,4 @@ void TestRenderLayer::OnRender()
 
 void TestRenderLayer::OnTimeGUIRender() {}
 
-void TestRenderLayer::OnEvent(Event &event)
-{
-    (void)event;
-}
+void TestRenderLayer::OnEvent(Event &event) { (void)event; }

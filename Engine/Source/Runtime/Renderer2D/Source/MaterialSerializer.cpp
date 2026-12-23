@@ -6,100 +6,130 @@
 
 namespace
 {
-    TEString DomainToString(EMaterialDomain d)
+TEString DomainToString(EMaterialDomain d)
+{
+    switch (d)
     {
-        switch (d)
-        {
-        case EMaterialDomain::Surface3D: return "Surface3D";
-        case EMaterialDomain::UI: return "UI";
-        case EMaterialDomain::PostProcess: return "PostProcess";
-        case EMaterialDomain::Particle: return "Particle";
-        default: return "Surface2D";
-        }
+    case EMaterialDomain::Surface3D:
+        return "Surface3D";
+    case EMaterialDomain::UI:
+        return "UI";
+    case EMaterialDomain::PostProcess:
+        return "PostProcess";
+    case EMaterialDomain::Particle:
+        return "Particle";
+    default:
+        return "Surface2D";
     }
+}
 
-    EMaterialDomain StringToDomain(const TEString &s)
-    {
-        if (s == "Surface3D") return EMaterialDomain::Surface3D;
-        if (s == "UI") return EMaterialDomain::UI;
-        if (s == "PostProcess") return EMaterialDomain::PostProcess;
-        if (s == "Particle") return EMaterialDomain::Particle;
-        return EMaterialDomain::Surface2D;
-    }
+EMaterialDomain StringToDomain(const TEString &s)
+{
+    if (s == "Surface3D")
+        return EMaterialDomain::Surface3D;
+    if (s == "UI")
+        return EMaterialDomain::UI;
+    if (s == "PostProcess")
+        return EMaterialDomain::PostProcess;
+    if (s == "Particle")
+        return EMaterialDomain::Particle;
+    return EMaterialDomain::Surface2D;
+}
 
-    TEString EvalModeToString(EMaterialEvalMode m)
+TEString EvalModeToString(EMaterialEvalMode m)
+{
+    switch (m)
     {
-        switch (m)
-        {
-        case EMaterialEvalMode::GPU: return "GPU";
-        case EMaterialEvalMode::CPU: return "CPU";
-        case EMaterialEvalMode::Hybrid: return "Hybrid";
-        default: return "Auto";
-        }
+    case EMaterialEvalMode::GPU:
+        return "GPU";
+    case EMaterialEvalMode::CPU:
+        return "CPU";
+    case EMaterialEvalMode::Hybrid:
+        return "Hybrid";
+    default:
+        return "Auto";
     }
+}
 
-    EMaterialEvalMode StringToEvalMode(const TEString &s)
-    {
-        if (s == "GPU") return EMaterialEvalMode::GPU;
-        if (s == "CPU") return EMaterialEvalMode::CPU;
-        if (s == "Hybrid") return EMaterialEvalMode::Hybrid;
-        return EMaterialEvalMode::Auto;
-    }
+EMaterialEvalMode StringToEvalMode(const TEString &s)
+{
+    if (s == "GPU")
+        return EMaterialEvalMode::GPU;
+    if (s == "CPU")
+        return EMaterialEvalMode::CPU;
+    if (s == "Hybrid")
+        return EMaterialEvalMode::Hybrid;
+    return EMaterialEvalMode::Auto;
+}
 
-    TEString BlendModeToString(EMaterialBlendMode b)
+TEString BlendModeToString(EMaterialBlendMode b)
+{
+    switch (b)
     {
-        switch (b)
-        {
-        case EMaterialBlendMode::Opaque: return "Opaque";
-        case EMaterialBlendMode::Additive: return "Additive";
-        case EMaterialBlendMode::Multiply: return "Multiply";
-        case EMaterialBlendMode::PremultipliedAlpha: return "PremultipliedAlpha";
-        default: return "AlphaBlend";
-        }
+    case EMaterialBlendMode::Opaque:
+        return "Opaque";
+    case EMaterialBlendMode::Additive:
+        return "Additive";
+    case EMaterialBlendMode::Multiply:
+        return "Multiply";
+    case EMaterialBlendMode::PremultipliedAlpha:
+        return "PremultipliedAlpha";
+    default:
+        return "AlphaBlend";
     }
+}
 
-    EMaterialBlendMode StringToBlendMode(const TEString &s)
-    {
-        if (s == "Opaque") return EMaterialBlendMode::Opaque;
-        if (s == "Additive") return EMaterialBlendMode::Additive;
-        if (s == "Multiply") return EMaterialBlendMode::Multiply;
-        if (s == "PremultipliedAlpha") return EMaterialBlendMode::PremultipliedAlpha;
-        return EMaterialBlendMode::AlphaBlend;
-    }
+EMaterialBlendMode StringToBlendMode(const TEString &s)
+{
+    if (s == "Opaque")
+        return EMaterialBlendMode::Opaque;
+    if (s == "Additive")
+        return EMaterialBlendMode::Additive;
+    if (s == "Multiply")
+        return EMaterialBlendMode::Multiply;
+    if (s == "PremultipliedAlpha")
+        return EMaterialBlendMode::PremultipliedAlpha;
+    return EMaterialBlendMode::AlphaBlend;
+}
 
-    TEString CullModeToString(EMaterialCullMode c)
+TEString CullModeToString(EMaterialCullMode c)
+{
+    switch (c)
     {
-        switch (c)
-        {
-        case EMaterialCullMode::Back: return "Back";
-        case EMaterialCullMode::Front: return "Front";
-        default: return "None";
-        }
+    case EMaterialCullMode::Back:
+        return "Back";
+    case EMaterialCullMode::Front:
+        return "Front";
+    default:
+        return "None";
     }
+}
 
-    EMaterialCullMode StringToCullMode(const TEString &s)
-    {
-        if (s == "Back") return EMaterialCullMode::Back;
-        if (s == "Front") return EMaterialCullMode::Front;
-        return EMaterialCullMode::None;
-    }
+EMaterialCullMode StringToCullMode(const TEString &s)
+{
+    if (s == "Back")
+        return EMaterialCullMode::Back;
+    if (s == "Front")
+        return EMaterialCullMode::Front;
+    return EMaterialCullMode::None;
+}
 
-    TEString ColorToString(const TEColor &color)
-    {
-        auto c = color.GetValue();
-        return TEString::FromFloat(c.r) + " " + TEString::FromFloat(c.g) + " " +
-               TEString::FromFloat(c.b) + " " + TEString::FromFloat(c.a);
-    }
+TEString ColorToString(const TEColor &color)
+{
+    auto c = color.GetValue();
+    return TEString::FromFloat(c.r) + " " + TEString::FromFloat(c.g) + " " + TEString::FromFloat(c.b) + " " +
+           TEString::FromFloat(c.a);
+}
 
-    TEColor StringToColor(const TEString &s)
-    {
-        TEArray<TEString> parts = s.Split(' ');
-        float32 r = parts.Num() > 0 ? parts[0].ToFloat() : 1.0f;
-        float32 g = parts.Num() > 1 ? parts[1].ToFloat() : 1.0f;
-        float32 b = parts.Num() > 2 ? parts[2].ToFloat() : 1.0f;
-        float32 a = parts.Num() > 3 ? parts[3].ToFloat() : 1.0f;
-        return TEColor(r, g, b, a);
-    }
+TEColor StringToColor(const TEString &s)
+{
+    TEArray<TEString> parts = s.Split(' ');
+    float32 r = parts.Num() > 0 ? parts[0].ToFloat() : 1.0f;
+    float32 g = parts.Num() > 1 ? parts[1].ToFloat() : 1.0f;
+    float32 b = parts.Num() > 2 ? parts[2].ToFloat() : 1.0f;
+    float32 a = parts.Num() > 3 ? parts[3].ToFloat() : 1.0f;
+    return TEColor(r, g, b, a);
+}
 } // namespace
 
 MaterialSerializer::MaterialSerializer(const TERef<Material> &material) : m_Material(material) {}
@@ -274,7 +304,8 @@ bool MaterialSerializer::Deserialize(const TEString &filepath)
                                   else if (line.StartsWith("Shader: "))
                                       m_Material->SetShaderPath(line.Substr(8).Trim());
                                   else if (line.StartsWith("BlendMode: "))
-                                      m_Material->GetRenderState().BlendMode = StringToBlendMode(line.Substr(11).Trim());
+                                      m_Material->GetRenderState().BlendMode =
+                                          StringToBlendMode(line.Substr(11).Trim());
                                   else if (line.StartsWith("CullMode: "))
                                       m_Material->GetRenderState().CullMode = StringToCullMode(line.Substr(10).Trim());
                                   else if (line.StartsWith("DepthTest: "))

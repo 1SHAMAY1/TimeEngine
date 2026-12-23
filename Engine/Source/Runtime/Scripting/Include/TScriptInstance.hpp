@@ -35,13 +35,7 @@ struct TE_API TScriptInstance
         return Interpreter.CallFunction(name, args);
     }
 
-    TScriptValue GetPropertyValue(const TEString &name) const
-    {
-        return Interpreter.GetPropertyValue(name);
-    }
+    TScriptValue GetPropertyValue(const TEString &name) const { return Interpreter.GetPropertyValue(name); }
 
-    void SetPropertyValue(const TEString &name, const TScriptValue &val)
-    {
-        Interpreter.SetPropertyValue(name, val);
-    }
+    void SetPropertyValue(const TEString &name, const TScriptValue &val) { Interpreter.SetPropertyValue(name, val); }
 };

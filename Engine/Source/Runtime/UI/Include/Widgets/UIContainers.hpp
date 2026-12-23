@@ -42,7 +42,8 @@ enum class EUIStackOrientation
 class TE_API UIStackBox : public UIWidget
 {
 public:
-    UIStackBox(EUIStackOrientation orientation = EUIStackOrientation::Vertical, float spacing = 4.0f, const TEString &id = "##UIStackBox")
+    UIStackBox(EUIStackOrientation orientation = EUIStackOrientation::Vertical, float spacing = 4.0f,
+               const TEString &id = "##UIStackBox")
         : UIWidget(id), m_Orientation(orientation), m_Spacing(spacing)
     {
     }
@@ -138,10 +139,11 @@ public:
         if (m_TextureID != 0)
         {
             TEVector2 screenPos = TimeGUI::GetCursorScreenPos();
-            TEVector4 margins(m_NineSliceMargins.Left, m_NineSliceMargins.Top, m_NineSliceMargins.Right, m_NineSliceMargins.Bottom);
-            TimeGUI::DrawImageNineSlice(reinterpret_cast<TimeGUI::TimeGUITextureID>(static_cast<uintptr_t>(m_TextureID)),
-                                        screenPos, m_Size, margins, m_TextureSize,
-                                        m_BgColor.value_or(TEVector4(1.0f, 1.0f, 1.0f, 1.0f)));
+            TEVector4 margins(m_NineSliceMargins.Left, m_NineSliceMargins.Top, m_NineSliceMargins.Right,
+                              m_NineSliceMargins.Bottom);
+            TimeGUI::DrawImageNineSlice(
+                reinterpret_cast<TimeGUI::TimeGUITextureID>(static_cast<uintptr_t>(m_TextureID)), screenPos, m_Size,
+                margins, m_TextureSize, m_BgColor.value_or(TEVector4(1.0f, 1.0f, 1.0f, 1.0f)));
         }
 
         int pushedVars = 0;
@@ -274,7 +276,8 @@ public:
     void SetInputActionName(const TEString &actionName) { m_InputActionName = actionName; }
     const TEString &GetInputActionName() const { return m_InputActionName; }
 
-    void SetNineSliceTexture(uint32_t textureId, const UIMargin &margins = UIMargin(), const TEVector2 &texSize = {0.0f, 0.0f})
+    void SetNineSliceTexture(uint32_t textureId, const UIMargin &margins = UIMargin(),
+                             const TEVector2 &texSize = {0.0f, 0.0f})
     {
         m_TextureID = textureId;
         m_NineSliceMargins = margins;
@@ -356,12 +359,15 @@ protected:
             TEVector2 sz(m_Size.x > 0.0f ? m_Size.x : 120.0f, m_Size.y > 0.0f ? m_Size.y : 35.0f);
             clicked = TimeGUI::InvisibleButton(displayLabel + "##" + m_ID, sz, 0);
             float mul = TimeGUI::IsItemActive() ? 0.88f : (TimeGUI::IsItemHovered() ? 1.12f : 1.0f);
-            TEVector4 baseCol = m_CustomNormalColor.has_value() ? m_CustomNormalColor.value() : TEVector4(1.0f, 1.0f, 1.0f, 1.0f);
+            TEVector4 baseCol =
+                m_CustomNormalColor.has_value() ? m_CustomNormalColor.value() : TEVector4(1.0f, 1.0f, 1.0f, 1.0f);
             TEVector4 tint(Clamp(baseCol.x * mul, 0.0f, 1.0f), Clamp(baseCol.y * mul, 0.0f, 1.0f),
                            Clamp(baseCol.z * mul, 0.0f, 1.0f), baseCol.w);
-            TEVector4 m(m_NineSliceMargins.Left, m_NineSliceMargins.Top, m_NineSliceMargins.Right, m_NineSliceMargins.Bottom);
-            TimeGUI::DrawImageNineSlice(reinterpret_cast<TimeGUI::TimeGUITextureID>(static_cast<uintptr_t>(m_TextureID)),
-                                        pos, sz, m, m_TextureSize, tint);
+            TEVector4 m(m_NineSliceMargins.Left, m_NineSliceMargins.Top, m_NineSliceMargins.Right,
+                        m_NineSliceMargins.Bottom);
+            TimeGUI::DrawImageNineSlice(
+                reinterpret_cast<TimeGUI::TimeGUITextureID>(static_cast<uintptr_t>(m_TextureID)), pos, sz, m,
+                m_TextureSize, tint);
             TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
             TEVector2 tSz = TimeGUI::CalcTextSize(displayLabel);
             dl.AddText(TEVector2(pos.x + (sz.x - tSz.x) * 0.5f, pos.y + (sz.y - tSz.y) * 0.5f),

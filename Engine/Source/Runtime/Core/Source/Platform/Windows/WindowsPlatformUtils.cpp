@@ -281,8 +281,8 @@ bool PlatformUtils::KillProcess(uint32_t processId)
     return result == TRUE;
 }
 
-bool PlatformUtils::ExecuteProcess(const TEString &command, const TEString &workingDir,
-                                   int &outExitCode, TEString &outStdOut, TEString &outStdErr)
+bool PlatformUtils::ExecuteProcess(const TEString &command, const TEString &workingDir, int &outExitCode,
+                                   TEString &outStdOut, TEString &outStdErr)
 {
     SECURITY_ATTRIBUTES sa;
     sa.nLength = sizeof(SECURITY_ATTRIBUTES);
@@ -294,8 +294,7 @@ bool PlatformUtils::ExecuteProcess(const TEString &command, const TEString &work
     HANDLE hStdErrRead = NULL;
     HANDLE hStdErrWrite = NULL;
 
-    if (!CreatePipe(&hStdOutRead, &hStdOutWrite, &sa, 0) ||
-        !CreatePipe(&hStdErrRead, &hStdErrWrite, &sa, 0))
+    if (!CreatePipe(&hStdOutRead, &hStdOutWrite, &sa, 0) || !CreatePipe(&hStdErrRead, &hStdErrWrite, &sa, 0))
     {
         outExitCode = -1;
         outStdErr = "Failed to create process pipes";
@@ -318,8 +317,7 @@ bool PlatformUtils::ExecuteProcess(const TEString &command, const TEString &work
     TEString cmdCopy = command;
     const char *dirPtr = workingDir.IsEmpty() ? NULL : workingDir.c_str();
 
-    BOOL success = CreateProcessA(NULL, cmdCopy.Data(), NULL, NULL, TRUE,
-                                  CREATE_NO_WINDOW, NULL, dirPtr, &si, &pi);
+    BOOL success = CreateProcessA(NULL, cmdCopy.Data(), NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, dirPtr, &si, &pi);
 
     CloseHandle(hStdOutWrite);
     CloseHandle(hStdErrWrite);
@@ -336,13 +334,15 @@ bool PlatformUtils::ExecuteProcess(const TEString &command, const TEString &work
     TEArray<uint8_t> readBuf;
     readBuf.Resize(4096);
     DWORD bytesRead = 0;
-    while (ReadFile(hStdOutRead, readBuf.Data(), static_cast<DWORD>(readBuf.Num() - 1), &bytesRead, NULL) && bytesRead > 0)
+    while (ReadFile(hStdOutRead, readBuf.Data(), static_cast<DWORD>(readBuf.Num() - 1), &bytesRead, NULL) &&
+           bytesRead > 0)
     {
         readBuf[bytesRead] = 0;
         outStdOut.Append(reinterpret_cast<const char *>(readBuf.Data()));
     }
 
-    while (ReadFile(hStdErrRead, readBuf.Data(), static_cast<DWORD>(readBuf.Num() - 1), &bytesRead, NULL) && bytesRead > 0)
+    while (ReadFile(hStdErrRead, readBuf.Data(), static_cast<DWORD>(readBuf.Num() - 1), &bytesRead, NULL) &&
+           bytesRead > 0)
     {
         readBuf[bytesRead] = 0;
         outStdErr.Append(reinterpret_cast<const char *>(readBuf.Data()));

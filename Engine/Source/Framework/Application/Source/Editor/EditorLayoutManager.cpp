@@ -65,11 +65,13 @@ void EditorLayoutManager::BuildDefaultTopology(unsigned int dockspaceID)
 
     // Query registered panels and sort them by priority for deterministic tab ordering
     TEArray<TERef<IEditorPanel>> panels = EditorPanelRegistry::GetPanels();
-    panels.Sort([](const TERef<IEditorPanel> &a, const TERef<IEditorPanel> &b) {
-        if (!a || !b)
-            return a != nullptr;
-        return a->GetDefaultDockPriority() < b->GetDefaultDockPriority();
-    });
+    panels.Sort(
+        [](const TERef<IEditorPanel> &a, const TERef<IEditorPanel> &b)
+        {
+            if (!a || !b)
+                return a != nullptr;
+            return a->GetDefaultDockPriority() < b->GetDefaultDockPriority();
+        });
 
     for (const auto &panel : panels)
     {

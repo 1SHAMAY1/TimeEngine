@@ -88,7 +88,7 @@ bool OpenGLESFramebuffer::ReadPixels(uint32_t attachmentIndex, TEArray<uint8> &o
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, m_RendererID);
     glReadBuffer(GL_COLOR_ATTACHMENT0);
-    glReadPixels(0, 0, TECast<GLsizei>(m_Specification.Width), TECast<GLsizei>(m_Specification.Height),
-                 GL_RGBA, GL_UNSIGNED_BYTE, outRGBA.Data());
+    glReadPixels(0, 0, TECast<GLsizei>(m_Specification.Width), TECast<GLsizei>(m_Specification.Height), GL_RGBA,
+                 GL_UNSIGNED_BYTE, outRGBA.Data());
     return true;
 }

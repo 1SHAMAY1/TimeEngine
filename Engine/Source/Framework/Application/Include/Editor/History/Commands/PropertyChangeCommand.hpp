@@ -1,8 +1,7 @@
 #pragma once
 #include "Editor/History/IEditorCommand.hpp"
 
-template <typename T>
-class TE_API PropertyChangeCommand : public IEditorCommand
+template <typename T> class TE_API PropertyChangeCommand : public IEditorCommand
 {
 public:
     PropertyChangeCommand(const TEString &propertyName, T *targetPtr, const T &oldVal, const T &newVal,
@@ -32,10 +31,7 @@ public:
         }
     }
 
-    TEString GetDescription() const override
-    {
-        return "Edit Property '" + m_PropertyName + "'";
-    }
+    TEString GetDescription() const override { return "Edit Property '" + m_PropertyName + "'"; }
 
     bool CanMergeWith(const IEditorCommand *other) const override
     {

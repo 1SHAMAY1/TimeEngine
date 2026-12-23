@@ -5,27 +5,29 @@
 
 namespace
 {
-    TEMap<int, UICodeEdit::SyntaxHighlighterFn> &GetDefaultHighlighters()
-    {
-        static TEMap<int, UICodeEdit::SyntaxHighlighterFn> s_Highlighters;
-        return s_Highlighters;
-    }
-
-    TEMap<int, UICodeEdit::CompletionProviderFn> &GetDefaultCompletionProviders()
-    {
-        static TEMap<int, UICodeEdit::CompletionProviderFn> s_Providers;
-        return s_Providers;
-    }
+TEMap<int, UICodeEdit::SyntaxHighlighterFn> &GetDefaultHighlighters()
+{
+    static TEMap<int, UICodeEdit::SyntaxHighlighterFn> s_Highlighters;
+    return s_Highlighters;
 }
+
+TEMap<int, UICodeEdit::CompletionProviderFn> &GetDefaultCompletionProviders()
+{
+    static TEMap<int, UICodeEdit::CompletionProviderFn> s_Providers;
+    return s_Providers;
+}
+} // namespace
 
 static TEString ResolveSnippetPlaceholders(TEString toInsert)
 {
     while (true)
     {
         size_t pStart = toInsert.Find("${");
-        if (pStart == TEString::npos) break;
+        if (pStart == TEString::npos)
+            break;
         size_t pEnd = toInsert.Find("}", (int)pStart);
-        if (pEnd == TEString::npos) break;
+        if (pEnd == TEString::npos)
+            break;
         size_t colonPos = toInsert.Find(":", (int)pStart);
         TEString inner;
         if (colonPos != TEString::npos && colonPos < pEnd)
@@ -155,20 +157,11 @@ void UICodeEdit::SetSyntaxHighlighter(SyntaxHighlighterFn fn)
     InvalidateHighlightCache();
 }
 
-void UICodeEdit::SetCompletionProvider(CompletionProviderFn fn)
-{
-    m_CompletionProvider = fn;
-}
+void UICodeEdit::SetCompletionProvider(CompletionProviderFn fn) { m_CompletionProvider = fn; }
 
-void UICodeEdit::SetExtraCompletions(const TEArray<CodeCompletionItem> &items)
-{
-    m_ExtraCompletions = items;
-}
+void UICodeEdit::SetExtraCompletions(const TEArray<CodeCompletionItem> &items) { m_ExtraCompletions = items; }
 
-void UICodeEdit::ClearExtraCompletions()
-{
-    m_ExtraCompletions.Clear();
-}
+void UICodeEdit::ClearExtraCompletions() { m_ExtraCompletions.Clear(); }
 
 void UICodeEdit::SetDiagnostics(const TEArray<CodeDiagnostic> &diagnostics)
 {
@@ -213,10 +206,7 @@ void UICodeEdit::SetErrorMarker(int line, const TEString &message)
     }
 }
 
-void UICodeEdit::ClearErrorMarkers()
-{
-    ClearDiagnostics();
-}
+void UICodeEdit::ClearErrorMarkers() { ClearDiagnostics(); }
 
 void UICodeEdit::ToggleBreakpoint(int line)
 {
@@ -338,10 +328,7 @@ void UICodeEdit::SyncFullTextFromLines()
     }
 }
 
-void UICodeEdit::InvalidateHighlightCache()
-{
-    m_TokenCacheDirty = true;
-}
+void UICodeEdit::InvalidateHighlightCache() { m_TokenCacheDirty = true; }
 
 void UICodeEdit::RebuildHighlightCacheIfNeeded() const
 {
@@ -376,8 +363,7 @@ void UICodeEdit::RebuildHighlightCacheIfNeeded() const
     m_TokenCacheDirty = false;
 }
 
-TEArray<CodeCompletionItem> UICodeEdit::GetMergedCompletions(const TEString &prefix,
-                                                             const TEString &linePrefix) const
+TEArray<CodeCompletionItem> UICodeEdit::GetMergedCompletions(const TEString &prefix, const TEString &linePrefix) const
 {
     TEArray<CodeCompletionItem> results;
     if (m_Language == ECodeLanguage::Plain)
@@ -700,7 +686,10 @@ void UICodeEdit::HandleKeyboardInput()
     }
     if (ctrl && TimeGUI::IsKeyPressed(TimeGUIKey_Z))
     {
-        if (shift) Redo(); else Undo();
+        if (shift)
+            Redo();
+        else
+            Undo();
         return;
     }
     if (ctrl && TimeGUI::IsKeyPressed(TimeGUIKey_Y))
@@ -825,7 +814,8 @@ void UICodeEdit::HandleKeyboardInput()
     {
         if (m_ShowAutoComplete)
         {
-            TEString linePrefix = (m_Cursor.Line < (int)m_Lines.Num()) ? m_Lines[m_Cursor.Line].Substr(0, m_Cursor.Col) : "";
+            TEString linePrefix =
+                (m_Cursor.Line < (int)m_Lines.Num()) ? m_Lines[m_Cursor.Line].Substr(0, m_Cursor.Col) : "";
             auto completions = GetMergedCompletions(m_CurrentWordPrefix, linePrefix);
             if (!completions.IsEmpty())
             {
@@ -954,17 +944,20 @@ void UICodeEdit::HandleKeyboardInput()
                 if (m_Language != ECodeLanguage::Plain && ch == '(')
                 {
                     InsertTextAtCursor("()");
-                    if (m_Cursor.Col > 0) m_Cursor.Col--;
+                    if (m_Cursor.Col > 0)
+                        m_Cursor.Col--;
                 }
                 else if (m_Language != ECodeLanguage::Plain && ch == '{')
                 {
                     const TEString &curLine = m_Lines[m_Cursor.Line];
-                    char prevCh = (m_Cursor.Col > 0 && m_Cursor.Col <= (int)curLine.Length()) ? curLine[m_Cursor.Col - 1] : '\0';
+                    char prevCh =
+                        (m_Cursor.Col > 0 && m_Cursor.Col <= (int)curLine.Length()) ? curLine[m_Cursor.Col - 1] : '\0';
                     char nextCh = (m_Cursor.Col < (int)curLine.Length()) ? curLine[m_Cursor.Col] : '\0';
                     if (prevCh != '{' && nextCh != '}')
                     {
                         InsertTextAtCursor("{}");
-                        if (m_Cursor.Col > 0) m_Cursor.Col--;
+                        if (m_Cursor.Col > 0)
+                            m_Cursor.Col--;
                     }
                     else
                     {
@@ -974,7 +967,8 @@ void UICodeEdit::HandleKeyboardInput()
                 else if (m_Language != ECodeLanguage::Plain && ch == '"')
                 {
                     InsertTextAtCursor("\"\"");
-                    if (m_Cursor.Col > 0) m_Cursor.Col--;
+                    if (m_Cursor.Col > 0)
+                        m_Cursor.Col--;
                 }
                 else
                 {
@@ -1347,7 +1341,8 @@ void UICodeEdit::DrawSelf()
     // Autocomplete Floating Recommendation Overlay (Drawn on ForegroundDrawList so it never clips or steals focus)
     if (m_ShowAutoComplete && m_IsFocused && caretScreenPos.x > 0.0f)
     {
-        TEString linePrefix = (m_Cursor.Line < (int)m_Lines.Num()) ? m_Lines[m_Cursor.Line].Substr(0, m_Cursor.Col) : "";
+        TEString linePrefix =
+            (m_Cursor.Line < (int)m_Lines.Num()) ? m_Lines[m_Cursor.Line].Substr(0, m_Cursor.Col) : "";
         auto completions = GetMergedCompletions(m_CurrentWordPrefix, linePrefix);
         if (!completions.IsEmpty())
         {
@@ -1360,7 +1355,8 @@ void UICodeEdit::DrawSelf()
             for (int ci = 0; ci < maxShow; ++ci)
             {
                 float lw = TimeGUI::CalcTextSize(completions[ci].Label.c_str()).x;
-                if (lw > maxLabelW) maxLabelW = lw;
+                if (lw > maxLabelW)
+                    maxLabelW = lw;
             }
             float detailX = 56.0f + maxLabelW + 16.0f;
             float popupWidth = Max(360.0f, detailX + 175.0f);
@@ -1380,7 +1376,8 @@ void UICodeEdit::DrawSelf()
             TEVector2 pMax = pMin + TEVector2(popupWidth, popupHeight);
 
             // Soft drop shadow
-            fdl.AddRectFilled(pMin + TEVector2(3.0f, 3.0f), pMax + TEVector2(5.0f, 5.0f), TIMEGUI_COL32(0, 0, 0, 110), 6.0f);
+            fdl.AddRectFilled(pMin + TEVector2(3.0f, 3.0f), pMax + TEVector2(5.0f, 5.0f), TIMEGUI_COL32(0, 0, 0, 110),
+                              6.0f);
 
             // Background card with sleek border
             fdl.AddRectFilled(pMin, pMax, TIMEGUI_COL32(18, 22, 30, 245), 6.0f);
@@ -1396,8 +1393,8 @@ void UICodeEdit::DrawSelf()
                 TEVector2 rowMin(pMin.x + 3.0f, itemY);
                 TEVector2 rowMax(pMax.x - 3.0f, itemY + itemHeight);
 
-                bool isHovered = (mousePos.x >= rowMin.x && mousePos.x <= rowMax.x &&
-                                  mousePos.y >= rowMin.y && mousePos.y <= rowMax.y);
+                bool isHovered = (mousePos.x >= rowMin.x && mousePos.x <= rowMax.x && mousePos.y >= rowMin.y &&
+                                  mousePos.y <= rowMax.y);
 
                 if (isHovered)
                 {
@@ -1522,7 +1519,8 @@ void UICodeEdit::DrawDiagnosticsPanel()
             {
                 TEColor col = d.IsWarning ? TEColor(0.96f, 0.78f, 0.25f, 1.0f) : TEColor(0.95f, 0.35f, 0.35f, 1.0f);
                 TEString prefix = d.IsWarning ? "[Warning] Line " : "[Error] Line ";
-                TEString text = prefix + TEString::FromInt(d.Line) + ":" + TEString::FromInt(d.Column) + ": " + d.Message;
+                TEString text =
+                    prefix + TEString::FromInt(d.Line) + ":" + TEString::FromInt(d.Column) + ": " + d.Message;
                 if (!d.Suggestion.IsEmpty())
                 {
                     text += " [Suggestion: " + d.Suggestion + "]";

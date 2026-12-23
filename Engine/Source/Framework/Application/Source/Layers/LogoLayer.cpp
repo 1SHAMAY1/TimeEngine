@@ -6,7 +6,6 @@
 #include "MathUtils.hpp"
 #include "TimeGUI.hpp"
 
-
 LogoLayer::LogoLayer(const TEString &name) : Layer(name), m_ShouldClose(false)
 {
     m_StatusText = "Discovering Engine Plugins...";

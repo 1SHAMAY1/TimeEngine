@@ -566,7 +566,9 @@ void Scene::OnRenderRuntime(Renderer2D *renderer, uint32_t viewportWidth, uint32
                 worldPos = tc->Transform.Position;
             }
 
-            float aspect = (viewportHeight > 0) ? (static_cast<float>(viewportWidth) / static_cast<float>(viewportHeight)) : (16.0f / 9.0f);
+            float aspect = (viewportHeight > 0)
+                               ? (static_cast<float>(viewportWidth) / static_cast<float>(viewportHeight))
+                               : (16.0f / 9.0f);
             TEMatrix4 proj = cam->CalculateProjection(aspect);
             TEMatrix4 view = cam->CalculateView(worldPos);
             viewProjection = proj * view;
@@ -585,12 +587,15 @@ void Scene::OnRenderRuntime(Renderer2D *renderer, uint32_t viewportWidth, uint32
             if (tag && tc && tag->Tag.Contains("Camera", ESearchCase::IgnoreCase))
             {
                 float orthoSize = 5.0f;
-                float aspect = (viewportHeight > 0) ? (static_cast<float>(viewportWidth) / static_cast<float>(viewportHeight)) : (16.0f / 9.0f);
+                float aspect = (viewportHeight > 0)
+                                   ? (static_cast<float>(viewportWidth) / static_cast<float>(viewportHeight))
+                                   : (16.0f / 9.0f);
                 float halfWidth = orthoSize * aspect;
                 float halfHeight = orthoSize;
 
                 TEMatrix4 proj = TEMatrix4::Ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -1000.0f, 1000.0f);
-                TEMatrix4 view = TEMatrix4::Translate(TEMatrix4(1.0f), TEVector(-tc->Transform.Position.x, -tc->Transform.Position.y, 0.0f));
+                TEMatrix4 view = TEMatrix4::Translate(
+                    TEMatrix4(1.0f), TEVector(-tc->Transform.Position.x, -tc->Transform.Position.y, 0.0f));
                 viewProjection = proj * view;
                 foundCamera = true;
                 break;
@@ -615,8 +620,8 @@ void Scene::OnRenderRuntime(Renderer2D *renderer, uint32_t viewportWidth, uint32
         Entity entity(id, &m_EntityManager);
         if (auto *amb = entity.GetComponent<AmbientLightComponent>())
         {
-            renderer->SetAmbientGradient(amb->SkyColor, amb->HorizonColor, amb->GroundColor,
-                                         amb->Intensity, amb->HorizonHeight, amb->HorizonSpread);
+            renderer->SetAmbientGradient(amb->SkyColor, amb->HorizonColor, amb->GroundColor, amb->Intensity,
+                                         amb->HorizonHeight, amb->HorizonSpread);
             break;
         }
     }

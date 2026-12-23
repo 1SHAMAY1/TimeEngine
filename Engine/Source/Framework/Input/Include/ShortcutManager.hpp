@@ -37,15 +37,15 @@ inline bool HasModifier(KeyModifier mask, KeyModifier flag)
 
 struct TE_API Shortcut
 {
-    TEString ID;                                   // Unique key, e.g. "Editor.SaveAll", "Editor.Undo"
-    TEString DisplayName;                          // Human-readable title: "Save All", "Undo"
-    TEString Category = "General";                 // "File", "Edit", "Viewport", "PixelPaint", etc.
-    TEString Context = "Global";                   // Context/Scope name ("Global", "Editor", "PixelPaint")
-    KeyCode Key = 0;                               // Primary key (e.g. Key::S, Key::Z)
-    KeyModifier Modifiers = KeyModifier::None;     // Modifier mask (Ctrl, Shift, Alt)
-    TEFunction<void()> Callback = nullptr;         // Optional direct callback
-    TEFunction<bool()> IsContextActive = nullptr;  // Optional predicate to check if context is active
-    bool Enabled = true;                           // Master toggle
+    TEString ID;                                  // Unique key, e.g. "Editor.SaveAll", "Editor.Undo"
+    TEString DisplayName;                         // Human-readable title: "Save All", "Undo"
+    TEString Category = "General";                // "File", "Edit", "Viewport", "PixelPaint", etc.
+    TEString Context = "Global";                  // Context/Scope name ("Global", "Editor", "PixelPaint")
+    KeyCode Key = 0;                              // Primary key (e.g. Key::S, Key::Z)
+    KeyModifier Modifiers = KeyModifier::None;    // Modifier mask (Ctrl, Shift, Alt)
+    TEFunction<void()> Callback = nullptr;        // Optional direct callback
+    TEFunction<bool()> IsContextActive = nullptr; // Optional predicate to check if context is active
+    bool Enabled = true;                          // Master toggle
 };
 
 // Shortcut listener delegate: returns true if the event was consumed

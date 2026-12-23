@@ -54,11 +54,9 @@ bool ImGuiUIAPI::Init(void *nativeWindow)
     fontConfig.OversampleV = 3;
     fontConfig.PixelSnapH = false;
 
-    static const char *s_FontCandidates[] = {
-        "ThirdParty/IMGUI/ImGui/misc/fonts/Roboto-Medium.ttf",
-        "../ThirdParty/IMGUI/ImGui/misc/fonts/Roboto-Medium.ttf",
-        "Assets/Fonts/Roboto-Medium.ttf"
-    };
+    static const char *s_FontCandidates[] = {"ThirdParty/IMGUI/ImGui/misc/fonts/Roboto-Medium.ttf",
+                                             "../ThirdParty/IMGUI/ImGui/misc/fonts/Roboto-Medium.ttf",
+                                             "Assets/Fonts/Roboto-Medium.ttf"};
 
     ImFont *loadedFont = nullptr;
     for (const char *candidate : s_FontCandidates)
@@ -549,8 +547,8 @@ bool ImGuiUIAPI::InputTextWithHint(const TEString &label, const TEString &hint, 
 {
     TEFixedArray<char, 1024> buf{};
     strncpy_s(buf.Data(), buf.Num(), value.c_str(), _TRUNCATE);
-    bool result = ImGui::InputTextWithHint(label.c_str(), hint.c_str(), buf.Data(), buf.Num(),
-                                           ConvertInputTextFlags(flags));
+    bool result =
+        ImGui::InputTextWithHint(label.c_str(), hint.c_str(), buf.Data(), buf.Num(), ConvertInputTextFlags(flags));
     if (result || value != buf.Data())
     {
         value = buf.Data();

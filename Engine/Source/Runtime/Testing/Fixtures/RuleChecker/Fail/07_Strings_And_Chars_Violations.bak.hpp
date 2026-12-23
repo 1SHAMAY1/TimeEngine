@@ -12,8 +12,8 @@ public:
 
     char m_Buffer[256];
     char m_Path[MAX_PATH];
-    unsigned char* m_RawBytes;
-    uint8_t* m_RawUint8;
+    unsigned char *m_RawBytes;
+    uint8_t *m_RawUint8;
     TEArray<char> m_CharArray;
     TEArray<const char> m_ConstCharArray;
 

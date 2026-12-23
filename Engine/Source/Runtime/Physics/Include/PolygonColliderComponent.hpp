@@ -48,5 +48,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(PolygonColliderComponent, "Polygon Collider 2D", "Physics & Collisions",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<PolygonColliderComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<PolygonColliderComponent>(id); })
 #endif

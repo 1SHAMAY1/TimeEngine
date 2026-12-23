@@ -10,10 +10,7 @@
 #include "Utils/TEFileSystem.hpp"
 #include "MathUtils.hpp"
 
-TilemapComponent::TilemapComponent()
-{
-    Resize(GridWidth, GridHeight);
-}
+TilemapComponent::TilemapComponent() { Resize(GridWidth, GridHeight); }
 
 void TilemapComponent::OnAttach()
 {
@@ -314,15 +311,9 @@ void TilemapComponent::SetTile(int x, int y, int tileID, bool flipH, bool flipV,
     SetTileOnLayer(0, x, y, tileID, flipH, flipV, rotationSteps);
 }
 
-TileData TilemapComponent::GetTile(int x, int y) const
-{
-    return GetTileOnLayer(0, x, y);
-}
+TileData TilemapComponent::GetTile(int x, int y) const { return GetTileOnLayer(0, x, y); }
 
-void TilemapComponent::ClearTile(int x, int y)
-{
-    ClearTileOnLayer(0, x, y);
-}
+void TilemapComponent::ClearTile(int x, int y) { ClearTileOnLayer(0, x, y); }
 
 void TilemapComponent::ClearAll()
 {
@@ -473,13 +464,13 @@ void TilemapComponent::PaintAutotile(size_t layerIndex, int x, int y, int terrai
             return TileBelongsToTerrain(GetTileOnLayer(layerIndex, nx, ny).TileID, terrainID, tileSet);
         };
 
-        bool n  = isTerrain(cx, cy + 1);
+        bool n = isTerrain(cx, cy + 1);
         bool ne = isTerrain(cx + 1, cy + 1);
-        bool e  = isTerrain(cx + 1, cy);
+        bool e = isTerrain(cx + 1, cy);
         bool se = isTerrain(cx + 1, cy - 1);
-        bool s  = isTerrain(cx, cy - 1);
+        bool s = isTerrain(cx, cy - 1);
         bool sw = isTerrain(cx - 1, cy - 1);
-        bool w  = isTerrain(cx - 1, cy);
+        bool w = isTerrain(cx - 1, cy);
         bool nw = isTerrain(cx - 1, cy + 1);
 
         uint8_t bitmask = TileSetAsset::CalculateWangBitmask(n, ne, e, se, s, sw, w, nw);
@@ -536,13 +527,13 @@ void TilemapComponent::EraseAutotile(size_t layerIndex, int x, int y, int terrai
             if (!isTerrain(cx, cy))
                 continue;
 
-            bool n  = isTerrain(cx, cy + 1);
+            bool n = isTerrain(cx, cy + 1);
             bool ne = isTerrain(cx + 1, cy + 1);
-            bool e  = isTerrain(cx + 1, cy);
+            bool e = isTerrain(cx + 1, cy);
             bool se = isTerrain(cx + 1, cy - 1);
-            bool s  = isTerrain(cx, cy - 1);
+            bool s = isTerrain(cx, cy - 1);
             bool sw = isTerrain(cx - 1, cy - 1);
-            bool w  = isTerrain(cx - 1, cy);
+            bool w = isTerrain(cx - 1, cy);
             bool nw = isTerrain(cx - 1, cy + 1);
 
             uint8_t bitmask = TileSetAsset::CalculateWangBitmask(n, ne, e, se, s, sw, w, nw);
@@ -623,8 +614,7 @@ void TilemapComponent::RebuildColliders()
         return;
     }
 
-    TERef<TileSetAsset> tileSet =
-        TileSetHandle != 0 ? AssetManager::GetAsset<TileSetAsset>(TileSetHandle) : nullptr;
+    TERef<TileSetAsset> tileSet = TileSetHandle != 0 ? AssetManager::GetAsset<TileSetAsset>(TileSetHandle) : nullptr;
 
     size_t total = static_cast<size_t>(GridWidth * GridHeight);
     TEArray<bool> solid;
@@ -721,10 +711,7 @@ void TilemapComponent::RebuildColliders()
             if (tc)
             {
                 tc->Parent = owner.GetID();
-                tc->Transform.Position = TEVector(
-                    (x + w * 0.5f) * TileSize.x,
-                    (y + h * 0.5f) * TileSize.y,
-                    0.0f);
+                tc->Transform.Position = TEVector((x + w * 0.5f) * TileSize.x, (y + h * 0.5f) * TileSize.y, 0.0f);
             }
 
             auto *box = em->AddComponent<BoxColliderComponent>(childID);
@@ -782,12 +769,10 @@ void TilemapComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMode
     renderer->DrawRectOutline(TEVector2(centerWorld.x, centerWorld.y), TEVector2(totalW, totalH), 0.03f,
                               TEColor(0.3f, 0.7f, 1.0f, 0.55f));
 
-    TERef<TileSetAsset> tileSet =
-        TileSetHandle != 0 ? AssetManager::GetAsset<TileSetAsset>(TileSetHandle) : nullptr;
-    TERef<Texture> atlasTex =
-        (tileSet && tileSet->GetTextureAtlasHandle() != 0)
-            ? AssetManager::GetAsset<Texture>(tileSet->GetTextureAtlasHandle())
-            : nullptr;
+    TERef<TileSetAsset> tileSet = TileSetHandle != 0 ? AssetManager::GetAsset<TileSetAsset>(TileSetHandle) : nullptr;
+    TERef<Texture> atlasTex = (tileSet && tileSet->GetTextureAtlasHandle() != 0)
+                                  ? AssetManager::GetAsset<Texture>(tileSet->GetTextureAtlasHandle())
+                                  : nullptr;
 
     // Sort layer indices ascending by ZIndex
     TEArray<size_t> order;
@@ -795,12 +780,13 @@ void TilemapComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMode
     {
         order.Add(l);
     }
-    order.Sort([this](size_t a, size_t b)
-    {
-        if (m_Layers[a].ZIndex != m_Layers[b].ZIndex)
-            return m_Layers[a].ZIndex < m_Layers[b].ZIndex;
-        return a < b;
-    });
+    order.Sort(
+        [this](size_t a, size_t b)
+        {
+            if (m_Layers[a].ZIndex != m_Layers[b].ZIndex)
+                return m_Layers[a].ZIndex < m_Layers[b].ZIndex;
+            return a < b;
+        });
 
     for (size_t idx = 0; idx < order.Num(); ++idx)
     {
@@ -829,7 +815,8 @@ void TilemapComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMode
                     {
                         if (!anim->FrameTileIDs.IsEmpty() && anim->FrameRate > 0.0f)
                         {
-                            size_t frameIdx = static_cast<size_t>(m_AnimTime * anim->FrameRate) % anim->FrameTileIDs.Num();
+                            size_t frameIdx =
+                                static_cast<size_t>(m_AnimTime * anim->FrameRate) % anim->FrameTileIDs.Num();
                             resolvedID = anim->FrameTileIDs[frameIdx];
                         }
                     }
@@ -857,8 +844,8 @@ void TilemapComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMode
                         renderer->DrawRotatedQuadSubRect(TEVector2(tileWorldPos.x, tileWorldPos.y), TileSize, rotRad,
                                                          atlasTex, uvRect, layerTint);
                     else
-                        renderer->DrawQuadSubRect(TEVector2(tileWorldPos.x, tileWorldPos.y), TileSize, atlasTex,
-                                                  uvRect, layerTint);
+                        renderer->DrawQuadSubRect(TEVector2(tileWorldPos.x, tileWorldPos.y), TileSize, atlasTex, uvRect,
+                                                  layerTint);
                 }
                 else
                 {

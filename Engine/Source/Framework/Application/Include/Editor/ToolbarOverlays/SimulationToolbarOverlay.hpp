@@ -45,4 +45,3 @@ public:
     void RegisterToolbarItems(TERef<EditorLayer> editor) override;
     void OnButtonClicked(const TEString &itemId, TERef<EditorLayer> editor) override;
 };
-

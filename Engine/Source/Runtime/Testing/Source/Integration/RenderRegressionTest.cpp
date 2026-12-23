@@ -44,25 +44,35 @@ TE_TEST_CASE(Render, OffscreenFramebuffer_GPUVisualRenderAndPNGExport)
             if (x < 32 && y < 32)
             {
                 // Tile 0 (top-left): Emerald tile with bright white right-pointing chevron
-                r = 46; g = 170; b = 98;
+                r = 46;
+                g = 170;
+                b = 98;
                 int lx = TECast<int>(x);
                 int ly = TECast<int>(y);
                 if (lx >= 8 && lx <= 24 && Abs(ly - 16) <= (24 - lx) / 2)
                 {
-                    r = 250; g = 252; b = 255;
+                    r = 250;
+                    g = 252;
+                    b = 255;
                 }
             }
             else if (x >= 32 && y < 32)
             {
-                r = 56; g = 132; b = 235; // Tile 1: Sky Blue
+                r = 56;
+                g = 132;
+                b = 235; // Tile 1: Sky Blue
             }
             else if (x < 32 && y >= 32)
             {
-                r = 235; g = 148; b = 48; // Tile 2: Amber
+                r = 235;
+                g = 148;
+                b = 48; // Tile 2: Amber
             }
             else
             {
-                r = 186; g = 74; b = 212; // Tile 3: Magenta
+                r = 186;
+                g = 74;
+                b = 212; // Tile 3: Magenta
             }
             atlasPixels[y * atlasW + x] = r | (g << 8) | (b << 16) | (255u << 24);
         }
@@ -85,16 +95,22 @@ TE_TEST_CASE(Render, OffscreenFramebuffer_GPUVisualRenderAndPNGExport)
     renderer->BeginFrame(camera.GetViewProjectionMatrix());
 
     // Row 1: Atlas UV Sub-Rects (Normal, FlipH, FlipV, Rotated 90 deg)
-    renderer->DrawQuadSubRect(TEVector2(-2.4f, 2.0f), TEVector2(1.4f, 1.4f), atlasTex, TEVector4(0.0f, 0.0f, 0.5f, 0.5f));
-    renderer->DrawQuadSubRect(TEVector2(-0.8f, 2.0f), TEVector2(1.4f, 1.4f), atlasTex, TEVector4(0.5f, 0.0f, 0.0f, 0.5f)); // FlipH
-    renderer->DrawQuadSubRect(TEVector2(0.8f, 2.0f), TEVector2(1.4f, 1.4f), atlasTex, TEVector4(0.0f, 0.5f, 0.5f, 0.0f));  // FlipV
+    renderer->DrawQuadSubRect(TEVector2(-2.4f, 2.0f), TEVector2(1.4f, 1.4f), atlasTex,
+                              TEVector4(0.0f, 0.0f, 0.5f, 0.5f));
+    renderer->DrawQuadSubRect(TEVector2(-0.8f, 2.0f), TEVector2(1.4f, 1.4f), atlasTex,
+                              TEVector4(0.5f, 0.0f, 0.0f, 0.5f)); // FlipH
+    renderer->DrawQuadSubRect(TEVector2(0.8f, 2.0f), TEVector2(1.4f, 1.4f), atlasTex,
+                              TEVector4(0.0f, 0.5f, 0.5f, 0.0f)); // FlipV
     renderer->DrawRotatedQuadSubRect(TEVector2(2.4f, 2.0f), TEVector2(1.4f, 1.4f), 1.5707963f, atlasTex,
                                      TEVector4(0.0f, 0.0f, 0.5f, 0.5f));
 
     // Row 2: Other 3 tiles sliced from the same 2x2 atlas
-    renderer->DrawQuadSubRect(TEVector2(-2.0f, -0.4f), TEVector2(1.5f, 1.5f), atlasTex, TEVector4(0.5f, 0.0f, 1.0f, 0.5f));
-    renderer->DrawQuadSubRect(TEVector2(0.0f, -0.4f), TEVector2(1.5f, 1.5f), atlasTex, TEVector4(0.0f, 0.5f, 0.5f, 1.0f));
-    renderer->DrawQuadSubRect(TEVector2(2.0f, -0.4f), TEVector2(1.5f, 1.5f), atlasTex, TEVector4(0.5f, 0.5f, 1.0f, 1.0f));
+    renderer->DrawQuadSubRect(TEVector2(-2.0f, -0.4f), TEVector2(1.5f, 1.5f), atlasTex,
+                              TEVector4(0.5f, 0.0f, 1.0f, 0.5f));
+    renderer->DrawQuadSubRect(TEVector2(0.0f, -0.4f), TEVector2(1.5f, 1.5f), atlasTex,
+                              TEVector4(0.0f, 0.5f, 0.5f, 1.0f));
+    renderer->DrawQuadSubRect(TEVector2(2.0f, -0.4f), TEVector2(1.5f, 1.5f), atlasTex,
+                              TEVector4(0.5f, 0.5f, 1.0f, 1.0f));
 
     // Row 3: User-driven ambient/color strip (simulating user TScript sky/horizon/dusk palette)
     renderer->DrawQuad(TEVector2(-2.4f, -2.6f), TEVector2(1.4f, 1.0f), TEColor(0.05f, 0.07f, 0.20f, 1.0f));

@@ -8,8 +8,7 @@
 class TE_API DestroyEntityCommand : public IEditorCommand
 {
 public:
-    DestroyEntityCommand(TERef<Scene> scene, Entity entity)
-        : m_Scene(scene)
+    DestroyEntityCommand(TERef<Scene> scene, Entity entity) : m_Scene(scene)
     {
         if (scene && entity.IsValid())
         {
@@ -48,15 +47,9 @@ public:
         }
     }
 
-    void Redo() override
-    {
-        Execute();
-    }
+    void Redo() override { Execute(); }
 
-    TEString GetDescription() const override
-    {
-        return "Delete Entity: " + m_EntityName;
-    }
+    TEString GetDescription() const override { return "Delete Entity: " + m_EntityName; }
 
     EntityID GetEntityID() const { return m_EntityID; }
 

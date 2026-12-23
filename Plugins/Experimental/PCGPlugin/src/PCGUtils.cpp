@@ -7,7 +7,8 @@ float32 PCGUtils::EvaluateNoise2D(float32 x, float32 y, int32 seed, int32 octave
 
 int32 PCGUtils::Hash2D(int32 x, int32 y, int32 seed)
 {
-    return static_cast<int32>(PCGNoise::Hash(static_cast<uint32>(x), static_cast<uint32>(y), static_cast<uint32>(seed)));
+    return static_cast<int32>(
+        PCGNoise::Hash(static_cast<uint32>(x), static_cast<uint32>(y), static_cast<uint32>(seed)));
 }
 
 int32 PCGUtils::EvaluateAssetPointCount(const TEString &assetPath, int32 seedOverride)

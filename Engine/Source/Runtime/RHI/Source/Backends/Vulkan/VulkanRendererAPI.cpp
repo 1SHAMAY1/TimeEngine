@@ -22,10 +22,7 @@ static VkBlendFactor ToVulkanBlendFactor(BlendFactor factor)
     return VK_BLEND_FACTOR_ONE;
 }
 
-void VulkanRendererAPI::Init()
-{
-    TE_CORE_INFO("[Vulkan] Initializing VulkanRendererAPI");
-}
+void VulkanRendererAPI::Init() { TE_CORE_INFO("[Vulkan] Initializing VulkanRendererAPI"); }
 
 bool VulkanRendererAPI::InitHeadless()
 {
@@ -73,10 +70,7 @@ void VulkanRendererAPI::SetViewport(uint32_t x, uint32_t y, uint32_t width, uint
     }
 }
 
-void VulkanRendererAPI::SetClearColor(const TEVector4 &color)
-{
-    m_ClearColor = color;
-}
+void VulkanRendererAPI::SetClearColor(const TEVector4 &color) { m_ClearColor = color; }
 
 void VulkanRendererAPI::Clear()
 {
@@ -110,10 +104,7 @@ void VulkanRendererAPI::SetBlendMode(int blendMode)
     }
 }
 
-void VulkanRendererAPI::Present()
-{
-    VulkanContext::EndFrameAndPresent();
-}
+void VulkanRendererAPI::Present() { VulkanContext::EndFrameAndPresent(); }
 
 bool VulkanRendererAPI::LoadLoader(void *(*loadProc)(const char *))
 {

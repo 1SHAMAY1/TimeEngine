@@ -25,8 +25,7 @@ public:
 
     TScriptProgram ParseProgram();
     static bool ValidateSource(const TEString &source, TScriptDiagnostic *outDiagnostic = nullptr,
-                               TScriptProgram *outProgram = nullptr,
-                               TScriptParseOptions options = {});
+                               TScriptProgram *outProgram = nullptr, TScriptParseOptions options = {});
     bool HasError() const { return !m_Error.empty(); }
     const TEString &GetError() const { return m_Error; }
     const TScriptDiagnostic &GetDiagnostic() const { return m_Diagnostic; }

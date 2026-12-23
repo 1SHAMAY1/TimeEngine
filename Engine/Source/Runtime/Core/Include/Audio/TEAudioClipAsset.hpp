@@ -27,7 +27,10 @@ public:
     virtual bool SaveToFile(const TEString &path);
     virtual void OnContentBrowserCreate(const TEString &path) override;
 
-    virtual TEArray<TEString> GetSupportedImportExtensions() const override { return {".wav", ".mp3", ".ogg", ".flac"}; }
+    virtual TEArray<TEString> GetSupportedImportExtensions() const override
+    {
+        return {".wav", ".mp3", ".ogg", ".flac"};
+    }
     virtual bool ImportFromSource(const TEString &sourceFilePath, const struct AssetImportConfig &config,
                                   const TEString &destinationAssetPath) override;
 

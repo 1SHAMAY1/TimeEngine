@@ -189,9 +189,8 @@ void FlipBookAssetEditor::DrawPlaybackViewport(FlipBookTabState &state, FlipBook
     if (TimeGUI::Button("<< Prev", TEVector2(68.0f, 24.0f)) && flipbook.GetFrameCount() > 0)
     {
         state.IsPlaying = false;
-        state.SelectedFrameIndex =
-            (state.SelectedFrameIndex - 1 + TECast<int32>(flipbook.GetFrameCount())) %
-            TECast<int32>(flipbook.GetFrameCount());
+        state.SelectedFrameIndex = (state.SelectedFrameIndex - 1 + TECast<int32>(flipbook.GetFrameCount())) %
+                                   TECast<int32>(flipbook.GetFrameCount());
         state.PlaybackTime = ComputeFrameStartTime(flipbook, TECast<size_t>(state.SelectedFrameIndex));
     }
     TimeGUI::SameLine();
@@ -331,9 +330,8 @@ void FlipBookAssetEditor::DrawEventSequencer(FlipBookTabState &state, FlipBookAn
         if (!fr->EventTrigger.IsEmpty())
         {
             TEVector2 c(p0.x + cellW * 0.5f, p0.y + 52.0f);
-            dl.AddQuadFilled(TEVector2(c.x, c.y - 6.0f), TEVector2(c.x + 6.0f, c.y),
-                             TEVector2(c.x, c.y + 6.0f), TEVector2(c.x - 6.0f, c.y),
-                             TIMEGUI_COL32(255, 155, 40, 255));
+            dl.AddQuadFilled(TEVector2(c.x, c.y - 6.0f), TEVector2(c.x + 6.0f, c.y), TEVector2(c.x, c.y + 6.0f),
+                             TEVector2(c.x - 6.0f, c.y), TIMEGUI_COL32(255, 155, 40, 255));
             TEString evShort = fr->EventTrigger.Length() > 7 ? fr->EventTrigger.Mid(0, 6) + "." : fr->EventTrigger;
             dl.AddText(TEVector2(p0.x + 4.0f, p0.y + 58.0f), TIMEGUI_COL32(255, 200, 110, 255), evShort.c_str());
         }

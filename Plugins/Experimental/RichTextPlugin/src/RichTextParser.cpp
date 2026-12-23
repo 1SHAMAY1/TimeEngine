@@ -13,9 +13,12 @@ TEColor RichTextParser::ParseColor(const TEString &colorStr)
             {
                 char ch = s[c];
                 uint32_t d = 0;
-                if (ch >= '0' && ch <= '9') d = static_cast<uint32_t>(ch - '0');
-                else if (ch >= 'a' && ch <= 'f') d = static_cast<uint32_t>(10 + (ch - 'a'));
-                else if (ch >= 'A' && ch <= 'F') d = static_cast<uint32_t>(10 + (ch - 'A'));
+                if (ch >= '0' && ch <= '9')
+                    d = static_cast<uint32_t>(ch - '0');
+                else if (ch >= 'a' && ch <= 'f')
+                    d = static_cast<uint32_t>(10 + (ch - 'a'));
+                else if (ch >= 'A' && ch <= 'F')
+                    d = static_cast<uint32_t>(10 + (ch - 'A'));
                 val = (val << 4) | d;
             }
             return val;
@@ -93,9 +96,7 @@ TEArray<RichTextSpan> RichTextParser::Parse(const TEString &markupText, const TE
     // Step 2: Dynamic Placeholder Formatting
     TEString resolvedText = localized;
     variables.ForEach([&resolvedText](const TEString &k, const TEString &v)
-    {
-        resolvedText = resolvedText.Replace("{" + k + "}", v);
-    });
+                      { resolvedText = resolvedText.Replace("{" + k + "}", v); });
 
     TEArray<RichTextSpan> spans;
     TEArray<RichTextStyle> styleStack;

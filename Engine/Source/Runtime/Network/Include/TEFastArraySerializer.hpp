@@ -12,32 +12,28 @@ struct TE_API TEFastArraySerializerItem
 
     virtual ~TEFastArraySerializerItem() = default;
 
-    virtual void PreReplicatedRemove(const void* inArraySerializer) {}
-    virtual void PostReplicatedAdd(const void* inArraySerializer) {}
-    virtual void PostReplicatedChange(const void* inArraySerializer) {}
+    virtual void PreReplicatedRemove(const void *inArraySerializer) {}
+    virtual void PostReplicatedAdd(const void *inArraySerializer) {}
+    virtual void PostReplicatedChange(const void *inArraySerializer) {}
 };
 
-template <typename TItem, typename TSerializer>
-class TEFastArraySerializer
+template <typename TItem, typename TSerializer> class TEFastArraySerializer
 {
 public:
     TEArray<TItem> Items;
     int32_t ArrayReplicationKey = 0;
     int32_t IDCounter = 0;
 
-    void MarkItemDirty(TItem& item)
+    void MarkItemDirty(TItem &item)
     {
         item.ReplicationKey++;
         ArrayReplicationKey++;
         item.MostRecentArrayReplicationKey = ArrayReplicationKey;
     }
 
-    void MarkArrayDirty()
-    {
-        ArrayReplicationKey++;
-    }
+    void MarkArrayDirty() { ArrayReplicationKey++; }
 
-    TItem& AddDefaulted()
+    TItem &AddDefaulted()
     {
         TItem newItem{};
         newItem.ReplicationID = ++IDCounter;
@@ -58,7 +54,7 @@ public:
         }
     }
 
-    void NetDeltaSerialize(BitStreamWriter& writer, int32_t lastAckedKey)
+    void NetDeltaSerialize(BitStreamWriter &writer, int32_t lastAckedKey)
     {
         writer.WriteValue<int32_t>(ArrayReplicationKey);
 
@@ -81,15 +77,15 @@ public:
         for (size_t i = 0; i < changedIndices.Size(); ++i)
         {
             size_t idx = changedIndices[i];
-            const auto& item = Items[idx];
+            const auto &item = Items[idx];
             writer.WriteBit(item.ReplicationKey == 1);
             writer.WriteValue<int32_t>(item.ReplicationID);
             writer.WriteValue<int32_t>(item.ReplicationKey);
-            static_cast<const TSerializer*>(this)->SerializeItem(writer, item);
+            static_cast<const TSerializer *>(this)->SerializeItem(writer, item);
         }
     }
 
-    void NetDeltaDeserialize(BitStreamReader& reader)
+    void NetDeltaDeserialize(BitStreamReader &reader)
     {
         ArrayReplicationKey = reader.ReadValue<int32_t>();
 
@@ -115,7 +111,7 @@ public:
             int32_t repId = reader.ReadValue<int32_t>();
             int32_t repKey = reader.ReadValue<int32_t>();
 
-            TItem* targetItem = nullptr;
+            TItem *targetItem = nullptr;
             for (size_t j = 0; j < Items.Size(); ++j)
             {
                 if (Items[j].ReplicationID == repId)
@@ -132,22 +128,19 @@ public:
                 newItem.ReplicationKey = repKey;
                 Items.Add(newItem);
                 targetItem = &Items[Items.Size() - 1];
-                static_cast<TSerializer*>(this)->DeserializeItem(reader, *targetItem);
+                static_cast<TSerializer *>(this)->DeserializeItem(reader, *targetItem);
                 targetItem->PostReplicatedAdd(this);
             }
             else
             {
                 targetItem->ReplicationKey = repKey;
-                static_cast<TSerializer*>(this)->DeserializeItem(reader, *targetItem);
+                static_cast<TSerializer *>(this)->DeserializeItem(reader, *targetItem);
                 targetItem->PostReplicatedChange(this);
             }
         }
     }
 
-    void PostReplicationCleanup()
-    {
-        m_PendingRemovals.Clear();
-    }
+    void PostReplicationCleanup() { m_PendingRemovals.Clear(); }
 
 private:
     TEArray<int32_t> m_PendingRemovals;

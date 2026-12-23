@@ -65,8 +65,7 @@
 #define TE_STRUCT(...)
 #define TE_ENUM(...)
 #define TE_FUNCTION(...)
-#define TE_NATIVE_TYPE(TypeName)                                                                                       \
-    inline TENativeTypeAutoRegister<TypeName> s_TENativeTypeReg_##TypeName(#TypeName);
+#define TE_NATIVE_TYPE(TypeName) inline TENativeTypeAutoRegister<TypeName> s_TENativeTypeReg_##TypeName(#TypeName);
 
 // === [Generated Bodies — keep standalone TEString + TEHT reflector access] ===
 #define GENERATED_BODY(Class)                                                                                          \
@@ -100,7 +99,7 @@
     Type Get##Get() Const { return Var; }                                                                              \
     void Set##Set(Type val) { Var = val; }
 #define TE_PROPERTY(...)                                                                                               \
-    TE_EXPAND(TE_PROP_SELECT(dummy, ##__VA_ARGS__, TE_PROP_7, TE_PROP_6, TE_PROP_5, TE_PROP_4, TE_PROP_3, TE_PROP_2,  \
+    TE_EXPAND(TE_PROP_SELECT(dummy, ##__VA_ARGS__, TE_PROP_7, TE_PROP_6, TE_PROP_5, TE_PROP_4, TE_PROP_3, TE_PROP_2,   \
                              TE_PROP_1, TE_PROP_0)(__VA_ARGS__))
 
 // ====================================================================================
@@ -228,41 +227,42 @@ inline HMODULE LoadLibraryW(const wchar_t *wpath)
 // Centralized Graphics API Support Detection
 // ====================================================================================
 #if defined(TE_PLATFORM_MACOS)
-    // macOS strictly supports only Metal
-    #if defined(TE_TARGET_API_DX11) || defined(TE_TARGET_API_OPENGL) || defined(TE_TARGET_API_VULKAN) || defined(TE_TARGET_API_OPENGLES)
-        #error "macOS strictly supports only the Metal graphics backend. Other graphics backends cannot be targeted on macOS."
-    #else
-        #define TE_SUPPORT_METAL
-    #endif
+// macOS strictly supports only Metal
+#if defined(TE_TARGET_API_DX11) || defined(TE_TARGET_API_OPENGL) || defined(TE_TARGET_API_VULKAN) ||                   \
+    defined(TE_TARGET_API_OPENGLES)
+#error "macOS strictly supports only the Metal graphics backend. Other graphics backends cannot be targeted on macOS."
 #else
-    // Non-macOS Platforms (Windows & Linux)
-    #if defined(TE_TARGET_API_DX11)
-        #if defined(TE_PLATFORM_WINDOWS)
-            #define TE_SUPPORT_DIRECTX11
-        #else
-            #error "DirectX 11 backend is only supported on Windows platforms."
-        #endif
-    #elif defined(TE_TARGET_API_OPENGL)
-        #define TE_SUPPORT_OPENGL
-    #elif defined(TE_TARGET_API_VULKAN)
-        #define TE_SUPPORT_VULKAN
-    #elif defined(TE_TARGET_API_OPENGLES)
-        #define TE_SUPPORT_OPENGLES
-    #elif defined(TE_TARGET_API_METAL)
-        #error "Metal backend is only supported on macOS."
-    #else
-        // Default (All): Multi-Backend Support based on Host Platform
-        #if defined(TE_PLATFORM_WINDOWS)
-            #define TE_SUPPORT_OPENGL
-            #define TE_SUPPORT_OPENGLES
-            #define TE_SUPPORT_DIRECTX11
-            #define TE_SUPPORT_VULKAN
-        #elif defined(TE_PLATFORM_LINUX)
-            #define TE_SUPPORT_OPENGL
-            #define TE_SUPPORT_OPENGLES
-            #define TE_SUPPORT_VULKAN
-        #endif
-    #endif
+#define TE_SUPPORT_METAL
+#endif
+#else
+// Non-macOS Platforms (Windows & Linux)
+#if defined(TE_TARGET_API_DX11)
+#if defined(TE_PLATFORM_WINDOWS)
+#define TE_SUPPORT_DIRECTX11
+#else
+#error "DirectX 11 backend is only supported on Windows platforms."
+#endif
+#elif defined(TE_TARGET_API_OPENGL)
+#define TE_SUPPORT_OPENGL
+#elif defined(TE_TARGET_API_VULKAN)
+#define TE_SUPPORT_VULKAN
+#elif defined(TE_TARGET_API_OPENGLES)
+#define TE_SUPPORT_OPENGLES
+#elif defined(TE_TARGET_API_METAL)
+#error "Metal backend is only supported on macOS."
+#else
+// Default (All): Multi-Backend Support based on Host Platform
+#if defined(TE_PLATFORM_WINDOWS)
+#define TE_SUPPORT_OPENGL
+#define TE_SUPPORT_OPENGLES
+#define TE_SUPPORT_DIRECTX11
+#define TE_SUPPORT_VULKAN
+#elif defined(TE_PLATFORM_LINUX)
+#define TE_SUPPORT_OPENGL
+#define TE_SUPPORT_OPENGLES
+#define TE_SUPPORT_VULKAN
+#endif
+#endif
 #endif
 
 // ====================================================================================

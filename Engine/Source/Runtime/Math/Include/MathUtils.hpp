@@ -507,8 +507,4 @@ inline int RandomInt(int minVal, int maxVal)
     return minVal + static_cast<int>(RandomFloat(0.0f, 1.0f) * (maxVal - minVal + 1));
 }
 
-inline bool RandomBool()
-{
-    return RandomFloat(0.0f, 1.0f) >= 0.5f;
-}
-
+inline bool RandomBool() { return RandomFloat(0.0f, 1.0f) >= 0.5f; }

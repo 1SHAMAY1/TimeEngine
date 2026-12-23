@@ -374,8 +374,7 @@ bool GamePackager::PackageGame(const PackageOptions &options, TEFunction<void(fl
     return true;
 }
 
-void GamePackager::PackageGameAsync(const PackageOptions &options,
-                                    TEFunction<void(float, const TEString &)> onProgress,
+void GamePackager::PackageGameAsync(const PackageOptions &options, TEFunction<void(float, const TEString &)> onProgress,
                                     TEFunction<void(bool)> onComplete)
 {
     TaskSystem::Submit(TaskType::CALC,

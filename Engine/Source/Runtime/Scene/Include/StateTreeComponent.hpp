@@ -47,5 +47,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(StateTreePreset, "State Tree Component", "AI",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<StateTreeComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<StateTreeComponent>(id); })
 #endif

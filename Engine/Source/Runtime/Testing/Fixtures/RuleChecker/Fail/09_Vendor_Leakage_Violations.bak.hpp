@@ -16,8 +16,5 @@ public:
         ImGui::End();
     }
 
-    void CreateWindow()
-    {
-        GLFWwindow* w = glfwCreateWindow(800, 600, "Leak", nullptr, nullptr);
-    }
+    void CreateWindow() { GLFWwindow *w = glfwCreateWindow(800, 600, "Leak", nullptr, nullptr); }
 };

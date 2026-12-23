@@ -104,9 +104,8 @@ public:
             {
                 const TEString &filter = m_Listeners[i].ChannelTag;
                 const bool exactMatch = (filter == channelTag) || (filter == "*");
-                const bool hierarchyMatch =
-                    (channelTag.Length() > filter.Length() && channelTag.StartsWith(filter) &&
-                     channelTag[filter.Length()] == '.');
+                const bool hierarchyMatch = (channelTag.Length() > filter.Length() && channelTag.StartsWith(filter) &&
+                                             channelTag[filter.Length()] == '.');
                 if ((exactMatch || hierarchyMatch) && m_Listeners[i].Callback)
                 {
                     matching.Add(m_Listeners[i].Callback);

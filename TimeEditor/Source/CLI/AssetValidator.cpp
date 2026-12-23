@@ -49,12 +49,24 @@ TEString AssetValidator::EscapeJson(const TEString &input)
         char c = input[i];
         switch (c)
         {
-        case '\"': out += "\\\""; break;
-        case '\\': out += "\\\\"; break;
-        case '\n': out += "\\n"; break;
-        case '\r': out += "\\r"; break;
-        case '\t': out += "\\t"; break;
-        default: out += c; break;
+        case '\"':
+            out += "\\\"";
+            break;
+        case '\\':
+            out += "\\\\";
+            break;
+        case '\n':
+            out += "\\n";
+            break;
+        case '\r':
+            out += "\\r";
+            break;
+        case '\t':
+            out += "\\t";
+            break;
+        default:
+            out += c;
+            break;
         }
     }
     return out;
@@ -64,14 +76,7 @@ void AssetValidator::CheckReferencedPaths(const TEString &content, const TEStrin
                                           AssetValidationResult &result)
 {
     static const char *s_RefKeys[] = {
-        "ImagePath:",
-        "TexturePath:",
-        "FontPath:",
-        "ScriptPath:",
-        "AssetPath:",
-        "SourcePath:",
-        "TileSetPath:"
-    };
+        "ImagePath:", "TexturePath:", "FontPath:", "ScriptPath:", "AssetPath:", "SourcePath:", "TileSetPath:"};
 
     TEArray<TEString> lines = content.Split('\n');
     for (size_t i = 0; i < lines.size(); ++i)
@@ -87,9 +92,8 @@ void AssetValidator::CheckReferencedPaths(const TEString &content, const TEStrin
             {
                 TEString refPath = line.Mid(key.size()).Trim();
                 // Strip optional surrounding quotes
-                if (refPath.size() >= 2 &&
-                    ((refPath[0] == '"' && refPath[refPath.size() - 1] == '"') ||
-                     (refPath[0] == '\'' && refPath[refPath.size() - 1] == '\'')))
+                if (refPath.size() >= 2 && ((refPath[0] == '"' && refPath[refPath.size() - 1] == '"') ||
+                                            (refPath[0] == '\'' && refPath[refPath.size() - 1] == '\'')))
                 {
                     refPath = refPath.substr(1, refPath.size() - 2);
                 }
@@ -237,8 +241,7 @@ TEString AssetValidator::FormatReportText(const AssetValidationSummary &summary)
     TEString out;
     out += "Asset Validation Summary: " + TEString::FromInt(static_cast<int>(summary.PassedCount)) + " passed, " +
            TEString::FromInt(static_cast<int>(summary.FailedCount)) + " failed (" +
-           TEString::FromInt(static_cast<int>(summary.TotalChecked)) +
-           " total)\n";
+           TEString::FromInt(static_cast<int>(summary.TotalChecked)) + " total)\n";
 
     for (size_t i = 0; i < summary.Results.size(); ++i)
     {

@@ -562,15 +562,12 @@ void OpenGLESShaderLibrary::ObjectLabel(GLenum identifier, unsigned int name, co
     (void)label;
 }
 void GL_APIENTRY OpenGLESShaderLibrary::DebugCallback(GLenum source, GLenum type, unsigned int id, GLenum severity,
-                                                     GLsizei /*length*/, const TEString &message,
-                                                     const void * /*userParam*/)
+                                                      GLsizei /*length*/, const TEString &message,
+                                                      const void * /*userParam*/)
 {
     TE_CORE_ERROR("[OpenGL ES Debug] source=0x{0} type=0x{1} id={2} severity=0x{3}\n  Message: {4}",
-                  TEString::ToHex(static_cast<uint32_t>(source)),
-                  TEString::ToHex(static_cast<uint32_t>(type)),
-                  TEString::FromUInt64(id),
-                  TEString::ToHex(static_cast<uint32_t>(severity)),
-                  message);
+                  TEString::ToHex(static_cast<uint32_t>(source)), TEString::ToHex(static_cast<uint32_t>(type)),
+                  TEString::FromUInt64(id), TEString::ToHex(static_cast<uint32_t>(severity)), message);
 }
 
 // ---------------------------------------------------------------------------

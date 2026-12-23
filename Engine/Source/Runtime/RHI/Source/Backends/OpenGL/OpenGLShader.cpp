@@ -41,8 +41,7 @@ static GLenum ShaderTypeFromString(const TEString &type)
     return 0;
 }
 
-OpenGLShader::OpenGLShader(const TEString &filepath)
-    : m_RendererID(0)
+OpenGLShader::OpenGLShader(const TEString &filepath) : m_RendererID(0)
 {
     if (!glad_glCreateProgram)
         return;
@@ -72,7 +71,8 @@ OpenGLShader::OpenGLShader(const TEString &filepath)
         size_t nextLinePos = (eol < source.Length()) ? eol + 1 : eol;
         pos = source.Find(typeToken, nextLinePos);
 
-        TEString shaderCode = (pos == TEString::npos) ? source.Mid(nextLinePos) : source.Mid(nextLinePos, pos - nextLinePos);
+        TEString shaderCode =
+            (pos == TEString::npos) ? source.Mid(nextLinePos) : source.Mid(nextLinePos, pos - nextLinePos);
         shaderSources[shaderType] = shaderCode;
     }
 
@@ -192,10 +192,7 @@ void OpenGLShader::Unbind() const
     }
 }
 
-int OpenGLShader::GetUniformLocation(const TEString &name)
-{
-    return glGetUniformLocation(m_RendererID, name.c_str());
-}
+int OpenGLShader::GetUniformLocation(const TEString &name) { return glGetUniformLocation(m_RendererID, name.c_str()); }
 
 void OpenGLShader::SetUniformMat4(const TEString &name, const TEMatrix4 &value)
 {
@@ -217,12 +214,6 @@ void OpenGLShader::SetUniform2f(const TEString &name, const TEVector2 &value)
     glUniform2f(GetUniformLocation(name), value.x, value.y);
 }
 
-void OpenGLShader::SetUniform1f(const TEString &name, float value)
-{
-    glUniform1f(GetUniformLocation(name), value);
-}
+void OpenGLShader::SetUniform1f(const TEString &name, float value) { glUniform1f(GetUniformLocation(name), value); }
 
-void OpenGLShader::SetUniform1i(const TEString &name, int value)
-{
-    glUniform1i(GetUniformLocation(name), value);
-}
+void OpenGLShader::SetUniform1i(const TEString &name, int value) { glUniform1i(GetUniformLocation(name), value); }

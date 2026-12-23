@@ -449,5 +449,6 @@ void GLAPIENTRY OpenGLShaderLibrary::DebugCallback(GLenum source, GLenum type, u
         break;
     }
 
-    TE_CORE_TRACE("OpenGL Debug [{0}][{1}][{2}] {3}: {4}", sourceStr.c_str(), typeStr.c_str(), severityStr.c_str(), id, message);
+    TE_CORE_TRACE("OpenGL Debug [{0}][{1}][{2}] {3}: {4}", sourceStr.c_str(), typeStr.c_str(), severityStr.c_str(), id,
+                  message);
 }

@@ -56,5 +56,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(BoxColliderComponent, "Box Collider 2D", "Physics & Collisions",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<BoxColliderComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<BoxColliderComponent>(id); })
 #endif

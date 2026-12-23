@@ -114,7 +114,6 @@ bool WinSAPIAudioBackend::SynthesizeAndPlay(const TTSProcessedSpeech &speech, co
     USHORT sapiVol = (USHORT)(Clamp(request.Volume, 0.0f, 1.0f) * 100.0f);
     pVoice->SetVolume(sapiVol);
 
-
     // Purge previous speech if interrupt is requested
     DWORD flags = 0;
     if (request.Interrupt)

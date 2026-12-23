@@ -25,5 +25,3 @@ public:
     void RecordEvent(const TEString &eventType, const TEVector2 &worldPos);
     void SaveSessionToFile(const TEString &path);
 };
-
-

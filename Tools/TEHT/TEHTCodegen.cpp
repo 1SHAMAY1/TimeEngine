@@ -28,7 +28,8 @@ void EmitProperty(std::ostringstream &out, const std::string &ownerName, const R
     if (!p.Category.empty())
         out << "            prop.SetCategory(\"" << p.Category << "\");\n";
     out << "            uint32_t propFlags = "
-        << (p.ReadOnly ? "(TEProp_ReadOnly | TEProp_ScriptReadOnly)" : "(TEProp_EditAnywhere | TEProp_ScriptReadWrite)");
+        << (p.ReadOnly ? "(TEProp_ReadOnly | TEProp_ScriptReadOnly)"
+                       : "(TEProp_EditAnywhere | TEProp_ScriptReadWrite)");
     if (p.Replicated)
         out << " | TEProp_Replicated";
     if (p.Access == AccessLevel::Public)

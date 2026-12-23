@@ -35,5 +35,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(CanvasLayerComponent, "Canvas Layer (HUD)", "UI & HUD",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<CanvasLayerComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<CanvasLayerComponent>(id); })
 #endif

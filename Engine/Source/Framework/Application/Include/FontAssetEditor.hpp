@@ -10,10 +10,7 @@ public:
     virtual TEString GetAssetType() const override { return "Font"; }
     virtual TEString GetAssetCategory() const override { return "UI"; }
     virtual TEString GetAssetDescription() const override { return "Baked typography glyph atlas asset"; }
-    virtual TEString CreateDefaultTemplate(const TEString &name) const override
-    {
-        return "Font: " + name + "\n";
-    }
+    virtual TEString CreateDefaultTemplate(const TEString &name) const override { return "Font: " + name + "\n"; }
     virtual void DrawEditor(EditorTab &tab) override;
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
 

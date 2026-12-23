@@ -21,16 +21,23 @@ struct PCGTextureMask
     TE_PROPERTY(int32, Height, "Height", 0)
     TEArray<float32> AlphaValues; // Normalized [0.0 .. 1.0] alpha/density mask
 
-    bool IsValid() const { return Width > 0 && Height > 0 && AlphaValues.Size() == static_cast<size_t>(Width * Height); }
+    bool IsValid() const
+    {
+        return Width > 0 && Height > 0 && AlphaValues.Size() == static_cast<size_t>(Width * Height);
+    }
 
     float32 SampleBilinear(float32 u, float32 v) const
     {
         if (!IsValid())
             return 1.0f;
-        if (u < 0.0f) u = 0.0f;
-        if (u > 1.0f) u = 1.0f;
-        if (v < 0.0f) v = 0.0f;
-        if (v > 1.0f) v = 1.0f;
+        if (u < 0.0f)
+            u = 0.0f;
+        if (u > 1.0f)
+            u = 1.0f;
+        if (v < 0.0f)
+            v = 0.0f;
+        if (v > 1.0f)
+            v = 1.0f;
 
         float32 fx = u * static_cast<float32>(Width - 1);
         float32 fy = v * static_cast<float32>(Height - 1);
@@ -63,36 +70,36 @@ enum class EPCGGeneratorMode : uint8
 TE_ENUM()
 enum class EPCGQualityTier : uint8
 {
-    Low = 0,     // Potato-PC: 512 pts, 32x32 grid, 1-octave noise
-    Medium = 1,  // 2,048 pts, 64x64 grid, 2-octave FBM
-    High = 2,    // 8,192 pts, 128x128 grid, 4-octave FBM
-    Ultra = 3,   // 32,768 pts, 256x256 grid, 5-octave FBM
+    Low = 0,    // Potato-PC: 512 pts, 32x32 grid, 1-octave noise
+    Medium = 1, // 2,048 pts, 64x64 grid, 2-octave FBM
+    High = 2,   // 8,192 pts, 128x128 grid, 4-octave FBM
+    Ultra = 3,  // 32,768 pts, 256x256 grid, 5-octave FBM
     Auto = 4
 };
 
 enum EPCGCellFlags : uint32
 {
-    PCGCellFlag_None      = 0,
-    PCGCellFlag_Walkable  = 1u << 0,
-    PCGCellFlag_Solid     = 1u << 1,
-    PCGCellFlag_Liquid    = 1u << 2,
+    PCGCellFlag_None = 0,
+    PCGCellFlag_Walkable = 1u << 0,
+    PCGCellFlag_Solid = 1u << 1,
+    PCGCellFlag_Liquid = 1u << 2,
     PCGCellFlag_Climbable = 1u << 3,
-    PCGCellFlag_Stair     = 1u << 4,
-    PCGCellFlag_Ledge     = 1u << 5,
-    PCGCellFlag_Cliff     = 1u << 6,
-    PCGCellFlag_OneWay    = 1u << 7
+    PCGCellFlag_Stair = 1u << 4,
+    PCGCellFlag_Ledge = 1u << 5,
+    PCGCellFlag_Cliff = 1u << 6,
+    PCGCellFlag_OneWay = 1u << 7
 };
 
 // 8-neighbor bitmask flags for data-driven auto-tiling
 enum EPCGNeighborMask : uint8
 {
-    PCGMask_N  = 1u << 0,
+    PCGMask_N = 1u << 0,
     PCGMask_NE = 1u << 1,
-    PCGMask_E  = 1u << 2,
+    PCGMask_E = 1u << 2,
     PCGMask_SE = 1u << 3,
-    PCGMask_S  = 1u << 4,
+    PCGMask_S = 1u << 4,
     PCGMask_SW = 1u << 5,
-    PCGMask_W  = 1u << 6,
+    PCGMask_W = 1u << 6,
     PCGMask_NW = 1u << 7
 };
 
@@ -154,8 +161,8 @@ struct PCGPoint
 
 struct PCGCell
 {
-    int32 CellType = 0;       // 0 = Empty/Air, 1 = Ground/Solid, 2 = Water, etc.
-    int32 Elevation = 0;      // Discrete height level for top-down cliffs/stairs
+    int32 CellType = 0;  // 0 = Empty/Air, 1 = Ground/Solid, 2 = Water, etc.
+    int32 Elevation = 0; // Discrete height level for top-down cliffs/stairs
     uint32 TagFlags = PCGCellFlag_None;
     uint8 NeighborMask = 0;
     TEString ResolvedTileTag;
@@ -168,11 +175,11 @@ struct PCGAutoTileRule
 
     TEString Name;
     int32 TargetCellType = 1;
-    uint8 RequiredMask = 0;     // Bits that MUST be set in NeighborMask
-    uint8 ForbiddenMask = 0;    // Bits that MUST NOT be set in NeighborMask
-    int32 MinElevDelta = -99;   // Min (neighborElev - selfElev) across cardinal neighbors
-    int32 MaxElevDelta = 99;    // Max (neighborElev - selfElev) across cardinal neighbors
-    TEString OutputTileTag;     // e.g. "OuterCorner_NW", "InnerCorner_SE", "Cliff_S", "Ledge_L"
+    uint8 RequiredMask = 0;   // Bits that MUST be set in NeighborMask
+    uint8 ForbiddenMask = 0;  // Bits that MUST NOT be set in NeighborMask
+    int32 MinElevDelta = -99; // Min (neighborElev - selfElev) across cardinal neighbors
+    int32 MaxElevDelta = 99;  // Max (neighborElev - selfElev) across cardinal neighbors
+    TEString OutputTileTag;   // e.g. "OuterCorner_NW", "InnerCorner_SE", "Cliff_S", "Ledge_L"
     uint32 SetFlags = PCGCellFlag_None;
 };
 
@@ -216,7 +223,8 @@ struct PCGAssetConfig
     GENERATED_STRUCT_BODY(PCGAssetConfig)
 
     TEString Name = "NewPCG";
-    TEString ModeId = "Scatter"; // Extensible via PCGModeRegistry ("Scatter", "OpenWorldChunk", "LinearLevel", "SideScroller", or custom)
+    TEString ModeId = "Scatter"; // Extensible via PCGModeRegistry ("Scatter", "OpenWorldChunk", "LinearLevel",
+                                 // "SideScroller", or custom)
     EPCGGeneratorMode GeneratorMode = EPCGGeneratorMode::PoissonDisk;
     EPCGQualityTier QualityTier = EPCGQualityTier::High;
 

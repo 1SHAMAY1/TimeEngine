@@ -28,10 +28,11 @@ void TileSetAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) co
     // 2x2 Grid Icon
     float cx = (iMin.x + iMax.x) * 0.5f;
     float cy = (iMin.y + iMax.y) * 0.5f;
-    dl.AddRectFilled(TEVector2(cx - 8.0f, cy - 8.0f), TEVector2(cx - 1.0f, cy - 1.0f), TIMEGUI_COL32(80, 220, 140, 255), 1.0f);
-    dl.AddRectFilled(TEVector2(cx + 1.0f, cy - 8.0f), TEVector2(cx + 8.0f, cy - 1.0f), TIMEGUI_COL32(60, 190, 120, 255), 1.0f);
-    dl.AddRectFilled(TEVector2(cx - 8.0f, cy + 1.0f), TEVector2(cx - 1.0f, cy + 8.0f), TIMEGUI_COL32(60, 190, 120, 255), 1.0f);
-    dl.AddRectFilled(TEVector2(cx + 1.0f, cy + 1.0f), TEVector2(cx + 8.0f, cy + 8.0f), TIMEGUI_COL32(80, 220, 140, 255), 1.0f);
+    dl.AddRectFilled(TEVector2(cx - 8.0f, cy - 8.0f), TEVector2(cx - 1.0f, cy - 1.0f), TIMEGUI_COL32(80, 220, 140,
+    255), 1.0f); dl.AddRectFilled(TEVector2(cx + 1.0f, cy - 8.0f), TEVector2(cx + 8.0f, cy - 1.0f), TIMEGUI_COL32(60,
+    190, 120, 255), 1.0f); dl.AddRectFilled(TEVector2(cx - 8.0f, cy + 1.0f), TEVector2(cx - 1.0f, cy + 8.0f),
+    TIMEGUI_COL32(60, 190, 120, 255), 1.0f); dl.AddRectFilled(TEVector2(cx + 1.0f, cy + 1.0f), TEVector2(cx + 8.0f, cy
+    + 8.0f), TIMEGUI_COL32(80, 220, 140, 255), 1.0f);
     */
 }
 
@@ -41,7 +42,8 @@ TEVector4 TileSetAssetEditor::GetLiveTileUV(const TERef<TileSetAsset> &tileset, 
     {
         if (anim->FrameTileIDs.Num() > 0 && anim->FrameRate > 0.0f)
         {
-            int frameIdx = static_cast<int>(m_AnimPreviewTimer * anim->FrameRate) % static_cast<int>(anim->FrameTileIDs.Num());
+            int frameIdx =
+                static_cast<int>(m_AnimPreviewTimer * anim->FrameRate) % static_cast<int>(anim->FrameTileIDs.Num());
             if (frameIdx < 0)
                 frameIdx = 0;
             int targetTileID = anim->FrameTileIDs[static_cast<size_t>(frameIdx)];
@@ -232,11 +234,8 @@ void TileSetAssetEditor::DrawAtlasPane(const TERef<TileSetAsset> &tileset, const
             {
                 TileSetEntry entry;
                 entry.TileID = nextID++;
-                entry.UVRect = TEVector4(
-                    static_cast<float>(x) / aw,
-                    static_cast<float>(y) / ah,
-                    static_cast<float>(x + tw) / aw,
-                    static_cast<float>(y + th) / ah);
+                entry.UVRect = TEVector4(static_cast<float>(x) / aw, static_cast<float>(y) / ah,
+                                         static_cast<float>(x + tw) / aw, static_cast<float>(y + th) / ah);
                 entry.Tag = "Tile_" + TEString::FromInt(entry.TileID);
                 tileset->AddTile(entry);
             }
@@ -316,7 +315,8 @@ void TileSetAssetEditor::DrawAtlasPane(const TERef<TileSetAsset> &tileset, const
 
             if (isSelected || isMulti)
             {
-                dl.AddRect(pMin, pMax, isSelected ? TIMEGUI_COL32(80, 255, 140, 255) : TIMEGUI_COL32(255, 200, 70, 255), 0.0f, 0, 2.5f);
+                dl.AddRect(pMin, pMax, isSelected ? TIMEGUI_COL32(80, 255, 140, 255) : TIMEGUI_COL32(255, 200, 70, 255),
+                           0.0f, 0, 2.5f);
             }
 
             if (clicked && mousePos.x >= pMin.x && mousePos.x <= pMax.x && mousePos.y >= pMin.y && mousePos.y <= pMax.y)
@@ -338,9 +338,8 @@ void TileSetAssetEditor::DrawAtlasPane(const TERef<TileSetAsset> &tileset, const
         // Draw unloaded/missing texture status banner ABOVE grid lines so lines never cut through text
         if (atlasTexID == 0)
         {
-            const char *msg = (tileset->GetTextureAtlasHandle() != 0)
-                                  ? "Assigned texture unloaded (GPU ID: 0)"
-                                  : "No atlas texture assigned";
+            const char *msg = (tileset->GetTextureAtlasHandle() != 0) ? "Assigned texture unloaded (GPU ID: 0)"
+                                                                      : "No atlas texture assigned";
             TEVector2 textSz = TimeGUI::CalcTextSize(msg);
             float padX = 10.0f;
             float padY = 6.0f;
@@ -376,8 +375,10 @@ void TileSetAssetEditor::DrawSelectMode(const TERef<TileSetAsset> &tileset, cons
     TimeGUI::TextColored(TEColor(0.35f, 0.90f, 0.55f, 1.0f), "Tile #%d", tile.TileID);
     TimeGUI::Text("Tag: %s", tile.Tag.c_str());
     TimeGUI::Text("Collidable: %s", tile.IsCollidable ? "Yes" : "No");
-    const char *colName = tile.CollisionType == TileCollisionType::None ? "None"
-                          : (tile.CollisionType == TileCollisionType::CustomPolygon ? "Custom Polygon" : "Full Box");
+    const char *colName =
+        tile.CollisionType == TileCollisionType::None
+            ? "None"
+            : (tile.CollisionType == TileCollisionType::CustomPolygon ? "Custom Polygon" : "Full Box");
     TimeGUI::Text("Shape: %s", colName);
     if (tileset->FindAnimatedTile(tile.TileID))
         TimeGUI::TextColored(TEColor(0.4f, 0.8f, 1.0f, 1.0f), "Animated (Live)");
@@ -412,8 +413,10 @@ void TileSetAssetEditor::DrawSelectMode(const TERef<TileSetAsset> &tileset, cons
                 {
                     int gx = static_cast<int>((tiles[static_cast<size_t>(idx)].UVRect.x * aw) / (tw > 0 ? tw : 1));
                     int gy = static_cast<int>((tiles[static_cast<size_t>(idx)].UVRect.y * ah) / (th > 0 ? th : 1));
-                    if (gx < minX) minX = gx;
-                    if (gy < minY) minY = gy;
+                    if (gx < minX)
+                        minX = gx;
+                    if (gy < minY)
+                        minY = gy;
                 }
             }
             for (size_t m = 0; m < m_MultiSelectedTileIndices.Num(); ++m)
@@ -447,7 +450,8 @@ void TileSetAssetEditor::DrawSelectMode(const TERef<TileSetAsset> &tileset, cons
 
     if (m_MultiSelectedTileIndices.Num() > 1)
     {
-        TimeGUI::TextDisabled("%zu tiles selected (will register as a multi-tile prop).", m_MultiSelectedTileIndices.Num());
+        TimeGUI::TextDisabled("%zu tiles selected (will register as a multi-tile prop).",
+                              m_MultiSelectedTileIndices.Num());
     }
 }
 
@@ -647,8 +651,10 @@ void TileSetAssetEditor::DrawTileEditModal(const TERef<TileSetAsset> &tileset, c
             maxTileID = tiles[0].TileID;
             for (size_t ti = 1; ti < tiles.Num(); ++ti)
             {
-                if (tiles[ti].TileID < minTileID) minTileID = tiles[ti].TileID;
-                if (tiles[ti].TileID > maxTileID) maxTileID = tiles[ti].TileID;
+                if (tiles[ti].TileID < minTileID)
+                    minTileID = tiles[ti].TileID;
+                if (tiles[ti].TileID > maxTileID)
+                    maxTileID = tiles[ti].TileID;
             }
         }
 
@@ -701,8 +707,10 @@ void TileSetAssetEditor::DrawPropsMode(const TERef<TileSetAsset> &tileset, const
         int maxY = 0;
         for (size_t c = 0; c < prop.Cells.Num(); ++c)
         {
-            if (prop.Cells[c].OffsetX > maxX) maxX = prop.Cells[c].OffsetX;
-            if (prop.Cells[c].OffsetY > maxY) maxY = prop.Cells[c].OffsetY;
+            if (prop.Cells[c].OffsetX > maxX)
+                maxX = prop.Cells[c].OffsetX;
+            if (prop.Cells[c].OffsetY > maxY)
+                maxY = prop.Cells[c].OffsetY;
         }
 
         float cellPx = 28.0f;
@@ -867,9 +875,9 @@ void TileSetAssetEditor::DrawTerrainsMode(const TERef<TileSetAsset> &tileset, co
             int selTileID = tiles[static_cast<size_t>(m_SelectedTileIndex)].TileID;
             if (EditorUtils::PrimaryButton("Bind to Selected Tile", TEVector2(170.0f, 26.0f)))
             {
-                uint8_t mask = TileSetAsset::CalculateWangBitmask(
-                    m_Neighbors[1], m_Neighbors[2], m_Neighbors[4], m_Neighbors[7],
-                    m_Neighbors[6], m_Neighbors[5], m_Neighbors[3], m_Neighbors[0]);
+                uint8_t mask =
+                    TileSetAsset::CalculateWangBitmask(m_Neighbors[1], m_Neighbors[2], m_Neighbors[4], m_Neighbors[7],
+                                                       m_Neighbors[6], m_Neighbors[5], m_Neighbors[3], m_Neighbors[0]);
                 activeRule->BitmaskToTileMap[mask] = selTileID;
                 AssetEditorRegistry::MarkAssetDirty(assetPath, true);
             }

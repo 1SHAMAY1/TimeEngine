@@ -31,10 +31,7 @@ void TEReflectionRegistry::SetRegistrationOwnerIsPlugin(bool isPlugin)
     }
 }
 
-bool TEReflectionRegistry::IsRegistrationOwnerPlugin() const
-{
-    return s_PluginRegistrationDepth > 0;
-}
+bool TEReflectionRegistry::IsRegistrationOwnerPlugin() const { return s_PluginRegistrationDepth > 0; }
 
 TETypeId TEReflectionRegistry::InternTypeIdLocked(const TEString &typeName)
 {
@@ -171,10 +168,8 @@ void TEReflectionRegistry::RegisterPrimitives()
     if (m_PrimitivesRegistered)
         return;
 
-    const char *kPrimitives[] = {
-        "Int", "Int64", "UInt", "UInt64", "Float", "Double", "Bool", "String",
-        "Vector2", "Vector3", "Vector4", "Color", "Entity"
-    };
+    const char *kPrimitives[] = {"Int",    "Int64",   "UInt",    "UInt64",  "Float", "Double", "Bool",
+                                 "String", "Vector2", "Vector3", "Vector4", "Color", "Entity"};
     const size_t count = sizeof(kPrimitives) / sizeof(kPrimitives[0]);
     for (size_t i = 0; i < count; ++i)
     {
@@ -306,8 +301,8 @@ void TEReflectionRegistry::UnregisterEnum(const TEString &name)
 }
 
 void TEReflectionRegistry::RegisterAssetType(const TEString &typeName, const TEArray<TEString> &extensions,
-                                             const TEString &iconPath, const TEString &parentType,
-                                             TETypeSource source, const TEString &sourceAssetPath)
+                                             const TEString &iconPath, const TEString &parentType, TETypeSource source,
+                                             const TEString &sourceAssetPath)
 {
     TELockGuard<TEMutex> lock(m_Mutex);
     TEAssetTypeInfo info;
@@ -728,7 +723,8 @@ TScriptValue TEReflectionRegistry::CallUnifiedFunction(const TEString &name, TES
     return fn ? fn->Call(args) : TScriptValue::Nil();
 }
 
-TScriptValue TEReflectionRegistry::CallFunctionById(TEFuncId funcId, void *instance, TESpan<const TScriptValue> args) const
+TScriptValue TEReflectionRegistry::CallFunctionById(TEFuncId funcId, void *instance,
+                                                    TESpan<const TScriptValue> args) const
 {
     const TEFunctionDesc *fn = FindFunctionById(funcId);
     return fn ? fn->CallOn(instance, args) : TScriptValue::Nil();

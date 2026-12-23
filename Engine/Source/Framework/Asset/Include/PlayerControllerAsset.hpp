@@ -79,16 +79,15 @@ private:
     AssetComponentContainer m_Components;
     AssetHandle m_Handle = 0;
     TEString m_Name = "NewPlayerController";
-    TEString m_SourceText =
-        "// PlayerController - TScript\n"
-        "// Variables are declared in the Variables panel (Bottom-Left).\n"
-        "// ECS components are managed in the ECS Hierarchy (Top-Left).\n\n"
-        "on_ready() {\n"
-        "    InputEnabled = true;\n"
-        "}\n\n"
-        "on_action(string actionName) {\n"
-        "    if (actionName == \"Jump\") {\n"
-        "        TE_CORE_INFO(\"Jump action triggered\");\n"
-        "    }\n"
-        "}\n";
+    TEString m_SourceText = "// PlayerController - TScript\n"
+                            "// Variables are declared in the Variables panel (Bottom-Left).\n"
+                            "// ECS components are managed in the ECS Hierarchy (Top-Left).\n\n"
+                            "on_ready() {\n"
+                            "    InputEnabled = true;\n"
+                            "}\n\n"
+                            "on_action(string actionName) {\n"
+                            "    if (actionName == \"Jump\") {\n"
+                            "        TE_CORE_INFO(\"Jump action triggered\");\n"
+                            "    }\n"
+                            "}\n";
 };

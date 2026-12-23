@@ -80,8 +80,8 @@ public:
 
     // Language Providers & Extensibility
     using SyntaxHighlighterFn = TEFunction<TEArray<CodeHighlightToken>(const TEString &lineText)>;
-    using CompletionProviderFn =
-        TEFunction<TEArray<CodeCompletionItem>(const TEString &prefix, const TEString &linePrefix, const TEString &fullSource)>;
+    using CompletionProviderFn = TEFunction<TEArray<CodeCompletionItem>(
+        const TEString &prefix, const TEString &linePrefix, const TEString &fullSource)>;
     using ValidationCallbackFn = TEFunction<void(const TEString &fullSource)>;
 
     static void RegisterDefaultSyntaxHighlighter(ECodeLanguage lang, SyntaxHighlighterFn fn);

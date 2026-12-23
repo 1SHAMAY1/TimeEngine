@@ -443,8 +443,8 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
     }
 
     // 4. Outer Sprite Frame Border
-    dl.AddRect(origin, TEVector2(origin.x + gridW * cellDim, origin.y + gridH * cellDim), TIMEGUI_COL32(90, 90, 110, 255),
-               0.0f, 0, 1.5f);
+    dl.AddRect(origin, TEVector2(origin.x + gridW * cellDim, origin.y + gridH * cellDim),
+               TIMEGUI_COL32(90, 90, 110, 255), 0.0f, 0, 1.5f);
 
     // 5. Interactive Crop Region Overlay
     if (m_EnableCrop)
@@ -470,10 +470,12 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
             dl.AddRectFilled(TEVector2(frameP1.x, cropP2.y), frameP2, TIMEGUI_COL32(0, 0, 0, 150));
         // Left band
         if (cropP1.x > frameP1.x)
-            dl.AddRectFilled(TEVector2(frameP1.x, cropP1.y), TEVector2(cropP1.x, cropP2.y), TIMEGUI_COL32(0, 0, 0, 150));
+            dl.AddRectFilled(TEVector2(frameP1.x, cropP1.y), TEVector2(cropP1.x, cropP2.y),
+                             TIMEGUI_COL32(0, 0, 0, 150));
         // Right band
         if (cropP2.x < frameP2.x)
-            dl.AddRectFilled(TEVector2(cropP2.x, cropP1.y), TEVector2(frameP2.x, cropP2.y), TIMEGUI_COL32(0, 0, 0, 150));
+            dl.AddRectFilled(TEVector2(cropP2.x, cropP1.y), TEVector2(frameP2.x, cropP2.y),
+                             TIMEGUI_COL32(0, 0, 0, 150));
 
         // Crop Bounding Box Outline
         dl.AddRect(cropP1, cropP2, TIMEGUI_COL32(0, 220, 255, 255), 0.0f, 0, 2.0f);
@@ -1450,8 +1452,8 @@ void SpriteExportLayer::ExecuteSpritesheetExport()
             extra += "OrigCellHeight: " + TEString::FromInt(gridH * scale) + "\n";
             for (int f = 0; f < frameCount; ++f)
             {
-                extra += "TrimOffset: Frame_" + TEString::FromInt(f) + "," + TEString::FromInt(trimX[f] * scale) +
-                         "," + TEString::FromInt(trimY[f] * scale) + "," + TEString::FromInt(trimW[f] * scale) + "," +
+                extra += "TrimOffset: Frame_" + TEString::FromInt(f) + "," + TEString::FromInt(trimX[f] * scale) + "," +
+                         TEString::FromInt(trimY[f] * scale) + "," + TEString::FromInt(trimW[f] * scale) + "," +
                          TEString::FromInt(trimH[f] * scale) + "\n";
             }
             TEFileSystem::WriteAllText(sheetMetaPath, extra);

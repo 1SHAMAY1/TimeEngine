@@ -73,10 +73,7 @@ public:
         return s_Instance;
     }
 
-    MultiplayerPIELauncher()
-    {
-        LoadSettings();
-    }
+    MultiplayerPIELauncher() { LoadSettings(); }
 
     const MultiplayerPIESettings &GetSettings() const { return m_Settings; }
     MultiplayerPIESettings &GetSettings() { return m_Settings; }
@@ -100,9 +97,11 @@ public:
         content += "ServerPort=" + TEString::FromInt((int)m_Settings.ServerPort) + "\n";
         content += "WindowWidth=" + TEString::FromInt((int)m_Settings.WindowWidth) + "\n";
         content += "WindowHeight=" + TEString::FromInt((int)m_Settings.WindowHeight) + "\n";
-        content += "SimulatedLatencyMs=" + TEString::FromFloat(m_Settings.NetworkConditions.SimulatedLatencyMs, 1) + "\n";
+        content +=
+            "SimulatedLatencyMs=" + TEString::FromFloat(m_Settings.NetworkConditions.SimulatedLatencyMs, 1) + "\n";
         content += "SimulatedJitterMs=" + TEString::FromFloat(m_Settings.NetworkConditions.SimulatedJitterMs, 1) + "\n";
-        content += "PacketLossPercentage=" + TEString::FromFloat(m_Settings.NetworkConditions.PacketLossPercentage, 1) + "\n";
+        content +=
+            "PacketLossPercentage=" + TEString::FromFloat(m_Settings.NetworkConditions.PacketLossPercentage, 1) + "\n";
 
         TEFileSystem::WriteAllText(configPath, content);
     }
@@ -113,31 +112,33 @@ public:
         if (!TEFileSystem::Exists(configPath))
             return;
 
-        TEFileSystem::ForEachLine(configPath, [this](const TEString &line) -> bool {
-            if (line.StartsWith("ExecutionMode="))
-                m_Settings.ExecutionMode = (EPlayExecutionMode)line.Substr(14).ToInt();
-            else if (line.StartsWith("NetMode="))
-                m_Settings.NetMode = (EPIENetMode)line.Substr(8).ToInt();
-            else if (line.StartsWith("PlayerCount="))
-                m_Settings.PlayerCount = (uint32_t)line.Substr(12).ToInt();
-            else if (line.StartsWith("ServerPort="))
-                m_Settings.ServerPort = (uint16_t)line.Substr(11).ToInt();
-            else if (line.StartsWith("WindowWidth="))
-                m_Settings.WindowWidth = (uint32_t)line.Substr(12).ToInt();
-            else if (line.StartsWith("WindowHeight="))
-                m_Settings.WindowHeight = (uint32_t)line.Substr(13).ToInt();
-            else if (line.StartsWith("SimulatedLatencyMs="))
-                m_Settings.NetworkConditions.SimulatedLatencyMs = line.Substr(19).ToFloat();
-            else if (line.StartsWith("SimulatedJitterMs="))
-                m_Settings.NetworkConditions.SimulatedJitterMs = line.Substr(18).ToFloat();
-            else if (line.StartsWith("PacketLossPercentage="))
-                m_Settings.NetworkConditions.PacketLossPercentage = line.Substr(21).ToFloat();
-            return true;
-        });
+        TEFileSystem::ForEachLine(configPath,
+                                  [this](const TEString &line) -> bool
+                                  {
+                                      if (line.StartsWith("ExecutionMode="))
+                                          m_Settings.ExecutionMode = (EPlayExecutionMode)line.Substr(14).ToInt();
+                                      else if (line.StartsWith("NetMode="))
+                                          m_Settings.NetMode = (EPIENetMode)line.Substr(8).ToInt();
+                                      else if (line.StartsWith("PlayerCount="))
+                                          m_Settings.PlayerCount = (uint32_t)line.Substr(12).ToInt();
+                                      else if (line.StartsWith("ServerPort="))
+                                          m_Settings.ServerPort = (uint16_t)line.Substr(11).ToInt();
+                                      else if (line.StartsWith("WindowWidth="))
+                                          m_Settings.WindowWidth = (uint32_t)line.Substr(12).ToInt();
+                                      else if (line.StartsWith("WindowHeight="))
+                                          m_Settings.WindowHeight = (uint32_t)line.Substr(13).ToInt();
+                                      else if (line.StartsWith("SimulatedLatencyMs="))
+                                          m_Settings.NetworkConditions.SimulatedLatencyMs = line.Substr(19).ToFloat();
+                                      else if (line.StartsWith("SimulatedJitterMs="))
+                                          m_Settings.NetworkConditions.SimulatedJitterMs = line.Substr(18).ToFloat();
+                                      else if (line.StartsWith("PacketLossPercentage="))
+                                          m_Settings.NetworkConditions.PacketLossPercentage = line.Substr(21).ToFloat();
+                                      return true;
+                                  });
     }
 
     void CalculateAutoGridPosition(uint32_t index, uint32_t totalPlayers, uint32_t screenW, uint32_t screenH,
-                                  uint32_t &outX, uint32_t &outY, uint32_t &outW, uint32_t &outH)
+                                   uint32_t &outX, uint32_t &outY, uint32_t &outW, uint32_t &outH)
     {
         if (totalPlayers <= 1)
         {
@@ -152,8 +153,10 @@ public:
             uint32_t rows = (totalPlayers <= 2) ? 1 : 2;
             uint32_t maxCellW = screenW / cols;
             uint32_t maxCellH = (screenH > 100) ? ((screenH - 100) / rows) : (screenH / rows);
-            outW = (m_Settings.WindowWidth > 0 && m_Settings.WindowWidth < maxCellW) ? m_Settings.WindowWidth : maxCellW;
-            outH = (m_Settings.WindowHeight > 0 && m_Settings.WindowHeight < maxCellH) ? m_Settings.WindowHeight : maxCellH;
+            outW =
+                (m_Settings.WindowWidth > 0 && m_Settings.WindowWidth < maxCellW) ? m_Settings.WindowWidth : maxCellW;
+            outH = (m_Settings.WindowHeight > 0 && m_Settings.WindowHeight < maxCellH) ? m_Settings.WindowHeight
+                                                                                       : maxCellH;
             outX = (index % cols) * maxCellW;
             outY = (index / cols) * maxCellH + 50;
         }
@@ -179,8 +182,8 @@ public:
 
         if (settings.NetMode == EPIENetMode::PlayAsClient)
         {
-            TEString serverArgs = "--server --project \"" + projectPath + "\" --scene \"" + scenePath +
-                                  "\" --port " + TEString::FromInt(settings.ServerPort);
+            TEString serverArgs = "--server --project \"" + projectPath + "\" --scene \"" + scenePath + "\" --port " +
+                                  TEString::FromInt(settings.ServerPort);
 
             uint32_t serverPID = 0;
             if (PlatformUtils::LaunchProcess(exePath, serverArgs, &serverPID) && serverPID != 0)
@@ -195,32 +198,33 @@ public:
             CalculateAutoGridPosition(i, count, screenW, screenH, winX, winY, winW, winH);
 
             bool isHost = (settings.NetMode == EPIENetMode::PlayAsListenServer && i == 0);
-            TEString title = (settings.NetMode == EPIENetMode::Standalone) ? "TimeEngine [Standalone Game]" :
-                             (isHost ? "TimeEngine [Host - Server]" : ("TimeEngine [Client " + TEString::FromInt((int)i) + "]"));
+            TEString title = (settings.NetMode == EPIENetMode::Standalone)
+                                 ? "TimeEngine [Standalone Game]"
+                                 : (isHost ? "TimeEngine [Host - Server]"
+                                           : ("TimeEngine [Client " + TEString::FromInt((int)i) + "]"));
 
             TEString clientArgs;
             if (settings.NetMode == EPIENetMode::Standalone)
             {
-                clientArgs = "--game --project \"" + projectPath + "\" --scene \"" + scenePath +
-                             "\" --winx " + TEString::FromInt((int)winX) + " --winy " + TEString::FromInt((int)winY) +
-                             " --winw " + TEString::FromInt((int)winW) + " --winh " + TEString::FromInt((int)winH) +
-                             " --title \"" + title + "\"";
+                clientArgs = "--game --project \"" + projectPath + "\" --scene \"" + scenePath + "\" --winx " +
+                             TEString::FromInt((int)winX) + " --winy " + TEString::FromInt((int)winY) + " --winw " +
+                             TEString::FromInt((int)winW) + " --winh " + TEString::FromInt((int)winH) + " --title \"" +
+                             title + "\"";
             }
             else if (isHost)
             {
                 clientArgs = "--game --project \"" + projectPath + "\" --scene \"" + scenePath + "\" --listen --port " +
                              TEString::FromInt(settings.ServerPort) + " --winx " + TEString::FromInt((int)winX) +
-                             " --winy " + TEString::FromInt((int)winY) + " --winw " +
-                             TEString::FromInt((int)winW) + " --winh " +
-                             TEString::FromInt((int)winH) + " --title \"" + title + "\"";
+                             " --winy " + TEString::FromInt((int)winY) + " --winw " + TEString::FromInt((int)winW) +
+                             " --winh " + TEString::FromInt((int)winH) + " --title \"" + title + "\"";
             }
             else
             {
                 clientArgs = "--game --project \"" + projectPath + "\" --scene \"" + scenePath +
                              "\" --connect 127.0.0.1:" + TEString::FromInt(settings.ServerPort) + " --winx " +
                              TEString::FromInt((int)winX) + " --winy " + TEString::FromInt((int)winY) + " --winw " +
-                             TEString::FromInt((int)winW) + " --winh " +
-                             TEString::FromInt((int)winH) + " --title \"" + title + "\"";
+                             TEString::FromInt((int)winW) + " --winh " + TEString::FromInt((int)winH) + " --title \"" +
+                             title + "\"";
             }
 
             if (settings.NetworkConditions.SimulatedLatencyMs > 0.0f)

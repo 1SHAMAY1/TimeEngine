@@ -19,7 +19,8 @@ void InputSystem::AddMappingContext(TERef<InputMappingContext> context, int prio
         if (cp.Context == context)
         {
             cp.Priority = priority;
-            m_Contexts.SortBy([](const ContextPriority &a, const ContextPriority &b) { return a.Priority > b.Priority; });
+            m_Contexts.SortBy([](const ContextPriority &a, const ContextPriority &b)
+                              { return a.Priority > b.Priority; });
             return;
         }
     }

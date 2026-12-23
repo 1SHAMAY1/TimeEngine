@@ -4,7 +4,6 @@
 #include "GameplayUtils.hpp"
 #include "GameplayTag.hpp"
 
-
 class GameplayTagContainer
 {
 public:

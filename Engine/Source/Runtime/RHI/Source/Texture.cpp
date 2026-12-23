@@ -29,8 +29,8 @@
 
 TE_REGISTER_ASSET(Texture)
 
-static const void *ApplyPremultipliedAlphaIfNeeded(uint32_t width, uint32_t height, uint32_t channels,
-                                                   const void *data, bool premultiply, TEArray<uint8> &outBuffer)
+static const void *ApplyPremultipliedAlphaIfNeeded(uint32_t width, uint32_t height, uint32_t channels, const void *data,
+                                                   bool premultiply, TEArray<uint8> &outBuffer)
 {
     if (!premultiply || !data || channels != 4 || width == 0 || height == 0)
         return data;
@@ -107,39 +107,37 @@ bool Texture::CreateFromMemory(uint32_t width, uint32_t height, uint32_t channel
     m_Channels = channels;
 
     TEArray<uint8> premultBuffer;
-    const void *uploadData = ApplyPremultipliedAlphaIfNeeded(width, height, channels, data,
-                                                             m_PremultipliedAlpha, premultBuffer);
+    const void *uploadData =
+        ApplyPremultipliedAlphaIfNeeded(width, height, channels, data, m_PremultipliedAlpha, premultBuffer);
 
     m_HasMipmapsAllocated = m_GenerateMipmaps;
     GraphicsAPI currentAPI = RendererContext::GetAPI();
     if (currentAPI == GraphicsAPI::DirectX11)
     {
 #ifdef TE_SUPPORT_DIRECTX11
-        DirectX11CreateTexture2D(width, height, channels, uploadData,
-                                 m_GenerateMipmaps, StaticCast<int>(m_FilterMode), StaticCast<int>(m_WrapMode),
-                                 &m_NativeTexture, &m_NativeSRV, &m_NativeSampler);
+        DirectX11CreateTexture2D(width, height, channels, uploadData, m_GenerateMipmaps, StaticCast<int>(m_FilterMode),
+                                 StaticCast<int>(m_WrapMode), &m_NativeTexture, &m_NativeSRV, &m_NativeSampler);
 #endif
     }
     else if (currentAPI == GraphicsAPI::OpenGL)
     {
 #ifdef TE_SUPPORT_OPENGL
-        m_RendererID = OpenGLCreateTexture2D(width, height, channels, uploadData,
-                                            m_GenerateMipmaps, (int)m_FilterMode, (int)m_WrapMode, "InMemoryTexture");
+        m_RendererID = OpenGLCreateTexture2D(width, height, channels, uploadData, m_GenerateMipmaps, (int)m_FilterMode,
+                                             (int)m_WrapMode, "InMemoryTexture");
 #endif
     }
     else if (currentAPI == GraphicsAPI::OpenGLES)
     {
 #ifdef TE_SUPPORT_OPENGLES
-        m_RendererID = OpenGLESCreateTexture2D(width, height, channels, uploadData,
-                                              m_GenerateMipmaps, (int)m_FilterMode, (int)m_WrapMode, "InMemoryTexture");
+        m_RendererID = OpenGLESCreateTexture2D(width, height, channels, uploadData, m_GenerateMipmaps,
+                                               (int)m_FilterMode, (int)m_WrapMode, "InMemoryTexture");
 #endif
     }
     else if (currentAPI == GraphicsAPI::Vulkan)
     {
 #ifdef TE_SUPPORT_VULKAN
-        VulkanCreateTexture2D(width, height, channels, uploadData,
-                              m_GenerateMipmaps, StaticCast<int>(m_FilterMode), StaticCast<int>(m_WrapMode),
-                              &m_NativeTexture, &m_NativeSRV, &m_NativeSampler);
+        VulkanCreateTexture2D(width, height, channels, uploadData, m_GenerateMipmaps, StaticCast<int>(m_FilterMode),
+                              StaticCast<int>(m_WrapMode), &m_NativeTexture, &m_NativeSRV, &m_NativeSampler);
 #endif
     }
     else if (currentAPI == GraphicsAPI::Metal)
@@ -217,31 +215,31 @@ bool Texture::LoadImageSource(const TEString &path)
         if (currentAPI == GraphicsAPI::DirectX11)
         {
 #ifdef TE_SUPPORT_DIRECTX11
-            DirectX11CreateTexture2D(img.Width, img.Height, img.Channels, uploadData,
-                                     m_GenerateMipmaps, StaticCast<int>(m_FilterMode), StaticCast<int>(m_WrapMode),
-                                     &m_NativeTexture, &m_NativeSRV, &m_NativeSampler);
+            DirectX11CreateTexture2D(img.Width, img.Height, img.Channels, uploadData, m_GenerateMipmaps,
+                                     StaticCast<int>(m_FilterMode), StaticCast<int>(m_WrapMode), &m_NativeTexture,
+                                     &m_NativeSRV, &m_NativeSampler);
 #endif
         }
         else if (currentAPI == GraphicsAPI::OpenGL)
         {
 #ifdef TE_SUPPORT_OPENGL
-            m_RendererID = OpenGLCreateTexture2D(img.Width, img.Height, img.Channels, uploadData,
-                                                m_GenerateMipmaps, (int)m_FilterMode, (int)m_WrapMode, path.c_str());
+            m_RendererID = OpenGLCreateTexture2D(img.Width, img.Height, img.Channels, uploadData, m_GenerateMipmaps,
+                                                 (int)m_FilterMode, (int)m_WrapMode, path.c_str());
 #endif
         }
         else if (currentAPI == GraphicsAPI::OpenGLES)
         {
 #ifdef TE_SUPPORT_OPENGLES
-            m_RendererID = OpenGLESCreateTexture2D(img.Width, img.Height, img.Channels, uploadData,
-                                                  m_GenerateMipmaps, (int)m_FilterMode, (int)m_WrapMode, path.c_str());
+            m_RendererID = OpenGLESCreateTexture2D(img.Width, img.Height, img.Channels, uploadData, m_GenerateMipmaps,
+                                                   (int)m_FilterMode, (int)m_WrapMode, path.c_str());
 #endif
         }
         else if (currentAPI == GraphicsAPI::Vulkan)
         {
 #ifdef TE_SUPPORT_VULKAN
-            VulkanCreateTexture2D(img.Width, img.Height, img.Channels, uploadData,
-                                  m_GenerateMipmaps, StaticCast<int>(m_FilterMode), StaticCast<int>(m_WrapMode),
-                                  &m_NativeTexture, &m_NativeSRV, &m_NativeSampler);
+            VulkanCreateTexture2D(img.Width, img.Height, img.Channels, uploadData, m_GenerateMipmaps,
+                                  StaticCast<int>(m_FilterMode), StaticCast<int>(m_WrapMode), &m_NativeTexture,
+                                  &m_NativeSRV, &m_NativeSampler);
 #endif
         }
         else if (currentAPI == GraphicsAPI::Metal)
@@ -317,22 +315,22 @@ void Texture::UpdateGPUParameters()
     else if (currentAPI == GraphicsAPI::DirectX11)
     {
 #ifdef TE_SUPPORT_DIRECTX11
-        DirectX11UpdateTextureParameters(m_NativeTexture, m_NativeSRV, &m_NativeSampler,
-                                         StaticCast<int>(m_FilterMode), StaticCast<int>(m_WrapMode), m_GenerateMipmaps);
+        DirectX11UpdateTextureParameters(m_NativeTexture, m_NativeSRV, &m_NativeSampler, StaticCast<int>(m_FilterMode),
+                                         StaticCast<int>(m_WrapMode), m_GenerateMipmaps);
 #endif
     }
     else if (currentAPI == GraphicsAPI::Vulkan)
     {
 #ifdef TE_SUPPORT_VULKAN
-        VulkanUpdateTextureParameters(&m_NativeSampler,
-                                      StaticCast<int>(m_FilterMode), StaticCast<int>(m_WrapMode), m_GenerateMipmaps);
+        VulkanUpdateTextureParameters(&m_NativeSampler, StaticCast<int>(m_FilterMode), StaticCast<int>(m_WrapMode),
+                                      m_GenerateMipmaps);
 #endif
     }
     else if (currentAPI == GraphicsAPI::Metal)
     {
 #ifdef TE_SUPPORT_METAL
-        MetalUpdateTextureParameters(m_NativeTexture, &m_NativeSampler,
-                                     StaticCast<int>(m_FilterMode), StaticCast<int>(m_WrapMode), m_GenerateMipmaps);
+        MetalUpdateTextureParameters(m_NativeTexture, &m_NativeSampler, StaticCast<int>(m_FilterMode),
+                                     StaticCast<int>(m_WrapMode), m_GenerateMipmaps);
 #endif
     }
 }
@@ -475,7 +473,7 @@ void Texture::OnContentBrowserCreate(const TEString &path)
 }
 
 bool Texture::ImportFromSource(const TEString &sourceFilePath, const AssetImportConfig &config,
-                              const TEString &destinationAssetPath)
+                               const TEString &destinationAssetPath)
 {
     SetName(destinationAssetPath.GetStem());
     SetFilePath(sourceFilePath.GetFilename());

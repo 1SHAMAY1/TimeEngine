@@ -55,10 +55,7 @@ const TEMap<TEString, AssetTypeMetadata> &AssetManager::GetRegisteredAssetTypes(
     return GetAssetTypeRegistryMap();
 }
 
-void AssetManager::Init()
-{
-    TE_CORE_INFO("AssetManager initializing...");
-}
+void AssetManager::Init() { TE_CORE_INFO("AssetManager initializing..."); }
 
 void AssetManager::Shutdown()
 {
@@ -236,26 +233,28 @@ TERef<Asset> AssetManager::CreateFromPrototypeByType(const TEString &assetType)
 TEString AssetManager::ParseTeAssetLine1Type(const TEString &filePath)
 {
     TEString detectedType;
-    TEFileSystem::ForEachLine(filePath, [&](const TEString &rawLine) -> bool {
-        TEString line = rawLine.Trim();
-        if (line.IsEmpty())
-            return true;
-        if (line.StartsWith("//"))
-        {
-            line = line.Substr(2).Trim();
-        }
-        size_t colon = line.Find(":");
-        if (colon != TEString::npos && colon > 0)
-        {
-            TEString key = line.Substr(0, colon).Trim();
-            TEString val = line.Substr(colon + 1).Trim();
-            if (key.Equals("AssetType", ESearchCase::IgnoreCase) && !val.IsEmpty())
-                detectedType = val;
-            else
-                detectedType = key;
-        }
-        return false; // Stop after first non-empty line
-    });
+    TEFileSystem::ForEachLine(filePath,
+                              [&](const TEString &rawLine) -> bool
+                              {
+                                  TEString line = rawLine.Trim();
+                                  if (line.IsEmpty())
+                                      return true;
+                                  if (line.StartsWith("//"))
+                                  {
+                                      line = line.Substr(2).Trim();
+                                  }
+                                  size_t colon = line.Find(":");
+                                  if (colon != TEString::npos && colon > 0)
+                                  {
+                                      TEString key = line.Substr(0, colon).Trim();
+                                      TEString val = line.Substr(colon + 1).Trim();
+                                      if (key.Equals("AssetType", ESearchCase::IgnoreCase) && !val.IsEmpty())
+                                          detectedType = val;
+                                      else
+                                          detectedType = key;
+                                  }
+                                  return false; // Stop after first non-empty line
+                              });
     return detectedType;
 }
 
@@ -347,7 +346,8 @@ ImageData AssetManager::ImportImage(const TEString &filepath, int desiredChannel
             stbi_image_free(rawPixels);
             return img;
         }
-        uint64_t totalBytes64 = static_cast<uint64_t>(img.Width) * static_cast<uint64_t>(img.Height) * static_cast<uint64_t>(img.Channels);
+        uint64_t totalBytes64 =
+            static_cast<uint64_t>(img.Width) * static_cast<uint64_t>(img.Height) * static_cast<uint64_t>(img.Channels);
         if (totalBytes64 > 0x7FFFFFFFULL)
         {
             stbi_image_free(rawPixels);
@@ -616,8 +616,8 @@ bool AssetManager::ImportAsset(const AssetImportConfig &config, TEString &outCre
         }
     }
 
-    TE_CORE_WARN("AssetManager::ImportAsset: Prototype for '{0}' did not handle import from '{1}'",
-                 targetExt.c_str(), config.SourceFilePath.c_str());
+    TE_CORE_WARN("AssetManager::ImportAsset: Prototype for '{0}' did not handle import from '{1}'", targetExt.c_str(),
+                 config.SourceFilePath.c_str());
     return false;
 }
 
@@ -690,7 +690,7 @@ bool AssetManager::ReimportAssetWithNewSource(const TEString &assetPath, const T
 // ====================================================================================
 
 bool TEPropertyDrawerAssetHelpers::DrawClassPicker(const TEString &displayName, const TEString &ext, TEString &outPath,
-                                                  uint64 &outHandle)
+                                                   uint64 &outHandle)
 {
     bool edited = false;
     TEString assetDir = Project::GetAssetDirectory();
@@ -741,7 +741,7 @@ bool TEPropertyDrawerAssetHelpers::DrawClassPicker(const TEString &displayName, 
 }
 
 bool TEPropertyDrawerAssetHelpers::DrawAssetPicker(const TEString &displayName, const TEString &ext, TEString &outPath,
-                                                  uint64 &outHandle)
+                                                   uint64 &outHandle)
 {
     bool edited = false;
     TEString assetDir = Project::GetAssetDirectory();
@@ -791,8 +791,4 @@ bool TEPropertyDrawerAssetHelpers::DrawAssetPicker(const TEString &displayName, 
     return edited;
 }
 
-uint64 TEPropertyDrawerAssetHelpers::ResolveAssetHandle(const TEString &path)
-{
-    return AssetManager::LoadAsset(path);
-}
-
+uint64 TEPropertyDrawerAssetHelpers::ResolveAssetHandle(const TEString &path) { return AssetManager::LoadAsset(path); }

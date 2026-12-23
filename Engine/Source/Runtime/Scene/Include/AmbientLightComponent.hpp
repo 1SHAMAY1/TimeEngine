@@ -24,5 +24,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(AmbientLightComponent, "Ambient Light", "Lights",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<AmbientLightComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<AmbientLightComponent>(id); })
 #endif

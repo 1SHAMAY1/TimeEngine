@@ -31,10 +31,7 @@ void VCSToolbarOverlay::OpenVCSModal()
     VCSManager::Get().RefreshStatus();
 }
 
-bool VCSToolbarOverlay::IsVCSModalOpen()
-{
-    return s_ShowVCSModal;
-}
+bool VCSToolbarOverlay::IsVCSModalOpen() { return s_ShowVCSModal; }
 
 bool VCSToolbarOverlay::OnShortcut(const TEString &shortcutId, TERef<EditorLayer> editor)
 {
@@ -68,8 +65,10 @@ void VCSToolbarOverlay::OnCustomRender(const TEString &itemId, TERef<EditorLayer
     if (status.AheadCount > 0 || status.BehindCount > 0)
     {
         branchText += " (";
-        if (status.AheadCount > 0) branchText += "^" + TEString::FromInt(status.AheadCount);
-        if (status.BehindCount > 0) branchText += " v" + TEString::FromInt(status.BehindCount);
+        if (status.AheadCount > 0)
+            branchText += "^" + TEString::FromInt(status.AheadCount);
+        if (status.BehindCount > 0)
+            branchText += " v" + TEString::FromInt(status.BehindCount);
         branchText += ")";
     }
 
@@ -105,8 +104,11 @@ void VCSToolbarOverlay::OnCustomRender(const TEString &itemId, TERef<EditorLayer
     if (TimeGUI::IsItemHovered())
     {
         TEString tooltip = "Version Control: " + branchText;
-        if (isModified) tooltip += "\n• " + TEString::FromInt(static_cast<int>(status.ChangedFiles.Num())) + " uncommitted change(s)";
-        if (isSyncing) tooltip += "\n• Operation in progress...";
+        if (isModified)
+            tooltip +=
+                "\n• " + TEString::FromInt(static_cast<int>(status.ChangedFiles.Num())) + " uncommitted change(s)";
+        if (isSyncing)
+            tooltip += "\n• Operation in progress...";
         tooltip += "\nClick to open Version Control overlay.";
         TimeGUI::SetTooltip(tooltip.c_str());
     }
@@ -138,7 +140,8 @@ void VCSToolbarOverlay::DrawVCSModal()
         TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "VCS Provider: %s",
                              activeProvider ? activeProvider->GetProviderName().c_str() : "None (Local Only)");
         TimeGUI::SameLine();
-        TimeGUI::Text("| Branch: %s", status.CurrentBranch.IsEmpty() ? "detached / none" : status.CurrentBranch.c_str());
+        TimeGUI::Text("| Branch: %s",
+                      status.CurrentBranch.IsEmpty() ? "detached / none" : status.CurrentBranch.c_str());
 
         TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 250.0f);
         if (TimeGUI::Button("Fetch", TEVector2(70.0f, 26.0f)))
@@ -159,21 +162,27 @@ void VCSToolbarOverlay::DrawVCSModal()
         TimeGUI::Separator();
 
         // Workspace Tabs
-        if (TimeGUI::Button("Changes & Staging", TEVector2(160.0f, 28.0f))) s_SelectedTab = 0;
+        if (TimeGUI::Button("Changes & Staging", TEVector2(160.0f, 28.0f)))
+            s_SelectedTab = 0;
         TimeGUI::SameLine();
-        if (TimeGUI::Button("Branches", TEVector2(120.0f, 28.0f))) s_SelectedTab = 1;
+        if (TimeGUI::Button("Branches", TEVector2(120.0f, 28.0f)))
+            s_SelectedTab = 1;
         TimeGUI::SameLine();
-        if (TimeGUI::Button("Diff Viewer", TEVector2(130.0f, 28.0f))) s_SelectedTab = 2;
+        if (TimeGUI::Button("Diff Viewer", TEVector2(130.0f, 28.0f)))
+            s_SelectedTab = 2;
         TimeGUI::SameLine();
-        if (TimeGUI::Button("Local History", TEVector2(140.0f, 28.0f))) s_SelectedTab = 3;
+        if (TimeGUI::Button("Local History", TEVector2(140.0f, 28.0f)))
+            s_SelectedTab = 3;
 
         TimeGUI::Separator();
 
         if (!status.IsRepository)
         {
             TimeGUI::Spacing();
-            TimeGUI::TextColored(TEVector4(0.9f, 0.7f, 0.2f, 1.0f), "No version control repository detected in this project directory:");
-            TimeGUI::TextDisabled("%s", mgr.GetProjectRoot().IsEmpty() ? "No active project" : mgr.GetProjectRoot().c_str());
+            TimeGUI::TextColored(TEVector4(0.9f, 0.7f, 0.2f, 1.0f),
+                                 "No version control repository detected in this project directory:");
+            TimeGUI::TextDisabled("%s",
+                                  mgr.GetProjectRoot().IsEmpty() ? "No active project" : mgr.GetProjectRoot().c_str());
             TimeGUI::Spacing();
 
             auto providers = mgr.GetAvailableProviders();
@@ -205,7 +214,8 @@ void VCSToolbarOverlay::DrawVCSModal()
 
             TimeGUI::Text("Changed Files (%d):", static_cast<int>(status.ChangedFiles.Num()));
             float availableListHeight = TimeGUI::GetContentRegionAvail().y - 85.0f;
-            if (availableListHeight < 200.0f) availableListHeight = 200.0f;
+            if (availableListHeight < 200.0f)
+                availableListHeight = 200.0f;
             TimeGUI::BeginChild("FileListRegion", TEVector2(0.0f, availableListHeight), true);
 
             for (size_t i = 0; i < status.ChangedFiles.Num(); ++i)
@@ -218,17 +228,35 @@ void VCSToolbarOverlay::DrawVCSModal()
                 {
                     TEArray<TEString> paths;
                     paths.Add(item.RelativePath);
-                    if (staged) mgr.StageFiles(paths);
-                    else mgr.UnstageFiles(paths);
+                    if (staged)
+                        mgr.StageFiles(paths);
+                    else
+                        mgr.UnstageFiles(paths);
                 }
 
                 TimeGUI::SameLine();
                 TEVector4 statusColor = TEVector4(0.8f, 0.8f, 0.8f, 1.0f);
                 const char *tag = "[M]";
-                if (item.WorkingStatus == EVCSFileStatus::Added || item.StagedStatus == EVCSFileStatus::Added) { tag = "[A]"; statusColor = TEVector4(0.4f, 0.9f, 0.4f, 1.0f); }
-                else if (item.WorkingStatus == EVCSFileStatus::Deleted || item.StagedStatus == EVCSFileStatus::Deleted) { tag = "[D]"; statusColor = TEVector4(0.9f, 0.4f, 0.4f, 1.0f); }
-                else if (item.WorkingStatus == EVCSFileStatus::Untracked) { tag = "[?]"; statusColor = TEVector4(0.9f, 0.7f, 0.2f, 1.0f); }
-                else if (item.IsConflicted) { tag = "[!]"; statusColor = TEVector4(1.0f, 0.2f, 0.2f, 1.0f); }
+                if (item.WorkingStatus == EVCSFileStatus::Added || item.StagedStatus == EVCSFileStatus::Added)
+                {
+                    tag = "[A]";
+                    statusColor = TEVector4(0.4f, 0.9f, 0.4f, 1.0f);
+                }
+                else if (item.WorkingStatus == EVCSFileStatus::Deleted || item.StagedStatus == EVCSFileStatus::Deleted)
+                {
+                    tag = "[D]";
+                    statusColor = TEVector4(0.9f, 0.4f, 0.4f, 1.0f);
+                }
+                else if (item.WorkingStatus == EVCSFileStatus::Untracked)
+                {
+                    tag = "[?]";
+                    statusColor = TEVector4(0.9f, 0.7f, 0.2f, 1.0f);
+                }
+                else if (item.IsConflicted)
+                {
+                    tag = "[!]";
+                    statusColor = TEVector4(1.0f, 0.2f, 0.2f, 1.0f);
+                }
 
                 TimeGUI::TextColored(statusColor, "%s", tag);
                 TimeGUI::SameLine();
@@ -240,10 +268,13 @@ void VCSToolbarOverlay::DrawVCSModal()
                     if (activeProvider)
                     {
                         s_IsDiffLoading = true;
-                        activeProvider->GetDiffAsync(mgr.GetProjectRoot(), item.RelativePath, item.IsStaged, [](const TEResult<VCSFileDiff, TEString> &res) {
-                            s_IsDiffLoading = false;
-                            if (res.IsOk()) s_CurrentDiff = res.Unwrap();
-                        });
+                        activeProvider->GetDiffAsync(mgr.GetProjectRoot(), item.RelativePath, item.IsStaged,
+                                                     [](const TEResult<VCSFileDiff, TEString> &res)
+                                                     {
+                                                         s_IsDiffLoading = false;
+                                                         if (res.IsOk())
+                                                             s_CurrentDiff = res.Unwrap();
+                                                     });
                     }
                 }
 
@@ -252,9 +283,11 @@ void VCSToolbarOverlay::DrawVCSModal()
             TimeGUI::EndChild();
 
             TimeGUI::Spacing();
-            if (TimeGUI::Button("Stage All", TEVector2(110.0f, 28.0f))) mgr.StageAll();
+            if (TimeGUI::Button("Stage All", TEVector2(110.0f, 28.0f)))
+                mgr.StageAll();
             TimeGUI::SameLine();
-            if (TimeGUI::Button("Refresh", TEVector2(100.0f, 28.0f))) mgr.RefreshStatus();
+            if (TimeGUI::Button("Refresh", TEVector2(100.0f, 28.0f)))
+                mgr.RefreshStatus();
 
             TimeGUI::NextColumn();
 
@@ -266,9 +299,12 @@ void VCSToolbarOverlay::DrawVCSModal()
             {
                 if (!s_CommitMessage.IsEmpty())
                 {
-                    mgr.Commit(s_CommitMessage, [](bool ok, const TEString &err) {
-                        if (ok) s_CommitMessage = "";
-                    });
+                    mgr.Commit(s_CommitMessage,
+                               [](bool ok, const TEString &err)
+                               {
+                                   if (ok)
+                                       s_CommitMessage = "";
+                               });
                 }
             }
             TimeGUI::SameLine();
@@ -276,13 +312,15 @@ void VCSToolbarOverlay::DrawVCSModal()
             {
                 if (!s_CommitMessage.IsEmpty())
                 {
-                    mgr.Commit(s_CommitMessage, [&mgr](bool ok, const TEString &err) {
-                        if (ok)
-                        {
-                            s_CommitMessage = "";
-                            mgr.Push();
-                        }
-                    });
+                    mgr.Commit(s_CommitMessage,
+                               [&mgr](bool ok, const TEString &err)
+                               {
+                                   if (ok)
+                                   {
+                                       s_CommitMessage = "";
+                                       mgr.Push();
+                                   }
+                               });
                 }
             }
             TimeGUI::SameLine();
@@ -309,11 +347,13 @@ void VCSToolbarOverlay::DrawVCSModal()
 
             TimeGUI::Separator();
             TimeGUI::Text("Current Branch: %s", status.CurrentBranch.c_str());
-            TimeGUI::Text("Tracking Remote: %s", status.UpstreamBranch.IsEmpty() ? "None" : status.UpstreamBranch.c_str());
+            TimeGUI::Text("Tracking Remote: %s",
+                          status.UpstreamBranch.IsEmpty() ? "None" : status.UpstreamBranch.c_str());
         }
         else if (s_SelectedTab == 2) // Diff Viewer
         {
-            TimeGUI::Text("Diff for: %s", s_SelectedDiffFile.IsEmpty() ? "No file selected" : s_SelectedDiffFile.c_str());
+            TimeGUI::Text("Diff for: %s",
+                          s_SelectedDiffFile.IsEmpty() ? "No file selected" : s_SelectedDiffFile.c_str());
             TimeGUI::BeginChild("DiffViewerRegion", TEVector2(0.0f, 500.0f), true);
 
             if (s_IsDiffLoading)
@@ -322,7 +362,8 @@ void VCSToolbarOverlay::DrawVCSModal()
             }
             else if (s_CurrentDiff.Hunks.Num() == 0)
             {
-                TimeGUI::TextColored(TEVector4(0.6f, 0.6f, 0.6f, 1.0f), "No differences to display or file is unchanged.");
+                TimeGUI::TextColored(TEVector4(0.6f, 0.6f, 0.6f, 1.0f),
+                                     "No differences to display or file is unchanged.");
             }
             else
             {
@@ -336,11 +377,13 @@ void VCSToolbarOverlay::DrawVCSModal()
                         const VCSDiffLine &line = hunk.Lines[l];
                         if (line.Type == EVCSDiffLineType::Addition)
                         {
-                            TimeGUI::TextColored(TEVector4(0.3f, 0.9f, 0.3f, 1.0f), "+ %4d | %s", line.NewLineNumber, line.Content.c_str());
+                            TimeGUI::TextColored(TEVector4(0.3f, 0.9f, 0.3f, 1.0f), "+ %4d | %s", line.NewLineNumber,
+                                                 line.Content.c_str());
                         }
                         else if (line.Type == EVCSDiffLineType::Deletion)
                         {
-                            TimeGUI::TextColored(TEVector4(0.9f, 0.3f, 0.3f, 1.0f), "- %4d | %s", line.OldLineNumber, line.Content.c_str());
+                            TimeGUI::TextColored(TEVector4(0.9f, 0.3f, 0.3f, 1.0f), "- %4d | %s", line.OldLineNumber,
+                                                 line.Content.c_str());
                         }
                         else
                         {
@@ -355,13 +398,15 @@ void VCSToolbarOverlay::DrawVCSModal()
         else if (s_SelectedTab == 3) // Local History
         {
             TimeGUI::Text("Local History Snapshots (.te/history/)");
-            TimeGUI::TextColored(TEVector4(0.7f, 0.7f, 0.7f, 1.0f), "Automatic snapshots captured on every save and background timer.");
+            TimeGUI::TextColored(TEVector4(0.7f, 0.7f, 0.7f, 1.0f),
+                                 "Automatic snapshots captured on every save and background timer.");
             TimeGUI::Spacing();
 
             // Target File Dropdown Selector (Lists all registered project assets)
             TimeGUI::Text("Target File:");
             TimeGUI::SameLine();
-            TEString currentDisplay = s_SelectedDiffFile.IsEmpty() ? "[Select an Asset to Inspect History]" : s_SelectedDiffFile;
+            TEString currentDisplay =
+                s_SelectedDiffFile.IsEmpty() ? "[Select an Asset to Inspect History]" : s_SelectedDiffFile;
             TimeGUI::SetNextItemWidth(520.0f);
             if (TimeGUI::BeginCombo("##LocalHistoryTargetCombo", currentDisplay.c_str()))
             {
@@ -398,7 +443,7 @@ void VCSToolbarOverlay::DrawVCSModal()
                     TimeGUI::PushID(static_cast<int>(i));
 
                     TimeGUI::Text("[%s] %s (%s bytes)", entry.SnapshotId.c_str(), entry.Label.c_str(),
-                                 TEString::FromInt64(static_cast<int64_t>(entry.FileSizeBytes)).c_str());
+                                  TEString::FromInt64(static_cast<int64_t>(entry.FileSizeBytes)).c_str());
                     TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 170.0f);
 
                     if (TimeGUI::Button("Restore", TEVector2(80.0f, 24.0f)))

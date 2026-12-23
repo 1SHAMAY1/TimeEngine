@@ -50,8 +50,8 @@ struct SkeletalGizmoHelper
     static bool DrawHighlightIconButton(const TEString &label, const TEVector2 &size, bool isActive,
                                         const TEString &iconKey, const TEVector4 &activeTint = ActiveTint)
     {
-        bool clicked = EditorUtils::ButtonWithIcon(label, iconKey, isActive ? activeTint : InactiveTint, size,
-                                                   0xFFFFFFFF);
+        bool clicked =
+            EditorUtils::ButtonWithIcon(label, iconKey, isActive ? activeTint : InactiveTint, size, 0xFFFFFFFF);
         if (isActive)
         {
             TEVector2 rMin = TimeGUI::GetItemRectMin();
@@ -91,9 +91,11 @@ struct SkeletalGizmoHelper
         {
             if (Hypot(mousePos.x - screenCenter.x, mousePos.y - screenCenter.y) <= hitPad)
                 return SkeletalGizmoAxis::XY;
-            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x + armLen + 8.0f, screenCenter.y)) <= hitPad)
+            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x + armLen + 8.0f, screenCenter.y)) <=
+                hitPad)
                 return SkeletalGizmoAxis::X;
-            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x, screenCenter.y - armLen - 8.0f)) <= hitPad)
+            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x, screenCenter.y - armLen - 8.0f)) <=
+                hitPad)
                 return SkeletalGizmoAxis::Y;
         }
         else if (state.Mode == SkeletalGizmoMode::Rotate)
@@ -107,9 +109,11 @@ struct SkeletalGizmoHelper
         {
             if (Hypot(mousePos.x - screenCenter.x, mousePos.y - screenCenter.y) <= hitPad)
                 return SkeletalGizmoAxis::ScaleXY;
-            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x + armLen + 6.0f, screenCenter.y)) <= hitPad)
+            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x + armLen + 6.0f, screenCenter.y)) <=
+                hitPad)
                 return SkeletalGizmoAxis::ScaleX;
-            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x, screenCenter.y - armLen - 6.0f)) <= hitPad)
+            if (PointToSegmentDist(mousePos, screenCenter, TEVector2(screenCenter.x, screenCenter.y - armLen - 6.0f)) <=
+                hitPad)
                 return SkeletalGizmoAxis::ScaleY;
         }
         return SkeletalGizmoAxis::None;
@@ -216,8 +220,8 @@ struct SkeletalGizmoHelper
                     state.AccumulatedScale.y *= sy;
                     state.LastMouse = mousePos;
 
-                    TEString badge = "x" + TEString::FromFloat(state.AccumulatedScale.x, 2) +
-                                     " y" + TEString::FromFloat(state.AccumulatedScale.y, 2);
+                    TEString badge = "x" + TEString::FromFloat(state.AccumulatedScale.x, 2) + " y" +
+                                     TEString::FromFloat(state.AccumulatedScale.y, 2);
                     EditorUtils::DrawDeltaBadge(dl, TEVector2(mousePos.x + 14.0f, mousePos.y - 26.0f), badge);
                 }
             }

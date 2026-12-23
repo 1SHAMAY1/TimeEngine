@@ -216,5 +216,3 @@ TE_TEST_CASE(EditorCommandHistorySuite, CommandHistory_ChangeSpriteSheetTextureC
     TE_CHECK(history.Redo());
     TE_CHECK_EQ(sheet->GetTextureHandle(), handleB);
 }
-
-

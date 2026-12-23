@@ -105,7 +105,8 @@ bool SceneManager::UnloadScene(const TEString &filepath)
 {
     for (size_t i = 0; i < m_LoadedScenes.Size(); ++i)
     {
-        if (m_LoadedScenes[i] && (m_LoadedScenes[i]->GetAssetPath() == filepath || m_LoadedScenes[i]->GetName() == filepath))
+        if (m_LoadedScenes[i] &&
+            (m_LoadedScenes[i]->GetAssetPath() == filepath || m_LoadedScenes[i]->GetName() == filepath))
         {
             auto sceneToUnload = m_LoadedScenes[i];
             m_LoadedScenes.RemoveAt(i);
@@ -199,10 +200,7 @@ void SceneManager::SetActiveScene(const TERef<Scene> &scene)
     }
 }
 
-bool SceneManager::IsSceneLoaded(const TEString &filepath) const
-{
-    return FindLoadedScene(filepath) != nullptr;
-}
+bool SceneManager::IsSceneLoaded(const TEString &filepath) const { return FindLoadedScene(filepath) != nullptr; }
 
 TERef<Scene> SceneManager::FindLoadedScene(const TEString &filepath) const
 {
@@ -216,7 +214,8 @@ TERef<Scene> SceneManager::FindLoadedScene(const TEString &filepath) const
     return nullptr;
 }
 
-void SceneManager::StartTransition(SceneTransitionType type, float duration, const TEString &targetScenePath, SceneLoadMode targetMode)
+void SceneManager::StartTransition(SceneTransitionType type, float duration, const TEString &targetScenePath,
+                                   SceneLoadMode targetMode)
 {
     m_CurrentTransition.Type = type;
     m_CurrentTransition.Duration = duration > 0.0f ? duration : 0.001f;
@@ -226,8 +225,8 @@ void SceneManager::StartTransition(SceneTransitionType type, float duration, con
     m_CurrentTransition.IsActive = true;
     m_CurrentTransition.MidpointTriggered = false;
 
-    TE_CORE_INFO("SceneManager: Started transition (Type: {0}, Duration: {1}s, Target: '{2}')",
-                 static_cast<int>(type), duration, targetScenePath.c_str());
+    TE_CORE_INFO("SceneManager: Started transition (Type: {0}, Duration: {1}s, Target: '{2}')", static_cast<int>(type),
+                 duration, targetScenePath.c_str());
 }
 
 void SceneManager::Update(float deltaTime)
@@ -238,7 +237,8 @@ void SceneManager::Update(float deltaTime)
     m_CurrentTransition.ElapsedTime += deltaTime;
 
     // At midpoint (50%), load the target scene if specified
-    if (!m_CurrentTransition.MidpointTriggered && m_CurrentTransition.ElapsedTime >= (m_CurrentTransition.Duration * 0.5f))
+    if (!m_CurrentTransition.MidpointTriggered &&
+        m_CurrentTransition.ElapsedTime >= (m_CurrentTransition.Duration * 0.5f))
     {
         m_CurrentTransition.MidpointTriggered = true;
         if (!m_CurrentTransition.TargetScenePath.empty())

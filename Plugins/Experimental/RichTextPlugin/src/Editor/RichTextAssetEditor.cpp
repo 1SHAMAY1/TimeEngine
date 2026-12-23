@@ -8,132 +8,157 @@
 
 namespace
 {
-    static void SeedDefaultRichTextStyles(RichTextTable &table)
+static void SeedDefaultRichTextStyles(RichTextTable &table)
+{
+    RichTextStyle defStyle;
+    defStyle.StyleName = "Default";
+    defStyle.FontSize = 16.0f;
+    defStyle.TextColor = TEColor(0.92f, 0.94f, 0.98f, 1.0f);
+    table.SetStyle("Default", defStyle);
+
+    RichTextStyle headerStyle;
+    headerStyle.StyleName = "Header";
+    headerStyle.FontSize = 22.0f;
+    headerStyle.Scale = 1.25f;
+    headerStyle.Bold = true;
+    headerStyle.TextColor = TEColor(1.0f, 0.84f, 0.25f, 1.0f);
+    table.SetStyle("Header", headerStyle);
+
+    RichTextStyle dmgStyle;
+    dmgStyle.StyleName = "Damage";
+    dmgStyle.FontSize = 18.0f;
+    dmgStyle.Bold = true;
+    dmgStyle.TextColor = TEColor(1.0f, 0.30f, 0.25f, 1.0f);
+    dmgStyle.Effect = ERichTextEffect::Shake;
+    dmgStyle.EffectParams = TEVector4(3.0f, 2.5f, 2.0f, 1.0f);
+    table.SetStyle("Damage", dmgStyle);
+
+    RichTextStyle hiStyle;
+    hiStyle.StyleName = "Highlight";
+    hiStyle.FontSize = 16.0f;
+    hiStyle.Bold = true;
+    hiStyle.TextColor = TEColor(0.15f, 0.90f, 1.0f, 1.0f);
+    hiStyle.Effect = ERichTextEffect::Wave;
+    hiStyle.EffectParams = TEVector4(2.5f, 3.0f, 2.0f, 1.0f);
+    table.SetStyle("Highlight", hiStyle);
+
+    RichTextStyle linkStyle;
+    linkStyle.StyleName = "Link";
+    linkStyle.FontSize = 16.0f;
+    linkStyle.Underline = true;
+    linkStyle.TextColor = TEColor(0.40f, 0.75f, 1.0f, 1.0f);
+    linkStyle.LinkID = "doc_link";
+    table.SetStyle("Link", linkStyle);
+}
+
+static unsigned int RichColorToU32(const TEColor &c)
+{
+    uint8_t r = static_cast<uint8_t>(Clamp(c.r, 0.0f, 1.0f) * 255.0f);
+    uint8_t g = static_cast<uint8_t>(Clamp(c.g, 0.0f, 1.0f) * 255.0f);
+    uint8_t b = static_cast<uint8_t>(Clamp(c.b, 0.0f, 1.0f) * 255.0f);
+    uint8_t a = static_cast<uint8_t>(Clamp(c.a, 0.0f, 1.0f) * 255.0f);
+    return TIMEGUI_COL32(r, g, b, a);
+}
+
+static TEColor RichHSVToRGB(float h, float s, float v)
+{
+    float r = 1.0f, g = 1.0f, b = 1.0f;
+    int i = static_cast<int>(h * 6.0f);
+    float f = h * 6.0f - static_cast<float>(i);
+    float p = v * (1.0f - s);
+    float q = v * (1.0f - f * s);
+    float t = v * (1.0f - (1.0f - f) * s);
+    switch (i % 6)
     {
-        RichTextStyle defStyle;
-        defStyle.StyleName = "Default";
-        defStyle.FontSize = 16.0f;
-        defStyle.TextColor = TEColor(0.92f, 0.94f, 0.98f, 1.0f);
-        table.SetStyle("Default", defStyle);
-
-        RichTextStyle headerStyle;
-        headerStyle.StyleName = "Header";
-        headerStyle.FontSize = 22.0f;
-        headerStyle.Scale = 1.25f;
-        headerStyle.Bold = true;
-        headerStyle.TextColor = TEColor(1.0f, 0.84f, 0.25f, 1.0f);
-        table.SetStyle("Header", headerStyle);
-
-        RichTextStyle dmgStyle;
-        dmgStyle.StyleName = "Damage";
-        dmgStyle.FontSize = 18.0f;
-        dmgStyle.Bold = true;
-        dmgStyle.TextColor = TEColor(1.0f, 0.30f, 0.25f, 1.0f);
-        dmgStyle.Effect = ERichTextEffect::Shake;
-        dmgStyle.EffectParams = TEVector4(3.0f, 2.5f, 2.0f, 1.0f);
-        table.SetStyle("Damage", dmgStyle);
-
-        RichTextStyle hiStyle;
-        hiStyle.StyleName = "Highlight";
-        hiStyle.FontSize = 16.0f;
-        hiStyle.Bold = true;
-        hiStyle.TextColor = TEColor(0.15f, 0.90f, 1.0f, 1.0f);
-        hiStyle.Effect = ERichTextEffect::Wave;
-        hiStyle.EffectParams = TEVector4(2.5f, 3.0f, 2.0f, 1.0f);
-        table.SetStyle("Highlight", hiStyle);
-
-        RichTextStyle linkStyle;
-        linkStyle.StyleName = "Link";
-        linkStyle.FontSize = 16.0f;
-        linkStyle.Underline = true;
-        linkStyle.TextColor = TEColor(0.40f, 0.75f, 1.0f, 1.0f);
-        linkStyle.LinkID = "doc_link";
-        table.SetStyle("Link", linkStyle);
+    case 0:
+        r = v;
+        g = t;
+        b = p;
+        break;
+    case 1:
+        r = q;
+        g = v;
+        b = p;
+        break;
+    case 2:
+        r = p;
+        g = v;
+        b = t;
+        break;
+    case 3:
+        r = p;
+        g = q;
+        b = v;
+        break;
+    case 4:
+        r = t;
+        g = p;
+        b = v;
+        break;
+    case 5:
+        r = v;
+        g = p;
+        b = q;
+        break;
     }
+    return TEColor(r, g, b, 1.0f);
+}
 
-    static unsigned int RichColorToU32(const TEColor &c)
-    {
-        uint8_t r = static_cast<uint8_t>(Clamp(c.r, 0.0f, 1.0f) * 255.0f);
-        uint8_t g = static_cast<uint8_t>(Clamp(c.g, 0.0f, 1.0f) * 255.0f);
-        uint8_t b = static_cast<uint8_t>(Clamp(c.b, 0.0f, 1.0f) * 255.0f);
-        uint8_t a = static_cast<uint8_t>(Clamp(c.a, 0.0f, 1.0f) * 255.0f);
-        return TIMEGUI_COL32(r, g, b, a);
-    }
+struct ResolvedPreviewSpan
+{
+    TEString Text;
+    RichTextStyle Style;
+};
 
-    static TEColor RichHSVToRGB(float h, float s, float v)
+static TEArray<ResolvedPreviewSpan> ParseWithStyleTable(const TEString &markup, const RichTextTable &table)
+{
+    TEArray<ResolvedPreviewSpan> out;
+    RichTextStyle defaultStyle = table.HasStyle("Default") ? table.GetStyle("Default") : RichTextStyle{};
+    TEArray<RichTextStyle> stack;
+    stack.Add(defaultStyle);
+
+    size_t i = 0;
+    TEString accum;
+    auto flushAccum = [&]()
     {
-        float r = 1.0f, g = 1.0f, b = 1.0f;
-        int i = static_cast<int>(h * 6.0f);
-        float f = h * 6.0f - static_cast<float>(i);
-        float p = v * (1.0f - s);
-        float q = v * (1.0f - f * s);
-        float t = v * (1.0f - (1.0f - f) * s);
-        switch (i % 6)
+        if (!accum.IsEmpty())
         {
-        case 0: r = v; g = t; b = p; break;
-        case 1: r = q; g = v; b = p; break;
-        case 2: r = p; g = v; b = t; break;
-        case 3: r = p; g = q; b = v; break;
-        case 4: r = t; g = p; b = v; break;
-        case 5: r = v; g = p; b = q; break;
+            out.Add({accum, stack.Back()});
+            accum = "";
         }
-        return TEColor(r, g, b, 1.0f);
-    }
-
-    struct ResolvedPreviewSpan
-    {
-        TEString Text;
-        RichTextStyle Style;
     };
 
-    static TEArray<ResolvedPreviewSpan> ParseWithStyleTable(const TEString &markup, const RichTextTable &table)
+    while (i < markup.Length())
     {
-        TEArray<ResolvedPreviewSpan> out;
-        RichTextStyle defaultStyle = table.HasStyle("Default") ? table.GetStyle("Default") : RichTextStyle{};
-        TEArray<RichTextStyle> stack;
-        stack.Add(defaultStyle);
-
-        size_t i = 0;
-        TEString accum;
-        auto flushAccum = [&]() {
-            if (!accum.IsEmpty())
-            {
-                out.Add({accum, stack.Back()});
-                accum = "";
-            }
-        };
-
-        while (i < markup.Length())
+        if (markup[i] == '<')
         {
-            if (markup[i] == '<')
+            int closeIdx = markup.Find(">", TECast<int>(i + 1));
+            if (closeIdx > static_cast<int>(i))
             {
-                int closeIdx = markup.Find(">", TECast<int>(i + 1));
-                if (closeIdx > static_cast<int>(i))
+                TEString tag = markup.Mid(i + 1, static_cast<size_t>(closeIdx) - i - 1).Trim();
+                if (tag.StartsWith("/"))
                 {
-                    TEString tag = markup.Mid(i + 1, static_cast<size_t>(closeIdx) - i - 1).Trim();
-                    if (tag.StartsWith("/"))
-                    {
-                        flushAccum();
-                        if (stack.Size() > 1)
-                            stack.PopBack();
-                        i = static_cast<size_t>(closeIdx) + 1;
-                        continue;
-                    }
-                    else if (table.HasStyle(tag))
-                    {
-                        flushAccum();
-                        stack.Add(table.GetStyle(tag, defaultStyle));
-                        i = static_cast<size_t>(closeIdx) + 1;
-                        continue;
-                    }
+                    flushAccum();
+                    if (stack.Size() > 1)
+                        stack.PopBack();
+                    i = static_cast<size_t>(closeIdx) + 1;
+                    continue;
+                }
+                else if (table.HasStyle(tag))
+                {
+                    flushAccum();
+                    stack.Add(table.GetStyle(tag, defaultStyle));
+                    i = static_cast<size_t>(closeIdx) + 1;
+                    continue;
                 }
             }
-            accum += markup[i];
-            ++i;
         }
-        flushAccum();
-        return out;
+        accum += markup[i];
+        ++i;
     }
+    flushAccum();
+    return out;
+}
 } // namespace
 
 RichTextAssetEditor::RichTextAssetEditor() = default;
@@ -459,7 +484,8 @@ void RichTextAssetEditor::DrawEditor(EditorTab &tab)
             if (sp.Style.Underline)
                 drawList.AddLine(TEVector2(curX, curY + gSz.y), TEVector2(curX + gSz.x, curY + gSz.y), colU32, 1.2f);
             if (sp.Style.Strikethrough)
-                drawList.AddLine(TEVector2(curX, curY + gSz.y * 0.5f), TEVector2(curX + gSz.x, curY + gSz.y * 0.5f), colU32, 1.2f);
+                drawList.AddLine(TEVector2(curX, curY + gSz.y * 0.5f), TEVector2(curX + gSz.x, curY + gSz.y * 0.5f),
+                                 colU32, 1.2f);
 
             curX += gSz.x;
             drawnChars++;

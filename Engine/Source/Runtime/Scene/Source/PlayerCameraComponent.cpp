@@ -19,10 +19,7 @@ void PlayerCameraComponent::OnAttach()
     }
 }
 
-void PlayerCameraComponent::AddTrauma(float amount)
-{
-    m_Trauma = Clamp(m_Trauma + amount, 0.0f, 1.0f);
-}
+void PlayerCameraComponent::AddTrauma(float amount) { m_Trauma = Clamp(m_Trauma + amount, 0.0f, 1.0f); }
 
 void PlayerCameraComponent::TriggerShake(float intensity, float duration, float frequency)
 {

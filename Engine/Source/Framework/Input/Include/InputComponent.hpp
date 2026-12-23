@@ -37,5 +37,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(InputComponent, "Input Component", "Input & Controls",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<InputComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<InputComponent>(id); })
 #endif

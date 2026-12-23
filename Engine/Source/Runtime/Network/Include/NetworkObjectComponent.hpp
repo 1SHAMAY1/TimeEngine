@@ -44,15 +44,9 @@ public:
         m_InstanceSize = instanceSize;
     }
 
-    void MarkPropertyDirty(uint32_t slotIndex)
-    {
-        DirtyMask.SetBit(slotIndex);
-    }
+    void MarkPropertyDirty(uint32_t slotIndex) { DirtyMask.SetBit(slotIndex); }
 
-    void ClearDirty()
-    {
-        DirtyMask.ClearAll();
-    }
+    void ClearDirty() { DirtyMask.ClearAll(); }
 
     // Serializes only dirty properties matching client visibility flags. Returns count written.
     uint32_t SerializeFiltered(BitStreamWriter &writer, ClientId clientId, bool isInitialBaseline) const

@@ -51,5 +51,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(UIWidgetComponent, "UI Widget Container", "UI & HUD",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<UIWidgetComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<UIWidgetComponent>(id); })
 #endif

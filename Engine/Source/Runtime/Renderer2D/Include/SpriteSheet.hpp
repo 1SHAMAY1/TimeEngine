@@ -77,7 +77,10 @@ public:
     virtual const TEString &GetHoverDescription() const override { return m_TexturePath; }
 
     virtual TEString GetDefaultExtension() const override { return ".tespritesheet"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/2D/SpriteSheetIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override
+    {
+        return "Resources/Editor/Icons/Assets/2D/SpriteSheetIcon.png";
+    }
 
     virtual TERef<Asset> Clone() const override { return CreateRef<SpriteSheet>(); }
     virtual bool LoadFromFile(const TEString &path) override;

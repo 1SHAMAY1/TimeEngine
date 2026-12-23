@@ -259,7 +259,8 @@ bool Button(const TEString &label, const TEVector2 &size)
         }
         else
         {
-            // Read live pushed TimeGUICol_Button color (supports transparent nav buttons and semantic green/amber/red tints)
+            // Read live pushed TimeGUICol_Button color (supports transparent nav buttons and semantic green/amber/red
+            // tints)
             unsigned int liveCol = GetColorU32(TimeGUICol_Button);
             float a = StaticCast<float>((liveCol >> 24) & 0xFF) / 255.0f;
             if (a > 0.05f)
@@ -267,7 +268,8 @@ bool Button(const TEString &label, const TEVector2 &size)
                 float r = StaticCast<float>(liveCol & 0xFF) / 255.0f;
                 float g = StaticCast<float>((liveCol >> 8) & 0xFF) / 255.0f;
                 float b = StaticCast<float>((liveCol >> 16) & 0xFF) / 255.0f;
-                // Neutral slate buttons get untinted 9-slice art; semantic colored buttons (red/green/blue/amber/purple) tint the 9-slice
+                // Neutral slate buttons get untinted 9-slice art; semantic colored buttons
+                // (red/green/blue/amber/purple) tint the 9-slice
                 bool isSemanticTint = (g > r + 0.12f) || (r > g + 0.12f) || (b > r + 0.12f && b > g + 0.05f) ||
                                       (r > 0.45f && g > 0.35f && b < 0.25f) || (r > g + 0.10f && b > g + 0.10f);
                 TEVector4 tint = isSemanticTint ? TEVector4(r * 1.35f + 0.2f, g * 1.35f + 0.2f, b * 1.35f + 0.2f, 1.0f)
@@ -362,7 +364,8 @@ bool Checkbox(const TEString &label, bool *checked)
         if (!visible.empty())
         {
             TEVector2 textPos(rMin.x + boxSz + style.ItemSpacing.x, rMin.y + (boxSz - textSize.y) * 0.5f);
-            GetWindowDrawList().AddText(textPos, ColorConvertFloat4ToU32(style.Colors[TimeGUICol_Text]), visible.c_str());
+            GetWindowDrawList().AddText(textPos, ColorConvertFloat4ToU32(style.Colors[TimeGUICol_Text]),
+                                        visible.c_str());
         }
         return clicked;
     }
@@ -542,7 +545,8 @@ static bool SkinnedSliderWithReadout(const TEString &label, float t, const TEStr
     SameLine(0.0f, 6.0f);
     SetNextItemWidth(readoutW);
     TEString editBuf = displayVal;
-    bool committed = InputText("##val", editBuf, TimeGUIInputTextFlags_EnterReturnsTrue | TimeGUIInputTextFlags_CharsDecimal);
+    bool committed =
+        InputText("##val", editBuf, TimeGUIInputTextFlags_EnterReturnsTrue | TimeGUIInputTextFlags_CharsDecimal);
     if ((committed || IsItemDeactivatedAfterEdit()) && editBuf != displayVal)
     {
         if (parseAndApply(editBuf))
@@ -1884,12 +1888,16 @@ void ColorConvertRGBtoHSV(float r, float g, float b, float &out_h, float &out_s,
     float K = 0.f;
     if (g < b)
     {
-        float tmp = g; g = b; b = tmp;
+        float tmp = g;
+        g = b;
+        b = tmp;
         K = -1.f;
     }
     if (r < g)
     {
-        float tmp = r; r = g; g = tmp;
+        float tmp = r;
+        r = g;
+        g = tmp;
         K = -2.f / 6.f - K;
     }
 

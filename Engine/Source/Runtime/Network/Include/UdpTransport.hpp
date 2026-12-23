@@ -118,8 +118,8 @@ private:
     bool CreateAndBindSocket(uint16_t port);
     void CloseSocket();
     void SendRawDatagram(const RawEndpoint &ep, const void *data, size_t size);
-    void SendControlPacket(const RawEndpoint &ep, uint8_t pktType, uint16_t seq, uint16_t ackSeq,
-                           uint32_t ackBits, uint32_t challengeOrToken);
+    void SendControlPacket(const RawEndpoint &ep, uint8_t pktType, uint16_t seq, uint16_t ackSeq, uint32_t ackBits,
+                           uint32_t challengeOrToken);
     void ProcessIncomingDatagram(const RawEndpoint &sender, const void *data, size_t len, double nowSec,
                                  NetEventCallback &callback);
     void ProcessAck(PeerState &peer, uint16_t ackSeq, uint32_t ackBits, double nowSec);

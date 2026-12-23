@@ -108,7 +108,7 @@ struct AnimStateTransition
     TEString TargetState;
     float TransitionDuration = 0.0f; // Crossfade/blend time
     bool HasExitTime = false;
-    float ExitTime = 1.0f;           // Normalized time (0.0 - 1.0)
+    float ExitTime = 1.0f; // Normalized time (0.0 - 1.0)
     TEArray<AnimTransitionCondition> Conditions;
 
     bool EvaluateConditions(const TEMap<TEString, AnimParameter> &blackboard) const
@@ -150,7 +150,10 @@ public:
     virtual const TEString &GetName() const override { return m_Name; }
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
     virtual TEString GetDefaultExtension() const override { return ".teanimstate"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/Gameplay/AnimationStateMachineIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override
+    {
+        return "Resources/Editor/Icons/Assets/Gameplay/AnimationStateMachineIcon.png";
+    }
 
     void SetHandle(AssetHandle handle) { m_Handle = handle; }
     void SetName(const TEString &name) { m_Name = name; }
@@ -213,29 +216,73 @@ public:
     void SetFloat(const TEString &name, float val)
     {
         auto *p = m_Parameters.Find(name);
-        if (p) { p->FloatVal = val; p->Type = AnimParamType::Float; }
-        else { AnimParameter param; param.Name = name; param.Type = AnimParamType::Float; param.FloatVal = val; m_Parameters[name] = param; }
+        if (p)
+        {
+            p->FloatVal = val;
+            p->Type = AnimParamType::Float;
+        }
+        else
+        {
+            AnimParameter param;
+            param.Name = name;
+            param.Type = AnimParamType::Float;
+            param.FloatVal = val;
+            m_Parameters[name] = param;
+        }
     }
 
     void SetInt(const TEString &name, int val)
     {
         auto *p = m_Parameters.Find(name);
-        if (p) { p->IntVal = val; p->Type = AnimParamType::Int; }
-        else { AnimParameter param; param.Name = name; param.Type = AnimParamType::Int; param.IntVal = val; m_Parameters[name] = param; }
+        if (p)
+        {
+            p->IntVal = val;
+            p->Type = AnimParamType::Int;
+        }
+        else
+        {
+            AnimParameter param;
+            param.Name = name;
+            param.Type = AnimParamType::Int;
+            param.IntVal = val;
+            m_Parameters[name] = param;
+        }
     }
 
     void SetBool(const TEString &name, bool val)
     {
         auto *p = m_Parameters.Find(name);
-        if (p) { p->BoolVal = val; p->Type = AnimParamType::Bool; }
-        else { AnimParameter param; param.Name = name; param.Type = AnimParamType::Bool; param.BoolVal = val; m_Parameters[name] = param; }
+        if (p)
+        {
+            p->BoolVal = val;
+            p->Type = AnimParamType::Bool;
+        }
+        else
+        {
+            AnimParameter param;
+            param.Name = name;
+            param.Type = AnimParamType::Bool;
+            param.BoolVal = val;
+            m_Parameters[name] = param;
+        }
     }
 
     void SetString(const TEString &name, const TEString &val)
     {
         auto *p = m_Parameters.Find(name);
-        if (p) { p->StringVal = val; p->Type = AnimParamType::String; }
-        else { AnimParameter param; param.Name = name; param.Type = AnimParamType::String; param.StringVal = val; m_Parameters[name] = param; }
+        if (p)
+        {
+            p->StringVal = val;
+            p->Type = AnimParamType::String;
+        }
+        else
+        {
+            AnimParameter param;
+            param.Name = name;
+            param.Type = AnimParamType::String;
+            param.StringVal = val;
+            m_Parameters[name] = param;
+        }
     }
 
     float GetFloat(const TEString &name, float fallback = 0.0f) const
@@ -265,14 +312,26 @@ public:
     void SetTrigger(const TEString &name)
     {
         auto *p = m_Parameters.Find(name);
-        if (p) { p->TriggerVal = true; p->Type = AnimParamType::Trigger; }
-        else { AnimParameter param; param.Name = name; param.Type = AnimParamType::Trigger; param.TriggerVal = true; m_Parameters[name] = param; }
+        if (p)
+        {
+            p->TriggerVal = true;
+            p->Type = AnimParamType::Trigger;
+        }
+        else
+        {
+            AnimParameter param;
+            param.Name = name;
+            param.Type = AnimParamType::Trigger;
+            param.TriggerVal = true;
+            m_Parameters[name] = param;
+        }
     }
 
     void ResetTrigger(const TEString &name)
     {
         auto *p = m_Parameters.Find(name);
-        if (p && p->Type == AnimParamType::Trigger) p->TriggerVal = false;
+        if (p && p->Type == AnimParamType::Trigger)
+            p->TriggerVal = false;
     }
 
     const TEMap<TEString, AnimParameter> &GetParameters() const { return m_Parameters; }

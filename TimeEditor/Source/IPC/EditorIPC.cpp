@@ -90,44 +90,40 @@ void EditorIPC::StartServerThread(const TEString &projectKey)
 {
     s_ActivePipeName = BuildPipeName(projectKey, true);
     s_ServerRunning = true;
-    s_ServerThread = TEThread([]() {
-        while (s_ServerRunning)
+    s_ServerThread = TEThread(
+        []()
         {
-            HANDLE hPipe = CreateNamedPipeA(
-                s_ActivePipeName.c_str(),
-                PIPE_ACCESS_INBOUND,
-                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
-                1,
-                4096,
-                4096,
-                1000,
-                NULL);
-
-            if (hPipe == INVALID_HANDLE_VALUE)
-                break;
-
-            if (ConnectNamedPipe(hPipe, NULL) ? TRUE : (GetLastError() == ERROR_PIPE_CONNECTED))
+            while (s_ServerRunning)
             {
-                uint32_t msgLen = 0;
-                DWORD bytesRead = 0;
-                if (ReadFile(hPipe, &msgLen, sizeof(msgLen), &bytesRead, NULL) && bytesRead == sizeof(msgLen) &&
-                    msgLen > 0 && msgLen <= 65536)
+                HANDLE hPipe =
+                    CreateNamedPipeA(s_ActivePipeName.c_str(), PIPE_ACCESS_INBOUND,
+                                     PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 4096, 4096, 1000, NULL);
+
+                if (hPipe == INVALID_HANDLE_VALUE)
+                    break;
+
+                if (ConnectNamedPipe(hPipe, NULL) ? TRUE : (GetLastError() == ERROR_PIPE_CONNECTED))
                 {
-                    TEArray<uint8_t> buffer;
-                    buffer.Resize(msgLen + 1);
-                    if (ReadFile(hPipe, buffer.Data(), msgLen, &bytesRead, NULL) && bytesRead > 0)
+                    uint32_t msgLen = 0;
+                    DWORD bytesRead = 0;
+                    if (ReadFile(hPipe, &msgLen, sizeof(msgLen), &bytesRead, NULL) && bytesRead == sizeof(msgLen) &&
+                        msgLen > 0 && msgLen <= 65536)
                     {
-                        buffer[bytesRead] = 0;
-                        TEString commandStr = reinterpret_cast<const char *>(buffer.Data());
-                        TE_CORE_INFO("Received IPC Command from secondary instance: {0}", commandStr.c_str());
+                        TEArray<uint8_t> buffer;
+                        buffer.Resize(msgLen + 1);
+                        if (ReadFile(hPipe, buffer.Data(), msgLen, &bytesRead, NULL) && bytesRead > 0)
+                        {
+                            buffer[bytesRead] = 0;
+                            TEString commandStr = reinterpret_cast<const char *>(buffer.Data());
+                            TE_CORE_INFO("Received IPC Command from secondary instance: {0}", commandStr.c_str());
+                        }
                     }
                 }
-            }
 
-            DisconnectNamedPipe(hPipe);
-            CloseHandle(hPipe);
-        }
-    });
+                DisconnectNamedPipe(hPipe);
+                CloseHandle(hPipe);
+            }
+        });
 }
 
 void EditorIPC::StopServerThread()
@@ -191,47 +187,49 @@ void EditorIPC::StartServerThread(const TEString &projectKey)
     s_ActiveSocketPath = BuildPipeName(projectKey, false);
     unlink(s_ActiveSocketPath.c_str());
     s_ServerRunning = true;
-    s_ServerThread = TEThread([]() {
-        int serverFd = socket(AF_UNIX, SOCK_STREAM, 0);
-        if (serverFd < 0)
-            return;
-
-        sockaddr_un addr{};
-        addr.sun_family = AF_UNIX;
-        CopySocketPath(addr, s_ActiveSocketPath);
-
-        if (bind(serverFd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) < 0 || listen(serverFd, 4) < 0)
+    s_ServerThread = TEThread(
+        []()
         {
-            close(serverFd);
-            return;
-        }
+            int serverFd = socket(AF_UNIX, SOCK_STREAM, 0);
+            if (serverFd < 0)
+                return;
 
-        while (s_ServerRunning)
-        {
-            int clientFd = accept(serverFd, nullptr, nullptr);
-            if (clientFd < 0)
-                continue;
+            sockaddr_un addr{};
+            addr.sun_family = AF_UNIX;
+            CopySocketPath(addr, s_ActiveSocketPath);
 
-            uint32_t msgLen = 0;
-            if (read(clientFd, &msgLen, sizeof(msgLen)) == static_cast<ssize_t>(sizeof(msgLen)) && msgLen > 0 &&
-                msgLen <= 65536)
+            if (bind(serverFd, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) < 0 || listen(serverFd, 4) < 0)
             {
-                TEArray<uint8_t> buffer;
-                buffer.Resize(msgLen + 1);
-                ssize_t bytesRead = read(clientFd, buffer.Data(), msgLen);
-                if (bytesRead > 0)
-                {
-                    buffer[static_cast<size_t>(bytesRead)] = 0;
-                    TEString commandStr = reinterpret_cast<const char *>(buffer.Data());
-                    TE_CORE_INFO("Received IPC Command from secondary instance: {0}", commandStr.c_str());
-                }
+                close(serverFd);
+                return;
             }
-            close(clientFd);
-        }
 
-        close(serverFd);
-        unlink(s_ActiveSocketPath.c_str());
-    });
+            while (s_ServerRunning)
+            {
+                int clientFd = accept(serverFd, nullptr, nullptr);
+                if (clientFd < 0)
+                    continue;
+
+                uint32_t msgLen = 0;
+                if (read(clientFd, &msgLen, sizeof(msgLen)) == static_cast<ssize_t>(sizeof(msgLen)) && msgLen > 0 &&
+                    msgLen <= 65536)
+                {
+                    TEArray<uint8_t> buffer;
+                    buffer.Resize(msgLen + 1);
+                    ssize_t bytesRead = read(clientFd, buffer.Data(), msgLen);
+                    if (bytesRead > 0)
+                    {
+                        buffer[static_cast<size_t>(bytesRead)] = 0;
+                        TEString commandStr = reinterpret_cast<const char *>(buffer.Data());
+                        TE_CORE_INFO("Received IPC Command from secondary instance: {0}", commandStr.c_str());
+                    }
+                }
+                close(clientFd);
+            }
+
+            close(serverFd);
+            unlink(s_ActiveSocketPath.c_str());
+        });
 }
 
 void EditorIPC::StopServerThread()

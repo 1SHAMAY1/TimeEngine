@@ -48,11 +48,10 @@ public:
     }
 
     // Writes raw value byte-by-byte safely
-    template <typename T>
-    void WriteValue(const T& value)
+    template <typename T> void WriteValue(const T &value)
     {
-        const void* valPtr = &value;
-        const auto* byteSeq = static_cast<const uint8_t*>(valPtr);
+        const void *valPtr = &value;
+        const auto *byteSeq = static_cast<const uint8_t *>(valPtr);
         for (size_t i = 0; i < sizeof(T); ++i)
         {
             for (int b = 0; b < 8; ++b)
@@ -63,7 +62,8 @@ public:
     }
 
     // Quantized 2D Vector Compression
-    void WriteQuantizedVector2(const TEVector2& vec, const TEVector2& minBound, const TEVector2& maxBound, uint32_t bits = 16)
+    void WriteQuantizedVector2(const TEVector2 &vec, const TEVector2 &minBound, const TEVector2 &maxBound,
+                               uint32_t bits = 16)
     {
         float rangeX = maxBound.x - minBound.x;
         float rangeY = maxBound.y - minBound.y;
@@ -77,7 +77,8 @@ public:
     }
 
     // Quantized 3D Vector Compression for Future 3D
-    void WriteQuantizedVector3(const TEVector& vec, const TEVector& minBound, const TEVector& maxBound, uint32_t bits = 16)
+    void WriteQuantizedVector3(const TEVector &vec, const TEVector &minBound, const TEVector &maxBound,
+                               uint32_t bits = 16)
     {
         float rangeX = maxBound.x - minBound.x;
         float rangeY = maxBound.y - minBound.y;
@@ -92,7 +93,7 @@ public:
     }
 
     // Writes TEString with uint16 length header
-    void WriteString(const TEString& str)
+    void WriteString(const TEString &str)
     {
         uint16_t length = static_cast<uint16_t>(str.Length());
         WriteValue(length);
@@ -103,8 +104,8 @@ public:
         }
     }
 
-    const void* GetData() const { return m_Buffer.Data(); }
-    const TEArray<uint8_t>& GetBuffer() const { return m_Buffer; }
+    const void *GetData() const { return m_Buffer.Data(); }
+    const TEArray<uint8_t> &GetBuffer() const { return m_Buffer; }
     size_t GetByteLength() const { return (m_BitPosition + 7) / 8; }
     size_t GetBitPosition() const { return m_BitPosition; }
 
@@ -119,14 +120,17 @@ private:
 class TE_API BitStreamReader
 {
 public:
-    BitStreamReader(const void* sourceBuffer, size_t lengthBytes)
-        : m_Source(sourceBuffer), m_MaxBits(lengthBytes * 8), m_BitPosition(0) {}
+    BitStreamReader(const void *sourceBuffer, size_t lengthBytes)
+        : m_Source(sourceBuffer), m_MaxBits(lengthBytes * 8), m_BitPosition(0)
+    {
+    }
 
     // Reads a single bit
     bool ReadBit()
     {
-        if (m_BitPosition >= m_MaxBits || !m_Source) return false;
-        const auto* byteSeq = static_cast<const uint8_t*>(m_Source);
+        if (m_BitPosition >= m_MaxBits || !m_Source)
+            return false;
+        const auto *byteSeq = static_cast<const uint8_t *>(m_Source);
         size_t byteIndex = m_BitPosition / 8;
         size_t bitOffset = m_BitPosition % 8;
         bool bit = ((byteSeq[byteIndex] >> bitOffset) & 1) != 0;
@@ -147,12 +151,11 @@ public:
     }
 
     // Reads raw value byte-by-byte safely
-    template <typename T>
-    T ReadValue()
+    template <typename T> T ReadValue()
     {
         T val{};
-        void* valPtr = &val;
-        auto* byteSeq = static_cast<uint8_t*>(valPtr);
+        void *valPtr = &val;
+        auto *byteSeq = static_cast<uint8_t *>(valPtr);
         for (size_t i = 0; i < sizeof(T); ++i)
         {
             uint8_t byteVal = 0;
@@ -167,21 +170,19 @@ public:
     }
 
     // Reads quantized 2D vector
-    TEVector2 ReadQuantizedVector2(const TEVector2& minBound, const TEVector2& maxBound, uint32_t bits = 16)
+    TEVector2 ReadQuantizedVector2(const TEVector2 &minBound, const TEVector2 &maxBound, uint32_t bits = 16)
     {
         uint32_t maxVal = (1 << bits) - 1;
         uint32_t quantX = static_cast<uint32_t>(ReadBits(bits));
         uint32_t quantY = static_cast<uint32_t>(ReadBits(bits));
         float normX = static_cast<float>(quantX) / static_cast<float>(maxVal);
         float normY = static_cast<float>(quantY) / static_cast<float>(maxVal);
-        return TEVector2(
-            minBound.x + normX * (maxBound.x - minBound.x),
-            minBound.y + normY * (maxBound.y - minBound.y)
-        );
+        return TEVector2(minBound.x + normX * (maxBound.x - minBound.x),
+                         minBound.y + normY * (maxBound.y - minBound.y));
     }
 
     // Reads quantized 3D vector
-    TEVector ReadQuantizedVector3(const TEVector& minBound, const TEVector& maxBound, uint32_t bits = 16)
+    TEVector ReadQuantizedVector3(const TEVector &minBound, const TEVector &maxBound, uint32_t bits = 16)
     {
         uint32_t maxVal = (1 << bits) - 1;
         uint32_t quantX = static_cast<uint32_t>(ReadBits(bits));
@@ -190,11 +191,8 @@ public:
         float normX = static_cast<float>(quantX) / static_cast<float>(maxVal);
         float normY = static_cast<float>(quantY) / static_cast<float>(maxVal);
         float normZ = static_cast<float>(quantZ) / static_cast<float>(maxVal);
-        return TEVector(
-            minBound.x + normX * (maxBound.x - minBound.x),
-            minBound.y + normY * (maxBound.y - minBound.y),
-            minBound.z + normZ * (maxBound.z - minBound.z)
-        );
+        return TEVector(minBound.x + normX * (maxBound.x - minBound.x), minBound.y + normY * (maxBound.y - minBound.y),
+                        minBound.z + normZ * (maxBound.z - minBound.z));
     }
 
     // Reads TEString
@@ -212,7 +210,7 @@ public:
     }
 
 private:
-    const void* m_Source = nullptr;
+    const void *m_Source = nullptr;
     size_t m_MaxBits = 0;
     size_t m_BitPosition = 0;
 };

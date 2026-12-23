@@ -53,41 +53,41 @@ bool UserStructAsset::LoadFromFile(const TEString &path)
     m_Handle = AssetRegistry::RegisterPath(path);
     m_Fields.Clear();
 
-    bool ok = TEFileSystem::ForEachLine(path,
-                                        [this](const TEString &line)
-                                        {
-                                            if (line.StartsWith("UserStruct: "))
-                                            {
-                                                m_Name = line.Mid(12).Trim();
-                                            }
-                                            else if (line.StartsWith("Field: "))
-                                            {
-                                                TEArray<TEString> parts = line.Mid(7).Split('|');
-                                                if (parts.Num() >= 3)
-                                                {
-                                                    UserStructField field;
-                                                    field.Name = parts[0];
-                                                    field.TypeName = parts[1];
-                                                    field.Container = parts[2].Equals("Array", ESearchCase::IgnoreCase)
-                                                                          ? TEContainerKind::Array
-                                                                          : TEContainerKind::Single;
-                                                    if (parts.Num() >= 4)
-                                                    {
-                                                        EDataPropertyType t = field.Container == TEContainerKind::Array
-                                                                                  ? EDataPropertyType::Array
-                                                                                  : DataPropertyValue::TypeFromTypeName(field.TypeName);
-                                                        field.DefaultValue = DataPropertyValue::FromString(t, parts[3], field.TypeName);
-                                                        field.DefaultValue.Container = field.Container;
-                                                    }
-                                                    else
-                                                    {
-                                                        field.DefaultValue = DataPropertyValue::CreateDefaultForType(field.TypeName, field.Container);
-                                                    }
-                                                    m_Fields.Add(field);
-                                                }
-                                            }
-                                            return true;
-                                        });
+    bool ok = TEFileSystem::ForEachLine(
+        path,
+        [this](const TEString &line)
+        {
+            if (line.StartsWith("UserStruct: "))
+            {
+                m_Name = line.Mid(12).Trim();
+            }
+            else if (line.StartsWith("Field: "))
+            {
+                TEArray<TEString> parts = line.Mid(7).Split('|');
+                if (parts.Num() >= 3)
+                {
+                    UserStructField field;
+                    field.Name = parts[0];
+                    field.TypeName = parts[1];
+                    field.Container = parts[2].Equals("Array", ESearchCase::IgnoreCase) ? TEContainerKind::Array
+                                                                                        : TEContainerKind::Single;
+                    if (parts.Num() >= 4)
+                    {
+                        EDataPropertyType t = field.Container == TEContainerKind::Array
+                                                  ? EDataPropertyType::Array
+                                                  : DataPropertyValue::TypeFromTypeName(field.TypeName);
+                        field.DefaultValue = DataPropertyValue::FromString(t, parts[3], field.TypeName);
+                        field.DefaultValue.Container = field.Container;
+                    }
+                    else
+                    {
+                        field.DefaultValue = DataPropertyValue::CreateDefaultForType(field.TypeName, field.Container);
+                    }
+                    m_Fields.Add(field);
+                }
+            }
+            return true;
+        });
     if (ok)
         RegisterInReflection();
     return ok;

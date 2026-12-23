@@ -51,7 +51,8 @@ bool UIToggleSwitch::DrawToggle(const TEString &id, bool &checked, const TEVecto
     if (TimeGUI::HasNineSliceSkin(toggleSkin))
     {
         TimeGUI::DrawNineSliceSkin(toggleSkin, switchMin, TEVector2(switchWidth, switchHeight),
-                                   isHovered ? TEVector4(1.0f, 1.0f, 1.0f, 1.0f) : TEVector4(0.92f, 0.92f, 0.92f, 1.0f));
+                                   isHovered ? TEVector4(1.0f, 1.0f, 1.0f, 1.0f)
+                                             : TEVector4(0.92f, 0.92f, 0.92f, 1.0f));
         return changed;
     }
 

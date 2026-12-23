@@ -71,5 +71,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(Circle, "Circle", "Shapes",
-                  ([](EntityID id, EntityManager *em) { em->AddComponent<CircleComponent>(id); }))
+                   ([](EntityID id, EntityManager *em) { em->AddComponent<CircleComponent>(id); }))
 #endif

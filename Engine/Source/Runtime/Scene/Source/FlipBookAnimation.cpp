@@ -71,8 +71,10 @@ bool FlipBookAnimation::SaveToFile(const TEString &filePath)
         json += "      {\n";
         json += "        \"TexturePath\": \"" + f.TexturePath + "\",\n";
         json += "        \"Duration\": " + TEString::FromFloat(f.Duration) + ",\n";
-        json += "        \"UVMin\": [" + TEString::FromFloat(f.UVRect.x) + ", " + TEString::FromFloat(f.UVRect.y) + "],\n";
-        json += "        \"UVMax\": [" + TEString::FromFloat(f.UVRect.z) + ", " + TEString::FromFloat(f.UVRect.w) + "],\n";
+        json +=
+            "        \"UVMin\": [" + TEString::FromFloat(f.UVRect.x) + ", " + TEString::FromFloat(f.UVRect.y) + "],\n";
+        json +=
+            "        \"UVMax\": [" + TEString::FromFloat(f.UVRect.z) + ", " + TEString::FromFloat(f.UVRect.w) + "],\n";
         json += "        \"EventTrigger\": \"" + f.EventTrigger + "\"\n";
         json += (i + 1 < m_Frames.Size()) ? "      },\n" : "      }\n";
     }
@@ -115,7 +117,8 @@ static bool ExtractJsonFloatValue(const TEString &block, const TEString &key, fl
     while (i < block.Length() && (block[i] == ' ' || block[i] == '\t' || block[i] == '\r' || block[i] == '\n'))
         ++i;
     size_t start = i;
-    while (i < block.Length() && ((block[i] >= '0' && block[i] <= '9') || block[i] == '-' || block[i] == '+' || block[i] == '.'))
+    while (i < block.Length() &&
+           ((block[i] >= '0' && block[i] <= '9') || block[i] == '-' || block[i] == '+' || block[i] == '.'))
         ++i;
     if (i <= start)
         return false;
@@ -199,7 +202,8 @@ bool FlipBookAnimation::LoadFromFile(const TEString &filePath)
                     --depth;
                     if (depth == 0 && objStart >= 0)
                     {
-                        TEString obj = content.Mid(static_cast<size_t>(objStart), i - static_cast<size_t>(objStart) + 1);
+                        TEString obj =
+                            content.Mid(static_cast<size_t>(objStart), i - static_cast<size_t>(objStart) + 1);
                         FlipBookFrame fr;
                         fr.TexturePath = ExtractJsonStringValue(obj, "TexturePath");
                         float dur = 1.0f / Max(1.0f, m_FramesPerSecond);

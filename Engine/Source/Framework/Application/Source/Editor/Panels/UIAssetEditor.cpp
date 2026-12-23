@@ -40,10 +40,7 @@ AssetComponentContainer *UIAssetEditor::GetAssetComponentContainer(EditorTab &ta
     return asset ? &asset->GetComponentContainer() : nullptr;
 }
 
-bool UIAssetEditor::IsComponentAllowedInHierarchy(const ComponentMetadata &meta) const
-{
-    return meta.Category == "UI";
-}
+bool UIAssetEditor::IsComponentAllowedInHierarchy(const ComponentMetadata &meta) const { return meta.Category == "UI"; }
 
 TEString UIAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
@@ -204,10 +201,8 @@ void UIAssetEditor::OnDrawMiddleBottom(EditorTab &tab, DualViewTabState &state)
 
         TimeGUI::SameLine();
         TimeGUI::SetNextItemWidth(colW);
-        static const char *kOpNames[] = {
-            "Direct", "ToText", "FormatText", "InvertBool",
-            "BoolToVisible", "Normalize", "Negate", "ScaleOffset", "Clamp"
-        };
+        static const char *kOpNames[] = {"Direct",    "ToText", "FormatText",  "InvertBool", "BoolToVisible",
+                                         "Normalize", "Negate", "ScaleOffset", "Clamp"};
         const char *opPreview = (m_NewBindingOp >= 0 && m_NewBindingOp < 9) ? kOpNames[m_NewBindingOp] : "Direct";
         if (TimeGUI::BeginCombo("##BindOpCombo", opPreview))
         {
@@ -266,9 +261,7 @@ void UIAssetEditor::OnDrawMiddleBottom(EditorTab &tab, DualViewTabState &state)
         for (size_t i = 0; i < bindings.Num(); ++i)
         {
             TimeGUI::PushID(static_cast<int32>(i) + 9100);
-            TimeGUI::Text("%s <- [%s] <- %s",
-                          bindings[i].TargetProperty.c_str(),
-                          UIBindingOpToString(bindings[i].Op),
+            TimeGUI::Text("%s <- [%s] <- %s", bindings[i].TargetProperty.c_str(), UIBindingOpToString(bindings[i].Op),
                           bindings[i].SourceField.c_str());
             TimeGUI::SameLine();
             if (TimeGUI::SmallButton("x##RmBind"))

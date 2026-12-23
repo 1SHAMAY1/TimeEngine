@@ -31,10 +31,7 @@ class TE_API UIText : public UIWidget
 {
 public:
     GENERATED_BODY(UIText)
-    UIText(const TEString &id = "Text") : UIWidget(id), m_Text(id)
-    {
-        m_Size = {140.0f, 24.0f};
-    }
+    UIText(const TEString &id = "Text") : UIWidget(id), m_Text(id) { m_Size = {140.0f, 24.0f}; }
 
     TEString GetWidgetTypeName() const override { return "UIText"; }
 
@@ -85,10 +82,7 @@ class TE_API UIImage : public UIWidget
 {
 public:
     GENERATED_BODY(UIImage)
-    UIImage(const TEString &id = "Image") : UIWidget(id)
-    {
-        m_Size = {120.0f, 120.0f};
-    }
+    UIImage(const TEString &id = "Image") : UIWidget(id) { m_Size = {120.0f, 120.0f}; }
 
     TEString GetWidgetTypeName() const override { return "UIImage"; }
 
@@ -123,12 +117,10 @@ protected:
         }
         else
         {
-            dl.AddRectFilled(pos, TEVector2(pos.x + sz.x, pos.y + sz.y),
-                             TIMEGUI_COL32(36, 44, 58, 220), 4.0f);
-            dl.AddRect(pos, TEVector2(pos.x + sz.x, pos.y + sz.y),
-                       TIMEGUI_COL32(90, 130, 180, 180), 4.0f);
-            dl.AddText(TEVector2(pos.x + 8.0f, pos.y + sz.y * 0.5f - 7.0f),
-                       TIMEGUI_COL32(180, 200, 225, 210), "UIImage");
+            dl.AddRectFilled(pos, TEVector2(pos.x + sz.x, pos.y + sz.y), TIMEGUI_COL32(36, 44, 58, 220), 4.0f);
+            dl.AddRect(pos, TEVector2(pos.x + sz.x, pos.y + sz.y), TIMEGUI_COL32(90, 130, 180, 180), 4.0f);
+            dl.AddText(TEVector2(pos.x + 8.0f, pos.y + sz.y * 0.5f - 7.0f), TIMEGUI_COL32(180, 200, 225, 210),
+                       "UIImage");
         }
         TimeGUI::Dummy(sz);
     }
@@ -147,10 +139,7 @@ private:
 class TE_API UICanvasPanel : public UIWidget
 {
 public:
-    UICanvasPanel(const TEString &id = "CanvasPanel") : UIWidget(id)
-    {
-        m_Size = {480.0f, 320.0f};
-    }
+    UICanvasPanel(const TEString &id = "CanvasPanel") : UIWidget(id) { m_Size = {480.0f, 320.0f}; }
     TEString GetWidgetTypeName() const override { return "UICanvasPanel"; }
 
     void Draw() override
@@ -206,10 +195,7 @@ private:
 class TE_API UISpacer : public UIWidget
 {
 public:
-    UISpacer(const TEString &id = "Spacer") : UIWidget(id)
-    {
-        m_Size = {16.0f, 16.0f};
-    }
+    UISpacer(const TEString &id = "Spacer") : UIWidget(id) { m_Size = {16.0f, 16.0f}; }
     TEString GetWidgetTypeName() const override { return "UISpacer"; }
 
 protected:
@@ -224,10 +210,7 @@ class TE_API UICheckBox : public UIWidget
 {
 public:
     GENERATED_BODY(UICheckBox)
-    UICheckBox(const TEString &id = "CheckBox") : UIWidget(id), m_Label(id)
-    {
-        m_Size = {140.0f, 24.0f};
-    }
+    UICheckBox(const TEString &id = "CheckBox") : UIWidget(id), m_Label(id) { m_Size = {140.0f, 24.0f}; }
     TEString GetWidgetTypeName() const override { return "UICheckBox"; }
 
     void SetLabel(const TEString &label) { m_Label = label; }
@@ -282,10 +265,9 @@ public:
 protected:
     void DrawSelf() override
     {
-        const char *preview =
-            (m_SelectedIndex >= 0 && m_SelectedIndex < static_cast<int>(m_Items.Num()))
-                ? m_Items[static_cast<size_t>(m_SelectedIndex)].c_str()
-                : "(None)";
+        const char *preview = (m_SelectedIndex >= 0 && m_SelectedIndex < static_cast<int>(m_Items.Num()))
+                                  ? m_Items[static_cast<size_t>(m_SelectedIndex)].c_str()
+                                  : "(None)";
         TimeGUI::PushItemWidth(m_Size.x > 0.0f ? m_Size.x : 160.0f);
         if (TimeGUI::BeginCombo(("##" + m_ID).c_str(), preview))
         {
@@ -318,10 +300,7 @@ class TE_API UIProgressBar : public UIWidget
 {
 public:
     GENERATED_BODY(UIProgressBar)
-    UIProgressBar(const TEString &id = "ProgressBar") : UIWidget(id)
-    {
-        m_Size = {200.0f, 18.0f};
-    }
+    UIProgressBar(const TEString &id = "ProgressBar") : UIWidget(id) { m_Size = {200.0f, 18.0f}; }
     TEString GetWidgetTypeName() const override { return "UIProgressBar"; }
 
     void SetPercent(float p) { m_Percent = Clamp(p, 0.0f, 1.0f); }
@@ -349,10 +328,9 @@ protected:
         dl.AddRectFilled(pos, pMax, TIMEGUI_COL32(28, 34, 46, 235), 4.0f);
         if (m_Percent > 0.001f)
         {
-            uint32_t fCol = TIMEGUI_COL32(static_cast<uint8_t>(m_FillColor.x * 255.0f),
-                                          static_cast<uint8_t>(m_FillColor.y * 255.0f),
-                                          static_cast<uint8_t>(m_FillColor.z * 255.0f),
-                                          static_cast<uint8_t>(m_FillColor.w * 255.0f));
+            uint32_t fCol = TIMEGUI_COL32(
+                static_cast<uint8_t>(m_FillColor.x * 255.0f), static_cast<uint8_t>(m_FillColor.y * 255.0f),
+                static_cast<uint8_t>(m_FillColor.z * 255.0f), static_cast<uint8_t>(m_FillColor.w * 255.0f));
             dl.AddRectFilled(TEVector2(pos.x + 1.0f, pos.y + 1.0f),
                              TEVector2(pos.x + Max(4.0f, (sz.x - 2.0f) * m_Percent), pMax.y - 1.0f), fCol, 3.0f);
         }
@@ -377,28 +355,29 @@ TE_REGISTER_UI_WIDGET(UICheckBox, "Check Box", "Input")
 TE_REGISTER_UI_WIDGET(UIComboBox, "Combo Box", "Input")
 TE_REGISTER_UI_WIDGET(UIProgressBar, "Progress Bar", "Display")
 
-inline static bool s_UIContainerWidgets_Reg = []() {
+inline static bool s_UIContainerWidgets_Reg = []()
+{
     auto &reg = UIWidgetRegistry::Get();
-    reg.Register("UIButton", "Button (9-Slice)", "Common",
-                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UIButton>(id, TEVector2(140.0f, 36.0f), id); });
+    reg.Register("UIButton", "Button (9-Slice)", "Common", [](const TEString &id) -> TERef<UIWidget>
+                 { return CreateRef<UIButton>(id, TEVector2(140.0f, 36.0f), id); });
     reg.Register("UISlider", "Slider", "Input",
                  [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UISlider>(id, 0.0f, 1.0f, id); });
-    reg.Register("UIBorder", "Border (9-Slice)", "Layout",
-                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UIBorder>(TEOption<TEVector4>(), TEOption<TEVector4>(), TEOption<float>(), id); });
-    reg.Register("UIScrollBox", "Scroll Box", "Layout",
-                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UIScrollBox>(TEVector2(240.0f, 160.0f), id); });
-    reg.Register("UIStackBox", "Stack Box", "Layout",
-                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UIStackBox>(EUIStackOrientation::Vertical, 4.0f, id); });
-    reg.Register("UISizeBox", "Size Box", "Layout",
-                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UISizeBox>(TEVector2(180.0f, 120.0f), id); });
+    reg.Register("UIBorder", "Border (9-Slice)", "Layout", [](const TEString &id) -> TERef<UIWidget>
+                 { return CreateRef<UIBorder>(TEOption<TEVector4>(), TEOption<TEVector4>(), TEOption<float>(), id); });
+    reg.Register("UIScrollBox", "Scroll Box", "Layout", [](const TEString &id) -> TERef<UIWidget>
+                 { return CreateRef<UIScrollBox>(TEVector2(240.0f, 160.0f), id); });
+    reg.Register("UIStackBox", "Stack Box", "Layout", [](const TEString &id) -> TERef<UIWidget>
+                 { return CreateRef<UIStackBox>(EUIStackOrientation::Vertical, 4.0f, id); });
+    reg.Register("UISizeBox", "Size Box", "Layout", [](const TEString &id) -> TERef<UIWidget>
+                 { return CreateRef<UISizeBox>(TEVector2(180.0f, 120.0f), id); });
     reg.Register("UITextBox", "Text Box", "Input",
                  [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UITextBox>("Enter text...", id); });
-    reg.Register("UIToggleSwitch", "Toggle Switch", "Input",
-                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UIToggleSwitch>(false, TEVector2(52.0f, 28.0f), id); });
+    reg.Register("UIToggleSwitch", "Toggle Switch", "Input", [](const TEString &id) -> TERef<UIWidget>
+                 { return CreateRef<UIToggleSwitch>(false, TEVector2(52.0f, 28.0f), id); });
     reg.Register("UISearchBar", "Search Bar", "Input",
                  [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UISearchBar>("Search...", id); });
-    reg.Register("UITileView", "Tile View", "Display",
-                 [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UITileView>(TEVector2(96.0f, 110.0f), id); });
+    reg.Register("UITileView", "Tile View", "Display", [](const TEString &id) -> TERef<UIWidget>
+                 { return CreateRef<UITileView>(TEVector2(96.0f, 110.0f), id); });
     reg.Register("UITreeView", "Tree View", "Display",
                  [](const TEString &id) -> TERef<UIWidget> { return CreateRef<UITreeView>(id); });
     reg.Register("UICodeEdit", "Code Editor", "Advanced",

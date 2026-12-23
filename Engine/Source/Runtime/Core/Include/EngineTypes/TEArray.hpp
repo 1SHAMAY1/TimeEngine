@@ -667,8 +667,7 @@ public:
         }
     }
 
-    template <typename Compare>
-    void Sort(Compare comp)
+    template <typename Compare> void Sort(Compare comp)
     {
         if (m_Size > 1)
         {
@@ -676,8 +675,7 @@ public:
         }
     }
 
-    template <typename Compare>
-    void SortBy(Compare comp)
+    template <typename Compare> void SortBy(Compare comp)
     {
         if (m_Size > 1)
         {
@@ -694,8 +692,7 @@ public:
         }
     }
 
-    template <typename Compare>
-    void StableSort(Compare comp)
+    template <typename Compare> void StableSort(Compare comp)
     {
         if (m_Size > 1)
         {
@@ -703,8 +700,7 @@ public:
         }
     }
 
-    template <typename Compare>
-    void StableSortBy(Compare comp)
+    template <typename Compare> void StableSortBy(Compare comp)
     {
         if (m_Size > 1)
         {

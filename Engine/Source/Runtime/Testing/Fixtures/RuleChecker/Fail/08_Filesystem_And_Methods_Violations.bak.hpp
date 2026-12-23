@@ -12,7 +12,7 @@ public:
         bool ex2 = filesystem::exists("test");
     }
 
-    void ViolateLegacyMethods(TEString& str)
+    void ViolateLegacyMethods(TEString &str)
     {
         auto st = str.stem();
         auto fn = str.filename();

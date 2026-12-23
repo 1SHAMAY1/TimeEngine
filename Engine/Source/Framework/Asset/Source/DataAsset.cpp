@@ -291,9 +291,7 @@ TEString DataPropertyValue::ToString() const
     case EDataPropertyType::ObjectRef:
         return TEString::FromUInt64(HandleVal);
     case EDataPropertyType::Enum:
-        return Complex && !Complex->EnumName.IsEmpty()
-                   ? Complex->EnumName
-                   : TEString::FromInt64(EnumVal);
+        return Complex && !Complex->EnumName.IsEmpty() ? Complex->EnumName : TEString::FromInt64(EnumVal);
     case EDataPropertyType::ClassRef:
         return GetClassRefName();
     case EDataPropertyType::Struct:
@@ -527,59 +525,60 @@ bool DataAsset::LoadFromFile(const TEString &path)
     m_Properties.Clear();
 
     bool firstNonEmpty = true;
-    bool success = TEFileSystem::ForEachLine(path,
-                                             [this, &firstNonEmpty](const TEString &line)
-                                             {
-                                                 TEString trimmed = line.Trim();
-                                                 if (trimmed.IsEmpty())
-                                                     return true;
+    bool success = TEFileSystem::ForEachLine(
+        path,
+        [this, &firstNonEmpty](const TEString &line)
+        {
+            TEString trimmed = line.Trim();
+            if (trimmed.IsEmpty())
+                return true;
 
-                                                 if (firstNonEmpty)
-                                                 {
-                                                     firstNonEmpty = false;
-                                                     int32 colonIdx = trimmed.Find(":");
-                                                     if (colonIdx > 0 && !trimmed.StartsWith("Type:") &&
-                                                         !trimmed.StartsWith("PropertyCount:") &&
-                                                         !trimmed.StartsWith("Property:"))
-                                                     {
-                                                         m_DataAssetTypeName = trimmed.Substr(0, colonIdx).Trim();
-                                                         m_Name = trimmed.Substr(colonIdx + 1).Trim();
-                                                         return true;
-                                                     }
-                                                 }
+            if (firstNonEmpty)
+            {
+                firstNonEmpty = false;
+                int32 colonIdx = trimmed.Find(":");
+                if (colonIdx > 0 && !trimmed.StartsWith("Type:") && !trimmed.StartsWith("PropertyCount:") &&
+                    !trimmed.StartsWith("Property:"))
+                {
+                    m_DataAssetTypeName = trimmed.Substr(0, colonIdx).Trim();
+                    m_Name = trimmed.Substr(colonIdx + 1).Trim();
+                    return true;
+                }
+            }
 
-                                                 if (line.StartsWith("DataAsset: "))
-                                                 {
-                                                     m_Name = line.Mid(11).Trim();
-                                                 }
-                                                 else if (line.StartsWith("Type: "))
-                                                 {
-                                                     m_DataAssetTypeName = line.Mid(6).Trim();
-                                                 }
-                                                 else if (line.StartsWith("Property: "))
-                                                 {
-                                                     TEString content = line.Mid(10);
-                                                     TEArray<TEString> parts = content.Split('|');
-                                                     if (parts.Num() >= 4)
-                                                     {
-                                                         // Format: name|TypeName|Container|Value
-                                                         TEString typeName = parts[1];
-                                                         bool isArray = parts[2].Equals("Array", ESearchCase::IgnoreCase);
-                                                         EDataPropertyType type = isArray ? EDataPropertyType::Array : DataPropertyValue::TypeFromTypeName(typeName);
-                                                         DataPropertyValue val = DataPropertyValue::FromString(type, parts[3], typeName);
-                                                         val.Container = isArray ? TEContainerKind::Array : TEContainerKind::Single;
-                                                         m_Properties[parts[0]] = val;
-                                                     }
-                                                     else if (parts.Num() == 3)
-                                                     {
-                                                         TEString typeName = parts[1];
-                                                         EDataPropertyType type = DataPropertyValue::TypeFromTypeName(typeName);
-                                                         DataPropertyValue val = DataPropertyValue::FromString(type, parts[2], typeName);
-                                                         m_Properties[parts[0]] = val;
-                                                     }
-                                                 }
-                                                 return true;
-                                             });
+            if (line.StartsWith("DataAsset: "))
+            {
+                m_Name = line.Mid(11).Trim();
+            }
+            else if (line.StartsWith("Type: "))
+            {
+                m_DataAssetTypeName = line.Mid(6).Trim();
+            }
+            else if (line.StartsWith("Property: "))
+            {
+                TEString content = line.Mid(10);
+                TEArray<TEString> parts = content.Split('|');
+                if (parts.Num() >= 4)
+                {
+                    // Format: name|TypeName|Container|Value
+                    TEString typeName = parts[1];
+                    bool isArray = parts[2].Equals("Array", ESearchCase::IgnoreCase);
+                    EDataPropertyType type =
+                        isArray ? EDataPropertyType::Array : DataPropertyValue::TypeFromTypeName(typeName);
+                    DataPropertyValue val = DataPropertyValue::FromString(type, parts[3], typeName);
+                    val.Container = isArray ? TEContainerKind::Array : TEContainerKind::Single;
+                    m_Properties[parts[0]] = val;
+                }
+                else if (parts.Num() == 3)
+                {
+                    TEString typeName = parts[1];
+                    EDataPropertyType type = DataPropertyValue::TypeFromTypeName(typeName);
+                    DataPropertyValue val = DataPropertyValue::FromString(type, parts[2], typeName);
+                    m_Properties[parts[0]] = val;
+                }
+            }
+            return true;
+        });
 
     return success;
 }
@@ -594,8 +593,8 @@ bool DataAsset::SaveToFile(const TEString &path)
 
     for (const auto &[key, val] : m_Properties)
     {
-        content += "Property: " + key + "|" + val.GetTypeName() + "|" +
-                   ContainerToString(val.Container) + "|" + val.ToString() + "\n";
+        content += "Property: " + key + "|" + val.GetTypeName() + "|" + ContainerToString(val.Container) + "|" +
+                   val.ToString() + "\n";
     }
 
     if (!TEFileSystem::WriteAllText(path, content))

@@ -376,7 +376,8 @@ void WindowsWindow::OnUpdate()
 
 void WindowsWindow::SetVSync(bool enabled)
 {
-    if (m_Window && (RendererContext::GetAPI() == GraphicsAPI::OpenGL || RendererContext::GetAPI() == GraphicsAPI::OpenGLES))
+    if (m_Window &&
+        (RendererContext::GetAPI() == GraphicsAPI::OpenGL || RendererContext::GetAPI() == GraphicsAPI::OpenGLES))
     {
         glfwSwapInterval(enabled ? 1 : 0);
     }

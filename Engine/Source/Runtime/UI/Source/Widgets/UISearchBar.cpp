@@ -155,10 +155,7 @@ UISearchBar::UISearchBar(const TEString &placeholder, const TEString &id)
     };
 }
 
-void UISearchBar::SetQuery(const TEString &query)
-{
-    m_TextBox.SetText(query);
-}
+void UISearchBar::SetQuery(const TEString &query) { m_TextBox.SetText(query); }
 
 void UISearchBar::Clear()
 {

@@ -70,5 +70,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(Triangle, "Triangle", "Shapes",
-                  ([](EntityID id, EntityManager *em) { em->AddComponent<TriangleComponent>(id); }))
+                   ([](EntityID id, EntityManager *em) { em->AddComponent<TriangleComponent>(id); }))
 #endif

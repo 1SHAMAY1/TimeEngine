@@ -33,22 +33,26 @@ public:
 
     void SetFloat(const TEString &param, float val)
     {
-        if (m_StateMachine) m_StateMachine->SetFloat(param, val);
+        if (m_StateMachine)
+            m_StateMachine->SetFloat(param, val);
     }
 
     void SetInt(const TEString &param, int val)
     {
-        if (m_StateMachine) m_StateMachine->SetInt(param, val);
+        if (m_StateMachine)
+            m_StateMachine->SetInt(param, val);
     }
 
     void SetBool(const TEString &param, bool val)
     {
-        if (m_StateMachine) m_StateMachine->SetBool(param, val);
+        if (m_StateMachine)
+            m_StateMachine->SetBool(param, val);
     }
 
     void SetTrigger(const TEString &param)
     {
-        if (m_StateMachine) m_StateMachine->SetTrigger(param);
+        if (m_StateMachine)
+            m_StateMachine->SetTrigger(param);
     }
 
     float GetCurrentTime() const { return m_CurrentTime; }
@@ -71,5 +75,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(AnimationStateMachine2DComponent, "Animation State Machine 2D", "2D Rendering",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<AnimationStateMachine2DComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<AnimationStateMachine2DComponent>(id); })
 #endif

@@ -262,29 +262,29 @@ void STDebugLogTask::ExitState(Entity agent) { (void)agent; }
 
 TEArray<TEString> GetRegisteredStateTaskTypes()
 {
-    return {
-        "STWaitTask",
-        "STDebugLogTask",
-        "STMoveToPositionTask",
-        "STMoveToEntityTask",
-        "STPlayAnimationTask",
-        "STLookAtTask",
-        "STPlaySoundTask",
-        "STExecuteTScriptTask",
-        "STSetTagTask"
-    };
+    return {"STWaitTask",   "STDebugLogTask",  "STMoveToPositionTask", "STMoveToEntityTask", "STPlayAnimationTask",
+            "STLookAtTask", "STPlaySoundTask", "STExecuteTScriptTask", "STSetTagTask"};
 }
 
 TERef<IStateTask> CreateStateTaskByType(const TEString &typeName)
 {
-    if (typeName == "STWaitTask") return CreateRef<STWaitTask>();
-    if (typeName == "STDebugLogTask") return CreateRef<STDebugLogTask>();
-    if (typeName == "STMoveToPositionTask") return CreateRef<STMoveToPositionTask>();
-    if (typeName == "STMoveToEntityTask") return CreateRef<STMoveToEntityTask>();
-    if (typeName == "STPlayAnimationTask") return CreateRef<STPlayAnimationTask>();
-    if (typeName == "STLookAtTask") return CreateRef<STLookAtTask>();
-    if (typeName == "STPlaySoundTask") return CreateRef<STPlaySoundTask>();
-    if (typeName == "STExecuteTScriptTask") return CreateRef<STExecuteTScriptTask>();
-    if (typeName == "STSetTagTask") return CreateRef<STSetTagTask>();
+    if (typeName == "STWaitTask")
+        return CreateRef<STWaitTask>();
+    if (typeName == "STDebugLogTask")
+        return CreateRef<STDebugLogTask>();
+    if (typeName == "STMoveToPositionTask")
+        return CreateRef<STMoveToPositionTask>();
+    if (typeName == "STMoveToEntityTask")
+        return CreateRef<STMoveToEntityTask>();
+    if (typeName == "STPlayAnimationTask")
+        return CreateRef<STPlayAnimationTask>();
+    if (typeName == "STLookAtTask")
+        return CreateRef<STLookAtTask>();
+    if (typeName == "STPlaySoundTask")
+        return CreateRef<STPlaySoundTask>();
+    if (typeName == "STExecuteTScriptTask")
+        return CreateRef<STExecuteTScriptTask>();
+    if (typeName == "STSetTagTask")
+        return CreateRef<STSetTagTask>();
     return nullptr;
 }

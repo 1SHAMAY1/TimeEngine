@@ -54,5 +54,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(TTSAudioComponent, "TTS Speaker", "Audio",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<TTSAudioComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<TTSAudioComponent>(id); })
 #endif

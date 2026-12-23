@@ -81,8 +81,7 @@ struct PropertySetNode : public ASTNode
     TEString op;
     ExprNode value;
     PropertySetNode(ExprNode obj, TEString f, TEString o, ExprNode val)
-        : ASTNode(ASTNodeType::PropertySet), object(TEMove(obj)), field(TEMove(f)), op(TEMove(o)),
-          value(TEMove(val))
+        : ASTNode(ASTNodeType::PropertySet), object(TEMove(obj)), field(TEMove(f)), op(TEMove(o)), value(TEMove(val))
     {
     }
 };
@@ -102,9 +101,7 @@ struct UnaryOpNode : public ASTNode
 {
     TEString op;
     ExprNode operand;
-    UnaryOpNode(TEString o, ExprNode expr) : ASTNode(ASTNodeType::UnaryOp), op(TEMove(o)), operand(TEMove(expr))
-    {
-    }
+    UnaryOpNode(TEString o, ExprNode expr) : ASTNode(ASTNodeType::UnaryOp), op(TEMove(o)), operand(TEMove(expr)) {}
 };
 
 struct CallNode : public ASTNode
@@ -139,8 +136,7 @@ struct WhileNode : public ASTNode
 {
     ExprNode condition;
     TERef<BlockNode> body;
-    WhileNode(ExprNode cond, TERef<BlockNode> b)
-        : ASTNode(ASTNodeType::While), condition(TEMove(cond)), body(TEMove(b))
+    WhileNode(ExprNode cond, TERef<BlockNode> b) : ASTNode(ASTNodeType::While), condition(TEMove(cond)), body(TEMove(b))
     {
     }
 };
@@ -163,8 +159,7 @@ struct ForCStyleNode : public ASTNode
     StmtNode step;
     TERef<BlockNode> body;
     ForCStyleNode(StmtNode i, ExprNode c, StmtNode s, TERef<BlockNode> b)
-        : ASTNode(ASTNodeType::ForCStyle), init(TEMove(i)), condition(TEMove(c)), step(TEMove(s)),
-          body(TEMove(b))
+        : ASTNode(ASTNodeType::ForCStyle), init(TEMove(i)), condition(TEMove(c)), step(TEMove(s)), body(TEMove(b))
     {
     }
 };

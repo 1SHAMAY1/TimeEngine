@@ -36,10 +36,7 @@ void ShaderLibrary::CacheShader(const TEString &name, const TERef<Shader> &shade
         s_ShaderCache[name] = shader;
 }
 
-void ShaderLibrary::ClearCache()
-{
-    s_ShaderCache.Clear();
-}
+void ShaderLibrary::ClearCache() { s_ShaderCache.Clear(); }
 
 // ===== Shader Creation =====
 TERef<Shader> ShaderLibrary::CreateBasicShader()

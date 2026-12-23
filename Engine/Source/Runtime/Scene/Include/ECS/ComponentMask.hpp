@@ -5,8 +5,7 @@
 
 constexpr size_t MaxComponentTypes = 1024;
 
-template <typename... Components>
-inline TEBitSet<MaxComponentTypes> MakeComponentBitSet()
+template <typename... Components> inline TEBitSet<MaxComponentTypes> MakeComponentBitSet()
 {
     TEBitSet<MaxComponentTypes> mask;
     if constexpr (sizeof...(Components) > 0)

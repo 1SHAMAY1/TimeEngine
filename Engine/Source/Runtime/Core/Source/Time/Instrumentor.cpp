@@ -2,15 +2,9 @@
 #include "Time/Instrumentor.hpp"
 #include "MathUtils.hpp"
 
-Instrumentor::Instrumentor()
-    : m_CurrentSession(nullptr), m_ProfileCount(0)
-{
-}
+Instrumentor::Instrumentor() : m_CurrentSession(nullptr), m_ProfileCount(0) {}
 
-Instrumentor::~Instrumentor()
-{
-    EndSession();
-}
+Instrumentor::~Instrumentor() { EndSession(); }
 
 void Instrumentor::BeginSession(const TEString &name, const TEString &filepath)
 {
@@ -77,10 +71,7 @@ void Instrumentor::RecordNetworkRpc(const TEString &rpcName, size_t payloadBytes
     m_RpcStats[rpcName] += payloadBytes;
 }
 
-void Instrumentor::WriteHeader()
-{
-    m_Buffer += "{\"otherData\": {},\"traceEvents\":[";
-}
+void Instrumentor::WriteHeader() { m_Buffer += "{\"otherData\": {},\"traceEvents\":["; }
 
 void Instrumentor::WriteFooter()
 {
@@ -92,8 +83,7 @@ void Instrumentor::WriteFooter()
 }
 
 // InstrumentationTimer
-InstrumentationTimer::InstrumentationTimer(const char *name)
-    : m_Name(name), m_Stopped(false)
+InstrumentationTimer::InstrumentationTimer(const char *name) : m_Name(name), m_Stopped(false)
 {
     m_StartTimepoint = TETimePoint::Now();
 }

@@ -67,7 +67,8 @@ TE_TEST_CASE(SceneManagerSystem, SceneManager_Transitions)
 
     bool transitionDone = false;
     SceneTransitionType completedType = SceneTransitionType::None;
-    sm.OnTransitionCompleted = [&](SceneTransitionType type) {
+    sm.OnTransitionCompleted = [&](SceneTransitionType type)
+    {
         transitionDone = true;
         completedType = type;
     };
@@ -174,20 +175,26 @@ TE_TEST_CASE(SceneManagerSystem, SceneManager_EventDelegates)
     bool sceneUnloadedCalled = false;
     bool activeSceneChangedCalled = false;
 
-    sm.OnSceneLoaded = [&](const TERef<Scene> &s) {
-        if (s && s->GetName() == "DelegateTestScene") {
+    sm.OnSceneLoaded = [&](const TERef<Scene> &s)
+    {
+        if (s && s->GetName() == "DelegateTestScene")
+        {
             sceneLoadedCalled = true;
         }
     };
 
-    sm.OnSceneUnloaded = [&](const TERef<Scene> &s) {
-        if (s && s->GetName() == "DelegateTestScene") {
+    sm.OnSceneUnloaded = [&](const TERef<Scene> &s)
+    {
+        if (s && s->GetName() == "DelegateTestScene")
+        {
             sceneUnloadedCalled = true;
         }
     };
 
-    sm.OnActiveSceneChanged = [&](const TERef<Scene> &oldS, const TERef<Scene> &newS) {
-        if (newS && newS->GetName() == "DelegateTestScene") {
+    sm.OnActiveSceneChanged = [&](const TERef<Scene> &oldS, const TERef<Scene> &newS)
+    {
+        if (newS && newS->GetName() == "DelegateTestScene")
+        {
             activeSceneChangedCalled = true;
         }
     };

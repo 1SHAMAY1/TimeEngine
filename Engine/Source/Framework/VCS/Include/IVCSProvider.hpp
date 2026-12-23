@@ -52,8 +52,7 @@ public:
                              TEFunction<void(bool success, const TEString &err)> callback) = 0;
 
     /// Asynchronously fetches updates from configured remotes.
-    virtual void FetchAsync(const TEString &repoPath,
-                            TEFunction<void(bool success, const TEString &err)> callback) = 0;
+    virtual void FetchAsync(const TEString &repoPath, TEFunction<void(bool success, const TEString &err)> callback) = 0;
 
     /// Asynchronously pulls updates from the specified remote and branch.
     virtual void PullAsync(const TEString &repoPath, const TEString &remote, const TEString &branch,

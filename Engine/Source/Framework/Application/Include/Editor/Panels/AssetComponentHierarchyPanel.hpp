@@ -103,7 +103,8 @@ public:
             const ComponentMetadata *meta = ComponentRegistry::Get().GetMetadata(cname);
             TEString dname = (meta && !meta->DisplayName.IsEmpty()) ? meta->DisplayName : cname;
             bool isProtected = (cname == "TagComponent" || cname == "TransformComponent");
-            TEString headerId = dname + "###AssetComp_" + cname + "_" + TEString::FromInt64(static_cast<int64>(reinterpret_cast<uintptr_t>(comp)));
+            TEString headerId = dname + "###AssetComp_" + cname + "_" +
+                                TEString::FromInt64(static_cast<int64>(reinterpret_cast<uintptr_t>(comp)));
 
             bool open = TimeGUI::CollapsingHeader(headerId, TimeGUITreeNodeFlags_DefaultOpen);
             if (!isProtected)
@@ -178,8 +179,8 @@ private:
             }
         }
 
-        int flags = TimeGUITreeNodeFlags_OpenOnArrow | TimeGUITreeNodeFlags_DefaultOpen |
-                    TimeGUITreeNodeFlags_SpanAvailWidth;
+        int flags =
+            TimeGUITreeNodeFlags_OpenOnArrow | TimeGUITreeNodeFlags_DefaultOpen | TimeGUITreeNodeFlags_SpanAvailWidth;
         if (!hasChildren)
             flags |= TimeGUITreeNodeFlags_Leaf;
         if (m_SelectedNodeID == nodeId)

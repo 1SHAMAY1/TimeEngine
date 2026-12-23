@@ -19,10 +19,7 @@ public:
     ParallaxComponent(const TEVector2 &scrollFactor) : ScrollFactor(scrollFactor) {}
     virtual ~ParallaxComponent() override = default;
 
-    virtual void Tick(float deltaTime) override
-    {
-        m_AccumulatedTime += deltaTime;
-    }
+    virtual void Tick(float deltaTime) override { m_AccumulatedTime += deltaTime; }
 
     // Calculates the effective offset for this parallax layer given primary camera position
     TEVector2 CalculateLayerPosition(const TEVector2 &cameraPos) const
@@ -53,5 +50,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(ParallaxComponent, "Parallax Layer", "2D Rendering",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<ParallaxComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<ParallaxComponent>(id); })
 #endif

@@ -14,7 +14,10 @@ public:
     virtual TEString GetAssetDescription() const override { return "Audio Sound Cue & Clip Playback Asset"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override;
 
-    virtual TEArray<TEString> GetSupportedImportExtensions() const override { return {".wav", ".mp3", ".ogg", ".flac"}; }
+    virtual TEArray<TEString> GetSupportedImportExtensions() const override
+    {
+        return {".wav", ".mp3", ".ogg", ".flac"};
+    }
     virtual bool CanImportExtension(const TEString &sourceExt) const override
     {
         return sourceExt.Equals(".wav", ESearchCase::IgnoreCase) || sourceExt.Equals(".mp3", ESearchCase::IgnoreCase) ||

@@ -14,10 +14,7 @@ void ParticleFXPlugin::OnLoad()
     TE_CORE_INFO("[ParticleFXPlugin] Loading DOD SoA + TScript ParticleFXPlugin v2.0...");
 }
 
-void ParticleFXPlugin::OnUnload()
-{
-    TE_CORE_INFO("[ParticleFXPlugin] Unloading ParticleFXPlugin...");
-}
+void ParticleFXPlugin::OnUnload() { TE_CORE_INFO("[ParticleFXPlugin] Unloading ParticleFXPlugin..."); }
 
 void ParticleFXPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max) const
 {

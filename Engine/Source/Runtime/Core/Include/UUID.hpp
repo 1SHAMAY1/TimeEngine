@@ -28,12 +28,7 @@ private:
     uint64_t m_UUID;
 };
 
-template <>
-struct TEHash<UUID>
+template <> struct TEHash<UUID>
 {
-    TEUSize operator()(const UUID &uuid) const noexcept
-    {
-        return TECast<TEUSize>(TECast<uint64_t>(uuid));
-    }
+    TEUSize operator()(const UUID &uuid) const noexcept { return TECast<TEUSize>(TECast<uint64_t>(uuid)); }
 };
-

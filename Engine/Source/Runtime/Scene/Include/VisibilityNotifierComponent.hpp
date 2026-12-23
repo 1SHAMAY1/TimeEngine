@@ -28,5 +28,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(VisibilityNotifierPreset, "Visibility Notifier", "Utility",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<VisibilityNotifierComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<VisibilityNotifierComponent>(id); })
 #endif

@@ -41,4 +41,3 @@ private:
     TEConditionVariable m_QueueCV;
     TEArray<TTSSpeakRequest> m_Queue;
 };
-

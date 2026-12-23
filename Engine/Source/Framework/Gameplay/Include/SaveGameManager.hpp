@@ -39,9 +39,9 @@ public:
 
     // Async Non-Blocking Operations
     static void SaveGameToSlotAsync(TERef<SaveGame> saveObject, const TEString &slotName,
-                                   TEFunction<void(bool success)> onComplete = nullptr, int userIndex = 0);
+                                    TEFunction<void(bool success)> onComplete = nullptr, int userIndex = 0);
     static void LoadGameFromSlotAsync(const TEString &slotName,
-                                   TEFunction<void(TERef<SaveGame> loaded)> onComplete = nullptr, int userIndex = 0);
+                                      TEFunction<void(TERef<SaveGame> loaded)> onComplete = nullptr, int userIndex = 0);
 
 private:
     static TEString GetSlotFilePath(const TEString &slotName, int userIndex = 0);

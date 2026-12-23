@@ -31,8 +31,8 @@ struct PixelSelection
     int OriginY = 0;
     int Width = 0;
     int Height = 0;
-    TEArray<bool> Mask;          // Width * Height
-    TEArray<TEVector4> Pixels;   // Lifted buffer (Width * Height)
+    TEArray<bool> Mask;        // Width * Height
+    TEArray<TEVector4> Pixels; // Lifted buffer (Width * Height)
     float OffsetX = 0.0f;
     float OffsetY = 0.0f;
     float RotationDeg = 0.0f;

@@ -41,5 +41,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(Line2DComponent, "Line 2D", "2D Rendering",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<Line2DComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<Line2DComponent>(id); })
 #endif

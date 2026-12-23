@@ -83,13 +83,8 @@ SpriteMode::SpriteMode()
         e.FillColor = TEVector4(0.22f, 0.52f, 0.88f, 1.0f);
         e.StrokeColor = TEVector4(0.88f, 0.92f, 0.98f, 1.0f);
         e.StrokeThickness = 2.5f;
-        TEVector2 pts[5] = {
-            TEVector2(0.50f, 0.28f),
-            TEVector2(0.68f, 0.34f),
-            TEVector2(0.64f, 0.58f),
-            TEVector2(0.50f, 0.74f),
-            TEVector2(0.36f, 0.58f)
-        };
+        TEVector2 pts[5] = {TEVector2(0.50f, 0.28f), TEVector2(0.68f, 0.34f), TEVector2(0.64f, 0.58f),
+                            TEVector2(0.50f, 0.74f), TEVector2(0.36f, 0.58f)};
         for (int i = 0; i < 5; ++i)
         {
             e.Points.Add(pts[i]);
@@ -117,15 +112,9 @@ SpriteMode::SpriteMode()
         e.FillColor = TEVector4(0.22f, 0.74f, 0.97f, 1.0f);
         e.StrokeColor = TEVector4(0.08f, 0.24f, 0.36f, 1.0f);
         e.StrokeThickness = 2.0f;
-        TEVector2 pts[7] = {
-            TEVector2(0.30f, 0.44f),
-            TEVector2(0.52f, 0.44f),
-            TEVector2(0.52f, 0.34f),
-            TEVector2(0.72f, 0.50f),
-            TEVector2(0.52f, 0.66f),
-            TEVector2(0.52f, 0.56f),
-            TEVector2(0.30f, 0.56f)
-        };
+        TEVector2 pts[7] = {TEVector2(0.30f, 0.44f), TEVector2(0.52f, 0.44f), TEVector2(0.52f, 0.34f),
+                            TEVector2(0.72f, 0.50f), TEVector2(0.52f, 0.66f), TEVector2(0.52f, 0.56f),
+                            TEVector2(0.30f, 0.56f)};
         for (int i = 0; i < 7; ++i)
         {
             e.Points.Add(pts[i]);
@@ -278,115 +267,114 @@ void SpriteMode::LoadPartPresetsFromIni()
         hasPreset = false;
     };
 
-    TEFileSystem::ForEachLine(
-        path,
-        [&](const TEString &rawLine) -> bool
-        {
-            TEString line = rawLine.Trim();
-            if (line.IsEmpty() || line[0] == ';' || line[0] == '#')
-                return true;
+    TEFileSystem::ForEachLine(path,
+                              [&](const TEString &rawLine) -> bool
+                              {
+                                  TEString line = rawLine.Trim();
+                                  if (line.IsEmpty() || line[0] == ';' || line[0] == '#')
+                                      return true;
 
-            if (line[0] == '[' && line[line.Length() - 1] == ']')
-            {
-                Flush();
-                hasPreset = true;
-                return true;
-            }
+                                  if (line[0] == '[' && line[line.Length() - 1] == ']')
+                                  {
+                                      Flush();
+                                      hasPreset = true;
+                                      return true;
+                                  }
 
-            if (!hasPreset)
-                return true;
+                                  if (!hasPreset)
+                                      return true;
 
-            int eq = TECast<int>(line.Find("="));
-            if (eq <= 0)
-                return true;
-            TEString key = line.Substr(0, eq).Trim();
-            TEString val = line.Substr(eq + 1).Trim();
+                                  int eq = TECast<int>(line.Find("="));
+                                  if (eq <= 0)
+                                      return true;
+                                  TEString key = line.Substr(0, eq).Trim();
+                                  TEString val = line.Substr(eq + 1).Trim();
 
-            if (key == "Name")
-                current.Name = val;
-            else if (key == "Category")
-                current.Category = val.IsEmpty() ? TEString("Custom") : val;
-            else if (key == "ElemCount")
-            {
-                int cnt = Clamp(val.ToInt(), 0, 256);
-                current.Elements.Resize(cnt);
-            }
-            else if (key.StartsWith("Elem"))
-            {
-                int us = TECast<int>(key.Find("_"));
-                if (us > 4)
-                {
-                    int ei = key.Substr(4, us - 4).ToInt();
-                    TEString field = key.Substr(us + 1);
-                    if (ei >= 0 && ei < current.Elements.Num())
-                    {
-                        auto &e = current.Elements[ei];
-                        if (field == "Type")
-                            e.Type = TECast<VectorShapeType>(val.ToInt());
-                        else if (field == "Name")
-                            e.Name = val;
-                        else if (field == "Closed")
-                            e.Closed = (val.ToInt() != 0);
-                        else if (field == "Sides")
-                            e.PolygonSides = Clamp(val.ToInt(), 3, 24);
-                        else if (field == "Radius")
-                            e.Radius = val.ToFloat();
-                        else if (field == "Rot")
-                            e.RotationDeg = val.ToFloat();
-                        else if (field == "Opacity")
-                            e.Opacity = Clamp(val.ToFloat(), 0.0f, 1.0f);
-                        else if (field == "Fill")
-                            e.FillColor = ParseVec4(val, e.FillColor);
-                        else if (field == "Stroke")
-                            e.StrokeColor = ParseVec4(val, e.StrokeColor);
-                        else if (field == "Thick")
-                            e.StrokeThickness = val.ToFloat();
-                        else if (field == "Round")
-                        {
-                            e.FillRounding = val.ToFloat();
-                            e.StrokeRounding = e.FillRounding;
-                        }
-                        else if (field == "Bool")
-                        {
-                            e.BooleanOp = TECast<VectorBooleanOp>(val.ToInt());
-                            e.Subtract = (e.BooleanOp == VectorBooleanOp::Subtract);
-                        }
-                        else if (field == "FillMode")
-                            e.FillMode = TECast<VectorFillMode>(val.ToInt());
-                        else if (field == "GradEnd")
-                            e.GradientEndColor = ParseVec4(val, e.GradientEndColor);
-                        else if (field == "Pts" && !val.IsEmpty())
-                        {
-                            auto pairs = SplitBy(val, ';');
-                            for (const auto &pr : pairs)
-                            {
-                                auto xy = SplitBy(pr, ',');
-                                if (xy.Num() >= 2)
-                                    e.Points.Add(TEVector2(xy[0].ToFloat(), xy[1].ToFloat()));
-                            }
-                        }
-                        else if (field == "Anchors" && !val.IsEmpty())
-                        {
-                            auto items = SplitBy(val, ';');
-                            for (const auto &it : items)
-                            {
-                                auto f = SplitBy(it, ',');
-                                if (f.Num() >= 7)
-                                {
-                                    VectorAnchor a;
-                                    a.Position = TEVector2(f[0].ToFloat(), f[1].ToFloat());
-                                    a.HandleIn = TEVector2(f[2].ToFloat(), f[3].ToFloat());
-                                    a.HandleOut = TEVector2(f[4].ToFloat(), f[5].ToFloat());
-                                    a.Smooth = (f[6].ToInt() != 0);
-                                    e.Anchors.Add(a);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            return true;
-        });
+                                  if (key == "Name")
+                                      current.Name = val;
+                                  else if (key == "Category")
+                                      current.Category = val.IsEmpty() ? TEString("Custom") : val;
+                                  else if (key == "ElemCount")
+                                  {
+                                      int cnt = Clamp(val.ToInt(), 0, 256);
+                                      current.Elements.Resize(cnt);
+                                  }
+                                  else if (key.StartsWith("Elem"))
+                                  {
+                                      int us = TECast<int>(key.Find("_"));
+                                      if (us > 4)
+                                      {
+                                          int ei = key.Substr(4, us - 4).ToInt();
+                                          TEString field = key.Substr(us + 1);
+                                          if (ei >= 0 && ei < current.Elements.Num())
+                                          {
+                                              auto &e = current.Elements[ei];
+                                              if (field == "Type")
+                                                  e.Type = TECast<VectorShapeType>(val.ToInt());
+                                              else if (field == "Name")
+                                                  e.Name = val;
+                                              else if (field == "Closed")
+                                                  e.Closed = (val.ToInt() != 0);
+                                              else if (field == "Sides")
+                                                  e.PolygonSides = Clamp(val.ToInt(), 3, 24);
+                                              else if (field == "Radius")
+                                                  e.Radius = val.ToFloat();
+                                              else if (field == "Rot")
+                                                  e.RotationDeg = val.ToFloat();
+                                              else if (field == "Opacity")
+                                                  e.Opacity = Clamp(val.ToFloat(), 0.0f, 1.0f);
+                                              else if (field == "Fill")
+                                                  e.FillColor = ParseVec4(val, e.FillColor);
+                                              else if (field == "Stroke")
+                                                  e.StrokeColor = ParseVec4(val, e.StrokeColor);
+                                              else if (field == "Thick")
+                                                  e.StrokeThickness = val.ToFloat();
+                                              else if (field == "Round")
+                                              {
+                                                  e.FillRounding = val.ToFloat();
+                                                  e.StrokeRounding = e.FillRounding;
+                                              }
+                                              else if (field == "Bool")
+                                              {
+                                                  e.BooleanOp = TECast<VectorBooleanOp>(val.ToInt());
+                                                  e.Subtract = (e.BooleanOp == VectorBooleanOp::Subtract);
+                                              }
+                                              else if (field == "FillMode")
+                                                  e.FillMode = TECast<VectorFillMode>(val.ToInt());
+                                              else if (field == "GradEnd")
+                                                  e.GradientEndColor = ParseVec4(val, e.GradientEndColor);
+                                              else if (field == "Pts" && !val.IsEmpty())
+                                              {
+                                                  auto pairs = SplitBy(val, ';');
+                                                  for (const auto &pr : pairs)
+                                                  {
+                                                      auto xy = SplitBy(pr, ',');
+                                                      if (xy.Num() >= 2)
+                                                          e.Points.Add(TEVector2(xy[0].ToFloat(), xy[1].ToFloat()));
+                                                  }
+                                              }
+                                              else if (field == "Anchors" && !val.IsEmpty())
+                                              {
+                                                  auto items = SplitBy(val, ';');
+                                                  for (const auto &it : items)
+                                                  {
+                                                      auto f = SplitBy(it, ',');
+                                                      if (f.Num() >= 7)
+                                                      {
+                                                          VectorAnchor a;
+                                                          a.Position = TEVector2(f[0].ToFloat(), f[1].ToFloat());
+                                                          a.HandleIn = TEVector2(f[2].ToFloat(), f[3].ToFloat());
+                                                          a.HandleOut = TEVector2(f[4].ToFloat(), f[5].ToFloat());
+                                                          a.Smooth = (f[6].ToInt() != 0);
+                                                          e.Anchors.Add(a);
+                                                      }
+                                                  }
+                                              }
+                                          }
+                                      }
+                                  }
+                                  return true;
+                              });
 
     Flush();
 }
@@ -496,8 +484,8 @@ void SpriteMode::AddColorToHistory(TEVector4 color)
     m_ColorHistory.RemoveBy(
         [&](const TEVector4 &c)
         {
-            return Abs(c.x - color.x) < 0.001f && Abs(c.y - color.y) < 0.001f &&
-                   Abs(c.z - color.z) < 0.001f && Abs(c.w - color.w) < 0.001f;
+            return Abs(c.x - color.x) < 0.001f && Abs(c.y - color.y) < 0.001f && Abs(c.z - color.z) < 0.001f &&
+                   Abs(c.w - color.w) < 0.001f;
         });
     m_ColorHistory.Insert(0, color);
     if (m_ColorHistory.Num() > 16)
@@ -719,8 +707,8 @@ static void BuildElementScreenPolyline(const VectorElement &elem, const TEVector
             TEVector2 p2(a1.Position.x + a1.HandleIn.x, a1.Position.y + a1.HandleIn.y);
             TEVector2 p3 = a1.Position;
 
-            bool straight = (Abs(a0.HandleOut.x) < 1e-4f && Abs(a0.HandleOut.y) < 1e-4f &&
-                             Abs(a1.HandleIn.x) < 1e-4f && Abs(a1.HandleIn.y) < 1e-4f);
+            bool straight = (Abs(a0.HandleOut.x) < 1e-4f && Abs(a0.HandleOut.y) < 1e-4f && Abs(a1.HandleIn.x) < 1e-4f &&
+                             Abs(a1.HandleIn.y) < 1e-4f);
             if (straight)
             {
                 if (i == 0)
@@ -762,8 +750,8 @@ static void BuildElementScreenPolyline(const VectorElement &elem, const TEVector
         const float pi = 3.14159265f;
         for (int i = 0; i < sides; ++i)
         {
-            float a = -pi * 0.5f + (2.0f * pi * TECast<float>(i)) / TECast<float>(sides) +
-                      elem.RotationDeg * (pi / 180.0f);
+            float a =
+                -pi * 0.5f + (2.0f * pi * TECast<float>(i)) / TECast<float>(sides) + elem.RotationDeg * (pi / 180.0f);
             outPts.Add(ToScreen(TEVector2(center.x + Cos(a) * r, center.y + Sin(a) * r)));
         }
         return;
@@ -793,9 +781,9 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
     {
         float alphaMul = Clamp(elem.Opacity, 0.0f, 1.0f);
         TEVector4 fColVec = isShadow ? elem.ShadowColor : elem.FillColor;
-        TEVector4 sColVec = isShadow ? TEVector4(elem.ShadowColor.x, elem.ShadowColor.y, elem.ShadowColor.z,
-                                                 elem.ShadowColor.w * 0.5f)
-                                     : elem.StrokeColor;
+        TEVector4 sColVec =
+            isShadow ? TEVector4(elem.ShadowColor.x, elem.ShadowColor.y, elem.ShadowColor.z, elem.ShadowColor.w * 0.5f)
+                     : elem.StrokeColor;
         fColVec.w *= alphaMul;
         sColVec.w *= alphaMul;
 
@@ -829,14 +817,13 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
                 for (int b = 0; b < bands; ++b)
                 {
                     float t = TECast<float>(b) / TECast<float>(bands - 1);
-                    TEVector4 mix(fColVec.x + (endVec.x - fColVec.x) * t,
-                                  fColVec.y + (endVec.y - fColVec.y) * t,
-                                  fColVec.z + (endVec.z - fColVec.z) * t,
-                                  fColVec.w + (endVec.w - fColVec.w) * t);
+                    TEVector4 mix(fColVec.x + (endVec.x - fColVec.x) * t, fColVec.y + (endVec.y - fColVec.y) * t,
+                                  fColVec.z + (endVec.z - fColVec.z) * t, fColVec.w + (endVec.w - fColVec.w) * t);
                     float y0 = bMin.y + (bMax.y - bMin.y) * (TECast<float>(b) / TECast<float>(bands));
                     float y1 = bMin.y + (bMax.y - bMin.y) * (TECast<float>(b + 1) / TECast<float>(bands));
                     dl.AddRectFilled(TEVector2(bMin.x, y0), TEVector2(bMax.x, y1),
-                                     TimeGUI::ColorConvertFloat4ToU32(mix), (b == 0 || b == bands - 1) ? rounding : 0.0f);
+                                     TimeGUI::ColorConvertFloat4ToU32(mix),
+                                     (b == 0 || b == bands - 1) ? rounding : 0.0f);
                 }
             }
             else if (!isShadow && !isCutout && elem.FillMode == VectorFillMode::RadialGradient)
@@ -849,10 +836,8 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
                 for (int r = rings; r >= 1; --r)
                 {
                     float t = TECast<float>(r) / TECast<float>(rings);
-                    TEVector4 mix(fColVec.x + (endVec.x - fColVec.x) * t,
-                                  fColVec.y + (endVec.y - fColVec.y) * t,
-                                  fColVec.z + (endVec.z - fColVec.z) * t,
-                                  fColVec.w + (endVec.w - fColVec.w) * t);
+                    TEVector4 mix(fColVec.x + (endVec.x - fColVec.x) * t, fColVec.y + (endVec.y - fColVec.y) * t,
+                                  fColVec.z + (endVec.z - fColVec.z) * t, fColVec.w + (endVec.w - fColVec.w) * t);
                     dl.AddCircleFilled(center, maxR * t, TimeGUI::ColorConvertFloat4ToU32(mix), 32);
                 }
             }
@@ -956,10 +941,8 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
                 for (int ri = rings; ri >= 1; --ri)
                 {
                     float t = TECast<float>(ri) / TECast<float>(rings);
-                    TEVector4 mix(fColVec.x + (endVec.x - fColVec.x) * t,
-                                  fColVec.y + (endVec.y - fColVec.y) * t,
-                                  fColVec.z + (endVec.z - fColVec.z) * t,
-                                  fColVec.w + (endVec.w - fColVec.w) * t);
+                    TEVector4 mix(fColVec.x + (endVec.x - fColVec.x) * t, fColVec.y + (endVec.y - fColVec.y) * t,
+                                  fColVec.z + (endVec.z - fColVec.z) * t, fColVec.w + (endVec.w - fColVec.w) * t);
                     dl.AddCircleFilled(center, r * t, TimeGUI::ColorConvertFloat4ToU32(mix), 32);
                 }
             }

@@ -46,5 +46,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(TriangleColliderComponent, "Triangle Collider 2D", "Physics & Collisions",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<TriangleColliderComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<TriangleColliderComponent>(id); })
 #endif

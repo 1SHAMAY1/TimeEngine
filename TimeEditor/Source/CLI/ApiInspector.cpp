@@ -12,12 +12,24 @@ TEString ApiInspector::EscapeJson(const TEString &input)
         char c = input[i];
         switch (c)
         {
-        case '\"': out += "\\\""; break;
-        case '\\': out += "\\\\"; break;
-        case '\n': out += "\\n"; break;
-        case '\r': out += "\\r"; break;
-        case '\t': out += "\\t"; break;
-        default: out += c; break;
+        case '\"':
+            out += "\\\"";
+            break;
+        case '\\':
+            out += "\\\\";
+            break;
+        case '\n':
+            out += "\\n";
+            break;
+        case '\r':
+            out += "\\r";
+            break;
+        case '\t':
+            out += "\\t";
+            break;
+        default:
+            out += c;
+            break;
         }
     }
     return out;
@@ -37,8 +49,7 @@ TEString ApiInspector::ExtractIdentifierAfter(const TEString &line, const TEStri
     while (end < line.size())
     {
         char c = line[end];
-        bool isIdent = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                       (c >= '0' && c <= '9') || c == '_';
+        bool isIdent = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
         if (!isIdent)
             break;
         end++;
@@ -289,8 +300,7 @@ TEArray<ApiEntry> ApiInspector::Query(const ApiQueryOptions &options, const TESt
     for (size_t i = 0; i < combined.size(); ++i)
     {
         const ApiEntry &e = combined[i];
-        if (e.Name.ToLower().Contains(filterLower) ||
-            e.Category.ToLower().Contains(filterLower) ||
+        if (e.Name.ToLower().Contains(filterLower) || e.Category.ToLower().Contains(filterLower) ||
             e.SourcePath.ToLower().Contains(filterLower))
         {
             filtered.push_back(e);
@@ -323,12 +333,11 @@ TEString ApiInspector::InspectType(const TEString &typeName, bool asJson)
     if (asJson)
     {
         TEString out = "{\n  \"found\": true,\n  \"name\": \"" + EscapeJson(foundClass->GetName()) +
-                       "\",\n  \"parent\": \"" + EscapeJson(foundClass->GetParentName()) +
-                       "\",\n  \"properties\": [\n";
+                       "\",\n  \"parent\": \"" + EscapeJson(foundClass->GetParentName()) + "\",\n  \"properties\": [\n";
         for (size_t i = 0; i < props.size(); ++i)
         {
-            out += "    {\"name\": \"" + EscapeJson(props[i].GetName()) +
-                   "\", \"type\": \"" + EscapeJson(props[i].GetTypeName()) + "\"}";
+            out += "    {\"name\": \"" + EscapeJson(props[i].GetName()) + "\", \"type\": \"" +
+                   EscapeJson(props[i].GetTypeName()) + "\"}";
             if (i + 1 < props.size())
                 out += ",";
             out += "\n";
@@ -363,15 +372,12 @@ TEString ApiInspector::FormatText(const TEArray<ApiEntry> &entries)
 
 TEString ApiInspector::FormatJson(const TEArray<ApiEntry> &entries)
 {
-    TEString out = "{\n  \"count\": " + TEString::FromInt(static_cast<int>(entries.size())) +
-                   ",\n  \"apis\": [\n";
+    TEString out = "{\n  \"count\": " + TEString::FromInt(static_cast<int>(entries.size())) + ",\n  \"apis\": [\n";
     for (size_t i = 0; i < entries.size(); ++i)
     {
         const ApiEntry &e = entries[i];
-        out += "    {\"scope\": \"" + EscapeJson(e.Scope) +
-               "\", \"category\": \"" + EscapeJson(e.Category) +
-               "\", \"name\": \"" + EscapeJson(e.Name) +
-               "\", \"signature\": \"" + EscapeJson(e.Signature) +
+        out += "    {\"scope\": \"" + EscapeJson(e.Scope) + "\", \"category\": \"" + EscapeJson(e.Category) +
+               "\", \"name\": \"" + EscapeJson(e.Name) + "\", \"signature\": \"" + EscapeJson(e.Signature) +
                "\", \"source\": \"" + EscapeJson(e.SourcePath) + "\"}";
         if (i + 1 < entries.size())
             out += ",";

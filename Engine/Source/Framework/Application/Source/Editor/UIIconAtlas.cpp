@@ -22,7 +22,8 @@ TEString UIIconAtlas::ResolveEditorResourcesDir(const TEString &overrideDir)
     if (TEFileSystem::Exists("Resources/Editor"))
         return TEFileSystem::GetAbsolutePath("Resources/Editor");
 
-    TEString roots[2] = {TEFileSystem::GetCurrentWorkingDirectory(), PlatformUtils::GetExecutablePath().GetParentPath()};
+    TEString roots[2] = {TEFileSystem::GetCurrentWorkingDirectory(),
+                         PlatformUtils::GetExecutablePath().GetParentPath()};
     for (int r = 0; r < 2; ++r)
     {
         TEString curr = roots[r];
@@ -271,20 +272,13 @@ bool UIIconAtlas::RebuildAtlas()
             TEVector4 Margins;
         };
         static constexpr SkinDef s_Skins[] = {
-            {"PanelFrame", {10.0f, 10.0f, 10.0f, 10.0f}},
-            {"ButtonNormal", {8.0f, 8.0f, 8.0f, 8.0f}},
-            {"ButtonHover", {8.0f, 8.0f, 8.0f, 8.0f}},
-            {"ButtonPressed", {8.0f, 8.0f, 8.0f, 8.0f}},
-            {"InputBox", {8.0f, 8.0f, 8.0f, 8.0f}},
-            {"InputBoxFocused", {8.0f, 8.0f, 8.0f, 8.0f}},
-            {"SliderTrack", {8.0f, 8.0f, 8.0f, 8.0f}},
-            {"SliderFill", {8.0f, 8.0f, 8.0f, 8.0f}},
-            {"SliderKnob", {0.0f, 0.0f, 0.0f, 0.0f}},
-            {"CheckboxOff", {0.0f, 0.0f, 0.0f, 0.0f}},
-            {"CheckboxOn", {0.0f, 0.0f, 0.0f, 0.0f}},
-            {"ToggleOff", {12.0f, 8.0f, 12.0f, 8.0f}},
-            {"ToggleOn", {12.0f, 8.0f, 12.0f, 8.0f}},
-            {"TabActive", {8.0f, 8.0f, 8.0f, 4.0f}},
+            {"PanelFrame", {10.0f, 10.0f, 10.0f, 10.0f}}, {"ButtonNormal", {8.0f, 8.0f, 8.0f, 8.0f}},
+            {"ButtonHover", {8.0f, 8.0f, 8.0f, 8.0f}},    {"ButtonPressed", {8.0f, 8.0f, 8.0f, 8.0f}},
+            {"InputBox", {8.0f, 8.0f, 8.0f, 8.0f}},       {"InputBoxFocused", {8.0f, 8.0f, 8.0f, 8.0f}},
+            {"SliderTrack", {8.0f, 8.0f, 8.0f, 8.0f}},    {"SliderFill", {8.0f, 8.0f, 8.0f, 8.0f}},
+            {"SliderKnob", {0.0f, 0.0f, 0.0f, 0.0f}},     {"CheckboxOff", {0.0f, 0.0f, 0.0f, 0.0f}},
+            {"CheckboxOn", {0.0f, 0.0f, 0.0f, 0.0f}},     {"ToggleOff", {12.0f, 8.0f, 12.0f, 8.0f}},
+            {"ToggleOn", {12.0f, 8.0f, 12.0f, 8.0f}},     {"TabActive", {8.0f, 8.0f, 8.0f, 4.0f}},
         };
         for (const auto &s : s_Skins)
         {
@@ -319,10 +313,7 @@ TimeGUITextureID UIIconAtlas::GetTextureID() const
     return m_AtlasTexture ? ReinterpretCast<TimeGUITextureID>(m_AtlasTexture->GetRendererID()) : nullptr;
 }
 
-const UIAtlasEntry *UIIconAtlas::Find(const TEString &key) const
-{
-    return m_Entries.Find(NormalizeKey(key));
-}
+const UIAtlasEntry *UIIconAtlas::Find(const TEString &key) const { return m_Entries.Find(NormalizeKey(key)); }
 
 bool UIIconAtlas::DrawIcon(TimeGUIDrawList &dl, const TEString &key, const TEVector2 &min, const TEVector2 &max,
                            uint32_t tintColor) const

@@ -68,7 +68,10 @@ struct TE_API DataPropertyValue
     // Lazily allocated only for String, Enum name, Struct fields, ClassRef, Array, or explicit TypeName.
     TERef<DataComplexPayload> Complex;
 
-    DataPropertyValue() : Type(EDataPropertyType::String), Container(TEContainerKind::Single), TypeId(TE_INVALID_TYPE_ID), Int64Val(0) {}
+    DataPropertyValue()
+        : Type(EDataPropertyType::String), Container(TEContainerKind::Single), TypeId(TE_INVALID_TYPE_ID), Int64Val(0)
+    {
+    }
 
     DataComplexPayload &EnsureComplex()
     {
@@ -117,13 +120,19 @@ struct TE_API DataPropertyValue
     void SetClassRefName(const TEString &s) { EnsureComplex().ClassRefName = s; }
 
     TEMap<TEString, DataPropertyValue> &EnsureStructFields() { return EnsureComplex().StructFields; }
-    const TEMap<TEString, DataPropertyValue> *GetStructFields() const { return Complex ? &Complex->StructFields : nullptr; }
+    const TEMap<TEString, DataPropertyValue> *GetStructFields() const
+    {
+        return Complex ? &Complex->StructFields : nullptr;
+    }
 
     TEArray<DataPropertyValue> &EnsureArrayElements() { return EnsureComplex().ArrayElements; }
     const TEArray<DataPropertyValue> *GetArrayElements() const { return Complex ? &Complex->ArrayElements : nullptr; }
 
     TEArray<TEPair<DataPropertyValue, DataPropertyValue>> &EnsureMapEntries() { return EnsureComplex().MapEntries; }
-    const TEArray<TEPair<DataPropertyValue, DataPropertyValue>> *GetMapEntries() const { return Complex ? &Complex->MapEntries : nullptr; }
+    const TEArray<TEPair<DataPropertyValue, DataPropertyValue>> *GetMapEntries() const
+    {
+        return Complex ? &Complex->MapEntries : nullptr;
+    }
 
     TEArray<DataPropertyValue> &EnsureSetElements() { return EnsureComplex().SetElements; }
     const TEArray<DataPropertyValue> *GetSetElements() const { return Complex ? &Complex->SetElements : nullptr; }
@@ -161,7 +170,10 @@ public:
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
 
     virtual TEString GetDefaultExtension() const override { return ".tedata"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/Data/DataAssetIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override
+    {
+        return "Resources/Editor/Icons/Assets/Data/DataAssetIcon.png";
+    }
 
     virtual TERef<Asset> Clone() const override;
     virtual bool LoadFromFile(const TEString &path) override;

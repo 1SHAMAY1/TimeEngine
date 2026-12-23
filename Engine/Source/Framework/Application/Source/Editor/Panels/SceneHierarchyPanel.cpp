@@ -499,8 +499,9 @@ void SceneHierarchyPanel::DrawEntityNode(EntityID entityID, EntityManager &em, T
     // 1. '+' Action Button (Launches Context Menu for this entity)
     TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.20f, 0.25f, 0.35f, 0.70f));
     TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.24f, 0.65f, 0.35f, 0.95f));
-    if (EditorUtils::SuccessButton((TEString("##AddAction_") + TEString::FromInt64(static_cast<int64_t>(entityID))).c_str(),
-                        TEVector2(btnSize, btnSize)))
+    if (EditorUtils::SuccessButton(
+            (TEString("##AddAction_") + TEString::FromInt64(static_cast<int64_t>(entityID))).c_str(),
+            TEVector2(btnSize, btnSize)))
     {
         TE_CORE_INFO("[Hierarchy] '+' button clicked on entity '{0}' (ID: {1})", entityName, (uint64_t)entityID);
         editor->SelectEntity(entity, false, false);

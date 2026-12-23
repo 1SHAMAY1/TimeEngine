@@ -151,11 +151,13 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
         cfg.FilterExtension = ".teaudiobus";
         cfg.AllowFilenameInput = false;
         TEString assetPath = tab.AssetPath;
-        EditorUtils::OpenFileBrowser(cfg, [busAsset, assetPath](const TEString &selectedPath) {
-            busAsset->ParentBusPath = selectedPath;
-            busAsset->ParentBusName = selectedPath.GetStem();
-            AssetEditorRegistry::MarkAssetDirty(assetPath, true);
-        });
+        EditorUtils::OpenFileBrowser(cfg,
+                                     [busAsset, assetPath](const TEString &selectedPath)
+                                     {
+                                         busAsset->ParentBusPath = selectedPath;
+                                         busAsset->ParentBusName = selectedPath.GetStem();
+                                         AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+                                     });
     }
 
     // ── Mixer Strip ──────────────────────────────────────────────────────────

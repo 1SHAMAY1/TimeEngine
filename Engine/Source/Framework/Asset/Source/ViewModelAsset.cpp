@@ -9,17 +9,28 @@ static TScriptValue VMDataValueToScriptValue(const DataPropertyValue &dv)
 {
     switch (dv.Type)
     {
-    case EDataPropertyType::Bool: return TScriptValue::Bool(dv.BoolVal);
-    case EDataPropertyType::Int: return TScriptValue::Number(static_cast<double>(dv.IntVal));
-    case EDataPropertyType::Float: return TScriptValue::Number(static_cast<double>(dv.FloatVal));
-    case EDataPropertyType::Double: return TScriptValue::Number(dv.DoubleVal);
-    case EDataPropertyType::Vector2: return TScriptValue::Vec2(dv.Vec2Val);
-    case EDataPropertyType::Vector3: return TScriptValue::Vec3(dv.Vec3Val);
-    case EDataPropertyType::Vector4: return TScriptValue::Vec4(dv.Vec4Val);
-    case EDataPropertyType::Color: return TScriptValue::Vec4(dv.ColorVal.ToVector4());
-    case EDataPropertyType::Enum: return TScriptValue::Number(static_cast<double>(dv.EnumVal));
-    case EDataPropertyType::String: return TScriptValue::String(dv.Complex ? dv.Complex->StringVal : TEString(""));
-    default: return TScriptValue::String(dv.ToString());
+    case EDataPropertyType::Bool:
+        return TScriptValue::Bool(dv.BoolVal);
+    case EDataPropertyType::Int:
+        return TScriptValue::Number(static_cast<double>(dv.IntVal));
+    case EDataPropertyType::Float:
+        return TScriptValue::Number(static_cast<double>(dv.FloatVal));
+    case EDataPropertyType::Double:
+        return TScriptValue::Number(dv.DoubleVal);
+    case EDataPropertyType::Vector2:
+        return TScriptValue::Vec2(dv.Vec2Val);
+    case EDataPropertyType::Vector3:
+        return TScriptValue::Vec3(dv.Vec3Val);
+    case EDataPropertyType::Vector4:
+        return TScriptValue::Vec4(dv.Vec4Val);
+    case EDataPropertyType::Color:
+        return TScriptValue::Vec4(dv.ColorVal.ToVector4());
+    case EDataPropertyType::Enum:
+        return TScriptValue::Number(static_cast<double>(dv.EnumVal));
+    case EDataPropertyType::String:
+        return TScriptValue::String(dv.Complex ? dv.Complex->StringVal : TEString(""));
+    default:
+        return TScriptValue::String(dv.ToString());
     }
 }
 
@@ -44,34 +55,34 @@ bool ViewModelAsset::LoadFromFile(const TEString &path)
     m_Name = path.GetStem();
     m_Fields.Clear();
 
-    return TEFileSystem::ForEachLine(
-        path,
-        [this](const TEString &line)
-        {
-            TEString trimmed = line.Trim();
-            if (trimmed.IsEmpty() || trimmed.StartsWith("#"))
-                return true;
+    return TEFileSystem::ForEachLine(path,
+                                     [this](const TEString &line)
+                                     {
+                                         TEString trimmed = line.Trim();
+                                         if (trimmed.IsEmpty() || trimmed.StartsWith("#"))
+                                             return true;
 
-            if (trimmed.StartsWith("Name: "))
-            {
-                m_Name = trimmed.Mid(6).Trim();
-                return true;
-            }
-            if (trimmed.StartsWith("Field: "))
-            {
-                TEArray<TEString> parts = trimmed.Mid(7).Split("|");
-                if (parts.Num() >= 3)
-                {
-                    ViewModelFieldDef f;
-                    f.Name = parts[0];
-                    f.Value = DataPropertyValue::FromString(DataPropertyValue::TypeFromTypeName(parts[1]), parts[2], parts[1]);
-                    if (parts.Num() >= 4)
-                        f.ComputedExpr = parts[3];
-                    m_Fields.Add(f);
-                }
-            }
-            return true;
-        });
+                                         if (trimmed.StartsWith("Name: "))
+                                         {
+                                             m_Name = trimmed.Mid(6).Trim();
+                                             return true;
+                                         }
+                                         if (trimmed.StartsWith("Field: "))
+                                         {
+                                             TEArray<TEString> parts = trimmed.Mid(7).Split("|");
+                                             if (parts.Num() >= 3)
+                                             {
+                                                 ViewModelFieldDef f;
+                                                 f.Name = parts[0];
+                                                 f.Value = DataPropertyValue::FromString(
+                                                     DataPropertyValue::TypeFromTypeName(parts[1]), parts[2], parts[1]);
+                                                 if (parts.Num() >= 4)
+                                                     f.ComputedExpr = parts[3];
+                                                 m_Fields.Add(f);
+                                             }
+                                         }
+                                         return true;
+                                     });
 }
 
 bool ViewModelAsset::SaveToFile(const TEString &path)

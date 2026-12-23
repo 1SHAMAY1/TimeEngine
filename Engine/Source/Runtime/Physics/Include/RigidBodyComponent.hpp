@@ -41,5 +41,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(RigidBodyComponent, "RigidBody 3D", "Physics & Collisions",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<RigidBodyComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<RigidBodyComponent>(id); })
 #endif

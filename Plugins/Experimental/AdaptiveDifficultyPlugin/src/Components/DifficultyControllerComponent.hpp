@@ -31,5 +31,3 @@ public:
     float GetEnemyDamageMultiplier() const { return 0.5f + CurrentDifficulty; }
     float GetSpawnRateMultiplier() const { return 0.7f + CurrentDifficulty * 0.6f; }
 };
-
-

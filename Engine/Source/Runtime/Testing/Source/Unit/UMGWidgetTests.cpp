@@ -119,12 +119,10 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_WidgetRegistryAllRegistered)
     const auto &all = reg.GetAll();
     TE_CHECK(all.Num() >= 20u);
 
-    const char *expected[] = {
-        "UIButton", "UIText", "UIImage",
-        "UICanvasPanel", "UIGridPanel", "UISpacer", "UIBorder", "UIScrollBox", "UIStackBox", "UISizeBox",
-        "UISlider", "UICheckBox", "UIComboBox", "UITextBox", "UIToggleSwitch", "UISearchBar",
-        "UIProgressBar", "UITileView", "UITreeView", "UICodeEdit"
-    };
+    const char *expected[] = {"UIButton",    "UIText",        "UIImage",     "UICanvasPanel", "UIGridPanel",
+                              "UISpacer",    "UIBorder",      "UIScrollBox", "UIStackBox",    "UISizeBox",
+                              "UISlider",    "UICheckBox",    "UIComboBox",  "UITextBox",     "UIToggleSwitch",
+                              "UISearchBar", "UIProgressBar", "UITileView",  "UITreeView",    "UICodeEdit"};
     for (const char *name : expected)
     {
         auto w = reg.Create(name, TEString("Test_") + name);
@@ -257,7 +255,8 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_ViewModelListenUpdateBroadcastAPI)
     auto vm = CreateRef<TEViewModel>();
     int singleCount = 0;
     double lastHealth = 0.0;
-    uint64_t hSingle = vm->Listen("Health", [&](const TScriptValue &val)
+    uint64_t hSingle = vm->Listen("Health",
+                                  [&](const TScriptValue &val)
                                   {
                                       singleCount++;
                                       lastHealth = val.AsNumber();
@@ -265,11 +264,12 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_ViewModelListenUpdateBroadcastAPI)
 
     int allCount = 0;
     TEString lastField;
-    uint64_t hAll = vm->ListenAll([&](const TEString &f, const TScriptValue &)
-                                  {
-                                      allCount++;
-                                      lastField = f;
-                                  });
+    uint64_t hAll = vm->ListenAll(
+        [&](const TEString &f, const TScriptValue &)
+        {
+            allCount++;
+            lastField = f;
+        });
 
     TE_CHECK(vm->UpdateField("Health", TScriptValue::Number(100.0)));
     TE_CHECK_EQ(singleCount, 1);

@@ -34,15 +34,26 @@ public:
         SetAssetPath(path);
         m_TScriptCode = "";
         bool inScript = false;
-        TEFileSystem::ForEachLine(path, [this, &inScript](const TEString &line) -> bool
-        {
-            TEString t = line.Trim();
-            if (t == "---TSCRIPT---") { inScript = true; return true; }
-            if (inScript) { m_TScriptCode += line + "\n"; return true; }
-            if (t.StartsWith("PCGModule:")) m_Name = t.Substr(10).Trim();
-            else if (t.StartsWith("Description:")) m_Description = t.Substr(12).Trim();
-            return true;
-        });
+        TEFileSystem::ForEachLine(path,
+                                  [this, &inScript](const TEString &line) -> bool
+                                  {
+                                      TEString t = line.Trim();
+                                      if (t == "---TSCRIPT---")
+                                      {
+                                          inScript = true;
+                                          return true;
+                                      }
+                                      if (inScript)
+                                      {
+                                          m_TScriptCode += line + "\n";
+                                          return true;
+                                      }
+                                      if (t.StartsWith("PCGModule:"))
+                                          m_Name = t.Substr(10).Trim();
+                                      else if (t.StartsWith("Description:"))
+                                          m_Description = t.Substr(12).Trim();
+                                      return true;
+                                  });
         return true;
     }
 

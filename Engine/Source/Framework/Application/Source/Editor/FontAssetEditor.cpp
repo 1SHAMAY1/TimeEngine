@@ -105,7 +105,8 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     // Row 3: Source TTF & Bake
-    TimeGUI::Text("Source TTF: %s", fontAsset->GetSourcePath().IsEmpty() ? "(None)" : fontAsset->GetSourcePath().c_str());
+    TimeGUI::Text("Source TTF: %s",
+                  fontAsset->GetSourcePath().IsEmpty() ? "(None)" : fontAsset->GetSourcePath().c_str());
     TimeGUI::SameLine();
     if (EditorUtils::PrimaryIconButton("Select TTF File...", "Assets/Core/FolderIcon"))
     {
@@ -136,8 +137,9 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
     }
     if (Abs(state.RebakePixelSize - fontAsset->GetPixelSize()) > 0.25f)
     {
-        TimeGUI::TextDisabled("Pending bake size: %.0f px (currently baked at %.0f px) — click 'Rebake Atlas' to apply.",
-                              state.RebakePixelSize, fontAsset->GetPixelSize());
+        TimeGUI::TextDisabled(
+            "Pending bake size: %.0f px (currently baked at %.0f px) — click 'Rebake Atlas' to apply.",
+            state.RebakePixelSize, fontAsset->GetPixelSize());
     }
 
     TimeGUI::Separator();

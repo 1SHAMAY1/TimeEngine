@@ -44,22 +44,17 @@ public:
         float h = IsCollapsed ? 26.0f : ((Size.y > 30.0f) ? Size.y : 130.0f);
 
         // Sticky notes are rendered with top-left aligned to Transform position
-        return (point.x >= cx && point.x <= cx + w &&
-                point.y >= cy && point.y <= cy + h);
+        return (point.x >= cx && point.x <= cx + w && point.y >= cy && point.y <= cy + h);
     }
 
     virtual void OnDrawInspector() override;
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_ENUM(EStickyNoteColor,
-       {"Yellow", EStickyNoteColor::Yellow},
-       {"Blue", EStickyNoteColor::Blue},
-       {"Green", EStickyNoteColor::Green},
-       {"Pink", EStickyNoteColor::Pink},
-       {"Dark", EStickyNoteColor::Dark},
-       {"Custom", EStickyNoteColor::Custom})
+TE_REGISTER_ENUM(EStickyNoteColor, {"Yellow", EStickyNoteColor::Yellow}, {"Blue", EStickyNoteColor::Blue},
+                 {"Green", EStickyNoteColor::Green}, {"Pink", EStickyNoteColor::Pink}, {"Dark", EStickyNoteColor::Dark},
+                 {"Custom", EStickyNoteColor::Custom})
 
 TE_REGISTER_PRESET(StickyNoteComponent, "Sticky Note", "Editor Tools",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<StickyNoteComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<StickyNoteComponent>(id); })
 #endif

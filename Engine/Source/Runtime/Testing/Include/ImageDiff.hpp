@@ -16,20 +16,13 @@ class TE_API TEImageDiff
 {
 public:
     /// Compares two RGBA8 buffers of identical dimensions and returns RMSE + differing pixel count.
-    static TEResult<ImageDiffResult, TEString> CompareRGBA8(
-        const TEArray<uint8> &actual,
-        const TEArray<uint8> &expected,
-        uint32 width,
-        uint32 height,
-        uint8 channelTolerance = 2);
+    static TEResult<ImageDiffResult, TEString> CompareRGBA8(const TEArray<uint8> &actual,
+                                                            const TEArray<uint8> &expected, uint32 width, uint32 height,
+                                                            uint8 channelTolerance = 2);
 
     /// Generates an RGBA8 visual diff buffer highlighting differing pixels in red.
-    static TEArray<uint8> BuildDiffImageRGBA8(
-        const TEArray<uint8> &actual,
-        const TEArray<uint8> &expected,
-        uint32 width,
-        uint32 height,
-        uint8 channelTolerance = 2);
+    static TEArray<uint8> BuildDiffImageRGBA8(const TEArray<uint8> &actual, const TEArray<uint8> &expected,
+                                              uint32 width, uint32 height, uint8 channelTolerance = 2);
 
     /// Writes an RGBA8 pixel buffer to a valid PNG file using standalone engine types.
     static bool SavePNG(const TEString &filepath, const TEArray<uint8> &rgba, uint32 width, uint32 height);

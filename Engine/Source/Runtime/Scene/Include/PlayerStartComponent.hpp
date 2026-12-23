@@ -33,5 +33,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(PlayerStart, "Player Start", "Gameplay",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<PlayerStartComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<PlayerStartComponent>(id); })
 #endif

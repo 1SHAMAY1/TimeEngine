@@ -91,15 +91,12 @@ private:
     uint64_t m_NextId = 1;
 };
 
-#define TE_REGISTER_TICKER(Name, Phase, Mode, Rate, Func)                                                             \
+#define TE_REGISTER_TICKER(Name, Phase, Mode, Rate, Func)                                                              \
     namespace                                                                                                          \
     {                                                                                                                  \
     struct TE_CONCAT(TickerAutoReg_, __LINE__)                                                                         \
     {                                                                                                                  \
-        TE_CONCAT(TickerAutoReg_, __LINE__)()                                                                          \
-        {                                                                                                              \
-            TickerManager::Get().Register(Name, Phase, Mode, Rate, Func);                                              \
-        }                                                                                                              \
+        TE_CONCAT(TickerAutoReg_, __LINE__)() { TickerManager::Get().Register(Name, Phase, Mode, Rate, Func); }        \
     };                                                                                                                 \
     static TE_CONCAT(TickerAutoReg_, __LINE__) TE_CONCAT(s_TickerAutoReg_, __LINE__);                                  \
     }

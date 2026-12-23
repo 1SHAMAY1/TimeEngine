@@ -8,7 +8,8 @@
 
 TEString MarkdownAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "# " + name + "\n\n"
+    return "# " + name +
+           "\n\n"
            "> [!NOTE]\n"
            "> Created documentation asset in TimeEngine.\n\n"
            "## Features\n\n"
@@ -105,50 +106,73 @@ void MarkdownAssetEditor::DrawEditor(EditorTab &tab)
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         };
 
-        if (TimeGUI::Button("Text v##MD")) TimeGUI::OpenPopup("##MDTextMenu");
+        if (TimeGUI::Button("Text v##MD"))
+            TimeGUI::OpenPopup("##MDTextMenu");
         if (TimeGUI::BeginPopup("##MDTextMenu"))
         {
-            if (TimeGUI::MenuItem("Heading 1 (#)")) insertSnippet("# Heading 1\n");
-            if (TimeGUI::MenuItem("Heading 2 (##)")) insertSnippet("## Heading 2\n");
-            if (TimeGUI::MenuItem("Heading 3 (###)")) insertSnippet("### Heading 3\n");
+            if (TimeGUI::MenuItem("Heading 1 (#)"))
+                insertSnippet("# Heading 1\n");
+            if (TimeGUI::MenuItem("Heading 2 (##)"))
+                insertSnippet("## Heading 2\n");
+            if (TimeGUI::MenuItem("Heading 3 (###)"))
+                insertSnippet("### Heading 3\n");
             TimeGUI::Separator();
-            if (TimeGUI::MenuItem("Bold (**text**)")) insertSnippet("**bold text**");
-            if (TimeGUI::MenuItem("Italic (*text*)")) insertSnippet("*italic text*");
-            if (TimeGUI::MenuItem("Inline Code (`code`)")) insertSnippet("`code`");
-            if (TimeGUI::MenuItem("Link ([title](url))")) insertSnippet("[Title](https://example.com)");
-            if (TimeGUI::MenuItem("Divider (---)")) insertSnippet("\n---\n");
+            if (TimeGUI::MenuItem("Bold (**text**)"))
+                insertSnippet("**bold text**");
+            if (TimeGUI::MenuItem("Italic (*text*)"))
+                insertSnippet("*italic text*");
+            if (TimeGUI::MenuItem("Inline Code (`code`)"))
+                insertSnippet("`code`");
+            if (TimeGUI::MenuItem("Link ([title](url))"))
+                insertSnippet("[Title](https://example.com)");
+            if (TimeGUI::MenuItem("Divider (---)"))
+                insertSnippet("\n---\n");
             TimeGUI::EndPopup();
         }
         TimeGUI::SameLine();
 
-        if (TimeGUI::Button("Blocks v##MD")) TimeGUI::OpenPopup("##MDBlocksMenu");
+        if (TimeGUI::Button("Blocks v##MD"))
+            TimeGUI::OpenPopup("##MDBlocksMenu");
         if (TimeGUI::BeginPopup("##MDBlocksMenu"))
         {
-            if (TimeGUI::MenuItem("Bullet List (-)")) insertSnippet("- Item\n");
-            if (TimeGUI::MenuItem("Task List (- [ ])")) insertSnippet("- [ ] Task\n");
-            if (TimeGUI::MenuItem("Code Block (```cpp)")) insertSnippet("```cpp\n// code\n```\n");
-            if (TimeGUI::MenuItem("Table (| Col |)")) insertSnippet("| Column A | Column B |\n|---|---|\n| Value 1 | Value 2 |\n");
-            if (TimeGUI::MenuItem("Quote (>)")) insertSnippet("> Quote text\n");
+            if (TimeGUI::MenuItem("Bullet List (-)"))
+                insertSnippet("- Item\n");
+            if (TimeGUI::MenuItem("Task List (- [ ])"))
+                insertSnippet("- [ ] Task\n");
+            if (TimeGUI::MenuItem("Code Block (```cpp)"))
+                insertSnippet("```cpp\n// code\n```\n");
+            if (TimeGUI::MenuItem("Table (| Col |)"))
+                insertSnippet("| Column A | Column B |\n|---|---|\n| Value 1 | Value 2 |\n");
+            if (TimeGUI::MenuItem("Quote (>)"))
+                insertSnippet("> Quote text\n");
             TimeGUI::EndPopup();
         }
         TimeGUI::SameLine();
 
-        if (TimeGUI::Button("Callouts v##MD")) TimeGUI::OpenPopup("##MDCalloutsMenu");
+        if (TimeGUI::Button("Callouts v##MD"))
+            TimeGUI::OpenPopup("##MDCalloutsMenu");
         if (TimeGUI::BeginPopup("##MDCalloutsMenu"))
         {
-            if (TimeGUI::MenuItem("Note [!NOTE]")) insertSnippet("> [!NOTE]\n> Note details.\n");
-            if (TimeGUI::MenuItem("Tip [!TIP]")) insertSnippet("> [!TIP]\n> Helpful tip.\n");
-            if (TimeGUI::MenuItem("Warning [!WARNING]")) insertSnippet("> [!WARNING]\n> Watch out.\n");
-            if (TimeGUI::MenuItem("Caution [!CAUTION]")) insertSnippet("> [!CAUTION]\n> Critical warning.\n");
+            if (TimeGUI::MenuItem("Note [!NOTE]"))
+                insertSnippet("> [!NOTE]\n> Note details.\n");
+            if (TimeGUI::MenuItem("Tip [!TIP]"))
+                insertSnippet("> [!TIP]\n> Helpful tip.\n");
+            if (TimeGUI::MenuItem("Warning [!WARNING]"))
+                insertSnippet("> [!WARNING]\n> Watch out.\n");
+            if (TimeGUI::MenuItem("Caution [!CAUTION]"))
+                insertSnippet("> [!CAUTION]\n> Critical warning.\n");
             TimeGUI::EndPopup();
         }
         TimeGUI::SameLine();
 
-        if (TimeGUI::Button("Diagrams v##MD")) TimeGUI::OpenPopup("##MDDiagramsMenu");
+        if (TimeGUI::Button("Diagrams v##MD"))
+            TimeGUI::OpenPopup("##MDDiagramsMenu");
         if (TimeGUI::BeginPopup("##MDDiagramsMenu"))
         {
-            if (TimeGUI::MenuItem("Flowchart (Linear)")) insertSnippet("```flowchart\nInput -> Process -> Output\n```\n");
-            if (TimeGUI::MenuItem("Flowchart (Decision)")) insertSnippet("```flowchart\nStart -> Check{Valid?} -> Done\n```\n");
+            if (TimeGUI::MenuItem("Flowchart (Linear)"))
+                insertSnippet("```flowchart\nInput -> Process -> Output\n```\n");
+            if (TimeGUI::MenuItem("Flowchart (Decision)"))
+                insertSnippet("```flowchart\nStart -> Check{Valid?} -> Done\n```\n");
             TimeGUI::EndPopup();
         }
 
@@ -196,7 +220,8 @@ void MarkdownAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) c
     {
         float y = iMin.y + i * lineStep;
         float rightPad = (i == 3) ? (iMax.x - iMin.x) * 0.4f : (iMax.x - iMin.x) * 0.15f;
-        dl.AddLine(TEVector2(iMin.x + 4.0f, y), TEVector2(iMax.x - rightPad, y), TIMEGUI_COL32(120, 200, 220, 220), 1.5f);
+        dl.AddLine(TEVector2(iMin.x + 4.0f, y), TEVector2(iMax.x - rightPad, y), TIMEGUI_COL32(120, 200, 220,
+    220), 1.5f);
     }
     */
 }

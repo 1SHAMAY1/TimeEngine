@@ -152,10 +152,7 @@ public:
 // PlayerMovementComponent2D Implementation
 // ==========================================
 
-PlayerMovementComponent2D::PlayerMovementComponent2D()
-{
-    EnsureDefaultModesRegistered();
-}
+PlayerMovementComponent2D::PlayerMovementComponent2D() { EnsureDefaultModesRegistered(); }
 
 void PlayerMovementComponent2D::EnsureDefaultModesRegistered()
 {
@@ -213,10 +210,7 @@ void PlayerMovementComponent2D::SetDefaultMovementMode(const TEString &name)
         DefaultMovementMode = name;
 }
 
-void PlayerMovementComponent2D::ResetToDefaultMovementMode()
-{
-    SetMovementMode(DefaultMovementMode);
-}
+void PlayerMovementComponent2D::ResetToDefaultMovementMode() { SetMovementMode(DefaultMovementMode); }
 
 void PlayerMovementComponent2D::AddInputVector(const TEVector2 &input)
 {
@@ -354,4 +348,3 @@ void RotationComponent::UpdateMovement(float dt)
         }
     }
 }
-

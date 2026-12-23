@@ -98,5 +98,5 @@ public:
 
 private:
     static void GL_APIENTRY DebugCallback(GLenum source, GLenum type, unsigned int id, GLenum severity, GLsizei length,
-                                         const TEString &message, const void *userParam);
+                                          const TEString &message, const void *userParam);
 };

@@ -31,7 +31,10 @@ public:
 
     virtual const TEString &GetHoverDescription() const override { return s_HoverDesc; }
     virtual TEString GetDefaultExtension() const override { return ".temovemode"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/Gameplay/MovementModeIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override
+    {
+        return "Resources/Editor/Icons/Assets/Gameplay/MovementModeIcon.png";
+    }
 
     const TEString &GetSourceText() const { return m_SourceText; }
     void SetSourceText(const TEString &text) { m_SourceText = text; }
@@ -210,14 +213,13 @@ protected:
     AssetHandle m_Handle = 0;
     TEString m_Name = "NewMovementMode";
     TEMap<TEString, TScriptValue> m_Variables;
-    TEString m_SourceText =
-        "class CustomMovementMode : TComponent\n\n"
-        "    on_ready() {\n"
-        "        TE_CORE_INFO(\"MovementMode ready.\");\n"
-        "    }\n\n"
-        "    bool can_transition_to(string targetMode) {\n"
-        "        return true;\n"
-        "    }\n\n"
-        "    on_update(float dt) {\n"
-        "    }\n";
+    TEString m_SourceText = "class CustomMovementMode : TComponent\n\n"
+                            "    on_ready() {\n"
+                            "        TE_CORE_INFO(\"MovementMode ready.\");\n"
+                            "    }\n\n"
+                            "    bool can_transition_to(string targetMode) {\n"
+                            "        return true;\n"
+                            "    }\n\n"
+                            "    on_update(float dt) {\n"
+                            "    }\n";
 };

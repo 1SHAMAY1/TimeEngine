@@ -202,4 +202,3 @@ TE_TEST_CASE(AssetImport, BatchImportAndAssetExtensions)
 
     AssetRegistry::Clear();
 }
-

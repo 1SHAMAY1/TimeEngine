@@ -327,7 +327,7 @@ bool TEDataTable::ImportFromCSV(const TEString &csvPath)
 }
 
 bool TEDataTable::ImportFromSource(const TEString &sourceFilePath, const AssetImportConfig &config,
-                                  const TEString &destinationAssetPath)
+                                   const TEString &destinationAssetPath)
 {
     m_Name = destinationAssetPath.GetStem();
     if (!ImportFromCSV(sourceFilePath))
@@ -342,44 +342,44 @@ bool TEDataTable::ImportFromSource(const TEString &sourceFilePath, const AssetIm
 // -----------------------------------------------------------------------------
 namespace
 {
-    template <typename TAsset> TERef<TAsset> ResolveAssetArg(const TScriptValue &arg)
+template <typename TAsset> TERef<TAsset> ResolveAssetArg(const TScriptValue &arg)
+{
+    AssetHandle handle = 0;
+    if (arg.IsNumber())
     {
-        AssetHandle handle = 0;
-        if (arg.IsNumber())
-        {
-            handle = static_cast<AssetHandle>(arg.AsNumber());
-        }
-        else if (arg.IsString() && !arg.AsString().IsEmpty())
-        {
-            handle = AssetManager::LoadAsset(arg.AsString());
-        }
-        return handle != 0 ? AssetManager::GetAsset<TAsset>(handle) : nullptr;
+        handle = static_cast<AssetHandle>(arg.AsNumber());
     }
-
-    TScriptValue PropertyValueToScriptValue(const DataPropertyValue &val)
+    else if (arg.IsString() && !arg.AsString().IsEmpty())
     {
-        switch (val.Type)
-        {
-        case EDataPropertyType::Bool:
-            return TScriptValue::Bool(val.BoolVal);
-        case EDataPropertyType::Int:
-            return TScriptValue::Number(static_cast<double>(val.IntVal));
-        case EDataPropertyType::Int64:
-            return TScriptValue::Number(static_cast<double>(val.Int64Val));
-        case EDataPropertyType::Float:
-            return TScriptValue::Number(static_cast<double>(val.FloatVal));
-        case EDataPropertyType::Double:
-            return TScriptValue::Number(val.DoubleVal);
-        case EDataPropertyType::Enum:
-            return TScriptValue::Number(static_cast<double>(val.EnumVal));
-        case EDataPropertyType::AssetHandle:
-            return TScriptValue::Number(static_cast<double>(val.HandleVal));
-        case EDataPropertyType::Vector2:
-            return TScriptValue::Vec2(val.Vec2Val);
-        case EDataPropertyType::String:
-            return TScriptValue::String(val.GetStringVal());
-        default:
-            return TScriptValue::String(val.ToString());
-        }
+        handle = AssetManager::LoadAsset(arg.AsString());
+    }
+    return handle != 0 ? AssetManager::GetAsset<TAsset>(handle) : nullptr;
+}
+
+TScriptValue PropertyValueToScriptValue(const DataPropertyValue &val)
+{
+    switch (val.Type)
+    {
+    case EDataPropertyType::Bool:
+        return TScriptValue::Bool(val.BoolVal);
+    case EDataPropertyType::Int:
+        return TScriptValue::Number(static_cast<double>(val.IntVal));
+    case EDataPropertyType::Int64:
+        return TScriptValue::Number(static_cast<double>(val.Int64Val));
+    case EDataPropertyType::Float:
+        return TScriptValue::Number(static_cast<double>(val.FloatVal));
+    case EDataPropertyType::Double:
+        return TScriptValue::Number(val.DoubleVal);
+    case EDataPropertyType::Enum:
+        return TScriptValue::Number(static_cast<double>(val.EnumVal));
+    case EDataPropertyType::AssetHandle:
+        return TScriptValue::Number(static_cast<double>(val.HandleVal));
+    case EDataPropertyType::Vector2:
+        return TScriptValue::Vec2(val.Vec2Val);
+    case EDataPropertyType::String:
+        return TScriptValue::String(val.GetStringVal());
+    default:
+        return TScriptValue::String(val.ToString());
     }
 }
+} // namespace

@@ -25,5 +25,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(AudioListenerComponent, "Audio Listener", "Audio",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<AudioListenerComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<AudioListenerComponent>(id); })
 #endif

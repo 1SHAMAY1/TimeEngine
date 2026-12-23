@@ -151,24 +151,23 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
     TE_CHECK(PluginManager::CreateUserPlugin(userPluginsRoot, "UserAbilityPlugin", "IndieDesigner",
                                              "User-authored ability system plugin", "Script", false, abilityDescPath));
     TE_CHECK(PluginManager::CreateUserPlugin(userPluginsRoot, "UserInventoryPlugin", "IndieDesigner",
-                                             "User-authored inventory container plugin", "Script", false, inventoryDescPath));
+                                             "User-authored inventory container plugin", "Script", false,
+                                             inventoryDescPath));
 
     // Author custom designer .tecomp component schemas inside each user plugin
-    const TEString abilityCompSchema =
-        "Component: UserAbilityCaster\n"
-        "DisplayName: Ability Caster\n"
-        "Category: User Gameplay\n"
-        "Prop: Mana|float|Current Mana|100.0\n"
-        "Prop: ActiveSkill|string|Active Skill|Fireball\n";
+    const TEString abilityCompSchema = "Component: UserAbilityCaster\n"
+                                       "DisplayName: Ability Caster\n"
+                                       "Category: User Gameplay\n"
+                                       "Prop: Mana|float|Current Mana|100.0\n"
+                                       "Prop: ActiveSkill|string|Active Skill|Fireball\n";
     TE_CHECK(TEFileSystem::WriteAllText(userPluginsRoot + "/UserAbilityPlugin/Components/UserAbilityCaster.tecomp",
                                         abilityCompSchema));
 
-    const TEString inventoryCompSchema =
-        "Component: UserItemBag\n"
-        "DisplayName: Item Bag\n"
-        "Category: User Gameplay\n"
-        "Prop: Gold|int|Gold Coins|250\n"
-        "Prop: ManaPotions|int|Mana Potions|3\n";
+    const TEString inventoryCompSchema = "Component: UserItemBag\n"
+                                         "DisplayName: Item Bag\n"
+                                         "Category: User Gameplay\n"
+                                         "Prop: Gold|int|Gold Coins|250\n"
+                                         "Prop: ManaPotions|int|Mana Potions|3\n";
     TE_CHECK(TEFileSystem::WriteAllText(userPluginsRoot + "/UserInventoryPlugin/Components/UserItemBag.tecomp",
                                         inventoryCompSchema));
 
@@ -193,11 +192,14 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
         "        var mana = GameplayUtils.GetComponentProperty(scene, self_entity, \"UserAbilityCaster\", \"Mana\")\n"
         "        var pots = GameplayUtils.GetComponentProperty(scene, self_entity, \"UserItemBag\", \"ManaPotions\")\n"
         "        if (mana >= 30 && pots > 0) {\n"
-        "            GameplayUtils.SetComponentProperty(scene, self_entity, \"UserAbilityCaster\", \"Mana\", mana - 30 + 50)\n"
-        "            GameplayUtils.SetComponentProperty(scene, self_entity, \"UserItemBag\", \"ManaPotions\", pots - 1)\n"
+        "            GameplayUtils.SetComponentProperty(scene, self_entity, \"UserAbilityCaster\", \"Mana\", mana - 30 "
+        "+ 50)\n"
+        "            GameplayUtils.SetComponentProperty(scene, self_entity, \"UserItemBag\", \"ManaPotions\", pots - "
+        "1)\n"
         "        }\n"
         "        var duskIntensity = 0.15 + (1.0 - 0.15) * 0.5\n"
-        "        GameplayUtils.SetComponentProperty(scene, self_entity, \"AmbientLightComponent\", \"Intensity\", duskIntensity)\n"
+        "        GameplayUtils.SetComponentProperty(scene, self_entity, \"AmbientLightComponent\", \"Intensity\", "
+        "duskIntensity)\n"
         "    }\n";
 
     TScriptProgram prog;
@@ -250,7 +252,8 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
         "    on_ready() {\n"
         "        outMana = GameplayUtils.GetComponentProperty(scene, self_entity, \"UserAbilityCaster\", \"Mana\")\n"
         "        outPots = GameplayUtils.GetComponentProperty(scene, self_entity, \"UserItemBag\", \"ManaPotions\")\n"
-        "        outAmb  = GameplayUtils.GetComponentProperty(scene, self_entity, \"AmbientLightComponent\", \"Intensity\")\n"
+        "        outAmb  = GameplayUtils.GetComponentProperty(scene, self_entity, \"AmbientLightComponent\", "
+        "\"Intensity\")\n"
         "    }\n";
     TScriptProgram verifyProg;
     TE_CHECK(TScriptParser::ValidateSource(verifyScript, nullptr, &verifyProg));

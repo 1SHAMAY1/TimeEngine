@@ -21,10 +21,7 @@ void PCGPlugin::OnLoad()
     TE_CORE_INFO("[PCGPlugin] Loaded v2.0.0 (Deterministic Open-World, Linear, Side-Scroller & Auto-Tile PCG)");
 }
 
-void PCGPlugin::OnUnload()
-{
-    TE_CORE_INFO("[PCGPlugin] Unloaded");
-}
+void PCGPlugin::OnUnload() { TE_CORE_INFO("[PCGPlugin] Unloaded"); }
 
 // ============================================================================
 // Automated Unit Tests (Phase 6.4D)

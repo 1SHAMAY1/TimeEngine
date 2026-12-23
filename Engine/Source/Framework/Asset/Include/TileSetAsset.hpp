@@ -126,7 +126,7 @@ public:
     const TerrainAutotileRule *FindTerrainRule(int terrainID) const { return m_TerrainRules.Find(terrainID); }
     TEMap<int, TerrainAutotileRule> &GetTerrainRulesMutable() { return m_TerrainRules; }
     const TEMap<int, TerrainAutotileRule> &GetTerrainRules() const { return m_TerrainRules; }
-    
+
     // Canonical Wang 47-Tile Bitmask Solver Helper
     static uint8_t CalculateWangBitmask(bool n, bool ne, bool e, bool se, bool s, bool sw, bool w, bool nw);
     int ResolveAutotileID(int terrainID, uint8_t bitmask) const;

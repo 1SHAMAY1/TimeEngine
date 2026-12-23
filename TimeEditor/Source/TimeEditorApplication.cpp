@@ -512,7 +512,8 @@ TEScope<Application> CreateApplication(int argc, char **argv)
 
     if (isHeadless)
     {
-        TE_CORE_INFO("Headless mode (--headless / -nullrhi) enabled. Skipping window/swapchain creation and exiting cleanly.");
+        TE_CORE_INFO(
+            "Headless mode (--headless / -nullrhi) enabled. Skipping window/swapchain creation and exiting cleanly.");
         return nullptr;
     }
 

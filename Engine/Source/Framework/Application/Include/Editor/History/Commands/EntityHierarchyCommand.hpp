@@ -13,7 +13,8 @@ public:
         Delete
     };
 
-    EntityHierarchyCommand(ActionType action, TERef<Scene> scene, EntityID entityID, const TEString &name = "Entity", const TETransform &transform = TETransform())
+    EntityHierarchyCommand(ActionType action, TERef<Scene> scene, EntityID entityID, const TEString &name = "Entity",
+                           const TETransform &transform = TETransform())
         : m_Action(action), m_Scene(scene), m_EntityID(entityID), m_Name(name), m_Transform(transform)
     {
     }
@@ -75,10 +76,7 @@ public:
         m_Scene->MarkDirty(true);
     }
 
-    void Redo() override
-    {
-        Execute();
-    }
+    void Redo() override { Execute(); }
 
     TEString GetDescription() const override
     {

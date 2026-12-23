@@ -5,10 +5,7 @@
 class TE_API Timestep
 {
 public:
-    Timestep(float timeSeconds = 0.0f)
-        : m_Time(timeSeconds)
-    {
-    }
+    Timestep(float timeSeconds = 0.0f) : m_Time(timeSeconds) {}
 
     operator float() const { return m_Time; }
 

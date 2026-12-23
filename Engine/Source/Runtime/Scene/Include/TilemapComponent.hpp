@@ -116,5 +116,5 @@ private:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(TilemapComponent, "Tilemap Layer", "2D Rendering",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<TilemapComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<TilemapComponent>(id); })
 #endif

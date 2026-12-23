@@ -34,41 +34,42 @@ bool StateTreeAsset::LoadFromFile(const TEString &path)
     }
 
     m_Graph->Clear();
-    bool ok = TEFileSystem::ForEachLine(path, [this](const TEString &rawLine)
-    {
-        TEString line = rawLine.Trim();
-        if (line.StartsWith("Name:"))
-        {
-            m_Graph->Name = line.Mid(5).Trim();
-        }
-        else if (line.StartsWith("Initial:"))
-        {
-            m_Graph->InitialStateNodeID = static_cast<uint64_t>(line.Mid(8).Trim().ToInt());
-        }
-        else if (line.StartsWith("State:"))
-        {
-            auto parts = line.Mid(6).Trim().Split('|');
-            if (parts.Size() >= 2)
-            {
-                auto state = m_Graph->CreateState(parts[1], {0.0f, 0.0f});
-                state->ID = static_cast<uint64_t>(parts[0].ToInt());
-                if (parts.Size() >= 3)
-                    state->ParentStateID = static_cast<uint64_t>(parts[2].ToInt());
-            }
-        }
-        else if (line.StartsWith("Transition:"))
-        {
-            auto parts = line.Mid(11).Trim().Split('|');
-            if (parts.Size() >= 2)
-            {
-                m_Graph->ConnectStates(
-                    static_cast<uint64_t>(parts[0].ToInt()),
-                    static_cast<uint64_t>(parts[1].ToInt()),
-                    nullptr);
-            }
-        }
-        return true;
-    });
+    bool ok =
+        TEFileSystem::ForEachLine(path,
+                                  [this](const TEString &rawLine)
+                                  {
+                                      TEString line = rawLine.Trim();
+                                      if (line.StartsWith("Name:"))
+                                      {
+                                          m_Graph->Name = line.Mid(5).Trim();
+                                      }
+                                      else if (line.StartsWith("Initial:"))
+                                      {
+                                          m_Graph->InitialStateNodeID =
+                                              static_cast<uint64_t>(line.Mid(8).Trim().ToInt());
+                                      }
+                                      else if (line.StartsWith("State:"))
+                                      {
+                                          auto parts = line.Mid(6).Trim().Split('|');
+                                          if (parts.Size() >= 2)
+                                          {
+                                              auto state = m_Graph->CreateState(parts[1], {0.0f, 0.0f});
+                                              state->ID = static_cast<uint64_t>(parts[0].ToInt());
+                                              if (parts.Size() >= 3)
+                                                  state->ParentStateID = static_cast<uint64_t>(parts[2].ToInt());
+                                          }
+                                      }
+                                      else if (line.StartsWith("Transition:"))
+                                      {
+                                          auto parts = line.Mid(11).Trim().Split('|');
+                                          if (parts.Size() >= 2)
+                                          {
+                                              m_Graph->ConnectStates(static_cast<uint64_t>(parts[0].ToInt()),
+                                                                     static_cast<uint64_t>(parts[1].ToInt()), nullptr);
+                                          }
+                                      }
+                                      return true;
+                                  });
 
     if (ok)
         TE_CORE_INFO("[StateTreeAsset] Loaded StateTree from '{0}'", path.c_str());
@@ -85,7 +86,8 @@ bool StateTreeAsset::SaveToFile(const TEString &path)
     out += "Initial: " + TEString::FromInt(static_cast<int>(m_Graph->InitialStateNodeID)) + "\n";
     for (const auto &state : m_Graph->States)
     {
-        if (!state) continue;
+        if (!state)
+            continue;
         out += "State: " + TEString::FromInt(static_cast<int>(state->ID)) + "|" + state->StateName + "|" +
                TEString::FromInt(static_cast<int>(state->ParentStateID)) + "\n";
     }

@@ -229,14 +229,17 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             float btnY = hdrMin.y + (hdrMax.y - hdrMin.y - btnSize) * 0.5f;
             TEVector2 prevCursor = TimeGUI::GetCursorScreenPos();
             TimeGUI::SetCursorScreenPos(TEVector2(btnX, btnY));
-            bool delClicked = TimeGUI::InvisibleButton((TEString("##DelComp_") + compName + "_" + TEString::FromInt64((int64_t)reinterpret_cast<uintptr_t>(comp))).c_str(),
+            bool delClicked = TimeGUI::InvisibleButton((TEString("##DelComp_") + compName + "_" +
+                                                        TEString::FromInt64((int64_t)reinterpret_cast<uintptr_t>(comp)))
+                                                           .c_str(),
                                                        TEVector2(btnSize, btnSize));
             bool delHovered = TimeGUI::IsItemHovered();
             TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
             TEVector2 iMin(btnX + 2.0f, btnY + 2.0f);
             TEVector2 iMax(btnX + btnSize - 2.0f, btnY + btnSize - 2.0f);
             if (delHovered)
-                dl.AddRectFilled(TEVector2(btnX, btnY), TEVector2(btnX + btnSize, btnY + btnSize), TIMEGUI_COL32(215, 60, 60, 180), 4.0f);
+                dl.AddRectFilled(TEVector2(btnX, btnY), TEVector2(btnX + btnSize, btnY + btnSize),
+                                 TIMEGUI_COL32(215, 60, 60, 180), 4.0f);
             uint32_t iconTint = delHovered ? TIMEGUI_COL32(255, 255, 255, 255) : TIMEGUI_COL32(210, 110, 110, 220);
             if (!UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", iMin, iMax, iconTint))
             {

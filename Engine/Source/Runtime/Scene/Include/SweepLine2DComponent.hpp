@@ -34,5 +34,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(SweepLine2DComponent, "Sweep Line 2D", "Physics & Spatial Query",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<SweepLine2DComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<SweepLine2DComponent>(id); })
 #endif

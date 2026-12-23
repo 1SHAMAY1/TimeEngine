@@ -6,8 +6,7 @@
 // ============================================================================
 // TEEnum<E> - Advanced Smart Enum & Bitflag Wrapper
 // ============================================================================
-template <typename E>
-class TEEnum
+template <typename E> class TEEnum
 {
     static_assert(std::is_enum_v<E>, "TEEnum<E> requires an enumeration type.");
 
@@ -39,35 +38,29 @@ public:
         return (m_Value & flag.m_Value) == flag.m_Value;
     }
 
-    [[nodiscard]] constexpr bool HasAnyFlags(TEEnum flags) const noexcept
-    {
-        return (m_Value & flags.m_Value) != 0;
-    }
+    [[nodiscard]] constexpr bool HasAnyFlags(TEEnum flags) const noexcept { return (m_Value & flags.m_Value) != 0; }
 
     [[nodiscard]] constexpr bool HasAllFlags(TEEnum flags) const noexcept
     {
         return (m_Value & flags.m_Value) == flags.m_Value;
     }
 
-    [[nodiscard]] constexpr bool IsEmpty() const noexcept
-    {
-        return m_Value == 0;
-    }
+    [[nodiscard]] constexpr bool IsEmpty() const noexcept { return m_Value == 0; }
 
     // Flag Mutations
-    constexpr TEEnum& SetFlag(E flag) noexcept
+    constexpr TEEnum &SetFlag(E flag) noexcept
     {
         m_Value |= static_cast<UnderlyingType>(flag);
         return *this;
     }
 
-    constexpr TEEnum& ClearFlag(E flag) noexcept
+    constexpr TEEnum &ClearFlag(E flag) noexcept
     {
         m_Value &= ~static_cast<UnderlyingType>(flag);
         return *this;
     }
 
-    constexpr TEEnum& ToggleFlag(E flag) noexcept
+    constexpr TEEnum &ToggleFlag(E flag) noexcept
     {
         m_Value ^= static_cast<UnderlyingType>(flag);
         return *this;
@@ -94,10 +87,22 @@ public:
     constexpr TEEnum operator&(E other) const noexcept { return TEEnum(m_Value & static_cast<UnderlyingType>(other)); }
     constexpr TEEnum operator^(E other) const noexcept { return TEEnum(m_Value ^ static_cast<UnderlyingType>(other)); }
 
-    constexpr TEEnum& operator|=(TEEnum other) noexcept { m_Value |= other.m_Value; return *this; }
-    constexpr TEEnum& operator&=(TEEnum other) noexcept { m_Value &= other.m_Value; return *this; }
-    constexpr TEEnum& operator^=(TEEnum other) noexcept { m_Value ^= other.m_Value; return *this; }
+    constexpr TEEnum &operator|=(TEEnum other) noexcept
+    {
+        m_Value |= other.m_Value;
+        return *this;
+    }
+    constexpr TEEnum &operator&=(TEEnum other) noexcept
+    {
+        m_Value &= other.m_Value;
+        return *this;
+    }
+    constexpr TEEnum &operator^=(TEEnum other) noexcept
+    {
+        m_Value ^= other.m_Value;
+        return *this;
+    }
 
-    constexpr auto operator<=>(const TEEnum&) const = default;
-    constexpr bool operator==(const TEEnum&) const = default;
+    constexpr auto operator<=>(const TEEnum &) const = default;
+    constexpr bool operator==(const TEEnum &) const = default;
 };

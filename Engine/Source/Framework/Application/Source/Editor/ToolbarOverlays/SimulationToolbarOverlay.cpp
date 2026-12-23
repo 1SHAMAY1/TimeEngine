@@ -33,12 +33,14 @@ void PlayToolbarOverlay::RegisterToolbarItems(TERef<EditorLayer> editor)
     item.priority = 0;
     item.width = 32.0f;
     item.isEnabled = [editor]() { return editor != nullptr; };
-    item.getLabel = [editor]() -> TEString {
+    item.getLabel = [editor]() -> TEString
+    {
         bool isPlaying = (editor && editor->GetSceneState() != EditorLayer::SceneState::Edit) ||
                          MultiplayerPIELauncher::Get().IsSessionActive();
         return isPlaying ? "Restart" : "Play";
     };
-    item.getTooltip = [editor]() -> TEString {
+    item.getTooltip = [editor]() -> TEString
+    {
         bool isPlaying = (editor && editor->GetSceneState() != EditorLayer::SceneState::Edit) ||
                          MultiplayerPIELauncher::Get().IsSessionActive();
         return isPlaying ? "Restart Simulation (Ctrl+B)" : "Start Simulation / PIE Mode (Ctrl+B)";
@@ -47,39 +49,41 @@ void PlayToolbarOverlay::RegisterToolbarItems(TERef<EditorLayer> editor)
     EditorToolbarRegistry::RegisterItem(item);
 
     // Register shortcut listener for Play, Pause, and Stop actions
-    ShortcutManager::AddListener("SimulationToolbarOverlay", [this, editor](const TEString &shortcutId) -> bool {
-        if (!editor)
-            return false;
+    ShortcutManager::AddListener("SimulationToolbarOverlay",
+                                 [this, editor](const TEString &shortcutId) -> bool
+                                 {
+                                     if (!editor)
+                                         return false;
 
-        if (shortcutId == "Editor_Play")
-        {
-            OnButtonClicked("PlayButton", editor);
-            return true;
-        }
-        else if (shortcutId == "Editor_Pause")
-        {
-            if (editor->GetSceneState() != EditorLayer::SceneState::Edit)
-            {
-                if (editor->GetSceneState() == EditorLayer::SceneState::Play)
-                    editor->OnScenePause();
-                else if (editor->GetSceneState() == EditorLayer::SceneState::Pause)
-                    editor->OnScenePlay();
-                return true;
-            }
-        }
-        else if (shortcutId == "Editor_Stop")
-        {
-            bool pieActive = MultiplayerPIELauncher::Get().IsSessionActive();
-            if (pieActive || editor->GetSceneState() != EditorLayer::SceneState::Edit)
-            {
-                MultiplayerPIELauncher::Get().StopSession();
-                if (editor->GetSceneState() != EditorLayer::SceneState::Edit)
-                    editor->OnSceneStop();
-                return true;
-            }
-        }
-        return false;
-    });
+                                     if (shortcutId == "Editor_Play")
+                                     {
+                                         OnButtonClicked("PlayButton", editor);
+                                         return true;
+                                     }
+                                     else if (shortcutId == "Editor_Pause")
+                                     {
+                                         if (editor->GetSceneState() != EditorLayer::SceneState::Edit)
+                                         {
+                                             if (editor->GetSceneState() == EditorLayer::SceneState::Play)
+                                                 editor->OnScenePause();
+                                             else if (editor->GetSceneState() == EditorLayer::SceneState::Pause)
+                                                 editor->OnScenePlay();
+                                             return true;
+                                         }
+                                     }
+                                     else if (shortcutId == "Editor_Stop")
+                                     {
+                                         bool pieActive = MultiplayerPIELauncher::Get().IsSessionActive();
+                                         if (pieActive || editor->GetSceneState() != EditorLayer::SceneState::Edit)
+                                         {
+                                             MultiplayerPIELauncher::Get().StopSession();
+                                             if (editor->GetSceneState() != EditorLayer::SceneState::Edit)
+                                                 editor->OnSceneStop();
+                                             return true;
+                                         }
+                                     }
+                                     return false;
+                                 });
 }
 
 void PlayToolbarOverlay::OnButtonClicked(const TEString &itemId, TERef<EditorLayer> editor)
@@ -98,8 +102,7 @@ void PlayToolbarOverlay::OnButtonClicked(const TEString &itemId, TERef<EditorLay
     auto &launcher = MultiplayerPIELauncher::Get();
     auto &settings = launcher.GetSettings();
 
-    if (settings.ExecutionMode == EPlayExecutionMode::StandaloneGame ||
-        settings.NetMode != EPIENetMode::Standalone)
+    if (settings.ExecutionMode == EPlayExecutionMode::StandaloneGame || settings.NetMode != EPIENetMode::Standalone)
     {
         TEString projPath = "";
         if (Project::GetActive())
@@ -145,9 +148,7 @@ void PauseToolbarOverlay::RegisterToolbarItems(TERef<EditorLayer> editor)
     item.alignment = EditorToolbarAlignment::Center;
     item.priority = 1;
     item.width = 32.0f;
-    item.isEnabled = [editor]() {
-        return editor && editor->GetSceneState() != EditorLayer::SceneState::Edit;
-    };
+    item.isEnabled = [editor]() { return editor && editor->GetSceneState() != EditorLayer::SceneState::Edit; };
     item.onClick = [this, editor]() { OnButtonClicked("PauseButton", editor); };
     EditorToolbarRegistry::RegisterItem(item);
 }
@@ -175,7 +176,8 @@ void StopToolbarOverlay::RegisterToolbarItems(TERef<EditorLayer> editor)
     item.alignment = EditorToolbarAlignment::Center;
     item.priority = 2;
     item.width = 32.0f;
-    item.isEnabled = [editor]() {
+    item.isEnabled = [editor]()
+    {
         bool pieActive = MultiplayerPIELauncher::Get().IsSessionActive();
         return pieActive || (editor && editor->GetSceneState() != EditorLayer::SceneState::Edit);
     };
@@ -228,19 +230,19 @@ void PlaySettingsToolbarOverlay::RegisterToolbarItems(TERef<EditorLayer> editor)
     EditorToolbarRegistry::RegisterItem(item);
 }
 
-void PlaySettingsToolbarOverlay::OnButtonClicked(const TEString &itemId, TERef<EditorLayer> editor)
-{
-}
+void PlaySettingsToolbarOverlay::OnButtonClicked(const TEString &itemId, TERef<EditorLayer> editor) {}
 
 void PlaySettingsToolbarOverlay::OnCustomRender(const TEString &itemId, TERef<EditorLayer> editor)
 {
     // Auto-poll process status to stop simulation if all standalone windows terminate
-    MultiplayerPIELauncher::Get().OnUpdate([editor]() {
-        if (editor && editor->GetSceneState() != EditorLayer::SceneState::Edit)
+    MultiplayerPIELauncher::Get().OnUpdate(
+        [editor]()
         {
-            editor->OnSceneStop();
-        }
-    });
+            if (editor && editor->GetSceneState() != EditorLayer::SceneState::Edit)
+            {
+                editor->OnSceneStop();
+            }
+        });
 
     float btnWidth = 24.0f;
     float btnHeight = 26.0f;
@@ -353,11 +355,14 @@ void PlaySettingsToolbarOverlay::OnCustomRender(const TEString &itemId, TERef<Ed
         TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "Network Emulation");
         TimeGUI::Separator();
 
-        if (TimeGUI::SliderFloat("Simulated Latency", &settings.NetworkConditions.SimulatedLatencyMs, 0.0f, 500.0f, "%.0f ms"))
+        if (TimeGUI::SliderFloat("Simulated Latency", &settings.NetworkConditions.SimulatedLatencyMs, 0.0f, 500.0f,
+                                 "%.0f ms"))
             changed = true;
-        if (TimeGUI::SliderFloat("Simulated Jitter", &settings.NetworkConditions.SimulatedJitterMs, 0.0f, 100.0f, "%.0f ms"))
+        if (TimeGUI::SliderFloat("Simulated Jitter", &settings.NetworkConditions.SimulatedJitterMs, 0.0f, 100.0f,
+                                 "%.0f ms"))
             changed = true;
-        if (TimeGUI::SliderFloat("Packet Loss", &settings.NetworkConditions.PacketLossPercentage, 0.0f, 50.0f, "%.1f %%"))
+        if (TimeGUI::SliderFloat("Packet Loss", &settings.NetworkConditions.PacketLossPercentage, 0.0f, 50.0f,
+                                 "%.1f %%"))
             changed = true;
 
         if (changed)
@@ -394,6 +399,7 @@ void SceneScriptToolbarOverlay::OnButtonClicked(const TEString &itemId, TERef<Ed
     if (vpPanel)
     {
         vpPanel->ToggleScriptSplitView();
-        TE_CORE_INFO("[SceneScript] Toggled Scene Script split view in Viewport: {0}", vpPanel->IsScriptSplitViewOpen() ? "Open" : "Closed");
+        TE_CORE_INFO("[SceneScript] Toggled Scene Script split view in Viewport: {0}",
+                     vpPanel->IsScriptSplitViewOpen() ? "Open" : "Closed");
     }
 }

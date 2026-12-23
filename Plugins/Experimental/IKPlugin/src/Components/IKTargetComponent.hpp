@@ -21,5 +21,3 @@ public:
 
     void OnUpdate(float dt);
 };
-
-

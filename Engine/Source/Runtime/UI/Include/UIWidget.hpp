@@ -34,29 +34,47 @@ inline const char *UIBindingOpToString(EUIBindingOp op)
 {
     switch (op)
     {
-    case EUIBindingOp::Direct: return "Direct";
-    case EUIBindingOp::ToText: return "ToText";
-    case EUIBindingOp::FormatText: return "FormatText";
-    case EUIBindingOp::InvertBool: return "InvertBool";
-    case EUIBindingOp::BoolToVisible: return "BoolToVisible";
-    case EUIBindingOp::Normalize: return "Normalize";
-    case EUIBindingOp::Negate: return "Negate";
-    case EUIBindingOp::ScaleOffset: return "ScaleOffset";
-    case EUIBindingOp::Clamp: return "Clamp";
-    default: return "Direct";
+    case EUIBindingOp::Direct:
+        return "Direct";
+    case EUIBindingOp::ToText:
+        return "ToText";
+    case EUIBindingOp::FormatText:
+        return "FormatText";
+    case EUIBindingOp::InvertBool:
+        return "InvertBool";
+    case EUIBindingOp::BoolToVisible:
+        return "BoolToVisible";
+    case EUIBindingOp::Normalize:
+        return "Normalize";
+    case EUIBindingOp::Negate:
+        return "Negate";
+    case EUIBindingOp::ScaleOffset:
+        return "ScaleOffset";
+    case EUIBindingOp::Clamp:
+        return "Clamp";
+    default:
+        return "Direct";
     }
 }
 
 inline EUIBindingOp UIBindingOpFromString(const TEString &s)
 {
-    if (s == "ToText") return EUIBindingOp::ToText;
-    if (s == "FormatText") return EUIBindingOp::FormatText;
-    if (s == "InvertBool") return EUIBindingOp::InvertBool;
-    if (s == "BoolToVisible") return EUIBindingOp::BoolToVisible;
-    if (s == "Normalize") return EUIBindingOp::Normalize;
-    if (s == "Negate") return EUIBindingOp::Negate;
-    if (s == "ScaleOffset") return EUIBindingOp::ScaleOffset;
-    if (s == "Clamp") return EUIBindingOp::Clamp;
+    if (s == "ToText")
+        return EUIBindingOp::ToText;
+    if (s == "FormatText")
+        return EUIBindingOp::FormatText;
+    if (s == "InvertBool")
+        return EUIBindingOp::InvertBool;
+    if (s == "BoolToVisible")
+        return EUIBindingOp::BoolToVisible;
+    if (s == "Normalize")
+        return EUIBindingOp::Normalize;
+    if (s == "Negate")
+        return EUIBindingOp::Negate;
+    if (s == "ScaleOffset")
+        return EUIBindingOp::ScaleOffset;
+    if (s == "Clamp")
+        return EUIBindingOp::Clamp;
     return EUIBindingOp::Direct;
 }
 
@@ -69,7 +87,7 @@ struct TE_API UIBindingEntry
     TEString TargetProperty; // e.g. "Text", "Percent", "Value", "Checked", "Visible"
 
     TE_PROPERTY(DisplayName = "Source Field", Category = "Binding")
-    TEString SourceField;    // ViewModel field ("VMName.Field") or Local Variable name
+    TEString SourceField; // ViewModel field ("VMName.Field") or Local Variable name
 
     TE_PROPERTY(DisplayName = "Two Way", Category = "Binding")
     bool TwoWay = false;
@@ -78,13 +96,13 @@ struct TE_API UIBindingEntry
     EUIBindingOp Op = EUIBindingOp::Direct;
 
     TE_PROPERTY(DisplayName = "Format Param", Category = "Binding")
-    TEString FormatParam;    // Format string for FormatText, e.g. "{0} HP"
+    TEString FormatParam; // Format string for FormatText, e.g. "{0} HP"
 
     TE_PROPERTY(DisplayName = "Param A", Category = "Binding")
-    float ParamA = 100.0f;   // Scale / Denominator / ClampMin
+    float ParamA = 100.0f; // Scale / Denominator / ClampMin
 
     TE_PROPERTY(DisplayName = "Param B", Category = "Binding")
-    float ParamB = 0.0f;     // Offset / ClampMax
+    float ParamB = 0.0f; // Offset / ClampMax
 };
 
 /**
@@ -150,10 +168,7 @@ public:
     UICanvasSlot &GetCanvasSlot() { return m_CanvasSlot; }
 
     // Resolves layout given parent dimensions
-    TEVector4 GetResolvedLayout(const TEVector2 &parentSize) const
-    {
-        return m_CanvasSlot.ResolveRect(parentSize);
-    }
+    TEVector4 GetResolvedLayout(const TEVector2 &parentSize) const { return m_CanvasSlot.ResolveRect(parentSize); }
 
     void SetVisible(bool visible) { m_IsVisible = visible; }
     bool IsVisible() const { return m_IsVisible; }

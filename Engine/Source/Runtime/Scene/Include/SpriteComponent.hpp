@@ -45,5 +45,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(SpriteComponent, "Sprite", "2D Rendering",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<SpriteComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<SpriteComponent>(id); })
 #endif

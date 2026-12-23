@@ -179,7 +179,6 @@ void TTSAudioEngine::WorkerThreadMain()
             }
         }
 
-
         // Process Speech
         TTSProcessedSpeech speech = currentReq.EnableRichTextAcoustics
                                         ? TTSRichTextPreprocessor::ProcessText(currentReq.Text)

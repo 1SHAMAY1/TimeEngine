@@ -101,11 +101,8 @@ void OpenGLVertexArray::AddVertexBuffer(const TERef<VertexBuffer> &vertexBuffer)
                 glEnableVertexAttribArray(index);
             if (glad_glVertexAttribPointer)
             {
-                glVertexAttribPointer(index,
-                                      element.GetComponentCount(),
-                                      ShaderDataTypeToOpenGLBaseType(element.Type),
-                                      element.Normalized ? GL_TRUE : GL_FALSE,
-                                      layout.GetStride(),
+                glVertexAttribPointer(index, element.GetComponentCount(), ShaderDataTypeToOpenGLBaseType(element.Type),
+                                      element.Normalized ? GL_TRUE : GL_FALSE, layout.GetStride(),
                                       (const void *)(uintptr_t)element.Offset);
             }
             index++;
@@ -121,11 +118,8 @@ void OpenGLVertexArray::AddVertexBuffer(const TERef<VertexBuffer> &vertexBuffer)
                 glEnableVertexAttribArray(index);
             if (glad_glVertexAttribIPointer)
             {
-                glVertexAttribIPointer(index,
-                                       element.GetComponentCount(),
-                                       ShaderDataTypeToOpenGLBaseType(element.Type),
-                                       layout.GetStride(),
-                                       (const void *)(uintptr_t)element.Offset);
+                glVertexAttribIPointer(index, element.GetComponentCount(), ShaderDataTypeToOpenGLBaseType(element.Type),
+                                       layout.GetStride(), (const void *)(uintptr_t)element.Offset);
             }
             index++;
             break;
@@ -140,11 +134,8 @@ void OpenGLVertexArray::AddVertexBuffer(const TERef<VertexBuffer> &vertexBuffer)
                     glEnableVertexAttribArray(index);
                 if (glad_glVertexAttribPointer)
                 {
-                    glVertexAttribPointer(index,
-                                          count,
-                                          ShaderDataTypeToOpenGLBaseType(element.Type),
-                                          element.Normalized ? GL_TRUE : GL_FALSE,
-                                          layout.GetStride(),
+                    glVertexAttribPointer(index, count, ShaderDataTypeToOpenGLBaseType(element.Type),
+                                          element.Normalized ? GL_TRUE : GL_FALSE, layout.GetStride(),
                                           (const void *)(uintptr_t)(element.Offset + sizeof(float) * count * i));
                 }
                 if (glad_glVertexAttribDivisor)

@@ -39,5 +39,3 @@ public:
     UnifiedPoseFeature BuildQueryFeature();
     int FindBestPoseIndex(const UnifiedPoseFeature &query);
 };
-
-

@@ -57,8 +57,9 @@ public:
     virtual void GetDiffAsync(const TEString &repoPath, const TEString &filePath, bool staged,
                               TEFunction<void(const TEResult<VCSFileDiff, TEString> &)> callback) override;
 
-    virtual void GetBranchesAsync(const TEString &repoPath,
-                                  TEFunction<void(const TEResult<TEArray<VCSBranchInfo>, TEString> &)> callback) override;
+    virtual void
+    GetBranchesAsync(const TEString &repoPath,
+                     TEFunction<void(const TEResult<TEArray<VCSBranchInfo>, TEString> &)> callback) override;
 
     virtual void CreateBranchAsync(const TEString &repoPath, const TEString &branchName,
                                    TEFunction<void(bool success, const TEString &err)> callback) override;

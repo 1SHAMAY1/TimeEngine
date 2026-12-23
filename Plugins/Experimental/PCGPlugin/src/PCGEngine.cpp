@@ -27,15 +27,9 @@ float32 PCGNoise::Rand01(uint32 &state)
     return static_cast<float32>(state & 0x00FFFFFFu) / 16777216.0f;
 }
 
-static float32 PCGLerp(float32 a, float32 b, float32 t)
-{
-    return a + (b - a) * t;
-}
+static float32 PCGLerp(float32 a, float32 b, float32 t) { return a + (b - a) * t; }
 
-static float32 PCGSmooth(float32 t)
-{
-    return t * t * (3.0f - 2.0f * t);
-}
+static float32 PCGSmooth(float32 t) { return t * t * (3.0f - 2.0f * t); }
 
 float32 PCGNoise::ValueNoise2D(float32 x, float32 y, uint32 seed)
 {
@@ -356,10 +350,7 @@ TEString PCGParamContainer::GetString(const TEString &name, const TEString &defa
     return found ? found->StringValue : defaultVal;
 }
 
-bool PCGParamContainer::HasParam(const TEString &name) const
-{
-    return m_Params.Find(name) != nullptr;
-}
+bool PCGParamContainer::HasParam(const TEString &name) const { return m_Params.Find(name) != nullptr; }
 
 bool PCGParamCollection::SaveToFile(const TEString &path) const
 {
@@ -384,34 +375,37 @@ bool PCGParamCollection::LoadFromFile(const TEString &path)
     Params.Clear();
     Triggers.Clear();
 
-    TEFileSystem::ForEachLine(path, [this](const TEString &line) -> bool
-    {
-        TEString trimmed = line.Trim();
-        if (trimmed.IsEmpty() || trimmed.StartsWith("#"))
-            return true;
+    TEFileSystem::ForEachLine(path,
+                              [this](const TEString &line) -> bool
+                              {
+                                  TEString trimmed = line.Trim();
+                                  if (trimmed.IsEmpty() || trimmed.StartsWith("#"))
+                                      return true;
 
-        if (trimmed.StartsWith("PCGParamCollection:"))
-        {
-            Name = trimmed.Substr(19).Trim();
-        }
-        else if (trimmed.StartsWith("Param:"))
-        {
-            TEString val = trimmed.Substr(6).Trim();
-            TEArray<TEString> parts = val.Split('|');
-            if (parts.Size() >= 2)
-            {
-                float32 v = static_cast<float32>(atof(parts[1].c_str()));
-                float32 mn = (parts.Size() >= 3) ? static_cast<float32>(atof(parts[2].c_str())) : 0.0f;
-                float32 mx = (parts.Size() >= 4) ? static_cast<float32>(atof(parts[3].c_str())) : 1.0f;
-                Params.SetFloat(parts[0].Trim(), v, mn, mx);
-            }
-        }
-        else if (trimmed.StartsWith("Trigger:"))
-        {
-            Triggers.Add(trimmed.Substr(8).Trim());
-        }
-        return true;
-    });
+                                  if (trimmed.StartsWith("PCGParamCollection:"))
+                                  {
+                                      Name = trimmed.Substr(19).Trim();
+                                  }
+                                  else if (trimmed.StartsWith("Param:"))
+                                  {
+                                      TEString val = trimmed.Substr(6).Trim();
+                                      TEArray<TEString> parts = val.Split('|');
+                                      if (parts.Size() >= 2)
+                                      {
+                                          float32 v = static_cast<float32>(atof(parts[1].c_str()));
+                                          float32 mn =
+                                              (parts.Size() >= 3) ? static_cast<float32>(atof(parts[2].c_str())) : 0.0f;
+                                          float32 mx =
+                                              (parts.Size() >= 4) ? static_cast<float32>(atof(parts[3].c_str())) : 1.0f;
+                                          Params.SetFloat(parts[0].Trim(), v, mn, mx);
+                                      }
+                                  }
+                                  else if (trimmed.StartsWith("Trigger:"))
+                                  {
+                                      Triggers.Add(trimmed.Substr(8).Trim());
+                                  }
+                                  return true;
+                              });
 
     return true;
 }
@@ -711,7 +705,8 @@ void PCGEngine::AssignBiomes(PCGPointData &points, uint32 seed, float32 frequenc
     TEArray<PCGPoint> &pts = points.GetPointsMutable();
     for (size_t i = 0; i < pts.Size(); ++i)
     {
-        float32 n = PCGNoise::FBMNoise2D(pts[i].Position.x * frequency, pts[i].Position.y * frequency, seed ^ 0x777u, 2);
+        float32 n =
+            PCGNoise::FBMNoise2D(pts[i].Position.x * frequency, pts[i].Position.y * frequency, seed ^ 0x777u, 2);
         int32 assigned = 0;
         for (size_t b = 0; b < biomes.Size(); ++b)
         {
@@ -730,8 +725,10 @@ void PCGEngine::GenerateNoiseTexture(const PCGAssetConfig &cfg, int32 width, int
     PCGScalabilityProfile prof = PCGScalabilityProfile::ForTier(cfg.QualityTier);
     int32 w = (width < prof.MaxGridSize) ? width : prof.MaxGridSize;
     int32 h = (height < prof.MaxGridSize) ? height : prof.MaxGridSize;
-    if (w < 4) w = 4;
-    if (h < 4) h = 4;
+    if (w < 4)
+        w = 4;
+    if (h < 4)
+        h = 4;
 
     int32 octaves = (cfg.NoiseOctaves < prof.MaxNoiseOctaves) ? cfg.NoiseOctaves : prof.MaxNoiseOctaves;
     outMask.Width = w;
@@ -932,76 +929,78 @@ bool PCGEngine::LoadAssetFromFile(const TEString &path, PCGAssetConfig &outCfg)
     outCfg = PCGAssetConfig{};
     bool inScript = false;
 
-    TEFileSystem::ForEachLine(path, [&outCfg, &inScript](const TEString &line) -> bool
-    {
-        TEString trimmed = line.Trim();
-        if (trimmed == "---TSCRIPT---")
+    TEFileSystem::ForEachLine(
+        path,
+        [&outCfg, &inScript](const TEString &line) -> bool
         {
-            inScript = true;
-            return true;
-        }
-        if (inScript)
-        {
-            outCfg.TScriptCode += line + "\n";
-            return true;
-        }
-        if (trimmed.IsEmpty() || trimmed.StartsWith("#"))
-            return true;
+            TEString trimmed = line.Trim();
+            if (trimmed == "---TSCRIPT---")
+            {
+                inScript = true;
+                return true;
+            }
+            if (inScript)
+            {
+                outCfg.TScriptCode += line + "\n";
+                return true;
+            }
+            if (trimmed.IsEmpty() || trimmed.StartsWith("#"))
+                return true;
 
-        if (trimmed.StartsWith("PCGAsset:"))
-            outCfg.Name = trimmed.Substr(9).Trim();
-        else if (trimmed.StartsWith("ModeId:"))
-            outCfg.ModeId = trimmed.Substr(7).Trim();
-        else if (trimmed.StartsWith("GeneratorMode:"))
-            outCfg.GeneratorMode = static_cast<EPCGGeneratorMode>(atoi(trimmed.Substr(14).Trim().c_str()));
-        else if (trimmed.StartsWith("QualityTier:"))
-            outCfg.QualityTier = static_cast<EPCGQualityTier>(atoi(trimmed.Substr(12).Trim().c_str()));
-        else if (trimmed.StartsWith("Seed:"))
-            outCfg.Seed = static_cast<uint32>(strtoul(trimmed.Substr(5).Trim().c_str(), nullptr, 10));
-        else if (trimmed.StartsWith("Spacing:"))
-            outCfg.Spacing = static_cast<float32>(atof(trimmed.Substr(8).Trim().c_str()));
-        else if (trimmed.StartsWith("TargetCount:"))
-            outCfg.TargetCount = atoi(trimmed.Substr(12).Trim().c_str());
-        else if (trimmed.StartsWith("RoomCount:"))
-            outCfg.RoomCount = atoi(trimmed.Substr(10).Trim().c_str());
-        else if (trimmed.StartsWith("ParamCollection:"))
-            outCfg.ParamCollectionPath = trimmed.Substr(16).Trim();
-        else if (trimmed.StartsWith("Grid:"))
-        {
-            TEArray<TEString> p = trimmed.Substr(5).Trim().Split('|');
-            if (p.Size() >= 2)
+            if (trimmed.StartsWith("PCGAsset:"))
+                outCfg.Name = trimmed.Substr(9).Trim();
+            else if (trimmed.StartsWith("ModeId:"))
+                outCfg.ModeId = trimmed.Substr(7).Trim();
+            else if (trimmed.StartsWith("GeneratorMode:"))
+                outCfg.GeneratorMode = static_cast<EPCGGeneratorMode>(atoi(trimmed.Substr(14).Trim().c_str()));
+            else if (trimmed.StartsWith("QualityTier:"))
+                outCfg.QualityTier = static_cast<EPCGQualityTier>(atoi(trimmed.Substr(12).Trim().c_str()));
+            else if (trimmed.StartsWith("Seed:"))
+                outCfg.Seed = static_cast<uint32>(strtoul(trimmed.Substr(5).Trim().c_str(), nullptr, 10));
+            else if (trimmed.StartsWith("Spacing:"))
+                outCfg.Spacing = static_cast<float32>(atof(trimmed.Substr(8).Trim().c_str()));
+            else if (trimmed.StartsWith("TargetCount:"))
+                outCfg.TargetCount = atoi(trimmed.Substr(12).Trim().c_str());
+            else if (trimmed.StartsWith("RoomCount:"))
+                outCfg.RoomCount = atoi(trimmed.Substr(10).Trim().c_str());
+            else if (trimmed.StartsWith("ParamCollection:"))
+                outCfg.ParamCollectionPath = trimmed.Substr(16).Trim();
+            else if (trimmed.StartsWith("Grid:"))
             {
-                outCfg.GridWidth = atoi(p[0].c_str());
-                outCfg.GridHeight = atoi(p[1].c_str());
+                TEArray<TEString> p = trimmed.Substr(5).Trim().Split('|');
+                if (p.Size() >= 2)
+                {
+                    outCfg.GridWidth = atoi(p[0].c_str());
+                    outCfg.GridHeight = atoi(p[1].c_str());
+                }
             }
-        }
-        else if (trimmed.StartsWith("Noise:"))
-        {
-            TEArray<TEString> p = trimmed.Substr(6).Trim().Split('|');
-            if (p.Size() >= 3)
+            else if (trimmed.StartsWith("Noise:"))
             {
-                outCfg.NoiseFrequency = static_cast<float32>(atof(p[0].c_str()));
-                outCfg.NoiseOctaves = atoi(p[1].c_str());
-                outCfg.NoiseThreshold = static_cast<float32>(atof(p[2].c_str()));
-            }
-        }
-        else if (trimmed.StartsWith("Param:"))
-        {
-            TEArray<TEString> p = trimmed.Substr(6).Trim().Split('|');
-            if (p.Size() >= 2)
-            {
-                PCGParamEntry e;
-                e.Name = p[0].Trim();
-                e.FloatValue = static_cast<float32>(atof(p[1].c_str()));
+                TEArray<TEString> p = trimmed.Substr(6).Trim().Split('|');
                 if (p.Size() >= 3)
-                    e.MinValue = static_cast<float32>(atof(p[2].c_str()));
-                if (p.Size() >= 4)
-                    e.MaxValue = static_cast<float32>(atof(p[3].c_str()));
-                outCfg.Params.Add(e);
+                {
+                    outCfg.NoiseFrequency = static_cast<float32>(atof(p[0].c_str()));
+                    outCfg.NoiseOctaves = atoi(p[1].c_str());
+                    outCfg.NoiseThreshold = static_cast<float32>(atof(p[2].c_str()));
+                }
             }
-        }
-        return true;
-    });
+            else if (trimmed.StartsWith("Param:"))
+            {
+                TEArray<TEString> p = trimmed.Substr(6).Trim().Split('|');
+                if (p.Size() >= 2)
+                {
+                    PCGParamEntry e;
+                    e.Name = p[0].Trim();
+                    e.FloatValue = static_cast<float32>(atof(p[1].c_str()));
+                    if (p.Size() >= 3)
+                        e.MinValue = static_cast<float32>(atof(p[2].c_str()));
+                    if (p.Size() >= 4)
+                        e.MaxValue = static_cast<float32>(atof(p[3].c_str()));
+                    outCfg.Params.Add(e);
+                }
+            }
+            return true;
+        });
 
     return true;
 }

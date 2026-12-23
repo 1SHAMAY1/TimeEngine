@@ -7,7 +7,6 @@
 #include "RenderCommand.hpp"
 #include "MathUtils.hpp"
 
-
 enum class SpriteCreationMode
 {
     Vector,
@@ -69,7 +68,7 @@ enum class VectorBooleanOp
 enum class PixelBooleanOp
 {
     Replace = 0,
-    Add = 1,       // Union
+    Add = 1, // Union
     Subtract = 2,
     Intersect = 3
 };

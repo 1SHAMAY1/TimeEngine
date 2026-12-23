@@ -16,25 +16,12 @@ public:
     using DeserializePropertyFn = TEFunction<void(void *instance, BitStreamReader &reader)>;
 
     TEReplicatedProperty() = default;
-    TEReplicatedProperty(
-        const TEString &name,
-        const TEString &typeName,
-        size_t offset,
-        size_t size,
-        uint32_t slotIndex,
-        SerializePropertyFn serializeFn,
-        DeserializePropertyFn deserializeFn,
-        OnRepCallbackFn onRepFn = nullptr,
-        uint32_t flags = TEProp_Replicated)
-        : m_Name(name),
-          m_TypeName(typeName),
-          m_Offset(offset),
-          m_Size(size),
-          m_SlotIndex(slotIndex),
-          m_Flags(flags | TEProp_Replicated),
-          m_SerializeFn(TEMove(serializeFn)),
-          m_DeserializeFn(TEMove(deserializeFn)),
-          m_OnRepFn(TEMove(onRepFn))
+    TEReplicatedProperty(const TEString &name, const TEString &typeName, size_t offset, size_t size, uint32_t slotIndex,
+                         SerializePropertyFn serializeFn, DeserializePropertyFn deserializeFn,
+                         OnRepCallbackFn onRepFn = nullptr, uint32_t flags = TEProp_Replicated)
+        : m_Name(name), m_TypeName(typeName), m_Offset(offset), m_Size(size), m_SlotIndex(slotIndex),
+          m_Flags(flags | TEProp_Replicated), m_SerializeFn(TEMove(serializeFn)),
+          m_DeserializeFn(TEMove(deserializeFn)), m_OnRepFn(TEMove(onRepFn))
     {
         if (m_OnRepFn)
             m_Flags |= TEProp_OnRep;

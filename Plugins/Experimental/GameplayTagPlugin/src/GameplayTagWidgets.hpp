@@ -139,54 +139,55 @@ inline bool DrawGameplayTagWidget(const TEString &label, GameplayTag &tag)
 inline void DrawTagTreeNodeCheckboxes(const GameplayTagTreeNode &node, GameplayTagContainer &container,
                                       const TEString &filter, bool &outChanged)
 {
-    node.Children.ForEach([&](const TEString &key, const auto &childPtr)
-    {
-        if (!childPtr)
-            return;
-        const GameplayTagTreeNode &child = *childPtr;
-        GameplayTag tag(child.FullTagPath);
-
-        TEString lowerPath = child.FullTagPath.ToLower();
-
-        bool passesFilter = filter.IsEmpty() || lowerPath.Contains(filter);
-
-        bool hasSubChildren = !child.Children.IsEmpty();
-        TimeGUIWindowFlags treeFlags = TimeGUIWindowFlags_None;
-
-        TimeGUI::PushID(child.FullTagPath.c_str());
-
-        bool isChecked = container.HasTagExact(tag);
-        if (TimeGUI::Checkbox("##chk", &isChecked))
+    node.Children.ForEach(
+        [&](const TEString &key, const auto &childPtr)
         {
-            if (isChecked)
+            if (!childPtr)
+                return;
+            const GameplayTagTreeNode &child = *childPtr;
+            GameplayTag tag(child.FullTagPath);
+
+            TEString lowerPath = child.FullTagPath.ToLower();
+
+            bool passesFilter = filter.IsEmpty() || lowerPath.Contains(filter);
+
+            bool hasSubChildren = !child.Children.IsEmpty();
+            TimeGUIWindowFlags treeFlags = TimeGUIWindowFlags_None;
+
+            TimeGUI::PushID(child.FullTagPath.c_str());
+
+            bool isChecked = container.HasTagExact(tag);
+            if (TimeGUI::Checkbox("##chk", &isChecked))
             {
-                container.AddTag(tag);
+                if (isChecked)
+                {
+                    container.AddTag(tag);
+                }
+                else
+                {
+                    container.RemoveTag(tag);
+                }
+                outChanged = true;
+            }
+
+            TimeGUI::SameLine();
+
+            if (hasSubChildren)
+            {
+                bool isOpen = TimeGUI::TreeNodeEx(child.SegmentName, TimeGUITreeNodeFlags_DefaultOpen);
+                if (isOpen)
+                {
+                    DrawTagTreeNodeCheckboxes(child, container, filter, outChanged);
+                    TimeGUI::TreePop();
+                }
             }
             else
             {
-                container.RemoveTag(tag);
+                TimeGUI::Text("%s", child.SegmentName.c_str());
             }
-            outChanged = true;
-        }
 
-        TimeGUI::SameLine();
-
-        if (hasSubChildren)
-        {
-            bool isOpen = TimeGUI::TreeNodeEx(child.SegmentName, TimeGUITreeNodeFlags_DefaultOpen);
-            if (isOpen)
-            {
-                DrawTagTreeNodeCheckboxes(child, container, filter, outChanged);
-                TimeGUI::TreePop();
-            }
-        }
-        else
-        {
-            TimeGUI::Text("%s", child.SegmentName.c_str());
-        }
-
-        TimeGUI::PopID();
-    });
+            TimeGUI::PopID();
+        });
 }
 
 // ===== Interactive GameplayTagContainer Multi-Select / Checkbox Tree Widget =====

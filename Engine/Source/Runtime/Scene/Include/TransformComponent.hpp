@@ -36,9 +36,8 @@ inline static bool s_TransformComp_Props_Reg = []()
     reg.RegisterProperty<TransformComponent, TEScale>(
         "TransformComponent", "Scale", "Scale",
         [](void *inst) { return &static_cast<TransformComponent *>(inst)->Transform.Scale; });
-    reg.RegisterProperty<TransformComponent, EntityID>(
-        "TransformComponent", "Parent", "Parent",
-        [](void *inst) { return &static_cast<TransformComponent *>(inst)->Parent; });
+    reg.RegisterProperty<TransformComponent, EntityID>("TransformComponent", "Parent", "Parent", [](void *inst)
+                                                       { return &static_cast<TransformComponent *>(inst)->Parent; });
     return true;
 }();
 #endif

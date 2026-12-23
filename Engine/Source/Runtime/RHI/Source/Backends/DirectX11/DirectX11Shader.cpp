@@ -72,7 +72,8 @@ static void ReflectShaderBytecode(ID3D10Blob *blob, TEMap<TEString, uint32_t> &o
         return;
 
     ID3D11ShaderReflection *reflector = nullptr;
-    HRESULT hr = D3DReflect(blob->GetBufferPointer(), blob->GetBufferSize(), IID_ID3D11ShaderReflection, (void **)&reflector);
+    HRESULT hr =
+        D3DReflect(blob->GetBufferPointer(), blob->GetBufferSize(), IID_ID3D11ShaderReflection, (void **)&reflector);
     if (FAILED(hr) || !reflector)
         return;
 
@@ -179,22 +180,28 @@ DirectX11Shader::DirectX11Shader(const TEString &vertexSrc, const TEString &frag
     if (itTransform != m_UniformOffsets.end())
     {
         uint32_t o = itTransform->second;
-        m_CBData.Data[o + 0] = 1.0f;  m_CBData.Data[o + 5] = 1.0f;
-        m_CBData.Data[o + 10] = 1.0f; m_CBData.Data[o + 15] = 1.0f;
+        m_CBData.Data[o + 0] = 1.0f;
+        m_CBData.Data[o + 5] = 1.0f;
+        m_CBData.Data[o + 10] = 1.0f;
+        m_CBData.Data[o + 15] = 1.0f;
     }
     auto itVP = m_UniformOffsets.find("u_ViewProjection");
     if (itVP != m_UniformOffsets.end())
     {
         uint32_t o = itVP->second;
-        m_CBData.Data[o + 0] = 1.0f;  m_CBData.Data[o + 5] = 1.0f;
-        m_CBData.Data[o + 10] = 1.0f; m_CBData.Data[o + 15] = 1.0f;
+        m_CBData.Data[o + 0] = 1.0f;
+        m_CBData.Data[o + 5] = 1.0f;
+        m_CBData.Data[o + 10] = 1.0f;
+        m_CBData.Data[o + 15] = 1.0f;
     }
     auto itColor = m_UniformOffsets.find("u_Color");
     if (itColor != m_UniformOffsets.end())
     {
         uint32_t o = itColor->second;
-        m_CBData.Data[o + 0] = 1.0f; m_CBData.Data[o + 1] = 1.0f;
-        m_CBData.Data[o + 2] = 1.0f; m_CBData.Data[o + 3] = 1.0f;
+        m_CBData.Data[o + 0] = 1.0f;
+        m_CBData.Data[o + 1] = 1.0f;
+        m_CBData.Data[o + 2] = 1.0f;
+        m_CBData.Data[o + 3] = 1.0f;
     }
     auto itIntensity = m_UniformOffsets.find("u_Intensity");
     if (itIntensity != m_UniformOffsets.end())

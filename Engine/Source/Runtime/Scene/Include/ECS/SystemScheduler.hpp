@@ -42,10 +42,7 @@ private:
     {                                                                                                                  \
     struct TE_CONCAT(SystemAutoReg_, __LINE__)                                                                         \
     {                                                                                                                  \
-        TE_CONCAT(SystemAutoReg_, __LINE__)()                                                                          \
-        {                                                                                                              \
-            SystemScheduler::Register(Name, Phase, Func, Mode, Rate);                                                  \
-        }                                                                                                              \
+        TE_CONCAT(SystemAutoReg_, __LINE__)() { SystemScheduler::Register(Name, Phase, Func, Mode, Rate); }            \
     };                                                                                                                 \
     static TE_CONCAT(SystemAutoReg_, __LINE__) TE_CONCAT(s_SystemAutoReg_, __LINE__);                                  \
     }

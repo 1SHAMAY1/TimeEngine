@@ -6,7 +6,8 @@
 class TE_API EntityTransformCommand : public IEditorCommand
 {
 public:
-    EntityTransformCommand(EntityID entityID, TERef<Scene> scene, const TETransform &oldTransform, const TETransform &newTransform)
+    EntityTransformCommand(EntityID entityID, TERef<Scene> scene, const TETransform &oldTransform,
+                           const TETransform &newTransform)
         : m_EntityID(entityID), m_Scene(scene), m_OldTransform(oldTransform), m_NewTransform(newTransform)
     {
     }

@@ -3,11 +3,11 @@
 #include "Editor/History/IEditorCommand.hpp"
 #include "AssetEditorRegistry.hpp"
 
-template <typename T>
-class ChangeAssetTextureCommand : public IEditorCommand
+template <typename T> class ChangeAssetTextureCommand : public IEditorCommand
 {
 public:
-    ChangeAssetTextureCommand(TERef<T> asset, AssetHandle oldHandle, AssetHandle newHandle, const TEString &assetPath = "")
+    ChangeAssetTextureCommand(TERef<T> asset, AssetHandle oldHandle, AssetHandle newHandle,
+                              const TEString &assetPath = "")
         : m_Asset(asset), m_OldHandle(oldHandle), m_NewHandle(newHandle), m_AssetPath(assetPath)
     {
     }

@@ -51,8 +51,7 @@ static TEColor HSLToRGB(float h, float s, float l)
 void RichTextAnimator::AnimateLayout(RichTextLayoutResult &layout, float totalTime, float deltaTime,
                                      float typewriterProgress)
 {
-    size_t visibleCharLimit =
-        TECast<size_t>(layout.TotalCharacterCount * Clamp(typewriterProgress, 0.0f, 1.0f));
+    size_t visibleCharLimit = TECast<size_t>(layout.TotalCharacterCount * Clamp(typewriterProgress, 0.0f, 1.0f));
 
     for (auto &glyph : layout.GlyphQuads)
     {

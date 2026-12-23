@@ -112,15 +112,11 @@ uint64_t TScriptInterpreter::BindDelegate(void *target, const TEString &delegate
 {
     if (!target || delegateName.IsEmpty() || handlerName.IsEmpty())
         return 0;
-    return TEReflectedDelegateHub::Get().Bind(
-        target, delegateName,
-        [this, handlerName](TESpan<const TScriptValue> args) { this->CallFunction(handlerName, args); });
+    return TEReflectedDelegateHub::Get().Bind(target, delegateName, [this, handlerName](TESpan<const TScriptValue> args)
+                                              { this->CallFunction(handlerName, args); });
 }
 
-void TScriptInterpreter::UnbindDelegate(uint64_t handle)
-{
-    TEReflectedDelegateHub::Get().Unbind(handle);
-}
+void TScriptInterpreter::UnbindDelegate(uint64_t handle) { TEReflectedDelegateHub::Get().Unbind(handle); }
 
 void TScriptInterpreter::BindEntity(uint64_t entityID, TERef<Scene> scene)
 {
@@ -433,15 +429,21 @@ TScriptValue TScriptInterpreter::GetProperty(const ExprNode &target, const TEStr
                 {
                     if (parentProp->field == "position")
                     {
-                        if (field == "x") return TScriptValue::Number(tc->Transform.Position.x);
-                        if (field == "y") return TScriptValue::Number(tc->Transform.Position.y);
-                        if (field == "z") return TScriptValue::Number(tc->Transform.Position.z);
+                        if (field == "x")
+                            return TScriptValue::Number(tc->Transform.Position.x);
+                        if (field == "y")
+                            return TScriptValue::Number(tc->Transform.Position.y);
+                        if (field == "z")
+                            return TScriptValue::Number(tc->Transform.Position.z);
                     }
                     else if (parentProp->field == "scale")
                     {
-                        if (field == "x") return TScriptValue::Number(tc->Transform.Scale.Scale.x);
-                        if (field == "y") return TScriptValue::Number(tc->Transform.Scale.Scale.y);
-                        if (field == "z") return TScriptValue::Number(tc->Transform.Scale.Scale.z);
+                        if (field == "x")
+                            return TScriptValue::Number(tc->Transform.Scale.Scale.x);
+                        if (field == "y")
+                            return TScriptValue::Number(tc->Transform.Scale.Scale.y);
+                        if (field == "z")
+                            return TScriptValue::Number(tc->Transform.Scale.Scale.z);
                     }
                 }
             }
@@ -497,25 +499,38 @@ void TScriptInterpreter::SetProperty(const ExprNode &target, const TEString &fie
                     float rhs = static_cast<float>(val.AsNumber());
                     if (field == "x")
                     {
-                        if (op == "=") tc->Transform.Position.x = rhs;
-                        else if (op == "+=") tc->Transform.Position.x += rhs;
-                        else if (op == "-=") tc->Transform.Position.x -= rhs;
-                        else if (op == "*=") tc->Transform.Position.x *= rhs;
-                        else if (op == "/=") tc->Transform.Position.x /= (rhs != 0.0f ? rhs : 1.0f);
+                        if (op == "=")
+                            tc->Transform.Position.x = rhs;
+                        else if (op == "+=")
+                            tc->Transform.Position.x += rhs;
+                        else if (op == "-=")
+                            tc->Transform.Position.x -= rhs;
+                        else if (op == "*=")
+                            tc->Transform.Position.x *= rhs;
+                        else if (op == "/=")
+                            tc->Transform.Position.x /= (rhs != 0.0f ? rhs : 1.0f);
                     }
                     else if (field == "y")
                     {
-                        if (op == "=") tc->Transform.Position.y = rhs;
-                        else if (op == "+=") tc->Transform.Position.y += rhs;
-                        else if (op == "-=") tc->Transform.Position.y -= rhs;
-                        else if (op == "*=") tc->Transform.Position.y *= rhs;
-                        else if (op == "/=") tc->Transform.Position.y /= (rhs != 0.0f ? rhs : 1.0f);
+                        if (op == "=")
+                            tc->Transform.Position.y = rhs;
+                        else if (op == "+=")
+                            tc->Transform.Position.y += rhs;
+                        else if (op == "-=")
+                            tc->Transform.Position.y -= rhs;
+                        else if (op == "*=")
+                            tc->Transform.Position.y *= rhs;
+                        else if (op == "/=")
+                            tc->Transform.Position.y /= (rhs != 0.0f ? rhs : 1.0f);
                     }
                     else if (field == "z")
                     {
-                        if (op == "=") tc->Transform.Position.z = rhs;
-                        else if (op == "+=") tc->Transform.Position.z += rhs;
-                        else if (op == "-=") tc->Transform.Position.z -= rhs;
+                        if (op == "=")
+                            tc->Transform.Position.z = rhs;
+                        else if (op == "+=")
+                            tc->Transform.Position.z += rhs;
+                        else if (op == "-=")
+                            tc->Transform.Position.z -= rhs;
                     }
                     return;
                 }
@@ -524,13 +539,17 @@ void TScriptInterpreter::SetProperty(const ExprNode &target, const TEString &fie
                     float rhs = static_cast<float>(val.AsNumber());
                     if (field == "x")
                     {
-                        if (op == "=") tc->Transform.Scale.Scale.x = rhs;
-                        else if (op == "+=") tc->Transform.Scale.Scale.x += rhs;
+                        if (op == "=")
+                            tc->Transform.Scale.Scale.x = rhs;
+                        else if (op == "+=")
+                            tc->Transform.Scale.Scale.x += rhs;
                     }
                     else if (field == "y")
                     {
-                        if (op == "=") tc->Transform.Scale.Scale.y = rhs;
-                        else if (op == "+=") tc->Transform.Scale.Scale.y += rhs;
+                        if (op == "=")
+                            tc->Transform.Scale.Scale.y = rhs;
+                        else if (op == "+=")
+                            tc->Transform.Scale.Scale.y += rhs;
                     }
                     return;
                 }
@@ -808,7 +827,8 @@ TScriptValue TScriptInterpreter::EvalExpr(const ExprNode &node)
         {
             if (fn->HasFlag(TEFunc_Private))
             {
-                TE_CORE_WARN("[TScript] Access denied: cannot call private reflected function '{}'", call->name.c_str());
+                TE_CORE_WARN("[TScript] Access denied: cannot call private reflected function '{}'",
+                             call->name.c_str());
                 return TScriptValue::Nil();
             }
             return (*fn)(args);
@@ -909,11 +929,11 @@ void TScriptInterpreter::ExecBlock(const BlockNode &block)
 }
 
 // ── Math & System Built-ins ──────────────────────────────────────────────────
-namespace {
-    static double ScriptMin(double a, double b) { return Min(a, b); }
-    static double ScriptMax(double a, double b) { return Max(a, b); }
-    static double ScriptAbs(double x) { return Abs(x); }
-    static double ScriptSqrt(double x) { return Sqrt(x); }
-    static double ScriptLerp(double a, double b, double t) { return a + (b - a) * t; }
-}
-
+namespace
+{
+static double ScriptMin(double a, double b) { return Min(a, b); }
+static double ScriptMax(double a, double b) { return Max(a, b); }
+static double ScriptAbs(double x) { return Abs(x); }
+static double ScriptSqrt(double x) { return Sqrt(x); }
+static double ScriptLerp(double a, double b, double t) { return a + (b - a) * t; }
+} // namespace

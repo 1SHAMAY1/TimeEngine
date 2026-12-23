@@ -5,15 +5,9 @@
 #include "RenderCommand.hpp"
 #include "ShaderLibrary.hpp"
 
-RenderBatcher::RenderBatcher()
-{
-    Init();
-}
+RenderBatcher::RenderBatcher() { Init(); }
 
-RenderBatcher::~RenderBatcher()
-{
-    Shutdown();
-}
+RenderBatcher::~RenderBatcher() { Shutdown(); }
 
 void RenderBatcher::Init()
 {
@@ -26,14 +20,12 @@ void RenderBatcher::Init()
 
     if (m_QuadVB)
     {
-        m_QuadVB->SetLayout({
-            { ShaderDataType::Float3, "a_Position" },
-            { ShaderDataType::Float4, "a_Color" },
-            { ShaderDataType::Float2, "a_TexCoord" },
-            { ShaderDataType::Float,  "a_TexIndex" },
-            { ShaderDataType::Float,  "a_TilingFactor" },
-            { ShaderDataType::Int,    "a_EntityID" }
-        });
+        m_QuadVB->SetLayout({{ShaderDataType::Float3, "a_Position"},
+                             {ShaderDataType::Float4, "a_Color"},
+                             {ShaderDataType::Float2, "a_TexCoord"},
+                             {ShaderDataType::Float, "a_TexIndex"},
+                             {ShaderDataType::Float, "a_TilingFactor"},
+                             {ShaderDataType::Int, "a_EntityID"}});
     }
 
     TEArray<uint32_t> quadIndices;
@@ -67,10 +59,10 @@ void RenderBatcher::Init()
         m_TextureSlots[0] = m_WhiteTexture;
     }
 
-    m_QuadVertexPositions[0] = { -0.5f, -0.5f, 0.0f, 1.0f };
-    m_QuadVertexPositions[1] = {  0.5f, -0.5f, 0.0f, 1.0f };
-    m_QuadVertexPositions[2] = {  0.5f,  0.5f, 0.0f, 1.0f };
-    m_QuadVertexPositions[3] = { -0.5f,  0.5f, 0.0f, 1.0f };
+    m_QuadVertexPositions[0] = {-0.5f, -0.5f, 0.0f, 1.0f};
+    m_QuadVertexPositions[1] = {0.5f, -0.5f, 0.0f, 1.0f};
+    m_QuadVertexPositions[2] = {0.5f, 0.5f, 0.0f, 1.0f};
+    m_QuadVertexPositions[3] = {-0.5f, 0.5f, 0.0f, 1.0f};
 }
 
 void RenderBatcher::Shutdown()
@@ -114,7 +106,7 @@ void RenderBatcher::DrawQuad(const TEMatrix4 &transform, const TEVector4 &color,
 {
     constexpr size_t quadVertexCount = 4;
     const float textureIndex = 0.0f; // White texture
-    constexpr TEVector2 textureCoords[] = { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f } };
+    constexpr TEVector2 textureCoords[] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
     const float tilingFactor = 1.0f;
 
     if (m_QuadIndexCount >= MaxIndices)
@@ -123,7 +115,7 @@ void RenderBatcher::DrawQuad(const TEMatrix4 &transform, const TEVector4 &color,
     for (size_t i = 0; i < quadVertexCount; i++)
     {
         TEVector4 p = transform * m_QuadVertexPositions[i];
-        m_QuadVertexBufferPtr->Position = { p.x, p.y, p.z };
+        m_QuadVertexBufferPtr->Position = {p.x, p.y, p.z};
         m_QuadVertexBufferPtr->Color = color;
         m_QuadVertexBufferPtr->TexCoord = textureCoords[i];
         m_QuadVertexBufferPtr->TexIndex = textureIndex;
@@ -136,10 +128,11 @@ void RenderBatcher::DrawQuad(const TEMatrix4 &transform, const TEVector4 &color,
     m_Stats.QuadCount++;
 }
 
-void RenderBatcher::DrawQuad(const TEMatrix4 &transform, const TERef<Texture> &texture, float tilingFactor, const TEVector4 &tintColor, int entityID)
+void RenderBatcher::DrawQuad(const TEMatrix4 &transform, const TERef<Texture> &texture, float tilingFactor,
+                             const TEVector4 &tintColor, int entityID)
 {
     constexpr size_t quadVertexCount = 4;
-    constexpr TEVector2 textureCoords[] = { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f } };
+    constexpr TEVector2 textureCoords[] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
 
     if (m_QuadIndexCount >= MaxIndices)
         NextBatch();
@@ -170,7 +163,7 @@ void RenderBatcher::DrawQuad(const TEMatrix4 &transform, const TERef<Texture> &t
     for (size_t i = 0; i < quadVertexCount; i++)
     {
         TEVector4 p = transform * m_QuadVertexPositions[i];
-        m_QuadVertexBufferPtr->Position = { p.x, p.y, p.z };
+        m_QuadVertexBufferPtr->Position = {p.x, p.y, p.z};
         m_QuadVertexBufferPtr->Color = tintColor;
         m_QuadVertexBufferPtr->TexCoord = textureCoords[i];
         m_QuadVertexBufferPtr->TexIndex = textureIndex;
@@ -183,16 +176,12 @@ void RenderBatcher::DrawQuad(const TEMatrix4 &transform, const TERef<Texture> &t
     m_Stats.QuadCount++;
 }
 
-void RenderBatcher::DrawQuadSubRect(const TEMatrix4 &transform, const TERef<Texture> &texture,
-                                    const TEVector4 &uvRect, const TEVector4 &tintColor, int entityID)
+void RenderBatcher::DrawQuadSubRect(const TEMatrix4 &transform, const TERef<Texture> &texture, const TEVector4 &uvRect,
+                                    const TEVector4 &tintColor, int entityID)
 {
     constexpr size_t quadVertexCount = 4;
     const TEVector2 textureCoords[] = {
-        {uvRect.x, uvRect.y},
-        {uvRect.z, uvRect.y},
-        {uvRect.z, uvRect.w},
-        {uvRect.x, uvRect.w}
-    };
+        {uvRect.x, uvRect.y}, {uvRect.z, uvRect.y}, {uvRect.z, uvRect.w}, {uvRect.x, uvRect.w}};
 
     if (m_QuadIndexCount >= MaxIndices)
         NextBatch();
@@ -223,7 +212,7 @@ void RenderBatcher::DrawQuadSubRect(const TEMatrix4 &transform, const TERef<Text
     for (size_t i = 0; i < quadVertexCount; i++)
     {
         TEVector4 p = transform * m_QuadVertexPositions[i];
-        m_QuadVertexBufferPtr->Position = { p.x, p.y, p.z };
+        m_QuadVertexBufferPtr->Position = {p.x, p.y, p.z};
         m_QuadVertexBufferPtr->Color = tintColor;
         m_QuadVertexBufferPtr->TexCoord = textureCoords[i];
         m_QuadVertexBufferPtr->TexIndex = textureIndex;

@@ -47,8 +47,8 @@ static TEString ClassifyEditorCategory(const TEString &typeName, const TEString 
         e.Contains("texture") || e.Contains("mat") || e.Contains("particle"))
         return "2D & Rendering";
 
-    if (t.Contains("audio") || t.Contains("sound") || t.Contains("tts") || e.Contains("audio") ||
-        e.Contains("sound") || e.Contains("tts"))
+    if (t.Contains("audio") || t.Contains("sound") || t.Contains("tts") || e.Contains("audio") || e.Contains("sound") ||
+        e.Contains("tts"))
         return "Audio";
 
     if (t.Contains("ui") || t.Contains("font") || t.Contains("richtext") || t.Contains("markdown") ||
@@ -69,8 +69,8 @@ static TEString ClassifyEditorCategory(const TEString &typeName, const TEString 
 class AssetEditorHostLayer : public Layer
 {
 public:
-    AssetEditorHostLayer(const TEString &initialAssetPath, const TEString &initialEditorType,
-                         bool captureAll = false, const TEString &captureDir = "Artifacts/EditorScreenshots")
+    AssetEditorHostLayer(const TEString &initialAssetPath, const TEString &initialEditorType, bool captureAll = false,
+                         const TEString &captureDir = "Artifacts/EditorScreenshots")
         : Layer("AssetEditorHostLayer"), m_InitialAsset(initialAssetPath), m_InitialEditor(initialEditorType),
           m_ShowCatalog(initialAssetPath.IsEmpty() && initialEditorType.IsEmpty() && !captureAll),
           m_CaptureAll(captureAll), m_CaptureDir(captureDir)
@@ -130,15 +130,9 @@ public:
         }
     }
 
-    virtual void OnUpdate(Timestep ts) override
-    {
-        (void)ts;
-    }
+    virtual void OnUpdate(Timestep ts) override { (void)ts; }
 
-    virtual void OnRender() override
-    {
-        AssetEditorRegistry::OnRender();
-    }
+    virtual void OnRender() override { AssetEditorRegistry::OnRender(); }
 
     virtual void OnTimeGUIRender() override
     {
@@ -220,8 +214,7 @@ private:
         {
             TEString outFile = m_CaptureDir / (ed->GetAssetType() + ".png");
             Application::Get().RequestScreenshot(outFile);
-            TE_CORE_INFO("[AssetEditorHost] Queued capture [{0}/{1}]: {2}",
-                         static_cast<int32>(m_CaptureIndex + 1),
+            TE_CORE_INFO("[AssetEditorHost] Queued capture [{0}/{1}]: {2}", static_cast<int32>(m_CaptureIndex + 1),
                          static_cast<int32>(m_CaptureEditors.GetSize()), outFile.c_str());
             ++m_CaptureWaitFrames;
             return;
@@ -234,7 +227,8 @@ private:
     {
         TimeGUI::SetNextWindowSize(TEVector2(1020.0f, 640.0f), TimeGUICond_FirstUseEver);
         bool openCatalog = m_ShowCatalog;
-        if (TimeGUI::Begin("Asset Editor Test Studio", &openCatalog, TimeGUIWindowFlags_MenuBar | TimeGUIWindowFlags_NoCollapse))
+        if (TimeGUI::Begin("Asset Editor Test Studio", &openCatalog,
+                           TimeGUIWindowFlags_MenuBar | TimeGUIWindowFlags_NoCollapse))
         {
             if (TimeGUI::BeginMenuBar())
             {
@@ -273,7 +267,8 @@ private:
             }
 
             TimeGUI::TextColored(TEVector4(0.22f, 0.75f, 0.98f, 1.0f), "TimeEngine Visual Asset Editor Test Studio");
-            TimeGUI::TextDisabled("Select any registered asset editor below to test and inspect visually in isolation:");
+            TimeGUI::TextDisabled(
+                "Select any registered asset editor below to test and inspect visually in isolation:");
             TimeGUI::Separator();
 
             // Search bar & Category filter pills
@@ -286,8 +281,8 @@ private:
                     m_SearchQuery.Clear();
             }
 
-            const TEString categories[] = {"All", "Animation & Rigging", "2D & Rendering", "Audio",
-                                           "Gameplay & AI", "UI & Typography", "Data & Scripting", "Other"};
+            const TEString categories[] = {"All",           "Animation & Rigging", "2D & Rendering",   "Audio",
+                                           "Gameplay & AI", "UI & Typography",     "Data & Scripting", "Other"};
             constexpr int categoryCount = 8;
 
             TimeGUI::Spacing();
@@ -343,8 +338,7 @@ private:
                         if (!queryLower.IsEmpty())
                         {
                             bool match = typeName.ToLower().Contains(queryLower) ||
-                                         ext.ToLower().Contains(queryLower) ||
-                                         desc.ToLower().Contains(queryLower) ||
+                                         ext.ToLower().Contains(queryLower) || desc.ToLower().Contains(queryLower) ||
                                          edCat.ToLower().Contains(queryLower);
                             if (!match)
                                 continue;
@@ -380,8 +374,8 @@ private:
                             {
                                 TEVector2 iconPos = TimeGUI::GetCursorScreenPos();
                                 TimeGUI::Dummy(TEVector2(24.0f, 24.0f));
-                                if (!AssetEditorRegistry::DrawAssetIcon(typeName, iconPos,
-                                                                        TEVector2(iconPos.x + 24.0f, iconPos.y + 24.0f)))
+                                if (!AssetEditorRegistry::DrawAssetIcon(
+                                        typeName, iconPos, TEVector2(iconPos.x + 24.0f, iconPos.y + 24.0f)))
                                     ed->DrawIcon(iconPos, TEVector2(iconPos.x + 24.0f, iconPos.y + 24.0f));
 
                                 TimeGUI::SameLine(0.0f, 8.0f);
@@ -485,9 +479,12 @@ TEScope<Application> CreateApplication(int argc, char **argv)
             printf("  AssetEditorHost.exe [asset_path.teasset] [options]\n");
             printf("Options:\n");
             printf("  --asset <path> | --asset=<path>      Open a specific .teasset file\n");
-            printf("  --editor <type> | --editor=<type>    Launch a specific asset editor (e.g. Sprite, DataAsset, TScript)\n");
-            printf("  --capture-all                        Open and screenshot every registered asset editor, then exit\n");
-            printf("  --capture-dir <dir>                  Output directory for --capture-all (default: Artifacts/EditorScreenshots)\n");
+            printf("  --editor <type> | --editor=<type>    Launch a specific asset editor (e.g. Sprite, DataAsset, "
+                   "TScript)\n");
+            printf("  --capture-all                        Open and screenshot every registered asset editor, then "
+                   "exit\n");
+            printf("  --capture-dir <dir>                  Output directory for --capture-all (default: "
+                   "Artifacts/EditorScreenshots)\n");
             printf("  --api <opengl|vulkan|dx11>           Override graphics RHI backend\n");
             printf("  --ui <imgui|forgeui>                 Override UI backend\n");
             printf("  --help, -h                           Show this help message\n");

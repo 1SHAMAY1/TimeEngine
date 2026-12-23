@@ -151,8 +151,10 @@ bool EditorUtils::ButtonWithIcon(const TEString &label, const TEString &iconKey,
                                  const TEVector2 &size, unsigned int iconTint)
 {
     int hashIdx = label.Find("##");
-    TEString visText = (hashIdx == 0) ? TEString("") : ((hashIdx > 0) ? label.Substr(0, TECast<size_t>(hashIdx)) : label);
-    TEString idOnly = (hashIdx >= 0) ? (TEString("##") + label.Mid(TECast<size_t>(hashIdx))) : (TEString("##btn_") + label);
+    TEString visText =
+        (hashIdx == 0) ? TEString("") : ((hashIdx > 0) ? label.Substr(0, TECast<size_t>(hashIdx)) : label);
+    TEString idOnly =
+        (hashIdx >= 0) ? (TEString("##") + label.Mid(TECast<size_t>(hashIdx))) : (TEString("##btn_") + label);
     if (idOnly == "##")
         idOnly = "##iconbtn";
 
@@ -404,8 +406,8 @@ void EditorUtils::SetEditorThemeColors()
 
     // --- Colors (Chrono Dark Slate with Cyan & Indigo Accents) ---
     // Deep Obsidian / Slate Backgrounds
-    colors[TimeGUICol_WindowBg] = TEVector4(0.08f, 0.09f, 0.13f, 1.0f);  // #141821
-    colors[TimeGUICol_ChildBg] = TEVector4(0.06f, 0.07f, 0.10f, 1.0f);   // #0F131A
+    colors[TimeGUICol_WindowBg] = TEVector4(0.08f, 0.09f, 0.13f, 1.0f); // #141821
+    colors[TimeGUICol_ChildBg] = TEVector4(0.06f, 0.07f, 0.10f, 1.0f);  // #0F131A
     colors[TimeGUICol_PopupBg] = TEVector4(0.09f, 0.11f, 0.15f, 0.98f);
     colors[TimeGUICol_MenuBarBg] = TEVector4(0.05f, 0.06f, 0.09f, 1.0f);
 
@@ -674,8 +676,9 @@ void EditorUtils::DrawProtractorGizmo(TimeGUIDrawList &dl, const TEVector2 &cent
     }
 
     // 6. Floating Angle Delta Badge
-    TEString badgeText = "Rot: " + TEString::FromFloat(currentAngleDeg, 1) + " deg  [Delta: " +
-                         ((deltaDeg >= 0.0f) ? "+" : "") + TEString::FromFloat(deltaDeg, 1) + " deg]";
+    TEString badgeText = "Rot: " + TEString::FromFloat(currentAngleDeg, 1) +
+                         " deg  [Delta: " + ((deltaDeg >= 0.0f) ? "+" : "") + TEString::FromFloat(deltaDeg, 1) +
+                         " deg]";
     DrawDeltaBadge(dl, curEnd + TEVector2(14.0f, -14.0f), badgeText);
 }
 
@@ -743,7 +746,8 @@ void EditorUtils::DrawStopIcon(TimeGUIDrawList &dl, const TEVector2 &center, flo
     DrawAtlasIconCentered(dl, "Playback/StopIcon", center, size, color);
     /* Legacy procedural StopIcon
     float half = size * 0.35f;
-    dl.AddRectFilled(TEVector2(center.x - half, center.y - half), TEVector2(center.x + half, center.y + half), color, 2.0f);
+    dl.AddRectFilled(TEVector2(center.x - half, center.y - half), TEVector2(center.x + half, center.y + half),
+    color, 2.0f);
     */
 }
 
@@ -948,7 +952,8 @@ void EditorUtils::DrawVCSIcon(TimeGUIDrawList &dl, const TEVector2 &min, const T
     float w = max.x - min.x;
     float h = max.y - min.y;
     float radius = w * 0.12f;
-    if (radius < 2.0f) radius = 2.0f;
+    if (radius < 2.0f)
+        radius = 2.0f;
 
     UIIconAtlas::Get().DrawIcon(dl, "UI/VCSIcon", min, max, tintColor);
 
@@ -1296,8 +1301,7 @@ void EditorUtils::DrawFileBrowserModal()
     }
 }
 
-void EditorUtils::Log(const TEString &category, const TEString &message, const TEString &level,
-                       const TEVector4 &color)
+void EditorUtils::Log(const TEString &category, const TEString &message, const TEString &level, const TEVector4 &color)
 {
     (void)color;
     if (level == "ERROR" || level == "CRITICAL" || level == "FATAL")
@@ -1316,120 +1320,121 @@ void EditorUtils::Log(const TEString &category, const TEString &message, const T
 
 namespace
 {
-    static uint64_t s_CachedTypePickerGen = 0;
-    static TEArray<TETypeDescriptor> s_CachedTypeDescriptors;
+static uint64_t s_CachedTypePickerGen = 0;
+static TEArray<TETypeDescriptor> s_CachedTypeDescriptors;
 
-    static void EnsureTypePickerCache()
+static void EnsureTypePickerCache()
+{
+    auto &reg = TEReflectionRegistry::Get();
+    static bool s_BuiltinsRegistered = false;
+    if (!s_BuiltinsRegistered)
     {
-        auto &reg = TEReflectionRegistry::Get();
-        static bool s_BuiltinsRegistered = false;
-        if (!s_BuiltinsRegistered)
-        {
-            AssetRegistry::RegisterBuiltinAssetTypes();
-            s_BuiltinsRegistered = true;
-        }
-        uint64_t gen = reg.GetGeneration();
-        if (gen != s_CachedTypePickerGen)
-        {
-            s_CachedTypeDescriptors = reg.GetAssignableTypes(TETypeFilter_All);
-            s_CachedTypePickerGen = gen;
-        }
+        AssetRegistry::RegisterBuiltinAssetTypes();
+        s_BuiltinsRegistered = true;
     }
-
-    static TEColor GetTypeKindColor(TETypeKind kind)
+    uint64_t gen = reg.GetGeneration();
+    if (gen != s_CachedTypePickerGen)
     {
-        switch (kind)
-        {
-        case TETypeKind::Primitive:
-            return TEColor(0.35f, 0.85f, 0.55f, 1.0f);
-        case TETypeKind::Enum:
-            return TEColor(0.95f, 0.75f, 0.25f, 1.0f);
-        case TETypeKind::Struct:
-            return TEColor(0.30f, 0.65f, 0.98f, 1.0f);
-        case TETypeKind::Asset:
-            return TEColor(0.85f, 0.45f, 0.95f, 1.0f);
-        case TETypeKind::Class:
-            return TEColor(0.25f, 0.85f, 0.95f, 1.0f);
-        }
-        return TEColor::White();
+        s_CachedTypeDescriptors = reg.GetAssignableTypes(TETypeFilter_All);
+        s_CachedTypePickerGen = gen;
     }
+}
 
-    static uint64_t s_CachedAssetGen = 0;
-    static uint64_t s_CachedAssetRefGen = 0;
-    static TEString s_CachedDiskAssetDir;
-    static TEMap<TEString, TEArray<TEString>> s_DiskFilesByExt;
-    static TEMap<TEString, TEArray<TEPair<AssetHandle, TEString>>> s_CachedAssetsByType;
-
-    static void EnsureDiskAssetIndex()
+static TEColor GetTypeKindColor(TETypeKind kind)
+{
+    switch (kind)
     {
-        TEString assetDir = Project::GetAssetDirectory();
-        if (assetDir == s_CachedDiskAssetDir && !s_DiskFilesByExt.IsEmpty())
+    case TETypeKind::Primitive:
+        return TEColor(0.35f, 0.85f, 0.55f, 1.0f);
+    case TETypeKind::Enum:
+        return TEColor(0.95f, 0.75f, 0.25f, 1.0f);
+    case TETypeKind::Struct:
+        return TEColor(0.30f, 0.65f, 0.98f, 1.0f);
+    case TETypeKind::Asset:
+        return TEColor(0.85f, 0.45f, 0.95f, 1.0f);
+    case TETypeKind::Class:
+        return TEColor(0.25f, 0.85f, 0.95f, 1.0f);
+    }
+    return TEColor::White();
+}
+
+static uint64_t s_CachedAssetGen = 0;
+static uint64_t s_CachedAssetRefGen = 0;
+static TEString s_CachedDiskAssetDir;
+static TEMap<TEString, TEArray<TEString>> s_DiskFilesByExt;
+static TEMap<TEString, TEArray<TEPair<AssetHandle, TEString>>> s_CachedAssetsByType;
+
+static void EnsureDiskAssetIndex()
+{
+    TEString assetDir = Project::GetAssetDirectory();
+    if (assetDir == s_CachedDiskAssetDir && !s_DiskFilesByExt.IsEmpty())
+        return;
+    s_CachedDiskAssetDir = assetDir;
+    s_DiskFilesByExt.Clear();
+    s_CachedAssetsByType.Clear();
+
+    auto indexDir = [](const TEString &dir)
+    {
+        if (dir.IsEmpty() || !TEFileSystem::Exists(dir))
             return;
-        s_CachedDiskAssetDir = assetDir;
-        s_DiskFilesByExt.Clear();
+        TEArray<TEString> allFiles = TEFileSystem::GetFiles(dir, "", true);
+        for (size_t i = 0; i < allFiles.Num(); ++i)
+        {
+            TEString ext = allFiles[i].GetExtension().ToLower();
+            if (!ext.IsEmpty())
+                s_DiskFilesByExt[ext].Add(allFiles[i]);
+        }
+    };
+
+    indexDir(assetDir);
+    indexDir("Resources");
+}
+
+static const TEArray<TEPair<AssetHandle, TEString>> &GetCachedAssetsForType(const TEString &assetType)
+{
+    EnsureTypePickerCache();
+    EnsureDiskAssetIndex();
+
+    uint64_t assetGen = AssetRegistry::GetGeneration();
+    uint64_t refGen = TEReflectionRegistry::Get().GetGeneration();
+    if (assetGen != s_CachedAssetGen || refGen != s_CachedAssetRefGen)
+    {
         s_CachedAssetsByType.Clear();
-
-        auto indexDir = [](const TEString &dir) {
-            if (dir.IsEmpty() || !TEFileSystem::Exists(dir))
-                return;
-            TEArray<TEString> allFiles = TEFileSystem::GetFiles(dir, "", true);
-            for (size_t i = 0; i < allFiles.Num(); ++i)
-            {
-                TEString ext = allFiles[i].GetExtension().ToLower();
-                if (!ext.IsEmpty())
-                    s_DiskFilesByExt[ext].Add(allFiles[i]);
-            }
-        };
-
-        indexDir(assetDir);
-        indexDir("Resources");
+        s_CachedAssetGen = assetGen;
+        s_CachedAssetRefGen = refGen;
     }
 
-    static const TEArray<TEPair<AssetHandle, TEString>> &GetCachedAssetsForType(const TEString &assetType)
+    if (auto *cached = s_CachedAssetsByType.Find(assetType))
+        return *cached;
+
+    TEArray<TEPair<AssetHandle, TEString>> queried = AssetRegistry::GetAssetsByType(assetType);
+    TESet<TEString> seenPaths;
+    for (size_t i = 0; i < queried.Num(); ++i)
+        seenPaths.Add(queried[i].Value.LexicallyNormal());
+
+    // Merge unopened project assets matching registered extensions without mutating AssetRegistry handles
+    TEArray<TEString> exts = TEReflectionRegistry::Get().GetExtensionsForAssetType(assetType);
+    for (size_t e = 0; e < exts.Num(); ++e)
     {
-        EnsureTypePickerCache();
-        EnsureDiskAssetIndex();
-
-        uint64_t assetGen = AssetRegistry::GetGeneration();
-        uint64_t refGen = TEReflectionRegistry::Get().GetGeneration();
-        if (assetGen != s_CachedAssetGen || refGen != s_CachedAssetRefGen)
+        TEString lowerExt = exts[e].ToLower();
+        if (const auto *files = s_DiskFilesByExt.Find(lowerExt))
         {
-            s_CachedAssetsByType.Clear();
-            s_CachedAssetGen = assetGen;
-            s_CachedAssetRefGen = refGen;
-        }
-
-        if (auto *cached = s_CachedAssetsByType.Find(assetType))
-            return *cached;
-
-        TEArray<TEPair<AssetHandle, TEString>> queried = AssetRegistry::GetAssetsByType(assetType);
-        TESet<TEString> seenPaths;
-        for (size_t i = 0; i < queried.Num(); ++i)
-            seenPaths.Add(queried[i].Value.LexicallyNormal());
-
-        // Merge unopened project assets matching registered extensions without mutating AssetRegistry handles
-        TEArray<TEString> exts = TEReflectionRegistry::Get().GetExtensionsForAssetType(assetType);
-        for (size_t e = 0; e < exts.Num(); ++e)
-        {
-            TEString lowerExt = exts[e].ToLower();
-            if (const auto *files = s_DiskFilesByExt.Find(lowerExt))
+            for (size_t f = 0; f < files->Num(); ++f)
             {
-                for (size_t f = 0; f < files->Num(); ++f)
+                TEString norm = (*files)[f].LexicallyNormal();
+                if (!seenPaths.Contains(norm))
                 {
-                    TEString norm = (*files)[f].LexicallyNormal();
-                    if (!seenPaths.Contains(norm))
-                    {
-                        seenPaths.Add(norm);
-                        queried.Add({0, (*files)[f]});
-                    }
+                    seenPaths.Add(norm);
+                    queried.Add({0, (*files)[f]});
                 }
             }
         }
-
-        s_CachedAssetsByType[assetType] = queried;
-        return s_CachedAssetsByType[assetType];
     }
+
+    s_CachedAssetsByType[assetType] = queried;
+    return s_CachedAssetsByType[assetType];
 }
+} // namespace
 
 TEColor EditorUtils::GetTypeColor(const TEString &typeName)
 {
@@ -1438,9 +1443,8 @@ TEColor EditorUtils::GetTypeColor(const TEString &typeName)
     return TEColor(0.7f, 0.7f, 0.7f, 1.0f);
 }
 
-bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName,
-                                 TEContainerKind *inOutContainer, uint32_t filterFlags,
-                                 TEString *inOutKeyTypeName)
+bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName, TEContainerKind *inOutContainer,
+                                 uint32_t filterFlags, TEString *inOutKeyTypeName)
 {
     bool changed = false;
     EnsureTypePickerCache();
@@ -1556,20 +1560,16 @@ bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName,
 
         if (TimeGUI::BeginPopup(popupId.c_str()))
         {
-            const TEContainerKind kinds[4] = {
-                TEContainerKind::Single,
-                TEContainerKind::Array,
-                TEContainerKind::Set,
-                TEContainerKind::Map
-            };
+            const TEContainerKind kinds[4] = {TEContainerKind::Single, TEContainerKind::Array, TEContainerKind::Set,
+                                              TEContainerKind::Map};
             for (int k = 0; k < 4; ++k)
             {
                 TEContainerKind kind = kinds[k];
                 const char *lbl = getContainerLabel(kind);
-                if (EditorUtils::ButtonWithIcon(TEString(lbl) + "##CntOpt_" + id + "_" + TEString::FromInt(k),
-                                                getContainerIcon(kind),
-                                                (*inOutContainer == kind) ? SemanticPrimaryTint() : TEVector4(0.0f, 0.0f, 0.0f, 0.0f),
-                                                TEVector2(105.0f, 0.0f)))
+                if (EditorUtils::ButtonWithIcon(
+                        TEString(lbl) + "##CntOpt_" + id + "_" + TEString::FromInt(k), getContainerIcon(kind),
+                        (*inOutContainer == kind) ? SemanticPrimaryTint() : TEVector4(0.0f, 0.0f, 0.0f, 0.0f),
+                        TEVector2(105.0f, 0.0f)))
                 {
                     if (*inOutContainer != kind)
                     {
@@ -1645,8 +1645,9 @@ bool EditorUtils::DrawAssetPicker(const TEString &label, AssetHandle &handle, co
             TEString displayName = aPath.GetStem();
             if (!s_AssetSearch.IsEmpty() && !displayName.Contains(s_AssetSearch, ESearchCase::IgnoreCase))
                 continue;
-            bool isSelected = (aHandle != 0 && handle == aHandle) ||
-                              (handle != 0 && AssetRegistry::GetPath(handle).LexicallyNormal() == aPath.LexicallyNormal());
+            bool isSelected =
+                (aHandle != 0 && handle == aHandle) ||
+                (handle != 0 && AssetRegistry::GetPath(handle).LexicallyNormal() == aPath.LexicallyNormal());
             TEString itemId = displayName + "##" + TEString::FromUInt64(static_cast<uint64_t>(i)) + "_" +
                               TEString::FromUInt64(aHandle);
             if (TimeGUI::Selectable(itemId.c_str(), isSelected))
@@ -1666,8 +1667,7 @@ bool EditorUtils::DrawAssetPicker(const TEString &label, AssetHandle &handle, co
             TEString assetPath = TEString((const char *)payload->Data, payload->DataSize);
             TEString ext = assetPath.GetExtension();
             TEArray<TEString> allowed = TEReflectionRegistry::Get().GetExtensionsForAssetType(typeLabel);
-            bool matches = (allowed.Num() == 0) &&
-                           (typeLabel.IsEmpty() || typeLabel == "Asset" || typeLabel == "Any");
+            bool matches = (allowed.Num() == 0) && (typeLabel.IsEmpty() || typeLabel == "Asset" || typeLabel == "Any");
             for (size_t i = 0; i < allowed.Num(); ++i)
             {
                 if (ext.Equals(allowed[i], ESearchCase::IgnoreCase))
@@ -1755,7 +1755,9 @@ bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyVal
         TEString valType = value.GetTypeName();
         TEString keyType = value.GetKeyTypeName();
         auto &entries = value.EnsureMapEntries();
-        if (TimeGUI::TreeNodeEx((label + " {" + TEString::FromInt(static_cast<int>(entries.Num())) + " " + keyType + "->" + valType + "}").c_str()))
+        if (TimeGUI::TreeNodeEx((label + " {" + TEString::FromInt(static_cast<int>(entries.Num())) + " " + keyType +
+                                 "->" + valType + "}")
+                                    .c_str()))
         {
             if (TimeGUI::Button(("+ Add Entry##" + label).c_str()))
             {
@@ -1792,7 +1794,9 @@ bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyVal
     {
         TEString elemType = value.GetTypeName();
         auto &elems = value.EnsureSetElements();
-        if (TimeGUI::TreeNodeEx((label + " {" + TEString::FromInt(static_cast<int>(elems.Num())) + " unique " + elemType + "}").c_str()))
+        if (TimeGUI::TreeNodeEx(
+                (label + " {" + TEString::FromInt(static_cast<int>(elems.Num())) + " unique " + elemType + "}")
+                    .c_str()))
         {
             if (TimeGUI::Button(("+ Add Item##" + label).c_str()))
             {
@@ -2014,8 +2018,10 @@ bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyVal
                 {
                     const TEProperty &prop = st->Properties[i];
                     if (!fields.Find(prop.GetName()))
-                        fields[prop.GetName()] = DataPropertyValue::CreateDefaultForType(prop.GetTypeName(), prop.GetContainerKind());
-                    if (DrawPropertyValueEditor(prop.GetName() + "##" + label + "_" + prop.GetName(), fields[prop.GetName()], outDirty))
+                        fields[prop.GetName()] =
+                            DataPropertyValue::CreateDefaultForType(prop.GetTypeName(), prop.GetContainerKind());
+                    if (DrawPropertyValueEditor(prop.GetName() + "##" + label + "_" + prop.GetName(),
+                                                fields[prop.GetName()], outDirty))
                         changed = true;
                 }
             }
@@ -2046,9 +2052,10 @@ bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyVal
 }
 
 // ── Declarative Function Auto-Registrations via TE_FUNCTION ──────────────────
-namespace {
-    static void EditorLog(const TEString &category, const TEString &message, const TEString &level)
-    {
-        EditorUtils::Log(category, message, level);
-    }
+namespace
+{
+static void EditorLog(const TEString &category, const TEString &message, const TEString &level)
+{
+    EditorUtils::Log(category, message, level);
 }
+} // namespace

@@ -18,5 +18,5 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_PRESET(ProceduralSpriteComponent, "Procedural Sprite", "2D Rendering",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<ProceduralSpriteComponent>(id); })
+                   [](EntityID id, EntityManager *em) { em->AddComponent<ProceduralSpriteComponent>(id); })
 #endif

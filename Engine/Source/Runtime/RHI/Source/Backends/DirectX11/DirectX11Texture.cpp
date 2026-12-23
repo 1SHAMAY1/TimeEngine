@@ -61,8 +61,8 @@ static ID3D11SamplerState *GetOrCreateSampler(ID3D11Device *device, int filterMo
 }
 
 bool DirectX11CreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, const void *data,
-                             bool generateMipmaps, int filterMode, int wrapMode,
-                             void **outTexture, void **outSRV, void **outSampler)
+                              bool generateMipmaps, int filterMode, int wrapMode, void **outTexture, void **outSRV,
+                              void **outSampler)
 {
     DX11Context &ctx = DX11Context::Get();
     if (!ctx.Device || width == 0 || height == 0)
@@ -79,8 +79,7 @@ bool DirectX11CreateTexture2D(uint32_t width, uint32_t height, uint32_t channels
     desc.SampleDesc.Count = 1;
     desc.SampleDesc.Quality = 0;
     desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = useMips ? (D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET)
-                             : D3D11_BIND_SHADER_RESOURCE;
+    desc.BindFlags = useMips ? (D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET) : D3D11_BIND_SHADER_RESOURCE;
     desc.CPUAccessFlags = 0;
     desc.MiscFlags = useMips ? D3D11_RESOURCE_MISC_GENERATE_MIPS : 0;
 
@@ -101,7 +100,8 @@ bool DirectX11CreateTexture2D(uint32_t width, uint32_t height, uint32_t channels
 
     if (FAILED(hr) || !tex)
     {
-        TE_CORE_ERROR("[DirectX11] Failed to create 2D texture ({0}x{1}): 0x{2:x}", width, height, static_cast<uint32_t>(hr));
+        TE_CORE_ERROR("[DirectX11] Failed to create 2D texture ({0}x{1}): 0x{2:x}", width, height,
+                      static_cast<uint32_t>(hr));
         return false;
     }
 
@@ -179,8 +179,8 @@ void DirectX11UnbindTexture(uint32_t slot)
     ctx.DeviceContext->PSSetShaderResources(slot, 1, &nullSRV);
 }
 
-void DirectX11UpdateTextureParameters(void *texture, void *srv, void **ioSampler,
-                                      int filterMode, int wrapMode, bool generateMipmaps)
+void DirectX11UpdateTextureParameters(void *texture, void *srv, void **ioSampler, int filterMode, int wrapMode,
+                                      bool generateMipmaps)
 {
     DX11Context &ctx = DX11Context::Get();
     if (!ctx.Device || !srv)
