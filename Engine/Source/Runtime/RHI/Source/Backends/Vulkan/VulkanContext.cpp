@@ -742,7 +742,7 @@ bool VulkanContext::EndFrameAndPresent()
         submitInfo.pSignalSemaphores = signalSemaphores;
 
         {
-            TELockGuard lock(s_QueueMutex);
+            TELockGuard<TEMutex> lock(s_QueueMutex);
             VkResult submitRes = vkQueueSubmit(s_GraphicsQueue, 1, &submitInfo, s_InFlightFences[s_CurrentFrame]);
             if (submitRes != VK_SUCCESS)
             {
@@ -819,7 +819,7 @@ void VulkanContext::EndSingleTimeCommands(VkCommandBuffer commandBuffer)
     submitInfo.pCommandBuffers = &commandBuffer;
 
     {
-        TELockGuard lock(s_QueueMutex);
+        TELockGuard<TEMutex> lock(s_QueueMutex);
         vkQueueSubmit(s_GraphicsQueue, 1, &submitInfo, VK_NULL_HANDLE);
         vkQueueWaitIdle(s_GraphicsQueue);
     }

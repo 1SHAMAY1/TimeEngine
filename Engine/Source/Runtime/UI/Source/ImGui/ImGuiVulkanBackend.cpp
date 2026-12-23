@@ -175,7 +175,7 @@ void ImGuiVulkanBackend::Shutdown()
         if (device != VK_NULL_HANDLE)
         {
             {
-                TELockGuard lock(s_TextureDescriptorMutex);
+                TELockGuard<TEMutex> lock(s_TextureDescriptorMutex);
                 for (size_t i = 0; i < s_PendingDescriptorDeletions.Num(); ++i)
                 {
                     if (s_PendingDescriptorDeletions[i] != VK_NULL_HANDLE)
@@ -216,7 +216,7 @@ void ImGuiVulkanBackend::PrepareFrame()
     if (m_Initialized)
     {
         {
-            TELockGuard lock(s_TextureDescriptorMutex);
+            TELockGuard<TEMutex> lock(s_TextureDescriptorMutex);
             for (size_t i = 0; i < s_PendingDescriptorDeletions.Num(); ++i)
             {
                 if (s_PendingDescriptorDeletions[i] != VK_NULL_HANDLE)
@@ -307,7 +307,7 @@ void *ImGuiVulkanBackend::GetTextureID(void *userTextureId)
     if (!userTextureId || !m_Initialized)
         return nullptr;
 
-    TELockGuard lock(s_TextureDescriptorMutex);
+    TELockGuard<TEMutex> lock(s_TextureDescriptorMutex);
 
     VkImageView imageView = ReinterpretCast<VkImageView>(userTextureId);
     VkDescriptorSet *cachedSet = s_TextureDescriptors.Find(imageView);
@@ -329,7 +329,7 @@ void ImGuiVulkanBackend::InvalidateTexture(void *userTextureId)
     if (!userTextureId || !m_Initialized)
         return;
 
-    TELockGuard lock(s_TextureDescriptorMutex);
+    TELockGuard<TEMutex> lock(s_TextureDescriptorMutex);
 
     VkImageView imageView = ReinterpretCast<VkImageView>(userTextureId);
     VkDescriptorSet *cachedSet = s_TextureDescriptors.Find(imageView);

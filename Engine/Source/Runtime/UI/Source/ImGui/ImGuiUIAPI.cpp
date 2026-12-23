@@ -529,7 +529,7 @@ static ImGuiInputTextFlags ConvertInputTextFlags(int flags)
 bool ImGuiUIAPI::InputText(const TEString &label, TEString &value, int flags)
 {
     TEFixedArray<char, 1024> buf{};
-    strncpy_s(buf.Data(), buf.Num(), value.c_str(), _TRUNCATE);
+    snprintf(buf.Data(), buf.Num(), "%s", value.c_str());
     bool result = ImGui::InputText(label.c_str(), buf.Data(), buf.Num(), ConvertInputTextFlags(flags));
     if (result || value != buf.Data())
     {
@@ -546,7 +546,7 @@ bool ImGuiUIAPI::InputText(const TEString &label, char *buf, size_t bufSize, int
 bool ImGuiUIAPI::InputTextWithHint(const TEString &label, const TEString &hint, TEString &value, int flags)
 {
     TEFixedArray<char, 1024> buf{};
-    strncpy_s(buf.Data(), buf.Num(), value.c_str(), _TRUNCATE);
+    snprintf(buf.Data(), buf.Num(), "%s", value.c_str());
     bool result =
         ImGui::InputTextWithHint(label.c_str(), hint.c_str(), buf.Data(), buf.Num(), ConvertInputTextFlags(flags));
     if (result || value != buf.Data())
@@ -566,7 +566,7 @@ bool ImGuiUIAPI::InputTextMultiline(const TEString &label, TEString &value, cons
     TEArray<uint8_t> buf;
     size_t needed = (std::max)(value.Length() + 1024, static_cast<size_t>(4096));
     buf.Resize(needed, 0);
-    strncpy_s(reinterpret_cast<char *>(buf.Data()), buf.Num(), value.c_str(), _TRUNCATE);
+    snprintf(reinterpret_cast<char *>(buf.Data()), buf.Num(), "%s", value.c_str());
     bool result = ImGui::InputTextMultiline(label.c_str(), reinterpret_cast<char *>(buf.Data()), buf.Num(),
                                             ToImVec2(size), ConvertInputTextFlags(flags));
     const char *newText = reinterpret_cast<const char *>(buf.Data());

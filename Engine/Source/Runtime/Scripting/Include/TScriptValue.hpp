@@ -44,18 +44,7 @@ enum class EScriptValueType : uint8_t
 };
 
 struct TScriptValue;
-
-// Lazily allocated ONLY for Array, Map, Set, or Struct values.
-// Primitives, Vec2, Vec3, Vec4, Color, Entity, AssetRef, and ObjectRef live inline (0 heap allocs).
-struct TE_API TScriptComplexPayload
-{
-    TETypeId elementTypeId = TE_INVALID_TYPE_ID;
-    TETypeId keyTypeId = TE_INVALID_TYPE_ID;
-    TEArray<TScriptValue> arrayVal;
-    TEArray<TEPair<TScriptValue, TScriptValue>> mapEntries;
-    TEArray<TScriptValue> setElements;
-    TEMap<TEString, TScriptValue> structFields;
-};
+struct TScriptComplexPayload;
 
 struct TE_API TScriptValue
 {
@@ -117,12 +106,7 @@ struct TE_API TScriptValue
     static TScriptValue Set(TETypeId elemTypeId = TE_INVALID_TYPE_ID);
     static TScriptValue Struct(TETypeId structTypeId = TE_INVALID_TYPE_ID);
 
-    TScriptComplexPayload &EnsureComplex()
-    {
-        if (!complex)
-            complex = CreateRef<TScriptComplexPayload>();
-        return *complex;
-    }
+    TScriptComplexPayload &EnsureComplex();
 
     bool IsNil() const { return type == EScriptValueType::Nil; }
     bool IsBool() const { return type == EScriptValueType::Bool; }
@@ -158,29 +142,14 @@ struct TE_API TScriptValue
                    : TScriptTypedHandle{0, TE_INVALID_TYPE_ID};
     }
 
-    TEArray<TScriptValue> *GetArray() { return (IsArray() && complex) ? &complex->arrayVal : nullptr; }
-    const TEArray<TScriptValue> *GetArray() const { return (IsArray() && complex) ? &complex->arrayVal : nullptr; }
-    TEArray<TEPair<TScriptValue, TScriptValue>> *GetMapEntries()
-    {
-        return (IsMap() && complex) ? &complex->mapEntries : nullptr;
-    }
-    const TEArray<TEPair<TScriptValue, TScriptValue>> *GetMapEntries() const
-    {
-        return (IsMap() && complex) ? &complex->mapEntries : nullptr;
-    }
-    TEArray<TScriptValue> *GetSetElements() { return (IsSet() && complex) ? &complex->setElements : nullptr; }
-    const TEArray<TScriptValue> *GetSetElements() const
-    {
-        return (IsSet() && complex) ? &complex->setElements : nullptr;
-    }
-    TEMap<TEString, TScriptValue> *GetStructFields()
-    {
-        return (IsStruct() && complex) ? &complex->structFields : nullptr;
-    }
-    const TEMap<TEString, TScriptValue> *GetStructFields() const
-    {
-        return (IsStruct() && complex) ? &complex->structFields : nullptr;
-    }
+    TEArray<TScriptValue> *GetArray();
+    const TEArray<TScriptValue> *GetArray() const;
+    TEArray<TEPair<TScriptValue, TScriptValue>> *GetMapEntries();
+    const TEArray<TEPair<TScriptValue, TScriptValue>> *GetMapEntries() const;
+    TEArray<TScriptValue> *GetSetElements();
+    const TEArray<TScriptValue> *GetSetElements() const;
+    TEMap<TEString, TScriptValue> *GetStructFields();
+    const TEMap<TEString, TScriptValue> *GetStructFields() const;
 
     bool MapContains(const TScriptValue &key) const;
     const TScriptValue *MapFind(const TScriptValue &key) const;
@@ -197,3 +166,31 @@ struct TE_API TScriptValue
     bool operator==(const TScriptValue &other) const;
     bool operator!=(const TScriptValue &other) const { return !(*this == other); }
 };
+
+// Lazily allocated ONLY for Array, Map, Set, or Struct values.
+// Primitives, Vec2, Vec3, Vec4, Color, Entity, AssetRef, and ObjectRef live inline (0 heap allocs).
+struct TE_API TScriptComplexPayload
+{
+    TETypeId elementTypeId = TE_INVALID_TYPE_ID;
+    TETypeId keyTypeId = TE_INVALID_TYPE_ID;
+    TEArray<TScriptValue> arrayVal;
+    TEArray<TEPair<TScriptValue, TScriptValue>> mapEntries;
+    TEArray<TScriptValue> setElements;
+    TEMap<TEString, TScriptValue> structFields;
+};
+
+inline TScriptComplexPayload &TScriptValue::EnsureComplex()
+{
+    if (!complex)
+        complex = CreateRef<TScriptComplexPayload>();
+    return *complex;
+}
+
+inline TEArray<TScriptValue> *TScriptValue::GetArray() { return (IsArray() && complex) ? &complex->arrayVal : nullptr; }
+inline const TEArray<TScriptValue> *TScriptValue::GetArray() const { return (IsArray() && complex) ? &complex->arrayVal : nullptr; }
+inline TEArray<TEPair<TScriptValue, TScriptValue>> *TScriptValue::GetMapEntries() { return (IsMap() && complex) ? &complex->mapEntries : nullptr; }
+inline const TEArray<TEPair<TScriptValue, TScriptValue>> *TScriptValue::GetMapEntries() const { return (IsMap() && complex) ? &complex->mapEntries : nullptr; }
+inline TEArray<TScriptValue> *TScriptValue::GetSetElements() { return (IsSet() && complex) ? &complex->setElements : nullptr; }
+inline const TEArray<TScriptValue> *TScriptValue::GetSetElements() const { return (IsSet() && complex) ? &complex->setElements : nullptr; }
+inline TEMap<TEString, TScriptValue> *TScriptValue::GetStructFields() { return (IsStruct() && complex) ? &complex->structFields : nullptr; }
+inline const TEMap<TEString, TScriptValue> *TScriptValue::GetStructFields() const { return (IsStruct() && complex) ? &complex->structFields : nullptr; }

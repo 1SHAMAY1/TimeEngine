@@ -173,6 +173,7 @@ bool SceneSerializer::DeserializeFromString(const TEString &inString)
     }
 
     TEMap<EntityID, EntityID> idMap;
+    TEArray<TEPair<EntityID, EntityID>> pendingParents;
 
     TEArray<TEString> lines = inString.Split("\n");
 
@@ -325,16 +326,7 @@ bool SceneSerializer::DeserializeFromString(const TEString &inString)
                                 if (!propValue.IsEmpty() && propValue != "0")
                                 {
                                     EntityID oldID = static_cast<EntityID>(propValue.ToInt64());
-                                    if (idMap.find(oldID) != idMap.end())
-                                    {
-                                        EntityID newID = idMap[oldID];
-                                        prop.DeserializeFunc(currentComponent,
-                                                             TEString::FromInt64(static_cast<int64_t>(newID)));
-                                    }
-                                    else
-                                    {
-                                        prop.DeserializeFunc(currentComponent, "0");
-                                    }
+                                    pendingParents.Add({currentEntity.GetID(), oldID});
                                 }
                                 else
                                 {
@@ -351,6 +343,18 @@ bool SceneSerializer::DeserializeFromString(const TEString &inString)
                 }
             }
         }
+    }
+
+    // Pass 2.5: Resolve Parent links now that all entities exist in idMap
+    for (const auto &entry : pendingParents)
+    {
+        auto *tc = entityManager.GetComponent<TransformComponent>(Entity(entry.Key, &entityManager));
+        if (!tc)
+            continue;
+        if (idMap.find(entry.Value) != idMap.end())
+            tc->Parent = idMap[entry.Value];
+        else
+            tc->Parent = 0;
     }
 
     // Pass 3: Rebuild TransformComponent::Children relationships
