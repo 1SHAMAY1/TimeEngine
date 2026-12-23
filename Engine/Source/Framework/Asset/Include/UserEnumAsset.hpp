@@ -3,9 +3,12 @@
 #include "Asset.hpp"
 #include "Reflection/TEReflection.hpp"
 
+TE_CLASS()
 class TE_API UserEnumAsset : public Asset
 {
 public:
+    GENERATED_BODY(UserEnumAsset)
+
     UserEnumAsset() = default;
     explicit UserEnumAsset(const TEString &name);
     virtual ~UserEnumAsset() = default;

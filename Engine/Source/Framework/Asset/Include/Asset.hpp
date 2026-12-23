@@ -6,9 +6,12 @@
 
 using AssetHandle = uint64_t;
 
+TE_CLASS()
 class TE_API Asset : public ISavable
 {
 public:
+    GENERATED_BODY(Asset)
+
     virtual ~Asset() = default;
 
     virtual AssetHandle GetHandle() const = 0;

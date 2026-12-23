@@ -9,14 +9,17 @@ public:
     static void Register(TERef<AssetEditor> editor);
     static TERef<AssetEditor> GetEditor(const TEString &assetType);
     static TERef<AssetEditor> GetEditorForPath(const TEString &path);
+    static TEString ReadAssetTypeHeader(const TEString &path);
     static TEArray<TERef<AssetEditor>> GetRegisteredEditors();
     static bool DrawAssetIcon(const TEString &assetType, const TEVector2 &min, const TEVector2 &max);
-    static void OpenAsset(const TEString &assetPath);
+    static void OpenAsset(const TEString &assetPath, const TEString &explicitAssetType = "");
     static void CloseAsset(const TEString &assetPath);
     static void MarkAssetDirty(const TEString &assetPath, bool dirty = true);
     static bool IsAssetDirty(const TEString &assetPath);
     static void OpenAssetPicker(const TEString &targetDirectory);
 
+    static void SetDefaultDockID(uint32 dockId);
+    static void OnRender();
     static void OnTimeGUIRender();
     static void Clear();
 

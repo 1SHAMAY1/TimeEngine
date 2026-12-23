@@ -5,9 +5,12 @@
 #include "GameplayUtils.hpp"
 #include "EngineTypes/TEString.hpp"
 
+TE_CLASS()
 class TE_API TEDataTable : public TETable
 {
 public:
+    GENERATED_BODY(TEDataTable)
+
     TEDataTable();
     TEDataTable(const TEString &name, const TEString &rowDataTypeName = "DataAsset");
     virtual ~TEDataTable() = default;

@@ -3,6 +3,7 @@
 #include "Asset.hpp"
 #include "AssetComponentContainer.hpp"
 #include "DataAsset.hpp"
+#include "UIDPIScaler.hpp"
 #include "UIWidget.hpp"
 #include "Widgets/UIContainers.hpp"
 #include "EngineTypes/TEString.hpp"
@@ -47,19 +48,24 @@ struct UIWidgetNodeDef
     TEArray<UIBindingEntry> Bindings;
 };
 
+TE_CLASS()
 class TE_API UIAsset : public Asset
 {
 public:
+    GENERATED_BODY(UIAsset)
+
     UIAsset();
     UIAsset(const TEString &name);
     virtual ~UIAsset() override = default;
+
+    void EnsureDefaultComponents();
 
     virtual AssetHandle GetHandle() const override { return m_Handle; }
     virtual const TEString &GetType() const override { return m_AssetTypeName; }
     virtual const TEString &GetName() const override { return m_Name; }
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
 
-    virtual TEString GetDefaultExtension() const override { return ".teui"; }
+    virtual TEString GetDefaultExtension() const override { return ".teasset"; }
     virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/2D/UIAssetIcon.png"; }
 
     virtual TERef<Asset> Clone() const override;
@@ -86,6 +92,21 @@ public:
     void SetDefaultViewModelType(const TEString &typeName) { m_DefaultViewModelType = typeName; }
     const TEString &GetDefaultViewModelType() const { return m_DefaultViewModelType; }
 
+    const TEString &GetTScriptSource() const { return m_TScriptSource; }
+    void SetTScriptSource(const TEString &source) { m_TScriptSource = source; }
+
+    TEArray<UIBindingEntry> &GetBindingsMutable() { return m_Bindings; }
+    const TEArray<UIBindingEntry> &GetBindings() const { return m_Bindings; }
+    void AddBinding(const UIBindingEntry &entry) { m_Bindings.Add(entry); }
+
+    UIDPIScaleSettings GetDPIScaleSettings() const
+    {
+        UIDPIScaleSettings settings;
+        settings.ReferenceResolution = m_DesignResolution;
+        settings.ScaleRule = m_DPIScaleRule;
+        return settings;
+    }
+
     // Lazy ECS component container (non-DataAsset hierarchy)
     AssetComponentContainer &GetComponentContainer() { return m_Components; }
     const AssetComponentContainer &GetComponentContainer() const { return m_Components; }
@@ -95,14 +116,24 @@ public:
     // Gameplay Widget Factory API (usable from C++ and TScript)
     static TERef<UIWidget> CreateWidget(const TEString &uiAssetPath);
 
+    TE_PROPERTY(DisplayName = "Default ViewModel", Category = "UI")
+    TEString m_DefaultViewModelType = ""; // Empty = None (zero ViewModel overhead by default)
+
+    TE_PROPERTY(DisplayName = "Design Resolution", Category = "UI")
+    TEVector2 m_DesignResolution = TEVector2(1920.0f, 1080.0f);
+
+    TE_PROPERTY(DisplayName = "DPI Scale Rule", Category = "UI")
+    EUIDPIScaleRule m_DPIScaleRule = EUIDPIScaleRule::ShortestSide;
+
 private:
     AssetHandle m_Handle = 0;
     TEString m_Name = "NewUIAsset";
     TEString m_AssetTypeName = "UIAsset";
-    TEString m_Description = "TimeEngine UI Layout Asset (.teui)";
-    TEString m_DefaultViewModelType = ""; // Empty = None (zero ViewModel overhead by default)
+    TEString m_Description = "TimeEngine UI Layout Asset";
     TEArray<UIWidgetNodeDef> m_Nodes;
     TEArray<UIAssetVariableDef> m_Variables;
     TEArray<UIAssetViewModelRef> m_AttachedViewModels;
+    TEArray<UIBindingEntry> m_Bindings;
+    TEString m_TScriptSource;
     AssetComponentContainer m_Components;
 };

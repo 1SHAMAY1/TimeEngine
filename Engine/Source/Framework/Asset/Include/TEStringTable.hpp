@@ -13,9 +13,12 @@ struct StringTableEntry
     TEString Comment;
 };
 
+TE_CLASS()
 class TE_API TEStringTable : public TETable
 {
 public:
+    GENERATED_BODY(TEStringTable)
+
     TEStringTable();
     TEStringTable(const TEString &name, const TEString &defaultCulture = "en-US");
     virtual ~TEStringTable() = default;

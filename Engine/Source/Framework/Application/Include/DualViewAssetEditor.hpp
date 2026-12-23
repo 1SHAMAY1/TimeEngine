@@ -1,69 +1,113 @@
 #pragma once
 
 #include "AssetEditor.hpp"
-#include "Editor/Graph/NodeCanvas.hpp"
-#include "Widgets/UICodeEdit.hpp"
-#include "TimeGUI.hpp"
-#include "GameplayUtils.hpp"
-#include "MathUtils.hpp"
-#include "EngineTypes/TEString.hpp"
+#include "DataAsset.hpp"
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEMap.hpp"
-#include "Utils/TEFileSystem.hpp"
+#include "EngineTypes/TESet.hpp"
+#include "EngineTypes/TEString.hpp"
+#include "Renderer2D.hpp"
+#include "Scene.hpp"
+#include "TEViewportContext.hpp"
+#include "Widgets/UICodeEdit.hpp"
 
-enum class DualEditorViewMode
+struct DualViewVariable
 {
-    Split = 0,   // Side-by-Side: Code on Left, Graph on Center/Right, VarEdit on Right
-    CodeOnly,    // Fullscreen TScript Editor
-    GraphOnly,   // Fullscreen Visual Node Graph Canvas
-    ViewportOnly // Fullscreen Live Preview Viewport
+    TEString Name;
+    TEString TypeName = "float";
+    DataPropertyValue Value = DataPropertyValue::CreateDefaultForType("float");
+    TEString Category = "Default";
 };
 
+struct DualViewTabState
+{
+    UICodeEdit CodeEditor;
+    TEScope<Scene> PreviewScene;
+    Entity PreviewEntity = Entity();
+    TEString ParentClassName;
+    TEArray<DualViewVariable> Variables;
+    TEArray<TEString> OutputLogs;
+    TEString NewVarName = "NewParam";
+    TEString NewVarTypeName = "float";
+    TEContainerKind NewVarContainer = TEContainerKind::Single;
+    TEString NewVarKeyTypeName = "String";
+    TEString SelectedComponentClass;
+    TEString ComponentSearchFilter;
+    TEArray<TEString> InheritedComponents;
+    TESet<TEString> HiddenComponents;
+    TERef<TEViewportContext> PreviewViewport;
+    TERef<Framebuffer> RetiredPreviewFramebuffer;
+    TERef<Renderer2D> PreviewRenderer;
+    uint32 PendingPreviewWidth = 0;
+    uint32 PendingPreviewHeight = 0;
+    float32 PreviewZoom = 1.6f;
+    bool PreviewActive = false;
+    bool Loaded = false;
+    bool ShowDiagnostics = false;
+};
+
+class AssetComponentContainer;
+struct ComponentMetadata;
 class TE_API DualViewAssetEditor : public AssetEditor
 {
 public:
-    DualViewAssetEditor(bool hasViewport = false);
     virtual ~DualViewAssetEditor() override = default;
 
     virtual void DrawEditor(EditorTab &tab) override;
+    virtual void OnRender(EditorTab &tab) override;
     virtual bool SaveTab(EditorTab &tab) override;
 
 protected:
-    virtual void OnDrawToolbar(EditorTab &tab);
-    virtual void OnDrawViewport(const TEVector2 &size) {}
-    virtual void OnDrawViewport(EditorTab &tab, const TEVector2 &size) { OnDrawViewport(size); }
-    virtual void OnDrawVarEdit(EditorTab &tab) {}
-    virtual bool HasHierarchyPanel() const { return false; }
-    virtual void OnDrawHierarchyPanel(EditorTab &tab) {}
-    virtual void OnDrawCustomNodeBody(const TERef<GraphNode> &node) {}
+    // Optional hooks for active-TScript subclasses
+    virtual TEString GetReflectedClassName() const { return ""; }
+    virtual TEString GetDefaultParentClassName() const { return GetReflectedClassName(); }
+    virtual Asset *GetClassDefaultsAsset(EditorTab &tab) { return nullptr; }
+    virtual bool HasPreview() const { return false; }
+    virtual AssetComponentContainer *GetAssetComponentContainer(EditorTab &tab)
+    {
+        (void)tab;
+        return nullptr;
+    }
+    virtual bool UsesMultiPaneLayout() const { return false; }
+    virtual bool UsesECSTree() const { return false; }
+    virtual bool IsComponentAllowedInHierarchy(const ComponentMetadata &meta) const
+    {
+        (void)meta;
+        return true;
+    }
+    virtual bool AllowClassDeclInCode() const { return true; }
+    virtual bool AllowTopLevelVarInCode() const { return true; }
 
-    virtual void OnGraphToScript(Graph &graph, TEString &outScript) {}
-    virtual bool OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError) { return true; }
-    virtual void OnValidateScript(const TEString &inScript, TEArray<CodeDiagnostic> &outDiagnostics);
-    virtual bool OnLoadTab(EditorTab &tab, TEString &outScript, Graph &outGraph);
-    virtual bool OnSaveTab(EditorTab &tab, const TEString &inScript, const Graph &inGraph);
-    virtual void OnSyncScriptToAsset(EditorTab &tab, const TEString &inScript) {}
+    virtual void OnInitPreviewScene(EditorTab &tab, DualViewTabState &state) {}
+    virtual void OnInitVariables(EditorTab &tab, DualViewTabState &state) {}
+    virtual void OnVariablesChanged(EditorTab &tab, DualViewTabState &state) {}
+    virtual void OnDrawToolbar(EditorTab &tab, DualViewTabState &state) {}
+    virtual void OnDrawMiddleBottom(EditorTab &tab, DualViewTabState &state)
+    {
+        (void)tab;
+        DrawOutputLog(state);
+    }
+    virtual void OnDrawPreview(EditorTab &tab, DualViewTabState &state) {}
+    virtual void OnDrawInspector(EditorTab &tab, DualViewTabState &state);
+    virtual void OnDrawBottomRight(EditorTab &tab, DualViewTabState &state) { OnDrawInspector(tab, state); }
 
-    virtual bool LoadTwoSectionAsset(const TEString &filepath, TEString &outScript, Graph &outGraph);
-    virtual bool SaveTwoSectionAsset(const TEString &filepath, const TEString &inScript, const Graph &inGraph);
+    virtual bool LoadSource(EditorTab &tab, TEString &outSource);
+    virtual bool SaveSource(EditorTab &tab, const TEString &source);
 
-    UICodeEdit m_CodeEditor;
-    NodeCanvas m_Canvas;
-    Graph m_WorkingGraph;
+    DualViewTabState &GetOrCreateTabState(EditorTab &tab);
+    void DrawECSViewportPreview(EditorTab &tab, DualViewTabState &state, const TEString &title = "ECS Viewport Preview",
+                                float32 height = 160.0f);
+    void DrawParentClassPicker(EditorTab &tab, DualViewTabState &state);
+    void DrawECSHierarchy(EditorTab &tab, DualViewTabState &state);
+    void DrawSelectedComponentInspector(EditorTab &tab, DualViewTabState &state);
+    void DrawClassDefaults(EditorTab &tab, DualViewTabState &state);
+    void DrawVariableContainer(EditorTab &tab, DualViewTabState &state);
+    void DrawOutputLog(DualViewTabState &state);
+    void AppendOutputLog(DualViewTabState &state, const TEString &line);
+    void SyncCodeEditorReflection(EditorTab &tab, DualViewTabState &state);
+    void ValidateCodeEditor(EditorTab &tab, DualViewTabState &state, const TEString &src);
 
-    bool m_HasViewport = false;
-    bool m_AllowGraphView = false;
-    DualEditorViewMode m_ViewMode = DualEditorViewMode::CodeOnly;
-    float m_CodeSplitRatio = 0.38f;
-    float m_ViewportSplitRatio = 0.30f;
-
-    void ValidateAndSyncScript(const TEString &assetPath, const TEString &script, EditorTab *tab);
-
-    bool m_ScriptIsDirty = false;
-    bool m_GraphIsDirty = false;
-    bool m_IsRecovering = false;
-    bool m_IsSyncing = false;
-    TEString m_CompileError;
-    TEString m_LastLoadedPath;
-    TEMap<TEString, TEString> m_TabScripts;
+private:
+    TEMutex m_TabStatesMutex;
+    TEMap<TEString, TERef<DualViewTabState>> m_TabStates;
 };

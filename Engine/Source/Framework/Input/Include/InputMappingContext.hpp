@@ -28,9 +28,12 @@ struct ActionKeyMapping
     InputModifier Modifier;
 };
 
+TE_CLASS()
 class TE_API InputMappingContext : public Asset
 {
 public:
+    GENERATED_BODY(InputMappingContext)
+
     InputMappingContext() = default;
     InputMappingContext(const TEString &name) : ContextName(name) {}
     virtual ~InputMappingContext() override = default;

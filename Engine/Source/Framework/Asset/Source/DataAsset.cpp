@@ -99,7 +99,8 @@ EDataPropertyType DataPropertyValue::TypeFromTypeName(const TEString &typeName)
     return EDataPropertyType::String;
 }
 
-DataPropertyValue DataPropertyValue::CreateDefaultForType(const TEString &typeName, TEContainerKind container)
+DataPropertyValue DataPropertyValue::CreateDefaultForType(const TEString &typeName, TEContainerKind container,
+                                                          const TEString &keyTypeName)
 {
     DataPropertyValue val;
     val.Container = container;
@@ -114,6 +115,7 @@ DataPropertyValue DataPropertyValue::CreateDefaultForType(const TEString &typeNa
     {
         val.Type = EDataPropertyType::Map;
         val.SetTypeName(typeName);
+        val.SetKeyTypeName(keyTypeName.IsEmpty() ? TEString("String") : keyTypeName);
         val.EnsureMapEntries();
         return val;
     }
@@ -524,9 +526,28 @@ bool DataAsset::LoadFromFile(const TEString &path)
     m_Handle = AssetRegistry::RegisterPath(path);
     m_Properties.Clear();
 
+    bool firstNonEmpty = true;
     bool success = TEFileSystem::ForEachLine(path,
-                                             [this](const TEString &line)
+                                             [this, &firstNonEmpty](const TEString &line)
                                              {
+                                                 TEString trimmed = line.Trim();
+                                                 if (trimmed.IsEmpty())
+                                                     return true;
+
+                                                 if (firstNonEmpty)
+                                                 {
+                                                     firstNonEmpty = false;
+                                                     int32 colonIdx = trimmed.Find(":");
+                                                     if (colonIdx > 0 && !trimmed.StartsWith("Type:") &&
+                                                         !trimmed.StartsWith("PropertyCount:") &&
+                                                         !trimmed.StartsWith("Property:"))
+                                                     {
+                                                         m_DataAssetTypeName = trimmed.Substr(0, colonIdx).Trim();
+                                                         m_Name = trimmed.Substr(colonIdx + 1).Trim();
+                                                         return true;
+                                                     }
+                                                 }
+
                                                  if (line.StartsWith("DataAsset: "))
                                                  {
                                                      m_Name = line.Mid(11).Trim();
@@ -565,9 +586,10 @@ bool DataAsset::LoadFromFile(const TEString &path)
 
 bool DataAsset::SaveToFile(const TEString &path)
 {
+    TEString headerType = m_DataAssetTypeName.IsEmpty() ? "DataAsset" : m_DataAssetTypeName;
     TEString content;
-    content += "DataAsset: " + m_Name + "\n";
-    content += "Type: " + m_DataAssetTypeName + "\n";
+    content += headerType + ": " + m_Name + "\n";
+    content += "Type: " + headerType + "\n";
     content += "PropertyCount: " + TEString::FromInt(m_Properties.Num()) + "\n";
 
     for (const auto &[key, val] : m_Properties)

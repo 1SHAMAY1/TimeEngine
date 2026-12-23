@@ -1,7 +1,10 @@
 #include "PreRequisites.h"
 #include "TileSetAsset.hpp"
+#include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
 #include "Utils/TEFileSystem.hpp"
+
+TE_REGISTER_ASSET(TileSetAsset);
 
 TileSetAsset::TileSetAsset() {}
 

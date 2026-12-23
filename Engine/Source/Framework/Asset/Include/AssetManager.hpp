@@ -105,6 +105,8 @@ public:
     static void RegisterAssetType(TERef<Asset> prototype);
     static const TEMap<TEString, AssetTypeMetadata> &GetRegisteredAssetTypes();
     static TERef<Asset> CreateFromPrototype(const TEString &extension);
+    static TERef<Asset> CreateFromPrototypeByType(const TEString &assetType);
+    static TEString ParseTeAssetLine1Type(const TEString &filePath);
     static TERef<Asset> FindPrototypeForSourceExtension(const TEString &sourceExt);
 
     static TERef<class Texture> GetDefaultIcon(const TEString &type);

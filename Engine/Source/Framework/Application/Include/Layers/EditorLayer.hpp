@@ -29,7 +29,8 @@ public:
     {
         Edit = 0,
         Play = 1,
-        Pause = 2
+        Pause = 2,
+        Simulate = 3
     };
     enum class GizmoType
     {
@@ -41,6 +42,7 @@ public:
 
     // Scene lifecycle
     void OnScenePlay();
+    void OnSceneSimulate();
     void OnScenePause();
     void OnSceneStop();
     SceneState GetSceneState() const { return m_SceneState; }

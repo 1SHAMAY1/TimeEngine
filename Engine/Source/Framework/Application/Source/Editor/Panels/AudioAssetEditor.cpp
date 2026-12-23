@@ -2,7 +2,6 @@
 #include "Editor/Panels/AudioAssetEditor.hpp"
 #include "Audio/AudioEngine.hpp"
 #include "AssetEditorRegistry.hpp"
-#include "Editor/DualViewDSLParser.hpp"
 #include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Utils/TEFileSystem.hpp"
@@ -78,7 +77,9 @@ static TEString ResolveAudioClipPath(const TEString &clipPath, const TEString &o
             }
             if (ln.StartsWith("clip ="))
             {
-                TEString inner = DualViewDSLParser::Unquote(ln.Mid(6).Trim());
+                TEString inner = ln.Mid(6).Trim();
+                if (inner.Length() >= 2 && inner[0] == '"' && inner[inner.Length() - 1] == '"')
+                    inner = inner.Mid(1, inner.Length() - 2);
                 if (!inner.IsEmpty())
                     return ResolveAudioClipPath(inner, ownerAssetPath, depth + 1);
             }
@@ -126,26 +127,28 @@ void AudioAssetEditor::LoadFromFileIfNeeded(const TEString &assetPath)
         content = content.Mid(sStart + 18, sEnd - (sStart + 18)).Trim();
     }
 
-    DSLBlock root;
-    TEString err;
-    if (!DualViewDSLParser::ParseDSL(content, root, err))
-        return;
-
-    for (const auto &child : root.Children)
+    auto lines = content.Split("\n");
+    for (size_t i = 0; i < lines.Num(); ++i)
     {
-        if (child.Keyword == "sound_cue")
-        {
-            if (const TEString *v = child.Properties.Find("clip"))
-                m_ClipPath = DualViewDSLParser::Unquote(*v);
-            if (const TEString *v = child.Properties.Find("volume"))
-                m_ClipVolume = v->ToFloat();
-            if (const TEString *v = child.Properties.Find("pitch"))
-                m_ClipPitch = v->ToFloat();
-            if (const TEString *v = child.Properties.Find("loop"))
-                m_ClipLoop = v->Equals("true", ESearchCase::IgnoreCase);
-            if (const TEString *v = child.Properties.Find("spatial"))
-                m_IsSpatial = v->Equals("true", ESearchCase::IgnoreCase);
-        }
+        TEString ln = lines[i].Trim();
+        int eq = ln.Find("=");
+        if (eq <= 0)
+            continue;
+        TEString key = ln.Mid(0, eq).Trim();
+        TEString val = ln.Mid(eq + 1).Trim();
+        if (val.Length() >= 2 && val[0] == '"' && val[val.Length() - 1] == '"')
+            val = val.Mid(1, val.Length() - 2);
+
+        if (key == "clip")
+            m_ClipPath = val;
+        else if (key == "volume")
+            m_ClipVolume = val.ToFloat();
+        else if (key == "pitch")
+            m_ClipPitch = val.ToFloat();
+        else if (key == "loop")
+            m_ClipLoop = val.Equals("true", ESearchCase::IgnoreCase);
+        else if (key == "spatial")
+            m_IsSpatial = val.Equals("true", ESearchCase::IgnoreCase);
     }
 }
 

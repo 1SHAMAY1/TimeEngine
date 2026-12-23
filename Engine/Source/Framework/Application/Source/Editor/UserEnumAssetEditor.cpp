@@ -92,44 +92,61 @@ void UserEnumAssetEditor::DrawEditor(EditorTab &tab)
     int removeIdx = -1;
     bool modified = false;
 
-    for (size_t i = 0; i < entries.Num(); ++i)
+    if (entries.IsEmpty())
     {
-        TEEnumEntry &e = entries[i];
-        TEString rowId = TEString::FromInt(static_cast<int>(i));
-        TimeGUI::PushID(rowId.c_str());
+        TimeGUI::TextDisabled("No entries yet. Use Add Entry above.");
+    }
+    else if (TimeGUI::BeginTable("##EnumEntriesTable", 4,
+                                 TimeGUITableFlags_Borders | TimeGUITableFlags_RowBg |
+                                     TimeGUITableFlags_SizingStretchProp))
+    {
+        TimeGUI::TableSetupColumn("Name", TimeGUITableColumnFlags_WidthStretch, 0.35f);
+        TimeGUI::TableSetupColumn("Display Name", TimeGUITableColumnFlags_WidthStretch, 0.35f);
+        TimeGUI::TableSetupColumn("Value", TimeGUITableColumnFlags_WidthStretch, 0.18f);
+        TimeGUI::TableSetupColumn("Actions", TimeGUITableColumnFlags_WidthFixed, 90.0f);
+        TimeGUI::TableHeadersRow();
 
-        TimeGUI::SetNextItemWidth(150.0f);
-        if (TimeGUI::InputText("##name", e.Name))
-            modified = true;
-
-        TimeGUI::SameLine();
-        TimeGUI::SetNextItemWidth(150.0f);
-        if (TimeGUI::InputText("##display", e.DisplayName))
-            modified = true;
-
-        TimeGUI::SameLine();
-        int valInt = static_cast<int>(e.Value);
-        TimeGUI::SetNextItemWidth(80.0f);
-        if (TimeGUI::DragInt("##val", &valInt))
+        for (size_t i = 0; i < entries.Num(); ++i)
         {
-            e.Value = static_cast<int64_t>(valInt);
-            modified = true;
-        }
+            TEEnumEntry &e = entries[i];
+            TimeGUI::TableNextRow();
+            TEString rowId = TEString::FromInt(static_cast<int>(i));
+            TimeGUI::PushID(rowId.c_str());
 
-        if (isBitmask)
-        {
-            TimeGUI::SameLine();
-            TimeGUI::TextDisabled("0x%llX", static_cast<unsigned long long>(e.Value));
-        }
+            TimeGUI::TableNextColumn();
+            TimeGUI::SetNextItemWidth(-1.0f);
+            if (TimeGUI::InputText("##name", e.Name))
+                modified = true;
 
-        TimeGUI::SameLine();
-        if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
-        {
-            removeIdx = static_cast<int>(i);
-            modified = true;
-        }
+            TimeGUI::TableNextColumn();
+            TimeGUI::SetNextItemWidth(-1.0f);
+            if (TimeGUI::InputText("##display", e.DisplayName))
+                modified = true;
 
-        TimeGUI::PopID();
+            TimeGUI::TableNextColumn();
+            int valInt = static_cast<int>(e.Value);
+            TimeGUI::SetNextItemWidth(isBitmask ? 64.0f : -1.0f);
+            if (TimeGUI::DragInt("##val", &valInt))
+            {
+                e.Value = static_cast<int64_t>(valInt);
+                modified = true;
+            }
+            if (isBitmask)
+            {
+                TimeGUI::SameLine();
+                TimeGUI::TextDisabled("0x%llX", static_cast<unsigned long long>(e.Value));
+            }
+
+            TimeGUI::TableNextColumn();
+            if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
+            {
+                removeIdx = static_cast<int>(i);
+                modified = true;
+            }
+
+            TimeGUI::PopID();
+        }
+        TimeGUI::EndTable();
     }
 
     if (removeIdx >= 0)

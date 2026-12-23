@@ -31,7 +31,9 @@ public:
                                                        const TEString &scriptSource = "");
     static TEArray<CodeCompletionItem> GetCodeCompletions(const TEString &contextWord, const TEString &linePrefix,
                                                           const TEString &scriptSource = "");
-    static TEArray<CodeDiagnostic> ValidateTScript(const TEString &source);
+    static TEArray<CodeDiagnostic> ValidateTScript(const TEString &source,
+                                                   bool allowClassDecl = true,
+                                                   bool allowTopLevelVar = true);
     static void RegisterWithUICodeEdit();
     static const TEArray<TScriptCompletionItem> &GetAllBuiltins();
 };

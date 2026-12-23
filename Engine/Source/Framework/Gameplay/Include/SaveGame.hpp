@@ -8,9 +8,12 @@
 #include "EngineTypes/TEArray.hpp"
 #include <cstdint>
 
+TE_CLASS()
 class TE_API SaveGame : public Asset
 {
 public:
+    GENERATED_BODY(SaveGame)
+
     SaveGame();
     SaveGame(const TEString &name);
     virtual ~SaveGame() override = default;

@@ -1,24 +1,21 @@
 #pragma once
-#include "AssetEditor.hpp"
+#include "DataAssetEditor.hpp"
 #include "EngineTypes/TEMap.hpp"
 #include "FlipBookAnimation.hpp"
 #include "SpriteSheet.hpp"
 
-class TE_API FlipBookAssetEditor : public AssetEditor
+class TE_API FlipBookAssetEditor : public DataAssetEditor
 {
 public:
     FlipBookAssetEditor() = default;
     virtual ~FlipBookAssetEditor() override = default;
 
     virtual TEString GetAssetType() const override { return "FlipBookAnimation"; }
-    virtual TEString GetAssetExtension() const override { return ".teflipbook"; }
-    virtual TEArray<TEString> GetSupportedExtensions() const override { return {".teflipbook"}; }
     virtual TEString GetAssetCategory() const override { return "2D Animation"; }
     virtual TEString GetAssetDescription() const override { return "Single-animation 2D FlipBook & Event Sequencer"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override
     {
-        return "{\n  \"FlipBookAnimation\": {\n    \"Name\": \"" + name +
-               "\",\n    \"LoopMode\": 0,\n    \"FPS\": 12.0,\n    \"Frames\": []\n  }\n}";
+        return "FlipBook: " + name + "\nLoopMode: 0\nFPS: 12.0\nFrameCount: 0\n";
     }
 
     virtual void DrawEditor(EditorTab &tab) override;

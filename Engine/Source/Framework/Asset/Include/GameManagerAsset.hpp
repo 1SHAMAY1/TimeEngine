@@ -4,9 +4,12 @@
 #include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
 
+TE_CLASS()
 class TE_API GameManagerAsset : public Asset
 {
 public:
+    GENERATED_BODY(GameManagerAsset)
+
     GameManagerAsset() = default;
     virtual ~GameManagerAsset() override = default;
 
@@ -67,24 +70,32 @@ public:
     AssetComponentContainer &GetComponents() { return m_Components; }
     const AssetComponentContainer &GetComponents() const { return m_Components; }
 
+    TE_PROPERTY(DisplayName = "Player", Category = "Asset:Player")
+    TEString m_PlayerAssetPath = "";
+
+    TE_PROPERTY(DisplayName = "Controller", Category = "Asset:PlayerController")
+    TEString m_ControllerAssetPath = "";
+
+    TE_PROPERTY(DisplayName = "Auto Spawn Player")
+    bool m_bAutoSpawnPlayer = true;
+
+    TE_PROPERTY(DisplayName = "Time Scale")
+    float m_DefaultTimeScale = 1.0f;
+
 private:
     AssetComponentContainer m_Components;
     AssetHandle m_Handle = 0;
     TEString m_Name = "NewGameManager";
-    TEString m_PlayerAssetPath = "";
-    TEString m_ControllerAssetPath = "";
-    bool m_bAutoSpawnPlayer = true;
-    float m_DefaultTimeScale = 1.0f;
     TEString m_SourceText =
-        "// TimeEngine Game Manager Script\n"
-        "class GameRuleManager : TComponent\n\n"
-        "    int score = 0\n"
-        "    float match_time = 120.00\n"
-        "    bool is_paused = false\n\n"
-        "    on_ready() {\n"
-        "        GameManager.StartMatch()\n"
-        "        TE_CORE_INFO(\"Game Manager initialized.\")\n"
-        "    }\n\n"
-        "    on_update(float dt) {\n"
-        "    }\n";
+        "// GameManager - TScript\n"
+        "// Variables are declared in the Variables panel (Bottom-Left).\n"
+        "// ECS components are managed in the ECS Hierarchy (Top-Left).\n\n"
+        "on_ready() {\n"
+        "    Score = 0;\n"
+        "}\n\n"
+        "on_update(dt) {\n"
+        "    if (MatchDuration > 0.0) {\n"
+        "        MatchDuration = MatchDuration - dt;\n"
+        "    }\n"
+        "}\n";
 };

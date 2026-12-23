@@ -24,9 +24,12 @@ struct TE_API FontStyleEntry
     float PixelSize = 32.0f;
 };
 
+TE_CLASS()
 class TE_API FontAsset : public Asset
 {
 public:
+    GENERATED_BODY(FontAsset)
+
     FontAsset();
     FontAsset(const TEString &name, float pixelSize = 32.0f);
     virtual ~FontAsset() = default;

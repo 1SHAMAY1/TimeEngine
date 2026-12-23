@@ -31,13 +31,15 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
     static TEString s_NewFieldName = "";
     static TEString s_NewFieldType = "Float";
     static TEContainerKind s_NewFieldContainer = TEContainerKind::Single;
+    static TEString s_NewFieldKeyType = "String";
 
     TimeGUI::Text("Add Field:");
     TimeGUI::SetNextItemWidth(160.0f);
     TimeGUI::InputTextWithHint("##NewStructField", "Field Name...", s_NewFieldName);
     TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(180.0f);
-    EditorUtils::DrawTypePicker("UserStructNewField", s_NewFieldType, &s_NewFieldContainer, TETypeFilter_All);
+    TimeGUI::SetNextItemWidth(160.0f);
+    EditorUtils::DrawTypePicker("UserStructNewField", s_NewFieldType, &s_NewFieldContainer, TETypeFilter_All,
+                                &s_NewFieldKeyType);
     TimeGUI::SameLine();
     if (EditorUtils::SuccessIconButton("Add Field", "UI/AddIcon"))
     {
@@ -47,7 +49,7 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
             f.Name = s_NewFieldName;
             f.TypeName = s_NewFieldType;
             f.Container = s_NewFieldContainer;
-            f.DefaultValue = DataPropertyValue::CreateDefaultForType(f.TypeName, f.Container);
+            f.DefaultValue = DataPropertyValue::CreateDefaultForType(f.TypeName, f.Container, s_NewFieldKeyType);
             structAsset->AddField(f);
             structAsset->RegisterInReflection();
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
@@ -69,21 +71,20 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
         TEString rowId = TEString::FromInt(static_cast<int>(i));
         TimeGUI::PushID(rowId.c_str());
 
-        TimeGUI::SetNextItemWidth(130.0f);
+        // Header row: Name | Type + Container (+ Map Key) | Delete
+        TimeGUI::SetNextItemWidth(140.0f);
         if (TimeGUI::InputText("##name", f.Name))
             modified = true;
 
         TimeGUI::SameLine();
-        TimeGUI::SetNextItemWidth(160.0f);
-        if (EditorUtils::DrawTypePicker("StructFieldType_" + rowId, f.TypeName, &f.Container, TETypeFilter_All))
+        TimeGUI::SetNextItemWidth(150.0f);
+        TEString keyType = f.DefaultValue.GetKeyTypeName();
+        if (EditorUtils::DrawTypePicker("StructFieldType_" + rowId, f.TypeName, &f.Container, TETypeFilter_All,
+                                        &keyType))
         {
-            f.DefaultValue = DataPropertyValue::CreateDefaultForType(f.TypeName, f.Container);
+            f.DefaultValue = DataPropertyValue::CreateDefaultForType(f.TypeName, f.Container, keyType);
             modified = true;
         }
-
-        TimeGUI::SameLine();
-        if (EditorUtils::DrawPropertyValueEditor("Default##def_" + rowId, f.DefaultValue, &modified))
-            modified = true;
 
         TimeGUI::SameLine();
         if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
@@ -91,6 +92,12 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
             removeIdx = static_cast<int>(i);
             modified = true;
         }
+
+        // Default value row via unified PropertyValueEditor (keeps Delete aligned on header row even when expanded)
+        TimeGUI::Indent(16.0f);
+        if (EditorUtils::DrawPropertyValueEditor("Default##def_" + rowId, f.DefaultValue, &modified))
+            modified = true;
+        TimeGUI::Unindent(16.0f);
 
         TimeGUI::PopID();
     }

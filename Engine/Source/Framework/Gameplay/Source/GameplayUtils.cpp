@@ -20,15 +20,28 @@
 #include "Reflection/TEReflection.hpp"
 #include "TScriptValue.hpp"
 
-// ── Declarative Function Auto-Registrations via TE_FUNCTION ──────────────────
-TE_FUNCTION("GameplayUtils.IsShippingBuild", &GameplayUtils::IsShippingBuild)
-TE_FUNCTION("GameplayUtils.IsDevelopmentBuild", &GameplayUtils::IsDevelopmentBuild)
-TE_FUNCTION("GameplayUtils.IsEditor", &GameplayUtils::IsEditor)
-TE_FUNCTION("GameplayUtils.IsStandalone", &GameplayUtils::IsStandalone)
-TE_FUNCTION("GameplayUtils.QuitGame", &GameplayUtils::QuitGame)
-TE_FUNCTION("Player.SetSprite", &GameplayUtils::SetPlayerSprite)
-TE_FUNCTION("Player.SetSpriteFrame", &GameplayUtils::SetPlayerSpriteFrame)
-TE_FUNCTION("Player.SetFlipBook", &GameplayUtils::SetPlayerFlipBook)
+// ── Build & Packaging Environment Queries ────────────────────────────────────
+bool GameplayUtils::IsShippingBuild()
+{
+#if defined(TE_SHIPPING)
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool GameplayUtils::IsDevelopmentBuild() { return !IsShippingBuild(); }
+
+bool GameplayUtils::IsEditor()
+{
+#if defined(TE_EDITOR)
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool GameplayUtils::IsStandalone() { return !IsEditor(); }
 
 TEString GameplayUtils::GetEntityDisplayName(EntityManager &mgr, Entity entity)
 {
@@ -173,6 +186,109 @@ TEVector2 GameplayUtils::WorldToViewportPixel(TEVector2 worldPos, TEVector2 view
     return pixel;
 }
 
+Entity GameplayUtils::FindEntity(Scene &scene, const TEString &name)
+{
+    auto &em = scene.GetEntityManager();
+    for (EntityID id : em.GetAliveEntities())
+    {
+        auto *tag = em.GetComponent<TagComponent>(id);
+        if (tag && tag->Tag == name)
+            return Entity(id, &em);
+    }
+    return Entity();
+}
+
+bool GameplayUtils::AddComponentByName(Scene &scene, uint64_t entityID, const TEString &compName)
+{
+    if (entityID == 0)
+        return false;
+    const auto *meta = ComponentRegistry::Get().GetMetadata(compName);
+    if (meta && meta->Factory)
+        return meta->Factory(&scene.GetEntityManager(), entityID) != nullptr;
+    return false;
+}
+
+TScriptValue GameplayUtils::GetComponentProperty(Scene &scene, uint64_t entityID, const TEString &compName,
+                                                 const TEString &propName)
+{
+    if (entityID == 0)
+        return TScriptValue::Nil();
+    const auto *meta = ComponentRegistry::Get().GetMetadata(compName);
+    if (!meta)
+        return TScriptValue::Nil();
+    auto allComps = scene.GetEntityManager().GetAllComponents(entityID);
+    for (TComponent *comp : allComps)
+    {
+        if (comp && comp->GetClassName() == compName)
+        {
+            for (const auto &prop : meta->Properties)
+            {
+                if (prop.Name == propName && prop.SerializeFunc)
+                {
+                    TEString raw = prop.SerializeFunc(comp);
+                    if (raw == "true")
+                        return TScriptValue::Bool(true);
+                    if (raw == "false")
+                        return TScriptValue::Bool(false);
+                    if (!raw.IsEmpty())
+                    {
+                        bool isNumeric = true;
+                        bool hasDigit = false;
+                        size_t start = (raw[0] == '-' || raw[0] == '+') ? 1 : 0;
+                        bool hasDot = false;
+                        for (size_t i = start; i < raw.Length(); ++i)
+                        {
+                            if (raw[i] >= '0' && raw[i] <= '9')
+                                hasDigit = true;
+                            else if (raw[i] == '.' && !hasDot)
+                                hasDot = true;
+                            else
+                            {
+                                isNumeric = false;
+                                break;
+                            }
+                        }
+                        if (isNumeric && hasDigit)
+                        {
+                            float64 num = raw.ToDouble();
+                            return TScriptValue::Number(num);
+                        }
+                    }
+                    return TScriptValue::String(raw);
+                }
+            }
+        }
+    }
+    return TScriptValue::Nil();
+}
+
+bool GameplayUtils::SetComponentProperty(Scene &scene, uint64_t entityID, const TEString &compName,
+                                         const TEString &propName, const TScriptValue &val)
+{
+    if (entityID == 0)
+        return false;
+    const auto *meta = ComponentRegistry::Get().GetMetadata(compName);
+    if (!meta)
+        return false;
+    TEString serializedVal = val.ToString();
+    auto allComps = scene.GetEntityManager().GetAllComponents(entityID);
+    for (TComponent *comp : allComps)
+    {
+        if (comp && comp->GetClassName() == compName)
+        {
+            for (const auto &prop : meta->Properties)
+            {
+                if (prop.Name == propName && prop.DeserializeFunc)
+                {
+                    prop.DeserializeFunc(comp, serializedVal);
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 Entity GameplayUtils::SpawnEntity(Scene &scene, const TEString &name, const TEVector2 &position)
 {
     Entity entity = scene.CreateEntity(name);
@@ -194,6 +310,29 @@ void GameplayUtils::Destroy(Scene &scene, Entity entity)
 }
 
 void GameplayUtils::QuitGame() { Application::Get().Close(); }
+
+TScriptValue GameplayUtils::Cast(const TScriptValue &val, const TEString &targetType)
+{
+    if (targetType.Equals("Int", ESearchCase::IgnoreCase) || targetType.Equals("int32", ESearchCase::IgnoreCase))
+        return TScriptValue::Number(static_cast<double>(static_cast<int32_t>(val.AsNumber())));
+    if (targetType.Equals("Float", ESearchCase::IgnoreCase) || targetType.Equals("Double", ESearchCase::IgnoreCase))
+        return TScriptValue::Number(val.AsNumber());
+    if (targetType.Equals("Bool", ESearchCase::IgnoreCase))
+        return TScriptValue::Bool(val.IsTruthy());
+    if (targetType.Equals("String", ESearchCase::IgnoreCase))
+        return TScriptValue::String(val.ToString());
+    if (const TEReflectedEnum *en = TEReflectionRegistry::Get().FindEnum(targetType))
+    {
+        if (val.IsString())
+        {
+            int64_t enumVal = 0;
+            if (en->FindValueByName(val.AsString(), enumVal))
+                return TScriptValue::Number(static_cast<double>(enumVal));
+        }
+        return TScriptValue::Number(val.AsNumber());
+    }
+    return val;
+}
 
 Entity GameplayUtils::SpawnControllableGameObject(Scene &scene, const TEString &name, const TEVector2 &position)
 {
@@ -386,124 +525,4 @@ TEArray<TESpatialHitResult> GameplayUtils::MultiSweepCustom(const TEVector2 &sta
         }
     }
     return results;
-}
-
-void GameplayUtils::SetPlayerSprite(uint64_t entityId, const TEString &spriteOrTexturePath)
-{
-    auto scene = SceneManager::Get().GetActiveScene();
-    if (!scene)
-        return;
-
-    Entity entity(static_cast<EntityID>(entityId));
-    auto &mgr = scene->GetEntityManager();
-    if (!mgr.HasComponent<SpriteComponent>(entity))
-        return;
-
-    auto *sprite = mgr.GetComponent<SpriteComponent>(entity);
-    if (!sprite)
-        return;
-
-    sprite->TexturePath = spriteOrTexturePath;
-    sprite->TextureHandle = 0;
-    sprite->TextureRef.Reset();
-
-    if (!spriteOrTexturePath.IsEmpty())
-    {
-        AssetHandle handle = AssetManager::LoadAsset(spriteOrTexturePath);
-        if (handle != 0)
-        {
-            sprite->TextureHandle = handle;
-            sprite->TextureRef = AssetManager::GetAsset<Texture>(handle);
-        }
-        if (!sprite->TextureRef)
-        {
-            sprite->TextureRef = CreateRef<Texture>(spriteOrTexturePath);
-        }
-    }
-}
-
-void GameplayUtils::SetPlayerSpriteFrame(uint64_t entityId, int frameIndex)
-{
-    if (frameIndex < 0)
-        return;
-
-    auto scene = SceneManager::Get().GetActiveScene();
-    if (!scene)
-        return;
-
-    Entity entity(static_cast<EntityID>(entityId));
-    auto &mgr = scene->GetEntityManager();
-    const size_t idx = static_cast<size_t>(frameIndex);
-
-    if (mgr.HasComponent<FlipBookComponent>(entity))
-    {
-        if (auto *fbComp = mgr.GetComponent<FlipBookComponent>(entity))
-        {
-            fbComp->SetCurrentFrame(idx);
-            if (auto fb = fbComp->GetAnimation())
-            {
-                if (const auto *frame = fb->GetFrame(idx))
-                {
-                    fbComp->SetCurrentUVRect(frame->UVRect);
-                }
-            }
-        }
-    }
-
-    if (mgr.HasComponent<AnimationStateMachine2DComponent>(entity))
-    {
-        if (auto *animComp = mgr.GetComponent<AnimationStateMachine2DComponent>(entity))
-        {
-            animComp->SetCurrentFrame(idx);
-            if (auto sm = animComp->GetStateMachine())
-            {
-                if (auto fb = sm->GetStateFlipBook(animComp->CurrentState))
-                {
-                    if (const auto *frame = fb->GetFrame(idx))
-                    {
-                        animComp->SetCurrentUVRect(frame->UVRect);
-                    }
-                }
-            }
-        }
-    }
-}
-
-void GameplayUtils::SetPlayerFlipBook(uint64_t entityId, const TEString &flipBookPath)
-{
-    auto scene = SceneManager::Get().GetActiveScene();
-    if (!scene)
-        return;
-
-    Entity entity(static_cast<EntityID>(entityId));
-    auto &mgr = scene->GetEntityManager();
-    if (!mgr.HasComponent<FlipBookComponent>(entity))
-        return;
-
-    auto *fbComp = mgr.GetComponent<FlipBookComponent>(entity);
-    if (!fbComp)
-        return;
-
-    fbComp->AnimationAssetPath = flipBookPath;
-    fbComp->SetCurrentTime(0.0f);
-    fbComp->SetCurrentFrame(0);
-
-    TERef<FlipBookAnimation> fb;
-    if (!flipBookPath.IsEmpty())
-    {
-        AssetHandle handle = AssetManager::LoadAsset(flipBookPath);
-        if (handle != 0)
-        {
-            fb = AssetManager::GetAsset<FlipBookAnimation>(handle);
-        }
-        if (!fb)
-        {
-            fb = CreateRef<FlipBookAnimation>();
-            if (!fb->LoadFromFile(flipBookPath))
-            {
-                fb.Reset();
-            }
-        }
-    }
-    fbComp->SetAnimation(fb);
 }

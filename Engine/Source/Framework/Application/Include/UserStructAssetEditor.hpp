@@ -1,13 +1,12 @@
 #pragma once
 
-#include "AssetEditor.hpp"
+#include "DataAssetEditor.hpp"
 
-class TE_API UserStructAssetEditor : public AssetEditor
+class TE_API UserStructAssetEditor : public DataAssetEditor
 {
 public:
     virtual ~UserStructAssetEditor() override = default;
     virtual TEString GetAssetType() const override { return "UserStruct"; }
-    virtual TEString GetAssetExtension() const override { return ".testruct"; }
     virtual TEString GetAssetCategory() const override { return "Data"; }
     virtual TEString GetAssetDescription() const override { return "User-defined reflected struct asset"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override

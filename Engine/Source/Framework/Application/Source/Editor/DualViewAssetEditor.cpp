@@ -1,272 +1,150 @@
 #include "PreRequisites.h"
 #include "DualViewAssetEditor.hpp"
+#include "AssetComponentContainer.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "ComponentRegistry.hpp"
 #include "EditorUtils.hpp"
+#include "Framebuffer.hpp"
+#include "PropertyDrawers.hpp"
+#include "Reflection/TEReflection.hpp"
+#include "RenderCommand.hpp"
+#include "RendererAPI.hpp"
+#include "TENestedViewportManager.hpp"
 #include "TScriptAutoComplete.hpp"
-#include "Graph/GraphSerializer.hpp"
-#include "Log.h"
+#include "TimeGUI.hpp"
+#include "TransformComponent.hpp"
 
-DualViewAssetEditor::DualViewAssetEditor(bool hasViewport)
-    : m_CodeEditor("##DualViewCodeEdit"), m_HasViewport(hasViewport)
+DualViewTabState &DualViewAssetEditor::GetOrCreateTabState(EditorTab &tab)
 {
-    m_CodeEditor.SetLanguage(ECodeLanguage::DSL);
-    m_Canvas.SetCustomNodeBodyDrawer([this](const TERef<GraphNode> &node)
     {
-        OnDrawCustomNodeBody(node);
-    });
-
-    m_Canvas.OnGraphChanged = [this]()
-    {
-        if (!m_IsSyncing)
+        TELockGuard lock(m_TabStatesMutex);
+        auto *existing = m_TabStates.Find(tab.AssetPath);
+        if (existing && *existing)
         {
-            m_IsSyncing = true;
-            TEString newCode;
-            OnGraphToScript(m_WorkingGraph, newCode);
-            m_CodeEditor.SetText(newCode);
-            m_ScriptIsDirty = false;
-            if (!m_LastLoadedPath.IsEmpty())
-            {
-                AssetEditorRegistry::MarkAssetDirty(m_LastLoadedPath, true);
-            }
-            m_IsSyncing = false;
+            return **existing;
         }
-    };
-}
-
-bool DualViewAssetEditor::LoadTwoSectionAsset(const TEString &filepath, TEString &outScript, Graph &outGraph)
-{
-    if (!TEFileSystem::Exists(filepath))
-    {
-        TEString baseName = filepath;
-        int slashIdx = baseName.FindLast("/");
-        if (slashIdx == -1) slashIdx = baseName.FindLast("\\");
-        if (slashIdx != -1) baseName = baseName.Substr(slashIdx + 1);
-        int dotIdx = baseName.FindLast(".");
-        if (dotIdx != -1) baseName = baseName.Substr(0, dotIdx);
-
-        TEString defaultTemplate = CreateDefaultTemplate(baseName);
-        if (!defaultTemplate.IsEmpty())
-        {
-            int scriptStart = defaultTemplate.Find("---BeginTScript---");
-            int scriptEnd = defaultTemplate.Find("---EndTScript---");
-            int metaStart = defaultTemplate.Find("---BeginMetadata---");
-            int metaEnd = defaultTemplate.Find("---EndMetadata---");
-
-            if (scriptStart >= 0 && scriptEnd > scriptStart)
-            {
-                int startPos = scriptStart + 18;
-                outScript = defaultTemplate.Mid(startPos, scriptEnd - startPos).Trim();
-                if (metaStart >= 0 && metaEnd > metaStart)
-                {
-                    int mStartPos = metaStart + 19;
-                    TEString metaContent = defaultTemplate.Mid(mStartPos, metaEnd - mStartPos).Trim();
-                    GraphSerializer serializer(outGraph);
-                    serializer.DeserializeFromString(metaContent);
-                }
-                else
-                {
-                    TEString parseErr;
-                    OnScriptToGraph(outScript, outGraph, parseErr);
-                }
-                return true;
-            }
-            else
-            {
-                outScript = defaultTemplate.Trim();
-                TEString parseErr;
-                OnScriptToGraph(outScript, outGraph, parseErr);
-                return true;
-            }
-        }
-        return false;
     }
 
-    TEString fullText = TEFileSystem::ReadAllText(filepath);
-    
-    // Parse two sections
-    int scriptStart = fullText.Find("---BeginTScript---");
-    int scriptEnd = fullText.Find("---EndTScript---");
-    int metaStart = fullText.Find("---BeginMetadata---");
-    int metaEnd = fullText.Find("---EndMetadata---");
+    auto state = CreateRef<DualViewTabState>();
+    state->CodeEditor.SetLanguage(ECodeLanguage::TScript);
+    state->CodeEditor.SetCompletionProvider(
+        [](const TEString &prefix, const TEString &linePrefix, const TEString &fullSource) {
+            return TScriptAutoComplete::GetCodeCompletions(prefix, linePrefix, fullSource);
+        });
 
-    // Case 1: Standard Modern Two-Section Asset
-    if (scriptStart >= 0 && scriptEnd > scriptStart)
-    {
-        int startPos = scriptStart + 18; // length of "---BeginTScript---"
-        outScript = fullText.Mid(startPos, scriptEnd - startPos).Trim();
-
-        if (metaStart >= 0 && metaEnd > metaStart)
+    TEString assetPath = tab.AssetPath;
+    DualViewTabState *rawState = state.get();
+    state->CodeEditor.OnTextChanged = [assetPath](const TEString &) {
+        AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+    };
+    state->CodeEditor.OnValidateRequested = [this, &tab, rawState](const TEString &src) {
+        if (rawState)
         {
-            int mStartPos = metaStart + 19;
-            TEString metaContent = fullText.Mid(mStartPos, metaEnd - mStartPos).Trim();
-            GraphSerializer serializer(outGraph);
-            serializer.DeserializeFromString(metaContent);
+            ValidateCodeEditor(tab, *rawState, src);
+        }
+    };
+
+    state->ParentClassName = GetDefaultParentClassName();
+    if (state->ParentClassName.IsEmpty())
+    {
+        state->ParentClassName = GetAssetType();
+    }
+
+    // Initialize internal ECS scene for live preview / component inspection
+    state->PreviewScene = CreateScope<Scene>("DualViewPreview");
+    state->PreviewEntity = state->PreviewScene->CreateEntity(tab.Title.IsEmpty() ? "PreviewRoot" : tab.Title);
+    OnInitPreviewScene(tab, *state);
+    OnInitVariables(tab, *state);
+
+    TEString source;
+    if (!LoadSource(tab, source) || source.Trim().IsEmpty())
+    {
+        TEString stem = tab.AssetPath.IsEmpty() ? GetAssetType() : tab.AssetPath.GetStem();
+        TEString tmpl = CreateDefaultTemplate(stem);
+        int32 sepIdx = tmpl.Find("---TSCRIPT---");
+        if (sepIdx != -1)
+        {
+            int32 bodyStart = sepIdx + 13;
+            if (bodyStart < (int32)tmpl.Length() && tmpl[bodyStart] == '\r')
+                ++bodyStart;
+            if (bodyStart < (int32)tmpl.Length() && tmpl[bodyStart] == '\n')
+                ++bodyStart;
+            source = tmpl.Substr(bodyStart);
         }
         else
         {
-            TEString parseErr;
-            OnScriptToGraph(outScript, outGraph, parseErr);
+            source = tmpl;
         }
-        return true;
     }
-
-    // Case 2: Engine-Native Single-Section / Legacy Metadata Asset
-    TEString baseName = filepath;
-    int slashIdx = baseName.FindLast("/");
-    if (slashIdx == -1) slashIdx = baseName.FindLast("\\");
-    if (slashIdx != -1) baseName = baseName.Substr(slashIdx + 1);
-    int dotIdx = baseName.FindLast(".");
-    if (dotIdx != -1) baseName = baseName.Substr(0, dotIdx);
-
-    // Deserialize native graph layout into outGraph
-    GraphSerializer serializer(outGraph);
-    if (!serializer.DeserializeFromString(fullText))
+    SyncCodeEditorReflection(tab, *state);
+    if (!source.IsEmpty())
     {
-        TEString parseErr;
-        OnScriptToGraph(fullText, outGraph, parseErr);
+        state->CodeEditor.SetText(source);
+        ValidateCodeEditor(tab, *state, source);
     }
+    state->Loaded = true;
 
-    // Synthesize clean TScript DSL from graph
-    outScript = "";
-    OnGraphToScript(outGraph, outScript);
-    if (outScript.IsEmpty())
+    DualViewTabState *resultPtr = state.get();
     {
-        outScript = CreateDefaultTemplate(baseName);
+        TELockGuard lock(m_TabStatesMutex);
+        m_TabStates[tab.AssetPath] = TEMove(state);
     }
-
-    return true;
+    return *resultPtr;
 }
 
-bool DualViewAssetEditor::SaveTwoSectionAsset(const TEString &filepath, const TEString &inScript, const Graph &inGraph)
+static const char *s_DualViewScriptSeparator = "---TSCRIPT---";
+
+bool DualViewAssetEditor::LoadSource(EditorTab &tab, TEString &outSource)
 {
-    TEString content;
-    
-    // 1. Script Section
-    content += "---BeginTScript---\n";
-    content += inScript;
-    if (!inScript.EndsWith("\n"))
-        content += "\n";
-    content += "---EndTScript---\n\n";
-
-    // 2. Metadata & Node Layout Section
-    content += "---BeginMetadata---\n";
-    Graph &mutGraph = const_cast<Graph &>(inGraph);
-    GraphSerializer serializer(mutGraph);
-    TEString metaStr;
-    if (serializer.SerializeToString(metaStr))
+    if (tab.AssetPath.IsEmpty() || !TEFileSystem::Exists(tab.AssetPath))
     {
-        content += metaStr;
+        return false;
     }
-    content += "---EndMetadata---\n";
-
-    return TEFileSystem::WriteAllText(filepath, content);
-}
-
-void DualViewAssetEditor::OnDrawToolbar(EditorTab &tab)
-{
-    // Clean filename without any internal ImGui ID tag (###)
-    TEString displayName = tab.AssetPath.GetFilename();
-    if (displayName.empty())
+    TEString raw = TEFileSystem::ReadAllText(tab.AssetPath);
+    int32 sepIdx = raw.Find(s_DualViewScriptSeparator);
+    if (sepIdx != -1)
     {
-        displayName = tab.Title;
-        size_t hashPos = displayName.Find("###");
-        if (hashPos != TEString::npos)
-            displayName = displayName.Left(hashPos);
-    }
-
-    TimeGUI::TextColored(TEColor(0.25f, 0.85f, 1.0f, 1.0f), "%s", displayName.c_str());
-
-    TEVector2 avail = TimeGUI::GetContentRegionAvail();
-    float availX = avail.x;
-    float compileW = 142.0f;
-    float saveW = 124.0f;
-    float graphBtnW = 114.0f;
-    float buttonGroupWidth = compileW + saveW + 8.0f + (m_AllowGraphView ? (graphBtnW * 2.0f + 16.0f) : 0.0f);
-
-    // Dynamically right-align toolbar buttons without colliding with title
-    if (availX > buttonGroupWidth + 10.0f)
-    {
-        TimeGUI::SameLine(TimeGUI::GetCursorPosX() + availX - buttonGroupWidth);
+        int32 bodyStart = sepIdx + 13; // strlen("---TSCRIPT---")
+        if (bodyStart < (int32)raw.Length() && raw[bodyStart] == '\r')
+            ++bodyStart;
+        if (bodyStart < (int32)raw.Length() && raw[bodyStart] == '\n')
+            ++bodyStart;
+        outSource = raw.Substr(bodyStart);
     }
     else
     {
-        TimeGUI::SameLine();
+        outSource = raw;
     }
-
-    if (m_AllowGraphView)
-    {
-        bool isGraph = (m_ViewMode != DualEditorViewMode::CodeOnly);
-        bool graphClicked = isGraph ? EditorUtils::PrimaryButton("[Visual Graph]", TEVector2(graphBtnW, 24.0f))
-                                    : TimeGUI::Button("Visual Graph", TEVector2(graphBtnW, 24.0f));
-        if (graphClicked)
-        {
-            if (m_ViewMode == DualEditorViewMode::CodeOnly)
-            {
-                TEString parseErr;
-                OnScriptToGraph(m_CodeEditor.GetText(), m_WorkingGraph, parseErr);
-            }
-            m_ViewMode = DualEditorViewMode::GraphOnly;
-        }
-        TimeGUI::SameLine();
-        bool codeClicked = !isGraph ? EditorUtils::PrimaryButton("[Code Editor]", TEVector2(graphBtnW, 24.0f))
-                                    : TimeGUI::Button("Code Editor", TEVector2(graphBtnW, 24.0f));
-        if (codeClicked)
-        {
-            if (m_ViewMode != DualEditorViewMode::CodeOnly)
-            {
-                TEString newCode;
-                OnGraphToScript(m_WorkingGraph, newCode);
-                m_CodeEditor.SetText(newCode);
-            }
-            m_ViewMode = DualEditorViewMode::CodeOnly;
-        }
-        TimeGUI::SameLine();
-    }
-    if (EditorUtils::PrimaryIconButton("Compile / Check", "UI/CompileIcon", TEVector2(compileW, 24.0f)))
-    {
-        ValidateAndSyncScript(tab.AssetPath, m_CodeEditor.GetText(), &tab);
-    }
-    TimeGUI::SameLine();
-
-    bool isDirty = AssetEditorRegistry::IsAssetDirty(tab.AssetPath);
-    bool saveClicked = isDirty
-                           ? EditorUtils::WarningIconButton("Save (Ctrl+S)", "UI/SaveIcon", TEVector2(saveW, 24.0f))
-                           : EditorUtils::SuccessIconButton("Save (Ctrl+S)", "UI/SaveIcon", TEVector2(saveW, 24.0f));
-    if (saveClicked)
-    {
-        SaveTab(tab);
-    }
+    return true;
 }
 
-bool DualViewAssetEditor::OnLoadTab(EditorTab &tab, TEString &outScript, Graph &outGraph)
+bool DualViewAssetEditor::SaveSource(EditorTab &tab, const TEString &source)
 {
-    return LoadTwoSectionAsset(tab.AssetPath, outScript, outGraph);
-}
-
-bool DualViewAssetEditor::OnSaveTab(EditorTab &tab, const TEString &inScript, const Graph &inGraph)
-{
-    return SaveTwoSectionAsset(tab.AssetPath, inScript, inGraph);
+    if (tab.AssetPath.IsEmpty())
+    {
+        return false;
+    }
+    TEString name = tab.AssetPath.GetStem();
+    TEString content;
+    content += GetAssetType() + ": " + name + "\n";
+    TEString clsName = GetReflectedClassName();
+    if (!clsName.IsEmpty())
+    {
+        content += "Class: " + clsName + "\n";
+    }
+    content += TEString(s_DualViewScriptSeparator) + "\n";
+    content += source;
+    return TEFileSystem::WriteAllText(tab.AssetPath, content);
 }
 
 bool DualViewAssetEditor::SaveTab(EditorTab &tab)
 {
-    TEString scriptToSave;
-    if (m_LastLoadedPath == tab.AssetPath)
-    {
-        scriptToSave = m_CodeEditor.GetText();
-        m_TabScripts[tab.AssetPath] = scriptToSave;
-    }
-    else if (auto *cachedScript = m_TabScripts.Find(tab.AssetPath))
-    {
-        scriptToSave = *cachedScript;
-    }
-    else
+    auto *existing = m_TabStates.Find(tab.AssetPath);
+    if (!existing || !*existing)
     {
         return false;
     }
-
-    OnSyncScriptToAsset(tab, scriptToSave);
-    if (OnSaveTab(tab, scriptToSave, m_WorkingGraph))
+    if (SaveSource(tab, (*existing)->CodeEditor.GetText()))
     {
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
         return true;
@@ -274,213 +152,1232 @@ bool DualViewAssetEditor::SaveTab(EditorTab &tab)
     return false;
 }
 
-void DualViewAssetEditor::DrawEditor(EditorTab &tab)
+void DualViewAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &state)
 {
-    // Initial Load / Tab Switch
-    if (m_LastLoadedPath != tab.AssetPath)
+    TEString className = GetReflectedClassName();
+    if (!className.IsEmpty())
     {
-        if (!m_LastLoadedPath.IsEmpty())
+        const auto *type = TEReflectionRegistry::Get().FindClass(className);
+        if (type)
         {
-            m_TabScripts[m_LastLoadedPath] = m_CodeEditor.GetText();
+            TimeGUI::TextColored(TEColor(0.35f, 0.85f, 1.0f, 1.0f), "Class: %s", type->GetName().c_str());
+            TimeGUI::Separator();
+            const auto &props = type->GetProperties();
+            TimeGUI::TextDisabled("Reflected Properties (%zu)", props.Num());
+            for (const auto &prop : props)
+            {
+                TimeGUI::Text("  %s : %s", prop.GetName().c_str(), prop.GetTypeName().c_str());
+            }
+            return;
         }
-
-        TEString script;
-        m_WorkingGraph.Clear();
-        if (auto *cachedScript = m_TabScripts.Find(tab.AssetPath))
-        {
-            script = *cachedScript;
-        }
-        else
-        {
-            OnLoadTab(tab, script, m_WorkingGraph);
-            m_TabScripts[tab.AssetPath] = script;
-        }
-
-        m_CodeEditor.SetText(script);
-        m_LastLoadedPath = tab.AssetPath;
-        m_ScriptIsDirty = false;
-        m_CodeEditor.SetValidationDebounceSeconds(m_AllowGraphView ? 0.10f : 0.25f);
-
-        ValidateAndSyncScript(tab.AssetPath, script, &tab);
-
-        TEString currentAssetPath = tab.AssetPath;
-        m_CodeEditor.OnTextChanged = [this, currentAssetPath](const TEString &newText)
-        {
-            m_TabScripts[currentAssetPath] = newText;
-            m_ScriptIsDirty = true;
-            AssetEditorRegistry::MarkAssetDirty(currentAssetPath, true);
-        };
-        m_CodeEditor.OnValidateRequested = [this, currentAssetPath](const TEString &currentScript)
-        {
-            ValidateAndSyncScript(currentAssetPath, currentScript, nullptr);
-        };
     }
 
-    // Top Toolbar
-    OnDrawToolbar(tab);
+    TimeGUI::TextColored(TEColor(0.35f, 0.85f, 1.0f, 1.0f), "%s Inspector", GetAssetType().c_str());
+    TimeGUI::TextWrapped("%s", GetAssetDescription().c_str());
     TimeGUI::Separator();
+    TimeGUI::TextDisabled("Asset: %s", tab.Title.c_str());
+    if (state.PreviewScene && state.PreviewEntity.IsValid())
+    {
+        TimeGUI::TextDisabled("ECS Preview Entity: %llu", (uint64)state.PreviewEntity.GetID());
+    }
+}
 
-    TEVector2 avail = TimeGUI::GetContentRegionAvail();
-    if (avail.x <= 10.0f || avail.y <= 10.0f)
+void DualViewAssetEditor::AppendOutputLog(DualViewTabState &state, const TEString &line)
+{
+    state.OutputLogs.Add(line);
+    if (state.OutputLogs.Num() > 200)
+    {
+        state.OutputLogs.RemoveAt(0);
+    }
+}
+
+void DualViewAssetEditor::OnRender(EditorTab &tab)
+{
+    if (!HasPreview())
         return;
 
-    // Responsive partitioning: optional Left Hierarchy (matches UIAssetEditor 3-pane layout), Center Code/Graph, Right Preview/Properties
-    const bool showHierarchy = HasHierarchyPanel();
-    float leftPanelWidth = 0.0f;
-    if (showHierarchy)
+    TERef<DualViewTabState> stateRef;
     {
-        leftPanelWidth = Clamp(avail.x * 0.24f, 220.0f, 320.0f);
+        TELockGuard lock(m_TabStatesMutex);
+        if (auto *found = m_TabStates.Find(tab.AssetPath))
+            stateRef = *found;
     }
 
-    float rightPanelWidth = m_HasViewport ? (avail.x * m_ViewportSplitRatio) : 260.0f;
-    if (rightPanelWidth < 220.0f)
-        rightPanelWidth = 220.0f;
+    if (!stateRef || !stateRef->Loaded || !stateRef->PreviewActive)
+        return;
 
-    float remainingWidth = avail.x - leftPanelWidth - rightPanelWidth - (showHierarchy ? 16.0f : 8.0f);
-    if (remainingWidth < 200.0f)
-        remainingWidth = 200.0f;
+    uint32 vpW = stateRef->PendingPreviewWidth;
+    uint32 vpH = stateRef->PendingPreviewHeight;
+    if (vpW == 0 || vpH == 0)
+        return;
 
-    // Column 1 (Optional): Hierarchy & Component Details (Left — matches UIAssetEditor)
-    if (showHierarchy)
+    // Safe to release last frame's retired framebuffer now: its UI draw data already executed.
+    stateRef->RetiredPreviewFramebuffer.Reset();
+
+    TEString vpId = "AssetPreview_" + tab.AssetPath;
+    if (!stateRef->PreviewViewport)
     {
-        TimeGUI::BeginChild("##DualHierarchyChild", TEVector2(leftPanelWidth, avail.y), false);
-        if (EditorUtils::BeginCard("##DualHierarchyCard", nullptr, false))
+        stateRef->PreviewViewport = TENestedViewportManager::Get().GetViewport(vpId);
+        if (!stateRef->PreviewViewport)
         {
-            TimeGUI::TextColored(TEColor(0.65f, 0.82f, 1.0f, 1.0f), "Hierarchy & Components");
-            TimeGUI::Separator();
-            OnDrawHierarchyPanel(tab);
+            stateRef->PreviewViewport = TENestedViewportManager::Get().CreateViewport(vpId, vpW, vpH);
         }
-        EditorUtils::EndCard();
-        TimeGUI::EndChild();
-        TimeGUI::SameLine();
+    }
+    if (stateRef->PreviewViewport)
+    {
+        stateRef->PreviewViewport->Resize(vpW, vpH);
+    }
+    if (!stateRef->PreviewRenderer)
+    {
+        stateRef->PreviewRenderer = Renderer2D::Create();
     }
 
-    // Center Workspace: Either Visual Graph OR Code Editor at full remaining width
-    if (!m_AllowGraphView || m_ViewMode == DualEditorViewMode::CodeOnly)
+    TERef<Framebuffer> fb = stateRef->PreviewViewport ? stateRef->PreviewViewport->GetFramebuffer() : nullptr;
+    if (!fb || !stateRef->PreviewRenderer)
+        return;
+
+    EntityManager *em = nullptr;
+    EntityID rootId = 0;
+    if (AssetComponentContainer *container = GetAssetComponentContainer(tab))
     {
-        TimeGUI::BeginChild("##DualCodeChild", TEVector2(remainingWidth, avail.y), false);
-        if (EditorUtils::BeginCard("##DualCodeCard", nullptr, false))
-        {
-            TimeGUI::TextColored(TEColor(0.22f, 0.75f, 0.98f, 1.0f), "TScript / Code");
-            TimeGUI::Separator();
-            TimeGUI::BeginChild("##DualCodeEditorRegion", TEVector2(0.0f, -108.0f), false);
-            m_CodeEditor.DrawSelf();
-            TimeGUI::EndChild();
-            TimeGUI::Separator();
-            if (TimeGUI::CollapsingHeader("Output / Logs"))
-            {
-                if (m_CompileError.IsEmpty())
-                    TimeGUI::TextColored(TEColor(0.3f, 0.9f, 0.5f, 1.0f), "[OK] Script ready.");
-                else
-                {
-                    TimeGUI::PushStyleColor(TimeGUICol_Text, TEColor(1.0f, 0.35f, 0.35f, 1.0f));
-                    TimeGUI::TextWrapped("[Error] %s", m_CompileError.c_str());
-                    TimeGUI::PopStyleColor();
-                }
-            }
-        }
-        EditorUtils::EndCard();
-        TimeGUI::EndChild();
+        container->EnsureInitialized("Root");
+        em = container->GetEntityManager();
+        rootId = container->GetRootID();
     }
-    else
+    else if (stateRef->PreviewScene && stateRef->PreviewEntity.IsValid())
     {
-        TimeGUI::BeginChild("##DualGraphChild", TEVector2(remainingWidth, avail.y), false);
-        if (EditorUtils::BeginCard("##DualGraphCard", nullptr, false))
-        {
-            TimeGUI::TextColored(TEColor(0.22f, 0.75f, 0.98f, 1.0f), "Visual Node Graph");
-            TimeGUI::Separator();
-            m_Canvas.Draw(m_WorkingGraph, TEVector2(remainingWidth - 28.0f, avail.y - 56.0f));
-        }
-        EditorUtils::EndCard();
-        TimeGUI::EndChild();
+        em = &stateRef->PreviewScene->GetEntityManager();
+        rootId = stateRef->PreviewEntity.GetID();
     }
 
-    TimeGUI::SameLine();
+    fb->Bind();
+    RenderCommand::SetViewport(0, 0, vpW, vpH);
+    RenderCommand::SetClearColor(TEVector4(0.07f, 0.09f, 0.12f, 1.0f));
+    RenderCommand::Clear();
 
-    // Column 3: Properties & Inspector (Right)
-    TimeGUI::BeginChild("##DualRightChild", TEVector2(rightPanelWidth, avail.y), false);
-    if (m_HasViewport)
+    float32 aspect = TECast<float32>(vpW) / TECast<float32>(vpH);
+    float32 halfH = Max(0.5f, stateRef->PreviewZoom);
+    float32 halfW = halfH * aspect;
+    TEMatrix4 viewProj = TEMatrix4::Ortho(-halfW, halfW, -halfH, halfH, -10.0f, 10.0f);
+
+    stateRef->PreviewRenderer->BeginFrame(viewProj);
+
+    // Subtle world-space ground axis (y = -0.9)
+    stateRef->PreviewRenderer->DrawLine(TEVector2(-halfW, -0.9f), TEVector2(halfW, -0.9f), 0.02f,
+                                        TEColor(0.25f, 0.35f, 0.45f, 0.85f));
+
+    // Pure ECS rendering: iterate every attached component and invoke comp->OnRender(...)
+    if (em && rootId != 0)
     {
-        if (EditorUtils::BeginCard("##DualPreviewCard", nullptr))
+        TEMatrix4 worldTransform(1.0f);
+        if (TransformComponent *tc = em->GetComponent<TransformComponent>(rootId))
         {
-            TimeGUI::TextColored(TEColor(0.22f, 0.75f, 0.98f, 1.0f), "Live Preview");
-            TimeGUI::Separator();
-            OnDrawViewport(tab, TEVector2(rightPanelWidth - 28.0f, 180.0f));
+            worldTransform = tc->Transform.GetMatrix();
         }
-        EditorUtils::EndCard();
-        TimeGUI::Spacing();
+
+        TEArray<TComponent *> comps = em->GetAllComponents(rootId);
+        for (size_t i = 0; i < comps.Num(); ++i)
+        {
+            TComponent *comp = comps[i];
+            if (!comp)
+                continue;
+            if (stateRef->HiddenComponents.Contains(comp->GetClassName()))
+                continue;
+            comp->OnRender(stateRef->PreviewRenderer.get(), worldTransform, nullptr);
+        }
     }
-    if (EditorUtils::BeginCard("##DualInspectorCard", nullptr, false))
+
+    stateRef->PreviewRenderer->EndFrame();
+    stateRef->PreviewRenderer->Flush();
+    fb->Unbind();
+}
+
+void DualViewAssetEditor::DrawECSViewportPreview(EditorTab &tab, DualViewTabState &state, const TEString &title,
+                                                 float32 height)
+{
+    (void)tab;
+    TimeGUI::TextColored(TEColor(0.35f, 0.85f, 1.0f, 1.0f), "%s", title.c_str());
+
+    TEVector2 avail = TimeGUI::GetContentRegionAvail();
+    float32 previewH = height > 0.0f ? height : Max(140.0f, avail.y - 4.0f);
+
+    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowPadding, TEVector2(0.0f, 0.0f));
+    TimeGUI::BeginChild("##ECSViewportPreviewBox", TEVector2(avail.x, previewH), true,
+                        TimeGUIWindowFlags_NoScrollbar | TimeGUIWindowFlags_NoScrollWithMouse);
+    TimeGUI::PopStyleVar();
+
+    TEVector2 vpSize = TimeGUI::GetContentRegionAvail();
+    uint32 vpW = vpSize.x > 4.0f ? TECast<uint32>(vpSize.x) : 0;
+    uint32 vpH = vpSize.y > 4.0f ? TECast<uint32>(vpSize.y) : 0;
+
+    if (vpW > 0 && vpH > 0)
     {
-        TimeGUI::TextColored(TEColor(0.92f, 0.94f, 0.98f, 1.0f), "Properties & Inspector");
-        TimeGUI::Separator();
-        OnDrawVarEdit(tab);
+        state.PreviewActive = true;
+        state.PendingPreviewWidth = vpW;
+        state.PendingPreviewHeight = vpH;
+
+        TERef<Framebuffer> fb = state.PreviewViewport ? state.PreviewViewport->GetFramebuffer() : nullptr;
+        uintptr_t texId = fb ? fb->GetColorAttachmentRendererID() : 0;
+        if (texId != 0)
+        {
+            bool flipY = (RendererAPI::GetAPI() == GraphicsAPI::OpenGL ||
+                          RendererAPI::GetAPI() == GraphicsAPI::OpenGLES);
+            TEVector2 uv0 = flipY ? TEVector2(0.0f, 1.0f) : TEVector2(0.0f, 0.0f);
+            TEVector2 uv1 = flipY ? TEVector2(1.0f, 0.0f) : TEVector2(1.0f, 1.0f);
+            TimeGUI::Image((TimeGUI::TimeGUITextureID)texId, vpSize, uv0, uv1);
+
+            TEVector2 vpMin = TimeGUI::GetItemRectMin();
+            TEVector2 vpRectSize = TimeGUI::GetItemRectSize();
+            TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+            float32 halfH = Max(0.5f, state.PreviewZoom);
+            float32 pxPerUnit = vpRectSize.y / (halfH * 2.0f);
+            EditorUtils::DrawInfinite2DGrid(dl, vpMin, vpRectSize, TEVector2(0.0f, 0.0f), pxPerUnit);
+        }
     }
-    EditorUtils::EndCard();
+
     TimeGUI::EndChild();
 }
 
-void DualViewAssetEditor::OnValidateScript(const TEString &inScript, TEArray<CodeDiagnostic> &outDiagnostics)
+void DualViewAssetEditor::DrawParentClassPicker(EditorTab &tab, DualViewTabState &state)
 {
-    if (m_CodeEditor.GetLanguage() == ECodeLanguage::TScript)
+    TimeGUI::TextDisabled("Parent:");
+    TimeGUI::SameLine();
+    TimeGUI::SetNextItemWidth(190.0f);
+    if (TimeGUI::BeginCombo("##ParentClassPicker", state.ParentClassName.c_str()))
     {
-        outDiagnostics = TScriptAutoComplete::ValidateTScript(inScript);
+        TEString defaultParent = GetDefaultParentClassName();
+        if (defaultParent.IsEmpty())
+            defaultParent = GetAssetType();
+
+        bool isDefSelected = (state.ParentClassName == defaultParent);
+        if (TimeGUI::Selectable(defaultParent.c_str(), isDefSelected))
+        {
+            state.ParentClassName = defaultParent;
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
+
+        const auto &classes = TEReflectionRegistry::Get().GetAllClasses();
+        for (const auto &pair : classes)
+        {
+            const TEString &clsName = pair.first;
+            if (clsName == defaultParent)
+                continue;
+            bool selected = (state.ParentClassName == clsName);
+            if (TimeGUI::Selectable(clsName.c_str(), selected))
+            {
+                state.ParentClassName = clsName;
+                AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+            }
+        }
+        TimeGUI::EndCombo();
     }
 }
 
-void DualViewAssetEditor::ValidateAndSyncScript(const TEString &assetPath, const TEString &script, EditorTab *tab)
+void DualViewAssetEditor::DrawVariableContainer(EditorTab &tab, DualViewTabState &state)
 {
-    if (m_IsSyncing)
-        return;
+    TimeGUI::TextColored(TEColor(0.35f, 0.85f, 1.0f, 1.0f), "Variables");
+    TimeGUI::Separator();
 
-    m_IsSyncing = true;
-    m_TabScripts[assetPath] = script;
+    // Auto-scaled Add Variable bar (never clips at any pane width)
+    float32 availW = TimeGUI::GetContentRegionAvail().x;
+    TimeGUI::SetNextItemWidth(availW);
+    TimeGUI::InputTextWithHint("##NewVarName", "Variable name...", state.NewVarName);
 
-    TEString parseErr;
-    OnScriptToGraph(script, m_WorkingGraph, parseErr);
-    if (tab)
+    float32 addBtnW = 64.0f;
+    float32 pickerW = availW - addBtnW - 44.0f;
+    if (pickerW < 80.0f)
+        pickerW = availW;
+    TimeGUI::SetNextItemWidth(pickerW);
+    EditorUtils::DrawTypePicker("##NewVarType", state.NewVarTypeName, &state.NewVarContainer, TETypeFilter_All,
+                                &state.NewVarKeyTypeName);
+    TimeGUI::SameLine();
+    if (EditorUtils::SuccessIconButton("Add##AddVar", "UI/AddIcon", TEVector2(addBtnW, 0.0f)))
     {
-        OnSyncScriptToAsset(*tab, script);
+        TEString trimmed = state.NewVarName.Trim();
+        if (!trimmed.IsEmpty())
+        {
+            DualViewVariable v;
+            v.Name = trimmed;
+            v.TypeName = state.NewVarTypeName.IsEmpty() ? "float" : state.NewVarTypeName;
+            v.Value = DataPropertyValue::CreateDefaultForType(v.TypeName, state.NewVarContainer, state.NewVarKeyTypeName);
+
+            bool replaced = false;
+            for (size_t i = 0; i < state.Variables.Num(); ++i)
+            {
+                if (state.Variables[i].Name == v.Name)
+                {
+                    state.Variables[i] = v;
+                    replaced = true;
+                    break;
+                }
+            }
+            if (!replaced)
+                state.Variables.Add(v);
+
+            AppendOutputLog(state, "[Var] Added " + v.Name + " (" + v.TypeName + ")");
+            OnVariablesChanged(tab, state);
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
     }
 
-    TEArray<CodeDiagnostic> diagnostics;
-    OnValidateScript(script, diagnostics);
-    if (diagnostics.IsEmpty() && !parseErr.IsEmpty())
+    TimeGUI::Separator();
+
+    // Variable list rendered via unified EditorUtils::DrawTypePicker + DrawPropertyValueEditor
+    int32 removeIdx = -1;
+    for (size_t i = 0; i < state.Variables.Num(); ++i)
     {
-        CodeDiagnostic diag;
-        diag.Line = 1;
-        diag.Column = 1;
-        diag.Length = 1;
-        diag.Message = parseErr;
-        if (parseErr.StartsWith("Line "))
+        DualViewVariable &var = state.Variables[i];
+        TimeGUI::PushID((int32)i + 5000);
+
+        // Side type-color notch pill + hover tooltip
+        TEVector2 cursorPos = TimeGUI::GetCursorScreenPos();
+        TEColor typeCol = EditorUtils::GetTypeColor(var.TypeName);
+        TimeGUI::GetWindowDrawList().AddRectFilled(
+            TEVector2(cursorPos.x, cursorPos.y + 3.0f),
+            TEVector2(cursorPos.x + 5.0f, cursorPos.y + 18.0f),
+            TimeGUI::ColorConvertFloat4ToU32(typeCol), 2.5f);
+        TimeGUI::Dummy(TEVector2(8.0f, 18.0f));
+        if (TimeGUI::IsItemHovered())
         {
-            int colonIdx = parseErr.Find(":");
-            if (colonIdx > 5)
+            TEString tip = var.Name + " (" + var.TypeName + ")";
+            TimeGUI::SetTooltip(tip.c_str());
+        }
+        TimeGUI::SameLine();
+
+        bool changed = false;
+        TEString editType = var.TypeName;
+        TEContainerKind editContainer = var.Value.Container;
+        TEString editKeyType = var.Value.GetKeyTypeName();
+        TimeGUI::SetNextItemWidth(92.0f);
+        if (EditorUtils::DrawTypePicker("VarType_" + TEString::FromInt((int32)i), editType, &editContainer,
+                                        TETypeFilter_All, &editKeyType))
+        {
+            var.TypeName = editType;
+            var.Value = DataPropertyValue::CreateDefaultForType(editType, editContainer, editKeyType);
+            changed = true;
+        }
+        TimeGUI::SameLine();
+        if (EditorUtils::DangerIconButton("##DelVar", "UI/DeleteIcon"))
+        {
+            removeIdx = (int32)i;
+        }
+
+        TimeGUI::Indent(12.0f);
+        float32 fieldW = Max(60.0f, TimeGUI::GetContentRegionAvail().x * 0.65f);
+        TimeGUI::SetNextItemWidth(fieldW);
+        if (EditorUtils::DrawPropertyValueEditor(var.Name, var.Value))
+        {
+            changed = true;
+        }
+        TimeGUI::Unindent(12.0f);
+
+        if (changed)
+        {
+            OnVariablesChanged(tab, state);
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
+
+        TimeGUI::PopID();
+    }
+
+    if (removeIdx >= 0)
+    {
+        AppendOutputLog(state, "[Var] Removed " + state.Variables[removeIdx].Name);
+        state.Variables.RemoveAt((size_t)removeIdx);
+        OnVariablesChanged(tab, state);
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+    }
+
+    if (state.Variables.IsEmpty())
+    {
+        TimeGUI::TextDisabled("No variables yet.");
+    }
+}
+
+void DualViewAssetEditor::DrawECSHierarchy(EditorTab &tab, DualViewTabState &state)
+{
+    TimeGUI::AlignTextToFramePadding();
+    TimeGUI::TextColored(TEColor(0.35f, 0.85f, 1.0f, 1.0f), "ECS Hierarchy");
+    TimeGUI::SameLine();
+    if (EditorUtils::SuccessIconButton("Add##AddECSComp", "UI/AddIcon"))
+    {
+        TimeGUI::OpenPopup("##AddECSComponentPopup");
+    }
+
+    if (TimeGUI::BeginPopup("##AddECSComponentPopup"))
+    {
+        TimeGUI::SetNextItemWidth(220.0f);
+        TimeGUI::InputTextWithHint("##CompFilter", "Search all components...", state.ComponentSearchFilter);
+        TimeGUI::Separator();
+
+        TimeGUI::BeginChild("##AddECSCompList", TEVector2(240.0f, 260.0f), false);
+        EntityManager *addEm = nullptr;
+        EntityID addRootId = 0;
+        if (AssetComponentContainer *container = GetAssetComponentContainer(tab))
+        {
+            container->EnsureInitialized("Root");
+            addEm = container->GetEntityManager();
+            addRootId = container->GetRootID();
+        }
+        else if (state.PreviewScene && state.PreviewEntity.IsValid())
+        {
+            addEm = &state.PreviewScene->GetEntityManager();
+            addRootId = state.PreviewEntity.GetID();
+        }
+        if (addEm && addRootId != 0)
+        {
+            EntityManager *em = addEm;
+            const auto &components = ComponentRegistry::Get().GetComponents();
+            TEArray<const ComponentMetadata *> sortedComps;
+            for (const auto &pair : components)
             {
-                int parsedLine = parseErr.Mid(5, static_cast<size_t>(colonIdx - 5)).ToInt();
-                if (parsedLine > 0)
-                    diag.Line = parsedLine;
+                const ComponentMetadata &meta = pair.second;
+                if (meta.IsInternal || !meta.Factory)
+                    continue;
+                if (!state.ComponentSearchFilter.IsEmpty() &&
+                    meta.DisplayName.ToLower().Find(state.ComponentSearchFilter.ToLower()) == -1 &&
+                    meta.ClassName.ToLower().Find(state.ComponentSearchFilter.ToLower()) == -1)
+                    continue;
+                if (!IsComponentAllowedInHierarchy(meta))
+                    continue;
+                sortedComps.Add(&meta);
+            }
+            sortedComps.Sort([](const ComponentMetadata *a, const ComponentMetadata *b) {
+                TEString la = a->DisplayName.IsEmpty() ? a->ClassName : a->DisplayName;
+                TEString lb = b->DisplayName.IsEmpty() ? b->ClassName : b->DisplayName;
+                return la < lb;
+            });
+
+            for (size_t i = 0; i < sortedComps.Num(); ++i)
+            {
+                const ComponentMetadata *meta = sortedComps[i];
+                TEString label = meta->DisplayName.IsEmpty() ? meta->ClassName : meta->DisplayName;
+                if (TimeGUI::Selectable(label.c_str()))
+                {
+                    if (em)
+                    {
+                        meta->Factory(em, addRootId);
+                        state.SelectedComponentClass = meta->ClassName;
+                        AppendOutputLog(state, "[ECS] Added component: " + label);
+                        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+                    }
+                    SyncCodeEditorReflection(tab, state);
+                    ValidateCodeEditor(tab, state, state.CodeEditor.GetText());
+                    TimeGUI::CloseCurrentPopup();
+                }
+            }
+            if (sortedComps.IsEmpty())
+            {
+                TimeGUI::TextDisabled("No matching components.");
             }
         }
-        diagnostics.Add(diag);
+        TimeGUI::EndChild();
+        TimeGUI::EndPopup();
     }
 
-    if (diagnostics.IsEmpty())
+    TimeGUI::Separator();
+
+    EntityManager *treeEm = nullptr;
+    EntityID treeRootId = 0;
+    if (AssetComponentContainer *container = GetAssetComponentContainer(tab))
     {
-        m_CompileError = "";
-        m_CodeEditor.ClearDiagnostics();
+        container->EnsureInitialized("Root");
+        treeEm = container->GetEntityManager();
+        treeRootId = container->GetRootID();
     }
-    else
+    else if (state.PreviewScene && state.PreviewEntity.IsValid())
     {
-        const CodeDiagnostic &first = diagnostics[0];
-        m_CompileError = "Line " + TEString::FromInt(first.Line) + ":" + TEString::FromInt(first.Column) + ": " + first.Message;
-        if (!first.Suggestion.IsEmpty())
+        treeEm = &state.PreviewScene->GetEntityManager();
+        treeRootId = state.PreviewEntity.GetID();
+    }
+
+    if (!treeEm || treeRootId == 0)
+    {
+        TimeGUI::TextDisabled("No preview entity.");
+        return;
+    }
+
+    TEString rootLabel = "Root";
+    int32 rootFlags = TimeGUITreeNodeFlags_DefaultOpen | TimeGUITreeNodeFlags_OpenOnArrow;
+    if (state.SelectedComponentClass.IsEmpty())
+    {
+        rootFlags |= TimeGUITreeNodeFlags_Selected;
+    }
+    bool rootOpen = TimeGUI::TreeNodeEx(rootLabel.c_str(), rootFlags);
+    if (TimeGUI::IsItemClicked())
+    {
+        state.SelectedComponentClass = "";
+    }
+    if (rootOpen)
+    {
+        EntityManager *em = treeEm;
+        if (em)
         {
-            m_CompileError += " [Suggestion: " + first.Suggestion + "]";
+            TEArray<TComponent *> comps = em->GetAllComponents(treeRootId);
+            int32 visibleCount = 0;
+            TComponent *pendingRemoveComp = nullptr;
+            TEString pendingRemoveName;
+
+            if (TimeGUI::BeginTable("##ECSCompTable", 3,
+                                    TimeGUITableFlags_SizingFixedFit | TimeGUITableFlags_NoBordersInBody))
+            {
+                TimeGUI::TableSetupColumn("Component", TimeGUITableColumnFlags_WidthStretch);
+                TimeGUI::TableSetupColumn("Vis", TimeGUITableColumnFlags_WidthFixed, 24.0f);
+                TimeGUI::TableSetupColumn("Del", TimeGUITableColumnFlags_WidthFixed, 26.0f);
+
+                for (size_t i = 0; i < comps.Num(); ++i)
+                {
+                    TComponent *comp = comps[i];
+                    if (!comp)
+                        continue;
+                    TEString clsName = comp->GetClassName();
+                    const ComponentMetadata *meta = ComponentRegistry::Get().GetMetadata(clsName);
+                    if (meta && meta->IsInternal)
+                        continue;
+                    ++visibleCount;
+
+                    bool isInherited = false;
+                    for (size_t h = 0; h < state.InheritedComponents.Num(); ++h)
+                    {
+                        if (state.InheritedComponents[h] == clsName)
+                        {
+                            isInherited = true;
+                            break;
+                        }
+                    }
+
+                    bool isHidden = state.HiddenComponents.Contains(clsName);
+                    TEString displayName = (meta && !meta->DisplayName.IsEmpty()) ? meta->DisplayName : clsName;
+                    if (isInherited)
+                    {
+                        displayName += " (Inherited)";
+                    }
+                    bool isSelected = (state.SelectedComponentClass == clsName);
+
+                    TimeGUI::TableNextRow();
+                    TimeGUI::PushID((int32)i + 7000);
+
+                    TimeGUI::TableNextColumn();
+                    if (isHidden)
+                    {
+                        TimeGUI::PushStyleColor(TimeGUICol_Text, TEColor(0.50f, 0.54f, 0.60f, 0.80f));
+                    }
+
+                    if (TimeGUI::Selectable(displayName.c_str(), isSelected, 0, TEVector2(0.0f, 0.0f)))
+                    {
+                        state.SelectedComponentClass = clsName;
+                    }
+
+                    if (isHidden)
+                    {
+                        TimeGUI::PopStyleColor();
+                    }
+
+                    if (TimeGUI::BeginPopupContextItem("##ECSCompCtx"))
+                    {
+                        if (TimeGUI::MenuItem(isHidden ? "Show in Preview" : "Hide in Preview"))
+                        {
+                            if (isHidden)
+                                state.HiddenComponents.Remove(clsName);
+                            else
+                                state.HiddenComponents.Add(clsName);
+                        }
+                        if (!isInherited && TimeGUI::MenuItem("Remove Component"))
+                        {
+                            pendingRemoveComp = comp;
+                            pendingRemoveName = clsName;
+                        }
+                        TimeGUI::EndPopup();
+                    }
+
+                    TimeGUI::TableNextColumn();
+                    if (TimeGUI::SmallButton(isHidden ? "H##Vis" : "V##Vis"))
+                    {
+                        if (isHidden)
+                            state.HiddenComponents.Remove(clsName);
+                        else
+                            state.HiddenComponents.Add(clsName);
+                    }
+                    if (TimeGUI::IsItemHovered())
+                    {
+                        TimeGUI::SetTooltip(isHidden ? "Hidden in Preview (click to show)"
+                                                     : "Visible in Preview (click to hide)");
+                    }
+
+                    TimeGUI::TableNextColumn();
+                    if (!isInherited)
+                    {
+                        if (EditorUtils::DangerIconButton("##RmComp", "UI/DeleteIcon"))
+                        {
+                            pendingRemoveComp = comp;
+                            pendingRemoveName = clsName;
+                        }
+                        if (TimeGUI::IsItemHovered())
+                        {
+                            TimeGUI::SetTooltip("Remove Component");
+                        }
+                    }
+
+                    TimeGUI::PopID();
+                }
+
+                TimeGUI::EndTable();
+            }
+
+            if (pendingRemoveComp)
+            {
+                em->RemoveComponentInstance(treeRootId, pendingRemoveComp);
+                state.HiddenComponents.Remove(pendingRemoveName);
+                if (state.SelectedComponentClass == pendingRemoveName)
+                {
+                    state.SelectedComponentClass = "";
+                }
+                AppendOutputLog(state, "[ECS] Removed component: " + pendingRemoveName);
+                AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+                SyncCodeEditorReflection(tab, state);
+                ValidateCodeEditor(tab, state, state.CodeEditor.GetText());
+            }
+
+            if (visibleCount == 0)
+            {
+                TimeGUI::TextDisabled("Root only (no components)");
+            }
         }
-        m_CodeEditor.SetDiagnostics(diagnostics);
+        TimeGUI::TreePop();
+    }
+}
+
+void DualViewAssetEditor::DrawSelectedComponentInspector(EditorTab &tab, DualViewTabState &state)
+{
+    if (state.SelectedComponentClass.IsEmpty())
+        return;
+
+    EntityManager *em = nullptr;
+    EntityID rootId = 0;
+    if (AssetComponentContainer *container = GetAssetComponentContainer(tab))
+    {
+        container->EnsureInitialized("Root");
+        em = container->GetEntityManager();
+        rootId = container->GetRootID();
+    }
+    else if (state.PreviewScene && state.PreviewEntity.IsValid())
+    {
+        em = &state.PreviewScene->GetEntityManager();
+        rootId = state.PreviewEntity.GetID();
+    }
+    if (!em || rootId == 0)
+        return;
+
+    TEArray<TComponent *> comps = em->GetAllComponents(rootId);
+    TComponent *target = nullptr;
+    for (size_t i = 0; i < comps.Num(); ++i)
+    {
+        if (comps[i] && comps[i]->GetClassName() == state.SelectedComponentClass)
+        {
+            target = comps[i];
+            break;
+        }
+    }
+    if (!target)
+        return;
+
+    const ComponentMetadata *meta = ComponentRegistry::Get().GetMetadata(state.SelectedComponentClass);
+    if (!meta)
+        return;
+
+    TimeGUI::Separator();
+    TEString title = meta->DisplayName.IsEmpty() ? meta->ClassName : meta->DisplayName;
+    TimeGUI::TextColored(TEColor(0.35f, 0.85f, 1.0f, 1.0f), "%s", title.c_str());
+    TimeGUI::Separator();
+
+    if (meta->Properties.IsEmpty())
+    {
+        TimeGUI::TextDisabled("No editable properties.");
+        return;
     }
 
-    m_ScriptIsDirty = false;
-    m_IsSyncing = false;
+    for (size_t i = 0; i < meta->Properties.Num(); ++i)
+    {
+        const PropertyMetadata &prop = meta->Properties[i];
+        if (prop.Condition && !prop.Condition(target))
+            continue;
+        if (prop.DrawFunc && prop.DrawFunc(target, prop.DisplayName.IsEmpty() ? prop.Name : prop.DisplayName))
+        {
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
+    }
+}
+
+void DualViewAssetEditor::SyncCodeEditorReflection(EditorTab &tab, DualViewTabState &state)
+{
+    TEArray<CodeCompletionItem> items;
+    TESet<TEString> seenLabels;
+
+    auto addItem = [&](const TEString &label, const TEString &insertText, const TEString &detail,
+                       ECodeCompletionKind kind) {
+        if (label.IsEmpty() || seenLabels.Contains(label))
+            return;
+        seenLabels.Add(label);
+        CodeCompletionItem item;
+        item.Label = label;
+        item.InsertText = insertText.IsEmpty() ? label : insertText;
+        item.Detail = detail;
+        item.Kind = kind;
+        items.Add(item);
+    };
+
+    EntityManager *em = nullptr;
+    EntityID rootId = 0;
+    if (AssetComponentContainer *container = GetAssetComponentContainer(tab))
+    {
+        container->EnsureInitialized("Root");
+        em = container->GetEntityManager();
+        rootId = container->GetRootID();
+    }
+    else if (state.PreviewScene && state.PreviewEntity.IsValid())
+    {
+        em = &state.PreviewScene->GetEntityManager();
+        rootId = state.PreviewEntity.GetID();
+    }
+
+    // 1. Reflect attached components (+ parent class chain) -> properties & functions
+    if (em && rootId != 0)
+    {
+        TEArray<TComponent *> comps = em->GetAllComponents(rootId);
+        for (size_t i = 0; i < comps.Num(); ++i)
+        {
+            if (!comps[i])
+                continue;
+            TEString clsName = comps[i]->GetClassName();
+            addItem(clsName, clsName, "Attached ECS Component", ECodeCompletionKind::Type);
+
+            const TEClass *cls = TEReflectionRegistry::Get().FindClass(clsName);
+            while (cls)
+            {
+                addItem(cls->GetName(), cls->GetName(), "ECS Component Class", ECodeCompletionKind::Type);
+                for (const auto &prop : cls->GetProperties())
+                {
+                    addItem(prop.GetName(), prop.GetName(),
+                            cls->GetName() + "." + prop.GetName() + " : " + prop.GetTypeName(),
+                            ECodeCompletionKind::Property);
+                }
+                for (const auto &fn : cls->GetMethods())
+                {
+                    addItem(fn.Name, fn.Name + "()", cls->GetName() + "::" + fn.Name + "()",
+                            ECodeCompletionKind::Function);
+                }
+                TEString parentName = cls->GetParentName();
+                cls = parentName.IsEmpty() ? nullptr : TEReflectionRegistry::Get().FindClass(parentName);
+            }
+        }
+    }
+
+    // 2. Also suggest all registered ECS component types for GetComponent / has_component
+    const auto &allMeta = ComponentRegistry::Get().GetComponents();
+    for (const auto &pair : allMeta)
+    {
+        const ComponentMetadata &meta = pair.second;
+        if (meta.IsInternal)
+            continue;
+        addItem(meta.ClassName, meta.ClassName,
+                meta.DisplayName.IsEmpty() ? "ECS Component" : meta.DisplayName, ECodeCompletionKind::Type);
+    }
+
+    state.CodeEditor.SetExtraCompletions(items);
+}
+
+void DualViewAssetEditor::ValidateCodeEditor(EditorTab &tab, DualViewTabState &state, const TEString &src)
+{
+    TEArray<CodeDiagnostic> diags =
+        TScriptAutoComplete::ValidateTScript(src, AllowClassDeclInCode(), AllowTopLevelVarInCode());
+
+    // Build set of attached component classes (+ their reflected parent classes, e.g. CollisionComponent)
+    TESet<TEString> attachedClasses;
+    EntityManager *em = nullptr;
+    EntityID rootId = 0;
+    if (AssetComponentContainer *container = GetAssetComponentContainer(tab))
+    {
+        container->EnsureInitialized("Root");
+        em = container->GetEntityManager();
+        rootId = container->GetRootID();
+    }
+    else if (state.PreviewScene && state.PreviewEntity.IsValid())
+    {
+        em = &state.PreviewScene->GetEntityManager();
+        rootId = state.PreviewEntity.GetID();
+    }
+
+    if (em && rootId != 0)
+    {
+        TEArray<TComponent *> comps = em->GetAllComponents(rootId);
+        for (size_t i = 0; i < comps.Num(); ++i)
+        {
+            if (!comps[i])
+                continue;
+            TEString clsName = comps[i]->GetClassName();
+            attachedClasses.Add(clsName);
+            const TEClass *cls = TEReflectionRegistry::Get().FindClass(clsName);
+            while (cls)
+            {
+                attachedClasses.Add(cls->GetName());
+                TEString parentName = cls->GetParentName();
+                cls = parentName.IsEmpty() ? nullptr : TEReflectionRegistry::Get().FindClass(parentName);
+            }
+        }
+    }
+
+    // Build set of all known ECS component class names from ComponentRegistry
+    const auto &allMeta = ComponentRegistry::Get().GetComponents();
+    if (!allMeta.IsEmpty() && UsesECSTree())
+    {
+        TEArray<TEString> lines = src.Split('\n');
+        for (size_t li = 0; li < lines.Num(); ++li)
+        {
+            const TEString &line = lines[li];
+            int32 commentPos = line.Find("//");
+            TEString codePart = (commentPos != -1) ? line.Substr(0, commentPos) : line;
+
+            size_t pos = 0;
+            while (pos < codePart.Length())
+            {
+                char c = codePart[pos];
+                bool isIdentStart = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
+                if (!isIdentStart)
+                {
+                    ++pos;
+                    continue;
+                }
+                size_t start = pos;
+                while (pos < codePart.Length())
+                {
+                    char ch = codePart[pos];
+                    bool isIdent = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+                                   (ch >= '0' && ch <= '9') || ch == '_';
+                    if (!isIdent)
+                        break;
+                    ++pos;
+                }
+                TEString token = codePart.Substr(start, pos - start);
+                if (allMeta.Contains(token) && !attachedClasses.Contains(token))
+                {
+                    CodeDiagnostic d;
+                    d.Line = TECast<int>(li) + 1;
+                    d.Column = TECast<int>(start) + 1;
+                    d.Length = TECast<int>(token.Length());
+                    d.IsWarning = true;
+                    d.Message = "Component '" + token + "' is not attached to this asset's ECS Hierarchy.";
+                    d.Suggestion = "Attach " + token + " in ECS Hierarchy or guard with has_component(\"" + token +
+                                   "\").";
+                    diags.Add(d);
+                }
+            }
+        }
+    }
+
+    state.CodeEditor.SetDiagnostics(diags);
+}
+
+void DualViewAssetEditor::DrawClassDefaults(EditorTab &tab, DualViewTabState &state)
+{
+    TimeGUI::TextColored(TEColor(0.35f, 0.85f, 1.0f, 1.0f), "Class Defaults");
+    TimeGUI::Separator();
+
+    struct ReflectedEntry
+    {
+        const TEProperty *Prop = nullptr;
+        void *Instance = nullptr;
+        TEString DisplayCategory;
+    };
+
+    TEArray<TEString> categoryOrder;
+    TEMap<TEString, TEArray<ReflectedEntry>> grouped;
+
+    auto collectClassProps = [&](const TEClass *cls, void *instance, const TEString &fallbackCategory) {
+        if (!cls)
+            return;
+        const auto &props = cls->GetProperties();
+        for (size_t i = 0; i < props.Num(); ++i)
+        {
+            const TEProperty &prop = props[i];
+            if (instance && !prop.ShouldDisplay(instance))
+                continue;
+
+            TEString rawCat = prop.GetCategory();
+            TEString displayCat = rawCat;
+            if (displayCat.IsEmpty())
+                displayCat = fallbackCategory;
+            else if (displayCat.StartsWith("Asset:"))
+                displayCat = "Assets";
+
+            if (!grouped.Contains(displayCat))
+            {
+                categoryOrder.Add(displayCat);
+                grouped[displayCat] = TEArray<ReflectedEntry>();
+            }
+            ReflectedEntry entry;
+            entry.Prop = &prop;
+            entry.Instance = instance;
+            entry.DisplayCategory = displayCat;
+            grouped[displayCat].Add(entry);
+        }
+    };
+
+    // 1. Asset's own reflected TE_PROPERTY fields
+    TEString className = GetReflectedClassName();
+    if (className.IsEmpty())
+        className = state.ParentClassName;
+    const TEClass *assetCls = className.IsEmpty() ? nullptr : TEReflectionRegistry::Get().FindClass(className);
+    Asset *asset = GetClassDefaultsAsset(tab);
+    collectClassProps(assetCls, asset, "General");
+
+    // 2. Attached ECS components' reflected TE_PROPERTY fields (grouped category-wise)
+    if (AssetComponentContainer *container = GetAssetComponentContainer(tab))
+    {
+        container->EnsureInitialized("Root");
+        EntityManager *em = container->GetEntityManager();
+        EntityID rootId = container->GetRootID();
+        if (em && rootId != 0)
+        {
+            TEArray<TComponent *> comps = em->GetAllComponents(rootId);
+            for (size_t i = 0; i < comps.Num(); ++i)
+            {
+                if (!comps[i])
+                    continue;
+                const TEClass *compCls = TEReflectionRegistry::Get().FindClass(comps[i]->GetClassName());
+                TEString fallbackCat = comps[i]->GetClassName();
+                collectClassProps(compCls, comps[i], fallbackCat);
+            }
+        }
+    }
+
+    if (categoryOrder.IsEmpty())
+    {
+        TimeGUI::TextDisabled("No reflected properties.");
+        return;
+    }
+
+    int32 widgetIdCounter = 9000;
+    for (size_t ci = 0; ci < categoryOrder.Num(); ++ci)
+    {
+        const TEString &catName = categoryOrder[ci];
+        auto *entries = grouped.Find(catName);
+        if (!entries || entries->IsEmpty())
+            continue;
+
+        if (TimeGUI::CollapsingHeader(catName.c_str(), TimeGUITreeNodeFlags_DefaultOpen))
+        {
+            TEString tableId = "##ClassDefaultsTable_" + catName;
+            if (TimeGUI::BeginTable(tableId.c_str(), 2, TimeGUITableFlags_SizingStretchProp))
+            {
+                TimeGUI::TableSetupColumn("Property", TimeGUITableColumnFlags_WidthStretch, 0.44f);
+                TimeGUI::TableSetupColumn("Value", TimeGUITableColumnFlags_WidthStretch, 0.56f);
+
+                for (size_t i = 0; i < entries->Num(); ++i)
+                {
+                    const ReflectedEntry &entry = (*entries)[i];
+                    const TEProperty &prop = *entry.Prop;
+                    TEString label = prop.GetDisplayName().IsEmpty() ? prop.GetName() : prop.GetDisplayName();
+
+                    TimeGUI::TableNextRow();
+                    TimeGUI::TableNextColumn();
+                    TimeGUI::AlignTextToFramePadding();
+                    TimeGUI::Text("%s", label.c_str());
+
+                    TimeGUI::TableNextColumn();
+                    if (entry.Instance)
+                    {
+                        TimeGUI::PushID(widgetIdCounter++);
+                        TimeGUI::SetNextItemWidth(-1.0f);
+                        void *memberAddr = reinterpret_cast<uint8 *>(entry.Instance) + prop.GetOffset();
+                        TEString widgetLabel = "##" + label;
+                        bool modified = false;
+
+                        if (prop.HasDrawFunc())
+                        {
+                            modified = prop.Draw(entry.Instance, widgetLabel);
+                        }
+                        else if (prop.GetCategory().StartsWith("Asset:"))
+                        {
+                            modified = EditorUtils::DrawAssetPathPicker(
+                                widgetLabel, *reinterpret_cast<TEString *>(memberAddr), prop.GetCategory().Mid(6));
+                        }
+                        else if (prop.GetTypeId() != TE_INVALID_TYPE_ID &&
+                                 TEPropertyDrawerRegistry::Get().HasTypeDrawer(prop.GetTypeId()))
+                        {
+                            modified = TEPropertyDrawerRegistry::Get().DrawByTypeId(
+                                prop.GetTypeId(), memberAddr, widgetLabel, prop.GetContainerKind(), prop.GetKeyTypeId());
+                        }
+                        else if (TEPropertyDrawerRegistry::Get().DrawByTypeName(
+                                     prop.GetTypeName(), memberAddr, widgetLabel, prop.GetContainerKind()))
+                        {
+                            modified = true;
+                        }
+                        else if (const TEReflectedEnum *en =
+                                     TEReflectionRegistry::Get().FindEnum(prop.GetTypeName()))
+                        {
+                            int64 currentVal = 0;
+                            size_t sz = prop.GetSize();
+                            if (sz == 1)
+                                currentVal = static_cast<int64>(*reinterpret_cast<uint8 *>(memberAddr));
+                            else if (sz == 2)
+                                currentVal = static_cast<int64>(*reinterpret_cast<uint16 *>(memberAddr));
+                            else if (sz == 4)
+                                currentVal = static_cast<int64>(*reinterpret_cast<int32 *>(memberAddr));
+                            else if (sz == 8)
+                                currentVal = *reinterpret_cast<int64 *>(memberAddr);
+
+                            TEString preview = en->FindNameByValue(currentVal);
+                            if (preview.IsEmpty())
+                                preview = TEString::FromInt(static_cast<int32>(currentVal));
+
+                            if (TimeGUI::BeginCombo(widgetLabel.c_str(), preview.c_str()))
+                            {
+                                for (size_t ei = 0; ei < en->Entries.Num(); ++ei)
+                                {
+                                    const auto &e = en->Entries[ei];
+                                    TEString itemLabel = e.DisplayName.IsEmpty() ? e.Name : e.DisplayName;
+                                    bool selected = (e.Value == currentVal);
+                                    if (TimeGUI::Selectable(itemLabel.c_str(), selected))
+                                    {
+                                        if (sz == 1)
+                                            *reinterpret_cast<uint8 *>(memberAddr) = static_cast<uint8>(e.Value);
+                                        else if (sz == 2)
+                                            *reinterpret_cast<uint16 *>(memberAddr) = static_cast<uint16>(e.Value);
+                                        else if (sz == 4)
+                                            *reinterpret_cast<int32 *>(memberAddr) = static_cast<int32>(e.Value);
+                                        else if (sz == 8)
+                                            *reinterpret_cast<int64 *>(memberAddr) = e.Value;
+                                        modified = true;
+                                    }
+                                    if (selected)
+                                        TimeGUI::SetItemDefaultFocus();
+                                }
+                                TimeGUI::EndCombo();
+                            }
+                        }
+                        else
+                        {
+                            DataPropertyValue val;
+                            if (prop.ToDataValue(entry.Instance, val))
+                            {
+                                if (EditorUtils::DrawPropertyValueEditor(widgetLabel, val))
+                                {
+                                    prop.FromDataValue(entry.Instance, val);
+                                    modified = true;
+                                }
+                            }
+                        }
+
+                        if (modified)
+                        {
+                            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+                        }
+                        TimeGUI::PopID();
+                    }
+                    else
+                    {
+                        TimeGUI::TextDisabled("(%s)", prop.GetTypeName().c_str());
+                    }
+                }
+                TimeGUI::EndTable();
+            }
+        }
+    }
+}
+
+void DualViewAssetEditor::DrawOutputLog(DualViewTabState &state)
+{
+    TimeGUI::TextColored(TEColor(0.35f, 0.85f, 1.0f, 1.0f), "Output Log");
+    TimeGUI::SameLine();
+    if (TimeGUI::SmallButton("Clear##OutLog"))
+    {
+        state.OutputLogs.Clear();
+    }
+    TimeGUI::Separator();
+
+    const auto &diags = state.CodeEditor.GetDiagnostics();
+    for (size_t i = 0; i < diags.Num(); ++i)
+    {
+        const auto &d = diags[i];
+        TEColor col = d.IsWarning ? TEColor(1.0f, 0.82f, 0.25f, 1.0f) : TEColor(1.0f, 0.35f, 0.35f, 1.0f);
+        TimeGUI::TextColored(col, "[Line %d] %s", d.Line, d.Message.c_str());
+    }
+
+    for (size_t i = 0; i < state.OutputLogs.Num(); ++i)
+    {
+        TimeGUI::TextDisabled("%s", state.OutputLogs[i].c_str());
+    }
+
+    if (diags.IsEmpty() && state.OutputLogs.IsEmpty())
+    {
+        TimeGUI::TextDisabled("Ready. Zero syntax errors.");
+    }
+}
+
+void DualViewAssetEditor::DrawEditor(EditorTab &tab)
+{
+    DualViewTabState &state = GetOrCreateTabState(tab);
+
+    // Top toolbar
+    TimeGUI::TextColored(TEColor(0.25f, 0.85f, 1.0f, 1.0f), "%s", GetAssetType().c_str());
+    TimeGUI::SameLine();
+    TimeGUI::TextDisabled("(%s)", tab.Title.c_str());
+    TimeGUI::SameLine();
+
+    if (!AllowClassDeclInCode())
+    {
+        DrawParentClassPicker(tab, state);
+        TimeGUI::SameLine();
+    }
+
+    if (EditorUtils::SuccessIconButton("Save", "UI/SaveIcon"))
+    {
+        if (SaveTab(tab))
+        {
+            AppendOutputLog(state, "[Save] Saved " + tab.Title);
+        }
+    }
+    TimeGUI::SameLine();
+    if (TimeGUI::Button("Validate"))
+    {
+        auto diags = TScriptAutoComplete::ValidateTScript(
+            state.CodeEditor.GetText(), AllowClassDeclInCode(), AllowTopLevelVarInCode());
+        state.CodeEditor.SetDiagnostics(diags);
+        if (!UsesMultiPaneLayout())
+        {
+            state.ShowDiagnostics = true;
+            state.CodeEditor.SetShowDiagnosticsPanel(true);
+        }
+        AppendOutputLog(state, diags.IsEmpty() ? "[Validate] OK (0 errors)"
+                                               : ("[Validate] " + TEString::FromInt((int32)diags.Num()) + " issue(s)"));
+    }
+    if (!UsesMultiPaneLayout())
+    {
+        TimeGUI::SameLine();
+        if (TimeGUI::Checkbox("Diagnostics", &state.ShowDiagnostics))
+        {
+            state.CodeEditor.SetShowDiagnosticsPanel(state.ShowDiagnostics);
+        }
+    }
+
+    OnDrawToolbar(tab, state);
+    TimeGUI::Separator();
+
+    TEVector2 avail = TimeGUI::GetContentRegionAvail();
+
+    if (UsesMultiPaneLayout())
+    {
+        float32 leftWidth = avail.x * 0.22f;
+        float32 centerWidth = avail.x * 0.44f;
+        if (leftWidth < 210.0f)
+            leftWidth = 210.0f;
+        if (centerWidth < 260.0f)
+            centerWidth = 260.0f;
+
+        // Column 1: Left (ECS Tree + Variables, or Variables + Class Defaults)
+        TimeGUI::BeginChild("##DualViewLeftCol", TEVector2(leftWidth, 0.0f), false);
+        if (UsesECSTree())
+        {
+            float32 ecsH = avail.y * 0.42f;
+            if (ecsH < 150.0f)
+                ecsH = 150.0f;
+            TimeGUI::BeginChild("##DualViewECSTree", TEVector2(0.0f, ecsH), true);
+            DrawECSHierarchy(tab, state);
+            TimeGUI::EndChild();
+
+            TimeGUI::BeginChild("##DualViewVarContainer", TEVector2(0.0f, 0.0f), true);
+            DrawVariableContainer(tab, state);
+            TimeGUI::EndChild();
+        }
+        else
+        {
+            float32 varH = avail.y * 0.60f;
+            if (varH < 160.0f)
+                varH = 160.0f;
+            TimeGUI::BeginChild("##DualViewVarContainer", TEVector2(0.0f, varH), true);
+            DrawVariableContainer(tab, state);
+            TimeGUI::EndChild();
+
+            TimeGUI::BeginChild("##DualViewClassDefaults", TEVector2(0.0f, 0.0f), true);
+            DrawClassDefaults(tab, state);
+            TimeGUI::EndChild();
+        }
+        TimeGUI::EndChild();
+
+        TimeGUI::SameLine();
+
+        // Column 2: Center (Top = TScript Code Editor, Bottom = Output Log)
+        TimeGUI::BeginChild("##DualViewCenterCol", TEVector2(centerWidth, 0.0f), false);
+        float32 codeHeight = avail.y * 0.72f;
+        if (codeHeight < 180.0f)
+            codeHeight = 180.0f;
+        TimeGUI::BeginChild("##DualViewCodePane", TEVector2(0.0f, codeHeight), true);
+        state.CodeEditor.DrawSelf();
+        TimeGUI::EndChild();
+
+        TimeGUI::BeginChild("##DualViewOutputLog", TEVector2(0.0f, 0.0f), true);
+        OnDrawMiddleBottom(tab, state);
+        TimeGUI::EndChild();
+        TimeGUI::EndChild();
+
+        TimeGUI::SameLine();
+
+        // Column 3: Right (Top = Preview Viewport, Bottom = Domain Manager / Inspector)
+        TimeGUI::BeginChild("##DualViewRightCol", TEVector2(0.0f, 0.0f), false);
+        if (HasPreview())
+        {
+            float32 previewH = avail.y * 0.48f;
+            if (previewH < 180.0f)
+                previewH = 180.0f;
+            TimeGUI::BeginChild("##DualViewPreviewPane", TEVector2(0.0f, previewH), true);
+            OnDrawPreview(tab, state);
+            TimeGUI::EndChild();
+        }
+        TimeGUI::BeginChild("##DualViewBottomRightPane", TEVector2(0.0f, 0.0f), true);
+        OnDrawBottomRight(tab, state);
+        TimeGUI::EndChild();
+        TimeGUI::EndChild();
+        return;
+    }
+
+    // 2-pane split layout:
+    // Left  = Top: UICodeEdit, Bottom: Output Log
+    // Right = Top: Compact Preview Viewport (if HasPreview), Bottom: Inspector / Variable Container
+    float32 leftWidth = avail.x * 0.60f;
+    if (leftWidth < 260.0f)
+        leftWidth = 260.0f;
+    if (leftWidth > avail.x - 220.0f && avail.x > 440.0f)
+        leftWidth = avail.x - 220.0f;
+
+    TimeGUI::BeginChild("##DualViewLeftCol", TEVector2(leftWidth, 0.0f), false);
+    float32 codeHeight = avail.y * 0.72f;
+    if (codeHeight < 180.0f)
+        codeHeight = 180.0f;
+    TimeGUI::BeginChild("##DualViewCodePane", TEVector2(0.0f, codeHeight), true);
+    state.CodeEditor.DrawSelf();
+    TimeGUI::EndChild();
+
+    TimeGUI::BeginChild("##DualViewOutputLog", TEVector2(0.0f, 0.0f), true);
+    DrawOutputLog(state);
+    TimeGUI::EndChild();
+    TimeGUI::EndChild();
+
+    TimeGUI::SameLine();
+
+    TimeGUI::BeginChild("##DualViewRightCol", TEVector2(0.0f, 0.0f), false);
+    if (HasPreview())
+    {
+        float32 previewH = avail.y * 0.38f;
+        if (previewH < 160.0f)
+            previewH = 160.0f;
+        if (previewH > 260.0f)
+            previewH = 260.0f;
+        TimeGUI::BeginChild("##DualViewPreviewPane", TEVector2(0.0f, previewH), true);
+        OnDrawPreview(tab, state);
+        TimeGUI::EndChild();
+    }
+    TimeGUI::BeginChild("##DualViewBottomRightPane", TEVector2(0.0f, 0.0f), true);
+    OnDrawBottomRight(tab, state);
+    TimeGUI::EndChild();
+    TimeGUI::EndChild();
 }

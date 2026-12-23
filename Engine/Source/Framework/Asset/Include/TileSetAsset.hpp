@@ -58,9 +58,12 @@ struct TerrainAutotileRule
     TEMap<uint8_t, int> BitmaskToTileMap;
 };
 
+TE_CLASS()
 class TE_API TileSetAsset : public Asset
 {
 public:
+    GENERATED_BODY(TileSetAsset)
+
     TileSetAsset();
     TileSetAsset(const TEString &name);
     virtual ~TileSetAsset() override = default;

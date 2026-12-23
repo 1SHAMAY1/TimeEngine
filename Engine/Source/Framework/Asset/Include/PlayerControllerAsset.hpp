@@ -4,9 +4,12 @@
 #include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
 
+TE_CLASS()
 class TE_API PlayerControllerAsset : public Asset
 {
 public:
+    GENERATED_BODY(PlayerControllerAsset)
+
     PlayerControllerAsset() = default;
     virtual ~PlayerControllerAsset() override = default;
 
@@ -63,24 +66,29 @@ public:
     AssetComponentContainer &GetComponents() { return m_Components; }
     const AssetComponentContainer &GetComponents() const { return m_Components; }
 
+    TE_PROPERTY(DisplayName = "Input Mapping Context", Category = "Asset:InputMappingContext")
+    TEString m_MappingContextPath = "";
+
+    TE_PROPERTY(DisplayName = "Look At Cursor")
+    bool m_bEnableLookAtCursor = false;
+
+    TE_PROPERTY(DisplayName = "Deadzone")
+    float m_Deadzone = 0.15f;
+
 private:
     AssetComponentContainer m_Components;
     AssetHandle m_Handle = 0;
     TEString m_Name = "NewPlayerController";
-    TEString m_MappingContextPath = "";
-    bool m_bEnableLookAtCursor = false;
-    float m_Deadzone = 0.15f;
     TEString m_SourceText =
-        "// TimeEngine PlayerController Script\n"
-        "class GamePlayerController : TComponent\n\n"
-        "    float move_speed = 250.00\n"
-        "    bool input_enabled = true\n\n"
-        "    on_ready() {\n"
-        "        Controller.SetInputEnabled(input_enabled)\n"
-        "    }\n\n"
-        "    on_action(string actionName) {\n"
-        "        if (actionName == \"Jump\") {\n"
-        "            TE_CORE_INFO(\"Jump action triggered\")\n"
-        "        }\n"
-        "    }\n";
+        "// PlayerController - TScript\n"
+        "// Variables are declared in the Variables panel (Bottom-Left).\n"
+        "// ECS components are managed in the ECS Hierarchy (Top-Left).\n\n"
+        "on_ready() {\n"
+        "    InputEnabled = true;\n"
+        "}\n\n"
+        "on_action(string actionName) {\n"
+        "    if (actionName == \"Jump\") {\n"
+        "        TE_CORE_INFO(\"Jump action triggered\");\n"
+        "    }\n"
+        "}\n";
 };

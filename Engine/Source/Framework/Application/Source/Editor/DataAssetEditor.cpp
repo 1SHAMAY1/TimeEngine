@@ -12,7 +12,15 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
     if (!dataAsset)
     {
         dataAsset = CreateRef<DataAsset>();
-        dataAsset->LoadFromFile(tab.AssetPath);
+        bool loaded = !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) &&
+                      dataAsset->LoadFromFile(tab.AssetPath);
+        if (!loaded)
+        {
+            TEString stem = tab.AssetPath.IsEmpty() ? GetAssetType() : tab.AssetPath.GetStem();
+            dataAsset->SetName(stem);
+            dataAsset->SetDataAssetTypeName(GetAssetType());
+            PopulateDefaultProperties(*dataAsset);
+        }
         tab.LoadedAsset = dataAsset;
     }
     if (!dataAsset)
@@ -27,20 +35,23 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
     static TEString s_NewPropName = "";
     static TEString s_SelectedTypeName = "Float";
     static TEContainerKind s_SelectedContainer = TEContainerKind::Single;
+    static TEString s_SelectedKeyType = "String";
 
     // Add Property Section (Unified Reflection Type Picker)
     TimeGUI::Text("Add Property:");
     TimeGUI::SetNextItemWidth(160.0f);
     TimeGUI::InputTextWithHint("##NewPropName", "Property Name...", s_NewPropName);
     TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(180.0f);
-    EditorUtils::DrawTypePicker("DataAssetNewProp", s_SelectedTypeName, &s_SelectedContainer, TETypeFilter_All);
+    TimeGUI::SetNextItemWidth(160.0f);
+    EditorUtils::DrawTypePicker("DataAssetNewProp", s_SelectedTypeName, &s_SelectedContainer, TETypeFilter_All,
+                                &s_SelectedKeyType);
     TimeGUI::SameLine();
     if (EditorUtils::SuccessIconButton("Add Property", "UI/AddIcon"))
     {
         if (!s_NewPropName.empty())
         {
-            DataPropertyValue prop = DataPropertyValue::CreateDefaultForType(s_SelectedTypeName, s_SelectedContainer);
+            DataPropertyValue prop =
+                DataPropertyValue::CreateDefaultForType(s_SelectedTypeName, s_SelectedContainer, s_SelectedKeyType);
             dataAsset->SetProperty(s_NewPropName, prop);
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
             s_NewPropName.Clear();
@@ -62,27 +73,71 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
     TEArray<TEString> propsToRemove;
     bool modified = false;
 
-    for (auto &[key, val] : dataAsset->GetAllProperties())
+    if (dataAsset->GetAllProperties().IsEmpty())
     {
-        TimeGUI::PushID(key.c_str());
+        TimeGUI::TextDisabled("No properties yet. Use Add Property above.");
+    }
+    else if (TimeGUI::BeginTable("##DataAssetPropsTable", 3,
+                                 TimeGUITableFlags_BordersInnerV | TimeGUITableFlags_SizingStretchProp |
+                                     TimeGUITableFlags_RowBg))
+    {
+        TimeGUI::TableSetupColumn("Property", TimeGUITableColumnFlags_WidthStretch, 0.25f);
+        TimeGUI::TableSetupColumn("Type", TimeGUITableColumnFlags_WidthStretch, 0.30f);
+        TimeGUI::TableSetupColumn("Value", TimeGUITableColumnFlags_WidthStretch, 0.45f);
 
-        TimeGUI::SetNextItemWidth(120.0f);
-        TimeGUI::TextColored(TEColor(1.0f, 0.84f, 0.0f, 1.0f), "%s", key.c_str());
-        TimeGUI::SameLine(150.0f);
-
-        if (EditorUtils::DrawPropertyValueEditor("##val_" + key, val, &modified))
+        for (auto &[key, val] : dataAsset->GetAllProperties())
         {
-            modified = true;
-        }
+            TimeGUI::TableNextRow();
+            TimeGUI::PushID(key.c_str());
 
-        TimeGUI::SameLine();
-        if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
-        {
-            propsToRemove.Add(key);
-            modified = true;
-        }
+            TimeGUI::TableNextColumn();
+            TEString typeName = val.GetTypeName();
+            TEVector2 cursorPos = TimeGUI::GetCursorScreenPos();
+            TEColor typeCol = EditorUtils::GetTypeColor(typeName);
+            TimeGUI::GetWindowDrawList().AddRectFilled(
+                TEVector2(cursorPos.x, cursorPos.y + 3.0f),
+                TEVector2(cursorPos.x + 5.0f, cursorPos.y + 18.0f),
+                TimeGUI::ColorConvertFloat4ToU32(typeCol), 2.5f);
+            TimeGUI::Dummy(TEVector2(8.0f, 18.0f));
+            TimeGUI::SameLine();
+            TimeGUI::AlignTextToFramePadding();
+            TimeGUI::Text("%s", key.c_str());
+            if (TimeGUI::IsItemHovered())
+            {
+                TEString tip = key + " (" + typeName + ")";
+                TimeGUI::SetTooltip(tip.c_str());
+            }
 
-        TimeGUI::PopID();
+            TimeGUI::TableNextColumn();
+            TEString editType = val.GetTypeName();
+            TEContainerKind editContainer = val.Container;
+            TEString editKeyType = val.GetKeyTypeName();
+            TimeGUI::SetNextItemWidth(115.0f);
+            if (EditorUtils::DrawTypePicker("DataPropType_" + key, editType, &editContainer, TETypeFilter_All,
+                                            &editKeyType))
+            {
+                val = DataPropertyValue::CreateDefaultForType(editType, editContainer, editKeyType);
+                modified = true;
+            }
+
+            TimeGUI::TableNextColumn();
+            float32 availW = TimeGUI::GetContentRegionAvail().x;
+            float32 fieldW = Max(80.0f, availW - 34.0f);
+            TimeGUI::SetNextItemWidth(fieldW);
+            if (EditorUtils::DrawPropertyValueEditor("##val_" + key, val, &modified))
+            {
+                modified = true;
+            }
+            TimeGUI::SameLine();
+            if (EditorUtils::DangerIconButton("##del_" + key, "UI/DeleteIcon"))
+            {
+                propsToRemove.Add(key);
+                modified = true;
+            }
+
+            TimeGUI::PopID();
+        }
+        TimeGUI::EndTable();
     }
 
     for (const auto &propName : propsToRemove)
@@ -94,6 +149,45 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
     {
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
+
+    if (HasPreview())
+    {
+        TimeGUI::Separator();
+        OnDrawPreview(tab);
+    }
+
+    if (HasCustomPanel())
+    {
+        TimeGUI::Separator();
+        OnDrawCustomPanel(tab);
+    }
+}
+
+bool DataAssetEditor::SaveTab(EditorTab &tab)
+{
+    auto dataAsset = DynamicCastRef<DataAsset>(tab.LoadedAsset);
+    if (!dataAsset)
+        return false;
+    if (dataAsset->SaveToFile(tab.AssetPath))
+    {
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
+        return true;
+    }
+    return false;
+}
+
+void DataAssetEditor::PopulateDefaultProperties(DataAsset &asset) const
+{
+    if (!asset.GetAllProperties().IsEmpty())
+        return;
+
+    DataPropertyValue displayName = DataPropertyValue::CreateDefaultForType("String", TEContainerKind::Single);
+    displayName.SetStringVal(asset.GetName());
+    asset.SetProperty("DisplayName", displayName);
+
+    DataPropertyValue enabled = DataPropertyValue::CreateDefaultForType("Bool", TEContainerKind::Single);
+    enabled.BoolVal = true;
+    asset.SetProperty("Enabled", enabled);
 }
 
 void DataAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const

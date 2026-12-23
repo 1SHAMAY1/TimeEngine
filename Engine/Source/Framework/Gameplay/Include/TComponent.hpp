@@ -6,8 +6,6 @@
 #include "TScriptInstance.hpp"
 #include "TScriptMacros.hpp"
 
-class TObject;
-
 class Renderer2D;
 class Material;
 
@@ -16,7 +14,7 @@ class TE_API TComponent
 {
 protected:
     TE_PROPERTY()
-    TObject *Owner = nullptr;
+    uint64_t Owner = 0;
 
     class EntityManager *Manager = nullptr;
 
@@ -38,8 +36,8 @@ public:
     TETransform Transform;
     virtual ~TComponent() = default;
 
-    void SetOwner(TObject *newOwner) { Owner = newOwner; }
-    TObject *GetOwner() const { return Owner; }
+    void SetOwner(uint64_t newOwner) { Owner = newOwner; }
+    uint64_t GetOwner() const { return Owner; }
 
     void SetEntityManager(EntityManager *mgr) { Manager = mgr; }
     class EntityManager *GetEntityManager() const { return Manager; }

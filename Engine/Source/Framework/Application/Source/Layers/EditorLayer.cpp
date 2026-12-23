@@ -9,6 +9,7 @@
 #include "Project/ProjectSerializer.hpp"
 #include "ComponentRegistry.hpp"
 #include "GameManager.hpp"
+#include "SceneManager.hpp"
 #include "SceneSerializer.hpp"
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
@@ -65,6 +66,7 @@ void EditorLayer::SetActiveScene(TERef<Scene> scene)
     ClearSelection();
     m_HoveredEntity = Entity();
     m_ActiveScene = scene;
+    SceneManager::Get().SetActiveScene(scene);
 }
 
 void EditorLayer::OnAttach()
@@ -370,6 +372,9 @@ void EditorLayer::OnRender()
 
         m_Framebuffer->Unbind();
     }
+
+    // Render offscreen viewports for any open Asset Editors on the Dedicated Render Thread
+    AssetEditorRegistry::OnRender();
 }
 
 bool EditorLayer::OnWindowClose(WindowCloseEvent &e)
@@ -710,12 +715,27 @@ void EditorLayer::OnScenePlay()
     }
 }
 
+void EditorLayer::OnSceneSimulate()
+{
+    if (m_SceneState == SceneState::Simulate)
+        return;
+
+    m_SceneState = SceneState::Simulate;
+    if (m_ActiveScene)
+    {
+        m_EditorScene = m_ActiveScene;
+        m_RuntimeScene = Scene::Copy(m_EditorScene);
+        m_ActiveScene = m_RuntimeScene;
+        m_ActiveScene->OnRuntimeStart();
+    }
+}
+
 void EditorLayer::OnScenePause()
 {
     if (m_SceneState == SceneState::Edit)
         return;
 
-    if (m_SceneState == SceneState::Play)
+    if (m_SceneState == SceneState::Play || m_SceneState == SceneState::Simulate)
     {
         m_SceneState = SceneState::Pause;
     }

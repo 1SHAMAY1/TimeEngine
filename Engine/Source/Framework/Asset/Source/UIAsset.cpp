@@ -1,15 +1,35 @@
 #include "PreRequisites.h"
 #include "UIAsset.hpp"
+#include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
 #include "ViewModelAsset.hpp"
 #include "TEViewModel.hpp"
+#include "UI/UIComponent.hpp"
 #include "UIWidgetRegistry.hpp"
 #include "Widgets/UICoreWidgets.hpp"
 #include "Utils/TEFileSystem.hpp"
 
+TE_REGISTER_ASSET(UIAsset);
+
 UIAsset::UIAsset() {}
 
 UIAsset::UIAsset(const TEString &name) : m_Name(name) {}
+
+void UIAsset::EnsureDefaultComponents()
+{
+    m_Components.EnsureInitialized("UIRoot");
+    EntityManager *em = m_Components.GetEntityManager();
+    EntityID rootId = m_Components.GetRootID();
+    if (em && rootId != 0 && !em->HasComponent<UICanvasComponent>(rootId))
+    {
+        auto *canvas = em->AddComponent<UICanvasComponent>(rootId);
+        if (canvas)
+        {
+            canvas->ReferenceResolution = m_DesignResolution;
+            canvas->ScaleRule = static_cast<int>(m_DPIScaleRule);
+        }
+    }
+}
 
 static TScriptValue DataValueToScriptValue(const DataPropertyValue &dv)
 {
@@ -277,7 +297,8 @@ bool UIAsset::LoadFromFile(const TEString &path)
 
 bool UIAsset::SaveToFile(const TEString &path)
 {
-    TEString output = "# TimeEngine UI Layout Asset\n";
+    TEString output = "UIAsset: " + (m_Name.IsEmpty() ? TEString("NewUIAsset") : m_Name) + "\n";
+    output += "# TimeEngine UI Layout Asset (.teasset)\n";
     if (!m_DefaultViewModelType.IsEmpty())
         output += "ViewModel: " + m_DefaultViewModelType + "\n";
 

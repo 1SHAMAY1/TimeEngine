@@ -63,6 +63,7 @@ void TilemapStrokeCommand::Undo()
 
 void TilemapPainterMode::OnEnter()
 {
+    m_PanelOpen = true;
     m_AnimPreviewTimer = 0.0f;
 }
 
@@ -381,7 +382,11 @@ void TilemapPainterMode::DrawPropsPalette(const TERef<TileSetAsset> &tileSet, co
 void TilemapPainterMode::OnTimeGUIRender()
 {
     TERef<Scene> scene = SceneManager::Get().GetActiveScene();
-    TimeGUI::Begin("Tilemap Painter");
+    if (!m_PanelOpen)
+        return;
+
+    TimeGUI::SetNextWindowSize(TEVector2(300.0f, 520.0f), TimeGUICond_FirstUseEver);
+    TimeGUI::Begin("Tilemap Painter", &m_PanelOpen);
 
     if (!scene)
     {

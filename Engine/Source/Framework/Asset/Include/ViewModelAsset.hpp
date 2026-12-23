@@ -20,9 +20,12 @@ struct ViewModelFieldDef
  * Holds typed fields (DataPropertyValue — all engine types, structs, enums, asset refs)
  * that can be attached to 1 or many .teui assets without writing C++.
  */
+TE_CLASS()
 class TE_API ViewModelAsset : public Asset
 {
 public:
+    GENERATED_BODY(ViewModelAsset)
+
     ViewModelAsset();
     ViewModelAsset(const TEString &name);
     virtual ~ViewModelAsset() override = default;

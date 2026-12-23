@@ -184,11 +184,29 @@ AssetHandle AssetManager::LoadAsset(const TEString &path)
 
     // Dynamic registered asset type dispatch (Fully modular asset loader)
     TEString ext = finalPath.GetExtension();
+
+    // Unified .teasset Line-1 Identity dispatch (e.g., "Material: MyMat", "PCGAsset: WorldGen")
+    if (ext.Equals(".teasset", ESearchCase::IgnoreCase))
+    {
+        TEString line1Type = ParseTeAssetLine1Type(finalPath);
+        if (!line1Type.IsEmpty())
+        {
+            auto newAsset = CreateFromPrototypeByType(line1Type);
+            if (newAsset && newAsset->LoadFromFile(finalPath))
+            {
+                newAsset->SetHandle(handle);
+                newAsset->SetAssetPath(finalPath);
+                AddAsset(handle, newAsset);
+                return handle;
+            }
+        }
+    }
+
     for (const auto &[type, meta] : GetAssetTypeRegistryMap())
     {
         if ((meta.Extension == ext || (ext == ".jpg" && meta.Extension == ".png")) && meta.Prototype)
         {
-            auto newAsset = CreateFromPrototype(ext);
+            auto newAsset = meta.Prototype->Clone();
             if (newAsset && newAsset->LoadFromFile(finalPath))
             {
                 newAsset->SetHandle(handle);
@@ -202,6 +220,43 @@ AssetHandle AssetManager::LoadAsset(const TEString &path)
     // If all load attempts failed, cache this path as a failed load to prevent retries
     s_FailedLoads.insert(finalPath);
     return 0;
+}
+
+TERef<Asset> AssetManager::CreateFromPrototypeByType(const TEString &assetType)
+{
+    TELockGuard<TEMutex> lock(s_AssetTypeRegistryMutex);
+    auto *found = GetAssetTypeRegistryMap().Find(assetType);
+    if (found && found->Prototype)
+    {
+        return found->Prototype->Clone();
+    }
+    return nullptr;
+}
+
+TEString AssetManager::ParseTeAssetLine1Type(const TEString &filePath)
+{
+    TEString detectedType;
+    TEFileSystem::ForEachLine(filePath, [&](const TEString &rawLine) -> bool {
+        TEString line = rawLine.Trim();
+        if (line.IsEmpty())
+            return true;
+        if (line.StartsWith("//"))
+        {
+            line = line.Substr(2).Trim();
+        }
+        size_t colon = line.Find(":");
+        if (colon != TEString::npos && colon > 0)
+        {
+            TEString key = line.Substr(0, colon).Trim();
+            TEString val = line.Substr(colon + 1).Trim();
+            if (key.Equals("AssetType", ESearchCase::IgnoreCase) && !val.IsEmpty())
+                detectedType = val;
+            else
+                detectedType = key;
+        }
+        return false; // Stop after first non-empty line
+    });
+    return detectedType;
 }
 
 TERef<Asset> AssetManager::CreateFromPrototype(const TEString &extension)

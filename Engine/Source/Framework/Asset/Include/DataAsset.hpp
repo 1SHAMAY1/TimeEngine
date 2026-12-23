@@ -137,14 +137,19 @@ struct TE_API DataPropertyValue
 
     TEString ToString() const;
     static DataPropertyValue FromString(EDataPropertyType type, const TEString &str, const TEString &typeName = "");
-    static DataPropertyValue CreateDefaultForType(const TEString &typeName, TEContainerKind container = TEContainerKind::Single);
+    static DataPropertyValue CreateDefaultForType(const TEString &typeName,
+                                                  TEContainerKind container = TEContainerKind::Single,
+                                                  const TEString &keyTypeName = "String");
     static TEString DefaultTypeName(EDataPropertyType type);
     static EDataPropertyType TypeFromTypeName(const TEString &typeName);
 };
 
+TE_CLASS()
 class TE_API DataAsset : public Asset
 {
 public:
+    GENERATED_BODY(DataAsset)
+
     DataAsset();
     DataAsset(const TEString &name, const TEString &typeName = "DataAsset");
     virtual ~DataAsset() = default;

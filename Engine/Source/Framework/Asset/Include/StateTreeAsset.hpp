@@ -4,9 +4,12 @@
 #include "Asset.hpp"
 #include "EngineTypes/TEString.hpp"
 
+TE_CLASS()
 class TE_API StateTreeAsset : public Asset
 {
 public:
+    GENERATED_BODY(StateTreeAsset)
+
     StateTreeAsset();
     StateTreeAsset(const TEString &name);
     virtual ~StateTreeAsset() override = default;

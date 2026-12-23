@@ -1363,21 +1363,26 @@ namespace
     static void EnsureDiskAssetIndex()
     {
         TEString assetDir = Project::GetAssetDirectory();
-        if (assetDir == s_CachedDiskAssetDir)
+        if (assetDir == s_CachedDiskAssetDir && !s_DiskFilesByExt.IsEmpty())
             return;
         s_CachedDiskAssetDir = assetDir;
         s_DiskFilesByExt.Clear();
         s_CachedAssetsByType.Clear();
-        if (assetDir.IsEmpty() || !TEFileSystem::Exists(assetDir))
-            return;
 
-        TEArray<TEString> allFiles = TEFileSystem::GetFiles(assetDir, "", true);
-        for (size_t i = 0; i < allFiles.Num(); ++i)
-        {
-            TEString ext = allFiles[i].GetExtension().ToLower();
-            if (!ext.IsEmpty())
-                s_DiskFilesByExt[ext].Add(allFiles[i]);
-        }
+        auto indexDir = [](const TEString &dir) {
+            if (dir.IsEmpty() || !TEFileSystem::Exists(dir))
+                return;
+            TEArray<TEString> allFiles = TEFileSystem::GetFiles(dir, "", true);
+            for (size_t i = 0; i < allFiles.Num(); ++i)
+            {
+                TEString ext = allFiles[i].GetExtension().ToLower();
+                if (!ext.IsEmpty())
+                    s_DiskFilesByExt[ext].Add(allFiles[i]);
+            }
+        };
+
+        indexDir(assetDir);
+        indexDir("Resources");
     }
 
     static const TEArray<TEPair<AssetHandle, TEString>> &GetCachedAssetsForType(const TEString &assetType)
@@ -1426,8 +1431,16 @@ namespace
     }
 }
 
+TEColor EditorUtils::GetTypeColor(const TEString &typeName)
+{
+    if (const TETypeDescriptor *desc = TEReflectionRegistry::Get().FindDescriptor(typeName))
+        return GetTypeKindColor(desc->Kind);
+    return TEColor(0.7f, 0.7f, 0.7f, 1.0f);
+}
+
 bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName,
-                                 TEContainerKind *inOutContainer, uint32_t filterFlags)
+                                 TEContainerKind *inOutContainer, uint32_t filterFlags,
+                                 TEString *inOutKeyTypeName)
 {
     bool changed = false;
     EnsureTypePickerCache();
@@ -1435,9 +1448,7 @@ bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName,
     static TEString s_SearchQuery;
     TEString display = inOutTypeName.IsEmpty() ? "[Select Type]" : inOutTypeName;
 
-    TEColor pillColor = TEColor(0.7f, 0.7f, 0.7f, 1.0f);
-    if (const TETypeDescriptor *desc = TEReflectionRegistry::Get().FindDescriptor(inOutTypeName))
-        pillColor = GetTypeKindColor(desc->Kind);
+    TEColor pillColor = GetTypeColor(inOutTypeName);
 
     TimeGUI::PushStyleColor(TimeGUICol_Text, pillColor);
     bool openCombo = TimeGUI::BeginCombo(("##TypePicker_" + id).c_str(), display.c_str());
@@ -1500,12 +1511,90 @@ bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName,
 
     if (inOutContainer != nullptr)
     {
-        TimeGUI::SameLine();
-        bool isArray = (*inOutContainer == TEContainerKind::Array);
-        if (TimeGUI::Button((isArray ? "[]##Arr_" : "1##Arr_") + id))
+        auto getContainerIcon = [](TEContainerKind kind) -> const char *
         {
-            *inOutContainer = isArray ? TEContainerKind::Single : TEContainerKind::Array;
-            changed = true;
+            switch (kind)
+            {
+            case TEContainerKind::Array:
+                return "UI/ArrayContainerIcon";
+            case TEContainerKind::Set:
+                return "UI/SetContainerIcon";
+            case TEContainerKind::Map:
+                return "UI/MapContainerIcon";
+            case TEContainerKind::Single:
+            default:
+                return "UI/SingleContainerIcon";
+            }
+        };
+        auto getContainerLabel = [](TEContainerKind kind) -> const char *
+        {
+            switch (kind)
+            {
+            case TEContainerKind::Array:
+                return "Array";
+            case TEContainerKind::Set:
+                return "Set";
+            case TEContainerKind::Map:
+                return "Map";
+            case TEContainerKind::Single:
+            default:
+                return "Single";
+            }
+        };
+
+        TEString popupId = "##ContainerPopup_" + id;
+        TimeGUI::SameLine();
+        if (EditorUtils::ButtonWithIcon("##Cnt_" + id, getContainerIcon(*inOutContainer)))
+        {
+            TimeGUI::OpenPopup(popupId.c_str());
+        }
+        if (TimeGUI::IsItemHovered())
+        {
+            TEString tip = TEString("Container: ") + getContainerLabel(*inOutContainer) + " (Click to change)";
+            TimeGUI::SetTooltip(tip.c_str());
+        }
+
+        if (TimeGUI::BeginPopup(popupId.c_str()))
+        {
+            const TEContainerKind kinds[4] = {
+                TEContainerKind::Single,
+                TEContainerKind::Array,
+                TEContainerKind::Set,
+                TEContainerKind::Map
+            };
+            for (int k = 0; k < 4; ++k)
+            {
+                TEContainerKind kind = kinds[k];
+                const char *lbl = getContainerLabel(kind);
+                if (EditorUtils::ButtonWithIcon(TEString(lbl) + "##CntOpt_" + id + "_" + TEString::FromInt(k),
+                                                getContainerIcon(kind),
+                                                (*inOutContainer == kind) ? SemanticPrimaryTint() : TEVector4(0.0f, 0.0f, 0.0f, 0.0f),
+                                                TEVector2(105.0f, 0.0f)))
+                {
+                    if (*inOutContainer != kind)
+                    {
+                        *inOutContainer = kind;
+                        changed = true;
+                    }
+                    TimeGUI::CloseCurrentPopup();
+                }
+            }
+            TimeGUI::EndPopup();
+        }
+
+        if (*inOutContainer == TEContainerKind::Map && inOutKeyTypeName != nullptr)
+        {
+            if (inOutKeyTypeName->IsEmpty())
+                *inOutKeyTypeName = "String";
+            TimeGUI::SameLine();
+            TimeGUI::TextDisabled("Key:");
+            TimeGUI::SameLine();
+            TimeGUI::SetNextItemWidth(100.0f);
+            if (DrawTypePicker(id + "_MapKey", *inOutKeyTypeName, nullptr,
+                               TETypeFilter_Primitive | TETypeFilter_Enum | TETypeFilter_Asset, nullptr))
+            {
+                changed = true;
+            }
         }
     }
 
@@ -1527,14 +1616,11 @@ bool EditorUtils::DrawAssetPicker(const TEString &label, AssetHandle &handle, co
             currentName = typeLabel + " #" + TEString::FromUInt64(handle);
     }
 
-    TimeGUI::Text("%s", label.c_str());
-    float rowAvail = TimeGUI::GetContentRegionAvail().x;
-    float labelTextW = TimeGUI::CalcTextSize(label.c_str()).x;
-    float targetComboX = Max(labelTextW + 10.0f, Min(120.0f, rowAvail * 0.36f));
-    if (rowAvail > 140.0f)
-        TimeGUI::SameLine(targetComboX);
-    else
+    if (!label.StartsWith("##"))
+    {
+        TimeGUI::Text("%s", label.c_str());
         TimeGUI::SameLine();
+    }
     float clearReserve = (handle != 0) ? 28.0f : 0.0f;
     TimeGUI::SetNextItemWidth(Max(60.0f, TimeGUI::GetContentRegionAvail().x - clearReserve));
 
@@ -1966,5 +2052,3 @@ namespace {
         EditorUtils::Log(category, message, level);
     }
 }
-
-TE_FUNCTION("EditorUtils.Log", &EditorLog)

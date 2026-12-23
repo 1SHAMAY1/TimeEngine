@@ -5,11 +5,15 @@
 #include "AssetRegistry.hpp"
 #include "MathUtils.hpp"
 
+TE_CLASS()
 class TE_API PlayerAsset : public Asset
 {
 public:
-    PlayerAsset() = default;
+    GENERATED_BODY(PlayerAsset)
+
+    PlayerAsset();
     virtual ~PlayerAsset() override = default;
+    void EnsureDefaultComponents();
 
     virtual AssetHandle GetHandle() const override { return m_Handle; }
     void SetHandle(AssetHandle handle) { m_Handle = handle; }
@@ -80,6 +84,15 @@ public:
     AssetComponentContainer &GetComponents() { return m_Components; }
     const AssetComponentContainer &GetComponents() const { return m_Components; }
 
+    TE_PROPERTY(DisplayName = "Anim State Machine", Category = "Asset:AnimStateMachine")
+    TEString m_AnimStateMachinePath = "";
+
+    TE_PROPERTY(DisplayName = "Default Controller", Category = "Asset:PlayerController")
+    TEString m_DefaultControllerPath = "";
+
+    TE_PROPERTY(DisplayName = "Player Tag", Category = "Player")
+    TEString m_PlayerTag = "Player";
+
 private:
     AssetComponentContainer m_Components;
     AssetHandle m_Handle = 0;
@@ -92,10 +105,16 @@ private:
     float m_JumpForce = 10.0f;
     TEVector2 m_ColliderSize = {1.0f, 1.0f};
     TEString m_SourceText =
-        "class PlayerController : TComponent\n\n"
-        "    on_ready() {\n"
-        "        TE_CORE_INFO(\"Player ready.\");\n"
-        "    }\n\n"
-        "    on_update(float dt) {\n"
-        "    }\n";
+        "// Player - TScript\n"
+        "// Variables are declared in the Variables panel (Bottom-Left).\n"
+        "// ECS components (PlayerMovementComponent2D, CapsuleColliderComponent, etc.) are managed in the ECS Hierarchy (Top-Left).\n\n"
+        "on_ready() {\n"
+        "    Health = MaxHealth;\n"
+        "}\n\n"
+        "on_update(float dt) {\n"
+        "    // Deterministic per-tick gameplay logic\n"
+        "}\n\n"
+        "on_collision(other) {\n"
+        "    // Handle ground contact, pickups, or damage\n"
+        "}\n";
 };

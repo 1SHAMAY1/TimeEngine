@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "Application.h"
+#include "LaunchArgs.hpp"
 #include "IGame.hpp"
 #include "AssetManager.hpp"
 #include "AssetEditorRegistry.hpp"
@@ -123,7 +124,15 @@ Application::Application() : m_Running(true)
     TE_INIT_THREAD(Widget);
     TE_INIT_THREAD(Gameplay);
 
-    m_Window = IWindow::Create();
+    WindowProps windowProps;
+    const LaunchArgs &launchArgs = LaunchArgs::Get();
+    if (!launchArgs.WindowTitle.IsEmpty())
+        windowProps.Title = launchArgs.WindowTitle;
+    if (launchArgs.WindowWidth > 0)
+        windowProps.Width = launchArgs.WindowWidth;
+    if (launchArgs.WindowHeight > 0)
+        windowProps.Height = launchArgs.WindowHeight;
+    m_Window = IWindow::Create(windowProps);
 
     switch (RendererContext::GetAPI())
     {
@@ -372,7 +381,38 @@ void Application::Run()
                 if (drawData)
                     TimeGUI::RenderDrawData(drawData);
 #endif
-                if (m_IsHeadlessCapture && ++m_CaptureUIFrameCount >= m_CaptureUIFrames)
+                if (!m_PendingScreenshotPath.IsEmpty())
+                {
+                    int fbW = static_cast<int>(m_Window ? m_Window->GetWidth() : 0);
+                    int fbH = static_cast<int>(m_Window ? m_Window->GetHeight() : 0);
+                    if (fbW > 0 && fbH > 0)
+                    {
+                        TEArray<uint8_t> pixels;
+                        pixels.Resize(static_cast<size_t>(fbW) * static_cast<size_t>(fbH) * 4u);
+                        RenderCommand::ReadPixelsRGBA(0, 0, fbW, fbH, pixels.Data());
+                        GraphicsAPI api = RendererContext::GetAPI();
+                        if (api == GraphicsAPI::OpenGL || api == GraphicsAPI::OpenGLES)
+                        {
+                            const size_t rowBytes = static_cast<size_t>(fbW) * 4u;
+                            TEArray<uint8_t> tmpRow;
+                            tmpRow.Resize(rowBytes);
+                            for (int y = 0; y < fbH / 2; ++y)
+                            {
+                                const size_t topOff = static_cast<size_t>(y) * rowBytes;
+                                const size_t botOff = static_cast<size_t>(fbH - 1 - y) * rowBytes;
+                                memcpy(tmpRow.Data(), pixels.Data() + topOff, rowBytes);
+                                memcpy(pixels.Data() + topOff, pixels.Data() + botOff, rowBytes);
+                                memcpy(pixels.Data() + botOff, tmpRow.Data(), rowBytes);
+                            }
+                        }
+                        if (AssetManager::ExportImagePNG(m_PendingScreenshotPath, fbW, fbH, 4, pixels.Data()))
+                            TE_CORE_INFO("Screenshot saved: {0} ({1}x{2})", m_PendingScreenshotPath.c_str(), fbW, fbH);
+                        else
+                            TE_CORE_ERROR("Screenshot failed to write: {0}", m_PendingScreenshotPath.c_str());
+                    }
+                    m_PendingScreenshotPath.Clear();
+                }
+                if (m_IsHeadlessCapture && !m_CaptureUIPath.IsEmpty() && ++m_CaptureUIFrameCount >= m_CaptureUIFrames)
                 {
                     int fbW = static_cast<int>(m_Window ? m_Window->GetWidth() : 0);
                     int fbH = static_cast<int>(m_Window ? m_Window->GetHeight() : 0);

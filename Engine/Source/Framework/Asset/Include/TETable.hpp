@@ -4,9 +4,12 @@
 #include "GameplayUtils.hpp"
 #include "EngineTypes/TEString.hpp"
 
+TE_CLASS()
 class TE_API TETable : public Asset
 {
 public:
+    GENERATED_BODY(TETable)
+
     TETable() = default;
     virtual ~TETable() = default;
 

@@ -15,6 +15,9 @@
 #include "StickyNoteComponent.hpp"
 #include "EditorMode.hpp"
 #include "Editor/DragDrop/DragDropManager.hpp"
+#include "TScriptAutoComplete.hpp"
+#include "AssetManager.hpp"
+#include "RendererContext.hpp"
 
 static float s_CurrentSnap = 1.0f;
 
@@ -745,78 +748,78 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
         TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowRounding, 0.0f);
         TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowBorderSize, 1.0f);
-        TimeGUI::PushStyleColor(TimeGUICol_WindowBg, TEVector4(0.11f, 0.12f, 0.16f, 0.96f));
-        TimeGUI::PushStyleColor(TimeGUICol_Border, TEVector4(0.24f, 0.48f, 0.85f, 0.80f));
+        TimeGUI::PushStyleColor(TimeGUICol_WindowBg, TEVector4(0.11f, 0.12f, 0.16f, 1.0f));
+        TimeGUI::PushStyleColor(TimeGUICol_Border, TEVector4(0.24f, 0.48f, 0.85f, 0.85f));
 
-        bool open = m_ScriptSplitViewOpen;
-        if (TimeGUI::Begin("##SceneScriptSplitView", &open,
+        if (TimeGUI::Begin("##SceneScriptSplitView", &m_ScriptSplitViewOpen,
                            TimeGUIWindowFlags_NoMove | TimeGUIWindowFlags_NoResize | TimeGUIWindowFlags_NoCollapse))
         {
-            // Header bar
-            TimeGUI::TextColored(TEVector4(0.35f, 0.70f, 1.0f, 1.0f), "Embedded Scene Script: %s",
-                                 activeScene->GetName().c_str());
-            TimeGUI::SameLine(splitWidth - 65.0f);
-            if (TimeGUI::Button("Close", TEVector2(55.0f, 22.0f)))
-            {
-                m_ScriptSplitViewOpen = false;
-            }
-
+            // Header bar (titlebar 'x' is the single close button wired directly to m_ScriptSplitViewOpen)
+            TimeGUI::TextColored(TEVector4(0.35f, 0.70f, 1.0f, 1.0f), "Embedded Scene Script: %s%s",
+                                 activeScene->GetName().c_str(), m_ScriptDirty ? " *" : "");
             TimeGUI::Separator();
 
-            static TEString s_ScriptSource;
-            static bool s_SourceInitialized = false;
-            static TERef<Scene> s_LastScene = nullptr;
-
-            if (!s_SourceInitialized || s_LastScene != activeScene)
+            TERef<Scene> lastScene = m_LastScriptScene.Lock();
+            if (!m_ScriptSourceInitialized || lastScene != activeScene)
             {
-                s_ScriptSource = activeScene->GetEmbeddedScriptSource();
-                if (s_ScriptSource.IsEmpty())
+                TEString scriptSource = activeScene->GetEmbeddedScriptSource();
+                if (scriptSource.IsEmpty())
                 {
-                    s_ScriptSource = "// Embedded Scene Script: " + activeScene->GetName() + "\n"
-                                     "on_ready() {\n"
-                                     "    Log(\"Scene ready!\");\n"
-                                     "}\n\n"
-                                     "on_update(float dt) {\n"
-                                     "}\n";
-                    activeScene->SetEmbeddedScriptSource(s_ScriptSource);
+                    scriptSource = "// Embedded Scene Script: " + activeScene->GetName() + "\n"
+                                   "on_ready() {\n"
+                                   "    Log(\"Scene ready!\");\n"
+                                   "}\n\n"
+                                   "on_update(float dt) {\n"
+                                   "}\n";
                 }
-                s_SourceInitialized = true;
-                s_LastScene = activeScene;
+                m_SceneScriptEditor.SetText(scriptSource);
+                m_ScriptDirty = false;
+                m_ScriptStatusMessage.Clear();
+                m_ScriptSourceInitialized = true;
+                m_LastScriptScene = activeScene;
             }
 
-            // Dual View Tab Bar: Code Editor & Node Graph
-            if (TimeGUI::BeginTabBar("SceneScriptTabs"))
+            TEVector2 avail = TimeGUI::GetContentRegionAvail();
+            avail.y -= 36.0f; // Reserve space for action bar
+
+            if (TimeGUI::BeginChild("##SceneScriptSourceHost", avail))
             {
-                if (TimeGUI::BeginTabItem("Code Editor"))
+                TEString beforeText = m_SceneScriptEditor.GetText();
+                m_SceneScriptEditor.DrawSelf();
+                if (m_SceneScriptEditor.GetText() != beforeText)
                 {
-                    TimeGUI::Spacing();
-                    TEVector2 avail = TimeGUI::GetContentRegionAvail();
-                    avail.y -= 32.0f; // Leave space for Save/Apply button
-
-                    if (TimeGUI::InputTextMultiline("##SceneScriptSource", s_ScriptSource, avail))
-                    {
-                        activeScene->SetEmbeddedScriptSource(s_ScriptSource);
-                    }
-
-                    if (TimeGUI::Button("Save Script to Scene", TEVector2(160.0f, 26.0f)))
-                    {
-                        activeScene->SetEmbeddedScriptSource(s_ScriptSource);
-                        activeScene->MarkDirty(true);
-                        TE_CORE_INFO("[SceneScript] Embedded scene script saved directly into scene asset.");
-                    }
-                    TimeGUI::EndTabItem();
+                    m_ScriptDirty = true;
                 }
+            }
+            TimeGUI::EndChild();
 
-                if (TimeGUI::BeginTabItem("Visual Logic Graph"))
+            if (TimeGUI::Button("Save Script to Scene", TEVector2(165.0f, 26.0f)))
+            {
+                TEString currentSource = m_SceneScriptEditor.GetText();
+                auto diagnostics = TScriptAutoComplete::ValidateTScript(currentSource);
+                m_SceneScriptEditor.SetDiagnostics(diagnostics);
+
+                activeScene->SetEmbeddedScriptSource(currentSource);
+                activeScene->MarkDirty(true);
+                m_ScriptDirty = false;
+
+                if (diagnostics.IsEmpty())
                 {
-                    TimeGUI::Spacing();
-                    TimeGUI::TextDisabled("Visual Script Node Graph for Scene '%s'", activeScene->GetName().c_str());
-                    TimeGUI::Separator();
-                    TimeGUI::TextColored(TEVector4(0.6f, 0.7f, 0.8f, 1.0f), "Nodes in Scene Graph: [Ready Event] -> [Update Loop]");
-                    TimeGUI::EndTabItem();
+                    m_ScriptStatusMessage = "Saved (0 issues)";
+                    m_ScriptStatusColor = TEVector4(0.35f, 0.85f, 0.45f, 1.0f);
                 }
+                else
+                {
+                    m_ScriptStatusMessage = "Saved with " + TEString::FromInt(static_cast<int>(diagnostics.Num())) + " diagnostic(s)";
+                    m_ScriptStatusColor = TEVector4(0.95f, 0.72f, 0.25f, 1.0f);
+                }
+                TE_CORE_INFO("[SceneScript] Embedded scene script saved into scene asset.");
+            }
 
-                TimeGUI::EndTabBar();
+            if (!m_ScriptStatusMessage.IsEmpty())
+            {
+                TimeGUI::SameLine();
+                TimeGUI::TextColored(m_ScriptStatusColor, "%s", m_ScriptStatusMessage.c_str());
             }
         }
         TimeGUI::End();
@@ -826,6 +829,50 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     }
 
     TimeGUI::End();
+}
+
+bool ViewportPanel::CaptureViewportToPNG(TERef<EditorLayer> editor, const TEString &outputPath) const
+{
+    if (!editor || outputPath.IsEmpty())
+        return false;
+
+    auto fb = editor->GetFramebuffer();
+    if (!fb)
+        return false;
+
+    const auto &spec = fb->GetSpecification();
+    if (spec.Width == 0 || spec.Height == 0)
+        return false;
+
+    TEArray<uint8> pixels;
+    if (!fb->ReadPixels(0, pixels))
+        return false;
+
+    const int w = static_cast<int>(spec.Width);
+    const int h = static_cast<int>(spec.Height);
+    if (RendererContext::GetAPI() == GraphicsAPI::OpenGL || RendererContext::GetAPI() == GraphicsAPI::OpenGLES)
+    {
+        const size_t rowBytes = static_cast<size_t>(w) * 4;
+        TEArray<uint8> tmpRow;
+        tmpRow.Resize(rowBytes);
+        for (int y = 0; y < h / 2; ++y)
+        {
+            const size_t topOff = static_cast<size_t>(y) * rowBytes;
+            const size_t botOff = static_cast<size_t>(h - 1 - y) * rowBytes;
+            memcpy(tmpRow.Data(), pixels.Data() + topOff, rowBytes);
+            memcpy(pixels.Data() + topOff, pixels.Data() + botOff, rowBytes);
+            memcpy(pixels.Data() + botOff, tmpRow.Data(), rowBytes);
+        }
+    }
+
+    if (AssetManager::ExportImagePNG(outputPath, w, h, 4, pixels.Data()))
+    {
+        TE_CORE_INFO("[ViewportPanel] Captured viewport framebuffer to: {0} ({1}x{2})", outputPath.c_str(), w, h);
+        return true;
+    }
+
+    TE_CORE_ERROR("[ViewportPanel] Failed to export viewport capture to: {0}", outputPath.c_str());
+    return false;
 }
 
 bool ViewportPanel::OnShortcut(const TEString &shortcutId, TERef<EditorLayer> editor)

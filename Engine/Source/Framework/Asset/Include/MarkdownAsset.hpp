@@ -2,9 +2,12 @@
 #include "Asset.hpp"
 #include "EngineTypes/TEString.hpp"
 
+TE_CLASS()
 class TE_API MarkdownAsset : public Asset
 {
 public:
+    GENERATED_BODY(MarkdownAsset)
+
     MarkdownAsset();
     MarkdownAsset(const TEString &name);
     virtual ~MarkdownAsset() override = default;

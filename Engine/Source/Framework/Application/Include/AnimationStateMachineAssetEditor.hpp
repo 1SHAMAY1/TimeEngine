@@ -1,108 +1,77 @@
 #pragma once
 
+#include "AnimationStateMachine.hpp"
 #include "DualViewAssetEditor.hpp"
-#include "AnimationStateMachine2D.hpp"
+#include "EngineTypes/TEMap.hpp"
 #include "FlipBookAnimation.hpp"
+#include "Texture.hpp"
 
-struct EditorAnimVariable
+struct AnimSMTabData
 {
-    TEString Name;
-    AnimParamType Type = AnimParamType::Float;
-    int IntVal = 0;
-    float FloatVal = 0.0f;
-    bool BoolVal = false;
-    TEString StringVal;
-};
-
-struct EditorAnimStateInfo
-{
-    TEString Name = "Idle";
-    bool Loop = true;
-    float Speed = 1.0f;
-    TEString Shape = "box"; // "box", "circle", "triangle"
-    TEString ClipPath;
+    TERef<AnimationStateMachine> FSM;
+    TEMap<TEString, TERef<FlipBookAnimation>> FlipBookCache;
+    TEMap<TEString, TERef<Texture2D>> TextureCache;
+    TEString CurrentPreviewState = "Idle";
+    TEString SelectedState = "Idle";
+    TEString NewStateName = "Attack";
+    TEString RenameStateBuf;
+    float32 PreviewTime = 0.0f;
+    float32 PreviewSpeed = 1.0f;
+    bool IsPlaying = true;
+    bool ShowAddState = false;
+    bool ShowEditState = false;
 };
 
 class TE_API AnimationStateMachineAssetEditor : public DualViewAssetEditor
 {
 public:
-    AnimationStateMachineAssetEditor();
     virtual ~AnimationStateMachineAssetEditor() override = default;
-
     virtual TEString GetAssetType() const override { return "AnimationStateMachine"; }
-    virtual TEString GetAssetExtension() const override { return ".teanimstate"; }
-    virtual TEArray<TEString> GetSupportedExtensions() const override { return {".teanimstate", ".teanimstate2d"}; }
-    virtual TEString GetAssetCategory() const override { return "2D Animation"; }
-    virtual TEString GetAssetDescription() const override { return "2D/3D Animation State Machine Editor"; }
+    virtual TEString GetAssetCategory() const override { return "Animation"; }
+    virtual TEString GetAssetDescription() const override { return "FSM-backed TScript animation state machine asset"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override
     {
-        return "---BeginTScript---\n"
-               "class " + name + "\n\n"
-               "    on_ready() {\n"
-               "        // States (Idle, Run, Jump) & variables are configured in the Inspector.\n"
-               "        Anim.SetState(\"Idle\");\n"
-               "        Anim.SetProcedural(\"bob\", 10.0, 2.0);\n"
-               "    }\n\n"
-               "    on_update(float dt) {\n"
-               "        string cur = Anim.GetState();\n"
-               "        float spd = Anim.GetFloat(\"speed\");\n"
-               "        bool grounded = Anim.GetBool(\"isGrounded\");\n\n"
-               "        if (!grounded) {\n"
-               "            Anim.SetState(\"Jump\");\n"
-               "            Anim.SetProcedural(\"pulse\", 14.0, 3.0);\n"
-               "        } else if (spd > 1.0) {\n"
-               "            Anim.SetState(\"Run\");\n"
-               "            Anim.SetProcedural(\"bob\", 12.0, 4.0);\n"
-               "        } else {\n"
-               "            Anim.SetState(\"Idle\");\n"
-               "            Anim.SetProcedural(\"bob\", 6.0, 1.5);\n"
-               "        }\n"
+        return "// AnimationStateMachine - " + name +
+               "\n// Parameters are declared in the Variable Container (Left).\n"
+               "// States & FlipBooks are managed in the State Manager (Bottom-Right).\n\n"
+               "on_ready() {\n"
+               "    SetState(\"Idle\");\n"
+               "}\n\n"
+               "on_update(dt) {\n"
+               "    if (Jump) {\n"
+               "        SetState(\"Jump\");\n"
+               "        Jump = false;\n"
+               "    } else if (IsGrounded == false) {\n"
+               "        SetState(\"Jump\");\n"
+               "    } else if (Speed > 0.1) {\n"
+               "        SetState(\"Run\");\n"
+               "    } else {\n"
+               "        SetState(\"Idle\");\n"
                "    }\n"
-               "---EndTScript---\n\n"
-               "---BeginMetadata---\n"
-               "AssetType: AnimationStateMachine\n"
-               "AnimState: Idle|true|1.0|box|\n"
-               "AnimState: Run|true|1.5|circle|\n"
-               "AnimState: Jump|false|1.2|triangle|\n"
-               "AnimVar: float|speed|0.0\n"
-               "AnimVar: bool|isGrounded|true\n"
-               "---EndMetadata---\n";
+               "}\n";
     }
-
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
 
 protected:
-    virtual void OnDrawViewport(EditorTab &tab, const TEVector2 &size) override;
-    virtual void OnDrawVarEdit(EditorTab &tab) override;
-    virtual void OnGraphToScript(Graph &graph, TEString &outScript) override;
-    virtual bool OnScriptToGraph(const TEString &inScript, Graph &outGraph, TEString &outError) override;
-    virtual bool OnLoadTab(EditorTab &tab, TEString &outScript, Graph &outGraph) override;
-    virtual bool OnSaveTab(EditorTab &tab, const TEString &inScript, const Graph &inGraph) override;
+    virtual TEString GetReflectedClassName() const override { return "AnimationStateMachine"; }
+    virtual TEString GetDefaultParentClassName() const override { return "AnimationStateMachine"; }
+    virtual bool HasPreview() const override { return true; }
+    virtual bool UsesMultiPaneLayout() const override { return true; }
+    virtual bool UsesECSTree() const override { return false; }
+    virtual bool AllowClassDeclInCode() const override { return false; }
+    virtual bool AllowTopLevelVarInCode() const override { return false; }
+
+    virtual void OnInitVariables(EditorTab &tab, DualViewTabState &state) override;
+    virtual void OnVariablesChanged(EditorTab &tab, DualViewTabState &state) override;
+    virtual void OnDrawPreview(EditorTab &tab, DualViewTabState &state) override;
+    virtual void OnDrawBottomRight(EditorTab &tab, DualViewTabState &state) override;
 
 private:
-    int FindSelectedStateIndex() const;
+    AnimSMTabData &GetOrCreateAnimData(EditorTab &tab);
+    void SyncVariablesToFSM(DualViewTabState &state, AnimSMTabData &animData);
+    TEString EvaluatePreviewStateFromParams(const AnimSMTabData &animData) const;
+    TERef<FlipBookAnimation> GetOrLoadFlipBook(AnimSMTabData &animData, const TEString &path);
+    TERef<Texture2D> GetOrLoadTexture(AnimSMTabData &animData, const TEString &path);
 
-    float m_PreviewTime = 1.0f;
-    float m_AnimPhase = 0.0f;
-    bool m_IsPlaying = true;
-    int m_SelectedStateIndex = 0;
-
-    // Script-driven runtime preview overrides (only active when code calls Anim.SetProcedural / etc.)
-    TEString m_ScriptProceduralMode = "none";
-    float m_ScriptProceduralAmplitude = 10.0f;
-    float m_ScriptProceduralSpeed = 1.0f;
-    bool m_ScriptHasAnimLogic = false;
-    TEString m_LastScript;
-    TEArray<EditorAnimVariable> m_Variables;
-    TEArray<EditorAnimStateInfo> m_States;
-
-    TEString m_RenameStateBuf;
-    int m_LastRenameSyncStateIndex = -1;
-    TEString m_NewVarName;
-    int m_NewVarTypeIdx = 0; // 0=Float, 1=Int, 2=Bool, 3=String
-
-    TEString m_CachedFlipBookPath;
-    TERef<FlipBookAnimation> m_CachedFlipBook;
-    TEString m_CachedClipTexPath;
-    TERef<class Texture> m_CachedClipTex;
+    TEMap<TEString, TERef<AnimSMTabData>> m_AnimTabs;
 };

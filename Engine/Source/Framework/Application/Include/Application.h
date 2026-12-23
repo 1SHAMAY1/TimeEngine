@@ -51,6 +51,9 @@ public:
         m_IsHeadlessCapture = !outPath.IsEmpty();
     }
 
+    /** Queues a one-shot PNG screenshot to be captured on the Render Thread at the end of the current frame. */
+    void RequestScreenshot(const TEString &outPath) { m_PendingScreenshotPath = outPath; }
+
 private:
     TEScope<class IGame> m_Game;
     TEScope<IWindow> m_Window;
@@ -72,6 +75,7 @@ private:
     uint32_t m_CaptureUIFrames = 5;
     uint32_t m_CaptureUIFrameCount = 0;
     bool m_IsHeadlessCapture = false;
+    TEString m_PendingScreenshotPath;
 
     unsigned int I_IndexBuffer, I_VertexArray, I_VertexBuffer, I_ShaderProgram;
     TEScope<VertexBuffer> m_VertexBuffer;

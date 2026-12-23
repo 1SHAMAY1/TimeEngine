@@ -80,20 +80,65 @@ TERef<AssetEditor> AssetEditorRegistry::GetEditor(const TEString &assetType)
     return nullptr;
 }
 
+TEString AssetEditorRegistry::ReadAssetTypeHeader(const TEString &path)
+{
+    if (path.IsEmpty() || !TEFileSystem::Exists(path))
+        return "";
+
+    TEString detectedType;
+    TEFileSystem::ForEachLine(path,
+                              [&detectedType](const TEString &rawLine) -> bool
+                              {
+                                  TEString line = rawLine.Trim();
+                                  if (line.IsEmpty())
+                                      return true; // skip leading blank lines
+
+                                  // 1. TScript comment header: // @AssetType: <Type> or // AssetType: <Type>
+                                  if (line.StartsWith("//"))
+                                  {
+                                      int32 tagIdx = line.Find("AssetType:");
+                                      if (tagIdx != -1)
+                                      {
+                                          detectedType = line.Substr(tagIdx + 10).Trim();
+                                      }
+                                      return false; // O(1): stop after first non-empty line
+                                  }
+
+                                  // 2. Native TimeEngine Key: Value header: <AssetType>: <Name>
+                                  int32 colonIdx = line.Find(":");
+                                  if (colonIdx > 0)
+                                  {
+                                      TEString key = line.Substr(0, colonIdx).Trim();
+                                      if (!key.IsEmpty() && !key.StartsWith("{") && !key.StartsWith("\""))
+                                      {
+                                          detectedType = key;
+                                      }
+                                  }
+                                  return false; // O(1): stop after first non-empty line
+                              });
+
+    return detectedType;
+}
+
 TERef<AssetEditor> AssetEditorRegistry::GetEditorForPath(const TEString &path)
 {
     TEString ext = path.GetExtension();
+    if (ext.Equals(".teasset", ESearchCase::IgnoreCase))
+    {
+        TEString assetType = ReadAssetTypeHeader(path);
+        if (!assetType.IsEmpty())
+        {
+            if (auto ed = GetEditor(assetType))
+                return ed;
+        }
+    }
+
     for (auto &pair : GetEditorsMap())
     {
         if (!pair.second)
             continue;
         if (pair.second->GetAssetExtension().Equals(ext, ESearchCase::IgnoreCase))
             return pair.second;
-        for (const auto &supported : pair.second->GetSupportedExtensions())
-        {
-            if (supported.Equals(ext, ESearchCase::IgnoreCase))
-                return pair.second;
-        }
     }
     return nullptr;
 }
@@ -254,7 +299,7 @@ private:
     bool m_IsDirty;
 };
 
-void AssetEditorRegistry::OpenAsset(const TEString &assetPath)
+void AssetEditorRegistry::OpenAsset(const TEString &assetPath, const TEString &explicitAssetType)
 {
     auto &openTabs = GetOpenTabs();
     for (size_t i = 0; i < openTabs.Num(); ++i)
@@ -263,8 +308,12 @@ void AssetEditorRegistry::OpenAsset(const TEString &assetPath)
             return;
     }
 
-    auto editor = GetEditorForPath(assetPath);
-    TEString assetType = editor ? editor->GetAssetType() : EditorUtils::GetAssetTypeLabel(assetPath);
+    auto editor = !explicitAssetType.IsEmpty() ? GetEditor(explicitAssetType) : nullptr;
+    if (!editor)
+        editor = GetEditorForPath(assetPath);
+    TEString assetType = !explicitAssetType.IsEmpty()
+                             ? explicitAssetType
+                             : (editor ? editor->GetAssetType() : EditorUtils::GetAssetTypeLabel(assetPath));
     TEString filename = assetPath.GetFilename();
 
     EditorTab tab;
@@ -389,6 +438,34 @@ void AssetEditorRegistry::OpenAssetPicker(const TEString &targetDirectory)
     s_AssetPickerSearchBar->Clear();
 }
 
+static uint32 s_DefaultDockID = 0;
+
+void AssetEditorRegistry::SetDefaultDockID(uint32 dockId)
+{
+    s_DefaultDockID = dockId;
+}
+
+void AssetEditorRegistry::OnRender()
+{
+    TEArray<EditorTab> tabsSnapshot;
+    {
+        TELockGuard lock(s_AssetEditorRegistryMutex);
+        tabsSnapshot = GetOpenTabs();
+    }
+
+    for (size_t i = 0; i < tabsSnapshot.Num(); ++i)
+    {
+        EditorTab &tab = tabsSnapshot[i];
+        auto editor = GetEditor(tab.Type);
+        if (!editor)
+            editor = GetEditorForPath(tab.AssetPath);
+        if (editor)
+        {
+            editor->OnRender(tab);
+        }
+    }
+}
+
 void AssetEditorRegistry::OnTimeGUIRender()
 {
     auto &openTabs = GetOpenTabs();
@@ -401,7 +478,14 @@ void AssetEditorRegistry::OnTimeGUIRender()
         bool isDirty = IsAssetDirty(tab.AssetPath);
 
         TEString winTitle = (isDirty ? "* " : "") + tab.AssetPath.GetFilename() + "###AssetEditor_" + tab.AssetPath;
-        TimeGUI::SetNextWindowSize(TEVector2(900.0f, 600.0f), TimeGUICond_FirstUseEver);
+        if (s_DefaultDockID != 0)
+        {
+            TimeGUI::SetNextWindowDockID(s_DefaultDockID, TimeGUICond_Appearing);
+        }
+        else
+        {
+            TimeGUI::SetNextWindowSize(TEVector2(1080.0f, 700.0f), TimeGUICond_FirstUseEver);
+        }
         if (TimeGUI::Begin(winTitle.c_str(), &isOpen))
         {
             if (TimeGUI::IsWindowFocused(TimeGUIFocusedFlags_RootAndChildWindows))

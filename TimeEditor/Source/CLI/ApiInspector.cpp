@@ -70,7 +70,24 @@ TEArray<ApiEntry> ApiInspector::CollectTScriptApis()
     add("builtin", "spawn", "spawn(template_or_name, [position]) -> entity");
     add("builtin", "destroy", "destroy(entity)");
     add("builtin", "destroy_self", "destroy_self()");
-    add("builtin", "get_component", "get_component(component_name) -> component");
+    add("builtin", "get_component", "get_component(component_name, [entity]) -> value");
+    add("builtin", "add_component", "add_component(component_name, [entity]) -> bool");
+    add("builtin", "has_component", "has_component(component_name, [entity]) -> bool");
+    add("builtin", "remove_component", "remove_component(component_name, [entity]) -> bool");
+    add("builtin", "get_parent", "get_parent([entity]) -> entity");
+    add("builtin", "get_child", "get_child(name, [entity]) -> entity");
+    add("builtin", "get_child_count", "get_child_count([entity]) -> number");
+    add("builtin", "get_child_at", "get_child_at(index, [entity]) -> entity");
+    add("builtin", "get_component_prop", "get_component_prop(comp_name, prop_name, [entity]) -> value");
+    add("builtin", "set_component_prop", "set_component_prop(comp_name, prop_name, value, [entity]) -> bool");
+    add("builtin", "instantiate_subscene", "instantiate_subscene(path, [position]) -> entity");
+    add("builtin", "broadcast_message", "broadcast_message(topic, ...)");
+    add("builtin", "get_message_field", "get_message_field(field_name) -> value");
+    add("builtin", "get_message_count", "get_message_count(topic) -> number");
+    add("builtin", "lerp_float", "lerp_float(a, b, t) -> number");
+    add("builtin", "smoothstep", "smoothstep(edge0, edge1, x) -> number");
+    add("builtin", "IsA", "IsA(type_name) -> bool");
+    add("builtin", "Cast", "Cast(obj, type_name) -> obj");
 
     // Event hooks
     add("event", "on_ready", "on_ready()");
@@ -280,6 +297,53 @@ TEArray<ApiEntry> ApiInspector::Query(const ApiQueryOptions &options, const TESt
         }
     }
     return filtered;
+}
+
+TEString ApiInspector::InspectType(const TEString &typeName, bool asJson)
+{
+    const auto &classes = TEReflectionRegistry::Get().GetAllClasses();
+    const TEClass *foundClass = nullptr;
+    for (auto it = classes.begin(); it != classes.end(); ++it)
+    {
+        if (it->second.GetName() == typeName)
+        {
+            foundClass = &it->second;
+            break;
+        }
+    }
+
+    if (!foundClass)
+    {
+        if (asJson)
+            return "{\"found\": false, \"type\": \"" + EscapeJson(typeName) + "\"}";
+        return "Type not found in TEReflectionRegistry: " + typeName + "\n";
+    }
+
+    const TEArray<TEProperty> &props = foundClass->GetProperties();
+    if (asJson)
+    {
+        TEString out = "{\n  \"found\": true,\n  \"name\": \"" + EscapeJson(foundClass->GetName()) +
+                       "\",\n  \"parent\": \"" + EscapeJson(foundClass->GetParentName()) +
+                       "\",\n  \"properties\": [\n";
+        for (size_t i = 0; i < props.size(); ++i)
+        {
+            out += "    {\"name\": \"" + EscapeJson(props[i].GetName()) +
+                   "\", \"type\": \"" + EscapeJson(props[i].GetTypeName()) + "\"}";
+            if (i + 1 < props.size())
+                out += ",";
+            out += "\n";
+        }
+        out += "  ]\n}";
+        return out;
+    }
+
+    TEString out = "Type: " + foundClass->GetName();
+    if (!foundClass->GetParentName().empty())
+        out += " (inherits " + foundClass->GetParentName() + ")";
+    out += "\nProperties (" + TEString::FromInt(static_cast<int>(props.size())) + "):\n";
+    for (size_t i = 0; i < props.size(); ++i)
+        out += "  - " + props[i].GetName() + " : " + props[i].GetTypeName() + "\n";
+    return out;
 }
 
 TEString ApiInspector::FormatText(const TEArray<ApiEntry> &entries)

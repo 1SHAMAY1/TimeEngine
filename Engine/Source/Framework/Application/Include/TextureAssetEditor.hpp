@@ -1,14 +1,12 @@
 #pragma once
-#include "AssetEditor.hpp"
+#include "DataAssetEditor.hpp"
 #include "EngineTypes/TEMap.hpp"
 
-class TE_API TextureAssetEditor : public AssetEditor
+class TE_API TextureAssetEditor : public DataAssetEditor
 {
 public:
     virtual ~TextureAssetEditor() override = default;
     virtual TEString GetAssetType() const override { return "Texture"; }
-    virtual TEString GetAssetExtension() const override { return ".tetexture"; }
-    virtual TEArray<TEString> GetSupportedExtensions() const override { return {".tetexture"}; }
     virtual TEString GetAssetCategory() const override { return "Textures"; }
     virtual void DrawEditor(EditorTab &tab) override;
     virtual bool SaveTab(EditorTab &tab) override;

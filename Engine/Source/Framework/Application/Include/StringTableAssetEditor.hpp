@@ -1,14 +1,13 @@
 #pragma once
 
-#include "AssetEditor.hpp"
+#include "DataAssetEditor.hpp"
 #include "EngineTypes/TEMap.hpp"
 
-class TE_API StringTableAssetEditor : public AssetEditor
+class TE_API StringTableAssetEditor : public DataAssetEditor
 {
 public:
     virtual ~StringTableAssetEditor() override = default;
     virtual TEString GetAssetType() const override { return "StringTable"; }
-    virtual TEString GetAssetExtension() const override { return ".testringtable"; }
     virtual TEString GetAssetCategory() const override { return "Localization"; }
     virtual TEString GetAssetDescription() const override { return "Key-value localization dictionary"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override

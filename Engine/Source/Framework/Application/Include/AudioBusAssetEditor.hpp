@@ -1,17 +1,15 @@
 #pragma once
 
 #include "Audio/AudioBusAsset.hpp"
-#include "AssetEditor.hpp"
+#include "DataAssetEditor.hpp"
 
-class TE_API AudioBusAssetEditor : public AssetEditor
+class TE_API AudioBusAssetEditor : public DataAssetEditor
 {
 public:
     AudioBusAssetEditor() = default;
     virtual ~AudioBusAssetEditor() override = default;
 
     virtual TEString GetAssetType() const override { return "AudioBus"; }
-    virtual TEString GetAssetExtension() const override { return ".teaudiobus"; }
-    virtual TEArray<TEString> GetSupportedExtensions() const override { return {".teaudiobus"}; }
     virtual TEString GetAssetCategory() const override { return "Audio"; }
     virtual TEString GetAssetDescription() const override
     {

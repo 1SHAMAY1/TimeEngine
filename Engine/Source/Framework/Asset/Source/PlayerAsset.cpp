@@ -1,9 +1,33 @@
 #include "PreRequisites.h"
 #include "PlayerAsset.hpp"
+#include "CapsuleColliderComponent.hpp"
 #include "Log.h"
+#include "PlayerMovementComponent2D.hpp"
+#include "SpriteComponent.hpp"
 #include "Utils/TEFileSystem.hpp"
 
 TE_REGISTER_ASSET(PlayerAsset)
+
+PlayerAsset::PlayerAsset()
+{
+    EnsureDefaultComponents();
+}
+
+void PlayerAsset::EnsureDefaultComponents()
+{
+    m_Components.EnsureInitialized("Root");
+    EntityManager *em = m_Components.GetEntityManager();
+    EntityID rootId = m_Components.GetRootID();
+    if (!em || rootId == 0)
+        return;
+
+    if (!em->HasComponent<PlayerMovementComponent2D>(rootId))
+        em->AddComponent<PlayerMovementComponent2D>(rootId);
+    if (!em->HasComponent<CapsuleColliderComponent>(rootId))
+        em->AddComponent<CapsuleColliderComponent>(rootId);
+    if (!em->HasComponent<SpriteComponent>(rootId))
+        em->AddComponent<SpriteComponent>(rootId);
+}
 
 bool PlayerAsset::LoadFromFile(const TEString &path)
 {
@@ -86,6 +110,18 @@ bool PlayerAsset::LoadFromFile(const TEString &path)
                                           m_ColliderSize.y = parts[1].ToFloat();
                                       }
                                   }
+                                  else if (line.StartsWith("AnimStateMachinePath: "))
+                                  {
+                                      m_AnimStateMachinePath = line.Mid(22).Trim();
+                                  }
+                                  else if (line.StartsWith("DefaultControllerPath: "))
+                                  {
+                                      m_DefaultControllerPath = line.Mid(23).Trim();
+                                  }
+                                  else if (line.StartsWith("PlayerTag: "))
+                                  {
+                                      m_PlayerTag = line.Mid(11).Trim();
+                                  }
                                   else if (line == "---BeginTScript---")
                                   {
                                       inSource = true;
@@ -102,6 +138,8 @@ bool PlayerAsset::LoadFromFile(const TEString &path)
     m_Components.Clear();
     if (!ecsBuffer.IsEmpty())
         m_Components.DeserializeFromText(ecsBuffer);
+    else
+        EnsureDefaultComponents();
 
     return true;
 }
@@ -124,6 +162,9 @@ bool PlayerAsset::SaveToFile(const TEString &path)
     content += "JumpForce: " + TEString::FromFloat(m_JumpForce) + "\n";
     content +=
         "ColliderSize: " + TEString::FromFloat(m_ColliderSize.x) + " " + TEString::FromFloat(m_ColliderSize.y) + "\n";
+    content += "PlayerTag: " + m_PlayerTag + "\n";
+    content += "AnimStateMachinePath: " + m_AnimStateMachinePath + "\n";
+    content += "DefaultControllerPath: " + m_DefaultControllerPath + "\n";
     content += "---EndMetadata---\n";
 
     if (m_Components.IsInitialized())

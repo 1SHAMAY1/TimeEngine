@@ -15,6 +15,11 @@
 #include "Plugin/PluginManager.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "Audio/AudioEngine.hpp"
+#include "AssetManager.hpp"
+#include "Log.h"
+#include "RenderCommand.hpp"
+#include "RendererContext.hpp"
+#include "UIEngine.hpp"
 
 static TEString ResolveAssetPath(const TEString &path)
 {
@@ -64,9 +69,11 @@ static TEString ClassifyEditorCategory(const TEString &typeName, const TEString 
 class AssetEditorHostLayer : public Layer
 {
 public:
-    AssetEditorHostLayer(const TEString &initialAssetPath, const TEString &initialEditorType)
+    AssetEditorHostLayer(const TEString &initialAssetPath, const TEString &initialEditorType,
+                         bool captureAll = false, const TEString &captureDir = "Artifacts/EditorScreenshots")
         : Layer("AssetEditorHostLayer"), m_InitialAsset(initialAssetPath), m_InitialEditor(initialEditorType),
-          m_ShowCatalog(initialAssetPath.IsEmpty() && initialEditorType.IsEmpty())
+          m_ShowCatalog(initialAssetPath.IsEmpty() && initialEditorType.IsEmpty() && !captureAll),
+          m_CaptureAll(captureAll), m_CaptureDir(captureDir)
     {
     }
 
@@ -82,7 +89,17 @@ public:
         UIIconAtlas::Get().Initialize();
         AssetEditorRegistry::Init();
 
-        if (!m_InitialAsset.IsEmpty())
+        if (m_CaptureAll)
+        {
+            TEFileSystem::CreateDirectories(m_CaptureDir);
+            m_CaptureEditors = AssetEditorRegistry::GetRegisteredEditors();
+            m_CaptureIndex = 0;
+            m_CaptureWaitFrames = 0;
+            m_CaptureCurrentPath.Clear();
+            TE_CORE_INFO("[AssetEditorHost] --capture-all: capturing {0} registered asset editors to {1}",
+                         static_cast<int32>(m_CaptureEditors.GetSize()), m_CaptureDir.c_str());
+        }
+        else if (!m_InitialAsset.IsEmpty())
         {
             TEString resolved = ResolveAssetPath(m_InitialAsset);
             if (TEFileSystem::Exists(resolved))
@@ -96,7 +113,7 @@ public:
             if (editor)
             {
                 TEString dummyPath = "New_" + m_InitialEditor + editor->GetAssetExtension();
-                AssetEditorRegistry::OpenAsset(dummyPath);
+                AssetEditorRegistry::OpenAsset(dummyPath, editor->GetAssetType());
             }
         }
     }
@@ -113,9 +130,36 @@ public:
         }
     }
 
+    virtual void OnUpdate(Timestep ts) override
+    {
+        (void)ts;
+    }
+
+    virtual void OnRender() override
+    {
+        AssetEditorRegistry::OnRender();
+    }
+
     virtual void OnTimeGUIRender() override
     {
-        DockTo(false);
+        // Create fullscreen host DockSpace and dock all opened asset editors into it
+        TimeGUI::TimeGUIViewport viewport = TimeGUI::GetMainViewport();
+        TimeGUI::SetNextWindowPos(viewport.Pos);
+        TimeGUI::SetNextWindowSize(viewport.Size);
+        TimeGUI::SetNextWindowViewport(viewport.ID);
+        TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowRounding, 0.0f);
+        TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowBorderSize, 0.0f);
+        TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowPadding, TEVector2(0.0f, 0.0f));
+        TimeGUIWindowFlags hostFlags = TimeGUIWindowFlags_NoTitleBar | TimeGUIWindowFlags_NoCollapse |
+                                       TimeGUIWindowFlags_NoResize | TimeGUIWindowFlags_NoMove |
+                                       TimeGUIWindowFlags_NoBringToFrontOnFocus | TimeGUIWindowFlags_NoNavFocus;
+        TimeGUI::Begin("AssetEditorHostDockRoot", nullptr, hostFlags);
+        TimeGUI::PopStyleVar(3);
+
+        uint32 dockspaceID = TimeGUI::GetID("AssetEditorHostLayer_Dockspace");
+        TimeGUI::DockSpace(dockspaceID, TEVector2(0.0f, 0.0f), 0);
+        AssetEditorRegistry::SetDefaultDockID(dockspaceID);
+        TimeGUI::End();
 
         // Render the active asset editor tabs
         AssetEditorRegistry::OnTimeGUIRender();
@@ -123,9 +167,69 @@ public:
         // Render the Visual Asset Editor Studio Selector window when visible
         if (m_ShowCatalog)
             UI_DrawEditorCatalog();
+
+        // Automated --capture-all state machine
+        if (m_CaptureAll)
+            UpdateCaptureAll();
     }
 
 private:
+    void UpdateCaptureAll()
+    {
+        if (m_CaptureIndex >= m_CaptureEditors.GetSize())
+        {
+            if (!m_CaptureCurrentPath.IsEmpty())
+            {
+                AssetEditorRegistry::CloseAsset(m_CaptureCurrentPath);
+                m_CaptureCurrentPath.Clear();
+            }
+            TE_CORE_INFO("[AssetEditorHost] --capture-all complete! Saved {0} screenshots to {1}",
+                         static_cast<int32>(m_CaptureEditors.GetSize()), m_CaptureDir.c_str());
+            m_CaptureAll = false;
+            Application::Get().Close();
+            return;
+        }
+
+        auto &ed = m_CaptureEditors[m_CaptureIndex];
+        if (!ed)
+        {
+            ++m_CaptureIndex;
+            return;
+        }
+
+        if (m_CaptureWaitFrames == 0)
+        {
+            if (!m_CaptureCurrentPath.IsEmpty())
+            {
+                AssetEditorRegistry::CloseAsset(m_CaptureCurrentPath);
+            }
+            m_CaptureCurrentPath = "Capture_" + ed->GetAssetType() + ed->GetAssetExtension();
+            AssetEditorRegistry::OpenAsset(m_CaptureCurrentPath, ed->GetAssetType());
+            ++m_CaptureWaitFrames;
+            return;
+        }
+
+        if (m_CaptureWaitFrames < 4)
+        {
+            ++m_CaptureWaitFrames;
+            return;
+        }
+
+        // Request a Render-Thread screenshot at the end of this frame, then advance on the next frame
+        if (m_CaptureWaitFrames == 4)
+        {
+            TEString outFile = m_CaptureDir / (ed->GetAssetType() + ".png");
+            Application::Get().RequestScreenshot(outFile);
+            TE_CORE_INFO("[AssetEditorHost] Queued capture [{0}/{1}]: {2}",
+                         static_cast<int32>(m_CaptureIndex + 1),
+                         static_cast<int32>(m_CaptureEditors.GetSize()), outFile.c_str());
+            ++m_CaptureWaitFrames;
+            return;
+        }
+
+        ++m_CaptureIndex;
+        m_CaptureWaitFrames = 0;
+    }
     void UI_DrawEditorCatalog()
     {
         TimeGUI::SetNextWindowSize(TEVector2(1020.0f, 640.0f), TimeGUICond_FirstUseEver);
@@ -160,7 +264,7 @@ private:
                         if (ed && TimeGUI::MenuItem(ed->GetAssetType().c_str()))
                         {
                             TEString dummyPath = "Preview_" + ed->GetAssetType() + ed->GetAssetExtension();
-                            AssetEditorRegistry::OpenAsset(dummyPath);
+                            AssetEditorRegistry::OpenAsset(dummyPath, ed->GetAssetType());
                         }
                     }
                     TimeGUI::EndMenu();
@@ -304,7 +408,7 @@ private:
                                 if (EditorUtils::PrimaryButton(btnLabel.c_str(), TEVector2(-1.0f, 28.0f)))
                                 {
                                     TEString previewPath = "Sample_" + typeName + ext;
-                                    AssetEditorRegistry::OpenAsset(previewPath);
+                                    AssetEditorRegistry::OpenAsset(previewPath, typeName);
                                 }
                             }
                             EditorUtils::EndCard();
@@ -332,14 +436,25 @@ private:
     TEString m_SearchQuery;
     TEString m_SelectedCategory = "All";
     bool m_ShowCatalog = true;
+
+    bool m_CaptureAll = false;
+    bool m_CaptureReadyToRead = false;
+    TEString m_CaptureDir = "Artifacts/EditorScreenshots";
+    TEArray<TERef<AssetEditor>> m_CaptureEditors;
+    size_t m_CaptureIndex = 0;
+    int32 m_CaptureWaitFrames = 0;
+    TEString m_CaptureCurrentPath;
 };
 
 class AssetEditorHostApp : public Application
 {
 public:
-    AssetEditorHostApp(const TEString &assetPath, const TEString &editorType)
+    AssetEditorHostApp(const TEString &assetPath, const TEString &editorType, bool captureAll = false,
+                       const TEString &captureDir = "Artifacts/EditorScreenshots")
     {
-        PushLayer(CreateRef<AssetEditorHostLayer>(assetPath, editorType));
+        if (captureAll)
+            SetHeadless(true);
+        PushLayer(CreateRef<AssetEditorHostLayer>(assetPath, editorType, captureAll, captureDir));
     }
 
     virtual ~AssetEditorHostApp() override = default;
@@ -347,19 +462,72 @@ public:
 
 TEScope<Application> CreateApplication(int argc, char **argv)
 {
+    TEString engineRoot = PlatformUtils::GetEngineRootDirectory();
+    if (!engineRoot.IsEmpty() && TEFileSystem::Exists(engineRoot))
+    {
+        TEFileSystem::SetCurrentWorkingDirectory(engineRoot);
+    }
+
     TEString assetPath = "";
     TEString editorType = "";
+    TEString apiOverride = "";
+    TEString uiOverride = "";
+    bool captureAll = false;
+    TEString captureDir = "Artifacts/EditorScreenshots";
 
     for (int i = 1; i < argc; ++i)
     {
         TEString arg = argv[i];
-        if (arg.StartsWith("--asset="))
+        if (arg == "--help" || arg == "-h")
+        {
+            printf("TimeEngine AssetEditorHost\n");
+            printf("Usage:\n");
+            printf("  AssetEditorHost.exe [asset_path.teasset] [options]\n");
+            printf("Options:\n");
+            printf("  --asset <path> | --asset=<path>      Open a specific .teasset file\n");
+            printf("  --editor <type> | --editor=<type>    Launch a specific asset editor (e.g. Sprite, DataAsset, TScript)\n");
+            printf("  --capture-all                        Open and screenshot every registered asset editor, then exit\n");
+            printf("  --capture-dir <dir>                  Output directory for --capture-all (default: Artifacts/EditorScreenshots)\n");
+            printf("  --api <opengl|vulkan|dx11>           Override graphics RHI backend\n");
+            printf("  --ui <imgui|forgeui>                 Override UI backend\n");
+            printf("  --help, -h                           Show this help message\n");
+            exit(0);
+        }
+        else if (arg == "--capture-all")
+        {
+            captureAll = true;
+        }
+        else if (arg.StartsWith("--capture-dir="))
+        {
+            captureDir = arg.Mid(14);
+        }
+        else if (arg == "--capture-dir" && i + 1 < argc)
+        {
+            captureDir = argv[++i];
+        }
+        else if (arg.StartsWith("--asset="))
         {
             assetPath = arg.Mid(8);
+        }
+        else if (arg == "--asset" && i + 1 < argc)
+        {
+            assetPath = argv[++i];
         }
         else if (arg.StartsWith("--editor="))
         {
             editorType = arg.Mid(9);
+        }
+        else if (arg == "--editor" && i + 1 < argc)
+        {
+            editorType = argv[++i];
+        }
+        else if (arg == "--api" && i + 1 < argc)
+        {
+            apiOverride = argv[++i];
+        }
+        else if (arg == "--ui" && i + 1 < argc)
+        {
+            uiOverride = argv[++i];
         }
         else if (!arg.StartsWith("-"))
         {
@@ -370,5 +538,25 @@ TEScope<Application> CreateApplication(int argc, char **argv)
         }
     }
 
-    return CreateScope<AssetEditorHostApp>(assetPath, editorType);
+    if (!apiOverride.IsEmpty())
+    {
+        TEString lower = apiOverride.ToLower();
+        if (lower == "opengl" || lower == "gl")
+            RendererContext::SetAPI(GraphicsAPI::OpenGL);
+        else if (lower == "vulkan" || lower == "vk")
+            RendererContext::SetAPI(GraphicsAPI::Vulkan);
+        else if (lower == "dx11" || lower == "d3d11" || lower == "directx11")
+            RendererContext::SetAPI(GraphicsAPI::DirectX11);
+    }
+
+    if (!uiOverride.IsEmpty())
+    {
+        TEString lower = uiOverride.ToLower();
+        if (lower == "imgui" || lower == "dearimgui")
+            UIEngine::Get().SetBackendType(UIBackendType::DearImGui);
+        else if (lower == "forgeui" || lower == "forge")
+            UIEngine::Get().SetBackendType(UIBackendType::ForgeUI);
+    }
+
+    return CreateScope<AssetEditorHostApp>(assetPath, editorType, captureAll, captureDir);
 }

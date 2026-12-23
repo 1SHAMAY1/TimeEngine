@@ -227,6 +227,10 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
     TEReflectionRegistry::Get().GetAllFunctionIds().ForEach(
         [&](const TEString &fnName, const TEFuncId &)
         {
+            const TEFunctionDesc *fnDesc = TEReflectionRegistry::Get().FindFunction(fnName);
+            if (fnDesc && fnDesc->HasFlag(TEFunc_Private))
+                return;
+
             int dotIdx = fnName.Find(".");
             if (dotIdx > 0)
             {
@@ -285,15 +289,34 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
             }
         });
 
-    // Wire TEReflectionRegistry classes
+    // Wire TEReflectionRegistry classes (and public/protected reflected properties)
     TEReflectionRegistry::Get().GetAllClasses().ForEach(
-        [&](const TEString &clsName, const TEClass &)
+        [&](const TEString &clsName, const TEClass &cls)
         {
             if (!addedLabels.Contains(clsName) &&
                 (contextWord.IsEmpty() || StartsWithIgnoreCase(clsName, contextWord)))
             {
                 addedLabels.Add(clsName);
                 results.Add({clsName, clsName, "Reflected Engine Class", TScriptCompletionKind::Type});
+            }
+
+            bool clsDot = (linePrefix.Find(clsName + ".") != TEString::npos ||
+                           StartsWithIgnoreCase(contextWord, clsName + "."));
+            if (clsDot)
+            {
+                for (const auto &prop : cls.GetProperties())
+                {
+                    if (prop.HasFlag(TEProp_Private))
+                        continue;
+                    TEString fullProp = clsName + "." + prop.GetName();
+                    if (!addedLabels.Contains(fullProp) &&
+                        (contextWord.IsEmpty() || StartsWithIgnoreCase(fullProp, contextWord) ||
+                         StartsWithIgnoreCase(prop.GetName(), contextWord)))
+                    {
+                        addedLabels.Add(fullProp);
+                        results.Add({fullProp, fullProp, "Property (" + clsName + ")", TScriptCompletionKind::Property});
+                    }
+                }
             }
         });
 
@@ -396,14 +419,20 @@ TEArray<CodeCompletionItem> TScriptAutoComplete::GetCodeCompletions(const TEStri
     return out;
 }
 
-TEArray<CodeDiagnostic> TScriptAutoComplete::ValidateTScript(const TEString &source)
+TEArray<CodeDiagnostic> TScriptAutoComplete::ValidateTScript(const TEString &source,
+                                                             bool allowClassDecl,
+                                                             bool allowTopLevelVar)
 {
     TEArray<CodeDiagnostic> diagnostics;
     if (source.IsEmpty())
         return diagnostics;
 
+    TScriptParseOptions opts;
+    opts.AllowClassDecl = allowClassDecl;
+    opts.AllowTopLevelVar = allowTopLevelVar;
+
     TScriptDiagnostic d;
-    if (!TScriptParser::ValidateSource(source, &d))
+    if (!TScriptParser::ValidateSource(source, &d, nullptr, opts))
     {
         CodeDiagnostic diag;
         diag.Line = d.line > 0 ? d.line : 1;

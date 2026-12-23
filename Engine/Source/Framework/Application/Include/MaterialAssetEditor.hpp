@@ -1,0 +1,85 @@
+#pragma once
+#include "DataAssetEditor.hpp"
+#include "DualViewAssetEditor.hpp"
+#include "Material.hpp"
+#include "MaterialModule.hpp"
+
+class TE_API MaterialAssetEditor : public DualViewAssetEditor
+{
+public:
+    MaterialAssetEditor();
+    virtual ~MaterialAssetEditor() override = default;
+
+    virtual TEString GetAssetType() const override { return "Material"; }
+    virtual TEString GetAssetCategory() const override { return "Rendering"; }
+    virtual TEString GetAssetDescription() const override { return "Core TScript & reflection-driven material asset"; }
+    virtual TEString CreateDefaultTemplate(const TEString &name) const override;
+    virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
+
+protected:
+    virtual bool HasPreview() const override { return true; }
+    virtual void OnDrawToolbar(EditorTab &tab, DualViewTabState &state) override;
+    virtual void OnDrawPreview(EditorTab &tab, DualViewTabState &state) override;
+    virtual void OnDrawInspector(EditorTab &tab, DualViewTabState &state) override;
+    virtual void OnDrawBottomRight(EditorTab &tab, DualViewTabState &state) override;
+    virtual bool SaveSource(EditorTab &tab, const TEString &source) override;
+
+private:
+    void EnsureMaterialLoaded(EditorTab &tab);
+
+    TERef<Material> m_ActiveMaterial;
+    TEString m_LoadedPath;
+
+    // UI state matching previous MaterialAssetEditor polish
+    int32 m_QualityTierIdx = 4; // 0=Low(Potato), 1=Medium, 2=High, 3=Ultra, 4=Auto
+    int32 m_ShapeType = 1;      // 0=Quad, 1=Circle, 2=Rounded Box
+    bool m_LightTester = true;
+    float32 m_LightIntensity = 1.2f;
+    float32 m_LightAngle = 0.7f;
+    float32 m_PreviewZoom = 1.0f;
+
+    TEString m_NewParamName = "NewParam";
+    int32 m_NewParamTypeIdx = 0;
+};
+
+class TE_API MaterialModuleAssetEditor : public DualViewAssetEditor
+{
+public:
+    virtual ~MaterialModuleAssetEditor() override = default;
+
+    virtual TEString GetAssetType() const override { return "MaterialModule"; }
+    virtual TEString GetAssetCategory() const override { return "Rendering"; }
+    virtual TEString GetAssetDescription() const override { return "Reusable Material Module (.teasset)"; }
+    virtual TEString CreateDefaultTemplate(const TEString &name) const override;
+    virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
+
+protected:
+    virtual void OnDrawBottomRight(EditorTab &tab, DualViewTabState &state) override;
+
+private:
+    int32 m_CategoryIdx = 0;
+};
+
+class TE_API MaterialInstanceAssetEditor : public DataAssetEditor
+{
+public:
+    virtual ~MaterialInstanceAssetEditor() override = default;
+
+    virtual TEString GetAssetType() const override { return "MaterialInstance"; }
+    virtual TEString GetAssetCategory() const override { return "Rendering"; }
+    virtual TEString GetAssetDescription() const override { return "Material Instance override asset (.teasset)"; }
+    virtual TEString CreateDefaultTemplate(const TEString &name) const override;
+    virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
+};
+
+class TE_API MaterialParamCollectionAssetEditor : public DataAssetEditor
+{
+public:
+    virtual ~MaterialParamCollectionAssetEditor() override = default;
+
+    virtual TEString GetAssetType() const override { return "MaterialParamCollection"; }
+    virtual TEString GetAssetCategory() const override { return "Rendering"; }
+    virtual TEString GetAssetDescription() const override { return "Shared Material Parameter Collection (.teasset)"; }
+    virtual TEString CreateDefaultTemplate(const TEString &name) const override;
+    virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
+};

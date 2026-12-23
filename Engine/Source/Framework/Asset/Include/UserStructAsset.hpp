@@ -12,9 +12,12 @@ struct TE_API UserStructField
     DataPropertyValue DefaultValue;
 };
 
+TE_CLASS()
 class TE_API UserStructAsset : public Asset
 {
 public:
+    GENERATED_BODY(UserStructAsset)
+
     UserStructAsset() = default;
     explicit UserStructAsset(const TEString &name);
     virtual ~UserStructAsset() = default;

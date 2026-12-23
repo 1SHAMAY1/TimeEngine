@@ -124,6 +124,10 @@ void PlayToolbarOverlay::OnButtonClicked(const TEString &itemId, TERef<EditorLay
 
         launcher.LaunchMultiplayerSession(settings, projPath, scenePath);
     }
+    else if (settings.ExecutionMode == EPlayExecutionMode::Simulate)
+    {
+        editor->OnSceneSimulate();
+    }
     else
     {
         editor->OnScenePlay();

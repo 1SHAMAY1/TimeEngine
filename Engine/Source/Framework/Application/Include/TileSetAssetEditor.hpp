@@ -1,17 +1,15 @@
 #pragma once
-#include "AssetEditor.hpp"
+#include "DataAssetEditor.hpp"
 #include "TileSetAsset.hpp"
 #include "Texture.hpp"
 
-class TE_API TileSetAssetEditor : public AssetEditor
+class TE_API TileSetAssetEditor : public DataAssetEditor
 {
 public:
     TileSetAssetEditor() = default;
     virtual ~TileSetAssetEditor() override = default;
 
     virtual TEString GetAssetType() const override { return "TileSet"; }
-    virtual TEString GetAssetExtension() const override { return ".tetileset"; }
-    virtual TEArray<TEString> GetSupportedExtensions() const override { return {".tetileset"}; }
     virtual TEString GetAssetCategory() const override { return "2D Art"; }
     virtual TEString GetAssetDescription() const override { return "2D TileSet & Tilemap Definition Editor"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override

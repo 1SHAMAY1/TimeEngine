@@ -99,6 +99,7 @@ private:
 
     bool m_FlipH = false;
     bool m_FlipV = false;
+    bool m_PanelOpen = true;
     int m_RotationSteps = 0;
     bool m_ShowGrid = true;
     bool m_AutoRebuildColliders = true;

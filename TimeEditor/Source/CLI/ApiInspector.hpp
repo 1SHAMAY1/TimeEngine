@@ -28,6 +28,7 @@ public:
     static TEArray<ApiEntry> CollectReflectionApis();
     static TEArray<ApiEntry> CollectCppApis(const TEString &engineRoot);
     static TEArray<ApiEntry> Query(const ApiQueryOptions &options, const TEString &engineRoot);
+    static TEString InspectType(const TEString &typeName, bool asJson);
 
     static TEString FormatText(const TEArray<ApiEntry> &entries);
     static TEString FormatJson(const TEArray<ApiEntry> &entries);

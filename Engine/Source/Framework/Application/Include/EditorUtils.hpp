@@ -168,9 +168,11 @@ public:
     static bool IsFileBrowserOpen();
 
     // -- Unified Reflection Type Picker (Primitives, Enums, Structs, Assets, Classes) --
+    static TEColor GetTypeColor(const TEString &typeName);
     static bool DrawTypePicker(const TEString &id, TEString &inOutTypeName,
                                TEContainerKind *inOutContainer = nullptr,
-                               uint32_t filterFlags = TETypeFilter_All);
+                               uint32_t filterFlags = TETypeFilter_All,
+                               TEString *inOutKeyTypeName = nullptr);
 
     // -- Unified Asset Picker Dropdown with Search, Clear & Drag-and-Drop Slot ----------
     static bool DrawAssetPicker(const TEString &label, AssetHandle &handle, const TEString &expectedAssetType,
