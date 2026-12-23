@@ -3,9 +3,12 @@
 #include "PreRequisites.h"
 #include "MathUtils.hpp"
 
+TE_CLASS()
 class TE_API Shader : public Asset
 {
 public:
+    GENERATED_BODY(Shader)
+
     static TERef<Shader> Create(const TEString &filepath);
     static TERef<Shader> Create(const TEString &vertexSrc, const TEString &fragmentSrc);
 

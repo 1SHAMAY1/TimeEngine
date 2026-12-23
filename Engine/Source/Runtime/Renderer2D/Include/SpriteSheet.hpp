@@ -24,9 +24,12 @@ struct AnimSequence
     TEArray<uint32_t> FrameIndices;
 };
 
+TE_CLASS()
 class SpriteSheet : public Asset
 {
 public:
+    GENERATED_BODY(SpriteSheet)
+
     SpriteSheet() = default;
     virtual ~SpriteSheet() = default;
 

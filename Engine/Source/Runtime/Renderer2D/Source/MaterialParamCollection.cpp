@@ -1,0 +1,169 @@
+#include "PreRequisites.h"
+#include "MaterialParamCollection.hpp"
+#include "AssetManager.hpp"
+#include "MaterialSerializer.hpp"
+#include "Utils/TEFileSystem.hpp"
+
+TE_REGISTER_ASSET(MaterialParamCollection)
+
+MaterialParamCollection::MaterialParamCollection() = default;
+
+MaterialParamEntry &MaterialParamCollection::FindOrAddParam(const TEString &name, EMaterialParamType type)
+{
+    uint32 h = MaterialParamEntry::ComputeHash(name);
+    for (size_t i = 0; i < m_Params.Num(); ++i)
+    {
+        if (m_Params[i].NameHash == h && m_Params[i].Name == name)
+        {
+            m_Params[i].Type = type;
+            return m_Params[i];
+        }
+    }
+    MaterialParamEntry entry;
+    entry.Name = name;
+    entry.NameHash = h;
+    entry.Type = type;
+    m_Params.Add(entry);
+    return m_Params[m_Params.Num() - 1];
+}
+
+const MaterialParamEntry *MaterialParamCollection::FindParam(const TEString &name) const
+{
+    uint32 h = MaterialParamEntry::ComputeHash(name);
+    for (size_t i = 0; i < m_Params.Num(); ++i)
+    {
+        if (m_Params[i].NameHash == h && m_Params[i].Name == name)
+            return &m_Params[i];
+    }
+    return nullptr;
+}
+
+void MaterialParamCollection::SetFloat(const TEString &name, float32 value)
+{
+    FindOrAddParam(name, EMaterialParamType::Float).FloatVal = value;
+    m_Version++;
+}
+
+void MaterialParamCollection::SetInt(const TEString &name, int32 value)
+{
+    FindOrAddParam(name, EMaterialParamType::Int).IntVal = value;
+    m_Version++;
+}
+
+void MaterialParamCollection::SetBool(const TEString &name, bool value)
+{
+    FindOrAddParam(name, EMaterialParamType::Bool).BoolVal = value;
+    m_Version++;
+}
+
+void MaterialParamCollection::SetVec2(const TEString &name, const TEVector2 &value)
+{
+    FindOrAddParam(name, EMaterialParamType::Vec2).Vec2Val = value;
+    m_Version++;
+}
+
+void MaterialParamCollection::SetVec3(const TEString &name, const TEVector &value)
+{
+    FindOrAddParam(name, EMaterialParamType::Vec3).Vec3Val = value;
+    m_Version++;
+}
+
+void MaterialParamCollection::SetVec4(const TEString &name, const TEVector4 &value)
+{
+    FindOrAddParam(name, EMaterialParamType::Vec4).Vec4Val = value;
+    m_Version++;
+}
+
+void MaterialParamCollection::SetColor(const TEString &name, const TEColor &value)
+{
+    FindOrAddParam(name, EMaterialParamType::Color).ColorVal = value;
+    m_Version++;
+}
+
+float32 MaterialParamCollection::GetFloat(const TEString &name, float32 fallback) const
+{
+    const auto *p = FindParam(name);
+    return (p && p->Type == EMaterialParamType::Float) ? p->FloatVal : fallback;
+}
+
+TEColor MaterialParamCollection::GetColor(const TEString &name, const TEColor &fallback) const
+{
+    const auto *p = FindParam(name);
+    return (p && p->Type == EMaterialParamType::Color) ? p->ColorVal : fallback;
+}
+
+bool MaterialParamCollection::HasParam(const TEString &name) const { return FindParam(name) != nullptr; }
+
+void MaterialParamCollection::ApplyToShader(const TERef<Shader> &shader) const
+{
+    if (!shader)
+        return;
+
+    for (size_t i = 0; i < m_Params.Num(); ++i)
+    {
+        const auto &p = m_Params[i];
+        switch (p.Type)
+        {
+        case EMaterialParamType::Float:
+            shader->SetUniform1f(p.Name, p.FloatVal);
+            break;
+        case EMaterialParamType::Int:
+            shader->SetUniform1i(p.Name, p.IntVal);
+            break;
+        case EMaterialParamType::Bool:
+            shader->SetUniform1i(p.Name, p.BoolVal ? 1 : 0);
+            break;
+        case EMaterialParamType::Vec2:
+            shader->SetUniform2f(p.Name, p.Vec2Val);
+            break;
+        case EMaterialParamType::Vec3:
+            shader->SetUniform3f(p.Name, p.Vec3Val);
+            break;
+        case EMaterialParamType::Vec4:
+            shader->SetUniform4f(p.Name, p.Vec4Val);
+            break;
+        case EMaterialParamType::Color:
+        {
+            auto c = p.ColorVal.GetValue();
+            shader->SetUniform4f(p.Name, TEVector4(c.r, c.g, c.b, c.a));
+            break;
+        }
+        case EMaterialParamType::Mat4:
+            shader->SetUniformMat4(p.Name, p.Mat4Val);
+            break;
+        default:
+            break;
+        }
+    }
+}
+
+TERef<Asset> MaterialParamCollection::Clone() const
+{
+    auto copy = CreateRef<MaterialParamCollection>();
+    copy->m_Name = m_Name;
+    copy->m_Params = m_Params;
+    return copy;
+}
+
+bool MaterialParamCollection::LoadFromFile(const TEString &path)
+{
+    return MaterialSerializer::DeserializeCollection(path, *this);
+}
+
+void MaterialParamCollection::OnContentBrowserCreate(const TEString &path)
+{
+    TEFileSystem::CreateDirectories(path);
+    TEString baseName = "MPC_NewCollection";
+    TEString finalPath = path / (baseName + ".teasset");
+    int32 counter = 1;
+    while (TEFileSystem::Exists(finalPath))
+    {
+        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
+    }
+
+    MaterialParamCollection col;
+    col.SetName(finalPath.GetStem());
+    col.SetFloat("GlobalIntensity", 1.0f);
+    col.SetColor("GlobalTint", TEColor::White());
+    MaterialSerializer::SerializeCollection(finalPath, col);
+}

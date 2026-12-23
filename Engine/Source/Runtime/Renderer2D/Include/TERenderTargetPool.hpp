@@ -1,6 +1,6 @@
 #pragma once
 #include "PreRequisites.h"
-#include "Renderer/Framebuffer.h"
+#include "Framebuffer.hpp"
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEMap.hpp"
 #include "EngineTypes/TEString.hpp"

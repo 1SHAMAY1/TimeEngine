@@ -10,6 +10,7 @@ TERef<VulkanShader> VulkanShaderLibrary::CreateVulkanParticleShader() { return n
 TERef<VulkanShader> VulkanShaderLibrary::CreateVulkanPostProcessShader() { return nullptr; }
 TERef<VulkanShader> VulkanShaderLibrary::CreateVulkanUIShader() { return nullptr; }
 TERef<VulkanShader> VulkanShaderLibrary::CreateVulkanLight2DShader() { return nullptr; }
+TERef<VulkanShader> VulkanShaderLibrary::CreateVulkanBatch2DShader() { return nullptr; }
 TERef<VulkanShader> VulkanShaderLibrary::CreateVulkanComputeShader(const TEString &computeSource) { return nullptr; }
 
 void VulkanShaderLibrary::SetUniform1i(VulkanShader *shader, const TEString &name, int value) {}

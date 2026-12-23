@@ -27,6 +27,14 @@ void VulkanRendererAPI::Init()
     TE_CORE_INFO("[Vulkan] Initializing VulkanRendererAPI");
 }
 
+bool VulkanRendererAPI::InitHeadless()
+{
+    if (VulkanContext::GetDevice() == VK_NULL_HANDLE)
+        return false;
+    Init();
+    return true;
+}
+
 void VulkanRendererAPI::SetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
 {
     m_ViewportX = StaticCast<int>(x);

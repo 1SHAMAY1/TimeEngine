@@ -2,9 +2,7 @@
 
 #include "PreRequisites.h"
 #include "EngineTypes/TEString.hpp"
-#include "EngineTypes/TERef.hpp"
-#include "EngineTypes/TEVector4.hpp"
-#include "Renderer2D/Framebuffer.hpp"
+#include "Framebuffer.hpp"
 
 enum class EViewportTickPolicy : uint8_t
 {

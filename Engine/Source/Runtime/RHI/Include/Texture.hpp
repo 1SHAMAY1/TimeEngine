@@ -15,9 +15,12 @@ enum class TextureWrapMode
     MirroredRepeat = 2
 };
 
+TE_CLASS()
 class TE_API Texture : public Asset
 {
 public:
+    GENERATED_BODY(Texture)
+
     static TERef<Texture> Create(uint32_t width, uint32_t height, const void *data = nullptr);
     Texture() = default;
     Texture(const TEString &path);

@@ -36,6 +36,15 @@ void OpenGLESRendererAPI::Init()
     TE_CORE_INFO("[OpenGL ES] Initialized OpenGLESRendererAPI");
 }
 
+bool OpenGLESRendererAPI::InitHeadless()
+{
+    const GLubyte *version = glGetString(GL_VERSION);
+    if (!version)
+        return false;
+    Init();
+    return true;
+}
+
 void OpenGLESRendererAPI::SetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
 {
     glViewport(static_cast<GLint>(x), static_cast<GLint>(y), static_cast<GLsizei>(width), static_cast<GLsizei>(height));

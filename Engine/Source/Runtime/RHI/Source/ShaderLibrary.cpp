@@ -23,6 +23,24 @@
 
 TEMap<TEString, TERef<Shader>> ShaderLibrary::s_ShaderCache;
 
+// ===== Shader Cache Management =====
+TERef<Shader> ShaderLibrary::GetCached(const TEString &name)
+{
+    auto *found = s_ShaderCache.Find(name);
+    return found ? *found : nullptr;
+}
+
+void ShaderLibrary::CacheShader(const TEString &name, const TERef<Shader> &shader)
+{
+    if (!name.IsEmpty() && shader)
+        s_ShaderCache[name] = shader;
+}
+
+void ShaderLibrary::ClearCache()
+{
+    s_ShaderCache.Clear();
+}
+
 // ===== Shader Creation =====
 TERef<Shader> ShaderLibrary::CreateBasicShader()
 {
@@ -266,6 +284,10 @@ TERef<Shader> ShaderLibrary::CreateBatch2DShader()
 #ifdef TE_SUPPORT_OPENGLES
     case GraphicsAPI::OpenGLES:
         return OpenGLESShaderLibrary::CreateOpenGLESBatch2DShader();
+#endif
+#ifdef TE_SUPPORT_VULKAN
+    case GraphicsAPI::Vulkan:
+        return VulkanShaderLibrary::CreateVulkanBatch2DShader();
 #endif
 #if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
     case GraphicsAPI::DirectX11:

@@ -8,6 +8,11 @@
 class ShaderLibrary
 {
 public:
+    // ===== Shader Cache Management =====
+    static TERef<Shader> GetCached(const TEString &name);
+    static void CacheShader(const TEString &name, const TERef<Shader> &shader);
+    static void ClearCache();
+
     // ===== Shader Creation =====
     static TERef<Shader> CreateBasicShader();
     static TERef<Shader> CreateTextureShader();

@@ -2,9 +2,12 @@
 #include "Asset.hpp"
 #include "AssetManager.hpp"
 
+TE_CLASS()
 class Sprite : public Asset
 {
 public:
+    GENERATED_BODY(Sprite)
+
     Sprite() = default;
     virtual ~Sprite() = default;
 

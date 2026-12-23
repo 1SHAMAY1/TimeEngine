@@ -1,7 +1,13 @@
 #pragma once
 #include "Renderer/OpenGLES/OpenGLESShader.hpp"
 #include "ShaderLibrary.hpp"
+#if !defined(__glad_h_)
 #include <GLES3/gl3.h>
+#else
+#ifndef GL_APIENTRY
+#define GL_APIENTRY GLAPIENTRY
+#endif
+#endif
 
 class OpenGLESShaderLibrary : public ShaderLibrary
 {
