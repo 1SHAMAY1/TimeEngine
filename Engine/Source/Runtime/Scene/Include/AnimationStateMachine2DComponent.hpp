@@ -5,6 +5,7 @@
 #include "AnimationStateMachine2D.hpp"
 #include "FlipBookAnimation.hpp"
 
+TE_CLASS(Component, DisplayName = "Animation State Machine 2D")
 class TE_API AnimationStateMachine2DComponent : public TComponent
 {
 public:
@@ -69,11 +70,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(AnimationStateMachine2DComponent, "Animation State Machine 2D")
-TE_REGISTER_PROPERTY(AnimationStateMachine2DComponent, TEString, StateMachineAssetPath, "State Machine Asset")
-TE_REGISTER_PROPERTY(AnimationStateMachine2DComponent, TEString, CurrentState, "Current State")
-TE_REGISTER_PROPERTY(AnimationStateMachine2DComponent, float, PlaybackSpeed, "Playback Speed")
-TE_REGISTER_PROPERTY(AnimationStateMachine2DComponent, bool, AutoPlay, "Auto Play")
 TE_REGISTER_PRESET(AnimationStateMachine2DComponent, "Animation State Machine 2D", "2D Rendering",
                   [](EntityID id, EntityManager *em) { em->AddComponent<AnimationStateMachine2DComponent>(id); })
 #endif

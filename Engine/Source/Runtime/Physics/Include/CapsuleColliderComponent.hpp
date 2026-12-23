@@ -5,7 +5,7 @@
 #include "MathUtils.hpp"
 #include "Renderer2D.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Capsule Collider Component")
 class TE_API CapsuleColliderComponent : public CollisionComponent
 {
 public:
@@ -91,12 +91,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(CapsuleColliderComponent, "Capsule Collider Component")
-TE_REGISTER_PROPERTY(CapsuleColliderComponent, TEVector2, Offset, "Offset")
-TE_REGISTER_PROPERTY(CapsuleColliderComponent, float, Radius, "Radius")
-TE_REGISTER_PROPERTY(CapsuleColliderComponent, float, Height, "Height")
-TE_REGISTER_PROPERTY(CapsuleColliderComponent, bool, isStatic, "Is Static")
-TE_REGISTER_PROPERTY(CapsuleColliderComponent, bool, isTrigger, "Is Trigger")
 TE_REGISTER_PRESET(CapsuleColliderComponent, "Capsule Collider 2D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<CapsuleColliderComponent>(id); })
 #endif

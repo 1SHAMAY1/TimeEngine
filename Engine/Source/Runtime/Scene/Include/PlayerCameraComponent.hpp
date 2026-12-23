@@ -3,10 +3,12 @@
 #include "TComponent.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Camera Component")
 class TE_API PlayerCameraComponent : public TComponent
 {
 public:
+    GENERATED_BODY(PlayerCameraComponent)
+
     TE_PROPERTY()
     bool bFollowOwner = true;
 
@@ -91,7 +93,6 @@ public:
     TEMatrix4 CalculateProjection(float aspect) const;
     TEMatrix4 CalculateView(const TEVector &worldPos) const;
 
-    inline static const TEString StaticClassName = "PlayerCameraComponent";
     virtual TEString GetClassName() const override { return StaticClassName; }
 
 private:
@@ -114,22 +115,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(PlayerCameraComponent, "Camera Component")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, bool, bFollowOwner, "Follow Owner")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, float, SmoothSpeed, "Smooth Speed")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, TEVector2, FollowOffset, "Follow Offset")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, float, OrthographicSize, "Orthographic Size")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, bool, bPerspective, "Perspective")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, float, FOV, "Field Of View")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, float, NearClip, "Near Clip")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, float, FarClip, "Far Clip")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, bool, bUseDeadzone, "Use Deadzone")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, TEVector2, DeadzoneSize, "Deadzone Size")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, bool, bPixelPerfect, "Pixel Perfect")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, float, PixelsPerUnit, "Pixels Per Unit")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, bool, bClampToBounds, "Clamp To Bounds")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, TEVector2, MinBounds, "Min Bounds")
-TE_REGISTER_PROPERTY(PlayerCameraComponent, TEVector2, MaxBounds, "Max Bounds")
 TE_REGISTER_PRESET(PlayerCamera, "Main Camera", "Camera",
                   [](EntityID id, EntityManager *em) { em->AddComponent<PlayerCameraComponent>(id); })
 #endif

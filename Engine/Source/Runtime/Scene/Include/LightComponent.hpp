@@ -12,6 +12,7 @@ enum class TELightType
     Line = 2
 };
 
+TE_CLASS(Component, DisplayName = "Light Component")
 class TE_API LightComponent : public TComponent
 {
 public:
@@ -56,32 +57,6 @@ public:
 
 #ifdef TE_EDITOR
 TE_REGISTER_ENUM(TELightType, {"Point", TELightType::Point}, {"Spot", TELightType::Spot}, {"Line", TELightType::Line})
-
-TE_REGISTER_COMPONENT(LightComponent, "Light Component")
-TE_REGISTER_PROPERTY(LightComponent, TELightType, Type, "Light Type")
-TE_REGISTER_PROPERTY(LightComponent, float, Intensity, "Intensity")
-TE_REGISTER_PROPERTY(LightComponent, TEColor, Color, "Color")
-
-TE_REGISTER_PROPERTY(LightComponent, float, Radius, "Radius",
-                         [](void *inst)
-                         {
-                             return ((LightComponent *)inst)->Type == TELightType::Point ||
-                                    ((LightComponent *)inst)->Type == TELightType::Spot;
-                         })
-TE_REGISTER_PROPERTY(LightComponent, float, FalloffExponent, "Falloff Exponent",
-                         [](void *inst) { return ((LightComponent *)inst)->Type != TELightType::Line; })
-
-TE_REGISTER_PROPERTY(LightComponent, float, InnerAngle, "Inner Angle",
-                         [](void *inst) { return ((LightComponent *)inst)->Type == TELightType::Spot; })
-TE_REGISTER_PROPERTY(LightComponent, float, OuterAngle, "Outer Angle",
-                         [](void *inst) { return ((LightComponent *)inst)->Type == TELightType::Spot; })
-TE_REGISTER_PROPERTY(LightComponent, TEVector2, Direction, "Direction",
-                         [](void *inst) { return ((LightComponent *)inst)->Type == TELightType::Spot; })
-
-TE_REGISTER_PROPERTY(LightComponent, TEVector2, LineOffset, "Line Offset",
-                         [](void *inst) { return ((LightComponent *)inst)->Type == TELightType::Line; })
-TE_REGISTER_PROPERTY(LightComponent, float, Width, "Width",
-                         [](void *inst) { return ((LightComponent *)inst)->Type == TELightType::Line; })
 
 // Entity presets registered here - no need to touch EditorLayer.cpp for new light types
 TE_REGISTER_PRESET(PointLight, "Point Light", "Lights",

@@ -12,6 +12,7 @@ enum class EWidgetSpace : uint8_t
     World = 1
 };
 
+TE_CLASS(Component, DisplayName = "UI Widget Component")
 class TE_API UIWidgetComponent : public TComponent
 {
 public:
@@ -49,13 +50,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(UIWidgetComponent, "UI Widget Component")
-TE_REGISTER_PROPERTY(UIWidgetComponent, int, Space, "Widget Space")
-TE_REGISTER_PROPERTY(UIWidgetComponent, TEVector2, DrawSize, "Draw Size")
-TE_REGISTER_PROPERTY(UIWidgetComponent, TEVector2, Pivot, "Pivot")
-TE_REGISTER_PROPERTY(UIWidgetComponent, bool, Visible, "Visible")
-TE_REGISTER_PROPERTY(UIWidgetComponent, bool, Interactable, "Interactable")
-TE_REGISTER_PROPERTY(UIWidgetComponent, TEString, UIAssetPath, "UI Asset Path")
 TE_REGISTER_PRESET(UIWidgetComponent, "UI Widget Container", "UI & HUD",
                   [](EntityID id, EntityManager *em) { em->AddComponent<UIWidgetComponent>(id); })
 #endif

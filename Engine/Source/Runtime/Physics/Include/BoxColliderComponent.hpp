@@ -3,7 +3,7 @@
 #include "ComponentRegistry.hpp"
 #include "Renderer2D.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Box Collider Component")
 class BoxColliderComponent : public CollisionComponent
 {
 public:
@@ -55,11 +55,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(BoxColliderComponent, "Box Collider Component")
-TE_REGISTER_PROPERTY(BoxColliderComponent, TEVector2, Offset, "Offset")
-TE_REGISTER_PROPERTY(BoxColliderComponent, TEVector2, Size, "Size")
-TE_REGISTER_PROPERTY(BoxColliderComponent, bool, isStatic, "Is Static")
-TE_REGISTER_PROPERTY(BoxColliderComponent, bool, isTrigger, "Is Trigger")
 TE_REGISTER_PRESET(BoxColliderComponent, "Box Collider 2D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<BoxColliderComponent>(id); })
 #endif

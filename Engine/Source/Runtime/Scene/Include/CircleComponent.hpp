@@ -6,6 +6,7 @@
 #include "Renderer2D.hpp"
 #include "MathUtils.hpp"
 
+TE_CLASS(Component, DisplayName = "Circle Component")
 class CircleComponent : public ProceduralSpriteComponent
 {
 public:
@@ -69,10 +70,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(CircleComponent, "Circle Component")
-TE_REGISTER_PROPERTY(CircleComponent, float, Radius, "Radius")
-TE_REGISTER_PROPERTY(CircleComponent, TEColor, BaseColor, "Base Color")
-TE_REGISTER_PROPERTY(CircleComponent, bool, bIsVisible, "Visible")
 TE_REGISTER_PRESET(Circle, "Circle", "Shapes",
                   ([](EntityID id, EntityManager *em) { em->AddComponent<CircleComponent>(id); }))
 #endif

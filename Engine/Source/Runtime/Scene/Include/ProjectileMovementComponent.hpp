@@ -2,10 +2,12 @@
 #include "ComponentRegistry.hpp"
 #include "MovementComponentBase.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Projectile Movement Component")
 class TE_API ProjectileMovementComponent : public MovementComponentBase
 {
 public:
+    GENERATED_BODY(ProjectileMovementComponent)
+
     TE_PROPERTY()
     float InitialSpeed = 15.0f;
 
@@ -27,7 +29,6 @@ public:
     virtual void OnAttach() override;
     virtual void UpdateMovement(float dt) override;
 
-    inline static const TEString StaticClassName = "ProjectileMovementComponent";
     virtual TEString GetClassName() const override { return StaticClassName; }
 
 private:
@@ -35,10 +36,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(ProjectileMovementComponent, "Projectile Movement Component")
-TE_REGISTER_PROPERTY(ProjectileMovementComponent, float, InitialSpeed, "Initial Speed")
-TE_REGISTER_PROPERTY(ProjectileMovementComponent, float, GravityScale, "Gravity Scale")
-TE_REGISTER_PROPERTY(ProjectileMovementComponent, float, Lifespan, "Lifespan")
 TE_REGISTER_PRESET(ProjectileMovement, "Projectile Movement", "Gameplay",
                   [](EntityID id, EntityManager *em) { em->AddComponent<ProjectileMovementComponent>(id); })
 #endif

@@ -3,6 +3,7 @@
 #include "TComponent.hpp"
 #include "MathUtils.hpp"
 
+TE_CLASS(Component, DisplayName = "Parallax Component")
 class TE_API ParallaxComponent : public TComponent
 {
 public:
@@ -51,12 +52,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(ParallaxComponent, "Parallax Component")
-TE_REGISTER_PROPERTY(ParallaxComponent, TEVector2, ScrollFactor, "Scroll Factor")
-TE_REGISTER_PROPERTY(ParallaxComponent, TEVector2, AutoScrollSpeed, "Auto Scroll Speed")
-TE_REGISTER_PROPERTY(ParallaxComponent, bool, bInfiniteRepeatX, "Infinite Repeat X")
-TE_REGISTER_PROPERTY(ParallaxComponent, bool, bInfiniteRepeatY, "Infinite Repeat Y")
-TE_REGISTER_PROPERTY(ParallaxComponent, TEVector2, RepeatBounds, "Repeat Bounds Size")
 TE_REGISTER_PRESET(ParallaxComponent, "Parallax Layer", "2D Rendering",
                   [](EntityID id, EntityManager *em) { em->AddComponent<ParallaxComponent>(id); })
 #endif

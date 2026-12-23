@@ -465,13 +465,6 @@ struct TEPresetRegistrar
 };
 
 // Canonical unified registration macros (all bridged straight into TEReflectionRegistry)
-#define TE_REGISTER_COMPONENT(Class, DisplayName)                                                                      \
-    inline static bool s_##Class##_Reg = ComponentRegistry::Get().RegisterComponent<Class>(#Class, DisplayName);
-
-#define TE_REGISTER_PROPERTY(Class, Type, Var, DName, ...)                                                             \
-    inline static bool s_##Class##_##Var##_Reg =                                                                       \
-        ComponentRegistry::Get().RegisterProperty<Class, Type>(#Class, #Var, DName, #Type, &Class::Var, ##__VA_ARGS__);
-
 #define TE_REGISTER_ENUM(EnumType, ...)                                                                                \
     inline static bool EnumType##_Reg = ComponentRegistry::Get().RegisterEnum<EnumType>(#EnumType, {__VA_ARGS__});
 
@@ -480,9 +473,6 @@ struct TEPresetRegistrar
         ComponentRegistry::Get().RegisterEnum<EnumType>(#EnumType, {__VA_ARGS__}, true);
 
 #define TE_COMPONENT_INTERNAL(Class) inline static TEComponentInternalRegistrar s_##Class##_InternalReg(#Class);
-
-#define TE_COMPONENT_CATEGORY(Class, Category)                                                                         \
-    inline static TEComponentCategoryRegistrar s_##Class##_CategoryReg(#Class, Category);
 
 #define TE_REGISTER_PRESET(UniqueName, DisplayName, Category, ...)                                                     \
     inline static TEPresetRegistrar s_preset_##UniqueName##_Reg(DisplayName, Category, __VA_ARGS__);

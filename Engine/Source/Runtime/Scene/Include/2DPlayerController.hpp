@@ -2,7 +2,7 @@
 #include "ComponentRegistry.hpp"
 #include "PlayerControllerBase.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "2D Player Controller")
 class TE_API PlayerController2D : public PlayerControllerBase
 {
 public:
@@ -45,7 +45,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(PlayerController2D, "2D Player Controller")
 TE_REGISTER_PRESET(PlayerController2D, "2D Player Controller", "Gameplay & Managers",
                   [](EntityID id, EntityManager *em) { em->AddComponent<PlayerController2D>(id); })
 #endif

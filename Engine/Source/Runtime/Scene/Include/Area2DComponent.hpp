@@ -4,6 +4,7 @@
 #include "ComponentRegistry.hpp"
 #include "GameplayUtils.hpp"
 
+TE_CLASS(Component, DisplayName = "Area 2D Component")
 class TE_API Area2DComponent : public CollisionComponent
 {
 public:
@@ -36,9 +37,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(Area2DComponent, "Area 2D Component")
-TE_REGISTER_PROPERTY(Area2DComponent, TEVector2, Size, "Size")
-TE_REGISTER_PROPERTY(Area2DComponent, bool, MonitoringEnabled, "Monitoring Enabled")
 TE_REGISTER_PRESET(Area2DComponent, "Area 2D (Trigger)", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<Area2DComponent>(id); })
 #endif

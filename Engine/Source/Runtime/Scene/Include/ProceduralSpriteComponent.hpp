@@ -4,6 +4,7 @@
 #include "TEColor.hpp"
 #include "MathUtils.hpp"
 
+TE_CLASS(Component, DisplayName = "Procedural Sprite Component")
 class ProceduralSpriteComponent : public TComponent
 {
 public:
@@ -16,9 +17,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(ProceduralSpriteComponent, "Procedural Sprite Component")
-TE_REGISTER_PROPERTY(ProceduralSpriteComponent, TEColor, BaseColor, "Base Color")
-TE_REGISTER_PROPERTY(ProceduralSpriteComponent, bool, bIsVisible, "Visible")
 TE_REGISTER_PRESET(ProceduralSpriteComponent, "Procedural Sprite", "2D Rendering",
                   [](EntityID id, EntityManager *em) { em->AddComponent<ProceduralSpriteComponent>(id); })
 #endif

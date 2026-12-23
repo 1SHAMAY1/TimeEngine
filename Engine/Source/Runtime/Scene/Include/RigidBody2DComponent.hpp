@@ -12,6 +12,7 @@ enum class ERigidBodyType2D : uint8_t
     Dynamic = 2
 };
 
+TE_CLASS(Component, DisplayName = "RigidBody 2D Component")
 class TE_API RigidBody2DComponent : public TComponent
 {
 public:
@@ -66,14 +67,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(RigidBody2DComponent, "RigidBody 2D Component")
-TE_REGISTER_PROPERTY(RigidBody2DComponent, int, BodyType, "Body Type")
-TE_REGISTER_PROPERTY(RigidBody2DComponent, float, Mass, "Mass")
-TE_REGISTER_PROPERTY(RigidBody2DComponent, float, GravityScale, "Gravity Scale")
-TE_REGISTER_PROPERTY(RigidBody2DComponent, float, LinearDamping, "Linear Damping")
-TE_REGISTER_PROPERTY(RigidBody2DComponent, float, AngularDamping, "Angular Damping")
-TE_REGISTER_PROPERTY(RigidBody2DComponent, float, Restitution, "Restitution")
-TE_REGISTER_PROPERTY(RigidBody2DComponent, bool, FixedRotation, "Fixed Rotation")
 TE_REGISTER_PRESET(RigidBody2DComponent, "RigidBody 2D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<RigidBody2DComponent>(id); })
 #endif

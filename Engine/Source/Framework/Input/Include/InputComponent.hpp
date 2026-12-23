@@ -3,7 +3,7 @@
 #include "TComponent.hpp"
 #include "InputAction.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Input Component")
 class TE_API InputComponent : public TComponent
 {
 public:
@@ -36,7 +36,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(InputComponent, "Input Component")
 TE_REGISTER_PRESET(InputComponent, "Input Component", "Input & Controls",
                   [](EntityID id, EntityManager *em) { em->AddComponent<InputComponent>(id); })
 #endif

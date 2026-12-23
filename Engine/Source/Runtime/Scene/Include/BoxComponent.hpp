@@ -6,6 +6,7 @@
 #include "Renderer2D.hpp"
 #include "MathUtils.hpp"
 
+TE_CLASS(Component, DisplayName = "Box Component")
 class BoxComponent : public ProceduralSpriteComponent
 {
 public:
@@ -58,9 +59,5 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(BoxComponent, "Box Component")
-TE_REGISTER_PROPERTY(BoxComponent, TEVector2, Size, "Size")
-TE_REGISTER_PROPERTY(BoxComponent, TEColor, BaseColor, "Base Color")
-TE_REGISTER_PROPERTY(BoxComponent, bool, bIsVisible, "Visible")
 TE_REGISTER_PRESET(Box, "Box", "Shapes", ([](EntityID id, EntityManager *em) { em->AddComponent<BoxComponent>(id); }))
 #endif

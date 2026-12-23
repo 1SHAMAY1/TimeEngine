@@ -6,6 +6,7 @@
 #include "Renderer2D.hpp"
 #include "MathUtils.hpp"
 
+TE_CLASS(Component, DisplayName = "Triangle Component")
 class TriangleComponent : public ProceduralSpriteComponent
 {
 public:
@@ -68,12 +69,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(TriangleComponent, "Triangle Component")
-TE_REGISTER_PROPERTY(TriangleComponent, TEVector2, Point1, "Point 1")
-TE_REGISTER_PROPERTY(TriangleComponent, TEVector2, Point2, "Point 2")
-TE_REGISTER_PROPERTY(TriangleComponent, TEVector2, Point3, "Point 3")
-TE_REGISTER_PROPERTY(TriangleComponent, TEColor, BaseColor, "Base Color")
-TE_REGISTER_PROPERTY(TriangleComponent, bool, bIsVisible, "Visible")
 TE_REGISTER_PRESET(Triangle, "Triangle", "Shapes",
                   ([](EntityID id, EntityManager *em) { em->AddComponent<TriangleComponent>(id); }))
 #endif

@@ -4,10 +4,12 @@
 #include "TComponent.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Visibility Notifier Component")
 class TE_API VisibilityNotifierComponent : public TComponent
 {
 public:
+    GENERATED_BODY(VisibilityNotifierComponent)
+
     TE_PROPERTY()
     TEVector2 BoundsSize = {32.0f, 32.0f};
 
@@ -18,7 +20,6 @@ public:
 
     virtual void Tick(float deltaTime) override;
 
-    inline static const TEString StaticClassName = "VisibilityNotifierComponent";
     virtual TEString GetClassName() const override { return StaticClassName; }
 
 private:
@@ -26,8 +27,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(VisibilityNotifierComponent, "Visibility Notifier Component")
-TE_REGISTER_PROPERTY(VisibilityNotifierComponent, TEVector2, BoundsSize, "Bounds Size")
 TE_REGISTER_PRESET(VisibilityNotifierPreset, "Visibility Notifier", "Utility",
                   [](EntityID id, EntityManager *em) { em->AddComponent<VisibilityNotifierComponent>(id); })
 #endif

@@ -4,6 +4,7 @@
 #include "MovementComponentBase.hpp"
 #include "MathUtils.hpp"
 
+TE_CLASS(Component, DisplayName = "CharacterBody 2D Component")
 class TE_API CharacterBody2DComponent : public MovementComponentBase
 {
 public:
@@ -44,12 +45,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(CharacterBody2DComponent, "CharacterBody 2D Component")
-TE_REGISTER_PROPERTY(CharacterBody2DComponent, float, MaxSpeed, "Max Speed")
-TE_REGISTER_PROPERTY(CharacterBody2DComponent, float, Gravity, "Gravity")
-TE_REGISTER_PROPERTY(CharacterBody2DComponent, float, MaxSlopeAngle, "Max Slope Angle")
-TE_REGISTER_PROPERTY(CharacterBody2DComponent, float, StepHeight, "Step Height")
-TE_REGISTER_PROPERTY(CharacterBody2DComponent, float, FloorSnapLength, "Floor Snap Length")
 TE_REGISTER_PRESET(CharacterBody2DComponent, "Character Body 2D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<CharacterBody2DComponent>(id); })
 #endif

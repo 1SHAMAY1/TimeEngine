@@ -3,6 +3,7 @@
 #include "ComponentRegistry.hpp"
 #include "Renderer2D.hpp"
 
+TE_CLASS(Component, DisplayName = "Polygon Collider Component")
 class PolygonColliderComponent : public CollisionComponent
 {
 public:
@@ -46,10 +47,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(PolygonColliderComponent, "Polygon Collider Component")
-TE_REGISTER_PROPERTY(PolygonColliderComponent, TEVector2, Offset, "Offset")
-TE_REGISTER_PROPERTY(PolygonColliderComponent, bool, isStatic, "Is Static")
-TE_REGISTER_PROPERTY(PolygonColliderComponent, bool, isTrigger, "Is Trigger")
 TE_REGISTER_PRESET(PolygonColliderComponent, "Polygon Collider 2D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<PolygonColliderComponent>(id); })
 #endif

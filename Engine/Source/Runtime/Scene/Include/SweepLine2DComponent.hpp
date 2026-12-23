@@ -5,6 +5,7 @@
 #include "MathUtils.hpp"
 #include "TComponent.hpp"
 
+TE_CLASS(Component, DisplayName = "Sweep Line 2D Component")
 class TE_API SweepLine2DComponent : public TComponent
 {
 public:
@@ -32,11 +33,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(SweepLine2DComponent, "Sweep Line 2D Component")
-TE_REGISTER_PROPERTY(SweepLine2DComponent, TEVector2, Direction, "Direction")
-TE_REGISTER_PROPERTY(SweepLine2DComponent, float, Length, "Length")
-TE_REGISTER_PROPERTY(SweepLine2DComponent, bool, Enabled, "Enabled")
-TE_REGISTER_PROPERTY(SweepLine2DComponent, bool, DrawDebug, "Draw Debug")
 TE_REGISTER_PRESET(SweepLine2DComponent, "Sweep Line 2D", "Physics & Spatial Query",
                   [](EntityID id, EntityManager *em) { em->AddComponent<SweepLine2DComponent>(id); })
 #endif

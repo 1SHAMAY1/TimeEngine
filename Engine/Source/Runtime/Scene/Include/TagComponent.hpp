@@ -4,21 +4,20 @@
 #include "ComponentRegistry.hpp"
 #endif
 
+TE_CLASS(Component, Internal, DisplayName = "Tag Component")
 class TagComponent : public TComponent
 {
 public:
+    GENERATED_BODY(TagComponent)
+
     TEString Tag;
 
     TagComponent() = default;
     TagComponent(const TEString &tag) : Tag(tag) {}
 
     virtual TEString GetClassName() const override { return StaticClassName; }
-
-    inline static const TEString StaticClassName = "TagComponent";
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(TagComponent, "Tag Component")
-TE_REGISTER_PROPERTY(TagComponent, TEString, Tag, "Tag")
 TE_COMPONENT_INTERNAL(TagComponent)
 #endif

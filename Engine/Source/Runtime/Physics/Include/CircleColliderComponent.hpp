@@ -3,7 +3,7 @@
 #include "ComponentRegistry.hpp"
 #include "Renderer2D.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Circle Collider Component")
 class CircleColliderComponent : public CollisionComponent
 {
 public:
@@ -46,11 +46,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(CircleColliderComponent, "Circle Collider Component")
-TE_REGISTER_PROPERTY(CircleColliderComponent, TEVector2, Offset, "Offset")
-TE_REGISTER_PROPERTY(CircleColliderComponent, float, Radius, "Radius")
-TE_REGISTER_PROPERTY(CircleColliderComponent, bool, isStatic, "Is Static")
-TE_REGISTER_PROPERTY(CircleColliderComponent, bool, isTrigger, "Is Trigger")
 TE_REGISTER_PRESET(CircleColliderComponent, "Circle Collider 2D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<CircleColliderComponent>(id); })
 #endif

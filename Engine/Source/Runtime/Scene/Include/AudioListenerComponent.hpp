@@ -4,6 +4,7 @@
 #include "ComponentRegistry.hpp"
 #include "TComponent.hpp"
 
+TE_CLASS(Component, DisplayName = "Audio Listener Component")
 class TE_API AudioListenerComponent : public TComponent
 {
 public:
@@ -23,8 +24,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(AudioListenerComponent, "Audio Listener Component")
-TE_REGISTER_PROPERTY(AudioListenerComponent, bool, Active, "Active Listener")
 TE_REGISTER_PRESET(AudioListenerComponent, "Audio Listener", "Audio",
                   [](EntityID id, EntityManager *em) { em->AddComponent<AudioListenerComponent>(id); })
 #endif

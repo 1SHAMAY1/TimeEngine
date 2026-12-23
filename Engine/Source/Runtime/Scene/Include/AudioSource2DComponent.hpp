@@ -5,6 +5,7 @@
 #include "TComponent.hpp"
 #include "EngineTypes/TEString.hpp"
 
+TE_CLASS(Component, DisplayName = "Audio Source 2D Component")
 class TE_API AudioSource2DComponent : public TComponent
 {
 public:
@@ -46,18 +47,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(AudioSource2DComponent, "Audio Source 2D Component")
-TE_REGISTER_PROPERTY(AudioSource2DComponent, TEString, ClipPath, "Audio Clip Path")
-TE_REGISTER_PROPERTY(AudioSource2DComponent, TEString, BusName, "Audio Bus")
-TE_REGISTER_PROPERTY(AudioSource2DComponent, float, Volume, "Volume")
-TE_REGISTER_PROPERTY(AudioSource2DComponent, float, Pitch, "Pitch")
-TE_REGISTER_PROPERTY(AudioSource2DComponent, float, Pan, "Pan")
-TE_REGISTER_PROPERTY(AudioSource2DComponent, bool, Loop, "Loop")
-TE_REGISTER_PROPERTY(AudioSource2DComponent, bool, PlayOnStart, "Play On Start")
-TE_REGISTER_PROPERTY(AudioSource2DComponent, bool, Spatial, "2D Spatial Audio")
-TE_REGISTER_PROPERTY(AudioSource2DComponent, float, MinDistance, "Min Distance")
-TE_REGISTER_PROPERTY(AudioSource2DComponent, float, MaxDistance, "Max Distance")
-TE_REGISTER_PROPERTY(AudioSource2DComponent, float, RollOff, "Roll-Off Factor")
 TE_REGISTER_PRESET(AudioSource2DComponent, "Audio Source 2D", "Audio",
                   [](EntityID id, EntityManager *em) { em->AddComponent<AudioSource2DComponent>(id); })
 #endif

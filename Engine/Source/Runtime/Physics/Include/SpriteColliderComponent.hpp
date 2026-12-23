@@ -5,7 +5,7 @@
 #include "MathUtils.hpp"
 #include "Renderer2D.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Sprite Collider Component")
 class TE_API SpriteColliderComponent : public CollisionComponent
 {
 public:
@@ -72,13 +72,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(SpriteColliderComponent, "Sprite Collider Component")
-TE_REGISTER_PROPERTY(SpriteColliderComponent, TEVector2, Offset, "Offset")
-TE_REGISTER_PROPERTY(SpriteColliderComponent, TEVector2, Padding, "Padding")
-TE_REGISTER_PROPERTY(SpriteColliderComponent, bool, UseAlphaBounds, "Use Alpha Bounds")
-TE_REGISTER_PROPERTY(SpriteColliderComponent, bool, SyncFromSprite, "Sync From Sprite")
-TE_REGISTER_PROPERTY(SpriteColliderComponent, bool, isStatic, "Is Static")
-TE_REGISTER_PROPERTY(SpriteColliderComponent, bool, isTrigger, "Is Trigger")
 TE_REGISTER_PRESET(SpriteColliderComponent, "Sprite Collider 2D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em) { em->AddComponent<SpriteColliderComponent>(id); })
 #endif

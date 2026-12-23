@@ -3,6 +3,7 @@
 #include "TComponent.hpp"
 #include "TEColor.hpp"
 
+TE_CLASS(Component, DisplayName = "Ambient Light Component")
 class TE_API AmbientLightComponent : public TComponent
 {
 public:
@@ -22,13 +23,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(AmbientLightComponent, "Ambient Light Component")
-TE_REGISTER_PROPERTY(AmbientLightComponent, TEColor, SkyColor, "Sky Color")
-TE_REGISTER_PROPERTY(AmbientLightComponent, TEColor, HorizonColor, "Horizon Color")
-TE_REGISTER_PROPERTY(AmbientLightComponent, TEColor, GroundColor, "Ground Color")
-TE_REGISTER_PROPERTY(AmbientLightComponent, float, Intensity, "Intensity")
-TE_REGISTER_PROPERTY(AmbientLightComponent, float, HorizonHeight, "Horizon Height")
-TE_REGISTER_PROPERTY(AmbientLightComponent, float, HorizonSpread, "Horizon Spread")
 TE_REGISTER_PRESET(AmbientLightComponent, "Ambient Light", "Lights",
                   [](EntityID id, EntityManager *em) { em->AddComponent<AmbientLightComponent>(id); })
 #endif

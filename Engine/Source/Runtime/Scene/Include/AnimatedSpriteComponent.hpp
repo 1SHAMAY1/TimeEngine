@@ -16,6 +16,7 @@ struct AnimationClip
     bool PingPong = false;
 };
 
+TE_CLASS(Component, DisplayName = "Animated Sprite Component")
 class TE_API AnimatedSpriteComponent : public TComponent
 {
 public:
@@ -61,15 +62,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(AnimatedSpriteComponent, "Animated Sprite Component")
-TE_REGISTER_PROPERTY(AnimatedSpriteComponent, TEString, CurrentClipName, "Current Clip")
-TE_REGISTER_PROPERTY(AnimatedSpriteComponent, TEString, SpriteSheetPath, "Sprite Sheet Path")
-TE_REGISTER_PROPERTY(AnimatedSpriteComponent, AssetHandle, SpriteSheetHandle, "Sprite Sheet")
-TE_REGISTER_PROPERTY(AnimatedSpriteComponent, TEColor, Color, "Color")
-TE_REGISTER_PROPERTY(AnimatedSpriteComponent, float, PlaybackSpeed, "Playback Speed")
-TE_REGISTER_PROPERTY(AnimatedSpriteComponent, bool, AutoPlay, "Auto Play")
-TE_REGISTER_PROPERTY(AnimatedSpriteComponent, bool, FlipX, "Flip X")
-TE_REGISTER_PROPERTY(AnimatedSpriteComponent, bool, FlipY, "Flip Y")
 TE_REGISTER_PRESET(AnimatedSpriteComponent, "Animated Sprite", "2D Rendering",
                   [](EntityID id, EntityManager *em) { em->AddComponent<AnimatedSpriteComponent>(id); })
 #endif

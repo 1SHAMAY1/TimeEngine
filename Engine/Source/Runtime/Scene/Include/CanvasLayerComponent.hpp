@@ -4,6 +4,7 @@
 #include "TComponent.hpp"
 #include "UIWidget.hpp"
 
+TE_CLASS(Component, DisplayName = "Canvas Layer Component")
 class TE_API CanvasLayerComponent : public TComponent
 {
 public:
@@ -33,10 +34,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(CanvasLayerComponent, "Canvas Layer Component")
-TE_REGISTER_PROPERTY(CanvasLayerComponent, int, LayerOrder, "Layer Order")
-TE_REGISTER_PROPERTY(CanvasLayerComponent, bool, Visible, "Visible")
-TE_REGISTER_PROPERTY(CanvasLayerComponent, bool, InputEnabled, "Input Enabled")
 TE_REGISTER_PRESET(CanvasLayerComponent, "Canvas Layer (HUD)", "UI & HUD",
                   [](EntityID id, EntityManager *em) { em->AddComponent<CanvasLayerComponent>(id); })
 #endif

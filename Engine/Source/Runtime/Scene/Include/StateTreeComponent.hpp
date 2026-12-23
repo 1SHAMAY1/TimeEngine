@@ -5,10 +5,12 @@
 #include "ComponentRegistry.hpp"
 #include "TComponent.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "State Tree Component")
 class TE_API StateTreeComponent : public TComponent
 {
 public:
+    GENERATED_BODY(StateTreeComponent)
+
     TE_PROPERTY()
     AssetHandle StateTreeAssetHandle = 0;
 
@@ -35,7 +37,6 @@ public:
     StateTreeEvaluator &GetEvaluator() { return m_Evaluator; }
     const StateTreeEvaluator &GetEvaluator() const { return m_Evaluator; }
 
-    inline static const TEString StaticClassName = "StateTreeComponent";
     virtual TEString GetClassName() const override { return StaticClassName; }
 
 private:
@@ -45,8 +46,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(StateTreeComponent, "State Tree Component")
-TE_REGISTER_PROPERTY(StateTreeComponent, AssetHandle, StateTreeAssetHandle, "State Tree Asset")
 TE_REGISTER_PRESET(StateTreePreset, "State Tree Component", "AI",
                   [](EntityID id, EntityManager *em) { em->AddComponent<StateTreeComponent>(id); })
 #endif

@@ -4,7 +4,7 @@
 #include "Renderer2D.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Player Start Component")
 class TE_API PlayerStartComponent : public TComponent
 {
 public:
@@ -32,9 +32,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(PlayerStartComponent, "Player Start Component")
-TE_REGISTER_PROPERTY(PlayerStartComponent, int, PlayerIndex, "Player Index")
-TE_REGISTER_PROPERTY(PlayerStartComponent, bool, bIsEnabled, "Enabled")
 TE_REGISTER_PRESET(PlayerStart, "Player Start", "Gameplay",
                   [](EntityID id, EntityManager *em) { em->AddComponent<PlayerStartComponent>(id); })
 #endif

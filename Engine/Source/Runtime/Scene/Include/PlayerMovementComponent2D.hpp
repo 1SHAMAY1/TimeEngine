@@ -3,7 +3,7 @@
 #include "MovementComponentBase.hpp"
 #include "MovementMode.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Player Movement 2D Component")
 class TE_API PlayerMovementComponent2D : public MovementComponentBase
 {
 public:
@@ -77,13 +77,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(PlayerMovementComponent2D, "Player Movement 2D Component")
-TE_REGISTER_PROPERTY(PlayerMovementComponent2D, TEString, DefaultMovementMode, "Default Movement Mode")
-TE_REGISTER_PROPERTY(PlayerMovementComponent2D, TEString, ActiveMovementMode, "Active Movement Mode")
-TE_REGISTER_PROPERTY(PlayerMovementComponent2D, float, MaxSpeed, "Max Speed")
-TE_REGISTER_PROPERTY(PlayerMovementComponent2D, float, Acceleration, "Acceleration")
-TE_REGISTER_PROPERTY(PlayerMovementComponent2D, float, Friction, "Friction")
-TE_REGISTER_PROPERTY(PlayerMovementComponent2D, float, JumpForce, "Jump Force")
 TE_REGISTER_PRESET(PlayerMovement2D, "Player Movement 2D", "Gameplay",
                   [](EntityID id, EntityManager *em) { em->AddComponent<PlayerMovementComponent2D>(id); })
 #endif

@@ -3,6 +3,7 @@
 #include "ComponentRegistry.hpp"
 #include "RigidBody2DComponent.hpp"
 
+TE_CLASS(Component, DisplayName = "StaticBody 2D Component")
 class TE_API StaticBody2DComponent : public TComponent
 {
 public:
@@ -29,8 +30,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(StaticBody2DComponent, "StaticBody 2D Component")
-TE_REGISTER_PROPERTY(StaticBody2DComponent, bool, Enabled, "Enabled")
 TE_REGISTER_PRESET(StaticBody2DComponent, "Static Body 2D", "Physics & Collisions",
                   [](EntityID id, EntityManager *em)
                   {

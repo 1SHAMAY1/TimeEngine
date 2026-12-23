@@ -16,10 +16,12 @@ struct TimerEntry
     Timer::TimerRef Handle;
 };
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Timer Component")
 class TE_API TimerComponent : public TComponent
 {
 public:
+    GENERATED_BODY(TimerComponent)
+
     TimerComponent() = default;
     virtual ~TimerComponent() override;
 
@@ -35,7 +37,6 @@ public:
 
     const TEArray<TimerEntry> &GetTimers() const { return m_Timers; }
 
-    inline static const TEString StaticClassName = "TimerComponent";
     virtual TEString GetClassName() const override { return StaticClassName; }
 
 private:
@@ -45,7 +46,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(TimerComponent, "Timer Component")
 TE_REGISTER_PRESET(TimerPreset, "Timer Component", "Utility",
                   [](EntityID id, EntityManager *em) { em->AddComponent<TimerComponent>(id); })
 #endif

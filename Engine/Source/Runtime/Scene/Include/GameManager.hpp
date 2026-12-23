@@ -22,7 +22,7 @@ private:
     PlayerControllerBase *m_ActiveController = nullptr;
 };
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Game Manager")
 class TE_API GameManagerComponent : public TComponent
 {
 public:
@@ -37,8 +37,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(GameManagerComponent, "Game Manager")
-TE_REGISTER_PROPERTY(GameManagerComponent, TEClassPtr<GameManagerAsset>, GameManagerClass, "Game Manager Class")
 TE_REGISTER_PRESET(GameManagerComponent, "Game Manager", "Gameplay & Managers",
                   [](EntityID id, EntityManager *em) { em->AddComponent<GameManagerComponent>(id); })
 #endif

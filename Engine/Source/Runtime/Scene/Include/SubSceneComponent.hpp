@@ -5,6 +5,7 @@
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEString.hpp"
 
+TE_CLASS(Component, DisplayName = "SubScene Component")
 class TE_API SubSceneComponent : public TComponent
 {
 public:
@@ -37,10 +38,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(SubSceneComponent, "SubScene Component")
-TE_REGISTER_PROPERTY(SubSceneComponent, TEString, ScenePath, "Scene Path")
-TE_REGISTER_PROPERTY(SubSceneComponent, bool, bAutoLoad, "Auto Load")
-TE_REGISTER_PROPERTY(SubSceneComponent, bool, bLiveReload, "Live Reload")
 TE_REGISTER_PRESET(SubSceneComponent, "Sub-Scene", "Scene",
                   [](EntityID id, EntityManager *em) { em->AddComponent<SubSceneComponent>(id); })
 #endif

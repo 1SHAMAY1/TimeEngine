@@ -16,6 +16,7 @@ enum class EStickyNoteColor
     Custom = 5
 };
 
+TE_CLASS(Component, DisplayName = "Sticky Note Component")
 class TE_API StickyNoteComponent : public TComponent
 {
 public:
@@ -59,14 +60,6 @@ TE_REGISTER_ENUM(EStickyNoteColor,
        {"Dark", EStickyNoteColor::Dark},
        {"Custom", EStickyNoteColor::Custom})
 
-TE_REGISTER_COMPONENT(StickyNoteComponent, "Sticky Note Component")
 TE_REGISTER_PRESET(StickyNoteComponent, "Sticky Note", "Editor Tools",
                   [](EntityID id, EntityManager *em) { em->AddComponent<StickyNoteComponent>(id); })
-TE_REGISTER_PROPERTY(StickyNoteComponent, TEString, Title, "Title")
-TE_REGISTER_PROPERTY(StickyNoteComponent, TEString, Content, "Content")
-TE_REGISTER_PROPERTY(StickyNoteComponent, EStickyNoteColor, ColorTheme, "Color Theme")
-TE_REGISTER_PROPERTY(StickyNoteComponent, TEColor, CustomColor, "Custom Color")
-TE_REGISTER_PROPERTY(StickyNoteComponent, TEVector2, Size, "Size")
-TE_REGISTER_PROPERTY(StickyNoteComponent, bool, IsPinned, "Is Pinned")
-TE_REGISTER_PROPERTY(StickyNoteComponent, bool, IsCollapsed, "Is Collapsed")
 #endif

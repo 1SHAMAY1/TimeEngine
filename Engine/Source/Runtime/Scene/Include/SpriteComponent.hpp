@@ -4,7 +4,7 @@
 #include "TEColor.hpp"
 #include "Texture.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Sprite Component")
 class TE_API SpriteComponent : public TComponent
 {
 public:
@@ -44,11 +44,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(SpriteComponent, "Sprite Component")
-TE_REGISTER_PROPERTY(SpriteComponent, TEString, TexturePath, "Texture Path")
-TE_REGISTER_PROPERTY(SpriteComponent, AssetHandle, TextureHandle, "Texture Asset")
-TE_REGISTER_PROPERTY(SpriteComponent, AssetHandle, MaterialHandle, "Material Asset")
-TE_REGISTER_PROPERTY(SpriteComponent, TEColor, Color, "Color")
 TE_REGISTER_PRESET(SpriteComponent, "Sprite", "2D Rendering",
                   [](EntityID id, EntityManager *em) { em->AddComponent<SpriteComponent>(id); })
 #endif

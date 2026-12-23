@@ -25,6 +25,7 @@ struct TilemapLayer
     TEArray<TileData> Tiles;
 };
 
+TE_CLASS(Component, DisplayName = "Tilemap Component")
 class TE_API TilemapComponent : public TComponent
 {
 public:
@@ -114,13 +115,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-TE_REGISTER_COMPONENT(TilemapComponent, "Tilemap Component")
-TE_REGISTER_PROPERTY(TilemapComponent, int, GridWidth, "Grid Width")
-TE_REGISTER_PROPERTY(TilemapComponent, int, GridHeight, "Grid Height")
-TE_REGISTER_PROPERTY(TilemapComponent, TEVector2, TileSize, "Tile Size")
-TE_REGISTER_PROPERTY(TilemapComponent, bool, AutoColliders, "Auto Colliders")
-TE_REGISTER_PROPERTY(TilemapComponent, AssetHandle, TileSetHandle, "TileSet Asset")
-TE_REGISTER_PROPERTY(TilemapComponent, AssetHandle, MaterialHandle, "Material Asset")
 TE_REGISTER_PRESET(TilemapComponent, "Tilemap Layer", "2D Rendering",
                   [](EntityID id, EntityManager *em) { em->AddComponent<TilemapComponent>(id); })
 #endif
