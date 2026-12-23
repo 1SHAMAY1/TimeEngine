@@ -576,7 +576,7 @@ void PluginManager::DiscoverPlugins()
 bool PluginManager::ParsePluginDescriptor(const TEString &path, PluginInfo &outInfo)
 {
     outInfo.Path = path;
-    outInfo.Enabled = true; // Default
+    outInfo.Enabled = false; // Controlled solely by active .teproj EnabledPlugins
 
     bool success = TEFileSystem::ForEachLine(path,
                                              [&outInfo](const TEString &line)
@@ -596,12 +596,19 @@ bool PluginManager::ParsePluginDescriptor(const TEString &path, PluginInfo &outI
                                                      outInfo.Author = val;
                                                  else if (key == "Description")
                                                      outInfo.Description = val;
+                                                 else if (key == "State")
+                                                     outInfo.State = (val == "Shipping") ? EPluginState::Shipping
+                                                                                         : EPluginState::Experimental;
+                                                 else if (key == "Category")
+                                                     outInfo.Category = val;
+                                                 else if (key == "SubCategory")
+                                                     outInfo.SubCategory = val;
+                                                 else if (key == "DocsURL" || key == "Docs")
+                                                     outInfo.DocsURL = val;
                                                  else if (key == "Type")
                                                      outInfo.Type = val;
                                                  else if (key == "EntryScript")
                                                      outInfo.EntryScript = val;
-                                                 else if (key == "Enabled")
-                                                     outInfo.Enabled = (val == "true" || val == "1");
 
                                                  return true;
                                              });
@@ -769,17 +776,39 @@ void PluginManager::UnloadPlugin(const TEString &name)
     }
 }
 
+bool PluginManager::IsPluginEnabled(const TEString &name)
+{
+    for (const auto &info : s_DiscoveredPlugins)
+    {
+        if (info.Name == name)
+            return info.Enabled;
+    }
+    return false;
+}
+
+bool PluginManager::HasPendingRestart()
+{
+    return s_PendingRestart;
+}
+
 void PluginManager::SyncWithProject(TERef<Project> project)
 {
     if (!project)
         return;
 
     const auto &config = project->GetConfig();
-    if (!config.EnabledPlugins.IsEmpty())
+    for (auto &info : s_DiscoveredPlugins)
     {
-        for (auto &info : s_DiscoveredPlugins)
+        const bool shouldEnable = config.EnabledPlugins.Contains(info.Name);
+        info.Enabled = shouldEnable;
+
+        if (!shouldEnable && IsPluginLoaded(info.Name))
         {
-            info.Enabled = config.EnabledPlugins.Contains(info.Name);
+            UnloadPlugin(info.Name);
+        }
+        else if (shouldEnable && !IsPluginLoaded(info.Name))
+        {
+            LoadPlugin(info.Path);
         }
     }
 }
@@ -790,37 +819,13 @@ void PluginManager::SetPluginEnabled(const TEString &name, bool enabled)
     {
         if (info.Name == name)
         {
+            if (info.Enabled != enabled && !info.LibraryPath.IsEmpty())
+            {
+                s_PendingRestart = true;
+                TE_CORE_WARN("Plugin '{0}' state changed; restart the Editor to apply native plugin changes.",
+                             name.c_str());
+            }
             info.Enabled = enabled;
-
-            // Rewrite descriptor to persist state across restarts
-            TEArray<TEString> lines;
-            bool hasEnabled = false;
-            TEFileSystem::ForEachLine(info.Path,
-                                      [&lines, &hasEnabled, enabled](const TEString &line)
-                                      {
-                                          if (line.StartsWith("Enabled:"))
-                                          {
-                                              lines.Add("Enabled: " + TEString(enabled ? "true" : "false"));
-                                              hasEnabled = true;
-                                          }
-                                          else
-                                          {
-                                              lines.Add(line);
-                                          }
-                                          return true;
-                                      });
-
-            if (!hasEnabled)
-            {
-                lines.Add("Enabled: " + TEString(enabled ? "true" : "false"));
-            }
-
-            TEString fileContent;
-            for (const auto &l : lines)
-            {
-                fileContent += l + "\n";
-            }
-            TEFileSystem::WriteAllText(info.Path, fileContent);
 
             if (auto activeProject = Project::GetActive())
             {
@@ -910,7 +915,9 @@ bool PluginManager::CreateUserPlugin(const TEString &pluginsRootDir, const TEStr
     {
         descContent += "EntryScript: Scripts/plugin_main.tscript\n";
     }
-    descContent += "Enabled: true\n";
+    descContent += "State: Experimental\n";
+    descContent += "Category: Project\n";
+    descContent += "SubCategory: Gameplay\n";
 
     outDescriptorPath = pluginDir / (cleanName + ".teplugin");
     if (!TEFileSystem::WriteAllText(outDescriptorPath, descContent))
