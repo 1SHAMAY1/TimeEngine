@@ -41,7 +41,7 @@ bool LoadCache(const fs::path &cachePath, std::unordered_map<std::string, CacheE
         return false;
 
     std::string line;
-    if (!std::getline(in, line) || line != "TEHT_CACHE_V2")
+    if (!std::getline(in, line) || line != "TEHT_CACHE_V3")
         return false;
 
     while (std::getline(in, line))
@@ -72,7 +72,7 @@ void SaveCache(const fs::path &cachePath, const std::unordered_map<std::string, 
     if (!out.is_open())
         return;
 
-    out << "TEHT_CACHE_V2\n";
+    out << "TEHT_CACHE_V3\n";
     for (const auto &[path, entry] : cache)
     {
         out << "FILE\t" << entry.MTimeTicks << '\t' << entry.FileSize << '\t' << entry.ContentHash << '\t'

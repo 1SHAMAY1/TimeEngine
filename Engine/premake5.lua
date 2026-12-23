@@ -383,8 +383,12 @@ project "Engine"
         filter "system:windows"
             links { "opengl32" }
         filter {}
-    elseif targetAPI == "opengles" then
-        defines { "IMGUI_IMPL_OPENGL_ES3" }
+    end
+
+    if targetAPI == "all" or targetAPI == "opengles" then
+        if targetAPI == "opengles" then
+            defines { "IMGUI_IMPL_OPENGL_ES3" }
+        end
         filter "system:windows"
             includedirs { wksRoot .. "/ThirdParty/ANGLE/angle-x64/include" }
             libdirs { wksRoot .. "/ThirdParty/ANGLE/angle-x64/lib" }

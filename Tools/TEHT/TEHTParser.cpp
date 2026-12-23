@@ -259,6 +259,30 @@ std::string Unquote(const std::string &s)
     return t;
 }
 
+void ParseClassMetadata(const std::string &metaArgs, ReflectedClass &cls)
+{
+    for (const auto &raw : SplitTopLevelArgs(metaArgs))
+    {
+        std::string p = Trim(raw);
+        if (p == "Component")
+            cls.IsComponent = true;
+        else if (p == "Internal")
+            cls.IsInternal = true;
+        else if (p.rfind("DisplayName", 0) == 0)
+        {
+            size_t eq = p.find('=');
+            if (eq != std::string::npos)
+                cls.DisplayName = Unquote(p.substr(eq + 1));
+        }
+        else if (p.rfind("Category", 0) == 0)
+        {
+            size_t eq = p.find('=');
+            if (eq != std::string::npos)
+                cls.Category = Unquote(p.substr(eq + 1));
+        }
+    }
+}
+
 void ParsePropertyMetadata(const std::string &metaArgs, ReflectedProperty &prop)
 {
     for (const auto &raw : SplitTopLevelArgs(metaArgs))
@@ -447,6 +471,115 @@ bool ContentMightContainReflection(const std::string &rawSrc)
            rawSrc.find("TE_ENUM") != std::string::npos;
 }
 
+void ParseFunctionMetadata(const std::string &args, ReflectedFunction &fn)
+{
+    for (const auto &rawTok : SplitTopLevelArgs(args))
+    {
+        std::string tok = Trim(rawTok);
+        if (tok == "Static")
+        {
+            fn.IsStatic = true;
+            continue;
+        }
+        if (tok == "Public")
+        {
+            fn.Access = AccessLevel::Public;
+            fn.IsPublic = true;
+            continue;
+        }
+        if (tok == "Protected")
+        {
+            fn.Access = AccessLevel::Protected;
+            continue;
+        }
+        if (tok == "Private")
+        {
+            fn.Access = AccessLevel::Private;
+            fn.IsPublic = false;
+            continue;
+        }
+        size_t eq = tok.find('=');
+        if (eq != std::string::npos)
+        {
+            std::string key = Trim(tok.substr(0, eq));
+            std::string val = Trim(tok.substr(eq + 1));
+            if (key == "DisplayName")
+                fn.DisplayName = Unquote(val);
+            else if (key == "Category")
+                fn.Category = Unquote(val);
+        }
+    }
+}
+
+bool ParseFunctionDeclaration(const std::string &src, size_t &i, ReflectedFunction &fn)
+{
+    SkipWS(src, i);
+    const size_t n = src.size();
+    size_t start = i;
+    int angle = 0;
+    while (i < n)
+    {
+        char c = src[i];
+        if (c == '<')
+            ++angle;
+        else if (c == '>' && angle > 0)
+            --angle;
+        else if (c == '(' && angle == 0)
+            break;
+        else if ((c == ';' || c == '{' || c == '}') && angle == 0)
+            return false;
+        ++i;
+    }
+    if (i >= n || src[i] != '(')
+        return false;
+
+    std::string prefix = Trim(src.substr(start, i - start));
+    if (prefix.find("static ") != std::string::npos || prefix.find("static\t") != std::string::npos ||
+        prefix.find("static\n") != std::string::npos)
+    {
+        fn.IsStatic = true;
+    }
+
+    // Extract function identifier immediately before '('
+    size_t nameEnd = prefix.size();
+    while (nameEnd > 0 && std::isspace(static_cast<unsigned char>(prefix[nameEnd - 1])))
+        --nameEnd;
+    size_t nameStart = nameEnd;
+    while (nameStart > 0 && IsIdentChar(prefix[nameStart - 1]))
+        --nameStart;
+    fn.Name = prefix.substr(nameStart, nameEnd - nameStart);
+
+    // Skip parameter list (...)
+    (void)ReadParenArgs(src, i);
+
+    // Advance past trailing qualifiers and either ';' or inline '{ ... }'
+    while (i < n)
+    {
+        if (src[i] == ';')
+        {
+            ++i;
+            break;
+        }
+        if (src[i] == '{')
+        {
+            int bodyDepth = 1;
+            ++i;
+            while (i < n && bodyDepth > 0)
+            {
+                if (src[i] == '{')
+                    ++bodyDepth;
+                else if (src[i] == '}')
+                    --bodyDepth;
+                ++i;
+            }
+            break;
+        }
+        ++i;
+    }
+
+    return !fn.Name.empty();
+}
+
 HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &headerInclude,
                                  const std::string &relativeOutputPath)
 {
@@ -467,7 +600,7 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
         {
             const bool isStruct = MatchKeyword(src, i, "TE_STRUCT");
             i += isStruct ? 9 : 8;
-            (void)ReadParenArgs(src, i);
+            const std::string classMetaArgs = ReadParenArgs(src, i);
             SkipWS(src, i);
 
             std::string kw = ReadIdent(src, i);
@@ -503,11 +636,14 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
             ++i;
             int depth = 1;
             bool isPublic = isStruct;
+            AccessLevel currentAccess = isStruct ? AccessLevel::Public : AccessLevel::Private;
 
             ReflectedClass cls;
             cls.Name = name;
             cls.ParentName = parentName;
             cls.IsStruct = isStruct;
+            if (!isStruct && !classMetaArgs.empty())
+                ParseClassMetadata(classMetaArgs, cls);
 
             while (i < n && depth > 0)
             {
@@ -520,6 +656,7 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
                         if (j < n && src[j] == ':')
                         {
                             isPublic = true;
+                            currentAccess = AccessLevel::Public;
                             i = j + 1;
                             continue;
                         }
@@ -532,6 +669,7 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
                         if (j < n && src[j] == ':')
                         {
                             isPublic = false;
+                            currentAccess = isProt ? AccessLevel::Protected : AccessLevel::Private;
                             i = j + 1;
                             continue;
                         }
@@ -551,6 +689,7 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
                         auto topArgs = SplitTopLevelArgs(propArgs);
                         ReflectedProperty prop;
                         prop.IsPublic = isPublic;
+                        prop.Access = currentAccess;
                         if (topArgs.size() >= 4)
                         {
                             prop.Type = topArgs[0];
@@ -572,6 +711,20 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
                         }
                         continue;
                     }
+                    else if (MatchKeyword(src, i, "TE_FUNCTION"))
+                    {
+                        i += 11;
+                        std::string fnArgs = ReadParenArgs(src, i);
+                        ReflectedFunction fn;
+                        fn.IsPublic = isPublic;
+                        fn.Access = currentAccess;
+                        ParseFunctionMetadata(fnArgs, fn);
+                        if (ParseFunctionDeclaration(src, i, fn))
+                        {
+                            cls.Functions.push_back(fn);
+                        }
+                        continue;
+                    }
                 }
 
                 if (src[i] == '{')
@@ -581,7 +734,7 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
                 ++i;
             }
 
-            if (cls.HasGeneratedBody || (!cls.Properties.empty() && isStruct))
+            if (cls.HasGeneratedBody || (!cls.Properties.empty() && isStruct) || !cls.Functions.empty())
             {
                 bool allAccessible = cls.HasGeneratedBody;
                 if (!allAccessible)
@@ -590,6 +743,14 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
                     for (const auto &p : cls.Properties)
                     {
                         if (!p.IsPublic)
+                        {
+                            allAccessible = false;
+                            break;
+                        }
+                    }
+                    for (const auto &f : cls.Functions)
+                    {
+                        if (!f.IsPublic)
                         {
                             allAccessible = false;
                             break;

@@ -23,6 +23,15 @@ for _, pluginDescriptor in ipairs(allPlugins) do
         cppdialect "C++20"
         staticruntime "off"
 
+        -- Auto-generated plugin presence macros for cross-plugin #if defined(TE_HAS_PLUGIN_...)
+        for _, otherPlugin in ipairs(allPlugins) do
+            local pName = path.getbasename(otherPlugin)
+            defines {
+                "TE_PLUGIN_" .. pName .. "_ENABLED=1",
+                "TE_HAS_PLUGIN_" .. string.upper(pName)
+            }
+        end
+
         targetdir (wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/TimeEditor/Plugins/" .. pluginName)
         objdir (wksRoot .. "/Artifacts/Intermediate/" .. outputdir .. "/Plugins/" .. pluginName)
 

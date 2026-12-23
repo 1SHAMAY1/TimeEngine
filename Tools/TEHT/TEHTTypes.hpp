@@ -17,6 +17,13 @@ struct CacheEntry
     bool HasReflection = false;
 };
 
+enum class AccessLevel : uint8_t
+{
+    Public = 0,
+    Protected = 1,
+    Private = 2
+};
+
 struct ReflectedProperty
 {
     std::string Name;
@@ -26,6 +33,17 @@ struct ReflectedProperty
     bool Replicated = false;
     bool ReadOnly = false;
     bool IsPublic = false;
+    AccessLevel Access = AccessLevel::Public;
+};
+
+struct ReflectedFunction
+{
+    std::string Name;
+    std::string DisplayName;
+    std::string Category;
+    bool IsStatic = false;
+    bool IsPublic = false;
+    AccessLevel Access = AccessLevel::Public;
 };
 
 struct ReflectedEnumValue
@@ -39,7 +57,12 @@ struct ReflectedClass
     std::string ParentName;
     bool HasGeneratedBody = false;
     bool IsStruct = false;
+    bool IsComponent = false;
+    bool IsInternal = false;
+    std::string Category;
+    std::string DisplayName;
     std::vector<ReflectedProperty> Properties;
+    std::vector<ReflectedFunction> Functions;
 };
 
 struct ReflectedEnum
