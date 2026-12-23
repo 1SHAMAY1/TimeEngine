@@ -7,8 +7,8 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$SCRIPT_DIR/../.."
 
-EXE_DEBUG="$ROOT_DIR/Artifacts/Bin/Debug-linux-x86_64/TimeEditor/TimeEditor"
-EXE_RELEASE="$ROOT_DIR/Artifacts/Bin/Release-linux-x86_64/TimeEditor/TimeEditor"
+EXE_DEBUG="$ROOT_DIR/Artifacts/Bin/Debug-linux-x86_64-gmake2/TimeEditor/TimeEditor"
+EXE_RELEASE="$ROOT_DIR/Artifacts/Bin/Release-linux-x86_64-gmake2/TimeEditor/TimeEditor"
 
 TARGET_EXE=""
 if [ -f "$EXE_DEBUG" ]; then

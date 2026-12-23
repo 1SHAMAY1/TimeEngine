@@ -9,7 +9,7 @@ echo "[=== Generating TimeEngine Workspace: Clean + CMake + Premake (GCC) ===]"
 # Inline Clean
 echo "[🧹 Cleaning previous build artifacts, CMake, and project files...]"
 rm -rf "$ROOT_DIR/Artifacts/Bin"
-rm -rf "$ROOT_DIR/Artifacts/Bin-Intermediate"
+rm -rf "$ROOT_DIR/Artifacts/Intermediate"
 rm -rf "$ROOT_DIR/ThirdParty/Customizable_Logger/build"
 rm -rf "$ROOT_DIR/ThirdParty/Customizable_Logger/bin"
 rm -rf "$ROOT_DIR/ThirdParty/Customizable_Logger/lib"

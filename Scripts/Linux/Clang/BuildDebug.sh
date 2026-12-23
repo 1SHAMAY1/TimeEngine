@@ -5,10 +5,11 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 ROOT_DIR="$( cd "$SCRIPT_DIR/../../.." && pwd )"
 
 echo "[=== Building TimeEngine (Linux Clang Debug) ===]"
-cd "$ROOT_DIR"
+MAKEFILE_DIR="$ROOT_DIR/Artifacts/Intermediate/ProjectFiles/gmake2"
+cd "$MAKEFILE_DIR" || exit 1
 
 if [ ! -f "Makefile" ]; then
-    echo "[ERROR] Makefile not found. Please run GenerateProjectFiles.sh first."
+    echo "[ERROR] Makefile not found in $MAKEFILE_DIR. Please run GenerateProjectFiles.sh first."
     read -p "Press Enter to exit..."
     exit 1
 fi
