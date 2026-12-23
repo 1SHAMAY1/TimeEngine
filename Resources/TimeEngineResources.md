@@ -14,19 +14,19 @@ Ready-to-use **44.1 kHz, 16-bit PCM WAV** starter audio library:
 - **Footsteps (`/Audio/Footsteps`)** — Grass & Stone footsteps
 
 ### 2. Starter Engine Assets (`/Assets`)
-Schema-valid `.te*` starter assets organized by subsystem:
-- **Audio (`/Assets/Audio`)** — child `.teaudiobus` mixers (under built-in `Master`), spatial & non-spatial `.teaudio` cues, and `.tesoundgraph` synth graph
+Core engine `.te*` / `.teasset` starter assets organized by subsystem (plugin-specific `.teasset` libraries and plugin showcases live inside `Plugins/<Category>/<PluginName>/Resources/`):
+- **Audio (`/Assets/Audio`)** — child `.teaudiobus` mixers (under built-in `Master`) and spatial & non-spatial `.teaudio` cues
 - **Sprites (`/Assets/Sprites`)**, **Animations (`/Assets/Animations`)**, & **Tilesets (`/Assets/Tilesets`)** — `.tetexture`, `.tesheet`, `.tesprite`, `.teflipbook`, `.teanimstate`, and `.tetileset` wired to `StandardAssets/Mannequin2D/` and starter collectibles/terrain
-- **Materials (`/Assets/Materials`)** — 2D sprite & post-process preset `.tematerial` assets
+- **Materials (`/Assets/Materials`)** — 2D sprite, post-process, parameter collection, and module `.teasset` presets (`Mat_*`, `PP_*`, `MPC_*`, `Modules/`)
 - **Input (`/Assets/Input`)**, **Game (`/Assets/Game`)**, & **AI (`/Assets/AI`)** — `.teimc`, `.tegamemanager`, `.teplayer`, `.tecontroller`, `.temovemode`, and `.testatetree`
 - **Data (`/Assets/Data`)** & **UI (`/Assets/UI`)** — `.tedataasset`, `.tedatatable`, `.testringtable`, `.tesave`, and `.teui` canvases
-- **Showcase Scenes (`/Assets/Scenes`)** — 4 ready-to-open `.tescene` demos (Lighting & Post-Process, 2D Spatial Audio, Platformer Playground, UI/HUD)
+- **Showcase Scenes (`/Assets/Scenes`)** — ready-to-open `.tescene` demos (`Showcase_2D_BasicLighting`, `Showcase_2D_Physics`, `Showcase_2D_SpatialAudio`, `Showcase_2D_Platformer_Playground`, `Showcase_2D_UI_HUD`)
 
 ### 3. Standard Assets (`/StandardAssets`)
 Neutral articulated pixel-art `Mannequin2D` character sheets (`32×32` cells) for SideScroller and TopDown prototyping.
 
 ### 4. Curated TScripts (`/Scripts`)
-8 modern `.tscript` components using the current `TComponent` / `T_REGISTER_PROPERTY` API. See [`Scripts/README.md`](Scripts/README.md).
+10 modern `.tscript` components using the current `TComponent` / `T_REGISTER_PROPERTY` API. See [`Scripts/README.md`](Scripts/README.md).
 
 ### 5. Branding (`/Branding`) & Editor (`/Editor`)
 Official TimeEngine icons, UI textures, and font assets (`/Fonts`).

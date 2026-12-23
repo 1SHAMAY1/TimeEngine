@@ -8,43 +8,88 @@ Entities:
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
   - Entity: 2
-    Tag: BGM Controller (Overworld Day)
+    Tag: Ground Strip
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.00 0.00
+      Position: 0.00 -2.40 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 18.00 1.00
+      BaseColor: 0.20 0.25 0.22 1.00
+      bIsVisible: true
   - Entity: 3
+    Tag: Listener Marker (Player)
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 -1.20 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.75 1.40
+      BaseColor: 0.85 0.88 0.94 1.00
+      bIsVisible: true
+  - Entity: 4
+    Tag: Campfire Base Logs
+    TransformComponent:
+      Parent: 0
+      Position: -5.50 -1.72 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 1.40 0.36
+      BaseColor: 0.42 0.26 0.14 1.00
+      bIsVisible: true
+  - Entity: 5
     Tag: Spatial Emitter - Campfire Left
     TransformComponent:
       Parent: 0
-      Position: -6.00 -1.00 0.00
+      Position: -5.50 -1.20 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
+    CircleComponent:
+      Radius: 0.38
+      BaseColor: 1.00 0.56 0.18 1.00
+      bIsVisible: true
     LightComponent:
       Type: 0
-      Intensity: 1.10
+      Intensity: 0.55
       Color: 1.00 0.55 0.18 1.00
-      Radius: 4.50
-      FalloffExponent: 2.00
+      Radius: 3.80
+      FalloffExponent: 2.20
       InnerAngle: 15.00
       OuterAngle: 30.00
       Direction: 0.00 -1.00
       LineOffset: 0.00 0.00
       Width: 0.50
-  - Entity: 4
+  - Entity: 6
+    Tag: Waterfall Cliff Backing
+    TransformComponent:
+      Parent: 0
+      Position: 5.50 0.10 -0.20
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.60 4.00
+      BaseColor: 0.28 0.31 0.36 1.00
+      bIsVisible: true
+  - Entity: 7
     Tag: Spatial Emitter - Waterfall Right
     TransformComponent:
       Parent: 0
-      Position: 6.50 0.50 0.00
+      Position: 5.50 0.00 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 1.40 3.80
+      BaseColor: 0.22 0.70 0.96 0.90
+      bIsVisible: true
     LightComponent:
       Type: 0
-      Intensity: 0.90
+      Intensity: 0.45
       Color: 0.25 0.72 1.00 1.00
-      Radius: 5.00
-      FalloffExponent: 2.00
+      Radius: 4.00
+      FalloffExponent: 2.20
       InnerAngle: 15.00
       OuterAngle: 30.00
       Direction: 0.00 -1.00
