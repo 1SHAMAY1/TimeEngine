@@ -1,4 +1,5 @@
 ﻿#include "TTSAssetEditor.hpp"
+#include "../TTSAsset.hpp"
 #include "../TTSAudioEngine.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "EditorUtils.hpp"
@@ -10,14 +11,8 @@ TTSAssetEditor::TTSAssetEditor() {}
 
 TEString TTSAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "{\n"
-           "  \"Text\": \"<color=gold>Hello!</color> <pause time=\\\"300ms\\\"/> Welcome to TimeEngine speech "
-           "synthesis.\",\n"
-           "  \"Volume\": 1.0,\n"
-           "  \"Pitch\": 1.0,\n"
-           "  \"Rate\": 1.0,\n"
-           "  \"EnableAcoustics\": true\n"
-           "}";
+    TTSAsset asset(name);
+    return asset.SerializeToText();
 }
 
 void TTSAssetEditor::DrawEditor(EditorTab &tab)
@@ -26,17 +21,14 @@ void TTSAssetEditor::DrawEditor(EditorTab &tab)
     if (s_LastPath != tab.AssetPath)
     {
         s_LastPath = tab.AssetPath;
-        if (TEFileSystem::Exists(tab.AssetPath))
+        TTSAsset asset;
+        if (asset.LoadFromFile(tab.AssetPath))
         {
-            TEString content = TEFileSystem::ReadAllText(tab.AssetPath);
-            size_t textPos = content.find("\"Text\": \"");
-            if (textPos != TEString::npos)
-            {
-                size_t start = textPos + 9;
-                size_t end = content.find("\"", start);
-                if (end != TEString::npos)
-                    m_InputText = content.substr(start, end - start);
-            }
+            m_InputText = asset.Text;
+            m_Volume = asset.Volume;
+            m_Pitch = asset.Pitch;
+            m_Rate = asset.Rate;
+            m_EnableAcoustics = asset.EnableAcoustics;
         }
     }
 
@@ -44,11 +36,13 @@ void TTSAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     if (EditorUtils::SuccessIconButton("Save Asset##TTSSave", "UI/SaveIcon"))
     {
-        TEString json = "{\n  \"Text\": \"" + m_InputText + "\",\n  \"Volume\": " + TEString::FromFloat(m_Volume) +
-                        ",\n  \"Pitch\": " + TEString::FromFloat(m_Pitch) +
-                        ",\n  \"Rate\": " + TEString::FromFloat(m_Rate) +
-                        ",\n  \"EnableAcoustics\": " + (m_EnableAcoustics ? "true" : "false") + "\n}";
-        if (TEFileSystem::WriteAllText(tab.AssetPath, json))
+        TTSAsset asset(tab.AssetPath.GetStem());
+        asset.Text = m_InputText;
+        asset.Volume = m_Volume;
+        asset.Pitch = m_Pitch;
+        asset.Rate = m_Rate;
+        asset.EnableAcoustics = m_EnableAcoustics;
+        if (asset.SaveToFile(tab.AssetPath))
         {
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
         }
