@@ -1,29 +1,55 @@
-# IKPlugin
+# IKPlugin User Guide
 
-> **Tier:** Experimental | **Status:** `Experimental - Active` | **Path:** `Plugins/Experimental/IKPlugin/`
-
-2D and 3D Inverse Kinematics solvers (Two-Bone, FABRIK, CCD), aim constraints, foot grounding, gameplay function library, and MCP tools.
-
----
-
-## For Designers
-
-- **Scene Setup:**
-  - Attach `IKChain2DComponent` to a rigged entity's chain root and `IKTarget2DComponent` to target/effector entities.
-  - Select solver type (`IKSolverType`: Two-Bone, FABRIK, CCD) and tune iteration limits/tolerances in the Inspector.
-- **Settings:** Configure global solver defaults in **Project Settings -> IK** (`IKProjectSettings`).
+**Location:** `Plugins/Experimental/IKPlugin/`  
+**Category:** Experimental Plugin (2D & 3D Inverse Kinematics)  
+**Status:** Active (multiple 2D/3D solvers, components, project settings, and gameplay helpers)
 
 ---
 
-## For Programmers
+## 1. Plain-English Overview
 
-| Class / Header (`src/`) | Role |
+**IKPlugin** lets character limbs **automatically reach targets** (like a foot planting on uneven ground or a hand aiming at a lever) instead of animating every possible angle by hand.
+
+- **When to use it:** For procedural foot grounding, aiming heads/arms toward the cursor, or reaching/grabbing animations.
+- **Key parts in `src/`:** `IKChain2DComponent`, `IKTargetComponent`, `IKProjectSettings`, `IKGameplayLib`, and solvers under `Solvers/`.
+
+---
+
+## 2. Settings & Modes Permutation Matrix
+
+### A. Available Solvers (`Solvers/`)
+| If you want... | Use this Solver |
 |---|---|
-| `IIKSolver` (`Solvers/IIKSolver.hpp`) | Base solver interface & `IKSolverType` enum |
-| `TwoBoneIKSolver2D` / `TwoBoneIKSolver3D` | Analytical 2-bone limb solvers |
-| `FABRIKSolver2D` / `FABRIKSolver3D` | Forward And Backward Reaching IK for multi-bone chains |
-| `CCDIKSolver2D` / `CCDIKSolver3D` | Cyclic Coordinate Descent iterative solvers |
-| `AimConstraint2D` / `AimConstraint3D` | Look-at / aim constraints |
-| `FootGrounder2D` / `FootGrounder` | Terrain raycast foot-placement helpers |
-| `IKChain2DComponent` & `IKTarget2DComponent` | ECS `TComponent`s |
-| `IKGameplayLib` & `IKMCPTools` | `TFunctionLibrary` gameplay API & MCP automation tools |
+| **Standard 2-bone arm or leg (2D / 3D)** | `TwoBoneIKSolver2D` / `TwoBoneIKSolver3D` |
+| **Multi-bone flexible chain (2D / 3D)** | `FABRIKSolver2D` / `FABRIKSolver3D` |
+| **Iterative angle-constrained chain (2D / 3D)** | `CCDIKSolver2D` / `CCDIKSolver3D` |
+| **Head / turret look-at (2D / 3D)** | `AimConstraint2D` / `AimConstraint3D` |
+| **Plant feet on slopes/terrain (2D / 3D)** | `FootGrounder2D` / `FootGrounder` |
+
+### B. `IKChain2DComponent` Properties
+| Property | Default | Purpose |
+|---|---|---|
+| `Enabled` | `true` | Turns the IK solve on/off |
+| `Weight` | `1.0f` | Blends between original pose (`0.0`) and IK (`1.0`) |
+| `RootBoneName` | `"thigh_r"` | Start bone of the chain |
+| `MidBoneName` | `"calf_r"` | Middle hinge bone |
+| `TipBoneName` | `"foot_r"` | End effector bone reaching the target |
+| `BendPositive` | `true` | Chooses which direction the knee/elbow bends |
+
+---
+
+## 3. Step-by-Step Recipes
+
+### Recipe A: Set Up a 2D Leg IK Chain
+1. Enable `IKPlugin`.
+2. Add `IKChain2DComponent` to your skeletal character entity.
+3. Set `RootBoneName = "thigh_r"`, `MidBoneName = "calf_r"`, `TipBoneName = "foot_r"`.
+4. Add an `IKTargetComponent` on your target entity and update the target position each frame.
+5. Flip `BendPositive` if the knee bends backward.
+
+---
+
+## 4. Common Mistakes & Troubleshooting
+
+- **Knee/elbow bends the wrong way:** Toggle `BendPositive` (`true` <-> `false`).
+- **IK has no effect:** Verify `Enabled = true`, `Weight > 0.0`, and that all three bone names match the skeleton **exact case**.

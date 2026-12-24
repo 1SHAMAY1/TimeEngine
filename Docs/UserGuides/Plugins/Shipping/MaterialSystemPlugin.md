@@ -1,35 +1,45 @@
-# MaterialSystemPlugin
+# MaterialSystemPlugin User Guide
 
-> **Tier:** Shipping | **Status:** `Shipping` | **Assets:** `.tematerial`, `.tematinst` | **Path:** `Plugins/Shipping/MaterialSystemPlugin/`
-
-Node-based material graph authoring, physical slab layering, shader compilation, material instances, and 2D lighting integration.
-
----
-
-## For Designers
-
-- **Master Materials (`MaterialAssetEditor`, `.tematerial`):** Dual-View node graph + code editor with live `MaterialPreviewViewport`.
-  - **Inputs:** `ConstantFloat`, `ConstantColor`, `ScalarParameter`, `VectorParameter`, `Texture2DParameter`, `UVCoordinates`, `Panner`, `Time`
-  - **Math:** `Add`, `Multiply`, `Lerp`, `Clamp`, `Step`, `Dot`, `Noise2D`
-  - **Slabs:** `SurfaceSlab`, `CoatSlab`, `EmissiveSlab`, `DissolveSlab`, `UnlitSlab`
-  - **Operators:** `HorizontalBlend`, `VerticalLayer`, `AddBlend` -> `MaterialOutputNode`
-- **Material Instances (`MaterialInstanceEditor`, `.tematinst`):** Override parent `.tematerial` scalar, vector, and texture parameters without recompiling the shader graph.
-- **Settings:** Configure defaults in **Project Settings -> Material System** (`MaterialSystemProjectSettings`).
+**Status:** Moved into Core Engine (no longer a separate plugin under `Plugins/Shipping/`)  
+**Default Asset Extension:** `.teasset`  
+**Core Guide:** [MaterialEditor.md](file:///e:/TimeEngine/Docs/UserGuides/AssetEditors/Visual2D/MaterialEditor.md)
 
 ---
 
-## For Programmers
+## 1. Plain-English Overview
 
-| Class / Header (`src/`) | Role |
+> **Important (Source Audit):** `MaterialSystemPlugin` does **not** exist in `Plugins/Shipping/`. The Material System and its editors (`MaterialAssetEditor`, `MaterialModuleAssetEditor`, `MaterialInstanceAssetEditor`, and `MaterialParamCollectionAssetEditor`) are built directly into the **core engine** (`Engine/Source/Framework/Application/Source/Editor/MaterialAssetEditor.cpp`).
+
+- **When to use it:** Whenever you want to create, edit, or instance materials and shader parameters — no plugin activation required.
+- **Default Asset Extension:** `.teasset` (unified engine default).
+- **Where to go for full documentation:** Open [MaterialEditor.md](file:///e:/TimeEngine/Docs/UserGuides/AssetEditors/Visual2D/MaterialEditor.md).
+
+---
+
+## 2. Settings & Modes Permutation Matrix
+
+Material authoring is handled by four core editors built into TimeEngine:
+
+| If you want... | Use this Core Editor |
 |---|---|
-| `MaterialAsset` & `MaterialAssetSerializer` | Base `.tematerial` asset and serialization |
-| `MaterialInstanceAsset` | Lightweight parameter override `.tematinst` asset |
-| `MaterialShaderCompiler` | Compiles node graphs into backend-compatible shader code |
-| `MaterialNodeRegistry` | Registers custom `GraphNode` material nodes |
-| `MaterialRuntime` & `MaterialUniformBlock` | Runtime binding and uniform buffer management |
-| `MaterialLighting2DBridge` | Bridges material properties with `Lighting2DPlugin` |
-| `MaterialMCPTools` | Registers material automation tools with `MCPPlugin` |
+| Create a base material | `MaterialAssetEditor` |
+| Build reusable material logic blocks | `MaterialModuleAssetEditor` |
+| Override parameters for a specific object | `MaterialInstanceAssetEditor` |
+| Share global parameters across many materials | `MaterialParamCollectionAssetEditor` |
 
-### Asset Formats
-- `.tematerial` — Master node graph + compiled metadata (`MaterialAssetEditor`).
-- `.tematinst` — Parent material reference + parameter overrides (`MaterialInstanceEditor`).
+For the complete permutation matrix, see [MaterialEditor.md](file:///e:/TimeEngine/Docs/UserGuides/AssetEditors/Visual2D/MaterialEditor.md).
+
+---
+
+## 3. Step-by-Step Recipes
+
+1. Open the **Content Browser** in TimeEngine.
+2. Create a Material asset (default `.teasset`) directly — no plugin needed.
+3. Follow the full recipes in [MaterialEditor.md](file:///e:/TimeEngine/Docs/UserGuides/AssetEditors/Visual2D/MaterialEditor.md).
+
+---
+
+## 4. Common Mistakes & Troubleshooting
+
+- **I can't find `MaterialSystemPlugin` in the Plugins folder:** That is normal — it is now part of the core engine, not a separate shipping plugin.
+- **Looking for node/parameter help:** Check [MaterialEditor.md](file:///e:/TimeEngine/Docs/UserGuides/AssetEditors/Visual2D/MaterialEditor.md).

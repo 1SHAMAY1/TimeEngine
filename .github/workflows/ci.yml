@@ -495,3 +495,25 @@ jobs:
         run: |
           chmod +x Scripts/Mac/RunTests.sh
           ./Scripts/Mac/RunTests.sh
+
+  build-gate:
+    name: "Build Gate"
+    needs: [static-checks, build-matrix]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify Static Checks and Build Matrix Status
+        shell: bash
+        run: |
+          echo "static-checks: ${{ needs.static-checks.result }}"
+          echo "build-matrix: ${{ needs.build-matrix.result }}"
+          if [[ "${{ needs.static-checks.result }}" != "success" ]]; then
+            echo "::error::Static checks failed or were cancelled."
+            exit 1
+          fi
+          if [[ "${{ needs.build-matrix.result }}" != "success" && "${{ needs.build-matrix.result }}" != "skipped" ]]; then
+            echo "::error::Build matrix failed or was cancelled."
+            exit 1
+          fi
+          echo "Build Gate passed."

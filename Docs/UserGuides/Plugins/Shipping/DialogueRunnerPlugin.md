@@ -1,37 +1,42 @@
-# DialogueRunnerPlugin
+# DialogueRunnerPlugin User Guide
 
-> **Tier:** Shipping | **Status:** `Shipping` | **Asset:** `.tedialogue` | **Path:** `Plugins/Shipping/DialogueRunnerPlugin/`
-
-Branching NPC dialogue trees, quest tracking, narrative blackboard variables, localized string substitution, and Ink/Yarn script runners.
-
----
-
-## For Designers
-
-- **Asset Editor (`DialogueAssetEditor`):** Dual-View editor for `.tedialogue` assets combining:
-  - Visual branching node graph (`DialogueGraphCanvas`)
-  - Node property editor (`DialogueNodeInspector`)
-  - Built-in **Live Simulator** (`DialogueLiveSimulator`) to playtest conversations and variable mutations without launching the game
-- **Scene Setup:** Attach `DialogueComponent` to any NPC entity and configure:
-  - `StoryAssetPath` (`.tedialogue` or story source)
-  - `InitialKnot` (entry node/knot)
-  - `SpeakerName`
-  - `bAutoTrigger` & `InteractionDistance` (proximity trigger)
+**Location:** `Plugins/Shipping/DialogueRunnerPlugin/`  
+**Category:** Shipping Plugin (Dialogue)  
+**Status:** Placeholder DLL (not yet implemented in code)
 
 ---
 
-## For Programmers
+## 1. Plain-English Overview
 
-| Class / Header (`src/`) | Role |
-|---|---|
-| `DialogueTreeAsset` (`Asset/DialogueTreeAsset.hpp`) | Runtime `.tedialogue` asset + `DialogueTreeSerializer` |
-| `DialogueComponent` (`Components/DialogueComponent.hpp`) | ECS `TComponent` attaching dialogue playback to entities |
-| `StoryInstance` (`Runtime/StoryInstance.hpp`) | Active conversation execution session |
-| `DialogueGraph` (`Graph/DialogueGraph.hpp`) | Graph model (`NarrativeNodeType`, `PinType`) |
-| `InkBytecodeRunner` / `YarnNodeRunner` (`Runtime/`) | Ink & Yarn narrative format runners |
-| `NarrativeBlackboard` & `NarrativeValue` (`Runtime/`) | Typed dialogue state variables (`ComparisonOp`, `MutationOp`) |
-| `QuestManager` (`Runtime/QuestManager.hpp`) | Quest state machine (`QuestStatus`) |
-| `NarrativeStringTable` (`Localization/NarrativeStringTable.hpp`) | Localized dialogue text lookup |
+> **Important (Source Audit):** As of the current codebase, `Plugins/Shipping/DialogueRunnerPlugin/src/DialoguePluginEntry.cpp` is only a **placeholder entry point** (`DllMain` only) so the DLL links cleanly. It does not currently register runtime dialogue nodes, editor panels, or asset types.
 
-### Asset Format
-- Extension: `.tedialogue` (serialized via `DialogueTreeSerializer`; supports dual-view graph/script workflow).
+- **When to use it:** Not yet ready for production dialogue trees. If you need AI/LLM-driven dialogue experiments, check `Plugins/Experimental/LLMDialoguePlugin/`. For storing localized dialogue text today, use the core **StringTable** editor ([StringTableEditor.md](file:///e:/TimeEngine/Docs/UserGuides/AssetEditors/DataAndScripting/StringTableEditor.md)).
+- **Default Asset Extension:** None registered yet (unified engine default for future data assets is `.teasset`).
+
+---
+
+## 2. Settings & Modes Permutation Matrix
+
+Because `DialogueRunnerPlugin` is currently a placeholder stub, there are **no configurable settings or modes** exposed by the plugin yet.
+
+| Feature | Current Status | Recommended Alternative Today |
+|---|---|---|
+| Dialogue text storage | Not implemented in plugin | Use core **StringTable** (`.teasset` / `.testringtable`) |
+| Dialogue branching / data | Not implemented in plugin | Use core **DataTable** or **DataAsset** |
+| Experimental AI dialogue | Not in shipping plugin | Check `Plugins/Experimental/LLMDialoguePlugin/` |
+
+---
+
+## 3. Step-by-Step Recipes
+
+### Recipe A: Store Dialogue Lines Today (Without Waiting on the Plugin)
+1. Create a **StringTable** asset in the Content Browser.
+2. Add keys like `NPC_GREETING_01` and `NPC_FAREWELL_01`.
+3. Look up those keys from your gameplay script or UI.
+
+---
+
+## 4. Common Mistakes & Troubleshooting
+
+- **I enabled `DialogueRunnerPlugin` but no new menu or asset appeared:** This is expected — the plugin DLL currently contains only a placeholder `DllMain`.
+- **Where are the dialogue docs?** For current text/table workflows, see [DataAndScripting.md](file:///e:/TimeEngine/Docs/UserGuides/AssetEditors/DataAndScripting.md).

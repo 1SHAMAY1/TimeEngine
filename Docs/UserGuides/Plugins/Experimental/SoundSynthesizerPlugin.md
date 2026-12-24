@@ -1,29 +1,54 @@
-# SoundSynthesizerPlugin
+# SoundSynthesizerPlugin User Guide
 
-> **Tier:** Experimental | **Status:** `Experimental - Active` | **Assets:** `.tesoundgraph`, `.tesynth` | **Path:** `Plugins/Experimental/SoundSynthesizerPlugin/`
-
-Node-based procedural DSP sound synthesizer, virtual piano studio, live oscilloscope, and offline audio baker.
-
----
-
-## For Designers
-
-- **Asset Editor (`SoundAssetEditor`, `.tesoundgraph` / `.tesynth`):** Dual-View audio graph editor featuring:
-  - `SoundGraphCanvas` for patching oscillators, envelopes, filters, and effects
-  - `VirtualPianoKeyboard` & `SoundTransportBar` for live auditioning
-  - `SoundOscilloscope` for real-time waveform inspection
-  - `SoundBakingModal` to bake procedural patches into static audio clips
-- **DSP Building Blocks:** `OscillatorNode` (`WaveTableOscillator`), `ADSREnvelopeNode`, `FilterNode` (`BiquadFilter`), `DelayNode` (`DelayLine`), `ReverbNode` (`FreeverbReverb`), `GainNode` -> `AudioOutputNode`.
-- **Scene Setup:** Attach `SoundGraphComponent` to trigger procedural sound graphs at runtime.
+**Location:** `Plugins/Experimental/SoundSynthesizerPlugin/`  
+**Category:** Experimental Plugin (Procedural Audio & Synth Studio)  
+**Status:** Active (DSP engine, sequencer, parameter collections, and asset editor)
 
 ---
 
-## For Programmers
+## 1. Plain-English Overview
 
-| Class / Header (`src/`) | Role |
+**SoundSynthesizerPlugin** lets you **generate sound effects and music procedurally** using built-in synth engines (Unison, FM, Additive, Karplus-Strong plucked strings) instead of importing large `.wav` files.
+
+- **When to use it:** For retro chiptune SFX, dynamic footsteps, procedural UI blips, or adaptive musical stems.
+- **Key files:** `SoundSynthAsset`, `SoundSynthAssetEditor`, `SoundDSP`, `SoundSequencer`, `SoundScoreAsset`, `SoundModuleAsset`, `SoundParamCollectionAsset`.
+
+---
+
+## 2. Settings & Modes Permutation Matrix
+
+### A. Synth Engine Modes (`ESynthEngineMode`)
+| If you want... | Set `ESynthEngineMode` to... |
 |---|---|
-| `SoundGraphAsset` & `SoundGraphSerializer` | `.tesoundgraph`/`.tesynth` asset & serialization |
-| `SoundBaker` | Renders a `SoundGraphAsset` offline to PCM/audio |
-| `SoundGraphComponent` | ECS `TComponent` for real-time DSP playback |
-| `AudioStudioLayer` | Standalone audio studio workspace layer |
-| `AudioDSPContext` & `AudioDSPUtils` | Low-level sample buffer & DSP utility API |
+| **Thick leads / pads** | `Unison` |
+| **Metallic bells / sci-fi tones** | `FM` |
+| **Harmonic organs / chimes** | `Additive` |
+| **Plucked guitar / harp strings** | `KarplusStrong` |
+
+### B. Waveforms (`EOscWaveform`) & Filters (`EFilterType`)
+- **Waveforms:** `Sine`, `Square`, `Sawtooth`, `Triangle`, `WhiteNoise`, `PinkNoise`.
+- **Filters:** `LowPass`, `HighPass`, `BandPass`, `Notch`.
+
+### C. Quality Tiers (`ESynthQualityTier`)
+| Tier | Sample Rate | Max Voices | Max Unison | Chorus | Delay | Reverb (Taps) |
+|---|---|---|---|---|---|---|
+| `Low` | `22050 Hz` | `8` | `1` | Off | Off | On (2) |
+| `Medium` | `44100 Hz` | `16` | `3` | Off | On | On (3) |
+| `High` / `Auto` | `44100 Hz` | `32` | `5` | On | On | On (4) |
+| `Ultra` | `48000 Hz` | `64` | `7` | On | On | On |
+
+---
+
+## 3. Step-by-Step Recipes
+
+### Recipe A: Quick Retro Laser / UI Blip
+1. Create a `SoundSynthAsset` and open it in `SoundSynthAssetEditor`.
+2. Pick `ESynthEngineMode = Unison` with `EOscWaveform = Square` (or `Sawtooth`).
+3. Apply a `LowPass` filter and audition your sound.
+
+---
+
+## 4. Common Mistakes & Troubleshooting
+
+- **Audio crackles on a low-end PC:** Drop `ESynthQualityTier` to `Low` (`22050 Hz`, 8 voices, chorus/delay off).
+- **No sound when changing parameters:** Ensure you are triggering a note/sequence in `SoundSequencer` or auditioning in the editor.

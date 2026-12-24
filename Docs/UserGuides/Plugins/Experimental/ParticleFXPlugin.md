@@ -1,29 +1,40 @@
-# ParticleFXPlugin
+# ParticleFXPlugin User Guide
 
-> **Tier:** Experimental | **Status:** `Experimental - Active` | **Asset:** `.teparticle` | **Path:** `Plugins/Experimental/ParticleFXPlugin/`
-
-Modular 2D/3D particle system with Dual-View node graph authoring, stacked module inspector, and batched GPU/CPU simulation.
-
----
-
-## For Designers
-
-- **Asset Editor (`ParticleAssetEditor`, `.teparticle`):** Dual-View graph + script editor paired with `ParticleStackEditorPanel` (`IEditorPanel`).
-- **Built-in Modules:**
-  - **Spawn:** `BurstSpawnModule`, `ShapeLocationModule`, `InitialVelocityModule`, `InitialLifetimeModule`, `InitialSizeColorModule`
-  - **Update:** `GravityForceModule`, `LinearDragModule`, `ColorOverLifeModule`, `SizeOverLifeModule`, `PhysicsCollisionModule`
-  - **Graph Nodes:** `ParticleEmitterRootNode`, `ParticleSpawnRateNode`, `ParticleSpawnLocationNode`, `ParticleVelocityNode`, `ParticleColorOverLifeNode`, `ParticleSizeOverLifeNode`
-- **Emitter Settings (`ParticleTypes.hpp`):** Emission shape (`EEmissionShape`), simulation space (`ESimulationSpace`), blend mode (`EParticleBlendMode`), alignment (`EParticleAlignment`).
-- **Scene Setup:** Attach `ParticleEmitterComponent` to an entity and reference a `.teparticle` asset.
+**Location:** `Plugins/Experimental/ParticleFXPlugin/`  
+**Category:** Experimental Plugin (2D/FX Particle Systems)  
+**Status:** Active (emitter, attribute set, and editor support)
 
 ---
 
-## For Programmers
+## 1. Plain-English Overview
 
-| Class / Header (`src/`) | Role |
+**ParticleFXPlugin** provides customizable **particle emitters** for visual effects like sparks, smoke, fire, magic bursts, and rain.
+
+- **When to use it:** Whenever you want lightweight dynamic visual polish without baking FlipBook animations for every effect.
+- **Key parts in `src/`:** `ParticleAttributeSet` and `ParticleEmitter` (plus emitter editor/rendering hooks in the plugin folder).
+
+---
+
+## 2. Settings & Modes Permutation Matrix
+
+| If you want... | Configure on `ParticleEmitter` / `ParticleAttributeSet` |
 |---|---|
-| `ParticleEmitterComponent` | ECS `TComponent` simulating and rendering emitters |
-| `ParticleModule` (`SpawnModules.hpp`, `UpdateModules.hpp`) | Base interface for custom spawn/update behaviors |
-| `ParticlePool`, `ParticleSpawner`, `ParticleUpdater`, `ParticleRenderer` | Core simulation pool and batched renderer |
-| `ParticleGraphNodeRegistry` | Registers custom particle graph nodes |
-| `ParticleSystemGameplayLib` | `TFunctionLibrary` for spawning/controlling VFX from gameplay code |
+| **Continuous ambient effect** (rain, embers, smoke) | Keep emission running continuously with moderate lifetime |
+| **One-shot impact burst** (sparks, explosion) | Emit a burst on impact with short lifetime |
+| **Custom look & feel** | Adjust attributes inside `ParticleAttributeSet` (color, size, velocity, lifetime) |
+
+---
+
+## 3. Step-by-Step Recipes
+
+### Recipe A: Add a Basic Emitter Effect
+1. Enable `ParticleFXPlugin`.
+2. Create or attach a particle emitter with a `ParticleAttributeSet`.
+3. Tune spawn rate, velocity, size, and lifetime until the effect matches your game's style.
+
+---
+
+## 4. Common Mistakes & Troubleshooting
+
+- **Particles never appear:** Check that the plugin is loaded, the emitter is active, and spawn rate/lifetime are greater than zero.
+- **Performance drops with many emitters:** Lower particle counts and lifetimes, especially on overlapping effects.

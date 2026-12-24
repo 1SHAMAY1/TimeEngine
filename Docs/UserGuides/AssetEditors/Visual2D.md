@@ -1,53 +1,76 @@
 # 2D Visual & UI Asset Editors
 
-> Covers **7 core editors**: Texture, Sprite, SpriteSheet, FlipBook, TileSet, Font, and UIAsset.
+Welcome to the **Visual 2D & UI** guide hub! This page helps you pick the right asset type for whatever you are building in TimeEngine, then sends you straight to a step-by-step guide for that editor.
 
 ---
 
-## Quick Reference
+## Which Visual2D Asset Should I Use?
 
-| Editor | Extension | Imports | Reimport | Base Class | Runtime Header |
-|---|---|---|---|---|---|
-| **Texture** | `.tetexture` | `.png`, `.jpg`, `.jpeg`, `.tga`, `.bmp` | Yes | `AssetEditor` | `Texture.hpp`, `TextureSerializer.hpp` |
-| **Sprite** | `.tesprite` | — | No | `AssetEditor` | `Sprite.hpp`, `SpriteSerializer.hpp` |
-| **SpriteSheet** | `.tesheet` | — | No | `AssetEditor` | `SpriteSheet.hpp`, `SpriteSheetSerializer.hpp` |
-| **FlipBook** | `.teflipbook` | — | No | `AssetEditor` | `FlipBookAnimation.hpp` |
-| **TileSet** | `.tetileset` | — | No | `AssetEditor` | `TileSetAsset.hpp` |
-| **Font** | `.tefont` | `.ttf`, `.otf` | Yes | `AssetEditor` | `FontAsset.hpp` |
-| **UIAsset** | `.teui`, `.tecanvas` | — | No | `DualViewAssetEditor` | `UIAsset.hpp` |
+Think of your 2D art like a pipeline from **raw image** to **playable game object**:
+
+| If you want to... | Use this Editor | File Extension | Connects to |
+|---|---|---|---|
+| **Bring a raw image into the engine** (`.png`, `.jpg`, `.jpeg`, `.tga`, `.bmp`) and control sharpness, tiling, or mipmaps | [Texture Editor](Visual2D/TextureEditor.md) | `.tetexture` | Sprites, SpriteSheets, TileSets, UI |
+| **Display a single image** (a hero, prop, tree, or icon) with a custom crop, pivot point, or 2D physics collider | [Sprite Editor](Visual2D/SpriteEditor.md) | `.tesprite` | Scene entities (`SpriteRenderer`), UI |
+| **Chop one big image into frames** (a character sheet or item sheet) so you can animate it later | [SpriteSheet Editor](Visual2D/SpriteSheetEditor.md) | `.tesheet` | FlipBooks |
+| **Play a frame-by-frame 2D animation** (walk, jump, attack, idle) with speed, looping, and gameplay events | [FlipBook Animation Editor](Visual2D/FlipBookAnimationEditor.md) | `.teflipbook` | `FlipBookComponent`, `AnimationStateMachine2D` |
+| **Build a 2D level grid** with ground tiles, collision shapes, animated water/lava, multi-tile props, and autotiling | [TileSet Editor](Visual2D/TileSetEditor.md) | `.tetileset` | 2D Tilemaps |
+| **Import a font** (`.ttf`, `.otf`) and bake it into a crisp atlas for text and HUD labels | [Font Editor](Visual2D/FontEditor.md) | `.tefont` | UI Text, Menus, HUDs |
+| **Design a HUD, menu, or UI screen** with layout preview, responsive DPI scaling, scripts, and ViewModel data bindings | [UI Asset Editor](Visual2D/UIAssetEditor.md) | `.teui`, `.tecanvas` | Scene UI / Menus / HUDs |
+| **Author surface colors, roughness, parameters, and optional TScript** (plus Modules, Instances, Param Collections) | [Material Editor](Visual2D/MaterialEditor.md) | `.teasset` | 2D Surfaces / Sprites / Light Tester |
 
 ---
 
-## 1. Texture (`TextureAssetEditor`)
-- **Designer:** Import raw images via Content Browser; configure filtering, wrap mode, mipmaps/sRGB, and preview texture dimensions/channels. Supports **Reimport** from original source path.
-- **Programmer:** `TextureAssetEditor.hpp` | Loads/saves via `TextureSerializer` and `Texture2D`.
+## Quick Comparison: Sprite vs. SpriteSheet vs. FlipBook vs. TileSet
 
-## 2. Sprite (`SpriteAssetEditor`)
-- **Designer:** Assign a source `.tetexture` (undoable via `ChangeAssetTextureCommand`), define custom UV crop bounds, pivot point, and 2D collider shapes.
-- **Programmer:** `SpriteAssetEditor.hpp` | Runtime `Sprite` + `SpriteSerializer`.
+It is easy to mix these up when you are getting started. Here is the simple rule:
 
-## 3. SpriteSheet (`SpriteSheetAssetEditor`)
-- **Designer:** Slice a source texture into grid/cell frames (rows, columns, padding, frame indices) with live frame preview for animations and tile palettes.
-- **Programmer:** `SpriteSheetAssetEditor.hpp` | Runtime `SpriteSheet` + `SpriteSheetSerializer`.
+- **Texture (`.tetexture`)** = *The raw picture on disk*, plus how the GPU draws it (blurry vs. crispy pixels, repeating vs. clamped edges).
+- **Sprite (`.tesprite`)** = *One cut-out picture* from a Texture, plus where its anchor (pivot) is and its collision outline.
+- **SpriteSheet (`.tesheet`)** = *A cookie cutter* that slices one Texture into many rectangular sub-frames. It does **not** animate by itself.
+- **FlipBook (`.teflipbook`)** = *The flipbook movie* that plays sub-frames from a SpriteSheet at a chosen FPS, with looping and event notifies.
+- **TileSet (`.tetileset`)** = *A box of LEGO bricks* for painting 2D levels on a grid, with per-tile collision, animated tiles, multi-tile props, and autotile terrain rules.
 
-## 4. FlipBook (`FlipBookAssetEditor`)
-- **Designer:** Build 2D frame-by-frame animation sequences from a `.tesheet`, adjust FPS/looping, scrub playback, and attach timeline animation events. Save with `Ctrl+S`.
-- **Programmer:** `FlipBookAssetEditor.hpp` | Runtime `FlipBookAnimation` (consumed by `AnimationStateMachine2D` and 2D sprite animators).
+---
 
-## 5. TileSet (`TileSetAssetEditor`)
-- **Designer:** Define tile grid dimensions, source texture atlas, per-tile collision/metadata flags, and palette definitions for 2D tilemaps.
-- **Programmer:** `TileSetAssetEditor.hpp` | Runtime `TileSetAsset`.
+## Typical Workflows
 
-## 6. Font (`FontAssetEditor`)
-- **Designer:** Import `.ttf` / `.otf` fonts into baked glyph atlas `.tefont` assets; tune pixel size, glyph range, and preview rendered text. Supports **Reimport**.
-- **Programmer:** `FontAssetEditor.hpp` | Runtime `FontAsset`.
+### Static Object (Tree, Crate, Pick-up)
+1. Import your `.png` -> creates a **Texture (`.tetexture`)**.
+2. Create a **Sprite (`.tesprite`)** -> pick the Texture, set **Pivot**, optionally add a **2D Physics Polygon Collider**.
 
-## 7. UIAsset (`UIAssetEditor`)
-- **Designer:** Dual-view visual UI layout canvas (`.teui` / `.tecanvas`) with live viewport preview, widget hierarchy, layout anchors, and synchronized declarative script/code view.
-- **Programmer:** `Editor/Panels/UIAssetEditor.hpp` (inherits `DualViewAssetEditor`) | Runtime `UIAsset`.
+### Animated Character (Walk, Idle, Attack)
+1. Import your character strip `.png` -> creates a **Texture (`.tetexture`)**.
+2. Create a **SpriteSheet (`.tesheet`)** -> pick the Texture, slice it into frames with **Slice Grid** or **Auto Contour Slice**.
+3. Create a **FlipBook (`.teflipbook`)** -> pick the SpriteSheet, click frames to build the animation, set **FPS** and **Loop Mode**, and add **Notify** events (like `Footstep` or `HitboxOn`).
+
+### 2D Tilemap Level
+1. Import your tileset atlas `.png` -> creates a **Texture (`.tetexture`)**.
+2. Create a **TileSet (`.tetileset`)** -> pick the Texture, slice the grid, configure tile collisions / animated tiles / props / terrains.
+
+### Game HUD or Main Menu
+1. Import a `.ttf` or `.otf` font -> creates a **Font (`.tefont`)**.
+2. Create a **UI Asset (`.teui` / `.tecanvas`)** -> add UI components, test at `1080p` / `720p` / `9:16` / `4K`, and bind ViewModel fields.
+
+---
+
+## Loading Visual2D Assets in Code
 
 ```cpp
 // Load any visual asset via AssetManager
 auto sprite = AssetManager::Load<Sprite>("Assets/Hero.tesprite");
 auto flipbook = AssetManager::Load<FlipBookAnimation>("Assets/HeroRun.teflipbook");
 ```
+
+---
+
+## All Visual2D Guides
+
+- [Texture Editor (`.tetexture`)](Visual2D/TextureEditor.md)
+- [Sprite Editor (`.tesprite`)](Visual2D/SpriteEditor.md)
+- [SpriteSheet Editor (`.tesheet`)](Visual2D/SpriteSheetEditor.md)
+- [FlipBook Animation Editor (`.teflipbook`)](Visual2D/FlipBookAnimationEditor.md)
+- [TileSet Editor (`.tetileset`)](Visual2D/TileSetEditor.md)
+- [Font Editor (`.tefont`)](Visual2D/FontEditor.md)
+- [UI Asset Editor (`.teui`, `.tecanvas`)](Visual2D/UIAssetEditor.md)
+- [Material Editor (`.teasset`)](Visual2D/MaterialEditor.md)
