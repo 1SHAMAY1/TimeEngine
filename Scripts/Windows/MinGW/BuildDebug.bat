@@ -78,6 +78,25 @@ if %errorlevel% neq 0 (
     if %errorlevel% equ 0 set "MAKE_EXE=make"
 )
 
+echo [INFO] Building TEHT reflection generator first...
+"%MAKE_EXE%" -C "%MAKEFILE_DIR%" SHELL=cmd.exe config=debug TEHT -j%NUMBER_OF_PROCESSORS%
+if %errorlevel% neq 0 (
+    echo [ERROR] TEHT build failed!
+    if not defined CI pause
+    exit /b 1
+)
+
+set "TEHT_EXE=%CD%\Artifacts\Bin\Debug-windows-x86_64-gmake2\TEHT\TEHT.exe"
+if exist "%TEHT_EXE%" (
+    echo [INFO] Generating reflection files via TEHT...
+    "%TEHT_EXE%" --root "%CD%" --module Engine --include-root "%CD%\Engine\Source" --scan "%CD%\Engine\Source\Runtime" --scan "%CD%\Engine\Source\Framework" --out-dir "%CD%\Artifacts\Generated\Reflection" --cache "%CD%\Artifacts\Intermediate\TEHT\Engine.teht_cache"
+    if %errorlevel% neq 0 (
+        echo [ERROR] TEHT reflection generation failed!
+        if not defined CI pause
+        exit /b 1
+    )
+)
+
 echo [INFO] Running %MAKE_EXE%...
 "%MAKE_EXE%" -C "%MAKEFILE_DIR%" SHELL=cmd.exe config=debug -j%NUMBER_OF_PROCESSORS%
 if %errorlevel% neq 0 (

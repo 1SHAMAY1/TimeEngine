@@ -431,7 +431,8 @@ project "Engine"
     filter { "system:windows", "action:gmake*" }
         postbuildcommands {
             '{COPY} "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/Engine/Engine.dll" "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/TimeEditor/"',
-            '{COPY} "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/Engine/Engine.lib" "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/TimeEditor/"'
+            '{COPY} "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/Engine/Engine.lib" "' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/TimeEditor/"',
+            'cmd /v:on /c "set _MINGW_BIN=& for /f "delims=" %%F in (\'where g++.exe 2^>nul\') do if not defined _MINGW_BIN (set _MINGW_BIN=%%~dpF& for %%D in (libstdc++-6.dll libgcc_s_seh-1.dll libwinpthread-1.dll) do if exist "%%~dpF%%D" xcopy /Y /Q "%%~dpF%%D" "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\TimeEditor\\" > nul)"'
         }
 
     filter "configurations:Debug"

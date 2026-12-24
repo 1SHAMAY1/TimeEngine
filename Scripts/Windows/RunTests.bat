@@ -43,5 +43,6 @@ if "%TARGET_EXE%"=="" (
 )
 
 echo [TimeEngine] Executing headless tests with: %TARGET_EXE%
+cd /d "%ROOT_DIR%"
 "%TARGET_EXE%" --headless --test %*
 exit /b !ERRORLEVEL!
