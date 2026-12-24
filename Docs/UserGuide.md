@@ -1,56 +1,98 @@
 # TimeEngine User Guide
 
-Concise reference for **Designers** (editor workflows, asset authoring, plugins) and **Programmers** (headers, APIs, extension hooks).
+Your starting point for **Designers** (editor workflows, asset authoring, plugins) and **Programmers** (headers, APIs, extension hooks).
 
 ---
 
-## Quick Start
+## Quick Start Path
 
-- **Editor Workspace & Panels:** [Core Editor Workspace & Tools](UserGuides/CoreEditor/WorkspaceOverview.md) — panels, `Ctrl+Z`/`Ctrl+Y` history, **Edit -> Plugins**, and standalone `AssetEditorHost`.
-- **Extending Asset Editors:** [Asset Editor Framework & Extension API](UserGuides/AssetEditors/Framework.md) — `AssetEditor`, `DualViewAssetEditor`, `AssetEditorRegistry`, `TE_REGISTER_ASSET_EDITOR`.
-- **TScript Language Reference:** [TScriptUserGuide.md](../Engine/Source/Runtime/Scripting/Source/TScriptUserGuide.md)
-- **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
+1. **Learn the Workspace:** [Core Editor Workspace & Tools](UserGuides/CoreEditor/WorkspaceOverview.md) — panel-by-panel walkthrough, panel combination matrix, shortcuts, `Ctrl+Z`/`Ctrl+Y` history, **Edit -> Plugins**, and standalone `AssetEditorHost`.
+2. **Understand Scenes & Components:** [Components & Scene Guide](UserGuides/CoreEditor/ComponentsAndScene.md) — plain-English overview of entities, components, combination recipes, and troubleshooting.
+3. **Understand Assets & FAQ:** [Asset System & FAQ](UserGuides/CoreEditor/AssetSystemAndFAQ.md) — how `.teasset`, `AssetHandle`, `AssetRegistry`, and `AssetEditorRegistry` work, plus common rules & questions.
+4. **Hit a Problem?** [Troubleshooting & FAQ](UserGuides/CoreEditor/TroubleshootingAndFAQ.md) — fixes for projects, viewport, physics, audio, UI, plugins, and building.
+3. **Pick an Asset Editor:** Browse the 5 category hubs or jump directly into any of the **27 dedicated Asset Editor guides** below. Note that TimeEngine uses **`.teasset`** as the unified default asset extension (commit `be605362`), while legacy per-type extensions remain listed for reference.
+4. **Add Optional Features:** Enable **Shipping** or **Experimental** [Plugins](#plugins-22-total) as your project grows.
+5. **Understand the Engine:** [ARCHITECTURE.md](ARCHITECTURE.md) — big-picture layer diagram, time-reversal frame flow, and build pipeline.
+6. **Write Gameplay Scripts:** [TScriptUserGuide.md](../Engine/Source/Runtime/Scripting/Source/TScriptUserGuide.md) — syntax and runtime bridge reference for `.tscript`.
+7. **Extend the Editor:** [Asset Editor Framework & Extension API](UserGuides/AssetEditors/Framework.md) — `AssetEditor`, `DualViewAssetEditor`, `AssetEditorRegistry`, and `TE_REGISTER_ASSET_EDITOR`.
 
 ---
 
-## Core Asset Editors (22 Built-in)
+## Asset Editor Category Hubs (5)
 
-| Asset Type | Extension(s) | Imports | Editor Mode | Guide |
+| Category Hub | What It Covers |
+|---|---|
+| **[Framework](UserGuides/AssetEditors/Framework.md)** | Building custom Asset Editors, `DualViewAssetEditor`, registration macros, and lifecycle hooks |
+| **[Visual2D](UserGuides/AssetEditors/Visual2D.md)** | Textures, sprites, sprite sheets, flipbook animations, tile sets, fonts, materials, and UI assets |
+| **[Audio](UserGuides/AssetEditors/Audio.md)** | Audio clips and audio mixer buses |
+| **[DataAndScripting](UserGuides/AssetEditors/DataAndScripting.md)** | Data assets, data tables, string tables, curves, user enums/structs, view models, Markdown notes, and TScript |
+| **[GameplayAndAI](UserGuides/AssetEditors/GameplayAndAI.md)** | Animation state machines, state trees, input contexts, players, movement modes, controllers, game managers, and save games |
+
+---
+
+## Core Asset Editors (27 Built-in)
+
+> **Note:** Default asset extensions were unified to **`.teasset`** (commit `be605362`). Legacy type-specific extensions are still shown below where helpful for recognizing older project files.
+
+### Visual2D (8)
+
+| Asset Type | Extension(s) | Imports | Editor Mode | Dedicated Guide |
 |---|---|---|---|---|
-| **Texture** | `.tetexture` | `.png`, `.jpg`, `.jpeg`, `.tga`, `.bmp` | Standard (Reimport) | [Visual2D](UserGuides/AssetEditors/Visual2D.md) |
-| **Sprite** | `.tesprite` | — | Standard | [Visual2D](UserGuides/AssetEditors/Visual2D.md) |
-| **SpriteSheet** | `.tesheet` | — | Standard | [Visual2D](UserGuides/AssetEditors/Visual2D.md) |
-| **FlipBookAnimation** | `.teflipbook` | — | Standard | [Visual2D](UserGuides/AssetEditors/Visual2D.md) |
-| **TileSet** | `.tetileset` | — | Standard | [Visual2D](UserGuides/AssetEditors/Visual2D.md) |
-| **Font** | `.tefont` | `.ttf`, `.otf` | Standard (Reimport) | [Visual2D](UserGuides/AssetEditors/Visual2D.md) |
-| **UIAsset** | `.teui`, `.tecanvas` | — | Dual-View | [Visual2D](UserGuides/AssetEditors/Visual2D.md) |
-| **Audio** | `.teaudio` | `.wav`, `.mp3`, `.ogg`, `.flac` | Standard | [Audio](UserGuides/AssetEditors/Audio.md) |
-| **AudioBus** | `.teaudiobus` | — | Standard | [Audio](UserGuides/AssetEditors/Audio.md) |
-| **DataAsset** | `.tedataasset` | — | Standard | [DataAndScripting](UserGuides/AssetEditors/DataAndScripting.md) |
-| **DataTable** | `.tedatatable` | `.csv` | Standard (Reimport) | [DataAndScripting](UserGuides/AssetEditors/DataAndScripting.md) |
-| **StringTable** | `.testringtable` | — | Standard | [DataAndScripting](UserGuides/AssetEditors/DataAndScripting.md) |
-| **MarkdownAsset** | `.md`, `.markdown`, `.txt` | — | Standard | [DataAndScripting](UserGuides/AssetEditors/DataAndScripting.md) |
-| **TScript** | `.tscript` | — | Dual-View | [DataAndScripting](UserGuides/AssetEditors/DataAndScripting.md) |
-| **AnimationStateMachine** | `.teanimstate`, `.teanimstate2d` | — | Dual-View | [GameplayAndAI](UserGuides/AssetEditors/GameplayAndAI.md) |
-| **StateTreeAsset** | `.testatetree` | — | Standard | [GameplayAndAI](UserGuides/AssetEditors/GameplayAndAI.md) |
-| **InputMappingContext** | `.teimc`, `.teinputmap`, `.teinput` | — | Standard | [GameplayAndAI](UserGuides/AssetEditors/GameplayAndAI.md) |
-| **Player** | `.teplayer` | — | Dual-View | [GameplayAndAI](UserGuides/AssetEditors/GameplayAndAI.md) |
-| **MovementMode** | `.temovemode` | — | Dual-View | [GameplayAndAI](UserGuides/AssetEditors/GameplayAndAI.md) |
-| **PlayerController** | `.tecontroller` | — | Dual-View | [GameplayAndAI](UserGuides/AssetEditors/GameplayAndAI.md) |
-| **GameManager** | `.tegamemanager` | — | Dual-View | [GameplayAndAI](UserGuides/AssetEditors/GameplayAndAI.md) |
-| **SaveGame** | `.tesave` | — | Dual-View | [GameplayAndAI](UserGuides/AssetEditors/GameplayAndAI.md) |
+| **Texture** | `.teasset` (legacy `.tetexture`) | `.png`, `.jpg`, `.jpeg`, `.tga`, `.bmp` | Standard (Reimport) | [TextureEditor.md](UserGuides/AssetEditors/Visual2D/TextureEditor.md) |
+| **Sprite** | `.teasset` (legacy `.tesprite`) | — | Standard | [SpriteEditor.md](UserGuides/AssetEditors/Visual2D/SpriteEditor.md) |
+| **SpriteSheet** | `.teasset` (legacy `.tesheet`) | — | Standard | [SpriteSheetEditor.md](UserGuides/AssetEditors/Visual2D/SpriteSheetEditor.md) |
+| **FlipBookAnimation** | `.teasset` (legacy `.teflipbook`) | — | Standard | [FlipBookAnimationEditor.md](UserGuides/AssetEditors/Visual2D/FlipBookAnimationEditor.md) |
+| **TileSet** | `.teasset` (legacy `.tetileset`) | — | Standard | [TileSetEditor.md](UserGuides/AssetEditors/Visual2D/TileSetEditor.md) |
+| **Font** | `.teasset` (legacy `.tefont`) | `.ttf`, `.otf` | Standard (Reimport) | [FontEditor.md](UserGuides/AssetEditors/Visual2D/FontEditor.md) |
+| **Material** | `.teasset` (legacy `.tematerial`) | — | Standard | [MaterialEditor.md](UserGuides/AssetEditors/Visual2D/MaterialEditor.md) |
+| **UIAsset** | `.teasset` (legacy `.teui`, `.tecanvas`) | — | Dual-View | [UIAssetEditor.md](UserGuides/AssetEditors/Visual2D/UIAssetEditor.md) |
+
+### Audio (2)
+
+| Asset Type | Extension(s) | Imports | Editor Mode | Dedicated Guide |
+|---|---|---|---|---|
+| **Audio** | `.teasset` (legacy `.teaudio`) | `.wav`, `.mp3`, `.ogg`, `.flac` | Standard | [AudioEditor.md](UserGuides/AssetEditors/Audio/AudioEditor.md) |
+| **AudioBus** | `.teasset` (legacy `.teaudiobus`) | — | Standard | [AudioBusEditor.md](UserGuides/AssetEditors/Audio/AudioBusEditor.md) |
+
+### Data & Scripting (9)
+
+| Asset Type | Extension(s) | Imports | Editor Mode | Dedicated Guide |
+|---|---|---|---|---|
+| **DataAsset** | `.teasset` (legacy `.tedataasset`) | — | Standard | [DataAssetEditor.md](UserGuides/AssetEditors/DataAndScripting/DataAssetEditor.md) |
+| **DataTable** | `.teasset` (legacy `.tedatatable`) | `.csv` | Standard (Reimport) | [DataTableEditor.md](UserGuides/AssetEditors/DataAndScripting/DataTableEditor.md) |
+| **StringTable** | `.teasset` (legacy `.testringtable`) | — | Standard | [StringTableEditor.md](UserGuides/AssetEditors/DataAndScripting/StringTableEditor.md) |
+| **Curve** | `.teasset` | — | Standard | [CurveEditor.md](UserGuides/AssetEditors/DataAndScripting/CurveEditor.md) |
+| **UserEnum** | `.teasset` | — | Standard | [UserEnumEditor.md](UserGuides/AssetEditors/DataAndScripting/UserEnumEditor.md) |
+| **UserStruct** | `.teasset` | — | Standard | [UserStructEditor.md](UserGuides/AssetEditors/DataAndScripting/UserStructEditor.md) |
+| **ViewModel** | `.teasset` | — | Standard | [ViewModelEditor.md](UserGuides/AssetEditors/DataAndScripting/ViewModelEditor.md) |
+| **MarkdownAsset** | `.md`, `.markdown`, `.txt` | — | Standard | [MarkdownAssetEditor.md](UserGuides/AssetEditors/DataAndScripting/MarkdownAssetEditor.md) |
+| **TScript** | `.tscript` | — | Dual-View | [TScriptEditor.md](UserGuides/AssetEditors/DataAndScripting/TScriptEditor.md) |
+
+### Gameplay & AI (8)
+
+| Asset Type | Extension(s) | Imports | Editor Mode | Dedicated Guide |
+|---|---|---|---|---|
+| **AnimationStateMachine** | `.teasset` (legacy `.teanimstate`, `.teanimstate2d`) | — | Dual-View | [AnimationStateMachineEditor.md](UserGuides/AssetEditors/GameplayAndAI/AnimationStateMachineEditor.md) |
+| **StateTreeAsset** | `.teasset` (legacy `.testatetree`) | — | Standard | [StateTreeAssetEditor.md](UserGuides/AssetEditors/GameplayAndAI/StateTreeAssetEditor.md) |
+| **InputMappingContext** | `.teasset` (legacy `.teimc`, `.teinputmap`, `.teinput`) | — | Standard | [InputMappingContextEditor.md](UserGuides/AssetEditors/GameplayAndAI/InputMappingContextEditor.md) |
+| **Player** | `.teasset` (legacy `.teplayer`) | — | Dual-View | [PlayerEditor.md](UserGuides/AssetEditors/GameplayAndAI/PlayerEditor.md) |
+| **MovementMode** | `.teasset` (legacy `.temovemode`, logic registered in `Scene`) | — | Dual-View | [MovementModeEditor.md](UserGuides/AssetEditors/GameplayAndAI/MovementModeEditor.md) |
+| **PlayerController** | `.teasset` (legacy `.tecontroller`) | — | Dual-View | [PlayerControllerEditor.md](UserGuides/AssetEditors/GameplayAndAI/PlayerControllerEditor.md) |
+| **GameManager** | `.teasset` (legacy `.tegamemanager`) | — | Dual-View | [GameManagerEditor.md](UserGuides/AssetEditors/GameplayAndAI/GameManagerEditor.md) |
+| **SaveGame** | `.teasset` (legacy `.tesave`) | — | Dual-View | [SaveGameEditor.md](UserGuides/AssetEditors/GameplayAndAI/SaveGameEditor.md) |
 
 ---
 
-## Plugins (23 Total)
+## Plugins (22 Total)
 
-### Shipping Plugins (5)
+### Shipping Plugins (4)
+
+> **Note:** `MaterialSystemPlugin` no longer exists under `Plugins/Shipping/` — it was moved into the core engine as [`MaterialAssetEditor.cpp`](UserGuides/AssetEditors/Visual2D/MaterialEditor.md) (`.teasset`). See [MaterialSystemPlugin.md](UserGuides/Plugins/Shipping/MaterialSystemPlugin.md) for the redirect note.
 
 | Plugin | Status | Asset / Editor / Endpoint | Guide |
 |---|---|---|---|
 | **SpriteEditorPlugin** | `Shipping` | `SpriteMode` / `SpriteEditorLayer` (Pixel, Vector, Code) | [SpriteEditorPlugin](UserGuides/Plugins/Shipping/SpriteEditorPlugin.md) |
-| **DialogueRunnerPlugin** | `Shipping` | `DialogueAssetEditor` (`.tedialogue`), Live Simulator | [DialogueRunnerPlugin](UserGuides/Plugins/Shipping/DialogueRunnerPlugin.md) |
-| **MaterialSystemPlugin** | `Shipping` | `MaterialAssetEditor` (`.tematerial`), `MaterialInstanceEditor` (`.tematinst`) | [MaterialSystemPlugin](UserGuides/Plugins/Shipping/MaterialSystemPlugin.md) |
+| **DialogueRunnerPlugin** | `Shipping` | Placeholder `DllMain` stub (see guide for alternatives) | [DialogueRunnerPlugin](UserGuides/Plugins/Shipping/DialogueRunnerPlugin.md) |
 | **MCPPlugin** | `Shipping` | HTTP/SSE Automation Server (`http://127.0.0.1:3000`) | [MCPPlugin](UserGuides/Plugins/Shipping/MCPPlugin.md) |
 | **Lighting2DPlugin** | `Shipping (Lightweight)` | `Lighting2DTypes` & Project Settings | [Lighting2DPlugin](UserGuides/Plugins/Shipping/Lighting2DPlugin.md) |
 
@@ -64,7 +106,7 @@ Concise reference for **Designers** (editor workflows, asset authoring, plugins)
 | **ParticleFXPlugin** | `Experimental - Active` | `ParticleAssetEditor` (`.teparticle`), `ParticleStackEditorPanel` | [ParticleFXPlugin](UserGuides/Plugins/Experimental/ParticleFXPlugin.md) |
 | **GameplayTagPlugin** | `Experimental - Active` | `GameplayTagManagerLayer`, `GameplayTagComponent` | [GameplayTagPlugin](UserGuides/Plugins/Experimental/GameplayTagPlugin.md) |
 | **RichTextPlugin** | `Experimental - Active` | `RichTextAssetEditor` (`.terichtext`), `RichTextComponent` | [RichTextPlugin](UserGuides/Plugins/Experimental/RichTextPlugin.md) |
-| **TextToAudioPlugin** | `Experimental - Active` | `TTSAssetEditor` (`.tetts`), `TTSAudioComponent` (WinSAPI) | [TextToAudioPlugin](UserGuides/Plugins/Experimental/TextToAudioPlugin.md) |
+| **TextToAudioPlugin** | `Experimental - Active` | `TTSAsset` (`.teasset`), `TTSAssetEditor`, `TTSAudioComponent` (WinSAPI) | [TextToAudioPlugin](UserGuides/Plugins/Experimental/TextToAudioPlugin.md) |
 | **IKPlugin** | `Experimental - Active` | `IKChain2DComponent`, `IKTarget2DComponent`, 2D/3D Solvers, MCP Tools | [IKPlugin](UserGuides/Plugins/Experimental/IKPlugin.md) |
 
 ### Experimental Plugins — Stubs & Prototypes (10)

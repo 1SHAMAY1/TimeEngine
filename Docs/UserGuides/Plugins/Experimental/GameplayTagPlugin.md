@@ -1,25 +1,39 @@
-# GameplayTagPlugin
+# GameplayTagPlugin User Guide
 
-> **Tier:** Experimental | **Status:** `Experimental - Active` | **Path:** `Plugins/Experimental/GameplayTagPlugin/`
-
-Hierarchical dot-delimited gameplay tags (e.g., `State.Combat.Stunned`, `Audio.VO.Boss`) for decoupled gameplay queries, filtering, and cross-plugin integration.
-
----
-
-## For Designers
-
-- **Tag Manager (`GameplayTagManagerLayer`):** Create, rename, audit, and validate hierarchical tag trees in-editor with severity diagnostics (`Severity`).
-- **Settings:** Configure tag sources in **Project Settings -> Gameplay Tags** (`GameplayTagProjectSettings`).
-- **Scene Setup:** Add `GameplayTagComponent` to any entity and assign tags using the searchable tag picker widgets (`GameplayTagWidgets`).
+**Location:** `Plugins/Experimental/GameplayTagPlugin/`  
+**Category:** Experimental Plugin (Hierarchical Gameplay Tags)  
+**Status:** Active (plugin, project settings, and editor widgets)
 
 ---
 
-## For Programmers
+## 1. Plain-English Overview
 
-| Class / Header (`src/`) | Role |
+**GameplayTagPlugin** gives you **hierarchical labels** (like `State.Stunned`, `Damage.Fire`, or `Audio.Voice.Whisper`) that replace fragile raw strings and giant boolean lists.
+
+- **When to use it:** Whenever you want clean, typo-safe labels for character states, damage types, abilities, or filtering (for example, `TextToAudioPlugin`'s `TTSGameplayTagFilter` integrates directly with tags).
+- **Key parts in `src/`:** `GameplayTagPlugin`, `GameplayTagProjectSettings`, and `GameplayTagWidgets`.
+
+---
+
+## 2. Settings & Modes Permutation Matrix
+
+| If you want... | Use this |
 |---|---|
-| `GameplayTag` (`GameplayTag.hpp`) | Immutable hierarchical tag identifier |
-| `GameplayTagContainer` (`GameplayTagContainer.hpp`) | Fast set/query container (`HasTag`, `HasAny`, `HasAll`, parent matching) |
-| `GameplayTagComponent` (`GameplayTagComponent.hpp`) | ECS `TComponent` storing an entity's active tags |
-| `GameplayTagManager` (`GameplayTagManager.hpp`) | Global tag registry and validation manager |
-| `GameplayTagWidgets` (`GameplayTagWidgets.hpp`) | Reusable `TimeGUI` tag selector widgets for custom editors |
+| **Define & organize project tags** | `GameplayTagProjectSettings` (in Project Settings) |
+| **Pick tags in the editor UI** | `GameplayTagWidgets` |
+| **Filter TTS speech by gameplay tags** | Combine with `TextToAudioPlugin` (`TTSGameplayTagFilter`) |
+
+---
+
+## 3. Step-by-Step Recipes
+
+### Recipe A: Organize Character State Tags
+1. Enable `GameplayTagPlugin`.
+2. Open **Project Settings** and configure your tag hierarchy (e.g., `State.Idle`, `State.Running`, `State.Stunned`).
+3. Use `GameplayTagWidgets` in editor panels to assign tags cleanly without typos.
+
+---
+
+## 4. Common Mistakes & Troubleshooting
+
+- **Tags don't show in dropdowns:** Confirm `GameplayTagPlugin` is enabled and tags are saved in `GameplayTagProjectSettings`.

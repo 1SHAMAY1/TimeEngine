@@ -1,33 +1,39 @@
 # Audio Asset Editors
 
-> Covers **2 core editors**: Audio (`.teaudio`) and AudioBus (`.teaudiobus`).  
-> For procedural DSP audio graphs and TTS, see [SoundSynthesizerPlugin](../Plugins/Experimental/SoundSynthesizerPlugin.md) and [TextToAudioPlugin](../Plugins/Experimental/TextToAudioPlugin.md).
+> Everything you need to play sound effects, music, voice lines, and mix them cleanly in TimeEngine.  
+> For procedural sound synthesis and text-to-speech, see [SoundSynthesizerPlugin](../Plugins/Experimental/SoundSynthesizerPlugin.md) and [TextToAudioPlugin](../Plugins/Experimental/TextToAudioPlugin.md).
 
 ---
 
-## Quick Reference
+## Which Audio Asset Should I Use?
 
-| Editor | Extension | Imports | Base Class | Runtime Header |
-|---|---|---|---|---|
-| **Audio** | `.teaudio` | `.wav`, `.mp3`, `.ogg`, `.flac` | `AssetEditor` | `Audio/AudioEngine.hpp` |
-| **AudioBus** | `.teaudiobus` | — | `AssetEditor` | `Audio/AudioBusAsset.hpp` |
+| If you want to... | Use this guide | File Extension | Imports |
+|---|---|---|---|
+| Play a sound effect, music track, or ambient loop (and tweak its volume, pitch, looping, or 3D mode) | [Audio Editor](Audio/AudioEditor.md) | `.teaudio` | `.wav`, `.mp3`, `.ogg`, `.flac` |
+| Group sounds into mixer channels (like `SFX`, `Music`, `VO`), adjust group volume/pitch, mute/solo them, or set up ducking | [AudioBus Editor](Audio/AudioBusEditor.md) | `.teaudiobus` | — |
 
 ---
 
-## 1. Audio (`AudioAssetEditor`)
-- **Designer:**
-  - Drag or import `.wav`, `.mp3`, `.ogg`, or `.flac` files in Content Browser to generate `.teaudio` clip/cue assets.
-  - Preview playback directly in the editor tab, inspect clip metadata, and tune default gain/pitch/looping/routing bus.
-  - Save with `Ctrl+S` or the toolbar **Save** button.
-- **Programmer:**
-  - Header: `Engine/Source/Framework/Application/Include/Editor/Panels/AudioAssetEditor.hpp`
-  - Runtime playback runs through `AudioEngine` (`Engine/Source/Runtime/Core/Include/Audio/AudioEngine.hpp`, backed by `miniaudio`).
+## Audio Signal Flow
 
-## 2. AudioBus (`AudioBusAssetEditor`)
-- **Designer:**
-  - Create hierarchical submix buses (e.g., `Master`, `SFX`, `Music`, `VO`).
-  - Configure volume, pitch multiplier, **Mute** / **Solo** flags, and sidechain **Ducking** rules.
-  - Save with `Ctrl+S`.
-- **Programmer:**
-  - Header: `Engine/Source/Framework/Application/Include/AudioBusAssetEditor.hpp`
-  - Runtime asset: `AudioBusAsset` (`Audio/AudioBusAsset.hpp`), routed by `AudioEngine`.
+Here is how sound travels from your audio file on disk to the player's speakers:
+
+```mermaid
+flowchart LR
+    A["Raw Audio File (.wav, .mp3, .ogg, .flac)"] --> B["Audio Asset (.teaudio)"]
+    B --> C["AudioBus (.teaudiobus) e.g. SFX / Music / VO"]
+    C --> D["Parent AudioBus (e.g. Master)"]
+    D --> E["AudioEngine (miniaudio) -> Speakers"]
+```
+
+1. **Raw Audio File**: Your `.wav`, `.mp3`, `.ogg`, or `.flac` recording.
+2. **Audio Asset (`.teaudio`)**: A lightweight sound cue wrapper that points to the raw file and stores default **Volume**, **Pitch**, **Loop**, and **Spatial 3D** settings.
+3. **AudioBus (`.teaudiobus`)**: A mixer channel that groups sounds together with shared volume, pitch, mute/solo, voice cap, and ducking settings.
+4. **Parent Bus & Master**: Every submix bus feeds up into its **Parent Bus** (defaulting to `Master`) before reaching the speakers through `AudioEngine`.
+
+---
+
+## Dedicated Guides
+
+- [Audio Editor (`AudioAssetEditor`, `.teaudio`)](Audio/AudioEditor.md) — Import clips, preview waveforms, tune volume/pitch/loop/3D flags, and fix missing clip paths.
+- [AudioBus Editor (`AudioBusAssetEditor`, `.teaudiobus`)](Audio/AudioBusEditor.md) — Build your mixer hierarchy, audition buses with a test tone, mute/solo channels, and configure voice caps & ducking.

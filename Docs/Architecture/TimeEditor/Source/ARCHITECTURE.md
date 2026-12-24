@@ -1,9 +1,9 @@
-# TimeEditor Application Source Architecture (`TimeEditor/src`)
+# TimeEditor Application Source Architecture (`TimeEditor/Source`)
 
-The **TimeEditor Application** (`TimeEditor/src/TimeEditorApplication.cpp`) is the client-side entry point for the TimeEngine visual editor application (`TimeEditor.exe`).
+The **TimeEditor Application** (`TimeEditor/Source/`) is the desktop client entry point for the TimeEngine visual editor (`TimeEditor.exe`), organized into `CLI/`, `Crash/`, `IPC/`, and `Tools/` (including standalone `AssetEditorHost`).
 
 > [!NOTE]
-> In short, `TimeEditorApplication.cpp` implements `TE::CreateApplication()`, forces high-performance discrete GPUs (`NvOptimusEnablement`, `AmdPowerXpressRequestHighPerformance`), registers `.teproj` Win32 file associations, parses command-line project arguments, loads target graphics APIs (`RendererContext::SetAPI`), and manages the startup sequence (`LogoLayer` $\rightarrow$ `ProjectHubLayer` or `EditorLayer`).
+> In short, `TimeEditor` implements `TE::CreateApplication()`, forces high-performance discrete GPUs (`NvOptimusEnablement`, `AmdPowerXpressRequestHighPerformance`), registers `.teproj` Win32 file associations, parses command-line project arguments, loads target graphics APIs (`RendererContext::SetAPI`), and manages the startup sequence (`LogoLayer` $\rightarrow$ `ProjectHubLayer` or `EditorLayer`).
 
 ---
 
