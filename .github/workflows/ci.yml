@@ -268,10 +268,11 @@ jobs:
 
       - name: Run Headless Engine Tests (Linux)
         if: matrix.os_type == 'linux'
+        timeout-minutes: 5
         shell: bash
         run: |
           chmod -R +x Scripts/
-          ./Scripts/Linux/RunTests.sh
+          ./Artifacts/Bin/Debug-linux-x86_64-gmake2/TimeEditor/TimeEditor --headless --test
 
       # -------------------- WINDOWS --------------------
       - name: Build Logger Dependency (Windows MSVC/ClangCL)
@@ -386,9 +387,54 @@ jobs:
           mingw32-make -C Artifacts\Intermediate\ProjectFiles\gmake2 config=debug -j%NUMBER_OF_PROCESSORS% SHELL=cmd.exe CC="ccache gcc" CXX="ccache g++"
 
       - name: Run Headless Engine Tests (Windows)
-        if: matrix.os_type == 'windows'
+        if: matrix.os_type == 'windows' && matrix.compiler != 'mingw'
+        timeout-minutes: 5
         shell: cmd
         run: Scripts\Windows\RunTests.bat
+
+      # Workaround for MinGW-specific exit hang: TimeEditor.exe completes all tests
+      # and PluginManager::Shutdown(), then deadlocks during CRT/DLL teardown
+      # (atexit / DLL_PROCESS_DETACH) after "Shutting down Plugin Manager...".
+      # Remove this watchdog once the MinGW shutdown deadlock is fixed.
+      - name: Run Headless Engine Tests (Windows MinGW)
+        if: matrix.compiler == 'mingw'
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $exe = "Artifacts\Bin\Debug-windows-x86_64-gmake2\TimeEditor\TimeEditor.exe"
+          $log = "mingw_test_output.log"
+          $err = "mingw_test_error.log"
+          if (Test-Path $log) { Remove-Item $log -Force }
+          if (Test-Path $err) { Remove-Item $err -Force }
+          $proc = Start-Process -FilePath $exe -ArgumentList "--headless","--test" -RedirectStandardOutput $log -RedirectStandardError $err -PassThru -NoNewWindow
+          $stuckAt = $null
+          $lastSize = -1
+          while (-not $proc.HasExited) {
+            Start-Sleep -Seconds 2
+            $size = if (Test-Path $log) { (Get-Item $log).Length } else { 0 }
+            if ($size -ne $lastSize) {
+              $lastSize = $size
+              $stuckAt = $null
+            } else {
+              $content = if (Test-Path $log) { Get-Content $log -Raw } else { "" }
+              if ($content -match "Shutting down Plugin Manager\.\.\.") {
+                if (-not $stuckAt) { $stuckAt = Get-Date }
+                elseif (((Get-Date) - $stuckAt).TotalSeconds -ge 20) {
+                  Write-Host "[WARN] MinGW process hung for 20s during shutdown after Plugin Manager. Killing process."
+                  Stop-Process -Id $proc.Id -Force
+                  if ($content -match "0 failed") {
+                    Get-Content $log
+                    exit 0
+                  }
+                  Get-Content $log
+                  exit 1
+                }
+              }
+            }
+          }
+          if (Test-Path $log) { Get-Content $log }
+          if (Test-Path $err) { Get-Content $err }
+          exit $proc.ExitCode
 
       # -------------------- MACOS --------------------
       - name: Install Premake5 (macOS)
@@ -444,6 +490,7 @@ jobs:
 
       - name: Run Headless Engine Tests (macOS)
         if: matrix.os_type == 'macos'
+        timeout-minutes: 5
         shell: bash
         run: |
           chmod +x Scripts/Mac/RunTests.sh

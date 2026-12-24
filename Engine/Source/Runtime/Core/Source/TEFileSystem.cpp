@@ -66,8 +66,14 @@ bool TEFileSystem::CopyFile(const TEString &from, const TEString &to, bool overw
     if (from.IsEmpty() || to.IsEmpty())
         return false;
     std::error_code ec;
+    fs::path dst(to.c_str());
+    if (overwrite && fs::exists(dst, ec))
+    {
+        fs::remove(dst, ec);
+        ec.clear();
+    }
     auto options = overwrite ? fs::copy_options::overwrite_existing : fs::copy_options::none;
-    return fs::copy_file(fs::path(from.c_str()), fs::path(to.c_str()), options, ec);
+    return fs::copy_file(fs::path(from.c_str()), dst, options, ec);
 }
 
 uint64_t TEFileSystem::FileSize(const TEString &path)
