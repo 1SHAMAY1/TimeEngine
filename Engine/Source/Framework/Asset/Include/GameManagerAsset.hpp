@@ -32,7 +32,6 @@ public:
         return s_Desc;
     }
 
-    virtual TEString GetDefaultExtension() const override { return ".tegamemanager"; }
 
     virtual TERef<Asset> Clone() const override
     {

@@ -1,7 +1,10 @@
 #include "PreRequisites.h"
 #include "AnimationStateMachine.hpp"
+#include "AssetManager.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "Log.h"
+
+TE_REGISTER_ASSET(AnimationStateMachine);
 
 TEString AnimationStateMachine::EvaluateNextState(const TEString &currentState, float normalizedTime)
 {

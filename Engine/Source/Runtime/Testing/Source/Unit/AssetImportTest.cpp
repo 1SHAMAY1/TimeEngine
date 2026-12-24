@@ -65,8 +65,8 @@ TE_TEST_CASE(AssetImport, SourceCopyAndRename)
     config.SourceFilePath = dummySource;
     config.TargetDirectory = targetDir;
     config.TargetAssetName = "player";
-    config.TargetExtension = ".tetexture";
-    config.AssetType = "Texture";
+    config.TargetExtension = ".teasset";
+    config.AssetType = "Texture2D";
     config.TextureFilterMode = 1; // Nearest
     config.TextureWrapMode = 1;   // ClampToEdge
     config.GenerateMipmaps = false;
@@ -75,7 +75,7 @@ TE_TEST_CASE(AssetImport, SourceCopyAndRename)
     TEString outCreatedPath;
     bool success = AssetManager::ImportAsset(config, outCreatedPath);
     TE_CHECK(success);
-    TE_CHECK_EQ(outCreatedPath, targetDir / "player.tetexture");
+    TE_CHECK_EQ(outCreatedPath, targetDir / "player.teasset");
     TE_CHECK(TEFileSystem::Exists(outCreatedPath));
 
     // Verify source file was copied and renamed to player.png in the target directory
@@ -112,8 +112,8 @@ TE_TEST_CASE(AssetImport, ReimportWorkflow)
     config.SourceFilePath = initialSource;
     config.TargetDirectory = targetDir;
     config.TargetAssetName = "test_tex";
-    config.TargetExtension = ".tetexture";
-    config.AssetType = "Texture";
+    config.TargetExtension = ".teasset";
+    config.AssetType = "Texture2D";
 
     TEString createdPath;
     TE_CHECK(AssetManager::ImportAsset(config, createdPath));
@@ -153,11 +153,16 @@ TE_TEST_CASE(AssetImport, FileWatcherTimestampDetection)
     bool changeDetected = false;
     AssetFileWatcher::Watch(tempFile, [&](const TEString &path) { changeDetected = true; });
 
-    // Advance time and update file
-    TEThreadUtils::SleepForMilliseconds(100);
-    TEFileSystem::WriteAllText(tempFile, "Modified Content");
-
-    uint64_t t2 = TEFileSystem::GetLastWriteTime(tempFile);
+    // Advance time and update file (retry to handle coarse filesystem timestamp granularity)
+    uint64_t t2 = t1;
+    for (int i = 0; i < 20; ++i)
+    {
+        TEThreadUtils::SleepForMilliseconds(100);
+        TEFileSystem::WriteAllText(tempFile, "Modified Content");
+        t2 = TEFileSystem::GetLastWriteTime(tempFile);
+        if (t2 > t1)
+            break;
+    }
     TE_CHECK(t2 >= t1);
 
     // Simulate AssetFileWatcher update

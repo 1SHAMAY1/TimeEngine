@@ -105,7 +105,6 @@ public:
         static TEString s_Desc = "Core Material Asset (.teasset)";
         return s_Desc;
     }
-    virtual TEString GetDefaultExtension() const override { return ".teasset"; }
     virtual TEString GetDefaultIconPath() const override
     {
         return "Resources/Editor/Icons/Assets/Core/MaterialIcon.png";

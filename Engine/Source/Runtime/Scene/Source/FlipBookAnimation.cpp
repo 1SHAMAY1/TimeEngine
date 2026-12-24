@@ -1,7 +1,10 @@
 #include "PreRequisites.h"
 #include "FlipBookAnimation.hpp"
+#include "AssetManager.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "Log.h"
+
+TE_REGISTER_ASSET(FlipBookAnimation);
 
 int FlipBookAnimation::GetFrameIndexAtTime(float time) const
 {

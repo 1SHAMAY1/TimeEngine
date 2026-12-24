@@ -31,7 +31,6 @@ public:
         return s_Desc;
     }
 
-    virtual TEString GetDefaultExtension() const override { return ".teaudiobus"; }
 
     virtual TERef<Asset> Clone() const override
     {

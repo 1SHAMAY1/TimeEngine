@@ -23,8 +23,8 @@ public:
     static void Load(const TEString &path);
 
 private:
-    static TEMap<AssetHandle, TEString> s_HandleToPath;
-    static TEMap<TEString, AssetHandle> s_PathToHandle;
+    static TEMap<AssetHandle, TEString> &GetHandleToPath();
+    static TEMap<TEString, AssetHandle> &GetPathToHandle();
     static AssetHandle s_NextHandle;
     static uint64_t s_Generation;
 };

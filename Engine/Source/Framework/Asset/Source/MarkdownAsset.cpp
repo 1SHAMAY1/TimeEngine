@@ -7,9 +7,9 @@
 
 TE_REGISTER_ASSET(MarkdownAsset);
 
-MarkdownAsset::MarkdownAsset() { m_Handle = AssetRegistry::RegisterPath(""); }
+MarkdownAsset::MarkdownAsset() = default;
 
-MarkdownAsset::MarkdownAsset(const TEString &name) : m_Name(name) { m_Handle = AssetRegistry::RegisterPath(""); }
+MarkdownAsset::MarkdownAsset(const TEString &name) : m_Name(name) {}
 
 TERef<Asset> MarkdownAsset::Clone() const
 {

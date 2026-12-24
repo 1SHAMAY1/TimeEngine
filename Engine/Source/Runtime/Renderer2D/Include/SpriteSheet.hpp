@@ -76,7 +76,6 @@ public:
     virtual void SetName(const TEString &name) { m_Name = name; }
     virtual const TEString &GetHoverDescription() const override { return m_TexturePath; }
 
-    virtual TEString GetDefaultExtension() const override { return ".tespritesheet"; }
     virtual TEString GetDefaultIconPath() const override
     {
         return "Resources/Editor/Icons/Assets/2D/SpriteSheetIcon.png";

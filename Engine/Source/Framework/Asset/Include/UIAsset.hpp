@@ -65,7 +65,6 @@ public:
     virtual const TEString &GetName() const override { return m_Name; }
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
 
-    virtual TEString GetDefaultExtension() const override { return ".teasset"; }
     virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/2D/UIAssetIcon.png"; }
 
     virtual TERef<Asset> Clone() const override;

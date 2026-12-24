@@ -24,7 +24,7 @@ public:
     virtual TERef<class Texture> GetThumbnail() const { return GetIcon(); }
 
     // Metadata Overrides for Modular Registration
-    virtual TEString GetDefaultExtension() const { return ""; }
+    TEString GetDefaultExtension() const { return ".teasset"; }
     virtual TEString GetDefaultIconPath() const { return "Resources/Editor/Icons/Assets/Core/FileIcon.png"; }
     virtual TEVector2 GetDefaultIconSize() const { return {64.0f, 64.0f}; }
 

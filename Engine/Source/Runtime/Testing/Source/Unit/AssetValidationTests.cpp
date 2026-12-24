@@ -19,7 +19,7 @@ TE_TEST_CASE(AssetValidation, EmptyAssetFileDetected)
         TEFileSystem::RemoveAll(tempDir);
     TEFileSystem::CreateDirectories(tempDir);
 
-    TEString emptyAsset = tempDir / "empty.tetexture";
+    TEString emptyAsset = tempDir / "empty.teasset";
     TEFileSystem::WriteAllText(emptyAsset, "");
     TE_CHECK(TEFileSystem::Exists(emptyAsset));
     TE_CHECK_EQ(TEFileSystem::FileSize(emptyAsset), static_cast<uint64_t>(0));
@@ -46,7 +46,7 @@ TE_TEST_CASE(AssetValidation, MissingReferenceFileDetected)
         TEFileSystem::RemoveAll(tempDir);
     TEFileSystem::CreateDirectories(tempDir);
 
-    TEString textureAsset = tempDir / "hero.tetexture";
+    TEString textureAsset = tempDir / "hero.teasset";
     TEFileSystem::WriteAllText(textureAsset, "Texture2D: hero\nImagePath: does_not_exist.png\n");
     TE_CHECK(TEFileSystem::Exists(textureAsset));
     TE_CHECK(!TEFileSystem::Exists(tempDir / "does_not_exist.png"));
@@ -59,22 +59,12 @@ TE_TEST_CASE(AssetValidation, AssetRegistry_ExtensionMergePreservesAliases)
     AssetRegistry::RegisterBuiltinAssetTypes();
     auto &reg = TEReflectionRegistry::Get();
 
-    TEArray<TEString> sheetExts = reg.GetExtensionsForAssetType("SpriteSheet");
-    TE_CHECK(sheetExts.Contains(".tespritesheet"));
-    TE_CHECK(sheetExts.Contains(".tesheet"));
-
-    TEArray<TEString> audioExts = reg.GetExtensionsForAssetType("AudioClip");
-    TE_CHECK(audioExts.Contains(".teaudio"));
-    TE_CHECK(audioExts.Contains(".wav"));
-    TE_CHECK(audioExts.Contains(".flac"));
-
-    TEArray<TEString> animExts = reg.GetExtensionsForAssetType("AnimationStateMachine");
-    TE_CHECK(animExts.Contains(".teanimstate"));
-    TE_CHECK(animExts.Contains(".teanimstate2d"));
-
-    TE_CHECK(reg.GetExtensionsForAssetType("Player").Contains(".teplayer"));
-    TE_CHECK(reg.GetExtensionsForAssetType("PlayerController").Contains(".tecontroller"));
-    TE_CHECK(reg.GetExtensionsForAssetType("GameManager").Contains(".tegamemanager"));
+    TE_CHECK(reg.GetExtensionsForAssetType("SpriteSheet").Contains(".teasset"));
+    TE_CHECK(reg.GetExtensionsForAssetType("AudioClip").Contains(".teasset"));
+    TE_CHECK(reg.GetExtensionsForAssetType("AnimationStateMachine").Contains(".teasset"));
+    TE_CHECK(reg.GetExtensionsForAssetType("Player").Contains(".teasset"));
+    TE_CHECK(reg.GetExtensionsForAssetType("PlayerController").Contains(".teasset"));
+    TE_CHECK(reg.GetExtensionsForAssetType("GameManager").Contains(".teasset"));
 }
 
 TE_TEST_CASE(AssetValidation, GroupAAssets_ECSRoundTripAndTopDownPreserved)
@@ -85,7 +75,7 @@ TE_TEST_CASE(AssetValidation, GroupAAssets_ECSRoundTripAndTopDownPreserved)
     TEFileSystem::CreateDirectories(tempDir);
 
     // 1. PlayerAsset (verify TopDown stays TopDown + embedded ECS persists)
-    TEString playerPath = tempDir / "Hero.teplayer";
+    TEString playerPath = tempDir / "Hero.teasset";
     {
         auto p = CreateRef<PlayerAsset>();
         p->SetName("Hero");
@@ -112,7 +102,7 @@ TE_TEST_CASE(AssetValidation, GroupAAssets_ECSRoundTripAndTopDownPreserved)
     }
 
     // 2. PlayerControllerAsset
-    TEString pcPath = tempDir / "HeroPC.tecontroller";
+    TEString pcPath = tempDir / "HeroPC.teasset";
     {
         auto pc = CreateRef<PlayerControllerAsset>();
         pc->SetName("HeroPC");
@@ -134,7 +124,7 @@ TE_TEST_CASE(AssetValidation, GroupAAssets_ECSRoundTripAndTopDownPreserved)
     }
 
     // 3. GameManagerAsset
-    TEString gmPath = tempDir / "MainGM.tegamemanager";
+    TEString gmPath = tempDir / "MainGM.teasset";
     {
         auto gm = CreateRef<GameManagerAsset>();
         gm->SetName("MainGM");
@@ -156,7 +146,7 @@ TE_TEST_CASE(AssetValidation, GroupAAssets_ECSRoundTripAndTopDownPreserved)
     }
 
     // 4. InputMappingContext dirty-flag tracking
-    TEString imcPath = tempDir / "Controls.teimc";
+    TEString imcPath = tempDir / "Controls.teasset";
     auto imc = CreateRef<InputMappingContext>();
     imc->ContextName = "Controls";
     TE_CHECK(imc->SaveToFile(imcPath));

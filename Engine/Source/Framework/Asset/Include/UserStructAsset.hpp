@@ -26,7 +26,6 @@ public:
     virtual const TEString &GetType() const override { return m_AssetTypeName; }
     virtual const TEString &GetName() const override { return m_Name; }
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
-    virtual TEString GetDefaultExtension() const override { return ".testruct"; }
     virtual TEString GetDefaultIconPath() const override
     {
         return "Resources/Editor/Icons/Assets/Data/UserStructIcon.png";

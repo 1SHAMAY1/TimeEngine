@@ -39,7 +39,6 @@ public:
     }
 
     // Asset Metadata Overrides
-    virtual TEString GetDefaultExtension() const override { return ".tescene"; }
     virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/Core/SceneIcon.png"; }
 
     // ISavable Overrides

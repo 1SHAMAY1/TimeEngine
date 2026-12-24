@@ -34,7 +34,6 @@ public:
         return s_Desc;
     }
 
-    virtual TEString GetDefaultExtension() const override { return ".teplayer"; }
 
     virtual TERef<Asset> Clone() const override
     {

@@ -35,7 +35,6 @@ public:
     virtual const TEString &GetName() const override { return m_Name; }
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
 
-    virtual TEString GetDefaultExtension() const override { return ".tevm"; }
     virtual TEString GetDefaultIconPath() const override
     {
         return "Resources/Editor/Icons/Assets/Data/DataAssetIcon.png";

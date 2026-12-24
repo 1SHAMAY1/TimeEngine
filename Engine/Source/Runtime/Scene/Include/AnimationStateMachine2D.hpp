@@ -11,7 +11,6 @@ public:
     virtual ~AnimationStateMachine2D() override = default;
 
     virtual const TEString &GetType() const override { return s_AssetType2D; }
-    virtual TEString GetDefaultExtension() const override { return ".teanimstate2d"; }
 
     void SetStateFlipBook(const TEString &stateName, const TERef<FlipBookAnimation> &flipBook)
     {

@@ -604,8 +604,8 @@ bool AssetManager::ImportAsset(const AssetImportConfig &config, TEString &outCre
 
     outCreatedAssetPath = config.TargetDirectory / (targetName + targetExt);
 
-    // 2. Dynamic prototype resolution & polymorphic import (Zero hardcoded extensions)
-    auto asset = CreateFromPrototype(targetExt);
+    // 2. Dynamic prototype resolution & polymorphic import (strictly by AssetType for unified .teasset)
+    TERef<Asset> asset = !config.AssetType.IsEmpty() ? CreateFromPrototypeByType(config.AssetType) : nullptr;
     if (asset)
     {
         if (asset->ImportFromSource(targetSourcePath, config, outCreatedAssetPath))

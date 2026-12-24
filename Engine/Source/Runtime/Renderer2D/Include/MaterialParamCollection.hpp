@@ -49,7 +49,6 @@ public:
         static TEString s_Desc = "Shared Material Parameter Collection (.teasset)";
         return s_Desc;
     }
-    virtual TEString GetDefaultExtension() const override { return ".teasset"; }
     virtual TEString GetDefaultIconPath() const override
     {
         return "Resources/Editor/Icons/Assets/Core/MaterialIcon.png";

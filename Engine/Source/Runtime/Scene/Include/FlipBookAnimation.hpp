@@ -37,7 +37,6 @@ public:
     virtual const TEString &GetType() const override { return s_AssetType; }
     virtual const TEString &GetName() const override { return m_Name; }
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
-    virtual TEString GetDefaultExtension() const override { return ".teflipbook"; }
     virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/2D/FlipBookIcon.png"; }
 
     void SetHandle(AssetHandle handle) { m_Handle = handle; }

@@ -10,7 +10,6 @@ public:
     RichTextTable(const TEString &name);
     virtual ~RichTextTable() = default;
 
-    virtual TEString GetDefaultExtension() const override { return ".terichtext"; }
     virtual TEString GetDefaultIconPath() const override
     {
         return "Plugins/Experimental/RichTextPlugin/Resources/Icons/PluginIcon.png";

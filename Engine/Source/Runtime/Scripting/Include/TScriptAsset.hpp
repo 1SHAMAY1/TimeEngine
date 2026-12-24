@@ -48,7 +48,6 @@ public:
         return desc;
     }
 
-    virtual TEString GetDefaultExtension() const override { return ".tscript"; }
 
 private:
     AssetHandle m_Handle = 0;

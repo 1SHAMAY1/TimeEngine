@@ -82,7 +82,6 @@ public:
     virtual TERef<Asset> Clone() const override { return CreateRef<Texture>(); }
     virtual bool LoadFromFile(const TEString &path) override;
 
-    virtual TEString GetDefaultExtension() const override { return ".tetexture"; }
     virtual TEArray<TEString> GetSupportedImportExtensions() const override
     {
         return {".png", ".jpg", ".jpeg", ".bmp", ".tga"};
