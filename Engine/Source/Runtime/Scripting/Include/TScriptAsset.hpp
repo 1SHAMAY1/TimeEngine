@@ -48,7 +48,6 @@ public:
         return desc;
     }
 
-
 private:
     AssetHandle m_Handle = 0;
     TEString m_Name = "New Script";

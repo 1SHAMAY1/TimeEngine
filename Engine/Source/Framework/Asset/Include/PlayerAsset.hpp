@@ -34,7 +34,6 @@ public:
         return s_Desc;
     }
 
-
     virtual TERef<Asset> Clone() const override
     {
         auto clone = CreateRef<PlayerAsset>();

@@ -78,8 +78,7 @@ bool MovementMode::LoadFromFile(const TEString &path)
                 else if (parts[1] == "vec2")
                 {
                     TEArray<TEString> xy = parts[2].Split(',');
-                    TEVector2 vec = {xy.Size() > 0 ? xy[0].ToFloat() : 0.0f,
-                                     xy.Size() > 1 ? xy[1].ToFloat() : 0.0f};
+                    TEVector2 vec = {xy.Size() > 0 ? xy[0].ToFloat() : 0.0f, xy.Size() > 1 ? xy[1].ToFloat() : 0.0f};
                     m_Variables[parts[0]] = TScriptValue::Vec2(vec);
                 }
                 else
