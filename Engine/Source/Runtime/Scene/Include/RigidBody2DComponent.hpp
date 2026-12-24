@@ -12,25 +12,27 @@ enum class ERigidBodyType2D : uint8_t
     Dynamic = 2
 };
 
+TE_CLASS(Component, DisplayName = "RigidBody 2D Component")
 class TE_API RigidBody2DComponent : public TComponent
 {
 public:
     GENERATED_BODY(RigidBody2DComponent)
-    T_EVENT_VISIBLE(TScriptEventType::CollisionEvent)
+    TE_EVENT_VISIBLE(TScriptEventType::CollisionEvent)
 
-    T_PROPERTY(int, BodyType, "Body Type", static_cast<int>(ERigidBodyType2D::Dynamic))
-    T_PROPERTY(float, Mass, "Mass", 1.0f)
-    T_PROPERTY(float, GravityScale, "Gravity Scale", 1.0f)
-    T_PROPERTY(float, LinearDamping, "Linear Damping", 0.0f)
-    T_PROPERTY(float, AngularDamping, "Angular Damping", 0.01f)
-    T_PROPERTY(float, Restitution, "Restitution", 0.5f)
-    T_PROPERTY(bool, FixedRotation, "Fixed Rotation", false)
+    TE_PROPERTY(int, BodyType, "Body Type", static_cast<int>(ERigidBodyType2D::Dynamic))
+    TE_PROPERTY(float, Mass, "Mass", 1.0f)
+    TE_PROPERTY(float, GravityScale, "Gravity Scale", 1.0f)
+    TE_PROPERTY(float, LinearDamping, "Linear Damping", 0.0f)
+    TE_PROPERTY(float, AngularDamping, "Angular Damping", 0.01f)
+    TE_PROPERTY(float, Restitution, "Restitution", 0.5f)
+    TE_PROPERTY(bool, FixedRotation, "Fixed Rotation", false)
 
     RigidBody2DComponent();
     virtual ~RigidBody2DComponent() override = default;
 
     virtual void OnAttach() override;
     virtual void OnDetach() override;
+    virtual void OnPropertyChanged(const TEString &propertyName) override;
     virtual void Tick(float deltaTime) override;
 
     // Transform synchronization with PhysicsWorld
@@ -65,14 +67,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(RigidBody2DComponent, "RigidBody 2D Component")
-T_REGISTER_PROPERTY(RigidBody2DComponent, int, BodyType, "Body Type")
-T_REGISTER_PROPERTY(RigidBody2DComponent, float, Mass, "Mass")
-T_REGISTER_PROPERTY(RigidBody2DComponent, float, GravityScale, "Gravity Scale")
-T_REGISTER_PROPERTY(RigidBody2DComponent, float, LinearDamping, "Linear Damping")
-T_REGISTER_PROPERTY(RigidBody2DComponent, float, AngularDamping, "Angular Damping")
-T_REGISTER_PROPERTY(RigidBody2DComponent, float, Restitution, "Restitution")
-T_REGISTER_PROPERTY(RigidBody2DComponent, bool, FixedRotation, "Fixed Rotation")
-T_REGISTER_PRESET(RigidBody2DComponent, "RigidBody 2D", "Physics & Collisions",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<RigidBody2DComponent>(id); })
+TE_REGISTER_PRESET(RigidBody2DComponent, "RigidBody 2D", "Physics & Collisions",
+                   [](EntityID id, EntityManager *em) { em->AddComponent<RigidBody2DComponent>(id); })
 #endif

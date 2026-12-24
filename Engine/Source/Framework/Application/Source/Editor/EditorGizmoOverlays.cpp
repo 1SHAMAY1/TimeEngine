@@ -7,7 +7,7 @@ TE_REGISTER_VIEWPORT_OVERLAY(TranslateGizmoOverlay);
 TE_REGISTER_VIEWPORT_OVERLAY(RotateGizmoOverlay);
 TE_REGISTER_VIEWPORT_OVERLAY(ScaleGizmoOverlay);
 
-void SelectGizmoOverlay::RegisterViewportItem(Ref<EditorLayer> editor)
+void SelectGizmoOverlay::RegisterViewportItem(TERef<EditorLayer> editor)
 {
     ViewportOverlayItem item;
     item.id = "Gizmo_Select";
@@ -28,12 +28,12 @@ void SelectGizmoOverlay::RegisterViewportItem(Ref<EditorLayer> editor)
     ViewportOverlayRegistry::RegisterItem(item);
 }
 
-void SelectGizmoOverlay::OnRenderGizmo(Ref<EditorLayer> editor)
+void SelectGizmoOverlay::OnRenderGizmo(TERef<EditorLayer> editor)
 {
     // Selection outline rendering if needed
 }
 
-void TranslateGizmoOverlay::RegisterViewportItem(Ref<EditorLayer> editor)
+void TranslateGizmoOverlay::RegisterViewportItem(TERef<EditorLayer> editor)
 {
     ViewportOverlayItem item;
     item.id = "Gizmo_Translate";
@@ -54,14 +54,14 @@ void TranslateGizmoOverlay::RegisterViewportItem(Ref<EditorLayer> editor)
     ViewportOverlayRegistry::RegisterItem(item);
 }
 
-void TranslateGizmoOverlay::OnRenderGizmo(Ref<EditorLayer> editor)
+void TranslateGizmoOverlay::OnRenderGizmo(TERef<EditorLayer> editor)
 {
     // Translate handle rendering
 }
 
-bool TranslateGizmoOverlay::OnGizmoDrag(Ref<EditorLayer> editor) { return false; }
+bool TranslateGizmoOverlay::OnGizmoDrag(TERef<EditorLayer> editor) { return false; }
 
-void RotateGizmoOverlay::RegisterViewportItem(Ref<EditorLayer> editor)
+void RotateGizmoOverlay::RegisterViewportItem(TERef<EditorLayer> editor)
 {
     ViewportOverlayItem item;
     item.id = "Gizmo_Rotate";
@@ -82,14 +82,14 @@ void RotateGizmoOverlay::RegisterViewportItem(Ref<EditorLayer> editor)
     ViewportOverlayRegistry::RegisterItem(item);
 }
 
-void RotateGizmoOverlay::OnRenderGizmo(Ref<EditorLayer> editor)
+void RotateGizmoOverlay::OnRenderGizmo(TERef<EditorLayer> editor)
 {
     // Rotate ring rendering
 }
 
-bool RotateGizmoOverlay::OnGizmoDrag(Ref<EditorLayer> editor) { return false; }
+bool RotateGizmoOverlay::OnGizmoDrag(TERef<EditorLayer> editor) { return false; }
 
-void ScaleGizmoOverlay::RegisterViewportItem(Ref<EditorLayer> editor)
+void ScaleGizmoOverlay::RegisterViewportItem(TERef<EditorLayer> editor)
 {
     ViewportOverlayItem item;
     item.id = "Gizmo_Scale";
@@ -110,9 +110,9 @@ void ScaleGizmoOverlay::RegisterViewportItem(Ref<EditorLayer> editor)
     ViewportOverlayRegistry::RegisterItem(item);
 }
 
-void ScaleGizmoOverlay::OnRenderGizmo(Ref<EditorLayer> editor)
+void ScaleGizmoOverlay::OnRenderGizmo(TERef<EditorLayer> editor)
 {
     // Scale handle rendering
 }
 
-bool ScaleGizmoOverlay::OnGizmoDrag(Ref<EditorLayer> editor) { return false; }
+bool ScaleGizmoOverlay::OnGizmoDrag(TERef<EditorLayer> editor) { return false; }

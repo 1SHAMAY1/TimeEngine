@@ -30,6 +30,23 @@ void AudioSource2DComponent::OnDetach()
     TComponent::OnDetach();
 }
 
+void AudioSource2DComponent::OnPropertyChanged(const TEString &propertyName)
+{
+    if (propertyName == "ClipPath")
+    {
+        Stop();
+        if (m_ClipHandle != InvalidAudioClip)
+        {
+            AudioEngine::UnloadClip(m_ClipHandle);
+            m_ClipHandle = InvalidAudioClip;
+        }
+        if (!ClipPath.empty())
+        {
+            m_ClipHandle = AudioEngine::LoadClip(ClipPath);
+        }
+    }
+}
+
 void AudioSource2DComponent::Tick(float deltaTime)
 {
     if (m_ClipHandle == InvalidAudioClip && !ClipPath.empty())

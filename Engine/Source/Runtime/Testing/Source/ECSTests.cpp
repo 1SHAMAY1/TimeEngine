@@ -42,10 +42,10 @@ TE_TEST_CASE(PureECS, ComponentTypeIDAndMask)
     TE_CHECK_NE(id1, id2);
     TE_CHECK_EQ(id1, id1_again);
 
-    ComponentMask mask = MakeComponentMask<TestPositionComponent, TestVelocityComponent>();
-    TE_CHECK(mask.test(id1));
-    TE_CHECK(mask.test(id2));
-    TE_CHECK_EQ(mask.count(), 2);
+    TEBitSet<MaxComponentTypes> mask = MakeComponentBitSet<TestPositionComponent, TestVelocityComponent>();
+    TE_CHECK(mask.Test(id1));
+    TE_CHECK(mask.Test(id2));
+    TE_CHECK_EQ(mask.Count(), 2);
 }
 
 TE_TEST_CASE(PureECS, ArchetypeEntityCreationAndQuery)

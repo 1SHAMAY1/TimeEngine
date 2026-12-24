@@ -1,0 +1,27 @@
+﻿ParticleFX: FX_Waterfall_CPU
+MaxParticles: 512
+SpawnRate: 140
+LifetimeMin: 0.8
+LifetimeMax: 1.6
+SizeStart: 14
+SizeEnd: 24
+Gravity: 0.0 -260.0
+InitialVelocity: 25.0 -140.0
+VelocitySpread: 22
+---TSCRIPT---
+// FX_Waterfall (CPU Simulation)
+var time = 0.0
+
+func OnConfigure()
+{
+    SetParam("SimMode", "CPU")
+    SetParam("ColorStart", "0.75 0.92 1.00 0.9")
+    SetParam("ColorEnd", "0.90 0.98 1.00 0.0")
+}
+
+func OnUpdate(dt)
+{
+    time = time + dt
+    var mist = 140.0 + Sin(time * 4.5) * 20.0
+    SetParam("SpawnRate", mist)
+}

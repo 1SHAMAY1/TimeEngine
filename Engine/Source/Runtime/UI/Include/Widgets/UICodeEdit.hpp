@@ -2,14 +2,48 @@
 
 #include "UIWidget.hpp"
 #include "Widgets/UISearchBar.hpp"
-#include <functional>
-#include <map>
 
 enum class ECodeLanguage
 {
     TScript,
+    DSL,
     GLSL,
     Plain
+};
+
+enum class ECodeCompletionKind
+{
+    Keyword,
+    Type,
+    Hook,
+    Function,
+    Property,
+    Global,
+    Snippet
+};
+
+struct CodeCompletionItem
+{
+    TEString Label;
+    TEString InsertText;
+    TEString Detail;
+    ECodeCompletionKind Kind = ECodeCompletionKind::Keyword;
+};
+
+struct CodeHighlightToken
+{
+    TEString Text;
+    uint32 Color = 0xFFDCDCDC;
+};
+
+struct CodeDiagnostic
+{
+    int Line = 1;
+    int Column = 1;
+    int Length = 1;
+    TEString Message;
+    TEString Suggestion;
+    bool IsWarning = false;
 };
 
 struct TextCursorPos
@@ -41,21 +75,46 @@ public:
     void Clear();
 
     // Language & Theme
-    void SetLanguage(ECodeLanguage lang) { m_Language = lang; }
+    void SetLanguage(ECodeLanguage lang);
     ECodeLanguage GetLanguage() const { return m_Language; }
 
+    // Language Providers & Extensibility
+    using SyntaxHighlighterFn = TEFunction<TEArray<CodeHighlightToken>(const TEString &lineText)>;
+    using CompletionProviderFn = TEFunction<TEArray<CodeCompletionItem>(
+        const TEString &prefix, const TEString &linePrefix, const TEString &fullSource)>;
+    using ValidationCallbackFn = TEFunction<void(const TEString &fullSource)>;
+
+    static void RegisterDefaultSyntaxHighlighter(ECodeLanguage lang, SyntaxHighlighterFn fn);
+    static void RegisterDefaultCompletionProvider(ECodeLanguage lang, CompletionProviderFn fn);
+
+    void SetSyntaxHighlighter(SyntaxHighlighterFn fn);
+    void SetCompletionProvider(CompletionProviderFn fn);
+    void SetExtraCompletions(const TEArray<CodeCompletionItem> &items);
+    void ClearExtraCompletions();
+
     // Error & Diagnostic Markers
+    void SetDiagnostics(const TEArray<CodeDiagnostic> &diagnostics);
+    void ClearDiagnostics();
+    const TEArray<CodeDiagnostic> &GetDiagnostics() const { return m_Diagnostics; }
+
     void SetErrorMarker(int line, const TEString &message = "");
     void ClearErrorMarkers();
     int GetErrorLine() const { return m_ErrorLine; }
     const TEString &GetErrorMessage() const { return m_ErrorMessage; }
+
+    // Live Validation & Diagnostics Drawer
+    void SetValidationDebounceSeconds(float seconds) { m_ValidationDebounceSeconds = seconds; }
+    float GetValidationDebounceSeconds() const { return m_ValidationDebounceSeconds; }
+    void SetShowDiagnosticsPanel(bool show) { m_ShowDiagnosticsPanel = show; }
+    bool IsShowDiagnosticsPanel() const { return m_ShowDiagnosticsPanel; }
+    void DrawDiagnosticsPanel();
 
     // Breakpoint Management (Godot-Style)
     void ToggleBreakpoint(int line);
     void SetBreakpoint(int line, bool enabled);
     bool HasBreakpoint(int line) const;
     void ClearAllBreakpoints();
-    const std::map<int, bool> &GetBreakpoints() const { return m_Breakpoints; }
+    const TEMap<int, bool> &GetBreakpoints() const { return m_Breakpoints; }
 
     // Search Bar Controls
     void SetShowSearchBar(bool show) { m_ShowSearchBar = show; }
@@ -69,6 +128,9 @@ public:
     void Copy();
     void Cut();
     void Paste();
+    void Undo();
+    void Redo();
+    void PushUndoState();
 
     // Focus & Shortcuts
     bool IsFocused() const { return m_IsFocused; }
@@ -80,12 +142,17 @@ public:
     TextCursorPos GetCursor() const { return m_Cursor; }
 
     // Event Delegates
-    std::function<void(const TEString &)> OnTextChanged;
-    std::function<void(int line)> OnLineClicked;
-    std::function<void(int line, bool enabled)> OnBreakpointToggled;
+    TEFunction<void(const TEString &)> OnTextChanged;
+    ValidationCallbackFn OnValidateRequested;
+    TEFunction<void(int line)> OnLineClicked;
+    TEFunction<void(int line, bool enabled)> OnBreakpointToggled;
 
 private:
     void SyncFullTextFromLines();
+    void InvalidateHighlightCache();
+    void RebuildHighlightCacheIfNeeded() const;
+    TEArray<CodeCompletionItem> GetMergedCompletions(const TEString &prefix, const TEString &linePrefix) const;
+    void UpdateAutoCompletePrefix(bool forceOpen = false);
     void HandleSearchQuery(const TEString &query);
     void HandleKeyboardInput();
     void HandleMouseInput(const TEVector2 &canvasMin, const TEVector2 &textMin, float charWidth, float lineHeight,
@@ -103,13 +170,27 @@ private:
     bool m_IsSelecting = false;
 
     // Breakpoints
-    std::map<int, bool> m_Breakpoints;
+    TEMap<int, bool> m_Breakpoints;
     int m_HoveredGutterLine = 0;
 
     // Error diagnostic
     int m_ErrorLine = 0;
     TEString m_ErrorMessage;
+    TEArray<CodeDiagnostic> m_Diagnostics;
     ECodeLanguage m_Language = ECodeLanguage::TScript;
+
+    // Language Provider Overrides & Cache
+    SyntaxHighlighterFn m_SyntaxHighlighter;
+    CompletionProviderFn m_CompletionProvider;
+    TEArray<CodeCompletionItem> m_ExtraCompletions;
+    mutable TEArray<TEArray<CodeHighlightToken>> m_LineTokenCache;
+    mutable bool m_TokenCacheDirty = true;
+
+    // Debounced Live Validation & Diagnostics Panel
+    bool m_ValidationDirty = false;
+    float m_ValidationTimer = 0.0f;
+    float m_ValidationDebounceSeconds = 0.25f;
+    bool m_ShowDiagnosticsPanel = false;
 
     UISearchBar m_SearchBar;
     bool m_ShowSearchBar = false;
@@ -118,4 +199,18 @@ private:
     float m_BlinkTimer = 0.0f;
     bool m_IsFocused = false;
     TEString m_ListenerName;
+
+    // Undo / Redo History
+    struct CodeUndoState
+    {
+        TEString Text;
+        TextCursorPos Cursor;
+    };
+    TEArray<CodeUndoState> m_UndoStack;
+    TEArray<CodeUndoState> m_RedoStack;
+
+    // Autocomplete State
+    bool m_ShowAutoComplete = false;
+    int m_AutoCompleteSelectedIndex = 0;
+    TEString m_CurrentWordPrefix;
 };

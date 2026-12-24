@@ -6,20 +6,30 @@
 #include "Renderer2D.hpp"
 #include "MathUtils.hpp"
 
+TE_CLASS(Component, DisplayName = "Circle Component")
 class CircleComponent : public ProceduralSpriteComponent
 {
 public:
     GENERATED_BODY(CircleComponent)
 
-    T_PROPERTY(float, Radius, "Radius", 0.5f)
-    T_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
-    T_PROPERTY(bool, bIsVisible, "Visible", true)
+    TE_PROPERTY(float, Radius, "Radius", 0.5f)
+    TE_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
+    TE_PROPERTY(bool, bIsVisible, "Visible", true)
 
     virtual void OnInitialize() override
     {
         ProceduralSpriteComponent::OnInitialize();
         auto *collider = GetOwnerEntity().AddComponent<CircleColliderComponent>();
         collider->Radius = Radius;
+    }
+
+    virtual void OnPropertyChanged(const TEString &propertyName) override
+    {
+        if (propertyName == "Radius")
+        {
+            if (auto *collider = GetOwnerEntity().GetComponent<CircleColliderComponent>())
+                collider->Radius = Radius;
+        }
     }
 
     virtual TEString GetClassName() const override { return StaticClassName; }
@@ -55,15 +65,11 @@ public:
         TEVector2 worldPos = {worldModel.m[3][0], worldModel.m[3][1]};
         float scaleX = worldModel.m[0][0], scaleY = worldModel.m[0][1], scaleZ = worldModel.m[0][2];
         float radius = Radius * Sqrt(scaleX * scaleX + scaleY * scaleY + scaleZ * scaleZ);
-        renderer->SubmitCircle(worldPos, radius, BaseColor, material);
+        renderer->DrawCircle(worldPos, radius, BaseColor);
     }
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(CircleComponent, "Circle Component")
-T_REGISTER_PROPERTY(CircleComponent, float, Radius, "Radius")
-T_REGISTER_PROPERTY(CircleComponent, TEColor, BaseColor, "Base Color")
-T_REGISTER_PROPERTY(CircleComponent, bool, bIsVisible, "Visible")
-T_REGISTER_PRESET(Circle, "Circle", "Shapes",
-                  ([](EntityID id, EntityManager *em) { em->AddComponent<CircleComponent>(id); }))
+TE_REGISTER_PRESET(Circle, "Circle", "Shapes",
+                   ([](EntityID id, EntityManager *em) { em->AddComponent<CircleComponent>(id); }))
 #endif

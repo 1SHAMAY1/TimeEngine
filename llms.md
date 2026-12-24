@@ -11,7 +11,7 @@
 - **Architecture**: Entity-Component System (ECS)
 - **Build System**: Premake5 / MSBuild / GNU Make (Tiered Parallel Pipeline)
 - **UI**: TimeGUI (Strict vendor-insulated abstraction wrapper)
-- **Documentation**: Root portal (`index.html`) & interactive docs reader (`Website/docs.html`)
+- **Documentation**: User Guides ([`Docs/UserGuide.md`](Docs/UserGuide.md)) & Architecture Index ([`Docs/ARCHITECTURE.md`](Docs/ARCHITECTURE.md))
 
 ## Key APIs & Systems
 - **Renderer**: `Renderer2D` and `Renderer3D` (optimized batching for quads/sprites). Supports Vulkan, OpenGL ES, DirectX 11, Metal, and OpenGL core profile.
@@ -23,9 +23,10 @@
 - **Events**: Event systems for windowing, user input (`ApplicationEvent`, `KeyEvent`, `MouseEvent`), and type-safe `EventDispatcher`.
 - **Input**: High-level action-based mapping contexts (`InputSystem`, `InputAction`, `InputMappingContext`).
 - **Plugins Settings Panel**: Built-in GUI panel (toggled via `Edit -> Plugins`) showing discovered plugins and enabling runtime load/unload DLL manipulation.
-- **MCP Automation & SSE Server**: Built-in server providing remote programmatic automation:
-  - Port: `3000` (HTTP and SSE streams `/message`).
-  - Active Tools: `get_engine_info`, `get_scene_hierarchy`, `create_entity`, `destroy_entity`, `add_component`, `set_entity_properties`, `get_viewport_screenshot`, `delete_screenshot`, `send_editor_input`, `create_directory`, `delete_file_or_directory`.
+- **Asset Editors & Plugins**: 22 core asset editors (`AssetEditorRegistry`, `DualViewAssetEditor`, standalone `AssetEditorHost`) and 23 dynamic `.teplugin` modules (5 `Shipping/`, 18 `Experimental/`). See [`Docs/UserGuide.md`](Docs/UserGuide.md).
+- **MCP Automation & SSE Server**: Built-in server providing remote programmatic automation (`Plugins/Shipping/MCPPlugin/`):
+  - Port: `3000` (`GET /health`, `GET /sse`, `POST /message`).
+  - Built-in Tools: `get_engine_info`, `get_scene_hierarchy`, `create_entity`, `destroy_entity`, `create_sprite`, `create_directory`, `delete_file_or_directory`, `get_editor_modes`, `set_editor_mode`, `get_viewport_screenshot`, `send_editor_input`, `select_entity`, `set_entity_properties`, `add_component`, `delete_screenshot`, `open_asset_editor` (plus plugin extensions via `MCPToolRegistry`).
 - **Automated Testing Suite**: Headless test runner (`HeadlessTestRunner`), unit, integration, and stress tests executed via `Scripts/Windows/RunTests.bat` and `Scripts/Windows/RunStressTests.bat`.
 
 ## Development Patterns & Engine Types
@@ -33,11 +34,11 @@
 - Use `TE_CLIENT_LOG` (`TE_CLIENT_INFO`, `TE_CLIENT_WARN`, `TE_CLIENT_ERROR`) for sandbox/game logging.
 - **Memory Management (No Raw Owning Pointers)**:
   - Never use raw owning pointers (`new`/`delete` or unmanaged pointers).
-  - Use `TE::Scope<T>` / `CreateScope<T>(...)` for unique/exclusive ownership (`std::unique_ptr`).
-  - Use `TE::Ref<T>` / `CreateRef<T>(...)` for shared ownership (`std::shared_ptr`).
-  - Use `TE::WeakRef<T>` for non-owning observers (`std::weak_ptr`).
+  - Use `TEScope<T>` / `CreateScope<T>(...)` for unique/exclusive ownership.
+  - Use `TERef<T>` / `CreateRef<T>(...)` for shared ownership.
+  - Use `TEWeakRef<T>` for non-owning observers.
 - **Engine Strings**:
-  - Always use `TEString` (from `Core/TEString.hpp` via `Core/PreRequisites.h`) and `TEStringView` instead of `std::string` or `const char*` across engine APIs, ECS components, and properties.
+  - Always use `TEString` (from `EngineTypes/TEString.hpp` via `PreRequisites.h`) and `TEStringView` instead of `std::string` or `const char*` across engine APIs, ECS components, and properties.
 - **Gameplay Containers & Utilities**:
   - Use `TEArray<T>`, `TEOption<T>`, `TESpan<T>`, and `TEResult<T, E>` (from `Framework/Gameplay/Include/GameplayUtils.hpp`).
 - **Math & Vectors**:
@@ -47,16 +48,19 @@
 - Components live under `Engine/Source/Runtime/Scene/Include/` and register via macros (e.g. `T_REGISTER_COMPONENT`).
 
 ## Setup
-1. Run the workspace generation script in `Scripts/` (e.g. `Scripts/Windows/GenerateProjectFiles.bat` for Windows).
-2. Build with platform build scripts (e.g. `Scripts/Windows/MSVC/BuildDebug.bat`).
-3. Output binaries are generated cleanly in `Artifacts/Bin/` and `Artifacts/Bin-Intermediate/`.
-4. Launch TimeEditor to access the Project Hub.
+1. Run the workspace generation script in `Scripts/` (e.g. `Scripts/Windows/MSVC/GenerateProjectFiles.bat` for Windows MSVC).
+2. Open the generated IDE project:
+   - Visual Studio: `Artifacts/Intermediate/ProjectFiles/vs2022/TimeEngine.sln`
+   - Xcode: `Artifacts/Intermediate/ProjectFiles/xcode/TimeEngine.xcworkspace`
+3. Or build via platform build scripts (e.g. `Scripts/Windows/MSVC/BuildDebug.bat`).
+4. Output binaries are generated cleanly in `Artifacts/Bin/` and intermediate objects in `Artifacts/Intermediate/`.
+5. Launch TimeEditor to access the Project Hub.
 
 | Pattern | Rule |
 |---|---|
 | Logging (engine) | `TE_CORE_LOG` (`TE_CORE_INFO`, `TE_CORE_WARN`, `TE_CORE_ERROR`) |
 | Logging (game/sandbox) | `TE_CLIENT_LOG` (`TE_CLIENT_INFO`, `TE_CLIENT_WARN`, `TE_CLIENT_ERROR`) |
-| Memory Management | `Scope<T>` / `CreateScope<T>`, `Ref<T>` / `CreateRef<T>`, `WeakRef<T>` (NO raw owning pointers) |
+| Memory Management | `TEScope<T>` / `CreateScope<T>`, `TERef<T>` / `CreateRef<T>`, `TEWeakRef<T>` (NO raw owning pointers) |
 | Strings | `TEString`, `TEStringView` (NO raw `std::string` in engine interfaces) |
 | Containers & Views | `TEArray<T>`, `TEOption<T>`, `TESpan<T>`, `TEResult<T, E>` |
 | Math & Vectors | `TEVector2`, `TEVector`, `TEVector4`, `TEMatrix4` (from `MathUtils.hpp`) |
@@ -91,7 +95,9 @@ All third-party libraries have strict wrappers that isolate raw vendor classes, 
 ## Modular File Layout
 ```
 TimeEngine/
-├── Artifacts/              # Centralized build output (Bin/, Bin-Intermediate/)
+├── Artifacts/              # Centralized build outputs
+│   ├── Bin/                # Compiled binaries (.exe, .dll, .so, .dylib, .pdb)
+│   └── Intermediate/       # IDE ProjectFiles/ and compiled .obj/.o objects
 ├── Docs/                   # Documentation & in-IDE Solution Project
 ├── Engine/
 │   ├── Source/

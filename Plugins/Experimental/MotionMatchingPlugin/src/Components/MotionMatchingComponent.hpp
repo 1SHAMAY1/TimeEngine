@@ -22,13 +22,14 @@ struct UnifiedPoseFeature
     float Phase = 0.0f;
 };
 
+TE_CLASS(Component, DisplayName = "Motion Matching Component")
 class MotionMatchingComponent : public TComponent
 {
 public:
     GENERATED_BODY(MotionMatchingComponent)
 
-    T_PROPERTY(AssetHandle, AnimationDatabase, "Animation Database", 0)
-    T_PROPERTY(float, BlendTime, "Blend Time", 0.1f)
+    TE_PROPERTY(AssetHandle, AnimationDatabase, "Animation Database", 0)
+    TE_PROPERTY(float, BlendTime, "Blend Time", 0.1f)
 
     virtual TEString GetClassName() const override { return StaticClassName; }
 
@@ -38,9 +39,3 @@ public:
     UnifiedPoseFeature BuildQueryFeature();
     int FindBestPoseIndex(const UnifiedPoseFeature &query);
 };
-
-#ifdef TE_EDITOR
-T_REGISTER_COMPONENT(MotionMatchingComponent, "Motion Matching Component")
-T_REGISTER_PROPERTY(MotionMatchingComponent, AssetHandle, AnimationDatabase, "Animation Database")
-T_REGISTER_PROPERTY(MotionMatchingComponent, float, BlendTime, "Blend Time")
-#endif

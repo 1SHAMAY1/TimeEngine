@@ -1,6 +1,5 @@
 #pragma once
 #include "UIWidget.hpp"
-#include <functional>
 
 class TE_API UIToggleSwitch : public UIWidget
 {
@@ -17,7 +16,7 @@ public:
     // Static immediate-mode helper for anywhere in TimeGUI
     static bool DrawToggle(const TEString &id, bool &checked, const TEVector2 &size = TEVector2(52.0f, 28.0f));
 
-    std::function<void(bool)> OnToggled;
+    TEFunction<void(bool)> OnToggled;
 
 private:
     bool m_IsChecked = false;

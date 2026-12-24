@@ -1,7 +1,6 @@
 #include "PreRequisites.h"
 #include "InputSystem.hpp"
 #include "Input.hpp"
-#include <algorithm>
 
 InputSystem &InputSystem::Get()
 {
@@ -20,15 +19,14 @@ void InputSystem::AddMappingContext(TERef<InputMappingContext> context, int prio
         if (cp.Context == context)
         {
             cp.Priority = priority;
-            std::sort(m_Contexts.begin(), m_Contexts.end(),
-                      [](const ContextPriority &a, const ContextPriority &b) { return a.Priority > b.Priority; });
+            m_Contexts.SortBy([](const ContextPriority &a, const ContextPriority &b)
+                              { return a.Priority > b.Priority; });
             return;
         }
     }
 
     m_Contexts.Add({context, priority});
-    std::sort(m_Contexts.begin(), m_Contexts.end(),
-              [](const ContextPriority &a, const ContextPriority &b) { return a.Priority > b.Priority; });
+    m_Contexts.SortBy([](const ContextPriority &a, const ContextPriority &b) { return a.Priority > b.Priority; });
 }
 
 void InputSystem::RemoveMappingContext(TERef<InputMappingContext> context)
@@ -41,8 +39,7 @@ void InputSystem::RegisterComponent(InputComponent *component)
     if (!component)
         return;
 
-    auto it = std::find(m_Components.begin(), m_Components.end(), component);
-    if (it == m_Components.end())
+    if (!m_Components.Contains(component))
     {
         m_Components.Add(component);
     }
@@ -74,13 +71,13 @@ void InputSystem::Update(float deltaTime)
             switch (mapping.Action.ValueType)
             {
             case EInputActionValueType::Digital:
-                val.Value = isPressed;
+                val = InputActionValue(isPressed);
                 break;
             case EInputActionValueType::Axis1D:
-                val.Value = isPressed ? 1.0f : 0.0f;
+                val = InputActionValue(isPressed ? 1.0f : 0.0f);
                 break;
             case EInputActionValueType::Axis2D:
-                val.Value = isPressed ? TEVector2(1.0f, 0.0f) : TEVector2(0.0f, 0.0f);
+                val = InputActionValue(isPressed ? TEVector2(1.0f, 0.0f) : TEVector2(0.0f, 0.0f));
                 break;
             }
 

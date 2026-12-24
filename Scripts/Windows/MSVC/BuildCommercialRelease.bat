@@ -7,7 +7,10 @@ cd /d "%~dp0\..\..\.."
 set "ROOT_DIR=%CD%"
 
 :: Check for Solution
-if not exist "TimeEngine.sln" (
+set "SLN_PATH=%ROOT_DIR%\Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln"
+if not exist "%SLN_PATH%" if exist "%ROOT_DIR%\TimeEngine.sln" set "SLN_PATH=%ROOT_DIR%\TimeEngine.sln"
+
+if not exist "%SLN_PATH%" (
     echo [ERROR] Solution file not found. Please run GenerateProjectFiles.bat first to generate the project files.
     pause
     exit /b 1
@@ -98,7 +101,7 @@ if defined MAJOR_VER if defined MINOR_VER (
 :: Build Solution
 echo [=== Building TimeEngine.sln (Dist|x64)... ===]
 echo [Note: This may take a few minutes...]
-msbuild TimeEngine.sln /p:Configuration=Dist /p:Platform=x64 %TOOLSET_ARG% /t:Rebuild /m:4
+msbuild "%SLN_PATH%" /p:Configuration=Dist /p:Platform=x64 %TOOLSET_ARG% /t:Rebuild /m:4
 if %errorlevel% neq 0 (
     echo [ERROR] Build Failed!
     pause

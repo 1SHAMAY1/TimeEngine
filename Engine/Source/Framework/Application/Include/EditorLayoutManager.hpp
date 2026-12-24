@@ -11,7 +11,7 @@ public:
 
     void Init(const TEString &projectConfigDir);
     void BuildDefaultTopology(unsigned int dockspaceID);
-    void ResetToDefaultLayout(Ref<EditorLayer> editor);
+    void ResetToDefaultLayout(TERef<EditorLayer> editor);
 
     bool NeedsDefaultRebuild() const { return m_NeedsDefaultRebuild; }
     void SetNeedsDefaultRebuild(bool needs) { m_NeedsDefaultRebuild = needs; }

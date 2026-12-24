@@ -6,7 +6,7 @@
 
 TE_REGISTER_PROJECT_SETTINGS(ProjectAudioSettings);
 
-void ProjectAudioSettings::OnDrawSettingsUI(Ref<EditorLayer> editor)
+void ProjectAudioSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
 {
     auto &settings = GeneralEngineSettings::Get();
 

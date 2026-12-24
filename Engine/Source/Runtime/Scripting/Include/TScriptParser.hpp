@@ -12,12 +12,20 @@ struct TScriptDiagnostic
     int length = 1;
 };
 
+struct TScriptParseOptions
+{
+    bool AllowClassDecl = true;
+    bool AllowTopLevelVar = true;
+};
+
 class TE_API TScriptParser
 {
 public:
-    TScriptParser(TEArray<TScriptToken> tokens);
+    TScriptParser(TEArray<TScriptToken> tokens, TScriptParseOptions options = {});
 
     TScriptProgram ParseProgram();
+    static bool ValidateSource(const TEString &source, TScriptDiagnostic *outDiagnostic = nullptr,
+                               TScriptProgram *outProgram = nullptr, TScriptParseOptions options = {});
     bool HasError() const { return !m_Error.empty(); }
     const TEString &GetError() const { return m_Error; }
     const TScriptDiagnostic &GetDiagnostic() const { return m_Diagnostic; }
@@ -39,6 +47,8 @@ private:
     void SkipNewlinesAndSemicolons();
 
     void ParseClassDecl(TScriptProgram &program);
+    void ParseStructDecl(TScriptProgram &program);
+    void ParseEnumDecl(TScriptProgram &program, bool isBitmask = false);
     StmtNode ParseMemberDecl();
     StmtNode ParseVarDecl();
     StmtNode ParsePropertyDecl();
@@ -67,6 +77,7 @@ private:
     ExprNode ParsePrimary();
 
     TEArray<TScriptToken> m_Tokens;
+    TScriptParseOptions m_Options;
     size_t m_Current = 0;
     TEString m_Error;
     TScriptDiagnostic m_Diagnostic;

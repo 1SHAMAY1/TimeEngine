@@ -2,8 +2,7 @@
 #include "BroadPhase.hpp"
 #include "CollisionComponent.hpp"
 #include "EntityManager.hpp"
-#include <functional>
-#include <unordered_map>
+#include "EngineTypes/TEFunction.hpp"
 
 class CollisionSystem
 {
@@ -12,7 +11,7 @@ public:
 
     void Process(); // Run every frame
 
-    std::function<void(EntityID, EntityID)> onCollision;
+    TEFunction<void(EntityID, EntityID)> onCollision;
 
 private:
     EntityManager *m_EntityManager;

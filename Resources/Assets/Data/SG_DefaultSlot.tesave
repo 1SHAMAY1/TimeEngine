@@ -1,0 +1,7 @@
+SaveGameAsset: SG_DefaultSlot
+SlotName: Slot_0
+Version: 1
+Field: PlayerPosition|Vector2|0.0 0.0
+Field: Health|Float|100.0
+Field: Score|Int|0
+Field: UnlockedLevel|Int|1

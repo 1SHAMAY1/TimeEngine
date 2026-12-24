@@ -1,8 +1,10 @@
 #include "PreRequisites.h"
 #include "TScriptParser.hpp"
-#include <cmath>
 
-TScriptParser::TScriptParser(TEArray<TScriptToken> tokens) : m_Tokens(std::move(tokens)) {}
+TScriptParser::TScriptParser(TEArray<TScriptToken> tokens, TScriptParseOptions options)
+    : m_Tokens(TEMove(tokens)), m_Options(options)
+{
+}
 
 const TScriptToken &TScriptParser::Peek() const
 {
@@ -121,7 +123,58 @@ TScriptProgram TScriptParser::ParseProgram()
     {
         if (Check(TScriptTokenType::ClassKw))
         {
+            if (!m_Options.AllowClassDecl)
+            {
+                SetError("Class declarations are not allowed in this asset script",
+                         "Use the Parent Class Picker in the toolbar instead of writing 'class ... : ...'");
+                break;
+            }
             ParseClassDecl(program);
+        }
+        else if (Check(TScriptTokenType::Identifier) && Peek().lexeme == "struct")
+        {
+            ParseStructDecl(program);
+        }
+        else if (Check(TScriptTokenType::Identifier) && Peek().lexeme == "bitmask" && m_Current + 1 < m_Tokens.Num() &&
+                 m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
+                 m_Tokens[m_Current + 1].lexeme == "enum")
+        {
+            Advance(); // 'bitmask'
+            ParseEnumDecl(program, true);
+        }
+        else if (Check(TScriptTokenType::Identifier) && Peek().lexeme == "enum")
+        {
+            ParseEnumDecl(program, false);
+        }
+        else if (Check(TScriptTokenType::OnReady) || Check(TScriptTokenType::OnUpdate) ||
+                 Check(TScriptTokenType::OnCollision) || Check(TScriptTokenType::OnInput) ||
+                 Check(TScriptTokenType::OnTimer) || Check(TScriptTokenType::OnDestroy) ||
+                 (Check(TScriptTokenType::Identifier) && Peek().lexeme.find("on_") == 0) ||
+                 (Check(TScriptTokenType::Identifier) && m_Current + 1 < m_Tokens.size() &&
+                  m_Tokens[m_Current + 1].type == TScriptTokenType::LParen))
+        {
+            StmtNode fn = ParseEventFunc();
+            if (fn)
+                program.topLevel.push_back(fn);
+        }
+        else if ((Check(TScriptTokenType::Identifier) || Check(TScriptTokenType::FloatKw) ||
+                  Check(TScriptTokenType::IntKw) || Check(TScriptTokenType::StringKw) ||
+                  Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw) || Check(TScriptTokenType::Var)) &&
+                 m_Current + 2 < m_Tokens.size() && m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
+                 m_Tokens[m_Current + 2].type == TScriptTokenType::LParen)
+        {
+            Advance(); // Return type token
+            StmtNode fn = ParseEventFunc();
+            if (fn)
+                program.topLevel.push_back(fn);
+        }
+        else if (!m_Options.AllowTopLevelVar && (Check(TScriptTokenType::Var) || Check(TScriptTokenType::FloatKw) ||
+                                                 Check(TScriptTokenType::IntKw) || Check(TScriptTokenType::StringKw) ||
+                                                 Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw)))
+        {
+            SetError("Top-level variable declarations are disabled in this asset",
+                     "Declare member variables in the Variable Container panel instead");
+            break;
         }
         else
         {
@@ -152,7 +205,9 @@ void TScriptParser::ParseClassDecl(TScriptProgram &program)
     auto classNode = CreateRef<ClassDeclNode>(classNameToken.lexeme, baseClasses);
     SkipNewlinesAndSemicolons();
 
-    while (!IsAtEnd() && !Check(TScriptTokenType::ClassKw) && !HasError())
+    while (!IsAtEnd() && !Check(TScriptTokenType::ClassKw) &&
+           !(Check(TScriptTokenType::Identifier) && (Peek().lexeme == "struct" || Peek().lexeme == "enum")) &&
+           !HasError())
     {
         StmtNode member = ParseMemberDecl();
         if (member)
@@ -161,6 +216,147 @@ void TScriptParser::ParseClassDecl(TScriptProgram &program)
     }
 
     program.classes.push_back(classNode);
+}
+
+void TScriptParser::ParseStructDecl(TScriptProgram &program)
+{
+    Advance(); // 'struct'
+    TScriptToken nameTok = Consume(TScriptTokenType::Identifier, "Expected struct name");
+    TEString parentName;
+    if (Match(TScriptTokenType::Colon))
+    {
+        TScriptToken baseTok = Consume(TScriptTokenType::Identifier, "Expected parent struct name");
+        parentName = baseTok.lexeme;
+    }
+
+    auto stNode = CreateRef<StructDeclNode>(nameTok.lexeme, parentName);
+    SkipNewlinesAndSemicolons();
+
+    bool hasBraces = Match(TScriptTokenType::LBrace);
+    SkipNewlinesAndSemicolons();
+
+    while (!IsAtEnd() && !HasError())
+    {
+        if (hasBraces && Check(TScriptTokenType::RBrace))
+        {
+            Advance();
+            break;
+        }
+        if (!hasBraces &&
+            (Check(TScriptTokenType::ClassKw) ||
+             (Check(TScriptTokenType::Identifier) && (Peek().lexeme == "struct" || Peek().lexeme == "enum"))))
+        {
+            break;
+        }
+
+        // Supports: "var name: Type" or "Type name"
+        StructFieldDecl field;
+        if (Check(TScriptTokenType::Identifier) && Peek().lexeme == "var")
+        {
+            Advance();
+            TScriptToken fName = Consume(TScriptTokenType::Identifier, "Expected field name");
+            field.name = fName.lexeme;
+            if (Match(TScriptTokenType::Colon))
+            {
+                TScriptToken fType = Consume(TScriptTokenType::Identifier, "Expected field type");
+                field.type = fType.lexeme;
+                if (Match(TScriptTokenType::LBracket))
+                {
+                    Consume(TScriptTokenType::RBracket, "Expected ']' after array marker");
+                    field.container = TEContainerKind::Array;
+                }
+            }
+            else
+            {
+                field.type = "Float";
+            }
+        }
+        else if (Check(TScriptTokenType::Identifier))
+        {
+            TScriptToken fType = Advance();
+            field.type = fType.lexeme;
+            if (Match(TScriptTokenType::LBracket))
+            {
+                Consume(TScriptTokenType::RBracket, "Expected ']' after array marker");
+                field.container = TEContainerKind::Array;
+            }
+            TScriptToken fName = Consume(TScriptTokenType::Identifier, "Expected field name");
+            field.name = fName.lexeme;
+        }
+        else
+        {
+            Advance();
+            SkipNewlinesAndSemicolons();
+            continue;
+        }
+
+        if (Match(TScriptTokenType::Assign))
+        {
+            if (!IsAtEnd() && !Check(TScriptTokenType::Newline) && !Check(TScriptTokenType::Semicolon) &&
+                !Check(TScriptTokenType::RBrace))
+            {
+                field.defaultValue = Advance().lexeme;
+            }
+        }
+
+        stNode->fields.Add(field);
+        Match(TScriptTokenType::Comma);
+        SkipNewlinesAndSemicolons();
+    }
+
+    program.structs.Add(stNode);
+}
+
+void TScriptParser::ParseEnumDecl(TScriptProgram &program, bool isBitmask)
+{
+    Advance(); // 'enum'
+    TScriptToken nameTok = Consume(TScriptTokenType::Identifier, "Expected enum name");
+    auto enNode = CreateRef<EnumDeclNode>(nameTok.lexeme);
+    enNode->isBitmask = isBitmask;
+    SkipNewlinesAndSemicolons();
+
+    bool hasBraces = Match(TScriptTokenType::LBrace);
+    SkipNewlinesAndSemicolons();
+
+    int64_t nextVal = isBitmask ? 1 : 0;
+    while (!IsAtEnd() && !HasError())
+    {
+        if (hasBraces && Check(TScriptTokenType::RBrace))
+        {
+            Advance();
+            break;
+        }
+        if (!hasBraces && (Check(TScriptTokenType::ClassKw) ||
+                           (Check(TScriptTokenType::Identifier) &&
+                            (Peek().lexeme == "struct" || Peek().lexeme == "enum" || Peek().lexeme == "bitmask"))))
+        {
+            break;
+        }
+
+        if (Check(TScriptTokenType::Identifier))
+        {
+            TScriptToken eName = Advance();
+            int64_t val = nextVal;
+            if (Match(TScriptTokenType::Assign))
+            {
+                TScriptToken numTok = Advance();
+                val = numTok.lexeme.ToInt64();
+            }
+            EnumEntryDecl entry;
+            entry.name = eName.lexeme;
+            entry.value = val;
+            enNode->entries.Add(entry);
+            nextVal = isBitmask ? ((val <= 0) ? 1 : (val << 1)) : (val + 1);
+        }
+        else
+        {
+            Advance();
+        }
+        Match(TScriptTokenType::Comma);
+        SkipNewlinesAndSemicolons();
+    }
+
+    program.enums.Add(enNode);
 }
 
 StmtNode TScriptParser::ParseMemberDecl()
@@ -188,18 +384,47 @@ StmtNode TScriptParser::ParseMemberDecl()
 
     if (Check(TScriptTokenType::OnReady) || Check(TScriptTokenType::OnUpdate) || Check(TScriptTokenType::OnCollision) ||
         Check(TScriptTokenType::OnInput) || Check(TScriptTokenType::OnTimer) || Check(TScriptTokenType::OnDestroy) ||
-        (Check(TScriptTokenType::Identifier) && Peek().lexeme.find("on_") == 0))
+        (Check(TScriptTokenType::Identifier) && Peek().lexeme.find("on_") == 0) ||
+        (Check(TScriptTokenType::Identifier) && m_Current + 1 < m_Tokens.size() &&
+         m_Tokens[m_Current + 1].type == TScriptTokenType::LParen))
     {
+        return ParseEventFunc();
+    }
+
+    // Typed function/method declaration: e.g. void my_func() { ... } or float Check() { ... }
+    if ((Check(TScriptTokenType::Identifier) || Check(TScriptTokenType::FloatKw) || Check(TScriptTokenType::IntKw) ||
+         Check(TScriptTokenType::StringKw) || Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw) ||
+         Check(TScriptTokenType::Var)) &&
+        m_Current + 2 < m_Tokens.size() && m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
+        m_Tokens[m_Current + 2].type == TScriptTokenType::LParen)
+    {
+        Advance(); // Consume return type token
         return ParseEventFunc();
     }
 
     if (Check(TScriptTokenType::Var) || Check(TScriptTokenType::FloatKw) || Check(TScriptTokenType::IntKw) ||
         Check(TScriptTokenType::StringKw) || Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw))
     {
+        if (!m_Options.AllowTopLevelVar)
+        {
+            SetError("Class-level variable declarations are disabled in this asset",
+                     "Declare member variables in the Variable Container panel instead");
+            return nullptr;
+        }
         return ParseVarDecl();
     }
 
-    return ParseStatement();
+    // Typed member variable declaration: e.g. TEVector velocity = ...
+    if (Check(TScriptTokenType::Identifier) && m_Current + 1 < m_Tokens.size() &&
+        m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier)
+    {
+        return ParseVarDecl();
+    }
+
+    SetError("Unexpected token in class body; expected property, variable, or method declaration",
+             "Declare a variable (e.g. float speed = 5.0) or method (e.g. void my_func() { ... })");
+    Advance();
+    return nullptr;
 }
 
 StmtNode TScriptParser::ParsePropertyDecl()
@@ -215,7 +440,7 @@ StmtNode TScriptParser::ParsePropertyDecl()
     TScriptValue defVal = TScriptValue::Nil();
     if (Check(TScriptTokenType::Number))
     {
-        defVal = TScriptValue::Number(std::stod(Advance().lexeme));
+        defVal = TScriptValue::Number(Advance().lexeme.ToDouble());
     }
     else if (Check(TScriptTokenType::String))
     {
@@ -229,9 +454,9 @@ StmtNode TScriptParser::ParsePropertyDecl()
     {
         if (Previous().type == TScriptTokenType::Vec2Kw)
             Consume(TScriptTokenType::LBrace, "Expected '{'");
-        double x = std::stod(Consume(TScriptTokenType::Number, "Expected X value").lexeme);
+        double x = Consume(TScriptTokenType::Number, "Expected X value").lexeme.ToDouble();
         Consume(TScriptTokenType::Comma, "Expected ','");
-        double y = std::stod(Consume(TScriptTokenType::Number, "Expected Y value").lexeme);
+        double y = Consume(TScriptTokenType::Number, "Expected Y value").lexeme.ToDouble();
         Consume(TScriptTokenType::RBrace, "Expected '}'");
         defVal = TScriptValue::Vec2(TEVector2{static_cast<float>(x), static_cast<float>(y)});
     }
@@ -440,7 +665,21 @@ StmtNode TScriptParser::ParseReturnStatement()
 
 StmtNode TScriptParser::ParseExpressionStatement()
 {
+    TScriptToken startTok = Peek();
     ExprNode expr = ParseExpression();
+    if (expr && expr->type == ASTNodeType::Variable && !HasError())
+    {
+        auto varNode = StaticCastRef<VariableNode>(expr);
+        m_Diagnostic.line = startTok.line;
+        m_Diagnostic.column = startTok.column;
+        m_Diagnostic.length = (int)startTok.lexeme.length() > 0 ? (int)startTok.lexeme.length() : 1;
+        m_Diagnostic.message = "Unexpected standalone identifier '" + varNode->name + "'";
+        m_Diagnostic.suggestion =
+            "Did you mean a function call (e.g. " + varNode->name + "()), assignment, or variable declaration?";
+        m_Error = "Line " + TEString::FromInt(startTok.line) + ":" + TEString::FromInt(startTok.column) + ": " +
+                  m_Diagnostic.message + " [Suggestion: " + m_Diagnostic.suggestion + "]";
+        return nullptr;
+    }
     return expr;
 }
 
@@ -458,12 +697,12 @@ ExprNode TScriptParser::ParseAssignment()
 
         if (expr->type == ASTNodeType::Variable)
         {
-            auto varNode = std::static_pointer_cast<VariableNode>(expr);
+            auto varNode = StaticCastRef<VariableNode>(expr);
             return CreateRef<AssignNode>(varNode->name, opTok.lexeme, val);
         }
         else if (expr->type == ASTNodeType::PropertyAccess)
         {
-            auto propNode = std::static_pointer_cast<PropertyAccessNode>(expr);
+            auto propNode = StaticCastRef<PropertyAccessNode>(expr);
             return CreateRef<PropertySetNode>(propNode->object, propNode->field, opTok.lexeme, val);
         }
         m_Error = "Invalid assignment target.";
@@ -607,7 +846,7 @@ ExprNode TScriptParser::ParseCallOrAccess()
             // Function call: func(arg1, arg2)
             if (expr->type == ASTNodeType::Variable)
             {
-                TEString funcName = std::static_pointer_cast<VariableNode>(expr)->name;
+                TEString funcName = StaticCastRef<VariableNode>(expr)->name;
                 TEArray<ExprNode> args;
                 if (!Check(TScriptTokenType::RParen))
                 {
@@ -638,7 +877,7 @@ ExprNode TScriptParser::ParsePrimary()
 {
     if (Match(TScriptTokenType::Number))
     {
-        return CreateRef<LiteralNode>(TScriptValue::Number(std::stod(Previous().lexeme)));
+        return CreateRef<LiteralNode>(TScriptValue::Number(Previous().lexeme.ToDouble()));
     }
     if (Match(TScriptTokenType::String))
     {
@@ -671,4 +910,37 @@ ExprNode TScriptParser::ParsePrimary()
 
     m_Error = "Unexpected token '" + Peek().lexeme + "'";
     return CreateRef<LiteralNode>(TScriptValue::Nil());
+}
+
+bool TScriptParser::ValidateSource(const TEString &source, TScriptDiagnostic *outDiagnostic, TScriptProgram *outProgram,
+                                   TScriptParseOptions options)
+{
+    TScriptLexer lexer(source);
+    TEArray<TScriptToken> tokens = lexer.Tokenize();
+
+    TScriptParser parser(TEMove(tokens), options);
+    TScriptProgram program = parser.ParseProgram();
+    if (outProgram)
+    {
+        *outProgram = TEMove(program);
+    }
+
+    if (parser.HasError())
+    {
+        if (outDiagnostic)
+        {
+            *outDiagnostic = parser.GetDiagnostic();
+            if (outDiagnostic->message.IsEmpty())
+            {
+                outDiagnostic->message = parser.GetError();
+            }
+        }
+        return false;
+    }
+
+    if (outDiagnostic)
+    {
+        *outDiagnostic = TScriptDiagnostic{};
+    }
+    return true;
 }

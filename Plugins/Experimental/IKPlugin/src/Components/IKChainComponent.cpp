@@ -27,5 +27,5 @@ void IKChain2DComponent::OnUpdate(float dt)
     float lengthA = 50.0f;
     float lengthB = 50.0f;
 
-    IK::TwoBoneIKSolver2D::Solve(rootPos, lengthA, lengthB, targetPos, BendPositive, midPos, angleA, angleB);
+    TwoBoneIKSolver2D::Solve(rootPos, lengthA, lengthB, targetPos, BendPositive, midPos, angleA, angleB);
 }

@@ -6,14 +6,15 @@
 #include "Renderer2D.hpp"
 #include "MathUtils.hpp"
 
+TE_CLASS(Component, DisplayName = "Box Component")
 class BoxComponent : public ProceduralSpriteComponent
 {
 public:
     GENERATED_BODY(BoxComponent)
 
-    T_PROPERTY(TEVector2, Size, "Size", TEVector2(1.0f, 1.0f))
-    T_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
-    T_PROPERTY(bool, bIsVisible, "Visible", true)
+    TE_PROPERTY(TEVector2, Size, "Size", TEVector2(1.0f, 1.0f))
+    TE_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
+    TE_PROPERTY(bool, bIsVisible, "Visible", true)
 
     virtual void OnInitialize() override
     {
@@ -21,6 +22,15 @@ public:
 
         auto *collider = GetOwnerEntity().AddComponent<BoxColliderComponent>();
         collider->Size = Size;
+    }
+
+    virtual void OnPropertyChanged(const TEString &propertyName) override
+    {
+        if (propertyName == "Size")
+        {
+            if (auto *collider = GetOwnerEntity().GetComponent<BoxColliderComponent>())
+                collider->Size = Size;
+        }
     }
 
     virtual TEString GetClassName() const override { return StaticClassName; }
@@ -44,14 +54,10 @@ public:
         if (!bIsVisible || !renderer)
             return;
 
-        renderer->SubmitQuad(TEMatrix4::Scale(worldModel, TEVector(Size.x, Size.y, 1.0f)), BaseColor, material);
+        renderer->DrawQuad(TEMatrix4::Scale(worldModel, TEVector(Size.x, Size.y, 1.0f)), BaseColor);
     }
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(BoxComponent, "Box Component")
-T_REGISTER_PROPERTY(BoxComponent, TEVector2, Size, "Size")
-T_REGISTER_PROPERTY(BoxComponent, TEColor, BaseColor, "Base Color")
-T_REGISTER_PROPERTY(BoxComponent, bool, bIsVisible, "Visible")
-T_REGISTER_PRESET(Box, "Box", "Shapes", ([](EntityID id, EntityManager *em) { em->AddComponent<BoxComponent>(id); }))
+TE_REGISTER_PRESET(Box, "Box", "Shapes", ([](EntityID id, EntityManager *em) { em->AddComponent<BoxComponent>(id); }))
 #endif

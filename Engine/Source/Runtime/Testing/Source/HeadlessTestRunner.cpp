@@ -42,6 +42,7 @@ int HeadlessTestRunner::Run(int argc, char **argv)
 {
     bool runStressOnly = false;
     bool includeStress = false;
+    bool includeRender = false;
     TEString filter = "";
     TEString jsonOutputFile = "";
 
@@ -56,6 +57,11 @@ int HeadlessTestRunner::Run(int argc, char **argv)
         else if (arg == "--all-tests")
         {
             includeStress = true;
+            includeRender = true;
+        }
+        else if (arg == "--render" || arg == "--render-tests")
+        {
+            includeRender = true;
         }
         else if (arg.StartsWith("--filter="))
         {
@@ -100,6 +106,12 @@ int HeadlessTestRunner::Run(int argc, char **argv)
         TEString fullName = test.Category + "." + test.Name;
 
         if (test.IsStressTest && !includeStress && !runStressOnly)
+        {
+            skippedCount++;
+            continue;
+        }
+
+        if (test.Category == "Render" && !includeRender && filter.empty())
         {
             skippedCount++;
             continue;
@@ -220,6 +232,7 @@ int HeadlessTestRunner::Run(int argc, char **argv)
     }
 
     ShortcutManager::Shutdown();
+    PluginManager::Shutdown();
     s_RunnerExitCode = (failedCount == 0) ? 0 : 1;
     return s_RunnerExitCode;
 }

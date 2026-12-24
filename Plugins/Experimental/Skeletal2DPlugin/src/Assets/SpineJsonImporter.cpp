@@ -1,33 +1,26 @@
 #include "SpineJsonImporter.hpp"
 #include "Log.h"
-#include <fstream>
-#include <sstream>
-
-namespace Skeletal2D
-{
+#include "Utils/TEFileSystem.hpp"
 
 TERef<SkeletalDataAsset> SpineJsonImporter::ImportFromJsonFile(const TEString &jsonPath, const TEString &atlasPath)
 {
-    std::ifstream file(jsonPath.c_str());
-    if (!file.is_open())
+    if (!TEFileSystem::Exists(jsonPath))
     {
         TE_CORE_ERROR("[SpineJsonImporter] Could not open Spine JSON file: {0}", jsonPath.c_str());
         return nullptr;
     }
 
-    file.seekg(0, std::ios::end);
-    size_t size = (size_t)file.tellg();
-    file.seekg(0, std::ios::beg);
-    TEString content;
-    content.Reserve(size + 1);
-    file.read(content.Data(), size);
-    content.Data()[size] = '\0';
-    content.SyncFromBuffer();
+    TEString content = TEFileSystem::ReadAllText(jsonPath);
+    if (content.IsEmpty())
+    {
+        TE_CORE_ERROR("[SpineJsonImporter] Empty Spine JSON file: {0}", jsonPath.c_str());
+        return nullptr;
+    }
 
     TEString assetName = jsonPath;
     int lastSlash = assetName.FindLast("/");
     int lastBackslash = assetName.FindLast("\\");
-    int slashPos = std::max(lastSlash, lastBackslash);
+    int slashPos = Max(lastSlash, lastBackslash);
     if (slashPos != -1)
         assetName = assetName.Substr(slashPos + 1);
     int dotPos = assetName.FindLast(".");
@@ -111,7 +104,7 @@ TERef<SkeletalDataAsset> SpineJsonImporter::ImportFromJsonString(const TEString 
                 int parentIndex = -1;
                 if (!parentName.empty())
                 {
-                    parentIndex = hierarchy.FindBoneIndex(TEString(parentName.c_str()));
+                    parentIndex = hierarchy.FindBoneIndex(parentName);
                 }
 
                 BoneTransform restPose;
@@ -119,7 +112,7 @@ TERef<SkeletalDataAsset> SpineJsonImporter::ImportFromJsonString(const TEString 
                 restPose.Rotation = rot;
                 restPose.Scale = {1.0f, 1.0f};
 
-                hierarchy.AddBone(TEString(bName.c_str()), parentIndex, restPose, length);
+                hierarchy.AddBone(bName, parentIndex, restPose, length);
                 curr = objEnd + 1;
             }
         }
@@ -135,7 +128,7 @@ TERef<SkeletalDataAsset> SpineJsonImporter::ImportFromJsonString(const TEString 
         hierarchy.AddBone("root", -1, rootPose, 60.0f);
     }
 
-    hierarchy.CalculateBindPoseMatrices();
+    hierarchy.UpdateWorldMatrices(TEMatrix4(1.0f));
     asset->SetHierarchy(hierarchy);
 
     // Create default idle animation clip
@@ -149,5 +142,3 @@ TERef<SkeletalDataAsset> SpineJsonImporter::ImportFromJsonString(const TEString 
                  hierarchy.GetBoneCount());
     return asset;
 }
-
-} // namespace Skeletal2D

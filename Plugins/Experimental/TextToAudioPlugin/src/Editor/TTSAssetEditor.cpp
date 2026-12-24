@@ -1,6 +1,9 @@
-#include "TTSAssetEditor.hpp"
+﻿#include "TTSAssetEditor.hpp"
+#include "../TTSAsset.hpp"
 #include "../TTSAudioEngine.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "EditorUtils.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
 
@@ -8,14 +11,8 @@ TTSAssetEditor::TTSAssetEditor() {}
 
 TEString TTSAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    return "{\n"
-           "  \"Text\": \"<color=gold>Hello!</color> <pause time=\\\"300ms\\\"/> Welcome to TimeEngine speech "
-           "synthesis.\",\n"
-           "  \"Volume\": 1.0,\n"
-           "  \"Pitch\": 1.0,\n"
-           "  \"Rate\": 1.0,\n"
-           "  \"EnableAcoustics\": true\n"
-           "}";
+    TTSAsset asset(name);
+    return asset.SerializeToText();
 }
 
 void TTSAssetEditor::DrawEditor(EditorTab &tab)
@@ -24,29 +21,28 @@ void TTSAssetEditor::DrawEditor(EditorTab &tab)
     if (s_LastPath != tab.AssetPath)
     {
         s_LastPath = tab.AssetPath;
-        if (TEFileSystem::Exists(tab.AssetPath))
+        TTSAsset asset;
+        if (asset.LoadFromFile(tab.AssetPath))
         {
-            TEString content = TEFileSystem::ReadAllText(tab.AssetPath);
-            size_t textPos = content.find("\"Text\": \"");
-            if (textPos != TEString::npos)
-            {
-                size_t start = textPos + 9;
-                size_t end = content.find("\"", start);
-                if (end != TEString::npos)
-                    m_InputText = content.substr(start, end - start);
-            }
+            m_InputText = asset.Text;
+            m_Volume = asset.Volume;
+            m_Pitch = asset.Pitch;
+            m_Rate = asset.Rate;
+            m_EnableAcoustics = asset.EnableAcoustics;
         }
     }
 
     TimeGUI::TextColored(TEVector4(0.3f, 0.85f, 0.95f, 1.0f), "Local Offline Text-to-Audio / Speech Synthesis");
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Save Asset##TTSSave"))
+    if (EditorUtils::SuccessIconButton("Save Asset##TTSSave", "UI/SaveIcon"))
     {
-        TEString json = "{\n  \"Text\": \"" + m_InputText + "\",\n  \"Volume\": " + TEString::FromFloat(m_Volume) +
-                        ",\n  \"Pitch\": " + TEString::FromFloat(m_Pitch) +
-                        ",\n  \"Rate\": " + TEString::FromFloat(m_Rate) +
-                        ",\n  \"EnableAcoustics\": " + (m_EnableAcoustics ? "true" : "false") + "\n}";
-        if (TEFileSystem::WriteAllText(tab.AssetPath, json))
+        TTSAsset asset(tab.AssetPath.GetStem());
+        asset.Text = m_InputText;
+        asset.Volume = m_Volume;
+        asset.Pitch = m_Pitch;
+        asset.Rate = m_Rate;
+        asset.EnableAcoustics = m_EnableAcoustics;
+        if (asset.SaveToFile(tab.AssetPath))
         {
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
         }
@@ -103,7 +99,7 @@ void TTSAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Separator();
 
     // 4. Playback Buttons
-    if (TimeGUI::Button("Speak (Async)", TEVector2(130.0f, 32.0f)))
+    if (EditorUtils::SuccessIconButton("Speak (Async)", "Playback/PlayButtonIcon", TEVector2(142.0f, 32.0f)))
     {
         TTSSpeakRequest req;
         req.Text = TEString(m_InputText);
@@ -116,7 +112,7 @@ void TTSAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Speak (Sync)", TEVector2(130.0f, 32.0f)))
+    if (EditorUtils::PrimaryIconButton("Speak (Sync)", "Playback/PlayButtonIcon", TEVector2(138.0f, 32.0f)))
     {
         TTSSpeakRequest req;
         req.Text = TEString(m_InputText);
@@ -129,7 +125,7 @@ void TTSAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Stop All", TEVector2(100.0f, 32.0f)))
+    if (EditorUtils::DangerIconButton("Stop All", "Playback/StopIcon", TEVector2(110.0f, 32.0f)))
     {
         TTSAudioEngine::Get().StopAll();
     }
@@ -142,23 +138,27 @@ void TTSAssetEditor::DrawEditor(EditorTab &tab)
 void TTSAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "TextToAudioPlugin/PluginIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
     float h = max.y - min.y;
     float pad = w * 0.12f;
 
     // Background in Emerald/Teal
-    dl.AddRectFilled(min, max, IM_COL32(35, 120, 100, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(35, 120, 100, 230), 4.0f);
 
     TEVector2 cMin(min.x + pad, min.y + pad);
     TEVector2 cMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(cMin, cMax, IM_COL32(18, 30, 28, 255), 2.0f);
+    dl.AddRectFilled(cMin, cMax, TIMEGUI_COL32(18, 30, 28, 255), 2.0f);
 
     // Speech bubble outline + sound waves
     float cx = (cMin.x + cMax.x) * 0.5f;
     float cy = (cMin.y + cMax.y) * 0.5f;
-    dl.AddCircle(TEVector2(cx, cy), (cMax.x - cMin.x) * 0.28f, IM_COL32(0, 220, 180, 255), 24, 2.0f);
-    dl.AddLine(TEVector2(cx - 6.0f, cy), TEVector2(cx + 6.0f, cy), IM_COL32(255, 255, 255, 255), 2.0f);
-    dl.AddLine(TEVector2(cx - 3.0f, cy - 4.0f), TEVector2(cx + 3.0f, cy - 4.0f), IM_COL32(255, 255, 255, 255), 2.0f);
+    dl.AddCircle(TEVector2(cx, cy), (cMax.x - cMin.x) * 0.28f, TIMEGUI_COL32(0, 220, 180, 255), 24, 2.0f);
+    dl.AddLine(TEVector2(cx - 6.0f, cy), TEVector2(cx + 6.0f, cy), TIMEGUI_COL32(255, 255, 255, 255), 2.0f);
+    dl.AddLine(TEVector2(cx - 3.0f, cy - 4.0f), TEVector2(cx + 3.0f, cy - 4.0f), TIMEGUI_COL32(255, 255, 255,
+    255), 2.0f);
+    */
 }
 
 TE_REGISTER_ASSET_EDITOR(TTSAssetEditor);

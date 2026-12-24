@@ -16,6 +16,7 @@ public:
     static TERef<OpenGLShader> CreateOpenGLPostProcessShader();
     static TERef<OpenGLShader> CreateOpenGLUIShader();
     static TERef<OpenGLShader> CreateOpenGLLight2DShader();
+    static TERef<OpenGLShader> CreateOpenGLBatch2DShader();
     static TERef<OpenGLShader> CreateOpenGLComputeShader(const TEString &computeSource);
 
     // ===== OpenGL-Specific Functions =====

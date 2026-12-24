@@ -1,0 +1,141 @@
+Scene: Showcase_2D_BasicLighting
+Entities:
+  - Entity: 1
+    Tag: Main Camera
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.50 10.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+  - Entity: 2
+    Tag: Stone Floor
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 -2.40 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 16.00 1.00
+      BaseColor: 0.22 0.24 0.28 1.00
+      bIsVisible: true
+  - Entity: 3
+    Tag: Back Wall
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.60 -0.50
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 16.00 5.00
+      BaseColor: 0.14 0.15 0.19 1.00
+      bIsVisible: true
+  - Entity: 4
+    Tag: Left Stone Pillar
+    TransformComponent:
+      Parent: 0
+      Position: -4.20 -0.20 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.90 3.40
+      BaseColor: 0.34 0.35 0.39 1.00
+      bIsVisible: true
+  - Entity: 5
+    Tag: Right Stone Pillar
+    TransformComponent:
+      Parent: 0
+      Position: 4.20 -0.20 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.90 3.40
+      BaseColor: 0.34 0.35 0.39 1.00
+      bIsVisible: true
+  - Entity: 6
+    Tag: Center Pedestal
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 -1.55 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.20 0.70
+      BaseColor: 0.42 0.44 0.48 1.00
+      bIsVisible: true
+  - Entity: 7
+    Tag: Hero Subject
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 -0.30 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 1.10 1.80
+      BaseColor: 0.78 0.80 0.86 1.00
+      bIsVisible: true
+  - Entity: 8
+    Tag: Warm Torch Point Light
+    TransformComponent:
+      Parent: 0
+      Position: -3.20 1.40 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    CircleComponent:
+      Radius: 0.22
+      BaseColor: 1.00 0.72 0.30 1.00
+      bIsVisible: true
+    LightComponent:
+      Type: 0
+      Intensity: 0.65
+      Color: 1.00 0.70 0.32 1.00
+      Radius: 4.50
+      FalloffExponent: 2.00
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50
+  - Entity: 9
+    Tag: Overhead Spot Light
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 2.60 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    CircleComponent:
+      Radius: 0.20
+      BaseColor: 0.90 0.95 1.00 1.00
+      bIsVisible: true
+    LightComponent:
+      Type: 1
+      Intensity: 0.70
+      Color: 0.85 0.92 1.00 1.00
+      Radius: 5.50
+      FalloffExponent: 2.00
+      InnerAngle: 18.00
+      OuterAngle: 38.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50
+  - Entity: 10
+    Tag: Cyan Neon Line Light
+    TransformComponent:
+      Parent: 0
+      Position: 3.20 1.20 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.18 1.60
+      BaseColor: 0.25 0.90 1.00 1.00
+      bIsVisible: true
+    LightComponent:
+      Type: 2
+      Intensity: 0.55
+      Color: 0.22 0.85 1.00 1.00
+      Radius: 4.20
+      FalloffExponent: 2.20
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: -1.00 0.00
+      LineOffset: 0.00 1.60
+      Width: 0.30

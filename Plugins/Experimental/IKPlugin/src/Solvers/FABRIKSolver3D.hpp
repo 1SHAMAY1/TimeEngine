@@ -1,11 +1,6 @@
 #pragma once
 
 #include "MathUtils.hpp"
-#include <cmath>
-
-namespace IK
-{
-
 class FABRIKSolver3D
 {
 public:
@@ -59,5 +54,3 @@ public:
         return true;
     }
 };
-
-} // namespace IK

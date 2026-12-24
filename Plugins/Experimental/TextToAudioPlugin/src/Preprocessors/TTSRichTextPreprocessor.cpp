@@ -1,5 +1,4 @@
 #include "TTSRichTextPreprocessor.hpp"
-#include <regex>
 
 #if defined(TE_HAS_PLUGIN_RICHTEXTPLUGIN) || defined(TE_PLUGIN_RICHTEXTPLUGIN)
 #include "../../../RichTextPlugin/src/RichTextParser.hpp"
@@ -28,6 +27,40 @@ TEString TTSRichTextPreprocessor::StripAllTags(const TEString &input)
     return clean;
 }
 
+static TEString ExtractAttributeValue(const TEString &tagContent, const TEString &key)
+{
+    int keyPos = tagContent.Find(key + "=", ESearchCase::IgnoreCase);
+    if (keyPos < 0)
+        return "";
+
+    size_t valStart = static_cast<size_t>(keyPos) + key.Num() + 1;
+    if (valStart >= tagContent.Num())
+        return "";
+
+    char quote = tagContent[valStart];
+    if (quote == '"' || quote == '\'')
+    {
+        valStart++;
+        int endQuote = tagContent.Find(TEString(&quote, 1), ESearchCase::CaseSensitive, ESearchDir::FromStart,
+                                       static_cast<int>(valStart));
+        if (endQuote >= 0)
+        {
+            return tagContent.Mid(valStart, endQuote - static_cast<int>(valStart));
+        }
+        return tagContent.Mid(valStart);
+    }
+    else
+    {
+        int spacePos =
+            tagContent.Find(" ", ESearchCase::CaseSensitive, ESearchDir::FromStart, static_cast<int>(valStart));
+        if (spacePos >= 0)
+        {
+            return tagContent.Mid(valStart, spacePos - static_cast<int>(valStart));
+        }
+        return tagContent.Mid(valStart);
+    }
+}
+
 TEString TTSRichTextPreprocessor::CompileToSSML(const TEString &input)
 {
     TEString ssml = "<speak version=\"1.0\" xmlns=\"http://www.w3.org/2001/10/synthesis\" xml:lang=\"en-US\">";
@@ -47,12 +80,15 @@ TEString TTSRichTextPreprocessor::CompileToSSML(const TEString &input)
                 // 1. Pause / Break / Stop
                 if (tagContent.StartsWith("pause") || tagContent.StartsWith("break") || tagContent.StartsWith("stop"))
                 {
-                    std::regex timeRegex(R"((?:time|duration)=["']?([0-9]+)(ms|s)?["']?)");
-                    std::cmatch match;
-                    if (std::regex_search(tagContent.c_str(), match, timeRegex))
+                    TEString timeVal = ExtractAttributeValue(tagContent, "time");
+                    if (timeVal.IsEmpty())
+                        timeVal = ExtractAttributeValue(tagContent, "duration");
+
+                    if (!timeVal.IsEmpty())
                     {
-                        long ms = std::stol(match[1].str());
-                        if (match[2].str() == "s")
+                        bool isSeconds = timeVal.EndsWith("s") && !timeVal.EndsWith("ms");
+                        int64_t ms = timeVal.ToInt64();
+                        if (isSeconds)
                             ms *= 1000;
 
                         ssml += "<silence msec=\"" + TEString::FromInt64(ms) + "\"/>";
@@ -65,11 +101,10 @@ TEString TTSRichTextPreprocessor::CompileToSSML(const TEString &input)
                 // 2. Pitch
                 else if (tagContent.StartsWith("pitch") && !tagContent.StartsWith("/"))
                 {
-                    std::regex pitchRegex(R"(value=["']?([^"']+)["']?)");
-                    std::cmatch match;
-                    if (std::regex_search(tagContent.c_str(), match, pitchRegex))
+                    TEString val = ExtractAttributeValue(tagContent, "value");
+                    if (!val.IsEmpty())
                     {
-                        ssml += "<prosody pitch=\"" + TEString(match[1].str().c_str()) + "\">";
+                        ssml += "<prosody pitch=\"" + val + "\">";
                     }
                 }
                 else if (tagContent == "/pitch")
@@ -80,11 +115,10 @@ TEString TTSRichTextPreprocessor::CompileToSSML(const TEString &input)
                 else if ((tagContent.StartsWith("rate") || tagContent.StartsWith("speed")) &&
                          !tagContent.StartsWith("/"))
                 {
-                    std::regex rateRegex(R"(value=["']?([^"']+)["']?)");
-                    std::cmatch match;
-                    if (std::regex_search(tagContent.c_str(), match, rateRegex))
+                    TEString val = ExtractAttributeValue(tagContent, "value");
+                    if (!val.IsEmpty())
                     {
-                        ssml += "<prosody rate=\"" + TEString(match[1].str().c_str()) + "\">";
+                        ssml += "<prosody rate=\"" + val + "\">";
                     }
                 }
                 else if (tagContent == "/rate" || tagContent == "/speed")
@@ -94,11 +128,10 @@ TEString TTSRichTextPreprocessor::CompileToSSML(const TEString &input)
                 // 4. Volume
                 else if (tagContent.StartsWith("volume") && !tagContent.StartsWith("/"))
                 {
-                    std::regex volRegex(R"(value=["']?([^"']+)["']?)");
-                    std::cmatch match;
-                    if (std::regex_search(tagContent.c_str(), match, volRegex))
+                    TEString val = ExtractAttributeValue(tagContent, "value");
+                    if (!val.IsEmpty())
                     {
-                        ssml += "<prosody volume=\"" + TEString(match[1].str().c_str()) + "\">";
+                        ssml += "<prosody volume=\"" + val + "\">";
                     }
                 }
                 else if (tagContent == "/volume")
@@ -118,11 +151,13 @@ TEString TTSRichTextPreprocessor::CompileToSSML(const TEString &input)
                 else if ((tagContent.StartsWith("voice") || tagContent.StartsWith("accent")) &&
                          !tagContent.StartsWith("/"))
                 {
-                    std::regex voiceRegex(R"((?:name|value)=["']?([^"']+)["']?)");
-                    std::cmatch match;
-                    if (std::regex_search(tagContent.c_str(), match, voiceRegex))
+                    TEString val = ExtractAttributeValue(tagContent, "name");
+                    if (val.IsEmpty())
+                        val = ExtractAttributeValue(tagContent, "value");
+
+                    if (!val.IsEmpty())
                     {
-                        ssml += "<voice required=\"Name=" + TEString(match[1].str().c_str()) + "\">";
+                        ssml += "<voice required=\"Name=" + val + "\">";
                     }
                 }
                 else if (tagContent == "/voice" || tagContent == "/accent")

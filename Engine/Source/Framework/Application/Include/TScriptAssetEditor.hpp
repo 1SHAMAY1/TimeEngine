@@ -1,27 +1,26 @@
 #pragma once
 
-#include "AssetEditor.hpp"
-#include "Widgets/UICodeEdit.hpp"
+#include "DualViewAssetEditor.hpp"
 
-class TE_API TScriptAssetEditor : public AssetEditor
+class TE_API TScriptAssetEditor : public DualViewAssetEditor
 {
 public:
-    TScriptAssetEditor();
     virtual ~TScriptAssetEditor() override = default;
     virtual TEString GetAssetType() const override { return "TScript"; }
-    virtual TEString GetAssetExtension() const override { return ".tscript"; }
     virtual TEString GetAssetCategory() const override { return "Scripting"; }
-    virtual TEString GetAssetDescription() const override { return "TimeEngine script component with lifecycle hooks"; }
-    virtual TEString CreateDefaultTemplate(const TEString &name) const override
-    {
-        return "class " + name + " : TComponent {\n    on_ready() {\n    }\n\n    on_update(float dt) {\n    }\n}\n";
-    }
-    virtual void DrawEditor(EditorTab &tab) override;
+    virtual TEString GetAssetDescription() const override { return "TScript gameplay script asset"; }
+    virtual TEString CreateDefaultTemplate(const TEString &name) const override;
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
 
-private:
-    UICodeEdit m_CodeEdit;
-    TEString m_LastLoadedPath;
-    TEString m_FilterBuffer;
-    bool m_ShowAPIBrowser = true;
+protected:
+    virtual TEString GetReflectedClassName() const override { return "TComponent"; }
+    virtual TEString GetDefaultParentClassName() const override { return "TComponent"; }
+    virtual bool UsesMultiPaneLayout() const override { return true; }
+    virtual bool UsesECSTree() const override { return false; }
+    virtual bool HasPreview() const override { return false; }
+    virtual bool AllowClassDeclInCode() const override { return false; }
+    virtual bool AllowTopLevelVarInCode() const override { return false; }
+
+    virtual void OnInitVariables(EditorTab &tab, DualViewTabState &state) override;
+    virtual void OnDrawBottomRight(EditorTab &tab, DualViewTabState &state) override;
 };

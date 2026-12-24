@@ -1,0 +1,19 @@
+PCGAsset: PCG_OpenWorldBiomes
+ModeId: OpenWorldChunk
+GeneratorMode: 2
+QualityTier: 2
+Seed: 1337
+Chunk: 0|0
+Bounds: -256.00|-256.00|256.00|256.00
+Spacing: 34.00
+TargetCount: 180
+Noise: 0.00800|3|0.320
+Grid: 32|32
+ParamCollection: Resources/Assets/PCG/PCG_WorldParams.teasset
+Param: TreeDensity|0.6500|0.0000|1.0000
+Param: CliffThreshold|0.6200|0.2000|0.9000
+---TSCRIPT---
+// Open-World Seamless Chunk Generator
+func OnGenerate(seed: int) {
+    var count = PCGUtils.GenerateChunkPointCount(seed, 0, 0, 32);
+}

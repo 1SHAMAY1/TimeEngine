@@ -36,6 +36,10 @@ public:
     using const_iterator = const T *;
     using reverse_iterator = std::reverse_iterator<iterator>;
     using const_reverse_iterator = std::reverse_iterator<const_iterator>;
+    using Iterator = iterator;
+    using ConstIterator = const_iterator;
+    using ReverseIterator = reverse_iterator;
+    using ConstReverseIterator = const_reverse_iterator;
 
 private:
     T *m_Data = nullptr;
@@ -57,6 +61,9 @@ private:
             m_Capacity = 0;
             return;
         }
+
+        if (newCapacity > (std::numeric_limits<size_t>::max)() / sizeof(T))
+            return;
 
         T *newData = static_cast<T *>(std::malloc(newCapacity * sizeof(T)));
         if (!newData)
@@ -228,6 +235,7 @@ public:
     // Capacity & Size
     [[nodiscard]] size_t Num() const noexcept { return m_Size; }
     [[nodiscard]] size_t Size() const noexcept { return m_Size; }
+    [[nodiscard]] size_t GetSize() const noexcept { return m_Size; }
     [[nodiscard]] size_t size() const noexcept { return m_Size; }
     [[nodiscard]] size_t Capacity() const noexcept { return m_Capacity; }
     [[nodiscard]] size_t capacity() const noexcept { return m_Capacity; }
@@ -266,6 +274,24 @@ public:
         }
     }
     void resize(size_t newSize, const T &value = T()) { Resize(newSize, value); }
+
+    void SetNumUninitialized(size_t newSize)
+    {
+        if (newSize > m_Size)
+        {
+            if (newSize > m_Capacity)
+                Reserve(GrowthCapacity(newSize));
+            m_Size = newSize;
+        }
+        else if (newSize < m_Size)
+        {
+            for (size_t i = newSize; i < m_Size; ++i)
+            {
+                m_Data[i].~T();
+            }
+            m_Size = newSize;
+        }
+    }
 
     void Shrink()
     {
@@ -337,7 +363,7 @@ public:
     void push_back(const T &element) { Add(element); }
     void push_back(T &&element) { Add(std::move(element)); }
 
-    void pop_back()
+    void PopBack()
     {
         if (m_Size > 0)
         {
@@ -345,6 +371,8 @@ public:
             m_Data[m_Size].~T();
         }
     }
+
+    void pop_back() { PopBack(); }
 
     template <typename... Args> reference Emplace(Args &&...args)
     {
@@ -589,6 +617,96 @@ public:
         m_Size = 0;
     }
     void clear() { Clear(); }
+
+    // Fill all elements with a value
+    void Fill(const T &value)
+    {
+        for (size_t i = 0; i < m_Size; ++i)
+        {
+            m_Data[i] = value;
+        }
+    }
+
+    void FillZero()
+    {
+        if constexpr (std::is_trivially_copyable_v<T>)
+        {
+            if (m_Size > 0)
+                std::memset(m_Data, 0, m_Size * sizeof(T));
+        }
+        else
+        {
+            Fill(T{});
+        }
+    }
+
+    // In-place Reverse
+    void Reverse()
+    {
+        if (m_Size > 1)
+        {
+            size_t left = 0;
+            size_t right = m_Size - 1;
+            while (left < right)
+            {
+                T temp = std::move(m_Data[left]);
+                m_Data[left] = std::move(m_Data[right]);
+                m_Data[right] = std::move(temp);
+                ++left;
+                --right;
+            }
+        }
+    }
+
+    // In-place High-Performance Sort (Introsort)
+    void Sort()
+    {
+        if (m_Size > 1)
+        {
+            TESort(m_Data, m_Size);
+        }
+    }
+
+    template <typename Compare> void Sort(Compare comp)
+    {
+        if (m_Size > 1)
+        {
+            TESort(m_Data, m_Size, comp);
+        }
+    }
+
+    template <typename Compare> void SortBy(Compare comp)
+    {
+        if (m_Size > 1)
+        {
+            TESort(m_Data, m_Size, comp);
+        }
+    }
+
+    // In-place Stable Sort
+    void StableSort()
+    {
+        if (m_Size > 1)
+        {
+            TEStableSort(m_Data, m_Size);
+        }
+    }
+
+    template <typename Compare> void StableSort(Compare comp)
+    {
+        if (m_Size > 1)
+        {
+            TEStableSort(m_Data, m_Size, comp);
+        }
+    }
+
+    template <typename Compare> void StableSortBy(Compare comp)
+    {
+        if (m_Size > 1)
+        {
+            TEStableSort(m_Data, m_Size, comp);
+        }
+    }
 
     // Iterators
     iterator begin() noexcept { return m_Data; }

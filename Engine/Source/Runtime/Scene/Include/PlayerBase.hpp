@@ -16,14 +16,10 @@ class TE_API PlayerBase : public ControllableGameObject
 public:
     GENERATED_BODY(PlayerBase)
 
-    TEPROPERTY()
+    TE_PROPERTY(DisplayName = "Camera Selection Mode")
     ECameraSelectionMode SelectedCameraMode = ECameraSelectionMode::DedicatedPlayerCamera;
 
     virtual void Update(float dt) = 0;
 
     virtual TEString GetClassName() const override { return StaticClassName; }
 };
-
-#ifdef TE_EDITOR
-T_REGISTER_ENUM_PROPERTY(PlayerBase, ECameraSelectionMode, SelectedCameraMode, "Camera Selection Mode")
-#endif

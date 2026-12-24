@@ -6,15 +6,8 @@
 void UpdateNavigationSystem(EntityManager &manager, float dt)
 {
     ComponentQuery<NavigationAgent2DComponent> navQuery(manager);
-    navQuery.ForEach([dt](EntityID entityID, NavigationAgent2DComponent &nav) { nav.Tick(dt); });
+    navQuery.ForEach([dt](EntityID, NavigationAgent2DComponent &nav) { nav.Tick(dt); });
 }
 
-struct NavigationSystemRegistrar
-{
-    NavigationSystemRegistrar()
-    {
-        SystemScheduler::Register("NavigationSystem", ESystemPhase::Logic, UpdateNavigationSystem);
-    }
-};
-
-static NavigationSystemRegistrar s_NavSysReg;
+// Rate-limited to 10 Hz via Ticker for clean, low-overhead pathfinding updates
+TE_REGISTER_SYSTEM("NavigationSystem", ESystemPhase::Logic, ETickMode::RateLimited, 0.1f, UpdateNavigationSystem)

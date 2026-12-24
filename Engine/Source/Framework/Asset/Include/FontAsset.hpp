@@ -17,9 +17,19 @@ struct TE_API FontGlyph
     TEVector4 UV{0.0f, 0.0f, 0.0f, 0.0f}; // u0, v0, u1, v1
 };
 
+struct TE_API FontStyleEntry
+{
+    TEString StyleName = "Regular";
+    TEString SourcePath;
+    float PixelSize = 32.0f;
+};
+
+TE_CLASS()
 class TE_API FontAsset : public Asset
 {
 public:
+    GENERATED_BODY(FontAsset)
+
     FontAsset();
     FontAsset(const TEString &name, float pixelSize = 32.0f);
     virtual ~FontAsset() = default;
@@ -30,13 +40,16 @@ public:
     virtual const TEString &GetName() const override { return m_Name; }
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
 
-    virtual TEString GetDefaultExtension() const override { return ".tefont"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/FileIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/2D/FontIcon.png"; }
 
     virtual TERef<Asset> Clone() const override;
     virtual bool LoadFromFile(const TEString &path) override;
     virtual bool SaveToFile(const TEString &path);
     virtual void OnContentBrowserCreate(const TEString &path) override;
+
+    virtual TEArray<TEString> GetSupportedImportExtensions() const override { return {".ttf", ".otf"}; }
+    virtual bool ImportFromSource(const TEString &sourceFilePath, const struct AssetImportConfig &config,
+                                  const TEString &destinationAssetPath) override;
 
     // Font Atlas Baking
     bool BakeFromTTF(const TEString &ttfPath, float pixelSize = 32.0f, uint32_t atlasWidth = 512,
@@ -67,6 +80,15 @@ public:
     void SetName(const TEString &name) { m_Name = name; }
     void SetHandle(AssetHandle handle) { m_Handle = handle; }
 
+    // Style Variants (Regular, Bold, Italic, etc.)
+    bool AddStyle(const TEString &styleName, const TEString &ttfPath = "", float pixelSize = 32.0f);
+    bool RemoveStyle(const TEString &styleName);
+    bool RenameStyle(const TEString &oldName, const TEString &newName);
+    bool SetActiveStyle(const TEString &styleName);
+    const TEString &GetActiveStyle() const { return m_ActiveStyle; }
+    TEArray<TEString> GetStyleNames() const;
+    const FontStyleEntry *GetStyle(const TEString &styleName) const;
+
 protected:
     AssetHandle m_Handle = 0;
     TEString m_Name = "NewFont";
@@ -84,6 +106,8 @@ protected:
 
     TEMap<TEString, FontGlyph> m_Glyphs;
     TEMap<TEString, float> m_Kerning;
+    TEMap<TEString, FontStyleEntry> m_Styles;
+    TEString m_ActiveStyle = "Regular";
 
     TERef<Texture> m_AtlasTexture;
 };

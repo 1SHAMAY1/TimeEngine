@@ -15,7 +15,7 @@ static bool s_SmoothPan = true;
 static float s_PanDamping = 0.85f;
 } // namespace
 
-void EditorViewportCameraSettings::OnDrawSettingsUI(Ref<EditorLayer> editor)
+void EditorViewportCameraSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
 {
     TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "Viewport Camera Controls");
     TimeGUI::Separator();

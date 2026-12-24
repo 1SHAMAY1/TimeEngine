@@ -2,10 +2,6 @@
 
 #include "PreRequisites.h"
 #include "ITTSAudioBackend.hpp"
-#include <memory>
-#include <mutex>
-
-#include <vector>
 
 class WinSAPIAudioBackend : public ITTSAudioBackend
 {
@@ -29,5 +25,5 @@ private:
     bool m_CoInitialized = false;
     void *m_pVoice = nullptr; // ISpVoice*
     TEString m_CurrentVoice = "Default";
-    std::mutex m_Mutex;
+    TEMutex m_Mutex;
 };

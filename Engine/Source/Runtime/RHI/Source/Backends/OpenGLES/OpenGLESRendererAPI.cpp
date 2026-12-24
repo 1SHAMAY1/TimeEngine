@@ -1,8 +1,8 @@
 #include "PreRequisites.h"
 #include "Renderer/OpenGLES/OpenGLESRendererAPI.hpp"
 #include "RendererContext.hpp"
-#include <glad/glad.h>
-#include <iostream>
+#include <GLES3/gl3.h>
+#include "Log.h"
 
 // NOTE: RendererAPI::GetAPI() and RendererAPI::Create() are defined in
 // DirectX11RendererAPI.cpp so that all backends are visible in one place.
@@ -33,7 +33,16 @@ void OpenGLESRendererAPI::Init()
 {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    std::cout << "[OpenGL ES] Initialized OpenGLESRendererAPI\n";
+    TE_CORE_INFO("[OpenGL ES] Initialized OpenGLESRendererAPI");
+}
+
+bool OpenGLESRendererAPI::InitHeadless()
+{
+    const GLubyte *version = glGetString(GL_VERSION);
+    if (!version)
+        return false;
+    Init();
+    return true;
 }
 
 void OpenGLESRendererAPI::SetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
@@ -73,20 +82,18 @@ void OpenGLESRendererAPI::SetBlendMode(int blendMode)
 
 bool OpenGLESRendererAPI::LoadLoader(void *(*loadProc)(const char *))
 {
-    bool success = gladLoadGLLoader((GLADloadproc)loadProc);
-    if (success)
-    {
-        const char *vendor = reinterpret_cast<const char *>(glGetString(GL_VENDOR));
-        if (vendor)
-            m_Vendor = vendor;
-        const char *renderer = reinterpret_cast<const char *>(glGetString(GL_RENDERER));
-        if (renderer)
-            m_Renderer = renderer;
-        const char *version = reinterpret_cast<const char *>(glGetString(GL_VERSION));
-        if (version)
-            m_Version = version;
-    }
-    return success;
+    (void)loadProc;
+    const char *version = reinterpret_cast<const char *>(glGetString(GL_VERSION));
+    if (!version)
+        return false;
+    const char *vendor = reinterpret_cast<const char *>(glGetString(GL_VENDOR));
+    if (vendor)
+        m_Vendor = vendor;
+    const char *renderer = reinterpret_cast<const char *>(glGetString(GL_RENDERER));
+    if (renderer)
+        m_Renderer = renderer;
+    m_Version = version;
+    return true;
 }
 
 TEString OpenGLESRendererAPI::GetVersionString()

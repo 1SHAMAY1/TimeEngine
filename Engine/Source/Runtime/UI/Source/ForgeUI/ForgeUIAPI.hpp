@@ -25,7 +25,7 @@ public:
     void *EndFrame(uint32_t width, uint32_t height) override;
     void RenderDrawData(void *drawData) override;
 
-    bool SupportsDocking() const override { return false; }
+    bool SupportsDocking() const override { return true; }
     bool SupportsViewports() const override { return false; }
 
     UIIO &GetIO() override { return m_IO; }
@@ -113,6 +113,7 @@ public:
                const TEVector4 &tintCol = {1, 1, 1, 1}) override;
     bool ImageButton(const TEString &strId, void *userTextureId, const TEVector2 &size, const TEVector2 &uv0 = {0, 0},
                      const TEVector2 &uv1 = {1, 1}) override;
+    void InvalidateTexture(void *userTextureId) override;
 
     // Layout, Groups, Spacing
     void Separator() override;
@@ -324,6 +325,11 @@ private:
     TEVector2 m_NextWindowSize = {400.0f, 300.0f};
     bool m_HasNextWindowPos = false;
     bool m_HasNextWindowSize = false;
+    int m_NextWindowPosCond = 0;
+    int m_NextWindowSizeCond = 0;
+    float m_NextItemWidth = 0.0f;
+    bool m_HasNextItemWidth = false;
+    TEArray<float> m_ItemWidthStack;
 
     struct ColumnState
     {
@@ -338,15 +344,20 @@ private:
 
     struct WindowLayoutState
     {
+        TEString name;
         TEVector2 pos = {0.0f, 0.0f};
         TEVector2 size = {400.0f, 300.0f};
         TEVector2 cursor = {12.0f, 36.0f};
         float startX = 12.0f;
         float startY = 36.0f;
+        float padX = 12.0f;
+        float padY = 12.0f;
         float lineHeight = 0.0f;
         bool sameLine = false;
         float sameLineSpacing = 8.0f;
         bool isChild = false;
+        bool isNoTitleBar = false;
+        bool isClippedOut = false;
         ColumnState columns;
     };
 
@@ -355,16 +366,41 @@ private:
     TEVector2 m_LastItemMax = {0.0f, 0.0f};
     TEVector2 m_LastItemSize = {0.0f, 0.0f};
 
-    // Style stacks
-    TEArray<TEVector4> m_ChildBgColors;
-    TEArray<TEVector4> m_ButtonColors;
-    TEArray<float> m_FrameRoundings;
+    // Tagged style stacks (mirrors TimeGUI enums without leaking vendor headers)
+    TEArray<TEPair<int, TEColor>> m_StyleColorStack;
+    TEArray<TEPair<int, float>> m_StyleVarFloatStack;
+    TEArray<TEPair<int, TEVector2>> m_StyleVarVec2Stack;
+    TEArray<int> m_StyleVarKindStack; // 0 = float, 1 = vec2
+
+    // DockSpace state (maps ForgeUI DockBuilder node rects into the active editor dock area)
+    uint32_t m_LastDockSpaceId = 0;
+    TEVector2 m_LastDockSpacePos = {0.0f, 0.0f};
+    TEVector2 m_LastDockSpaceSize = {0.0f, 0.0f};
+    bool m_HasDockSpace = false;
+    TEMap<TEString, uint32_t> m_DockedWindowToNode;
+    TEMap<uint32_t, TEArray<TEString>> m_DockNodeTabs;
+    TEMap<uint32_t, TEString> m_ActiveDockTab;
+    TEArray<TEPair<uint32_t, uint32_t>> m_DockTabsDrawnFrame; // nodeId -> frameCounter
 
     bool m_PrevMouseDown[3] = {false, false, false};
+    bool m_PrevKeys[512] = {};
+    uint32_t m_FocusedInputId = 0;
+    uint32_t m_OpenMenuId = 0;
+    uint32_t m_OpenComboId = 0;
+    bool m_InMenuBar = false;
+    bool m_InComboPopup = false;
+    TEVector2 m_MenuBarSavedCursor = {0.0f, 0.0f};
+    uint32_t m_FrameCounter = 0;
 
     WindowLayoutState *CurrentWindowLayout();
     TEVector2 AllocateItem(float width, float height);
     void DrawString(float x, float y, unsigned int color, const TEString &text, float fontSize = 14.0f);
+    TEColor GetEffectiveStyleColor(int idx, const TEColor &fallback) const;
+    float GetEffectiveStyleVarFloat(int idx, float fallback) const;
+    TEVector2 GetEffectiveStyleVarVec2(int idx, const TEVector2 &fallback) const;
+    uint32_t FindDockedNodeForWindow(const TEString &name) const;
+    TEString StripWindowIdSuffix(const TEString &name) const;
+    bool IsCurrentWindowClippedOut() const;
 
     UIIO m_IO;
     UIStyle m_Style;

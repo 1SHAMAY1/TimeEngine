@@ -25,7 +25,7 @@ bool STDistanceCondition::Evaluate(Entity agent) const
             {
                 if (tagComp && tagComp->Tag == TargetEntityName)
                 {
-                    target = Entity(reinterpret_cast<EntityID>(tagComp->GetOwner()), em);
+                    target = Entity(tagComp->GetOwner(), em);
                     break;
                 }
             }
@@ -40,7 +40,7 @@ bool STDistanceCondition::Evaluate(Entity agent) const
 
     float dx = tT.Position.x - aT.Position.x;
     float dy = tT.Position.y - aT.Position.y;
-    float dist = std::hypot(dx, dy);
+    float dist = Sqrt(dx * dx + dy * dy);
 
     return (dist >= MinDistance && dist <= MaxDistance);
 }
@@ -84,3 +84,26 @@ bool STTimerCondition::Evaluate(Entity agent) const { return true; }
 
 // STTScriptCondition
 bool STTScriptCondition::Evaluate(Entity agent) const { return true; }
+
+TEArray<TEString> GetRegisteredStateConditionTypes()
+{
+    return {"STDistanceCondition",       "STHealthCondition", "STHasTagCondition",
+            "STHasLineOfSightCondition", "STTimerCondition",  "STTScriptCondition"};
+}
+
+TERef<IStateCondition> CreateStateConditionByType(const TEString &typeName)
+{
+    if (typeName == "STDistanceCondition")
+        return CreateRef<STDistanceCondition>();
+    if (typeName == "STHealthCondition")
+        return CreateRef<STHealthCondition>();
+    if (typeName == "STHasTagCondition")
+        return CreateRef<STHasTagCondition>();
+    if (typeName == "STHasLineOfSightCondition")
+        return CreateRef<STHasLineOfSightCondition>();
+    if (typeName == "STTimerCondition")
+        return CreateRef<STTimerCondition>();
+    if (typeName == "STTScriptCondition")
+        return CreateRef<STTScriptCondition>();
+    return nullptr;
+}

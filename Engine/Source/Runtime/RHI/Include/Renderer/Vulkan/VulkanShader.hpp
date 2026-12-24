@@ -1,6 +1,5 @@
 #pragma once
 #include "Shader.hpp"
-#include <unordered_map>
 #include <volk.h>
 
 class VulkanShader : public Shader

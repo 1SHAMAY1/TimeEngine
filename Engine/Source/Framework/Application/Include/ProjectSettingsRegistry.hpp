@@ -10,7 +10,7 @@ public:
     virtual ~TEProjectSettings() = default;
     virtual TEString GetCategory() const = 0;
     virtual TEString GetDisplayName() const = 0;
-    virtual void OnDrawSettingsUI(Ref<EditorLayer> editor) = 0;
+    virtual void OnDrawSettingsUI(TERef<EditorLayer> editor) = 0;
     virtual bool RequiresRestart() const { return m_RequiresRestart; }
     void SetRequiresRestart(bool requiresRestart) { m_RequiresRestart = requiresRestart; }
 

@@ -16,6 +16,7 @@ public:
     static TERef<VulkanShader> CreateVulkanPostProcessShader();
     static TERef<VulkanShader> CreateVulkanUIShader();
     static TERef<VulkanShader> CreateVulkanLight2DShader();
+    static TERef<VulkanShader> CreateVulkanBatch2DShader();
     static TERef<VulkanShader> CreateVulkanComputeShader(const TEString &computeSource);
 
     // ===== Vulkan-Specific Functions =====

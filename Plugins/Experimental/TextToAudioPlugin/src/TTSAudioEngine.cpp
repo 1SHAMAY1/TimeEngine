@@ -26,7 +26,7 @@ bool TTSAudioEngine::Initialize()
     }
 
     m_Running = true;
-    m_WorkerThread = std::thread(&TTSAudioEngine::WorkerThreadMain, this);
+    m_WorkerThread = TEThread(&TTSAudioEngine::WorkerThreadMain, this);
     m_Initialized = true;
 
     TE_CORE_INFO("[TTSAudioEngine] TTS Audio Engine initialized.");
@@ -88,15 +88,14 @@ void TTSAudioEngine::Speak(const TTSSpeakRequest &request)
 
     // 3. Asynchronous mode enqueues to background worker
     {
-        std::lock_guard<std::mutex> lock(m_QueueMutex);
+        TELockGuard<TEMutex> lock(m_QueueMutex);
         if (request.Interrupt)
         {
-            std::queue<TTSSpeakRequest> empty;
-            std::swap(m_Queue, empty);
+            m_Queue.Clear();
             if (m_Backend)
                 m_Backend->Stop();
         }
-        m_Queue.push(request);
+        m_Queue.Add(request);
     }
     m_QueueCV.notify_one();
 }
@@ -112,9 +111,8 @@ void TTSAudioEngine::SpeakSimple(const TEString &text, TTSSpeakMode mode)
 void TTSAudioEngine::StopAll()
 {
     {
-        std::lock_guard<std::mutex> lock(m_QueueMutex);
-        std::queue<TTSSpeakRequest> empty;
-        std::swap(m_Queue, empty);
+        TELockGuard<TEMutex> lock(m_QueueMutex);
+        m_Queue.Clear();
     }
 
     if (m_Backend)
@@ -153,8 +151,8 @@ TEString TTSAudioEngine::GetCurrentVoice() const
 
 size_t TTSAudioEngine::GetQueueSize()
 {
-    std::lock_guard<std::mutex> lock(m_QueueMutex);
-    return m_Queue.size();
+    TELockGuard<TEMutex> lock(m_QueueMutex);
+    return m_Queue.Num();
 }
 
 void TTSAudioEngine::WorkerThreadMain()
@@ -164,16 +162,16 @@ void TTSAudioEngine::WorkerThreadMain()
         TTSSpeakRequest currentReq;
 
         {
-            std::unique_lock<std::mutex> lock(m_QueueMutex);
-            m_QueueCV.wait(lock, [this]() { return !m_Running || !m_Queue.empty(); });
+            TEUniqueLock<TEMutex> lock(m_QueueMutex);
+            m_QueueCV.wait(lock, [this]() { return !m_Running || !m_Queue.IsEmpty(); });
 
             if (!m_Running)
                 break;
 
-            if (!m_Queue.empty())
+            if (!m_Queue.IsEmpty())
             {
-                currentReq = m_Queue.front();
-                m_Queue.pop();
+                currentReq = m_Queue.Front();
+                m_Queue.RemoveAt(0);
             }
             else
             {

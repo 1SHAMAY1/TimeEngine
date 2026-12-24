@@ -18,18 +18,19 @@ public:
 
     virtual void OnAttach() override;
     virtual void OnDetach() override;
-    virtual void OnUpdate() override;
+    virtual void OnUpdate(Timestep ts) override;
     virtual void OnRender() override;
     virtual void OnTimeGUIRender() override;
     virtual void OnEvent(Event &event) override;
 
-    Ref<EditorLayer> GetShared() { return std::static_pointer_cast<EditorLayer>(shared_from_this()); }
+    TERef<EditorLayer> GetShared() { return StaticCastRef<EditorLayer>(shared_from_this()); }
 
     enum class SceneState
     {
         Edit = 0,
         Play = 1,
-        Pause = 2
+        Pause = 2,
+        Simulate = 3
     };
     enum class GizmoType
     {
@@ -41,6 +42,7 @@ public:
 
     // Scene lifecycle
     void OnScenePlay();
+    void OnSceneSimulate();
     void OnScenePause();
     void OnSceneStop();
     SceneState GetSceneState() const { return m_SceneState; }
@@ -55,6 +57,8 @@ public:
     void SetViewportFocused(bool focused) { m_ViewportFocused = focused; }
     bool IsViewportHovered() const { return m_ViewportHovered; }
     void SetViewportHovered(bool hovered) { m_ViewportHovered = hovered; }
+    TEVector2 GetPendingViewportSize() const { return m_PendingViewportSize; }
+    void SetPendingViewportSize(const TEVector2 &size) { m_PendingViewportSize = size; }
     void SetViewportSizeChanged(bool changed) { m_ViewportSizeChanged = changed; }
     Entity GetHoveredEntity() const { return m_HoveredEntity; }
     void SetHoveredEntity(Entity entity) { m_HoveredEntity = entity; }
@@ -108,10 +112,15 @@ public:
     {
         for (auto &panel : m_Panels)
         {
-            if (auto casted = std::dynamic_pointer_cast<T>(panel))
+            if (auto casted = DynamicCastRef<T>(panel))
                 return casted;
         }
         return nullptr;
+    }
+
+    void QueueComponentDeletion(EntityID id, class TComponent *comp)
+    {
+        m_ComponentsToDelete.Add(TEPair<EntityID, class TComponent *>(id, comp));
     }
 
 private:
@@ -146,6 +155,7 @@ private:
     bool m_ViewportHovered = false;
     bool m_ViewportSizeChanged = false;
     TEVector2 m_ViewportPos = {0, 0};
+    TEVector2 m_PendingViewportSize = {0, 0};
     Entity m_HoveredEntity;
 
     // Camera
@@ -154,6 +164,7 @@ private:
 
     // Rendering
     TERef<class Framebuffer> m_Framebuffer;
+    TERef<class Framebuffer> m_RetiredFramebuffer;
     TERef<class Framebuffer> m_LightMapFramebuffer;
     TERef<class Renderer2D> m_Renderer2D;
 
@@ -167,5 +178,5 @@ private:
 
     // Deletion queues
     TEArray<Entity> m_EntitiesToDelete;
-    TEArray<std::pair<EntityID, class TComponent *>> m_ComponentsToDelete;
+    TEArray<TEPair<EntityID, class TComponent *>> m_ComponentsToDelete;
 };

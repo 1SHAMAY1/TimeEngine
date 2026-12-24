@@ -1,15 +1,14 @@
 #pragma once
 #include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TEPlumbing.hpp"
 #include <unordered_set>
-#include <set>
 #include <utility>
 #include <functional>
 
 // ==========================================
 // TESet - Engine Hash Set Template
 // ==========================================
-// ==========================================
-template <typename KeyType, typename Hasher = std::hash<KeyType>> class TESet
+template <typename KeyType, typename Hasher = TEHash<KeyType>> class TESet
 {
 private:
     std::unordered_set<KeyType, Hasher> m_Set;
@@ -28,21 +27,6 @@ public:
     TESet() = default;
     TESet(std::initializer_list<KeyType> initList) : m_Set(initList) {}
 
-    TESet(const std::unordered_set<KeyType, Hasher> &other) : m_Set(other) {}
-    TESet(std::unordered_set<KeyType, Hasher> &&other) : m_Set(std::move(other)) {}
-    TESet &operator=(const std::unordered_set<KeyType, Hasher> &other)
-    {
-        m_Set = other;
-        return *this;
-    }
-    TESet &operator=(std::unordered_set<KeyType, Hasher> &&other)
-    {
-        m_Set = std::move(other);
-        return *this;
-    }
-    operator std::unordered_set<KeyType, Hasher> &() { return m_Set; }
-    operator const std::unordered_set<KeyType, Hasher> &() const { return m_Set; }
-
     size_t Num() const { return m_Set.size(); }
     size_t Size() const { return m_Set.size(); }
     size_t size() const { return m_Set.size(); }
@@ -50,9 +34,9 @@ public:
     bool empty() const { return m_Set.empty(); }
 
     void Add(const KeyType &key) { m_Set.insert(key); }
-    void Add(KeyType &&key) { m_Set.insert(std::move(key)); }
+    void Add(KeyType &&key) { m_Set.insert(TEMove(key)); }
     void insert(const KeyType &key) { m_Set.insert(key); }
-    void insert(KeyType &&key) { m_Set.insert(std::move(key)); }
+    void insert(KeyType &&key) { m_Set.insert(TEMove(key)); }
 
     bool Contains(const KeyType &key) const { return m_Set.find(key) != m_Set.end(); }
     size_t count(const KeyType &key) const { return m_Set.count(key); }
@@ -78,5 +62,3 @@ public:
     const_iterator cbegin() const { return m_Set.cbegin(); }
     const_iterator cend() const { return m_Set.cend(); }
 };
-
-template <typename KeyType> using TEOrderedSet = std::set<KeyType>;

@@ -9,7 +9,6 @@
 #include "Threading/Threading.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
 
 static TEMap<EPackagePlatform, TERef<IPlatformPackager>> s_PlatformPackagers;
 static bool s_PackagersInitialized = false;
@@ -177,7 +176,7 @@ bool GamePackager::GenerateConfigIniFiles(const TEString &targetConfigDir, const
 
 bool GamePackager::CookAndChunkAssets(const TEString &sourceAssetDir, const TEString &targetContentDir,
                                       const PackageOptions &options,
-                                      std::function<void(float, const TEString &)> onProgress)
+                                      TEFunction<void(float, const TEString &)> onProgress)
 {
     if (!TEFileSystem::Exists(sourceAssetDir))
     {
@@ -199,59 +198,32 @@ bool GamePackager::CookAndChunkAssets(const TEString &sourceAssetDir, const TESt
             onProgress(0.35f, "Cooking scenes and archiving into Pak1_Game.techunk...");
 
         TEString pakFilePath = targetContentDir / "Pak1_Game.techunk";
-        std::ofstream pakStream(pakFilePath.c_str(), std::ios::binary);
-        if (pakStream.is_open())
+        TEArray<uint8_t> pakBuffer;
+
+        auto PushU32 = [&pakBuffer](uint32_t val)
         {
-            // Simple robust chunk header: Magic "TECH", Version 1, EntryCount
-            TEString magic = "TECH";
-            uint32_t version = 1;
-            uint32_t count = static_cast<uint32_t>(assetFiles.Num());
+            pakBuffer.Add(TECast<uint8_t>(val & 0xFF));
+            pakBuffer.Add(TECast<uint8_t>((val >> 8) & 0xFF));
+            pakBuffer.Add(TECast<uint8_t>((val >> 16) & 0xFF));
+            pakBuffer.Add(TECast<uint8_t>((val >> 24) & 0xFF));
+        };
 
-            pakStream.write(magic.c_str(), 4);
-            pakStream.write(reinterpret_cast<const char *>(&version), sizeof(version));
-            pakStream.write(reinterpret_cast<const char *>(&count), sizeof(count));
-
-            for (size_t i = 0; i < assetFiles.Num(); ++i)
+        auto PushU64 = [&pakBuffer](uint64_t val)
+        {
+            for (int i = 0; i < 8; ++i)
             {
-                const TEString &srcFile = assetFiles[i];
-                TEString relPath = srcFile.Substr(sourceAssetDir.Length());
-                if (relPath.StartsWith("/") || relPath.StartsWith("\\"))
-                    relPath = relPath.Substr(1);
-
-                uint32_t nameLen = static_cast<uint32_t>(relPath.Length());
-                pakStream.write(reinterpret_cast<const char *>(&nameLen), sizeof(nameLen));
-                pakStream.write(relPath.c_str(), nameLen);
-
-                // Write file payload
-                std::ifstream inF(srcFile.c_str(), std::ios::binary | std::ios::ate);
-                if (inF.is_open())
-                {
-                    uint64_t fSize = inF.tellg();
-                    inF.seekg(0, std::ios::beg);
-                    pakStream.write(reinterpret_cast<const char *>(&fSize), sizeof(fSize));
-
-                    TEArray<uint8_t> buffer;
-                    buffer.Resize(static_cast<size_t>(fSize));
-                    if (fSize > 0)
-                    {
-                        inF.read(reinterpret_cast<char *>(buffer.Data()), fSize);
-                        pakStream.write(reinterpret_cast<const char *>(buffer.Data()), fSize);
-                    }
-                }
-                else
-                {
-                    uint64_t zero = 0;
-                    pakStream.write(reinterpret_cast<const char *>(&zero), sizeof(zero));
-                }
+                pakBuffer.Add(TECast<uint8_t>((val >> (i * 8)) & 0xFF));
             }
-            pakStream.close();
-        }
-    }
-    else
-    {
-        // Loose files mode
-        if (onProgress)
-            onProgress(0.35f, "Deploying loose cooked assets...");
+        };
+
+        // Simple robust chunk header: Magic "TECH", Version 1, EntryCount
+        TEFixedArray<uint8_t, 4> magic = {TECast<uint8_t>('T'), TECast<uint8_t>('E'), TECast<uint8_t>('C'),
+                                          TECast<uint8_t>('H')};
+        for (size_t i = 0; i < magic.Num(); ++i)
+            pakBuffer.Add(magic[i]);
+
+        PushU32(1); // Version 1
+        PushU32(TECast<uint32_t>(assetFiles.Num()));
 
         for (size_t i = 0; i < assetFiles.Num(); ++i)
         {
@@ -260,19 +232,46 @@ bool GamePackager::CookAndChunkAssets(const TEString &sourceAssetDir, const TESt
             if (relPath.StartsWith("/") || relPath.StartsWith("\\"))
                 relPath = relPath.Substr(1);
 
-            TEString destFile = targetContentDir / relPath;
-            TEString destParent = destFile.GetParentPath();
-            if (!destParent.IsEmpty() && !TEFileSystem::Exists(destParent))
-                TEFileSystem::CreateDirectories(destParent);
+            PushU32(TECast<uint32_t>(relPath.Length()));
+            for (size_t b = 0; b < relPath.Length(); ++b)
+                pakBuffer.Add(TECast<uint8_t>(relPath[b]));
 
-            TEFileSystem::CopyFile(srcFile, destFile, true);
+            // Read file payload
+            TEArray<uint8_t> fileBytes = TEFileSystem::ReadAllBytes(srcFile);
+            PushU64(TECast<uint64_t>(fileBytes.Num()));
+            for (size_t b = 0; b < fileBytes.Num(); ++b)
+                pakBuffer.Add(fileBytes[b]);
+        }
+
+        TEFileSystem::WriteAllBytes(pakFilePath, pakBuffer.Data(), pakBuffer.Num());
+    }
+    else
+    {
+        // Loose file deployment
+        if (onProgress)
+            onProgress(0.35f, "Deploying loose cooked assets...");
+
+        for (size_t i = 0; i < assetFiles.Num(); ++i)
+        {
+            const TEString &srcPath = assetFiles[i];
+            TEString rel = srcPath.Substr(sourceAssetDir.Length());
+            if (rel.StartsWith("/") || rel.StartsWith("\\"))
+                rel = rel.Substr(1);
+
+            TEString dstPath = targetContentDir / rel;
+            TEString dstParent = dstPath.GetParentPath();
+            if (!TEFileSystem::Exists(dstParent))
+            {
+                TEFileSystem::CreateDirectories(dstParent);
+            }
+            TEFileSystem::CopyFile(srcPath, dstPath, true);
         }
     }
 
     return true;
 }
 
-bool GamePackager::PackageGame(const PackageOptions &options, std::function<void(float, const TEString &)> onProgress)
+bool GamePackager::PackageGame(const PackageOptions &options, TEFunction<void(float, const TEString &)> onProgress)
 {
     TE_CORE_INFO("[Packager] Initiating package build for: {0} ({1})", options.ProjectPath,
                  GetPlatformDisplayName(options.Platform));
@@ -375,9 +374,8 @@ bool GamePackager::PackageGame(const PackageOptions &options, std::function<void
     return true;
 }
 
-void GamePackager::PackageGameAsync(const PackageOptions &options,
-                                    std::function<void(float, const TEString &)> onProgress,
-                                    std::function<void(bool)> onComplete)
+void GamePackager::PackageGameAsync(const PackageOptions &options, TEFunction<void(float, const TEString &)> onProgress,
+                                    TEFunction<void(bool)> onComplete)
 {
     TaskSystem::Submit(TaskType::CALC,
                        [options, onProgress, onComplete]()

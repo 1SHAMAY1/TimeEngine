@@ -1,6 +1,8 @@
 #include "PreRequisites.h"
 #include "Layers/RuntimeLayer.hpp"
 #include "Application.h"
+#include "SceneManager.hpp"
+#include "InputSystem.hpp"
 #include "KeyCodes.hpp"
 #include "Log.h"
 #include "Project/Project.hpp"
@@ -20,9 +22,6 @@ void RuntimeLayer::OnAttach()
 {
     TE_CORE_INFO("RuntimeLayer::OnAttach initializing standalone runtime...");
 
-    m_ActiveScene = CreateRef<Scene>();
-    m_Renderer2D = Renderer2D::Create();
-
     // Determine scene to load
     TEString targetScene = m_ScenePath;
     if (targetScene.IsEmpty() && Project::GetActive())
@@ -37,9 +36,11 @@ void RuntimeLayer::OnAttach()
     if (!targetScene.IsEmpty() && TEFileSystem::Exists(targetScene))
     {
         TE_CORE_INFO("RuntimeLayer loading scene: {0}", targetScene);
+        m_ActiveScene = CreateRef<Scene>();
         SceneSerializer serializer(m_ActiveScene);
         if (serializer.Deserialize(targetScene))
         {
+            SceneManager::Get().SetActiveScene(m_ActiveScene);
             TE_CORE_INFO("RuntimeLayer scene loaded successfully.");
         }
         else
@@ -47,14 +48,11 @@ void RuntimeLayer::OnAttach()
             TE_CORE_ERROR("RuntimeLayer failed to deserialize scene: {0}", targetScene);
         }
     }
-    else
-    {
-        TE_CORE_WARN("RuntimeLayer: No scene file loaded. Running default empty scene.");
-    }
 
-    if (m_ActiveScene)
+    auto activeScene = SceneManager::Get().GetActiveScene();
+    if (activeScene && !activeScene->IsRuntimeRunning())
     {
-        m_ActiveScene->OnRuntimeStart();
+        activeScene->OnRuntimeStart();
     }
 
     TE_CORE_INFO("RuntimeLayer::OnAttach finished.");
@@ -63,83 +61,50 @@ void RuntimeLayer::OnAttach()
 void RuntimeLayer::OnDetach()
 {
     TE_CORE_INFO("RuntimeLayer::OnDetach shutting down scene runtime...");
-    if (m_ActiveScene)
+    auto activeScene = SceneManager::Get().GetActiveScene();
+    if (activeScene && activeScene->IsRuntimeRunning())
     {
-        m_ActiveScene->OnRuntimeStop();
+        activeScene->OnRuntimeStop();
     }
+    m_Renderer2D = nullptr;
 }
 
-void RuntimeLayer::OnUpdate()
+void RuntimeLayer::OnUpdate(Timestep ts)
 {
-    float dt = TimeGUI::GetIO().DeltaTime;
+    float dt = ts.GetSeconds();
     if (dt > 0.05f)
         dt = 0.05f;
     if (dt <= 0.0f)
         dt = 1.0f / 60.0f;
 
-    // 1. Tick Scene Logic & Physics
-    if (m_ActiveScene)
-    {
-        m_ActiveScene->OnUpdateRuntime(dt);
-    }
+    // 1. Tick Input Mapping System
+    InputSystem::Get().Update(dt);
 
-    // 2. Fullscreen Native Viewport Setup
-    uint32_t width = Application::Get().GetWindow().GetWidth();
-    uint32_t height = Application::Get().GetWindow().GetHeight();
-    if (width == 0 || height == 0)
+    // 2. Tick Active Scene Logic & Physics
+    auto activeScene = SceneManager::Get().GetActiveScene();
+    if (activeScene && activeScene->IsRuntimeRunning())
+    {
+        activeScene->OnUpdateRuntime(dt);
+    }
+}
+
+void RuntimeLayer::OnRender()
+{
+    auto activeScene = SceneManager::Get().GetActiveScene();
+    if (!activeScene)
         return;
 
-    RenderCommand::SetViewport(0, 0, width, height);
-    RenderCommand::SetClearColor({0.05f, 0.05f, 0.05f, 1.0f});
-    RenderCommand::Clear();
+    if (!m_Renderer2D)
+        m_Renderer2D = Renderer2D::Create();
 
-    if (!m_Renderer2D || !m_ActiveScene)
+    if (!m_Renderer2D)
         return;
 
-    // 3. Compute Camera Projection & View
-    float aspect = (float)width / (float)height;
-    float zoom = m_CameraZoom;
-    TEVector camPos = m_CameraPosition;
+    Application &app = Application::Get();
+    uint32_t width = app.GetWindow().GetWidth();
+    uint32_t height = app.GetWindow().GetHeight();
 
-    // Check if an active PlayerCameraComponent exists in the scene
-    auto &entityManager = m_ActiveScene->GetEntityManager();
-    const auto &entities = entityManager.GetAliveEntities();
-    for (EntityID id : entities)
-    {
-        Entity entity(id, &entityManager);
-        auto *playerCam = entity.GetComponent<PlayerCameraComponent>();
-        if (playerCam)
-        {
-            TEVector2 calculated = playerCam->GetCalculatedCameraPosition();
-            camPos.x = calculated.x;
-            camPos.y = calculated.y;
-            zoom = playerCam->OrthographicSize;
-            break;
-        }
-    }
-
-    TEMatrix4 projection = TEMatrix4::Ortho(-aspect * zoom, aspect * zoom, -zoom, zoom, -1.0f, 1.0f);
-    TEMatrix4 view = TEMatrix4::Translate(TEMatrix4(1.0f), TEVector(-camPos.x, -camPos.y, 0.0f));
-    TEMatrix4 viewProj = projection * view;
-
-    // 4. Render All Scene Components
-    m_Renderer2D->BeginFrame(reinterpret_cast<const TEMatrix4 &>(viewProj));
-
-    for (EntityID id : entities)
-    {
-        Entity entity(id, &entityManager);
-        auto allComponents = entityManager.GetAllComponents(entity);
-        for (auto *comp : allComponents)
-        {
-            if (comp)
-            {
-                TEMatrix4 model = GameplayUtils::ResolveWorldTransform(entityManager, entity, comp);
-                comp->OnRender(m_Renderer2D.get(), model, nullptr);
-            }
-        }
-    }
-
-    m_Renderer2D->EndFrame();
+    activeScene->OnRenderRuntime(m_Renderer2D.get(), width, height);
 }
 
 void RuntimeLayer::OnTimeGUIRender()

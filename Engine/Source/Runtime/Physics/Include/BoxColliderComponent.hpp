@@ -3,15 +3,25 @@
 #include "ComponentRegistry.hpp"
 #include "Renderer2D.hpp"
 
+TE_CLASS(Component, DisplayName = "Box Collider Component")
 class BoxColliderComponent : public CollisionComponent
 {
 public:
     GENERATED_BODY(BoxColliderComponent)
 
-    T_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
-    T_PROPERTY(TEVector2, Size, "Size", TEVector2(1.0f, 1.0f))
+    TE_PROPERTY(DisplayName = "Offset", Category = "Collision")
+    TEVector2 Offset = TEVector2(0.0f, 0.0f);
+
+    TE_PROPERTY(DisplayName = "Size", Category = "Collision")
+    TEVector2 Size = TEVector2(1.0f, 1.0f);
 
     BoxColliderComponent() { shape.type = CollisionType::AABB; }
+
+    TE_FUNCTION()
+    void SetBoxSize(const TEVector2 &size) { Size = size; }
+
+    TE_FUNCTION()
+    TEVector2 GetBoxSize() const { return Size; }
 
     virtual TEString GetClassName() const override { return StaticClassName; }
 
@@ -29,17 +39,22 @@ public:
     {
         if (!renderer)
             return;
-        TEVector4 pos4 = worldTransform * TEVector4(Offset.x, Offset.y, 0.0f, 1.0f);
-        renderer->SubmitRectOutline(TEVector2(pos4.x, pos4.y), Size, 1.5f, TEColor(0.0f, 1.0f, 0.0f, 0.75f));
+        const float kThickness = 0.03f;
+        const float hx = Size.x * 0.5f;
+        const float hy = Size.y * 0.5f;
+        TEVector4 c0 = worldTransform * TEVector4(Offset.x - hx, Offset.y - hy, 0.0f, 1.0f);
+        TEVector4 c1 = worldTransform * TEVector4(Offset.x + hx, Offset.y - hy, 0.0f, 1.0f);
+        TEVector4 c2 = worldTransform * TEVector4(Offset.x + hx, Offset.y + hy, 0.0f, 1.0f);
+        TEVector4 c3 = worldTransform * TEVector4(Offset.x - hx, Offset.y + hy, 0.0f, 1.0f);
+        TEColor col = isTrigger ? TEColor(1.0f, 0.85f, 0.15f, 0.90f) : TEColor(0.20f, 0.95f, 0.35f, 0.90f);
+        renderer->DrawLine(TEVector2(c0.x, c0.y), TEVector2(c1.x, c1.y), kThickness, col);
+        renderer->DrawLine(TEVector2(c1.x, c1.y), TEVector2(c2.x, c2.y), kThickness, col);
+        renderer->DrawLine(TEVector2(c2.x, c2.y), TEVector2(c3.x, c3.y), kThickness, col);
+        renderer->DrawLine(TEVector2(c3.x, c3.y), TEVector2(c0.x, c0.y), kThickness, col);
     }
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(BoxColliderComponent, "Box Collider Component")
-T_REGISTER_PROPERTY(BoxColliderComponent, TEVector2, Offset, "Offset")
-T_REGISTER_PROPERTY(BoxColliderComponent, TEVector2, Size, "Size")
-T_REGISTER_PROPERTY(BoxColliderComponent, bool, isStatic, "Is Static")
-T_REGISTER_PROPERTY(BoxColliderComponent, bool, isTrigger, "Is Trigger")
-T_REGISTER_PRESET(BoxColliderComponent, "Box Collider 2D", "Physics & Collisions",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<BoxColliderComponent>(id); })
+TE_REGISTER_PRESET(BoxColliderComponent, "Box Collider 2D", "Physics & Collisions",
+                   [](EntityID id, EntityManager *em) { em->AddComponent<BoxColliderComponent>(id); })
 #endif

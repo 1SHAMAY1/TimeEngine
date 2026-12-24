@@ -56,4 +56,40 @@ void MetalDestroyTexture(void *texture)
 #endif
 }
 
+void MetalUpdateTextureParameters(void *texture, void **ioSampler, int filterMode, int wrapMode, bool generateMipmaps)
+{
+#ifdef TE_SUPPORT_METAL
+    if (!ioSampler)
+        return;
+
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    if (!device)
+        return;
+
+    MTLSamplerDescriptor *desc = [[MTLSamplerDescriptor alloc] init];
+    desc.minFilter = (filterMode == 1) ? MTLSamplerMinMagFilterNearest : MTLSamplerMinMagFilterLinear;
+    desc.magFilter = (filterMode == 1) ? MTLSamplerMinMagFilterNearest : MTLSamplerMinMagFilterLinear;
+    desc.mipFilter = generateMipmaps
+                         ? ((filterMode == 1) ? MTLSamplerMipFilterNearest : MTLSamplerMipFilterLinear)
+                         : MTLSamplerMipFilterNotMipmapped;
+
+    MTLSamplerAddressMode mode = MTLSamplerAddressModeRepeat;
+    if (wrapMode == 1)
+        mode = MTLSamplerAddressModeClampToEdge;
+    else if (wrapMode == 2)
+        mode = MTLSamplerAddressModeMirrorRepeat;
+    desc.sAddressMode = mode;
+    desc.tAddressMode = mode;
+    desc.rAddressMode = mode;
+
+    id<MTLSamplerState> sampler = [device newSamplerStateWithDescriptor:desc];
+    if (*ioSampler)
+    {
+        id<MTLSamplerState> oldSampler = (__bridge_transfer id<MTLSamplerState>)(*ioSampler);
+        oldSampler = nil;
+    }
+    *ioSampler = (__bridge_retained void *)sampler;
+#endif
+}
+
 }

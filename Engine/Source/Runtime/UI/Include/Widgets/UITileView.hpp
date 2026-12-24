@@ -1,7 +1,6 @@
 #pragma once
 #include "Texture.hpp"
 #include "UIWidget.hpp"
-#include <functional>
 
 struct UITileItem
 {
@@ -11,7 +10,8 @@ struct UITileItem
     TEString BadgeText;
     TEVector4 BadgeColor = {0.3f, 0.5f, 0.9f, 1.0f};
     TERef<Texture> IconTexture = nullptr;
-    std::function<void(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)> CustomDrawIcon = nullptr;
+    TEFunction<void(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)> CustomDrawIcon = nullptr;
+    bool IsDirty = false;
     void *UserData = nullptr;
 };
 
@@ -29,13 +29,13 @@ public:
     void SetSelectedItem(const TEString &id)
     {
         m_SelectedIDs.Clear();
-        if (!id.empty())
+        if (!id.IsEmpty())
             m_SelectedIDs.Add(id);
         m_LastClickedID = id;
     }
     void AddSelectedItem(const TEString &id)
     {
-        if (!id.empty())
+        if (!id.IsEmpty())
             m_SelectedIDs.Add(id);
         m_LastClickedID = id;
     }
@@ -71,11 +71,11 @@ public:
 
     void DrawSelf() override;
 
-    std::function<void(const UITileItem &)> OnItemClicked;
-    std::function<void(const UITileItem &)> OnItemDoubleClicked;
-    std::function<void(const UITileItem &)> OnItemContextMenu;
-    std::function<void(const UITileItem &)> OnItemDragSource;
-    std::function<void(const UITileItem &)> OnItemDropTarget;
+    TEFunction<void(const UITileItem &)> OnItemClicked;
+    TEFunction<void(const UITileItem &)> OnItemDoubleClicked;
+    TEFunction<void(const UITileItem &)> OnItemContextMenu;
+    TEFunction<void(const UITileItem &)> OnItemDragSource;
+    TEFunction<void(const UITileItem &)> OnItemDropTarget;
 
 private:
     TEVector2 m_TileSize;

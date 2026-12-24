@@ -1,8 +1,7 @@
 #include "PreRequisites.h"
 #include "Renderer/OpenGLES/OpenGLESShader.hpp"
 #include "Log.h"
-#include <glad/glad.h>
-#include <iostream>
+#include <GLES3/gl3.h>
 
 static uint32_t CompileGLESShader(uint32_t type, const TEString &source)
 {

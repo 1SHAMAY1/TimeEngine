@@ -60,7 +60,7 @@ void TerminalPanel::ExecuteSystemCLI(const TEString &cmd)
     }
 }
 
-void TerminalPanel::ExecuteTerminalCommand(const TEString &commandLine, Ref<EditorLayer> editor)
+void TerminalPanel::ExecuteTerminalCommand(const TEString &commandLine, TERef<EditorLayer> editor)
 {
     TEString trimmed = commandLine.Trim();
     if (trimmed.IsEmpty())
@@ -145,7 +145,7 @@ void TerminalPanel::ExecuteTerminalCommand(const TEString &commandLine, Ref<Edit
     }
 }
 
-void TerminalPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
+void TerminalPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 {
     if (!editor || !m_Visible)
         return;
@@ -253,9 +253,11 @@ void TerminalPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
                                  msg.Level.c_str(), msg.Message.c_str());
         }
 
-        if (m_AutoScrollLogs)
+        // Only auto-scroll to bottom on first appearance or when NEW log messages arrive
+        if (m_FirstLogsFrame || (m_AutoScrollLogs && messages.Size() > m_PreviousLogCount))
         {
             TimeGUI::SetScrollHereY(1.0f);
+            m_FirstLogsFrame = false;
         }
         m_PreviousLogCount = messages.Size();
 
@@ -288,7 +290,7 @@ void TerminalPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
             }
         }
 
-        if (m_AutoScrollShell || m_ScrollShellToBottom)
+        if (m_ScrollShellToBottom)
         {
             TimeGUI::SetScrollHereY(1.0f);
             m_ScrollShellToBottom = false;

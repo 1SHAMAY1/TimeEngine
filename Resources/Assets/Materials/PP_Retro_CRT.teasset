@@ -1,0 +1,10 @@
+Material: PP_Retro_CRT
+Domain: PostProcess
+EvalMode: GPU
+BlendMode: Opaque
+CullMode: None
+DepthTest: false
+DepthWrite: false
+BaseColor: 1.0 1.0 1.0 1.0
+Param: ScanlineIntensity|float|0.35
+Param: Curvature|float|0.12

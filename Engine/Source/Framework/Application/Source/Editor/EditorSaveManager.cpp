@@ -1,7 +1,6 @@
 #include "PreRequisites.h"
 #include "EditorSaveManager.hpp"
 #include "Log.h"
-#include <algorithm>
 
 static TEMap<TEString, TERef<ISavable>> &GetSavablesMap()
 {
@@ -190,12 +189,12 @@ void EditorSaveManager::Clear()
 
 // ── Save Prompt Dispatch ────────────────────────────────────────────────────
 
-static std::function<void(bool)> s_SavePromptCallback = nullptr;
-static std::function<void(std::function<void()>)> s_SavePromptWithActionCallback = nullptr;
+static TEFunction<void(bool)> s_SavePromptCallback = nullptr;
+static TEFunction<void(TEFunction<void()>)> s_SavePromptWithActionCallback = nullptr;
 
-void EditorSaveManager::SetSavePromptCallback(std::function<void(bool)> onRequest) { s_SavePromptCallback = onRequest; }
+void EditorSaveManager::SetSavePromptCallback(TEFunction<void(bool)> onRequest) { s_SavePromptCallback = onRequest; }
 
-void EditorSaveManager::SetSavePromptWithActionCallback(std::function<void(std::function<void()>)> onRequest)
+void EditorSaveManager::SetSavePromptWithActionCallback(TEFunction<void(TEFunction<void()>)> onRequest)
 {
     s_SavePromptWithActionCallback = onRequest;
 }
@@ -208,7 +207,7 @@ void EditorSaveManager::RequestSavePrompt(bool isAppExit)
         TE_CORE_WARN("[EditorSaveManager] RequestSavePrompt called but no save prompt callback registered.");
 }
 
-void EditorSaveManager::RequestSavePromptWithAction(std::function<void()> onProceed)
+void EditorSaveManager::RequestSavePromptWithAction(TEFunction<void()> onProceed)
 {
     if (s_SavePromptWithActionCallback)
         s_SavePromptWithActionCallback(onProceed);

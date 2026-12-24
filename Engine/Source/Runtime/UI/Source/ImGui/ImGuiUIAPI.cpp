@@ -1,21 +1,12 @@
 #include "PreRequisites.h"
 #include "ImGuiUIAPI.hpp"
+#include "IImGuiRenderBackend.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
 #include "RendererContext.hpp"
 #include "GraphicsAPI.hpp"
 #include "IWindow.hpp"
 #include "backends/imgui_impl_glfw.h"
-#ifdef TE_SUPPORT_OPENGL
-#include "backends/imgui_impl_opengl3.h"
-#endif
-#ifdef TE_SUPPORT_METAL
-#include "ImGuiMetalBackend.hpp"
-#endif
-#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
-#include "backends/imgui_impl_dx11.h"
-#include "Renderer/DirectX11/DirectX11RendererAPI.hpp"
-#endif
 #include "imgui.h"
 #include "imgui_internal.h"
 #include <GLFW/glfw3.h>
@@ -57,6 +48,36 @@ bool ImGuiUIAPI::Init(void *nativeWindow)
 
     ImGui::StyleColorsDark();
 
+    // High-DPI Supersampled Typography Setup
+    ImFontConfig fontConfig;
+    fontConfig.OversampleH = 3;
+    fontConfig.OversampleV = 3;
+    fontConfig.PixelSnapH = false;
+
+    static const char *s_FontCandidates[] = {"ThirdParty/IMGUI/ImGui/misc/fonts/Roboto-Medium.ttf",
+                                             "../ThirdParty/IMGUI/ImGui/misc/fonts/Roboto-Medium.ttf",
+                                             "Assets/Fonts/Roboto-Medium.ttf"};
+
+    ImFont *loadedFont = nullptr;
+    for (const char *candidate : s_FontCandidates)
+    {
+        if (TEFileSystem::Exists(candidate))
+        {
+            loadedFont = io.Fonts->AddFontFromFileTTF(candidate, 15.0f, &fontConfig);
+            if (loadedFont)
+            {
+                io.FontDefault = loadedFont;
+                TE_CORE_INFO("ImGuiUIAPI: Loaded high-DPI typography from '{0}'", candidate);
+                break;
+            }
+        }
+    }
+
+    if (!loadedFont)
+    {
+        io.Fonts->AddFontDefault(&fontConfig);
+    }
+
     ImGuiStyle &style = ImGui::GetStyle();
     style.Colors[ImGuiCol_InputTextCursor] = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
     if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
@@ -77,7 +98,7 @@ bool ImGuiUIAPI::Init(void *nativeWindow)
 
     if (currentAPI == GraphicsAPI::OpenGL || currentAPI == GraphicsAPI::OpenGLES)
     {
-#ifdef TE_SUPPORT_OPENGL
+#if defined(TE_SUPPORT_OPENGL) || defined(TE_SUPPORT_OPENGLES)
         glfwInitSuccess = ImGui_ImplGlfw_InitForOpenGL(window, true);
 #else
         glfwInitSuccess = ImGui_ImplGlfw_InitForOther(window, true);
@@ -93,17 +114,6 @@ bool ImGuiUIAPI::Init(void *nativeWindow)
         TE_CORE_ERROR("ImGuiUIAPI: ImGui_ImplGlfw initialization failed.");
         return false;
     }
-
-#ifdef TE_SUPPORT_METAL
-    if (currentAPI == GraphicsAPI::Metal)
-    {
-        if (!ImGui_InitMetalBackend(window))
-        {
-            TE_CORE_ERROR("ImGuiUIAPI: ImGui_InitMetalBackend failed.");
-            return false;
-        }
-    }
-#endif
 
     m_Initialized = true;
     SyncStyleFromImGui();
@@ -209,12 +219,8 @@ void ImGuiUIAPI::Shutdown()
     if (!m_Initialized)
         return;
 
-    if (m_RenderInitialized)
-        ShutdownRenderBackend();
+    ShutdownRenderBackend();
 
-#ifdef TE_SUPPORT_METAL
-    ImGui_ShutdownMetalBackend();
-#endif
     ImGui_ImplGlfw_Shutdown();
     if (m_Context)
     {
@@ -228,91 +234,27 @@ void ImGuiUIAPI::Shutdown()
 
 bool ImGuiUIAPI::InitRenderBackend()
 {
-    if (m_RenderInitialized)
+    if (m_RenderBackend)
         return true;
 
     GraphicsAPI currentAPI = RendererContext::GetAPI();
-
-    if (currentAPI == GraphicsAPI::DirectX11)
+    m_RenderBackend = IImGuiRenderBackend::Create(currentAPI);
+    if (!m_RenderBackend)
     {
-#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
-        DX11Context &ctx = DX11Context::Get();
-        if (!ctx.Device || !ctx.DeviceContext)
-        {
-            TE_CORE_ERROR("ImGuiUIAPI: DX11 device not ready for ImGui render backend init.");
-            return false;
-        }
-        if (!ImGui_ImplDX11_Init(ctx.Device, ctx.DeviceContext))
-        {
-            TE_CORE_ERROR("ImGuiUIAPI: ImGui_ImplDX11_Init failed.");
-            return false;
-        }
-        m_RenderInitialized = ImGui_ImplDX11_CreateDeviceObjects();
-        if (m_RenderInitialized)
-            TE_CORE_INFO("ImGuiUIAPI: DirectX11 render backend initialized.");
-        return m_RenderInitialized;
-#else
-        TE_CORE_ERROR("ImGuiUIAPI: DirectX 11 is not supported on this platform build.");
+        TE_CORE_ERROR("ImGuiUIAPI: failed to create render backend for API.");
         return false;
-#endif
-    }
-    else if (currentAPI == GraphicsAPI::OpenGL || currentAPI == GraphicsAPI::OpenGLES)
-    {
-#ifdef TE_SUPPORT_OPENGL
-        const char *glsl_version = (currentAPI == GraphicsAPI::OpenGLES) ? "#version 300 es" : "#version 410";
-        if (!ImGui_ImplOpenGL3_Init(glsl_version))
-        {
-            TE_CORE_ERROR("ImGuiUIAPI: ImGui_ImplOpenGL3_Init failed.");
-            return false;
-        }
-
-        m_RenderInitialized = ImGui_ImplOpenGL3_CreateDeviceObjects();
-        if (m_RenderInitialized)
-            TE_CORE_INFO("ImGuiUIAPI: OpenGL render backend initialized.");
-        return m_RenderInitialized;
-#else
-        TE_CORE_ERROR("ImGuiUIAPI: OpenGL is not supported on this platform build.");
-        return false;
-#endif
-    }
-    else if (currentAPI == GraphicsAPI::Metal)
-    {
-#ifdef TE_SUPPORT_METAL
-        m_RenderInitialized = true;
-        return true;
-#else
-        return false;
-#endif
     }
 
-    return false;
+    return m_RenderBackend->Init(nullptr);
 }
 
 void ImGuiUIAPI::ShutdownRenderBackend()
 {
-    if (!m_RenderInitialized)
-        return;
-
-    GraphicsAPI currentAPI = RendererContext::GetAPI();
-    if (currentAPI == GraphicsAPI::DirectX11)
+    if (m_RenderBackend)
     {
-#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
-        ImGui_ImplDX11_Shutdown();
-#endif
+        m_RenderBackend->Shutdown();
+        m_RenderBackend.Reset();
     }
-    else if (currentAPI == GraphicsAPI::OpenGL || currentAPI == GraphicsAPI::OpenGLES)
-    {
-#ifdef TE_SUPPORT_OPENGL
-        ImGui_ImplOpenGL3_Shutdown();
-#endif
-    }
-    else if (currentAPI == GraphicsAPI::Metal)
-    {
-#ifdef TE_SUPPORT_METAL
-        ImGui_ShutdownMetalBackend();
-#endif
-    }
-    m_RenderInitialized = false;
 }
 
 void ImGuiUIAPI::BindThreadContext()
@@ -324,24 +266,9 @@ void ImGuiUIAPI::BindThreadContext()
 void ImGuiUIAPI::PrepareFrame()
 {
     ImGui_ImplGlfw_NewFrame();
-    GraphicsAPI currentAPI = RendererContext::GetAPI();
-    if (currentAPI == GraphicsAPI::DirectX11)
+    if (m_RenderBackend)
     {
-#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
-        ImGui_ImplDX11_NewFrame();
-#endif
-    }
-    else if (currentAPI == GraphicsAPI::OpenGL || currentAPI == GraphicsAPI::OpenGLES)
-    {
-#ifdef TE_SUPPORT_OPENGL
-        ImGui_ImplOpenGL3_NewFrame();
-#endif
-    }
-    else if (currentAPI == GraphicsAPI::Metal)
-    {
-#ifdef TE_SUPPORT_METAL
-        ImGui_PrepareMetalFrame();
-#endif
+        m_RenderBackend->PrepareFrame();
     }
 }
 
@@ -350,10 +277,13 @@ void ImGuiUIAPI::BeginFrame(uint32_t width, uint32_t height)
     BindThreadContext();
 
     ImGuiIO &io = ImGui::GetIO();
-    if (width > 0 && height > 0)
+    if (io.DisplaySize.x <= 0.0f || io.DisplaySize.y <= 0.0f)
     {
-        io.DisplaySize = ImVec2(static_cast<float>(width), static_cast<float>(height));
-        io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+        if (width > 0 && height > 0)
+        {
+            io.DisplaySize = ImVec2(StaticCast<float>(width), StaticCast<float>(height));
+            io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+        }
     }
 
     SyncStyleToImGui();
@@ -365,14 +295,17 @@ void ImGuiUIAPI::BeginFrame(uint32_t width, uint32_t height)
 void *ImGuiUIAPI::EndFrame(uint32_t width, uint32_t height)
 {
     ImGuiIO &io = ImGui::GetIO();
-    if (width > 0 && height > 0)
+    if (io.DisplaySize.x <= 0.0f || io.DisplaySize.y <= 0.0f)
     {
-        io.DisplaySize = ImVec2(static_cast<float>(width), static_cast<float>(height));
-        io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+        if (width > 0 && height > 0)
+        {
+            io.DisplaySize = ImVec2(StaticCast<float>(width), StaticCast<float>(height));
+            io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+        }
     }
 
     ImGui::Render();
-    return static_cast<void *>(ImGui::GetDrawData());
+    return StaticCast<void *>(ImGui::GetDrawData());
 }
 
 void ImGuiUIAPI::RenderDrawData(void *drawData)
@@ -381,26 +314,9 @@ void ImGuiUIAPI::RenderDrawData(void *drawData)
         return;
 
     BindThreadContext();
-    auto *data = static_cast<ImDrawData *>(drawData);
-    GraphicsAPI currentAPI = RendererContext::GetAPI();
-
-    if (currentAPI == GraphicsAPI::DirectX11)
+    if (m_RenderBackend)
     {
-#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
-        ImGui_ImplDX11_RenderDrawData(data);
-#endif
-    }
-    else if (currentAPI == GraphicsAPI::OpenGL || currentAPI == GraphicsAPI::OpenGLES)
-    {
-#ifdef TE_SUPPORT_OPENGL
-        ImGui_ImplOpenGL3_RenderDrawData(data);
-#endif
-    }
-    else if (currentAPI == GraphicsAPI::Metal)
-    {
-#ifdef TE_SUPPORT_METAL
-        ImGui_RenderMetalDrawData(data);
-#endif
+        m_RenderBackend->RenderDrawData(drawData);
     }
 
     ImGuiIO &io = ImGui::GetIO();
@@ -450,7 +366,13 @@ void ImGuiUIAPI::End() { ImGui::End(); }
 
 bool ImGuiUIAPI::BeginChild(const TEString &strId, const TEVector2 &size, bool border, int flags)
 {
-    return ImGui::BeginChild(strId.c_str(), ToImVec2(size), border, (ImGuiWindowFlags)flags);
+    ImGuiChildFlags childFlags = border ? ImGuiChildFlags_Borders : ImGuiChildFlags_None;
+    if (flags & ImGuiWindowFlags_AlwaysAutoResize)
+    {
+        childFlags |= ImGuiChildFlags_AutoResizeY;
+        flags &= ~ImGuiWindowFlags_AlwaysAutoResize;
+    }
+    return ImGui::BeginChild(strId.c_str(), ToImVec2(size), childFlags, (ImGuiWindowFlags)flags);
 }
 
 void ImGuiUIAPI::EndChild() { ImGui::EndChild(); }
@@ -606,15 +528,14 @@ static ImGuiInputTextFlags ConvertInputTextFlags(int flags)
 // -------------------------------------------------------------------------
 bool ImGuiUIAPI::InputText(const TEString &label, TEString &value, int flags)
 {
-    TEString temp = value;
-    temp.Reserve(1024);
-    if (ImGui::InputText(label.c_str(), temp.Data(), temp.Capacity(), ConvertInputTextFlags(flags)))
+    TEFixedArray<char, 1024> buf{};
+    snprintf(buf.Data(), buf.Num(), "%s", value.c_str());
+    bool result = ImGui::InputText(label.c_str(), buf.Data(), buf.Num(), ConvertInputTextFlags(flags));
+    if (result || value != buf.Data())
     {
-        temp.SyncFromBuffer();
-        value = temp;
-        return true;
+        value = buf.Data();
     }
-    return false;
+    return result;
 }
 
 bool ImGuiUIAPI::InputText(const TEString &label, char *buf, size_t bufSize, int flags)
@@ -624,12 +545,14 @@ bool ImGuiUIAPI::InputText(const TEString &label, char *buf, size_t bufSize, int
 
 bool ImGuiUIAPI::InputTextWithHint(const TEString &label, const TEString &hint, TEString &value, int flags)
 {
-    TEString temp = value;
-    temp.Reserve(1024);
-    bool result = ImGui::InputTextWithHint(label.c_str(), hint.c_str(), temp.Data(), temp.Capacity(),
-                                           ConvertInputTextFlags(flags));
-    temp.SyncFromBuffer();
-    value = temp;
+    TEFixedArray<char, 1024> buf{};
+    snprintf(buf.Data(), buf.Num(), "%s", value.c_str());
+    bool result =
+        ImGui::InputTextWithHint(label.c_str(), hint.c_str(), buf.Data(), buf.Num(), ConvertInputTextFlags(flags));
+    if (result || value != buf.Data())
+    {
+        value = buf.Data();
+    }
     return result;
 }
 
@@ -640,16 +563,18 @@ bool ImGuiUIAPI::InputTextWithHint(const TEString &label, const char *hint, char
 
 bool ImGuiUIAPI::InputTextMultiline(const TEString &label, TEString &value, const TEVector2 &size, int flags)
 {
-    TEString temp = value;
-    temp.Reserve(4096);
-    if (ImGui::InputTextMultiline(label.c_str(), temp.Data(), temp.Capacity(), ToImVec2(size),
-                                  ConvertInputTextFlags(flags)))
+    TEArray<uint8_t> buf;
+    size_t needed = (std::max)(value.Length() + 1024, static_cast<size_t>(4096));
+    buf.Resize(needed, 0);
+    snprintf(reinterpret_cast<char *>(buf.Data()), buf.Num(), "%s", value.c_str());
+    bool result = ImGui::InputTextMultiline(label.c_str(), reinterpret_cast<char *>(buf.Data()), buf.Num(),
+                                            ToImVec2(size), ConvertInputTextFlags(flags));
+    const char *newText = reinterpret_cast<const char *>(buf.Data());
+    if (result || value != newText)
     {
-        temp.SyncFromBuffer();
-        value = temp;
-        return true;
+        value = newText;
     }
-    return false;
+    return result;
 }
 
 bool ImGuiUIAPI::InputTextMultiline(const TEString &label, char *buf, size_t bufSize, const TEVector2 &size, int flags)
@@ -714,15 +639,49 @@ bool ImGuiUIAPI::Selectable(const TEString &label, bool *selected, int flags, co
 void ImGuiUIAPI::Image(void *userTextureId, const TEVector2 &size, const TEVector2 &uv0, const TEVector2 &uv1,
                        const TEVector4 &tintCol)
 {
-    ImGui::ImageWithBg((ImTextureID)(size_t)userTextureId, ToImVec2(size), ToImVec2(uv0), ToImVec2(uv1),
-                       ImVec4(0, 0, 0, 0), ToImVec4(tintCol));
+    if (!userTextureId)
+    {
+        ImGui::Dummy(ToImVec2(size));
+        return;
+    }
+
+    void *textureID = m_RenderBackend ? m_RenderBackend->GetTextureID(userTextureId) : userTextureId;
+    if (!textureID)
+    {
+        ImGui::Dummy(ToImVec2(size));
+        return;
+    }
+
+    ImGui::ImageWithBg(StaticCast<ImTextureID>(ReinterpretCast<uintptr_t>(textureID)), ToImVec2(size), ToImVec2(uv0),
+                       ToImVec2(uv1), ImVec4(0, 0, 0, 0), ToImVec4(tintCol));
 }
 
 bool ImGuiUIAPI::ImageButton(const TEString &strId, void *userTextureId, const TEVector2 &size, const TEVector2 &uv0,
                              const TEVector2 &uv1)
 {
-    return ImGui::ImageButton(strId.c_str(), (ImTextureID)(size_t)userTextureId, ToImVec2(size), ToImVec2(uv0),
-                              ToImVec2(uv1));
+    if (!userTextureId)
+    {
+        ImGui::Dummy(ToImVec2(size));
+        return false;
+    }
+
+    void *textureID = m_RenderBackend ? m_RenderBackend->GetTextureID(userTextureId) : userTextureId;
+    if (!textureID)
+    {
+        ImGui::Dummy(ToImVec2(size));
+        return false;
+    }
+
+    return ImGui::ImageButton(strId.c_str(), StaticCast<ImTextureID>(ReinterpretCast<uintptr_t>(textureID)),
+                              ToImVec2(size), ToImVec2(uv0), ToImVec2(uv1));
+}
+
+void ImGuiUIAPI::InvalidateTexture(void *userTextureId)
+{
+    if (m_RenderBackend && userTextureId)
+    {
+        m_RenderBackend->InvalidateTexture(userTextureId);
+    }
 }
 
 // -------------------------------------------------------------------------
@@ -1021,6 +980,9 @@ TEVector2 ImGuiUIAPI::GetMouseDragDelta(int button, float lock_threshold)
 }
 void ImGuiUIAPI::ResetMouseDragDelta(int button) { ImGui::ResetMouseDragDelta((ImGuiMouseButton)button); }
 bool ImGuiUIAPI::IsAnyItemHovered() { return ImGui::IsAnyItemHovered(); }
+static_assert((int)TimeGUIKey_A == (int)ImGuiKey_A, "TimeGUIKey_A must match ImGuiKey_A");
+static_assert((int)TimeGUIKey_Z == (int)ImGuiKey_Z, "TimeGUIKey_Z must match ImGuiKey_Z");
+static_assert((int)TimeGUIKey_F2 == (int)ImGuiKey_F2, "TimeGUIKey_F2 must match ImGuiKey_F2");
 bool ImGuiUIAPI::IsKeyPressed(int key) { return ImGui::IsKeyPressed((ImGuiKey)key); }
 double ImGuiUIAPI::GetTime() { return ImGui::GetTime(); }
 TEVector2 ImGuiUIAPI::CalcTextSize(const TEString &text) { return FromImVec2(ImGui::CalcTextSize(text.c_str())); }
@@ -1116,9 +1078,29 @@ void ImGuiUIAPI::DrawListAddImage(void *drawList, void *texture_id, const TEVect
                                   const TEVector2 &uv_min, const TEVector2 &uv_max, unsigned int col)
 {
     auto *dl = static_cast<ImDrawList *>(drawList);
-    if (dl)
-        dl->AddImage((ImTextureID)texture_id, ToImVec2(p_min), ToImVec2(p_max), ToImVec2(uv_min), ToImVec2(uv_max),
-                     (ImU32)col);
+    if (!dl || !texture_id)
+        return;
+
+    void *resolvedID = m_RenderBackend ? m_RenderBackend->GetTextureID(texture_id) : texture_id;
+    if (!resolvedID)
+        return;
+
+    dl->AddImage(StaticCast<ImTextureID>(ReinterpretCast<uintptr_t>(resolvedID)), ToImVec2(p_min), ToImVec2(p_max),
+                 ToImVec2(uv_min), ToImVec2(uv_max), (ImU32)col);
+}
+
+void ImGuiUIAPI::DrawListSetSamplerNearest(void *drawList, bool nearest)
+{
+    auto *dl = static_cast<ImDrawList *>(drawList);
+    if (!dl)
+        return;
+
+    ImGuiPlatformIO &platformIO = ImGui::GetPlatformIO();
+    ImDrawCallback cb = nearest ? platformIO.DrawCallback_SetSamplerNearest : platformIO.DrawCallback_SetSamplerLinear;
+    if (cb)
+    {
+        dl->AddCallback(cb, nullptr);
+    }
 }
 
 void ImGuiUIAPI::DrawListAddBezierCubic(void *drawList, const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3,
@@ -1184,8 +1166,14 @@ void ImGuiUIAPI::DrawListAddQuadFilled(void *drawList, const TEVector2 &p1, cons
 void ImGuiUIAPI::DrawListPushTextureID(void *drawList, void *texture_id)
 {
     auto *dl = static_cast<ImDrawList *>(drawList);
-    if (dl)
-        dl->PushTextureID(ImTextureRef((ImTextureID)(uintptr_t)texture_id));
+    if (!dl || !texture_id)
+        return;
+
+    void *resolvedID = m_RenderBackend ? m_RenderBackend->GetTextureID(texture_id) : texture_id;
+    if (!resolvedID)
+        return;
+
+    dl->PushTextureID(ImTextureRef(StaticCast<ImTextureID>(ReinterpretCast<uintptr_t>(resolvedID))));
 }
 
 void *ImGuiUIAPI::DrawListCreate()
@@ -1212,12 +1200,11 @@ void ImGuiUIAPI::DrawListRender(void *drawList, const TEVector2 &displaySize)
     drawData.DisplayPos = ImVec2(0.0f, 0.0f);
     drawData.DisplaySize = ToImVec2(displaySize);
     drawData.FramebufferScale = ImVec2(1.0f, 1.0f);
-#ifdef TE_SUPPORT_OPENGL
-    ImGui_ImplOpenGL3_RenderDrawData(&drawData);
-#endif
-#ifdef TE_SUPPORT_METAL
-    ImGui_RenderMetalDrawData(&drawData);
-#endif
+
+    if (m_RenderBackend)
+    {
+        m_RenderBackend->RenderDrawData(&drawData);
+    }
 }
 
 int ImGuiUIAPI::DrawListGetVertexCount(void *drawList)

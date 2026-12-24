@@ -31,21 +31,24 @@ void MathEngine::Initialize(MathBackendType backend)
     m_CurrentBackendType = backend;
     m_ActiveBackend = MathAPI::Create(backend);
     m_Initialized = true;
-    TE_CORE_INFO("MathEngine initialized with backend: {0}", (int)backend);
+    TE_CORE_INFO("MathEngine initialized with backend: {0}", MathBackendTypeToString(backend));
 }
 
 void MathEngine::Shutdown()
 {
+    if (!m_Initialized)
+        return;
+
+    TE_CORE_INFO("MathEngine ({0}) shut down.", MathBackendTypeToString(m_CurrentBackendType));
     m_ActiveBackend.reset();
     m_Initialized = false;
-    TE_CORE_INFO("MathEngine shut down.");
 }
 
 void MathEngine::SetBackend(MathBackendType backend)
 {
     m_CurrentBackendType = backend;
     m_ActiveBackend = MathAPI::Create(backend);
-    TE_CORE_INFO("MathEngine switched backend to: {0}", (int)backend);
+    TE_CORE_INFO("MathEngine switched backend to: {0}", MathBackendTypeToString(backend));
 }
 
 MathBackendType MathEngine::GetBackendType() const { return m_CurrentBackendType; }

@@ -12,7 +12,7 @@ set "SCRIPT_DIR=%ROOT_DIR%\Scripts\Windows\MinGW"
 echo [INFO] Cleaning previous build artifacts, CMake, and Makefile/project files...
 
 rd /s /q "%ROOT_DIR%\Artifacts\Bin" >nul 2>&1
-rd /s /q "%ROOT_DIR%\Artifacts\Bin-Intermediate" >nul 2>&1
+rd /s /q "%ROOT_DIR%\Artifacts\Intermediate" >nul 2>&1
 
 rd /s /q "%ROOT_DIR%\ThirdParty\Customizable_Logger\build" >nul 2>&1
 rd /s /q "%ROOT_DIR%\ThirdParty\Customizable_Logger\bin" >nul 2>&1
@@ -137,9 +137,34 @@ if %errorlevel% neq 0 (
 )
 cd "%ROOT_DIR%"
 
+:: Allow specifying graphics API via command-line argument or environment variable
+set "GRAPHICS_API=all"
+set "UI_BACKEND=all"
+for %%a in (%*) do (
+    if /i "%%a"=="dx11" set "GRAPHICS_API=dx11"
+    if /i "%%a"=="opengl" set "GRAPHICS_API=opengl"
+    if /i "%%a"=="vulkan" set "GRAPHICS_API=vulkan"
+    if /i "%%a"=="opengles" set "GRAPHICS_API=opengles"
+    if /i "%%a"=="metal" set "GRAPHICS_API=metal"
+    if /i "%%a"=="all" set "GRAPHICS_API=all"
+    if /i "%%a"=="--graphics-api=dx11" set "GRAPHICS_API=dx11"
+    if /i "%%a"=="--graphics-api=opengl" set "GRAPHICS_API=opengl"
+    if /i "%%a"=="--graphics-api=vulkan" set "GRAPHICS_API=vulkan"
+    if /i "%%a"=="--graphics-api=opengles" set "GRAPHICS_API=opengles"
+    if /i "%%a"=="--graphics-api=metal" set "GRAPHICS_API=metal"
+    if /i "%%a"=="--graphics-api=all" set "GRAPHICS_API=all"
+    if /i "%%a"=="imgui" set "UI_BACKEND=imgui"
+    if /i "%%a"=="forgeui" set "UI_BACKEND=forgeui"
+    if /i "%%a"=="--ui-backend=imgui" set "UI_BACKEND=imgui"
+    if /i "%%a"=="--ui-backend=forgeui" set "UI_BACKEND=forgeui"
+    if /i "%%a"=="--ui-backend=all" set "UI_BACKEND=all"
+)
+echo [INFO] Target Graphics API: %GRAPHICS_API%
+echo [INFO] Target UI Backend: %UI_BACKEND%
+
 :: ========== Premake ==========
-echo [=== Generating Makefiles with Premake... ===]
-ThirdParty\Premake\Windows\premake5.exe gmake2
+echo [=== Generating Makefiles with Premake (Graphics API: %GRAPHICS_API%, UI Backend: %UI_BACKEND%)... ===]
+ThirdParty\Premake\Windows\premake5.exe --graphics-api=%GRAPHICS_API% --ui-backend=%UI_BACKEND% gmake2
 if %errorlevel% neq 0 (
     echo [ERROR] Premake generation failed.
     pause

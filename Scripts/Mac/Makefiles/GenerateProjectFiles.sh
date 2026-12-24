@@ -9,7 +9,7 @@ echo "[≡ Generating TimeEngine Makefiles: Clean + CMake + Premake]"
 # Inline Clean
 echo "[🧹 Cleaning previous build artifacts, CMake, and project files...]"
 rm -rf "$ROOT_DIR/Artifacts/Bin"
-rm -rf "$ROOT_DIR/Artifacts/Bin-Intermediate"
+rm -rf "$ROOT_DIR/Artifacts/Intermediate"
 rm -rf "$ROOT_DIR/ThirdParty/Customizable_Logger/build"
 rm -rf "$ROOT_DIR/ThirdParty/Customizable_Logger/bin"
 rm -rf "$ROOT_DIR/ThirdParty/Customizable_Logger/lib"
@@ -65,7 +65,26 @@ if [ $? -ne 0 ]; then
 fi
 
 # Premake
-echo "[≡ Generating GNU Makefiles with Premake...]"
+GRAPHICS_API="all"
+UI_BACKEND="all"
+for arg in "$@"; do
+    case "$arg" in
+        dx11|opengl|vulkan|opengles|metal|all)
+            GRAPHICS_API="$arg"
+            ;;
+        --graphics-api=*)
+            GRAPHICS_API="${arg#*=}"
+            ;;
+        imgui|forgeui)
+            UI_BACKEND="$arg"
+            ;;
+        --ui-backend=*)
+            UI_BACKEND="${arg#*=}"
+            ;;
+    esac
+done
+
+echo "[≡ Generating GNU Makefiles with Premake (Graphics API: $GRAPHICS_API, UI Backend: $UI_BACKEND)...]"
 cd "$ROOT_DIR"
 
 PREMAKE_BIN=""
@@ -78,7 +97,7 @@ elif command -v premake5 &> /dev/null; then
 fi
 
 if [ -n "$PREMAKE_BIN" ]; then
-    "$PREMAKE_BIN" gmake2 --file=Premake5.lua
+    "$PREMAKE_BIN" --graphics-api="$GRAPHICS_API" --ui-backend="$UI_BACKEND" gmake2 --file=Premake5.lua
 else
     echo "[!] premake5 not found in ThirdParty/Premake/ or system PATH. Please install premake5 or ensure it is in your PATH."
     read -p "Press Enter to exit..."

@@ -10,6 +10,8 @@ struct ID3D11RenderTargetView;
 struct ID3D11DepthStencilView;
 struct ID3D11Texture2D;
 struct ID3D11BlendState;
+struct ID3D11DepthStencilState;
+struct ID3D11RasterizerState;
 
 // Central D3D11 device context shared by all DX11 resource classes.
 // Populated by DirectX11RendererAPI::InitWithWindow().
@@ -37,6 +39,7 @@ public:
     // Init() satisfies the RendererAPI interface (no-op for D3D11).
     // Call InitWithWindow() after the GLFW window is created to build the swap chain.
     virtual void Init() override;
+    virtual bool InitHeadless() override;
     void InitWithWindow(void *hwnd, uint32_t width, uint32_t height);
 
     virtual void SetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) override;
@@ -70,4 +73,8 @@ private:
     uint32_t m_ViewportW = 0;
     uint32_t m_ViewportH = 0;
     TEString m_GPUDescription;
+
+    ID3D11DepthStencilState *m_DepthStateEnabled = nullptr;
+    ID3D11DepthStencilState *m_DepthStateDisabled = nullptr;
+    ID3D11RasterizerState *m_RasterizerState = nullptr;
 };

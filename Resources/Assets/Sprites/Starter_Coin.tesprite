@@ -1,0 +1,5 @@
+Sprite: Starter_Coin
+TexturePath: Resources/Assets/Sprites/Starter_Collectibles.png
+UVMin: 0.0 0.0
+UVMax: 0.25 1.0
+Pivot: 0.5 0.5

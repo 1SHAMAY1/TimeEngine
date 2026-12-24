@@ -1,12 +1,11 @@
 #include "PreRequisites.h"
 #include "Log.h"
 #include "Settings/GeneralEngineSettings.hpp"
-#include <chrono>
-#include <cstdio>
-#include <cstdlib>
-#include <iomanip>
-#include <iostream>
-#include <mutex>
+#include "Utils/PlatformUtils.hpp"
+#include "Utils/TEFileSystem.hpp"
+#include <ctime>
+#include <stdio.h>
+#include <stdlib.h>
 
 #ifdef _WIN32
 #include <io.h>
@@ -24,7 +23,7 @@ bool Log::HasCoreLogger() { return s_CoreLogger != nullptr; }
 bool Log::HasClientLogger() { return s_ClientLogger != nullptr; }
 
 static TEArray<LogMessage> s_MessageBuffer;
-static std::mutex s_LogMutex;
+static TEMutex s_LogMutex;
 static constexpr size_t MAX_LOG_MESSAGES = 1000;
 
 static bool s_Initialized = false;
@@ -66,7 +65,7 @@ static TermCaps DetectTerminal()
 #pragma warning(push)
 #pragma warning(disable : 4996)
 #endif
-    const char *noColorEnv = std::getenv("NO_COLOR");
+    const char *noColorEnv = ::getenv("NO_COLOR");
     if (noColorEnv && noColorEnv[0] != '\0')
     {
         caps.ansi = false;
@@ -77,11 +76,11 @@ static TermCaps DetectTerminal()
 #endif
 #else
     caps.isTTY = (isatty(fileno(stdout)) != 0);
-    const char *term = std::getenv("TERM");
-    const char *colorterm = std::getenv("COLORTERM");
+    const char *term = ::getenv("TERM");
+    const char *colorterm = ::getenv("COLORTERM");
     caps.ansi = caps.isTTY && term && TEString(term) != "dumb";
     caps.truecolor = caps.ansi && colorterm && (TEString(colorterm) == "truecolor" || TEString(colorterm) == "24bit");
-    if (std::getenv("NO_COLOR"))
+    if (::getenv("NO_COLOR"))
     {
         caps.ansi = false;
         caps.truecolor = false;
@@ -103,10 +102,10 @@ static void PrintBanner(const TermCaps &caps)
     if (!caps.isTTY || !caps.ansi)
     {
         // Clean Plain-Text Fallback for redirected file output / non-ANSI terminals
-        std::printf("\n========================================================================\n");
-        std::printf("                     TIME ENGINE - Welcome to TimeEngine                \n");
-        std::printf("========================================================================\n\n");
-        std::fflush(stdout);
+        ::printf("\n========================================================================\n");
+        ::printf("                     TIME ENGINE - Welcome to TimeEngine                \n");
+        ::printf("========================================================================\n\n");
+        ::fflush(stdout);
         return;
     }
 
@@ -147,7 +146,7 @@ static void PrintBanner(const TermCaps &caps)
                                     TEString(yellow) + "                                 Welcome to TimeEngine" +
                                         reset};
 
-    std::printf("\n");
+    ::printf("\n");
     for (size_t y = 0; y < 14; y += 2)
     {
         size_t lineIdx = y / 2;
@@ -159,40 +158,37 @@ static void PrintBanner(const TermCaps &caps)
 
             if (top.empty && bot.empty)
             {
-                std::printf(" ");
+                ::printf(" ");
             }
             else
             {
                 if (!top.empty)
-                    std::printf("\033[38;2;%d;%d;%dm", top.r, top.g, top.b);
+                    ::printf("\033[38;2;%d;%d;%dm", top.r, top.g, top.b);
                 else
-                    std::printf("\033[39m");
+                    ::printf("\033[39m");
 
                 if (!bot.empty)
-                    std::printf("\033[48;2;%d;%d;%dm", bot.r, bot.g, bot.b);
+                    ::printf("\033[48;2;%d;%d;%dm", bot.r, bot.g, bot.b);
                 else
-                    std::printf("\033[49m");
+                    ::printf("\033[49m");
 
-                std::printf("▀");
+                ::printf("▀");
             }
         }
-        std::printf("%s   ", reset);
+        ::printf("%s   ", reset);
 
         // Print corresponding title line
-        if (lineIdx < titleLines.size())
-            std::printf("%s", titleLines[lineIdx].c_str());
+        if (lineIdx < titleLines.Num())
+            ::printf("%s", titleLines[lineIdx].c_str());
 
-        std::printf("\n");
+        ::printf("\n");
     }
 
-    std::printf("\033[36m----------------------------------------------------------------------------------------------"
-                "---------------------%s\n\n",
-                reset);
-    std::fflush(stdout);
+    ::printf("\033[36m----------------------------------------------------------------------------------------------"
+             "---------------------%s\n\n",
+             reset);
+    ::fflush(stdout);
 }
-
-#include "Utils/PlatformUtils.hpp"
-#include "Utils/TEFileSystem.hpp"
 
 static TEString ResolveEngineLogsDirectory()
 {
@@ -264,6 +260,31 @@ void Log::Init(bool logToFile, const TEString &file, bool silentBanner)
     s_ClientLogger->registerLevel("CRITICAL", "\033[41m");
 }
 
+void Log::Shutdown()
+{
+    if (!s_Initialized)
+        return;
+
+    {
+        TELockGuard<TEMutex> lock(s_LogMutex);
+        s_MessageBuffer.Empty();
+    }
+
+    if (s_ClientLogger)
+    {
+        s_ClientLogger->flush();
+        s_ClientLogger.reset();
+    }
+
+    if (s_CoreLogger)
+    {
+        s_CoreLogger->flush();
+        s_CoreLogger.reset();
+    }
+
+    s_Initialized = false;
+}
+
 void Log::SetProjectLogDirectory(const TEString &projectLogDir)
 {
     if (projectLogDir.IsEmpty())
@@ -283,47 +304,42 @@ void Log::SetProjectLogDirectory(const TEString &projectLogDir)
 
 void Log::AddMessage(const TEString &category, const TEString &message, const TEString &level)
 {
-    std::lock_guard<std::mutex> lock(s_LogMutex);
+    TELockGuard<TEMutex> lock(s_LogMutex);
 
-    auto now = std::chrono::system_clock::now();
-    auto in_time_t = std::chrono::system_clock::to_time_t(now);
-    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
-
+    time_t in_time_t = ::time(nullptr);
     struct tm buf;
 #ifdef _WIN32
     localtime_s(&buf, &in_time_t);
 #else
     localtime_r(&in_time_t, &buf);
 #endif
-    TEString timeStr;
-    timeStr.Reserve(64);
-    std::strftime(timeStr.Data(), 64, "%Y-%m-%d %H:%M:%S", &buf);
-
-    TEString msStr = "." + TEString::FromInt((int)ms.count());
+    TEFixedArray<char, 64> timeBuf{};
+    ::strftime(timeBuf.Data(), timeBuf.Num(), "%Y-%m-%d %H:%M:%S", &buf);
+    TEString timeStr = timeBuf.Data();
 
     LogMessage msg;
-    msg.Timestamp = timeStr.c_str() + msStr;
+    msg.Timestamp = timeStr;
     msg.Category = category;
     msg.Message = message;
     msg.Level = level;
 
-    s_MessageBuffer.push_back(std::move(msg));
-    if (s_MessageBuffer.size() > MAX_LOG_MESSAGES)
+    s_MessageBuffer.Add(TEMove(msg));
+    if (s_MessageBuffer.Num() > MAX_LOG_MESSAGES)
     {
-        s_MessageBuffer.erase(s_MessageBuffer.begin());
+        s_MessageBuffer.RemoveAt(0);
     }
 }
 
 TEArray<LogMessage> Log::GetMessageBuffer()
 {
-    std::lock_guard<std::mutex> lock(s_LogMutex);
+    TELockGuard<TEMutex> lock(s_LogMutex);
     return s_MessageBuffer;
 }
 
 void Log::ClearMessageBuffer()
 {
-    std::lock_guard<std::mutex> lock(s_LogMutex);
-    s_MessageBuffer.clear();
+    TELockGuard<TEMutex> lock(s_LogMutex);
+    s_MessageBuffer.Empty();
 }
 
 bool Log::ShouldLog(const TEString &category, const TEString &level)

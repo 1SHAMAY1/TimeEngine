@@ -30,6 +30,7 @@ struct TE_API AudioPlayParams
     float MaxDistance = 50.0f;         // Distance where sound becomes silent
     float RollOff = 1.0f;              // Attenuation curve steepness
     AudioAttenuationModel Attenuation = AudioAttenuationModel::Inverse;
+    TEString BusName = "Master"; // AudioBus routing target
 };
 
 // Playback mode: non-blocking async or blocking sync
@@ -65,6 +66,15 @@ public:
     static void SetClipPosition(AudioClipHandle handle, const TEVector2 &pos);
     static void SetClipLoop(AudioClipHandle handle, bool loop);
 
+    // Static script reflection wrappers
+    static void PlayClip(AudioClipHandle handle) { Play(handle); }
+    static void PlayClipWithVolume(AudioClipHandle handle, float volume)
+    {
+        AudioPlayParams p;
+        p.Volume = volume;
+        Play(handle, p);
+    }
+
     // Procedural PCM Submission (used by TTS, synthesized instruments, audio generators)
     static void SubmitPCMFrames(const void *pFrames, uint64_t frameCount, uint32_t sampleRate = 44100,
                                 uint32_t channels = 2);
@@ -81,6 +91,23 @@ public:
 
     static void SetVoiceVolume(float volume);
     static float GetVoiceVolume();
+
+    // AudioBus routing & mixing
+    static void RegisterBus(const TEString &busName, const TEString &parentBusName = "Master", float volume = 1.0f,
+                            float pitch = 1.0f, bool muted = false, bool solo = false, int maxConcurrentVoices = 0,
+                            const TEString &duckingTargetBus = "", float duckingAmount = 0.0f);
+    static void SetBusVolume(const TEString &busName, float volume);
+    static float GetBusVolume(const TEString &busName);
+    static void SetBusMuted(const TEString &busName, bool muted);
+    static bool IsBusMuted(const TEString &busName);
+    static void SetBusSolo(const TEString &busName, bool solo);
+    static bool IsBusSolo(const TEString &busName);
+    static void SetBusPitch(const TEString &busName, float pitch);
+    static float GetBusPitch(const TEString &busName);
+    static float GetEffectiveBusGain(const TEString &busName);
+    static float GetEffectiveBusPitch(const TEString &busName);
+    static void StopBus(const TEString &busName);
+    static TEArray<TEString> GetRegisteredBusNames();
 
     // Listener transformation (synced by AudioListenerComponent / active camera)
     static void SetListenerPosition(const TEVector2 &position);

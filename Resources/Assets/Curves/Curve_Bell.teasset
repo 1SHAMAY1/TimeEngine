@@ -1,0 +1,4 @@
+CurveFloat: Curve_Bell
+Key: 0.0 | 0.0 | 0.0 | 0.0 | CubicBezier
+Key: 0.5 | 1.0 | 0.0 | 0.0 | CubicBezier
+Key: 1.0 | 0.0 | 0.0 | 0.0 | CubicBezier

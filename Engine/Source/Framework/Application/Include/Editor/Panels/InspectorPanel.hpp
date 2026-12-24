@@ -1,7 +1,6 @@
 #pragma once
 #include "EntityManager.hpp"
 #include "Editor/Panels/IEditorPanel.hpp"
-#include <memory>
 
 class TE_API InspectorPanel : public IEditorPanel
 {
@@ -9,7 +8,10 @@ public:
     InspectorPanel();
     TEString GetID() const override { return "Inspector"; }
     TEString GetTitle() const override { return "Properties"; }
-    void OnTimeGUIRender(Ref<EditorLayer> editor) override;
+    bool IsDefaultOpen() const override { return true; }
+    EDockLocation GetDefaultDockLocation() const override { return EDockLocation::RightBottom; }
+    int GetDefaultDockPriority() const override { return 10; }
+    void OnTimeGUIRender(TERef<EditorLayer> editor) override;
 
 private:
     TERef<class UISearchBar> m_SearchBar;

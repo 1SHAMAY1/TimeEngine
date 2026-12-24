@@ -2,11 +2,18 @@
 #include "Asset.hpp"
 #include "EntityManager.hpp"
 
-class PhysicsWorld;
+#include "Time/Ticker.hpp"
+#include "TScriptInstance.hpp"
 
-class TE_API Scene : public Asset, public std::enable_shared_from_this<Scene>
+class PhysicsWorld;
+class NetworkManager;
+
+TE_CLASS()
+class TE_API Scene : public Asset, public TEEnableSharedFromThis<Scene>
 {
 public:
+    GENERATED_BODY(Scene)
+
     Scene();
     Scene(const TEString &name);
     ~Scene() = default;
@@ -32,8 +39,7 @@ public:
     }
 
     // Asset Metadata Overrides
-    virtual TEString GetDefaultExtension() const override { return ".tescene"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/SceneIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/Core/SceneIcon.png"; }
 
     // ISavable Overrides
     virtual TEString GetSavableID() const override { return "ActiveScene"; }
@@ -46,23 +52,46 @@ public:
     virtual void OnContentBrowserCreate(const TEString &path) override;
 
     Entity CreateEntity(const TEString &name = "Entity");
+    Entity CreateEntityWithID(EntityID id, const TEString &name = "Entity");
     void DestroyEntity(Entity entity);
     void SetParent(Entity child, Entity parent);
+    void ReorderChild(Entity parent, Entity child, size_t newIndex);
+    void ReorderEntity(Entity entityToMove, Entity targetEntity, bool insertAfter);
 
     void OnRuntimeStart();
     void OnRuntimeStop();
     void OnUpdateRuntime(float dt);
+    void OnRenderRuntime(class Renderer2D *renderer, uint32_t viewportWidth, uint32_t viewportHeight);
+
+    bool IsRuntimeRunning() const { return m_IsRuntimeRunning; }
 
     static TERef<Scene> Copy(TERef<Scene> other);
 
     EntityManager &GetEntityManager() { return m_EntityManager; }
     TERef<PhysicsWorld> GetPhysicsWorld() const { return m_PhysicsWorld; }
 
+    void SetNetworkManager(TERef<NetworkManager> netMgr) { m_NetworkManager = netMgr; }
+    TERef<NetworkManager> GetNetworkManager() const { return m_NetworkManager; }
+
     static class ComponentRegistry &GetGlobalComponentRegistry();
+
+    // Embedded Scene Script (Dual View: Code + Graph along Viewport)
+    const TEString &GetEmbeddedScriptSource() const { return m_EmbeddedScriptSource; }
+    void SetEmbeddedScriptSource(const TEString &source)
+    {
+        m_EmbeddedScriptSource = source;
+        MarkDirty(true);
+    }
+    bool HasEmbeddedScript() const { return !m_EmbeddedScriptSource.IsEmpty(); }
 
 private:
     EntityManager m_EntityManager;
     TERef<PhysicsWorld> m_PhysicsWorld;
+    TERef<NetworkManager> m_NetworkManager;
+    TEScope<TScriptInstance> m_SceneScriptInstance;
+    Ticker m_FixedTicker;
     AssetHandle m_Handle;
     TEString m_Name;
+    bool m_IsRuntimeRunning = false;
+    TEString m_EmbeddedScriptSource;
 };

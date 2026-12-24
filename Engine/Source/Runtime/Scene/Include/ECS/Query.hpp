@@ -1,8 +1,6 @@
 #pragma once
 #include "ECS/Archetype.hpp"
 #include "ECS/ComponentMask.hpp"
-#include <concepts>
-#include <tuple>
 
 class EntityManager;
 
@@ -22,29 +20,29 @@ public:
             size_t count = arch->EntityCount();
             const EntityID *entityData = arch->GetEntities().GetData();
 
-            auto colTuple = std::make_tuple(
-                arch->GetColumn(ComponentTypeID::Get<Components>())->template GetTypedData<Components>()...);
-
-            [&]<size_t... Is>(std::index_sequence<Is...>)
+            auto invokeForArchetype = [&](auto *...cols)
             {
                 for (size_t row = 0; row < count; ++row)
                 {
-                    if constexpr (std::is_invocable_v<Func, EntityID, Components &...>)
+                    if constexpr (requires { func(entityData[row], cols[row]...); })
                     {
-                        func(entityData[row], std::get<Is>(colTuple)[row]...);
+                        func(entityData[row], cols[row]...);
                     }
-                    else if constexpr (std::is_invocable_v<Func, Components &...>)
+                    else if constexpr (requires { func(cols[row]...); })
                     {
-                        func(std::get<Is>(colTuple)[row]...);
+                        func(cols[row]...);
                     }
                 }
-            }(std::index_sequence_for<Components...>{});
+            };
+
+            invokeForArchetype(
+                arch->GetColumn(ComponentTypeID::Get<Components>())->template GetTypedData<Components>()...);
         }
     }
 
 private:
     EntityManager &m_Manager;
-    ComponentMask m_RequiredMask;
+    TEBitSet<MaxComponentTypes> m_RequiredMask;
 
     TEArray<Archetype *> &GetMatchingArchetypes();
 };

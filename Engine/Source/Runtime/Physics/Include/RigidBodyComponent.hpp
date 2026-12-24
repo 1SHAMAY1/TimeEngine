@@ -4,6 +4,7 @@
 
 #include "ComponentRegistry.hpp"
 
+TE_CLASS(Component, DisplayName = "RigidBody 3D Component")
 class RigidBodyComponent : public TComponent
 {
 public:
@@ -39,7 +40,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(RigidBodyComponent, "RigidBody 2D Component")
-T_REGISTER_PRESET(RigidBodyComponent, "RigidBody 2D", "Physics & Collisions",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<RigidBodyComponent>(id); })
+TE_REGISTER_PRESET(RigidBodyComponent, "RigidBody 3D", "Physics & Collisions",
+                   [](EntityID id, EntityManager *em) { em->AddComponent<RigidBodyComponent>(id); })
 #endif

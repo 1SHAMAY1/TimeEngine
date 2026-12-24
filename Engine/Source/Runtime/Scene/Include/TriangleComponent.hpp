@@ -6,16 +6,17 @@
 #include "Renderer2D.hpp"
 #include "MathUtils.hpp"
 
+TE_CLASS(Component, DisplayName = "Triangle Component")
 class TriangleComponent : public ProceduralSpriteComponent
 {
 public:
     GENERATED_BODY(TriangleComponent)
 
-    T_PROPERTY(TEVector2, Point1, "Point 1", TEVector2(-0.5f, -0.5f))
-    T_PROPERTY(TEVector2, Point2, "Point 2", TEVector2(0.5f, -0.5f))
-    T_PROPERTY(TEVector2, Point3, "Point 3", TEVector2(0.0f, 0.5f))
-    T_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
-    T_PROPERTY(bool, bIsVisible, "Visible", true)
+    TE_PROPERTY(TEVector2, Point1, "Point 1", TEVector2(-0.5f, -0.5f))
+    TE_PROPERTY(TEVector2, Point2, "Point 2", TEVector2(0.5f, -0.5f))
+    TE_PROPERTY(TEVector2, Point3, "Point 3", TEVector2(0.0f, 0.5f))
+    TE_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
+    TE_PROPERTY(bool, bIsVisible, "Visible", true)
 
     virtual void OnInitialize() override
     {
@@ -24,6 +25,19 @@ public:
         collider->Vertices0 = Point1;
         collider->Vertices1 = Point2;
         collider->Vertices2 = Point3;
+    }
+
+    virtual void OnPropertyChanged(const TEString &propertyName) override
+    {
+        if (propertyName == "Point1" || propertyName == "Point2" || propertyName == "Point3")
+        {
+            if (auto *collider = GetOwnerEntity().GetComponent<TriangleColliderComponent>())
+            {
+                collider->Vertices0 = Point1;
+                collider->Vertices1 = Point2;
+                collider->Vertices2 = Point3;
+            }
+        }
     }
 
     virtual TEString GetClassName() const override { return StaticClassName; }
@@ -50,18 +64,11 @@ public:
         TEVector4 w2 = worldModel * TEVector4(Point2.x, Point2.y, 0.0f, 1.0f);
         TEVector4 w3 = worldModel * TEVector4(Point3.x, Point3.y, 0.0f, 1.0f);
 
-        renderer->SubmitTriangle(TEVector2(w1.x, w1.y), TEVector2(w2.x, w2.y), TEVector2(w3.x, w3.y), BaseColor,
-                                 material);
+        renderer->DrawTriangle(TEVector2(w1.x, w1.y), TEVector2(w2.x, w2.y), TEVector2(w3.x, w3.y), BaseColor);
     }
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(TriangleComponent, "Triangle Component")
-T_REGISTER_PROPERTY(TriangleComponent, TEVector2, Point1, "Point 1")
-T_REGISTER_PROPERTY(TriangleComponent, TEVector2, Point2, "Point 2")
-T_REGISTER_PROPERTY(TriangleComponent, TEVector2, Point3, "Point 3")
-T_REGISTER_PROPERTY(TriangleComponent, TEColor, BaseColor, "Base Color")
-T_REGISTER_PROPERTY(TriangleComponent, bool, bIsVisible, "Visible")
-T_REGISTER_PRESET(Triangle, "Triangle", "Shapes",
-                  ([](EntityID id, EntityManager *em) { em->AddComponent<TriangleComponent>(id); }))
+TE_REGISTER_PRESET(Triangle, "Triangle", "Shapes",
+                   ([](EntityID id, EntityManager *em) { em->AddComponent<TriangleComponent>(id); }))
 #endif

@@ -3,13 +3,14 @@
 #include "ComponentRegistry.hpp"
 #include "TComponent.hpp"
 
+TE_CLASS(Component, DisplayName = "Difficulty Controller Component")
 class DifficultyControllerComponent : public TComponent
 {
 public:
     GENERATED_BODY(DifficultyControllerComponent)
 
-    T_PROPERTY(float, CurrentDifficulty, "Current Difficulty", 0.5f)
-    T_PROPERTY(float, TargetKDTRatio, "Target KDT Ratio", 2.5f)
+    TE_PROPERTY(float, CurrentDifficulty, "Current Difficulty", 0.5f)
+    TE_PROPERTY(float, TargetKDTRatio, "Target KDT Ratio", 2.5f)
 
     virtual TEString GetClassName() const override { return StaticClassName; }
 
@@ -30,9 +31,3 @@ public:
     float GetEnemyDamageMultiplier() const { return 0.5f + CurrentDifficulty; }
     float GetSpawnRateMultiplier() const { return 0.7f + CurrentDifficulty * 0.6f; }
 };
-
-#ifdef TE_EDITOR
-T_REGISTER_COMPONENT(DifficultyControllerComponent, "Difficulty Controller Component")
-T_REGISTER_PROPERTY(DifficultyControllerComponent, float, CurrentDifficulty, "Current Difficulty")
-T_REGISTER_PROPERTY(DifficultyControllerComponent, float, TargetKDTRatio, "Target KDT Ratio")
-#endif

@@ -1,18 +1,20 @@
 #include "SkeletalPoseEvaluator.hpp"
-#include <algorithm>
-
-namespace Skeletal2D
-{
+#include "MathUtils.hpp"
 
 SkeletalPoseEvaluator::SkeletalPoseEvaluator() {}
 
 void SkeletalPoseEvaluator::SetHierarchy(const BoneHierarchy &hierarchy)
 {
     m_Hierarchy = hierarchy;
-    m_Hierarchy.CalculateBindPoseMatrices();
+    m_Hierarchy.UpdateWorldMatrices(TEMatrix4(1.0f));
 }
 
 void SkeletalPoseEvaluator::SetSkinData(const SkinData &skinData) { m_ActiveSkin = skinData; }
+
+void SkeletalPoseEvaluator::SetIKConstraints(const TEArray<IKConstraint> &constraints)
+{
+    m_IKConstraints = constraints;
+}
 
 void SkeletalPoseEvaluator::SetAnimation(int trackIndex, TERef<AnimationClip> clip, bool loop, float crossfadeDuration)
 {
@@ -75,7 +77,65 @@ void SkeletalPoseEvaluator::Update(float dt, const TEMatrix4 &rootTransform)
     UpdateTracks(scaledDt);
     EvaluateBonePoses();
     m_Hierarchy.UpdateWorldMatrices(rootTransform);
+
+    TrackEntry *primary = GetTrack(0);
+    TERef<AnimationClip> activeClip = primary ? primary->CurrentClip : nullptr;
+    float evalTime = primary ? primary->TrackTime : 0.0f;
+    SolveIKConstraints(rootTransform, activeClip, evalTime);
+
     EvaluateDeformedMeshes();
+}
+
+void SkeletalPoseEvaluator::EvaluateAtTime(TERef<AnimationClip> clip, float time, const TEMatrix4 &rootTransform)
+{
+    m_Hierarchy.ResetToRestPose();
+    if (clip)
+    {
+        for (const auto &timeline : clip->BoneTimelines)
+        {
+            auto *bone = m_Hierarchy.GetBone(timeline.BoneName);
+            if (!bone)
+                continue;
+
+            TEVector2 pos, scale;
+            float rot;
+            timeline.Evaluate(time, pos, rot, scale, bone->RestPose.Position, bone->RestPose.Rotation,
+                              bone->RestPose.Scale);
+            bone->LocalPose.Position = pos;
+            bone->LocalPose.Rotation = rot;
+            bone->LocalPose.Scale = scale;
+        }
+    }
+
+    m_Hierarchy.UpdateWorldMatrices(rootTransform);
+    SolveIKConstraints(rootTransform, clip, time);
+    EvaluateDeformedMeshes();
+}
+
+void SkeletalPoseEvaluator::SolveIKConstraints(const TEMatrix4 &rootTransform, TERef<AnimationClip> activeClip,
+                                               float evalTime)
+{
+    for (size_t i = 0; i < m_IKConstraints.Num(); ++i)
+    {
+        IKConstraint resolved = m_IKConstraints[i];
+        if (!resolved.Enabled)
+            continue;
+
+        float mixOverride = -1.0f;
+        if (activeClip)
+        {
+            IKTimeline *ikTl = activeClip->FindIKTimeline(resolved.Name);
+            if (ikTl)
+            {
+                if (ikTl->MixKeys.Num() > 0)
+                    mixOverride = ikTl->EvaluateMix(evalTime, resolved.Mix);
+                if (ikTl->TargetOffsetKeys.Num() > 0 && resolved.TargetBoneIndex < 0)
+                    resolved.TargetPosition = ikTl->EvaluateTargetOffset(evalTime, resolved.TargetPosition);
+            }
+        }
+
+        IKConstraintSolver::SolveConstraint(m_Hierarchy, resolved, rootTransform, mixOverride);
+    }
 }
 
 void SkeletalPoseEvaluator::UpdateTracks(float dt)
@@ -144,7 +204,7 @@ void SkeletalPoseEvaluator::EvaluateBonePoses()
         float mixAlpha = 1.0f;
         if (entry.PreviousClip && entry.MixDuration > 0.0f)
         {
-            mixAlpha = std::clamp(entry.MixTime / entry.MixDuration, 0.0f, 1.0f);
+            mixAlpha = Clamp(entry.MixTime / entry.MixDuration, 0.0f, 1.0f);
         }
 
         for (const auto &timeline : entry.CurrentClip->BoneTimelines)
@@ -264,5 +324,3 @@ void SkeletalPoseEvaluator::EvaluateDeformedMeshes()
         }
     }
 }
-
-} // namespace Skeletal2D

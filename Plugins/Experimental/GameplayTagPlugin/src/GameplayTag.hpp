@@ -1,8 +1,6 @@
 #pragma once
 
-#include <algorithm>
-#include <cctype>
-#include <functional>
+#include "PreRequisites.h"
 
 class GameplayTag
 {
@@ -157,10 +155,7 @@ private:
     TEString m_Tag;
 };
 
-namespace std
+template <> struct TEHash<GameplayTag>
 {
-template <> struct hash<GameplayTag>
-{
-    size_t operator()(const GameplayTag &tag) const noexcept { return std::hash<TEString>{}(tag.ToString()); }
+    size_t operator()(const GameplayTag &tag) const noexcept { return tag.ToString().GetHash(); }
 };
-} // namespace std

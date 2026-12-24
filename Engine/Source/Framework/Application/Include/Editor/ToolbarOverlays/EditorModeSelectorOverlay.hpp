@@ -6,6 +6,6 @@
 class TE_API EditorModeSelectorOverlay : public IEditorToolbarOverlay
 {
 public:
-    void RegisterToolbarItems(Ref<EditorLayer> editor) override;
-    void OnCustomRender(const TEString &itemId, Ref<EditorLayer> editor) override;
+    void RegisterToolbarItems(TERef<EditorLayer> editor) override;
+    void OnCustomRender(const TEString &itemId, TERef<EditorLayer> editor) override;
 };

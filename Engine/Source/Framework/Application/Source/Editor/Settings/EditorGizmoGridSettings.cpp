@@ -20,7 +20,7 @@ static float s_GridCellSize = 1.0f;
 static int s_GridDivisions = 10;
 } // namespace
 
-void EditorGizmoGridSettings::OnDrawSettingsUI(Ref<EditorLayer> editor)
+void EditorGizmoGridSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
 {
     TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "Transform Gizmo");
     TimeGUI::Separator();

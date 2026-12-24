@@ -5,7 +5,6 @@
 # Centralized Build Outputs & Intermediates
 Artifacts/
 Bin/
-Bin-Intermediate/
 Build_Release/
 Build_Development/
 **/build/
@@ -33,6 +32,9 @@ ThirdParty/Premake/Linux/
 Vendor/Premake/Windows/
 Vendor/Premake/Mac/
 Vendor/Premake/Linux/
+
+# ANGLE Prebuilt Binaries & Headers (Downloaded by SetupSubmodules)
+ThirdParty/ANGLE/
 
 # GNU Make & Visual Studio / IDE Generated Files
 Makefile
@@ -65,6 +67,12 @@ Config/
 imgui.ini
 temp_viewport_capture.png
 *.bak
+
+# Saved directories (Crash dumps, auto-saves, recovery data)
+Saved/
+**/Saved/
+Saved
+**/Saved
 
 # Engine Runtime Logs
 **/*_TimeEngineLog.json

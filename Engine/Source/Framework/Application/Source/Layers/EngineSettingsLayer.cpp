@@ -3,8 +3,6 @@
 #include "Application.h"
 #include "Log.h"
 #include "TimeGUI.hpp"
-#include <iomanip>
-#include <sstream>
 
 EngineSettingsLayer::EngineSettingsLayer(const TEString &name) : Layer(name)
 {
@@ -76,8 +74,9 @@ void EngineSettingsLayer::OnAttach()
 
 void EngineSettingsLayer::OnDetach() { TE_CORE_INFO("EngineSettingsLayer detached"); }
 
-void EngineSettingsLayer::OnUpdate()
+void EngineSettingsLayer::OnUpdate(Timestep ts)
 {
+    (void)ts;
     // Update logic if needed
 }
 

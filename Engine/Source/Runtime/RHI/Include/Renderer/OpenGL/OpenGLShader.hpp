@@ -4,8 +4,12 @@
 class OpenGLShader : public Shader
 {
 public:
+    OpenGLShader(const TEString &filepath);
     OpenGLShader(const TEString &vertexSrc, const TEString &fragmentSrc);
-    OpenGLShader(const TEString &computeSrc); // For compute shaders
+    struct ComputeTag
+    {
+    };
+    OpenGLShader(ComputeTag, const TEString &computeSrc);
     virtual ~OpenGLShader();
 
     virtual void Bind() const override;

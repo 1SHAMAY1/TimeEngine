@@ -1,6 +1,7 @@
 #pragma once
 
 #include "MathEngine.hpp"
+#include "MathUtils.hpp"
 #include "TEColor.hpp"
 #include <cstdint>
 

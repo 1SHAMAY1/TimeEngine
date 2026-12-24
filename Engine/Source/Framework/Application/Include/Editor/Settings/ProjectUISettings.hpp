@@ -13,7 +13,7 @@ public:
 
     virtual TEString GetCategory() const override { return "User Interface"; }
     virtual TEString GetDisplayName() const override { return "UI Engine & Backend"; }
-    virtual void OnDrawSettingsUI(Ref<EditorLayer> editor) override;
+    virtual void OnDrawSettingsUI(TERef<EditorLayer> editor) override;
 
     // Accessor used by UIEngine at startup
     UIBackendType GetSelectedBackend() const { return m_SelectedBackend; }

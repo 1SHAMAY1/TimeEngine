@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "AI/StateTreeTasks.hpp"
 #include "Log.h"
+#include "MathUtils.hpp"
 #include "AnimatedSpriteComponent.hpp"
 #include "AudioSource2DComponent.hpp"
 #include "EntityManager.hpp"
@@ -68,7 +69,7 @@ void STMoveToEntityTask::EnterState(Entity agent)
                 {
                     if (tagComp && tagComp->Tag == TargetEntityName)
                     {
-                        EntityID entId = reinterpret_cast<EntityID>(tagComp->GetOwner());
+                        EntityID entId = tagComp->GetOwner();
                         TargetEntityID = entId;
                         nav->SetTargetEntity(entId);
                         break;
@@ -151,9 +152,10 @@ StateTaskStatus STLookAtTask::TickState(Entity agent, float dt)
 
     float dx = targetT.Position.x - agentT.Position.x;
     float dy = targetT.Position.y - agentT.Position.y;
-    float angle = std::atan2(dy, dx) * (180.0f / 3.14159265f);
+    float angle = Atan2(dy, dx) * (180.0f / 3.14159265f);
 
     agent.GetTransform().Rotation.Yaw = angle;
+
     return StateTaskStatus::Running;
 }
 
@@ -241,4 +243,48 @@ void STSetTagTask::ExitState(Entity agent)
         }
     }
 #endif
+}
+
+void STDebugLogTask::EnterState(Entity agent)
+{
+    (void)agent;
+    TE_CORE_INFO("[StateTree] {0}", Message.c_str());
+}
+
+StateTaskStatus STDebugLogTask::TickState(Entity agent, float dt)
+{
+    (void)agent;
+    (void)dt;
+    return StateTaskStatus::Succeeded;
+}
+
+void STDebugLogTask::ExitState(Entity agent) { (void)agent; }
+
+TEArray<TEString> GetRegisteredStateTaskTypes()
+{
+    return {"STWaitTask",   "STDebugLogTask",  "STMoveToPositionTask", "STMoveToEntityTask", "STPlayAnimationTask",
+            "STLookAtTask", "STPlaySoundTask", "STExecuteTScriptTask", "STSetTagTask"};
+}
+
+TERef<IStateTask> CreateStateTaskByType(const TEString &typeName)
+{
+    if (typeName == "STWaitTask")
+        return CreateRef<STWaitTask>();
+    if (typeName == "STDebugLogTask")
+        return CreateRef<STDebugLogTask>();
+    if (typeName == "STMoveToPositionTask")
+        return CreateRef<STMoveToPositionTask>();
+    if (typeName == "STMoveToEntityTask")
+        return CreateRef<STMoveToEntityTask>();
+    if (typeName == "STPlayAnimationTask")
+        return CreateRef<STPlayAnimationTask>();
+    if (typeName == "STLookAtTask")
+        return CreateRef<STLookAtTask>();
+    if (typeName == "STPlaySoundTask")
+        return CreateRef<STPlaySoundTask>();
+    if (typeName == "STExecuteTScriptTask")
+        return CreateRef<STExecuteTScriptTask>();
+    if (typeName == "STSetTagTask")
+        return CreateRef<STSetTagTask>();
+    return nullptr;
 }

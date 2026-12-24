@@ -1,8 +1,6 @@
 #include "GameplayTagManagerLayer.hpp"
 #include "Log.h"
 #include "GameplayTagWidgets.hpp"
-#include <algorithm>
-#include <cstring>
 
 GameplayTagManagerLayer::GameplayTagManagerLayer(const TEString &name) : Layer(name)
 {
@@ -19,11 +17,11 @@ void GameplayTagManagerLayer::OnAttach()
 
 void GameplayTagManagerLayer::OnDetach() { TE_CORE_INFO("[GameplayTagManagerLayer] Detached."); }
 
-void GameplayTagManagerLayer::OnUpdate()
+void GameplayTagManagerLayer::OnUpdate(Timestep ts)
 {
     if (m_StatusTimer > 0.0f)
     {
-        m_StatusTimer -= 0.016f; // approximate frame delta
+        m_StatusTimer -= ts.GetSeconds();
         if (m_StatusTimer <= 0.0f)
         {
             m_StatusMessage.Clear();

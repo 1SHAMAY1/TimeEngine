@@ -3,6 +3,7 @@
 #include "AssetManager.hpp"
 #include "SpriteSheet.hpp"
 #include "Texture.hpp"
+#include "Renderer2D.hpp"
 
 AnimatedSpriteComponent::AnimatedSpriteComponent()
 {
@@ -157,13 +158,11 @@ TEVector4 AnimatedSpriteComponent::GetCurrentUVRect() const
     }
 
     if (FlipX)
-        std::swap(u0, u1);
+        Swap(u0, u1);
     if (FlipY)
-        std::swap(v0, v1);
+        Swap(v0, v1);
     return {u0, v0, u1, v1};
 }
-
-#include "Renderer2D.hpp"
 
 void AnimatedSpriteComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel,
                                        const TERef<Material> &material) const
@@ -193,9 +192,29 @@ void AnimatedSpriteComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &wo
     TERef<Texture> tex = sheet ? sheet->GetTexture() : nullptr;
     if (tex)
     {
-        tex->Bind(0);
+        TEVector4 uv = GetCurrentUVRect();
+        if (FlipX)
+        {
+            float tmp = uv.x;
+            uv.x = uv.z;
+            uv.z = tmp;
+        }
+        if (FlipY)
+        {
+            float tmp = uv.y;
+            uv.y = uv.w;
+            uv.w = tmp;
+        }
+        TEVector2 pos(worldModel[3].x, worldModel[3].y);
+        TEVector2 scale(TEVector::Length(TEVector(worldModel[0])), TEVector::Length(TEVector(worldModel[1])));
+        float rot = Atan2(worldModel[0].y, worldModel[0].x);
+        if (Abs(rot) > 0.0001f)
+            renderer->DrawRotatedQuadSubRect(pos, scale, rot, tex, uv, Color);
+        else
+            renderer->DrawQuadSubRect(pos, scale, tex, uv, Color);
     }
-
-    auto renderMat = material ? material : Material::GetDefault();
-    renderer->SubmitQuad(worldModel, Color, renderMat);
+    else
+    {
+        renderer->DrawQuad(worldModel, Color);
+    }
 }

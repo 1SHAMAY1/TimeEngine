@@ -14,15 +14,21 @@ public:
     void RegisterGameplayComponents();
     void Init();
     void Update(float dt);
+
+    void SetActiveController(PlayerControllerBase *controller) { m_ActiveController = controller; }
+    PlayerControllerBase *GetActiveController() const { return m_ActiveController; }
+
+private:
+    PlayerControllerBase *m_ActiveController = nullptr;
 };
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Game Manager")
 class TE_API GameManagerComponent : public TComponent
 {
 public:
     GENERATED_BODY(GameManagerComponent)
 
-    T_PROPERTY(TEString, GameManagerAssetPath, "Game Manager Asset", "")
+    TE_PROPERTY(TEClassPtr<GameManagerAsset>, GameManagerClass, "Game Manager Class", {})
 
     GameManagerComponent() = default;
     virtual ~GameManagerComponent() override = default;
@@ -31,8 +37,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(GameManagerComponent, "Game Manager")
-T_REGISTER_PROPERTY(GameManagerComponent, TEString, GameManagerAssetPath, "Game Manager Asset")
-T_REGISTER_PRESET(GameManagerComponent, "Game Manager", "Gameplay & Managers",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<GameManagerComponent>(id); })
+TE_REGISTER_PRESET(GameManagerComponent, "Game Manager", "Gameplay & Managers",
+                   [](EntityID id, EntityManager *em) { em->AddComponent<GameManagerComponent>(id); })
 #endif

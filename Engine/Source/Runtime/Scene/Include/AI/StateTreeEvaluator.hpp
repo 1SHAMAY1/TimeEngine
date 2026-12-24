@@ -5,6 +5,8 @@
 #include "Scene.hpp"
 #include "GameplayUtils.hpp"
 #include "EngineTypes/TEString.hpp"
+#include "EngineTypes/TEMap.hpp"
+#include "Reflection/TEReflection.hpp"
 
 class TE_API StateTreeEvaluator
 {
@@ -24,6 +26,19 @@ public:
 
     Entity GetAgent() const { return m_Agent; }
     TERef<StateTreeGraph> GetGraph() const { return m_Graph; }
+    float GetTimeInState() const { return m_StateTime; }
+
+    void TransitionToByName(const TEString &stateName);
+
+    void SetBlackboardBool(const TEString &key, bool val) { m_BlackboardBools[key] = val; }
+    bool GetBlackboardBool(const TEString &key, bool fallback = false) const;
+    void SetBlackboardFloat(const TEString &key, float val) { m_BlackboardFloats[key] = val; }
+    float GetBlackboardFloat(const TEString &key, float fallback = 0.0f) const;
+    void SetBlackboardString(const TEString &key, const TEString &val) { m_BlackboardStrings[key] = val; }
+    TEString GetBlackboardString(const TEString &key, const TEString &fallback = "") const;
+
+    static StateTreeEvaluator *GetActiveScriptEvaluator();
+    static void SetActiveScriptEvaluator(StateTreeEvaluator *eval);
 
 private:
     TERef<StateTreeGraph> m_Graph = nullptr;
@@ -33,6 +48,10 @@ private:
 
     float m_StateTime = 0.0f;
     TEArray<TEString> m_History;
+
+    TEMap<TEString, bool> m_BlackboardBools;
+    TEMap<TEString, float> m_BlackboardFloats;
+    TEMap<TEString, TEString> m_BlackboardStrings;
 
     void TransitionTo(uint64_t targetNodeId);
     void EvaluateTransitions();

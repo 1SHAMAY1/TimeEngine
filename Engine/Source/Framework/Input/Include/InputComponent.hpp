@@ -2,9 +2,8 @@
 #include "ComponentRegistry.hpp"
 #include "TComponent.hpp"
 #include "InputAction.hpp"
-#include <functional>
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Input Component")
 class TE_API InputComponent : public TComponent
 {
 public:
@@ -16,7 +15,7 @@ public:
     void OnAttach() override;
     void OnDetach() override;
 
-    using ActionBinding = std::function<void(const InputActionValue &)>;
+    using ActionBinding = TEFunction<void(const InputActionValue &)>;
 
     void BindAction(const TEString &actionName, ActionBinding callback) { m_ActionBindings[actionName] = callback; }
 
@@ -37,7 +36,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(InputComponent, "Input Component")
-T_REGISTER_PRESET(InputComponent, "Input Component", "Input & Controls",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<InputComponent>(id); })
+TE_REGISTER_PRESET(InputComponent, "Input Component", "Input & Controls",
+                   [](EntityID id, EntityManager *em) { em->AddComponent<InputComponent>(id); })
 #endif

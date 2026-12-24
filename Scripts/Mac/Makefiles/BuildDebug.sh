@@ -7,9 +7,11 @@ ROOT_DIR="$( cd "$SCRIPT_DIR/../../.." && pwd )"
 echo "[=== Building TimeEngine (Mac Debug via make) ===]"
 cd "$ROOT_DIR"
 
-if [ ! -f "Makefile" ]; then
-    echo "[ERROR] Makefile not found. Please run GenerateProjectFiles.sh first."
-    read -p "Press Enter to exit..."
+MAKEFILE_DIR="$ROOT_DIR/Artifacts/Intermediate/ProjectFiles/gmake2"
+
+if [ ! -f "$MAKEFILE_DIR/Makefile" ]; then
+    echo "[ERROR] Makefile not found in $MAKEFILE_DIR. Please run GenerateProjectFiles.sh first."
+    [ -t 0 ] && read -p "Press Enter to exit..."
     exit 1
 fi
 
@@ -19,19 +21,19 @@ if command -v premake5 &> /dev/null; then
     premake5 --file="Premake5.lua" check-rules
     if [ $? -ne 0 ]; then
         echo "[ERROR] Rule check failed! Build aborted."
-        read -p "Press Enter to exit..."
+        [ -t 0 ] && read -p "Press Enter to exit..."
         exit 1
     fi
 fi
 
 echo "[INFO] Running make..."
-make config=debug -j$(sysctl -n hw.ncpu) CC=clang CXX=clang++
+make -C "$MAKEFILE_DIR" config=debug -j$(sysctl -n hw.ncpu) CC="${CC:-clang}" CXX="${CXX:-clang++}"
 if [ $? -ne 0 ]; then
     echo "[ERROR] Build failed!"
-    read -p "Press Enter to exit..."
+    [ -t 0 ] && read -p "Press Enter to exit..."
     exit 1
 fi
 
 echo ""
 echo "[SUCCESS] Build completed successfully."
-read -p "Press Enter to continue..."
+[ -t 0 ] && read -p "Press Enter to continue..."

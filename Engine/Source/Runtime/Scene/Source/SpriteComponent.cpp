@@ -5,6 +5,14 @@
 #include "Renderer2D.hpp"
 #include "Texture.hpp"
 
+void SpriteComponent::OnPropertyChanged(const TEString &propertyName)
+{
+    if (propertyName == "TexturePath" || propertyName == "TextureHandle")
+    {
+        TextureRef = nullptr;
+    }
+}
+
 void SpriteComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<Material> &material) const
 {
     if (!renderer)
@@ -30,9 +38,10 @@ void SpriteComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel
 
     if (tex)
     {
-        tex->Bind(0);
+        renderer->DrawQuad(worldModel, tex, 1.0f, Color);
     }
-
-    auto renderMat = material ? material : Material::GetDefault();
-    renderer->SubmitQuad(worldModel, Color, renderMat);
+    else
+    {
+        renderer->DrawQuad(worldModel, Color);
+    }
 }

@@ -1,27 +1,21 @@
 #pragma once
 
-#include "StateTreeAsset.hpp"
-#include "AssetEditor.hpp"
-#include "Editor/Graph/NodeCanvas.hpp"
+#include "DataAssetEditor.hpp"
 
-class TE_API StateTreeAssetEditor : public AssetEditor
+class TE_API StateTreeAssetEditor : public DataAssetEditor
 {
 public:
-    StateTreeAssetEditor();
     virtual ~StateTreeAssetEditor() override = default;
-
-    virtual TEString GetAssetType() const override { return "StateTreeAsset"; }
-    virtual TEString GetAssetExtension() const override { return ".testatetree"; }
+    virtual TEString GetAssetType() const override { return "StateTree"; }
     virtual TEString GetAssetCategory() const override { return "AI"; }
-    virtual TEString GetAssetDescription() const override { return "Hierarchical state machine decision tree"; }
+    virtual TEString GetAssetDescription() const override { return "Hierarchical StateTree behavior asset"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override
     {
-        return "{\n  \"StateTree\": {\n    \"Name\": \"" + name + "\",\n    \"States\": []\n  }\n}";
+        return "StateTree: " + name + "\nType: StateTree\nPropertyCount: 0\n";
     }
-    virtual void DrawEditor(EditorTab &tab) override;
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
 
-private:
-    NodeCanvas m_Canvas;
-    uint64_t m_SelectedNodeID = 0;
+protected:
+    virtual bool HasCustomPanel() const override { return true; }
+    virtual void OnDrawCustomPanel(EditorTab &tab) override;
 };

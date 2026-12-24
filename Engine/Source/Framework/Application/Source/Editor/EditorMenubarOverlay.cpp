@@ -26,7 +26,7 @@ void EditorMenubarOverlayRegistry::Clear() { s_MenubarOverlays.Clear(); }
 
 // ── FileMenubarOverlay ───────────────────────────────────────────────────────
 
-void FileMenubarOverlay::RegisterMenubarItems(Ref<EditorLayer> editor)
+void FileMenubarOverlay::RegisterMenubarItems(TERef<EditorLayer> editor)
 {
     if (!editor)
         return;
@@ -69,21 +69,36 @@ void FileMenubarOverlay::RegisterMenubarItems(Ref<EditorLayer> editor)
     };
     editor->RegisterMenubarItem(newItem);
 
+    EditorMenubarItem saveItem;
+    saveItem.id = "File.Save";
+    saveItem.category = "File";
+    saveItem.label = "Save";
+    saveItem.shortcut = "Ctrl+S";
+    saveItem.priority = 1;
+    saveItem.onClick = [editor]()
+    {
+        if (EditorSaveManager::GetActiveSavable())
+            EditorSaveManager::SaveActive();
+        else
+            EditorSaveManager::RequestSavePrompt(false);
+    };
+    editor->RegisterMenubarItem(saveItem);
+
     EditorMenubarItem saveAllItem;
     saveAllItem.id = "File.SaveAll";
     saveAllItem.category = "File";
     saveAllItem.label = "Save All";
-    saveAllItem.shortcut = "Ctrl+S";
-    saveAllItem.priority = 1;
-    saveAllItem.onClick = [editor]() { EditorSaveManager::RequestSavePrompt(); };
+    saveAllItem.shortcut = "Ctrl+Shift+S";
+    saveAllItem.priority = 2;
+    saveAllItem.onClick = [editor]() { EditorSaveManager::SaveAll(); };
     editor->RegisterMenubarItem(saveAllItem);
 
     EditorMenubarItem saveAsItem;
     saveAsItem.id = "File.SaveSceneAs";
     saveAsItem.category = "File";
     saveAsItem.label = "Save Scene As...";
-    saveAsItem.shortcut = "Ctrl+Shift+S";
-    saveAsItem.priority = 2;
+    saveAsItem.shortcut = "Ctrl+Alt+S";
+    saveAsItem.priority = 3;
     saveAsItem.onClick = [editor]()
     {
         auto scene = editor->GetActiveScene();
@@ -124,7 +139,7 @@ void FileMenubarOverlay::RegisterMenubarItems(Ref<EditorLayer> editor)
 
 // ── EditMenubarOverlay ───────────────────────────────────────────────────────
 
-void EditMenubarOverlay::RegisterMenubarItems(Ref<EditorLayer> editor)
+void EditMenubarOverlay::RegisterMenubarItems(TERef<EditorLayer> editor)
 {
     if (!editor)
         return;

@@ -1,19 +1,17 @@
 #pragma once
-#include "AssetEditor.hpp"
+#include "DataAssetEditor.hpp"
 #include "InputMappingContext.hpp"
 
-class TE_API InputMappingContextAssetEditor : public AssetEditor
+class TE_API InputMappingContextAssetEditor : public DataAssetEditor
 {
 public:
     virtual ~InputMappingContextAssetEditor() override = default;
     virtual TEString GetAssetType() const override { return "InputMappingContext"; }
-    virtual TEString GetAssetExtension() const override { return ".teimc"; }
-    virtual TEArray<TEString> GetSupportedExtensions() const override { return {".teimc", ".teinputmap", ".teinput"}; }
     virtual TEString GetAssetCategory() const override { return "Input"; }
     virtual TEString GetAssetDescription() const override { return "Action and axis keybindings context"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override
     {
-        return "{\n  \"InputMappingContext\": {\n    \"Name\": \"" + name + "\",\n    \"Mappings\": []\n  }\n}";
+        return "InputMappingContext: " + name + "\nMappingCount: 0\n";
     }
     virtual void DrawEditor(EditorTab &tab) override;
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;

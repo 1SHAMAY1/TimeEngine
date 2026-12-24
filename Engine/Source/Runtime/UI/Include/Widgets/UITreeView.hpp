@@ -2,7 +2,6 @@
 #include "PreRequisites.h"
 #include "GameplayUtils.hpp"
 #include "UIWidget.hpp"
-#include <functional>
 
 struct UITreeNode
 {
@@ -27,9 +26,9 @@ public:
 
     void DrawSelf() override;
 
-    std::function<void(const UITreeNode &)> OnNodeSelected;
-    std::function<void(const UITreeNode &)> OnNodeDoubleClicked;
-    std::function<void(const UITreeNode &)> OnNodeContextMenu;
+    TEFunction<void(const UITreeNode &)> OnNodeSelected;
+    TEFunction<void(const UITreeNode &)> OnNodeDoubleClicked;
+    TEFunction<void(const UITreeNode &)> OnNodeContextMenu;
 
 private:
     void RenderNodeRecursive(const UITreeNode &node);

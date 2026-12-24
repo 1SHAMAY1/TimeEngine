@@ -2,7 +2,7 @@
 #include "Asset.hpp"
 #include "GameplayUtils.hpp"
 
-class AssetRegistry
+class TE_API AssetRegistry
 {
 public:
     static AssetHandle RegisterPath(const TEString &path);
@@ -10,12 +10,21 @@ public:
     static bool Exists(AssetHandle handle);
     static bool Exists(const TEString &path);
     static void Unregister(AssetHandle handle);
+    static void Clear();
+
+    static uint64_t GetGeneration() { return s_Generation; }
+    static void RegisterBuiltinAssetTypes();
+
+    static TEArray<TEPair<AssetHandle, TEString>> GetAllAssets();
+    static TEArray<TEPair<AssetHandle, TEString>> GetAssetsByExtensions(const TEArray<TEString> &exts);
+    static TEArray<TEPair<AssetHandle, TEString>> GetAssetsByType(const TEString &reflectedTypeName);
 
     static void Save(const TEString &path);
     static void Load(const TEString &path);
 
 private:
-    static TEMap<AssetHandle, TEString> s_HandleToPath;
-    static TEMap<TEString, AssetHandle> s_PathToHandle;
+    static TEMap<AssetHandle, TEString> &GetHandleToPath();
+    static TEMap<TEString, AssetHandle> &GetPathToHandle();
     static AssetHandle s_NextHandle;
+    static uint64_t s_Generation;
 };

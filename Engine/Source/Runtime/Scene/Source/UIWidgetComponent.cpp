@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "UIWidgetComponent.hpp"
 #include "UIAsset.hpp"
+#include "Renderer2D.hpp"
 
 void UIWidgetComponent::OnAttach()
 {
@@ -15,6 +16,29 @@ void UIWidgetComponent::Tick(float deltaTime)
     if (m_RootWidget && Visible)
     {
         m_RootWidget->OnUpdate(deltaTime);
+    }
+}
+
+void UIWidgetComponent::OnPropertyChanged(const TEString &propertyName)
+{
+    if (propertyName == "UIAssetPath")
+    {
+        if (!UIAssetPath.empty())
+            LoadFromUIAsset(UIAssetPath);
+        else
+            m_RootWidget = nullptr;
+    }
+    else if (propertyName == "DrawSize" && m_RootWidget)
+    {
+        m_RootWidget->SetSize(DrawSize);
+    }
+    else if (propertyName == "Visible" && m_RootWidget)
+    {
+        m_RootWidget->SetVisible(Visible);
+    }
+    else if (propertyName == "Interactable" && m_RootWidget)
+    {
+        m_RootWidget->SetEnabled(Interactable);
     }
 }
 
@@ -33,8 +57,6 @@ bool UIWidgetComponent::LoadFromUIAsset(const TEString &path)
     return false;
 }
 
-#include "Renderer2D.hpp"
-
 void UIWidgetComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel,
                                  const TERef<Material> &material) const
 {
@@ -42,6 +64,17 @@ void UIWidgetComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMod
         return;
 
     TEVector4 centerWorld = worldModel * TEVector4(0.0f, 0.0f, 0.0f, 1.0f);
-    renderer->SubmitRectOutline(TEVector2(centerWorld.x, centerWorld.y), DrawSize, 1.0f,
-                                TEColor(0.2f, 0.8f, 1.0f, 0.5f));
+    const float kThickness = 0.03f;
+    const float hx = DrawSize.x * 0.5f;
+    const float hy = DrawSize.y * 0.5f;
+    TEVector4 c0 = worldModel * TEVector4(-hx, -hy, 0.0f, 1.0f);
+    TEVector4 c1 = worldModel * TEVector4(hx, -hy, 0.0f, 1.0f);
+    TEVector4 c2 = worldModel * TEVector4(hx, hy, 0.0f, 1.0f);
+    TEVector4 c3 = worldModel * TEVector4(-hx, hy, 0.0f, 1.0f);
+    TEColor col(0.25f, 0.85f, 1.0f, 0.75f);
+    (void)centerWorld;
+    renderer->DrawLine(TEVector2(c0.x, c0.y), TEVector2(c1.x, c1.y), kThickness, col);
+    renderer->DrawLine(TEVector2(c1.x, c1.y), TEVector2(c2.x, c2.y), kThickness, col);
+    renderer->DrawLine(TEVector2(c2.x, c2.y), TEVector2(c3.x, c3.y), kThickness, col);
+    renderer->DrawLine(TEVector2(c3.x, c3.y), TEVector2(c0.x, c0.y), kThickness, col);
 }

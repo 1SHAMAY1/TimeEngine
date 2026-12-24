@@ -7,7 +7,7 @@
 
 TE_REGISTER_TOOLBAR_OVERLAY(EditorModeSelectorOverlay);
 
-void EditorModeSelectorOverlay::RegisterToolbarItems(Ref<EditorLayer> editor)
+void EditorModeSelectorOverlay::RegisterToolbarItems(TERef<EditorLayer> editor)
 {
     EditorToolbarItem item;
     item.id = "ModeSelector";
@@ -19,7 +19,7 @@ void EditorModeSelectorOverlay::RegisterToolbarItems(Ref<EditorLayer> editor)
     EditorToolbarRegistry::RegisterItem(item);
 }
 
-void EditorModeSelectorOverlay::OnCustomRender(const TEString &itemId, Ref<EditorLayer> editor)
+void EditorModeSelectorOverlay::OnCustomRender(const TEString &itemId, TERef<EditorLayer> editor)
 {
     EditorMode *activeMode = EditorModeRegistry::GetActiveMode();
     TEString modeLabel = activeMode ? activeMode->GetName() : "Selection Mode";

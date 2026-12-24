@@ -104,35 +104,32 @@ TE_REGISTER_MCP_TOOL(
         TEString source = ExtractJsonField(paramsJson, "source");
         TEString path = ExtractJsonField(paramsJson, "path");
 
-        if (source.empty() && !path.empty() && TEFileSystem::Exists(path))
+        if (source.IsEmpty() && !path.IsEmpty() && TEFileSystem::Exists(path))
         {
             source = TEFileSystem::ReadAllText(path);
         }
 
-        TScriptLexer lexer(source);
-        auto tokens = lexer.Tokenize();
-        TScriptParser parser(std::move(tokens));
-        auto ast = parser.ParseProgram();
-
-        if (!parser.HasError())
+        TScriptDiagnostic diag;
+        TScriptProgram ast;
+        if (TScriptParser::ValidateSource(source, &diag, &ast))
         {
             return "{\"valid\":true,\"error\":\"\",\"suggestion\":\"\",\"classes\":" +
-                   TEString::FromInt((int)ast.classes.size()) + "}";
+                   TEString::FromInt(TECast<int>(ast.classes.Num())) + "}";
         }
         else
         {
             return "{\"valid\":false,"
                    "\"error\":\"" +
-                   EscapeJson(parser.GetError()) +
+                   EscapeJson(diag.message) +
                    "\","
                    "\"suggestion\":\"" +
-                   EscapeJson(parser.GetSuggestion()) +
+                   EscapeJson(diag.suggestion) +
                    "\","
                    "\"line\":" +
-                   TEString::FromInt(parser.GetErrorLine()) +
+                   TEString::FromInt(diag.line) +
                    ","
                    "\"column\":" +
-                   TEString::FromInt(parser.GetErrorColumn()) + "}";
+                   TEString::FromInt(diag.column) + "}";
         }
     });
 
@@ -147,7 +144,7 @@ TE_REGISTER_MCP_TOOL(edit_tscript,
                          TEString path = ExtractJsonField(paramsJson, "path");
                          TEString source = ExtractJsonField(paramsJson, "source");
 
-                         if (path.empty())
+                         if (path.IsEmpty())
                              return "{\"success\":false,\"error\":\"Missing 'path' parameter\"}";
 
                          bool written = TEFileSystem::WriteAllText(path, source);
@@ -155,12 +152,8 @@ TE_REGISTER_MCP_TOOL(edit_tscript,
                              return "{\"success\":false,\"error\":\"Failed to write file to disk\"}";
 
                          // Validate
-                         TScriptLexer lexer(source);
-                         auto tokens = lexer.Tokenize();
-                         TScriptParser parser(std::move(tokens));
-                         auto ast = parser.ParseProgram();
-
-                         if (!parser.HasError())
+                         TScriptDiagnostic diag;
+                         if (TScriptParser::ValidateSource(source, &diag))
                          {
                              return "{\"success\":true,\"valid\":true,\"message\":\"Script updated and compiled OK\"}";
                          }
@@ -168,54 +161,51 @@ TE_REGISTER_MCP_TOOL(edit_tscript,
                          {
                              return "{\"success\":true,\"valid\":false,"
                                     "\"error\":\"" +
-                                    EscapeJson(parser.GetError()) +
+                                    EscapeJson(diag.message) +
                                     "\","
                                     "\"suggestion\":\"" +
-                                    EscapeJson(parser.GetSuggestion()) +
+                                    EscapeJson(diag.suggestion) +
                                     "\","
                                     "\"line\":" +
-                                    TEString::FromInt(parser.GetErrorLine()) +
+                                    TEString::FromInt(diag.line) +
                                     ","
                                     "\"column\":" +
-                                    TEString::FromInt(parser.GetErrorColumn()) + "}";
+                                    TEString::FromInt(diag.column) + "}";
                          }
                      });
 
 // 3. recompile_tscript
 TE_REGISTER_MCP_TOOL(recompile_tscript, "Hot-recompiles a .tscript asset in the active project and engine session",
                      "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Path to "
-                     ".tscript file to recompile\"}},\"required\":[\"path\"]}",
+                     ".tscript file\"}},\"required\":[\"path\"]}",
                      [](const TEString &paramsJson) -> TEString
                      {
                          TEString path = ExtractJsonField(paramsJson, "path");
-                         if (path.empty() || !TEFileSystem::Exists(path))
+                         if (path.IsEmpty() || !TEFileSystem::Exists(path))
                              return "{\"success\":false,\"error\":\"File not found\"}";
 
                          TEString source = TEFileSystem::ReadAllText(path);
-                         TScriptLexer lexer(source);
-                         auto tokens = lexer.Tokenize();
-                         TScriptParser parser(std::move(tokens));
-                         auto ast = parser.ParseProgram();
-
-                         if (!parser.HasError())
+                         TScriptDiagnostic diag;
+                         TScriptProgram ast;
+                         if (TScriptParser::ValidateSource(source, &diag, &ast))
                          {
                              return "{\"success\":true,\"valid\":true,\"classes\":" +
-                                    TEString::FromInt((int)ast.classes.size()) + "}";
+                                    TEString::FromInt(TECast<int>(ast.classes.Num())) + "}";
                          }
                          else
                          {
                              return "{\"success\":true,\"valid\":false,"
                                     "\"error\":\"" +
-                                    EscapeJson(parser.GetError()) +
+                                    EscapeJson(diag.message) +
                                     "\","
                                     "\"suggestion\":\"" +
-                                    EscapeJson(parser.GetSuggestion()) +
+                                    EscapeJson(diag.suggestion) +
                                     "\","
                                     "\"line\":" +
-                                    TEString::FromInt(parser.GetErrorLine()) +
+                                    TEString::FromInt(diag.line) +
                                     ","
                                     "\"column\":" +
-                                    TEString::FromInt(parser.GetErrorColumn()) + "}";
+                                    TEString::FromInt(diag.column) + "}";
                          }
                      });
 
@@ -226,43 +216,41 @@ TE_REGISTER_MCP_TOOL(get_tscript_info, "Inspects an existing .tscript file's cla
                      [](const TEString &paramsJson) -> TEString
                      {
                          TEString path = ExtractJsonField(paramsJson, "path");
-                         if (path.empty() || !TEFileSystem::Exists(path))
+                         if (path.IsEmpty() || !TEFileSystem::Exists(path))
                              return "{\"success\":false,\"error\":\"File not found\"}";
 
                          TEString source = TEFileSystem::ReadAllText(path);
-                         TScriptLexer lexer(source);
-                         auto tokens = lexer.Tokenize();
-                         TScriptParser parser(std::move(tokens));
-                         auto ast = parser.ParseProgram();
+                         TScriptProgram ast;
+                         TScriptParser::ValidateSource(source, nullptr, &ast);
 
                          TEString json = "{\"success\":true,\"classes\":[";
-                         for (size_t i = 0; i < ast.classes.size(); i++)
+                         for (size_t i = 0; i < ast.classes.Num(); i++)
                          {
                              if (i > 0)
                                  json += ",";
                              const auto &cls = ast.classes[i];
-                             TEString baseName = cls->baseClasses.empty() ? "" : cls->baseClasses[0];
+                             TEString baseName = cls->baseClasses.IsEmpty() ? "" : cls->baseClasses[0];
                              json += "{\"name\":\"" + EscapeJson(cls->className) + "\",\"base\":\"" +
                                      EscapeJson(baseName) + "\",\"members\":[";
-                             for (size_t m = 0; m < cls->members.size(); m++)
+                             for (size_t m = 0; m < cls->members.Num(); m++)
                              {
                                  if (m > 0)
                                      json += ",";
                                  const auto &mem = cls->members[m];
                                  if (mem->type == ASTNodeType::EventFunc)
                                  {
-                                     auto evt = std::static_pointer_cast<EventFuncNode>(mem);
+                                     auto evt = StaticCastRef<EventFuncNode>(mem);
                                      json += "{\"kind\":\"hook\",\"name\":\"" + EscapeJson(evt->eventName) + "\"}";
                                  }
                                  else if (mem->type == ASTNodeType::PropertyDecl)
                                  {
-                                     auto prop = std::static_pointer_cast<PropertyDeclNode>(mem);
+                                     auto prop = StaticCastRef<PropertyDeclNode>(mem);
                                      json += "{\"kind\":\"property\",\"type\":\"" + EscapeJson(prop->type) +
                                              "\",\"name\":\"" + EscapeJson(prop->name) + "\"}";
                                  }
                                  else if (mem->type == ASTNodeType::VarDecl)
                                  {
-                                     auto var = std::static_pointer_cast<VarDeclNode>(mem);
+                                     auto var = StaticCastRef<VarDeclNode>(mem);
                                      json += "{\"kind\":\"variable\",\"type\":\"" + EscapeJson(var->type) +
                                              "\",\"name\":\"" + EscapeJson(var->name) + "\"}";
                                  }

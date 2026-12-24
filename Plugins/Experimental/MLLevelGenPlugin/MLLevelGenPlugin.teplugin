@@ -1,5 +1,7 @@
-Name: MLLevelGenPlugin
+﻿Name: MLLevelGenPlugin
 Version: 1.0.0
 Description: Machine Learning & Wave Function Collapse Level Generation Plugin
 Author: TimeEngine Team
-Enabled: true
+State: Experimental
+Category: Engine
+SubCategory: PCG

@@ -1,62 +1,122 @@
 #include "PreRequisites.h"
 #include "RigidBody2DComponent.hpp"
+#include "BoxColliderComponent.hpp"
+#include "CircleColliderComponent.hpp"
+#include "PolygonColliderComponent.hpp"
 #include "Scene.hpp"
 #include "TransformComponent.hpp"
+#include "MathUtils.hpp"
+
+static constexpr float kRadToDeg = 57.2957795f;
+static constexpr float kDegToRad = 0.0174532925f;
+
+static void SyncColliderShapeToBody(Entity entity, RigidBody &body)
+{
+    if (auto *box = entity.GetComponent<BoxColliderComponent>())
+    {
+        body.Shape.type = CollisionType::AABB;
+        TEVector2 half = {box->Size.x * 0.5f, box->Size.y * 0.5f};
+        body.Shape.aabb.min = {box->Offset.x - half.x, box->Offset.y - half.y};
+        body.Shape.aabb.max = {box->Offset.x + half.x, box->Offset.y + half.y};
+        return;
+    }
+    if (auto *circle = entity.GetComponent<CircleColliderComponent>())
+    {
+        body.Shape.type = CollisionType::Circle;
+        body.Shape.circle.center = circle->Offset;
+        body.Shape.circle.radius = circle->Radius;
+        return;
+    }
+    if (auto *poly = entity.GetComponent<PolygonColliderComponent>())
+    {
+        body.Shape.type = CollisionType::Polygon;
+        body.Shape.polygon.points = poly->Vertices;
+    }
+}
 
 RigidBody2DComponent::RigidBody2DComponent()
 {
     m_InternalBody.Mass = Mass;
     m_InternalBody.InverseMass = (Mass > 0.0f) ? 1.0f / Mass : 0.0f;
     m_InternalBody.Restitution = Restitution;
+    m_InternalBody.FixedRotation = FixedRotation;
     m_InternalBody.IsStatic = (GetRigidBodyType() == ERigidBodyType2D::Static);
 }
 
 void RigidBody2DComponent::OnAttach()
 {
-    m_InternalBody.m_VeloxEntityID = static_cast<uint32_t>(GetOwnerEntity().GetID());
+    Entity owner = GetOwnerEntity();
+    m_InternalBody.OwnerEntityID = static_cast<uint64_t>(owner.GetID());
     m_InternalBody.Mass = Mass;
     m_InternalBody.InverseMass = (Mass > 0.0f && GetRigidBodyType() == ERigidBodyType2D::Dynamic) ? 1.0f / Mass : 0.0f;
     m_InternalBody.Restitution = Restitution;
+    m_InternalBody.FixedRotation = FixedRotation;
     m_InternalBody.IsStatic = (GetRigidBodyType() == ERigidBodyType2D::Static);
 
-    auto *transform = GetOwnerEntity().GetComponent<TransformComponent>();
-    if (transform)
+    if (auto *transform = owner.GetComponent<TransformComponent>())
     {
         m_InternalBody.Position = {transform->Transform.Position.x, transform->Transform.Position.y};
+        m_InternalBody.Rotation = transform->Transform.Rotation.Roll * kDegToRad;
     }
+    SyncColliderShapeToBody(owner, m_InternalBody);
 }
 
 void RigidBody2DComponent::OnDetach()
 {
-    // Cleanup if needed
+    // Removal from PhysicsWorld is handled by Scene when entity is destroyed or runtime stops
+}
+
+void RigidBody2DComponent::OnPropertyChanged(const TEString &propertyName)
+{
+    (void)propertyName;
+    Entity owner = GetOwnerEntity();
+    m_InternalBody.Mass = Mass;
+    m_InternalBody.InverseMass = (Mass > 0.0f && GetRigidBodyType() == ERigidBodyType2D::Dynamic) ? 1.0f / Mass : 0.0f;
+    m_InternalBody.Restitution = Restitution;
+    m_InternalBody.FixedRotation = FixedRotation;
+    m_InternalBody.IsStatic = (GetRigidBodyType() == ERigidBodyType2D::Static);
+    SyncColliderShapeToBody(owner, m_InternalBody);
 }
 
 void RigidBody2DComponent::Tick(float deltaTime)
 {
-    // Apply damping
     if (GetRigidBodyType() == ERigidBodyType2D::Dynamic)
     {
         if (LinearDamping > 0.0f)
         {
-            m_InternalBody.Velocity *= std::max(0.0f, 1.0f - LinearDamping * deltaTime);
+            m_InternalBody.Velocity *= Max(0.0f, 1.0f - LinearDamping * deltaTime);
         }
         if (AngularDamping > 0.0f)
         {
-            m_AngularVelocity *= std::max(0.0f, 1.0f - AngularDamping * deltaTime);
+            m_AngularVelocity *= Max(0.0f, 1.0f - AngularDamping * deltaTime);
         }
     }
 }
 
 void RigidBody2DComponent::SyncToPhysics(PhysicsWorld *physicsWorld)
 {
-    auto *transform = GetOwnerEntity().GetComponent<TransformComponent>();
-    if (transform)
+    Entity owner = GetOwnerEntity();
+    m_InternalBody.OwnerEntityID = static_cast<uint64_t>(owner.GetID());
+    m_InternalBody.FixedRotation = FixedRotation;
+    m_InternalBody.Restitution = Restitution;
+    m_InternalBody.IsStatic = (GetRigidBodyType() == ERigidBodyType2D::Static);
+    m_InternalBody.Mass = Mass;
+    m_InternalBody.InverseMass = (Mass > 0.0f && GetRigidBodyType() == ERigidBodyType2D::Dynamic) ? 1.0f / Mass : 0.0f;
+
+    SyncColliderShapeToBody(owner, m_InternalBody);
+
+    if (auto *transform = owner.GetComponent<TransformComponent>())
     {
         m_InternalBody.Position = {transform->Transform.Position.x, transform->Transform.Position.y};
-        m_InternalBody.IsStatic = (GetRigidBodyType() == ERigidBodyType2D::Static);
-        m_InternalBody.Mass = Mass;
-        m_InternalBody.InverseMass =
-            (Mass > 0.0f && GetRigidBodyType() == ERigidBodyType2D::Dynamic) ? 1.0f / Mass : 0.0f;
+        m_InternalBody.Rotation = transform->Transform.Rotation.Roll * kDegToRad;
+
+        if (physicsWorld && m_InternalBody.m_VeloxEntityID != 0)
+        {
+            physicsWorld->SetBodyTransform(m_InternalBody.m_VeloxEntityID, m_InternalBody.Position,
+                                           m_InternalBody.Rotation);
+            physicsWorld->SetBodyFixedRotation(m_InternalBody.m_VeloxEntityID, FixedRotation);
+            physicsWorld->SetBodyVelocity(m_InternalBody.m_VeloxEntityID, m_InternalBody.Velocity);
+        }
     }
 }
 
@@ -70,9 +130,10 @@ void RigidBody2DComponent::SyncFromPhysics(PhysicsWorld *physicsWorld)
             transform->Transform.Position.x = m_InternalBody.Position.x;
             transform->Transform.Position.y = m_InternalBody.Position.y;
 
-            if (!FixedRotation && std::abs(m_AngularVelocity) > 0.0001f)
+            if (!FixedRotation)
             {
-                transform->Transform.Rotation.Roll += m_AngularVelocity;
+                transform->Transform.Rotation.Roll = m_InternalBody.Rotation * kRadToDeg;
+                m_AngularVelocity = m_InternalBody.AngularVelocity;
             }
         }
     }

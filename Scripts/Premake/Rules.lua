@@ -37,7 +37,10 @@ local function getSourceFiles()
         local matches = os.matchfiles(pattern)
         for _, f in ipairs(matches) do
             local norm = path.normalize(f)
-            if not norm:find("/ThirdParty/") and not norm:match("^ThirdParty/") and not norm:find("/Vendor/") and not norm:match("^Vendor/") then
+            if not norm:find("/ThirdParty/") and not norm:match("^ThirdParty/") and
+               not norm:find("/Vendor/") and not norm:match("^Vendor/") and
+               not norm:find("/Testing/Fixtures/") and not norm:find("/Tests/") and
+               not norm:find("/CLI/") and not norm:find("/Tools/") then
                 allFiles[norm] = true
             end
         end
@@ -58,13 +61,9 @@ local function printViolations(list)
     end
 end
 
--- =============================================================================
--- Premake Actions
--- =============================================================================
-
 newaction {
     trigger     = "check-memory-safety",
-    description = "Scans codebase to enforce TimeEngine smart pointers (TERef/Ref, TEScope/Scope), TEString, and zero raw new/delete",
+    description = "Checks TimeEngine smart pointer, container, string, and raw memory allocations",
     execute     = function ()
         print(">>> Running TimeEngine Types & Memory Safety Rule Check...")
         local files = getSourceFiles()
@@ -74,14 +73,14 @@ newaction {
             for _, v in ipairs(res) do table.insert(total, v) end
         end
         printViolations(total)
-        print(string.format("Memory Safety Violations: %d", #total))
+        print(string.format("Memory & Types Safety Violations: %d", #total))
         if #total > 0 then os.exit(1) end
     end
 }
 
 newaction {
     trigger     = "check-ai-slop",
-    description = "Scans codebase for LLM prompt echoes, conversational boilerplate, and lazy stubs",
+    description = "Checks for AI boilerplate, LLM markers, and placeholder comments",
     execute     = function ()
         print(">>> Running TimeEngine AI Slop & Boilerplate Rule Check...")
         local files = getSourceFiles()
@@ -98,9 +97,9 @@ newaction {
 
 newaction {
     trigger     = "check-copyright",
-    description = "Scans for foreign copyright headers, competitor engine/product mentions, and license anomalies",
+    description = "Checks for competitor references and copyright violations",
     execute     = function ()
-        print(">>> Running TimeEngine Copyright & Competitor Mention Rule Check...")
+        print(">>> Running TimeEngine Competitor & Copyright Rule Check...")
         local files = getSourceFiles()
         local total = {}
         for f, _ in pairs(files) do
@@ -108,14 +107,14 @@ newaction {
             for _, v in ipairs(res) do table.insert(total, v) end
         end
         printViolations(total)
-        print(string.format("Copyright / Competitor Violations: %d", #total))
+        print(string.format("Copyright Violations: %d", #total))
         if #total > 0 then os.exit(1) end
     end
 }
 
 newaction {
     trigger     = "check-vendor-leakage",
-    description = "Scans for raw third-party header leakage outside designated wrappers",
+    description = "Checks for direct ThirdParty/Vendor headers leaking into public engine API",
     execute     = function ()
         print(">>> Running TimeEngine Strict ThirdParty Isolation Rule Check...")
         local files = getSourceFiles()
@@ -127,6 +126,81 @@ newaction {
         printViolations(total)
         print(string.format("ThirdParty Isolation Violations: %d", #total))
         if #total > 0 then os.exit(1) end
+    end
+}
+
+newaction {
+    trigger     = "check-rules-tests",
+    description = "Runs automated verification tests for all Rule Checker rules against test fixtures",
+    execute     = function ()
+        print("=================================================================")
+        print("  TimeEngine Rule Checker Self-Test Suite")
+        print("=================================================================")
+
+        -- 1. Test PASS fixtures (Must produce 0 violations)
+        local passPatterns = {
+            rootDir .. "/Engine/Source/Runtime/Testing/Fixtures/RuleChecker/Pass/**.h",
+            rootDir .. "/Engine/Source/Runtime/Testing/Fixtures/RuleChecker/Pass/**.hpp",
+            rootDir .. "/Engine/Source/Runtime/Testing/Fixtures/RuleChecker/Pass/**.cpp"
+        }
+        local passFiles = {}
+        for _, pat in ipairs(passPatterns) do
+            for _, f in ipairs(os.matchfiles(pat)) do
+                passFiles[path.normalize(f)] = true
+            end
+        end
+
+        local passViolations = {}
+        for f, _ in pairs(passFiles) do
+            for _, v in ipairs(MemorySafetyRule.CheckFile(f)) do table.insert(passViolations, v) end
+            for _, v in ipairs(VendorLeakageRule.CheckFile(f)) do table.insert(passViolations, v) end
+            for _, v in ipairs(AISlopRule.CheckFile(f)) do table.insert(passViolations, v) end
+            for _, v in ipairs(CopyrightDetectorRule.CheckFile(f)) do table.insert(passViolations, v) end
+        end
+
+        if #passViolations > 0 then
+            print("FAILED: Compliant pass fixtures produced unexpected violations:")
+            printViolations(passViolations)
+            os.exit(1)
+        else
+            print("  [PASS] Compliant test fixtures verified cleanly (0 violations).")
+        end
+
+        -- 2. Test FAIL fixtures (Must catch intentional violations across all rules)
+        local failPatterns = {
+            rootDir .. "/Engine/Source/Runtime/Testing/Fixtures/RuleChecker/Fail/**.h",
+            rootDir .. "/Engine/Source/Runtime/Testing/Fixtures/RuleChecker/Fail/**.hpp",
+            rootDir .. "/Engine/Source/Runtime/Testing/Fixtures/RuleChecker/Fail/**.cpp",
+            rootDir .. "/Engine/Source/Runtime/Testing/Fixtures/RuleChecker/Fail/**.bak*"
+        }
+        local failFiles = {}
+        for _, pat in ipairs(failPatterns) do
+            for _, f in ipairs(os.matchfiles(pat)) do
+                failFiles[path.normalize(f)] = true
+            end
+        end
+
+        local failViolations = {}
+        for f, _ in pairs(failFiles) do
+            for _, v in ipairs(MemorySafetyRule.CheckFile(f)) do table.insert(failViolations, v) end
+            for _, v in ipairs(VendorLeakageRule.CheckFile(f)) do table.insert(failViolations, v) end
+            for _, v in ipairs(AISlopRule.CheckFile(f)) do table.insert(failViolations, v) end
+            for _, v in ipairs(CopyrightDetectorRule.CheckFile(f)) do table.insert(failViolations, v) end
+        end
+
+        if #failViolations == 0 then
+            print("FAILED: Violating test fixtures were not caught by rule checker!")
+            os.exit(1)
+        else
+            print(string.format("  Detected %d total violations across all rule checkers in failing test fixtures:", #failViolations))
+            printViolations(failViolations)
+            print("-----------------------------------------------------------------")
+            print(string.format("  [PASS] Successfully caught all %d violations across all rules.", #failViolations))
+        end
+
+        print("=================================================================")
+        print("  Rule Checker Self-Test: ALL TESTS PASSED")
+        print("=================================================================")
     end
 }
 

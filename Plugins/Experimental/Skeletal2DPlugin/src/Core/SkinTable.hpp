@@ -6,9 +6,6 @@
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"
 
-namespace Skeletal2D
-{
-
 enum class AttachmentType
 {
     Region, // Single quad sprite
@@ -36,7 +33,7 @@ struct SkinAttachment
     TEString Name;
     AttachmentType Type = AttachmentType::Region;
     TEString Path; // Texture or atlas region name
-    TERef<Texture2D> Texture = nullptr;
+    TERef<::Texture> Texture = nullptr;
 
     // Region Quad Parameters (when Type == Region)
     TEVector2 Offset = {0.0f, 0.0f};
@@ -56,6 +53,7 @@ struct SkinSlot
     int Index = 0;
     TEString Name;
     int BoneIndex = 0;
+    int DrawOrder = 0;
     TEColor Color = TEColor::White();
     TEString ActiveAttachmentName;
     TEMap<TEString, SkinAttachment> Attachments;
@@ -66,5 +64,3 @@ struct SkinData
     TEString Name = "default";
     TEMap<TEString, SkinSlot> Slots;
 };
-
-} // namespace Skeletal2D

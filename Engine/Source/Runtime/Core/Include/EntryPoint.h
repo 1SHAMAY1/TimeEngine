@@ -1,7 +1,8 @@
 #pragma once
 #include "Log.h"
-
-extern Scope<Application> CreateApplication(int argc, char **argv);
+#include "HeadlessTestRunner.hpp"
+#include "IGame.hpp"
+#include "LaunchArgs.hpp"
 
 #ifdef TE_PLATFORM_WINDOWS
 #ifndef WIN32_LEAN_AND_MEAN
@@ -9,7 +10,15 @@ extern Scope<Application> CreateApplication(int argc, char **argv);
 #endif
 #include <shobjidl.h>
 #include <windows.h>
+#endif
 
+// Defined if client uses Application subclass directly (e.g. TimeEditor)
+extern TEScope<Application> CreateApplication(int argc, char **argv);
+
+// Provided with default fallback in Engine.lib or overridden in game project
+extern TE_API TEScope<IGame> CreateGame();
+
+#ifdef TE_PLATFORM_WINDOWS
 inline LONG WINAPI TimeEngineCrashHandler(EXCEPTION_POINTERS *ep)
 {
     if (!ep || !ep->ExceptionRecord)
@@ -56,8 +65,6 @@ inline LONG WINAPI TimeEngineCrashHandler(EXCEPTION_POINTERS *ep)
 }
 #endif
 
-#include "HeadlessTestRunner.hpp"
-
 inline int RunEngine(int argc, char **argv)
 {
 #ifdef TE_PLATFORM_WINDOWS
@@ -94,6 +101,7 @@ inline int RunEngine(int argc, char **argv)
 #endif
 
         Log::Init(true, "TimeEngineLog.json", silentMode);
+        LaunchArgs::Parse(argc, argv);
         if (!silentMode)
         {
             TE_CORE_INFO("Log Initialized!");
@@ -107,24 +115,24 @@ inline int RunEngine(int argc, char **argv)
         auto project = CreateApplication(argc, argv);
         if (project)
         {
+            if (auto game = CreateGame())
+            {
+                project->SetGame(TEMove(game));
+            }
             project->Run();
             project.reset();
         }
-    }
-    catch (const std::exception &e)
-    {
-        TE_CORE_CRITICAL("Unhandled Exception: {0}", e.what());
+        Log::Shutdown();
     }
     catch (...)
     {
-        TE_CORE_CRITICAL("Unknown Unhandled Exception!");
+        TE_CORE_CRITICAL("Unhandled Exception encountered during execution!");
     }
     return HeadlessTestRunner::GetLastExitCode();
 }
 
 #ifdef TE_PLATFORM_WINDOWS
 #ifdef TE_PACKAGED
-#include <windows.h>
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
     return RunEngine(__argc, __argv);

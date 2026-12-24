@@ -1,10 +1,11 @@
 #include "PreRequisites.h"
 #include "TEDataTable.hpp"
+#include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
-#include <sstream>
+
+TE_REGISTER_ASSET(TEDataTable);
 
 TEDataTable::TEDataTable() {}
 
@@ -20,7 +21,7 @@ TERef<Asset> TEDataTable::Clone() const
     for (const auto &pair : m_Rows)
     {
         if (pair.second)
-            copy->m_Rows[pair.first] = std::static_pointer_cast<DataAsset>(pair.second->Clone());
+            copy->m_Rows[pair.first] = StaticCastRef<DataAsset>(pair.second->Clone());
     }
     return copy;
 }
@@ -70,36 +71,36 @@ bool TEDataTable::LoadFromFile(const TEString &path)
                                       return true;
                                   });
 
+    if (success)
+        SyncAllRowsToSchema();
     return success;
 }
 
 bool TEDataTable::SaveToFile(const TEString &path)
 {
-    std::ofstream hout(path.c_str());
-    if (!hout.is_open())
-    {
-        TE_CORE_ERROR("TEDataTable: Failed to open file for writing: {0}", path);
-        return false;
-    }
-
-    hout << "DataTable: " << m_Name.c_str() << "\n";
-    hout << "RowDataType: " << m_RowDataTypeName.c_str() << "\n";
-    hout << "RowCount: " << m_RowOrder.Num() << "\n";
+    TEString content;
+    content += "DataTable: " + m_Name + "\n";
+    content += "RowDataType: " + m_RowDataTypeName + "\n";
+    content += "RowCount: " + TEString::FromInt(static_cast<int>(m_RowOrder.Num())) + "\n";
 
     for (const auto &rowName : m_RowOrder)
     {
         auto *rowPtr = m_Rows.Find(rowName);
         if (rowPtr && *rowPtr)
         {
-            hout << "Row: " << rowName.c_str() << "|" << (*rowPtr)->SerializeRowString().c_str() << "\n";
+            content += "Row: " + rowName + "|" + (*rowPtr)->SerializeRowString() + "\n";
         }
         else
         {
-            hout << "Row: " << rowName.c_str() << "|\n";
+            content += "Row: " + rowName + "|\n";
         }
     }
 
-    hout.close();
+    if (!TEFileSystem::WriteAllText(path, content))
+    {
+        TE_CORE_ERROR("TEDataTable: Failed to open file for writing: {0}", path);
+        return false;
+    }
     return true;
 }
 
@@ -115,6 +116,100 @@ TERef<DataAsset> TEDataTable::GetRow(const TEString &rowName) const
 {
     auto *found = m_Rows.Find(rowName);
     return found ? *found : nullptr;
+}
+
+bool TEDataTable::TryGetRow(const TEString &rowName, TERef<DataAsset> &outRow) const
+{
+    auto *found = m_Rows.Find(rowName);
+    if (!found || !*found)
+    {
+        outRow.Reset();
+        return false;
+    }
+    outRow = *found;
+    return true;
+}
+
+bool TEDataTable::TryGetRowProperty(const TEString &rowName, const TEString &propName,
+                                    DataPropertyValue &outValue) const
+{
+    TERef<DataAsset> row;
+    if (!TryGetRow(rowName, row))
+        return false;
+    auto *prop = row->GetAllProperties().Find(propName);
+    if (!prop)
+        return false;
+    outValue = *prop;
+    return true;
+}
+
+void TEDataTable::ForEachRow(const TEFunction<bool(const TEString &, const TERef<DataAsset> &)> &callback) const
+{
+    if (!callback)
+        return;
+    for (size_t i = 0; i < m_RowOrder.Num(); ++i)
+    {
+        const TEString &rowName = m_RowOrder[i];
+        auto *found = m_Rows.Find(rowName);
+        if (found && *found)
+        {
+            if (!callback(rowName, *found))
+                break;
+        }
+    }
+}
+
+void TEDataTable::ApplyRowSchema(DataAsset &row) const
+{
+    const TEStruct *rowStruct = TEReflectionRegistry::Get().FindStruct(m_RowDataTypeName);
+    if (!rowStruct)
+        return;
+    auto &props = row.GetAllProperties();
+    for (size_t f = 0; f < rowStruct->Properties.Num(); ++f)
+    {
+        const TEProperty &prop = rowStruct->Properties[f];
+        if (props.Find(prop.GetName()) == nullptr)
+        {
+            props.Add(prop.GetName(),
+                      DataPropertyValue::CreateDefaultForType(prop.GetTypeName(), prop.GetContainerKind()));
+        }
+    }
+}
+
+void TEDataTable::SyncAllRowsToSchema()
+{
+    const TEStruct *rowStruct = TEReflectionRegistry::Get().FindStruct(m_RowDataTypeName);
+    if (!rowStruct)
+        return;
+    for (size_t i = 0; i < m_RowOrder.Num(); ++i)
+    {
+        auto *found = m_Rows.Find(m_RowOrder[i]);
+        if (found && *found)
+            ApplyRowSchema(*(*found));
+    }
+}
+
+bool TEDataTable::ReadRowIntoStruct(const TEString &rowName, void *outStruct) const
+{
+    if (!outStruct)
+        return false;
+    const TEStruct *rowStruct = TEReflectionRegistry::Get().FindStruct(m_RowDataTypeName);
+    if (!rowStruct)
+        return false;
+    TERef<DataAsset> row;
+    if (!TryGetRow(rowName, row))
+        return false;
+    const auto &props = row->GetAllProperties();
+    for (size_t f = 0; f < rowStruct->Properties.Num(); ++f)
+    {
+        const TEProperty &prop = rowStruct->Properties[f];
+        const auto *val = props.Find(prop.GetName());
+        if (val)
+        {
+            prop.FromString(outStruct, val->ToString());
+        }
+    }
+    return true;
 }
 
 void TEDataTable::AddRow(const TEString &rowName, const TERef<DataAsset> &rowData)
@@ -151,21 +246,15 @@ void TEDataTable::ClearRows()
 
 bool TEDataTable::ExportToCSV(const TEString &csvPath) const
 {
-    std::ofstream hout(csvPath.c_str());
-    if (!hout.is_open())
-        return false;
-
     if (m_RowOrder.empty())
     {
-        hout.close();
-        return true;
+        return TEFileSystem::WriteAllText(csvPath, "");
     }
 
     auto firstRow = GetRow(m_RowOrder[0]);
     if (!firstRow)
     {
-        hout.close();
-        return true;
+        return TEFileSystem::WriteAllText(csvPath, "");
     }
 
     TEArray<TEString> propNames;
@@ -174,12 +263,12 @@ bool TEDataTable::ExportToCSV(const TEString &csvPath) const
         propNames.push_back(pair.first);
     }
 
-    hout << "RowName";
+    TEString content = "RowName";
     for (const auto &prop : propNames)
     {
-        hout << "," << prop.c_str();
+        content += "," + prop;
     }
-    hout << "\n";
+    content += "\n";
 
     for (const auto &rowName : m_RowOrder)
     {
@@ -187,16 +276,15 @@ bool TEDataTable::ExportToCSV(const TEString &csvPath) const
         if (!rowData)
             continue;
 
-        hout << rowName.c_str();
+        content += rowName;
         for (const auto &prop : propNames)
         {
-            hout << "," << rowData->GetString(prop).c_str();
+            content += "," + rowData->GetString(prop);
         }
-        hout << "\n";
+        content += "\n";
     }
 
-    hout.close();
-    return true;
+    return TEFileSystem::WriteAllText(csvPath, content);
 }
 
 bool TEDataTable::ImportFromCSV(const TEString &csvPath)
@@ -234,5 +322,64 @@ bool TEDataTable::ImportFromCSV(const TEString &csvPath)
                                   return true;
                               });
 
+    SyncAllRowsToSchema();
     return true;
 }
+
+bool TEDataTable::ImportFromSource(const TEString &sourceFilePath, const AssetImportConfig &config,
+                                   const TEString &destinationAssetPath)
+{
+    m_Name = destinationAssetPath.GetStem();
+    if (!ImportFromCSV(sourceFilePath))
+    {
+        return false;
+    }
+    return SaveToFile(destinationAssetPath);
+}
+
+// -----------------------------------------------------------------------------
+// TScript Gameplay Bridge Functions (Registered in TEReflectionRegistry)
+// -----------------------------------------------------------------------------
+namespace
+{
+template <typename TAsset> TERef<TAsset> ResolveAssetArg(const TScriptValue &arg)
+{
+    AssetHandle handle = 0;
+    if (arg.IsNumber())
+    {
+        handle = static_cast<AssetHandle>(arg.AsNumber());
+    }
+    else if (arg.IsString() && !arg.AsString().IsEmpty())
+    {
+        handle = AssetManager::LoadAsset(arg.AsString());
+    }
+    return handle != 0 ? AssetManager::GetAsset<TAsset>(handle) : nullptr;
+}
+
+TScriptValue PropertyValueToScriptValue(const DataPropertyValue &val)
+{
+    switch (val.Type)
+    {
+    case EDataPropertyType::Bool:
+        return TScriptValue::Bool(val.BoolVal);
+    case EDataPropertyType::Int:
+        return TScriptValue::Number(static_cast<double>(val.IntVal));
+    case EDataPropertyType::Int64:
+        return TScriptValue::Number(static_cast<double>(val.Int64Val));
+    case EDataPropertyType::Float:
+        return TScriptValue::Number(static_cast<double>(val.FloatVal));
+    case EDataPropertyType::Double:
+        return TScriptValue::Number(val.DoubleVal);
+    case EDataPropertyType::Enum:
+        return TScriptValue::Number(static_cast<double>(val.EnumVal));
+    case EDataPropertyType::AssetHandle:
+        return TScriptValue::Number(static_cast<double>(val.HandleVal));
+    case EDataPropertyType::Vector2:
+        return TScriptValue::Vec2(val.Vec2Val);
+    case EDataPropertyType::String:
+        return TScriptValue::String(val.GetStringVal());
+    default:
+        return TScriptValue::String(val.ToString());
+    }
+}
+} // namespace

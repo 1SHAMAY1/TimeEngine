@@ -2,8 +2,6 @@
 
 #include "PreRequisites.h"
 
-#define BIT(x) (1 << x)
-
 enum class EventType
 {
     None = 0,
@@ -87,5 +85,3 @@ public:
 private:
     Event &m_Event;
 };
-
-inline std::ostream &operator<<(std::ostream &os, const Event &e) { return os << e.ToString(); }

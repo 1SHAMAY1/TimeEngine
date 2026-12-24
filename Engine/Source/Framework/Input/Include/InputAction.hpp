@@ -1,7 +1,6 @@
 #pragma once
 #include "PreRequisites.h"
 #include "MathUtils.hpp"
-#include <variant>
 
 enum class EInputActionValueType
 {
@@ -12,11 +11,25 @@ enum class EInputActionValueType
 
 struct InputActionValue
 {
-    std::variant<bool, float, TEVector2> Value;
+    EInputActionValueType Type = EInputActionValueType::Digital;
+    union
+    {
+        bool BoolVal;
+        float FloatVal;
+        TEVector2 Vector2Val;
+    };
 
-    bool GetDigital() const { return std::get<bool>(Value); }
-    float GetAxis1D() const { return std::get<float>(Value); }
-    TEVector2 GetAxis2D() const { return std::get<TEVector2>(Value); }
+    InputActionValue() : Type(EInputActionValueType::Digital), BoolVal(false) {}
+    InputActionValue(bool val) : Type(EInputActionValueType::Digital), BoolVal(val) {}
+    InputActionValue(float val) : Type(EInputActionValueType::Axis1D), FloatVal(val) {}
+    InputActionValue(const TEVector2 &val) : Type(EInputActionValueType::Axis2D), Vector2Val(val) {}
+
+    bool GetDigital() const { return (Type == EInputActionValueType::Digital) ? BoolVal : (FloatVal != 0.0f); }
+    float GetAxis1D() const { return (Type == EInputActionValueType::Axis1D) ? FloatVal : (BoolVal ? 1.0f : 0.0f); }
+    TEVector2 GetAxis2D() const
+    {
+        return (Type == EInputActionValueType::Axis2D) ? Vector2Val : TEVector2(GetAxis1D(), 0.0f);
+    }
 };
 
 class InputAction

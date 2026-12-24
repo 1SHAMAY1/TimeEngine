@@ -53,7 +53,9 @@ public:
     TEString GetID() const override { return "ProfilerPanel"; }
     TEString GetTitle() const override { return "Profiling Tool"; }
     bool IsWindowMenuExposed() const override { return true; }
-    void OnTimeGUIRender(Ref<EditorLayer> editor) override
+    bool IsDefaultOpen() const override { return false; }
+    EDockLocation GetDefaultDockLocation() const override { return EDockLocation::None; }
+    void OnTimeGUIRender(TERef<EditorLayer> editor) override
     {
         (void)editor;
         OnTimeGUIRender();
@@ -61,7 +63,7 @@ public:
 
     virtual void OnAttach() override;
     virtual void OnDetach() override;
-    virtual void OnUpdate() override;
+    virtual void OnUpdate(Timestep ts = Timestep()) override;
     virtual void OnTimeGUIRender() override;
     virtual void OnEvent(Event &event) override;
 
@@ -125,7 +127,16 @@ private:
     static ProfilingLayer *s_Instance;
 
     // ===== Performance Data =====
+    enum class EPerformanceStatus : uint8
+    {
+        Good,
+        Notice,
+        Critical
+    };
+
     PerformanceMetrics m_CurrentMetrics;
+    EPerformanceStatus m_FPSStatus = EPerformanceStatus::Good;
+    float m_SmoothedFPS = 60.0f;
     std::deque<PerformanceMetrics> m_MetricsHistory;
     std::deque<float> m_FPSHistory;
     std::deque<float> m_FrameTimeHistory;

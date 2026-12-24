@@ -1,4 +1,4 @@
-﻿#include "RichTextTable.hpp"
+#include "RichTextTable.hpp"
 
 RichTextTable::RichTextTable() : TEDataTable("NewRichTextTable", "RichTextDataAsset")
 {
@@ -19,7 +19,7 @@ TERef<Asset> RichTextTable::Clone() const
     for (const auto &[key, val] : m_Rows)
     {
         if (val)
-            copy->m_Rows[key] = std::static_pointer_cast<DataAsset>(val->Clone());
+            copy->m_Rows[key] = StaticCastRef<DataAsset>(val->Clone());
     }
     return copy;
 }
@@ -29,7 +29,7 @@ RichTextStyle RichTextTable::GetStyle(const TEString &styleName, const RichTextS
     auto *found = m_Rows.Find(styleName);
     if (found && *found)
     {
-        auto rtData = std::dynamic_pointer_cast<RichTextDataAsset>(*found);
+        auto rtData = DynamicCastRef<RichTextDataAsset>(*found);
         if (rtData)
             return rtData->ToStyle();
     }
@@ -38,7 +38,7 @@ RichTextStyle RichTextTable::GetStyle(const TEString &styleName, const RichTextS
 
 void RichTextTable::SetStyle(const TEString &styleName, const RichTextStyle &style)
 {
-    auto rtData = CreateRef<RichTextDataAsset>(styleName.ToStdString());
+    auto rtData = CreateRef<RichTextDataAsset>(styleName);
     rtData->FromStyle(style);
     AddRow(styleName, rtData);
 }

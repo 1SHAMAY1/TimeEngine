@@ -2,6 +2,7 @@
 // d3dcommon.h is lightweight (no device creation) and correctly defines ID3DBlob/ID3D10Blob.
 // Using it here avoids the "redefinition; different basic types" error caused by
 // the incorrect 'struct ID3DBlob;' forward declaration.
+#include "EngineTypes/TEPlumbing.hpp"
 #include "GameplayUtils.hpp"
 #include "Shader.hpp"
 #include <d3dcommon.h>
@@ -14,7 +15,7 @@ struct ID3D11Buffer;
 // All members must be aligned to 16 bytes as required by D3D11 constant buffers.
 struct DX11ConstantBufferData
 {
-    float data[256] = {}; // 256 floats = 1024 bytes, covers most shader uniforms
+    TEFixedArray<float, 256> Data{}; // 256 floats = 1024 bytes, covers most shader uniforms
 };
 
 class DirectX11Shader : public Shader
@@ -36,8 +37,12 @@ public:
     // Expose the VS bytecode blob so that DirectX11VertexArray can build an InputLayout
     ID3D10Blob *GetVSBlob() const { return m_VSBlob; }
 
+    static void FlushActiveShader();
+
 private:
     void FlushConstantBuffer() const;
+
+    static const DirectX11Shader *s_ActiveShader;
 
     ID3D11VertexShader *m_VertexShader = nullptr;
     ID3D11PixelShader *m_PixelShader = nullptr;

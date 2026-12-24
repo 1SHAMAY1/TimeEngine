@@ -6,7 +6,6 @@
 #include "RichTextTable.hpp"
 #include "RichTextTypes.hpp"
 #include "EngineTypes/TEString.hpp"
-#include <stack>
 
 struct RichTextSpan
 {

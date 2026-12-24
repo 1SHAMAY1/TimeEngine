@@ -86,7 +86,7 @@ bool Sprite2DViewportDropHandler::CanHandle(const DragDropContext &context, cons
         return false;
 
     TEString path = payload.AsString();
-    return DragDropManager::ValidateExtension(path, ".png,.jpg,.jpeg,.tga,.bmp");
+    return DragDropManager::ValidateExtension(path, ".tesprite,.tetexture,.png,.jpg,.jpeg,.tga,.bmp");
 }
 
 TEString Sprite2DViewportDropHandler::GetTooltipText(const DragDropContext &context,

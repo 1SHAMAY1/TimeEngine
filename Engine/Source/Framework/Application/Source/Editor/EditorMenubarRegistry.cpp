@@ -1,7 +1,6 @@
 #include "PreRequisites.h"
 #include "EditorMenubarRegistry.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
 
 static TEMap<TEString, EditorMenubarItem> &GetItemsMap()
 {
@@ -39,7 +38,7 @@ TEArray<TEString> EditorMenubarRegistry::GetCategories()
     }
     for (const auto &[id, item] : GetItemsMap())
     {
-        if (std::find(present.begin(), present.end(), item.category) == present.end())
+        if (!present.Contains(item.category))
         {
             if (!item.isVisible || item.isVisible())
             {
@@ -64,8 +63,7 @@ TEArray<EditorMenubarItem> EditorMenubarRegistry::GetItemsInCategory(const TEStr
         }
     }
 
-    std::sort(result.begin(), result.end(),
-              [](const EditorMenubarItem &a, const EditorMenubarItem &b) { return a.priority < b.priority; });
+    result.Sort([](const EditorMenubarItem &a, const EditorMenubarItem &b) { return a.priority < b.priority; });
 
     return result;
 }

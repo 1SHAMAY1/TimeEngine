@@ -2,15 +2,15 @@
 #include "Layers/ProjectHubLayer.hpp"
 #include "Application.h"
 #include "Project/Project.hpp"
+#include "Project/ProjectSerializer.hpp"
 #include "Scene.hpp"
 #include "SceneSerializer.hpp"
 #include "Layers/EditorLayer.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
-#include <fstream>
-
+#include "EditorUtils.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Texture.hpp"
 
 // Note: Ensure PlatformUtils.hpp is implemented for Windows/Project Folder picking
@@ -24,19 +24,11 @@ static void DrawUI_Title(const TEString &text, const TEVector4 &color = TEVector
 
 ProjectHubLayer::ProjectHubLayer() : Layer("ProjectHubLayer")
 {
-    // Default path to where the engine is or a "Projects" folder
-    TEString defaultInfo = TEFileSystem::GetCurrentWorkingDirectory() / "Projects";
-    if (!TEFileSystem::Exists(defaultInfo))
-    {
-        TEFileSystem::CreateDirectory(defaultInfo);
-    }
-
-    m_NewProjectPath = defaultInfo;
+    // Default path to where new projects will be created
+    m_NewProjectPath = PlatformUtils::GetEngineRootDirectory() / "Projects";
 }
 
 ProjectHubLayer::~ProjectHubLayer() {}
-
-#include "Texture.hpp"
 
 // Helper to find projects in a directory
 static TEArray<TEString> ScanForProjects(const TEString &directory)
@@ -50,25 +42,26 @@ static TEArray<TEString> ScanForProjects(const TEString &directory)
 void ProjectHubLayer::OnAttach()
 {
     SetDarkThemeColors();
+    UIIconAtlas::Get().Initialize();
     LoadRecentProjects();
     ScanTemplates();
 
     // Load Branding
-    if (TEFileSystem::Exists("Resources/Branding/Icon.png"))
-        m_LogoIcon = CreateRef<Texture>("Resources/Branding/Icon.png");
-    else if (TEFileSystem::Exists("e:/TimeEngine/Resources/Branding/Icon.png"))
-        m_LogoIcon = CreateRef<Texture>("e:/TimeEngine/Resources/Branding/Icon.png");
+    if (TEFileSystem::Exists("Resources/Branding/TimeEngineIcon.png"))
+        m_LogoIcon = CreateRef<Texture>("Resources/Branding/TimeEngineIcon.png");
+    else if (TEFileSystem::Exists("e:/TimeEngine/Resources/Branding/TimeEngineIcon.png"))
+        m_LogoIcon = CreateRef<Texture>("e:/TimeEngine/Resources/Branding/TimeEngineIcon.png");
 
-    // Use custom thumbnail if available, or fallback
-    if (TEFileSystem::Exists("Resources/Branding/Thumbnail.png"))
-        m_ProjectIcon = CreateRef<Texture>("Resources/Branding/Thumbnail.png");
-    else if (TEFileSystem::Exists("e:/TimeEngine/Resources/Branding/Thumbnail.png"))
-        m_ProjectIcon = CreateRef<Texture>("e:/TimeEngine/Resources/Branding/Thumbnail.png");
+    // Use custom project thumbnail if available, or fallback to SceneIcon
+    if (TEFileSystem::Exists("Resources/Editor/Icons/Assets/Core/SceneIcon.png"))
+        m_ProjectIcon = CreateRef<Texture>("Resources/Editor/Icons/Assets/Core/SceneIcon.png");
+    else if (TEFileSystem::Exists("e:/TimeEngine/Resources/Editor/Icons/Assets/Core/SceneIcon.png"))
+        m_ProjectIcon = CreateRef<Texture>("e:/TimeEngine/Resources/Editor/Icons/Assets/Core/SceneIcon.png");
 }
 
 void ProjectHubLayer::OnDetach() {}
 
-void ProjectHubLayer::OnUpdate() {}
+void ProjectHubLayer::OnUpdate(Timestep ts) { (void)ts; }
 
 void ProjectHubLayer::OnEvent(Event &event) {}
 
@@ -128,8 +121,10 @@ void ProjectHubLayer::OnTimeGUIRender()
     auto drawNavButton = [&](const TEString &label, HubView view)
     {
         bool active = m_CurrentView == view;
-        TEVector2 btnPos = TimeGUI::GetCursorScreenPos();
         float availW = TimeGUI::GetContentRegionAvail().x;
+        float btnW = Max(120.0f, availW - 20.0f);
+        TimeGUI::SetCursorPosX(TimeGUI::GetCursorPosX() + 10.0f);
+        TEVector2 btnPos = TimeGUI::GetCursorScreenPos();
 
         if (active)
         {
@@ -138,32 +133,35 @@ void ProjectHubLayer::OnTimeGUIRender()
             TimeGUI::PushStyleColor(TimeGUICol_ButtonActive, TEVector4(0.16f, 0.18f, 0.24f, 1.0f));
             TimeGUI::PushStyleColor(TimeGUICol_Text, TEVector4(1.0f, 1.0f, 1.0f, 1.0f));
             TimeGUI::PushStyleVar(TimeGUIStyleVar_FrameBorderSize, 1.0f);
+
+            if (TimeGUI::Button(label, TEVector2(btnW, btnHeight)))
+                m_CurrentView = view;
+
+            // Draw left Chrono Cyan accent bar for active navigation item
+            auto dl = TimeGUI::GetWindowDrawList();
+            dl.AddRectFilled(TEVector2(btnPos.x, btnPos.y + 4.0f),
+                             TEVector2(btnPos.x + 3.0f, btnPos.y + btnHeight - 4.0f), 0xFFFEBE38, 2.0f);
+
+            TimeGUI::PopStyleVar();
+            TimeGUI::PopStyleColor(4);
         }
         else
         {
-            TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.0f, 0.0f, 0.0f, 0.0f));
-            TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.16f, 0.18f, 0.22f, 0.70f));
-            TimeGUI::PushStyleColor(TimeGUICol_ButtonActive, TEVector4(0.14f, 0.16f, 0.20f, 0.90f));
-            TimeGUI::PushStyleColor(TimeGUICol_Text, TEVector4(0.70f, 0.73f, 0.78f, 1.0f));
-            TimeGUI::PushStyleVar(TimeGUIStyleVar_FrameBorderSize, 0.0f);
-        }
+            TEString invisId = "##Nav_" + label;
+            if (TimeGUI::InvisibleButton(invisId, TEVector2(btnW, btnHeight)))
+                m_CurrentView = view;
 
-        if (TimeGUI::Button(label, TEVector2(-1, btnHeight)))
-        {
-            m_CurrentView = view;
-        }
-
-        // Draw left accent bar for active navigation item
-        if (active)
-        {
+            bool hovered = TimeGUI::IsItemHovered();
             auto dl = TimeGUI::GetWindowDrawList();
-            dl.AddRectFilled(TEVector2(btnPos.x, btnPos.y + 4.0f),
-                             TEVector2(btnPos.x + 3.0f, btnPos.y + btnHeight - 4.0f), IM_COL32(100, 160, 240, 255),
-                             2.0f);
+            if (hovered)
+            {
+                dl.AddRectFilled(btnPos, TEVector2(btnPos.x + btnW, btnPos.y + btnHeight),
+                                 TIMEGUI_COL32(36, 40, 52, 160), 6.0f);
+            }
+            TEVector2 textSz = TimeGUI::CalcTextSize(label);
+            TEVector2 textPos(btnPos.x + 14.0f, btnPos.y + (btnHeight - textSz.y) * 0.5f);
+            dl.AddText(textPos, hovered ? TIMEGUI_COL32(235, 240, 248, 255) : TIMEGUI_COL32(175, 182, 196, 255), label);
         }
-
-        TimeGUI::PopStyleVar();
-        TimeGUI::PopStyleColor(4);
     };
 
     drawNavButton("Recent Projects", HubView::RecentProjects);
@@ -181,6 +179,8 @@ void ProjectHubLayer::OnTimeGUIRender()
     TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowPadding, TEVector2(24.0f, 24.0f));
     TimeGUI::PushStyleColor(TimeGUICol_ChildBg, TEVector4(0.12f, 0.125f, 0.14f, 1.0f));
     TimeGUI::BeginChild("MainContent", TEVector2(0, 0), false);
+    TimeGUI::Dummy(TEVector2(0.0f, 14.0f));
+    TimeGUI::Indent(24.0f);
 
     TimeGUI::PushStyleVar(TimeGUIStyleVar_ItemSpacing, TEVector2(12, 16));
 
@@ -221,7 +221,14 @@ void ProjectHubLayer::UI_DrawProjectsList()
     TimeGUI::InputTextWithHint("##HubSearch", "Filter projects...", s_SearchFilter);
 
     TimeGUI::SameLine(0, 16.0f);
-    if (TimeGUI::Button("📂 Browse Directory...", TEVector2(160.0f, 26.0f)))
+    bool browseClicked = EditorUtils::PrimaryButton("    Browse Directory...", TEVector2(170.0f, 26.0f));
+    {
+        TEVector2 bMin = TimeGUI::GetItemRectMin();
+        TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+        UIIconAtlas::Get().DrawIcon(dl, "Assets/Core/FolderIcon", TEVector2(bMin.x + 8.0f, bMin.y + 5.0f),
+                                    TEVector2(bMin.x + 24.0f, bMin.y + 21.0f));
+    }
+    if (browseClicked)
     {
         TEString folder = PlatformUtils::OpenFolder("");
         if (!folder.empty())
@@ -239,7 +246,7 @@ void ProjectHubLayer::UI_DrawProjectsList()
     }
 
     TimeGUI::SameLine(0, 10.0f);
-    if (TimeGUI::Button("+ New Project", TEVector2(130.0f, 26.0f)))
+    if (EditorUtils::SuccessButton("+ New Project", TEVector2(130.0f, 26.0f)))
     {
         m_CurrentView = HubView::CreateNew;
     }
@@ -297,9 +304,9 @@ void ProjectHubLayer::UI_DrawProjectsList()
             TEVector2 iconPos(pos.x + 12.0f, pos.y + 12.0f);
 
             drawList.AddRectFilled(iconPos, TEVector2(iconPos.x + iconSize.x, iconPos.y + iconSize.y),
-                                   IM_COL32(24, 28, 36, 255), 6.0f);
+                                   TimeGUI::GetColorU32(TEColor(0.09f, 0.11f, 0.14f, 1.0f)), 6.0f);
             drawList.AddRect(iconPos, TEVector2(iconPos.x + iconSize.x, iconPos.y + iconSize.y),
-                             IM_COL32(48, 54, 68, 200), 6.0f);
+                             TimeGUI::GetColorU32(TEColor(0.19f, 0.21f, 0.27f, 0.78f)), 6.0f);
 
             if (m_ProjectIcon && m_ProjectIcon->GetRendererID() != 0)
             {
@@ -309,9 +316,8 @@ void ProjectHubLayer::UI_DrawProjectsList()
             }
             else
             {
-                drawList.AddRectFilled(TEVector2(iconPos.x + 8, iconPos.y + 8),
-                                       TEVector2(iconPos.x + iconSize.x - 8, iconPos.y + iconSize.y - 8),
-                                       IM_COL32(70, 90, 120, 255), 4.0f);
+                UIIconAtlas::Get().DrawIcon(drawList, "Assets/Core/SceneIcon", TEVector2(iconPos.x + 6, iconPos.y + 6),
+                                            TEVector2(iconPos.x + iconSize.x - 6, iconPos.y + iconSize.y - 6));
             }
 
             // Text inside card with clean ellipsis formatting
@@ -330,9 +336,9 @@ void ProjectHubLayer::UI_DrawProjectsList()
             TEVector2 badgePos(textX, pos.y + 58.0f);
             TEVector2 badgeSize(96.0f, 20.0f);
             drawList.AddRectFilled(badgePos, TEVector2(badgePos.x + badgeSize.x, badgePos.y + badgeSize.y),
-                                   IM_COL32(32, 40, 52, 220), 4.0f);
-            drawList.AddText(TEVector2(badgePos.x + 8.0f, badgePos.y + 3.0f), IM_COL32(120, 160, 210, 255),
-                             "TimeEngine 2D");
+                                   TimeGUI::GetColorU32(TEColor(0.12f, 0.16f, 0.20f, 0.86f)), 4.0f);
+            drawList.AddText(TEVector2(badgePos.x + 8.0f, badgePos.y + 3.0f),
+                             TimeGUI::GetColorU32(TEColor(0.47f, 0.63f, 0.82f, 1.0f)), "TimeEngine 2D");
 
             drawList.PopClipRect();
 
@@ -398,7 +404,7 @@ void ProjectHubLayer::ScanTemplates()
         }
     }
 
-    if (validTemplateRoot.empty())
+    if (validTemplateRoot.IsEmpty())
         return;
 
     auto subDirs = TEFileSystem::GetDirectories(validTemplateRoot, false);
@@ -412,9 +418,10 @@ void ProjectHubLayer::ScanTemplates()
             info.FolderName = dir.GetFilename();
             info.Name = info.FolderName;
 
-            // Load template project to extract friendly name and start scene
-            TERef<Project> tempProj = Project::Load(projFiles[0]);
-            if (tempProj)
+            // Load template metadata to extract friendly name and start scene without activating it
+            TERef<Project> tempProj = CreateRef<Project>();
+            ProjectSerializer serializer(tempProj);
+            if (serializer.Deserialize(projFiles[0]))
             {
                 if (!tempProj->GetConfig().Name.IsEmpty())
                     info.Name = tempProj->GetConfig().Name;
@@ -477,7 +484,7 @@ void ProjectHubLayer::UI_DrawCreateProjectView()
     TimeGUI::SetNextItemWidth(400.0f);
     TimeGUI::InputText("##project_path", m_NewProjectPath);
     TimeGUI::SameLine();
-    if (TimeGUI::Button("..."))
+    if (EditorUtils::PrimaryButton("...", TEVector2(34.0f, 26.0f)))
     {
         // Use Platform Utils to pick folder
         TEString folder = PlatformUtils::OpenFolder(m_NewProjectPath);
@@ -496,7 +503,7 @@ void ProjectHubLayer::UI_DrawCreateProjectView()
     static TEString thumbnailPath;
     TimeGUI::InputText("##thumbnail_path", thumbnailPath);
     TimeGUI::SameLine();
-    if (TimeGUI::Button("...##thumb"))
+    if (EditorUtils::PrimaryButton("...##thumb", TEVector2(34.0f, 26.0f)))
     {
         TEString file = PlatformUtils::OpenFile("Image Files\0*.png;*.jpg;*.jpeg\0");
         if (!file.empty())
@@ -515,7 +522,7 @@ void ProjectHubLayer::UI_DrawCreateProjectView()
     TimeGUI::Separator();
     TimeGUI::Spacing();
 
-    if (TimeGUI::Button("Create Project", TEVector2(150, 40)))
+    if (EditorUtils::SuccessButton("Create Project", TEVector2(150, 40)))
     {
         CreateProject(m_NewProjectName, m_NewProjectPath, thumbnailPath);
     }
@@ -588,7 +595,7 @@ void ProjectHubLayer::CreateProject(const TEString &name, const TEString &path, 
     config.Name = name;
     config.AssetDirectory = "Assets";
     config.StartScene = "Assets/Scenes/MainScene.tescene";
-    if (!thumbnailPath.empty())
+    if (!thumbnailPath.IsEmpty())
         config.ThumbnailPath = thumbnailPath;
 
     // Save .teproj
@@ -596,7 +603,7 @@ void ProjectHubLayer::CreateProject(const TEString &name, const TEString &path, 
     Project::SaveActive(projFile);
 
     // Open It
-    m_ProjectToOpen = projFile;
+    OpenProject(projFile);
 }
 
 void ProjectHubLayer::OpenProject(const TEString &path)
@@ -605,11 +612,8 @@ void ProjectHubLayer::OpenProject(const TEString &path)
     {
         // Update Recent
         // Add to Recent Projects
-        auto it = std::remove(m_RecentProjects.begin(), m_RecentProjects.end(), path);
-        if (it != m_RecentProjects.end())
-            m_RecentProjects.erase(it, m_RecentProjects.end());
-
-        m_RecentProjects.insert(m_RecentProjects.begin(), path);
+        m_RecentProjects.Remove(path);
+        m_RecentProjects.Insert(0, path);
         SaveRecentProjects();
 
         // Spawn new process with project argument
@@ -621,22 +625,26 @@ void ProjectHubLayer::OpenProject(const TEString &path)
         // Assuming we are in Bin directory relative.
         // Actually, we can just call the executable name if it's in path, but safer to get our own module name.
 
-        // In-Process Switching (Restoring stable behavior)
-        // Load the project into the global state
-        if (Project::Load(path))
+        TEString exePath = PlatformUtils::GetExecutablePath();
+        TEString args = "--new-instance --project \"" + path + "\"";
+        TE_CORE_INFO("[ProjectHub] Spawning independent Editor process: {0} {1}", exePath.c_str(), args.c_str());
+
+        uint32_t pid = 0;
+        if (PlatformUtils::LaunchProcess(exePath, args, &pid))
         {
-            TE_CORE_INFO("Project loaded successfully: {0}", path.c_str());
-
-            // Switch layers safely using deferred queue
-            // Add EditorLayer
-            Application::Get().MarkLayerForAddition(CreateRef<EditorLayer>());
-
-            // Remove ProjectHubLayer (this)
-            Application::Get().MarkLayerForRemoval(shared_from_this());
+            TE_CORE_INFO("[ProjectHub] Editor process spawned successfully (PID: {0}). Closing Hub.", pid);
+            Application::Get().Close();
         }
         else
         {
-            TE_CORE_ERROR("Failed to load project: {0}", path.c_str());
+            TE_CORE_ERROR(
+                "[ProjectHub] Failed to launch editor process for project: {0}. Falling back to in-process load.",
+                path.c_str());
+            if (Project::Load(path))
+            {
+                Application::Get().MarkLayerForAddition(CreateRef<EditorLayer>());
+                Application::Get().MarkLayerForRemoval(shared_from_this());
+            }
         }
     }
     else
@@ -647,7 +655,7 @@ void ProjectHubLayer::OpenProject(const TEString &path)
 
 void ProjectHubLayer::LoadRecentProjects()
 {
-    TEString recentFile = "Config/recent_projects.txt";
+    TEString recentFile = PlatformUtils::GetEngineRootDirectory() / "Config/recent_projects.txt";
     if (!TEFileSystem::Exists(recentFile))
         return;
 
@@ -656,7 +664,7 @@ void ProjectHubLayer::LoadRecentProjects()
                               {
                                   if (!line.IsEmpty() && TEFileSystem::Exists(line))
                                   {
-                                      m_RecentProjects.push_back(line);
+                                      m_RecentProjects.Add(line);
                                   }
                                   return true;
                               });
@@ -664,13 +672,14 @@ void ProjectHubLayer::LoadRecentProjects()
 
 void ProjectHubLayer::SaveRecentProjects()
 {
-    TEFileSystem::CreateDirectories("Config");
+    TEString configDir = PlatformUtils::GetEngineRootDirectory() / "Config";
+    TEFileSystem::CreateDirectories(configDir);
     TEString content = "";
     for (const auto &path : m_RecentProjects)
     {
         content += path + "\n";
     }
-    TEFileSystem::WriteAllText("Config/recent_projects.txt", content);
+    TEFileSystem::WriteAllText(configDir / "recent_projects.txt", content);
 }
 
 void ProjectHubLayer::SetDarkThemeColors()
@@ -707,7 +716,7 @@ void ProjectHubLayer::SetDarkThemeColors()
     colors[TimeGUICol_HeaderHovered] = TEVector4{0.26f, 0.30f, 0.38f, 0.75f};
     colors[TimeGUICol_HeaderActive] = TEVector4{0.20f, 0.24f, 0.30f, 0.90f};
 
-    colors[TimeGUICol_Button] = TEVector4{0.0f, 0.0f, 0.0f, 0.0f};            // Transparent idle
+    colors[TimeGUICol_Button] = TEVector4{0.18f, 0.20f, 0.25f, 0.90f};        // Chrono Slate idle button
     colors[TimeGUICol_ButtonHovered] = TEVector4{0.24f, 0.28f, 0.35f, 0.65f}; // Slate highlight on hover
     colors[TimeGUICol_ButtonActive] = TEVector4{0.18f, 0.22f, 0.28f, 0.90f};
 

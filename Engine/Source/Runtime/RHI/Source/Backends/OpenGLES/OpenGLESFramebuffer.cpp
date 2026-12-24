@@ -1,7 +1,7 @@
 #include "PreRequisites.h"
 #include "Renderer/OpenGLES/OpenGLESFramebuffer.hpp"
 #include "Log.h"
-#include <glad/glad.h>
+#include <GLES3/gl3.h>
 
 static const uint32_t s_MaxFramebufferSize = 8192;
 
@@ -74,4 +74,21 @@ void OpenGLESFramebuffer::Resize(uint32_t width, uint32_t height)
     m_Specification.Width = width;
     m_Specification.Height = height;
     Invalidate();
+}
+
+bool OpenGLESFramebuffer::ReadPixels(uint32_t attachmentIndex, TEArray<uint8> &outRGBA)
+{
+    if (attachmentIndex != 0 || m_ColorAttachment == 0)
+        return false;
+    if (m_Specification.Width == 0 || m_Specification.Height == 0)
+        return false;
+
+    const size_t totalBytes = TECast<size_t>(m_Specification.Width) * TECast<size_t>(m_Specification.Height) * 4;
+    outRGBA.Resize(totalBytes);
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, m_RendererID);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    glReadPixels(0, 0, TECast<GLsizei>(m_Specification.Width), TECast<GLsizei>(m_Specification.Height), GL_RGBA,
+                 GL_UNSIGNED_BYTE, outRGBA.Data());
+    return true;
 }

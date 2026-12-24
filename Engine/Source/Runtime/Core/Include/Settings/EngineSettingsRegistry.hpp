@@ -3,8 +3,6 @@
 #include "PreRequisites.h"
 #include "Settings/EngineSettings.hpp"
 #include "GameplayUtils.hpp"
-#include <functional>
-#include <typeindex>
 
 // ====================================================================================
 // EngineSettingsRegistry (Master Registry for all Developer & Engine Settings classes)
@@ -20,7 +18,7 @@ public:
 
     template <typename T> void RegisterSettingsClass()
     {
-        std::type_index typeIdx = std::type_index(typeid(T));
+        size_t typeIdx = typeid(T).hash_code();
         if (m_SettingsInstances.Find(typeIdx) == nullptr)
         {
             TERef<EngineSettings> inst = CreateRef<T>();
@@ -37,11 +35,11 @@ public:
 
     template <typename T> static TERef<T> GetSettings()
     {
-        std::type_index typeIdx = std::type_index(typeid(T));
+        size_t typeIdx = typeid(T).hash_code();
         auto *found = Get().m_SettingsInstances.Find(typeIdx);
         if (found && *found)
         {
-            return std::static_pointer_cast<T>(*found);
+            return StaticCastRef<T>(*found);
         }
         return nullptr;
     }
@@ -58,16 +56,16 @@ public:
     }
 
     const TEArray<TEString> &GetCategories() const { return m_Categories; }
-    const TEMap<std::type_index, TERef<EngineSettings>> &GetAllSettings() const { return m_SettingsInstances; }
+    const TEMap<size_t, TERef<EngineSettings>> &GetAllSettings() const { return m_SettingsInstances; }
 
     TEArray<TERef<EngineSettings>> GetSettingsByCategory(const TEString &category) const
     {
         TEArray<TERef<EngineSettings>> result;
-        for (const auto &pair : m_SettingsInstances)
+        for (const auto &[typeHash, settings] : m_SettingsInstances)
         {
-            if (pair.second && pair.second->GetCategoryName() == category)
+            if (settings && settings->GetCategoryName() == category)
             {
-                result.Add(pair.second);
+                result.Add(settings);
             }
         }
         return result;
@@ -75,11 +73,11 @@ public:
 
     TERef<EngineSettings> GetSettingsBySection(const TEString &category, const TEString &section) const
     {
-        for (const auto &pair : m_SettingsInstances)
+        for (const auto &[typeHash, settings] : m_SettingsInstances)
         {
-            if (pair.second && pair.second->GetCategoryName() == category && pair.second->GetSectionName() == section)
+            if (settings && settings->GetCategoryName() == category && settings->GetSectionName() == section)
             {
-                return pair.second;
+                return settings;
             }
         }
         return nullptr;
@@ -87,22 +85,22 @@ public:
 
     void SaveAll(const TEString &configDir)
     {
-        for (auto it = m_SettingsInstances.begin(); it != m_SettingsInstances.end(); ++it)
+        for (const auto &[typeHash, settings] : m_SettingsInstances)
         {
-            if (it->second)
+            if (settings)
             {
-                it->second->Save(configDir);
+                settings->Save(configDir);
             }
         }
     }
 
     void LoadAll(const TEString &configDir)
     {
-        for (auto it = m_SettingsInstances.begin(); it != m_SettingsInstances.end(); ++it)
+        for (const auto &[typeHash, settings] : m_SettingsInstances)
         {
-            if (it->second)
+            if (settings)
             {
-                it->second->Load(configDir);
+                settings->Load(configDir);
             }
         }
     }
@@ -119,21 +117,18 @@ private:
     EngineSettingsRegistry() = default;
     ~EngineSettingsRegistry() = default;
 
-    TEMap<std::type_index, TERef<EngineSettings>> m_SettingsInstances;
+    TEMap<size_t, TERef<EngineSettings>> m_SettingsInstances;
     TEArray<TEString> m_Categories;
 };
 
-namespace Internal
+template <typename T> struct TESettingsClassAutoRegistrar
 {
-template <typename T> struct SettingsClassAutoRegistrar
-{
-    SettingsClassAutoRegistrar() { EngineSettingsRegistry::Get().RegisterSettingsClass<T>(); }
+    TESettingsClassAutoRegistrar() { EngineSettingsRegistry::Get().RegisterSettingsClass<T>(); }
 };
-} // namespace Internal
 
 // ====================================================================================
 // TE_REGISTER_SETTINGS Macro
 // Automatically registers any derived EngineSettings subclass at static initialization.
 // ====================================================================================
 #define TE_REGISTER_SETTINGS(SettingsClass)                                                                            \
-    static Internal::SettingsClassAutoRegistrar<SettingsClass> _reg_settings_class_##SettingsClass;
+    static TESettingsClassAutoRegistrar<SettingsClass> _reg_settings_class_##SettingsClass;

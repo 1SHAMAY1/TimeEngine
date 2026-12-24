@@ -1,30 +1,54 @@
 #include "PreRequisites.h"
 #include "AssetRegistry.hpp"
+#include "Reflection/TEReflection.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
 
-TEMap<AssetHandle, TEString> AssetRegistry::s_HandleToPath;
-TEMap<TEString, AssetHandle> AssetRegistry::s_PathToHandle;
+TEMap<AssetHandle, TEString> &AssetRegistry::GetHandleToPath()
+{
+    static TEMap<AssetHandle, TEString> s_HandleToPath;
+    return s_HandleToPath;
+}
+
+TEMap<TEString, AssetHandle> &AssetRegistry::GetPathToHandle()
+{
+    static TEMap<TEString, AssetHandle> s_PathToHandle;
+    return s_PathToHandle;
+}
 AssetHandle AssetRegistry::s_NextHandle = 1;
+uint64_t AssetRegistry::s_Generation = 1;
+
+void AssetRegistry::RegisterBuiltinAssetTypes()
+{
+    auto &reg = TEReflectionRegistry::Get();
+    reg.RegisterPrimitives();
+    // Asset types now self-register via TE_REGISTER_ASSET / AssetManager::RegisterAssetType.
+}
 
 AssetHandle AssetRegistry::RegisterPath(const TEString &path)
 {
-    auto *found = s_PathToHandle.Find(path);
+    if (path.IsEmpty())
+    {
+        return 0;
+    }
+
+    auto &pathToHandle = GetPathToHandle();
+    auto *found = pathToHandle.Find(path);
     if (found)
     {
         return *found;
     }
 
     AssetHandle handle = s_NextHandle++;
-    s_HandleToPath[handle] = path;
-    s_PathToHandle[path] = handle;
+    GetHandleToPath()[handle] = path;
+    pathToHandle[path] = handle;
+    ++s_Generation;
     return handle;
 }
 
 TEString AssetRegistry::GetPath(AssetHandle handle)
 {
-    auto *found = s_HandleToPath.Find(handle);
+    auto *found = GetHandleToPath().Find(handle);
     if (found)
     {
         return *found;
@@ -32,51 +56,104 @@ TEString AssetRegistry::GetPath(AssetHandle handle)
     return "";
 }
 
-bool AssetRegistry::Exists(AssetHandle handle) { return s_HandleToPath.Find(handle) != nullptr; }
+bool AssetRegistry::Exists(AssetHandle handle) { return GetHandleToPath().Find(handle) != nullptr; }
 
-bool AssetRegistry::Exists(const TEString &path) { return s_PathToHandle.Find(path) != nullptr; }
+bool AssetRegistry::Exists(const TEString &path) { return GetPathToHandle().Find(path) != nullptr; }
 
 void AssetRegistry::Unregister(AssetHandle handle)
 {
-    auto *found = s_HandleToPath.Find(handle);
+    auto &handleToPath = GetHandleToPath();
+    auto *found = handleToPath.Find(handle);
     if (found)
     {
-        s_PathToHandle.Remove(*found);
-        s_HandleToPath.Remove(handle);
+        TEString path = *found;
+        GetPathToHandle().Remove(path);
+        handleToPath.Remove(handle);
+        TEReflectionRegistry::Get().UnregisterTypesBySourcePath(path);
+        ++s_Generation;
     }
+}
+
+void AssetRegistry::Clear()
+{
+    GetHandleToPath().Clear();
+    GetPathToHandle().Clear();
+    s_NextHandle = 1;
+    ++s_Generation;
+}
+
+TEArray<TEPair<AssetHandle, TEString>> AssetRegistry::GetAllAssets()
+{
+    TEArray<TEPair<AssetHandle, TEString>> list;
+    for (auto const &[handle, p] : GetHandleToPath())
+    {
+        list.Add({handle, p});
+    }
+    return list;
+}
+
+TEArray<TEPair<AssetHandle, TEString>> AssetRegistry::GetAssetsByExtensions(const TEArray<TEString> &exts)
+{
+    TEArray<TEPair<AssetHandle, TEString>> list;
+    for (auto const &[handle, p] : GetHandleToPath())
+    {
+        TEString ext = p.GetExtension();
+        for (const auto &e : exts)
+        {
+            if (ext.Equals(e, ESearchCase::IgnoreCase))
+            {
+                list.Add({handle, p});
+                break;
+            }
+        }
+    }
+    return list;
+}
+
+TEArray<TEPair<AssetHandle, TEString>> AssetRegistry::GetAssetsByType(const TEString &reflectedTypeName)
+{
+    if (reflectedTypeName.IsEmpty() || reflectedTypeName == "Asset" || reflectedTypeName == "Any")
+    {
+        return GetAllAssets();
+    }
+
+    TEArray<TEString> exts = TEReflectionRegistry::Get().GetExtensionsForAssetType(reflectedTypeName);
+    if (exts.Num() == 0)
+        return {};
+    return GetAssetsByExtensions(exts);
 }
 
 void AssetRegistry::Save(const TEString &path)
 {
-    std::ofstream fout(path.c_str());
-    if (!fout.is_open())
-        return;
-
-    for (auto const &[handle, p] : s_HandleToPath)
+    TEString out;
+    for (auto const &[handle, p] : GetHandleToPath())
     {
-        fout << handle << ": " << p.c_str() << "\n";
+        out += TEString::FromUInt64(handle) + ": " + p + "\n";
     }
-    fout.close();
+    TEFileSystem::WriteAllText(path, out);
 }
 
 void AssetRegistry::Load(const TEString &path)
 {
-    s_HandleToPath.clear();
-    s_PathToHandle.clear();
+    auto &handleToPath = GetHandleToPath();
+    auto &pathToHandle = GetPathToHandle();
+    handleToPath.Clear();
+    pathToHandle.Clear();
 
     TEFileSystem::ForEachLine(path,
-                              [](const TEString &line)
+                              [&](const TEString &line)
                               {
                                   int colonPos = line.Find(": ");
                                   if (colonPos >= 0)
                                   {
-                                      AssetHandle handle = std::stoull(line.Left(colonPos).c_str());
+                                      AssetHandle handle = static_cast<AssetHandle>(line.Left(colonPos).ToUInt64());
                                       TEString p = line.Mid(colonPos + 2);
-                                      s_HandleToPath[handle] = p;
-                                      s_PathToHandle[p] = handle;
+                                      handleToPath[handle] = p;
+                                      pathToHandle[p] = handle;
                                       if (handle >= s_NextHandle)
                                           s_NextHandle = handle + 1;
                                   }
                                   return true;
                               });
+    ++s_Generation;
 }

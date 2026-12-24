@@ -23,6 +23,7 @@ public:
     static TEString GetCurrentWorkingDirectory();
     static bool SetCurrentWorkingDirectory(const TEString &path);
     static TEString GetAbsolutePath(const TEString &relativePath);
+    static TEString GetTempDirectory();
 
     // ── High-Performance Stream & Line Processing ───────────────────────
     static TEString ReadAllText(const TEString &path);

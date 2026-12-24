@@ -1,0 +1,15 @@
+ParticleModule: Mod_FlickerAlpha
+Param: FlickerFreq|float|12.0
+Param: MinAlpha|float|0.25
+---TSCRIPT---
+// Reusable Flicker Alpha ParticleModule
+var t = 0.0
+
+func OnUpdate(dt)
+{
+    t = t + dt
+    var freq = GetParam("FlickerFreq")
+    var minA = GetParam("MinAlpha")
+    var wave = 0.5 + 0.5 * Sin(t * freq)
+    SetAlphaScale(minA + (1.0 - minA) * wave)
+}

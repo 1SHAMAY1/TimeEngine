@@ -4,17 +4,18 @@
 #include "MovementComponentBase.hpp"
 #include "MathUtils.hpp"
 
+TE_CLASS(Component, DisplayName = "CharacterBody 2D Component")
 class TE_API CharacterBody2DComponent : public MovementComponentBase
 {
 public:
     GENERATED_BODY(CharacterBody2DComponent)
-    T_EVENT_VISIBLE(TScriptEventType::CollisionEvent)
+    TE_EVENT_VISIBLE(TScriptEventType::CollisionEvent)
 
-    T_PROPERTY(float, MaxSpeed, "Max Speed", 300.0f)
-    T_PROPERTY(float, Gravity, "Gravity", 980.0f)
-    T_PROPERTY(float, MaxSlopeAngle, "Max Slope Angle", 45.0f)
-    T_PROPERTY(float, StepHeight, "Step Height", 10.0f)
-    T_PROPERTY(float, FloorSnapLength, "Floor Snap Length", 8.0f)
+    TE_PROPERTY(float, MaxSpeed, "Max Speed", 300.0f)
+    TE_PROPERTY(float, Gravity, "Gravity", 980.0f)
+    TE_PROPERTY(float, MaxSlopeAngle, "Max Slope Angle", 45.0f)
+    TE_PROPERTY(float, StepHeight, "Step Height", 10.0f)
+    TE_PROPERTY(float, FloorSnapLength, "Floor Snap Length", 8.0f)
 
     TEVector2 Velocity = {0.0f, 0.0f};
 
@@ -24,7 +25,7 @@ public:
     virtual void Tick(float deltaTime) override;
 
     // Core movement resolution
-    void MoveAndSlide(float dt);
+    void MoveAndSlide(float dt, class PhysicsWorld *physicsWorld = nullptr);
 
     bool IsOnFloor() const { return m_IsOnFloor; }
     bool IsOnWall() const { return m_IsOnWall; }
@@ -44,12 +45,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(CharacterBody2DComponent, "CharacterBody 2D Component")
-T_REGISTER_PROPERTY(CharacterBody2DComponent, float, MaxSpeed, "Max Speed")
-T_REGISTER_PROPERTY(CharacterBody2DComponent, float, Gravity, "Gravity")
-T_REGISTER_PROPERTY(CharacterBody2DComponent, float, MaxSlopeAngle, "Max Slope Angle")
-T_REGISTER_PROPERTY(CharacterBody2DComponent, float, StepHeight, "Step Height")
-T_REGISTER_PROPERTY(CharacterBody2DComponent, float, FloorSnapLength, "Floor Snap Length")
-T_REGISTER_PRESET(CharacterBody2DComponent, "Character Body 2D", "Physics & Collisions",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<CharacterBody2DComponent>(id); })
+TE_REGISTER_PRESET(CharacterBody2DComponent, "Character Body 2D", "Physics & Collisions",
+                   [](EntityID id, EntityManager *em) { em->AddComponent<CharacterBody2DComponent>(id); })
 #endif

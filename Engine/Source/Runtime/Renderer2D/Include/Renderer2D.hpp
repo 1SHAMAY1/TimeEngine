@@ -1,13 +1,34 @@
 #pragma once
+
 #include "RenderBatcher.hpp"
 #include "Renderer.hpp"
+#include "Texture.hpp"
 #include "MathUtils.hpp"
 
 class LightComponent;
 
+struct QuadVertex
+{
+    TEVector Position;
+    TEVector4 Color;
+    TEVector2 TexCoord;
+    float TexIndex = 0.0f;
+    float TilingFactor = 1.0f;
+    int EntityID = -1;
+};
+
 class TE_API Renderer2D : public Renderer
 {
 public:
+    struct Statistics
+    {
+        uint32_t DrawCalls = 0;
+        uint32_t QuadCount = 0;
+
+        uint32_t GetTotalVertexCount() const { return QuadCount * 4; }
+        uint32_t GetTotalIndexCount() const { return QuadCount * 6; }
+    };
+
     static TERef<Renderer2D> Create();
     Renderer2D();
     virtual ~Renderer2D() override;
@@ -18,30 +39,51 @@ public:
     void EndFrame() override;
     void Flush() override;
 
-    // 2D-specific API (example: submit a quad)
-    void SubmitQuad(const TEVector2 &position, const TEVector2 &size, const TERef<Material> &material = nullptr);
-    void SubmitQuad(const TEVector2 &position, const TEVector2 &size, const TEColor &color,
-                    const TERef<Material> &material = nullptr);
-    void SubmitQuad(const TEMatrix4 &transform, const TERef<Material> &material, int blendMode = 0);
-    void SubmitQuad(const TEMatrix4 &transform, const TEColor &color, const TERef<Material> &material = nullptr,
-                    int blendMode = 0);
-    void SubmitTriangle(const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3,
-                        const TERef<Material> &material = nullptr);
-    void SubmitTriangle(const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3, const TEColor &color,
-                        const TERef<Material> &material = nullptr);
-    void SubmitCircle(const TEVector2 &center, float radius, const TERef<Material> &material = nullptr);
-    void SubmitCircle(const TEVector2 &center, float radius, const TEColor &color,
-                      const TERef<Material> &material = nullptr);
-    void SubmitLine(const TEVector2 &p1, const TEVector2 &p2, float thickness, const TEColor &color);
-    void SubmitLight(const class LightComponent &light, const TEVector2 &position, float rotation = 0.0f);
-    void SubmitShadow(const TEVector2 &lightPos, float lightRadius, const TEArray<TEVector2> &vertices);
+    // Primitives
+    void DrawQuad(const TEVector2 &position, const TEVector2 &size, const TEColor &color);
+    void DrawQuad(const TEVector &position, const TEVector2 &size, const TEColor &color);
+    void DrawQuad(const TEVector2 &position, const TEVector2 &size, const TERef<Texture> &texture,
+                  float tilingFactor = 1.0f, const TEColor &tintColor = TEColor::White());
+    void DrawQuad(const TEVector &position, const TEVector2 &size, const TERef<Texture> &texture,
+                  float tilingFactor = 1.0f, const TEColor &tintColor = TEColor::White());
+    void DrawQuad(const TEMatrix4 &transform, const TEColor &color, int entityID = -1);
+    void DrawQuad(const TEMatrix4 &transform, const TERef<Texture> &texture, float tilingFactor = 1.0f,
+                  const TEColor &tintColor = TEColor::White(), int entityID = -1);
+
+    // Rotated Quads
+    void DrawRotatedQuad(const TEVector2 &position, const TEVector2 &size, float rotation, const TEColor &color);
+    void DrawRotatedQuad(const TEVector &position, const TEVector2 &size, float rotation, const TEColor &color);
+    void DrawRotatedQuad(const TEVector2 &position, const TEVector2 &size, float rotation,
+                         const TERef<Texture> &texture, float tilingFactor = 1.0f,
+                         const TEColor &tintColor = TEColor::White());
+    void DrawRotatedQuad(const TEVector &position, const TEVector2 &size, float rotation, const TERef<Texture> &texture,
+                         float tilingFactor = 1.0f, const TEColor &tintColor = TEColor::White());
+
+    // Sub-Rect (Atlas / Tilemap / SpriteSheet) Quads
+    void DrawQuadSubRect(const TEVector2 &position, const TEVector2 &size, const TERef<Texture> &texture,
+                         const TEVector4 &uvRect, const TEColor &tintColor = TEColor::White(), int entityID = -1);
+    void DrawRotatedQuadSubRect(const TEVector2 &position, const TEVector2 &size, float rotation,
+                                const TERef<Texture> &texture, const TEVector4 &uvRect,
+                                const TEColor &tintColor = TEColor::White(), int entityID = -1);
+
+    // Shapes & Primitives
+    void DrawTriangle(const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3,
+                      const TEColor &color = TEColor::White());
+    void DrawCircle(const TEVector2 &center, float radius, const TEColor &color = TEColor::White());
+    void DrawLine(const TEVector2 &p1, const TEVector2 &p2, float thickness, const TEColor &color);
+    void DrawLight(const class LightComponent &light, const TEVector2 &position, float rotation = 0.0f);
+    void DrawShadow(const TEVector2 &lightPos, float lightRadius, const TEArray<TEVector2> &vertices);
     void SetAmbientLight(const TEColor &color, float intensity);
     void SetAmbientGradient(const TEColor &sky, const TEColor &horizon, const TEColor &ground, float intensity = 1.0f,
                             float horizonHeight = 0.5f, float horizonSpread = 0.2f);
 
     // Debug Outlines
-    void SubmitRectOutline(const TEVector2 &position, const TEVector2 &size, float thickness, const TEColor &color);
-    void SubmitCircleOutline(const TEVector2 &center, float radius, float thickness, const TEColor &color);
+    void DrawRectOutline(const TEVector2 &position, const TEVector2 &size, float thickness, const TEColor &color);
+    void DrawCircleOutline(const TEVector2 &center, float radius, float thickness, const TEColor &color);
+
+    // Stats
+    void ResetStats();
+    Statistics GetStats() const;
 
 private:
     RenderBatcher m_Batcher;
@@ -49,7 +91,6 @@ private:
     TERef<VertexArray> m_UnitQuadVAO;
     TERef<Material> m_Light2DMaterial;
 
-    // Ambient Gradient State (No default ambient light)
     TEColor m_AmbientSky = TEColor(0.04f, 0.04f, 0.06f, 1.0f);
     TEColor m_AmbientHorizon = TEColor(0.08f, 0.08f, 0.12f, 1.0f);
     TEColor m_AmbientGround = TEColor(0.02f, 0.02f, 0.02f, 1.0f);

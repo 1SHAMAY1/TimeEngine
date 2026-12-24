@@ -1,8 +1,9 @@
 #pragma once
 
 #include "../SpriteEditorTypes.hpp"
+#include "../SpriteEditorUtils.hpp"
+#include "../SpriteGizmoHelper.hpp"
 #include "ISubmode.hpp"
-#include <vector>
 
 enum class PixelToolType
 {
@@ -16,7 +17,42 @@ enum class PixelToolType
     Circle = 7,
     DitheringPen = 8,
     LightenDarken = 9,
-    ColorPicker = 10
+    ColorPicker = 10,
+    MarqueeSelect = 11,
+    MagicWand = 12,
+    MoveSelection = 13
+};
+
+struct PixelSelection
+{
+    bool Active = false;
+    bool HasFloating = false;
+    int OriginX = 0;
+    int OriginY = 0;
+    int Width = 0;
+    int Height = 0;
+    TEArray<bool> Mask;        // Width * Height
+    TEArray<TEVector4> Pixels; // Lifted buffer (Width * Height)
+    float OffsetX = 0.0f;
+    float OffsetY = 0.0f;
+    float RotationDeg = 0.0f;
+    TEVector2 Scale = TEVector2(1.0f, 1.0f);
+
+    void Clear()
+    {
+        Active = false;
+        HasFloating = false;
+        OriginX = 0;
+        OriginY = 0;
+        Width = 0;
+        Height = 0;
+        Mask.Clear();
+        Pixels.Clear();
+        OffsetX = 0.0f;
+        OffsetY = 0.0f;
+        RotationDeg = 0.0f;
+        Scale = TEVector2(1.0f, 1.0f);
+    }
 };
 
 class PixelPaintSubmode : public ISubmode
@@ -45,6 +81,9 @@ private:
     void DrawPalettesPanel(SpriteMode *mode);
     void DrawResizeModal(SpriteMode *mode);
 
+    // Canvas Resize Helper
+    void ResizeCanvasGrid(SpriteMode *mode, int newW, int newH, int anchorIdx, bool canvasOnly);
+
     // Pixel Manipulation Algorithms
     void FloodFill(TEArray<TEVector4> &pixels, int width, int height, int startX, int startY,
                    const TEVector4 &targetCol, const TEVector4 &fillCol);
@@ -56,13 +95,27 @@ private:
                          int size);
     void DrawBresenhamLine(TEArray<TEVector4> &pixels, int width, int height, int x0, int y0, int x1, int y1,
                            const TEVector4 &col, int size);
+    void DrawRectOutline(TEArray<TEVector4> &pixels, int width, int height, int x0, int y0, int x1, int y1,
+                         const TEVector4 &col, int size);
+    void DrawMidpointCircle(TEArray<TEVector4> &pixels, int width, int height, int cx, int cy, int radius,
+                            const TEVector4 &col, int size);
+
+    // Selection & Boolean Helpers
+    void ApplySelectionMaskBoolean(int gridW, int gridH, const TEArray<bool> &newMask, PixelBooleanOp op);
+    void SelectRectMarquee(int x0, int y0, int x1, int y1, int gridW, int gridH);
+    void SelectMagicWand(const TEArray<TEVector4> &pixels, int gridW, int gridH, int sx, int sy, float tolerance);
+    void LiftSelectionToFloating(PixelLayer &layer, int gridW, int gridH);
+    void CommitFloatingSelection(PixelLayer &layer, int gridW, int gridH, PixelBooleanOp stampOp);
+    void CancelOrClearSelection(PixelLayer &layer, int gridW, int gridH, bool restorePixels);
+    bool SampleTransformedSelection(float canvasX, float canvasY, TEVector4 &outColor) const;
+    void GetSelectionBoundsScreen(const TEVector2 &origin, float cellDim, TEVector2 &outMin, TEVector2 &outMax) const;
 
     // Layer Composite Helper
     TEArray<TEVector4> GetCompositeFramePixels(SpriteMode *mode, int frameIndex);
 
 private:
     PixelToolType m_ActiveTool = PixelToolType::Pencil;
-    int m_BrushSize = 1; // 1px, 2px, 3px, 4px
+    int m_BrushSize = 1; // 1px..64px editable
     bool m_ShowGrid = true;
     bool m_EnableOnionSkin = true;
 
@@ -76,9 +129,20 @@ private:
 
     // 3x3 Seamless Tilemap Wrap State
     bool m_SeamlessTileWrap = false;
+    bool m_MirrorX = false;
+    bool m_MirrorY = false;
 
     // Color Swatches (Primary Left-Click, Secondary Right-Click)
     TEVector4 m_SecondaryColor = TEVector4(0.0f, 0.0f, 0.0f, 1.0f);
+
+    // Palette Ramp, Color Locking, Bayer Dithering, Auto-Outline & 9-Slice
+    bool m_UseBayerDither = true;
+    bool m_LockToPalette = false;
+    TEArray<TEVector4> m_ActiveRamp;
+    bool m_OutlineEightWay = false;
+    TEVector4 m_OutlineColor = TEVector4(0.08f, 0.08f, 0.12f, 1.0f);
+    bool m_ShowNineSliceGuides = true;
+    SpriteNineSliceMargins m_NineSliceMargins = SpriteEditorUtils::ComputeDefaultNineSlice(32, 32, 4);
 
     // Live Animation Preview
     float m_AnimationTimer = 0.0f;
@@ -86,11 +150,29 @@ private:
     int m_PreviewFPS = 8; // 1 to 30 FPS
     bool m_IsPlayingPreview = true;
 
-    // Canvas Navigation
+    // Canvas Navigation & Drawing
     TEVector2 m_CanvasPan = TEVector2(0.0f, 0.0f);
     float m_CanvasZoom = 1.0f;
     bool m_IsPainting = false;
+    bool m_IsDraggingShape = false;
+    bool m_IsDraggingMarquee = false;
+    bool m_IsDraggingSelection = false;
     TEVector2 m_ShapeStartCoord = TEVector2(-1, -1);
+    TEVector2 m_ShapeCurrentCoord = TEVector2(-1, -1);
+    TEVector2 m_SelectionDragStartMouse = TEVector2(0, 0);
+    TEVector2 m_SelectionDragStartOffset = TEVector2(0, 0);
+
+    // Selection, Boolean & Gizmo State
+    PixelSelection m_Selection;
+    PixelSelection m_Clipboard;
+    SpriteGizmoState m_GizmoState;
+    PixelBooleanOp m_SelectionBoolOp = PixelBooleanOp::Replace;
+    PixelBooleanOp m_StampBoolOp = PixelBooleanOp::Add;
+    float m_WandTolerance = 0.08f;
+
+    // Inline Canvas Size Controls
+    int m_InlineCanvasW = 32;
+    int m_InlineCanvasH = 32;
 
     // Resize Dialog State
     bool m_ShowResizeDialog = false;

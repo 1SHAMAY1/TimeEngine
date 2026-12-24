@@ -20,7 +20,7 @@ if command -v apt-get &> /dev/null; then
     MISSING_PKGS=()
     PKGS=(
         libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxxf86vm-dev xorg-dev
-        libgl1-mesa-dev libglu1-mesa-dev libvulkan-dev vulkan-tools
+        libgl1-mesa-dev libglu1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev libvulkan-dev vulkan-tools
         libasound2-dev libpulse-dev zenity mold
     )
 

@@ -1,10 +1,11 @@
 #include "PreRequisites.h"
 #include "TEStringTable.hpp"
+#include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
-#include <sstream>
+
+TE_REGISTER_ASSET(TEStringTable);
 
 TEStringTable::TEStringTable() {}
 
@@ -69,24 +70,23 @@ bool TEStringTable::LoadFromFile(const TEString &path)
 
 bool TEStringTable::SaveToFile(const TEString &path)
 {
-    std::ofstream hout(path.c_str());
-    if (!hout.is_open())
+    TEString out;
+    out += "StringTable: " + m_Name + "\n";
+    out += "DefaultCulture: " + m_DefaultCulture + "\n";
+    out += "EntryCount: " + TEString::FromInt((int64_t)m_Entries.Num()) + "\n";
+
+    for (const auto &entry : m_Entries)
+    {
+        out += "Entry: " + entry.Namespace + "|" + entry.Key + "|" + entry.Culture + "|" + entry.Translation + "|" +
+               entry.Comment + "\n";
+    }
+
+    if (!TEFileSystem::WriteAllText(path, out))
     {
         TE_CORE_ERROR("TEStringTable: Failed to open file for writing: {0}", path);
         return false;
     }
 
-    hout << "StringTable: " << m_Name.c_str() << "\n";
-    hout << "DefaultCulture: " << m_DefaultCulture.c_str() << "\n";
-    hout << "EntryCount: " << m_Entries.Num() << "\n";
-
-    for (const auto &entry : m_Entries)
-    {
-        hout << "Entry: " << entry.Namespace.c_str() << "|" << entry.Key.c_str() << "|" << entry.Culture.c_str() << "|"
-             << entry.Translation.c_str() << "|" << entry.Comment.c_str() << "\n";
-    }
-
-    hout.close();
     return true;
 }
 
@@ -199,19 +199,13 @@ void TEStringTable::SyncToLocalizationManager()
 
 bool TEStringTable::ExportToCSV(const TEString &csvPath) const
 {
-    std::ofstream hout(csvPath.c_str());
-    if (!hout.is_open())
-        return false;
-
-    hout << "Namespace,Key,Culture,Translation,Comment\n";
+    TEString out = "Namespace,Key,Culture,Translation,Comment\n";
     for (const auto &e : m_Entries)
     {
-        hout << e.Namespace.c_str() << "," << e.Key.c_str() << "," << e.Culture.c_str() << "," << e.Translation.c_str()
-             << "," << e.Comment.c_str() << "\n";
+        out += e.Namespace + "," + e.Key + "," + e.Culture + "," + e.Translation + "," + e.Comment + "\n";
     }
 
-    hout.close();
-    return true;
+    return TEFileSystem::WriteAllText(csvPath, out);
 }
 
 bool TEStringTable::ImportFromCSV(const TEString &csvPath)
@@ -242,4 +236,15 @@ bool TEStringTable::ImportFromCSV(const TEString &csvPath)
 
     SyncToLocalizationManager();
     return true;
+}
+
+bool TEStringTable::ImportFromSource(const TEString &sourceFilePath, const AssetImportConfig &config,
+                                     const TEString &destinationAssetPath)
+{
+    m_Name = destinationAssetPath.GetStem();
+    if (!ImportFromCSV(sourceFilePath))
+    {
+        return false;
+    }
+    return SaveToFile(destinationAssetPath);
 }

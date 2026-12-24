@@ -73,17 +73,17 @@ bool SpriteSheetSerializer::Deserialize(const TEString &filepath)
                                   else if (key == "TexturePath")
                                       texPath = value;
                                   else if (key == "CellWidth")
-                                      cellW = (uint32_t)std::stoul(value.c_str());
+                                      cellW = (uint32_t)value.ToUInt64();
                                   else if (key == "CellHeight")
-                                      cellH = (uint32_t)std::stoul(value.c_str());
+                                      cellH = (uint32_t)value.ToUInt64();
                                   else if (key == "PaddingX")
-                                      padX = (uint32_t)std::stoul(value.c_str());
+                                      padX = (uint32_t)value.ToUInt64();
                                   else if (key == "PaddingY")
-                                      padY = (uint32_t)std::stoul(value.c_str());
+                                      padY = (uint32_t)value.ToUInt64();
                                   else if (key == "OffsetX")
-                                      offX = (uint32_t)std::stoul(value.c_str());
+                                      offX = (uint32_t)value.ToUInt64();
                                   else if (key == "OffsetY")
-                                      offY = (uint32_t)std::stoul(value.c_str());
+                                      offY = (uint32_t)value.ToUInt64();
                                   else if (key == "SubFrame")
                                   {
                                       auto parts = value.Split(",");
@@ -91,15 +91,15 @@ bool SpriteSheetSerializer::Deserialize(const TEString &filepath)
                                       {
                                           SubFrame f;
                                           f.Name = parts[0];
-                                          f.Index = (uint32_t)std::stoul(parts[1].c_str());
-                                          f.X = (uint32_t)std::stoul(parts[2].c_str());
-                                          f.Y = (uint32_t)std::stoul(parts[3].c_str());
-                                          f.Width = (uint32_t)std::stoul(parts[4].c_str());
-                                          f.Height = (uint32_t)std::stoul(parts[5].c_str());
-                                          f.U0 = std::stof(parts[6].c_str());
-                                          f.V0 = std::stof(parts[7].c_str());
-                                          f.U1 = std::stof(parts[8].c_str());
-                                          f.V1 = std::stof(parts[9].c_str());
+                                          f.Index = (uint32_t)parts[1].ToUInt64();
+                                          f.X = (uint32_t)parts[2].ToUInt64();
+                                          f.Y = (uint32_t)parts[3].ToUInt64();
+                                          f.Width = (uint32_t)parts[4].ToUInt64();
+                                          f.Height = (uint32_t)parts[5].ToUInt64();
+                                          f.U0 = parts[6].ToFloat();
+                                          f.V0 = parts[7].ToFloat();
+                                          f.U1 = parts[8].ToFloat();
+                                          f.V1 = parts[9].ToFloat();
                                           subFrames.Add(f);
                                       }
                                   }
@@ -110,7 +110,7 @@ bool SpriteSheetSerializer::Deserialize(const TEString &filepath)
                                       {
                                           AnimSequence a;
                                           a.Name = parts[0];
-                                          a.FPS = std::stof(parts[1].c_str());
+                                          a.FPS = parts[1].ToFloat();
                                           a.Loop = (parts[2] == "1" || parts[2] == "true");
                                           if (parts.Num() >= 4)
                                           {
@@ -118,7 +118,7 @@ bool SpriteSheetSerializer::Deserialize(const TEString &filepath)
                                               for (const auto &fIdxStr : frameIndices)
                                               {
                                                   if (!fIdxStr.IsEmpty())
-                                                      a.FrameIndices.Add((uint32_t)std::stoul(fIdxStr.c_str()));
+                                                      a.FrameIndices.Add((uint32_t)fIdxStr.ToUInt64());
                                               }
                                           }
                                           anims.Add(a);

@@ -1,0 +1,97 @@
+Scene: Showcase_ParticleFX_2D
+Entities:
+  - Entity: 1
+    Tag: Main Camera
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 12.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+  - Entity: 2
+    Tag: Emitter_Lightning_GPU
+    TransformComponent:
+      Parent: 0
+      Position: -6.00 2.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.40 1.60
+      BaseColor: 0.16 0.22 0.38 1.00
+      bIsVisible: true
+  - Entity: 3
+    Tag: Emitter_Laser_GPU
+    TransformComponent:
+      Parent: 0
+      Position: -2.00 2.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.40 1.60
+      BaseColor: 0.38 0.14 0.18 1.00
+      bIsVisible: true
+  - Entity: 4
+    Tag: Emitter_Fire_GPU
+    TransformComponent:
+      Parent: 0
+      Position: 2.00 2.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.40 1.60
+      BaseColor: 0.42 0.22 0.10 1.00
+      bIsVisible: true
+  - Entity: 5
+    Tag: Emitter_Waterfall_GPU
+    TransformComponent:
+      Parent: 0
+      Position: 6.00 2.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.40 1.60
+      BaseColor: 0.12 0.28 0.42 1.00
+      bIsVisible: true
+  - Entity: 6
+    Tag: Emitter_Lava_CPU
+    TransformComponent:
+      Parent: 0
+      Position: -6.00 -1.60 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.40 1.60
+      BaseColor: 0.44 0.16 0.08 1.00
+      bIsVisible: true
+  - Entity: 7
+    Tag: Emitter_Grass_CPU
+    TransformComponent:
+      Parent: 0
+      Position: -2.00 -1.60 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.40 1.60
+      BaseColor: 0.14 0.34 0.18 1.00
+      bIsVisible: true
+  - Entity: 8
+    Tag: Emitter_StylizedWind_CPU
+    TransformComponent:
+      Parent: 0
+      Position: 2.00 -1.60 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.40 1.60
+      BaseColor: 0.18 0.32 0.36 1.00
+      bIsVisible: true
+  - Entity: 9
+    Tag: Emitter_SparkBurst_CPU
+    TransformComponent:
+      Parent: 0
+      Position: 6.00 -1.60 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.40 1.60
+      BaseColor: 0.38 0.32 0.12 1.00
+      bIsVisible: true

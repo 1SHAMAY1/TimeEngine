@@ -5,9 +5,11 @@ echo [=== Building TimeEngine (Clang Debug) ===]
 :: Go to root (3 directories back from Scripts/Windows/Clang/)
 cd /d "%~dp0\..\..\.."
 
-if not exist "TimeEngine.sln" (
-    echo [ERROR] Solution file not found. Please run GenerateProjectFiles.bat first.
-    pause
+set "SLN_PATH=%CD%\Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln"
+
+if not exist "%SLN_PATH%" (
+    echo [ERROR] Solution file not found in %SLN_PATH%. Please run GenerateProjectFiles.bat first.
+    if not defined CI pause
     exit /b 1
 )
 
@@ -17,7 +19,7 @@ if exist "ThirdParty\Premake\Windows\premake5.exe" (
     "ThirdParty\Premake\Windows\premake5.exe" --file="Premake5.lua" check-rules
     if %errorlevel% neq 0 (
         echo [ERROR] Rule check failed! Build aborted.
-        pause
+        if not defined CI pause
         exit /b 1
     )
 )
@@ -52,7 +54,7 @@ if "%VSWHERE%"=="" (
 
 if "%VSWHERE%"=="" (
     echo [ERROR] vswhere.exe not found on any drive or registry.
-    pause
+    if not defined CI pause
     exit /b 1
 )
 
@@ -70,7 +72,7 @@ if "%VS_INSTALL_DIR%"=="" (
 
 if "%VS_INSTALL_DIR%"=="" (
     echo [ERROR] Could not locate a Visual Studio installation with MSBuild.
-    pause
+    if not defined CI pause
     exit /b 1
 )
 
@@ -81,13 +83,13 @@ if not exist "%MSBUILD_PATH%" (
 )
 
 echo [INFO] Running MSBuild with ClangCL toolset...
-"%MSBUILD_PATH%" TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=ClangCL /m
+"%MSBUILD_PATH%" "%SLN_PATH%" /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=ClangCL /m
 if %errorlevel% neq 0 (
     echo [ERROR] Build failed!
-    pause
+    if not defined CI pause
     exit /b 1
 )
 
 echo.
 echo [SUCCESS] Build completed successfully.
-pause
+if not defined CI pause

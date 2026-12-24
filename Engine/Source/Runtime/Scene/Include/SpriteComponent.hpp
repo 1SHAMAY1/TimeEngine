@@ -4,14 +4,23 @@
 #include "TEColor.hpp"
 #include "Texture.hpp"
 
-class SpriteComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Sprite Component")
+class TE_API SpriteComponent : public TComponent
 {
 public:
     GENERATED_BODY(SpriteComponent)
 
-    T_PROPERTY(TEString, TexturePath, "Texture Path", "")
-    T_PROPERTY(AssetHandle, TextureHandle, "Texture Asset", 0)
-    T_PROPERTY(TEColor, Color, "Color", TEColor::White())
+    TE_PROPERTY(DisplayName = "Texture Path", Category = "Asset:Texture")
+    TEString TexturePath = "";
+
+    TE_PROPERTY(DisplayName = "Texture Asset", Category = "Rendering")
+    AssetHandle TextureHandle = 0;
+
+    TE_PROPERTY(DisplayName = "Material Asset", Category = "Rendering")
+    AssetHandle MaterialHandle = 0;
+
+    TE_PROPERTY(DisplayName = "Color", Category = "Rendering")
+    TEColor Color = TEColor::White();
 
     SpriteComponent() = default;
     SpriteComponent(const TERef<class Texture> &texture, const TEColor &color = TEColor::White())
@@ -19,8 +28,15 @@ public:
     {
     }
 
+    TE_FUNCTION()
+    void SetColor(const TEColor &color) { Color = color; }
+
+    TE_FUNCTION()
+    void SetTexturePath(const TEString &path) { TexturePath = path; }
+
     TERef<class Texture> TextureRef;
 
+    virtual void OnPropertyChanged(const TEString &propertyName) override;
     virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
                           const TERef<class Material> &material) const override;
 
@@ -28,10 +44,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(SpriteComponent, "Sprite Component")
-T_REGISTER_PROPERTY(SpriteComponent, TEString, TexturePath, "Texture Path")
-T_REGISTER_PROPERTY(SpriteComponent, AssetHandle, TextureHandle, "Texture Asset")
-T_REGISTER_PROPERTY(SpriteComponent, TEColor, Color, "Color")
-T_REGISTER_PRESET(SpriteComponent, "Sprite", "2D Rendering",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<SpriteComponent>(id); })
+TE_REGISTER_PRESET(SpriteComponent, "Sprite", "2D Rendering",
+                   [](EntityID id, EntityManager *em) { em->AddComponent<SpriteComponent>(id); })
 #endif

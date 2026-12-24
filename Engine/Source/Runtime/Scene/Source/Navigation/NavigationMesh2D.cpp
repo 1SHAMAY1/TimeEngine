@@ -1,9 +1,7 @@
 #include "PreRequisites.h"
 #include "Navigation/NavigationMesh2D.hpp"
 #include "Log.h"
-#include <algorithm>
-#include <cmath>
-#include <queue>
+#include "MathUtils.hpp"
 
 NavigationMesh2D &NavigationMesh2D::Get()
 {
@@ -27,8 +25,8 @@ void NavigationMesh2D::Build2D(const TEVector2 &worldMin, const TEVector2 &world
     float width = m_WorldMax.x - m_WorldMin.x;
     float height = m_WorldMax.y - m_WorldMin.y;
 
-    m_GridW = (int)std::ceil(width / m_CellSize);
-    m_GridH = (int)std::ceil(height / m_CellSize);
+    m_GridW = (int)Ceil(width / m_CellSize);
+    m_GridH = (int)Ceil(height / m_CellSize);
 
     if (m_GridW <= 0)
         m_GridW = 1;
@@ -44,8 +42,8 @@ void NavigationMesh2D::Build2D(const TEVector2 &worldMin, const TEVector2 &world
 
 void NavigationMesh2D::WorldToGrid(const TEVector2 &worldPos, int &outX, int &outY) const
 {
-    outX = (int)std::floor((worldPos.x - m_WorldMin.x) / m_CellSize);
-    outY = (int)std::floor((worldPos.y - m_WorldMin.y) / m_CellSize);
+    outX = (int)Floor((worldPos.x - m_WorldMin.x) / m_CellSize);
+    outY = (int)Floor((worldPos.y - m_WorldMin.y) / m_CellSize);
 }
 
 TEVector2 NavigationMesh2D::GridToWorld(int x, int y) const
@@ -104,7 +102,7 @@ void NavigationMesh2D::RemoveDynamicObstacle(uint64_t id) { RemoveObstacle(id); 
 
 void NavigationMesh2D::ApplyObstaclesToGrid()
 {
-    if (m_Grid.empty())
+    if (m_Grid.IsEmpty())
         return;
 
     for (auto &cell : m_Grid)
@@ -123,10 +121,10 @@ void NavigationMesh2D::ApplyObstaclesToGrid()
         WorldToGrid(minPt, minGx, minGy);
         WorldToGrid(maxPt, maxGx, maxGy);
 
-        minGx = std::max(0, minGx);
-        minGy = std::max(0, minGy);
-        maxGx = std::min(m_GridW - 1, maxGx);
-        maxGy = std::min(m_GridH - 1, maxGy);
+        minGx = Max(0, minGx);
+        minGy = Max(0, minGy);
+        maxGx = Min(m_GridW - 1, maxGx);
+        maxGy = Min(m_GridH - 1, maxGy);
 
         for (int y = minGy; y <= maxGy; ++y)
         {
@@ -146,6 +144,68 @@ struct NodeRecord
     float fCost() const { return gCost + hCost; }
 
     bool operator>(const NodeRecord &other) const { return fCost() > other.fCost(); }
+};
+
+struct NavMinHeap
+{
+    TEArray<NodeRecord> data;
+
+    bool IsEmpty() const { return data.IsEmpty(); }
+
+    void Push(const NodeRecord &val)
+    {
+        data.Add(val);
+        size_t idx = data.Num() - 1;
+        while (idx > 0)
+        {
+            size_t parent = (idx - 1) / 2;
+            if (data[idx].fCost() < data[parent].fCost())
+            {
+                NodeRecord tmp = data[idx];
+                data[idx] = data[parent];
+                data[parent] = tmp;
+                idx = parent;
+            }
+            else
+            {
+                break;
+            }
+        }
+    }
+
+    NodeRecord Pop()
+    {
+        NodeRecord top = data[0];
+        NodeRecord last = data[data.Num() - 1];
+        data.RemoveAt(data.Num() - 1);
+        if (!data.IsEmpty())
+        {
+            data[0] = last;
+            size_t idx = 0;
+            while (true)
+            {
+                size_t left = idx * 2 + 1;
+                size_t right = idx * 2 + 2;
+                size_t smallest = idx;
+                if (left < data.Num() && data[left].fCost() < data[smallest].fCost())
+                    smallest = left;
+                if (right < data.Num() && data[right].fCost() < data[smallest].fCost())
+                    smallest = right;
+                if (smallest != idx)
+                {
+                    NodeRecord tmp = data[idx];
+                    data[idx] = data[smallest];
+                    data[smallest] = tmp;
+                    idx = smallest;
+                }
+                else
+                {
+                    break;
+                }
+            }
+        }
+        return top;
+    }
 };
 
 TEArray<TEVector2> NavigationMesh2D::AStarSearch(int sx, int sy, int ex, int ey)
@@ -175,8 +235,8 @@ TEArray<TEVector2> NavigationMesh2D::AStarSearch(int sx, int sy, int ex, int ey)
             return {};
     }
 
-    std::priority_queue<NodeRecord, TEArray<NodeRecord>, std::greater<NodeRecord>> openSet;
-    TEArray<float> gCosts(m_GridW * m_GridH, std::numeric_limits<float>::infinity());
+    NavMinHeap openSet;
+    TEArray<float> gCosts(m_GridW * m_GridH, 1e30f);
     TEArray<int> parent(m_GridW * m_GridH, -1);
     TEArray<uint8_t> closed(m_GridW * m_GridH, 0);
 
@@ -184,8 +244,8 @@ TEArray<TEVector2> NavigationMesh2D::AStarSearch(int sx, int sy, int ex, int ey)
     int targetIdx = GetCellIndex(ex, ey);
 
     gCosts[startIdx] = 0.0f;
-    float initialH = std::hypot((float)(ex - sx), (float)(ey - sy));
-    openSet.push({sx, sy, 0.0f, initialH});
+    float initialH = Hypot((float)(ex - sx), (float)(ey - sy));
+    openSet.Push({sx, sy, 0.0f, initialH});
 
     const int dirX[] = {0, 1, 0, -1, 1, -1, 1, -1};
     const int dirY[] = {1, 0, -1, 0, 1, 1, -1, -1};
@@ -193,15 +253,14 @@ TEArray<TEVector2> NavigationMesh2D::AStarSearch(int sx, int sy, int ex, int ey)
 
     bool reached = false;
 
-    while (!openSet.empty())
+    while (!openSet.IsEmpty())
     {
-        NodeRecord current = openSet.top();
-        openSet.pop();
+        NodeRecord current = openSet.Pop();
 
         int currIdx = GetCellIndex(current.x, current.y);
         if (closed[currIdx])
             continue;
-        closed[currIdx] = true;
+        closed[currIdx] = 1;
 
         if (current.x == ex && current.y == ey)
         {
@@ -235,8 +294,8 @@ TEArray<TEVector2> NavigationMesh2D::AStarSearch(int sx, int sy, int ex, int ey)
             {
                 gCosts[nIdx] = tentG;
                 parent[nIdx] = currIdx;
-                float h = std::hypot((float)(ex - nx), (float)(ey - ny));
-                openSet.push({nx, ny, tentG, h});
+                float h = Hypot((float)(ex - nx), (float)(ey - ny));
+                openSet.Push({nx, ny, tentG, h});
             }
         }
     }
@@ -250,13 +309,18 @@ TEArray<TEVector2> NavigationMesh2D::AStarSearch(int sx, int sy, int ex, int ey)
     {
         int cy = curr / m_GridW;
         int cx = curr % m_GridW;
-        path.push_back(GridToWorld(cx, cy));
+        path.Add(GridToWorld(cx, cy));
         if (curr == startIdx)
             break;
         curr = parent[curr];
     }
 
-    std::reverse(path.begin(), path.end());
+    for (size_t i = 0; i < path.Num() / 2; ++i)
+    {
+        TEVector2 tmp = path[i];
+        path[i] = path[path.Num() - 1 - i];
+        path[path.Num() - 1 - i] = tmp;
+    }
     return path;
 }
 
@@ -264,7 +328,7 @@ NavPath NavigationMesh2D::FindPath(const NavQuery &query)
 {
     NavPath result;
     auto pts = FindPath2D({query.StartPos.x, query.StartPos.y}, {query.TargetPos.x, query.TargetPos.y});
-    if (pts.empty())
+    if (pts.IsEmpty())
     {
         result.bIsValid = false;
         return result;
@@ -272,7 +336,7 @@ NavPath NavigationMesh2D::FindPath(const NavQuery &query)
 
     result.bIsValid = true;
     float dist = 0.0f;
-    for (size_t i = 0; i < pts.size(); ++i)
+    for (size_t i = 0; i < pts.Num(); ++i)
     {
         result.Waypoints.Add({pts[i].x, pts[i].y, query.StartPos.z});
         if (i > 0)

@@ -1,0 +1,23 @@
+{
+  "type": "TimeEngineSkeletalData",
+  "version": "2.0",
+  "name": "SK_Mannequin2D_Rig",
+  "bones": [
+    {"index": 0, "name": "root", "parent": -1, "length": 20.0, "x": 0.0, "y": -60.0, "rotation": 0.0, "scaleX": 1.0, "scaleY": 1.0, "shear": 0.0, "color": [1.0, 1.0, 1.0, 1.0]},
+    {"index": 1, "name": "hips", "parent": 0, "length": 24.0, "x": 0.0, "y": 20.0, "rotation": 0.0, "scaleX": 1.0, "scaleY": 1.0, "shear": 0.0, "color": [0.9, 0.9, 1.0, 1.0]},
+    {"index": 2, "name": "torso", "parent": 1, "length": 44.0, "x": 0.0, "y": 24.0, "rotation": 0.0, "scaleX": 1.0, "scaleY": 1.0, "shear": 0.0, "color": [0.4, 0.8, 1.0, 1.0]},
+    {"index": 3, "name": "head", "parent": 2, "length": 28.0, "x": 0.0, "y": 44.0, "rotation": 0.0, "scaleX": 1.0, "scaleY": 1.0, "shear": 0.0, "color": [1.0, 0.85, 0.5, 1.0]},
+    {"index": 4, "name": "arm_L", "parent": 2, "length": 36.0, "x": -16.0, "y": 38.0, "rotation": -15.0, "scaleX": 1.0, "scaleY": 1.0, "shear": 0.0, "color": [0.3, 0.9, 0.6, 1.0]},
+    {"index": 5, "name": "arm_R", "parent": 2, "length": 36.0, "x": 16.0, "y": 38.0, "rotation": 15.0, "scaleX": 1.0, "scaleY": 1.0, "shear": 0.0, "color": [0.3, 0.9, 0.6, 1.0]},
+    {"index": 6, "name": "leg_L", "parent": 1, "length": 40.0, "x": -10.0, "y": 0.0, "rotation": 0.0, "scaleX": 1.0, "scaleY": 1.0, "shear": 0.0, "color": [1.0, 0.5, 0.4, 1.0]},
+    {"index": 7, "name": "leg_R", "parent": 1, "length": 40.0, "x": 10.0, "y": 0.0, "rotation": 0.0, "scaleX": 1.0, "scaleY": 1.0, "shear": 0.0, "color": [1.0, 0.5, 0.4, 1.0]}
+  ],
+  "slots": [],
+  "sockets": [
+    {"name": "Hand_R_Socket", "boneIndex": 5, "offsetX": 0.0, "offsetY": 36.0, "rotation": 0.0}
+  ],
+  "ikConstraints": [],
+  "animations": [
+    {"name": "idle", "duration": 1.2, "loop": true, "boneTimelines": [], "ikTimelines": [], "events": []}
+  ]
+}

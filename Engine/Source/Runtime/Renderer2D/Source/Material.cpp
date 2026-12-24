@@ -1,59 +1,16 @@
 #include "PreRequisites.h"
 #include "Material.hpp"
 #include "Log.h"
+#include "MaterialLibrary.hpp"
 #include "MaterialSerializer.hpp"
 #include "ShaderLibrary.hpp"
 #include "Utils/TEFileSystem.hpp"
 
-#include "Utils/TEFileSystem.hpp"
 TE_REGISTER_ASSET(Material)
 
-bool Material::LoadFromFile(const TEString &path)
-{
-    auto self = TERef<Material>(this, [](Material *) {});
-    MaterialSerializer serializer(self);
-    return serializer.Deserialize(path);
-}
+Material::Material() : m_Shader(nullptr), m_BaseColor(TEColor::White()) { RebuildSortKey(); }
 
-Material::Material() : m_Shader(nullptr), m_Color(TEColor::White())
-{
-    // Add default Base Surface Slab
-    MaterialPassNode baseNode;
-    baseNode.Name = "Base Surface Slab";
-    baseNode.Type = MaterialPassNodeType::BaseSurfaceSlab;
-    baseNode.Enabled = true;
-    baseNode.Color = {1.0f, 1.0f, 1.0f, 1.0f};
-    baseNode.FloatVal1 = 0.5f; // Roughness
-    baseNode.FloatVal2 = 0.0f; // Metallic
-    m_PassStack.Add(baseNode);
-
-    // Add default Blend Output State
-    MaterialPassNode blendNode;
-    blendNode.Name = "Blend Output State";
-    blendNode.Type = MaterialPassNodeType::BlendOutputState;
-    blendNode.Enabled = true;
-    blendNode.BlendMode = 1; // AlphaBlend
-    m_PassStack.Add(blendNode);
-}
-
-Material::Material(const TERef<Shader> &shader) : m_Shader(shader), m_Color(TEColor::White())
-{
-    MaterialPassNode baseNode;
-    baseNode.Name = "Base Surface Slab";
-    baseNode.Type = MaterialPassNodeType::BaseSurfaceSlab;
-    baseNode.Enabled = true;
-    baseNode.Color = {1.0f, 1.0f, 1.0f, 1.0f};
-    baseNode.FloatVal1 = 0.5f;
-    baseNode.FloatVal2 = 0.0f;
-    m_PassStack.Add(baseNode);
-
-    MaterialPassNode blendNode;
-    blendNode.Name = "Blend Output State";
-    blendNode.Type = MaterialPassNodeType::BlendOutputState;
-    blendNode.Enabled = true;
-    blendNode.BlendMode = 1;
-    m_PassStack.Add(blendNode);
-}
+Material::Material(const TERef<Shader> &shader) : m_Shader(shader), m_BaseColor(TEColor::White()) { RebuildSortKey(); }
 
 Material::~Material() {}
 
@@ -68,62 +25,342 @@ TERef<Material> Material::GetDefault()
     return s_DefaultMaterial;
 }
 
-void Material::SetColor(const TEColor &color) { m_Color = color; }
-
-const TEColor &Material::GetColor() const { return m_Color; }
-
-void Material::SetShader(const TERef<Shader> &shader) { m_Shader = shader; }
-
-TERef<Shader> Material::GetShader() const { return m_Shader; }
-
-void Material::SetUniform(const TEString &name, float value) { m_FloatUniforms[name] = value; }
-void Material::SetUniform(const TEString &name, int value) { m_IntUniforms[name] = value; }
-void Material::SetUniform(const TEString &name, const TEVector2 &value) { m_Vec2Uniforms[name] = value; }
-void Material::SetUniform(const TEString &name, const TEVector &value) { m_Vec3Uniforms[name] = value; }
-void Material::SetUniform(const TEString &name, const TEVector4 &value) { m_Vec4Uniforms[name] = value; }
-void Material::SetUniform(const TEString &name, const TEMatrix4 &value) { m_Mat4Uniforms[name] = value; }
-
-void Material::ApplyUniforms()
+void Material::SetColor(const TEColor &color)
 {
-    if (m_Shader)
-    {
-        ShaderLibrary::SetColor(m_Shader.get(), m_Color);
+    m_BaseColor = color;
+    MarkAllDirty();
+}
 
-        for (auto const &[name, val] : m_FloatUniforms)
-            m_Shader->SetUniform1f(name, val);
-        for (auto const &[name, val] : m_IntUniforms)
-            m_Shader->SetUniform1i(name, val);
-        for (auto const &[name, val] : m_Vec2Uniforms)
-            m_Shader->SetUniform2f(name, val);
-        for (auto const &[name, val] : m_Vec3Uniforms)
-            m_Shader->SetUniform3f(name, val);
-        for (auto const &[name, val] : m_Vec4Uniforms)
-            m_Shader->SetUniform4f(name, val);
-        for (auto const &[name, val] : m_Mat4Uniforms)
-            m_Shader->SetUniformMat4(name, val);
+void Material::SetShader(const TERef<Shader> &shader)
+{
+    m_Shader = shader;
+    RebuildSortKey();
+    MarkAllDirty();
+}
+
+void Material::SetDomain(EMaterialDomain domain)
+{
+    m_Domain = domain;
+    RebuildSortKey();
+}
+
+void Material::SetRenderState(const MaterialRenderState &state)
+{
+    m_RenderState = state;
+    RebuildSortKey();
+}
+
+void Material::SetHandle(AssetHandle handle)
+{
+    m_Handle = handle;
+    RebuildSortKey();
+}
+
+void Material::RebuildSortKey()
+{
+    uint64 domainBits = static_cast<uint64>(m_Domain) & 0xFFull;
+    uint64 blendBits = static_cast<uint64>(m_RenderState.BlendMode) & 0xFFull;
+    uint64 shaderBits = (reinterpret_cast<uint64>(m_Shader.get()) >> 4) & 0xFFFFull;
+    uint64 idBits = static_cast<uint64>(m_Handle) & 0xFFFFFFFFull;
+    m_SortKey = (domainBits << 56) | (blendBits << 48) | (shaderBits << 32) | idBits;
+}
+
+MaterialParamEntry &Material::FindOrAddParam(const TEString &name, EMaterialParamType type, size_t *outIndex)
+{
+    uint32 h = MaterialParamEntry::ComputeHash(name);
+    for (size_t i = 0; i < m_Params.Num(); ++i)
+    {
+        if (m_Params[i].NameHash == h && m_Params[i].Name == name)
+        {
+            m_Params[i].Type = type;
+            if (outIndex)
+                *outIndex = i;
+            return m_Params[i];
+        }
     }
+    MaterialParamEntry entry;
+    entry.Name = name;
+    entry.NameHash = h;
+    entry.Type = type;
+    m_Params.Add(entry);
+    size_t idx = m_Params.Num() - 1;
+    if (outIndex)
+        *outIndex = idx;
+    return m_Params[idx];
+}
+
+const MaterialParamEntry *Material::FindParam(const TEString &name) const
+{
+    uint32 h = MaterialParamEntry::ComputeHash(name);
+    for (size_t i = 0; i < m_Params.Num(); ++i)
+    {
+        if (m_Params[i].NameHash == h && m_Params[i].Name == name)
+            return &m_Params[i];
+    }
+    return nullptr;
+}
+
+void Material::SetFloat(const TEString &name, float32 value)
+{
+    size_t idx = 0;
+    FindOrAddParam(name, EMaterialParamType::Float, &idx).FloatVal = value;
+    m_DirtyMask |= (idx < 64 ? (1ull << idx) : ~0ull);
+}
+
+void Material::SetInt(const TEString &name, int32 value)
+{
+    size_t idx = 0;
+    FindOrAddParam(name, EMaterialParamType::Int, &idx).IntVal = value;
+    m_DirtyMask |= (idx < 64 ? (1ull << idx) : ~0ull);
+}
+
+void Material::SetBool(const TEString &name, bool value)
+{
+    size_t idx = 0;
+    FindOrAddParam(name, EMaterialParamType::Bool, &idx).BoolVal = value;
+    m_DirtyMask |= (idx < 64 ? (1ull << idx) : ~0ull);
+}
+
+void Material::SetVec2(const TEString &name, const TEVector2 &value)
+{
+    size_t idx = 0;
+    FindOrAddParam(name, EMaterialParamType::Vec2, &idx).Vec2Val = value;
+    m_DirtyMask |= (idx < 64 ? (1ull << idx) : ~0ull);
+}
+
+void Material::SetVec3(const TEString &name, const TEVector &value)
+{
+    size_t idx = 0;
+    FindOrAddParam(name, EMaterialParamType::Vec3, &idx).Vec3Val = value;
+    m_DirtyMask |= (idx < 64 ? (1ull << idx) : ~0ull);
+}
+
+void Material::SetVec4(const TEString &name, const TEVector4 &value)
+{
+    size_t idx = 0;
+    FindOrAddParam(name, EMaterialParamType::Vec4, &idx).Vec4Val = value;
+    m_DirtyMask |= (idx < 64 ? (1ull << idx) : ~0ull);
+}
+
+void Material::SetColorParam(const TEString &name, const TEColor &value)
+{
+    size_t idx = 0;
+    FindOrAddParam(name, EMaterialParamType::Color, &idx).ColorVal = value;
+    m_DirtyMask |= (idx < 64 ? (1ull << idx) : ~0ull);
+}
+
+void Material::SetMat4(const TEString &name, const TEMatrix4 &value)
+{
+    size_t idx = 0;
+    FindOrAddParam(name, EMaterialParamType::Mat4, &idx).Mat4Val = value;
+    m_DirtyMask |= (idx < 64 ? (1ull << idx) : ~0ull);
+}
+
+void Material::SetTexture(const TEString &name, const TEString &texturePath, int32 slot)
+{
+    size_t idx = 0;
+    auto &p = FindOrAddParam(name, EMaterialParamType::Texture, &idx);
+    p.TexturePath = texturePath;
+    p.TextureSlot = slot;
+    m_DirtyMask |= (idx < 64 ? (1ull << idx) : ~0ull);
+}
+
+float32 Material::GetFloat(const TEString &name, float32 fallback) const
+{
+    const auto *p = FindParam(name);
+    return (p && p->Type == EMaterialParamType::Float) ? p->FloatVal : fallback;
+}
+
+int32 Material::GetInt(const TEString &name, int32 fallback) const
+{
+    const auto *p = FindParam(name);
+    return (p && p->Type == EMaterialParamType::Int) ? p->IntVal : fallback;
+}
+
+bool Material::GetBool(const TEString &name, bool fallback) const
+{
+    const auto *p = FindParam(name);
+    return (p && p->Type == EMaterialParamType::Bool) ? p->BoolVal : fallback;
+}
+
+TEVector2 Material::GetVec2(const TEString &name, const TEVector2 &fallback) const
+{
+    const auto *p = FindParam(name);
+    return (p && p->Type == EMaterialParamType::Vec2) ? p->Vec2Val : fallback;
+}
+
+TEColor Material::GetColorParam(const TEString &name, const TEColor &fallback) const
+{
+    const auto *p = FindParam(name);
+    return (p && p->Type == EMaterialParamType::Color) ? p->ColorVal : fallback;
+}
+
+TEString Material::GetTexturePath(const TEString &name) const
+{
+    const auto *p = FindParam(name);
+    return (p && p->Type == EMaterialParamType::Texture) ? p->TexturePath : "";
+}
+
+bool Material::HasParam(const TEString &name) const { return FindParam(name) != nullptr; }
+
+void Material::ClearParams()
+{
+    m_Params.Empty();
+    MarkAllDirty();
+}
+
+void Material::AddModule(const TEString &moduleNameOrPath)
+{
+    if (moduleNameOrPath.IsEmpty())
+        return;
+    for (size_t i = 0; i < m_ModulePaths.Num(); ++i)
+    {
+        if (m_ModulePaths[i] == moduleNameOrPath)
+            return;
+    }
+    m_ModulePaths.Add(moduleNameOrPath);
+    auto mod = MaterialModuleRegistry::GetModule(moduleNameOrPath);
+    if (mod)
+    {
+        TEArray<MaterialParamEntry> defaults;
+        mod->DeclareDefaultParams(defaults);
+        for (size_t i = 0; i < defaults.Num(); ++i)
+        {
+            if (!HasParam(defaults[i].Name))
+                m_Params.Add(defaults[i]);
+        }
+    }
+    MarkAllDirty();
+}
+
+void Material::RemoveModule(size_t index)
+{
+    if (index < m_ModulePaths.Num())
+    {
+        m_ModulePaths.RemoveAt(index);
+        MarkAllDirty();
+    }
+}
+
+void Material::BindCollection(const TEString &collectionPath)
+{
+    if (collectionPath.IsEmpty())
+        return;
+    for (size_t i = 0; i < m_CollectionPaths.Num(); ++i)
+    {
+        if (m_CollectionPaths[i] == collectionPath)
+            return;
+    }
+    m_CollectionPaths.Add(collectionPath);
+    MarkAllDirty();
+}
+
+void Material::ApplyUniforms(float32 timeSeconds)
+{
+    if (!m_Shader)
+        return;
+
+    ShaderLibrary::SetColor(m_Shader.get(), m_BaseColor);
+
+    // 1. Apply bound MaterialParamCollections (O(1) shared globals)
+    for (size_t i = 0; i < m_CollectionPaths.Num(); ++i)
+    {
+        auto col = MaterialLibrary::GetCollection(m_CollectionPaths[i]);
+        if (col)
+            col->ApplyToShader(m_Shader);
+    }
+
+    // 2. Apply flat local parameters (zero heap allocation)
+    for (size_t i = 0; i < m_Params.Num(); ++i)
+    {
+        const auto &p = m_Params[i];
+        switch (p.Type)
+        {
+        case EMaterialParamType::Float:
+            m_Shader->SetUniform1f(p.Name, p.FloatVal);
+            break;
+        case EMaterialParamType::Int:
+            m_Shader->SetUniform1i(p.Name, p.IntVal);
+            break;
+        case EMaterialParamType::Bool:
+            m_Shader->SetUniform1i(p.Name, p.BoolVal ? 1 : 0);
+            break;
+        case EMaterialParamType::Vec2:
+            m_Shader->SetUniform2f(p.Name, p.Vec2Val);
+            break;
+        case EMaterialParamType::Vec3:
+            m_Shader->SetUniform3f(p.Name, p.Vec3Val);
+            break;
+        case EMaterialParamType::Vec4:
+            m_Shader->SetUniform4f(p.Name, p.Vec4Val);
+            break;
+        case EMaterialParamType::Color:
+        {
+            auto c = p.ColorVal.GetValue();
+            m_Shader->SetUniform4f(p.Name, TEVector4(c.r, c.g, c.b, c.a));
+            break;
+        }
+        case EMaterialParamType::Mat4:
+            m_Shader->SetUniformMat4(p.Name, p.Mat4Val);
+            break;
+        default:
+            break;
+        }
+    }
+
+    // 3. Apply active MaterialModules (respecting quality tier for potato-PC safety)
+    EMaterialQualityLevel activeQ = MaterialLibrary::GetEffectiveQualityLevel();
+    for (size_t i = 0; i < m_ModulePaths.Num(); ++i)
+    {
+        auto mod = MaterialModuleRegistry::GetModule(m_ModulePaths[i]);
+        if (mod && static_cast<uint8>(activeQ) >= static_cast<uint8>(mod->GetMinQuality()))
+        {
+            mod->Apply(*this, m_Shader, timeSeconds);
+        }
+    }
+
+    m_DirtyMask = 0;
+}
+
+TERef<Asset> Material::Clone() const
+{
+    auto copy = CreateRef<Material>(m_Shader);
+    copy->m_Name = m_Name;
+    copy->m_ShaderPath = m_ShaderPath;
+    copy->m_Domain = m_Domain;
+    copy->m_EvalMode = m_EvalMode;
+    copy->m_RenderState = m_RenderState;
+    copy->m_BaseColor = m_BaseColor;
+    copy->m_Params = m_Params;
+    copy->m_ModulePaths = m_ModulePaths;
+    copy->m_CollectionPaths = m_CollectionPaths;
+    copy->m_TScriptSource = m_TScriptSource;
+    copy->MarkAllDirty();
+    return copy;
+}
+
+bool Material::LoadFromFile(const TEString &path)
+{
+    auto self = TERef<Material>(this, [](Material *) {});
+    MaterialSerializer serializer(self);
+    return serializer.Deserialize(path);
 }
 
 void Material::OnContentBrowserCreate(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
-    TEString baseName = "NewMaterial";
-    TEString finalPath = path / (baseName + ".tematerial");
-    int counter = 1;
+    TEString baseName = "Mat_NewMaterial";
+    TEString finalPath = path / (baseName + ".teasset");
+    int32 counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
-        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".tematerial");
+        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
     }
 
     auto newMaterial = CreateRef<Material>(nullptr);
     newMaterial->SetName(finalPath.GetStem());
+    newMaterial->SetFloat("Roughness", 0.35f);
+    newMaterial->SetFloat("Metallic", 0.0f);
     MaterialSerializer serializer(newMaterial);
-    if (serializer.Serialize(finalPath))
-    {
-        TE_CORE_INFO("Created New Material at {0}", finalPath.c_str());
-    }
-    else
-    {
-        TE_CORE_ERROR("Failed to serialize and create Material at {0}", finalPath.c_str());
-    }
+    serializer.Serialize(finalPath);
 }

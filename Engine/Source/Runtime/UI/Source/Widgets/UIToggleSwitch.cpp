@@ -47,6 +47,15 @@ bool UIToggleSwitch::DrawToggle(const TEString &id, bool &checked, const TEVecto
     float radius = switchHeight * 0.5f;
     TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
 
+    const char *toggleSkin = checked ? "ToggleOn" : "ToggleOff";
+    if (TimeGUI::HasNineSliceSkin(toggleSkin))
+    {
+        TimeGUI::DrawNineSliceSkin(toggleSkin, switchMin, TEVector2(switchWidth, switchHeight),
+                                   isHovered ? TEVector4(1.0f, 1.0f, 1.0f, 1.0f)
+                                             : TEVector4(0.92f, 0.92f, 0.92f, 1.0f));
+        return changed;
+    }
+
     // Track Background & Outline
     unsigned int trackBg = checked ? (isHovered ? 0xFF32C66D : 0xFF28B568) : (isHovered ? 0xFF3B485C : 0xFF283240);
     unsigned int trackBorder = checked ? 0xFF45E585 : 0xFF45556C;

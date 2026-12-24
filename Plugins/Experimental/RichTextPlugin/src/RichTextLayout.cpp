@@ -1,5 +1,4 @@
 #include "RichTextLayout.hpp"
-#include <algorithm>
 
 struct LayoutWord
 {

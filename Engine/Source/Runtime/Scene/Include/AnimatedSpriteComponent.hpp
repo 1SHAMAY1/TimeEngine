@@ -16,19 +16,20 @@ struct AnimationClip
     bool PingPong = false;
 };
 
+TE_CLASS(Component, DisplayName = "Animated Sprite Component")
 class TE_API AnimatedSpriteComponent : public TComponent
 {
 public:
     GENERATED_BODY(AnimatedSpriteComponent)
 
-    T_PROPERTY(TEString, CurrentClipName, "Current Clip", "Idle")
-    T_PROPERTY(TEString, SpriteSheetPath, "Sprite Sheet Path", "")
-    T_PROPERTY(AssetHandle, SpriteSheetHandle, "Sprite Sheet", 0)
-    T_PROPERTY(TEColor, Color, "Color", TEColor::White())
-    T_PROPERTY(float, PlaybackSpeed, "Playback Speed", 1.0f)
-    T_PROPERTY(bool, AutoPlay, "Auto Play", true)
-    T_PROPERTY(bool, FlipX, "Flip X", false)
-    T_PROPERTY(bool, FlipY, "Flip Y", false)
+    TE_PROPERTY(TEString, CurrentClipName, "Current Clip", "Idle")
+    TE_PROPERTY(TEString, SpriteSheetPath, "Sprite Sheet Path", "")
+    TE_PROPERTY(AssetHandle, SpriteSheetHandle, "Sprite Sheet", 0)
+    TE_PROPERTY(TEColor, Color, "Color", TEColor::White())
+    TE_PROPERTY(float, PlaybackSpeed, "Playback Speed", 1.0f)
+    TE_PROPERTY(bool, AutoPlay, "Auto Play", true)
+    TE_PROPERTY(bool, FlipX, "Flip X", false)
+    TE_PROPERTY(bool, FlipY, "Flip Y", false)
 
     AnimatedSpriteComponent();
     virtual ~AnimatedSpriteComponent() override = default;
@@ -61,15 +62,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(AnimatedSpriteComponent, "Animated Sprite Component")
-T_REGISTER_PROPERTY(AnimatedSpriteComponent, TEString, CurrentClipName, "Current Clip")
-T_REGISTER_PROPERTY(AnimatedSpriteComponent, TEString, SpriteSheetPath, "Sprite Sheet Path")
-T_REGISTER_PROPERTY(AnimatedSpriteComponent, AssetHandle, SpriteSheetHandle, "Sprite Sheet")
-T_REGISTER_PROPERTY(AnimatedSpriteComponent, TEColor, Color, "Color")
-T_REGISTER_PROPERTY(AnimatedSpriteComponent, float, PlaybackSpeed, "Playback Speed")
-T_REGISTER_PROPERTY(AnimatedSpriteComponent, bool, AutoPlay, "Auto Play")
-T_REGISTER_PROPERTY(AnimatedSpriteComponent, bool, FlipX, "Flip X")
-T_REGISTER_PROPERTY(AnimatedSpriteComponent, bool, FlipY, "Flip Y")
-T_REGISTER_PRESET(AnimatedSpriteComponent, "Animated Sprite", "2D Rendering",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<AnimatedSpriteComponent>(id); })
+TE_REGISTER_PRESET(AnimatedSpriteComponent, "Animated Sprite", "2D Rendering",
+                   [](EntityID id, EntityManager *em) { em->AddComponent<AnimatedSpriteComponent>(id); })
 #endif

@@ -2,12 +2,6 @@
 
 #include "IIKSolver.hpp"
 #include "MathUtils.hpp"
-#include <algorithm>
-#include <cmath>
-
-namespace IK
-{
-
 class CCDIKSolver3D
 {
 public:
@@ -39,8 +33,8 @@ public:
                     TEVector uTarget = toTarget / lenTarget;
 
                     float cosAngle = uEnd.Dot(uTarget);
-                    cosAngle = std::clamp(cosAngle, -1.0f, 1.0f);
-                    float angle = std::acos(cosAngle);
+                    cosAngle = Clamp(cosAngle, -1.0f, 1.0f);
+                    float angle = Acos(cosAngle);
 
                     if (angle > 0.001f)
                     {
@@ -65,5 +59,3 @@ public:
         return true;
     }
 };
-
-} // namespace IK

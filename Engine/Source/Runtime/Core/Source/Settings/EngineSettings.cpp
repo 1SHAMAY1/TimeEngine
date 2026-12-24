@@ -5,7 +5,6 @@
 #include "RendererContext.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "IWindow.hpp"
-#include <algorithm>
 TE_REGISTER_SETTINGS(GeneralEngineSettings);
 
 GeneralEngineSettings::GeneralEngineSettings()

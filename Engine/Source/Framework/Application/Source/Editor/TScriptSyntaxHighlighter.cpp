@@ -1,6 +1,15 @@
 #include "PreRequisites.h"
 #include "TScriptSyntaxHighlighter.hpp"
-#include <cctype>
+#include "Reflection/TEReflection.hpp"
+#include "ComponentRegistry.hpp"
+#include "TScriptAutoComplete.hpp"
+
+namespace
+{
+inline bool IsDigit(char c) { return c >= '0' && c <= '9'; }
+inline bool IsAlpha(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+inline bool IsAlNum(char c) { return IsAlpha(c) || IsDigit(c); }
+} // namespace
 
 unsigned int TScriptSyntaxHighlighter::GetColorForTokenType(TScriptSyntaxTokenType type)
 {
@@ -49,23 +58,30 @@ bool TScriptSyntaxHighlighter::IsKeyword(const TEString &word)
 
 bool TScriptSyntaxHighlighter::IsType(const TEString &word)
 {
-    static const TEArray<TEString> types = {"float",      "int",    "string", "bool", "vec2",
-                                            "TComponent", "Entity", "void",   "var"};
-    for (const auto &t : types)
+    // Check reflected classes in engine reflection registry
+    if (TEReflectionRegistry::Get().FindClass(word) != nullptr)
+        return true;
+
+    // Check registered engine components
+    if (ComponentRegistry::Get().GetMetadata(word) != nullptr)
+        return true;
+
+    // Check types registered in TScriptAutoComplete registry
+    for (const auto &item : TScriptAutoComplete::GetAllBuiltins())
     {
-        if (word == t)
+        if (item.Kind == TScriptCompletionKind::Type && item.Label == word)
             return true;
     }
+
     return false;
 }
 
 bool TScriptSyntaxHighlighter::IsHook(const TEString &word)
 {
-    static const TEArray<TEString> hooks = {"on_ready", "on_update", "on_collision",
-                                            "on_input", "on_timer",  "on_destroy"};
-    for (const auto &h : hooks)
+    // Dynamic: Check lifecycle hooks registered in TScriptAutoComplete
+    for (const auto &item : TScriptAutoComplete::GetAllBuiltins())
     {
-        if (word == h)
+        if (item.Kind == TScriptCompletionKind::Hook && item.Label == word)
             return true;
     }
     return false;
@@ -73,19 +89,41 @@ bool TScriptSyntaxHighlighter::IsHook(const TEString &word)
 
 bool TScriptSyntaxHighlighter::IsGlobalAPI(const TEString &word)
 {
-    static const TEArray<TEString> apis = {"Scene", "Math",         "transform",    "Input",
-                                           "Audio", "TE_CORE_INFO", "TE_CORE_WARN", "TE_CORE_ERROR"};
-    for (const auto &api : apis)
+    // Check reflected global functions in engine reflection registry
+    if (TEReflectionRegistry::Get().FindFunction(word) != nullptr)
+        return true;
+
+    // Check if word is a dotted namespace prefix in TEReflectionRegistry (e.g. Camera2D, TimeGUI)
+    const TEString nsPrefix = word + ".";
+    bool foundNamespace = false;
+    TEReflectionRegistry::Get().GetAllFunctionIds().ForEach(
+        [&](const TEString &fnName, const TEFuncId &)
+        {
+            if (!foundNamespace && fnName.StartsWith(nsPrefix))
+            {
+                foundNamespace = true;
+            }
+        });
+    if (foundNamespace)
+        return true;
+
+    // Check global APIs and functions in TScriptAutoComplete registry
+    for (const auto &item : TScriptAutoComplete::GetAllBuiltins())
     {
-        if (word == api)
+        if ((item.Kind == TScriptCompletionKind::Global || item.Kind == TScriptCompletionKind::Function) &&
+            (item.Label == word || item.Label.StartsWith(word + "(") || item.Label.StartsWith(word + ".")))
+        {
             return true;
+        }
     }
+
     return false;
 }
 
 bool TScriptSyntaxHighlighter::IsMacro(const TEString &word)
 {
-    return word == "T_REGISTER_PROPERTY" || word == "TE_REGISTER_PROPERTY";
+    return word == "TE_CLASS" || word == "TE_STRUCT" || word == "TE_ENUM" || word == "TE_PROPERTY" ||
+           word == "TE_FUNCTION" || word == "GENERATED_BODY" || word == "GENERATED_STRUCT_BODY";
 }
 
 TEArray<TScriptHighlightedToken> TScriptSyntaxHighlighter::Highlight(const TEString &source)
@@ -190,12 +228,12 @@ TEArray<TScriptHighlightedToken> TScriptSyntaxHighlighter::Highlight(const TEStr
         }
 
         // Number literal
-        if (isdigit((unsigned char)*p) || (*p == '.' && isdigit((unsigned char)*(p + 1))))
+        if (IsDigit(*p) || (*p == '.' && IsDigit(*(p + 1))))
         {
             const char *start = p;
             int startCol = col;
             bool hasDot = false;
-            while (isdigit((unsigned char)*p) || (*p == '.' && !hasDot))
+            while (IsDigit(*p) || (*p == '.' && !hasDot))
             {
                 if (*p == '.')
                     hasDot = true;
@@ -218,11 +256,11 @@ TEArray<TScriptHighlightedToken> TScriptSyntaxHighlighter::Highlight(const TEStr
         }
 
         // Identifier, Keyword, Hook, Type, Macro
-        if (isalpha((unsigned char)*p) || *p == '_')
+        if (IsAlpha(*p) || *p == '_')
         {
             const char *start = p;
             int startCol = col;
-            while (isalnum((unsigned char)*p) || *p == '_')
+            while (IsAlNum(*p) || *p == '_')
             {
                 p++;
                 col++;
@@ -247,6 +285,47 @@ TEArray<TScriptHighlightedToken> TScriptSyntaxHighlighter::Highlight(const TEStr
             tok.line = line;
             tok.column = startCol;
             tokens.push_back(tok);
+
+            // Support dotted API calls like Camera2D.AddTrauma or TimeGUI.Button
+            if (*p == '.' && (IsAlpha(*(p + 1)) || *(p + 1) == '_'))
+            {
+                TScriptHighlightedToken dotTok;
+                dotTok.type = TScriptSyntaxTokenType::Punctuation;
+                dotTok.text = ".";
+                dotTok.color = GetColorForTokenType(dotTok.type);
+                dotTok.line = line;
+                dotTok.column = col;
+                tokens.push_back(dotTok);
+                p++;
+                col++;
+
+                const char *mStart = p;
+                int mStartCol = col;
+                while (IsAlNum(*p) || *p == '_')
+                {
+                    p++;
+                    col++;
+                }
+                TEString member(mStart, p - mStart);
+                TEString fullName = word + "." + member;
+                TScriptSyntaxTokenType mType = TScriptSyntaxTokenType::Default;
+                if (TEReflectionRegistry::Get().FindFunction(fullName) != nullptr || IsGlobalAPI(fullName))
+                {
+                    mType = TScriptSyntaxTokenType::GlobalAPI;
+                }
+                else if (IsHook(member))
+                {
+                    mType = TScriptSyntaxTokenType::Hook;
+                }
+
+                TScriptHighlightedToken mTok;
+                mTok.type = mType;
+                mTok.text = member;
+                mTok.color = GetColorForTokenType(mType);
+                mTok.line = line;
+                mTok.column = mStartCol;
+                tokens.push_back(mTok);
+            }
             continue;
         }
 
@@ -279,4 +358,19 @@ TEArray<TScriptHighlightedToken> TScriptSyntaxHighlighter::Highlight(const TEStr
     }
 
     return tokens;
+}
+
+TEArray<CodeHighlightToken> TScriptSyntaxHighlighter::HighlightLine(const TEString &lineText)
+{
+    TEArray<TScriptHighlightedToken> raw = Highlight(lineText);
+    TEArray<CodeHighlightToken> out;
+    out.Reserve(raw.Num());
+    for (const auto &tok : raw)
+    {
+        CodeHighlightToken item;
+        item.Text = tok.text;
+        item.Color = tok.color;
+        out.Add(item);
+    }
+    return out;
 }

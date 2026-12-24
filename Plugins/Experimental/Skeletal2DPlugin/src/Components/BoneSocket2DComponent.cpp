@@ -24,7 +24,7 @@ void BoneSocket2DComponent::OnUpdate(float dt)
                 tc->Transform.Position.z = LocalOffset.z;
 
                 // Extract 2D rotation
-                float boneRot = std::atan2(boneTransform.m[0][1], boneTransform.m[0][0]);
+                float boneRot = Atan2(boneTransform.m[0][1], boneTransform.m[0][0]);
                 tc->Transform.Rotation.Roll = boneRot + RotationOffset;
             }
         }

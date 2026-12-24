@@ -1,0 +1,9 @@
+Material: Mat_Sprite_ShadowTint
+Domain: Surface2D
+EvalMode: GPU
+BlendMode: Multiply
+CullMode: None
+DepthTest: false
+DepthWrite: false
+BaseColor: 0.25 0.25 0.35 0.85
+Param: ShadowSoftness|float|0.4

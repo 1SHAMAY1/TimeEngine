@@ -7,17 +7,16 @@
 #endif
 #include "Renderer/DirectX11/DirectX11IndexBuffer.hpp"
 #include "Renderer/DirectX11/DirectX11RendererAPI.hpp"
+#include "Log.h"
 #include <Windows.h>
-#include <cstring>
 #include <d3d11.h>
-#include <iostream>
 
 DirectX11IndexBuffer::DirectX11IndexBuffer(uint32_t *indices, uint32_t count) : m_Count(count)
 {
     DX11Context &ctx = DX11Context::Get();
     if (!ctx.Device)
     {
-        std::cerr << "[DirectX11] IndexBuffer: Device is null. Did you call InitWithWindow first?\n";
+        TE_CORE_ERROR("[DirectX11] IndexBuffer: Device is null. Did you call InitWithWindow first?");
         return;
     }
 
@@ -32,7 +31,7 @@ DirectX11IndexBuffer::DirectX11IndexBuffer(uint32_t *indices, uint32_t count) : 
 
     HRESULT hr = ctx.Device->CreateBuffer(&bufDesc, indices ? &initData : nullptr, &m_Buffer);
     if (FAILED(hr))
-        std::cerr << "[DirectX11] Failed to create index buffer: 0x" << std::hex << hr << "\n";
+        TE_CORE_ERROR("[DirectX11] Failed to create index buffer: 0x{0:x}", static_cast<uint32_t>(hr));
 }
 
 DirectX11IndexBuffer::~DirectX11IndexBuffer()
@@ -70,12 +69,12 @@ void DirectX11IndexBuffer::SetData(uint32_t *indices, uint32_t count) const
     HRESULT hr = ctx.DeviceContext->Map(m_Buffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
     if (SUCCEEDED(hr))
     {
-        std::memcpy(mapped.pData, indices, count * sizeof(uint32_t));
+        TEMemory::Copy(mapped.pData, indices, count * sizeof(uint32_t));
         ctx.DeviceContext->Unmap(m_Buffer, 0);
     }
     else
     {
-        std::cerr << "[DirectX11] Failed to map index buffer: 0x" << std::hex << hr << "\n";
+        TE_CORE_ERROR("[DirectX11] Failed to map index buffer: 0x{0:x}", static_cast<uint32_t>(hr));
     }
 }
 

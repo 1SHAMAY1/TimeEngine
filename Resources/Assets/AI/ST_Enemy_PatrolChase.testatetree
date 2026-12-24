@@ -1,0 +1,9 @@
+StateTree: ST_Enemy_PatrolChase
+RootState: Patrol
+State: Idle|Wait=1.5
+State: Patrol|Speed=2.5
+State: Chase|Speed=5.0,DetectRadius=6.0
+State: Attack|Cooldown=1.2,Range=1.4
+Transition: Patrol->Chase|DistanceToPlayer<6.0
+Transition: Chase->Attack|DistanceToPlayer<1.4
+Transition: Chase->Patrol|DistanceToPlayer>9.0

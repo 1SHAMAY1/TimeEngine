@@ -3,7 +3,7 @@
 #include "Camera.hpp"
 #include "MathUtils.hpp"
 
-class OrthographicCamera : public Camera
+class TE_API OrthographicCamera : public Camera
 {
 public:
     OrthographicCamera(float left, float right, float bottom, float top);

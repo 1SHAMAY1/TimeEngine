@@ -6,7 +6,7 @@
 
 TE_REGISTER_EDITOR_SETTINGS(EditorLoggingSettings);
 
-void EditorLoggingSettings::OnDrawSettingsUI(Ref<EditorLayer> editor)
+void EditorLoggingSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
 {
     auto &settings = GeneralEngineSettings::Get();
 

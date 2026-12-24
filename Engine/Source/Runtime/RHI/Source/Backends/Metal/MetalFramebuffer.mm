@@ -73,3 +73,27 @@ void MetalFramebuffer::Resize(uint32_t width, uint32_t height)
     m_Specification.Height = height;
     Invalidate();
 }
+
+bool MetalFramebuffer::ReadPixels(uint32_t attachmentIndex, TEArray<uint8> &outRGBA)
+{
+#ifdef TE_SUPPORT_METAL
+    if (attachmentIndex != 0 || !m_ColorTexture)
+        return false;
+    if (m_Specification.Width == 0 || m_Specification.Height == 0)
+        return false;
+
+    id<MTLTexture> colorTex = (__bridge id<MTLTexture>)m_ColorTexture;
+    const NSUInteger width = m_Specification.Width;
+    const NSUInteger height = m_Specification.Height;
+    const NSUInteger bytesPerRow = width * 4;
+    outRGBA.Resize(static_cast<size_t>(bytesPerRow * height));
+
+    MTLRegion region = MTLRegionMake2D(0, 0, width, height);
+    [colorTex getBytes:outRGBA.Data() bytesPerRow:bytesPerRow fromRegion:region mipmapLevel:0];
+    return true;
+#else
+    (void)attachmentIndex;
+    (void)outRGBA;
+    return false;
+#endif
+}

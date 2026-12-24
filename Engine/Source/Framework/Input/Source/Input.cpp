@@ -5,6 +5,8 @@
 #include <GLFW/glfw3.h>
 
 void *Input::s_Window = nullptr;
+ECursorLockMode Input::s_CursorLockMode = ECursorLockMode::None;
+bool Input::s_CursorVisible = true;
 TEMap<KeyCode, InputState> Input::s_KeyStates;
 TEMap<MouseCode, InputState> Input::s_MouseStates;
 float Input::s_MouseScrollX = 0.0f;
@@ -38,12 +40,52 @@ float Input::GetMouseY()
     return (float)y;
 }
 
-std::pair<float, float> Input::GetMousePosition()
+TEPair<float, float> Input::GetMousePosition()
 {
     double x, y;
     glfwGetCursorPos(static_cast<GLFWwindow *>(s_Window), &x, &y);
     return {(float)x, (float)y};
 }
+
+void Input::SetCursorLockMode(ECursorLockMode mode)
+{
+    s_CursorLockMode = mode;
+    if (!s_Window)
+        return;
+
+    GLFWwindow *window = static_cast<GLFWwindow *>(s_Window);
+    switch (mode)
+    {
+    case ECursorLockMode::Locked:
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+        s_CursorVisible = false;
+        break;
+    case ECursorLockMode::Confined:
+        glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_CAPTURED);
+        break;
+    case ECursorLockMode::None:
+    default:
+        glfwSetInputMode(window, GLFW_CURSOR, s_CursorVisible ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_HIDDEN);
+        break;
+    }
+}
+
+ECursorLockMode Input::GetCursorLockMode() { return s_CursorLockMode; }
+
+void Input::SetCursorVisible(bool visible)
+{
+    s_CursorVisible = visible;
+    if (!s_Window)
+        return;
+
+    GLFWwindow *window = static_cast<GLFWwindow *>(s_Window);
+    if (s_CursorLockMode == ECursorLockMode::Locked)
+        return; // Stays disabled/hidden during look-lock
+
+    glfwSetInputMode(window, GLFW_CURSOR, visible ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_HIDDEN);
+}
+
+bool Input::IsCursorVisible() { return s_CursorVisible; }
 
 MouseDelta Input::GetMouseScrollDelta()
 {
@@ -83,7 +125,7 @@ void Input::OnKeyPressed(KeyCode key, Event *e, bool isRepeat)
     else
     {
         state.RepeatCount = 0;
-        state.PressedTime = std::chrono::steady_clock::now();
+        state.PressedTime = TETimePoint::Now();
     }
 }
 
@@ -92,7 +134,7 @@ void Input::OnKeyReleased(KeyCode key, Event *e)
     auto &state = s_KeyStates[key];
     state.IsPressed = false;
     state.LastEvent = e;
-    state.DurationHeld = std::chrono::duration<float>(std::chrono::steady_clock::now() - state.PressedTime).count();
+    state.DurationHeld = (TETimePoint::Now() - state.PressedTime).AsSecondsF();
 }
 
 void Input::OnMousePressed(MouseCode button, Event *e)
@@ -101,7 +143,7 @@ void Input::OnMousePressed(MouseCode button, Event *e)
     state.IsPressed = true;
     state.LastEvent = e;
     state.RepeatCount++;
-    state.PressedTime = std::chrono::steady_clock::now();
+    state.PressedTime = TETimePoint::Now();
 }
 
 void Input::OnMouseReleased(MouseCode button, Event *e)
@@ -109,7 +151,7 @@ void Input::OnMouseReleased(MouseCode button, Event *e)
     auto &state = s_MouseStates[button];
     state.IsPressed = false;
     state.LastEvent = e;
-    state.DurationHeld = std::chrono::duration<float>(std::chrono::steady_clock::now() - state.PressedTime).count();
+    state.DurationHeld = (TETimePoint::Now() - state.PressedTime).AsSecondsF();
 }
 
 const InputState &Input::GetKeyState(KeyCode key) { return s_KeyStates[key]; }

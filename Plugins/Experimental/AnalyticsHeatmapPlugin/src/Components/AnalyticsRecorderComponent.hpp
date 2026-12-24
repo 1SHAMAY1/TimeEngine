@@ -12,6 +12,7 @@ struct AnalyticsDataPoint
     float Timestamp = 0.0f;
 };
 
+TE_CLASS(Component, DisplayName = "Analytics Recorder Component")
 class AnalyticsRecorderComponent : public TComponent
 {
 public:
@@ -24,7 +25,3 @@ public:
     void RecordEvent(const TEString &eventType, const TEVector2 &worldPos);
     void SaveSessionToFile(const TEString &path);
 };
-
-#ifdef TE_EDITOR
-T_REGISTER_COMPONENT(AnalyticsRecorderComponent, "Analytics Recorder Component")
-#endif

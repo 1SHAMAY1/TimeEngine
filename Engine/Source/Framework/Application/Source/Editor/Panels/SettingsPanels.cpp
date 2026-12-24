@@ -7,7 +7,7 @@
 
 // ── EditorSettingsPanel ────────────────────────────────────────────────────
 
-void EditorSettingsPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
+void EditorSettingsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 {
     if (!editor || !m_Visible)
         return;
@@ -80,7 +80,7 @@ void EditorSettingsPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
 
 // ── ProjectSettingsPanel ───────────────────────────────────────────────────
 
-void ProjectSettingsPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
+void ProjectSettingsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 {
     if (!editor || !m_Visible)
         return;

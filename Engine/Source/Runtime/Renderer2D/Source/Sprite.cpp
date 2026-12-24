@@ -3,6 +3,8 @@
 #include "Log.h"
 #include "SpriteSerializer.hpp"
 #include "Texture.hpp"
+#include "AssetRegistry.hpp"
+#include "AssetManager.hpp"
 #include "Utils/TEFileSystem.hpp"
 
 #include "Project/Project.hpp"
@@ -16,11 +18,42 @@ bool Sprite::LoadFromFile(const TEString &path)
     return serializer.Deserialize(path);
 }
 
+bool Sprite::SaveToFile(const TEString &path)
+{
+    auto self = TERef<Sprite>(this, [](Sprite *) {});
+    SpriteSerializer serializer(self);
+    return serializer.Serialize(path);
+}
+
+void Sprite::SetTextureHandle(AssetHandle handle)
+{
+    m_TextureHandle = handle;
+    if (m_TextureHandle == 0)
+    {
+        m_TexturePath = "";
+        m_Texture.reset();
+        return;
+    }
+
+    TEString path = AssetRegistry::GetPath(m_TextureHandle);
+    if (!path.empty())
+    {
+        m_TexturePath = path;
+    }
+
+    m_Texture = AssetManager::GetAsset<Texture>(m_TextureHandle);
+    if (!m_Texture && !m_TexturePath.empty() && TEFileSystem::Exists(m_TexturePath))
+    {
+        m_Texture = CreateRef<Texture>(m_TexturePath);
+    }
+}
+
 void Sprite::SetTexturePath(const TEString &path)
 {
     m_TexturePath = path.LexicallyNormal();
     if (m_TexturePath.empty())
     {
+        m_TextureHandle = 0;
         m_Texture.reset();
         return;
     }
@@ -44,7 +77,12 @@ void Sprite::SetTexturePath(const TEString &path)
 
     if (TEFileSystem::Exists(resolved))
     {
-        m_Texture = CreateRef<Texture>(resolved);
+        m_TextureHandle = AssetRegistry::RegisterPath(resolved);
+        m_Texture = AssetManager::GetAsset<Texture>(m_TextureHandle);
+        if (!m_Texture)
+        {
+            m_Texture = CreateRef<Texture>(resolved);
+        }
     }
 }
 

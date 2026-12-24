@@ -2,14 +2,12 @@
 #include "Widgets/UITileView.hpp"
 #include "KeyCodes.hpp"
 #include "Input.hpp"
-#include <algorithm>
-#include <cmath>
 
 UITileView::UITileView(const TEVector2 &tileSize, const TEString &id) : UIWidget(id), m_TileSize(tileSize) {}
 
 void UITileView::SelectRange(const TEString &fromID, const TEString &toID)
 {
-    if (fromID.empty())
+    if (fromID.IsEmpty())
     {
         SetSelectedItem(toID);
         return;
@@ -20,9 +18,9 @@ void UITileView::SelectRange(const TEString &fromID, const TEString &toID)
     for (size_t i = 0; i < m_Items.Num(); ++i)
     {
         if (m_Items[i].ID == fromID)
-            fromIdx = (int)i;
+            fromIdx = TECast<int>(i);
         if (m_Items[i].ID == toID)
-            toIdx = (int)i;
+            toIdx = TECast<int>(i);
     }
 
     if (fromIdx == -1 || toIdx == -1)
@@ -31,8 +29,8 @@ void UITileView::SelectRange(const TEString &fromID, const TEString &toID)
         return;
     }
 
-    int start = std::min(fromIdx, toIdx);
-    int end = std::max(fromIdx, toIdx);
+    int start = Min(fromIdx, toIdx);
+    int end = Max(fromIdx, toIdx);
 
     m_SelectedIDs.Clear();
     for (int i = start; i <= end; ++i)
@@ -46,7 +44,7 @@ void UITileView::DrawSelf()
     float panelWidth = TimeGUI::GetContentRegionAvail().x;
     float padding = 10.0f;
     float effectiveTileWidth = m_TileSize.x + padding;
-    int columns = (int)(panelWidth / effectiveTileWidth);
+    int columns = TECast<int>(panelWidth / effectiveTileWidth);
     if (columns < 1)
         columns = 1;
 
@@ -69,7 +67,7 @@ void UITileView::DrawSelf()
             bool ctrlPressed = Input::IsKeyPressed(Key::LeftControl) || Input::IsKeyPressed(Key::RightControl);
             bool shiftPressed = Input::IsKeyPressed(Key::LeftShift) || Input::IsKeyPressed(Key::RightShift);
 
-            if (shiftPressed && !m_LastClickedID.empty())
+            if (shiftPressed && !m_LastClickedID.IsEmpty())
             {
                 SelectRange(m_LastClickedID, item.ID);
             }
@@ -146,15 +144,15 @@ void UITileView::DrawSelf()
 
         // Title text (Truncated with ...)
         TEString truncatedTitle = item.Title;
-        if (truncatedTitle.length() > 9)
-            truncatedTitle = truncatedTitle.substr(0, 7) + "..";
+        if (truncatedTitle.Length() > 9)
+            truncatedTitle = truncatedTitle.Substr(0, 7) + "..";
 
         TEVector2 textSize = TimeGUI::CalcTextSize(truncatedTitle);
         TEVector2 textPos = TEVector2(itemMin.x + (itemSize.x - textSize.x) * 0.5f, itemMin.y + iconSize + 12.0f);
         dl.AddText(textPos, 0xFFE0E2E8, truncatedTitle);
 
         // Type badge pill at bottom
-        if (!item.BadgeText.empty())
+        if (!item.BadgeText.IsEmpty())
         {
             TEVector2 badgeSize = TimeGUI::CalcTextSize(item.BadgeText);
             float badgeWidth = badgeSize.x + 10.0f;
@@ -167,6 +165,16 @@ void UITileView::DrawSelf()
                 TEColor(item.BadgeColor.x, item.BadgeColor.y, item.BadgeColor.z, item.BadgeColor.w));
             dl.AddRectFilled(badgeMin, badgeMax, col, 3.0f);
             dl.AddText(TEVector2(badgeMin.x + 5.0f, badgeMin.y + 1.5f), 0xFFFFFFFF, item.BadgeText);
+        }
+
+        // Unsaved dirty indicator dot in the top-right of the tile card
+        if (item.IsDirty)
+        {
+            float dotRadius = 4.5f;
+            TEVector2 dotCenter(itemMax.x - 7.0f, itemMin.y + 7.0f);
+            dl.AddCircleFilled(dotCenter, dotRadius + 1.5f, 0xDD000000);
+            dl.AddCircleFilled(dotCenter, dotRadius,
+                               0xFF19AFFF); // Amber/orange glowing dot (ABGR: 0xFF19AFFF -> RGBA: 255, 175, 25, 255)
         }
 
         TimeGUI::PopID();

@@ -1,7 +1,7 @@
 #pragma once
 #include "PreRequisites.h"
 #include "GameplayUtils.hpp"
-#include <functional>
+#include "EngineTypes/TEFunction.hpp"
 
 struct EditorMenubarItem
 {
@@ -11,10 +11,10 @@ struct EditorMenubarItem
     TEString shortcut;
     int priority = 0;
 
-    std::function<bool()> isVisible = nullptr;
-    std::function<bool()> isChecked = nullptr;
-    std::function<bool()> isEnabled = nullptr;
-    std::function<void()> onClick = nullptr;
+    TEFunction<bool()> isVisible = nullptr;
+    TEFunction<bool()> isChecked = nullptr;
+    TEFunction<bool()> isEnabled = nullptr;
+    TEFunction<void()> onClick = nullptr;
 };
 
 class TE_API EditorMenubarRegistry

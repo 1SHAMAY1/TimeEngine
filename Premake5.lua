@@ -3,6 +3,7 @@
 -- ==============================================================================
 
 workspace "TimeEngine"
+    location ("Artifacts/Intermediate/ProjectFiles/" .. (_ACTION or "vs2022"))
     cppdialect "C++20"
     filter "system:not macosx"
         architecture "x64"
@@ -10,6 +11,35 @@ workspace "TimeEngine"
     startproject "TimeEditor"
 
     configurations { "Debug", "Release", "Dist" }
+
+-- Target specific graphics backend option (dx11, opengl, vulkan, opengles, metal, all)
+newoption {
+    trigger = "graphics-api",
+    value = "API",
+    description = "Target specific graphics backend (dx11, opengl, vulkan, opengles, metal, all)",
+    allowed = {
+        { "all", "Include all supported graphics backends (default)" },
+        { "dx11", "DirectX 11 backend only (excludes OpenGL, Vulkan, OpenGLES, Metal)" },
+        { "opengl", "Desktop OpenGL backend only (excludes DirectX 11, Vulkan, OpenGLES, Metal)" },
+        { "vulkan", "Vulkan backend only (excludes DirectX 11, OpenGL, OpenGLES, Metal)" },
+        { "opengles", "OpenGL ES backend only (excludes DirectX 11, OpenGL, Vulkan, Metal)" },
+        { "metal", "Metal backend only (excludes DirectX 11, OpenGL, Vulkan, OpenGLES)" }
+    },
+    default = "all"
+}
+
+-- Target specific UI backend option (all, imgui, forgeui)
+newoption {
+    trigger = "ui-backend",
+    value = "UI",
+    description = "Target specific UI backend (all, imgui, forgeui)",
+    allowed = {
+        { "all", "Include both ImGui and ForgeUI backends (default)" },
+        { "imgui", "ImGui backend only (excludes ForgeUI)" },
+        { "forgeui", "ForgeUI backend only (excludes ImGui)" }
+    },
+    default = "all"
+}
 
 -- Load Common Setup (Toolsets, Flags, Output paths, Include Directories)
 dofile "Scripts/Premake/Common.lua"
@@ -19,40 +49,95 @@ dofile "Scripts/Premake/Rules.lua"
 
 -- Include Sub-Projects in Tiered Order
 include "ThirdParty"
+include "Tools/TEHT/Premake5.lua"
 include "Engine"
 include "Plugins"
 include "TimeEditor"
 
--- ========== Docs Solution Project (in-IDE Markdown browsing) ==========
+-- ========== Root Workspace Projects (In-IDE Browsing) ==========
+group "Workspace"
+
 project "Docs"
-    location "Docs"
     kind "None"
     language "C++"
-    objdir "Artifacts/Bin-Intermediate/Docs"
-
     files {
+        "Docs/**",
         "*.md",
-        "LICENSE",
+        "*.txt",
+        "LICENSE"
+    }
+    vpaths {
+        ["*"] = { "Docs/**", "*.md", "*.txt", "LICENSE*" }
+    }
+
+project "Resources"
+    kind "None"
+    language "C++"
+    files {
+        "Resources/**"
+    }
+    vpaths {
+        ["*"] = { "Resources/**" }
+    }
+
+project "Config"
+    kind "None"
+    language "C++"
+    files {
+        "Config/**",
         ".agentsrules",
         ".clang-format",
         ".gitattributes",
         ".gitignore",
-        ".gitmodules",
-        ".github/**",
-        ".agents/**",
-        "Docs/**",
-        "Premake5.lua",
-        "Scripts/**.bat",
-        "Scripts/**.sh",
-        "Scripts/**.lua",
-        "Scripts/**.py"
+        ".gitmodules"
+    }
+    vpaths {
+        ["*"] = { "Config/**", ".*" }
     }
 
-    vpaths {
-        ["Docs/*"] = { "Docs/**", "*.md", "README*", "LICENSE*", "CONTRIBUTING*", "ROADMAP*", "SECURITY*", "llms*" },
-        ["Config/*"] = { ".agentsrules", ".clang-format", ".gitattributes", ".gitignore", ".gitmodules" },
-        ["Scripts/*"] = { "Scripts/**.bat", "Scripts/**.sh", "Scripts/**.lua", "Scripts/**.py" },
-        ["Build/*"] = { "Premake5.lua" },
-        ["Github/*"] = { ".github/**" },
-        ["Agents/*"] = { ".agents/**" }
+project "Scripts"
+    kind "None"
+    language "C++"
+    files {
+        "Scripts/**.bat",
+        "Scripts/**.sh",
+        "Scripts/**.py",
+        "Scripts/**.lua"
     }
+    vpaths {
+        ["*"] = { "Scripts/**" }
+    }
+
+project "Premake"
+    kind "None"
+    language "C++"
+    files {
+        "Premake5.lua",
+        "**/Premake5.lua",
+        "Scripts/Premake/**.lua"
+    }
+    vpaths {
+        ["*"] = { "*Premake5.lua", "Scripts/Premake/**" }
+    }
+
+project "Github"
+    kind "None"
+    language "C++"
+    files {
+        ".github/**"
+    }
+    vpaths {
+        ["*"] = { ".github/**" }
+    }
+
+project "Agents"
+    kind "None"
+    language "C++"
+    files {
+        ".agents/**"
+    }
+    vpaths {
+        ["*"] = { ".agents/**" }
+    }
+
+group ""

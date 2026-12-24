@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "GameplayUtils.hpp"
 #include "Utils/PlatformUtils.hpp"
+#include "Utils/TEFileSystem.hpp"
 #include <commdlg.h>
 #include <shlobj.h>
 #include <windows.h>
@@ -140,9 +141,8 @@ bool PlatformUtils::RegisterFileAssociation(const TEString &extension, const TES
 bool PlatformUtils::IsFileAssociationRegistered(const TEString &extension, const TEString &appPath)
 {
     HKEY hKey;
-    TEString buffer;
-    buffer.Reserve(1024);
-    DWORD bufferSize = 1024;
+    TEFixedArray<char, 1024> buffer{};
+    DWORD bufferSize = TECast<DWORD>(buffer.Num());
 
     // Check which app is associated with the extension
     TEString extKeyPath = "Software\\Classes\\" + extension;
@@ -150,17 +150,19 @@ bool PlatformUtils::IsFileAssociationRegistered(const TEString &extension, const
     {
         if (RegQueryValueExA(hKey, NULL, NULL, NULL, (LPBYTE)buffer.Data(), &bufferSize) == ERROR_SUCCESS)
         {
-            TEString appName = buffer.c_str();
+            buffer[buffer.Num() - 1] = '\0';
+            TEString appName = buffer.Data();
             RegCloseKey(hKey);
 
             // Now check if that app's command matches our appPath
             TEString commandKeyPath = "Software\\Classes\\" + appName + "\\shell\\open\\command";
             if (RegOpenKeyExA(HKEY_CURRENT_USER, commandKeyPath.c_str(), 0, KEY_READ, &hKey) == ERROR_SUCCESS)
             {
-                bufferSize = 1024;
+                bufferSize = TECast<DWORD>(buffer.Num());
                 if (RegQueryValueExA(hKey, NULL, NULL, NULL, (LPBYTE)buffer.Data(), &bufferSize) == ERROR_SUCCESS)
                 {
-                    TEString command = buffer.c_str();
+                    buffer[buffer.Num() - 1] = '\0';
+                    TEString command = buffer.Data();
                     RegCloseKey(hKey);
                     return command.find(appPath) != TEString::npos;
                 }
@@ -178,10 +180,48 @@ bool PlatformUtils::IsFileAssociationRegistered(const TEString &extension, const
 
 TEString PlatformUtils::GetExecutablePath()
 {
-    TEString buffer;
-    buffer.Reserve(MAX_PATH);
-    GetModuleFileNameA(NULL, buffer.Data(), MAX_PATH);
-    return TEString(buffer.c_str());
+    TEFixedArray<char, MAX_PATH> buffer{};
+    DWORD len = GetModuleFileNameA(NULL, buffer.Data(), TECast<DWORD>(buffer.Num()));
+    if (len > 0)
+    {
+        buffer[len < buffer.Num() ? len : buffer.Num() - 1] = '\0';
+        return TEString(buffer.Data());
+    }
+    return TEString();
+}
+
+TEString PlatformUtils::GetEngineRootDirectory()
+{
+    static TEString s_EngineRoot = "";
+    if (!s_EngineRoot.IsEmpty())
+        return s_EngineRoot;
+
+    TEString exeDir = GetExecutablePath().GetParentPath();
+    TEString current = exeDir;
+    for (int i = 0; i < 6 && !current.IsEmpty(); ++i)
+    {
+        if (TEFileSystem::Exists(current / "Premake5.lua") || TEFileSystem::Exists(current / "Engine"))
+        {
+            s_EngineRoot = current;
+            return s_EngineRoot;
+        }
+        current = current.GetParentPath();
+    }
+
+    TEString cwd = TEFileSystem::GetCurrentWorkingDirectory();
+    current = cwd;
+    for (int i = 0; i < 6 && !current.IsEmpty(); ++i)
+    {
+        if (TEFileSystem::Exists(current / "Premake5.lua") || TEFileSystem::Exists(current / "Engine"))
+        {
+            s_EngineRoot = current;
+            return s_EngineRoot;
+        }
+        current = current.GetParentPath();
+    }
+
+    s_EngineRoot = cwd;
+    return s_EngineRoot;
 }
 
 bool PlatformUtils::LaunchProcess(const TEString &executablePath, const TEString &commandLineArgs,
@@ -239,4 +279,84 @@ bool PlatformUtils::KillProcess(uint32_t processId)
     BOOL result = TerminateProcess(hProcess, 0);
     CloseHandle(hProcess);
     return result == TRUE;
+}
+
+bool PlatformUtils::ExecuteProcess(const TEString &command, const TEString &workingDir, int &outExitCode,
+                                   TEString &outStdOut, TEString &outStdErr)
+{
+    SECURITY_ATTRIBUTES sa;
+    sa.nLength = sizeof(SECURITY_ATTRIBUTES);
+    sa.bInheritHandle = TRUE;
+    sa.lpSecurityDescriptor = NULL;
+
+    HANDLE hStdOutRead = NULL;
+    HANDLE hStdOutWrite = NULL;
+    HANDLE hStdErrRead = NULL;
+    HANDLE hStdErrWrite = NULL;
+
+    if (!CreatePipe(&hStdOutRead, &hStdOutWrite, &sa, 0) || !CreatePipe(&hStdErrRead, &hStdErrWrite, &sa, 0))
+    {
+        outExitCode = -1;
+        outStdErr = "Failed to create process pipes";
+        return false;
+    }
+
+    SetHandleInformation(hStdOutRead, HANDLE_FLAG_INHERIT, 0);
+    SetHandleInformation(hStdErrRead, HANDLE_FLAG_INHERIT, 0);
+
+    STARTUPINFOA si;
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    si.hStdOutput = hStdOutWrite;
+    si.hStdError = hStdErrWrite;
+    si.dwFlags |= STARTF_USESTDHANDLES;
+
+    PROCESS_INFORMATION pi;
+    ZeroMemory(&pi, sizeof(pi));
+
+    TEString cmdCopy = command;
+    const char *dirPtr = workingDir.IsEmpty() ? NULL : workingDir.c_str();
+
+    BOOL success = CreateProcessA(NULL, cmdCopy.Data(), NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, dirPtr, &si, &pi);
+
+    CloseHandle(hStdOutWrite);
+    CloseHandle(hStdErrWrite);
+
+    if (!success)
+    {
+        CloseHandle(hStdOutRead);
+        CloseHandle(hStdErrRead);
+        outExitCode = -1;
+        outStdErr = "Failed to launch process: " + command;
+        return false;
+    }
+
+    TEArray<uint8_t> readBuf;
+    readBuf.Resize(4096);
+    DWORD bytesRead = 0;
+    while (ReadFile(hStdOutRead, readBuf.Data(), static_cast<DWORD>(readBuf.Num() - 1), &bytesRead, NULL) &&
+           bytesRead > 0)
+    {
+        readBuf[bytesRead] = 0;
+        outStdOut.Append(reinterpret_cast<const char *>(readBuf.Data()));
+    }
+
+    while (ReadFile(hStdErrRead, readBuf.Data(), static_cast<DWORD>(readBuf.Num() - 1), &bytesRead, NULL) &&
+           bytesRead > 0)
+    {
+        readBuf[bytesRead] = 0;
+        outStdErr.Append(reinterpret_cast<const char *>(readBuf.Data()));
+    }
+
+    WaitForSingleObject(pi.hProcess, 15000);
+    DWORD exitCode = 0;
+    GetExitCodeProcess(pi.hProcess, &exitCode);
+    outExitCode = static_cast<int>(exitCode);
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
+    CloseHandle(hStdOutRead);
+    CloseHandle(hStdErrRead);
+
+    return (outExitCode == 0);
 }

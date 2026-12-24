@@ -1,14 +1,13 @@
-#include "PreRequisites.h"
+﻿#include "PreRequisites.h"
 #include "InputMappingContextAssetEditor.hpp"
 #include "KeyCodes.hpp"
 #include "MouseCodes.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "EditorUtils.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Input.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
-
-#include "Utils/TEFileSystem.hpp"
 static const char *s_ValueTypeNames[] = {"Digital (Bool)", "Axis 1D (Float)", "Axis 2D (Vector2)"};
 static const char *s_BindingTypeNames[] = {"Keyboard Key", "Mouse Button", "Mouse Axis"};
 static const char *s_MouseAxisNames[] = {"Mouse Delta X", "Mouse Delta Y", "Mouse Scroll Wheel"};
@@ -17,7 +16,7 @@ static const char *s_MouseButtonNames[] = {"Left Button", "Right Button", "Middl
 
 static struct KeyOption
 {
-    const TEString &Name;
+    const char *Name;
     KeyCode Code;
 } s_KeyOptions[] = {{"W", Key::W},
                     {"A", Key::A},
@@ -25,8 +24,13 @@ static struct KeyOption
                     {"D", Key::D},
                     {"Space", Key::Space},
                     {"Left Shift", Key::LeftShift},
+                    {"Right Shift", Key::RightShift},
                     {"Left Ctrl", Key::LeftControl},
+                    {"Right Ctrl", Key::RightControl},
                     {"Left Alt", Key::LeftAlt},
+                    {"Right Alt", Key::RightAlt},
+                    {"Left Super", Key::LeftSuper},
+                    {"Right Super", Key::RightSuper},
                     {"Escape", Key::Escape},
                     {"Enter", Key::Enter},
                     {"Tab", Key::Tab},
@@ -52,7 +56,36 @@ static struct KeyOption
                     {"7", Key::D7},
                     {"8", Key::D8},
                     {"9", Key::D9},
-                    {"0", Key::D0}};
+                    {"0", Key::D0},
+                    {"F1", Key::F1},
+                    {"F2", Key::F2},
+                    {"F3", Key::F3},
+                    {"F4", Key::F4},
+                    {"F5", Key::F5},
+                    {"F6", Key::F6},
+                    {"F7", Key::F7},
+                    {"F8", Key::F8},
+                    {"F9", Key::F9},
+                    {"F10", Key::F10},
+                    {"F11", Key::F11},
+                    {"F12", Key::F12},
+                    {"Numpad 0", Key::KP0},
+                    {"Numpad 1", Key::KP1},
+                    {"Numpad 2", Key::KP2},
+                    {"Numpad 3", Key::KP3},
+                    {"Numpad 4", Key::KP4},
+                    {"Numpad 5", Key::KP5},
+                    {"Numpad 6", Key::KP6},
+                    {"Numpad 7", Key::KP7},
+                    {"Numpad 8", Key::KP8},
+                    {"Numpad 9", Key::KP9},
+                    {"Numpad .", Key::KPDecimal},
+                    {"Numpad /", Key::KPDivide},
+                    {"Numpad *", Key::KPMultiply},
+                    {"Numpad -", Key::KPSubtract},
+                    {"Numpad +", Key::KPAdd},
+                    {"Numpad Enter", Key::KPEnter},
+                    {"Numpad =", Key::KPEqual}};
 
 static TEString GetBindingDisplayName(EInputBindingType type, uint32_t code)
 {
@@ -82,7 +115,7 @@ static TEString GetBindingDisplayName(EInputBindingType type, uint32_t code)
 
 void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
 {
-    TERef<InputMappingContext> contextAsset = std::dynamic_pointer_cast<InputMappingContext>(tab.LoadedAsset);
+    TERef<InputMappingContext> contextAsset = DynamicCastRef<InputMappingContext>(tab.LoadedAsset);
     if (!contextAsset)
     {
         contextAsset = CreateRef<InputMappingContext>();
@@ -101,13 +134,14 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Separator();
 
     // Context Header Controls
+    TimeGUI::SetNextItemWidth(Max(180.0f, TimeGUI::GetContentRegionAvail().x - 240.0f));
     if (TimeGUI::InputText("Context Name", contextAsset->ContextName))
     {
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Save Asset"))
+    if (EditorUtils::SuccessIconButton("Save Asset", "UI/SaveIcon"))
     {
         if (contextAsset->SaveToFile(tab.AssetPath))
         {
@@ -117,7 +151,7 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::Separator();
 
-    if (TimeGUI::Button("+ Add Action Mapping"))
+    if (EditorUtils::SuccessIconButton("Add Action Mapping", "UI/AddIcon"))
     {
         ActionKeyMapping newMapping;
         newMapping.Action.Name = "NewAction";
@@ -144,6 +178,7 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
             {
                 contextAsset->Mappings[m_ListeningIndex].BindingType = EInputBindingType::Keyboard;
                 contextAsset->Mappings[m_ListeningIndex].Code = opt.Code;
+                AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
                 m_ListeningIndex = -1;
                 break;
             }
@@ -158,13 +193,14 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
                 {
                     contextAsset->Mappings[m_ListeningIndex].BindingType = EInputBindingType::MouseButton;
                     contextAsset->Mappings[m_ListeningIndex].Code = b;
+                    AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
                     m_ListeningIndex = -1;
                     break;
                 }
             }
         }
 
-        if (TimeGUI::Button("Cancel Auto-Detect"))
+        if (EditorUtils::WarningButton("Cancel Auto-Detect"))
         {
             m_ListeningIndex = -1;
         }
@@ -220,6 +256,8 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
             TimeGUI::SameLine();
 
             // Fallback Dropdown Selector
+            float comboW = Max(60.0f, TimeGUI::GetContentRegionAvail().x);
+            TimeGUI::SetNextItemWidth(comboW);
             if (TimeGUI::BeginCombo("##SelectDropdown", "Select..."))
             {
                 TimeGUI::TextDisabled("--- Mouse Axes (Un-detectable) ---");
@@ -283,7 +321,7 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
 
             // Column 6: Actions / Delete
             TimeGUI::TableNextColumn();
-            if (TimeGUI::Button("Delete"))
+            if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
             {
                 toRemove = i;
             }
@@ -306,23 +344,26 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
 void InputMappingContextAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/Gameplay/InputMappingIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
     float h = max.y - min.y;
     float pad = w * 0.12f;
 
     // Card background in Neon Green / Forest
-    dl.AddRectFilled(min, max, IM_COL32(30, 160, 80, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(30, 160, 80, 230), 4.0f);
     TEVector2 iMin(min.x + pad, min.y + pad);
     TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, IM_COL32(18, 30, 22, 255), 2.0f);
+    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(18, 30, 22, 255), 2.0f);
 
     // Gamepad / D-Pad Cross
     float cx = (iMin.x + iMax.x) * 0.5f;
     float cy = (iMin.y + iMax.y) * 0.5f;
-    dl.AddRectFilled(TEVector2(cx - 8.0f, cy - 3.0f), TEVector2(cx + 8.0f, cy + 3.0f), IM_COL32(80, 230, 120, 255),
+    dl.AddRectFilled(TEVector2(cx - 8.0f, cy - 3.0f), TEVector2(cx + 8.0f, cy + 3.0f), TIMEGUI_COL32(80, 230, 120, 255),
                      1.0f);
-    dl.AddRectFilled(TEVector2(cx - 3.0f, cy - 8.0f), TEVector2(cx + 3.0f, cy + 8.0f), IM_COL32(80, 230, 120, 255),
+    dl.AddRectFilled(TEVector2(cx - 3.0f, cy - 8.0f), TEVector2(cx + 3.0f, cy + 8.0f), TIMEGUI_COL32(80, 230, 120, 255),
                      1.0f);
+    */
 }
 
 TE_REGISTER_ASSET_EDITOR(InputMappingContextAssetEditor);

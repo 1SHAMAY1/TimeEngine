@@ -5,17 +5,28 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 ROOT_DIR="$( cd "$SCRIPT_DIR/../../.." && pwd )"
 
 echo "[=== Building TimeEngine (Linux GCC Debug) ===]"
-cd "$ROOT_DIR"
+MAKEFILE_DIR="$ROOT_DIR/Artifacts/Intermediate/ProjectFiles/gmake2"
+cd "$MAKEFILE_DIR" || exit 1
 
 if [ ! -f "Makefile" ]; then
-    echo "[ERROR] Makefile not found. Please run GenerateProjectFiles.sh first."
-    read -p "Press Enter to exit..."
+    echo "[ERROR] Makefile not found in $MAKEFILE_DIR. Please run GenerateProjectFiles.sh first."
+    [ -t 0 ] && read -p "Press Enter to exit..."
     exit 1
+fi
+
+if command -v premake5 &> /dev/null; then
+    echo "[INFO] Running architecture and code safety rule check..."
+    premake5 --file="$ROOT_DIR/Premake5.lua" check-rules
+    if [ $? -ne 0 ]; then
+        echo "[ERROR] Rule check failed! Build aborted."
+        [ -t 0 ] && read -p "Press Enter to exit..."
+        exit 1
+    fi
 fi
 
 echo "[INFO] Running make with GCC..."
 BUILD_LOG=$(mktemp)
-make config=debug -j$(nproc 2>/dev/null || echo 2) CC=gcc CXX=g++ 2>&1 | tee "$BUILD_LOG"
+make config=debug -j$(nproc 2>/dev/null || echo 2) CC="${CC:-gcc}" CXX="${CXX:-g++}" 2>&1 | tee "$BUILD_LOG"
 BUILD_STATUS=${PIPESTATUS[0]}
 
 WARNING_COUNT=$(grep -c -i "warning:" "$BUILD_LOG" 2>/dev/null)
@@ -34,9 +45,9 @@ echo "=================================================="
 
 if [ $BUILD_STATUS -ne 0 ]; then
     echo "[ERROR] Build failed!"
-    read -p "Press Enter to exit..."
+    [ -t 0 ] && read -p "Press Enter to exit..."
     exit $BUILD_STATUS
 fi
 
 echo "[SUCCESS] Build completed successfully with GCC."
-read -p "Press Enter to continue..."
+[ -t 0 ] && read -p "Press Enter to continue..."

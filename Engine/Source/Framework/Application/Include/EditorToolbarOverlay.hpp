@@ -10,10 +10,10 @@ class TE_API IEditorToolbarOverlay
 {
 public:
     virtual ~IEditorToolbarOverlay() = default;
-    virtual void RegisterToolbarItems(Ref<EditorLayer> editor) = 0;
-    virtual void OnButtonClicked(const TEString &itemId, Ref<EditorLayer> editor) {}
-    virtual void OnCustomRender(const TEString &itemId, Ref<EditorLayer> editor) {}
-    virtual bool OnShortcut(const TEString &shortcutId, Ref<EditorLayer> editor) { return false; }
+    virtual void RegisterToolbarItems(TERef<EditorLayer> editor) = 0;
+    virtual void OnButtonClicked(const TEString &itemId, TERef<EditorLayer> editor) {}
+    virtual void OnCustomRender(const TEString &itemId, TERef<EditorLayer> editor) {}
+    virtual bool OnShortcut(const TEString &shortcutId, TERef<EditorLayer> editor) { return false; }
 };
 
 // ── Decentralized Registry ─────────────────────────────────────────────────────

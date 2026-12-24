@@ -1,16 +1,26 @@
-#include "PreRequisites.h"
+﻿#include "PreRequisites.h"
 #include "DataAssetEditor.hpp"
 #include "DataAsset.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "EditorUtils.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "TimeGUI.hpp"
 
 void DataAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto dataAsset = std::dynamic_pointer_cast<DataAsset>(tab.LoadedAsset);
+    auto dataAsset = DynamicCastRef<DataAsset>(tab.LoadedAsset);
     if (!dataAsset)
     {
         dataAsset = CreateRef<DataAsset>();
-        dataAsset->LoadFromFile(tab.AssetPath);
+        bool loaded =
+            !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) && dataAsset->LoadFromFile(tab.AssetPath);
+        if (!loaded)
+        {
+            TEString stem = tab.AssetPath.IsEmpty() ? GetAssetType() : tab.AssetPath.GetStem();
+            dataAsset->SetName(stem);
+            dataAsset->SetDataAssetTypeName(GetAssetType());
+            PopulateDefaultProperties(*dataAsset);
+        }
         tab.LoadedAsset = dataAsset;
     }
     if (!dataAsset)
@@ -23,25 +33,25 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Separator();
 
     static TEString s_NewPropName = "";
-    static int s_SelectedTypeIdx = 0;
-    const char *s_TypeNames[] = {"Int",    "Int64",   "Float",   "Double", "Bool",
-                                 "String", "Vector2", "Vector4", "Color",  "AssetHandle"};
+    static TEString s_SelectedTypeName = "Float";
+    static TEContainerKind s_SelectedContainer = TEContainerKind::Single;
+    static TEString s_SelectedKeyType = "String";
 
-    // Add Property Section
+    // Add Property Section (Unified Reflection Type Picker)
     TimeGUI::Text("Add Property:");
-    TimeGUI::SetNextItemWidth(150.0f);
-    TimeGUI::InputText("##NewPropName", s_NewPropName);
+    TimeGUI::SetNextItemWidth(160.0f);
+    TimeGUI::InputTextWithHint("##NewPropName", "Property Name...", s_NewPropName);
     TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(120.0f);
-    TimeGUI::Combo("##NewPropType", &s_SelectedTypeIdx, s_TypeNames,
-                   (int)(sizeof(s_TypeNames) / sizeof(s_TypeNames[0])));
+    TimeGUI::SetNextItemWidth(160.0f);
+    EditorUtils::DrawTypePicker("DataAssetNewProp", s_SelectedTypeName, &s_SelectedContainer, TETypeFilter_All,
+                                &s_SelectedKeyType);
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Add Property"))
+    if (EditorUtils::SuccessIconButton("Add Property", "UI/AddIcon"))
     {
         if (!s_NewPropName.empty())
         {
-            DataPropertyValue prop;
-            prop.Type = static_cast<EDataPropertyType>(s_SelectedTypeIdx);
+            DataPropertyValue prop =
+                DataPropertyValue::CreateDefaultForType(s_SelectedTypeName, s_SelectedContainer, s_SelectedKeyType);
             dataAsset->SetProperty(s_NewPropName, prop);
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
             s_NewPropName.Clear();
@@ -49,7 +59,7 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Save Asset"))
+    if (EditorUtils::SuccessIconButton("Save Asset", "UI/SaveIcon"))
     {
         if (dataAsset->SaveToFile(tab.AssetPath))
         {
@@ -63,95 +73,70 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
     TEArray<TEString> propsToRemove;
     bool modified = false;
 
-    for (auto &[key, val] : dataAsset->GetAllProperties())
+    if (dataAsset->GetAllProperties().IsEmpty())
     {
-        TimeGUI::PushID(key.c_str());
+        TimeGUI::TextDisabled("No properties yet. Use Add Property above.");
+    }
+    else if (TimeGUI::BeginTable("##DataAssetPropsTable", 3,
+                                 TimeGUITableFlags_BordersInnerV | TimeGUITableFlags_SizingStretchProp |
+                                     TimeGUITableFlags_RowBg))
+    {
+        TimeGUI::TableSetupColumn("Property", TimeGUITableColumnFlags_WidthStretch, 0.25f);
+        TimeGUI::TableSetupColumn("Type", TimeGUITableColumnFlags_WidthStretch, 0.30f);
+        TimeGUI::TableSetupColumn("Value", TimeGUITableColumnFlags_WidthStretch, 0.45f);
 
-        TimeGUI::SetNextItemWidth(120.0f);
-        TimeGUI::TextColored(TEColor(1.0f, 0.84f, 0.0f, 1.0f), "%s", key.c_str());
-        TimeGUI::SameLine(150.0f);
+        for (auto &[key, val] : dataAsset->GetAllProperties())
+        {
+            TimeGUI::TableNextRow();
+            TimeGUI::PushID(key.c_str());
 
-        switch (val.Type)
-        {
-        case EDataPropertyType::Int:
-            if (TimeGUI::DragInt("##val", &val.IntVal))
-                modified = true;
-            break;
-        case EDataPropertyType::Int64:
-        {
-            int temp = static_cast<int>(val.Int64Val);
-            if (TimeGUI::DragInt("##val", &temp))
+            TimeGUI::TableNextColumn();
+            TEString typeName = val.GetTypeName();
+            TEVector2 cursorPos = TimeGUI::GetCursorScreenPos();
+            TEColor typeCol = EditorUtils::GetTypeColor(typeName);
+            TimeGUI::GetWindowDrawList().AddRectFilled(TEVector2(cursorPos.x, cursorPos.y + 3.0f),
+                                                       TEVector2(cursorPos.x + 5.0f, cursorPos.y + 18.0f),
+                                                       TimeGUI::ColorConvertFloat4ToU32(typeCol), 2.5f);
+            TimeGUI::Dummy(TEVector2(8.0f, 18.0f));
+            TimeGUI::SameLine();
+            TimeGUI::AlignTextToFramePadding();
+            TimeGUI::Text("%s", key.c_str());
+            if (TimeGUI::IsItemHovered())
             {
-                val.Int64Val = temp;
-                modified = true;
+                TEString tip = key + " (" + typeName + ")";
+                TimeGUI::SetTooltip(tip.c_str());
             }
-            break;
-        }
-        case EDataPropertyType::Float:
-            if (TimeGUI::DragFloat("##val", &val.FloatVal, 0.1f))
-                modified = true;
-            break;
-        case EDataPropertyType::Double:
-        {
-            float temp = static_cast<float>(val.DoubleVal);
-            if (TimeGUI::DragFloat("##val", &temp, 0.1f))
-            {
-                val.DoubleVal = temp;
-                modified = true;
-            }
-            break;
-        }
-        case EDataPropertyType::Bool:
-            if (TimeGUI::Checkbox("##val", &val.BoolVal))
-                modified = true;
-            break;
-        case EDataPropertyType::String:
-        {
-            if (TimeGUI::InputText("##val", val.StringVal))
-            {
-                modified = true;
-            }
-            break;
-        }
-        case EDataPropertyType::Vector2:
-            if (TimeGUI::DragFloat2("##val", &val.Vec2Val.x, 0.1f))
-                modified = true;
-            break;
-        case EDataPropertyType::Vector4:
-            if (TimeGUI::DragFloat4("##val", &val.Vec4Val.x, 0.1f))
-                modified = true;
-            break;
-        case EDataPropertyType::Color:
-        {
-            auto col = val.ColorVal.GetValue();
-            float colArr[4] = {col.r, col.g, col.b, col.a};
-            if (TimeGUI::ColorEdit4("##val", colArr))
-            {
-                val.ColorVal = TEColor(colArr[0], colArr[1], colArr[2], colArr[3]);
-                modified = true;
-            }
-            break;
-        }
-        case EDataPropertyType::AssetHandle:
-        {
-            int handleInt = static_cast<int>(val.HandleVal);
-            if (TimeGUI::DragInt("##val", &handleInt))
-            {
-                val.HandleVal = handleInt;
-                modified = true;
-            }
-            break;
-        }
-        }
 
-        TimeGUI::SameLine();
-        if (TimeGUI::Button("Delete"))
-        {
-            propsToRemove.Add(key);
-            modified = true;
-        }
+            TimeGUI::TableNextColumn();
+            TEString editType = val.GetTypeName();
+            TEContainerKind editContainer = val.Container;
+            TEString editKeyType = val.GetKeyTypeName();
+            TimeGUI::SetNextItemWidth(115.0f);
+            if (EditorUtils::DrawTypePicker("DataPropType_" + key, editType, &editContainer, TETypeFilter_All,
+                                            &editKeyType))
+            {
+                val = DataPropertyValue::CreateDefaultForType(editType, editContainer, editKeyType);
+                modified = true;
+            }
 
-        TimeGUI::PopID();
+            TimeGUI::TableNextColumn();
+            float32 availW = TimeGUI::GetContentRegionAvail().x;
+            float32 fieldW = Max(80.0f, availW - 34.0f);
+            TimeGUI::SetNextItemWidth(fieldW);
+            if (EditorUtils::DrawPropertyValueEditor("##val_" + key, val, &modified))
+            {
+                modified = true;
+            }
+            TimeGUI::SameLine();
+            if (EditorUtils::DangerIconButton("##del_" + key, "UI/DeleteIcon"))
+            {
+                propsToRemove.Add(key);
+                modified = true;
+            }
+
+            TimeGUI::PopID();
+        }
+        TimeGUI::EndTable();
     }
 
     for (const auto &propName : propsToRemove)
@@ -163,29 +148,51 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
     {
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
+
+    if (HasPreview())
+    {
+        TimeGUI::Separator();
+        OnDrawPreview(tab);
+    }
+
+    if (HasCustomPanel())
+    {
+        TimeGUI::Separator();
+        OnDrawCustomPanel(tab);
+    }
+}
+
+bool DataAssetEditor::SaveTab(EditorTab &tab)
+{
+    auto dataAsset = DynamicCastRef<DataAsset>(tab.LoadedAsset);
+    if (!dataAsset)
+        return false;
+    if (dataAsset->SaveToFile(tab.AssetPath))
+    {
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
+        return true;
+    }
+    return false;
+}
+
+void DataAssetEditor::PopulateDefaultProperties(DataAsset &asset) const
+{
+    if (!asset.GetAllProperties().IsEmpty())
+        return;
+
+    DataPropertyValue displayName = DataPropertyValue::CreateDefaultForType("String", TEContainerKind::Single);
+    displayName.SetStringVal(asset.GetName());
+    asset.SetProperty("DisplayName", displayName);
+
+    DataPropertyValue enabled = DataPropertyValue::CreateDefaultForType("Bool", TEContainerKind::Single);
+    enabled.BoolVal = true;
+    asset.SetProperty("Enabled", enabled);
 }
 
 void DataAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    float w = max.x - min.x;
-    float h = max.y - min.y;
-    float pad = w * 0.12f;
-
-    // Card background in Steel Blue
-    dl.AddRectFilled(min, max, IM_COL32(40, 120, 200, 230), 4.0f);
-    TEVector2 iMin(min.x + pad, min.y + pad);
-    TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, IM_COL32(24, 30, 44, 255), 2.0f);
-
-    // Data rows
-    float rowH = (iMax.y - iMin.y - 8.0f) / 3.0f;
-    for (int i = 0; i < 3; ++i)
-    {
-        float ry = iMin.y + 3.0f + i * (rowH + 2.0f);
-        dl.AddLine(TEVector2(iMin.x + 4.0f, ry), TEVector2(iMin.x + 12.0f, ry), IM_COL32(100, 180, 255, 255), 1.5f);
-        dl.AddLine(TEVector2(iMin.x + 16.0f, ry), TEVector2(iMax.x - 4.0f, ry), IM_COL32(200, 220, 255, 200), 1.5f);
-    }
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/DataAssetIcon", min, max);
 }
 
 TE_REGISTER_ASSET_EDITOR(DataAssetEditor);

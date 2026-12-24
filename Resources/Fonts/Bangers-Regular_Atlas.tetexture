@@ -1,0 +1,9 @@
+Texture2D: Bangers-Regular_Atlas
+ImagePath: Bangers-Regular_Atlas.png
+Width: 0
+Height: 0
+Channels: 0
+FilterMode: Linear
+WrapMode: Repeat
+GenerateMipmaps: false
+PremultipliedAlpha: false

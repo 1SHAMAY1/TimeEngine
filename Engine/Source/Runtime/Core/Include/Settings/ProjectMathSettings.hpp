@@ -13,7 +13,7 @@ public:
 
     virtual TEString GetCategory() const override { return "Core"; }
     virtual TEString GetDisplayName() const override { return "Math Engine & Backend"; }
-    virtual void OnDrawSettingsUI(Ref<EditorLayer> editor) override;
+    virtual void OnDrawSettingsUI(TERef<EditorLayer> editor) override;
 
     MathBackendType GetSelectedBackend() const { return m_SelectedBackend; }
 

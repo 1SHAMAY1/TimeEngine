@@ -15,7 +15,7 @@ static bool s_EnableVolumetricLight = false;
 static float s_DefaultFalloffExponent = 2.0f;
 } // namespace
 
-void Lighting2DProjectSettings::OnDrawSettingsUI(Ref<EditorLayer> editor)
+void Lighting2DProjectSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
 {
     TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "Global 2D Environment Lighting");
     TimeGUI::Separator();

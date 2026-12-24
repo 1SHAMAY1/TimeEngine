@@ -9,12 +9,16 @@
 #include "Project/ProjectSerializer.hpp"
 #include "ComponentRegistry.hpp"
 #include "GameManager.hpp"
+#include "SceneManager.hpp"
 #include "SceneSerializer.hpp"
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
+#include "PlayerCameraComponent.hpp"
+#include "AmbientLightComponent.hpp"
 #include "Settings/EngineSettings.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "Editor/Modes/SelectionMode.hpp"
+#include "Editor/Modes/TilemapPainterMode.hpp"
 #include "EditorGizmoOverlays.hpp"
 #include "EditorLayoutManager.hpp"
 #include "EditorMenubarOverlay.hpp"
@@ -26,6 +30,7 @@
 #include "EditorToolbarOverlay.hpp"
 #include "EditorToolbarRegistry.hpp"
 #include "EditorUtils.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "ViewportOverlayRegistry.hpp"
 #include "Input.hpp"
 #include "ShortcutManager.hpp"
@@ -36,10 +41,12 @@
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
+#include "Editor/History/EditorCommandHistory.hpp"
+#include "VCSManager.hpp"
 
 #ifndef TE_BIND_EVENT_FN
 #define TE_BIND_EVENT_FN(fn)                                                                                           \
-    [this](auto &&...args) -> decltype(auto) { return this->fn(std::forward<decltype(args)>(args)...); }
+    [this](auto &&...args) -> decltype(auto) { return this->fn(TEForward<decltype(args)>(args)...); }
 #endif
 
 const TEArray<TEScope<EditorMode>> &EditorLayer::GetGlobalModes() { return EditorModeRegistry::GetModes(); }
@@ -59,6 +66,7 @@ void EditorLayer::SetActiveScene(TERef<Scene> scene)
     ClearSelection();
     m_HoveredEntity = Entity();
     m_ActiveScene = scene;
+    SceneManager::Get().SetActiveScene(scene);
 }
 
 void EditorLayer::OnAttach()
@@ -67,6 +75,7 @@ void EditorLayer::OnAttach()
 
     // Apply clean modern editor theme
     EditorUtils::SetEditorThemeColors();
+    UIIconAtlas::Get().Initialize();
 
     // Initialize Asset System
     AssetManager::Init();
@@ -78,6 +87,9 @@ void EditorLayer::OnAttach()
 
     // Initialize Persistent Workspace Docking Layout
     EditorLayoutManager::Get().Init(projectDir / "Config");
+
+    // Initialize Version Control Subsystem
+    VCSManager::Get().Init(projectDir);
 
     // Register OS shell file association for .teproj
     TEString exePath = PlatformUtils::GetExecutablePath();
@@ -142,6 +154,7 @@ void EditorLayer::OnAttach()
     }
 
     EditorModeRegistry::RegisterMode<SelectionMode>();
+    EditorModeRegistry::RegisterMode<TilemapPainterMode>();
     EditorModeRegistry::SetActiveMode("Selection Mode");
 
     // Connect universal shortcut listener
@@ -160,6 +173,7 @@ void EditorLayer::OnDetach()
     // Cleanly release all savables and asset editor tabs before static deinitialization
     AssetEditorRegistry::Clear();
     EditorSaveManager::Clear();
+    UIIconAtlas::Get().Shutdown();
 
     // Cleanly release all active panel and overlay instances
     m_Panels.Clear();
@@ -176,23 +190,30 @@ void EditorLayer::OnDetach()
     m_EditorScene = nullptr;
     m_RuntimeScene = nullptr;
 
+    // Shutdown VCS subsystem
+    VCSManager::Get().Shutdown();
+
     // Release GPU framebuffers and renderer while OpenGL context is alive
     m_Framebuffer = nullptr;
     m_LightMapFramebuffer = nullptr;
     m_Renderer2D = nullptr;
 }
 
-void EditorLayer::OnUpdate()
+void EditorLayer::OnUpdate(Timestep ts)
 {
-    float dt = TimeGUI::GetIO().DeltaTime;
-    if (dt > 0.05f)
-        dt = 0.05f; // Clamp
+    float dt = ts.GetSeconds();
+    if (dt <= 0.0f || dt > 0.05f)
+        dt = 0.016f; // Clamp / default
 
+    // Ensure framebuffers are properly created and resized before UI draw list generation
     UpdateCamera(dt);
     HandleViewportInput();
 
     // Tick universal auto-save
     EditorSaveManager::OnUpdate(dt);
+
+    // Tick version control subsystem
+    VCSManager::Get().Tick(dt);
 
     // Scene Runtime Execution Update
     if (m_SceneState == SceneState::Play && m_ActiveScene)
@@ -207,14 +228,36 @@ void EditorLayer::OnUpdate()
 
 void EditorLayer::OnRender()
 {
-    // Lazy initialize Framebuffers and Renderer2D on the Dedicated Render Thread (OpenGL context owner)
+    // Safe to release last frame's retired framebuffer now: its RenderDrawData already executed.
+    m_RetiredFramebuffer.Reset();
+
     if (!m_Framebuffer)
     {
+        uint32_t initialW = (m_PendingViewportSize.x > 0.0f) ? (uint32_t)m_PendingViewportSize.x : 1280;
+        uint32_t initialH = (m_PendingViewportSize.y > 0.0f) ? (uint32_t)m_PendingViewportSize.y : 720;
         FramebufferSpecification fbSpec;
-        fbSpec.Width = 1280;
-        fbSpec.Height = 720;
+        fbSpec.Width = initialW;
+        fbSpec.Height = initialH;
         m_Framebuffer = Framebuffer::Create(fbSpec);
         m_LightMapFramebuffer = Framebuffer::Create(fbSpec);
+    }
+    else if (m_PendingViewportSize.x > 0.0f && m_PendingViewportSize.y > 0.0f)
+    {
+        uint32_t targetW = (uint32_t)m_PendingViewportSize.x;
+        uint32_t targetH = (uint32_t)m_PendingViewportSize.y;
+        const FramebufferSpecification &spec = m_Framebuffer->GetSpecification();
+        if (spec.Width != targetW || spec.Height != targetH)
+        {
+            // Keep the previous framebuffer alive until next frame so ImGui drawData recorded
+            // on the Widget thread this frame does not bind a freed SRV/texture in RenderDrawData.
+            m_RetiredFramebuffer = m_Framebuffer;
+            FramebufferSpecification newSpec = spec;
+            newSpec.Width = targetW;
+            newSpec.Height = targetH;
+            m_Framebuffer = Framebuffer::Create(newSpec);
+            if (m_LightMapFramebuffer)
+                m_LightMapFramebuffer->Resize(targetW, targetH);
+        }
     }
 
     if (!m_Renderer2D)
@@ -222,7 +265,7 @@ void EditorLayer::OnRender()
         m_Renderer2D = Renderer2D::Create();
     }
 
-    // Main Scene Pass — must run on the Dedicated Render Thread (OpenGL context owner)
+    // Main Scene Pass — must run on the Dedicated Render Thread (context owner)
     if (m_Framebuffer)
     {
         m_Framebuffer->Bind();
@@ -233,11 +276,69 @@ void EditorLayer::OnRender()
         {
             const FramebufferSpecification &spec = m_Framebuffer->GetSpecification();
             float aspect = (spec.Height > 0) ? (float)spec.Width / (float)spec.Height : 1.0f;
-            float zoom = m_CameraZoom;
-            TEMatrix4 projection = TEMatrix4::Ortho(-aspect * zoom, aspect * zoom, -zoom, zoom, -1.0f, 1.0f);
-            TEMatrix4 view =
-                TEMatrix4::Translate(TEMatrix4(1.0f), TEVector(-m_CameraPosition.x, -m_CameraPosition.y, 0.0f));
-            TEMatrix4 viewProj = projection * view;
+            TEMatrix4 viewProj(1.0f);
+            bool foundCamera = false;
+
+            if (m_SceneState == SceneState::Play && m_ActiveScene)
+            {
+                auto &entityManager = m_ActiveScene->GetEntityManager();
+                const auto &aliveEntities = entityManager.GetAliveEntities();
+
+                // 1. Look for PlayerCameraComponent
+                for (EntityID id : aliveEntities)
+                {
+                    Entity entity(id, &entityManager);
+                    auto *cam = entity.GetComponent<PlayerCameraComponent>();
+                    if (cam)
+                    {
+                        TEVector2 camPos = cam->GetCalculatedCameraPosition();
+                        float orthoSize = cam->OrthographicSize > 0.0f ? cam->OrthographicSize : 5.0f;
+                        float halfWidth = orthoSize * aspect;
+                        float halfHeight = orthoSize;
+
+                        TEMatrix4 proj =
+                            TEMatrix4::Ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -1000.0f, 1000.0f);
+                        TEMatrix4 view = TEMatrix4::Translate(TEMatrix4(1.0f), TEVector(-camPos.x, -camPos.y, 0.0f));
+                        viewProj = proj * view;
+                        foundCamera = true;
+                        break;
+                    }
+                }
+
+                // 2. Fallback: Search hierarchy for any entity tagged "Camera"
+                if (!foundCamera)
+                {
+                    for (EntityID id : aliveEntities)
+                    {
+                        Entity entity(id, &entityManager);
+                        auto *tag = entity.GetComponent<TagComponent>();
+                        auto *tc = entity.GetComponent<TransformComponent>();
+                        if (tag && tc && tag->Tag.Contains("Camera", ESearchCase::IgnoreCase))
+                        {
+                            float orthoSize = 5.0f;
+                            float halfWidth = orthoSize * aspect;
+                            float halfHeight = orthoSize;
+
+                            TEMatrix4 proj =
+                                TEMatrix4::Ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -1000.0f, 1000.0f);
+                            TEMatrix4 view = TEMatrix4::Translate(
+                                TEMatrix4(1.0f), TEVector(-tc->Transform.Position.x, -tc->Transform.Position.y, 0.0f));
+                            viewProj = proj * view;
+                            foundCamera = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (!foundCamera)
+            {
+                float zoom = m_CameraZoom;
+                TEMatrix4 projection = TEMatrix4::Ortho(-aspect * zoom, aspect * zoom, -zoom, zoom, -1.0f, 1.0f);
+                TEMatrix4 view =
+                    TEMatrix4::Translate(TEMatrix4(1.0f), TEVector(-m_CameraPosition.x, -m_CameraPosition.y, 0.0f));
+                viewProj = projection * view;
+            }
 
             m_Renderer2D->BeginFrame(reinterpret_cast<const TEMatrix4 &>(viewProj));
 
@@ -246,6 +347,16 @@ void EditorLayer::OnRender()
             {
                 auto &entityManager = m_ActiveScene->GetEntityManager();
                 const auto &entities = entityManager.GetAliveEntities();
+                for (EntityID id : entities)
+                {
+                    Entity entity(id, &entityManager);
+                    if (auto *amb = entity.GetComponent<AmbientLightComponent>())
+                    {
+                        m_Renderer2D->SetAmbientGradient(amb->SkyColor, amb->HorizonColor, amb->GroundColor,
+                                                         amb->Intensity, amb->HorizonHeight, amb->HorizonSpread);
+                        break;
+                    }
+                }
                 for (EntityID id : entities)
                 {
                     Entity entity(id, &entityManager);
@@ -264,6 +375,9 @@ void EditorLayer::OnRender()
 
         m_Framebuffer->Unbind();
     }
+
+    // Render offscreen viewports for any open Asset Editors on the Dedicated Render Thread
+    AssetEditorRegistry::OnRender();
 }
 
 bool EditorLayer::OnWindowClose(WindowCloseEvent &e)
@@ -559,31 +673,6 @@ bool EditorLayer::OnShortcut(const TEString &shortcutId)
         }
     }
 
-    // 5. Viewport Gizmo shortcuts (Editor-specific viewport control)
-    if (m_ViewportFocused || m_ViewportHovered)
-    {
-        if (shortcutId == "Editor_GizmoNone")
-        {
-            SetGizmoType(GizmoType::None);
-            return true;
-        }
-        if (shortcutId == "Editor_GizmoTranslate")
-        {
-            SetGizmoType(GizmoType::Translate);
-            return true;
-        }
-        if (shortcutId == "Editor_GizmoRotate")
-        {
-            SetGizmoType(GizmoType::Rotate);
-            return true;
-        }
-        if (shortcutId == "Editor_GizmoScale")
-        {
-            SetGizmoType(GizmoType::Scale);
-            return true;
-        }
-    }
-
     return false;
 }
 
@@ -591,24 +680,24 @@ void EditorLayer::UpdateGizmoHover() { m_HoveredGizmoAxis = -1; }
 
 void EditorLayer::ProcessDeletionQueues()
 {
-    if (m_EntitiesToDelete.empty() && m_ComponentsToDelete.empty())
+    if (m_EntitiesToDelete.IsEmpty() && m_ComponentsToDelete.IsEmpty())
         return;
 
     auto &entityManager = m_ActiveScene->GetEntityManager();
 
     for (auto &pair : m_ComponentsToDelete)
     {
-        entityManager.RemoveComponentInstance(pair.first, pair.second);
+        entityManager.RemoveComponentInstance(pair.Key, pair.Value);
     }
-    m_ComponentsToDelete.clear();
+    m_ComponentsToDelete.Clear();
 
     for (auto &entity : m_EntitiesToDelete)
     {
         m_ActiveScene->DestroyEntity(entity);
-        if (m_SelectedEntities.count(entity))
-            m_SelectedEntities.erase(entity);
+        if (m_SelectedEntities.Contains(entity))
+            m_SelectedEntities.Remove(entity);
     }
-    m_EntitiesToDelete.clear();
+    m_EntitiesToDelete.Clear();
 
     if (m_ActiveScene)
         m_ActiveScene->MarkDirty(true);
@@ -629,12 +718,27 @@ void EditorLayer::OnScenePlay()
     }
 }
 
+void EditorLayer::OnSceneSimulate()
+{
+    if (m_SceneState == SceneState::Simulate)
+        return;
+
+    m_SceneState = SceneState::Simulate;
+    if (m_ActiveScene)
+    {
+        m_EditorScene = m_ActiveScene;
+        m_RuntimeScene = Scene::Copy(m_EditorScene);
+        m_ActiveScene = m_RuntimeScene;
+        m_ActiveScene->OnRuntimeStart();
+    }
+}
+
 void EditorLayer::OnScenePause()
 {
     if (m_SceneState == SceneState::Edit)
         return;
 
-    if (m_SceneState == SceneState::Play)
+    if (m_SceneState == SceneState::Play || m_SceneState == SceneState::Simulate)
     {
         m_SceneState = SceneState::Pause;
     }
@@ -653,8 +757,13 @@ void EditorLayer::OnSceneStop()
     if (m_ActiveScene && m_RuntimeScene)
     {
         m_ActiveScene->OnRuntimeStop();
+        EditorSaveManager::UnregisterSavable(m_RuntimeScene);
         m_ActiveScene = m_EditorScene;
         m_RuntimeScene.reset();
+        if (m_EditorScene)
+        {
+            EditorSaveManager::RegisterSavable(m_EditorScene);
+        }
     }
 }
 
@@ -712,7 +821,7 @@ void EditorLayer::PopulateOverlaysAndPanels()
     // Query decentralized viewport overlays (including gizmos) from registry
     for (auto &overlay : ViewportOverlayOwnerRegistry::GetOverlays())
     {
-        if (auto gizmo = std::dynamic_pointer_cast<GizmoOverlay>(overlay))
+        if (auto gizmo = DynamicCastRef<GizmoOverlay>(overlay))
         {
             gizmo->RegisterViewportItem(GetShared());
         }

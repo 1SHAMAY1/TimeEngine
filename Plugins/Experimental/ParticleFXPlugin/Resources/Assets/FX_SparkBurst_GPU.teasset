@@ -1,0 +1,27 @@
+﻿ParticleFX: FX_SparkBurst_GPU
+MaxParticles: 1024
+SpawnRate: 142.5
+LifetimeMin: 0.25
+LifetimeMax: 0.65
+SizeStart: 9
+SizeEnd: 1
+Gravity: 0.0 -220.0
+InitialVelocity: 0.0 180.0
+VelocitySpread: 140
+---TSCRIPT---
+// FX_SparkBurst (GPU Simulation)
+var time = 0.0
+
+func OnConfigure()
+{
+    SetParam("SimMode", "GPU")
+    SetParam("ColorStart", "1.00 0.92 0.45 1.0")
+    SetParam("ColorEnd", "1.00 0.35 0.05 0.0")
+}
+
+func OnUpdate(dt)
+{
+    time = time + dt
+    var crackle = 95.0 + Sin(time * 16.0) * 25.0
+    SetParam("SpawnRate", crackle)
+}

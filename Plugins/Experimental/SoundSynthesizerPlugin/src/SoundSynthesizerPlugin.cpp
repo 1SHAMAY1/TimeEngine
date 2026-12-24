@@ -1,62 +1,160 @@
+#include "PreRequisites.h"
 #include "SoundSynthesizerPlugin.hpp"
+#include "AssetEditorRegistry.hpp"
+#include "AssetManager.hpp"
 #include "Log.h"
-#include "EditorMode.hpp"
-#include "Editor/SoundGraphAssetEditor.hpp"
-#include "Graph/SoundNodeRegistry.hpp"
-#include "MCP/SoundSynthMCPTools.hpp"
+#include "SoundModuleAsset.hpp"
+#include "SoundParamCollectionAsset.hpp"
+#include "SoundScoreAsset.hpp"
+#include "SoundStudioUtils.hpp"
+#include "SoundSynthAsset.hpp"
+#include "SoundSynthAssetEditor.hpp"
+#include "TestHarness.hpp"
+#include "TestRegistry.hpp"
+#include "TimeGUI.hpp"
+#include "Utils/TEFileSystem.hpp"
+#include <math.h>
 
 void SoundSynthesizerPlugin::OnLoad()
 {
-    TE_CORE_INFO("[SoundSynthesizerPlugin] Initializing SoundSynthesizerPlugin...");
-
-    // 1. Initialize default DSP nodes
-    SoundStudio::SoundNodeRegistry::InitializeDefaults();
-
-    // 2. Register MCP Tools
-    SoundStudio::SoundSynthMCPTools::RegisterTools();
-
-    TE_CORE_INFO("[SoundSynthesizerPlugin] SoundSynthesizerPlugin loaded successfully.");
+    TE_CORE_INFO("[SoundSynthesizerPlugin] Loaded Cinematic Sound Studio (Synth, Score, Module, ParamCollection)");
 }
 
-#include <cmath>
-
-void SoundSynthesizerPlugin::OnUnload()
-{
-    TE_CORE_INFO("[SoundSynthesizerPlugin] Unloading SoundSynthesizerPlugin...");
-    TE_CORE_INFO("[SoundSynthesizerPlugin] SoundSynthesizerPlugin unloaded.");
-}
+void SoundSynthesizerPlugin::OnUnload() { TE_CORE_INFO("[SoundSynthesizerPlugin] Unloaded"); }
 
 void SoundSynthesizerPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max) const
 {
-    float w = max.x - min.x;
-    float h = max.y - min.y;
-
-    unsigned int bgCol = 0xFF280C26;
-    unsigned int borderCol = 0xFFE056FD;
-    dl.AddRectFilled(min, max, bgCol, 6.0f);
-    dl.AddRect(min, max, borderCol, 6.0f, 0, 1.0f);
-
-    // Oscilloscope sine waveform
-    const int waveSteps = 24;
-    TEVector2 wavePts[24];
-    for (int i = 0; i < waveSteps; ++i)
+    float32 w = max.x - min.x;
+    float32 h = max.y - min.y;
+    float32 midY = min.y + h * 0.5f;
+    uint32 bg = TimeGUI::ColorConvertFloat4ToU32(TEVector4(0.08f, 0.10f, 0.16f, 1.0f));
+    uint32 wave = TimeGUI::ColorConvertFloat4ToU32(TEVector4(0.25f, 0.85f, 1.0f, 1.0f));
+    dl.AddRectFilled(min, max, bg, 6.0f);
+    for (int32 i = 1; i < 24; ++i)
     {
-        float t = (float)i / (float)(waveSteps - 1);
-        float px = min.x + 8.0f + t * (w - 16.0f);
-        float py = min.y + 18.0f + sinf(t * 6.2831853f * 1.5f) * 7.0f;
-        wavePts[i] = TEVector2(px, py);
-    }
-    dl.AddPolyline(wavePts, waveSteps, 0xFF00FFC8, 0, 2.0f);
-
-    // Frequency spectrum equalizer bars
-    float barX = min.x + 10.0f;
-    float barY = max.y - 7.0f;
-    float barHeights[5] = {6.0f, 12.0f, 16.0f, 10.0f, 14.0f};
-    for (int i = 0; i < 5; ++i)
-    {
-        dl.AddLine(TEVector2(barX + i * 6.5f, barY), TEVector2(barX + i * 6.5f, barY - barHeights[i]), 0xFFE056FD,
-                   3.0f);
+        float32 t0 = static_cast<float32>(i - 1) / 23.0f;
+        float32 t1 = static_cast<float32>(i) / 23.0f;
+        float32 y0 = midY - sinf(t0 * 12.56f) * (h * 0.30f) * sinf(t0 * 3.14159f);
+        float32 y1 = midY - sinf(t1 * 12.56f) * (h * 0.30f) * sinf(t1 * 3.14159f);
+        dl.AddLine(TEVector2(min.x + t0 * w, y0), TEVector2(min.x + t1 * w, y1), wave, 2.0f);
     }
 }
 
-TE_REGISTER_PLUGIN(SoundSynthesizerPlugin);
+TE_REGISTER_PLUGIN(SoundSynthesizerPlugin)
+TE_REGISTER_ASSET(SoundSynthAsset)
+TE_REGISTER_ASSET(SoundScoreAsset)
+TE_REGISTER_ASSET(SoundModuleAsset)
+TE_REGISTER_ASSET(SoundParamCollectionAsset)
+TE_REGISTER_ASSET_EDITOR(SoundSynthAssetEditor)
+TE_REGISTER_ASSET_EDITOR(SoundScoreAssetEditor)
+TE_REGISTER_ASSET_EDITOR(SoundModuleAssetEditor)
+TE_REGISTER_ASSET_EDITOR(SoundParamCollectionAssetEditor)
+
+// =========================================================================
+// Automated Unit Tests (Phase 6.3G)
+// =========================================================================
+TE_TEST_CASE(SoundSynth, MultiEngineStereo_UnisonFMAdditiveProduceBoundedAudio)
+{
+    const ESynthEngineMode modes[4] = {ESynthEngineMode::Unison, ESynthEngineMode::FM, ESynthEngineMode::Additive,
+                                       ESynthEngineMode::KarplusStrong};
+    TEArray<float32> buf;
+    for (int32 m = 0; m < 4; ++m)
+    {
+        SoundSynthEngine engine;
+        engine.Config.EngineMode = modes[m];
+        engine.Config.Attack = 0.005f;
+        engine.Prepare(ESynthQualityTier::High);
+        engine.NoteOn(45, 0.9f); // A2
+        engine.RenderStereoInterleaved(buf, 512);
+
+        float32 peak = 0.0f;
+        for (size_t i = 0; i < buf.Size(); ++i)
+        {
+            float32 a = fabsf(buf[i]);
+            if (a > peak)
+                peak = a;
+            TE_CHECK(a <= 1.001f);
+        }
+        TE_CHECK(peak > 0.005f);
+    }
+}
+
+TE_TEST_CASE(SoundSynth, CathedralReverbAndLimiter_ZeroAllocAndClamped)
+{
+    SoundSynthEngine engine;
+    engine.Config.EngineMode = ESynthEngineMode::Unison;
+    engine.Config.UnisonVoices = 7;
+    engine.Config.ReverbRoomSize = 0.92f;
+    engine.Config.ReverbMix = 0.65f;
+    engine.Config.MasterGain = 1.4f;
+    engine.Prepare(ESynthQualityTier::Ultra);
+    engine.NoteOn(33, 1.0f); // A1
+    engine.NoteOn(45, 1.0f); // A2
+    engine.NoteOn(52, 1.0f); // E3
+
+    TEArray<float32> buf;
+    buf.Resize(1024 * 2);
+    engine.RenderStereoInterleaved(buf, 1024);
+    for (size_t i = 0; i < buf.Size(); ++i)
+    {
+        TE_CHECK(buf[i] >= -1.0f && buf[i] <= 1.0f);
+    }
+}
+
+TE_TEST_CASE(SoundScore, MultiTrackComposition_RendersAndBakesStereoWav)
+{
+    SoundScoreEngine score;
+    score.Config.Name = "TestOverture";
+    score.Config.BPM = 120.0f;
+    score.Config.DurationBeats = 2.0f;
+    score.Config.QualityTier = ESynthQualityTier::Low;
+
+    SoundTrackConfig t1;
+    t1.TrackName = "Brass";
+    t1.Gain = 0.8f;
+    score.AddTrack(t1);
+
+    TEArray<TEString> chord;
+    chord.Add("A2");
+    chord.Add("E3");
+    score.AddChord("Brass", chord, 0.0f, 1.5f, 0.9f);
+
+    TEArray<float32> outStereo;
+    uint32 sr = 0;
+    TE_CHECK(score.RenderScoreStereo(outStereo, sr));
+    TE_CHECK(sr == 22050);
+    TE_CHECK(outStereo.Size() > 1000);
+    TE_CHECK(fabsf(SoundStudioUtils::NoteToFreq("A4") - 440.0f) < 0.01f);
+}
+
+TE_TEST_CASE(SoundSynth, ParamContainerAndTriggers_BindAndFireDeterministically)
+{
+    SoundParamContainer params;
+    params.SetFloat("CombatIntensity", 0.5f);
+    params.RegisterTrigger("OnBossPhase2");
+
+    SoundParamBinding b;
+    b.SourceParam = "CombatIntensity";
+    b.TargetPath = "Brass.Gain";
+    b.OutMin = 0.2f;
+    b.OutMax = 1.0f;
+    params.AddBinding(b);
+
+    TE_CHECK(fabsf(params.EvaluateBinding(b) - 0.6f) < 0.001f);
+    TE_CHECK(!params.ConsumeTrigger("OnBossPhase2"));
+    params.FireTrigger("OnBossPhase2");
+    TE_CHECK(params.ConsumeTrigger("OnBossPhase2"));
+    TE_CHECK(!params.ConsumeTrigger("OnBossPhase2"));
+    TE_CHECK(params.GetTriggerCount("OnBossPhase2") == 1);
+}
+
+TE_TEST_CASE(SoundSynth, Scalability_PotatoTierCapsVoicesUnisonAndRate)
+{
+    SoundSynthEngine engine;
+    engine.Prepare(ESynthQualityTier::Low);
+    TE_CHECK(engine.GetSampleRate() == 22050);
+    TE_CHECK(engine.GetProfile().MaxVoices == 8);
+    TE_CHECK(engine.GetProfile().MaxUnisonVoices == 1);
+    TE_CHECK(!engine.GetProfile().EnableChorus);
+    TE_CHECK(!engine.GetProfile().EnableDelay);
+}

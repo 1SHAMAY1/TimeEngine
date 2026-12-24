@@ -2,6 +2,9 @@
 #include "Asset.hpp"
 #include "GameplayUtils.hpp"
 #include "MathUtils.hpp"
+#include "TimeGUI.hpp"
+#include "Project/Project.hpp"
+#include "Utils/TEFileSystem.hpp"
 
 enum class DDSCompressionFormat
 {
@@ -84,7 +87,7 @@ public:
         auto asset = GetAssetRaw(handle);
         if (asset)
         {
-            return std::static_pointer_cast<T>(asset);
+            return StaticCastRef<T>(asset);
         }
         return nullptr;
     }
@@ -101,6 +104,9 @@ public:
     static void RegisterAssetType(TERef<Asset> prototype);
     static const TEMap<TEString, AssetTypeMetadata> &GetRegisteredAssetTypes();
     static TERef<Asset> CreateFromPrototype(const TEString &extension);
+    static TERef<Asset> CreateFromPrototypeByType(const TEString &assetType);
+    static TEString ParseTeAssetLine1Type(const TEString &filePath);
+    static TERef<Asset> FindPrototypeForSourceExtension(const TEString &sourceExt);
 
     static TERef<class Texture> GetDefaultIcon(const TEString &type);
     static TERef<class Texture> GetIconForExtension(const TEString &extension);

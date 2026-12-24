@@ -1,116 +1,472 @@
 #include "PreRequisites.h"
 #include "MaterialSerializer.hpp"
 #include "Log.h"
+#include "MaterialLibrary.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
-#include <sstream>
 
-#include "Utils/TEFileSystem.hpp"
+namespace
+{
+TEString DomainToString(EMaterialDomain d)
+{
+    switch (d)
+    {
+    case EMaterialDomain::Surface3D:
+        return "Surface3D";
+    case EMaterialDomain::UI:
+        return "UI";
+    case EMaterialDomain::PostProcess:
+        return "PostProcess";
+    case EMaterialDomain::Particle:
+        return "Particle";
+    default:
+        return "Surface2D";
+    }
+}
+
+EMaterialDomain StringToDomain(const TEString &s)
+{
+    if (s == "Surface3D")
+        return EMaterialDomain::Surface3D;
+    if (s == "UI")
+        return EMaterialDomain::UI;
+    if (s == "PostProcess")
+        return EMaterialDomain::PostProcess;
+    if (s == "Particle")
+        return EMaterialDomain::Particle;
+    return EMaterialDomain::Surface2D;
+}
+
+TEString EvalModeToString(EMaterialEvalMode m)
+{
+    switch (m)
+    {
+    case EMaterialEvalMode::GPU:
+        return "GPU";
+    case EMaterialEvalMode::CPU:
+        return "CPU";
+    case EMaterialEvalMode::Hybrid:
+        return "Hybrid";
+    default:
+        return "Auto";
+    }
+}
+
+EMaterialEvalMode StringToEvalMode(const TEString &s)
+{
+    if (s == "GPU")
+        return EMaterialEvalMode::GPU;
+    if (s == "CPU")
+        return EMaterialEvalMode::CPU;
+    if (s == "Hybrid")
+        return EMaterialEvalMode::Hybrid;
+    return EMaterialEvalMode::Auto;
+}
+
+TEString BlendModeToString(EMaterialBlendMode b)
+{
+    switch (b)
+    {
+    case EMaterialBlendMode::Opaque:
+        return "Opaque";
+    case EMaterialBlendMode::Additive:
+        return "Additive";
+    case EMaterialBlendMode::Multiply:
+        return "Multiply";
+    case EMaterialBlendMode::PremultipliedAlpha:
+        return "PremultipliedAlpha";
+    default:
+        return "AlphaBlend";
+    }
+}
+
+EMaterialBlendMode StringToBlendMode(const TEString &s)
+{
+    if (s == "Opaque")
+        return EMaterialBlendMode::Opaque;
+    if (s == "Additive")
+        return EMaterialBlendMode::Additive;
+    if (s == "Multiply")
+        return EMaterialBlendMode::Multiply;
+    if (s == "PremultipliedAlpha")
+        return EMaterialBlendMode::PremultipliedAlpha;
+    return EMaterialBlendMode::AlphaBlend;
+}
+
+TEString CullModeToString(EMaterialCullMode c)
+{
+    switch (c)
+    {
+    case EMaterialCullMode::Back:
+        return "Back";
+    case EMaterialCullMode::Front:
+        return "Front";
+    default:
+        return "None";
+    }
+}
+
+EMaterialCullMode StringToCullMode(const TEString &s)
+{
+    if (s == "Back")
+        return EMaterialCullMode::Back;
+    if (s == "Front")
+        return EMaterialCullMode::Front;
+    return EMaterialCullMode::None;
+}
+
+TEString ColorToString(const TEColor &color)
+{
+    auto c = color.GetValue();
+    return TEString::FromFloat(c.r) + " " + TEString::FromFloat(c.g) + " " + TEString::FromFloat(c.b) + " " +
+           TEString::FromFloat(c.a);
+}
+
+TEColor StringToColor(const TEString &s)
+{
+    TEArray<TEString> parts = s.Split(' ');
+    float32 r = parts.Num() > 0 ? parts[0].ToFloat() : 1.0f;
+    float32 g = parts.Num() > 1 ? parts[1].ToFloat() : 1.0f;
+    float32 b = parts.Num() > 2 ? parts[2].ToFloat() : 1.0f;
+    float32 a = parts.Num() > 3 ? parts[3].ToFloat() : 1.0f;
+    return TEColor(r, g, b, a);
+}
+} // namespace
+
 MaterialSerializer::MaterialSerializer(const TERef<Material> &material) : m_Material(material) {}
+
+TEString MaterialSerializer::FormatParamLine(const MaterialParamEntry &p)
+{
+    TEString line = "Param: " + p.Name + "|" + MaterialParamEntry::TypeToString(p.Type) + "|";
+    switch (p.Type)
+    {
+    case EMaterialParamType::Float:
+        line += TEString::FromFloat(p.FloatVal);
+        break;
+    case EMaterialParamType::Int:
+        line += TEString::FromInt(p.IntVal);
+        break;
+    case EMaterialParamType::Bool:
+        line += p.BoolVal ? "true" : "false";
+        break;
+    case EMaterialParamType::Vec2:
+        line += TEString::FromFloat(p.Vec2Val.x) + " " + TEString::FromFloat(p.Vec2Val.y);
+        break;
+    case EMaterialParamType::Vec3:
+        line += TEString::FromFloat(p.Vec3Val.x) + " " + TEString::FromFloat(p.Vec3Val.y) + " " +
+                TEString::FromFloat(p.Vec3Val.z);
+        break;
+    case EMaterialParamType::Vec4:
+        line += TEString::FromFloat(p.Vec4Val.x) + " " + TEString::FromFloat(p.Vec4Val.y) + " " +
+                TEString::FromFloat(p.Vec4Val.z) + " " + TEString::FromFloat(p.Vec4Val.w);
+        break;
+    case EMaterialParamType::Color:
+        line += ColorToString(p.ColorVal);
+        break;
+    case EMaterialParamType::Texture:
+        line += p.TexturePath + "|" + TEString::FromInt(p.TextureSlot);
+        break;
+    default:
+        line += "0";
+        break;
+    }
+    return line;
+}
+
+bool MaterialSerializer::ParseParamLine(const TEString &line, MaterialParamEntry &outParam)
+{
+    TEString body = line.StartsWith("Param: ") ? line.Substr(7) : line;
+    TEArray<TEString> parts = body.Split('|');
+    if (parts.Num() < 3)
+        return false;
+
+    outParam.Name = parts[0].Trim();
+    outParam.NameHash = MaterialParamEntry::ComputeHash(outParam.Name);
+    outParam.Type = MaterialParamEntry::StringToType(parts[1].Trim());
+    TEString val = parts[2].Trim();
+
+    switch (outParam.Type)
+    {
+    case EMaterialParamType::Float:
+        outParam.FloatVal = val.ToFloat();
+        break;
+    case EMaterialParamType::Int:
+        outParam.IntVal = static_cast<int32>(val.ToInt64());
+        break;
+    case EMaterialParamType::Bool:
+        outParam.BoolVal = (val == "true" || val == "1");
+        break;
+    case EMaterialParamType::Vec2:
+    {
+        auto v = val.Split(' ');
+        outParam.Vec2Val.x = v.Num() > 0 ? v[0].ToFloat() : 0.0f;
+        outParam.Vec2Val.y = v.Num() > 1 ? v[1].ToFloat() : 0.0f;
+        break;
+    }
+    case EMaterialParamType::Vec3:
+    {
+        auto v = val.Split(' ');
+        outParam.Vec3Val.x = v.Num() > 0 ? v[0].ToFloat() : 0.0f;
+        outParam.Vec3Val.y = v.Num() > 1 ? v[1].ToFloat() : 0.0f;
+        outParam.Vec3Val.z = v.Num() > 2 ? v[2].ToFloat() : 0.0f;
+        break;
+    }
+    case EMaterialParamType::Vec4:
+    {
+        auto v = val.Split(' ');
+        outParam.Vec4Val.x = v.Num() > 0 ? v[0].ToFloat() : 0.0f;
+        outParam.Vec4Val.y = v.Num() > 1 ? v[1].ToFloat() : 0.0f;
+        outParam.Vec4Val.z = v.Num() > 2 ? v[2].ToFloat() : 0.0f;
+        outParam.Vec4Val.w = v.Num() > 3 ? v[3].ToFloat() : 1.0f;
+        break;
+    }
+    case EMaterialParamType::Color:
+        outParam.ColorVal = StringToColor(val);
+        break;
+    case EMaterialParamType::Texture:
+        outParam.TexturePath = val;
+        outParam.TextureSlot = parts.Num() > 3 ? static_cast<int32>(parts[3].ToInt64()) : 0;
+        break;
+    default:
+        break;
+    }
+    return true;
+}
 
 bool MaterialSerializer::Serialize(const TEString &filepath)
 {
-    std::ofstream hout(filepath.c_str());
-    if (!hout.is_open())
-    {
-        TE_CORE_ERROR("MaterialSerializer: Failed to open file for writing at {0}", filepath.c_str());
+    if (!m_Material)
         return false;
-    }
 
-    hout << "Material: " << m_Material->GetName() << "\n";
+    TEString content;
+    content += "Material: " + m_Material->GetName() + "\n";
+    content += "Domain: " + DomainToString(m_Material->GetDomain()) + "\n";
+    content += "EvalMode: " + EvalModeToString(m_Material->GetEvalMode()) + "\n";
+    if (!m_Material->GetShaderPath().IsEmpty())
+        content += "Shader: " + m_Material->GetShaderPath() + "\n";
 
-    auto color = m_Material->GetColor().GetValue();
-    hout << "Color: " << color.r << " " << color.g << " " << color.b << " " << color.a << "\n";
+    const auto &rs = m_Material->GetRenderState();
+    content += "BlendMode: " + BlendModeToString(rs.BlendMode) + "\n";
+    content += "CullMode: " + CullModeToString(rs.CullMode) + "\n";
+    content += "DepthTest: " + TEString(rs.DepthTest ? "true" : "false") + "\n";
+    content += "DepthWrite: " + TEString(rs.DepthWrite ? "true" : "false") + "\n";
+    content += "BaseColor: " + ColorToString(m_Material->GetColor()) + "\n";
 
-    const auto &stack = m_Material->GetPassStack();
-    hout << "PassStackCount: " << stack.Num() << "\n";
-    for (const auto &node : stack)
+    for (const auto &mod : m_Material->GetModulePaths())
+        content += "Module: " + mod + "\n";
+    for (const auto &col : m_Material->GetCollectionPaths())
+        content += "Collection: " + col + "\n";
+    for (const auto &p : m_Material->GetParams())
+        content += FormatParamLine(p) + "\n";
+
+    if (m_Material->HasActiveScript())
     {
-        hout << "Node: " << node.Name << "|" << (int)node.Type << "|" << (node.Enabled ? 1 : 0) << "|"
-             << node.TexturePath << "|" << node.Color.x << " " << node.Color.y << " " << node.Color.z << " "
-             << node.Color.w << "|" << node.FloatVal1 << "|" << node.FloatVal2 << "|" << node.FloatVal3 << "|"
-             << node.FloatVal4 << "|" << node.BlendMode << "|" << node.TargetQueueIndex << "|" << node.QueueName
-             << "\n";
+        content += "---TSCRIPT---\n";
+        content += m_Material->GetTScriptSource();
+        if (!m_Material->GetTScriptSource().EndsWith("\n"))
+            content += "\n";
     }
 
-    hout.close();
-    return true;
+    return TEFileSystem::WriteAllText(filepath, content);
 }
 
 bool MaterialSerializer::Deserialize(const TEString &filepath)
 {
-    auto &stack = m_Material->GetPassStack();
-    stack.Empty();
-
-    if (!TEFileSystem::Exists(filepath))
+    if (!m_Material || !TEFileSystem::Exists(filepath))
         return false;
 
+    m_Material->ClearParams();
+    bool inScript = false;
+    TEString scriptBuf;
+
     TEFileSystem::ForEachLine(filepath,
-                              [&](const TEString &line) -> bool
+                              [&](const TEString &rawLine) -> bool
                               {
-                                  if (line.find("Material: ") == 0)
+                                  if (inScript)
                                   {
-                                      m_Material->SetName(line.substr(10));
+                                      scriptBuf += rawLine + "\n";
+                                      return true;
                                   }
-                                  else if (line.find("Color: ") == 0)
+                                  TEString line = rawLine.Trim();
+                                  if (line.IsEmpty())
+                                      return true;
+                                  if (line == "---TSCRIPT---")
                                   {
-                                      TEArray<TEString> colorParts = line.substr(7).Split(' ');
-                                      float r = colorParts.Num() > 0 ? colorParts[0].ToFloat() : 0.0f;
-                                      float g = colorParts.Num() > 1 ? colorParts[1].ToFloat() : 0.0f;
-                                      float b = colorParts.Num() > 2 ? colorParts[2].ToFloat() : 0.0f;
-                                      float a = colorParts.Num() > 3 ? colorParts[3].ToFloat() : 1.0f;
-                                      m_Material->SetColor(TEColor(r, g, b, a));
+                                      inScript = true;
+                                      return true;
                                   }
-                                  else if (line.find("Node: ") == 0)
+
+                                  if (line.StartsWith("Material: "))
+                                      m_Material->SetName(line.Substr(10).Trim());
+                                  else if (line.StartsWith("Domain: "))
+                                      m_Material->SetDomain(StringToDomain(line.Substr(8).Trim()));
+                                  else if (line.StartsWith("EvalMode: "))
+                                      m_Material->SetEvalMode(StringToEvalMode(line.Substr(10).Trim()));
+                                  else if (line.StartsWith("Shader: "))
+                                      m_Material->SetShaderPath(line.Substr(8).Trim());
+                                  else if (line.StartsWith("BlendMode: "))
+                                      m_Material->GetRenderState().BlendMode =
+                                          StringToBlendMode(line.Substr(11).Trim());
+                                  else if (line.StartsWith("CullMode: "))
+                                      m_Material->GetRenderState().CullMode = StringToCullMode(line.Substr(10).Trim());
+                                  else if (line.StartsWith("DepthTest: "))
+                                      m_Material->GetRenderState().DepthTest = (line.Substr(11).Trim() == "true");
+                                  else if (line.StartsWith("DepthWrite: "))
+                                      m_Material->GetRenderState().DepthWrite = (line.Substr(12).Trim() == "true");
+                                  else if (line.StartsWith("BaseColor: "))
+                                      m_Material->SetColor(StringToColor(line.Substr(11).Trim()));
+                                  else if (line.StartsWith("Module: "))
+                                      m_Material->AddModule(line.Substr(8).Trim());
+                                  else if (line.StartsWith("Collection: "))
+                                      m_Material->BindCollection(line.Substr(12).Trim());
+                                  else if (line.StartsWith("Param: "))
                                   {
-                                      TEString content = line.substr(6);
-                                      TEArray<TEString> parts = content.Split('|');
-
-                                      if (parts.Num() >= 10)
-                                      {
-                                          MaterialPassNode node;
-                                          node.Name = parts[0];
-                                          node.Type = (MaterialPassNodeType)std::stoi(parts[1]);
-                                          node.Enabled = (std::stoi(parts[2]) != 0);
-                                          node.TexturePath = parts[3];
-                                          if (!node.TexturePath.empty() && TEFileSystem::Exists(node.TexturePath))
-                                          {
-                                              node.TextureRef = CreateRef<Texture>(node.TexturePath);
-                                          }
-
-                                          TEArray<TEString> colorParts = parts[4].Split(' ');
-                                          node.Color.x = colorParts.Num() > 0 ? colorParts[0].ToFloat() : 0.0f;
-                                          node.Color.y = colorParts.Num() > 1 ? colorParts[1].ToFloat() : 0.0f;
-                                          node.Color.z = colorParts.Num() > 2 ? colorParts[2].ToFloat() : 0.0f;
-                                          node.Color.w = colorParts.Num() > 3 ? colorParts[3].ToFloat() : 1.0f;
-
-                                          node.FloatVal1 = std::stof(parts[5]);
-                                          node.FloatVal2 = std::stof(parts[6]);
-                                          node.FloatVal3 = std::stof(parts[7]);
-                                          node.FloatVal4 = std::stof(parts[8]);
-                                          node.BlendMode = std::stoi(parts[9]);
-
-                                          if (parts.Num() >= 12)
-                                          {
-                                              node.TargetQueueIndex = std::stoi(parts[10]);
-                                              node.QueueName = parts[11];
-                                          }
-
-                                          stack.Add(node);
-                                      }
+                                      MaterialParamEntry p;
+                                      if (ParseParamLine(line, p))
+                                          m_Material->GetParams().Add(p);
                                   }
                                   return true;
                               });
 
-    if (stack.IsEmpty())
-    {
-        // Re-add default nodes if none deserialized
-        MaterialPassNode baseNode;
-        baseNode.Name = "Base Surface Slab";
-        baseNode.Type = MaterialPassNodeType::BaseSurfaceSlab;
-        baseNode.Enabled = true;
-        stack.Add(baseNode);
-    }
+    m_Material->SetTScriptSource(scriptBuf);
+    m_Material->MarkAllDirty();
+    return true;
+}
 
+bool MaterialSerializer::SerializeInstance(const TEString &filepath, const MaterialInstance &instance)
+{
+    TEString content;
+    content += "MaterialInstance: " + instance.GetName() + "\n";
+    if (!instance.GetParentPath().IsEmpty())
+        content += "Parent: " + instance.GetParentPath() + "\n";
+    content += "BaseColor: " + ColorToString(instance.GetColor()) + "\n";
+    for (const auto &p : instance.GetOverrides())
+        content += FormatParamLine(p) + "\n";
+    return TEFileSystem::WriteAllText(filepath, content);
+}
+
+bool MaterialSerializer::DeserializeInstance(const TEString &filepath, MaterialInstance &outInstance)
+{
+    if (!TEFileSystem::Exists(filepath))
+        return false;
+
+    outInstance.ResetAll();
+    TEFileSystem::ForEachLine(filepath,
+                              [&](const TEString &rawLine) -> bool
+                              {
+                                  TEString line = rawLine.Trim();
+                                  if (line.IsEmpty())
+                                      return true;
+                                  if (line.StartsWith("MaterialInstance: "))
+                                      outInstance.SetName(line.Substr(18).Trim());
+                                  else if (line.StartsWith("Parent: "))
+                                  {
+                                      TEString parentPath = line.Substr(8).Trim();
+                                      outInstance.SetParentPath(parentPath);
+                                      auto parent = MaterialLibrary::Get(parentPath);
+                                      if (parent)
+                                          outInstance.SetBaseMaterial(parent);
+                                  }
+                                  else if (line.StartsWith("BaseColor: "))
+                                      outInstance.SetColor(StringToColor(line.Substr(11).Trim()));
+                                  else if (line.StartsWith("Param: "))
+                                  {
+                                      MaterialParamEntry p;
+                                      if (ParseParamLine(line, p))
+                                          outInstance.GetOverrides().Add(p);
+                                  }
+                                  return true;
+                              });
+    return true;
+}
+
+bool MaterialSerializer::SerializeCollection(const TEString &filepath, const MaterialParamCollection &collection)
+{
+    TEString content;
+    content += "MaterialParamCollection: " + collection.GetName() + "\n";
+    for (const auto &p : collection.GetParams())
+        content += FormatParamLine(p) + "\n";
+    return TEFileSystem::WriteAllText(filepath, content);
+}
+
+bool MaterialSerializer::DeserializeCollection(const TEString &filepath, MaterialParamCollection &outCollection)
+{
+    if (!TEFileSystem::Exists(filepath))
+        return false;
+
+    outCollection.ClearParams();
+    TEFileSystem::ForEachLine(filepath,
+                              [&](const TEString &rawLine) -> bool
+                              {
+                                  TEString line = rawLine.Trim();
+                                  if (line.IsEmpty())
+                                      return true;
+                                  if (line.StartsWith("MaterialParamCollection: "))
+                                      outCollection.SetName(line.Substr(25).Trim());
+                                  else if (line.StartsWith("Param: "))
+                                  {
+                                      MaterialParamEntry p;
+                                      if (ParseParamLine(line, p))
+                                          outCollection.GetParams().Add(p);
+                                  }
+                                  return true;
+                              });
+    return true;
+}
+
+bool MaterialSerializer::SerializeModule(const TEString &filepath, const MaterialModuleAsset &moduleAsset)
+{
+    TEString content;
+    content += "MaterialModule: " + moduleAsset.GetName() + "\n";
+    content += "Category: " + moduleAsset.GetCategory() + "\n";
+    for (const auto &v : moduleAsset.GetVariables())
+        content += FormatParamLine(v) + "\n";
+    if (!moduleAsset.GetTScriptSource().IsEmpty())
+    {
+        content += "---TSCRIPT---\n";
+        content += moduleAsset.GetTScriptSource();
+        if (!moduleAsset.GetTScriptSource().EndsWith("\n"))
+            content += "\n";
+    }
+    return TEFileSystem::WriteAllText(filepath, content);
+}
+
+bool MaterialSerializer::DeserializeModule(const TEString &filepath, MaterialModuleAsset &outModule)
+{
+    if (!TEFileSystem::Exists(filepath))
+        return false;
+
+    outModule.GetVariables().Empty();
+    bool inScript = false;
+    TEString scriptBuf;
+
+    TEFileSystem::ForEachLine(filepath,
+                              [&](const TEString &rawLine) -> bool
+                              {
+                                  if (inScript)
+                                  {
+                                      scriptBuf += rawLine + "\n";
+                                      return true;
+                                  }
+                                  TEString line = rawLine.Trim();
+                                  if (line.IsEmpty())
+                                      return true;
+                                  if (line == "---TSCRIPT---")
+                                  {
+                                      inScript = true;
+                                      return true;
+                                  }
+                                  if (line.StartsWith("MaterialModule: "))
+                                      outModule.SetName(line.Substr(16).Trim());
+                                  else if (line.StartsWith("Category: "))
+                                      outModule.SetCategory(line.Substr(10).Trim());
+                                  else if (line.StartsWith("Param: "))
+                                  {
+                                      MaterialParamEntry p;
+                                      if (ParseParamLine(line, p))
+                                          outModule.GetVariables().Add(p);
+                                  }
+                                  return true;
+                              });
+    outModule.SetTScriptSource(scriptBuf);
     return true;
 }

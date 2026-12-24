@@ -5,8 +5,9 @@
 #include "TEColor.hpp"
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"
+#include "Reflection/TEReflection.hpp"
 
-enum class EDataPropertyType
+enum class EDataPropertyType : uint8_t
 {
     Int,
     Int64,
@@ -15,32 +16,191 @@ enum class EDataPropertyType
     Bool,
     String,
     Vector2,
+    Vector3,
     Vector4,
     Color,
-    AssetHandle
+    AssetHandle,
+    ObjectRef,
+    Enum,
+    Struct,
+    ClassRef,
+    Array,
+    Map,
+    Set
 };
+
+struct DataPropertyValue;
+struct DataComplexPayload;
 
 struct TE_API DataPropertyValue
 {
     EDataPropertyType Type = EDataPropertyType::String;
-    int IntVal = 0;
-    int64_t Int64Val = 0;
-    float FloatVal = 0.0f;
-    double DoubleVal = 0.0;
-    bool BoolVal = false;
-    TEString StringVal;
-    TEVector2 Vec2Val{0.0f, 0.0f};
-    TEVector4 Vec4Val{0.0f, 0.0f, 0.0f, 0.0f};
-    TEColor ColorVal{1.0f, 1.0f, 1.0f, 1.0f};
-    AssetHandle HandleVal = 0;
+    TEContainerKind Container = TEContainerKind::Single;
+    TETypeId TypeId = TE_INVALID_TYPE_ID;
+
+    union
+    {
+        int32_t IntVal;
+        int64_t Int64Val;
+        float FloatVal;
+        double DoubleVal;
+        bool BoolVal;
+        TEVector2 Vec2Val;
+        TEVector Vec3Val;
+        TEVector4 Vec4Val;
+        TEColor ColorVal;
+        AssetHandle HandleVal;
+        int64_t EnumVal;
+    };
+
+    // Lazily allocated only for String, Enum name, Struct fields, ClassRef, Array, or explicit TypeName.
+    TERef<DataComplexPayload> Complex;
+
+    DataPropertyValue()
+        : Type(EDataPropertyType::String), Container(TEContainerKind::Single), TypeId(TE_INVALID_TYPE_ID), Int64Val(0)
+    {
+    }
+
+    DataComplexPayload &EnsureComplex();
+
+    TEString GetTypeName() const;
+    void SetTypeName(const TEString &typeName);
+
+    const TEString &GetStringVal() const;
+    void SetStringVal(const TEString &s);
+
+    const TEString &GetEnumName() const;
+    void SetEnumName(const TEString &s);
+
+    const TEString &GetClassRefName() const;
+    void SetClassRefName(const TEString &s);
+
+    TEMap<TEString, DataPropertyValue> &EnsureStructFields();
+    const TEMap<TEString, DataPropertyValue> *GetStructFields() const;
+
+    TEArray<DataPropertyValue> &EnsureArrayElements();
+    const TEArray<DataPropertyValue> *GetArrayElements() const;
+
+    TEArray<TEPair<DataPropertyValue, DataPropertyValue>> &EnsureMapEntries();
+    const TEArray<TEPair<DataPropertyValue, DataPropertyValue>> *GetMapEntries() const;
+
+    TEArray<DataPropertyValue> &EnsureSetElements();
+    const TEArray<DataPropertyValue> *GetSetElements() const;
+
+    const TEString &GetKeyTypeName() const;
+    void SetKeyTypeName(const TEString &keyType);
 
     TEString ToString() const;
-    static DataPropertyValue FromString(EDataPropertyType type, const TEString &str);
+    static DataPropertyValue FromString(EDataPropertyType type, const TEString &str, const TEString &typeName = "");
+    static DataPropertyValue CreateDefaultForType(const TEString &typeName,
+                                                  TEContainerKind container = TEContainerKind::Single,
+                                                  const TEString &keyTypeName = "String");
+    static TEString DefaultTypeName(EDataPropertyType type);
+    static EDataPropertyType TypeFromTypeName(const TEString &typeName);
 };
 
+struct TE_API DataComplexPayload
+{
+    TEString StringVal;
+    TEString TypeName;
+    TEString KeyTypeName;
+    TEString EnumName;
+    TEString ClassRefName;
+    TEMap<TEString, DataPropertyValue> StructFields;
+    TEArray<DataPropertyValue> ArrayElements;
+    TEArray<TEPair<DataPropertyValue, DataPropertyValue>> MapEntries;
+    TEArray<DataPropertyValue> SetElements;
+};
+
+inline DataComplexPayload &DataPropertyValue::EnsureComplex()
+{
+    if (!Complex)
+        Complex = CreateRef<DataComplexPayload>();
+    return *Complex;
+}
+
+inline TEString DataPropertyValue::GetTypeName() const
+{
+    if (Complex && !Complex->TypeName.IsEmpty())
+        return Complex->TypeName;
+    if (TypeId != TE_INVALID_TYPE_ID)
+        return TEReflectionRegistry::Get().GetTypeName(TypeId);
+    return DefaultTypeName(Type);
+}
+
+inline void DataPropertyValue::SetTypeName(const TEString &typeName)
+{
+    if (!typeName.IsEmpty())
+    {
+        TypeId = TEReflectionRegistry::Get().InternTypeId(typeName);
+        EnsureComplex().TypeName = typeName;
+    }
+}
+
+inline const TEString &DataPropertyValue::GetStringVal() const
+{
+    static const TEString s_Empty = "";
+    return Complex ? Complex->StringVal : s_Empty;
+}
+inline void DataPropertyValue::SetStringVal(const TEString &s) { EnsureComplex().StringVal = s; }
+
+inline const TEString &DataPropertyValue::GetEnumName() const
+{
+    static const TEString s_Empty = "";
+    return Complex ? Complex->EnumName : s_Empty;
+}
+inline void DataPropertyValue::SetEnumName(const TEString &s) { EnsureComplex().EnumName = s; }
+
+inline const TEString &DataPropertyValue::GetClassRefName() const
+{
+    static const TEString s_Empty = "";
+    return Complex ? Complex->ClassRefName : s_Empty;
+}
+inline void DataPropertyValue::SetClassRefName(const TEString &s) { EnsureComplex().ClassRefName = s; }
+
+inline TEMap<TEString, DataPropertyValue> &DataPropertyValue::EnsureStructFields()
+{
+    return EnsureComplex().StructFields;
+}
+inline const TEMap<TEString, DataPropertyValue> *DataPropertyValue::GetStructFields() const
+{
+    return Complex ? &Complex->StructFields : nullptr;
+}
+
+inline TEArray<DataPropertyValue> &DataPropertyValue::EnsureArrayElements() { return EnsureComplex().ArrayElements; }
+inline const TEArray<DataPropertyValue> *DataPropertyValue::GetArrayElements() const
+{
+    return Complex ? &Complex->ArrayElements : nullptr;
+}
+
+inline TEArray<TEPair<DataPropertyValue, DataPropertyValue>> &DataPropertyValue::EnsureMapEntries()
+{
+    return EnsureComplex().MapEntries;
+}
+inline const TEArray<TEPair<DataPropertyValue, DataPropertyValue>> *DataPropertyValue::GetMapEntries() const
+{
+    return Complex ? &Complex->MapEntries : nullptr;
+}
+
+inline TEArray<DataPropertyValue> &DataPropertyValue::EnsureSetElements() { return EnsureComplex().SetElements; }
+inline const TEArray<DataPropertyValue> *DataPropertyValue::GetSetElements() const
+{
+    return Complex ? &Complex->SetElements : nullptr;
+}
+
+inline const TEString &DataPropertyValue::GetKeyTypeName() const
+{
+    static const TEString s_Default = "String";
+    return (Complex && !Complex->KeyTypeName.IsEmpty()) ? Complex->KeyTypeName : s_Default;
+}
+inline void DataPropertyValue::SetKeyTypeName(const TEString &keyType) { EnsureComplex().KeyTypeName = keyType; }
+
+TE_CLASS()
 class TE_API DataAsset : public Asset
 {
 public:
+    GENERATED_BODY(DataAsset)
+
     DataAsset();
     DataAsset(const TEString &name, const TEString &typeName = "DataAsset");
     virtual ~DataAsset() = default;
@@ -51,8 +211,10 @@ public:
     virtual const TEString &GetName() const override { return m_Name; }
     virtual const TEString &GetHoverDescription() const override { return m_Description; }
 
-    virtual TEString GetDefaultExtension() const override { return ".tedata"; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/FileIcon.png"; }
+    virtual TEString GetDefaultIconPath() const override
+    {
+        return "Resources/Editor/Icons/Assets/Data/DataAssetIcon.png";
+    }
 
     virtual TERef<Asset> Clone() const override;
     virtual bool LoadFromFile(const TEString &path) override;
@@ -103,6 +265,23 @@ public:
 
     AssetHandle GetAssetHandle(const TEString &propName, AssetHandle defaultVal = 0) const;
     void SetAssetHandle(const TEString &propName, AssetHandle val);
+
+    // Extended Typed Helpers (Enum, Struct, Array, ClassRef)
+    int64_t GetEnumValue(const TEString &propName, int64_t defaultVal = 0) const;
+    TEString GetEnumName(const TEString &propName, const TEString &defaultVal = "") const;
+    void SetEnum(const TEString &propName, const TEString &enumTypeName, int64_t value, const TEString &entryName = "");
+
+    const TEMap<TEString, DataPropertyValue> *GetStructFields(const TEString &propName) const;
+    bool GetStructField(const TEString &propName, const TEString &fieldName, DataPropertyValue &outVal) const;
+    void SetStructField(const TEString &propName, const TEString &structTypeName, const TEString &fieldName,
+                        const DataPropertyValue &val);
+
+    const TEArray<DataPropertyValue> *GetArray(const TEString &propName) const;
+    void SetArray(const TEString &propName, const TEString &elementTypeName,
+                  const TEArray<DataPropertyValue> &elements);
+
+    TEString GetClassRefName(const TEString &propName, const TEString &defaultVal = "") const;
+    void SetClassRef(const TEString &propName, const TEString &baseClassName, const TEString &selectedClassName);
 
     // TimeEngine Native Text (Key-Value + |) Helpers
     virtual TEString SerializeRowString() const;

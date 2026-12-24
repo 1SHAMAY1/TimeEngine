@@ -21,7 +21,7 @@ public:
 
     bool ValidateEnvironment(const PackageOptions &options, TEString &outError) override;
     bool DeployBinaryAndDependencies(const PackageOptions &options, const TEString &targetDir,
-                                     std::function<void(float, const TEString &)> onProgress) override;
+                                     TEFunction<void(float, const TEString &)> onProgress) override;
     bool GeneratePlatformManifest(const PackageOptions &options, const TEString &targetDir) override;
     bool FinalizePackage(const PackageOptions &options, const TEString &targetDir) override;
 };

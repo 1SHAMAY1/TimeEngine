@@ -2,10 +2,6 @@
 #include "PreRequisites.h"
 #include "ECS/ComponentTypeID.hpp"
 #include "ECS/ComponentMask.hpp"
-#include <array>
-#include <cstring>
-#include <functional>
-#include <type_traits>
 
 using EntityID = uint64_t;
 inline constexpr EntityID NullEntity = 0;
@@ -14,7 +10,7 @@ struct ComponentTypeInfo
 {
     ComponentID ID = NullComponentID;
     size_t Size = 0;
-    size_t Alignment = alignof(std::max_align_t);
+    size_t Alignment = alignof(max_align_t);
     void (*ConstructFn)(void *dest) = nullptr;
     void (*CopyConstructFn)(void *dest, const void *src) = nullptr;
     void (*MoveConstructFn)(void *dest, void *src) = nullptr;
@@ -22,7 +18,7 @@ struct ComponentTypeInfo
 
     template <typename T> static ComponentTypeInfo Create()
     {
-        using CleanT = std::remove_cvref_t<T>;
+        using CleanT = TERemoveRef_t<TERemoveConst_t<T>>;
         ComponentTypeInfo info;
         info.ID = ComponentTypeID::Get<CleanT>();
         info.Size = sizeof(CleanT);
@@ -34,7 +30,7 @@ struct ComponentTypeInfo
         { new (dest) CleanT(*reinterpret_cast<const CleanT *>(src)); };
 
         info.MoveConstructFn = [](void *dest, void *src)
-        { new (dest) CleanT(std::move(*reinterpret_cast<CleanT *>(src))); };
+        { new (dest) CleanT(TEMove(*reinterpret_cast<CleanT *>(src))); };
 
         info.DestructFn = [](void *dest) { reinterpret_cast<CleanT *>(dest)->~CleanT(); };
 
@@ -58,7 +54,7 @@ public:
     ComponentColumn &operator=(const ComponentColumn &) = delete;
 
     ComponentColumn(ComponentColumn &&other) noexcept
-        : m_Info(other.m_Info), m_Buffer(std::move(other.m_Buffer)), m_Capacity(other.m_Capacity), m_Size(other.m_Size)
+        : m_Info(other.m_Info), m_Buffer(TEMove(other.m_Buffer)), m_Capacity(other.m_Capacity), m_Size(other.m_Size)
     {
         other.m_Capacity = 0;
         other.m_Size = 0;
@@ -70,7 +66,7 @@ public:
         {
             Clear();
             m_Info = other.m_Info;
-            m_Buffer = std::move(other.m_Buffer);
+            m_Buffer = TEMove(other.m_Buffer);
             m_Capacity = other.m_Capacity;
             m_Size = other.m_Size;
 
@@ -98,59 +94,84 @@ public:
         return reinterpret_cast<const T *>(m_Buffer.GetData());
     }
 
-    size_t PushDefault()
+    void PushDefault()
     {
         EnsureCapacity(m_Size + 1);
-        void *dst = GetRaw(m_Size);
+        void *dest = GetRaw(m_Size);
         if (m_Info.ConstructFn)
-            m_Info.ConstructFn(dst);
-        return m_Size++;
-    }
-
-    size_t PushCopy(const void *src)
-    {
-        EnsureCapacity(m_Size + 1);
-        void *dst = GetRaw(m_Size);
-        if (m_Info.CopyConstructFn)
-            m_Info.CopyConstructFn(dst, src);
-        return m_Size++;
-    }
-
-    size_t PushMove(void *src)
-    {
-        EnsureCapacity(m_Size + 1);
-        void *dst = GetRaw(m_Size);
-        if (m_Info.MoveConstructFn)
-            m_Info.MoveConstructFn(dst, src);
-        return m_Size++;
-    }
-
-    void RemoveSwapLast(size_t index)
-    {
-        if (index >= m_Size)
-            return;
-
-        size_t lastIdx = m_Size - 1;
-        if (index != lastIdx)
         {
-            void *target = GetRaw(index);
-            void *last = GetRaw(lastIdx);
-            if (m_Info.DestructFn)
-                m_Info.DestructFn(target);
-            if (m_Info.MoveConstructFn)
-            {
-                m_Info.MoveConstructFn(target, last);
-                if (m_Info.DestructFn)
-                    m_Info.DestructFn(last);
-            }
+            m_Info.ConstructFn(dest);
         }
         else
         {
-            void *target = GetRaw(index);
+            TEMemory::Set(dest, 0, m_Info.Size);
+        }
+        ++m_Size;
+    }
+
+    void PushCopy(const void *src)
+    {
+        EnsureCapacity(m_Size + 1);
+        void *dest = GetRaw(m_Size);
+        if (m_Info.CopyConstructFn)
+        {
+            m_Info.CopyConstructFn(dest, src);
+        }
+        else
+        {
+            TEMemory::Copy(dest, src, m_Info.Size);
+        }
+        ++m_Size;
+    }
+
+    void PushMove(void *src)
+    {
+        EnsureCapacity(m_Size + 1);
+        void *dest = GetRaw(m_Size);
+        if (m_Info.MoveConstructFn)
+        {
+            m_Info.MoveConstructFn(dest, src);
+        }
+        else
+        {
+            TEMemory::Copy(dest, src, m_Info.Size);
+        }
+        ++m_Size;
+    }
+
+    void RemoveSwapLast(size_t row)
+    {
+        if (row >= m_Size)
+            return;
+
+        size_t lastRow = m_Size - 1;
+        void *target = GetRaw(row);
+        void *last = GetRaw(lastRow);
+
+        if (row != lastRow)
+        {
+            if (m_Info.DestructFn)
+                m_Info.DestructFn(target);
+
+            if (m_Info.MoveConstructFn)
+            {
+                m_Info.MoveConstructFn(target, last);
+            }
+            else
+            {
+                TEMemory::Copy(target, last, m_Info.Size);
+            }
+
+            if (m_Info.DestructFn)
+                m_Info.DestructFn(last);
+        }
+        else
+        {
             if (m_Info.DestructFn)
                 m_Info.DestructFn(target);
         }
-        m_Size--;
+
+        --m_Size;
     }
 
     void Clear()
@@ -162,6 +183,8 @@ public:
                 m_Info.DestructFn(GetRaw(i));
             }
         }
+        m_Buffer.Clear();
+        m_Capacity = 0;
         m_Size = 0;
     }
 
@@ -170,23 +193,23 @@ public:
     [[nodiscard]] const ComponentTypeInfo &GetInfo() const { return m_Info; }
 
 private:
-    void Allocate(size_t capacity)
+    void Allocate(size_t cap)
     {
-        m_Capacity = capacity;
-        m_Buffer.Resize(m_Capacity * m_Info.Size);
+        m_Buffer.SetNumUninitialized(cap * m_Info.Size);
+        m_Capacity = cap;
     }
 
-    void EnsureCapacity(size_t needed)
+    void EnsureCapacity(size_t required)
     {
-        if (needed <= m_Capacity)
+        if (required <= m_Capacity)
             return;
 
-        size_t newCap = m_Capacity == 0 ? 8 : (m_Capacity * 2);
-        while (newCap < needed)
-            newCap *= 2;
+        size_t newCap = m_Capacity == 0 ? 8 : m_Capacity * 2;
+        if (newCap < required)
+            newCap = required;
 
         TEArray<uint8_t> newBuffer;
-        newBuffer.Resize(newCap * m_Info.Size);
+        newBuffer.SetNumUninitialized(newCap * m_Info.Size);
 
         for (size_t i = 0; i < m_Size; ++i)
         {
@@ -200,7 +223,7 @@ private:
             }
         }
 
-        m_Buffer = std::move(newBuffer);
+        m_Buffer = TEMove(newBuffer);
         m_Capacity = newCap;
     }
 
@@ -214,7 +237,7 @@ class TE_API Archetype
 {
 public:
     Archetype() = default;
-    explicit Archetype(const ComponentMask &mask, const TEArray<ComponentTypeInfo> &types);
+    explicit Archetype(const TEBitSet<MaxComponentTypes> &mask, const TEArray<ComponentTypeInfo> &types);
     ~Archetype() = default;
 
     Archetype(const Archetype &) = delete;
@@ -222,8 +245,8 @@ public:
     Archetype(Archetype &&) noexcept = default;
     Archetype &operator=(Archetype &&) noexcept = default;
 
-    [[nodiscard]] const ComponentMask &GetMask() const { return m_Mask; }
-    [[nodiscard]] bool HasComponent(ComponentID id) const { return m_Mask.test(id); }
+    [[nodiscard]] const TEBitSet<MaxComponentTypes> &GetMask() const { return m_Mask; }
+    [[nodiscard]] bool HasComponent(ComponentID id) const { return m_Mask.Test(id); }
     [[nodiscard]] const TEArray<EntityID> &GetEntities() const { return m_Entities; }
     [[nodiscard]] size_t EntityCount() const { return m_Entities.Num(); }
 
@@ -259,10 +282,10 @@ public:
     const TEArray<ComponentTypeInfo> &GetTypeInfos() const { return m_TypeInfos; }
 
 private:
-    ComponentMask m_Mask;
+    TEBitSet<MaxComponentTypes> m_Mask;
     TEArray<ComponentTypeInfo> m_TypeInfos;
     TEArray<ComponentColumn> m_Columns;
     TEArray<EntityID> m_Entities;
     TEMap<ComponentID, size_t> m_ColumnIndexMap;
-    std::array<size_t, MaxComponentTypes> m_FastColumnMap;
+    TEFixedArray<size_t, MaxComponentTypes> m_FastColumnMap;
 };

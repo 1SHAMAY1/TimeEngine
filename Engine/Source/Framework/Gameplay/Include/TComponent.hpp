@@ -2,12 +2,9 @@
 #include "PreRequisites.h"
 #include "MathUtils.hpp"
 #include "TimeGUI.hpp"
-#include <algorithm>
 
 #include "TScriptInstance.hpp"
 #include "TScriptMacros.hpp"
-
-class TObject;
 
 class Renderer2D;
 class Material;
@@ -16,15 +13,15 @@ TE_CLASS()
 class TE_API TComponent
 {
 protected:
-    TEPROPERTY()
-    TObject *Owner = nullptr;
+    TE_PROPERTY()
+    uint64_t Owner = 0;
 
     class EntityManager *Manager = nullptr;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bMarkedPendingDestroy = false;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     bool bInitialized = false;
 
     TComponent *Parent = nullptr;
@@ -33,14 +30,14 @@ protected:
     TEArray<TScriptInstance> m_Scripts;
 
 public:
-    TEPROPERTY()
+    TE_PROPERTY()
     TEString InstanceName;
 
     TETransform Transform;
     virtual ~TComponent() = default;
 
-    void SetOwner(TObject *newOwner) { Owner = newOwner; }
-    TObject *GetOwner() const { return Owner; }
+    void SetOwner(uint64_t newOwner) { Owner = newOwner; }
+    uint64_t GetOwner() const { return Owner; }
 
     void SetEntityManager(EntityManager *mgr) { Manager = mgr; }
     class EntityManager *GetEntityManager() const { return Manager; }
@@ -79,7 +76,7 @@ public:
 
     void RemoveScript(AssetHandle scriptHandle)
     {
-        for (int i = 0; i < m_Scripts.size(); i++)
+        for (size_t i = 0; i < m_Scripts.Num(); ++i)
         {
             if (m_Scripts[i].ScriptHandle == scriptHandle)
             {
@@ -91,14 +88,14 @@ public:
 
     void RemoveScriptAt(size_t index)
     {
-        if (index < m_Scripts.size())
+        if (index < m_Scripts.Num())
             m_Scripts.RemoveAt(index);
     }
 
     TEArray<TScriptInstance> &GetScripts() { return m_Scripts; }
     const TEArray<TScriptInstance> &GetScripts() const { return m_Scripts; }
 
-    void InitScripts(uint64_t entityID, Ref<Scene> scene)
+    void InitScripts(uint64_t entityID, TERef<Scene> scene)
     {
         for (auto &script : m_Scripts)
         {
@@ -146,7 +143,7 @@ public:
     virtual uint32_t GetEventVisibilityMask() const { return 0; }
     bool HasEventVisibility(TScriptEventType type) const
     {
-        return (GetEventVisibilityMask() & static_cast<uint32_t>(type)) != 0;
+        return (GetEventVisibilityMask() & TECast<uint32_t>(type)) != 0;
     }
 
     // ===== Universal Geometry Interface =====
@@ -180,6 +177,9 @@ public:
     /// Returns true if this component should block light (for shadow casting).
     virtual bool CastsOcclusionShadow() const { return false; }
 
+    /// Called whenever a reflected property is edited live in the Inspector or tooling.
+    virtual void OnPropertyChanged(const TEString &propertyName) {}
+
     /// Renders the component specifically for the editor/scene view.
     virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
                           const TERef<class Material> &material) const
@@ -212,9 +212,3 @@ public:
 
     inline static const TEString StaticClassName = "TComponent";
 };
-
-#define TPROPERTY_FLOAT(var, name) TimeGUI::DragFloat(name, &var)
-#define TPROPERTY_VEC2(var, name) UIUtils::DrawVec2Control(name, var)
-#define TPROPERTY_VEC3(var, name) UIUtils::DrawVec3Control(name, var)
-#define TPROPERTY_BOOL(var, name) TimeGUI::Checkbox(name, &var)
-#define TPROPERTY_COLOR(var, name) TimeGUI::DrawColorControl(name, var)

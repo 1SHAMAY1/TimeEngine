@@ -46,7 +46,7 @@ public:
     static TERef<Project> Load(const TEString &path);
     static bool SaveActive(const TEString &path);
 
-    static void LoadProjectSettings();
+    static bool LoadProjectSettings();
     static void SaveProjectSettings();
 
 private:

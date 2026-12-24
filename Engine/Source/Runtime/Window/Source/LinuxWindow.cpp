@@ -52,11 +52,9 @@ void LinuxWindow::Init(const WindowProps &props)
     {
     case GraphicsAPI::OpenGL:
         glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
         glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-#if defined(__APPLE__)
         glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
-#endif
         break;
     case GraphicsAPI::OpenGLES:
         glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API);
@@ -90,6 +88,10 @@ void LinuxWindow::Init(const WindowProps &props)
     {
         TE_CORE_ERROR("Failed to create GLFW window for LinuxWindow!");
         return;
+    }
+    if (props.MinWidth > 0 && props.MinHeight > 0)
+    {
+        glfwSetWindowSizeLimits(m_Window, (int)props.MinWidth, (int)props.MinHeight, GLFW_DONT_CARE, GLFW_DONT_CARE);
     }
 
     // Set Window Icon

@@ -10,5 +10,5 @@ public:
 
     virtual TEString GetCategory() const override { return "Viewport"; }
     virtual TEString GetDisplayName() const override { return "Camera Navigation"; }
-    virtual void OnDrawSettingsUI(Ref<EditorLayer> editor) override;
+    virtual void OnDrawSettingsUI(TERef<EditorLayer> editor) override;
 };

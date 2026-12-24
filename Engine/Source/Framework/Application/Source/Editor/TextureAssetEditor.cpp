@@ -3,6 +3,8 @@
 
 #include "Log.h"
 #include "AssetEditorRegistry.hpp"
+#include "EditorUtils.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Texture.hpp"
 #include "TextureSerializer.hpp"
 #include "Utils/PlatformUtils.hpp"
@@ -11,7 +13,7 @@
 
 void TextureAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto tex = std::dynamic_pointer_cast<Texture>(tab.LoadedAsset);
+    auto tex = DynamicCastRef<Texture>(tab.LoadedAsset);
     if (!tex)
     {
         tex = CreateRef<Texture>(tab.AssetPath);
@@ -23,12 +25,7 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         return;
     }
 
-    static bool s_ChannelR = true;
-    static bool s_ChannelG = true;
-    static bool s_ChannelB = true;
-    static bool s_ChannelA = true;
-    static float s_CanvasZoom = 1.0f;
-    static float s_UVTiling = 1.0f;
+    TextureTabState &state = m_TabStates[tab.AssetPath];
 
     TimeGUI::Columns(2, "TextureEditorMainSplitter", true);
 
@@ -36,6 +33,11 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::BeginChild("TextureLeftPanel", TEVector2(0.0f, 0.0f), false);
 
     TimeGUI::Text("Texture Settings & Metadata");
+    TimeGUI::SameLine();
+    if (EditorUtils::SuccessIconButton("Save", "UI/SaveIcon", TEVector2(86.0f, 24.0f)))
+    {
+        SaveTab(tab);
+    }
     TimeGUI::TextDisabled("Name: %s", tex->GetName().c_str());
     TimeGUI::TextDisabled("Resolution: %u x %u", tex->GetWidth(), tex->GetHeight());
     TimeGUI::TextDisabled("Channels: %u", tex->GetChannels());
@@ -48,8 +50,7 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     if (TimeGUI::Combo("Filter Mode", &filterIdx, filterItems, 2))
     {
         tex->SetFilterMode((filterIdx == 1) ? TextureFilterMode::Nearest : TextureFilterMode::Linear);
-        TextureSerializer serializer(tex);
-        serializer.Serialize(tab.AssetPath);
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     int wrapIdx = 0;
@@ -67,30 +68,27 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         else if (wrapIdx == 2)
             newWrap = TextureWrapMode::MirroredRepeat;
         tex->SetWrapMode(newWrap);
-        TextureSerializer serializer(tex);
-        serializer.Serialize(tab.AssetPath);
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     bool mipmaps = tex->GetGenerateMipmaps();
     if (TimeGUI::Checkbox("Generate Mipmaps", &mipmaps))
     {
         tex->SetGenerateMipmaps(mipmaps);
-        TextureSerializer serializer(tex);
-        serializer.Serialize(tab.AssetPath);
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     bool premultAlpha = tex->GetPremultipliedAlpha();
     if (TimeGUI::Checkbox("Premultiplied Alpha", &premultAlpha))
     {
         tex->SetPremultipliedAlpha(premultAlpha);
-        TextureSerializer serializer(tex);
-        serializer.Serialize(tab.AssetPath);
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
     TimeGUI::Separator();
     TimeGUI::Text("Reimport Options");
 
-    if (TimeGUI::Button("Reimport", TEVector2(120.0f, 0.0f)))
+    if (EditorUtils::PrimaryIconButton("Reimport", "UI/ImportIcon", TEVector2(115.0f, 24.0f)))
     {
         AssetManager::ReimportAsset(tab.AssetPath);
         auto reloadedTex = CreateRef<Texture>();
@@ -101,7 +99,8 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         }
     }
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Reimport With New Source...", TEVector2(180.0f, 0.0f)))
+    if (EditorUtils::PrimaryIconButton("Reimport With New Source...", "Assets/Core/FolderIcon",
+                                       TEVector2(220.0f, 24.0f)))
     {
         TEString filepath = PlatformUtils::OpenFile(
             "Image Files (*.png;*.jpg;*.jpeg;*.tga;*.bmp)\0*.png;*.jpg;*.jpeg;*.tga;*.bmp\0All Files (*.*)\0*.*\0");
@@ -127,41 +126,43 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::BeginChild("TextureRightPanel", TEVector2(0.0f, 0.0f), false);
 
     TimeGUI::Text("Texture Preview Canvas");
+    TimeGUI::Text("Channels:");
     TimeGUI::SameLine();
-    TimeGUI::Text(" | Channels:");
+    TimeGUI::Checkbox("R", &state.ChannelR);
     TimeGUI::SameLine();
-    TimeGUI::Checkbox("R", &s_ChannelR);
+    TimeGUI::Checkbox("G", &state.ChannelG);
     TimeGUI::SameLine();
-    TimeGUI::Checkbox("G", &s_ChannelG);
+    TimeGUI::Checkbox("B", &state.ChannelB);
     TimeGUI::SameLine();
-    TimeGUI::Checkbox("B", &s_ChannelB);
-    TimeGUI::SameLine();
-    TimeGUI::Checkbox("A", &s_ChannelA);
+    TimeGUI::Checkbox("A", &state.ChannelA);
 
-    float zoomPercent = s_CanvasZoom * 100.0f;
+    float rightAvail = Max(180.0f, TimeGUI::GetContentRegionAvail().x);
+    float resetBtnW = 122.0f;
+    float zoomLabelW = TimeGUI::CalcTextSize("Zoom").x + 16.0f;
+    float tilingLabelW = TimeGUI::CalcTextSize("UV Tiling").x + 16.0f;
+    float zoomPercent = state.CanvasZoom * 100.0f;
+    TimeGUI::SetNextItemWidth(Max(60.0f, rightAvail - resetBtnW - zoomLabelW - 14.0f));
     if (TimeGUI::SliderFloat("Zoom", &zoomPercent, 10.0f, 500.0f, "%.0f%%"))
-        s_CanvasZoom = zoomPercent / 100.0f;
+        state.CanvasZoom = zoomPercent / 100.0f;
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Reset Zoom"))
+    if (EditorUtils::WarningIconButton("Reset Zoom", "Playback/RestartIcon", TEVector2(resetBtnW, 24.0f)))
     {
-        s_CanvasZoom = 1.0f;
+        state.CanvasZoom = 1.0f;
     }
 
-    TimeGUI::SliderFloat("UV Tiling", &s_UVTiling, 0.5f, 4.0f, "%.1fx");
+    TimeGUI::SetNextItemWidth(Max(60.0f, rightAvail - resetBtnW - tilingLabelW - 14.0f));
+    TimeGUI::SliderFloat("UV Tiling", &state.UVTiling, 0.5f, 4.0f, "%.1fx");
     TimeGUI::SameLine();
-    if (TimeGUI::Button("Reset Tiling"))
+    if (EditorUtils::WarningIconButton("Reset Tiling", "Playback/RestartIcon", TEVector2(resetBtnW, 24.0f)))
     {
-        s_UVTiling = 1.0f;
+        state.UVTiling = 1.0f;
     }
 
     TimeGUI::Separator();
 
     float previewW = (tex->GetWidth() > 0) ? (float)tex->GetWidth() : 256.0f;
     float previewH = (tex->GetHeight() > 0) ? (float)tex->GetHeight() : 256.0f;
-    TEVector2 displaySize = TEVector2(previewW * s_CanvasZoom, previewH * s_CanvasZoom);
-
-    TEVector4 tintCol = TEVector4(s_ChannelR ? 1.0f : 0.0f, s_ChannelG ? 1.0f : 0.0f, s_ChannelB ? 1.0f : 0.0f,
-                                  s_ChannelA ? 1.0f : 0.0f);
+    TEVector2 displaySize = TEVector2(previewW * state.CanvasZoom, previewH * state.CanvasZoom);
 
     TEVector2 canvasPos = TimeGUI::GetCursorScreenPos();
     auto drawList = TimeGUI::GetWindowDrawList();
@@ -191,9 +192,97 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         }
     }
 
-    // Render preview image with dynamic tiling UVs and channel tint mask
-    TimeGUI::Image((void *)(uintptr_t)tex->GetRendererID(), displaySize, TEVector2(0.0f, 0.0f),
-                   TEVector2(s_UVTiling, s_UVTiling), tintCol);
+    // Render preview image with explicit tiled quads so Wrap Mode & UV Tiling match across all graphics APIs
+    // (DX11/Vulkan/Metal ImGui backends bind their own clamp sampler, which would otherwise suppress tiling).
+    uintptr_t rendererID = (uintptr_t)tex->GetRendererID();
+    TimeGUI::Dummy(displaySize);
+    if (rendererID != 0)
+    {
+        uint32_t tintColU32 = TIMEGUI_COL32(state.ChannelR ? 255 : 0, state.ChannelG ? 255 : 0,
+                                            state.ChannelB ? 255 : 0, state.ChannelA ? 255 : 0);
+        void *texId = (void *)rendererID;
+        float tiling = Max(0.5f, state.UVTiling);
+        float tileW = displaySize.x / tiling;
+        float tileH = displaySize.y / tiling;
+        TextureWrapMode wrapMode = tex->GetWrapMode();
+        bool useNearest = (tex->GetFilterMode() == TextureFilterMode::Nearest);
+        if (useNearest)
+            drawList.SetSamplerNearest(true);
+
+        if (wrapMode == TextureWrapMode::ClampToEdge)
+        {
+            float mainW = Min(tileW, displaySize.x);
+            float mainH = Min(tileH, displaySize.y);
+            float mainU = Min(tiling, 1.0f);
+            float mainV = Min(tiling, 1.0f);
+            drawList.AddImage(texId, canvasPos, TEVector2(canvasPos.x + mainW, canvasPos.y + mainH),
+                              TEVector2(0.0f, 0.0f), TEVector2(mainU, mainV), tintColU32);
+            if (mainW < displaySize.x)
+            {
+                drawList.AddImage(texId, TEVector2(canvasPos.x + mainW, canvasPos.y),
+                                  TEVector2(canvasPos.x + displaySize.x, canvasPos.y + mainH), TEVector2(1.0f, 0.0f),
+                                  TEVector2(1.0f, mainV), tintColU32);
+            }
+            if (mainH < displaySize.y)
+            {
+                drawList.AddImage(texId, TEVector2(canvasPos.x, canvasPos.y + mainH),
+                                  TEVector2(canvasPos.x + mainW, canvasPos.y + displaySize.y), TEVector2(0.0f, 1.0f),
+                                  TEVector2(mainU, 1.0f), tintColU32);
+            }
+            if (mainW < displaySize.x && mainH < displaySize.y)
+            {
+                drawList.AddImage(texId, TEVector2(canvasPos.x + mainW, canvasPos.y + mainH),
+                                  TEVector2(canvasPos.x + displaySize.x, canvasPos.y + displaySize.y),
+                                  TEVector2(1.0f, 1.0f), TEVector2(1.0f, 1.0f), tintColU32);
+            }
+        }
+        else
+        {
+            bool mirrored = (wrapMode == TextureWrapMode::MirroredRepeat);
+            for (int ty = 0;; ++ty)
+            {
+                float y0 = ty * tileH;
+                if (y0 >= displaySize.y - 0.001f)
+                    break;
+                float y1 = Min(displaySize.y, y0 + tileH);
+                float fracY = (y1 - y0) / tileH;
+                float v0 = (mirrored && (ty % 2 == 1)) ? 1.0f : 0.0f;
+                float v1 = (mirrored && (ty % 2 == 1)) ? (1.0f - fracY) : fracY;
+
+                for (int tx = 0;; ++tx)
+                {
+                    float x0 = tx * tileW;
+                    if (x0 >= displaySize.x - 0.001f)
+                        break;
+                    float x1 = Min(displaySize.x, x0 + tileW);
+                    float fracX = (x1 - x0) / tileW;
+                    float u0 = (mirrored && (tx % 2 == 1)) ? 1.0f : 0.0f;
+                    float u1 = (mirrored && (tx % 2 == 1)) ? (1.0f - fracX) : fracX;
+
+                    drawList.AddImage(texId, TEVector2(canvasPos.x + x0, canvasPos.y + y0),
+                                      TEVector2(canvasPos.x + x1, canvasPos.y + y1), TEVector2(u0, v0),
+                                      TEVector2(u1, v1), tintColU32);
+                }
+            }
+        }
+        if (useNearest)
+            drawList.SetSamplerNearest(false);
+    }
+    else
+    {
+        const char *line1 = "Texture GPU Handle Unloaded";
+        const char *line2 = "(ID: 0)";
+        TEVector2 s1 = TimeGUI::CalcTextSize(line1);
+        TEVector2 s2 = TimeGUI::CalcTextSize(line2);
+        float cy = canvasPos.y + displaySize.y * 0.5f;
+        float cx = canvasPos.x + displaySize.x * 0.5f;
+        float boxW = Min(displaySize.x - 16.0f, Max(s1.x, s2.x) + 20.0f);
+        float boxH = s1.y + s2.y + 16.0f;
+        drawList.AddRectFilled(TEVector2(cx - boxW * 0.5f, cy - boxH * 0.5f),
+                               TEVector2(cx + boxW * 0.5f, cy + boxH * 0.5f), TIMEGUI_COL32(18, 20, 28, 225), 4.0f);
+        drawList.AddText(TEVector2(cx - s1.x * 0.5f, cy - s1.y - 1.0f), TIMEGUI_COL32(230, 95, 90, 255), line1);
+        drawList.AddText(TEVector2(cx - s2.x * 0.5f, cy + 2.0f), TIMEGUI_COL32(215, 130, 120, 235), line2);
+    }
 
     drawList.AddRect(canvasPos, TEVector2(canvasPos.x + displaySize.x, canvasPos.y + displaySize.y),
                      TIMEGUI_COL32(75, 120, 200, 220), 0.0f, 0, 1.5f);
@@ -202,26 +291,43 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Columns(1);
 }
 
+bool TextureAssetEditor::SaveTab(EditorTab &tab)
+{
+    auto tex = DynamicCastRef<Texture>(tab.LoadedAsset);
+    if (!tex)
+        return false;
+    TextureSerializer serializer(tex);
+    if (serializer.Serialize(tab.AssetPath))
+    {
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
+        return true;
+    }
+    return false;
+}
+
 void TextureAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/2D/TextureIcon", min, max);
+    /* Legacy procedural icon:
     float w = max.x - min.x;
     float h = max.y - min.y;
     float pad = w * 0.12f;
 
     // Outer Photo Frame in Slate Blue
-    dl.AddRectFilled(min, max, IM_COL32(50, 140, 230, 230), 4.0f);
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(50, 140, 230, 230), 4.0f);
     TEVector2 iMin(min.x + pad, min.y + pad);
     TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, IM_COL32(25, 30, 45, 255), 2.0f);
+    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(25, 30, 45, 255), 2.0f);
 
     // Sun
     dl.AddCircleFilled(TEVector2(iMin.x + (iMax.x - iMin.x) * 0.72f, iMin.y + (iMax.y - iMin.y) * 0.32f),
-                       (iMax.x - iMin.x) * 0.14f, IM_COL32(255, 220, 80, 255));
+                       (iMax.x - iMin.x) * 0.14f, TIMEGUI_COL32(255, 220, 80, 255));
     // Mountain Peak
     dl.AddTriangleFilled(TEVector2(iMin.x + (iMax.x - iMin.x) * 0.15f, iMax.y),
                          TEVector2(iMin.x + (iMax.x - iMin.x) * 0.50f, iMin.y + (iMax.y - iMin.y) * 0.40f),
-                         TEVector2(iMin.x + (iMax.x - iMin.x) * 0.85f, iMax.y), IM_COL32(60, 180, 140, 255));
+                         TEVector2(iMin.x + (iMax.x - iMin.x) * 0.85f, iMax.y), TIMEGUI_COL32(60, 180, 140, 255));
+    */
 }
 
 bool TextureAssetEditor::CanImportExtension(const TEString &sourceExt) const

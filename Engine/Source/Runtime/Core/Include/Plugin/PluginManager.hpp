@@ -10,15 +10,27 @@
 #endif
 #endif
 
+enum class EPluginState : uint8
+{
+    Shipping = 0,
+    Experimental = 1
+};
+
 struct PluginInfo
 {
     TEString Name;
     TEString Version;
     TEString Author = "TimeEngine Team";
     TEString Description;
-    bool Enabled = true;
-    TEString Path;        // Path to the .teplugin file
-    TEString LibraryPath; // Path to the compiled .dll
+    EPluginState State = EPluginState::Experimental; // Shipping | Experimental
+    TEString Category = "Engine";                    // "Engine" | "Project"
+    TEString SubCategory = "General";                // Configurable: "Editor", "Gameplay", "Audio", "Rendering", etc.
+    TEString DocsURL;                                // Optional documentation URL or local path
+    TEString Type = "Native"; // "Native" (.dll/.so), "Script" (.tscript + .tecomp), or "Content" (.tecomp + assets)
+    TEString EntryScript;     // Optional relative path (e.g. "Scripts/plugin_main.tscript")
+    bool Enabled = false;     // Controlled solely by active .teproj EnabledPlugins
+    TEString Path;            // Path to the .teplugin file
+    TEString LibraryPath;     // Path to the compiled .dll (if Native)
 };
 
 struct PluginProgressMessage
@@ -47,6 +59,7 @@ public:
 
     static void UnloadPlugin(const TEString &name);
     static void SetPluginEnabled(const TEString &name, bool enabled);
+    static void SyncWithProject(TERef<class Project> project);
 
     static TERef<IPlugin> GetPluginInstance(const TEString &name);
     static const TEArray<PluginInfo> &GetLoadedPlugins() { return s_LoadedPlugins; }
@@ -54,6 +67,13 @@ public:
 
     static void DiscoverPlugins();
     static bool ParsePluginDescriptor(const TEString &path, PluginInfo &outInfo);
+    static void AddCustomSearchDirectory(const TEString &dir);
+    static bool IsPluginLoaded(const TEString &name);
+    static bool IsPluginEnabled(const TEString &name);
+    static bool HasPendingRestart();
+    static bool CreateUserPlugin(const TEString &pluginsRootDir, const TEString &name, const TEString &author,
+                                 const TEString &description, const TEString &pluginType, bool includeSampleComponent,
+                                 TEString &outDescriptorPath);
 
 private:
     struct LoadedPluginInstance
@@ -72,4 +92,5 @@ private:
     inline static TEArray<PluginInfo> s_LoadedPlugins; // For public inspection
     inline static size_t s_NextLoadIndex = 0;
     inline static bool s_FullyLoaded = false;
+    inline static bool s_PendingRestart = false;
 };

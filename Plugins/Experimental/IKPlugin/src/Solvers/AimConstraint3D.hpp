@@ -2,12 +2,6 @@
 
 #include "MathEngine.hpp"
 #include "MathUtils.hpp"
-#include <algorithm>
-#include <cmath>
-
-namespace IK
-{
-
 class AimConstraint3D
 {
 public:
@@ -44,5 +38,3 @@ public:
         return TEQuat::FromMatrix(rotMat);
     }
 };
-
-} // namespace IK

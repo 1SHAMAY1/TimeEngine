@@ -16,7 +16,7 @@ static float s_DefaultFriction = 0.3f;
 static float s_DefaultRestitution = 0.0f;
 } // namespace
 
-void ProjectPhysicsSettings::OnDrawSettingsUI(Ref<EditorLayer> editor)
+void ProjectPhysicsSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
 {
     TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "2D Simulation Defaults");
     TimeGUI::Separator();

@@ -2,12 +2,6 @@
 
 #include "IIKSolver.hpp"
 #include "MathUtils.hpp"
-#include <algorithm>
-#include <cmath>
-
-namespace IK
-{
-
 class CCDIKSolver2D
 {
 public:
@@ -35,8 +29,8 @@ public:
                 if (lenEnd > 0.0001f && lenTarget > 0.0001f)
                 {
                     float cosAngle = Dot(toEnd, toTarget) / (lenEnd * lenTarget);
-                    cosAngle = std::clamp(cosAngle, -1.0f, 1.0f);
-                    float angle = std::acos(cosAngle);
+                    cosAngle = Clamp(cosAngle, -1.0f, 1.0f);
+                    float angle = Acos(cosAngle);
 
                     // Cross product to determine 2D sign
                     float crossZ = toEnd.x * toTarget.y - toEnd.y * toTarget.x;
@@ -44,14 +38,13 @@ public:
                         angle = -angle;
 
                     joints[i].Angle += angle;
-                    joints[i].Angle = std::clamp(joints[i].Angle, joints[i].MinAngle, joints[i].MaxAngle);
+                    joints[i].Angle = Clamp(joints[i].Angle, joints[i].MinAngle, joints[i].MaxAngle);
 
                     // Forward kinematics update from this joint down
                     for (size_t j = i + 1; j < joints.size(); ++j)
                     {
                         float a = joints[j - 1].Angle;
-                        joints[j].Position =
-                            joints[j - 1].Position + TEVector2(std::cos(a), std::sin(a)) * joints[j - 1].Length;
+                        joints[j].Position = joints[j - 1].Position + TEVector2(Cos(a), Sin(a)) * joints[j - 1].Length;
                     }
                     endEffector = joints.back().Position;
                 }
@@ -60,5 +53,3 @@ public:
         return true;
     }
 };
-
-} // namespace IK

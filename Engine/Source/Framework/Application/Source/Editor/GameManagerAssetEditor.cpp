@@ -1,155 +1,113 @@
 #include "PreRequisites.h"
 #include "GameManagerAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
-#include "Project/Project.hpp"
-#include "Utils/PlatformUtils.hpp"
-#include "Utils/TEFileSystem.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "TimeGUI.hpp"
 
-TE_REGISTER_ASSET_EDITOR(GameManagerAssetEditor)
-
-GameManagerAssetEditor::GameManagerAssetEditor() : m_CodeEdit("##GMCodeEdit")
+TERef<GameManagerAsset> GameManagerAssetEditor::GetOrCreateAsset(EditorTab &tab)
 {
-    m_CodeEdit.SetLanguage(ECodeLanguage::TScript);
+    auto *existing = m_Assets.Find(tab.AssetPath);
+    if (existing && *existing)
+    {
+        return *existing;
+    }
+    auto asset = CreateRef<GameManagerAsset>();
+    if (!tab.AssetPath.IsEmpty())
+    {
+        asset->LoadFromFile(tab.AssetPath);
+    }
+    m_Assets[tab.AssetPath] = asset;
+    return asset;
+}
+
+Asset *GameManagerAssetEditor::GetClassDefaultsAsset(EditorTab &tab) { return GetOrCreateAsset(tab).get(); }
+
+AssetComponentContainer *GameManagerAssetEditor::GetAssetComponentContainer(EditorTab &tab)
+{
+    auto asset = GetOrCreateAsset(tab);
+    return asset ? &asset->GetComponents() : nullptr;
+}
+
+bool GameManagerAssetEditor::LoadSource(EditorTab &tab, TEString &outSource)
+{
+    auto asset = GetOrCreateAsset(tab);
+    if (asset && !asset->GetSourceText().IsEmpty())
+    {
+        outSource = asset->GetSourceText();
+        return true;
+    }
+    return false;
+}
+
+bool GameManagerAssetEditor::SaveSource(EditorTab &tab, const TEString &source)
+{
+    auto asset = GetOrCreateAsset(tab);
+    if (!asset || tab.AssetPath.IsEmpty())
+        return false;
+
+    asset->SetSourceText(source);
+    return asset->SaveToFile(tab.AssetPath);
+}
+
+TEString GameManagerAssetEditor::CreateDefaultTemplate(const TEString &name) const
+{
+    TEString s;
+    s += "// GameManager - " + name + "\n";
+    s += "// Variables are declared in the Variables panel (Bottom-Left).\n";
+    s += "// ECS components are managed in the ECS Hierarchy (Top-Left).\n\n";
+    s += "on_ready() {\n";
+    s += "    Score = 0;\n";
+    s += "}\n\n";
+    s += "on_update(dt) {\n";
+    s += "    if (MatchDuration > 0.0) {\n";
+    s += "        MatchDuration = MatchDuration - dt;\n";
+    s += "    }\n";
+    s += "}\n";
+    return s;
+}
+
+void GameManagerAssetEditor::OnInitPreviewScene(EditorTab &tab, DualViewTabState &state)
+{
+    // Starts with Root only (no self-referential GameManagerComponent)
+    state.SelectedComponentClass = "";
+    AppendOutputLog(state, "[GameManager] Ready");
+}
+
+void GameManagerAssetEditor::OnInitVariables(EditorTab &tab, DualViewTabState &state)
+{
+    if (!state.Variables.IsEmpty())
+        return;
+
+    DualViewVariable matchDuration;
+    matchDuration.Name = "MatchDuration";
+    matchDuration.TypeName = "float";
+    matchDuration.Value = DataPropertyValue::CreateDefaultForType("float");
+    matchDuration.Value.FloatVal = 180.0f;
+    state.Variables.Add(matchDuration);
+
+    DualViewVariable score;
+    score.Name = "Score";
+    score.TypeName = "int";
+    score.Value = DataPropertyValue::CreateDefaultForType("int");
+    score.Value.IntVal = 0;
+    state.Variables.Add(score);
+}
+
+void GameManagerAssetEditor::OnDrawBottomRight(EditorTab &tab, DualViewTabState &state)
+{
+    if (!state.SelectedComponentClass.IsEmpty())
+    {
+        DrawSelectedComponentInspector(tab, state);
+        return;
+    }
+
+    DrawClassDefaults(tab, state);
 }
 
 void GameManagerAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    float w = max.x - min.x;
-    float pad = w * 0.12f;
-
-    // Card background in Warm Amber / Gold
-    dl.AddRectFilled(min, max, IM_COL32(225, 160, 30, 230), 4.0f);
-    TEVector2 iMin(min.x + pad, min.y + pad);
-    TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, IM_COL32(32, 28, 22, 255), 2.0f);
-
-    // Geometric Crown / Command Crest
-    float cx = (iMin.x + iMax.x) * 0.5f;
-    float cy = (iMin.y + iMax.y) * 0.5f;
-
-    // Base bar of crown
-    dl.AddRectFilled(TEVector2(cx - 10.0f, cy + 2.0f), TEVector2(cx + 10.0f, cy + 6.0f), IM_COL32(245, 195, 45, 255),
-                     1.0f);
-
-    // Crown peaks (3 triangles)
-    dl.AddTriangleFilled(TEVector2(cx - 10.0f, cy + 2.0f), TEVector2(cx - 9.0f, cy - 6.0f),
-                         TEVector2(cx - 3.0f, cy + 2.0f), IM_COL32(245, 195, 45, 255));
-    dl.AddTriangleFilled(TEVector2(cx - 4.5f, cy + 2.0f), TEVector2(cx, cy - 9.0f), TEVector2(cx + 4.5f, cy + 2.0f),
-                         IM_COL32(255, 225, 90, 255));
-    dl.AddTriangleFilled(TEVector2(cx + 3.0f, cy + 2.0f), TEVector2(cx + 9.0f, cy - 6.0f),
-                         TEVector2(cx + 10.0f, cy + 2.0f), IM_COL32(245, 195, 45, 255));
+    UIIconAtlas::Get().DrawIcon(dl, "Assets/Gameplay/GameManagerIcon", min, max);
 }
 
-void GameManagerAssetEditor::DrawEditor(EditorTab &tab)
-{
-    auto gmAsset = std::dynamic_pointer_cast<GameManagerAsset>(tab.LoadedAsset);
-    if (!gmAsset)
-    {
-        gmAsset = CreateRef<GameManagerAsset>();
-        gmAsset->LoadFromFile(tab.AssetPath);
-        tab.LoadedAsset = gmAsset;
-    }
-    if (!gmAsset)
-    {
-        TimeGUI::TextColored(TEColor(1.0f, 0.3f, 0.3f, 1.0f), "Failed to load GameManager asset.");
-        return;
-    }
-
-    if (m_LastLoadedPath != tab.AssetPath)
-    {
-        m_CodeEdit.SetText(gmAsset->GetSourceText());
-        m_LastLoadedPath = tab.AssetPath;
-
-        m_CodeEdit.OnTextChanged = [&tab, gmAsset](const TEString &newText)
-        {
-            gmAsset->SetSourceText(newText);
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        };
-    }
-
-    // Top Header & Save Button
-    TimeGUI::TextColored(TEColor(0.85f, 0.88f, 0.92f, 1.0f), "Game Manager: %s", gmAsset->GetName().c_str());
-    TimeGUI::SameLine();
-    TimeGUI::TextDisabled("(%s)", tab.AssetPath.c_str());
-
-    TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 110.0f);
-    if (TimeGUI::Button("Save Asset", TEVector2(95.0f, 24.0f)))
-    {
-        gmAsset->SetSourceText(m_CodeEdit.GetText());
-        gmAsset->SaveToFile(tab.AssetPath);
-        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
-    }
-
-    TimeGUI::Separator();
-
-    // Linkage Section
-    TimeGUI::TextColored(TEColor(1.0f, 0.8f, 0.2f, 1.0f), "Gameplay Bindings");
-
-    // Player Asset Dropdown Picker
-    TEString currentPlayer = gmAsset->GetPlayerAssetPath();
-    TEString playerPreview = currentPlayer.empty() ? "[None]" : currentPlayer.GetFilename();
-
-    if (TimeGUI::BeginCombo("Default Player Asset (.teplayer)", playerPreview.c_str()))
-    {
-        if (TimeGUI::Selectable("[None]", currentPlayer.empty()))
-        {
-            gmAsset->SetPlayerAssetPath("");
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
-
-        TEString assetDir = Project::GetAssetDirectory();
-        if (!assetDir.empty() && TEFileSystem::Exists(assetDir))
-        {
-            TEArray<TEString> playerFiles = TEFileSystem::GetFiles(assetDir, ".teplayer", true);
-            for (const auto &filePath : playerFiles)
-            {
-                TEString filename = filePath.GetFilename();
-                bool isSelected = (currentPlayer == filePath || currentPlayer == filename);
-                if (TimeGUI::Selectable(filename.c_str(), isSelected))
-                {
-                    gmAsset->SetPlayerAssetPath(filePath);
-                    AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-                }
-            }
-        }
-        TimeGUI::EndCombo();
-    }
-
-    // Controller Asset Dropdown Picker
-    TEString currentController = gmAsset->GetControllerAssetPath();
-    TEString controllerPreview = currentController.empty() ? "[None]" : currentController.GetFilename();
-
-    if (TimeGUI::BeginCombo("Default Controller Asset (.tecontroller)", controllerPreview.c_str()))
-    {
-        if (TimeGUI::Selectable("[None]", currentController.empty()))
-        {
-            gmAsset->SetControllerAssetPath("");
-            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        }
-
-        TEString assetDir = Project::GetAssetDirectory();
-        if (!assetDir.empty() && TEFileSystem::Exists(assetDir))
-        {
-            TEArray<TEString> controllerFiles = TEFileSystem::GetFiles(assetDir, ".tecontroller", true);
-            for (const auto &filePath : controllerFiles)
-            {
-                TEString filename = filePath.GetFilename();
-                bool isSelected = (currentController == filePath || currentController == filename);
-                if (TimeGUI::Selectable(filename.c_str(), isSelected))
-                {
-                    gmAsset->SetControllerAssetPath(filePath);
-                    AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-                }
-            }
-        }
-        TimeGUI::EndCombo();
-    }
-
-    TimeGUI::Separator();
-
-    // Embedded TScript Code Editor
-    TimeGUI::TextColored(TEColor(0.2f, 0.8f, 1.0f, 1.0f), "Game Manager Script Logic (TScript)");
-    m_CodeEdit.DrawSelf();
-}
+TE_REGISTER_ASSET_EDITOR(GameManagerAssetEditor);

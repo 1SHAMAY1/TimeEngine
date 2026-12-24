@@ -2,15 +2,9 @@
 #include "ShortcutManager.hpp"
 #include "Log.h"
 #include "Input.hpp"
-#include <algorithm>
-#include <sstream>
-
-#include <atomic>
-#include <mutex>
-
-static std::mutex s_ShortcutMutex;
-static std::mutex s_ListenerMutex;
-static std::atomic<bool> s_IsShutdown{false};
+static TEMutex s_ShortcutMutex;
+static TEMutex s_ListenerMutex;
+static TEAtomic<bool> s_IsShutdown{false};
 
 TEString ShortcutManager::s_ActiveContext = "Global";
 
@@ -28,12 +22,16 @@ TEMap<TEString, ShortcutListenerFn> &ShortcutManager::GetListeners()
 
 void ShortcutManager::Shutdown()
 {
-    s_IsShutdown.store(true, std::memory_order_seq_cst);
+    s_IsShutdown.store(true);
     {
-        std::lock_guard<std::mutex> lock(s_ListenerMutex);
+        TELockGuard<TEMutex> lock(s_ListenerMutex);
         GetListeners().clear();
     }
-    TE_CORE_INFO("[ShortcutManager] Shutdown complete. Listeners cleared.");
+    {
+        TELockGuard<TEMutex> lock(s_ShortcutMutex);
+        GetRegistry().clear();
+    }
+    TE_CORE_INFO("[ShortcutManager] Shutdown complete. Listeners and registry cleared.");
 }
 
 ShortcutAutoRegister::ShortcutAutoRegister(const char *id, const TEString &name, const TEString &category,
@@ -58,7 +56,7 @@ bool ShortcutManager::RegisterShortcut(const Shortcut &shortcut)
         return false;
     }
 
-    std::lock_guard<std::mutex> lock(s_ShortcutMutex);
+    TELockGuard<TEMutex> lock(s_ShortcutMutex);
     auto &reg = GetRegistry();
     reg[shortcut.ID] = shortcut;
     return true;
@@ -66,7 +64,7 @@ bool ShortcutManager::RegisterShortcut(const Shortcut &shortcut)
 
 bool ShortcutManager::UnregisterShortcut(const TEString &id)
 {
-    std::lock_guard<std::mutex> lock(s_ShortcutMutex);
+    TELockGuard<TEMutex> lock(s_ShortcutMutex);
     auto &reg = GetRegistry();
     auto it = reg.find(id);
     if (it != reg.end())
@@ -79,7 +77,7 @@ bool ShortcutManager::UnregisterShortcut(const TEString &id)
 
 bool ShortcutManager::RemapShortcut(const TEString &id, KeyCode newKey, KeyModifier newMods)
 {
-    std::lock_guard<std::mutex> lock(s_ShortcutMutex);
+    TELockGuard<TEMutex> lock(s_ShortcutMutex);
     auto &reg = GetRegistry();
     auto it = reg.find(id);
     if (it != reg.end())
@@ -96,25 +94,25 @@ bool ShortcutManager::RemapShortcut(const TEString &id, KeyCode newKey, KeyModif
 void ShortcutManager::Clear()
 {
     {
-        std::lock_guard<std::mutex> lock(s_ShortcutMutex);
+        TELockGuard<TEMutex> lock(s_ShortcutMutex);
         GetRegistry().clear();
     }
     {
-        std::lock_guard<std::mutex> lock(s_ListenerMutex);
+        TELockGuard<TEMutex> lock(s_ListenerMutex);
         GetListeners().clear();
     }
 }
 
 bool ShortcutManager::HasShortcut(const TEString &id)
 {
-    std::lock_guard<std::mutex> lock(s_ShortcutMutex);
+    TELockGuard<TEMutex> lock(s_ShortcutMutex);
     const auto &reg = GetRegistry();
     return reg.find(id) != reg.end();
 }
 
 const Shortcut *ShortcutManager::GetShortcut(const TEString &id)
 {
-    std::lock_guard<std::mutex> lock(s_ShortcutMutex);
+    TELockGuard<TEMutex> lock(s_ShortcutMutex);
     const auto &reg = GetRegistry();
     auto it = reg.find(id);
     if (it != reg.end())
@@ -124,7 +122,7 @@ const Shortcut *ShortcutManager::GetShortcut(const TEString &id)
 
 TEArray<Shortcut> ShortcutManager::GetAllShortcuts()
 {
-    std::lock_guard<std::mutex> lock(s_ShortcutMutex);
+    TELockGuard<TEMutex> lock(s_ShortcutMutex);
     TEArray<Shortcut> result;
     const auto &reg = GetRegistry();
     result.Reserve(reg.size());
@@ -137,7 +135,7 @@ TEArray<Shortcut> ShortcutManager::GetAllShortcuts()
 
 TEArray<Shortcut> ShortcutManager::GetShortcutsByCategory(const TEString &category)
 {
-    std::lock_guard<std::mutex> lock(s_ShortcutMutex);
+    TELockGuard<TEMutex> lock(s_ShortcutMutex);
     TEArray<Shortcut> result;
     const auto &reg = GetRegistry();
     for (const auto &pair : reg)
@@ -150,7 +148,7 @@ TEArray<Shortcut> ShortcutManager::GetShortcutsByCategory(const TEString &catego
 
 TEArray<Shortcut> ShortcutManager::GetShortcutsByContext(const TEString &context)
 {
-    std::lock_guard<std::mutex> lock(s_ShortcutMutex);
+    TELockGuard<TEMutex> lock(s_ShortcutMutex);
     TEArray<Shortcut> result;
     const auto &reg = GetRegistry();
     for (const auto &pair : reg)
@@ -163,20 +161,20 @@ TEArray<Shortcut> ShortcutManager::GetShortcutsByContext(const TEString &context
 
 void ShortcutManager::AddListener(const TEString &listenerName, ShortcutListenerFn listener)
 {
-    if (listenerName.empty() || !listener)
+    if (listenerName.empty() || !listener || s_IsShutdown.load())
         return;
-    std::lock_guard<std::mutex> lock(s_ListenerMutex);
-    if (s_IsShutdown.load(std::memory_order_relaxed))
+    TELockGuard<TEMutex> lock(s_ListenerMutex);
+    if (s_IsShutdown.load())
         return;
     GetListeners()[listenerName] = listener;
 }
 
 void ShortcutManager::RemoveListener(const TEString &listenerName)
 {
-    if (listenerName.empty())
+    if (listenerName.empty() || s_IsShutdown.load())
         return;
-    std::lock_guard<std::mutex> lock(s_ListenerMutex);
-    if (s_IsShutdown.load(std::memory_order_relaxed))
+    TELockGuard<TEMutex> lock(s_ListenerMutex);
+    if (s_IsShutdown.load())
         return;
     auto &listeners = GetListeners();
     auto it = listeners.find(listenerName);
@@ -188,18 +186,18 @@ void ShortcutManager::RemoveListener(const TEString &listenerName)
 
 bool ShortcutManager::BroadcastShortcut(const TEString &shortcutId)
 {
-    if (shortcutId.empty() || s_IsShutdown.load(std::memory_order_relaxed))
+    if (shortcutId.empty() || s_IsShutdown.load())
         return false;
 
     TEArray<ShortcutListenerFn> activeListeners;
     {
-        std::lock_guard<std::mutex> lock(s_ListenerMutex);
-        if (s_IsShutdown.load(std::memory_order_relaxed))
+        TELockGuard<TEMutex> lock(s_ListenerMutex);
+        if (s_IsShutdown.load())
             return false;
         for (const auto &pair : GetListeners())
         {
             if (pair.second)
-                activeListeners.push_back(pair.second);
+                activeListeners.Add(pair.second);
         }
     }
 
@@ -381,7 +379,7 @@ KeyModifier ShortcutManager::QueryCurrentModifiers()
 
 bool ShortcutManager::ProcessKeyPressed(KeyCode key, KeyModifier mods, const TEString &activeContext)
 {
-    if (key == 0 || s_IsShutdown.load(std::memory_order_relaxed))
+    if (key == 0 || s_IsShutdown.load())
         return false;
 
     // Modifiers alone shouldn't trigger shortcuts directly
@@ -395,7 +393,7 @@ bool ShortcutManager::ProcessKeyPressed(KeyCode key, KeyModifier mods, const TES
 
     TEArray<Shortcut> matchingShortcuts;
     {
-        std::lock_guard<std::mutex> lock(s_ShortcutMutex);
+        TELockGuard<TEMutex> lock(s_ShortcutMutex);
         auto &reg = GetRegistry();
         for (const auto &pair : reg)
         {
@@ -452,7 +450,9 @@ const TEString &ShortcutManager::GetActiveContext() { return s_ActiveContext; }
 // ---------------------------------------------------------------------------
 // Static Persistent Core Shortcuts Registration
 // ---------------------------------------------------------------------------
-TE_REGISTER_SHORTCUT(Editor_SaveAll, "Save All Content", "File", "Global", Key::S, KeyModifier::Ctrl);
+TE_REGISTER_SHORTCUT(Editor_Save, "Save Current", "File", "Global", Key::S, KeyModifier::Ctrl);
+TE_REGISTER_SHORTCUT(Editor_SaveAll, "Save All Content", "File", "Global", Key::S,
+                     KeyModifier::Ctrl | KeyModifier::Shift);
 TE_REGISTER_SHORTCUT(Editor_Undo, "Undo", "Edit", "Global", Key::Z, KeyModifier::Ctrl);
 TE_REGISTER_SHORTCUT(Editor_Redo, "Redo", "Edit", "Global", Key::Y, KeyModifier::Ctrl);
 TE_REGISTER_SHORTCUT(Editor_SelectAll, "Select All", "Edit", "Global", Key::A, KeyModifier::Ctrl);
@@ -466,3 +466,7 @@ TE_REGISTER_SHORTCUT(Editor_GizmoNone, "Gizmo: None", "Viewport", "Editor", Key:
 TE_REGISTER_SHORTCUT(Editor_GizmoTranslate, "Gizmo: Translate", "Viewport", "Editor", Key::W, KeyModifier::None);
 TE_REGISTER_SHORTCUT(Editor_GizmoRotate, "Gizmo: Rotate", "Viewport", "Editor", Key::E, KeyModifier::None);
 TE_REGISTER_SHORTCUT(Editor_GizmoScale, "Gizmo: Scale", "Viewport", "Editor", Key::R, KeyModifier::None);
+TE_REGISTER_SHORTCUT(Editor_Play, "Play / Start Simulation", "Simulation", "Editor", Key::B, KeyModifier::Ctrl);
+TE_REGISTER_SHORTCUT(Editor_Pause, "Pause / Resume Simulation", "Simulation", "Editor", Key::P, KeyModifier::Ctrl);
+TE_REGISTER_SHORTCUT(Editor_Stop, "Stop Simulation / Exit Play Mode", "Simulation", "Editor", Key::Escape,
+                     KeyModifier::None);

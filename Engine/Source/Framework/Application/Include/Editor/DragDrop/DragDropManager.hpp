@@ -26,7 +26,7 @@ public:
     // Target Execution (Call when hovering over a drop target zone/window)
     // -------------------------------------------------------------------------
     static bool ExecuteTarget(const TEString &targetContextId, void *userData = nullptr,
-                              Ref<EditorLayer> editor = nullptr, const TEString &allowedPayloadType = "");
+                              TERef<EditorLayer> editor = nullptr, const TEString &allowedPayloadType = "");
 
     // -------------------------------------------------------------------------
     // UI Feedback Helpers
@@ -43,5 +43,5 @@ public:
     static TEArray<uint64_t> DecodeEntityArray(const void *data, size_t size);
 
     static bool ValidateExtension(const TEString &path, const TEString &expectedExtensions);
-    static bool IsDescendantOf(Ref<Scene> scene, uint64_t candidateChildId, uint64_t candidateParentId);
+    static bool IsDescendantOf(TERef<Scene> scene, uint64_t candidateChildId, uint64_t candidateParentId);
 };

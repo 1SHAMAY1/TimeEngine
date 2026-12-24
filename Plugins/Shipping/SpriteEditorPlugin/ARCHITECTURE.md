@@ -3,7 +3,7 @@
 The `SpriteEditorPlugin` is a standalone 2D sprite creation, pixel art studio, and vector path editing plugin for TimeEngine.
 
 > [!NOTE]
-> In short, **SpriteEditorPlugin** provides an in-engine creative studio for 2D game development without cluttering the core engine runtime. It features a Piskel-inspired multi-frame pixel art studio, bezier/polygonal vector shape tools, Godot-style procedural live code scripting, and headless/dialog PNG sprite sheet export pipelines.
+> In short, **SpriteEditorPlugin** provides an in-engine creative studio for 2D game development without cluttering the core engine runtime. It features a Piskel-inspired multi-frame pixel art studio, bezier/polygonal vector shape tools, and headless/dialog PNG sprite sheet export pipelines.
 
 ---
 
@@ -18,7 +18,6 @@ flowchart TD
     subgraph Modular Submodes
         Mode --> SubPixel["PixelPaintSubmode (Piskel Studio)"]
         Mode --> SubVector["VectorEditorSubmode (Shapes & Paths)"]
-        Mode --> SubCode["CodeEditorSubmode (Procedural Scripting)"]
     end
 
     subgraph AI & Network Automation
@@ -39,12 +38,11 @@ Engine/Plugins/SpriteEditorPlugin/
     ├── SpriteEditorLayer.hpp/.cpp    # Standalone editor layer & toolbar
     ├── SpriteMode.hpp/.cpp           # State controller & undo/redo manager
     ├── SpriteEditorTypes.hpp         # PixelLayer, PixelFrame, and Vector structs
-    ├── SpriteModeLibrary.hpp         # Procedural function definitions
+    ├── SpriteEditorUtils.hpp         # Shared raster, 9-slice, outline & palette utilities
     ├── Submodes/
     │   ├── ISubmode.hpp              # Base lifecycle interface for submodes
     │   ├── PixelPaintSubmode.hpp/.cpp# Piskel-style pixel art & animation studio
-    │   ├── VectorEditorSubmode.hpp/.cpp # Vector shapes, anchors & boolean operations
-    │   └── CodeEditorSubmode.hpp/.cpp# Procedural code editor & keyword inspector
+    │   └── VectorEditorSubmode.hpp/.cpp # Vector shapes, anchors & boolean operations
     ├── Dialogs/
     │   └── SpriteExportLayer.hpp/.cpp# Standalone PNG & Spritesheet export layer
     └── MCP/

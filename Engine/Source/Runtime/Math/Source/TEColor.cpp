@@ -5,8 +5,6 @@
 #endif
 #include "RendererContext.hpp"
 #include "MathUtils.hpp"
-#include <cmath>
-#include <iomanip>
 
 TEColor::TEColor() : r(0.0f), g(0.0f), b(0.0f), a(1.0f) {}
 
@@ -24,6 +22,8 @@ TEColor &TEColor::operator=(const TEVector4 &color)
     a = color.w;
     return *this;
 }
+
+TEVector4 TEColor::ToVector4() const { return TEVector4(r, g, b, a); }
 
 const TEColor &TEColor::Red()
 {
@@ -111,9 +111,9 @@ const TEColor &TEColor::Transparent()
 
 TEColor TEColor::ToLinear(const TEColor &srgb)
 {
-    float linR = std::pow(srgb.r, 2.2f);
-    float linG = std::pow(srgb.g, 2.2f);
-    float linB = std::pow(srgb.b, 2.2f);
+    float linR = Pow(srgb.r, 2.2f);
+    float linG = Pow(srgb.g, 2.2f);
+    float linB = Pow(srgb.b, 2.2f);
     return TEColor(linR, linG, linB, srgb.a);
 }
 
@@ -123,18 +123,12 @@ TEColor TEColor::FromHex(const TEString &hex)
 
     if (hex.Length() == 7 || hex.Length() == 9)
     {
-        try
+        r = (unsigned int)::strtoul(hex.Mid(1, 2).c_str(), nullptr, 16);
+        g = (unsigned int)::strtoul(hex.Mid(3, 2).c_str(), nullptr, 16);
+        b = (unsigned int)::strtoul(hex.Mid(5, 2).c_str(), nullptr, 16);
+        if (hex.Length() == 9)
         {
-            r = std::stoul(hex.Mid(1, 2).c_str(), nullptr, 16);
-            g = std::stoul(hex.Mid(3, 2).c_str(), nullptr, 16);
-            b = std::stoul(hex.Mid(5, 2).c_str(), nullptr, 16);
-            if (hex.Length() == 9)
-            {
-                a = std::stoul(hex.Mid(7, 2).c_str(), nullptr, 16);
-            }
-        }
-        catch (...)
-        {
+            a = (unsigned int)::strtoul(hex.Mid(7, 2).c_str(), nullptr, 16);
         }
     }
 

@@ -28,9 +28,12 @@ struct ActionKeyMapping
     InputModifier Modifier;
 };
 
+TE_CLASS()
 class TE_API InputMappingContext : public Asset
 {
 public:
+    GENERATED_BODY(InputMappingContext)
+
     InputMappingContext() = default;
     InputMappingContext(const TEString &name) : ContextName(name) {}
     virtual ~InputMappingContext() override = default;
@@ -50,7 +53,6 @@ public:
     }
     virtual const TEString &GetName() const override { return ContextName; }
     virtual const TEString &GetHoverDescription() const override { return ContextName; }
-    virtual TEString GetDefaultExtension() const override { return ".teimc"; }
     virtual TERef<Asset> Clone() const override { return CreateRef<InputMappingContext>(*this); }
 
     bool SaveToFile(const TEString &filepath) const;

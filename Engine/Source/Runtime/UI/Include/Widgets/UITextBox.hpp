@@ -1,7 +1,6 @@
 #pragma once
 
 #include "UIWidget.hpp"
-#include <functional>
 
 enum class ETextBoxMode
 {
@@ -61,10 +60,10 @@ public:
     const TEOption<float> &GetCustomRounding() const { return m_CustomRounding; }
 
     // Event Delegates
-    std::function<void(const TEString &)> OnTextChanged;
-    std::function<void(const TEString &)> OnEnterPressed;
-    std::function<void()> OnFocusGained;
-    std::function<void()> OnFocusLost;
+    TEFunction<void(const TEString &)> OnTextChanged;
+    TEFunction<void(const TEString &)> OnEnterPressed;
+    TEFunction<void()> OnFocusGained;
+    TEFunction<void()> OnFocusLost;
 
 private:
     void SetupShortcutListener();

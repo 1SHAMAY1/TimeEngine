@@ -1,7 +1,6 @@
-﻿#pragma once
+#pragma once
 #include "Layers/Layer.hpp"
 #include "Layers/ProfilingLayer.hpp"
-#include <memory>
 
 class TE_API ProfilingButtonLayer : public Layer
 {
@@ -11,7 +10,7 @@ public:
 
     virtual void OnAttach() override;
     virtual void OnDetach() override;
-    virtual void OnUpdate() override;
+    virtual void OnUpdate(Timestep ts) override;
     virtual void OnTimeGUIRender() override;
     virtual void OnEvent(Event &event) override;
 

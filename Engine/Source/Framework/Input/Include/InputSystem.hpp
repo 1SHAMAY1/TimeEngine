@@ -2,8 +2,6 @@
 #include "InputComponent.hpp"
 #include "InputMappingContext.hpp"
 #include "InputRemapper.hpp"
-#include <memory>
-#include <vector>
 
 class TE_API InputSystem
 {

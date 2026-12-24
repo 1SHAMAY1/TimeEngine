@@ -40,7 +40,7 @@ bool SweepLine2DComponent::PerformSweep(Scene *scene)
 void SweepLine2DComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel,
                                     const TERef<Material> &material) const
 {
-    if (!renderer || !Enabled)
+    if (!renderer || !Enabled || !DrawDebug)
         return;
 
     TEVector4 start4 = worldModel * TEVector4(0.0f, 0.0f, 0.0f, 1.0f);
@@ -56,5 +56,5 @@ void SweepLine2DComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &world
     TEVector2 end = HitResult.Hit ? HitResult.Point : (start + dir * Length);
     TEColor rayColor = HitResult.Hit ? TEColor(1.0f, 0.2f, 0.2f, 1.0f) : TEColor(0.2f, 1.0f, 0.2f, 0.8f);
 
-    renderer->SubmitLine(start, end, 2.0f, rayColor);
+    renderer->DrawLine(start, end, 0.05f, rayColor);
 }

@@ -1,0 +1,25 @@
+SoundSynth: Inst_CathedralOrgan
+EngineMode: Additive
+Waveform: Sine
+UnisonVoices: 1
+SubOscMix: 0.50
+NoiseMix: 0.02
+Attack: 0.08
+Decay: 0.20
+Sustain: 0.95
+Release: 1.80
+FilterType: LowPass
+FilterCutoff: 6400.0
+FilterResonance: 0.60
+Drive: 0.10
+ChorusMix: 0.25
+ReverbRoomSize: 0.96
+ReverbDamping: 0.25
+ReverbMix: 0.65
+MasterGain: 0.85
+---TSCRIPT---
+// Grand cathedral pipe organ
+func OnNoteOn(midiNote, velocity)
+{
+    SetParam("ReverbMix", 0.65)
+}

@@ -1,0 +1,9 @@
+StringTable: ST_UI_Common
+DefaultCulture: en-US
+EntryCount: 6
+Entry: UI|PlayButton|en-US|Play Game|Main menu play button
+Entry: UI|SettingsTitle|en-US|Settings|Settings screen header
+Entry: UI|QuitButton|en-US|Quit|Exit game button
+Entry: HUD|HealthLabel|en-US|Health|HUD health bar label
+Entry: HUD|ScoreLabel|en-US|Score|HUD score counter label
+Entry: Pause|ResumeButton|en-US|Resume|Resume gameplay button

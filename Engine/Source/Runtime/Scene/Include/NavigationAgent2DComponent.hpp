@@ -4,20 +4,22 @@
 #include "ComponentRegistry.hpp"
 #include "MovementComponentBase.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "Navigation Agent 2D Component")
 class TE_API NavigationAgent2DComponent : public MovementComponentBase
 {
 public:
-    TEPROPERTY()
+    GENERATED_BODY(NavigationAgent2DComponent)
+
+    TE_PROPERTY()
     float StoppingDistance = 8.0f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     float PathUpdateInterval = 0.25f;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     bool AvoidanceEnabled = true;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     TEVector2 TargetPosition = {0.0f, 0.0f};
 
     NavigationAgent2DComponent() = default;
@@ -33,7 +35,6 @@ public:
 
     virtual void UpdateMovement(float dt) override;
 
-    inline static const TEString StaticClassName = "NavigationAgent2DComponent";
     virtual TEString GetClassName() const override { return StaticClassName; }
 
 private:
@@ -48,11 +49,6 @@ private:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(NavigationAgent2DComponent, "Navigation Agent 2D Component")
-T_REGISTER_PROPERTY(NavigationAgent2DComponent, float, MaxSpeed, "Max Speed")
-T_REGISTER_PROPERTY(NavigationAgent2DComponent, float, StoppingDistance, "Stopping Distance")
-T_REGISTER_PROPERTY(NavigationAgent2DComponent, float, PathUpdateInterval, "Path Update Interval")
-T_REGISTER_PROPERTY(NavigationAgent2DComponent, bool, AvoidanceEnabled, "Avoidance Enabled")
-T_REGISTER_PRESET(NavigationAgent2D, "Navigation Agent 2D", "AI",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<NavigationAgent2DComponent>(id); })
+TE_REGISTER_PRESET(NavigationAgent2D, "Navigation Agent 2D", "AI",
+                   [](EntityID id, EntityManager *em) { em->AddComponent<NavigationAgent2DComponent>(id); })
 #endif

@@ -187,7 +187,91 @@ void DirectX11Framebuffer::Resize(uint32_t width, uint32_t height)
     Invalidate();
 }
 
-uintptr_t DirectX11Framebuffer::GetColorAttachmentRendererID() const
+uintptr_t DirectX11Framebuffer::GetColorAttachmentRendererID(uint32_t index) const
 {
+    (void)index;
     return reinterpret_cast<uintptr_t>(m_ShaderResourceView);
+}
+
+int DirectX11Framebuffer::ReadPixel(uint32_t attachmentIndex, int x, int y)
+{
+    if (x < 0 || y < 0 || static_cast<uint32_t>(x) >= m_Specification.Width ||
+        static_cast<uint32_t>(y) >= m_Specification.Height)
+    {
+        return -1;
+    }
+    TEArray<uint8> pixels;
+    if (!ReadPixels(attachmentIndex, pixels))
+        return -1;
+    size_t offset = (static_cast<size_t>(y) * m_Specification.Width + static_cast<size_t>(x)) * 4;
+    if (offset + 3 >= pixels.Num())
+        return -1;
+    return static_cast<int>(pixels[offset]) | (static_cast<int>(pixels[offset + 1]) << 8) |
+           (static_cast<int>(pixels[offset + 2]) << 16) | (static_cast<int>(pixels[offset + 3]) << 24);
+}
+
+bool DirectX11Framebuffer::ReadPixels(uint32_t attachmentIndex, TEArray<uint8> &outRGBA)
+{
+    (void)attachmentIndex;
+    ID3D11Device *device = DX11Context::Get().Device;
+    ID3D11DeviceContext *context = DX11Context::Get().DeviceContext;
+    if (!device || !context || !m_ColorTexture || m_Specification.Width == 0 || m_Specification.Height == 0)
+    {
+        TE_CORE_ERROR(
+            "[DirectX11Framebuffer::ReadPixels] Invalid state: device={0}, context={1}, tex={2}, size={3}x{4}",
+            device != nullptr, context != nullptr, m_ColorTexture != nullptr, m_Specification.Width,
+            m_Specification.Height);
+        return false;
+    }
+
+    D3D11_TEXTURE2D_DESC stagingDesc{};
+    m_ColorTexture->GetDesc(&stagingDesc);
+    stagingDesc.Usage = D3D11_USAGE_STAGING;
+    stagingDesc.BindFlags = 0;
+    stagingDesc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    stagingDesc.MiscFlags = 0;
+
+    ID3D11Texture2D *stagingTex = nullptr;
+    HRESULT hr = device->CreateTexture2D(&stagingDesc, nullptr, &stagingTex);
+    if (FAILED(hr) || !stagingTex)
+    {
+        TE_CORE_ERROR("[DirectX11Framebuffer::ReadPixels] CreateTexture2D staging failed: 0x{0:x}",
+                      static_cast<uint32_t>(hr));
+        return false;
+    }
+
+    context->CopyResource(stagingTex, m_ColorTexture);
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    hr = context->Map(stagingTex, 0, D3D11_MAP_READ, 0, &mapped);
+    if (FAILED(hr))
+    {
+        TE_CORE_ERROR("[DirectX11Framebuffer::ReadPixels] Map staging failed: 0x{0:x}", static_cast<uint32_t>(hr));
+        stagingTex->Release();
+        return false;
+    }
+
+    const uint32_t w = m_Specification.Width;
+    const uint32_t h = m_Specification.Height;
+    const size_t rowBytes = static_cast<size_t>(w) * 4;
+    outRGBA.Resize(rowBytes * static_cast<size_t>(h));
+
+    for (uint32_t row = 0; row < h; ++row)
+    {
+        const uint32_t *srcPixels = reinterpret_cast<const uint32_t *>(static_cast<const BYTE *>(mapped.pData) +
+                                                                       static_cast<size_t>(row) * mapped.RowPitch);
+        size_t dstOffset = static_cast<size_t>(row) * rowBytes;
+        for (uint32_t col = 0; col < w; ++col)
+        {
+            uint32_t px = srcPixels[col];
+            outRGBA[dstOffset + col * 4 + 0] = static_cast<uint8>(px & 0xFFu);
+            outRGBA[dstOffset + col * 4 + 1] = static_cast<uint8>((px >> 8) & 0xFFu);
+            outRGBA[dstOffset + col * 4 + 2] = static_cast<uint8>((px >> 16) & 0xFFu);
+            outRGBA[dstOffset + col * 4 + 3] = static_cast<uint8>((px >> 24) & 0xFFu);
+        }
+    }
+
+    context->Unmap(stagingTex, 0);
+    stagingTex->Release();
+    return true;
 }

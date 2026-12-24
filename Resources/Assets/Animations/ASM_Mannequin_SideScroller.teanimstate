@@ -1,0 +1,11 @@
+AnimStateMachine: ASM_Mannequin_SideScroller
+DefaultState: Idle
+State: Idle|Resources/Assets/Animations/FB_Mannequin_SS_Idle.teflipbook
+State: Run|Resources/Assets/Animations/FB_Mannequin_SS_Run.teflipbook
+State: Jump|Resources/Assets/Animations/FB_Mannequin_SS_Jump.teflipbook
+State: Dash|Resources/Assets/Animations/FB_Mannequin_SS_Dash.teflipbook
+Transition: Idle->Run|Speed>0.1
+Transition: Run->Idle|Speed<=0.1
+Transition: Any->Jump|IsGrounded==false
+Transition: Jump->Idle|IsGrounded==true
+Transition: Any->Dash|IsDashing==true

@@ -6,7 +6,7 @@
 bool MacOSPlatformPackager::ValidateEnvironment(const PackageOptions &options, TEString &outError) { return true; }
 
 bool MacOSPlatformPackager::DeployBinaryAndDependencies(const PackageOptions &options, const TEString &targetDir,
-                                                        std::function<void(float, const TEString &)> onProgress)
+                                                        TEFunction<void(float, const TEString &)> onProgress)
 {
     TEString appName = options.OutputExecutableName;
     if (appName.IsEmpty())

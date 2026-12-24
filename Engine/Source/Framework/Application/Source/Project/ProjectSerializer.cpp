@@ -1,7 +1,6 @@
 #include "PreRequisites.h"
 #include "Project/ProjectSerializer.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include <fstream>
 
 // =============================================================================
 // Project Configuration Serialization (.teproj)
@@ -19,31 +18,26 @@ bool ProjectSerializer::Serialize(const TEString &filepath)
 {
     auto &config = m_Project->GetConfig();
 
-    std::ofstream hout(filepath.c_str());
-    if (hout.is_open())
+    TEString content;
+    content += "Project: " + config.Name + "\n";
+    content += "StartScene: " + config.StartScene + "\n";
+    content += "AssetDirectory: " + config.AssetDirectory + "\n";
+    content += "ScriptModulePath: " + config.ScriptModulePath + "\n";
+    content += "ThumbnailPath: " + config.ThumbnailPath + "\n";
+
+    if (!config.EnabledPlugins.empty())
     {
-        hout << "Project: " << config.Name.c_str() << std::endl;
-        hout << "StartScene: " << config.StartScene.c_str() << std::endl;
-        hout << "AssetDirectory: " << config.AssetDirectory.c_str() << std::endl;
-        hout << "ScriptModulePath: " << config.ScriptModulePath.c_str() << std::endl;
-        hout << "ThumbnailPath: " << config.ThumbnailPath.c_str() << std::endl;
-
-        if (!config.EnabledPlugins.empty())
+        content += "Plugins: ";
+        for (size_t i = 0; i < config.EnabledPlugins.size(); ++i)
         {
-            hout << "Plugins: ";
-            for (size_t i = 0; i < config.EnabledPlugins.size(); ++i)
-            {
-                hout << config.EnabledPlugins[i].c_str();
-                if (i + 1 < config.EnabledPlugins.size())
-                    hout << ", ";
-            }
-            hout << std::endl;
+            content += config.EnabledPlugins[i];
+            if (i + 1 < config.EnabledPlugins.size())
+                content += ", ";
         }
-
-        hout.close();
-        return true;
+        content += "\n";
     }
-    return false;
+
+    return TEFileSystem::WriteAllText(filepath, content);
 }
 
 bool ProjectSerializer::Deserialize(const TEString &filepath)

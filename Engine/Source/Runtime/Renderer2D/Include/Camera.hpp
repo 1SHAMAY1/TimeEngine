@@ -3,7 +3,7 @@
 #include "PreRequisites.h"
 #include "MathUtils.hpp"
 
-class Camera
+class TE_API Camera
 {
 public:
     virtual ~Camera() = default;

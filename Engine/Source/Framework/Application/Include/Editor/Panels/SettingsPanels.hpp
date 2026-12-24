@@ -8,7 +8,10 @@ public:
     TEString GetID() const override { return "EditorSettings"; }
     TEString GetTitle() const override { return "Editor Settings"; }
     bool IsWindowMenuExposed() const override { return false; }
-    void OnTimeGUIRender(Ref<EditorLayer> editor) override;
+    bool IsDefaultOpen() const override { return false; }
+    EDockLocation GetDefaultDockLocation() const override { return EDockLocation::RightBottom; }
+    int GetDefaultDockPriority() const override { return 20; }
+    void OnTimeGUIRender(TERef<EditorLayer> editor) override;
 
 private:
     int m_SelectedIdx = 0;
@@ -21,7 +24,10 @@ public:
     TEString GetID() const override { return "ProjectSettings"; }
     TEString GetTitle() const override { return "Project Settings"; }
     bool IsWindowMenuExposed() const override { return false; }
-    void OnTimeGUIRender(Ref<EditorLayer> editor) override;
+    bool IsDefaultOpen() const override { return false; }
+    EDockLocation GetDefaultDockLocation() const override { return EDockLocation::RightBottom; }
+    int GetDefaultDockPriority() const override { return 30; }
+    void OnTimeGUIRender(TERef<EditorLayer> editor) override;
 
 private:
     int m_SelectedIdx = 0;

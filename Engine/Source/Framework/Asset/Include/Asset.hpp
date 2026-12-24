@@ -6,12 +6,16 @@
 
 using AssetHandle = uint64_t;
 
+TE_CLASS()
 class TE_API Asset : public ISavable
 {
 public:
+    GENERATED_BODY(Asset)
+
     virtual ~Asset() = default;
 
     virtual AssetHandle GetHandle() const = 0;
+    virtual void SetHandle(AssetHandle handle) {}
     virtual const TEString &GetType() const = 0;
     virtual const TEString &GetName() const = 0;
     virtual const TEString &GetHoverDescription() const = 0;
@@ -20,8 +24,8 @@ public:
     virtual TERef<class Texture> GetThumbnail() const { return GetIcon(); }
 
     // Metadata Overrides for Modular Registration
-    virtual TEString GetDefaultExtension() const { return ""; }
-    virtual TEString GetDefaultIconPath() const { return "Resources/Editor/FileIcon.png"; }
+    TEString GetDefaultExtension() const { return ".teasset"; }
+    virtual TEString GetDefaultIconPath() const { return "Resources/Editor/Icons/Assets/Core/FileIcon.png"; }
     virtual TEVector2 GetDefaultIconSize() const { return {64.0f, 64.0f}; }
 
     virtual void SetIcon(const TEString &path, const TEVector2 &size = {64.0f, 64.0f}, const TEString &extension = "")
@@ -34,6 +38,23 @@ public:
     virtual TERef<Asset> Clone() const { return nullptr; }
     virtual bool LoadFromFile(const TEString &path) { return false; }
     virtual bool SaveToFile(const TEString &path) { return false; }
+
+    // Modular Import Interface Overrides
+    virtual TEArray<TEString> GetSupportedImportExtensions() const { return {}; }
+    virtual bool CanImportExtension(const TEString &sourceExt) const
+    {
+        for (const auto &ext : GetSupportedImportExtensions())
+        {
+            if (sourceExt.Equals(ext, ESearchCase::IgnoreCase))
+                return true;
+        }
+        return false;
+    }
+    virtual bool ImportFromSource(const TEString &sourceFilePath, const struct AssetImportConfig &config,
+                                  const TEString &destinationAssetPath)
+    {
+        return false;
+    }
 
     virtual void OnContentBrowserCreate(const TEString &path) {}
 
@@ -60,3 +81,47 @@ public:
 protected:
     TEString m_AssetPath;
 };
+
+// ====================================================================================
+// Type-Safe Asset & Class Reflection Wrappers (ECS-Friendly POD Handles)
+// ====================================================================================
+
+template <typename TClass> struct TEClassPtr
+{
+    AssetHandle ClassHandle = 0;
+    TEString AssetPath = "";
+
+    TEClassPtr() = default;
+    TEClassPtr(const TEString &path) : AssetPath(path) {}
+
+    bool IsValid() const { return ClassHandle != 0 || !AssetPath.empty(); }
+
+    static TEString GetStaticExtension()
+    {
+        TClass sample;
+        return sample.GetDefaultExtension();
+    }
+};
+
+template <typename TClass> using TESubclassOf = TEClassPtr<TClass>;
+
+template <typename TClass> using TSubclassOf = TEClassPtr<TClass>;
+
+template <typename TAsset> struct TEAssetPtr
+{
+    AssetHandle Handle = 0;
+    TEString Path = "";
+
+    TEAssetPtr() = default;
+    TEAssetPtr(const TEString &path) : Path(path) {}
+
+    bool IsValid() const { return Handle != 0 || !Path.empty(); }
+
+    static TEString GetStaticExtension()
+    {
+        TAsset sample;
+        return sample.GetDefaultExtension();
+    }
+};
+
+template <typename TAsset> using TAssetPtr = TEAssetPtr<TAsset>;

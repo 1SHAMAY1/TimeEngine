@@ -1,7 +1,13 @@
 #pragma once
 #include "Renderer/OpenGLES/OpenGLESShader.hpp"
 #include "ShaderLibrary.hpp"
-#include <glad/glad.h>
+#if !defined(__glad_h_)
+#include <GLES3/gl3.h>
+#else
+#ifndef GL_APIENTRY
+#define GL_APIENTRY GLAPIENTRY
+#endif
+#endif
 
 class OpenGLESShaderLibrary : public ShaderLibrary
 {
@@ -15,6 +21,7 @@ public:
     static TERef<OpenGLESShader> CreateOpenGLESParticleShader();
     static TERef<OpenGLESShader> CreateOpenGLESPostProcessShader();
     static TERef<OpenGLESShader> CreateOpenGLESUIShader();
+    static TERef<OpenGLESShader> CreateOpenGLESBatch2DShader();
     static TERef<OpenGLESShader> CreateOpenGLESLight2DShader();
 
     // ===== OpenGL ES-Specific Uniform Functions =====
@@ -90,6 +97,6 @@ public:
     static void DeleteSync(GLsync sync);
 
 private:
-    static void GLAPIENTRY DebugCallback(GLenum source, GLenum type, unsigned int id, GLenum severity, GLsizei length,
-                                         const TEString &message, const void *userParam);
+    static void GL_APIENTRY DebugCallback(GLenum source, GLenum type, unsigned int id, GLenum severity, GLsizei length,
+                                          const TEString &message, const void *userParam);
 };

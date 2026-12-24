@@ -7,18 +7,6 @@
 #include <new>
 #include <type_traits>
 
-#ifndef TE_API
-#ifdef TE_PLATFORM_WINDOWS
-#ifdef TE_BUILD_DLL
-#define TE_API __declspec(dllexport)
-#else
-#define TE_API __declspec(dllimport)
-#endif
-#else
-#define TE_API __attribute__((visibility("default")))
-#endif
-#endif
-
 /// High-performance Fixed-Size Block Pool Allocator.
 /// Eliminates memory fragmentation and OS heap locks for frequent allocations of objects of uniform size.
 class TE_API TEPoolAllocator

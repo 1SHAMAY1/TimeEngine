@@ -5,10 +5,12 @@
 
 #include "RendererContext.hpp"
 #include "Utils/TEFileSystem.hpp"
+#include "Plugin/PluginManager.hpp"
 
 TERef<Project> Project::New()
 {
     s_ActiveProject = CreateRef<Project>();
+    PluginManager::SyncWithProject(s_ActiveProject);
     return s_ActiveProject;
 }
 
@@ -22,7 +24,14 @@ TERef<Project> Project::Load(const TEString &path)
         project->m_ProjectDirectory = path.GetParentPath();
         s_ActiveProject = project;
         Log::SetProjectLogDirectory(project->m_ProjectDirectory / "Logs");
-        LoadProjectSettings();
+        if (!LoadProjectSettings())
+        {
+            TE_CORE_ERROR("Failed to initialize project rendering settings for '{0}'. Aborting project load.",
+                          path.c_str());
+            s_ActiveProject.Reset();
+            return nullptr;
+        }
+        PluginManager::SyncWithProject(s_ActiveProject);
         return s_ActiveProject;
     }
 
@@ -41,34 +50,71 @@ bool Project::SaveActive(const TEString &path)
     return false;
 }
 
-void Project::LoadProjectSettings()
+bool Project::LoadProjectSettings()
 {
     if (!s_ActiveProject)
-        return;
+        return false;
 
     TEString settingsPath = GetProjectDirectory() / "Config/ProjectSettings.ini";
     if (!TEFileSystem::Exists(settingsPath))
-        return;
+        settingsPath = GetProjectDirectory() / "config/ProjectSettings.ini";
 
-    TEFileSystem::ForEachLine(settingsPath,
-                              [](const TEString &line)
-                              {
-                                  if (line.StartsWith("GraphicsAPI="))
+    GraphicsAPI configuredAPI = GraphicsAPI::None;
+
+    if (TEFileSystem::Exists(settingsPath))
+    {
+        TEFileSystem::ForEachLine(settingsPath,
+                                  [&configuredAPI](const TEString &line)
                                   {
-                                      TEString apiStr = line.Mid(12).Trim();
-                                      if (apiStr == "DirectX11")
-                                          RendererContext::SetAPI(GraphicsAPI::DirectX11);
-                                      else if (apiStr == "OpenGL")
-                                          RendererContext::SetAPI(GraphicsAPI::OpenGL);
-                                      else if (apiStr == "Vulkan")
-                                          RendererContext::SetAPI(GraphicsAPI::Vulkan);
-                                      else if (apiStr == "OpenGLES")
-                                          RendererContext::SetAPI(GraphicsAPI::OpenGLES);
-                                      else if (apiStr == "Metal")
-                                          RendererContext::SetAPI(GraphicsAPI::Metal);
-                                  }
-                                  return true;
-                              });
+                                      if (line.StartsWith("GraphicsAPI="))
+                                      {
+                                          TEString apiStr = line.Mid(12).Trim();
+                                          configuredAPI = RendererContext::StringToAPI(apiStr);
+                                      }
+                                      else if (line.StartsWith("TargetAPI: "))
+                                      {
+                                          int apiVal = line.Substr(11).Trim().ToInt();
+                                          configuredAPI = static_cast<GraphicsAPI>(apiVal);
+                                      }
+                                      return true;
+                                  });
+    }
+
+    // 1. Check if configured API is valid and supported in this build
+    if (configuredAPI != GraphicsAPI::None && RendererContext::IsAPISupported(configuredAPI))
+    {
+        RendererContext::SetAPI(configuredAPI);
+        TE_CORE_INFO("Project renderer initialized: {0}", RendererContext::APIToString(configuredAPI));
+        return true;
+    }
+
+    // 2. If not supported, query platform default supported renderer fallback
+    GraphicsAPI fallbackAPI = RendererContext::GetDefaultSupportedAPI();
+    if (fallbackAPI != GraphicsAPI::None)
+    {
+        if (configuredAPI != GraphicsAPI::None)
+        {
+            TE_CORE_WARN("Project configured renderer '{0}' is not supported in this build. Automatically falling back "
+                         "to supported renderer '{1}'. Updating project configuration...",
+                         RendererContext::APIToString(configuredAPI), RendererContext::APIToString(fallbackAPI));
+        }
+        else
+        {
+            TE_CORE_INFO("No renderer configured. Setting platform default renderer: {0}",
+                         RendererContext::APIToString(fallbackAPI));
+        }
+
+        RendererContext::SetAPI(fallbackAPI);
+
+        // 3. Automatically synchronize and save updated config
+        SaveProjectSettings();
+        return true;
+    }
+
+    TE_CORE_CRITICAL("FATAL ERROR: Configured renderer '{0}' is not supported and no fallback renderer is available "
+                     "for this platform build!",
+                     RendererContext::APIToString(configuredAPI));
+    return false;
 }
 
 void Project::SaveProjectSettings()
@@ -81,33 +127,18 @@ void Project::SaveProjectSettings()
         TEFileSystem::CreateDirectories(configDir);
 
     TEString settingsPath = configDir / "ProjectSettings.ini";
+    GraphicsAPI currentAPI = RendererContext::GetAPI();
+    TEString apiStr = RendererContext::APIToString(currentAPI);
+
     TEString content = "; =========================================\n"
                        "; TimeEngine Project Configuration File (.ini)\n"
                        "; =========================================\n\n"
                        "[Rendering]\n"
-                       "GraphicsAPI=";
-
-    switch (RendererContext::GetAPI())
-    {
-    case GraphicsAPI::DirectX11:
-        content += "DirectX11\n";
-        break;
-    case GraphicsAPI::OpenGL:
-        content += "OpenGL\n";
-        break;
-    case GraphicsAPI::Vulkan:
-        content += "Vulkan\n";
-        break;
-    case GraphicsAPI::OpenGLES:
-        content += "OpenGLES\n";
-        break;
-    case GraphicsAPI::Metal:
-        content += "Metal\n";
-        break;
-    default:
-        content += "DirectX11\n";
-        break;
-    }
+                       "GraphicsAPI=" +
+                       apiStr +
+                       "\n"
+                       "TargetAPI: " +
+                       TEString::FromInt(static_cast<int>(currentAPI)) + "\n";
 
     TEFileSystem::WriteAllText(settingsPath, content);
 }

@@ -4,13 +4,12 @@
 #include "Scene.hpp"
 #include "GameplayUtils.hpp"
 #include "EngineTypes/TEString.hpp"
-#include <memory>
 
 #if defined(TE_HAS_PLUGIN_GAMEPLAYTAGPLUGIN) || defined(TE_PLUGIN_GAMEPLAYTAGPLUGIN)
-#include "../../../Plugins/GameplayTagPlugin/src/GameplayTag.hpp"
-#include "../../../Plugins/GameplayTagPlugin/src/GameplayTagComponent.hpp"
-#include "../../../Plugins/GameplayTagPlugin/src/GameplayTagContainer.hpp"
-#include "../../../Plugins/GameplayTagPlugin/src/GameplayTagManager.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTag.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagComponent.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagContainer.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagManager.hpp"
 #endif
 
 class TE_API IStateCondition
@@ -94,3 +93,6 @@ public:
     virtual TEString GetConditionType() const override { return "STTScriptCondition"; }
     virtual TERef<IStateCondition> Clone() const override { return CreateRef<STTScriptCondition>(*this); }
 };
+
+TE_API TEArray<TEString> GetRegisteredStateConditionTypes();
+TE_API TERef<IStateCondition> CreateStateConditionByType(const TEString &typeName);

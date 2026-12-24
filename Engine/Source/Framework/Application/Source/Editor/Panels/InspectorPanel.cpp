@@ -7,6 +7,9 @@
 #include "Scene.hpp"
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
+#include "TilemapComponent.hpp"
+#include "SubSceneComponent.hpp"
+#include "EditorMode.hpp"
 #include "TScriptAsset.hpp"
 #include "EditorSaveManager.hpp"
 #include "EditorUtils.hpp"
@@ -15,9 +18,10 @@
 #include "Widgets/UISearchBar.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "Editor/DragDrop/DragDropManager.hpp"
 
-static void DrawTScriptSlots(TComponent *comp, Ref<Scene> activeScene, Ref<EditorLayer> editor)
+static void DrawTScriptSlots(TComponent *comp, TERef<Scene> activeScene, TERef<EditorLayer> editor)
 {
     if (!comp)
         return;
@@ -146,7 +150,7 @@ InspectorPanel::InspectorPanel() : IEditorPanel("Inspector")
     m_SearchBar = CreateRef<UISearchBar>("Search properties...", "##InspectorSearchBar");
 }
 
-void InspectorPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
+void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 {
     if (!editor || !m_Visible)
         return;
@@ -213,7 +217,47 @@ void InspectorPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
             continue;
 
         TEString headerLabel = displayName + "###" + compName + "_" + TEString::FromInt64((uint64_t)comp);
-        if (TimeGUI::CollapsingHeader(headerLabel, TimeGUITreeNodeFlags_DefaultOpen))
+        bool isProtected = (compName == "TransformComponent" || compName == "TagComponent");
+
+        bool headerOpen = TimeGUI::CollapsingHeader(headerLabel, TimeGUITreeNodeFlags_DefaultOpen);
+        if (!isProtected)
+        {
+            TEVector2 hdrMin = TimeGUI::GetItemRectMin();
+            TEVector2 hdrMax = TimeGUI::GetItemRectMax();
+            float btnSize = Max(16.0f, (hdrMax.y - hdrMin.y) - 4.0f);
+            float btnX = hdrMax.x - btnSize - 4.0f;
+            float btnY = hdrMin.y + (hdrMax.y - hdrMin.y - btnSize) * 0.5f;
+            TEVector2 prevCursor = TimeGUI::GetCursorScreenPos();
+            TimeGUI::SetCursorScreenPos(TEVector2(btnX, btnY));
+            bool delClicked = TimeGUI::InvisibleButton((TEString("##DelComp_") + compName + "_" +
+                                                        TEString::FromInt64((int64_t)reinterpret_cast<uintptr_t>(comp)))
+                                                           .c_str(),
+                                                       TEVector2(btnSize, btnSize));
+            bool delHovered = TimeGUI::IsItemHovered();
+            TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+            TEVector2 iMin(btnX + 2.0f, btnY + 2.0f);
+            TEVector2 iMax(btnX + btnSize - 2.0f, btnY + btnSize - 2.0f);
+            if (delHovered)
+                dl.AddRectFilled(TEVector2(btnX, btnY), TEVector2(btnX + btnSize, btnY + btnSize),
+                                 TIMEGUI_COL32(215, 60, 60, 180), 4.0f);
+            uint32_t iconTint = delHovered ? TIMEGUI_COL32(255, 255, 255, 255) : TIMEGUI_COL32(210, 110, 110, 220);
+            if (!UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", iMin, iMax, iconTint))
+            {
+                dl.AddText(iMin, iconTint, "X");
+            }
+            if (delClicked)
+            {
+                editor->QueueComponentDeletion(primaryEntity.GetID(), comp);
+                activeScene->MarkDirty(true);
+            }
+            if (delHovered)
+            {
+                TimeGUI::SetTooltip("Remove Component");
+            }
+            TimeGUI::SetCursorScreenPos(prevCursor);
+        }
+
+        if (headerOpen)
         {
             TimeGUI::PushID(headerLabel);
             if (meta)
@@ -231,7 +275,12 @@ void InspectorPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
                         TimeGUI::PushID(prop.Name.c_str());
                         bool edited = prop.DrawFunc(comp, prop.DisplayName);
                         TimeGUI::PopID();
-                        if (edited || TimeGUI::IsItemDeactivatedAfterEdit() || TimeGUI::IsItemActive())
+                        if (edited || TimeGUI::IsItemDeactivatedAfterEdit())
+                        {
+                            comp->OnPropertyChanged(prop.Name);
+                            activeScene->MarkDirty(true);
+                        }
+                        else if (TimeGUI::IsItemActive())
                         {
                             activeScene->MarkDirty(true);
                         }
@@ -245,6 +294,38 @@ void InspectorPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
                 activeScene->MarkDirty(true);
             }
 
+            if (compName == "TilemapComponent")
+            {
+                auto *tm = static_cast<TilemapComponent *>(comp);
+                TimeGUI::Spacing();
+                if (TimeGUI::Button("Open Tilemap Painter"))
+                {
+                    EditorModeRegistry::SetActiveMode("Tilemap Painter");
+                }
+                TimeGUI::SameLine();
+                if (TimeGUI::Button("Rebuild Colliders"))
+                {
+                    tm->RebuildColliders();
+                    activeScene->MarkDirty(true);
+                }
+            }
+            else if (compName == "SubSceneComponent")
+            {
+                auto *ss = static_cast<SubSceneComponent *>(comp);
+                TimeGUI::Spacing();
+                if (TimeGUI::Button("Reload Sub-Scene"))
+                {
+                    ss->Reload();
+                    activeScene->MarkDirty(true);
+                }
+                TimeGUI::SameLine();
+                if (TimeGUI::Button("Clear Instance"))
+                {
+                    ss->ClearInstance();
+                    activeScene->MarkDirty(true);
+                }
+            }
+
             DrawTScriptSlots(comp, activeScene, editor);
             TimeGUI::PopID();
         }
@@ -253,7 +334,18 @@ void InspectorPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
     TimeGUI::Spacing();
 
     // ── Add Component Button ─────────────────────────────────────────────────
-    if (TimeGUI::Button("+ Add Component", TEVector2(-1, 28)))
+    TimeGUI::PushButtonTint(TEVector4(0.18f, 0.62f, 0.42f, 1.0f));
+    bool addClicked = TimeGUI::Button("   Add Component", TEVector2(-1, 28));
+    TimeGUI::PopButtonTint();
+    {
+        TEVector2 abMin = TimeGUI::GetItemRectMin();
+        TEVector2 abMax = TimeGUI::GetItemRectMax();
+        TEVector2 center((abMin.x + abMax.x) * 0.5f - 54.0f, (abMin.y + abMax.y) * 0.5f);
+        TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+        UIIconAtlas::Get().DrawIcon(dl, "UI/AddIcon", TEVector2(center.x - 8.0f, center.y - 8.0f),
+                                    TEVector2(center.x + 8.0f, center.y + 8.0f), TIMEGUI_COL32(255, 255, 255, 245));
+    }
+    if (addClicked)
     {
         TimeGUI::OpenPopup("AddComponentPopup");
     }
@@ -262,7 +354,11 @@ void InspectorPanel::OnTimeGUIRender(Ref<EditorLayer> editor)
     {
         for (const auto &[className, meta] : ComponentRegistry::Get().GetComponents())
         {
-            if (TimeGUI::MenuItem(meta.DisplayName.empty() ? className : meta.DisplayName))
+            if (meta.IsInternal)
+                continue;
+
+            TEString label = (meta.DisplayName.empty() ? className : meta.DisplayName) + "##" + className;
+            if (TimeGUI::MenuItem(label))
             {
                 if (meta.Factory)
                 {

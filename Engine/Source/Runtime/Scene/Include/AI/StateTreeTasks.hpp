@@ -5,13 +5,12 @@
 #include "GameplayUtils.hpp"
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"
-#include <memory>
 
 #if defined(TE_HAS_PLUGIN_GAMEPLAYTAGPLUGIN) || defined(TE_PLUGIN_GAMEPLAYTAGPLUGIN)
-#include "../../../Plugins/GameplayTagPlugin/src/GameplayTag.hpp"
-#include "../../../Plugins/GameplayTagPlugin/src/GameplayTagComponent.hpp"
-#include "../../../Plugins/GameplayTagPlugin/src/GameplayTagContainer.hpp"
-#include "../../../Plugins/GameplayTagPlugin/src/GameplayTagManager.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTag.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagComponent.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagContainer.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagManager.hpp"
 #endif
 
 enum class StateTaskStatus
@@ -141,3 +140,19 @@ public:
     virtual TEString GetTaskType() const override { return "STSetTagTask"; }
     virtual TERef<IStateTask> Clone() const override { return CreateRef<STSetTagTask>(*this); }
 };
+
+// 9. Debug print log task
+class TE_API STDebugLogTask : public IStateTask
+{
+public:
+    TEString Message = "StateTree Debug Log";
+
+    virtual void EnterState(Entity agent) override;
+    virtual StateTaskStatus TickState(Entity agent, float dt) override;
+    virtual void ExitState(Entity agent) override;
+    virtual TEString GetTaskType() const override { return "STDebugLogTask"; }
+    virtual TERef<IStateTask> Clone() const override { return CreateRef<STDebugLogTask>(*this); }
+};
+
+TE_API TEArray<TEString> GetRegisteredStateTaskTypes();
+TE_API TERef<IStateTask> CreateStateTaskByType(const TEString &typeName);

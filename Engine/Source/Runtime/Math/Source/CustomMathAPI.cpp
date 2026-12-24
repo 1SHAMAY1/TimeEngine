@@ -1,8 +1,6 @@
 #include "PreRequisites.h"
 #include "CustomMathAPI.hpp"
 #include "MathUtils.hpp"
-#include <cmath>
-#include <cstring>
 
 #if defined(__x86_64__) || defined(_M_X64) || defined(i386) || defined(_M_IX86)
 #include <immintrin.h>
@@ -90,8 +88,8 @@ TEMatrix4 CustomMathAPI::Scale(const TEMatrix4 &mat, const TEVector &s) const
 
 TEMatrix4 CustomMathAPI::Rotate(const TEMatrix4 &mat, float angleRadians, const TEVector &axis) const
 {
-    const float c = std::cos(angleRadians);
-    const float s = std::sin(angleRadians);
+    const float c = Cos(angleRadians);
+    const float s = Sin(angleRadians);
     const TEVector normAxis = axis.Normalized();
     const float x = normAxis.x, y = normAxis.y, z = normAxis.z;
     const float oneMinusC = 1.0f - c;
@@ -126,7 +124,7 @@ TEMatrix4 CustomMathAPI::Ortho(float left, float right, float bottom, float top,
 
 TEMatrix4 CustomMathAPI::Perspective(float fovRadians, float aspect, float zNear, float zFar) const
 {
-    const float tanHalfFov = std::tan(fovRadians / 2.0f);
+    const float tanHalfFov = Tan(fovRadians / 2.0f);
     TEMatrix4 res(0.0f);
     res.m[0][0] = 1.0f / (aspect * tanHalfFov);
     res.m[1][1] = 1.0f / tanHalfFov;
@@ -164,9 +162,9 @@ TEQuat CustomMathAPI::RotatorToQuat(float pitch, float yaw, float roll) const
     const float y = Radians(yaw) * 0.5f;
     const float r = Radians(roll) * 0.5f;
 
-    const float sinP = std::sin(p), cosP = std::cos(p);
-    const float sinY = std::sin(y), cosY = std::cos(y);
-    const float sinR = std::sin(r), cosR = std::cos(r);
+    const float sinP = Sin(p), cosP = Cos(p);
+    const float sinY = Sin(y), cosY = Cos(y);
+    const float sinR = Sin(r), cosR = Cos(r);
 
     return TEQuat(cosY * sinP * cosR + sinY * cosP * sinR, sinY * cosP * cosR - cosY * sinP * sinR,
                   cosY * cosP * sinR - sinY * sinP * cosR, cosY * cosP * cosR + sinY * sinP * sinR);
@@ -205,26 +203,26 @@ TEQuat CustomMathAPI::QuatFromMatrix(const TEMatrix4 &m) const
     const float trace = m.m[0][0] + m.m[1][1] + m.m[2][2];
     if (trace > 0.0f)
     {
-        const float s = 0.5f / std::sqrt(trace + 1.0f);
+        const float s = 0.5f / Sqrt(trace + 1.0f);
         return TEQuat((m.m[1][2] - m.m[2][1]) * s, (m.m[2][0] - m.m[0][2]) * s, (m.m[0][1] - m.m[1][0]) * s, 0.25f / s);
     }
     else
     {
         if (m.m[0][0] > m.m[1][1] && m.m[0][0] > m.m[2][2])
         {
-            const float s = 2.0f * std::sqrt(1.0f + m.m[0][0] - m.m[1][1] - m.m[2][2]);
+            const float s = 2.0f * Sqrt(1.0f + m.m[0][0] - m.m[1][1] - m.m[2][2]);
             return TEQuat(0.25f * s, (m.m[0][1] + m.m[1][0]) / s, (m.m[0][2] + m.m[2][0]) / s,
                           (m.m[1][2] - m.m[2][1]) / s);
         }
         else if (m.m[1][1] > m.m[2][2])
         {
-            const float s = 2.0f * std::sqrt(1.0f + m.m[1][1] - m.m[0][0] - m.m[2][2]);
+            const float s = 2.0f * Sqrt(1.0f + m.m[1][1] - m.m[0][0] - m.m[2][2]);
             return TEQuat((m.m[0][1] + m.m[1][0]) / s, 0.25f * s, (m.m[1][2] + m.m[2][1]) / s,
                           (m.m[2][0] - m.m[0][2]) / s);
         }
         else
         {
-            const float s = 2.0f * std::sqrt(1.0f + m.m[2][2] - m.m[0][0] - m.m[1][1]);
+            const float s = 2.0f * Sqrt(1.0f + m.m[2][2] - m.m[0][0] - m.m[1][1]);
             return TEQuat((m.m[0][2] + m.m[2][0]) / s, (m.m[1][2] + m.m[2][1]) / s, 0.25f * s,
                           (m.m[0][1] - m.m[1][0]) / s);
         }
@@ -234,9 +232,9 @@ TEQuat CustomMathAPI::QuatFromMatrix(const TEMatrix4 &m) const
 TEQuat CustomMathAPI::QuatAngleAxis(float angleRadians, const TEVector &axis) const
 {
     const float halfAngle = angleRadians * 0.5f;
-    const float s = std::sin(halfAngle);
+    const float s = Sin(halfAngle);
     const TEVector normAxis = axis.Normalized();
-    return TEQuat(normAxis.x * s, normAxis.y * s, normAxis.z * s, std::cos(halfAngle));
+    return TEQuat(normAxis.x * s, normAxis.y * s, normAxis.z * s, Cos(halfAngle));
 }
 
 TEVector CustomMathAPI::RotateVectorByQuat(const TEQuat &q, const TEVector &v) const

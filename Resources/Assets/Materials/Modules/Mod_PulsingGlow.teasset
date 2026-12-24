@@ -1,0 +1,19 @@
+MaterialModule: Mod_PulsingGlow
+Category: Effects
+Param: PulseSpeed|float|3.0
+Param: PulseMin|float|0.5
+Param: PulseMax|float|2.0
+Param: GlowColor|TEColor|1.0 0.85 0.35 1.0
+---TSCRIPT---
+// User-editable PulsingGlow MaterialModule
+var elapsed = 0.0
+
+func OnUpdate(dt)
+{
+    elapsed = elapsed + dt
+    var speed = GetFloat("PulseSpeed")
+    var lo = GetFloat("PulseMin")
+    var hi = GetFloat("PulseMax")
+    var wave = 0.5 + 0.5 * Sin(elapsed * speed)
+    SetFloat("GlowIntensity", lo + (hi - lo) * wave)
+}

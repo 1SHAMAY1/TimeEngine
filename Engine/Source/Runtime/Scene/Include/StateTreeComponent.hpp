@@ -5,17 +5,19 @@
 #include "ComponentRegistry.hpp"
 #include "TComponent.hpp"
 
-TE_CLASS()
+TE_CLASS(Component, DisplayName = "State Tree Component")
 class TE_API StateTreeComponent : public TComponent
 {
 public:
-    TEPROPERTY()
+    GENERATED_BODY(StateTreeComponent)
+
+    TE_PROPERTY()
     AssetHandle StateTreeAssetHandle = 0;
 
-    TEPROPERTY()
+    TE_PROPERTY()
     TEVector2 TargetPosition = {0.0f, 0.0f};
 
-    TEPROPERTY()
+    TE_PROPERTY()
     uint64_t TargetEntityID = 0;
 
     StateTreeComponent() = default;
@@ -35,17 +37,15 @@ public:
     StateTreeEvaluator &GetEvaluator() { return m_Evaluator; }
     const StateTreeEvaluator &GetEvaluator() const { return m_Evaluator; }
 
-    inline static const TEString StaticClassName = "StateTreeComponent";
     virtual TEString GetClassName() const override { return StaticClassName; }
 
 private:
     StateTreeEvaluator m_Evaluator;
     TERef<StateTreeAsset> m_Asset = nullptr;
+    mutable TEString m_CachedActiveStateName;
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(StateTreeComponent, "State Tree Component")
-T_REGISTER_PROPERTY(StateTreeComponent, AssetHandle, StateTreeAssetHandle, "State Tree Asset")
-T_REGISTER_PRESET(StateTreePreset, "State Tree Component", "AI",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<StateTreeComponent>(id); })
+TE_REGISTER_PRESET(StateTreePreset, "State Tree Component", "AI",
+                   [](EntityID id, EntityManager *em) { em->AddComponent<StateTreeComponent>(id); })
 #endif

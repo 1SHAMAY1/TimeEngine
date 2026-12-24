@@ -5,9 +5,12 @@
 #include "TScriptLexer.hpp"
 #include "TScriptParser.hpp"
 
+TE_CLASS()
 class TScriptAsset : public Asset
 {
 public:
+    GENERATED_BODY(TScriptAsset)
+
     TScriptAsset() = default;
     TScriptAsset(TEString sourceText);
 
@@ -44,8 +47,6 @@ public:
         desc = "TimeEngine Script: " + m_Name;
         return desc;
     }
-
-    virtual TEString GetDefaultExtension() const override { return ".tscript"; }
 
 private:
     AssetHandle m_Handle = 0;

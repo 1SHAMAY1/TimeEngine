@@ -1,0 +1,6 @@
+PCGModule: Mod_BiomeNoiseFilter
+Description: Reusable FBM noise & alpha-mask biome filter module
+---TSCRIPT---
+func ApplyBiomeFilter(x: float, y: float, seed: int) -> float {
+    return PCGUtils.EvaluateNoise2D(x * 0.01, y * 0.01, seed, 3);
+}

@@ -56,7 +56,7 @@ void StateTreeEvaluator::TransitionTo(uint64_t targetNodeId)
     if (!m_Graph)
         return;
 
-    auto targetNode = std::dynamic_pointer_cast<StateNode>(m_Graph->FindNode(targetNodeId));
+    auto targetNode = m_Graph->FindStateByID(targetNodeId);
     if (!targetNode)
         return;
 
@@ -113,26 +113,21 @@ void StateTreeEvaluator::EvaluateTransitions()
     if (!m_ActiveNode || !m_Graph || !m_Agent.IsValid())
         return;
 
-    if (m_ActiveNode->OutputPins.empty())
-        return;
-
-    uint64_t outPinId = m_ActiveNode->OutputPins[0].ID;
-    auto conns = m_Graph->GetConnectionsForPin(outPinId);
-
-    for (size_t i = 0; i < conns.size(); ++i)
+    for (size_t i = 0; i < m_Graph->Transitions.size(); ++i)
     {
-        const auto &conn = conns[i];
-        bool canTransition = true;
+        const auto &tr = m_Graph->Transitions[i];
+        if (tr.FromStateID != m_ActiveNodeID)
+            continue;
 
-        // Check if there is an associated condition
-        if (i < m_ActiveNode->TransitionConditions.size() && m_ActiveNode->TransitionConditions[i])
+        bool canTransition = true;
+        if (tr.Condition)
         {
-            canTransition = m_ActiveNode->TransitionConditions[i]->Evaluate(m_Agent);
+            canTransition = tr.Condition->Evaluate(m_Agent);
         }
 
         if (canTransition)
         {
-            TransitionTo(conn.TargetNodeID);
+            TransitionTo(tr.ToStateID);
             break;
         }
     }
@@ -150,4 +145,99 @@ void StateTreeEvaluator::TickActiveTasks(float dt)
             task->TickState(m_Agent, dt);
         }
     }
+}
+
+static StateTreeEvaluator *s_ActiveScriptEvaluator = nullptr;
+
+StateTreeEvaluator *StateTreeEvaluator::GetActiveScriptEvaluator() { return s_ActiveScriptEvaluator; }
+void StateTreeEvaluator::SetActiveScriptEvaluator(StateTreeEvaluator *eval) { s_ActiveScriptEvaluator = eval; }
+
+void StateTreeEvaluator::TransitionToByName(const TEString &stateName)
+{
+    if (!m_Graph)
+        return;
+    if (auto state = m_Graph->FindStateByName(stateName))
+    {
+        TransitionTo(state->ID);
+    }
+}
+
+bool StateTreeEvaluator::GetBlackboardBool(const TEString &key, bool fallback) const
+{
+    auto *val = m_BlackboardBools.Find(key);
+    return val ? *val : fallback;
+}
+
+float StateTreeEvaluator::GetBlackboardFloat(const TEString &key, float fallback) const
+{
+    auto *val = m_BlackboardFloats.Find(key);
+    return val ? *val : fallback;
+}
+
+TEString StateTreeEvaluator::GetBlackboardString(const TEString &key, const TEString &fallback) const
+{
+    auto *val = m_BlackboardStrings.Find(key);
+    return val ? *val : fallback;
+}
+
+// =========================================================================
+// StateTree.* TScript Function Library
+// =========================================================================
+static void StateTree_TransitionTo(const TEString &stateName)
+{
+    if (auto *eval = StateTreeEvaluator::GetActiveScriptEvaluator())
+        eval->TransitionToByName(stateName);
+}
+
+static TEString StateTree_GetCurrentState()
+{
+    if (auto *eval = StateTreeEvaluator::GetActiveScriptEvaluator())
+        return eval->GetActiveStateName();
+    return "None";
+}
+
+static float StateTree_GetTimeInState()
+{
+    if (auto *eval = StateTreeEvaluator::GetActiveScriptEvaluator())
+        return eval->GetTimeInState();
+    return 0.0f;
+}
+
+static void StateTree_SetBool(const TEString &key, bool val)
+{
+    if (auto *eval = StateTreeEvaluator::GetActiveScriptEvaluator())
+        eval->SetBlackboardBool(key, val);
+}
+
+static bool StateTree_GetBool(const TEString &key, bool fallback)
+{
+    if (auto *eval = StateTreeEvaluator::GetActiveScriptEvaluator())
+        return eval->GetBlackboardBool(key, fallback);
+    return fallback;
+}
+
+static void StateTree_SetFloat(const TEString &key, float val)
+{
+    if (auto *eval = StateTreeEvaluator::GetActiveScriptEvaluator())
+        eval->SetBlackboardFloat(key, val);
+}
+
+static float StateTree_GetFloat(const TEString &key, float fallback)
+{
+    if (auto *eval = StateTreeEvaluator::GetActiveScriptEvaluator())
+        return eval->GetBlackboardFloat(key, fallback);
+    return fallback;
+}
+
+static void StateTree_SetString(const TEString &key, const TEString &val)
+{
+    if (auto *eval = StateTreeEvaluator::GetActiveScriptEvaluator())
+        eval->SetBlackboardString(key, val);
+}
+
+static TEString StateTree_GetString(const TEString &key, const TEString &fallback)
+{
+    if (auto *eval = StateTreeEvaluator::GetActiveScriptEvaluator())
+        return eval->GetBlackboardString(key, fallback);
+    return fallback;
 }

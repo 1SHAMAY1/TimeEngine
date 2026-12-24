@@ -1,0 +1,5 @@
+Sprite: Starter_Heart
+TexturePath: Resources/Assets/Sprites/Starter_Collectibles.png
+UVMin: 0.25 0.0
+UVMax: 0.5 1.0
+Pivot: 0.5 0.5

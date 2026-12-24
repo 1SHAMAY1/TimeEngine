@@ -6,15 +6,8 @@
 void UpdateStateTreeSystem(EntityManager &manager, float dt)
 {
     ComponentQuery<StateTreeComponent> stQuery(manager);
-    stQuery.ForEach([dt](EntityID entityID, StateTreeComponent &st) { st.Tick(dt); });
+    stQuery.ForEach([dt](EntityID, StateTreeComponent &st) { st.Tick(dt); });
 }
 
-struct StateTreeSystemRegistrar
-{
-    StateTreeSystemRegistrar()
-    {
-        SystemScheduler::Register("StateTreeSystem", ESystemPhase::Logic, UpdateStateTreeSystem);
-    }
-};
-
-static StateTreeSystemRegistrar s_StateTreeSysReg;
+// Rate-limited to 10 Hz via Ticker for deterministic AI evaluation
+TE_REGISTER_SYSTEM("StateTreeSystem", ESystemPhase::Logic, ETickMode::RateLimited, 0.1f, UpdateStateTreeSystem)

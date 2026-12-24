@@ -5,15 +5,16 @@
 #include "MathUtils.hpp"
 #include "TComponent.hpp"
 
+TE_CLASS(Component, DisplayName = "Sweep Line 2D Component")
 class TE_API SweepLine2DComponent : public TComponent
 {
 public:
     GENERATED_BODY(SweepLine2DComponent)
 
-    T_PROPERTY(TEVector2, Direction, "Direction", TEVector2(0.0f, 1.0f))
-    T_PROPERTY(float, Length, "Length", 100.0f)
-    T_PROPERTY(bool, Enabled, "Enabled", true)
-    T_PROPERTY(bool, DrawDebug, "Draw Debug", true)
+    TE_PROPERTY(TEVector2, Direction, "Direction", TEVector2(0.0f, 1.0f))
+    TE_PROPERTY(float, Length, "Length", 100.0f)
+    TE_PROPERTY(bool, Enabled, "Enabled", true)
+    TE_PROPERTY(bool, DrawDebug, "Draw Debug", true)
 
     // Standard engine spatial query hit result
     TESpatialHitResult HitResult;
@@ -32,11 +33,6 @@ public:
 };
 
 #ifdef TE_EDITOR
-T_REGISTER_COMPONENT(SweepLine2DComponent, "Sweep Line 2D Component")
-T_REGISTER_PROPERTY(SweepLine2DComponent, TEVector2, Direction, "Direction")
-T_REGISTER_PROPERTY(SweepLine2DComponent, float, Length, "Length")
-T_REGISTER_PROPERTY(SweepLine2DComponent, bool, Enabled, "Enabled")
-T_REGISTER_PROPERTY(SweepLine2DComponent, bool, DrawDebug, "Draw Debug")
-T_REGISTER_PRESET(SweepLine2DComponent, "Sweep Line 2D", "Physics & Spatial Query",
-                  [](EntityID id, EntityManager *em) { em->AddComponent<SweepLine2DComponent>(id); })
+TE_REGISTER_PRESET(SweepLine2DComponent, "Sweep Line 2D", "Physics & Spatial Query",
+                   [](EntityID id, EntityManager *em) { em->AddComponent<SweepLine2DComponent>(id); })
 #endif

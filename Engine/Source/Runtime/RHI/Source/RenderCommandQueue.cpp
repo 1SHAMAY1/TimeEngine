@@ -5,7 +5,7 @@ RenderCommandQueue::RenderCommandQueue() { m_Queue.Reserve(1000); }
 
 RenderCommandQueue::~RenderCommandQueue() { m_Queue.Empty(); }
 
-void RenderCommandQueue::Submit(TEScope<RenderCommand> &&command) { m_Queue.Add(std::move(command)); }
+void RenderCommandQueue::Submit(TEScope<RenderCommand> &&command) { m_Queue.Add(TEMove(command)); }
 
 void RenderCommandQueue::Execute()
 {
