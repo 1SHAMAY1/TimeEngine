@@ -14,19 +14,19 @@ Ready-to-use **44.1 kHz, 16-bit PCM WAV** starter audio library:
 - **Footsteps (`/Audio/Footsteps`)** — Grass & Stone footsteps
 
 ### 2. Starter Engine Assets (`/Assets`)
-Core engine `.te*` / `.teasset` starter assets organized by subsystem (plugin-specific `.teasset` libraries and plugin showcases live inside `Plugins/<Category>/<PluginName>/Resources/`):
-- **Audio (`/Assets/Audio`)** — child `.teaudiobus` mixers (under built-in `Master`) and spatial & non-spatial `.teaudio` cues
-- **Sprites (`/Assets/Sprites`)**, **Animations (`/Assets/Animations`)**, & **Tilesets (`/Assets/Tilesets`)** — `.tetexture`, `.tesheet`, `.tesprite`, `.teflipbook`, `.teanimstate`, and `.tetileset` wired to `StandardAssets/Mannequin2D/` and starter collectibles/terrain
+Core engine `.teasset` starter assets organized by subsystem (detected via Line-1 `<AssetType>: <Name>` or `// AssetType: <Type>`; plugin-specific `.teasset` libraries and plugin showcases live inside `Plugins/<Category>/<PluginName>/Resources/`):
+- **Audio (`/Assets/Audio`)** — child `AudioBusAsset` mixers (under built-in `Master`) and spatial & non-spatial `AudioClip` cues (`.teasset`)
+- **Sprites (`/Assets/Sprites`)**, **Animations (`/Assets/Animations`)**, & **Tilesets (`/Assets/Tilesets`)** — `Texture2D`, `SpriteSheet`, `Sprite`, `FlipBook`, `AnimStateMachine`, and `TileSet` `.teasset` files wired to `StandardAssets/Mannequin2D/` and starter collectibles/terrain
 - **Materials (`/Assets/Materials`)** — 2D sprite, post-process, parameter collection, and module `.teasset` presets (`Mat_*`, `PP_*`, `MPC_*`, `Modules/`)
-- **Input (`/Assets/Input`)**, **Game (`/Assets/Game`)**, & **AI (`/Assets/AI`)** — `.teimc`, `.tegamemanager`, `.teplayer`, `.tecontroller`, `.temovemode`, and `.testatetree`
-- **Data (`/Assets/Data`)** & **UI (`/Assets/UI`)** — `.tedataasset`, `.tedatatable`, `.testringtable`, `.tesave`, and `.teui` canvases
+- **Input (`/Assets/Input`)**, **Game (`/Assets/Game`)**, & **AI (`/Assets/AI`)** — `InputMappingContext`, `GameManagerAsset`, `PlayerAsset`, `PlayerControllerAsset`, `MovementModeAsset`, and `StateTree` `.teasset` files
+- **Data (`/Assets/Data`)** & **UI (`/Assets/UI`)** — `DataAsset`, `DataTable`, `StringTable`, `SaveGame`, and `UIAsset` canvases (`.teasset`)
 - **Showcase Scenes (`/Assets/Scenes`)** — ready-to-open `.teasset` demos (`Showcase_2D_BasicLighting`, `Showcase_2D_Physics`, `Showcase_2D_SpatialAudio`, `Showcase_2D_Platformer_Playground`, `Showcase_2D_UI_HUD`)
 
 ### 3. Standard Assets (`/StandardAssets`)
 Neutral articulated pixel-art `Mannequin2D` character sheets (`32×32` cells) for SideScroller and TopDown prototyping.
 
 ### 4. Curated TScripts (`/Scripts`)
-10 modern `.tscript` components using the current `TComponent` / `T_REGISTER_PROPERTY` API. See [`Scripts/README.md`](Scripts/README.md).
+10 modern TScript `.teasset` components (`// AssetType: TScript`) using the current `TComponent` / `T_REGISTER_PROPERTY` API. See [`Scripts/README.md`](Scripts/README.md).
 
 ### 5. Media (`/Media`)
 Captured showcase media referenced by `README.md` and `Docs/UserGuide.md`:
