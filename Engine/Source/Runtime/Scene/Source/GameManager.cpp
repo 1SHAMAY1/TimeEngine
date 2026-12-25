@@ -57,25 +57,7 @@ float EvaluateContextAction(const TERef<InputMappingContext> &imc, const TEStrin
     {
         if (m.Action.Name != actionName)
             continue;
-        float rawValue = 0.0f;
-        if (m.BindingType == EInputBindingType::Keyboard)
-            rawValue = Input::IsKeyPressed(static_cast<KeyCode>(m.Code)) ? 1.0f : 0.0f;
-        else if (m.BindingType == EInputBindingType::MouseButton)
-            rawValue = Input::GetMouseButtonDown(m.Code) ? 1.0f : 0.0f;
-        else if (m.BindingType == EInputBindingType::MouseAxis)
-        {
-            if (m.Code == 0)
-                rawValue = Input::GetMouseX();
-            else if (m.Code == 1)
-                rawValue = Input::GetMouseY();
-            else if (m.Code == 2)
-                rawValue = Input::GetMouseScrollDelta().y;
-        }
-        if (Abs(rawValue) < m.Modifier.Deadzone)
-            rawValue = 0.0f;
-        if (m.Modifier.ScaleNegate)
-            rawValue = -rawValue;
-        return rawValue * m.Modifier.Multiplier;
+        return InputSystem::EvaluateMapping(m);
     }
     return 0.0f;
 }

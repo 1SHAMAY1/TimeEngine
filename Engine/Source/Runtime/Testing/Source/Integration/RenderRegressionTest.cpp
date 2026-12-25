@@ -140,3 +140,126 @@ TE_TEST_CASE(Render, OffscreenFramebuffer_GPUVisualRenderAndPNGExport)
     TE_CHECK(TEImageDiff::SavePNG(outPng, pixels, spec.Width, spec.Height));
     TE_CHECK(TEFileSystem::Exists(outPng));
 }
+
+TE_TEST_CASE(Render, Instancing_CPUvsGPUVisualParityAndDrawCalls)
+{
+    if (!RenderCommand::InitHeadless())
+    {
+        return;
+    }
+
+    FramebufferSpecification spec;
+    spec.Width = 256;
+    spec.Height = 256;
+    spec.Attachments = {FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::Depth};
+
+    auto fb = Framebuffer::Create(spec);
+    auto renderer = Renderer2D::Create();
+    TE_CHECK(fb != nullptr);
+    TE_CHECK(renderer != nullptr);
+    if (!fb || !renderer)
+        return;
+
+    // 4x4 grid of colored, rotated quads submitted via DrawInstancedQuads
+    TEArray<QuadInstanceData2D> quads;
+    quads.Reserve(16);
+    for (int y = 0; y < 4; ++y)
+    {
+        for (int x = 0; x < 4; ++x)
+        {
+            QuadInstanceData2D inst;
+            inst.Position = TEVector(-2.4f + x * 1.6f, -2.4f + y * 1.6f, 0.0f);
+            inst.Rotation = static_cast<float>((x + y) % 4) * 0.35f;
+            inst.Scale = TEVector2(1.0f, 1.0f);
+            inst.Color = TEVector4(0.2f + 0.2f * x, 0.2f + 0.2f * y, 0.7f, 1.0f);
+            inst.UVRect = TEVector4(0.0f, 0.0f, 1.0f, 1.0f);
+            inst.TexIndex = 0.0f;
+            inst.TilingFactor = 1.0f;
+            inst.EntityID = y * 4 + x;
+            quads.Add(inst);
+        }
+    }
+
+    OrthographicCamera camera(-4.0f, 4.0f, -4.0f, 4.0f);
+
+    // 1. Render via CPU path
+    fb->Bind();
+    RenderCommand::SetViewport(0, 0, spec.Width, spec.Height);
+    RenderCommand::SetClearColor(TEVector4(0.05f, 0.05f, 0.08f, 1.0f));
+    RenderCommand::Clear();
+    renderer->SetInstanceMode(InstanceMode::CPU);
+    renderer->BeginFrame(camera.GetViewProjectionMatrix());
+    renderer->DrawInstancedQuads(quads, nullptr);
+    renderer->EndFrame();
+    const auto cpuStats = renderer->GetStats();
+    fb->Unbind();
+
+    TEArray<uint8> cpuPixels;
+    TE_CHECK(fb->ReadPixels(0, cpuPixels));
+    TE_CHECK_EQ(cpuStats.CPUQuadCount, 16u);
+    TE_CHECK_EQ(cpuStats.InstancedDrawCalls, 0u);
+
+    // 2. Render identical quads via GPU instancing path
+    fb->Bind();
+    RenderCommand::SetViewport(0, 0, spec.Width, spec.Height);
+    RenderCommand::SetClearColor(TEVector4(0.05f, 0.05f, 0.08f, 1.0f));
+    RenderCommand::Clear();
+    renderer->SetInstanceMode(InstanceMode::GPU);
+    renderer->BeginFrame(camera.GetViewProjectionMatrix());
+    renderer->DrawInstancedQuads(quads, nullptr);
+    renderer->EndFrame();
+    const auto gpuStats = renderer->GetStats();
+    fb->Unbind();
+
+    TEArray<uint8> gpuPixels;
+    TE_CHECK(fb->ReadPixels(0, gpuPixels));
+    TE_CHECK_EQ(gpuStats.GPUInstanceCount, 16u);
+    TE_CHECK_EQ(gpuStats.InstancedDrawCalls, 1u);
+
+    // Compare CPU vs GPU rendered output via TEImageDiff
+    const auto diffResult = TEImageDiff::CompareRGBA8(gpuPixels, cpuPixels, spec.Width, spec.Height, 6);
+    TE_CHECK(diffResult.IsOk());
+    if (diffResult.IsOk())
+    {
+        const ImageDiffResult &diff = diffResult.Value();
+        TE_CHECK(diff.DifferingPixels <= (diff.TotalPixels / 100u)); // <= 1% edge rounding tolerance
+    }
+
+    // 3. Render 64 SDF circles in 1 instanced draw call
+    TEArray<CircleInstanceData2D> circles;
+    circles.Reserve(64);
+    for (int i = 0; i < 64; ++i)
+    {
+        CircleInstanceData2D c;
+        c.Position = TEVector(-3.0f + (i % 8) * 0.85f, -3.0f + (i / 8) * 0.85f, 0.0f);
+        c.Radius = 0.25f;
+        c.Color = TEVector4(0.95f, 0.55f, 0.20f, 1.0f);
+        c.EntityID = i;
+        circles.Add(c);
+    }
+
+    fb->Bind();
+    RenderCommand::SetViewport(0, 0, spec.Width, spec.Height);
+    RenderCommand::SetClearColor(TEVector4(0.05f, 0.05f, 0.08f, 1.0f));
+    RenderCommand::Clear();
+    renderer->BeginFrame(camera.GetViewProjectionMatrix());
+    renderer->DrawInstancedCircles(circles);
+    renderer->EndFrame();
+    const auto circleStats = renderer->GetStats();
+    fb->Unbind();
+
+    TE_CHECK_EQ(circleStats.CircleCount, 64u);
+    TE_CHECK_EQ(circleStats.InstancedDrawCalls, 1u);
+
+    TEArray<uint8> circlePixels;
+    TE_CHECK(fb->ReadPixels(0, circlePixels));
+    uint32 nonBgPixels = 0;
+    for (size_t i = 0; i + 3 < circlePixels.Num(); i += 4)
+    {
+        if (circlePixels[i] > 60)
+            nonBgPixels++;
+    }
+    TE_CHECK(nonBgPixels > 500u);
+
+    renderer->SetInstanceMode(InstanceMode::Auto);
+}

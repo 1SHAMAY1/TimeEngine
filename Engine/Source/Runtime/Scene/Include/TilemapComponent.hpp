@@ -2,6 +2,7 @@
 
 #include "Asset.hpp"
 #include "ComponentRegistry.hpp"
+#include "InstancingTypes.hpp"
 #include "TComponent.hpp"
 #include "MathUtils.hpp"
 #include "EngineTypes/TEArray.hpp"
@@ -24,6 +25,12 @@ struct TileChunk
 {
     TEFixedArray<TileData, kTilemapChunkArea> Tiles;
     uint16_t NonEmptyCount = 0;
+
+    // Cached GPU-ready 2D instance list (rebuilt only when tiles/opacity/animation change)
+    mutable TEArray<QuadInstanceData2D> CachedInstances;
+    mutable bool bRenderDirty = true;
+    mutable bool bHasAnimatedTiles = false;
+    mutable float CachedOpacity = -1.0f;
 
     TileChunk()
     {

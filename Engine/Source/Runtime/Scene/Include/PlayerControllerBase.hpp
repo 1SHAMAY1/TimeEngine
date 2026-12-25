@@ -3,6 +3,7 @@
 #include "KeyCodes.hpp"
 #include "TComponent.hpp"
 #include "Input.hpp"
+#include "InputSystem.hpp"
 #include "InputMappingContext.hpp"
 #include "MathUtils.hpp"
 
@@ -100,37 +101,11 @@ public:
             if (m.Action.Name != actionName)
                 continue;
 
-            float rawValue = 0.0f;
-            if (m.BindingType == EInputBindingType::Keyboard)
-            {
-                rawValue = Input::IsKeyPressed((KeyCode)m.Code) ? 1.0f : 0.0f;
-            }
-            else if (m.BindingType == EInputBindingType::MouseButton)
-            {
-                rawValue = Input::GetMouseButtonDown(m.Code) ? 1.0f : 0.0f;
-            }
-            else if (m.BindingType == EInputBindingType::MouseAxis)
-            {
-                if (m.Code == 0)
-                    rawValue = Input::GetMouseX();
-                else if (m.Code == 1)
-                    rawValue = Input::GetMouseY();
-                else if (m.Code == 2)
-                    rawValue = Input::GetMouseScrollDelta().y;
-            }
-
-            // Apply deadzone & scale negate modifiers
-            float effectiveDeadzone = Max(Deadzone, m.Modifier.Deadzone);
-            if (Abs(rawValue) < effectiveDeadzone)
-                rawValue = 0.0f;
-            if (m.Modifier.ScaleNegate)
-                rawValue = -rawValue;
-
-            rawValue *= m.Modifier.Multiplier;
+            float rawValue = InputSystem::EvaluateMapping(m, Deadzone);
 
             if (m.Action.ValueType == EInputActionValueType::Digital)
             {
-                result = InputActionValue(rawValue > 0.5f);
+                result = InputActionValue(rawValue > 0.5f || rawValue < -0.5f);
             }
             else if (m.Action.ValueType == EInputActionValueType::Axis1D)
             {

@@ -387,6 +387,7 @@ void TilemapComponent::SetTileOnLayer(size_t layerIndex, int x, int y, int tileI
             existing = TileData{};
             if (chunk->NonEmptyCount > 0)
                 chunk->NonEmptyCount--;
+            chunk->bRenderDirty = true;
             if (chunk->NonEmptyCount == 0)
             {
                 layer.Chunks.Remove(key);
@@ -416,6 +417,7 @@ void TilemapComponent::SetTileOnLayer(size_t layerIndex, int x, int y, int tileI
     {
         chunk->NonEmptyCount++;
     }
+    chunk->bRenderDirty = true;
 
     if (layer.bIsCollidable)
         m_CollidersDirty = true;
@@ -1011,91 +1013,89 @@ void TilemapComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMode
         if (chunk.NonEmptyCount == 0)
             return;
 
-        const int baseX = cx * kTilemapChunkSize;
-        const int baseY = cy * kTilemapChunkSize;
-        int lyStart = 0;
-        int lyEnd = kTilemapChunkSize - 1;
-        int lxStart = 0;
-        int lxEnd = kTilemapChunkSize - 1;
-
-        if (hasCullBounds)
+        const bool opacityChanged = (Abs(chunk.CachedOpacity - layerTint.a) > 1e-4f);
+        if (chunk.bRenderDirty || opacityChanged || chunk.bHasAnimatedTiles)
         {
-            if (baseX + lxStart < visMinTX)
-                lxStart = visMinTX - baseX;
-            if (baseX + lxEnd > visMaxTX)
-                lxEnd = visMaxTX - baseX;
-            if (baseY + lyStart < visMinTY)
-                lyStart = visMinTY - baseY;
-            if (baseY + lyEnd > visMaxTY)
-                lyEnd = visMaxTY - baseY;
-            if (lxStart > lxEnd || lyStart > lyEnd)
-                return;
-        }
+            chunk.CachedInstances.Empty();
+            chunk.CachedInstances.Reserve(chunk.NonEmptyCount);
+            chunk.bHasAnimatedTiles = false;
+            chunk.CachedOpacity = layerTint.a;
 
-        for (int ly = lyStart; ly <= lyEnd; ++ly)
-        {
-            for (int lx = lxStart; lx <= lxEnd; ++lx)
+            const int baseX = cx * kTilemapChunkSize;
+            const int baseY = cy * kTilemapChunkSize;
+            const TEVector4 tintVec = layerTint.ToVector4();
+
+            for (int ly = 0; ly < kTilemapChunkSize; ++ly)
             {
-                const TileData &tile = chunk.Tiles[static_cast<size_t>(ly * kTilemapChunkSize + lx)];
-                if (tile.TileID < 0)
-                    continue;
-
-                const int x = baseX + lx;
-                const int y = baseY + ly;
-                TEVector2 tilePos(x * TileSize.x + TileSize.x * 0.5f, y * TileSize.y + TileSize.y * 0.5f);
-                TEVector4 tileWorldPos = worldModel * TEVector4(tilePos.x, tilePos.y, 0.0f, 1.0f);
-                float rotRad = static_cast<float>(tile.RotationSteps & 3) * (3.14159265f * 0.5f);
-
-                if (tileSet && atlasTex)
+                for (int lx = 0; lx < kTilemapChunkSize; ++lx)
                 {
-                    int resolvedID = tile.TileID;
-                    if (const AnimatedTileEntry *anim = tileSet->FindAnimatedTile(tile.TileID))
+                    const TileData &tile = chunk.Tiles[static_cast<size_t>(ly * kTilemapChunkSize + lx)];
+                    if (tile.TileID < 0)
+                        continue;
+
+                    const int x = baseX + lx;
+                    const int y = baseY + ly;
+                    TEVector2 tilePos(x * TileSize.x + TileSize.x * 0.5f, y * TileSize.y + TileSize.y * 0.5f);
+                    TEVector4 tileWorldPos = worldModel * TEVector4(tilePos.x, tilePos.y, 0.0f, 1.0f);
+                    float rotRad = static_cast<float>(tile.RotationSteps & 3) * (3.14159265f * 0.5f);
+
+                    QuadInstanceData2D inst;
+                    inst.Position = TEVector(tileWorldPos.x, tileWorldPos.y, 0.0f);
+                    inst.Rotation = rotRad;
+                    inst.Scale = TileSize;
+                    inst.Color = tintVec;
+                    inst.TilingFactor = 1.0f;
+                    inst.EntityID = -1;
+
+                    if (tileSet && atlasTex)
                     {
-                        if (!anim->FrameTileIDs.IsEmpty() && anim->FrameRate > 0.0f)
+                        int resolvedID = tile.TileID;
+                        if (const AnimatedTileEntry *anim = tileSet->FindAnimatedTile(tile.TileID))
                         {
-                            size_t frameIdx =
-                                static_cast<size_t>(m_AnimTime * anim->FrameRate) % anim->FrameTileIDs.Num();
-                            resolvedID = anim->FrameTileIDs[frameIdx];
+                            chunk.bHasAnimatedTiles = true;
+                            if (!anim->FrameTileIDs.IsEmpty() && anim->FrameRate > 0.0f)
+                            {
+                                size_t frameIdx =
+                                    static_cast<size_t>(m_AnimTime * anim->FrameRate) % anim->FrameTileIDs.Num();
+                                resolvedID = anim->FrameTileIDs[frameIdx];
+                            }
                         }
-                    }
 
-                    TEVector4 uvRect(0.0f, 0.0f, 1.0f, 1.0f);
-                    if (const TileSetEntry *entry = tileSet->FindTile(resolvedID))
-                    {
-                        uvRect = entry->UVRect;
-                    }
+                        TEVector4 uvRect(0.0f, 0.0f, 1.0f, 1.0f);
+                        if (const TileSetEntry *entry = tileSet->FindTile(resolvedID))
+                        {
+                            uvRect = entry->UVRect;
+                        }
 
-                    if (tile.FlipH)
-                    {
-                        float tmp = uvRect.x;
-                        uvRect.x = uvRect.z;
-                        uvRect.z = tmp;
+                        if (tile.FlipH)
+                        {
+                            float tmp = uvRect.x;
+                            uvRect.x = uvRect.z;
+                            uvRect.z = tmp;
+                        }
+                        if (!tile.FlipV)
+                        {
+                            float tmp = uvRect.y;
+                            uvRect.y = uvRect.w;
+                            uvRect.w = tmp;
+                        }
+                        inst.UVRect = uvRect;
                     }
-                    // Images load top-down (v=0 is image top), while RenderBatcher maps uvRect.y
-                    // to the quad bottom (-0.5) and uvRect.w to top (+0.5); invert V by default so tiles sit upright.
-                    if (!tile.FlipV)
-                    {
-                        float tmp = uvRect.y;
-                        uvRect.y = uvRect.w;
-                        uvRect.w = tmp;
-                    }
-
-                    if (rotRad != 0.0f)
-                        renderer->DrawRotatedQuadSubRect(TEVector2(tileWorldPos.x, tileWorldPos.y), TileSize, rotRad,
-                                                         atlasTex, uvRect, layerTint);
                     else
-                        renderer->DrawQuadSubRect(TEVector2(tileWorldPos.x, tileWorldPos.y), TileSize, atlasTex, uvRect,
-                                                  layerTint);
-                }
-                else
-                {
-                    if (rotRad != 0.0f)
-                        renderer->DrawRotatedQuad(TEVector2(tileWorldPos.x, tileWorldPos.y), TileSize, rotRad,
-                                                  layerTint);
-                    else
-                        renderer->DrawQuad(TEVector2(tileWorldPos.x, tileWorldPos.y), TileSize, layerTint);
+                    {
+                        inst.UVRect = TEVector4(0.0f, 0.0f, 1.0f, 1.0f);
+                    }
+
+                    chunk.CachedInstances.Add(inst);
                 }
             }
+
+            chunk.bRenderDirty = false;
+        }
+
+        if (!chunk.CachedInstances.IsEmpty())
+        {
+            renderer->DrawInstancedQuads(chunk.CachedInstances, atlasTex);
         }
     };
 
