@@ -14,6 +14,8 @@ struct RigidBody
     float Restitution = 0.1f; // Bounciness
     float StaticFriction = 0.5f;
     float DynamicFriction = 0.3f;
+    float LinearDamping = 0.0f;
+    float AngularDamping = 0.0f;
     bool IsStatic = false;
     bool IsSleeping = false;
     bool FixedRotation = false;

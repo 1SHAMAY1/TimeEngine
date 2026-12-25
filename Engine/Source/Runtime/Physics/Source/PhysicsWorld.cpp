@@ -5,12 +5,18 @@
 #include "MathUtils.hpp"
 #include <velox/VeloxAPI.h>
 
+// Velox's XPBD solver, sleep thresholds (4.0 px/s), contact slop (0.1 px), and
+// CCD offsets (0.5 px) are tuned for pixel units (~100 px = 1 m, gravity ~980).
+static constexpr float kVeloxPixelsPerMeter = 100.0f;
+static constexpr float kVeloxMetersPerPixel = 1.0f / kVeloxPixelsPerMeter;
+
 PhysicsWorld::PhysicsWorld()
 {
     m_VeloxWorld = Velox_CreateWorld();
     if (m_VeloxWorld)
     {
-        Velox_SetGravity((VeloxWorld *)m_VeloxWorld, m_Gravity.x, m_Gravity.y);
+        Velox_SetGravity((VeloxWorld *)m_VeloxWorld, m_Gravity.x * kVeloxPixelsPerMeter,
+                         m_Gravity.y * kVeloxPixelsPerMeter);
     }
 }
 
@@ -34,38 +40,43 @@ void PhysicsWorld::AddBody(RigidBody *body)
     uint32_t id = Velox_CreateEntity((VeloxWorld *)m_VeloxWorld);
     body->m_VeloxEntityID = id;
 
-    // 2. Add Transform Component
-    Velox_AddTransform((VeloxWorld *)m_VeloxWorld, id, body->Position.x, body->Position.y, body->Rotation);
+    // 2. Add Transform Component (converted to Velox pixel units)
+    Velox_AddTransform((VeloxWorld *)m_VeloxWorld, id, body->Position.x * kVeloxPixelsPerMeter,
+                       body->Position.y * kVeloxPixelsPerMeter, body->Rotation);
 
     // 3. Add RigidBody Component
     Velox_AddRigidBody((VeloxWorld *)m_VeloxWorld, id, body->Mass, body->IsStatic);
     Velox_SetFixedRotation((VeloxWorld *)m_VeloxWorld, id, body->FixedRotation);
 
-    // 4. Add Movement Component (stores velocity)
+    // 4. Add Movement Component (stores velocity & damping)
     Velox_AddMovement((VeloxWorld *)m_VeloxWorld, id);
-    Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, id, body->Velocity.x, body->Velocity.y);
+    Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, id, body->Velocity.x * kVeloxPixelsPerMeter,
+                      body->Velocity.y * kVeloxPixelsPerMeter);
+    Velox_SetDamping((VeloxWorld *)m_VeloxWorld, id, body->LinearDamping, body->AngularDamping);
 
     // 5. Add Physical Material Component
     Velox_AddPhysicalMaterial((VeloxWorld *)m_VeloxWorld, id, body->StaticFriction, body->DynamicFriction,
                               body->Restitution);
 
-    // 6. Add Collider Component depending on shape
+    // 6. Add Collider Component depending on shape (converted to Velox pixel units)
     if (body->Shape.type == CollisionType::AABB)
     {
-        float width = body->Shape.aabb.max.x - body->Shape.aabb.min.x;
-        float height = body->Shape.aabb.max.y - body->Shape.aabb.min.y;
+        float width = (body->Shape.aabb.max.x - body->Shape.aabb.min.x) * kVeloxPixelsPerMeter;
+        float height = (body->Shape.aabb.max.y - body->Shape.aabb.min.y) * kVeloxPixelsPerMeter;
         Velox_AddBoxCollider((VeloxWorld *)m_VeloxWorld, id, width, height);
     }
     else if (body->Shape.type == CollisionType::Circle)
     {
-        Velox_AddCircleCollider((VeloxWorld *)m_VeloxWorld, id, body->Shape.circle.radius);
+        Velox_AddCircleCollider((VeloxWorld *)m_VeloxWorld, id, body->Shape.circle.radius * kVeloxPixelsPerMeter);
     }
     else if (body->Shape.type == CollisionType::Triangle)
     {
-        float verticesX[3] = {body->Shape.triangle.points[0].x, body->Shape.triangle.points[1].x,
-                              body->Shape.triangle.points[2].x};
-        float verticesY[3] = {body->Shape.triangle.points[0].y, body->Shape.triangle.points[1].y,
-                              body->Shape.triangle.points[2].y};
+        float verticesX[3] = {body->Shape.triangle.points[0].x * kVeloxPixelsPerMeter,
+                              body->Shape.triangle.points[1].x * kVeloxPixelsPerMeter,
+                              body->Shape.triangle.points[2].x * kVeloxPixelsPerMeter};
+        float verticesY[3] = {body->Shape.triangle.points[0].y * kVeloxPixelsPerMeter,
+                              body->Shape.triangle.points[1].y * kVeloxPixelsPerMeter,
+                              body->Shape.triangle.points[2].y * kVeloxPixelsPerMeter};
         Velox_AddPolygonCollider((VeloxWorld *)m_VeloxWorld, id, verticesX, verticesY, 3);
     }
     else if (body->Shape.type == CollisionType::Polygon)
@@ -74,8 +85,8 @@ void PhysicsWorld::AddBody(RigidBody *body)
         TEArray<float> verticesY;
         for (const auto &pt : body->Shape.polygon.points)
         {
-            verticesX.Add(pt.x);
-            verticesY.Add(pt.y);
+            verticesX.Add(pt.x * kVeloxPixelsPerMeter);
+            verticesY.Add(pt.y * kVeloxPixelsPerMeter);
         }
         if (!verticesX.IsEmpty())
         {
@@ -85,8 +96,12 @@ void PhysicsWorld::AddBody(RigidBody *body)
     }
     else
     {
-        // Default to a fallback box collider if none defined
-        Velox_AddBoxCollider((VeloxWorld *)m_VeloxWorld, id, 50.0f, 50.0f);
+        TE_CORE_WARN("PhysicsWorld::AddBody: entity {} has no collider shape defined; skipping collider creation.", id);
+    }
+
+    if (!body->IsStatic)
+    {
+        Velox_WakeBody((VeloxWorld *)m_VeloxWorld, id);
     }
 }
 
@@ -118,8 +133,9 @@ void PhysicsWorld::Step(float dt)
             if (body->Mass > 0.0f)
             {
                 body->Velocity += (body->Force / body->Mass) * dt;
-                Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, body->m_VeloxEntityID, body->Velocity.x,
-                                  body->Velocity.y);
+                Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, body->m_VeloxEntityID,
+                                  body->Velocity.x * kVeloxPixelsPerMeter,
+                                  body->Velocity.y * kVeloxPixelsPerMeter);
             }
             body->Force = {0.0f, 0.0f};
         }
@@ -138,12 +154,12 @@ void PhysicsWorld::Step(float dt)
             {
                 float x = 0.0f, y = 0.0f, rot = 0.0f;
                 Velox_GetPosition((VeloxWorld *)m_VeloxWorld, body->m_VeloxEntityID, &x, &y, &rot);
-                body->Position = {x, y};
+                body->Position = {x * kVeloxMetersPerPixel, y * kVeloxMetersPerPixel};
                 body->Rotation = rot;
 
                 float vx = 0.0f, vy = 0.0f, angVel = 0.0f;
                 Velox_GetVelocity((VeloxWorld *)m_VeloxWorld, body->m_VeloxEntityID, &vx, &vy, &angVel);
-                body->Velocity = {vx, vy};
+                body->Velocity = {vx * kVeloxMetersPerPixel, vy * kVeloxMetersPerPixel};
                 body->AngularVelocity = angVel;
             }
             body->IsSleeping = sleeping;
@@ -169,7 +185,8 @@ void PhysicsWorld::SetGravity(const TEVector2 &gravity)
     m_Gravity = gravity;
     if (m_VeloxWorld)
     {
-        Velox_SetGravity((VeloxWorld *)m_VeloxWorld, m_Gravity.x, m_Gravity.y);
+        Velox_SetGravity((VeloxWorld *)m_VeloxWorld, m_Gravity.x * kVeloxPixelsPerMeter,
+                         m_Gravity.y * kVeloxPixelsPerMeter);
     }
 }
 
@@ -177,7 +194,8 @@ void PhysicsWorld::SetBodyTransform(uint32_t veloxEntityID, const TEVector2 &pos
 {
     if (m_VeloxWorld && veloxEntityID != 0)
     {
-        Velox_SetTransform((VeloxWorld *)m_VeloxWorld, veloxEntityID, position.x, position.y, rotationRadians);
+        Velox_SetTransform((VeloxWorld *)m_VeloxWorld, veloxEntityID, position.x * kVeloxPixelsPerMeter,
+                           position.y * kVeloxPixelsPerMeter, rotationRadians);
     }
 }
 
@@ -185,7 +203,8 @@ void PhysicsWorld::SetBodyVelocity(uint32_t veloxEntityID, const TEVector2 &velo
 {
     if (m_VeloxWorld && veloxEntityID != 0)
     {
-        Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, veloxEntityID, velocity.x, velocity.y);
+        Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, veloxEntityID, velocity.x * kVeloxPixelsPerMeter,
+                          velocity.y * kVeloxPixelsPerMeter);
     }
 }
 
