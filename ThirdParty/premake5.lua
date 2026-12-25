@@ -146,4 +146,69 @@ group "ThirdParty"
             optimize "On"
         filter {}
 
+    project "openh264"
+        kind "StaticLib"
+        language "C++"
+        cppdialect "C++20"
+        staticruntime "off"
+        warnings "Off"
+
+        targetdir (wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/%{prj.name}")
+        objdir (wksRoot .. "/Artifacts/Intermediate/" .. outputdir .. "/%{prj.name}")
+
+        files {
+            "openh264/codec/common/src/**.cpp",
+            "openh264/codec/common/inc/**.h",
+            "openh264/codec/processing/src/**.cpp",
+            "openh264/codec/processing/src/**.h",
+            "openh264/codec/processing/interface/**.h",
+            "openh264/codec/encoder/core/src/**.cpp",
+            "openh264/codec/encoder/core/inc/**.h",
+            "openh264/codec/encoder/plus/src/**.cpp",
+            "openh264/codec/encoder/plus/inc/**.h",
+            "openh264/codec/api/**.h"
+        }
+
+        removefiles {
+            "openh264/codec/**/x86/**",
+            "openh264/codec/**/arm/**",
+            "openh264/codec/**/arm64/**",
+            "openh264/codec/**/mips/**",
+            "openh264/codec/**/loongarch/**"
+        }
+
+        includedirs {
+            "openh264/codec/api",
+            "openh264/codec/api/wels",
+            "openh264/codec/common/inc",
+            "openh264/codec/processing/interface",
+            "openh264/codec/processing/src/common",
+            "openh264/codec/processing/src/adaptivequantization",
+            "openh264/codec/processing/src/downsample",
+            "openh264/codec/processing/src/scrolldetection",
+            "openh264/codec/processing/src/vaacalc",
+            "openh264/codec/encoder/core/inc",
+            "openh264/codec/encoder/plus/inc"
+        }
+
+        defines { "NO_DYNAMIC_VP", "HAVE_CACHE_LINE_ALIGN" }
+
+        filter "system:windows"
+            systemversion "latest"
+            defines { "WIN32", "_CRT_SECURE_NO_WARNINGS", "WELS_DLL_EXPORT" }
+
+        filter "system:linux or macosx"
+            defines { "UNIX" }
+            links { "pthread" }
+
+        filter "configurations:Debug"
+            symbols "On"
+
+        filter "configurations:Release"
+            optimize "On"
+
+        filter "configurations:Dist"
+            optimize "On"
+        filter {}
+
 group ""
