@@ -18,6 +18,7 @@ usage() {
 }
 
 XCODE_CONFIG="Debug"
+CMAKE_BUILD_TYPE="Debug"
 GRAPHICS_API="all"
 UI_BACKEND="all"
 
@@ -30,12 +31,15 @@ for arg in "$@"; do
             ;;
         debug)
             XCODE_CONFIG="Debug"
+            CMAKE_BUILD_TYPE="Debug"
             ;;
         release)
             XCODE_CONFIG="Release"
+            CMAKE_BUILD_TYPE="Release"
             ;;
         dist)
             XCODE_CONFIG="Dist"
+            CMAKE_BUILD_TYPE="Release"
             ;;
         --graphics-api=*)
             GRAPHICS_API="${arg_lower#*=}"
@@ -124,8 +128,8 @@ echo "[INFO] CMake configure/build: Customizable_Logger..."
 mkdir -p "$ROOT_DIR/ThirdParty/Customizable_Logger/build"
 (
     cd "$ROOT_DIR/ThirdParty/Customizable_Logger/build" && \
-    cmake .. -DCMAKE_BUILD_TYPE=Debug -DCMAKE_POSITION_INDEPENDENT_CODE=ON && \
-    cmake --build . --config Debug
+    cmake .. -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" -DCMAKE_POSITION_INDEPENDENT_CODE=ON && \
+    cmake --build . --config "$CMAKE_BUILD_TYPE"
 )
 if [ $? -ne 0 ]; then
     echo "[ERROR] Logger CMake configure/build failed."
@@ -138,8 +142,8 @@ echo "[INFO] CMake configure/build: GLFW..."
 mkdir -p "$ROOT_DIR/ThirdParty/GLFW/build"
 (
     cd "$ROOT_DIR/ThirdParty/GLFW/build" && \
-    cmake ../glfw -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Debug -DCMAKE_POSITION_INDEPENDENT_CODE=ON && \
-    cmake --build . --config Debug
+    cmake ../glfw -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" -DCMAKE_POSITION_INDEPENDENT_CODE=ON && \
+    cmake --build . --config "$CMAKE_BUILD_TYPE"
 )
 if [ $? -ne 0 ]; then
     echo "[ERROR] GLFW CMake configure/build failed."

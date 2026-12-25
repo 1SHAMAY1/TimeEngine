@@ -19,6 +19,7 @@ usage() {
 
 CONFIG_RAW="Debug"
 MAKE_CONFIG="debug"
+CMAKE_BUILD_TYPE="Debug"
 GRAPHICS_API="all"
 UI_BACKEND="all"
 
@@ -32,14 +33,17 @@ for arg in "$@"; do
         debug)
             CONFIG_RAW="Debug"
             MAKE_CONFIG="debug"
+            CMAKE_BUILD_TYPE="Debug"
             ;;
         release)
             CONFIG_RAW="Release"
             MAKE_CONFIG="release"
+            CMAKE_BUILD_TYPE="Release"
             ;;
         dist)
             CONFIG_RAW="Dist"
             MAKE_CONFIG="dist"
+            CMAKE_BUILD_TYPE="Release"
             ;;
         --graphics-api=*)
             GRAPHICS_API="${arg_lower#*=}"
@@ -128,8 +132,8 @@ echo "[INFO] CMake configure/build: Customizable_Logger..."
 mkdir -p "$ROOT_DIR/ThirdParty/Customizable_Logger/build"
 (
     cd "$ROOT_DIR/ThirdParty/Customizable_Logger/build" && \
-    cmake .. -DCMAKE_BUILD_TYPE=Debug -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ && \
-    cmake --build . --config Debug
+    cmake .. -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ && \
+    cmake --build . --config "$CMAKE_BUILD_TYPE"
 )
 if [ $? -ne 0 ]; then
     echo "[ERROR] Logger CMake configure/build failed."
@@ -142,8 +146,8 @@ echo "[INFO] CMake configure/build: GLFW..."
 mkdir -p "$ROOT_DIR/ThirdParty/GLFW/build"
 (
     cd "$ROOT_DIR/ThirdParty/GLFW/build" && \
-    cmake ../glfw -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Debug -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ && \
-    cmake --build . --config Debug
+    cmake ../glfw -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ && \
+    cmake --build . --config "$CMAKE_BUILD_TYPE"
 )
 if [ $? -ne 0 ]; then
     echo "[ERROR] GLFW CMake configure/build failed."
