@@ -220,10 +220,13 @@ void CLIRegistry::InvokeFlagHandlers(const CLIParsedArgs &args, uint32 targetMas
 
 TEString CLIRegistry::FormatHelp(const TEString &appName, uint32 targetMask) const
 {
-    TEString out;
-    out += "Usage: " + appName + " <command> [options]\n\n";
-
     TEArray<ICLICommand *> commands = GetCommands(targetMask);
+    TEString out;
+    if (!commands.IsEmpty())
+        out += "Usage: " + appName + " <command> [options]\n\n";
+    else
+        out += "Usage: " + appName + " [options]\n\n";
+
     if (!commands.IsEmpty())
     {
         out += "Commands:\n";

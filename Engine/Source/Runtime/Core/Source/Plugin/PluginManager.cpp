@@ -1,4 +1,5 @@
 #include "PreRequisites.h"
+#include "CLI/CLIRegistry.hpp"
 #include "Plugin/PluginManager.hpp"
 #include "Plugin/GameplayMessageBus.hpp"
 #include "ComponentRegistry.hpp"
@@ -464,6 +465,9 @@ float PluginManager::GetLoadProgress()
 
 void PluginManager::Shutdown()
 {
+    if (s_LoadedPluginInstances.IsEmpty() && s_DiscoveredPlugins.IsEmpty() && !s_AsyncLoadingPool)
+        return;
+
     TE_CORE_INFO("Shutting down Plugin Manager...");
 
     // 1. Signal cancellation to background task and close channel
@@ -473,6 +477,7 @@ void PluginManager::Shutdown()
     s_AsyncLoadingPool = nullptr;
 
     // 3. Cleanly clear all static registries holding plugin objects before unloading plugin DLLs
+    CLIRegistry::Get().Clear();
     EditorPanelRegistry::Clear();
     AssetEditorRegistry::Clear();
     EditorToolbarRegistry::Clear();
