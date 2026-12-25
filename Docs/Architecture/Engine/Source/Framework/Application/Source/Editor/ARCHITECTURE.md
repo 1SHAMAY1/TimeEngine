@@ -58,13 +58,13 @@ flowchart TD
 
 4. **Decentralized Asset Editors (`AssetEditor` & `AssetEditorRegistry` — `Engine/Include/Editor/AssetEditorRegistry.hpp`)**:
    - Handles specialized editor tabs opened inside the editor dockspace (`EditorTab`).
-   - Maps file extensions (`.png`, `.tetexture`, `.teui`, `.teaudio`, `.tetts`, `.terichtext`, `.tesoundgraph`, `.teskeleton`, etc.) to registered `AssetEditor` implementations:
-     - `UIAssetEditor`: Visual UI tree, widget palette, live canvas preview (`.teui`, `.tecanvas`).
-     - `AudioAssetEditor`: Sound clip transport, master volume mixer, output device selector (`.teaudio`, `.wav`, `.mp3`, `.ogg`).
-     - `TTSAssetEditor`: Local offline text-to-speech prosody and acoustic markup (`.tetts`).
-     - `RichTextAssetEditor`: BBCode and tag animation typewriter studio (`.terichtext`).
-     - `SoundGraphAssetEditor`: Modular DSP node graph synthesizer and WAV baker (`.tesoundgraph`, `.tesynth`).
-     - `SkeletalAssetEditor`: 2D bone hierarchy, rest pose inspector, animation scrubber (`.teskeleton`, `.tespine`).
+   - Routes unified `.teasset` files via Line-1 header parsing (`AssetManager::ParseTeAssetLine1Type` + `AssetRegistry::AreAssetTypesEquivalent`) and raw source extensions (`.png`, `.wav`, `.mp3`, `.ogg`, `.ttf`, `.csv`, etc.) to registered `AssetEditor` implementations:
+     - `UIAssetEditor`: Visual UI tree, widget palette, live canvas preview (`UIAsset` `.teasset`).
+     - `AudioAssetEditor`: Sound clip transport, master volume mixer, output device selector (`AudioClip` `.teasset`, `.wav`, `.mp3`, `.ogg`).
+     - `TTSAssetEditor`: Local offline text-to-speech prosody and acoustic markup (`TTSAudio` `.teasset`).
+     - `RichTextAssetEditor`: BBCode and tag animation typewriter studio (`RichTextTable` `.teasset`).
+     - `SoundGraphAssetEditor`: Modular DSP node graph synthesizer and WAV baker (`SoundSynth` / `SoundScore` `.teasset`).
+     - `SkeletalAssetEditor`: 2D bone hierarchy, rest pose inspector, animation scrubber (`Skeletal2D` `.teasset`).
    - Auto-registration macro: `TE_REGISTER_ASSET_EDITOR(EditorClass);`.
    - Global registration macro: `TE_REGISTER_ASSET_EDITOR(MyAssetEditor)`.
 

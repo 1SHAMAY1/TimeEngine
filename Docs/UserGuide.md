@@ -19,7 +19,7 @@ Your starting point for **Designers** (editor workflows, asset authoring, plugin
 3. **Pick an Asset Editor:** Browse the 5 category hubs or jump directly into any of the **27 dedicated Asset Editor guides** below. Note that TimeEngine uses **`.teasset`** as the unified default asset extension (commit `be605362`), while legacy per-type extensions remain listed for reference.
 4. **Add Optional Features:** Enable **Shipping** or **Experimental** [Plugins](#plugins-22-total) as your project grows.
 5. **Understand the Engine:** [ARCHITECTURE.md](ARCHITECTURE.md) — big-picture layer diagram, time-reversal frame flow, and build pipeline.
-6. **Write Gameplay Scripts:** [TScriptUserGuide.md](../Engine/Source/Runtime/Scripting/Source/TScriptUserGuide.md) — syntax and runtime bridge reference for `.tscript`.
+6. **Write Gameplay Scripts:** [TScriptUserGuide.md](../Engine/Source/Runtime/Scripting/Source/TScriptUserGuide.md) — syntax and runtime bridge reference for TScript (`.teasset` with `// AssetType: TScript`).
 7. **Extend the Editor:** [Asset Editor Framework & Extension API](UserGuides/AssetEditors/Framework.md) — `AssetEditor`, `DualViewAssetEditor`, `AssetEditorRegistry`, and `TE_REGISTER_ASSET_EDITOR`.
 
 ---
@@ -72,7 +72,7 @@ Your starting point for **Designers** (editor workflows, asset authoring, plugin
 | **UserStruct** | `.teasset` | — | Standard | [UserStructEditor.md](UserGuides/AssetEditors/DataAndScripting/UserStructEditor.md) |
 | **ViewModel** | `.teasset` | — | Standard | [ViewModelEditor.md](UserGuides/AssetEditors/DataAndScripting/ViewModelEditor.md) |
 | **MarkdownAsset** | `.md`, `.markdown`, `.txt` | — | Standard | [MarkdownAssetEditor.md](UserGuides/AssetEditors/DataAndScripting/MarkdownAssetEditor.md) |
-| **TScript** | `.tscript` | — | Dual-View | [TScriptEditor.md](UserGuides/AssetEditors/DataAndScripting/TScriptEditor.md) |
+| **TScript** | `.teasset` (`// AssetType: TScript`) | — | Dual-View | [TScriptEditor.md](UserGuides/AssetEditors/DataAndScripting/TScriptEditor.md) |
 
 ### Gameplay & AI (8)
 
@@ -106,12 +106,12 @@ Your starting point for **Designers** (editor workflows, asset authoring, plugin
 
 | Plugin | Status | Asset / Editor / Tools | Guide |
 |---|---|---|---|
-| **Skeletal2DPlugin** | `Experimental - Active` | `SkeletalAssetEditor` (`.teskeleton`), `SkeletalAnimationEditorMode`, Spine Import | [Skeletal2DPlugin](UserGuides/Plugins/Experimental/Skeletal2DPlugin.md) |
-| **PCGPlugin** | `Experimental - Active` | `PCGAssetEditor` (`.tepcg`), `PCGVolumeComponent` | [PCGPlugin](UserGuides/Plugins/Experimental/PCGPlugin.md) |
-| **SoundSynthesizerPlugin** | `Experimental - Active` | `SoundAssetEditor` (`.tesoundgraph`, `.tesynth`), Virtual Piano, Baker | [SoundSynthesizerPlugin](UserGuides/Plugins/Experimental/SoundSynthesizerPlugin.md) |
-| **ParticleFXPlugin** | `Experimental - Active` | `ParticleAssetEditor` (`.teparticle`), `ParticleStackEditorPanel` | [ParticleFXPlugin](UserGuides/Plugins/Experimental/ParticleFXPlugin.md) |
+| **Skeletal2DPlugin** | `Experimental - Active` | `SkeletalAssetEditor` (`.teasset`, `// AssetType: Skeletal2D`), `SkeletalAnimationEditorMode`, Spine Import | [Skeletal2DPlugin](UserGuides/Plugins/Experimental/Skeletal2DPlugin.md) |
+| **PCGPlugin** | `Experimental - Active` | `PCGAssetEditor` (`.teasset`), `PCGVolumeComponent` | [PCGPlugin](UserGuides/Plugins/Experimental/PCGPlugin.md) |
+| **SoundSynthesizerPlugin** | `Experimental - Active` | `SoundAssetEditor` (`.teasset`), Virtual Piano, Baker | [SoundSynthesizerPlugin](UserGuides/Plugins/Experimental/SoundSynthesizerPlugin.md) |
+| **ParticleFXPlugin** | `Experimental - Active` | `ParticleAssetEditor` (`.teasset`), `ParticleStackEditorPanel` | [ParticleFXPlugin](UserGuides/Plugins/Experimental/ParticleFXPlugin.md) |
 | **GameplayTagPlugin** | `Experimental - Active` | `GameplayTagManagerLayer`, `GameplayTagComponent` | [GameplayTagPlugin](UserGuides/Plugins/Experimental/GameplayTagPlugin.md) |
-| **RichTextPlugin** | `Experimental - Active` | `RichTextAssetEditor` (`.terichtext`), `RichTextComponent` | [RichTextPlugin](UserGuides/Plugins/Experimental/RichTextPlugin.md) |
+| **RichTextPlugin** | `Experimental - Active` | `RichTextAssetEditor` (`.teasset`, `RichTextTable:`), `RichTextComponent` | [RichTextPlugin](UserGuides/Plugins/Experimental/RichTextPlugin.md) |
 | **TextToAudioPlugin** | `Experimental - Active` | `TTSAsset` (`.teasset`), `TTSAssetEditor`, `TTSAudioComponent` (WinSAPI) | [TextToAudioPlugin](UserGuides/Plugins/Experimental/TextToAudioPlugin.md) |
 | **IKPlugin** | `Experimental - Active` | `IKChain2DComponent`, `IKTarget2DComponent`, 2D/3D Solvers, MCP Tools | [IKPlugin](UserGuides/Plugins/Experimental/IKPlugin.md) |
 

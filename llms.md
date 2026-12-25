@@ -19,7 +19,7 @@
 - **Physics**: `PhysicsWorld` (Velox Physics Engine) — rigid body simulation and collision resolution via XPBD solver.
 - **Inbuilt 2D Sprite Editor & IDE**: Data-driven procedural scripting with recursive expression evaluation.
 - **Scene System**: `Scene` class manages entities and components via ECS.
-- **Serialization**: Scene (`.teasset`), Project (`.teproj`), Material (`.tematerial`), Texture (`.tetexture`), and Plugin (`.teplugin`) serializations.
+- **Serialization**: Unified `.teasset` format (Line-1 `<AssetType>: <Name>` or `// AssetType: <Type>`, covering Scenes, Materials, Textures, Scripts, Audio, UI, Data, and Plugins), plus `.teproj` and `.teplugin` manifests.
 - **Events**: Event systems for windowing, user input (`ApplicationEvent`, `KeyEvent`, `MouseEvent`), and type-safe `EventDispatcher`.
 - **Input**: High-level action-based mapping contexts (`InputSystem`, `InputAction`, `InputMappingContext`).
 - **Plugins Settings Panel**: Built-in GUI panel (toggled via `Edit -> Plugins`) showing discovered plugins and enabling runtime load/unload DLL manipulation.

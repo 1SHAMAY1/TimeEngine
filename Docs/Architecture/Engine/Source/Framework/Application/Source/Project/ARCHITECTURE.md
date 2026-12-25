@@ -11,7 +11,7 @@ The Project subsystem in TimeEngine manages active project configuration (`Proje
 
 - **`ProjectConfig`**: Struct holding project metadata:
   - `Name`: Display name of the active project.
-  - `StartScene`: Relative path to default startup scene (`.tescene`).
+  - `StartScene`: Relative path to default startup scene (`.teasset` with `Scene:` Line-1 header).
   - `AssetDirectory`: Path to assets folder (defaults to `Assets/`).
   - `ScriptModulePath`: Path to compiled game C++ dynamic library.
   - `ThumbnailPath`: Path to project preview thumbnail image.
