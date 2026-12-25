@@ -21,6 +21,9 @@ public:
     void LoadProgram(const TScriptProgram &program);
     bool HasError() const { return !m_RuntimeError.empty(); }
     const TEString &GetRuntimeError() const { return m_RuntimeError; }
+    const TEArray<TEString> &GetRuntimeWarnings() const { return m_RuntimeWarnings; }
+    void ClearRuntimeWarnings() { m_RuntimeWarnings.Clear(); }
+    void SetForceSequentialParallel(bool sequential) { m_ForceSequentialParallel = sequential; }
 
     // Bind entity context & reflection bridge
     void BindEntity(uint64_t entityID, TERef<Scene> scene);
@@ -88,6 +91,10 @@ private:
     TEArray<TEString> m_BaseClassNames;
     TETypeId m_ClassTypeId = TE_INVALID_TYPE_ID;
     bool m_HasReturned = false;
+    bool m_HasBroken = false;
+    bool m_InParallelBranch = false;
+    bool m_ForceSequentialParallel = false;
     TScriptValue m_ReturnValue;
     TEString m_RuntimeError;
+    TEArray<TEString> m_RuntimeWarnings;
 };

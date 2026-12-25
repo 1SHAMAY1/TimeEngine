@@ -13,6 +13,7 @@
 #include "ComponentRegistry.hpp"
 #include "SceneSerializer.hpp"
 #include "Plugin/GameplayMessageBus.hpp"
+#include "Threading/Threading.hpp"
 
 void TScriptInterpreter::LoadProgram(const TScriptProgram &program)
 {
@@ -20,10 +21,12 @@ void TScriptInterpreter::LoadProgram(const TScriptProgram &program)
     m_Globals.clear();
     m_EventMap.clear();
     m_RuntimeError = "";
+    m_RuntimeWarnings.Clear();
     m_ClassName = "";
     m_BaseClassNames.Clear();
     m_ClassTypeId = TE_INVALID_TYPE_ID;
     m_HasReturned = false;
+    m_HasBroken = false;
     m_ReturnValue = TScriptValue::Nil();
 
     if (m_Program.classes.Num() > 0 && m_Program.classes[0])
@@ -100,10 +103,12 @@ TScriptValue TScriptInterpreter::CallFunction(const TEString &name, TESpan<const
     }
 
     m_HasReturned = false;
+    m_HasBroken = false;
     m_ReturnValue = TScriptValue::Nil();
     ExecBlock(*it->second->body);
     TScriptValue result = m_HasReturned ? m_ReturnValue : TScriptValue::Nil();
     m_HasReturned = false;
+    m_HasBroken = false;
     m_ReturnValue = TScriptValue::Nil();
     return result;
 }
@@ -841,6 +846,107 @@ TScriptValue TScriptInterpreter::EvalExpr(const ExprNode &node)
     return TScriptValue::Nil();
 }
 
+static bool ScriptValuesEqual(const TScriptValue &a, const TScriptValue &b)
+{
+    if (a.type != b.type)
+        return false;
+    switch (a.type)
+    {
+    case EScriptValueType::Nil:
+        return true;
+    case EScriptValueType::Bool:
+        return a.boolVal == b.boolVal;
+    case EScriptValueType::Number:
+        return Abs(a.numberVal - b.numberVal) < 1e-6;
+    case EScriptValueType::String:
+        return a.stringVal == b.stringVal;
+    case EScriptValueType::Entity:
+        return a.entityVal == b.entityVal;
+    default:
+        return a.ToString() == b.ToString();
+    }
+}
+
+static void CollectAssignedVars(const StmtNode &node, TESet<TEString> &outVars)
+{
+    if (!node)
+        return;
+    switch (node->type)
+    {
+    case ASTNodeType::Assign:
+        outVars.Add(StaticCastRef<AssignNode>(node)->name);
+        break;
+    case ASTNodeType::VarDecl:
+        outVars.Add(StaticCastRef<VarDeclNode>(node)->name);
+        break;
+    case ASTNodeType::Block:
+    {
+        auto b = StaticCastRef<BlockNode>(node);
+        for (const auto &s : b->statements)
+            CollectAssignedVars(s, outVars);
+        break;
+    }
+    case ASTNodeType::If:
+    {
+        auto n = StaticCastRef<IfNode>(node);
+        if (n->thenBlock)
+            CollectAssignedVars(n->thenBlock, outVars);
+        if (n->elseBlock)
+            CollectAssignedVars(n->elseBlock, outVars);
+        break;
+    }
+    case ASTNodeType::Switch:
+    {
+        auto n = StaticCastRef<SwitchNode>(node);
+        for (const auto &c : n->cases)
+            if (c.body)
+                CollectAssignedVars(c.body, outVars);
+        break;
+    }
+    case ASTNodeType::While:
+    {
+        auto n = StaticCastRef<WhileNode>(node);
+        if (n->body)
+            CollectAssignedVars(n->body, outVars);
+        break;
+    }
+    case ASTNodeType::ForCStyle:
+    {
+        auto n = StaticCastRef<ForCStyleNode>(node);
+        if (n->init)
+            CollectAssignedVars(n->init, outVars);
+        if (n->step)
+            CollectAssignedVars(n->step, outVars);
+        if (n->body)
+            CollectAssignedVars(n->body, outVars);
+        break;
+    }
+    case ASTNodeType::ForRange:
+    {
+        auto n = StaticCastRef<ForRangeNode>(node);
+        outVars.Add(n->varName);
+        if (n->body)
+            CollectAssignedVars(n->body, outVars);
+        break;
+    }
+    case ASTNodeType::Parallel:
+    {
+        auto n = StaticCastRef<ParallelNode>(node);
+        for (const auto &br : n->branches)
+            CollectAssignedVars(br, outVars);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+static ThreadPool &GetTScriptParallelPool()
+{
+    static ThreadPool s_Pool(4);
+    return s_Pool;
+}
+
 void TScriptInterpreter::ExecStmt(const StmtNode &node)
 {
     if (!node)
@@ -881,6 +987,197 @@ void TScriptInterpreter::ExecStmt(const StmtNode &node)
         }
         break;
     }
+    case ASTNodeType::Switch:
+    {
+        auto swNode = StaticCastRef<SwitchNode>(node);
+        TScriptValue target = EvalExpr(swNode->expr);
+        const SwitchCaseDecl *matched = nullptr;
+        const SwitchCaseDecl *defaultCase = nullptr;
+
+        for (size_t i = 0; i < swNode->cases.Num(); ++i)
+        {
+            const auto &c = swNode->cases[i];
+            if (c.isDefault)
+            {
+                defaultCase = &c;
+                continue;
+            }
+            for (size_t v = 0; v < c.values.Num(); ++v)
+            {
+                if (ScriptValuesEqual(target, EvalExpr(c.values[v])))
+                {
+                    matched = &c;
+                    break;
+                }
+            }
+            if (matched)
+                break;
+        }
+
+        const SwitchCaseDecl *toRun = matched ? matched : defaultCase;
+        if (toRun && toRun->body)
+        {
+            ExecBlock(*toRun->body);
+            // Implicit break per scoped case; clear explicit break so outer loops continue.
+            m_HasBroken = false;
+        }
+        break;
+    }
+    case ASTNodeType::Break:
+    {
+        m_HasBroken = true;
+        break;
+    }
+    case ASTNodeType::Parallel:
+    {
+        auto parNode = StaticCastRef<ParallelNode>(node);
+        const size_t branchCount = parNode->branches.Num();
+        if (branchCount == 0)
+            break;
+
+        // Detect conflicting writes across branches and emit a deterministic warning.
+        TEMap<TEString, int32> writeCounts;
+        for (size_t i = 0; i < branchCount; ++i)
+        {
+            TESet<TEString> assigned;
+            CollectAssignedVars(parNode->branches[i], assigned);
+            for (const auto &varName : assigned)
+            {
+                int32 *existing = writeCounts.Find(varName);
+                writeCounts[varName] = existing ? (*existing + 1) : 1;
+            }
+        }
+        writeCounts.ForEach(
+            [&](const TEString &varName, int32 count)
+            {
+                if (count > 1)
+                {
+                    TEString warn = "[TScript] Parallel branch write conflict on variable '" + varName +
+                                    "'; merging deterministically in declaration order.";
+                    m_RuntimeWarnings.Add(warn);
+                    TE_CORE_WARN("{}", warn.c_str());
+                }
+            });
+
+        // Snapshot baseline globals so each branch runs in isolation and only changed keys merge back.
+        const TEMap<TEString, TScriptValue> baseSnapshot = m_Globals;
+
+        if (branchCount == 1 || m_InParallelBranch || m_ForceSequentialParallel)
+        {
+            TEArray<TEMap<TEString, TScriptValue>> branchGlobals;
+            branchGlobals.Resize(branchCount);
+            TEArray<TEString> branchErrors;
+            branchErrors.Resize(branchCount);
+
+            for (size_t i = 0; i < branchCount; ++i)
+            {
+                TScriptInterpreter child;
+                child.m_Program = m_Program;
+                child.m_Globals = baseSnapshot;
+                child.m_EventMap = m_EventMap;
+                child.m_BoundEntityID = m_BoundEntityID;
+                child.m_Scene = m_Scene;
+                child.m_BoundObject = m_BoundObject;
+                child.m_BoundObjectClassName = m_BoundObjectClassName;
+                child.m_ClassName = m_ClassName;
+                child.m_BaseClassNames = m_BaseClassNames;
+                child.m_ClassTypeId = m_ClassTypeId;
+                child.m_InParallelBranch = true;
+                child.m_ForceSequentialParallel = m_ForceSequentialParallel;
+
+                if (parNode->branches[i])
+                    child.ExecBlock(*parNode->branches[i]);
+                branchGlobals[i] = child.m_Globals;
+                branchErrors[i] = child.m_RuntimeError;
+                for (const auto &w : child.m_RuntimeWarnings)
+                    m_RuntimeWarnings.Add(w);
+            }
+
+            for (size_t i = 0; i < branchCount; ++i)
+            {
+                branchGlobals[i].ForEach(
+                    [&](const TEString &k, const TScriptValue &v)
+                    {
+                        const TScriptValue *orig = baseSnapshot.Find(k);
+                        if (!orig || !ScriptValuesEqual(*orig, v))
+                            m_Globals[k] = v;
+                    });
+                if (!branchErrors[i].IsEmpty() && m_RuntimeError.IsEmpty())
+                    m_RuntimeError = branchErrors[i];
+            }
+            break;
+        }
+
+        // Multi-branch concurrent execution on existing ThreadPool with deterministic join & merge.
+        TEArray<TEMap<TEString, TScriptValue>> branchGlobals;
+        branchGlobals.Resize(branchCount);
+        TEArray<TEString> branchErrors;
+        branchErrors.Resize(branchCount);
+        TEArray<TEArray<TEString>> branchWarnings;
+        branchWarnings.Resize(branchCount);
+
+        TEMutex doneMutex;
+        TEConditionVariable doneCV;
+        size_t remaining = branchCount;
+
+        ThreadPool &pool = GetTScriptParallelPool();
+        for (size_t i = 0; i < branchCount; ++i)
+        {
+            TERef<BlockNode> branchBody = parNode->branches[i];
+            pool.Enqueue(
+                [this, i, branchBody, &baseSnapshot, &branchGlobals, &branchErrors, &branchWarnings, &doneMutex,
+                 &doneCV, &remaining]()
+                {
+                    TScriptInterpreter child;
+                    child.m_Program = m_Program;
+                    child.m_Globals = baseSnapshot;
+                    child.m_EventMap = m_EventMap;
+                    child.m_BoundEntityID = m_BoundEntityID;
+                    child.m_Scene = m_Scene;
+                    child.m_BoundObject = m_BoundObject;
+                    child.m_BoundObjectClassName = m_BoundObjectClassName;
+                    child.m_ClassName = m_ClassName;
+                    child.m_BaseClassNames = m_BaseClassNames;
+                    child.m_ClassTypeId = m_ClassTypeId;
+                    child.m_InParallelBranch = true;
+
+                    if (branchBody)
+                        child.ExecBlock(*branchBody);
+                    branchGlobals[i] = child.m_Globals;
+                    branchErrors[i] = child.m_RuntimeError;
+                    branchWarnings[i] = child.m_RuntimeWarnings;
+
+                    {
+                        TELockGuard<TEMutex> lock(doneMutex);
+                        if (remaining > 0)
+                            --remaining;
+                    }
+                    doneCV.notify_all();
+                });
+        }
+
+        {
+            TEUniqueLock<TEMutex> lock(doneMutex);
+            doneCV.wait(lock, [&remaining]() { return remaining == 0; });
+        }
+
+        // Deterministic post-join merge in declaration order.
+        for (size_t i = 0; i < branchCount; ++i)
+        {
+            branchGlobals[i].ForEach(
+                [&](const TEString &k, const TScriptValue &v)
+                {
+                    const TScriptValue *orig = baseSnapshot.Find(k);
+                    if (!orig || !ScriptValuesEqual(*orig, v))
+                        m_Globals[k] = v;
+                });
+            for (const auto &w : branchWarnings[i])
+                m_RuntimeWarnings.Add(w);
+            if (!branchErrors[i].IsEmpty() && m_RuntimeError.IsEmpty())
+                m_RuntimeError = branchErrors[i];
+        }
+        break;
+    }
     case ASTNodeType::While:
     {
         auto whileNode = StaticCastRef<WhileNode>(node);
@@ -888,6 +1185,13 @@ void TScriptInterpreter::ExecStmt(const StmtNode &node)
         {
             if (whileNode->body)
                 ExecBlock(*whileNode->body);
+            if (m_HasBroken)
+            {
+                m_HasBroken = false;
+                break;
+            }
+            if (m_HasReturned)
+                break;
         }
         break;
     }
@@ -900,6 +1204,13 @@ void TScriptInterpreter::ExecStmt(const StmtNode &node)
         {
             if (forNode->body)
                 ExecBlock(*forNode->body);
+            if (m_HasBroken)
+            {
+                m_HasBroken = false;
+                break;
+            }
+            if (m_HasReturned)
+                break;
             if (forNode->step)
                 ExecStmt(forNode->step);
         }
@@ -923,7 +1234,7 @@ void TScriptInterpreter::ExecBlock(const BlockNode &block)
     for (const auto &stmt : block.statements)
     {
         ExecStmt(stmt);
-        if (m_HasReturned)
+        if (m_HasReturned || m_HasBroken || !m_RuntimeError.IsEmpty())
             break;
     }
 }

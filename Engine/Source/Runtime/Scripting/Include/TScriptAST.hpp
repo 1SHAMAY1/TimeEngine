@@ -16,6 +16,9 @@ enum class ASTNodeType
     UnaryOp,
     Call,
     If,
+    Switch,
+    Break,
+    Parallel,
     While,
     ForRange,
     ForCStyle,
@@ -130,6 +133,34 @@ struct IfNode : public ASTNode
         : ASTNode(ASTNodeType::If), condition(TEMove(cond)), thenBlock(TEMove(t)), elseBlock(TEMove(e))
     {
     }
+};
+
+struct SwitchCaseDecl
+{
+    TEArray<ExprNode> values; // Multiple stacked case labels share one body; empty if isDefault
+    TERef<BlockNode> body;
+    bool isDefault = false;
+};
+
+struct SwitchNode : public ASTNode
+{
+    ExprNode expr;
+    TEArray<SwitchCaseDecl> cases;
+    SwitchNode(ExprNode e, TEArray<SwitchCaseDecl> c = {})
+        : ASTNode(ASTNodeType::Switch), expr(TEMove(e)), cases(TEMove(c))
+    {
+    }
+};
+
+struct BreakNode : public ASTNode
+{
+    BreakNode() : ASTNode(ASTNodeType::Break) {}
+};
+
+struct ParallelNode : public ASTNode
+{
+    TEArray<TERef<BlockNode>> branches;
+    ParallelNode(TEArray<TERef<BlockNode>> b = {}) : ASTNode(ASTNodeType::Parallel), branches(TEMove(b)) {}
 };
 
 struct WhileNode : public ASTNode

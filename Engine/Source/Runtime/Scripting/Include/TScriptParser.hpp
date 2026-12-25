@@ -58,6 +58,9 @@ private:
 
     StmtNode ParseStatement();
     StmtNode ParseIfStatement();
+    StmtNode ParseSwitchStatement();
+    StmtNode ParseBreakStatement();
+    StmtNode ParseParallelStatement();
     StmtNode ParseWhileStatement();
     StmtNode ParseForStatement();
     StmtNode ParseReturnStatement();
@@ -79,6 +82,7 @@ private:
     TEArray<TScriptToken> m_Tokens;
     TScriptParseOptions m_Options;
     size_t m_Current = 0;
+    int m_BreakableDepth = 0;
     TEString m_Error;
     TScriptDiagnostic m_Diagnostic;
 };

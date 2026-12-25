@@ -555,6 +555,12 @@ StmtNode TScriptParser::ParseStatement()
 {
     if (Check(TScriptTokenType::If))
         return ParseIfStatement();
+    if (Check(TScriptTokenType::Switch))
+        return ParseSwitchStatement();
+    if (Check(TScriptTokenType::Break))
+        return ParseBreakStatement();
+    if (Check(TScriptTokenType::Parallel))
+        return ParseParallelStatement();
     if (Check(TScriptTokenType::While))
         return ParseWhileStatement();
     if (Check(TScriptTokenType::For))
@@ -599,6 +605,173 @@ StmtNode TScriptParser::ParseIfStatement()
     return CreateRef<IfNode>(condition, thenBlock, elseBlock);
 }
 
+static TEString MakeCaseLiteralKey(const ExprNode &expr)
+{
+    if (!expr)
+        return "";
+    if (expr->type == ASTNodeType::Literal)
+    {
+        auto lit = StaticCastRef<LiteralNode>(expr);
+        switch (lit->value.type)
+        {
+        case EScriptValueType::Number:
+            return "N:" + TEString::FromDouble(lit->value.numberVal);
+        case EScriptValueType::String:
+            return "S:" + lit->value.stringVal;
+        case EScriptValueType::Bool:
+            return lit->value.boolVal ? "B:1" : "B:0";
+        case EScriptValueType::Nil:
+            return "NIL";
+        default:
+            break;
+        }
+    }
+    return "";
+}
+
+StmtNode TScriptParser::ParseSwitchStatement()
+{
+    Consume(TScriptTokenType::Switch, "Expected 'switch'");
+    Consume(TScriptTokenType::LParen, "Expected '('", "Wrap switch expression in '(' and ')'");
+    ExprNode expr = ParseExpression();
+    Consume(TScriptTokenType::RParen, "Expected ')'", "Close switch expression ')'");
+    Consume(TScriptTokenType::LBrace, "Expected '{' to start switch body");
+    SkipNewlinesAndSemicolons();
+
+    TEArray<SwitchCaseDecl> cases;
+    TESet<TEString> seenLiterals;
+    bool hasDefault = false;
+
+    m_BreakableDepth++;
+    while (!Check(TScriptTokenType::RBrace) && !IsAtEnd() && !HasError())
+    {
+        if (Check(TScriptTokenType::Case))
+        {
+            SwitchCaseDecl decl;
+            // Support stacked case labels: case A: case B: { ... }
+            while (Match(TScriptTokenType::Case) && !HasError())
+            {
+                ExprNode caseVal = ParseExpression();
+                Consume(TScriptTokenType::Colon, "Expected ':' after case value", "Add ':' after the case expression");
+                TEString key = MakeCaseLiteralKey(caseVal);
+                if (!key.IsEmpty())
+                {
+                    if (seenLiterals.Contains(key))
+                    {
+                        SetError("Duplicate case value in switch statement", "Ensure each case label is unique");
+                        break;
+                    }
+                    seenLiterals.Add(key);
+                }
+                decl.values.Add(caseVal);
+                SkipNewlinesAndSemicolons();
+            }
+
+            if (HasError())
+                break;
+
+            TEArray<StmtNode> bodyStmts;
+            while (!Check(TScriptTokenType::Case) && !Check(TScriptTokenType::Default) &&
+                   !Check(TScriptTokenType::RBrace) && !IsAtEnd() && !HasError())
+            {
+                StmtNode stmt = ParseStatement();
+                if (stmt)
+                    bodyStmts.Add(stmt);
+                SkipNewlinesAndSemicolons();
+            }
+            decl.body = CreateRef<BlockNode>(bodyStmts);
+            cases.Add(decl);
+        }
+        else if (Match(TScriptTokenType::Default))
+        {
+            if (hasDefault)
+            {
+                SetError("Multiple 'default' labels in switch statement", "Keep only one 'default:' label per switch");
+                break;
+            }
+            hasDefault = true;
+            Consume(TScriptTokenType::Colon, "Expected ':' after 'default'", "Add ':' after 'default'");
+            SkipNewlinesAndSemicolons();
+
+            SwitchCaseDecl decl;
+            decl.isDefault = true;
+            TEArray<StmtNode> bodyStmts;
+            while (!Check(TScriptTokenType::Case) && !Check(TScriptTokenType::Default) &&
+                   !Check(TScriptTokenType::RBrace) && !IsAtEnd() && !HasError())
+            {
+                StmtNode stmt = ParseStatement();
+                if (stmt)
+                    bodyStmts.Add(stmt);
+                SkipNewlinesAndSemicolons();
+            }
+            decl.body = CreateRef<BlockNode>(bodyStmts);
+            cases.Add(decl);
+        }
+        else
+        {
+            SetError("Expected 'case' or 'default' inside switch block",
+                     "Use 'case <value>:' or 'default:' inside switch { ... }");
+            break;
+        }
+        SkipNewlinesAndSemicolons();
+    }
+    m_BreakableDepth--;
+
+    Consume(TScriptTokenType::RBrace, "Expected '}' to close switch block");
+    return CreateRef<SwitchNode>(expr, cases);
+}
+
+StmtNode TScriptParser::ParseBreakStatement()
+{
+    TScriptToken tok = Consume(TScriptTokenType::Break, "Expected 'break'");
+    if (m_BreakableDepth <= 0)
+    {
+        m_Diagnostic.line = tok.line;
+        m_Diagnostic.column = tok.column;
+        m_Diagnostic.length = (int)tok.lexeme.Length() > 0 ? (int)tok.lexeme.Length() : 5;
+        m_Diagnostic.message = "'break' is only valid inside a loop or switch statement";
+        m_Diagnostic.suggestion = "Move 'break' inside while, for, or switch, or remove it";
+        m_Error = "Line " + TEString::FromInt(tok.line) + ":" + TEString::FromInt(tok.column) + ": " +
+                  m_Diagnostic.message + " [Suggestion: " + m_Diagnostic.suggestion + "]";
+    }
+    return CreateRef<BreakNode>();
+}
+
+StmtNode TScriptParser::ParseParallelStatement()
+{
+    Consume(TScriptTokenType::Parallel, "Expected 'parallel'");
+    Consume(TScriptTokenType::LBrace, "Expected '{' to start parallel block");
+    SkipNewlinesAndSemicolons();
+
+    TEArray<TERef<BlockNode>> branches;
+    while (!Check(TScriptTokenType::RBrace) && !IsAtEnd() && !HasError())
+    {
+        if (Match(TScriptTokenType::Branch))
+        {
+            SkipNewlinesAndSemicolons();
+            TERef<BlockNode> body = ParseBlockOrStatement();
+            if (body)
+                branches.Add(body);
+        }
+        else if (Check(TScriptTokenType::LBrace))
+        {
+            TERef<BlockNode> body = ParseBlock();
+            if (body)
+                branches.Add(body);
+        }
+        else
+        {
+            SetError("Expected 'branch { ... }' or '{ ... }' inside parallel block",
+                     "Wrap each concurrent task in 'branch { ... }'");
+            break;
+        }
+        SkipNewlinesAndSemicolons();
+    }
+
+    Consume(TScriptTokenType::RBrace, "Expected '}' to close parallel block");
+    return CreateRef<ParallelNode>(branches);
+}
+
 StmtNode TScriptParser::ParseWhileStatement()
 {
     Consume(TScriptTokenType::While, "Expected 'while'");
@@ -606,7 +779,9 @@ StmtNode TScriptParser::ParseWhileStatement()
     ExprNode condition = ParseExpression();
     Consume(TScriptTokenType::RParen, "Expected ')'", "Close loop condition ')'");
 
+    m_BreakableDepth++;
     TERef<BlockNode> body = ParseBlockOrStatement();
+    m_BreakableDepth--;
     return CreateRef<WhileNode>(condition, body);
 }
 
@@ -624,7 +799,9 @@ StmtNode TScriptParser::ParseForStatement()
         Consume(TScriptTokenType::Colon, "Expected ':'");
         ExprNode coll = ParseExpression();
         Consume(TScriptTokenType::RParen, "Expected ')'");
+        m_BreakableDepth++;
         TERef<BlockNode> body = ParseBlockOrStatement();
+        m_BreakableDepth--;
         return CreateRef<ForRangeNode>(varTok.lexeme, coll, body);
     }
 
@@ -648,7 +825,9 @@ StmtNode TScriptParser::ParseForStatement()
     }
     Consume(TScriptTokenType::RParen, "Expected ')'");
 
+    m_BreakableDepth++;
     TERef<BlockNode> body = ParseBlockOrStatement();
+    m_BreakableDepth--;
     return CreateRef<ForCStyleNode>(init, cond, step, body);
 }
 
