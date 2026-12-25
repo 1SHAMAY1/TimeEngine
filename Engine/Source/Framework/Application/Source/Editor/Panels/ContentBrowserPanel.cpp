@@ -963,47 +963,48 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                                              });
             }
 
-            if (TimeGUI::MenuItem("Material (.tematerial)"))
+            if (TimeGUI::MenuItem("Material (.teasset)"))
             {
-                TEString newMatPath = m_CurrentDirectory / "NewMaterial.tematerial";
+                TEString newMatPath = m_CurrentDirectory / "NewMaterial.teasset";
                 int counter = 1;
                 while (TEFileSystem::Exists(newMatPath))
                 {
-                    newMatPath = m_CurrentDirectory / ("NewMaterial (" + TEString::FromInt(counter++) + ").tematerial");
+                    newMatPath = m_CurrentDirectory / ("NewMaterial (" + TEString::FromInt(counter++) + ").teasset");
                 }
-                TEFileSystem::WriteAllText(newMatPath, "{\"Name\":\"NewMaterial\",\"Albedo\":[1.0,1.0,1.0,1.0]}");
+                TEFileSystem::WriteAllText(newMatPath, "Material: " + newMatPath.GetStem() + "\nAlbedo: 1.0 1.0 1.0 1.0\n");
             }
 
-            if (TimeGUI::MenuItem("Script (.tscript)"))
+            if (TimeGUI::MenuItem("Script (.teasset)"))
             {
-                TEString newScriptPath = m_CurrentDirectory / "NewScript.tscript";
+                TEString newScriptPath = m_CurrentDirectory / "NewScript.teasset";
                 int counter = 1;
                 while (TEFileSystem::Exists(newScriptPath))
                 {
-                    newScriptPath = m_CurrentDirectory / ("NewScript (" + TEString::FromInt(counter++) + ").tscript");
+                    newScriptPath = m_CurrentDirectory / ("NewScript (" + TEString::FromInt(counter++) + ").teasset");
                 }
-                TEFileSystem::WriteAllText(newScriptPath, "// TimeEngine Script\nfunction OnUpdate(deltaTime) {\n}\n");
+                TEFileSystem::WriteAllText(newScriptPath,
+                                           "// @AssetType: TScript\nfunction OnUpdate(deltaTime) {\n}\n");
             }
 
             TimeGUI::Separator();
 
             if (TimeGUI::BeginMenu("Gameplay"))
             {
-                if (TimeGUI::MenuItem("Game Manager (.tegamemanager)"))
+                if (TimeGUI::MenuItem("Game Manager (.teasset)"))
                 {
-                    auto gm = AssetManager::CreateFromPrototype(".tegamemanager");
+                    auto gm = AssetManager::CreateFromPrototypeByType("GameManager");
                     if (gm)
                         gm->OnContentBrowserCreate(m_CurrentDirectory);
                 }
-                if (TimeGUI::MenuItem("Player Character (.teplayer)"))
+                if (TimeGUI::MenuItem("Player Character (.teasset)"))
                 {
-                    auto p = AssetManager::CreateFromPrototype(".teplayer");
+                    auto p = AssetManager::CreateFromPrototypeByType("Player");
                     if (p)
                         p->OnContentBrowserCreate(m_CurrentDirectory);
                 }
-                if (TimeGUI::MenuItem("Player Controller (.tecontroller)"))
+                if (TimeGUI::MenuItem("Player Controller (.teasset)"))
                 {
-                    auto pc = AssetManager::CreateFromPrototype(".tecontroller");
+                    auto pc = AssetManager::CreateFromPrototypeByType("PlayerController");
                     if (pc)
                         pc->OnContentBrowserCreate(m_CurrentDirectory);
                 }

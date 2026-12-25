@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "Editor/DragDrop/StandardDragDropHandlers.hpp"
+#include "AssetRegistry.hpp"
 #include "Editor/DragDrop/DragDropRegistry.hpp"
 #include "Editor/DragDrop/DragDropManager.hpp"
 #include "EditorSaveManager.hpp"
@@ -86,7 +87,11 @@ bool Sprite2DViewportDropHandler::CanHandle(const DragDropContext &context, cons
         return false;
 
     TEString path = payload.AsString();
-    return DragDropManager::ValidateExtension(path, ".tesprite,.tetexture,.png,.jpg,.jpeg,.tga,.bmp");
+    if (path.GetExtension().Equals(".teasset", ESearchCase::IgnoreCase))
+    {
+        return AssetRegistry::MatchesAssetType(path, "Sprite") || AssetRegistry::MatchesAssetType(path, "Texture2D");
+    }
+    return DragDropManager::ValidateExtension(path, ".png,.jpg,.jpeg,.tga,.bmp");
 }
 
 TEString Sprite2DViewportDropHandler::GetTooltipText(const DragDropContext &context,

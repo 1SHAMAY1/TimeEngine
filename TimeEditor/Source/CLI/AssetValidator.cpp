@@ -37,7 +37,8 @@ bool AssetValidator::IsAssetExtension(const TEString &ext)
 {
     if (ext.empty())
         return false;
-    return ext.StartsWith(".te") || ext == ".tscript";
+    return ext.Equals(".teasset", ESearchCase::IgnoreCase) || ext.Equals(".tescene", ESearchCase::IgnoreCase) ||
+           ext.Equals(".teproj", ESearchCase::IgnoreCase) || ext.Equals(".teplugin", ESearchCase::IgnoreCase);
 }
 
 TEString AssetValidator::EscapeJson(const TEString &input)
@@ -152,7 +153,8 @@ AssetValidationResult AssetValidator::ValidateFile(const TEString &filePath, con
         return result;
     }
 
-    if (ext == ".tscript")
+    if (ext.Equals(".teasset", ESearchCase::IgnoreCase) &&
+        AssetManager::ParseTeAssetLine1Type(filePath).Equals("TScript", ESearchCase::IgnoreCase))
     {
         result.AssetType = "TScript";
         TScriptDiagnostic diag;

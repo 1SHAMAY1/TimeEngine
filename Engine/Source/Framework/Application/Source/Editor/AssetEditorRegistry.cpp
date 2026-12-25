@@ -82,42 +82,7 @@ TERef<AssetEditor> AssetEditorRegistry::GetEditor(const TEString &assetType)
 
 TEString AssetEditorRegistry::ReadAssetTypeHeader(const TEString &path)
 {
-    if (path.IsEmpty() || !TEFileSystem::Exists(path))
-        return "";
-
-    TEString detectedType;
-    TEFileSystem::ForEachLine(path,
-                              [&detectedType](const TEString &rawLine) -> bool
-                              {
-                                  TEString line = rawLine.Trim();
-                                  if (line.IsEmpty())
-                                      return true; // skip leading blank lines
-
-                                  // 1. TScript comment header: // @AssetType: <Type> or // AssetType: <Type>
-                                  if (line.StartsWith("//"))
-                                  {
-                                      int32 tagIdx = line.Find("AssetType:");
-                                      if (tagIdx != -1)
-                                      {
-                                          detectedType = line.Substr(tagIdx + 10).Trim();
-                                      }
-                                      return false; // O(1): stop after first non-empty line
-                                  }
-
-                                  // 2. Native TimeEngine Key: Value header: <AssetType>: <Name>
-                                  int32 colonIdx = line.Find(":");
-                                  if (colonIdx > 0)
-                                  {
-                                      TEString key = line.Substr(0, colonIdx).Trim();
-                                      if (!key.IsEmpty() && !key.StartsWith("{") && !key.StartsWith("\""))
-                                      {
-                                          detectedType = key;
-                                      }
-                                  }
-                                  return false; // O(1): stop after first non-empty line
-                              });
-
-    return detectedType;
+    return AssetManager::ParseTeAssetLine1Type(path);
 }
 
 TERef<AssetEditor> AssetEditorRegistry::GetEditorForPath(const TEString &path)

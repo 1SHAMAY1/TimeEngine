@@ -20,7 +20,6 @@ public:
         return sourceExt.Equals(".ttf", ESearchCase::IgnoreCase) || sourceExt.Equals(".otf", ESearchCase::IgnoreCase);
     }
     virtual TEArray<TEString> GetSupportedImportExtensions() const override { return {".ttf", ".otf"}; }
-    virtual TEString GetImportTargetExtension(const TEString &sourceExt) const override { return ".tefont"; }
     virtual void OnInitImportConfig(AssetImportConfig &config) const override
     {
         config.FontSize = 32.0f;

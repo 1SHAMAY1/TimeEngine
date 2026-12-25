@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "AudioBusAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
 #include "Audio/AudioEngine.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorUtils.hpp"
@@ -111,9 +112,11 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
         TEString assetDir = Project::GetAssetDirectory();
         if (!assetDir.IsEmpty() && TEFileSystem::Exists(assetDir))
         {
-            TEArray<TEString> busFiles = TEFileSystem::GetFiles(assetDir, ".teaudiobus", true);
+            TEArray<TEString> busFiles = TEFileSystem::GetFiles(assetDir, ".teasset", true);
             for (const auto &filePath : busFiles)
             {
+                if (!AssetRegistry::MatchesAssetType(filePath, "AudioBus"))
+                    continue;
                 TEString stem = filePath.GetStem();
                 if (stem == busAsset->BusName || stem == "Master")
                     continue;
@@ -145,10 +148,10 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
     if (EditorUtils::PrimaryIconButton("##BrowseParentBus", "Assets/Core/FolderIcon", TEVector2(28.0f, 22.0f)))
     {
         EditorUtils::FileBrowserConfig cfg;
-        cfg.Title = "Select Parent AudioBus (.teaudiobus)";
+        cfg.Title = "Select Parent AudioBus (.teasset)";
         cfg.ActionButtonText = "Select";
         cfg.InitialDirectory = Project::GetAssetDirectory();
-        cfg.FilterExtension = ".teaudiobus";
+        cfg.FilterExtension = ".teasset";
         cfg.AllowFilenameInput = false;
         TEString assetPath = tab.AssetPath;
         EditorUtils::OpenFileBrowser(cfg,
@@ -267,9 +270,12 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
         TEString assetDir = Project::GetAssetDirectory();
         if (!assetDir.IsEmpty() && TEFileSystem::Exists(assetDir))
         {
-            TEArray<TEString> busFiles = TEFileSystem::GetFiles(assetDir, ".teaudiobus", true);
+            TEArray<TEString> busFiles = TEFileSystem::GetFiles(assetDir, ".teasset", true);
             for (const auto &filePath : busFiles)
-                offerDuckBus(filePath.GetStem());
+            {
+                if (AssetRegistry::MatchesAssetType(filePath, "AudioBus"))
+                    offerDuckBus(filePath.GetStem());
+            }
         }
         TEArray<TEString> liveBuses = AudioEngine::GetRegisteredBusNames();
         for (const auto &liveName : liveBuses)

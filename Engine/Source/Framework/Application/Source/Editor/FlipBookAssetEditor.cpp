@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "FlipBookAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorUtils.hpp"
 #include "Log.h"
@@ -47,7 +48,8 @@ void FlipBookAssetEditor::AutoResolvePreview(FlipBookTabState &state, const Flip
         return;
 
     // Preload preview texture for frame 0 immediately
-    if (first->TexturePath.EndsWith(".tetexture", ESearchCase::IgnoreCase) && TEFileSystem::Exists(first->TexturePath))
+    if (first->TexturePath.EndsWith(".teasset", ESearchCase::IgnoreCase) && TEFileSystem::Exists(first->TexturePath) &&
+        AssetRegistry::MatchesAssetType(first->TexturePath, "Texture2D"))
     {
         state.CachedPreviewTexPath = first->TexturePath;
         state.CachedPreviewTex = CreateRef<Texture>();
@@ -60,19 +62,17 @@ void FlipBookAssetEditor::AutoResolvePreview(FlipBookTabState &state, const Flip
     TEString assetDir = Project::GetAssetDirectory();
     if (!assetDir.IsEmpty() && TEFileSystem::Exists(assetDir))
     {
-        TEArray<TEString> sheets = TEFileSystem::GetFiles(assetDir, ".tespritesheet", true);
-        TEArray<TEString> legacySheets = TEFileSystem::GetFiles(assetDir, ".tesheet", true);
-        for (size_t i = 0; i < legacySheets.Num(); ++i)
-            sheets.Add(legacySheets[i]);
-
-        for (size_t i = 0; i < sheets.Num(); ++i)
+        TEArray<TEString> allAssets = TEFileSystem::GetFiles(assetDir, ".teasset", true);
+        for (size_t i = 0; i < allAssets.Num(); ++i)
         {
+            if (!AssetRegistry::MatchesAssetType(allAssets[i], "SpriteSheet"))
+                continue;
             auto probe = CreateRef<SpriteSheet>();
-            if (probe->LoadFromFile(sheets[i]) && probe->GetTexturePath() == first->TexturePath)
+            if (probe->LoadFromFile(allAssets[i]) && probe->GetTexturePath() == first->TexturePath)
             {
                 if (probe->GetSubFrames().IsEmpty())
                     probe->SliceGrid();
-                state.SelectedSheetPath = sheets[i];
+                state.SelectedSheetPath = allAssets[i];
                 state.LoadedSheet = probe;
                 break;
             }
@@ -235,7 +235,8 @@ void FlipBookAssetEditor::DrawPlaybackViewport(FlipBookTabState &state, FlipBook
         {
             TERef<Texture> tex = state.LoadedSheet ? state.LoadedSheet->GetTexture() : nullptr;
             if (!tex && !curFrame->TexturePath.IsEmpty() &&
-                curFrame->TexturePath.EndsWith(".tetexture", ESearchCase::IgnoreCase))
+                curFrame->TexturePath.EndsWith(".teasset", ESearchCase::IgnoreCase) &&
+                AssetRegistry::MatchesAssetType(curFrame->TexturePath, "Texture2D"))
             {
                 if (state.CachedPreviewTexPath != curFrame->TexturePath)
                 {

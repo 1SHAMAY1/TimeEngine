@@ -382,7 +382,7 @@ void SceneScriptToolbarOverlay::RegisterToolbarItems(TERef<EditorLayer> editor)
     EditorToolbarItem item;
     item.id = "SceneScriptButton";
     item.label = "{ } Script";
-    item.tooltip = "Open / Create Scene Script (.tscript)";
+    item.tooltip = "Open / Create Scene Script (.teasset)";
     item.alignment = EditorToolbarAlignment::Center;
     item.priority = 5;
     item.width = 64.0f;

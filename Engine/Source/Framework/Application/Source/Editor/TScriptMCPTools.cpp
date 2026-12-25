@@ -135,9 +135,9 @@ TE_REGISTER_MCP_TOOL(
 
 // 2. edit_tscript
 TE_REGISTER_MCP_TOOL(edit_tscript,
-                     "Edits or writes a .tscript file in the project and triggers live in-engine recompilation",
+                     "Edits or writes a TScript (.teasset) file in the project and triggers live in-engine recompilation",
                      "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Absolute "
-                     "path to .tscript file\"},\"source\":{\"type\":\"string\",\"description\":\"New full source code "
+                     "path to TScript (.teasset) file\"},\"source\":{\"type\":\"string\",\"description\":\"New full source code "
                      "of the script\"}},\"required\":[\"path\",\"source\"]}",
                      [](const TEString &paramsJson) -> TEString
                      {
@@ -175,9 +175,9 @@ TE_REGISTER_MCP_TOOL(edit_tscript,
                      });
 
 // 3. recompile_tscript
-TE_REGISTER_MCP_TOOL(recompile_tscript, "Hot-recompiles a .tscript asset in the active project and engine session",
+TE_REGISTER_MCP_TOOL(recompile_tscript, "Hot-recompiles a TScript (.teasset) asset in the active project and engine session",
                      "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Path to "
-                     ".tscript file\"}},\"required\":[\"path\"]}",
+                     "TScript (.teasset) file\"}},\"required\":[\"path\"]}",
                      [](const TEString &paramsJson) -> TEString
                      {
                          TEString path = ExtractJsonField(paramsJson, "path");
@@ -210,9 +210,9 @@ TE_REGISTER_MCP_TOOL(recompile_tscript, "Hot-recompiles a .tscript asset in the 
                      });
 
 // 4. get_tscript_info
-TE_REGISTER_MCP_TOOL(get_tscript_info, "Inspects an existing .tscript file's classes, properties, and lifecycle hooks",
+TE_REGISTER_MCP_TOOL(get_tscript_info, "Inspects an existing TScript (.teasset) file's classes, properties, and lifecycle hooks",
                      "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"Path to "
-                     ".tscript file\"}},\"required\":[\"path\"]}",
+                     "TScript (.teasset) file\"}},\"required\":[\"path\"]}",
                      [](const TEString &paramsJson) -> TEString
                      {
                          TEString path = ExtractJsonField(paramsJson, "path");

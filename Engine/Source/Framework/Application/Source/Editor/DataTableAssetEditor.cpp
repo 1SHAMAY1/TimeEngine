@@ -199,7 +199,7 @@ void DataTableAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) 
 void DataTableAssetEditor::DrawImportSettings(AssetImportConfig &config)
 {
     TimeGUI::Text("CSV delimiter is automatically parsed into Columns and Rows.");
-    TimeGUI::Checkbox("Import as Data Table (.tedatatable)", &config.IsDataTable);
+    TimeGUI::Checkbox("Import as Data Table (.teasset)", &config.IsDataTable);
 }
 
 TE_REGISTER_ASSET_EDITOR(DataTableAssetEditor);

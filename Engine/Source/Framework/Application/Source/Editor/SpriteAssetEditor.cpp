@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "SpriteAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "AssetManager.hpp"
 #include "EditorUtils.hpp"
@@ -65,15 +66,15 @@ void SpriteAssetEditor::DrawEditor(EditorTab &tab)
             }
         }
 
-        // Auto-resolve matching .tetexture engine asset with the same base name in asset directory
+        // Auto-resolve matching Texture2D .teasset with the same base name in asset directory
         if (!sprite->GetTexture())
         {
             TEString stem = tab.AssetPath.GetStem();
             TEString parentDir = tab.AssetPath.GetParentPath();
-            TEString candidateTetex = (parentDir / (stem + ".tetexture")).LexicallyNormal();
+            TEString candidateTex = (parentDir / (stem + ".teasset")).LexicallyNormal();
 
-            if (TEFileSystem::Exists(candidateTetex))
-                sprite->SetTexturePath(candidateTetex);
+            if (TEFileSystem::Exists(candidateTex) && AssetRegistry::MatchesAssetType(candidateTex, "Texture2D"))
+                sprite->SetTexturePath(candidateTex);
         }
     }
 

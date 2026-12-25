@@ -1417,10 +1417,13 @@ static const TEArray<TEPair<AssetHandle, TEString>> &GetCachedAssetsForType(cons
     for (size_t e = 0; e < exts.Num(); ++e)
     {
         TEString lowerExt = exts[e].ToLower();
+        bool isTeAsset = lowerExt.Equals(".teasset", ESearchCase::IgnoreCase);
         if (const auto *files = s_DiskFilesByExt.Find(lowerExt))
         {
             for (size_t f = 0; f < files->Num(); ++f)
             {
+                if (isTeAsset && !AssetRegistry::MatchesAssetType((*files)[f], assetType))
+                    continue;
                 TEString norm = (*files)[f].LexicallyNormal();
                 if (!seenPaths.Contains(norm))
                 {
@@ -1666,14 +1669,22 @@ bool EditorUtils::DrawAssetPicker(const TEString &label, AssetHandle &handle, co
         {
             TEString assetPath = TEString((const char *)payload->Data, payload->DataSize);
             TEString ext = assetPath.GetExtension();
-            TEArray<TEString> allowed = TEReflectionRegistry::Get().GetExtensionsForAssetType(typeLabel);
-            bool matches = (allowed.Num() == 0) && (typeLabel.IsEmpty() || typeLabel == "Asset" || typeLabel == "Any");
-            for (size_t i = 0; i < allowed.Num(); ++i)
+            bool matches = false;
+            if (ext.Equals(".teasset", ESearchCase::IgnoreCase))
             {
-                if (ext.Equals(allowed[i], ESearchCase::IgnoreCase))
+                matches = AssetRegistry::MatchesAssetType(assetPath, typeLabel);
+            }
+            else
+            {
+                TEArray<TEString> allowed = TEReflectionRegistry::Get().GetExtensionsForAssetType(typeLabel);
+                matches = (allowed.Num() == 0) && (typeLabel.IsEmpty() || typeLabel == "Asset" || typeLabel == "Any");
+                for (size_t i = 0; i < allowed.Num(); ++i)
                 {
-                    matches = true;
-                    break;
+                    if (ext.Equals(allowed[i], ESearchCase::IgnoreCase))
+                    {
+                        matches = true;
+                        break;
+                    }
                 }
             }
             if (matches)

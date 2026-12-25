@@ -15,7 +15,6 @@ public:
     // Decentralized Import & Reimport
     virtual bool CanImportExtension(const TEString &sourceExt) const override;
     virtual TEArray<TEString> GetSupportedImportExtensions() const override;
-    virtual TEString GetImportTargetExtension(const TEString &sourceExt) const override { return ".tetexture"; }
     virtual void OnInitImportConfig(AssetImportConfig &config) const override;
     virtual void DrawImportSettings(AssetImportConfig &config) override;
     virtual bool SupportsReimport() const override { return true; }

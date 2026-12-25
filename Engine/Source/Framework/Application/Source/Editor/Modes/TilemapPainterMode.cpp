@@ -230,7 +230,7 @@ bool TilemapPainterMode::DrawTileSetAssetPicker(const char *label, TilemapCompon
         return false;
 
     TEArray<TEString> directExts;
-    directExts.Add(".tetileset");
+    directExts.Add(".teasset");
 
     TEArray<TEString> teAssetTypes;
     teAssetTypes.Add("TileSet");
@@ -671,7 +671,7 @@ void TilemapPainterMode::DrawTilesPalette(const TERef<TileSetAsset> &tileSet, co
 {
     if (!tileSet)
     {
-        TimeGUI::TextDisabled("Pick a TileSet (.tetileset / .teasset) above.");
+        TimeGUI::TextDisabled("Pick a TileSet (.teasset) above.");
         return;
     }
 
@@ -745,7 +745,7 @@ void TilemapPainterMode::DrawTerrainPalette(const TERef<TileSetAsset> &tileSet, 
 {
     if (!tileSet)
     {
-        TimeGUI::TextDisabled("Pick a TileSet (.tetileset / .teasset) above.");
+        TimeGUI::TextDisabled("Pick a TileSet (.teasset) above.");
         return;
     }
 
@@ -772,7 +772,7 @@ void TilemapPainterMode::DrawPropsPalette(const TERef<TileSetAsset> &tileSet, co
 {
     if (!tileSet)
     {
-        TimeGUI::TextDisabled("Pick a TileSet (.tetileset / .teasset) above.");
+        TimeGUI::TextDisabled("Pick a TileSet (.teasset) above.");
         return;
     }
 

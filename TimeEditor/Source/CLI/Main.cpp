@@ -10,6 +10,12 @@
 #include "EngineTypes/TEString.hpp"
 #include "EngineTypes/TEArray.hpp"
 
+#ifdef TE_PLATFORM_WINDOWS
+#include <Windows.h>
+#else
+#include <dlfcn.h>
+#endif
+
 enum class CliExitCode : int
 {
     Ok = 0,
@@ -29,6 +35,18 @@ struct CliGlobalOptions
 
 static CliGlobalOptions g_CliOpts;
 
+static TEArray<TEString> CollectTScriptAssets(const TEString &dir)
+{
+    TEArray<TEString> result;
+    TEArray<TEString> candidates = TEFileSystem::GetFiles(dir, ".teasset", true);
+    for (size_t i = 0; i < candidates.Num(); ++i)
+    {
+        if (AssetManager::ParseTeAssetLine1Type(candidates[i]).Equals("TScript", ESearchCase::IgnoreCase))
+            result.Add(candidates[i]);
+    }
+    return result;
+}
+
 static int RunWatchPass(const TEString &dir)
 {
     if (!TEFileSystem::Exists(dir))
@@ -38,7 +56,7 @@ static int RunWatchPass(const TEString &dir)
         return static_cast<int>(CliExitCode::NotFound);
     }
 
-    TEArray<TEString> scripts = TEFileSystem::GetFiles(dir, ".tscript", true);
+    TEArray<TEString> scripts = CollectTScriptAssets(dir);
     int failed = 0;
     for (size_t i = 0; i < scripts.Num(); ++i)
     {
@@ -57,7 +75,7 @@ static int RunWatchPass(const TEString &dir)
     }
 
     if (!g_CliOpts.quiet)
-        printf("[WATCH] Checked %zu .tscript file(s), %d failure(s).\n", scripts.Num(), failed);
+        printf("[WATCH] Checked %zu TScript (.teasset) file(s), %d failure(s).\n", scripts.Num(), failed);
 
     return failed > 0 ? static_cast<int>(CliExitCode::ValidationFailed) : static_cast<int>(CliExitCode::Ok);
 }
@@ -100,7 +118,7 @@ static void PrintSubcommandHelp(const TEString &sub)
     else if (sub == "tscript")
     {
         printf("Usage:\n");
-        printf("  tscript check <file_or_dir> [--json]- Lex & parse .tscript files headlessly\n");
+        printf("  tscript check <file_or_dir> [--json]- Lex & parse TScript (.teasset) files headlessly\n");
         printf("  tscript run <file>                  - Validate & execute script headlessly\n");
         printf("  tscript gen-bindings                - Regenerate bindings via TEHT\n");
     }
@@ -149,7 +167,14 @@ static void PrintSubcommandHelp(const TEString &sub)
     else if (sub == "watch")
     {
         printf("Usage:\n");
-        printf("  watch <dir>                         - Validate .tscript files under directory\n");
+        printf("  watch <dir>                         - Validate TScript (.teasset) files under directory\n");
+    }
+    else if (sub == "sprite")
+    {
+        printf("Usage:\n");
+        printf("  sprite list-templates               - List available TScript sprite templates\n");
+        printf("  sprite run-tscript --in <file> --out <png> [--sheet] [--cols N] [--rows N] [--var k=v]\n");
+        printf("  sprite export-template --id <name> --out <png> [--sheet] [--var k=v]\n");
     }
     else
     {
@@ -204,7 +229,9 @@ void PrintBanner()
     TE_CORE_INFO("  api list [--scope tscript|cpp|all] [--filter <q>] [--json]");
     TE_CORE_INFO("                                  - Lists available TScript & C++ engine APIs");
     TE_CORE_INFO("  api inspect <TypeName> [--json] - Inspects a reflected type's properties");
-    TE_CORE_INFO("  tscript check <path> [--json]   - Lexes & parses .tscript file(s) headlessly");
+    TE_CORE_INFO("  tscript check <path> [--json]   - Lexes & parses TScript (.teasset) file(s) headlessly");
+    TE_CORE_INFO("  sprite <list-templates|run-tscript|export-template> [options]");
+    TE_CORE_INFO("                                  - Headless SpriteEditor TScript rasterizer (key=value)");
     TE_CORE_INFO("  doctor [--json]                 - Checks engine root, TEHT, and build scripts");
     TE_CORE_INFO("  build <project_path>            - Compiles project assets & TScript");
     TE_CORE_INFO("  launch <editor|asset-host> [args] - Launches TimeEditor or AssetEditorHost");
@@ -267,7 +294,7 @@ static int RunTScriptCheck(const TEString &rawPath, bool asJson)
     TEString resolved = ResolveAssetPath(rawPath);
     TEArray<TEString> files;
     if (TEFileSystem::IsDirectory(resolved))
-        files = TEFileSystem::GetFiles(resolved, ".tscript", true);
+        files = CollectTScriptAssets(resolved);
     else if (TEFileSystem::Exists(resolved))
         files.push_back(resolved);
     else
@@ -385,7 +412,7 @@ static int RunProjectInfo(const TEString &rawDir, bool asJson)
     }
 
     TEArray<TEString> scenes = TEFileSystem::GetFiles(dir, ".tescene", true);
-    TEArray<TEString> scripts = TEFileSystem::GetFiles(dir, ".tscript", true);
+    TEArray<TEString> scripts = CollectTScriptAssets(dir);
     TEArray<TEString> allFiles = TEFileSystem::GetFiles(dir, "", true);
 
     if (asJson)
@@ -661,7 +688,7 @@ static int RunAssetRefs(const TEString &rawPath, bool reverse, bool asJson)
         for (size_t i = 0; i < lines.size(); ++i)
         {
             TEString t = lines[i].Trim();
-            if (t.Contains(".te") || t.Contains(".tscript") || t.Contains(".png") || t.Contains(".wav"))
+            if (t.Contains(".te") || t.Contains(".png") || t.Contains(".wav"))
             {
                 if (asJson)
                 {
@@ -1374,6 +1401,71 @@ int main(int argc, char **argv)
         AssetManager::Shutdown();
         Log::Shutdown();
         return rc;
+    }
+    else if (command == "sprite")
+    {
+        using SpriteCLIFn = int (*)(int, const char **);
+        TEString exeDir = TEString(argv[0]).GetParentPath();
+        if (exeDir.IsEmpty())
+            exeDir = ".";
+
+        TEArray<TEString> candidates;
+#ifdef TE_PLATFORM_WINDOWS
+        candidates.Add(exeDir / "SpriteEditorPlugin.dll");
+        candidates.Add(exeDir / "Plugins/SpriteEditorPlugin.dll");
+        candidates.Add(ResolveEngineRoot() / "Plugins/Shipping/SpriteEditorPlugin/Binaries/Win64/SpriteEditorPlugin.dll");
+#else
+        candidates.Add(exeDir / "libSpriteEditorPlugin.so");
+#endif
+        TEString dllPath;
+        for (size_t i = 0; i < candidates.Num(); ++i)
+        {
+            if (TEFileSystem::Exists(candidates[i]))
+            {
+                dllPath = candidates[i];
+                break;
+            }
+        }
+
+        if (dllPath.IsEmpty())
+        {
+            printf("ok=false\nerror=SpriteEditorPlugin binary not found\n");
+            AssetManager::Shutdown();
+            Log::Shutdown();
+            return static_cast<int>(CliExitCode::NotFound);
+        }
+
+        int code = static_cast<int>(CliExitCode::GeneralError);
+#ifdef TE_PLATFORM_WINDOWS
+        HMODULE mod = LoadLibraryA(dllPath.c_str());
+        if (mod)
+        {
+            SpriteCLIFn fn = reinterpret_cast<SpriteCLIFn>(GetProcAddress(mod, "TE_SpritePlugin_RunCLI"));
+            if (fn)
+                code = fn(argc - 2, const_cast<const char **>(argv + 2));
+            else
+                printf("ok=false\nerror=TE_SpritePlugin_RunCLI symbol not found\n");
+            FreeLibrary(mod);
+        }
+        else
+        {
+            printf("ok=false\nerror=Failed to load SpriteEditorPlugin.dll\n");
+        }
+#else
+        void *mod = dlopen(dllPath.c_str(), RTLD_LAZY);
+        if (mod)
+        {
+            SpriteCLIFn fn = reinterpret_cast<SpriteCLIFn>(dlsym(mod, "TE_SpritePlugin_RunCLI"));
+            if (fn)
+                code = fn(argc - 2, const_cast<const char **>(argv + 2));
+            else
+                printf("ok=false\nerror=TE_SpritePlugin_RunCLI symbol not found\n");
+            dlclose(mod);
+        }
+#endif
+        AssetManager::Shutdown();
+        Log::Shutdown();
+        return code;
     }
     else if (command == "test")
     {

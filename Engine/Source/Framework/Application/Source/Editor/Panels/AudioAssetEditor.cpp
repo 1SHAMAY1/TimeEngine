@@ -2,6 +2,7 @@
 #include "Editor/Panels/AudioAssetEditor.hpp"
 #include "Audio/AudioEngine.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
 #include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Utils/TEFileSystem.hpp"
@@ -60,8 +61,9 @@ static TEString ResolveAudioClipPath(const TEString &clipPath, const TEString &o
         }
     }
 
-    // Dereference .teaudio wrappers (Source: or DSL clip =) safely without self-recursion
-    if (resolved.EndsWith(".teaudio", ESearchCase::IgnoreCase) && TEFileSystem::Exists(resolved) &&
+    // Dereference AudioClip .teasset wrappers (Source: or DSL clip =) safely without self-recursion
+    if (resolved.EndsWith(".teasset", ESearchCase::IgnoreCase) && TEFileSystem::Exists(resolved) &&
+        AssetRegistry::MatchesAssetType(resolved, "AudioClip") &&
         (ownerAssetPath.IsEmpty() || resolved.LexicallyNormal() != ownerAssetPath.LexicallyNormal()))
     {
         TEString text = TEFileSystem::ReadAllText(resolved);

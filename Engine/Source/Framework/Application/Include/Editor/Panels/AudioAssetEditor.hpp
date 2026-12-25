@@ -23,7 +23,6 @@ public:
         return sourceExt.Equals(".wav", ESearchCase::IgnoreCase) || sourceExt.Equals(".mp3", ESearchCase::IgnoreCase) ||
                sourceExt.Equals(".ogg", ESearchCase::IgnoreCase) || sourceExt.Equals(".flac", ESearchCase::IgnoreCase);
     }
-    virtual TEString GetImportTargetExtension(const TEString &sourceExt) const override { return ".teaudio"; }
 
     virtual void DrawEditor(EditorTab &tab) override;
     virtual bool SaveTab(EditorTab &tab) override;

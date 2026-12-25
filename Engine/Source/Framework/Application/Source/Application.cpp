@@ -391,21 +391,6 @@ void Application::Run()
                         TEArray<uint8_t> pixels;
                         pixels.Resize(static_cast<size_t>(fbW) * static_cast<size_t>(fbH) * 4u);
                         RenderCommand::ReadPixelsRGBA(0, 0, fbW, fbH, pixels.Data());
-                        GraphicsAPI api = RendererContext::GetAPI();
-                        if (api == GraphicsAPI::OpenGL || api == GraphicsAPI::OpenGLES)
-                        {
-                            const size_t rowBytes = static_cast<size_t>(fbW) * 4u;
-                            TEArray<uint8_t> tmpRow;
-                            tmpRow.Resize(rowBytes);
-                            for (int y = 0; y < fbH / 2; ++y)
-                            {
-                                const size_t topOff = static_cast<size_t>(y) * rowBytes;
-                                const size_t botOff = static_cast<size_t>(fbH - 1 - y) * rowBytes;
-                                memcpy(tmpRow.Data(), pixels.Data() + topOff, rowBytes);
-                                memcpy(pixels.Data() + topOff, pixels.Data() + botOff, rowBytes);
-                                memcpy(pixels.Data() + botOff, tmpRow.Data(), rowBytes);
-                            }
-                        }
                         if (AssetManager::ExportImagePNG(m_PendingScreenshotPath, fbW, fbH, 4, pixels.Data()))
                             TE_CORE_INFO("Screenshot saved: {0} ({1}x{2})", m_PendingScreenshotPath.c_str(), fbW, fbH);
                         else
@@ -422,21 +407,6 @@ void Application::Run()
                         TEArray<uint8_t> pixels;
                         pixels.Resize(static_cast<size_t>(fbW) * static_cast<size_t>(fbH) * 4u);
                         RenderCommand::ReadPixelsRGBA(0, 0, fbW, fbH, pixels.Data());
-                        GraphicsAPI api = RendererContext::GetAPI();
-                        if (api == GraphicsAPI::OpenGL || api == GraphicsAPI::OpenGLES)
-                        {
-                            const size_t rowBytes = static_cast<size_t>(fbW) * 4u;
-                            TEArray<uint8_t> tmpRow;
-                            tmpRow.Resize(rowBytes);
-                            for (int y = 0; y < fbH / 2; ++y)
-                            {
-                                const size_t topOff = static_cast<size_t>(y) * rowBytes;
-                                const size_t botOff = static_cast<size_t>(fbH - 1 - y) * rowBytes;
-                                memcpy(tmpRow.Data(), pixels.Data() + topOff, rowBytes);
-                                memcpy(pixels.Data() + topOff, pixels.Data() + botOff, rowBytes);
-                                memcpy(pixels.Data() + botOff, tmpRow.Data(), rowBytes);
-                            }
-                        }
                         if (AssetManager::ExportImagePNG(m_CaptureUIPath, fbW, fbH, 4, pixels.Data()))
                             TE_CORE_INFO("Headless UI capture saved: {0} ({1}x{2})", m_CaptureUIPath.c_str(), fbW, fbH);
                         else
@@ -448,7 +418,6 @@ void Application::Run()
                 {
                     static TEScope<VideoRecorder> s_VideoRecorder;
                     static TEArray<uint8_t> s_RecordPixels;
-                    static TEArray<uint8_t> s_RecordTmpRow;
                     int fbW = static_cast<int>(m_Window ? m_Window->GetWidth() : 0);
                     int fbH = static_cast<int>(m_Window ? m_Window->GetHeight() : 0);
                     if (fbW > 0 && fbH > 0)
@@ -470,20 +439,6 @@ void Application::Run()
                             if (s_RecordPixels.Size() < totalBytes)
                                 s_RecordPixels.Resize(totalBytes);
                             RenderCommand::ReadPixelsRGBA(0, 0, fbW, fbH, s_RecordPixels.Data());
-                            GraphicsAPI api = RendererContext::GetAPI();
-                            if (api == GraphicsAPI::OpenGL || api == GraphicsAPI::OpenGLES)
-                            {
-                                if (s_RecordTmpRow.Size() < rowBytes)
-                                    s_RecordTmpRow.Resize(rowBytes);
-                                for (int y = 0; y < fbH / 2; ++y)
-                                {
-                                    const size_t topOff = static_cast<size_t>(y) * rowBytes;
-                                    const size_t botOff = static_cast<size_t>(fbH - 1 - y) * rowBytes;
-                                    memcpy(s_RecordTmpRow.Data(), s_RecordPixels.Data() + topOff, rowBytes);
-                                    memcpy(s_RecordPixels.Data() + topOff, s_RecordPixels.Data() + botOff, rowBytes);
-                                    memcpy(s_RecordPixels.Data() + botOff, s_RecordTmpRow.Data(), rowBytes);
-                                }
-                            }
                             s_VideoRecorder->SubmitFrame(s_RecordPixels.Data(), static_cast<uint32>(fbW),
                                                          static_cast<uint32>(fbH), static_cast<uint32>(rowBytes));
                         }

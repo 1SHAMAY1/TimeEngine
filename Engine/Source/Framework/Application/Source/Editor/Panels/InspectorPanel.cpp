@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "Editor/Panels/InspectorPanel.hpp"
 #include "AssetManager.hpp"
+#include "AssetRegistry.hpp"
 #include "Project/Project.hpp"
 #include "ComponentRegistry.hpp"
 #include "EntityManager.hpp"
@@ -71,13 +72,14 @@ static void DrawTScriptSlots(TComponent *comp, TERef<Scene> activeScene, TERef<E
         TimeGUI::OpenPopup(popupName);
     }
 
-    // Drag Drop target on "+ Add Script" button accepting .tscript assets
+    // Drag Drop target on "+ Add Script" button accepting TScript (.teasset) assets
     if (TimeGUI::BeginDragDropTarget())
     {
         if (const auto *payload = TimeGUI::AcceptDragDropPayload(TE_DND_ASSET_PATH))
         {
             TEString path((const char *)payload->Data, payload->DataSize);
-            if (path.EndsWith(".tscript"))
+            if (path.EndsWith(".teasset", ESearchCase::IgnoreCase) &&
+                AssetRegistry::MatchesAssetType(path, "TScript"))
             {
                 AssetHandle handle = AssetManager::LoadAsset(path);
                 if (handle != 0)
@@ -96,11 +98,11 @@ static void DrawTScriptSlots(TComponent *comp, TERef<Scene> activeScene, TERef<E
         TEString assetDir = Project::GetAssetDirectory();
         if (!assetDir.empty() && TEFileSystem::Exists(assetDir))
         {
-            auto files = TEFileSystem::GetFiles(assetDir, "", true);
+            auto files = TEFileSystem::GetFiles(assetDir, ".teasset", true);
             bool foundAny = false;
             for (const auto &file : files)
             {
-                if (file.GetExtension() == ".tscript")
+                if (AssetRegistry::MatchesAssetType(file, "TScript"))
                 {
                     foundAny = true;
                     if (TimeGUI::MenuItem(file.GetFilename().c_str()))
@@ -114,7 +116,7 @@ static void DrawTScriptSlots(TComponent *comp, TERef<Scene> activeScene, TERef<E
             }
             if (!foundAny)
             {
-                TimeGUI::TextDisabled("No .tscript files found.");
+                TimeGUI::TextDisabled("No Script (.teasset) files found.");
             }
         }
         else

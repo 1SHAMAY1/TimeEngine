@@ -67,8 +67,8 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         TimeGUI::InputText("Author", m_NewPluginAuthor);
         TimeGUI::InputText("Description", m_NewPluginDesc);
 
-        static const char *s_TypeLabels[] = {"Designer Plugin (Zero-C++ TScript + .tecomp Components)",
-                                             "Content Pack (.tecomp Components + Assets Only)",
+        static const char *s_TypeLabels[] = {"Designer Plugin (Zero-C++ TScript + ComponentSchema .teasset)",
+                                             "Content Pack (ComponentSchema + Assets .teasset Only)",
                                              "C++ Native Plugin Skeleton (.dll / .so)"};
         if (TimeGUI::BeginCombo("Plugin Template", s_TypeLabels[m_NewPluginTypeIdx]))
         {
@@ -81,7 +81,7 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             TimeGUI::EndCombo();
         }
 
-        TimeGUI::Checkbox("Generate starter .tecomp Component (auto-Inspector & .tescene ready)",
+        TimeGUI::Checkbox("Generate starter ComponentSchema (.teasset, auto-Inspector & .tescene ready)",
                           &m_IncludeStarterComp);
 
         if (EditorUtils::SuccessIconButton("Create & Enable Plugin", "UI/AddIcon", TEVector2(190.0f, 28.0f)))
