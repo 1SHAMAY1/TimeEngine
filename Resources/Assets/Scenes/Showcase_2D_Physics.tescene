@@ -4,134 +4,183 @@ Entities:
     Tag: Main Camera
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.50 12.00
+      Position: 0.00 0.00 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
+    PlayerCameraComponent:
+      bFollowOwner: false
+      SmoothSpeed: 8.00
+      FollowOffset: 0.00 0.00
+      OrthographicSize: 4.65
+      bPerspective: false
   - Entity: 2
-    Tag: Ground Static Floor
+    Tag: Arena Floor
     TransformComponent:
       Parent: 0
-      Position: 0.00 -3.00 0.00
+      Position: 0.00 -4.10 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
     BoxComponent:
-      Size: 16.00 0.90
-      BaseColor: 0.28 0.33 0.40 1.00
+      Size: 16.80 0.60
+      BaseColor: 0.20 0.24 0.31 1.00
       bIsVisible: true
+    BoxColliderComponent:
+      Size: 16.80 0.60
+      Offset: 0.00 0.00
     RigidBody2DComponent:
       BodyType: 0
       Mass: 0.00
       GravityScale: 0.00
       LinearDamping: 0.00
       AngularDamping: 0.00
-      Restitution: 0.20
+      Restitution: 0.30
       FixedRotation: true
   - Entity: 3
-    Tag: Angled Physics Ramp
+    Tag: Arena Ceiling
     TransformComponent:
       Parent: 0
-      Position: -4.20 -0.80 0.00
-      Rotation: 0.00 0.00 -18.00
+      Position: 0.00 4.10 0.00
+      Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
     BoxComponent:
-      Size: 5.20 0.45
-      BaseColor: 0.48 0.55 0.65 1.00
+      Size: 16.80 0.60
+      BaseColor: 0.20 0.24 0.31 1.00
       bIsVisible: true
+    BoxColliderComponent:
+      Size: 16.80 0.60
+      Offset: 0.00 0.00
     RigidBody2DComponent:
       BodyType: 0
       Mass: 0.00
       GravityScale: 0.00
       LinearDamping: 0.00
       AngularDamping: 0.00
-      Restitution: 0.15
+      Restitution: 0.40
       FixedRotation: true
   - Entity: 4
-    Tag: Dynamic Crate Stack A
+    Tag: Arena Left Wall
     TransformComponent:
       Parent: 0
-      Position: 0.60 -2.05 0.00
+      Position: -8.10 0.00 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
     BoxComponent:
-      Size: 1.00 1.00
-      BaseColor: 0.82 0.56 0.28 1.00
+      Size: 0.60 7.60
+      BaseColor: 0.20 0.24 0.31 1.00
       bIsVisible: true
+    BoxColliderComponent:
+      Size: 0.60 7.60
+      Offset: 0.00 0.00
     RigidBody2DComponent:
-      BodyType: 2
-      Mass: 1.20
-      GravityScale: 1.00
-      LinearDamping: 0.05
-      AngularDamping: 0.05
-      Restitution: 0.25
-      FixedRotation: false
+      BodyType: 0
+      Mass: 0.00
+      GravityScale: 0.00
+      LinearDamping: 0.00
+      AngularDamping: 0.00
+      Restitution: 0.70
+      FixedRotation: true
   - Entity: 5
-    Tag: Dynamic Crate Stack B
+    Tag: Arena Right Wall
     TransformComponent:
       Parent: 0
-      Position: 0.60 -1.00 0.00
+      Position: 8.10 0.00 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
     BoxComponent:
-      Size: 1.00 1.00
-      BaseColor: 0.88 0.65 0.34 1.00
+      Size: 0.60 7.60
+      BaseColor: 0.20 0.24 0.31 1.00
       bIsVisible: true
+    BoxColliderComponent:
+      Size: 0.60 7.60
+      Offset: 0.00 0.00
     RigidBody2DComponent:
-      BodyType: 2
-      Mass: 1.00
-      GravityScale: 1.00
-      LinearDamping: 0.05
-      AngularDamping: 0.05
-      Restitution: 0.25
-      FixedRotation: false
+      BodyType: 0
+      Mass: 0.00
+      GravityScale: 0.00
+      LinearDamping: 0.00
+      AngularDamping: 0.00
+      Restitution: 0.70
+      FixedRotation: true
   - Entity: 6
-    Tag: Dynamic Crate Stack C
+    Tag: Left Angled Ramp
     TransformComponent:
       Parent: 0
-      Position: 0.60 0.05 0.00
-      Rotation: 0.00 0.00 0.00
+      Position: -4.60 0.30 0.00
+      Rotation: 0.00 0.00 -20.00
       Scale: 1.00 1.00 1.00
     BoxComponent:
-      Size: 1.00 1.00
-      BaseColor: 0.74 0.48 0.22 1.00
+      Size: 4.60 0.38
+      BaseColor: 0.42 0.50 0.62 1.00
       bIsVisible: true
+    BoxColliderComponent:
+      Size: 4.60 0.38
+      Offset: 0.00 0.00
     RigidBody2DComponent:
-      BodyType: 2
-      Mass: 0.90
-      GravityScale: 1.00
-      LinearDamping: 0.05
-      AngularDamping: 0.05
+      BodyType: 0
+      Mass: 0.00
+      GravityScale: 0.00
+      LinearDamping: 0.00
+      AngularDamping: 0.00
       Restitution: 0.25
-      FixedRotation: false
+      FixedRotation: true
   - Entity: 7
-    Tag: Dynamic Rolling Ball
+    Tag: Right Angled Ramp
     TransformComponent:
       Parent: 0
-      Position: -5.80 1.20 0.00
-      Rotation: 0.00 0.00 0.00
+      Position: 4.60 0.30 0.00
+      Rotation: 0.00 0.00 20.00
       Scale: 1.00 1.00 1.00
-    CircleComponent:
-      Radius: 0.48
-      BaseColor: 0.28 0.74 0.96 1.00
+    BoxComponent:
+      Size: 4.60 0.38
+      BaseColor: 0.42 0.50 0.62 1.00
       bIsVisible: true
+    BoxColliderComponent:
+      Size: 4.60 0.38
+      Offset: 0.00 0.00
     RigidBody2DComponent:
-      BodyType: 2
-      Mass: 1.50
-      GravityScale: 1.00
-      LinearDamping: 0.01
-      AngularDamping: 0.02
-      Restitution: 0.60
-      FixedRotation: false
+      BodyType: 0
+      Mass: 0.00
+      GravityScale: 0.00
+      LinearDamping: 0.00
+      AngularDamping: 0.00
+      Restitution: 0.25
+      FixedRotation: true
   - Entity: 8
-    Tag: Bounce Pad
+    Tag: Center Diamond Bumper
     TransformComponent:
       Parent: 0
-      Position: 4.30 -2.32 0.00
+      Position: 0.00 2.20 0.00
+      Rotation: 0.00 0.00 45.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.75 0.75
+      BaseColor: 0.96 0.72 0.22 1.00
+      bIsVisible: true
+    BoxColliderComponent:
+      Size: 0.75 0.75
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 0
+      Mass: 0.00
+      GravityScale: 0.00
+      LinearDamping: 0.00
+      AngularDamping: 0.00
+      Restitution: 0.95
+      FixedRotation: true
+  - Entity: 9
+    Tag: Bounce Pad Left
+    TransformComponent:
+      Parent: 0
+      Position: -4.20 -3.55 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
     BoxComponent:
-      Size: 2.40 0.45
-      BaseColor: 0.22 0.88 0.56 1.00
+      Size: 2.60 0.45
+      BaseColor: 0.13 0.88 0.56 1.00
       bIsVisible: true
+    BoxColliderComponent:
+      Size: 2.60 0.45
+      Offset: 0.00 0.00
     RigidBody2DComponent:
       BodyType: 0
       Mass: 0.00
@@ -140,3 +189,245 @@ Entities:
       AngularDamping: 0.00
       Restitution: 1.15
       FixedRotation: true
+  - Entity: 10
+    Tag: Bounce Pad Right
+    TransformComponent:
+      Parent: 0
+      Position: 4.20 -3.55 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 2.60 0.45
+      BaseColor: 0.13 0.83 0.93 1.00
+      bIsVisible: true
+    BoxColliderComponent:
+      Size: 2.60 0.45
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 0
+      Mass: 0.00
+      GravityScale: 0.00
+      LinearDamping: 0.00
+      AngularDamping: 0.00
+      Restitution: 1.15
+      FixedRotation: true
+  - Entity: 11
+    Tag: Pyramid Crate Base L
+    TransformComponent:
+      Parent: 0
+      Position: -1.00 -3.35 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.90 0.90
+      BaseColor: 0.86 0.52 0.20 1.00
+      bIsVisible: true
+    BoxColliderComponent:
+      Size: 0.90 0.90
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 2
+      Mass: 1.20
+      GravityScale: 1.00
+      LinearDamping: 0.04
+      AngularDamping: 0.04
+      Restitution: 0.25
+      FixedRotation: false
+  - Entity: 12
+    Tag: Pyramid Crate Base C
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 -3.35 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.90 0.90
+      BaseColor: 0.92 0.62 0.26 1.00
+      bIsVisible: true
+    BoxColliderComponent:
+      Size: 0.90 0.90
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 2
+      Mass: 1.20
+      GravityScale: 1.00
+      LinearDamping: 0.04
+      AngularDamping: 0.04
+      Restitution: 0.25
+      FixedRotation: false
+  - Entity: 13
+    Tag: Pyramid Crate Base R
+    TransformComponent:
+      Parent: 0
+      Position: 1.00 -3.35 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.90 0.90
+      BaseColor: 0.86 0.52 0.20 1.00
+      bIsVisible: true
+    BoxColliderComponent:
+      Size: 0.90 0.90
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 2
+      Mass: 1.20
+      GravityScale: 1.00
+      LinearDamping: 0.04
+      AngularDamping: 0.04
+      Restitution: 0.25
+      FixedRotation: false
+  - Entity: 14
+    Tag: Pyramid Crate Mid L
+    TransformComponent:
+      Parent: 0
+      Position: -0.50 -2.42 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.90 0.90
+      BaseColor: 0.96 0.72 0.30 1.00
+      bIsVisible: true
+    BoxColliderComponent:
+      Size: 0.90 0.90
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 2
+      Mass: 1.00
+      GravityScale: 1.00
+      LinearDamping: 0.04
+      AngularDamping: 0.04
+      Restitution: 0.25
+      FixedRotation: false
+  - Entity: 15
+    Tag: Pyramid Crate Mid R
+    TransformComponent:
+      Parent: 0
+      Position: 0.50 -2.42 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.90 0.90
+      BaseColor: 0.96 0.72 0.30 1.00
+      bIsVisible: true
+    BoxColliderComponent:
+      Size: 0.90 0.90
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 2
+      Mass: 1.00
+      GravityScale: 1.00
+      LinearDamping: 0.04
+      AngularDamping: 0.04
+      Restitution: 0.25
+      FixedRotation: false
+  - Entity: 16
+    Tag: Pyramid Crate Top
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 -1.49 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.90 0.90
+      BaseColor: 1.00 0.84 0.38 1.00
+      bIsVisible: true
+    BoxColliderComponent:
+      Size: 0.90 0.90
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 2
+      Mass: 0.85
+      GravityScale: 1.00
+      LinearDamping: 0.04
+      AngularDamping: 0.04
+      Restitution: 0.28
+      FixedRotation: false
+  - Entity: 17
+    Tag: Cyan Heavy Ball
+    TransformComponent:
+      Parent: 0
+      Position: -6.10 2.20 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    CircleComponent:
+      Radius: 0.48
+      BaseColor: 0.20 0.78 0.98 1.00
+      bIsVisible: true
+    CircleColliderComponent:
+      Radius: 0.48
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 2
+      Mass: 1.80
+      GravityScale: 1.00
+      LinearDamping: 0.01
+      AngularDamping: 0.01
+      Restitution: 0.70
+      FixedRotation: false
+  - Entity: 18
+    Tag: Coral Heavy Ball
+    TransformComponent:
+      Parent: 0
+      Position: 6.10 2.20 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    CircleComponent:
+      Radius: 0.48
+      BaseColor: 0.98 0.36 0.46 1.00
+      bIsVisible: true
+    CircleColliderComponent:
+      Radius: 0.48
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 2
+      Mass: 1.80
+      GravityScale: 1.00
+      LinearDamping: 0.01
+      AngularDamping: 0.01
+      Restitution: 0.70
+      FixedRotation: false
+  - Entity: 19
+    Tag: Lime Bouncer Ball
+    TransformComponent:
+      Parent: 0
+      Position: -4.20 2.60 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    CircleComponent:
+      Radius: 0.36
+      BaseColor: 0.48 0.96 0.36 1.00
+      bIsVisible: true
+    CircleColliderComponent:
+      Radius: 0.36
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 2
+      Mass: 1.00
+      GravityScale: 1.00
+      LinearDamping: 0.00
+      AngularDamping: 0.01
+      Restitution: 0.92
+      FixedRotation: false
+  - Entity: 20
+    Tag: Violet Bouncer Ball
+    TransformComponent:
+      Parent: 0
+      Position: 4.20 2.60 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    CircleComponent:
+      Radius: 0.36
+      BaseColor: 0.68 0.42 0.98 1.00
+      bIsVisible: true
+    CircleColliderComponent:
+      Radius: 0.36
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 2
+      Mass: 1.00
+      GravityScale: 1.00
+      LinearDamping: 0.00
+      AngularDamping: 0.01
+      Restitution: 0.92
+      FixedRotation: false

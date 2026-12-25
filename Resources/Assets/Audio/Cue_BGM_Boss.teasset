@@ -1,0 +1,10 @@
+// AssetType: AudioClip
+---BeginTScript---
+sound_cue "Cue_BGM_Boss" {
+    clip = "Resources/Audio/BGM/BGM_Boss_Battle.wav"
+    volume = 0.70
+    pitch = 1.00
+    loop = true
+    spatial = false
+}
+---EndTScript---

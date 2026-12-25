@@ -1,0 +1,22 @@
+// AssetType: TScript
+// AudioTriggerZone2D.teasset
+class AudioTriggerZone2D : TComponent
+
+    T_REGISTER_PROPERTY(string, audio_cue_path, "Resources/Assets/Audio/Cue_Spatial_EnemyAlert.teasset")
+    T_REGISTER_PROPERTY(bool, one_shot, true)
+    T_REGISTER_PROPERTY(bool, is_spatial, true)
+
+    private:
+        bool m_triggered = false
+
+    on_ready() {
+        TE_CORE_INFO("AudioTriggerZone2D bound to: " + audio_cue_path)
+    }
+
+    on_collision(other) {
+        if (one_shot && m_triggered) {
+            return
+        }
+        m_triggered = true
+        TE_CORE_INFO("AudioTriggerZone2D triggered: " + audio_cue_path)
+    }

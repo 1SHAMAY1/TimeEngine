@@ -1,6 +1,6 @@
-﻿Project: SideScroller
+Project: SideScroller
 StartScene: Assets/Scenes/MainScene.tescene
 AssetDirectory: Assets
 ScriptModulePath: 
 ThumbnailPath: 
-Plugins: 
+Plugins: SpriteEditorPlugin

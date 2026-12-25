@@ -1,0 +1,11 @@
+PlayerControllerAsset: PC_Default2D
+MappingContextPath: Resources/Assets/Input/IMC_2D_Platformer.teasset
+EnableLookAtCursor: false
+Deadzone: 0.150000
+---BeginTScript---
+class PC_Default2D {
+    function OnBeginPlay() {
+        Log("PC_Default2D active.");
+    }
+}
+---EndTScript---

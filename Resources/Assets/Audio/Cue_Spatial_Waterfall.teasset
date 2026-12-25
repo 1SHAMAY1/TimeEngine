@@ -1,0 +1,10 @@
+// AssetType: AudioClip
+---BeginTScript---
+sound_cue "Cue_Spatial_Waterfall" {
+    clip = "Resources/Audio/Ambience/Ambience_Waterfall.wav"
+    volume = 0.80
+    pitch = 1.00
+    loop = true
+    spatial = true
+}
+---EndTScript---

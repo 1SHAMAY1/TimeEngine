@@ -1,0 +1,43 @@
+// AssetType: DataTable
+{
+  "DataTable": {
+    "Name": "DT_Items",
+    "Columns": [
+      "ID",
+      "Name",
+      "Category",
+      "Value",
+      "StackSize"
+    ],
+    "Rows": [
+      {
+        "ID": "coin_gold",
+        "Name": "Gold Coin",
+        "Category": "Currency",
+        "Value": 10,
+        "StackSize": 999
+      },
+      {
+        "ID": "gem_ancient",
+        "Name": "Ancient Gem",
+        "Category": "Relic",
+        "Value": 100,
+        "StackSize": 99
+      },
+      {
+        "ID": "potion_health",
+        "Name": "Health Potion",
+        "Category": "Consumable",
+        "Value": 50,
+        "StackSize": 10
+      },
+      {
+        "ID": "key_dungeon",
+        "Name": "Dungeon Key",
+        "Category": "KeyItem",
+        "Value": 0,
+        "StackSize": 5
+      }
+    ]
+  }
+}

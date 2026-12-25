@@ -4,138 +4,194 @@ Entities:
     Tag: Main Camera
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.50 10.00
+      Position: 0.00 0.25 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
+    PlayerCameraComponent:
+      bFollowOwner: false
+      SmoothSpeed: 8.00
+      FollowOffset: 0.00 0.00
+      OrthographicSize: 4.20
+      bPerspective: false
   - Entity: 2
-    Tag: Stone Floor
+    Tag: Sanctuary Back Wall
     TransformComponent:
       Parent: 0
-      Position: 0.00 -2.40 0.00
+      Position: 0.00 0.65 -0.80
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 16.00 1.00
-      BaseColor: 0.22 0.24 0.28 1.00
-      bIsVisible: true
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.32 0.34 0.42 1.00
+      Size: 16.00 6.80
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
   - Entity: 3
-    Tag: Back Wall
+    Tag: Sanctuary Stone Floor
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.60 -0.50
+      Position: 0.00 -2.45 -0.10
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 16.00 5.00
-      BaseColor: 0.14 0.15 0.19 1.00
-      bIsVisible: true
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.68 0.70 0.76 1.00
+      Size: 16.00 1.40
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
   - Entity: 4
-    Tag: Left Stone Pillar
+    Tag: Left Stone Column
     TransformComponent:
       Parent: 0
-      Position: -4.20 -0.20 0.00
+      Position: -4.40 0.05 -0.20
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 0.90 3.40
-      BaseColor: 0.34 0.35 0.39 1.00
-      bIsVisible: true
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.72 0.70 0.68 1.00
+      Size: 1.15 3.60
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
   - Entity: 5
-    Tag: Right Stone Pillar
+    Tag: Right Stone Column
     TransformComponent:
       Parent: 0
-      Position: 4.20 -0.20 0.00
+      Position: 4.40 0.05 -0.20
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 0.90 3.40
-      BaseColor: 0.34 0.35 0.39 1.00
-      bIsVisible: true
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.66 0.72 0.80 1.00
+      Size: 1.15 3.60
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
   - Entity: 6
-    Tag: Center Pedestal
+    Tag: Center Stepped Dais Base
     TransformComponent:
       Parent: 0
-      Position: 0.00 -1.55 0.00
+      Position: 0.00 -1.55 -0.05
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 2.20 0.70
-      BaseColor: 0.42 0.44 0.48 1.00
-      bIsVisible: true
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.82 0.84 0.90 1.00
+      Size: 3.40 0.55
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
   - Entity: 7
-    Tag: Hero Subject
+    Tag: Wooden Crate Left
     TransformComponent:
       Parent: 0
-      Position: 0.00 -0.30 0.00
+      Position: -2.40 -1.28 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 1.10 1.80
-      BaseColor: 0.78 0.80 0.86 1.00
-      bIsVisible: true
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.95 0.82 0.65 1.00
+      Size: 1.10 0.95
+      UVRect: 0.75 0.00 1.00 1.00
+      FlipX: false
+      FlipY: false
   - Entity: 8
-    Tag: Warm Torch Point Light
+    Tag: Hero Statue (Mannequin2D)
     TransformComponent:
       Parent: 0
-      Position: -3.20 1.40 0.00
+      Position: 0.00 -0.15 0.05
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/StandardAssets/Mannequin2D/SideScroller/Male/Mannequin2D_SideScroller_Male_Idle.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 2.30 2.30
+      UVRect: 0.00 0.00 0.50 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 9
+    Tag: Relic Key Floating
+    TransformComponent:
+      Parent: 0
+      Position: 2.40 -0.80 0.05
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Sprites/Starter_Collectibles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 0.90 0.90
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 10
+    Tag: Warm Torch Sconce
+    TransformComponent:
+      Parent: 0
+      Position: -3.20 1.10 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
     CircleComponent:
-      Radius: 0.22
-      BaseColor: 1.00 0.72 0.30 1.00
+      Radius: 0.16
+      BaseColor: 1.00 0.76 0.34 1.00
       bIsVisible: true
+      bOutlineOnly: false
+      OutlineThickness: 0.04
     LightComponent:
       Type: 0
-      Intensity: 0.65
-      Color: 1.00 0.70 0.32 1.00
-      Radius: 4.50
-      FalloffExponent: 2.00
+      Intensity: 0.42
+      Color: 1.00 0.64 0.24 1.00
+      Radius: 5.20
+      FalloffExponent: 2.40
       InnerAngle: 15.00
       OuterAngle: 30.00
       Direction: 0.00 -1.00
       LineOffset: 0.00 0.00
       Width: 0.50
-  - Entity: 9
-    Tag: Overhead Spot Light
+  - Entity: 11
+    Tag: Overhead Sanctuary Spot Light
     TransformComponent:
       Parent: 0
-      Position: 0.00 2.60 0.00
+      Position: 0.00 2.55 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
     CircleComponent:
-      Radius: 0.20
-      BaseColor: 0.90 0.95 1.00 1.00
+      Radius: 0.14
+      BaseColor: 0.95 0.97 1.00 1.00
       bIsVisible: true
+      bOutlineOnly: false
+      OutlineThickness: 0.04
     LightComponent:
       Type: 1
-      Intensity: 0.70
-      Color: 0.85 0.92 1.00 1.00
-      Radius: 5.50
-      FalloffExponent: 2.00
-      InnerAngle: 18.00
-      OuterAngle: 38.00
+      Intensity: 0.40
+      Color: 0.88 0.94 1.00 1.00
+      Radius: 5.60
+      FalloffExponent: 2.30
+      InnerAngle: 20.00
+      OuterAngle: 42.00
       Direction: 0.00 -1.00
       LineOffset: 0.00 0.00
       Width: 0.50
-  - Entity: 10
-    Tag: Cyan Neon Line Light
+  - Entity: 12
+    Tag: Cyan Rune Line Light
     TransformComponent:
       Parent: 0
-      Position: 3.20 1.20 0.00
+      Position: 3.30 0.35 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
     BoxComponent:
-      Size: 0.18 1.60
-      BaseColor: 0.25 0.90 1.00 1.00
+      Size: 0.12 1.80
+      BaseColor: 0.30 0.92 1.00 1.00
       bIsVisible: true
     LightComponent:
       Type: 2
-      Intensity: 0.55
-      Color: 0.22 0.85 1.00 1.00
-      Radius: 4.20
-      FalloffExponent: 2.20
+      Intensity: 0.36
+      Color: 0.22 0.82 1.00 1.00
+      Radius: 4.50
+      FalloffExponent: 2.40
       InnerAngle: 15.00
       OuterAngle: 30.00
       Direction: -1.00 0.00
       LineOffset: 0.00 1.60
-      Width: 0.30
+      Width: 0.25

@@ -1,0 +1,5 @@
+FlipBook: FB_Mannequin_TD_WalkDown
+SpriteSheet: Resources/Assets/Sprites/Mannequin2D_TopDown_Male.teasset
+FPS: 8.0
+Loop: true
+Frames: 6;7;8;9

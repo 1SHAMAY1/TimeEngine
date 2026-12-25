@@ -1,0 +1,10 @@
+GameManagerAsset: GM_Default2D
+PlayerAsset: Resources/Assets/Game/PL_Default2D.teasset
+ControllerAsset: Resources/Assets/Game/PC_Default2D.teasset
+---BeginTScript---
+class GM_Default2D {
+    function OnBeginPlay() {
+        Log("GM_Default2D initialized.");
+    }
+}
+---EndTScript---

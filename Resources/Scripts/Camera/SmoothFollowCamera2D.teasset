@@ -1,0 +1,20 @@
+// AssetType: TScript
+// SmoothFollowCamera2D.teasset
+class SmoothFollowCamera2D : TComponent
+
+    T_REGISTER_PROPERTY(float, follow_speed, 6.0)
+    T_REGISTER_PROPERTY(float, offset_x, 0.0)
+    T_REGISTER_PROPERTY(float, offset_y, 1.0)
+    T_REGISTER_PROPERTY(float, deadzone, 0.25)
+
+    on_ready() {
+        TE_CORE_INFO("SmoothFollowCamera2D ready.")
+    }
+
+    on_update(float dt) {
+        // Lerp camera toward target position + offset each frame
+        float t = follow_speed * dt
+        if (t > 1.0) {
+            t = 1.0
+        }
+    }

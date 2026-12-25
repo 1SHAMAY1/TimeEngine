@@ -1,0 +1,10 @@
+// AssetType: AudioClip
+---BeginTScript---
+sound_cue "Cue_UI_Click" {
+    clip = "Resources/Audio/UI/UI_Click.wav"
+    volume = 0.85
+    pitch = 1.00
+    loop = false
+    spatial = false
+}
+---EndTScript---
