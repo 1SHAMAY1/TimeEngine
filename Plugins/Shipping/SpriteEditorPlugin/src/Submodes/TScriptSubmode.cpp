@@ -253,7 +253,31 @@ void TScriptSubmode::DrawPreviewPane()
         }
     }
 
-    if (TERef<Texture2D> tex = m_Host.GetOrUploadTexture())
+    const TEArray<TEVector4> &pixels = m_Host.GetPixelBuffer();
+    const bool useCrispRects = (!m_ShowFullSheet && scale >= 2.0f && (bufW * bufH) <= 16384 &&
+                                pixels.Num() >= TECast<size_t>(bufW) * TECast<size_t>(bufH));
+    if (useCrispRects)
+    {
+        for (int32 py = 0; py < bufH; ++py)
+        {
+            const float ry = origin.y + TECast<float>(py) * scale;
+            const size_t rowBase = TECast<size_t>(py) * TECast<size_t>(bufW);
+            for (int32 px = 0; px < bufW; ++px)
+            {
+                const TEVector4 &c = pixels[rowBase + TECast<size_t>(px)];
+                if (c.w <= 0.005f)
+                    continue;
+                const float rx = origin.x + TECast<float>(px) * scale;
+                const unsigned int col32 = TIMEGUI_COL32(
+                    TECast<int32>(Clamp(c.x, 0.0f, 1.0f) * 255.0f + 0.5f),
+                    TECast<int32>(Clamp(c.y, 0.0f, 1.0f) * 255.0f + 0.5f),
+                    TECast<int32>(Clamp(c.z, 0.0f, 1.0f) * 255.0f + 0.5f),
+                    TECast<int32>(Clamp(c.w, 0.0f, 1.0f) * 255.0f + 0.5f));
+                dl.AddRectFilled(TEVector2(rx, ry), TEVector2(rx + scale, ry + scale), col32);
+            }
+        }
+    }
+    else if (TERef<Texture2D> tex = m_Host.GetOrUploadTexture())
     {
         dl.AddImage((void *)tex->GetRendererID(), origin, TEVector2(origin.x + drawW, origin.y + drawH));
     }

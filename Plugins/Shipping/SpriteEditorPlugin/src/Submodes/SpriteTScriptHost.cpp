@@ -42,21 +42,17 @@ TEArray<SpriteTScriptTemplateEntry> SpriteTScriptHost::DiscoverTemplates()
             TEString dir = prefix + relDirs[d];
             if (!TEFileSystem::Exists(dir))
                 continue;
-            const TEArray<TEString> exts = {".teasset", ".tscript"};
-            for (size_t e = 0; e < exts.Num(); ++e)
+            TEArray<TEString> files = TEFileSystem::GetFiles(dir, ".teasset", false);
+            for (size_t f = 0; f < files.Num(); ++f)
             {
-                TEArray<TEString> files = TEFileSystem::GetFiles(dir, exts[e], false);
-                for (size_t f = 0; f < files.Num(); ++f)
-                {
-                    SpriteTScriptTemplateEntry entry;
-                    entry.FilePath = files[f];
-                    TEString base = files[f].GetStem();
-                    entry.Id = base;
-                    entry.DisplayName = base;
-                    entry.Category = base.StartsWith("Mannequin_") ? "Mannequin"
-                                   : (base.StartsWith("Icon_") ? "Icons" : "General");
-                    out.Add(entry);
-                }
+                SpriteTScriptTemplateEntry entry;
+                entry.FilePath = files[f];
+                TEString base = files[f].GetStem();
+                entry.Id = base;
+                entry.DisplayName = base;
+                entry.Category = base.StartsWith("Mannequin_") ? "Mannequin"
+                               : (base.StartsWith("Icon_") ? "Icons" : "General");
+                out.Add(entry);
             }
         }
         if (!out.IsEmpty())

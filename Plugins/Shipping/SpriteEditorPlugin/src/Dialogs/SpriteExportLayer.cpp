@@ -1508,14 +1508,14 @@ void SpriteExportLayer::ExecuteSpritesheetExport()
         TE_CORE_INFO("[SpriteExportLayer] 2D Normal Map exported successfully to: {0}", normalPath);
     }
 
-    // Optional Metadata Export (.tesheet)
+    // Optional Metadata Export (.teasset)
     if (m_ExportMetadata)
     {
         TEString basePath = finalPath;
         if (basePath.EndsWith(".png") || basePath.EndsWith(".PNG"))
             basePath = basePath.Left(basePath.Length() - 4);
 
-        TEString sheetMetaPath = basePath + ".tesheet";
+        TEString sheetMetaPath = basePath + ".teasset";
         ExportMetadataTESheet(sheetMetaPath, finalPath, sheetW, sheetH, cellW, cellH, cols, rows, frameCount);
         if (m_TrimTransparent)
         {
@@ -1577,10 +1577,11 @@ void SpriteExportLayer::ExportMetadataTESheet(const TEString &tesheetPath, const
 
     if (TEFileSystem::WriteAllText(tesheetPath, content))
     {
-        TE_CORE_INFO("[SpriteExportLayer] Native .tesheet metadata exported successfully to: {0}", tesheetPath);
+        TE_CORE_INFO("[SpriteExportLayer] Native SpriteSheet (.teasset) metadata exported successfully to: {0}",
+                     tesheetPath);
     }
     else
     {
-        TE_CORE_ERROR("[SpriteExportLayer] Failed to write .tesheet file: {0}", tesheetPath);
+        TE_CORE_ERROR("[SpriteExportLayer] Failed to write SpriteSheet (.teasset) file: {0}", tesheetPath);
     }
 }

@@ -686,7 +686,7 @@ TEString MCPPlugin::Tool_CreateSprite(const TEString &paramsJson)
     if (name.empty() || relPath.empty())
         return "\"Error: 'name' and 'path' are required\"";
 
-    TEString fullPath = Project::GetAssetDirectory() / relPath / (name + ".tesprite");
+    TEString fullPath = Project::GetAssetDirectory() / relPath / (name + ".teasset");
     TEFileSystem::CreateDirectories(fullPath.GetParentPath());
 
     TEString content = "Sprite: " + name + "\nTexture: 0\nUVs: 0 0 1 1\n";

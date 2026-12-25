@@ -1,9 +1,12 @@
 #include "SpriteEditorPlugin.hpp"
+#include "AssetManager.hpp"
 #include "Log.h"
 #include "EditorMode.hpp"
 #include "SpriteMode.hpp"
+#include "Submodes/SpriteTScriptHost.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
+#include "Utils/TEFileSystem.hpp"
 
 void SpriteEditorPlugin::OnLoad()
 {
@@ -93,3 +96,127 @@ void SpriteEditorPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min
 }
 
 TE_REGISTER_PLUGIN(SpriteEditorPlugin);
+
+#ifdef TE_PLATFORM_WINDOWS
+#define TE_SPRITE_CLI_EXPORT __declspec(dllexport)
+#else
+#define TE_SPRITE_CLI_EXPORT __attribute__((visibility("default")))
+#endif
+
+extern "C" TE_SPRITE_CLI_EXPORT int TE_SpritePlugin_RunCLI(int argc, const char **argv)
+{
+    if (argc < 1)
+    {
+        printf("ok=false\nerror=Missing sprite action (list-templates | run-tscript | export-template)\n");
+        return 2;
+    }
+
+    const TEString action(argv[0]);
+    if (action == "list-templates")
+    {
+        const TEArray<SpriteTScriptTemplateEntry> templates = SpriteTScriptHost::DiscoverTemplates();
+        for (size_t i = 0; i < templates.Num(); ++i)
+            printf("%s\n", templates[i].Id.c_str());
+        return 0;
+    }
+
+    if (action == "run-tscript" || action == "export-template")
+    {
+        TEString inPath;
+        TEString templateId;
+        TEString outPath;
+        bool fullSheet = false;
+        int32 frameIdx = 0;
+        int32 overrideCols = 0;
+        int32 overrideRows = 0;
+        TEArray<TEString> varOverrides;
+
+        for (int i = 1; i < argc; ++i)
+        {
+            const TEString arg(argv[i]);
+            if (arg == "--in" && i + 1 < argc) inPath = argv[++i];
+            else if (arg == "--id" && i + 1 < argc) templateId = argv[++i];
+            else if (arg == "--out" && i + 1 < argc) outPath = argv[++i];
+            else if (arg == "--sheet") fullSheet = true;
+            else if (arg == "--frame" && i + 1 < argc) frameIdx = TEString(argv[++i]).ToInt();
+            else if (arg == "--cols" && i + 1 < argc) overrideCols = TEString(argv[++i]).ToInt();
+            else if (arg == "--rows" && i + 1 < argc) overrideRows = TEString(argv[++i]).ToInt();
+            else if (arg == "--var" && i + 1 < argc) varOverrides.Add(TEString(argv[++i]));
+        }
+
+        if (action == "export-template")
+        {
+            const TEArray<SpriteTScriptTemplateEntry> templates = SpriteTScriptHost::DiscoverTemplates();
+            for (size_t i = 0; i < templates.Num(); ++i)
+            {
+                if (templates[i].Id == templateId)
+                {
+                    inPath = templates[i].FilePath;
+                    break;
+                }
+            }
+        }
+
+        if (inPath.IsEmpty() || !TEFileSystem::Exists(inPath))
+        {
+            printf("ok=false\nerror=Input script or template not found\n");
+            return 3;
+        }
+        if (outPath.IsEmpty())
+        {
+            printf("ok=false\nerror=Missing --out <png_path>\n");
+            return 2;
+        }
+
+        TEString src = TEFileSystem::ReadAllText(inPath);
+        SpriteTScriptHost host;
+        if (!host.Compile(src, inPath))
+        {
+            const auto &errs = host.GetErrors();
+            printf("ok=false\nerror=%s\n", errs.IsEmpty() ? "Compile failed" : errs[0].c_str());
+            return 4;
+        }
+
+        auto ApplyNumOverride = [&](const TEString &k, double numVal)
+        {
+            SpriteTScriptVariable v;
+            v.Name = k;
+            v.TypeName = "float";
+            v.Value = TScriptValue::Number(numVal);
+            host.AddOrUpdateVariable(v);
+        };
+        if (overrideCols > 0) ApplyNumOverride("cols", TECast<double>(overrideCols));
+        if (overrideRows > 0) ApplyNumOverride("rows", TECast<double>(overrideRows));
+
+        for (size_t i = 0; i < varOverrides.Num(); ++i)
+        {
+            const int32 eq = TECast<int32>(varOverrides[i].Find("="));
+            if (eq > 0)
+            {
+                TEString k = varOverrides[i].Left(TECast<size_t>(eq));
+                TEString valStr = varOverrides[i].Substr(TECast<size_t>(eq + 1));
+                ApplyNumOverride(k, TECast<double>(valStr.ToFloat()));
+            }
+        }
+
+        if (!host.EvaluateFrame(frameIdx, 0.0f, fullSheet))
+        {
+            const auto &errs = host.GetErrors();
+            printf("ok=false\nerror=%s\n", errs.IsEmpty() ? "Evaluation failed" : errs[0].c_str());
+            return 1;
+        }
+
+        TEArray<uint8> packed;
+        SpriteEditorUtils::PackRGBA8(host.GetPixelBuffer(), packed);
+        AssetManager::ExportImagePNG(outPath, host.GetBufferWidth(), host.GetBufferHeight(), 4, packed.Data());
+
+        const SpriteNineSliceMargins ns = host.GetNineSlice();
+        printf("ok=true\nwidth=%d\nheight=%d\nframes=%d\nnine_slice=%d,%d,%d,%d\noutput=%s\n",
+               host.GetBufferWidth(), host.GetBufferHeight(), host.GetTotalFrames(),
+               ns.Left, ns.Right, ns.Top, ns.Bottom, outPath.c_str());
+        return 0;
+    }
+
+    printf("ok=false\nerror=Unknown sprite action: %s\n", action.c_str());
+    return 2;
+}

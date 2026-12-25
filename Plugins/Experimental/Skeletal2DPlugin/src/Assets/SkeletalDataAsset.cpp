@@ -543,7 +543,7 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
         }
     }
 
-    // 2. Slots / Attachments (.tetexture references)
+    // 2. Slots / Attachments (Texture2D .teasset references)
     if (const auto *slotsArr = root.Get("slots"))
     {
         if (slotsArr->Type == MiniJsonType::Array)

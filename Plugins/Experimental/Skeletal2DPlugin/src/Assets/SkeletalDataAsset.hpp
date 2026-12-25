@@ -69,7 +69,7 @@ private:
     TEString m_Name = "NewSkeleton";
     TEString m_SourcePath;
     TEString m_AssetTypeName = "SkeletalData";
-    TEString m_Description = "TimeEngine Native 2D Skeletal Animation & Rig (.teskeleton)";
+    TEString m_Description = "TimeEngine Native 2D Skeletal Animation & Rig (.teasset)";
 
     BoneHierarchy m_Hierarchy;
     SkinData m_DefaultSkin;

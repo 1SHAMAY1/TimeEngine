@@ -93,7 +93,7 @@ void SkeletalAssetEditor::DrawPreviewViewport(float width, float height)
     {
         const BoneHierarchy &pose = m_Evaluator.GetHierarchy();
 
-        // 1. Render .tetexture attachments sorted by draw order
+        // 1. Render Texture2D (.teasset) attachments sorted by draw order
         TEArray<const SkinSlot *> sortedSlots;
         for (const auto &pair : m_ActiveAsset->GetDefaultSkin().Slots)
             sortedSlots.Add(&pair.second);

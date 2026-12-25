@@ -60,7 +60,7 @@ public:
     void DeleteSelectedKeyframe();
     TERef<AnimationClip> GetActiveClip() const;
 
-    // Static handoff helper so SkeletalAssetEditor can open a .teskeleton directly in this studio mode
+    // Static handoff helper so SkeletalAssetEditor can open a SkeletalData (.teasset) directly in this studio mode
     static void QueueOpenAssetPath(const TEString &path);
 
 private:
@@ -148,7 +148,7 @@ private:
     // Bone Creation Dragging State
     BoneCreationDrag m_BoneDrag;
 
-    // Texture Cache for Live Canvas Rendering (.tetexture assets only)
+    // Texture Cache for Live Canvas Rendering (Texture2D .teasset assets only)
     TEMap<TEString, TERef<Texture>> m_TextureCache;
     TEMap<TEString, AssetHandle> m_SlotTextureHandles;
     AssetHandle m_PickerTexHandle = 0;

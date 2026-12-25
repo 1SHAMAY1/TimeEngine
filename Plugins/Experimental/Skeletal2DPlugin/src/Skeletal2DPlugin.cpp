@@ -13,7 +13,7 @@ void Skeletal2DPlugin::OnLoad()
     EditorModeRegistry::RegisterMode<SkeletalAnimationEditorMode>();
     TE_CORE_INFO("[Skeletal2DPlugin] Registered SkeletalAnimationEditorMode in EditorModeRegistry.");
 
-    // 2. Register .teskeleton Asset Editor (so it appears in Asset Editor Test Studio & opens .teskeleton tabs)
+    // 2. Register SkeletalData (.teasset) Asset Editor (so it appears in Asset Editor Test Studio & opens SkeletalData tabs)
     AssetEditorRegistry::Register(CreateRef<SkeletalAssetEditor>());
     TE_CORE_INFO("[Skeletal2DPlugin] Registered SkeletalAssetEditor in AssetEditorRegistry.");
 

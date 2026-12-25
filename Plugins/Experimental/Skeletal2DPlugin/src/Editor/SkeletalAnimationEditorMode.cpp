@@ -196,7 +196,7 @@ bool SkeletalAnimationEditorMode::LoadAssetFromPath(const TEString &path)
     auto asset = CreateRef<SkeletalDataAsset>();
     if (!asset->LoadFromFile(path))
     {
-        TE_CORE_ERROR("[SkeletalAnimationEditorMode] Failed to load .teskeleton: {0}", path.c_str());
+        TE_CORE_ERROR("[SkeletalAnimationEditorMode] Failed to load SkeletalData (.teasset): {0}", path.c_str());
         return false;
     }
     SetActiveAsset(asset);
@@ -208,10 +208,10 @@ bool SkeletalAnimationEditorMode::LoadAssetFromPath(const TEString &path)
 void SkeletalAnimationEditorMode::OpenAssetDialog()
 {
     EditorUtils::FileBrowserConfig cfg;
-    cfg.Title = "Open Skeletal Rig (.teskeleton)";
+    cfg.Title = "Open Skeletal Rig (.teasset)";
     cfg.ActionButtonText = "Open";
     cfg.InitialDirectory = Project::GetAssetDirectory();
-    cfg.FilterExtension = ".teskeleton";
+    cfg.FilterExtension = ".teasset";
     cfg.AllowFilenameInput = false;
 
     EditorUtils::OpenFileBrowser(cfg,
@@ -246,11 +246,11 @@ void SkeletalAnimationEditorMode::SaveAssetAsDialog()
         return;
 
     EditorUtils::FileBrowserConfig cfg;
-    cfg.Title = "Save / Export Skeletal Rig (.teskeleton)";
+    cfg.Title = "Save / Export Skeletal Rig (.teasset)";
     cfg.ActionButtonText = "Save";
     cfg.InitialDirectory = Project::GetAssetDirectory();
-    cfg.DefaultFilename = m_ActiveAsset->GetName() + ".teskeleton";
-    cfg.FilterExtension = ".teskeleton";
+    cfg.DefaultFilename = m_ActiveAsset->GetName() + ".teasset";
+    cfg.FilterExtension = ".teasset";
     cfg.AllowFilenameInput = true;
 
     EditorUtils::OpenFileBrowser(cfg,
@@ -260,8 +260,8 @@ void SkeletalAnimationEditorMode::SaveAssetAsDialog()
                                          return;
 
                                      TEString finalPath = selectedPath;
-                                     if (finalPath.GetExtension() != ".teskeleton")
-                                         finalPath += ".teskeleton";
+                                     if (!finalPath.GetExtension().Equals(".teasset", ESearchCase::IgnoreCase))
+                                         finalPath += ".teasset";
 
                                      if (m_ActiveAsset->SaveToFile(finalPath))
                                      {
@@ -1620,7 +1620,7 @@ void SkeletalAnimationEditorMode::DrawInteractiveCanvas()
                                        ? m_Evaluator.GetHierarchy()
                                        : (m_ActiveAsset ? m_ActiveAsset->GetHierarchy() : m_Evaluator.GetHierarchy());
 
-    // Render Order: .tetexture Attachments -> Bones -> IK Chains/Targets -> Sockets
+    // Render Order: Texture2D Attachments -> Bones -> IK Chains/Targets -> Sockets
     RenderAttachments(dl, poseHierarchy, canvasOrigin);
     RenderBones(dl, poseHierarchy, canvasOrigin);
     RenderIKConstraints(dl, poseHierarchy, canvasOrigin);
@@ -2053,7 +2053,7 @@ void SkeletalAnimationEditorMode::DrawOutlinerAndInspector()
             }
 
             TimeGUI::Spacing();
-            EditorUtils::DrawSectionHeader(".TETEXTURE ATTACHMENT");
+            EditorUtils::DrawSectionHeader("TEXTURE ATTACHMENT (.TEASSET)");
             SyncTexturePickerForSelectedBone();
 
             TEString slotName = bone->Name + "_slot";
