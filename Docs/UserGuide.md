@@ -113,3 +113,30 @@ Your starting point for **Designers** (editor workflows, asset authoring, plugin
 
 Covered in a single table at [ExperimentalStubs.md](UserGuides/Plugins/ExperimentalStubs.md):  
 `AdaptiveDifficultyPlugin`, `AdaptiveMusicPlugin`, `AnalyticsHeatmapPlugin`, `CheatDetectionPlugin`, `LLMDialoguePlugin`, `MLLevelGenPlugin`, `MotionMatchingPlugin`, `NeuralAIPlugin`, `PhysicsSurrogatePlugin`, `TextureUpscalerPlugin`.
+
+---
+
+## TimeEditor CLI Flags
+
+| Flag | Description |
+|---|---|
+| `--project <path.teproj>` | Full path to a `.teproj` file to open directly (skipping the Project Hub). |
+| `--scene <path.tescene>` | Startup scene to load after opening the project. |
+| `--play`, `--pie` | Auto-start Play-in-Editor once the startup scene finishes loading. |
+| `--headless` | Run with a hidden window for offscreen rendering (screenshots / video recording). |
+| `-nullrhi` | Skip window and swapchain creation and exit early. |
+| `--record <path.mp4>` | Record viewport frames to an MP4 file (defaults to `Saved/Recordings`). |
+| `--record-fps <n>` | Target frame rate for `--record` (default: `60`). |
+| `--quit-after <frames>` | Exit cleanly after rendering `<frames>` frames. |
+| `--capture-ui <path.png>` | Capture a UI screenshot PNG to `<path>`. |
+| `--capture-frames <n>` | Number of frames to wait before taking `--capture-ui` (default: `5`; use `60+` to skip the splash screen). |
+
+**Example (10-second headless physics recording at 30fps):**
+```powershell
+.\Artifacts\Bin\Debug-windows-x86_64-v145\TimeEditor\TimeEditor.exe `
+  --headless --play `
+  --project "E:\TimeEngine\Resources\Templates\SideScroller\SideScroller.teproj" `
+  --scene "E:\TimeEngine\Resources\Assets\Scenes\Showcase_2D_Physics.tescene" `
+  --record "E:\TimeEngine\Saved\Recordings\test_physics_arena_10s.mp4" `
+  --record-fps 30 --quit-after 300
+```

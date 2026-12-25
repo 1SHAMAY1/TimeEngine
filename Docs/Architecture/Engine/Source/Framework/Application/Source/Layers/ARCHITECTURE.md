@@ -82,6 +82,16 @@ void EditorLayer::OnEvent(TE::Event &e) {
 
 ---
 
+## Launch Modes & Play-in-Editor Camera
+
+- **Headless vs NullRHI**:
+  - `--headless`: Runs with a hidden window for offscreen rendering (used for CLI screenshots and MP4 recording).
+  - `-nullrhi`: Skips window and swapchain creation and exits early (used for non-rendering tests).
+- **Auto Play-in-Editor (`--play` / `--pie`)**: When `Application::IsAutoPlayRequested()` is true, `EditorLayer::OnAttach()` calls `OnScenePlay()` automatically once the startup scene finishes loading.
+- **Play-Mode Camera (`EditorLayer.cpp`)**: In `SceneState::Play`, `EditorLayer` renders using the first entity with a `PlayerCameraComponent` (`OrthographicSize` controls framing; `Z` position does not zoom orthographic views). The legacy hardcoded `"Camera"` tag fallback (`orthoSize = 5.0f`) has been removed.
+
+---
+
 ## Related Architectural Documentation
 
 - [Editor Architecture](../../Editor/ARCHITECTURE.md) — Documentation for `EditorLayer` and editor modes.

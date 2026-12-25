@@ -67,3 +67,11 @@ if (hit) {
 ### 5. Soft Body System
 - **`CreateSoftBodyBlob(center, radius, nodeCount, ...)`**: Generates a deformable soft-body blob composed of interconnected spring-damper nodes.
 - **`CreateSoftBodyShapeMatched(...)`**: Creates shape-matched soft body geometry from custom vertex arrays.
+
+---
+
+### 6. Velox 2D Backend Integration
+- **Unit Scale Bridge (`kVeloxPixelsPerMeter = 100.0f`)**: `ThirdParty/Velox` operates in pixel-scale thresholds (`SLEEP_LINEAR_THRESHOLD = 4.0f` px/s, contact slop `0.1f` px, CCD offset `0.5f` px, gravity `~980`). `PhysicsWorld.cpp` converts gravity, positions, velocities, and collider shapes between TimeEngine meters and Velox pixels without modifying `ThirdParty/Velox`.
+- **Damping Forwarding**: `LinearDamping` and `AngularDamping` on `RigidBody2DComponent` are forwarded to Velox via `Velox_SetDamping`.
+- **Explicit Collider Components**: Visual `BoxComponent` and `CircleComponent` do not implicitly generate physics shapes (the legacy `50×50` fallback collider was removed). Entities with a `RigidBody2DComponent` must attach an explicit `BoxColliderComponent`, `CircleColliderComponent`, or `PolygonColliderComponent`.
+- **Dynamic Body Waking**: Newly added dynamic bodies are woken in `PhysicsWorld::AddBody` so simulation starts immediately on Play.
