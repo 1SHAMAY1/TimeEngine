@@ -3,4 +3,4 @@ StartScene: Assets/Scenes/MainScene.tescene
 AssetDirectory: Assets
 ScriptModulePath: 
 ThumbnailPath: 
-Plugins: 
+Plugins: DialogueRunnerPlugin, RichTextPlugin, SoundSynthesizerPlugin

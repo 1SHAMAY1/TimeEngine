@@ -1,0 +1,15 @@
+PlayerAsset: PL_TextBased
+SpritePath: Resources/Templates/TextBasedGame/Assets/Sprites/Mannequin/Female/Mannequin2D_Hero_And_Portraits_Female.png
+MovementMode: TopDown
+MaxSpeed: 0.00
+Acceleration: 0.00
+Friction: 0.00
+JumpForce: 0.00
+ColliderSize: 1.00 1.00
+---BeginTScript---
+class PL_TextBased {
+    function OnBeginPlay() {
+        Log("PL_TextBased narrative profile ready.");
+    }
+}
+---EndTScript---

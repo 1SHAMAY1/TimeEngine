@@ -1,3 +1,78 @@
 ﻿Scene: MainScene
 Entities:
-
+  - Entity: 1
+    Tag: Main Camera
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    PlayerCameraComponent:
+      bFollowOwner: false
+      SmoothSpeed: 8.00
+      FollowOffset: 0.00 0.00
+      OrthographicSize: 5.50
+      bPerspective: false
+  - Entity: 2
+    Tag: Atmospheric Backdrop
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 -1.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 22.00 12.00
+      BaseColor: 0.06 0.08 0.14 1.00
+      bIsVisible: true
+  - Entity: 3
+    Tag: Hero Portrait (Female)
+    TransformComponent:
+      Parent: 0
+      Position: -3.20 0.60 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/TextBasedGame/Assets/Sprites/Mannequin/Female/Mannequin2D_Hero_And_Portraits_Female.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 4.20 4.20
+      UVRect: 0.00 0.00 1.00 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 4
+    Tag: Keeper Portrait (Male)
+    TransformComponent:
+      Parent: 0
+      Position: 3.20 0.60 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/TextBasedGame/Assets/Sprites/Mannequin/Male/Mannequin2D_Hero_And_Portraits_Male.png
+      Color: 0.90 0.94 1.00 1.00
+      Size: 4.20 4.20
+      UVRect: 0.00 0.00 1.00 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 5
+    Tag: Warm Story Key Light
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 2.80 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    CircleComponent:
+      Radius: 0.16
+      BaseColor: 1.00 0.80 0.42 1.00
+      bIsVisible: true
+      bOutlineOnly: false
+      OutlineThickness: 0.04
+    LightComponent:
+      Type: 0
+      Intensity: 0.45
+      Color: 1.00 0.78 0.42 1.00
+      Radius: 8.00
+      FalloffExponent: 2.00
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50

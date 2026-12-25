@@ -1,0 +1,11 @@
+PlayerControllerAsset: PC_TopDown
+MappingContextPath: Assets/Input/IMC_2D_TopDown.teasset
+EnableLookAtCursor: false
+Deadzone: 0.150000
+---BeginTScript---
+class PC_TopDown {
+    function OnBeginPlay() {
+        Log("PC_TopDown active.");
+    }
+}
+---EndTScript---

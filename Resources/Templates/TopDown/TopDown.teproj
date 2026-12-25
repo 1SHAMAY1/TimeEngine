@@ -3,4 +3,4 @@ StartScene: Assets/Scenes/MainScene.tescene
 AssetDirectory: Assets
 ScriptModulePath: 
 ThumbnailPath: 
-Plugins: 
+Plugins: Lighting2DPlugin, DialogueRunnerPlugin, PCGPlugin, ParticleFXPlugin, SoundSynthesizerPlugin

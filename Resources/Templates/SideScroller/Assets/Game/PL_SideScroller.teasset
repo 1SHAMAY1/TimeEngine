@@ -1,0 +1,15 @@
+PlayerAsset: PL_SideScroller
+SpritePath: Resources/Templates/SideScroller/Assets/Sprites/Mannequin2D_SideScroller_Female.teasset
+MovementMode: SideScroller
+MaxSpeed: 8.00
+Acceleration: 28.00
+Friction: 14.00
+JumpForce: 14.50
+ColliderSize: 0.80 1.00
+---BeginTScript---
+class PL_SideScroller {
+    function OnBeginPlay() {
+        Log("PL_SideScroller ready with Mannequin2D SideScroller.");
+    }
+}
+---EndTScript---

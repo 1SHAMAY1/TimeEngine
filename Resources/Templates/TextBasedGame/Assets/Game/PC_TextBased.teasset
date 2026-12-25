@@ -1,0 +1,11 @@
+PlayerControllerAsset: PC_TextBased
+MappingContextPath: Resources/Templates/TextBasedGame/Assets/Input/IMC_2D_TopDown.teasset
+EnableLookAtCursor: false
+Deadzone: 0.150000
+---BeginTScript---
+class PC_TextBased {
+    function OnBeginPlay() {
+        Log("PC_TextBased active.");
+    }
+}
+---EndTScript---

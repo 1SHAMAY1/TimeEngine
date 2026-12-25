@@ -1,0 +1,9 @@
+AnimStateMachine: ASM_Mannequin_TopDown
+DefaultState: IdleDown
+State: IdleDown|Assets/Animations/FB_Mannequin_TD_IdleDown.teasset
+State: WalkDown|Assets/Animations/FB_Mannequin_TD_WalkDown.teasset
+State: WalkUp|Assets/Animations/FB_Mannequin_TD_WalkUp.teasset
+State: WalkSide|Assets/Animations/FB_Mannequin_TD_WalkSide.teasset
+Transition: IdleDown->WalkDown|MoveY<0
+Transition: IdleDown->WalkUp|MoveY>0
+Transition: IdleDown->WalkSide|MoveX!=0

@@ -1,0 +1,10 @@
+GameManagerAsset: GM_SideScroller
+PlayerAsset: Resources/Templates/SideScroller/Assets/Game/PL_SideScroller.teasset
+ControllerAsset: Resources/Templates/SideScroller/Assets/Game/PC_SideScroller.teasset
+---BeginTScript---
+class GM_SideScroller {
+    function OnBeginPlay() {
+        Log("GM_SideScroller initialized.");
+    }
+}
+---EndTScript---

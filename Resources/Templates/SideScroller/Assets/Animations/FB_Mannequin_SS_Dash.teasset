@@ -1,0 +1,5 @@
+FlipBook: FB_Mannequin_SS_Dash
+SpriteSheet: Resources/Templates/SideScroller/Assets/Sprites/Mannequin2D_SideScroller_Male.teasset
+FPS: 12.0
+Loop: false
+Frames: 10;11

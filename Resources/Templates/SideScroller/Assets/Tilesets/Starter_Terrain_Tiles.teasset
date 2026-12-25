@@ -1,0 +1,9 @@
+Texture2D: Starter_Terrain_Tiles
+ImagePath: Resources/Templates/SideScroller/Assets/Tilesets/Starter_Terrain_Tiles.png
+Width: 128
+Height: 32
+Channels: 4
+FilterMode: Nearest
+WrapMode: Clamp
+GenerateMipmaps: false
+PremultipliedAlpha: false

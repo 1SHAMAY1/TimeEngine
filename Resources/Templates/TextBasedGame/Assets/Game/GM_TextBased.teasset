@@ -1,0 +1,10 @@
+GameManagerAsset: GM_TextBased
+PlayerAsset: Resources/Templates/TextBasedGame/Assets/Game/PL_TextBased.teasset
+ControllerAsset: Resources/Templates/TextBasedGame/Assets/Game/PC_TextBased.teasset
+---BeginTScript---
+class GM_TextBased {
+    function OnBeginPlay() {
+        Log("GM_TextBased initialized.");
+    }
+}
+---EndTScript---

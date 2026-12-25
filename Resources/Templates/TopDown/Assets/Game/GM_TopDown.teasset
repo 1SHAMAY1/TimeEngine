@@ -1,0 +1,10 @@
+GameManagerAsset: GM_TopDown
+PlayerAsset: Assets/Game/PL_TopDown.teasset
+ControllerAsset: Assets/Game/PC_TopDown.teasset
+---BeginTScript---
+class GM_TopDown {
+    function OnBeginPlay() {
+        Log("GM_TopDown initialized.");
+    }
+}
+---EndTScript---

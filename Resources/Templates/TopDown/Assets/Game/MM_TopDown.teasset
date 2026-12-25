@@ -1,0 +1,7 @@
+MovementModeAsset: MM_TopDown
+Type: TopDown
+Gravity: 0.0
+MaxSpeed: 6.5
+Acceleration: 32.0
+Friction: 18.0
+JumpForce: 0.0
