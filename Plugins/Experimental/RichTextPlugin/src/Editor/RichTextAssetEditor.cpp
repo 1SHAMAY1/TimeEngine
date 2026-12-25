@@ -165,8 +165,7 @@ RichTextAssetEditor::RichTextAssetEditor() = default;
 
 TEString RichTextAssetEditor::CreateDefaultTemplate(const TEString &name) const
 {
-    (void)name;
-    return "";
+    return "RichTextTable: " + name + "\nRowDataType: RichTextDataAsset\nRowCount: 0\n";
 }
 
 void RichTextAssetEditor::DrawEditor(EditorTab &tab)

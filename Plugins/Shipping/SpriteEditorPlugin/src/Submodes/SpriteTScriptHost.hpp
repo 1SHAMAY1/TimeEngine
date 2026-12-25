@@ -92,6 +92,10 @@ public:
     int32 GetCols() const { return Max(1, m_Cols); }
     int32 GetRows() const { return Max(1, m_Rows); }
     SpriteNineSliceMargins GetNineSlice() const;
+    bool IsSmoothShading() const { return m_SmoothShading; }
+    float GetRimStrength() const { return m_RimStrength; }
+    TEVector4 GetBaseColor() const { return m_BaseColor; }
+    TEVector4 GetOutlineColor() const { return m_OutlineColor; }
     TEArray<TEVector4> &GetPixelBufferMutable() { return m_Buffer; }
     const TEArray<TEVector4> &GetPixelBuffer() const { return m_Buffer; }
     const TEArray<TEString> &GetErrors() const { return m_Errors; }
@@ -125,9 +129,13 @@ private:
     int32 m_Rows = 2;
     int32 m_CellOffsetX = 0;
     int32 m_CellOffsetY = 0;
+    bool m_EvaluatingSheet = false;
     SpriteNineSliceMargins m_NineSlice;
     TEVector4 m_BgColor = TEVector4(0.0f, 0.0f, 0.0f, 0.0f);
     TEVector4 m_OutlineColor = TEVector4(0.08f, 0.08f, 0.12f, 1.0f);
+    TEVector4 m_BaseColor = TEVector4(0.61f, 0.64f, 0.69f, 1.0f);
+    float m_RimStrength = 0.25f;
+    bool m_SmoothShading = true;
 
     SpriteTScriptTransform2D m_CurrentTransform;
     TEArray<SpriteTScriptTransform2D> m_TransformStack;

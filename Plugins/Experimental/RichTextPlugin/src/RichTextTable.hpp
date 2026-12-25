@@ -16,6 +16,8 @@ public:
     }
 
     virtual TERef<Asset> Clone() const override;
+    virtual bool LoadFromFile(const TEString &path) override;
+    virtual bool SaveToFile(const TEString &path) override;
 
     // Style Helpers
     RichTextStyle GetStyle(const TEString &styleName, const RichTextStyle &fallbackStyle = RichTextStyle{}) const;

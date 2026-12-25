@@ -465,6 +465,12 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
         return false;
     }
 
+    size_t jsonStart = content.Find("{");
+    if (jsonStart != TEString::npos && jsonStart > 0)
+    {
+        content = content.Substr(jsonStart);
+    }
+
     MiniJsonValue root;
     MiniJsonParser parser(content);
     if (!parser.Parse(root) || root.Type != MiniJsonType::Object)
@@ -810,6 +816,7 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
 bool SkeletalDataAsset::SaveToFile(const TEString &path)
 {
     TEString json;
+    json += "// AssetType: Skeletal2D\n";
     json += "{\n";
     json += "  \"type\": \"TimeEngineSkeletalData\",\n";
     json += "  \"version\": \"2.0\",\n";

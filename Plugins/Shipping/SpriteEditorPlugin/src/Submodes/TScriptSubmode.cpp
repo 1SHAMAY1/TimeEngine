@@ -35,7 +35,7 @@ void TScriptSubmode::OnEnter(SpriteMode * /*mode*/)
 
 void TScriptSubmode::OnUpdate(float dt, SpriteMode * /*mode*/)
 {
-    if (m_Playing && m_Host.GetTotalFrames() > 1 && m_Host.GetFPS() > 0.0f)
+    if (m_Playing && !m_ShowFullSheet && m_Host.GetTotalFrames() > 1 && m_Host.GetFPS() > 0.0f)
     {
         m_AnimTime += dt;
         int32 nextFrame = TECast<int32>(m_AnimTime * m_Host.GetFPS());

@@ -149,6 +149,7 @@ bool SpriteTScriptHost::EvaluateFrame(int32 frameIdx, float timeSec, bool fullSh
 
     if (fullSheet)
     {
+        m_EvaluatingSheet = true;
         const int32 total = Max(1, m_TotalFrames);
         for (int32 f = 0; f < total; ++f)
         {
@@ -160,9 +161,11 @@ bool SpriteTScriptHost::EvaluateFrame(int32 frameIdx, float timeSec, bool fullSh
             EvalOne(f, TECast<float>(f) / Max(1.0f, m_FPS));
             ResetActiveCell();
         }
+        m_EvaluatingSheet = false;
     }
     else
     {
+        m_EvaluatingSheet = false;
         EvalOne(m_Frame, m_Time);
     }
 
@@ -230,6 +233,9 @@ void SpriteTScriptHost::SeedDefaultVariables()
     AddDef("slice_bottom", "int", "9-Slice", TScriptValue::Number(4));
     AddDef("bg_color", "Color", "Style", TScriptValue::Color(TEVector4(0, 0, 0, 0)));
     AddDef("outline_color", "Color", "Style", TScriptValue::Color(TEVector4(0.08f, 0.08f, 0.12f, 1.0f)));
+    AddDef("base_color", "Color", "Style", TScriptValue::Color(TEVector4(0.61f, 0.64f, 0.69f, 1.0f)));
+    AddDef("rim_strength", "float", "Style", TScriptValue::Number(0.25));
+    AddDef("smooth_shading", "bool", "Style", TScriptValue::Bool(true));
 }
 
 void SpriteTScriptHost::AddOrUpdateVariable(const SpriteTScriptVariable &var)
@@ -263,6 +269,20 @@ void SpriteTScriptHost::RemoveVariable(const TEString &name)
 
 void SpriteTScriptHost::Clear(const TEVector4 &col)
 {
+    if (m_EvaluatingSheet)
+    {
+        const int32 x0 = Clamp(m_CellOffsetX, 0, m_BufWidth);
+        const int32 y0 = Clamp(m_CellOffsetY, 0, m_BufHeight);
+        const int32 x1 = Clamp(m_CellOffsetX + m_Width, 0, m_BufWidth);
+        const int32 y1 = Clamp(m_CellOffsetY + m_Height, 0, m_BufHeight);
+        for (int32 py = y0; py < y1; ++py)
+        {
+            const size_t rowBase = TECast<size_t>(py) * TECast<size_t>(m_BufWidth);
+            for (int32 px = x0; px < x1; ++px)
+                m_Buffer[rowBase + TECast<size_t>(px)] = col;
+        }
+        return;
+    }
     SpriteEditorUtils::ClearPixelBuffer(m_Buffer, m_BufWidth, m_BufHeight, col);
 }
 
@@ -413,7 +433,7 @@ void SpriteTScriptHost::DrawNineSlice(int32 x, int32 y, int32 w, int32 h, int32 
 }
 
 static TEVector4 QuantizeShadedColor(const TEArray<TEVector4> &ramp, float nx, float ny, float nz,
-                                     float lightX, float lightY)
+                                     float lightX, float lightY, bool smoothShading = false)
 {
     float lx = lightX;
     float ly = lightY;
@@ -429,6 +449,19 @@ static TEVector4 QuantizeShadedColor(const TEArray<TEVector4> &ramp, float nx, f
     const float ndotl = nx * lx + ny * ly + nz * lz;
     if (ramp.Num() < 5)
         return ramp.IsEmpty() ? TEVector4(1, 1, 1, 1) : ramp[0];
+
+    if (smoothShading)
+    {
+        const float t = Clamp(ndotl, 0.0f, 1.0f) * 4.0f;
+        const int32 i0 = Clamp(TECast<int32>(Floor(t)), 0, 3);
+        const float frac = t - TECast<float>(i0);
+        const TEVector4 &a = ramp[TECast<size_t>(i0)];
+        const TEVector4 &b = ramp[TECast<size_t>(i0 + 1)];
+        return TEVector4(a.x + (b.x - a.x) * frac,
+                         a.y + (b.y - a.y) * frac,
+                         a.z + (b.z - a.z) * frac,
+                         a.w + (b.w - a.w) * frac);
+    }
 
     if (ndotl > 0.80f) return ramp[4];
     if (ndotl > 0.52f) return ramp[3];
@@ -466,7 +499,7 @@ void SpriteTScriptHost::DrawShadedRect(int32 x, int32 y, int32 w, int32 h, const
             const float nx = u * 0.65f;
             const float ny = v * 0.72f;
             const float nz = Sqrt(Max(0.05f, 1.0f - nx * nx - ny * ny));
-            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY));
+            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY, m_SmoothShading));
         }
     }
 }
@@ -511,7 +544,7 @@ void SpriteTScriptHost::DrawShadedRoundedRect(int32 x, int32 y, int32 w, int32 h
             const float nx = u * 0.72f;
             const float ny = v * 0.76f;
             const float nz = Sqrt(Max(0.05f, 1.0f - nx * nx - ny * ny));
-            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY));
+            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY, m_SmoothShading));
         }
     }
 }
@@ -543,7 +576,7 @@ void SpriteTScriptHost::DrawShadedEllipse(float cx, float cy, float rx, float ry
                 continue;
             }
             const float nz = Sqrt(Max(0.04f, 1.0f - dist2));
-            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY));
+            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY, m_SmoothShading));
         }
     }
 }
@@ -588,7 +621,7 @@ void SpriteTScriptHost::DrawShadedCapsule(float x0, float y0, float x1, float y1
             const float nx = dx / Max(0.5f, rad);
             const float ny = dy / Max(0.5f, rad);
             const float nz = Sqrt(Max(0.05f, 1.0f - nx * nx - ny * ny));
-            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY));
+            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY, m_SmoothShading));
         }
     }
 }
@@ -692,7 +725,7 @@ void SpriteTScriptHost::DrawShadedQuad(float x0, float y0, float x1, float y1, f
             const float nx = ((fx - minXf) / spanX * 2.0f - 1.0f) * 0.72f;
             const float ny = ((fy - minYf) / spanY * 2.0f - 1.0f) * 0.72f;
             const float nz = Sqrt(Max(0.05f, 1.0f - nx * nx - ny * ny));
-            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY));
+            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY, m_SmoothShading));
         }
     }
 }
@@ -839,5 +872,8 @@ void SpriteTScriptHost::SyncHostFieldsFromVariables()
         else if (v.Name == "slice_bottom") m_NineSlice.Bottom = Max(0, TECast<int32>(v.Value.numberVal));
         else if (v.Name == "bg_color") m_BgColor = ToColor(v.Value, m_BgColor);
         else if (v.Name == "outline_color") m_OutlineColor = ToColor(v.Value, m_OutlineColor);
+        else if (v.Name == "base_color") m_BaseColor = ToColor(v.Value, m_BaseColor);
+        else if (v.Name == "rim_strength") m_RimStrength = Clamp(TECast<float>(v.Value.numberVal), 0.0f, 1.0f);
+        else if (v.Name == "smooth_shading") m_SmoothShading = v.Value.boolVal;
     }
 }

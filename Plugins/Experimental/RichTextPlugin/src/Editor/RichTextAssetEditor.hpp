@@ -13,9 +13,9 @@ public:
     RichTextAssetEditor();
     virtual ~RichTextAssetEditor() override = default;
 
-    virtual TEString GetAssetType() const override { return "RichText"; }
+    virtual TEString GetAssetType() const override { return "RichTextTable"; }
     virtual TEString GetAssetCategory() const override { return "UI"; }
-    virtual TEString GetAssetDescription() const override { return "RichText Style DataTable Asset (.terichtext)"; }
+    virtual TEString GetAssetDescription() const override { return "RichText Style DataTable Asset (.teasset)"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override;
 
     virtual void DrawEditor(EditorTab &tab) override;

@@ -18,9 +18,11 @@ flowchart TD
     subgraph Modular Submodes
         Mode --> SubPixel["PixelPaintSubmode (Piskel Studio)"]
         Mode --> SubVector["VectorEditorSubmode (Shapes & Paths)"]
+        Mode --> SubTScript["TScriptSubmode (Procedural TScript)"]
     end
 
-    subgraph AI & Network Automation
+    subgraph CLI & Automation
+        Plugin --> CLI["SpriteCLICommand (ICLICommand)"]
         Mode --> MCP["SpritePixelMCPTools (TE_REGISTER_MCP_TOOL)"]
     end
 ```
@@ -38,11 +40,15 @@ Engine/Plugins/SpriteEditorPlugin/
     ├── SpriteEditorLayer.hpp/.cpp    # Standalone editor layer & toolbar
     ├── SpriteMode.hpp/.cpp           # State controller & undo/redo manager
     ├── SpriteEditorTypes.hpp         # PixelLayer, PixelFrame, and Vector structs
-    ├── SpriteEditorUtils.hpp         # Shared raster, 9-slice, outline & palette utilities
+    ├── SpriteEditorUtils.hpp/.cpp   # Shared raster, shaded primitives, 9-slice, outline & palette utilities
+    ├── CLI/
+    │   └── SpriteCLICommand.hpp/.cpp # Headless ICLICommand ("sprite") registered in CLIRegistry
     ├── Submodes/
     │   ├── ISubmode.hpp              # Base lifecycle interface for submodes
     │   ├── PixelPaintSubmode.hpp/.cpp# Piskel-style pixel art & animation studio
-    │   └── VectorEditorSubmode.hpp/.cpp # Vector shapes, anchors & boolean operations
+    │   ├── VectorEditorSubmode.hpp/.cpp # Vector shapes, anchors & boolean operations
+    │   ├── SpriteTScriptHost.hpp/.cpp # TScript host, single RGBA buffer, Variables & templates
+    │   └── TScriptSubmode.hpp/.cpp   # TScript editor, live preview & Variables inspector
     ├── Dialogs/
     │   └── SpriteExportLayer.hpp/.cpp# Standalone PNG & Spritesheet export layer
     └── MCP/
@@ -66,5 +72,8 @@ Engine/Plugins/SpriteEditorPlugin/
 * Supports both **Single Active Frame** export and multi-frame **Animation Spritesheet** generation (calculates optimal Column × Row grid).
 * Directly rasterizes layered frames to 32-bit RGBA `.png` using `stb_image_write`.
 
-### 3. AI & Automation Integration (`SpritePixelMCPTools`)
-* Uses `TE_REGISTER_MCP_TOOL` to expose all pixel editing functions directly to external AI agents over JSON-RPC 2.0 without intermediate scripts.
+### 3. Headless CLI & Automation (`SpriteCLICommand` / `SpritePixelMCPTools`)
+* **`SpriteCLICommand`** (`ICLICommand`) is registered with `CLIRegistry` in `SpriteEditorPlugin::OnLoad()` and unregistered in `OnUnload()`.
+* Supports `TimeEngineCLI sprite list-templates`, `run-tscript`, and `export-template` with plain `key=value` output (zero JSON dependency).
+* `TimeEngineCLI` discovers and loads `SpriteEditorPlugin` dynamically via `PluginManager` — no hardcoded plugin DLL paths.
+* `SpritePixelMCPTools` uses `TE_REGISTER_MCP_TOOL` to expose pixel editing functions over JSON-RPC 2.0.
