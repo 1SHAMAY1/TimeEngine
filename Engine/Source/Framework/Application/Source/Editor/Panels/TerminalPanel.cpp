@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "Editor/Panels/TerminalPanel.hpp"
+#include "CLI/CLIRegistry.hpp"
 #include "Plugin/PluginManager.hpp"
 #include "Scene.hpp"
 #include "Layers/EditorLayer.hpp"
@@ -85,6 +86,19 @@ void TerminalPanel::ExecuteTerminalCommand(const TEString &commandLine, TERef<Ed
         m_History.Add("  scene             - Display active scene name and entity count");
         m_History.Add("  plugins           - List all discovered and active engine plugins");
         m_History.Add("  reload            - Reload current active scene from disk");
+
+        const uint32 editorMask = TECast<uint32>(ECLITargetApp::Editor) | TECast<uint32>(ECLITargetApp::Runtime);
+        TEArray<ICLICommand *> registeredCmds = CLIRegistry::Get().GetCommands(editorMask);
+        if (!registeredCmds.IsEmpty())
+        {
+            m_History.Add("Modular Registered Engine Commands (CLIRegistry):");
+            for (size_t i = 0; i < registeredCmds.Num(); ++i)
+            {
+                ICLICommand *cmd = registeredCmds[i];
+                m_History.Add("  " + cmd->GetName() + " [" + cmd->GetCategory() + "] - " + cmd->GetSummary());
+            }
+        }
+
         m_History.Add("  [CLI Commands]    - Execute any OS shell command (e.g. dir, git status, python)");
         m_History.Add("------------------------------------------------------------------");
     }
@@ -140,6 +154,22 @@ void TerminalPanel::ExecuteTerminalCommand(const TEString &commandLine, TERef<Ed
     }
     else
     {
+        // Check modular CLIRegistry commands before falling back to OS shell
+        TEArray<TEString> tokens = CLIRegistry::TokenizeCommandLine(trimmed);
+        const uint32 editorMask = TECast<uint32>(ECLITargetApp::Editor) | TECast<uint32>(ECLITargetApp::Runtime);
+        if (!tokens.IsEmpty())
+        {
+            ICLICommand *registered = CLIRegistry::Get().FindCommand(tokens[0].ToLower());
+            if (registered && (registered->GetTargetMask() & editorMask) != 0)
+            {
+                TEArray<TEString> captured;
+                CLIRegistry::Get().DispatchLine(trimmed, editorMask, &captured);
+                for (size_t i = 0; i < captured.Num(); ++i)
+                    m_History.Add(captured[i]);
+                return;
+            }
+        }
+
         // Execute through native system CLI shell runner
         ExecuteSystemCLI(trimmed);
     }

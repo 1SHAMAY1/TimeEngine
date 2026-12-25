@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "CLI/CLIRegistry.hpp"
+#include "CLI/ProfileCLICommand.hpp"
 #include "Plugin/PluginManager.hpp"
 #include "Log.h"
 #include "AssetManager.hpp"
@@ -1455,6 +1456,7 @@ int main(int argc, char **argv)
                     [](const CLIParsedArgs &a) -> int32
                     { return RunTests(a.GetString("suite"), a.GetString("filter"), a.GetBool("json", false)); });
 
+    RegisterBuiltInProfileCommand();
     CLIRegistry::Get().RegisterCommonFlags();
 
     if (command == "--help" || command == "-h" || command == "help")

@@ -1,4 +1,5 @@
 #include "CLI/CLIRegistry.hpp"
+#include "CLI/ProfileCLICommand.hpp"
 #include "Plugin/PluginManager.hpp"
 #include "Project/Project.hpp"
 #include "Layers/LogoLayer.hpp"
@@ -155,6 +156,7 @@ static void RegisterTimeEditorFlags()
     const uint32 mask = TECast<uint32>(ECLITargetApp::Editor);
     CLIRegistry &cli = CLIRegistry::Get();
     cli.RegisterCommonFlags();
+    RegisterBuiltInProfileCommand();
     cli.RegisterFlag({"project", "", "Open a specific .teproj project", "", ECLIFlagType::String, mask});
     cli.RegisterFlag({"scene", "", "Open a specific Scene (.teasset)", "", ECLIFlagType::String, mask});
     cli.RegisterFlag({"headless", "", "Run without creating a window or swapchain", "false", ECLIFlagType::Bool, mask});

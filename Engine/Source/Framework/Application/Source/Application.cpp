@@ -15,6 +15,7 @@
 #include "Layers/RuntimeLayer.hpp"
 #include "Layers/TimeGUILayer.hpp"
 #include "Time/Ticker.hpp"
+#include "Time/Instrumentor.hpp"
 #include "Time/Timer.hpp"
 #include "Time/Timestep.hpp"
 #include "Log.h"
@@ -284,9 +285,11 @@ void Application::Run()
     }
 
     auto lastTime = TETimePoint::Now();
+    TE_PROFILE_THREAD("MainThread");
 
     while (m_Running)
     {
+        TE_PROFILE_FRAME_BEGIN();
         auto currentTime = TETimePoint::Now();
         float timeSeconds = (currentTime - lastTime).AsSecondsF();
         lastTime = currentTime;
@@ -300,7 +303,10 @@ void Application::Run()
             profiler->OnUpdate();
 
         // 1. Poll OS / Window events & Game Logic on Main Thread
-        m_Window->OnUpdate();
+        {
+            TE_PROFILE_CATEGORY("Core", "Window::OnUpdate");
+            m_Window->OnUpdate();
+        }
 
 #ifdef TE_EDITOR
         TimeGUI::PrepareGLFWFrame();
@@ -310,23 +316,29 @@ void Application::Run()
 #endif
 
         auto gameStartTime = TETimePoint::Now();
-        if (m_Game)
         {
-            m_Game->OnGameUpdate(timestep.GetSeconds());
-        }
-        OnUpdate(timestep);
-        AudioEngine::OnUpdate(timestep.GetSeconds());
-        for (Layer *layer : m_LayerStack)
-        {
-            if (layer)
-                layer->OnUpdate(timestep);
+            TE_PROFILE_CATEGORY("Game", "Application::GameUpdate");
+            if (m_Game)
+            {
+                TE_PROFILE_CATEGORY("Game", "Game::OnGameUpdate");
+                m_Game->OnGameUpdate(timestep.GetSeconds());
+            }
+            OnUpdate(timestep);
+            {
+                TE_PROFILE_CATEGORY("Audio", "AudioEngine::OnUpdate");
+                AudioEngine::OnUpdate(timestep.GetSeconds());
+            }
+            for (Layer *layer : m_LayerStack)
+            {
+                if (layer)
+                    layer->OnUpdate(timestep);
+            }
         }
         auto gameEndTime = TETimePoint::Now();
+        float gameDurationMs = (gameEndTime - gameStartTime).AsMillisecondsF();
+        Instrumentor::Get().RecordGameTime(gameDurationMs);
         if (profiler)
-        {
-            float gameDurationMs = (gameEndTime - gameStartTime).AsMillisecondsF();
             profiler->RecordGameTime(gameDurationMs);
-        }
 
         void *drawData = nullptr;
 
@@ -335,20 +347,28 @@ void Application::Run()
         TaskSystem::SubmitWidgetFrame(
             [this, &drawData, profiler]()
             {
+                static bool s_WidgetThreadNamed = false;
+                if (!s_WidgetThreadNamed)
+                {
+                    TE_PROFILE_THREAD("WidgetThread");
+                    s_WidgetThreadNamed = true;
+                }
                 auto uiStartTime = TETimePoint::Now();
-                m_TimeGUILayer->Begin();
-                for (Layer *layer : m_LayerStack)
                 {
-                    if (layer)
-                        layer->OnTimeGUIRender();
+                    TE_PROFILE_CATEGORY("UI", "TimeGUI::Frame");
+                    m_TimeGUILayer->Begin();
+                    for (Layer *layer : m_LayerStack)
+                    {
+                        if (layer)
+                            layer->OnTimeGUIRender();
+                    }
+                    drawData = m_TimeGUILayer->End();
                 }
-                drawData = m_TimeGUILayer->End();
                 auto uiEndTime = TETimePoint::Now();
+                float uiDurationMs = (uiEndTime - uiStartTime).AsMillisecondsF();
+                Instrumentor::Get().RecordUITime(uiDurationMs);
                 if (profiler)
-                {
-                    float uiDurationMs = (uiEndTime - uiStartTime).AsMillisecondsF();
                     profiler->RecordUITime(uiDurationMs);
-                }
             });
         TaskSystem::WaitWidgetFrame(); // Wait for Widget Thread to finish generating draw data
 #endif
@@ -360,27 +380,42 @@ void Application::Run()
         TaskSystem::SubmitRenderFrame(
             [this, drawData, winW, winH, profiler]()
             {
+                static bool s_RenderThreadNamed = false;
+                if (!s_RenderThreadNamed)
+                {
+                    TE_PROFILE_THREAD("RenderThread");
+                    s_RenderThreadNamed = true;
+                }
                 auto renderStartTime = TETimePoint::Now();
-                RenderCommand::SetViewport(0, 0, winW, winH);
-                RenderCommand::SetClearColor(TEColor::Black());
-                RenderCommand::Clear();
-
-                // 1. Custom Game Render Hook (if any)
-                if (m_Game)
                 {
-                    m_Game->OnGameRender();
-                }
+                    TE_PROFILE_CATEGORY("Render", "RenderThread::Frame");
+                    RenderCommand::SetViewport(0, 0, winW, winH);
+                    RenderCommand::SetClearColor(TEColor::Black());
+                    RenderCommand::Clear();
 
-                // 2. Execute layer scene render passes (framebuffers, Renderer2D, RuntimeLayer, lights, etc.)
-                for (Layer *layer : m_LayerStack)
-                {
-                    if (layer)
-                        layer->OnRender();
-                }
+                    // 1. Custom Game Render Hook (if any)
+                    if (m_Game)
+                    {
+                        TE_PROFILE_CATEGORY("Render", "Game::OnGameRender");
+                        m_Game->OnGameRender();
+                    }
+
+                    // 2. Execute layer scene render passes (framebuffers, Renderer2D, RuntimeLayer, lights, etc.)
+                    {
+                        TE_PROFILE_CATEGORY("Render", "LayerStack::OnRender");
+                        for (Layer *layer : m_LayerStack)
+                        {
+                            if (layer)
+                                layer->OnRender();
+                        }
+                    }
 
 #ifdef TE_EDITOR
-                if (drawData)
-                    TimeGUI::RenderDrawData(drawData);
+                    if (drawData)
+                    {
+                        TE_PROFILE_CATEGORY("UI", "TimeGUI::RenderDrawData");
+                        TimeGUI::RenderDrawData(drawData);
+                    }
 #endif
                 if (!m_PendingScreenshotPath.IsEmpty())
                 {
@@ -446,13 +481,16 @@ void Application::Run()
                 {
                     m_Running = false;
                 }
-                RenderCommand::Present();
-                auto renderEndTime = TETimePoint::Now();
-                if (profiler)
                 {
-                    float renderDurationMs = (renderEndTime - renderStartTime).AsMillisecondsF();
-                    profiler->RecordRenderTime(renderDurationMs);
+                    TE_PROFILE_CATEGORY("Render", "RenderCommand::Present");
+                    RenderCommand::Present();
                 }
+                }
+                auto renderEndTime = TETimePoint::Now();
+                float renderDurationMs = (renderEndTime - renderStartTime).AsMillisecondsF();
+                Instrumentor::Get().RecordRenderTime(renderDurationMs);
+                if (profiler)
+                    profiler->RecordRenderTime(renderDurationMs);
             });
         TaskSystem::WaitRenderFrame(); // Wait for Render Thread before next frame starts
 
@@ -463,6 +501,8 @@ void Application::Run()
         // 4. Stage 3: Deferred layer modifications
         m_LayerStack.ProcessDeferredRemovals();
         ProcessDeferredAdditions();
+
+        TE_PROFILE_FRAME_END();
     }
 
     TE_CORE_INFO("Application Run ended. Cleaning up subsystems...");

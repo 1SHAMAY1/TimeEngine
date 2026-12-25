@@ -1,8 +1,8 @@
 #pragma once
+
 #include "Editor/Panels/IEditorPanel.hpp"
+#include "Time/Instrumentor.hpp"
 #include "TimeGUI.hpp"
-#include <chrono>
-#include <deque>
 
 struct MemoryAllocation
 {
@@ -95,7 +95,11 @@ public:
     float GetAverageGPUUsage() const;
 
     // ===== Settings =====
-    void SetMaxHistorySize(size_t size) { m_MaxHistorySize = size; }
+    void SetMaxHistorySize(size_t size)
+    {
+        m_MaxHistorySize = size < 10 ? 10 : size;
+        Instrumentor::Get().SetMaxRingFrames(TECast<uint32>(m_MaxHistorySize));
+    }
     void SetUpdateInterval(float interval) { m_UpdateInterval = interval; }
     void SetShowDetailedInfo(bool show) { m_ShowDetailedInfo = show; }
     void SetShowGraphs(bool show) { m_ShowGraphs = show; }
@@ -111,11 +115,11 @@ public:
     void SetWindowPosition(const TEVector2 &pos) { m_WindowPos = pos; }
     void SetWindowSize(const TEVector2 &size) { m_WindowSize = size; }
 
-    // Timing Histories
-    std::deque<float> m_GameTimeHistory;
-    std::deque<float> m_RenderTimeHistory;
-    std::deque<float> m_PhysicsTimeHistory;
-    std::deque<float> m_UITimeHistory;
+    // Timing Histories (Standalone TEArray)
+    TEArray<float> m_GameTimeHistory;
+    TEArray<float> m_RenderTimeHistory;
+    TEArray<float> m_PhysicsTimeHistory;
+    TEArray<float> m_UITimeHistory;
 
     // ===== Memory Tracking =====
     static void TrackClassAllocation(const TEString &className, size_t sizeBytes, bool isHeap = true);
@@ -126,7 +130,6 @@ public:
 private:
     static ProfilingLayer *s_Instance;
 
-    // ===== Performance Data =====
     enum class EPerformanceStatus : uint8
     {
         Good,
@@ -134,54 +137,83 @@ private:
         Critical
     };
 
+    enum class ECpuViewMode : uint8
+    {
+        Split = 0,
+        FlameGraph,
+        CallTree,
+        Hotspots
+    };
+
+    struct FrameStatsSummary
+    {
+        float32 AvgMs = 0.0f;
+        float32 MinMs = 0.0f;
+        float32 MaxMs = 0.0f;
+        float32 P95Ms = 0.0f;
+        float32 P99Ms = 0.0f;
+        float32 AvgFps = 0.0f;
+        float32 OnePctLowFps = 0.0f;
+    };
+
+    // ===== Performance Data =====
     PerformanceMetrics m_CurrentMetrics;
     EPerformanceStatus m_FPSStatus = EPerformanceStatus::Good;
     float m_SmoothedFPS = 60.0f;
-    std::deque<PerformanceMetrics> m_MetricsHistory;
-    std::deque<float> m_FPSHistory;
-    std::deque<float> m_FrameTimeHistory;
-    std::deque<float> m_CPUHistory;
-    std::deque<float> m_RAMHistory;
-    std::deque<float> m_GPUHistory;
+
+    TEArray<float> m_FPSHistory;
+    TEArray<float> m_FrameTimeHistory;
+    TEArray<float> m_CPUHistory;
+    TEArray<float> m_RAMHistory;
+    TEArray<float> m_GPUHistory;
+    TEArray<float> m_HeapHistory;
+    TEArray<float> m_StackHistory;
+    TEArray<float> m_DrawCallHistory;
+
+    // Cached ring-buffer snapshot from Instrumentor
+    TEArray<ProfileFrameSnapshot> m_CachedFrames;
+    TEMap<uint32, TEString> m_CachedThreadNames;
+    int32 m_SelectedFrameIndex = -1; // -1 = follow latest live frame
+
+    // CPU Profiler UI State
+    ECpuViewMode m_CpuViewMode = ECpuViewMode::Split;
+    TEString m_ScopeSearchFilter;
+    float32 m_FlameZoom = 1.0f;
+    bool m_SortHotspotsBySelf = false;
+    TEString m_LastActionMessage;
 
     // Memory Allocations Tracking
     TEMap<TEString, MemoryAllocation> m_ClassAllocations;
     TEMap<TEString, size_t> m_ActiveStackFrames;
-    std::deque<float> m_HeapHistory;
-    std::deque<float> m_StackHistory;
 
     // ===== Timing =====
-    std::chrono::high_resolution_clock::time_point m_LastFrameTime;
-    std::chrono::high_resolution_clock::time_point m_LastUpdateTime;
-    float m_UpdateInterval = 0.1f; // Update every 100ms
+    TETimePoint m_LastFrameTime;
+    TETimePoint m_LastUpdateTime;
+    float m_UpdateInterval = 0.1f;
     float m_AccumulatedTime = 0.0f;
     uint32_t m_FrameCount = 0;
 
     // ===== Display Settings =====
-    size_t m_MaxHistorySize = 100;
+    size_t m_MaxHistorySize = 300;
     bool m_ShowDetailedInfo = true;
     bool m_ShowGraphs = true;
     bool m_ShowSystemInfo = true;
-    bool m_ShowRenderingInfo = true;
-    bool m_ShowMemoryInfo = true;
-    bool m_ShowPerformanceGraphs = true;
 
     // ===== Window Settings =====
-    TEVector2 m_WindowSize = TEVector2(560, 420);
-    TEVector2 m_WindowPos = TEVector2(10, 10);
-    bool m_WindowCollapsed = false;
+    TEVector2 m_WindowSize = TEVector2(920, 640);
+    TEVector2 m_WindowPos = TEVector2(40, 40);
     bool m_WindowResizable = true;
     bool m_IsFloating = false;
-    bool m_IsVisible = true;
+    bool m_IsVisible = false;
     TEString m_WindowTitle = "Performance Monitor";
 
     // ===== Colors =====
-    TEVector4 m_FPSColor = TEVector4(0.2f, 1.0f, 0.2f, 1.0f);
+    TEVector4 m_FPSColor = TEVector4(0.2f, 0.92f, 0.35f, 1.0f);
     TEVector4 m_CPUColor = TEVector4(1.0f, 0.8f, 0.2f, 1.0f);
     TEVector4 m_RAMColor = TEVector4(0.2f, 0.8f, 1.0f, 1.0f);
     TEVector4 m_GPUColor = TEVector4(1.0f, 0.4f, 0.8f, 1.0f);
-    TEVector4 m_WarningColor = TEVector4(1.0f, 0.5f, 0.0f, 1.0f);
-    TEVector4 m_CriticalColor = TEVector4(1.0f, 0.0f, 0.0f, 1.0f);
+    TEVector4 m_WarningColor = TEVector4(1.0f, 0.55f, 0.0f, 1.0f);
+    TEVector4 m_CriticalColor = TEVector4(1.0f, 0.2f, 0.2f, 1.0f);
 
     // ===== System Info =====
     TEString m_CPUName;
@@ -192,33 +224,39 @@ private:
 
     // ===== Helper Functions =====
     void RenderPerformanceWindow();
-    void RenderSystemInfo();
-    void RenderRenderingInfo();
+    void RenderToolbar(const FrameStatsSummary &stats);
+    void RenderFrameScrubber();
+    void RenderCpuProfilerTab(const ProfileFrameSnapshot *selectedFrame);
+    void RenderFlameGraph(const ProfileFrameSnapshot &frame, float32 height);
+    void RenderCallTreeTable(const ProfileFrameSnapshot &frame);
+    void RenderHotspotsTable(const ProfileFrameSnapshot &frame);
+    void RenderSystemInfo(const FrameStatsSummary &stats, const ProfileFrameSnapshot *selectedFrame);
+    void RenderRenderingInfo(const ProfileFrameSnapshot *selectedFrame);
     void RenderMemoryInfo();
+    void RenderSubsystemsTab(const ProfileFrameSnapshot *selectedFrame);
     void RenderPerformanceGraphs();
-    void RenderGraph(const TEString &title, const std::deque<float> &data, const TEVector4 &color,
-                     float minValue = 0.0f, float maxValue = 100.0f);
+
+    void RenderGraph(const TEString &title, const TEArray<float> &data, const TEVector4 &color, float minValue = 0.0f,
+                     float maxValue = 100.0f);
     void UpdateMetrics();
-    void CalculateAverages();
+    FrameStatsSummary ComputeFrameStats() const;
     float GetSystemCPUUsage();
     float GetSystemRAMUsage();
     float GetSystemGPUUsage();
     void GetSystemInfo();
+    void PushHistorySample(TEArray<float> &history, float value);
 
     // ===== Graph Rendering =====
     void DrawLineGraph(TimeGUI::TimeGUIDrawList drawList, const TEVector2 &pos, const TEVector2 &size,
-                       const std::deque<float> &data, const TEVector4 &color, float minValue, float maxValue,
+                       const TEArray<float> &data, const TEVector4 &color, float minValue, float maxValue,
                        const TEString &label);
-    void DrawBarGraph(TimeGUI::TimeGUIDrawList drawList, const TEVector2 &pos, const TEVector2 &size,
-                      const std::deque<float> &data, const TEVector4 &color, float minValue, float maxValue,
-                      const TEString &label);
 
     void ResetCountersIfNewFrame();
 
     // ===== Utility Functions =====
+    static uint32_t GetCategoryColorU32(const char *category, uint8 alpha = 230);
+    static TEVector4 GetCategoryColorVec4(const char *category);
     TEString FormatBytes(uint64_t bytes);
-    TEString FormatTime(float seconds);
-    TEString FormatPercentage(float percentage);
     TEVector4 GetColorForValue(float value, float warningThreshold, float criticalThreshold);
 
     uint32_t m_LastResetFrame = 0;
