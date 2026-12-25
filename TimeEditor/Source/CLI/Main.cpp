@@ -35,16 +35,26 @@ struct CliGlobalOptions
 
 static CliGlobalOptions g_CliOpts;
 
-static TEArray<TEString> CollectTScriptAssets(const TEString &dir)
+static TEArray<TEString> CollectTeAssetsByType(const TEString &dir, const TEString &assetType)
 {
     TEArray<TEString> result;
     TEArray<TEString> candidates = TEFileSystem::GetFiles(dir, ".teasset", true);
     for (size_t i = 0; i < candidates.Num(); ++i)
     {
-        if (AssetManager::ParseTeAssetLine1Type(candidates[i]).Equals("TScript", ESearchCase::IgnoreCase))
+        if (AssetManager::ParseTeAssetLine1Type(candidates[i]).Equals(assetType, ESearchCase::IgnoreCase))
             result.Add(candidates[i]);
     }
     return result;
+}
+
+static TEArray<TEString> CollectTScriptAssets(const TEString &dir)
+{
+    return CollectTeAssetsByType(dir, "TScript");
+}
+
+static TEArray<TEString> CollectSceneAssets(const TEString &dir)
+{
+    return CollectTeAssetsByType(dir, "Scene");
 }
 
 static int RunWatchPass(const TEString &dir)
@@ -125,9 +135,9 @@ static void PrintSubcommandHelp(const TEString &sub)
     else if (sub == "scene")
     {
         printf("Usage:\n");
-        printf("  scene list <dir> [--json]           - List .tescene files\n");
-        printf("  scene validate <path> [--json]      - Validate .tescene structure\n");
-        printf("  scene inspect <path> [--json]       - Inspect .tescene summary\n");
+        printf("  scene list <dir> [--json]           - List Scene (.teasset) files\n");
+        printf("  scene validate <path> [--json]      - Validate Scene (.teasset) structure\n");
+        printf("  scene inspect <path> [--json]       - Inspect Scene (.teasset) summary\n");
     }
     else if (sub == "project")
     {
@@ -221,7 +231,7 @@ void PrintBanner()
     TE_CORE_INFO("  asset repair <path>             - Restores corrupted script or metadata");
     TE_CORE_INFO("  asset list <dir> [--ext .e] [--json]");
     TE_CORE_INFO("                                  - Lists project assets under a directory");
-    TE_CORE_INFO("  scene list <dir> [--json]       - Lists .tescene files under a directory");
+    TE_CORE_INFO("  scene list <dir> [--json]       - Lists Scene (.teasset) files under a directory");
     TE_CORE_INFO("  project info <dir> [--json]     - Summarizes project assets & scenes");
     TE_CORE_INFO("  plugin list [--json]            - Lists discovered .teplugin manifests");
     TE_CORE_INFO("  check <rules|memory|vendor>     - Runs Premake architecture safety checks");
@@ -411,7 +421,7 @@ static int RunProjectInfo(const TEString &rawDir, bool asJson)
         return 1;
     }
 
-    TEArray<TEString> scenes = TEFileSystem::GetFiles(dir, ".tescene", true);
+    TEArray<TEString> scenes = CollectSceneAssets(dir);
     TEArray<TEString> scripts = CollectTScriptAssets(dir);
     TEArray<TEString> allFiles = TEFileSystem::GetFiles(dir, "", true);
 
@@ -720,7 +730,7 @@ static int RunAssetRefs(const TEString &rawPath, bool reverse, bool asJson)
             needle = path.substr(lastSlash + 1);
 
         TEString root = ResolveEngineRoot();
-        TEArray<TEString> files = TEFileSystem::GetFiles(root / "Resources", ".tescene", true);
+        TEArray<TEString> files = CollectSceneAssets(root / "Resources");
         if (asJson)
             printf("{\"ok\": true, \"mode\": \"reverse\", \"needle\": \"%s\", \"refs\": [", needle.c_str());
         for (size_t i = 0; i < files.size(); ++i)
@@ -810,7 +820,7 @@ static int RunCleanOrphans(const TEString &rawDir, bool asJson)
     }
 
     TEArray<TEString> allFiles = TEFileSystem::GetFiles(dir, "", true);
-    TEArray<TEString> scenes = TEFileSystem::GetFiles(dir, ".tescene", true);
+    TEArray<TEString> scenes = CollectSceneAssets(dir);
     TEString combinedScenes;
     for (size_t i = 0; i < scenes.size(); ++i)
         combinedScenes += TEFileSystem::ReadAllText(scenes[i]) + "\n";
@@ -821,7 +831,7 @@ static int RunCleanOrphans(const TEString &rawDir, bool asJson)
     for (size_t i = 0; i < allFiles.size(); ++i)
     {
         TEString f = allFiles[i];
-        if (f.EndsWith(".tescene") || f.EndsWith(".ini"))
+        if (f.EndsWith(".teasset") || f.EndsWith(".ini"))
             continue;
         TEString base = f;
         for (size_t k = f.Length(); k > 0; --k)
@@ -1098,7 +1108,36 @@ int main(int argc, char **argv)
         for (int i = 4; i < argc; ++i)
             if (TEString(argv[i]) == "--json")
                 asJson = true;
-        int code = RunAssetList(argv[3], ".tescene", asJson);
+        TEString dir = ResolveAssetPath(argv[3]);
+        if (!TEFileSystem::IsDirectory(dir))
+        {
+            if (asJson)
+                printf("{\"ok\": false, \"error\": \"Directory not found\", \"count\": 0, \"files\": []}\n");
+            else
+                printf("[ERROR] Directory not found: %s\n", dir.c_str());
+            AssetManager::Shutdown();
+            Log::Shutdown();
+            return 1;
+        }
+        TEArray<TEString> files = CollectSceneAssets(dir);
+        if (asJson)
+        {
+            printf("{\"ok\": true, \"count\": %d, \"files\": [", static_cast<int>(files.size()));
+            for (size_t i = 0; i < files.size(); ++i)
+            {
+                if (i > 0)
+                    printf(", ");
+                printf("\"%s\"", files[i].c_str());
+            }
+            printf("]}\n");
+        }
+        else
+        {
+            printf("Found %d file(s) in %s:\n", static_cast<int>(files.size()), dir.c_str());
+            for (size_t i = 0; i < files.size(); ++i)
+                printf("  %s\n", files[i].c_str());
+        }
+        int code = 0;
         AssetManager::Shutdown();
         Log::Shutdown();
         return code;

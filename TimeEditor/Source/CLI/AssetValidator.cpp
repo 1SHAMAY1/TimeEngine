@@ -37,8 +37,8 @@ bool AssetValidator::IsAssetExtension(const TEString &ext)
 {
     if (ext.empty())
         return false;
-    return ext.Equals(".teasset", ESearchCase::IgnoreCase) || ext.Equals(".tescene", ESearchCase::IgnoreCase) ||
-           ext.Equals(".teproj", ESearchCase::IgnoreCase) || ext.Equals(".teplugin", ESearchCase::IgnoreCase);
+    return ext.Equals(".teasset", ESearchCase::IgnoreCase) || ext.Equals(".teproj", ESearchCase::IgnoreCase) ||
+           ext.Equals(".teplugin", ESearchCase::IgnoreCase);
 }
 
 TEString AssetValidator::EscapeJson(const TEString &input)

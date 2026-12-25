@@ -77,7 +77,7 @@ void EditorCrashHandler::EmergencySaveScene()
         {
             TEFileSystem::CreateDirectories(autoSaveDir);
         }
-        TEString savePath = autoSaveDir / "EmergencyCrashSave.tescene";
+        TEString savePath = autoSaveDir / "EmergencyCrashSave.teasset";
         SceneSerializer serializer(activeScene);
         serializer.Serialize(savePath);
         TE_CORE_INFO("Emergency scene backup saved to: {0}", TEFileSystem::GetAbsolutePath(savePath));

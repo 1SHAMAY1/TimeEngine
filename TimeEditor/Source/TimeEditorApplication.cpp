@@ -323,7 +323,7 @@ static EditorLaunchArgs ParseLaunchArgs(int argc, char **argv)
             {
                 args.startProject = arg;
             }
-            else if (arg.EndsWith(".tescene"))
+            else if (arg.EndsWith(".teasset"))
             {
                 TEString currentDir = arg.GetParentPath();
                 TEString foundProj = "";
@@ -353,12 +353,12 @@ static EditorLaunchArgs ParseLaunchArgs(int argc, char **argv)
 static void PrintTimeEditorUsage()
 {
     TE_CORE_INFO("TimeEditor.exe — Usage:");
-    TE_CORE_INFO("  TimeEditor.exe [options] [project.teproj | scene.tescene]");
+    TE_CORE_INFO("  TimeEditor.exe [options] [project.teproj | scene.teasset]");
     TE_CORE_INFO("");
     TE_CORE_INFO("Options:");
     TE_CORE_INFO("  --help, -h                  Show this help message and exit");
     TE_CORE_INFO("  --project <path>            Open a specific .teproj project");
-    TE_CORE_INFO("  --scene <path>              Open a specific .tescene scene");
+    TE_CORE_INFO("  --scene <path>              Open a specific Scene (.teasset)");
     TE_CORE_INFO("  --api <name>                Override graphics API (opengl, opengles, vulkan, dx11, metal)");
     TE_CORE_INFO("  --ui <name>                 Override UI backend (imgui, forgeui)");
     TE_CORE_INFO("  --headless, -nullrhi        Run without creating a window or swapchain");
