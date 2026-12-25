@@ -29,6 +29,7 @@ public:
     virtual ~UIWidgetComponent() override = default;
 
     virtual void OnAttach() override;
+    virtual void OnDetach() override;
     virtual void Tick(float deltaTime) override;
     virtual void OnPropertyChanged(const TEString &propertyName) override;
 

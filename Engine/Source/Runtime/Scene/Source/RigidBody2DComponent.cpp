@@ -102,6 +102,8 @@ void RigidBody2DComponent::SyncToPhysics(PhysicsWorld *physicsWorld)
     m_InternalBody.IsStatic = (GetRigidBodyType() == ERigidBodyType2D::Static);
     m_InternalBody.Mass = Mass;
     m_InternalBody.InverseMass = (Mass > 0.0f && GetRigidBodyType() == ERigidBodyType2D::Dynamic) ? 1.0f / Mass : 0.0f;
+    m_InternalBody.LinearDamping = LinearDamping;
+    m_InternalBody.AngularDamping = AngularDamping;
 
     SyncColliderShapeToBody(owner, m_InternalBody);
 

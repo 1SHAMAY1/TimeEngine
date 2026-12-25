@@ -490,7 +490,8 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree(int recursionDepth, const TESet<T
             {
                 auto border = StaticCastRef<UIBorder>(widget);
                 border->SetCustomBackgroundColor(def.Color);
-                border->SetCustomBorderColor(TEVector4(0.26f, 0.34f, 0.48f, 1.0f));
+                border->SetCustomBorderColor(def.Color.w <= 0.01f ? TEVector4(0.0f, 0.0f, 0.0f, 0.0f)
+                                                                  : TEVector4(0.26f, 0.34f, 0.48f, 1.0f));
                 border->SetCustomRounding(6.0f);
                 border->SetPaddingMargin(def.Padding);
                 if (def.TextureID != 0)

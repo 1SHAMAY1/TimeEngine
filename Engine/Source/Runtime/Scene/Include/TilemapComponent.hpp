@@ -85,6 +85,8 @@ public:
 
     // Coordinate Helpers
     bool WorldToGrid(const TEVector2 &worldPos, const TEMatrix4 &worldModel, int &outX, int &outY) const;
+    bool WorldToGridUnclamped(const TEVector2 &worldPos, const TEMatrix4 &worldModel, int &outX, int &outY) const;
+    bool ExpandToInclude(int gx, int gy, int &outShiftX, int &outShiftY);
     TEVector2 GridToWorldCenter(int gx, int gy, const TEMatrix4 &worldModel) const;
 
     void Resize(int newWidth, int newHeight);

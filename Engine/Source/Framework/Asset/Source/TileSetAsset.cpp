@@ -34,6 +34,7 @@ bool TileSetAsset::LoadFromFile(const TEString &path)
         return false;
 
     m_Handle = AssetRegistry::RegisterPath(path);
+    m_TextureAtlasHandle = 0;
     m_Tiles.Clear();
     m_Props.Clear();
     m_AnimatedTiles.Clear();
@@ -47,9 +48,37 @@ bool TileSetAsset::LoadFromFile(const TEString &path)
             if (trimmed.empty() || trimmed.StartsWith("#"))
                 return true;
 
-            if (trimmed.StartsWith("Atlas: "))
+            if (trimmed.StartsWith("TileSet: "))
             {
-                m_TextureAtlasHandle = static_cast<AssetHandle>(trimmed.Mid(7).Trim().ToInt64());
+                TEString parsedName = trimmed.Mid(9).Trim();
+                if (!parsedName.empty())
+                    m_Name = parsedName;
+            }
+            else if (trimmed.StartsWith("Texture: ") || trimmed.StartsWith("TextureAtlas: "))
+            {
+                size_t prefixLen = trimmed.StartsWith("Texture: ") ? 9 : 14;
+                TEString texPath = trimmed.Mid(prefixLen).Trim();
+                if (!texPath.empty())
+                {
+                    AssetHandle texHandle = AssetManager::LoadAsset(texPath);
+                    if (texHandle != 0)
+                        m_TextureAtlasHandle = texHandle;
+                }
+            }
+            else if (trimmed.StartsWith("Atlas: "))
+            {
+                AssetHandle parsed = static_cast<AssetHandle>(trimmed.Mid(7).Trim().ToInt64());
+                if (parsed != 0)
+                    m_TextureAtlasHandle = parsed;
+            }
+            else if (trimmed.StartsWith("GridSize: "))
+            {
+                auto parts = trimmed.Mid(10).Split(" ");
+                if (parts.Num() >= 2)
+                {
+                    m_TileWidth = parts[0].ToInt();
+                    m_TileHeight = parts[1].ToInt();
+                }
             }
             else if (trimmed.StartsWith("AtlasSize: "))
             {

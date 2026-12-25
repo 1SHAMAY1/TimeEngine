@@ -15,6 +15,8 @@ public:
     TE_PROPERTY(float, Radius, "Radius", 0.5f)
     TE_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
     TE_PROPERTY(bool, bIsVisible, "Visible", true)
+    TE_PROPERTY(bool, bOutlineOnly, "Outline Only", false)
+    TE_PROPERTY(float, OutlineThickness, "Outline Thickness", 0.04f)
 
     virtual void OnInitialize() override
     {
@@ -65,7 +67,10 @@ public:
         TEVector2 worldPos = {worldModel.m[3][0], worldModel.m[3][1]};
         float scaleX = worldModel.m[0][0], scaleY = worldModel.m[0][1], scaleZ = worldModel.m[0][2];
         float radius = Radius * Sqrt(scaleX * scaleX + scaleY * scaleY + scaleZ * scaleZ);
-        renderer->DrawCircle(worldPos, radius, BaseColor);
+        if (bOutlineOnly)
+            renderer->DrawCircleOutline(worldPos, radius, OutlineThickness, BaseColor);
+        else
+            renderer->DrawCircle(worldPos, radius, BaseColor);
     }
 };
 

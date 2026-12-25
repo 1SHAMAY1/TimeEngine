@@ -189,6 +189,8 @@ AssetHandle AssetManager::LoadAsset(const TEString &path)
         if (!line1Type.IsEmpty())
         {
             auto newAsset = CreateFromPrototypeByType(line1Type);
+            if (!newAsset)
+                newAsset = CreateFromPrototypeByType(line1Type + "Asset");
             if (newAsset && newAsset->LoadFromFile(finalPath))
             {
                 newAsset->SetHandle(handle);
@@ -196,6 +198,30 @@ AssetHandle AssetManager::LoadAsset(const TEString &path)
                 AddAsset(handle, newAsset);
                 return handle;
             }
+        }
+    }
+    else if (ext.Equals(".tetileset", ESearchCase::IgnoreCase))
+    {
+        auto newAsset = CreateFromPrototypeByType("TileSetAsset");
+        if (newAsset && newAsset->LoadFromFile(finalPath))
+        {
+            newAsset->SetHandle(handle);
+            newAsset->SetAssetPath(finalPath);
+            AddAsset(handle, newAsset);
+            return handle;
+        }
+    }
+    else if (ext.Equals(".tetexture", ESearchCase::IgnoreCase) || ext.Equals(".png", ESearchCase::IgnoreCase) ||
+             ext.Equals(".jpg", ESearchCase::IgnoreCase) || ext.Equals(".jpeg", ESearchCase::IgnoreCase) ||
+             ext.Equals(".tga", ESearchCase::IgnoreCase))
+    {
+        auto newAsset = CreateFromPrototypeByType("Texture2D");
+        if (newAsset && newAsset->LoadFromFile(finalPath))
+        {
+            newAsset->SetHandle(handle);
+            newAsset->SetAssetPath(finalPath);
+            AddAsset(handle, newAsset);
+            return handle;
         }
     }
 

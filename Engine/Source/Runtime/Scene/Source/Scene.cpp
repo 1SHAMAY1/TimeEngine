@@ -24,6 +24,7 @@
 #include "CharacterBody2DComponent.hpp"
 #include "Area2DComponent.hpp"
 #include "UIWidget.hpp"
+#include "UIWidgetComponent.hpp"
 #include "Renderer2D.hpp"
 #include "PlayerCameraComponent.hpp"
 #include "AmbientLightComponent.hpp"
@@ -321,6 +322,7 @@ void Scene::OnRuntimeStart()
     m_IsRuntimeRunning = true;
     m_PhysicsWorld = CreateRef<PhysicsWorld>();
     m_SceneScriptInstance.reset();
+    UIWidget::ClearViewportWidgets();
 
     const auto &aliveEntities = m_EntityManager.GetAliveEntities();
     for (EntityID id : aliveEntities)
@@ -349,6 +351,19 @@ void Scene::OnRuntimeStart()
         {
             rb2d->SyncToPhysics(m_PhysicsWorld.get());
             m_PhysicsWorld->AddBody(&rb2d->GetInternalBody());
+        }
+
+        auto *uiWidgetComp = entity.GetComponent<UIWidgetComponent>();
+        if (uiWidgetComp && uiWidgetComp->Visible)
+        {
+            if (!uiWidgetComp->GetWidget() && !uiWidgetComp->UIAssetPath.IsEmpty())
+            {
+                uiWidgetComp->LoadFromUIAsset(uiWidgetComp->UIAssetPath);
+            }
+            if (auto widget = uiWidgetComp->GetWidget())
+            {
+                widget->AddToViewport();
+            }
         }
 
         // Initialize and dispatch ready to component scripts

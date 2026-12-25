@@ -22,6 +22,18 @@ public:
     TE_PROPERTY(DisplayName = "Color", Category = "Rendering")
     TEColor Color = TEColor::White();
 
+    TE_PROPERTY(DisplayName = "Size", Category = "Rendering")
+    TEVector2 Size = TEVector2(1.0f, 1.0f);
+
+    TE_PROPERTY(DisplayName = "UV Rect", Category = "Rendering")
+    TEVector4 UVRect = TEVector4(0.0f, 0.0f, 1.0f, 1.0f);
+
+    TE_PROPERTY(DisplayName = "Flip X", Category = "Rendering")
+    bool FlipX = false;
+
+    TE_PROPERTY(DisplayName = "Flip Y", Category = "Rendering")
+    bool FlipY = false;
+
     SpriteComponent() = default;
     SpriteComponent(const TERef<class Texture> &texture, const TEColor &color = TEColor::White())
         : TextureRef(texture), Color(color)

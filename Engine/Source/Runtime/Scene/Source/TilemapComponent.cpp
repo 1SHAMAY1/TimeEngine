@@ -563,6 +563,22 @@ void TilemapComponent::StampProp(size_t layerIndex, int anchorX, int anchorY, in
 
 bool TilemapComponent::WorldToGrid(const TEVector2 &worldPos, const TEMatrix4 &worldModel, int &outX, int &outY) const
 {
+    int gx = 0;
+    int gy = 0;
+    if (!WorldToGridUnclamped(worldPos, worldModel, gx, gy))
+        return false;
+
+    if (gx < 0 || gx >= GridWidth || gy < 0 || gy >= GridHeight)
+        return false;
+
+    outX = gx;
+    outY = gy;
+    return true;
+}
+
+bool TilemapComponent::WorldToGridUnclamped(const TEVector2 &worldPos, const TEMatrix4 &worldModel, int &outX,
+                                            int &outY) const
+{
     if (TileSize.x <= 0.0001f || TileSize.y <= 0.0001f)
         return false;
 
@@ -570,14 +586,85 @@ bool TilemapComponent::WorldToGrid(const TEVector2 &worldPos, const TEMatrix4 &w
     float localX = worldPos.x - origin.x;
     float localY = worldPos.y - origin.y;
 
-    int gx = static_cast<int>(Floor(localX / TileSize.x));
-    int gy = static_cast<int>(Floor(localY / TileSize.y));
+    outX = static_cast<int>(Floor(localX / TileSize.x));
+    outY = static_cast<int>(Floor(localY / TileSize.y));
+    return true;
+}
 
-    if (gx < 0 || gx >= GridWidth || gy < 0 || gy >= GridHeight)
+bool TilemapComponent::ExpandToInclude(int gx, int gy, int &outShiftX, int &outShiftY)
+{
+    outShiftX = 0;
+    outShiftY = 0;
+    if (gx >= 0 && gx < GridWidth && gy >= 0 && gy < GridHeight)
         return false;
 
-    outX = gx;
-    outY = gy;
+    constexpr int kMaxGridDim = 512;
+    constexpr int kDefaultPad = 8;
+
+    auto computeDelta = [&](int pad, int &addLeft, int &addRight, int &addBottom, int &addTop)
+    {
+        addLeft = (gx < 0) ? (-gx + pad - 1) : 0;
+        addRight = (gx >= GridWidth) ? (gx - GridWidth + pad) : 0;
+        addBottom = (gy < 0) ? (-gy + pad - 1) : 0;
+        addTop = (gy >= GridHeight) ? (gy - GridHeight + pad) : 0;
+    };
+
+    int addLeft = 0, addRight = 0, addBottom = 0, addTop = 0;
+    computeDelta(kDefaultPad, addLeft, addRight, addBottom, addTop);
+    if (GridWidth + addLeft + addRight > kMaxGridDim || GridHeight + addBottom + addTop > kMaxGridDim)
+    {
+        computeDelta(1, addLeft, addRight, addBottom, addTop);
+        if (GridWidth + addLeft + addRight > kMaxGridDim || GridHeight + addBottom + addTop > kMaxGridDim)
+            return false;
+    }
+
+    const int oldW = GridWidth;
+    const int oldH = GridHeight;
+    const int newW = oldW + addLeft + addRight;
+    const int newH = oldH + addBottom + addTop;
+    const size_t total = static_cast<size_t>(newW * newH);
+
+    for (size_t l = 0; l < m_Layers.Num(); ++l)
+    {
+        TEArray<TileData> newTiles;
+        newTiles.Resize(total);
+        for (size_t i = 0; i < total; ++i)
+            newTiles[i] = TileData{};
+
+        for (int y = 0; y < oldH; ++y)
+        {
+            for (int x = 0; x < oldW; ++x)
+            {
+                const size_t oldIdx = static_cast<size_t>(y * oldW + x);
+                if (oldIdx < m_Layers[l].Tiles.Num())
+                {
+                    newTiles[static_cast<size_t>((y + addBottom) * newW + (x + addLeft))] = m_Layers[l].Tiles[oldIdx];
+                }
+            }
+        }
+
+        m_Layers[l].Tiles = TEMove(newTiles);
+    }
+
+    GridWidth = newW;
+    GridHeight = newH;
+    outShiftX = addLeft;
+    outShiftY = addBottom;
+
+    if (addLeft != 0 || addBottom != 0)
+    {
+        Entity owner = GetOwnerEntity();
+        if (EntityManager *em = owner.GetEntityManager())
+        {
+            if (auto *tc = em->GetComponent<TransformComponent>(owner.GetID()))
+            {
+                tc->Transform.Position.x -= static_cast<float>(addLeft) * TileSize.x;
+                tc->Transform.Position.y -= static_cast<float>(addBottom) * TileSize.y;
+            }
+        }
+    }
+
+    m_CollidersDirty = true;
     return true;
 }
 
@@ -833,7 +920,9 @@ void TilemapComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMode
                         uvRect.x = uvRect.z;
                         uvRect.z = tmp;
                     }
-                    if (tile.FlipV)
+                    // Images load top-down (v=0 is image top), while RenderBatcher maps uvRect.y
+                    // to the quad bottom (-0.5) and uvRect.w to top (+0.5); invert V by default so tiles sit upright.
+                    if (!tile.FlipV)
                     {
                         float tmp = uvRect.y;
                         uvRect.y = uvRect.w;

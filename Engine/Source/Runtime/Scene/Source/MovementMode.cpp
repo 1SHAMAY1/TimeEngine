@@ -18,7 +18,7 @@ TERef<Asset> MovementMode::Clone() const
 bool MovementMode::SaveToFile(const TEString &path)
 {
     TEString out;
-    out += "Name=" + m_Name + "\n";
+    out += "MovementMode: " + m_Name + "\n";
     for (const auto &kv : m_Variables)
     {
         const auto &v = kv.second;
@@ -64,7 +64,9 @@ bool MovementMode::LoadFromFile(const TEString &path)
     for (size_t i = 0; i < lines.Size(); ++i)
     {
         TEString line = lines[i].Trim();
-        if (line.StartsWith("Name="))
+        if (line.StartsWith("MovementMode:"))
+            m_Name = line.Mid(13).Trim();
+        else if (line.StartsWith("Name="))
             m_Name = line.Mid(5);
         else if (line.StartsWith("Var="))
         {

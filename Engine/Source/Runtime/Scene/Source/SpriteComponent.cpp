@@ -38,10 +38,35 @@ void SpriteComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel
 
     if (tex)
     {
-        renderer->DrawQuad(worldModel, tex, 1.0f, Color);
+        float u0 = UVRect.x;
+        float v0 = UVRect.y;
+        float u1 = UVRect.z;
+        float v1 = UVRect.w;
+        if (FlipX)
+            Swap(u0, u1);
+        if (FlipY)
+            Swap(v0, v1);
+
+        const bool useSubRect = (u0 != 0.0f || v0 != 0.0f || u1 != 1.0f || v1 != 1.0f);
+        const bool hasCustomSize = (Size.x != 1.0f || Size.y != 1.0f);
+        if (useSubRect || hasCustomSize)
+        {
+            TEVector2 pos(worldModel[3][0], worldModel[3][1]);
+            float sx = TEVector::Length(TEVector(worldModel[0])) * Size.x;
+            float sy = TEVector::Length(TEVector(worldModel[1])) * Size.y;
+            float rot = Atan2(worldModel[0].y, worldModel[0].x);
+            if (Abs(rot) > 0.0001f)
+                renderer->DrawRotatedQuadSubRect(pos, TEVector2(sx, sy), rot, tex, TEVector4(u0, v0, u1, v1), Color);
+            else
+                renderer->DrawQuadSubRect(pos, TEVector2(sx, sy), tex, TEVector4(u0, v0, u1, v1), Color);
+        }
+        else
+        {
+            renderer->DrawQuad(worldModel, tex, 1.0f, Color);
+        }
     }
     else
     {
-        renderer->DrawQuad(worldModel, Color);
+        renderer->DrawQuad(TEMatrix4::Scale(worldModel, TEVector(Size.x, Size.y, 1.0f)), Color);
     }
 }
