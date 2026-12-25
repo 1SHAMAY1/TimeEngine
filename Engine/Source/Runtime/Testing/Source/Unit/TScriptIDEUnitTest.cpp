@@ -319,17 +319,17 @@ TE_TEST_CASE(ReflectionTypes, EngineContainersAndTScriptRoundTrip)
 
     // Verify free-list ID recycling on unregister + re-register
     auto &reg = TEReflectionRegistry::Get();
-    TEStruct tempStruct("TempRecycleStruct", "", 8, TETypeSource::TScript, "temp://recycle.tscript");
+    TEStruct tempStruct("TempRecycleStruct", "", 8, TETypeSource::TScript, "temp://recycle.teasset");
     reg.RegisterStruct(tempStruct);
     TETypeId id1 = reg.FindTypeId("TempRecycleStruct");
     TE_CHECK(id1 != TE_INVALID_TYPE_ID);
-    reg.UnregisterTypesBySourcePath("temp://recycle.tscript");
+    reg.UnregisterTypesBySourcePath("temp://recycle.teasset");
     TE_CHECK_EQ(reg.FindTypeId("TempRecycleStruct"), TE_INVALID_TYPE_ID);
-    TEStruct tempStruct2("TempRecycleStruct2", "", 8, TETypeSource::TScript, "temp://recycle2.tscript");
+    TEStruct tempStruct2("TempRecycleStruct2", "", 8, TETypeSource::TScript, "temp://recycle2.teasset");
     reg.RegisterStruct(tempStruct2);
     TETypeId id2 = reg.FindTypeId("TempRecycleStruct2");
     TE_CHECK_EQ(id2, id1);
-    reg.UnregisterTypesBySourcePath("temp://recycle2.tscript");
+    reg.UnregisterTypesBySourcePath("temp://recycle2.teasset");
 
     // Verify TEInlineBitset inline fast-path and >64 promotion
     TEInlineBitset bits;
@@ -441,7 +441,7 @@ TE_TEST_CASE(TScriptIDE, PerClassBindingVisibilityAndStaticCalls)
     TScriptProgram program;
     TScriptDiagnostic diag;
     TE_CHECK(TScriptParser::ValidateSource(scriptSrc, &diag, &program));
-    TScriptReflectionSync::RegisterProgram(program, "temp://derived_actor.tscript");
+    TScriptReflectionSync::RegisterProgram(program, "temp://derived_actor.teasset");
 
     NativeTestActor nativeInst;
     TScriptInterpreter interp;
@@ -464,5 +464,5 @@ TE_TEST_CASE(TScriptIDE, PerClassBindingVisibilityAndStaticCalls)
     TE_CHECK_EQ(interp.GetPropertyValue("d").AsNumber(), 42.0);
     TE_CHECK_EQ(interp.GetPropertyValue("t").AsNumber(), 21.0);
 
-    TScriptReflectionSync::UnregisterAsset("temp://derived_actor.tscript");
+    TScriptReflectionSync::UnregisterAsset("temp://derived_actor.teasset");
 }

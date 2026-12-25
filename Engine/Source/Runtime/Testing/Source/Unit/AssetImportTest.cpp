@@ -16,7 +16,7 @@ TE_TEST_CASE(AssetImport, ExtensionValidation)
     if (pngEditor)
     {
         TE_CHECK_EQ(pngEditor->GetAssetType(), "Texture");
-        TE_CHECK_EQ(pngEditor->GetImportTargetExtension(".png"), ".tetexture");
+        TE_CHECK_EQ(pngEditor->GetImportTargetExtension(".png"), ".teasset");
     }
 
     auto jpgEditor = AssetEditorRegistry::GetEditorForImportExtension(".jpg");
@@ -27,7 +27,7 @@ TE_TEST_CASE(AssetImport, ExtensionValidation)
     if (ttfEditor)
     {
         TE_CHECK_EQ(ttfEditor->GetAssetType(), "Font");
-        TE_CHECK_EQ(ttfEditor->GetImportTargetExtension(".ttf"), ".tefont");
+        TE_CHECK_EQ(ttfEditor->GetImportTargetExtension(".ttf"), ".teasset");
     }
 
     auto csvEditor = AssetEditorRegistry::GetEditorForImportExtension(".csv");
@@ -35,7 +35,7 @@ TE_TEST_CASE(AssetImport, ExtensionValidation)
     if (csvEditor)
     {
         TE_CHECK_EQ(csvEditor->GetAssetType(), "DataTable");
-        TE_CHECK_EQ(csvEditor->GetImportTargetExtension(".csv"), ".tedatatable");
+        TE_CHECK_EQ(csvEditor->GetImportTargetExtension(".csv"), ".teasset");
     }
 
     auto invalidEditor = AssetEditorRegistry::GetEditorForImportExtension(".unknownext");
@@ -83,7 +83,7 @@ TE_TEST_CASE(AssetImport, SourceCopyAndRename)
     TE_CHECK(TEFileSystem::Exists(expectedCopiedSource));
     TE_CHECK_EQ(TEFileSystem::ReadAllText(expectedCopiedSource), dummyBytes);
 
-    // Verify .tetexture content
+    // Verify Texture2D .teasset content
     TEString textContent = TEFileSystem::ReadAllText(outCreatedPath);
     TE_CHECK(textContent.Contains("Texture2D: player"));
     TE_CHECK(textContent.Contains("ImagePath: player.png"));
@@ -184,7 +184,7 @@ TE_TEST_CASE(AssetImport, BatchImportAndAssetExtensions)
     AssetHandle h3 = AssetRegistry::RegisterPath("Assets/Textures/background.jpg");
     AssetHandle h4 = AssetRegistry::RegisterPath("Assets/Fonts/arial.ttf");
 
-    auto textures = AssetRegistry::GetAssetsByExtensions({".png", ".jpg", ".jpeg", ".bmp", ".tetexture"});
+    auto textures = AssetRegistry::GetAssetsByExtensions({".png", ".jpg", ".jpeg", ".bmp", ".teasset"});
     TE_CHECK_EQ(textures.Num(), 2u);
 
     bool foundPlayer = false;

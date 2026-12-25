@@ -223,11 +223,11 @@ bool TileSetAsset::SaveToFile(const TEString &path)
 void TileSetAsset::OnContentBrowserCreate(const TEString &path)
 {
     TEString baseName = "NewTileSet";
-    TEString finalPath = path / (baseName + ".tetileset");
+    TEString finalPath = path / (baseName + ".teasset");
     int counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
-        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".tetileset");
+        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
     }
 
     SaveToFile(finalPath);

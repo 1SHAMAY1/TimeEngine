@@ -41,7 +41,7 @@ TE_TEST_CASE(SaveGameSystem, SaveGame_CreateAndPopulate)
 TE_TEST_CASE(SaveGameSystem, SaveGame_SerializeAndDeserialize)
 {
     TEString testDir = "Artifacts/Intermediate/Saved/TestTemp";
-    TEString testPath = testDir / "Unit_SaveGameTest.tesave";
+    TEString testPath = testDir / "Unit_SaveGameTest.teasset";
     if (!TEFileSystem::Exists(testDir))
     {
         TEFileSystem::CreateDirectories(testDir);

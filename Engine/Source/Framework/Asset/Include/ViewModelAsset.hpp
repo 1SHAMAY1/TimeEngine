@@ -16,9 +16,9 @@ struct ViewModelFieldDef
 };
 
 /**
- * Designer-authored reusable ViewModel Asset (.tevm).
+ * Designer-authored reusable ViewModel Asset (.teasset).
  * Holds typed fields (DataPropertyValue — all engine types, structs, enums, asset refs)
- * that can be attached to 1 or many .teui assets without writing C++.
+ * that can be attached to 1 or many UIAsset (.teasset) files without writing C++.
  */
 TE_CLASS()
 class TE_API ViewModelAsset : public Asset
@@ -54,7 +54,7 @@ public:
     void ClearFields() { m_Fields.Clear(); }
 
     /**
-     * Instantiates a live TEViewModel seeded with all default field values from this .tevm asset.
+     * Instantiates a live TEViewModel seeded with all default field values from this ViewModelAsset (.teasset).
      */
     TERef<TEViewModel> CreateRuntimeViewModel() const;
 
@@ -64,6 +64,6 @@ private:
     AssetHandle m_Handle = 0;
     TEString m_Name = "NewViewModel";
     TEString m_AssetTypeName = "ViewModelAsset";
-    TEString m_Description = "TimeEngine Reusable MVVM ViewModel Asset (.tevm)";
+    TEString m_Description = "TimeEngine Reusable MVVM ViewModel Asset (.teasset)";
     TEArray<ViewModelFieldDef> m_Fields;
 };

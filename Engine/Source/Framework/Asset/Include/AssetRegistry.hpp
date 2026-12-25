@@ -18,6 +18,8 @@ public:
     static TEArray<TEPair<AssetHandle, TEString>> GetAllAssets();
     static TEArray<TEPair<AssetHandle, TEString>> GetAssetsByExtensions(const TEArray<TEString> &exts);
     static TEArray<TEPair<AssetHandle, TEString>> GetAssetsByType(const TEString &reflectedTypeName);
+    static TEString GetAssetType(const TEString &path);
+    static bool MatchesAssetType(const TEString &path, const TEString &expectedType);
 
     static void Save(const TEString &path);
     static void Load(const TEString &path);
@@ -25,6 +27,7 @@ public:
 private:
     static TEMap<AssetHandle, TEString> &GetHandleToPath();
     static TEMap<TEString, AssetHandle> &GetPathToHandle();
+    static TEMap<TEString, TEString> &GetPathToAssetType();
     static AssetHandle s_NextHandle;
     static uint64_t s_Generation;
 };

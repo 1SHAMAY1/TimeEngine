@@ -87,7 +87,7 @@ bool ViewModelAsset::LoadFromFile(const TEString &path)
 
 bool ViewModelAsset::SaveToFile(const TEString &path)
 {
-    TEString out = "# TimeEngine ViewModel Asset (.tevm)\n";
+    TEString out = "ViewModelAsset: " + m_Name + "\n";
     out += "Name: " + m_Name + "\n";
     for (size_t i = 0; i < m_Fields.Num(); ++i)
     {

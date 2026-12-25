@@ -154,13 +154,13 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
                                              "User-authored inventory container plugin", "Script", false,
                                              inventoryDescPath));
 
-    // Author custom designer .tecomp component schemas inside each user plugin
+    // Author custom designer ComponentSchema (.teasset) files inside each user plugin
     const TEString abilityCompSchema = "Component: UserAbilityCaster\n"
                                        "DisplayName: Ability Caster\n"
                                        "Category: User Gameplay\n"
                                        "Prop: Mana|float|Current Mana|100.0\n"
                                        "Prop: ActiveSkill|string|Active Skill|Fireball\n";
-    TE_CHECK(TEFileSystem::WriteAllText(userPluginsRoot + "/UserAbilityPlugin/Components/UserAbilityCaster.tecomp",
+    TE_CHECK(TEFileSystem::WriteAllText(userPluginsRoot + "/UserAbilityPlugin/Components/UserAbilityCaster.teasset",
                                         abilityCompSchema));
 
     const TEString inventoryCompSchema = "Component: UserItemBag\n"
@@ -168,7 +168,7 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
                                          "Category: User Gameplay\n"
                                          "Prop: Gold|int|Gold Coins|250\n"
                                          "Prop: ManaPotions|int|Mana Potions|3\n";
-    TE_CHECK(TEFileSystem::WriteAllText(userPluginsRoot + "/UserInventoryPlugin/Components/UserItemBag.tecomp",
+    TE_CHECK(TEFileSystem::WriteAllText(userPluginsRoot + "/UserInventoryPlugin/Components/UserItemBag.teasset",
                                         inventoryCompSchema));
 
     // 2. Hot-load both zero-C++ user plugins
@@ -220,7 +220,7 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
     TE_CHECK_EQ(msg.GetString("skill"), TEString("Fireball"));
     TE_CHECK_EQ(msg.GetInt("potions_left"), 2);
 
-    // 4. Serialize & reload scene -> verify user-created .tecomp components persist identically in .tescene!
+    // 4. Serialize & reload scene -> verify user-created ComponentSchema (.teasset) components persist identically in .tescene!
     TEString savedScene;
     SceneSerializer writer(srcScene);
     TE_CHECK(writer.SerializeToString(savedScene));

@@ -227,20 +227,20 @@ TE_TEST_CASE(Animation2DSystem, FlipBook_SaveLoadRoundTrip)
         TEFileSystem::RemoveAll(tempDir);
     TEFileSystem::CreateDirectories(tempDir);
 
-    TEString path = tempDir / "hero_attack.teflipbook";
+    TEString path = tempDir / "hero_attack.teasset";
     auto src = CreateRef<FlipBookAnimation>("HeroAttack");
     src->SetLoopMode(FlipBookLoopMode::PingPong);
     src->SetFramesPerSecond(18.0f);
 
     FlipBookFrame f0;
-    f0.TexturePath = "Assets/Hero.tetexture";
+    f0.TexturePath = "Assets/Hero.teasset";
     f0.Duration = 0.08f;
     f0.UVRect = TEVector4(0.0f, 0.0f, 0.5f, 1.0f);
     f0.EventTrigger = "Windup";
     src->AddFrame(f0);
 
     FlipBookFrame f1;
-    f1.TexturePath = "Assets/Hero.tetexture";
+    f1.TexturePath = "Assets/Hero.teasset";
     f1.Duration = 0.12f;
     f1.UVRect = TEVector4(0.5f, 0.0f, 1.0f, 1.0f);
     f1.EventTrigger = "HitboxOn";
@@ -254,7 +254,7 @@ TE_TEST_CASE(Animation2DSystem, FlipBook_SaveLoadRoundTrip)
     TE_CHECK_EQ(static_cast<int>(dst->GetLoopMode()), static_cast<int>(FlipBookLoopMode::PingPong));
     TE_CHECK_EQ(dst->GetFramesPerSecond(), 18.0f);
     TE_CHECK_EQ(dst->GetFrameCount(), 2u);
-    TE_CHECK_EQ(dst->GetFrame(0)->TexturePath, "Assets/Hero.tetexture");
+    TE_CHECK_EQ(dst->GetFrame(0)->TexturePath, "Assets/Hero.teasset");
     TE_CHECK_EQ(dst->GetFrame(0)->EventTrigger, "Windup");
     TE_CHECK_EQ(dst->GetFrame(1)->EventTrigger, "HitboxOn");
     TE_CHECK_EQ(dst->GetFrame(1)->UVRect.x, 0.5f);

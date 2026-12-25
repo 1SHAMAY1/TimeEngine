@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "AssetRegistry.hpp"
+#include "AssetManager.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
@@ -14,6 +15,12 @@ TEMap<TEString, AssetHandle> &AssetRegistry::GetPathToHandle()
 {
     static TEMap<TEString, AssetHandle> s_PathToHandle;
     return s_PathToHandle;
+}
+
+TEMap<TEString, TEString> &AssetRegistry::GetPathToAssetType()
+{
+    static TEMap<TEString, TEString> s_PathToAssetType;
+    return s_PathToAssetType;
 }
 AssetHandle AssetRegistry::s_NextHandle = 1;
 uint64_t AssetRegistry::s_Generation = 1;
@@ -68,6 +75,7 @@ void AssetRegistry::Unregister(AssetHandle handle)
     {
         TEString path = *found;
         GetPathToHandle().Remove(path);
+        GetPathToAssetType().Remove(path.LexicallyNormal());
         handleToPath.Remove(handle);
         TEReflectionRegistry::Get().UnregisterTypesBySourcePath(path);
         ++s_Generation;
@@ -78,6 +86,7 @@ void AssetRegistry::Clear()
 {
     GetHandleToPath().Clear();
     GetPathToHandle().Clear();
+    GetPathToAssetType().Clear();
     s_NextHandle = 1;
     ++s_Generation;
 }
@@ -110,6 +119,46 @@ TEArray<TEPair<AssetHandle, TEString>> AssetRegistry::GetAssetsByExtensions(cons
     return list;
 }
 
+TEString AssetRegistry::GetAssetType(const TEString &path)
+{
+    if (path.IsEmpty())
+        return "";
+
+    TEString norm = path.LexicallyNormal();
+    auto &cache = GetPathToAssetType();
+    if (const auto *cached = cache.Find(norm))
+        return *cached;
+
+    TEString detected;
+    if (path.GetExtension().Equals(".teasset", ESearchCase::IgnoreCase))
+    {
+        detected = AssetManager::ParseTeAssetLine1Type(path);
+    }
+    cache[norm] = detected;
+    return detected;
+}
+
+bool AssetRegistry::MatchesAssetType(const TEString &path, const TEString &expectedType)
+{
+    if (expectedType.IsEmpty() || expectedType == "Asset" || expectedType == "Any")
+        return true;
+
+    TEString detected = GetAssetType(path);
+    if (detected.IsEmpty())
+        return false;
+
+    if (detected.Equals(expectedType, ESearchCase::IgnoreCase))
+        return true;
+    if ((detected + "Asset").Equals(expectedType, ESearchCase::IgnoreCase))
+        return true;
+    if (detected.Equals(expectedType + "Asset", ESearchCase::IgnoreCase))
+        return true;
+    if ((detected.Equals("Texture2D", ESearchCase::IgnoreCase) && expectedType.Equals("Texture", ESearchCase::IgnoreCase)) ||
+        (detected.Equals("Texture", ESearchCase::IgnoreCase) && expectedType.Equals("Texture2D", ESearchCase::IgnoreCase)))
+        return true;
+    return false;
+}
+
 TEArray<TEPair<AssetHandle, TEString>> AssetRegistry::GetAssetsByType(const TEString &reflectedTypeName)
 {
     if (reflectedTypeName.IsEmpty() || reflectedTypeName == "Asset" || reflectedTypeName == "Any")
@@ -118,9 +167,27 @@ TEArray<TEPair<AssetHandle, TEString>> AssetRegistry::GetAssetsByType(const TESt
     }
 
     TEArray<TEString> exts = TEReflectionRegistry::Get().GetExtensionsForAssetType(reflectedTypeName);
-    if (exts.Num() == 0)
-        return {};
-    return GetAssetsByExtensions(exts);
+    TEArray<TEPair<AssetHandle, TEString>> list;
+    for (auto const &[handle, p] : GetHandleToPath())
+    {
+        TEString ext = p.GetExtension();
+        if (ext.Equals(".teasset", ESearchCase::IgnoreCase))
+        {
+            if (MatchesAssetType(p, reflectedTypeName))
+                list.Add({handle, p});
+            continue;
+        }
+
+        for (const auto &e : exts)
+        {
+            if (ext.Equals(e, ESearchCase::IgnoreCase))
+            {
+                list.Add({handle, p});
+                break;
+            }
+        }
+    }
+    return list;
 }
 
 void AssetRegistry::Save(const TEString &path)

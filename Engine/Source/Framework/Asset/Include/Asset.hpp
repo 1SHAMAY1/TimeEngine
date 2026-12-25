@@ -55,6 +55,11 @@ public:
     {
         return false;
     }
+    virtual bool Reimport(const TEString &assetPath)
+    {
+        (void)assetPath;
+        return true;
+    }
 
     virtual void OnContentBrowserCreate(const TEString &path) {}
 

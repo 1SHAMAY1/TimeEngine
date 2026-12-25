@@ -134,7 +134,7 @@ TE_TEST_CASE(TwoDAssetPipeline, SpritePropertiesAndSerialization)
     TE_CHECK_EQ(sprite->GetCustomColliderPoints().Num(), 4);
 
     // Serialization & Deserialization
-    TEString testFile = "temp_test_hero.tesprite";
+    TEString testFile = "temp_test_hero.teasset";
     SpriteSerializer serializer(sprite);
     bool serialized = serializer.Serialize(testFile);
     TE_CHECK(serialized);
@@ -186,7 +186,7 @@ TE_TEST_CASE(TwoDAssetPipeline, SpriteSheetGridSlicingAndSerialization)
     TE_CHECK_EQ(sheet->GetAnimations()[0].FrameIndices.Num(), 4);
 
     // Test Serialization
-    TEString testSheetFile = "temp_test_dino.tespritesheet";
+    TEString testSheetFile = "temp_test_dino.teasset";
     SpriteSheetSerializer serializer(sheet);
     bool saved = serializer.Serialize(testSheetFile);
     TE_CHECK(saved);

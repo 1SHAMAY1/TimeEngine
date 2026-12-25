@@ -112,11 +112,11 @@ void GameManagerAsset::OnContentBrowserCreate(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "NewGameManager";
-    TEString finalPath = path / (baseName + ".tegamemanager");
+    TEString finalPath = path / (baseName + ".teasset");
     int counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
-        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".tegamemanager");
+        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
     }
 
     auto gm = CreateRef<GameManagerAsset>();

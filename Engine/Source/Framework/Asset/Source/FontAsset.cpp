@@ -347,6 +347,21 @@ bool FontAsset::ImportFromSource(const TEString &sourceFilePath, const AssetImpo
     return SaveToFile(destinationAssetPath);
 }
 
+bool FontAsset::Reimport(const TEString &assetPath)
+{
+    if (!LoadFromFile(assetPath))
+        return false;
+
+    TEString src = GetSourcePath();
+    if (!src.IsEmpty() && TEFileSystem::Exists(src))
+    {
+        if (!BakeFromTTF(src, GetPixelSize(), GetAtlasWidth(), GetAtlasHeight()))
+            return false;
+        return SaveToFile(assetPath);
+    }
+    return true;
+}
+
 bool FontAsset::AddStyle(const TEString &styleName, const TEString &ttfPath, float pixelSize)
 {
     TEString trimmed = styleName.Trim();

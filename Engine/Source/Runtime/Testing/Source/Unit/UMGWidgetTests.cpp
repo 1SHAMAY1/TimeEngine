@@ -109,8 +109,8 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_StackBoxAndHierarchySearch)
     TE_CHECK(foundNonExistent == nullptr);
 
     // Test TScript Binding and Event Hook
-    btn1->SetTScriptBinding("Scripts/UI/MenuController.tscript");
-    TE_CHECK_EQ(btn1->GetTScriptBinding(), "Scripts/UI/MenuController.tscript");
+    btn1->SetTScriptBinding("Scripts/UI/MenuController.teasset");
+    TE_CHECK_EQ(btn1->GetTScriptBinding(), "Scripts/UI/MenuController.teasset");
 }
 
 TE_TEST_CASE(UMGWidgetSuite, UMG_WidgetRegistryAllRegistered)
@@ -132,7 +132,7 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_WidgetRegistryAllRegistered)
 
 TE_TEST_CASE(UMGWidgetSuite, UMG_UIAssetPaddingAndCanvasSlotRoundTrip)
 {
-    TEString tmpPath = "Artifacts/Temp_Test_UIAsset_Slot.teui";
+    TEString tmpPath = "Artifacts/Temp_Test_UIAsset_Slot.teasset";
     UIAsset asset("SlotTestUI");
 
     UIWidgetNodeDef root;
@@ -181,10 +181,10 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_UIAssetPaddingAndCanvasSlotRoundTrip)
 
 TE_TEST_CASE(UMGWidgetSuite, UMG_ComposableSubWidgetOverridesAndCycleGuard)
 {
-    TEString childPath = "Artifacts/Temp_Test_HealthBar.teui";
-    TEString parentPath = "Artifacts/Temp_Test_PlayerHUD.teui";
+    TEString childPath = "Artifacts/Temp_Test_HealthBar.teasset";
+    TEString parentPath = "Artifacts/Temp_Test_PlayerHUD.teasset";
 
-    // Child CDO: HealthBar.teui with exposed variable Label = "CDO_Default"
+    // Child CDO: HealthBar.teasset with exposed variable Label = "CDO_Default"
     UIAsset healthBar("HealthBar");
     UIAssetVariableDef varDef;
     varDef.Name = "Label";
@@ -199,7 +199,7 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_ComposableSubWidgetOverridesAndCycleGuard)
     healthBar.AddNode(hbRoot);
     TE_CHECK(healthBar.SaveToFile(childPath));
 
-    // Parent: PlayerHUD.teui embeds HealthBar.teui with instance override Label = "Override_99"
+    // Parent: PlayerHUD.teasset embeds HealthBar.teasset with instance override Label = "Override_99"
     UIAsset hud("PlayerHUD");
     UIWidgetNodeDef hudRoot;
     hudRoot.Type = "UIBorder";
@@ -396,7 +396,7 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_NamedMultiViewModelsAndOps)
 
 TE_TEST_CASE(UMGWidgetSuite, UMG_ViewModelAssetRoundTripAndReflection)
 {
-    const TEString vmPath = "TempTest_PlayerVM.tevm";
+    const TEString vmPath = "TempTest_PlayerVM.teasset";
     ViewModelAsset vmAsset("PlayerVM");
     ViewModelFieldDef f;
     f.Name = "Gold";

@@ -179,11 +179,11 @@ void PlayerAsset::OnContentBrowserCreate(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "NewPlayer";
-    TEString finalPath = path / (baseName + ".teplayer");
+    TEString finalPath = path / (baseName + ".teasset");
     int counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
-        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teplayer");
+        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
     }
 
     auto p = CreateRef<PlayerAsset>();

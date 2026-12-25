@@ -107,11 +107,11 @@ void PlayerControllerAsset::OnContentBrowserCreate(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "NewPlayerController";
-    TEString finalPath = path / (baseName + ".tecontroller");
+    TEString finalPath = path / (baseName + ".teasset");
     int counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
-        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".tecontroller");
+        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
     }
 
     auto pc = CreateRef<PlayerControllerAsset>();

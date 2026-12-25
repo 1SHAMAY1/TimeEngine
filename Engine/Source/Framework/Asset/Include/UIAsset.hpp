@@ -18,8 +18,8 @@ struct UIAssetVariableDef
 struct UIAssetViewModelRef
 {
     TEString Alias = "VM";    // Binding prefix, e.g. "Player" -> "Player.Health"
-    TEString PathOrType = ""; // ".tevm" asset path OR registered C++ TEViewModel type name
-    bool bIsAsset = true;     // true = ViewModelAsset (.tevm), false = C++ TEViewModelRegistry
+    TEString PathOrType = ""; // ViewModelAsset (.teasset) path OR registered C++ TEViewModel type name
+    bool bIsAsset = true;     // true = ViewModelAsset (.teasset), false = C++ TEViewModelRegistry
 };
 
 struct UIWidgetNodeDef
@@ -41,7 +41,7 @@ struct UIWidgetNodeDef
     UIMargin NineSliceMargins;
     uint32_t TextureID = 0;
     TEString TexturePath = "";
-    TEString SubWidgetAssetPath = "";              // Composable UserWidget (.teui) CDO reference (e.g., HealthBar.teui)
+    TEString SubWidgetAssetPath = "";              // Composable UserWidget (.teasset) CDO reference (e.g., HealthBar.teasset)
     TEArray<UIAssetVariableDef> InstanceOverrides; // Per-instance overrides over SubWidget's CDO variables
     TEString InputActionName = "";
     TEString TScriptPath = "";
@@ -84,7 +84,7 @@ public:
     TEArray<UIAssetVariableDef> &GetVariablesMutable() { return m_Variables; }
     const TEArray<UIAssetVariableDef> &GetVariables() const { return m_Variables; }
 
-    // Optional attached ViewModels (0, 1, or many .tevm assets / C++ TEViewModel subclasses)
+    // Optional attached ViewModels (0, 1, or many ViewModelAsset .teasset files / C++ TEViewModel subclasses)
     TEArray<UIAssetViewModelRef> &GetAttachedViewModelsMutable() { return m_AttachedViewModels; }
     const TEArray<UIAssetViewModelRef> &GetAttachedViewModels() const { return m_AttachedViewModels; }
 

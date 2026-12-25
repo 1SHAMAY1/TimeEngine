@@ -216,11 +216,210 @@ DataPropertyValue DataPropertyValue::CreateDefaultForType(const TEString &typeNa
     return val;
 }
 
+static TEString EscapeScalar(const TEString &in)
+{
+    TEString out;
+    const char *raw = in.c_str();
+    size_t len = in.Len();
+    for (size_t i = 0; i < len; ++i)
+    {
+        char c = raw[i];
+        if (c == '\\' || c == '|' || c == ';' || c == ':' || c == '=' || c == '{' || c == '}' || c == '[' || c == ']')
+        {
+            out += '\\';
+        }
+        out += c;
+    }
+    return out;
+}
+
+static TEString UnescapeScalar(const TEString &in)
+{
+    TEString out;
+    const char *raw = in.c_str();
+    size_t len = in.Len();
+    for (size_t i = 0; i < len; ++i)
+    {
+        if (raw[i] == '\\' && i + 1 < len)
+        {
+            ++i;
+            out += raw[i];
+        }
+        else
+        {
+            out += raw[i];
+        }
+    }
+    return out;
+}
+
+static TEArray<TEString> SplitTopLevel(const TEString &str, char delim)
+{
+    TEArray<TEString> parts;
+    const char *raw = str.c_str();
+    size_t len = str.Len();
+    int braceDepth = 0;
+    int bracketDepth = 0;
+    bool escaped = false;
+    size_t start = 0;
+
+    for (size_t i = 0; i < len; ++i)
+    {
+        char c = raw[i];
+        if (escaped)
+        {
+            escaped = false;
+            continue;
+        }
+        if (c == '\\')
+        {
+            escaped = true;
+            continue;
+        }
+        if (c == '{')
+            ++braceDepth;
+        else if (c == '}' && braceDepth > 0)
+            --braceDepth;
+        else if (c == '[')
+            ++bracketDepth;
+        else if (c == ']' && bracketDepth > 0)
+            --bracketDepth;
+        else if (c == delim && braceDepth == 0 && bracketDepth == 0)
+        {
+            parts.Add(str.Substr(start, i - start));
+            start = i + 1;
+        }
+    }
+    if (start <= len)
+    {
+        TEString tail = str.Substr(start, len - start);
+        if (!tail.IsEmpty() || !parts.IsEmpty())
+            parts.Add(tail);
+    }
+    return parts;
+}
+
+static int FindTopLevel(const TEString &str, char target)
+{
+    const char *raw = str.c_str();
+    size_t len = str.Len();
+    int braceDepth = 0;
+    int bracketDepth = 0;
+    bool escaped = false;
+
+    for (size_t i = 0; i < len; ++i)
+    {
+        char c = raw[i];
+        if (escaped)
+        {
+            escaped = false;
+            continue;
+        }
+        if (c == '\\')
+        {
+            escaped = true;
+            continue;
+        }
+        if (c == '{')
+            ++braceDepth;
+        else if (c == '}' && braceDepth > 0)
+            --braceDepth;
+        else if (c == '[')
+            ++bracketDepth;
+        else if (c == ']' && bracketDepth > 0)
+            --bracketDepth;
+        else if (c == target && braceDepth == 0 && bracketDepth == 0)
+            return TECast<int>(i);
+    }
+    return -1;
+}
+
+static TEString StripBalancedWrapper(const TEString &str, char openCh, char closeCh)
+{
+    size_t len = str.Len();
+    if (len < 2 || str[0] != openCh || str[len - 1] != closeCh)
+        return str;
+
+    const char *raw = str.c_str();
+    int depth = 0;
+    bool escaped = false;
+    for (size_t i = 0; i < len; ++i)
+    {
+        char c = raw[i];
+        if (escaped)
+        {
+            escaped = false;
+            continue;
+        }
+        if (c == '\\')
+        {
+            escaped = true;
+            continue;
+        }
+        if (c == openCh)
+            ++depth;
+        else if (c == closeCh)
+        {
+            --depth;
+            if (depth == 0 && i < len - 1)
+                return str; // Closes before end; not a single outer wrapper
+        }
+    }
+    return (depth == 0) ? str.Substr(1, len - 2) : str;
+}
+
+static TEContainerKind ContainerFromString(const TEString &containerStr)
+{
+    if (containerStr.Equals("Array", ESearchCase::IgnoreCase))
+        return TEContainerKind::Array;
+    if (containerStr.Equals("Map", ESearchCase::IgnoreCase))
+        return TEContainerKind::Map;
+    if (containerStr.Equals("Set", ESearchCase::IgnoreCase))
+        return TEContainerKind::Set;
+    return TEContainerKind::Single;
+}
+
+static TEString EncodeFieldTypeSpec(const DataPropertyValue &val)
+{
+    if (val.Container == TEContainerKind::Array || val.Type == EDataPropertyType::Array)
+        return "Array<" + val.GetTypeName() + ">";
+    if (val.Container == TEContainerKind::Set || val.Type == EDataPropertyType::Set)
+        return "Set<" + val.GetTypeName() + ">";
+    if (val.Container == TEContainerKind::Map || val.Type == EDataPropertyType::Map)
+        return "Map<" + val.GetKeyTypeName() + "," + val.GetTypeName() + ">";
+    return val.GetTypeName();
+}
+
+static DataPropertyValue DecodeFieldValue(const TEString &typeSpec, const TEString &valStr)
+{
+    if (typeSpec.StartsWith("Array<") && typeSpec.EndsWith(">"))
+    {
+        TEString innerType = typeSpec.Substr(6, typeSpec.Len() - 7);
+        return DataPropertyValue::FromString(EDataPropertyType::Array, valStr, innerType);
+    }
+    if (typeSpec.StartsWith("Set<") && typeSpec.EndsWith(">"))
+    {
+        TEString innerType = typeSpec.Substr(4, typeSpec.Len() - 5);
+        return DataPropertyValue::FromString(EDataPropertyType::Set, valStr, innerType);
+    }
+    if (typeSpec.StartsWith("Map<") && typeSpec.EndsWith(">"))
+    {
+        TEString inner = typeSpec.Substr(4, typeSpec.Len() - 5);
+        int comma = inner.Find(",");
+        TEString keyType = (comma > 0) ? inner.Left(comma) : TEString("String");
+        TEString valType = (comma > 0) ? inner.Mid(comma + 1) : inner;
+        DataPropertyValue v = DataPropertyValue::FromString(EDataPropertyType::Map, valStr, valType);
+        v.SetKeyTypeName(keyType);
+        return v;
+    }
+    return DataPropertyValue::FromString(DataPropertyValue::TypeFromTypeName(typeSpec), valStr, typeSpec);
+}
+
 TEString DataPropertyValue::ToString() const
 {
     if (Container == TEContainerKind::Array || Type == EDataPropertyType::Array)
     {
-        TEString out;
+        TEString out = "[";
         if (const auto *elems = GetArrayElements())
         {
             for (size_t i = 0; i < elems->Num(); ++i)
@@ -230,12 +429,13 @@ TEString DataPropertyValue::ToString() const
                 out += (*elems)[i].ToString();
             }
         }
+        out += "]";
         return out;
     }
 
     if (Container == TEContainerKind::Map || Type == EDataPropertyType::Map)
     {
-        TEString out;
+        TEString out = "{";
         if (const auto *entries = GetMapEntries())
         {
             for (size_t i = 0; i < entries->Num(); ++i)
@@ -245,11 +445,12 @@ TEString DataPropertyValue::ToString() const
                 out += (*entries)[i].Key.ToString() + "=" + (*entries)[i].Value.ToString();
             }
         }
+        out += "}";
         return out;
     }
     if (Container == TEContainerKind::Set || Type == EDataPropertyType::Set)
     {
-        TEString out;
+        TEString out = "[";
         if (const auto *elems = GetSetElements())
         {
             for (size_t i = 0; i < elems->Num(); ++i)
@@ -259,6 +460,7 @@ TEString DataPropertyValue::ToString() const
                 out += (*elems)[i].ToString();
             }
         }
+        out += "]";
         return out;
     }
 
@@ -275,7 +477,7 @@ TEString DataPropertyValue::ToString() const
     case EDataPropertyType::Bool:
         return BoolVal ? "true" : "false";
     case EDataPropertyType::String:
-        return GetStringVal();
+        return EscapeScalar(GetStringVal());
     case EDataPropertyType::Vector2:
         return TEString::FromFloat(Vec2Val.x) + " " + TEString::FromFloat(Vec2Val.y);
     case EDataPropertyType::Vector3:
@@ -296,7 +498,7 @@ TEString DataPropertyValue::ToString() const
         return GetClassRefName();
     case EDataPropertyType::Struct:
     {
-        TEString out;
+        TEString out = "{";
         if (const auto *fields = GetStructFields())
         {
             bool first = true;
@@ -304,10 +506,11 @@ TEString DataPropertyValue::ToString() const
             {
                 if (!first)
                     out += ";";
-                out += fieldName + ":" + fieldVal.GetTypeName() + ":" + fieldVal.ToString();
+                out += EscapeScalar(fieldName) + ":" + EncodeFieldTypeSpec(fieldVal) + ":" + fieldVal.ToString();
                 first = false;
             }
         }
+        out += "}";
         return out;
     }
     default:
@@ -340,7 +543,7 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
         val.BoolVal = (str == "true" || str == "1");
         break;
     case EDataPropertyType::String:
-        val.SetStringVal(str);
+        val.SetStringVal(UnescapeScalar(str));
         break;
     case EDataPropertyType::Vector2:
     {
@@ -416,20 +619,24 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
     case EDataPropertyType::Struct:
     {
         auto &fields = val.EnsureStructFields();
-        TEArray<TEString> pairs = str.Split(";");
-        for (size_t i = 0; i < pairs.Num(); ++i)
+        TEString inner = StripBalancedWrapper(str, '{', '}');
+        if (!inner.IsEmpty())
         {
-            int c1 = pairs[i].Find(":");
-            if (c1 < 0)
-                continue;
-            TEString fieldName = pairs[i].Left(c1);
-            TEString rest = pairs[i].Mid(c1 + 1);
-            int c2 = rest.Find(":");
-            if (c2 < 0)
-                continue;
-            TEString fieldType = rest.Left(c2);
-            TEString fieldValStr = rest.Mid(c2 + 1);
-            fields[fieldName] = FromString(TypeFromTypeName(fieldType), fieldValStr, fieldType);
+            TEArray<TEString> pairs = SplitTopLevel(inner, ';');
+            for (size_t i = 0; i < pairs.Num(); ++i)
+            {
+                int c1 = FindTopLevel(pairs[i], ':');
+                if (c1 < 0)
+                    continue;
+                TEString fieldName = UnescapeScalar(pairs[i].Left(c1));
+                TEString rest = pairs[i].Mid(c1 + 1);
+                int c2 = FindTopLevel(rest, ':');
+                if (c2 < 0)
+                    continue;
+                TEString fieldType = rest.Left(c2);
+                TEString fieldValStr = rest.Mid(c2 + 1);
+                fields[fieldName] = DecodeFieldValue(fieldType, fieldValStr);
+            }
         }
         break;
     }
@@ -437,9 +644,10 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
     {
         val.Container = TEContainerKind::Array;
         auto &elems = val.EnsureArrayElements();
-        if (!str.IsEmpty())
+        TEString inner = StripBalancedWrapper(str, '[', ']');
+        if (!inner.IsEmpty())
         {
-            TEArray<TEString> items = str.Split(';');
+            TEArray<TEString> items = SplitTopLevel(inner, ';');
             EDataPropertyType elemType = TypeFromTypeName(typeName);
             for (size_t i = 0; i < items.Num(); ++i)
             {
@@ -452,13 +660,14 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
     {
         val.Container = TEContainerKind::Map;
         auto &entries = val.EnsureMapEntries();
-        if (!str.IsEmpty())
+        TEString inner = StripBalancedWrapper(str, '{', '}');
+        if (!inner.IsEmpty())
         {
-            TEArray<TEString> items = str.Split(';');
+            TEArray<TEString> items = SplitTopLevel(inner, ';');
             EDataPropertyType valType = TypeFromTypeName(typeName);
             for (size_t i = 0; i < items.Num(); ++i)
             {
-                int eq = items[i].Find("=");
+                int eq = FindTopLevel(items[i], '=');
                 if (eq < 0)
                     continue;
                 TEString k = items[i].Left(static_cast<size_t>(eq));
@@ -472,9 +681,10 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
     {
         val.Container = TEContainerKind::Set;
         auto &elems = val.EnsureSetElements();
-        if (!str.IsEmpty())
+        TEString inner = StripBalancedWrapper(str, '[', ']');
+        if (!inner.IsEmpty())
         {
-            TEArray<TEString> items = str.Split(';');
+            TEArray<TEString> items = SplitTopLevel(inner, ';');
             EDataPropertyType elemType = TypeFromTypeName(typeName);
             for (size_t i = 0; i < items.Num(); ++i)
             {
@@ -557,16 +767,22 @@ bool DataAsset::LoadFromFile(const TEString &path)
             else if (line.StartsWith("Property: "))
             {
                 TEString content = line.Mid(10);
-                TEArray<TEString> parts = content.Split('|');
+                TEArray<TEString> parts = SplitTopLevel(content, '|');
                 if (parts.Num() >= 4)
                 {
                     // Format: name|TypeName|Container|Value
                     TEString typeName = parts[1];
-                    bool isArray = parts[2].Equals("Array", ESearchCase::IgnoreCase);
-                    EDataPropertyType type =
-                        isArray ? EDataPropertyType::Array : DataPropertyValue::TypeFromTypeName(typeName);
+                    TEContainerKind container = ContainerFromString(parts[2]);
+                    EDataPropertyType type = DataPropertyValue::TypeFromTypeName(typeName);
+                    if (container == TEContainerKind::Array)
+                        type = EDataPropertyType::Array;
+                    else if (container == TEContainerKind::Map)
+                        type = EDataPropertyType::Map;
+                    else if (container == TEContainerKind::Set)
+                        type = EDataPropertyType::Set;
+
                     DataPropertyValue val = DataPropertyValue::FromString(type, parts[3], typeName);
-                    val.Container = isArray ? TEContainerKind::Array : TEContainerKind::Single;
+                    val.Container = container;
                     m_Properties[parts[0]] = val;
                 }
                 else if (parts.Num() == 3)
@@ -888,9 +1104,9 @@ TEString DataAsset::SerializeRowString() const
     {
         if (!first)
             result += "|";
-        result += key;
+        result += EscapeScalar(key);
         result += "=";
-        result += val.GetTypeName();
+        result += EncodeFieldTypeSpec(val);
         result += ":";
         result += val.ToString();
         first = false;
@@ -901,25 +1117,23 @@ TEString DataAsset::SerializeRowString() const
 bool DataAsset::DeserializeRowString(const TEString &rowStr)
 {
     m_Properties.Clear();
-    auto parts = rowStr.Split("|");
+    auto parts = SplitTopLevel(rowStr, '|');
     for (const auto &item : parts)
     {
-        int eqPos = item.Find("=");
+        int eqPos = FindTopLevel(item, '=');
         if (eqPos < 0)
             continue;
 
-        TEString key = item.Left(eqPos);
+        TEString key = UnescapeScalar(item.Left(eqPos));
         TEString remainder = item.Mid(eqPos + 1);
-        int colonPos = remainder.Find(":");
+        int colonPos = FindTopLevel(remainder, ':');
         if (colonPos < 0)
             continue;
 
         TEString typeStr = remainder.Left(colonPos);
         TEString valStr = remainder.Mid(colonPos + 1);
 
-        EDataPropertyType type = DataPropertyValue::TypeFromTypeName(typeStr);
-        DataPropertyValue val = DataPropertyValue::FromString(type, valStr, typeStr);
-        m_Properties[key] = val;
+        m_Properties[key] = DecodeFieldValue(typeStr, valStr);
     }
     return true;
 }

@@ -50,6 +50,7 @@ public:
     virtual TEArray<TEString> GetSupportedImportExtensions() const override { return {".ttf", ".otf"}; }
     virtual bool ImportFromSource(const TEString &sourceFilePath, const struct AssetImportConfig &config,
                                   const TEString &destinationAssetPath) override;
+    virtual bool Reimport(const TEString &assetPath) override;
 
     // Font Atlas Baking
     bool BakeFromTTF(const TEString &ttfPath, float pixelSize = 32.0f, uint32_t atlasWidth = 512,

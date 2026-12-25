@@ -200,20 +200,8 @@ AssetHandle AssetManager::LoadAsset(const TEString &path)
             }
         }
     }
-    else if (ext.Equals(".tetileset", ESearchCase::IgnoreCase))
-    {
-        auto newAsset = CreateFromPrototypeByType("TileSetAsset");
-        if (newAsset && newAsset->LoadFromFile(finalPath))
-        {
-            newAsset->SetHandle(handle);
-            newAsset->SetAssetPath(finalPath);
-            AddAsset(handle, newAsset);
-            return handle;
-        }
-    }
-    else if (ext.Equals(".tetexture", ESearchCase::IgnoreCase) || ext.Equals(".png", ESearchCase::IgnoreCase) ||
-             ext.Equals(".jpg", ESearchCase::IgnoreCase) || ext.Equals(".jpeg", ESearchCase::IgnoreCase) ||
-             ext.Equals(".tga", ESearchCase::IgnoreCase))
+    else if (ext.Equals(".png", ESearchCase::IgnoreCase) || ext.Equals(".jpg", ESearchCase::IgnoreCase) ||
+             ext.Equals(".jpeg", ESearchCase::IgnoreCase) || ext.Equals(".tga", ESearchCase::IgnoreCase))
     {
         auto newAsset = CreateFromPrototypeByType("Texture2D");
         if (newAsset && newAsset->LoadFromFile(finalPath))
@@ -258,6 +246,9 @@ TERef<Asset> AssetManager::CreateFromPrototypeByType(const TEString &assetType)
 
 TEString AssetManager::ParseTeAssetLine1Type(const TEString &filePath)
 {
+    if (filePath.IsEmpty() || !TEFileSystem::Exists(filePath))
+        return "";
+
     TEString detectedType;
     TEFileSystem::ForEachLine(filePath,
                               [&](const TEString &rawLine) -> bool
@@ -268,6 +259,8 @@ TEString AssetManager::ParseTeAssetLine1Type(const TEString &filePath)
                                   if (line.StartsWith("//"))
                                   {
                                       line = line.Substr(2).Trim();
+                                      if (line.StartsWith("@"))
+                                          line = line.Substr(1).Trim();
                                   }
                                   size_t colon = line.Find(":");
                                   if (colon != TEString::npos && colon > 0)
@@ -276,7 +269,8 @@ TEString AssetManager::ParseTeAssetLine1Type(const TEString &filePath)
                                       TEString val = line.Substr(colon + 1).Trim();
                                       if (key.Equals("AssetType", ESearchCase::IgnoreCase) && !val.IsEmpty())
                                           detectedType = val;
-                                      else
+                                      else if (!key.IsEmpty() && !key.StartsWith("{") && !key.StartsWith("\"") &&
+                                               !key.StartsWith("#"))
                                           detectedType = key;
                                   }
                                   return false; // Stop after first non-empty line
@@ -652,39 +646,27 @@ bool AssetManager::ReimportAsset(const TEString &assetPath)
     if (!TEFileSystem::Exists(assetPath))
         return false;
 
-    TEString ext = assetPath.GetExtension();
-    if (ext.Equals(".tetexture", ESearchCase::IgnoreCase))
+    TEString line1Type = ParseTeAssetLine1Type(assetPath);
+    TERef<Asset> asset = !line1Type.IsEmpty() ? CreateFromPrototypeByType(line1Type) : nullptr;
+    if (!asset && !line1Type.IsEmpty())
+        asset = CreateFromPrototypeByType(line1Type + "Asset");
+
+    if (asset)
     {
-        auto tex = CreateRef<Texture>();
-        TextureSerializer serializer(tex);
-        if (serializer.Deserialize(assetPath))
+        if (!asset->Reimport(assetPath))
+            return false;
+
+        // Refresh any cached loaded asset matching this path
+        TEString normTarget = assetPath.LexicallyNormal();
+        for (auto &pair : s_LoadedAssets)
         {
-            // Re-apply to any cached loaded asset
-            for (auto &pair : s_LoadedAssets)
+            if (pair.second && pair.second->GetAssetPath().LexicallyNormal() == normTarget)
             {
-                if (pair.second && pair.second->GetAssetPath() == assetPath)
-                {
-                    pair.second->LoadFromFile(assetPath);
-                }
-            }
-            TE_CORE_INFO("AssetManager: Successfully reimported texture '{0}'", assetPath.c_str());
-            return true;
-        }
-    }
-    else if (ext.Equals(".tefont", ESearchCase::IgnoreCase))
-    {
-        auto font = CreateRef<FontAsset>();
-        if (font->LoadFromFile(assetPath))
-        {
-            TEString src = font->GetSourcePath();
-            if (!src.empty() && TEFileSystem::Exists(src))
-            {
-                font->BakeFromTTF(src, font->GetPixelSize(), font->GetAtlasWidth(), font->GetAtlasHeight());
-                font->SaveToFile(assetPath);
-                TE_CORE_INFO("AssetManager: Successfully reimported font '{0}'", assetPath.c_str());
-                return true;
+                pair.second->LoadFromFile(assetPath);
             }
         }
+        TE_CORE_INFO("AssetManager: Successfully reimported '{0}' ({1})", assetPath.c_str(), line1Type.c_str());
+        return true;
     }
 
     return true;

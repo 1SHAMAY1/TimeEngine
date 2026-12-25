@@ -382,11 +382,11 @@ bool UIAsset::SaveToFile(const TEString &path)
 void UIAsset::OnContentBrowserCreate(const TEString &path)
 {
     TEString baseName = "NewUI";
-    TEString finalPath = path / (baseName + ".teui");
+    TEString finalPath = path / (baseName + ".teasset");
     int counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
-        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teui");
+        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
     }
 
     UIWidgetNodeDef rootBorder;
@@ -433,7 +433,7 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree(int recursionDepth, const TESet<T
         const auto &def = m_Nodes[i];
         TERef<UIWidget> widget = nullptr;
 
-        // Composable UserWidget (.teui inside .teui) with CDO -> Instance Override separation & cycle guard
+        // Composable UserWidget (UIAsset inside UIAsset) with CDO -> Instance Override separation & cycle guard
         if (!def.SubWidgetAssetPath.IsEmpty())
         {
             bool hasCycle = (visitedPaths && visitedPaths->Contains(def.SubWidgetAssetPath));
@@ -574,7 +574,7 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree(int recursionDepth, const TESet<T
         if (vm)
             result->SetViewModel(vm);
 
-        // Bind any optional attached ViewModels (.tevm assets or C++ TEViewModel subclasses)
+        // Bind any optional attached ViewModels (ViewModelAsset .teasset or C++ TEViewModel subclasses)
         for (size_t i = 0; i < m_AttachedViewModels.Num(); ++i)
         {
             const auto &vmr = m_AttachedViewModels[i];
