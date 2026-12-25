@@ -11,7 +11,12 @@ local AISlopRule           = dofile(rulesDir .. "/Rules/AISlopRule.lua")
 local CopyrightDetectorRule = dofile(rulesDir .. "/Rules/CopyrightDetectorRule.lua")
 local VendorLeakageRule    = dofile(rulesDir .. "/Rules/VendorLeakageRule.lua")
 
-local function getSourceFiles()
+newoption {
+    trigger     = "changed-only",
+    description = "Only scan newly edited, added, or untracked source files (via git)"
+}
+
+local function getAllSourceFiles()
     local sourcePatterns = {
         rootDir .. "/Engine/Source/Runtime/**.h",
         rootDir .. "/Engine/Source/Runtime/**.hpp",
@@ -46,6 +51,106 @@ local function getSourceFiles()
         end
     end
     return allFiles
+end
+
+local function collectGitPaths(output, targetSet, gitRoot)
+    if not output or #output == 0 then
+        return
+    end
+    for line in output:gmatch("[^\r\n]+") do
+        local trimmed = line:gsub("^%s*(.-)%s*$", "%1")
+        if #trimmed >= 2 and trimmed:sub(1, 1) == '"' and trimmed:sub(-1) == '"' then
+            trimmed = trimmed:sub(2, -2)
+        end
+        if #trimmed > 0 then
+            local fullPath = path.normalize(gitRoot .. "/" .. trimmed)
+            targetSet[fullPath] = true
+        end
+    end
+end
+
+local function getGitChangedFiles()
+    local nullRedirect = os.ishost("windows") and " 2>NUL" or " 2>/dev/null"
+
+    local topLevel, topCode = os.outputof(string.format('git -C "%s" rev-parse --show-toplevel%s', rootDir, nullRedirect))
+    if topCode ~= 0 or not topLevel then
+        return nil
+    end
+    topLevel = topLevel:gsub("^%s*(.-)%s*$", "%1")
+    if #topLevel == 0 then
+        return nil
+    end
+    topLevel = path.normalize(topLevel)
+
+    local changed = {}
+
+    local _, headCode = os.outputof(string.format('git -C "%s" rev-parse --verify HEAD%s', topLevel, nullRedirect))
+    if headCode == 0 then
+        local diffOut, diffCode = os.outputof(string.format('git -C "%s" -c core.quotepath=false diff --name-only --diff-filter=ACMRTUXB HEAD%s', topLevel, nullRedirect))
+        if diffCode ~= 0 then
+            return nil
+        end
+        collectGitPaths(diffOut, changed, topLevel)
+
+        local cachedOut, cachedCode = os.outputof(string.format('git -C "%s" -c core.quotepath=false diff --cached --name-only --diff-filter=ACMRTUXB HEAD%s', topLevel, nullRedirect))
+        if cachedCode ~= 0 then
+            return nil
+        end
+        collectGitPaths(cachedOut, changed, topLevel)
+    else
+        local cachedOut, cachedCode = os.outputof(string.format('git -C "%s" -c core.quotepath=false diff --cached --name-only --diff-filter=ACMRTUXB%s', topLevel, nullRedirect))
+        if cachedCode ~= 0 then
+            return nil
+        end
+        collectGitPaths(cachedOut, changed, topLevel)
+
+        local diffOut, diffCode = os.outputof(string.format('git -C "%s" -c core.quotepath=false diff --name-only --diff-filter=ACMRTUXB%s', topLevel, nullRedirect))
+        if diffCode ~= 0 then
+            return nil
+        end
+        collectGitPaths(diffOut, changed, topLevel)
+    end
+
+    local untrackedOut, untrackedCode = os.outputof(string.format('git -C "%s" -c core.quotepath=false ls-files --others --exclude-standard%s', topLevel, nullRedirect))
+    if untrackedCode ~= 0 then
+        return nil
+    end
+    collectGitPaths(untrackedOut, changed, topLevel)
+
+    return changed
+end
+
+local function getSourceFiles()
+    local allFiles = getAllSourceFiles()
+    if not _OPTIONS["changed-only"] then
+        return allFiles
+    end
+
+    local changedSet = getGitChangedFiles()
+    if not changedSet then
+        print("  [Note] --changed-only: git unavailable or not in a git repository; falling back to scanning all source files.")
+        return allFiles
+    end
+
+    local isWindows = os.ishost("windows")
+    local lowerMap = nil
+    if isWindows then
+        lowerMap = {}
+        for f, _ in pairs(allFiles) do
+            lowerMap[f:lower()] = f
+        end
+    end
+
+    local filtered = {}
+    for changedPath, _ in pairs(changedSet) do
+        if allFiles[changedPath] then
+            filtered[changedPath] = true
+        elseif isWindows and lowerMap[changedPath:lower()] then
+            filtered[lowerMap[changedPath:lower()]] = true
+        end
+    end
+
+    return filtered
 end
 
 local function printViolations(list)

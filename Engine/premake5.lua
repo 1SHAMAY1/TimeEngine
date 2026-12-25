@@ -259,8 +259,12 @@ project "Engine"
         "%{IncludeDir.ThirdParty_volk}",
         "%{IncludeDir.ThirdParty_OpenGLES}",
         "%{IncludeDir.ThirdParty_miniaudio}",
-        "%{IncludeDir.ThirdParty_md4c}"
+        "%{IncludeDir.ThirdParty_md4c}",
+        wksRoot .. "/ThirdParty/minimp4",
+        wksRoot .. "/ThirdParty/openh264/codec/api"
     }
+
+    defines { "TE_HAS_OPENH264_MP4" }
 
     externalincludedirs {
         "%{IncludeDir.ThirdParty_ImGui}",
@@ -273,6 +277,8 @@ project "Engine"
         "%{IncludeDir.ThirdParty_Velox}",
         "%{IncludeDir.ThirdParty_Vulkan}",
         "%{IncludeDir.ThirdParty_md4c}",
+        wksRoot .. "/ThirdParty/minimp4",
+        wksRoot .. "/ThirdParty/openh264/codec/api",
         "%{IncludeDir.ThirdParty_volk}",
         "%{IncludeDir.ThirdParty_OpenGLES}",
         "%{IncludeDir.ThirdParty_miniaudio}"
@@ -295,7 +301,8 @@ project "Engine"
     links {
         "Customizable_Logger",
         "Velox",
-        "glfw3"
+        "glfw3",
+        "openh264"
     }
 
     local uiBackend = _OPTIONS["ui-backend"] or "all"
