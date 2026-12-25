@@ -205,11 +205,22 @@ void WriteModuleManifest(const TEHTConfig &cfg, const std::vector<std::string> &
     std::ostringstream out;
     out << "// Auto-generated module manifest by TEHT (TimeEngine Header Tool). Do not edit manually.\n";
     out << "// Includes one organized .gen.cpp file per reflected header.\n";
-    out << "#include \"PreRequisites.h\"\n\n";
+    out << "#include \"PreRequisites.h\"\n";
+    out << "#include \"Reflection/TEReflection.hpp\"\n\n";
     for (const auto &rel : sorted)
     {
         out << "#include \"" << cfg.ModuleName << "/" << rel << "\"\n";
     }
+
+    out << "\n#ifdef TE_PLATFORM_WINDOWS\n";
+    out << "#define TEHT_MODULE_EXPORT extern \"C\" __declspec(dllexport)\n";
+    out << "#else\n";
+    out << "#define TEHT_MODULE_EXPORT extern \"C\" __attribute__((visibility(\"default\")))\n";
+    out << "#endif\n\n";
+    out << "TEHT_MODULE_EXPORT void TEHT_UnregisterModule_" << cfg.ModuleName << "()\n";
+    out << "{\n";
+    out << "    TEReflectionRegistry::Get().UnregisterByOwner(\"" << cfg.ModuleName << "\");\n";
+    out << "}\n";
 
     const fs::path manifestPath = cfg.OutputDir / (cfg.ModuleName + ".gen.cpp");
     WriteFileIfChanged(manifestPath, out.str());

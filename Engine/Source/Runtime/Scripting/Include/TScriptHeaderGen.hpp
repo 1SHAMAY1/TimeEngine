@@ -13,10 +13,13 @@ public:
     static bool GenerateForProgram(const TScriptProgram &program, const TEString &outputHeaderPath);
     static bool GenerateForEnum(const TEReflectedEnum &en, const TEString &outputHeaderPath);
     static bool GenerateForStruct(const TEStruct &st, const TEString &outputHeaderPath);
+    static bool GenerateIndexHeader(const TEArray<TEString> &generatedHeaderNames, const TEString &indexHeaderPath);
+    static bool GenerateForDirectory(const TEString &scriptsDir, const TEString &outputDir,
+                                     TEArray<TEString> *outGeneratedHeaders = nullptr);
 
     static TEString MapTypeToCpp(const TEString &typeName, TEContainerKind container = TEContainerKind::Single);
+    static uint64_t HashContent(const TEString &content);
 
 private:
-    static uint64_t HashContent(const TEString &content);
     static bool WriteIfChanged(const TEString &path, const TEString &content);
 };

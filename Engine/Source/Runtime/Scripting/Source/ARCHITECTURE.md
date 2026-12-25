@@ -72,6 +72,12 @@ flowchart TD
 * Subclasses `Asset` with extension `.tscript`.
 * Manages `Recompile()` logic and syntax error diagnostics.
 
+### 7. Bidirectional C++ Interop (`TScriptHeaderGen` & `TEHashId`)
+* Files: [`TScriptHeaderGen.hpp`](../Include/TScriptHeaderGen.hpp), [`TScriptHeaderGen.cpp`](TScriptHeaderGen.cpp)
+* Generates lightweight, pure-TimeEngine `.generated.hpp` wrappers (`*View` classes, enums, structs) and `GeneratedIndex.hpp` (`GenerateIndexHeader`, `GenerateForDirectory`).
+* Emits compile-time 64-bit FNV-1a hash IDs (`kHash_<Name>`) for properties and methods, pairing with `TEProperty::GetNameHash()` and `TEClass::FindPropertyIndexByHash(...)` for O(1) lookups.
+* Hash-gated via `WriteIfChanged` so unchanged scripts never touch disk or trigger C++ recompilation.
+
 ---
 
 ## ⏱️ Time Rewind & Determinism Architecture

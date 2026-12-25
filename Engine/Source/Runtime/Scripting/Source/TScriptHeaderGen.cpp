@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "TScriptHeaderGen.hpp"
+#include "TScriptParser.hpp"
 #include "Utils/TEFileSystem.hpp"
 
 uint64_t TScriptHeaderGen::HashContent(const TEString &content)
@@ -159,6 +160,9 @@ bool TScriptHeaderGen::GenerateForProgram(const TScriptProgram &program, const T
             {
                 auto prop = StaticCastRef<PropertyDeclNode>(member);
                 TEString cppType = MapTypeToCpp(prop->type);
+                uint64_t nameHash = HashContent(prop->name);
+                out += "    static constexpr uint64_t kHash_" + prop->name + " = " + TEString::FromUInt64(nameHash) +
+                       "ULL;\n";
                 out += "    " + cppType + " Get_" + prop->name + "() const { return TEValueConverter<" + cppType +
                        ">::FromValue(m_Inst->GetPropertyValue(\"" + prop->name + "\")); }\n";
                 out += "    void Set_" + prop->name + "(const " + cppType + " &v) { m_Inst->SetPropertyValue(\"" +
@@ -167,6 +171,9 @@ bool TScriptHeaderGen::GenerateForProgram(const TScriptProgram &program, const T
             else if (member->type == ASTNodeType::EventFunc)
             {
                 auto evt = StaticCastRef<EventFuncNode>(member);
+                uint64_t fnHash = HashContent(evt->eventName);
+                out += "    static constexpr uint64_t kHash_" + evt->eventName + " = " + TEString::FromUInt64(fnHash) +
+                       "ULL;\n";
                 out += "    TScriptValue Call_" + evt->eventName +
                        "(TESpan<const TScriptValue> args = {}) { return m_Inst->CallFunction(\"" + evt->eventName +
                        "\", args); }\n";
@@ -177,4 +184,60 @@ bool TScriptHeaderGen::GenerateForProgram(const TScriptProgram &program, const T
     }
 
     return WriteIfChanged(outputHeaderPath, out);
+}
+
+bool TScriptHeaderGen::GenerateIndexHeader(const TEArray<TEString> &generatedHeaderNames,
+                                           const TEString &indexHeaderPath)
+{
+    TEString out;
+    out += "#pragma once\n// Auto-generated index by TScriptHeaderGen — do not edit manually.\n";
+    for (size_t i = 0; i < generatedHeaderNames.Num(); ++i)
+    {
+        if (!generatedHeaderNames[i].IsEmpty())
+            out += "#include \"" + generatedHeaderNames[i] + "\"\n";
+    }
+    return WriteIfChanged(indexHeaderPath, out);
+}
+
+bool TScriptHeaderGen::GenerateForDirectory(const TEString &scriptsDir, const TEString &outputDir,
+                                            TEArray<TEString> *outGeneratedHeaders)
+{
+    if (scriptsDir.IsEmpty() || outputDir.IsEmpty() || !TEFileSystem::Exists(scriptsDir))
+        return false;
+
+    TEFileSystem::CreateDirectories(outputDir);
+    TEArray<TEString> scriptFiles = TEFileSystem::GetFiles(scriptsDir, ".tscript", true);
+    TEArray<TEString> headerNames;
+    bool allOk = true;
+
+    for (size_t i = 0; i < scriptFiles.Num(); ++i)
+    {
+        const TEString &scriptPath = scriptFiles[i];
+        TEString src = TEFileSystem::ReadAllText(scriptPath);
+        TScriptProgram program;
+        if (!TScriptParser::ValidateSource(src, nullptr, &program))
+        {
+            allOk = false;
+            continue;
+        }
+
+        TEString baseName = scriptPath.GetStem();
+        TEString headerFileName = baseName + ".generated.hpp";
+        TEString outPath = outputDir / headerFileName;
+        if (GenerateForProgram(program, outPath))
+        {
+            headerNames.Add(headerFileName);
+            if (outGeneratedHeaders)
+                outGeneratedHeaders->Add(outPath);
+        }
+        else
+        {
+            allOk = false;
+        }
+    }
+
+    if (!GenerateIndexHeader(headerNames, outputDir / "GeneratedIndex.hpp"))
+        allOk = false;
+
+    return allOk;
 }

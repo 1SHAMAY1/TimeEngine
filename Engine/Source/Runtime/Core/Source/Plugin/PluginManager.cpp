@@ -39,6 +39,17 @@
 #endif
 #endif
 
+static TEString GetSharedLibraryExtension()
+{
+#ifdef TE_PLATFORM_WINDOWS
+    return ".dll";
+#elif defined(__APPLE__)
+    return ".dylib";
+#else
+    return ".so";
+#endif
+}
+
 static TEString GetSharedLibraryName(const TEString &name)
 {
 #ifdef TE_PLATFORM_WINDOWS
@@ -49,6 +60,63 @@ static TEString GetSharedLibraryName(const TEString &name)
     return TEString("lib") + name + ".so";
 #endif
 }
+
+#ifdef TE_PLATFORM_WINDOWS
+using DynamicLibHandle = HMODULE;
+#else
+using DynamicLibHandle = void *;
+#endif
+
+static DynamicLibHandle OpenDynamicLib(const TEString &path)
+{
+#ifdef TE_PLATFORM_WINDOWS
+    return LoadLibraryA(path.c_str());
+#else
+    return dlopen(path.c_str(), RTLD_NOW);
+#endif
+}
+
+static void *GetDynamicLibSymbol(DynamicLibHandle handle, const char *symbol)
+{
+    if (!handle || !symbol)
+        return nullptr;
+#ifdef TE_PLATFORM_WINDOWS
+    return reinterpret_cast<void *>(GetProcAddress(handle, symbol));
+#else
+    return dlsym(handle, symbol);
+#endif
+}
+
+static void CloseDynamicLib(DynamicLibHandle handle)
+{
+    if (!handle)
+        return;
+#ifdef TE_PLATFORM_WINDOWS
+    FreeLibrary(handle);
+#else
+    dlclose(handle);
+#endif
+}
+
+static TEString GetDynamicLibError()
+{
+#ifdef TE_PLATFORM_WINDOWS
+    return TEString::FromUInt64(static_cast<uint64_t>(GetLastError()));
+#else
+    const char *err = dlerror();
+    return err ? TEString(err) : TEString("unknown dlerror");
+#endif
+}
+
+static void CleanupShadowCopy(const TEString &shadowLibPath, const TEString &shadowPdbPath)
+{
+    if (!shadowLibPath.IsEmpty() && TEFileSystem::Exists(shadowLibPath))
+        TEFileSystem::Remove(shadowLibPath);
+    if (!shadowPdbPath.IsEmpty() && TEFileSystem::Exists(shadowPdbPath))
+        TEFileSystem::Remove(shadowPdbPath);
+}
+
+static TEAtomic<uint64_t> s_ShadowCopyCounter{1};
 
 static TEString ResolvePluginLibraryPath(const PluginInfo &info, const TEString &descriptorPath)
 {
@@ -449,9 +517,10 @@ void PluginManager::Shutdown()
     {
         if (inst.Module)
         {
-            FreeLibrary(inst.Module);
+            CloseDynamicLib(inst.Module);
             inst.Module = nullptr;
         }
+        CleanupShadowCopy(inst.ShadowLibraryPath, inst.ShadowPdbPath);
     }
     s_LoadedPluginInstances.Clear();
     s_NextLoadIndex = 0;
@@ -735,15 +804,19 @@ void PluginManager::LoadPlugin(const TEString &pluginDescriptorPath)
     struct PluginReflectionScope
     {
         TEString PrevCompOwner;
+        TEString PrevRefOwner;
         explicit PluginReflectionScope(const TEString &pluginName)
         {
             TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(true);
+            PrevRefOwner = TEReflectionRegistry::Get().GetRegistrationOwner();
+            TEReflectionRegistry::Get().SetRegistrationOwner(pluginName);
             PrevCompOwner = ComponentRegistry::Get().GetCurrentRegistrationPlugin();
             ComponentRegistry::Get().SetCurrentRegistrationPlugin(pluginName);
         }
         ~PluginReflectionScope()
         {
             ComponentRegistry::Get().SetCurrentRegistrationPlugin(PrevCompOwner);
+            TEReflectionRegistry::Get().SetRegistrationOwner(PrevRefOwner);
             TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false);
         }
     } reflectionScope(info.Name);
@@ -774,27 +847,29 @@ void PluginManager::LoadPlugin(const TEString &pluginDescriptorPath)
         return;
     }
 
-    TE_CORE_INFO("Loading plugin library: ", info.LibraryPath);
-#ifdef TE_PLATFORM_WINDOWS
-    HMODULE module = LoadLibraryA(info.LibraryPath.c_str());
-#else
-    void *module = dlopen(info.LibraryPath.c_str(), RTLD_NOW);
-#endif
+    TEString shadowLibPath;
+    TEString shadowPdbPath;
+    TEString loadTargetPath = info.LibraryPath;
+    if (CreateShadowLibraryCopy(info.LibraryPath, info.Name, shadowLibPath, &shadowPdbPath))
+    {
+        loadTargetPath = shadowLibPath;
+    }
+
+    TE_CORE_INFO("Loading plugin library: ", loadTargetPath);
+    DynamicLibHandle module = OpenDynamicLib(loadTargetPath);
     if (!module)
     {
-#ifdef TE_PLATFORM_WINDOWS
-        TE_CORE_ERROR("Failed to load plugin DLL: ", info.LibraryPath, ". Error code: ", GetLastError());
-#else
-        TE_CORE_ERROR("Failed to load plugin: ", info.LibraryPath, ". Error: ", dlerror());
-#endif
+        TE_CORE_ERROR("Failed to load plugin library: ", loadTargetPath, ". Error: ", GetDynamicLibError());
+        CleanupShadowCopy(shadowLibPath, shadowPdbPath);
         return;
     }
 
-    auto createFn = (CreatePluginFn)GetProcAddress(module, "CreatePluginInstance");
+    auto createFn = reinterpret_cast<CreatePluginFn>(GetDynamicLibSymbol(module, "CreatePluginInstance"));
     if (!createFn)
     {
-        TE_CORE_ERROR("Failed to find CreatePluginInstance symbol in DLL: ", info.LibraryPath);
-        FreeLibrary(module);
+        TE_CORE_ERROR("Failed to find CreatePluginInstance symbol in library: ", loadTargetPath);
+        CloseDynamicLib(module);
+        CleanupShadowCopy(shadowLibPath, shadowPdbPath);
         return;
     }
 
@@ -803,13 +878,16 @@ void PluginManager::LoadPlugin(const TEString &pluginDescriptorPath)
     if (!instance)
     {
         TE_CORE_ERROR("CreatePluginInstance returned nullptr for plugin: ", info.Name);
-        FreeLibrary(module);
+        CloseDynamicLib(module);
+        CleanupShadowCopy(shadowLibPath, shadowPdbPath);
         return;
     }
 
     LoadedPluginInstance loaded;
     loaded.Info = info;
     loaded.Module = module;
+    loaded.ShadowLibraryPath = shadowLibPath;
+    loaded.ShadowPdbPath = shadowPdbPath;
     loaded.Instance = instance;
 
     {
@@ -841,8 +919,17 @@ void PluginManager::UnloadPlugin(const TEString &name)
             GameplayMessageBus::Get().UnsubscribeByOwner(name);
             if (s_LoadedPluginInstances[i].Module)
             {
-                TEReflectionRegistry::Get().ClearPluginRegistrations();
-                FreeLibrary(s_LoadedPluginInstances[i].Module);
+                using UnregisterFn = void (*)();
+                TEString unregSym = TEString("TEHT_UnregisterModule_") + name;
+                auto unregFn =
+                    reinterpret_cast<UnregisterFn>(GetDynamicLibSymbol(s_LoadedPluginInstances[i].Module, unregSym.c_str()));
+                if (unregFn)
+                    unregFn();
+
+                TEReflectionRegistry::Get().UnregisterByOwner(name);
+                CloseDynamicLib(s_LoadedPluginInstances[i].Module);
+                CleanupShadowCopy(s_LoadedPluginInstances[i].ShadowLibraryPath,
+                                  s_LoadedPluginInstances[i].ShadowPdbPath);
             }
             s_LoadedPluginInstances.RemoveAt(i);
             break;
@@ -857,6 +944,84 @@ void PluginManager::UnloadPlugin(const TEString &name)
             break;
         }
     }
+}
+
+bool PluginManager::CreateShadowLibraryCopy(const TEString &sourceLibPath, const TEString &moduleName,
+                                            TEString &outShadowLibPath, TEString *outShadowPdbPath)
+{
+    if (sourceLibPath.IsEmpty() || !TEFileSystem::Exists(sourceLibPath))
+        return false;
+
+    TEString parentDir = sourceLibPath.GetParentPath();
+    TEString hotDir = parentDir / ".hot";
+    TEFileSystem::CreateDirectories(hotDir);
+
+    uint64_t stamp = s_ShadowCopyCounter.fetch_add(1);
+    TEString ext = GetSharedLibraryExtension();
+    TEString cleanMod = moduleName.IsEmpty() ? sourceLibPath.GetStem() : moduleName;
+    outShadowLibPath = hotDir / (cleanMod + "_" + TEString::FromUInt64(stamp) + ext);
+
+    if (!TEFileSystem::CopyFile(sourceLibPath, outShadowLibPath, true))
+    {
+        outShadowLibPath = "";
+        return false;
+    }
+
+#ifdef TE_PLATFORM_WINDOWS
+    TEString srcPdb = parentDir / (sourceLibPath.GetStem() + ".pdb");
+    if (outShadowPdbPath)
+    {
+        if (TEFileSystem::Exists(srcPdb))
+        {
+            TEString dstPdb = hotDir / (cleanMod + "_" + TEString::FromUInt64(stamp) + ".pdb");
+            if (TEFileSystem::CopyFile(srcPdb, dstPdb, true))
+                *outShadowPdbPath = dstPdb;
+        }
+    }
+#else
+    (void)outShadowPdbPath;
+#endif
+    return true;
+}
+
+bool PluginManager::ReloadNativePlugin(const TEString &name)
+{
+    TEString descriptorPath;
+    {
+        TELockGuard<TEMutex> lock(s_PluginManagerMutex);
+        for (const auto &inst : s_LoadedPluginInstances)
+        {
+            if (inst.Info.Name == name)
+            {
+                descriptorPath = inst.Info.Path;
+                break;
+            }
+        }
+    }
+
+    if (descriptorPath.IsEmpty())
+    {
+        for (const auto &info : s_DiscoveredPlugins)
+        {
+            if (info.Name == name)
+            {
+                descriptorPath = info.Path;
+                break;
+            }
+        }
+    }
+
+    if (descriptorPath.IsEmpty() || !TEFileSystem::Exists(descriptorPath))
+    {
+        TE_CORE_ERROR("ReloadNativePlugin: Descriptor not found for plugin '", name, "'.");
+        return false;
+    }
+
+    if (IsPluginLoaded(name))
+        UnloadPlugin(name);
+
+    LoadPlugin(descriptorPath);
+    return IsPluginLoaded(name);
 }
 
 bool PluginManager::IsPluginEnabled(const TEString &name)
@@ -992,7 +1157,11 @@ bool PluginManager::CreateUserPlugin(const TEString &pluginsRootDir, const TEStr
     descContent += "Author: " + resolvedAuthor + "\n";
     descContent += "Description: " + resolvedDesc + "\n";
     descContent += "Type: " + resolvedType + "\n";
-    if (resolvedType.Equals("Script", ESearchCase::IgnoreCase))
+    const bool isScript = resolvedType.Equals("Script", ESearchCase::IgnoreCase);
+    const bool isNative = resolvedType.Equals("Native", ESearchCase::IgnoreCase);
+    const bool isHybrid = resolvedType.Equals("Hybrid", ESearchCase::IgnoreCase);
+
+    if (isScript || isHybrid)
     {
         descContent += "EntryScript: Scripts/plugin_main.teasset\n";
     }
@@ -1017,7 +1186,7 @@ bool PluginManager::CreateUserPlugin(const TEString &pluginsRootDir, const TEStr
         TEFileSystem::WriteAllText(pluginDir / "Components" / (compName + ".teasset"), compSchema);
     }
 
-    if (resolvedType.Equals("Script", ESearchCase::IgnoreCase))
+    if (isScript || isHybrid)
     {
         TEString scriptSrc;
         scriptSrc += "// @AssetType: TScript\n";
@@ -1025,6 +1194,40 @@ bool PluginManager::CreateUserPlugin(const TEString &pluginsRootDir, const TEStr
         scriptSrc += "    broadcast_message(\"Plugin.Loaded\", \"" + cleanName + "\")\n";
         scriptSrc += "}\n";
         TEFileSystem::WriteAllText(pluginDir / "Scripts/plugin_main.teasset", scriptSrc);
+    }
+
+    if (isNative || isHybrid)
+    {
+        TEFileSystem::CreateDirectories(pluginDir / "Include");
+        TEFileSystem::CreateDirectories(pluginDir / "Source");
+
+        TEString hdrSrc;
+        hdrSrc += "#pragma once\n";
+        hdrSrc += "#include \"Plugin/IPlugin.hpp\"\n\n";
+        hdrSrc += "class " + cleanName + " : public IPlugin\n";
+        hdrSrc += "{\npublic:\n";
+        hdrSrc += "    void OnLoad() override;\n";
+        hdrSrc += "    void OnUnload() override;\n";
+        hdrSrc += "    TEString GetName() const override { return \"" + cleanName + "\"; }\n";
+        hdrSrc += "    TEString GetVersion() const override { return \"1.0.0\"; }\n";
+        hdrSrc += "    TEString GetAuthor() const override { return \"" + resolvedAuthor + "\"; }\n";
+        hdrSrc += "    TEString GetDescription() const override { return \"" + resolvedDesc + "\"; }\n";
+        hdrSrc += "};\n";
+        TEFileSystem::WriteAllText(pluginDir / "Include" / (cleanName + ".hpp"), hdrSrc);
+
+        TEString cppSrc;
+        cppSrc += "#include \"PreRequisites.h\"\n";
+        cppSrc += "#include \"" + cleanName + ".hpp\"\n\n";
+        cppSrc += "void " + cleanName + "::OnLoad()\n";
+        cppSrc += "{\n";
+        cppSrc += "    TE_CORE_INFO(\"Loaded plugin: " + cleanName + "\");\n";
+        cppSrc += "}\n\n";
+        cppSrc += "void " + cleanName + "::OnUnload()\n";
+        cppSrc += "{\n";
+        cppSrc += "    TE_CORE_INFO(\"Unloaded plugin: " + cleanName + "\");\n";
+        cppSrc += "}\n\n";
+        cppSrc += "TE_REGISTER_PLUGIN(" + cleanName + ")\n";
+        TEFileSystem::WriteAllText(pluginDir / "Source" / (cleanName + ".cpp"), cppSrc);
     }
 
     AddCustomSearchDirectory(pluginsRootDir);

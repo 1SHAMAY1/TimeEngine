@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PreRequisites.h"
+#include "CLI/CLIRegistry.hpp"
 #include "EngineTypes/TEString.hpp"
 
 struct LaunchArgs
@@ -29,73 +30,41 @@ struct LaunchArgs
 
     static void Parse(int argc, char **argv)
     {
-        LaunchArgs &args = Get();
-        for (int i = 1; i < argc; ++i)
-        {
-            if (!argv[i])
-                continue;
+        const uint32 mask = TECast<uint32>(ECLITargetApp::Runtime);
+        CLIRegistry &cli = CLIRegistry::Get();
+        cli.RegisterCommonFlags();
+        cli.RegisterFlag({"game", "", "Launch in standalone game mode", "false", ECLIFlagType::Bool, mask});
+        cli.RegisterFlag({"server", "", "Launch as dedicated server", "false", ECLIFlagType::Bool, mask});
+        cli.RegisterFlag({"listen", "", "Launch as listen server", "false", ECLIFlagType::Bool, mask});
+        cli.RegisterFlag({"connect", "", "Server address to connect to", "", ECLIFlagType::String, mask});
+        cli.RegisterFlag({"port", "", "Server port", "7777", ECLIFlagType::Int, mask});
+        cli.RegisterFlag({"project", "", "Project path (.teproj)", "", ECLIFlagType::String, mask});
+        cli.RegisterFlag({"scene", "", "Initial scene path (.teasset)", "", ECLIFlagType::String, mask});
+        cli.RegisterFlag({"title", "", "Window title override", "", ECLIFlagType::String, mask});
+        cli.RegisterFlag({"winx", "", "Window X position", "-1", ECLIFlagType::Int, mask});
+        cli.RegisterFlag({"winy", "", "Window Y position", "-1", ECLIFlagType::Int, mask});
+        cli.RegisterFlag({"winw", "", "Window width", "0", ECLIFlagType::Int, mask});
+        cli.RegisterFlag({"winh", "", "Window height", "0", ECLIFlagType::Int, mask});
+        cli.RegisterFlag({"simping", "", "Simulated network latency (ms)", "0", ECLIFlagType::Float, mask});
+        cli.RegisterFlag({"simjitter", "", "Simulated network jitter (ms)", "0", ECLIFlagType::Float, mask});
+        cli.RegisterFlag({"simloss", "", "Simulated packet loss (%)", "0", ECLIFlagType::Float, mask});
 
-            TEString token(argv[i]);
-            if (token == "--game")
-            {
-                args.IsGameMode = true;
-            }
-            else if (token == "--server")
-            {
-                args.IsDedicatedServer = true;
-            }
-            else if (token == "--listen")
-            {
-                args.IsListenServer = true;
-            }
-            else if (token == "--connect" && i + 1 < argc)
-            {
-                args.ConnectAddress = TEString(argv[++i]);
-            }
-            else if (token == "--port" && i + 1 < argc)
-            {
-                args.ServerPort = (uint16_t)TEString(argv[++i]).ToInt();
-            }
-            else if (token == "--project" && i + 1 < argc)
-            {
-                args.ProjectPath = TEString(argv[++i]);
-            }
-            else if (token == "--scene" && i + 1 < argc)
-            {
-                args.ScenePath = TEString(argv[++i]);
-            }
-            else if (token == "--title" && i + 1 < argc)
-            {
-                args.WindowTitle = TEString(argv[++i]);
-            }
-            else if (token == "--winx" && i + 1 < argc)
-            {
-                args.WindowX = (int32_t)TEString(argv[++i]).ToInt();
-            }
-            else if (token == "--winy" && i + 1 < argc)
-            {
-                args.WindowY = (int32_t)TEString(argv[++i]).ToInt();
-            }
-            else if (token == "--winw" && i + 1 < argc)
-            {
-                args.WindowWidth = (uint32_t)TEString(argv[++i]).ToInt();
-            }
-            else if (token == "--winh" && i + 1 < argc)
-            {
-                args.WindowHeight = (uint32_t)TEString(argv[++i]).ToInt();
-            }
-            else if (token == "--simping" && i + 1 < argc)
-            {
-                args.SimulatedLatencyMs = TEString(argv[++i]).ToFloat();
-            }
-            else if (token == "--simjitter" && i + 1 < argc)
-            {
-                args.SimulatedJitterMs = TEString(argv[++i]).ToFloat();
-            }
-            else if (token == "--simloss" && i + 1 < argc)
-            {
-                args.PacketLossPercentage = TEString(argv[++i]).ToFloat();
-            }
-        }
+        const CLIParsedArgs parsed = cli.Parse(argc, argv, false);
+        LaunchArgs &args = Get();
+        args.IsGameMode = parsed.GetBool("game", false);
+        args.IsDedicatedServer = parsed.GetBool("server", false);
+        args.IsListenServer = parsed.GetBool("listen", false);
+        if (parsed.HasFlag("connect")) args.ConnectAddress = parsed.GetString("connect");
+        if (parsed.HasFlag("port")) args.ServerPort = TECast<uint16_t>(parsed.GetInt("port", 7777));
+        if (parsed.HasFlag("project")) args.ProjectPath = parsed.GetString("project");
+        if (parsed.HasFlag("scene")) args.ScenePath = parsed.GetString("scene");
+        if (parsed.HasFlag("title")) args.WindowTitle = parsed.GetString("title");
+        if (parsed.HasFlag("winx")) args.WindowX = parsed.GetInt("winx", -1);
+        if (parsed.HasFlag("winy")) args.WindowY = parsed.GetInt("winy", -1);
+        if (parsed.HasFlag("winw")) args.WindowWidth = TECast<uint32_t>(parsed.GetInt("winw", 0));
+        if (parsed.HasFlag("winh")) args.WindowHeight = TECast<uint32_t>(parsed.GetInt("winh", 0));
+        if (parsed.HasFlag("simping")) args.SimulatedLatencyMs = parsed.GetFloat("simping", 0.0f);
+        if (parsed.HasFlag("simjitter")) args.SimulatedJitterMs = parsed.GetFloat("simjitter", 0.0f);
+        if (parsed.HasFlag("simloss")) args.PacketLossPercentage = parsed.GetFloat("simloss", 0.0f);
     }
 };

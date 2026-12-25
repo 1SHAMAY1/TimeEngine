@@ -8,6 +8,25 @@
 #include <type_traits>
 #include <utility>
 
+// Compile-time 64-bit FNV-1a identifier hash for O(1) C++ <-> TScript dispatch
+constexpr uint64_t TEHashId(const char *str)
+{
+    uint64_t hash = 14695981039346656037ULL;
+    if (!str)
+        return hash;
+    while (*str)
+    {
+        hash ^= static_cast<uint64_t>(static_cast<unsigned char>(*str++));
+        hash *= 1099511628211ULL;
+    }
+    return hash;
+}
+
+inline uint64_t TEHashId(const TEString &str)
+{
+    return TEHashId(str.c_str());
+}
+
 class BitStreamWriter;
 class BitStreamReader;
 struct DataPropertyValue;
@@ -58,12 +77,13 @@ public:
                uint32_t flags = TEProp_EditAnywhere | TEProp_ScriptReadWrite, const TEString &displayName = "",
                const TEString &category = "")
         : m_Name(name), m_DisplayName(displayName.IsEmpty() ? name : displayName), m_Category(category),
-          m_TypeName(typeName), m_Offset(offset), m_Size(size), m_Container(container), m_Flags(flags),
-          m_DefaultValue(defaultValue), m_ToStringFn(toStringFn), m_FromStringFn(fromStringFn)
+          m_TypeName(typeName), m_Offset(offset), m_Size(size), m_NameHash(TEHashId(name)), m_Container(container),
+          m_Flags(flags), m_DefaultValue(defaultValue), m_ToStringFn(toStringFn), m_FromStringFn(fromStringFn)
     {
     }
 
     const TEString &GetName() const { return m_Name; }
+    uint64_t GetNameHash() const { return m_NameHash; }
     const TEString &GetDisplayName() const { return m_DisplayName; }
     const TEString &GetCategory() const { return m_Category; }
     const TEString &GetTypeName() const { return m_TypeName; }
@@ -190,6 +210,7 @@ private:
     TEString m_TypeName;
     size_t m_Offset = 0;
     size_t m_Size = 0;
+    uint64_t m_NameHash = 0;
     TETypeId m_TypeId = TE_INVALID_TYPE_ID;
     TETypeId m_KeyTypeId = TE_INVALID_TYPE_ID;
     TEContainerKind m_Container = TEContainerKind::Single;
@@ -604,11 +625,36 @@ public:
         {
             copy.SetRepSlot(m_NextRepSlot++);
         }
+        const int32_t slotIndex = static_cast<int32_t>(m_Properties.Num());
+        m_PropertyHashToIndex[copy.GetNameHash()] = slotIndex;
         m_Properties.Add(TEMove(copy));
     }
     const TEArray<TEProperty> &GetProperties() const { return m_Properties; }
     TEArray<TEProperty> &GetProperties() { return m_Properties; }
     uint32_t GetReplicatedPropertyCount() const { return m_NextRepSlot; }
+
+    int32_t FindPropertyIndexByHash(uint64_t nameHash) const
+    {
+        if (const int32_t *idx = m_PropertyHashToIndex.Find(nameHash))
+            return *idx;
+        return -1;
+    }
+
+    const TEProperty *FindPropertyByIndex(int32_t index) const
+    {
+        if (index >= 0 && static_cast<size_t>(index) < m_Properties.Num())
+            return &m_Properties[static_cast<size_t>(index)];
+        return nullptr;
+    }
+
+    void RebuildPropertyHashIndex()
+    {
+        m_PropertyHashToIndex.Clear();
+        for (size_t i = 0; i < m_Properties.Num(); ++i)
+        {
+            m_PropertyHashToIndex[m_Properties[i].GetNameHash()] = static_cast<int32_t>(i);
+        }
+    }
 
     void AddMethod(const TEFunctionDesc &method) { m_Methods.Add(method); }
     const TEArray<TEFunctionDesc> &GetMethods() const { return m_Methods; }
@@ -665,6 +711,7 @@ private:
     TETypeSource m_Source = TETypeSource::Native;
     TEString m_SourceAssetPath;
     TEArray<TEProperty> m_Properties;
+    TEMap<uint64_t, int32_t> m_PropertyHashToIndex;
     TEArray<TEFunctionDesc> m_Methods;
     TEArray<TEDelegateDesc> m_Delegates;
     TEFunction<void *()> m_Constructor;
@@ -934,6 +981,9 @@ public:
 
     void SetRegistrationOwnerIsPlugin(bool isPlugin);
     bool IsRegistrationOwnerPlugin() const;
+    void SetRegistrationOwner(const TEString &ownerName);
+    const TEString &GetRegistrationOwner() const;
+    void UnregisterByOwner(const TEString &ownerName);
     void ClearPluginRegistrations();
 
     // Pluggable Network Serializers (indexed directly by TETypeId)
@@ -986,6 +1036,12 @@ private:
     TESet<TEString> m_PluginOwnedEnums;
     TESet<TEString> m_PluginOwnedAssetTypes;
     TESet<TEString> m_PluginOwnedFunctions;
+
+    TEMap<TEString, TEString> m_ClassOwners;
+    TEMap<TEString, TEString> m_StructOwners;
+    TEMap<TEString, TEString> m_EnumOwners;
+    TEMap<TEString, TEString> m_AssetTypeOwners;
+    TEMap<TEString, TEString> m_FunctionOwners;
 };
 
 template <typename Arg> struct TEArgUnwrapper

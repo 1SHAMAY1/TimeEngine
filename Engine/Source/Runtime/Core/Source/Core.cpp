@@ -3,6 +3,7 @@
 #include "Reflection/TEReflection.hpp"
 
 static thread_local int32 s_PluginRegistrationDepth = 0;
+static thread_local TEString s_CurrentRegistrationOwner;
 
 bool TEClass::IsChildOf(const TEString &parentClassName) const
 {
@@ -32,6 +33,16 @@ void TEReflectionRegistry::SetRegistrationOwnerIsPlugin(bool isPlugin)
 }
 
 bool TEReflectionRegistry::IsRegistrationOwnerPlugin() const { return s_PluginRegistrationDepth > 0; }
+
+void TEReflectionRegistry::SetRegistrationOwner(const TEString &ownerName)
+{
+    s_CurrentRegistrationOwner = ownerName;
+}
+
+const TEString &TEReflectionRegistry::GetRegistrationOwner() const
+{
+    return s_CurrentRegistrationOwner;
+}
 
 TETypeId TEReflectionRegistry::InternTypeIdLocked(const TEString &typeName)
 {
@@ -198,6 +209,8 @@ void TEReflectionRegistry::RegisterType(const TEClass &cls)
         copy.SetSource(TETypeSource::Plugin);
         m_PluginOwnedClasses.Add(copy.GetName());
     }
+    if (!s_CurrentRegistrationOwner.IsEmpty())
+        m_ClassOwners[copy.GetName()] = s_CurrentRegistrationOwner;
 
     m_Classes[copy.GetName()] = copy;
 
@@ -236,6 +249,8 @@ void TEReflectionRegistry::RegisterStruct(const TEStruct &st)
         copy.Source = TETypeSource::Plugin;
         m_PluginOwnedStructs.Add(copy.Name);
     }
+    if (!s_CurrentRegistrationOwner.IsEmpty())
+        m_StructOwners[copy.Name] = s_CurrentRegistrationOwner;
 
     m_Structs[copy.Name] = copy;
 
@@ -274,6 +289,8 @@ void TEReflectionRegistry::RegisterEnum(const TEReflectedEnum &en)
         copy.Source = TETypeSource::Plugin;
         m_PluginOwnedEnums.Add(copy.Name);
     }
+    if (!s_CurrentRegistrationOwner.IsEmpty())
+        m_EnumOwners[copy.Name] = s_CurrentRegistrationOwner;
 
     m_Enums[copy.Name] = copy;
 
@@ -349,6 +366,8 @@ void TEReflectionRegistry::RegisterAssetType(const TEString &typeName, const TEA
 
     if (info.Source == TETypeSource::Plugin && !m_PluginOwnedAssetTypes.Contains(typeName))
         m_PluginOwnedAssetTypes.Add(typeName);
+    if (!s_CurrentRegistrationOwner.IsEmpty())
+        m_AssetTypeOwners[typeName] = s_CurrentRegistrationOwner;
 
     m_AssetTypes[typeName] = info;
 
@@ -660,6 +679,8 @@ TEFuncId TEReflectionRegistry::RegisterFunctionDesc(const TEFunctionDesc &desc)
 
     if (IsRegistrationOwnerPlugin())
         m_PluginOwnedFunctions.Add(copy.Name);
+    if (!s_CurrentRegistrationOwner.IsEmpty())
+        m_FunctionOwners[copy.Name] = s_CurrentRegistrationOwner;
     ++m_Generation;
     return id;
 }
@@ -746,11 +767,114 @@ void TEReflectionRegistry::Clear()
     m_PluginOwnedEnums.Clear();
     m_PluginOwnedAssetTypes.Clear();
     m_PluginOwnedFunctions.Clear();
+    m_ClassOwners.Clear();
+    m_StructOwners.Clear();
+    m_EnumOwners.Clear();
+    m_AssetTypeOwners.Clear();
+    m_FunctionOwners.Clear();
     m_NameToTypeId.Clear();
     m_Descriptors.Clear();
     m_FreeTypeIds.Clear();
     m_PrimitivesRegistered = false;
     ++m_Generation;
+}
+
+void TEReflectionRegistry::UnregisterByOwner(const TEString &ownerName)
+{
+    if (ownerName.IsEmpty())
+        return;
+
+    TELockGuard<TEMutex> lock(m_Mutex);
+    bool changed = false;
+
+    TEArray<TEString> remClasses;
+    for (const auto &kv : m_ClassOwners)
+    {
+        if (kv.second == ownerName)
+            remClasses.Add(kv.first);
+    }
+    for (const auto &name : remClasses)
+    {
+        m_Classes.Remove(name);
+        m_ClassOwners.Remove(name);
+        m_PluginOwnedClasses.Remove(name);
+        RemoveDescriptorLocked(name);
+        changed = true;
+    }
+
+    TEArray<TEString> remStructs;
+    for (const auto &kv : m_StructOwners)
+    {
+        if (kv.second == ownerName)
+            remStructs.Add(kv.first);
+    }
+    for (const auto &name : remStructs)
+    {
+        m_Structs.Remove(name);
+        m_StructOwners.Remove(name);
+        m_PluginOwnedStructs.Remove(name);
+        RemoveDescriptorLocked(name);
+        changed = true;
+    }
+
+    TEArray<TEString> remEnums;
+    for (const auto &kv : m_EnumOwners)
+    {
+        if (kv.second == ownerName)
+            remEnums.Add(kv.first);
+    }
+    for (const auto &name : remEnums)
+    {
+        m_Enums.Remove(name);
+        m_EnumOwners.Remove(name);
+        m_PluginOwnedEnums.Remove(name);
+        RemoveDescriptorLocked(name);
+        changed = true;
+    }
+
+    TEArray<TEString> remAssets;
+    for (const auto &kv : m_AssetTypeOwners)
+    {
+        if (kv.second == ownerName)
+            remAssets.Add(kv.first);
+    }
+    for (const auto &name : remAssets)
+    {
+        m_AssetTypes.Remove(name);
+        m_AssetTypeOwners.Remove(name);
+        m_PluginOwnedAssetTypes.Remove(name);
+        RemoveDescriptorLocked(name);
+        changed = true;
+    }
+
+    TEArray<TEString> remFuncs;
+    for (const auto &kv : m_FunctionOwners)
+    {
+        if (kv.second == ownerName)
+            remFuncs.Add(kv.first);
+    }
+    for (const auto &fnName : remFuncs)
+    {
+        if (const TEFuncId *idPtr = m_NameToFuncId.Find(fnName))
+        {
+            TEFuncId id = *idPtr;
+            m_NameToFuncId.Remove(fnName);
+            if (id > 0 && id < m_Functions.Num())
+            {
+                m_Functions[id] = TEFunctionDesc{};
+                m_FreeFuncIds.Add(id);
+            }
+        }
+        m_FunctionOwners.Remove(fnName);
+        m_PluginOwnedFunctions.Remove(fnName);
+        changed = true;
+    }
+
+    if (changed)
+    {
+        RebuildAllAncestorsLocked();
+        ++m_Generation;
+    }
 }
 
 void TEReflectionRegistry::ClearPluginRegistrations()

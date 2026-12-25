@@ -140,6 +140,15 @@ void InputRouter::ResolveEffectivePolicy()
     }
 
     m_EffectivePolicy = resolved;
+
+    // Apply cursor lock/visibility state only while gameplay surface is captured
+    if (m_ActiveSurface.IsCaptured)
+    {
+        if (Input::GetCursorLockMode() != m_EffectivePolicy.CursorLockMode)
+            Input::SetCursorLockMode(m_EffectivePolicy.CursorLockMode);
+        if (Input::IsCursorVisible() != m_EffectivePolicy.ShowCursor)
+            Input::SetCursorVisible(m_EffectivePolicy.ShowCursor);
+    }
 }
 
 bool InputRouter::DispatchEvent(Event &event)

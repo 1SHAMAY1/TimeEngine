@@ -67,6 +67,9 @@ public:
     static float GetLoadProgress();
 
     static void UnloadPlugin(const TEString &name);
+    static bool ReloadNativePlugin(const TEString &name);
+    static bool CreateShadowLibraryCopy(const TEString &sourceLibPath, const TEString &moduleName,
+                                        TEString &outShadowLibPath, TEString *outShadowPdbPath = nullptr);
     static void SetPluginEnabled(const TEString &name, bool enabled);
     static void SyncWithProject(TERef<class Project> project);
 
@@ -93,6 +96,8 @@ private:
 #else
         void *Module = nullptr;
 #endif
+        TEString ShadowLibraryPath;
+        TEString ShadowPdbPath;
         TERef<IPlugin> Instance = nullptr;
     };
 
