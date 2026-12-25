@@ -127,15 +127,48 @@ TEString AssetRegistry::GetAssetType(const TEString &path)
     TEString norm = path.LexicallyNormal();
     auto &cache = GetPathToAssetType();
     if (const auto *cached = cache.Find(norm))
-        return *cached;
+    {
+        if (!cached->IsEmpty())
+            return *cached;
+    }
 
     TEString detected;
-    if (path.GetExtension().Equals(".teasset", ESearchCase::IgnoreCase))
+    if (path.GetExtension().Equals(".teasset", ESearchCase::IgnoreCase) && TEFileSystem::Exists(path))
     {
         detected = AssetManager::ParseTeAssetLine1Type(path);
     }
-    cache[norm] = detected;
+    if (!detected.IsEmpty())
+        cache[norm] = detected;
     return detected;
+}
+
+void AssetRegistry::InvalidateAssetType(const TEString &path)
+{
+    if (path.IsEmpty())
+        return;
+    GetPathToAssetType().Remove(path.LexicallyNormal());
+}
+
+bool AssetRegistry::AreAssetTypesEquivalent(const TEString &typeA, const TEString &typeB)
+{
+    if (typeA.IsEmpty() || typeB.IsEmpty())
+        return false;
+
+    if (typeA.Equals(typeB, ESearchCase::IgnoreCase))
+        return true;
+    if ((typeA + "Asset").Equals(typeB, ESearchCase::IgnoreCase))
+        return true;
+    if (typeA.Equals(typeB + "Asset", ESearchCase::IgnoreCase))
+        return true;
+
+    auto isPair = [&](const char *x, const char *y) -> bool
+    {
+        return (typeA.Equals(x, ESearchCase::IgnoreCase) && typeB.Equals(y, ESearchCase::IgnoreCase)) ||
+               (typeA.Equals(y, ESearchCase::IgnoreCase) && typeB.Equals(x, ESearchCase::IgnoreCase));
+    };
+
+    return isPair("Texture2D", "Texture") || isPair("AudioClip", "Audio") ||
+           isPair("FlipBook", "FlipBookAnimation") || isPair("AnimStateMachine", "AnimationStateMachine");
 }
 
 bool AssetRegistry::MatchesAssetType(const TEString &path, const TEString &expectedType)
@@ -147,16 +180,7 @@ bool AssetRegistry::MatchesAssetType(const TEString &path, const TEString &expec
     if (detected.IsEmpty())
         return false;
 
-    if (detected.Equals(expectedType, ESearchCase::IgnoreCase))
-        return true;
-    if ((detected + "Asset").Equals(expectedType, ESearchCase::IgnoreCase))
-        return true;
-    if (detected.Equals(expectedType + "Asset", ESearchCase::IgnoreCase))
-        return true;
-    if ((detected.Equals("Texture2D", ESearchCase::IgnoreCase) && expectedType.Equals("Texture", ESearchCase::IgnoreCase)) ||
-        (detected.Equals("Texture", ESearchCase::IgnoreCase) && expectedType.Equals("Texture2D", ESearchCase::IgnoreCase)))
-        return true;
-    return false;
+    return AreAssetTypesEquivalent(detected, expectedType);
 }
 
 TEArray<TEPair<AssetHandle, TEString>> AssetRegistry::GetAssetsByType(const TEString &reflectedTypeName)

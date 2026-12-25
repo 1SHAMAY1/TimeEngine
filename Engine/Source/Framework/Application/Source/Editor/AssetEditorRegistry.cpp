@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "AssetEditorRegistry.hpp"
 #include "AssetManager.hpp"
+#include "AssetRegistry.hpp"
 #include "Project/Project.hpp"
 #include "EditorSaveManager.hpp"
 #include "EditorUtils.hpp"
@@ -95,6 +96,12 @@ TERef<AssetEditor> AssetEditorRegistry::GetEditorForPath(const TEString &path)
         {
             if (auto ed = GetEditor(assetType))
                 return ed;
+            TELockGuard<TEMutex> lock(s_AssetEditorRegistryMutex);
+            for (const auto &pair : GetEditorsMap())
+            {
+                if (pair.second && AssetRegistry::AreAssetTypesEquivalent(pair.first, assetType))
+                    return pair.second;
+            }
         }
         return nullptr;
     }

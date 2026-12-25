@@ -235,11 +235,20 @@ AssetHandle AssetManager::LoadAsset(const TEString &path)
 
 TERef<Asset> AssetManager::CreateFromPrototypeByType(const TEString &assetType)
 {
+    if (assetType.IsEmpty())
+        return nullptr;
+
     TELockGuard<TEMutex> lock(s_AssetTypeRegistryMutex);
-    auto *found = GetAssetTypeRegistryMap().Find(assetType);
-    if (found && found->Prototype)
+    auto &map = GetAssetTypeRegistryMap();
+    if (auto *found = map.Find(assetType))
     {
-        return found->Prototype->Clone();
+        if (found->Prototype)
+            return found->Prototype->Clone();
+    }
+    for (const auto &[registeredType, meta] : map)
+    {
+        if (meta.Prototype && AssetRegistry::AreAssetTypesEquivalent(registeredType, assetType))
+            return meta.Prototype->Clone();
     }
     return nullptr;
 }
@@ -624,12 +633,19 @@ bool AssetManager::ImportAsset(const AssetImportConfig &config, TEString &outCre
 
     outCreatedAssetPath = config.TargetDirectory / (targetName + targetExt);
 
-    // 2. Dynamic prototype resolution & polymorphic import (strictly by AssetType for unified .teasset)
+    // 2. Dynamic prototype resolution & polymorphic import (strictly by AssetType for unified .teasset, with source extension fallback)
     TERef<Asset> asset = !config.AssetType.IsEmpty() ? CreateFromPrototypeByType(config.AssetType) : nullptr;
+    if (!asset)
+    {
+        TERef<Asset> proto = FindPrototypeForSourceExtension(sourceExt);
+        if (proto)
+            asset = proto->Clone();
+    }
     if (asset)
     {
         if (asset->ImportFromSource(targetSourcePath, config, outCreatedAssetPath))
         {
+            AssetRegistry::InvalidateAssetType(outCreatedAssetPath);
             TE_CORE_INFO("AssetManager::ImportAsset: Successfully imported '{0}' as '{1}'",
                          config.SourceFilePath.c_str(), outCreatedAssetPath.c_str());
             return true;
@@ -646,6 +662,7 @@ bool AssetManager::ReimportAsset(const TEString &assetPath)
     if (!TEFileSystem::Exists(assetPath))
         return false;
 
+    AssetRegistry::InvalidateAssetType(assetPath);
     TEString line1Type = ParseTeAssetLine1Type(assetPath);
     TERef<Asset> asset = !line1Type.IsEmpty() ? CreateFromPrototypeByType(line1Type) : nullptr;
     if (!asset && !line1Type.IsEmpty())
