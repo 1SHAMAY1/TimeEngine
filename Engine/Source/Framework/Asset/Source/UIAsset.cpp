@@ -571,6 +571,9 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree(int recursionDepth, const TESet<T
     TERef<UIWidget> result = rootWidget ? rootWidget : (createdWidgets.Num() > 0 ? createdWidgets[0] : nullptr);
     if (result)
     {
+        if (m_InputConfig.HasExplicitConfig)
+            result->SetInputConfig(m_InputConfig);
+
         if (vm)
             result->SetViewModel(vm);
 

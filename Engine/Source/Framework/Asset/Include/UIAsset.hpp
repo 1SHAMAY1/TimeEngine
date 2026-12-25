@@ -115,6 +115,12 @@ public:
     // Gameplay Widget Factory API (usable from C++ and TScript)
     static TERef<UIWidget> CreateWidget(const TEString &uiAssetPath);
 
+    const UIInputConfig &GetInputConfig() const { return m_InputConfig; }
+    void SetInputConfig(const UIInputConfig &config) { m_InputConfig = config; }
+
+    TE_PROPERTY(DisplayName = "Input Config", Category = "UI")
+    UIInputConfig m_InputConfig;
+
     TE_PROPERTY(DisplayName = "Default ViewModel", Category = "UI")
     TEString m_DefaultViewModelType = ""; // Empty = None (zero ViewModel overhead by default)
 
