@@ -1,0 +1,434 @@
+Scene: MainScene
+Entities:
+  - Entity: 1
+    Tag: Main Camera
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.20 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    PlayerCameraComponent:
+      bFollowOwner: false
+      SmoothSpeed: 8.00
+      FollowOffset: 0.00 0.00
+      OrthographicSize: 4.80
+      bPerspective: false
+  - Entity: 2
+    Tag: Sky Backdrop
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.20 -1.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 22.00 12.00
+      BaseColor: 0.10 0.16 0.26 1.00
+      bIsVisible: true
+  - Entity: 3
+    Tag: Distant Hill Left
+    TransformComponent:
+      Parent: 0
+      Position: -5.50 -1.20 -0.80
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    CircleComponent:
+      Radius: 4.20
+      BaseColor: 0.12 0.20 0.30 1.00
+      bIsVisible: true
+      bOutlineOnly: false
+      OutlineThickness: 0.04
+  - Entity: 4
+    Tag: Distant Hill Right
+    TransformComponent:
+      Parent: 0
+      Position: 5.00 -1.50 -0.80
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    CircleComponent:
+      Radius: 4.80
+      BaseColor: 0.11 0.18 0.28 1.00
+      bIsVisible: true
+      bOutlineOnly: false
+      OutlineThickness: 0.04
+  - Entity: 5
+    Tag: Ground Left Grass Top
+    TransformComponent:
+      Parent: 0
+      Position: -5.00 -2.40 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/SideScroller/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 6.00 1.20
+      UVRect: 0.00 0.00 0.25 1.00
+      FlipX: false
+      FlipY: false
+    BoxColliderComponent:
+      Size: 6.00 1.20
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 0
+      Mass: 0.00
+      GravityScale: 0.00
+      LinearDamping: 0.00
+      AngularDamping: 0.00
+      Restitution: 0.00
+      FixedRotation: true
+  - Entity: 6
+    Tag: Ground Left Dirt Fill
+    TransformComponent:
+      Parent: 0
+      Position: -5.00 -3.90 -0.10
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/SideScroller/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.85 0.82 0.80 1.00
+      Size: 6.00 1.80
+      UVRect: 0.25 0.00 0.50 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 7
+    Tag: Ground Right Grass Top
+    TransformComponent:
+      Parent: 0
+      Position: 5.20 -2.40 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/SideScroller/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 6.20 1.20
+      UVRect: 0.00 0.00 0.25 1.00
+      FlipX: false
+      FlipY: false
+    BoxColliderComponent:
+      Size: 6.20 1.20
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 0
+      Mass: 0.00
+      GravityScale: 0.00
+      LinearDamping: 0.00
+      AngularDamping: 0.00
+      Restitution: 0.00
+      FixedRotation: true
+  - Entity: 8
+    Tag: Ground Right Dirt Fill
+    TransformComponent:
+      Parent: 0
+      Position: 5.20 -3.90 -0.10
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/SideScroller/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.85 0.82 0.80 1.00
+      Size: 6.20 1.80
+      UVRect: 0.25 0.00 0.50 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 9
+    Tag: Center Stone Pillar
+    TransformComponent:
+      Parent: 0
+      Position: 0.10 -3.40 -0.05
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/SideScroller/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.90 0.92 0.98 1.00
+      Size: 1.80 2.60
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+    BoxColliderComponent:
+      Size: 1.80 2.60
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 0
+      Mass: 0.00
+      GravityScale: 0.00
+      LinearDamping: 0.00
+      AngularDamping: 0.00
+      Restitution: 0.00
+      FixedRotation: true
+  - Entity: 10
+    Tag: Wood Platform Low
+    TransformComponent:
+      Parent: 0
+      Position: -1.60 -0.35 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/SideScroller/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 3.10 0.65
+      UVRect: 0.75 0.00 1.00 1.00
+      FlipX: false
+      FlipY: false
+    BoxColliderComponent:
+      Size: 3.10 0.45
+      Offset: 0.00 0.08
+    RigidBody2DComponent:
+      BodyType: 0
+      Mass: 0.00
+      GravityScale: 0.00
+      LinearDamping: 0.00
+      AngularDamping: 0.00
+      Restitution: 0.00
+      FixedRotation: true
+  - Entity: 11
+    Tag: Wood Platform High
+    TransformComponent:
+      Parent: 0
+      Position: 1.90 1.15 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/SideScroller/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 3.10 0.65
+      UVRect: 0.75 0.00 1.00 1.00
+      FlipX: false
+      FlipY: false
+    BoxColliderComponent:
+      Size: 3.10 0.45
+      Offset: 0.00 0.08
+    RigidBody2DComponent:
+      BodyType: 0
+      Mass: 0.00
+      GravityScale: 0.00
+      LinearDamping: 0.00
+      AngularDamping: 0.00
+      Restitution: 0.00
+      FixedRotation: true
+  - Entity: 12
+    Tag: Wood Platform Secret
+    TransformComponent:
+      Parent: 0
+      Position: -4.80 2.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/SideScroller/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 2.60 0.60
+      UVRect: 0.75 0.00 1.00 1.00
+      FlipX: false
+      FlipY: false
+    BoxColliderComponent:
+      Size: 2.60 0.42
+      Offset: 0.00 0.08
+    RigidBody2DComponent:
+      BodyType: 0
+      Mass: 0.00
+      GravityScale: 0.00
+      LinearDamping: 0.00
+      AngularDamping: 0.00
+      Restitution: 0.00
+      FixedRotation: true
+  - Entity: 13
+    Tag: Bounce Pad
+    TransformComponent:
+      Parent: 0
+      Position: 0.10 -1.96 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 1.50 0.28
+      BaseColor: 0.18 0.90 0.62 1.00
+      bIsVisible: true
+    BoxColliderComponent:
+      Size: 1.50 0.28
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 0
+      Mass: 0.00
+      GravityScale: 0.00
+      LinearDamping: 0.00
+      AngularDamping: 0.00
+      Restitution: 1.25
+      FixedRotation: true
+  - Entity: 14
+    Tag: Player (Mannequin2D)
+    TransformComponent:
+      Parent: 0
+      Position: -5.40 -0.95 0.10
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.75 1.75 1.00
+    AnimatedSpriteComponent:
+      CurrentClipName: Idle
+      SpriteSheetPath: Resources/Templates/SideScroller/Assets/Sprites/Mannequin2D_SideScroller_Male.teasset
+      Color: 1.00 1.00 1.00 1.00
+      PlaybackSpeed: 1.00
+      AutoPlay: true
+      FlipX: false
+      FlipY: false
+    BoxColliderComponent:
+      Size: 0.70 1.45
+      Offset: 0.00 0.00
+    RigidBody2DComponent:
+      BodyType: 2
+      Mass: 1.00
+      GravityScale: 1.00
+      LinearDamping: 0.05
+      AngularDamping: 0.00
+      Restitution: 0.05
+      FixedRotation: true
+  - Entity: 15
+    Tag: Coin 1
+    TransformComponent:
+      Parent: 0
+      Position: -2.30 0.55 0.05
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/SideScroller/Assets/Sprites/Starter_Collectibles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 0.72 0.72
+      UVRect: 0.00 0.00 0.25 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 16
+    Tag: Coin 2
+    TransformComponent:
+      Parent: 0
+      Position: -0.90 0.55 0.05
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/SideScroller/Assets/Sprites/Starter_Collectibles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 0.72 0.72
+      UVRect: 0.00 0.00 0.25 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 17
+    Tag: Coin 3
+    TransformComponent:
+      Parent: 0
+      Position: 1.25 2.05 0.05
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/SideScroller/Assets/Sprites/Starter_Collectibles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 0.72 0.72
+      UVRect: 0.00 0.00 0.25 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 18
+    Tag: Heart Pickup
+    TransformComponent:
+      Parent: 0
+      Position: 2.55 2.05 0.05
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/SideScroller/Assets/Sprites/Starter_Collectibles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 0.72 0.72
+      UVRect: 0.25 0.00 0.50 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 19
+    Tag: Secret Golden Key
+    TransformComponent:
+      Parent: 0
+      Position: -4.80 2.95 0.05
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/SideScroller/Assets/Sprites/Starter_Collectibles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 0.85 0.85
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 20
+    Tag: Mana Potion
+    TransformComponent:
+      Parent: 0
+      Position: 4.30 -1.35 0.05
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Templates/SideScroller/Assets/Sprites/Starter_Collectibles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 0.75 0.75
+      UVRect: 0.75 0.00 1.00 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 21
+    Tag: Goal Flag Pole
+    TransformComponent:
+      Parent: 0
+      Position: 6.80 -0.45 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.16 2.80
+      BaseColor: 0.90 0.92 0.96 1.00
+      bIsVisible: true
+  - Entity: 22
+    Tag: Goal Flag Banner
+    TransformComponent:
+      Parent: 0
+      Position: 7.42 0.65 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 1.15 0.62
+      BaseColor: 0.95 0.28 0.30 1.00
+      bIsVisible: true
+  - Entity: 23
+    Tag: Goal Beacon Light
+    TransformComponent:
+      Parent: 0
+      Position: 6.80 1.15 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    LightComponent:
+      Type: 0
+      Intensity: 0.40
+      Color: 1.00 0.42 0.34 1.00
+      Radius: 3.60
+      FalloffExponent: 2.20
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50
+  - Entity: 24
+    Tag: Sun Glow Light
+    TransformComponent:
+      Parent: 0
+      Position: -2.00 4.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    LightComponent:
+      Type: 0
+      Intensity: 0.28
+      Color: 1.00 0.88 0.55 1.00
+      Radius: 6.50
+      FalloffExponent: 2.40
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50
+  - Entity: 25
+    Tag: Platformer HUD Overlay
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    UIWidgetComponent:
+      Space: 0
+      DrawSize: 1280.00 720.00
+      Pivot: 0.50 0.50
+      Visible: true
+      Interactable: false
+      UIAssetPath: Resources/Assets/UI/UI_HUD_Minimal.teasset
