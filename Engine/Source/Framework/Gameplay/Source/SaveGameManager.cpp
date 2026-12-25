@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "SaveGameManager.hpp"
+#include "AssetManager.hpp"
 #include "Project/Project.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "Threading/TaskSystem.hpp"
@@ -24,7 +25,7 @@ TEString SaveGameManager::GetSlotFilePath(const TEString &slotName, int userInde
     {
         dir = dir / ("User_" + TEString::FromInt(userIndex));
     }
-    return dir / (slotName + ".tesave");
+    return dir / (slotName + ".teasset");
 }
 
 bool SaveGameManager::SaveGameToSlot(TERef<SaveGame> saveObject, const TEString &slotName, int userIndex)
@@ -102,10 +103,11 @@ TEArray<TEString> SaveGameManager::GetAllSaveSlots()
         return slots;
     }
 
-    TEArray<TEString> files = TEFileSystem::GetFiles(dir, ".tesave", false);
+    TEArray<TEString> files = TEFileSystem::GetFiles(dir, ".teasset", false);
     for (size_t i = 0; i < files.Num(); ++i)
     {
-        slots.Add(files[i].GetStem());
+        if (AssetManager::ParseTeAssetLine1Type(files[i]).Equals("SaveGame", ESearchCase::IgnoreCase))
+            slots.Add(files[i].GetStem());
     }
     return slots;
 }

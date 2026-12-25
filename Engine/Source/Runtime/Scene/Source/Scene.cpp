@@ -315,6 +315,12 @@ void Scene::OnContentBrowserCreate(const TEString &path)
     }
 }
 
+ComponentRegistry &ComponentRegistry::Get()
+{
+    static ComponentRegistry instance;
+    return instance;
+}
+
 class ComponentRegistry &Scene::GetGlobalComponentRegistry() { return ComponentRegistry::Get(); }
 
 void Scene::OnRuntimeStart()
@@ -392,13 +398,14 @@ void Scene::OnRuntimeStart()
     }
     else
     {
-        // 2. Fallback: Auto-detect, cache, and run matching Scene Script (<SceneName>.tscript) once
+        // 2. Fallback: Auto-detect, cache, and run matching Scene Script (<SceneName>.teasset) once
         TEString scenePath = GetAssetPath();
         if (!scenePath.IsEmpty())
         {
             int dotIdx = scenePath.FindLast(".");
-            TEString tscriptPath = (dotIdx != -1 ? scenePath.Left(dotIdx) : scenePath) + ".tscript";
-            if (TEFileSystem::Exists(tscriptPath))
+            TEString tscriptPath = (dotIdx != -1 ? scenePath.Left(dotIdx) : scenePath) + ".teasset";
+            if (TEFileSystem::Exists(tscriptPath) &&
+                AssetManager::ParseTeAssetLine1Type(tscriptPath).Equals("TScript", ESearchCase::IgnoreCase))
             {
                 AssetHandle handle = AssetManager::LoadAsset(tscriptPath);
                 auto scriptAsset = AssetManager::GetAsset<TScriptAsset>(handle);

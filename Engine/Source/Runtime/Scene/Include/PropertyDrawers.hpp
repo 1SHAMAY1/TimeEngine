@@ -194,6 +194,42 @@ template <> struct TEPropertyDrawer<TEVector>
     }
 };
 
+template <> struct TEPropertyDrawer<TEVector4>
+{
+    static bool Draw(void *addr, const TEString &displayName)
+    {
+        auto *v = TECast<TEVector4 *>(addr);
+        float arr[4] = {v->x, v->y, v->z, v->w};
+        if (TimeGUI::DragFloat4(displayName.c_str(), arr, 0.01f))
+        {
+            v->x = arr[0];
+            v->y = arr[1];
+            v->z = arr[2];
+            v->w = arr[3];
+            return true;
+        }
+        return false;
+    }
+    static TEString Serialize(void *addr)
+    {
+        auto *v = TECast<TEVector4 *>(addr);
+        return TEString::FromFloat(v->x) + " " + TEString::FromFloat(v->y) + " " + TEString::FromFloat(v->z) + " " +
+               TEString::FromFloat(v->w);
+    }
+    static void Deserialize(void *addr, const TEString &data)
+    {
+        auto parts = data.Split(" ");
+        if (parts.size() >= 4)
+        {
+            auto *v = TECast<TEVector4 *>(addr);
+            v->x = parts[0].ToFloat();
+            v->y = parts[1].ToFloat();
+            v->z = parts[2].ToFloat();
+            v->w = parts[3].ToFloat();
+        }
+    }
+};
+
 template <> struct TEPropertyDrawer<TEColor>
 {
     static bool Draw(void *addr, const TEString &displayName)

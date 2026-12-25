@@ -41,7 +41,7 @@ bool TEAudioClipAsset::LoadFromFile(const TEString &path)
 
     m_Handle = AssetRegistry::RegisterPath(path);
 
-    if (path.EndsWith(".teaudio"))
+    if (path.EndsWith(".teasset", ESearchCase::IgnoreCase))
     {
         TEString sourcePath;
         TEFileSystem::ForEachLine(path,

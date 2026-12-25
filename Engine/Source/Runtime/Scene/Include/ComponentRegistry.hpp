@@ -70,11 +70,7 @@ struct EnumMetadata
 class ComponentRegistry
 {
 public:
-    static ComponentRegistry &Get()
-    {
-        static ComponentRegistry instance;
-        return instance;
-    }
+    TE_API static ComponentRegistry &Get();
 
     template <typename T> bool RegisterComponent(const TEString &className, const TEString &displayName);
 

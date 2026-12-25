@@ -44,7 +44,9 @@ void SpriteComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel
         float v1 = UVRect.w;
         if (FlipX)
             Swap(u0, u1);
-        if (FlipY)
+        // Images load top-down (v=0 is image top), while RenderBatcher maps uvRect.y
+        // to the quad bottom (-0.5) and uvRect.w to top (+0.5); invert V by default so sprites sit upright.
+        if (!FlipY)
             Swap(v0, v1);
 
         const bool useSubRect = (u0 != 0.0f || v0 != 0.0f || u1 != 1.0f || v1 != 1.0f);

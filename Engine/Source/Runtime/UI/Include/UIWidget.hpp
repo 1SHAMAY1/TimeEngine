@@ -106,7 +106,7 @@ struct TE_API UIBindingEntry
 };
 
 /**
- * Lightweight UIBrush supporting Color / Texture (.tetexture + default-on 9-slice) / Material (.temat).
+ * Lightweight UIBrush supporting Color / Texture (.teasset + default-on 9-slice) / Material (.teasset).
  */
 TE_ENUM()
 enum class EUIBrushKind : uint8_t

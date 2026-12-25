@@ -162,17 +162,27 @@ void RegisterPluginDynamicSchemas(const TEString &pluginDir, const TEString &plu
     TEString compsDir = pluginDir / "Components";
     if (TEFileSystem::Exists(compsDir) && TEFileSystem::IsDirectory(compsDir))
     {
-        auto compFiles = TEFileSystem::GetFiles(compsDir, ".tecomp", true);
+        auto compFiles = TEFileSystem::GetFiles(compsDir, ".teasset", true);
         for (const auto &f : compFiles)
         {
-            DynamicSchemaRegistry::Get().RegisterSchemaFromFile(f, pluginName);
+            TEString line1 = AssetManager::ParseTeAssetLine1Type(f);
+            if (line1.Equals("Component", ESearchCase::IgnoreCase) ||
+                line1.Equals("ComponentSchema", ESearchCase::IgnoreCase))
+            {
+                DynamicSchemaRegistry::Get().RegisterSchemaFromFile(f, pluginName);
+            }
         }
     }
 
-    auto rootCompFiles = TEFileSystem::GetFiles(pluginDir, ".tecomp", false);
+    auto rootCompFiles = TEFileSystem::GetFiles(pluginDir, ".teasset", false);
     for (const auto &f : rootCompFiles)
     {
-        DynamicSchemaRegistry::Get().RegisterSchemaFromFile(f, pluginName);
+        TEString line1 = AssetManager::ParseTeAssetLine1Type(f);
+        if (line1.Equals("Component", ESearchCase::IgnoreCase) ||
+            line1.Equals("ComponentSchema", ESearchCase::IgnoreCase))
+        {
+            DynamicSchemaRegistry::Get().RegisterSchemaFromFile(f, pluginName);
+        }
     }
 }
 
@@ -984,7 +994,7 @@ bool PluginManager::CreateUserPlugin(const TEString &pluginsRootDir, const TEStr
     descContent += "Type: " + resolvedType + "\n";
     if (resolvedType.Equals("Script", ESearchCase::IgnoreCase))
     {
-        descContent += "EntryScript: Scripts/plugin_main.tscript\n";
+        descContent += "EntryScript: Scripts/plugin_main.teasset\n";
     }
     descContent += "State: Experimental\n";
     descContent += "Category: Project\n";
@@ -998,23 +1008,23 @@ bool PluginManager::CreateUserPlugin(const TEString &pluginsRootDir, const TEStr
     {
         TEString compName = cleanName + "Component";
         TEString compSchema;
-        compSchema += "# Designer-First Dynamic Component Schema (.tecomp)\n";
         compSchema += "Component: " + compName + "\n";
         compSchema += "DisplayName: " + cleanName + " Data\n";
         compSchema += "Category: User Plugins\n";
         compSchema += "Prop: Enabled|bool|Enabled|true\n";
         compSchema += "Prop: Value|float|Value|100.0\n";
         compSchema += "Prop: Tag|string|Tag|Default\n";
-        TEFileSystem::WriteAllText(pluginDir / "Components" / (compName + ".tecomp"), compSchema);
+        TEFileSystem::WriteAllText(pluginDir / "Components" / (compName + ".teasset"), compSchema);
     }
 
     if (resolvedType.Equals("Script", ESearchCase::IgnoreCase))
     {
         TEString scriptSrc;
+        scriptSrc += "// @AssetType: TScript\n";
         scriptSrc += "fn ready() {\n";
         scriptSrc += "    broadcast_message(\"Plugin.Loaded\", \"" + cleanName + "\")\n";
         scriptSrc += "}\n";
-        TEFileSystem::WriteAllText(pluginDir / "Scripts/plugin_main.tscript", scriptSrc);
+        TEFileSystem::WriteAllText(pluginDir / "Scripts/plugin_main.teasset", scriptSrc);
     }
 
     AddCustomSearchDirectory(pluginsRootDir);

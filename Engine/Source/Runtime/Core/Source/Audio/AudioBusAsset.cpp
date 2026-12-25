@@ -66,10 +66,10 @@ void AudioBusAsset::OnContentBrowserCreate(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "NewAudioBus";
-    TEString finalPath = path / (baseName + ".teaudiobus");
+    TEString finalPath = path / (baseName + ".teasset");
     int counter = 1;
     while (TEFileSystem::Exists(finalPath))
-        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teaudiobus");
+        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
 
     auto bus = CreateRef<AudioBusAsset>();
     bus->SetName(finalPath.GetStem());

@@ -47,7 +47,7 @@ private:
     AudioClipHandle m_ClipHandle = InvalidAudioClip;
     TEString m_Name = "NewAudioClip";
     TEString m_AssetTypeName = "AudioClip";
-    TEString m_Description = "TimeEngine sound asset (.wav, .ogg, .mp3, .flac, .teaudio)";
+    TEString m_Description = "TimeEngine sound asset (.wav, .ogg, .mp3, .flac, .teasset)";
     TEString m_SourceFilePath;
 
     float m_Duration = 0.0f;

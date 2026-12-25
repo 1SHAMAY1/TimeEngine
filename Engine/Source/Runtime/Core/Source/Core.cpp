@@ -328,7 +328,7 @@ void TEReflectionRegistry::RegisterAssetType(const TEString &typeName, const TEA
     if (info.SourceAssetPath.IsEmpty() && !sourceAssetPath.IsEmpty())
         info.SourceAssetPath = sourceAssetPath;
 
-    // Merge extensions without wiping previously registered aliases (e.g. .tesheet + .tespritesheet)
+    // Merge extensions without wiping previously registered aliases
     for (size_t i = 0; i < extensions.Num(); ++i)
     {
         const TEString &ext = extensions[i];

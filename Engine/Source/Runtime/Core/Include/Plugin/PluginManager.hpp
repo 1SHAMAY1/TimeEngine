@@ -30,8 +30,8 @@ struct PluginInfo
     TEString DocsURL;                                // Optional documentation URL or local path
     TEString SupportURL;                             // Optional support URL
     TEString MarketplaceURL;                         // Optional marketplace URL
-    TEString Type = "Native"; // "Native" (.dll/.so), "Script" (.tscript + .tecomp), or "Content" (.tecomp + assets)
-    TEString EntryScript;     // Optional relative path (e.g. "Scripts/plugin_main.tscript")
+    TEString Type = "Native"; // "Native" (.dll/.so), "Script" (.teasset scripts + schemas), or "Content" (.teasset)
+    TEString EntryScript;     // Optional relative path (e.g. "Scripts/plugin_main.teasset")
     TEArray<TEString> Dependencies;                  // Optional comma-separated plugin dependencies
     TEArray<TEString> Tags;                          // Optional searchable keywords
     bool IsBetaVersion = false;
