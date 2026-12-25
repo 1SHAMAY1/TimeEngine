@@ -2,41 +2,41 @@
 
 **Location:** `Plugins/Shipping/DialogueRunnerPlugin/`  
 **Category:** Shipping Plugin (Dialogue)  
-**Status:** Placeholder DLL (not yet implemented in code)
+**Asset Format:** Unified `.teasset` with `Type: Dialogue` header (key-value + `|` pipe serialization)
 
 ---
 
 ## 1. Plain-English Overview
 
-> **Important (Source Audit):** As of the current codebase, `Plugins/Shipping/DialogueRunnerPlugin/src/DialoguePluginEntry.cpp` is only a **placeholder entry point** (`DllMain` only) so the DLL links cleanly. It does not currently register runtime dialogue nodes, editor panels, or asset types.
+`DialogueRunnerPlugin` provides a **lightweight Finite State Machine (FSM)** dialogue system for multi-author branching conversations with input action mapping and TScript hooks.
 
-- **When to use it:** Not yet ready for production dialogue trees. If you need AI/LLM-driven dialogue experiments, check `Plugins/Experimental/LLMDialoguePlugin/`. For storing localized dialogue text today, use the core **StringTable** editor ([StringTableEditor.md](file:///e:/TimeEngine/Docs/UserGuides/AssetEditors/DataAndScripting/StringTableEditor.md)).
-- **Default Asset Extension:** None registered yet (unified engine default for future data assets is `.teasset`).
-
----
-
-## 2. Settings & Modes Permutation Matrix
-
-Because `DialogueRunnerPlugin` is currently a placeholder stub, there are **no configurable settings or modes** exposed by the plugin yet.
-
-| Feature | Current Status | Recommended Alternative Today |
-|---|---|---|
-| Dialogue text storage | Not implemented in plugin | Use core **StringTable** (`.teasset` / `.testringtable`) |
-| Dialogue branching / data | Not implemented in plugin | Use core **DataTable** or **DataAsset** |
-| Experimental AI dialogue | Not in shipping plugin | Check `Plugins/Experimental/LLMDialoguePlugin/` |
+- **No node graph canvas** — dialogues are authored in a clean 3-pane `TimeGUI` Asset Editor.
+- **UI-only editor** — `DialogueAssetEditor` edits the `DialogueAsset` directly; it stores no authoritative dialogue data.
+- **Isolated Preview Simulator** — test `Execute`, `Stop`, `Restart`, and branch input triggers right inside the editor with zero side effects on gameplay.
 
 ---
 
-## 3. Step-by-Step Recipes
+## 2. Asset Editor Layout
 
-### Recipe A: Store Dialogue Lines Today (Without Waiting on the Plugin)
-1. Create a **StringTable** asset in the Content Browser.
-2. Add keys like `NPC_GREETING_01` and `NPC_FAREWELL_01`.
-3. Look up those keys from your gameplay script or UI.
+1. **Top Toolbar:** Asset name, `Save`, `+ Author`, `+ State`, `Show/Hide Preview`.
+2. **Left Pane:** Multi-author speaker list and ordered FSM state list (`[ENTRY]` marker).
+3. **Center Pane (State Inspector):** State ID, `Set Entry`, author, text, `OnEnter`/`OnExit` TScript hooks, and branch rows (`Label`, `InputAction`, `TargetStateID`).
+4. **Right Pane (Preview Simulator):** Runs an isolated `DialogueFSMRunner` with `Execute`, `Stop`, `Restart`, live speaker readout, and clickable branch buttons showing `[InputAction]` badges.
 
 ---
 
-## 4. Common Mistakes & Troubleshooting
+## 3. Scripting API (`TEFunction` Surfaces)
 
-- **I enabled `DialogueRunnerPlugin` but no new menu or asset appeared:** This is expected — the plugin DLL currently contains only a placeholder `DllMain`.
-- **Where are the dialogue docs?** For current text/table workflows, see [DataAndScripting.md](file:///e:/TimeEngine/Docs/UserGuides/AssetEditors/DataAndScripting.md).
+### Asset-Level API (`DialogueAssetFunctions`)
+- `Execute(runner, asset, startStateID = 0)`
+- `Stop(runner)`
+- `Restart(runner)`
+- `Advance(runner)` / `SelectBranch(runner, branchID)` / `HandleInput(runner, inputAction)`
+- `GetCurrentStateID(runner)` / `GetLifecycleState(runner)` / `IsRunning(runner)`
+- `SendAssetMessage(runner, message, payload)`
+
+### Global Library (`DialogueFunctionLibrary`)
+- `RegisterActiveDialogue(dialogueID, runner)` / `UnregisterActiveDialogue(dialogueID)`
+- `SendDialogueMessage(targetDialogueID, message, payload)`
+- `BroadcastDialogueEvent(channel, payload)` / `AddGlobalEventListener(listener)`
+- `IsAnyDialogueRunning()` / `GetActiveDialogueIDs()`
