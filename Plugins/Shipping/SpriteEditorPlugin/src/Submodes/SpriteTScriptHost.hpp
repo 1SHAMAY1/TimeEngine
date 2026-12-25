@@ -64,6 +64,20 @@ public:
     void DrawEllipse(float cx, float cy, float rx, float ry, const TEVector4 &col, bool filled = true);
     void DrawNineSlice(int32 x, int32 y, int32 w, int32 h, int32 left, int32 right, int32 top, int32 bottom,
                        const TEVector4 &fillCol, const TEVector4 &borderCol);
+    void DrawShadedRect(int32 x, int32 y, int32 w, int32 h, const TEVector4 &baseCol, float lightX, float lightY,
+                        bool innerSeam);
+    void DrawShadedRoundedRect(int32 x, int32 y, int32 w, int32 h, float r, const TEVector4 &baseCol, float lightX,
+                               float lightY, bool innerSeam);
+    void DrawShadedEllipse(float cx, float cy, float rx, float ry, const TEVector4 &baseCol, float lightX,
+                           float lightY, bool innerSeam);
+    void DrawShadedCapsule(float x0, float y0, float x1, float y1, float r0, float r1, const TEVector4 &baseCol,
+                           float lightX, float lightY, bool innerSeam);
+    void DrawTriangle(float x0, float y0, float x1, float y1, float x2, float y2, const TEVector4 &col,
+                      bool filled = true);
+    void DrawShadedQuad(float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3,
+                        const TEVector4 &baseCol, float lightX, float lightY, bool innerSeam);
+    void DrawBevelRect(int32 x, int32 y, int32 w, int32 h, float r, const TEVector4 &fillCol,
+                       const TEVector4 &topHighlight, const TEVector4 &bottomShadow, const TEVector4 &borderCol);
     void FloodFill(int32 sx, int32 sy, const TEVector4 &fillCol);
 
     bool IsValid() const { return m_Valid; }

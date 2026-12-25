@@ -1,17 +1,21 @@
 // AssetType: TScript
-// UI Icon — Play (no var in code)
+// UI Icon - Play (32x32 Crisp Beveled Pixel Icon)
 on_init() {
-    width = 24
-    height = 24
+    width = 32
+    height = 32
     total_frames = 1
+    outline_color = rgba(0.06, 0.08, 0.12, 1.0)
 }
 
 on_draw(frame, time) {
     clear(bg_color)
-    draw_rounded_rect(2, 2, 20, 20, 5, rgba(0.14, 0.16, 0.22, 1.0), true)
-    draw_line(9, 6, 9, 18, rgba(0.28, 0.85, 0.48, 1.0), 2)
-    draw_line(9, 6, 18, 12, rgba(0.28, 0.85, 0.48, 1.0), 2)
-    draw_line(9, 18, 18, 12, rgba(0.28, 0.85, 0.48, 1.0), 2)
+    draw_bevel_rect(2, 2, 28, 28, 6.0, rgba(0.16, 0.20, 0.28, 1.0), rgba(0.34, 0.40, 0.54, 1.0), rgba(0.09, 0.11, 0.16, 1.0), rgba(0.06, 0.08, 0.12, 1.0))
+    // Drop shadow behind play glyph
+    draw_triangle(11, 9, 11, 25, 24, 17, rgba(0.06, 0.10, 0.14, 1.0), true)
+    // Crisp filled emerald play triangle + highlight + lower bevel
+    draw_triangle(11, 8, 11, 24, 24, 16, rgba(0.22, 0.78, 0.44, 1.0), true)
+    draw_triangle(12, 10, 12, 16, 21, 16, rgba(0.45, 0.94, 0.62, 1.0), true)
+    draw_line(12, 9, 22, 15, rgba(0.78, 1.0, 0.85, 1.0), 1)
 }
 
 on_post_process() {

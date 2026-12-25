@@ -42,17 +42,21 @@ TEArray<SpriteTScriptTemplateEntry> SpriteTScriptHost::DiscoverTemplates()
             TEString dir = prefix + relDirs[d];
             if (!TEFileSystem::Exists(dir))
                 continue;
-            TEArray<TEString> files = TEFileSystem::GetFiles(dir, ".tscript", false);
-            for (size_t f = 0; f < files.Num(); ++f)
+            const TEArray<TEString> exts = {".teasset", ".tscript"};
+            for (size_t e = 0; e < exts.Num(); ++e)
             {
-                SpriteTScriptTemplateEntry entry;
-                entry.FilePath = files[f];
-                TEString base = files[f].GetStem();
-                entry.Id = base;
-                entry.DisplayName = base;
-                entry.Category = base.StartsWith("Mannequin_") ? "Mannequin"
-                               : (base.StartsWith("Icon_") ? "Icons" : "General");
-                out.Add(entry);
+                TEArray<TEString> files = TEFileSystem::GetFiles(dir, exts[e], false);
+                for (size_t f = 0; f < files.Num(); ++f)
+                {
+                    SpriteTScriptTemplateEntry entry;
+                    entry.FilePath = files[f];
+                    TEString base = files[f].GetStem();
+                    entry.Id = base;
+                    entry.DisplayName = base;
+                    entry.Category = base.StartsWith("Mannequin_") ? "Mannequin"
+                                   : (base.StartsWith("Icon_") ? "Icons" : "General");
+                    out.Add(entry);
+                }
             }
         }
         if (!out.IsEmpty())
@@ -410,6 +414,338 @@ void SpriteTScriptHost::DrawNineSlice(int32 x, int32 y, int32 w, int32 h, int32 
     DrawRect(x, y + h - bottom, w, bottom, borderCol, true);
     DrawRect(x, y, left, h, borderCol, true);
     DrawRect(x + w - right, y, right, h, borderCol, true);
+}
+
+static TEVector4 QuantizeShadedColor(const TEArray<TEVector4> &ramp, float nx, float ny, float nz,
+                                     float lightX, float lightY)
+{
+    float lx = lightX;
+    float ly = lightY;
+    float lz = 0.65f;
+    const float lLen = Sqrt(lx * lx + ly * ly + lz * lz);
+    if (lLen > 0.0001f)
+    {
+        lx /= lLen;
+        ly /= lLen;
+        lz /= lLen;
+    }
+
+    const float ndotl = nx * lx + ny * ly + nz * lz;
+    if (ramp.Num() < 5)
+        return ramp.IsEmpty() ? TEVector4(1, 1, 1, 1) : ramp[0];
+
+    if (ndotl > 0.80f) return ramp[4];
+    if (ndotl > 0.52f) return ramp[3];
+    if (ndotl > 0.24f) return ramp[2];
+    if (ndotl > 0.02f) return ramp[1];
+    return ramp[0];
+}
+
+void SpriteTScriptHost::DrawShadedRect(int32 x, int32 y, int32 w, int32 h, const TEVector4 &baseCol,
+                                       float lightX, float lightY, bool innerSeam)
+{
+    if (w <= 0 || h <= 0)
+        return;
+    const TEArray<TEVector4> ramp = SpriteEditorUtils::GeneratePaletteRamp(baseCol, 5);
+    const int32 x0 = Clamp(x, 0, m_BufWidth);
+    const int32 y0 = Clamp(y, 0, m_BufHeight);
+    const int32 x1 = Clamp(x + w, 0, m_BufWidth);
+    const int32 y1 = Clamp(y + h, 0, m_BufHeight);
+    const float invW = 1.0f / TECast<float>(Max(1, w - 1));
+    const float invH = 1.0f / TECast<float>(Max(1, h - 1));
+
+    for (int32 py = y0; py < y1; ++py)
+    {
+        for (int32 px = x0; px < x1; ++px)
+        {
+            const bool isEdge = (px == x || px == x + w - 1 || py == y || py == y + h - 1);
+            if (innerSeam && isEdge)
+            {
+                const bool litEdge = (py == y && lightY <= 0.0f) || (px == x && lightX <= 0.0f);
+                SetPixel(px, py, litEdge ? ramp[1] : ramp[0]);
+                continue;
+            }
+            const float u = TECast<float>(px - x) * invW * 2.0f - 1.0f;
+            const float v = TECast<float>(py - y) * invH * 2.0f - 1.0f;
+            const float nx = u * 0.65f;
+            const float ny = v * 0.72f;
+            const float nz = Sqrt(Max(0.05f, 1.0f - nx * nx - ny * ny));
+            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY));
+        }
+    }
+}
+
+void SpriteTScriptHost::DrawShadedRoundedRect(int32 x, int32 y, int32 w, int32 h, float r, const TEVector4 &baseCol,
+                                              float lightX, float lightY, bool innerSeam)
+{
+    if (w <= 0 || h <= 0)
+        return;
+    r = Clamp(r, 0.0f, TECast<float>(Min(w, h)) * 0.5f);
+    const TEArray<TEVector4> ramp = SpriteEditorUtils::GeneratePaletteRamp(baseCol, 5);
+    const int32 x0 = Clamp(x, 0, m_BufWidth);
+    const int32 y0 = Clamp(y, 0, m_BufHeight);
+    const int32 x1 = Clamp(x + w, 0, m_BufWidth);
+    const int32 y1 = Clamp(y + h, 0, m_BufHeight);
+    const float invW = 1.0f / TECast<float>(Max(1, w - 1));
+    const float invH = 1.0f / TECast<float>(Max(1, h - 1));
+
+    for (int32 py = y0; py < y1; ++py)
+    {
+        for (int32 px = x0; px < x1; ++px)
+        {
+            float dx = 0.0f;
+            float dy = 0.0f;
+            if (px < x + r) dx = (x + r) - px;
+            else if (px > x + w - 1 - r) dx = px - (x + w - 1 - r);
+            if (py < y + r) dy = (y + r) - py;
+            else if (py > y + h - 1 - r) dy = py - (y + h - 1 - r);
+            const float d = Sqrt(dx * dx + dy * dy);
+            if (d > r)
+                continue;
+
+            const bool isEdge = (d >= r - 0.95f) || px == x || px == x + w - 1 || py == y || py == y + h - 1;
+            if (innerSeam && isEdge)
+            {
+                SetPixel(px, py, ramp[0]);
+                continue;
+            }
+
+            const float u = TECast<float>(px - x) * invW * 2.0f - 1.0f;
+            const float v = TECast<float>(py - y) * invH * 2.0f - 1.0f;
+            const float nx = u * 0.72f;
+            const float ny = v * 0.76f;
+            const float nz = Sqrt(Max(0.05f, 1.0f - nx * nx - ny * ny));
+            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY));
+        }
+    }
+}
+
+void SpriteTScriptHost::DrawShadedEllipse(float cx, float cy, float rx, float ry, const TEVector4 &baseCol,
+                                          float lightX, float lightY, bool innerSeam)
+{
+    if (rx <= 0.1f || ry <= 0.1f || rx > 4096.0f || ry > 4096.0f)
+        return;
+    const TEArray<TEVector4> ramp = SpriteEditorUtils::GeneratePaletteRamp(baseCol, 5);
+    const int32 minX = Clamp(TECast<int32>(cx - rx - 1.0f), 0, m_BufWidth - 1);
+    const int32 maxX = Clamp(TECast<int32>(cx + rx + 1.0f), 0, m_BufWidth - 1);
+    const int32 minY = Clamp(TECast<int32>(cy - ry - 1.0f), 0, m_BufHeight - 1);
+    const int32 maxY = Clamp(TECast<int32>(cy + ry + 1.0f), 0, m_BufHeight - 1);
+
+    for (int32 py = minY; py <= maxY; ++py)
+    {
+        for (int32 px = minX; px <= maxX; ++px)
+        {
+            const float nx = (TECast<float>(px) - cx) / rx;
+            const float ny = (TECast<float>(py) - cy) / ry;
+            const float dist2 = nx * nx + ny * ny;
+            if (dist2 > 1.0f)
+                continue;
+
+            if (innerSeam && dist2 > 0.78f)
+            {
+                SetPixel(px, py, ramp[0]);
+                continue;
+            }
+            const float nz = Sqrt(Max(0.04f, 1.0f - dist2));
+            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY));
+        }
+    }
+}
+
+void SpriteTScriptHost::DrawShadedCapsule(float x0, float y0, float x1, float y1, float r0, float r1,
+                                          const TEVector4 &baseCol, float lightX, float lightY, bool innerSeam)
+{
+    r0 = Clamp(r0, 0.5f, 256.0f);
+    r1 = Clamp(r1, 0.5f, 256.0f);
+    const float maxR = Max(r0, r1);
+    const int32 minX = Clamp(TECast<int32>(Min(x0, x1) - maxR - 1.0f), 0, m_BufWidth - 1);
+    const int32 maxX = Clamp(TECast<int32>(Max(x0, x1) + maxR + 1.0f), 0, m_BufWidth - 1);
+    const int32 minY = Clamp(TECast<int32>(Min(y0, y1) - maxR - 1.0f), 0, m_BufHeight - 1);
+    const int32 maxY = Clamp(TECast<int32>(Max(y0, y1) + maxR + 1.0f), 0, m_BufHeight - 1);
+
+    const TEArray<TEVector4> ramp = SpriteEditorUtils::GeneratePaletteRamp(baseCol, 5);
+    const float vx = x1 - x0;
+    const float vy = y1 - y0;
+    const float segLen2 = vx * vx + vy * vy;
+
+    for (int32 py = minY; py <= maxY; ++py)
+    {
+        for (int32 px = minX; px <= maxX; ++px)
+        {
+            const float wx = TECast<float>(px) - x0;
+            const float wy = TECast<float>(py) - y0;
+            const float t = (segLen2 > 0.0001f) ? Clamp((wx * vx + wy * vy) / segLen2, 0.0f, 1.0f) : 0.0f;
+            const float cx = x0 + vx * t;
+            const float cy = y0 + vy * t;
+            const float rad = r0 + (r1 - r0) * t;
+            const float dx = TECast<float>(px) - cx;
+            const float dy = TECast<float>(py) - cy;
+            const float d = Sqrt(dx * dx + dy * dy);
+            if (d > rad)
+                continue;
+
+            if (innerSeam && d >= rad - 0.9f)
+            {
+                SetPixel(px, py, ramp[0]);
+                continue;
+            }
+            const float nx = dx / Max(0.5f, rad);
+            const float ny = dy / Max(0.5f, rad);
+            const float nz = Sqrt(Max(0.05f, 1.0f - nx * nx - ny * ny));
+            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY));
+        }
+    }
+}
+
+static float EdgeFn2D(float ax, float ay, float bx, float by, float px, float py)
+{
+    return (px - ax) * (by - ay) - (py - ay) * (bx - ax);
+}
+
+void SpriteTScriptHost::DrawTriangle(float x0, float y0, float x1, float y1, float x2, float y2,
+                                     const TEVector4 &col, bool filled)
+{
+    if (!filled)
+    {
+        DrawLine(TECast<int32>(x0), TECast<int32>(y0), TECast<int32>(x1), TECast<int32>(y1), col, 1);
+        DrawLine(TECast<int32>(x1), TECast<int32>(y1), TECast<int32>(x2), TECast<int32>(y2), col, 1);
+        DrawLine(TECast<int32>(x2), TECast<int32>(y2), TECast<int32>(x0), TECast<int32>(y0), col, 1);
+        return;
+    }
+
+    const int32 minX = Clamp(TECast<int32>(Min(x0, Min(x1, x2))), 0, m_BufWidth - 1);
+    const int32 maxX = Clamp(TECast<int32>(Max(x0, Max(x1, x2))) + 1, 0, m_BufWidth - 1);
+    const int32 minY = Clamp(TECast<int32>(Min(y0, Min(y1, y2))), 0, m_BufHeight - 1);
+    const int32 maxY = Clamp(TECast<int32>(Max(y0, Max(y1, y2))) + 1, 0, m_BufHeight - 1);
+
+    const float area = EdgeFn2D(x0, y0, x1, y1, x2, y2);
+    if (Abs(area) < 0.0001f)
+        return;
+    const float sign = (area > 0.0f) ? 1.0f : -1.0f;
+
+    for (int32 py = minY; py <= maxY; ++py)
+    {
+        for (int32 px = minX; px <= maxX; ++px)
+        {
+            const float fx = TECast<float>(px) + 0.5f;
+            const float fy = TECast<float>(py) + 0.5f;
+            const float e0 = EdgeFn2D(x0, y0, x1, y1, fx, fy) * sign;
+            const float e1 = EdgeFn2D(x1, y1, x2, y2, fx, fy) * sign;
+            const float e2 = EdgeFn2D(x2, y2, x0, y0, fx, fy) * sign;
+            if (e0 >= 0.0f && e1 >= 0.0f && e2 >= 0.0f)
+                SetPixel(px, py, col);
+        }
+    }
+}
+
+void SpriteTScriptHost::DrawShadedQuad(float x0, float y0, float x1, float y1, float x2, float y2,
+                                       float x3, float y3, const TEVector4 &baseCol, float lightX, float lightY,
+                                       bool innerSeam)
+{
+    const float minXf = Min(Min(x0, x1), Min(x2, x3));
+    const float maxXf = Max(Max(x0, x1), Max(x2, x3));
+    const float minYf = Min(Min(y0, y1), Min(y2, y3));
+    const float maxYf = Max(Max(y0, y1), Max(y2, y3));
+    const int32 minX = Clamp(TECast<int32>(minXf), 0, m_BufWidth - 1);
+    const int32 maxX = Clamp(TECast<int32>(maxXf) + 1, 0, m_BufWidth - 1);
+    const int32 minY = Clamp(TECast<int32>(minYf), 0, m_BufHeight - 1);
+    const int32 maxY = Clamp(TECast<int32>(maxYf) + 1, 0, m_BufHeight - 1);
+
+    const float spanX = Max(1.0f, maxXf - minXf);
+    const float spanY = Max(1.0f, maxYf - minYf);
+    const TEArray<TEVector4> ramp = SpriteEditorUtils::GeneratePaletteRamp(baseCol, 5);
+
+    const float areaA = EdgeFn2D(x0, y0, x1, y1, x2, y2);
+    const float signA = (areaA >= 0.0f) ? 1.0f : -1.0f;
+    const float areaB = EdgeFn2D(x0, y0, x2, y2, x3, y3);
+    const float signB = (areaB >= 0.0f) ? 1.0f : -1.0f;
+
+    auto PointInQuad = [&](float fx, float fy) -> bool
+    {
+        const bool inA = (Abs(areaA) > 0.0001f) &&
+                         (EdgeFn2D(x0, y0, x1, y1, fx, fy) * signA >= 0.0f) &&
+                         (EdgeFn2D(x1, y1, x2, y2, fx, fy) * signA >= 0.0f) &&
+                         (EdgeFn2D(x2, y2, x0, y0, fx, fy) * signA >= 0.0f);
+        if (inA) return true;
+        return (Abs(areaB) > 0.0001f) &&
+               (EdgeFn2D(x0, y0, x2, y2, fx, fy) * signB >= 0.0f) &&
+               (EdgeFn2D(x2, y2, x3, y3, fx, fy) * signB >= 0.0f) &&
+               (EdgeFn2D(x3, y3, x0, y0, fx, fy) * signB >= 0.0f);
+    };
+
+    for (int32 py = minY; py <= maxY; ++py)
+    {
+        for (int32 px = minX; px <= maxX; ++px)
+        {
+            const float fx = TECast<float>(px) + 0.5f;
+            const float fy = TECast<float>(py) + 0.5f;
+            if (!PointInQuad(fx, fy))
+                continue;
+
+            if (innerSeam)
+            {
+                const bool edge = !PointInQuad(fx - 1.0f, fy) || !PointInQuad(fx + 1.0f, fy) ||
+                                  !PointInQuad(fx, fy - 1.0f) || !PointInQuad(fx, fy + 1.0f);
+                if (edge)
+                {
+                    SetPixel(px, py, ramp[0]);
+                    continue;
+                }
+            }
+
+            const float nx = ((fx - minXf) / spanX * 2.0f - 1.0f) * 0.72f;
+            const float ny = ((fy - minYf) / spanY * 2.0f - 1.0f) * 0.72f;
+            const float nz = Sqrt(Max(0.05f, 1.0f - nx * nx - ny * ny));
+            SetPixel(px, py, QuantizeShadedColor(ramp, nx, ny, nz, lightX, lightY));
+        }
+    }
+}
+
+void SpriteTScriptHost::DrawBevelRect(int32 x, int32 y, int32 w, int32 h, float r, const TEVector4 &fillCol,
+                                      const TEVector4 &topHighlight, const TEVector4 &bottomShadow,
+                                      const TEVector4 &borderCol)
+{
+    if (w <= 0 || h <= 0)
+        return;
+    r = Clamp(r, 0.0f, TECast<float>(Min(w, h)) * 0.5f);
+    const int32 x0 = Clamp(x, 0, m_BufWidth);
+    const int32 y0 = Clamp(y, 0, m_BufHeight);
+    const int32 x1 = Clamp(x + w, 0, m_BufWidth);
+    const int32 y1 = Clamp(y + h, 0, m_BufHeight);
+
+    for (int32 py = y0; py < y1; ++py)
+    {
+        for (int32 px = x0; px < x1; ++px)
+        {
+            float dx = 0.0f;
+            float dy = 0.0f;
+            if (px < x + r) dx = (x + r) - px;
+            else if (px > x + w - 1 - r) dx = px - (x + w - 1 - r);
+            if (py < y + r) dy = (y + r) - py;
+            else if (py > y + h - 1 - r) dy = py - (y + h - 1 - r);
+            const float d = Sqrt(dx * dx + dy * dy);
+            if (d > r)
+                continue;
+
+            const bool outerEdge = (d >= r - 0.9f) || px == x || px == x + w - 1 || py == y || py == y + h - 1;
+            if (outerEdge)
+            {
+                SetPixel(px, py, borderCol);
+            }
+            else if (py == y + 1 || (px == x + 1 && py < y + h - 2))
+            {
+                SetPixel(px, py, topHighlight);
+            }
+            else if (py == y + h - 2 || (px == x + w - 2 && py > y + 1))
+            {
+                SetPixel(px, py, bottomShadow);
+            }
+            else
+            {
+                SetPixel(px, py, fillCol);
+            }
+        }
+    }
 }
 
 void SpriteTScriptHost::FloodFill(int32 sx, int32 sy, const TEVector4 &fillCol)

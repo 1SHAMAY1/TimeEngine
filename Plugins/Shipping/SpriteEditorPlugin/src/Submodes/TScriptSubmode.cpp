@@ -195,8 +195,7 @@ void TScriptSubmode::DrawToolbar()
     TimeGUI::SameLine();
     TimeGUI::Checkbox("9-Slice", &m_ShowNineSlice);
     TimeGUI::SameLine();
-    TimeGUI::Checkbox("Sheet", &m_ShowFullSheet);
-    if (TimeGUI::IsItemDeactivatedAfterEdit())
+    if (TimeGUI::Checkbox("Sheet", &m_ShowFullSheet))
         m_Dirty = true;
 }
 
@@ -236,10 +235,11 @@ void TScriptSubmode::DrawPreviewPane()
 
     const int32 bufW = Max(1, m_Host.GetBufferWidth());
     const int32 bufH = Max(1, m_Host.GetBufferHeight());
-    const float scale = Min((size.x - 16.0f) / TECast<float>(bufW), (size.y - 16.0f) / TECast<float>(bufH));
+    const float rawScale = Min((size.x - 16.0f) / TECast<float>(bufW), (size.y - 16.0f) / TECast<float>(bufH));
+    const float scale = (rawScale >= 1.0f) ? Floor(rawScale) : Max(0.05f, rawScale);
     const float drawW = Max(1.0f, TECast<float>(bufW) * scale);
     const float drawH = Max(1.0f, TECast<float>(bufH) * scale);
-    const TEVector2 origin(pos.x + (size.x - drawW) * 0.5f, pos.y + (size.y - drawH) * 0.5f);
+    const TEVector2 origin(Floor(pos.x + (size.x - drawW) * 0.5f), Floor(pos.y + (size.y - drawH) * 0.5f));
 
     const float chk = Max(6.0f, 12.0f);
     for (float y = 0.0f; y < drawH; y += chk)

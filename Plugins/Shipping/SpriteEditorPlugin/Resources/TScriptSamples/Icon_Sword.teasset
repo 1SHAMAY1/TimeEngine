@@ -1,0 +1,26 @@
+// AssetType: TScript
+// UI Icon - Sword (32x32 Shaded Metallic Blade & Gold Guard)
+on_init() {
+    width = 32
+    height = 32
+    total_frames = 1
+    outline_color = rgba(0.08, 0.07, 0.12, 1.0)
+}
+
+on_draw(frame, time) {
+    clear(bg_color)
+    // Metallic blade (upper lit half + lower shaded half)
+    draw_shaded_quad(27, 4, 28, 7, 15, 20, 12, 17, rgba(0.78, 0.84, 0.92, 1.0), -0.6, -0.7, true)
+    draw_line(14, 18, 26, 6, rgba(0.96, 0.99, 1.0, 1.0), 1)
+    // Gold crossguard
+    draw_shaded_capsule(9, 14, 18, 23, 2.2, 2.2, rgba(0.88, 0.68, 0.22, 1.0), -0.5, -0.8, true)
+    // Leather wrapped grip
+    draw_shaded_capsule(11, 21, 6, 26, 1.8, 1.8, rgba(0.42, 0.24, 0.16, 1.0), -0.5, -0.8, true)
+    // Ruby pommel gem
+    draw_shaded_ellipse(5, 27, 2.4, 2.4, rgba(0.88, 0.22, 0.30, 1.0), -0.5, -0.8, true)
+}
+
+on_post_process() {
+    apply_rim_light(-0.5, -0.75, rgba(1.0, 0.99, 0.95, 1.0), 0.30)
+    outline(outline_color, false)
+}

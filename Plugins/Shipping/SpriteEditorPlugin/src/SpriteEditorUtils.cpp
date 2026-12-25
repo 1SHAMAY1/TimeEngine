@@ -33,6 +33,16 @@ void SpriteEditorUtils::EnsureRegistered()
     cls.AddMethod(MakeFunctionDesc("draw_9slice", &SpriteEditorUtils::draw_9slice, kStaticFn));
     cls.AddMethod(MakeFunctionDesc("flood_fill", &SpriteEditorUtils::flood_fill, kStaticFn));
     cls.AddMethod(MakeFunctionDesc("outline", &SpriteEditorUtils::outline, kStaticFn));
+    cls.AddMethod(MakeFunctionDesc("outline_selective", &SpriteEditorUtils::outline_selective, kStaticFn));
+    cls.AddMethod(MakeFunctionDesc("apply_rim_light", &SpriteEditorUtils::apply_rim_light, kStaticFn));
+    cls.AddMethod(MakeFunctionDesc("apply_inner_shadow", &SpriteEditorUtils::apply_inner_shadow, kStaticFn));
+    cls.AddMethod(MakeFunctionDesc("draw_shaded_rect", &SpriteEditorUtils::draw_shaded_rect, kStaticFn));
+    cls.AddMethod(MakeFunctionDesc("draw_shaded_rounded_rect", &SpriteEditorUtils::draw_shaded_rounded_rect, kStaticFn));
+    cls.AddMethod(MakeFunctionDesc("draw_shaded_ellipse", &SpriteEditorUtils::draw_shaded_ellipse, kStaticFn));
+    cls.AddMethod(MakeFunctionDesc("draw_shaded_capsule", &SpriteEditorUtils::draw_shaded_capsule, kStaticFn));
+    cls.AddMethod(MakeFunctionDesc("draw_triangle", &SpriteEditorUtils::draw_triangle, kStaticFn));
+    cls.AddMethod(MakeFunctionDesc("draw_shaded_quad", &SpriteEditorUtils::draw_shaded_quad, kStaticFn));
+    cls.AddMethod(MakeFunctionDesc("draw_bevel_rect", &SpriteEditorUtils::draw_bevel_rect, kStaticFn));
     cls.AddMethod(MakeFunctionDesc("dither_threshold", &SpriteEditorUtils::dither_threshold, kStaticFn));
     cls.AddMethod(MakeFunctionDesc("build_ramp_color", &SpriteEditorUtils::build_ramp_color, kStaticFn));
     cls.AddMethod(MakeFunctionDesc("rgba", &SpriteEditorUtils::rgba, kStaticFn));
@@ -192,6 +202,110 @@ void SpriteEditorUtils::ApplyOutline(TEArray<TEVector4> &buffer, int32 width, in
             }
         }
     }
+}
+
+void SpriteEditorUtils::ApplySelectiveOutline(TEArray<TEVector4> &buffer, int32 width, int32 height,
+                                              const TEVector4 &darkColor, float32 tintStrength, bool eightWay)
+{
+    if (width <= 0 || height <= 0 || buffer.Num() < TECast<size_t>(width) * TECast<size_t>(height))
+        return;
+
+    TEArray<TEVector4> src = buffer;
+    static const int32 kDx8[8] = {-1, 1, 0, 0, -1, 1, -1, 1};
+    static const int32 kDy8[8] = {0, 0, -1, 1, -1, -1, 1, 1};
+    const int32 dirCount = eightWay ? 8 : 4;
+    const float32 t = Clamp(tintStrength, 0.0f, 1.0f);
+
+    for (int32 y = 0; y < height; ++y)
+    {
+        for (int32 x = 0; x < width; ++x)
+        {
+            const size_t idx = TECast<size_t>(y) * TECast<size_t>(width) + TECast<size_t>(x);
+            if (src[idx].w > 0.001f)
+                continue;
+
+            TEVector4 accum(0.0f, 0.0f, 0.0f, 0.0f);
+            int32 hits = 0;
+            for (int32 d = 0; d < dirCount; ++d)
+            {
+                const int32 nx = x + kDx8[d];
+                const int32 ny = y + kDy8[d];
+                if (nx >= 0 && nx < width && ny >= 0 && ny < height)
+                {
+                    const TEVector4 &nc = src[TECast<size_t>(ny) * TECast<size_t>(width) + TECast<size_t>(nx)];
+                    if (nc.w > 0.001f)
+                    {
+                        accum.x += nc.x;
+                        accum.y += nc.y;
+                        accum.z += nc.z;
+                        ++hits;
+                    }
+                }
+            }
+
+            if (hits > 0)
+            {
+                const float32 inv = 1.0f / TECast<float32>(hits);
+                const float32 dr = accum.x * inv * 0.28f;
+                const float32 dg = accum.y * inv * 0.26f;
+                const float32 db = accum.z * inv * 0.34f;
+                buffer[idx] = TEVector4(
+                    Clamp(dr + (darkColor.x - dr) * t, 0.0f, 1.0f),
+                    Clamp(dg + (darkColor.y - dg) * t, 0.0f, 1.0f),
+                    Clamp(db + (darkColor.z - db) * t, 0.0f, 1.0f),
+                    Clamp(darkColor.w, 0.0f, 1.0f));
+            }
+        }
+    }
+}
+
+void SpriteEditorUtils::ApplyRimLight(TEArray<TEVector4> &buffer, int32 width, int32 height,
+                                      float32 lightX, float32 lightY, const TEVector4 &highlightColor,
+                                      float32 strength)
+{
+    if (width <= 0 || height <= 0 || buffer.Num() < TECast<size_t>(width) * TECast<size_t>(height))
+        return;
+
+    const float32 s = Clamp(strength, 0.0f, 1.0f);
+    const int32 stepX = (lightX > 0.25f) ? 1 : ((lightX < -0.25f) ? -1 : 0);
+    const int32 stepY = (lightY > 0.25f) ? 1 : ((lightY < -0.25f) ? -1 : -1);
+    TEArray<TEVector4> src = buffer;
+
+    for (int32 y = 0; y < height; ++y)
+    {
+        for (int32 x = 0; x < width; ++x)
+        {
+            const size_t idx = TECast<size_t>(y) * TECast<size_t>(width) + TECast<size_t>(x);
+            const TEVector4 &c = src[idx];
+            if (c.w <= 0.001f)
+                continue;
+
+            const int32 nx = x + stepX;
+            const int32 ny = y + stepY;
+            bool exposed = (nx < 0 || nx >= width || ny < 0 || ny >= height);
+            if (!exposed)
+            {
+                const TEVector4 &nc = src[TECast<size_t>(ny) * TECast<size_t>(width) + TECast<size_t>(nx)];
+                exposed = (nc.w <= 0.001f);
+            }
+
+            if (exposed)
+            {
+                buffer[idx] = TEVector4(
+                    Clamp(c.x + (highlightColor.x - c.x) * s, 0.0f, 1.0f),
+                    Clamp(c.y + (highlightColor.y - c.y) * s, 0.0f, 1.0f),
+                    Clamp(c.z + (highlightColor.z - c.z) * s, 0.0f, 1.0f),
+                    c.w);
+            }
+        }
+    }
+}
+
+void SpriteEditorUtils::ApplyInnerShadow(TEArray<TEVector4> &buffer, int32 width, int32 height,
+                                         float32 lightX, float32 lightY, const TEVector4 &shadowColor,
+                                         float32 strength)
+{
+    ApplyRimLight(buffer, width, height, -lightX, -lightY, shadowColor, strength);
 }
 
 float SpriteEditorUtils::SampleBayer4x4(int32 x, int32 y)
@@ -434,6 +548,90 @@ void SpriteEditorUtils::outline(const TEVector4 &outlineColor, bool eightWay)
                      g_ActiveSpriteScriptHost->GetBufferWidth(),
                      g_ActiveSpriteScriptHost->GetBufferHeight(), outlineColor, eightWay);
     }
+}
+
+void SpriteEditorUtils::outline_selective(const TEVector4 &darkColor, float32 tintStrength, bool eightWay)
+{
+    if (g_ActiveSpriteScriptHost)
+    {
+        ApplySelectiveOutline(g_ActiveSpriteScriptHost->GetPixelBufferMutable(),
+                              g_ActiveSpriteScriptHost->GetBufferWidth(),
+                              g_ActiveSpriteScriptHost->GetBufferHeight(), darkColor, tintStrength, eightWay);
+    }
+}
+
+void SpriteEditorUtils::apply_rim_light(float32 lightX, float32 lightY, const TEVector4 &highlightColor,
+                                        float32 strength)
+{
+    if (g_ActiveSpriteScriptHost)
+    {
+        ApplyRimLight(g_ActiveSpriteScriptHost->GetPixelBufferMutable(),
+                      g_ActiveSpriteScriptHost->GetBufferWidth(),
+                      g_ActiveSpriteScriptHost->GetBufferHeight(), lightX, lightY, highlightColor, strength);
+    }
+}
+
+void SpriteEditorUtils::apply_inner_shadow(float32 lightX, float32 lightY, const TEVector4 &shadowColor,
+                                           float32 strength)
+{
+    if (g_ActiveSpriteScriptHost)
+    {
+        ApplyInnerShadow(g_ActiveSpriteScriptHost->GetPixelBufferMutable(),
+                         g_ActiveSpriteScriptHost->GetBufferWidth(),
+                         g_ActiveSpriteScriptHost->GetBufferHeight(), lightX, lightY, shadowColor, strength);
+    }
+}
+
+void SpriteEditorUtils::draw_shaded_rect(int32 x, int32 y, int32 w, int32 h, const TEVector4 &baseColor,
+                                         float32 lightX, float32 lightY, bool innerSeam)
+{
+    if (g_ActiveSpriteScriptHost)
+        g_ActiveSpriteScriptHost->DrawShadedRect(x, y, w, h, baseColor, lightX, lightY, innerSeam);
+}
+
+void SpriteEditorUtils::draw_shaded_rounded_rect(int32 x, int32 y, int32 w, int32 h, float32 radius,
+                                                 const TEVector4 &baseColor, float32 lightX, float32 lightY,
+                                                 bool innerSeam)
+{
+    if (g_ActiveSpriteScriptHost)
+        g_ActiveSpriteScriptHost->DrawShadedRoundedRect(x, y, w, h, radius, baseColor, lightX, lightY, innerSeam);
+}
+
+void SpriteEditorUtils::draw_shaded_ellipse(float32 cx, float32 cy, float32 rx, float32 ry, const TEVector4 &baseColor,
+                                            float32 lightX, float32 lightY, bool innerSeam)
+{
+    if (g_ActiveSpriteScriptHost)
+        g_ActiveSpriteScriptHost->DrawShadedEllipse(cx, cy, rx, ry, baseColor, lightX, lightY, innerSeam);
+}
+
+void SpriteEditorUtils::draw_shaded_capsule(float32 x0, float32 y0, float32 x1, float32 y1, float32 r0, float32 r1,
+                                            const TEVector4 &baseColor, float32 lightX, float32 lightY, bool innerSeam)
+{
+    if (g_ActiveSpriteScriptHost)
+        g_ActiveSpriteScriptHost->DrawShadedCapsule(x0, y0, x1, y1, r0, r1, baseColor, lightX, lightY, innerSeam);
+}
+
+void SpriteEditorUtils::draw_triangle(float32 x0, float32 y0, float32 x1, float32 y1, float32 x2, float32 y2,
+                                      const TEVector4 &color, bool filled)
+{
+    if (g_ActiveSpriteScriptHost)
+        g_ActiveSpriteScriptHost->DrawTriangle(x0, y0, x1, y1, x2, y2, color, filled);
+}
+
+void SpriteEditorUtils::draw_shaded_quad(float32 x0, float32 y0, float32 x1, float32 y1, float32 x2, float32 y2,
+                                         float32 x3, float32 y3, const TEVector4 &baseColor, float32 lightX,
+                                         float32 lightY, bool innerSeam)
+{
+    if (g_ActiveSpriteScriptHost)
+        g_ActiveSpriteScriptHost->DrawShadedQuad(x0, y0, x1, y1, x2, y2, x3, y3, baseColor, lightX, lightY, innerSeam);
+}
+
+void SpriteEditorUtils::draw_bevel_rect(int32 x, int32 y, int32 w, int32 h, float32 radius, const TEVector4 &fillColor,
+                                        const TEVector4 &topHighlight, const TEVector4 &bottomShadow,
+                                        const TEVector4 &borderColor)
+{
+    if (g_ActiveSpriteScriptHost)
+        g_ActiveSpriteScriptHost->DrawBevelRect(x, y, w, h, radius, fillColor, topHighlight, bottomShadow, borderColor);
 }
 
 float32 SpriteEditorUtils::dither_threshold(int32 x, int32 y) { return SampleBayer4x4(x, y); }
