@@ -81,7 +81,9 @@ void ProjectGeneralSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
 
     if (TimeGUI::Button("Save Project Settings", 180.0f, 28.0f))
     {
-        TEString projPath = Project::GetProjectDirectory() / (config.Name + ".teproj");
+        TEString projPath = Project::GetProjectFilePath();
+        if (projPath.empty())
+            projPath = Project::GetProjectDirectory() / (config.Name + ".teproj");
         Project::SaveActive(projPath);
     }
 }

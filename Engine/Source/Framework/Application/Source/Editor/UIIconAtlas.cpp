@@ -102,56 +102,32 @@ void UIIconAtlas::MountDirectory(const TEString &dirPath, const TEString &keyPre
 
 void UIIconAtlas::MountLoadedPlugins()
 {
-    TEString repoRoot;
-    TEString resDir = ResolveEditorResourcesDir("");
-    if (TEFileSystem::Exists(resDir))
-        repoRoot = resDir.GetParentPath().GetParentPath();
-
-    const auto &plugins = PluginManager::GetLoadedPlugins();
+    const auto &plugins = PluginManager::GetDiscoveredPlugins();
     for (const auto &plugin : plugins)
     {
-        if (plugin.Path.empty())
+        if (plugin.Name.empty())
             continue;
 
-        TEString pluginDir = plugin.Path.GetParentPath();
+        TEString resourcesDir = plugin.ResourcesDir;
+        if (resourcesDir.empty() && !plugin.Path.empty())
+        {
+            resourcesDir = plugin.Path.GetParentPath() / "Resources";
+        }
+        if (resourcesDir.empty() || !TEFileSystem::Exists(resourcesDir))
+            continue;
+
         TEString prefix = plugin.Name + "/";
 
-        bool mountedAny = false;
-        TEString pluginIcons = pluginDir / "Resources" / "Icons";
+        TEString pluginIcons = resourcesDir / "Icons";
         if (TEFileSystem::Exists(pluginIcons))
         {
             MountDirectory(pluginIcons, prefix);
-            mountedAny = true;
         }
 
-        TEString pluginUI = pluginDir / "Resources" / "UI";
+        TEString pluginUI = resourcesDir / "UI";
         if (TEFileSystem::Exists(pluginUI))
         {
             MountDirectory(pluginUI, prefix);
-            mountedAny = true;
-        }
-
-        if (!mountedAny && !repoRoot.empty() && !plugin.Name.empty())
-        {
-            const char *categories[] = {"Shipping", "Experimental"};
-            for (const char *cat : categories)
-            {
-                TEString srcPluginDir = repoRoot / "Plugins" / cat / plugin.Name;
-                TEString srcIcons = srcPluginDir / "Resources" / "Icons";
-                if (TEFileSystem::Exists(srcIcons))
-                {
-                    MountDirectory(srcIcons, prefix);
-                    mountedAny = true;
-                }
-                TEString srcUI = srcPluginDir / "Resources" / "UI";
-                if (TEFileSystem::Exists(srcUI))
-                {
-                    MountDirectory(srcUI, prefix);
-                    mountedAny = true;
-                }
-                if (mountedAny)
-                    break;
-            }
         }
     }
 }

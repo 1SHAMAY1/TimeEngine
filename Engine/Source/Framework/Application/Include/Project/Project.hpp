@@ -23,6 +23,14 @@ public:
         return s_ActiveProject->m_ProjectDirectory;
     }
 
+    static const TEString &GetProjectFilePath()
+    {
+        static TEString s_Empty = "";
+        if (!s_ActiveProject)
+            return s_Empty;
+        return s_ActiveProject->m_ProjectFilePath;
+    }
+
     static TEString GetAssetDirectory()
     {
         if (!s_ActiveProject)
@@ -52,6 +60,7 @@ public:
 private:
     ProjectConfig m_Config;
     TEString m_ProjectDirectory;
+    TEString m_ProjectFilePath;
 
     inline static TERef<Project> s_ActiveProject;
 };

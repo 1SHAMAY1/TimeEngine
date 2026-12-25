@@ -1,6 +1,6 @@
 #include "PreRequisites.h"
 #include "Layers/TimeGUILayer.hpp"
-#include "Application.h"
+#include "Application.hpp"
 #include "Log.h"
 #include "UIEngine.hpp"
 #include "TimeGUI.hpp"

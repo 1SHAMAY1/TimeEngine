@@ -1,6 +1,6 @@
 #include "PreRequisites.h"
 #include "Layers/TestRenderLayer.hpp"
-#include "Application.h"
+#include "Application.hpp"
 #include "KeyCodes.hpp"
 #include "Log.h"
 #include "RenderCommand.hpp"

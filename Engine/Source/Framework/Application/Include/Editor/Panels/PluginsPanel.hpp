@@ -14,6 +14,10 @@ public:
 
 private:
     TERef<class UISearchBar> m_SearchBar;
+    bool m_HasAttemptedDiscovery = false;
+    bool m_DismissedExperimentalWarning = false;
+    int m_ActiveFilterIdx = 0; // 0=All, 1=Shipping, 2=Experimental, 3=Engine, 4=Project, 5=Enabled, 6=Disabled
+    TEString m_ActiveSubCategory; // Empty = All subcategories
     bool m_ShowCreateWizard = false;
     TEString m_NewPluginName = "MyGameplayPlugin";
     TEString m_NewPluginAuthor = "Creator";

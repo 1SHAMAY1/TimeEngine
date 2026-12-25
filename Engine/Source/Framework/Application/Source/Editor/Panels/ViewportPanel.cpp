@@ -12,6 +12,7 @@
 #include "Framebuffer.hpp"
 #include "RendererAPI.hpp"
 #include "TimeGUI.hpp"
+#include "UIWidget.hpp"
 #include "StickyNoteComponent.hpp"
 #include "EditorMode.hpp"
 #include "Editor/DragDrop/DragDropManager.hpp"
@@ -471,8 +472,12 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         }
     }
 
+    EditorMode *activeMode = EditorModeRegistry::GetActiveMode();
+    const bool modeWantsSplitView = (activeMode && activeMode->WantsViewportSplitView());
+    const float leftInset = (activeMode && vpSize.x > 100.0f) ? activeMode->GetViewportLeftInset(vpSize.x) : 0.0f;
+
     TEVector2 mousePos = TimeGUI::GetMousePos();
-    TEVector2 overlayPosLeft = TEVector2(vpMin.x + 12.0f, vpMin.y + 12.0f);
+    TEVector2 overlayPosLeft = TEVector2(vpMin.x + leftInset + 12.0f, vpMin.y + 12.0f);
 
     // Dynamically calculate left pill width strictly from registered items
     auto topLeftItems =
@@ -491,8 +496,9 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
     float pillRightWidth = 260.0f;
     TEVector2 overlayPosRight = TEVector2(vpMin.x + vpSize.x - pillRightWidth - 12.0f, vpMin.y + 12.0f);
-    bool isOverRightPill = (mousePos.x >= overlayPosRight.x && mousePos.x <= overlayPosRight.x + pillRightWidth &&
-                            mousePos.y >= overlayPosRight.y && mousePos.y <= overlayPosRight.y + pillHeight);
+    bool isOverRightPill =
+        !modeWantsSplitView && (mousePos.x >= overlayPosRight.x && mousePos.x <= overlayPosRight.x + pillRightWidth &&
+                                mousePos.y >= overlayPosRight.y && mousePos.y <= overlayPosRight.y + pillHeight);
 
     bool isOverOverlayUI = isOverLeftPill || isOverRightPill;
 
@@ -596,7 +602,7 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     }
 
     // ── Group 2: Right-Side Transform Vector Icons & Snapping Pill (Top-Right)
-    if (overlayPosRight.x > overlayPosLeft.x + pillLeftWidth + 10.0f)
+    if (!modeWantsSplitView && overlayPosRight.x > overlayPosLeft.x + pillLeftWidth + 10.0f)
     {
         dl.AddRectFilled(overlayPosRight, TEVector2(overlayPosRight.x + pillRightWidth, overlayPosRight.y + pillHeight),
                          0xD013161C, 6.0f);
@@ -740,7 +746,7 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     s_ContextMenu.OnTimeGUIRender(editor.get());
 
     // ── Embedded Scene Script Side-by-Side Split View Overlay ─────────────────
-    if (m_ScriptSplitViewOpen && activeScene)
+    if (m_ScriptSplitViewOpen && activeScene && !modeWantsSplitView)
     {
         float splitWidth = vpSize.x * 0.45f;
         if (splitWidth < 300.0f)
@@ -836,6 +842,17 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
         TimeGUI::PopStyleColor(2);
         TimeGUI::PopStyleVar(2);
+    }
+    else if (modeWantsSplitView && vpSize.x > 100.0f && vpSize.y > 1.0f)
+    {
+        activeMode->OnViewportSplitViewRender(editor.get(), vpMin, vpSize);
+    }
+
+    // ── Render Viewport UI Widgets in Play Mode ─────────────────────────────
+    if (editor->GetSceneState() == EditorLayer::SceneState::Play && vpSize.x > 0.0f && vpSize.y > 0.0f)
+    {
+        TimeGUI::SetCursorScreenPos(vpMin);
+        UIWidget::DrawViewportWidgets();
     }
 
     TimeGUI::End();

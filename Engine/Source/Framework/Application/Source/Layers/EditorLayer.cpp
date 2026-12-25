@@ -1,6 +1,6 @@
 #include "PreRequisites.h"
 #include "Layers/EditorLayer.hpp"
-#include "Application.h"
+#include "Application.hpp"
 #include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
 #include "KeyCodes.hpp"
@@ -152,6 +152,7 @@ void EditorLayer::OnAttach()
             TE_CORE_INFO("Loaded Startup Scene: %s", startScenePath.c_str());
         }
     }
+    SceneManager::Get().SetActiveScene(m_ActiveScene);
 
     EditorModeRegistry::RegisterMode<SelectionMode>();
     EditorModeRegistry::RegisterMode<TilemapPainterMode>();
@@ -161,6 +162,12 @@ void EditorLayer::OnAttach()
     ShortcutManager::AddListener("EditorLayer", [this](const TEString &shortcutId) { return OnShortcut(shortcutId); });
 
     PopulateOverlaysAndPanels();
+
+    if (Application::Get().IsAutoPlayRequested())
+    {
+        TE_CORE_INFO("Auto-play (--play) requested: starting Play-in-Editor.");
+        OnScenePlay();
+    }
 
     TE_CORE_INFO("EditorLayer::OnAttach Finished.");
 }
@@ -186,6 +193,7 @@ void EditorLayer::OnDetach()
     // Release scenes and entities
     m_SelectedEntities.clear();
     m_HoveredEntity = Entity();
+    SceneManager::Get().SetActiveScene(nullptr);
     m_ActiveScene = nullptr;
     m_EditorScene = nullptr;
     m_RuntimeScene = nullptr;
@@ -302,31 +310,6 @@ void EditorLayer::OnRender()
                         viewProj = proj * view;
                         foundCamera = true;
                         break;
-                    }
-                }
-
-                // 2. Fallback: Search hierarchy for any entity tagged "Camera"
-                if (!foundCamera)
-                {
-                    for (EntityID id : aliveEntities)
-                    {
-                        Entity entity(id, &entityManager);
-                        auto *tag = entity.GetComponent<TagComponent>();
-                        auto *tc = entity.GetComponent<TransformComponent>();
-                        if (tag && tc && tag->Tag.Contains("Camera", ESearchCase::IgnoreCase))
-                        {
-                            float orthoSize = 5.0f;
-                            float halfWidth = orthoSize * aspect;
-                            float halfHeight = orthoSize;
-
-                            TEMatrix4 proj =
-                                TEMatrix4::Ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -1000.0f, 1000.0f);
-                            TEMatrix4 view = TEMatrix4::Translate(
-                                TEMatrix4(1.0f), TEVector(-tc->Transform.Position.x, -tc->Transform.Position.y, 0.0f));
-                            viewProj = proj * view;
-                            foundCamera = true;
-                            break;
-                        }
                     }
                 }
             }
@@ -566,6 +549,12 @@ bool EditorLayer::IsEntitySelected(Entity entity) const
 
 void EditorLayer::SelectEntity(Entity entity, bool multiSelect, bool toggle)
 {
+    if (EditorMode *activeMode = EditorModeRegistry::GetActiveMode())
+    {
+        if (!activeMode->CanSelectEntity(entity))
+            return;
+    }
+
     if (!toggle && !multiSelect)
         m_SelectedEntities.clear();
 
@@ -714,6 +703,7 @@ void EditorLayer::OnScenePlay()
         m_EditorScene = m_ActiveScene;
         m_RuntimeScene = Scene::Copy(m_EditorScene);
         m_ActiveScene = m_RuntimeScene;
+        SceneManager::Get().SetActiveScene(m_ActiveScene);
         m_ActiveScene->OnRuntimeStart();
     }
 }
@@ -729,6 +719,7 @@ void EditorLayer::OnSceneSimulate()
         m_EditorScene = m_ActiveScene;
         m_RuntimeScene = Scene::Copy(m_EditorScene);
         m_ActiveScene = m_RuntimeScene;
+        SceneManager::Get().SetActiveScene(m_ActiveScene);
         m_ActiveScene->OnRuntimeStart();
     }
 }
@@ -759,6 +750,7 @@ void EditorLayer::OnSceneStop()
         m_ActiveScene->OnRuntimeStop();
         EditorSaveManager::UnregisterSavable(m_RuntimeScene);
         m_ActiveScene = m_EditorScene;
+        SceneManager::Get().SetActiveScene(m_ActiveScene);
         m_RuntimeScene.reset();
         if (m_EditorScene)
         {

@@ -1,6 +1,6 @@
 #include "PreRequisites.h"
 #include "Editor/ToolbarOverlays/RestartEditorToolbarOverlay.hpp"
-#include "Application.h"
+#include "Application.hpp"
 #include "Log.h"
 #include "Project/Project.hpp"
 #include "EditorSaveManager.hpp"
@@ -70,9 +70,14 @@ void RestartEditorToolbarOverlay::RequestRestart()
 void RestartEditorToolbarOverlay::RestartEditor()
 {
     TEString exePath = PlatformUtils::GetExecutablePath();
-    TEString args = "";
+    TEString args = "--new-instance";
     if (Project::GetActive())
-        args = "\"" + Project::GetProjectDirectory() / (Project::GetActiveConfig().Name + ".teproj") + "\"";
+    {
+        TEString projPath = Project::GetProjectFilePath();
+        if (projPath.empty())
+            projPath = Project::GetProjectDirectory() / (Project::GetActiveConfig().Name + ".teproj");
+        args += " --project \"" + projPath + "\"";
+    }
     TE_CORE_INFO("Restarting Editor: {0} {1}", exePath, args);
     PlatformUtils::LaunchProcess(exePath, args);
     Application::Get().ForceClose();

@@ -10,6 +10,7 @@
 #include "TilemapComponent.hpp"
 #include "SubSceneComponent.hpp"
 #include "EditorMode.hpp"
+#include "Editor/Modes/TilemapPainterMode.hpp"
 #include "TScriptAsset.hpp"
 #include "EditorSaveManager.hpp"
 #include "EditorUtils.hpp"
@@ -267,6 +268,10 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                     if (prop.Condition && !prop.Condition(comp))
                         continue;
 
+                    if (compName == "TilemapComponent" &&
+                        (prop.Name == "TileSetHandle" || prop.Name == "MaterialHandle"))
+                        continue;
+
                     if (m_SearchBar && !m_SearchBar->Matches(prop.DisplayName) && !m_SearchBar->Matches(prop.Name))
                         continue;
 
@@ -297,6 +302,9 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             if (compName == "TilemapComponent")
             {
                 auto *tm = static_cast<TilemapComponent *>(comp);
+                TimeGUI::Spacing();
+                TilemapPainterMode::DrawTileSetAssetPicker("TileSet Asset", tm, activeScene);
+                TilemapPainterMode::DrawMaterialAssetPicker("Material Asset", tm, activeScene);
                 TimeGUI::Spacing();
                 if (TimeGUI::Button("Open Tilemap Painter"))
                 {

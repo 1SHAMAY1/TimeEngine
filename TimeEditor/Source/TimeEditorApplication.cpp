@@ -112,9 +112,11 @@ struct EditorLaunchArgs
     TEString startProject = "";
     TEString startScene = "";
     TEString captureUIPath = "";
+    TEString recordPath = "";
     TEString apiOverride = "";
     TEString uiOverride = "";
     uint32_t captureUIFrames = 5;
+    uint32_t recordFps = 60;
     int windowWidth = 0;
     int windowHeight = 0;
     int vsyncMode = -1; // -1 = default, 0 = off, 1 = on
@@ -127,6 +129,7 @@ struct EditorLaunchArgs
     TEString execCommand = "";
     bool isStandalone = false;
     bool isHeadless = false;
+    bool isNullRhi = false;
     bool newInstance = false;
     bool showHelp = false;
     bool registerOnly = false;
@@ -136,6 +139,7 @@ struct EditorLaunchArgs
     bool noSound = false;
     bool verbose = false;
     bool gpuValidation = false;
+    bool autoPlay = false;
 };
 
 static EditorLaunchArgs ParseLaunchArgs(int argc, char **argv)
@@ -159,7 +163,12 @@ static EditorLaunchArgs ParseLaunchArgs(int argc, char **argv)
             args.uiOverride = argv[++i];
             continue;
         }
-        if (arg == "--headless" || arg == "-nullrhi")
+        if (arg == "-nullrhi")
+        {
+            args.isNullRhi = true;
+            continue;
+        }
+        if (arg == "--headless")
         {
             args.isHeadless = true;
             continue;
@@ -266,6 +275,26 @@ static EditorLaunchArgs ParseLaunchArgs(int argc, char **argv)
                 args.captureUIFrames = static_cast<uint32_t>(n);
             continue;
         }
+        if (arg == "--play" || arg == "--pie")
+        {
+            args.autoPlay = true;
+            continue;
+        }
+        if (arg == "--record")
+        {
+            if (i + 1 < argc && argv[i + 1][0] != '-')
+                args.recordPath = argv[++i];
+            else
+                args.recordPath = "default";
+            continue;
+        }
+        if (arg == "--record-fps" && i + 1 < argc)
+        {
+            int fps = TEString(argv[++i]).ToInt();
+            if (fps > 0)
+                args.recordFps = static_cast<uint32_t>(fps);
+            continue;
+        }
         if (arg == "--register")
         {
             args.registerOnly = true;
@@ -352,6 +381,9 @@ static void PrintTimeEditorUsage()
     TE_CORE_INFO("  --server, -server           Launch in server mode");
     TE_CORE_INFO("  --capture-ui <path>         Capture UI screenshot to <path>");
     TE_CORE_INFO("  --capture-frames <n>        Number of frames before UI capture (default: 5)");
+    TE_CORE_INFO("  --play, --pie               Auto-start Play-in-Editor after loading scene");
+    TE_CORE_INFO("  --record <path>             Record frames to <path> via VideoRecorder");
+    TE_CORE_INFO("  --record-fps <n>            Target recording frame rate (default: 60)");
     TE_CORE_INFO("  --register                  Register .teproj file association and exit");
 }
 
@@ -510,11 +542,15 @@ TEScope<Application> CreateApplication(int argc, char **argv)
         }
     }
 
-    if (isHeadless)
+    if (args.isNullRhi)
     {
         TE_CORE_INFO(
-            "Headless mode (--headless / -nullrhi) enabled. Skipping window/swapchain creation and exiting cleanly.");
+            "NullRHI mode (-nullrhi) enabled. Skipping window/swapchain creation and exiting cleanly.");
         return nullptr;
+    }
+    if (isHeadless)
+    {
+        TE_CORE_INFO("Headless mode (--headless) enabled: running with hidden window for offscreen rendering.");
     }
 
     if (args.windowWidth > 0 && args.windowHeight > 0)
@@ -551,5 +587,36 @@ TEScope<Application> CreateApplication(int argc, char **argv)
     auto app = CreateScope<TimeEditor>(startProject, startScene, isStandalone);
     if (!captureUIPath.IsEmpty())
         app->SetCaptureUI(captureUIPath, captureUIFrames);
+    if (args.isHeadless)
+        app->SetHeadless(true);
+    if (args.autoPlay)
+        app->SetAutoPlay(true);
+    if (!args.recordPath.IsEmpty())
+    {
+        if (args.recordPath == "default")
+        {
+            if (!args.startProject.IsEmpty())
+            {
+                TEString projDir = args.startProject;
+                int sep = -1;
+                for (int idx = static_cast<int>(projDir.Length()) - 1; idx >= 0; --idx)
+                {
+                    if (projDir[static_cast<size_t>(idx)] == '/' || projDir[static_cast<size_t>(idx)] == '\\')
+                    {
+                        sep = idx;
+                        break;
+                    }
+                }
+                if (sep > 0)
+                    projDir = projDir.Substr(0, static_cast<size_t>(sep));
+                args.recordPath = projDir + "/Saved/Recordings";
+            }
+            else
+                args.recordPath = "Saved/Recordings";
+        }
+        app->SetRecordOutput(args.recordPath, args.recordFps, args.isHeadless);
+    }
+    if (args.quitAfterFrames > 0)
+        app->SetQuitAfterFrames(static_cast<uint32_t>(args.quitAfterFrames));
     return app;
 }

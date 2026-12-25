@@ -1,4 +1,4 @@
-﻿#include "PreRequisites.h"
+#include "PreRequisites.h"
 #include "DataTableAssetEditor.hpp"
 #include "TEDataTable.hpp"
 #include "AssetEditorRegistry.hpp"

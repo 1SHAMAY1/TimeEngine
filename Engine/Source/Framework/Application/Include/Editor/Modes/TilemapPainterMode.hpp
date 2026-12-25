@@ -64,6 +64,11 @@ public:
     virtual void OnUpdate(float dt) override;
     virtual void OnTimeGUIRender() override;
     virtual void OnViewportOverlayRender(EditorLayer *editor, const TEVector2 &vpMin, const TEVector2 &vpSize) override;
+    virtual bool WantsViewportSplitView() const override { return m_PanelOpen; }
+    virtual float GetViewportLeftInset(float viewportWidth) const override;
+    virtual void OnViewportSplitViewRender(EditorLayer *editor, const TEVector2 &vpMin,
+                                           const TEVector2 &vpSize) override;
+    virtual bool CanSelectEntity(const Entity &entity) const override;
     virtual void OnExit() override;
 
     void SetActiveTool(TilemapBrushTool tool) { m_ActiveTool = tool; }
@@ -81,7 +86,11 @@ public:
     void SetSelectedPropID(int propID) { m_SelectedPropID = propID; }
     int GetSelectedPropID() const { return m_SelectedPropID; }
 
+    static bool DrawTileSetAssetPicker(const char *label, TilemapComponent *tilemap, const TERef<Scene> &scene);
+    static bool DrawMaterialAssetPicker(const char *label, TilemapComponent *tilemap, const TERef<Scene> &scene);
+
 private:
+    TilemapComponent *ResolveTargetTilemap(EditorLayer *editor, EntityID &outEntityID) const;
     void DrawToolStrip();
     void DrawBrushTransformBar();
     void DrawLayersList(TilemapComponent *tilemap);

@@ -58,6 +58,25 @@ public:
     /** Queues a one-shot PNG screenshot to be captured on the Render Thread at the end of the current frame. */
     void RequestScreenshot(const TEString &outPath) { m_PendingScreenshotPath = outPath; }
 
+    /** Requests Play-in-Editor to start automatically once the scene finishes loading. */
+    void SetAutoPlay(bool autoPlay) { m_AutoPlay = autoPlay; }
+    bool IsAutoPlayRequested() const { return m_AutoPlay; }
+
+    /** Configures continuous frame recording to outPath at target fps via VideoRecorder. */
+    void SetRecordOutput(const TEString &outPath, uint32_t fps = 60, bool headless = false)
+    {
+        m_RecordOutputPath = outPath;
+        m_RecordFps = (fps > 0) ? fps : 60;
+        if (headless && !outPath.IsEmpty())
+            m_IsHeadlessCapture = true;
+    }
+    const TEString &GetRecordOutputPath() const { return m_RecordOutputPath; }
+    uint32_t GetRecordFps() const { return m_RecordFps; }
+
+    /** Exits the application loop automatically after N frames when > 0. */
+    void SetQuitAfterFrames(uint32_t frames) { m_QuitAfterFrames = frames; }
+    uint32_t GetQuitAfterFrames() const { return m_QuitAfterFrames; }
+
 private:
     TEScope<class IGame> m_Game;
     TEScope<IWindow> m_Window;
@@ -81,6 +100,11 @@ private:
     uint32_t m_CaptureUIFrameCount = 0;
     bool m_IsHeadlessCapture = false;
     TEString m_PendingScreenshotPath;
+    bool m_AutoPlay = false;
+    TEString m_RecordOutputPath;
+    uint32_t m_RecordFps = 60;
+    uint32_t m_QuitAfterFrames = 0;
+    uint32_t m_TotalFramesRendered = 0;
 
     unsigned int I_IndexBuffer, I_VertexArray, I_VertexBuffer, I_ShaderProgram;
     TEScope<VertexBuffer> m_VertexBuffer;

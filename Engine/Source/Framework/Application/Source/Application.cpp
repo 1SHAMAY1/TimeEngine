@@ -1,5 +1,5 @@
 #include "PreRequisites.h"
-#include "Application.h"
+#include "Application.hpp"
 #include "LaunchArgs.hpp"
 #include "IGame.hpp"
 #include "AssetManager.hpp"
@@ -23,6 +23,7 @@
 #include "TEColor.hpp"
 #include "MathEngine.hpp"
 #include "Utils/TEFileSystem.hpp"
+#include "Video/Include/VideoRecorder.hpp"
 #include "TimeGUI.hpp"
 #include "IWindow.hpp"
 #include "SceneManager.hpp"
@@ -441,6 +442,55 @@ void Application::Run()
                         else
                             TE_CORE_ERROR("Headless UI capture failed to write: {0}", m_CaptureUIPath.c_str());
                     }
+                    m_Running = false;
+                }
+                if (!m_RecordOutputPath.IsEmpty())
+                {
+                    static TEScope<VideoRecorder> s_VideoRecorder;
+                    static TEArray<uint8_t> s_RecordPixels;
+                    static TEArray<uint8_t> s_RecordTmpRow;
+                    int fbW = static_cast<int>(m_Window ? m_Window->GetWidth() : 0);
+                    int fbH = static_cast<int>(m_Window ? m_Window->GetHeight() : 0);
+                    if (fbW > 0 && fbH > 0)
+                    {
+                        if (!s_VideoRecorder)
+                        {
+                            VideoRecordConfig recConfig;
+                            recConfig.OutputPath = m_RecordOutputPath;
+                            recConfig.Width = static_cast<uint32>(fbW);
+                            recConfig.Height = static_cast<uint32>(fbH);
+                            recConfig.TargetFps = m_RecordFps;
+                            s_VideoRecorder = CreateScope<VideoRecorder>();
+                            s_VideoRecorder->Start(recConfig);
+                        }
+                        if (s_VideoRecorder->IsRecording())
+                        {
+                            const size_t rowBytes = static_cast<size_t>(fbW) * 4u;
+                            const size_t totalBytes = rowBytes * static_cast<size_t>(fbH);
+                            if (s_RecordPixels.Size() < totalBytes)
+                                s_RecordPixels.Resize(totalBytes);
+                            RenderCommand::ReadPixelsRGBA(0, 0, fbW, fbH, s_RecordPixels.Data());
+                            GraphicsAPI api = RendererContext::GetAPI();
+                            if (api == GraphicsAPI::OpenGL || api == GraphicsAPI::OpenGLES)
+                            {
+                                if (s_RecordTmpRow.Size() < rowBytes)
+                                    s_RecordTmpRow.Resize(rowBytes);
+                                for (int y = 0; y < fbH / 2; ++y)
+                                {
+                                    const size_t topOff = static_cast<size_t>(y) * rowBytes;
+                                    const size_t botOff = static_cast<size_t>(fbH - 1 - y) * rowBytes;
+                                    memcpy(s_RecordTmpRow.Data(), s_RecordPixels.Data() + topOff, rowBytes);
+                                    memcpy(s_RecordPixels.Data() + topOff, s_RecordPixels.Data() + botOff, rowBytes);
+                                    memcpy(s_RecordPixels.Data() + botOff, s_RecordTmpRow.Data(), rowBytes);
+                                }
+                            }
+                            s_VideoRecorder->SubmitFrame(s_RecordPixels.Data(), static_cast<uint32>(fbW),
+                                                         static_cast<uint32>(fbH), static_cast<uint32>(rowBytes));
+                        }
+                    }
+                }
+                if (m_QuitAfterFrames > 0 && ++m_TotalFramesRendered >= m_QuitAfterFrames)
+                {
                     m_Running = false;
                 }
                 RenderCommand::Present();

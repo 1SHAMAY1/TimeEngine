@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "Editor/Panels/SceneHierarchyPanel.hpp"
+#include "EditorMode.hpp"
 #include "Log.h"
 #include "ComponentRegistry.hpp"
 #include "EntityManager.hpp"
@@ -451,7 +452,9 @@ void SceneHierarchyPanel::DrawEntityNode(EntityID entityID, EntityManager &em, T
     if (m_SearchBar && !m_SearchBar->Matches(entityName))
         return;
 
-    bool isSelected = (editor->GetSelectedEntities().find(entity) != editor->GetSelectedEntities().end());
+    EditorMode *activeMode = EditorModeRegistry::GetActiveMode();
+    const bool canSelect = (!activeMode || activeMode->CanSelectEntity(entity));
+    bool isSelected = canSelect && (editor->GetSelectedEntities().find(entity) != editor->GetSelectedEntities().end());
 
     auto *tc = em.GetComponent<TransformComponent>(entity);
     bool hasChildren = tc && !tc->Children.empty();
@@ -470,72 +473,90 @@ void SceneHierarchyPanel::DrawEntityNode(EntityID entityID, EntityManager &em, T
         flags |= TimeGUITreeNodeFlags_Leaf;
     }
 
+    if (!canSelect)
+    {
+        TimeGUI::PushStyleColor(TimeGUICol_Text, TEVector4(0.50f, 0.54f, 0.60f, 0.55f));
+    }
     bool nodeOpen = TimeGUI::TreeNodeEx((void *)(uintptr_t)entityID, (int)flags, entityName);
+    if (!canSelect)
+    {
+        TimeGUI::PopStyleColor();
+    }
 
     // Drag Source & Drop Target
-    DragDropManager::BeginSourceEntity((uint64_t)entityID, entityName);
-    DragDropManager::ExecuteTarget(DragDropTargetContext::SceneHierarchy, (void *)(uintptr_t)entityID, editor);
+    if (canSelect)
+    {
+        DragDropManager::BeginSourceEntity((uint64_t)entityID, entityName);
+        DragDropManager::ExecuteTarget(DragDropTargetContext::SceneHierarchy, (void *)(uintptr_t)entityID, editor);
+    }
 
     // Left Click = Selection
-
-    if (TimeGUI::IsItemClicked(0))
+    if (canSelect && TimeGUI::IsItemClicked(0))
     {
         bool multiSelect = TimeGUI::GetIO().KeyCtrl;
         editor->SelectEntity(entity, false, multiSelect);
     }
+    if (!canSelect && TimeGUI::IsItemHovered())
+    {
+        TimeGUI::SetTooltip("Not selectable in " + activeMode->GetName() + " mode");
+    }
     // Right Click = Select & Open Context Menu
-    if (TimeGUI::IsItemClicked(1))
+    if (canSelect && TimeGUI::IsItemClicked(1))
     {
         editor->SelectEntity(entity, false, false);
         s_ContextEntity = entity;
         s_ShouldOpenHierarchyContextMenu = true;
     }
 
-    // Right-aligned action buttons on the same row
-    float btnSize = 22.0f;
-    float spacing = 4.0f;
-    TimeGUI::SameLine(TimeGUI::GetWindowWidth() - (btnSize * 2.0f + spacing + 24.0f));
-
-    // 1. '+' Action Button (Launches Context Menu for this entity)
-    TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.20f, 0.25f, 0.35f, 0.70f));
-    TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.24f, 0.65f, 0.35f, 0.95f));
-    if (EditorUtils::SuccessButton(
-            (TEString("##AddAction_") + TEString::FromInt64(static_cast<int64_t>(entityID))).c_str(),
-            TEVector2(btnSize, btnSize)))
+    if (canSelect)
     {
-        TE_CORE_INFO("[Hierarchy] '+' button clicked on entity '{0}' (ID: {1})", entityName, (uint64_t)entityID);
-        editor->SelectEntity(entity, false, false);
-        s_ContextEntity = entity;
-        s_ShouldOpenHierarchyContextMenu = true;
-    }
-    TEVector2 addMin = TimeGUI::GetItemRectMin();
-    TEVector2 addCenter = TEVector2(addMin.x + btnSize * 0.5f, addMin.y + btnSize * 0.5f);
-    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "UI/AddIcon", TEVector2(addCenter.x - 7.0f, addCenter.y - 7.0f),
-                                TEVector2(addCenter.x + 7.0f, addCenter.y + 7.0f), 0xFFFFFFFF);
-    if (TimeGUI::IsItemHovered())
-        TimeGUI::SetTooltip("Add Component / Action");
-    TimeGUI::PopStyleColor(2);
+        // Right-aligned action buttons on the same row
+        float btnSize = 22.0f;
+        float spacing = 4.0f;
+        TimeGUI::SameLine(TimeGUI::GetWindowWidth() - (btnSize * 2.0f + spacing + 24.0f));
 
-    TimeGUI::SameLine(0, spacing);
+        // 1. '+' Action Button (Launches Context Menu for this entity)
+        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.20f, 0.25f, 0.35f, 0.70f));
+        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.24f, 0.65f, 0.35f, 0.95f));
+        if (EditorUtils::SuccessButton(
+                (TEString("##AddAction_") + TEString::FromInt64(static_cast<int64_t>(entityID))).c_str(),
+                TEVector2(btnSize, btnSize)))
+        {
+            TE_CORE_INFO("[Hierarchy] '+' button clicked on entity '{0}' (ID: {1})", entityName, (uint64_t)entityID);
+            editor->SelectEntity(entity, false, false);
+            s_ContextEntity = entity;
+            s_ShouldOpenHierarchyContextMenu = true;
+        }
+        TEVector2 addMin = TimeGUI::GetItemRectMin();
+        TEVector2 addCenter = TEVector2(addMin.x + btnSize * 0.5f, addMin.y + btnSize * 0.5f);
+        TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+        UIIconAtlas::Get().DrawIcon(dl, "UI/AddIcon", TEVector2(addCenter.x - 7.0f, addCenter.y - 7.0f),
+                                    TEVector2(addCenter.x + 7.0f, addCenter.y + 7.0f), 0xFFFFFFFF);
+        if (TimeGUI::IsItemHovered())
+            TimeGUI::SetTooltip("Add Component / Action");
+        TimeGUI::PopStyleColor(2);
 
-    // 2. Red 'X' Delete Button
-    TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.65f, 0.18f, 0.18f, 0.70f));
-    TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.85f, 0.22f, 0.22f, 0.95f));
-    TimeGUI::PushStyleColor(TimeGUICol_ButtonActive, TEVector4(0.50f, 0.12f, 0.12f, 1.0f));
-    if (TimeGUI::Button((TEString("##DelAction_") + TEString::FromInt64(static_cast<int64_t>(entityID))).c_str(),
-                        TEVector2(btnSize, btnSize)))
-    {
-        TE_CORE_INFO("[Hierarchy] 'X' remove button clicked on entity '{0}' (ID: {1})", entityName, (uint64_t)entityID);
-        entityToDelete = entity;
+        TimeGUI::SameLine(0, spacing);
+
+        // 2. Red 'X' Delete Button
+        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.65f, 0.18f, 0.18f, 0.70f));
+        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.85f, 0.22f, 0.22f, 0.95f));
+        TimeGUI::PushStyleColor(TimeGUICol_ButtonActive, TEVector4(0.50f, 0.12f, 0.12f, 1.0f));
+        if (TimeGUI::Button((TEString("##DelAction_") + TEString::FromInt64(static_cast<int64_t>(entityID))).c_str(),
+                            TEVector2(btnSize, btnSize)))
+        {
+            TE_CORE_INFO("[Hierarchy] 'X' remove button clicked on entity '{0}' (ID: {1})", entityName,
+                         (uint64_t)entityID);
+            entityToDelete = entity;
+        }
+        TEVector2 delMin = TimeGUI::GetItemRectMin();
+        TEVector2 delCenter = TEVector2(delMin.x + btnSize * 0.5f, delMin.y + btnSize * 0.5f);
+        UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", TEVector2(delCenter.x - 7.0f, delCenter.y - 7.0f),
+                                    TEVector2(delCenter.x + 7.0f, delCenter.y + 7.0f), 0xFFFFFFFF);
+        if (TimeGUI::IsItemHovered())
+            TimeGUI::SetTooltip("Delete Entity");
+        TimeGUI::PopStyleColor(3);
     }
-    TEVector2 delMin = TimeGUI::GetItemRectMin();
-    TEVector2 delCenter = TEVector2(delMin.x + btnSize * 0.5f, delMin.y + btnSize * 0.5f);
-    UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", TEVector2(delCenter.x - 7.0f, delCenter.y - 7.0f),
-                                TEVector2(delCenter.x + 7.0f, delCenter.y + 7.0f), 0xFFFFFFFF);
-    if (TimeGUI::IsItemHovered())
-        TimeGUI::SetTooltip("Delete Entity");
-    TimeGUI::PopStyleColor(3);
 
     if (nodeOpen)
     {

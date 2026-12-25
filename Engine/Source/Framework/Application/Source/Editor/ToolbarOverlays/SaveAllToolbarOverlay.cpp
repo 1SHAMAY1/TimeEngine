@@ -1,6 +1,6 @@
 #include "PreRequisites.h"
 #include "Editor/ToolbarOverlays/SaveAllToolbarOverlay.hpp"
-#include "Application.h"
+#include "Application.hpp"
 #include "Log.h"
 #include "EditorSaveManager.hpp"
 #include "EditorUtils.hpp"

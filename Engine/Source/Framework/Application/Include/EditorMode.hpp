@@ -16,6 +16,23 @@ public:
         (void)vpMin;
         (void)vpSize;
     }
+    virtual bool WantsViewportSplitView() const { return false; }
+    virtual float GetViewportLeftInset(float viewportWidth) const
+    {
+        (void)viewportWidth;
+        return 0.0f;
+    }
+    virtual void OnViewportSplitViewRender(EditorLayer *editor, const TEVector2 &vpMin, const TEVector2 &vpSize)
+    {
+        (void)editor;
+        (void)vpMin;
+        (void)vpSize;
+    }
+    virtual bool CanSelectEntity(const Entity &entity) const
+    {
+        (void)entity;
+        return true;
+    }
     virtual void OnExit() {}
     virtual bool OnShortcut(const TEString &shortcutId) { return false; }
     virtual TEString GetName() const = 0;

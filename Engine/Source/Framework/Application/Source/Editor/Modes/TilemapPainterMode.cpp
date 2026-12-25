@@ -3,6 +3,8 @@
 #include "Editor/History/EditorCommandHistory.hpp"
 #include "Layers/EditorLayer.hpp"
 #include "AssetManager.hpp"
+#include "AssetRegistry.hpp"
+#include "Project/Project.hpp"
 #include "TileSetAsset.hpp"
 #include "Scene.hpp"
 #include "SceneManager.hpp"
@@ -11,6 +13,208 @@
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
 #include "TimeGUI.hpp"
+#include "Utils/TEFileSystem.hpp"
+
+static bool MatchesTypedAssetFile(const TEString &filePath, const TEArray<TEString> &directExts,
+                                  const TEArray<TEString> &teAssetTypes)
+{
+    TEString ext = filePath.GetExtension();
+    for (size_t i = 0; i < directExts.Num(); ++i)
+    {
+        if (ext.Equals(directExts[i], ESearchCase::IgnoreCase))
+            return true;
+    }
+
+    if (ext.Equals(".teasset", ESearchCase::IgnoreCase) && !teAssetTypes.IsEmpty())
+    {
+        TEString line1Type = AssetManager::ParseTeAssetLine1Type(filePath);
+        for (size_t i = 0; i < teAssetTypes.Num(); ++i)
+        {
+            if (line1Type.Equals(teAssetTypes[i], ESearchCase::IgnoreCase))
+                return true;
+        }
+    }
+    return false;
+}
+
+static TEString FindStarterResourcesAssetsDir()
+{
+    TEString cur = TEFileSystem::GetCurrentWorkingDirectory();
+    for (int depth = 0; depth < 6; ++depth)
+    {
+        TEString candidate = cur / "Resources" / "Assets";
+        if (TEFileSystem::Exists(candidate))
+            return candidate;
+        if (!cur.HasParentPath())
+            break;
+        cur = cur.GetParentPath();
+    }
+    return "";
+}
+
+static bool DrawTypedAssetPicker(const char *label, AssetHandle &handle, const char *emptyLabel,
+                                 const TEArray<TEString> &directExts, const TEArray<TEString> &teAssetTypes,
+                                 const TERef<Scene> &scene)
+{
+    bool changed = false;
+    TEString currentName = emptyLabel;
+    if (handle != 0)
+    {
+        TEString path = AssetRegistry::GetPath(handle);
+        if (!path.empty())
+            currentName = path.GetStem();
+        else
+            currentName = "Asset #" + TEString::FromInt64(static_cast<int64_t>(handle));
+    }
+
+    TimeGUI::Text("%s", label);
+    TimeGUI::SameLine();
+    float clearReserve = (handle != 0) ? 30.0f : 0.0f;
+    float comboW = TimeGUI::GetContentRegionAvail().x - clearReserve;
+    TimeGUI::SetNextItemWidth(comboW > 80.0f ? comboW : 80.0f);
+
+    TEString comboId = TEString("##Picker_") + label;
+    if (TimeGUI::BeginCombo(comboId.c_str(), currentName.c_str()))
+    {
+        if (TimeGUI::Selectable("[None]", handle == 0))
+        {
+            handle = 0;
+            changed = true;
+        }
+
+        TEArray<TEString> searchRoots;
+        TEString projAssets = Project::GetAssetDirectory();
+        if (!projAssets.empty() && TEFileSystem::Exists(projAssets))
+            searchRoots.Add(projAssets);
+
+        TEString engineAssets = FindStarterResourcesAssetsDir();
+        if (!engineAssets.empty() && engineAssets.LexicallyNormal() != projAssets.LexicallyNormal())
+            searchRoots.Add(engineAssets);
+
+        TESet<TEString> seen;
+        bool foundAny = false;
+        for (size_t r = 0; r < searchRoots.Num(); ++r)
+        {
+            TEArray<TEString> files = TEFileSystem::GetFiles(searchRoots[r], "", true);
+            for (size_t i = 0; i < files.Num(); ++i)
+            {
+                const TEString &filePath = files[i];
+                if (!MatchesTypedAssetFile(filePath, directExts, teAssetTypes))
+                    continue;
+
+                TEString norm = filePath.LexicallyNormal();
+                if (seen.Contains(norm))
+                    continue;
+                seen.Add(norm);
+                foundAny = true;
+
+                TEString itemLabel = filePath.GetStem() + filePath.GetExtension() + "##" + norm;
+                bool isSelected =
+                    (handle != 0 && AssetRegistry::GetPath(handle).LexicallyNormal() == norm);
+                if (TimeGUI::Selectable(itemLabel.c_str(), isSelected))
+                {
+                    AssetHandle loaded = AssetManager::LoadAsset(filePath);
+                    handle = (loaded != 0) ? loaded : AssetRegistry::RegisterPath(filePath);
+                    changed = true;
+                }
+            }
+        }
+
+        if (!foundAny)
+        {
+            TimeGUI::TextDisabled("No matching assets found.");
+        }
+        TimeGUI::EndCombo();
+    }
+
+    if (TimeGUI::BeginDragDropTarget())
+    {
+        if (const auto *payload = TimeGUI::AcceptDragDropPayload("TE_DND_ASSET_PATH"))
+        {
+            TEString droppedPath(static_cast<const char *>(payload->Data), payload->DataSize);
+            if (MatchesTypedAssetFile(droppedPath, directExts, teAssetTypes))
+            {
+                AssetHandle loaded = AssetManager::LoadAsset(droppedPath);
+                handle = (loaded != 0) ? loaded : AssetRegistry::RegisterPath(droppedPath);
+                changed = true;
+            }
+        }
+        TimeGUI::EndDragDropTarget();
+    }
+
+    if (handle != 0)
+    {
+        TimeGUI::SameLine();
+        TEString clearId = TEString("X##Clear_") + label;
+        if (TimeGUI::SmallButton(clearId.c_str()))
+        {
+            handle = 0;
+            changed = true;
+        }
+    }
+
+    if (changed && scene)
+    {
+        scene->MarkDirty(true);
+    }
+    return changed;
+}
+
+static TERef<TileSetAsset> ResolveTileSetAsset(AssetHandle handle)
+{
+    if (handle == 0)
+        return nullptr;
+
+    TERef<TileSetAsset> asset = AssetManager::GetAsset<TileSetAsset>(handle);
+    if (!asset)
+    {
+        TEString path = AssetRegistry::GetPath(handle);
+        if (!path.empty())
+        {
+            AssetHandle loaded = AssetManager::LoadAsset(path);
+            if (loaded != 0)
+                asset = AssetManager::GetAsset<TileSetAsset>(loaded);
+        }
+    }
+    return asset;
+}
+
+bool TilemapPainterMode::DrawTileSetAssetPicker(const char *label, TilemapComponent *tilemap, const TERef<Scene> &scene)
+{
+    if (!tilemap)
+        return false;
+
+    TEArray<TEString> directExts;
+    directExts.Add(".tetileset");
+
+    TEArray<TEString> teAssetTypes;
+    teAssetTypes.Add("TileSet");
+    teAssetTypes.Add("TileSetAsset");
+
+    AssetHandle handle = tilemap->GetTileSetHandle();
+    bool changed =
+        DrawTypedAssetPicker(label, handle, "[None - Select TileSet]", directExts, teAssetTypes, scene);
+    if (changed)
+    {
+        tilemap->SetTileSetHandle(handle);
+    }
+    return changed;
+}
+
+bool TilemapPainterMode::DrawMaterialAssetPicker(const char *label, TilemapComponent *tilemap,
+                                                 const TERef<Scene> &scene)
+{
+    if (!tilemap)
+        return false;
+
+    TEArray<TEString> directExts;
+    TEArray<TEString> teAssetTypes;
+    teAssetTypes.Add("Material");
+    teAssetTypes.Add("MaterialInstance");
+
+    return DrawTypedAssetPicker(label, tilemap->MaterialHandle, "[None - Select Material]", directExts, teAssetTypes,
+                                scene);
+}
 
 TilemapStrokeCommand::TilemapStrokeCommand(const TERef<Scene> &scene, EntityID entityID, const TEString &description,
                                            const TEArray<TileChangeEntry> &changes)
@@ -75,7 +279,67 @@ void TilemapPainterMode::OnUpdate(float dt)
     }
 }
 
-void TilemapPainterMode::OnExit() {}
+bool TilemapPainterMode::CanSelectEntity(const Entity &entity) const
+{
+    return entity.IsValid() && entity.HasComponent<TilemapComponent>();
+}
+
+void TilemapPainterMode::OnExit()
+{
+    m_IsPaintingStroke = false;
+    m_StrokeBeforeSnapshot.Clear();
+}
+
+static float ComputeTilemapSplitWidth(float viewportWidth)
+{
+    float splitWidth = viewportWidth * 0.45f;
+    if (splitWidth < 300.0f)
+        splitWidth = 300.0f;
+    if (splitWidth > viewportWidth - 100.0f)
+        splitWidth = viewportWidth - 100.0f;
+    return splitWidth;
+}
+
+float TilemapPainterMode::GetViewportLeftInset(float viewportWidth) const
+{
+    if (!m_PanelOpen || viewportWidth <= 100.0f)
+        return 0.0f;
+    return ComputeTilemapSplitWidth(viewportWidth);
+}
+
+TilemapComponent *TilemapPainterMode::ResolveTargetTilemap(EditorLayer *editor, EntityID &outEntityID) const
+{
+    outEntityID = 0;
+    if (!editor)
+        return nullptr;
+
+    TERef<Scene> scene = editor->GetActiveScene();
+    if (!scene)
+        return nullptr;
+
+    auto &em = scene->GetEntityManager();
+    const auto &selected = editor->GetSelectedEntities();
+    if (!selected.empty())
+    {
+        Entity primary = *selected.begin();
+        if (auto *tilemap = em.GetComponent<TilemapComponent>(primary.GetID()))
+        {
+            outEntityID = primary.GetID();
+            return tilemap;
+        }
+    }
+
+    for (EntityID id : em.GetAliveEntities())
+    {
+        if (auto *cand = em.GetComponent<TilemapComponent>(id))
+        {
+            outEntityID = id;
+            return cand;
+        }
+    }
+
+    return nullptr;
+}
 
 TEVector4 TilemapPainterMode::ResolvePreviewUV(const TERef<TileSetAsset> &tileSet, int tileID) const
 {
@@ -255,7 +519,7 @@ void TilemapPainterMode::DrawTilesPalette(const TERef<TileSetAsset> &tileSet, co
 {
     if (!tileSet)
     {
-        TimeGUI::TextDisabled("Assign a .tetileset asset in the Inspector.");
+        TimeGUI::TextDisabled("Pick a TileSet (.tetileset / .teasset) above.");
         return;
     }
 
@@ -268,7 +532,8 @@ void TilemapPainterMode::DrawTilesPalette(const TERef<TileSetAsset> &tileSet, co
         return;
     }
 
-    int cols = static_cast<int>(260.0f / (m_ThumbnailSize + 6.0f));
+    float availW = TimeGUI::GetContentRegionAvail().x;
+    int cols = static_cast<int>((availW > 0.0f ? availW : 260.0f) / (m_ThumbnailSize + 8.0f));
     if (cols < 1)
         cols = 1;
 
@@ -328,7 +593,7 @@ void TilemapPainterMode::DrawTerrainPalette(const TERef<TileSetAsset> &tileSet, 
 {
     if (!tileSet)
     {
-        TimeGUI::TextDisabled("Assign a .tetileset asset in the Inspector.");
+        TimeGUI::TextDisabled("Pick a TileSet (.tetileset / .teasset) above.");
         return;
     }
 
@@ -355,7 +620,7 @@ void TilemapPainterMode::DrawPropsPalette(const TERef<TileSetAsset> &tileSet, co
 {
     if (!tileSet)
     {
-        TimeGUI::TextDisabled("Assign a .tetileset asset in the Inspector.");
+        TimeGUI::TextDisabled("Pick a TileSet (.tetileset / .teasset) above.");
         return;
     }
 
@@ -378,104 +643,150 @@ void TilemapPainterMode::DrawPropsPalette(const TERef<TileSetAsset> &tileSet, co
     }
 }
 
-void TilemapPainterMode::OnTimeGUIRender()
+void TilemapPainterMode::OnTimeGUIRender() {}
+
+void TilemapPainterMode::OnViewportSplitViewRender(EditorLayer *editor, const TEVector2 &vpMin, const TEVector2 &vpSize)
 {
-    TERef<Scene> scene = SceneManager::Get().GetActiveScene();
-    if (!m_PanelOpen)
+    if (!editor || !m_PanelOpen || vpSize.x <= 100.0f || vpSize.y <= 1.0f)
         return;
 
-    TimeGUI::SetNextWindowSize(TEVector2(300.0f, 520.0f), TimeGUICond_FirstUseEver);
-    TimeGUI::Begin("Tilemap Painter", &m_PanelOpen);
-
+    TERef<Scene> scene = editor->GetActiveScene();
     if (!scene)
-    {
-        TimeGUI::TextDisabled("No active scene.");
-        TimeGUI::End();
-        return;
-    }
+        scene = SceneManager::Get().GetActiveScene();
 
-    // Locate the first TilemapComponent entity if selection isn't exposed directly
-    EntityID targetEntity = 0;
-    TilemapComponent *tilemap = nullptr;
-    auto &em = scene->GetEntityManager();
-    for (EntityID id : em.GetAliveEntities())
+    float splitWidth = ComputeTilemapSplitWidth(vpSize.x);
+    TEVector2 splitPos = TEVector2(vpMin.x, vpMin.y);
+    TEVector2 splitSize = TEVector2(splitWidth, vpSize.y);
+
+    TimeGUI::SetNextWindowPos(splitPos);
+    TimeGUI::SetNextWindowSize(splitSize);
+
+    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowRounding, 0.0f);
+    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowBorderSize, 1.0f);
+    TimeGUI::PushStyleColor(TimeGUICol_WindowBg, TEVector4(0.11f, 0.12f, 0.16f, 1.0f));
+    TimeGUI::PushStyleColor(TimeGUICol_Border, TEVector4(0.24f, 0.48f, 0.85f, 0.85f));
+
+    if (TimeGUI::Begin("##TilemapPainterSplitView", &m_PanelOpen,
+                       TimeGUIWindowFlags_NoMove | TimeGUIWindowFlags_NoResize | TimeGUIWindowFlags_NoCollapse))
     {
-        if (auto *tm = em.GetComponent<TilemapComponent>(id))
+        TEString headerTitle = scene ? ("Tilemap Painter: " + scene->GetName()) : TEString("Tilemap Painter");
+        if (headerTitle.EndsWith(".tescene"))
+            headerTitle = headerTitle.Left(headerTitle.Length() - 8);
+        TimeGUI::TextColored(TEVector4(0.35f, 0.70f, 1.0f, 1.0f), "%s", headerTitle.c_str());
+        TimeGUI::Separator();
+
+        if (!scene)
         {
-            targetEntity = id;
-            tilemap = tm;
-            break;
+            TimeGUI::TextDisabled("No active scene.");
+        }
+        else
+        {
+            EntityID targetEntity = 0;
+            TilemapComponent *tilemap = ResolveTargetTilemap(editor, targetEntity);
+
+            if (!tilemap)
+            {
+                TimeGUI::TextDisabled("No TilemapComponent found in the scene.");
+                TimeGUI::Spacing();
+                if (TimeGUI::Button("+ Create Tilemap Layer", TEVector2(190.0f, 28.0f)))
+                {
+                    Entity e = scene->CreateEntity("Tilemap Layer");
+                    e.AddComponent<TilemapComponent>();
+                    scene->MarkDirty(true);
+                    editor->SelectEntity(e);
+                }
+            }
+            else
+            {
+                TEVector2 avail = TimeGUI::GetContentRegionAvail();
+                avail.y -= 36.0f;
+                if (avail.y < 40.0f)
+                    avail.y = 40.0f;
+
+                if (TimeGUI::BeginChild("##TilemapPainterContentHost", avail))
+                {
+                    auto &em = scene->GetEntityManager();
+                    auto *tag = em.GetComponent<TagComponent>(targetEntity);
+                    TimeGUI::TextColored(TEColor(0.35f, 0.90f, 0.55f, 1.0f), "Target: %s",
+                                         tag ? tag->Tag.c_str() : "Tilemap");
+
+                    TERef<TileSetAsset> tileSet = ResolveTileSetAsset(tilemap->GetTileSetHandle());
+                    TERef<Texture> atlasTex = (tileSet && tileSet->GetTextureAtlasHandle() != 0)
+                                                  ? AssetManager::GetAsset<Texture>(tileSet->GetTextureAtlasHandle())
+                                                  : nullptr;
+
+                    DrawTileSetAssetPicker("TileSet", tilemap, scene);
+                    if (tileSet && tileSet->GetHandle() != 0 && tilemap->GetTileSetHandle() != tileSet->GetHandle())
+                    {
+                        tilemap->SetTileSetHandle(tileSet->GetHandle());
+                    }
+                    if (!tileSet)
+                    {
+                        TimeGUI::TextColored(TEColor(1.0f, 0.75f, 0.3f, 1.0f), "No TileSet assigned.");
+                    }
+
+                    TimeGUI::Separator();
+                    DrawToolStrip();
+                    DrawBrushTransformBar();
+                    TimeGUI::Separator();
+                    DrawLayersList(tilemap);
+                    TimeGUI::Separator();
+
+                    auto drawPaletteTab = [&](const char *label, int tabIndex)
+                    {
+                        bool active = (m_PaletteTab == tabIndex);
+                        if (active)
+                        {
+                            TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.20f, 0.65f, 0.45f, 0.95f));
+                        }
+                        if (TimeGUI::SmallButton(label))
+                        {
+                            m_PaletteTab = tabIndex;
+                        }
+                        if (active)
+                        {
+                            TimeGUI::PopStyleColor();
+                        }
+                    };
+
+                    drawPaletteTab("Tiles", 0);
+                    TimeGUI::SameLine();
+                    drawPaletteTab("Terrain", 1);
+                    TimeGUI::SameLine();
+                    drawPaletteTab("Props", 2);
+
+                    TimeGUI::Spacing();
+                    if (m_PaletteTab == 0)
+                        DrawTilesPalette(tileSet, atlasTex);
+                    else if (m_PaletteTab == 1)
+                        DrawTerrainPalette(tileSet, atlasTex);
+                    else
+                        DrawPropsPalette(tileSet, atlasTex);
+
+                    TimeGUI::Separator();
+                    TimeGUI::Checkbox("Show Grid", &m_ShowGrid);
+                    TimeGUI::SameLine();
+                    TimeGUI::Checkbox("Auto-Rebuild", &m_AutoRebuildColliders);
+                }
+                TimeGUI::EndChild();
+
+                if (TimeGUI::Button("Rebuild Colliders", TEVector2(165.0f, 26.0f)))
+                {
+                    tilemap->RebuildColliders();
+                    scene->MarkDirty(true);
+                }
+            }
         }
     }
-
-    if (!tilemap)
-    {
-        TimeGUI::TextDisabled("No TilemapComponent found in the scene.");
-        if (TimeGUI::Button("+ Create Tilemap Layer", TEVector2(-1.0f, 28.0f)))
-        {
-            Entity e = scene->CreateEntity("Tilemap Layer");
-            e.AddComponent<TilemapComponent>();
-            scene->MarkDirty(true);
-        }
-        TimeGUI::End();
-        return;
-    }
-
-    auto *tag = em.GetComponent<TagComponent>(targetEntity);
-    TimeGUI::TextColored(TEColor(0.35f, 0.90f, 0.55f, 1.0f), "Target: %s", tag ? tag->Tag.c_str() : "Tilemap");
-
-    TERef<TileSetAsset> tileSet =
-        tilemap->GetTileSetHandle() != 0 ? AssetManager::GetAsset<TileSetAsset>(tilemap->GetTileSetHandle()) : nullptr;
-    TERef<Texture> atlasTex = (tileSet && tileSet->GetTextureAtlasHandle() != 0)
-                                  ? AssetManager::GetAsset<Texture>(tileSet->GetTextureAtlasHandle())
-                                  : nullptr;
-
-    if (tileSet)
-    {
-        TimeGUI::TextDisabled("TileSet: %s", tileSet->GetName().c_str());
-    }
-    else
-    {
-        TimeGUI::TextColored(TEColor(1.0f, 0.75f, 0.3f, 1.0f), "No TileSet assigned.");
-    }
-
-    TimeGUI::Separator();
-    DrawToolStrip();
-    DrawBrushTransformBar();
-    TimeGUI::Separator();
-    DrawLayersList(tilemap);
-    TimeGUI::Separator();
-
-    // Palette tabs
-    if (TimeGUI::SmallButton("Tiles"))
-        m_PaletteTab = 0;
-    TimeGUI::SameLine();
-    if (TimeGUI::SmallButton("Terrain"))
-        m_PaletteTab = 1;
-    TimeGUI::SameLine();
-    if (TimeGUI::SmallButton("Props"))
-        m_PaletteTab = 2;
-
-    TimeGUI::Spacing();
-    if (m_PaletteTab == 0)
-        DrawTilesPalette(tileSet, atlasTex);
-    else if (m_PaletteTab == 1)
-        DrawTerrainPalette(tileSet, atlasTex);
-    else
-        DrawPropsPalette(tileSet, atlasTex);
-
-    TimeGUI::Separator();
-    TimeGUI::Checkbox("Show Grid", &m_ShowGrid);
-    TimeGUI::SameLine();
-    TimeGUI::Checkbox("Auto-Rebuild", &m_AutoRebuildColliders);
-
-    if (TimeGUI::Button("Rebuild Colliders", TEVector2(-1.0f, 24.0f)))
-    {
-        tilemap->RebuildColliders();
-        scene->MarkDirty(true);
-    }
-
     TimeGUI::End();
+
+    TimeGUI::PopStyleColor(2);
+    TimeGUI::PopStyleVar(2);
+
+    if (!m_PanelOpen)
+    {
+        EditorModeRegistry::SetActiveMode("Selection Mode");
+    }
 }
 
 void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVector2 &vpMin, const TEVector2 &vpSize)
@@ -489,28 +800,7 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
 
     auto &em = scene->GetEntityManager();
     EntityID targetEntity = 0;
-    TilemapComponent *tilemap = nullptr;
-
-    const auto &selected = editor->GetSelectedEntities();
-    if (!selected.empty())
-    {
-        Entity primary = *selected.begin();
-        tilemap = em.GetComponent<TilemapComponent>(primary.GetID());
-        if (tilemap)
-            targetEntity = primary.GetID();
-    }
-    if (!tilemap)
-    {
-        for (EntityID id : em.GetAliveEntities())
-        {
-            if (auto *cand = em.GetComponent<TilemapComponent>(id))
-            {
-                tilemap = cand;
-                targetEntity = id;
-                break;
-            }
-        }
-    }
+    TilemapComponent *tilemap = ResolveTargetTilemap(editor, targetEntity);
     if (!tilemap || tilemap->GetLayerCount() == 0)
         return;
 
@@ -550,8 +840,10 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
 
     // 2. Screen-to-World-to-Grid Cursor Conversion
     TEVector2 mousePos = TimeGUI::GetMousePos();
-    const bool insideVP = (mousePos.x >= vpMin.x && mousePos.x <= vpMin.x + vpSize.x && mousePos.y >= vpMin.y &&
-                           mousePos.y <= vpMin.y + vpSize.y);
+    const float splitW = m_PanelOpen ? ComputeTilemapSplitWidth(vpSize.x) : 0.0f;
+    const float visibleCanvasW = (vpSize.x > splitW) ? (vpSize.x - splitW) : 0.0f;
+    const bool insideVP = (mousePos.x >= vpMin.x + splitW && mousePos.x <= vpMin.x + vpSize.x &&
+                           mousePos.y >= vpMin.y && mousePos.y <= vpMin.y + vpSize.y);
     float aspect = (vpSize.y > 0.0f) ? (vpSize.x / vpSize.y) : 1.0f;
     float worldPerPixelX = (aspect * camZoom * 2.0f) / vpSize.x;
     float worldPerPixelY = (camZoom * 2.0f) / vpSize.y;
@@ -562,8 +854,7 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
     int gy = -1;
     const bool inGrid = insideVP && tilemap->WorldToGrid(mouseWorld, worldMat, gx, gy);
 
-    TERef<TileSetAsset> tileSet =
-        tilemap->GetTileSetHandle() != 0 ? AssetManager::GetAsset<TileSetAsset>(tilemap->GetTileSetHandle()) : nullptr;
+    TERef<TileSetAsset> tileSet = ResolveTileSetAsset(tilemap->GetTileSetHandle());
 
     // 3. Live Ghost Cell / Rect Preview & Bottom-Left Artist Status Pill
     if (inGrid)
@@ -596,9 +887,17 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
         statusLine += " | Cell: (" + TEString::FromInt(gx) + ", " + TEString::FromInt(gy) + ")";
     statusLine += " | Tile #" + TEString::FromInt(m_SelectedTileID) + " | Rot " +
                   TEString::FromInt(m_RotationSteps * 90) + " deg | [LMB Paint] [RMB Erase] [Alt Pick]";
-    TEVector2 pillPos(vpMin.x + 14.0f, vpMin.y + vpSize.y - 34.0f);
-    dl.AddRectFilled(pillPos, TEVector2(pillPos.x + 560.0f, pillPos.y + 24.0f), 0xCC121820, 5.0f);
-    dl.AddText(TEVector2(pillPos.x + 8.0f, pillPos.y + 4.0f), 0xFFD8F3E5, statusLine.c_str());
+    if (visibleCanvasW > 60.0f)
+    {
+        const float maxPillW = visibleCanvasW - 28.0f;
+        const float pillW = (maxPillW < 560.0f) ? maxPillW : 560.0f;
+        TEVector2 pillPos(vpMin.x + splitW + 14.0f, vpMin.y + vpSize.y - 34.0f);
+        TEVector2 pillMax(pillPos.x + pillW, pillPos.y + 24.0f);
+        dl.AddRectFilled(pillPos, pillMax, 0xCC121820, 5.0f);
+        dl.PushClipRect(pillPos, pillMax, true);
+        dl.AddText(TEVector2(pillPos.x + 8.0f, pillPos.y + 4.0f), 0xFFD8F3E5, statusLine.c_str());
+        dl.PopClipRect();
+    }
 
     // 4. Interactive Mouse Painting + Atomic Stroke Undo/Redo
     const bool viewportInteractive = editor->IsViewportHovered();

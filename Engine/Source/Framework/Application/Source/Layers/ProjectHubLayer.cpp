@@ -1,6 +1,6 @@
 #include "PreRequisites.h"
 #include "Layers/ProjectHubLayer.hpp"
-#include "Application.h"
+#include "Application.hpp"
 #include "Project/Project.hpp"
 #include "Project/ProjectSerializer.hpp"
 #include "Scene.hpp"

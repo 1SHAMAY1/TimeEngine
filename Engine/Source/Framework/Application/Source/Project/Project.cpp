@@ -21,6 +21,7 @@ TERef<Project> Project::Load(const TEString &path)
     ProjectSerializer serializer(project);
     if (serializer.Deserialize(path))
     {
+        project->m_ProjectFilePath = path;
         project->m_ProjectDirectory = path.GetParentPath();
         s_ActiveProject = project;
         Log::SetProjectLogDirectory(project->m_ProjectDirectory / "Logs");
@@ -43,6 +44,7 @@ bool Project::SaveActive(const TEString &path)
     ProjectSerializer serializer(s_ActiveProject);
     if (serializer.Serialize(path))
     {
+        s_ActiveProject->m_ProjectFilePath = path;
         s_ActiveProject->m_ProjectDirectory = path.GetParentPath();
         SaveProjectSettings();
         return true;

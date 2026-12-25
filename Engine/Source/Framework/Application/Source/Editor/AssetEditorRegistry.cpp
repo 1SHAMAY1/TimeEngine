@@ -131,6 +131,7 @@ TERef<AssetEditor> AssetEditorRegistry::GetEditorForPath(const TEString &path)
             if (auto ed = GetEditor(assetType))
                 return ed;
         }
+        return nullptr;
     }
 
     for (auto &pair : GetEditorsMap())
@@ -726,9 +727,19 @@ void AssetEditorRegistry::OnTimeGUIRender()
 
                     TEString fullPath = s_AssetPickerTargetDirectory / finalName;
                     TEString content = ed->CreateDefaultTemplate(s_AssetPickerNewName);
+                    TEString assetType = ed->GetAssetType();
+                    if (ext.Equals(".teasset", ESearchCase::IgnoreCase) && !assetType.IsEmpty())
+                    {
+                        TEString headerPrefix = assetType + ":";
+                        if (!content.StartsWith(headerPrefix) && !content.StartsWith("// AssetType:") &&
+                            !content.StartsWith("// @AssetType:"))
+                        {
+                            content = "// AssetType: " + assetType + "\n" + content;
+                        }
+                    }
 
                     TEFileSystem::WriteAllText(fullPath, content);
-                    OpenAsset(fullPath);
+                    OpenAsset(fullPath, assetType);
 
                     s_ShowAssetPickerModal = false;
                     TimeGUI::CloseCurrentPopup();

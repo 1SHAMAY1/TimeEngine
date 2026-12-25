@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "Editor/ToolbarOverlays/SimulationToolbarOverlay.hpp"
+#include "EditorMode.hpp"
 #include "Log.h"
 #include "EditorToolbarRegistry.hpp"
 #include "EditorUtils.hpp"
@@ -399,6 +400,16 @@ void SceneScriptToolbarOverlay::OnButtonClicked(const TEString &itemId, TERef<Ed
     if (vpPanel)
     {
         vpPanel->ToggleScriptSplitView();
+        if (vpPanel->IsScriptSplitViewOpen())
+        {
+            if (EditorMode *activeMode = EditorModeRegistry::GetActiveMode())
+            {
+                if (activeMode->WantsViewportSplitView())
+                {
+                    EditorModeRegistry::SetActiveMode("Selection Mode");
+                }
+            }
+        }
         TE_CORE_INFO("[SceneScript] Toggled Scene Script split view in Viewport: {0}",
                      vpPanel->IsScriptSplitViewOpen() ? "Open" : "Closed");
     }

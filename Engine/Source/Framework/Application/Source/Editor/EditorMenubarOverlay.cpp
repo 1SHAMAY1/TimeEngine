@@ -1,6 +1,6 @@
 #include "PreRequisites.h"
 #include "EditorMenubarOverlay.hpp"
-#include "Application.h"
+#include "Application.hpp"
 #include "Log.h"
 #include "Scene.hpp"
 #include "SceneSerializer.hpp"

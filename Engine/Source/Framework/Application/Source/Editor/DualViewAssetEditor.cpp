@@ -1294,15 +1294,8 @@ void DualViewAssetEditor::DrawEditor(EditorTab &tab)
         }
         else
         {
-            float32 varH = avail.y * 0.60f;
-            if (varH < 160.0f)
-                varH = 160.0f;
-            TimeGUI::BeginChild("##DualViewVarContainer", TEVector2(0.0f, varH), true);
+            TimeGUI::BeginChild("##DualViewVarContainer", TEVector2(0.0f, 0.0f), true);
             DrawVariableContainer(tab, state);
-            TimeGUI::EndChild();
-
-            TimeGUI::BeginChild("##DualViewClassDefaults", TEVector2(0.0f, 0.0f), true);
-            DrawClassDefaults(tab, state);
             TimeGUI::EndChild();
         }
         TimeGUI::EndChild();

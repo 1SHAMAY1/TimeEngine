@@ -1,6 +1,6 @@
 #include "PreRequisites.h"
 #include "Layers/LogoLayer.hpp"
-#include "Application.h"
+#include "Application.hpp"
 #include "Log.h"
 #include "Plugin/PluginManager.hpp"
 #include "MathUtils.hpp"
