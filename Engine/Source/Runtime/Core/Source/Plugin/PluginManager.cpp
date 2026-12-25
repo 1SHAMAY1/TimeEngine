@@ -118,6 +118,23 @@ static TEAtomic<bool> s_AsyncLoadingStarted{false};
 static TEAtomic<bool> s_AsyncLoadingComplete{false};
 static TEAtomic<bool> s_AsyncLoadingCancelled{false};
 static TEMutex s_PluginManagerMutex;
+TEArray<PluginInfo> PluginManager::s_DiscoveredPlugins;
+TEArray<PluginManager::LoadedPluginInstance> PluginManager::s_LoadedPluginInstances;
+TEArray<PluginInfo> PluginManager::s_LoadedPlugins;
+size_t PluginManager::s_NextLoadIndex = 0;
+bool PluginManager::s_FullyLoaded = false;
+bool PluginManager::s_PendingRestart = false;
+
+const TEArray<PluginInfo> &PluginManager::GetLoadedPlugins()
+{
+    return s_LoadedPlugins;
+}
+
+const TEArray<PluginInfo> &PluginManager::GetDiscoveredPlugins()
+{
+    return s_DiscoveredPlugins;
+}
+
 static TEArray<TEString> s_CustomSearchDirectories;
 
 namespace
@@ -431,54 +448,160 @@ void PluginManager::Shutdown()
     s_FullyLoaded = false;
 }
 
+static bool HasPluginResourceAssets(const TEString &resourcesDir)
+{
+    if (resourcesDir.IsEmpty() || !TEFileSystem::Exists(resourcesDir))
+        return false;
+    return TEFileSystem::Exists(resourcesDir / "Icons") || TEFileSystem::Exists(resourcesDir / "UI");
+}
+
+static void ParseCommaList(const TEString &value, TEArray<TEString> &outList)
+{
+    outList.Clear();
+    TEString remaining = value;
+    while (!remaining.IsEmpty())
+    {
+        int comma = remaining.Find(",");
+        TEString item = (comma >= 0) ? remaining.Left(comma).Trim() : remaining.Trim();
+        if (!item.IsEmpty())
+            outList.Add(item);
+        if (comma < 0)
+            break;
+        remaining = remaining.Mid(comma + 1);
+    }
+}
+
+static bool ParseBoolValue(const TEString &value)
+{
+    return value.Equals("true", ESearchCase::IgnoreCase) || value == "1" ||
+           value.Equals("yes", ESearchCase::IgnoreCase);
+}
+
+static void RegisterDiscoveredPlugin(const TEString &descriptorPath, bool isProjectRoot,
+                                     TEArray<PluginInfo> &outPlugins)
+{
+    PluginInfo info;
+    if (!PluginManager::ParsePluginDescriptor(descriptorPath, info))
+    {
+        TE_CORE_WARN("Failed to parse plugin descriptor: ", descriptorPath);
+        return;
+    }
+
+    if (isProjectRoot)
+    {
+        info.Category = "Project";
+    }
+
+    TEString candResources = descriptorPath.GetParentPath() / "Resources";
+    if (HasPluginResourceAssets(candResources))
+    {
+        info.ResourcesDir = candResources;
+    }
+
+    info.LibraryPath = ResolvePluginLibraryPath(info, descriptorPath);
+
+    // Deduplicate by plugin name, preferring an entry whose LibraryPath exists on disk
+    // while preserving ResourcesDir from whichever copy actually contains Resources/Icons or Resources/UI.
+    for (auto &existing : outPlugins)
+    {
+        if (existing.Name == info.Name)
+        {
+            if (existing.ResourcesDir.IsEmpty() && !info.ResourcesDir.IsEmpty())
+            {
+                existing.ResourcesDir = info.ResourcesDir;
+            }
+            if (!TEFileSystem::Exists(existing.LibraryPath) && TEFileSystem::Exists(info.LibraryPath))
+            {
+                existing.LibraryPath = info.LibraryPath;
+                existing.Path = info.Path;
+            }
+            return;
+        }
+    }
+
+    outPlugins.Add(info);
+    TE_CORE_INFO("Discovered plugin: ", info.Name, " (", descriptorPath, ")");
+}
+
+static void ScanPluginDirectoryRecursive(const TEString &dir, int depth, int maxDepth, bool isProjectRoot,
+                                         TEArray<PluginInfo> &outPlugins)
+{
+    if (dir.IsEmpty() || !TEFileSystem::Exists(dir) || !TEFileSystem::IsDirectory(dir))
+        return;
+
+    // UE5-style stop-at-descriptor: if this directory contains a .teplugin,
+    // register it and do not recurse into its Source/Content/Assets/Intermediate folders.
+    auto descriptors = TEFileSystem::GetFiles(dir, ".teplugin", false);
+    if (!descriptors.empty())
+    {
+        for (const auto &filePath : descriptors)
+        {
+            RegisterDiscoveredPlugin(filePath, isProjectRoot, outPlugins);
+        }
+        return;
+    }
+
+    if (depth >= maxDepth)
+        return;
+
+    auto subDirs = TEFileSystem::GetDirectories(dir, false);
+    for (const auto &subDir : subDirs)
+    {
+        ScanPluginDirectoryRecursive(subDir, depth + 1, maxDepth, isProjectRoot, outPlugins);
+    }
+}
+
 void PluginManager::DiscoverPlugins()
 {
     s_DiscoveredPlugins.Clear();
 
+    struct PluginSearchRoot
+    {
+        TEString Path;
+        bool IsProjectRoot = false;
+    };
+
+    TEArray<PluginSearchRoot> searchRoots;
+
+    // 1. Deployed / dev artifacts plugins directory (<ExecutableDir>/Plugins)
     TEString exeDir = PlatformUtils::GetExecutablePath().GetParentPath();
-    TEString cwd = TEFileSystem::GetCurrentWorkingDirectory();
-
-    TEArray<TEString> searchDirs;
-
-    // 1. Executable-relative plugins directory (primary deployed plugin directory)
     if (!exeDir.IsEmpty())
     {
-        searchDirs.Add(exeDir / "Plugins");
+        searchRoots.Add({exeDir / "Plugins", false});
     }
 
-    // 2. Working directory / repository plugins directories
-    if (!cwd.IsEmpty())
+    // 2. Engine root plugins directory (shipped, experimental, marketplace, etc.)
+    TEString engineRoot = PlatformUtils::GetEngineRootDirectory();
+    if (!engineRoot.IsEmpty())
     {
-        searchDirs.Add(cwd / "Plugins/Shipping");
-        searchDirs.Add(cwd / "Plugins/Experimental");
-        searchDirs.Add(cwd / "Plugins");
+        searchRoots.Add({engineRoot / "Plugins", false});
     }
 
-    // 3. Project-level plugins (if an active project exists)
+    // 3. Active project plugins directory (<ProjectDir>/Plugins)
     if (Project::GetActive())
     {
-        searchDirs.Add(Project::GetProjectDirectory() / "Plugins");
+        searchRoots.Add({Project::GetProjectDirectory() / "Plugins", true});
     }
 
     // 4. Custom registered plugin directories (user workspaces & tests)
     for (const auto &customDir : s_CustomSearchDirectories)
     {
         if (!customDir.IsEmpty())
-            searchDirs.Add(customDir);
+            searchRoots.Add({customDir, false});
     }
 
-    // Deduplicate valid directories
-    TEArray<TEString> uniqueDirs;
-    for (const auto &dir : searchDirs)
+    // Deduplicate valid root directories by absolute path
+    TEArray<PluginSearchRoot> uniqueRoots;
+    for (const auto &root : searchRoots)
     {
-        if (dir.IsEmpty() || !TEFileSystem::Exists(dir) || !TEFileSystem::IsDirectory(dir))
+        if (root.Path.IsEmpty() || !TEFileSystem::Exists(root.Path) || !TEFileSystem::IsDirectory(root.Path))
             continue;
 
-        TEString absDir = TEFileSystem::GetAbsolutePath(dir);
+        TEString absDir = TEFileSystem::GetAbsolutePath(root.Path);
         bool alreadyIncluded = false;
-        for (const auto &u : uniqueDirs)
+        for (const auto &u : uniqueRoots)
         {
-            if (u.Equals(absDir, ESearchCase::IgnoreCase))
+            if (u.Path.Equals(absDir, ESearchCase::IgnoreCase))
             {
                 alreadyIncluded = true;
                 break;
@@ -486,86 +609,21 @@ void PluginManager::DiscoverPlugins()
         }
         if (!alreadyIncluded)
         {
-            uniqueDirs.Add(absDir);
+            uniqueRoots.Add({absDir, root.IsProjectRoot});
         }
     }
 
-    for (const auto &scanDir : uniqueDirs)
+    constexpr int kMaxScanDepth = 4;
+    for (const auto &root : uniqueRoots)
     {
-        TE_CORE_INFO("Scanning plugins at: ", scanDir);
-
-        // Fast shallow subfolder inspection: each plugin is structured as
-        // scanDir/<PluginFolder>/<PluginFolder>.teplugin
-        auto subDirs = TEFileSystem::GetDirectories(scanDir, false);
-        for (const auto &subDir : subDirs)
-        {
-            TEString folderName = subDir.GetFilename();
-            TEString candidateDescriptor = subDir / (folderName + ".teplugin");
-
-            if (TEFileSystem::Exists(candidateDescriptor))
-            {
-                PluginInfo info;
-                if (ParsePluginDescriptor(candidateDescriptor, info))
-                {
-                    info.LibraryPath = ResolvePluginLibraryPath(info, candidateDescriptor);
-
-                    // Deduplicate by plugin name
-                    bool exists = false;
-                    for (auto &existing : s_DiscoveredPlugins)
-                    {
-                        if (existing.Name == info.Name)
-                        {
-                            exists = true;
-                            if (!TEFileSystem::Exists(existing.LibraryPath) && TEFileSystem::Exists(info.LibraryPath))
-                            {
-                                existing.LibraryPath = info.LibraryPath;
-                                existing.Path = info.Path;
-                            }
-                            break;
-                        }
-                    }
-
-                    if (!exists)
-                    {
-                        s_DiscoveredPlugins.Add(info);
-                        TE_CORE_INFO("Discovered plugin: ", info.Name, " (", candidateDescriptor, ")");
-                    }
-                }
-            }
-        }
-
-        // Direct shallow scan in scanDir for loose .teplugin files
-        auto looseFiles = TEFileSystem::GetFiles(scanDir, ".teplugin", false);
-        for (const auto &filePath : looseFiles)
-        {
-            PluginInfo info;
-            if (ParsePluginDescriptor(filePath, info))
-            {
-                info.LibraryPath = ResolvePluginLibraryPath(info, filePath);
-
-                bool exists = false;
-                for (auto &existing : s_DiscoveredPlugins)
-                {
-                    if (existing.Name == info.Name)
-                    {
-                        exists = true;
-                        if (!TEFileSystem::Exists(existing.LibraryPath) && TEFileSystem::Exists(info.LibraryPath))
-                        {
-                            existing.LibraryPath = info.LibraryPath;
-                            existing.Path = info.Path;
-                        }
-                        break;
-                    }
-                }
-
-                if (!exists)
-                {
-                    s_DiscoveredPlugins.Add(info);
-                    TE_CORE_INFO("Discovered plugin: ", info.Name, " (", filePath, ")");
-                }
-            }
-        }
+        size_t beforeCount = s_DiscoveredPlugins.size();
+        TE_CORE_INFO("Scanning plugins at: ", root.Path);
+        ScanPluginDirectoryRecursive(root.Path, 0, kMaxScanDepth, root.IsProjectRoot, s_DiscoveredPlugins);
+        size_t foundInRoot = s_DiscoveredPlugins.size() - beforeCount;
+        TE_CORE_INFO("Found ", foundInRoot, " plugin(s) in: ", root.Path);
     }
+
+    TE_CORE_INFO("Plugin discovery complete. Total discovered: ", s_DiscoveredPlugins.size());
 
     if (auto activeProject = Project::GetActive())
     {
@@ -590,8 +648,12 @@ bool PluginManager::ParsePluginDescriptor(const TEString &path, PluginInfo &outI
 
                                                  if (key == "Name")
                                                      outInfo.Name = val;
+                                                 else if (key == "DisplayName")
+                                                     outInfo.DisplayName = val;
                                                  else if (key == "Version")
                                                      outInfo.Version = val;
+                                                 else if (key == "EngineVersion")
+                                                     outInfo.EngineVersion = val;
                                                  else if (key == "Author")
                                                      outInfo.Author = val;
                                                  else if (key == "Description")
@@ -605,10 +667,22 @@ bool PluginManager::ParsePluginDescriptor(const TEString &path, PluginInfo &outI
                                                      outInfo.SubCategory = val;
                                                  else if (key == "DocsURL" || key == "Docs")
                                                      outInfo.DocsURL = val;
+                                                 else if (key == "SupportURL" || key == "Support")
+                                                     outInfo.SupportURL = val;
+                                                 else if (key == "MarketplaceURL" || key == "Marketplace")
+                                                     outInfo.MarketplaceURL = val;
                                                  else if (key == "Type")
                                                      outInfo.Type = val;
                                                  else if (key == "EntryScript")
                                                      outInfo.EntryScript = val;
+                                                 else if (key == "Dependencies")
+                                                     ParseCommaList(val, outInfo.Dependencies);
+                                                 else if (key == "Tags")
+                                                     ParseCommaList(val, outInfo.Tags);
+                                                 else if (key == "IsBetaVersion")
+                                                     outInfo.IsBetaVersion = ParseBoolValue(val);
+                                                 else if (key == "CanContainContent")
+                                                     outInfo.CanContainContent = ParseBoolValue(val);
 
                                                  return true;
                                              });
@@ -835,7 +909,9 @@ void PluginManager::SetPluginEnabled(const TEString &name, bool enabled)
                 {
                     config.EnabledPlugins.Remove(name);
                 }
-                TEString projPath = Project::GetProjectDirectory() / (config.Name + ".teproj");
+                TEString projPath = Project::GetProjectFilePath();
+                if (projPath.empty())
+                    projPath = Project::GetProjectDirectory() / (config.Name + ".teproj");
                 Project::SaveActive(projPath);
             }
 

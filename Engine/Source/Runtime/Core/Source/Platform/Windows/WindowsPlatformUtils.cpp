@@ -196,28 +196,40 @@ TEString PlatformUtils::GetEngineRootDirectory()
     if (!s_EngineRoot.IsEmpty())
         return s_EngineRoot;
 
+    auto isValidEngineRoot = [](const TEString &dir) -> bool
+    {
+        return TEFileSystem::Exists(dir / "Premake5.lua") || TEFileSystem::Exists(dir / "Engine" / "Source") ||
+               (TEFileSystem::Exists(dir / "Plugins") && TEFileSystem::Exists(dir / "Resources"));
+    };
+
     TEString exeDir = GetExecutablePath().GetParentPath();
     TEString current = exeDir;
-    for (int i = 0; i < 6 && !current.IsEmpty(); ++i)
+    for (int i = 0; i < 8 && !current.IsEmpty(); ++i)
     {
-        if (TEFileSystem::Exists(current / "Premake5.lua") || TEFileSystem::Exists(current / "Engine"))
+        if (isValidEngineRoot(current))
         {
             s_EngineRoot = current;
             return s_EngineRoot;
         }
-        current = current.GetParentPath();
+        TEString parent = current.GetParentPath();
+        if (parent == current)
+            break;
+        current = parent;
     }
 
     TEString cwd = TEFileSystem::GetCurrentWorkingDirectory();
     current = cwd;
-    for (int i = 0; i < 6 && !current.IsEmpty(); ++i)
+    for (int i = 0; i < 8 && !current.IsEmpty(); ++i)
     {
-        if (TEFileSystem::Exists(current / "Premake5.lua") || TEFileSystem::Exists(current / "Engine"))
+        if (isValidEngineRoot(current))
         {
             s_EngineRoot = current;
             return s_EngineRoot;
         }
-        current = current.GetParentPath();
+        TEString parent = current.GetParentPath();
+        if (parent == current)
+            break;
+        current = parent;
     }
 
     s_EngineRoot = cwd;

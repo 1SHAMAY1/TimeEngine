@@ -264,8 +264,20 @@ bool TEFileSystem::ForEachLine(const TEString &path, const std::function<bool(co
         return false;
 
     std::string line;
+    bool isFirstLine = true;
     while (std::getline(stream, line))
     {
+        // Strip UTF-8 BOM if present at the beginning of the file
+        if (isFirstLine)
+        {
+            isFirstLine = false;
+            if (line.size() >= 3 && static_cast<unsigned char>(line[0]) == 0xEF &&
+                static_cast<unsigned char>(line[1]) == 0xBB && static_cast<unsigned char>(line[2]) == 0xBF)
+            {
+                line.erase(0, 3);
+            }
+        }
+
         // Strip trailing \r if present (Windows CRLF)
         if (!line.empty() && line.back() == '\r')
             line.pop_back();

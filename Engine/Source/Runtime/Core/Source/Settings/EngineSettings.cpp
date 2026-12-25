@@ -1,5 +1,5 @@
 #include "PreRequisites.h"
-#include "Application.h"
+#include "Application.hpp"
 #include "Log.h"
 #include "Settings/GeneralEngineSettings.hpp"
 #include "RendererContext.hpp"
