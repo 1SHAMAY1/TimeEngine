@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Asset.hpp"
+#include "DataAsset.hpp"
 #include "Core/DialogueTypes.hpp"
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEString.hpp"
@@ -8,7 +8,7 @@
 #include <cstdint>
 
 TE_CLASS()
-class DialogueAsset : public Asset
+class DialogueAsset : public DataAsset
 {
 public:
     GENERATED_BODY(DialogueAsset)
@@ -46,7 +46,7 @@ public:
     bool LoadFromFile(const TEString &path) override { return LoadFromPath(path); }
     bool SaveToFile(const TEString &path) override { return SaveToPath(path); }
 
-    // ── Reflected Properties (Auto-drawn by DualViewAssetEditor) ────────
+    // ── Reflected Properties (Auto-drawn by DataAssetEditor) ────────────
     TE_PROPERTY(DisplayName = "Dialogue Name", Category = "Dialogue")
     TEString DialogueName = "Untitled Dialogue";
 

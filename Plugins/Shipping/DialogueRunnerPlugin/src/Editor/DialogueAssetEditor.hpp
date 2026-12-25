@@ -2,15 +2,17 @@
 
 #include "Core/DialogueAsset.hpp"
 #include "Core/DialogueFSMRunner.hpp"
-#include "DualViewAssetEditor.hpp"
+#include "DataAssetEditor.hpp"
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEMap.hpp"
 #include "EngineTypes/TEString.hpp"
 
-// Reflection-driven AssetEditor for Dialogue (.teasset, Type: Dialogue).
-// Matches PlayerAssetEditor: inherits DualViewAssetEditor so TE_PROPERTY fields
-// are drawn automatically by the engine reflection inspector (no hardcoded UI).
-class DialogueAssetEditor : public DualViewAssetEditor
+// DataAssetEditor subclass for Dialogue (.teasset, Type: Dialogue).
+// Renders a 3x2 multi-pane layout using TimeGUI:
+//   Left:   Variables Container
+//   Middle: State Manager (Up) / Output Log (Down)
+//   Right:  Preview Simulator (Up) / Dialogue Inspector (Down)
+class DialogueAssetEditor : public DataAssetEditor
 {
 public:
     DialogueAssetEditor() = default;
@@ -31,27 +33,38 @@ public:
     }
 
     void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
+    bool SaveTab(EditorTab &tab) override;
 
 protected:
-    TEString GetReflectedClassName() const override { return "DialogueAsset"; }
-    TEString GetDefaultParentClassName() const override { return "DialogueAsset"; }
-    Asset *GetClassDefaultsAsset(EditorTab &tab) override;
-    bool UsesMultiPaneLayout() const override { return true; }
-    bool UsesECSTree() const override { return false; }
-    bool HasPreview() const override { return true; }
-    bool AllowClassDeclInCode() const override { return false; }
-    bool AllowTopLevelVarInCode() const override { return false; }
-
-    bool LoadSource(EditorTab &tab, TEString &outSource) override;
-    bool SaveSource(EditorTab &tab, const TEString &source) override;
-    void OnDrawPreview(EditorTab &tab, DualViewTabState &state) override;
+    bool HasCustomPanel() const override { return true; }
+    void OnDrawCustomPanel(EditorTab &tab) override;
+    bool HasPreview() const override { return false; }
 
 private:
+    struct DialogueVariableEntry
+    {
+        TEString Name;
+        TEString TypeName = "float";
+    };
+
     TERef<DialogueAsset> GetOrCreateAsset(EditorTab &tab);
+    void DrawVariablesPanel(EditorTab &tab, DialogueAsset &asset);
+    void DrawStateManagerPanel(EditorTab &tab, DialogueAsset &asset);
+    void DrawOutputLogPanel();
+    void DrawPreviewPanel(TERef<DialogueAsset> asset);
+    void DrawInspectorPanel(EditorTab &tab, DialogueAsset &asset);
+    void AppendLog(const TEString &message);
 
     TEMap<TEString, TERef<DialogueAsset>> m_Assets;
 
+    // Editor state
+    uint64_t m_SelectedAuthorID = 0;
+    uint64_t m_SelectedStateID = 0;
+    TEString m_NewVarName = "NewParam";
+    int32_t m_NewVarTypeIdx = 0;
+    TEArray<DialogueVariableEntry> m_Variables;
+
     // Isolated editor-only preview runner (decoupled from gameplay).
     DialogueFSMRunner m_PreviewRunner;
-    TEArray<TEString> m_PreviewLog;
+    TEArray<TEString> m_OutputLog;
 };
