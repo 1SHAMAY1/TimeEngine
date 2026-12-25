@@ -9,7 +9,15 @@
 #include "Renderer2D.hpp"
 #include "Scene.hpp"
 #include "TEViewportContext.hpp"
+#include "TScriptGraphModel.hpp"
 #include "Widgets/UICodeEdit.hpp"
+#include "Widgets/UINodeGraph.hpp"
+
+enum class EDualViewMode : uint8
+{
+    Code = 0,
+    Graph = 1
+};
 
 struct DualViewVariable
 {
@@ -22,6 +30,10 @@ struct DualViewVariable
 struct DualViewTabState
 {
     UICodeEdit CodeEditor;
+    UINodeGraph GraphEditor;
+    GraphLayoutData GraphLayout;
+    EDualViewMode ViewMode = EDualViewMode::Code;
+    bool GraphDirty = false;
     TEScope<Scene> PreviewScene;
     Entity PreviewEntity = Entity();
     TEString ParentClassName;

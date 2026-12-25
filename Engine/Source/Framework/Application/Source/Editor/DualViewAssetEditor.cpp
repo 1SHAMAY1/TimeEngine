@@ -11,8 +11,11 @@
 #include "RendererAPI.hpp"
 #include "TENestedViewportManager.hpp"
 #include "TScriptAutoComplete.hpp"
+#include "TScriptNodePalette.hpp"
+#include "TScriptParser.hpp"
 #include "TimeGUI.hpp"
 #include "TransformComponent.hpp"
+#include "Editor/UIIconAtlas.hpp"
 
 DualViewTabState &DualViewAssetEditor::GetOrCreateTabState(EditorTab &tab)
 {
@@ -42,6 +45,29 @@ DualViewTabState &DualViewAssetEditor::GetOrCreateTabState(EditorTab &tab)
             ValidateCodeEditor(tab, *rawState, src);
         }
     };
+
+    state->GraphEditor.SetTextureResolver(
+        [](const TEString &key) -> GraphSpriteRef
+        {
+            GraphSpriteRef ref;
+            if (const UIAtlasEntry *e = UIIconAtlas::Get().Find(key))
+            {
+                ref.TextureID = UIIconAtlas::Get().GetTextureID();
+                ref.UVMin = e->UVMin;
+                ref.UVMax = e->UVMax;
+                ref.PixelSize = e->PixelSize;
+            }
+            return ref;
+        });
+    state->GraphEditor.OnGraphChanged = [assetPath, rawState]()
+    {
+        if (rawState)
+            rawState->GraphDirty = true;
+        AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+    };
+    state->GraphEditor.OnCreateNodeFromPalette =
+        [rawState](const GraphPaletteEntry &entry, const TEVector2 &worldPos) -> TERef<GraphNode>
+    { return rawState ? TScriptNodePalette::CreateNodeFromEntry(rawState->GraphEditor, entry, worldPos) : nullptr; };
 
     state->ParentClassName = GetDefaultParentClassName();
     if (state->ParentClassName.IsEmpty())
@@ -73,6 +99,16 @@ DualViewTabState &DualViewAssetEditor::GetOrCreateTabState(EditorTab &tab)
         else
         {
             source = tmpl;
+        }
+    }
+    else
+    {
+        int32 layoutSep = source.Find(GraphLayoutData::kSectionSeparator);
+        if (layoutSep != -1)
+        {
+            TEString layoutRaw = source.Mid(static_cast<size_t>(layoutSep + 18));
+            state->GraphLayout = GraphLayoutData::Parse(layoutRaw);
+            source = source.Left(static_cast<size_t>(layoutSep));
         }
     }
     SyncCodeEditorReflection(tab, *state);
@@ -143,8 +179,27 @@ bool DualViewAssetEditor::SaveTab(EditorTab &tab)
     {
         return false;
     }
-    if (SaveSource(tab, (*existing)->CodeEditor.GetText()))
+    DualViewTabState &state = **existing;
+    if (state.ViewMode == EDualViewMode::Graph && state.GraphDirty)
     {
+        TEString emitted;
+        GraphBuildReport report = TScriptGraphModel::EmitTScript(state.GraphEditor, state.GraphLayout, emitted);
+        for (size_t i = 0; i < report.Warnings.Num(); ++i)
+            AppendOutputLog(state, "[Graph] " + report.Warnings[i]);
+        state.CodeEditor.SetText(emitted);
+        ValidateCodeEditor(tab, state, emitted);
+    }
+    TEString toWrite = state.CodeEditor.GetText();
+    TEString layoutSerialized = state.GraphLayout.Serialize();
+    if (!layoutSerialized.IsEmpty())
+    {
+        if (!toWrite.IsEmpty() && toWrite[toWrite.Length() - 1] != '\n')
+            toWrite += "\n";
+        toWrite += TEString(GraphLayoutData::kSectionSeparator) + "\n" + layoutSerialized;
+    }
+    if (SaveSource(tab, toWrite))
+    {
+        state.GraphDirty = false;
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
         return true;
     }
@@ -416,6 +471,9 @@ void DualViewAssetEditor::DrawVariableContainer(EditorTab &tab, DualViewTabState
 
             AppendOutputLog(state, "[Var] Added " + v.Name + " (" + v.TypeName + ")");
             OnVariablesChanged(tab, state);
+            if (state.ViewMode == EDualViewMode::Graph)
+                state.GraphEditor.SetPalette(
+                    TScriptNodePalette::BuildPalette(state.Variables, nullptr, state.ParentClassName));
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
     }
@@ -473,6 +531,9 @@ void DualViewAssetEditor::DrawVariableContainer(EditorTab &tab, DualViewTabState
         if (changed)
         {
             OnVariablesChanged(tab, state);
+            if (state.ViewMode == EDualViewMode::Graph)
+                state.GraphEditor.SetPalette(
+                    TScriptNodePalette::BuildPalette(state.Variables, nullptr, state.ParentClassName));
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
 
@@ -484,6 +545,9 @@ void DualViewAssetEditor::DrawVariableContainer(EditorTab &tab, DualViewTabState
         AppendOutputLog(state, "[Var] Removed " + state.Variables[removeIdx].Name);
         state.Variables.RemoveAt((size_t)removeIdx);
         OnVariablesChanged(tab, state);
+        if (state.ViewMode == EDualViewMode::Graph)
+            state.GraphEditor.SetPalette(
+                TScriptNodePalette::BuildPalette(state.Variables, nullptr, state.ParentClassName));
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
@@ -1263,6 +1327,65 @@ void DualViewAssetEditor::DrawEditor(EditorTab &tab)
         }
     }
 
+    // Code <-> Graph View toggle (strict save & syntax-error gate)
+    TimeGUI::SameLine();
+    bool isDirty = AssetEditorRegistry::IsAssetDirty(tab.AssetPath);
+    bool hasSyntaxErrors = false;
+    const auto &toggleDiags = state.CodeEditor.GetDiagnostics();
+    for (size_t di = 0; di < toggleDiags.Num(); ++di)
+    {
+        if (!toggleDiags[di].IsWarning)
+        {
+            hasSyntaxErrors = true;
+            break;
+        }
+    }
+    bool blockToggle = isDirty || (state.ViewMode == EDualViewMode::Code && hasSyntaxErrors);
+    TimeGUI::BeginDisabled(blockToggle);
+    const char *toggleLabel = (state.ViewMode == EDualViewMode::Graph) ? "Code View" : "Graph View";
+    const char *toggleIcon =
+        (state.ViewMode == EDualViewMode::Graph) ? "Graph/CodeViewIcon" : "Graph/GraphViewIcon";
+    if (EditorUtils::PrimaryIconButton(toggleLabel, toggleIcon))
+    {
+        if (state.ViewMode == EDualViewMode::Code)
+        {
+            TScriptParseOptions opts;
+            opts.AllowClassDecl = AllowClassDeclInCode();
+            opts.AllowTopLevelVar = AllowTopLevelVarInCode();
+            TScriptDiagnostic diag;
+            TScriptProgram program;
+            if (TScriptParser::ValidateSource(state.CodeEditor.GetText(), &diag, &program, opts))
+            {
+                state.GraphEditor.SetPalette(
+                    TScriptNodePalette::BuildPalette(state.Variables, &program, state.ParentClassName));
+                GraphBuildReport report =
+                    TScriptGraphModel::BuildFromProgram(program, state.GraphLayout, state.GraphEditor,
+                                                        state.CodeEditor.GetText());
+                if (!report.Warnings.IsEmpty())
+                    state.GraphEditor.SetDiagnosticsBanner(report.Warnings[0]);
+                for (size_t wi = 0; wi < report.Warnings.Num(); ++wi)
+                    AppendOutputLog(state, "[Graph] " + report.Warnings[wi]);
+                state.GraphEditor.ZoomToFit();
+                state.GraphDirty = false;
+                state.ViewMode = EDualViewMode::Graph;
+            }
+            else
+            {
+                AppendOutputLog(state, "[Graph] Cannot switch: " + diag.message);
+            }
+        }
+        else
+        {
+            state.ViewMode = EDualViewMode::Code;
+        }
+    }
+    TimeGUI::EndDisabled();
+    if (blockToggle && TimeGUI::IsItemHovered(TimeGUIHoveredFlags_AllowWhenDisabled))
+    {
+        TimeGUI::SetTooltip(isDirty ? "Save asset before switching view"
+                                    : "Fix TScript syntax errors before switching to Graph view");
+    }
+
     OnDrawToolbar(tab, state);
     TimeGUI::Separator();
 
@@ -1308,7 +1431,10 @@ void DualViewAssetEditor::DrawEditor(EditorTab &tab)
         if (codeHeight < 180.0f)
             codeHeight = 180.0f;
         TimeGUI::BeginChild("##DualViewCodePane", TEVector2(0.0f, codeHeight), true);
-        state.CodeEditor.DrawSelf();
+        if (state.ViewMode == EDualViewMode::Graph)
+            state.GraphEditor.DrawSelf();
+        else
+            state.CodeEditor.DrawSelf();
         TimeGUI::EndChild();
 
         TimeGUI::BeginChild("##DualViewOutputLog", TEVector2(0.0f, 0.0f), true);
@@ -1350,7 +1476,10 @@ void DualViewAssetEditor::DrawEditor(EditorTab &tab)
     if (codeHeight < 180.0f)
         codeHeight = 180.0f;
     TimeGUI::BeginChild("##DualViewCodePane", TEVector2(0.0f, codeHeight), true);
-    state.CodeEditor.DrawSelf();
+    if (state.ViewMode == EDualViewMode::Graph)
+        state.GraphEditor.DrawSelf();
+    else
+        state.CodeEditor.DrawSelf();
     TimeGUI::EndChild();
 
     TimeGUI::BeginChild("##DualViewOutputLog", TEVector2(0.0f, 0.0f), true);

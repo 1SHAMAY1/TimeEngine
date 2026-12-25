@@ -45,9 +45,10 @@ unsigned int TScriptSyntaxHighlighter::GetColorForTokenType(TScriptSyntaxTokenTy
 
 bool TScriptSyntaxHighlighter::IsKeyword(const TEString &word)
 {
-    static const TEArray<TEString> keywords = {"class", "let",    "var",    "if",      "else",      "while",
-                                               "for",   "return", "public", "private", "protected", "and",
-                                               "or",    "not",    "true",   "false",   "nil"};
+    static const TEArray<TEString> keywords = {"class", "let",      "var",    "if",     "else",   "switch",
+                                               "case",  "default",  "break",  "parallel", "branch", "while",
+                                               "for",   "return",   "public", "private", "protected", "and",
+                                               "or",    "not",      "true",   "false",  "nil"};
     for (const auto &kw : keywords)
     {
         if (word == kw)

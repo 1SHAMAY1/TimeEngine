@@ -77,6 +77,11 @@ const TEArray<TScriptCompletionItem> &TScriptAutoComplete::GetAllBuiltins()
         {"if", "if (${1:condition})\n{\n    ${2}\n}", "If condition statement", TScriptCompletionKind::Snippet},
         {"ifelse", "if (${1:condition})\n{\n    ${2}\n}\nelse\n{\n    ${3}\n}", "If-else branch",
          TScriptCompletionKind::Snippet},
+        {"switch", "switch (${1:value})\n{\n    case ${2:1}:\n        ${3}\n    default:\n        ${4}\n}",
+         "Switch-case branch statement", TScriptCompletionKind::Snippet},
+        {"parallel", "parallel\n{\n    branch {\n        ${1}\n    }\n    branch {\n        ${2}\n    }\n}",
+         "Execute independent task branches concurrently", TScriptCompletionKind::Snippet},
+        {"break", "break;", "Exit current loop or switch case", TScriptCompletionKind::Keyword},
         {"while", "while (${1:condition})\n{\n    ${2}\n}", "While loop", TScriptCompletionKind::Snippet},
 
         // Language Keywords & Property Macro
