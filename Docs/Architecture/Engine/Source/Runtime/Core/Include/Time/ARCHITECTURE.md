@@ -1,67 +1,40 @@
-# Core Time Subsystem Architecture
+# Core Profiler (`Instrumentor`) & Modular CLI Architecture
 
-The Core Time subsystem in TimeEngine provides frame timing, repeating tick counters (`Ticker`), and static delayed/looping timer callbacks (`Timer`).
-
-> [!NOTE]
-> In short, think of the **Time Subsystem** as the engine's internal clock and stopwatch: `Timer` allows scheduling tasks after $N$ seconds or frames (like delayed explosions or looping spawners), while `Ticker` acts as a metronome triggering periodic callbacks at fixed time rates.
+The Core Profiler subsystem lives in `Engine/Source/Runtime/Core/Include/Time/Instrumentor.hpp` and `Engine/Source/Runtime/Core/Source/Time/Instrumentor.cpp`. It provides low-overhead, multi-threaded CPU/frame instrumentation, a 300-frame in-memory ring buffer, continuous capture sessions, and Perfetto/Chrome Trace JSON + Summary TXT + CSV exporters.
 
 ---
 
-## Component Overview
+## Architecture & Data Flow
 
-1. **[`TE::Timer`](Timer.hpp)**: Static manager for scheduling delayed or looping callbacks based on elapsed time or frame counts.
-2. **[`TE::Ticker`](Ticker.hpp)**: Class instance managing interval-based tick callbacks with accumulators.
+```mermaid
+flowchart LR
+    Macros["TE_PROFILE_SCOPE / CATEGORY / MARKER / MEMORY"] --> TLS["thread_local ThreadLocalProfileBuffer"]
+    TLS -->|"EndFrame() drain"| Ring["300-Frame Ring Buffer (ProfileFrameSnapshot)"]
+    Ring --> UI["Editor ProfilingLayer (Flame Graph / Call Tree / Scrubber)"]
+    Ring -->|"profile dump / stop"| Exporters["Saved/Profiling/*.json, *.txt, *.csv"]
+    CLI["CLIRegistry: ProfileCLICommand"] --> Ring
+```
 
 ---
 
-## Subsystem Architecture & Execution Rules
+## Key Capabilities
 
-### 1. `TE::Timer` (Delayed & Frame-based Scheduling)
-
-#### `Timer::Set(duration, callback, loop)`
-- **When Used**: Schedule a callback after $X$ seconds (e.g. despawning a projectile after 3.0 seconds, or firing a repeating status effect every 1.0s).
-- **When NOT to use**: Do NOT use for per-frame physics accumulation.
-
-```cpp
-// Schedule a looping timer every 2.0 seconds
-auto ref = TE::Timer::Set(2.0f, []() {
-    TE_CORE_INFO("Enemy spawned!");
-}, true);
-```
-
-#### `Timer::SetFrames(frameCount, callback, loop)` & `Timer::NextFrame(callback)`
-- **When Used**: Schedule work to execute after $N$ engine update frames or defer execution to the next frame.
-
-```cpp
-// Defer UI refresh to next frame after scene graph changes
-TE::Timer::NextFrame([]() {
-    RefreshHierarchyUI();
-});
-```
-
-#### `Timer::Clear(ref)`
-- **When Used**: Cancel an active timer before it triggers.
-
-```cpp
-TE::Timer::Clear(myTimerRef);
-```
-
-#### `Timer::Update(deltaTime)`
-- **When Used**: Called internally once per frame inside `Application::Run()` update loop to progress all active timers.
-
----
-
-### 2. `TE::Ticker` (Metronome / Interval Accumulator)
-
-#### `Ticker::Update(deltaTime)`
-- **When Used**: Progresses accumulator `m_Elapsed` and fires `m_Callback(deltaTime, m_Total)` when `m_Elapsed >= m_Rate`.
-
-```cpp
-// Create ticker firing 10 times per second (rate = 0.1s)
-TE::Ticker ticker([](float& dt, float total) {
-    // Fixed update logic
-}, 0.1f);
-
-// Update inside layer loop
-ticker.Update(dt);
-```
+1. **Zero-Contention Thread-Local Scope Recording**:
+   - Each thread owns a `thread_local ThreadLocalProfileBuffer` with its own depth stack and real OS thread ID (`GetCurrentThreadId()` / `pthread_self()`).
+   - Threads register human-readable names via `TE_PROFILE_THREAD("MainThread")`, `"WidgetThread"`, `"RenderThread"`, etc., emitted as Chrome Trace `thread_name` metadata events.
+2. **Unified Runtime Data Source (Zero Upward Dependencies)**:
+   - `Application`, `Scene`, `PhysicsWorld`, and `RenderBatcher` record scopes and counters directly into `Instrumentor::Get()` without depending on `Framework/Application`'s `ProfilingLayer`.
+   - Profiling works identically in `TimeEditor`, standalone `RuntimeLayer`, and headless tests/CLI.
+3. **Modular `profile` Command (`CLIRegistry`)**:
+   - Implemented in `Engine/Source/Runtime/Core/Include/CLI/ProfileCLICommand.hpp` and registered with `ECLITargetApp::All`.
+   - Dispatched automatically in both `TimeEngineCLI` and the Editor `TerminalPanel` (via `CLIRegistry::DispatchLine`):
+     - `profile start [--name <session>] [--out <path>] [--format json|summary|csv|all]`
+     - `profile stop`
+     - `profile dump [--frames 120] [--format json|summary|csv|all] [--out <path>]`
+     - `profile status [--json]`
+     - `profile mark <label>`
+     - `profile clear`
+4. **Export Formats (`Saved/Profiling/`)**:
+   - **`.json`**: Chrome Trace / Perfetto format (`ui.perfetto.dev` / `chrome://tracing`) with named thread lanes, `ph:"X"` scopes, `ph:"i"` markers, `ph:"C"` counter tracks, and `networkSummary`.
+   - **`.txt`**: Human/AI-readable summary with Avg/Min/Max/P95/P99/1% Low FPS & Frame Time and Top 20 CPU hotspots.
+   - **`.csv`**: Per-frame tabular metrics for spreadsheet or automated regression analysis.

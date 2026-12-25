@@ -77,7 +77,7 @@ void EditorLayer::OnEvent(TE::Event &e) {
 - **`TimeGUILayer`**: Core ImGui context layer.
 - **`LogoLayer`**: Engine startup splash / welcome intro layer.
 - **`ProjectHubLayer`**: Startup project browser dialog.
-- **`ProfilingLayer`**: Real-time FPS, CPU, and GPU performance overlay.
+- **`ProfilingLayer`**: Interactive UE5/Godot-style performance profiler panel reading live `ProfileFrameSnapshot` ring buffers from `Runtime/Core::Instrumentor` (toolbar with Record/Stop/Dump/Pause/Jump-to-Spike, clickable 300-frame scrubber with 16.67ms/8.33ms budget lines, multi-thread Flame Graph, Call Tree & Hotspots, Overview with P95/P99/1% Low, Rendering, real OS + `TE_PROFILE_MEMORY` Memory tab, and Subsystems tab).
 - **`EngineSettingsLayer`**: Engine configuration and graphics backend options.
 
 ---
