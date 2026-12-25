@@ -1,4 +1,5 @@
 #include "PreRequisites.h"
+#include "CLI/CLIRegistry.hpp"
 #include "EngineTypes/SmartPointers.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "EngineTypes/TEArray.hpp"
@@ -70,10 +71,11 @@ class AssetEditorHostLayer : public Layer
 {
 public:
     AssetEditorHostLayer(const TEString &initialAssetPath, const TEString &initialEditorType, bool captureAll = false,
-                         const TEString &captureDir = "Artifacts/EditorScreenshots")
+                         const TEString &captureDir = "Artifacts/EditorScreenshots",
+                         const CLIParsedArgs &parsedArgs = CLIParsedArgs())
         : Layer("AssetEditorHostLayer"), m_InitialAsset(initialAssetPath), m_InitialEditor(initialEditorType),
           m_ShowCatalog(initialAssetPath.IsEmpty() && initialEditorType.IsEmpty() && !captureAll),
-          m_CaptureAll(captureAll), m_CaptureDir(captureDir)
+          m_CaptureAll(captureAll), m_CaptureDir(captureDir), m_ParsedArgs(parsedArgs)
     {
     }
 
@@ -86,6 +88,7 @@ public:
         }
         PluginManager::Initialize();
         PluginManager::LoadAllDiscoveredPlugins();
+        CLIRegistry::Get().InvokeFlagHandlers(m_ParsedArgs, TECast<uint32>(ECLITargetApp::AssetHost));
         UIIconAtlas::Get().Initialize();
         AssetEditorRegistry::Init();
 
@@ -438,21 +441,37 @@ private:
     size_t m_CaptureIndex = 0;
     int32 m_CaptureWaitFrames = 0;
     TEString m_CaptureCurrentPath;
+    CLIParsedArgs m_ParsedArgs;
 };
 
 class AssetEditorHostApp : public Application
 {
 public:
     AssetEditorHostApp(const TEString &assetPath, const TEString &editorType, bool captureAll = false,
-                       const TEString &captureDir = "Artifacts/EditorScreenshots")
+                       const TEString &captureDir = "Artifacts/EditorScreenshots",
+                       const CLIParsedArgs &parsedArgs = CLIParsedArgs())
     {
         if (captureAll)
             SetHeadless(true);
-        PushLayer(CreateRef<AssetEditorHostLayer>(assetPath, editorType, captureAll, captureDir));
+        PushLayer(CreateRef<AssetEditorHostLayer>(assetPath, editorType, captureAll, captureDir, parsedArgs));
     }
 
     virtual ~AssetEditorHostApp() override = default;
 };
+
+static void RegisterAssetEditorHostFlags()
+{
+    const uint32 mask = TECast<uint32>(ECLITargetApp::AssetHost);
+    CLIRegistry &cli = CLIRegistry::Get();
+    cli.RegisterCommonFlags();
+    cli.RegisterFlag({"asset", "", "Open a specific .teasset file", "", ECLIFlagType::String, mask});
+    cli.RegisterFlag({"editor", "", "Launch a specific asset editor (e.g. Sprite, DataAsset, TScript)", "",
+                      ECLIFlagType::String, mask});
+    cli.RegisterFlag({"capture-all", "", "Open and screenshot every registered asset editor, then exit", "false",
+                      ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"capture-dir", "", "Output directory for --capture-all", "Artifacts/EditorScreenshots",
+                      ECLIFlagType::String, mask});
+}
 
 TEScope<Application> CreateApplication(int argc, char **argv)
 {
@@ -462,78 +481,35 @@ TEScope<Application> CreateApplication(int argc, char **argv)
         TEFileSystem::SetCurrentWorkingDirectory(engineRoot);
     }
 
-    TEString assetPath = "";
-    TEString editorType = "";
-    TEString apiOverride = "";
-    TEString uiOverride = "";
-    bool captureAll = false;
-    TEString captureDir = "Artifacts/EditorScreenshots";
+    RegisterAssetEditorHostFlags();
+    const CLIParsedArgs parsed =
+        CLIRegistry::Get().Parse(argc, argv, false);
 
-    for (int i = 1; i < argc; ++i)
+    if (parsed.GetBool("help", false))
     {
-        TEString arg = argv[i];
-        if (arg == "--help" || arg == "-h")
+        printf("%s", CLIRegistry::Get().FormatHelp("AssetEditorHost.exe", TECast<uint32>(ECLITargetApp::AssetHost)).c_str());
+        exit(0);
+    }
+
+    TEString assetPath = parsed.GetString("asset");
+    if (assetPath.IsEmpty())
+    {
+        for (size_t i = 0; i < parsed.Positionals.Num(); ++i)
         {
-            printf("TimeEngine AssetEditorHost\n");
-            printf("Usage:\n");
-            printf("  AssetEditorHost.exe [asset_path.teasset] [options]\n");
-            printf("Options:\n");
-            printf("  --asset <path> | --asset=<path>      Open a specific .teasset file\n");
-            printf("  --editor <type> | --editor=<type>    Launch a specific asset editor (e.g. Sprite, DataAsset, "
-                   "TScript)\n");
-            printf("  --capture-all                        Open and screenshot every registered asset editor, then "
-                   "exit\n");
-            printf("  --capture-dir <dir>                  Output directory for --capture-all (default: "
-                   "Artifacts/EditorScreenshots)\n");
-            printf("  --api <opengl|vulkan|dx11>           Override graphics RHI backend\n");
-            printf("  --ui <imgui|forgeui>                 Override UI backend\n");
-            printf("  --help, -h                           Show this help message\n");
-            exit(0);
-        }
-        else if (arg == "--capture-all")
-        {
-            captureAll = true;
-        }
-        else if (arg.StartsWith("--capture-dir="))
-        {
-            captureDir = arg.Mid(14);
-        }
-        else if (arg == "--capture-dir" && i + 1 < argc)
-        {
-            captureDir = argv[++i];
-        }
-        else if (arg.StartsWith("--asset="))
-        {
-            assetPath = arg.Mid(8);
-        }
-        else if (arg == "--asset" && i + 1 < argc)
-        {
-            assetPath = argv[++i];
-        }
-        else if (arg.StartsWith("--editor="))
-        {
-            editorType = arg.Mid(9);
-        }
-        else if (arg == "--editor" && i + 1 < argc)
-        {
-            editorType = argv[++i];
-        }
-        else if (arg == "--api" && i + 1 < argc)
-        {
-            apiOverride = argv[++i];
-        }
-        else if (arg == "--ui" && i + 1 < argc)
-        {
-            uiOverride = argv[++i];
-        }
-        else if (!arg.StartsWith("-"))
-        {
-            if (arg.Contains(".te") || arg.Contains("."))
+            const TEString &pos = parsed.Positionals[i];
+            if (pos.Contains(".te") || pos.Contains("."))
             {
-                assetPath = arg;
+                assetPath = pos;
+                break;
             }
         }
     }
+
+    const TEString editorType = parsed.GetString("editor");
+    const TEString apiOverride = parsed.GetString("api");
+    const TEString uiOverride = parsed.GetString("ui");
+    const bool captureAll = parsed.GetBool("capture-all", false);
+    const TEString captureDir = parsed.GetString("capture-dir", "Artifacts/EditorScreenshots");
 
     if (!apiOverride.IsEmpty())
     {
@@ -555,5 +531,5 @@ TEScope<Application> CreateApplication(int argc, char **argv)
             UIEngine::Get().SetBackendType(UIBackendType::ForgeUI);
     }
 
-    return CreateScope<AssetEditorHostApp>(assetPath, editorType, captureAll, captureDir);
+    return CreateScope<AssetEditorHostApp>(assetPath, editorType, captureAll, captureDir, parsed);
 }

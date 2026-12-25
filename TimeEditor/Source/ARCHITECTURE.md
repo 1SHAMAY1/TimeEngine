@@ -64,7 +64,17 @@ if (!TE::PlatformUtils::IsFileAssociationRegistered(".teproj", executablePath))
 
 ---
 
-### 3. Graphics API Config Override (`ProjectSettings.ini`)
+### 3. Unified CLI & Launch Flag Parsing (`CLIRegistry`)
+`TimeEditorApplication.cpp`, `Tools/AssetEditorHost/Main.cpp`, `CLI/Main.cpp` (`TimeEngineCLI`), and `Engine`'s `LaunchArgs.hpp` all share `CLIRegistry` (`Engine/Source/Runtime/Core/Include/CLI/`):
+
+- **Shared Flags**: `CLIRegistry::Get().RegisterCommonFlags()` registers `--help`/`-h`, `--api`, and `--ui` once for `ECLITargetApp::All`.
+- **Target-Specific Flags**: `TimeEditor.exe` registers its flags under `ECLITargetApp::Editor`, `AssetEditorHost.exe` under `ECLITargetApp::AssetHost`, and `LaunchArgs` under `ECLITargetApp::Runtime`.
+- **Plugin Extensibility**: After `PluginManager::LoadAllDiscoveredPlugins()`, executables call `CLIRegistry::Get().InvokeFlagHandlers(...)` so plugins can add custom startup flags without editing any `Main.cpp`.
+- **Dynamic CLI Commands**: `TimeEngineCLI` loads plugins via `PluginManager` and dispatches plugin-registered `ICLICommand` subclasses (such as `sprite` from `SpriteEditorPlugin`) via `CLIRegistry::Dispatch(...)` with no hardcoded plugin DLL paths.
+
+---
+
+### 4. Graphics API Config Override (`ProjectSettings.ini`)
 Before loading the editor workspace, `TimeEditorApplication.cpp` checks `<ProjectDir>/config/ProjectSettings.ini` to read `TargetAPI` (OpenGL, DirectX 11, Vulkan, OpenGLES) and configures `RendererContext::SetAPI()`.
 
 ---

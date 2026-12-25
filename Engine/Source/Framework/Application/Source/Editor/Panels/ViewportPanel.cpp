@@ -532,8 +532,8 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     bool isOverOverlayUI = isOverLeftPill || isOverRightPill;
 
     // ── Left-Click Entity Selection Raycast ───────────────────────────────────
-    if (!isTilemapPainterActive && editor->IsViewportHovered() && !editor->IsGizmoDragging() && !isGizmoHovered &&
-        !isOverOverlayUI && TimeGUI::IsMouseClicked(0))
+    if (wantsGizmos && !isTilemapPainterActive && editor->IsViewportHovered() && !editor->IsGizmoDragging() &&
+        !isGizmoHovered && !isOverOverlayUI && TimeGUI::IsMouseClicked(0))
     {
         if (mousePos.x >= vpMin.x && mousePos.x <= vpMin.x + vpSize.x && mousePos.y >= vpMin.y &&
             mousePos.y <= vpMin.y + vpSize.y)
@@ -588,7 +588,7 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     }
 
     // ── Right-Click to Spawn ViewportContextMenu Layer ────────────────────────
-    if (editor->IsViewportHovered() && !isOverOverlayUI && TimeGUI::IsMouseClicked(1))
+    if (wantsOverlays && editor->IsViewportHovered() && !isOverOverlayUI && TimeGUI::IsMouseClicked(1))
     {
         if (mousePos.x >= vpMin.x && mousePos.x <= vpMin.x + vpSize.x && mousePos.y >= vpMin.y &&
             mousePos.y <= vpMin.y + vpSize.y)
@@ -598,7 +598,7 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     }
 
     // ── Group 1: Top-Left Overlay Pill (Driven cleanly by ViewportOverlayRegistry) ──
-    if (!topLeftItems.IsEmpty())
+    if (wantsOverlays && !topLeftItems.IsEmpty())
     {
         dl.AddRectFilled(overlayPosLeft, TEVector2(overlayPosLeft.x + pillLeftWidth, overlayPosLeft.y + pillHeight),
                          0xD013161C, 6.0f);
@@ -631,7 +631,7 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     }
 
     // ── Group 2: Right-Side Transform Vector Icons & Snapping Pill (Top-Right)
-    if (!modeWantsSplitView && overlayPosRight.x > overlayPosLeft.x + pillLeftWidth + 10.0f)
+    if (wantsOverlays && !modeWantsSplitView && overlayPosRight.x > overlayPosLeft.x + pillLeftWidth + 10.0f)
     {
         dl.AddRectFilled(overlayPosRight, TEVector2(overlayPosRight.x + pillRightWidth, overlayPosRight.y + pillHeight),
                          0xD013161C, 6.0f);

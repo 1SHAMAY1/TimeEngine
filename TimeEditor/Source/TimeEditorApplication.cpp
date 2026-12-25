@@ -1,3 +1,4 @@
+#include "CLI/CLIRegistry.hpp"
 #include "Plugin/PluginManager.hpp"
 #include "Project/Project.hpp"
 #include "Layers/LogoLayer.hpp"
@@ -27,6 +28,8 @@ extern "C"
 
 #define TE_ENABLE_TEST_RENDER_LAYER 0
 
+static CLIParsedArgs s_EditorParsedArgs;
+
 class TimeEditor : public Application
 {
 public:
@@ -37,6 +40,7 @@ public:
         if (isStandalone)
         {
             PluginManager::LoadAllDiscoveredPlugins();
+            CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs, TECast<uint32>(ECLITargetApp::Editor));
             if (!startProject.IsEmpty() && TEFileSystem::Exists(startProject))
             {
                 TE_CORE_INFO("Loading project for standalone execution: {0}", startProject.c_str());
@@ -142,209 +146,165 @@ struct EditorLaunchArgs
     bool autoPlay = false;
 };
 
+static void RegisterTimeEditorFlags()
+{
+    const uint32 mask = TECast<uint32>(ECLITargetApp::Editor);
+    CLIRegistry &cli = CLIRegistry::Get();
+    cli.RegisterCommonFlags();
+    cli.RegisterFlag({"project", "", "Open a specific .teproj project", "", ECLIFlagType::String, mask});
+    cli.RegisterFlag({"scene", "", "Open a specific Scene (.teasset)", "", ECLIFlagType::String, mask});
+    cli.RegisterFlag({"headless", "", "Run without creating a window or swapchain", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"nullrhi", "", "Disable rendering hardware interface", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"new-instance", "", "Bypass single-instance guard and open a new window", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"res", "", "Override initial window resolution (e.g. 1920x1080)", "", ECLIFlagType::String, mask});
+    cli.RegisterFlag({"fullscreen", "", "Override initial display mode to fullscreen", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"windowed", "", "Override initial display mode to windowed", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"no-splash", "", "Skip the startup logo/splash screen", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"nosound", "", "Disable audio initialization", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"log", "", "Write engine log to <path>", "", ECLIFlagType::String, mask});
+    cli.RegisterFlag({"log-level", "", "Set log level (trace, debug, info, warn, error)", "", ECLIFlagType::String, mask});
+    cli.RegisterFlag({"verbose", "", "Enable verbose logging", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"crash-dir", "", "Override crash dump output directory", "", ECLIFlagType::String, mask});
+    cli.RegisterFlag({"gpu-validation", "", "Enable GPU debug/validation layers", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"d3ddebug", "", "Enable Direct3D debug layer", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"vkvalidation", "", "Enable Vulkan validation layers", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"vsync", "", "Override VSync state (0|1)", "", ECLIFlagType::Int, mask});
+    cli.RegisterFlag({"adapter", "", "Select GPU adapter index", "", ECLIFlagType::Int, mask});
+    cli.RegisterFlag({"config", "", "Override Engine .ini configuration file", "", ECLIFlagType::String, mask});
+    cli.RegisterFlag({"exec", "", "Execute console command after startup", "", ECLIFlagType::String, mask});
+    cli.RegisterFlag({"quit-after", "", "Exit automatically after N frames (CI)", "", ECLIFlagType::Int, mask});
+    cli.RegisterFlag({"capture-ui", "", "Capture UI screenshot to <path>", "", ECLIFlagType::String, mask});
+    cli.RegisterFlag({"capture-frames", "", "Number of frames before UI capture", "5", ECLIFlagType::Int, mask});
+    cli.RegisterFlag({"play", "", "Auto-start Play-in-Editor after loading scene", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"pie", "", "Alias for --play", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"record", "", "Record frames to <path> via VideoRecorder", "", ECLIFlagType::String, mask});
+    cli.RegisterFlag({"record-fps", "", "Target recording frame rate", "60", ECLIFlagType::Int, mask});
+    cli.RegisterFlag({"register", "", "Register .teproj file association and exit", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"game", "", "Launch in standalone game mode", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"server", "", "Launch in server mode", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag({"standalone", "", "Launch in standalone mode", "false", ECLIFlagType::Bool, mask});
+}
+
+static TEString StripQuotes(TEString val)
+{
+    if (val.StartsWith("\"") && val.EndsWith("\"") && val.Length() >= 2)
+        return val.Substr(1, val.Length() - 2);
+    return val;
+}
+
 static EditorLaunchArgs ParseLaunchArgs(int argc, char **argv)
 {
+    RegisterTimeEditorFlags();
+    s_EditorParsedArgs = CLIRegistry::Get().Parse(argc, argv, false);
+    const CLIParsedArgs &p = s_EditorParsedArgs;
+
     EditorLaunchArgs args;
-    for (int i = 1; i < argc; ++i)
+    args.showHelp = p.GetBool("help", false);
+    if (args.showHelp)
+        return args;
+
+    args.registerOnly = p.GetBool("register", false);
+    if (args.registerOnly)
+        return args;
+
+    args.apiOverride = p.GetString("api");
+    args.uiOverride = p.GetString("ui");
+    args.isNullRhi = p.GetBool("nullrhi", false);
+    args.isHeadless = p.GetBool("headless", false);
+    args.newInstance = p.GetBool("new-instance", false);
+
+    TEString res = p.GetString("res");
+    if (!res.IsEmpty())
     {
-        TEString arg = argv[i];
-        if (arg == "--help" || arg == "-h")
+        int xPos = static_cast<int>(res.find('x'));
+        if (xPos < 0)
+            xPos = static_cast<int>(res.find('X'));
+        if (xPos > 0)
         {
-            args.showHelp = true;
-            return args;
+            args.windowWidth = res.Substr(0, static_cast<size_t>(xPos)).ToInt();
+            args.windowHeight = res.Substr(static_cast<size_t>(xPos + 1)).ToInt();
         }
-        if (arg == "--api" && i + 1 < argc)
+    }
+
+    if (p.GetBool("fullscreen", false))
+    {
+        args.fullscreen = true;
+        args.windowed = false;
+    }
+    if (p.GetBool("windowed", false))
+    {
+        args.windowed = true;
+        args.fullscreen = false;
+    }
+
+    args.noSplash = p.GetBool("no-splash", false);
+    args.noSound = p.GetBool("nosound", false);
+    args.logPath = p.GetString("log");
+    args.logLevel = p.GetString("log-level");
+    args.verbose = p.GetBool("verbose", false);
+    args.crashDir = p.GetString("crash-dir");
+    args.gpuValidation = p.GetBool("gpu-validation", false) || p.GetBool("d3ddebug", false) || p.GetBool("vkvalidation", false);
+    if (p.HasFlag("vsync"))
+        args.vsyncMode = p.GetInt("vsync");
+    if (p.HasFlag("adapter"))
+        args.adapterIndex = p.GetInt("adapter");
+    args.configOverride = p.GetString("config");
+    args.execCommand = p.GetString("exec");
+    if (p.HasFlag("quit-after"))
+        args.quitAfterFrames = p.GetInt("quit-after");
+    args.captureUIPath = p.GetString("capture-ui");
+    if (p.HasFlag("capture-frames"))
+    {
+        int n = p.GetInt("capture-frames", 5);
+        if (n > 0)
+            args.captureUIFrames = static_cast<uint32_t>(n);
+    }
+    args.autoPlay = p.GetBool("play", false) || p.GetBool("pie", false);
+    if (p.HasFlag("record"))
+    {
+        TEString rec = p.GetString("record");
+        args.recordPath = (rec == "true" || rec.IsEmpty()) ? "default" : rec;
+    }
+    if (p.HasFlag("record-fps"))
+    {
+        int fps = p.GetInt("record-fps", 60);
+        if (fps > 0)
+            args.recordFps = static_cast<uint32_t>(fps);
+    }
+    args.isStandalone = p.GetBool("game", false) || p.GetBool("server", false) || p.GetBool("standalone", false);
+    if (p.HasFlag("project"))
+        args.startProject = StripQuotes(p.GetString("project"));
+    if (p.HasFlag("scene"))
+        args.startScene = StripQuotes(p.GetString("scene"));
+
+    for (size_t i = 0; i < p.Positionals.Num(); ++i)
+    {
+        const TEString &arg = p.Positionals[i];
+        if (arg.EndsWith(".teproj"))
         {
-            args.apiOverride = argv[++i];
-            continue;
+            args.startProject = arg;
         }
-        if (arg == "--ui" && i + 1 < argc)
+        else if (arg.EndsWith(".teasset"))
         {
-            args.uiOverride = argv[++i];
-            continue;
-        }
-        if (arg == "-nullrhi")
-        {
-            args.isNullRhi = true;
-            continue;
-        }
-        if (arg == "--headless")
-        {
-            args.isHeadless = true;
-            continue;
-        }
-        if (arg == "--new-instance")
-        {
-            args.newInstance = true;
-            continue;
-        }
-        if (arg == "--res" && i + 1 < argc)
-        {
-            TEString res = argv[++i];
-            int xPos = static_cast<int>(res.find('x'));
-            if (xPos < 0)
-                xPos = static_cast<int>(res.find('X'));
-            if (xPos > 0)
+            TEString currentDir = arg.GetParentPath();
+            TEString foundProj = "";
+            while (!currentDir.empty() && currentDir != currentDir.GetParentPath())
             {
-                args.windowWidth = res.Substr(0, static_cast<size_t>(xPos)).ToInt();
-                args.windowHeight = res.Substr(static_cast<size_t>(xPos + 1)).ToInt();
-            }
-            continue;
-        }
-        if (arg == "--fullscreen")
-        {
-            args.fullscreen = true;
-            args.windowed = false;
-            continue;
-        }
-        if (arg == "--windowed")
-        {
-            args.windowed = true;
-            args.fullscreen = false;
-            continue;
-        }
-        if (arg == "--no-splash")
-        {
-            args.noSplash = true;
-            continue;
-        }
-        if (arg == "--nosound" || arg == "-nosound")
-        {
-            args.noSound = true;
-            continue;
-        }
-        if (arg == "--log" && i + 1 < argc)
-        {
-            args.logPath = argv[++i];
-            continue;
-        }
-        if (arg == "--log-level" && i + 1 < argc)
-        {
-            args.logLevel = argv[++i];
-            continue;
-        }
-        if (arg == "--verbose")
-        {
-            args.verbose = true;
-            continue;
-        }
-        if (arg == "--crash-dir" && i + 1 < argc)
-        {
-            args.crashDir = argv[++i];
-            continue;
-        }
-        if (arg == "--gpu-validation" || arg == "-d3ddebug" || arg == "-vkvalidation")
-        {
-            args.gpuValidation = true;
-            continue;
-        }
-        if (arg == "--vsync" && i + 1 < argc)
-        {
-            args.vsyncMode = TEString(argv[++i]).ToInt();
-            continue;
-        }
-        if (arg == "--adapter" && i + 1 < argc)
-        {
-            args.adapterIndex = TEString(argv[++i]).ToInt();
-            continue;
-        }
-        if (arg == "--config" && i + 1 < argc)
-        {
-            args.configOverride = argv[++i];
-            continue;
-        }
-        if (arg == "--exec" && i + 1 < argc)
-        {
-            args.execCommand = argv[++i];
-            continue;
-        }
-        if (arg == "--quit-after" && i + 1 < argc)
-        {
-            args.quitAfterFrames = TEString(argv[++i]).ToInt();
-            continue;
-        }
-        if (arg == "--capture-ui" && i + 1 < argc)
-        {
-            args.captureUIPath = argv[++i];
-            continue;
-        }
-        if (arg == "--capture-frames" && i + 1 < argc)
-        {
-            int n = TEString(argv[++i]).ToInt();
-            if (n > 0)
-                args.captureUIFrames = static_cast<uint32_t>(n);
-            continue;
-        }
-        if (arg == "--play" || arg == "--pie")
-        {
-            args.autoPlay = true;
-            continue;
-        }
-        if (arg == "--record")
-        {
-            if (i + 1 < argc && argv[i + 1][0] != '-')
-                args.recordPath = argv[++i];
-            else
-                args.recordPath = "default";
-            continue;
-        }
-        if (arg == "--record-fps" && i + 1 < argc)
-        {
-            int fps = TEString(argv[++i]).ToInt();
-            if (fps > 0)
-                args.recordFps = static_cast<uint32_t>(fps);
-            continue;
-        }
-        if (arg == "--register")
-        {
-            args.registerOnly = true;
-            return args;
-        }
-        else if (arg == "--game" || arg == "-game" || arg == "--server" || arg == "-server" || arg == "--standalone")
-        {
-            args.isStandalone = true;
-        }
-        else if (arg == "--project" && (i + 1) < argc)
-        {
-            args.startProject = argv[++i];
-            if (args.startProject.StartsWith("\"") && args.startProject.EndsWith("\"") &&
-                args.startProject.Length() >= 2)
-                args.startProject = args.startProject.Substr(1, args.startProject.Length() - 2);
-        }
-        else if (arg == "--scene" && (i + 1) < argc)
-        {
-            args.startScene = argv[++i];
-            if (args.startScene.StartsWith("\"") && args.startScene.EndsWith("\"") && args.startScene.Length() >= 2)
-                args.startScene = args.startScene.Substr(1, args.startScene.Length() - 2);
-        }
-        else if (!arg.StartsWith("-"))
-        {
-            if (arg.EndsWith(".teproj"))
-            {
-                args.startProject = arg;
-            }
-            else if (arg.EndsWith(".teasset"))
-            {
-                TEString currentDir = arg.GetParentPath();
-                TEString foundProj = "";
-                while (!currentDir.empty() && currentDir != currentDir.GetParentPath())
+                auto projFiles = TEFileSystem::GetFiles(currentDir, ".teproj", false);
+                if (!projFiles.IsEmpty())
                 {
-                    auto projFiles = TEFileSystem::GetFiles(currentDir, ".teproj", false);
-                    if (!projFiles.IsEmpty())
-                    {
-                        foundProj = projFiles[0];
-                        break;
-                    }
-                    currentDir = currentDir.GetParentPath();
+                    foundProj = projFiles[0];
+                    break;
                 }
-                if (!foundProj.empty())
-                    args.startProject = foundProj;
-                args.startScene = arg;
+                currentDir = currentDir.GetParentPath();
             }
-            else if (args.startProject.IsEmpty())
-            {
-                args.startProject = arg;
-            }
+            if (!foundProj.empty())
+                args.startProject = foundProj;
+            args.startScene = arg;
+        }
+        else if (args.startProject.IsEmpty())
+        {
+            args.startProject = arg;
         }
     }
     return args;
@@ -352,39 +312,8 @@ static EditorLaunchArgs ParseLaunchArgs(int argc, char **argv)
 
 static void PrintTimeEditorUsage()
 {
-    TE_CORE_INFO("TimeEditor.exe — Usage:");
-    TE_CORE_INFO("  TimeEditor.exe [options] [project.teproj | scene.teasset]");
-    TE_CORE_INFO("");
-    TE_CORE_INFO("Options:");
-    TE_CORE_INFO("  --help, -h                  Show this help message and exit");
-    TE_CORE_INFO("  --project <path>            Open a specific .teproj project");
-    TE_CORE_INFO("  --scene <path>              Open a specific Scene (.teasset)");
-    TE_CORE_INFO("  --api <name>                Override graphics API (opengl, opengles, vulkan, dx11, metal)");
-    TE_CORE_INFO("  --ui <name>                 Override UI backend (imgui, forgeui)");
-    TE_CORE_INFO("  --headless, -nullrhi        Run without creating a window or swapchain");
-    TE_CORE_INFO("  --new-instance              Bypass single-instance guard and open a new window");
-    TE_CORE_INFO("  --res <WxH>                 Override initial window resolution (e.g. 1920x1080)");
-    TE_CORE_INFO("  --fullscreen / --windowed   Override initial display mode");
-    TE_CORE_INFO("  --no-splash                 Skip the startup logo/splash screen");
-    TE_CORE_INFO("  --nosound, -nosound         Disable audio initialization");
-    TE_CORE_INFO("  --log <path>                Write engine log to <path>");
-    TE_CORE_INFO("  --log-level <lvl>           Set log level (trace, debug, info, warn, error)");
-    TE_CORE_INFO("  --verbose                   Enable verbose logging");
-    TE_CORE_INFO("  --crash-dir <path>          Override crash dump output directory");
-    TE_CORE_INFO("  --gpu-validation            Enable GPU debug/validation layers (-d3ddebug, -vkvalidation)");
-    TE_CORE_INFO("  --vsync <0|1>               Override VSync state");
-    TE_CORE_INFO("  --adapter <idx>             Select GPU adapter index");
-    TE_CORE_INFO("  --config <ini>              Override Engine .ini configuration file");
-    TE_CORE_INFO("  --exec <cmd>                Execute console command after startup");
-    TE_CORE_INFO("  --quit-after <n>            Exit automatically after N frames (CI)");
-    TE_CORE_INFO("  --game, -game, --standalone Launch in standalone game mode");
-    TE_CORE_INFO("  --server, -server           Launch in server mode");
-    TE_CORE_INFO("  --capture-ui <path>         Capture UI screenshot to <path>");
-    TE_CORE_INFO("  --capture-frames <n>        Number of frames before UI capture (default: 5)");
-    TE_CORE_INFO("  --play, --pie               Auto-start Play-in-Editor after loading scene");
-    TE_CORE_INFO("  --record <path>             Record frames to <path> via VideoRecorder");
-    TE_CORE_INFO("  --record-fps <n>            Target recording frame rate (default: 60)");
-    TE_CORE_INFO("  --register                  Register .teproj file association and exit");
+    TEString help = CLIRegistry::Get().FormatHelp("TimeEditor.exe", TECast<uint32>(ECLITargetApp::Editor));
+    TE_CORE_INFO("{0}", help.c_str());
 }
 
 TEScope<Application> CreateApplication(int argc, char **argv)

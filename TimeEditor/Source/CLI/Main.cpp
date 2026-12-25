@@ -1,4 +1,6 @@
 #include "PreRequisites.h"
+#include "CLI/CLIRegistry.hpp"
+#include "Plugin/PluginManager.hpp"
 #include "Log.h"
 #include "AssetManager.hpp"
 #include "AssetValidator.hpp"
@@ -1441,71 +1443,6 @@ int main(int argc, char **argv)
         Log::Shutdown();
         return rc;
     }
-    else if (command == "sprite")
-    {
-        using SpriteCLIFn = int (*)(int, const char **);
-        TEString exeDir = TEString(argv[0]).GetParentPath();
-        if (exeDir.IsEmpty())
-            exeDir = ".";
-
-        TEArray<TEString> candidates;
-#ifdef TE_PLATFORM_WINDOWS
-        candidates.Add(exeDir / "SpriteEditorPlugin.dll");
-        candidates.Add(exeDir / "Plugins/SpriteEditorPlugin.dll");
-        candidates.Add(ResolveEngineRoot() / "Plugins/Shipping/SpriteEditorPlugin/Binaries/Win64/SpriteEditorPlugin.dll");
-#else
-        candidates.Add(exeDir / "libSpriteEditorPlugin.so");
-#endif
-        TEString dllPath;
-        for (size_t i = 0; i < candidates.Num(); ++i)
-        {
-            if (TEFileSystem::Exists(candidates[i]))
-            {
-                dllPath = candidates[i];
-                break;
-            }
-        }
-
-        if (dllPath.IsEmpty())
-        {
-            printf("ok=false\nerror=SpriteEditorPlugin binary not found\n");
-            AssetManager::Shutdown();
-            Log::Shutdown();
-            return static_cast<int>(CliExitCode::NotFound);
-        }
-
-        int code = static_cast<int>(CliExitCode::GeneralError);
-#ifdef TE_PLATFORM_WINDOWS
-        HMODULE mod = LoadLibraryA(dllPath.c_str());
-        if (mod)
-        {
-            SpriteCLIFn fn = reinterpret_cast<SpriteCLIFn>(GetProcAddress(mod, "TE_SpritePlugin_RunCLI"));
-            if (fn)
-                code = fn(argc - 2, const_cast<const char **>(argv + 2));
-            else
-                printf("ok=false\nerror=TE_SpritePlugin_RunCLI symbol not found\n");
-            FreeLibrary(mod);
-        }
-        else
-        {
-            printf("ok=false\nerror=Failed to load SpriteEditorPlugin.dll\n");
-        }
-#else
-        void *mod = dlopen(dllPath.c_str(), RTLD_LAZY);
-        if (mod)
-        {
-            SpriteCLIFn fn = reinterpret_cast<SpriteCLIFn>(dlsym(mod, "TE_SpritePlugin_RunCLI"));
-            if (fn)
-                code = fn(argc - 2, const_cast<const char **>(argv + 2));
-            else
-                printf("ok=false\nerror=TE_SpritePlugin_RunCLI symbol not found\n");
-            dlclose(mod);
-        }
-#endif
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
     else if (command == "test")
     {
         TEString suite = "";
@@ -1526,6 +1463,19 @@ int main(int argc, char **argv)
         Log::Shutdown();
         return code;
     }
+
+    // Try loading plugins dynamically so any plugin-registered ICLICommand works without hardcoding
+    PluginManager::Initialize();
+    PluginManager::LoadAllDiscoveredPlugins();
+    if (CLIRegistry::Get().FindCommand(command) != nullptr)
+    {
+        int code = CLIRegistry::Get().Dispatch(argc, argv, TECast<uint32>(ECLITargetApp::CLI));
+        PluginManager::Shutdown();
+        AssetManager::Shutdown();
+        Log::Shutdown();
+        return code;
+    }
+    PluginManager::Shutdown();
 
     TE_CORE_WARN("[TimeEngineCLI] Unknown command: {0}", command.c_str());
     AssetManager::Shutdown();
