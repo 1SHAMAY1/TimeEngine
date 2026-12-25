@@ -10,7 +10,7 @@
 // Reflection-driven AssetEditor for Dialogue (.teasset, Type: Dialogue).
 // Matches PlayerAssetEditor: inherits DualViewAssetEditor so TE_PROPERTY fields
 // are drawn automatically by the engine reflection inspector (no hardcoded UI).
-class TE_API DialogueAssetEditor : public DualViewAssetEditor
+class DialogueAssetEditor : public DualViewAssetEditor
 {
 public:
     DialogueAssetEditor() = default;

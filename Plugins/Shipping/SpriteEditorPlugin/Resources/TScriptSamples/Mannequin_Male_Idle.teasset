@@ -1,5 +1,5 @@
 // AssetType: TScript
-// Male Mannequin - Idle Animation (64x64, Metallic Articulated Pixel Art)
+// Male Mannequin - Idle Animation (64x64, 4-Frame Breathing & Weight Shift)
 on_init() {
     width = 64
     height = 64
@@ -7,40 +7,48 @@ on_init() {
     rows = 1
     total_frames = 4
     fps = 6.0
-    outline_color = rgba(0.32, 0.03, 0.38, 1.0)
+    outline_color = rgba(0.30, 0.03, 0.36, 1.0)
 }
 
 on_draw(frame, time) {
     clear(bg_color)
-    // Left & Right Legs (Thighs -> Knees -> Shins -> Boots)
+    // Left & Right Legs (Thighs -> Knees -> Shins -> Grounded Boots y=60-61)
     draw_shaded_capsule(27, 41, 27, 49, 3.2, 2.8, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
     draw_shaded_capsule(37, 41, 37, 49, 3.2, 2.8, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(27, 50, 2.6, 2.2, rgba(0.24, 0.27, 0.34, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(37, 50, 2.6, 2.2, rgba(0.24, 0.27, 0.34, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(27, 50, 2.6, 2.2, rgba(0.20, 0.23, 0.30, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(37, 50, 2.6, 2.2, rgba(0.20, 0.23, 0.30, 1.0), -0.35, -0.85, true)
     draw_shaded_capsule(27, 51, 27, 57, 2.7, 2.4, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
     draw_shaded_capsule(37, 51, 37, 57, 2.7, 2.4, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
     draw_shaded_rounded_rect(23, 57, 7, 4, 1.5, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
     draw_shaded_rounded_rect(34, 57, 7, 4, 1.5, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
-    // Waist Band & Pelvis Plate
-    draw_shaded_rect(26, 33 + get_phase(1.0) * 0.8, 12, 5, rgba(0.24, 0.27, 0.34, 1.0), -0.35, -0.85, true)
+    draw_line(24, 58, 29, 58, rgba(0.22, 0.25, 0.33, 1.0), 1)
+    draw_line(35, 58, 40, 58, rgba(0.22, 0.25, 0.33, 1.0), 1)
+    // Waist Band & Pelvis Plate (crisp horizontal seams)
+    draw_shaded_rect(26, 33 + get_phase(1.0) * 0.7, 12, 5, rgba(0.20, 0.23, 0.30, 1.0), -0.35, -0.85, true)
     draw_shaded_quad(25, 37, 39, 37, 35, 44, 29, 44, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
-    // Tapered Chestplate
-    draw_shaded_quad(22, 20 + get_phase(1.0) * 1.0, 42, 20 + get_phase(1.0) * 1.0, 39, 34 + get_phase(1.0) * 0.8, 25, 34 + get_phase(1.0) * 0.8, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
-    // Neck Collar & Helmet Head
-    draw_shaded_rect(29, 17 + get_phase(1.0) * 1.0, 6, 4, rgba(0.24, 0.27, 0.34, 1.0), -0.35, -0.85, true)
-    draw_shaded_rounded_rect(25, 4 + get_phase(1.0) * 1.0, 14, 14, 5.0, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
+    draw_line(26, 37, 38, 37, rgba(0.18, 0.20, 0.27, 1.0), 1)
+    // Tapered Chestplate + Centerline Highlight
+    draw_shaded_quad(22, 20 + get_phase(1.0) * 1.0, 42, 20 + get_phase(1.0) * 1.0, 39, 34 + get_phase(1.0) * 0.7, 25, 34 + get_phase(1.0) * 0.7, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
+    draw_line(32, 22 + get_phase(1.0) * 1.0, 32, 32 + get_phase(1.0) * 0.7, rgba(0.84, 0.88, 0.94, 0.75), 1)
+    draw_line(25, 33 + get_phase(1.0) * 0.7, 39, 33 + get_phase(1.0) * 0.7, rgba(0.18, 0.20, 0.27, 1.0), 1)
+    // Neck Collar & Tapered Helmet Head (jaw + temple shading)
+    draw_shaded_rect(29, 17 + get_phase(1.0) * 1.0, 6, 4, rgba(0.20, 0.23, 0.30, 1.0), -0.35, -0.85, true)
+    draw_shaded_rounded_rect(25, 4 + get_phase(1.0) * 1.0, 14, 13, 5.0, rgba(0.66, 0.70, 0.77, 1.0), -0.35, -0.85, true)
+    draw_shaded_quad(27, 12 + get_phase(1.0) * 1.0, 37, 12 + get_phase(1.0) * 1.0, 35, 17 + get_phase(1.0) * 1.0, 29, 17 + get_phase(1.0) * 1.0, rgba(0.58, 0.62, 0.70, 1.0), -0.35, -0.85, false)
+    draw_line(26, 9 + get_phase(1.0) * 1.0, 26, 13 + get_phase(1.0) * 1.0, rgba(0.36, 0.40, 0.50, 0.65), 1)
+    draw_line(37, 9 + get_phase(1.0) * 1.0, 37, 13 + get_phase(1.0) * 1.0, rgba(0.36, 0.40, 0.50, 0.65), 1)
     // Shoulder Pauldrons
-    draw_shaded_ellipse(20, 23 + get_phase(1.0) * 1.0, 3.6, 3.6, rgba(0.24, 0.27, 0.34, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(44, 23 + get_phase(1.0) * 1.0, 3.6, 3.6, rgba(0.24, 0.27, 0.34, 1.0), -0.35, -0.85, true)
-    // Arms (Upper -> Elbow -> Forearm -> Fists)
-    draw_shaded_capsule(19, 25 + get_phase(1.0) * 1.0, 17, 32 + get_phase(1.0) * 1.2, 2.7, 2.4, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
-    draw_shaded_capsule(45, 25 + get_phase(1.0) * 1.0, 47, 32 + get_phase(1.0) * 1.2, 2.7, 2.4, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(17, 33 + get_phase(1.0) * 1.2, 2.3, 2.2, rgba(0.24, 0.27, 0.34, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(47, 33 + get_phase(1.0) * 1.2, 2.3, 2.2, rgba(0.24, 0.27, 0.34, 1.0), -0.35, -0.85, true)
-    draw_shaded_capsule(17, 35 + get_phase(1.0) * 1.2, 16, 41 + get_phase(1.0) * 1.2, 2.4, 2.3, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
-    draw_shaded_capsule(47, 35 + get_phase(1.0) * 1.2, 48, 41 + get_phase(1.0) * 1.2, 2.4, 2.3, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(16, 43 + get_phase(1.0) * 1.2, 2.6, 2.5, rgba(0.45, 0.49, 0.57, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(48, 43 + get_phase(1.0) * 1.2, 2.6, 2.5, rgba(0.45, 0.49, 0.57, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(20, 23 + get_phase(1.0) * 1.0, 3.6, 3.6, rgba(0.22, 0.25, 0.32, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(44, 23 + get_phase(1.0) * 1.0, 3.6, 3.6, rgba(0.22, 0.25, 0.32, 1.0), -0.35, -0.85, true)
+    // Arms (trailing phase offset for natural breathing sway)
+    draw_shaded_capsule(19, 25 + get_phase(1.0) * 1.0, 17, 32 + get_phase(1.0) * 1.4, 2.7, 2.4, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
+    draw_shaded_capsule(45, 25 + get_phase(1.0) * 1.0, 47, 32 + get_phase(1.0) * 1.4, 2.7, 2.4, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(17, 33 + get_phase(1.0) * 1.4, 2.3, 2.2, rgba(0.20, 0.23, 0.30, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(47, 33 + get_phase(1.0) * 1.4, 2.3, 2.2, rgba(0.20, 0.23, 0.30, 1.0), -0.35, -0.85, true)
+    draw_shaded_capsule(17, 35 + get_phase(1.0) * 1.4, 16, 41 + get_phase(1.0) * 1.5, 2.4, 2.3, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
+    draw_shaded_capsule(47, 35 + get_phase(1.0) * 1.4, 48, 41 + get_phase(1.0) * 1.5, 2.4, 2.3, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(16, 43 + get_phase(1.0) * 1.5, 2.6, 2.5, rgba(0.45, 0.49, 0.57, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(48, 43 + get_phase(1.0) * 1.5, 2.6, 2.5, rgba(0.45, 0.49, 0.57, 1.0), -0.35, -0.85, true)
 }
 
 on_post_process() {

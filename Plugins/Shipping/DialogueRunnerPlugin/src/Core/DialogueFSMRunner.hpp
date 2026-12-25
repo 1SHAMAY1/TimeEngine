@@ -8,7 +8,7 @@
 #include "GameplayUtils.hpp"
 #include <cstdint>
 
-class TE_API DialogueFSMRunner
+class DialogueFSMRunner
 {
 public:
     DialogueFSMRunner() = default;

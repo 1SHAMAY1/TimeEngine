@@ -8,7 +8,7 @@
 #include <cstdint>
 
 TE_CLASS()
-class TE_API DialogueAsset : public Asset
+class DialogueAsset : public Asset
 {
 public:
     GENERATED_BODY(DialogueAsset)

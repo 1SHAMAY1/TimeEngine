@@ -75,16 +75,21 @@ public:
 
         const auto &pool = m_Emitter.GetParticles();
         const uint32 count = pool.GetCount();
-        constexpr uint32 kMaxRenderParticles = 128u;
-        const uint32 step = (count > kMaxRenderParticles) ? (count / kMaxRenderParticles) : 1u;
-        for (uint32 i = 0; i < count; i += step)
+        if (count == 0)
+            return;
+
+        TEArray<CircleInstanceData2D> instances;
+        instances.Reserve(count);
+        for (uint32 i = 0; i < count; ++i)
         {
-            float px = origin.x + pool.PosX[i] * WorldScale;
-            float py = origin.y + pool.PosY[i] * WorldScale;
-            float r = Max(0.02f, pool.Size[i] * WorldScale * 0.45f);
-            TEColor col(pool.ColorR[i], pool.ColorG[i], pool.ColorB[i], pool.ColorA[i]);
-            renderer->DrawCircle(TEVector2(px, py), r, col);
+            CircleInstanceData2D inst;
+            inst.Position = TEVector(origin.x + pool.PosX[i] * WorldScale, origin.y + pool.PosY[i] * WorldScale, 0.0f);
+            inst.Radius = Max(0.02f, pool.Size[i] * WorldScale * 0.45f);
+            inst.Color = TEVector4(pool.ColorR[i], pool.ColorG[i], pool.ColorB[i], pool.ColorA[i]);
+            inst.EntityID = -1;
+            instances.Add(inst);
         }
+        renderer->DrawInstancedCircles(instances);
     }
 
     virtual TEString GetClassName() const override { return StaticClassName; }

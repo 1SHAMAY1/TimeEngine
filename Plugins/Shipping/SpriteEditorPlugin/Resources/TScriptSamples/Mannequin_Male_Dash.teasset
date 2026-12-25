@@ -1,5 +1,5 @@
 // AssetType: TScript
-// Male Mannequin - Dash Animation (64x64, Forward Lean + Speed Streaks)
+// Male Mannequin - Dash Animation (64x64, Low Aggressive Lean + Tapered Speed Streaks)
 on_init() {
     width = 64
     height = 64
@@ -7,39 +7,39 @@ on_init() {
     rows = 1
     total_frames = 4
     fps = 14.0
-    outline_color = rgba(0.32, 0.03, 0.38, 1.0)
+    outline_color = rgba(0.30, 0.03, 0.36, 1.0)
 }
 
 on_draw(frame, time) {
     clear(bg_color)
-    // Kinetic Energy Speed Streaks
-    draw_line(4, 24, 22 - get_frame_progress() * 5.0, 24, rgba(0.42, 0.85, 1.0, 0.85), 2)
-    draw_line(6, 33, 20 - get_frame_progress() * 4.0, 33, rgba(0.58, 0.92, 1.0, 0.75), 2)
-    draw_line(8, 43, 18 - get_frame_progress() * 3.0, 43, rgba(0.42, 0.85, 1.0, 0.65), 1)
-    // Trailing Back Leg
-    draw_shaded_capsule(28, 42, 16, 51, 3.0, 2.5, rgba(0.52, 0.56, 0.64, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(16, 51, 2.4, 2.1, rgba(0.22, 0.25, 0.32, 1.0), -0.35, -0.85, true)
-    draw_shaded_capsule(16, 51, 10, 56, 2.4, 2.1, rgba(0.52, 0.56, 0.64, 1.0), -0.35, -0.85, true)
-    // Waist, Pelvis & Leaning Chestplate
-    draw_shaded_rect(26, 35, 12, 5, rgba(0.24, 0.27, 0.34, 1.0), -0.35, -0.85, true)
-    draw_shaded_quad(25, 39, 39, 39, 36, 45, 28, 45, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
-    draw_shaded_quad(28, 22, 46, 24, 41, 36, 26, 35, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
-    // Forward Neck & Helmet Head
-    draw_shaded_rect(36, 19, 6, 4, rgba(0.24, 0.27, 0.34, 1.0), -0.35, -0.85, true)
-    draw_shaded_rounded_rect(35, 7, 14, 13, 5.0, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
-    // Driving Front Leg
-    draw_shaded_capsule(35, 42, 46, 49, 3.2, 2.7, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(46, 49, 2.5, 2.2, rgba(0.24, 0.27, 0.34, 1.0), -0.35, -0.85, true)
-    draw_shaded_capsule(46, 50, 44, 57, 2.6, 2.3, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
-    draw_shaded_rounded_rect(42, 56, 8, 4, 1.5, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
+    // Layered tapered energy streaks
+    draw_line(3, 24, 24 - get_frame_progress() * 6.0, 24, rgba(0.75, 0.96, 1.0, 0.90), 2)
+    draw_line(6, 33, 21 - get_frame_progress() * 5.0, 33, rgba(0.42, 0.85, 1.0, 0.80), 2)
+    draw_line(9, 44, 18 - get_frame_progress() * 4.0, 44, rgba(0.32, 0.72, 0.98, 0.65), 1)
+    // Trailing Back Leg (extended nearly straight)
+    draw_shaded_capsule(28, 42, 16, 50, 2.9, 2.4, rgba(0.44, 0.48, 0.56, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(16, 50, 2.3, 2.0, rgba(0.16, 0.19, 0.26, 1.0), -0.35, -0.85, true)
+    draw_shaded_capsule(16, 50, 8, 56, 2.4, 2.0, rgba(0.44, 0.48, 0.56, 1.0), -0.35, -0.85, true)
+    // Waist, Pelvis & Low Aggressive Leaning Chestplate
+    draw_shaded_rect(26, 36, 12, 5, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
+    draw_shaded_quad(25, 40, 39, 40, 36, 46, 28, 46, rgba(0.64, 0.69, 0.77, 1.0), -0.35, -0.85, true)
+    draw_shaded_quad(29, 23, 47, 25, 42, 37, 26, 36, rgba(0.66, 0.71, 0.79, 1.0), -0.35, -0.85, true)
+    // Forward Neck & Helmet Head pushed past hips
+    draw_shaded_rect(38, 20, 6, 4, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
+    draw_shaded_rounded_rect(37, 8, 14, 13, 5.0, rgba(0.67, 0.72, 0.80, 1.0), -0.35, -0.85, true)
+    // High-Driving Front Leg
+    draw_shaded_capsule(35, 42, 47, 48, 3.2, 2.7, rgba(0.66, 0.71, 0.79, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(47, 48, 2.5, 2.2, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
+    draw_shaded_capsule(47, 49, 44, 57, 2.6, 2.3, rgba(0.66, 0.71, 0.79, 1.0), -0.35, -0.85, true)
+    draw_shaded_rounded_rect(42, 56, 8, 4, 1.5, rgba(0.66, 0.71, 0.79, 1.0), -0.35, -0.85, true)
     // Swept-Back Shoulder & Arm
-    draw_shaded_ellipse(34, 25, 3.6, 3.6, rgba(0.24, 0.27, 0.34, 1.0), -0.35, -0.85, true)
-    draw_shaded_capsule(33, 26, 22, 31, 2.6, 2.3, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(22, 31, 2.2, 2.1, rgba(0.24, 0.27, 0.34, 1.0), -0.35, -0.85, true)
-    draw_shaded_capsule(21, 31, 14, 34, 2.3, 2.1, rgba(0.65, 0.69, 0.76, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(35, 26, 3.5, 3.5, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
+    draw_shaded_capsule(34, 27, 21, 32, 2.6, 2.2, rgba(0.66, 0.71, 0.79, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(21, 32, 2.2, 2.1, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
+    draw_shaded_capsule(20, 32, 12, 35, 2.3, 2.0, rgba(0.66, 0.71, 0.79, 1.0), -0.35, -0.85, true)
 }
 
 on_post_process() {
-    apply_rim_light(-0.35, -0.85, rgba(0.92, 0.96, 1.0, 1.0), 0.35)
+    apply_rim_light(-0.35, -0.85, rgba(0.94, 0.97, 1.0, 1.0), 0.35)
     outline(outline_color, false)
 }

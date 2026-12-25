@@ -16,7 +16,7 @@ enum class EDialogueLifecycleState : uint8_t
 };
 
 TE_STRUCT()
-struct TE_API DialogueAuthor
+struct DialogueAuthor
 {
     GENERATED_STRUCT_BODY(DialogueAuthor)
 
@@ -34,7 +34,7 @@ struct TE_API DialogueAuthor
 };
 
 TE_STRUCT()
-struct TE_API DialogueBranch
+struct DialogueBranch
 {
     GENERATED_STRUCT_BODY(DialogueBranch)
 
@@ -58,7 +58,7 @@ struct TE_API DialogueBranch
 };
 
 TE_STRUCT()
-struct TE_API DialogueState
+struct DialogueState
 {
     GENERATED_STRUCT_BODY(DialogueState)
 

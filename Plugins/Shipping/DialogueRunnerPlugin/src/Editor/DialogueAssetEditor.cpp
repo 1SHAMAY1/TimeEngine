@@ -4,7 +4,7 @@
 
 void DialogueAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
 {
-    TimeGUIDrawList &dl = TimeGUI::GetWindowDrawList();
+    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     dl.AddRectFilled(min, max, 0xFF1E2633, 6.0f);
     dl.AddRect(min, max, 0xFF54A0FF, 6.0f, 0, 1.5f);
     float w = max.x - min.x;
@@ -18,7 +18,12 @@ TERef<DialogueAsset> DialogueAssetEditor::GetOrCreateAsset(EditorTab &tab)
     if (m_Assets.Contains(tab.AssetPath))
         return m_Assets[tab.AssetPath];
 
-    TERef<DialogueAsset> asset = TECast<DialogueAsset>(tab.LoadedAsset);
+    TERef<DialogueAsset> asset = tab.LoadedAsset ? CreateRef<DialogueAsset>() : nullptr;
+    if (tab.LoadedAsset && tab.LoadedAsset->GetType() == "Dialogue")
+    {
+        asset->LoadFromPath(tab.AssetPath);
+        tab.LoadedAsset = asset;
+    }
     if (!asset)
     {
         asset = CreateRef<DialogueAsset>();

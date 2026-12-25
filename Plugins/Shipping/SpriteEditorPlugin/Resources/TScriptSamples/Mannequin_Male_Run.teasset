@@ -1,5 +1,5 @@
 // AssetType: TScript
-// Male Mannequin - Run Animation (64x64, 8-Frame Articulated Stride)
+// Male Mannequin - Run Animation (64x64, 8-Frame 4-Beat Articulated Stride)
 on_init() {
     width = 64
     height = 64
@@ -12,33 +12,34 @@ on_init() {
 
 on_draw(frame, time) {
     clear(bg_color)
-    // Back Arm (wide counter-swing behind torso)
-    draw_shaded_capsule(26, 25 + get_phase(2.0) * 1.5, 19 - get_phase(1.0) * 9.0, 32 + get_phase(2.0) * 1.5, 2.4, 2.1, rgba(0.42, 0.46, 0.54, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(19 - get_phase(1.0) * 9.0, 33 + get_phase(2.0) * 1.5, 2.1, 2.0, rgba(0.16, 0.19, 0.26, 1.0), -0.35, -0.85, true)
-    draw_shaded_capsule(19 - get_phase(1.0) * 9.0, 34 + get_phase(2.0) * 1.5, 23 - get_phase(1.0) * 11.0, 40 + get_phase(2.0) * 1.5, 2.2, 2.0, rgba(0.42, 0.46, 0.54, 1.0), -0.35, -0.85, true)
-    // Back Leg (wider stride + bent knee)
-    draw_shaded_capsule(29, 40 + get_phase(2.0) * 1.5, 25 - get_phase(1.0) * 11.0, 48 + get_phase(2.0) * 1.0, 2.9, 2.5, rgba(0.44, 0.48, 0.56, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(25 - get_phase(1.0) * 11.0, 49 + get_phase(2.0) * 1.0, 2.3, 2.1, rgba(0.16, 0.19, 0.26, 1.0), -0.35, -0.85, true)
-    draw_shaded_capsule(25 - get_phase(1.0) * 11.0, 50 + get_phase(2.0) * 1.0, 20 - get_phase(1.0) * 13.0, 56, 2.4, 2.1, rgba(0.44, 0.48, 0.56, 1.0), -0.35, -0.85, true)
-    draw_shaded_rounded_rect(17 - get_phase(1.0) * 13.0, 55, 7, 4, 1.5, rgba(0.44, 0.48, 0.56, 1.0), -0.35, -0.85, true)
-    // Waist Band, Pelvis & Leaning Chestplate
-    draw_shaded_rect(27, 33 + get_phase(2.0) * 1.5, 10, 5, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
-    draw_shaded_quad(26, 37 + get_phase(2.0) * 1.5, 38, 37 + get_phase(2.0) * 1.5, 35, 43 + get_phase(2.0) * 1.5, 29, 43 + get_phase(2.0) * 1.5, rgba(0.62, 0.67, 0.75, 1.0), -0.35, -0.85, true)
-    draw_shaded_quad(25, 21 + get_phase(2.0) * 1.5, 41, 22 + get_phase(2.0) * 1.5, 38, 34 + get_phase(2.0) * 1.5, 26, 34 + get_phase(2.0) * 1.5, rgba(0.64, 0.69, 0.77, 1.0), -0.35, -0.85, true)
-    // Neck & Tighter Helmet Head
-    draw_shaded_rect(31, 18 + get_phase(2.0) * 1.5, 5, 4, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
-    draw_shaded_rounded_rect(28, 6 + get_phase(2.0) * 1.5, 12, 12, 4.5, rgba(0.66, 0.71, 0.79, 1.0), -0.35, -0.85, true)
-    // Front Leg (wider stride + crisp knee bend)
-    draw_shaded_capsule(34, 40 + get_phase(2.0) * 1.5, 37 + get_phase(1.0) * 11.0, 48 + get_phase(2.0) * 1.0, 3.1, 2.6, rgba(0.66, 0.71, 0.79, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(37 + get_phase(1.0) * 11.0, 49 + get_phase(2.0) * 1.0, 2.4, 2.2, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
-    draw_shaded_capsule(37 + get_phase(1.0) * 11.0, 50 + get_phase(2.0) * 1.0, 35 + get_phase(1.0) * 13.0, 56, 2.5, 2.2, rgba(0.66, 0.71, 0.79, 1.0), -0.35, -0.85, true)
-    draw_shaded_rounded_rect(33 + get_phase(1.0) * 13.0, 55, 8, 4, 1.5, rgba(0.66, 0.71, 0.79, 1.0), -0.35, -0.85, true)
-    // Front Shoulder & Bent Arm
-    draw_shaded_ellipse(35, 24 + get_phase(2.0) * 1.5, 3.5, 3.5, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
-    draw_shaded_capsule(35, 25 + get_phase(2.0) * 1.5, 38 + get_phase(1.0) * 9.0, 32 + get_phase(2.0) * 1.5, 2.6, 2.3, rgba(0.66, 0.71, 0.79, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(38 + get_phase(1.0) * 9.0, 33 + get_phase(2.0) * 1.5, 2.2, 2.1, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
-    draw_shaded_capsule(38 + get_phase(1.0) * 9.0, 34 + get_phase(2.0) * 1.5, 43 + get_phase(1.0) * 11.0, 38 + get_phase(2.0) * 1.5, 2.3, 2.1, rgba(0.66, 0.71, 0.79, 1.0), -0.35, -0.85, true)
-    draw_shaded_ellipse(44 + get_phase(1.0) * 11.0, 38 + get_phase(2.0) * 1.5, 2.4, 2.3, rgba(0.40, 0.44, 0.52, 1.0), -0.35, -0.85, true)
+    // Back Arm (darker depth separation + wide counter-swing)
+    draw_shaded_capsule(26, 24 + get_phase(2.0) * 1.6, 18 - get_phase(1.0) * 9.5, 31 + get_phase(2.0) * 1.6, 2.4, 2.1, rgba(0.38, 0.42, 0.50, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(18 - get_phase(1.0) * 9.5, 32 + get_phase(2.0) * 1.6, 2.1, 2.0, rgba(0.14, 0.17, 0.24, 1.0), -0.35, -0.85, true)
+    draw_shaded_capsule(18 - get_phase(1.0) * 9.5, 33 + get_phase(2.0) * 1.6, 22 - get_phase(1.0) * 11.5, 39 + get_phase(2.0) * 1.6, 2.2, 2.0, rgba(0.38, 0.42, 0.50, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(22 - get_phase(1.0) * 11.5, 40 + get_phase(2.0) * 1.6, 2.2, 2.1, rgba(0.28, 0.31, 0.39, 1.0), -0.35, -0.85, true)
+    // Back Leg (darker depth separation + push-off tilt)
+    draw_shaded_capsule(29, 40 + get_phase(2.0) * 1.6, 24 - get_phase(1.0) * 11.5, 48 + get_phase(2.0) * 1.1, 2.9, 2.5, rgba(0.40, 0.44, 0.52, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(24 - get_phase(1.0) * 11.5, 49 + get_phase(2.0) * 1.1, 2.3, 2.1, rgba(0.14, 0.17, 0.24, 1.0), -0.35, -0.85, true)
+    draw_shaded_capsule(24 - get_phase(1.0) * 11.5, 50 + get_phase(2.0) * 1.1, 19 - get_phase(1.0) * 13.5, 56, 2.4, 2.1, rgba(0.40, 0.44, 0.52, 1.0), -0.35, -0.85, true)
+    draw_shaded_quad(16 - get_phase(1.0) * 13.5, 55, 22 - get_phase(1.0) * 13.5, 55, 23 - get_phase(1.0) * 13.5, 59, 15 - get_phase(1.0) * 13.5, 58, rgba(0.38, 0.42, 0.50, 1.0), -0.35, -0.85, true)
+    // Waist Band, Pelvis & Forward-Leaning Chestplate
+    draw_shaded_rect(27, 33 + get_phase(2.0) * 1.6, 10, 5, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
+    draw_shaded_quad(26, 37 + get_phase(2.0) * 1.6, 38, 37 + get_phase(2.0) * 1.6, 35, 43 + get_phase(2.0) * 1.6, 29, 43 + get_phase(2.0) * 1.6, rgba(0.62, 0.67, 0.75, 1.0), -0.35, -0.85, true)
+    draw_shaded_quad(26, 21 + get_phase(2.0) * 1.6, 42, 22 + get_phase(2.0) * 1.6, 38, 34 + get_phase(2.0) * 1.6, 26, 34 + get_phase(2.0) * 1.6, rgba(0.65, 0.70, 0.78, 1.0), -0.35, -0.85, true)
+    // Neck & Upright Stabilized Helmet Head
+    draw_shaded_rect(32, 18 + get_phase(2.0) * 1.3, 5, 4, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
+    draw_shaded_rounded_rect(29, 6 + get_phase(2.0) * 1.2, 12, 12, 4.5, rgba(0.67, 0.72, 0.80, 1.0), -0.35, -0.85, true)
+    // Front Leg (brighter lit front + crisp driving knee)
+    draw_shaded_capsule(34, 40 + get_phase(2.0) * 1.6, 38 + get_phase(1.0) * 11.5, 48 + get_phase(2.0) * 1.0, 3.1, 2.6, rgba(0.67, 0.72, 0.80, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(38 + get_phase(1.0) * 11.5, 49 + get_phase(2.0) * 1.0, 2.4, 2.2, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
+    draw_shaded_capsule(38 + get_phase(1.0) * 11.5, 50 + get_phase(2.0) * 1.0, 36 + get_phase(1.0) * 13.5, 56, 2.5, 2.2, rgba(0.67, 0.72, 0.80, 1.0), -0.35, -0.85, true)
+    draw_shaded_rounded_rect(34 + get_phase(1.0) * 13.5, 55, 8, 4, 1.5, rgba(0.67, 0.72, 0.80, 1.0), -0.35, -0.85, true)
+    // Front Shoulder & Bent Pumping Arm
+    draw_shaded_ellipse(36, 24 + get_phase(2.0) * 1.6, 3.5, 3.5, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
+    draw_shaded_capsule(36, 25 + get_phase(2.0) * 1.6, 39 + get_phase(1.0) * 9.5, 32 + get_phase(2.0) * 1.6, 2.6, 2.3, rgba(0.67, 0.72, 0.80, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(39 + get_phase(1.0) * 9.5, 33 + get_phase(2.0) * 1.6, 2.2, 2.1, rgba(0.18, 0.21, 0.28, 1.0), -0.35, -0.85, true)
+    draw_shaded_capsule(39 + get_phase(1.0) * 9.5, 34 + get_phase(2.0) * 1.6, 44 + get_phase(1.0) * 11.5, 37 + get_phase(2.0) * 1.6, 2.3, 2.1, rgba(0.67, 0.72, 0.80, 1.0), -0.35, -0.85, true)
+    draw_shaded_ellipse(45 + get_phase(1.0) * 11.5, 37 + get_phase(2.0) * 1.6, 2.4, 2.3, rgba(0.42, 0.46, 0.54, 1.0), -0.35, -0.85, true)
 }
 
 on_post_process() {

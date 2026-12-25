@@ -1,4 +1,5 @@
 #include "Core/DialogueAsset.hpp"
+#include "AssetManager.hpp"
 #include "Utils/TEFileSystem.hpp"
 
 namespace

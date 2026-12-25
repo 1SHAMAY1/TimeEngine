@@ -11,7 +11,7 @@
 // Global TE_FUNCTION utility library for DialogueRunnerPlugin:
 // cross-dialogue communication, active registry, and global helpers.
 TE_CLASS()
-class TE_API DialogueUtils
+class DialogueUtils
 {
 public:
     GENERATED_BODY(DialogueUtils)

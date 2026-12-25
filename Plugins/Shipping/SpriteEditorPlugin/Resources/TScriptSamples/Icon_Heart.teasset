@@ -1,5 +1,5 @@
 // AssetType: TScript
-// UI Icon - Heart (32x32 Volumetric Shaded Ruby Heart)
+// UI Icon - Heart (32x32 Smooth Volumetric Ruby Heart + Bounce Highlight)
 on_init() {
     width = 32
     height = 32
@@ -9,13 +9,14 @@ on_init() {
 
 on_draw(frame, time) {
     clear(bg_color)
-    // Dual shaded heart lobes + tapered lower body
-    draw_shaded_ellipse(11, 12, 6.5, 6.5, rgba(0.88, 0.18, 0.28, 1.0), -0.5, -0.75, false)
-    draw_shaded_ellipse(21, 12, 6.5, 6.5, rgba(0.88, 0.18, 0.28, 1.0), -0.5, -0.75, false)
-    draw_triangle(5, 14, 27, 14, 16, 28, rgba(0.76, 0.12, 0.22, 1.0), true)
-    draw_triangle(7, 14, 22, 14, 15, 24, rgba(0.88, 0.18, 0.28, 1.0), true)
-    // Crisp glossy specular highlight
-    draw_shaded_ellipse(10, 10, 2.4, 1.8, rgba(1.0, 0.78, 0.84, 1.0), -0.5, -0.75, false)
+    // Smooth lobe-to-point lower body transition
+    draw_shaded_ellipse(11, 12, 6.6, 6.6, rgba(0.88, 0.18, 0.28, 1.0), -0.5, -0.75, false)
+    draw_shaded_ellipse(21, 12, 6.6, 6.6, rgba(0.88, 0.18, 0.28, 1.0), -0.5, -0.75, false)
+    draw_triangle(5, 13, 27, 13, 16, 28, rgba(0.76, 0.12, 0.22, 1.0), true)
+    draw_triangle(6, 13, 24, 13, 16, 25, rgba(0.88, 0.18, 0.28, 1.0), true)
+    // Crisp top-left glossy specular + soft lower-right bounce highlight
+    draw_shaded_ellipse(10, 10, 2.4, 1.8, rgba(1.0, 0.80, 0.86, 1.0), -0.5, -0.75, false)
+    draw_line(18, 22, 22, 18, rgba(0.98, 0.48, 0.56, 0.65), 1)
 }
 
 on_post_process() {
