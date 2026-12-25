@@ -19,7 +19,7 @@ TimeEngine/
 │   │   ├── Physics/              # Rigid body dynamics (PhysicsWorld / Velox XPBD) & collision
 │   │   ├── RHI/                  # Multi-API graphics backends (OpenGL, DX11, Vulkan, OpenGLES, Metal)
 │   │   ├── Renderer2D/           # Batched 2D renderer & camera subsystem
-│   │   ├── Scene/                # ECS scene graph & .tescene serialization
+│   │   ├── Scene/                # ECS scene graph & .teasset serialization
 │   │   ├── Scripting/            # Embedded TScript language runtime
 │   │   ├── Testing/              # Headless test runner, ECS tests, image diff, rule-checker fixtures
 │   │   ├── UI/                   # UIEngine / UIAPI abstraction & TimeGUI wrapper
@@ -50,7 +50,7 @@ TimeEngine/
 | **Physics** | Simulates gravity, rigid bodies, collisions, joints, and soft bodies (`PhysicsWorld` / Velox XPBD). | `Include/`, `Source/`, `Collision/` | `Scene`, `Core`, `Math` |
 | **Renderer2D** | Draws 2D sprites, shapes, tilemaps, text, and cameras in efficient GPU batches. | `Include/`, `Source/`, `Camera/` | `RHI`, `Scene`, `Asset` |
 | **RHI** | Translates engine draw calls to the active graphics API (OpenGL, DX11, Vulkan, OpenGLES, Metal) while isolating vendor headers. | `Include/`, `Source/Backends/` | `Renderer2D`, `UI`, `Window` |
-| **Scene** | Holds the ECS world (`EntityManager`), 37+ component headers, `.tescene` serialization, and runtime play/rewind simulation. | `Include/`, `Source/` | `Physics`, `Renderer2D`, `Scripting`, `Network`, `Asset` |
+| **Scene** | Holds the ECS world (`EntityManager`), 37+ component headers, `.teasset` serialization, and runtime play/rewind simulation. | `Include/`, `Source/` | `Physics`, `Renderer2D`, `Scripting`, `Network`, `Asset` |
 | **Scripting** | Runs the embedded zero-dependency **TScript** language (lexer, parser, AST, interpreter, reflection bridge). | `Include/`, `Source/` | `Scene`, `Gameplay`, `Application` |
 | **Testing** | Automated quality checks: runs headless tests, ECS unit tests, pixel image diffs, and stores Pass/Fail fixtures for the Premake rule checker (STL ban, memory safety, vendor isolation, include order). | `HeadlessTestRunner.hpp`, `TestHarness.hpp`, `TestRegistry.hpp`, `ImageDiff.hpp`, `ECSTests.cpp`, `Fixtures/RuleChecker/{Pass,Fail}/` | `Core`, `Scene`, CI / `RunTests.bat` |
 | **UI** | Abstracts immediate-mode UI (`UIEngine`, `UIAPI`) with isolated `ImGuiUIAPI` / `ForgeUIAPI` backends so client code only talks to `TimeGUI`. | `Include/`, `Source/` | `Application`, `RHI`, `Window` |
@@ -72,7 +72,7 @@ TimeEngine/
 Each link below opens a detailed, dedicated architectural reference document:
 
 ### 1. Engine Core & Framework Subsystems
-* 🎬 **[Scene & ECS Architecture](Source/Runtime/Scene/Source/ARCHITECTURE.md)** — Entity lifespan (`EntityManager`), components, `.tescene` serialization, and runtime playback.
+* 🎬 **[Scene & ECS Architecture](Source/Runtime/Scene/Source/ARCHITECTURE.md)** — Entity lifespan (`EntityManager`), components, `.teasset` serialization, and runtime playback.
 * ⚛️ **[2D Physics Architecture](Source/Runtime/Physics/Source/ARCHITECTURE.md)** — Rigid body dynamics (`PhysicsWorld` / Velox XPBD), joints, and soft bodies.
 * 💥 **[2D Collision Architecture](Source/Runtime/Physics/Source/Collision/ARCHITECTURE.md)** — Broadphase spatial pair filtering and narrowphase collision checks.
 * 📦 **[Asset Subsystem Architecture](Source/Framework/Asset/Source/ARCHITECTURE.md)** — 64-bit `AssetHandle` mappings, path registry (`AssetRegistry`), prototype metadata, and image I/O.

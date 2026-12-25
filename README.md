@@ -36,9 +36,22 @@ Traditional game development forces creators to constantly context-switch betwee
 
 | Splash Screen & Plugin Bootstrapper | Project Launcher & Hub |
 | :---: | :---: |
-| <img src="https://github.com/user-attachments/assets/3726c10f-d31a-4d97-a73b-795d96537a81" alt="Splash Screen and Plugin Bootstrapper" width="100%" /> | <img src="https://github.com/user-attachments/assets/4b1bc364-4672-4a9e-9f8f-5c657f8c2806" alt="Project Launcher Hub" width="100%" /> |
+| <img src="Resources/Media/Screenshots/Editor_SplashScreen.png" alt="Splash Screen and Plugin Bootstrapper" width="100%" /> | <img src="Resources/Media/Screenshots/Editor_ProjectLauncher.png" alt="Project Launcher Hub" width="100%" /> |
 | **Viewport & 2D Scene Editor** | **Performance & Profiler Dashboard** |
-| <img src="https://github.com/user-attachments/assets/83025fbb-cf6e-426f-9283-a2ef6a475574" alt="Viewport and 2D Scene Editor" width="100%" /> | <img src="https://github.com/user-attachments/assets/27e7108a-7ee5-4650-9cb2-da97b523afef" alt="Performance Profiler Dashboard" width="100%" /> |
+| <img src="Resources/Media/Screenshots/Editor_Viewport_Scene.png" alt="Viewport and 2D Scene Editor" width="100%" /> | <img src="https://github.com/user-attachments/assets/27e7108a-7ee5-4650-9cb2-da97b523afef" alt="Performance Profiler Dashboard" width="100%" /> |
+
+### Sample Showcases
+
+All showcase scenes live under `Resources/Assets/Scenes/` (and plugin `Resources/Scenes/`) as `.teasset` files, with captures stored in [`Resources/Media/`](Resources/Media/).
+
+| 2D Physics Arena (Velox XPBD) | 2D Platformer Playground | Basic 2D Lighting |
+| :---: | :---: | :---: |
+| <img src="Resources/Media/Screenshots/Showcase_2D_Physics.png" alt="Showcase 2D Physics" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_Platformer.png" alt="Showcase 2D Platformer" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_BasicLighting.png" alt="Showcase 2D Basic Lighting" width="100%" /> |
+| [Watch 10s Video](Resources/Media/Recordings/Showcase_2D_Physics.mp4) | | |
+| **2D Lighting & Post-Process** | **Spatial Audio** | **UI & HUD Overlay** |
+| <img src="Resources/Media/Screenshots/Showcase_2D_Lighting_PostProcess.png" alt="Showcase 2D Lighting and Post-Process" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_SpatialAudio.png" alt="Showcase 2D Spatial Audio" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_UI_HUD.png" alt="Showcase 2D UI and HUD" width="100%" /> |
+| **Procedural Content Generation (PCG)** | | |
+| <img src="Resources/Media/Screenshots/Showcase_PCG_2D.png" alt="Showcase PCG 2D" width="100%" /> | | |
 
 ---
 
@@ -158,7 +171,7 @@ Traditional game development forces creators to constantly context-switch betwee
    * **Windows Clean**: `Scripts\Windows\CleanProjectFiles.bat`
    * **macOS Clean**: `bash Scripts/Mac/Xcode/CleanProjectFiles.sh` or `bash Scripts/Mac/Makefiles/CleanProjectFiles.sh`
    * **Linux Clean**: `bash Scripts/Linux/CleanProjectFiles.sh`
-   * **OS File Associations (`.teproj` / `.tescene`)**:
+   * **OS File Associations (`.teproj` / `.teasset`)**:
      * Windows: `Scripts\Windows\RegisterFileExtension.bat`
      * macOS: `bash Scripts/Mac/Xcode/RegisterFileExtension.sh`
      * Linux: `bash Scripts/Linux/RegisterFileExtension.sh`

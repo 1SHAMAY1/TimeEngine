@@ -57,6 +57,7 @@ flowchart LR
 ## 3. Modular Subsystem Architecture Guides
 
 - **[TimeEngine User Guide](UserGuide.md)** — Master index for all 27 core Asset Editors (unified `.teasset` default extension), 22 Plugins (4 Shipping, 18 Experimental), and Core Editor tools.
+- **[C++, TScript & Hybrid Workflow Guide](UserGuides/CppAndHybridWorkflow.md)** — Cross-platform `<ProjectDir>/Source/` game modules (`--project=<path>`), `<ProjectDir>/Artifacts/` layout, bidirectional C++ ↔ TScript reflection (`TScriptHeaderGen` + `TEHT`), and shadow-copy hot-reload.
 - **[Engine Modular Architecture](Architecture/Engine/ARCHITECTURE.md)** — Runtime subsystems (`Core`, `Math`, `Network`, `Physics`, `Renderer2D`, `RHI`, `Scene`, `Scripting`, `Testing`, `UI`, `Window`) and framework layers (`Application`, `Asset`, `Gameplay`, `Input`, `VCS`).
   - **[Project Subsystem Architecture](Architecture/Engine/Source/Framework/Application/Source/Project/ARCHITECTURE.md)** — Active workspace configuration (`ProjectConfig`), root directory resolution, and `.teproj` serialization.
   - **[Events Subsystem Architecture](Architecture/Engine/Source/Runtime/Core/Source/Events/ARCHITECTURE.md)** — Blocking event classes (`ApplicationEvent`, `KeyEvent`, `MouseEvent`) and type-safe `EventDispatcher`.

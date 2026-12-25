@@ -2,6 +2,12 @@
 
 Your starting point for **Designers** (editor workflows, asset authoring, plugins) and **Programmers** (headers, APIs, extension hooks).
 
+| Project Launcher | Viewport & Scene Editor |
+| :---: | :---: |
+| <img src="../Resources/Media/Screenshots/Editor_ProjectLauncher.png" alt="Project Launcher" width="100%" /> | <img src="../Resources/Media/Screenshots/Editor_Viewport_Scene.png" alt="Viewport and Scene Editor" width="100%" /> |
+| **2D Physics Arena** | **2D Platformer Playground** |
+| <img src="../Resources/Media/Screenshots/Showcase_2D_Physics.png" alt="2D Physics Arena" width="100%" /> | <img src="../Resources/Media/Screenshots/Showcase_2D_Platformer.png" alt="2D Platformer Playground" width="100%" /> |
+
 ---
 
 ## Quick Start Path
@@ -121,7 +127,7 @@ Covered in a single table at [ExperimentalStubs.md](UserGuides/Plugins/Experimen
 | Flag | Description |
 |---|---|
 | `--project <path.teproj>` | Full path to a `.teproj` file to open directly (skipping the Project Hub). |
-| `--scene <path.tescene>` | Startup scene to load after opening the project. |
+| `--scene <path.teasset>` | Startup scene to load after opening the project. |
 | `--play`, `--pie` | Auto-start Play-in-Editor once the startup scene finishes loading. |
 | `--headless` | Run with a hidden window for offscreen rendering (screenshots / video recording). |
 | `-nullrhi` | Skip window and swapchain creation and exit early. |
@@ -135,8 +141,8 @@ Covered in a single table at [ExperimentalStubs.md](UserGuides/Plugins/Experimen
 ```powershell
 .\Artifacts\Bin\Debug-windows-x86_64-v145\TimeEditor\TimeEditor.exe `
   --headless --play `
-  --project "E:\TimeEngine\Resources\Templates\SideScroller\SideScroller.teproj" `
-  --scene "E:\TimeEngine\Resources\Assets\Scenes\Showcase_2D_Physics.tescene" `
-  --record "E:\TimeEngine\Saved\Recordings\test_physics_arena_10s.mp4" `
-  --record-fps 30 --quit-after 300
+  --project "E:\TimeEngine\Resources\Templates\SampleShowcase\SampleShowcase.teproj" `
+  --scene "E:\TimeEngine\Resources\Assets\Scenes\Showcase_2D_Physics.teasset" `
+  --record "E:\TimeEngine\Resources\Media\Recordings\Showcase_2D_Physics.mp4" `
+  --record-fps 30 --quit-after 310
 ```

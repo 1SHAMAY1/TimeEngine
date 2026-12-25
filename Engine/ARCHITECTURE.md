@@ -33,7 +33,7 @@ Each link below opens a detailed, dedicated architectural reference document:
 ### 1. Engine Core Subsystems
 * 🏠 **[Engine Source Directory Index](src/ARCHITECTURE.md)** — Master index for all `Engine/src/` subdirectories.
 * ⚙️ **[Core Subsystem Architecture](src/Core/ARCHITECTURE.md)** — Main engine loop (`Application`), thread pools, ECS, physics, assets, events, layer stack, and plugins.
-  * 🎬 **[Scene & ECS Architecture](src/Core/Scene/ARCHITECTURE.md)** — Entity lifespan (`EntityManager`), components, `.tescene` serialization, and runtime playback.
+  * 🎬 **[Scene & ECS Architecture](src/Core/Scene/ARCHITECTURE.md)** — Entity lifespan (`EntityManager`), components, `.teasset` serialization, and runtime playback.
   * ⚛️ **[2D Physics Architecture](src/Core/Physics/ARCHITECTURE.md)** — Rigid body dynamics (`RigidBody`), Symplectic Euler integration, 2D joints, and soft bodies.
   * 💥 **[2D Collision Architecture](src/Core/Collision/ARCHITECTURE.md)** — Broadphase spatial pair filtering (`BroadPhase`) and SAT narrowphase overlap checks (`CollisionSystem`).
   * 📦 **[Asset Subsystem Architecture](src/Core/Asset/ARCHITECTURE.md)** — 64-bit `AssetHandle` mappings, path registry (`AssetRegistry`), prototype metadata, and image I/O.
