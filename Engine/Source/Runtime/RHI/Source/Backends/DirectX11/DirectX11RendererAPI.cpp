@@ -435,6 +435,27 @@ void DirectX11RendererAPI::DrawIndexed(uint32_t /*vao*/, uint32_t indexCount)
     DX11Context::Get().DeviceContext->DrawIndexed(indexCount, 0, 0);
 }
 
+void DirectX11RendererAPI::DrawIndexedInstanced(uint32_t /*vao*/, uint32_t indexCount, uint32_t instanceCount,
+                                                uint32_t firstIndex, int32_t vertexOffset, uint32_t firstInstance)
+{
+    if (instanceCount == 0 || indexCount == 0)
+        return;
+
+    DirectX11Shader::FlushActiveShader();
+    DX11Context::Get().DeviceContext->DrawIndexedInstanced(indexCount, instanceCount, firstIndex, vertexOffset,
+                                                           firstInstance);
+}
+
+void DirectX11RendererAPI::DrawArraysInstanced(uint32_t /*vao*/, uint32_t vertexCount, uint32_t instanceCount,
+                                               uint32_t firstVertex, uint32_t firstInstance)
+{
+    if (instanceCount == 0 || vertexCount == 0)
+        return;
+
+    DirectX11Shader::FlushActiveShader();
+    DX11Context::Get().DeviceContext->DrawInstanced(vertexCount, instanceCount, firstVertex, firstInstance);
+}
+
 void DirectX11RendererAPI::SetBlendMode(int blendMode)
 {
     DX11Context &ctx = DX11Context::Get();

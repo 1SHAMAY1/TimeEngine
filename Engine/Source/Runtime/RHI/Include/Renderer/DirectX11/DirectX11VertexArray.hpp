@@ -18,12 +18,17 @@ public:
     virtual void AddVertexBuffer(const TERef<VertexBuffer> &vertexBuffer) override;
     virtual void SetIndexBuffer(const TERef<IndexBuffer> &indexBuffer) override;
 
+    virtual const TEArray<TERef<VertexBuffer>> &GetVertexBuffers() const override { return m_VertexBuffers; }
+    virtual const TERef<IndexBuffer> &GetIndexBuffer() const override { return m_IndexBuffer; }
+
     // GetRendererID() returns 0 — D3D11 has no VAO IDs.
     // DrawIndexed is driven by the DeviceContext, not an integer handle.
     virtual uint32_t GetRendererID() const override { return 0; }
 
 private:
-    TERef<VertexBuffer> m_VertexBuffer = nullptr;
+    void RebuildInputLayout();
+
+    TEArray<TERef<VertexBuffer>> m_VertexBuffers;
     TERef<IndexBuffer> m_IndexBuffer = nullptr;
     ID3D11InputLayout *m_InputLayout = nullptr;
 };

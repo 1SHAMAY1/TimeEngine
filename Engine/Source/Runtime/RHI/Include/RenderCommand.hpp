@@ -47,6 +47,23 @@ public:
             s_RendererAPI->DrawIndexed(vao, indexCount);
     }
 
+    static void DrawIndexedInstanced(uint32_t vao, uint32_t indexCount, uint32_t instanceCount,
+                                     uint32_t firstIndex = 0, int32_t vertexOffset = 0, uint32_t firstInstance = 0)
+    {
+        EnsureAPI();
+        if (s_RendererAPI && instanceCount > 0 && indexCount > 0)
+            s_RendererAPI->DrawIndexedInstanced(vao, indexCount, instanceCount, firstIndex, vertexOffset,
+                                                firstInstance);
+    }
+
+    static void DrawArraysInstanced(uint32_t vao, uint32_t vertexCount, uint32_t instanceCount,
+                                    uint32_t firstVertex = 0, uint32_t firstInstance = 0)
+    {
+        EnsureAPI();
+        if (s_RendererAPI && instanceCount > 0 && vertexCount > 0)
+            s_RendererAPI->DrawArraysInstanced(vao, vertexCount, instanceCount, firstVertex, firstInstance);
+    }
+
     static void SetBlendMode(int blendMode)
     {
         EnsureAPI();

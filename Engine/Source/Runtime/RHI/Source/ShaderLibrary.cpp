@@ -295,6 +295,56 @@ TERef<Shader> ShaderLibrary::CreateBatch2DShader()
     }
 }
 
+TERef<Shader> ShaderLibrary::CreateInstanced2DShader()
+{
+    switch (RendererContext::GetAPI())
+    {
+#ifdef TE_SUPPORT_OPENGL
+    case GraphicsAPI::OpenGL:
+        return OpenGLShaderLibrary::CreateOpenGLInstanced2DShader();
+#endif
+#ifdef TE_SUPPORT_OPENGLES
+    case GraphicsAPI::OpenGLES:
+        return OpenGLESShaderLibrary::CreateOpenGLESInstanced2DShader();
+#endif
+#ifdef TE_SUPPORT_VULKAN
+    case GraphicsAPI::Vulkan:
+        return VulkanShaderLibrary::CreateVulkanInstanced2DShader();
+#endif
+#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
+    case GraphicsAPI::DirectX11:
+        return DirectX11ShaderLibrary::CreateDirectX11Instanced2DShader();
+#endif
+    default:
+        return Shader::Create(GetInstanced2DVertexShader(), GetInstanced2DFragmentShader());
+    }
+}
+
+TERef<Shader> ShaderLibrary::CreateInstancedCircle2DShader()
+{
+    switch (RendererContext::GetAPI())
+    {
+#ifdef TE_SUPPORT_OPENGL
+    case GraphicsAPI::OpenGL:
+        return OpenGLShaderLibrary::CreateOpenGLInstancedCircle2DShader();
+#endif
+#ifdef TE_SUPPORT_OPENGLES
+    case GraphicsAPI::OpenGLES:
+        return OpenGLESShaderLibrary::CreateOpenGLESInstancedCircle2DShader();
+#endif
+#ifdef TE_SUPPORT_VULKAN
+    case GraphicsAPI::Vulkan:
+        return VulkanShaderLibrary::CreateVulkanInstancedCircle2DShader();
+#endif
+#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
+    case GraphicsAPI::DirectX11:
+        return DirectX11ShaderLibrary::CreateDirectX11InstancedCircle2DShader();
+#endif
+    default:
+        return Shader::Create(GetInstancedCircle2DVertexShader(), GetInstancedCircle2DFragmentShader());
+    }
+}
+
 // ===== Common Shader Functions =====
 void ShaderLibrary::SetMVP(Shader *shader, const TEMatrix4 &model, const TEMatrix4 &view, const TEMatrix4 &projection)
 {
@@ -1240,6 +1290,105 @@ TEString ShaderLibrary::GetBatch2DFragmentShader()
                 if (texColor.a < 0.001)
                     discard;
                 FragColor = texColor;
+            }
+        )";
+}
+
+TEString ShaderLibrary::GetInstanced2DVertexShader()
+{
+    return R"(
+            #version 330 core
+            layout(location = 0) in vec3 a_Position;
+            layout(location = 1) in vec2 a_TexCoord;
+
+            layout(location = 2) in vec3 i_Position;
+            layout(location = 3) in float i_Rotation;
+            layout(location = 4) in vec2 i_Scale;
+            layout(location = 5) in vec4 i_Color;
+            layout(location = 6) in vec4 i_UVRect;
+            layout(location = 7) in float i_TexIndex;
+            layout(location = 8) in float i_TilingFactor;
+            layout(location = 9) in int i_EntityID;
+
+            uniform mat4 u_ViewProjection;
+
+            out vec4 v_Color;
+            out vec2 v_TexCoord;
+            out float v_TexIndex;
+            out float v_TilingFactor;
+            flat out int v_EntityID;
+
+            void main() {
+                vec2 scaled = a_Position.xy * i_Scale;
+                float c = cos(i_Rotation);
+                float s = sin(i_Rotation);
+                vec2 rotated = vec2(scaled.x * c - scaled.y * s, scaled.x * s + scaled.y * c);
+                vec3 worldPos = vec3(rotated + i_Position.xy, i_Position.z + a_Position.z);
+
+                v_Color = i_Color;
+                v_TexCoord = mix(i_UVRect.xy, i_UVRect.zw, a_TexCoord);
+                v_TexIndex = i_TexIndex;
+                v_TilingFactor = i_TilingFactor;
+                v_EntityID = i_EntityID;
+                gl_Position = u_ViewProjection * vec4(worldPos, 1.0);
+            }
+        )";
+}
+
+TEString ShaderLibrary::GetInstanced2DFragmentShader()
+{
+    return GetBatch2DFragmentShader();
+}
+
+TEString ShaderLibrary::GetInstancedCircle2DVertexShader()
+{
+    return R"(
+            #version 330 core
+            layout(location = 0) in vec3 a_Position;
+            layout(location = 1) in vec2 a_TexCoord;
+
+            layout(location = 2) in vec3 i_Position;
+            layout(location = 3) in float i_Radius;
+            layout(location = 4) in vec4 i_Color;
+            layout(location = 5) in int i_EntityID;
+
+            uniform mat4 u_ViewProjection;
+
+            out vec2 v_LocalPos;
+            out vec4 v_Color;
+            flat out int v_EntityID;
+
+            void main() {
+                vec3 worldPos = vec3(a_Position.xy * (i_Radius * 2.0) + i_Position.xy, i_Position.z + a_Position.z);
+                v_LocalPos = a_Position.xy * 2.0;
+                v_Color = i_Color;
+                v_EntityID = i_EntityID;
+                gl_Position = u_ViewProjection * vec4(worldPos, 1.0);
+            }
+        )";
+}
+
+TEString ShaderLibrary::GetInstancedCircle2DFragmentShader()
+{
+    return R"(
+            #version 330 core
+            in vec2 v_LocalPos;
+            in vec4 v_Color;
+            flat in int v_EntityID;
+
+            out vec4 FragColor;
+
+            void main() {
+                float dist = length(v_LocalPos);
+                if (dist > 1.0)
+                    discard;
+                float aa = fwidth(dist);
+                float alpha = 1.0 - smoothstep(1.0 - aa, 1.0, dist);
+                vec4 outCol = v_Color;
+                outCol.a *= alpha;
+                if (outCol.a < 0.001)
+                    discard;
+                FragColor = outCol;
             }
         )";
 }

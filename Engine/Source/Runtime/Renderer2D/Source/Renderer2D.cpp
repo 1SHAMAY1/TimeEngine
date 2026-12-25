@@ -142,57 +142,17 @@ void Renderer2D::Flush() { m_Batcher.Flush(); }
 
 void Renderer2D::DrawTriangle(const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3, const TEColor &color)
 {
-    float vertices[] = {p1.x, p1.y, 0.0f, p2.x, p2.y, 0.0f, p3.x, p3.y, 0.0f};
-    uint32_t indices[] = {0, 1, 2};
-
-    auto vao = VertexArray::Create();
-    auto vbo = VertexBuffer::Create(vertices, sizeof(vertices));
-    vbo->SetLayout({{ShaderDataType::Float3, "a_Position"}});
-    auto ibo = IndexBuffer::Create(indices, 3);
-    vao->Bind();
-    vbo->Bind();
-    vao->AddVertexBuffer(vbo);
-    vao->SetIndexBuffer(ibo);
-
-    m_Batcher.Submit(vao, nullptr, TEMatrix4(1.0f), 3, 0, color);
+    m_Batcher.DrawTriangle(p1, p2, p3, color.ToVector4());
 }
 
 void Renderer2D::DrawCircle(const TEVector2 &center, float radius, const TEColor &color)
 {
-    const int segments = 32;
-    TEArray<float> vertices;
-    TEArray<uint32_t> indices;
-
-    // Center vertex
-    vertices.Add(center.x);
-    vertices.Add(center.y);
-    vertices.Add(0.0f);
-
-    for (int i = 0; i <= segments; ++i)
-    {
-        float angle = 2.0f * 3.14159265359f * (float)i / (float)segments;
-        vertices.Add(center.x + radius * cos(angle));
-        vertices.Add(center.y + radius * sin(angle));
-        vertices.Add(0.0f);
-
-        if (i < segments)
-        {
-            indices.Add(0);
-            indices.Add((uint32_t)(i + 1));
-            indices.Add((uint32_t)(i + 2));
-        }
-    }
-
-    auto vao = VertexArray::Create();
-    auto vbo = VertexBuffer::Create(vertices.Data(), (uint32_t)(vertices.Num() * sizeof(float)));
-    vbo->SetLayout({{ShaderDataType::Float3, "a_Position"}});
-    auto ibo = IndexBuffer::Create(indices.Data(), (uint32_t)indices.Num());
-    vao->Bind();
-    vbo->Bind();
-    vao->AddVertexBuffer(vbo);
-    vao->SetIndexBuffer(ibo);
-
-    m_Batcher.Submit(vao, nullptr, TEMatrix4(1.0f), (uint32_t)indices.Num(), 0, color);
+    CircleInstanceData2D inst;
+    inst.Position = TEVector(center.x, center.y, 0.0f);
+    inst.Radius = radius;
+    inst.Color = color.ToVector4();
+    inst.EntityID = -1;
+    m_Batcher.DrawCircleInstanced(inst);
 }
 
 void Renderer2D::DrawLight(const LightComponent &light, const TEVector2 &position, float rotationRadians)
@@ -486,6 +446,39 @@ void Renderer2D::DrawRotatedQuadSubRect(const TEVector2 &position, const TEVecto
     m_Batcher.DrawQuadSubRect(transform, texture, uvRect, tintColor.ToVector4(), entityID);
 }
 
+void Renderer2D::SetInstanceMode(InstanceMode mode) { m_Batcher.SetInstanceMode(mode); }
+InstanceMode Renderer2D::GetInstanceMode() const { return m_Batcher.GetInstanceMode(); }
+void Renderer2D::SetGPUInstanceThreshold(uint32_t threshold) { m_Batcher.SetGPUInstanceThreshold(threshold); }
+uint32_t Renderer2D::GetGPUInstanceThreshold() const { return m_Batcher.GetGPUInstanceThreshold(); }
+
+void Renderer2D::DrawQuadInstanced(const TEMatrix4 &transform, const TERef<Texture> &texture, const TEVector4 &uvRect,
+                                   const TEColor &tintColor, float tilingFactor, int entityID)
+{
+    QuadInstanceData2D inst;
+    inst.SetTransform(InstanceTransform2D::FromMatrix(transform));
+    inst.Color = tintColor.ToVector4();
+    inst.UVRect = uvRect;
+    inst.TilingFactor = tilingFactor;
+    inst.EntityID = entityID;
+    m_Batcher.DrawQuadInstanced(inst, texture);
+}
+
+void Renderer2D::DrawInstancedQuads(const TEArray<QuadInstanceData2D> &instances, const TERef<Texture> &texture)
+{
+    m_Batcher.DrawInstancedQuads(instances.GetData(), TECast<uint32_t>(instances.Num()), texture);
+}
+
+void Renderer2D::DrawInstancedCircles(const TEArray<CircleInstanceData2D> &instances)
+{
+    m_Batcher.DrawInstancedCircles(instances.GetData(), TECast<uint32_t>(instances.Num()));
+}
+
+void Renderer2D::DrawInstancedMesh(const TERef<VertexArray> &vao, uint32_t indexCount, const TERef<Material> &material,
+                                   uint32_t instanceCount, int blendMode, const TEColor &color)
+{
+    m_Batcher.SubmitInstanced(vao, indexCount, material, instanceCount, blendMode, color);
+}
+
 void Renderer2D::ResetStats() { m_Batcher.ResetStats(); }
 
 Renderer2D::Statistics Renderer2D::GetStats() const
@@ -494,6 +487,11 @@ Renderer2D::Statistics Renderer2D::GetStats() const
     Statistics stats;
     stats.DrawCalls = bStats.DrawCalls;
     stats.QuadCount = bStats.QuadCount;
+    stats.CPUQuadCount = bStats.CPUQuadCount;
+    stats.GPUInstanceCount = bStats.GPUInstanceCount;
+    stats.InstancedDrawCalls = bStats.InstancedDrawCalls;
+    stats.CircleCount = bStats.CircleCount;
+    stats.TriangleCount = bStats.TriangleCount;
     return stats;
 }
 

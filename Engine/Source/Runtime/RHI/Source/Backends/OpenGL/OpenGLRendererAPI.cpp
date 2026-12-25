@@ -69,6 +69,52 @@ void OpenGLRendererAPI::DrawIndexed(uint32_t vao, uint32_t indexCount)
     }
 }
 
+void OpenGLRendererAPI::DrawIndexedInstanced(uint32_t vao, uint32_t indexCount, uint32_t instanceCount,
+                                             uint32_t firstIndex, int32_t vertexOffset, uint32_t firstInstance)
+{
+    if (!glad_glBindVertexArray || instanceCount == 0 || indexCount == 0)
+        return;
+
+    glBindVertexArray(vao);
+    const void *indexOffsetPtr = reinterpret_cast<const void *>(static_cast<uintptr_t>(firstIndex) * sizeof(uint32_t));
+    if (firstInstance != 0 || vertexOffset != 0)
+    {
+        if (glad_glDrawElementsInstancedBaseVertexBaseInstance)
+        {
+            glDrawElementsInstancedBaseVertexBaseInstance(GL_TRIANGLES, static_cast<GLsizei>(indexCount),
+                                                          GL_UNSIGNED_INT, indexOffsetPtr,
+                                                          static_cast<GLsizei>(instanceCount),
+                                                          static_cast<GLint>(vertexOffset), firstInstance);
+            return;
+        }
+    }
+    if (glad_glDrawElementsInstanced)
+    {
+        glDrawElementsInstanced(GL_TRIANGLES, static_cast<GLsizei>(indexCount), GL_UNSIGNED_INT, indexOffsetPtr,
+                                static_cast<GLsizei>(instanceCount));
+    }
+}
+
+void OpenGLRendererAPI::DrawArraysInstanced(uint32_t vao, uint32_t vertexCount, uint32_t instanceCount,
+                                            uint32_t firstVertex, uint32_t firstInstance)
+{
+    if (!glad_glBindVertexArray || instanceCount == 0 || vertexCount == 0)
+        return;
+
+    glBindVertexArray(vao);
+    if (firstInstance != 0 && glad_glDrawArraysInstancedBaseInstance)
+    {
+        glDrawArraysInstancedBaseInstance(GL_TRIANGLES, static_cast<GLint>(firstVertex),
+                                          static_cast<GLsizei>(vertexCount), static_cast<GLsizei>(instanceCount),
+                                          firstInstance);
+    }
+    else if (glad_glDrawArraysInstanced)
+    {
+        glDrawArraysInstanced(GL_TRIANGLES, static_cast<GLint>(firstVertex), static_cast<GLsizei>(vertexCount),
+                              static_cast<GLsizei>(instanceCount));
+    }
+}
+
 void OpenGLRendererAPI::SetBlendMode(int blendMode)
 {
     if (!glad_glEnable || !glad_glBlendFunc || !glad_glDisable)

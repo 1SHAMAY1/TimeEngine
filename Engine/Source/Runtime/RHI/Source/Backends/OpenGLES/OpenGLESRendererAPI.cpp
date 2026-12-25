@@ -60,6 +60,29 @@ void OpenGLESRendererAPI::DrawIndexed(uint32_t vao, uint32_t indexCount)
     glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indexCount), GL_UNSIGNED_INT, nullptr);
 }
 
+void OpenGLESRendererAPI::DrawIndexedInstanced(uint32_t vao, uint32_t indexCount, uint32_t instanceCount,
+                                               uint32_t firstIndex, int32_t /*vertexOffset*/, uint32_t /*firstInstance*/)
+{
+    if (instanceCount == 0 || indexCount == 0)
+        return;
+
+    glBindVertexArray(vao);
+    const void *indexOffsetPtr = reinterpret_cast<const void *>(static_cast<uintptr_t>(firstIndex) * sizeof(uint32_t));
+    glDrawElementsInstanced(GL_TRIANGLES, static_cast<GLsizei>(indexCount), GL_UNSIGNED_INT, indexOffsetPtr,
+                            static_cast<GLsizei>(instanceCount));
+}
+
+void OpenGLESRendererAPI::DrawArraysInstanced(uint32_t vao, uint32_t vertexCount, uint32_t instanceCount,
+                                              uint32_t firstVertex, uint32_t /*firstInstance*/)
+{
+    if (instanceCount == 0 || vertexCount == 0)
+        return;
+
+    glBindVertexArray(vao);
+    glDrawArraysInstanced(GL_TRIANGLES, static_cast<GLint>(firstVertex), static_cast<GLsizei>(vertexCount),
+                          static_cast<GLsizei>(instanceCount));
+}
+
 void OpenGLESRendererAPI::SetBlendMode(int blendMode)
 {
     glEnable(GL_BLEND);

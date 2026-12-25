@@ -12,6 +12,10 @@ void VulkanVertexArray::Bind() const
 
 void VulkanVertexArray::Unbind() const {}
 
-void VulkanVertexArray::AddVertexBuffer(const TERef<VertexBuffer> &vertexBuffer) { m_VertexBuffer = vertexBuffer; }
+void VulkanVertexArray::AddVertexBuffer(const TERef<VertexBuffer> &vertexBuffer)
+{
+    if (vertexBuffer)
+        m_VertexBuffers.Add(vertexBuffer);
+}
 
 void VulkanVertexArray::SetIndexBuffer(const TERef<IndexBuffer> &indexBuffer) { m_IndexBuffer = indexBuffer; }

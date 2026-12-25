@@ -426,6 +426,8 @@ bool VulkanContext::CreateSwapChain(uint32_t width, uint32_t height)
     createInfo.imageExtent = extent;
     createInfo.imageArrayLayers = 1;
     createInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    if (swapChainSupport.Capabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT)
+        createInfo.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 
     VulkanQueueFamilyIndices indices = FindQueueFamilies(s_PhysicalDevice);
     uint32_t queueFamilyIndices[] = {static_cast<uint32_t>(indices.GraphicsFamily),

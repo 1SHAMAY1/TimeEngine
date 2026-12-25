@@ -22,6 +22,8 @@ public:
     static TERef<OpenGLESShader> CreateOpenGLESPostProcessShader();
     static TERef<OpenGLESShader> CreateOpenGLESUIShader();
     static TERef<OpenGLESShader> CreateOpenGLESBatch2DShader();
+    static TERef<OpenGLESShader> CreateOpenGLESInstanced2DShader();
+    static TERef<OpenGLESShader> CreateOpenGLESInstancedCircle2DShader();
     static TERef<OpenGLESShader> CreateOpenGLESLight2DShader();
 
     // ===== OpenGL ES-Specific Uniform Functions =====

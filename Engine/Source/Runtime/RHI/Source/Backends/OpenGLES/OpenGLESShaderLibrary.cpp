@@ -356,6 +356,141 @@ void main() {
     return CreateRef<OpenGLESShader>(vert, frag);
 }
 
+TERef<OpenGLESShader> OpenGLESShaderLibrary::CreateOpenGLESInstanced2DShader()
+{
+    const TEString vert = R"(#version 300 es
+precision highp float;
+precision highp int;
+layout(location = 0) in vec3 a_Position;
+layout(location = 1) in vec2 a_TexCoord;
+
+layout(location = 2) in vec3 i_Position;
+layout(location = 3) in float i_Rotation;
+layout(location = 4) in vec2 i_Scale;
+layout(location = 5) in vec4 i_Color;
+layout(location = 6) in vec4 i_UVRect;
+layout(location = 7) in float i_TexIndex;
+layout(location = 8) in float i_TilingFactor;
+layout(location = 9) in int i_EntityID;
+
+uniform mat4 u_ViewProjection;
+
+out vec4 v_Color;
+out vec2 v_TexCoord;
+out float v_TexIndex;
+out float v_TilingFactor;
+flat out int v_EntityID;
+
+void main() {
+    vec2 scaled = a_Position.xy * i_Scale;
+    float c = cos(i_Rotation);
+    float s = sin(i_Rotation);
+    vec2 rotated = vec2(scaled.x * c - scaled.y * s, scaled.x * s + scaled.y * c);
+    vec3 worldPos = vec3(rotated + i_Position.xy, i_Position.z + a_Position.z);
+
+    v_Color = i_Color;
+    v_TexCoord = mix(i_UVRect.xy, i_UVRect.zw, a_TexCoord);
+    v_TexIndex = i_TexIndex;
+    v_TilingFactor = i_TilingFactor;
+    v_EntityID = i_EntityID;
+    gl_Position = u_ViewProjection * vec4(worldPos, 1.0);
+})";
+
+    const TEString frag = R"(#version 300 es
+precision mediump float;
+precision mediump int;
+in vec4 v_Color;
+in vec2 v_TexCoord;
+in float v_TexIndex;
+in float v_TilingFactor;
+flat in int v_EntityID;
+
+uniform sampler2D u_Textures[16];
+
+out vec4 FragColor;
+
+void main() {
+    vec4 texColor = v_Color;
+    int index = int(v_TexIndex + 0.5);
+    switch (index) {
+        case 0: texColor *= texture(u_Textures[0], v_TexCoord * v_TilingFactor); break;
+        case 1: texColor *= texture(u_Textures[1], v_TexCoord * v_TilingFactor); break;
+        case 2: texColor *= texture(u_Textures[2], v_TexCoord * v_TilingFactor); break;
+        case 3: texColor *= texture(u_Textures[3], v_TexCoord * v_TilingFactor); break;
+        case 4: texColor *= texture(u_Textures[4], v_TexCoord * v_TilingFactor); break;
+        case 5: texColor *= texture(u_Textures[5], v_TexCoord * v_TilingFactor); break;
+        case 6: texColor *= texture(u_Textures[6], v_TexCoord * v_TilingFactor); break;
+        case 7: texColor *= texture(u_Textures[7], v_TexCoord * v_TilingFactor); break;
+        case 8: texColor *= texture(u_Textures[8], v_TexCoord * v_TilingFactor); break;
+        case 9: texColor *= texture(u_Textures[9], v_TexCoord * v_TilingFactor); break;
+        case 10: texColor *= texture(u_Textures[10], v_TexCoord * v_TilingFactor); break;
+        case 11: texColor *= texture(u_Textures[11], v_TexCoord * v_TilingFactor); break;
+        case 12: texColor *= texture(u_Textures[12], v_TexCoord * v_TilingFactor); break;
+        case 13: texColor *= texture(u_Textures[13], v_TexCoord * v_TilingFactor); break;
+        case 14: texColor *= texture(u_Textures[14], v_TexCoord * v_TilingFactor); break;
+        case 15: texColor *= texture(u_Textures[15], v_TexCoord * v_TilingFactor); break;
+        default: break;
+    }
+    if (texColor.a < 0.001)
+        discard;
+    FragColor = texColor;
+})";
+
+    return CreateRef<OpenGLESShader>(vert, frag);
+}
+
+TERef<OpenGLESShader> OpenGLESShaderLibrary::CreateOpenGLESInstancedCircle2DShader()
+{
+    const TEString vert = R"(#version 300 es
+precision highp float;
+precision highp int;
+layout(location = 0) in vec3 a_Position;
+layout(location = 1) in vec2 a_TexCoord;
+
+layout(location = 2) in vec3 i_Position;
+layout(location = 3) in float i_Radius;
+layout(location = 4) in vec4 i_Color;
+layout(location = 5) in int i_EntityID;
+
+uniform mat4 u_ViewProjection;
+
+out vec2 v_LocalPos;
+out vec4 v_Color;
+flat out int v_EntityID;
+
+void main() {
+    vec3 worldPos = vec3(a_Position.xy * (i_Radius * 2.0) + i_Position.xy, i_Position.z + a_Position.z);
+    v_LocalPos = a_Position.xy * 2.0;
+    v_Color = i_Color;
+    v_EntityID = i_EntityID;
+    gl_Position = u_ViewProjection * vec4(worldPos, 1.0);
+})";
+
+    const TEString frag = R"(#version 300 es
+precision mediump float;
+precision mediump int;
+in vec2 v_LocalPos;
+in vec4 v_Color;
+flat in int v_EntityID;
+
+out vec4 FragColor;
+
+void main() {
+    float dist = length(v_LocalPos);
+    if (dist > 1.0)
+        discard;
+    float aa = fwidth(dist);
+    float alpha = 1.0 - smoothstep(1.0 - aa, 1.0, dist);
+    vec4 outCol = v_Color;
+    outCol.a *= alpha;
+    if (outCol.a < 0.001)
+        discard;
+    FragColor = outCol;
+})";
+
+    return CreateRef<OpenGLESShader>(vert, frag);
+}
+
 // ---------------------------------------------------------------------------
 // Uniform Setters
 // ---------------------------------------------------------------------------

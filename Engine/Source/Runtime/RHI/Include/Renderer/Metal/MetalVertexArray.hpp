@@ -14,12 +14,17 @@ public:
     virtual void AddVertexBuffer(const TERef<VertexBuffer> &vertexBuffer) override;
     virtual void SetIndexBuffer(const TERef<IndexBuffer> &indexBuffer) override;
 
+    virtual const TEArray<TERef<VertexBuffer>> &GetVertexBuffers() const override { return m_VertexBuffers; }
+    virtual const TERef<IndexBuffer> &GetIndexBuffer() const override { return m_IndexBuffer; }
+
     virtual uint32_t GetRendererID() const override { return 0; }
 
-    TERef<VertexBuffer> GetVertexBuffer() const { return m_VertexBuffer; }
-    TERef<IndexBuffer> GetIndexBuffer() const { return m_IndexBuffer; }
+    TERef<VertexBuffer> GetVertexBuffer() const
+    {
+        return m_VertexBuffers.IsEmpty() ? nullptr : m_VertexBuffers[0];
+    }
 
 private:
-    TERef<VertexBuffer> m_VertexBuffer = nullptr;
+    TEArray<TERef<VertexBuffer>> m_VertexBuffers;
     TERef<IndexBuffer> m_IndexBuffer = nullptr;
 };

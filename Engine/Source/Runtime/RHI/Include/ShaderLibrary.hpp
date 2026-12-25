@@ -26,6 +26,8 @@ public:
     static TERef<Shader> CreateAmbientGradientShader();
     static TERef<Shader> CreateLightBlendShader();
     static TERef<Shader> CreateBatch2DShader();
+    static TERef<Shader> CreateInstanced2DShader();
+    static TERef<Shader> CreateInstancedCircle2DShader();
 
     // ===== Common Shader Functions =====
     static void SetMVP(Shader *shader, const TEMatrix4 &model, const TEMatrix4 &view, const TEMatrix4 &projection);
@@ -115,4 +117,8 @@ protected:
     static TEString GetLightBlendFragmentShader();
     static TEString GetBatch2DVertexShader();
     static TEString GetBatch2DFragmentShader();
+    static TEString GetInstanced2DVertexShader();
+    static TEString GetInstanced2DFragmentShader();
+    static TEString GetInstancedCircle2DVertexShader();
+    static TEString GetInstancedCircle2DFragmentShader();
 };

@@ -24,6 +24,11 @@ public:
     {
         uint32_t DrawCalls = 0;
         uint32_t QuadCount = 0;
+        uint32_t CPUQuadCount = 0;
+        uint32_t GPUInstanceCount = 0;
+        uint32_t InstancedDrawCalls = 0;
+        uint32_t CircleCount = 0;
+        uint32_t TriangleCount = 0;
 
         uint32_t GetTotalVertexCount() const { return QuadCount * 4; }
         uint32_t GetTotalIndexCount() const { return QuadCount * 6; }
@@ -80,6 +85,19 @@ public:
     // Debug Outlines
     void DrawRectOutline(const TEVector2 &position, const TEVector2 &size, float thickness, const TEColor &color);
     void DrawCircleOutline(const TEVector2 &center, float radius, float thickness, const TEColor &color);
+
+    // Instancing configuration & APIs (2D today, custom-mesh extensible to future 3D)
+    void SetInstanceMode(InstanceMode mode);
+    InstanceMode GetInstanceMode() const;
+    void SetGPUInstanceThreshold(uint32_t threshold);
+    uint32_t GetGPUInstanceThreshold() const;
+
+    void DrawQuadInstanced(const TEMatrix4 &transform, const TERef<Texture> &texture, const TEVector4 &uvRect,
+                           const TEColor &tintColor = TEColor::White(), float tilingFactor = 1.0f, int entityID = -1);
+    void DrawInstancedQuads(const TEArray<QuadInstanceData2D> &instances, const TERef<Texture> &texture = nullptr);
+    void DrawInstancedCircles(const TEArray<CircleInstanceData2D> &instances);
+    void DrawInstancedMesh(const TERef<VertexArray> &vao, uint32_t indexCount, const TERef<Material> &material,
+                           uint32_t instanceCount, int blendMode = 0, const TEColor &color = TEColor::White());
 
     // Stats
     void ResetStats();

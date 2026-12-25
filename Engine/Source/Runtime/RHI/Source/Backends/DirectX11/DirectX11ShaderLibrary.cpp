@@ -65,6 +65,16 @@ TERef<DirectX11Shader> DirectX11ShaderLibrary::CreateDirectX11Batch2DShader()
     return CreateRef<DirectX11Shader>(GetHLSLBatch2DVertexShader(), GetHLSLBatch2DPixelShader());
 }
 
+TERef<DirectX11Shader> DirectX11ShaderLibrary::CreateDirectX11Instanced2DShader()
+{
+    return CreateRef<DirectX11Shader>(GetHLSLInstanced2DVertexShader(), GetHLSLInstanced2DPixelShader());
+}
+
+TERef<DirectX11Shader> DirectX11ShaderLibrary::CreateDirectX11InstancedCircle2DShader()
+{
+    return CreateRef<DirectX11Shader>(GetHLSLInstancedCircle2DVertexShader(), GetHLSLInstancedCircle2DPixelShader());
+}
+
 // ===== HLSL Shader Definitions =====
 
 TEString DirectX11ShaderLibrary::GetHLSLBasicVertexShader()
@@ -439,6 +449,130 @@ float4 PSMain(PS_INPUT input) : SV_TARGET
     if (texColor.a <= 0.001f)
         discard;
     return texColor;
+}
+)";
+}
+
+TEString DirectX11ShaderLibrary::GetHLSLInstanced2DVertexShader()
+{
+    return R"(
+cbuffer PerFrame : register(b0)
+{
+    float4x4 u_ViewProjection;
+};
+
+struct VS_INPUT
+{
+    float3 Position     : POSITION0;
+    float2 TexCoord     : TEXCOORD0;
+    float3 InstPos      : POSITION1;
+    float  InstRot      : TEXCOORD1;
+    float2 InstScale    : TEXCOORD2;
+    float4 InstColor    : COLOR0;
+    float4 InstUVRect   : TEXCOORD3;
+    float  TexIndex     : TEXCOORD4;
+    float  TilingFactor : TEXCOORD5;
+    int    EntityID     : TEXCOORD6;
+};
+
+struct PS_INPUT
+{
+    float4 Position     : SV_POSITION;
+    float4 Color        : COLOR0;
+    float2 TexCoord     : TEXCOORD0;
+    float  TexIndex     : TEXCOORD1;
+    float  TilingFactor : TEXCOORD2;
+    nointerpolation int EntityID : TEXCOORD3;
+};
+
+PS_INPUT VSMain(VS_INPUT input)
+{
+    float2 scaled = input.Position.xy * input.InstScale;
+    float c = cos(input.InstRot);
+    float s = sin(input.InstRot);
+    float2 rotated = float2(scaled.x * c - scaled.y * s, scaled.x * s + scaled.y * c);
+    float3 worldPos = float3(rotated + input.InstPos.xy, input.InstPos.z + input.Position.z);
+
+    PS_INPUT output;
+    output.Position     = mul(u_ViewProjection, float4(worldPos, 1.0f));
+    output.Color        = input.InstColor;
+    output.TexCoord     = lerp(input.InstUVRect.xy, input.InstUVRect.zw, input.TexCoord);
+    output.TexIndex     = input.TexIndex;
+    output.TilingFactor = input.TilingFactor;
+    output.EntityID     = input.EntityID;
+    return output;
+}
+)";
+}
+
+TEString DirectX11ShaderLibrary::GetHLSLInstanced2DPixelShader()
+{
+    return GetHLSLBatch2DPixelShader();
+}
+
+TEString DirectX11ShaderLibrary::GetHLSLInstancedCircle2DVertexShader()
+{
+    return R"(
+cbuffer PerFrame : register(b0)
+{
+    float4x4 u_ViewProjection;
+};
+
+struct VS_INPUT
+{
+    float3 Position  : POSITION0;
+    float2 TexCoord  : TEXCOORD0;
+    float3 InstPos   : POSITION1;
+    float  Radius    : TEXCOORD1;
+    float4 InstColor : COLOR0;
+    int    EntityID  : TEXCOORD2;
+};
+
+struct PS_INPUT
+{
+    float4 Position : SV_POSITION;
+    float2 LocalPos : TEXCOORD0;
+    float4 Color    : COLOR0;
+    nointerpolation int EntityID : TEXCOORD1;
+};
+
+PS_INPUT VSMain(VS_INPUT input)
+{
+    float3 worldPos = float3(input.Position.xy * (input.Radius * 2.0f) + input.InstPos.xy,
+                             input.InstPos.z + input.Position.z);
+    PS_INPUT output;
+    output.Position = mul(u_ViewProjection, float4(worldPos, 1.0f));
+    output.LocalPos = input.Position.xy * 2.0f;
+    output.Color    = input.InstColor;
+    output.EntityID = input.EntityID;
+    return output;
+}
+)";
+}
+
+TEString DirectX11ShaderLibrary::GetHLSLInstancedCircle2DPixelShader()
+{
+    return R"(
+struct PS_INPUT
+{
+    float4 Position : SV_POSITION;
+    float2 LocalPos : TEXCOORD0;
+    float4 Color    : COLOR0;
+    nointerpolation int EntityID : TEXCOORD1;
+};
+
+float4 PSMain(PS_INPUT input) : SV_TARGET
+{
+    float dist = length(input.LocalPos);
+    if (dist > 1.0f)
+        discard;
+    float aa = fwidth(dist);
+    float alpha = 1.0f - smoothstep(1.0f - aa, 1.0f, dist);
+    float4 outCol = input.Color;
+    outCol.a *= alpha;
+    if (outCol.a <= 0.001f)
+        discard;
+    return outCol;
 }
 )";
 }

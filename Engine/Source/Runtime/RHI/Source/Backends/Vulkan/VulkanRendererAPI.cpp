@@ -87,6 +87,26 @@ void VulkanRendererAPI::DrawIndexed(uint32_t vao, uint32_t indexCount)
     }
 }
 
+void VulkanRendererAPI::DrawIndexedInstanced(uint32_t /*vao*/, uint32_t indexCount, uint32_t instanceCount,
+                                             uint32_t firstIndex, int32_t vertexOffset, uint32_t firstInstance)
+{
+    VkCommandBuffer cmdBuffer = VulkanContext::GetCurrentCommandBuffer();
+    if (cmdBuffer != VK_NULL_HANDLE && indexCount > 0 && instanceCount > 0 && VulkanContext::IsRenderPassActive())
+    {
+        vkCmdDrawIndexed(cmdBuffer, indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
+    }
+}
+
+void VulkanRendererAPI::DrawArraysInstanced(uint32_t /*vao*/, uint32_t vertexCount, uint32_t instanceCount,
+                                            uint32_t firstVertex, uint32_t firstInstance)
+{
+    VkCommandBuffer cmdBuffer = VulkanContext::GetCurrentCommandBuffer();
+    if (cmdBuffer != VK_NULL_HANDLE && vertexCount > 0 && instanceCount > 0 && VulkanContext::IsRenderPassActive())
+    {
+        vkCmdDraw(cmdBuffer, vertexCount, instanceCount, firstVertex, firstInstance);
+    }
+}
+
 void VulkanRendererAPI::SetBlendMode(int blendMode)
 {
     m_BlendMode = blendMode;
@@ -201,7 +221,28 @@ void VulkanRendererAPI::ReadPixelsRGBA(int x, int y, int width, int height, void
     if (device == VK_NULL_HANDLE || physicalDevice == VK_NULL_HANDLE)
         return;
 
-    VkDeviceSize bufferSize = width * height * 4;
+    const auto &swapImages = VulkanContext::GetSwapChainImages();
+    const uint32_t imgIdx = VulkanContext::GetCurrentImageIndex();
+    if (swapImages.IsEmpty() || imgIdx >= swapImages.Num())
+        return;
+
+    const VkExtent2D extent = VulkanContext::GetSwapChainExtent();
+    if (extent.width == 0 || extent.height == 0)
+        return;
+
+    const int srcX = Max(0, x);
+    const int srcY = Max(0, y);
+    const int dstOffsetX = srcX - x;
+    const int dstOffsetY = srcY - y;
+    const int maxW = static_cast<int>(extent.width) - srcX;
+    const int maxH = static_cast<int>(extent.height) - srcY;
+    const int copyW = Min(width - dstOffsetX, maxW);
+    const int copyH = Min(height - dstOffsetY, maxH);
+    if (copyW <= 0 || copyH <= 0)
+        return;
+
+    const VkImage srcImage = swapImages[imgIdx];
+    const VkDeviceSize bufferSize = static_cast<VkDeviceSize>(copyW) * static_cast<VkDeviceSize>(copyH) * 4u;
 
     VkBuffer stagingBuffer = VK_NULL_HANDLE;
     VkDeviceMemory stagingBufferMemory = VK_NULL_HANDLE;
@@ -218,21 +259,8 @@ void VulkanRendererAPI::ReadPixelsRGBA(int x, int y, int width, int height, void
     VkMemoryRequirements memRequirements;
     vkGetBufferMemoryRequirements(device, stagingBuffer, &memRequirements);
 
-    VkPhysicalDeviceMemoryProperties memProperties;
-    vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memProperties);
-
-    uint32_t memoryTypeIndex = UINT32_MAX;
-    VkMemoryPropertyFlags properties = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    for (uint32_t i = 0; i < memProperties.memoryTypeCount; ++i)
-    {
-        if ((memRequirements.memoryTypeBits & (1 << i)) &&
-            (memProperties.memoryTypes[i].propertyFlags & properties) == properties)
-        {
-            memoryTypeIndex = i;
-            break;
-        }
-    }
-
+    const uint32_t memoryTypeIndex = VulkanContext::FindMemoryType(
+        memRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     if (memoryTypeIndex == UINT32_MAX)
     {
         vkDestroyBuffer(device, stagingBuffer, nullptr);
@@ -252,11 +280,94 @@ void VulkanRendererAPI::ReadPixelsRGBA(int x, int y, int width, int height, void
 
     vkBindBufferMemory(device, stagingBuffer, stagingBufferMemory, 0);
 
-    // Map memory and copy
+    VkCommandBuffer cmd = VulkanContext::BeginSingleTimeCommands();
+    if (cmd == VK_NULL_HANDLE)
+    {
+        vkDestroyBuffer(device, stagingBuffer, nullptr);
+        vkFreeMemory(device, stagingBufferMemory, nullptr);
+        return;
+    }
+
+    VkImageMemoryBarrier toSrc{};
+    toSrc.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    toSrc.oldLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    toSrc.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    toSrc.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toSrc.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toSrc.image = srcImage;
+    toSrc.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    toSrc.subresourceRange.baseMipLevel = 0;
+    toSrc.subresourceRange.levelCount = 1;
+    toSrc.subresourceRange.baseArrayLayer = 0;
+    toSrc.subresourceRange.layerCount = 1;
+    toSrc.srcAccessMask = VK_ACCESS_MEMORY_READ_BIT;
+    toSrc.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0,
+                         nullptr, 1, &toSrc);
+
+    VkBufferImageCopy region{};
+    region.bufferOffset = 0;
+    region.bufferRowLength = 0;
+    region.bufferImageHeight = 0;
+    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.imageSubresource.mipLevel = 0;
+    region.imageSubresource.baseArrayLayer = 0;
+    region.imageSubresource.layerCount = 1;
+    region.imageOffset = {srcX, srcY, 0};
+    region.imageExtent = {static_cast<uint32_t>(copyW), static_cast<uint32_t>(copyH), 1u};
+    vkCmdCopyImageToBuffer(cmd, srcImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, stagingBuffer, 1, &region);
+
+    VkImageMemoryBarrier toPresent{};
+    toPresent.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    toPresent.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    toPresent.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    toPresent.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toPresent.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toPresent.image = srcImage;
+    toPresent.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    toPresent.subresourceRange.baseMipLevel = 0;
+    toPresent.subresourceRange.levelCount = 1;
+    toPresent.subresourceRange.baseArrayLayer = 0;
+    toPresent.subresourceRange.layerCount = 1;
+    toPresent.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    toPresent.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT;
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0,
+                         nullptr, 1, &toPresent);
+
+    VulkanContext::EndSingleTimeCommands(cmd);
+
     void *data = nullptr;
     if (vkMapMemory(device, stagingBufferMemory, 0, bufferSize, 0, &data) == VK_SUCCESS)
     {
-        memcpy(outPixels, data, static_cast<size_t>(bufferSize));
+        const VkFormat fmt = VulkanContext::GetSwapChainImageFormat();
+        const bool isBGRA = (fmt == VK_FORMAT_B8G8R8A8_UNORM || fmt == VK_FORMAT_B8G8R8A8_SRGB);
+        const uint8 *srcBytes = TECast<const uint8 *>(data);
+        uint8 *dstBytes = TECast<uint8 *>(outPixels);
+        const size_t dstRowBytes = static_cast<size_t>(width) * 4u;
+        const size_t copyRowBytes = static_cast<size_t>(copyW) * 4u;
+
+        // Standard top-down RGBA row order (row 0 = top of viewport)
+        for (int row = 0; row < copyH; ++row)
+        {
+            const uint8 *srcRow = srcBytes + static_cast<size_t>(row) * copyRowBytes;
+            uint8 *dstRow = dstBytes + static_cast<size_t>(dstOffsetY + row) * dstRowBytes +
+                            static_cast<size_t>(dstOffsetX) * 4u;
+            if (isBGRA)
+            {
+                for (int col = 0; col < copyW; ++col)
+                {
+                    const size_t i = static_cast<size_t>(col) * 4u;
+                    dstRow[i + 0] = srcRow[i + 2];
+                    dstRow[i + 1] = srcRow[i + 1];
+                    dstRow[i + 2] = srcRow[i + 0];
+                    dstRow[i + 3] = srcRow[i + 3];
+                }
+            }
+            else
+            {
+                memcpy(dstRow, srcRow, copyRowBytes);
+            }
+        }
         vkUnmapMemory(device, stagingBufferMemory);
     }
 
