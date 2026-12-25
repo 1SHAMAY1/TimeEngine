@@ -53,7 +53,7 @@ static const void *ApplyPremultipliedAlphaIfNeeded(uint32_t width, uint32_t heig
 bool Texture::LoadFromFile(const TEString &path)
 {
     TEString ext = path.GetExtension();
-    if (ext == ".tetexture")
+    if (ext.Equals(".teasset", ESearchCase::IgnoreCase))
     {
         auto self = TERef<Texture>(this, [](Texture *) {});
         TextureSerializer serializer(self);
@@ -88,7 +88,7 @@ Texture::Texture(const TEString &path)
     m_Handle = AssetRegistry::RegisterPath(path);
     m_Name = path.GetStem();
 
-    if (path.GetExtension() == ".tetexture")
+    if (path.GetExtension().Equals(".teasset", ESearchCase::IgnoreCase))
     {
         auto self = TERef<Texture>(this, [](Texture *) {});
         TextureSerializer serializer(self);
@@ -443,11 +443,11 @@ void Texture::OnContentBrowserCreate(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "NewTexture";
-    TEString finalPath = path / (baseName + ".tetexture");
+    TEString finalPath = path / (baseName + ".teasset");
     int counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
-        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".tetexture");
+        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
     }
 
     TEString texName = finalPath.GetStem();
@@ -492,4 +492,11 @@ bool Texture::ImportFromSource(const TEString &sourceFilePath, const AssetImport
     auto self = TERef<Texture>(this, [](Texture *) {});
     TextureSerializer serializer(self);
     return serializer.Serialize(destinationAssetPath);
+}
+
+bool Texture::Reimport(const TEString &assetPath)
+{
+    auto self = TERef<Texture>(this, [](Texture *) {});
+    TextureSerializer serializer(self);
+    return serializer.Deserialize(assetPath);
 }

@@ -541,10 +541,10 @@ void DirectX11RendererAPI::ReadPixelsRGBA(int x, int y, int width, int height, v
         char *dst = reinterpret_cast<char *>(outPixels);
         const char *src = reinterpret_cast<const char *>(mapped.pData);
         uint32_t stride = mapped.RowPitch;
-        // Flip rows vertically to match OpenGL convention (y=0 is bottom-left)
+        // Standard top-down RGBA row order (row 0 = top of viewport)
         for (int row = 0; row < height; ++row)
         {
-            int srcRow = static_cast<int>(desc.Height) - 1 - (y + row);
+            int srcRow = y + row;
             if (srcRow < 0 || srcRow >= static_cast<int>(desc.Height))
                 continue;
             memcpy(dst + row * width * 4, src + srcRow * stride + x * 4, width * 4);

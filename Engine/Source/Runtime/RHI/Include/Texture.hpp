@@ -88,6 +88,7 @@ public:
     }
     virtual bool ImportFromSource(const TEString &sourceFilePath, const struct AssetImportConfig &config,
                                   const TEString &destinationAssetPath) override;
+    virtual bool Reimport(const TEString &assetPath) override;
 
     virtual void OnContentBrowserCreate(const TEString &path) override;
 

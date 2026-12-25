@@ -100,11 +100,11 @@ void Sprite::OnContentBrowserCreate(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "NewSprite";
-    TEString finalPath = path / (baseName + ".tesprite");
+    TEString finalPath = path / (baseName + ".teasset");
     int counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
-        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".tesprite");
+        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
     }
 
     auto newSprite = CreateRef<Sprite>();

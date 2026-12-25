@@ -164,7 +164,24 @@ void OpenGLRendererAPI::GetClearColor(float *color) { glGetFloatv(GL_COLOR_CLEAR
 
 void OpenGLRendererAPI::ReadPixelsRGBA(int x, int y, int width, int height, void *outPixels)
 {
+    if (!outPixels || width <= 0 || height <= 0)
+        return;
+
     glReadPixels(x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, outPixels);
+
+    // Flip OpenGL bottom-up rows to standard top-down RGBA order
+    const size_t rowBytes = static_cast<size_t>(width) * 4u;
+    TEArray<uint8> tmpRow;
+    tmpRow.Resize(rowBytes);
+    uint8 *bytes = TECast<uint8 *>(outPixels);
+    for (int row = 0; row < height / 2; ++row)
+    {
+        const size_t topOff = static_cast<size_t>(row) * rowBytes;
+        const size_t botOff = static_cast<size_t>(height - 1 - row) * rowBytes;
+        memcpy(tmpRow.Data(), bytes + topOff, rowBytes);
+        memcpy(bytes + topOff, bytes + botOff, rowBytes);
+        memcpy(bytes + botOff, tmpRow.Data(), rowBytes);
+    }
 }
 
 void OpenGLRendererAPI::SetBlendFunc(BlendFactor src, BlendFactor dst)

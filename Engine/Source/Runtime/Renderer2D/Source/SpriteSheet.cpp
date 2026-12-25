@@ -162,11 +162,11 @@ void SpriteSheet::OnContentBrowserCreate(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "NewSpriteSheet";
-    TEString finalPath = path / (baseName + ".tesheet");
+    TEString finalPath = path / (baseName + ".teasset");
     int counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
-        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".tesheet");
+        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
     }
 
     auto newSpriteSheet = CreateRef<SpriteSheet>();

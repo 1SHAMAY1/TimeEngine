@@ -60,7 +60,7 @@ bool SpriteSerializer::Deserialize(const TEString &filepath)
                     TEString resolvedPath = texPath.LexicallyNormal();
                     if (!TEFileSystem::Exists(resolvedPath))
                     {
-                        // 1. Check relative to .tesprite file directory
+                        // 1. Check relative to .teasset file directory
                         TEString parentRel = (filepath.GetParentPath() / texPath).LexicallyNormal();
                         if (TEFileSystem::Exists(parentRel))
                         {
@@ -68,7 +68,7 @@ bool SpriteSerializer::Deserialize(const TEString &filepath)
                         }
                         else
                         {
-                            // 2. Check filename in same directory as .tesprite
+                            // 2. Check filename in same directory as .teasset
                             TEString fileInSameDir =
                                 (filepath.GetParentPath() / texPath.GetFilename()).LexicallyNormal();
                             if (TEFileSystem::Exists(fileInSameDir))
