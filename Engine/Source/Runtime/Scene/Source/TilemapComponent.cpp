@@ -7,14 +7,25 @@
 #include "TransformComponent.hpp"
 #include "EntityManager.hpp"
 #include "Scene.hpp"
+#include "Renderer2D.hpp"
+#include "EngineTypes/TESet.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "MathUtils.hpp"
 
-TilemapComponent::TilemapComponent() { Resize(GridWidth, GridHeight); }
+TilemapComponent::TilemapComponent()
+{
+    if (m_Layers.empty())
+    {
+        AddLayer("Default", 0, true);
+    }
+}
 
 void TilemapComponent::OnAttach()
 {
-    Resize(GridWidth, GridHeight);
+    if (m_Layers.empty())
+    {
+        AddLayer("Default", 0, true);
+    }
     if (AutoColliders)
     {
         RebuildColliders();
@@ -35,12 +46,6 @@ int TilemapComponent::AddLayer(const TEString &name, int zIndex, bool collidable
     layer.Name = name;
     layer.ZIndex = zIndex;
     layer.bIsCollidable = collidable;
-    layer.Tiles.Resize(static_cast<size_t>(GridWidth * GridHeight));
-    for (size_t i = 0; i < layer.Tiles.Num(); ++i)
-    {
-        layer.Tiles[i] = TileData{};
-    }
-
     m_Layers.Add(layer);
     m_CollidersDirty = true;
     return static_cast<int>(m_Layers.Num() - 1);
@@ -93,54 +98,82 @@ void TilemapComponent::SerializeLayersToLines(TEArray<TEString> &outLines) const
         header += (layer.bIsCollidable ? "1" : "0");
         outLines.Add(header);
 
-        TEString chunk;
-        size_t chunkCount = 0;
-
-        for (int y = 0; y < GridHeight; ++y)
+        // Sort chunk keys deterministically (cy then cx) for clean diffs & deterministic state
+        TEArray<int64_t> chunkKeys;
+        for (const auto &[key, chunk] : layer.Chunks)
         {
-            for (int x = 0; x < GridWidth; ++x)
+            if (chunk.NonEmptyCount > 0)
             {
-                size_t idx = static_cast<size_t>(y * GridWidth + x);
-                if (idx >= layer.Tiles.Num())
-                    continue;
+                chunkKeys.Add(key);
+            }
+        }
+        chunkKeys.Sort(
+            [](int64_t a, int64_t b)
+            {
+                int32_t ax = 0, ay = 0, bx = 0, by = 0;
+                UnpackChunkKey(a, ax, ay);
+                UnpackChunkKey(b, bx, by);
+                if (ay != by)
+                    return ay < by;
+                return ax < bx;
+            });
 
-                const TileData &tile = layer.Tiles[idx];
-                if (tile.TileID < 0)
-                    continue;
+        TEString lineBuf;
+        size_t entryCount = 0;
 
-                if (chunkCount > 0)
-                    chunk += "|";
+        for (size_t k = 0; k < chunkKeys.Num(); ++k)
+        {
+            const TileChunk *chunkPtr = layer.Chunks.Find(chunkKeys[k]);
+            if (!chunkPtr || chunkPtr->NonEmptyCount == 0)
+                continue;
 
-                chunk += TEString::FromInt(x);
-                chunk += ",";
-                chunk += TEString::FromInt(y);
-                chunk += ",";
-                chunk += TEString::FromInt(tile.TileID);
+            int32_t cx = 0, cy = 0;
+            UnpackChunkKey(chunkKeys[k], cx, cy);
+            const int baseX = cx * kTilemapChunkSize;
+            const int baseY = cy * kTilemapChunkSize;
 
-                int rot = tile.RotationSteps & 3;
-                if (tile.FlipH || tile.FlipV || rot != 0)
+            for (int ly = 0; ly < kTilemapChunkSize; ++ly)
+            {
+                for (int lx = 0; lx < kTilemapChunkSize; ++lx)
                 {
-                    chunk += ",";
-                    chunk += (tile.FlipH ? "1" : "0");
-                    chunk += ",";
-                    chunk += (tile.FlipV ? "1" : "0");
-                    chunk += ",";
-                    chunk += TEString::FromInt(rot);
-                }
+                    const TileData &tile = chunkPtr->Tiles[static_cast<size_t>(ly * kTilemapChunkSize + lx)];
+                    if (tile.TileID < 0)
+                        continue;
 
-                chunkCount++;
-                if (chunkCount >= kTilesPerLine)
-                {
-                    outLines.Add(TEString("Tiles: ") + chunk);
-                    chunk = "";
-                    chunkCount = 0;
+                    if (entryCount > 0)
+                        lineBuf += "|";
+
+                    lineBuf += TEString::FromInt(baseX + lx);
+                    lineBuf += ",";
+                    lineBuf += TEString::FromInt(baseY + ly);
+                    lineBuf += ",";
+                    lineBuf += TEString::FromInt(tile.TileID);
+
+                    int rot = tile.RotationSteps & 3;
+                    if (tile.FlipH || tile.FlipV || rot != 0)
+                    {
+                        lineBuf += ",";
+                        lineBuf += (tile.FlipH ? "1" : "0");
+                        lineBuf += ",";
+                        lineBuf += (tile.FlipV ? "1" : "0");
+                        lineBuf += ",";
+                        lineBuf += TEString::FromInt(rot);
+                    }
+
+                    entryCount++;
+                    if (entryCount >= kTilesPerLine)
+                    {
+                        outLines.Add(TEString("Tiles: ") + lineBuf);
+                        lineBuf = "";
+                        entryCount = 0;
+                    }
                 }
             }
         }
 
-        if (chunkCount > 0)
+        if (entryCount > 0)
         {
-            outLines.Add(TEString("Tiles: ") + chunk);
+            outLines.Add(TEString("Tiles: ") + lineBuf);
         }
     }
 }
@@ -252,55 +285,59 @@ const TilemapLayer *TilemapComponent::GetLayer(size_t layerIndex) const
 const TEArray<TileData> &TilemapComponent::GetTiles() const
 {
     static const TEArray<TileData> s_Empty;
-    if (!m_Layers.empty())
-        return m_Layers[0].Tiles;
     return s_Empty;
 }
 
 void TilemapComponent::Resize(int newWidth, int newHeight)
 {
-    int oldWidth = GridWidth;
-    int oldHeight = GridHeight;
     GridWidth = Max(1, newWidth);
     GridHeight = Max(1, newHeight);
-
     if (m_Layers.empty())
     {
         AddLayer("Default", 0, true);
         return;
     }
 
-    size_t total = static_cast<size_t>(GridWidth * GridHeight);
+    // Explicit Resize() trims tiles outside [0, GridWidth) x [0, GridHeight) for legacy fixed-size callers
     for (size_t l = 0; l < m_Layers.Num(); ++l)
     {
-        if (m_Layers[l].Tiles.Num() == total && oldWidth == GridWidth && oldHeight == GridHeight)
-            continue;
-
-        TEArray<TileData> newTiles;
-        newTiles.Resize(total);
-        for (size_t i = 0; i < total; ++i)
+        TEArray<int64_t> emptyChunkKeys;
+        for (auto &[key, chunk] : m_Layers[l].Chunks)
         {
-            newTiles[i] = TileData{};
-        }
+            int32_t cx = 0, cy = 0;
+            UnpackChunkKey(key, cx, cy);
+            const int baseX = cx * kTilemapChunkSize;
+            const int baseY = cy * kTilemapChunkSize;
 
-        if (m_Layers[l].Tiles.Num() > 0 && oldWidth > 0 && oldHeight > 0)
-        {
-            int copyW = Min(oldWidth, GridWidth);
-            int copyH = Min(oldHeight, GridHeight);
-            for (int y = 0; y < copyH; ++y)
+            for (int ly = 0; ly < kTilemapChunkSize; ++ly)
             {
-                for (int x = 0; x < copyW; ++x)
+                const int ty = baseY + ly;
+                for (int lx = 0; lx < kTilemapChunkSize; ++lx)
                 {
-                    size_t oldIdx = static_cast<size_t>(y * oldWidth + x);
-                    if (oldIdx < m_Layers[l].Tiles.Num())
+                    const int tx = baseX + lx;
+                    if (tx < 0 || tx >= GridWidth || ty < 0 || ty >= GridHeight)
                     {
-                        newTiles[static_cast<size_t>(y * GridWidth + x)] = m_Layers[l].Tiles[oldIdx];
+                        TileData &tile = chunk.Tiles[static_cast<size_t>(ly * kTilemapChunkSize + lx)];
+                        if (tile.TileID >= 0)
+                        {
+                            tile = TileData{};
+                            if (chunk.NonEmptyCount > 0)
+                                chunk.NonEmptyCount--;
+                        }
                     }
                 }
             }
+
+            if (chunk.NonEmptyCount == 0)
+            {
+                emptyChunkKeys.Add(key);
+            }
         }
 
-        m_Layers[l].Tiles = TEMove(newTiles);
+        for (size_t k = 0; k < emptyChunkKeys.Num(); ++k)
+        {
+            m_Layers[l].Chunks.Remove(emptyChunkKeys[k]);
+        }
     }
 
     m_CollidersDirty = true;
@@ -319,10 +356,7 @@ void TilemapComponent::ClearAll()
 {
     for (size_t l = 0; l < m_Layers.Num(); ++l)
     {
-        for (size_t i = 0; i < m_Layers[l].Tiles.Num(); ++i)
-        {
-            m_Layers[l].Tiles[i] = TileData{};
-        }
+        m_Layers[l].Chunks.Clear();
     }
     m_CollidersDirty = true;
 }
@@ -330,33 +364,79 @@ void TilemapComponent::ClearAll()
 void TilemapComponent::SetTileOnLayer(size_t layerIndex, int x, int y, int tileID, bool flipH, bool flipV,
                                       int rotationSteps)
 {
-    if (layerIndex >= m_Layers.Num() || x < 0 || x >= GridWidth || y < 0 || y >= GridHeight)
+    if (layerIndex >= m_Layers.Num())
         return;
 
-    size_t index = static_cast<size_t>(y * GridWidth + x);
-    if (index < m_Layers[layerIndex].Tiles.Num())
+    TilemapLayer &layer = m_Layers[layerIndex];
+    const int32_t cx = FloorDivChunk(x);
+    const int32_t cy = FloorDivChunk(y);
+    const int lx = FloorModChunk(x);
+    const int ly = FloorModChunk(y);
+    const size_t localIdx = static_cast<size_t>(ly * kTilemapChunkSize + lx);
+    const int64_t key = PackChunkKey(cx, cy);
+
+    if (tileID < 0)
     {
-        auto &tile = m_Layers[layerIndex].Tiles[index];
-        tile.TileID = tileID;
-        tile.FlipH = flipH;
-        tile.FlipV = flipV;
-        tile.RotationSteps = ((rotationSteps % 4) + 4) % 4;
-        if (m_Layers[layerIndex].bIsCollidable)
-            m_CollidersDirty = true;
+        TileChunk *chunk = layer.Chunks.Find(key);
+        if (!chunk)
+            return;
+
+        TileData &existing = chunk->Tiles[localIdx];
+        if (existing.TileID >= 0)
+        {
+            existing = TileData{};
+            if (chunk->NonEmptyCount > 0)
+                chunk->NonEmptyCount--;
+            if (chunk->NonEmptyCount == 0)
+            {
+                layer.Chunks.Remove(key);
+            }
+            if (layer.bIsCollidable)
+                m_CollidersDirty = true;
+        }
+        return;
     }
+
+    TileChunk *chunk = layer.Chunks.Find(key);
+    if (!chunk)
+    {
+        layer.Chunks[key] = TileChunk{};
+        chunk = layer.Chunks.Find(key);
+    }
+    if (!chunk)
+        return;
+
+    TileData &tile = chunk->Tiles[localIdx];
+    const bool wasEmpty = (tile.TileID < 0);
+    tile.TileID = tileID;
+    tile.FlipH = flipH;
+    tile.FlipV = flipV;
+    tile.RotationSteps = ((rotationSteps % 4) + 4) % 4;
+    if (wasEmpty)
+    {
+        chunk->NonEmptyCount++;
+    }
+
+    if (layer.bIsCollidable)
+        m_CollidersDirty = true;
 }
 
 TileData TilemapComponent::GetTileOnLayer(size_t layerIndex, int x, int y) const
 {
-    if (layerIndex >= m_Layers.Num() || x < 0 || x >= GridWidth || y < 0 || y >= GridHeight)
+    if (layerIndex >= m_Layers.Num())
         return TileData{};
 
-    size_t index = static_cast<size_t>(y * GridWidth + x);
-    if (index < m_Layers[layerIndex].Tiles.Num())
-    {
-        return m_Layers[layerIndex].Tiles[index];
-    }
-    return TileData{};
+    const int32_t cx = FloorDivChunk(x);
+    const int32_t cy = FloorDivChunk(y);
+    const int lx = FloorModChunk(x);
+    const int ly = FloorModChunk(y);
+    const int64_t key = PackChunkKey(cx, cy);
+
+    const TileChunk *chunk = m_Layers[layerIndex].Chunks.Find(key);
+    if (!chunk)
+        return TileData{};
+
+    return chunk->Tiles[static_cast<size_t>(ly * kTilemapChunkSize + lx)];
 }
 
 void TilemapComponent::ClearTileOnLayer(size_t layerIndex, int x, int y)
@@ -366,10 +446,19 @@ void TilemapComponent::ClearTileOnLayer(size_t layerIndex, int x, int y)
 
 void TilemapComponent::FillRect(size_t layerIndex, int x0, int y0, int x1, int y1, int tileID)
 {
-    int minX = Max(0, Min(x0, x1));
-    int maxX = Min(GridWidth - 1, Max(x0, x1));
-    int minY = Max(0, Min(y0, y1));
-    int maxY = Min(GridHeight - 1, Max(y0, y1));
+    if (layerIndex >= m_Layers.Num())
+        return;
+
+    int minX = Min(x0, x1);
+    int maxX = Max(x0, x1);
+    int minY = Min(y0, y1);
+    int maxY = Max(y0, y1);
+
+    constexpr int64_t kMaxRectCells = 65536;
+    int64_t w = static_cast<int64_t>(maxX) - static_cast<int64_t>(minX) + 1;
+    int64_t h = static_cast<int64_t>(maxY) - static_cast<int64_t>(minY) + 1;
+    if (w <= 0 || h <= 0 || w * h > kMaxRectCells)
+        return;
 
     for (int y = minY; y <= maxY; ++y)
     {
@@ -380,37 +469,126 @@ void TilemapComponent::FillRect(size_t layerIndex, int x0, int y0, int x1, int y
     }
 }
 
+bool TilemapComponent::GetPopulatedTileBounds(size_t layerIndex, int &outMinX, int &outMinY, int &outMaxX,
+                                              int &outMaxY) const
+{
+    if (layerIndex >= m_Layers.Num())
+        return false;
+
+    bool found = false;
+    int minX = 0, minY = 0, maxX = 0, maxY = 0;
+
+    for (const auto &[key, chunk] : m_Layers[layerIndex].Chunks)
+    {
+        if (chunk.NonEmptyCount == 0)
+            continue;
+
+        int32_t cx = 0, cy = 0;
+        UnpackChunkKey(key, cx, cy);
+        const int baseX = cx * kTilemapChunkSize;
+        const int baseY = cy * kTilemapChunkSize;
+
+        for (int ly = 0; ly < kTilemapChunkSize; ++ly)
+        {
+            for (int lx = 0; lx < kTilemapChunkSize; ++lx)
+            {
+                if (chunk.Tiles[static_cast<size_t>(ly * kTilemapChunkSize + lx)].TileID < 0)
+                    continue;
+                int tx = baseX + lx;
+                int ty = baseY + ly;
+                if (!found)
+                {
+                    minX = maxX = tx;
+                    minY = maxY = ty;
+                    found = true;
+                }
+                else
+                {
+                    if (tx < minX)
+                        minX = tx;
+                    if (ty < minY)
+                        minY = ty;
+                    if (tx > maxX)
+                        maxX = tx;
+                    if (ty > maxY)
+                        maxY = ty;
+                }
+            }
+        }
+    }
+
+    if (found)
+    {
+        outMinX = minX;
+        outMinY = minY;
+        outMaxX = maxX;
+        outMaxY = maxY;
+    }
+    return found;
+}
+
 void TilemapComponent::FloodFill(size_t layerIndex, int startX, int startY, int newTileID)
 {
-    if (startX < 0 || startX >= GridWidth || startY < 0 || startY >= GridHeight)
+    if (layerIndex >= m_Layers.Num())
         return;
 
     int targetTileID = GetTileOnLayer(layerIndex, startX, startY).TileID;
     if (targetTileID == newTileID)
         return;
 
-    TEArray<TEPair<int, int>> queue;
-    size_t head = 0;
-    queue.Add({startX, startY});
+    // Bound flood fill in infinite space so filling empty void cannot loop forever
+    constexpr int kDefaultRadius = 32;
+    constexpr int kMaxFilledTiles = 16384;
+    int boundMinX = startX - kDefaultRadius;
+    int boundMaxX = startX + kDefaultRadius;
+    int boundMinY = startY - kDefaultRadius;
+    int boundMaxY = startY + kDefaultRadius;
 
-    while (head < queue.Num())
+    int popMinX = 0, popMinY = 0, popMaxX = 0, popMaxY = 0;
+    if (GetPopulatedTileBounds(layerIndex, popMinX, popMinY, popMaxX, popMaxY))
+    {
+        boundMinX = Min(boundMinX, popMinX - 2);
+        boundMinY = Min(boundMinY, popMinY - 2);
+        boundMaxX = Max(boundMaxX, popMaxX + 2);
+        boundMaxY = Max(boundMaxY, popMaxY + 2);
+    }
+
+    TEArray<TEPair<int, int>> queue;
+    TESet<int64_t> visited;
+    size_t head = 0;
+    int filledCount = 0;
+
+    queue.Add({startX, startY});
+    visited.Add(PackChunkKey(startX, startY));
+
+    while (head < queue.Num() && filledCount < kMaxFilledTiles)
     {
         auto pt = queue[head++];
         int cx = pt.Key;
         int cy = pt.Value;
 
-        if (cx < 0 || cx >= GridWidth || cy < 0 || cy >= GridHeight)
+        if (cx < boundMinX || cx > boundMaxX || cy < boundMinY || cy > boundMaxY)
             continue;
 
         if (GetTileOnLayer(layerIndex, cx, cy).TileID != targetTileID)
             continue;
 
         SetTileOnLayer(layerIndex, cx, cy, newTileID);
+        filledCount++;
 
-        queue.Add({cx + 1, cy});
-        queue.Add({cx - 1, cy});
-        queue.Add({cx, cy + 1});
-        queue.Add({cx, cy - 1});
+        const int dx[4] = {1, -1, 0, 0};
+        const int dy[4] = {0, 0, 1, -1};
+        for (int d = 0; d < 4; ++d)
+        {
+            int nx = cx + dx[d];
+            int ny = cy + dy[d];
+            int64_t nkey = PackChunkKey(nx, ny);
+            if (!visited.Contains(nkey))
+            {
+                visited.Add(nkey);
+                queue.Add({nx, ny});
+            }
+        }
     }
 }
 
@@ -433,14 +611,13 @@ bool TilemapComponent::TileBelongsToTerrain(int tileID, int terrainID, const Til
 
 void TilemapComponent::PaintAutotile(size_t layerIndex, int x, int y, int terrainID, const TileSetAsset *tileSet)
 {
-    if (!tileSet || x < 0 || x >= GridWidth || y < 0 || y >= GridHeight)
+    if (!tileSet || layerIndex >= m_Layers.Num())
         return;
 
     const TerrainAutotileRule *rule = tileSet->FindTerrainRule(terrainID);
     if (!rule || rule->BitmaskToTileMap.IsEmpty())
         return;
 
-    // Seed center cell with a valid tile belonging to this terrain rule
     int seedTileID = tileSet->ResolveAutotileID(terrainID, 0);
     if (seedTileID < 0)
     {
@@ -454,13 +631,8 @@ void TilemapComponent::PaintAutotile(size_t layerIndex, int x, int y, int terrai
 
     auto updateCell = [&](int cx, int cy)
     {
-        if (cx < 0 || cx >= GridWidth || cy < 0 || cy >= GridHeight)
-            return;
-
         auto isTerrain = [&](int nx, int ny) -> bool
         {
-            if (nx < 0 || nx >= GridWidth || ny < 0 || ny >= GridHeight)
-                return false;
             return TileBelongsToTerrain(GetTileOnLayer(layerIndex, nx, ny).TileID, terrainID, tileSet);
         };
 
@@ -481,7 +653,6 @@ void TilemapComponent::PaintAutotile(size_t layerIndex, int x, int y, int terrai
         }
     };
 
-    // Solve for center and 8 neighbors matching this terrain
     for (int dy = -1; dy <= 1; ++dy)
     {
         for (int dx = -1; dx <= 1; ++dx)
@@ -498,7 +669,7 @@ void TilemapComponent::PaintAutotile(size_t layerIndex, int x, int y, int terrai
 
 void TilemapComponent::EraseAutotile(size_t layerIndex, int x, int y, int terrainID, const TileSetAsset *tileSet)
 {
-    if (x < 0 || x >= GridWidth || y < 0 || y >= GridHeight)
+    if (layerIndex >= m_Layers.Num())
         return;
 
     ClearTileOnLayer(layerIndex, x, y);
@@ -511,8 +682,6 @@ void TilemapComponent::EraseAutotile(size_t layerIndex, int x, int y, int terrai
 
     auto isTerrain = [&](int nx, int ny) -> bool
     {
-        if (nx < 0 || nx >= GridWidth || ny < 0 || ny >= GridHeight)
-            return false;
         return TileBelongsToTerrain(GetTileOnLayer(layerIndex, nx, ny).TileID, terrainID, tileSet);
     };
 
@@ -563,17 +732,7 @@ void TilemapComponent::StampProp(size_t layerIndex, int anchorX, int anchorY, in
 
 bool TilemapComponent::WorldToGrid(const TEVector2 &worldPos, const TEMatrix4 &worldModel, int &outX, int &outY) const
 {
-    int gx = 0;
-    int gy = 0;
-    if (!WorldToGridUnclamped(worldPos, worldModel, gx, gy))
-        return false;
-
-    if (gx < 0 || gx >= GridWidth || gy < 0 || gy >= GridHeight)
-        return false;
-
-    outX = gx;
-    outY = gy;
-    return true;
+    return WorldToGridUnclamped(worldPos, worldModel, outX, outY);
 }
 
 bool TilemapComponent::WorldToGridUnclamped(const TEVector2 &worldPos, const TEMatrix4 &worldModel, int &outX,
@@ -591,81 +750,12 @@ bool TilemapComponent::WorldToGridUnclamped(const TEVector2 &worldPos, const TEM
     return true;
 }
 
-bool TilemapComponent::ExpandToInclude(int gx, int gy, int &outShiftX, int &outShiftY)
+bool TilemapComponent::ExpandToInclude(int /*gx*/, int /*gy*/, int &outShiftX, int &outShiftY)
 {
+    // Infinite sparse chunk storage needs no grid expansion or origin shift
     outShiftX = 0;
     outShiftY = 0;
-    if (gx >= 0 && gx < GridWidth && gy >= 0 && gy < GridHeight)
-        return false;
-
-    constexpr int kMaxGridDim = 512;
-    constexpr int kDefaultPad = 8;
-
-    auto computeDelta = [&](int pad, int &addLeft, int &addRight, int &addBottom, int &addTop)
-    {
-        addLeft = (gx < 0) ? (-gx + pad - 1) : 0;
-        addRight = (gx >= GridWidth) ? (gx - GridWidth + pad) : 0;
-        addBottom = (gy < 0) ? (-gy + pad - 1) : 0;
-        addTop = (gy >= GridHeight) ? (gy - GridHeight + pad) : 0;
-    };
-
-    int addLeft = 0, addRight = 0, addBottom = 0, addTop = 0;
-    computeDelta(kDefaultPad, addLeft, addRight, addBottom, addTop);
-    if (GridWidth + addLeft + addRight > kMaxGridDim || GridHeight + addBottom + addTop > kMaxGridDim)
-    {
-        computeDelta(1, addLeft, addRight, addBottom, addTop);
-        if (GridWidth + addLeft + addRight > kMaxGridDim || GridHeight + addBottom + addTop > kMaxGridDim)
-            return false;
-    }
-
-    const int oldW = GridWidth;
-    const int oldH = GridHeight;
-    const int newW = oldW + addLeft + addRight;
-    const int newH = oldH + addBottom + addTop;
-    const size_t total = static_cast<size_t>(newW * newH);
-
-    for (size_t l = 0; l < m_Layers.Num(); ++l)
-    {
-        TEArray<TileData> newTiles;
-        newTiles.Resize(total);
-        for (size_t i = 0; i < total; ++i)
-            newTiles[i] = TileData{};
-
-        for (int y = 0; y < oldH; ++y)
-        {
-            for (int x = 0; x < oldW; ++x)
-            {
-                const size_t oldIdx = static_cast<size_t>(y * oldW + x);
-                if (oldIdx < m_Layers[l].Tiles.Num())
-                {
-                    newTiles[static_cast<size_t>((y + addBottom) * newW + (x + addLeft))] = m_Layers[l].Tiles[oldIdx];
-                }
-            }
-        }
-
-        m_Layers[l].Tiles = TEMove(newTiles);
-    }
-
-    GridWidth = newW;
-    GridHeight = newH;
-    outShiftX = addLeft;
-    outShiftY = addBottom;
-
-    if (addLeft != 0 || addBottom != 0)
-    {
-        Entity owner = GetOwnerEntity();
-        if (EntityManager *em = owner.GetEntityManager())
-        {
-            if (auto *tc = em->GetComponent<TransformComponent>(owner.GetID()))
-            {
-                tc->Transform.Position.x -= static_cast<float>(addLeft) * TileSize.x;
-                tc->Transform.Position.y -= static_cast<float>(addBottom) * TileSize.y;
-            }
-        }
-    }
-
-    m_CollidersDirty = true;
-    return true;
+    return false;
 }
 
 TEVector2 TilemapComponent::GridToWorldCenter(int gx, int gy, const TEMatrix4 &worldModel) const
@@ -695,7 +785,7 @@ void TilemapComponent::RebuildColliders()
     }
     m_GeneratedColliderEntities.Clear();
 
-    if (!AutoColliders || GridWidth <= 0 || GridHeight <= 0)
+    if (!AutoColliders)
     {
         m_CollidersDirty = false;
         return;
@@ -703,29 +793,52 @@ void TilemapComponent::RebuildColliders()
 
     TERef<TileSetAsset> tileSet = TileSetHandle != 0 ? AssetManager::GetAsset<TileSetAsset>(TileSetHandle) : nullptr;
 
-    size_t total = static_cast<size_t>(GridWidth * GridHeight);
-    TEArray<bool> solid;
-    TEArray<bool> visited;
-    solid.Resize(total);
-    visited.Resize(total);
-    for (size_t i = 0; i < total; ++i)
-    {
-        solid[i] = false;
-        visited[i] = false;
-    }
-
-    // Combine solid cells across all collidable layers
+    // Collect all unique chunk keys that have collidable tiles
+    TESet<int64_t> activeChunkKeys;
     for (size_t l = 0; l < m_Layers.Num(); ++l)
     {
-        const auto &layer = m_Layers[l];
-        if (!layer.bIsCollidable)
+        if (!m_Layers[l].bIsCollidable)
             continue;
-
-        for (int y = 0; y < GridHeight; ++y)
+        for (const auto &[key, chunk] : m_Layers[l].Chunks)
         {
-            for (int x = 0; x < GridWidth; ++x)
+            if (chunk.NonEmptyCount > 0)
             {
-                TileData tile = GetTileOnLayer(l, x, y);
+                activeChunkKeys.Add(key);
+            }
+        }
+    }
+
+    // Per-chunk greedy 2D rectangle merging
+    int rectIdx = 0;
+    TEFixedArray<bool, kTilemapChunkArea> solid;
+    TEFixedArray<bool, kTilemapChunkArea> visited;
+
+    for (int64_t chunkKey : activeChunkKeys)
+    {
+        int32_t cx = 0, cy = 0;
+        UnpackChunkKey(chunkKey, cx, cy);
+        const int baseX = cx * kTilemapChunkSize;
+        const int baseY = cy * kTilemapChunkSize;
+
+        for (size_t i = 0; i < static_cast<size_t>(kTilemapChunkArea); ++i)
+        {
+            solid[i] = false;
+            visited[i] = false;
+        }
+
+        for (size_t l = 0; l < m_Layers.Num(); ++l)
+        {
+            const auto &layer = m_Layers[l];
+            if (!layer.bIsCollidable)
+                continue;
+
+            const TileChunk *chunk = layer.Chunks.Find(chunkKey);
+            if (!chunk || chunk->NonEmptyCount == 0)
+                continue;
+
+            for (size_t i = 0; i < static_cast<size_t>(kTilemapChunkArea); ++i)
+            {
+                const TileData &tile = chunk->Tiles[i];
                 if (tile.TileID < 0)
                     continue;
 
@@ -739,80 +852,79 @@ void TilemapComponent::RebuildColliders()
                 }
                 if (isTileSolid)
                 {
-                    solid[static_cast<size_t>(y * GridWidth + x)] = true;
+                    solid[i] = true;
                 }
             }
         }
-    }
 
-    // Greedy 2D rectangle merging
-    int rectIdx = 0;
-    for (int y = 0; y < GridHeight; ++y)
-    {
-        for (int x = 0; x < GridWidth; ++x)
+        for (int ly = 0; ly < kTilemapChunkSize; ++ly)
         {
-            size_t idx = static_cast<size_t>(y * GridWidth + x);
-            if (!solid[idx] || visited[idx])
-                continue;
-
-            int w = 1;
-            while (x + w < GridWidth)
+            for (int lx = 0; lx < kTilemapChunkSize; ++lx)
             {
-                size_t nextIdx = static_cast<size_t>(y * GridWidth + (x + w));
-                if (!solid[nextIdx] || visited[nextIdx])
-                    break;
-                ++w;
-            }
+                size_t idx = static_cast<size_t>(ly * kTilemapChunkSize + lx);
+                if (!solid[idx] || visited[idx])
+                    continue;
 
-            int h = 1;
-            bool canExpand = true;
-            while (y + h < GridHeight && canExpand)
-            {
-                for (int dx = 0; dx < w; ++dx)
+                int w = 1;
+                while (lx + w < kTilemapChunkSize)
                 {
-                    size_t checkIdx = static_cast<size_t>((y + h) * GridWidth + (x + dx));
-                    if (!solid[checkIdx] || visited[checkIdx])
-                    {
-                        canExpand = false;
+                    size_t nextIdx = static_cast<size_t>(ly * kTilemapChunkSize + (lx + w));
+                    if (!solid[nextIdx] || visited[nextIdx])
                         break;
+                    ++w;
+                }
+
+                int h = 1;
+                bool canExpand = true;
+                while (ly + h < kTilemapChunkSize && canExpand)
+                {
+                    for (int dx = 0; dx < w; ++dx)
+                    {
+                        size_t checkIdx = static_cast<size_t>((ly + h) * kTilemapChunkSize + (lx + dx));
+                        if (!solid[checkIdx] || visited[checkIdx])
+                        {
+                            canExpand = false;
+                            break;
+                        }
+                    }
+                    if (canExpand)
+                        ++h;
+                }
+
+                for (int dy = 0; dy < h; ++dy)
+                {
+                    for (int dx = 0; dx < w; ++dx)
+                    {
+                        visited[static_cast<size_t>((ly + dy) * kTilemapChunkSize + (lx + dx))] = true;
                     }
                 }
-                if (canExpand)
-                    ++h;
-            }
 
-            for (int dy = 0; dy < h; ++dy)
-            {
-                for (int dx = 0; dx < w; ++dx)
+                EntityID childID = em->CreateEntity();
+                auto *tag = em->AddComponent<TagComponent>(childID);
+                if (tag)
+                    tag->Tag = "__TileCollider_" + TEString::FromInt(rectIdx++);
+
+                auto *tc = em->GetComponent<TransformComponent>(childID);
+                if (tc)
                 {
-                    visited[static_cast<size_t>((y + dy) * GridWidth + (x + dx))] = true;
+                    tc->Parent = owner.GetID();
+                    tc->Transform.Position = TEVector((baseX + lx + w * 0.5f) * TileSize.x,
+                                                      (baseY + ly + h * 0.5f) * TileSize.y, 0.0f);
                 }
+
+                auto *box = em->AddComponent<BoxColliderComponent>(childID);
+                if (box)
+                {
+                    box->Size = TEVector2(w * TileSize.x, h * TileSize.y);
+                }
+
+                if (auto *ownerTC = em->GetComponent<TransformComponent>(owner.GetID()))
+                {
+                    ownerTC->Children.Add(childID);
+                }
+
+                m_GeneratedColliderEntities.Add(childID);
             }
-
-            EntityID childID = em->CreateEntity();
-            auto *tag = em->AddComponent<TagComponent>(childID);
-            if (tag)
-                tag->Tag = "__TileCollider_" + TEString::FromInt(rectIdx++);
-
-            auto *tc = em->GetComponent<TransformComponent>(childID);
-            if (tc)
-            {
-                tc->Parent = owner.GetID();
-                tc->Transform.Position = TEVector((x + w * 0.5f) * TileSize.x, (y + h * 0.5f) * TileSize.y, 0.0f);
-            }
-
-            auto *box = em->AddComponent<BoxColliderComponent>(childID);
-            if (box)
-            {
-                box->Size = TEVector2(w * TileSize.x, h * TileSize.y);
-            }
-
-            if (auto *ownerTC = em->GetComponent<TransformComponent>(owner.GetID()))
-            {
-                ownerTC->Children.Add(childID);
-            }
-
-            m_GeneratedColliderEntities.Add(childID);
         }
     }
 
@@ -824,18 +936,23 @@ bool TilemapComponent::LoadFromTMX(const TEString &tmxFilePath)
     if (!TEFileSystem::Exists(tmxFilePath) || m_Layers.empty())
         return false;
 
-    // Simple TMX CSV/plain parser
+    const int width = Max(1, GridWidth);
     return TEFileSystem::ForEachLine(tmxFilePath,
-                                     [this](const TEString &line)
+                                     [this, width](const TEString &line)
                                      {
                                          TEString trimmed = line.Trim();
                                          if (trimmed.StartsWith("data: "))
                                          {
                                              auto numbers = trimmed.Mid(6).Split(",");
-                                             for (size_t i = 0; i < numbers.Num() && i < m_Layers[0].Tiles.Num(); ++i)
+                                             for (size_t i = 0; i < numbers.Num(); ++i)
                                              {
                                                  int id = numbers[i].Trim().ToInt() - 1;
-                                                 m_Layers[0].Tiles[i].TileID = id;
+                                                 if (id >= 0)
+                                                 {
+                                                     int gx = static_cast<int>(i) % width;
+                                                     int gy = static_cast<int>(i) / width;
+                                                     SetTileOnLayer(0, gx, gy, id);
+                                                 }
                                              }
                                          }
                                          return true;
@@ -843,23 +960,37 @@ bool TilemapComponent::LoadFromTMX(const TEString &tmxFilePath)
 }
 
 void TilemapComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel,
-                                const TERef<Material> &material) const
+                                const TERef<Material> & /*material*/) const
 {
-    if (!renderer)
+    if (!renderer || TileSize.x <= 0.0001f || TileSize.y <= 0.0001f)
         return;
-
-    // Draw grid wireframe bounds in editor
-    float totalW = static_cast<float>(GridWidth) * TileSize.x;
-    float totalH = static_cast<float>(GridHeight) * TileSize.y;
-    TEVector2 gridCenter(totalW * 0.5f, totalH * 0.5f);
-    TEVector4 centerWorld = worldModel * TEVector4(gridCenter.x, gridCenter.y, 0.0f, 1.0f);
-    renderer->DrawRectOutline(TEVector2(centerWorld.x, centerWorld.y), TEVector2(totalW, totalH), 0.03f,
-                              TEColor(0.3f, 0.7f, 1.0f, 0.55f));
 
     TERef<TileSetAsset> tileSet = TileSetHandle != 0 ? AssetManager::GetAsset<TileSetAsset>(TileSetHandle) : nullptr;
     TERef<Texture> atlasTex = (tileSet && tileSet->GetTextureAtlasHandle() != 0)
                                   ? AssetManager::GetAsset<Texture>(tileSet->GetTextureAtlasHandle())
                                   : nullptr;
+
+    // Compute camera frustum culling range in tile & chunk coordinates
+    TEVector2 worldMin(0.0f, 0.0f);
+    TEVector2 worldMax(0.0f, 0.0f);
+    bool hasCullBounds = renderer->GetVisibleWorldBounds(worldMin, worldMax);
+    int visMinTX = 0, visMinTY = 0, visMaxTX = 0, visMaxTY = 0;
+    int visMinCX = 0, visMinCY = 0, visMaxCX = 0, visMaxCY = 0;
+    if (hasCullBounds)
+    {
+        TEVector4 origin4 = worldModel * TEVector4(0.0f, 0.0f, 0.0f, 1.0f);
+        TEVector2 tilemapOrigin(origin4.x, origin4.y);
+        GetVisibleTileRange(worldMin, worldMax, tilemapOrigin, visMinTX, visMinTY, visMaxTX, visMaxTY);
+        // 1-tile safety margin for rotated/scaled transforms
+        visMinTX -= 1;
+        visMinTY -= 1;
+        visMaxTX += 1;
+        visMaxTY += 1;
+        visMinCX = FloorDivChunk(visMinTX);
+        visMinCY = FloorDivChunk(visMinTY);
+        visMaxCX = FloorDivChunk(visMaxTX);
+        visMaxCY = FloorDivChunk(visMaxTY);
+    }
 
     // Sort layer indices ascending by ZIndex
     TEArray<size_t> order;
@@ -875,22 +1006,42 @@ void TilemapComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMode
             return a < b;
         });
 
-    for (size_t idx = 0; idx < order.Num(); ++idx)
+    auto renderChunk = [&](const TileChunk &chunk, int32_t cx, int32_t cy, const TEColor &layerTint)
     {
-        const auto &layer = m_Layers[order[idx]];
-        if (!layer.bIsVisible)
-            continue;
+        if (chunk.NonEmptyCount == 0)
+            return;
 
-        TEColor layerTint(1.0f, 1.0f, 1.0f, layer.Opacity);
+        const int baseX = cx * kTilemapChunkSize;
+        const int baseY = cy * kTilemapChunkSize;
+        int lyStart = 0;
+        int lyEnd = kTilemapChunkSize - 1;
+        int lxStart = 0;
+        int lxEnd = kTilemapChunkSize - 1;
 
-        for (int y = 0; y < GridHeight; ++y)
+        if (hasCullBounds)
         {
-            for (int x = 0; x < GridWidth; ++x)
+            if (baseX + lxStart < visMinTX)
+                lxStart = visMinTX - baseX;
+            if (baseX + lxEnd > visMaxTX)
+                lxEnd = visMaxTX - baseX;
+            if (baseY + lyStart < visMinTY)
+                lyStart = visMinTY - baseY;
+            if (baseY + lyEnd > visMaxTY)
+                lyEnd = visMaxTY - baseY;
+            if (lxStart > lxEnd || lyStart > lyEnd)
+                return;
+        }
+
+        for (int ly = lyStart; ly <= lyEnd; ++ly)
+        {
+            for (int lx = lxStart; lx <= lxEnd; ++lx)
             {
-                TileData tile = GetTileOnLayer(order[idx], x, y);
+                const TileData &tile = chunk.Tiles[static_cast<size_t>(ly * kTilemapChunkSize + lx)];
                 if (tile.TileID < 0)
                     continue;
 
+                const int x = baseX + lx;
+                const int y = baseY + ly;
                 TEVector2 tilePos(x * TileSize.x + TileSize.x * 0.5f, y * TileSize.y + TileSize.y * 0.5f);
                 TEVector4 tileWorldPos = worldModel * TEVector4(tilePos.x, tilePos.y, 0.0f, 1.0f);
                 float rotRad = static_cast<float>(tile.RotationSteps & 3) * (3.14159265f * 0.5f);
@@ -946,6 +1097,57 @@ void TilemapComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMode
                 }
             }
         }
+    };
+
+    for (size_t idx = 0; idx < order.Num(); ++idx)
+    {
+        const auto &layer = m_Layers[order[idx]];
+        if (!layer.bIsVisible || layer.Chunks.IsEmpty())
+            continue;
+
+        TEColor layerTint(1.0f, 1.0f, 1.0f, layer.Opacity);
+
+        if (hasCullBounds)
+        {
+            const int64_t visChunkW = static_cast<int64_t>(visMaxCX) - static_cast<int64_t>(visMinCX) + 1;
+            const int64_t visChunkH = static_cast<int64_t>(visMaxCY) - static_cast<int64_t>(visMinCY) + 1;
+            const bool iterateVisibleGrid =
+                (visChunkW > 0 && visChunkH > 0 && visChunkW * visChunkH <= static_cast<int64_t>(layer.Chunks.Num()));
+
+            if (iterateVisibleGrid)
+            {
+                for (int cy = visMinCY; cy <= visMaxCY; ++cy)
+                {
+                    for (int cx = visMinCX; cx <= visMaxCX; ++cx)
+                    {
+                        if (const TileChunk *chunk = layer.Chunks.Find(PackChunkKey(cx, cy)))
+                        {
+                            renderChunk(*chunk, cx, cy, layerTint);
+                        }
+                    }
+                }
+            }
+            else
+            {
+                for (const auto &[key, chunk] : layer.Chunks)
+                {
+                    int32_t cx = 0, cy = 0;
+                    UnpackChunkKey(key, cx, cy);
+                    if (cx < visMinCX || cx > visMaxCX || cy < visMinCY || cy > visMaxCY)
+                        continue;
+                    renderChunk(chunk, cx, cy, layerTint);
+                }
+            }
+        }
+        else
+        {
+            for (const auto &[key, chunk] : layer.Chunks)
+            {
+                int32_t cx = 0, cy = 0;
+                UnpackChunkKey(key, cx, cy);
+                renderChunk(chunk, cx, cy, layerTint);
+            }
+        }
     }
 }
 
@@ -953,28 +1155,16 @@ bool TilemapComponent::GetVisibleTileRange(const TEVector2 &worldMin, const TEVe
                                            const TEVector2 &tilemapOrigin, int &outMinX, int &outMinY, int &outMaxX,
                                            int &outMaxY) const
 {
-    if (GridWidth <= 0 || GridHeight <= 0 || TileSize.x <= 0.0f || TileSize.y <= 0.0f)
+    if (TileSize.x <= 0.0001f || TileSize.y <= 0.0001f)
     {
         outMinX = outMinY = 0;
         outMaxX = outMaxY = -1;
         return false;
     }
 
-    int minX = static_cast<int>(Floor((worldMin.x - tilemapOrigin.x) / TileSize.x));
-    int minY = static_cast<int>(Floor((worldMin.y - tilemapOrigin.y) / TileSize.y));
-    int maxX = static_cast<int>(Floor((worldMax.x - tilemapOrigin.x) / TileSize.x));
-    int maxY = static_cast<int>(Floor((worldMax.y - tilemapOrigin.y) / TileSize.y));
-
-    if (maxX < 0 || maxY < 0 || minX >= GridWidth || minY >= GridHeight)
-    {
-        outMinX = outMinY = 0;
-        outMaxX = outMaxY = -1;
-        return false;
-    }
-
-    outMinX = minX < 0 ? 0 : minX;
-    outMinY = minY < 0 ? 0 : minY;
-    outMaxX = maxX >= GridWidth ? GridWidth - 1 : maxX;
-    outMaxY = maxY >= GridHeight ? GridHeight - 1 : maxY;
+    outMinX = static_cast<int>(Floor((worldMin.x - tilemapOrigin.x) / TileSize.x));
+    outMinY = static_cast<int>(Floor((worldMin.y - tilemapOrigin.y) / TileSize.y));
+    outMaxX = static_cast<int>(Floor((worldMax.x - tilemapOrigin.x) / TileSize.x));
+    outMaxY = static_cast<int>(Floor((worldMax.y - tilemapOrigin.y) / TileSize.y));
     return outMinX <= outMaxX && outMinY <= outMaxY;
 }

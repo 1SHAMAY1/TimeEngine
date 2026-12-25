@@ -612,6 +612,23 @@ void EditorLayer::PasteSelectedEntities()
                 dstTrans->Transform.Position.y += 10.0f;
             }
         }
+
+        if (auto *srcTilemap = em.GetComponent<TilemapComponent>(srcEntity))
+        {
+            if (auto *dstTilemap = em.AddComponent<TilemapComponent>(newEntity))
+            {
+                dstTilemap->TileSize = srcTilemap->TileSize;
+                dstTilemap->AutoColliders = srcTilemap->AutoColliders;
+                dstTilemap->TileSetHandle = srcTilemap->TileSetHandle;
+                dstTilemap->MaterialHandle = srcTilemap->MaterialHandle;
+                dstTilemap->GetLayersMutable() = srcTilemap->GetLayers();
+                dstTilemap->MarkCollidersDirty();
+                if (dstTilemap->AutoColliders)
+                {
+                    dstTilemap->RebuildColliders();
+                }
+            }
+        }
         newSelection.push_back(newEntity);
     }
 

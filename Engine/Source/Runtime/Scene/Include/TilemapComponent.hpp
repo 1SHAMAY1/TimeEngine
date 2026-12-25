@@ -5,7 +5,12 @@
 #include "TComponent.hpp"
 #include "MathUtils.hpp"
 #include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TEMap.hpp"
+#include "EngineTypes/TEPlumbing.hpp"
 #include "EngineTypes/TEString.hpp"
+
+static constexpr int kTilemapChunkSize = 16;
+static constexpr int kTilemapChunkArea = kTilemapChunkSize * kTilemapChunkSize;
 
 struct TileData
 {
@@ -15,6 +20,20 @@ struct TileData
     int RotationSteps = 0; // 0=0 deg, 1=90 deg, 2=180 deg, 3=270 deg
 };
 
+struct TileChunk
+{
+    TEFixedArray<TileData, kTilemapChunkArea> Tiles;
+    uint16_t NonEmptyCount = 0;
+
+    TileChunk()
+    {
+        for (size_t i = 0; i < static_cast<size_t>(kTilemapChunkArea); ++i)
+        {
+            Tiles[i] = TileData{};
+        }
+    }
+};
+
 struct TilemapLayer
 {
     TEString Name = "Layer";
@@ -22,7 +41,7 @@ struct TilemapLayer
     float Opacity = 1.0f;
     bool bIsVisible = true;
     bool bIsCollidable = true;
-    TEArray<TileData> Tiles;
+    TEMap<int64_t, TileChunk> Chunks;
 };
 
 TE_CLASS(Component, DisplayName = "Tilemap Component")
@@ -43,6 +62,29 @@ public:
 
     virtual void OnAttach() override;
     virtual void Tick(float deltaTime) override;
+
+    // Sparse Chunk Coordinate Helpers
+    static int FloorDivChunk(int coord)
+    {
+        return (coord >= 0) ? (coord / kTilemapChunkSize)
+                            : -(((-coord) + kTilemapChunkSize - 1) / kTilemapChunkSize);
+    }
+    static int FloorModChunk(int coord)
+    {
+        int r = coord % kTilemapChunkSize;
+        return (r < 0) ? (r + kTilemapChunkSize) : r;
+    }
+    static int64_t PackChunkKey(int32_t cx, int32_t cy)
+    {
+        return static_cast<int64_t>((static_cast<uint64_t>(static_cast<uint32_t>(cx)) << 32) |
+                                    static_cast<uint64_t>(static_cast<uint32_t>(cy)));
+    }
+    static void UnpackChunkKey(int64_t key, int32_t &outCX, int32_t &outCY)
+    {
+        uint64_t u = static_cast<uint64_t>(key);
+        outCX = static_cast<int32_t>(static_cast<uint32_t>(u >> 32));
+        outCY = static_cast<int32_t>(static_cast<uint32_t>(u & 0xFFFFFFFFu));
+    }
 
     // Multi-Layer Management
     size_t GetLayerCount() const { return m_Layers.Num(); }
@@ -65,7 +107,7 @@ public:
     void ClearTile(int x, int y);
     void ClearAll();
 
-    // Multi-Layer Explicit Tile Operations
+    // Multi-Layer Explicit Tile Operations (Infinite Sparse Coordinates)
     void SetTileOnLayer(size_t layerIndex, int x, int y, int tileID, bool flipH = false, bool flipV = false,
                         int rotationSteps = 0);
     TileData GetTileOnLayer(size_t layerIndex, int x, int y) const;
@@ -79,11 +121,12 @@ public:
     void StampProp(size_t layerIndex, int anchorX, int anchorY, int propID, const class TileSetAsset *tileSet);
     bool TileBelongsToTerrain(int tileID, int terrainID, const class TileSetAsset *tileSet) const;
 
-    // Frustum / Viewport Culling Helper
+    // Frustum / Viewport Culling & Bounds Helpers
     bool GetVisibleTileRange(const TEVector2 &worldMin, const TEVector2 &worldMax, const TEVector2 &tilemapOrigin,
                              int &outMinX, int &outMinY, int &outMaxX, int &outMaxY) const;
+    bool GetPopulatedTileBounds(size_t layerIndex, int &outMinX, int &outMinY, int &outMaxX, int &outMaxY) const;
 
-    // Coordinate Helpers
+    // Coordinate Helpers (Infinite)
     bool WorldToGrid(const TEVector2 &worldPos, const TEMatrix4 &worldModel, int &outX, int &outY) const;
     bool WorldToGridUnclamped(const TEVector2 &worldPos, const TEMatrix4 &worldModel, int &outX, int &outY) const;
     bool ExpandToInclude(int gx, int gy, int &outShiftX, int &outShiftY);
@@ -99,7 +142,7 @@ public:
 
     const TEArray<TilemapLayer> &GetLayers() const { return m_Layers; }
     TEArray<TilemapLayer> &GetLayersMutable() { return m_Layers; }
-    const TEArray<TileData> &GetTiles() const; // Compatibility with legacy single-layer callers
+    const TEArray<TileData> &GetTiles() const; // Legacy compatibility
 
     // External Map Import
     bool LoadFromTMX(const TEString &tmxFilePath);

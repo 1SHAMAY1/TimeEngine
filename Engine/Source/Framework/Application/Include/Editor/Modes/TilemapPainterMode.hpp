@@ -4,6 +4,7 @@
 #include "Editor/History/IEditorCommand.hpp"
 #include "TilemapComponent.hpp"
 #include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TEMap.hpp"
 #include "EngineTypes/TEString.hpp"
 
 class TileSetAsset;
@@ -91,9 +92,11 @@ public:
 
 private:
     TilemapComponent *ResolveTargetTilemap(EditorLayer *editor, EntityID &outEntityID) const;
+    void DrawTargetTilemapPicker(EditorLayer *editor, const TERef<Scene> &scene, EntityID &inOutTargetEntity,
+                                 TilemapComponent *&inOutTilemap);
     void DrawToolStrip();
     void DrawBrushTransformBar();
-    void DrawLayersList(TilemapComponent *tilemap);
+    void DrawLayersList(TilemapComponent *tilemap, const TERef<Scene> &scene);
     void DrawTilesPalette(const TERef<TileSetAsset> &tileSet, const TERef<Texture> &atlasTex);
     void DrawTerrainPalette(const TERef<TileSetAsset> &tileSet, const TERef<Texture> &atlasTex);
     void DrawPropsPalette(const TERef<TileSetAsset> &tileSet, const TERef<Texture> &atlasTex);
@@ -101,6 +104,7 @@ private:
 
     TilemapBrushTool m_ActiveTool = TilemapBrushTool::Brush;
     size_t m_ActiveLayer = 0;
+    EntityID m_LastTargetEntity = 0;
     int m_SelectedTileID = 0;
     int m_SelectedTerrainID = 0;
     int m_SelectedPropID = 0;
@@ -124,5 +128,5 @@ private:
     int m_LastPaintedX = -99999;
     int m_LastPaintedY = -99999;
     size_t m_StrokeLayerIndex = 0;
-    TEArray<TileData> m_StrokeBeforeSnapshot;
+    TEMap<int64_t, TileChunk> m_StrokeBeforeChunks;
 };

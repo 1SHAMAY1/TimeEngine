@@ -503,8 +503,8 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     bool isOverOverlayUI = isOverLeftPill || isOverRightPill;
 
     // ── Left-Click Entity Selection Raycast ───────────────────────────────────
-    if (editor->IsViewportHovered() && !editor->IsGizmoDragging() && !isGizmoHovered && !isOverOverlayUI &&
-        TimeGUI::IsMouseClicked(0))
+    if (!isTilemapPainterActive && editor->IsViewportHovered() && !editor->IsGizmoDragging() && !isGizmoHovered &&
+        !isOverOverlayUI && TimeGUI::IsMouseClicked(0))
     {
         if (mousePos.x >= vpMin.x && mousePos.x <= vpMin.x + vpSize.x && mousePos.y >= vpMin.y &&
             mousePos.y <= vpMin.y + vpSize.y)

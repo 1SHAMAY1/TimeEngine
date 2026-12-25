@@ -34,8 +34,68 @@ Renderer2D::~Renderer2D() {}
 
 void Renderer2D::BeginFrame(const TEMatrix4 &viewProjection)
 {
+    m_ViewProjection = viewProjection;
+    m_HasViewProjection = true;
     m_Batcher.SetViewProjection(viewProjection);
     m_Batcher.Begin();
+}
+
+bool Renderer2D::GetVisibleWorldBounds(TEVector2 &outMin, TEVector2 &outMax) const
+{
+    if (!m_HasViewProjection)
+        return false;
+
+    const float w0 = m_ViewProjection[0].w;
+    const float w1 = m_ViewProjection[1].w;
+    const float w3 = m_ViewProjection[3].w;
+    if (Abs(w0) > 1e-5f || Abs(w1) > 1e-5f || Abs(w3 - 1.0f) > 1e-3f)
+        return false;
+
+    const float a = m_ViewProjection[0].x;
+    const float b = m_ViewProjection[1].x;
+    const float c = m_ViewProjection[0].y;
+    const float d = m_ViewProjection[1].y;
+    const float tx = m_ViewProjection[3].x;
+    const float ty = m_ViewProjection[3].y;
+
+    const float det = a * d - b * c;
+    if (Abs(det) < 1e-8f)
+        return false;
+
+    const float invDet = 1.0f / det;
+    const TEVector2 ndcCorners[4] = {
+        TEVector2(-1.0f, -1.0f),
+        TEVector2(1.0f, -1.0f),
+        TEVector2(1.0f, 1.0f),
+        TEVector2(-1.0f, 1.0f),
+    };
+
+    bool initialized = false;
+    for (int i = 0; i < 4; ++i)
+    {
+        const float rx = ndcCorners[i].x - tx;
+        const float ry = ndcCorners[i].y - ty;
+        const float wx = (rx * d - b * ry) * invDet;
+        const float wy = (a * ry - rx * c) * invDet;
+        if (!initialized)
+        {
+            outMin = TEVector2(wx, wy);
+            outMax = TEVector2(wx, wy);
+            initialized = true;
+        }
+        else
+        {
+            if (wx < outMin.x)
+                outMin.x = wx;
+            if (wy < outMin.y)
+                outMin.y = wy;
+            if (wx > outMax.x)
+                outMax.x = wx;
+            if (wy > outMax.y)
+                outMax.y = wy;
+        }
+    }
+    return initialized;
 }
 
 void Renderer2D::Submit(const TERef<VertexArray> &vao, const TERef<Material> &material, const TEMatrix4 &transform,

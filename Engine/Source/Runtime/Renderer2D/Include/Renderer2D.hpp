@@ -84,9 +84,12 @@ public:
     // Stats
     void ResetStats();
     Statistics GetStats() const;
+    bool GetVisibleWorldBounds(TEVector2 &outMin, TEVector2 &outMax) const;
 
 private:
     RenderBatcher m_Batcher;
+    TEMatrix4 m_ViewProjection = TEMatrix4(1.0f);
+    bool m_HasViewProjection = false;
 
     TERef<VertexArray> m_UnitQuadVAO;
     TERef<Material> m_Light2DMaterial;
