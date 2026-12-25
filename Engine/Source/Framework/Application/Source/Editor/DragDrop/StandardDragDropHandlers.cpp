@@ -29,7 +29,7 @@ bool SceneViewportDropHandler::CanHandle(const DragDropContext &context, const D
         return false;
 
     TEString path = payload.AsString();
-    return DragDropManager::ValidateExtension(path, ".tescene");
+    return DragDropManager::ValidateExtension(path, ".teasset") && AssetRegistry::MatchesAssetType(path, "Scene");
 }
 
 TEString SceneViewportDropHandler::GetTooltipText(const DragDropContext &context, const DragDropPayload &payload) const

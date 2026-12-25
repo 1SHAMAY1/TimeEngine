@@ -3,6 +3,8 @@
 #include "Application.hpp"
 #include "SceneManager.hpp"
 #include "InputSystem.hpp"
+#include "InputRouter.hpp"
+#include "ClientUINavigationProcessor.hpp"
 #include "KeyCodes.hpp"
 #include "Log.h"
 #include "Project/Project.hpp"
@@ -55,6 +57,19 @@ void RuntimeLayer::OnAttach()
         activeScene->OnRuntimeStart();
     }
 
+    // Standalone runtime: register Client UI navigation and capture full window as gameplay surface
+    InputRouter &router = InputRouter::Get();
+    router.RegisterProcessor(CreateRef<ClientUINavigationProcessor>());
+    Application &app = Application::Get();
+    InputSurface surface;
+    surface.Min = {0.0f, 0.0f};
+    surface.Size = {static_cast<float>(app.GetWindow().GetWidth()), static_cast<float>(app.GetWindow().GetHeight())};
+    surface.IsHovered = true;
+    surface.IsFocused = true;
+    surface.IsGameplayActive = true;
+    surface.IsCaptured = true;
+    router.SetActiveSurface(surface);
+
     TE_CORE_INFO("RuntimeLayer::OnAttach finished.");
 }
 
@@ -66,6 +81,8 @@ void RuntimeLayer::OnDetach()
     {
         activeScene->OnRuntimeStop();
     }
+    InputRouter::Get().UnregisterProcessor("ClientUINavigationProcessor");
+    InputRouter::Get().ReleaseSurfaceCapture();
     m_Renderer2D = nullptr;
 }
 
@@ -77,10 +94,19 @@ void RuntimeLayer::OnUpdate(Timestep ts)
     if (dt <= 0.0f)
         dt = 1.0f / 60.0f;
 
-    // 1. Tick Input Mapping System
-    InputSystem::Get().Update(dt);
+    // 1. Begin InputRouter frame & publish full-window gameplay surface
+    InputRouter &router = InputRouter::Get();
+    router.BeginFrame();
+    Application &app = Application::Get();
+    InputSurface surface = router.GetActiveSurface();
+    surface.Min = {0.0f, 0.0f};
+    surface.Size = {static_cast<float>(app.GetWindow().GetWidth()), static_cast<float>(app.GetWindow().GetHeight())};
+    surface.IsGameplayActive = true;
+    surface.IsCaptured = true;
+    router.SetActiveSurface(surface);
+    router.Tick(dt);
 
-    // 2. Tick Active Scene Logic & Physics
+    // 2. Tick Active Scene Logic, InputSystem, Physics & Viewport UI Widgets
     auto activeScene = SceneManager::Get().GetActiveScene();
     if (activeScene && activeScene->IsRuntimeRunning())
     {
@@ -114,6 +140,9 @@ void RuntimeLayer::OnTimeGUIRender()
 
 void RuntimeLayer::OnEvent(Event &event)
 {
+    if (InputRouter::Get().DispatchEvent(event))
+        return;
+
     EventDispatcher dispatcher(event);
     dispatcher.Dispatch<WindowResizeEvent>(
         [](WindowResizeEvent &e)

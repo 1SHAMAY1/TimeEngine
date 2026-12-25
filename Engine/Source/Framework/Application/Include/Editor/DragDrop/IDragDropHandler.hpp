@@ -14,7 +14,7 @@ public:
     /// Target context identifier (e.g. "Viewport", "Inspector", "SceneHierarchy", "ContentBrowser", or "*")
     virtual TEString GetSupportedTargetContext() const = 0;
 
-    /// Comma-delimited list of accepted extensions (e.g. ".png,.jpg", ".tescene") or "*" for all
+    /// Comma-delimited list of accepted extensions (e.g. ".png,.jpg", ".teasset") or "*" for all
     virtual TEString GetSupportedExtensions() const { return "*"; }
 
     /// Priority order: higher numbers execute first, allowing plugins to override core handlers cleanly

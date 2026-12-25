@@ -580,8 +580,8 @@ void ProjectHubLayer::CreateProject(const TEString &name, const TEString &path, 
     TEFileSystem::CreateDirectories(projectPath / "Assets" / "Scenes");
     TEFileSystem::CreateDirectories(projectPath / "Scripts");
 
-    // Create default MainScene.tescene
-    TEString mainScenePath = projectPath / "Assets" / "Scenes" / "MainScene.tescene";
+    // Create default MainScene.teasset
+    TEString mainScenePath = projectPath / "Assets" / "Scenes" / "MainScene.teasset";
     auto mainScene = CreateRef<Scene>();
     mainScene->SetName("MainScene");
     mainScene->SetAssetPath(mainScenePath);
@@ -594,7 +594,7 @@ void ProjectHubLayer::CreateProject(const TEString &name, const TEString &path, 
     ProjectConfig &config = newProject->GetConfig();
     config.Name = name;
     config.AssetDirectory = "Assets";
-    config.StartScene = "Assets/Scenes/MainScene.tescene";
+    config.StartScene = "Assets/Scenes/MainScene.teasset";
     if (!thumbnailPath.IsEmpty())
         config.ThumbnailPath = thumbnailPath;
 

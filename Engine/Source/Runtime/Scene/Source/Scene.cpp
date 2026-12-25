@@ -50,7 +50,7 @@ bool Scene::Save()
     if (path.empty())
     {
         // New / Untitled scene -> Prompt in-engine visual file browser dialog
-        EditorUtils::OpenFileBrowser("Save Scene As", "Save", GetName(), ".tescene", true,
+        EditorUtils::OpenFileBrowser("Save Scene As", "Save", GetName(), ".teasset", true,
                                      [self = shared_from_this()](const TEString &chosenPath)
                                      {
                                          self->SetAssetPath(chosenPath);
@@ -107,7 +107,7 @@ bool Scene::Save()
 
 Scene::Scene() : m_Name("Untitled Scene"), m_Handle(0)
 {
-    SetIcon("Resources/Editor/Icons/Assets/Core/SceneIcon.png", {64.0f, 64.0f}, ".tescene");
+    SetIcon("Resources/Editor/Icons/Assets/Core/SceneIcon.png", {64.0f, 64.0f}, ".teasset");
     for (const auto &pair : ComponentRegistry::Get().GetComponents())
     {
         auto factory = pair.second.Factory;
@@ -118,7 +118,7 @@ Scene::Scene() : m_Name("Untitled Scene"), m_Handle(0)
 
 Scene::Scene(const TEString &name) : m_Name(name), m_Handle(0)
 {
-    SetIcon("Resources/Editor/Icons/Assets/Core/SceneIcon.png", {64.0f, 64.0f}, ".tescene");
+    SetIcon("Resources/Editor/Icons/Assets/Core/SceneIcon.png", {64.0f, 64.0f}, ".teasset");
     for (const auto &pair : ComponentRegistry::Get().GetComponents())
     {
         auto factory = pair.second.Factory;
@@ -300,11 +300,11 @@ void Scene::ReorderEntity(Entity entityToMove, Entity targetEntity, bool insertA
 void Scene::OnContentBrowserCreate(const TEString &path)
 {
     TEString baseName = "NewScene";
-    TEString finalPath = path / (baseName + ".tescene");
+    TEString finalPath = path / (baseName + ".teasset");
     int counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
-        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".tescene");
+        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
     }
 
     auto newScene = CreateRef<Scene>();

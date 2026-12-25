@@ -81,7 +81,7 @@ void PluginsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             TimeGUI::EndCombo();
         }
 
-        TimeGUI::Checkbox("Generate starter ComponentSchema (.teasset, auto-Inspector & .tescene ready)",
+        TimeGUI::Checkbox("Generate starter ComponentSchema (.teasset, auto-Inspector & Scene ready)",
                           &m_IncludeStarterComp);
 
         if (EditorUtils::SuccessIconButton("Create & Enable Plugin", "UI/AddIcon", TEVector2(190.0f, 28.0f)))

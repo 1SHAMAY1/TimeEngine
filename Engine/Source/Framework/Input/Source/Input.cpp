@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "Input.hpp"
+#include "InputRouter.hpp"
 
 #include "TimeGUI.hpp"
 #include <GLFW/glfw3.h>
@@ -11,6 +12,11 @@ TEMap<KeyCode, InputState> Input::s_KeyStates;
 TEMap<MouseCode, InputState> Input::s_MouseStates;
 float Input::s_MouseScrollX = 0.0f;
 float Input::s_MouseScrollY = 0.0f;
+float Input::s_LastMouseX = 0.0f;
+float Input::s_LastMouseY = 0.0f;
+float Input::s_MouseDeltaX = 0.0f;
+float Input::s_MouseDeltaY = 0.0f;
+bool Input::s_HasLastMouse = false;
 bool Input::s_MouseButtonDown[3] = {false, false, false};
 bool Input::s_MouseButtonUp[3] = {false, false, false};
 
@@ -42,9 +48,54 @@ float Input::GetMouseY()
 
 TEPair<float, float> Input::GetMousePosition()
 {
+    if (!s_Window)
+        return {0.0f, 0.0f};
     double x, y;
     glfwGetCursorPos(static_cast<GLFWwindow *>(s_Window), &x, &y);
     return {(float)x, (float)y};
+}
+
+bool Input::IsGameplayKeyPressed(KeyCode key)
+{
+    InputRouter &router = InputRouter::Get();
+    if (!router.CanGameplayReceiveKeyboard() || router.IsKeyConsumed(key))
+        return false;
+    return IsKeyPressed(key);
+}
+
+bool Input::IsGameplayMouseButtonPressed(MouseCode button)
+{
+    InputRouter &router = InputRouter::Get();
+    if (!router.CanGameplayReceiveMouse() || router.IsMouseButtonConsumed(button))
+        return false;
+    return IsMouseButtonPressed(button);
+}
+
+bool Input::GetGameplayMouseButtonDown(int button)
+{
+    InputRouter &router = InputRouter::Get();
+    if (!router.CanGameplayReceiveMouse() || router.IsMouseButtonConsumed(static_cast<MouseCode>(button)))
+        return false;
+    return GetMouseButtonDown(button);
+}
+
+TEVector2 Input::GetViewportMousePosition()
+{
+    auto [rx, ry] = GetMousePosition();
+    const InputSurface &surface = InputRouter::Get().GetActiveSurface();
+    if (surface.IsGameplayActive && surface.IsValid())
+    {
+        return surface.ScreenToLocal(TEVector2(rx, ry));
+    }
+    return TEVector2(rx, ry);
+}
+
+MouseDelta Input::GetViewportMouseDelta()
+{
+    InputRouter &router = InputRouter::Get();
+    if (!router.CanGameplayReceiveMouse() || router.GetEffectivePolicy().IgnoreLookInput)
+        return MouseDelta(0.0f, 0.0f);
+    return MouseDelta(s_MouseDeltaX, s_MouseDeltaY);
 }
 
 void Input::SetCursorLockMode(ECursorLockMode mode)
@@ -170,6 +221,24 @@ void Input::Update(float deltaTime)
     {
         if (pair.second.IsPressed)
             pair.second.DurationHeld += deltaTime;
+    }
+
+    if (s_Window)
+    {
+        auto [mx, my] = GetMousePosition();
+        if (s_HasLastMouse)
+        {
+            s_MouseDeltaX = mx - s_LastMouseX;
+            s_MouseDeltaY = my - s_LastMouseY;
+        }
+        else
+        {
+            s_MouseDeltaX = 0.0f;
+            s_MouseDeltaY = 0.0f;
+            s_HasLastMouse = true;
+        }
+        s_LastMouseX = mx;
+        s_LastMouseY = my;
     }
 }
 

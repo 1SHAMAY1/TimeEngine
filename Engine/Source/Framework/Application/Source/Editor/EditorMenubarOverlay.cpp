@@ -41,7 +41,7 @@ void FileMenubarOverlay::RegisterMenubarItems(TERef<EditorLayer> editor)
     {
         auto createScenePrompt = [editor]()
         {
-            EditorUtils::OpenFileBrowser("Create New Scene", "Create", "NewScene", ".tescene", true,
+            EditorUtils::OpenFileBrowser("Create New Scene", "Create", "NewScene", ".teasset", true,
                                          [editor](const TEString &chosenPath)
                                          {
                                              auto newScene = CreateRef<Scene>();
@@ -104,7 +104,7 @@ void FileMenubarOverlay::RegisterMenubarItems(TERef<EditorLayer> editor)
         auto scene = editor->GetActiveScene();
         if (scene)
         {
-            EditorUtils::OpenFileBrowser("Save Scene As", "Save", scene->GetName(), ".tescene", true,
+            EditorUtils::OpenFileBrowser("Save Scene As", "Save", scene->GetName(), ".teasset", true,
                                          [scene](const TEString &chosenPath)
                                          {
                                              scene->SetAssetPath(chosenPath);

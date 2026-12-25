@@ -13,6 +13,8 @@ public:
 
     void Update(float deltaTime);
 
+    static float EvaluateMapping(const ActionKeyMapping &mapping, float extraDeadzone = 0.0f);
+
     void SetRemapper(TERef<InputRemapper> remapper) { m_Remapper = remapper; }
 
     // Internally used by components to register themselves

@@ -13,6 +13,8 @@
 #include "RendererAPI.hpp"
 #include "TimeGUI.hpp"
 #include "UIWidget.hpp"
+#include "InputRouter.hpp"
+#include "Editor/Viewport/IViewportClient.hpp"
 #include "StickyNoteComponent.hpp"
 #include "EditorMode.hpp"
 #include "Editor/DragDrop/DragDropManager.hpp"
@@ -32,7 +34,7 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     if (activeScene && !activeScene->GetName().empty())
     {
         sceneTitle = activeScene->GetName();
-        if (sceneTitle.EndsWith(".tescene"))
+        if (sceneTitle.EndsWith(".teasset"))
             sceneTitle = sceneTitle.Left(sceneTitle.Length() - 8);
     }
     TEString windowTitle = sceneTitle + "###Viewport";
@@ -83,6 +85,27 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
     editor->SetViewportPos(vpMin);
 
+    TERef<IViewportClient> viewportClient = editor->GetActiveViewportClient();
+    const bool wantsGrid = viewportClient ? viewportClient->WantsEditorGrid() : true;
+    const bool wantsGizmos = viewportClient ? viewportClient->WantsEditorGizmos() : true;
+    const bool wantsOverlays = viewportClient ? viewportClient->WantsEditorOverlays() : true;
+    const bool isGameplayViewport = viewportClient ? viewportClient->IsGameplayViewport() : false;
+
+    // Publish InputSurface bounds to InputRouter
+    InputSurface surface;
+    surface.Min = vpMin;
+    surface.Size = vpSize;
+    surface.IsHovered = editor->IsViewportHovered();
+    surface.IsFocused = editor->IsViewportFocused();
+    surface.IsGameplayActive = isGameplayViewport;
+    InputRouter::Get().SetActiveSurface(surface);
+    surface = InputRouter::Get().GetActiveSurface();
+
+    if (viewportClient && editor->IsViewportHovered() && TimeGUI::IsMouseClicked(0) && !TimeGUI::IsAnyItemHovered())
+    {
+        viewportClient->OnViewportClicked(surface);
+    }
+
     TEVector camPos = editor->GetCameraPosition();
     float camZoom = editor->GetCameraZoom();
 
@@ -90,16 +113,22 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     {
         if (hasValidTexture)
         {
-            EditorUtils::DrawInfinite2DGrid(dl, vpMin, vpSize, TEVector2(camPos.x, camPos.y), camZoom);
+            if (wantsGrid)
+            {
+                EditorUtils::DrawInfinite2DGrid(dl, vpMin, vpSize, TEVector2(camPos.x, camPos.y), camZoom);
+            }
         }
         else
         {
             dl.AddRectFilled(vpMin, vpMin + vpSize, 0xFF181818);
         }
 
-        if (EditorMode *activeMode = EditorModeRegistry::GetActiveMode())
+        if (wantsOverlays)
         {
-            activeMode->OnViewportOverlayRender(editor.get(), vpMin, vpSize);
+            if (EditorMode *activeMode = EditorModeRegistry::GetActiveMode())
+            {
+                activeMode->OnViewportOverlayRender(editor.get(), vpMin, vpSize);
+            }
         }
     }
 
@@ -108,7 +137,7 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         (EditorModeRegistry::GetActiveMode() && EditorModeRegistry::GetActiveMode()->GetName() == "Tilemap Painter");
 
     // ── Interactive Transform Gizmo for Selected Entity ───────────────────────
-    if (!isTilemapPainterActive && activeScene && editor->GetGizmoType() != EditorLayer::GizmoType::None)
+    if (wantsGizmos && !isTilemapPainterActive && activeScene && editor->GetGizmoType() != EditorLayer::GizmoType::None)
     {
         const auto &selected = editor->GetSelectedEntities();
         if (!selected.empty())
@@ -848,11 +877,18 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         activeMode->OnViewportSplitViewRender(editor.get(), vpMin, vpSize);
     }
 
-    // ── Render Viewport UI Widgets in Play Mode ─────────────────────────────
-    if (editor->GetSceneState() == EditorLayer::SceneState::Play && vpSize.x > 0.0f && vpSize.y > 0.0f)
+    // ── Delegate Viewport Overlays & Client UI to active IViewportClient ───
+    if (vpSize.x > 0.0f && vpSize.y > 0.0f)
     {
-        TimeGUI::SetCursorScreenPos(vpMin);
-        UIWidget::DrawViewportWidgets();
+        if (viewportClient)
+        {
+            viewportClient->OnRenderViewportOverlays(dl, InputRouter::Get().GetActiveSurface());
+        }
+        else if (editor->GetSceneState() == EditorLayer::SceneState::Play)
+        {
+            TimeGUI::SetCursorScreenPos(vpMin);
+            UIWidget::DrawViewportWidgets();
+        }
     }
 
     TimeGUI::End();

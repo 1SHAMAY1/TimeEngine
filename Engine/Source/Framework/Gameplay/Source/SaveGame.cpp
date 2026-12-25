@@ -39,6 +39,7 @@ bool SaveGame::SaveToFile(const TEString &path)
     Timestamp = TECast<uint64_t>(TETimePoint::Now().TicksNanoseconds / 1000000000LL);
 
     TEString content;
+    content += "SaveGame: " + (SlotName.IsEmpty() ? m_Name : SlotName) + "\n";
     content += "[TimeEngine.SaveGame]\n";
     content += "Version=" + TEString::FromInt(TECast<int>(Version)) + "\n";
     content += "SlotName=" + SlotName + "\n";

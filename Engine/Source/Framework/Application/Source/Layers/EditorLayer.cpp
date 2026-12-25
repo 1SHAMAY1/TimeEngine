@@ -33,6 +33,10 @@
 #include "Editor/UIIconAtlas.hpp"
 #include "ViewportOverlayRegistry.hpp"
 #include "Input.hpp"
+#include "InputRouter.hpp"
+#include "ClientUINavigationProcessor.hpp"
+#include "Editor/Viewport/EditorViewportClient.hpp"
+#include "Editor/Viewport/GameViewportClient.hpp"
 #include "ShortcutManager.hpp"
 #include "Framebuffer.hpp"
 #include "RenderCommand.hpp"
@@ -114,14 +118,14 @@ void EditorLayer::OnAttach()
                 startScenePath = Project::GetProjectDirectory() / relStartScene;
         }
 
-        // If StartScene not found or empty, ensure Assets/Scenes/MainScene.tescene exists
+        // If StartScene not found or empty, ensure Assets/Scenes/MainScene.teasset exists
         if (startScenePath.empty() || !TEFileSystem::Exists(startScenePath))
         {
             TEString scenesDir = Project::GetAssetDirectory() / "Scenes";
             if (!TEFileSystem::Exists(scenesDir))
                 TEFileSystem::CreateDirectories(scenesDir);
 
-            TEString mainScenePath = scenesDir / "MainScene.tescene";
+            TEString mainScenePath = scenesDir / "MainScene.teasset";
             if (!TEFileSystem::Exists(mainScenePath))
             {
                 auto defaultMain = CreateRef<Scene>();
@@ -132,7 +136,7 @@ void EditorLayer::OnAttach()
                 serializer.Serialize(mainScenePath);
             }
 
-            Project::GetActiveConfig().StartScene = "Assets/Scenes/MainScene.tescene";
+            Project::GetActiveConfig().StartScene = "Assets/Scenes/MainScene.teasset";
             TEString projFile = Project::GetProjectDirectory() / (Project::GetActiveConfig().Name + ".teproj");
             Project::SaveActive(projFile);
             startScenePath = mainScenePath;
@@ -161,6 +165,12 @@ void EditorLayer::OnAttach()
     // Connect universal shortcut listener
     ShortcutManager::AddListener("EditorLayer", [this](const TEString &shortcutId) { return OnShortcut(shortcutId); });
 
+    // Initialize decentralized InputRouter processors and polymorphic ViewportClients
+    InputRouter::Get().RegisterProcessor(CreateRef<ClientUINavigationProcessor>());
+    m_EditorViewportClient = CreateRef<EditorViewportClient>();
+    m_GameViewportClient = CreateRef<GameViewportClient>(false);
+    SetActiveViewportClient(m_EditorViewportClient);
+
     PopulateOverlaysAndPanels();
 
     if (Application::Get().IsAutoPlayRequested())
@@ -176,6 +186,13 @@ void EditorLayer::OnDetach()
 {
     TE_CORE_INFO("EditorLayer::OnDetach processing...");
     ShortcutManager::RemoveListener("EditorLayer");
+    if (m_ActiveViewportClient)
+    {
+        m_ActiveViewportClient->OnDeactivate();
+        m_ActiveViewportClient.reset();
+    }
+    InputRouter::Get().UnregisterProcessor("ClientUINavigationProcessor");
+    InputRouter::Get().ReleaseSurfaceCapture();
 
     // Cleanly release all savables and asset editor tabs before static deinitialization
     AssetEditorRegistry::Clear();
@@ -213,9 +230,20 @@ void EditorLayer::OnUpdate(Timestep ts)
     if (dt <= 0.0f || dt > 0.05f)
         dt = 0.016f; // Clamp / default
 
-    // Ensure framebuffers are properly created and resized before UI draw list generation
-    UpdateCamera(dt);
-    HandleViewportInput();
+    InputRouter &router = InputRouter::Get();
+    router.BeginFrame();
+    router.Tick(dt);
+
+    if (router.CanEditorViewportReceiveInput())
+    {
+        UpdateCamera(dt);
+        HandleViewportInput();
+    }
+
+    if (m_ActiveViewportClient)
+    {
+        m_ActiveViewportClient->OnUpdate(dt, router.GetActiveSurface());
+    }
 
     // Tick universal auto-save
     EditorSaveManager::OnUpdate(dt);
@@ -377,6 +405,30 @@ void EditorLayer::OnEvent(Event &event)
 {
     EventDispatcher dispatcher(event);
     dispatcher.Dispatch<WindowCloseEvent>(TE_BIND_EVENT_FN(EditorLayer::OnWindowClose));
+    if (event.Handled())
+        return;
+
+    // Route through decentralized priority-ordered InputRouter
+    InputRouter &router = InputRouter::Get();
+    if (router.DispatchEvent(event))
+        return;
+
+    // Escape fallback releases PIE viewport capture if Client UI didn't consume it
+    if (router.GetActiveSurface().IsGameplayActive && router.IsSurfaceCaptured())
+    {
+        dispatcher.Dispatch<KeyPressedEvent>(
+            [&](KeyPressedEvent &e)
+            {
+                if (!e.IsRepeat() && e.GetKeyCode() == Key::Escape)
+                {
+                    router.ReleaseSurfaceCapture();
+                    return true;
+                }
+                return false;
+            });
+        return;
+    }
+
     dispatcher.Dispatch<KeyPressedEvent>(TE_BIND_EVENT_FN(EditorLayer::OnKeyPressed));
     dispatcher.Dispatch<MouseButtonPressedEvent>(TE_BIND_EVENT_FN(EditorLayer::OnMouseButtonPressed));
     dispatcher.Dispatch<MouseScrolledEvent>(TE_BIND_EVENT_FN(EditorLayer::OnMouseScrolled));
@@ -512,7 +564,7 @@ void EditorLayer::UpdateCamera(float dt)
 
 bool EditorLayer::OnMouseScrolled(MouseScrolledEvent &e)
 {
-    if (m_ViewportHovered)
+    if (m_ViewportHovered && InputRouter::Get().CanEditorViewportReceiveInput())
     {
         m_CameraZoom -= e.GetYOffset() * (m_CameraZoom * 0.1f);
         if (m_CameraZoom < 0.05f)
@@ -709,6 +761,20 @@ void EditorLayer::ProcessDeletionQueues()
         m_ActiveScene->MarkDirty(true);
 }
 
+void EditorLayer::SetActiveViewportClient(TERef<IViewportClient> client)
+{
+    if (m_ActiveViewportClient == client)
+        return;
+
+    if (m_ActiveViewportClient)
+        m_ActiveViewportClient->OnDeactivate();
+
+    m_ActiveViewportClient = client;
+
+    if (m_ActiveViewportClient)
+        m_ActiveViewportClient->OnActivate();
+}
+
 void EditorLayer::OnScenePlay()
 {
     if (m_SceneState == SceneState::Play)
@@ -723,6 +789,7 @@ void EditorLayer::OnScenePlay()
         SceneManager::Get().SetActiveScene(m_ActiveScene);
         m_ActiveScene->OnRuntimeStart();
     }
+    SetActiveViewportClient(m_GameViewportClient);
 }
 
 void EditorLayer::OnSceneSimulate()
@@ -739,6 +806,7 @@ void EditorLayer::OnSceneSimulate()
         SceneManager::Get().SetActiveScene(m_ActiveScene);
         m_ActiveScene->OnRuntimeStart();
     }
+    SetActiveViewportClient(m_EditorViewportClient);
 }
 
 void EditorLayer::OnScenePause()
@@ -762,6 +830,7 @@ void EditorLayer::OnSceneStop()
         return;
 
     m_SceneState = SceneState::Edit;
+    SetActiveViewportClient(m_EditorViewportClient);
     if (m_ActiveScene && m_RuntimeScene)
     {
         m_ActiveScene->OnRuntimeStop();

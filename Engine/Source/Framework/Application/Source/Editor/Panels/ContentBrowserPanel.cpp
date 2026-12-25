@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "Editor/Panels/ContentBrowserPanel.hpp"
 #include "AssetManager.hpp"
+#include "AssetRegistry.hpp"
 #include "Project/Project.hpp"
 #include "SceneSerializer.hpp"
 #include "AssetEditorRegistry.hpp"
@@ -449,7 +450,7 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 {
                     if (m_ActiveCategoryFilter == "Scenes")
                     {
-                        if (ext != ".tescene")
+                        if (!AssetRegistry::MatchesAssetType(filePath, "Scene"))
                             continue;
                     }
                     else
@@ -460,16 +461,17 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                     }
                 }
 
+                bool isScene = AssetRegistry::MatchesAssetType(filePath, "Scene");
                 UITileItem item;
                 item.ID = filePath;
                 item.Title = stem;
                 item.Subtitle =
                     registeredEditor ? registeredEditor->GetAssetType() : EditorUtils::GetAssetTypeLabel(filePath);
                 item.BadgeText = ext.IsEmpty() ? "FILE" : ext.Mid(1);
-                item.BadgeColor = (ext == ".tescene") ? TEVector4(0.25f, 0.55f, 0.90f, 1.0f)
-                                                      : (registeredEditor ? TEVector4(0.25f, 0.75f, 0.55f, 1.0f)
-                                                                          : TEVector4(0.45f, 0.48f, 0.55f, 1.0f));
-                if (ext == ".tescene")
+                item.BadgeColor = isScene ? TEVector4(0.25f, 0.55f, 0.90f, 1.0f)
+                                          : (registeredEditor ? TEVector4(0.25f, 0.75f, 0.55f, 1.0f)
+                                                              : TEVector4(0.45f, 0.48f, 0.55f, 1.0f));
+                if (isScene)
                 {
                     item.CustomDrawIcon = [](TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
                     {
@@ -584,11 +586,12 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             if (!isEngineAsset)
                 continue;
 
+            bool isScene = AssetRegistry::MatchesAssetType(filePath, "Scene");
             if (m_ActiveCategoryFilter != "All")
             {
                 if (m_ActiveCategoryFilter == "Scenes")
                 {
-                    if (ext != ".tescene")
+                    if (!isScene)
                         continue;
                 }
                 else
@@ -613,7 +616,7 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 isDirty = true;
             item.IsDirty = isDirty;
 
-            if (ext == ".tescene")
+            if (isScene)
             {
                 item.BadgeColor = TEVector4(0.25f, 0.55f, 0.90f, 1.0f);
                 item.CustomDrawIcon = [](TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
@@ -665,7 +668,7 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             {
                 NavigateTo(fullPath, true);
             }
-            else if (fullPath.EndsWith(".tescene"))
+            else if (AssetRegistry::MatchesAssetType(fullPath, "Scene"))
             {
                 auto loadSceneAction = [editor, fullPath]()
                 {
@@ -770,7 +773,7 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 {
                     NavigateTo(m_SelectedPath, true);
                 }
-                else if (m_SelectedPath.EndsWith(".tescene"))
+                else if (AssetRegistry::MatchesAssetType(m_SelectedPath, "Scene"))
                 {
                     TEString pathToOpen = m_SelectedPath;
                     auto loadSceneAction = [editor, pathToOpen]()
@@ -940,13 +943,13 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
             TimeGUI::Separator();
 
-            if (TimeGUI::MenuItem("Scene (.tescene)"))
+            if (TimeGUI::MenuItem("Scene (.teasset)"))
             {
                 EditorUtils::FileBrowserConfig config;
                 config.Title = "Create Scene";
                 config.ActionButtonText = "Create";
                 config.DefaultFilename = "NewScene";
-                config.FilterExtension = ".tescene";
+                config.FilterExtension = ".teasset";
                 config.AllowFilenameInput = true;
                 config.InitialDirectory = m_CurrentDirectory;
 

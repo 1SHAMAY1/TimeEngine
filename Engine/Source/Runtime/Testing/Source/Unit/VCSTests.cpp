@@ -44,7 +44,7 @@ public:
         st.BehindCount = 1;
 
         VCSFileItem item;
-        item.RelativePath = "Assets/Scenes/TestScene.tescene";
+        item.RelativePath = "Assets/Scenes/TestScene.teasset";
         item.WorkingStatus = EVCSFileStatus::Modified;
         item.StagedStatus = EVCSFileStatus::Unmodified;
         item.IsStaged = false;
@@ -250,7 +250,7 @@ TE_TEST_CASE(VCSSuite, GitPorcelainV2_Parser)
         "1 M. N... 100644 100644 100644 e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 "
         "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 Source/Player.hpp\n"
         "? Assets/Textures/NewSprite.png\n"
-        "u UU N... 100644 100644 100644 100644 e69de29 e69de29 e69de29 Assets/Scenes/Main.tescene\n";
+        "u UU N... 100644 100644 100644 100644 e69de29 e69de29 e69de29 Assets/Scenes/Main.teasset\n";
 
     VCSStatusResult status = GitVCSProvider::ParsePorcelainV2(syntheticPorcelain);
 
@@ -276,7 +276,7 @@ TE_TEST_CASE(VCSSuite, GitPorcelainV2_Parser)
     TE_CHECK_EQ(static_cast<int>(status.ChangedFiles[2].WorkingStatus), static_cast<int>(EVCSFileStatus::Untracked));
 
     // File 4: Conflicted
-    TE_CHECK_EQ(status.ChangedFiles[3].RelativePath, "Assets/Scenes/Main.tescene");
+    TE_CHECK_EQ(status.ChangedFiles[3].RelativePath, "Assets/Scenes/Main.teasset");
     TE_CHECK(status.ChangedFiles[3].IsConflicted);
 }
 

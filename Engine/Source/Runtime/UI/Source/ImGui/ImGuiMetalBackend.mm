@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "ImGuiMetalBackend.hpp"
+#include "Renderer/Metal/MetalRendererAPI.hpp"
 #include "Log.h"
 
 #import <Metal/Metal.h>
@@ -47,6 +48,7 @@ bool ImGuiMetalBackend::Init(void *nativeWindow)
                 s_MetalLayer = [CAMetalLayer layer];
                 s_MetalLayer.device = s_MetalDevice;
                 s_MetalLayer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+                s_MetalLayer.framebufferOnly = NO;
                 int fbW = 0, fbH = 0;
                 glfwGetFramebufferSize(s_Window, &fbW, &fbH);
                 if (fbW > 0 && fbH > 0)
@@ -76,6 +78,7 @@ void ImGuiMetalBackend::Shutdown()
     if (m_Initialized)
     {
         @autoreleasepool {
+            MetalRendererAPI::SetCurrentDrawableTexture(nullptr, nullptr);
             ImGui_ImplMetal_Shutdown();
             s_DummyTexture = nil;
             s_CommandQueue = nil;
@@ -143,6 +146,7 @@ void ImGuiMetalBackend::RenderDrawData(void *drawData)
         ImGui_ImplMetal_RenderDrawData(data, commandBuffer, renderEncoder);
 
         [renderEncoder endEncoding];
+        MetalRendererAPI::SetCurrentDrawableTexture((__bridge void *)drawable.texture, (__bridge void *)commandBuffer);
         [commandBuffer presentDrawable:drawable];
         [commandBuffer commit];
     }

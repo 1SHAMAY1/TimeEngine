@@ -1,11 +1,52 @@
 #include "PreRequisites.h"
 #include "InputSystem.hpp"
 #include "Input.hpp"
+#include "InputRouter.hpp"
 
 InputSystem &InputSystem::Get()
 {
     static InputSystem instance;
     return instance;
+}
+
+float InputSystem::EvaluateMapping(const ActionKeyMapping &mapping, float extraDeadzone)
+{
+    const InputRouter &router = InputRouter::Get();
+    const InputPolicy &policy = router.GetEffectivePolicy();
+    float rawValue = 0.0f;
+
+    if (mapping.BindingType == EInputBindingType::Keyboard)
+    {
+        rawValue = Input::IsGameplayKeyPressed(static_cast<KeyCode>(mapping.Code)) ? 1.0f : 0.0f;
+    }
+    else if (mapping.BindingType == EInputBindingType::MouseButton)
+    {
+        if (Input::IsGameplayMouseButtonPressed(static_cast<MouseCode>(mapping.Code)) ||
+            Input::GetGameplayMouseButtonDown(static_cast<int>(mapping.Code)))
+        {
+            rawValue = 1.0f;
+        }
+    }
+    else if (mapping.BindingType == EInputBindingType::MouseAxis)
+    {
+        if (!router.CanGameplayReceiveMouse() || policy.IgnoreLookInput)
+            return 0.0f;
+
+        if (mapping.Code == 0)
+            rawValue = Input::GetViewportMousePosition().x;
+        else if (mapping.Code == 1)
+            rawValue = Input::GetViewportMousePosition().y;
+        else if (mapping.Code == 2)
+            rawValue = Input::GetMouseScrollDelta().y;
+    }
+
+    const float effectiveDeadzone = Max(extraDeadzone, mapping.Modifier.Deadzone);
+    if (Abs(rawValue) < effectiveDeadzone)
+        rawValue = 0.0f;
+    if (mapping.Modifier.ScaleNegate)
+        rawValue = -rawValue;
+
+    return rawValue * mapping.Modifier.Multiplier;
 }
 
 void InputSystem::AddMappingContext(TERef<InputMappingContext> context, int priority)
@@ -49,6 +90,11 @@ void InputSystem::UnregisterComponent(InputComponent *component) { m_Components.
 
 void InputSystem::Update(float deltaTime)
 {
+    (void)deltaTime;
+    InputRouter &router = InputRouter::Get();
+    if (!router.CanGameplayReceiveKeyboard() && !router.CanGameplayReceiveMouse())
+        return;
+
     for (const auto &cp : m_Contexts)
     {
         if (!cp.Context)
@@ -59,38 +105,45 @@ void InputSystem::Update(float deltaTime)
             if (mapping.Action.Name.empty())
                 continue;
 
-            KeyCode key = static_cast<KeyCode>(mapping.Code);
-            if (m_Remapper)
+            ActionKeyMapping effectiveMapping = mapping;
+            if (mapping.BindingType == EInputBindingType::Keyboard && m_Remapper)
             {
-                key = m_Remapper->GetKey(cp.Context->ContextName, mapping.Action.Name, key);
+                effectiveMapping.Code = m_Remapper->GetKey(cp.Context->ContextName, mapping.Action.Name,
+                                                           static_cast<KeyCode>(mapping.Code));
             }
 
-            bool isPressed = Input::IsKeyPressed(key);
-            InputActionValue val;
+            const float evalVal = EvaluateMapping(effectiveMapping);
+            const bool isActive = Abs(evalVal) > 0.0f;
+            if (!isActive)
+                continue;
 
+            InputActionValue val;
             switch (mapping.Action.ValueType)
             {
             case EInputActionValueType::Digital:
-                val = InputActionValue(isPressed);
+                val = InputActionValue(evalVal > 0.5f || evalVal < -0.5f);
                 break;
             case EInputActionValueType::Axis1D:
-                val = InputActionValue(isPressed ? 1.0f : 0.0f);
+                val = InputActionValue(evalVal);
                 break;
             case EInputActionValueType::Axis2D:
-                val = InputActionValue(isPressed ? TEVector2(1.0f, 0.0f) : TEVector2(0.0f, 0.0f));
+                val = InputActionValue(TEVector2(evalVal, 0.0f));
                 break;
             }
 
-            if (isPressed)
+            for (auto *comp : m_Components)
             {
-                for (auto *comp : m_Components)
+                if (comp)
                 {
-                    if (comp)
-                    {
-                        comp->ExecuteAction(mapping.Action, val);
-                    }
+                    comp->ExecuteAction(mapping.Action, val);
                 }
             }
+
+            // Higher-priority contexts consume matched keyboard/mouse bindings
+            if (effectiveMapping.BindingType == EInputBindingType::Keyboard)
+                router.ConsumeKey(static_cast<KeyCode>(effectiveMapping.Code));
+            else if (effectiveMapping.BindingType == EInputBindingType::MouseButton)
+                router.ConsumeMouseButton(static_cast<MouseCode>(effectiveMapping.Code));
         }
     }
 }

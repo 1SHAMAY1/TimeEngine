@@ -9,7 +9,7 @@ public:
     /// Unique identifier for this savable instance (e.g., file path or system key)
     virtual TEString GetSavableID() const = 0;
 
-    /// Human-readable display name (e.g. "MainLevel.tescene", "PlayerController.teasset")
+    /// Human-readable display name (e.g. "MainLevel.teasset", "PlayerController.teasset")
     virtual TEString GetSavableDisplayName() const = 0;
 
     /// Category / Asset Type string (e.g. "Scene", "Script", "Sprite", "Material", "Layout", "Project")

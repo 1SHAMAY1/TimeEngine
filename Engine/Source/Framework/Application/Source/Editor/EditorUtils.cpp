@@ -305,8 +305,7 @@ TEString EditorUtils::FormatFileSize(uintmax_t bytes)
 
 TEString EditorUtils::GetAssetTypeLabel(const TEString &path)
 {
-    TEString ext = path.GetExtension();
-    if (ext.Equals(".tescene", ESearchCase::IgnoreCase))
+    if (AssetRegistry::MatchesAssetType(path, "Scene"))
         return "Scene";
 
     auto editor = AssetEditorRegistry::GetEditorForPath(path);
@@ -318,8 +317,7 @@ TEString EditorUtils::GetAssetTypeLabel(const TEString &path)
 
 bool EditorUtils::IsKnownAssetExtension(const TEString &path)
 {
-    TEString ext = path.GetExtension();
-    if (ext.Equals(".tescene", ESearchCase::IgnoreCase))
+    if (AssetRegistry::MatchesAssetType(path, "Scene"))
         return true;
 
     return AssetEditorRegistry::GetEditorForPath(path) != nullptr;
@@ -371,7 +369,7 @@ bool EditorUtils::QuickSaveScene(TERef<EditorLayer> editor)
     if (!editor || !editor->GetActiveScene())
         return false;
 
-    TEString scenePath = Project::GetProjectDirectory() / "Scenes" / "Untitled.tescene";
+    TEString scenePath = Project::GetProjectDirectory() / "Scenes" / "Untitled.teasset";
 
     SceneSerializer serializer(editor->GetActiveScene());
     serializer.Serialize(scenePath);
@@ -1052,8 +1050,7 @@ void EditorUtils::OpenFileBrowser(const FileBrowserConfig &config,
         startDir = TEFileSystem::GetCurrentWorkingDirectory();
 
     TEString scenesDir = startDir / "Scenes";
-    if (s_CurrentBrowserConfig.FilterExtension.Equals(".tescene", ESearchCase::IgnoreCase) &&
-        TEFileSystem::Exists(scenesDir))
+    if (s_CurrentBrowserConfig.Title.Contains("Scene") && TEFileSystem::Exists(scenesDir))
         s_BrowserCurrentDir = scenesDir;
     else
         s_BrowserCurrentDir = startDir;

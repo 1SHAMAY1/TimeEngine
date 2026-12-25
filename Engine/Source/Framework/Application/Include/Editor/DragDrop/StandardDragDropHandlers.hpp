@@ -4,14 +4,14 @@
 #include "Editor/DragDrop/IDragDropHandler.hpp"
 
 // -----------------------------------------------------------------------------
-// Scene Viewport Drop Handler: Handles .tescene drops onto Viewport
+// Scene Viewport Drop Handler: Handles Scene .teasset drops onto Viewport
 // -----------------------------------------------------------------------------
 class TE_API SceneViewportDropHandler : public IDragDropHandler
 {
 public:
     TEString GetSupportedPayloadType() const override { return TE_DND_ASSET_PATH; }
     TEString GetSupportedTargetContext() const override { return DragDropTargetContext::Viewport; }
-    TEString GetSupportedExtensions() const override { return ".tescene"; }
+    TEString GetSupportedExtensions() const override { return ".teasset"; }
     int GetPriority() const override { return 10; }
 
     bool CanHandle(const DragDropContext &context, const DragDropPayload &payload) const override;

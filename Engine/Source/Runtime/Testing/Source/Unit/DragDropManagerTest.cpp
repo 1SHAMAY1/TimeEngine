@@ -133,7 +133,7 @@ TE_TEST_CASE(DragDropManager, SinglePathEncodingDecoding)
 TE_TEST_CASE(DragDropManager, BatchPathArrayEncodingDecoding)
 {
     TEArray<TEString> paths;
-    paths.Add("Assets/Scenes/Main.tescene");
+    paths.Add("Assets/Scenes/Main.teasset");
     paths.Add("Assets/Textures/Player.png");
     paths.Add("Assets/Audio/BGM/Track_01.wav");
     paths.Add("Assets/Prefabs/Enemy_Boss_v2.teprefab");
@@ -143,7 +143,7 @@ TE_TEST_CASE(DragDropManager, BatchPathArrayEncodingDecoding)
 
     auto decoded = DragDropManager::DecodeStringArray(encoded.GetData(), encoded.Size());
     TE_CHECK_EQ(decoded.Size(), 4);
-    TE_CHECK_EQ(decoded[0], "Assets/Scenes/Main.tescene");
+    TE_CHECK_EQ(decoded[0], "Assets/Scenes/Main.teasset");
     TE_CHECK_EQ(decoded[1], "Assets/Textures/Player.png");
     TE_CHECK_EQ(decoded[2], "Assets/Audio/BGM/Track_01.wav");
     TE_CHECK_EQ(decoded[3], "Assets/Prefabs/Enemy_Boss_v2.teprefab");
@@ -185,7 +185,7 @@ TE_TEST_CASE(DragDropManager, ExtensionValidationSingleAndMulti)
 {
     TE_CHECK(DragDropManager::ValidateExtension("Player.png", ".png"));
     TE_CHECK(DragDropManager::ValidateExtension("Player.PNG", ".png"));
-    TE_CHECK(!DragDropManager::ValidateExtension("Player.png", ".tescene"));
+    TE_CHECK(!DragDropManager::ValidateExtension("Player.png", ".teasset"));
 
     TE_CHECK(DragDropManager::ValidateExtension("icon.jpg", ".png,.jpg,.jpeg,.tga"));
     TE_CHECK(DragDropManager::ValidateExtension("texture.TGA", ".png,.jpg,.jpeg,.tga"));

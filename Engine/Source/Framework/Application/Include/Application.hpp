@@ -103,6 +103,8 @@ private:
     bool m_AutoPlay = false;
     TEString m_RecordOutputPath;
     uint32_t m_RecordFps = 60;
+    TEScope<class VideoRecorder> m_VideoRecorder;
+    TEArray<uint8> m_RecordPixels;
     uint32_t m_QuitAfterFrames = 0;
     uint32_t m_TotalFramesRendered = 0;
 

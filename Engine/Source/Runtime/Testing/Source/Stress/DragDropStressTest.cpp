@@ -17,7 +17,7 @@ TE_STRESS_TEST_CASE(DragDropStress, PayloadEncodingBenchmark)
     TEArray<TEString> samplePaths;
     for (int i = 0; i < 50; ++i)
     {
-        samplePaths.Add("Assets/Subfolder/Path_Number_" + TEString::FromInt(i) + "/AssetFile.tescene");
+        samplePaths.Add("Assets/Subfolder/Path_Number_" + TEString::FromInt(i) + "/AssetFile.teasset");
     }
 
     TE_BENCHMARK("Encode_Decode_50_Paths", 10000,

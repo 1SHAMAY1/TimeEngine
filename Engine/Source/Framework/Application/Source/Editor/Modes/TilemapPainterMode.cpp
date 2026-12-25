@@ -822,7 +822,7 @@ void TilemapPainterMode::OnViewportSplitViewRender(EditorLayer *editor, const TE
                        TimeGUIWindowFlags_NoMove | TimeGUIWindowFlags_NoResize | TimeGUIWindowFlags_NoCollapse))
     {
         TEString headerTitle = scene ? ("Tilemap Painter: " + scene->GetName()) : TEString("Tilemap Painter");
-        if (headerTitle.EndsWith(".tescene"))
+        if (headerTitle.EndsWith(".teasset"))
             headerTitle = headerTitle.Left(headerTitle.Length() - 8);
         TimeGUI::TextColored(TEVector4(0.35f, 0.70f, 1.0f, 1.0f), "%s", headerTitle.c_str());
         TimeGUI::Separator();

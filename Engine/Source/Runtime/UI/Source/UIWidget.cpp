@@ -573,3 +573,5 @@ void UIWidget::UpdateViewportWidgets(float dt)
 }
 
 void UIWidget::ClearViewportWidgets() { s_ViewportWidgets.Clear(); }
+
+const TEArray<TERef<UIWidget>> &UIWidget::GetViewportWidgets() { return s_ViewportWidgets; }

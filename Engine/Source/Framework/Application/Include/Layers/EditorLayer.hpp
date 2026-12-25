@@ -9,6 +9,7 @@
 #include "ViewportOverlayRegistry.hpp"
 #include "GameplayUtils.hpp"
 #include "Layers/Layer.hpp"
+#include "Editor/Viewport/IViewportClient.hpp"
 
 class TE_API EditorLayer : public Layer
 {
@@ -51,6 +52,8 @@ public:
     void SetActiveScene(TERef<Scene> scene);
     TERef<class Framebuffer> GetFramebuffer() const { return m_Framebuffer; }
     TERef<class Framebuffer> GetLightMapFramebuffer() const { return m_LightMapFramebuffer; }
+    TERef<IViewportClient> GetActiveViewportClient() const { return m_ActiveViewportClient; }
+    void SetActiveViewportClient(TERef<IViewportClient> client);
     TEVector2 GetViewportPos() const { return m_ViewportPos; }
     void SetViewportPos(const TEVector2 &pos) { m_ViewportPos = pos; }
     bool IsViewportFocused() const { return m_ViewportFocused; }
@@ -178,5 +181,10 @@ private:
 
     // Deletion queues
     TEArray<Entity> m_EntitiesToDelete;
+
+    // Polymorphic viewport clients
+    TERef<IViewportClient> m_EditorViewportClient;
+    TERef<IViewportClient> m_GameViewportClient;
+    TERef<IViewportClient> m_ActiveViewportClient;
     TEArray<TEPair<EntityID, class TComponent *>> m_ComponentsToDelete;
 };

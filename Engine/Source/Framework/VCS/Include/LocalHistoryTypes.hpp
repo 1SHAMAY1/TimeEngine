@@ -20,7 +20,7 @@ enum class ESnapshotTrigger : uint8_t
 struct LocalSnapshotEntry
 {
     TEString SnapshotId;        // Unique ID based on timestamp and hash
-    TEString FileRelativePath;  // Path relative to project root (e.g. "Assets/Scenes/Main.tescene")
+    TEString FileRelativePath;  // Path relative to project root (e.g. "Assets/Scenes/Main.teasset")
     TEString SnapshotFilePath;  // Absolute or relative path inside .te/history/
     uint64_t Timestamp = 0;     // Unix timestamp (ms or sec)
     uint64_t FileSizeBytes = 0; // Size in bytes of snapshot file

@@ -4,6 +4,7 @@
 #include "MathUtils.hpp"
 #include "TimeGUI.hpp"
 #include "UIAnchor.hpp"
+#include "UIInputConfig.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEMap.hpp"
@@ -191,6 +192,31 @@ public:
     void SetAutoHandleBackButton(bool autoHandle) { m_AutoHandleBackButton = autoHandle; }
     bool DoesAutoHandleBackButton() const { return m_AutoHandleBackButton; }
 
+    // Declarative Input Policy & Focus Navigation Metadata (decoupled from InputRouter)
+    TE_FUNCTION()
+    void SetInputConfig(const UIInputConfig &config) { m_InputConfig = config; }
+
+    TE_FUNCTION()
+    const UIInputConfig &GetInputConfig() const { return m_InputConfig; }
+
+    TE_FUNCTION()
+    void SetFocusable(bool focusable) { m_IsFocusable = focusable; }
+
+    TE_FUNCTION()
+    bool IsFocusable() const { return m_IsFocusable; }
+
+    TE_FUNCTION()
+    void SetFocused(bool focused) { m_IsFocused = focused; }
+
+    TE_FUNCTION()
+    bool IsFocused() const { return m_IsFocused; }
+
+    TE_FUNCTION()
+    void SetTabIndex(int tabIndex) { m_TabIndex = tabIndex; }
+
+    TE_FUNCTION()
+    int GetTabIndex() const { return m_TabIndex; }
+
     // Screen / Layer Stack Operations (Common UI Activatable Stack)
     void PushScreen(TERef<UIWidget> screen);
     TERef<UIWidget> PopScreen();
@@ -241,6 +267,7 @@ public:
     static void DrawViewportWidgets();
     static void UpdateViewportWidgets(float dt);
     static void ClearViewportWidgets();
+    static const TEArray<TERef<UIWidget>> &GetViewportWidgets();
 
     // Event Delegates & Dispatchers
     DECLARE_MULTICAST_DELEGATE_ONE_PARAM(FOnWidgetEvent, UIWidget *);
@@ -271,6 +298,14 @@ protected:
     bool m_IsActive = false;
     bool m_IsModal = false;
     bool m_AutoHandleBackButton = true;
+    TE_PROPERTY()
+    bool m_IsFocusable = false;
+    TE_PROPERTY()
+    bool m_IsFocused = false;
+    TE_PROPERTY()
+    int m_TabIndex = 0;
+    TE_PROPERTY()
+    UIInputConfig m_InputConfig;
     int m_ZOrder = 0;
 
     TEString m_TScriptPath;

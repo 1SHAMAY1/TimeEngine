@@ -416,30 +416,28 @@ void Application::Run()
                 }
                 if (!m_RecordOutputPath.IsEmpty())
                 {
-                    static TEScope<VideoRecorder> s_VideoRecorder;
-                    static TEArray<uint8_t> s_RecordPixels;
                     int fbW = static_cast<int>(m_Window ? m_Window->GetWidth() : 0);
                     int fbH = static_cast<int>(m_Window ? m_Window->GetHeight() : 0);
                     if (fbW > 0 && fbH > 0)
                     {
-                        if (!s_VideoRecorder)
+                        if (!m_VideoRecorder)
                         {
                             VideoRecordConfig recConfig;
                             recConfig.OutputPath = m_RecordOutputPath;
                             recConfig.Width = static_cast<uint32>(fbW);
                             recConfig.Height = static_cast<uint32>(fbH);
                             recConfig.TargetFps = m_RecordFps;
-                            s_VideoRecorder = CreateScope<VideoRecorder>();
-                            s_VideoRecorder->Start(recConfig);
+                            m_VideoRecorder = CreateScope<VideoRecorder>();
+                            m_VideoRecorder->Start(recConfig);
                         }
-                        if (s_VideoRecorder->IsRecording())
+                        if (m_VideoRecorder->IsRecording())
                         {
                             const size_t rowBytes = static_cast<size_t>(fbW) * 4u;
                             const size_t totalBytes = rowBytes * static_cast<size_t>(fbH);
-                            if (s_RecordPixels.Size() < totalBytes)
-                                s_RecordPixels.Resize(totalBytes);
-                            RenderCommand::ReadPixelsRGBA(0, 0, fbW, fbH, s_RecordPixels.Data());
-                            s_VideoRecorder->SubmitFrame(s_RecordPixels.Data(), static_cast<uint32>(fbW),
+                            if (m_RecordPixels.Size() < totalBytes)
+                                m_RecordPixels.Resize(totalBytes);
+                            RenderCommand::ReadPixelsRGBA(0, 0, fbW, fbH, m_RecordPixels.Data());
+                            m_VideoRecorder->SubmitFrame(m_RecordPixels.Data(), static_cast<uint32>(fbW),
                                                          static_cast<uint32>(fbH), static_cast<uint32>(rowBytes));
                         }
                     }
@@ -474,6 +472,14 @@ void Application::Run()
     TaskSystem::ShutdownWidgetThread();
     TaskSystem::ShutdownRenderThread();
     TaskSystem::ShutdownAudioThread();
+
+    // Flush & finalize active video recording deterministically before tearing down engine subsystems
+    if (m_VideoRecorder)
+    {
+        m_VideoRecorder->Stop();
+        m_VideoRecorder.reset();
+    }
+    m_RecordPixels.Clear();
 
     // 2. Detach & release all active layers WHILE plugin DLLs are still resident in memory
     m_LayerStack.Clear();

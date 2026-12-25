@@ -119,7 +119,7 @@ void PlayToolbarOverlay::OnButtonClicked(const TEString &itemId, TERef<EditorLay
             TEFileSystem::CreateDirectories(tempDir);
         }
 
-        TEString scenePath = tempDir / "PIE_TempScene.tescene";
+        TEString scenePath = tempDir / "PIE_TempScene.teasset";
         if (editor->GetActiveScene())
         {
             SceneSerializer serializer(editor->GetActiveScene());

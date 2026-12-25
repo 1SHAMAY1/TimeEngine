@@ -33,7 +33,7 @@ void ProjectGeneralSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
     TimeGUI::SameLine();
     if (TimeGUI::Button("Browse##StartScene"))
     {
-        TEString file = PlatformUtils::OpenFile("TimeEngine Scene (*.tescene)\0*.tescene\0All Files (*.*)\0*.*\0");
+        TEString file = PlatformUtils::OpenFile("TimeEngine Scene Asset (*.teasset)\0*.teasset\0All Files (*.*)\0*.*\0");
         if (!file.empty())
         {
             config.StartScene = file;
