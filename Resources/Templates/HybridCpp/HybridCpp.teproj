@@ -1,0 +1,5 @@
+Name: HybridCpp
+Version: 1.0.0
+Author: Creator
+Description: Hybrid C++ and TScript starter project with cross-platform hot-reload support.
+SourceModule: true

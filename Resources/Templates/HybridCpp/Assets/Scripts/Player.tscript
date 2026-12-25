@@ -1,0 +1,10 @@
+class PlayerScript : TComponent
+    T_REGISTER_PROPERTY(float, MoveSpeed, 250.0)
+    T_REGISTER_PROPERTY(int, Health, 100)
+
+    on_ready() {
+        TE_CORE_INFO("PlayerScript ready!")
+    }
+
+    on_update(float dt) {
+    }
