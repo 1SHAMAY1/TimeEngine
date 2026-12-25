@@ -1,7 +1,7 @@
 #include "PreRequisites.h"
 #include "PhysicsWorld.hpp"
 #include "Log.h"
-#include "Layers/ProfilingLayer.hpp"
+#include "Time/Instrumentor.hpp"
 #include "MathUtils.hpp"
 #include <velox/VeloxAPI.h>
 
@@ -118,10 +118,9 @@ void PhysicsWorld::RemoveBody(RigidBody *body)
 
 void PhysicsWorld::Step(float dt)
 {
+    TE_PROFILE_CATEGORY("Physics", "PhysicsWorld::Step");
     if (!m_VeloxWorld)
         return;
-
-    StackProfileScope scope("PhysicsWorld::Step", sizeof(PhysicsWorld) + sizeof(dt));
 
     TETimePoint startTime = TETimePoint::Now();
 
@@ -169,10 +168,7 @@ void PhysicsWorld::Step(float dt)
     TETimePoint endTime = TETimePoint::Now();
     float durationMs = (endTime - startTime).AsMillisecondsF();
 
-    if (auto *profiler = ProfilingLayer::GetInstance())
-    {
-        profiler->RecordPhysicsTime(durationMs);
-    }
+    Instrumentor::Get().RecordPhysicsTime(durationMs);
 }
 
 void PhysicsWorld::ResolveCollisions()

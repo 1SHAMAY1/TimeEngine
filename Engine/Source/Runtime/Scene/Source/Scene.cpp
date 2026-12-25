@@ -13,6 +13,7 @@
 #include "Utils/TEFileSystem.hpp"
 #include "ECS/SystemScheduler.hpp"
 #include "ECS/ScriptComponent.hpp"
+#include "Time/Instrumentor.hpp"
 #include "NetworkManager.hpp"
 
 #include "Project/Project.hpp"
@@ -523,50 +524,71 @@ void Scene::OnRuntimeStop()
 
 void Scene::OnUpdateRuntime(float dt)
 {
+    TE_PROFILE_CATEGORY("ECS", "Scene::OnUpdateRuntime");
     const auto &aliveEntities = m_EntityManager.GetAliveEntities();
+    Instrumentor::Get().RecordEntityCount(TECast<uint32>(aliveEntities.size()));
 
     // 1. Input Phase
-    InputSystem::Get().Update(dt);
-    TickerManager::Get().TickPhase(ETickPhase::Input, dt);
+    {
+        TE_PROFILE_CATEGORY("ECS", "Phase::Input");
+        InputSystem::Get().Update(dt);
+        TickerManager::Get().TickPhase(ETickPhase::Input, dt);
+    }
 
     // 2. PrePhysics Phase
-    SystemScheduler::Execute(ESystemPhase::PrePhysics, m_EntityManager, dt);
-    TickerManager::Get().TickPhase(ETickPhase::PrePhysics, dt);
+    {
+        TE_PROFILE_CATEGORY("ECS", "Phase::PrePhysics");
+        SystemScheduler::Execute(ESystemPhase::PrePhysics, m_EntityManager, dt);
+        TickerManager::Get().TickPhase(ETickPhase::PrePhysics, dt);
+    }
 
     // 3. FixedPhysics Phase (60 Hz deterministic Ticker accumulator)
-    m_FixedTicker.UpdateFixed(dt, 8);
+    {
+        TE_PROFILE_CATEGORY("Physics", "Phase::FixedPhysics");
+        m_FixedTicker.UpdateFixed(dt, 8);
+    }
 
     // 4. PostPhysics Phase
-    if (m_PhysicsWorld)
     {
-        for (EntityID id : aliveEntities)
+        TE_PROFILE_CATEGORY("ECS", "Phase::PostPhysics");
+        if (m_PhysicsWorld)
         {
-            Entity entity(id, &m_EntityManager);
-            auto *sweep = entity.GetComponent<SweepLine2DComponent>();
-            if (sweep)
+            for (EntityID id : aliveEntities)
             {
-                sweep->PerformSweep(this);
+                Entity entity(id, &m_EntityManager);
+                auto *sweep = entity.GetComponent<SweepLine2DComponent>();
+                if (sweep)
+                {
+                    sweep->PerformSweep(this);
+                }
             }
         }
+        SystemScheduler::Execute(ESystemPhase::PostPhysics, m_EntityManager, dt);
+        TickerManager::Get().TickPhase(ETickPhase::PostPhysics, dt);
     }
-    SystemScheduler::Execute(ESystemPhase::PostPhysics, m_EntityManager, dt);
-    TickerManager::Get().TickPhase(ETickPhase::PostPhysics, dt);
 
     // 5. Logic Phase (Single authoritative path via Ticker-backed SystemScheduler)
-    SystemScheduler::Execute(ESystemPhase::Logic, m_EntityManager, dt);
-    TickerManager::Get().TickPhase(ETickPhase::Logic, dt);
+    {
+        TE_PROFILE_CATEGORY("ECS", "Phase::Logic");
+        SystemScheduler::Execute(ESystemPhase::Logic, m_EntityManager, dt);
+        TickerManager::Get().TickPhase(ETickPhase::Logic, dt);
+    }
 
     // 6. PostLogic Phase (Cached Scene Script & Viewport UI Widgets)
-    if (m_SceneScriptInstance)
     {
-        m_SceneScriptInstance->DispatchUpdate(dt);
+        TE_PROFILE_CATEGORY("Script", "Phase::PostLogic");
+        if (m_SceneScriptInstance)
+        {
+            m_SceneScriptInstance->DispatchUpdate(dt);
+        }
+        UIWidget::UpdateViewportWidgets(dt);
+        TickerManager::Get().TickPhase(ETickPhase::PostLogic, dt);
     }
-    UIWidget::UpdateViewportWidgets(dt);
-    TickerManager::Get().TickPhase(ETickPhase::PostLogic, dt);
 }
 
 void Scene::OnRenderRuntime(Renderer2D *renderer, uint32_t viewportWidth, uint32_t viewportHeight)
 {
+    TE_PROFILE_CATEGORY("Render", "Scene::OnRenderRuntime");
     if (!renderer)
         return;
 

@@ -1,7 +1,7 @@
 #include "PreRequisites.h"
 #include "RenderBatcher.hpp"
 #include "Renderer2D.hpp"
-#include "Layers/ProfilingLayer.hpp"
+#include "Time/Instrumentor.hpp"
 #include "RenderCommand.hpp"
 #include "ShaderLibrary.hpp"
 
@@ -578,6 +578,7 @@ void RenderBatcher::FlushTriangles()
 
 void RenderBatcher::Flush()
 {
+    TE_PROFILE_CATEGORY("Render", "RenderBatcher::Flush");
     // 1. Flush dynamic CPU quad batch
     FlushCPUQuads();
 
@@ -656,13 +657,7 @@ void RenderBatcher::Flush()
         m_DrawCommands.Empty();
     }
 
-    if (auto *profiler = ProfilingLayer::GetInstance())
-    {
-        for (uint32_t i = 0; i < m_Stats.DrawCalls; ++i)
-        {
-            profiler->RecordDrawCall();
-        }
-        profiler->RecordTriangle(m_Stats.QuadCount * 2 + m_Stats.CircleCount * 2 + m_Stats.TriangleCount);
-        profiler->RecordVertex(m_Stats.QuadCount * 4 + m_Stats.CircleCount * 4 + m_Stats.TriangleCount * 3);
-    }
+    uint32 triangles = m_Stats.QuadCount * 2 + m_Stats.CircleCount * 2 + m_Stats.TriangleCount;
+    uint32 vertices = m_Stats.QuadCount * 4 + m_Stats.CircleCount * 4 + m_Stats.TriangleCount * 3;
+    Instrumentor::Get().RecordRenderStats(m_Stats.DrawCalls, triangles, vertices);
 }
