@@ -1,0 +1,135 @@
+#include "PreRequisites.h"
+#include "CLI/CLIRegistry.hpp"
+#include "CLI/ProfileCLICommand.hpp"
+#include "Time/Instrumentor.hpp"
+#include "Utils/TEFileSystem.hpp"
+#include "TestHarness.hpp"
+#include "TestRegistry.hpp"
+
+TE_TEST_CASE(Profiler, ThreadLocalScopesAndRingBuffer)
+{
+    Instrumentor &inst = Instrumentor::Get();
+    inst.ClearHistory();
+    inst.SetPaused(false);
+    inst.SetMaxRingFrames(16);
+    inst.SetThreadName("TestMainThread");
+
+    inst.BeginFrame();
+    {
+        TE_PROFILE_CATEGORY("Game", "OuterScope");
+        {
+            TE_PROFILE_CATEGORY("Physics", "InnerScope");
+        }
+    }
+    inst.RecordMarker("TestFrameMarker");
+    inst.RecordGameTime(3.5f);
+    inst.RecordRenderStats(12, 240, 480);
+    inst.RecordEntityCount(42);
+    inst.EndFrame();
+
+    ProfileFrameSnapshot latest;
+    TE_CHECK(inst.GetLatestFrame(latest));
+    TE_CHECK(latest.Events.Num() >= 2);
+    TE_CHECK_EQ(latest.Markers.Num(), static_cast<size_t>(1));
+    TE_CHECK_EQ(latest.Markers[0].Label, TEString("TestFrameMarker"));
+    TE_CHECK_EQ(latest.Counters.DrawCalls, static_cast<uint32>(12));
+    TE_CHECK_EQ(latest.Counters.ActiveEntities, static_cast<uint32>(42));
+
+    bool foundOuter = false;
+    bool foundInner = false;
+    for (size_t i = 0; i < latest.Events.Num(); ++i)
+    {
+        const ProfileEvent &ev = latest.Events[i];
+        TE_CHECK(ev.ThreadId != 0);
+        if (TEString(ev.Name) == "OuterScope")
+        {
+            foundOuter = true;
+            TE_CHECK_EQ(TEString(ev.Category), TEString("Game"));
+            TE_CHECK_EQ(ev.Depth, static_cast<uint16>(0));
+        }
+        else if (TEString(ev.Name) == "InnerScope")
+        {
+            foundInner = true;
+            TE_CHECK_EQ(TEString(ev.Category), TEString("Physics"));
+            TE_CHECK_EQ(ev.Depth, static_cast<uint16>(1));
+        }
+    }
+    TE_CHECK(foundOuter);
+    TE_CHECK(foundInner);
+
+    // Verify Pause freezes ring buffer
+    inst.SetPaused(true);
+    TEArray<ProfileFrameSnapshot> beforePause;
+    inst.GetFrameHistoryCopy(beforePause);
+    inst.BeginFrame();
+    inst.EndFrame();
+    TEArray<ProfileFrameSnapshot> afterPause;
+    inst.GetFrameHistoryCopy(afterPause);
+    TE_CHECK_EQ(beforePause.Num(), afterPause.Num());
+
+    inst.SetPaused(false);
+    inst.SetMaxRingFrames(300);
+    inst.ClearHistory();
+}
+
+TE_TEST_CASE(Profiler, ModularCLICommandsAndDumpFormats)
+{
+    CLIRegistry &cli = CLIRegistry::Get();
+    cli.Clear();
+    RegisterBuiltInProfileCommand();
+
+    Instrumentor &inst = Instrumentor::Get();
+    inst.ClearHistory();
+    inst.SetPaused(false);
+    inst.SetThreadName("CLITestThread");
+
+    const uint32 mask = TECast<uint32>(ECLITargetApp::All);
+    const TEString sessionOut = "Saved/Profiling/Tests/cli_session_test.json";
+    const TEString dumpOut = "Saved/Profiling/Tests/cli_dump_test";
+
+    TEArray<TEString> outLines;
+    int32 rcStart = cli.DispatchLine("profile start --name UnitTest --format all --out " + sessionOut, mask, &outLines);
+    TE_CHECK_EQ(rcStart, TECast<int32>(ECLIExitCode::Ok));
+    TE_CHECK(inst.GetSessionStatus().IsRecording);
+
+    inst.BeginFrame();
+    {
+        TE_PROFILE_CATEGORY("Render", "TestRenderPass");
+    }
+    outLines.Clear();
+    int32 rcMark = cli.DispatchLine("profile mark \"Boss Spawn\"", mask, &outLines);
+    TE_CHECK_EQ(rcMark, TECast<int32>(ECLIExitCode::Ok));
+    inst.EndFrame();
+
+    outLines.Clear();
+    int32 rcStatus = cli.DispatchLine("profile status --json", mask, &outLines);
+    TE_CHECK_EQ(rcStatus, TECast<int32>(ECLIExitCode::Ok));
+    TE_CHECK(!outLines.IsEmpty());
+    TE_CHECK(outLines[0].Contains("\"recording\":true"));
+
+    outLines.Clear();
+    int32 rcStop = cli.DispatchLine("profile stop", mask, &outLines);
+    TE_CHECK_EQ(rcStop, TECast<int32>(ECLIExitCode::Ok));
+    TE_CHECK(!inst.GetSessionStatus().IsRecording);
+
+    TE_CHECK(TEFileSystem::Exists("Saved/Profiling/Tests/cli_session_test.json"));
+    TE_CHECK(TEFileSystem::Exists("Saved/Profiling/Tests/cli_session_test.txt"));
+    TE_CHECK(TEFileSystem::Exists("Saved/Profiling/Tests/cli_session_test.csv"));
+
+    TEString jsonContent = TEFileSystem::ReadAllText("Saved/Profiling/Tests/cli_session_test.json");
+    TE_CHECK(jsonContent.Contains("\"thread_name\""));
+    TE_CHECK(jsonContent.Contains("TestRenderPass"));
+    TE_CHECK(jsonContent.Contains("Boss Spawn"));
+
+    outLines.Clear();
+    int32 rcDump = cli.DispatchLine("profile dump --frames 5 --format all --out " + dumpOut, mask, &outLines);
+    TE_CHECK_EQ(rcDump, TECast<int32>(ECLIExitCode::Ok));
+    TE_CHECK(TEFileSystem::Exists("Saved/Profiling/Tests/cli_dump_test.json"));
+    TE_CHECK(TEFileSystem::Exists("Saved/Profiling/Tests/cli_dump_test.txt"));
+    TE_CHECK(TEFileSystem::Exists("Saved/Profiling/Tests/cli_dump_test.csv"));
+
+    // Cleanup temporary test outputs
+    TEFileSystem::RemoveAll("Saved/Profiling/Tests");
+    inst.ClearHistory();
+    cli.Clear();
+}

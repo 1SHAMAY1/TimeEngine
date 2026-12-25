@@ -1,5 +1,8 @@
 #include "PreRequisites.h"
 #include "CLI/CLIRegistry.hpp"
+#include <cstdio>
+
+static thread_local TEArray<TEString> *g_CLICaptureSink = nullptr;
 
 CLIRegistry &CLIRegistry::Get()
 {
@@ -198,6 +201,99 @@ int32 CLIRegistry::Dispatch(int32 argc, char **argv, uint32 targetMask) const
 
     InvokeFlagHandlers(args, targetMask);
     return cmd->Execute(args);
+}
+
+TEArray<TEString> CLIRegistry::TokenizeCommandLine(const TEString &commandLine)
+{
+    TEArray<TEString> tokens;
+    TEString current;
+    bool inQuotes = false;
+    char quoteChar = '\0';
+
+    for (size_t i = 0; i < commandLine.Length(); ++i)
+    {
+        char ch = commandLine[i];
+        if (inQuotes)
+        {
+            if (ch == quoteChar)
+            {
+                inQuotes = false;
+                quoteChar = '\0';
+            }
+            else if (ch == '\\' && i + 1 < commandLine.Length() && commandLine[i + 1] == quoteChar)
+            {
+                current += quoteChar;
+                ++i;
+            }
+            else
+            {
+                current += ch;
+            }
+        }
+        else
+        {
+            if (ch == '"' || ch == '\'')
+            {
+                inQuotes = true;
+                quoteChar = ch;
+            }
+            else if (ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n')
+            {
+                if (!current.IsEmpty())
+                {
+                    tokens.Add(current);
+                    current.Clear();
+                }
+            }
+            else
+            {
+                current += ch;
+            }
+        }
+    }
+
+    if (!current.IsEmpty())
+        tokens.Add(current);
+
+    return tokens;
+}
+
+void CLIRegistry::EmitOutput(const TEString &line)
+{
+    if (g_CLICaptureSink)
+    {
+        TEArray<TEString> lines = line.Split('\n');
+        for (size_t i = 0; i < lines.Num(); ++i)
+            g_CLICaptureSink->Add(lines[i]);
+    }
+    else
+    {
+        printf("%s\n", line.c_str());
+    }
+}
+
+int32 CLIRegistry::DispatchLine(const TEString &commandLine, uint32 targetMask, TEArray<TEString> *outLines) const
+{
+    TEArray<TEString> tokens = TokenizeCommandLine(commandLine);
+    if (tokens.IsEmpty())
+        return TECast<int32>(ECLIExitCode::InvalidArgs);
+
+    TEArray<TEString> storage;
+    storage.Reserve(tokens.Num() + 1);
+    storage.Add("TimeEngine");
+    for (size_t i = 0; i < tokens.Num(); ++i)
+        storage.Add(tokens[i]);
+
+    TEArray<char *> argv;
+    argv.Reserve(storage.Num());
+    for (size_t i = 0; i < storage.Num(); ++i)
+        argv.Add(const_cast<char *>(storage[i].c_str()));
+
+    TEArray<TEString> *prevSink = g_CLICaptureSink;
+    g_CLICaptureSink = outLines;
+    int32 rc = Dispatch(TECast<int32>(argv.Num()), argv.Data(), targetMask);
+    g_CLICaptureSink = prevSink;
+    return rc;
 }
 
 void CLIRegistry::InvokeFlagHandlers(const CLIParsedArgs &args, uint32 targetMask) const

@@ -22,7 +22,12 @@ public:
 
     CLIParsedArgs Parse(int32 argc, char **argv, bool firstPositionalIsCommand = true) const;
     int32 Dispatch(int32 argc, char **argv, uint32 targetMask = TECast<uint32>(ECLITargetApp::CLI)) const;
+    int32 DispatchLine(const TEString &commandLine, uint32 targetMask = TECast<uint32>(ECLITargetApp::All),
+                       TEArray<TEString> *outLines = nullptr) const;
     void InvokeFlagHandlers(const CLIParsedArgs &args, uint32 targetMask = TECast<uint32>(ECLITargetApp::All)) const;
+
+    static void EmitOutput(const TEString &line);
+    static TEArray<TEString> TokenizeCommandLine(const TEString &commandLine);
 
     TEString FormatHelp(const TEString &appName, uint32 targetMask = TECast<uint32>(ECLITargetApp::All)) const;
     TEString FormatCommandHelp(const TEString &appName, const ICLICommand &command) const;
