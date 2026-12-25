@@ -63,6 +63,9 @@ void MCPPlugin::OnLoad()
 
 void MCPPlugin::OnUnload()
 {
+    if (!m_Running && m_ListenSocket == 0 && !m_ServerThread.joinable())
+        return;
+
     TE_CORE_INFO("[MCPPlugin] Shutting down MCP server...");
     m_Running = false;
 
