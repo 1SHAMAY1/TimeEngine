@@ -4,72 +4,415 @@ Entities:
     Tag: Main Camera
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.00 14.00
+      Position: 0.00 0.00 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
+    PlayerCameraComponent:
+      bFollowOwner: false
+      SmoothSpeed: 8.00
+      FollowOffset: 0.00 0.00
+      OrthographicSize: 4.50
+      bPerspective: false
   - Entity: 2
-    Tag: PCG Dungeon Floor Frame
+    Tag: Dungeon Abyss Backdrop
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.00 -0.30
+      Position: 0.00 0.00 -1.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
     BoxComponent:
-      Size: 15.00 5.50
-      BaseColor: 0.14 0.16 0.20 1.00
+      Size: 20.00 11.00
+      BaseColor: 0.05 0.06 0.09 1.00
       bIsVisible: true
   - Entity: 3
-    Tag: PCG Spawn Zone Start
+    Tag: Spawn Room Stone Floor
     TransformComponent:
       Parent: 0
-      Position: -5.20 0.00 0.00
+      Position: -5.40 0.00 -0.40
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 2.60 2.60
-      BaseColor: 0.20 0.56 0.34 1.00
-      bIsVisible: true
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.36 0.56 0.44 1.00
+      Size: 3.60 3.60
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
   - Entity: 4
-    Tag: PCG Corridor A
+    Tag: Spawn Room Wall Top
     TransformComponent:
       Parent: 0
-      Position: -2.60 0.00 0.00
+      Position: -5.40 1.95 -0.20
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.65 0.72 0.78 1.00
+      Size: 4.20 0.55
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 5
+    Tag: Spawn Room Wall Bottom
+    TransformComponent:
+      Parent: 0
+      Position: -5.40 -1.95 -0.20
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.58 0.64 0.72 1.00
+      Size: 4.20 0.55
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 6
+    Tag: Spawn Room Wall Left
+    TransformComponent:
+      Parent: 0
+      Position: -7.25 0.00 -0.20
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.60 0.66 0.74 1.00
+      Size: 0.55 4.40
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 7
+    Tag: Spawn Hero Marker
+    TransformComponent:
+      Parent: 0
+      Position: -5.50 -0.10 0.10
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/StandardAssets/Mannequin2D/SideScroller/Male/Mannequin2D_SideScroller_Male_Idle.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 1.45 1.45
+      UVRect: 0.00 0.00 0.50 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 8
+    Tag: Corridor A Floor
+    TransformComponent:
+      Parent: 0
+      Position: -2.85 0.00 -0.40
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.44 0.48 0.56 1.00
+      Size: 1.90 1.60
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 9
+    Tag: Corridor A Wall Top
+    TransformComponent:
+      Parent: 0
+      Position: -2.85 0.98 -0.20
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.62 0.68 0.75 1.00
+      Size: 1.90 0.42
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 10
+    Tag: Corridor A Wall Bottom
+    TransformComponent:
+      Parent: 0
+      Position: -2.85 -0.98 -0.20
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.56 0.62 0.70 1.00
+      Size: 1.90 0.42
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 11
+    Tag: Combat Room Stone Floor
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 -0.40
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.36 0.46 0.64 1.00
+      Size: 4.10 4.80
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 12
+    Tag: Combat Room Wall Top
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 2.55 -0.20
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.66 0.72 0.80 1.00
+      Size: 4.65 0.55
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 13
+    Tag: Combat Room Wall Bottom
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 -2.55 -0.20
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.58 0.64 0.72 1.00
+      Size: 4.65 0.55
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 14
+    Tag: Combat Room Pillar NW
+    TransformComponent:
+      Parent: 0
+      Position: -1.10 1.25 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
     BoxComponent:
-      Size: 2.60 1.20
-      BaseColor: 0.30 0.34 0.42 1.00
+      Size: 0.58 0.58
+      BaseColor: 0.52 0.58 0.68 1.00
       bIsVisible: true
-  - Entity: 5
-    Tag: PCG Center Combat Room
+  - Entity: 15
+    Tag: Combat Room Pillar NE
+    TransformComponent:
+      Parent: 0
+      Position: 1.10 1.25 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.58 0.58
+      BaseColor: 0.52 0.58 0.68 1.00
+      bIsVisible: true
+  - Entity: 16
+    Tag: Combat Room Pillar SW
+    TransformComponent:
+      Parent: 0
+      Position: -1.10 -1.25 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.58 0.58
+      BaseColor: 0.52 0.58 0.68 1.00
+      bIsVisible: true
+  - Entity: 17
+    Tag: Combat Room Pillar SE
+    TransformComponent:
+      Parent: 0
+      Position: 1.10 -1.25 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 0.58 0.58
+      BaseColor: 0.52 0.58 0.68 1.00
+      bIsVisible: true
+  - Entity: 18
+    Tag: Combat Room Loot Key
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 0.10
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Sprites/Starter_Collectibles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 0.85 0.85
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 19
+    Tag: Corridor B Floor
+    TransformComponent:
+      Parent: 0
+      Position: 2.85 0.00 -0.40
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.44 0.48 0.56 1.00
+      Size: 1.90 1.60
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 20
+    Tag: Corridor B Wall Top
+    TransformComponent:
+      Parent: 0
+      Position: 2.85 0.98 -0.20
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.62 0.68 0.75 1.00
+      Size: 1.90 0.42
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 21
+    Tag: Corridor B Wall Bottom
+    TransformComponent:
+      Parent: 0
+      Position: 2.85 -0.98 -0.20
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.56 0.62 0.70 1.00
+      Size: 1.90 0.42
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 22
+    Tag: Boss Room Stone Floor
+    TransformComponent:
+      Parent: 0
+      Position: 5.55 0.00 -0.40
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.62 0.30 0.34 1.00
+      Size: 3.90 5.00
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 23
+    Tag: Boss Room Wall Top
+    TransformComponent:
+      Parent: 0
+      Position: 5.55 2.65 -0.20
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.72 0.58 0.60 1.00
+      Size: 4.50 0.55
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 24
+    Tag: Boss Room Wall Bottom
+    TransformComponent:
+      Parent: 0
+      Position: 5.55 -2.65 -0.20
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.64 0.52 0.54 1.00
+      Size: 4.50 0.55
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 25
+    Tag: Boss Room Wall Right
+    TransformComponent:
+      Parent: 0
+      Position: 7.52 0.00 -0.20
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
+      Color: 0.68 0.54 0.56 1.00
+      Size: 0.55 5.80
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 26
+    Tag: Boss Room Relic Heart
+    TransformComponent:
+      Parent: 0
+      Position: 5.55 0.00 0.10
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Sprites/Starter_Collectibles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 1.00 1.00
+      UVRect: 0.25 0.00 0.50 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 27
+    Tag: Boss Room Mana Potion
+    TransformComponent:
+      Parent: 0
+      Position: 6.45 -1.35 0.10
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    SpriteComponent:
+      TexturePath: Resources/Assets/Sprites/Starter_Collectibles.png
+      Color: 1.00 1.00 1.00 1.00
+      Size: 0.72 0.72
+      UVRect: 0.75 0.00 1.00 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 28
+    Tag: Spawn Room Emerald Light
+    TransformComponent:
+      Parent: 0
+      Position: -5.40 0.00 0.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    LightComponent:
+      Type: 0
+      Intensity: 0.35
+      Color: 0.28 0.90 0.54 1.00
+      Radius: 3.60
+      FalloffExponent: 2.30
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50
+  - Entity: 29
+    Tag: Combat Room Torch Light
     TransformComponent:
       Parent: 0
       Position: 0.00 0.00 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 2.80 3.40
-      BaseColor: 0.28 0.38 0.56 1.00
-      bIsVisible: true
-  - Entity: 6
-    Tag: PCG Corridor B
+    LightComponent:
+      Type: 0
+      Intensity: 0.32
+      Color: 1.00 0.72 0.34 1.00
+      Radius: 3.80
+      FalloffExponent: 2.30
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50
+  - Entity: 30
+    Tag: Boss Room Crimson Light
     TransformComponent:
       Parent: 0
-      Position: 2.60 0.00 0.00
+      Position: 5.55 0.00 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 2.60 1.20
-      BaseColor: 0.30 0.34 0.42 1.00
-      bIsVisible: true
-  - Entity: 7
-    Tag: PCG Boss Room Marker
-    TransformComponent:
-      Parent: 0
-      Position: 5.30 0.00 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 3.00 3.80
-      BaseColor: 0.58 0.22 0.26 1.00
-      bIsVisible: true
+    LightComponent:
+      Type: 0
+      Intensity: 0.38
+      Color: 1.00 0.30 0.34 1.00
+      Radius: 4.10
+      FalloffExponent: 2.30
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50

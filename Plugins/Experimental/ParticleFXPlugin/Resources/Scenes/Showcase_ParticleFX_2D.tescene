@@ -4,94 +4,127 @@ Entities:
     Tag: Main Camera
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.00 12.00
+      Position: 0.00 0.00 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
+    PlayerCameraComponent:
+      bFollowOwner: false
+      SmoothSpeed: 8.00
+      FollowOffset: 0.00 0.00
+      OrthographicSize: 4.10
+      bPerspective: false
   - Entity: 2
+    Tag: FX Studio Backdrop
+    TransformComponent:
+      Parent: 0
+      Position: 0.00 0.00 -1.00
+      Rotation: 0.00 0.00 0.00
+      Scale: 1.00 1.00 1.00
+    BoxComponent:
+      Size: 18.00 10.00
+      BaseColor: 0.06 0.07 0.10 1.00
+      bIsVisible: true
+  - Entity: 3
     Tag: Emitter_Lightning_GPU
     TransformComponent:
       Parent: 0
-      Position: -6.00 2.00 0.00
+      Position: -5.40 1.65 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 2.40 1.60
-      BaseColor: 0.16 0.22 0.38 1.00
-      bIsVisible: true
-  - Entity: 3
+    ParticleEmitterComponent:
+      EffectAssetPath: Plugins/Experimental/ParticleFXPlugin/Resources/Assets/FX_Lightning_GPU.teasset
+      AutoPlay: true
+      WorldScale: 0.011
+      bShowFrame: true
+      FrameColor: 0.08 0.11 0.18 0.90
+  - Entity: 4
     Tag: Emitter_Laser_GPU
     TransformComponent:
       Parent: 0
-      Position: -2.00 2.00 0.00
+      Position: -1.80 1.65 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 2.40 1.60
-      BaseColor: 0.38 0.14 0.18 1.00
-      bIsVisible: true
-  - Entity: 4
+    ParticleEmitterComponent:
+      EffectAssetPath: Plugins/Experimental/ParticleFXPlugin/Resources/Assets/FX_Laser_GPU.teasset
+      AutoPlay: true
+      WorldScale: 0.010
+      bShowFrame: true
+      FrameColor: 0.14 0.07 0.10 0.90
+  - Entity: 5
     Tag: Emitter_Fire_GPU
     TransformComponent:
       Parent: 0
-      Position: 2.00 2.00 0.00
+      Position: 1.80 1.65 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 2.40 1.60
-      BaseColor: 0.42 0.22 0.10 1.00
-      bIsVisible: true
-  - Entity: 5
+    ParticleEmitterComponent:
+      EffectAssetPath: Plugins/Experimental/ParticleFXPlugin/Resources/Assets/FX_Fire_GPU.teasset
+      AutoPlay: true
+      WorldScale: 0.010
+      bShowFrame: true
+      FrameColor: 0.14 0.09 0.06 0.90
+  - Entity: 6
     Tag: Emitter_Waterfall_GPU
     TransformComponent:
       Parent: 0
-      Position: 6.00 2.00 0.00
+      Position: 5.40 1.65 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 2.40 1.60
-      BaseColor: 0.12 0.28 0.42 1.00
-      bIsVisible: true
-  - Entity: 6
+    ParticleEmitterComponent:
+      EffectAssetPath: Plugins/Experimental/ParticleFXPlugin/Resources/Assets/FX_Waterfall_GPU.teasset
+      AutoPlay: true
+      WorldScale: 0.006
+      bShowFrame: true
+      FrameColor: 0.06 0.12 0.18 0.90
+  - Entity: 7
     Tag: Emitter_Lava_CPU
     TransformComponent:
       Parent: 0
-      Position: -6.00 -1.60 0.00
+      Position: -5.40 -1.65 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 2.40 1.60
-      BaseColor: 0.44 0.16 0.08 1.00
-      bIsVisible: true
-  - Entity: 7
+    ParticleEmitterComponent:
+      EffectAssetPath: Plugins/Experimental/ParticleFXPlugin/Resources/Assets/FX_Lava_CPU.teasset
+      AutoPlay: true
+      WorldScale: 0.010
+      bShowFrame: true
+      FrameColor: 0.15 0.07 0.05 0.90
+  - Entity: 8
     Tag: Emitter_Grass_CPU
     TransformComponent:
       Parent: 0
-      Position: -2.00 -1.60 0.00
+      Position: -1.80 -1.65 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 2.40 1.60
-      BaseColor: 0.14 0.34 0.18 1.00
-      bIsVisible: true
-  - Entity: 8
+    ParticleEmitterComponent:
+      EffectAssetPath: Plugins/Experimental/ParticleFXPlugin/Resources/Assets/FX_Grass_CPU.teasset
+      AutoPlay: true
+      WorldScale: 0.011
+      bShowFrame: true
+      FrameColor: 0.07 0.14 0.09 0.90
+  - Entity: 9
     Tag: Emitter_StylizedWind_CPU
     TransformComponent:
       Parent: 0
-      Position: 2.00 -1.60 0.00
+      Position: 1.80 -1.65 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 2.40 1.60
-      BaseColor: 0.18 0.32 0.36 1.00
-      bIsVisible: true
-  - Entity: 9
+    ParticleEmitterComponent:
+      EffectAssetPath: Plugins/Experimental/ParticleFXPlugin/Resources/Assets/FX_StylizedWind_CPU.teasset
+      AutoPlay: true
+      WorldScale: 0.007
+      bShowFrame: true
+      FrameColor: 0.08 0.13 0.16 0.90
+  - Entity: 10
     Tag: Emitter_SparkBurst_CPU
     TransformComponent:
       Parent: 0
-      Position: 6.00 -1.60 0.00
+      Position: 5.40 -1.65 0.00
       Rotation: 0.00 0.00 0.00
       Scale: 1.00 1.00 1.00
-    BoxComponent:
-      Size: 2.40 1.60
-      BaseColor: 0.38 0.32 0.12 1.00
-      bIsVisible: true
+    ParticleEmitterComponent:
+      EffectAssetPath: Plugins/Experimental/ParticleFXPlugin/Resources/Assets/FX_SparkBurst_CPU.teasset
+      AutoPlay: true
+      WorldScale: 0.010
+      bShowFrame: true
+      FrameColor: 0.14 0.12 0.06 0.90

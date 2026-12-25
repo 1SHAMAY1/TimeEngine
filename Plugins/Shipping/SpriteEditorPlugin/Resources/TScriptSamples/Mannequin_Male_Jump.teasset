@@ -1,0 +1,24 @@
+// AssetType: TScript
+// Male Mannequin — Jump Animation (SideScroller, no var in code)
+on_init() {
+    width = 32
+    height = 32
+    cols = 4
+    rows = 1
+    total_frames = 4
+    fps = 8.0
+}
+
+on_draw(frame, time) {
+    clear(bg_color)
+    draw_rounded_rect(12, 13 - get_phase(0.5) * 4.0, 8, 9, 2, rgba(0.25, 0.42, 0.68, 1.0), true)
+    draw_circle(16, 8 - get_phase(0.5) * 4.0, 4, rgba(0.86, 0.74, 0.62, 1.0), true)
+    draw_line(13, 21 - get_phase(0.5) * 4.0, 11, 27 - get_phase(0.5) * 2.0, rgba(0.18, 0.22, 0.30, 1.0), 2)
+    draw_line(18, 21 - get_phase(0.5) * 4.0, 20, 25 - get_phase(0.5) * 2.0, rgba(0.18, 0.22, 0.30, 1.0), 2)
+    draw_line(12, 14 - get_phase(0.5) * 4.0, 8, 10 - get_phase(0.5) * 4.0, rgba(0.86, 0.74, 0.62, 1.0), 2)
+    draw_line(20, 14 - get_phase(0.5) * 4.0, 24, 10 - get_phase(0.5) * 4.0, rgba(0.86, 0.74, 0.62, 1.0), 2)
+}
+
+on_post_process() {
+    outline(outline_color, false)
+}

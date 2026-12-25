@@ -1,0 +1,16 @@
+// AssetType: TScript
+// 9-Slice UI Panel (colors & slice margins live in Variables container)
+on_init() {
+    width = 48
+    height = 32
+    total_frames = 1
+    slice_left = 6
+    slice_right = 6
+    slice_top = 6
+    slice_bottom = 6
+}
+
+on_draw(frame, time) {
+    clear(bg_color)
+    draw_9slice(0, 0, width, height, slice_left, slice_right, slice_top, slice_bottom, rgba(0.14, 0.16, 0.22, 1.0), rgba(0.45, 0.72, 1.0, 1.0))
+}

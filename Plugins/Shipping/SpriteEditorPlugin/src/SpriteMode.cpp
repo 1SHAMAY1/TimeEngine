@@ -3,6 +3,7 @@
 #include "Log.h"
 #include "SpriteEditorLayer.hpp"
 #include "Submodes/PixelPaintSubmode.hpp"
+#include "Submodes/TScriptSubmode.hpp"
 #include "Submodes/VectorEditorSubmode.hpp"
 #include "MathUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
@@ -14,6 +15,7 @@ SpriteMode::SpriteMode()
     // Modular submodes
     m_Submodes.Add(CreateScope<PixelPaintSubmode>());
     m_Submodes.Add(CreateScope<VectorEditorSubmode>());
+    m_Submodes.Add(CreateScope<TScriptSubmode>());
     m_ActiveSubmodeIndex = 0; // Default to Pixel Paint studio suite
 
     // Seed default color history
@@ -414,7 +416,7 @@ void SpriteMode::OnTimeGUIRender()
             continue;
 
         bool isActive = (m_ActiveSubmodeIndex == i);
-        const char *iconKey = (i == 0) ? SpriteIcons::SubPixel : SpriteIcons::SubVector;
+        const char *iconKey = (i == 0) ? SpriteIcons::SubPixel : (i == 1 ? SpriteIcons::SubVector : SpriteIcons::SubCode);
         if (SpriteGizmoHelper::DrawHighlightButton(submode->GetName(), TEVector2(146, 30), isActive, iconKey))
         {
             SwitchSubmode(i);

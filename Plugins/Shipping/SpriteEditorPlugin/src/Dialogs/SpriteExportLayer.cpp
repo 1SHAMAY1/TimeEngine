@@ -1,5 +1,6 @@
 #include "SpriteExportLayer.hpp"
 #include "../SpriteMode.hpp"
+#include "../Submodes/TScriptSubmode.hpp"
 #include "../Submodes/VectorEditorSubmode.hpp"
 #include "AssetManager.hpp"
 #include "Log.h"
@@ -20,7 +21,12 @@ void SpriteExportLayer::OnUpdate(Timestep ts)
         return;
 
     int frameCount = 1;
-    if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
+    if (m_SpriteMode->m_ActiveSubmodeIndex == 2 && m_SpriteMode->m_Submodes.Num() > 2)
+    {
+        auto *ts = StaticCast<TScriptSubmode *>(m_SpriteMode->m_Submodes[2].get());
+        frameCount = ts ? Max(1, ts->GetHost().GetTotalFrames()) : 1;
+    }
+    else if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
         frameCount = Max(1, (int)m_SpriteMode->m_VectorFrames.Size());
     else
         frameCount = Max(1, (int)m_SpriteMode->m_PixelFrames.size());
@@ -126,6 +132,16 @@ void SpriteExportLayer::GetEffectiveGridDimensions(int &outW, int &outH) const
     outH = 32;
     if (!m_SpriteMode)
         return;
+
+    if (m_SpriteMode->m_ActiveSubmodeIndex == 2 && m_SpriteMode->m_Submodes.Num() > 2)
+    {
+        if (auto *ts = StaticCast<TScriptSubmode *>(m_SpriteMode->m_Submodes[2].get()))
+        {
+            outW = Max(1, ts->GetHost().GetWidth());
+            outH = Max(1, ts->GetHost().GetHeight());
+            return;
+        }
+    }
 
     outW = Max(1, m_SpriteMode->m_PixelGridWidth);
     outH = Max(1, m_SpriteMode->m_PixelGridHeight);
@@ -410,8 +426,21 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
                          TimeGUI::ColorConvertFloat4ToU32(m_BackgroundColor));
     }
 
-    // 3. Render composited frame pixels or vector shapes
-    if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
+    // 3. Render composited frame pixels, vector shapes, or TScript single-texture output
+    if (m_SpriteMode->m_ActiveSubmodeIndex == 2 && m_SpriteMode->m_Submodes.Num() > 2)
+    {
+        if (auto *ts = StaticCast<TScriptSubmode *>(m_SpriteMode->m_Submodes[2].get()))
+        {
+            auto &host = ts->GetHost();
+            host.EvaluateFrame(m_SingleFrameIndex, TECast<float>(m_SingleFrameIndex) / Max(1.0f, host.GetFPS()), false);
+            if (TERef<Texture2D> tex = host.GetOrUploadTexture())
+            {
+                dl.AddImage((void *)tex->GetRendererID(), origin,
+                            TEVector2(origin.x + gridW * cellDim, origin.y + gridH * cellDim));
+            }
+        }
+    }
+    else if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
     {
         // Vector Shapes preview
         m_SpriteMode->RenderVectorShapes(dl, origin, TEVector2(gridW * cellDim, gridH * cellDim), 1.0f, TEVector2(0, 0),
@@ -844,7 +873,12 @@ void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, cons
     int gridW = 32, gridH = 32;
     GetEffectiveGridDimensions(gridW, gridH);
     int frameCount = 1;
-    if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
+    if (m_SpriteMode->m_ActiveSubmodeIndex == 2 && m_SpriteMode->m_Submodes.Num() > 2)
+    {
+        auto *ts = StaticCast<TScriptSubmode *>(m_SpriteMode->m_Submodes[2].get());
+        frameCount = ts ? Max(1, ts->GetHost().GetTotalFrames()) : 1;
+    }
+    else if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
         frameCount = Max(1, (int)m_SpriteMode->m_VectorFrames.Size());
     else
         frameCount = Max(1, (int)m_SpriteMode->m_PixelFrames.size());
@@ -1027,6 +1061,45 @@ void SpriteExportLayer::CompositeFramePixels(int frameIndex, int width, int heig
 
     if (!m_SpriteMode)
         return;
+
+    if (m_SpriteMode->m_ActiveSubmodeIndex == 2 && m_SpriteMode->m_Submodes.Num() > 2)
+    {
+        if (auto *ts = StaticCast<TScriptSubmode *>(m_SpriteMode->m_Submodes[2].get()))
+        {
+            auto &host = ts->GetHost();
+            host.EvaluateFrame(frameIndex, TECast<float>(frameIndex) / Max(1.0f, host.GetFPS()), false);
+            const auto &buf = host.GetPixelBuffer();
+            const int32 bufW = host.GetBufferWidth();
+            const int32 bufH = host.GetBufferHeight();
+            if (bufW == width && bufH == height && TECast<int32>(buf.Num()) >= width * height)
+            {
+                for (int i = 0; i < width * height; ++i)
+                {
+                    const auto &c = buf[TECast<size_t>(i)];
+                    const int idx = i * 4;
+                    if (m_ExportTransparent)
+                    {
+                        outPixels[idx + 0] = TECast<unsigned char>(Clamp(c.x, 0.0f, 1.0f) * 255.0f + 0.5f);
+                        outPixels[idx + 1] = TECast<unsigned char>(Clamp(c.y, 0.0f, 1.0f) * 255.0f + 0.5f);
+                        outPixels[idx + 2] = TECast<unsigned char>(Clamp(c.z, 0.0f, 1.0f) * 255.0f + 0.5f);
+                        outPixels[idx + 3] = TECast<unsigned char>(Clamp(c.w, 0.0f, 1.0f) * 255.0f + 0.5f);
+                    }
+                    else
+                    {
+                        const float a = Clamp(c.w, 0.0f, 1.0f);
+                        outPixels[idx + 0] = TECast<unsigned char>(
+                            Clamp(c.x * a + m_BackgroundColor.x * (1.0f - a), 0.0f, 1.0f) * 255.0f + 0.5f);
+                        outPixels[idx + 1] = TECast<unsigned char>(
+                            Clamp(c.y * a + m_BackgroundColor.y * (1.0f - a), 0.0f, 1.0f) * 255.0f + 0.5f);
+                        outPixels[idx + 2] = TECast<unsigned char>(
+                            Clamp(c.z * a + m_BackgroundColor.z * (1.0f - a), 0.0f, 1.0f) * 255.0f + 0.5f);
+                        outPixels[idx + 3] = 255;
+                    }
+                }
+            }
+        }
+        return;
+    }
 
     if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
     {

@@ -11,7 +11,7 @@
 //   3. Plugin dispatches tool, sends "event: message\ndata: <json>\n\n" back on SSE stream
 
 #include "MCPPlugin.hpp"
-#include "Application.h"
+#include "Application.hpp"
 #include "AssetManager.hpp"
 #include "Events/KeyEvent.h"
 #include "Events/MouseEvent.h"

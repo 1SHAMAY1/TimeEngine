@@ -2,19 +2,123 @@
 #include "ParticleFXPlugin.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "AssetManager.hpp"
+#include "ComponentRegistry.hpp"
+#include "EntityManager.hpp"
 #include "Log.h"
 #include "ParticleFXAsset.hpp"
 #include "ParticleFXAssetEditor.hpp"
 #include "ParticleModuleAsset.hpp"
+#include "Renderer2D.hpp"
+#include "TComponent.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
+#include "Utils/TEFileSystem.hpp"
+
+class ParticleEmitterComponent : public TComponent
+{
+public:
+    static constexpr const char *StaticClassName = "ParticleEmitterComponent";
+
+    TEString EffectAssetPath = "";
+    bool AutoPlay = true;
+    float WorldScale = 0.012f;
+    bool bShowFrame = true;
+    TEColor FrameColor = TEColor(0.10f, 0.12f, 0.17f, 0.85f);
+
+    ParticleEmitterComponent() = default;
+    virtual ~ParticleEmitterComponent() override = default;
+
+    void LoadEffect()
+    {
+        if (EffectAssetPath.IsEmpty() || !TEFileSystem::Exists(EffectAssetPath))
+            return;
+
+        m_Emitter.Reset();
+        m_Loaded = m_Emitter.LoadFromFile(EffectAssetPath);
+        if (m_Loaded && AutoPlay)
+        {
+            for (int i = 0; i < 60; ++i)
+                m_Emitter.Tick(0.016f, TEVector2(0.0f, 0.0f));
+        }
+        m_LoadedPath = EffectAssetPath;
+    }
+
+    virtual void OnAttach() override { LoadEffect(); }
+
+    virtual void OnPropertyChanged(const TEString &propertyName) override
+    {
+        if (propertyName == "EffectAssetPath")
+            LoadEffect();
+    }
+
+    virtual void Tick(float deltaTime) override
+    {
+        if (!EffectAssetPath.IsEmpty() && (!m_Loaded || m_LoadedPath != EffectAssetPath))
+            LoadEffect();
+        if (m_Loaded && AutoPlay)
+            m_Emitter.Tick(deltaTime, TEVector2(0.0f, 0.0f));
+    }
+
+    virtual void OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel,
+                          const TERef<Material> &material) const override
+    {
+        (void)material;
+        if (!renderer)
+            return;
+
+        TEVector2 origin(worldModel[3][0], worldModel[3][1]);
+        if (bShowFrame)
+        {
+            renderer->DrawQuad(origin, TEVector2(3.10f, 2.20f), FrameColor);
+            renderer->DrawRectOutline(origin, TEVector2(3.10f, 2.20f), 0.03f, TEColor(0.28f, 0.34f, 0.46f, 0.90f));
+        }
+
+        const auto &pool = m_Emitter.GetParticles();
+        const uint32 count = pool.GetCount();
+        for (uint32 i = 0; i < count; ++i)
+        {
+            float px = origin.x + pool.PosX[i] * WorldScale;
+            float py = origin.y + pool.PosY[i] * WorldScale;
+            float r = Max(0.015f, pool.Size[i] * WorldScale * 0.45f);
+            TEColor col(pool.ColorR[i], pool.ColorG[i], pool.ColorB[i], pool.ColorA[i]);
+            renderer->DrawCircle(TEVector2(px, py), r, col);
+        }
+    }
+
+    virtual TEString GetClassName() const override { return StaticClassName; }
+
+private:
+    ParticleEmitter m_Emitter;
+    TEString m_LoadedPath = "";
+    bool m_Loaded = false;
+};
 
 void ParticleFXPlugin::OnLoad()
 {
     TE_CORE_INFO("[ParticleFXPlugin] Loading DOD SoA + TScript ParticleFXPlugin v2.0...");
+    auto &reg = ComponentRegistry::Get();
+    reg.SetCurrentRegistrationPlugin("ParticleFXPlugin");
+    reg.RegisterComponent<ParticleEmitterComponent>("ParticleEmitterComponent", "Particle Emitter");
+    reg.RegisterProperty<ParticleEmitterComponent, TEString>("ParticleEmitterComponent", "EffectAssetPath",
+                                                             "Effect Asset Path", "TEString",
+                                                             &ParticleEmitterComponent::EffectAssetPath, 0);
+    reg.RegisterProperty<ParticleEmitterComponent, bool>("ParticleEmitterComponent", "AutoPlay", "Auto Play", "bool",
+                                                         &ParticleEmitterComponent::AutoPlay, 0);
+    reg.RegisterProperty<ParticleEmitterComponent, float>("ParticleEmitterComponent", "WorldScale", "World Scale",
+                                                          "float", &ParticleEmitterComponent::WorldScale, 0);
+    reg.RegisterProperty<ParticleEmitterComponent, bool>("ParticleEmitterComponent", "bShowFrame", "Show Frame", "bool",
+                                                         &ParticleEmitterComponent::bShowFrame, 0);
+    reg.RegisterProperty<ParticleEmitterComponent, TEColor>("ParticleEmitterComponent", "FrameColor", "Frame Color",
+                                                            "TEColor", &ParticleEmitterComponent::FrameColor, 0);
+    reg.SetComponentCategory("ParticleEmitterComponent", "VFX");
+    reg.SetCurrentRegistrationPlugin("");
 }
 
-void ParticleFXPlugin::OnUnload() { TE_CORE_INFO("[ParticleFXPlugin] Unloading ParticleFXPlugin..."); }
+void ParticleFXPlugin::OnUnload()
+{
+    TE_CORE_INFO("[ParticleFXPlugin] Unloading ParticleFXPlugin...");
+    ComponentRegistry::Get().UnregisterPlugin("ParticleFXPlugin");
+}
 
 void ParticleFXPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max) const
 {

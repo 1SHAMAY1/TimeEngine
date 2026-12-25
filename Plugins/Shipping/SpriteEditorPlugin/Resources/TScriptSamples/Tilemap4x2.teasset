@@ -1,0 +1,18 @@
+// AssetType: TScript
+// 4x2 Deterministic Tilemap with Bayer 4x4 dithering (no var in code)
+on_init() {
+    width = 16
+    height = 16
+    cols = 4
+    rows = 2
+    total_frames = 8
+}
+
+on_draw(frame, time) {
+    clear(bg_color)
+    for (y = 0; y < height; y += 1) {
+        for (x = 0; x < width; x += 1) {
+            set_pixel(x, y, build_ramp_color(rgba(0.28, 0.52, 0.32, 1.0), 5, clamp((hash2d(x, y, seed + frame) + (dither_threshold(x, y) - 0.5) * 0.25) * 4.0, 0, 4)))
+        }
+    }
+}

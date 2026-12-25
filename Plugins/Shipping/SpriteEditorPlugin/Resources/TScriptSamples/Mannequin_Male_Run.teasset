@@ -1,0 +1,24 @@
+// AssetType: TScript
+// Male Mannequin — Run Animation (SideScroller, no var in code)
+on_init() {
+    width = 32
+    height = 32
+    cols = 4
+    rows = 2
+    total_frames = 8
+    fps = 12.0
+}
+
+on_draw(frame, time) {
+    clear(bg_color)
+    draw_rounded_rect(12, 12 + get_phase(1.0) * get_phase(1.0) * 1.8, 8, 9, 2, rgba(0.25, 0.42, 0.68, 1.0), true)
+    draw_circle(17, 7 + get_phase(1.0) * get_phase(1.0) * 1.8, 4, rgba(0.86, 0.74, 0.62, 1.0), true)
+    draw_line(14, 21 + get_phase(1.0) * get_phase(1.0) * 1.8, 14 + get_phase(1.0) * 5, 29, rgba(0.18, 0.22, 0.30, 1.0), 2)
+    draw_line(18, 21 + get_phase(1.0) * get_phase(1.0) * 1.8, 18 - get_phase(1.0) * 5, 29, rgba(0.18, 0.22, 0.30, 1.0), 2)
+    draw_line(13, 14 + get_phase(1.0) * get_phase(1.0) * 1.8, 13 - get_phase(1.0) * 4, 19 + get_phase(1.0) * get_phase(1.0) * 1.8, rgba(0.86, 0.74, 0.62, 1.0), 2)
+    draw_line(19, 14 + get_phase(1.0) * get_phase(1.0) * 1.8, 19 + get_phase(1.0) * 4, 19 + get_phase(1.0) * get_phase(1.0) * 1.8, rgba(0.86, 0.74, 0.62, 1.0), 2)
+}
+
+on_post_process() {
+    outline(outline_color, false)
+}

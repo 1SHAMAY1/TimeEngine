@@ -1,0 +1,24 @@
+// AssetType: TScript
+// Male Mannequin — Idle Animation (SideScroller, no var in code)
+on_init() {
+    width = 32
+    height = 32
+    cols = 4
+    rows = 1
+    total_frames = 4
+    fps = 6.0
+}
+
+on_draw(frame, time) {
+    clear(bg_color)
+    draw_rounded_rect(12, 13 + get_phase(1.0) * 1.2, 8, 9, 2, rgba(0.25, 0.42, 0.68, 1.0), true)
+    draw_circle(16, 8 + get_phase(1.0) * 1.2, 4, rgba(0.86, 0.74, 0.62, 1.0), true)
+    draw_rect(12, 22, 3, 7, rgba(0.18, 0.22, 0.30, 1.0), true)
+    draw_rect(17, 22, 3, 7, rgba(0.18, 0.22, 0.30, 1.0), true)
+    draw_line(11, 14 + get_phase(1.0) * 1.2, 9, 20 + get_phase(1.0) * 1.2, rgba(0.86, 0.74, 0.62, 1.0), 2)
+    draw_line(20, 14 + get_phase(1.0) * 1.2, 22, 20 + get_phase(1.0) * 1.2, rgba(0.86, 0.74, 0.62, 1.0), 2)
+}
+
+on_post_process() {
+    outline(outline_color, false)
+}

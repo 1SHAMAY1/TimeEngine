@@ -245,6 +245,29 @@ bool ParticleEmitter::LoadFromFile(const TEString &path)
                                   return true;
                               });
     m_Config.TScriptSource = scriptBuf;
+    if (!scriptBuf.IsEmpty())
+    {
+        auto parseColorParam = [&](const TEString &key, TEColor &outColor)
+        {
+            TEString needle = TEString("SetParam(\"") + key + "\", \"";
+            int start = scriptBuf.Find(needle);
+            if (start < 0)
+                return;
+            int valStart = start + static_cast<int>(needle.Length());
+            int valEnd = scriptBuf.Find("\"", valStart);
+            if (valEnd <= valStart)
+                return;
+            auto parts = scriptBuf.Mid(static_cast<size_t>(valStart), static_cast<size_t>(valEnd - valStart))
+                             .Trim()
+                             .Split(' ');
+            if (parts.Num() >= 4)
+            {
+                outColor = TEColor(parts[0].ToFloat(), parts[1].ToFloat(), parts[2].ToFloat(), parts[3].ToFloat());
+            }
+        };
+        parseColorParam("ColorStart", m_Config.ColorStart);
+        parseColorParam("ColorEnd", m_Config.ColorEnd);
+    }
     Configure(m_Config);
     return true;
 }
