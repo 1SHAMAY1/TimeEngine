@@ -83,9 +83,8 @@ private:
     bool m_Running;
 
     LayerStack m_LayerStack;
-#ifdef TE_EDITOR
+    // Always present in layout so sizeof(Application) is ABI-identical whether or not client defines TE_EDITOR
     TERef<TimeGUILayer> m_TimeGUILayer;
-#endif
 
     // Deferred layer addition
     TEArray<TERef<Layer>> m_LayersToAdd;

@@ -87,7 +87,11 @@ public:
             AudioEngine::Initialize();
         }
         PluginManager::Initialize();
-        PluginManager::LoadAllDiscoveredPlugins();
+        const auto &discoveredPlugins = PluginManager::GetDiscoveredPlugins();
+        for (size_t i = 0; i < discoveredPlugins.Num(); ++i)
+        {
+            PluginManager::LoadPlugin(discoveredPlugins[i].Path);
+        }
         CLIRegistry::Get().InvokeFlagHandlers(m_ParsedArgs, TECast<uint32>(ECLITargetApp::AssetHost));
         UIIconAtlas::Get().Initialize();
         AssetEditorRegistry::Init();
@@ -99,7 +103,7 @@ public:
             m_CaptureIndex = 0;
             m_CaptureWaitFrames = 0;
             m_CaptureCurrentPath.Clear();
-            TE_CORE_INFO("[AssetEditorHost] --capture-all: capturing {0} registered asset editors to {1}",
+            TE_CORE_INFO("[AssetEditorHost] --capture-all: capturing %d registered asset editors to %s",
                          static_cast<int32>(m_CaptureEditors.GetSize()), m_CaptureDir.c_str());
         }
         else if (!m_InitialAsset.IsEmpty())
@@ -125,12 +129,6 @@ public:
     {
         AssetEditorRegistry::Clear();
         UIIconAtlas::Get().Shutdown();
-        PluginManager::Shutdown();
-        TEReflectionRegistry::Get().Clear();
-        if (AudioEngine::IsInitialized())
-        {
-            AudioEngine::Shutdown();
-        }
     }
 
     virtual void OnUpdate(Timestep ts) override { (void)ts; }
@@ -180,7 +178,7 @@ private:
                 AssetEditorRegistry::CloseAsset(m_CaptureCurrentPath);
                 m_CaptureCurrentPath.Clear();
             }
-            TE_CORE_INFO("[AssetEditorHost] --capture-all complete! Saved {0} screenshots to {1}",
+            TE_CORE_INFO("[AssetEditorHost] --capture-all complete! Saved %d screenshots to %s",
                          static_cast<int32>(m_CaptureEditors.GetSize()), m_CaptureDir.c_str());
             m_CaptureAll = false;
             Application::Get().Close();
@@ -217,7 +215,7 @@ private:
         {
             TEString outFile = m_CaptureDir / (ed->GetAssetType() + ".png");
             Application::Get().RequestScreenshot(outFile);
-            TE_CORE_INFO("[AssetEditorHost] Queued capture [{0}/{1}]: {2}", static_cast<int32>(m_CaptureIndex + 1),
+            TE_CORE_INFO("[AssetEditorHost] Queued capture [%d/%d]: %s", static_cast<int32>(m_CaptureIndex + 1),
                          static_cast<int32>(m_CaptureEditors.GetSize()), outFile.c_str());
             ++m_CaptureWaitFrames;
             return;

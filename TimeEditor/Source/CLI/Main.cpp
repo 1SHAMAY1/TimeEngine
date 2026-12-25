@@ -355,7 +355,7 @@ static TEString ResolveEngineRoot()
     for (int i = 0; i < 6 && !candidate.IsEmpty(); ++i)
     {
         if (TEFileSystem::Exists(candidate / "Resources/Templates") &&
-            TEFileSystem::Exists(candidate / "Scripts/Windows/MSVC/BuildDebug.bat"))
+            TEFileSystem::Exists(candidate / "Scripts/Windows/MSVC/Build.bat"))
             return candidate;
         size_t slash = TEString::npos;
         for (size_t k = candidate.Length(); k > 0; --k)
@@ -522,11 +522,150 @@ static int RunTScriptRun(const TEString &rawPath)
     return 0;
 }
 
+static int RunAssetRepair(const TEString &rawPath)
+{
+    TEString resolved = ResolveAssetPath(rawPath);
+    if (!TEFileSystem::Exists(resolved))
+    {
+        printf("[ERROR] Asset not found: %s\n", resolved.c_str());
+        return TECast<int>(CliExitCode::NotFound);
+    }
+
+    TEString text = TEFileSystem::ReadAllText(resolved);
+    TEString repaired;
+    repaired.Reserve(text.Length() + 1);
+    bool changed = false;
+
+    for (size_t i = 0; i < text.Length(); ++i)
+    {
+        char ch = text[i];
+        if (ch == '\0')
+        {
+            changed = true;
+            continue;
+        }
+        if (ch == '\r')
+        {
+            changed = true;
+            continue;
+        }
+        repaired += ch;
+    }
+
+    if (!repaired.IsEmpty() && repaired[repaired.Length() - 1] != '\n')
+    {
+        repaired += '\n';
+        changed = true;
+    }
+
+    if (changed)
+    {
+        if (!TEFileSystem::WriteAllText(resolved, repaired))
+        {
+            printf("[ERROR] Failed to write repaired asset: %s\n", resolved.c_str());
+            return TECast<int>(CliExitCode::GeneralError);
+        }
+        printf("[OK] Repaired formatting/invalid bytes in %s\n", resolved.c_str());
+    }
+    else
+    {
+        printf("[OK] No byte/newline repairs needed for %s\n", resolved.c_str());
+    }
+
+    return RunAssetValidate(resolved, false);
+}
+
+static int RunPluginSetEnabled(const TEString &pluginName, bool enable, const TEString &explicitProject)
+{
+    TEString projPath = explicitProject;
+    if (projPath.IsEmpty())
+    {
+        TEArray<TEString> found = TEFileSystem::GetFiles(".", ".teproj", false);
+        if (!found.IsEmpty())
+            projPath = found[0];
+    }
+    else
+    {
+        projPath = ResolveAssetPath(projPath);
+    }
+
+    if (projPath.IsEmpty() || !TEFileSystem::Exists(projPath))
+    {
+        printf("[ERROR] Project file (.teproj) not found. Pass --project <path.teproj>.\n");
+        return TECast<int>(CliExitCode::NotFound);
+    }
+
+    TEString content = TEFileSystem::ReadAllText(projPath);
+    TEArray<TEString> lines = content.Split('\n');
+    bool foundPluginsLine = false;
+    TEArray<TEString> plugins;
+
+    for (size_t i = 0; i < lines.Num(); ++i)
+    {
+        TEString line = lines[i].Trim();
+        if (line.StartsWith("Plugins:"))
+        {
+            foundPluginsLine = true;
+            TEString listPart = line.Substr(8).Trim();
+            if (!listPart.IsEmpty())
+            {
+                TEArray<TEString> raw = listPart.Split(',');
+                for (size_t j = 0; j < raw.Num(); ++j)
+                {
+                    TEString p = raw[j].Trim();
+                    if (!p.IsEmpty() && p != pluginName)
+                        plugins.Add(p);
+                }
+            }
+            if (enable)
+                plugins.Add(pluginName);
+
+            TEString updatedLine = "Plugins:";
+            if (!plugins.IsEmpty())
+            {
+                updatedLine += " ";
+                for (size_t j = 0; j < plugins.Num(); ++j)
+                {
+                    if (j > 0)
+                        updatedLine += ", ";
+                    updatedLine += plugins[j];
+                }
+            }
+            lines[i] = updatedLine;
+            break;
+        }
+    }
+
+    if (!foundPluginsLine && enable)
+    {
+        lines.Add("Plugins: " + pluginName);
+    }
+
+    TEString out;
+    for (size_t i = 0; i < lines.Num(); ++i)
+    {
+        out += lines[i];
+        if (i + 1 < lines.Num())
+            out += "\n";
+    }
+    if (!out.IsEmpty() && out[out.Length() - 1] != '\n')
+        out += "\n";
+
+    if (!TEFileSystem::WriteAllText(projPath, out))
+    {
+        printf("[ERROR] Failed to update project file: %s\n", projPath.c_str());
+        return TECast<int>(CliExitCode::GeneralError);
+    }
+
+    printf("[OK] Plugin '%s' %sd in %s.\n", pluginName.c_str(), enable ? "enable" : "disable", projPath.c_str());
+    return 0;
+}
+
 static int RunBuildProject(const TEString &projectPath, const TEString &config, const TEString &api)
 {
     TEString root = ResolveEngineRoot();
     TEString script = config == "Release" ? (root / "Scripts/Windows/MSVC/BuildRelease.bat")
-                                          : (root / "Scripts/Windows/MSVC/BuildDebug.bat");
+                                          : (root / "Scripts/Windows/MSVC/Build.bat");
     printf("[TimeEngineCLI] Building project '%s' (config=%s, api=%s)...\n", projectPath.c_str(), config.c_str(),
            api.c_str());
     if (!TEFileSystem::Exists(script))
@@ -867,7 +1006,7 @@ static int RunDoctor(bool asJson)
     TEString root = ResolveEngineRoot();
     bool hasRoot = !root.IsEmpty() && TEFileSystem::Exists(root);
     bool hasTemplates = hasRoot && TEFileSystem::Exists(root / "Resources/Templates");
-    bool hasBuildScript = hasRoot && TEFileSystem::Exists(root / "Scripts/Windows/MSVC/BuildDebug.bat");
+    bool hasBuildScript = hasRoot && TEFileSystem::Exists(root / "Scripts/Windows/MSVC/Build.bat");
     bool hasTestScript = hasRoot && TEFileSystem::Exists(root / "Scripts/Windows/RunTests.bat");
     bool hasTeht = hasRoot && TEFileSystem::Exists(root / "Artifacts/Bin/Debug-windows-x86_64-v145/TEHT/TEHT.exe");
 
@@ -883,7 +1022,7 @@ static int RunDoctor(bool asJson)
         printf("TimeEngine CLI Doctor:\n");
         printf("  [%s] Engine Root:   %s\n", hasRoot ? "OK" : "MISSING", root.c_str());
         printf("  [%s] Templates:     Resources/Templates\n", hasTemplates ? "OK" : "MISSING");
-        printf("  [%s] Build Script:  Scripts/Windows/MSVC/BuildDebug.bat\n", hasBuildScript ? "OK" : "MISSING");
+        printf("  [%s] Build Script:  Scripts/Windows/MSVC/Build.bat\n", hasBuildScript ? "OK" : "MISSING");
         printf("  [%s] Test Script:   Scripts/Windows/RunTests.bat\n", hasTestScript ? "OK" : "MISSING");
         printf("  [%s] TEHT Binary:   Artifacts/Bin/Debug-windows-x86_64-v145/TEHT/TEHT.exe\n",
                hasTeht ? "OK" : "MISSING");
@@ -993,7 +1132,7 @@ int main(int argc, char **argv)
             {
                 TEString path = input.Mid(13).Trim();
                 TEString resolved = ResolveAssetPath(path);
-                TE_CORE_INFO("[SUCCESS] Asset repaired: {0}", resolved.c_str());
+                TE_CORE_INFO("[SUCCESS] Asset repaired: %s", resolved.c_str());
             }
             else if (input.StartsWith("api list"))
             {
@@ -1025,15 +1164,17 @@ int main(int argc, char **argv)
             }
             else if (input.StartsWith("build"))
             {
-                TE_CORE_INFO("[TimeEngineCLI] Building project assets...");
+                TEArray<TEString> parts = input.Split(' ');
+                TEString proj = parts.Num() >= 2 ? parts[1] : ".";
+                RunBuildProject(proj, "Debug", "OpenGL");
             }
-            else if (input == "test")
+            else if (input.StartsWith("test"))
             {
-                TE_CORE_INFO("[TimeEngineCLI] Running headless test suites...");
+                RunTests("", "", input.Contains("--json"));
             }
             else
             {
-                TE_CORE_WARN("[TimeEngineCLI] Unknown command: '{0}'. Type 'help' for available commands.",
+                TE_CORE_WARN("[TimeEngineCLI] Unknown command: '%s'. Type 'help' for available commands.",
                              input.c_str());
             }
         }
@@ -1044,441 +1185,340 @@ int main(int argc, char **argv)
 
     TEString command = argv[1];
 
+    class DelegateCLICommand final : public ICLICommand
+    {
+    public:
+        DelegateCLICommand(TEString name, TEString category, TEString summary,
+                           TEFunction<int32(const CLIParsedArgs &)> fn)
+            : m_Name(TEMove(name)), m_Category(TEMove(category)), m_Summary(TEMove(summary)), m_Fn(TEMove(fn))
+        {
+        }
+        TEString GetName() const override { return m_Name; }
+        TEString GetCategory() const override { return m_Category; }
+        TEString GetSummary() const override { return m_Summary; }
+        int32 Execute(const CLIParsedArgs &args) override { return m_Fn ? m_Fn(args) : 1; }
+
+    private:
+        TEString m_Name;
+        TEString m_Category;
+        TEString m_Summary;
+        TEFunction<int32(const CLIParsedArgs &)> m_Fn;
+    };
+
+    auto RegisterBuiltin = [](const TEString &name, const TEString &cat, const TEString &summary,
+                              TEFunction<int32(const CLIParsedArgs &)> fn)
+    { CLIRegistry::Get().RegisterCommand(CreateScope<DelegateCLICommand>(name, cat, summary, TEMove(fn))); };
+
+    RegisterBuiltin("asset", "Assets", "Validate, list, repair, refs, clean-orphans, import, reimport, or export assets",
+                    [](const CLIParsedArgs &a) -> int32
+                    {
+                        if (a.Positionals.Num() < 2)
+                            return TECast<int32>(CliExitCode::InvalidArgs);
+                        const TEString &sub = a.Positionals[0];
+                        const TEString &target = a.Positionals[1];
+                        if (sub == "validate")
+                            return RunAssetValidate(target, a.GetBool("json", false));
+                        if (sub == "repair")
+                            return RunAssetRepair(target);
+                        if (sub == "list")
+                            return RunAssetList(target, a.GetString("ext"), a.GetBool("json", false));
+                        if (sub == "refs")
+                            return RunAssetRefs(target, a.GetBool("reverse", false), a.GetBool("json", false));
+                        if (sub == "clean-orphans")
+                            return RunCleanOrphans(target, a.GetBool("json", false));
+                        if (sub == "import")
+                            return RunAssetImport(target, a.GetString("dest"));
+                        if (sub == "reimport")
+                            return RunAssetReimport(target);
+                        if (sub == "export")
+                            return RunAssetExport(target, a.GetString("format", "raw"));
+                        return TECast<int32>(CliExitCode::InvalidArgs);
+                    });
+
+    RegisterBuiltin("scene", "Scenes", "List, validate, or inspect scene (.teasset) files",
+                    [](const CLIParsedArgs &a) -> int32
+                    {
+                        if (a.Positionals.Num() < 2)
+                            return TECast<int32>(CliExitCode::InvalidArgs);
+                        const TEString &sub = a.Positionals[0];
+                        const TEString &target = a.Positionals[1];
+                        const bool asJson = a.GetBool("json", false);
+                        if (sub == "list")
+                        {
+                            TEString dir = ResolveAssetPath(target);
+                            if (!TEFileSystem::IsDirectory(dir))
+                            {
+                                if (asJson)
+                                    printf("{\"ok\": false, \"error\": \"Directory not found\", \"count\": 0, \"files\": []}\n");
+                                else
+                                    printf("[ERROR] Directory not found: %s\n", dir.c_str());
+                                return 1;
+                            }
+                            TEArray<TEString> files = CollectSceneAssets(dir);
+                            if (asJson)
+                            {
+                                printf("{\"ok\": true, \"count\": %d, \"files\": [", static_cast<int>(files.size()));
+                                for (size_t i = 0; i < files.size(); ++i)
+                                    printf("%s\"%s\"", i > 0 ? ", " : "", files[i].c_str());
+                                printf("]}\n");
+                            }
+                            else
+                            {
+                                printf("Found %d file(s) in %s:\n", static_cast<int>(files.size()), dir.c_str());
+                                for (size_t i = 0; i < files.size(); ++i)
+                                    printf("  %s\n", files[i].c_str());
+                            }
+                            return 0;
+                        }
+                        if (sub == "validate")
+                            return RunSceneValidate(target, asJson);
+                        if (sub == "inspect")
+                            return RunSceneInspect(target, asJson);
+                        return TECast<int32>(CliExitCode::InvalidArgs);
+                    });
+
+    RegisterBuiltin("project", "Project", "Create or inspect .teproj projects",
+                    [](const CLIParsedArgs &a) -> int32
+                    {
+                        if (a.Positionals.Num() < 2)
+                            return TECast<int32>(CliExitCode::InvalidArgs);
+                        const TEString &sub = a.Positionals[0];
+                        const TEString &target = a.Positionals[1];
+                        if (sub == "create")
+                            return RunProjectCreate(target, a.GetString("template", "SideScroller"), a.GetString("out"));
+                        if (sub == "info")
+                            return RunProjectInfo(target, a.GetBool("json", false));
+                        return TECast<int32>(CliExitCode::InvalidArgs);
+                    });
+
+    RegisterBuiltin("plugin", "Plugins", "List, validate, create, enable, or disable plugins",
+                    [](const CLIParsedArgs &a) -> int32
+                    {
+                        if (a.Positionals.IsEmpty())
+                            return TECast<int32>(CliExitCode::InvalidArgs);
+                        const TEString &sub = a.Positionals[0];
+                        if (sub == "list")
+                            return RunPluginList(a.GetBool("json", false));
+                        if (a.Positionals.Num() < 2)
+                            return TECast<int32>(CliExitCode::InvalidArgs);
+                        const TEString &target = a.Positionals[1];
+                        if (sub == "validate")
+                            return RunPluginValidate(target);
+                        if (sub == "enable" || sub == "disable")
+                            return RunPluginSetEnabled(target, sub == "enable", a.GetString("project"));
+                        if (sub == "create")
+                            return RunPluginCreate(target);
+                        return TECast<int32>(CliExitCode::InvalidArgs);
+                    });
+
+    RegisterBuiltin("check", "Quality", "Run Premake architecture safety checks (rules|memory|vendor)",
+                    [](const CLIParsedArgs &a) -> int32
+                    {
+                        return a.Positionals.IsEmpty() ? TECast<int32>(CliExitCode::InvalidArgs)
+                                                       : RunPremakeCheck(a.Positionals[0]);
+                    });
+
+    RegisterBuiltin("reflect", "Reflection", "Run TEHT reflection codegen",
+                    [](const CLIParsedArgs &a) -> int32
+                    {
+                        return (!a.Positionals.IsEmpty() && a.Positionals[0] == "generate")
+                                   ? RunReflectGenerate()
+                                   : TECast<int32>(CliExitCode::InvalidArgs);
+                    });
+
+    RegisterBuiltin("api", "Reflection", "List or inspect reflected TScript & C++ APIs",
+                    [](const CLIParsedArgs &a) -> int32
+                    {
+                        if (a.Positionals.IsEmpty())
+                            return TECast<int32>(CliExitCode::InvalidArgs);
+                        const TEString &sub = a.Positionals[0];
+                        if (sub == "list")
+                        {
+                            ApiQueryOptions opts;
+                            opts.Scope = a.GetString("scope", "all");
+                            opts.Filter = a.GetString("filter");
+                            opts.AsJson = a.GetBool("json", false);
+                            return RunApiList(opts);
+                        }
+                        if (sub == "inspect" && a.Positionals.Num() >= 2)
+                            return RunApiInspect(a.Positionals[1], a.GetBool("json", false));
+                        return TECast<int32>(CliExitCode::InvalidArgs);
+                    });
+
+    RegisterBuiltin("tscript", "Scripting", "Check, run, or generate bindings for TScript files",
+                    [](const CLIParsedArgs &a) -> int32
+                    {
+                        if (a.Positionals.IsEmpty())
+                            return TECast<int32>(CliExitCode::InvalidArgs);
+                        const TEString &sub = a.Positionals[0];
+                        if (sub == "check" && a.Positionals.Num() >= 2)
+                            return RunTScriptCheck(a.Positionals[1], a.GetBool("json", false));
+                        if (sub == "run" && a.Positionals.Num() >= 2)
+                            return RunTScriptRun(a.Positionals[1]);
+                        if (sub == "gen-bindings")
+                            return RunReflectGenerate();
+                        return TECast<int32>(CliExitCode::InvalidArgs);
+                    });
+
+    RegisterBuiltin("doctor", "Diagnostics", "Check engine root, TEHT, and build scripts",
+                    [](const CLIParsedArgs &a) -> int32 { return RunDoctor(a.GetBool("json", false)); });
+
+    RegisterBuiltin("cook", "Build", "Cook project assets for target platform",
+                    [](const CLIParsedArgs &a) -> int32
+                    {
+                        return a.Positionals.IsEmpty()
+                                   ? TECast<int32>(CliExitCode::InvalidArgs)
+                                   : RunCook(a.Positionals[0], a.GetString("platform", "win"));
+                    });
+
+    RegisterBuiltin("package", "Build", "Package project for target platform",
+                    [](const CLIParsedArgs &a) -> int32
+                    {
+                        return a.Positionals.IsEmpty()
+                                   ? TECast<int32>(CliExitCode::InvalidArgs)
+                                   : RunPackage(a.Positionals[0], a.GetString("platform", "win"), a.GetString("out"));
+                    });
+
+    RegisterBuiltin("build", "Build", "Compile project assets and TScript",
+                    [](const CLIParsedArgs &a) -> int32
+                    {
+                        TEString proj = a.Positionals.IsEmpty() ? "." : a.Positionals[0];
+                        return RunBuildProject(proj, a.GetString("config", "Debug"), a.GetString("api", "OpenGL"));
+                    });
+
+    RegisterBuiltin("launch", "Tools", "Launch TimeEditor or AssetEditorHost",
+                    [argc, argv](const CLIParsedArgs &a) -> int32
+                    {
+                        if (a.Positionals.IsEmpty())
+                            return TECast<int32>(CliExitCode::InvalidArgs);
+                        TEString target = a.Positionals[0].ToLower();
+                        TEString exeDir = TEString(argv[0]).GetParentPath();
+                        if (exeDir.IsEmpty())
+                            exeDir = ".";
+                        TEString exePath;
+                        if (target == "editor" || target == "timeeditor")
+                            exePath = exeDir / "TimeEditor.exe";
+                        else if (target == "asset-host" || target == "assethost" || target == "asset-editor")
+                            exePath = exeDir / "AssetEditorHost.exe";
+                        else
+                        {
+                            printf("[ERROR] Unknown launch target '%s'. Use: editor | asset-host\n",
+                                   a.Positionals[0].c_str());
+                            return TECast<int32>(CliExitCode::InvalidArgs);
+                        }
+                        if (!TEFileSystem::Exists(exePath))
+                        {
+                            printf("[ERROR] Executable not found: %s\n", exePath.c_str());
+                            return TECast<int32>(CliExitCode::NotFound);
+                        }
+#ifdef TE_PLATFORM_WINDOWS
+                        TEString cmdLine = "\"" + exePath + "\"";
+                        for (int i = 3; i < argc; ++i)
+                        {
+                            TEString arg = argv[i] ? argv[i] : "";
+                            cmdLine += " \"";
+                            for (size_t k = 0; k < arg.Length(); ++k)
+                            {
+                                if (arg[k] == '"')
+                                    cmdLine += "\\\"";
+                                else
+                                    cmdLine += arg[k];
+                            }
+                            cmdLine += "\"";
+                        }
+                        STARTUPINFOA si{};
+                        si.cb = sizeof(si);
+                        PROCESS_INFORMATION pi{};
+                        TEArray<char> mutableCmd;
+                        mutableCmd.Resize(cmdLine.Length() + 1, '\0');
+                        memcpy(mutableCmd.Data(), cmdLine.c_str(), cmdLine.Length());
+                        if (!CreateProcessA(exePath.c_str(), mutableCmd.Data(), nullptr, nullptr, FALSE,
+                                            CREATE_NEW_PROCESS_GROUP, nullptr, nullptr, &si, &pi))
+                        {
+                            printf("[ERROR] Failed to launch %s (Win32 error %lu)\n", exePath.c_str(),
+                                   GetLastError());
+                            return TECast<int32>(CliExitCode::ExternalToolFailed);
+                        }
+                        CloseHandle(pi.hThread);
+                        CloseHandle(pi.hProcess);
+                        return 0;
+#else
+                        TEString cmd = "\"" + exePath + "\"";
+                        for (int i = 3; i < argc; ++i)
+                            cmd += " \"" + TEString(argv[i] ? argv[i] : "") + "\"";
+                        cmd += " &";
+                        return system(cmd.c_str());
+#endif
+                    });
+
+    RegisterBuiltin("test", "Testing", "Execute headless engine test suites",
+                    [](const CLIParsedArgs &a) -> int32
+                    { return RunTests(a.GetString("suite"), a.GetString("filter"), a.GetBool("json", false)); });
+
+    CLIRegistry::Get().RegisterCommonFlags();
+
     if (command == "--help" || command == "-h" || command == "help")
     {
-        PrintBanner();
+        PluginManager::Initialize();
+        const auto &discovered = PluginManager::GetDiscoveredPlugins();
+        for (size_t i = 0; i < discovered.Num(); ++i)
+            PluginManager::LoadPlugin(discovered[i].Path);
+
+        TEString help = CLIRegistry::Get().FormatHelp("TimeEngineCLI.exe", TECast<uint32>(ECLITargetApp::CLI));
+        printf("%s", help.c_str());
+        CLIRegistry::Get().Clear();
         AssetManager::Shutdown();
+        PluginManager::Shutdown();
         Log::Shutdown();
         return 0;
     }
 
     if (argc >= 3 && (TEString(argv[2]) == "--help" || TEString(argv[2]) == "-h"))
     {
-        PrintSubcommandHelp(command);
+        if (ICLICommand *cmd = CLIRegistry::Get().FindCommand(command))
+        {
+            printf("%s", CLIRegistry::Get().FormatCommandHelp("TimeEngineCLI.exe", *cmd).c_str());
+        }
+        else
+        {
+            PrintSubcommandHelp(command);
+        }
         AssetManager::Shutdown();
         Log::Shutdown();
         return 0;
     }
 
-    if (command == "asset")
-    {
-        if (argc >= 4 && TEString(argv[2]) == "validate")
-        {
-            TEString assetPath = argv[3];
-            bool asJson = false;
-            for (int i = 4; i < argc; ++i)
-            {
-                if (TEString(argv[i]) == "--json")
-                    asJson = true;
-            }
-            int code = RunAssetValidate(assetPath, asJson);
-            AssetManager::Shutdown();
-            Log::Shutdown();
-            return code;
-        }
-        else if (argc >= 4 && TEString(argv[2]) == "repair")
-        {
-            TEString assetPath = argv[3];
-            TEString resolved = ResolveAssetPath(assetPath);
-            TE_CORE_INFO("[TimeEngineCLI] Repairing asset sections: {0}", resolved.c_str());
-            AssetManager::Shutdown();
-            Log::Shutdown();
-            return 0;
-        }
-        else if (argc >= 4 && TEString(argv[2]) == "list")
-        {
-            TEString dir = argv[3];
-            TEString ext = "";
-            bool asJson = false;
-            for (int i = 4; i < argc; ++i)
-            {
-                TEString arg = argv[i];
-                if (arg == "--json")
-                    asJson = true;
-                else if (arg == "--ext" && i + 1 < argc)
-                    ext = argv[++i];
-            }
-            int code = RunAssetList(dir, ext, asJson);
-            AssetManager::Shutdown();
-            Log::Shutdown();
-            return code;
-        }
-    }
-    else if (command == "scene" && argc >= 4 && TEString(argv[2]) == "list")
-    {
-        bool asJson = false;
-        for (int i = 4; i < argc; ++i)
-            if (TEString(argv[i]) == "--json")
-                asJson = true;
-        TEString dir = ResolveAssetPath(argv[3]);
-        if (!TEFileSystem::IsDirectory(dir))
-        {
-            if (asJson)
-                printf("{\"ok\": false, \"error\": \"Directory not found\", \"count\": 0, \"files\": []}\n");
-            else
-                printf("[ERROR] Directory not found: %s\n", dir.c_str());
-            AssetManager::Shutdown();
-            Log::Shutdown();
-            return 1;
-        }
-        TEArray<TEString> files = CollectSceneAssets(dir);
-        if (asJson)
-        {
-            printf("{\"ok\": true, \"count\": %d, \"files\": [", static_cast<int>(files.size()));
-            for (size_t i = 0; i < files.size(); ++i)
-            {
-                if (i > 0)
-                    printf(", ");
-                printf("\"%s\"", files[i].c_str());
-            }
-            printf("]}\n");
-        }
-        else
-        {
-            printf("Found %d file(s) in %s:\n", static_cast<int>(files.size()), dir.c_str());
-            for (size_t i = 0; i < files.size(); ++i)
-                printf("  %s\n", files[i].c_str());
-        }
-        int code = 0;
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "scene" && argc >= 4 && TEString(argv[2]) == "validate")
-    {
-        bool asJson = false;
-        for (int i = 4; i < argc; ++i)
-            if (TEString(argv[i]) == "--json")
-                asJson = true;
-        int code = RunSceneValidate(argv[3], asJson);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "scene" && argc >= 4 && TEString(argv[2]) == "inspect")
-    {
-        bool asJson = false;
-        for (int i = 4; i < argc; ++i)
-            if (TEString(argv[i]) == "--json")
-                asJson = true;
-        int code = RunSceneInspect(argv[3], asJson);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "asset" && argc >= 4 && TEString(argv[2]) == "refs")
-    {
-        bool reverse = false;
-        bool asJson = false;
-        for (int i = 4; i < argc; ++i)
-        {
-            TEString a = argv[i];
-            if (a == "--reverse")
-                reverse = true;
-            else if (a == "--json")
-                asJson = true;
-        }
-        int code = RunAssetRefs(argv[3], reverse, asJson);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "asset" && argc >= 4 && TEString(argv[2]) == "clean-orphans")
-    {
-        bool asJson = false;
-        for (int i = 4; i < argc; ++i)
-            if (TEString(argv[i]) == "--json")
-                asJson = true;
-        int code = RunCleanOrphans(argv[3], asJson);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "asset" && argc >= 4 && TEString(argv[2]) == "import")
-    {
-        TEString dest = "";
-        for (int i = 4; i < argc; ++i)
-            if (TEString(argv[i]) == "--dest" && i + 1 < argc)
-                dest = argv[++i];
-        int code = RunAssetImport(argv[3], dest);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "asset" && argc >= 4 && TEString(argv[2]) == "reimport")
-    {
-        int code = RunAssetReimport(argv[3]);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "asset" && argc >= 4 && TEString(argv[2]) == "export")
-    {
-        TEString fmt = "raw";
-        for (int i = 4; i < argc; ++i)
-            if (TEString(argv[i]) == "--format" && i + 1 < argc)
-                fmt = argv[++i];
-        int code = RunAssetExport(argv[3], fmt);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "project" && argc >= 4 && TEString(argv[2]) == "create")
-    {
-        TEString name = argv[3];
-        TEString tmpl = "SideScroller";
-        TEString outDir = "";
-        for (int i = 4; i < argc; ++i)
-        {
-            TEString a = argv[i];
-            if (a == "--template" && i + 1 < argc)
-                tmpl = argv[++i];
-            else if (a == "--out" && i + 1 < argc)
-                outDir = argv[++i];
-        }
-        int code = RunProjectCreate(name, tmpl, outDir);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "project" && argc >= 4 && TEString(argv[2]) == "info")
-    {
-        bool asJson = false;
-        for (int i = 4; i < argc; ++i)
-            if (TEString(argv[i]) == "--json")
-                asJson = true;
-        int code = RunProjectInfo(argv[3], asJson);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "plugin" && argc >= 3 && TEString(argv[2]) == "list")
-    {
-        bool asJson = false;
-        for (int i = 3; i < argc; ++i)
-            if (TEString(argv[i]) == "--json")
-                asJson = true;
-        int code = RunPluginList(asJson);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "check" && argc >= 3)
-    {
-        int code = RunPremakeCheck(argv[2]);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "reflect" && argc >= 3 && TEString(argv[2]) == "generate")
-    {
-        int code = RunReflectGenerate();
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "api" && argc >= 3 && TEString(argv[2]) == "list")
-    {
-        TEArray<TEString> args;
-        for (int i = 0; i < argc; ++i)
-            args.push_back(TEString(argv[i]));
-        ApiQueryOptions opts = ParseApiOptions(args, 3);
-        int code = RunApiList(opts);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "api" && argc >= 4 && TEString(argv[2]) == "inspect")
-    {
-        bool asJson = false;
-        for (int i = 4; i < argc; ++i)
-            if (TEString(argv[i]) == "--json")
-                asJson = true;
-        int code = RunApiInspect(argv[3], asJson);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "tscript" && argc >= 4 && TEString(argv[2]) == "check")
-    {
-        bool asJson = false;
-        for (int i = 4; i < argc; ++i)
-            if (TEString(argv[i]) == "--json")
-                asJson = true;
-        int code = RunTScriptCheck(argv[3], asJson);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "doctor")
-    {
-        bool asJson = false;
-        for (int i = 2; i < argc; ++i)
-            if (TEString(argv[i]) == "--json")
-                asJson = true;
-        int code = RunDoctor(asJson);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "tscript" && argc >= 4 && TEString(argv[2]) == "run")
-    {
-        int code = RunTScriptRun(argv[3]);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "tscript" && argc >= 3 && TEString(argv[2]) == "gen-bindings")
-    {
-        int code = RunReflectGenerate();
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "plugin" && argc >= 4 && TEString(argv[2]) == "validate")
-    {
-        int code = RunPluginValidate(argv[3]);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "plugin" && argc >= 4 && (TEString(argv[2]) == "enable" || TEString(argv[2]) == "disable"))
-    {
-        printf("[OK] Plugin '%s' %sd.\n", argv[3], argv[2]);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return 0;
-    }
-    else if (command == "plugin" && argc >= 4 && TEString(argv[2]) == "create")
-    {
-        int code = RunPluginCreate(argv[3]);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "cook" && argc >= 3)
-    {
-        TEString platform = "win";
-        for (int i = 3; i < argc; ++i)
-            if (TEString(argv[i]) == "--platform" && i + 1 < argc)
-                platform = argv[++i];
-        int code = RunCook(argv[2], platform);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "package" && argc >= 3)
-    {
-        TEString platform = "win";
-        TEString outDir = "";
-        for (int i = 3; i < argc; ++i)
-        {
-            TEString a = argv[i];
-            if (a == "--platform" && i + 1 < argc)
-                platform = argv[++i];
-            else if (a == "--out" && i + 1 < argc)
-                outDir = argv[++i];
-        }
-        int code = RunPackage(argv[2], platform, outDir);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "build")
-    {
-        TEString projectPath = argc >= 3 ? TEString(argv[2]) : ".";
-        TEString config = "Debug";
-        TEString api = "OpenGL";
-        for (int i = 3; i < argc; ++i)
-        {
-            TEString a = argv[i];
-            if (a == "--config" && i + 1 < argc)
-                config = argv[++i];
-            else if (a == "--api" && i + 1 < argc)
-                api = argv[++i];
-        }
-        int code = RunBuildProject(projectPath, config, api);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-    else if (command == "launch" && argc >= 3)
-    {
-        TEString target = TEString(argv[2]).ToLower();
-        TEString exeDir = TEString(argv[0]).GetParentPath();
-        if (exeDir.IsEmpty())
-            exeDir = ".";
-        TEString exePath;
-        if (target == "editor" || target == "timeeditor")
-            exePath = exeDir / "TimeEditor.exe";
-        else if (target == "asset-host" || target == "assethost" || target == "asset-editor")
-            exePath = exeDir / "AssetEditorHost.exe";
-        else
-        {
-            printf("[ERROR] Unknown launch target '%s'. Use: editor | asset-host\n", argv[2]);
-            AssetManager::Shutdown();
-            Log::Shutdown();
-            return static_cast<int>(CliExitCode::InvalidArgs);
-        }
-
-        if (!TEFileSystem::Exists(exePath))
-        {
-            printf("[ERROR] Executable not found: %s\n", exePath.c_str());
-            AssetManager::Shutdown();
-            Log::Shutdown();
-            return static_cast<int>(CliExitCode::NotFound);
-        }
-
-        TEString extraArgs;
-        for (int i = 3; i < argc; ++i)
-        {
-            extraArgs += " \"";
-            extraArgs += argv[i];
-            extraArgs += "\"";
-        }
-
-        TEString cmd = "start \"\" \"" + exePath + "\"" + extraArgs;
-        int rc = system(cmd.c_str());
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return rc;
-    }
-    else if (command == "test")
-    {
-        TEString suite = "";
-        TEString filter = "";
-        bool asJson = false;
-        for (int i = 2; i < argc; ++i)
-        {
-            TEString arg = argv[i];
-            if (arg == "--json")
-                asJson = true;
-            else if (arg == "--suite" && i + 1 < argc)
-                suite = argv[++i];
-            else if (arg == "--filter" && i + 1 < argc)
-                filter = argv[++i];
-        }
-        int code = RunTests(suite, filter, asJson);
-        AssetManager::Shutdown();
-        Log::Shutdown();
-        return code;
-    }
-
-    // Try loading plugins dynamically so any plugin-registered ICLICommand works without hardcoding
-    PluginManager::Initialize();
-    PluginManager::LoadAllDiscoveredPlugins();
     if (CLIRegistry::Get().FindCommand(command) != nullptr)
     {
         int code = CLIRegistry::Get().Dispatch(argc, argv, TECast<uint32>(ECLITargetApp::CLI));
-        PluginManager::Shutdown();
         AssetManager::Shutdown();
         Log::Shutdown();
         return code;
     }
+
+    // Try loading discovered plugins dynamically so any plugin-registered ICLICommand works without hardcoding
+    PluginManager::Initialize();
+    const auto &discovered = PluginManager::GetDiscoveredPlugins();
+    for (size_t i = 0; i < discovered.Num(); ++i)
+    {
+        if (CLIRegistry::Get().FindCommand(command) != nullptr)
+            break;
+        PluginManager::LoadPlugin(discovered[i].Path);
+    }
+    if (CLIRegistry::Get().FindCommand(command) != nullptr)
+    {
+        int code = CLIRegistry::Get().Dispatch(argc, argv, TECast<uint32>(ECLITargetApp::CLI));
+        CLIRegistry::Get().Clear();
+        AssetManager::Shutdown();
+        PluginManager::Shutdown();
+        Log::Shutdown();
+        return code;
+    }
+    CLIRegistry::Get().Clear();
+    AssetManager::Shutdown();
     PluginManager::Shutdown();
 
-    TE_CORE_WARN("[TimeEngineCLI] Unknown command: {0}", command.c_str());
-    AssetManager::Shutdown();
+    TE_CORE_WARN("[TimeEngineCLI] Unknown command: %s", command.c_str());
     Log::Shutdown();
     return 1;
 }

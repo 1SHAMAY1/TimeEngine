@@ -68,17 +68,20 @@ public:
                     if (Project::Load(startProject))
                     {
                         TE_CORE_INFO("Project loaded successfully. Pushing EditorLayer.");
+                        CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs, TECast<uint32>(ECLITargetApp::Editor));
                         MarkLayerForAddition(CreateRef<EditorLayer>(startScene));
                     }
                     else
                     {
                         TE_CORE_ERROR("Failed to load project from args: {0}", startProject.c_str());
+                        CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs, TECast<uint32>(ECLITargetApp::Editor));
                         MarkLayerForAddition(CreateRef<ProjectHubLayer>());
                     }
 #else
                     if (Project::Load(startProject))
                     {
                         TE_CORE_INFO("Project loaded successfully in runtime mode.");
+                        CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs, TECast<uint32>(ECLITargetApp::Runtime));
                         MarkLayerForAddition(CreateRef<RuntimeLayer>(startScene));
                     }
                     else
@@ -91,6 +94,7 @@ public:
                 {
 #ifdef TE_EDITOR
                     TE_CORE_INFO("No valid project argument. Starting Project Hub.");
+                    CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs, TECast<uint32>(ECLITargetApp::Editor));
                     // Start with the Project Hub (Launcher)
                     MarkLayerForAddition(CreateRef<ProjectHubLayer>());
 #else
@@ -313,7 +317,7 @@ static EditorLaunchArgs ParseLaunchArgs(int argc, char **argv)
 static void PrintTimeEditorUsage()
 {
     TEString help = CLIRegistry::Get().FormatHelp("TimeEditor.exe", TECast<uint32>(ECLITargetApp::Editor));
-    TE_CORE_INFO("{0}", help.c_str());
+    printf("%s", help.c_str());
 }
 
 TEScope<Application> CreateApplication(int argc, char **argv)
