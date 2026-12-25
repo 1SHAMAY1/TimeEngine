@@ -1,9 +1,0 @@
-Texture2D: Starter_Collectibles
-ImagePath: Resources/Templates/SideScroller/Assets/Sprites/Starter_Collectibles.png
-Width: 128
-Height: 32
-Channels: 4
-FilterMode: Nearest
-WrapMode: Clamp
-GenerateMipmaps: false
-PremultipliedAlpha: false

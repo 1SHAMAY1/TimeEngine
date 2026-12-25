@@ -1,15 +1,2 @@
-
-  - Entity: 6
-    Tag: Story UI Widget
-    TransformComponent:
-      Parent: 0
-      Position: 0.00 0.00 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
-    UIWidgetComponent:
-      Space: 0
-      DrawSize: 1280.00 720.00
-      Pivot: 0.50 0.50
-      Visible: true
-      Interactable: true
-      UIAssetPath: Resources/Templates/TextBasedGame/Assets/UI/StoryUI.teasset
+Scene: MainScene
+Entities:

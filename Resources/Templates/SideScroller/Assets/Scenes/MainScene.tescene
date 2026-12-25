@@ -1,15 +1,2 @@
-
-  - Entity: 99
-    Tag: HUD Widget
-    TransformComponent:
-      Parent: 0
-      Position: 0.00 0.00 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
-    UIWidgetComponent:
-      Space: 0
-      DrawSize: 1280.00 720.00
-      Pivot: 0.50 0.50
-      Visible: true
-      Interactable: true
-      UIAssetPath: Resources/Templates/SideScroller/Assets/UI/HUD.teasset
+Scene: MainScene
+Entities:

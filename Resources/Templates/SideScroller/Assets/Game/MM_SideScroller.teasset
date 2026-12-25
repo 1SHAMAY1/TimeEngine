@@ -1,9 +1,0 @@
-MovementModeAsset: MM_SideScroller
-Type: SideScroller
-Gravity: -28.0
-MaxSpeed: 8.0
-Acceleration: 28.0
-Friction: 14.0
-JumpForce: 14.5
-CoyoteTime: 0.12
-AirControl: 0.75

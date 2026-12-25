@@ -1,6 +1,6 @@
-﻿Project: TextBasedGame
-StartScene: Assets/Scenes/MainScene.teasset
+Project: TextBasedGame
+StartScene: Assets/Scenes/MainScene.tescene
 AssetDirectory: Assets
 ScriptModulePath: 
 ThumbnailPath: 
-Plugins: DialogueRunnerPlugin, RichTextPlugin, SoundSynthesizerPlugin
+Plugins: 

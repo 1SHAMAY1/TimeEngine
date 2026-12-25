@@ -1,9 +1,0 @@
-Material: Mat_Sprite_AdditiveGlow
-Domain: Surface2D
-EvalMode: GPU
-BlendMode: Additive
-CullMode: None
-DepthTest: false
-DepthWrite: false
-BaseColor: 1.0 0.85 0.45 1.0
-Param: GlowIntensity|float|2.0

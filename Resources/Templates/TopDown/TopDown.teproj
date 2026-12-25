@@ -1,6 +1,6 @@
-﻿Project: TopDown
-StartScene: Assets/Scenes/MainScene.teasset
+Project: TopDown
+StartScene: Assets/Scenes/MainScene.tescene
 AssetDirectory: Assets
 ScriptModulePath: 
 ThumbnailPath: 
-Plugins: Lighting2DPlugin, DialogueRunnerPlugin, PCGPlugin, ParticleFXPlugin, SoundSynthesizerPlugin
+Plugins: 
