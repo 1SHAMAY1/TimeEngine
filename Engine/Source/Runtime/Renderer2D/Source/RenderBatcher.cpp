@@ -579,6 +579,7 @@ void RenderBatcher::FlushTriangles()
 void RenderBatcher::Flush()
 {
     TE_PROFILE_CATEGORY("Render", "RenderBatcher::Flush");
+    TE_GPU_PROFILE_SCOPE("RenderBatcher::Flush");
     // 1. Flush dynamic CPU quad batch
     FlushCPUQuads();
 

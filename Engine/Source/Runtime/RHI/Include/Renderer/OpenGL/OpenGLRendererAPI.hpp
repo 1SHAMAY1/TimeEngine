@@ -4,7 +4,7 @@
 class OpenGLRendererAPI : public RendererAPI
 {
 public:
-    virtual ~OpenGLRendererAPI() override = default;
+    virtual ~OpenGLRendererAPI() override;
 
     virtual void Init() override;
     virtual bool InitHeadless() override;
@@ -31,8 +31,47 @@ public:
     virtual void SetBlendFuncSeparate(BlendFactor srcRGB, BlendFactor dstRGB, BlendFactor srcAlpha,
                                       BlendFactor dstAlpha) override;
 
+    virtual bool SupportsGpuTimestamps() const override;
+    virtual void BeginGpuProfileFrame() override;
+    virtual void EndGpuProfileFrame() override;
+    virtual void BeginGpuProfileScope(const char *name) override;
+    virtual void EndGpuProfileScope() override;
+
 private:
+    static constexpr uint32 kGpuFrameRingSize = 3;
+    static constexpr uint32 kMaxGpuScopesPerFrame = 64;
+
+    struct GpuScopeRecord
+    {
+        const char *Name = "";
+        uint32 StartQuery = 0;
+        uint32 EndQuery = 0;
+        uint16 Depth = 0;
+        bool Ended = false;
+    };
+
+    struct GpuFrameQueries
+    {
+        uint32 FrameStartQuery = 0;
+        uint32 FrameEndQuery = 0;
+        TEArray<uint32> ScopeStartQueries;
+        TEArray<uint32> ScopeEndQueries;
+        TEArray<GpuScopeRecord> ActiveScopes;
+        bool Submitted = false;
+    };
+
+    void EnsureGpuQueriesInitialized();
+    void ShutdownGpuQueries();
+
     TEString m_Vendor;
     TEString m_Renderer;
     TEString m_Version;
+
+    bool m_GpuQueriesInitialized = false;
+    bool m_GpuTimestampsSupported = false;
+    bool m_GpuFrameActive = false;
+    uint32 m_CurrentGpuSlot = 0;
+    uint16 m_CurrentGpuDepth = 0;
+    TEArray<uint32> m_OpenScopeStack;
+    GpuFrameQueries m_GpuFrames[kGpuFrameRingSize];
 };

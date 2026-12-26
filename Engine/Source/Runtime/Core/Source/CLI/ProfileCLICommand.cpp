@@ -132,7 +132,9 @@ int32 ProfileCLICommand::Execute(const CLIParsedArgs &args)
             json += "\"bufferedFrames\":" + TEString::FromUInt64(TECast<uint64>(st.BufferedFrames)) + ",";
             json += "\"ringCapacity\":" + TEString::FromUInt64(TECast<uint64>(st.RingCapacity)) + ",";
             json += "\"fps\":" + TEString::FromFloat(hasLatest ? latest.Counters.Fps : 0.0f, 1) + ",";
-            json += "\"frameMs\":" + TEString::FromFloat(hasLatest ? latest.Counters.FrameTimeMs : 0.0f, 2);
+            json += "\"frameMs\":" + TEString::FromFloat(hasLatest ? latest.Counters.FrameTimeMs : 0.0f, 2) + ",";
+            json += "\"gpuMs\":" + TEString::FromFloat(hasLatest ? latest.Counters.GpuTimeMs : 0.0f, 2) + ",";
+            json += "\"gpuAvailable\":" + TEString(inst.IsGpuProfilingAvailable() ? "true" : "false");
             json += "}";
             CLIRegistry::EmitOutput(json);
         }
@@ -153,9 +155,12 @@ int32 ProfileCLICommand::Execute(const CLIParsedArgs &args)
                                     " / " + TEString::FromUInt64(TECast<uint64>(st.RingCapacity)) + " frames");
             if (hasLatest)
             {
+                TEString gpuStr = inst.IsGpuProfilingAvailable()
+                                      ? (TEString::FromFloat(latest.Counters.GpuTimeMs, 2) + " ms")
+                                      : "N/A";
                 CLIRegistry::EmitOutput("  Latest Frame    : " + TEString::FromFloat(latest.Counters.Fps, 1) +
                                         " FPS (" + TEString::FromFloat(latest.Counters.FrameTimeMs, 2) +
-                                        " ms) | DrawCalls: " +
+                                        " ms) | GPU: " + gpuStr + " | DrawCalls: " +
                                         TEString::FromUInt64(TECast<uint64>(latest.Counters.DrawCalls)) +
                                         " | Heap: " + TEString::FromFloat(latest.Counters.ProcessPrivateMB, 1) + " MB");
             }

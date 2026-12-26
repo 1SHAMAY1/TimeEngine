@@ -12,6 +12,7 @@ struct ID3D11Texture2D;
 struct ID3D11BlendState;
 struct ID3D11DepthStencilState;
 struct ID3D11RasterizerState;
+struct ID3D11Query;
 
 // Central D3D11 device context shared by all DX11 resource classes.
 // Populated by DirectX11RendererAPI::InitWithWindow().
@@ -66,7 +67,39 @@ public:
     virtual void SetBlendFuncSeparate(BlendFactor srcRGB, BlendFactor dstRGB, BlendFactor srcAlpha,
                                       BlendFactor dstAlpha) override;
 
+    virtual bool SupportsGpuTimestamps() const override;
+    virtual void BeginGpuProfileFrame() override;
+    virtual void EndGpuProfileFrame() override;
+    virtual void BeginGpuProfileScope(const char *name) override;
+    virtual void EndGpuProfileScope() override;
+
 private:
+    static constexpr uint32 kGpuFrameRingSize = 3;
+    static constexpr uint32 kMaxGpuScopesPerFrame = 64;
+
+    struct DX11GpuScopeRecord
+    {
+        const char *Name = "";
+        ID3D11Query *StartQuery = nullptr;
+        ID3D11Query *EndQuery = nullptr;
+        uint16 Depth = 0;
+        bool Ended = false;
+    };
+
+    struct DX11GpuFrameQueries
+    {
+        ID3D11Query *DisjointQuery = nullptr;
+        ID3D11Query *FrameStartQuery = nullptr;
+        ID3D11Query *FrameEndQuery = nullptr;
+        TEArray<ID3D11Query *> ScopeStartQueries;
+        TEArray<ID3D11Query *> ScopeEndQueries;
+        TEArray<DX11GpuScopeRecord> ActiveScopes;
+        bool Submitted = false;
+    };
+
+    void EnsureGpuQueriesInitialized();
+    void ShutdownGpuQueries();
+
     void CreateRenderTargetView();
     void CreateDepthStencilView(uint32_t width, uint32_t height);
     void ReleaseRenderTargets();
@@ -82,4 +115,12 @@ private:
     ID3D11DepthStencilState *m_DepthStateEnabled = nullptr;
     ID3D11DepthStencilState *m_DepthStateDisabled = nullptr;
     ID3D11RasterizerState *m_RasterizerState = nullptr;
+
+    bool m_GpuQueriesInitialized = false;
+    bool m_GpuTimestampsSupported = false;
+    bool m_GpuFrameActive = false;
+    uint32 m_CurrentGpuSlot = 0;
+    uint16 m_CurrentGpuDepth = 0;
+    TEArray<uint32> m_OpenScopeStack;
+    DX11GpuFrameQueries m_GpuFrames[kGpuFrameRingSize];
 };

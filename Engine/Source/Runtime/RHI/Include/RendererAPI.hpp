@@ -43,6 +43,13 @@ public:
     virtual void SetBlendFuncSeparate(BlendFactor srcRGB, BlendFactor dstRGB, BlendFactor srcAlpha,
                                       BlendFactor dstAlpha) = 0;
 
+    // ===== GPU Hardware Timestamp Profiling (Non-Blocking Ring Buffer) =====
+    virtual bool SupportsGpuTimestamps() const { return false; }
+    virtual void BeginGpuProfileFrame() {}
+    virtual void EndGpuProfileFrame() {}
+    virtual void BeginGpuProfileScope(const char *name) { (void)name; }
+    virtual void EndGpuProfileScope() {}
+
     static GraphicsAPI GetAPI();
     static TEScope<RendererAPI> Create();
 };

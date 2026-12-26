@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "CLI/CLIRegistry.hpp"
 #include "CLI/ProfileCLICommand.hpp"
+#include "RenderCommand.hpp"
 #include "Time/Instrumentor.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TestHarness.hpp"
@@ -132,4 +133,53 @@ TE_TEST_CASE(Profiler, ModularCLICommandsAndDumpFormats)
     TEFileSystem::RemoveAll("Saved/Profiling/Tests");
     inst.ClearHistory();
     cli.Clear();
+}
+
+TE_TEST_CASE(Profiler, GpuTimestampsAndExport)
+{
+    Instrumentor &inst = Instrumentor::Get();
+    inst.ClearHistory();
+    inst.SetPaused(false);
+    inst.SetGpuProfilingAvailable(true);
+
+    // Ensure RHI GPU profiling hooks are safe in headless/uninitialized mode
+    RenderCommand::BeginGpuProfileFrame();
+    {
+        TE_GPU_PROFILE_SCOPE("HeadlessSafePass");
+    }
+    RenderCommand::EndGpuProfileFrame();
+
+    inst.BeginFrame();
+    inst.RecordGpuFrameTime(4.25f);
+    inst.RecordGpuScope("LayerStack::OnRender", 2.80f, 100, 0);
+    inst.RecordGpuScope("RenderBatcher::Flush", 1.15f, 350, 1);
+    inst.RecordGpuScope("TimeGUI::RenderDrawData", 0.90f, 3000, 0);
+    inst.EndFrame();
+
+    ProfileFrameSnapshot latest;
+    TE_CHECK(inst.GetLatestFrame(latest));
+    TE_CHECK(latest.Counters.GpuTimeMs > 4.2f && latest.Counters.GpuTimeMs < 4.3f);
+    TE_CHECK_EQ(latest.GpuScopes.Num(), 3u);
+    TE_CHECK(TEString(latest.GpuScopes[1].Name) == "RenderBatcher::Flush");
+    TE_CHECK_EQ(latest.GpuScopes[1].Depth, 1u);
+
+    TEString gpuOut = "Saved/Profiling/Tests/gpu_dump_test.json";
+    TEString summary;
+    TE_CHECK(inst.DumpLastFrames(5, gpuOut, EProfileDumpFormat::All, &summary, nullptr));
+    TE_CHECK(summary.Contains("GPU Time (ms)"));
+    TE_CHECK(summary.Contains("Top GPU Passes"));
+    TE_CHECK(summary.Contains("RenderBatcher::Flush"));
+
+    TEString jsonContent = TEFileSystem::ReadAllText("Saved/Profiling/Tests/gpu_dump_test.json");
+    TE_CHECK(jsonContent.Contains("\"name\":\"GPU\""));
+    TE_CHECK(jsonContent.Contains("\"GpuMs\":"));
+    TE_CHECK(jsonContent.Contains("\"cat\":\"GPU\""));
+    TE_CHECK(jsonContent.Contains("RenderBatcher::Flush"));
+
+    TEString csvContent = TEFileSystem::ReadAllText("Saved/Profiling/Tests/gpu_dump_test.csv");
+    TE_CHECK(csvContent.Contains("FrameIndex,FrameMs,GpuMs,FPS"));
+
+    TEFileSystem::RemoveAll("Saved/Profiling/Tests");
+    inst.SetGpuProfilingAvailable(false);
+    inst.ClearHistory();
 }

@@ -133,6 +133,35 @@ public:
             s_RendererAPI->SetBlendFuncSeparate(srcRGB, dstRGB, srcAlpha, dstAlpha);
     }
 
+    static bool SupportsGpuTimestamps()
+    {
+        return s_RendererAPI ? s_RendererAPI->SupportsGpuTimestamps() : false;
+    }
+
+    static void BeginGpuProfileFrame()
+    {
+        if (s_RendererAPI)
+            s_RendererAPI->BeginGpuProfileFrame();
+    }
+
+    static void EndGpuProfileFrame()
+    {
+        if (s_RendererAPI)
+            s_RendererAPI->EndGpuProfileFrame();
+    }
+
+    static void BeginGpuProfileScope(const char *name)
+    {
+        if (s_RendererAPI && name)
+            s_RendererAPI->BeginGpuProfileScope(name);
+    }
+
+    static void EndGpuProfileScope()
+    {
+        if (s_RendererAPI)
+            s_RendererAPI->EndGpuProfileScope();
+    }
+
     static RendererAPI *GetAPIInstance()
     {
         EnsureAPI();
@@ -150,3 +179,30 @@ public:
 private:
     inline static TEScope<RendererAPI> s_RendererAPI = nullptr;
 };
+
+class TE_API ScopedGpuProfile
+{
+public:
+    explicit ScopedGpuProfile(const char *name) : m_Active(name != nullptr)
+    {
+        if (m_Active)
+            RenderCommand::BeginGpuProfileScope(name);
+    }
+
+    ~ScopedGpuProfile()
+    {
+        if (m_Active)
+            RenderCommand::EndGpuProfileScope();
+    }
+
+private:
+    bool m_Active = false;
+};
+
+#ifndef TE_GPU_PROFILE_SCOPE
+#if defined(TE_SHIPPING)
+#define TE_GPU_PROFILE_SCOPE(name)
+#else
+#define TE_GPU_PROFILE_SCOPE(name) ScopedGpuProfile TE_CONCAT(teGpuProfileScope_, __LINE__)(name)
+#endif
+#endif

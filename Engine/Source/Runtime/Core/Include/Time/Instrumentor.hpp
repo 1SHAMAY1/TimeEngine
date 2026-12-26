@@ -48,6 +48,14 @@ struct ProfileMemoryTag
     uint32 AllocCount = 0;
 };
 
+struct ProfileGpuScope
+{
+    const char *Name = "";
+    float32 DurationMs = 0.0f;
+    int64 StartUs = 0;
+    uint16 Depth = 0;
+};
+
 struct ProfileFrameCounters
 {
     float32 FrameTimeMs = 0.0f;
@@ -56,6 +64,7 @@ struct ProfileFrameCounters
     float32 RenderTimeMs = 0.0f;
     float32 PhysicsTimeMs = 0.0f;
     float32 UITimeMs = 0.0f;
+    float32 GpuTimeMs = 0.0f;
     uint32 DrawCalls = 0;
     uint32 Triangles = 0;
     uint32 Vertices = 0;
@@ -73,6 +82,7 @@ struct ProfileFrameSnapshot
     int64 FrameEndUs = 0;
     ProfileFrameCounters Counters;
     TEArray<ProfileEvent> Events;
+    TEArray<ProfileGpuScope> GpuScopes;
     TEArray<ProfileMarker> Markers;
 };
 
@@ -162,6 +172,10 @@ public:
     void RecordRenderTime(float32 ms);
     void RecordPhysicsTime(float32 ms);
     void RecordUITime(float32 ms);
+    void RecordGpuFrameTime(float32 ms);
+    void RecordGpuScope(const char *name, float32 durationMs, int64 startUs = 0, uint16 depth = 0);
+    void SetGpuProfilingAvailable(bool available);
+    bool IsGpuProfilingAvailable() const;
     void RecordRenderStats(uint32 drawCalls, uint32 triangles, uint32 vertices, uint32 textures = 0, uint32 shaders = 0);
     void RecordEntityCount(uint32 count);
     void RecordProcessMemoryMB(float32 privateMB, float32 workingSetMB);
@@ -212,7 +226,9 @@ private:
     bool m_Paused = false;
 
     ProfileFrameCounters m_PendingCounters;
+    TEArray<ProfileGpuScope> m_PendingGpuScopes;
     TEArray<ProfileMarker> m_PendingMarkers;
+    bool m_GpuProfilingAvailable = false;
 
     TEMap<uint32, TEString> m_ThreadNames;
     TEArray<ThreadLocalProfileBuffer *> m_ThreadBuffers;

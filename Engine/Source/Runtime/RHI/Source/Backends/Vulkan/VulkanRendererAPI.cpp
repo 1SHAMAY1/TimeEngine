@@ -2,7 +2,45 @@
 #include "Renderer/Vulkan/VulkanRendererAPI.hpp"
 #include "Renderer/Vulkan/VulkanContext.hpp"
 #include "Log.h"
+#include "Time/Instrumentor.hpp"
 #include <volk.h>
+
+struct VulkanGpuProfilerState
+{
+    static constexpr uint32 kFrameRing = 2;
+    static constexpr uint32 kMaxScopesPerFrame = 64;
+    static constexpr uint32 kQueriesPerFrame = 2 + (kMaxScopesPerFrame * 2);
+
+    struct ScopeRec
+    {
+        const char *Name = "";
+        uint32 StartQuery = 0;
+        uint32 EndQuery = 0;
+        uint16 Depth = 0;
+        bool Ended = false;
+    };
+
+    struct FrameSlot
+    {
+        VkQueryPool Pool = VK_NULL_HANDLE;
+        TEArray<ScopeRec> ActiveScopes;
+        uint32 NextQuery = 2;
+        bool Submitted = false;
+    };
+
+    bool Initialized = false;
+    bool Supported = false;
+    bool FrameActive = false;
+    float32 TimestampPeriodNs = 0.0f;
+    uint32 CurrentSlot = 0;
+    uint16 CurrentDepth = 0;
+    TEArray<uint32> OpenScopeStack;
+    FrameSlot Slots[kFrameRing];
+};
+
+VulkanRendererAPI::VulkanRendererAPI() : m_GpuProfiler(CreateScope<VulkanGpuProfilerState>()) {}
+
+VulkanRendererAPI::~VulkanRendererAPI() { ShutdownGpuQueries(); }
 
 static VkBlendFactor ToVulkanBlendFactor(BlendFactor factor)
 {
@@ -390,4 +428,227 @@ void VulkanRendererAPI::SetBlendFuncSeparate(BlendFactor srcRGB, BlendFactor dst
     m_DstRGB = dstRGB;
     m_SrcAlpha = srcAlpha;
     m_DstAlpha = dstAlpha;
+}
+
+void VulkanRendererAPI::EnsureGpuQueriesInitialized()
+{
+    if (!m_GpuProfiler || m_GpuProfiler->Initialized)
+        return;
+
+    VkDevice device = VulkanContext::GetDevice();
+    VkPhysicalDevice phys = VulkanContext::GetPhysicalDevice();
+    if (device == VK_NULL_HANDLE || phys == VK_NULL_HANDLE)
+        return;
+
+    m_GpuProfiler->Initialized = true;
+
+    VkPhysicalDeviceProperties props{};
+    vkGetPhysicalDeviceProperties(phys, &props);
+    if (props.limits.timestampPeriod <= 0.0f)
+    {
+        m_GpuProfiler->Supported = false;
+        Instrumentor::Get().SetGpuProfilingAvailable(false);
+        return;
+    }
+
+    m_GpuProfiler->TimestampPeriodNs = props.limits.timestampPeriod;
+
+    VkQueryPoolCreateInfo poolInfo{};
+    poolInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+    poolInfo.queryType = VK_QUERY_TYPE_TIMESTAMP;
+    poolInfo.queryCount = VulkanGpuProfilerState::kQueriesPerFrame;
+
+    bool ok = true;
+    for (uint32 f = 0; f < VulkanGpuProfilerState::kFrameRing; ++f)
+    {
+        if (vkCreateQueryPool(device, &poolInfo, nullptr, &m_GpuProfiler->Slots[f].Pool) != VK_SUCCESS)
+        {
+            ok = false;
+            break;
+        }
+    }
+
+    if (!ok)
+    {
+        ShutdownGpuQueries();
+        m_GpuProfiler->Initialized = true;
+        m_GpuProfiler->Supported = false;
+        Instrumentor::Get().SetGpuProfilingAvailable(false);
+        return;
+    }
+
+    m_GpuProfiler->Supported = true;
+    Instrumentor::Get().SetGpuProfilingAvailable(true);
+}
+
+void VulkanRendererAPI::ShutdownGpuQueries()
+{
+    if (!m_GpuProfiler)
+        return;
+
+    VkDevice device = VulkanContext::GetDevice();
+    if (device != VK_NULL_HANDLE)
+    {
+        for (uint32 f = 0; f < VulkanGpuProfilerState::kFrameRing; ++f)
+        {
+            if (m_GpuProfiler->Slots[f].Pool != VK_NULL_HANDLE)
+            {
+                vkDestroyQueryPool(device, m_GpuProfiler->Slots[f].Pool, nullptr);
+                m_GpuProfiler->Slots[f].Pool = VK_NULL_HANDLE;
+            }
+            m_GpuProfiler->Slots[f].ActiveScopes.Clear();
+            m_GpuProfiler->Slots[f].Submitted = false;
+        }
+    }
+    m_GpuProfiler->Initialized = false;
+    m_GpuProfiler->Supported = false;
+    m_GpuProfiler->FrameActive = false;
+    m_GpuProfiler->OpenScopeStack.Clear();
+}
+
+bool VulkanRendererAPI::SupportsGpuTimestamps() const
+{
+    if (!m_GpuProfiler)
+        return false;
+    if (m_GpuProfiler->Initialized)
+        return m_GpuProfiler->Supported;
+    return VulkanContext::GetDevice() != VK_NULL_HANDLE && VulkanContext::GetPhysicalDevice() != VK_NULL_HANDLE;
+}
+
+void VulkanRendererAPI::BeginGpuProfileFrame()
+{
+    EnsureGpuQueriesInitialized();
+    if (!m_GpuProfiler || !m_GpuProfiler->Supported)
+        return;
+
+    VkDevice device = VulkanContext::GetDevice();
+    VkCommandBuffer cmd = VulkanContext::GetCurrentCommandBuffer();
+    if (device == VK_NULL_HANDLE || cmd == VK_NULL_HANDLE || !VulkanContext::IsFrameInProgress())
+        return;
+
+    uint32 slotIdx = VulkanContext::GetCurrentFrameIndex() % VulkanGpuProfilerState::kFrameRing;
+    m_GpuProfiler->CurrentSlot = slotIdx;
+    VulkanGpuProfilerState::FrameSlot &slot = m_GpuProfiler->Slots[slotIdx];
+
+    // Resolve previous results from this same frame-in-flight slot (fence already waited by BeginFrame)
+    if (slot.Submitted && slot.NextQuery >= 2)
+    {
+        TEArray<uint64> timestamps;
+        timestamps.Resize(slot.NextQuery);
+        VkResult res = vkGetQueryPoolResults(device, slot.Pool, 0, slot.NextQuery,
+                                             slot.NextQuery * sizeof(uint64), timestamps.Data(), sizeof(uint64),
+                                             VK_QUERY_RESULT_64_BIT);
+        if (res == VK_SUCCESS)
+        {
+            uint64 fStart = timestamps[0];
+            uint64 fEnd = timestamps[1];
+            float64 periodNs = TECast<float64>(m_GpuProfiler->TimestampPeriodNs);
+            if (fEnd >= fStart)
+            {
+                float32 frameGpuMs = TECast<float32>(TECast<float64>(fEnd - fStart) * periodNs / 1000000.0);
+                Instrumentor::Get().RecordGpuFrameTime(frameGpuMs);
+            }
+            for (size_t i = 0; i < slot.ActiveScopes.Num(); ++i)
+            {
+                const VulkanGpuProfilerState::ScopeRec &rec = slot.ActiveScopes[i];
+                if (!rec.Ended || rec.StartQuery >= slot.NextQuery || rec.EndQuery >= slot.NextQuery)
+                    continue;
+                uint64 sTick = timestamps[rec.StartQuery];
+                uint64 eTick = timestamps[rec.EndQuery];
+                if (eTick >= sTick)
+                {
+                    float32 durMs = TECast<float32>(TECast<float64>(eTick - sTick) * periodNs / 1000000.0);
+                    int64 relStartUs =
+                        (sTick >= fStart) ? TECast<int64>(TECast<float64>(sTick - fStart) * periodNs / 1000.0) : 0;
+                    Instrumentor::Get().RecordGpuScope(rec.Name, durMs, relStartUs, rec.Depth);
+                }
+            }
+        }
+        slot.Submitted = false;
+    }
+
+    slot.ActiveScopes.Clear();
+    slot.NextQuery = 2;
+    m_GpuProfiler->OpenScopeStack.Clear();
+    m_GpuProfiler->CurrentDepth = 0;
+
+    if (!VulkanContext::IsRenderPassActive())
+    {
+        vkCmdResetQueryPool(cmd, slot.Pool, 0, VulkanGpuProfilerState::kQueriesPerFrame);
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, slot.Pool, 0);
+        m_GpuProfiler->FrameActive = true;
+    }
+    else
+    {
+        m_GpuProfiler->FrameActive = false;
+    }
+}
+
+void VulkanRendererAPI::EndGpuProfileFrame()
+{
+    if (!m_GpuProfiler || !m_GpuProfiler->Supported || !m_GpuProfiler->FrameActive)
+        return;
+
+    VkCommandBuffer cmd = VulkanContext::GetCurrentCommandBuffer();
+    if (cmd == VK_NULL_HANDLE || !VulkanContext::IsFrameInProgress())
+    {
+        m_GpuProfiler->FrameActive = false;
+        return;
+    }
+
+    VulkanGpuProfilerState::FrameSlot &slot = m_GpuProfiler->Slots[m_GpuProfiler->CurrentSlot];
+    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, slot.Pool, 1);
+    slot.Submitted = true;
+    m_GpuProfiler->FrameActive = false;
+    m_GpuProfiler->OpenScopeStack.Clear();
+    m_GpuProfiler->CurrentDepth = 0;
+}
+
+void VulkanRendererAPI::BeginGpuProfileScope(const char *name)
+{
+    if (!m_GpuProfiler || !m_GpuProfiler->Supported || !m_GpuProfiler->FrameActive || !name)
+        return;
+
+    VkCommandBuffer cmd = VulkanContext::GetCurrentCommandBuffer();
+    if (cmd == VK_NULL_HANDLE)
+        return;
+
+    VulkanGpuProfilerState::FrameSlot &slot = m_GpuProfiler->Slots[m_GpuProfiler->CurrentSlot];
+    if (slot.NextQuery + 2 > VulkanGpuProfilerState::kQueriesPerFrame)
+        return;
+
+    VulkanGpuProfilerState::ScopeRec rec;
+    rec.Name = name;
+    rec.StartQuery = slot.NextQuery++;
+    rec.EndQuery = slot.NextQuery++;
+    rec.Depth = m_GpuProfiler->CurrentDepth++;
+    rec.Ended = false;
+    uint32 idx = TECast<uint32>(slot.ActiveScopes.Num());
+    slot.ActiveScopes.Add(rec);
+    m_GpuProfiler->OpenScopeStack.Add(idx);
+
+    vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, slot.Pool, rec.StartQuery);
+}
+
+void VulkanRendererAPI::EndGpuProfileScope()
+{
+    if (!m_GpuProfiler || !m_GpuProfiler->Supported || !m_GpuProfiler->FrameActive ||
+        m_GpuProfiler->OpenScopeStack.IsEmpty())
+        return;
+
+    VkCommandBuffer cmd = VulkanContext::GetCurrentCommandBuffer();
+    if (cmd == VK_NULL_HANDLE)
+        return;
+
+    uint32 idx = m_GpuProfiler->OpenScopeStack[m_GpuProfiler->OpenScopeStack.Num() - 1];
+    m_GpuProfiler->OpenScopeStack.RemoveAt(m_GpuProfiler->OpenScopeStack.Num() - 1);
+    if (m_GpuProfiler->CurrentDepth > 0)
+        m_GpuProfiler->CurrentDepth--;
+
+    VulkanGpuProfilerState::FrameSlot &slot = m_GpuProfiler->Slots[m_GpuProfiler->CurrentSlot];
+    if (idx < slot.ActiveScopes.Num())
+    {
+        slot.ActiveScopes[idx].Ended = true;
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, slot.Pool, slot.ActiveScopes[idx].EndQuery);
+    }
 }

@@ -33,6 +33,7 @@
 #include "Renderer/Vulkan/VulkanRendererAPI.hpp"
 #endif
 #include "Log.h"
+#include "Time/Instrumentor.hpp"
 
 // -------------------------------------------------------------------------
 //  File-local helper: BlendFactor -> D3D11_BLEND
@@ -61,6 +62,7 @@ static D3D11_BLEND ToDXBlend(BlendFactor factor)
 // -------------------------------------------------------------------------
 DirectX11RendererAPI::~DirectX11RendererAPI()
 {
+    ShutdownGpuQueries();
     if (m_RasterizerState)
     {
         m_RasterizerState->Release();
@@ -610,6 +612,242 @@ void DirectX11RendererAPI::SetBlendFuncSeparate(BlendFactor srcRGB, BlendFactor 
     ctx.Device->CreateBlendState(&blendDesc, &bs);
     ctx.DeviceContext->OMSetBlendState(bs, nullptr, 0xFFFFFFFF);
     bs->Release();
+}
+
+void DirectX11RendererAPI::EnsureGpuQueriesInitialized()
+{
+    if (m_GpuQueriesInitialized)
+        return;
+
+    DX11Context &ctx = DX11Context::Get();
+    if (!ctx.Device || !ctx.DeviceContext)
+        return;
+
+    m_GpuQueriesInitialized = true;
+
+    D3D11_QUERY_DESC disjointDesc = {};
+    disjointDesc.Query = D3D11_QUERY_TIMESTAMP_DISJOINT;
+
+    D3D11_QUERY_DESC tsDesc = {};
+    tsDesc.Query = D3D11_QUERY_TIMESTAMP;
+
+    bool allOk = true;
+    for (uint32 f = 0; f < kGpuFrameRingSize; ++f)
+    {
+        DX11GpuFrameQueries &slot = m_GpuFrames[f];
+        if (FAILED(ctx.Device->CreateQuery(&disjointDesc, &slot.DisjointQuery)) ||
+            FAILED(ctx.Device->CreateQuery(&tsDesc, &slot.FrameStartQuery)) ||
+            FAILED(ctx.Device->CreateQuery(&tsDesc, &slot.FrameEndQuery)))
+        {
+            allOk = false;
+            break;
+        }
+        slot.ScopeStartQueries.Resize(kMaxGpuScopesPerFrame);
+        slot.ScopeEndQueries.Resize(kMaxGpuScopesPerFrame);
+        for (uint32 s = 0; s < kMaxGpuScopesPerFrame; ++s)
+        {
+            slot.ScopeStartQueries[s] = nullptr;
+            slot.ScopeEndQueries[s] = nullptr;
+            if (FAILED(ctx.Device->CreateQuery(&tsDesc, &slot.ScopeStartQueries[s])) ||
+                FAILED(ctx.Device->CreateQuery(&tsDesc, &slot.ScopeEndQueries[s])))
+            {
+                allOk = false;
+                break;
+            }
+        }
+        if (!allOk)
+            break;
+        slot.Submitted = false;
+    }
+
+    if (!allOk)
+    {
+        ShutdownGpuQueries();
+        m_GpuQueriesInitialized = true;
+        m_GpuTimestampsSupported = false;
+        Instrumentor::Get().SetGpuProfilingAvailable(false);
+        return;
+    }
+
+    m_GpuTimestampsSupported = true;
+    Instrumentor::Get().SetGpuProfilingAvailable(true);
+}
+
+void DirectX11RendererAPI::ShutdownGpuQueries()
+{
+    for (uint32 f = 0; f < kGpuFrameRingSize; ++f)
+    {
+        DX11GpuFrameQueries &slot = m_GpuFrames[f];
+        if (slot.DisjointQuery)
+        {
+            slot.DisjointQuery->Release();
+            slot.DisjointQuery = nullptr;
+        }
+        if (slot.FrameStartQuery)
+        {
+            slot.FrameStartQuery->Release();
+            slot.FrameStartQuery = nullptr;
+        }
+        if (slot.FrameEndQuery)
+        {
+            slot.FrameEndQuery->Release();
+            slot.FrameEndQuery = nullptr;
+        }
+        for (size_t s = 0; s < slot.ScopeStartQueries.Num(); ++s)
+        {
+            if (slot.ScopeStartQueries[s])
+                slot.ScopeStartQueries[s]->Release();
+        }
+        for (size_t s = 0; s < slot.ScopeEndQueries.Num(); ++s)
+        {
+            if (slot.ScopeEndQueries[s])
+                slot.ScopeEndQueries[s]->Release();
+        }
+        slot.ScopeStartQueries.Clear();
+        slot.ScopeEndQueries.Clear();
+        slot.ActiveScopes.Clear();
+        slot.Submitted = false;
+    }
+    m_GpuQueriesInitialized = false;
+    m_GpuTimestampsSupported = false;
+    m_GpuFrameActive = false;
+    m_OpenScopeStack.Clear();
+}
+
+bool DirectX11RendererAPI::SupportsGpuTimestamps() const
+{
+    if (m_GpuQueriesInitialized)
+        return m_GpuTimestampsSupported;
+    DX11Context &ctx = DX11Context::Get();
+    return ctx.Device != nullptr && ctx.DeviceContext != nullptr;
+}
+
+void DirectX11RendererAPI::BeginGpuProfileFrame()
+{
+    EnsureGpuQueriesInitialized();
+    DX11Context &ctx = DX11Context::Get();
+    if (!m_GpuTimestampsSupported || !ctx.DeviceContext)
+        return;
+
+    // Resolve oldest frame slot (2 frames behind) without stalling
+    uint32 readSlot = (m_CurrentGpuSlot + 1) % kGpuFrameRingSize;
+    DX11GpuFrameQueries &readFrame = m_GpuFrames[readSlot];
+    if (readFrame.Submitted)
+    {
+        D3D11_QUERY_DATA_TIMESTAMP_DISJOINT disjointData = {};
+        HRESULT hr = ctx.DeviceContext->GetData(readFrame.DisjointQuery, &disjointData, sizeof(disjointData),
+                                                D3D11_ASYNC_GETDATA_DONOTFLUSH);
+        if (hr == S_OK)
+        {
+            if (!disjointData.Disjoint && disjointData.Frequency > 0)
+            {
+                UINT64 frameStart = 0;
+                UINT64 frameEnd = 0;
+                if (ctx.DeviceContext->GetData(readFrame.FrameStartQuery, &frameStart, sizeof(frameStart),
+                                               D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK &&
+                    ctx.DeviceContext->GetData(readFrame.FrameEndQuery, &frameEnd, sizeof(frameEnd),
+                                               D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK &&
+                    frameEnd >= frameStart)
+                {
+                    float64 freq = TECast<float64>(disjointData.Frequency);
+                    float32 frameGpuMs = TECast<float32>(TECast<float64>(frameEnd - frameStart) * 1000.0 / freq);
+                    Instrumentor::Get().RecordGpuFrameTime(frameGpuMs);
+
+                    for (size_t i = 0; i < readFrame.ActiveScopes.Num(); ++i)
+                    {
+                        const DX11GpuScopeRecord &rec = readFrame.ActiveScopes[i];
+                        if (!rec.Ended)
+                            continue;
+                        UINT64 sTick = 0;
+                        UINT64 eTick = 0;
+                        if (ctx.DeviceContext->GetData(rec.StartQuery, &sTick, sizeof(sTick),
+                                                       D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK &&
+                            ctx.DeviceContext->GetData(rec.EndQuery, &eTick, sizeof(eTick),
+                                                       D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK &&
+                            eTick >= sTick)
+                        {
+                            float32 durMs = TECast<float32>(TECast<float64>(eTick - sTick) * 1000.0 / freq);
+                            int64 relStartUs =
+                                (sTick >= frameStart)
+                                    ? TECast<int64>(TECast<float64>(sTick - frameStart) * 1000000.0 / freq)
+                                    : 0;
+                            Instrumentor::Get().RecordGpuScope(rec.Name, durMs, relStartUs, rec.Depth);
+                        }
+                    }
+                }
+            }
+            readFrame.Submitted = false;
+            readFrame.ActiveScopes.Clear();
+        }
+    }
+
+    DX11GpuFrameQueries &cur = m_GpuFrames[m_CurrentGpuSlot];
+    cur.ActiveScopes.Clear();
+    cur.Submitted = false;
+    m_OpenScopeStack.Clear();
+    m_CurrentGpuDepth = 0;
+    m_GpuFrameActive = true;
+
+    ctx.DeviceContext->Begin(cur.DisjointQuery);
+    ctx.DeviceContext->End(cur.FrameStartQuery);
+}
+
+void DirectX11RendererAPI::EndGpuProfileFrame()
+{
+    DX11Context &ctx = DX11Context::Get();
+    if (!m_GpuTimestampsSupported || !m_GpuFrameActive || !ctx.DeviceContext)
+        return;
+
+    DX11GpuFrameQueries &cur = m_GpuFrames[m_CurrentGpuSlot];
+    ctx.DeviceContext->End(cur.FrameEndQuery);
+    ctx.DeviceContext->End(cur.DisjointQuery);
+    cur.Submitted = true;
+    m_GpuFrameActive = false;
+    m_OpenScopeStack.Clear();
+    m_CurrentGpuDepth = 0;
+    m_CurrentGpuSlot = (m_CurrentGpuSlot + 1) % kGpuFrameRingSize;
+}
+
+void DirectX11RendererAPI::BeginGpuProfileScope(const char *name)
+{
+    DX11Context &ctx = DX11Context::Get();
+    if (!m_GpuTimestampsSupported || !m_GpuFrameActive || !ctx.DeviceContext || !name)
+        return;
+
+    DX11GpuFrameQueries &cur = m_GpuFrames[m_CurrentGpuSlot];
+    if (cur.ActiveScopes.Num() >= kMaxGpuScopesPerFrame)
+        return;
+
+    uint32 idx = TECast<uint32>(cur.ActiveScopes.Num());
+    DX11GpuScopeRecord rec;
+    rec.Name = name;
+    rec.StartQuery = cur.ScopeStartQueries[idx];
+    rec.EndQuery = cur.ScopeEndQueries[idx];
+    rec.Depth = m_CurrentGpuDepth++;
+    rec.Ended = false;
+    cur.ActiveScopes.Add(rec);
+    m_OpenScopeStack.Add(idx);
+
+    ctx.DeviceContext->End(rec.StartQuery);
+}
+
+void DirectX11RendererAPI::EndGpuProfileScope()
+{
+    DX11Context &ctx = DX11Context::Get();
+    if (!m_GpuTimestampsSupported || !m_GpuFrameActive || !ctx.DeviceContext || m_OpenScopeStack.IsEmpty())
+        return;
+
+    uint32 idx = m_OpenScopeStack[m_OpenScopeStack.Num() - 1];
+    m_OpenScopeStack.RemoveAt(m_OpenScopeStack.Num() - 1);
+    if (m_CurrentGpuDepth > 0)
+        m_CurrentGpuDepth--;
+
+    DX11GpuFrameQueries &cur = m_GpuFrames[m_CurrentGpuSlot];
+    if (idx < cur.ActiveScopes.Num())
+    {
+        cur.ActiveScopes[idx].Ended = true;
+        ctx.DeviceContext->End(cur.ActiveScopes[idx].EndQuery);
+    }
 }
 
 #endif // TE_SUPPORT_DIRECTX11 && TE_PLATFORM_WINDOWS

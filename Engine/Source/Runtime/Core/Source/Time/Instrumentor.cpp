@@ -370,6 +370,7 @@ void Instrumentor::ClearHistory()
 {
     TELockGuard<TEMutex> lock(m_Mutex);
     m_FrameRing.Clear();
+    m_PendingGpuScopes.Clear();
     m_PendingMarkers.Clear();
     m_MemoryTags.Clear();
     m_NetworkSamples.Clear();
@@ -405,6 +406,8 @@ void Instrumentor::EndFrame()
     snap.Counters = m_PendingCounters;
     snap.Counters.FrameTimeMs = TECast<float32>(elapsedUs) / 1000.0f;
     snap.Counters.Fps = snap.Counters.FrameTimeMs > 0.0001f ? (1000.0f / snap.Counters.FrameTimeMs) : 0.0f;
+    snap.GpuScopes = TEMove(m_PendingGpuScopes);
+    m_PendingGpuScopes.Clear();
     snap.Markers = TEMove(m_PendingMarkers);
     m_PendingMarkers.Clear();
 
@@ -539,6 +542,35 @@ void Instrumentor::RecordUITime(float32 ms)
     m_PendingCounters.UITimeMs = ms;
 }
 
+void Instrumentor::RecordGpuFrameTime(float32 ms)
+{
+    TELockGuard<TEMutex> lock(m_Mutex);
+    m_PendingCounters.GpuTimeMs = ms < 0.0f ? 0.0f : ms;
+}
+
+void Instrumentor::RecordGpuScope(const char *name, float32 durationMs, int64 startUs, uint16 depth)
+{
+    TELockGuard<TEMutex> lock(m_Mutex);
+    ProfileGpuScope scope;
+    scope.Name = name ? name : "GpuPass";
+    scope.DurationMs = durationMs < 0.0f ? 0.0f : durationMs;
+    scope.StartUs = startUs < 0 ? 0 : startUs;
+    scope.Depth = depth;
+    m_PendingGpuScopes.Add(scope);
+}
+
+void Instrumentor::SetGpuProfilingAvailable(bool available)
+{
+    TELockGuard<TEMutex> lock(m_Mutex);
+    m_GpuProfilingAvailable = available;
+}
+
+bool Instrumentor::IsGpuProfilingAvailable() const
+{
+    TELockGuard<TEMutex> lock(m_Mutex);
+    return m_GpuProfilingAvailable;
+}
+
 void Instrumentor::RecordRenderStats(uint32 drawCalls, uint32 triangles, uint32 vertices, uint32 textures,
                                      uint32 shaders)
 {
@@ -631,6 +663,25 @@ TEString Instrumentor::BuildChromeTraceJson(const TEArray<ProfileFrameSnapshot> 
     };
 
     // Emit thread name metadata events so Perfetto / chrome://tracing label each lane
+    bool hasAnyGpuScopes = false;
+    for (size_t f = 0; f < frames.Num(); ++f)
+    {
+        if (!frames[f].GpuScopes.IsEmpty())
+        {
+            hasAnyGpuScopes = true;
+            break;
+        }
+    }
+
+    static constexpr uint32 kGpuPseudoThreadId = 4294967294u;
+    if (hasAnyGpuScopes)
+    {
+        appendComma();
+        out += "{\"name\":\"thread_name\",\"ph\":\"M\",\"pid\":0,\"tid\":";
+        out += TEString::FromUInt64(TECast<uint64>(kGpuPseudoThreadId));
+        out += ",\"args\":{\"name\":\"GPU\"}}";
+    }
+
     for (const auto &pair : threadNames)
     {
         appendComma();
@@ -653,6 +704,8 @@ TEString Instrumentor::BuildChromeTraceJson(const TEArray<ProfileFrameSnapshot> 
             out += TEString::FromInt64(snap.FrameEndUs);
             out += ",\"args\":{\"FrameMs\":";
             out += TEString::FromFloat(snap.Counters.FrameTimeMs, 3);
+            out += ",\"GpuMs\":";
+            out += TEString::FromFloat(snap.Counters.GpuTimeMs, 3);
             out += ",\"FPS\":";
             out += TEString::FromFloat(snap.Counters.Fps, 1);
             out += ",\"DrawCalls\":";
@@ -660,6 +713,25 @@ TEString Instrumentor::BuildChromeTraceJson(const TEArray<ProfileFrameSnapshot> 
             out += ",\"HeapMB\":";
             out += TEString::FromFloat(snap.Counters.ProcessPrivateMB, 2);
             out += "}}";
+        }
+
+        // Emit GPU hardware timestamp scopes on dedicated GPU lane
+        for (size_t g = 0; g < snap.GpuScopes.Num(); ++g)
+        {
+            const ProfileGpuScope &gs = snap.GpuScopes[g];
+            int64 durUs = TECast<int64>(gs.DurationMs * 1000.0f);
+            if (durUs < 0)
+                durUs = 0;
+            appendComma();
+            out += "{\"cat\":\"GPU\",\"dur\":";
+            out += TEString::FromInt64(durUs);
+            out += ",\"name\":\"";
+            out += EscapeJsonString(gs.Name);
+            out += "\",\"ph\":\"X\",\"pid\":0,\"tid\":";
+            out += TEString::FromUInt64(TECast<uint64>(kGpuPseudoThreadId));
+            out += ",\"ts\":";
+            out += TEString::FromInt64(snap.FrameStartUs + gs.StartUs);
+            out += "}";
         }
 
         // Emit instant markers
@@ -729,7 +801,9 @@ TEString Instrumentor::BuildSummaryText(const TEArray<ProfileFrameSnapshot> &fra
 
     TEArray<float32> frameTimes;
     frameTimes.Reserve(frames.Num());
+    TEArray<float32> gpuTimes;
     float64 sumMs = 0.0;
+    float64 sumGpuMs = 0.0;
     uint64 totalEvents = 0;
     uint64 sumDrawCalls = 0;
     float32 peakHeapMB = 0.0f;
@@ -743,16 +817,39 @@ TEString Instrumentor::BuildSummaryText(const TEArray<ProfileFrameSnapshot> &fra
         uint64 Calls = 0;
     };
     TEMap<TEString, ScopeAgg> scopeMap;
+    TEMap<TEString, ScopeAgg> gpuScopeMap;
 
     for (size_t i = 0; i < frames.Num(); ++i)
     {
         const ProfileFrameSnapshot &snap = frames[i];
         frameTimes.Add(snap.Counters.FrameTimeMs);
         sumMs += TECast<float64>(snap.Counters.FrameTimeMs);
+        if (snap.Counters.GpuTimeMs > 0.0f)
+        {
+            gpuTimes.Add(snap.Counters.GpuTimeMs);
+            sumGpuMs += TECast<float64>(snap.Counters.GpuTimeMs);
+        }
         totalEvents += snap.Events.Num();
         sumDrawCalls += snap.Counters.DrawCalls;
         if (snap.Counters.ProcessPrivateMB > peakHeapMB)
             peakHeapMB = snap.Counters.ProcessPrivateMB;
+
+        for (size_t g = 0; g < snap.GpuScopes.Num(); ++g)
+        {
+            const ProfileGpuScope &gs = snap.GpuScopes[g];
+            TEString key = TEString(gs.Name ? gs.Name : "GpuPass");
+            ScopeAgg &agg = gpuScopeMap[key];
+            if (agg.Name.IsEmpty())
+            {
+                agg.Name = key;
+                agg.Category = "GPU";
+            }
+            int64 durUs = TECast<int64>(gs.DurationMs * 1000.0f);
+            agg.TotalUs += durUs;
+            if (durUs > agg.MaxUs)
+                agg.MaxUs = durUs;
+            agg.Calls++;
+        }
 
         for (size_t e = 0; e < snap.Events.Num(); ++e)
         {
@@ -789,6 +886,16 @@ TEString Instrumentor::BuildSummaryText(const TEArray<ProfileFrameSnapshot> &fra
            " | P99=" + TEString::FromFloat(p99Ms, 2) + "\n";
     out += "FPS             : Avg=" + TEString::FromFloat(avgFps, 1) +
            " | 1% Low=" + TEString::FromFloat(onePctLowFps, 1) + "\n";
+    if (!gpuTimes.IsEmpty())
+    {
+        SortFloatsAscending(gpuTimes);
+        float32 avgGpu = TECast<float32>(sumGpuMs / TECast<float64>(gpuTimes.Num()));
+        float32 maxGpu = gpuTimes[gpuTimes.Num() - 1];
+        size_t gpuP99Idx = TECast<size_t>((gpuTimes.Num() - 1) * 99 / 100);
+        float32 p99Gpu = gpuTimes[gpuP99Idx];
+        out += "GPU Time (ms)   : Avg=" + TEString::FromFloat(avgGpu, 2) +
+               " | Max=" + TEString::FromFloat(maxGpu, 2) + " | P99=" + TEString::FromFloat(p99Gpu, 2) + "\n";
+    }
     out += "Avg Draw Calls  : " + TEString::FromUInt64(sumDrawCalls / frames.Num()) +
            " | Peak Heap: " + TEString::FromFloat(peakHeapMB, 1) + " MB\n";
 
@@ -828,6 +935,39 @@ TEString Instrumentor::BuildSummaryText(const TEArray<ProfileFrameSnapshot> &fra
         }
     }
 
+    if (!gpuScopeMap.IsEmpty())
+    {
+        TEArray<ScopeAgg> sortedGpu;
+        for (const auto &pair : gpuScopeMap)
+            sortedGpu.Add(pair.second);
+        for (size_t i = 1; i < sortedGpu.Num(); ++i)
+        {
+            ScopeAgg key = sortedGpu[i];
+            size_t j = i;
+            while (j > 0 && sortedGpu[j - 1].TotalUs < key.TotalUs)
+            {
+                sortedGpu[j] = sortedGpu[j - 1];
+                --j;
+            }
+            sortedGpu[j] = key;
+        }
+        out += "\nTop GPU Passes (Hardware Timestamps):\n";
+        out += "------------------------------------------------------------------\n";
+        size_t limit = sortedGpu.Num() < 20 ? sortedGpu.Num() : 20;
+        for (size_t i = 0; i < limit; ++i)
+        {
+            const ScopeAgg &s = sortedGpu[i];
+            float32 totalMs = TECast<float32>(s.TotalUs) / 1000.0f;
+            float32 avgScopeMs = s.Calls > 0 ? (totalMs / TECast<float32>(s.Calls)) : 0.0f;
+            float32 maxScopeMs = TECast<float32>(s.MaxUs) / 1000.0f;
+            out += "  " + TEString::FromUInt64(TECast<uint64>(i + 1)) + ". [GPU] " + s.Name +
+                   " | Total: " + TEString::FromFloat(totalMs, 2) + " ms" +
+                   " | Avg: " + TEString::FromFloat(avgScopeMs, 3) + " ms" +
+                   " | Max: " + TEString::FromFloat(maxScopeMs, 3) + " ms" +
+                   " | Calls: " + TEString::FromUInt64(s.Calls) + "\n";
+        }
+    }
+
     out += "==================================================================\n";
     return out;
 }
@@ -835,13 +975,14 @@ TEString Instrumentor::BuildSummaryText(const TEArray<ProfileFrameSnapshot> &fra
 TEString Instrumentor::BuildCsv(const TEArray<ProfileFrameSnapshot> &frames) const
 {
     TEString out;
-    out += "FrameIndex,FrameMs,FPS,GameMs,RenderMs,PhysicsMs,UIMs,DrawCalls,Triangles,Vertices,Entities,HeapMB,Events\n";
+    out += "FrameIndex,FrameMs,GpuMs,FPS,GameMs,RenderMs,PhysicsMs,UIMs,DrawCalls,Triangles,Vertices,Entities,HeapMB,Events\n";
     for (size_t i = 0; i < frames.Num(); ++i)
     {
         const ProfileFrameSnapshot &snap = frames[i];
         const ProfileFrameCounters &c = snap.Counters;
         out += TEString::FromUInt64(snap.FrameIndex) + ",";
         out += TEString::FromFloat(c.FrameTimeMs, 3) + ",";
+        out += TEString::FromFloat(c.GpuTimeMs, 3) + ",";
         out += TEString::FromFloat(c.Fps, 2) + ",";
         out += TEString::FromFloat(c.GameTimeMs, 3) + ",";
         out += TEString::FromFloat(c.RenderTimeMs, 3) + ",";
