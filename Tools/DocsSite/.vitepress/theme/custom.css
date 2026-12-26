@@ -1,0 +1,63 @@
+/* Minimal layout helpers on top of VitePress DefaultTheme (no custom theming overrides) */
+
+.vp-doc video {
+  width: 100%;
+  max-width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--vp-c-divider);
+  margin: 12px 0;
+  background: #000;
+}
+
+.vp-doc img {
+  border-radius: 6px;
+}
+
+.te-media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.te-media-card {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--vp-c-bg-soft);
+}
+
+.te-media-card p {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+}
+
+.te-plugin-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.te-plugin-header img {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  margin: 0;
+}
+
+/* Prevent Mermaid v11 multi-line foreignObject node label clipping */
+.vp-doc .mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.vp-doc .mermaid foreignObject {
+  overflow: visible;
+}
+
+.vp-doc .mermaid .nodeLabel,
+.vp-doc .mermaid .label {
+  line-height: 1.35 !important;
+  font-size: 13px;
+}

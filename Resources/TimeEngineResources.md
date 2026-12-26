@@ -26,11 +26,12 @@ Core engine `.teasset` starter assets organized by subsystem (detected via Line-
 Neutral articulated pixel-art `Mannequin2D` character sheets (`32×32` cells) for SideScroller and TopDown prototyping.
 
 ### 4. Curated TScripts (`/Scripts`)
-10 modern TScript `.teasset` components (`// AssetType: TScript`) using the current `TComponent` / `T_REGISTER_PROPERTY` API. See [`Scripts/README.md`](Scripts/README.md).
+10 modern TScript `.teasset` components (`// AssetType: TScript`) using the current `TComponent` / `T_REGISTER_PROPERTY` API. See [`Resources/Scripts/README.md`](Scripts/README.md).
 
 ### 5. Media (`/Media`)
-Captured showcase media referenced by `README.md` and `Docs/UserGuide.md`:
+Captured showcase media referenced by `README.md` and [`Docs/getting-started/showcase.md`](../Docs/getting-started/showcase.md):
 - **Screenshots (`/Media/Screenshots`)** — upright PNG captures of the editor and sample showcase scenes
+- **EditorScreenshots (`/Media/EditorScreenshots`)** — backend-grouped Asset Editor captures (`OpenGL/`, `DX11/`) organized into `TScript/`, `Graph/`, and `OtherEditors/`
 - **Recordings (`/Media/Recordings`)** — 10-second 30 fps H.264 MP4 gameplay recordings (`Showcase_2D_Physics.mp4` is featured in `README.md`)
 
 | Physics | Platformer | PCG |

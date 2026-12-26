@@ -1,0 +1,59 @@
+# Scenes & ECS
+
+TimeEngine represents every game world as a **`Scene`** powered by a data-oriented Entity-Component System (ECS) in `Engine/Source/Runtime/Scene/`.
+
+## Entities and Components
+
+- An **Entity** is a lightweight numeric identifier (`EntityID`) managed by `EntityManager`.
+- **Components** derive from `TComponent` (`Engine/Source/Framework/Gameplay/Include/TComponent.hpp`), hold plain serializable data, and expose editor fields via `TE_PROPERTY(...)`.
+- Every entity in a scene has a `TagComponent` (display name) and a `TransformComponent` (position, rotation, scale, and optional `Parent` `EntityID`).
+
+### Hierarchy and Transforms
+
+Entities form parent-child trees via `TransformComponent::Parent`:
+- In **Scene Hierarchy**, drag one entity onto another to parent it; drag to the root to unparent.
+- World transforms propagate top-down from parent to children before rendering and physics sync.
+- `FolderComponent` provides editor-only grouping nodes in **Scene Hierarchy** without affecting gameplay transforms.
+
+### Composing Reusable Scenes (`SubSceneComponent`)
+
+Attach `SubSceneComponent` to embed another `.teasset` scene inside a parent scene:
+- Set `ScenePath` to the nested scene `.teasset`.
+- Enable `bAutoLoad` to instantiate automatically on scene load, and optionally `bLiveReload` to refresh instances when the source scene changes.
+- Spawned sub-scene entities are flagged `TransformComponent::bIsSubSceneInstance = true` so saving the parent scene never duplicates nested entity data.
+
+## Scene Serialization (`.teasset`)
+
+Scenes are saved as plain-text `.teasset` files by `SceneSerializer` (`Engine/Source/Runtime/Scene/Include/SceneSerializer.hpp`) with a Line-1 header identifying the asset type as `Scene`. Because serialization is text-based and deterministic:
+- Scenes diff cleanly in Git and work with `VCS` (`GitVCSProvider` / `LocalHistoryManager`).
+- You can validate and inspect scene files headlessly using `TimeEngineCLI`:
+
+```powershell
+.\Scripts\Windows\TimeEngineCLI.bat scene list Resources/Assets/Scenes
+.\Scripts\Windows\TimeEngineCLI.bat scene validate Resources/Assets/Scenes/Showcase_2D_Physics.teasset
+.\Scripts\Windows\TimeEngineCLI.bat scene inspect Resources/Assets/Scenes/Showcase_2D_Physics.teasset --json
+```
+
+## Play-in-Editor (PIE) Lifecycle
+
+When you click **Play** in **TimeEditor** (or pass `--play` / `--pie` on the command line):
+1. TimeEngine snapshots the editor scene state so runtime changes do not corrupt authored scene data.
+2. `PhysicsWorld` initializes bodies for all `RigidBody2DComponent`, `StaticBody2DComponent`, and `Area2DComponent` entities.
+3. Attached `ScriptComponent` instances run `on_ready()`, followed by fixed-step simulation and per-frame `on_update(float dt)`.
+4. Clicking **Stop** tears down the runtime world (`on_destroy()`) and restores the pre-play editor scene.
+
+::: warning Edits During Play Mode
+Changes made in **Properties** while Play mode is active affect the live simulation only and are discarded when you click **Stop**. Stop Play mode before making permanent edits and saving with `Ctrl+S`.
+:::
+
+## Designing for Determinism
+
+Because deterministic simulation and time manipulation are core architectural goals in TimeEngine:
+- Keep gameplay state inside reflected, serializable component properties or TScript variables (which `TScriptInterpreter::SnapshotVariables()` captures).
+- Avoid non-deterministic wall-clock queries or unseeded random calls inside `on_update(float dt)` gameplay logic.
+- Prefer fixed-timestep physics and `TimerComponent` intervals over frame-rate-dependent counters.
+
+## Related Documentation
+
+- [Component Reference](/reference/components/) — All 39 Scene components and 2 Network components.
+- [Scene (ECS) & Physics Architecture](/architecture/runtime/scene-and-physics) — Internal storage, masks, and serializer architecture.

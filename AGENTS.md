@@ -9,7 +9,7 @@ Welcome to **TimeEngine**! This document provides operational guidelines, archit
 * **Engine Type**: Custom C++ game engine and Integrated Game Development Environment (2D primary, 3D secondary).
 * **Core Differentiator**: Deterministic simulation with **Time Manipulation** (rewind, slow-motion, state-branching).
 * **Language & Standard**: Modern C++ (C++Latest / C++20).
-* **Graphics Backends**: OpenGL 4.5+ DSA, Vulkan 1.3, DirectX 11, OpenGL ES 3.0, Metal.
+* **Graphics Backends**: OpenGL 4.5+ DSA, Vulkan 1.3, DirectX 11, OpenGL ES 3.0, Metal (built-in `RHI` layer; see [`Docs/architecture/index.md`](Docs/architecture/index.md)).
 * **Architecture Pattern**: Entity-Component System (ECS) with batched 2D/3D renderers.
 * **UI Abstraction**: Non-vendor `TimeGUI` wrapper. Vendor headers (`ImGui`, `ForgeUI`) are strictly forbidden in client headers and only allowed in isolated UI backend implementations.
 
@@ -17,7 +17,7 @@ Welcome to **TimeEngine**! This document provides operational guidelines, archit
 
 ## 2. Non-Negotiable Coding Rules
 
-All AI agents must strictly comply with the engine's development priorities (defined in [`.agents/rules/priority.md`](file:///e:/TimeEngine/.agents/rules/priority.md) and [`.agentsrules`](file:///e:/TimeEngine/.agentsrules)):
+All AI agents must strictly comply with the engine's development priorities (defined in [`.agents/rules/priority.md`](.agents/rules/priority.md) and [`.agentsrules`](.agentsrules)):
 
 1. **100% Standalone Engine Types**:
    * Never use raw `std::` containers or utilities (`std::string`, `std::vector`, `std::unordered_map`, `std::unique_ptr`, `std::shared_ptr`, `std::optional`, `std::filesystem`).
@@ -59,15 +59,15 @@ All AI agents must strictly comply with the engine's development priorities (def
 
 ## 4. Project-Specific Skills (`.agents/skills/`)
 
-These skills are located in [`.agents/skills/`](file:///e:/TimeEngine/.agents/skills) and are **automatically discovered and auto-enabled** for this workspace via progressive disclosure:
+These skills are located in [`.agents/skills/`](.agents/skills) and are **automatically discovered and auto-enabled** for this workspace via progressive disclosure:
 
 | Skill | Path | Description / Trigger |
 |---|---|---|
-| **`engine-rule-checker`** | [`.agents/skills/engine-rule-checker/SKILL.md`](file:///e:/TimeEngine/.agents/skills/engine-rule-checker/SKILL.md) | Enforces code quality, STL ban, memory safety, and vendor isolation using the engine's Premake rule checker (`premake5 check-rules`). |
-| **`shader-pipeline`** | [`.agents/skills/shader-pipeline/SKILL.md`](file:///e:/TimeEngine/.agents/skills/shader-pipeline/SKILL.md) | Procedures for authoring, cross-compiling, and validating shaders (GLSL, HLSL, SPIR-V, DXIL) across RHI backends. |
-| **`rhi-backend-validator`** | [`.agents/skills/rhi-backend-validator/SKILL.md`](file:///e:/TimeEngine/.agents/skills/rhi-backend-validator/SKILL.md) | Guidelines for developing, refactoring, and verifying RHI backends while preventing vendor library leakage. |
-| **`ecs-subsystem-dev`** | [`.agents/skills/ecs-subsystem-dev/SKILL.md`](file:///e:/TimeEngine/.agents/skills/ecs-subsystem-dev/SKILL.md) | Building ECS components, systems, and scene serialization while maintaining deterministic state for time manipulation. |
-| **`profiler-and-diagnostics`** | [`.agents/skills/profiler-and-diagnostics/SKILL.md`](file:///e:/TimeEngine/.agents/skills/profiler-and-diagnostics/SKILL.md) | Investigating performance bottlenecks, CPU/GPU frame budgets, memory allocation spikes, RenderDoc frame captures, and test execution. |
+| **`engine-rule-checker`** | [`.agents/skills/engine-rule-checker/SKILL.md`](.agents/skills/engine-rule-checker/SKILL.md) | Enforces code quality, STL ban, memory safety, and vendor isolation using the engine's Premake rule checker (`premake5 check-rules`). |
+| **`shader-pipeline`** | [`.agents/skills/shader-pipeline/SKILL.md`](.agents/skills/shader-pipeline/SKILL.md) | Procedures for authoring, cross-compiling, and validating shaders (GLSL, HLSL, SPIR-V, DXIL) across RHI backends. |
+| **`rhi-backend-validator`** | [`.agents/skills/rhi-backend-validator/SKILL.md`](.agents/skills/rhi-backend-validator/SKILL.md) | Guidelines for developing, refactoring, and verifying RHI backends while preventing vendor library leakage. |
+| **`ecs-subsystem-dev`** | [`.agents/skills/ecs-subsystem-dev/SKILL.md`](.agents/skills/ecs-subsystem-dev/SKILL.md) | Building ECS components, systems, and scene serialization while maintaining deterministic state for time manipulation. |
+| **`profiler-and-diagnostics`** | [`.agents/skills/profiler-and-diagnostics/SKILL.md`](.agents/skills/profiler-and-diagnostics/SKILL.md) | Investigating performance bottlenecks, CPU/GPU frame budgets, memory allocation spikes, RenderDoc frame captures, and test execution. |
 
 ---
 
@@ -84,7 +84,7 @@ Always run verification via official repository tools and scripts:
 
 ### B. Compile the Engine (MSVC Debug)
 ```powershell
-.\Scripts\Windows\MSVC\BuildDebug.bat
+.\Scripts\Windows\MSVC\Build.bat
 ```
 
 ### C. Run Headless Tests

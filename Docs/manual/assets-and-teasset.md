@@ -1,0 +1,66 @@
+# Assets & `.teasset` Pipeline
+
+TimeEngine manages all project and engine content through `Engine/Source/Framework/Asset/`, using a **unified `.teasset` extension** as the default format across scenes, visual 2D assets, materials, audio cues, UI canvases, gameplay assets, data tables, and scripts.
+
+## Unified `.teasset` Format
+
+Rather than relying on dozens of file extensions to infer asset types, `.teasset` files declare their type on **Line 1**:
+
+- **Key-value / structured assets:** `<AssetType>: <Name>` (for example, `Scene: MainLevel`, `Material: SpriteLit`, `Type: Dialogue`)
+- **Code/script assets (TScript):** `// AssetType: TScript`
+- **Plain text / Markdown:** `MarkdownAsset` also recognizes `.md`, `.markdown`, and `.txt` directly.
+
+`AssetRegistry::GetAssetType(path)` inspects the Line-1 header, caches the resolved type, and maps it to the appropriate registered `AssetEditor`.
+
+::: info Legacy Extensions
+Older project files with type-specific extensions (such as `.tesprite`, `.tetexture`, `.teaudio`, `.tescene`, or `.tscript`) remain recognized for backward compatibility, while newly created assets default to `.teasset`.
+:::
+
+## Handles and Registry (`AssetHandle` & `AssetRegistry`)
+
+- **`AssetHandle`** (`uint64`) uniquely identifies an asset independently of runtime pointers.
+- **`AssetRegistry`** (`Engine/Source/Framework/Asset/Include/AssetRegistry.hpp`) maintains bidirectional `AssetHandle <-> Path` and `Path -> AssetType` mappings:
+  - `AssetRegistry::RegisterPath(path)` assigns or retrieves a handle.
+  - `AssetRegistry::GetPath(handle)` resolves a handle back to its relative asset path.
+  - `AssetRegistry::GetAssetsByType(reflectedTypeName)` filters registered assets for editor asset pickers.
+  - `AssetRegistry::InvalidateAssetType(path)` refreshes cached metadata after edits.
+- **`AssetFileWatcher`** (`Engine/Source/Framework/Asset/Include/AssetFileWatcher.hpp`) monitors project asset folders for external file modifications.
+
+## Importing and Reimporting External Files
+
+Use **Content Browser -> Import** (or right-click an existing asset and select **Reimport**) to bring external source media into a project:
+
+| Asset Type | Supported Source Formats | Resulting Asset Editor |
+| :--- | :--- | :--- |
+| **Texture** | `.png`, `.jpg`, `.jpeg`, `.tga`, `.bmp` | `TextureAssetEditor` |
+| **Font** | `.ttf`, `.otf` | `FontAssetEditor` |
+| **Audio** | `.wav`, `.mp3`, `.ogg`, `.flac` | `AudioAssetEditor` |
+| **DataTable** | `.csv` | `DataTableAssetEditor` |
+
+Importing through the Content Browser generates the `.teasset` wrapper and registers a stable `AssetHandle` so scene components and materials do not break when source files are updated and reimported.
+
+## Project & Starter Asset Layout
+
+- **Project assets** live under `<ProjectDir>/Assets/` and are configured by `<ProjectDir>/<ProjectName>.teproj`.
+- **Engine starter assets** live under `Resources/Assets/` (audio cues, sprites, animations, tilesets, materials, input contexts, UI canvases, and showcase scenes) and `Resources/Audio/` (44.1 kHz 16-bit PCM WAV starter tracks).
+- **Plugin assets** live inside `Plugins/<Category>/<PluginName>/Resources/`.
+
+## Validating Assets from the CLI
+
+`TimeEngineCLI` includes dedicated asset validation and reference-graph tools:
+
+```powershell
+# Validate integrity and broken references in an asset or folder
+.\Scripts\Windows\TimeEngineCLI.bat asset validate Resources/Assets/Scenes/Showcase_2D_Physics.teasset
+
+# Inspect forward and reverse references
+.\Scripts\Windows\TimeEngineCLI.bat asset refs Resources/Assets/Materials/Mat_Sprite_Default.teasset --reverse
+
+# Detect unreferenced assets without deleting anything
+.\Scripts\Windows\TimeEngineCLI.bat asset clean-orphans Resources/Assets --dry-run
+```
+
+## Related Documentation
+
+- [Asset Editor Reference](/reference/asset-editors/) — All 32 built-in asset editors with screenshots.
+- [Framework & TimeEditor Architecture](/architecture/framework-and-editor) — `AssetManager`, `AssetRegistry`, and `AssetComponentContainer` internals.

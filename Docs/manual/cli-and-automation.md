@@ -1,0 +1,97 @@
+# CLI, Headless Workflows & Testing
+
+TimeEngine ships three native command-line workflows: **`TimeEngineCLI`** for project/asset/script tooling, **`TimeEditor` headless mode** for offscreen screenshots and MP4 capture, and the **Headless Test & Stress Suite** for automated regression testing.
+
+## TimeEngineCLI
+
+`TimeEngineCLI` (`TimeEditor/Source/CLI/Main.cpp`) provides non-interactive inspection, validation, scaffolding, and asset pipelines. On Windows, invoke it via `Scripts/Windows/TimeEngineCLI.bat` (or call `TimeEngineCLI` directly from `Artifacts/Bin/` on any platform).
+
+### Common Workflows
+
+```powershell
+# Verify engine root, templates, scripts, and TEHT health
+.\Scripts\Windows\TimeEngineCLI.bat doctor
+
+# Create a new project from a starter template
+.\Scripts\Windows\TimeEngineCLI.bat project create MyGame --template SideScroller --out ./MyGame
+
+# Validate asset integrity and references (JSON output for CI)
+.\Scripts\Windows\TimeEngineCLI.bat asset validate Resources/Assets/Scenes/Showcase_2D_Physics.teasset --json
+
+# Check forward and reverse asset dependencies
+.\Scripts\Windows\TimeEngineCLI.bat asset refs Resources/Assets/Sprites --reverse
+
+# Find unreferenced orphan assets without deleting them
+.\Scripts\Windows\TimeEngineCLI.bat asset clean-orphans Resources/Assets --dry-run
+
+# Lex and parse TScript (.teasset) files headlessly
+.\Scripts\Windows\TimeEngineCLI.bat tscript check Resources/Scripts
+
+# Inspect reflected C++ / TScript types and properties
+.\Scripts\Windows\TimeEngineCLI.bat api list --scope all --filter Sprite
+.\Scripts\Windows\TimeEngineCLI.bat api inspect SpriteComponent --json
+
+# Render a procedural sprite TScript directly to PNG or spritesheet
+.\Scripts\Windows\TimeEngineCLI.bat sprite run-tscript --in my_sprite.teasset --out out.png
+```
+
+All commands accept global flags (`--quiet`/`-q`, `--verbose`/`-v`, `--no-color`, `--help`/`-h`) and most support `--json` for CI pipelines. See [CLI Commands & Launch Flags](/reference/cli-and-flags) for the complete command table.
+
+## Headless Rendering, Screenshots & MP4 Capture
+
+`TimeEditor` supports hidden-window offscreen execution (`--headless`) backed by `Engine/Source/Runtime/Video/` (`OpenH264MP4Backend` and `ImageSequenceBackend`):
+
+### Record a Gameplay MP4
+
+```powershell
+.\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe `
+  --headless --play `
+  --project Resources/Templates/SampleShowcase/SampleShowcase.teproj `
+  --scene Resources/Assets/Scenes/Showcase_2D_Physics.teasset `
+  --record Saved/Recordings/physics_demo.mp4 `
+  --record-fps 30 --quit-after 310
+```
+
+### Capture a UI Screenshot
+
+```powershell
+.\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe `
+  --headless --no-splash `
+  --project Resources/Templates/SampleShowcase/SampleShowcase.teproj `
+  --scene Resources/Assets/Scenes/Showcase_2D_Platformer_Playground.teasset `
+  --capture-ui Saved/editor_capture.png `
+  --capture-frames 60 --quit-after 65
+```
+
+### Null RHI Smoke Check
+
+Pass `-nullrhi` to initialize core subsystems without creating an OS window or GPU swapchain and exit cleanly:
+
+```powershell
+.\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe -nullrhi
+```
+
+## Automated Testing & Benchmarks
+
+TimeEngine's testing subsystem (`Engine/Source/Runtime/Testing/`) registers unit tests, integration tests, image-diff checks, and high-entity stress benchmarks via `TestRegistry` and `HeadlessTestRunner`.
+
+| Suite | Windows | macOS | Linux |
+| :--- | :--- | :--- | :--- |
+| **Unit & Integration Tests** | `Scripts\Windows\RunTests.bat` | `bash Scripts/Mac/RunTests.sh` | `./Artifacts/Bin/Debug-linux-x86_64-gmake2/TimeEditor/TimeEditor --headless --test` |
+| **Stress & Hardware Benchmarks** | `Scripts\Windows\RunStressTests.bat` | — | `./Artifacts/Bin/Debug-linux-x86_64-gmake2/TimeEditor/TimeEditor --headless --stress-test` |
+| **Filtered CLI Tests** | `Scripts\Windows\TimeEngineCLI.bat test --suite ECS --json` | — | `./Artifacts/Bin/Debug-linux-x86_64-gmake2/TimeEditor/TimeEngineCLI test --suite ECS --json` |
+
+### Code Quality & Architecture Rule Checks
+
+Run the Premake Rule Checker across the whole codebase or only Git-changed files (`--changed-only`):
+
+```powershell
+# Full scan (Memory/Types Safety, AI Slop, Copyright, Vendor Isolation)
+.\ThirdParty\Premake\Windows\premake5.exe check-rules
+
+# Fast incremental scan of modified files
+.\ThirdParty\Premake\Windows\premake5.exe --changed-only check-rules
+
+# Run the Rule Checker self-test suite against Pass/Fail fixtures
+.\ThirdParty\Premake\Windows\premake5.exe check-rules-tests
+```

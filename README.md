@@ -1,196 +1,109 @@
 <p align="center">
-  <img width="120" height="120" alt="TimeEngine Logo" src="https://github.com/user-attachments/assets/97592994-22ae-4371-8024-3b3c35344666" />
+  <img width="120" height="120" alt="TimeEngine Logo" src="Resources/Branding/TimeEngineIcon.png" />
 </p>
 
 <h1 align="center">TimeEngine</h1>
 
 <p align="center">
-  <strong>An Integrated Game Development Environment (IGDE) — eliminating multi-app workflow bloat by unifying engine runtime, asset design, code IDE, and profiling into one performant workspace.</strong>
+  <strong>An Integrated Game Development Environment (IGDE) — unifying a C++20 runtime, 32 built-in asset editors, scripting, and profiling in one native workspace.</strong>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Architecture-IGDE-purple.svg" alt="Integrated Game Development Environment">
+  <a href="https://1shamay1.github.io/TimeEngine/"><img src="https://img.shields.io/badge/Docs-GitHub%20Pages-0969da.svg" alt="Documentation"></a>
   <img src="https://img.shields.io/badge/Language-C%2B%2B20-blue.svg" alt="C++20">
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg" alt="Windows | Linux | macOS">
-  <img src="https://img.shields.io/badge/Graphics-OpenGL%20%7C%20Vulkan%20%7C%20Metal%20%7C%20DirectX%2011%20%7C%20OpenGL%20ES-orange.svg" alt="Graphics">
+  <img src="https://img.shields.io/badge/Graphics-OpenGL%20%7C%20Vulkan%20%7C%20Metal%20%7C%20DX11%20%7C%20GLES-orange.svg" alt="Graphics Backends">
   <img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License MIT">
 </p>
 
 ---
 
-## 📌 Overview
+## Overview
 
-**TimeEngine** is a cross-platform **Integrated Game Development Environment (IGDE)** designed for 2D game development and deterministic simulation research.
+**TimeEngine** is a cross-platform **Integrated Game Development Environment (IGDE)** built in C++20 for 2D game development and deterministic simulation research.
 
-### 💡 The IGDE Vision
-Traditional game development forces creators to constantly context-switch between fragmented external software — digital art suites (Photoshop, Inkscape), external code IDEs, particle editors, and separate engine runtimes. 
+Traditional game development forces constant context-switching between separate art suites, external IDEs, asset pipelines, profiling tools, and engine runtimes. TimeEngine brings scene editing, procedural sprite authoring, materials, UI canvases, audio buses, TScript/C++ hybrid development, and profiling into a single native workspace.
 
-**TimeEngine aims to eliminate this multi-app overhead** by building an all-in-one, high-performance in-editor ecosystem where designers and programmers can author code, craft procedural 2D assets, profile memory/frame timings, and execute game logic inside a single native workspace.
-
-> [!NOTE]  
-> **Development Status:** The full IGDE multi-app replacement vision (in-engine vector/raster art creation) and deterministic time manipulation (snapshot rewind & time dilation) are core architectural goals currently under active development.
+> [!NOTE]
+> **Development Status:** Core 2D runtime, ECS (39 scene components), Velox XPBD physics, batched `Renderer2D`, audio, UI (`ForgeUI` default / `ImGui`), TScript/C++ hybrid tooling, 32 built-in asset editors, `TimeEngineCLI`, and 4 Shipping plugins are implemented today. Full deterministic time manipulation (runtime snapshot rewind and state branching) and 3D rendering remain active architectural goals under development.
 
 ---
 
-## 🖼️ Editor Showcase
+## Editor Showcase
 
-| Splash Screen & Plugin Bootstrapper | Project Launcher & Hub |
+| Splash Screen & Plugin Bootstrapper | Project Launcher Hub |
 | :---: | :---: |
 | <img src="Resources/Media/Screenshots/Editor_SplashScreen.png" alt="Splash Screen and Plugin Bootstrapper" width="100%" /> | <img src="Resources/Media/Screenshots/Editor_ProjectLauncher.png" alt="Project Launcher Hub" width="100%" /> |
-| **Viewport & 2D Scene Editor** | **Performance & Profiler Dashboard** |
-| <img src="Resources/Media/Screenshots/Editor_Viewport_Scene.png" alt="Viewport and 2D Scene Editor" width="100%" /> | <img src="https://github.com/user-attachments/assets/27e7108a-7ee5-4650-9cb2-da97b523afef" alt="Performance Profiler Dashboard" width="100%" /> |
+| **Viewport & 2D Scene Editor** | **Dual-View Asset Editor (Graph View)** |
+| <img src="Resources/Media/Screenshots/Editor_Viewport_Scene.png" alt="Viewport and 2D Scene Editor" width="100%" /> | <img src="Resources/Media/EditorScreenshots/OpenGL/Graph/AnimationStateMachine_Graph.png" alt="Animation State Machine Dual-View Graph Editor" width="100%" /> |
 
 ### Sample Showcases
 
-All showcase scenes live under `Resources/Assets/Scenes/` (and plugin `Resources/Scenes/`) as `.teasset` files, with captures stored in [`Resources/Media/`](Resources/Media/).
+Showcase scenes live under `Resources/Assets/Scenes/` as `.teasset` files, with screenshots and 10s recordings under [`Resources/Media/`](Resources/Media/). See the full gallery and video players on the [Showcase page](https://1shamay1.github.io/TimeEngine/getting-started/showcase).
 
 | 2D Physics Arena (Velox XPBD) | 2D Platformer Playground | Basic 2D Lighting |
 | :---: | :---: | :---: |
 | <img src="Resources/Media/Screenshots/Showcase_2D_Physics.png" alt="Showcase 2D Physics" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_Platformer.png" alt="Showcase 2D Platformer" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_BasicLighting.png" alt="Showcase 2D Basic Lighting" width="100%" /> |
-| [Watch 10s Video](Resources/Media/Recordings/Showcase_2D_Physics.mp4) | | |
+| [Watch Recording](Resources/Media/Recordings/Showcase_2D_Physics.mp4) | [Watch Recording](Resources/Media/Recordings/Showcase_2D_Platformer.mp4) | [Watch Recording](Resources/Media/Recordings/Showcase_2D_BasicLighting.mp4) |
 | **2D Lighting & Post-Process** | **Spatial Audio** | **UI & HUD Overlay** |
 | <img src="Resources/Media/Screenshots/Showcase_2D_Lighting_PostProcess.png" alt="Showcase 2D Lighting and Post-Process" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_SpatialAudio.png" alt="Showcase 2D Spatial Audio" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_UI_HUD.png" alt="Showcase 2D UI and HUD" width="100%" /> |
-| **Procedural Content Generation (PCG)** | | |
-| <img src="Resources/Media/Screenshots/Showcase_PCG_2D.png" alt="Showcase PCG 2D" width="100%" /> | | |
+| [Watch Recording](Resources/Media/Recordings/Showcase_2D_Lighting_PostProcess.mp4) | [Watch Recording](Resources/Media/Recordings/Showcase_2D_SpatialAudio.mp4) | [Watch Recording](Resources/Media/Recordings/Showcase_2D_UI_HUD.mp4) |
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
-### Prerequisites
-* **C++20 Compliant Compiler**:
-  * **Windows**: MSVC (Visual Studio 2022 v143+), MinGW-w64 (GCC 13+), or LLVM Clang-cl (17+)
-  * **macOS**: Apple Clang / Xcode 15+ (macOS 13+)
-  * **Linux (Native or WSL2)**: GCC 11+ or Clang 14+
-* **Build Tools & Libraries (Linux)**:
-  * Compilers & Build Tools: `build-essential gcc g++ clang cmake make ninja-build git git-lfs pkg-config gdb mold`
-  * Windowing & Graphics: `libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxxf86vm-dev xorg-dev libgl1-mesa-dev libglu1-mesa-dev libvulkan-dev vulkan-tools`
-  * Audio & Desktop Utilities: `libasound2-dev libpulse-dev zenity`
-  *(Note: Running `Scripts/Linux/SetupSubmodules.sh` will automatically detect and install missing Linux packages on Debian/Ubuntu).*
+### 1. Clone & Initialize Submodules
 
----
+```bash
+git clone --recursive https://github.com/1SHAMAY1/TimeEngine.git
+cd TimeEngine
+```
 
-### Setup & Building from Source
+- **Windows:** `Scripts\Windows\SetupSubmodules.bat`
+- **macOS:** `bash Scripts/Mac/SetupSubmodules.sh`
+- **Linux:** `bash Scripts/Linux/SetupSubmodules.sh` *(auto-detects missing apt packages on Debian/Ubuntu)*
 
-1. **Clone the repository**:
-   ```bash
-   git clone --recursive https://github.com/1SHAMAY1/TimeEngine.git
-   cd TimeEngine
-   ```
+### 2. Build
 
-2. **Initialize Submodules & Tools**:
-   * **Windows**:
-     ```cmd
-     Scripts\Windows\SetupSubmodules.bat
-     ```
-   * **macOS**:
-     ```bash
-     bash Scripts/Mac/SetupSubmodules.sh
-     ```
-   * **Linux**:
-     ```bash
-     bash Scripts/Linux/SetupSubmodules.sh
-     ```
+Every platform script incrementally configures dependencies, runs Premake5 only when needed, performs the architecture rule check, and compiles into `Artifacts/Bin/`. All `Build` and `Rebuild` scripts accept `[Debug|Release|Dist] [--graphics-api=<api>] [--ui-backend=<backend>]`:
 
-3. **Generate Workspace & Project Files**:
-   * **Windows (Visual Studio 2022 / MSVC)**:
-     ```cmd
-     Scripts\Windows\MSVC\GenerateProjectFiles.bat
-     ```
-     *Generated Solution Location:* `Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln`
-   * **Windows (MinGW / GCC)**:
-     ```cmd
-     Scripts\Windows\MinGW\GenerateProjectFiles.bat
-     ```
-     *Generated Makefiles Location:* `Artifacts\Intermediate\ProjectFiles\mingw\`
-   * **Windows (LLVM Clang-cl)**:
-     ```cmd
-     Scripts\Windows\Clang\GenerateProjectFiles.bat
-     ```
-     *Generated Solution Location:* `Artifacts\Intermediate\ProjectFiles\clangcl\TimeEngine.sln`
-   * **macOS (Xcode)**:
-     ```bash
-     bash Scripts/Mac/Xcode/GenerateProjectFiles.sh
-     ```
-     *Generated Xcode Workspace:* `Artifacts/Intermediate/ProjectFiles/xcode/TimeEngine.xcworkspace`
-   * **macOS (Makefiles / Apple Clang)**:
-     ```bash
-     bash Scripts/Mac/Makefiles/GenerateProjectFiles.sh
-     ```
-     *Generated Makefiles Location:* `Artifacts/Intermediate/ProjectFiles/gmake-mac/`
-   * **Linux (GCC)**:
-     ```bash
-     bash Scripts/Linux/GCC/GenerateProjectFiles.sh
-     ```
-     *Generated Makefiles Location:* `Artifacts/Intermediate/ProjectFiles/gmake-linux/`
-   * **Linux (Clang)**:
-     ```bash
-     bash Scripts/Linux/Clang/GenerateProjectFiles.sh
-     ```
-     *Generated Makefiles Location:* `Artifacts/Intermediate/ProjectFiles/gmake-clang/`
+| Platform & Toolset | Incremental Build | Clean Rebuild | Distribution Build |
+| :--- | :--- | :--- | :--- |
+| **Windows (MSVC)** | `Scripts\Windows\MSVC\Build.bat` | `Scripts\Windows\MSVC\Rebuild.bat` | `Scripts\Windows\MSVC\BuildCommercialRelease.bat` |
+| **Windows (Clang-cl)** | `Scripts\Windows\Clang\Build.bat` | `Scripts\Windows\Clang\Rebuild.bat` | `Scripts\Windows\Clang\BuildCommercialRelease.bat` |
+| **Windows (MinGW)** | `Scripts\Windows\MinGW\Build.bat` | `Scripts\Windows\MinGW\Rebuild.bat` | `Scripts\Windows\MinGW\BuildCommercialRelease.bat` |
+| **macOS (Xcode)** | `bash Scripts/Mac/Xcode/Build.sh` | `bash Scripts/Mac/Xcode/Rebuild.sh` | `bash Scripts/Mac/Xcode/BuildCommercialRelease.sh` |
+| **macOS (Makefiles)** | `bash Scripts/Mac/Makefiles/Build.sh` | `bash Scripts/Mac/Makefiles/Rebuild.sh` | `bash Scripts/Mac/Makefiles/BuildCommercialRelease.sh` |
+| **Linux (GCC)** | `bash Scripts/Linux/GCC/Build.sh` | `bash Scripts/Linux/GCC/Rebuild.sh` | `bash Scripts/Linux/GCC/BuildCommercialRelease.sh` |
+| **Linux (Clang)** | `bash Scripts/Linux/Clang/Build.sh` | `bash Scripts/Linux/Clang/Rebuild.sh` | `bash Scripts/Linux/Clang/BuildCommercialRelease.sh` |
 
-4. **Opening the Solution in your IDE**:
-   * **Visual Studio 2022 (Windows)**:
-     * Open `Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln` (or `clangcl\TimeEngine.sln`).
-     * Set **`TimeEditor`** as the Startup Project.
-     * Select configuration (`Debug` or `Release`) and platform (`x64`), then press **F5** to build and launch with debugging.
-   * **Xcode (macOS)**:
-     * Open `Artifacts/Intermediate/ProjectFiles/xcode/TimeEngine.xcworkspace`.
-     * Select the **`TimeEditor`** scheme and click **Run**.
-   * **VS Code / CLion / Terminal**:
-     * Open the root `TimeEngine` folder. Makefiles and projects are anchored cleanly inside `Artifacts/Intermediate/ProjectFiles/`.
+Generated IDE workspaces live under `Artifacts/Intermediate/ProjectFiles/` (`vs2022/TimeEngine.sln`, `xcode4/TimeEngine.xcworkspace`, `gmake2/`). Set **`TimeEditor`** as the startup target.
 
-5. **Building via Command Line & Project Scripts**:
-   * **Windows (MSVC)**:
-     * Debug: `Scripts\Windows\MSVC\BuildDebug.bat`
-     * Commercial Release: `Scripts\Windows\MSVC\BuildCommercialRelease.bat`
-   * **Windows (MinGW)**:
-     * Debug: `Scripts\Windows\MinGW\BuildDebug.bat`
-     * Commercial Release: `Scripts\Windows\MinGW\BuildCommercialRelease.bat`
-   * **Windows (Clang)**:
-     * Debug: `Scripts\Windows\Clang\BuildDebug.bat`
-     * Commercial Release: `Scripts\Windows\Clang\BuildCommercialRelease.bat`
-   * **macOS (Xcode)**:
-     * Debug: `bash Scripts/Mac/Xcode/BuildDebug.sh`
-     * Commercial Release: `bash Scripts/Mac/Xcode/BuildCommercialRelease.sh`
-   * **macOS (Makefiles)**:
-     * Debug: `bash Scripts/Mac/Makefiles/BuildDebug.sh`
-     * Commercial Release: `bash Scripts/Mac/Makefiles/BuildCommercialRelease.sh`
-   * **Linux (GCC)**:
-     * Debug: `bash Scripts/Linux/GCC/BuildDebug.sh`
-     * Commercial Release: `bash Scripts/Linux/GCC/BuildCommercialRelease.sh`
-   * **Linux (Clang)**:
-     * Debug: `bash Scripts/Linux/Clang/BuildDebug.sh`
-     * Commercial Release: `bash Scripts/Linux/Clang/BuildCommercialRelease.sh`
-   * **Linux (Headless Automated Test Suite)**:
-     * Run Tests: `bash Scripts/Linux/RunTests.sh`
+### 3. Test & Verify
 
-   *All compiled binaries (`.exe`, `.dll`, `.pdb`) are output to `Artifacts/Bin/$(Config)-$(Platform)-$(Arch)-$(Toolset)/`.*
+- **Windows:** `Scripts\Windows\RunTests.bat` · `Scripts\Windows\RunStressTests.bat` · `Scripts\Windows\TimeEngineCLI.bat doctor`
+- **macOS:** `bash Scripts/Mac/RunTests.sh`
+- **Linux:** `./Artifacts/Bin/Debug-linux-x86_64-gmake2/TimeEditor/TimeEditor --headless --test`
+- **Rule Checker:** `ThirdParty/Premake/<OS>/premake5 check-rules`
 
-6. **Clean & Maintenance Scripts**:
-   * **Windows Clean**: `Scripts\Windows\CleanProjectFiles.bat`
-   * **macOS Clean**: `bash Scripts/Mac/Xcode/CleanProjectFiles.sh` or `bash Scripts/Mac/Makefiles/CleanProjectFiles.sh`
-   * **Linux Clean**: `bash Scripts/Linux/CleanProjectFiles.sh`
-   * **OS File Associations (`.teproj` / `.teasset`)**:
-     * Windows: `Scripts\Windows\RegisterFileExtension.bat`
-     * macOS: `bash Scripts/Mac/Xcode/RegisterFileExtension.sh`
-     * Linux: `bash Scripts/Linux/RegisterFileExtension.sh`
+See [Installation & Building](Docs/getting-started/installation.md) for Linux package lists, backend flags, and maintenance scripts.
 
 ---
 
-## ⚡ Performance Benchmarks & Stress Testing
+## Performance Benchmarks
 
-TimeEngine is architected for zero unnecessary allocations, high data locality, 100% standalone engine types (`TEArray`, `TEString`, `TEMap`, `TESet`, `TEBitSet`), and native multithreaded scalability. The test harness runs automated headless stress suites and hardware benchmarks (`--stress-test`):
+Measured via the headless stress suite (`--headless --stress-test`), using standalone engine types (`TEArray`, `TEString`, `TEMap`, `TESet`, `TEBitSet`):
 
 | Benchmark Subsystem | Workload / Scale | Execution Time | Throughput |
 | :--- | :--- | :--- | :--- |
 | **Pure ECS Iteration & Queries** | Archetype query & mutate 100,000 entities | **2.04 ms** | **48,947,626 ops/s** |
 | **ECS Direct Entity Spawning** | Spawn 100,000 entities with Pos & Vel | **969.18 ms** | **103,180 ops/s** |
 | **ECS Entity Allocation Stress** | Batch spawn 200,000 entities + transforms | **3,651.00 ms** | **54,780 ops/s** |
-| **ECS Archetype Churn Stability** | Continuous spawn & immediate destroy (50k iterations) | **933.44 ms** | **53,566 ops/s** |
+| **ECS Archetype Churn Stability** | Continuous spawn & destroy (50k iterations) | **933.44 ms** | **53,566 ops/s** |
 | **ECS Entity Destruction** | Destroy 100,000 entities | **432.62 ms** | **231,152 ops/s** |
 | **Event System Dispatch** | 1,000,000 dispatched keyboard/app events | **35.67 ms** | **28,033,506 ops/s** |
-| **Transform Hierarchy Mutations** | 200,000 transform node position updates | **93.96 ms** | **2,128,516 ops/s** |
+| **Transform Hierarchy Mutations** | 200,000 transform node updates | **93.96 ms** | **2,128,516 ops/s** |
 | **Physics 2D Dynamic Collisions (Velox)** | Step 1,000 dense dynamic bodies (60 ticks) | **1,109.61 ms** | **54 ticks/s (18.5 ms/tick)** |
 | **Physics 2D Settled Sleep Islands** | Step 1,000 settled bodies (60 ticks) | **1,222.75 ms** | **49 ticks/s (20.3 ms/tick)** |
 | **Drag & Drop Pipeline** | 50,000 window drop event dispatches | **177.61 ms** | **281,512 ops/s** |
@@ -198,22 +111,21 @@ TimeEngine is architected for zero unnecessary allocations, high data locality, 
 
 ---
 
-## 💬 Community & Discussions
+## Documentation
 
-* 💬 **[GitHub Discussions](https://github.com/1SHAMAY1/TimeEngine/discussions)** — Join our community to ask questions, share game showcases, pitch RFCs, and discuss engine architecture.
-* 🤝 **[.github/CODE_OF_CONDUCT.md](.github/CODE_OF_CONDUCT.md)** — Our pledge and standards for a welcoming, inclusive community.
+Browse the searchable documentation site at **[https://1shamay1.github.io/TimeEngine/](https://1shamay1.github.io/TimeEngine/)** or directly in [`Docs/`](Docs/index.md):
 
----
-
-## 📚 Documentation & Developer Guides
-
-* 📖 **[Docs/UserGuide.md](Docs/UserGuide.md)** — Designer & Programmer User Guides for all 22 core Asset Editors, 23 Plugins (`Shipping/` & `Experimental/`), and TimeEditor workflows.
-* 🏛️ **[Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md)** — Core subsystems, ECS components, rendering backends, vendor wrappers, and MCP automation specs.
-* 🤖 **[llms.txt](llms.txt)** / **[llms.md](llms.md)** — LLM architecture summary, coding rules, vendor wrapping guidelines, and MCP server tools.
-* 🤝 **[.github/CONTRIBUTING.md](.github/CONTRIBUTING.md)** — Guidelines for code style, submodules, and PR submissions.
+- **Getting Started:** [Installation](Docs/getting-started/installation.md) · [First Project](Docs/getting-started/first-project.md) · [Showcase](Docs/getting-started/showcase.md)
+- **User Manual:** [Editor Workspace](Docs/manual/editor-workspace.md) · [Scenes & ECS](Docs/manual/scenes-and-ecs.md) · [Assets & `.teasset`](Docs/manual/assets-and-teasset.md) · [TScript](Docs/manual/scripting/tscript.md) · [C++ & Hybrid](Docs/manual/scripting/cpp-and-hybrid.md) · [CLI & Testing](Docs/manual/cli-and-automation.md)
+- **Reference:** [Components (39 Scene + 2 Network)](Docs/reference/components/index.md) · [Asset Editors (32 Registered)](Docs/reference/asset-editors/index.md) · [CLI & Flags](Docs/reference/cli-and-flags.md) · [Build Options](Docs/reference/build-options.md)
+- **Plugins:** [4 Shipping & 8 Active Experimental Plugins](Docs/plugins/index.md)
+- **Architecture:** [System Overview (12 Runtime, 5 Framework, 17 ThirdParty)](Docs/architecture/index.md) · [Build & TEHT](Docs/architecture/build-and-tooling.md) · [Coding Standards](Docs/architecture/coding-standards.md) · [Extending TimeEngine](Docs/architecture/extending.md)
+- **AI & Contributors:** [`llms.txt`](llms.txt) · [`llms.md`](llms.md) · [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md)
 
 ---
 
-## 📄 License
+## Community & License
 
-This project is licensed under the [MIT License](LICENSE).
+- [GitHub Discussions](https://github.com/1SHAMAY1/TimeEngine/discussions) — Questions, showcases, RFCs, and engine architecture discussions.
+- [Code of Conduct](.github/CODE_OF_CONDUCT.md) — Contributor Covenant v2.1 standards.
+- Licensed under the [MIT License](LICENSE).

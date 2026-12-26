@@ -91,3 +91,9 @@ Core_TimeEngineLog.json
 __pycache__/
 *.py[cod]
 .github/reports/
+
+# VitePress Documentation Site (Tools/DocsSite/)
+Tools/DocsSite/node_modules/
+Tools/DocsSite/.vitepress/cache/
+Tools/DocsSite/.vitepress/dist/
+
