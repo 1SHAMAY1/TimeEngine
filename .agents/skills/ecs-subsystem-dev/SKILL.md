@@ -15,7 +15,7 @@ This skill provides step-by-step procedures for building, registering, and manag
 Activate this skill when:
 * Adding new components to `Engine/Source/Runtime/Scene/Include/`.
 * Writing or modifying scene systems (physics update, animation tick, camera control, rendering dispatch).
-* Extending scene serialization and deserialization in `SceneSerializer` (`.tescene` format).
+* Extending scene serialization and deserialization in `SceneSerializer` (`.teasset` format with Line-1 `Scene: <Name>` header).
 * Implementing deterministic state-saving, rewinding, or time-branching mechanics.
 
 ---
