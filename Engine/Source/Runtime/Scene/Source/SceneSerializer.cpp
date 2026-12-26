@@ -36,7 +36,9 @@ bool SceneSerializer::SerializeToString(TEString &outString)
     out += "Entities:\n";
 
     auto &entityManager = m_Scene->GetEntityManager();
-    const auto &entities = entityManager.GetAliveEntities();
+    TEArray<EntityID> entities;
+    entities.Reserve(entityManager.GetAliveCount());
+    entityManager.ForEachAliveEntity([&](EntityID id) { entities.Add(id); });
 
     for (EntityID id : entities)
     {
@@ -62,19 +64,26 @@ bool SceneSerializer::SerializeToString(TEString &outString)
             out += "\n";
         }
 
-        // Components via ComponentRegistry
-        auto allComps = entityManager.GetAllComponents(id);
+        // Components via ComponentRegistry (ID-based so flat packed DynamicSchema & pure-data components work cleanly)
+        TEArray<ComponentID> compIDs;
+        entityManager.GetAllComponentIDs(id, compIDs);
         const auto &registryMap = ComponentRegistry::Get().GetComponents();
 
-        for (auto *comp : allComps)
+        for (size_t ci = 0; ci < compIDs.Num(); ++ci)
         {
-            if (!comp)
+            ComponentID compID = compIDs[ci];
+            void *rawComp = entityManager.GetComponentRaw(id, compID);
+            if (!rawComp)
                 continue;
 
-            TEString compName = comp->GetClassName();
-
-            if (compName == "TagComponent")
+            TEStringView nameView = ComponentTypeRegistry::Get().GetName(compID);
+            TEString compName(nameView.data(), nameView.size());
+            if (compName.IsEmpty() || compName == "TagComponent")
                 continue;
+
+            const ComponentTypeInfo *typeInfo = entityManager.FindComponentTypeInfo(compID);
+            const bool isDynamicSchema =
+                typeInfo && HasComponentFlag(typeInfo->Flags, EComponentFlags::DynamicSchema);
 
             auto it = registryMap.find(compName);
             if (it != registryMap.end())
@@ -86,7 +95,7 @@ bool SceneSerializer::SerializeToString(TEString &outString)
                 {
                     if (prop.SerializeFunc)
                     {
-                        TEString valStr = prop.SerializeFunc(comp);
+                        TEString valStr = prop.SerializeFunc(rawComp);
                         out += "      ";
                         out += prop.Name;
                         out += ": ";
@@ -95,21 +104,9 @@ bool SceneSerializer::SerializeToString(TEString &outString)
                     }
                 }
 
-                const auto &scripts = comp->GetScripts();
-                if (!scripts.IsEmpty())
-                {
-                    out += "      Scripts:\n";
-                    for (const auto &slot : scripts)
-                    {
-                        out += "        - Handle: ";
-                        out += TEString::FromInt64(static_cast<int64_t>(slot.ScriptHandle));
-                        out += "\n";
-                    }
-                }
-
                 if (compName == "TilemapComponent")
                 {
-                    auto *tilemap = static_cast<TilemapComponent *>(comp);
+                    auto *tilemap = static_cast<TilemapComponent *>(rawComp);
                     TEArray<TEString> layerLines;
                     tilemap->SerializeLayersToLines(layerLines);
                     if (!layerLines.IsEmpty())
@@ -122,6 +119,20 @@ bool SceneSerializer::SerializeToString(TEString &outString)
                             out += "\n";
                         }
                     }
+                }
+            }
+        }
+
+        if (const auto *sc = entityManager.GetComponent<ScriptComponent>(id))
+        {
+            if (!sc->Scripts.IsEmpty())
+            {
+                out += "    Scripts:\n";
+                for (const auto &slot : sc->Scripts)
+                {
+                    out += "      - Handle: ";
+                    out += TEString::FromInt64(static_cast<int64_t>(slot.ScriptHandle));
+                    out += "\n";
                 }
             }
         }
@@ -157,7 +168,7 @@ bool SceneSerializer::DeserializeFromString(const TEString &inString)
     auto &entityManager = m_Scene->GetEntityManager();
 
     Entity currentEntity;
-    TComponent *currentComponent = nullptr;
+    void *currentComponent = nullptr;
     TEString currentComponentName = "";
     bool readingScripts = false;
     bool readingTileLayers = false;
@@ -241,6 +252,14 @@ bool SceneSerializer::DeserializeFromString(const TEString &inString)
             continue;
         }
 
+        if (indent == 4 && line == "Scripts:")
+        {
+            readingScripts = true;
+            readingTileLayers = false;
+            currentComponent = nullptr;
+            continue;
+        }
+
         if (indent == 4 && line.EndsWith(":"))
         {
             readingScripts = false;
@@ -291,16 +310,17 @@ bool SceneSerializer::DeserializeFromString(const TEString &inString)
             continue;
         }
 
-        if (indent == 8 && readingScripts && line.StartsWith("- Handle:"))
+        if ((indent == 6 || indent == 8) && readingScripts && line.StartsWith("- Handle:"))
         {
-            if (currentComponent)
+            TEString hStr = line.Mid(9).Trim();
+            if (!hStr.IsEmpty())
             {
-                TEString hStr = line.Mid(9).Trim();
-                if (!hStr.IsEmpty())
-                {
-                    AssetHandle handle = static_cast<AssetHandle>(hStr.ToInt64());
-                    currentComponent->AddScript(handle);
-                }
+                AssetHandle handle = static_cast<AssetHandle>(hStr.ToInt64());
+                auto *sc = entityManager.GetComponent<ScriptComponent>(currentEntity.GetID());
+                if (!sc)
+                    sc = entityManager.AddComponent<ScriptComponent>(currentEntity.GetID());
+                if (sc)
+                    sc->AddScript(handle);
             }
             continue;
         }
@@ -357,31 +377,31 @@ bool SceneSerializer::DeserializeFromString(const TEString &inString)
             tc->Parent = 0;
     }
 
-    // Pass 3: Rebuild TransformComponent::Children relationships
-    for (EntityID id : entityManager.GetAliveEntities())
-    {
-        Entity entity(id, &entityManager);
-        auto *tc = entityManager.GetComponent<TransformComponent>(entity);
-        if (tc)
+    // Pass 3: Rebuild intrusive TransformComponent sibling hierarchy links
+    entityManager.ForEachAliveEntity(
+        [&](EntityID id)
         {
-            tc->Children.Clear();
-        }
-    }
-
-    for (EntityID id : entityManager.GetAliveEntities())
-    {
-        Entity entity(id, &entityManager);
-        auto *tc = entityManager.GetComponent<TransformComponent>(entity);
-        if (tc && tc->Parent != 0 && entityManager.IsValid(tc->Parent))
-        {
-            Entity parentEntity(tc->Parent, &entityManager);
-            auto *parentTC = entityManager.GetComponent<TransformComponent>(parentEntity);
-            if (parentTC)
+            if (auto *tc = entityManager.GetComponent<TransformComponent>(id))
             {
-                parentTC->Children.Add(id);
+                tc->FirstChild = NullEntity;
+                tc->NextSibling = NullEntity;
+                tc->PrevSibling = NullEntity;
             }
-        }
-    }
+        });
+
+    entityManager.ForEachAliveEntity(
+        [&](EntityID id)
+        {
+            if (auto *tc = entityManager.GetComponent<TransformComponent>(id))
+            {
+                if (tc->Parent != NullEntity && entityManager.IsValid(tc->Parent))
+                {
+                    EntityID parentID = tc->Parent;
+                    tc->Parent = NullEntity;
+                    TETransformHierarchyLinkChild(entityManager, parentID, id);
+                }
+            }
+        });
 
     return true;
 }
@@ -409,16 +429,20 @@ bool SceneSerializer::SerializeEntityToString(Scene *scene, Entity entity, TEStr
     }
 
     // Components via ComponentRegistry
-    auto allComps = entityManager.GetAllComponents(id);
+    TEArray<ComponentID> allCompIDs;
+    entityManager.GetAllComponentIDs(id, allCompIDs);
     const auto &registryMap = ComponentRegistry::Get().GetComponents();
+    auto &compReg = ComponentRegistry::Get();
 
-    for (auto *comp : allComps)
+    for (size_t ci = 0; ci < allCompIDs.Num(); ++ci)
     {
-        if (!comp)
+        const ComponentMetadata *meta = compReg.GetMetadataByID(allCompIDs[ci]);
+        void *comp = entityManager.GetComponentRaw(id, allCompIDs[ci]);
+        if (!meta || !comp)
             continue;
 
-        TEString compName = comp->GetClassName();
-        if (compName == "TagComponent")
+        const TEString &compName = meta->ClassName;
+        if (compName == "TagComponent" || compName == "ScriptComponent" || compName == "WorldTransformComponent")
             continue;
 
         auto it = registryMap.find(compName);
@@ -436,18 +460,6 @@ bool SceneSerializer::SerializeEntityToString(Scene *scene, Entity entity, TEStr
                     out += prop.Name;
                     out += ": ";
                     out += valStr;
-                    out += "\n";
-                }
-            }
-
-            const auto &scripts = comp->GetScripts();
-            if (!scripts.IsEmpty())
-            {
-                out += "    Scripts:\n";
-                for (const auto &slot : scripts)
-                {
-                    out += "      - Handle: ";
-                    out += TEString::FromInt64(static_cast<int64_t>(slot.ScriptHandle));
                     out += "\n";
                 }
             }
@@ -471,6 +483,20 @@ bool SceneSerializer::SerializeEntityToString(Scene *scene, Entity entity, TEStr
         }
     }
 
+    if (const auto *sc = entityManager.GetComponent<ScriptComponent>(id))
+    {
+        if (!sc->Scripts.IsEmpty())
+        {
+            out += "  Scripts:\n";
+            for (const auto &slot : sc->Scripts)
+            {
+                out += "    - Handle: ";
+                out += TEString::FromInt64(static_cast<int64_t>(slot.ScriptHandle));
+                out += "\n";
+            }
+        }
+    }
+
     outString = out;
     return true;
 }
@@ -484,7 +510,7 @@ Entity SceneSerializer::DeserializeEntityFromString(Scene *scene, const TEString
     TEArray<TEString> lines = inString.Split("\n");
 
     Entity currentEntity;
-    TComponent *currentComponent = nullptr;
+    void *currentComponent = nullptr;
     TEString currentComponentName = "";
     bool readingScripts = false;
     bool readingTileLayers = false;
@@ -570,7 +596,7 @@ Entity SceneSerializer::DeserializeEntityFromString(Scene *scene, const TEString
             continue;
         }
 
-        if ((indent == 4 || indent == 6) && line == "Scripts:")
+        if ((indent == 2 || indent == 4 || indent == 6) && line == "Scripts:")
         {
             readingScripts = true;
             readingTileLayers = false;
@@ -597,16 +623,17 @@ Entity SceneSerializer::DeserializeEntityFromString(Scene *scene, const TEString
             continue;
         }
 
-        if ((indent == 6 || indent == 8) && readingScripts && line.StartsWith("- Handle:"))
+        if ((indent == 4 || indent == 6 || indent == 8) && readingScripts && line.StartsWith("- Handle:"))
         {
-            if (currentComponent)
+            TEString hStr = line.Mid(9).Trim();
+            if (!hStr.IsEmpty())
             {
-                TEString hStr = line.Mid(9).Trim();
-                if (!hStr.IsEmpty())
-                {
-                    AssetHandle handle = static_cast<AssetHandle>(hStr.ToInt64());
-                    currentComponent->AddScript(handle);
-                }
+                AssetHandle handle = static_cast<AssetHandle>(hStr.ToInt64());
+                auto *sc = entityManager.GetComponent<ScriptComponent>(currentEntity.GetID());
+                if (!sc)
+                    sc = entityManager.AddComponent<ScriptComponent>(currentEntity.GetID());
+                if (sc)
+                    sc->AddScript(handle);
             }
             continue;
         }
@@ -647,20 +674,20 @@ bool SceneSerializer::DeserializeInto(const TEString &filepath, EntityID parentE
 
     auto &em = m_Scene->GetEntityManager();
     TESet<EntityID> existingBefore;
-    for (EntityID id : em.GetAliveEntities())
-        existingBefore.Add(id);
+    em.ForEachAliveEntity([&](EntityID id) { existingBefore.Add(id); });
 
     TEString content = TEFileSystem::ReadAllText(filepath);
     if (!DeserializeFromString(content))
         return false;
 
-    for (EntityID id : em.GetAliveEntities())
-    {
-        if (!existingBefore.Contains(id))
+    em.ForEachAliveEntity(
+        [&](EntityID id)
         {
-            outAllSpawnedEntities.Add(id);
-        }
-    }
+            if (!existingBefore.Contains(id))
+            {
+                outAllSpawnedEntities.Add(id);
+            }
+        });
 
     for (EntityID id : outAllSpawnedEntities)
     {

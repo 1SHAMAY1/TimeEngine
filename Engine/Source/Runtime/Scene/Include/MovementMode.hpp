@@ -1,6 +1,5 @@
 #pragma once
 #include "PreRequisites.h"
-#include "Asset.hpp"
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEMap.hpp"
 #include "EngineTypes/TEString.hpp"
@@ -9,28 +8,20 @@
 #include "TScriptValue.hpp"
 #include "Utils/TEFileSystem.hpp"
 
-class MovementComponentBase;
+class PlayerMovementComponent2D;
 
 TE_CLASS()
-class TE_API MovementMode : public Asset
+class TE_API MovementMode
 {
 public:
     GENERATED_BODY(MovementMode)
 
     MovementMode() = default;
-    MovementMode(const TEString &name) : m_Name(name) {}
-    virtual ~MovementMode() override = default;
+    explicit MovementMode(const TEString &name) : m_Name(name) {}
+    virtual ~MovementMode() = default;
 
-    // Asset Interface
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
-
-    virtual const TEString &GetType() const override { return s_AssetType; }
-    virtual const TEString &GetName() const override { return m_Name; }
+    const TEString &GetName() const { return m_Name; }
     void SetName(const TEString &name) { m_Name = name; }
-
-    virtual const TEString &GetHoverDescription() const override { return s_HoverDesc; }
-    virtual TEString GetDefaultIconPath() const override;
 
     const TEString &GetSourceText() const { return m_SourceText; }
     void SetSourceText(const TEString &text) { m_SourceText = text; }
@@ -89,40 +80,32 @@ public:
     void SetVec2(const TEString &name, const TEVector2 &val) { m_Variables[name] = TScriptValue::Vec2(val); }
 
     // Lifecycle, Simulation & Overridable Transition Hooks (C++ / TScript)
-    virtual void OnEnterMode(MovementComponentBase &pmc) { (void)pmc; }
-    virtual void OnExitMode(MovementComponentBase &pmc) { (void)pmc; }
-    virtual void SimulationTick(float dt, MovementComponentBase &pmc)
+    virtual void OnEnterMode(PlayerMovementComponent2D &pmc) { (void)pmc; }
+    virtual void OnExitMode(PlayerMovementComponent2D &pmc) { (void)pmc; }
+    virtual void SimulationTick(float dt, PlayerMovementComponent2D &pmc)
     {
         (void)dt;
         (void)pmc;
     }
 
-    virtual bool CanTransitionTo(const TEString &targetMode, const MovementComponentBase &pmc) const
+    virtual bool CanTransitionTo(const TEString &targetMode, const PlayerMovementComponent2D &pmc) const
     {
         (void)targetMode;
         (void)pmc;
         return true;
     }
 
-    virtual TEString EvaluateTransitions(const MovementComponentBase &pmc) const
+    virtual TEString EvaluateTransitions(const PlayerMovementComponent2D &pmc) const
     {
         (void)pmc;
         return "";
     }
 
-    virtual TERef<Asset> Clone() const override;
-
-    virtual bool SaveToFile(const TEString &path) override;
-
-    virtual bool LoadFromFile(const TEString &path) override;
-
-    virtual void OnContentBrowserCreate(const TEString &path) override;
+    bool SaveToFile(const TEString &path);
+    bool LoadFromFile(const TEString &path);
+    static void CreateDefaultOnDisk(const TEString &path);
 
 protected:
-    inline static const TEString s_AssetType = "MovementMode";
-    inline static const TEString s_HoverDesc = "Unified UE5 Mover-style Movement Mode asset (.temovemode).";
-
-    AssetHandle m_Handle = 0;
     TEString m_Name = "NewMovementMode";
     TEMap<TEString, TScriptValue> m_Variables;
     TEString m_SourceText = "on_ready() {\n"

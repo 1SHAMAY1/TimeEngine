@@ -2,15 +2,17 @@
 #include "Scene.hpp"
 #include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "PhysicsWorld.hpp"
 #include "ComponentRegistry.hpp"
-#include "MovementComponentBase.hpp"
 #include "SceneSerializer.hpp"
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
 #include "InputSystem.hpp"
 #include "Utils/TEFileSystem.hpp"
+#include "ECS/Query.hpp"
 #include "ECS/SystemScheduler.hpp"
 #include "ECS/ScriptComponent.hpp"
 #include "Time/Instrumentor.hpp"
@@ -35,7 +37,11 @@
 
 void Scene::MarkDirty(bool dirty)
 {
-    Asset::MarkDirty(dirty);
+    if (m_IsDirty == dirty)
+        return;
+    m_IsDirty = dirty;
+    if (!dirty)
+        return;
     try
     {
         EditorSaveManager::RegisterSavable(shared_from_this());
@@ -108,24 +114,12 @@ bool Scene::Save()
 
 Scene::Scene() : m_Name("Untitled Scene"), m_Handle(0)
 {
-    SetIcon("Resources/Editor/Icons/Assets/Core/SceneIcon.png", {64.0f, 64.0f}, ".teasset");
-    for (const auto &pair : ComponentRegistry::Get().GetComponents())
-    {
-        auto factory = pair.second.Factory;
-        m_EntityManager.RegisterComponentFactory(pair.first, [this, factory](EntityID id) -> TComponent *
-                                                 { return factory(&this->m_EntityManager, id); });
-    }
+    m_SystemScheduler.CopyFromGlobalRegistry();
 }
 
 Scene::Scene(const TEString &name) : m_Name(name), m_Handle(0)
 {
-    SetIcon("Resources/Editor/Icons/Assets/Core/SceneIcon.png", {64.0f, 64.0f}, ".teasset");
-    for (const auto &pair : ComponentRegistry::Get().GetComponents())
-    {
-        auto factory = pair.second.Factory;
-        m_EntityManager.RegisterComponentFactory(pair.first, [this, factory](EntityID id) -> TComponent *
-                                                 { return factory(&this->m_EntityManager, id); });
-    }
+    m_SystemScheduler.CopyFromGlobalRegistry();
 }
 
 Entity Scene::CreateEntity(const TEString &name)
@@ -158,6 +152,7 @@ Entity Scene::CreateEntityWithID(EntityID id, const TEString &name)
 
 void Scene::DestroyEntity(Entity entity)
 {
+    TETransformHierarchyUnlinkChild(m_EntityManager, entity.GetID());
     m_EntityManager.DestroyEntity(entity);
     MarkDirty(true);
 }
@@ -165,72 +160,14 @@ void Scene::DestroyEntity(Entity entity)
 void Scene::SetParent(Entity child, Entity parent)
 {
     MarkDirty(true);
-    auto *childTransform = m_EntityManager.GetComponent<TransformComponent>(child);
-    if (!childTransform)
-        return;
-
-    // Remove from old parent
-    if (childTransform->Parent != 0)
-    {
-        auto *oldParentTransform = m_EntityManager.GetComponent<TransformComponent>(Entity(childTransform->Parent));
-        if (oldParentTransform)
-        {
-            auto &children = oldParentTransform->Children;
-            for (size_t i = 0; i < children.Num(); ++i)
-            {
-                if (children[i] == child.GetID())
-                {
-                    children.RemoveAt(i);
-                    break;
-                }
-            }
-        }
-    }
-
-    childTransform->Parent = parent.GetID();
-
-    // Add to new parent
-    if (parent.GetID() != 0)
-    {
-        auto *parentTransform = m_EntityManager.GetComponent<TransformComponent>(parent);
-        if (parentTransform)
-        {
-            parentTransform->Children.Add(child.GetID());
-        }
-    }
+    TETransformHierarchyLinkChild(m_EntityManager, parent.GetID(), child.GetID());
 }
 
 void Scene::ReorderChild(Entity parent, Entity child, size_t newIndex)
 {
     if (!parent.IsValid())
         return;
-    auto *parentTc = m_EntityManager.GetComponent<TransformComponent>(parent);
-    if (!parentTc)
-        return;
-
-    auto &children = parentTc->Children;
-    int currentIndex = -1;
-    for (size_t i = 0; i < children.Num(); ++i)
-    {
-        if (children[i] == child.GetID())
-        {
-            currentIndex = (int)i;
-            break;
-        }
-    }
-    if (currentIndex == -1)
-        return;
-
-    EntityID childId = child.GetID();
-    children.RemoveAt((size_t)currentIndex);
-    if (newIndex >= children.Num())
-    {
-        children.Add(childId);
-    }
-    else
-    {
-        children.Insert(newIndex, childId);
-    }
+    TETransformHierarchyReorderChild(m_EntityManager, parent.GetID(), child.GetID(), newIndex);
     MarkDirty(true);
 }
 
@@ -244,27 +181,27 @@ void Scene::ReorderEntity(Entity entityToMove, Entity targetEntity, bool insertA
     if (!moveTc || !targetTc)
         return;
 
+    auto findChildIndex = [&](EntityID parentID, EntityID needle) -> int32
+    {
+        TEArray<EntityID> children;
+        TETransformHierarchyCollectChildren(m_EntityManager, parentID, children);
+        for (size_t i = 0; i < children.Num(); ++i)
+        {
+            if (children[i] == needle)
+                return TECast<int32>(i);
+        }
+        return -1;
+    };
+
     // Both entities are children of the same parent
     if (moveTc->Parent == targetTc->Parent && moveTc->Parent != 0)
     {
         Entity parent(moveTc->Parent, &m_EntityManager);
-        auto *parentTc = m_EntityManager.GetComponent<TransformComponent>(parent);
-        if (parentTc)
+        int32 targetIdx = findChildIndex(parent.GetID(), targetEntity.GetID());
+        if (targetIdx != -1)
         {
-            int targetIdx = -1;
-            for (size_t i = 0; i < parentTc->Children.Num(); ++i)
-            {
-                if (parentTc->Children[i] == targetEntity.GetID())
-                {
-                    targetIdx = (int)i;
-                    break;
-                }
-            }
-            if (targetIdx != -1)
-            {
-                size_t destIdx = insertAfter ? (size_t)(targetIdx + 1) : (size_t)targetIdx;
-                ReorderChild(parent, entityToMove, destIdx);
-            }
+            size_t destIdx = insertAfter ? TECast<size_t>(targetIdx + 1) : TECast<size_t>(targetIdx);
+            ReorderChild(parent, entityToMove, destIdx);
         }
     }
     else if (moveTc->Parent != targetTc->Parent)
@@ -275,34 +212,22 @@ void Scene::ReorderEntity(Entity entityToMove, Entity targetEntity, bool insertA
 
         if (targetParent.IsValid())
         {
-            auto *parentTc = m_EntityManager.GetComponent<TransformComponent>(targetParent);
-            if (parentTc)
+            int32 targetIdx = findChildIndex(targetParent.GetID(), targetEntity.GetID());
+            if (targetIdx != -1)
             {
-                int targetIdx = -1;
-                for (size_t i = 0; i < parentTc->Children.Num(); ++i)
-                {
-                    if (parentTc->Children[i] == targetEntity.GetID())
-                    {
-                        targetIdx = (int)i;
-                        break;
-                    }
-                }
-                if (targetIdx != -1)
-                {
-                    size_t destIdx = insertAfter ? (size_t)(targetIdx + 1) : (size_t)targetIdx;
-                    ReorderChild(targetParent, entityToMove, destIdx);
-                }
+                size_t destIdx = insertAfter ? TECast<size_t>(targetIdx + 1) : TECast<size_t>(targetIdx);
+                ReorderChild(targetParent, entityToMove, destIdx);
             }
         }
     }
     MarkDirty(true);
 }
 
-void Scene::OnContentBrowserCreate(const TEString &path)
+void Scene::CreateDefaultOnDisk(const TEString &path)
 {
     TEString baseName = "NewScene";
     TEString finalPath = path / (baseName + ".teasset");
-    int counter = 1;
+    int32 counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
         finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
@@ -331,7 +256,9 @@ void Scene::OnRuntimeStart()
     m_SceneScriptInstance.reset();
     UIWidget::ClearViewportWidgets();
 
-    const auto &aliveEntities = m_EntityManager.GetAliveEntities();
+    TEArray<EntityID> aliveEntities;
+    aliveEntities.Reserve(m_EntityManager.GetAliveCount());
+    m_EntityManager.ForEachAliveEntity([&](EntityID id) { aliveEntities.Add(id); });
     for (EntityID id : aliveEntities)
     {
         Entity entity(id, &m_EntityManager);
@@ -356,8 +283,8 @@ void Scene::OnRuntimeStart()
         auto *rb2d = entity.GetComponent<RigidBody2DComponent>();
         if (transform && rb2d)
         {
-            rb2d->SyncToPhysics(m_PhysicsWorld.get());
-            m_PhysicsWorld->AddBody(&rb2d->GetInternalBody());
+            rb2d->SetVeloxEntityID(0);
+            rb2d->SyncToPhysics(m_PhysicsWorld.get(), &m_EntityManager, id);
         }
 
         auto *uiWidgetComp = entity.GetComponent<UIWidgetComponent>();
@@ -373,15 +300,11 @@ void Scene::OnRuntimeStart()
             }
         }
 
-        // Initialize and dispatch ready to component scripts
-        auto comps = m_EntityManager.GetAllComponents(id);
-        for (auto *comp : comps)
+        // Initialize and dispatch ready to entity ScriptComponent
+        if (auto *sc = m_EntityManager.GetComponent<ScriptComponent>(id))
         {
-            if (comp)
-            {
-                comp->InitScripts(id, shared_from_this());
-                comp->DispatchScriptReady();
-            }
+            sc->InitScripts(id, shared_from_this());
+            sc->DispatchReady();
         }
     }
 
@@ -397,34 +320,145 @@ void Scene::OnRuntimeStart()
             m_SceneScriptInstance->DispatchReady();
         }
     }
-    else
+
+    // Register deterministic Physics & PostPhysics DAG systems on the scene scheduler
     {
-        // 2. Fallback: Auto-detect, cache, and run matching Scene Script (<SceneName>.teasset) once
-        TEString scenePath = GetAssetPath();
-        if (!scenePath.IsEmpty())
+        auto &sched = m_SystemScheduler;
+        sched.UnregisterLocal("TransformPropagationPrePhysics");
+        sched.UnregisterLocal("TransformPropagationPostPhysics");
+        sched.UnregisterLocal("PhysicsSyncPreSystem");
+        sched.UnregisterLocal("PhysicsStepSystem");
+        sched.UnregisterLocal("PhysicsSyncPostSystem");
+        sched.UnregisterLocal("CharacterBodySystem");
+        sched.UnregisterLocal("AreaOverlapSystem");
+        sched.UnregisterLocal("SweepLineSystem");
+
+        SystemDescriptor xformPre;
+        xformPre.Name = "TransformPropagationPrePhysics";
+        xformPre.Phase = ESystemPhase::PrePhysics;
+        xformPre.bRunOnMainThread = true;
+        xformPre.Func = [](EntityManager &em, float) { TETransformHierarchyPropagateWorldTransforms(em); };
+        sched.RegisterLocal(xformPre);
+
+        SystemDescriptor xformPost;
+        xformPost.Name = "TransformPropagationPostPhysics";
+        xformPost.Phase = ESystemPhase::PostPhysics;
+        xformPost.bRunOnMainThread = true;
+        xformPost.Func = [](EntityManager &em, float) { TETransformHierarchyPropagateWorldTransforms(em); };
+        sched.RegisterLocal(xformPost);
+
+        SystemDescriptor preSync;
+        preSync.Name = "PhysicsSyncPreSystem";
+        preSync.Phase = ESystemPhase::Physics;
+        preSync.bRunOnMainThread = true;
+        preSync.Func = [this](EntityManager &em, float)
         {
-            int dotIdx = scenePath.FindLast(".");
-            TEString tscriptPath = (dotIdx != -1 ? scenePath.Left(dotIdx) : scenePath) + ".teasset";
-            if (TEFileSystem::Exists(tscriptPath) &&
-                AssetManager::ParseTeAssetLine1Type(tscriptPath).Equals("TScript", ESearchCase::IgnoreCase))
-            {
-                AssetHandle handle = AssetManager::LoadAsset(tscriptPath);
-                auto scriptAsset = AssetManager::GetAsset<TScriptAsset>(handle);
-                if (scriptAsset)
+            if (!m_PhysicsWorld)
+                return;
+            ComponentQuery<RigidBody2DComponent> query(em);
+            query.ForEach(
+                [this, &em](EntityID id, RigidBody2DComponent &rb2d)
                 {
-                    if (!scriptAsset->ASTValid)
-                        scriptAsset->Recompile();
-                    if (scriptAsset->ASTValid)
+                    if (rb2d.GetRigidBodyType() == ERigidBodyType2D::Kinematic ||
+                        (rb2d.GetRigidBodyType() == ERigidBodyType2D::Dynamic &&
+                         (rb2d.PendingForce.x != 0.0f || rb2d.PendingForce.y != 0.0f)))
                     {
-                        m_SceneScriptInstance = CreateScope<TScriptInstance>();
-                        m_SceneScriptInstance->ScriptHandle = scriptAsset->GetHandle();
-                        m_SceneScriptInstance->Interpreter.LoadProgram(scriptAsset->CachedAST);
-                        m_SceneScriptInstance->Interpreter.BindEntity(0, shared_from_this());
-                        m_SceneScriptInstance->DispatchReady();
+                        rb2d.SyncToPhysics(m_PhysicsWorld.get(), &em, id);
                     }
-                }
-            }
-        }
+                });
+        };
+        sched.RegisterLocal(preSync);
+
+        SystemDescriptor stepSys;
+        stepSys.Name = "PhysicsStepSystem";
+        stepSys.Phase = ESystemPhase::Physics;
+        stepSys.bRunOnMainThread = true;
+        stepSys.RunAfter.Add("PhysicsSyncPreSystem");
+        stepSys.Func = [this](EntityManager &, float fixedDt)
+        {
+            if (m_PhysicsWorld)
+                m_PhysicsWorld->Step(fixedDt);
+        };
+        sched.RegisterLocal(stepSys);
+
+        SystemDescriptor postSync;
+        postSync.Name = "PhysicsSyncPostSystem";
+        postSync.Phase = ESystemPhase::Physics;
+        postSync.bRunOnMainThread = true;
+        postSync.RunAfter.Add("PhysicsStepSystem");
+        postSync.Func = [this](EntityManager &em, float)
+        {
+            if (!m_PhysicsWorld)
+                return;
+            ComponentQuery<RigidBody2DComponent> query(em);
+            query.ForEach(
+                [this, &em](EntityID id, RigidBody2DComponent &rb2d)
+                {
+                    if (rb2d.GetRigidBodyType() == ERigidBodyType2D::Dynamic)
+                        rb2d.SyncFromPhysics(m_PhysicsWorld.get(), &em, id);
+                });
+        };
+        sched.RegisterLocal(postSync);
+
+        SystemDescriptor charSys;
+        charSys.Name = "CharacterBodySystem";
+        charSys.Phase = ESystemPhase::Physics;
+        charSys.bRunOnMainThread = true;
+        charSys.RunAfter.Add("PhysicsSyncPostSystem");
+        charSys.Func = [this](EntityManager &em, float fixedDt)
+        {
+            if (!m_PhysicsWorld)
+                return;
+            ComponentQuery<CharacterBody2DComponent> query(em);
+            query.ForEach([this, &em, fixedDt](EntityID id, CharacterBody2DComponent &charBody)
+                          { charBody.MoveAndSlide(fixedDt, m_PhysicsWorld.get(), &em, id); });
+        };
+        sched.RegisterLocal(charSys);
+
+        SystemDescriptor areaSys;
+        areaSys.Name = "AreaOverlapSystem";
+        areaSys.Phase = ESystemPhase::Physics;
+        areaSys.bRunOnMainThread = true;
+        areaSys.RunAfter.Add("CharacterBodySystem");
+        areaSys.Func = [this](EntityManager &em, float)
+        {
+            if (!m_PhysicsWorld)
+                return;
+            ComponentQuery<Area2DComponent> query(em);
+            query.ForEach(
+                [this, &em](EntityID id, Area2DComponent &area)
+                {
+                    if (!area.MonitoringEnabled)
+                        return;
+                    Entity entity(id, &em);
+                    TEMatrix4 worldMat = GameplayUtils::ResolveWorldTransform(em, entity);
+                    area.OnUpdateShape(worldMat);
+                    TEVector2 center = {worldMat[3].x, worldMat[3].y};
+                    TEVector2 halfExtents = {area.Size.x * 0.5f, area.Size.y * 0.5f};
+                    TEArray<uint64_t> rawOverlaps = m_PhysicsWorld->OverlapBox(center, halfExtents, id);
+                    TEArray<EntityID> overlaps;
+                    overlaps.Reserve(rawOverlaps.Num());
+                    for (size_t i = 0; i < rawOverlaps.Num(); ++i)
+                    {
+                        overlaps.Add(static_cast<EntityID>(rawOverlaps[i]));
+                    }
+                    area.UpdateOverlaps(overlaps, id);
+                });
+        };
+        sched.RegisterLocal(areaSys);
+
+        SystemDescriptor sweepSys;
+        sweepSys.Name = "SweepLineSystem";
+        sweepSys.Phase = ESystemPhase::PostPhysics;
+        sweepSys.bRunOnMainThread = true;
+        sweepSys.Func = [this](EntityManager &em, float)
+        {
+            if (!m_PhysicsWorld)
+                return;
+            ComponentQuery<SweepLine2DComponent> sweepQuery(em);
+            sweepQuery.ForEach([this](EntityID id, SweepLine2DComponent &sweep) { sweep.PerformSweep(this, id); });
+        };
+        sched.RegisterLocal(sweepSys);
     }
 
     // Configure deterministic 60 Hz fixed-timestep driver via Ticker
@@ -432,58 +466,7 @@ void Scene::OnRuntimeStart()
     m_FixedTicker = Ticker(
         [this](float &fixedDt, float)
         {
-            const auto &entities = m_EntityManager.GetAliveEntities();
-
-            if (m_PhysicsWorld)
-            {
-                // Sync kinematic bodies -> Velox
-                for (EntityID id : entities)
-                {
-                    Entity entity(id, &m_EntityManager);
-                    auto *rb2d = entity.GetComponent<RigidBody2DComponent>();
-                    if (rb2d && rb2d->GetRigidBodyType() == ERigidBodyType2D::Kinematic)
-                    {
-                        rb2d->SyncToPhysics(m_PhysicsWorld.get());
-                    }
-                }
-
-                // Step Velox simulation at deterministic fixed timestep
-                m_PhysicsWorld->Step(fixedDt);
-
-                // Sync dynamic bodies (Pos + Rot) <- Velox, resolve CharacterBody2D & Area2D overlaps
-                for (EntityID id : entities)
-                {
-                    Entity entity(id, &m_EntityManager);
-                    auto *rb2d = entity.GetComponent<RigidBody2DComponent>();
-                    if (rb2d && rb2d->GetRigidBodyType() == ERigidBodyType2D::Dynamic)
-                    {
-                        rb2d->SyncFromPhysics(m_PhysicsWorld.get());
-                    }
-
-                    auto *charBody = entity.GetComponent<CharacterBody2DComponent>();
-                    if (charBody)
-                    {
-                        charBody->MoveAndSlide(fixedDt, m_PhysicsWorld.get());
-                    }
-
-                    auto *area = entity.GetComponent<Area2DComponent>();
-                    if (area && area->MonitoringEnabled)
-                    {
-                        TEMatrix4 worldMat = GameplayUtils::ResolveWorldTransform(m_EntityManager, entity, area);
-                        area->OnUpdateShape(worldMat);
-                        TEVector2 center = {worldMat[3].x, worldMat[3].y};
-                        TEVector2 halfExtents = {area->Size.x * 0.5f, area->Size.y * 0.5f};
-                        TEArray<uint64_t> rawOverlaps = m_PhysicsWorld->OverlapBox(center, halfExtents, id);
-                        TEArray<EntityID> overlaps;
-                        overlaps.Reserve(rawOverlaps.Num());
-                        for (size_t i = 0; i < rawOverlaps.Num(); ++i)
-                        {
-                            overlaps.Add(static_cast<EntityID>(rawOverlaps[i]));
-                        }
-                        area->UpdateOverlaps(overlaps);
-                    }
-                }
-            }
+            m_SystemScheduler.ExecutePhase(ESystemPhase::Physics, m_EntityManager, fixedDt);
 
             if (m_NetworkManager)
             {
@@ -498,18 +481,8 @@ void Scene::OnRuntimeStart()
 void Scene::OnRuntimeStop()
 {
     m_IsRuntimeRunning = false;
-    const auto &aliveEntities = m_EntityManager.GetAliveEntities();
-    for (EntityID id : aliveEntities)
-    {
-        auto comps = m_EntityManager.GetAllComponents(id);
-        for (auto *comp : comps)
-        {
-            if (comp)
-            {
-                comp->DispatchScriptDestroy();
-            }
-        }
-    }
+    ComponentQuery<ScriptComponent> scriptQuery(m_EntityManager);
+    scriptQuery.ForEach([](EntityID, ScriptComponent &sc) { sc.DispatchDestroy(); });
 
     if (m_SceneScriptInstance)
     {
@@ -525,20 +498,20 @@ void Scene::OnRuntimeStop()
 void Scene::OnUpdateRuntime(float dt)
 {
     TE_PROFILE_CATEGORY("ECS", "Scene::OnUpdateRuntime");
-    const auto &aliveEntities = m_EntityManager.GetAliveEntities();
-    Instrumentor::Get().RecordEntityCount(TECast<uint32>(aliveEntities.size()));
+    Instrumentor::Get().RecordEntityCount(TECast<uint32>(m_EntityManager.GetAliveCount()));
 
     // 1. Input Phase
     {
         TE_PROFILE_CATEGORY("ECS", "Phase::Input");
-        InputSystem::Get().Update(dt);
+        InputSystem::Get().Update(dt, &m_EntityManager);
+        m_SystemScheduler.ExecutePhase(ESystemPhase::Input, m_EntityManager, dt);
         TickerManager::Get().TickPhase(ETickPhase::Input, dt);
     }
 
     // 2. PrePhysics Phase
     {
         TE_PROFILE_CATEGORY("ECS", "Phase::PrePhysics");
-        SystemScheduler::Execute(ESystemPhase::PrePhysics, m_EntityManager, dt);
+        m_SystemScheduler.ExecutePhase(ESystemPhase::PrePhysics, m_EntityManager, dt);
         TickerManager::Get().TickPhase(ETickPhase::PrePhysics, dt);
     }
 
@@ -551,26 +524,14 @@ void Scene::OnUpdateRuntime(float dt)
     // 4. PostPhysics Phase
     {
         TE_PROFILE_CATEGORY("ECS", "Phase::PostPhysics");
-        if (m_PhysicsWorld)
-        {
-            for (EntityID id : aliveEntities)
-            {
-                Entity entity(id, &m_EntityManager);
-                auto *sweep = entity.GetComponent<SweepLine2DComponent>();
-                if (sweep)
-                {
-                    sweep->PerformSweep(this);
-                }
-            }
-        }
-        SystemScheduler::Execute(ESystemPhase::PostPhysics, m_EntityManager, dt);
+        m_SystemScheduler.ExecutePhase(ESystemPhase::PostPhysics, m_EntityManager, dt);
         TickerManager::Get().TickPhase(ETickPhase::PostPhysics, dt);
     }
 
     // 5. Logic Phase (Single authoritative path via Ticker-backed SystemScheduler)
     {
         TE_PROFILE_CATEGORY("ECS", "Phase::Logic");
-        SystemScheduler::Execute(ESystemPhase::Logic, m_EntityManager, dt);
+        m_SystemScheduler.ExecutePhase(ESystemPhase::Logic, m_EntityManager, dt);
         TickerManager::Get().TickPhase(ETickPhase::Logic, dt);
     }
 
@@ -596,14 +557,14 @@ void Scene::OnRenderRuntime(Renderer2D *renderer, uint32_t viewportWidth, uint32
     TEMatrix4 viewProjection(1.0f);
     bool foundCamera = false;
 
-    const auto &aliveEntities = m_EntityManager.GetAliveEntities();
-    for (EntityID id : aliveEntities)
-    {
-        Entity entity(id, &m_EntityManager);
-        auto *cam = entity.GetComponent<PlayerCameraComponent>();
-        if (cam)
+    ComponentQuery<PlayerCameraComponent> camQuery(m_EntityManager);
+    camQuery.ForEach(
+        [&](EntityID id, PlayerCameraComponent &cam)
         {
-            auto *tc = entity.GetComponent<TransformComponent>();
+            if (foundCamera)
+                return;
+
+            auto *tc = m_EntityManager.GetComponent<TransformComponent>(id);
             TEVector worldPos(0.0f, 0.0f, 0.0f);
             if (tc)
             {
@@ -613,39 +574,11 @@ void Scene::OnRenderRuntime(Renderer2D *renderer, uint32_t viewportWidth, uint32
             float aspect = (viewportHeight > 0)
                                ? (static_cast<float>(viewportWidth) / static_cast<float>(viewportHeight))
                                : (16.0f / 9.0f);
-            TEMatrix4 proj = cam->CalculateProjection(aspect);
-            TEMatrix4 view = cam->CalculateView(worldPos);
+            TEMatrix4 proj = cam.CalculateProjection(aspect);
+            TEMatrix4 view = cam.CalculateView(worldPos);
             viewProjection = proj * view;
             foundCamera = true;
-            break;
-        }
-    }
-
-    if (!foundCamera)
-    {
-        for (EntityID id : aliveEntities)
-        {
-            Entity entity(id, &m_EntityManager);
-            auto *tag = entity.GetComponent<TagComponent>();
-            auto *tc = entity.GetComponent<TransformComponent>();
-            if (tag && tc && tag->Tag.Contains("Camera", ESearchCase::IgnoreCase))
-            {
-                float orthoSize = 5.0f;
-                float aspect = (viewportHeight > 0)
-                                   ? (static_cast<float>(viewportWidth) / static_cast<float>(viewportHeight))
-                                   : (16.0f / 9.0f);
-                float halfWidth = orthoSize * aspect;
-                float halfHeight = orthoSize;
-
-                TEMatrix4 proj = TEMatrix4::Ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -1000.0f, 1000.0f);
-                TEMatrix4 view = TEMatrix4::Translate(
-                    TEMatrix4(1.0f), TEVector(-tc->Transform.Position.x, -tc->Transform.Position.y, 0.0f));
-                viewProjection = proj * view;
-                foundCamera = true;
-                break;
-            }
-        }
-    }
+        });
 
     if (!foundCamera)
     {
@@ -655,41 +588,12 @@ void Scene::OnRenderRuntime(Renderer2D *renderer, uint32_t viewportWidth, uint32
         viewProjection = TEMatrix4::Ortho(-halfW, halfW, -halfH, halfH, -1.0f, 1.0f);
     }
 
-    // 2. Begin 2D Batch Render Pass
+    // 2. Extract into double-buffered RenderWorld, swap, and submit
+    m_RenderWorld.ExtractFrom(m_EntityManager);
+    m_RenderWorld.SwapBuffers();
+
     renderer->BeginFrame(viewProjection);
-
-    // 3. Apply scene ambient light if present, then render all alive entities
-    for (EntityID id : aliveEntities)
-    {
-        Entity entity(id, &m_EntityManager);
-        if (auto *amb = entity.GetComponent<AmbientLightComponent>())
-        {
-            renderer->SetAmbientGradient(amb->SkyColor, amb->HorizonColor, amb->GroundColor, amb->Intensity,
-                                         amb->HorizonHeight, amb->HorizonSpread);
-            break;
-        }
-    }
-    for (EntityID id : aliveEntities)
-    {
-        Entity entity(id, &m_EntityManager);
-        auto *tc = entity.GetComponent<TransformComponent>();
-        TEMatrix4 worldTransform(1.0f);
-        if (tc)
-        {
-            worldTransform = GameplayUtils::ResolveWorldTransform(m_EntityManager, entity, tc);
-        }
-
-        auto comps = m_EntityManager.GetAllComponents(id);
-        for (auto *comp : comps)
-        {
-            if (comp)
-            {
-                comp->OnRender(renderer, worldTransform, nullptr);
-            }
-        }
-    }
-
-    // 4. End and Flush 2D Batch
+    renderer->SubmitRenderWorld(m_RenderWorld.GetReadFrame());
     renderer->EndFrame();
     renderer->Flush();
 }
@@ -716,4 +620,59 @@ TERef<Scene> Scene::Copy(TERef<Scene> other)
     return newScene;
 }
 
-TE_REGISTER_ASSET(Scene);
+static AssetTypeDescriptor MakeSceneAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "Scene";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<Scene>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Core/SceneIcon.png";
+    desc.DefaultHoverDescription = "TimeEngine Scene Asset (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto scene = CreateRef<Scene>(path.GetStem());
+        scene->SetHandle(h);
+        scene->SetAssetPath(path);
+        SceneSerializer ser(scene);
+        if (!ser.Deserialize(path))
+            return false;
+        w.SetPayloadRef<Scene>(h, scene);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto scene = w.GetPayloadRef<Scene>(h);
+        if (!scene)
+            return false;
+        SceneSerializer ser(scene);
+        return ser.Serialize(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcScene = w.GetPayloadRef<Scene>(src);
+        if (!srcScene)
+            return false;
+        auto copy = Scene::Copy(srcScene);
+        if (!copy)
+            return false;
+        copy->SetHandle(dst);
+        w.SetPayloadRef<Scene>(dst, copy);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto scene = CreateRef<Scene>(name.IsEmpty() ? "Untitled Scene" : name);
+        scene->SetHandle(h);
+        w.SetPayloadRef<Scene>(h, scene);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    {
+        Scene::CreateDefaultOnDisk(path);
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(Scene, MakeSceneAssetDescriptor())

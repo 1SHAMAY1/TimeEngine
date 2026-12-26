@@ -6,7 +6,7 @@
 void UpdateNavigationSystem(EntityManager &manager, float dt)
 {
     ComponentQuery<NavigationAgent2DComponent> navQuery(manager);
-    navQuery.ForEach([dt](EntityID, NavigationAgent2DComponent &nav) { nav.Tick(dt); });
+    navQuery.ForEach([&manager, dt](EntityID id, NavigationAgent2DComponent &nav) { nav.UpdateMovement(manager, id, dt); });
 }
 
 // Rate-limited to 10 Hz via Ticker for clean, low-overhead pathfinding updates

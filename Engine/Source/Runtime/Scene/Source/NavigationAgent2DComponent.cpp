@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "NavigationAgent2DComponent.hpp"
+#include "TransformComponent.hpp"
 #include "Log.h"
 #include "EntityManager.hpp"
 #include "Scene.hpp"
@@ -10,8 +11,7 @@ void NavigationAgent2DComponent::SetTarget(const TEVector2 &worldPos)
     m_TargetEntityID = 0;
     m_bHasReachedTarget = false;
     m_bIsNavigating = true;
-    m_PathTimer = 0.0f;
-    RecalculatePath();
+    m_PathTimer = PathUpdateInterval; // Trigger path recalc on next tick
 }
 
 void NavigationAgent2DComponent::SetTargetEntity(uint64_t targetEntityID)
@@ -19,8 +19,7 @@ void NavigationAgent2DComponent::SetTargetEntity(uint64_t targetEntityID)
     m_TargetEntityID = targetEntityID;
     m_bHasReachedTarget = false;
     m_bIsNavigating = true;
-    m_PathTimer = 0.0f;
-    RecalculatePath();
+    m_PathTimer = PathUpdateInterval; // Trigger path recalc on next tick
 }
 
 void NavigationAgent2DComponent::StopNavigation()
@@ -31,21 +30,20 @@ void NavigationAgent2DComponent::StopNavigation()
     Velocity = {0.0f, 0.0f};
 }
 
-void NavigationAgent2DComponent::RecalculatePath()
+void NavigationAgent2DComponent::RecalculatePath(EntityManager &em, EntityID ownerID)
 {
-    if (!Manager)
+    auto *ownerTC = em.GetComponent<TransformComponent>(ownerID);
+    if (!ownerTC)
         return;
 
-    TEVector2 currentPos = {Transform.Position.x, Transform.Position.y};
+    TEVector2 currentPos = {ownerTC->Transform.Position.x, ownerTC->Transform.Position.y};
     TEVector2 targetPos = TargetPosition;
 
-    if (m_TargetEntityID != 0)
+    if (m_TargetEntityID != 0 && em.IsValid(m_TargetEntityID))
     {
-        Entity targetEnt(m_TargetEntityID, Manager);
-        if (targetEnt.IsValid())
+        if (auto *targetTC = em.GetComponent<TransformComponent>(m_TargetEntityID))
         {
-            const auto &t = targetEnt.GetTransform();
-            targetPos = {t.Position.x, t.Position.y};
+            targetPos = {targetTC->Transform.Position.x, targetTC->Transform.Position.y};
             TargetPosition = targetPos;
         }
     }
@@ -73,7 +71,7 @@ void NavigationAgent2DComponent::RecalculatePath()
     }
 }
 
-void NavigationAgent2DComponent::UpdateMovement(float dt)
+void NavigationAgent2DComponent::UpdateMovement(EntityManager &em, EntityID ownerID, float dt)
 {
     if (!bMovementEnabled || !m_bIsNavigating)
     {
@@ -81,11 +79,15 @@ void NavigationAgent2DComponent::UpdateMovement(float dt)
         return;
     }
 
+    auto *ownerTC = em.GetComponent<TransformComponent>(ownerID);
+    if (!ownerTC)
+        return;
+
     m_PathTimer += dt;
     if (m_PathTimer >= PathUpdateInterval)
     {
         m_PathTimer = 0.0f;
-        RecalculatePath();
+        RecalculatePath(em, ownerID);
     }
 
     if (m_Path.empty() || m_WaypointIndex >= (int)m_Path.size())
@@ -96,7 +98,7 @@ void NavigationAgent2DComponent::UpdateMovement(float dt)
         return;
     }
 
-    TEVector2 currentPos = {Transform.Position.x, Transform.Position.y};
+    TEVector2 currentPos = {ownerTC->Transform.Position.x, ownerTC->Transform.Position.y};
     TEVector2 targetWaypoint = m_Path[m_WaypointIndex];
     TEVector2 toWaypoint = targetWaypoint - currentPos;
     float dist = toWaypoint.Length();
@@ -120,8 +122,8 @@ void NavigationAgent2DComponent::UpdateMovement(float dt)
     {
         TEVector2 moveDir = toWaypoint / dist;
         Velocity = moveDir * MaxSpeed;
-        Transform.Position.x += Velocity.x * dt;
-        Transform.Position.y += Velocity.y * dt;
+        ownerTC->Transform.Position.x += Velocity.x * dt;
+        ownerTC->Transform.Position.y += Velocity.y * dt;
     }
     else
     {

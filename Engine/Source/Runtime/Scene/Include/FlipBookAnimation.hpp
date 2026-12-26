@@ -1,6 +1,6 @@
 #pragma once
+
 #include "PreRequisites.h"
-#include "Asset.hpp"
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "EngineTypes/TEMap.hpp"
@@ -15,86 +15,81 @@ enum class FlipBookLoopMode
 
 struct FlipBookFrame
 {
-    AssetHandle TextureHandle = 0;
+    AssetHandle TextureHandle = NullAssetHandle;
     TEString TexturePath;
     TEVector4 UVRect = {0.0f, 0.0f, 1.0f, 1.0f}; // Min U, Min V, Max U, Max V
-    float Duration = 0.1f;                       // Duration in seconds
+    float32 Duration = 0.1f;                     // Duration in seconds
     TEString EventTrigger;                       // Optional event marker (e.g. "Footstep", "HitboxOn")
 };
 
-TE_CLASS()
-class TE_API FlipBookAnimation : public Asset
+// Pure-data 2D FlipBook Animation asset stored directly in AssetWorld ECS chunks.
+TE_STRUCT()
+struct TE_API FlipBookAnimation
 {
-public:
     GENERATED_BODY(FlipBookAnimation)
 
+    TE_PROPERTY(DisplayName = "Name")
+    TEString Name = "NewFlipBook";
+    TE_PROPERTY(DisplayName = "Frames Per Second")
+    float32 FramesPerSecond = 12.0f;
+
+    FlipBookLoopMode LoopMode = FlipBookLoopMode::Looping;
+    TEArray<FlipBookFrame> Frames;
+
     FlipBookAnimation() = default;
-    FlipBookAnimation(const TEString &name) : m_Name(name) {}
-    virtual ~FlipBookAnimation() override = default;
+    explicit FlipBookAnimation(const TEString &name) : Name(name) {}
 
-    // Asset Interface Overrides
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override { return s_AssetType; }
-    virtual const TEString &GetName() const override { return m_Name; }
-    virtual const TEString &GetHoverDescription() const override { return m_Description; }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/2D/FlipBookIcon.png"; }
+    const TEString &GetName() const { return Name; }
+    void SetName(const TEString &name) { Name = name; }
 
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
+    FlipBookLoopMode GetLoopMode() const { return LoopMode; }
+    void SetLoopMode(FlipBookLoopMode mode) { LoopMode = mode; }
 
-    FlipBookLoopMode GetLoopMode() const { return m_LoopMode; }
-    void SetLoopMode(FlipBookLoopMode mode) { m_LoopMode = mode; }
+    float32 GetFramesPerSecond() const { return FramesPerSecond; }
+    void SetFramesPerSecond(float32 fps) { FramesPerSecond = fps > 0.0f ? fps : 12.0f; }
 
-    float GetFramesPerSecond() const { return m_FramesPerSecond; }
-    void SetFramesPerSecond(float fps) { m_FramesPerSecond = fps > 0.0f ? fps : 12.0f; }
+    const TEArray<FlipBookFrame> &GetFrames() const { return Frames; }
+    TEArray<FlipBookFrame> &GetFrames() { return Frames; }
+    size_t GetFrameCount() const { return Frames.Size(); }
 
-    const TEArray<FlipBookFrame> &GetFrames() const { return m_Frames; }
-    TEArray<FlipBookFrame> &GetFrames() { return m_Frames; }
-    size_t GetFrameCount() const { return m_Frames.Size(); }
-
-    void AddFrame(const FlipBookFrame &frame) { m_Frames.Add(frame); }
+    void AddFrame(const FlipBookFrame &frame) { Frames.Add(frame); }
     void RemoveFrame(size_t index)
     {
-        if (index < m_Frames.Size())
-            m_Frames.RemoveAt(index);
+        if (index < Frames.Size())
+            Frames.RemoveAt(index);
     }
-    void ClearFrames() { m_Frames.Clear(); }
+    void ClearFrames() { Frames.Clear(); }
 
     const FlipBookFrame *GetFrame(size_t index) const
     {
-        if (index < m_Frames.Size())
-            return &m_Frames[index];
+        if (index < Frames.Size())
+            return &Frames[index];
         return nullptr;
     }
 
     FlipBookFrame *GetFrame(size_t index)
     {
-        if (index < m_Frames.Size())
-            return &m_Frames[index];
+        if (index < Frames.Size())
+            return &Frames[index];
         return nullptr;
     }
 
-    float GetTotalDuration() const
+    float32 GetTotalDuration() const
     {
-        float total = 0.0f;
-        for (size_t i = 0; i < m_Frames.Size(); ++i)
+        float32 total = 0.0f;
+        for (size_t i = 0; i < Frames.Size(); ++i)
         {
-            total += m_Frames[i].Duration;
+            total += Frames[i].Duration;
         }
         return total;
     }
 
-    int GetFrameIndexAtTime(float time) const;
-    const FlipBookFrame *GetFrameAtTime(float time) const;
+    int32 GetFrameIndexAtTime(float32 time) const;
+    const FlipBookFrame *GetFrameAtTime(float32 time) const;
 
-    bool SaveToFile(const TEString &filePath);
-    bool LoadFromFile(const TEString &filePath);
+    bool SaveToFile(const TEString &filePath) const { return SaveToFile(*this, filePath); }
+    bool LoadFromFile(const TEString &filePath) { return LoadFromFile(*this, filePath); }
 
-private:
-    inline static const TEString s_AssetType = "FlipBookAnimation";
-    AssetHandle m_Handle = 0;
-    TEString m_Name = "NewFlipBook";
-    TEString m_Description = "2D FlipBook Animation Asset";
-    FlipBookLoopMode m_LoopMode = FlipBookLoopMode::Looping;
-    float m_FramesPerSecond = 12.0f;
-    TEArray<FlipBookFrame> m_Frames;
+    static bool SaveToFile(const FlipBookAnimation &asset, const TEString &filePath);
+    static bool LoadFromFile(FlipBookAnimation &outAsset, const TEString &filePath);
 };

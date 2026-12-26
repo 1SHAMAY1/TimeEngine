@@ -1,11 +1,11 @@
 #pragma once
 #include "PreRequisites.h"
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "TEColor.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "MathUtils.hpp"
 
+TE_ENUM()
 enum class EStickyNoteColor
 {
     Yellow = 0,
@@ -16,8 +16,8 @@ enum class EStickyNoteColor
     Custom = 5
 };
 
-TE_CLASS(Component, DisplayName = "Sticky Note Component")
-class TE_API StickyNoteComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Sticky Note Component", Category = "Editor Tools")
+class TE_API StickyNoteComponent
 {
 public:
     GENERATED_BODY(StickyNoteComponent)
@@ -31,11 +31,9 @@ public:
     bool IsCollapsed = false;
 
     StickyNoteComponent() = default;
-    virtual ~StickyNoteComponent() = default;
+    ~StickyNoteComponent() = default;
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
-    virtual bool ContainsPoint(const TEMatrix4 &worldModel, const TEVector2 &point) const override
+    bool ContainsPoint(const TEMatrix4 &worldModel, const TEVector2 &point) const
     {
         // worldModel translation is the center/origin of the transform
         float cx = worldModel[3][0];
@@ -47,14 +45,5 @@ public:
         return (point.x >= cx && point.x <= cx + w && point.y >= cy && point.y <= cy + h);
     }
 
-    virtual void OnDrawInspector() override;
+    void OnDrawInspector();
 };
-
-#ifdef TE_EDITOR
-TE_REGISTER_ENUM(EStickyNoteColor, {"Yellow", EStickyNoteColor::Yellow}, {"Blue", EStickyNoteColor::Blue},
-                 {"Green", EStickyNoteColor::Green}, {"Pink", EStickyNoteColor::Pink}, {"Dark", EStickyNoteColor::Dark},
-                 {"Custom", EStickyNoteColor::Custom})
-
-TE_REGISTER_PRESET(StickyNoteComponent, "Sticky Note", "Editor Tools",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<StickyNoteComponent>(id); })
-#endif

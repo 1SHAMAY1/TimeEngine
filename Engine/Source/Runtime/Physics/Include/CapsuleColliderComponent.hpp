@@ -1,15 +1,24 @@
 #pragma once
 
-#include "CollisionComponent.hpp"
+#include "CollisionTypes.hpp"
 #include "ComponentRegistry.hpp"
 #include "MathUtils.hpp"
 #include "Renderer2D.hpp"
 
-TE_CLASS(Component, DisplayName = "Capsule Collider Component")
-class TE_API CapsuleColliderComponent : public CollisionComponent
+TE_CLASS(Component, DisplayName = "Capsule Collider Component", Category = "Physics & Collisions")
+class TE_API CapsuleColliderComponent
 {
 public:
     GENERATED_BODY(CapsuleColliderComponent)
+    TE_EVENT_VISIBLE(TScriptEventType::CollisionEvent)
+
+    ColliderHeader Collider;
+
+    TE_PROPERTY(DisplayName = "Is Static", Category = "Collision")
+    bool isStatic = false;
+
+    TE_PROPERTY(DisplayName = "Is Trigger", Category = "Collision")
+    bool isTrigger = false;
 
     TE_PROPERTY(DisplayName = "Offset", Category = "Collision")
     TEVector2 Offset = TEVector2(0.0f, 0.0f);
@@ -20,7 +29,10 @@ public:
     TE_PROPERTY(DisplayName = "Height", Category = "Collision")
     float Height = 1.8f;
 
-    CapsuleColliderComponent() { shape.type = CollisionType::Capsule; }
+    TE_PROPERTY(DisplayName = "Show Debug Outline", Category = "Collision")
+    bool bShowDebugOutline = true;
+
+    CapsuleColliderComponent() { Collider.shape.type = CollisionType::Capsule; }
 
     TE_FUNCTION()
     void SetCapsuleSize(float radius, float height)
@@ -35,9 +47,7 @@ public:
     TE_FUNCTION()
     float GetHeight() const { return Height; }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
-    virtual void OnUpdateShape(const TEMatrix4 &worldTransform) override
+    void OnUpdateShape(const TEMatrix4 &worldTransform)
     {
         TEVector2 pos = {worldTransform[3].x + Offset.x, worldTransform[3].y + Offset.y};
         float scaleY = TEVector::Length(TEVector(worldTransform[1]));
@@ -45,19 +55,20 @@ public:
         float worldRadius = Radius * scaleX;
         float halfSegment = Max(0.0f, (Height * scaleY - worldRadius * 2.0f) * 0.5f);
 
-        shape.capsule.point1 = {pos.x, pos.y - halfSegment};
-        shape.capsule.point2 = {pos.x, pos.y + halfSegment};
-        shape.capsule.radius = worldRadius;
+        Collider.shape.capsule.point1 = {pos.x, pos.y - halfSegment};
+        Collider.shape.capsule.point2 = {pos.x, pos.y + halfSegment};
+        Collider.shape.capsule.radius = worldRadius;
 
         // Approximate AABB for broadphase
-        shape.aabb.min = {pos.x - worldRadius, pos.y - halfSegment - worldRadius};
-        shape.aabb.max = {pos.x + worldRadius, pos.y + halfSegment + worldRadius};
+        Collider.shape.aabb.min = {pos.x - worldRadius, pos.y - halfSegment - worldRadius};
+        Collider.shape.aabb.max = {pos.x + worldRadius, pos.y + halfSegment + worldRadius};
     }
 
-    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
-                          const TERef<class Material> &material) const override
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
+                  const TERef<class Material> &material) const
     {
-        if (!renderer)
+        (void)material;
+        if (!renderer || !TECollisionDebug::ShouldDrawOutlines() || !bShowDebugOutline)
             return;
         const float kThickness = 0.03f;
         const float kPi = 3.14159265f;
@@ -94,7 +105,3 @@ public:
     }
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(CapsuleColliderComponent, "Capsule Collider 2D", "Physics & Collisions",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<CapsuleColliderComponent>(id); })
-#endif

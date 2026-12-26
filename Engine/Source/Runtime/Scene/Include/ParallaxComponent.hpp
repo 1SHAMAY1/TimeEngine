@@ -1,25 +1,29 @@
 #pragma once
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Parallax Component")
-class TE_API ParallaxComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Parallax Component", Category = "2D Rendering")
+class TE_API ParallaxComponent
 {
 public:
     GENERATED_BODY(ParallaxComponent)
 
-    TE_PROPERTY(TEVector2, ScrollFactor, "Scroll Factor", TEVector2(0.5f, 0.5f))
-    TE_PROPERTY(TEVector2, AutoScrollSpeed, "Auto Scroll Speed", TEVector2(0.0f, 0.0f))
-    TE_PROPERTY(bool, bInfiniteRepeatX, "Infinite Repeat X", false)
-    TE_PROPERTY(bool, bInfiniteRepeatY, "Infinite Repeat Y", false)
-    TE_PROPERTY(TEVector2, RepeatBounds, "Repeat Bounds Size", TEVector2(100.0f, 100.0f))
+    TE_PROPERTY(DisplayName = "Scroll Factor")
+    TEVector2 ScrollFactor = TEVector2(0.5f, 0.5f);
+    TE_PROPERTY(DisplayName = "Auto Scroll Speed")
+    TEVector2 AutoScrollSpeed = TEVector2(0.0f, 0.0f);
+    TE_PROPERTY(DisplayName = "Infinite Repeat X")
+    bool bInfiniteRepeatX = false;
+    TE_PROPERTY(DisplayName = "Infinite Repeat Y")
+    bool bInfiniteRepeatY = false;
+    TE_PROPERTY(DisplayName = "Repeat Bounds Size")
+    TEVector2 RepeatBounds = TEVector2(100.0f, 100.0f);
 
     ParallaxComponent() = default;
     ParallaxComponent(const TEVector2 &scrollFactor) : ScrollFactor(scrollFactor) {}
-    virtual ~ParallaxComponent() override = default;
+    ~ParallaxComponent() = default;
 
-    virtual void Tick(float deltaTime) override { m_AccumulatedTime += deltaTime; }
+    void Tick(float deltaTime) { m_AccumulatedTime += deltaTime; }
 
     // Calculates the effective offset for this parallax layer given primary camera position
     TEVector2 CalculateLayerPosition(const TEVector2 &cameraPos) const
@@ -42,13 +46,7 @@ public:
         return offset;
     }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
 private:
     float m_AccumulatedTime = 0.0f;
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(ParallaxComponent, "Parallax Layer", "2D Rendering",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<ParallaxComponent>(id); })
-#endif

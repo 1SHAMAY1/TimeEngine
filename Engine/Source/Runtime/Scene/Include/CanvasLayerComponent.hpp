@@ -1,24 +1,26 @@
 #pragma once
 
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "UIWidget.hpp"
 
-TE_CLASS(Component, DisplayName = "Canvas Layer Component")
-class TE_API CanvasLayerComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Canvas Layer Component", Category = "UI & HUD")
+class TE_API CanvasLayerComponent
 {
 public:
     GENERATED_BODY(CanvasLayerComponent)
 
-    TE_PROPERTY(int, LayerOrder, "Layer Order", 0)
-    TE_PROPERTY(bool, Visible, "Visible", true)
-    TE_PROPERTY(bool, InputEnabled, "Input Enabled", true)
+    TE_PROPERTY(DisplayName = "Layer Order")
+    int LayerOrder = 0;
+    TE_PROPERTY(DisplayName = "Visible")
+    bool Visible = true;
+    TE_PROPERTY(DisplayName = "Input Enabled")
+    bool InputEnabled = true;
 
     CanvasLayerComponent() = default;
-    virtual ~CanvasLayerComponent() override = default;
+    ~CanvasLayerComponent() = default;
 
-    virtual void OnAttach() override;
-    virtual void Tick(float deltaTime) override;
+    void OnAttach();
+    void Tick(float deltaTime);
     void Draw();
 
     void AddWidget(TERef<UIWidget> widget);
@@ -27,13 +29,7 @@ public:
 
     const TEArray<TERef<UIWidget>> &GetWidgets() const { return m_Widgets; }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
 private:
     TEArray<TERef<UIWidget>> m_Widgets;
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(CanvasLayerComponent, "Canvas Layer (HUD)", "UI & HUD",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<CanvasLayerComponent>(id); })
-#endif

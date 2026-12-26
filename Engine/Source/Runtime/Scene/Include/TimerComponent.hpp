@@ -2,7 +2,6 @@
 
 #include "ComponentRegistry.hpp"
 #include "GameplayUtils.hpp"
-#include "TComponent.hpp"
 #include "Time/Timer.hpp"
 #include "EngineTypes/TEString.hpp"
 
@@ -16,16 +15,16 @@ struct TimerEntry
     Timer::TimerRef Handle;
 };
 
-TE_CLASS(Component, DisplayName = "Timer Component")
-class TE_API TimerComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Timer Component", Category = "Utility")
+class TE_API TimerComponent
 {
 public:
     GENERATED_BODY(TimerComponent)
 
     TimerComponent() = default;
-    virtual ~TimerComponent() override;
+    ~TimerComponent();
 
-    virtual void OnDetach() override;
+    void OnDetach();
 
     void AddTimer(const TEString &name, float interval, bool repeat = true);
     void RemoveTimer(const TEString &name);
@@ -37,15 +36,9 @@ public:
 
     const TEArray<TimerEntry> &GetTimers() const { return m_Timers; }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
 private:
     Timer::TimerRef ScheduleInternal(const TEString &name, float interval, bool repeat);
 
     TEArray<TimerEntry> m_Timers;
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(TimerPreset, "Timer Component", "Utility",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<TimerComponent>(id); })
-#endif

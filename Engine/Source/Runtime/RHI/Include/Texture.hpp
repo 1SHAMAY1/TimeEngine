@@ -1,5 +1,6 @@
 #pragma once
-#include "Asset.hpp"
+
+#include "PreRequisites.h"
 #include "AssetManager.hpp"
 
 enum class TextureFilterMode
@@ -15,21 +16,23 @@ enum class TextureWrapMode
     MirroredRepeat = 2
 };
 
+// Handle-backed GPU Texture object (decoupled from OOP Asset base).
+// Tracked in AssetWorld ECS chunks via AssetPayloadRef<Texture>.
 TE_CLASS()
-class TE_API Texture : public Asset
+class TE_API Texture
 {
 public:
     GENERATED_BODY(Texture)
 
-    static TERef<Texture> Create(uint32_t width, uint32_t height, const void *data = nullptr);
+    static TERef<Texture> Create(uint32 width, uint32 height, const void *data = nullptr);
     Texture() = default;
-    Texture(const TEString &path);
-    Texture(uint32_t width, uint32_t height, const void *data = nullptr);
+    explicit Texture(const TEString &path);
+    Texture(uint32 width, uint32 height, const void *data = nullptr);
     virtual ~Texture();
 
-    bool CreateFromMemory(uint32_t width, uint32_t height, uint32_t channels, const void *data);
+    bool CreateFromMemory(uint32 width, uint32 height, uint32 channels, const void *data);
 
-    void Bind(uint32_t slot = 0) const;
+    void Bind(uint32 slot = 0) const;
     void Unbind() const;
 
     uintptr_t GetRendererID() const
@@ -45,9 +48,9 @@ public:
         return ReinterpretCast<void *>(StaticCast<uintptr_t>(m_RendererID));
     }
 
-    uint32_t GetWidth() const { return m_Width; }
-    uint32_t GetHeight() const { return m_Height; }
-    uint32_t GetChannels() const { return m_Channels; }
+    uint32 GetWidth() const { return m_Width; }
+    uint32 GetHeight() const { return m_Height; }
+    uint32 GetChannels() const { return m_Channels; }
     const TEString &GetFilePath() const { return m_FilePath; }
 
     TextureFilterMode GetFilterMode() const { return m_FilterMode; }
@@ -65,41 +68,22 @@ public:
     bool LoadImageSource(const TEString &path);
     void UpdateGPUParameters();
 
-    // Asset interface
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override
-    {
-        static TEString type = "Texture2D";
-        return type;
-    }
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/2D/TextureIcon.png"; }
-    virtual const TEString &GetName() const override { return m_Name; }
-    virtual const TEString &GetHoverDescription() const override { return m_FilePath; }
-
-    virtual TERef<class Texture> GetIcon() const override { return nullptr; }
-    virtual TERef<class Texture> GetThumbnail() const override { return nullptr; }
-
-    virtual TERef<Asset> Clone() const override { return CreateRef<Texture>(); }
-    virtual bool LoadFromFile(const TEString &path) override;
-
-    virtual TEArray<TEString> GetSupportedImportExtensions() const override
-    {
-        return {".png", ".jpg", ".jpeg", ".bmp", ".tga"};
-    }
-    virtual bool ImportFromSource(const TEString &sourceFilePath, const struct AssetImportConfig &config,
-                                  const TEString &destinationAssetPath) override;
-    virtual bool Reimport(const TEString &assetPath) override;
-
-    virtual void OnContentBrowserCreate(const TEString &path) override;
-
+    const TEString &GetName() const { return m_Name; }
     void SetName(const TEString &name) { m_Name = name; }
     void SetFilePath(const TEString &path) { m_FilePath = path; }
 
+    bool LoadFromFile(const TEString &path);
+    bool ImportFromSource(const TEString &sourceFilePath, const struct AssetImportConfig &config,
+                          const TEString &destinationAssetPath);
+    bool Reimport(const TEString &assetPath);
+
+    static void CreateDefaultOnDisk(const TEString &path);
+
 private:
-    uint32_t m_RendererID = 0;
-    uint32_t m_Width = 0;
-    uint32_t m_Height = 0;
-    uint32_t m_Channels = 0;
+    uint32 m_RendererID = 0;
+    uint32 m_Width = 0;
+    uint32 m_Height = 0;
+    uint32 m_Channels = 0;
     TextureFilterMode m_FilterMode = TextureFilterMode::Linear;
     TextureWrapMode m_WrapMode = TextureWrapMode::Repeat;
     bool m_GenerateMipmaps = false;
@@ -108,7 +92,6 @@ private:
 
     TEString m_FilePath;
     TEString m_Name;
-    AssetHandle m_Handle = 0;
     void *m_NativeSRV = nullptr;
     void *m_NativeTexture = nullptr;
     void *m_NativeSampler = nullptr;

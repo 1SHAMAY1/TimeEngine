@@ -2,7 +2,6 @@
 
 #include "PreRequisites.h"
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "MathUtils.hpp"
 #include "UIDPIScaler.hpp"
 #include "UIWidget.hpp"
@@ -20,28 +19,40 @@ enum class EUILayoutOrientation : uint8
 };
 
 TE_CLASS()
-class TE_API UIComponent : public TComponent
+class TE_API UIComponent
 {
 public:
     GENERATED_BODY(UIComponent)
 
-    TE_PROPERTY(TEVector4, Anchors, "Anchors", TEVector4(0.0f, 0.0f, 0.0f, 0.0f))
-    TE_PROPERTY(TEVector2, Position, "Position", TEVector2(0.0f, 0.0f))
-    TE_PROPERTY(TEVector2, Size, "Size", TEVector2(200.0f, 48.0f))
-    TE_PROPERTY(TEVector2, Pivot, "Pivot", TEVector2(0.0f, 0.0f))
-    TE_PROPERTY(TEVector4, Padding, "Padding", TEVector4(4.0f, 4.0f, 4.0f, 4.0f))
-    TE_PROPERTY(int, ZOrder, "Z-Order", 0)
-    TE_PROPERTY(bool, Visible, "Visible", true)
-    TE_PROPERTY(bool, Interactable, "Interactable", true)
-    TE_PROPERTY(TEVector4, TintColor, "Tint Color", TEVector4(0.16f, 0.20f, 0.28f, 0.95f))
-    TE_PROPERTY(TEString, TexturePath, "Texture Path", "")
-    TE_PROPERTY(TEVector4, NineSliceMargins, "9-Slice Margins", TEVector4(8.0f, 8.0f, 8.0f, 8.0f))
-    TE_PROPERTY(float, Rounding, "Rounding", 4.0f)
+    TE_PROPERTY(DisplayName = "Anchors")
+    TEVector4 Anchors = TEVector4(0.0f, 0.0f, 0.0f, 0.0f);
+    TE_PROPERTY(DisplayName = "Position")
+    TEVector2 Position = TEVector2(0.0f, 0.0f);
+    TE_PROPERTY(DisplayName = "Size")
+    TEVector2 Size = TEVector2(200.0f, 48.0f);
+    TE_PROPERTY(DisplayName = "Pivot")
+    TEVector2 Pivot = TEVector2(0.0f, 0.0f);
+    TE_PROPERTY(DisplayName = "Padding")
+    TEVector4 Padding = TEVector4(4.0f, 4.0f, 4.0f, 4.0f);
+    TE_PROPERTY(DisplayName = "Z-Order")
+    int ZOrder = 0;
+    TE_PROPERTY(DisplayName = "Visible")
+    bool Visible = true;
+    TE_PROPERTY(DisplayName = "Interactable")
+    bool Interactable = true;
+    TE_PROPERTY(DisplayName = "Tint Color")
+    TEVector4 TintColor = TEVector4(0.16f, 0.20f, 0.28f, 0.95f);
+    TE_PROPERTY(DisplayName = "Texture Path")
+    TEString TexturePath = "";
+    TE_PROPERTY(DisplayName = "9-Slice Margins")
+    TEVector4 NineSliceMargins = TEVector4(8.0f, 8.0f, 8.0f, 8.0f);
+    TE_PROPERTY(DisplayName = "Rounding")
+    float Rounding = 4.0f;
 
     TEArray<UIBindingEntry> Bindings;
 
     UIComponent() = default;
-    virtual ~UIComponent() override = default;
+    virtual ~UIComponent() = default;
 
     TE_FUNCTION()
     void SetVisible(bool visible) { Visible = visible; }
@@ -59,9 +70,9 @@ public:
                             float32 dpiScale) const;
 
     virtual void OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel,
-                          const TERef<Material> &material) const override;
+                          const TERef<Material> &material) const;
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
+    virtual TEString GetClassName() const { return StaticClassName; }
 
 protected:
     // Default-on 9-slice quad renderer inherited by all UIComponent subclasses.
@@ -76,9 +87,12 @@ class TE_API UICanvasComponent : public UIComponent
 public:
     GENERATED_BODY(UICanvasComponent)
 
-    TE_PROPERTY(TEVector2, ReferenceResolution, "Reference Resolution", TEVector2(1920.0f, 1080.0f))
-    TE_PROPERTY(int, ScaleRule, "DPI Scale Rule", static_cast<int>(EUIDPIScaleRule::ShortestSide))
-    TE_PROPERTY(bool, ClipToBounds, "Clip To Bounds", true)
+    TE_PROPERTY(DisplayName = "Reference Resolution")
+    TEVector2 ReferenceResolution = TEVector2(1920.0f, 1080.0f);
+    TE_PROPERTY(DisplayName = "DPI Scale Rule")
+    int ScaleRule = static_cast<int>(EUIDPIScaleRule::ShortestSide);
+    TE_PROPERTY(DisplayName = "Clip To Bounds")
+    bool ClipToBounds = true;
 
     UICanvasComponent()
     {
@@ -104,7 +118,8 @@ class TE_API UIImageComponent : public UIComponent
 public:
     GENERATED_BODY(UIImageComponent)
 
-    TE_PROPERTY(bool, PreserveAspect, "Preserve Aspect", false)
+    TE_PROPERTY(DisplayName = "Preserve Aspect")
+    bool PreserveAspect = false;
 
     UIImageComponent()
     {
@@ -121,9 +136,12 @@ class TE_API UITextComponent : public UIComponent
 public:
     GENERATED_BODY(UITextComponent)
 
-    TE_PROPERTY(TEString, Text, "Text", "Label")
-    TE_PROPERTY(float, FontSize, "Font Size", 18.0f)
-    TE_PROPERTY(TEString, FontPath, "Font Path", "")
+    TE_PROPERTY(DisplayName = "Text")
+    TEString Text = "Label";
+    TE_PROPERTY(DisplayName = "Font Size")
+    float FontSize = 18.0f;
+    TE_PROPERTY(DisplayName = "Font Path")
+    TEString FontPath = "";
 
     UITextComponent()
     {
@@ -140,10 +158,14 @@ class TE_API UIButtonComponent : public UIComponent
 public:
     GENERATED_BODY(UIButtonComponent)
 
-    TE_PROPERTY(TEString, Label, "Label", "Button")
-    TE_PROPERTY(TEVector4, HoverTint, "Hover Tint", TEVector4(0.28f, 0.62f, 0.98f, 1.0f))
-    TE_PROPERTY(TEVector4, PressedTint, "Pressed Tint", TEVector4(0.14f, 0.42f, 0.78f, 1.0f))
-    TE_PROPERTY(TEString, InputActionName, "Input Action", "")
+    TE_PROPERTY(DisplayName = "Label")
+    TEString Label = "Button";
+    TE_PROPERTY(DisplayName = "Hover Tint")
+    TEVector4 HoverTint = TEVector4(0.28f, 0.62f, 0.98f, 1.0f);
+    TE_PROPERTY(DisplayName = "Pressed Tint")
+    TEVector4 PressedTint = TEVector4(0.14f, 0.42f, 0.78f, 1.0f);
+    TE_PROPERTY(DisplayName = "Input Action")
+    TEString InputActionName = "";
 
     UIButtonComponent()
     {
@@ -160,9 +182,12 @@ class TE_API UIProgressBarComponent : public UIComponent
 public:
     GENERATED_BODY(UIProgressBarComponent)
 
-    TE_PROPERTY(float, Percent, "Percent", 0.75f)
-    TE_PROPERTY(TEVector4, FillColor, "Fill Color", TEVector4(0.20f, 0.84f, 0.46f, 1.0f))
-    TE_PROPERTY(TEVector4, BackgroundColor, "Background Color", TEVector4(0.12f, 0.14f, 0.18f, 0.95f))
+    TE_PROPERTY(DisplayName = "Percent")
+    float Percent = 0.75f;
+    TE_PROPERTY(DisplayName = "Fill Color")
+    TEVector4 FillColor = TEVector4(0.20f, 0.84f, 0.46f, 1.0f);
+    TE_PROPERTY(DisplayName = "Background Color")
+    TEVector4 BackgroundColor = TEVector4(0.12f, 0.14f, 0.18f, 0.95f);
 
     UIProgressBarComponent()
     {
@@ -182,8 +207,10 @@ class TE_API UILayoutBoxComponent : public UIComponent
 public:
     GENERATED_BODY(UILayoutBoxComponent)
 
-    TE_PROPERTY(int, Orientation, "Orientation", static_cast<int>(EUILayoutOrientation::Vertical))
-    TE_PROPERTY(float, Spacing, "Spacing", 8.0f)
+    TE_PROPERTY(DisplayName = "Orientation")
+    int Orientation = static_cast<int>(EUILayoutOrientation::Vertical);
+    TE_PROPERTY(DisplayName = "Spacing")
+    float Spacing = 8.0f;
 
     UILayoutBoxComponent()
     {
@@ -200,11 +227,16 @@ class TE_API UITextBoxComponent : public UIComponent
 public:
     GENERATED_BODY(UITextBoxComponent)
 
-    TE_PROPERTY(TEString, Text, "Text", "")
-    TE_PROPERTY(TEString, Placeholder, "Placeholder", "Enter text...")
-    TE_PROPERTY(bool, IsPassword, "Is Password", false)
-    TE_PROPERTY(int, MaxLength, "Max Length", 256)
-    TE_PROPERTY(bool, ReadOnly, "Read Only", false)
+    TE_PROPERTY(DisplayName = "Text")
+    TEString Text = "";
+    TE_PROPERTY(DisplayName = "Placeholder")
+    TEString Placeholder = "Enter text...";
+    TE_PROPERTY(DisplayName = "Is Password")
+    bool IsPassword = false;
+    TE_PROPERTY(DisplayName = "Max Length")
+    int MaxLength = 256;
+    TE_PROPERTY(DisplayName = "Read Only")
+    bool ReadOnly = false;
 
     UITextBoxComponent()
     {
@@ -221,9 +253,12 @@ class TE_API UISearchBarComponent : public UIComponent
 public:
     GENERATED_BODY(UISearchBarComponent)
 
-    TE_PROPERTY(TEString, QueryText, "Query Text", "")
-    TE_PROPERTY(TEString, Placeholder, "Placeholder", "Search...")
-    TE_PROPERTY(bool, ShowClearButton, "Show Clear Button", true)
+    TE_PROPERTY(DisplayName = "Query Text")
+    TEString QueryText = "";
+    TE_PROPERTY(DisplayName = "Placeholder")
+    TEString Placeholder = "Search...";
+    TE_PROPERTY(DisplayName = "Show Clear Button")
+    bool ShowClearButton = true;
 
     UISearchBarComponent()
     {
@@ -240,10 +275,14 @@ class TE_API UIToggleSwitchComponent : public UIComponent
 public:
     GENERATED_BODY(UIToggleSwitchComponent)
 
-    TE_PROPERTY(bool, IsChecked, "Is Checked", false)
-    TE_PROPERTY(TEString, Label, "Label", "Toggle")
-    TE_PROPERTY(TEVector4, OnColor, "On Color", TEVector4(0.22f, 0.78f, 0.48f, 1.0f))
-    TE_PROPERTY(TEVector4, OffColor, "Off Color", TEVector4(0.28f, 0.30f, 0.36f, 1.0f))
+    TE_PROPERTY(DisplayName = "Is Checked")
+    bool IsChecked = false;
+    TE_PROPERTY(DisplayName = "Label")
+    TEString Label = "Toggle";
+    TE_PROPERTY(DisplayName = "On Color")
+    TEVector4 OnColor = TEVector4(0.22f, 0.78f, 0.48f, 1.0f);
+    TE_PROPERTY(DisplayName = "Off Color")
+    TEVector4 OffColor = TEVector4(0.28f, 0.30f, 0.36f, 1.0f);
 
     UIToggleSwitchComponent()
     {
@@ -263,10 +302,14 @@ class TE_API UITileViewComponent : public UIComponent
 public:
     GENERATED_BODY(UITileViewComponent)
 
-    TE_PROPERTY(float, ItemWidth, "Item Width", 96.0f)
-    TE_PROPERTY(float, ItemHeight, "Item Height", 96.0f)
-    TE_PROPERTY(float, Spacing, "Spacing", 8.0f)
-    TE_PROPERTY(TEString, DataSourceBinding, "Data Source Binding", "")
+    TE_PROPERTY(DisplayName = "Item Width")
+    float ItemWidth = 96.0f;
+    TE_PROPERTY(DisplayName = "Item Height")
+    float ItemHeight = 96.0f;
+    TE_PROPERTY(DisplayName = "Spacing")
+    float Spacing = 8.0f;
+    TE_PROPERTY(DisplayName = "Data Source Binding")
+    TEString DataSourceBinding = "";
 
     UITileViewComponent()
     {
@@ -283,9 +326,12 @@ class TE_API UITreeViewComponent : public UIComponent
 public:
     GENERATED_BODY(UITreeViewComponent)
 
-    TE_PROPERTY(float, IndentWidth, "Indent Width", 18.0f)
-    TE_PROPERTY(float, RowHeight, "Row Height", 24.0f)
-    TE_PROPERTY(TEString, DataSourceBinding, "Data Source Binding", "")
+    TE_PROPERTY(DisplayName = "Indent Width")
+    float IndentWidth = 18.0f;
+    TE_PROPERTY(DisplayName = "Row Height")
+    float RowHeight = 24.0f;
+    TE_PROPERTY(DisplayName = "Data Source Binding")
+    TEString DataSourceBinding = "";
 
     UITreeViewComponent()
     {

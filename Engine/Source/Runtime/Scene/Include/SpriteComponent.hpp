@@ -1,11 +1,10 @@
 #pragma once
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "TEColor.hpp"
 #include "Texture.hpp"
 
-TE_CLASS(Component, DisplayName = "Sprite Component")
-class TE_API SpriteComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Sprite Component", Category = "2D Rendering")
+class TE_API SpriteComponent
 {
 public:
     GENERATED_BODY(SpriteComponent)
@@ -48,14 +47,8 @@ public:
 
     TERef<class Texture> TextureRef;
 
-    virtual void OnPropertyChanged(const TEString &propertyName) override;
-    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                          const TERef<class Material> &material) const override;
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
+    void OnPropertyChanged(const TEString &propertyName);
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
+                  const TERef<class Material> &material) const;
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(SpriteComponent, "Sprite", "2D Rendering",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<SpriteComponent>(id); })
-#endif

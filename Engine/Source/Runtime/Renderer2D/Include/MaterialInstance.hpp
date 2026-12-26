@@ -1,16 +1,15 @@
 #pragma once
-#include "Asset.hpp"
 #include "Material.hpp"
 
 TE_CLASS()
-class TE_API MaterialInstance : public Asset
+class TE_API MaterialInstance
 {
 public:
     GENERATED_BODY(MaterialInstance)
 
     MaterialInstance();
     MaterialInstance(const TERef<Material> &baseMaterial);
-    virtual ~MaterialInstance() override = default;
+    virtual ~MaterialInstance() = default;
 
     void SetBaseMaterial(const TERef<Material> &baseMaterial) { m_BaseMaterial = baseMaterial; }
     TERef<Material> GetBaseMaterial() const { return m_BaseMaterial; }
@@ -42,31 +41,11 @@ public:
 
     void ApplyUniforms(float32 timeSeconds = 0.0f);
 
-    // Asset Interface
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override
-    {
-        static TEString s_Type = "MaterialInstance";
-        return s_Type;
-    }
-    virtual const TEString &GetName() const override { return m_Name; }
-    virtual const TEString &GetHoverDescription() const override
-    {
-        static TEString s_Desc = "Material Instance Asset (.teasset)";
-        return s_Desc;
-    }
-    virtual TEString GetDefaultIconPath() const override
-    {
-        return "Resources/Editor/Icons/Assets/Core/MaterialIcon.png";
-    }
-    virtual TERef<class Texture> GetIcon() const override { return nullptr; }
-    virtual TERef<class Texture> GetThumbnail() const override { return nullptr; }
-    virtual TERef<Asset> Clone() const override;
-    virtual bool LoadFromFile(const TEString &path) override;
-    virtual void OnContentBrowserCreate(const TEString &path) override;
-
+    const TEString &GetName() const { return m_Name; }
     void SetName(const TEString &name) { m_Name = name; }
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
+
+    bool LoadFromFile(const TEString &path);
+    static void CreateDefaultOnDisk(const TEString &path);
 
 private:
     MaterialParamEntry &FindOrAddOverride(const TEString &name, EMaterialParamType type);
@@ -78,6 +57,5 @@ private:
     bool m_HasOverrideColor = false;
     TEArray<MaterialParamEntry> m_Overrides;
 
-    AssetHandle m_Handle = 0;
     TEString m_Name = "MI_NewInstance";
 };

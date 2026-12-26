@@ -1,11 +1,11 @@
 #include "PreRequisites.h"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "MaterialInstance.hpp"
 #include "AssetManager.hpp"
 #include "MaterialSerializer.hpp"
 #include "ShaderLibrary.hpp"
 #include "Utils/TEFileSystem.hpp"
-
-TE_REGISTER_ASSET(MaterialInstance)
 
 MaterialInstance::MaterialInstance() = default;
 
@@ -189,23 +189,12 @@ void MaterialInstance::ApplyUniforms(float32 timeSeconds)
     }
 }
 
-TERef<Asset> MaterialInstance::Clone() const
-{
-    auto copy = CreateRef<MaterialInstance>(m_BaseMaterial);
-    copy->m_Name = m_Name;
-    copy->m_ParentPath = m_ParentPath;
-    copy->m_OverrideColor = m_OverrideColor;
-    copy->m_HasOverrideColor = m_HasOverrideColor;
-    copy->m_Overrides = m_Overrides;
-    return copy;
-}
-
 bool MaterialInstance::LoadFromFile(const TEString &path)
 {
     return MaterialSerializer::DeserializeInstance(path, *this);
 }
 
-void MaterialInstance::OnContentBrowserCreate(const TEString &path)
+void MaterialInstance::CreateDefaultOnDisk(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "MI_NewInstance";
@@ -221,3 +210,52 @@ void MaterialInstance::OnContentBrowserCreate(const TEString &path)
     inst.SetParentPath("Resources/Assets/Materials/Mat_Sprite_Default.teasset");
     MaterialSerializer::SerializeInstance(finalPath, inst);
 }
+
+static AssetTypeDescriptor MakeMaterialInstanceAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "MaterialInstance";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<MaterialInstance>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Core/MaterialIcon.png";
+    desc.DefaultHoverDescription = "Material Instance Asset (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto inst = CreateRef<MaterialInstance>();
+        if (!inst->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<MaterialInstance>(h, inst);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto inst = w.GetPayloadRef<MaterialInstance>(h);
+        return inst && MaterialSerializer::SerializeInstance(path, *inst);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcInst = w.GetPayloadRef<MaterialInstance>(src);
+        if (!srcInst)
+            return false;
+        auto copy = CreateRef<MaterialInstance>(srcInst->GetBaseMaterial());
+        *copy = *srcInst;
+        w.SetPayloadRef<MaterialInstance>(dst, copy);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto inst = CreateRef<MaterialInstance>();
+        inst->SetName(name.IsEmpty() ? "MI_NewInstance" : name);
+        w.SetPayloadRef<MaterialInstance>(h, inst);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    {
+        MaterialInstance::CreateDefaultOnDisk(path);
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(MaterialInstance, MakeMaterialInstanceAssetDescriptor())

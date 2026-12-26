@@ -1,13 +1,22 @@
 #pragma once
-#include "CollisionComponent.hpp"
+#include "CollisionTypes.hpp"
 #include "ComponentRegistry.hpp"
 #include "Renderer2D.hpp"
 
-TE_CLASS(Component, DisplayName = "Box Collider Component")
-class BoxColliderComponent : public CollisionComponent
+TE_CLASS(Component, DisplayName = "Box Collider Component", Category = "Physics & Collisions")
+class BoxColliderComponent
 {
 public:
     GENERATED_BODY(BoxColliderComponent)
+    TE_EVENT_VISIBLE(TScriptEventType::CollisionEvent)
+
+    ColliderHeader Collider;
+
+    TE_PROPERTY(DisplayName = "Is Static", Category = "Collision")
+    bool isStatic = false;
+
+    TE_PROPERTY(DisplayName = "Is Trigger", Category = "Collision")
+    bool isTrigger = false;
 
     TE_PROPERTY(DisplayName = "Offset", Category = "Collision")
     TEVector2 Offset = TEVector2(0.0f, 0.0f);
@@ -15,7 +24,10 @@ public:
     TE_PROPERTY(DisplayName = "Size", Category = "Collision")
     TEVector2 Size = TEVector2(1.0f, 1.0f);
 
-    BoxColliderComponent() { shape.type = CollisionType::AABB; }
+    TE_PROPERTY(DisplayName = "Show Debug Outline", Category = "Collision")
+    bool bShowDebugOutline = true;
+
+    BoxColliderComponent() { Collider.shape.type = CollisionType::AABB; }
 
     TE_FUNCTION()
     void SetBoxSize(const TEVector2 &size) { Size = size; }
@@ -23,21 +35,20 @@ public:
     TE_FUNCTION()
     TEVector2 GetBoxSize() const { return Size; }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
-    virtual void OnUpdateShape(const TEMatrix4 &worldTransform) override
+    void OnUpdateShape(const TEMatrix4 &worldTransform)
     {
         TEVector2 pos = {worldTransform[3].x + Offset.x, worldTransform[3].y + Offset.y};
         TEVector2 halfSize = {Size.x * 0.5f * TEVector::Length(TEVector(worldTransform[0])),
                               Size.y * 0.5f * TEVector::Length(TEVector(worldTransform[1]))};
-        shape.aabb.min = {pos.x - halfSize.x, pos.y - halfSize.y};
-        shape.aabb.max = {pos.x + halfSize.x, pos.y + halfSize.y};
+        Collider.shape.aabb.min = {pos.x - halfSize.x, pos.y - halfSize.y};
+        Collider.shape.aabb.max = {pos.x + halfSize.x, pos.y + halfSize.y};
     }
 
-    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
-                          const TERef<class Material> &material) const override
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
+                  const TERef<class Material> &material) const
     {
-        if (!renderer)
+        (void)material;
+        if (!renderer || !TECollisionDebug::ShouldDrawOutlines() || !bShowDebugOutline)
             return;
         const float kThickness = 0.03f;
         const float hx = Size.x * 0.5f;
@@ -54,7 +65,3 @@ public:
     }
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(BoxColliderComponent, "Box Collider 2D", "Physics & Collisions",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<BoxColliderComponent>(id); })
-#endif

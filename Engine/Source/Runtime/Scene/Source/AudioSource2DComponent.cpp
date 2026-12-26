@@ -15,19 +15,17 @@ AudioSource2DComponent::~AudioSource2DComponent()
 
 void AudioSource2DComponent::OnInitialize()
 {
-    TComponent::OnInitialize();
     if (!ClipPath.empty())
     {
         m_ClipHandle = AudioEngine::LoadClip(ClipPath);
     }
 }
 
-void AudioSource2DComponent::OnAttach() { TComponent::OnAttach(); }
+void AudioSource2DComponent::OnAttach() {}
 
 void AudioSource2DComponent::OnDetach()
 {
     Stop();
-    TComponent::OnDetach();
 }
 
 void AudioSource2DComponent::OnPropertyChanged(const TEString &propertyName)
@@ -47,8 +45,9 @@ void AudioSource2DComponent::OnPropertyChanged(const TEString &propertyName)
     }
 }
 
-void AudioSource2DComponent::Tick(float deltaTime)
+void AudioSource2DComponent::Tick(float deltaTime, EntityManager *em, EntityID ownerID)
 {
+    (void)deltaTime;
     if (m_ClipHandle == InvalidAudioClip && !ClipPath.empty())
     {
         m_ClipHandle = AudioEngine::LoadClip(ClipPath);
@@ -57,10 +56,9 @@ void AudioSource2DComponent::Tick(float deltaTime)
     if (m_ClipHandle != InvalidAudioClip && Spatial)
     {
         // Update world position from Entity transform
-        if (Manager && Owner)
+        if (em && em->IsValid(ownerID))
         {
-            Entity e = GetOwnerEntity();
-            if (auto *transform = Manager->GetComponent<TransformComponent>(e))
+            if (auto *transform = em->GetComponent<TransformComponent>(ownerID))
             {
                 TEVector2 pos = {transform->Transform.Position.x, transform->Transform.Position.y};
                 AudioEngine::SetClipPosition(m_ClipHandle, pos);
@@ -69,7 +67,7 @@ void AudioSource2DComponent::Tick(float deltaTime)
     }
 }
 
-void AudioSource2DComponent::Play(AudioPlayMode mode)
+void AudioSource2DComponent::Play(AudioPlayMode mode, EntityManager *em, EntityID ownerID)
 {
     if (ClipPath.empty())
         return;
@@ -91,10 +89,9 @@ void AudioSource2DComponent::Play(AudioPlayMode mode)
         params.MaxDistance = MaxDistance;
         params.RollOff = RollOff;
 
-        if (Manager && Owner)
+        if (em && em->IsValid(ownerID))
         {
-            Entity e = GetOwnerEntity();
-            if (auto *transform = Manager->GetComponent<TransformComponent>(e))
+            if (auto *transform = em->GetComponent<TransformComponent>(ownerID))
             {
                 params.Position = {transform->Transform.Position.x, transform->Transform.Position.y};
             }

@@ -1,6 +1,5 @@
 #include "PreRequisites.h"
 #include "Renderer2D.hpp"
-#include "LightComponent.hpp"
 #include "IndexBuffer.hpp"
 #include "Material.hpp"
 #include "ShaderLibrary.hpp"
@@ -155,7 +154,7 @@ void Renderer2D::DrawCircle(const TEVector2 &center, float radius, const TEColor
     m_Batcher.DrawCircleInstanced(inst);
 }
 
-void Renderer2D::DrawLight(const LightComponent &light, const TEVector2 &position, float rotationRadians)
+void Renderer2D::DrawLight(const RenderLightData &light)
 {
     if (light.Radius <= 0.001f || light.Intensity <= 0.0f)
         return;
@@ -180,12 +179,15 @@ void Renderer2D::DrawLight(const LightComponent &light, const TEVector2 &positio
     lightMat->SetUniform("u_FalloffExponent", light.FalloffExponent > 0.0f ? light.FalloffExponent : 2.0f);
     lightMat->SetUniform("u_InnerAngle", light.InnerAngle);
     lightMat->SetUniform("u_OuterAngle", light.OuterAngle);
-    lightMat->SetUniform("u_Direction", light.Direction);
+    lightMat->SetUniform("u_Direction", TEVector2(light.Direction.x, light.Direction.y));
+
+    const TEVector2 position(light.Position.x, light.Position.y);
+    const float rotationRadians = light.RotationRadians;
 
     float lineLength = 0.0f;
     TEMatrix4 transform(1.0f);
 
-    if (light.Type == TELightType::Point)
+    if (light.Type == ERenderLightType::Point)
     {
         float diameter = light.Radius * 2.0f;
         TEMatrix4 translation =
@@ -193,7 +195,7 @@ void Renderer2D::DrawLight(const LightComponent &light, const TEVector2 &positio
         TEMatrix4 scale = MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(diameter, diameter, 1.0f));
         transform = translation * scale;
     }
-    else if (light.Type == TELightType::Spot)
+    else if (light.Type == ERenderLightType::Spot)
     {
         float diameter = light.Radius * 2.0f;
         TEMatrix4 translation =
@@ -203,7 +205,7 @@ void Renderer2D::DrawLight(const LightComponent &light, const TEVector2 &positio
         TEMatrix4 scale = MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(diameter, diameter, 1.0f));
         transform = translation * rotation * scale;
     }
-    else if (light.Type == TELightType::Line)
+    else if (light.Type == ERenderLightType::Line)
     {
         lineLength = Sqrt(light.LineOffset.x * light.LineOffset.x + light.LineOffset.y * light.LineOffset.y);
         lightMat->SetUniform("u_LineLength", lineLength);
@@ -227,6 +229,73 @@ void Renderer2D::DrawLight(const LightComponent &light, const TEVector2 &positio
     }
 
     m_Batcher.Submit(m_UnitQuadVAO, lightMat, transform, 6, 1 /* Additive */, light.Color);
+}
+
+void Renderer2D::SubmitRenderWorld(const RenderFrameData &frame)
+{
+    if (frame.HasAmbient)
+    {
+        SetAmbientGradient(frame.Ambient.SkyColor, frame.Ambient.HorizonColor, frame.Ambient.GroundColor,
+                           frame.Ambient.Intensity, frame.Ambient.HorizonHeight, frame.Ambient.HorizonSpread);
+    }
+
+    for (size_t i = 0; i < frame.Packets.Num(); ++i)
+    {
+        const RenderPacket &pkt = frame.Packets[i];
+        // RenderWorld sorts 2D packets back-to-front by world Z; flatten Z to 0 before submitting
+        // so foreground 2D layers (z > 0) are never clipped against the DX11 [0, 1] NDC near plane.
+        TEMatrix4 drawTransform = pkt.WorldTransform;
+        drawTransform.m[3][2] = 0.0f;
+        switch (pkt.Kind)
+        {
+        case ERenderPacketKind::SpriteQuad:
+            if (pkt.TextureRef)
+                DrawQuad(drawTransform, pkt.TextureRef, 1.0f, pkt.Color, static_cast<int>(pkt.SourceEntity));
+            else
+                DrawQuad(drawTransform, pkt.Color, static_cast<int>(pkt.SourceEntity));
+            break;
+        case ERenderPacketKind::SubRectQuad:
+            if (pkt.TextureRef)
+                m_Batcher.DrawQuadSubRect(drawTransform, pkt.TextureRef, pkt.Params0, pkt.Color.ToVector4(),
+                                          static_cast<int>(pkt.SourceEntity));
+            else
+                DrawQuad(drawTransform, pkt.Color, static_cast<int>(pkt.SourceEntity));
+            break;
+        case ERenderPacketKind::BoxShape:
+            DrawQuad(drawTransform, pkt.Color, static_cast<int>(pkt.SourceEntity));
+            break;
+        case ERenderPacketKind::CircleShape:
+        {
+            const TEVector2 pos(pkt.WorldTransform.m[3][0], pkt.WorldTransform.m[3][1]);
+            if (pkt.Params1.z > 0.5f)
+                DrawCircleOutline(pos, pkt.Params1.x, pkt.Params1.y, pkt.Color);
+            else
+                DrawCircle(pos, pkt.Params1.x, pkt.Color);
+            break;
+        }
+        case ERenderPacketKind::TriangleShape:
+            DrawTriangle(TEVector2(pkt.Params0.x, pkt.Params0.y), TEVector2(pkt.Params0.z, pkt.Params0.w),
+                         TEVector2(pkt.Params1.x, pkt.Params1.y), pkt.Color);
+            break;
+        case ERenderPacketKind::LineSegment:
+            DrawLine(TEVector2(pkt.Params0.x, pkt.Params0.y), TEVector2(pkt.Params0.z, pkt.Params0.w), pkt.Params1.x,
+                     pkt.Color);
+            break;
+        default:
+            break;
+        }
+    }
+
+    for (size_t i = 0; i < frame.Lights.Num(); ++i)
+    {
+        DrawLight(frame.Lights[i]);
+    }
+
+    for (size_t i = 0; i < frame.CustomCallbacks.Num(); ++i)
+    {
+        if (frame.CustomCallbacks[i])
+            frame.CustomCallbacks[i](this);
+    }
 }
 
 void Renderer2D::DrawShadow(const TEVector2 &lightPos, float lightRadius, const TEArray<TEVector2> &vertices)

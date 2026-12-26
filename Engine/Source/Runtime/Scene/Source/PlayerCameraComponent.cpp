@@ -6,12 +6,11 @@
 
 PlayerCameraComponent::PlayerCameraComponent() {}
 
-void PlayerCameraComponent::OnAttach()
+void PlayerCameraComponent::OnAttach(EntityManager *em, EntityID ownerID)
 {
-    Entity ownerEntity = GetOwnerEntity();
-    if (ownerEntity.IsValid())
+    if (em && em->IsValid(ownerID))
     {
-        auto *transform = ownerEntity.GetComponent<TransformComponent>();
+        auto *transform = em->GetComponent<TransformComponent>(ownerID);
         if (transform)
         {
             m_CurrentCameraPosition = TEVector2(transform->Transform.Position.x, transform->Transform.Position.y);
@@ -36,7 +35,7 @@ void PlayerCameraComponent::Deflect(const TEVector2 &deflectionVector, float rec
     m_DeflectionRecoverySpeed = recoverySpeed > 0.0f ? recoverySpeed : 10.0f;
 }
 
-void PlayerCameraComponent::Tick(float deltaTime)
+void PlayerCameraComponent::Tick(float deltaTime, EntityManager *em, EntityID ownerID)
 {
     if (deltaTime <= 0.0f)
         return;
@@ -45,10 +44,9 @@ void PlayerCameraComponent::Tick(float deltaTime)
 
     // 1. Follow Owner Target (with optional Deadzone)
     TEVector2 targetPos = FollowOffset;
-    Entity ownerEntity = GetOwnerEntity();
-    if (bFollowOwner && ownerEntity.IsValid())
+    if (bFollowOwner && em && em->IsValid(ownerID))
     {
-        auto *transform = ownerEntity.GetComponent<TransformComponent>();
+        auto *transform = em->GetComponent<TransformComponent>(ownerID);
         if (transform)
         {
             targetPos.x += transform->Transform.Position.x;

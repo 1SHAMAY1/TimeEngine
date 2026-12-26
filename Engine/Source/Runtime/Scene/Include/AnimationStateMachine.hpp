@@ -1,6 +1,6 @@
 #pragma once
+
 #include "PreRequisites.h"
-#include "Asset.hpp"
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "EngineTypes/TEMap.hpp"
@@ -19,8 +19,8 @@ struct AnimParameter
 {
     TEString Name;
     AnimParamType Type = AnimParamType::Float;
-    float FloatVal = 0.0f;
-    int IntVal = 0;
+    float32 FloatVal = 0.0f;
+    int32 IntVal = 0;
     bool BoolVal = false;
     bool TriggerVal = false;
     TEString StringVal;
@@ -41,8 +41,8 @@ struct AnimTransitionCondition
 {
     TEString ParameterName;
     AnimTransitionConditionOp Op = AnimTransitionConditionOp::Equal;
-    float ThresholdFloat = 0.0f;
-    int ThresholdInt = 0;
+    float32 ThresholdFloat = 0.0f;
+    int32 ThresholdInt = 0;
     bool ThresholdBool = false;
 
     bool Evaluate(const TEMap<TEString, AnimParameter> &blackboard) const
@@ -106,9 +106,9 @@ struct AnimStateTransition
 {
     TEString SourceState;
     TEString TargetState;
-    float TransitionDuration = 0.0f; // Crossfade/blend time
+    float32 TransitionDuration = 0.0f; // Crossfade/blend time
     bool HasExitTime = false;
-    float ExitTime = 1.0f; // Normalized time (0.0 - 1.0)
+    float32 ExitTime = 1.0f; // Normalized time (0.0 - 1.0)
     TEArray<AnimTransitionCondition> Conditions;
 
     bool EvaluateConditions(const TEMap<TEString, AnimParameter> &blackboard) const
@@ -128,93 +128,89 @@ struct AnimStateNode
 {
     TEString Name;
     TEString AnimationAssetPath; // FlipBook or Skeletal Animation path
-    AssetHandle AnimationHandle = 0;
-    float PlaybackSpeed = 1.0f;
+    AssetHandle AnimationHandle = NullAssetHandle;
+    float32 PlaybackSpeed = 1.0f;
     bool Loop = true;
     TEVector2 GraphPosition = {0.0f, 0.0f}; // Position in visual graph editor
 };
 
-TE_CLASS()
-class TE_API AnimationStateMachine : public Asset
+// Pure-data AnimationStateMachine asset stored directly in AssetWorld ECS chunks.
+TE_STRUCT()
+struct TE_API AnimationStateMachine
 {
-public:
     GENERATED_BODY(AnimationStateMachine)
 
+    TE_PROPERTY(DisplayName = "Name")
+    TEString Name = "NewAnimationStateMachine";
+    TE_PROPERTY(DisplayName = "Entry State")
+    TEString EntryState = "Idle";
+
+    TEArray<TEString> StateOrder;
+    TEMap<TEString, AnimStateNode> States;
+    TEArray<AnimStateTransition> Transitions;
+    TEMap<TEString, AnimParameter> Parameters;
+
     AnimationStateMachine() = default;
-    AnimationStateMachine(const TEString &name) : m_Name(name) {}
-    virtual ~AnimationStateMachine() override = default;
+    explicit AnimationStateMachine(const TEString &name) : Name(name) {}
 
-    // Asset Interface Overrides
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override { return s_AssetType; }
-    virtual const TEString &GetName() const override { return m_Name; }
-    virtual const TEString &GetHoverDescription() const override { return m_Description; }
-    virtual TEString GetDefaultIconPath() const override
-    {
-        return "Resources/Editor/Icons/Assets/Gameplay/AnimationStateMachineIcon.png";
-    }
+    const TEString &GetName() const { return Name; }
+    void SetName(const TEString &name) { Name = name; }
 
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
-    void SetName(const TEString &name) { m_Name = name; }
+    const TEString &GetEntryState() const { return EntryState; }
+    void SetEntryState(const TEString &entry) { EntryState = entry; }
 
-    const TEString &GetEntryState() const { return m_EntryState; }
-    void SetEntryState(const TEString &entry) { m_EntryState = entry; }
-
-    // State Node Management
     void AddState(const AnimStateNode &state)
     {
-        if (!m_States.Find(state.Name))
-            m_StateOrder.Add(state.Name);
-        m_States[state.Name] = state;
+        if (!States.Find(state.Name))
+            StateOrder.Add(state.Name);
+        States[state.Name] = state;
     }
     void RemoveState(const TEString &name)
     {
-        m_States.Remove(name);
-        for (size_t i = 0; i < m_StateOrder.Num(); ++i)
+        States.Remove(name);
+        for (size_t i = 0; i < StateOrder.Num(); ++i)
         {
-            if (m_StateOrder[i] == name)
+            if (StateOrder[i] == name)
             {
-                m_StateOrder.RemoveAt(i);
+                StateOrder.RemoveAt(i);
                 break;
             }
         }
     }
-    const AnimStateNode *GetState(const TEString &name) const { return m_States.Find(name); }
-    const TEMap<TEString, AnimStateNode> &GetAllStates() const { return m_States; }
-    const TEArray<TEString> &GetStateOrder() const { return m_StateOrder; }
+    const AnimStateNode *GetState(const TEString &name) const { return States.Find(name); }
+    const TEMap<TEString, AnimStateNode> &GetAllStates() const { return States; }
+    const TEArray<TEString> &GetStateOrder() const { return StateOrder; }
 
     TEString GetNextStateName(const TEString &currentState) const
     {
-        if (m_StateOrder.IsEmpty())
+        if (StateOrder.IsEmpty())
             return currentState;
-        for (size_t i = 0; i < m_StateOrder.Num(); ++i)
+        for (size_t i = 0; i < StateOrder.Num(); ++i)
         {
-            if (m_StateOrder[i] == currentState)
-                return m_StateOrder[(i + 1) % m_StateOrder.Num()];
+            if (StateOrder[i] == currentState)
+                return StateOrder[(i + 1) % StateOrder.Num()];
         }
-        return m_StateOrder[0];
+        return StateOrder[0];
     }
 
     TEString GetPrevStateName(const TEString &currentState) const
     {
-        if (m_StateOrder.IsEmpty())
+        if (StateOrder.IsEmpty())
             return currentState;
-        for (size_t i = 0; i < m_StateOrder.Num(); ++i)
+        for (size_t i = 0; i < StateOrder.Num(); ++i)
         {
-            if (m_StateOrder[i] == currentState)
-                return m_StateOrder[(i + m_StateOrder.Num() - 1) % m_StateOrder.Num()];
+            if (StateOrder[i] == currentState)
+                return StateOrder[(i + StateOrder.Num() - 1) % StateOrder.Num()];
         }
-        return m_StateOrder[0];
+        return StateOrder[0];
     }
 
-    // Transition Management
-    void AddTransition(const AnimStateTransition &trans) { m_Transitions.Add(trans); }
-    const TEArray<AnimStateTransition> &GetTransitions() const { return m_Transitions; }
+    void AddTransition(const AnimStateTransition &trans) { Transitions.Add(trans); }
+    const TEArray<AnimStateTransition> &GetTransitions() const { return Transitions; }
 
-    // Parameters / Blackboard
-    void SetFloat(const TEString &name, float val)
+    void SetFloat(const TEString &name, float32 val)
     {
-        auto *p = m_Parameters.Find(name);
+        auto *p = Parameters.Find(name);
         if (p)
         {
             p->FloatVal = val;
@@ -226,13 +222,13 @@ public:
             param.Name = name;
             param.Type = AnimParamType::Float;
             param.FloatVal = val;
-            m_Parameters[name] = param;
+            Parameters[name] = param;
         }
     }
 
-    void SetInt(const TEString &name, int val)
+    void SetInt(const TEString &name, int32 val)
     {
-        auto *p = m_Parameters.Find(name);
+        auto *p = Parameters.Find(name);
         if (p)
         {
             p->IntVal = val;
@@ -244,13 +240,13 @@ public:
             param.Name = name;
             param.Type = AnimParamType::Int;
             param.IntVal = val;
-            m_Parameters[name] = param;
+            Parameters[name] = param;
         }
     }
 
     void SetBool(const TEString &name, bool val)
     {
-        auto *p = m_Parameters.Find(name);
+        auto *p = Parameters.Find(name);
         if (p)
         {
             p->BoolVal = val;
@@ -262,13 +258,13 @@ public:
             param.Name = name;
             param.Type = AnimParamType::Bool;
             param.BoolVal = val;
-            m_Parameters[name] = param;
+            Parameters[name] = param;
         }
     }
 
     void SetString(const TEString &name, const TEString &val)
     {
-        auto *p = m_Parameters.Find(name);
+        auto *p = Parameters.Find(name);
         if (p)
         {
             p->StringVal = val;
@@ -280,37 +276,37 @@ public:
             param.Name = name;
             param.Type = AnimParamType::String;
             param.StringVal = val;
-            m_Parameters[name] = param;
+            Parameters[name] = param;
         }
     }
 
-    float GetFloat(const TEString &name, float fallback = 0.0f) const
+    float32 GetFloat(const TEString &name, float32 fallback = 0.0f) const
     {
-        const auto *p = m_Parameters.Find(name);
+        const auto *p = Parameters.Find(name);
         return (p && p->Type == AnimParamType::Float) ? p->FloatVal : fallback;
     }
 
-    int GetInt(const TEString &name, int fallback = 0) const
+    int32 GetInt(const TEString &name, int32 fallback = 0) const
     {
-        const auto *p = m_Parameters.Find(name);
+        const auto *p = Parameters.Find(name);
         return (p && p->Type == AnimParamType::Int) ? p->IntVal : fallback;
     }
 
     bool GetBool(const TEString &name, bool fallback = false) const
     {
-        const auto *p = m_Parameters.Find(name);
+        const auto *p = Parameters.Find(name);
         return (p && p->Type == AnimParamType::Bool) ? p->BoolVal : fallback;
     }
 
     TEString GetString(const TEString &name, const TEString &fallback = "") const
     {
-        const auto *p = m_Parameters.Find(name);
+        const auto *p = Parameters.Find(name);
         return (p && p->Type == AnimParamType::String) ? p->StringVal : fallback;
     }
 
     void SetTrigger(const TEString &name)
     {
-        auto *p = m_Parameters.Find(name);
+        auto *p = Parameters.Find(name);
         if (p)
         {
             p->TriggerVal = true;
@@ -322,33 +318,24 @@ public:
             param.Name = name;
             param.Type = AnimParamType::Trigger;
             param.TriggerVal = true;
-            m_Parameters[name] = param;
+            Parameters[name] = param;
         }
     }
 
     void ResetTrigger(const TEString &name)
     {
-        auto *p = m_Parameters.Find(name);
+        auto *p = Parameters.Find(name);
         if (p && p->Type == AnimParamType::Trigger)
             p->TriggerVal = false;
     }
 
-    const TEMap<TEString, AnimParameter> &GetParameters() const { return m_Parameters; }
+    const TEMap<TEString, AnimParameter> &GetParameters() const { return Parameters; }
 
-    // Core Solver Step
-    TEString EvaluateNextState(const TEString &currentState, float normalizedTime);
+    TEString EvaluateNextState(const TEString &currentState, float32 normalizedTime);
 
-    bool SaveToFile(const TEString &filePath);
-    bool LoadFromFile(const TEString &filePath);
+    bool SaveToFile(const TEString &filePath) const { return SaveToFile(*this, filePath); }
+    bool LoadFromFile(const TEString &filePath) { return LoadFromFile(*this, filePath); }
 
-protected:
-    inline static const TEString s_AssetType = "AnimationStateMachine";
-    AssetHandle m_Handle = 0;
-    TEString m_Name = "NewAnimationStateMachine";
-    TEString m_Description = "Animation State Machine Asset";
-    TEString m_EntryState = "Idle";
-    TEArray<TEString> m_StateOrder;
-    TEMap<TEString, AnimStateNode> m_States;
-    TEArray<AnimStateTransition> m_Transitions;
-    TEMap<TEString, AnimParameter> m_Parameters;
+    static bool SaveToFile(const AnimationStateMachine &asset, const TEString &filePath);
+    static bool LoadFromFile(AnimationStateMachine &outAsset, const TEString &filePath);
 };

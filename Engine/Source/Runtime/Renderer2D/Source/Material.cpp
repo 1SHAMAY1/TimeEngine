@@ -1,12 +1,12 @@
 #include "PreRequisites.h"
 #include "Material.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "MaterialLibrary.hpp"
 #include "MaterialSerializer.hpp"
 #include "ShaderLibrary.hpp"
 #include "Utils/TEFileSystem.hpp"
-
-TE_REGISTER_ASSET(Material)
 
 Material::Material() : m_Shader(nullptr), m_BaseColor(TEColor::White()) { RebuildSortKey(); }
 
@@ -322,23 +322,6 @@ void Material::ApplyUniforms(float32 timeSeconds)
     m_DirtyMask = 0;
 }
 
-TERef<Asset> Material::Clone() const
-{
-    auto copy = CreateRef<Material>(m_Shader);
-    copy->m_Name = m_Name;
-    copy->m_ShaderPath = m_ShaderPath;
-    copy->m_Domain = m_Domain;
-    copy->m_EvalMode = m_EvalMode;
-    copy->m_RenderState = m_RenderState;
-    copy->m_BaseColor = m_BaseColor;
-    copy->m_Params = m_Params;
-    copy->m_ModulePaths = m_ModulePaths;
-    copy->m_CollectionPaths = m_CollectionPaths;
-    copy->m_TScriptSource = m_TScriptSource;
-    copy->MarkAllDirty();
-    return copy;
-}
-
 bool Material::LoadFromFile(const TEString &path)
 {
     auto self = TERef<Material>(this, [](Material *) {});
@@ -346,7 +329,7 @@ bool Material::LoadFromFile(const TEString &path)
     return serializer.Deserialize(path);
 }
 
-void Material::OnContentBrowserCreate(const TEString &path)
+void Material::CreateDefaultOnDisk(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "Mat_NewMaterial";
@@ -364,3 +347,59 @@ void Material::OnContentBrowserCreate(const TEString &path)
     MaterialSerializer serializer(newMaterial);
     serializer.Serialize(finalPath);
 }
+
+static AssetTypeDescriptor MakeMaterialAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "Material";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<Material>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Core/MaterialIcon.png";
+    desc.DefaultHoverDescription = "Core Material Asset (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto mat = CreateRef<Material>();
+        if (!mat->LoadFromFile(path))
+            return false;
+        mat->SetHandle(h);
+        w.SetPayloadRef<Material>(h, mat);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto mat = w.GetPayloadRef<Material>(h);
+        if (!mat)
+            return false;
+        MaterialSerializer serializer(mat);
+        return serializer.Serialize(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcMat = w.GetPayloadRef<Material>(src);
+        if (!srcMat)
+            return false;
+        auto copy = CreateRef<Material>(srcMat->GetShader());
+        *copy = *srcMat;
+        copy->SetHandle(dst);
+        copy->MarkAllDirty();
+        w.SetPayloadRef<Material>(dst, copy);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto mat = CreateRef<Material>(nullptr);
+        mat->SetName(name.IsEmpty() ? "Unnamed Material" : name);
+        mat->SetHandle(h);
+        w.SetPayloadRef<Material>(h, mat);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    {
+        Material::CreateDefaultOnDisk(path);
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(Material, MakeMaterialAssetDescriptor())

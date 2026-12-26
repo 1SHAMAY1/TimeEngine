@@ -6,7 +6,7 @@
 void UpdateStateTreeSystem(EntityManager &manager, float dt)
 {
     ComponentQuery<StateTreeComponent> stQuery(manager);
-    stQuery.ForEach([dt](EntityID, StateTreeComponent &st) { st.Tick(dt); });
+    stQuery.ForEach([&manager, dt](EntityID id, StateTreeComponent &st) { st.Tick(dt, &manager, id); });
 }
 
 // Rate-limited to 10 Hz via Ticker for deterministic AI evaluation

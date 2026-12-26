@@ -64,17 +64,18 @@ void STMoveToEntityTask::EnterState(Entity agent)
             auto em = agent.GetEntityManager();
             if (em)
             {
-                auto tags = em->GetAllComponents<TagComponent>();
-                for (auto *tagComp : tags)
-                {
-                    if (tagComp && tagComp->Tag == TargetEntityName)
+                bool found = false;
+                ComponentQuery<TagComponent> tagQuery(*em);
+                tagQuery.ForEach(
+                    [&](EntityID id, TagComponent &tagComp)
                     {
-                        EntityID entId = tagComp->GetOwner();
-                        TargetEntityID = entId;
-                        nav->SetTargetEntity(entId);
-                        break;
-                    }
-                }
+                        if (!found && tagComp.Tag == TargetEntityName)
+                        {
+                            TargetEntityID = id;
+                            nav->SetTargetEntity(id);
+                            found = true;
+                        }
+                    });
             }
         }
     }

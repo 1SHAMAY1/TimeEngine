@@ -17,28 +17,28 @@ TEArray<TEString> &GetActiveInstantiationStack()
 }
 } // namespace
 
-void SubSceneComponent::OnAttach()
+void SubSceneComponent::OnAttach(EntityManager *em, EntityID ownerID)
 {
     if (bAutoLoad && !ScenePath.IsEmpty() && !IsInstantiated())
     {
-        Instantiate();
+        Instantiate(em, ownerID);
     }
 }
 
-void SubSceneComponent::OnDetach() { ClearInstance(); }
+void SubSceneComponent::OnDetach(EntityManager *em, EntityID) { ClearInstance(em); }
 
-void SubSceneComponent::OnPropertyChanged(const TEString &propertyName)
+void SubSceneComponent::OnPropertyChanged(EntityManager *em, EntityID ownerID, const TEString &propertyName)
 {
     if (propertyName == "ScenePath" && bAutoLoad)
     {
         if (!ScenePath.IsEmpty())
-            Reload();
+            Reload(em, ownerID);
         else
-            ClearInstance();
+            ClearInstance(em);
     }
 }
 
-bool SubSceneComponent::Instantiate()
+bool SubSceneComponent::Instantiate(EntityManager *em, EntityID ownerID)
 {
     if (ScenePath.IsEmpty())
         return false;
@@ -59,17 +59,15 @@ bool SubSceneComponent::Instantiate()
         }
     }
 
-    Entity owner = GetOwnerEntity();
-    EntityManager *em = owner.GetEntityManager();
     TERef<Scene> activeScene = SceneManager::Get().GetActiveScene();
     if (!em || !activeScene)
         return false;
 
-    ClearInstance();
+    ClearInstance(em);
 
     stack.Add(ScenePath);
     SceneSerializer serializer(activeScene);
-    bool ok = serializer.DeserializeInto(ScenePath, owner.GetID(), m_SpawnedRoots, m_AllSpawnedEntities);
+    bool ok = serializer.DeserializeInto(ScenePath, ownerID, m_SpawnedRoots, m_AllSpawnedEntities);
     if (!stack.IsEmpty())
     {
         stack.RemoveAt(stack.Num() - 1);
@@ -92,10 +90,8 @@ bool SubSceneComponent::Instantiate()
     return true;
 }
 
-void SubSceneComponent::ClearInstance()
+void SubSceneComponent::ClearInstance(EntityManager *em)
 {
-    Entity owner = GetOwnerEntity();
-    EntityManager *em = owner.GetEntityManager();
     if (!em)
     {
         m_SpawnedRoots.Clear();
@@ -103,18 +99,11 @@ void SubSceneComponent::ClearInstance()
         return;
     }
 
-    if (auto *ownerTC = em->GetComponent<TransformComponent>(owner.GetID()))
+    for (EntityID rootID : m_SpawnedRoots)
     {
-        for (EntityID rootID : m_SpawnedRoots)
+        if (em->IsValid(rootID))
         {
-            for (size_t i = 0; i < ownerTC->Children.Num(); ++i)
-            {
-                if (ownerTC->Children[i] == rootID)
-                {
-                    ownerTC->Children.RemoveAt(i);
-                    break;
-                }
-            }
+            TETransformHierarchyUnlinkChild(*em, rootID);
         }
     }
 
@@ -130,8 +119,8 @@ void SubSceneComponent::ClearInstance()
     m_AllSpawnedEntities.Clear();
 }
 
-bool SubSceneComponent::Reload()
+bool SubSceneComponent::Reload(EntityManager *em, EntityID ownerID)
 {
-    ClearInstance();
-    return Instantiate();
+    ClearInstance(em);
+    return Instantiate(em, ownerID);
 }

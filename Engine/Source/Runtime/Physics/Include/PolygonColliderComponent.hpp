@@ -1,36 +1,48 @@
 #pragma once
-#include "CollisionComponent.hpp"
+#include "CollisionTypes.hpp"
 #include "ComponentRegistry.hpp"
 #include "Renderer2D.hpp"
 
-TE_CLASS(Component, DisplayName = "Polygon Collider Component")
-class PolygonColliderComponent : public CollisionComponent
+TE_CLASS(Component, DisplayName = "Polygon Collider Component", Category = "Physics & Collisions")
+class PolygonColliderComponent
 {
 public:
     GENERATED_BODY(PolygonColliderComponent)
+    TE_EVENT_VISIBLE(TScriptEventType::CollisionEvent)
 
-    TE_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
+    ColliderHeader Collider;
+
+    TE_PROPERTY(DisplayName = "Is Static", Category = "Collision")
+    bool isStatic = false;
+
+    TE_PROPERTY(DisplayName = "Is Trigger", Category = "Collision")
+    bool isTrigger = false;
+
+    TE_PROPERTY(DisplayName = "Offset", Category = "Collision")
+    TEVector2 Offset = TEVector2(0.0f, 0.0f);
+
+    TE_PROPERTY(DisplayName = "Show Debug Outline", Category = "Collision")
+    bool bShowDebugOutline = true;
 
     TEArray<TEVector2> Vertices;
 
-    PolygonColliderComponent() { shape.type = CollisionType::Polygon; }
+    PolygonColliderComponent() { Collider.shape.type = CollisionType::Polygon; }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
-    virtual void OnUpdateShape(const TEMatrix4 &worldTransform) override
+    void OnUpdateShape(const TEMatrix4 &worldTransform)
     {
-        shape.polygon.points.Clear();
+        Collider.shape.polygon.points.Clear();
         for (const auto &v : Vertices)
         {
             TEVector4 p = worldTransform * TEVector4(v.x + Offset.x, v.y + Offset.y, 0.0f, 1.0f);
-            shape.polygon.points.Add({p.x, p.y});
+            Collider.shape.polygon.points.Add({p.x, p.y});
         }
     }
 
-    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
-                          const TERef<class Material> &material) const override
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
+                  const TERef<class Material> &material) const
     {
-        if (!renderer || Vertices.Num() < 2)
+        (void)material;
+        if (!renderer || !TECollisionDebug::ShouldDrawOutlines() || !bShowDebugOutline || Vertices.Num() < 2)
             return;
         const float kThickness = 0.03f;
         TEColor col = isTrigger ? TEColor(1.0f, 0.85f, 0.15f, 0.90f) : TEColor(0.20f, 0.95f, 0.35f, 0.90f);
@@ -46,7 +58,3 @@ public:
     }
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(PolygonColliderComponent, "Polygon Collider 2D", "Physics & Collisions",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<PolygonColliderComponent>(id); })
-#endif

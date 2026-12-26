@@ -2,9 +2,12 @@
 #include "Texture.hpp"
 #include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "RendererContext.hpp"
 #include "TextureSerializer.hpp"
+#include "Time/Instrumentor.hpp"
 #include "Utils/TEFileSystem.hpp"
 
 #ifdef TE_SUPPORT_DIRECTX11
@@ -26,8 +29,6 @@
 #ifdef TE_SUPPORT_METAL
 #include "Renderer/Metal/MetalTexture.hpp"
 #endif
-
-TE_REGISTER_ASSET(Texture)
 
 static const void *ApplyPremultipliedAlphaIfNeeded(uint32_t width, uint32_t height, uint32_t channels, const void *data,
                                                    bool premultiply, TEArray<uint8> &outBuffer)
@@ -62,7 +63,6 @@ bool Texture::LoadFromFile(const TEString &path)
     else if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".tga")
     {
         m_FilePath = path;
-        m_Handle = AssetRegistry::RegisterPath(path);
         m_Name = path.GetStem();
         return LoadImageSource(path);
     }
@@ -85,7 +85,6 @@ Texture::Texture(uint32_t width, uint32_t height, const void *data)
 Texture::Texture(const TEString &path)
     : m_FilePath(path), m_RendererID(0), m_NativeSRV(nullptr), m_NativeTexture(nullptr)
 {
-    m_Handle = AssetRegistry::RegisterPath(path);
     m_Name = path.GetStem();
 
     if (path.GetExtension().Equals(".teasset", ESearchCase::IgnoreCase))
@@ -100,8 +99,20 @@ Texture::Texture(const TEString &path)
     }
 }
 
+static int64 CalcTextureByteSize(uint32 width, uint32 height, uint32 channels)
+{
+    return TECast<int64>(width) * TECast<int64>(height) * TECast<int64>(channels);
+}
+
 bool Texture::CreateFromMemory(uint32_t width, uint32_t height, uint32_t channels, const void *data)
 {
+    if (m_RendererID != 0 || m_NativeSRV != nullptr || m_NativeTexture != nullptr)
+    {
+        const int64 prevBytes = CalcTextureByteSize(m_Width, m_Height, m_Channels);
+        if (prevBytes > 0)
+            TE_PROFILE_MEMORY("RHI::Textures", -prevBytes);
+    }
+
     m_Width = width;
     m_Height = height;
     m_Channels = channels;
@@ -148,13 +159,23 @@ bool Texture::CreateFromMemory(uint32_t width, uint32_t height, uint32_t channel
     }
 
     UpdateGPUParameters();
+    if (m_RendererID != 0 || m_NativeSRV != nullptr || m_NativeTexture != nullptr)
+    {
+        const int64 bytes = CalcTextureByteSize(m_Width, m_Height, m_Channels);
+        if (bytes > 0)
+            TE_PROFILE_MEMORY("RHI::Textures", bytes);
+    }
     return true;
 }
 
 bool Texture::LoadImageSource(const TEString &path)
 {
+    TE_PROFILE_CATEGORY("Asset", "Texture::LoadImageSource");
     if (path.empty())
         return false;
+
+    const bool hadGpuAlloc = (m_RendererID != 0 || m_NativeSRV != nullptr || m_NativeTexture != nullptr);
+    const int64 prevBytes = hadGpuAlloc ? CalcTextureByteSize(m_Width, m_Height, m_Channels) : 0;
 
     // Destroy prior GPU resources
     if (m_NativeSRV || m_NativeTexture)
@@ -195,6 +216,9 @@ bool Texture::LoadImageSource(const TEString &path)
         m_NativeTexture = nullptr;
     }
 #endif
+
+    if (prevBytes > 0)
+        TE_PROFILE_MEMORY("RHI::Textures", -prevBytes);
 
     m_FilePath = path;
 
@@ -250,6 +274,12 @@ bool Texture::LoadImageSource(const TEString &path)
         }
 
         UpdateGPUParameters();
+        if (m_RendererID != 0 || m_NativeSRV != nullptr || m_NativeTexture != nullptr)
+        {
+            const int64 bytes = CalcTextureByteSize(m_Width, m_Height, m_Channels);
+            if (bytes > 0)
+                TE_PROFILE_MEMORY("RHI::Textures", bytes);
+        }
         return true;
     }
     else
@@ -337,6 +367,12 @@ void Texture::UpdateGPUParameters()
 
 Texture::~Texture()
 {
+    if (m_RendererID != 0 || m_NativeSRV != nullptr || m_NativeTexture != nullptr)
+    {
+        const int64 bytes = CalcTextureByteSize(m_Width, m_Height, m_Channels);
+        if (bytes > 0)
+            TE_PROFILE_MEMORY("RHI::Textures", -bytes);
+    }
 #ifdef TE_SUPPORT_DIRECTX11
     if (m_NativeSRV || m_NativeTexture)
     {
@@ -439,12 +475,12 @@ void Texture::Unbind() const
     }
 }
 
-void Texture::OnContentBrowserCreate(const TEString &path)
+void Texture::CreateDefaultOnDisk(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "NewTexture";
     TEString finalPath = path / (baseName + ".teasset");
-    int counter = 1;
+    int32 counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
         finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
@@ -453,7 +489,7 @@ void Texture::OnContentBrowserCreate(const TEString &path)
     TEString texName = finalPath.GetStem();
     TEString pngPath = path / (texName + ".png");
 
-    uint32_t whitePixel = 0xFFFFFFFF;
+    uint32 whitePixel = 0xFFFFFFFF;
     if (!AssetManager::ExportImagePNG(pngPath, 1, 1, 4, &whitePixel))
     {
         TE_CORE_ERROR("Failed to write blank PNG for Texture at {0}", pngPath.c_str());
@@ -500,3 +536,67 @@ bool Texture::Reimport(const TEString &assetPath)
     TextureSerializer serializer(self);
     return serializer.Deserialize(assetPath);
 }
+
+static AssetTypeDescriptor MakeTextureAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "Texture2D";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<Texture>>();
+    desc.SupportedImportExts = {".png", ".jpg", ".jpeg", ".bmp", ".tga"};
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/2D/TextureIcon.png";
+    desc.DefaultHoverDescription = "TimeEngine 2D GPU Texture Asset (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto tex = CreateRef<Texture>();
+        if (!tex->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<Texture>(h, tex);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto tex = w.GetPayloadRef<Texture>(h);
+        if (!tex)
+            return false;
+        TextureSerializer serializer(tex);
+        return serializer.Serialize(path);
+    };
+    desc.ImportFn = [](AssetWorld &, const TEString &srcPath, const AssetImportConfig &config,
+                       const TEString &dstPath) -> bool
+    {
+        Texture tex;
+        return tex.ImportFromSource(srcPath, config, dstPath);
+    };
+    desc.ReimportFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto tex = w.GetPayloadRef<Texture>(h);
+        if (!tex)
+        {
+            tex = CreateRef<Texture>();
+            w.SetPayloadRef<Texture>(h, tex);
+        }
+        return tex->Reimport(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle, AssetHandle dst) -> bool
+    {
+        w.SetPayloadRef<Texture>(dst, CreateRef<Texture>());
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto tex = CreateRef<Texture>();
+        tex->SetName(name.IsEmpty() ? "NewTexture" : name);
+        w.SetPayloadRef<Texture>(h, tex);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    {
+        Texture::CreateDefaultOnDisk(path);
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(Texture2D, MakeTextureAssetDescriptor())

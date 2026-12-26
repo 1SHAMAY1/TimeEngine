@@ -1,11 +1,10 @@
 #pragma once
 
 #include "RenderBatcher.hpp"
+#include "RenderPackets.hpp"
 #include "Renderer.hpp"
 #include "Texture.hpp"
 #include "MathUtils.hpp"
-
-class LightComponent;
 
 struct QuadVertex
 {
@@ -76,7 +75,8 @@ public:
                       const TEColor &color = TEColor::White());
     void DrawCircle(const TEVector2 &center, float radius, const TEColor &color = TEColor::White());
     void DrawLine(const TEVector2 &p1, const TEVector2 &p2, float thickness, const TEColor &color);
-    void DrawLight(const class LightComponent &light, const TEVector2 &position, float rotation = 0.0f);
+    void DrawLight(const RenderLightData &light);
+    void SubmitRenderWorld(const RenderFrameData &frame);
     void DrawShadow(const TEVector2 &lightPos, float lightRadius, const TEArray<TEVector2> &vertices);
     void SetAmbientLight(const TEColor &color, float intensity);
     void SetAmbientGradient(const TEColor &sky, const TEColor &horizon, const TEColor &ground, float intensity = 1.0f,

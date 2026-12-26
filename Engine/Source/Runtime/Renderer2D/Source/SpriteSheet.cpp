@@ -5,11 +5,11 @@
 #include "Texture.hpp"
 #include "AssetRegistry.hpp"
 #include "AssetManager.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Utils/TEFileSystem.hpp"
 
 #include "Project/Project.hpp"
-
-TE_REGISTER_ASSET(SpriteSheet)
 
 bool SpriteSheet::LoadFromFile(const TEString &path)
 {
@@ -158,12 +158,12 @@ void SpriteSheet::RemoveAnimation(size_t index)
     }
 }
 
-void SpriteSheet::OnContentBrowserCreate(const TEString &path)
+void SpriteSheet::CreateDefaultOnDisk(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "NewSpriteSheet";
     TEString finalPath = path / (baseName + ".teasset");
-    int counter = 1;
+    int32 counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
         finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
@@ -181,3 +181,47 @@ void SpriteSheet::OnContentBrowserCreate(const TEString &path)
         TE_CORE_ERROR("Failed to serialize and create SpriteSheet at {0}", finalPath.c_str());
     }
 }
+
+static AssetTypeDescriptor MakeSpriteSheetAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "SpriteSheet";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<SpriteSheet>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/2D/SpriteSheetIcon.png";
+    desc.DefaultHoverDescription = "TimeEngine 2D SpriteSheet Asset (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto sheet = CreateRef<SpriteSheet>();
+        if (!sheet->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<SpriteSheet>(h, sheet);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto sheet = w.GetPayloadRef<SpriteSheet>(h);
+        return sheet && sheet->SaveToFile(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle, AssetHandle dst) -> bool
+    {
+        w.SetPayloadRef<SpriteSheet>(dst, CreateRef<SpriteSheet>());
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto sheet = CreateRef<SpriteSheet>();
+        sheet->SetName(name.IsEmpty() ? "New Sprite Sheet" : name);
+        w.SetPayloadRef<SpriteSheet>(h, sheet);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    {
+        SpriteSheet::CreateDefaultOnDisk(path);
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(SpriteSheet, MakeSpriteSheetAssetDescriptor())

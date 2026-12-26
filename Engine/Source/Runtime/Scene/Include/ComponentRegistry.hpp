@@ -1,12 +1,15 @@
 #pragma once
 #include "TimeGUI.hpp"
+#include "MathUtils.hpp"
+#include "TScriptMacros.hpp"
 #include "EngineTypes/TEFunction.hpp"
 #include "EngineTypes/TEPlumbing.hpp"
+#include "ECS/ComponentTypeID.hpp"
 #include "Reflection/TETypeIds.hpp"
 
 // Out-of-line bridges into TEReflectionRegistry (defined in EntityManager.cpp) to avoid circular includes.
-TE_API void TEBridgeRegisterEnum(const TEString &name, const TEArray<TEPair<TEString, int>> &values, bool isBitmask,
-                                 bool isPlugin);
+TE_API bool TEBridgeGetEnumMetadata(const TEString &name, TEArray<TEPair<TEString, int>> &outValues,
+                                     bool &outIsBitmask);
 TE_API void TEBridgeRegisterComponent(const TEString &className, size_t sizeBytes, bool isPlugin);
 TE_API void TEBridgeRegisterComponentProperty(const TEString &className, const TEString &propName,
                                               const TEString &displayName, const TEString &typeName, size_t sizeBytes,
@@ -17,8 +20,9 @@ TE_API void TEBridgeRegisterComponentProperty(const TEString &className, const T
 
 template <typename T> struct TEPropertyDrawer;
 
-class TComponent;
 class EntityManager;
+class Renderer2D;
+class Material;
 using EntityID = uint64_t;
 
 using PropertyDrawFunc = TEFunction<bool(void *, const TEString &)>;
@@ -35,29 +39,101 @@ struct PropertyMetadata
     TEFunction<void(void *, const TEString &)> DeserializeFunc = nullptr;
 };
 
-using ComponentFactory = TEFunction<TComponent *(EntityManager *, EntityID)>;
+using ComponentFactory = TEFunction<void *(EntityManager *, EntityID)>;
+using InspectorDrawerFn = TEFunction<void(EntityManager *, EntityID, void *)>;
+using PropertyChangedFn = TEFunction<void(EntityManager *, EntityID, void *, const TEString &)>;
+using ComponentRenderFn =
+    TEFunction<void(const void *, Renderer2D *, const TEMatrix4 &, const TERef<Material> &)>;
 
-// Factory that is given the newly created entity and can add / configure any components
-using EntityPresetFactory = TEFunction<void(EntityID, EntityManager *)>;
-
-struct EntityPreset
+struct GeometryProviderOps
 {
-    TEString Name;     // Display name in the menu (e.g. "Point Light")
-    TEString Category; // Optional category header (e.g. "Lights", "Shapes")
-    EntityPresetFactory Create;
-    TEString OwnerPlugin;
+    TEFunction<TEArray<TEVector2>(const void *, const TEMatrix4 &)> GetWorldVertices;
+    TEFunction<bool(const void *, const TEMatrix4 &, const TEVector2 &)> ContainsPoint;
+    TEFunction<bool(const void *)> CastsOcclusionShadow;
 };
+
+struct SerializeHookOps
+{
+    TEFunction<void(const void *, TEString &)> CustomSerialize;
+    TEFunction<void(void *, const TEArray<TEString> &)> CustomDeserialize;
+};
+
+struct LifecycleOps
+{
+    TEFunction<void(EntityManager *, EntityID, void *)> OnInit;
+    TEFunction<void(EntityManager *, EntityID, void *)> OnAttach;
+    TEFunction<void(EntityManager *, EntityID, void *)> OnDetach;
+};
+
+inline bool TEGeometryPolygonContainsPoint(const TEArray<TEVector2> &vertices, const TEVector2 &point)
+{
+    if (vertices.Num() < 3)
+        return false;
+
+    bool inside = false;
+    const size_t n = vertices.Num();
+    for (size_t i = 0, j = n - 1; i < n; j = i++)
+    {
+        const float xi = vertices[i].x, yi = vertices[i].y;
+        const float xj = vertices[j].x, yj = vertices[j].y;
+
+        const bool intersect = ((yi > point.y) != (yj > point.y)) &&
+                               (point.x < (xj - xi) * (point.y - yi) / (yj - yi + 0.0000001f) + xi);
+        if (intersect)
+            inside = !inside;
+    }
+    return inside;
+}
 
 struct ComponentMetadata
 {
+    ComponentID ID = NullComponentID;
     TEString ClassName;
     TEString DisplayName;
     ComponentFactory Factory;
     TEArray<PropertyMetadata> Properties;
-    size_t TypeHashCode = typeid(void).hash_code();
+    uint64 TypeHash = 0;
     bool IsInternal = false; // If true, hidden from Hierarchy component tree (shown in Properties only)
     TEString Category = "General";
     TEString OwnerPlugin;
+
+    // Pure-data ECS side-table callbacks (zero virtuals on component structs)
+    InspectorDrawerFn InspectorDrawer;
+    PropertyChangedFn OnPropertyChanged;
+    GeometryProviderOps GeometryOps;
+    SerializeHookOps SerializeHooks;
+    LifecycleOps Lifecycle;
+    ComponentRenderFn OnRender;
+};
+
+class ComponentInterfaceRegistry
+{
+public:
+    template <typename InterfaceT, typename CompT> void Register(const InterfaceT *vtable)
+    {
+        const uint64 ifaceID = ComponentTypeID::GetTypeHash<InterfaceT>();
+        const ComponentID compID = ComponentTypeID::Get<CompT>();
+        m_Interfaces[ifaceID][compID] = static_cast<const void *>(vtable);
+    }
+
+    template <typename InterfaceT> [[nodiscard]] const InterfaceT *Find(ComponentID compID) const
+    {
+        const uint64 ifaceID = ComponentTypeID::GetTypeHash<InterfaceT>();
+        const auto *byComp = m_Interfaces.Find(ifaceID);
+        if (!byComp)
+            return nullptr;
+        const auto *entry = byComp->Find(compID);
+        return entry ? static_cast<const InterfaceT *>(*entry) : nullptr;
+    }
+
+    void UnregisterComponent(ComponentID compID)
+    {
+        for (auto &pair : m_Interfaces)
+            pair.second.Remove(compID);
+    }
+
+private:
+    TEMap<uint64, TEMap<ComponentID, const void *>> m_Interfaces;
 };
 
 struct EnumMetadata
@@ -75,17 +151,28 @@ public:
     template <typename T> bool RegisterComponent(const TEString &className, const TEString &displayName);
 
     bool RegisterCustomComponent(const TEString &className, const TEString &displayName, ComponentFactory factory,
-                                 size_t typeHashCode = 0, const TEString &explicitOwnerPlugin = "")
+                                 uint64 typeHash = 0, const TEString &explicitOwnerPlugin = "",
+                                 ComponentID explicitID = NullComponentID)
     {
         TEString owner = explicitOwnerPlugin.IsEmpty() ? m_CurrentOwnerPlugin : explicitOwnerPlugin;
         auto &meta = m_Components[className];
         meta.ClassName = className;
         meta.DisplayName = displayName;
         meta.Factory = TEMove(factory);
-        if (typeHashCode != 0)
+        if (explicitID != NullComponentID)
         {
-            meta.TypeHashCode = typeHashCode;
-            m_TypeToName[typeHashCode] = className;
+            meta.ID = explicitID;
+            m_IDToName[explicitID] = className;
+        }
+        else if (meta.ID == NullComponentID)
+        {
+            meta.ID = ComponentTypeID::Intern(TEStringView(className.c_str(), className.Length()));
+            m_IDToName[meta.ID] = className;
+        }
+        if (typeHash != 0)
+        {
+            meta.TypeHash = typeHash;
+            m_TypeToName[typeHash] = className;
         }
         meta.OwnerPlugin = owner;
         return true;
@@ -110,21 +197,52 @@ public:
         for (size_t i = 0; i < toRemove.Num(); ++i)
         {
             const ComponentMetadata *meta = m_Components.Find(toRemove[i]);
-            if (meta && meta->TypeHashCode != 0)
+            if (meta)
             {
-                m_TypeToName.Remove(meta->TypeHashCode);
+                if (meta->TypeHash != 0)
+                    m_TypeToName.Remove(meta->TypeHash);
+                if (meta->ID != NullComponentID)
+                {
+                    m_IDToName.Remove(meta->ID);
+                    m_Interfaces.UnregisterComponent(meta->ID);
+                }
             }
             m_Components.Remove(toRemove[i]);
         }
-
-        for (size_t i = m_EntityPresets.Num(); i > 0; --i)
-        {
-            if (m_EntityPresets[i - 1].OwnerPlugin == pluginName)
-            {
-                m_EntityPresets.RemoveAt(i - 1);
-            }
-        }
     }
+
+    void RegisterInspectorDrawer(const TEString &className, InspectorDrawerFn fn)
+    {
+        m_Components[className].InspectorDrawer = TEMove(fn);
+    }
+
+    void RegisterPropertyChanged(const TEString &className, PropertyChangedFn fn)
+    {
+        m_Components[className].OnPropertyChanged = TEMove(fn);
+    }
+
+    void RegisterGeometryOps(const TEString &className, GeometryProviderOps ops)
+    {
+        m_Components[className].GeometryOps = TEMove(ops);
+    }
+
+    void RegisterSerializeHooks(const TEString &className, SerializeHookOps ops)
+    {
+        m_Components[className].SerializeHooks = TEMove(ops);
+    }
+
+    void RegisterLifecycleOps(const TEString &className, LifecycleOps ops)
+    {
+        m_Components[className].Lifecycle = TEMove(ops);
+    }
+
+    void RegisterRenderFn(const TEString &className, ComponentRenderFn fn)
+    {
+        m_Components[className].OnRender = TEMove(fn);
+    }
+
+    ComponentInterfaceRegistry &GetInterfaceRegistry() { return m_Interfaces; }
+    const ComponentInterfaceRegistry &GetInterfaceRegistry() const { return m_Interfaces; }
 
     template <typename Class, typename Type>
     bool RegisterProperty(const TEString &className, const TEString &propName, const TEString &displayName,
@@ -152,16 +270,17 @@ public:
                 bool changed = false;
                 Type *valPtr = &(static_cast<Class *>(instance)->*member);
                 int *val = reinterpret_cast<int *>(valPtr);
-                auto enumMeta = ComponentRegistry::Get().GetEnumMetadata(enumName);
-                if (enumMeta)
+                TEArray<TEPair<TEString, int>> enumValues;
+                bool enumIsBitmask = false;
+                if (TEBridgeGetEnumMetadata(enumName, enumValues, enumIsBitmask))
                 {
                     TEString imguiLabel = label + "###" + propName;
-                    if (enumMeta->IsBitmask)
+                    if (enumIsBitmask)
                     {
                         TEString preview;
                         if (*val == 0)
                         {
-                            for (const auto &pair : enumMeta->Values)
+                            for (const auto &pair : enumValues)
                             {
                                 if (pair.Value == 0)
                                 {
@@ -174,7 +293,7 @@ public:
                         }
                         else
                         {
-                            for (const auto &pair : enumMeta->Values)
+                            for (const auto &pair : enumValues)
                             {
                                 if (pair.Value != 0 && (*val & pair.Value) == pair.Value)
                                 {
@@ -195,7 +314,7 @@ public:
                                 changed = true;
                             }
                             TimeGUI::Separator();
-                            for (const auto &pair : enumMeta->Values)
+                            for (const auto &pair : enumValues)
                             {
                                 if (pair.Value == 0)
                                     continue;
@@ -216,7 +335,7 @@ public:
                     else
                     {
                         const char *current = "Unknown";
-                        for (const auto &pair : enumMeta->Values)
+                        for (const auto &pair : enumValues)
                         {
                             if (pair.Value == *val)
                             {
@@ -226,7 +345,7 @@ public:
                         }
                         if (TimeGUI::BeginCombo(imguiLabel.c_str(), current))
                         {
-                            for (const auto &pair : enumMeta->Values)
+                            for (const auto &pair : enumValues)
                             {
                                 bool isSelected = (pair.Value == *val);
                                 TEString selectableId = pair.Key + "###" + TEString::FromInt(pair.Value);
@@ -338,36 +457,25 @@ public:
         return true;
     }
 
-    template <typename E>
-    bool RegisterEnum(const TEString &name, const TEArray<TEPair<TEString, E>> &values, bool isBitmask = false)
-    {
-        auto &meta = m_Enums[name];
-        if (!meta.Values.IsEmpty())
-            return true; // Already registered
-
-        meta.Name = name;
-        meta.IsBitmask = isBitmask;
-        for (const auto &[vName, value] : values)
-        {
-            meta.Values.Add({vName, (int)value});
-        }
-        TEBridgeRegisterEnum(name, meta.Values, isBitmask, !m_CurrentOwnerPlugin.IsEmpty());
-        return true;
-    }
-
     const TEMap<TEString, ComponentMetadata> &GetComponents() const { return m_Components; }
 
     const ComponentMetadata *GetMetadata(const TEString &className) const { return m_Components.Find(className); }
 
-    const ComponentMetadata *GetMetadata(size_t typeHashCode) const
+    const ComponentMetadata *GetMetadataByID(ComponentID compID) const
     {
-        const TEString *name = m_TypeToName.Find(typeHashCode);
+        const TEString *name = m_IDToName.Find(compID);
+        return name ? GetMetadata(*name) : nullptr;
+    }
+
+    const ComponentMetadata *GetMetadataByHash(uint64 typeHash) const
+    {
+        const TEString *name = m_TypeToName.Find(typeHash);
         if (name)
             return GetMetadata(*name);
         return nullptr;
     }
 
-    const EnumMetadata *GetEnumMetadata(const TEString &name) const { return m_Enums.Find(name); }
+    const ComponentMetadata *GetMetadata(uint64 typeHash) const { return GetMetadataByHash(typeHash); }
 
     TEMap<TEString, ComponentFactory> GetEntries() const
     {
@@ -378,31 +486,6 @@ public:
         }
         return entries;
     }
-
-    bool RegisterEntityPreset(const TEString &name, const TEString &category, EntityPresetFactory factory)
-    {
-        // Check for duplicates (occurs if headers are included in multiple DLL/EXE modules)
-        for (const auto &p : m_EntityPresets)
-        {
-            if (p.Name == name)
-                return true;
-        }
-
-        m_EntityPresets.Add({name, category, TEMove(factory), m_CurrentOwnerPlugin});
-
-        // Sort by category then name for clean grouping in the UI
-        m_EntityPresets.Sort(
-            [](const EntityPreset &a, const EntityPreset &b)
-            {
-                if (a.Category != b.Category)
-                    return a.Category < b.Category;
-                return a.Name < b.Name;
-            });
-
-        return true;
-    }
-
-    const TEArray<EntityPreset> &GetEntityPresets() const { return m_EntityPresets; }
 
     bool MarkInternal(const TEString &className)
     {
@@ -421,18 +504,12 @@ public:
     }
 
 private:
-    ComponentRegistry() : m_Components(), m_TypeToName(), m_Enums() {}
+    ComponentRegistry() : m_Components(), m_TypeToName(), m_IDToName() {}
     TEMap<TEString, ComponentMetadata> m_Components;
-    TEMap<size_t, TEString> m_TypeToName;
-    TEMap<TEString, EnumMetadata> m_Enums;
-    TEArray<EntityPreset> m_EntityPresets;
+    TEMap<uint64, TEString> m_TypeToName;
+    TEMap<ComponentID, TEString> m_IDToName;
+    ComponentInterfaceRegistry m_Interfaces;
     TEString m_CurrentOwnerPlugin;
-};
-
-// Mark a component as internal (hidden from Scene Hierarchy component tree)
-struct TEComponentInternalRegistrar
-{
-    TEComponentInternalRegistrar(const char *className) { ComponentRegistry::Get().MarkInternal(className); }
 };
 
 // Assign a category to a registered component (e.g., "UI", "Physics", "Audio")
@@ -444,26 +521,133 @@ struct TEComponentCategoryRegistrar
     }
 };
 
-// Self-registering preset helper - registers once at startup
-struct TEPresetRegistrar
-{
-    TEPresetRegistrar(const char *displayName, const TEString &category, EntityPresetFactory factory)
-    {
-        ComponentRegistry::Get().RegisterEntityPreset(displayName, category, TEMove(factory));
-    }
-};
-
-// Canonical unified registration macros (all bridged straight into TEReflectionRegistry)
-#define TE_REGISTER_ENUM(EnumType, ...)                                                                                \
-    inline static bool EnumType##_Reg = ComponentRegistry::Get().RegisterEnum<EnumType>(#EnumType, {__VA_ARGS__});
-
-#define TE_REGISTER_ENUM_BITMASK(EnumType, ...)                                                                        \
-    inline static bool EnumType##_Reg = ComponentRegistry::Get().RegisterEnum<EnumType>(#EnumType, {__VA_ARGS__}, true);
-
-#define TE_COMPONENT_INTERNAL(Class) inline static TEComponentInternalRegistrar s_##Class##_InternalReg(#Class);
-
-#define TE_REGISTER_PRESET(UniqueName, DisplayName, Category, ...)                                                     \
-    inline static TEPresetRegistrar s_preset_##UniqueName##_Reg(DisplayName, Category, __VA_ARGS__);
-
 #include "PropertyDrawers.hpp"
 #include "EntityManager.hpp"
+
+template <typename T>
+inline bool ComponentRegistry::RegisterComponent(const TEString &className, const TEString &displayName)
+{
+    auto &meta = m_Components[className];
+    const ComponentID compID = ComponentTypeID::Get<T>();
+    const uint64 typeHash = ComponentTypeID::GetTypeHash<T>();
+
+    meta.ID = compID;
+    meta.ClassName = className;
+    meta.DisplayName = displayName;
+    meta.TypeHash = typeHash;
+    meta.Factory = [](EntityManager *em, EntityID id) -> void * { return static_cast<void *>(em->AddComponent<T>(id)); };
+    meta.OwnerPlugin = m_CurrentOwnerPlugin;
+    m_TypeToName[typeHash] = className;
+    m_IDToName[compID] = className;
+
+    // Auto-wire pure-data side-table hooks via C++20 requires (zero virtuals on T)
+    if constexpr (requires(T &c, EntityManager *em, EntityID id, const TEString &prop) {
+                      c.OnPropertyChanged(em, id, prop);
+                  })
+    {
+        meta.OnPropertyChanged = [](EntityManager *em, EntityID id, void *ptr, const TEString &prop)
+        {
+            if (ptr)
+                static_cast<T *>(ptr)->OnPropertyChanged(em, id, prop);
+        };
+    }
+    else if constexpr (requires(T &c, const TEString &prop) { c.OnPropertyChanged(prop); })
+    {
+        meta.OnPropertyChanged = [](EntityManager *, EntityID, void *ptr, const TEString &prop)
+        {
+            if (ptr)
+                static_cast<T *>(ptr)->OnPropertyChanged(prop);
+        };
+    }
+
+    if constexpr (requires(T &c, EntityManager *em, EntityID id) { c.OnDrawInspector(em, id); })
+    {
+        meta.InspectorDrawer = [](EntityManager *em, EntityID id, void *ptr)
+        {
+            if (ptr)
+                static_cast<T *>(ptr)->OnDrawInspector(em, id);
+        };
+    }
+    else if constexpr (requires(T &c) { c.OnDrawInspector(); })
+    {
+        meta.InspectorDrawer = [](EntityManager *, EntityID, void *ptr)
+        {
+            if (ptr)
+                static_cast<T *>(ptr)->OnDrawInspector();
+        };
+    }
+
+    if constexpr (requires(const T &c, const TEMatrix4 &m) { c.GetWorldVertices(m); })
+    {
+        meta.GeometryOps.GetWorldVertices = [](const void *ptr, const TEMatrix4 &m) -> TEArray<TEVector2>
+        {
+            return ptr ? static_cast<const T *>(ptr)->GetWorldVertices(m) : TEArray<TEVector2>{};
+        };
+    }
+
+    if constexpr (requires(const T &c, const TEMatrix4 &m, const TEVector2 &pt) { c.ContainsPoint(m, pt); })
+    {
+        meta.GeometryOps.ContainsPoint = [](const void *ptr, const TEMatrix4 &m, const TEVector2 &pt) -> bool
+        {
+            return ptr ? static_cast<const T *>(ptr)->ContainsPoint(m, pt) : false;
+        };
+    }
+    else if constexpr (requires(const T &c, const TEMatrix4 &m) { c.GetWorldVertices(m); })
+    {
+        meta.GeometryOps.ContainsPoint = [](const void *ptr, const TEMatrix4 &m, const TEVector2 &pt) -> bool
+        {
+            if (!ptr)
+                return false;
+            return TEGeometryPolygonContainsPoint(static_cast<const T *>(ptr)->GetWorldVertices(m), pt);
+        };
+    }
+
+    if constexpr (requires(const T &c) { c.CastsOcclusionShadow(); })
+    {
+        meta.GeometryOps.CastsOcclusionShadow = [](const void *ptr) -> bool
+        {
+            return ptr ? static_cast<const T *>(ptr)->CastsOcclusionShadow() : false;
+        };
+    }
+
+    if constexpr (requires(const T &c, Renderer2D *r, const TEMatrix4 &m, const TERef<Material> &mat) {
+                      c.OnRender(r, m, mat);
+                  })
+    {
+        meta.OnRender = [](const void *ptr, Renderer2D *r, const TEMatrix4 &m, const TERef<Material> &mat)
+        {
+            if (ptr)
+                static_cast<const T *>(ptr)->OnRender(r, m, mat);
+        };
+    }
+
+    if constexpr (requires(T &c, EntityManager *em, EntityID id) { c.OnInitialize(em, id); })
+    {
+        meta.Lifecycle.OnInit = [](EntityManager *em, EntityID id, void *ptr)
+        {
+            if (ptr)
+                static_cast<T *>(ptr)->OnInitialize(em, id);
+        };
+    }
+
+    if constexpr (requires(T &c, EntityManager *em, EntityID id) { c.OnAttach(em, id); })
+    {
+        meta.Lifecycle.OnAttach = [](EntityManager *em, EntityID id, void *ptr)
+        {
+            if (ptr)
+                static_cast<T *>(ptr)->OnAttach(em, id);
+        };
+    }
+
+    if constexpr (requires(T &c, EntityManager *em, EntityID id) { c.OnDetach(em, id); })
+    {
+        meta.Lifecycle.OnDetach = [](EntityManager *em, EntityID id, void *ptr)
+        {
+            if (ptr)
+                static_cast<T *>(ptr)->OnDetach(em, id);
+        };
+    }
+
+    TEBridgeRegisterComponent(className, sizeof(T), !m_CurrentOwnerPlugin.IsEmpty());
+    return true;
+}

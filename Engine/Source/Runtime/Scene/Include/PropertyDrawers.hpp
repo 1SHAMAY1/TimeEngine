@@ -7,7 +7,7 @@
 #include "EngineTypes/TEArray.hpp"
 #include "Reflection/TETypeIds.hpp"
 #include "TimeGUI.hpp"
-#include "Asset.hpp"
+#include "AssetWorld.hpp"
 
 // Extensible, flat TETypeId-indexed property drawer registry (zero source edits for plugins/games).
 using TEPropertyDrawFn = TEFunction<bool(void *, const TEString &)>;
@@ -46,8 +46,6 @@ template <typename T> struct TEPropertyDrawer
         TEString typeName;
         if constexpr (requires { T::StaticClassName; })
             typeName = T::StaticClassName;
-        else if constexpr (requires { T::StaticStructName; })
-            typeName = T::StaticStructName;
         if (!typeName.IsEmpty() && TEPropertyDrawerRegistry::Get().DrawByTypeName(typeName, addr, displayName))
             return true;
         return false;
@@ -85,11 +83,44 @@ template <> struct TEPropertyDrawer<uint64>
     }
 };
 
+struct TEPropertyDrawerLayout
+{
+    static TEString CleanDisplayLabel(const TEString &displayName)
+    {
+        int hashPos = displayName.Find("###");
+        if (hashPos != -1)
+            return displayName.Mid(0, TECast<size_t>(hashPos));
+        hashPos = displayName.Find("##");
+        if (hashPos != -1)
+            return displayName.Mid(0, TECast<size_t>(hashPos));
+        return displayName;
+    }
+
+    static void BeginRow(const TEString &displayName, float32 labelWidth = 100.0f)
+    {
+        TimeGUI::PushID(displayName.c_str());
+        TimeGUI::Columns(2);
+        TimeGUI::SetColumnWidth(0, labelWidth);
+        TimeGUI::Text(CleanDisplayLabel(displayName));
+        TimeGUI::NextColumn();
+        TimeGUI::SetNextItemWidth(-1.0f);
+    }
+
+    static void EndRow()
+    {
+        TimeGUI::Columns(1);
+        TimeGUI::PopID();
+    }
+};
+
 template <> struct TEPropertyDrawer<float32>
 {
     static bool Draw(void *addr, const TEString &displayName)
     {
-        return TimeGUI::DragFloat(displayName, TECast<float32 *>(addr), 0.1f);
+        TEPropertyDrawerLayout::BeginRow(displayName);
+        bool edited = TimeGUI::DragFloat("##val", TECast<float32 *>(addr), 0.1f);
+        TEPropertyDrawerLayout::EndRow();
+        return edited;
     }
     static TEString Serialize(void *addr) { return TEString::FromFloat(*TECast<float32 *>(addr)); }
     static void Deserialize(void *addr, const TEString &data)
@@ -103,7 +134,10 @@ template <> struct TEPropertyDrawer<int32>
 {
     static bool Draw(void *addr, const TEString &displayName)
     {
-        return TimeGUI::DragInt(displayName, TECast<int32 *>(addr), 1.0f);
+        TEPropertyDrawerLayout::BeginRow(displayName);
+        bool edited = TimeGUI::DragInt("##val", TECast<int32 *>(addr), 1.0f);
+        TEPropertyDrawerLayout::EndRow();
+        return edited;
     }
     static TEString Serialize(void *addr) { return TEString::FromInt(*TECast<int32 *>(addr)); }
     static void Deserialize(void *addr, const TEString &data)
@@ -118,7 +152,8 @@ template <> struct TEPropertyDrawer<TEString>
     static bool Draw(void *addr, const TEString &displayName)
     {
         TEString *str = TECast<TEString *>(addr);
-        bool edited = TimeGUI::InputText(displayName, *str);
+        TEPropertyDrawerLayout::BeginRow(displayName);
+        bool edited = TimeGUI::InputText("##val", *str);
         if (TimeGUI::BeginDragDropTarget())
         {
             if (const auto *payload = TimeGUI::AcceptDragDropPayload("TE_DND_ASSET_PATH"))
@@ -128,6 +163,7 @@ template <> struct TEPropertyDrawer<TEString>
             }
             TimeGUI::EndDragDropTarget();
         }
+        TEPropertyDrawerLayout::EndRow();
         return edited;
     }
     static TEString Serialize(void *addr) { return *TECast<TEString *>(addr); }
@@ -138,7 +174,10 @@ template <> struct TEPropertyDrawer<bool>
 {
     static bool Draw(void *addr, const TEString &displayName)
     {
-        return TimeGUI::Checkbox(displayName, TECast<bool *>(addr));
+        TEPropertyDrawerLayout::BeginRow(displayName);
+        bool edited = TimeGUI::Checkbox("##val", TECast<bool *>(addr));
+        TEPropertyDrawerLayout::EndRow();
+        return edited;
     }
     static TEString Serialize(void *addr) { return *TECast<bool *>(addr) ? "true" : "false"; }
     static void Deserialize(void *addr, const TEString &data)
@@ -326,19 +365,38 @@ template <> struct TEPropertyDrawer<TETransform>
         bool s = TEPropertyDrawer<TEScale>::Draw(&transform->Scale, "Scale");
         return p || r || s;
     }
-    static TEString Serialize(void *addr) { return ""; }
-    static void Deserialize(void *addr, const TEString &data) {}
+    static TEString Serialize(void *addr)
+    {
+        TETransform *transform = TECast<TETransform *>(addr);
+        return TEPropertyDrawer<TEVector>::Serialize(&transform->Position) + "|" +
+               TEPropertyDrawer<TERotator>::Serialize(&transform->Rotation) + "|" +
+               TEPropertyDrawer<TEScale>::Serialize(&transform->Scale);
+    }
+    static void Deserialize(void *addr, const TEString &data)
+    {
+        TETransform *transform = TECast<TETransform *>(addr);
+        auto parts = data.Split("|");
+        if (parts.Num() >= 1)
+            TEPropertyDrawer<TEVector>::Deserialize(&transform->Position, parts[0].Trim());
+        if (parts.Num() >= 2)
+            TEPropertyDrawer<TERotator>::Deserialize(&transform->Rotation, parts[1].Trim());
+        if (parts.Num() >= 3)
+            TEPropertyDrawer<TEScale>::Deserialize(&transform->Scale, parts[2].Trim());
+    }
 };
 
 // ====================================================================================
-// Type-Safe Property Drawers for TEClassPtr & TEAssetPtr
+// Type-Safe Property Drawers for TEObjectPtr, TEClassPtr, TESoftObjectPtr, TESoftClassPtr
 // ====================================================================================
 
 struct TE_API TEPropertyDrawerAssetHelpers
 {
-    static bool DrawClassPicker(const TEString &displayName, const TEString &ext, TEString &outPath, uint64 &outHandle);
-    static bool DrawAssetPicker(const TEString &displayName, const TEString &ext, TEString &outPath, uint64 &outHandle);
+    static bool DrawClassPicker(const TEString &displayName, const TEString &ext, TEString &outPath, uint64 &outHandle,
+                                const TEString &assetTypeFilter = "");
+    static bool DrawAssetPicker(const TEString &displayName, const TEString &ext, TEString &outPath, uint64 &outHandle,
+                                const TEString &assetTypeFilter = "");
     static uint64 ResolveAssetHandle(const TEString &path);
+    static TEString GetAssetPath(uint64 handle);
 };
 
 template <typename T> struct TEAssetExtensionHelper
@@ -356,8 +414,49 @@ template <typename T> struct TEAssetExtensionHelper
         }
         else
         {
+            return ".teasset";
+        }
+    }
+
+    static TEString GetAssetType()
+    {
+        if constexpr (requires { T::GetStaticAssetType(); })
+        {
+            return T::GetStaticAssetType();
+        }
+        else if constexpr (requires { T::StaticClassName; })
+        {
+            return T::StaticClassName;
+        }
+        else
+        {
             return "";
         }
+    }
+};
+
+template <typename T> struct TEPropertyDrawer<TEObjectPtr<T>>
+{
+    static bool Draw(void *addr, const TEString &displayName)
+    {
+        auto *objPtr = TECast<TEObjectPtr<T> *>(addr);
+        TEString path =
+            objPtr->Handle != NullAssetHandle ? TEPropertyDrawerAssetHelpers::GetAssetPath(objPtr->Handle) : TEString();
+        return TEPropertyDrawerAssetHelpers::DrawAssetPicker(displayName, TEAssetExtensionHelper<T>::GetExtension(),
+                                                             path, objPtr->Handle,
+                                                             TEAssetExtensionHelper<T>::GetAssetType());
+    }
+
+    static TEString Serialize(void *addr)
+    {
+        const auto *objPtr = TECast<const TEObjectPtr<T> *>(addr);
+        return objPtr->Handle != NullAssetHandle ? TEPropertyDrawerAssetHelpers::GetAssetPath(objPtr->Handle)
+                                                 : TEString();
+    }
+    static void Deserialize(void *addr, const TEString &data)
+    {
+        auto *objPtr = TECast<TEObjectPtr<T> *>(addr);
+        objPtr->Handle = !data.IsEmpty() ? TEPropertyDrawerAssetHelpers::ResolveAssetHandle(data) : NullAssetHandle;
     }
 };
 
@@ -366,33 +465,59 @@ template <typename T> struct TEPropertyDrawer<TEClassPtr<T>>
     static bool Draw(void *addr, const TEString &displayName)
     {
         auto *classPtr = TECast<TEClassPtr<T> *>(addr);
+        TEString path = classPtr->Handle != NullAssetHandle
+                            ? TEPropertyDrawerAssetHelpers::GetAssetPath(classPtr->Handle)
+                            : TEString();
         return TEPropertyDrawerAssetHelpers::DrawClassPicker(displayName, TEAssetExtensionHelper<T>::GetExtension(),
-                                                             classPtr->AssetPath, classPtr->ClassHandle);
+                                                             path, classPtr->Handle);
     }
 
-    static TEString Serialize(void *addr) { return TECast<TEClassPtr<T> *>(addr)->AssetPath; }
+    static TEString Serialize(void *addr)
+    {
+        const auto *classPtr = TECast<const TEClassPtr<T> *>(addr);
+        return classPtr->Handle != NullAssetHandle ? TEPropertyDrawerAssetHelpers::GetAssetPath(classPtr->Handle)
+                                                   : TEString();
+    }
     static void Deserialize(void *addr, const TEString &data)
     {
         auto *classPtr = TECast<TEClassPtr<T> *>(addr);
-        classPtr->AssetPath = data;
-        classPtr->ClassHandle = !data.empty() ? TEPropertyDrawerAssetHelpers::ResolveAssetHandle(data) : 0;
+        classPtr->Handle = !data.IsEmpty() ? TEPropertyDrawerAssetHelpers::ResolveAssetHandle(data) : NullAssetHandle;
     }
 };
 
-template <typename T> struct TEPropertyDrawer<TEAssetPtr<T>>
+template <typename T> struct TEPropertyDrawer<TESoftObjectPtr<T>>
 {
     static bool Draw(void *addr, const TEString &displayName)
     {
-        auto *assetPtr = TECast<TEAssetPtr<T> *>(addr);
+        auto *softPtr = TECast<TESoftObjectPtr<T> *>(addr);
         return TEPropertyDrawerAssetHelpers::DrawAssetPicker(displayName, TEAssetExtensionHelper<T>::GetExtension(),
-                                                             assetPtr->Path, assetPtr->Handle);
+                                                             softPtr->Path, softPtr->Handle,
+                                                             TEAssetExtensionHelper<T>::GetAssetType());
     }
 
-    static TEString Serialize(void *addr) { return TECast<TEAssetPtr<T> *>(addr)->Path; }
+    static TEString Serialize(void *addr) { return TECast<TESoftObjectPtr<T> *>(addr)->Path; }
     static void Deserialize(void *addr, const TEString &data)
     {
-        auto *assetPtr = TECast<TEAssetPtr<T> *>(addr);
-        assetPtr->Path = data;
-        assetPtr->Handle = !data.empty() ? TEPropertyDrawerAssetHelpers::ResolveAssetHandle(data) : 0;
+        auto *softPtr = TECast<TESoftObjectPtr<T> *>(addr);
+        softPtr->Path = data;
+        softPtr->Handle = !data.IsEmpty() ? TEPropertyDrawerAssetHelpers::ResolveAssetHandle(data) : NullAssetHandle;
+    }
+};
+
+template <typename T> struct TEPropertyDrawer<TESoftClassPtr<T>>
+{
+    static bool Draw(void *addr, const TEString &displayName)
+    {
+        auto *softPtr = TECast<TESoftClassPtr<T> *>(addr);
+        return TEPropertyDrawerAssetHelpers::DrawClassPicker(displayName, TEAssetExtensionHelper<T>::GetExtension(),
+                                                             softPtr->Path, softPtr->Handle);
+    }
+
+    static TEString Serialize(void *addr) { return TECast<TESoftClassPtr<T> *>(addr)->Path; }
+    static void Deserialize(void *addr, const TEString &data)
+    {
+        auto *softPtr = TECast<TESoftClassPtr<T> *>(addr);
+        softPtr->Path = data;
+        softPtr->Handle = !data.IsEmpty() ? TEPropertyDrawerAssetHelpers::ResolveAssetHandle(data) : NullAssetHandle;
     }
 };

@@ -1,11 +1,10 @@
 #pragma once
 
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Visibility Notifier Component")
-class TE_API VisibilityNotifierComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Visibility Notifier Component", Category = "Utility")
+class TE_API VisibilityNotifierComponent
 {
 public:
     GENERATED_BODY(VisibilityNotifierComponent)
@@ -14,19 +13,13 @@ public:
     TEVector2 BoundsSize = {32.0f, 32.0f};
 
     VisibilityNotifierComponent() = default;
-    virtual ~VisibilityNotifierComponent() override = default;
+    ~VisibilityNotifierComponent() = default;
 
     bool IsOnScreen() const { return m_bIsOnScreen; }
 
-    virtual void Tick(float deltaTime) override;
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
+    void Tick(float deltaTime, EntityManager *em = nullptr, EntityID ownerID = NullEntity);
 
 private:
     bool m_bIsOnScreen = false;
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(VisibilityNotifierPreset, "Visibility Notifier", "Utility",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<VisibilityNotifierComponent>(id); })
-#endif

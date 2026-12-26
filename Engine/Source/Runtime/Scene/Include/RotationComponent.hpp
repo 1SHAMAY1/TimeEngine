@@ -1,12 +1,15 @@
 #pragma once
 #include "ComponentRegistry.hpp"
-#include "MovementComponentBase.hpp"
+#include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Rotation Component")
-class TE_API RotationComponent : public MovementComponentBase
+TE_CLASS(Component, DisplayName = "Rotation Component", Category = "Gameplay")
+class TE_API RotationComponent
 {
 public:
     GENERATED_BODY(RotationComponent)
+
+    TE_PROPERTY()
+    bool bMovementEnabled = true;
 
     TE_PROPERTY()
     float RotationSpeed = 90.0f; // degrees / sec
@@ -18,14 +21,8 @@ public:
     bool bAutoRotate = true;
 
     RotationComponent() = default;
-    virtual ~RotationComponent() = default;
+    ~RotationComponent() = default;
 
-    virtual void UpdateMovement(float dt) override;
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
+    void UpdateMovement(EntityManager &em, EntityID ownerID, float dt);
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(RotationComponent, "Rotation Component", "Gameplay",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<RotationComponent>(id); })
-#endif

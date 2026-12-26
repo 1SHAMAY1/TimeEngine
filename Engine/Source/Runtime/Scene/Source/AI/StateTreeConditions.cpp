@@ -20,15 +20,15 @@ bool STDistanceCondition::Evaluate(Entity agent) const
         auto em = agent.GetEntityManager();
         if (em)
         {
-            auto tags = em->GetAllComponents<TagComponent>();
-            for (auto *tagComp : tags)
-            {
-                if (tagComp && tagComp->Tag == TargetEntityName)
+            ComponentQuery<TagComponent> tagQuery(*em);
+            tagQuery.ForEach(
+                [&](EntityID id, TagComponent &tagComp)
                 {
-                    target = Entity(tagComp->GetOwner(), em);
-                    break;
-                }
-            }
+                    if (!target.IsValid() && tagComp.Tag == TargetEntityName)
+                    {
+                        target = Entity(id, em);
+                    }
+                });
         }
     }
 

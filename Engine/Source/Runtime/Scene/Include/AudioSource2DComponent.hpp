@@ -2,51 +2,55 @@
 
 #include "Audio/AudioEngine.hpp"
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "EngineTypes/TEString.hpp"
 
-TE_CLASS(Component, DisplayName = "Audio Source 2D Component")
-class TE_API AudioSource2DComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Audio Source 2D Component", Category = "Audio")
+class TE_API AudioSource2DComponent
 {
 public:
     GENERATED_BODY(AudioSource2DComponent)
 
-    TE_PROPERTY(TEString, ClipPath, "Audio Clip Path", "")
-    TE_PROPERTY(TEString, BusName, "Audio Bus", "SFX")
-    TE_PROPERTY(float, Volume, "Volume", 1.0f)
-    TE_PROPERTY(float, Pitch, "Pitch", 1.0f)
-    TE_PROPERTY(float, Pan, "Pan", 0.0f)
-    TE_PROPERTY(bool, Loop, "Loop", false)
-    TE_PROPERTY(bool, PlayOnStart, "Play On Start", false)
-    TE_PROPERTY(bool, Spatial, "2D Spatial Audio", true)
-    TE_PROPERTY(float, MinDistance, "Min Distance", 1.0f)
-    TE_PROPERTY(float, MaxDistance, "Max Distance", 50.0f)
-    TE_PROPERTY(float, RollOff, "Roll-Off Factor", 1.0f)
+    TE_PROPERTY(DisplayName = "Audio Clip Path")
+    TEString ClipPath = "";
+    TE_PROPERTY(DisplayName = "Audio Bus")
+    TEString BusName = "SFX";
+    TE_PROPERTY(DisplayName = "Volume")
+    float Volume = 1.0f;
+    TE_PROPERTY(DisplayName = "Pitch")
+    float Pitch = 1.0f;
+    TE_PROPERTY(DisplayName = "Pan")
+    float Pan = 0.0f;
+    TE_PROPERTY(DisplayName = "Loop")
+    bool Loop = false;
+    TE_PROPERTY(DisplayName = "Play On Start")
+    bool PlayOnStart = false;
+    TE_PROPERTY(DisplayName = "2D Spatial Audio")
+    bool Spatial = true;
+    TE_PROPERTY(DisplayName = "Min Distance")
+    float MinDistance = 1.0f;
+    TE_PROPERTY(DisplayName = "Max Distance")
+    float MaxDistance = 50.0f;
+    TE_PROPERTY(DisplayName = "Roll-Off Factor")
+    float RollOff = 1.0f;
 
     AudioSource2DComponent() = default;
-    virtual ~AudioSource2DComponent();
+    ~AudioSource2DComponent();
 
-    void OnInitialize() override;
-    void OnAttach() override;
-    void OnDetach() override;
-    void OnPropertyChanged(const TEString &propertyName) override;
-    void Tick(float deltaTime) override;
+    void OnInitialize();
+    void OnAttach();
+    void OnDetach();
+    void OnPropertyChanged(const TEString &propertyName);
+    void Tick(float deltaTime, EntityManager *em = nullptr, EntityID ownerID = NullEntity);
 
     // Runtime playback controls
-    void Play(AudioPlayMode mode = AudioPlayMode::Async);
+    void Play(AudioPlayMode mode = AudioPlayMode::Async, EntityManager *em = nullptr, EntityID ownerID = NullEntity);
     void Stop();
     void Pause();
     void Resume();
     bool IsPlaying() const;
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
 
 private:
     AudioClipHandle m_ClipHandle = InvalidAudioClip;
     bool m_WasPlaying = false;
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(AudioSource2DComponent, "Audio Source 2D", "Audio",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<AudioSource2DComponent>(id); })
-#endif

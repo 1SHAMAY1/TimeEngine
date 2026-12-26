@@ -1,42 +1,47 @@
 #pragma once
 #include "CircleColliderComponent.hpp"
 #include "ComponentRegistry.hpp"
-#include "ProceduralSpriteComponent.hpp"
+#include "TEColor.hpp"
 #include "Material.hpp"
 #include "Renderer2D.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Circle Component")
-class CircleComponent : public ProceduralSpriteComponent
+TE_CLASS(Component, DisplayName = "Circle Component", Category = "Shapes")
+class CircleComponent
 {
 public:
     GENERATED_BODY(CircleComponent)
 
-    TE_PROPERTY(float, Radius, "Radius", 0.5f)
-    TE_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
-    TE_PROPERTY(bool, bIsVisible, "Visible", true)
-    TE_PROPERTY(bool, bOutlineOnly, "Outline Only", false)
-    TE_PROPERTY(float, OutlineThickness, "Outline Thickness", 0.04f)
+    TE_PROPERTY(DisplayName = "Radius")
+    float Radius = 0.5f;
+    TE_PROPERTY(DisplayName = "Base Color")
+    TEColor BaseColor = TEColor::White();
+    TE_PROPERTY(DisplayName = "Visible")
+    bool bIsVisible = true;
+    TE_PROPERTY(DisplayName = "Outline Only")
+    bool bOutlineOnly = false;
+    TE_PROPERTY(DisplayName = "Outline Thickness")
+    float OutlineThickness = 0.04f;
 
-    virtual void OnInitialize() override
+    void OnInitialize(EntityManager *em, EntityID ownerID)
     {
-        ProceduralSpriteComponent::OnInitialize();
-        auto *collider = GetOwnerEntity().AddComponent<CircleColliderComponent>();
-        collider->Radius = Radius;
+        if (!em)
+            return;
+        auto *collider = em->AddComponent<CircleColliderComponent>(ownerID);
+        if (collider)
+            collider->Radius = Radius;
     }
 
-    virtual void OnPropertyChanged(const TEString &propertyName) override
+    void OnPropertyChanged(EntityManager *em, EntityID ownerID, const TEString &propertyName)
     {
-        if (propertyName == "Radius")
+        if (em && propertyName == "Radius")
         {
-            if (auto *collider = GetOwnerEntity().GetComponent<CircleColliderComponent>())
+            if (auto *collider = em->GetComponent<CircleColliderComponent>(ownerID))
                 collider->Radius = Radius;
         }
     }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
-    TEArray<TEVector2> GetWorldVertices(const TEMatrix4 &worldModel) const override
+    TEArray<TEVector2> GetWorldVertices(const TEMatrix4 &worldModel) const
     {
         TEArray<TEVector2> v;
         for (int i = 0; i < 12; i++)
@@ -48,7 +53,7 @@ public:
         return v;
     }
 
-    bool ContainsPoint(const TEMatrix4 &worldModel, const TEVector2 &point) const override
+    bool ContainsPoint(const TEMatrix4 &worldModel, const TEVector2 &point) const
     {
         TEVector2 worldCenter(worldModel[3][0], worldModel[3][1]);
         float scaleX = TEVector3(worldModel[0][0], worldModel[0][1], worldModel[0][2]).Length();
@@ -59,8 +64,9 @@ public:
     }
 
     void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                  const TERef<class Material> &material) const override
+                  const TERef<class Material> &material) const
     {
+        (void)material;
         if (!bIsVisible || !renderer)
             return;
 
@@ -74,7 +80,3 @@ public:
     }
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(Circle, "Circle", "Shapes",
-                   ([](EntityID id, EntityManager *em) { em->AddComponent<CircleComponent>(id); }))
-#endif

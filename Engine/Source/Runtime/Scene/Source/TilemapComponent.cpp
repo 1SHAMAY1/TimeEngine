@@ -20,23 +20,27 @@ TilemapComponent::TilemapComponent()
     }
 }
 
-void TilemapComponent::OnAttach()
+void TilemapComponent::OnAttach(EntityManager *em, EntityID ownerID)
 {
     if (m_Layers.empty())
     {
         AddLayer("Default", 0, true);
     }
-    if (AutoColliders)
+    if (AutoColliders && em)
     {
-        RebuildColliders();
+        RebuildColliders(em, ownerID);
     }
 }
 
-void TilemapComponent::Tick(float deltaTime)
+void TilemapComponent::Tick(float deltaTime, EntityManager *em, EntityID ownerID)
 {
     if (deltaTime > 0.0f)
     {
         m_AnimTime += deltaTime;
+    }
+    if (m_CollidersDirty && em)
+    {
+        RebuildColliders(em, ownerID);
     }
 }
 
@@ -767,10 +771,8 @@ TEVector2 TilemapComponent::GridToWorldCenter(int gx, int gy, const TEMatrix4 &w
     return TEVector2(worldCenter.x, worldCenter.y);
 }
 
-void TilemapComponent::RebuildColliders()
+void TilemapComponent::RebuildColliders(EntityManager *em, EntityID ownerID)
 {
-    Entity owner = GetOwnerEntity();
-    EntityManager *em = owner.GetEntityManager();
     if (!em)
     {
         m_CollidersDirty = false;
@@ -793,7 +795,7 @@ void TilemapComponent::RebuildColliders()
         return;
     }
 
-    TERef<TileSetAsset> tileSet = TileSetHandle != 0 ? AssetManager::GetAsset<TileSetAsset>(TileSetHandle) : nullptr;
+    TileSetAsset *tileSet = TileSetHandle != 0 ? AssetManager::GetAssetData<TileSetAsset>(TileSetHandle) : nullptr;
 
     // Collect all unique chunk keys that have collidable tiles
     TESet<int64_t> activeChunkKeys;
@@ -909,7 +911,6 @@ void TilemapComponent::RebuildColliders()
                 auto *tc = em->GetComponent<TransformComponent>(childID);
                 if (tc)
                 {
-                    tc->Parent = owner.GetID();
                     tc->Transform.Position = TEVector((baseX + lx + w * 0.5f) * TileSize.x,
                                                       (baseY + ly + h * 0.5f) * TileSize.y, 0.0f);
                 }
@@ -920,10 +921,7 @@ void TilemapComponent::RebuildColliders()
                     box->Size = TEVector2(w * TileSize.x, h * TileSize.y);
                 }
 
-                if (auto *ownerTC = em->GetComponent<TransformComponent>(owner.GetID()))
-                {
-                    ownerTC->Children.Add(childID);
-                }
+                TETransformHierarchyLinkChild(*em, ownerID, childID);
 
                 m_GeneratedColliderEntities.Add(childID);
             }
@@ -967,7 +965,7 @@ void TilemapComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMode
     if (!renderer || TileSize.x <= 0.0001f || TileSize.y <= 0.0001f)
         return;
 
-    TERef<TileSetAsset> tileSet = TileSetHandle != 0 ? AssetManager::GetAsset<TileSetAsset>(TileSetHandle) : nullptr;
+    TileSetAsset *tileSet = TileSetHandle != 0 ? AssetManager::GetAssetData<TileSetAsset>(TileSetHandle) : nullptr;
     TERef<Texture> atlasTex = (tileSet && tileSet->GetTextureAtlasHandle() != 0)
                                   ? AssetManager::GetAsset<Texture>(tileSet->GetTextureAtlasHandle())
                                   : nullptr;

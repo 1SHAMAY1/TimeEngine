@@ -1,55 +1,57 @@
 #include "PreRequisites.h"
 #include "VisibilityNotifierComponent.hpp"
 #include "EntityManager.hpp"
+#include "TransformComponent.hpp"
 #include "PlayerCameraComponent.hpp"
+#include "ECS/ScriptComponent.hpp"
 #include "Scene.hpp"
 
-void VisibilityNotifierComponent::Tick(float deltaTime)
+void VisibilityNotifierComponent::Tick(float deltaTime, EntityManager *em, EntityID ownerID)
 {
-    if (!Manager)
+    (void)deltaTime;
+    if (!em || !em->IsValid(ownerID))
         return;
 
-    // Viewport camera visibility check
-    TEVector2 currentPos = {Transform.Position.x, Transform.Position.y};
+    auto *ownerTC = em->GetComponent<TransformComponent>(ownerID);
+    if (!ownerTC)
+        return;
+
+    TEVector2 currentPos = {ownerTC->Transform.Position.x, ownerTC->Transform.Position.y};
 
     // Check against active camera if present
     bool onScreen = true; // default on screen if no camera bounds restrict
-    auto cameras = Manager->GetAllComponents<PlayerCameraComponent>();
-    if (!cameras.IsEmpty())
-    {
-        auto cam = cameras[0];
-        if (cam)
+    bool foundCamera = false;
+    ComponentQuery<TransformComponent, PlayerCameraComponent> camQuery(*em);
+    camQuery.ForEach(
+        [&](EntityID, TransformComponent &camTC, PlayerCameraComponent &cam)
         {
-            const auto &camT = cam->Transform;
+            if (foundCamera)
+                return;
+            foundCamera = true;
             float halfW = 640.0f;
             float halfH = 360.0f;
-            if (cam->OrthographicSize > 0.001f)
+            if (cam.OrthographicSize > 0.001f)
             {
-                halfW = cam->OrthographicSize * 100.0f;
-                halfH = cam->OrthographicSize * 56.25f;
+                halfW = cam.OrthographicSize * 100.0f;
+                halfH = cam.OrthographicSize * 56.25f;
             }
 
-            float minX = camT.Position.x - halfW - BoundsSize.x * 0.5f;
-            float maxX = camT.Position.x + halfW + BoundsSize.x * 0.5f;
-            float minY = camT.Position.y - halfH - BoundsSize.y * 0.5f;
-            float maxY = camT.Position.y + halfH + BoundsSize.y * 0.5f;
+            float minX = camTC.Transform.Position.x - halfW - BoundsSize.x * 0.5f;
+            float maxX = camTC.Transform.Position.x + halfW + BoundsSize.x * 0.5f;
+            float minY = camTC.Transform.Position.y - halfH - BoundsSize.y * 0.5f;
+            float maxY = camTC.Transform.Position.y + halfH + BoundsSize.y * 0.5f;
 
             onScreen = (currentPos.x >= minX && currentPos.x <= maxX && currentPos.y >= minY && currentPos.y <= maxY);
-        }
-    }
+        });
 
     if (onScreen != m_bIsOnScreen)
     {
         m_bIsOnScreen = onScreen;
-        if (m_bIsOnScreen)
+        if (auto *sc = em->GetComponent<ScriptComponent>(ownerID))
         {
-            for (auto &script : m_Scripts)
-                script.DispatchTimer("on_screen_entered");
-        }
-        else
-        {
-            for (auto &script : m_Scripts)
-                script.DispatchTimer("on_screen_exited");
+            const TEString evt = m_bIsOnScreen ? "on_screen_entered" : "on_screen_exited";
+            for (auto &script : sc->Scripts)
+                script.DispatchTimer(evt);
         }
     }
 }

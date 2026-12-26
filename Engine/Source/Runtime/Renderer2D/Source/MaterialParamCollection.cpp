@@ -1,10 +1,10 @@
 #include "PreRequisites.h"
 #include "MaterialParamCollection.hpp"
 #include "AssetManager.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "MaterialSerializer.hpp"
 #include "Utils/TEFileSystem.hpp"
-
-TE_REGISTER_ASSET(MaterialParamCollection)
 
 MaterialParamCollection::MaterialParamCollection() = default;
 
@@ -137,20 +137,12 @@ void MaterialParamCollection::ApplyToShader(const TERef<Shader> &shader) const
     }
 }
 
-TERef<Asset> MaterialParamCollection::Clone() const
-{
-    auto copy = CreateRef<MaterialParamCollection>();
-    copy->m_Name = m_Name;
-    copy->m_Params = m_Params;
-    return copy;
-}
-
 bool MaterialParamCollection::LoadFromFile(const TEString &path)
 {
     return MaterialSerializer::DeserializeCollection(path, *this);
 }
 
-void MaterialParamCollection::OnContentBrowserCreate(const TEString &path)
+void MaterialParamCollection::CreateDefaultOnDisk(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "MPC_NewCollection";
@@ -167,3 +159,52 @@ void MaterialParamCollection::OnContentBrowserCreate(const TEString &path)
     col.SetColor("GlobalTint", TEColor::White());
     MaterialSerializer::SerializeCollection(finalPath, col);
 }
+
+static AssetTypeDescriptor MakeMaterialParamCollectionAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "MaterialParamCollection";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<MaterialParamCollection>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Core/MaterialIcon.png";
+    desc.DefaultHoverDescription = "Shared Material Parameter Collection (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto col = CreateRef<MaterialParamCollection>();
+        if (!col->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<MaterialParamCollection>(h, col);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto col = w.GetPayloadRef<MaterialParamCollection>(h);
+        return col && MaterialSerializer::SerializeCollection(path, *col);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcCol = w.GetPayloadRef<MaterialParamCollection>(src);
+        if (!srcCol)
+            return false;
+        auto copy = CreateRef<MaterialParamCollection>();
+        *copy = *srcCol;
+        w.SetPayloadRef<MaterialParamCollection>(dst, copy);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto col = CreateRef<MaterialParamCollection>();
+        col->SetName(name.IsEmpty() ? "NewParamCollection" : name);
+        w.SetPayloadRef<MaterialParamCollection>(h, col);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    {
+        MaterialParamCollection::CreateDefaultOnDisk(path);
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(MaterialParamCollection, MakeMaterialParamCollectionAssetDescriptor())

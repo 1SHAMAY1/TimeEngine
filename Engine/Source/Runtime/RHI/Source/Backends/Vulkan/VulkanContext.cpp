@@ -391,10 +391,14 @@ bool VulkanContext::CreateSwapChain(uint32_t width, uint32_t height)
     VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
     for (const auto &availablePresentMode : swapChainSupport.PresentModes)
     {
-        if (availablePresentMode == VK_PRESENT_MODE_MAILBOX_KHR)
+        if (availablePresentMode == VK_PRESENT_MODE_IMMEDIATE_KHR)
         {
             presentMode = availablePresentMode;
             break;
+        }
+        if (availablePresentMode == VK_PRESENT_MODE_MAILBOX_KHR)
+        {
+            presentMode = availablePresentMode;
         }
     }
 

@@ -168,7 +168,7 @@ void DirectX11RendererAPI::Present()
 {
     DX11Context &ctx = DX11Context::Get();
     if (ctx.SwapChain)
-        ctx.SwapChain->Present(1, 0);
+        ctx.SwapChain->Present(0, 0);
 }
 
 void DirectX11RendererAPI::InitWithWindow(void *hwnd, uint32_t width, uint32_t height)

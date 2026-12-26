@@ -433,12 +433,22 @@ void RenderBatcher::DrawInstancedCircles(const CircleInstanceData2D *instances, 
 
 void RenderBatcher::DrawTriangle(const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3, const TEVector4 &color)
 {
-    if (m_TriangleVertices.Num() + 3 > MaxTriangles * 3)
-        FlushTriangles();
+    if (m_QuadIndexCount + 6 > MaxIndices)
+        NextBatch();
 
-    m_TriangleVertices.Add({TEVector(p1.x, p1.y, 0.0f), color});
-    m_TriangleVertices.Add({TEVector(p2.x, p2.y, 0.0f), color});
-    m_TriangleVertices.Add({TEVector(p3.x, p3.y, 0.0f), color});
+    const TEVector2 pts[4] = {p1, p2, p3, p3};
+    for (int i = 0; i < 4; ++i)
+    {
+        m_QuadVertexBufferPtr->Position = TEVector(pts[i].x, pts[i].y, 0.0f);
+        m_QuadVertexBufferPtr->Color = color;
+        m_QuadVertexBufferPtr->TexCoord = TEVector2(0.0f, 0.0f);
+        m_QuadVertexBufferPtr->TexIndex = 0.0f;
+        m_QuadVertexBufferPtr->TilingFactor = 1.0f;
+        m_QuadVertexBufferPtr->EntityID = -1;
+        m_QuadVertexBufferPtr++;
+    }
+
+    m_QuadIndexCount += 6;
     m_Stats.TriangleCount++;
 }
 

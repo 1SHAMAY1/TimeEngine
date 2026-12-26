@@ -1,28 +1,27 @@
 #pragma once
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "TEColor.hpp"
 
-TE_CLASS(Component, DisplayName = "Ambient Light Component")
-class TE_API AmbientLightComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Ambient Light Component", Category = "Lights")
+class TE_API AmbientLightComponent
 {
 public:
     GENERATED_BODY(AmbientLightComponent)
 
-    TE_PROPERTY(TEColor, SkyColor, "Sky Color", TEColor(0.05f, 0.05f, 0.07f, 1.0f))
-    TE_PROPERTY(TEColor, HorizonColor, "Horizon Color", TEColor(0.12f, 0.12f, 0.15f, 1.0f))
-    TE_PROPERTY(TEColor, GroundColor, "Ground Color", TEColor(0.04f, 0.03f, 0.02f, 1.0f))
-    TE_PROPERTY(float, Intensity, "Intensity", 1.0f)
-    TE_PROPERTY(float, HorizonHeight, "Horizon Height", 0.5f)
-    TE_PROPERTY(float, HorizonSpread, "Horizon Spread", 0.2f)
+    TE_PROPERTY(DisplayName = "Sky Color")
+    TEColor SkyColor = TEColor(0.05f, 0.05f, 0.07f, 1.0f);
+    TE_PROPERTY(DisplayName = "Horizon Color")
+    TEColor HorizonColor = TEColor(0.12f, 0.12f, 0.15f, 1.0f);
+    TE_PROPERTY(DisplayName = "Ground Color")
+    TEColor GroundColor = TEColor(0.04f, 0.03f, 0.02f, 1.0f);
+    TE_PROPERTY(DisplayName = "Intensity")
+    float Intensity = 1.0f;
+    TE_PROPERTY(DisplayName = "Horizon Height")
+    float HorizonHeight = 0.5f;
+    TE_PROPERTY(DisplayName = "Horizon Spread")
+    float HorizonSpread = 0.2f;
 
     AmbientLightComponent() = default;
-    virtual ~AmbientLightComponent() = default;
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
+    ~AmbientLightComponent() = default;
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(AmbientLightComponent, "Ambient Light", "Lights",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<AmbientLightComponent>(id); })
-#endif

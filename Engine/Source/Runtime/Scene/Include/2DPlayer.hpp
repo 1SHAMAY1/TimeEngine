@@ -1,22 +1,32 @@
 #pragma once
 #include "ComponentRegistry.hpp"
-#include "PlayerBase.hpp"
 
-TE_CLASS(Component, DisplayName = "Player 2D")
-class TE_API Player2D : public PlayerBase
+enum class ECameraSelectionMode
+{
+    DedicatedPlayerCamera = 0, // Smooth Follow & Shake & Deflect
+    SceneOrthographicCamera = 1,
+    PerspectiveCamera = 2,
+    None = 3
+};
+
+TE_CLASS(Component, DisplayName = "Player 2D", Category = "Gameplay & Managers")
+class TE_API Player2D
 {
 public:
     GENERATED_BODY(Player2D)
 
-    virtual void Update(float dt) override
-    {
-        // 2D Player update logic
-    }
+    TE_PROPERTY()
+    bool bInputEnabled = true;
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
+    TE_PROPERTY(DisplayName = "Camera Selection Mode")
+    ECameraSelectionMode SelectedCameraMode = ECameraSelectionMode::DedicatedPlayerCamera;
+
+    EntityID PossessingControllerEntity = NullEntity;
+
+    void EnableInput() { bInputEnabled = true; }
+    void DisableInput() { bInputEnabled = false; }
+    bool IsInputEnabled() const { return bInputEnabled; }
+
+    void Update(float dt) { (void)dt; }
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(Player2D, "2D Player", "Gameplay & Managers",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<Player2D>(id); })
-#endif

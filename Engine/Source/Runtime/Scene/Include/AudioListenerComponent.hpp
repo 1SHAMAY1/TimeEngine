@@ -2,28 +2,22 @@
 
 #include "Audio/AudioEngine.hpp"
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 
-TE_CLASS(Component, DisplayName = "Audio Listener Component")
-class TE_API AudioListenerComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Audio Listener Component", Category = "Audio")
+class TE_API AudioListenerComponent
 {
 public:
     GENERATED_BODY(AudioListenerComponent)
 
-    TE_PROPERTY(bool, Active, "Active Listener", true)
+    TE_PROPERTY(DisplayName = "Active Listener")
+    bool Active = true;
 
     AudioListenerComponent() = default;
-    virtual ~AudioListenerComponent();
+    ~AudioListenerComponent();
 
-    void OnInitialize() override;
-    void OnAttach() override;
-    void OnDetach() override;
-    void Tick(float deltaTime) override;
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
+    void OnInitialize();
+    void OnAttach();
+    void OnDetach();
+    void Tick(float deltaTime, EntityManager *em = nullptr, EntityID ownerID = NullEntity);
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(AudioListenerComponent, "Audio Listener", "Audio",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<AudioListenerComponent>(id); })
-#endif

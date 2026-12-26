@@ -1,12 +1,10 @@
 #pragma once
 #include "PreRequisites.h"
-#include "TComponent.hpp"
 #include "TScriptInstance.hpp"
-#include "ComponentRegistry.hpp"
 
 class Scene;
 
-struct TE_API ScriptComponent : public TComponent
+struct TE_API ScriptComponent
 {
     GENERATED_BODY(ScriptComponent)
 
@@ -53,29 +51,27 @@ struct TE_API ScriptComponent : public TComponent
         }
     }
 
-    void DispatchScriptReady()
+    void DispatchReady()
     {
         for (auto &script : Scripts)
             script.DispatchReady();
     }
 
-    void DispatchScriptUpdate(float dt)
+    void DispatchUpdate(float dt)
     {
         for (auto &script : Scripts)
             script.DispatchUpdate(dt);
     }
 
-    void DispatchScriptCollision(uint64_t otherEntityID)
+    void DispatchCollision(uint64_t otherEntityID)
     {
         for (auto &script : Scripts)
             script.DispatchCollision(otherEntityID);
     }
 
-    void DispatchScriptDestroy()
+    void DispatchDestroy()
     {
         for (auto &script : Scripts)
             script.DispatchDestroy();
     }
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
 };

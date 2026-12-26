@@ -1,15 +1,24 @@
 #pragma once
 
-#include "CollisionComponent.hpp"
+#include "CollisionTypes.hpp"
 #include "ComponentRegistry.hpp"
 #include "MathUtils.hpp"
 #include "Renderer2D.hpp"
 
-TE_CLASS(Component, DisplayName = "Sprite Collider Component")
-class TE_API SpriteColliderComponent : public CollisionComponent
+TE_CLASS(Component, DisplayName = "Sprite Collider Component", Category = "Physics & Collisions")
+class TE_API SpriteColliderComponent
 {
 public:
     GENERATED_BODY(SpriteColliderComponent)
+    TE_EVENT_VISIBLE(TScriptEventType::CollisionEvent)
+
+    ColliderHeader Collider;
+
+    TE_PROPERTY(DisplayName = "Is Static", Category = "Collision")
+    bool isStatic = false;
+
+    TE_PROPERTY(DisplayName = "Is Trigger", Category = "Collision")
+    bool isTrigger = false;
 
     TE_PROPERTY(DisplayName = "Offset", Category = "Collision")
     TEVector2 Offset = TEVector2(0.0f, 0.0f);
@@ -23,7 +32,10 @@ public:
     TE_PROPERTY(DisplayName = "Sync From Sprite", Category = "Collision")
     bool SyncFromSprite = true;
 
-    SpriteColliderComponent() { shape.type = CollisionType::AABB; }
+    TE_PROPERTY(DisplayName = "Show Debug Outline", Category = "Collision")
+    bool bShowDebugOutline = true;
+
+    SpriteColliderComponent() { Collider.shape.type = CollisionType::AABB; }
 
     TE_FUNCTION()
     void SyncBoundsFromSize(const TEVector2 &spriteSize)
@@ -35,23 +47,22 @@ public:
     TE_FUNCTION()
     TEVector2 GetComputedSize() const { return m_ComputedSize; }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
-    virtual void OnUpdateShape(const TEMatrix4 &worldTransform) override
+    void OnUpdateShape(const TEMatrix4 &worldTransform)
     {
         TEVector2 pos = {worldTransform[3].x + Offset.x, worldTransform[3].y + Offset.y};
         float scaleX = TEVector::Length(TEVector(worldTransform[0]));
         float scaleY = TEVector::Length(TEVector(worldTransform[1]));
         TEVector2 halfSize = {(m_ComputedSize.x + Padding.x * 2.0f) * 0.5f * scaleX,
                               (m_ComputedSize.y + Padding.y * 2.0f) * 0.5f * scaleY};
-        shape.aabb.min = {pos.x - halfSize.x, pos.y - halfSize.y};
-        shape.aabb.max = {pos.x + halfSize.x, pos.y + halfSize.y};
+        Collider.shape.aabb.min = {pos.x - halfSize.x, pos.y - halfSize.y};
+        Collider.shape.aabb.max = {pos.x + halfSize.x, pos.y + halfSize.y};
     }
 
-    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
-                          const TERef<class Material> &material) const override
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
+                  const TERef<class Material> &material) const
     {
-        if (!renderer)
+        (void)material;
+        if (!renderer || !TECollisionDebug::ShouldDrawOutlines() || !bShowDebugOutline)
             return;
         const float kThickness = 0.03f;
         const float hx = (m_ComputedSize.x + Padding.x * 2.0f) * 0.5f;
@@ -71,7 +82,3 @@ private:
     TEVector2 m_ComputedSize = TEVector2(1.0f, 1.0f);
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(SpriteColliderComponent, "Sprite Collider 2D", "Physics & Collisions",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<SpriteColliderComponent>(id); })
-#endif

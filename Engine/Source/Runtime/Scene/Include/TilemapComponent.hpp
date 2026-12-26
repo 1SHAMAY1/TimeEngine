@@ -1,9 +1,8 @@
 #pragma once
 
-#include "Asset.hpp"
+#include "AssetWorld.hpp"
 #include "ComponentRegistry.hpp"
 #include "InstancingTypes.hpp"
-#include "TComponent.hpp"
 #include "MathUtils.hpp"
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEMap.hpp"
@@ -51,24 +50,30 @@ struct TilemapLayer
     TEMap<int64_t, TileChunk> Chunks;
 };
 
-TE_CLASS(Component, DisplayName = "Tilemap Component")
-class TE_API TilemapComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Tilemap Component", Category = "2D Rendering")
+class TE_API TilemapComponent
 {
 public:
     GENERATED_BODY(TilemapComponent)
 
-    TE_PROPERTY(int, GridWidth, "Grid Width", 32)
-    TE_PROPERTY(int, GridHeight, "Grid Height", 32)
-    TE_PROPERTY(TEVector2, TileSize, "Tile Size", TEVector2(32.0f, 32.0f))
-    TE_PROPERTY(bool, AutoColliders, "Auto Colliders", true)
-    TE_PROPERTY(AssetHandle, TileSetHandle, "TileSet Asset", 0)
-    TE_PROPERTY(AssetHandle, MaterialHandle, "Material Asset", 0)
+    TE_PROPERTY(DisplayName = "Grid Width")
+    int GridWidth = 32;
+    TE_PROPERTY(DisplayName = "Grid Height")
+    int GridHeight = 32;
+    TE_PROPERTY(DisplayName = "Tile Size")
+    TEVector2 TileSize = TEVector2(32.0f, 32.0f);
+    TE_PROPERTY(DisplayName = "Auto Colliders")
+    bool AutoColliders = true;
+    TE_PROPERTY(DisplayName = "TileSet Asset")
+    AssetHandle TileSetHandle = 0;
+    TE_PROPERTY(DisplayName = "Material Asset")
+    AssetHandle MaterialHandle = 0;
 
     TilemapComponent();
-    virtual ~TilemapComponent() override = default;
+    ~TilemapComponent() = default;
 
-    virtual void OnAttach() override;
-    virtual void Tick(float deltaTime) override;
+    void OnAttach(EntityManager *em, EntityID ownerID);
+    void Tick(float deltaTime, EntityManager *em = nullptr, EntityID ownerID = NullEntity);
 
     // Sparse Chunk Coordinate Helpers
     static int FloorDivChunk(int coord)
@@ -123,10 +128,10 @@ public:
     // Advanced Painting & Editing Operations
     void FillRect(size_t layerIndex, int x0, int y0, int x1, int y1, int tileID);
     void FloodFill(size_t layerIndex, int startX, int startY, int newTileID);
-    void PaintAutotile(size_t layerIndex, int x, int y, int terrainID, const class TileSetAsset *tileSet);
-    void EraseAutotile(size_t layerIndex, int x, int y, int terrainID, const class TileSetAsset *tileSet);
-    void StampProp(size_t layerIndex, int anchorX, int anchorY, int propID, const class TileSetAsset *tileSet);
-    bool TileBelongsToTerrain(int tileID, int terrainID, const class TileSetAsset *tileSet) const;
+    void PaintAutotile(size_t layerIndex, int x, int y, int terrainID, const struct TileSetAsset *tileSet);
+    void EraseAutotile(size_t layerIndex, int x, int y, int terrainID, const struct TileSetAsset *tileSet);
+    void StampProp(size_t layerIndex, int anchorX, int anchorY, int propID, const struct TileSetAsset *tileSet);
+    bool TileBelongsToTerrain(int tileID, int terrainID, const struct TileSetAsset *tileSet) const;
 
     // Frustum / Viewport Culling & Bounds Helpers
     bool GetVisibleTileRange(const TEVector2 &worldMin, const TEVector2 &worldMax, const TEVector2 &tilemapOrigin,
@@ -140,7 +145,7 @@ public:
     TEVector2 GridToWorldCenter(int gx, int gy, const TEMatrix4 &worldModel) const;
 
     void Resize(int newWidth, int newHeight);
-    void RebuildColliders();
+    void RebuildColliders(EntityManager *em, EntityID ownerID);
     void MarkCollidersDirty() { m_CollidersDirty = true; }
     bool AreCollidersDirty() const { return m_CollidersDirty; }
 
@@ -154,10 +159,8 @@ public:
     // External Map Import
     bool LoadFromTMX(const TEString &tmxFilePath);
 
-    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                          const TERef<class Material> &material) const override;
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
+                  const TERef<class Material> &material) const;
 
 private:
     TEArray<TilemapLayer> m_Layers;
@@ -166,7 +169,3 @@ private:
     bool m_CollidersDirty = false;
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(TilemapComponent, "Tilemap Layer", "2D Rendering",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<TilemapComponent>(id); })
-#endif

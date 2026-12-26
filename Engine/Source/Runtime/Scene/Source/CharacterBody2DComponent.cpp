@@ -1,7 +1,6 @@
 #include "PreRequisites.h"
 #include "CharacterBody2DComponent.hpp"
 #include "BoxColliderComponent.hpp"
-#include "CollisionComponent.hpp"
 #include "PhysicsWorld.hpp"
 #include "TransformComponent.hpp"
 
@@ -13,10 +12,12 @@ void CharacterBody2DComponent::Tick(float deltaTime)
     }
 }
 
-void CharacterBody2DComponent::MoveAndSlide(float dt, PhysicsWorld *physicsWorld)
+void CharacterBody2DComponent::MoveAndSlide(float dt, PhysicsWorld *physicsWorld, EntityManager *em, EntityID ownerID)
 {
-    auto *transform = GetOwnerEntity().GetComponent<TransformComponent>();
-    if (!transform || dt <= 0.0f)
+    if (!em || !em->IsValid(ownerID) || dt <= 0.0f)
+        return;
+    auto *transform = em->GetComponent<TransformComponent>(ownerID);
+    if (!transform)
         return;
 
     m_IsOnFloor = false;
@@ -25,7 +26,7 @@ void CharacterBody2DComponent::MoveAndSlide(float dt, PhysicsWorld *physicsWorld
     m_FloorNormal = {0.0f, 1.0f};
 
     TEVector2 halfExtents = {0.5f, 0.5f};
-    if (auto *box = GetOwnerEntity().GetComponent<BoxColliderComponent>())
+    if (auto *box = em->GetComponent<BoxColliderComponent>(ownerID))
     {
         halfExtents = {box->Size.x * 0.5f, box->Size.y * 0.5f};
     }
@@ -33,7 +34,7 @@ void CharacterBody2DComponent::MoveAndSlide(float dt, PhysicsWorld *physicsWorld
     const float maxSlopeCos = Cos(MaxSlopeAngle * 0.0174532925f);
     const float skinWidth = 0.01f;
     const int maxBounces = 4;
-    const uint64_t selfID = static_cast<uint64_t>(GetOwnerEntity().GetID());
+    const uint64_t selfID = static_cast<uint64_t>(ownerID);
 
     TEVector2 position = {transform->Transform.Position.x, transform->Transform.Position.y};
     TEVector2 remainingMove = Velocity * dt;

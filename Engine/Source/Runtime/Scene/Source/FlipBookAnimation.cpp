@@ -1,24 +1,23 @@
 #include "PreRequisites.h"
 #include "FlipBookAnimation.hpp"
-#include "AssetManager.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "Log.h"
 
-TE_REGISTER_ASSET(FlipBookAnimation);
-
-int FlipBookAnimation::GetFrameIndexAtTime(float time) const
+int32 FlipBookAnimation::GetFrameIndexAtTime(float32 time) const
 {
-    if (m_Frames.IsEmpty())
+    if (Frames.IsEmpty())
         return -1;
-    if (m_Frames.Size() == 1)
+    if (Frames.Size() == 1)
         return 0;
 
-    float totalDur = GetTotalDuration();
+    float32 totalDur = GetTotalDuration();
     if (totalDur <= 0.0f)
         return 0;
 
-    float sampleTime = time;
-    switch (m_LoopMode)
+    float32 sampleTime = time;
+    switch (LoopMode)
     {
     case FlipBookLoopMode::Looping:
         sampleTime = Mod(sampleTime, totalDur);
@@ -30,7 +29,7 @@ int FlipBookAnimation::GetFrameIndexAtTime(float time) const
         break;
     case FlipBookLoopMode::PingPong:
     {
-        float period = totalDur * 2.0f;
+        float32 period = totalDur * 2.0f;
         sampleTime = Mod(sampleTime, period);
         if (sampleTime < 0.0f)
             sampleTime += period;
@@ -40,37 +39,37 @@ int FlipBookAnimation::GetFrameIndexAtTime(float time) const
     }
     }
 
-    float accum = 0.0f;
-    for (size_t i = 0; i < m_Frames.Size(); ++i)
+    float32 accum = 0.0f;
+    for (size_t i = 0; i < Frames.Size(); ++i)
     {
-        accum += m_Frames[i].Duration;
-        if (sampleTime <= accum || i + 1 == m_Frames.Size())
-            return static_cast<int>(i);
+        accum += Frames[i].Duration;
+        if (sampleTime <= accum || i + 1 == Frames.Size())
+            return TECast<int32>(i);
     }
 
-    return static_cast<int>(m_Frames.Size() - 1);
+    return TECast<int32>(Frames.Size() - 1);
 }
 
-const FlipBookFrame *FlipBookAnimation::GetFrameAtTime(float time) const
+const FlipBookFrame *FlipBookAnimation::GetFrameAtTime(float32 time) const
 {
-    int index = GetFrameIndexAtTime(time);
+    int32 index = GetFrameIndexAtTime(time);
     if (index < 0)
         return nullptr;
-    return GetFrame(static_cast<size_t>(index));
+    return GetFrame(TECast<size_t>(index));
 }
 
-bool FlipBookAnimation::SaveToFile(const TEString &filePath)
+bool FlipBookAnimation::SaveToFile(const FlipBookAnimation &asset, const TEString &filePath)
 {
     TEString json = "{\n";
     json += "  \"FlipBookAnimation\": {\n";
-    json += "    \"Name\": \"" + m_Name + "\",\n";
-    json += "    \"LoopMode\": " + TEString::FromInt(static_cast<int>(m_LoopMode)) + ",\n";
-    json += "    \"FPS\": " + TEString::FromFloat(m_FramesPerSecond) + ",\n";
+    json += "    \"Name\": \"" + asset.Name + "\",\n";
+    json += "    \"LoopMode\": " + TEString::FromInt(TECast<int32>(asset.LoopMode)) + ",\n";
+    json += "    \"FPS\": " + TEString::FromFloat(asset.FramesPerSecond) + ",\n";
     json += "    \"Frames\": [\n";
 
-    for (size_t i = 0; i < m_Frames.Size(); ++i)
+    for (size_t i = 0; i < asset.Frames.Size(); ++i)
     {
-        const auto &f = m_Frames[i];
+        const auto &f = asset.Frames[i];
         json += "      {\n";
         json += "        \"TexturePath\": \"" + f.TexturePath + "\",\n";
         json += "        \"Duration\": " + TEString::FromFloat(f.Duration) + ",\n";
@@ -79,7 +78,7 @@ bool FlipBookAnimation::SaveToFile(const TEString &filePath)
         json +=
             "        \"UVMax\": [" + TEString::FromFloat(f.UVRect.z) + ", " + TEString::FromFloat(f.UVRect.w) + "],\n";
         json += "        \"EventTrigger\": \"" + f.EventTrigger + "\"\n";
-        json += (i + 1 < m_Frames.Size()) ? "      },\n" : "      }\n";
+        json += (i + 1 < asset.Frames.Size()) ? "      },\n" : "      }\n";
     }
 
     json += "    ]\n";
@@ -92,31 +91,31 @@ bool FlipBookAnimation::SaveToFile(const TEString &filePath)
 static TEString ExtractJsonStringValue(const TEString &block, const TEString &key)
 {
     TEString token = "\"" + key + "\"";
-    int kPos = block.Find(token);
+    int32 kPos = block.Find(token);
     if (kPos < 0)
         return "";
-    int colon = block.Find(":", kPos + static_cast<int>(token.Length()));
+    int32 colon = block.Find(":", kPos + TECast<int32>(token.Length()));
     if (colon < 0)
         return "";
-    int q1 = block.Find("\"", colon + 1);
+    int32 q1 = block.Find("\"", colon + 1);
     if (q1 < 0)
         return "";
-    int q2 = block.Find("\"", q1 + 1);
+    int32 q2 = block.Find("\"", q1 + 1);
     if (q2 <= q1)
         return "";
-    return block.Mid(static_cast<size_t>(q1 + 1), static_cast<size_t>(q2 - q1 - 1));
+    return block.Mid(TECast<size_t>(q1 + 1), TECast<size_t>(q2 - q1 - 1));
 }
 
-static bool ExtractJsonFloatValue(const TEString &block, const TEString &key, float &outVal)
+static bool ExtractJsonFloatValue(const TEString &block, const TEString &key, float32 &outVal)
 {
     TEString token = "\"" + key + "\"";
-    int kPos = block.Find(token);
+    int32 kPos = block.Find(token);
     if (kPos < 0)
         return false;
-    int colon = block.Find(":", kPos + static_cast<int>(token.Length()));
+    int32 colon = block.Find(":", kPos + TECast<int32>(token.Length()));
     if (colon < 0)
         return false;
-    size_t i = static_cast<size_t>(colon + 1);
+    size_t i = TECast<size_t>(colon + 1);
     while (i < block.Length() && (block[i] == ' ' || block[i] == '\t' || block[i] == '\r' || block[i] == '\n'))
         ++i;
     size_t start = i;
@@ -129,19 +128,19 @@ static bool ExtractJsonFloatValue(const TEString &block, const TEString &key, fl
     return true;
 }
 
-static bool ExtractJsonVec2Value(const TEString &block, const TEString &key, float &outX, float &outY)
+static bool ExtractJsonVec2Value(const TEString &block, const TEString &key, float32 &outX, float32 &outY)
 {
     TEString token = "\"" + key + "\"";
-    int kPos = block.Find(token);
+    int32 kPos = block.Find(token);
     if (kPos < 0)
         return false;
-    int openB = block.Find("[", kPos + static_cast<int>(token.Length()));
+    int32 openB = block.Find("[", kPos + TECast<int32>(token.Length()));
     if (openB < 0)
         return false;
-    int closeB = block.Find("]", openB + 1);
+    int32 closeB = block.Find("]", openB + 1);
     if (closeB <= openB)
         return false;
-    auto parts = block.Mid(static_cast<size_t>(openB + 1), static_cast<size_t>(closeB - openB - 1)).Split(",");
+    auto parts = block.Mid(TECast<size_t>(openB + 1), TECast<size_t>(closeB - openB - 1)).Split(",");
     if (parts.Num() < 2)
         return false;
     outX = parts[0].Trim().ToFloat();
@@ -149,7 +148,7 @@ static bool ExtractJsonVec2Value(const TEString &block, const TEString &key, flo
     return true;
 }
 
-bool FlipBookAnimation::LoadFromFile(const TEString &filePath)
+bool FlipBookAnimation::LoadFromFile(FlipBookAnimation &outAsset, const TEString &filePath)
 {
     if (!TEFileSystem::Exists(filePath))
     {
@@ -161,35 +160,35 @@ bool FlipBookAnimation::LoadFromFile(const TEString &filePath)
     if (content.IsEmpty())
         return false;
 
-    m_Frames.Clear();
-    m_Name = filePath.GetStem();
+    outAsset.Frames.Clear();
+    outAsset.Name = filePath.GetStem();
 
-    int framesKey = content.Find("\"Frames\"");
-    TEString header = (framesKey >= 0) ? content.Mid(0, static_cast<size_t>(framesKey)) : content;
+    int32 framesKey = content.Find("\"Frames\"");
+    TEString header = (framesKey >= 0) ? content.Mid(0, TECast<size_t>(framesKey)) : content;
 
     TEString parsedName = ExtractJsonStringValue(header, "Name");
     if (!parsedName.IsEmpty())
-        m_Name = parsedName;
+        outAsset.Name = parsedName;
 
-    float loopVal = 0.0f;
+    float32 loopVal = 0.0f;
     if (ExtractJsonFloatValue(header, "LoopMode", loopVal))
     {
-        int modeInt = Clamp(static_cast<int>(loopVal), 0, 2);
-        m_LoopMode = static_cast<FlipBookLoopMode>(modeInt);
+        int32 modeInt = Clamp(TECast<int32>(loopVal), 0, 2);
+        outAsset.LoopMode = TECast<FlipBookLoopMode>(modeInt);
     }
 
-    float fpsVal = 12.0f;
+    float32 fpsVal = 12.0f;
     if (ExtractJsonFloatValue(header, "FPS", fpsVal) && fpsVal > 0.0f)
-        m_FramesPerSecond = fpsVal;
+        outAsset.FramesPerSecond = fpsVal;
 
     if (framesKey >= 0)
     {
-        int arrStart = content.Find("[", static_cast<size_t>(framesKey));
+        int32 arrStart = content.Find("[", TECast<size_t>(framesKey));
         if (arrStart >= 0)
         {
-            int depth = 0;
-            int objStart = -1;
-            for (size_t i = static_cast<size_t>(arrStart + 1); i < content.Length(); ++i)
+            int32 depth = 0;
+            int32 objStart = -1;
+            for (size_t i = TECast<size_t>(arrStart + 1); i < content.Length(); ++i)
             {
                 char ch = content[i];
                 if (ch == ']' && depth == 0)
@@ -197,7 +196,7 @@ bool FlipBookAnimation::LoadFromFile(const TEString &filePath)
                 if (ch == '{')
                 {
                     if (depth == 0)
-                        objStart = static_cast<int>(i);
+                        objStart = TECast<int32>(i);
                     ++depth;
                 }
                 else if (ch == '}' && depth > 0)
@@ -206,18 +205,18 @@ bool FlipBookAnimation::LoadFromFile(const TEString &filePath)
                     if (depth == 0 && objStart >= 0)
                     {
                         TEString obj =
-                            content.Mid(static_cast<size_t>(objStart), i - static_cast<size_t>(objStart) + 1);
+                            content.Mid(TECast<size_t>(objStart), i - TECast<size_t>(objStart) + 1);
                         FlipBookFrame fr;
                         fr.TexturePath = ExtractJsonStringValue(obj, "TexturePath");
-                        float dur = 1.0f / Max(1.0f, m_FramesPerSecond);
+                        float32 dur = 1.0f / Max(1.0f, outAsset.FramesPerSecond);
                         if (ExtractJsonFloatValue(obj, "Duration", dur) && dur > 0.0f)
                             fr.Duration = dur;
-                        float u0 = 0.0f, v0 = 0.0f, u1 = 1.0f, v1 = 1.0f;
+                        float32 u0 = 0.0f, v0 = 0.0f, u1 = 1.0f, v1 = 1.0f;
                         ExtractJsonVec2Value(obj, "UVMin", u0, v0);
                         ExtractJsonVec2Value(obj, "UVMax", u1, v1);
                         fr.UVRect = TEVector4(u0, v0, u1, v1);
                         fr.EventTrigger = ExtractJsonStringValue(obj, "EventTrigger");
-                        m_Frames.Add(fr);
+                        outAsset.Frames.Add(fr);
                         objStart = -1;
                     }
                 }
@@ -227,3 +226,51 @@ bool FlipBookAnimation::LoadFromFile(const TEString &filePath)
 
     return true;
 }
+
+static AssetTypeDescriptor MakeFlipBookAnimationAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "FlipBookAnimation";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<FlipBookAnimation>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/2D/FlipBookIcon.png";
+    desc.DefaultHoverDescription = "2D FlipBook Animation Asset";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto *data = w.GetData<FlipBookAnimation>(h);
+        if (!data)
+            data = w.AddData<FlipBookAnimation>(h);
+        return data && FlipBookAnimation::LoadFromFile(*data, path);
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        const auto *data = w.GetData<FlipBookAnimation>(h);
+        return data && FlipBookAnimation::SaveToFile(*data, path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        const auto *srcData = w.GetData<FlipBookAnimation>(src);
+        if (!srcData)
+            return false;
+        auto *dstData = w.GetData<FlipBookAnimation>(dst);
+        if (!dstData)
+            dstData = w.AddData<FlipBookAnimation>(dst);
+        if (!dstData)
+            return false;
+        *dstData = *srcData;
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto *data = w.AddData<FlipBookAnimation>(h);
+        if (!data)
+            return false;
+        data->Name = name.IsEmpty() ? "NewFlipBook" : name;
+        return true;
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(FlipBookAnimation, MakeFlipBookAnimationAssetDescriptor())

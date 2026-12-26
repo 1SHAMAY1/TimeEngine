@@ -1,11 +1,9 @@
 #pragma once
 #include "PhysicsWorld.hpp"
-#include "TComponent.hpp"
-
 #include "ComponentRegistry.hpp"
 
-TE_CLASS(Component, DisplayName = "RigidBody 3D Component")
-class RigidBodyComponent : public TComponent
+TE_CLASS(Component, DisplayName = "RigidBody 3D Component", Category = "Physics & Collisions")
+class RigidBodyComponent
 {
 public:
     GENERATED_BODY(RigidBodyComponent)
@@ -35,11 +33,5 @@ public:
     }
 
     void AddForce(const TEVector2 &force) { Body.ApplyForce(force); }
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(RigidBodyComponent, "RigidBody 3D", "Physics & Collisions",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<RigidBodyComponent>(id); })
-#endif

@@ -7,10 +7,10 @@
 void UpdateGameplayLogicSystem(EntityManager &manager, float dt)
 {
     ComponentQuery<PlayerCameraComponent> camQuery(manager);
-    camQuery.ForEach([dt](EntityID, PlayerCameraComponent &cam) { cam.Tick(dt); });
+    camQuery.ForEach([&manager, dt](EntityID id, PlayerCameraComponent &cam) { cam.Tick(dt, &manager, id); });
 
     ComponentQuery<VisibilityNotifierComponent> visQuery(manager);
-    visQuery.ForEach([dt](EntityID, VisibilityNotifierComponent &vis) { vis.Tick(dt); });
+    visQuery.ForEach([&manager, dt](EntityID id, VisibilityNotifierComponent &vis) { vis.Tick(dt, &manager, id); });
 }
 
 TE_REGISTER_SYSTEM("GameplayLogicSystem", ESystemPhase::Logic, ETickMode::PerFrame, 0.0f, UpdateGameplayLogicSystem)

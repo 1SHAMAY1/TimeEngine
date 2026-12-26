@@ -86,3 +86,21 @@ struct CollisionShape
     CollisionShape(const BoundsTriangle &t) : type(CollisionType::Triangle), triangle(t) {}
     CollisionShape(const BoundsPolygon &p) : type(CollisionType::Polygon), polygon(p) {}
 };
+
+// Pure-data collider header embedded in collider components (replaces OOP CollisionComponent base)
+struct ColliderHeader
+{
+    CollisionShape shape;
+    bool isStatic = false;
+    bool isTrigger = false;
+    bool collided = false;
+};
+
+struct TECollisionDebug
+{
+    static inline bool bShowOutlines = true;
+    static inline bool bShowOutlinesInGame = false;
+    static inline bool bIsRuntimePlaying = false;
+
+    static bool ShouldDrawOutlines() { return bIsRuntimePlaying ? bShowOutlinesInGame : bShowOutlines; }
+};

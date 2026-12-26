@@ -1,55 +1,49 @@
 #pragma once
-#include "Asset.hpp"
-#include "EntityManager.hpp"
 
+#include "PreRequisites.h"
+#include "ISavable.hpp"
+#include "EntityManager.hpp"
+#include "ECS/SystemScheduler.hpp"
+#include "ECS/RenderWorld.hpp"
 #include "Time/Ticker.hpp"
 #include "TScriptInstance.hpp"
 
 class PhysicsWorld;
 class NetworkManager;
 
+// Pure-ECS runtime Scene world (decoupled from OOP Asset base).
+// Tracked in AssetWorld ECS chunks via AssetPayloadRef<Scene>.
 TE_CLASS()
-class TE_API Scene : public Asset, public TEEnableSharedFromThis<Scene>
+class TE_API Scene : public ISavable, public TEEnableSharedFromThis<Scene>
 {
 public:
     GENERATED_BODY(Scene)
 
     Scene();
-    Scene(const TEString &name);
-    ~Scene() = default;
+    explicit Scene(const TEString &name);
+    virtual ~Scene() = default;
     Scene(const Scene &) = delete;
     Scene &operator=(const Scene &) = delete;
 
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
+    AssetHandle GetHandle() const { return m_Handle; }
     void SetHandle(AssetHandle handle) { m_Handle = handle; }
 
-    virtual const TEString &GetType() const override
-    {
-        static TEString type = "Scene";
-        return type;
-    }
-    virtual const TEString &GetName() const override { return m_Name; }
+    const TEString &GetName() const { return m_Name; }
     void SetName(const TEString &name) { m_Name = name; }
 
-    virtual const TEString &GetHoverDescription() const override
-    {
-        static TEString desc;
-        desc = "TimeEngine Scene: " + m_Name;
-        return desc;
-    }
-
-    // Asset Metadata Overrides
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/Core/SceneIcon.png"; }
+    const TEString &GetAssetPath() const { return m_AssetPath; }
+    void SetAssetPath(const TEString &path) { m_AssetPath = path; }
 
     // ISavable Overrides
     virtual TEString GetSavableID() const override { return "ActiveScene"; }
     virtual TEString GetSavableDisplayName() const override { return m_Name.empty() ? "Untitled Scene" : m_Name; }
     virtual TEString GetSavableType() const override { return "Scene"; }
-    virtual TEString GetSavablePath() const override { return GetAssetPath(); }
+    virtual TEString GetSavablePath() const override { return m_AssetPath; }
+    virtual bool IsDirty() const override { return m_IsDirty; }
     virtual void MarkDirty(bool dirty = true) override;
     virtual bool Save() override;
 
-    virtual void OnContentBrowserCreate(const TEString &path) override;
+    static void CreateDefaultOnDisk(const TEString &path);
 
     Entity CreateEntity(const TEString &name = "Entity");
     Entity CreateEntityWithID(EntityID id, const TEString &name = "Entity");
@@ -75,7 +69,6 @@ public:
 
     static class ComponentRegistry &GetGlobalComponentRegistry();
 
-    // Embedded Scene Script (Dual View: Code + Graph along Viewport)
     const TEString &GetEmbeddedScriptSource() const { return m_EmbeddedScriptSource; }
     void SetEmbeddedScriptSource(const TEString &source)
     {
@@ -83,15 +76,23 @@ public:
         MarkDirty(true);
     }
     bool HasEmbeddedScript() const { return !m_EmbeddedScriptSource.IsEmpty(); }
+    SystemScheduler &GetSystemScheduler() { return m_SystemScheduler; }
+    const SystemScheduler &GetSystemScheduler() const { return m_SystemScheduler; }
+    RenderWorld &GetRenderWorld() { return m_RenderWorld; }
+    const RenderWorld &GetRenderWorld() const { return m_RenderWorld; }
 
 private:
     EntityManager m_EntityManager;
+    SystemScheduler m_SystemScheduler;
+    RenderWorld m_RenderWorld;
     TERef<PhysicsWorld> m_PhysicsWorld;
     TERef<NetworkManager> m_NetworkManager;
     TEScope<TScriptInstance> m_SceneScriptInstance;
     Ticker m_FixedTicker;
-    AssetHandle m_Handle;
+    AssetHandle m_Handle = NullAssetHandle;
     TEString m_Name;
+    TEString m_AssetPath;
+    bool m_IsDirty = false;
     bool m_IsRuntimeRunning = false;
     TEString m_EmbeddedScriptSource;
 };

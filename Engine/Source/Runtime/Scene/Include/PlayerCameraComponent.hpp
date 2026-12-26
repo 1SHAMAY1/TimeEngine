@@ -1,10 +1,9 @@
 #pragma once
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Camera Component")
-class TE_API PlayerCameraComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Camera Component", Category = "Camera")
+class TE_API PlayerCameraComponent
 {
 public:
     GENERATED_BODY(PlayerCameraComponent)
@@ -69,10 +68,10 @@ public:
     float MaxShakeRotationDegrees = 5.0f;
 
     PlayerCameraComponent();
-    virtual ~PlayerCameraComponent() override = default;
+    ~PlayerCameraComponent() = default;
 
-    virtual void OnAttach() override;
-    virtual void Tick(float deltaTime) override;
+    void OnAttach(EntityManager *em, EntityID ownerID);
+    void Tick(float deltaTime, EntityManager *em = nullptr, EntityID ownerID = NullEntity);
 
     // 1. Trauma-Based Action Shake (Power-law falloff Trauma^2, stackable & clamped <= 1.0)
     void AddTrauma(float amount);
@@ -93,8 +92,6 @@ public:
     TEMatrix4 CalculateProjection(float aspect) const;
     TEMatrix4 CalculateView(const TEVector &worldPos) const;
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
 private:
     // Trauma Shake State
     float m_Trauma = 0.0f;
@@ -114,7 +111,3 @@ private:
     TEVector2 m_CurrentCameraPosition = {0.0f, 0.0f};
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(PlayerCamera, "Main Camera", "Camera",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<PlayerCameraComponent>(id); })
-#endif

@@ -21,11 +21,10 @@ struct RigidBody
     bool FixedRotation = false;
 
     CollisionShape Shape;
-    uint32_t m_VeloxEntityID = 0;
-    uint64_t OwnerEntityID = 0;
+    uint32 m_VeloxEntityID = 0;
+    uint64 OwnerEntityID = 0;
     TEString EntityName;
     TEString EntityTag;
-    class TComponent *Component = nullptr;
 
     void ApplyForce(const TEVector2 &force)
     {
@@ -55,8 +54,12 @@ public:
     PhysicsWorld();
     ~PhysicsWorld();
 
-    void AddBody(RigidBody *body);
-    void RemoveBody(RigidBody *body);
+    uint32 AddBody(const RigidBody &body);
+    void RemoveBody(uint32 veloxEntityID);
+    RigidBody *GetBody(uint32 veloxEntityID);
+    const RigidBody *GetBody(uint32 veloxEntityID) const;
+    uint32 FindBodyByEntity(uint64 ownerEntityID) const;
+    void ApplyForce(uint32 veloxEntityID, const TEVector2 &force);
 
     void Step(float dt);
 
@@ -132,7 +135,9 @@ public:
                                                  const CollisionShape &shape, float angleRadians = 0.0f);
 
 private:
-    TEArray<RigidBody *> m_Bodies;
+    TEArray<RigidBody> m_Bodies;
+    TEMap<uint32, size_t> m_VeloxToIndex;
+    TEMap<uint64, uint32> m_EntityToVelox;
     TEVector2 m_Gravity = {0.0f, -9.81f};
     void *m_VeloxWorld = nullptr;
 

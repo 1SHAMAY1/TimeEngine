@@ -71,15 +71,7 @@ GameManager &GameManager::Get()
 
 void GameManager::RegisterGameplayComponents()
 {
-    auto &registry = ComponentRegistry::Get();
-    registry.RegisterComponent<PlayerMovementComponent2D>("PlayerMovementComponent2D", "Player Movement 2D Component");
-    registry.RegisterComponent<ProjectileMovementComponent>("ProjectileMovementComponent",
-                                                            "Projectile Movement Component");
-    registry.RegisterComponent<RotationComponent>("RotationComponent", "Rotation Component");
-    registry.RegisterComponent<PlayerCameraComponent>("PlayerCameraComponent", "Player Dedicated Camera Component");
-    registry.RegisterComponent<InputComponent>("InputComponent", "Input Component");
-    registry.RegisterComponent<PlayerController2D>("PlayerController2D", "2D Player Controller");
-    registry.RegisterComponent<PlayerStartComponent>("PlayerStartComponent", "Player Start Component");
+    // Gameplay components are registered automatically via TE_CLASS(Component) and TEHT.
 }
 
 void GameManager::Init() { RegisterGameplayComponents(); }
