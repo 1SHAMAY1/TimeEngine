@@ -12,8 +12,8 @@ Rather than relying on dozens of file extensions to infer asset types, `.teasset
 
 `AssetRegistry::GetAssetType(path)` inspects the Line-1 header, caches the resolved type, and maps it to the appropriate registered `AssetEditor`.
 
-::: info Legacy Extensions
-Older project files with type-specific extensions (such as `.tesprite`, `.tetexture`, `.teaudio`, `.tescene`, or `.tscript`) remain recognized for backward compatibility, while newly created assets default to `.teasset`.
+::: info Unified Extension Only
+TimeEngine uses `.teasset` exclusively for all engine assets and scenes (plus `.teproj`, `.ini`, and `.teplugin`). Legacy per-type extensions (such as `.tesprite`, `.tetexture`, `.teaudio`, `.tescene`, and `.tscript`) have been removed and are no longer recognized at runtime.
 :::
 
 ## Handles and Registry (`AssetHandle` & `AssetRegistry`)

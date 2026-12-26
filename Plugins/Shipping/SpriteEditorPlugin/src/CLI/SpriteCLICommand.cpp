@@ -15,7 +15,7 @@ TEString SpriteCLICommand::GetSummary() const
 
 void SpriteCLICommand::GetFlags(TEArray<CLIFlagDesc> &outFlags) const
 {
-    outFlags.Add({"in", "", "Input .tscript/.teasset path", "", ECLIFlagType::String});
+    outFlags.Add({"in", "", "Input TScript .teasset path", "", ECLIFlagType::String});
     outFlags.Add({"id", "", "Template ID for export-template", "", ECLIFlagType::String});
     outFlags.Add({"out", "", "Output PNG path", "", ECLIFlagType::String});
     outFlags.Add({"sheet", "", "Export full spritesheet/tilemap", "", ECLIFlagType::Bool});

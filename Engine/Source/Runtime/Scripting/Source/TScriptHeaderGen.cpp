@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "TScriptHeaderGen.hpp"
+#include "AssetManager.hpp"
 #include "TScriptParser.hpp"
 #include "Utils/TEFileSystem.hpp"
 
@@ -206,7 +207,13 @@ bool TScriptHeaderGen::GenerateForDirectory(const TEString &scriptsDir, const TE
         return false;
 
     TEFileSystem::CreateDirectories(outputDir);
-    TEArray<TEString> scriptFiles = TEFileSystem::GetFiles(scriptsDir, ".tscript", true);
+    TEArray<TEString> candidateFiles = TEFileSystem::GetFiles(scriptsDir, ".teasset", true);
+    TEArray<TEString> scriptFiles;
+    for (size_t i = 0; i < candidateFiles.Num(); ++i)
+    {
+        if (AssetManager::ParseTeAssetLine1Type(candidateFiles[i]).Equals("TScript", ESearchCase::IgnoreCase))
+            scriptFiles.Add(candidateFiles[i]);
+    }
     TEArray<TEString> headerNames;
     bool allOk = true;
 

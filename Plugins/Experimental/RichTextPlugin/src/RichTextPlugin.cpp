@@ -8,10 +8,10 @@ void RichTextPlugin::OnLoad()
 {
     TE_CORE_INFO("[RichTextPlugin] Initializing...");
 
-    // Register .terichtext (RichTextTable) and RichTextDataAsset asset types
+    // Register RichTextTable (.teasset) and RichTextDataAsset asset types
     AssetManager::RegisterAssetType(CreateRef<RichTextTable>());
     AssetManager::RegisterAssetType(CreateRef<RichTextDataAsset>());
-    TE_CORE_INFO("[RichTextPlugin] Registered asset types: RichTextTable (.terichtext) & RichTextDataAsset");
+    TE_CORE_INFO("[RichTextPlugin] Registered asset types: RichTextTable (.teasset) & RichTextDataAsset");
 
     TE_CORE_INFO("[RichTextPlugin] Ready. Rich text parser, table styles, animators, and layout loaded.");
 }
