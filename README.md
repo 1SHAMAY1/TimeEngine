@@ -44,10 +44,9 @@ Showcase scenes live under `Resources/Assets/Scenes/` as `.teasset` files, with 
 | 2D Physics Arena (Velox XPBD) | 2D Platformer Playground | Basic 2D Lighting |
 | :---: | :---: | :---: |
 | <img src="Resources/Media/Screenshots/Showcase_2D_Physics.png" alt="Showcase 2D Physics" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_Platformer.png" alt="Showcase 2D Platformer" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_BasicLighting.png" alt="Showcase 2D Basic Lighting" width="100%" /> |
-| [Watch Recording](Resources/Media/Recordings/Showcase_2D_Physics.mp4) | [Watch Recording](Resources/Media/Recordings/Showcase_2D_Platformer.mp4) | [Watch Recording](Resources/Media/Recordings/Showcase_2D_BasicLighting.mp4) |
+| [Watch Recording](Resources/Media/Recordings/Showcase_2D_Physics.mp4) | | |
 | **2D Lighting & Post-Process** | **Spatial Audio** | **UI & HUD Overlay** |
 | <img src="Resources/Media/Screenshots/Showcase_2D_Lighting_PostProcess.png" alt="Showcase 2D Lighting and Post-Process" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_SpatialAudio.png" alt="Showcase 2D Spatial Audio" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_UI_HUD.png" alt="Showcase 2D UI and HUD" width="100%" /> |
-| [Watch Recording](Resources/Media/Recordings/Showcase_2D_Lighting_PostProcess.mp4) | [Watch Recording](Resources/Media/Recordings/Showcase_2D_SpatialAudio.mp4) | [Watch Recording](Resources/Media/Recordings/Showcase_2D_UI_HUD.mp4) |
 
 ---
 

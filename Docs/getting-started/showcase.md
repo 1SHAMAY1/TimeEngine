@@ -35,10 +35,6 @@ Scene: `Resources/Assets/Scenes/Showcase_2D_Platformer_Playground.teasset`
 
 ![Showcase 2D Platformer](../../Resources/Media/Screenshots/Showcase_2D_Platformer.png)
 
-<video controls muted playsinline preload="metadata">
-  <source src="../../Resources/Media/Recordings/Showcase_2D_Platformer.mp4" type="video/mp4" />
-</video>
-
 ### 2D Lighting & Post-Process
 
 Scene: `Resources/Assets/Scenes/Showcase_2D_BasicLighting.teasset`
@@ -47,16 +43,10 @@ Scene: `Resources/Assets/Scenes/Showcase_2D_BasicLighting.teasset`
   <div class="te-media-card">
     <img src="../../Resources/Media/Screenshots/Showcase_2D_BasicLighting.png" alt="Showcase 2D Basic Lighting" />
     <p><strong>Basic 2D Lighting</strong> — Point, spot, and gradient ambient lighting.</p>
-    <video controls muted playsinline preload="metadata">
-      <source src="../../Resources/Media/Recordings/Showcase_2D_BasicLighting.mp4" type="video/mp4" />
-    </video>
   </div>
   <div class="te-media-card">
     <img src="../../Resources/Media/Screenshots/Showcase_2D_Lighting_PostProcess.png" alt="Showcase 2D Lighting and Post-Process" />
     <p><strong>Lighting &amp; Post-Process Stack</strong> — 2D lights combined with post-process materials.</p>
-    <video controls muted playsinline preload="metadata">
-      <source src="../../Resources/Media/Recordings/Showcase_2D_Lighting_PostProcess.mp4" type="video/mp4" />
-    </video>
   </div>
 </div>
 
@@ -68,26 +58,16 @@ Scenes: `Resources/Assets/Scenes/Showcase_2D_SpatialAudio.teasset` and `Resource
   <div class="te-media-card">
     <img src="../../Resources/Media/Screenshots/Showcase_2D_SpatialAudio.png" alt="Showcase 2D Spatial Audio" />
     <p><strong>2D Spatial Audio</strong> — Distance-attenuated <code>AudioSource2DComponent</code> emitters and buses.</p>
-    <video controls muted playsinline preload="metadata">
-      <source src="../../Resources/Media/Recordings/Showcase_2D_SpatialAudio.mp4" type="video/mp4" />
-    </video>
   </div>
   <div class="te-media-card">
     <img src="../../Resources/Media/Screenshots/Showcase_2D_UI_HUD.png" alt="Showcase 2D UI and HUD" />
     <p><strong>UI &amp; HUD Overlay</strong> — <code>CanvasLayerComponent</code>, 9-slice widgets, and DPI scaling.</p>
-    <video controls muted playsinline preload="metadata">
-      <source src="../../Resources/Media/Recordings/Showcase_2D_UI_HUD.mp4" type="video/mp4" />
-    </video>
   </div>
 </div>
 
 ### Procedural Content Generation (Experimental `PCGPlugin`)
 
 ![Showcase PCG 2D](../../Resources/Media/Screenshots/Showcase_PCG_2D.png)
-
-<video controls muted playsinline preload="metadata">
-  <source src="../../Resources/Media/Recordings/Showcase_PCG_2D.mp4" type="video/mp4" />
-</video>
 
 ## Running a Showcase Headlessly
 
