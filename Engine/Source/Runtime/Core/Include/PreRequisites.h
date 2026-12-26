@@ -67,40 +67,15 @@
 #define TE_FUNCTION(...)
 #define TE_NATIVE_TYPE(TypeName) inline TENativeTypeAutoRegister<TypeName> s_TENativeTypeReg_##TypeName(#TypeName);
 
-// === [Generated Bodies — keep standalone TEString + TEHT reflector access] ===
+// === [Generated Body — keep standalone TEString + TEHT reflector access] ===
 #define GENERATED_BODY(Class)                                                                                          \
     using SelfType = Class;                                                                                            \
     inline static const TEString StaticClassName = #Class;                                                             \
     friend struct TEHT_##Class##_Reflector;
 
-#define GENERATED_STRUCT_BODY(Struct)                                                                                  \
-    using SelfType = Struct;                                                                                           \
-    inline static const TEString StaticStructName = #Struct;                                                           \
-    friend struct TEHT_##Struct##_Reflector;
-
-// === [Unified TE_PROPERTY Declaration & Marker Macro] ===
-// 0-3 args: metadata marker ([[maybe_unused]])
-// 4-5 args: (Type, Var, DisplayName, Default[, Flags]) -> member declaration
-// 6 args:   (Type, Var, DisplayName, Default, Get, Set) -> member + Get/Set accessors
-// 7 args:   (Type, Var, DisplayName, Default, Get, Set, Const) -> member + const Get/Set accessors
-#define TE_PROP_SELECT(_0, _1, _2, _3, _4, _5, _6, _7, NAME, ...) NAME
-#define TE_PROP_0(...) [[maybe_unused]]
-#define TE_PROP_1(...) [[maybe_unused]]
-#define TE_PROP_2(...) [[maybe_unused]]
-#define TE_PROP_3(...) [[maybe_unused]]
-#define TE_PROP_4(Type, Var, DName, Default) Type Var = Default;
-#define TE_PROP_5(Type, Var, DName, Default, Flags) Type Var = Default;
-#define TE_PROP_6(Type, Var, DName, Default, Get, Set)                                                                 \
-    Type Var = Default;                                                                                                \
-    Type Get##Get() { return Var; }                                                                                    \
-    void Set##Set(Type val) { Var = val; }
-#define TE_PROP_7(Type, Var, DName, Default, Get, Set, Const)                                                          \
-    Type Var = Default;                                                                                                \
-    Type Get##Get() Const { return Var; }                                                                              \
-    void Set##Set(Type val) { Var = val; }
-#define TE_PROPERTY(...)                                                                                               \
-    TE_EXPAND(TE_PROP_SELECT(dummy, ##__VA_ARGS__, TE_PROP_7, TE_PROP_6, TE_PROP_5, TE_PROP_4, TE_PROP_3, TE_PROP_2,   \
-                             TE_PROP_1, TE_PROP_0)(__VA_ARGS__))
+// === [Single-Form TE_PROPERTY Marker Macro] ===
+// Takes named specifiers only; declare the C++ member on the next line.
+#define TE_PROPERTY(...) [[maybe_unused]]
 
 // ====================================================================================
 // Cross-Platform Compiler Helpers

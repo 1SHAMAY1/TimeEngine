@@ -5,6 +5,685 @@
 static thread_local int32 s_PluginRegistrationDepth = 0;
 static thread_local TEString s_CurrentRegistrationOwner;
 
+bool TEValidateCategoryPath(TEStringView category, TEString *outError)
+{
+    if (category.empty())
+        return true;
+
+    // Preserve "Asset:<Type>" prefix used by asset class categories
+    if (category.size() >= 6 && category.substr(0, 6) == TEStringView("Asset:"))
+    {
+        if (category.find('|') == TEStringView::npos)
+        {
+            TEStringView tail = category.substr(6);
+            size_t s = 0;
+            while (s < tail.size() && (tail[s] == ' ' || tail[s] == '\t'))
+                ++s;
+            if (s >= tail.size())
+            {
+                if (outError)
+                    *outError = "Category 'Asset:' prefix requires a type name";
+                return false;
+            }
+            return true;
+        }
+    }
+
+    size_t start = 0;
+    const size_t len = category.size();
+    while (true)
+    {
+        size_t pipe = category.find('|', start);
+        size_t end = (pipe == TEStringView::npos) ? len : pipe;
+        size_t segStart = start;
+        size_t segEnd = end;
+        while (segStart < segEnd &&
+               (category[segStart] == ' ' || category[segStart] == '\t' || category[segStart] == '\r' ||
+                category[segStart] == '\n'))
+            ++segStart;
+        while (segEnd > segStart &&
+               (category[segEnd - 1] == ' ' || category[segEnd - 1] == '\t' || category[segEnd - 1] == '\r' ||
+                category[segEnd - 1] == '\n'))
+            --segEnd;
+        if (segEnd <= segStart)
+        {
+            if (outError)
+                *outError = "Category contains empty pipe segment (e.g. 'A||B', '|A', or 'A|')";
+            return false;
+        }
+        if (pipe == TEStringView::npos)
+            break;
+        start = pipe + 1;
+    }
+    return true;
+}
+
+bool TEValidatePropertySpec(const TEPropertySpec &spec, TEMemberModifiers modifiers, TEString *outError)
+{
+    if (!TEValidateCategoryPath(TEStringView(spec.Category.c_str(), spec.Category.Len()), outError))
+        return false;
+
+    if (spec.EditConditionHides && spec.EditCondition.IsEmpty())
+    {
+        if (outError)
+            *outError = "EditConditionHides requires EditCondition";
+        return false;
+    }
+
+    if (spec.RepType == TEPropertyRepType::OnRep && spec.OnRepFunc.IsEmpty())
+    {
+        if (outError)
+            *outError = "OnRep requires a non-empty callback function name";
+        return false;
+    }
+
+    if (spec.RepType != TEPropertyRepType::OnRep && !spec.OnRepFunc.IsEmpty())
+    {
+        if (outError)
+            *outError = "OnRep callback name is only valid when Replication Type is OnRep";
+        return false;
+    }
+
+    if (spec.RepType != TEPropertyRepType::None && modifiers.IsStatic())
+    {
+        if (outError)
+            *outError = "static properties cannot be replicated";
+        return false;
+    }
+
+    if (spec.RepMethod != TEPropertyRepMethod::Everyone && spec.RepType == TEPropertyRepType::None)
+    {
+        if (outError)
+            *outError = "Replication method (RepOwnerOnly/SimulatedOnly/ServerOnly) requires Replicated or OnRep";
+        return false;
+    }
+
+    if (spec.InitialOnly)
+    {
+        if (spec.RepType == TEPropertyRepType::None || spec.RepMethod == TEPropertyRepMethod::ServerOnly)
+        {
+            if (outError)
+                *outError = "InitialOnly requires Replicated/OnRep and cannot be combined with ServerOnly";
+            return false;
+        }
+    }
+
+    if (spec.Reliability == TENetReliability::Unreliable)
+    {
+        if (spec.RepType == TEPropertyRepType::None || spec.RepMethod == TEPropertyRepMethod::ServerOnly)
+        {
+            if (outError)
+                *outError = "Unreliable requires Replicated/OnRep and cannot be combined with ServerOnly";
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool TEValidateFunctionSpec(const TEFunctionSpec &spec, TEMemberModifiers modifiers, TEString *outError)
+{
+    if (!TEValidateCategoryPath(TEStringView(spec.Category.c_str(), spec.Category.Len()), outError))
+        return false;
+
+    const bool isPure = (spec.ExecFlags & TEFuncExec_Pure) != 0;
+    const bool isMultiOut = (spec.ExecFlags & TEFuncExec_MultiOut) != 0;
+    const bool isAsync = (spec.ExecFlags & TEFuncExec_Async) != 0;
+
+    if (isPure && (isMultiOut || isAsync))
+    {
+        if (outError)
+            *outError = "Pure cannot be combined with MultiOut or Async";
+        return false;
+    }
+
+    if (spec.Net.HasCallWire())
+    {
+        if (modifiers.IsStatic())
+        {
+            if (outError)
+                *outError = "static functions cannot be RPCs (Server/Client/Multicast)";
+            return false;
+        }
+        if (isPure)
+        {
+            if (outError)
+                *outError = "Pure functions cannot be RPCs (Server/Client/Multicast)";
+            return false;
+        }
+        if (isMultiOut || isAsync)
+        {
+            if (outError)
+                *outError = "MultiOut and Async cannot be combined with RPCs (Server/Client/Multicast)";
+            return false;
+        }
+    }
+    else if (spec.Net.IsUnreliable())
+    {
+        if (outError)
+            *outError = "Reliable/Unreliable requires an RPC Call Wire (Server, Client, or Multicast)";
+        return false;
+    }
+
+    if (spec.Net.IsServerOnly() && (spec.Net.IsClient() || spec.Net.IsMulticast()))
+    {
+        if (outError)
+            *outError = "ServerOnly cannot be combined with Client or Multicast";
+        return false;
+    }
+
+    if (spec.Net.IsLocalOnly() && (spec.Net.IsServer() || spec.Net.IsMulticast()))
+    {
+        if (outError)
+            *outError = "LocalOnly cannot be combined with Server or Multicast";
+        return false;
+    }
+
+    return true;
+}
+
+namespace
+{
+enum class CondTokKind : uint8_t
+{
+    Ident,
+    Literal,
+    Bang,
+    And,
+    Or,
+    Eq,
+    NotEq,
+    LParen,
+    RParen,
+    End
+};
+
+struct CondTok
+{
+    CondTokKind Kind = CondTokKind::End;
+    TEString Text;
+};
+
+struct CondParser
+{
+    TEArray<CondTok> Tokens;
+    size_t Pos = 0;
+    TECompiledCondition *Out = nullptr;
+    const TEClass *Owner = nullptr;
+    bool Failed = false;
+
+    const CondTok &Peek() const
+    {
+        static const CondTok s_End{CondTokKind::End, ""};
+        return Pos < Tokens.Num() ? Tokens[Pos] : s_End;
+    }
+
+    CondTok Advance()
+    {
+        if (Pos < Tokens.Num())
+            return Tokens[Pos++];
+        return CondTok{CondTokKind::End, ""};
+    }
+
+    void Emit(const TECondInstr &instr)
+    {
+        if (Out->Count >= 8)
+        {
+            Failed = true;
+            return;
+        }
+        Out->Ops[Out->Count++] = instr;
+    }
+
+    void ParseOr()
+    {
+        ParseAnd();
+        while (!Failed && Peek().Kind == CondTokKind::Or)
+        {
+            Advance();
+            ParseAnd();
+            TECondInstr op;
+            op.Op = TECondOp::Or;
+            Emit(op);
+        }
+    }
+
+    void ParseAnd()
+    {
+        ParseEq();
+        while (!Failed && Peek().Kind == CondTokKind::And)
+        {
+            Advance();
+            ParseEq();
+            TECondInstr op;
+            op.Op = TECondOp::And;
+            Emit(op);
+        }
+    }
+
+    void ParseEq()
+    {
+        ParseUnary();
+        while (!Failed && (Peek().Kind == CondTokKind::Eq || Peek().Kind == CondTokKind::NotEq))
+        {
+            CondTokKind k = Advance().Kind;
+            ParseUnary();
+            TECondInstr op;
+            op.Op = (k == CondTokKind::Eq) ? TECondOp::Eq : TECondOp::NotEq;
+            Emit(op);
+        }
+    }
+
+    void ParseUnary()
+    {
+        if (Peek().Kind == CondTokKind::Bang)
+        {
+            Advance();
+            ParseUnary();
+            TECondInstr op;
+            op.Op = TECondOp::Not;
+            Emit(op);
+            return;
+        }
+        ParsePrimary();
+    }
+
+    void ParsePrimary()
+    {
+        if (Peek().Kind == CondTokKind::LParen)
+        {
+            Advance();
+            ParseOr();
+            if (Peek().Kind == CondTokKind::RParen)
+                Advance();
+            else
+                Failed = true;
+            return;
+        }
+        if (Peek().Kind == CondTokKind::Literal)
+        {
+            CondTok t = Advance();
+            TECondInstr op;
+            op.Op = TECondOp::PushLiteral;
+            op.Symbol = t.Text;
+            Emit(op);
+            return;
+        }
+        if (Peek().Kind == CondTokKind::Ident)
+        {
+            CondTok t = Advance();
+            // Optional trailing () for zero-arg function syntax e.g. CanEdit()
+            if (Peek().Kind == CondTokKind::LParen)
+            {
+                Advance();
+                if (Peek().Kind == CondTokKind::RParen)
+                    Advance();
+                else
+                {
+                    Failed = true;
+                    return;
+                }
+            }
+            TECondInstr op;
+            op.Op = TECondOp::LoadSymbol;
+            op.Symbol = t.Text;
+            if (Owner)
+            {
+                op.SlotIndex = Owner->FindPropertyIndexByHash(TEHashId(t.Text));
+                if (op.SlotIndex < 0)
+                {
+                    if (const TEFunctionDesc *m = Owner->FindMethod(t.Text))
+                        op.FuncId = m->FuncId;
+                    else
+                        op.FuncId = TEReflectionRegistry::Get().FindFuncId(Owner->GetName() + "." + t.Text);
+                }
+            }
+            Emit(op);
+            return;
+        }
+        Failed = true;
+    }
+};
+
+static bool CondStringIsTruthy(const TEString &s)
+{
+    if (s.IsEmpty())
+        return false;
+    if (s.Equals("true", ESearchCase::IgnoreCase))
+        return true;
+    if (s.Equals("false", ESearchCase::IgnoreCase) || s == "0" || s == "0.0")
+        return false;
+    return s.ToDouble() != 0.0 || (!s.IsEmpty() && s[0] >= 'A');
+}
+} // namespace
+
+bool TECompiledCondition::Compile(TEStringView expr, const TEClass *ownerClass)
+{
+    Count = 0;
+    Valid = false;
+    if (expr.empty())
+        return false;
+
+    CondParser parser;
+    parser.Out = this;
+    parser.Owner = ownerClass;
+
+    size_t i = 0;
+    const size_t n = expr.size();
+    while (i < n)
+    {
+        char c = expr[i];
+        if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+        {
+            ++i;
+            continue;
+        }
+        if (c == '(')
+        {
+            parser.Tokens.Add({CondTokKind::LParen, "("});
+            ++i;
+            continue;
+        }
+        if (c == ')')
+        {
+            parser.Tokens.Add({CondTokKind::RParen, ")"});
+            ++i;
+            continue;
+        }
+        if (c == '&' && i + 1 < n && expr[i + 1] == '&')
+        {
+            parser.Tokens.Add({CondTokKind::And, "&&"});
+            i += 2;
+            continue;
+        }
+        if (c == '|' && i + 1 < n && expr[i + 1] == '|')
+        {
+            parser.Tokens.Add({CondTokKind::Or, "||"});
+            i += 2;
+            continue;
+        }
+        if (c == '=' && i + 1 < n && expr[i + 1] == '=')
+        {
+            parser.Tokens.Add({CondTokKind::Eq, "=="});
+            i += 2;
+            continue;
+        }
+        if (c == '!' && i + 1 < n && expr[i + 1] == '=')
+        {
+            parser.Tokens.Add({CondTokKind::NotEq, "!="});
+            i += 2;
+            continue;
+        }
+        if (c == '!')
+        {
+            parser.Tokens.Add({CondTokKind::Bang, "!"});
+            ++i;
+            continue;
+        }
+        if (c == '"' || c == '\'')
+        {
+            char quote = c;
+            ++i;
+            size_t start = i;
+            while (i < n && expr[i] != quote)
+                ++i;
+            TEString lit(expr.substr(start, i - start));
+            if (i < n)
+                ++i;
+            parser.Tokens.Add({CondTokKind::Literal, lit});
+            continue;
+        }
+        if ((c >= '0' && c <= '9') || (c == '-' && i + 1 < n && expr[i + 1] >= '0' && expr[i + 1] <= '9'))
+        {
+            size_t start = i++;
+            while (i < n && ((expr[i] >= '0' && expr[i] <= '9') || expr[i] == '.'))
+                ++i;
+            parser.Tokens.Add({CondTokKind::Literal, TEString(expr.substr(start, i - start))});
+            continue;
+        }
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_')
+        {
+            size_t start = i++;
+            while (i < n && ((expr[i] >= 'a' && expr[i] <= 'z') || (expr[i] >= 'A' && expr[i] <= 'Z') ||
+                             (expr[i] >= '0' && expr[i] <= '9') || expr[i] == '_'))
+                ++i;
+            TEString word(expr.substr(start, i - start));
+            if (word.Equals("true", ESearchCase::IgnoreCase) || word.Equals("false", ESearchCase::IgnoreCase))
+                parser.Tokens.Add({CondTokKind::Literal, word});
+            else
+                parser.Tokens.Add({CondTokKind::Ident, word});
+            continue;
+        }
+        return false;
+    }
+
+    if (parser.Tokens.IsEmpty())
+        return false;
+
+    parser.ParseOr();
+    if (parser.Failed || parser.Pos != parser.Tokens.Num() || Count == 0)
+    {
+        Count = 0;
+        Valid = false;
+        return false;
+    }
+    Valid = true;
+    return true;
+}
+
+bool TECompiledCondition::EvaluateWithResolver(
+    const TEFunction<bool(const TEString &, TEString &outVal)> &resolver) const
+{
+    if (!Valid || Count == 0)
+        return true;
+
+    TEFixedArray<TEString, 8> stack{};
+    uint8_t sp = 0;
+
+    for (uint8_t i = 0; i < Count; ++i)
+    {
+        const TECondInstr &ins = Ops[i];
+        switch (ins.Op)
+        {
+        case TECondOp::LoadSymbol:
+        {
+            TEString val;
+            if (resolver)
+                resolver(ins.Symbol, val);
+            if (sp < 8)
+                stack[sp++] = val;
+            break;
+        }
+        case TECondOp::PushLiteral:
+            if (sp < 8)
+                stack[sp++] = ins.Symbol;
+            break;
+        case TECondOp::Not:
+            if (sp >= 1)
+                stack[sp - 1] = CondStringIsTruthy(stack[sp - 1]) ? TEString("false") : TEString("true");
+            break;
+        case TECondOp::And:
+            if (sp >= 2)
+            {
+                bool b = CondStringIsTruthy(stack[sp - 2]) && CondStringIsTruthy(stack[sp - 1]);
+                --sp;
+                stack[sp - 1] = b ? TEString("true") : TEString("false");
+            }
+            break;
+        case TECondOp::Or:
+            if (sp >= 2)
+            {
+                bool b = CondStringIsTruthy(stack[sp - 2]) || CondStringIsTruthy(stack[sp - 1]);
+                --sp;
+                stack[sp - 1] = b ? TEString("true") : TEString("false");
+            }
+            break;
+        case TECondOp::Eq:
+        case TECondOp::NotEq:
+            if (sp >= 2)
+            {
+                const TEString &lhs = stack[sp - 2];
+                const TEString &rhs = stack[sp - 1];
+                bool eq = lhs.Equals(rhs, ESearchCase::IgnoreCase);
+                if (!eq && !lhs.IsEmpty() && !rhs.IsEmpty())
+                {
+                    // Numeric comparison fallback (e.g. "2.0" == "2")
+                    bool lhsNum = (lhs[0] >= '0' && lhs[0] <= '9') || lhs[0] == '-';
+                    bool rhsNum = (rhs[0] >= '0' && rhs[0] <= '9') || rhs[0] == '-';
+                    if (lhsNum && rhsNum)
+                        eq = (lhs.ToDouble() == rhs.ToDouble());
+                }
+                if (ins.Op == TECondOp::NotEq)
+                    eq = !eq;
+                --sp;
+                stack[sp - 1] = eq ? TEString("true") : TEString("false");
+            }
+            break;
+        }
+    }
+    return sp > 0 ? CondStringIsTruthy(stack[sp - 1]) : true;
+}
+
+bool TECompiledCondition::Evaluate(const TEClass *ownerClass, void *instance) const
+{
+    if (!Valid || Count == 0)
+        return true;
+
+    TEFixedArray<TEString, 8> stack{};
+    uint8_t sp = 0;
+
+    for (uint8_t i = 0; i < Count; ++i)
+    {
+        const TECondInstr &ins = Ops[i];
+        if (ins.Op == TECondOp::LoadSymbol)
+        {
+            TEString val;
+            if (ownerClass)
+            {
+                const TEProperty *prop = nullptr;
+                if (ins.SlotIndex >= 0)
+                    prop = ownerClass->FindPropertyByIndex(ins.SlotIndex);
+                else
+                    prop = ownerClass->FindProperty(ins.Symbol);
+
+                if (prop)
+                {
+                    if (prop->IsStatic() || instance)
+                        val = prop->ToString(prop->IsStatic() ? nullptr : instance);
+                }
+                else
+                {
+                    const TEFunctionDesc *fn = nullptr;
+                    if (ins.FuncId != TE_INVALID_FUNC_ID)
+                        fn = TEReflectionRegistry::Get().FindFunctionById(ins.FuncId);
+                    else
+                        fn = ownerClass->FindMethod(ins.Symbol);
+
+                    if (fn && fn->IsValid())
+                    {
+                        TScriptValue res = fn->IsStatic() ? fn->Call({}) : fn->CallOn(instance, {});
+                        val = res.IsBool() ? (res.AsBool() ? TEString("true") : TEString("false")) : res.ToString();
+                    }
+                }
+            }
+            if (sp < 8)
+                stack[sp++] = val;
+            continue;
+        }
+
+        // Reuse the same stack ops for literals & operators
+        switch (ins.Op)
+        {
+        case TECondOp::PushLiteral:
+            if (sp < 8)
+                stack[sp++] = ins.Symbol;
+            break;
+        case TECondOp::Not:
+            if (sp >= 1)
+                stack[sp - 1] = CondStringIsTruthy(stack[sp - 1]) ? TEString("false") : TEString("true");
+            break;
+        case TECondOp::And:
+            if (sp >= 2)
+            {
+                bool b = CondStringIsTruthy(stack[sp - 2]) && CondStringIsTruthy(stack[sp - 1]);
+                --sp;
+                stack[sp - 1] = b ? TEString("true") : TEString("false");
+            }
+            break;
+        case TECondOp::Or:
+            if (sp >= 2)
+            {
+                bool b = CondStringIsTruthy(stack[sp - 2]) || CondStringIsTruthy(stack[sp - 1]);
+                --sp;
+                stack[sp - 1] = b ? TEString("true") : TEString("false");
+            }
+            break;
+        case TECondOp::Eq:
+        case TECondOp::NotEq:
+            if (sp >= 2)
+            {
+                const TEString &lhs = stack[sp - 2];
+                const TEString &rhs = stack[sp - 1];
+                bool eq = lhs.Equals(rhs, ESearchCase::IgnoreCase);
+                if (!eq && !lhs.IsEmpty() && !rhs.IsEmpty())
+                {
+                    bool lhsNum = (lhs[0] >= '0' && lhs[0] <= '9') || lhs[0] == '-';
+                    bool rhsNum = (rhs[0] >= '0' && rhs[0] <= '9') || rhs[0] == '-';
+                    if (lhsNum && rhsNum)
+                        eq = (lhs.ToDouble() == rhs.ToDouble());
+                }
+                if (ins.Op == TECondOp::NotEq)
+                    eq = !eq;
+                --sp;
+                stack[sp - 1] = eq ? TEString("true") : TEString("false");
+            }
+            break;
+        default:
+            break;
+        }
+    }
+    return sp > 0 ? CondStringIsTruthy(stack[sp - 1]) : true;
+}
+
+TScriptValue TEFunctionDesc::Call(TESpan<const TScriptValue> args) const
+{
+    if (!Thunk)
+        return TScriptValue::Nil();
+    if (Net.HasAuthorityGuard() && !TEReflectionRegistry::Get().CheckNetAuthority(Net.GetAuthorityGuard(), nullptr, Name))
+        return TScriptValue::Nil();
+    return Thunk(nullptr, args);
+}
+
+TScriptValue TEFunctionDesc::CallOn(void *instance, TESpan<const TScriptValue> args) const
+{
+    if (!Thunk)
+        return TScriptValue::Nil();
+    if (Net.HasAuthorityGuard() && !TEReflectionRegistry::Get().CheckNetAuthority(Net.GetAuthorityGuard(), instance, Name))
+        return TScriptValue::Nil();
+    return Thunk(instance, args);
+}
+
+void TEReflectionRegistry::SetNetAuthorityHook(TENetAuthorityHook hook)
+{
+    TELockGuard<TEMutex> lock(m_Mutex);
+    m_NetAuthorityHook = TEMove(hook);
+}
+
+bool TEReflectionRegistry::CheckNetAuthority(TEFunctionAuthorityGuard guard, void *instance,
+                                             const TEString &funcName) const
+{
+    if (guard == TEFunctionAuthorityGuard::Unset)
+        return true;
+    TENetAuthorityHook hookCopy;
+    {
+        TELockGuard<TEMutex> lock(m_Mutex);
+        hookCopy = m_NetAuthorityHook;
+    }
+    if (!hookCopy)
+        return true;
+    return hookCopy(guard, instance, funcName);
+}
+
 bool TEClass::IsChildOf(const TEString &parentClassName) const
 {
     if (parentClassName.IsEmpty())
@@ -201,28 +880,38 @@ void TEReflectionRegistry::RegisterType(const TEClass &cls)
 {
     TELockGuard<TEMutex> lock(m_Mutex);
     TEClass copy = cls;
-    TETypeId id = InternTypeIdLocked(copy.GetName());
+    const TEString className = copy.GetName();
+    TETypeId id = InternTypeIdLocked(className);
     copy.SetTypeId(id);
+
+    // Batch-resolve unset property TypeIds under this single lock (avoids per-property mutex locks at static init).
+    TEArray<TEProperty> &props = copy.GetProperties();
+    for (size_t i = 0; i < props.Num(); ++i)
+    {
+        if (props[i].GetTypeId() == TE_INVALID_TYPE_ID && !props[i].GetTypeName().IsEmpty())
+            props[i].SetTypeId(InternTypeIdLocked(props[i].GetTypeName()));
+    }
 
     if (IsRegistrationOwnerPlugin() && copy.GetSource() == TETypeSource::Native)
     {
         copy.SetSource(TETypeSource::Plugin);
-        m_PluginOwnedClasses.Add(copy.GetName());
+        m_PluginOwnedClasses.Add(className);
     }
     if (!s_CurrentRegistrationOwner.IsEmpty())
-        m_ClassOwners[copy.GetName()] = s_CurrentRegistrationOwner;
-
-    m_Classes[copy.GetName()] = copy;
+        m_ClassOwners[className] = s_CurrentRegistrationOwner;
 
     TETypeDescriptor desc;
-    desc.Name = copy.GetName();
-    desc.DisplayName = copy.GetName();
+    desc.Name = className;
+    desc.DisplayName = className;
     desc.Category = "Classes";
     desc.Kind = TETypeKind::Class;
     desc.Source = copy.GetSource();
     desc.SourceAssetPath = copy.GetSourceAssetPath();
     desc.IsAssignableVariable = true;
-    UpsertDescriptorLocked(desc, copy.GetParentName());
+    const TEString parentName = copy.GetParentName();
+    m_Classes[className] = TEMove(copy);
+
+    UpsertDescriptorLocked(desc, parentName);
     ++m_Generation;
 }
 
@@ -241,28 +930,37 @@ void TEReflectionRegistry::RegisterStruct(const TEStruct &st)
 {
     TELockGuard<TEMutex> lock(m_Mutex);
     TEStruct copy = st;
-    TETypeId id = InternTypeIdLocked(copy.Name);
+    const TEString structName = copy.Name;
+    TETypeId id = InternTypeIdLocked(structName);
     copy.TypeId = id;
+
+    // Batch-resolve unset property TypeIds under this single lock.
+    for (size_t i = 0; i < copy.Properties.Num(); ++i)
+    {
+        if (copy.Properties[i].GetTypeId() == TE_INVALID_TYPE_ID && !copy.Properties[i].GetTypeName().IsEmpty())
+            copy.Properties[i].SetTypeId(InternTypeIdLocked(copy.Properties[i].GetTypeName()));
+    }
 
     if (IsRegistrationOwnerPlugin() && copy.Source == TETypeSource::Native)
     {
         copy.Source = TETypeSource::Plugin;
-        m_PluginOwnedStructs.Add(copy.Name);
+        m_PluginOwnedStructs.Add(structName);
     }
     if (!s_CurrentRegistrationOwner.IsEmpty())
-        m_StructOwners[copy.Name] = s_CurrentRegistrationOwner;
-
-    m_Structs[copy.Name] = copy;
+        m_StructOwners[structName] = s_CurrentRegistrationOwner;
 
     TETypeDescriptor desc;
-    desc.Name = copy.Name;
-    desc.DisplayName = copy.Name;
+    desc.Name = structName;
+    desc.DisplayName = structName;
     desc.Category = "Structs";
     desc.Kind = TETypeKind::Struct;
     desc.Source = copy.Source;
     desc.SourceAssetPath = copy.SourceAssetPath;
     desc.IsAssignableVariable = true;
-    UpsertDescriptorLocked(desc, copy.ParentName);
+    const TEString parentName = copy.ParentName;
+    m_Structs[structName] = TEMove(copy);
+
+    UpsertDescriptorLocked(desc, parentName);
     ++m_Generation;
 }
 

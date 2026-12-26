@@ -30,6 +30,58 @@ inline uint64_t TEHashId(const TEString &str)
 class BitStreamWriter;
 class BitStreamReader;
 struct DataPropertyValue;
+class TEClass;
+
+// =============================================================================
+// Inline Zero-Alloc EditCondition Evaluator (supports bool vars, zero-arg bool
+// functions, !, &&, ||, ==, !=, parentheses)
+// =============================================================================
+enum class TECondOp : uint8_t
+{
+    LoadSymbol,
+    PushLiteral,
+    Not,
+    And,
+    Or,
+    Eq,
+    NotEq
+};
+
+struct TE_API TECondInstr
+{
+    TECondOp Op = TECondOp::LoadSymbol;
+    int32_t SlotIndex = -1;
+    TEFuncId FuncId = TE_INVALID_FUNC_ID;
+    TEString Symbol;
+};
+
+struct TE_API TECompiledCondition
+{
+    TEFixedArray<TECondInstr, 8> Ops{};
+    uint8_t Count = 0;
+    bool Valid = false;
+
+    bool Compile(TEStringView expr, const TEClass *ownerClass = nullptr);
+    bool Evaluate(const TEClass *ownerClass, void *instance) const;
+    bool EvaluateWithResolver(const TEFunction<bool(const TEString &, TEString &outVal)> &resolver) const;
+};
+
+// Cold rare metadata allocated lazily ONLY when Tooltip / OnRepFunc / EditCondition are used
+struct TE_API TEPropertyRareMeta
+{
+    TEString Tooltip;
+    TEString OnRepFunc;
+    TEString EditConditionExpr;
+    TECompiledCondition CompiledCondition;
+};
+
+struct TE_API TEFunctionRareMeta
+{
+    TEString Tooltip;
+};
+
+using TENetAuthorityHook =
+    TEFunction<bool(TEFunctionAuthorityGuard guard, void *instance, const TEString &funcName)>;
 
 enum class TETypeKind : uint8_t
 {
@@ -66,24 +118,127 @@ struct TE_API TENetTypeSerializer
     TEFunction<void(void *, BitStreamReader &)> DeserializeFn;
 };
 
+using TEPropToStringAtFn = TEString (*)(const void *fieldPtr);
+using TEPropFromStringAtFn = bool (*)(void *fieldPtr, const TEString &str);
+
 class TE_API TEProperty
 {
 public:
+    static constexpr uint8_t kCoreAccessStaticMask = 0x07u;
+    static constexpr uint8_t kCoreReadOnlyBit = 1u << 3;
+    static constexpr uint8_t kCorePersistShift = 4u;
+    static constexpr uint8_t kCorePersistMask = 0x03u << kCorePersistShift;
+    static constexpr uint8_t kCoreRepTypeShift = 6u;
+    static constexpr uint8_t kCoreRepTypeMask = 0x03u << kCoreRepTypeShift;
+
+    static constexpr uint8_t kNetRepMethodMask = 0x03u;
+    static constexpr uint8_t kNetInitialOnlyBit = 1u << 2;
+    static constexpr uint8_t kNetUnreliableBit = 1u << 3;
+    static constexpr uint8_t kNetCondHidesBit = 1u << 4;
+
     TEProperty() = default;
+    TEProperty(const TEProperty &other)
+        : m_Name(other.m_Name), m_DisplayName(other.m_DisplayName), m_Category(other.m_Category),
+          m_TypeName(other.m_TypeName), m_Offset(other.m_Offset), m_Size(other.m_Size), m_StaticPtr(other.m_StaticPtr),
+          m_NameHash(other.m_NameHash), m_TypeNameHash(other.m_TypeNameHash), m_TypeId(other.m_TypeId),
+          m_KeyTypeId(other.m_KeyTypeId), m_Container(other.m_Container), m_CoreBits(other.m_CoreBits),
+          m_NetUIBits(other.m_NetUIBits), m_Flags(other.m_Flags), m_RepSlot(other.m_RepSlot),
+          m_DefaultValue(other.m_DefaultValue), m_ToStringAtFn(other.m_ToStringAtFn),
+          m_FromStringAtFn(other.m_FromStringAtFn), m_ToStringFn(other.m_ToStringFn),
+          m_FromStringFn(other.m_FromStringFn), m_ToValueFn(other.m_ToValueFn), m_FromValueFn(other.m_FromValueFn),
+          m_NetSerializeFn(other.m_NetSerializeFn), m_NetDeserializeFn(other.m_NetDeserializeFn),
+          m_OnRepFn(other.m_OnRepFn)
+#if !defined(TE_SHIPPING)
+          , m_EditCondition(other.m_EditCondition), m_DrawFn(other.m_DrawFn)
+#endif
+    {
+        if (other.m_RareMeta)
+            m_RareMeta = CreateScope<TEPropertyRareMeta>(*other.m_RareMeta);
+    }
+
+    TEProperty &operator=(const TEProperty &other)
+    {
+        if (this == &other)
+            return *this;
+        m_Name = other.m_Name;
+        m_DisplayName = other.m_DisplayName;
+        m_Category = other.m_Category;
+        m_TypeName = other.m_TypeName;
+        m_Offset = other.m_Offset;
+        m_Size = other.m_Size;
+        m_StaticPtr = other.m_StaticPtr;
+        m_NameHash = other.m_NameHash;
+        m_TypeNameHash = other.m_TypeNameHash;
+        m_TypeId = other.m_TypeId;
+        m_KeyTypeId = other.m_KeyTypeId;
+        m_Container = other.m_Container;
+        m_CoreBits = other.m_CoreBits;
+        m_NetUIBits = other.m_NetUIBits;
+        m_Flags = other.m_Flags;
+        m_RepSlot = other.m_RepSlot;
+        m_DefaultValue = other.m_DefaultValue;
+        m_ToStringAtFn = other.m_ToStringAtFn;
+        m_FromStringAtFn = other.m_FromStringAtFn;
+        m_ToStringFn = other.m_ToStringFn;
+        m_FromStringFn = other.m_FromStringFn;
+        m_ToValueFn = other.m_ToValueFn;
+        m_FromValueFn = other.m_FromValueFn;
+        m_NetSerializeFn = other.m_NetSerializeFn;
+        m_NetDeserializeFn = other.m_NetDeserializeFn;
+        m_OnRepFn = other.m_OnRepFn;
+#if !defined(TE_SHIPPING)
+        m_EditCondition = other.m_EditCondition;
+        m_DrawFn = other.m_DrawFn;
+#endif
+        if (other.m_RareMeta)
+            m_RareMeta = CreateScope<TEPropertyRareMeta>(*other.m_RareMeta);
+        else
+            m_RareMeta.Reset();
+        return *this;
+    }
+
+    TEProperty(TEProperty &&) noexcept = default;
+    TEProperty &operator=(TEProperty &&) noexcept = default;
+
+    // Fast path for TEHT-generated native properties: uses shared per-type raw codec pointers (zero std::function
+    // instantiations or lambdas) and defers TypeId interning until RegisterType/RegisterStruct under one lock.
+    static TEProperty MakeNative(const char *name, const char *typeName, size_t offset, size_t size,
+                                 TEPropToStringAtFn toStrAt, TEPropFromStringAtFn fromStrAt,
+                                 void *staticPtr = nullptr)
+    {
+        TEProperty prop;
+        prop.m_Name = name;
+        prop.m_DisplayName = name;
+        prop.m_TypeName = typeName;
+        prop.m_Offset = offset;
+        prop.m_Size = size;
+        prop.m_StaticPtr = staticPtr;
+        prop.m_NameHash = TEHashId(name);
+        prop.m_TypeNameHash = TEHashId(typeName);
+        prop.m_ToStringAtFn = toStrAt;
+        prop.m_FromStringAtFn = fromStrAt;
+        return prop;
+    }
+
     TEProperty(const TEString &name, const TEString &typeName, size_t offset = 0, size_t size = 0,
                TEFunction<TEString(const void *)> toStringFn = nullptr,
                TEFunction<bool(void *, const TEString &)> fromStringFn = nullptr,
                TEContainerKind container = TEContainerKind::Single, const TEString &defaultValue = "",
                uint32_t flags = TEProp_EditAnywhere | TEProp_ScriptReadWrite, const TEString &displayName = "",
-               const TEString &category = "")
+               const TEString &category = "", TEMemberModifiers modifiers = TEMemberModifiers::Public())
         : m_Name(name), m_DisplayName(displayName.IsEmpty() ? name : displayName), m_Category(category),
-          m_TypeName(typeName), m_Offset(offset), m_Size(size), m_NameHash(TEHashId(name)), m_Container(container),
-          m_Flags(flags), m_DefaultValue(defaultValue), m_ToStringFn(toStringFn), m_FromStringFn(fromStringFn)
+          m_TypeName(typeName), m_Offset(offset), m_Size(size), m_NameHash(TEHashId(name)),
+          m_TypeNameHash(TEHashId(typeName)), m_Container(container), m_Flags(flags), m_DefaultValue(defaultValue),
+          m_ToStringFn(toStringFn), m_FromStringFn(fromStringFn)
     {
+        SetModifiers(modifiers);
+        SyncBitsFromFlags(flags);
     }
 
     const TEString &GetName() const { return m_Name; }
     uint64_t GetNameHash() const { return m_NameHash; }
+    uint64_t GetTypeNameHash() const { return m_TypeNameHash; }
+    void SetTypeNameHash(uint64_t hash) { m_TypeNameHash = hash; }
     const TEString &GetDisplayName() const { return m_DisplayName; }
     const TEString &GetCategory() const { return m_Category; }
     const TEString &GetTypeName() const { return m_TypeName; }
@@ -96,15 +251,258 @@ public:
     uint32_t GetFlags() const { return m_Flags; }
     uint32_t GetRepSlot() const { return m_RepSlot; }
 
+    // Packed 1B Modifiers (Access + Static)
+    TEMemberModifiers GetModifiers() const { return TEMemberModifiers(static_cast<uint8_t>(m_CoreBits & kCoreAccessStaticMask)); }
+    void SetModifiers(TEMemberModifiers mods)
+    {
+        m_CoreBits = static_cast<uint8_t>((m_CoreBits & ~kCoreAccessStaticMask) | (mods.Bits & kCoreAccessStaticMask));
+    }
+    TEAccessLevel GetAccess() const { return GetModifiers().GetAccess(); }
+    bool IsPublic() const { return GetModifiers().IsPublic(); }
+    bool IsProtected() const { return GetModifiers().IsProtected(); }
+    bool IsPrivate() const { return GetModifiers().IsPrivate(); }
+    bool IsStatic() const { return GetModifiers().IsStatic(); }
+
+    // Packed Property Specifier Accessors
+    TEPropertyEditability GetEditability() const
+    {
+        return (m_CoreBits & kCoreReadOnlyBit) != 0 ? TEPropertyEditability::ReadOnly
+                                                    : TEPropertyEditability::EditAnywhere;
+    }
+    void SetEditability(TEPropertyEditability edit)
+    {
+        if (edit == TEPropertyEditability::ReadOnly)
+        {
+            m_CoreBits |= kCoreReadOnlyBit;
+            m_Flags = (m_Flags & ~TEProp_EditAnywhere) | TEProp_ReadOnly;
+        }
+        else
+        {
+            m_CoreBits &= static_cast<uint8_t>(~kCoreReadOnlyBit);
+            m_Flags = (m_Flags & ~TEProp_ReadOnly) | TEProp_EditAnywhere;
+        }
+    }
+    bool IsReadOnly() const { return GetEditability() == TEPropertyEditability::ReadOnly; }
+
+    TEPropertyPersistence GetPersistence() const
+    {
+        return static_cast<TEPropertyPersistence>((m_CoreBits & kCorePersistMask) >> kCorePersistShift);
+    }
+    void SetPersistence(TEPropertyPersistence persist)
+    {
+        m_CoreBits = static_cast<uint8_t>((m_CoreBits & ~kCorePersistMask) |
+                                          ((static_cast<uint8_t>(persist) & 0x03u) << kCorePersistShift));
+        m_Flags &= ~(TEProp_Transient | TEProp_Config);
+        if (persist == TEPropertyPersistence::Transient)
+            m_Flags |= TEProp_Transient;
+        else if (persist == TEPropertyPersistence::Config)
+            m_Flags |= TEProp_Config;
+    }
+    bool IsTransient() const { return GetPersistence() == TEPropertyPersistence::Transient; }
+    bool IsConfig() const { return GetPersistence() == TEPropertyPersistence::Config; }
+
+    TEPropertyRepType GetRepType() const
+    {
+        return static_cast<TEPropertyRepType>((m_CoreBits & kCoreRepTypeMask) >> kCoreRepTypeShift);
+    }
+    void SetRepType(TEPropertyRepType repType)
+    {
+        m_CoreBits = static_cast<uint8_t>((m_CoreBits & ~kCoreRepTypeMask) |
+                                          ((static_cast<uint8_t>(repType) & 0x03u) << kCoreRepTypeShift));
+        m_Flags &= ~(TEProp_Replicated | TEProp_OnRep);
+        if (repType == TEPropertyRepType::Replicated)
+            m_Flags |= TEProp_Replicated;
+        else if (repType == TEPropertyRepType::OnRep)
+            m_Flags |= (TEProp_Replicated | TEProp_OnRep);
+    }
+
+    TEPropertyRepMethod GetRepMethod() const { return static_cast<TEPropertyRepMethod>(m_NetUIBits & kNetRepMethodMask); }
+    void SetRepMethod(TEPropertyRepMethod method)
+    {
+        m_NetUIBits = static_cast<uint8_t>((m_NetUIBits & ~kNetRepMethodMask) | (static_cast<uint8_t>(method) & kNetRepMethodMask));
+        m_Flags &= ~(TEProp_OwnerOnly | TEProp_SkipOwner | TEProp_ServerOnly);
+        if (method == TEPropertyRepMethod::RepOwnerOnly)
+            m_Flags |= TEProp_OwnerOnly;
+        else if (method == TEPropertyRepMethod::SimulatedOnly)
+            m_Flags |= TEProp_SkipOwner;
+        else if (method == TEPropertyRepMethod::ServerOnly)
+            m_Flags |= TEProp_ServerOnly;
+    }
+    bool IsOwnerOnly() const { return GetRepMethod() == TEPropertyRepMethod::RepOwnerOnly; }
+    bool IsSimulatedOnly() const { return GetRepMethod() == TEPropertyRepMethod::SimulatedOnly; }
+    bool IsServerOnly() const { return GetRepMethod() == TEPropertyRepMethod::ServerOnly; }
+
+    bool IsInitialOnly() const { return (m_NetUIBits & kNetInitialOnlyBit) != 0; }
+    void SetInitialOnly(bool v)
+    {
+        if (v)
+        {
+            m_NetUIBits |= kNetInitialOnlyBit;
+            m_Flags |= TEProp_InitialOnly;
+        }
+        else
+        {
+            m_NetUIBits &= static_cast<uint8_t>(~kNetInitialOnlyBit);
+            m_Flags &= ~TEProp_InitialOnly;
+        }
+    }
+
+    TENetReliability GetReliability() const
+    {
+        return (m_NetUIBits & kNetUnreliableBit) != 0 ? TENetReliability::Unreliable : TENetReliability::Reliable;
+    }
+    void SetReliability(TENetReliability rel)
+    {
+        if (rel == TENetReliability::Unreliable)
+        {
+            m_NetUIBits |= kNetUnreliableBit;
+            m_Flags |= TEProp_Unreliable;
+        }
+        else
+        {
+            m_NetUIBits &= static_cast<uint8_t>(~kNetUnreliableBit);
+            m_Flags &= ~TEProp_Unreliable;
+        }
+    }
+    bool IsReliable() const { return GetReliability() == TENetReliability::Reliable; }
+    bool IsUnreliable() const { return GetReliability() == TENetReliability::Unreliable; }
+
+    bool IsEditConditionHides() const { return (m_NetUIBits & kNetCondHidesBit) != 0; }
+    void SetEditConditionHides(bool hides)
+    {
+        if (hides)
+            m_NetUIBits |= kNetCondHidesBit;
+        else
+            m_NetUIBits &= static_cast<uint8_t>(~kNetCondHidesBit);
+    }
+
+    // Lazy Cold Metadata (0 heap allocs until Tooltip / OnRepFunc / EditCondition is set)
+    bool HasRareMeta() const { return m_RareMeta != nullptr; }
+    const TEPropertyRareMeta *GetRareMeta() const { return m_RareMeta.Get(); }
+
+    const TEString &GetTooltip() const
+    {
+        static const TEString s_Empty;
+        return m_RareMeta ? m_RareMeta->Tooltip : s_Empty;
+    }
+    void SetTooltip(const TEString &tooltip)
+    {
+        if (tooltip.IsEmpty())
+        {
+            if (m_RareMeta)
+                m_RareMeta->Tooltip.Clear();
+            return;
+        }
+        EnsureRareMeta().Tooltip = tooltip;
+    }
+
+    const TEString &GetOnRepFunc() const
+    {
+        static const TEString s_Empty;
+        return m_RareMeta ? m_RareMeta->OnRepFunc : s_Empty;
+    }
+    void SetOnRepFunc(const TEString &fnName)
+    {
+        if (fnName.IsEmpty())
+        {
+            if (m_RareMeta)
+                m_RareMeta->OnRepFunc.Clear();
+            return;
+        }
+        EnsureRareMeta().OnRepFunc = fnName;
+        SetRepType(TEPropertyRepType::OnRep);
+    }
+
+    const TEString &GetEditConditionExpr() const
+    {
+        static const TEString s_Empty;
+        return m_RareMeta ? m_RareMeta->EditConditionExpr : s_Empty;
+    }
+    void SetEditConditionExpr(const TEString &expr, bool hides = false, const TEClass *ownerClass = nullptr)
+    {
+        SetEditConditionHides(hides && !expr.IsEmpty());
+        if (expr.IsEmpty())
+        {
+            if (m_RareMeta)
+            {
+                m_RareMeta->EditConditionExpr.Clear();
+                m_RareMeta->CompiledCondition = TECompiledCondition{};
+            }
+            return;
+        }
+        TEPropertyRareMeta &meta = EnsureRareMeta();
+        meta.EditConditionExpr = expr;
+        meta.CompiledCondition.Compile(TEStringView(expr.c_str(), expr.Len()), ownerClass);
+    }
+
+    bool EvaluateEditCondition(const TEClass *ownerClass, void *instance) const
+    {
+        if (m_RareMeta && !m_RareMeta->EditConditionExpr.IsEmpty())
+            return m_RareMeta->CompiledCondition.Evaluate(ownerClass, instance);
+#if !defined(TE_SHIPPING)
+        if (m_EditCondition)
+            return m_EditCondition(instance);
+#endif
+        return true;
+    }
+
+    void ApplySpec(const TEPropertySpec &spec, TEMemberModifiers mods, const TEClass *ownerClass = nullptr)
+    {
+        SetModifiers(mods);
+        if (!spec.DisplayName.IsEmpty())
+            m_DisplayName = spec.DisplayName;
+        m_Category = spec.Category;
+        SetEditability(spec.Editability);
+        SetPersistence(spec.Persistence);
+        SetRepType(spec.RepType);
+        SetRepMethod(spec.RepMethod);
+        SetInitialOnly(spec.InitialOnly);
+        SetReliability(spec.Reliability);
+        if (!spec.Tooltip.IsEmpty())
+            SetTooltip(spec.Tooltip);
+        if (!spec.OnRepFunc.IsEmpty())
+            SetOnRepFunc(spec.OnRepFunc);
+        if (!spec.EditCondition.IsEmpty())
+            SetEditConditionExpr(spec.EditCondition, spec.EditConditionHides, ownerClass);
+        else
+            SetEditConditionHides(false);
+    }
+
+    TEPropertySpec ToSpec() const
+    {
+        TEPropertySpec spec;
+        if (m_DisplayName != m_Name)
+            spec.DisplayName = m_DisplayName;
+        spec.Category = m_Category;
+        spec.Editability = GetEditability();
+        spec.Persistence = GetPersistence();
+        spec.RepType = GetRepType();
+        spec.RepMethod = GetRepMethod();
+        spec.InitialOnly = IsInitialOnly();
+        spec.Reliability = GetReliability();
+        spec.EditConditionHides = IsEditConditionHides();
+        if (m_RareMeta)
+        {
+            spec.Tooltip = m_RareMeta->Tooltip;
+            spec.OnRepFunc = m_RareMeta->OnRepFunc;
+            spec.EditCondition = m_RareMeta->EditConditionExpr;
+        }
+        return spec;
+    }
+
     void SetDisplayName(const TEString &displayName) { m_DisplayName = displayName; }
     void SetCategory(const TEString &category) { m_Category = category; }
     void SetTypeId(TETypeId id) { m_TypeId = id; }
     void SetKeyTypeId(TETypeId id) { m_KeyTypeId = id; }
-    void SetFlags(uint32_t flags) { m_Flags = flags; }
+    void SetFlags(uint32_t flags)
+    {
+        m_Flags = flags;
+        SyncBitsFromFlags(flags);
+    }
     void SetRepSlot(uint32_t slot) { m_RepSlot = slot; }
 
     bool HasFlag(uint32_t flag) const { return (m_Flags & flag) != 0; }
-    bool IsReplicated() const { return HasFlag(TEProp_Replicated); }
+    bool IsReplicated() const { return GetRepType() != TEPropertyRepType::None || HasFlag(TEProp_Replicated); }
 
     void SetValueCodecs(TEFunction<void(const void *, DataPropertyValue &)> toVal,
                         TEFunction<bool(void *, const DataPropertyValue &)> fromVal)
@@ -174,6 +572,13 @@ public:
 
     TEString ToString(const void *instance) const
     {
+        if (m_ToStringAtFn)
+        {
+            const void *fieldPtr = IsStatic() ? m_StaticPtr
+                                              : (instance ? static_cast<const uint8_t *>(instance) + m_Offset
+                                                          : nullptr);
+            return fieldPtr ? m_ToStringAtFn(fieldPtr) : TEString();
+        }
         if (m_ToStringFn)
             return m_ToStringFn(instance);
         return "";
@@ -181,6 +586,12 @@ public:
 
     bool FromString(void *instance, const TEString &str) const
     {
+        if (m_FromStringAtFn)
+        {
+            void *fieldPtr = IsStatic() ? m_StaticPtr
+                                        : (instance ? static_cast<uint8_t *>(instance) + m_Offset : nullptr);
+            return fieldPtr ? m_FromStringAtFn(fieldPtr, str) : false;
+        }
         if (m_FromStringFn)
             return m_FromStringFn(instance, str);
         return false;
@@ -204,19 +615,76 @@ public:
     }
 
 private:
+    TEPropertyRareMeta &EnsureRareMeta()
+    {
+        if (!m_RareMeta)
+            m_RareMeta = CreateScope<TEPropertyRareMeta>();
+        return *m_RareMeta;
+    }
+
+    void SyncBitsFromFlags(uint32_t flags)
+    {
+        if ((flags & TEProp_ReadOnly) != 0)
+            m_CoreBits |= kCoreReadOnlyBit;
+        else
+            m_CoreBits &= static_cast<uint8_t>(~kCoreReadOnlyBit);
+
+        TEPropertyPersistence persist = TEPropertyPersistence::Default;
+        if ((flags & TEProp_Transient) != 0)
+            persist = TEPropertyPersistence::Transient;
+        else if ((flags & TEProp_Config) != 0)
+            persist = TEPropertyPersistence::Config;
+        m_CoreBits = static_cast<uint8_t>((m_CoreBits & ~kCorePersistMask) |
+                                          ((static_cast<uint8_t>(persist) & 0x03u) << kCorePersistShift));
+
+        TEPropertyRepType repType = TEPropertyRepType::None;
+        if ((flags & TEProp_OnRep) != 0)
+            repType = TEPropertyRepType::OnRep;
+        else if ((flags & TEProp_Replicated) != 0)
+            repType = TEPropertyRepType::Replicated;
+        m_CoreBits = static_cast<uint8_t>((m_CoreBits & ~kCoreRepTypeMask) |
+                                          ((static_cast<uint8_t>(repType) & 0x03u) << kCoreRepTypeShift));
+
+        TEPropertyRepMethod method = TEPropertyRepMethod::Everyone;
+        if ((flags & TEProp_ServerOnly) != 0)
+            method = TEPropertyRepMethod::ServerOnly;
+        else if ((flags & TEProp_OwnerOnly) != 0)
+            method = TEPropertyRepMethod::RepOwnerOnly;
+        else if ((flags & TEProp_SkipOwner) != 0)
+            method = TEPropertyRepMethod::SimulatedOnly;
+        m_NetUIBits = static_cast<uint8_t>((m_NetUIBits & ~kNetRepMethodMask) | (static_cast<uint8_t>(method) & kNetRepMethodMask));
+
+        if ((flags & TEProp_InitialOnly) != 0)
+            m_NetUIBits |= kNetInitialOnlyBit;
+        else
+            m_NetUIBits &= static_cast<uint8_t>(~kNetInitialOnlyBit);
+
+        if ((flags & TEProp_Unreliable) != 0)
+            m_NetUIBits |= kNetUnreliableBit;
+        else
+            m_NetUIBits &= static_cast<uint8_t>(~kNetUnreliableBit);
+    }
+
     TEString m_Name;
     TEString m_DisplayName;
     TEString m_Category;
     TEString m_TypeName;
     size_t m_Offset = 0;
     size_t m_Size = 0;
+    void *m_StaticPtr = nullptr;
     uint64_t m_NameHash = 0;
+    uint64_t m_TypeNameHash = 0;
     TETypeId m_TypeId = TE_INVALID_TYPE_ID;
     TETypeId m_KeyTypeId = TE_INVALID_TYPE_ID;
     TEContainerKind m_Container = TEContainerKind::Single;
+    uint8_t m_CoreBits = 0;
+    uint8_t m_NetUIBits = 0;
     uint32_t m_Flags = TEProp_EditAnywhere | TEProp_ScriptReadWrite;
     uint32_t m_RepSlot = UINT32_MAX;
     TEString m_DefaultValue;
+    TEScope<TEPropertyRareMeta> m_RareMeta;
+    TEPropToStringAtFn m_ToStringAtFn = nullptr;
+    TEPropFromStringAtFn m_FromStringAtFn = nullptr;
     TEFunction<TEString(const void *)> m_ToStringFn;
     TEFunction<bool(void *, const TEString &)> m_FromStringFn;
     TEFunction<void(const void *, DataPropertyValue &)> m_ToValueFn;
@@ -371,6 +839,8 @@ struct TE_API TEStruct
     }
 
     void AddProperty(const TEProperty &prop) { Properties.Add(prop); }
+    void AddProperty(TEProperty &&prop) { Properties.Add(TEMove(prop)); }
+    void ReserveProperties(size_t count) { Properties.Reserve(count); }
 
     const TEProperty *FindProperty(const TEString &name) const
     {
@@ -456,19 +926,126 @@ struct TE_API TEFunctionDesc
     TETypeId ReturnTypeId = TE_INVALID_TYPE_ID;
     TEArray<TEFunctionParam> Params;
     uint32_t Flags = TEFunc_ScriptCallable;
+    TEMemberModifiers Modifiers;
+    uint8_t ExecFlags = TEFuncExec_None;
+    TEFunctionNetConfig Net;
+    TEScope<TEFunctionRareMeta> RareMeta;
     TEFunctionThunk Thunk;
+
+    TEFunctionDesc() = default;
+    TEFunctionDesc(const TEFunctionDesc &other)
+        : FuncId(other.FuncId), Name(other.Name), DisplayName(other.DisplayName), Category(other.Category),
+          OwnerTypeId(other.OwnerTypeId), ReturnTypeId(other.ReturnTypeId), Params(other.Params), Flags(other.Flags),
+          Modifiers(other.Modifiers), ExecFlags(other.ExecFlags), Net(other.Net), Thunk(other.Thunk)
+    {
+        if (other.RareMeta)
+            RareMeta = CreateScope<TEFunctionRareMeta>(*other.RareMeta);
+    }
+
+    TEFunctionDesc &operator=(const TEFunctionDesc &other)
+    {
+        if (this == &other)
+            return *this;
+        FuncId = other.FuncId;
+        Name = other.Name;
+        DisplayName = other.DisplayName;
+        Category = other.Category;
+        OwnerTypeId = other.OwnerTypeId;
+        ReturnTypeId = other.ReturnTypeId;
+        Params = other.Params;
+        Flags = other.Flags;
+        Modifiers = other.Modifiers;
+        ExecFlags = other.ExecFlags;
+        Net = other.Net;
+        Thunk = other.Thunk;
+        if (other.RareMeta)
+            RareMeta = CreateScope<TEFunctionRareMeta>(*other.RareMeta);
+        else
+            RareMeta.Reset();
+        return *this;
+    }
+
+    TEFunctionDesc(TEFunctionDesc &&) noexcept = default;
+    TEFunctionDesc &operator=(TEFunctionDesc &&) noexcept = default;
 
     bool HasFlag(uint32_t flag) const { return (Flags & flag) != 0; }
 
-    TScriptValue Call(TESpan<const TScriptValue> args) const
+    TEAccessLevel GetAccess() const { return Modifiers.GetAccess(); }
+    bool IsPublic() const { return Modifiers.IsPublic(); }
+    bool IsProtected() const { return Modifiers.IsProtected(); }
+    bool IsPrivate() const { return Modifiers.IsPrivate(); }
+    bool IsStatic() const { return Modifiers.IsStatic(); }
+
+    bool IsPure() const { return (ExecFlags & TEFuncExec_Pure) != 0 || HasFlag(TEFunc_Pure); }
+    bool IsMultiOut() const { return (ExecFlags & TEFuncExec_MultiOut) != 0 || HasFlag(TEFunc_MultiOut); }
+    bool IsAsync() const { return (ExecFlags & TEFuncExec_Async) != 0 || HasFlag(TEFunc_Async); }
+    bool IsServerOnly() const { return Net.IsServerOnly() || HasFlag(TEFunc_ServerOnly); }
+    bool IsLocalOnly() const { return Net.IsLocalOnly() || HasFlag(TEFunc_LocalOnly); }
+
+    bool HasRareMeta() const { return RareMeta != nullptr; }
+    const TEString &GetTooltip() const
     {
-        return Thunk ? Thunk(nullptr, args) : TScriptValue::Nil();
+        static const TEString s_Empty;
+        return RareMeta ? RareMeta->Tooltip : s_Empty;
+    }
+    void SetTooltip(const TEString &tooltip)
+    {
+        if (tooltip.IsEmpty())
+        {
+            if (RareMeta)
+                RareMeta->Tooltip.Clear();
+            return;
+        }
+        if (!RareMeta)
+            RareMeta = CreateScope<TEFunctionRareMeta>();
+        RareMeta->Tooltip = tooltip;
     }
 
-    TScriptValue CallOn(void *instance, TESpan<const TScriptValue> args) const
+    void SyncFlagsFromSpec()
     {
-        return Thunk ? Thunk(instance, args) : TScriptValue::Nil();
+        Flags &= ~(TEFunc_Pure | TEFunc_MultiOut | TEFunc_Async | TEFunc_NetServer | TEFunc_NetClient |
+                   TEFunc_NetMulticast | TEFunc_NetReliable | TEFunc_NetUnreliable | TEFunc_ServerOnly |
+                   TEFunc_LocalOnly);
+        if ((ExecFlags & TEFuncExec_Pure) != 0)
+            Flags |= TEFunc_Pure;
+        if ((ExecFlags & TEFuncExec_MultiOut) != 0)
+            Flags |= TEFunc_MultiOut;
+        if ((ExecFlags & TEFuncExec_Async) != 0)
+            Flags |= TEFunc_Async;
+        if (Net.IsServer())
+            Flags |= TEFunc_NetServer;
+        else if (Net.IsClient())
+            Flags |= TEFunc_NetClient;
+        else if (Net.IsMulticast())
+            Flags |= TEFunc_NetMulticast;
+        if (Net.HasCallWire())
+        {
+            if (Net.IsUnreliable())
+                Flags |= TEFunc_NetUnreliable;
+            else
+                Flags |= TEFunc_NetReliable;
+        }
+        if (Net.IsServerOnly())
+            Flags |= TEFunc_ServerOnly;
+        else if (Net.IsLocalOnly())
+            Flags |= TEFunc_LocalOnly;
     }
+
+    void ApplySpec(const TEFunctionSpec &spec, TEMemberModifiers mods)
+    {
+        Modifiers = mods;
+        if (!spec.DisplayName.IsEmpty())
+            DisplayName = spec.DisplayName;
+        Category = spec.Category;
+        ExecFlags = spec.ExecFlags;
+        Net = spec.Net;
+        if (!spec.Tooltip.IsEmpty())
+            SetTooltip(spec.Tooltip);
+        SyncFlagsFromSpec();
+    }
+
+    TScriptValue Call(TESpan<const TScriptValue> args) const;
+    TScriptValue CallOn(void *instance, TESpan<const TScriptValue> args) const;
 
     TScriptValue operator()(const TEArray<TScriptValue> &args) const
     {
@@ -478,12 +1055,15 @@ struct TE_API TEFunctionDesc
     TScriptValue operator()(TESpan<const TScriptValue> args) const { return Call(args); }
 
     bool IsValid() const { return Thunk != nullptr; }
-    bool IsNetRPC() const { return (Flags & (TEFunc_NetServer | TEFunc_NetClient | TEFunc_NetMulticast)) != 0; }
+    bool IsNetRPC() const
+    {
+        return Net.HasCallWire() || (Flags & (TEFunc_NetServer | TEFunc_NetClient | TEFunc_NetMulticast)) != 0;
+    }
 };
 
 // =============================================================================
 // Unified Reflected Delegate Bridge (Zero Per-Instance Overhead)
-// Any TComponent, UIWidget, or TEViewModel delegate works automatically with
+// Any ECS component, UIWidget, or TEViewModel delegate works automatically with
 // Bind / Unbind / Broadcast in both C++ and TScript.
 // =============================================================================
 using TEDelegateListenerFn = TEFunction<void(TESpan<const TScriptValue>)>;
@@ -629,6 +1209,17 @@ public:
         m_PropertyHashToIndex[copy.GetNameHash()] = slotIndex;
         m_Properties.Add(TEMove(copy));
     }
+    void AddProperty(TEProperty &&prop)
+    {
+        if (prop.IsReplicated() && prop.GetRepSlot() == UINT32_MAX)
+        {
+            prop.SetRepSlot(m_NextRepSlot++);
+        }
+        const int32_t slotIndex = static_cast<int32_t>(m_Properties.Num());
+        m_PropertyHashToIndex[prop.GetNameHash()] = slotIndex;
+        m_Properties.Add(TEMove(prop));
+    }
+    void ReserveProperties(size_t count) { m_Properties.Reserve(count); }
     const TEArray<TEProperty> &GetProperties() const { return m_Properties; }
     TEArray<TEProperty> &GetProperties() { return m_Properties; }
     uint32_t GetReplicatedPropertyCount() const { return m_NextRepSlot; }
@@ -657,6 +1248,8 @@ public:
     }
 
     void AddMethod(const TEFunctionDesc &method) { m_Methods.Add(method); }
+    void AddMethod(TEFunctionDesc &&method) { m_Methods.Add(TEMove(method)); }
+    void ReserveMethods(size_t count) { m_Methods.Reserve(count); }
     const TEArray<TEFunctionDesc> &GetMethods() const { return m_Methods; }
 
     void AddDelegate(const TEDelegateDesc &del) { m_Delegates.Add(del); }
@@ -901,8 +1494,6 @@ template <typename T> struct TETypeTraits
             return "Entity";
         else if constexpr (requires { CleanT::StaticClassName; })
             return CleanT::StaticClassName;
-        else if constexpr (requires { CleanT::StaticStructName; })
-            return CleanT::StaticStructName;
         else
             return "";
     }
@@ -1004,6 +1595,10 @@ public:
     TScriptValue CallUnifiedFunction(const TEString &name, TESpan<const TScriptValue> args) const;
     TScriptValue CallFunctionById(TEFuncId funcId, void *instance, TESpan<const TScriptValue> args) const;
 
+    // Optional Network authority hook (registered by NetworkManager so Core has no Network dependency)
+    void SetNetAuthorityHook(TENetAuthorityHook hook);
+    bool CheckNetAuthority(TEFunctionAuthorityGuard guard, void *instance, const TEString &funcName) const;
+
 private:
     TETypeId InternTypeIdLocked(const TEString &typeName);
     TEFuncId AllocFuncIdLocked();
@@ -1042,6 +1637,7 @@ private:
     TEMap<TEString, TEString> m_EnumOwners;
     TEMap<TEString, TEString> m_AssetTypeOwners;
     TEMap<TEString, TEString> m_FunctionOwners;
+    TENetAuthorityHook m_NetAuthorityHook;
 };
 
 template <typename Arg> struct TEArgUnwrapper
@@ -1096,12 +1692,15 @@ inline TScriptValue TEInvokeUnwrapped(Fn &&fn, UnwrappedArgs &&...unwrapped)
 
 template <typename Ret, typename... Args>
 inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Ret (*func)(Args...),
-                                       uint32_t flags = TEFunc_ScriptCallable | TEFunc_Static)
+                                       uint32_t flags = TEFunc_ScriptCallable)
 {
     TEFunctionDesc desc;
     desc.Name = name;
     desc.DisplayName = name;
     desc.Flags = flags;
+    desc.Modifiers = TEMemberModifiers::Public(true);
+    if ((flags & TEFunc_Pure) != 0)
+        desc.ExecFlags |= TEFuncExec_Pure;
     auto &reg = TEReflectionRegistry::Get();
     TEString retName = TETypeTraits<Ret>::GetName();
     desc.ReturnTypeId = retName.IsEmpty() ? TE_INVALID_TYPE_ID : reg.InternTypeId(retName);
@@ -1162,6 +1761,7 @@ inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Ret (Class::*method
     desc.Name = name;
     desc.DisplayName = name;
     desc.Flags = flags;
+    desc.ExecFlags |= TEFuncExec_Pure;
     auto &reg = TEReflectionRegistry::Get();
     TEString ownerName = TETypeTraits<Class>::GetName();
     desc.OwnerTypeId = ownerName.IsEmpty() ? TE_INVALID_TYPE_ID : reg.InternTypeId(ownerName);
@@ -1221,6 +1821,12 @@ inline TEFunctionDesc MakeFunctionDesc(const TEString &name, Callable &&fn, uint
 // String codec used by TEHT-generated reflection files (Artifacts/Generated/Reflection/*.gen.cpp).
 template <typename T> struct TEPropertyStringCodec
 {
+    static TEString ToStringAt(const void *fieldPtr) { return ToString(*static_cast<const T *>(fieldPtr)); }
+    static bool FromStringAt(void *fieldPtr, const TEString &str)
+    {
+        return FromString(*static_cast<T *>(fieldPtr), str);
+    }
+
     static TEString ToString(const T &val)
     {
         if constexpr (std::is_same_v<T, bool>)

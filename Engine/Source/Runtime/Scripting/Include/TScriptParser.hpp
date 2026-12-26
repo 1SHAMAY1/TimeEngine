@@ -49,7 +49,8 @@ private:
     void ParseClassDecl(TScriptProgram &program);
     void ParseStructDecl(TScriptProgram &program);
     void ParseEnumDecl(TScriptProgram &program, bool isBitmask = false);
-    StmtNode ParseMemberDecl();
+    bool ParseFunctionSpecAttribute(TEFunctionSpec &outSpec, bool &outExplicitReliability);
+    StmtNode ParseMemberDecl(ScriptAccessModifier currentAccess);
     StmtNode ParseVarDecl();
     StmtNode ParsePropertyDecl();
     StmtNode ParseEventFunc();

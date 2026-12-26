@@ -1,37 +1,11 @@
 #include "PreRequisites.h"
 #include "Audio/TEAudioClipAsset.hpp"
-#include "AssetManager.hpp"
-#include "AssetRegistry.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
 
-TE_REGISTER_ASSET(TEAudioClipAsset);
-
-TEAudioClipAsset::TEAudioClipAsset() { m_Handle = 0; }
-
-TEAudioClipAsset::TEAudioClipAsset(const TEString &filePath) : m_SourceFilePath(filePath) { LoadFromFile(filePath); }
-
-TEAudioClipAsset::~TEAudioClipAsset()
-{
-    if (m_ClipHandle != InvalidAudioClip)
-    {
-        AudioEngine::UnloadClip(m_ClipHandle);
-        m_ClipHandle = InvalidAudioClip;
-    }
-}
-
-TERef<Asset> TEAudioClipAsset::Clone() const
-{
-    auto copy = CreateRef<TEAudioClipAsset>();
-    copy->m_Name = m_Name;
-    copy->m_SourceFilePath = m_SourceFilePath;
-    copy->m_Duration = m_Duration;
-    copy->m_SampleRate = m_SampleRate;
-    copy->m_Channels = m_Channels;
-    return copy;
-}
-
-bool TEAudioClipAsset::LoadFromFile(const TEString &path)
+bool TEAudioClipAsset::LoadFromFile(TEAudioClipAsset &outAsset, const TEString &path)
 {
     if (!TEFileSystem::Exists(path))
     {
@@ -39,16 +13,14 @@ bool TEAudioClipAsset::LoadFromFile(const TEString &path)
         return false;
     }
 
-    m_Handle = AssetRegistry::RegisterPath(path);
-
     if (path.EndsWith(".teasset", ESearchCase::IgnoreCase))
     {
         TEString sourcePath;
         TEFileSystem::ForEachLine(path,
-                                  [this, &sourcePath](const TEString &line)
+                                  [&](const TEString &line)
                                   {
                                       if (line.StartsWith("Name: "))
-                                          m_Name = line.Mid(6).Trim();
+                                          outAsset.Name = line.Mid(6).Trim();
                                       else if (line.StartsWith("Source: "))
                                           sourcePath = line.Mid(8).Trim();
                                       return true;
@@ -56,53 +28,93 @@ bool TEAudioClipAsset::LoadFromFile(const TEString &path)
 
         if (!sourcePath.IsEmpty())
         {
-            m_SourceFilePath = sourcePath;
-            if (m_ClipHandle != InvalidAudioClip)
-            {
-                AudioEngine::UnloadClip(m_ClipHandle);
-            }
-            m_ClipHandle = AudioEngine::LoadClip(sourcePath);
-            return m_ClipHandle != InvalidAudioClip;
+            outAsset.SourceFilePath = sourcePath;
+            if (outAsset.ClipHandle != InvalidAudioClip)
+                AudioEngine::UnloadClip(outAsset.ClipHandle);
+            outAsset.ClipHandle = AudioEngine::LoadClip(sourcePath);
+            return outAsset.ClipHandle != InvalidAudioClip;
         }
+        return false;
     }
-    else
-    {
-        m_SourceFilePath = path;
-        m_Name = path.GetStem();
-        if (m_ClipHandle != InvalidAudioClip)
-        {
-            AudioEngine::UnloadClip(m_ClipHandle);
-        }
-        m_ClipHandle = AudioEngine::LoadClip(path);
-        return m_ClipHandle != InvalidAudioClip;
-    }
-    return false;
+
+    outAsset.SourceFilePath = path;
+    outAsset.Name = path.GetStem();
+    if (outAsset.ClipHandle != InvalidAudioClip)
+        AudioEngine::UnloadClip(outAsset.ClipHandle);
+    outAsset.ClipHandle = AudioEngine::LoadClip(path);
+    return outAsset.ClipHandle != InvalidAudioClip;
 }
 
-bool TEAudioClipAsset::SaveToFile(const TEString &path)
+bool TEAudioClipAsset::SaveToFile(const TEAudioClipAsset &asset, const TEString &path)
 {
-    TEString content = "Type: TEAudioClip\n";
-    content += "Name: " + m_Name + "\n";
-    content += "Source: " + m_SourceFilePath + "\n";
+    TEString content = "AudioClip: " + asset.Name + "\n";
+    content += "Name: " + asset.Name + "\n";
+    content += "Source: " + asset.SourceFilePath + "\n";
     return TEFileSystem::WriteAllText(path, content);
 }
 
-void TEAudioClipAsset::OnContentBrowserCreate(const TEString &path)
+static AssetTypeDescriptor MakeAudioClipAssetDescriptor()
 {
-    m_Name = path.GetStem();
-    SaveToFile(path);
+    AssetTypeDescriptor desc;
+    desc.TypeName = "AudioClip";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<TEAudioClipAsset>();
+    desc.SupportedImportExts.Add(".wav");
+    desc.SupportedImportExts.Add(".mp3");
+    desc.SupportedImportExts.Add(".ogg");
+    desc.SupportedImportExts.Add(".flac");
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Core/AudioIcon.png";
+    desc.DefaultHoverDescription = "TimeEngine sound asset (.wav, .ogg, .mp3, .flac, .teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto *data = w.GetData<TEAudioClipAsset>(h);
+        if (!data)
+            data = w.AddData<TEAudioClipAsset>(h);
+        return data && TEAudioClipAsset::LoadFromFile(*data, path);
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        const auto *data = w.GetData<TEAudioClipAsset>(h);
+        return data && TEAudioClipAsset::SaveToFile(*data, path);
+    };
+    desc.ImportFn = [](AssetWorld &, const TEString &srcPath, const AssetImportConfig &,
+                       const TEString &dstPath) -> bool
+    {
+        TEAudioClipAsset clip;
+        clip.Name = dstPath.GetStem();
+        clip.SourceFilePath = srcPath;
+        clip.ClipHandle = AudioEngine::LoadClip(srcPath);
+        if (clip.ClipHandle == InvalidAudioClip)
+        {
+            TE_CORE_ERROR("TEAudioClipAsset::ImportFn - Failed to load audio from {0}", srcPath);
+            return false;
+        }
+        return TEAudioClipAsset::SaveToFile(clip, dstPath);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        const auto *srcData = w.GetData<TEAudioClipAsset>(src);
+        if (!srcData)
+            return false;
+        auto *dstData = w.GetData<TEAudioClipAsset>(dst);
+        if (!dstData)
+            dstData = w.AddData<TEAudioClipAsset>(dst);
+        if (!dstData)
+            return false;
+        *dstData = *srcData;
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto *data = w.AddData<TEAudioClipAsset>(h);
+        if (!data)
+            return false;
+        data->Name = name.IsEmpty() ? "NewAudioClip" : name;
+        return true;
+    };
+    return desc;
 }
 
-bool TEAudioClipAsset::ImportFromSource(const TEString &sourceFilePath, const AssetImportConfig &config,
-                                        const TEString &destinationAssetPath)
-{
-    m_Name = destinationAssetPath.GetStem();
-    m_SourceFilePath = sourceFilePath;
-    m_ClipHandle = AudioEngine::LoadClip(sourceFilePath);
-    if (m_ClipHandle == InvalidAudioClip)
-    {
-        TE_CORE_ERROR("TEAudioClipAsset::ImportFromSource - Failed to load audio from {0}", sourceFilePath);
-        return false;
-    }
-    return SaveToFile(destinationAssetPath);
-}
+TE_REGISTER_ASSET_TYPE(AudioClip, MakeAudioClipAssetDescriptor())

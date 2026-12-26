@@ -1,78 +1,123 @@
 #include "PreRequisites.h"
 #include "Audio/AudioBusAsset.hpp"
-#include "AssetManager.hpp"
-#include "AssetRegistry.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Utils/TEFileSystem.hpp"
 
-TE_REGISTER_ASSET(AudioBusAsset);
-
-bool AudioBusAsset::LoadFromFile(const TEString &path)
+bool AudioBusAsset::LoadFromFile(AudioBusAsset &outAsset, const TEString &path)
 {
     if (!TEFileSystem::Exists(path))
         return false;
 
-    m_AssetPath = path;
-    m_Handle = AssetRegistry::RegisterPath(path);
-    m_Name = path.GetStem();
+    outAsset.Name = path.GetStem();
+    outAsset.BusName = outAsset.Name;
 
     TEFileSystem::ForEachLine(path,
                               [&](const TEString &line)
                               {
                                   if (line.StartsWith("BusName: "))
-                                      BusName = line.Mid(9).Trim();
+                                      outAsset.BusName = line.Mid(9).Trim();
                                   else if (line.StartsWith("ParentBusName: "))
-                                      ParentBusName = line.Mid(15).Trim();
+                                      outAsset.ParentBusName = line.Mid(15).Trim();
                                   else if (line.StartsWith("ParentBusPath: "))
-                                      ParentBusPath = line.Mid(15).Trim();
+                                      outAsset.ParentBusPath = line.Mid(15).Trim();
                                   else if (line.StartsWith("Volume: "))
-                                      Volume = line.Mid(8).Trim().ToFloat();
+                                      outAsset.Volume = line.Mid(8).Trim().ToFloat();
                                   else if (line.StartsWith("Pitch: "))
-                                      Pitch = line.Mid(7).Trim().ToFloat();
+                                      outAsset.Pitch = line.Mid(7).Trim().ToFloat();
                                   else if (line.StartsWith("Muted: "))
-                                      bMuted = (line.Mid(7).Trim() == "true");
+                                      outAsset.bMuted = (line.Mid(7).Trim() == "true");
                                   else if (line.StartsWith("Solo: "))
-                                      bSolo = (line.Mid(6).Trim() == "true");
+                                      outAsset.bSolo = (line.Mid(6).Trim() == "true");
                                   else if (line.StartsWith("MaxConcurrentVoices: "))
-                                      MaxConcurrentVoices = line.Mid(21).Trim().ToInt();
+                                      outAsset.MaxConcurrentVoices = line.Mid(21).Trim().ToInt();
                                   else if (line.StartsWith("DuckingTargetBus: "))
-                                      DuckingTargetBus = line.Mid(18).Trim();
+                                      outAsset.DuckingTargetBus = line.Mid(18).Trim();
                                   else if (line.StartsWith("DuckingAmount: "))
-                                      DuckingAmount = line.Mid(15).Trim().ToFloat();
+                                      outAsset.DuckingAmount = line.Mid(15).Trim().ToFloat();
                                   return true;
                               });
 
     return true;
 }
 
-bool AudioBusAsset::SaveToFile(const TEString &path)
+bool AudioBusAsset::SaveToFile(const AudioBusAsset &asset, const TEString &path)
 {
-    TEString content = "AudioBusAsset: " + m_Name + "\n";
-    content += "BusName: " + BusName + "\n";
-    content += "ParentBusName: " + ParentBusName + "\n";
-    content += "ParentBusPath: " + ParentBusPath + "\n";
-    content += "Volume: " + TEString::FromFloat(Volume) + "\n";
-    content += "Pitch: " + TEString::FromFloat(Pitch) + "\n";
-    content += "Muted: " + TEString(bMuted ? "true" : "false") + "\n";
-    content += "Solo: " + TEString(bSolo ? "true" : "false") + "\n";
-    content += "MaxConcurrentVoices: " + TEString::FromInt(MaxConcurrentVoices) + "\n";
-    content += "DuckingTargetBus: " + DuckingTargetBus + "\n";
-    content += "DuckingAmount: " + TEString::FromFloat(DuckingAmount) + "\n";
+    TEString content = "AudioBusAsset: " + asset.Name + "\n";
+    content += "BusName: " + asset.BusName + "\n";
+    content += "ParentBusName: " + asset.ParentBusName + "\n";
+    content += "ParentBusPath: " + asset.ParentBusPath + "\n";
+    content += "Volume: " + TEString::FromFloat(asset.Volume) + "\n";
+    content += "Pitch: " + TEString::FromFloat(asset.Pitch) + "\n";
+    content += "Muted: " + TEString(asset.bMuted ? "true" : "false") + "\n";
+    content += "Solo: " + TEString(asset.bSolo ? "true" : "false") + "\n";
+    content += "MaxConcurrentVoices: " + TEString::FromInt(asset.MaxConcurrentVoices) + "\n";
+    content += "DuckingTargetBus: " + asset.DuckingTargetBus + "\n";
+    content += "DuckingAmount: " + TEString::FromFloat(asset.DuckingAmount) + "\n";
 
-    m_AssetPath = path;
     return TEFileSystem::WriteAllText(path, content);
 }
 
-void AudioBusAsset::OnContentBrowserCreate(const TEString &path)
+static AssetTypeDescriptor MakeAudioBusAssetDescriptor()
 {
-    TEFileSystem::CreateDirectories(path);
-    TEString baseName = "NewAudioBus";
-    TEString finalPath = path / (baseName + ".teasset");
-    int counter = 1;
-    while (TEFileSystem::Exists(finalPath))
-        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
+    AssetTypeDescriptor desc;
+    desc.TypeName = "AudioBusAsset";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AudioBusAsset>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Core/AudioIcon.png";
+    desc.DefaultHoverDescription =
+        "AudioBus Asset: Defines mix routing, volume/pitch attenuation, mute/solo, and ducking.";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto *data = w.GetData<AudioBusAsset>(h);
+        if (!data)
+            data = w.AddData<AudioBusAsset>(h);
+        return data && AudioBusAsset::LoadFromFile(*data, path);
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        const auto *data = w.GetData<AudioBusAsset>(h);
+        return data && AudioBusAsset::SaveToFile(*data, path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        const auto *srcData = w.GetData<AudioBusAsset>(src);
+        if (!srcData)
+            return false;
+        auto *dstData = w.GetData<AudioBusAsset>(dst);
+        if (!dstData)
+            dstData = w.AddData<AudioBusAsset>(dst);
+        if (!dstData)
+            return false;
+        *dstData = *srcData;
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto *data = w.AddData<AudioBusAsset>(h);
+        if (!data)
+            return false;
+        data->Name = name.IsEmpty() ? "NewAudioBus" : name;
+        data->BusName = data->Name;
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &dirPath)
+    {
+        TEFileSystem::CreateDirectories(dirPath);
+        TEString baseName = "NewAudioBus";
+        TEString finalPath = dirPath / (baseName + ".teasset");
+        int32 counter = 1;
+        while (TEFileSystem::Exists(finalPath))
+            finalPath = dirPath / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
 
-    auto bus = CreateRef<AudioBusAsset>();
-    bus->SetName(finalPath.GetStem());
-    bus->BusName = finalPath.GetStem();
-    bus->SaveToFile(finalPath);
+        AudioBusAsset bus;
+        bus.Name = finalPath.GetStem();
+        bus.BusName = bus.Name;
+        AudioBusAsset::SaveToFile(bus, finalPath);
+    };
+    return desc;
 }
+
+TE_REGISTER_ASSET_TYPE(AudioBusAsset, MakeAudioBusAssetDescriptor())

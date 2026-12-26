@@ -1,7 +1,8 @@
 #pragma once
 
 #include "PreRequisites.h"
-#include "TComponent.hpp"
+#include "ECS/ComponentTypeID.hpp"
+#include "ECS/EntityHandle.hpp"
 #include "EngineTypes/TEPlumbing.hpp"
 #include "Reflection/TETypeIds.hpp"
 #include "BitStream.hpp"
@@ -18,7 +19,7 @@ enum class ENetworkRole : uint8_t
     SimulatedProxy
 };
 
-class TE_API NetworkObjectComponent : public TComponent
+class TE_API NetworkObjectComponent
 {
 public:
     NetId NetworkId = 0;
@@ -36,11 +37,12 @@ public:
     bool IsServer() const { return Role == ENetworkRole::Authority; }
     bool HasDirtyProperties() const { return DirtyMask.IsAnySet(); }
     const TEString &GetTargetClassName() const { return m_TargetClassName; }
+    ComponentID GetTargetComponentID() const { return m_TargetComponentID; }
 
-    void InitializeTarget(const TEString &targetClassName, void *componentInstance, size_t instanceSize)
+    void InitializeTarget(const TEString &targetClassName, ComponentID targetComponentID, size_t instanceSize = 0)
     {
         m_TargetClassName = targetClassName;
-        m_InstancePtr = componentInstance;
+        m_TargetComponentID = targetComponentID;
         m_InstanceSize = instanceSize;
     }
 
@@ -49,9 +51,10 @@ public:
     void ClearDirty() { DirtyMask.ClearAll(); }
 
     // Serializes only dirty properties matching client visibility flags. Returns count written.
-    uint32_t SerializeFiltered(BitStreamWriter &writer, ClientId clientId, bool isInitialBaseline) const
+    uint32_t SerializeFiltered(BitStreamWriter &writer, ClientId clientId, bool isInitialBaseline,
+                               const void *instancePtr) const
     {
-        if (m_TargetClassName.IsEmpty() || !m_InstancePtr)
+        if (m_TargetClassName.IsEmpty() || !instancePtr)
         {
             writer.WriteValue<uint32_t>(0u);
             return 0;
@@ -109,19 +112,19 @@ public:
             [&](uint32_t slot)
             {
                 if (const auto *prop = NetworkRegistry::Get().FindPropertyBySlot(m_TargetClassName, slot))
-                    prop->Serialize(m_InstancePtr, writer);
+                    prop->Serialize(const_cast<void *>(instancePtr), writer);
             });
         return count;
     }
 
     // Convenience direct delta serializer (used in unit tests or custom broadcasts).
-    void SerializeDirty(BitStreamWriter &writer)
+    void SerializeDirty(BitStreamWriter &writer, const void *instancePtr)
     {
-        SerializeFiltered(writer, OwnerClientId, false);
+        SerializeFiltered(writer, OwnerClientId, false, instancePtr);
         DirtyMask.ClearAll();
     }
 
-    void Deserialize(BitStreamReader &reader)
+    void Deserialize(BitStreamReader &reader, void *instancePtr)
     {
         uint32_t wordCount = reader.ReadValue<uint32_t>();
         if (wordCount == 0)
@@ -131,22 +134,21 @@ public:
         for (uint32_t w = 0; w < wordCount; ++w)
             incomingMask.SetWord(w, reader.ReadValue<uint64_t>());
 
-        if (m_TargetClassName.IsEmpty() || !m_InstancePtr)
+        if (m_TargetClassName.IsEmpty() || !instancePtr)
             return;
 
         incomingMask.ConsumeSetBits(
             [&](uint32_t slot)
             {
                 if (const auto *prop = NetworkRegistry::Get().FindPropertyBySlot(m_TargetClassName, slot))
-                    prop->Deserialize(m_InstancePtr, reader);
+                    prop->Deserialize(instancePtr, reader);
             });
     }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
     inline static const TEString StaticClassName = "NetworkObjectComponent";
 
 private:
     TEString m_TargetClassName;
-    void *m_InstancePtr = nullptr;
+    ComponentID m_TargetComponentID = NullComponentID;
     size_t m_InstanceSize = 0;
 };

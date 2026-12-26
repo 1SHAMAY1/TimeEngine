@@ -96,6 +96,12 @@ TScriptValue TScriptInterpreter::CallFunction(const TEString &name, TESpan<const
     if (it == m_EventMap.end() || !it->second || !it->second->body)
         return TScriptValue::Nil();
 
+    if (it->second->spec.Net.HasAuthorityGuard() &&
+        !TEReflectionRegistry::Get().CheckNetAuthority(it->second->spec.Net.GetAuthorityGuard(), m_BoundObject, name))
+    {
+        return TScriptValue::Nil();
+    }
+
     const size_t paramCount = it->second->params.Num();
     for (size_t i = 0; i < paramCount && i < args.size(); ++i)
     {
@@ -229,14 +235,14 @@ bool TScriptInterpreter::ReadReflectedProperty(const TEString &field, TScriptVal
     if (!prop)
         return false;
 
-    if (prop->HasFlag(TEProp_Private) && isInherited)
+    if (prop->IsPrivate() && isInherited)
     {
         TE_CORE_WARN("[TScript] Access denied: cannot read private property '{}.{}'", m_BoundObjectClassName.c_str(),
                      field.c_str());
         return false;
     }
 
-    outVal = ParseReflectedStringToScriptValue(prop->ToString(m_BoundObject));
+    outVal = ParseReflectedStringToScriptValue(prop->ToString(prop->IsStatic() ? nullptr : m_BoundObject));
     return true;
 }
 
@@ -250,14 +256,14 @@ bool TScriptInterpreter::WriteReflectedProperty(const TEString &field, const TES
     if (!prop)
         return false;
 
-    if (prop->HasFlag(TEProp_Private) && isInherited)
+    if (prop->IsPrivate() && isInherited)
     {
         TE_CORE_WARN("[TScript] Access denied: cannot write private property '{}.{}'", m_BoundObjectClassName.c_str(),
                      field.c_str());
         return false;
     }
 
-    if (prop->HasFlag(TEProp_ReadOnly))
+    if (prop->IsReadOnly())
     {
         TE_CORE_WARN("[TScript] Access denied: property '{}.{}' is ReadOnly", m_BoundObjectClassName.c_str(),
                      field.c_str());
@@ -267,7 +273,7 @@ bool TScriptInterpreter::WriteReflectedProperty(const TEString &field, const TES
     TScriptValue finalVal = val;
     if (op != "=")
     {
-        TScriptValue cur = ParseReflectedStringToScriptValue(prop->ToString(m_BoundObject));
+        TScriptValue cur = ParseReflectedStringToScriptValue(prop->ToString(prop->IsStatic() ? nullptr : m_BoundObject));
         if (op == "+=")
             finalVal = TScriptValue::Number(cur.AsNumber() + val.AsNumber());
         else if (op == "-=")
@@ -278,7 +284,7 @@ bool TScriptInterpreter::WriteReflectedProperty(const TEString &field, const TES
             finalVal = TScriptValue::Number(val.AsNumber() != 0.0 ? cur.AsNumber() / val.AsNumber() : cur.AsNumber());
     }
 
-    return prop->FromString(m_BoundObject, finalVal.ToString());
+    return prop->FromString(prop->IsStatic() ? nullptr : m_BoundObject, finalVal.ToString());
 }
 
 bool TScriptInterpreter::CallReflectedMethod(const TEString &methodName, const TEArray<TScriptValue> &args,
@@ -293,7 +299,7 @@ bool TScriptInterpreter::CallReflectedMethod(const TEString &methodName, const T
     if (!fn || !fn->IsValid())
         return false;
 
-    if (fn->HasFlag(TEFunc_Private) && isInherited)
+    if (fn->IsPrivate() && isInherited)
     {
         TE_CORE_WARN("[TScript] Access denied: cannot call private method '{}.{}'", m_BoundObjectClassName.c_str(),
                      methodName.c_str());
@@ -301,7 +307,8 @@ bool TScriptInterpreter::CallReflectedMethod(const TEString &methodName, const T
         return true;
     }
 
-    outVal = fn->CallOn(m_BoundObject, TESpan<const TScriptValue>(args.Data(), args.Num()));
+    outVal = fn->IsStatic() ? fn->Call(TESpan<const TScriptValue>(args.Data(), args.Num()))
+                            : fn->CallOn(m_BoundObject, TESpan<const TScriptValue>(args.Data(), args.Num()));
     return true;
 }
 
@@ -416,6 +423,20 @@ TScriptValue TScriptInterpreter::GetProperty(const ExprNode &target, const TEStr
                     return TScriptValue::Number(tc->Transform.Rotation.Pitch);
                 if (field == "scale")
                     return TScriptValue::Vec2(TEVector2{tc->Transform.Scale.Scale.x, tc->Transform.Scale.Scale.y});
+            }
+        }
+        // Static reflected property access: ClassName.StaticProp
+        if (const TEClass *cls = TEReflectionRegistry::Get().FindClass(varName))
+        {
+            if (const TEProperty *prop = cls->FindProperty(field); prop && prop->IsStatic())
+            {
+                if (prop->IsPrivate() && m_ClassName != varName)
+                {
+                    TE_CORE_WARN("[TScript] Access denied: cannot read private static property '{}.{}'",
+                                 varName.c_str(), field.c_str());
+                    return TScriptValue::Nil();
+                }
+                return ParseReflectedStringToScriptValue(prop->ToString(nullptr));
             }
         }
     }
@@ -610,6 +631,42 @@ void TScriptInterpreter::SetProperty(const ExprNode &target, const TEString &fie
             }
         }
 
+        // Static reflected property write: ClassName.StaticProp = val
+        if (const TEClass *cls = TEReflectionRegistry::Get().FindClass(varName))
+        {
+            if (const TEProperty *prop = cls->FindProperty(field); prop && prop->IsStatic())
+            {
+                if (prop->IsPrivate() && m_ClassName != varName)
+                {
+                    TE_CORE_WARN("[TScript] Access denied: cannot write private static property '{}.{}'",
+                                 varName.c_str(), field.c_str());
+                    return;
+                }
+                if (prop->IsReadOnly())
+                {
+                    TE_CORE_WARN("[TScript] Access denied: static property '{}.{}' is ReadOnly",
+                                 varName.c_str(), field.c_str());
+                    return;
+                }
+                TScriptValue finalVal = val;
+                if (op != "=")
+                {
+                    TScriptValue cur = ParseReflectedStringToScriptValue(prop->ToString(nullptr));
+                    if (op == "+=")
+                        finalVal = TScriptValue::Number(cur.AsNumber() + val.AsNumber());
+                    else if (op == "-=")
+                        finalVal = TScriptValue::Number(cur.AsNumber() - val.AsNumber());
+                    else if (op == "*=")
+                        finalVal = TScriptValue::Number(cur.AsNumber() * val.AsNumber());
+                    else if (op == "/=")
+                        finalVal = TScriptValue::Number(val.AsNumber() != 0.0 ? cur.AsNumber() / val.AsNumber()
+                                                                              : cur.AsNumber());
+                }
+                prop->FromString(nullptr, finalVal.ToString());
+                return;
+            }
+        }
+
         TScriptValue base = m_Globals[varName];
         if (base.IsVec2())
         {
@@ -787,7 +844,7 @@ TScriptValue TScriptInterpreter::EvalExpr(const ExprNode &node)
             {
                 if (globalFn->IsValid())
                 {
-                    if (globalFn->HasFlag(TEFunc_Private))
+                    if (globalFn->IsPrivate())
                     {
                         TE_CORE_WARN("[TScript] Access denied: cannot call private static function '{}'",
                                      qualifiedName.c_str());
@@ -800,9 +857,9 @@ TScriptValue TScriptInterpreter::EvalExpr(const ExprNode &node)
             {
                 if (const TEFunctionDesc *method = cls->FindMethod(call->name))
                 {
-                    if (method->IsValid() && method->HasFlag(TEFunc_Static))
+                    if (method->IsValid() && method->IsStatic())
                     {
-                        if (method->HasFlag(TEFunc_Private))
+                        if (method->IsPrivate())
                         {
                             TE_CORE_WARN("[TScript] Access denied: cannot call private static method '{}'",
                                          qualifiedName.c_str());
@@ -830,7 +887,7 @@ TScriptValue TScriptInterpreter::EvalExpr(const ExprNode &node)
 
         if (const auto *fn = TEReflectionRegistry::Get().FindFunction(call->name); fn && fn->IsValid())
         {
-            if (fn->HasFlag(TEFunc_Private))
+            if (fn->IsPrivate())
             {
                 TE_CORE_WARN("[TScript] Access denied: cannot call private reflected function '{}'",
                              call->name.c_str());

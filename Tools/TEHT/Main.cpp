@@ -154,6 +154,7 @@ int main(int argc, char **argv)
     std::vector<std::string> emittedRelPaths;
     std::unordered_set<std::string> validRelSet;
     size_t filesWritten = 0;
+    size_t errorCount = 0;
 
     for (const auto &hp : headers)
     {
@@ -168,6 +169,15 @@ int main(int argc, char **argv)
         const std::string content = TEHT::ReadWholeFile(hp);
         const std::string outRel = MakeOutputRelativePath(rel);
         const TEHT::HeaderReflectionUnit unit = TEHT::ParseHeader(content, rel, outRel);
+        if (unit.HasErrors())
+        {
+            for (const auto &diag : unit.Diagnostics)
+            {
+                std::cerr << diag.File << ":" << diag.Line << ": error: [TEHT] " << diag.Message << "\n";
+                ++errorCount;
+            }
+            continue;
+        }
         if (unit.IsEmpty())
             continue;
 
@@ -177,6 +187,12 @@ int main(int argc, char **argv)
 
         emittedRelPaths.push_back(outRel);
         validRelSet.insert(outRel);
+    }
+
+    if (errorCount > 0)
+    {
+        std::cerr << "[TEHT:" << cfg.ModuleName << "] Failed with " << errorCount << " reflection syntax error(s).\n";
+        return 2;
     }
 
     TEHT::PruneStaleGeneratedFiles(moduleOutDir, validRelSet);

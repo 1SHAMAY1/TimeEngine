@@ -87,7 +87,7 @@ bool TScriptHeaderGen::GenerateForStruct(const TEStruct &st, const TEString &out
     out += "#include \"EngineTypes/EngineTypes.hpp\"\n";
     out += "#include \"MathUtils.hpp\"\n";
     out += "#include \"TEColor.hpp\"\n";
-    out += "#include \"Asset.hpp\"\n\n";
+    out += "#include \"AssetWorld.hpp\"\n\n";
     out += "struct " + st.Name;
     if (!st.ParentName.IsEmpty())
         out += " : public " + st.ParentName;
@@ -152,32 +152,104 @@ bool TScriptHeaderGen::GenerateForProgram(const TScriptProgram &program, const T
         out += "        return TEOption<" + viewName + ">();\n    }\n\n";
         out += "    bool IsValid() const { return m_Inst && m_Inst->IsA(\"" + cls->className + "\"); }\n\n";
 
+        ScriptAccessModifier currentAccess = ScriptAccessModifier::Public;
         for (size_t m = 0; m < cls->members.Num(); ++m)
         {
             const auto &member = cls->members[m];
             if (!member)
                 continue;
-            if (member->type == ASTNodeType::PropertyDecl)
+            if (member->type == ASTNodeType::AccessModifier)
             {
-                auto prop = StaticCastRef<PropertyDeclNode>(member);
-                TEString cppType = MapTypeToCpp(prop->type);
-                uint64_t nameHash = HashContent(prop->name);
-                out += "    static constexpr uint64_t kHash_" + prop->name + " = " + TEString::FromUInt64(nameHash) +
+                currentAccess = StaticCastRef<AccessModifierNode>(member)->modifier;
+                continue;
+            }
+            if (currentAccess == ScriptAccessModifier::Private)
+                continue; // Private members are never exposed to external C++ views
+
+            if (member->type == ASTNodeType::PropertyDecl || member->type == ASTNodeType::VarDecl)
+            {
+                TEString propName;
+                TEString propType;
+                bool isStatic = false;
+                bool isReadOnly = false;
+                if (member->type == ASTNodeType::PropertyDecl)
+                {
+                    auto prop = StaticCastRef<PropertyDeclNode>(member);
+                    propName = prop->name;
+                    propType = prop->type;
+                    isStatic = prop->isStatic;
+                    isReadOnly = prop->isReadOnly;
+                }
+                else
+                {
+                    auto varDecl = StaticCastRef<VarDeclNode>(member);
+                    propName = varDecl->name;
+                    propType = varDecl->type.IsEmpty() ? "Float" : varDecl->type;
+                    isStatic = varDecl->isStatic;
+                }
+
+                TEString cppType = MapTypeToCpp(propType);
+                uint64_t nameHash = HashContent(propName);
+                out += "    static constexpr uint64_t kHash_" + propName + " = " + TEString::FromUInt64(nameHash) +
                        "ULL;\n";
-                out += "    " + cppType + " Get_" + prop->name + "() const { return TEValueConverter<" + cppType +
-                       ">::FromValue(m_Inst->GetPropertyValue(\"" + prop->name + "\")); }\n";
-                out += "    void Set_" + prop->name + "(const " + cppType + " &v) { m_Inst->SetPropertyValue(\"" +
-                       prop->name + "\", TEValueConverter<" + cppType + ">::ToValue(v)); }\n";
+                if (isStatic)
+                {
+                    out += "    static " + cppType + " Get_" + propName + "()\n    {\n";
+                    out += "        if (const TEClass *c = TEReflectionRegistry::Get().FindClass(\"" + cls->className +
+                           "\"))\n";
+                    out += "            if (const TEProperty *p = c->FindProperty(\"" + propName + "\"))\n";
+                    out += "                return TEValueConverter<" + cppType +
+                           ">::FromValue(TScriptValue::String(p->ToString(nullptr)));\n";
+                    out += "        return " + cppType + "{};\n    }\n";
+                    if (!isReadOnly)
+                    {
+                        out += "    static void Set_" + propName + "(const " + cppType + " &v)\n    {\n";
+                        out += "        if (const TEClass *c = TEReflectionRegistry::Get().FindClass(\"" +
+                               cls->className + "\"))\n";
+                        out += "            if (const TEProperty *p = c->FindProperty(\"" + propName + "\"))\n";
+                        out += "                p->FromString(nullptr, TEValueConverter<" + cppType +
+                               ">::ToValue(v).ToString());\n";
+                        out += "    }\n";
+                    }
+                }
+                else
+                {
+                    out += "    " + cppType + " Get_" + propName + "() const { return TEValueConverter<" + cppType +
+                           ">::FromValue(m_Inst->GetPropertyValue(\"" + propName + "\")); }\n";
+                    if (!isReadOnly)
+                    {
+                        out += "    void Set_" + propName + "(const " + cppType + " &v) { m_Inst->SetPropertyValue(\"" +
+                               propName + "\", TEValueConverter<" + cppType + ">::ToValue(v)); }\n";
+                    }
+                }
             }
             else if (member->type == ASTNodeType::EventFunc)
             {
                 auto evt = StaticCastRef<EventFuncNode>(member);
                 uint64_t fnHash = HashContent(evt->eventName);
+                if (!evt->spec.Tooltip.IsEmpty())
+                    out += "    /// " + evt->spec.Tooltip + "\n";
                 out += "    static constexpr uint64_t kHash_" + evt->eventName + " = " + TEString::FromUInt64(fnHash) +
                        "ULL;\n";
-                out += "    TScriptValue Call_" + evt->eventName +
-                       "(TESpan<const TScriptValue> args = {}) { return m_Inst->CallFunction(\"" + evt->eventName +
-                       "\", args); }\n";
+                if (evt->spec.ExecFlags != TEFuncExec_None)
+                    out += "    static constexpr uint8_t kExecFlags_" + evt->eventName + " = " +
+                           TEString::FromInt(evt->spec.ExecFlags) + ";\n";
+                if (evt->spec.Net.Bits != 0)
+                    out += "    static constexpr uint8_t kNetBits_" + evt->eventName + " = " +
+                           TEString::FromInt(evt->spec.Net.Bits) + ";\n";
+                if (evt->isStatic)
+                {
+                    out += "    static TScriptValue Call_" + evt->eventName +
+                           "(TESpan<const TScriptValue> args = {}) { return "
+                           "TEReflectionRegistry::Get().CallUnifiedFunction(\"" +
+                           cls->className + "." + evt->eventName + "\", args); }\n";
+                }
+                else
+                {
+                    out += "    TScriptValue Call_" + evt->eventName +
+                           "(TESpan<const TScriptValue> args = {}) { return m_Inst->CallFunction(\"" + evt->eventName +
+                           "\", args); }\n";
+                }
             }
         }
 

@@ -37,6 +37,7 @@ enum class TScriptTokenType
     PublicKw,
     PrivateKw,
     ProtectedKw,
+    StaticKw,
     ClassKw,
     TRegisterPropertyKw,
 
@@ -81,6 +82,7 @@ enum class TScriptTokenType
     Comma,
     Colon,
     Semicolon,
+    Hash,
     Newline,
 
     // Meta

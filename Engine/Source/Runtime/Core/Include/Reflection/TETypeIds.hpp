@@ -5,7 +5,9 @@
 #if defined(_MSC_VER)
 #include <intrin.h>
 #endif
+#include "PreRequisites.h"
 #include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TEString.hpp"
 
 using TETypeId = uint32_t;
 using TEFuncId = uint32_t;
@@ -19,6 +21,177 @@ enum class TEContainerKind : uint8_t
     Map,
     Set
 };
+
+enum class TEAccessLevel : uint8_t
+{
+    Public = 0,
+    Protected = 1,
+    Private = 2
+};
+
+// Shared 1-byte packed access + storage modifier auto-detected from C++ / TScript syntax
+struct TEMemberModifiers
+{
+    uint8_t Bits = 0; // bits 0..1 = TEAccessLevel, bit 2 = Static
+
+    static constexpr uint8_t kAccessMask = 0x03u;
+    static constexpr uint8_t kStaticBit = 1u << 2;
+
+    constexpr TEMemberModifiers() = default;
+    constexpr explicit TEMemberModifiers(uint8_t rawBits) : Bits(rawBits) {}
+    constexpr TEMemberModifiers(TEAccessLevel access, bool isStatic = false)
+        : Bits(static_cast<uint8_t>(static_cast<uint8_t>(access) & kAccessMask) | (isStatic ? kStaticBit : 0u))
+    {
+    }
+
+    static constexpr TEMemberModifiers Public(bool isStatic = false)
+    {
+        return TEMemberModifiers(TEAccessLevel::Public, isStatic);
+    }
+    static constexpr TEMemberModifiers Protected(bool isStatic = false)
+    {
+        return TEMemberModifiers(TEAccessLevel::Protected, isStatic);
+    }
+    static constexpr TEMemberModifiers Private(bool isStatic = false)
+    {
+        return TEMemberModifiers(TEAccessLevel::Private, isStatic);
+    }
+
+    constexpr TEAccessLevel GetAccess() const { return static_cast<TEAccessLevel>(Bits & kAccessMask); }
+    constexpr void SetAccess(TEAccessLevel access)
+    {
+        Bits = static_cast<uint8_t>((Bits & ~kAccessMask) | (static_cast<uint8_t>(access) & kAccessMask));
+    }
+
+    constexpr bool IsPublic() const { return GetAccess() == TEAccessLevel::Public; }
+    constexpr bool IsProtected() const { return GetAccess() == TEAccessLevel::Protected; }
+    constexpr bool IsPrivate() const { return GetAccess() == TEAccessLevel::Private; }
+
+    constexpr bool IsStatic() const { return (Bits & kStaticBit) != 0; }
+    constexpr void SetStatic(bool isStatic)
+    {
+        if (isStatic)
+            Bits |= kStaticBit;
+        else
+            Bits &= static_cast<uint8_t>(~kStaticBit);
+    }
+
+    constexpr bool operator==(const TEMemberModifiers &other) const { return Bits == other.Bits; }
+    constexpr bool operator!=(const TEMemberModifiers &other) const { return Bits != other.Bits; }
+};
+static_assert(sizeof(TEMemberModifiers) == 1, "TEMemberModifiers must remain 1 byte");
+
+// Modular Property Specifier Enums (packed into 2 bytes on TEProperty)
+enum class TEPropertyEditability : uint8_t
+{
+    EditAnywhere = 0,
+    ReadOnly = 1
+};
+
+enum class TEPropertyPersistence : uint8_t
+{
+    Default = 0,
+    Transient = 1,
+    Config = 2
+};
+
+enum class TEPropertyRepType : uint8_t
+{
+    None = 0,
+    Replicated = 1,
+    OnRep = 2
+};
+
+enum class TEPropertyRepMethod : uint8_t
+{
+    Everyone = 0,
+    RepOwnerOnly = 1,
+    SimulatedOnly = 2,
+    ServerOnly = 3
+};
+
+enum class TENetReliability : uint8_t
+{
+    Reliable = 0,
+    Unreliable = 1
+};
+
+// Modular Function Execution & Network Config (packed into 2 bytes on TEFunctionDesc)
+enum TEFunctionExecFlags : uint8_t
+{
+    TEFuncExec_None = 0,
+    TEFuncExec_Pure = 1u << 0,
+    TEFuncExec_MultiOut = 1u << 1,
+    TEFuncExec_Async = 1u << 2
+};
+
+enum class TEFunctionCallWire : uint8_t
+{
+    Unset = 0,
+    Server = 1,
+    Client = 2,
+    Multicast = 3
+};
+
+enum class TEFunctionAuthorityGuard : uint8_t
+{
+    Unset = 0,
+    ServerOnly = 1,
+    LocalOnly = 2
+};
+
+struct TEFunctionNetConfig
+{
+    uint8_t Bits = 0; // bits 0..1 = CallWire, bit 2 = Reliability (0=Reliable,1=Unreliable), bits 3..4 = AuthorityGuard
+
+    static constexpr uint8_t kWireMask = 0x03u;
+    static constexpr uint8_t kUnreliableBit = 1u << 2;
+    static constexpr uint8_t kGuardShift = 3u;
+    static constexpr uint8_t kGuardMask = 0x03u << kGuardShift;
+
+    constexpr TEFunctionNetConfig() = default;
+    constexpr explicit TEFunctionNetConfig(uint8_t rawBits) : Bits(rawBits) {}
+
+    constexpr TEFunctionCallWire GetCallWire() const { return static_cast<TEFunctionCallWire>(Bits & kWireMask); }
+    constexpr void SetCallWire(TEFunctionCallWire wire)
+    {
+        Bits = static_cast<uint8_t>((Bits & ~kWireMask) | (static_cast<uint8_t>(wire) & kWireMask));
+    }
+    constexpr bool HasCallWire() const { return GetCallWire() != TEFunctionCallWire::Unset; }
+    constexpr bool IsServer() const { return GetCallWire() == TEFunctionCallWire::Server; }
+    constexpr bool IsClient() const { return GetCallWire() == TEFunctionCallWire::Client; }
+    constexpr bool IsMulticast() const { return GetCallWire() == TEFunctionCallWire::Multicast; }
+
+    constexpr TENetReliability GetReliability() const
+    {
+        return (Bits & kUnreliableBit) != 0 ? TENetReliability::Unreliable : TENetReliability::Reliable;
+    }
+    constexpr void SetReliability(TENetReliability rel)
+    {
+        if (rel == TENetReliability::Unreliable)
+            Bits |= kUnreliableBit;
+        else
+            Bits &= static_cast<uint8_t>(~kUnreliableBit);
+    }
+    constexpr bool IsReliable() const { return (Bits & kUnreliableBit) == 0; }
+    constexpr bool IsUnreliable() const { return (Bits & kUnreliableBit) != 0; }
+
+    constexpr TEFunctionAuthorityGuard GetAuthorityGuard() const
+    {
+        return static_cast<TEFunctionAuthorityGuard>((Bits & kGuardMask) >> kGuardShift);
+    }
+    constexpr void SetAuthorityGuard(TEFunctionAuthorityGuard guard)
+    {
+        Bits = static_cast<uint8_t>((Bits & ~kGuardMask) | ((static_cast<uint8_t>(guard) & 0x03u) << kGuardShift));
+    }
+    constexpr bool HasAuthorityGuard() const { return GetAuthorityGuard() != TEFunctionAuthorityGuard::Unset; }
+    constexpr bool IsServerOnly() const { return GetAuthorityGuard() == TEFunctionAuthorityGuard::ServerOnly; }
+    constexpr bool IsLocalOnly() const { return GetAuthorityGuard() == TEFunctionAuthorityGuard::LocalOnly; }
+
+    constexpr bool operator==(const TEFunctionNetConfig &other) const { return Bits == other.Bits; }
+    constexpr bool operator!=(const TEFunctionNetConfig &other) const { return Bits != other.Bits; }
+};
+static_assert(sizeof(TEFunctionNetConfig) == 1, "TEFunctionNetConfig must remain 1 byte");
 
 enum TEPropFlags : uint32_t
 {
@@ -34,10 +207,9 @@ enum TEPropFlags : uint32_t
     TEProp_InitialOnly = 1u << 8,
     TEProp_SkipOwner = 1u << 9,
     TEProp_OwnerOnly = 1u << 10,
-    TEProp_Public = 1u << 11,
-    TEProp_Protected = 1u << 12,
-    TEProp_Private = 1u << 13,
-    TEProp_Static = 1u << 14
+    TEProp_Config = 1u << 11,
+    TEProp_ServerOnly = 1u << 12,
+    TEProp_Unreliable = 1u << 13
 };
 
 enum TEFuncFlags : uint32_t
@@ -45,14 +217,15 @@ enum TEFuncFlags : uint32_t
     TEFunc_None = 0,
     TEFunc_ScriptCallable = 1u << 0,
     TEFunc_Pure = 1u << 1,
-    TEFunc_Static = 1u << 2,
+    TEFunc_MultiOut = 1u << 2,
     TEFunc_NetServer = 1u << 3,
     TEFunc_NetClient = 1u << 4,
     TEFunc_NetMulticast = 1u << 5,
     TEFunc_NetReliable = 1u << 6,
-    TEFunc_Public = 1u << 7,
-    TEFunc_Protected = 1u << 8,
-    TEFunc_Private = 1u << 9
+    TEFunc_Async = 1u << 7,
+    TEFunc_ServerOnly = 1u << 8,
+    TEFunc_LocalOnly = 1u << 9,
+    TEFunc_NetUnreliable = 1u << 10
 };
 
 // Compact unbounded bitset:
@@ -198,3 +371,80 @@ struct TEInlineBitset
         }
     }
 };
+
+// =============================================================================
+// Zero-Allocation Category Path Utilities & Specifier Validation
+// =============================================================================
+template <typename Fn> inline void ForEachCategorySegment(TEStringView category, Fn &&fn)
+{
+    size_t start = 0;
+    const size_t len = category.size();
+    while (start <= len)
+    {
+        size_t pipe = category.find('|', start);
+        size_t end = (pipe == TEStringView::npos) ? len : pipe;
+        size_t segStart = start;
+        size_t segEnd = end;
+        while (segStart < segEnd &&
+               (category[segStart] == ' ' || category[segStart] == '\t' || category[segStart] == '\r' ||
+                category[segStart] == '\n'))
+            ++segStart;
+        while (segEnd > segStart &&
+               (category[segEnd - 1] == ' ' || category[segEnd - 1] == '\t' || category[segEnd - 1] == '\r' ||
+                category[segEnd - 1] == '\n'))
+            --segEnd;
+        if (segEnd > segStart)
+            fn(category.substr(segStart, segEnd - segStart));
+        if (pipe == TEStringView::npos)
+            break;
+        start = pipe + 1;
+    }
+}
+
+TE_API bool TEValidateCategoryPath(TEStringView category, TEString *outError = nullptr);
+
+// Organized Specifier Structs (shared by C++ TEHT, TScript, and Declaration Containers)
+struct TE_API TEPropertySpec
+{
+    TEString DisplayName;
+    TEString Tooltip;
+    TEString Category;
+    TEPropertyEditability Editability = TEPropertyEditability::EditAnywhere;
+    TEPropertyPersistence Persistence = TEPropertyPersistence::Default;
+    TEPropertyRepType RepType = TEPropertyRepType::None;
+    TEPropertyRepMethod RepMethod = TEPropertyRepMethod::Everyone;
+    TENetReliability Reliability = TENetReliability::Reliable;
+    bool InitialOnly = false;
+    TEString OnRepFunc;
+    TEString EditCondition;
+    bool EditConditionHides = false;
+
+    bool IsDefault() const
+    {
+        return DisplayName.IsEmpty() && Tooltip.IsEmpty() && Category.IsEmpty() &&
+               Editability == TEPropertyEditability::EditAnywhere && Persistence == TEPropertyPersistence::Default &&
+               RepType == TEPropertyRepType::None && RepMethod == TEPropertyRepMethod::Everyone &&
+               Reliability == TENetReliability::Reliable && !InitialOnly && OnRepFunc.IsEmpty() &&
+               EditCondition.IsEmpty() && !EditConditionHides;
+    }
+};
+
+struct TE_API TEFunctionSpec
+{
+    TEString DisplayName;
+    TEString Tooltip;
+    TEString Category;
+    uint8_t ExecFlags = TEFuncExec_None;
+    TEFunctionNetConfig Net;
+
+    bool IsDefault() const
+    {
+        return DisplayName.IsEmpty() && Tooltip.IsEmpty() && Category.IsEmpty() && ExecFlags == TEFuncExec_None &&
+               Net.Bits == 0;
+    }
+};
+
+TE_API bool TEValidatePropertySpec(const TEPropertySpec &spec, TEMemberModifiers modifiers,
+                                   TEString *outError = nullptr);
+TE_API bool TEValidateFunctionSpec(const TEFunctionSpec &spec, TEMemberModifiers modifiers,
+                                   TEString *outError = nullptr);

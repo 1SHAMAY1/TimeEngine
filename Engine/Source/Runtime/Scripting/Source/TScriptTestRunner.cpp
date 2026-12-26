@@ -28,7 +28,7 @@ void TestLexer()
 void TestParserAndInterpreter()
 {
     TEString code = R"(
-        class TestScript : TComponent
+        class TestScript
             TE_PROPERTY()
             float speed = 150.0
 

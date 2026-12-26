@@ -16,9 +16,25 @@ public:
         return instance;
     }
 
+    template <typename T> static size_t GetSettingsTypeHash()
+    {
+#if defined(_MSC_VER)
+        const char *sig = __FUNCSIG__;
+#else
+        const char *sig = __PRETTY_FUNCTION__;
+#endif
+        uint64 h = 14695981039346656037ULL;
+        for (const char *p = sig; *p; ++p)
+        {
+            h ^= static_cast<uint8>(*p);
+            h *= 1099511628211ULL;
+        }
+        return static_cast<size_t>(h);
+    }
+
     template <typename T> void RegisterSettingsClass()
     {
-        size_t typeIdx = typeid(T).hash_code();
+        size_t typeIdx = GetSettingsTypeHash<T>();
         if (m_SettingsInstances.Find(typeIdx) == nullptr)
         {
             TERef<EngineSettings> inst = CreateRef<T>();
@@ -35,7 +51,7 @@ public:
 
     template <typename T> static TERef<T> GetSettings()
     {
-        size_t typeIdx = typeid(T).hash_code();
+        size_t typeIdx = GetSettingsTypeHash<T>();
         auto *found = Get().m_SettingsInstances.Find(typeIdx);
         if (found && *found)
         {

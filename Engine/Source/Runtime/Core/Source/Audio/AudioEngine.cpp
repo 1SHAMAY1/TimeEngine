@@ -18,6 +18,7 @@
 #include "TScriptValue.hpp"
 #include "Threading/TaskSystem.hpp"
 #include "Threading/Threading.hpp"
+#include "Time/Instrumentor.hpp"
 
 struct SoundInstance
 {
@@ -654,6 +655,7 @@ size_t AudioEngine::GetLoadedClipCount()
 
 void AudioEngine::OnUpdate(float dt)
 {
+    TE_PROFILE_CATEGORY("Audio", "AudioEngine::OnUpdate");
     TELockGuard<TEMutex> lock(s_State.Mutex);
     for (int32_t i = (int32_t)s_State.ActiveStreams.Num() - 1; i >= 0; --i)
     {

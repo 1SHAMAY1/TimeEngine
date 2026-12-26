@@ -29,6 +29,7 @@ static const TEMap<TEString, TScriptTokenType> s_Keywords = {
     {"public", TScriptTokenType::PublicKw},
     {"private", TScriptTokenType::PrivateKw},
     {"protected", TScriptTokenType::ProtectedKw},
+    {"static", TScriptTokenType::StaticKw},
     {"class", TScriptTokenType::ClassKw},
     {"T_REGISTER_PROPERTY", TScriptTokenType::TRegisterPropertyKw},
     {"on_ready", TScriptTokenType::OnReady},
@@ -88,7 +89,9 @@ void TScriptLexer::SkipWhitespaceAndComments()
             break;
         case '\n':
             return; // Let token loop handle newline as token
-        case '#':   // Python comment
+        case '#': // Attribute #[...] or Python comment
+            if (PeekNext() == '[')
+                return;
             while (!IsAtEnd() && Peek() != '\n')
                 Advance();
             break;
@@ -260,6 +263,9 @@ TEArray<TScriptToken> TScriptLexer::Tokenize()
             break;
         case ':':
             tokens.push_back(MakeToken(TScriptTokenType::Colon));
+            break;
+        case '#':
+            tokens.push_back(MakeToken(TScriptTokenType::Hash));
             break;
         case '%':
             tokens.push_back(MakeToken(TScriptTokenType::Percent));

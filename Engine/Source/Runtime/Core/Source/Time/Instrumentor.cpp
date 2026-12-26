@@ -328,6 +328,16 @@ bool Instrumentor::EndSession(TEString *outSummary, TEString *outWrittenPath)
         m_CurrentSession.reset();
     }
 
+    if (!outSummary)
+    {
+        if (outWrittenPath)
+            *outWrittenPath = outputPath;
+        TEThread([this, frames = TEMove(framesToWrite), sessionName, outputPath, format]()
+                 { WriteExportFiles(frames, sessionName, outputPath, format, nullptr, nullptr); })
+            .detach();
+        return true;
+    }
+
     return WriteExportFiles(framesToWrite, sessionName, outputPath, format, outSummary, outWrittenPath);
 }
 
@@ -353,6 +363,16 @@ bool Instrumentor::DumpLastFrames(uint32 frameCount, const TEString &filepath, E
     }
 
     TEString resolvedPath = filepath.IsEmpty() ? BuildDefaultDumpPath("dump", ".json") : filepath;
+    if (!outSummary)
+    {
+        if (outWrittenPath)
+            *outWrittenPath = resolvedPath;
+        TEThread([this, frames = TEMove(framesToWrite), resolvedPath, format]()
+                 { WriteExportFiles(frames, "Dump", resolvedPath, format, nullptr, nullptr); })
+            .detach();
+        return true;
+    }
+
     return WriteExportFiles(framesToWrite, "Dump", resolvedPath, format, outSummary, outWrittenPath);
 }
 
@@ -662,7 +682,7 @@ TEString Instrumentor::BuildChromeTraceJson(const TEArray<ProfileFrameSnapshot> 
                                             const TEMap<uint32, TEString> &threadNames) const
 {
     TEString out;
-    out.Reserve(65536);
+    out.Reserve(frames.Num() * 4096 + 65536);
     out += "{\"otherData\":{\"engine\":\"TimeEngine\"},\"traceEvents\":[";
 
     bool first = true;
@@ -986,6 +1006,7 @@ TEString Instrumentor::BuildSummaryText(const TEArray<ProfileFrameSnapshot> &fra
 TEString Instrumentor::BuildCsv(const TEArray<ProfileFrameSnapshot> &frames) const
 {
     TEString out;
+    out.Reserve(frames.Num() * 128 + 256);
     out += "FrameIndex,FrameMs,GpuMs,FPS,GameMs,RenderMs,PhysicsMs,UIMs,DrawCalls,Triangles,Vertices,Entities,HeapMB,Events\n";
     for (size_t i = 0; i < frames.Num(); ++i)
     {

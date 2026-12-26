@@ -35,9 +35,14 @@ public:
     uint32_t GetFlags() const { return m_Flags; }
     bool HasFlag(uint32_t flag) const { return (m_Flags & flag) != 0; }
     bool HasOnRep() const { return m_OnRepFn != nullptr; }
+    bool IsUnreliable() const { return HasFlag(TEProp_Unreliable); }
+    bool IsReliable() const { return !IsUnreliable(); }
+    bool IsServerOnly() const { return HasFlag(TEProp_ServerOnly); }
 
     bool ShouldReplicateToClient(bool isOwner, bool isInitialBaseline) const
     {
+        if (HasFlag(TEProp_ServerOnly))
+            return false;
         if (HasFlag(TEProp_InitialOnly) && !isInitialBaseline)
             return false;
         if (HasFlag(TEProp_OwnerOnly) && !isOwner)

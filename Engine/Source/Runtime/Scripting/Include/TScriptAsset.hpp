@@ -1,18 +1,20 @@
 #pragma once
 
-#include "Asset.hpp"
+#include "PreRequisites.h"
 #include "TScriptAST.hpp"
 #include "TScriptLexer.hpp"
 #include "TScriptParser.hpp"
 
+// Handle-backed TScript asset object (decoupled from OOP Asset base).
+// Parsed AST lives in the payload object tracked in AssetWorld via AssetPayloadRef<TScriptAsset>.
 TE_CLASS()
-class TScriptAsset : public Asset
+class TE_API TScriptAsset
 {
 public:
     GENERATED_BODY(TScriptAsset)
 
     TScriptAsset() = default;
-    TScriptAsset(TEString sourceText);
+    explicit TScriptAsset(TEString sourceText);
 
     TEString SourceText;
     TScriptProgram CachedAST;
@@ -20,35 +22,20 @@ public:
     TEString CompileError;
     TScriptDiagnostic Diagnostic;
     TEString CompileSuggestion;
-    int ErrorLine = 0;
-    int ErrorColumn = 0;
+    int32 ErrorLine = 0;
+    int32 ErrorColumn = 0;
 
     void Recompile();
 
-    virtual bool LoadFromFile(const TEString &path) override;
-    virtual bool SaveToFile(const TEString &path) override;
-    virtual TERef<Asset> Clone() const override { return CreateRef<TScriptAsset>(); }
+    bool LoadFromFile(const TEString &path);
+    bool SaveToFile(const TEString &path);
 
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
-
-    virtual const TEString &GetType() const override
-    {
-        static TEString t = "TScript";
-        return t;
-    }
-
-    virtual const TEString &GetName() const override { return m_Name; }
+    const TEString &GetName() const { return m_Name; }
     void SetName(const TEString &name) { m_Name = name; }
-
-    virtual const TEString &GetHoverDescription() const override
-    {
-        static TEString desc;
-        desc = "TimeEngine Script: " + m_Name;
-        return desc;
-    }
+    const TEString &GetSourcePath() const { return m_SourcePath; }
+    TEString GetGeneratedHeaderPath() const;
 
 private:
-    AssetHandle m_Handle = 0;
     TEString m_Name = "New Script";
+    TEString m_SourcePath;
 };

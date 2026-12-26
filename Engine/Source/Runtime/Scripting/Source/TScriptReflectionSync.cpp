@@ -58,24 +58,19 @@ void TScriptReflectionSync::RegisterProgram(const TScriptProgram &program, const
                 continue;
             }
 
-            uint32_t propAccessFlag = TEProp_Public;
-            uint32_t funcAccessFlag = TEFunc_Public;
+            TEAccessLevel accessLevel = TEAccessLevel::Public;
             if (currentAccess == ScriptAccessModifier::Protected)
-            {
-                propAccessFlag = TEProp_Protected;
-                funcAccessFlag = TEFunc_Protected;
-            }
+                accessLevel = TEAccessLevel::Protected;
             else if (currentAccess == ScriptAccessModifier::Private)
-            {
-                propAccessFlag = TEProp_Private;
-                funcAccessFlag = TEFunc_Private;
-            }
+                accessLevel = TEAccessLevel::Private;
 
             if (member->type == ASTNodeType::PropertyDecl)
             {
                 auto prop = StaticCastRef<PropertyDeclNode>(member);
                 TEProperty teProp(prop->name, prop->type, 0, 0);
-                teProp.SetFlags(teProp.GetFlags() | propAccessFlag);
+                teProp.SetModifiers(TEMemberModifiers(accessLevel, prop->isStatic));
+                if (prop->isReadOnly)
+                    teProp.SetEditability(TEPropertyEditability::ReadOnly);
                 cls.AddProperty(teProp);
             }
             else if (member->type == ASTNodeType::VarDecl)
@@ -83,7 +78,7 @@ void TScriptReflectionSync::RegisterProgram(const TScriptProgram &program, const
                 auto varDecl = StaticCastRef<VarDeclNode>(member);
                 TEString typeName = varDecl->type.IsEmpty() ? "Float" : varDecl->type;
                 TEProperty teProp(varDecl->name, typeName, 0, 0);
-                teProp.SetFlags(teProp.GetFlags() | propAccessFlag);
+                teProp.SetModifiers(TEMemberModifiers(accessLevel, varDecl->isStatic));
                 cls.AddProperty(teProp);
             }
             else if (member->type == ASTNodeType::EventFunc)
@@ -92,7 +87,8 @@ void TScriptReflectionSync::RegisterProgram(const TScriptProgram &program, const
                 TEFunctionDesc methodDesc;
                 methodDesc.Name = evt->eventName;
                 methodDesc.DisplayName = evt->eventName;
-                methodDesc.Flags = TEFunc_ScriptCallable | funcAccessFlag;
+                methodDesc.Flags = TEFunc_ScriptCallable;
+                methodDesc.ApplySpec(evt->spec, TEMemberModifiers(accessLevel, evt->isStatic));
                 cls.AddMethod(methodDesc);
             }
         }

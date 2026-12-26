@@ -206,8 +206,9 @@ struct VarDeclNode : public ASTNode
     TEString type;
     TEString name;
     ExprNode init;
-    VarDeclNode(TEString t, TEString n, ExprNode i = nullptr)
-        : ASTNode(ASTNodeType::VarDecl), type(TEMove(t)), name(TEMove(n)), init(TEMove(i))
+    bool isStatic = false;
+    VarDeclNode(TEString t, TEString n, ExprNode i = nullptr, bool stat = false)
+        : ASTNode(ASTNodeType::VarDecl), type(TEMove(t)), name(TEMove(n)), init(TEMove(i)), isStatic(stat)
     {
     }
 };
@@ -217,8 +218,11 @@ struct PropertyDeclNode : public ASTNode
     TEString type;
     TEString name;
     TScriptValue defaultValue;
-    PropertyDeclNode(TEString t, TEString n, TScriptValue def)
-        : ASTNode(ASTNodeType::PropertyDecl), type(TEMove(t)), name(TEMove(n)), defaultValue(TEMove(def))
+    bool isStatic = false;
+    bool isReadOnly = false;
+    PropertyDeclNode(TEString t, TEString n, TScriptValue def, bool stat = false)
+        : ASTNode(ASTNodeType::PropertyDecl), type(TEMove(t)), name(TEMove(n)), defaultValue(TEMove(def)),
+          isStatic(stat)
     {
     }
 };
@@ -248,6 +252,8 @@ struct EventFuncNode : public ASTNode
     TEArray<ScriptParam> params;
     TERef<BlockNode> body;
     AccessModifierNode access{ScriptAccessModifier::Public};
+    bool isStatic = false;
+    TEFunctionSpec spec;
     EventFuncNode(TEString name, TEArray<ScriptParam> p, TERef<BlockNode> b)
         : ASTNode(ASTNodeType::EventFunc), eventName(TEMove(name)), params(TEMove(p)), body(TEMove(b))
     {

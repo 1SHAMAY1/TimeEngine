@@ -1,8 +1,12 @@
 #include "PreRequisites.h"
 #include "CLI/CLIRegistry.hpp"
 #include "Plugin/PluginManager.hpp"
+#include "Plugin/TEPluginHostAPI.h"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Plugin/GameplayMessageBus.hpp"
 #include "ComponentRegistry.hpp"
+#include "ECS/RenderWorld.hpp"
 #include "DynamicSchemaComponent.hpp"
 #include "TScriptInterpreter.hpp"
 #include "TScriptParser.hpp"
@@ -39,6 +43,147 @@
 #include <unistd.h>
 #endif
 #endif
+
+static void TEHost_Log(int level, const char *message)
+{
+    if (!message)
+        return;
+    if (level == TE_LOG_ERROR)
+        TE_CORE_ERROR(message);
+    else if (level == TE_LOG_WARN)
+        TE_CORE_WARN(message);
+    else
+        TE_CORE_INFO(message);
+}
+
+static TEComponentID_C TEHost_InternComponentID(const char *stableName, uint64_t nameHash)
+{
+    if (!stableName)
+        return NullComponentID;
+    return ComponentTypeRegistry::Get().Intern(TEStringView(stableName), nameHash);
+}
+
+static void TEHost_UnregisterPluginOwner(const char *pluginName)
+{
+    if (!pluginName || !pluginName[0])
+        return;
+    TEString name(pluginName);
+    ComponentRegistry::Get().UnregisterPlugin(name);
+    DynamicSchemaCompiler::Get().UnloadPluginSchemas(name);
+    AssetTypeRegistry::Get().UnregisterByOwner(name);
+    TEReflectionRegistry::Get().UnregisterByOwner(name);
+}
+
+static TEEntityID_C TEHost_CreateEntity(void *entityManager)
+{
+    if (!entityManager)
+        return NullEntity;
+    return reinterpret_cast<EntityManager *>(entityManager)->CreateEntity().GetID();
+}
+
+static void TEHost_DestroyEntity(void *entityManager, TEEntityID_C entity)
+{
+    if (!entityManager || entity == NullEntity)
+        return;
+    auto *em = reinterpret_cast<EntityManager *>(entityManager);
+    em->DestroyEntity(Entity(entity, em));
+}
+
+static int TEHost_IsEntityValid(const void *entityManager, TEEntityID_C entity)
+{
+    if (!entityManager || entity == NullEntity)
+        return 0;
+    return reinterpret_cast<const EntityManager *>(entityManager)->IsValid(entity) ? 1 : 0;
+}
+
+static void *TEHost_GetComponentRaw(void *entityManager, TEEntityID_C entity, TEComponentID_C compID)
+{
+    if (!entityManager || entity == NullEntity)
+        return nullptr;
+    return reinterpret_cast<EntityManager *>(entityManager)->GetComponentRaw(entity, compID);
+}
+
+static void *TEHost_AddComponentRaw(void *entityManager, TEEntityID_C entity, TEComponentID_C compID)
+{
+    if (!entityManager || entity == NullEntity)
+        return nullptr;
+    return reinterpret_cast<EntityManager *>(entityManager)->AddComponentByID(entity, compID);
+}
+
+static void TEHost_RemoveComponentRaw(void *entityManager, TEEntityID_C entity, TEComponentID_C compID)
+{
+    if (!entityManager || entity == NullEntity)
+        return;
+    reinterpret_cast<EntityManager *>(entityManager)->RemoveComponentByID(entity, compID);
+}
+
+static int TEHost_RegisterSchemaFromString(const char *schemaText, const char *ownerPlugin)
+{
+    if (!schemaText)
+        return 0;
+    return DynamicSchemaCompiler::Get().RegisterSchemaFromString(TEString(schemaText),
+                                                                 ownerPlugin ? TEString(ownerPlugin) : TEString(""))
+               ? 1
+               : 0;
+}
+
+static uint64_t TEHost_RegisterAssetType(const char *typeName, const char *ownerPlugin, TEComponentID_C dataComponentID)
+{
+    if (!typeName || !typeName[0])
+        return NullAssetTypeID;
+    AssetTypeDescriptor desc;
+    desc.TypeName = TEString(typeName);
+    desc.OwnerModule = (ownerPlugin && ownerPlugin[0]) ? TEString(ownerPlugin) : TEString("Plugin");
+    desc.DataComponentID = dataComponentID;
+    return AssetTypeRegistry::Get().RegisterType(desc);
+}
+
+static void TEHost_UnregisterAssetTypesByOwner(const char *ownerPlugin)
+{
+    if (!ownerPlugin || !ownerPlugin[0])
+        return;
+    AssetTypeRegistry::Get().UnregisterByOwner(TEString(ownerPlugin));
+}
+
+static void *TEHost_GetAssetDataRaw(TEAssetHandle_C handle, TEComponentID_C compID)
+{
+    return AssetWorld::Get().GetDataRaw(handle, compID);
+}
+
+static const char *TEHost_GetProjectDir(void)
+{
+    static TEString s_CachedDir;
+    if (auto active = Project::GetActive())
+    {
+        s_CachedDir = active->GetProjectDirectory();
+        return s_CachedDir.c_str();
+    }
+    return "";
+}
+
+static const TEPluginHostAPI &GetPluginHostAPI()
+{
+    static const TEPluginHostAPI s_HostAPI = {
+        TE_PLUGIN_API_VERSION,
+        sizeof(TEPluginHostAPI),
+        "0.1.0",
+        &TEHost_Log,
+        &TEHost_InternComponentID,
+        &TEHost_UnregisterPluginOwner,
+        &TEHost_CreateEntity,
+        &TEHost_DestroyEntity,
+        &TEHost_IsEntityValid,
+        &TEHost_GetComponentRaw,
+        &TEHost_AddComponentRaw,
+        &TEHost_RemoveComponentRaw,
+        &TEHost_RegisterSchemaFromString,
+        &TEHost_RegisterAssetType,
+        &TEHost_UnregisterAssetTypesByOwner,
+        &TEHost_GetAssetDataRaw,
+        &TEHost_GetProjectDir,
+    };
+    return s_HostAPI;
+}
 
 static TEString GetSharedLibraryExtension()
 {
@@ -498,13 +643,18 @@ void PluginManager::Shutdown()
     // Unload in reverse order of loading
     TELockGuard<TEMutex> lock(s_PluginManagerMutex);
 
-    // Step 1: Call OnUnload on all plugin instances
+    // Step 1: Call OnUnload on all plugin instances and unregister plugin-owned static entries
     for (auto it = s_LoadedPluginInstances.rbegin(); it != s_LoadedPluginInstances.rend(); ++it)
     {
         if (it->Instance)
         {
             TE_CORE_INFO("Unloading plugin: ", it->Info.Name);
             it->Instance->OnUnload();
+        }
+        if (!it->Info.Name.IsEmpty())
+        {
+            RenderExtractorRegistry::Get().UnregisterByOwner(it->Info.Name);
+            TEHost_UnregisterPluginOwner(it->Info.Name.c_str());
         }
     }
 
@@ -869,20 +1019,32 @@ void PluginManager::LoadPlugin(const TEString &pluginDescriptorPath)
         return;
     }
 
-    auto createFn = reinterpret_cast<CreatePluginFn>(GetDynamicLibSymbol(module, "CreatePluginInstance"));
-    if (!createFn)
+    auto initFn = reinterpret_cast<TE_PluginInitFn>(GetDynamicLibSymbol(module, "TE_PluginInit"));
+    auto getInstanceFn = reinterpret_cast<TE_PluginGetInstanceFn>(GetDynamicLibSymbol(module, "TE_PluginGetInstance"));
+    if (!initFn || !getInstanceFn)
     {
-        TE_CORE_ERROR("Failed to find CreatePluginInstance symbol in library: ", loadTargetPath);
+        TE_CORE_ERROR("Failed to find TE_PluginInit / TE_PluginGetInstance symbols in library: ", loadTargetPath);
         CloseDynamicLib(module);
         CleanupShadowCopy(shadowLibPath, shadowPdbPath);
         return;
     }
 
-    TERef<IPlugin> instance;
-    createFn(instance);
+    if (!initFn(&GetPluginHostAPI(), TE_PLUGIN_API_VERSION))
+    {
+        TE_CORE_ERROR("TE_PluginInit failed or rejected API version for plugin: ", info.Name);
+        CloseDynamicLib(module);
+        CleanupShadowCopy(shadowLibPath, shadowPdbPath);
+        return;
+    }
+
+    auto *instanceSlot = reinterpret_cast<TERef<IPlugin> *>(getInstanceFn());
+    TERef<IPlugin> instance = instanceSlot ? *instanceSlot : nullptr;
     if (!instance)
     {
-        TE_CORE_ERROR("CreatePluginInstance returned nullptr for plugin: ", info.Name);
+        TE_CORE_ERROR("TE_PluginGetInstance returned nullptr for plugin: ", info.Name);
+        auto shutdownFn = reinterpret_cast<TE_PluginShutdownFn>(GetDynamicLibSymbol(module, "TE_PluginShutdown"));
+        if (shutdownFn)
+            shutdownFn();
         CloseDynamicLib(module);
         CleanupShadowCopy(shadowLibPath, shadowPdbPath);
         return;
@@ -915,7 +1077,15 @@ void PluginManager::UnloadPlugin(const TEString &name)
         {
             TEString pluginDir = s_LoadedPluginInstances[i].Info.Path.GetParentPath();
             RunPluginEntryScript(pluginDir, s_LoadedPluginInstances[i].Info, true);
-            if (s_LoadedPluginInstances[i].Instance)
+            if (s_LoadedPluginInstances[i].Module)
+            {
+                s_LoadedPluginInstances[i].Instance.reset();
+                auto shutdownFn = reinterpret_cast<TE_PluginShutdownFn>(
+                    GetDynamicLibSymbol(s_LoadedPluginInstances[i].Module, "TE_PluginShutdown"));
+                if (shutdownFn)
+                    shutdownFn();
+            }
+            else if (s_LoadedPluginInstances[i].Instance)
             {
                 s_LoadedPluginInstances[i].Instance->OnUnload();
                 s_LoadedPluginInstances[i].Instance.reset();
@@ -1194,7 +1364,7 @@ bool PluginManager::CreateUserPlugin(const TEString &pluginsRootDir, const TEStr
     if (isScript || isHybrid)
     {
         TEString scriptSrc;
-        scriptSrc += "// @AssetType: TScript\n";
+        scriptSrc += "// AssetType: TScript\n";
         scriptSrc += "fn ready() {\n";
         scriptSrc += "    broadcast_message(\"Plugin.Loaded\", \"" + cleanName + "\")\n";
         scriptSrc += "}\n";
@@ -1231,7 +1401,7 @@ bool PluginManager::CreateUserPlugin(const TEString &pluginsRootDir, const TEStr
         cppSrc += "{\n";
         cppSrc += "    TE_CORE_INFO(\"Unloaded plugin: " + cleanName + "\");\n";
         cppSrc += "}\n\n";
-        cppSrc += "TE_REGISTER_PLUGIN(" + cleanName + ")\n";
+        cppSrc += "TE_DEFINE_PLUGIN(" + cleanName + ")\n";
         TEFileSystem::WriteAllText(pluginDir / "Source" / (cleanName + ".cpp"), cppSrc);
     }
 

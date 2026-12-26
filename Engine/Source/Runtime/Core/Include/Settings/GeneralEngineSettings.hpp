@@ -149,8 +149,8 @@ public:
 private:
     // ===== Frame Rate Settings =====
     float m_TargetFrameRate = 60.0f;
-    bool m_UnlimitedFrameRate = false;
-    bool m_VSyncEnabled = true;
+    bool m_UnlimitedFrameRate = true;
+    bool m_VSyncEnabled = false;
     float m_FrameRateLimit = 60.0f;
 
     // ===== Logging Settings =====

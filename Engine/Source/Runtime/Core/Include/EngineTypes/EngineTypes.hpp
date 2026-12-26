@@ -11,6 +11,7 @@
 #include "Memory/TEPoolAllocator.hpp"
 #include "EngineTypes/SmartPointers.hpp"
 #include "EngineTypes/TEString.hpp"
+#include "EngineTypes/TEObjectPtr.hpp"
 #include "EngineTypes/TEOption.hpp"
 #include "EngineTypes/TESpan.hpp"
 #include "EngineTypes/TEResult.hpp"
