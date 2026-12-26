@@ -4,9 +4,7 @@ Entities:
     Tag: Main Camera
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.00 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     PlayerCameraComponent:
       bFollowOwner: false
       SmoothSpeed: 8.00
@@ -17,9 +15,7 @@ Entities:
     Tag: Arena Floor
     TransformComponent:
       Parent: 0
-      Position: 0.00 -4.10 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 -4.10 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 16.80 0.60
       BaseColor: 0.20 0.24 0.31 1.00
@@ -39,9 +35,7 @@ Entities:
     Tag: Arena Ceiling
     TransformComponent:
       Parent: 0
-      Position: 0.00 4.10 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 4.10 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 16.80 0.60
       BaseColor: 0.20 0.24 0.31 1.00
@@ -61,9 +55,7 @@ Entities:
     Tag: Arena Left Wall
     TransformComponent:
       Parent: 0
-      Position: -8.10 0.00 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -8.10 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 0.60 7.60
       BaseColor: 0.20 0.24 0.31 1.00
@@ -83,9 +75,7 @@ Entities:
     Tag: Arena Right Wall
     TransformComponent:
       Parent: 0
-      Position: 8.10 0.00 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 8.10 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 0.60 7.60
       BaseColor: 0.20 0.24 0.31 1.00
@@ -105,9 +95,7 @@ Entities:
     Tag: Left Angled Ramp
     TransformComponent:
       Parent: 0
-      Position: -4.60 0.30 0.00
-      Rotation: 0.00 0.00 -20.00
-      Scale: 1.00 1.00 1.00
+      Transform: -4.60 0.30 0.00|0.00 0.00 -20.00|1.00 1.00 1.00
     BoxComponent:
       Size: 4.60 0.38
       BaseColor: 0.42 0.50 0.62 1.00
@@ -127,9 +115,7 @@ Entities:
     Tag: Right Angled Ramp
     TransformComponent:
       Parent: 0
-      Position: 4.60 0.30 0.00
-      Rotation: 0.00 0.00 20.00
-      Scale: 1.00 1.00 1.00
+      Transform: 4.60 0.30 0.00|0.00 0.00 20.00|1.00 1.00 1.00
     BoxComponent:
       Size: 4.60 0.38
       BaseColor: 0.42 0.50 0.62 1.00
@@ -149,9 +135,7 @@ Entities:
     Tag: Center Diamond Bumper
     TransformComponent:
       Parent: 0
-      Position: 0.00 2.20 0.00
-      Rotation: 0.00 0.00 45.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 2.20 0.00|0.00 0.00 45.00|1.00 1.00 1.00
     BoxComponent:
       Size: 0.75 0.75
       BaseColor: 0.96 0.72 0.22 1.00
@@ -171,9 +155,7 @@ Entities:
     Tag: Bounce Pad Left
     TransformComponent:
       Parent: 0
-      Position: -4.20 -3.55 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -4.20 -3.55 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 2.60 0.45
       BaseColor: 0.13 0.88 0.56 1.00
@@ -193,9 +175,7 @@ Entities:
     Tag: Bounce Pad Right
     TransformComponent:
       Parent: 0
-      Position: 4.20 -3.55 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 4.20 -3.55 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 2.60 0.45
       BaseColor: 0.13 0.83 0.93 1.00
@@ -215,9 +195,7 @@ Entities:
     Tag: Pyramid Crate Base L
     TransformComponent:
       Parent: 0
-      Position: -1.00 -3.35 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -1.00 -3.35 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 0.90 0.90
       BaseColor: 0.86 0.52 0.20 1.00
@@ -237,9 +215,7 @@ Entities:
     Tag: Pyramid Crate Base C
     TransformComponent:
       Parent: 0
-      Position: 0.00 -3.35 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 -3.35 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 0.90 0.90
       BaseColor: 0.92 0.62 0.26 1.00
@@ -259,9 +235,7 @@ Entities:
     Tag: Pyramid Crate Base R
     TransformComponent:
       Parent: 0
-      Position: 1.00 -3.35 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 1.00 -3.35 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 0.90 0.90
       BaseColor: 0.86 0.52 0.20 1.00
@@ -281,9 +255,7 @@ Entities:
     Tag: Pyramid Crate Mid L
     TransformComponent:
       Parent: 0
-      Position: -0.50 -2.42 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -0.50 -2.42 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 0.90 0.90
       BaseColor: 0.96 0.72 0.30 1.00
@@ -303,9 +275,7 @@ Entities:
     Tag: Pyramid Crate Mid R
     TransformComponent:
       Parent: 0
-      Position: 0.50 -2.42 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.50 -2.42 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 0.90 0.90
       BaseColor: 0.96 0.72 0.30 1.00
@@ -325,9 +295,7 @@ Entities:
     Tag: Pyramid Crate Top
     TransformComponent:
       Parent: 0
-      Position: 0.00 -1.49 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 -1.49 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 0.90 0.90
       BaseColor: 1.00 0.84 0.38 1.00
@@ -347,9 +315,7 @@ Entities:
     Tag: Cyan Heavy Ball
     TransformComponent:
       Parent: 0
-      Position: -6.10 2.20 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -6.10 2.20 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     CircleComponent:
       Radius: 0.48
       BaseColor: 0.20 0.78 0.98 1.00
@@ -369,9 +335,7 @@ Entities:
     Tag: Coral Heavy Ball
     TransformComponent:
       Parent: 0
-      Position: 6.10 2.20 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 6.10 2.20 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     CircleComponent:
       Radius: 0.48
       BaseColor: 0.98 0.36 0.46 1.00
@@ -391,9 +355,7 @@ Entities:
     Tag: Lime Bouncer Ball
     TransformComponent:
       Parent: 0
-      Position: -4.20 2.60 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -4.20 2.60 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     CircleComponent:
       Radius: 0.36
       BaseColor: 0.48 0.96 0.36 1.00
@@ -413,9 +375,7 @@ Entities:
     Tag: Violet Bouncer Ball
     TransformComponent:
       Parent: 0
-      Position: 4.20 2.60 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 4.20 2.60 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     CircleComponent:
       Radius: 0.36
       BaseColor: 0.68 0.42 0.98 1.00

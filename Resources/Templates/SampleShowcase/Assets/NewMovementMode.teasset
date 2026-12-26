@@ -1,0 +1,12 @@
+// AssetType: MovementMode
+// MovementMode - NewMovementMode
+// Variables are declared in the Variables panel (Bottom-Left).
+
+on_enter_mode() {
+}
+
+on_exit_mode() {
+}
+
+simulation_tick(float dt) {
+}

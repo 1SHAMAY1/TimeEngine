@@ -1,0 +1,14 @@
+// AssetType: TScript
+// TScript - NewTScript
+// Variables are declared in the Variables panel (Bottom-Left).
+
+on_ready() {
+    // Runs once when the entity enters the scene
+}
+
+on_update(dt) {
+    if (not Enabled) {
+        return
+    }
+    // Per-frame deterministic gameplay logic
+}

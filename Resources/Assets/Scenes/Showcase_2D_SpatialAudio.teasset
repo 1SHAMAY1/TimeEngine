@@ -4,9 +4,7 @@ Entities:
     Tag: Audio Listener Camera
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.10 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 0.10 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     PlayerCameraComponent:
       bFollowOwner: false
       SmoothSpeed: 8.00
@@ -17,9 +15,7 @@ Entities:
     Tag: Night Sky Backdrop
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.40 -1.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 0.40 -1.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 22.00 11.00
       BaseColor: 0.05 0.07 0.11 1.00
@@ -28,9 +24,7 @@ Entities:
     Tag: Corridor Grass Ground
     TransformComponent:
       Parent: 0
-      Position: 0.00 -2.25 -0.10
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 -2.25 -0.10|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.85 0.90 0.85 1.00
@@ -42,9 +36,7 @@ Entities:
     Tag: Corridor Dirt Underlayer
     TransformComponent:
       Parent: 0
-      Position: 0.00 -3.50 -0.15
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 -3.50 -0.15|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.72 0.70 0.68 1.00
@@ -56,9 +48,7 @@ Entities:
     Tag: Audio Listener (Mannequin2D)
     TransformComponent:
       Parent: 0
-      Position: 0.00 -0.60 0.10
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 -0.60 0.10|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/StandardAssets/Mannequin2D/SideScroller/Male/Mannequin2D_SideScroller_Male_Idle.png
       Color: 1.00 1.00 1.00 1.00
@@ -72,9 +62,7 @@ Entities:
     Tag: Listener Hearing Ring
     TransformComponent:
       Parent: 0
-      Position: 0.00 -0.60 -0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 -0.60 -0.05|0.00 0.00 0.00|1.00 1.00 1.00
     CircleComponent:
       Radius: 1.35
       BaseColor: 0.85 0.92 1.00 0.55
@@ -85,9 +73,7 @@ Entities:
     Tag: Campfire Base Logs
     TransformComponent:
       Parent: 0
-      Position: -5.20 -1.48 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -5.20 -1.48 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.88 0.68 0.48 1.00
@@ -99,9 +85,7 @@ Entities:
     Tag: Spatial Emitter - Campfire Left
     TransformComponent:
       Parent: 0
-      Position: -5.20 -0.95 0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -5.20 -0.95 0.05|0.00 0.00 0.00|1.00 1.00 1.00
     CircleComponent:
       Radius: 0.42
       BaseColor: 1.00 0.56 0.16 0.95
@@ -135,9 +119,7 @@ Entities:
     Tag: Campfire Attenuation Inner Ring
     TransformComponent:
       Parent: 0
-      Position: -5.20 -0.95 -0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -5.20 -0.95 -0.05|0.00 0.00 0.00|1.00 1.00 1.00
     CircleComponent:
       Radius: 1.50
       BaseColor: 1.00 0.62 0.22 0.72
@@ -148,9 +130,7 @@ Entities:
     Tag: Campfire Attenuation Outer Ring
     TransformComponent:
       Parent: 0
-      Position: -5.20 -0.95 -0.06
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -5.20 -0.95 -0.06|0.00 0.00 0.00|1.00 1.00 1.00
     CircleComponent:
       Radius: 3.80
       BaseColor: 1.00 0.50 0.18 0.34
@@ -161,9 +141,7 @@ Entities:
     Tag: Waterfall Cliff Face
     TransformComponent:
       Parent: 0
-      Position: 5.20 0.35 -0.20
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 5.20 0.35 -0.20|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.55 0.60 0.68 1.00
@@ -175,9 +153,7 @@ Entities:
     Tag: Spatial Emitter - Waterfall Right
     TransformComponent:
       Parent: 0
-      Position: 5.20 0.20 0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 5.20 0.20 0.05|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 1.25 3.90
       BaseColor: 0.20 0.72 0.98 0.92
@@ -209,9 +185,7 @@ Entities:
     Tag: Waterfall Attenuation Inner Ring
     TransformComponent:
       Parent: 0
-      Position: 5.20 -0.20 -0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 5.20 -0.20 -0.05|0.00 0.00 0.00|1.00 1.00 1.00
     CircleComponent:
       Radius: 1.80
       BaseColor: 0.30 0.82 1.00 0.72
@@ -222,9 +196,7 @@ Entities:
     Tag: Waterfall Attenuation Outer Ring
     TransformComponent:
       Parent: 0
-      Position: 5.20 -0.20 -0.06
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 5.20 -0.20 -0.06|0.00 0.00 0.00|1.00 1.00 1.00
     CircleComponent:
       Radius: 4.00
       BaseColor: 0.24 0.72 1.00 0.34

@@ -1,6 +1,6 @@
 // AssetType: TScript
 // FloatingProp2D.teasset
-class FloatingProp2D : TComponent
+class FloatingProp2D
 
     T_REGISTER_PROPERTY(float, amplitude, 0.25)
     T_REGISTER_PROPERTY(float, frequency, 2.0)

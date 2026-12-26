@@ -1,0 +1,5 @@
+// AssetType: ViewModelAsset
+ViewModel: NewViewModelAsset
+Property: Health | Float | 100.0
+Property: MaxHealth | Float | 100.0
+Property: PlayerName | String | Hero

@@ -1,0 +1,16 @@
+// AssetType: Player
+// Player - NewPlayer
+// Variables are declared in the Variables panel (Bottom-Left).
+// ECS components (PlayerMovementComponent2D, CapsuleColliderComponent, etc.) are managed in the ECS Hierarchy (Top-Left).
+
+on_ready() {
+    Health = MaxHealth;
+}
+
+on_update(float dt) {
+    // Deterministic per-tick gameplay logic
+}
+
+on_collision(other) {
+    // Handle ground contact, pickups, or damage
+}

@@ -1,4 +1,4 @@
-MovementModeAsset: MM_Platformer2D
+MovementMode: MM_Platformer2D
 Type: SideScroller
 Gravity: -28.0
 MaxSpeed: 8.0

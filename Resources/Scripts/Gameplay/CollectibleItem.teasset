@@ -1,6 +1,6 @@
 // AssetType: TScript
 // CollectibleItem.teasset
-class CollectibleItem : TComponent
+class CollectibleItem
 
     T_REGISTER_PROPERTY(int, score_value, 10)
     T_REGISTER_PROPERTY(float, bob_amplitude, 0.18)

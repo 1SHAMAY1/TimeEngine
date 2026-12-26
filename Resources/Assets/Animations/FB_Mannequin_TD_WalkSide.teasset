@@ -1,4 +1,4 @@
-FlipBook: FB_Mannequin_TD_WalkSide
+FlipBookAnimation: FB_Mannequin_TD_WalkSide
 SpriteSheet: Resources/Assets/Sprites/Mannequin2D_TopDown_Male.teasset
 FPS: 8.0
 Loop: true

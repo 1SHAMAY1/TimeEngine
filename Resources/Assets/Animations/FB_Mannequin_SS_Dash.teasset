@@ -1,4 +1,4 @@
-FlipBook: FB_Mannequin_SS_Dash
+FlipBookAnimation: FB_Mannequin_SS_Dash
 SpriteSheet: Resources/Assets/Sprites/Mannequin2D_SideScroller_Male.teasset
 FPS: 12.0
 Loop: false

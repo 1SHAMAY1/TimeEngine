@@ -4,9 +4,7 @@ Entities:
     Tag: Main Camera
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.25 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 0.25 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     PlayerCameraComponent:
       bFollowOwner: false
       SmoothSpeed: 8.00
@@ -17,9 +15,7 @@ Entities:
     Tag: Sanctuary Back Wall
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.65 -0.80
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 0.65 -0.80|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.32 0.34 0.42 1.00
@@ -31,9 +27,7 @@ Entities:
     Tag: Sanctuary Stone Floor
     TransformComponent:
       Parent: 0
-      Position: 0.00 -2.45 -0.10
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 -2.45 -0.10|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.68 0.70 0.76 1.00
@@ -45,9 +39,7 @@ Entities:
     Tag: Left Stone Column
     TransformComponent:
       Parent: 0
-      Position: -4.40 0.05 -0.20
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -4.40 0.05 -0.20|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.72 0.70 0.68 1.00
@@ -59,9 +51,7 @@ Entities:
     Tag: Right Stone Column
     TransformComponent:
       Parent: 0
-      Position: 4.40 0.05 -0.20
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 4.40 0.05 -0.20|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.66 0.72 0.80 1.00
@@ -73,9 +63,7 @@ Entities:
     Tag: Center Stepped Dais Base
     TransformComponent:
       Parent: 0
-      Position: 0.00 -1.55 -0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 -1.55 -0.05|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.82 0.84 0.90 1.00
@@ -87,9 +75,7 @@ Entities:
     Tag: Wooden Crate Left
     TransformComponent:
       Parent: 0
-      Position: -2.40 -1.28 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -2.40 -1.28 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.95 0.82 0.65 1.00
@@ -101,9 +87,7 @@ Entities:
     Tag: Hero Statue (Mannequin2D)
     TransformComponent:
       Parent: 0
-      Position: 0.00 -0.15 0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 -0.15 0.05|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/StandardAssets/Mannequin2D/SideScroller/Male/Mannequin2D_SideScroller_Male_Idle.png
       Color: 1.00 1.00 1.00 1.00
@@ -115,9 +99,7 @@ Entities:
     Tag: Relic Key Floating
     TransformComponent:
       Parent: 0
-      Position: 2.40 -0.80 0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 2.40 -0.80 0.05|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Sprites/Starter_Collectibles.png
       Color: 1.00 1.00 1.00 1.00
@@ -129,9 +111,7 @@ Entities:
     Tag: Warm Torch Sconce
     TransformComponent:
       Parent: 0
-      Position: -3.20 1.10 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -3.20 1.10 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     CircleComponent:
       Radius: 0.16
       BaseColor: 1.00 0.76 0.34 1.00
@@ -153,9 +133,7 @@ Entities:
     Tag: Overhead Sanctuary Spot Light
     TransformComponent:
       Parent: 0
-      Position: 0.00 2.55 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 2.55 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     CircleComponent:
       Radius: 0.14
       BaseColor: 0.95 0.97 1.00 1.00
@@ -177,9 +155,7 @@ Entities:
     Tag: Cyan Rune Line Light
     TransformComponent:
       Parent: 0
-      Position: 3.30 0.35 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 3.30 0.35 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 0.12 1.80
       BaseColor: 0.30 0.92 1.00 1.00

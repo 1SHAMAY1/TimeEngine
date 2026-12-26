@@ -1,6 +1,6 @@
 // AssetType: TScript
 // PatrolEnemy2D.teasset
-class PatrolEnemy2D : TComponent
+class PatrolEnemy2D
 
     T_REGISTER_PROPERTY(float, patrol_speed, 2.5)
     T_REGISTER_PROPERTY(float, patrol_distance, 4.0)

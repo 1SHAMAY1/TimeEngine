@@ -1,4 +1,4 @@
-PlayerAsset: PL_Default2D
+Player: PL_Default2D
 SpritePath: Resources/Assets/Sprites/Mannequin2D_SideScroller_Male.teasset
 MovementMode: SideScroller
 MaxSpeed: 8.00

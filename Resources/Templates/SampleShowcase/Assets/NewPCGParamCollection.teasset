@@ -1,0 +1,5 @@
+PCGParamCollection: NewPCGParamCollection
+Param: GlobalSeed|1337.0000|0.0000|999999.0000
+Param: BiomeMoisture|0.5500|0.0000|1.0000
+Param: TreeDensity|0.6500|0.0000|1.0000
+Trigger: OnRegenerateWorld

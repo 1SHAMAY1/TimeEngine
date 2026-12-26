@@ -1,0 +1,6 @@
+TTSAsset: NewTTSAsset
+Text: <color=gold>Hello!</color> <pause time="300ms"/> Welcome to TimeEngine speech synthesis.
+Volume: 1.00
+Pitch: 1.00
+Rate: 1.00
+EnableAcoustics: true

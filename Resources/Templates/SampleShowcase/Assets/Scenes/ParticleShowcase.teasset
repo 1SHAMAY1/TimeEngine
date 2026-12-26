@@ -1,0 +1,37 @@
+Scene: ParticleShowcase
+Entities:
+  - Entity: 1
+    Tag: Camera Component
+    TransformComponent:
+      Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    PlayerCameraComponent:
+      bFollowOwner: true
+      SmoothSpeed: 8.00
+      FollowOffset: 0.00 0.00
+      OrthographicSize: 5.00
+      bPerspective: false
+      FOV: 60.00
+      NearClip: 0.10
+      FarClip: 1000.00
+      bUseDeadzone: false
+      DeadzoneSize: 2.00 2.00
+      bPixelPerfect: false
+      PixelsPerUnit: 16.00
+      bClampToBounds: false
+      MinBounds: -100.00 -100.00
+      MaxBounds: 100.00 100.00
+      TraumaDecayRate: 1.20
+      MaxShakeOffset: 1.50
+      MaxShakeRotationDegrees: 5.00
+  - Entity: 2
+    Tag: Particle Emitter
+    TransformComponent:
+      Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    ParticleEmitterComponent:
+      EffectAsset: 
+      AutoPlay: true
+      WorldScale: 0.01
+      bShowFrame: true
+      FrameColor: 0.10 0.12 0.17 0.85

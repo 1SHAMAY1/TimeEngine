@@ -1,4 +1,4 @@
-StateTree: ST_Enemy_PatrolChase
+StateTreeAsset: ST_Enemy_PatrolChase
 RootState: Patrol
 State: Idle|Wait=1.5
 State: Patrol|Speed=2.5

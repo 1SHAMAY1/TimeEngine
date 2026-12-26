@@ -1,0 +1,14 @@
+// AssetType: PlayerController
+// PlayerController - NewPlayerController
+// Variables are declared in the Variables panel (Bottom-Left).
+// ECS components are managed in the ECS Hierarchy (Top-Left).
+
+on_ready() {
+    InputEnabled = true;
+}
+
+on_action(string actionName) {
+    if (actionName == "Jump") {
+        TE_CORE_INFO("Jump action triggered");
+    }
+}

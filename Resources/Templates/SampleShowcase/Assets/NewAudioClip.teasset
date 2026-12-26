@@ -1,0 +1,10 @@
+// AssetType: AudioClip
+---BeginTScript---
+sound_cue "NewAudioClip" {
+    clip = "Resources/Audio/SampleTone.wav"
+    volume = 1.0
+    pitch = 1.0
+    loop = false
+    spatial = false
+}
+---EndTScript---

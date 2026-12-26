@@ -1,0 +1,21 @@
+// AssetType: AnimationStateMachine
+// AnimationStateMachine - NewAnimationStateMachine
+// Parameters are declared in the Variable Container (Left).
+// States & FlipBooks are managed in the State Manager (Bottom-Right).
+
+on_ready() {
+    SetState("Idle");
+}
+
+on_update(dt) {
+    if (Jump) {
+        SetState("Jump");
+        Jump = false;
+    } else if (IsGrounded == false) {
+        SetState("Jump");
+    } else if (Speed > 0.1) {
+        SetState("Run");
+    } else {
+        SetState("Idle");
+    }
+}

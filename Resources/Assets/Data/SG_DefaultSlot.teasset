@@ -1,4 +1,4 @@
-SaveGameAsset: SG_DefaultSlot
+SaveGame: SG_DefaultSlot
 SlotName: Slot_0
 Version: 1
 Field: PlayerPosition|Vector2|0.0 0.0

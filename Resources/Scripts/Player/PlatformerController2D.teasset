@@ -1,6 +1,6 @@
 // AssetType: TScript
 // PlatformerController2D.teasset
-class PlatformerController2D : TComponent
+class PlatformerController2D
 
     T_REGISTER_PROPERTY(float, move_speed, 8.0)
     T_REGISTER_PROPERTY(float, jump_force, 14.5)

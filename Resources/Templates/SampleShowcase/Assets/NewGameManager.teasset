@@ -1,0 +1,14 @@
+// AssetType: GameManager
+// GameManager - NewGameManager
+// Variables are declared in the Variables panel (Bottom-Left).
+// ECS components are managed in the ECS Hierarchy (Top-Left).
+
+on_ready() {
+    Score = 0;
+}
+
+on_update(dt) {
+    if (MatchDuration > 0.0) {
+        MatchDuration = MatchDuration - dt;
+    }
+}

@@ -1,6 +1,6 @@
 # TimeEngine Standard Scripts (`/Resources/Scripts`)
 
-Curated modern **TScript** (`.teasset` with `// AssetType: TScript`) starter scripts written against the current `TComponent` / `T_REGISTER_PROPERTY` API.
+Curated modern **TScript** (`.teasset` with `// AssetType: TScript`) starter scripts written against TimeEngine's pure-data ECS & `TE_PROPERTY` API.
 
 | Category | Script | Purpose |
 |---|---|---|

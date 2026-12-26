@@ -1,6 +1,6 @@
 // AssetType: TScript
 // HealthComponent.teasset
-class HealthComponent : TComponent
+class HealthComponent
 
     T_REGISTER_PROPERTY(float, max_health, 100.0)
     T_REGISTER_PROPERTY(float, current_health, 100.0)

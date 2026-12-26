@@ -1,6 +1,6 @@
 // AssetType: TScript
 // SmoothFollowCamera2D.teasset
-class SmoothFollowCamera2D : TComponent
+class SmoothFollowCamera2D
 
     T_REGISTER_PROPERTY(float, follow_speed, 6.0)
     T_REGISTER_PROPERTY(float, offset_x, 0.0)

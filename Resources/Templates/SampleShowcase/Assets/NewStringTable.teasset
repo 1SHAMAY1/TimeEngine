@@ -1,0 +1,7 @@
+StringTable: NewStringTable
+DefaultCulture: en-US
+EntryCount: 4
+Entry: UI|PlayButton|en-US|Play Game|Main menu play button
+Entry: UI|SettingsTitle|en-US|Settings|Settings screen header
+Entry: Dialogue|Greeting|en-US|Hello, Traveler!|NPC greeting line
+Entry: HUD|HealthLabel|en-US|Health|HUD health bar label

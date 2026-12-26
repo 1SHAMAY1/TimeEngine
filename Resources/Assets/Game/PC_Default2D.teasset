@@ -1,4 +1,4 @@
-PlayerControllerAsset: PC_Default2D
+PlayerController: PC_Default2D
 MappingContextPath: Resources/Assets/Input/IMC_2D_Platformer.teasset
 EnableLookAtCursor: false
 Deadzone: 0.150000

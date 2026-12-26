@@ -1,6 +1,6 @@
 // AssetType: TScript
 // TopDownController2D.teasset
-class TopDownController2D : TComponent
+class TopDownController2D
 
     T_REGISTER_PROPERTY(float, move_speed, 6.5)
     T_REGISTER_PROPERTY(float, dash_multiplier, 2.2)

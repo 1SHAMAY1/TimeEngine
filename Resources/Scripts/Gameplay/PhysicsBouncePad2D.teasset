@@ -1,6 +1,6 @@
 // AssetType: TScript
 // PhysicsBouncePad2D.teasset
-class PhysicsBouncePad2D : TComponent
+class PhysicsBouncePad2D
 
     T_REGISTER_PROPERTY(float, bounce_impulse, 14.0)
     T_REGISTER_PROPERTY(float, cooldown_seconds, 0.15)

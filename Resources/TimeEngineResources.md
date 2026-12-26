@@ -26,7 +26,7 @@ Core engine `.teasset` starter assets organized by subsystem (detected via Line-
 Neutral articulated pixel-art `Mannequin2D` character sheets (`32×32` cells) for SideScroller and TopDown prototyping.
 
 ### 4. Curated TScripts (`/Scripts`)
-10 modern TScript `.teasset` components (`// AssetType: TScript`) using the current `TComponent` / `T_REGISTER_PROPERTY` API. See [`Resources/Scripts/README.md`](Scripts/README.md).
+10 modern TScript `.teasset` scripts (`// AssetType: TScript`) using TimeEngine's pure-data ECS & `TE_PROPERTY` API. See [`Resources/Scripts/README.md`](Scripts/README.md).
 
 ### 5. Media (`/Media`)
 Captured showcase media referenced by `README.md` and [`Docs/getting-started/showcase.md`](../Docs/getting-started/showcase.md):

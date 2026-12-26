@@ -1,6 +1,6 @@
 // AssetType: TScript
 // AudioTriggerZone2D.teasset
-class AudioTriggerZone2D : TComponent
+class AudioTriggerZone2D
 
     T_REGISTER_PROPERTY(string, audio_cue_path, "Resources/Assets/Audio/Cue_Spatial_EnemyAlert.teasset")
     T_REGISTER_PROPERTY(bool, one_shot, true)

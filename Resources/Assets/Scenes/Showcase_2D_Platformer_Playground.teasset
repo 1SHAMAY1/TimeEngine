@@ -4,9 +4,7 @@ Entities:
     Tag: Main Camera
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.20 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 0.20 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     PlayerCameraComponent:
       bFollowOwner: false
       SmoothSpeed: 8.00
@@ -17,9 +15,7 @@ Entities:
     Tag: Sky Backdrop
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.20 -1.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 0.20 -1.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 22.00 12.00
       BaseColor: 0.10 0.16 0.26 1.00
@@ -28,9 +24,7 @@ Entities:
     Tag: Distant Hill Left
     TransformComponent:
       Parent: 0
-      Position: -5.50 -1.20 -0.80
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -5.50 -1.20 -0.80|0.00 0.00 0.00|1.00 1.00 1.00
     CircleComponent:
       Radius: 4.20
       BaseColor: 0.12 0.20 0.30 1.00
@@ -41,9 +35,7 @@ Entities:
     Tag: Distant Hill Right
     TransformComponent:
       Parent: 0
-      Position: 5.00 -1.50 -0.80
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 5.00 -1.50 -0.80|0.00 0.00 0.00|1.00 1.00 1.00
     CircleComponent:
       Radius: 4.80
       BaseColor: 0.11 0.18 0.28 1.00
@@ -54,9 +46,7 @@ Entities:
     Tag: Ground Left Grass Top
     TransformComponent:
       Parent: 0
-      Position: -5.00 -2.40 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -5.00 -2.40 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 1.00 1.00 1.00 1.00
@@ -79,9 +69,7 @@ Entities:
     Tag: Ground Left Dirt Fill
     TransformComponent:
       Parent: 0
-      Position: -5.00 -3.90 -0.10
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -5.00 -3.90 -0.10|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.85 0.82 0.80 1.00
@@ -93,9 +81,7 @@ Entities:
     Tag: Ground Right Grass Top
     TransformComponent:
       Parent: 0
-      Position: 5.20 -2.40 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 5.20 -2.40 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 1.00 1.00 1.00 1.00
@@ -118,9 +104,7 @@ Entities:
     Tag: Ground Right Dirt Fill
     TransformComponent:
       Parent: 0
-      Position: 5.20 -3.90 -0.10
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 5.20 -3.90 -0.10|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.85 0.82 0.80 1.00
@@ -132,9 +116,7 @@ Entities:
     Tag: Center Stone Pillar
     TransformComponent:
       Parent: 0
-      Position: 0.10 -3.40 -0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.10 -3.40 -0.05|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.90 0.92 0.98 1.00
@@ -157,9 +139,7 @@ Entities:
     Tag: Wood Platform Low
     TransformComponent:
       Parent: 0
-      Position: -1.60 -0.35 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -1.60 -0.35 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 1.00 1.00 1.00 1.00
@@ -182,9 +162,7 @@ Entities:
     Tag: Wood Platform High
     TransformComponent:
       Parent: 0
-      Position: 1.90 1.15 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 1.90 1.15 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 1.00 1.00 1.00 1.00
@@ -207,9 +185,7 @@ Entities:
     Tag: Wood Platform Secret
     TransformComponent:
       Parent: 0
-      Position: -4.80 2.00 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -4.80 2.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 1.00 1.00 1.00 1.00
@@ -232,9 +208,7 @@ Entities:
     Tag: Bounce Pad
     TransformComponent:
       Parent: 0
-      Position: 0.10 -1.96 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.10 -1.96 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 1.50 0.28
       BaseColor: 0.18 0.90 0.62 1.00
@@ -254,9 +228,7 @@ Entities:
     Tag: Player (Mannequin2D)
     TransformComponent:
       Parent: 0
-      Position: -5.40 -0.95 0.10
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.75 1.75 1.00
+      Transform: -5.40 -0.95 0.10|0.00 0.00 0.00|1.75 1.75 1.00
     AnimatedSpriteComponent:
       CurrentClipName: Idle
       SpriteSheetPath: Resources/Assets/Sprites/Mannequin2D_SideScroller_Male.teasset
@@ -280,9 +252,7 @@ Entities:
     Tag: Coin 1
     TransformComponent:
       Parent: 0
-      Position: -2.30 0.55 0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -2.30 0.55 0.05|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Sprites/Starter_Collectibles.png
       Color: 1.00 1.00 1.00 1.00
@@ -294,9 +264,7 @@ Entities:
     Tag: Coin 2
     TransformComponent:
       Parent: 0
-      Position: -0.90 0.55 0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -0.90 0.55 0.05|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Sprites/Starter_Collectibles.png
       Color: 1.00 1.00 1.00 1.00
@@ -308,9 +276,7 @@ Entities:
     Tag: Coin 3
     TransformComponent:
       Parent: 0
-      Position: 1.25 2.05 0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 1.25 2.05 0.05|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Sprites/Starter_Collectibles.png
       Color: 1.00 1.00 1.00 1.00
@@ -322,9 +288,7 @@ Entities:
     Tag: Heart Pickup
     TransformComponent:
       Parent: 0
-      Position: 2.55 2.05 0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 2.55 2.05 0.05|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Sprites/Starter_Collectibles.png
       Color: 1.00 1.00 1.00 1.00
@@ -336,9 +300,7 @@ Entities:
     Tag: Secret Golden Key
     TransformComponent:
       Parent: 0
-      Position: -4.80 2.95 0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -4.80 2.95 0.05|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Sprites/Starter_Collectibles.png
       Color: 1.00 1.00 1.00 1.00
@@ -350,9 +312,7 @@ Entities:
     Tag: Mana Potion
     TransformComponent:
       Parent: 0
-      Position: 4.30 -1.35 0.05
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 4.30 -1.35 0.05|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Sprites/Starter_Collectibles.png
       Color: 1.00 1.00 1.00 1.00
@@ -364,9 +324,7 @@ Entities:
     Tag: Goal Flag Pole
     TransformComponent:
       Parent: 0
-      Position: 6.80 -0.45 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 6.80 -0.45 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 0.16 2.80
       BaseColor: 0.90 0.92 0.96 1.00
@@ -375,9 +333,7 @@ Entities:
     Tag: Goal Flag Banner
     TransformComponent:
       Parent: 0
-      Position: 7.42 0.65 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 7.42 0.65 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 1.15 0.62
       BaseColor: 0.95 0.28 0.30 1.00
@@ -386,9 +342,7 @@ Entities:
     Tag: Goal Beacon Light
     TransformComponent:
       Parent: 0
-      Position: 6.80 1.15 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 6.80 1.15 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     LightComponent:
       Type: 0
       Intensity: 0.40
@@ -404,9 +358,7 @@ Entities:
     Tag: Sun Glow Light
     TransformComponent:
       Parent: 0
-      Position: -2.00 4.00 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -2.00 4.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     LightComponent:
       Type: 0
       Intensity: 0.28
@@ -422,9 +374,7 @@ Entities:
     Tag: Platformer HUD Overlay
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.00 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     UIWidgetComponent:
       Space: 0
       DrawSize: 1280.00 720.00

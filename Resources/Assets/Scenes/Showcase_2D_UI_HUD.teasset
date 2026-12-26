@@ -4,9 +4,7 @@ Entities:
     Tag: UI Camera
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.00 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     PlayerCameraComponent:
       bFollowOwner: false
       SmoothSpeed: 8.00
@@ -17,9 +15,7 @@ Entities:
     Tag: Background Sky Panel
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.00 -1.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 0.00 -1.00|0.00 0.00 0.00|1.00 1.00 1.00
     BoxComponent:
       Size: 20.00 12.00
       BaseColor: 0.06 0.08 0.13 1.00
@@ -28,9 +24,7 @@ Entities:
     Tag: Stage Ground Tile -2
     TransformComponent:
       Parent: 0
-      Position: -6.00 -3.40 -0.20
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -6.00 -3.40 -0.20|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.55 0.60 0.72 1.00
@@ -42,9 +36,7 @@ Entities:
     Tag: Stage Ground Tile -1
     TransformComponent:
       Parent: 0
-      Position: -2.00 -3.40 -0.20
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -2.00 -3.40 -0.20|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.55 0.60 0.72 1.00
@@ -56,9 +48,7 @@ Entities:
     Tag: Stage Ground Tile 0
     TransformComponent:
       Parent: 0
-      Position: 2.00 -3.40 -0.20
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 2.00 -3.40 -0.20|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.55 0.60 0.72 1.00
@@ -70,9 +60,7 @@ Entities:
     Tag: Stage Ground Tile 1
     TransformComponent:
       Parent: 0
-      Position: 6.00 -3.40 -0.20
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 6.00 -3.40 -0.20|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
       Color: 0.55 0.60 0.72 1.00
@@ -84,9 +72,7 @@ Entities:
     Tag: Hero Backdrop Silhouette
     TransformComponent:
       Parent: 0
-      Position: -5.20 -1.55 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -5.20 -1.55 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/StandardAssets/Mannequin2D/SideScroller/Male/Mannequin2D_SideScroller_Male_Idle.png
       Color: 0.85 0.90 1.00 0.95
@@ -98,9 +84,7 @@ Entities:
     Tag: Collectible Backdrop Key
     TransformComponent:
       Parent: 0
-      Position: 5.40 -1.80 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 5.40 -1.80 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     SpriteComponent:
       TexturePath: Resources/Assets/Sprites/Starter_Collectibles.png
       Color: 1.00 1.00 1.00 0.95
@@ -112,9 +96,7 @@ Entities:
     Tag: Backdrop Accent Glow Left
     TransformComponent:
       Parent: 0
-      Position: -5.20 -0.80 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: -5.20 -0.80 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     LightComponent:
       Type: 0
       Intensity: 0.35
@@ -130,9 +112,7 @@ Entities:
     Tag: Backdrop Accent Glow Right
     TransformComponent:
       Parent: 0
-      Position: 5.40 -1.20 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 5.40 -1.20 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     LightComponent:
       Type: 0
       Intensity: 0.30
@@ -148,9 +128,7 @@ Entities:
     Tag: Gameplay HUD (UI_HUD_Minimal)
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.00 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     UIWidgetComponent:
       Space: 0
       DrawSize: 1280.00 720.00
@@ -162,9 +140,7 @@ Entities:
     Tag: Starter Menu (UI_MainMenu_Starter)
     TransformComponent:
       Parent: 0
-      Position: 0.00 0.00 0.00
-      Rotation: 0.00 0.00 0.00
-      Scale: 1.00 1.00 1.00
+      Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
     UIWidgetComponent:
       Space: 1
       DrawSize: 320.00 250.00

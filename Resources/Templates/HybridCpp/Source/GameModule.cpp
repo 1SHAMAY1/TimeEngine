@@ -1,5 +1,5 @@
 #include "PreRequisites.h"
-#include "Plugin/IPlugin.hpp"
+#include "Plugin/TEPluginSDK.hpp"
 
 class HybridCppModule : public IPlugin
 {
@@ -20,4 +20,4 @@ public:
     TEString GetDescription() const override { return "Hybrid C++ and TScript game module."; }
 };
 
-TE_REGISTER_PLUGIN(HybridCppModule)
+TE_DEFINE_PLUGIN(HybridCppModule)
