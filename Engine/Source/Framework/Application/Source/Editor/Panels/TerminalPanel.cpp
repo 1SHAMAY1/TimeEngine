@@ -117,7 +117,7 @@ void TerminalPanel::ExecuteTerminalCommand(const TEString &commandLine, TERef<Ed
         {
             m_History.Add(
                 TEString("Active Entities: ") +
-                TEString::FromInt((int)editor->GetActiveScene()->GetEntityManager().GetAliveEntities().size()));
+                TEString::FromInt((int)editor->GetActiveScene()->GetEntityManager().GetAliveCount()));
         }
     }
     else if (lowerCmd == "scene")
@@ -127,7 +127,7 @@ void TerminalPanel::ExecuteTerminalCommand(const TEString &commandLine, TERef<Ed
             m_History.Add("Active Scene: " + editor->GetActiveScene()->GetName());
             m_History.Add(
                 "Total Entities: " +
-                TEString::FromInt((int)editor->GetActiveScene()->GetEntityManager().GetAliveEntities().size()));
+                TEString::FromInt((int)editor->GetActiveScene()->GetEntityManager().GetAliveCount()));
         }
         else
         {
@@ -181,7 +181,11 @@ void TerminalPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         return;
 
     TimeGUI::SetNextWindowSize(TEVector2(700.0f, 320.0f), TimeGUICond_FirstUseEver);
-    TimeGUI::Begin(GetTitle().c_str(), &m_Visible);
+    if (!TimeGUI::Begin(GetTitle().c_str(), &m_Visible))
+    {
+        TimeGUI::End();
+        return;
+    }
 
     // ── Top Submode View Switcher Bar ─────────────────────────────────────────
     bool isConsoleLogs = (m_ViewMode == ETerminalViewMode::ConsoleLogs);

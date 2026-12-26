@@ -2,6 +2,8 @@
 #include "StringTableAssetEditor.hpp"
 #include "TEStringTable.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Utils/PlatformUtils.hpp"
@@ -9,7 +11,7 @@
 
 bool StringTableAssetEditor::SaveTab(EditorTab &tab)
 {
-    TEStringTable *stringTable = TEDynamicCast<TEStringTable *>(tab.LoadedAsset.get());
+    TERef<TEStringTable> stringTable = AssetWorld::Get().GetPayloadRef<TEStringTable>(tab.LoadedAssetHandle);
     if (!stringTable)
         return false;
 
@@ -23,14 +25,16 @@ bool StringTableAssetEditor::SaveTab(EditorTab &tab)
 
 void StringTableAssetEditor::DrawEditor(EditorTab &tab)
 {
-    // Cast the loaded asset to TEStringTable via raw pointer (TEDynamicCast operates on raw pointers)
-    TEStringTable *stringTable = TEDynamicCast<TEStringTable *>(tab.LoadedAsset.get());
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    TERef<TEStringTable> stringTable = world.GetPayloadRef<TEStringTable>(tab.LoadedAssetHandle);
     if (!stringTable)
     {
-        TERef<TEStringTable> newTable = CreateRef<TEStringTable>();
-        newTable->LoadFromFile(tab.AssetPath);
-        tab.LoadedAsset = newTable;
-        stringTable = newTable.get();
+        stringTable = CreateRef<TEStringTable>();
+        stringTable->LoadFromFile(tab.AssetPath);
+        world.SetPayloadRef<TEStringTable>(tab.LoadedAssetHandle, stringTable);
     }
     if (!stringTable)
         return;

@@ -9,7 +9,7 @@ public:
     AudioAssetEditor() = default;
     virtual ~AudioAssetEditor() override = default;
 
-    virtual TEString GetAssetType() const override { return "Audio"; }
+    virtual TEString GetAssetType() const override { return "AudioClip"; }
     virtual TEString GetAssetCategory() const override { return "Audio"; }
     virtual TEString GetAssetDescription() const override { return "Audio Sound Cue & Clip Playback Asset"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override;

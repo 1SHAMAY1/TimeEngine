@@ -10,7 +10,7 @@ class TE_API UIAssetEditor : public DualViewAssetEditor
 {
 public:
     virtual ~UIAssetEditor() override = default;
-    virtual TEString GetAssetType() const override { return "UI"; }
+    virtual TEString GetAssetType() const override { return "UIAsset"; }
     virtual TEString GetAssetCategory() const override { return "UI"; }
     virtual TEString GetAssetDescription() const override { return "ECS-driven UI layout and widget asset"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override;
@@ -18,7 +18,7 @@ public:
 
 protected:
     virtual TEString GetReflectedClassName() const override { return "UIAsset"; }
-    virtual Asset *GetClassDefaultsAsset(EditorTab &tab) override;
+    virtual void *GetClassDefaultsData(EditorTab &tab) override;
     virtual AssetComponentContainer *GetAssetComponentContainer(EditorTab &tab) override;
     virtual bool UsesMultiPaneLayout() const override { return true; }
     virtual bool UsesECSTree() const override { return true; }

@@ -53,13 +53,6 @@ static void SortFloatsAsc(TEArray<float32> &arr)
     }
 }
 
-StackProfileScope::StackProfileScope(const TEString &name, size_t size) : funcName(name)
-{
-    ProfilingLayer::PushStackFrame(name, size);
-}
-
-StackProfileScope::~StackProfileScope() { ProfilingLayer::PopStackFrame(funcName); }
-
 void ProfilingLayer::TrackClassAllocation(const TEString &className, size_t sizeBytes, bool isHeap)
 {
     auto *inst = GetInstance();
@@ -90,20 +83,6 @@ void ProfilingLayer::TrackClassDeallocation(const TEString &className, size_t si
                 it->second.sizeBytes = 0;
         }
     }
-}
-
-void ProfilingLayer::PushStackFrame(const TEString &functionName, size_t sizeBytes)
-{
-    auto *inst = GetInstance();
-    if (inst)
-        inst->m_ActiveStackFrames[functionName] = sizeBytes;
-}
-
-void ProfilingLayer::PopStackFrame(const TEString &functionName)
-{
-    auto *inst = GetInstance();
-    if (inst)
-        inst->m_ActiveStackFrames.erase(functionName);
 }
 
 ProfilingLayer::ProfilingLayer() : IEditorPanel("ProfilingLayer")
@@ -295,11 +274,6 @@ void ProfilingLayer::UpdateMetrics()
 #endif
     Instrumentor::Get().RecordProcessMemoryMB(privateMB, workingSetMB);
     PushHistorySample(m_HeapHistory, privateMB);
-
-    size_t totalStackBytes = 0;
-    for (const auto &pair : m_ActiveStackFrames)
-        totalStackBytes += pair.second;
-    PushHistorySample(m_StackHistory, TECast<float32>(totalStackBytes) / 1024.0f);
 
     // Update smoothed FPS and latched status with hysteresis
     m_SmoothedFPS = m_FPSHistory.IsEmpty() ? m_CurrentMetrics.fps : GetAverageFPS();
@@ -643,6 +617,8 @@ TEVector4 ProfilingLayer::GetCategoryColorVec4(const char *category)
         return TEVector4(0.88f, 0.34f, 0.68f, 1.0f);
     if (cat == "audio")
         return TEVector4(0.18f, 0.80f, 0.78f, 1.0f);
+    if (cat == "asset")
+        return TEVector4(0.92f, 0.58f, 0.82f, 1.0f);
     if (cat == "core")
         return TEVector4(0.55f, 0.64f, 0.76f, 1.0f);
     return TEVector4(0.42f, 0.52f, 0.64f, 1.0f);
@@ -742,7 +718,7 @@ void ProfilingLayer::RenderToolbar(const FrameStatsSummary &stats)
     {
         TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.75f, 0.16f, 0.16f, 1.0f));
         TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.88f, 0.22f, 0.22f, 1.0f));
-        TEString recLabel = "Stop Rec (" + TEString::FromFloat(st.ElapsedSeconds, 1) + "s)";
+        TEString recLabel = "Stop Rec (" + TEString::FromFloat(st.ElapsedSeconds, 1) + "s)###StopRecBtn";
         if (TimeGUI::Button(recLabel.c_str()))
         {
             TEString writtenPath;
@@ -1740,8 +1716,6 @@ void ProfilingLayer::RenderMemoryInfo()
     if (m_ShowGraphs)
     {
         RenderGraph("Process Private Heap (MB)", m_HeapHistory, m_RAMColor, 0.0f, 1024.0f);
-        if (!m_StackHistory.IsEmpty())
-            RenderGraph("Tracked Stack Frames (KB)", m_StackHistory, m_CPUColor, 0.0f, 64.0f);
     }
 
     TimeGUI::Separator();

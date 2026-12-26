@@ -9,7 +9,7 @@
 /**
  * Reusable UE5-style left-hand hierarchy & component panel for non-DataAsset editors.
  * Provides: "+ Add Component" popup, parent-child node tree with visibility & delete icons,
- * and a live Details section wired to TComponent::OnPropertyChanged.
+ * and a live Details section wired to ComponentRegistry::OnPropertyChanged.
  */
 class TE_API AssetComponentHierarchyPanel
 {
@@ -92,19 +92,20 @@ public:
         TimeGUI::TextColored(TEColor(1.0f, 0.82f, 0.35f, 1.0f), "Component Details");
         TimeGUI::Separator();
 
-        TEArray<TComponent *> comps = container.GetComponents(m_SelectedNodeID);
-        TComponent *pendingRemove = nullptr;
-        for (size_t i = 0; i < comps.Num(); ++i)
+        TEArray<ComponentID> compIDs = container.GetComponentIDs(m_SelectedNodeID);
+        ComponentID pendingRemove = NullComponentID;
+        auto &registry = ComponentRegistry::Get();
+        for (size_t i = 0; i < compIDs.Num(); ++i)
         {
-            TComponent *comp = comps[i];
+            const ComponentID cid = compIDs[i];
+            void *comp = container.GetComponentRaw(m_SelectedNodeID, cid);
             if (!comp)
                 continue;
-            TEString cname = comp->GetClassName();
-            const ComponentMetadata *meta = ComponentRegistry::Get().GetMetadata(cname);
+            const ComponentMetadata *meta = registry.GetMetadataByID(cid);
+            TEString cname = meta ? meta->ClassName : TEString(ComponentTypeRegistry::Get().GetName(cid));
             TEString dname = (meta && !meta->DisplayName.IsEmpty()) ? meta->DisplayName : cname;
             bool isProtected = (cname == "TagComponent" || cname == "TransformComponent");
-            TEString headerId = dname + "###AssetComp_" + cname + "_" +
-                                TEString::FromInt64(static_cast<int64>(reinterpret_cast<uintptr_t>(comp)));
+            TEString headerId = dname + "###AssetComp_" + cname + "_" + TEString::FromInt(static_cast<int>(cid));
 
             bool open = TimeGUI::CollapsingHeader(headerId, TimeGUITreeNodeFlags_DefaultOpen);
             if (!isProtected)
@@ -126,7 +127,7 @@ public:
                                                  TEVector2(bx + sz - 2.0f, by + sz - 2.0f), tint))
                     dl.AddText(TEVector2(bx + 2.0f, by + 1.0f), tint, "X");
                 if (clicked)
-                    pendingRemove = comp;
+                    pendingRemove = cid;
                 TimeGUI::SetCursorScreenPos(prev);
                 TimeGUI::Dummy(TEVector2(0.0f, 0.0f));
             }
@@ -146,16 +147,17 @@ public:
                     TimeGUI::PopID();
                     if (edited || TimeGUI::IsItemDeactivatedAfterEdit())
                     {
-                        comp->OnPropertyChanged(prop.Name);
+                        if (meta->OnPropertyChanged)
+                            meta->OnPropertyChanged(container.GetEntityManager(), m_SelectedNodeID, comp, prop.Name);
                         dirty = true;
                     }
                 }
                 TimeGUI::PopID();
             }
         }
-        if (pendingRemove)
+        if (pendingRemove != NullComponentID)
         {
-            container.RemoveComponent(m_SelectedNodeID, pendingRemove);
+            container.RemoveComponentByID(m_SelectedNodeID, pendingRemove);
             dirty = true;
         }
         return dirty;

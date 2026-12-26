@@ -20,7 +20,7 @@ TERef<GameManagerAsset> GameManagerAssetEditor::GetOrCreateAsset(EditorTab &tab)
     return asset;
 }
 
-Asset *GameManagerAssetEditor::GetClassDefaultsAsset(EditorTab &tab) { return GetOrCreateAsset(tab).get(); }
+void *GameManagerAssetEditor::GetClassDefaultsData(EditorTab &tab) { return GetOrCreateAsset(tab).get(); }
 
 AssetComponentContainer *GameManagerAssetEditor::GetAssetComponentContainer(EditorTab &tab)
 {

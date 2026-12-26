@@ -123,15 +123,17 @@ TEArray<ApiEntry> ApiInspector::CollectTScriptApis()
 TEArray<ApiEntry> ApiInspector::CollectAssetApis()
 {
     TEArray<ApiEntry> apis;
-    const auto &registered = AssetManager::GetRegisteredAssetTypes();
+    const auto &registered = AssetTypeRegistry::Get().GetAllTypes();
     for (auto it = registered.begin(); it != registered.end(); ++it)
     {
         ApiEntry e;
         e.Scope = "asset";
-        e.Category = "extension";
-        e.Name = it->second.Extension;
-        e.Signature = "Type: " + it->second.Type;
-        e.SourcePath = it->second.IconPath;
+        e.Category = "type";
+        e.Name = it->second.TypeName;
+        e.Signature = "Owner: " + it->second.OwnerModule;
+#if !defined(TE_DIST)
+        e.SourcePath = it->second.DefaultIconPath;
+#endif
         apis.push_back(e);
     }
     return apis;

@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "DualViewAssetEditor.hpp"
+#include "ECS/RenderWorld.hpp"
 #include "AssetComponentContainer.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "ComponentRegistry.hpp"
@@ -424,25 +425,13 @@ void DualViewAssetEditor::OnRender(EditorTab &tab)
     stateRef->PreviewRenderer->DrawLine(TEVector2(-halfW, -0.9f), TEVector2(halfW, -0.9f), 0.02f,
                                         TEColor(0.25f, 0.35f, 0.45f, 0.85f));
 
-    // Pure ECS rendering: iterate every attached component and invoke comp->OnRender(...)
+    // Pure ECS rendering via RenderWorld extraction + SubmitRenderWorld
     if (em && rootId != 0)
     {
-        TEMatrix4 worldTransform(1.0f);
-        if (TransformComponent *tc = em->GetComponent<TransformComponent>(rootId))
-        {
-            worldTransform = tc->Transform.GetMatrix();
-        }
-
-        TEArray<TComponent *> comps = em->GetAllComponents(rootId);
-        for (size_t i = 0; i < comps.Num(); ++i)
-        {
-            TComponent *comp = comps[i];
-            if (!comp)
-                continue;
-            if (stateRef->HiddenComponents.Contains(comp->GetClassName()))
-                continue;
-            comp->OnRender(stateRef->PreviewRenderer.get(), worldTransform, nullptr);
-        }
+        RenderWorld previewWorld;
+        previewWorld.ExtractEntity(*em, rootId, &stateRef->HiddenComponents);
+        previewWorld.SwapBuffers();
+        stateRef->PreviewRenderer->SubmitRenderWorld(previewWorld.GetReadFrame());
     }
 
     stateRef->PreviewRenderer->EndFrame();
@@ -630,6 +619,29 @@ void DualViewAssetEditor::DrawVariableContainer(EditorTab &tab, DualViewTabState
         {
             changed = true;
         }
+        if (TimeGUI::TreeNodeEx(("Metadata##VarMeta_" + TEString::FromInt((int32)i)).c_str()))
+        {
+            TEArray<TEString> boolCandidates;
+            for (size_t c = 0; c < state.Variables.Num(); ++c)
+            {
+                if (c != i && state.Variables[c].TypeName.Equals("Bool", ESearchCase::IgnoreCase))
+                    boolCandidates.Add(state.Variables[c].Name);
+            }
+            TEPropertySpec tempSpec = var.RareSpec ? *var.RareSpec : TEPropertySpec{};
+            if (tempSpec.Category.IsEmpty() && var.Category != "Default")
+                tempSpec.Category = var.Category;
+            if (EditorUtils::DrawPropertySpecEditor("VarSpec_" + TEString::FromInt((int32)i), tempSpec, var.Modifiers,
+                                                    &boolCandidates))
+            {
+                var.Category = tempSpec.Category.IsEmpty() ? TEString("Default") : tempSpec.Category;
+                if (tempSpec.IsDefault())
+                    var.RareSpec.Reset();
+                else
+                    var.EnsureSpec() = tempSpec;
+                changed = true;
+            }
+            TimeGUI::TreePop();
+        }
         TimeGUI::Unindent(12.0f);
 
         if (changed)
@@ -782,10 +794,12 @@ void DualViewAssetEditor::DrawECSHierarchy(EditorTab &tab, DualViewTabState &sta
         EntityManager *em = treeEm;
         if (em)
         {
-            TEArray<TComponent *> comps = em->GetAllComponents(treeRootId);
+            TEArray<ComponentID> compIDs;
+            em->GetAllComponentIDs(treeRootId, compIDs);
             int32 visibleCount = 0;
-            TComponent *pendingRemoveComp = nullptr;
+            ComponentID pendingRemoveID = NullComponentID;
             TEString pendingRemoveName;
+            auto &registry = ComponentRegistry::Get();
 
             if (TimeGUI::BeginTable("##ECSCompTable", 3,
                                     TimeGUITableFlags_SizingFixedFit | TimeGUITableFlags_NoBordersInBody))
@@ -794,14 +808,14 @@ void DualViewAssetEditor::DrawECSHierarchy(EditorTab &tab, DualViewTabState &sta
                 TimeGUI::TableSetupColumn("Vis", TimeGUITableColumnFlags_WidthFixed, 24.0f);
                 TimeGUI::TableSetupColumn("Del", TimeGUITableColumnFlags_WidthFixed, 26.0f);
 
-                for (size_t i = 0; i < comps.Num(); ++i)
+                for (size_t i = 0; i < compIDs.Num(); ++i)
                 {
-                    TComponent *comp = comps[i];
-                    if (!comp)
-                        continue;
-                    TEString clsName = comp->GetClassName();
-                    const ComponentMetadata *meta = ComponentRegistry::Get().GetMetadata(clsName);
+                    const ComponentID cid = compIDs[i];
+                    const ComponentMetadata *meta = registry.GetMetadataByID(cid);
                     if (meta && meta->IsInternal)
+                        continue;
+                    TEString clsName = meta ? meta->ClassName : TEString(ComponentTypeRegistry::Get().GetName(cid));
+                    if (clsName.IsEmpty())
                         continue;
                     ++visibleCount;
 
@@ -815,7 +829,7 @@ void DualViewAssetEditor::DrawECSHierarchy(EditorTab &tab, DualViewTabState &sta
                         }
                     }
 
-                    bool isHidden = state.HiddenComponents.Contains(clsName);
+                    bool isHidden = state.HiddenComponents.Test(cid);
                     TEString displayName = (meta && !meta->DisplayName.IsEmpty()) ? meta->DisplayName : clsName;
                     if (isInherited)
                     {
@@ -847,13 +861,13 @@ void DualViewAssetEditor::DrawECSHierarchy(EditorTab &tab, DualViewTabState &sta
                         if (TimeGUI::MenuItem(isHidden ? "Show in Preview" : "Hide in Preview"))
                         {
                             if (isHidden)
-                                state.HiddenComponents.Remove(clsName);
+                                state.HiddenComponents.Reset(cid);
                             else
-                                state.HiddenComponents.Add(clsName);
+                                state.HiddenComponents.Set(cid);
                         }
                         if (!isInherited && TimeGUI::MenuItem("Remove Component"))
                         {
-                            pendingRemoveComp = comp;
+                            pendingRemoveID = cid;
                             pendingRemoveName = clsName;
                         }
                         TimeGUI::EndPopup();
@@ -863,9 +877,9 @@ void DualViewAssetEditor::DrawECSHierarchy(EditorTab &tab, DualViewTabState &sta
                     if (TimeGUI::SmallButton(isHidden ? "H##Vis" : "V##Vis"))
                     {
                         if (isHidden)
-                            state.HiddenComponents.Remove(clsName);
+                            state.HiddenComponents.Reset(cid);
                         else
-                            state.HiddenComponents.Add(clsName);
+                            state.HiddenComponents.Set(cid);
                     }
                     if (TimeGUI::IsItemHovered())
                     {
@@ -878,7 +892,7 @@ void DualViewAssetEditor::DrawECSHierarchy(EditorTab &tab, DualViewTabState &sta
                     {
                         if (EditorUtils::DangerIconButton("##RmComp", "UI/DeleteIcon"))
                         {
-                            pendingRemoveComp = comp;
+                            pendingRemoveID = cid;
                             pendingRemoveName = clsName;
                         }
                         if (TimeGUI::IsItemHovered())
@@ -893,10 +907,10 @@ void DualViewAssetEditor::DrawECSHierarchy(EditorTab &tab, DualViewTabState &sta
                 TimeGUI::EndTable();
             }
 
-            if (pendingRemoveComp)
+            if (pendingRemoveID != NullComponentID)
             {
-                em->RemoveComponentInstance(treeRootId, pendingRemoveComp);
-                state.HiddenComponents.Remove(pendingRemoveName);
+                em->RemoveComponentByID(treeRootId, pendingRemoveID);
+                state.HiddenComponents.Reset(pendingRemoveID);
                 if (state.SelectedComponentClass == pendingRemoveName)
                 {
                     state.SelectedComponentClass = "";
@@ -937,21 +951,11 @@ void DualViewAssetEditor::DrawSelectedComponentInspector(EditorTab &tab, DualVie
     if (!em || rootId == 0)
         return;
 
-    TEArray<TComponent *> comps = em->GetAllComponents(rootId);
-    TComponent *target = nullptr;
-    for (size_t i = 0; i < comps.Num(); ++i)
-    {
-        if (comps[i] && comps[i]->GetClassName() == state.SelectedComponentClass)
-        {
-            target = comps[i];
-            break;
-        }
-    }
-    if (!target)
-        return;
-
     const ComponentMetadata *meta = ComponentRegistry::Get().GetMetadata(state.SelectedComponentClass);
-    if (!meta)
+    if (!meta || meta->ID == NullComponentID)
+        return;
+    void *target = em->GetComponentRaw(rootId, meta->ID);
+    if (!target)
         return;
 
     TimeGUI::Separator();
@@ -1013,12 +1017,15 @@ void DualViewAssetEditor::SyncCodeEditorReflection(EditorTab &tab, DualViewTabSt
     // 1. Reflect attached components (+ parent class chain) -> properties & functions
     if (em && rootId != 0)
     {
-        TEArray<TComponent *> comps = em->GetAllComponents(rootId);
-        for (size_t i = 0; i < comps.Num(); ++i)
+        TEArray<ComponentID> compIDs;
+        em->GetAllComponentIDs(rootId, compIDs);
+        auto &registry = ComponentRegistry::Get();
+        for (size_t i = 0; i < compIDs.Num(); ++i)
         {
-            if (!comps[i])
+            const ComponentMetadata *meta = registry.GetMetadataByID(compIDs[i]);
+            TEString clsName = meta ? meta->ClassName : TEString(ComponentTypeRegistry::Get().GetName(compIDs[i]));
+            if (clsName.IsEmpty())
                 continue;
-            TEString clsName = comps[i]->GetClassName();
             addItem(clsName, clsName, "Attached ECS Component", ECodeCompletionKind::Type);
 
             const TEClass *cls = TEReflectionRegistry::Get().FindClass(clsName);
@@ -1079,12 +1086,15 @@ void DualViewAssetEditor::ValidateCodeEditor(EditorTab &tab, DualViewTabState &s
 
     if (em && rootId != 0)
     {
-        TEArray<TComponent *> comps = em->GetAllComponents(rootId);
-        for (size_t i = 0; i < comps.Num(); ++i)
+        TEArray<ComponentID> compIDs;
+        em->GetAllComponentIDs(rootId, compIDs);
+        auto &registry = ComponentRegistry::Get();
+        for (size_t i = 0; i < compIDs.Num(); ++i)
         {
-            if (!comps[i])
+            const ComponentMetadata *meta = registry.GetMetadataByID(compIDs[i]);
+            TEString clsName = meta ? meta->ClassName : TEString(ComponentTypeRegistry::Get().GetName(compIDs[i]));
+            if (clsName.IsEmpty())
                 continue;
-            TEString clsName = comps[i]->GetClassName();
             attachedClasses.Add(clsName);
             const TEClass *cls = TEReflectionRegistry::Get().FindClass(clsName);
             while (cls)
@@ -1198,7 +1208,7 @@ void DualViewAssetEditor::DrawClassDefaults(EditorTab &tab, DualViewTabState &st
     if (className.IsEmpty())
         className = state.ParentClassName;
     const TEClass *assetCls = className.IsEmpty() ? nullptr : TEReflectionRegistry::Get().FindClass(className);
-    Asset *asset = GetClassDefaultsAsset(tab);
+    void *asset = GetClassDefaultsData(tab);
     collectClassProps(assetCls, asset, "General");
 
     // 2. Attached ECS components' reflected TE_PROPERTY fields (grouped category-wise)
@@ -1209,14 +1219,18 @@ void DualViewAssetEditor::DrawClassDefaults(EditorTab &tab, DualViewTabState &st
         EntityID rootId = container->GetRootID();
         if (em && rootId != 0)
         {
-            TEArray<TComponent *> comps = em->GetAllComponents(rootId);
-            for (size_t i = 0; i < comps.Num(); ++i)
+            TEArray<ComponentID> compIDs;
+            em->GetAllComponentIDs(rootId, compIDs);
+            auto &registry = ComponentRegistry::Get();
+            for (size_t i = 0; i < compIDs.Num(); ++i)
             {
-                if (!comps[i])
+                void *raw = em->GetComponentRaw(rootId, compIDs[i]);
+                if (!raw)
                     continue;
-                const TEClass *compCls = TEReflectionRegistry::Get().FindClass(comps[i]->GetClassName());
-                TEString fallbackCat = comps[i]->GetClassName();
-                collectClassProps(compCls, comps[i], fallbackCat);
+                const ComponentMetadata *meta = registry.GetMetadataByID(compIDs[i]);
+                TEString clsName = meta ? meta->ClassName : TEString(ComponentTypeRegistry::Get().GetName(compIDs[i]));
+                const TEClass *compCls = TEReflectionRegistry::Get().FindClass(clsName);
+                collectClassProps(compCls, raw, clsName);
             }
         }
     }

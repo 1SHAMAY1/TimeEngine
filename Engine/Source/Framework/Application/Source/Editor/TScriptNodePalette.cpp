@@ -203,16 +203,32 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
         [&](const TEString &fnName, const TEFuncId &)
         {
             const TEFunctionDesc *desc = TEReflectionRegistry::Get().FindFunction(fnName);
-            if (!desc || desc->HasFlag(TEFunc_Private))
+            if (!desc || desc->IsPrivate())
                 return;
             GraphPaletteEntry e;
             e.Label = desc->DisplayName.IsEmpty() ? fnName : desc->DisplayName;
-            e.Category = desc->Category.IsEmpty() ? "Reflected Functions" : ("Reflected / " + desc->Category);
-            e.Description = fnName;
+            if (desc->Category.IsEmpty())
+            {
+                e.Category = "Reflected Functions";
+            }
+            else
+            {
+                TEString cat = "Reflected";
+                ForEachCategorySegment(TEStringView(desc->Category.c_str(), desc->Category.Len()),
+                                       [&](TEStringView seg) { cat += " / " + TEString(seg); });
+                e.Category = cat;
+            }
+            TEString tip = desc->GetTooltip();
+            e.Description = tip.IsEmpty() ? fnName : tip;
+            if (desc->IsAsync())
+                e.Description += " [Async]";
+            if (desc->IsMultiOut())
+                e.Description += " [MultiOut]";
             e.FactoryKey = "call:" + fnName;
             e.IconPath = "Graph/FunctionNodeIcon";
             e.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Call);
             e.Role = EGraphNodeRole::Call;
+            e.IsPure = desc->IsPure();
             AddUnique(e);
         });
 
@@ -222,14 +238,22 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
         {
             for (const auto &prop : cls.GetProperties())
             {
-                if (prop.HasFlag(TEProp_Private))
+                if (prop.IsPrivate())
                     continue;
                 TEString full = clsName + "." + prop.GetName();
+                TEString propCat = "Reflected Properties";
+                if (!prop.GetCategory().IsEmpty())
+                {
+                    propCat = "Reflected Properties";
+                    ForEachCategorySegment(TEStringView(prop.GetCategory().c_str(), prop.GetCategory().Len()),
+                                           [&](TEStringView seg) { propCat += " / " + TEString(seg); });
+                }
+                TEString tip = prop.GetTooltip();
 
                 GraphPaletteEntry getE;
                 getE.Label = "Get " + full;
-                getE.Category = "Reflected Properties";
-                getE.Description = prop.GetTypeName();
+                getE.Category = propCat;
+                getE.Description = tip.IsEmpty() ? prop.GetTypeName() : tip;
                 getE.FactoryKey = "prop:get:" + full;
                 getE.TypeName = prop.GetTypeName();
                 getE.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::GetProperty);
@@ -237,15 +261,18 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
                 getE.IsPure = true;
                 AddUnique(getE);
 
-                GraphPaletteEntry setE;
-                setE.Label = "Set " + full;
-                setE.Category = "Reflected Properties";
-                setE.Description = prop.GetTypeName();
-                setE.FactoryKey = "prop:set:" + full;
-                setE.TypeName = prop.GetTypeName();
-                setE.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::SetProperty);
-                setE.Role = EGraphNodeRole::SetProperty;
-                AddUnique(setE);
+                if (!prop.IsReadOnly())
+                {
+                    GraphPaletteEntry setE;
+                    setE.Label = "Set " + full;
+                    setE.Category = propCat;
+                    setE.Description = tip.IsEmpty() ? prop.GetTypeName() : tip;
+                    setE.FactoryKey = "prop:set:" + full;
+                    setE.TypeName = prop.GetTypeName();
+                    setE.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::SetProperty);
+                    setE.Role = EGraphNodeRole::SetProperty;
+                    AddUnique(setE);
+                }
             }
         });
 

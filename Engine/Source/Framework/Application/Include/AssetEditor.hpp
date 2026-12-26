@@ -1,9 +1,7 @@
 #pragma once
-#include "Asset.hpp"
 #include "Core.h"
 #include "GameplayUtils.hpp"
 #include "EngineTypes/TEString.hpp"
-
 #include "AssetManager.hpp"
 
 struct EditorTab
@@ -11,7 +9,7 @@ struct EditorTab
     TEString Title;
     TEString AssetPath;
     TEString Type;
-    TERef<Asset> LoadedAsset;
+    AssetHandle LoadedAssetHandle = NullAssetHandle;
 };
 
 class TE_API AssetEditor
@@ -25,7 +23,14 @@ public:
     virtual TEString CreateDefaultTemplate(const TEString &name) const { return ""; }
     virtual void DrawEditor(EditorTab &tab) = 0;
     virtual void OnRender(EditorTab &tab) { (void)tab; }
-    virtual bool SaveTab(EditorTab &tab) { return tab.LoadedAsset ? tab.LoadedAsset->Save() : false; }
+    virtual bool SaveTab(EditorTab &tab)
+    {
+        if (tab.LoadedAssetHandle != NullAssetHandle && AssetWorld::Get().HasAssetEntity(tab.LoadedAssetHandle))
+        {
+            return AssetSaveSystem::Save(AssetWorld::Get(), tab.LoadedAssetHandle, tab.AssetPath);
+        }
+        return false;
+    }
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const {}
 
     // Decentralized Import & Reimport hooks

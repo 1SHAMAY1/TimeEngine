@@ -45,6 +45,8 @@
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
+#include "Time/Instrumentor.hpp"
+#include "CollisionTypes.hpp"
 #include "Editor/History/EditorCommandHistory.hpp"
 #include "VCSManager.hpp"
 
@@ -302,6 +304,7 @@ void EditorLayer::OnRender()
     }
 
     // Main Scene Pass — must run on the Dedicated Render Thread (context owner)
+    TECollisionDebug::bIsRuntimePlaying = (m_SceneState != SceneState::Edit);
     if (m_Framebuffer)
     {
         m_Framebuffer->Bind();
@@ -318,17 +321,16 @@ void EditorLayer::OnRender()
             if (m_SceneState == SceneState::Play && m_ActiveScene)
             {
                 auto &entityManager = m_ActiveScene->GetEntityManager();
-                const auto &aliveEntities = entityManager.GetAliveEntities();
 
                 // 1. Look for PlayerCameraComponent
-                for (EntityID id : aliveEntities)
-                {
-                    Entity entity(id, &entityManager);
-                    auto *cam = entity.GetComponent<PlayerCameraComponent>();
-                    if (cam)
+                ComponentQuery<PlayerCameraComponent> camQuery(entityManager);
+                camQuery.ForEach(
+                    [&](EntityID, PlayerCameraComponent &cam)
                     {
-                        TEVector2 camPos = cam->GetCalculatedCameraPosition();
-                        float orthoSize = cam->OrthographicSize > 0.0f ? cam->OrthographicSize : 5.0f;
+                        if (foundCamera)
+                            return;
+                        TEVector2 camPos = cam.GetCalculatedCameraPosition();
+                        float orthoSize = cam.OrthographicSize > 0.0f ? cam.OrthographicSize : 5.0f;
                         float halfWidth = orthoSize * aspect;
                         float halfHeight = orthoSize;
 
@@ -337,9 +339,7 @@ void EditorLayer::OnRender()
                         TEMatrix4 view = TEMatrix4::Translate(TEMatrix4(1.0f), TEVector(-camPos.x, -camPos.y, 0.0f));
                         viewProj = proj * view;
                         foundCamera = true;
-                        break;
-                    }
-                }
+                    });
             }
 
             if (!foundCamera)
@@ -353,31 +353,12 @@ void EditorLayer::OnRender()
 
             m_Renderer2D->BeginFrame(reinterpret_cast<const TEMatrix4 &>(viewProj));
 
-            // Scene Rendering
+            // Scene Rendering via double-buffered RenderWorld
             if (m_ActiveScene)
             {
-                auto &entityManager = m_ActiveScene->GetEntityManager();
-                const auto &entities = entityManager.GetAliveEntities();
-                for (EntityID id : entities)
-                {
-                    Entity entity(id, &entityManager);
-                    if (auto *amb = entity.GetComponent<AmbientLightComponent>())
-                    {
-                        m_Renderer2D->SetAmbientGradient(amb->SkyColor, amb->HorizonColor, amb->GroundColor,
-                                                         amb->Intensity, amb->HorizonHeight, amb->HorizonSpread);
-                        break;
-                    }
-                }
-                for (EntityID id : entities)
-                {
-                    Entity entity(id, &entityManager);
-                    auto allComponents = entityManager.GetAllComponents(entity);
-                    for (auto *comp : allComponents)
-                    {
-                        TEMatrix4 model = GameplayUtils::ResolveWorldTransform(entityManager, entity, comp);
-                        comp->OnRender(m_Renderer2D.get(), model, nullptr);
-                    }
-                }
+                m_RenderWorld.ExtractFrom(m_ActiveScene->GetEntityManager());
+                m_RenderWorld.SwapBuffers();
+                m_Renderer2D->SubmitRenderWorld(m_RenderWorld.GetReadFrame());
             }
 
             m_Renderer2D->EndFrame();
@@ -498,13 +479,33 @@ void EditorLayer::OnTimeGUIRender()
         {
             if (!activeMode || activeMode->IsPanelAllowed(panel->GetID()))
             {
+                static TEArray<TEString> s_PanelScopeNames;
+                const TEString panelId = panel->GetID();
+                const char *panelScopeName = nullptr;
+                for (size_t i = 0; i < s_PanelScopeNames.Num(); ++i)
+                {
+                    if (s_PanelScopeNames[i] == panelId)
+                    {
+                        panelScopeName = s_PanelScopeNames[i].c_str();
+                        break;
+                    }
+                }
+                if (!panelScopeName)
+                {
+                    s_PanelScopeNames.Add(panelId);
+                    panelScopeName = s_PanelScopeNames[s_PanelScopeNames.Num() - 1].c_str();
+                }
+                TE_PROFILE_CATEGORY("UI", panelScopeName);
                 panel->OnTimeGUIRender(GetShared());
             }
         }
     }
 
     // Render open Asset Editor layers/tabs
-    AssetEditorRegistry::OnTimeGUIRender();
+    {
+        TE_PROFILE_CATEGORY("UI", "AssetEditorRegistry");
+        AssetEditorRegistry::OnTimeGUIRender();
+    }
 
     ProcessDeletionQueues();
 
@@ -677,7 +678,7 @@ void EditorLayer::PasteSelectedEntities()
                 dstTilemap->MarkCollidersDirty();
                 if (dstTilemap->AutoColliders)
                 {
-                    dstTilemap->RebuildColliders();
+                    dstTilemap->RebuildColliders(&em, newEntity.GetID());
                 }
             }
         }
@@ -745,7 +746,7 @@ void EditorLayer::ProcessDeletionQueues()
 
     for (auto &pair : m_ComponentsToDelete)
     {
-        entityManager.RemoveComponentInstance(pair.Key, pair.Value);
+        entityManager.RemoveComponentByID(pair.Key, pair.Value);
     }
     m_ComponentsToDelete.Clear();
 

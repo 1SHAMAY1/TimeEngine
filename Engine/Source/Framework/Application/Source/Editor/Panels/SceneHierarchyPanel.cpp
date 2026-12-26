@@ -12,7 +12,6 @@
 #include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "ViewportContextMenu.hpp"
-#include "TComponent.hpp"
 #include "Layers/EditorLayer.hpp"
 #include "Widgets/UISearchBar.hpp"
 #include "TimeGUI.hpp"
@@ -57,7 +56,9 @@ void SceneHierarchyPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     }
 
     auto &em = activeScene->GetEntityManager();
-    const auto &aliveEntities = em.GetAliveEntities();
+    TEArray<EntityID> aliveEntities;
+    aliveEntities.Reserve(em.GetAliveCount());
+    em.ForEachAliveEntity([&](EntityID id) { aliveEntities.Add(id); });
 
     // ── Professional + Add Entity Button (Opens Modal Dialog) ─────────────────
     TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.18f, 0.60f, 0.28f, 0.90f));
@@ -101,28 +102,32 @@ void SceneHierarchyPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             }
         }
 
-        // Group presets by category
-        TEMap<TEString, TEArray<EntityPreset>> categorizedPresets;
-        for (const auto &preset : ComponentRegistry::Get().GetEntityPresets())
+        // Group reflected ECS components by category (excluding internal components)
+        TEMap<TEString, TEArray<const ComponentMetadata *>> categorizedComponents;
+        for (const auto &[className, meta] : ComponentRegistry::Get().GetComponents())
         {
-            if (m_CreateModalSearchBar && !m_CreateModalSearchBar->Matches(preset.Name) &&
-                !m_CreateModalSearchBar->Matches(preset.Category))
+            if (meta.IsInternal || !meta.Factory)
+                continue;
+            const TEString &disp = meta.DisplayName.empty() ? meta.ClassName : meta.DisplayName;
+            TEString cat = meta.Category.empty() ? "General" : meta.Category;
+            if (m_CreateModalSearchBar && !m_CreateModalSearchBar->Matches(disp) &&
+                !m_CreateModalSearchBar->Matches(cat))
                 continue;
 
-            TEString cat = preset.Category.empty() ? "General" : preset.Category;
-            categorizedPresets[cat].push_back(preset);
+            categorizedComponents[cat].push_back(&meta);
         }
 
-        for (const auto &[category, presets] : categorizedPresets)
+        for (const auto &[category, comps] : categorizedComponents)
         {
             if (TimeGUI::TreeNodeEx(category.c_str(), TimeGUITreeNodeFlags_DefaultOpen))
             {
-                for (const auto &p : presets)
+                for (const ComponentMetadata *m : comps)
                 {
-                    bool isSelected = (m_SelectedPresetName == p.Name);
-                    if (TimeGUI::Selectable(("  " + p.Name).c_str(), isSelected))
+                    const TEString &disp = m->DisplayName.empty() ? m->ClassName : m->DisplayName;
+                    bool isSelected = (m_SelectedPresetName == disp);
+                    if (TimeGUI::Selectable(("  " + disp).c_str(), isSelected))
                     {
-                        m_SelectedPresetName = p.Name;
+                        m_SelectedPresetName = disp;
                     }
                 }
                 TimeGUI::TreePop();
@@ -171,11 +176,21 @@ void SceneHierarchyPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             }
             else
             {
-                for (const auto &preset : ComponentRegistry::Get().GetEntityPresets())
+                for (const auto &[className, meta] : ComponentRegistry::Get().GetComponents())
                 {
-                    if (preset.Name == m_SelectedPresetName)
+                    if (meta.IsInternal || !meta.Factory)
+                        continue;
+                    const TEString &disp = meta.DisplayName.empty() ? meta.ClassName : meta.DisplayName;
+                    if (disp == m_SelectedPresetName)
                     {
-                        auto cmd = CreateRef<CreateEntityCommand>(activeScene, preset.Name, preset.Create);
+                        auto factory = meta.Factory;
+                        auto cmd = CreateRef<CreateEntityCommand>(
+                            activeScene, disp,
+                            [factory](EntityID id, EntityManager *mgr)
+                            {
+                                if (mgr && factory)
+                                    factory(mgr, id);
+                            });
                         EditorCommandHistory::Get().ExecuteCommand(cmd);
                         editor->ClearSelection();
                         Entity e(cmd->GetCreatedEntityID(), &em);
@@ -284,24 +299,27 @@ void SceneHierarchyPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
                 TimeGUI::Separator();
 
-                TEMap<TEString, TEArray<EntityPreset>> categorizedPresets;
-                for (const auto &preset : ComponentRegistry::Get().GetEntityPresets())
+                TEMap<TEString, TEArray<const ComponentMetadata *>> categorizedComponents;
+                for (const auto &[className, meta] : ComponentRegistry::Get().GetComponents())
                 {
-                    TEString cat = preset.Category.empty() ? "General" : preset.Category;
-                    categorizedPresets[cat].Add(preset);
+                    if (meta.IsInternal || !meta.Factory)
+                        continue;
+                    TEString cat = meta.Category.empty() ? "General" : meta.Category;
+                    categorizedComponents[cat].Add(&meta);
                 }
 
-                for (const auto &[catName, presets] : categorizedPresets)
+                for (const auto &[catName, comps] : categorizedComponents)
                 {
                     if (TimeGUI::BeginMenu(catName.c_str()))
                     {
-                        for (const auto &preset : presets)
+                        for (const ComponentMetadata *m : comps)
                         {
-                            if (TimeGUI::MenuItem(preset.Name.c_str()))
+                            const TEString &disp = m->DisplayName.empty() ? m->ClassName : m->DisplayName;
+                            if (TimeGUI::MenuItem(disp.c_str()))
                             {
-                                Entity child = activeScene->CreateEntity(preset.Name);
-                                if (preset.Create)
-                                    preset.Create(child.GetID(), &em);
+                                Entity child = activeScene->CreateEntity(disp);
+                                if (m->Factory)
+                                    m->Factory(&em, child.GetID());
                                 activeScene->SetParent(child, s_ContextEntity);
                                 editor->ClearSelection();
                                 editor->SelectEntity(child);
@@ -354,7 +372,8 @@ void SceneHierarchyPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                     if (tc)
                     {
                         Entity folderParent = tc->Parent != 0 ? Entity(tc->Parent, &em) : Entity();
-                        auto childrenCopy = tc->Children;
+                        TEArray<EntityID> childrenCopy;
+                        TETransformHierarchyCollectChildren(em, s_ContextEntity.GetID(), childrenCopy);
                         for (EntityID childId : childrenCopy)
                         {
                             if (em.IsValid(childId))
@@ -374,21 +393,32 @@ void SceneHierarchyPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             if (TimeGUI::MenuItem("Duplicate Entity"))
             {
                 Entity dup = activeScene->CreateEntity(entityName + " (Copy)");
-                auto srcComps = em.GetAllComponents(s_ContextEntity.GetID());
-                for (auto *c : srcComps)
+                if (auto *srcTC = em.GetComponent<TransformComponent>(s_ContextEntity.GetID()))
                 {
-                    if (c && !c->GetClassName().empty())
+                    if (auto *dstTC = em.GetComponent<TransformComponent>(dup.GetID()))
                     {
-                        auto *meta = ComponentRegistry::Get().GetMetadata(c->GetClassName());
-                        if (meta && meta->Factory)
+                        dstTC->Transform = srcTC->Transform;
+                        dstTC->Transform.Position.x += 1.0f;
+                        dstTC->Transform.Position.y -= 1.0f;
+                    }
+                }
+                TEArray<ComponentID> srcCompIDs;
+                em.GetAllComponentIDs(s_ContextEntity.GetID(), srcCompIDs);
+                auto &registry = ComponentRegistry::Get();
+                for (size_t i = 0; i < srcCompIDs.Num(); ++i)
+                {
+                    const ComponentMetadata *meta = registry.GetMetadataByID(srcCompIDs[i]);
+                    if (!meta || !meta->Factory || meta->ClassName == "TagComponent" ||
+                        meta->ClassName == "TransformComponent")
+                        continue;
+                    void *srcRaw = em.GetComponentRaw(s_ContextEntity.GetID(), srcCompIDs[i]);
+                    void *dstRaw = meta->Factory(&em, dup.GetID());
+                    if (srcRaw && dstRaw)
+                    {
+                        for (const auto &prop : meta->Properties)
                         {
-                            auto *newComp = meta->Factory(&em, dup.GetID());
-                            if (newComp)
-                            {
-                                newComp->Transform = c->Transform;
-                                newComp->Transform.Position.x += 1.0f;
-                                newComp->Transform.Position.y -= 1.0f;
-                            }
+                            if (prop.SerializeFunc && prop.DeserializeFunc)
+                                prop.DeserializeFunc(dstRaw, prop.SerializeFunc(srcRaw));
                         }
                     }
                 }
@@ -457,7 +487,7 @@ void SceneHierarchyPanel::DrawEntityNode(EntityID entityID, EntityManager &em, T
     bool isSelected = canSelect && (editor->GetSelectedEntities().find(entity) != editor->GetSelectedEntities().end());
 
     auto *tc = em.GetComponent<TransformComponent>(entity);
-    bool hasChildren = tc && !tc->Children.empty();
+    bool hasChildren = tc && tc->HasChildren();
 
     TimeGUITreeNodeFlags flags = TimeGUITreeNodeFlags_OpenOnArrow | TimeGUITreeNodeFlags_SpanAvailWidth |
                                  TimeGUITreeNodeFlags_FramePadding | TimeGUITreeNodeFlags_AllowOverlap;
@@ -562,13 +592,14 @@ void SceneHierarchyPanel::DrawEntityNode(EntityID entityID, EntityManager &em, T
     {
         if (tc)
         {
-            for (EntityID childID : tc->Children)
-            {
-                if (em.IsValid(childID))
-                {
-                    DrawEntityNode(childID, em, editor, entityToDelete);
-                }
-            }
+            TETransformHierarchyForEachChild(em, entityID,
+                                             [&](EntityID childID)
+                                             {
+                                                 if (em.IsValid(childID))
+                                                 {
+                                                     DrawEntityNode(childID, em, editor, entityToDelete);
+                                                 }
+                                             });
         }
         TimeGUI::TreePop();
     }
@@ -643,7 +674,8 @@ bool SceneHierarchyPanel::OnShortcut(const TEString &shortcutId, TERef<EditorLay
                     if (tc)
                     {
                         Entity folderParent = tc->Parent != 0 ? Entity(tc->Parent, &em) : Entity();
-                        auto childrenCopy = tc->Children;
+                        TEArray<EntityID> childrenCopy;
+                        TETransformHierarchyCollectChildren(em, sel.GetID(), childrenCopy);
                         for (EntityID childId : childrenCopy)
                         {
                             if (em.IsValid(childId))

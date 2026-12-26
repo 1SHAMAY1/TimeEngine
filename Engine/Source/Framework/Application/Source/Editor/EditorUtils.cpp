@@ -567,9 +567,11 @@ void EditorUtils::DrawTransformGizmo(TimeGUIDrawList &dl, const TEVector2 &scree
     float armLength = 48.0f;
     float arrowHeadSize = 8.0f;
 
-    unsigned int redCol = isDragging ? 0xFFFF6666 : (isHovered ? 0xFFFF4444 : 0xFFEE3333);
-    unsigned int greenCol = isDragging ? 0xFF66FF66 : (isHovered ? 0xFF44FF44 : 0xFF33EE33);
-    unsigned int centerCol = 0xFFFFFFFF;
+    unsigned int redCol = isDragging ? TIMEGUI_COL32(255, 102, 102, 255)
+                                     : (isHovered ? TIMEGUI_COL32(255, 68, 68, 255) : TIMEGUI_COL32(238, 51, 51, 255));
+    unsigned int greenCol = isDragging ? TIMEGUI_COL32(102, 255, 102, 255)
+                                       : (isHovered ? TIMEGUI_COL32(68, 255, 68, 255) : TIMEGUI_COL32(51, 238, 51, 255));
+    unsigned int centerCol = TIMEGUI_COL32(255, 255, 255, 255);
 
     dl.AddCircleFilled(screenPos, 4.0f, centerCol);
 
@@ -2056,6 +2058,338 @@ bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyVal
     if (changed && outDirty)
         *outDirty = true;
 
+    return changed;
+}
+
+bool EditorUtils::DrawPropertySpecEditor(const TEString &id, TEPropertySpec &spec, TEMemberModifiers modifiers,
+                                         const TEArray<TEString> *conditionCandidates,
+                                         const TEArray<TEString> *onRepCandidates)
+{
+    bool changed = false;
+    TimeGUI::PushID(id.c_str());
+
+    // 1. Presentation
+    TimeGUI::TextDisabled("Presentation");
+    if (TimeGUI::InputTextWithHint("Display Name##dn", "Override display name...", spec.DisplayName))
+        changed = true;
+    if (TimeGUI::InputTextWithHint("Category##cat", "e.g. Combat|Stats|Health", spec.Category))
+        changed = true;
+    if (TimeGUI::InputTextWithHint("Tooltip##tt", "Designer hover tooltip...", spec.Tooltip))
+        changed = true;
+
+    // 2. Editability & Edit Condition
+    TimeGUI::Separator();
+    TimeGUI::TextDisabled("Editability & Condition");
+    bool isReadOnly = (spec.Editability == TEPropertyEditability::ReadOnly);
+    if (TimeGUI::Checkbox("Read Only##ro", &isReadOnly))
+    {
+        spec.Editability = isReadOnly ? TEPropertyEditability::ReadOnly : TEPropertyEditability::EditAnywhere;
+        changed = true;
+    }
+
+    if (TimeGUI::InputTextWithHint("Edit Condition##ec", "e.g. bUseShield && !bLocked", spec.EditCondition))
+    {
+        if (spec.EditCondition.IsEmpty())
+            spec.EditConditionHides = false;
+        changed = true;
+    }
+    if (conditionCandidates && !conditionCandidates->IsEmpty())
+    {
+        if (TimeGUI::BeginCombo("Pick Condition##ecpick", "Insert bool var/func..."))
+        {
+            for (size_t i = 0; i < conditionCandidates->Num(); ++i)
+            {
+                const TEString &cand = (*conditionCandidates)[i];
+                if (TimeGUI::Selectable(cand.c_str(), spec.EditCondition == cand))
+                {
+                    spec.EditCondition = cand;
+                    changed = true;
+                }
+            }
+            TimeGUI::EndCombo();
+        }
+    }
+    if (!spec.EditCondition.IsEmpty())
+    {
+        if (TimeGUI::Checkbox("Hide When False (EditConditionHides)##ech", &spec.EditConditionHides))
+            changed = true;
+    }
+
+    // 3. Persistence (mutually exclusive)
+    TimeGUI::Separator();
+    TimeGUI::TextDisabled("Persistence");
+    const char *kPersistLabels[] = {"Default (Serialized)", "Transient", "Config"};
+    int persistIdx = static_cast<int>(spec.Persistence);
+    if (TimeGUI::BeginCombo("Persistence##pers", kPersistLabels[persistIdx]))
+    {
+        for (int p = 0; p < 3; ++p)
+        {
+            if (TimeGUI::Selectable(kPersistLabels[p], persistIdx == p))
+            {
+                spec.Persistence = static_cast<TEPropertyPersistence>(p);
+                changed = true;
+            }
+        }
+        TimeGUI::EndCombo();
+    }
+
+    // 4. Replication (hidden/disabled for static variables)
+    TimeGUI::Separator();
+    TimeGUI::TextDisabled("Replication");
+    if (modifiers.IsStatic())
+    {
+        TimeGUI::TextDisabled("Static variables cannot be replicated.");
+        spec.RepType = TEPropertyRepType::None;
+        spec.RepMethod = TEPropertyRepMethod::Everyone;
+        spec.OnRepFunc.Clear();
+        spec.InitialOnly = false;
+        spec.Reliability = TENetReliability::Reliable;
+    }
+    else
+    {
+        const char *kRepTypeLabels[] = {"Not Replicated", "Replicated", "OnRep Callback"};
+        int repTypeIdx = static_cast<int>(spec.RepType);
+        if (TimeGUI::BeginCombo("Replication Type##rt", kRepTypeLabels[repTypeIdx]))
+        {
+            for (int r = 0; r < 3; ++r)
+            {
+                if (TimeGUI::Selectable(kRepTypeLabels[r], repTypeIdx == r))
+                {
+                    spec.RepType = static_cast<TEPropertyRepType>(r);
+                    if (spec.RepType == TEPropertyRepType::None)
+                    {
+                        spec.RepMethod = TEPropertyRepMethod::Everyone;
+                        spec.OnRepFunc.Clear();
+                        spec.InitialOnly = false;
+                        spec.Reliability = TENetReliability::Reliable;
+                    }
+                    else if (spec.RepType == TEPropertyRepType::Replicated)
+                    {
+                        spec.OnRepFunc.Clear();
+                    }
+                    changed = true;
+                }
+            }
+            TimeGUI::EndCombo();
+        }
+
+        if (spec.RepType == TEPropertyRepType::OnRep)
+        {
+            if (TimeGUI::InputTextWithHint("OnRep Function##onrep", "OnRep_MyVar", spec.OnRepFunc))
+                changed = true;
+            if (onRepCandidates && !onRepCandidates->IsEmpty())
+            {
+                if (TimeGUI::BeginCombo("Pick OnRep##onreppick", "Select callback..."))
+                {
+                    for (size_t i = 0; i < onRepCandidates->Num(); ++i)
+                    {
+                        const TEString &fn = (*onRepCandidates)[i];
+                        if (TimeGUI::Selectable(fn.c_str(), spec.OnRepFunc == fn))
+                        {
+                            spec.OnRepFunc = fn;
+                            changed = true;
+                        }
+                    }
+                    TimeGUI::EndCombo();
+                }
+            }
+        }
+
+        if (spec.RepType != TEPropertyRepType::None)
+        {
+            const char *kMethodLabels[] = {"Everyone", "RepOwnerOnly", "SimulatedOnly", "ServerOnly"};
+            int methodIdx = static_cast<int>(spec.RepMethod);
+            if (TimeGUI::BeginCombo("Replication Method##rm", kMethodLabels[methodIdx]))
+            {
+                for (int m = 0; m < 4; ++m)
+                {
+                    if (TimeGUI::Selectable(kMethodLabels[m], methodIdx == m))
+                    {
+                        spec.RepMethod = static_cast<TEPropertyRepMethod>(m);
+                        if (spec.RepMethod == TEPropertyRepMethod::ServerOnly)
+                        {
+                            spec.InitialOnly = false;
+                            spec.Reliability = TENetReliability::Reliable;
+                        }
+                        changed = true;
+                    }
+                }
+                TimeGUI::EndCombo();
+            }
+
+            if (spec.RepMethod != TEPropertyRepMethod::ServerOnly)
+            {
+                if (TimeGUI::Checkbox("Initial Only##init", &spec.InitialOnly))
+                    changed = true;
+
+                const char *kRelLabels[] = {"Reliable", "Unreliable"};
+                int relIdx = static_cast<int>(spec.Reliability);
+                if (TimeGUI::BeginCombo("Reliability##rel", kRelLabels[relIdx]))
+                {
+                    for (int rl = 0; rl < 2; ++rl)
+                    {
+                        if (TimeGUI::Selectable(kRelLabels[rl], relIdx == rl))
+                        {
+                            spec.Reliability = static_cast<TENetReliability>(rl);
+                            changed = true;
+                        }
+                    }
+                    TimeGUI::EndCombo();
+                }
+            }
+        }
+    }
+
+    TEString err;
+    if (!TEValidatePropertySpec(spec, modifiers, &err))
+    {
+        TimeGUI::TextColored(TEColor(1.0f, 0.35f, 0.35f, 1.0f), "%s", err.c_str());
+    }
+
+    TimeGUI::PopID();
+    return changed;
+}
+
+bool EditorUtils::DrawFunctionSpecEditor(const TEString &id, TEFunctionSpec &spec, TEMemberModifiers modifiers)
+{
+    bool changed = false;
+    TimeGUI::PushID(id.c_str());
+
+    // 1. Presentation
+    TimeGUI::TextDisabled("Presentation");
+    if (TimeGUI::InputTextWithHint("Display Name##fdn", "Override display name...", spec.DisplayName))
+        changed = true;
+    if (TimeGUI::InputTextWithHint("Category##fcat", "e.g. Combat|Actions", spec.Category))
+        changed = true;
+    if (TimeGUI::InputTextWithHint("Tooltip##ftt", "Function hover tooltip...", spec.Tooltip))
+        changed = true;
+
+    // 2. Execution Flow
+    TimeGUI::Separator();
+    TimeGUI::TextDisabled("Execution Flow");
+    bool isPure = (spec.ExecFlags & TEFuncExec_Pure) != 0;
+    bool isMultiOut = (spec.ExecFlags & TEFuncExec_MultiOut) != 0;
+    bool isAsync = (spec.ExecFlags & TEFuncExec_Async) != 0;
+
+    if (TimeGUI::Checkbox("Pure##fpure", &isPure))
+    {
+        if (isPure)
+        {
+            spec.ExecFlags = TEFuncExec_Pure;
+            spec.Net.SetCallWire(TEFunctionCallWire::Unset);
+            spec.Net.SetReliability(TENetReliability::Reliable);
+        }
+        else
+        {
+            spec.ExecFlags &= static_cast<uint8_t>(~TEFuncExec_Pure);
+        }
+        changed = true;
+    }
+    if (!isPure)
+    {
+        if (TimeGUI::Checkbox("MultiOut##fmulti", &isMultiOut))
+        {
+            if (isMultiOut)
+            {
+                spec.ExecFlags |= TEFuncExec_MultiOut;
+                spec.Net.SetCallWire(TEFunctionCallWire::Unset);
+                spec.Net.SetReliability(TENetReliability::Reliable);
+            }
+            else
+            {
+                spec.ExecFlags &= static_cast<uint8_t>(~TEFuncExec_MultiOut);
+            }
+            changed = true;
+        }
+        if (TimeGUI::Checkbox("Async##fasync", &isAsync))
+        {
+            if (isAsync)
+            {
+                spec.ExecFlags |= TEFuncExec_Async;
+                spec.Net.SetCallWire(TEFunctionCallWire::Unset);
+                spec.Net.SetReliability(TENetReliability::Reliable);
+            }
+            else
+            {
+                spec.ExecFlags &= static_cast<uint8_t>(~TEFuncExec_Async);
+            }
+            changed = true;
+        }
+    }
+
+    // 3. Call Wire (RPC) — only when non-static, non-Pure, non-MultiOut, non-Async
+    TimeGUI::Separator();
+    TimeGUI::TextDisabled("Network Call Wire & Authority");
+    const bool rpcAllowed = !modifiers.IsStatic() && (spec.ExecFlags == TEFuncExec_None);
+    if (rpcAllowed)
+    {
+        const char *kWireLabels[] = {"(Local Call)", "Server", "Client", "Multicast"};
+        int wireIdx = static_cast<int>(spec.Net.GetCallWire());
+        if (TimeGUI::BeginCombo("Call Wire##fwire", kWireLabels[wireIdx]))
+        {
+            for (int w = 0; w < 4; ++w)
+            {
+                if (TimeGUI::Selectable(kWireLabels[w], wireIdx == w))
+                {
+                    spec.Net.SetCallWire(static_cast<TEFunctionCallWire>(w));
+                    if (!spec.Net.HasCallWire())
+                        spec.Net.SetReliability(TENetReliability::Reliable);
+                    changed = true;
+                }
+            }
+            TimeGUI::EndCombo();
+        }
+
+        if (spec.Net.HasCallWire())
+        {
+            const char *kRelLabels[] = {"Reliable", "Unreliable"};
+            int relIdx = static_cast<int>(spec.Net.GetReliability());
+            if (TimeGUI::BeginCombo("Reliability##frel", kRelLabels[relIdx]))
+            {
+                for (int rl = 0; rl < 2; ++rl)
+                {
+                    if (TimeGUI::Selectable(kRelLabels[rl], relIdx == rl))
+                    {
+                        spec.Net.SetReliability(static_cast<TENetReliability>(rl));
+                        changed = true;
+                    }
+                }
+                TimeGUI::EndCombo();
+            }
+        }
+    }
+    else
+    {
+        TimeGUI::TextDisabled("RPC Call Wire unavailable for static/Pure/MultiOut/Async functions.");
+    }
+
+    // 4. Authority Guard
+    const char *kGuardLabels[] = {"(Unrestricted)", "ServerOnly", "LocalOnly"};
+    int guardIdx = static_cast<int>(spec.Net.GetAuthorityGuard());
+    if (TimeGUI::BeginCombo("Authority Guard##fguard", kGuardLabels[guardIdx]))
+    {
+        for (int g = 0; g < 3; ++g)
+        {
+            if (g == 1 && (spec.Net.IsClient() || spec.Net.IsMulticast()))
+                continue;
+            if (g == 2 && (spec.Net.IsServer() || spec.Net.IsMulticast()))
+                continue;
+            if (TimeGUI::Selectable(kGuardLabels[g], guardIdx == g))
+            {
+                spec.Net.SetAuthorityGuard(static_cast<TEFunctionAuthorityGuard>(g));
+                changed = true;
+            }
+        }
+        TimeGUI::EndCombo();
+    }
+
+    TEString err;
+    if (!TEValidateFunctionSpec(spec, modifiers, &err))
+    {
+        TimeGUI::TextColored(TEColor(1.0f, 0.35f, 0.35f, 1.0f), "%s", err.c_str());
+    }
+
+    TimeGUI::PopID();
     return changed;
 }
 

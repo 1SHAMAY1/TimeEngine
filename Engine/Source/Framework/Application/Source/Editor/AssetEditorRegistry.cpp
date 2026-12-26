@@ -94,14 +94,7 @@ TERef<AssetEditor> AssetEditorRegistry::GetEditorForPath(const TEString &path)
         TEString assetType = ReadAssetTypeHeader(path);
         if (!assetType.IsEmpty())
         {
-            if (auto ed = GetEditor(assetType))
-                return ed;
-            TELockGuard<TEMutex> lock(s_AssetEditorRegistryMutex);
-            for (const auto &pair : GetEditorsMap())
-            {
-                if (pair.second && AssetRegistry::AreAssetTypesEquivalent(pair.first, assetType))
-                    return pair.second;
-            }
+            return GetEditor(assetType);
         }
         return nullptr;
     }
@@ -200,8 +193,6 @@ bool AssetEditorRegistry::DrawAssetIcon(const TEString &assetType, const TEVecto
     return false;
 }
 
-static TEMap<TEString, TERef<Asset>> s_InMemoryAssetCache;
-
 class AssetTabSavable : public ISavable
 {
 public:
@@ -246,8 +237,7 @@ public:
             fallbackTab.Title = GetSavableDisplayName();
             fallbackTab.AssetPath = m_Path;
             fallbackTab.Type = m_Type;
-            if (auto *cached = s_InMemoryAssetCache.Find(m_Path); cached && *cached)
-                fallbackTab.LoadedAsset = *cached;
+            fallbackTab.LoadedAssetHandle = AssetRegistry::Exists(m_Path) ? AssetRegistry::RegisterPath(m_Path) : NullAssetHandle;
 
             if (editor->SaveTab(fallbackTab))
             {
@@ -256,10 +246,13 @@ public:
             }
         }
 
-        auto *cached = s_InMemoryAssetCache.Find(m_Path);
-        if (cached && *cached)
+        if (AssetRegistry::Exists(m_Path))
         {
-            (*cached)->SaveToFile(m_Path);
+            AssetHandle h = AssetRegistry::RegisterPath(m_Path);
+            if (AssetWorld::Get().HasAssetEntity(h))
+            {
+                AssetSaveSystem::Save(AssetWorld::Get(), h, m_Path);
+            }
         }
         m_IsDirty = false;
         return true;
@@ -293,13 +286,7 @@ void AssetEditorRegistry::OpenAsset(const TEString &assetPath, const TEString &e
     tab.Title = filename;
     tab.AssetPath = assetPath;
     tab.Type = assetType;
-
-    // Check if an in-memory modified version is already cached
-    auto *cached = s_InMemoryAssetCache.Find(assetPath);
-    if (cached && *cached)
-    {
-        tab.LoadedAsset = *cached;
-    }
+    tab.LoadedAssetHandle = AssetRegistry::RegisterPath(assetPath);
 
     auto savable = EditorSaveManager::FindSavable(assetPath);
     if (!savable)
@@ -323,10 +310,8 @@ void AssetEditorRegistry::CloseAsset(const TEString &assetPath)
         }
     }
 
-    // Only unregister and evict from cache if NOT dirty
     if (!IsAssetDirty(assetPath))
     {
-        s_InMemoryAssetCache.Remove(assetPath);
         EditorSaveManager::UnregisterSavable(assetPath);
     }
 }
@@ -349,7 +334,6 @@ void AssetEditorRegistry::MarkAssetDirty(const TEString &assetPath, bool dirty)
 
     if (!dirty)
     {
-        // Check if tab is currently closed, if so, clean up from cache
         bool isTabOpen = false;
         for (const auto &t : GetOpenTabs())
         {
@@ -361,7 +345,6 @@ void AssetEditorRegistry::MarkAssetDirty(const TEString &assetPath, bool dirty)
         }
         if (!isTabOpen)
         {
-            s_InMemoryAssetCache.Remove(assetPath);
             EditorSaveManager::UnregisterSavable(assetPath);
         }
     }
@@ -465,10 +448,6 @@ void AssetEditorRegistry::OnTimeGUIRender()
                 {
                     EditorSaveManager::SetActiveSavable(savable);
                 }
-                else if (tab.LoadedAsset)
-                {
-                    EditorSaveManager::SetActiveSavable(tab.LoadedAsset);
-                }
             }
 
             if (isDirty)
@@ -489,10 +468,6 @@ void AssetEditorRegistry::OnTimeGUIRender()
             if (editor)
             {
                 editor->DrawEditor(tab);
-                if (tab.LoadedAsset)
-                {
-                    s_InMemoryAssetCache[tab.AssetPath] = tab.LoadedAsset;
-                }
             }
             else
             {

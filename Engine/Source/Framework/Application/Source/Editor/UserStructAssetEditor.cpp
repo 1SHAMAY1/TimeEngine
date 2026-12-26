@@ -2,27 +2,38 @@
 #include "UserStructAssetEditor.hpp"
 #include "UserStructAsset.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
+#include "AssetSystems.hpp"
+#include "AssetWorld.hpp"
 #include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
+#include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
 
 void UserStructAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto structAsset = DynamicCastRef<UserStructAsset>(tab.LoadedAsset);
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    UserStructAsset *structAsset = world.GetData<UserStructAsset>(tab.LoadedAssetHandle);
     if (!structAsset)
     {
-        structAsset = CreateRef<UserStructAsset>();
-        structAsset->LoadFromFile(tab.AssetPath);
-        tab.LoadedAsset = structAsset;
+        if (TEFileSystem::Exists(tab.AssetPath))
+            AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "UserStruct");
+        else
+            AssetLoadSystem::CreateDefault(world, tab.LoadedAssetHandle, "UserStruct", tab.AssetPath.GetStem(),
+                                           tab.AssetPath);
+        structAsset = world.GetData<UserStructAsset>(tab.LoadedAssetHandle);
     }
     if (!structAsset)
         return;
 
-    TimeGUI::TextColored(TEColor(0.30f, 0.65f, 0.98f, 1.0f), "User Struct: %s", structAsset->GetName().c_str());
+    TimeGUI::TextColored(TEColor(0.30f, 0.65f, 0.98f, 1.0f), "User Struct: %s", structAsset->Name.c_str());
     TimeGUI::SameLine();
     if (EditorUtils::SuccessIconButton("Save Struct", "UI/SaveIcon"))
     {
-        if (structAsset->SaveToFile(tab.AssetPath))
+        if (AssetSaveSystem::Save(world, tab.LoadedAssetHandle, tab.AssetPath))
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
     }
 
@@ -59,16 +70,16 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::Separator();
 
-    auto &fields = structAsset->GetFields();
+    auto &fields = structAsset->Fields;
     TimeGUI::Text("Fields (%zu):", fields.Num());
 
-    int removeIdx = -1;
+    int32 removeIdx = -1;
     bool modified = false;
 
     for (size_t i = 0; i < fields.Num(); ++i)
     {
         UserStructField &f = fields[i];
-        TEString rowId = TEString::FromInt(static_cast<int>(i));
+        TEString rowId = TEString::FromInt(TECast<int32>(i));
         TimeGUI::PushID(rowId.c_str());
 
         // Header row: Name | Type + Container (+ Map Key) | Delete
@@ -89,7 +100,7 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
         TimeGUI::SameLine();
         if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
         {
-            removeIdx = static_cast<int>(i);
+            removeIdx = TECast<int32>(i);
             modified = true;
         }
 
@@ -97,13 +108,33 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
         TimeGUI::Indent(16.0f);
         if (EditorUtils::DrawPropertyValueEditor("Default##def_" + rowId, f.DefaultValue, &modified))
             modified = true;
+        if (TimeGUI::TreeNodeEx(("Metadata##meta_" + rowId).c_str()))
+        {
+            TEArray<TEString> boolCandidates;
+            for (size_t c = 0; c < fields.Num(); ++c)
+            {
+                if (c != i && fields[c].TypeName.Equals("Bool", ESearchCase::IgnoreCase))
+                    boolCandidates.Add(fields[c].Name);
+            }
+            TEPropertySpec tempSpec = f.RareSpec ? *f.RareSpec : TEPropertySpec{};
+            if (EditorUtils::DrawPropertySpecEditor("StructSpec_" + rowId, tempSpec, TEMemberModifiers::Public(),
+                                                    &boolCandidates))
+            {
+                if (tempSpec.IsDefault())
+                    f.RareSpec.Reset();
+                else
+                    f.EnsureSpec() = tempSpec;
+                modified = true;
+            }
+            TimeGUI::TreePop();
+        }
         TimeGUI::Unindent(16.0f);
 
         TimeGUI::PopID();
     }
 
     if (removeIdx >= 0)
-        structAsset->RemoveField(static_cast<size_t>(removeIdx));
+        structAsset->RemoveField(TECast<size_t>(removeIdx));
 
     if (modified)
     {

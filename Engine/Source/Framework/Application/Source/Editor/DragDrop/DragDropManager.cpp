@@ -223,13 +223,14 @@ TEArray<uint8_t> DragDropManager::EncodeStringArray(const TEArray<TEString> &str
 
     for (size_t i = 0; i < strings.Size(); ++i)
     {
-        uint32_t len = (uint32_t)strings[i].Length();
+        const TEString &s = strings[i];
+        uint32_t len = (uint32_t)s.Length();
         memcpy(buffer.GetData() + offset, &len, sizeof(uint32_t));
         offset += sizeof(uint32_t);
 
         if (len > 0)
         {
-            memcpy(buffer.GetData() + offset, strings[i].c_str(), len);
+            memcpy(buffer.GetData() + offset, s.c_str(), len);
             offset += len;
         }
     }
@@ -264,7 +265,7 @@ TEArray<TEString> DragDropManager::DecodeStringArray(const void *data, size_t si
 
         TEString s((const char *)data + offset, len);
         offset += len;
-        result.Add(s);
+        result.Add(TEMove(s));
     }
 
     return result;

@@ -2,6 +2,8 @@
 #include "AudioBusAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "AssetRegistry.hpp"
+#include "AssetSystems.hpp"
+#include "AssetWorld.hpp"
 #include "Audio/AudioEngine.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorUtils.hpp"
@@ -20,20 +22,26 @@ void AudioBusAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) c
 
 void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto busAsset = DynamicCastRef<AudioBusAsset>(tab.LoadedAsset);
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    AudioBusAsset *busAsset = world.GetData<AudioBusAsset>(tab.LoadedAssetHandle);
     if (!busAsset)
     {
-        busAsset = CreateRef<AudioBusAsset>();
         if (TEFileSystem::Exists(tab.AssetPath))
-            busAsset->LoadFromFile(tab.AssetPath);
+        {
+            AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "AudioBusAsset");
+        }
         else
         {
             TEString stem = tab.AssetPath.GetStem();
-            busAsset->SetName(stem.IsEmpty() ? "NewAudioBus" : stem);
-            busAsset->BusName = stem.IsEmpty() ? "NewAudioBus" : stem;
-            busAsset->ParentBusName = "Master";
+            AssetLoadSystem::CreateDefault(world, tab.LoadedAssetHandle, "AudioBusAsset",
+                                           stem.IsEmpty() ? "NewAudioBus" : stem, tab.AssetPath);
         }
-        tab.LoadedAsset = busAsset;
+        busAsset = world.GetData<AudioBusAsset>(tab.LoadedAssetHandle);
+        if (!busAsset)
+            return;
         AudioEngine::RegisterBus(busAsset->BusName, busAsset->ParentBusName, busAsset->Volume, busAsset->Pitch,
                                  busAsset->bMuted, busAsset->bSolo, busAsset->MaxConcurrentVoices,
                                  busAsset->DuckingTargetBus, busAsset->DuckingAmount);
@@ -44,7 +52,7 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     TimeGUI::TextDisabled("(%s)", tab.AssetPath.GetFilename().c_str());
 
-    float availHeader = TimeGUI::GetContentRegionAvail().x;
+    float32 availHeader = TimeGUI::GetContentRegionAvail().x;
     if (availHeader > 246.0f)
         TimeGUI::SameLine(TimeGUI::GetCursorPosX() + availHeader - 238.0f);
     if (EditorUtils::PrimaryIconButton("Test Bus", "Playback/PlayButtonIcon", TEVector2(102.0f, 24.0f)))
@@ -55,18 +63,18 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
                                  busAsset->bMuted, busAsset->bSolo, busAsset->MaxConcurrentVoices,
                                  busAsset->DuckingTargetBus, busAsset->DuckingAmount);
 
-        float gain = AudioEngine::GetEffectiveBusGain(busAsset->BusName);
-        float pitch = AudioEngine::GetEffectiveBusPitch(busAsset->BusName);
-        const uint32_t sampleRate = 44100;
-        const uint32_t frameCount = sampleRate / 3; // ~0.33s audition tone
-        TEArray<float> pcm;
+        float32 gain = AudioEngine::GetEffectiveBusGain(busAsset->BusName);
+        float32 pitch = AudioEngine::GetEffectiveBusPitch(busAsset->BusName);
+        const uint32 sampleRate = 44100;
+        const uint32 frameCount = sampleRate / 3; // ~0.33s audition tone
+        TEArray<float32> pcm;
         pcm.Resize(frameCount * 2);
-        float freq = 440.0f * pitch;
-        for (uint32_t i = 0; i < frameCount; ++i)
+        float32 freq = 440.0f * pitch;
+        for (uint32 i = 0; i < frameCount; ++i)
         {
-            float t = static_cast<float>(i) / static_cast<float>(sampleRate);
-            float env = 1.0f - (static_cast<float>(i) / static_cast<float>(frameCount));
-            float s = Sin(2.0f * 3.14159265f * freq * t) * 0.25f * gain * env;
+            float32 t = TECast<float32>(i) / TECast<float32>(sampleRate);
+            float32 env = 1.0f - (TECast<float32>(i) / TECast<float32>(frameCount));
+            float32 s = Sin(2.0f * 3.14159265f * freq * t) * 0.25f * gain * env;
             pcm[i * 2] = s;
             pcm[i * 2 + 1] = s;
         }
@@ -76,12 +84,12 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     if (EditorUtils::SuccessIconButton("Save (Ctrl+S)", "UI/SaveIcon", TEVector2(126.0f, 24.0f)))
     {
-        busAsset->SaveToFile(tab.AssetPath);
+        AssetSaveSystem::Save(world, tab.LoadedAssetHandle, tab.AssetPath);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
     }
 
-    const float fieldStartX = 140.0f;
-    const float fieldWidth = Max(120.0f, TimeGUI::GetContentRegionAvail().x - fieldStartX - 16.0f);
+    const float32 fieldStartX = 140.0f;
+    const float32 fieldWidth = Max(120.0f, TimeGUI::GetContentRegionAvail().x - fieldStartX - 16.0f);
     bool dirty = false;
 
     // ── Bus Identity & Routing ───────────────────────────────────────────────
@@ -115,7 +123,7 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
             TEArray<TEString> busFiles = TEFileSystem::GetFiles(assetDir, ".teasset", true);
             for (const auto &filePath : busFiles)
             {
-                if (!AssetRegistry::MatchesAssetType(filePath, "AudioBus"))
+                if (!AssetRegistry::MatchesAssetType(filePath, "AudioBusAsset"))
                     continue;
                 TEString stem = filePath.GetStem();
                 if (stem == busAsset->BusName || stem == "Master")
@@ -153,13 +161,17 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
         cfg.InitialDirectory = Project::GetAssetDirectory();
         cfg.FilterExtension = ".teasset";
         cfg.AllowFilenameInput = false;
+        AssetHandle handle = tab.LoadedAssetHandle;
         TEString assetPath = tab.AssetPath;
         EditorUtils::OpenFileBrowser(cfg,
-                                     [busAsset, assetPath](const TEString &selectedPath)
+                                     [handle, assetPath](const TEString &selectedPath)
                                      {
-                                         busAsset->ParentBusPath = selectedPath;
-                                         busAsset->ParentBusName = selectedPath.GetStem();
-                                         AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+                                         if (auto *b = AssetWorld::Get().GetData<AudioBusAsset>(handle))
+                                         {
+                                             b->ParentBusPath = selectedPath;
+                                             b->ParentBusName = selectedPath.GetStem();
+                                             AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+                                         }
                                      });
     }
 
@@ -220,7 +232,7 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::Text("Effective Gain");
     TimeGUI::SameLine();
     TimeGUI::SetCursorPosX(fieldStartX);
-    float effGain = AudioEngine::GetEffectiveBusGain(busAsset->BusName);
+    float32 effGain = AudioEngine::GetEffectiveBusGain(busAsset->BusName);
     TimeGUI::TextColored(TEColor(0.3f, 0.9f, 0.5f, 1.0f), "%.2f", effGain);
 
     // ── Voice Cap & Ducking ──────────────────────────────────────────────────
@@ -273,7 +285,7 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
             TEArray<TEString> busFiles = TEFileSystem::GetFiles(assetDir, ".teasset", true);
             for (const auto &filePath : busFiles)
             {
-                if (AssetRegistry::MatchesAssetType(filePath, "AudioBus"))
+                if (AssetRegistry::MatchesAssetType(filePath, "AudioBusAsset"))
                     offerDuckBus(filePath.GetStem());
             }
         }

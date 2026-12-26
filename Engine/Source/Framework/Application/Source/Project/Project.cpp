@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "Project/Project.hpp"
+#include "Application.hpp"
 #include "Log.h"
 #include "Project/ProjectSerializer.hpp"
 
@@ -80,6 +81,20 @@ bool Project::LoadProjectSettings()
                                       }
                                       return true;
                                   });
+    }
+
+    // If the window/graphics context is already initialized (e.g. --api CLI override or active session),
+    // do not flip RendererContext::s_API mid-session as that mismatches the live swapchain/device.
+    if (Application::HasInstance() && Application::Get().HasWindow())
+    {
+        if (configuredAPI != GraphicsAPI::None && configuredAPI != RendererContext::GetAPI())
+        {
+            TE_CORE_WARN("Project '{0}' configures GraphicsAPI '{1}', but active renderer is already initialized as "
+                         "'{2}'. Keeping active renderer for this session.",
+                         GetProjectDirectory().c_str(), RendererContext::APIToString(configuredAPI).c_str(),
+                         RendererContext::APIToString(RendererContext::GetAPI()).c_str());
+        }
+        return true;
     }
 
     // 1. Check if configured API is valid and supported in this build

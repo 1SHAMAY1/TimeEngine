@@ -9,7 +9,7 @@ public:
     AudioBusAssetEditor() = default;
     virtual ~AudioBusAssetEditor() override = default;
 
-    virtual TEString GetAssetType() const override { return "AudioBus"; }
+    virtual TEString GetAssetType() const override { return "AudioBusAsset"; }
     virtual TEString GetAssetCategory() const override { return "Audio"; }
     virtual TEString GetAssetDescription() const override
     {

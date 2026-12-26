@@ -28,7 +28,7 @@ TERef<UIAsset> UIAssetEditor::GetOrLoadAsset(EditorTab &tab)
     return asset;
 }
 
-Asset *UIAssetEditor::GetClassDefaultsAsset(EditorTab &tab)
+void *UIAssetEditor::GetClassDefaultsData(EditorTab &tab)
 {
     TERef<UIAsset> asset = GetOrLoadAsset(tab);
     return asset.get();
@@ -159,12 +159,15 @@ void UIAssetEditor::OnDrawMiddleBottom(EditorTab &tab, DualViewTabState &state)
             EntityID rootId = container.GetRootID();
             if (rootId != 0)
             {
-                TEArray<TComponent *> comps = em->GetAllComponents(rootId);
-                for (size_t ci = 0; ci < comps.Num(); ++ci)
+                TEArray<ComponentID> compIDs;
+                em->GetAllComponentIDs(rootId, compIDs);
+                auto &compReg = ComponentRegistry::Get();
+                for (size_t ci = 0; ci < compIDs.Num(); ++ci)
                 {
-                    if (!comps[ci])
+                    const ComponentMetadata *meta = compReg.GetMetadataByID(compIDs[ci]);
+                    if (!meta)
                         continue;
-                    TEString compName = comps[ci]->GetClassName();
+                    const TEString &compName = meta->ClassName;
                     if (const TEClass *cls = TEReflectionRegistry::Get().FindClass(compName))
                     {
                         const auto &props = cls->GetProperties();

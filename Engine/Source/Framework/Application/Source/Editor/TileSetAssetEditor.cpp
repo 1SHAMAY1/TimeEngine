@@ -1,6 +1,9 @@
 #include "PreRequisites.h"
 #include "TileSetAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
+#include "AssetSystems.hpp"
+#include "AssetWorld.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "AssetManager.hpp"
 #include "EditorUtils.hpp"
@@ -36,7 +39,7 @@ void TileSetAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) co
     */
 }
 
-TEVector4 TileSetAssetEditor::GetLiveTileUV(const TERef<TileSetAsset> &tileset, const TileSetEntry &entry) const
+TEVector4 TileSetAssetEditor::GetLiveTileUV(const TileSetAsset *tileset, const TileSetEntry &entry) const
 {
     if (const auto *anim = tileset->FindAnimatedTile(entry.TileID))
     {
@@ -54,7 +57,7 @@ TEVector4 TileSetAssetEditor::GetLiveTileUV(const TERef<TileSetAsset> &tileset, 
     return entry.UVRect;
 }
 
-void TileSetAssetEditor::DrawTileThumbnail(const TERef<TileSetAsset> &tileset, int tileID, const TEVector2 &size) const
+void TileSetAssetEditor::DrawTileThumbnail(const TileSetAsset *tileset, int32 tileID, const TEVector2 &size) const
 {
     const auto *tile = tileset->FindTile(tileID);
     uintptr_t texID = m_CachedAtlasTexture ? static_cast<uintptr_t>(m_CachedAtlasTexture->GetRendererID()) : 0;
@@ -74,12 +77,18 @@ void TileSetAssetEditor::DrawTileThumbnail(const TERef<TileSetAsset> &tileset, i
 
 void TileSetAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto tileset = DynamicCastRef<TileSetAsset>(tab.LoadedAsset);
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    TileSetAsset *tileset = world.GetData<TileSetAsset>(tab.LoadedAssetHandle);
     if (!tileset)
     {
-        tileset = CreateRef<TileSetAsset>(tab.Title);
-        tileset->LoadFromFile(tab.AssetPath);
-        tab.LoadedAsset = tileset;
+        if (TEFileSystem::Exists(tab.AssetPath))
+            AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "TileSetAsset");
+        else
+            AssetLoadSystem::CreateDefault(world, tab.LoadedAssetHandle, "TileSetAsset", tab.Title, tab.AssetPath);
+        tileset = world.GetData<TileSetAsset>(tab.LoadedAssetHandle);
     }
 
     if (!tileset)
@@ -108,7 +117,7 @@ void TileSetAssetEditor::DrawEditor(EditorTab &tab)
         TimeGUI::SameLine(TimeGUI::GetCursorPosX() + availSaveW - 114.0f);
     if (EditorUtils::SuccessIconButton("Save Asset", "UI/SaveIcon", TEVector2(110.0f, 24.0f)))
     {
-        tileset->SaveToFile(tab.AssetPath);
+        AssetSaveSystem::Save(world, tab.LoadedAssetHandle, tab.AssetPath);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
         TE_CORE_INFO("TileSetAssetEditor: Saved '{0}'", tab.AssetPath.c_str());
     }
@@ -153,7 +162,7 @@ void TileSetAssetEditor::DrawEditor(EditorTab &tab)
     DrawTileEditModal(tileset, tab.AssetPath);
 }
 
-void TileSetAssetEditor::DrawAtlasPane(const TERef<TileSetAsset> &tileset, const TEString &assetPath)
+void TileSetAssetEditor::DrawAtlasPane(TileSetAsset *tileset, const TEString &assetPath)
 {
     AssetHandle atlasHandle = tileset->GetTextureAtlasHandle();
     bool texDirty = false;
@@ -357,7 +366,7 @@ void TileSetAssetEditor::DrawAtlasPane(const TERef<TileSetAsset> &tileset, const
     TimeGUI::EndChild();
 }
 
-void TileSetAssetEditor::DrawSelectMode(const TERef<TileSetAsset> &tileset, const TEString &assetPath)
+void TileSetAssetEditor::DrawSelectMode(TileSetAsset *tileset, const TEString &assetPath)
 {
     auto &tiles = tileset->GetTilesMutable();
     if (m_SelectedTileIndex < 0 || m_SelectedTileIndex >= static_cast<int>(tiles.Num()))
@@ -455,7 +464,7 @@ void TileSetAssetEditor::DrawSelectMode(const TERef<TileSetAsset> &tileset, cons
     }
 }
 
-void TileSetAssetEditor::DrawTileEditModal(const TERef<TileSetAsset> &tileset, const TEString &assetPath)
+void TileSetAssetEditor::DrawTileEditModal(TileSetAsset *tileset, const TEString &assetPath)
 {
     if (m_OpenTileEditModal)
     {
@@ -690,7 +699,7 @@ void TileSetAssetEditor::DrawTileEditModal(const TERef<TileSetAsset> &tileset, c
     TimeGUI::EndPopup();
 }
 
-void TileSetAssetEditor::DrawPropsMode(const TERef<TileSetAsset> &tileset, const TEString &assetPath)
+void TileSetAssetEditor::DrawPropsMode(TileSetAsset *tileset, const TEString &assetPath)
 {
     auto &props = tileset->GetPropsMutable();
     TimeGUI::Text("Registered Props: %zu", props.Num());
@@ -780,7 +789,7 @@ void TileSetAssetEditor::DrawPropsMode(const TERef<TileSetAsset> &tileset, const
     }
 }
 
-void TileSetAssetEditor::DrawTerrainsMode(const TERef<TileSetAsset> &tileset, const TEString &assetPath)
+void TileSetAssetEditor::DrawTerrainsMode(TileSetAsset *tileset, const TEString &assetPath)
 {
     TimeGUI::TextDisabled("Used by Tilemap PaintAutotile to auto-connect edges & corners.");
     auto &terrains = tileset->GetTerrainRulesMutable();

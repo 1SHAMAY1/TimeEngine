@@ -2,6 +2,8 @@
 #include "DataTableAssetEditor.hpp"
 #include "TEDataTable.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Utils/PlatformUtils.hpp"
@@ -9,12 +11,16 @@
 
 void DataTableAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto dataTable = DynamicCastRef<TEDataTable>(tab.LoadedAsset);
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    TERef<TEDataTable> dataTable = world.GetPayloadRef<TEDataTable>(tab.LoadedAssetHandle);
     if (!dataTable)
     {
         dataTable = CreateRef<TEDataTable>();
         dataTable->LoadFromFile(tab.AssetPath);
-        tab.LoadedAsset = dataTable;
+        world.SetPayloadRef<TEDataTable>(tab.LoadedAssetHandle, dataTable);
     }
     if (!dataTable)
         return;

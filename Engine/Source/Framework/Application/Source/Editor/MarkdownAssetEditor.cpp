@@ -1,6 +1,9 @@
 #include "PreRequisites.h"
 #include "MarkdownAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
+#include "AssetSystems.hpp"
+#include "AssetWorld.hpp"
 #include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Utils/TEFileSystem.hpp"
@@ -22,22 +25,28 @@ TEString MarkdownAssetEditor::CreateDefaultTemplate(const TEString &name) const
 
 void MarkdownAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto mdAsset = DynamicCastRef<MarkdownAsset>(tab.LoadedAsset);
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    MarkdownAsset *mdAsset = world.GetData<MarkdownAsset>(tab.LoadedAssetHandle);
     if (!mdAsset)
     {
-        mdAsset = CreateRef<MarkdownAsset>();
         if (TEFileSystem::Exists(tab.AssetPath))
-            mdAsset->LoadFromFile(tab.AssetPath);
-        if (mdAsset->GetContent().IsEmpty())
-            mdAsset->SetContent(CreateDefaultTemplate(mdAsset->GetName()));
-        tab.LoadedAsset = mdAsset;
+            AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "MarkdownAsset");
+        else
+            AssetLoadSystem::CreateDefault(world, tab.LoadedAssetHandle, "MarkdownAsset", tab.AssetPath.GetStem(),
+                                           tab.AssetPath);
+        mdAsset = world.GetData<MarkdownAsset>(tab.LoadedAssetHandle);
+        if (mdAsset && mdAsset->Content.IsEmpty())
+            mdAsset->Content = CreateDefaultTemplate(mdAsset->Name);
         m_ViewMode = EMarkdownEditorMode::Preview;
     }
     if (!mdAsset)
         return;
 
     // --- Top Toolbar ---
-    TimeGUI::TextColored(TEColor(0.2f, 0.8f, 1.0f, 1.0f), "Document: %s", mdAsset->GetName().c_str());
+    TimeGUI::TextColored(TEColor(0.2f, 0.8f, 1.0f, 1.0f), "Document: %s", mdAsset->Name.c_str());
     TimeGUI::SameLine();
     TimeGUI::TextDisabled("(%s)", tab.AssetPath.c_str());
 
@@ -58,7 +67,7 @@ void MarkdownAssetEditor::DrawEditor(EditorTab &tab)
 
     if (EditorUtils::SuccessIconButton("Save Document", "UI/SaveIcon"))
     {
-        if (mdAsset->SaveToFile(tab.AssetPath))
+        if (AssetSaveSystem::Save(world, tab.LoadedAssetHandle, tab.AssetPath))
         {
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
         }
@@ -66,16 +75,16 @@ void MarkdownAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::Separator();
 
-    TEString content = mdAsset->GetContent();
-    float availW = TimeGUI::GetContentRegionAvail().x;
-    float availH = TimeGUI::GetContentRegionAvail().y;
+    TEString content = mdAsset->Content;
+    float32 availW = TimeGUI::GetContentRegionAvail().x;
+    float32 availH = TimeGUI::GetContentRegionAvail().y;
 
     if (m_ViewMode == EMarkdownEditorMode::Source)
     {
         // Fullscreen Raw Text Editor
         if (TimeGUI::InputTextMultiline("##MDSource", content, TEVector2(availW, availH)))
         {
-            mdAsset->SetContent(content);
+            mdAsset->Content = content;
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
     }
@@ -85,14 +94,14 @@ void MarkdownAssetEditor::DrawEditor(EditorTab &tab)
         TimeGUI::BeginChild("##MDPreviewFull", TEVector2(availW, availH), true);
         if (m_Viewer.RenderInteractive(content))
         {
-            mdAsset->SetContent(content);
+            mdAsset->Content = content;
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
         TimeGUI::EndChild();
     }
     else // Split View
     {
-        float splitW = (availW - 10.0f) * 0.5f;
+        float32 splitW = (availW - 10.0f) * 0.5f;
 
         // Left Pane: Source Editor + Helper Picks
         TimeGUI::BeginChild("##MDSplitLeft", TEVector2(splitW, availH), false);
@@ -102,7 +111,7 @@ void MarkdownAssetEditor::DrawEditor(EditorTab &tab)
             if (!content.IsEmpty() && !content.EndsWith("\n"))
                 content += "\n";
             content += snippet;
-            mdAsset->SetContent(content);
+            mdAsset->Content = content;
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         };
 
@@ -179,7 +188,7 @@ void MarkdownAssetEditor::DrawEditor(EditorTab &tab)
         TimeGUI::Separator();
         if (TimeGUI::InputTextMultiline("##MDSourceSplit", content, TEVector2(splitW, availH - 36.0f)))
         {
-            mdAsset->SetContent(content);
+            mdAsset->Content = content;
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
         TimeGUI::EndChild();
@@ -192,7 +201,7 @@ void MarkdownAssetEditor::DrawEditor(EditorTab &tab)
         TimeGUI::Separator();
         if (m_Viewer.RenderInteractive(content))
         {
-            mdAsset->SetContent(content);
+            mdAsset->Content = content;
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
         TimeGUI::EndChild();
@@ -203,27 +212,6 @@ void MarkdownAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) c
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     UIIconAtlas::Get().DrawIcon(dl, "Assets/Core/MarkdownIcon", min, max);
-    /* Legacy procedural icon:
-    float w = max.x - min.x;
-    float h = max.y - min.y;
-    float pad = w * 0.12f;
-
-    // Document Card Background in Deep Teal/Slate
-    dl.AddRectFilled(min, max, TIMEGUI_COL32(30, 110, 130, 230), 4.0f);
-    TEVector2 iMin(min.x + pad, min.y + pad);
-    TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(20, 28, 35, 255), 2.0f);
-
-    // Document lines simulation
-    float lineStep = (iMax.y - iMin.y) * 0.20f;
-    for (int i = 1; i <= 3; ++i)
-    {
-        float y = iMin.y + i * lineStep;
-        float rightPad = (i == 3) ? (iMax.x - iMin.x) * 0.4f : (iMax.x - iMin.x) * 0.15f;
-        dl.AddLine(TEVector2(iMin.x + 4.0f, y), TEVector2(iMax.x - rightPad, y), TIMEGUI_COL32(120, 200, 220,
-    220), 1.5f);
-    }
-    */
 }
 
 TE_REGISTER_ASSET_EDITOR(MarkdownAssetEditor);

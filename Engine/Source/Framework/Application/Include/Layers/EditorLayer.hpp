@@ -9,6 +9,7 @@
 #include "ViewportOverlayRegistry.hpp"
 #include "GameplayUtils.hpp"
 #include "Layers/Layer.hpp"
+#include "ECS/RenderWorld.hpp"
 #include "Editor/Viewport/IViewportClient.hpp"
 
 class TE_API EditorLayer : public Layer
@@ -121,9 +122,9 @@ public:
         return nullptr;
     }
 
-    void QueueComponentDeletion(EntityID id, class TComponent *comp)
+    void QueueComponentDeletion(EntityID id, ComponentID compID)
     {
-        m_ComponentsToDelete.Add(TEPair<EntityID, class TComponent *>(id, comp));
+        m_ComponentsToDelete.Add(TEPair<EntityID, ComponentID>(id, compID));
     }
 
 private:
@@ -170,6 +171,7 @@ private:
     TERef<class Framebuffer> m_RetiredFramebuffer;
     TERef<class Framebuffer> m_LightMapFramebuffer;
     TERef<class Renderer2D> m_Renderer2D;
+    RenderWorld m_RenderWorld;
 
     // Registries (populated by overlays/panels)
     TEArray<struct EditorToolbarItem> m_ToolbarItems;
@@ -186,5 +188,5 @@ private:
     TERef<IViewportClient> m_EditorViewportClient;
     TERef<IViewportClient> m_GameViewportClient;
     TERef<IViewportClient> m_ActiveViewportClient;
-    TEArray<TEPair<EntityID, class TComponent *>> m_ComponentsToDelete;
+    TEArray<TEPair<EntityID, ComponentID>> m_ComponentsToDelete;
 };

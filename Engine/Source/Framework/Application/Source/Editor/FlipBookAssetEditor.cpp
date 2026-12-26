@@ -2,6 +2,8 @@
 #include "FlipBookAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "AssetRegistry.hpp"
+#include "AssetSystems.hpp"
+#include "AssetWorld.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorUtils.hpp"
 #include "Log.h"
@@ -93,13 +95,18 @@ static float ComputeFrameStartTime(const FlipBookAnimation &flipbook, size_t tar
 
 void FlipBookAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto flipbook = DynamicCastRef<FlipBookAnimation>(tab.LoadedAsset);
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    FlipBookAnimation *flipbook = world.GetData<FlipBookAnimation>(tab.LoadedAssetHandle);
     if (!flipbook)
     {
-        flipbook = CreateRef<FlipBookAnimation>(tab.Title);
         if (TEFileSystem::Exists(tab.AssetPath))
-            flipbook->LoadFromFile(tab.AssetPath);
-        tab.LoadedAsset = flipbook;
+            AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "FlipBookAnimation");
+        else
+            AssetLoadSystem::CreateDefault(world, tab.LoadedAssetHandle, "FlipBookAnimation", tab.Title, tab.AssetPath);
+        flipbook = world.GetData<FlipBookAnimation>(tab.LoadedAssetHandle);
     }
 
     if (!flipbook)
@@ -121,7 +128,7 @@ void FlipBookAssetEditor::DrawEditor(EditorTab &tab)
         TimeGUI::SameLine(TimeGUI::GetCursorPosX() + availForSave - 124.0f);
     if (EditorUtils::SuccessButton("Save (Ctrl+S)", TEVector2(120.0f, 24.0f)))
     {
-        flipbook->SaveToFile(tab.AssetPath);
+        AssetSaveSystem::Save(world, tab.LoadedAssetHandle, tab.AssetPath);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
         TE_CORE_INFO("FlipBookAssetEditor: Saved '{0}'", tab.AssetPath.c_str());
     }

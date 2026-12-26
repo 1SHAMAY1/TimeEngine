@@ -2,13 +2,19 @@
 #include "DataAssetEditor.hpp"
 #include "DataAsset.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "TimeGUI.hpp"
 
 void DataAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto dataAsset = DynamicCastRef<DataAsset>(tab.LoadedAsset);
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    TERef<DataAsset> dataAsset = world.GetPayloadRef<DataAsset>(tab.LoadedAssetHandle);
     if (!dataAsset)
     {
         dataAsset = CreateRef<DataAsset>();
@@ -21,7 +27,7 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
             dataAsset->SetDataAssetTypeName(GetAssetType());
             PopulateDefaultProperties(*dataAsset);
         }
-        tab.LoadedAsset = dataAsset;
+        world.SetPayloadRef<DataAsset>(tab.LoadedAssetHandle, dataAsset);
     }
     if (!dataAsset)
         return;
@@ -164,7 +170,7 @@ void DataAssetEditor::DrawEditor(EditorTab &tab)
 
 bool DataAssetEditor::SaveTab(EditorTab &tab)
 {
-    auto dataAsset = DynamicCastRef<DataAsset>(tab.LoadedAsset);
+    TERef<DataAsset> dataAsset = AssetWorld::Get().GetPayloadRef<DataAsset>(tab.LoadedAssetHandle);
     if (!dataAsset)
         return false;
     if (dataAsset->SaveToFile(tab.AssetPath))

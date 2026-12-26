@@ -15,7 +15,7 @@
 #include "TScriptAsset.hpp"
 #include "EditorSaveManager.hpp"
 #include "EditorUtils.hpp"
-#include "TComponent.hpp"
+#include "ECS/ScriptComponent.hpp"
 #include "Layers/EditorLayer.hpp"
 #include "Widgets/UISearchBar.hpp"
 #include "Utils/TEFileSystem.hpp"
@@ -23,50 +23,51 @@
 #include "Editor/UIIconAtlas.hpp"
 #include "Editor/DragDrop/DragDropManager.hpp"
 
-static void DrawTScriptSlots(TComponent *comp, TERef<Scene> activeScene, TERef<EditorLayer> editor)
+static void DrawEntityTScriptSlots(EntityManager &em, EntityID entityID, TERef<Scene> activeScene)
 {
-    if (!comp)
-        return;
-
-    TimeGUI::PushID(TEString::FromInt64((int64_t)reinterpret_cast<uintptr_t>(comp)));
+    TimeGUI::PushID(TEString::FromInt64(static_cast<int64_t>(entityID)));
 
     TimeGUI::Spacing();
     TimeGUI::Separator();
     TimeGUI::TextColored(TEColor(0.9f, 0.75f, 0.3f, 1.0f), "TScript Slots");
 
-    auto &scripts = comp->GetScripts();
+    auto *sc = em.GetComponent<ScriptComponent>(entityID);
     int toRemove = -1;
-    for (int i = 0; i < scripts.size(); i++)
+    if (sc)
     {
-        auto &slot = scripts[i];
-        auto asset = AssetManager::GetAsset<TScriptAsset>(slot.ScriptHandle);
-        TEString scriptName =
-            asset ? asset->GetName() : ("Script #" + TEString::FromInt64(static_cast<int64_t>(slot.ScriptHandle)));
-
-        TimeGUI::PushID(i);
-        if (TimeGUI::Checkbox("##Enabled", &slot.Enabled))
+        auto &scripts = sc->Scripts;
+        for (int i = 0; i < static_cast<int>(scripts.Num()); i++)
         {
+            auto &slot = scripts[static_cast<size_t>(i)];
+            auto asset = AssetManager::GetAsset<TScriptAsset>(slot.ScriptHandle);
+            TEString scriptName =
+                asset ? asset->GetName() : ("Script #" + TEString::FromInt64(static_cast<int64_t>(slot.ScriptHandle)));
+
+            TimeGUI::PushID(i);
+            if (TimeGUI::Checkbox("##Enabled", &slot.Enabled))
+            {
+                if (activeScene)
+                    activeScene->MarkDirty(true);
+            }
+            TimeGUI::SameLine();
+            TimeGUI::TextColored(TEColor(0.85f, 0.65f, 1.0f, 1.0f), "%s", scriptName.c_str());
+            TimeGUI::SameLine();
+            if (TimeGUI::SmallButton("Remove"))
+            {
+                toRemove = i;
+            }
+            TimeGUI::PopID();
+        }
+
+        if (toRemove >= 0)
+        {
+            sc->RemoveScriptAt(static_cast<size_t>(toRemove));
             if (activeScene)
                 activeScene->MarkDirty(true);
         }
-        TimeGUI::SameLine();
-        TimeGUI::TextColored(TEColor(0.85f, 0.65f, 1.0f, 1.0f), "%s", scriptName.c_str());
-        TimeGUI::SameLine();
-        if (TimeGUI::SmallButton("Remove"))
-        {
-            toRemove = i;
-        }
-        TimeGUI::PopID();
     }
 
-    if (toRemove >= 0)
-    {
-        comp->RemoveScriptAt(toRemove);
-        if (activeScene)
-            activeScene->MarkDirty(true);
-    }
-
-    TEString popupName = "AddScriptPopup_" + TEString::FromInt64((int64_t)reinterpret_cast<uintptr_t>(comp));
+    TEString popupName = "AddScriptPopup_" + TEString::FromInt64(static_cast<int64_t>(entityID));
     if (TimeGUI::Button("+ Add Script##Btn"))
     {
         TimeGUI::OpenPopup(popupName);
@@ -84,7 +85,11 @@ static void DrawTScriptSlots(TComponent *comp, TERef<Scene> activeScene, TERef<E
                 AssetHandle handle = AssetManager::LoadAsset(path);
                 if (handle != 0)
                 {
-                    comp->AddScript(handle);
+                    auto *targetSC = em.GetComponent<ScriptComponent>(entityID);
+                    if (!targetSC)
+                        targetSC = em.AddComponent<ScriptComponent>(entityID);
+                    if (targetSC)
+                        targetSC->AddScript(handle);
                     if (activeScene)
                         activeScene->MarkDirty(true);
                 }
@@ -108,7 +113,11 @@ static void DrawTScriptSlots(TComponent *comp, TERef<Scene> activeScene, TERef<E
                     if (TimeGUI::MenuItem(file.GetFilename().c_str()))
                     {
                         AssetHandle handle = AssetManager::LoadAsset(file);
-                        comp->AddScript(handle);
+                        auto *targetSC = em.GetComponent<ScriptComponent>(entityID);
+                        if (!targetSC)
+                            targetSC = em.AddComponent<ScriptComponent>(entityID);
+                        if (targetSC)
+                            targetSC->AddScript(handle);
                         if (activeScene)
                             activeScene->MarkDirty(true);
                     }
@@ -124,25 +133,6 @@ static void DrawTScriptSlots(TComponent *comp, TERef<Scene> activeScene, TERef<E
             TimeGUI::TextDisabled("No asset directory loaded.");
         }
         TimeGUI::EndPopup();
-    }
-
-    // Event Visibility Badge
-    uint32_t mask = comp->GetEventVisibilityMask();
-    if (mask != 0)
-    {
-        TimeGUI::SameLine();
-        if (mask & static_cast<uint32_t>(TScriptEventType::CollisionEvent))
-        {
-            TimeGUI::TextColored(TEColor(0.2f, 0.9f, 0.4f, 1.0f), "[CollisionEvent: VISIBLE]");
-        }
-        if (mask & static_cast<uint32_t>(TScriptEventType::InputEvent))
-        {
-            TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "[InputEvent: VISIBLE]");
-        }
-        if (mask & static_cast<uint32_t>(TScriptEventType::AreaEvent))
-        {
-            TimeGUI::TextColored(TEColor(1.0f, 0.7f, 0.2f, 1.0f), "[AreaEvent: VISIBLE]");
-        }
     }
 
     TimeGUI::PopID();
@@ -206,20 +196,26 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     }
 
     // ── Render Attached Components ───────────────────────────────────────────
-    auto components = em.GetAllComponents(primaryEntity.GetID());
-    for (auto *comp : components)
+    TEArray<ComponentID> compIDs;
+    em.GetAllComponentIDs(primaryEntity.GetID(), compIDs);
+    auto &registry = ComponentRegistry::Get();
+    for (size_t ci = 0; ci < compIDs.Num(); ++ci)
     {
+        const ComponentID cid = compIDs[ci];
+        void *comp = em.GetComponentRaw(primaryEntity.GetID(), cid);
         if (!comp)
             continue;
 
-        TEString compName = comp->GetClassName();
-        auto *meta = ComponentRegistry::Get().GetMetadata(compName);
+        const ComponentMetadata *meta = registry.GetMetadataByID(cid);
+        TEString compName = meta ? meta->ClassName : TEString(ComponentTypeRegistry::Get().GetName(cid));
+        if (compName == "ScriptComponent" || compName == "WorldTransformComponent" || compName == "TagComponent")
+            continue;
         TEString displayName = (meta && !meta->DisplayName.empty()) ? meta->DisplayName : compName;
 
         if (m_SearchBar && !m_SearchBar->Matches(displayName))
             continue;
 
-        TEString headerLabel = displayName + "###" + compName + "_" + TEString::FromInt64((uint64_t)comp);
+        TEString headerLabel = displayName + "###" + compName + "_" + TEString::FromInt(static_cast<int>(cid));
         bool isProtected = (compName == "TransformComponent" || compName == "TagComponent");
 
         bool headerOpen = TimeGUI::CollapsingHeader(headerLabel, TimeGUITreeNodeFlags_DefaultOpen);
@@ -232,10 +228,9 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             float btnY = hdrMin.y + (hdrMax.y - hdrMin.y - btnSize) * 0.5f;
             TEVector2 prevCursor = TimeGUI::GetCursorScreenPos();
             TimeGUI::SetCursorScreenPos(TEVector2(btnX, btnY));
-            bool delClicked = TimeGUI::InvisibleButton((TEString("##DelComp_") + compName + "_" +
-                                                        TEString::FromInt64((int64_t)reinterpret_cast<uintptr_t>(comp)))
-                                                           .c_str(),
-                                                       TEVector2(btnSize, btnSize));
+            bool delClicked = TimeGUI::InvisibleButton(
+                (TEString("##DelComp_") + compName + "_" + TEString::FromInt(static_cast<int>(cid))).c_str(),
+                TEVector2(btnSize, btnSize));
             bool delHovered = TimeGUI::IsItemHovered();
             TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
             TEVector2 iMin(btnX + 2.0f, btnY + 2.0f);
@@ -250,7 +245,7 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             }
             if (delClicked)
             {
-                editor->QueueComponentDeletion(primaryEntity.GetID(), comp);
+                editor->QueueComponentDeletion(primaryEntity.GetID(), cid);
                 activeScene->MarkDirty(true);
             }
             if (delHovered)
@@ -270,6 +265,9 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                     if (prop.Condition && !prop.Condition(comp))
                         continue;
 
+                    if (compName == "TransformComponent" && prop.Name == "Parent")
+                        continue;
+
                     if (compName == "TilemapComponent" &&
                         (prop.Name == "TileSetHandle" || prop.Name == "MaterialHandle"))
                         continue;
@@ -284,7 +282,8 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                         TimeGUI::PopID();
                         if (edited || TimeGUI::IsItemDeactivatedAfterEdit())
                         {
-                            comp->OnPropertyChanged(prop.Name);
+                            if (meta->OnPropertyChanged)
+                                meta->OnPropertyChanged(&em, primaryEntity.GetID(), comp, prop.Name);
                             activeScene->MarkDirty(true);
                         }
                         else if (TimeGUI::IsItemActive())
@@ -293,12 +292,15 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                         }
                     }
                 }
-            }
 
-            comp->OnDrawInspector();
-            if (TimeGUI::IsItemDeactivatedAfterEdit() || TimeGUI::IsItemActive())
-            {
-                activeScene->MarkDirty(true);
+                if (meta->InspectorDrawer)
+                {
+                    meta->InspectorDrawer(&em, primaryEntity.GetID(), comp);
+                    if (TimeGUI::IsItemDeactivatedAfterEdit() || TimeGUI::IsItemActive())
+                    {
+                        activeScene->MarkDirty(true);
+                    }
+                }
             }
 
             if (compName == "TilemapComponent")
@@ -315,7 +317,7 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 TimeGUI::SameLine();
                 if (TimeGUI::Button("Rebuild Colliders"))
                 {
-                    tm->RebuildColliders();
+                    tm->RebuildColliders(&em, primaryEntity.GetID());
                     activeScene->MarkDirty(true);
                 }
             }
@@ -325,21 +327,22 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 TimeGUI::Spacing();
                 if (TimeGUI::Button("Reload Sub-Scene"))
                 {
-                    ss->Reload();
+                    ss->Reload(&em, primaryEntity.GetID());
                     activeScene->MarkDirty(true);
                 }
                 TimeGUI::SameLine();
                 if (TimeGUI::Button("Clear Instance"))
                 {
-                    ss->ClearInstance();
+                    ss->ClearInstance(&em);
                     activeScene->MarkDirty(true);
                 }
             }
 
-            DrawTScriptSlots(comp, activeScene, editor);
             TimeGUI::PopID();
         }
     }
+
+    DrawEntityTScriptSlots(em, primaryEntity.GetID(), activeScene);
 
     TimeGUI::Spacing();
 
@@ -357,26 +360,72 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     }
     if (addClicked)
     {
+        m_AddComponentFilter.Clear();
         TimeGUI::OpenPopup("AddComponentPopup");
     }
 
     if (TimeGUI::BeginPopup("AddComponentPopup"))
     {
+        TimeGUI::SetNextItemWidth(250.0f);
+        TimeGUI::InputTextWithHint("##AddCompFilter", "Search components...", m_AddComponentFilter);
+        TimeGUI::Separator();
+
+        TEMap<TEString, TEArray<const ComponentMetadata *>> categorized;
         for (const auto &[className, meta] : ComponentRegistry::Get().GetComponents())
         {
-            if (meta.IsInternal)
+            if (meta.IsInternal || !meta.Factory)
+                continue;
+            if (meta.Category == "UI")
                 continue;
 
-            TEString label = (meta.DisplayName.empty() ? className : meta.DisplayName) + "##" + className;
-            if (TimeGUI::MenuItem(label))
+            const TEString &disp = meta.DisplayName.empty() ? className : meta.DisplayName;
+            const TEString cat = meta.Category.empty() ? TEString("General") : meta.Category;
+            if (!m_AddComponentFilter.IsEmpty())
             {
-                if (meta.Factory)
+                TEString filterLower = m_AddComponentFilter.ToLower();
+                if (!disp.ToLower().Contains(filterLower) && !cat.ToLower().Contains(filterLower) &&
+                    !className.ToLower().Contains(filterLower))
+                    continue;
+            }
+            categorized[cat].Add(&meta);
+        }
+
+        TEArray<TEString> sortedCats;
+        for (const auto &[cat, _] : categorized)
+            sortedCats.Add(cat);
+        sortedCats.Sort([](const TEString &a, const TEString &b) { return a < b; });
+
+        TimeGUI::BeginChild("##AddCompList", TEVector2(260.0f, 320.0f), false);
+        for (size_t ci = 0; ci < sortedCats.Num(); ++ci)
+        {
+            const TEString &cat = sortedCats[ci];
+            auto &comps = categorized[cat];
+            comps.Sort(
+                [](const ComponentMetadata *a, const ComponentMetadata *b)
                 {
-                    meta.Factory(&em, primaryEntity.GetID());
-                    activeScene->MarkDirty(true);
+                    const TEString &da = a->DisplayName.empty() ? a->ClassName : a->DisplayName;
+                    const TEString &db = b->DisplayName.empty() ? b->ClassName : b->DisplayName;
+                    return da < db;
+                });
+
+            if (TimeGUI::TreeNodeEx(cat.c_str(), TimeGUITreeNodeFlags_DefaultOpen))
+            {
+                for (size_t mi = 0; mi < comps.Num(); ++mi)
+                {
+                    const ComponentMetadata *meta = comps[mi];
+                    TEString label =
+                        (meta->DisplayName.empty() ? meta->ClassName : meta->DisplayName) + "##" + meta->ClassName;
+                    if (TimeGUI::Selectable(label.c_str()))
+                    {
+                        meta->Factory(&em, primaryEntity.GetID());
+                        activeScene->MarkDirty(true);
+                        TimeGUI::CloseCurrentPopup();
+                    }
                 }
+                TimeGUI::TreePop();
             }
         }
+        TimeGUI::EndChild();
         TimeGUI::EndPopup();
     }
 

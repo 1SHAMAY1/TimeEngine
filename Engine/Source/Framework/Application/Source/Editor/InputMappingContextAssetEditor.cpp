@@ -3,6 +3,9 @@
 #include "KeyCodes.hpp"
 #include "MouseCodes.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
+#include "AssetSystems.hpp"
+#include "AssetWorld.hpp"
 #include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Input.hpp"
@@ -115,20 +118,22 @@ static TEString GetBindingDisplayName(EInputBindingType type, uint32_t code)
 
 void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
 {
-    TERef<InputMappingContext> contextAsset = DynamicCastRef<InputMappingContext>(tab.LoadedAsset);
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    InputMappingContext *contextAsset = world.GetData<InputMappingContext>(tab.LoadedAssetHandle);
     if (!contextAsset)
     {
-        contextAsset = CreateRef<InputMappingContext>();
         if (TEFileSystem::Exists(tab.AssetPath))
-        {
-            contextAsset->LoadFromFile(tab.AssetPath);
-        }
+            AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "InputMappingContext");
         else
-        {
-            contextAsset->ContextName = tab.AssetPath.GetStem();
-        }
-        tab.LoadedAsset = contextAsset;
+            AssetLoadSystem::CreateDefault(world, tab.LoadedAssetHandle, "InputMappingContext",
+                                           tab.AssetPath.GetStem(), tab.AssetPath);
+        contextAsset = world.GetData<InputMappingContext>(tab.LoadedAssetHandle);
     }
+    if (!contextAsset)
+        return;
 
     TimeGUI::Text("Editing Input Mapping Context Asset: %s", tab.AssetPath.GetFilename().c_str());
     TimeGUI::Separator();
@@ -143,7 +148,7 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     if (EditorUtils::SuccessIconButton("Save Asset", "UI/SaveIcon"))
     {
-        if (contextAsset->SaveToFile(tab.AssetPath))
+        if (AssetSaveSystem::Save(world, tab.LoadedAssetHandle, tab.AssetPath))
         {
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
         }

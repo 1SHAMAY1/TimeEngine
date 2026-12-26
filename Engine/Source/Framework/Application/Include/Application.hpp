@@ -37,7 +37,9 @@ public:
     void MarkOverlayForAddition(TERef<Layer> overlay);
     void ProcessDeferredAdditions();
 
+    static bool HasInstance() { return s_Instance != nullptr; }
     static Application &Get() { return *s_Instance; }
+    bool HasWindow() const { return m_Window != nullptr; }
     IWindow &GetWindow() const { return *m_Window; }
     const LayerStack &GetLayerStack() const { return m_LayerStack; }
 

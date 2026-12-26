@@ -364,6 +364,13 @@ TEScope<Application> CreateApplication(int argc, char **argv)
     // Initialize OS Crash Dump Handler
     EditorCrashHandler::Initialize();
 
+    if (args.isNullRhi)
+    {
+        TE_CORE_INFO(
+            "NullRHI mode (-nullrhi) enabled. Skipping window/swapchain creation and exiting cleanly.");
+        return nullptr;
+    }
+
     // Check Single-Instance Named Pipe Guard (if another editor is open and not bypassed, forward arguments and exit)
     if (!isStandalone)
     {

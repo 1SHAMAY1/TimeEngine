@@ -340,6 +340,10 @@ void Application::Run()
         if (profiler)
             profiler->RecordGameTime(gameDurationMs);
 
+        // Safe point for deferred layer mutations: neither WidgetThread nor RenderThread is iterating m_LayerStack.
+        m_LayerStack.ProcessDeferredRemovals();
+        ProcessDeferredAdditions();
+
         void *drawData = nullptr;
 
 #ifdef TE_EDITOR
@@ -500,15 +504,12 @@ void Application::Run()
                 if (profiler)
                     profiler->RecordRenderTime(renderDurationMs);
             });
-        TaskSystem::WaitRenderFrame(); // Wait for Render Thread before next frame starts
-
-        // Show window once the first frame has been rendered and presented
+        {
+            TE_PROFILE_CATEGORY("Core", "WaitRenderFrame");
+            TaskSystem::WaitRenderFrame();
+        }
         if (m_Window && !m_Window->IsVisible() && !m_IsHeadlessCapture)
             m_Window->ShowWindow();
-
-        // 4. Stage 3: Deferred layer modifications
-        m_LayerStack.ProcessDeferredRemovals();
-        ProcessDeferredAdditions();
 
         TE_PROFILE_FRAME_END();
     }

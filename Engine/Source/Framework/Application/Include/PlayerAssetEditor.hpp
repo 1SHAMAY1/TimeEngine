@@ -17,7 +17,7 @@ public:
 protected:
     virtual TEString GetReflectedClassName() const override { return "PlayerAsset"; }
     virtual TEString GetDefaultParentClassName() const override { return "PlayerAsset"; }
-    virtual Asset *GetClassDefaultsAsset(EditorTab &tab) override;
+    virtual void *GetClassDefaultsData(EditorTab &tab) override;
     virtual AssetComponentContainer *GetAssetComponentContainer(EditorTab &tab) override;
     virtual bool UsesMultiPaneLayout() const override { return true; }
     virtual bool UsesECSTree() const override { return true; }

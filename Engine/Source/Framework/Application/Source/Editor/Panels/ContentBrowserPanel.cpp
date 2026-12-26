@@ -144,6 +144,7 @@ void ContentBrowserPanel::NavigateTo(const TEString &newDir, bool recordHistory)
         m_TileView->ClearSelection();
     m_SelectedPath = "";
     m_SelectedPaths.Clear();
+    m_TileCacheDirty = true;
 }
 
 void ContentBrowserPanel::NavigateBack()
@@ -218,12 +219,22 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     if (!editor || !m_Visible)
         return;
 
-    TimeGUI::Begin(GetTitle().c_str(), &m_Visible);
+    if (!TimeGUI::Begin(GetTitle().c_str(), &m_Visible))
+    {
+        TimeGUI::End();
+        return;
+    }
 
     m_Focused = TimeGUI::IsWindowFocused(TimeGUIFocusedFlags_RootAndChildWindows);
     m_Hovered = TimeGUI::IsWindowHovered(TimeGUIHoveredFlags_RootAndChildWindows);
 
-    bool hasPluginResources = HasEnabledPluginResources();
+    double nowSec = TimeGUI::GetTime();
+    if (nowSec - m_LastPluginCheckTime >= 2.0)
+    {
+        m_CachedHasPluginResources = HasEnabledPluginResources();
+        m_LastPluginCheckTime = nowSec;
+    }
+    bool hasPluginResources = m_CachedHasPluginResources;
     if (m_ActiveRoot == ContentRoot::Plugins && !hasPluginResources)
     {
         SetActiveRoot(ContentRoot::Assets);
@@ -324,6 +335,7 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     if (importClicked)
     {
         AssetEditorRegistry::OpenImportDialog(m_CurrentDirectory);
+        m_TileCacheDirty = true;
     }
 
     TimeGUI::SameLine(0, 10);
@@ -402,9 +414,22 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     TimeGUI::NewLine();
     TimeGUI::Separator();
 
-    // Directory & Asset Tile View
-    TEArray<UITileItem> tileItems;
-    bool hasSearchQuery = m_SearchBar && !m_SearchBar->GetQuery().empty();
+    // Directory & Asset Tile View (cached to avoid per-frame filesystem & .teasset header scans)
+    TEString currentSearchQuery = m_SearchBar ? m_SearchBar->GetQuery() : TEString();
+    bool hasSearchQuery = !currentSearchQuery.empty();
+    bool needsTileRefresh = m_TileCacheDirty || (m_CachedDir != m_CurrentDirectory) ||
+                            (m_CachedCategoryFilter != m_ActiveCategoryFilter) ||
+                            (m_CachedSearchQuery != currentSearchQuery);
+
+    if (needsTileRefresh)
+    {
+        m_CachedDir = m_CurrentDirectory;
+        m_CachedCategoryFilter = m_ActiveCategoryFilter;
+        m_CachedSearchQuery = currentSearchQuery;
+        m_LastTileRefreshTime = nowSec;
+        m_TileCacheDirty = false;
+
+        TEArray<UITileItem> tileItems;
 
     if (m_CurrentDirectory == "Plugins://" && !hasSearchQuery)
     {
@@ -646,9 +671,12 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         }
     }
 
+        if (m_TileView)
+            m_TileView->SetItems(tileItems);
+    }
+
     if (m_TileView)
     {
-        m_TileView->SetItems(tileItems);
         m_TileView->OnItemClicked = [this](const UITileItem &item)
         {
             m_SelectedPaths.Clear();
@@ -993,24 +1021,25 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
             if (TimeGUI::BeginMenu("Gameplay"))
             {
+                auto createTypedAsset = [&](const TEString &typeName)
+                {
+                    const auto *desc = AssetTypeRegistry::Get().FindByName(typeName);
+                    if (!desc)
+                        return;
+                    static uint64 s_CreateSeq = 0xE000000000000001ULL;
+                    AssetHandle tempHandle = s_CreateSeq++;
+                    AssetWorld::Get().CreateAssetEntity(tempHandle, desc->TypeID, desc->TypeName, typeName,
+                                                        m_CurrentDirectory);
+                    if (desc->OnContentBrowserCreateFn)
+                        desc->OnContentBrowserCreateFn(AssetWorld::Get(), tempHandle, m_CurrentDirectory);
+                    AssetWorld::Get().DestroyAssetEntity(tempHandle);
+                };
                 if (TimeGUI::MenuItem("Game Manager (.teasset)"))
-                {
-                    auto gm = AssetManager::CreateFromPrototypeByType("GameManager");
-                    if (gm)
-                        gm->OnContentBrowserCreate(m_CurrentDirectory);
-                }
+                    createTypedAsset("GameManager");
                 if (TimeGUI::MenuItem("Player Character (.teasset)"))
-                {
-                    auto p = AssetManager::CreateFromPrototypeByType("Player");
-                    if (p)
-                        p->OnContentBrowserCreate(m_CurrentDirectory);
-                }
+                    createTypedAsset("Player");
                 if (TimeGUI::MenuItem("Player Controller (.teasset)"))
-                {
-                    auto pc = AssetManager::CreateFromPrototypeByType("PlayerController");
-                    if (pc)
-                        pc->OnContentBrowserCreate(m_CurrentDirectory);
-                }
+                    createTypedAsset("PlayerController");
                 TimeGUI::EndMenu();
             }
 

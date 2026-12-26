@@ -15,6 +15,7 @@
 #include "MathUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
+#include "CollisionTypes.hpp"
 
 RuntimeLayer::RuntimeLayer(const TEString &scenePath, const TEString &name) : Layer(name), m_ScenePath(scenePath) {}
 
@@ -23,6 +24,7 @@ RuntimeLayer::~RuntimeLayer() {}
 void RuntimeLayer::OnAttach()
 {
     TE_CORE_INFO("RuntimeLayer::OnAttach initializing standalone runtime...");
+    TECollisionDebug::bIsRuntimePlaying = true;
 
     // Determine scene to load
     TEString targetScene = m_ScenePath;

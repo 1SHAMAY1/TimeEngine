@@ -3,6 +3,9 @@
 
 #include "Log.h"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
+#include "AssetSystems.hpp"
+#include "AssetWorld.hpp"
 #include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Texture.hpp"
@@ -13,11 +16,15 @@
 
 void TextureAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto tex = DynamicCastRef<Texture>(tab.LoadedAsset);
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    TERef<Texture> tex = world.GetPayloadRef<Texture>(tab.LoadedAssetHandle);
     if (!tex)
     {
         tex = CreateRef<Texture>(tab.AssetPath);
-        tab.LoadedAsset = tex;
+        world.SetPayloadRef<Texture>(tab.LoadedAssetHandle, tex);
     }
     if (!tex)
     {
@@ -95,7 +102,7 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
         TextureSerializer serializer(reloadedTex);
         if (serializer.Deserialize(tab.AssetPath))
         {
-            tab.LoadedAsset = reloadedTex;
+            world.SetPayloadRef<Texture>(tab.LoadedAssetHandle, reloadedTex);
         }
     }
     TimeGUI::SameLine();
@@ -112,7 +119,7 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
                 TextureSerializer serializer(reloadedTex);
                 if (serializer.Deserialize(tab.AssetPath))
                 {
-                    tab.LoadedAsset = reloadedTex;
+                    world.SetPayloadRef<Texture>(tab.LoadedAssetHandle, reloadedTex);
                 }
             }
         }
@@ -293,7 +300,7 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
 
 bool TextureAssetEditor::SaveTab(EditorTab &tab)
 {
-    auto tex = DynamicCastRef<Texture>(tab.LoadedAsset);
+    TERef<Texture> tex = AssetWorld::Get().GetPayloadRef<Texture>(tab.LoadedAssetHandle);
     if (!tex)
         return false;
     TextureSerializer serializer(tex);

@@ -13,8 +13,8 @@ public:
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
 
 protected:
-    virtual TEString GetReflectedClassName() const override { return "TComponent"; }
-    virtual TEString GetDefaultParentClassName() const override { return "TComponent"; }
+    virtual TEString GetReflectedClassName() const override { return ""; }
+    virtual TEString GetDefaultParentClassName() const override { return ""; }
     virtual bool UsesMultiPaneLayout() const override { return true; }
     virtual bool UsesECSTree() const override { return false; }
     virtual bool HasPreview() const override { return false; }

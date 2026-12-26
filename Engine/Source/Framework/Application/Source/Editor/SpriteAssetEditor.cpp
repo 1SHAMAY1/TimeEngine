@@ -2,6 +2,7 @@
 #include "SpriteAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "AssetRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "AssetManager.hpp"
 #include "EditorUtils.hpp"
@@ -17,13 +18,17 @@
 
 void SpriteAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto sprite = DynamicCastRef<Sprite>(tab.LoadedAsset);
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    TERef<Sprite> sprite = world.GetPayloadRef<Sprite>(tab.LoadedAssetHandle);
     if (!sprite)
     {
         sprite = CreateRef<Sprite>();
         SpriteSerializer serializer(sprite);
         serializer.Deserialize(tab.AssetPath);
-        tab.LoadedAsset = sprite;
+        world.SetPayloadRef<Sprite>(tab.LoadedAssetHandle, sprite);
     }
     if (!sprite)
         return;

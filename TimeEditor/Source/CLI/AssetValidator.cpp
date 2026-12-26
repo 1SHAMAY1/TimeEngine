@@ -166,22 +166,29 @@ AssetValidationResult AssetValidator::ValidateFile(const TEString &filePath, con
         return result;
     }
 
-    // Try registered engine prototype deserialization
-    TERef<Asset> prototype = AssetManager::CreateFromPrototype(ext);
-    if (prototype)
+    // Pure-ECS AssetTypeRegistry deserialization
+    TEString line1Type = ext.Equals(".teasset", ESearchCase::IgnoreCase) ? AssetManager::ParseTeAssetLine1Type(filePath) : TEString();
+    const AssetTypeDescriptor *desc = !line1Type.IsEmpty() ? AssetTypeRegistry::Get().FindByName(line1Type) : nullptr;
+    if (!desc && !ext.IsEmpty())
+        desc = AssetTypeRegistry::Get().FindByImportExtension(ext);
+    if (desc && desc->LoadFn)
     {
-        result.AssetType = prototype->GetType();
-        if (!prototype->LoadFromFile(filePath))
+        result.AssetType = desc->TypeName;
+        AssetWorld tempWorld;
+        constexpr AssetHandle tempHandle = 1;
+        tempWorld.CreateAssetEntity(tempHandle, desc->TypeID, desc->TypeName, filePath.GetStem(), filePath);
+        if (!desc->LoadFn(tempWorld, tempHandle, filePath))
         {
             AddIssue(result, EAssetIssueSeverity::Error, "DESERIALIZE_FAILED",
-                     "Asset failed LoadFromFile() for type '" + result.AssetType + "'.");
+                     "Asset failed LoadFn() for type '" + result.AssetType + "'.");
         }
+        tempWorld.DestroyAssetEntity(tempHandle);
     }
     else
     {
-        result.AssetType = ext.empty() ? "Unknown" : ext;
+        result.AssetType = !line1Type.IsEmpty() ? line1Type : (ext.empty() ? "Unknown" : ext);
         AddIssue(result, EAssetIssueSeverity::Warning, "UNREGISTERED_TYPE",
-                 "No asset prototype registered for extension '" + ext + "'. Performed basic checks only.");
+                 "No asset type registered for '" + result.AssetType + "'. Performed basic checks only.");
     }
 
     TEString assetDir = GetParentDirectory(filePath);

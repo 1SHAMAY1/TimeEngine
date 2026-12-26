@@ -102,8 +102,7 @@ const TEArray<TScriptCompletionItem> &TScriptAutoComplete::GetAllBuiltins()
         {"uint64", "uint64", "64-bit unsigned integer / Entity ID", TScriptCompletionKind::Type},
         {"string", "string", "String literal type", TScriptCompletionKind::Type},
         {"bool", "bool", "Boolean type (true / false)", TScriptCompletionKind::Type},
-        {"vec2", "vec2", "2D vector type (x, y)", TScriptCompletionKind::Type},
-        {"TComponent", "TComponent", "Base component class for TScript", TScriptCompletionKind::Type}};
+        {"vec2", "vec2", "2D vector type (x, y)", TScriptCompletionKind::Type}};
     return builtins;
 }
 
@@ -232,7 +231,7 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
         [&](const TEString &fnName, const TEFuncId &)
         {
             const TEFunctionDesc *fnDesc = TEReflectionRegistry::Get().FindFunction(fnName);
-            if (fnDesc && fnDesc->HasFlag(TEFunc_Private))
+            if (fnDesc && fnDesc->IsPrivate())
                 return;
 
             int dotIdx = fnName.Find(".");
@@ -312,7 +311,7 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
             {
                 for (const auto &prop : cls.GetProperties())
                 {
-                    if (prop.HasFlag(TEProp_Private))
+                    if (prop.IsPrivate())
                         continue;
                     TEString fullProp = clsName + "." + prop.GetName();
                     if (!addedLabels.Contains(fullProp) &&
@@ -320,8 +319,8 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
                          StartsWithIgnoreCase(prop.GetName(), contextWord)))
                     {
                         addedLabels.Add(fullProp);
-                        results.Add(
-                            {fullProp, fullProp, "Property (" + clsName + ")", TScriptCompletionKind::Property});
+                        TEString detail = prop.GetTooltip().IsEmpty() ? ("Property (" + clsName + ")") : prop.GetTooltip();
+                        results.Add({fullProp, fullProp, detail, TScriptCompletionKind::Property});
                     }
                 }
             }

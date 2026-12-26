@@ -21,7 +21,7 @@ TERef<MovementMode> MovementModeAssetEditor::GetOrCreateAsset(EditorTab &tab)
     return asset;
 }
 
-Asset *MovementModeAssetEditor::GetClassDefaultsAsset(EditorTab &tab) { return GetOrCreateAsset(tab).get(); }
+void *MovementModeAssetEditor::GetClassDefaultsData(EditorTab &tab) { return GetOrCreateAsset(tab).get(); }
 
 bool MovementModeAssetEditor::LoadSource(EditorTab &tab, TEString &outSource)
 {

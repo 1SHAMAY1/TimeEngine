@@ -205,12 +205,12 @@ static bool DrawTypedAssetPicker(const char *label, AssetHandle &handle, const c
     return changed;
 }
 
-static TERef<TileSetAsset> ResolveTileSetAsset(AssetHandle handle)
+static TileSetAsset *ResolveTileSetAsset(AssetHandle handle)
 {
     if (handle == 0)
         return nullptr;
 
-    TERef<TileSetAsset> asset = AssetManager::GetAsset<TileSetAsset>(handle);
+    TileSetAsset *asset = AssetManager::GetAssetData<TileSetAsset>(handle);
     if (!asset)
     {
         TEString path = AssetRegistry::GetPath(handle);
@@ -218,7 +218,7 @@ static TERef<TileSetAsset> ResolveTileSetAsset(AssetHandle handle)
         {
             AssetHandle loaded = AssetManager::LoadAsset(path);
             if (loaded != 0)
-                asset = AssetManager::GetAsset<TileSetAsset>(loaded);
+                asset = AssetManager::GetAssetData<TileSetAsset>(loaded);
         }
     }
     return asset;
@@ -283,7 +283,7 @@ void TilemapStrokeCommand::Execute()
     }
     if (tilemap->AutoColliders && tilemap->AreCollidersDirty())
     {
-        tilemap->RebuildColliders();
+        tilemap->RebuildColliders(&m_Scene->GetEntityManager(), m_EntityID);
     }
     m_Scene->MarkDirty(true);
 }
@@ -305,7 +305,7 @@ void TilemapStrokeCommand::Undo()
     }
     if (tilemap->AutoColliders && tilemap->AreCollidersDirty())
     {
-        tilemap->RebuildColliders();
+        tilemap->RebuildColliders(&m_Scene->GetEntityManager(), m_EntityID);
     }
     m_Scene->MarkDirty(true);
 }
@@ -376,16 +376,19 @@ TilemapComponent *TilemapPainterMode::ResolveTargetTilemap(EditorLayer *editor, 
         }
     }
 
-    for (EntityID id : em.GetAliveEntities())
-    {
-        if (auto *cand = em.GetComponent<TilemapComponent>(id))
+    TilemapComponent *found = nullptr;
+    em.ForEachAliveEntity(
+        [&](EntityID id)
         {
-            outEntityID = id;
-            return cand;
-        }
-    }
-
-    return nullptr;
+            if (found)
+                return;
+            if (auto *cand = em.GetComponent<TilemapComponent>(id))
+            {
+                outEntityID = id;
+                found = cand;
+            }
+        });
+    return found;
 }
 
 void TilemapPainterMode::DrawTargetTilemapPicker(EditorLayer *editor, const TERef<Scene> &scene,
@@ -398,13 +401,14 @@ void TilemapPainterMode::DrawTargetTilemapPicker(EditorLayer *editor, const TERe
 
     // Collect every entity in the scene that has a TilemapComponent
     TEArray<EntityID> tilemapEntities;
-    for (EntityID id : em.GetAliveEntities())
-    {
-        if (em.GetComponent<TilemapComponent>(id) != nullptr)
+    em.ForEachAliveEntity(
+        [&](EntityID id)
         {
-            tilemapEntities.Add(id);
-        }
-    }
+            if (em.GetComponent<TilemapComponent>(id) != nullptr)
+            {
+                tilemapEntities.Add(id);
+            }
+        });
 
     auto *curTag = em.GetComponent<TagComponent>(inOutTargetEntity);
     TEString currentName = curTag ? curTag->Tag : ("Tilemap #" + TEString::FromInt64(static_cast<int64_t>(inOutTargetEntity)));
@@ -457,7 +461,7 @@ void TilemapPainterMode::DrawTargetTilemapPicker(EditorLayer *editor, const TERe
     }
 }
 
-TEVector4 TilemapPainterMode::ResolvePreviewUV(const TERef<TileSetAsset> &tileSet, int tileID) const
+TEVector4 TilemapPainterMode::ResolvePreviewUV(const TileSetAsset *tileSet, int tileID) const
 {
     if (!tileSet)
         return TEVector4(0.0f, 0.0f, 1.0f, 1.0f);
@@ -667,7 +671,7 @@ void TilemapPainterMode::DrawLayersList(TilemapComponent *tilemap, const TERef<S
     }
 }
 
-void TilemapPainterMode::DrawTilesPalette(const TERef<TileSetAsset> &tileSet, const TERef<Texture> &atlasTex)
+void TilemapPainterMode::DrawTilesPalette(const TileSetAsset *tileSet, const TERef<Texture> &atlasTex)
 {
     if (!tileSet)
     {
@@ -741,7 +745,7 @@ void TilemapPainterMode::DrawTilesPalette(const TERef<TileSetAsset> &tileSet, co
     TimeGUI::NewLine();
 }
 
-void TilemapPainterMode::DrawTerrainPalette(const TERef<TileSetAsset> &tileSet, const TERef<Texture> & /*atlasTex*/)
+void TilemapPainterMode::DrawTerrainPalette(const TileSetAsset *tileSet, const TERef<Texture> & /*atlasTex*/)
 {
     if (!tileSet)
     {
@@ -768,7 +772,7 @@ void TilemapPainterMode::DrawTerrainPalette(const TERef<TileSetAsset> &tileSet, 
     }
 }
 
-void TilemapPainterMode::DrawPropsPalette(const TERef<TileSetAsset> &tileSet, const TERef<Texture> & /*atlasTex*/)
+void TilemapPainterMode::DrawPropsPalette(const TileSetAsset *tileSet, const TERef<Texture> & /*atlasTex*/)
 {
     if (!tileSet)
     {
@@ -889,16 +893,12 @@ void TilemapPainterMode::OnViewportSplitViewRender(EditorLayer *editor, const TE
                 {
                     DrawTargetTilemapPicker(editor, scene, targetEntity, tilemap);
 
-                    TERef<TileSetAsset> tileSet = tilemap ? ResolveTileSetAsset(tilemap->GetTileSetHandle()) : nullptr;
+                    TileSetAsset *tileSet = tilemap ? ResolveTileSetAsset(tilemap->GetTileSetHandle()) : nullptr;
                     TERef<Texture> atlasTex = (tileSet && tileSet->GetTextureAtlasHandle() != 0)
                                                   ? AssetManager::GetAsset<Texture>(tileSet->GetTextureAtlasHandle())
                                                   : nullptr;
 
                     DrawTileSetAssetPicker("TileSet", tilemap, scene);
-                    if (tileSet && tileSet->GetHandle() != 0 && tilemap->GetTileSetHandle() != tileSet->GetHandle())
-                    {
-                        tilemap->SetTileSetHandle(tileSet->GetHandle());
-                    }
                     if (!tileSet)
                     {
                         TimeGUI::TextColored(TEColor(1.0f, 0.75f, 0.3f, 1.0f), "No TileSet assigned.");
@@ -951,7 +951,7 @@ void TilemapPainterMode::OnViewportSplitViewRender(EditorLayer *editor, const TE
 
                 if (TimeGUI::Button("Rebuild Colliders", TEVector2(165.0f, 26.0f)))
                 {
-                    tilemap->RebuildColliders();
+                    tilemap->RebuildColliders(&scene->GetEntityManager(), targetEntity);
                     scene->MarkDirty(true);
                 }
             }
@@ -986,7 +986,7 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
     if (m_ActiveLayer >= tilemap->GetLayerCount())
         m_ActiveLayer = 0;
 
-    TEMatrix4 worldMat = GameplayUtils::ResolveWorldTransform(em, Entity(targetEntity, &em), nullptr);
+    TEMatrix4 worldMat = GameplayUtils::ResolveWorldTransform(em, Entity(targetEntity, &em));
     TEVector camPos = editor->GetCameraPosition();
     float camZoom = editor->GetCameraZoom();
     TEVector2 camPos2D(camPos.x, camPos.y);
@@ -1096,7 +1096,7 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
     int gy = 0;
     const bool inGrid = insideVP && tilemap->WorldToGrid(mouseWorld, worldMat, gx, gy);
 
-    TERef<TileSetAsset> tileSet = ResolveTileSetAsset(tilemap->GetTileSetHandle());
+    TileSetAsset *tileSet = ResolveTileSetAsset(tilemap->GetTileSetHandle());
     TERef<Texture> atlasTex = (tileSet && tileSet->GetTextureAtlasHandle() != 0)
                                   ? AssetManager::GetAsset<Texture>(tileSet->GetTextureAtlasHandle())
                                   : nullptr;
@@ -1212,7 +1212,7 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
             if (m_StrokeMouseButton == 1 || m_ActiveTool == TilemapBrushTool::Erase)
             {
                 if (m_ActiveTool == TilemapBrushTool::Autotile && tileSet)
-                    tilemap->EraseAutotile(m_StrokeLayerIndex, gx, gy, m_SelectedTerrainID, tileSet.get());
+                    tilemap->EraseAutotile(m_StrokeLayerIndex, gx, gy, m_SelectedTerrainID, tileSet);
                 else
                     tilemap->ClearTileOnLayer(m_StrokeLayerIndex, gx, gy);
             }
@@ -1227,11 +1227,11 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
             }
             else if (m_ActiveTool == TilemapBrushTool::Autotile && tileSet)
             {
-                tilemap->PaintAutotile(m_StrokeLayerIndex, gx, gy, m_SelectedTerrainID, tileSet.get());
+                tilemap->PaintAutotile(m_StrokeLayerIndex, gx, gy, m_SelectedTerrainID, tileSet);
             }
             else if (m_ActiveTool == TilemapBrushTool::Prop && tileSet)
             {
-                tilemap->StampProp(m_StrokeLayerIndex, gx, gy, m_SelectedPropID, tileSet.get());
+                tilemap->StampProp(m_StrokeLayerIndex, gx, gy, m_SelectedPropID, tileSet);
             }
         }
 
@@ -1291,7 +1291,7 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
                 if (!changes.IsEmpty())
                 {
                     if (m_AutoRebuildColliders)
-                        tilemap->RebuildColliders();
+                        tilemap->RebuildColliders(&scene->GetEntityManager(), targetEntity);
                     auto cmd = CreateRef<TilemapStrokeCommand>(scene, targetEntity, "Paint Tilemap Stroke", changes);
                     EditorCommandHistory::Get().ExecuteCommand(cmd);
                 }

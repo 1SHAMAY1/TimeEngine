@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "ViewportContextMenu.hpp"
+#include "TransformComponent.hpp"
 #include "ComponentRegistry.hpp"
 #include "EntityManager.hpp"
 #include "Scene.hpp"
@@ -72,35 +73,41 @@ void ViewportContextMenu::OnTimeGUIRender(EditorLayer *editor)
 
             if (TimeGUI::MenuItem("Focus Camera (F)"))
             {
-                auto comps = em.GetAllComponents(s_TargetEntity.GetID());
-                for (auto *c : comps)
+                if (auto *tc = em.GetComponent<TransformComponent>(s_TargetEntity.GetID()))
                 {
-                    if (c)
-                    {
-                        editor->SetCameraPosition(TEVector(c->Transform.Position.x, c->Transform.Position.y, 10.0f));
-                        break;
-                    }
+                    editor->SetCameraPosition(TEVector(tc->Transform.Position.x, tc->Transform.Position.y, 10.0f));
                 }
             }
 
             if (TimeGUI::MenuItem("Duplicate Entity"))
             {
                 Entity dup = activeScene->CreateEntity(entityName + " (Copy)");
-                auto srcComps = em.GetAllComponents(s_TargetEntity.GetID());
-                for (auto *c : srcComps)
+                if (auto *srcTC = em.GetComponent<TransformComponent>(s_TargetEntity.GetID()))
                 {
-                    if (c && !c->GetClassName().empty())
+                    if (auto *dstTC = em.GetComponent<TransformComponent>(dup.GetID()))
                     {
-                        auto *meta = ComponentRegistry::Get().GetMetadata(c->GetClassName());
-                        if (meta && meta->Factory)
+                        dstTC->Transform = srcTC->Transform;
+                        dstTC->Transform.Position.x += 10.0f;
+                        dstTC->Transform.Position.y -= 10.0f;
+                    }
+                }
+                TEArray<ComponentID> srcCompIDs;
+                em.GetAllComponentIDs(s_TargetEntity.GetID(), srcCompIDs);
+                auto &registry = ComponentRegistry::Get();
+                for (size_t i = 0; i < srcCompIDs.Num(); ++i)
+                {
+                    const ComponentMetadata *meta = registry.GetMetadataByID(srcCompIDs[i]);
+                    if (!meta || !meta->Factory || meta->ClassName == "TagComponent" ||
+                        meta->ClassName == "TransformComponent")
+                        continue;
+                    void *srcRaw = em.GetComponentRaw(s_TargetEntity.GetID(), srcCompIDs[i]);
+                    void *dstRaw = meta->Factory(&em, dup.GetID());
+                    if (srcRaw && dstRaw)
+                    {
+                        for (const auto &prop : meta->Properties)
                         {
-                            auto *newComp = meta->Factory(&em, dup.GetID());
-                            if (newComp)
-                            {
-                                newComp->Transform = c->Transform;
-                                newComp->Transform.Position.x += 10.0f;
-                                newComp->Transform.Position.y -= 10.0f;
-                            }
+                            if (prop.SerializeFunc && prop.DeserializeFunc)
+                                prop.DeserializeFunc(dstRaw, prop.SerializeFunc(srcRaw));
                         }
                     }
                 }
@@ -140,24 +147,27 @@ void ViewportContextMenu::OnTimeGUIRender(EditorLayer *editor)
 
                 TimeGUI::Separator();
 
-                TEMap<TEString, TEArray<EntityPreset>> categorizedPresets;
-                for (const auto &preset : ComponentRegistry::Get().GetEntityPresets())
+                TEMap<TEString, TEArray<const ComponentMetadata *>> categorizedComponents;
+                for (const auto &[className, meta] : ComponentRegistry::Get().GetComponents())
                 {
-                    TEString cat = preset.Category.empty() ? "General" : preset.Category;
-                    categorizedPresets[cat].Add(preset);
+                    if (meta.IsInternal || !meta.Factory)
+                        continue;
+                    TEString cat = meta.Category.empty() ? "General" : meta.Category;
+                    categorizedComponents[cat].Add(&meta);
                 }
 
-                for (const auto &[catName, presets] : categorizedPresets)
+                for (const auto &[catName, comps] : categorizedComponents)
                 {
                     if (TimeGUI::BeginMenu(catName.c_str()))
                     {
-                        for (const auto &preset : presets)
+                        for (const ComponentMetadata *m : comps)
                         {
-                            if (TimeGUI::MenuItem(preset.Name.c_str()))
+                            const TEString &disp = m->DisplayName.empty() ? m->ClassName : m->DisplayName;
+                            if (TimeGUI::MenuItem(disp.c_str()))
                             {
-                                Entity child = activeScene->CreateEntity(preset.Name);
-                                if (preset.Create)
-                                    preset.Create(child.GetID(), &em);
+                                Entity child = activeScene->CreateEntity(disp);
+                                if (m->Factory)
+                                    m->Factory(&em, child.GetID());
                                 activeScene->SetParent(child, s_TargetEntity);
                                 editor->ClearSelection();
                                 editor->SelectEntity(child);
@@ -197,27 +207,28 @@ void ViewportContextMenu::OnTimeGUIRender(EditorLayer *editor)
 
                 TimeGUI::Separator();
 
-                // Group presets into categories matching the Add Entity modal
-                TEMap<TEString, TEArray<EntityPreset>> categorizedPresets;
-                for (const auto &preset : ComponentRegistry::Get().GetEntityPresets())
+                // Group reflected ECS components into categories matching the Add Entity modal
+                TEMap<TEString, TEArray<const ComponentMetadata *>> categorizedComponents;
+                for (const auto &[className, meta] : ComponentRegistry::Get().GetComponents())
                 {
-                    TEString cat = preset.Category.empty() ? "General" : preset.Category;
-                    categorizedPresets[cat].Add(preset);
+                    if (meta.IsInternal || !meta.Factory)
+                        continue;
+                    TEString cat = meta.Category.empty() ? "General" : meta.Category;
+                    categorizedComponents[cat].Add(&meta);
                 }
 
-                for (const auto &[catName, presets] : categorizedPresets)
+                for (const auto &[catName, comps] : categorizedComponents)
                 {
                     if (TimeGUI::BeginMenu(catName.c_str()))
                     {
-                        for (const auto &preset : presets)
+                        for (const ComponentMetadata *m : comps)
                         {
-                            if (TimeGUI::MenuItem(preset.Name.c_str()))
+                            const TEString &disp = m->DisplayName.empty() ? m->ClassName : m->DisplayName;
+                            if (TimeGUI::MenuItem(disp.c_str()))
                             {
-                                Entity e = activeScene->CreateEntity(preset.Name);
-                                if (preset.Create)
-                                {
-                                    preset.Create(e.GetID(), &em);
-                                }
+                                Entity e = activeScene->CreateEntity(disp);
+                                if (m->Factory)
+                                    m->Factory(&em, e.GetID());
                                 editor->ClearSelection();
                                 editor->SelectEntity(e);
                                 EditorSaveManager::SaveByID("ActiveScene");

@@ -15,10 +15,11 @@ public:
 
 private:
     TERef<class UISearchBar> m_SearchBar;
-    class TComponent *m_SelectedComponent = nullptr;
+    TEString m_AddComponentFilter;
+    ComponentID m_SelectedComponentID = NullComponentID;
     Entity m_SelectedToAddComponent;
     bool m_ShouldOpenAddComponentPopup = false;
-    class TComponent *m_ComponentParentForAdd = nullptr;
-    class TComponent *m_RenamingComponent = nullptr;
+    ComponentID m_ComponentParentForAddID = NullComponentID;
+    ComponentID m_RenamingComponentID = NullComponentID;
     bool m_FocusedRenamingInput = false;
 };

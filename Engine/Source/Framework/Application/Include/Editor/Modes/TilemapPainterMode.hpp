@@ -7,7 +7,7 @@
 #include "EngineTypes/TEMap.hpp"
 #include "EngineTypes/TEString.hpp"
 
-class TileSetAsset;
+struct TileSetAsset;
 class Texture;
 class Scene;
 
@@ -97,10 +97,10 @@ private:
     void DrawToolStrip();
     void DrawBrushTransformBar();
     void DrawLayersList(TilemapComponent *tilemap, const TERef<Scene> &scene);
-    void DrawTilesPalette(const TERef<TileSetAsset> &tileSet, const TERef<Texture> &atlasTex);
-    void DrawTerrainPalette(const TERef<TileSetAsset> &tileSet, const TERef<Texture> &atlasTex);
-    void DrawPropsPalette(const TERef<TileSetAsset> &tileSet, const TERef<Texture> &atlasTex);
-    TEVector4 ResolvePreviewUV(const TERef<TileSetAsset> &tileSet, int tileID) const;
+    void DrawTilesPalette(const TileSetAsset *tileSet, const TERef<Texture> &atlasTex);
+    void DrawTerrainPalette(const TileSetAsset *tileSet, const TERef<Texture> &atlasTex);
+    void DrawPropsPalette(const TileSetAsset *tileSet, const TERef<Texture> &atlasTex);
+    TEVector4 ResolvePreviewUV(const TileSetAsset *tileSet, int tileID) const;
 
     TilemapBrushTool m_ActiveTool = TilemapBrushTool::Brush;
     size_t m_ActiveLayer = 0;

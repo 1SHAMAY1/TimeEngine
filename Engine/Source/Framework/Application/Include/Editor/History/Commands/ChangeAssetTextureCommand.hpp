@@ -34,7 +34,7 @@ public:
 
     TEString GetDescription() const override
     {
-        return "Change " + (m_Asset ? m_Asset->GetType() : "Asset") + " Texture";
+        return "Change " + (m_Asset ? m_Asset->GetName() : TEString("Asset")) + " Texture";
     }
 
     bool CanMergeWith(const IEditorCommand *other) const override

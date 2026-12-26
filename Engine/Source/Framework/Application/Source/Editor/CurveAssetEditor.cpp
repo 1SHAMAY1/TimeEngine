@@ -2,6 +2,9 @@
 #include "CurveAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "AssetManager.hpp"
+#include "AssetRegistry.hpp"
+#include "AssetSystems.hpp"
+#include "AssetWorld.hpp"
 #include "CurveUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorUtils.hpp"
@@ -9,9 +12,6 @@
 #include "TimeGUI.hpp"
 #include "Utils/TEFileSystem.hpp"
 
-TE_REGISTER_ASSET(CurveFloatAsset);
-TE_REGISTER_ASSET(CurveVectorAsset);
-TE_REGISTER_ASSET(CurveColorAsset);
 TE_REGISTER_ASSET_EDITOR(CurveFloatAssetEditor);
 TE_REGISTER_ASSET_EDITOR(CurveVectorAssetEditor);
 TE_REGISTER_ASSET_EDITOR(CurveColorAssetEditor);
@@ -598,33 +598,38 @@ TEString CurveFloatAssetEditor::CreateDefaultTemplate(const TEString &name) cons
 
 void CurveFloatAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto asset = DynamicCastRef<CurveFloatAsset>(tab.LoadedAsset);
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    CurveFloatAsset *asset = world.GetData<CurveFloatAsset>(tab.LoadedAssetHandle);
     if (!asset)
     {
-        asset = CreateRef<CurveFloatAsset>();
-        bool loaded =
-            !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) && asset->LoadFromFile(tab.AssetPath);
-        if (!loaded || asset->GetCurveAsset().Curve.IsEmpty())
+        bool loaded = !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) &&
+                      AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "CurveFloat") !=
+                          NullAssetHandle;
+        asset = world.GetData<CurveFloatAsset>(tab.LoadedAssetHandle);
+        if (!loaded || !asset || asset->CurveData.Curve.IsEmpty())
         {
-            asset->GetCurveAsset().Name = tab.AssetPath.IsEmpty() ? "CurveFloat" : tab.AssetPath.GetStem();
-            asset->GetCurveAsset().Curve.AddKey(0.0f, 0.0f, ECurveInterpMode::CubicBezier, 0.0f, 1.5f);
-            asset->GetCurveAsset().Curve.AddKey(0.5f, 0.75f, ECurveInterpMode::CubicBezier, 0.5f, 0.5f);
-            asset->GetCurveAsset().Curve.AddKey(1.0f, 1.0f, ECurveInterpMode::CubicBezier, 0.0f, 0.0f);
+            AssetLoadSystem::CreateDefault(world, tab.LoadedAssetHandle, "CurveFloat",
+                                           tab.AssetPath.IsEmpty() ? "CurveFloat" : tab.AssetPath.GetStem(),
+                                           tab.AssetPath);
+            asset = world.GetData<CurveFloatAsset>(tab.LoadedAssetHandle);
         }
-        tab.LoadedAsset = asset;
     }
+    if (!asset)
+        return;
 
     TEArray<CurveChannelDesc> channels;
-    channels.Add({"Value", TEColor(0.25f, 0.85f, 1.0f, 1.0f), &asset->GetCurveAsset().Curve});
-    DrawCurveWorkspace(tab, "CurveFloat: " + asset->GetCurveAsset().Name, channels);
+    channels.Add({"Value", TEColor(0.25f, 0.85f, 1.0f, 1.0f), &asset->CurveData.Curve});
+    DrawCurveWorkspace(tab, "CurveFloat: " + asset->CurveData.Name, channels);
 }
 
 bool CurveFloatAssetEditor::SaveTab(EditorTab &tab)
 {
-    auto asset = DynamicCastRef<CurveFloatAsset>(tab.LoadedAsset);
-    if (!asset || tab.AssetPath.IsEmpty())
+    if (tab.LoadedAssetHandle == NullAssetHandle || tab.AssetPath.IsEmpty())
         return false;
-    if (asset->SaveToFile(tab.AssetPath))
+    if (AssetSaveSystem::Save(AssetWorld::Get(), tab.LoadedAssetHandle, tab.AssetPath))
     {
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
         return true;
@@ -645,35 +650,40 @@ TEString CurveVectorAssetEditor::CreateDefaultTemplate(const TEString &name) con
 
 void CurveVectorAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto asset = DynamicCastRef<CurveVectorAsset>(tab.LoadedAsset);
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    CurveVectorAsset *asset = world.GetData<CurveVectorAsset>(tab.LoadedAssetHandle);
     if (!asset)
     {
-        asset = CreateRef<CurveVectorAsset>();
-        bool loaded =
-            !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) && asset->LoadFromFile(tab.AssetPath);
-        if (!loaded || asset->GetCurveAsset().Curve.X.IsEmpty())
+        bool loaded = !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) &&
+                      AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "CurveVector") !=
+                          NullAssetHandle;
+        asset = world.GetData<CurveVectorAsset>(tab.LoadedAssetHandle);
+        if (!loaded || !asset || asset->CurveData.Curve.X.IsEmpty())
         {
-            asset->GetCurveAsset().Name = tab.AssetPath.IsEmpty() ? "CurveVector" : tab.AssetPath.GetStem();
-            asset->GetCurveAsset().Curve.AddKey(0.0f, TEVector(0.0f, 0.0f, 0.0f), ECurveInterpMode::Linear);
-            asset->GetCurveAsset().Curve.AddKey(0.5f, TEVector(0.75f, 0.35f, 0.9f), ECurveInterpMode::Linear);
-            asset->GetCurveAsset().Curve.AddKey(1.0f, TEVector(1.0f, 1.0f, 0.5f), ECurveInterpMode::Linear);
+            AssetLoadSystem::CreateDefault(world, tab.LoadedAssetHandle, "CurveVector",
+                                           tab.AssetPath.IsEmpty() ? "CurveVector" : tab.AssetPath.GetStem(),
+                                           tab.AssetPath);
+            asset = world.GetData<CurveVectorAsset>(tab.LoadedAssetHandle);
         }
-        tab.LoadedAsset = asset;
     }
+    if (!asset)
+        return;
 
     TEArray<CurveChannelDesc> channels;
-    channels.Add({"X", TEColor(0.95f, 0.30f, 0.30f, 1.0f), &asset->GetCurveAsset().Curve.X});
-    channels.Add({"Y", TEColor(0.30f, 0.92f, 0.40f, 1.0f), &asset->GetCurveAsset().Curve.Y});
-    channels.Add({"Z", TEColor(0.35f, 0.60f, 1.0f, 1.0f), &asset->GetCurveAsset().Curve.Z});
-    DrawCurveWorkspace(tab, "CurveVector: " + asset->GetCurveAsset().Name, channels);
+    channels.Add({"X", TEColor(0.95f, 0.30f, 0.30f, 1.0f), &asset->CurveData.Curve.X});
+    channels.Add({"Y", TEColor(0.30f, 0.92f, 0.40f, 1.0f), &asset->CurveData.Curve.Y});
+    channels.Add({"Z", TEColor(0.35f, 0.60f, 1.0f, 1.0f), &asset->CurveData.Curve.Z});
+    DrawCurveWorkspace(tab, "CurveVector: " + asset->CurveData.Name, channels);
 }
 
 bool CurveVectorAssetEditor::SaveTab(EditorTab &tab)
 {
-    auto asset = DynamicCastRef<CurveVectorAsset>(tab.LoadedAsset);
-    if (!asset || tab.AssetPath.IsEmpty())
+    if (tab.LoadedAssetHandle == NullAssetHandle || tab.AssetPath.IsEmpty())
         return false;
-    if (asset->SaveToFile(tab.AssetPath))
+    if (AssetSaveSystem::Save(AssetWorld::Get(), tab.LoadedAssetHandle, tab.AssetPath))
     {
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
         return true;
@@ -694,35 +704,41 @@ TEString CurveColorAssetEditor::CreateDefaultTemplate(const TEString &name) cons
 
 void CurveColorAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto asset = DynamicCastRef<CurveColorAsset>(tab.LoadedAsset);
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    CurveColorAsset *asset = world.GetData<CurveColorAsset>(tab.LoadedAssetHandle);
     if (!asset)
     {
-        asset = CreateRef<CurveColorAsset>();
-        bool loaded =
-            !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) && asset->LoadFromFile(tab.AssetPath);
-        if (!loaded || asset->GetCurveAsset().Curve.R.IsEmpty())
+        bool loaded = !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) &&
+                      AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "CurveColor") !=
+                          NullAssetHandle;
+        asset = world.GetData<CurveColorAsset>(tab.LoadedAssetHandle);
+        if (!loaded || !asset || asset->CurveData.Curve.R.IsEmpty())
         {
-            asset->GetCurveAsset().Name = tab.AssetPath.IsEmpty() ? "CurveColor" : tab.AssetPath.GetStem();
-            asset->GetCurveAsset().Curve.AddKey(0.0f, TEColor(1.0f, 0.8f, 0.2f, 1.0f), ECurveInterpMode::Linear);
-            asset->GetCurveAsset().Curve.AddKey(1.0f, TEColor(1.0f, 0.15f, 0.15f, 0.0f), ECurveInterpMode::Linear);
+            AssetLoadSystem::CreateDefault(world, tab.LoadedAssetHandle, "CurveColor",
+                                           tab.AssetPath.IsEmpty() ? "CurveColor" : tab.AssetPath.GetStem(),
+                                           tab.AssetPath);
+            asset = world.GetData<CurveColorAsset>(tab.LoadedAssetHandle);
         }
-        tab.LoadedAsset = asset;
     }
+    if (!asset)
+        return;
 
     TEArray<CurveChannelDesc> channels;
-    channels.Add({"R", TEColor(0.95f, 0.30f, 0.30f, 1.0f), &asset->GetCurveAsset().Curve.R});
-    channels.Add({"G", TEColor(0.30f, 0.92f, 0.40f, 1.0f), &asset->GetCurveAsset().Curve.G});
-    channels.Add({"B", TEColor(0.35f, 0.60f, 1.0f, 1.0f), &asset->GetCurveAsset().Curve.B});
-    channels.Add({"A", TEColor(0.88f, 0.88f, 0.92f, 1.0f), &asset->GetCurveAsset().Curve.A});
-    DrawCurveWorkspace(tab, "CurveColor: " + asset->GetCurveAsset().Name, channels, &asset->GetCurveAsset().Curve);
+    channels.Add({"R", TEColor(0.95f, 0.30f, 0.30f, 1.0f), &asset->CurveData.Curve.R});
+    channels.Add({"G", TEColor(0.30f, 0.92f, 0.40f, 1.0f), &asset->CurveData.Curve.G});
+    channels.Add({"B", TEColor(0.35f, 0.60f, 1.0f, 1.0f), &asset->CurveData.Curve.B});
+    channels.Add({"A", TEColor(0.88f, 0.88f, 0.92f, 1.0f), &asset->CurveData.Curve.A});
+    DrawCurveWorkspace(tab, "CurveColor: " + asset->CurveData.Name, channels, &asset->CurveData.Curve);
 }
 
 bool CurveColorAssetEditor::SaveTab(EditorTab &tab)
 {
-    auto asset = DynamicCastRef<CurveColorAsset>(tab.LoadedAsset);
-    if (!asset || tab.AssetPath.IsEmpty())
+    if (tab.LoadedAssetHandle == NullAssetHandle || tab.AssetPath.IsEmpty())
         return false;
-    if (asset->SaveToFile(tab.AssetPath))
+    if (AssetSaveSystem::Save(AssetWorld::Get(), tab.LoadedAssetHandle, tab.AssetPath))
     {
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
         return true;

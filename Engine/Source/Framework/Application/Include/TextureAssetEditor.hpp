@@ -6,7 +6,7 @@ class TE_API TextureAssetEditor : public DataAssetEditor
 {
 public:
     virtual ~TextureAssetEditor() override = default;
-    virtual TEString GetAssetType() const override { return "Texture"; }
+    virtual TEString GetAssetType() const override { return "Texture2D"; }
     virtual TEString GetAssetCategory() const override { return "Textures"; }
     virtual void DrawEditor(EditorTab &tab) override;
     virtual bool SaveTab(EditorTab &tab) override;

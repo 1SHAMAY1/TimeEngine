@@ -25,6 +25,50 @@ struct DualViewVariable
     TEString TypeName = "float";
     DataPropertyValue Value = DataPropertyValue::CreateDefaultForType("float");
     TEString Category = "Default";
+    TEMemberModifiers Modifiers = TEMemberModifiers::Public();
+    TEScope<TEPropertySpec> RareSpec; // Lazy 8-byte cold metadata (nullptr until designer customizes)
+
+    DualViewVariable() = default;
+    DualViewVariable(const DualViewVariable &other)
+        : Name(other.Name), TypeName(other.TypeName), Value(other.Value), Category(other.Category),
+          Modifiers(other.Modifiers)
+    {
+        if (other.RareSpec)
+            RareSpec = CreateScope<TEPropertySpec>(*other.RareSpec);
+    }
+    DualViewVariable &operator=(const DualViewVariable &other)
+    {
+        if (this == &other)
+            return *this;
+        Name = other.Name;
+        TypeName = other.TypeName;
+        Value = other.Value;
+        Category = other.Category;
+        Modifiers = other.Modifiers;
+        if (other.RareSpec)
+            RareSpec = CreateScope<TEPropertySpec>(*other.RareSpec);
+        else
+            RareSpec.Reset();
+        return *this;
+    }
+    DualViewVariable(DualViewVariable &&) noexcept = default;
+    DualViewVariable &operator=(DualViewVariable &&) noexcept = default;
+
+    TEPropertySpec &EnsureSpec()
+    {
+        if (!RareSpec)
+        {
+            RareSpec = CreateScope<TEPropertySpec>();
+            if (Category != "Default")
+                RareSpec->Category = Category;
+        }
+        return *RareSpec;
+    }
+    void TrimSpecIfDefault()
+    {
+        if (RareSpec && RareSpec->IsDefault())
+            RareSpec.Reset();
+    }
 };
 
 struct DualViewTabState
@@ -46,7 +90,7 @@ struct DualViewTabState
     TEString SelectedComponentClass;
     TEString ComponentSearchFilter;
     TEArray<TEString> InheritedComponents;
-    TESet<TEString> HiddenComponents;
+    ComponentMask HiddenComponents;
     TERef<TEViewportContext> PreviewViewport;
     TERef<Framebuffer> RetiredPreviewFramebuffer;
     TERef<Renderer2D> PreviewRenderer;
@@ -79,7 +123,7 @@ protected:
     virtual TEString GetDefaultGraphStarterNote() const { return GetAssetType() + " Graph (Right-click to add nodes)"; }
     GraphLayoutData BuildDefaultGraphLayoutForSource(const TEString &tscriptSource,
                                                      const TEArray<DualViewVariable> &variables) const;
-    virtual Asset *GetClassDefaultsAsset(EditorTab &tab) { return nullptr; }
+    virtual void *GetClassDefaultsData(EditorTab &tab) { (void)tab; return nullptr; }
     virtual bool HasPreview() const { return false; }
     virtual AssetComponentContainer *GetAssetComponentContainer(EditorTab &tab)
     {

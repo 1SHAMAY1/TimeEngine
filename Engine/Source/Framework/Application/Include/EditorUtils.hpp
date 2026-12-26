@@ -1,5 +1,5 @@
 #pragma once
-#include "Asset.hpp"
+#include "AssetWorld.hpp"
 #include "DataAsset.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "PreRequisites.h"
@@ -182,6 +182,14 @@ public:
 
     // -- Unified Dynamic Property Value Editor (Primitive / Enum / Struct / Asset / ClassRef / Array) --
     static bool DrawPropertyValueEditor(const TEString &label, DataPropertyValue &value, bool *outDirty = nullptr);
+
+    // -- Organized Reflection Specifier Editors (ONLY for declaration containers, never CDO/Inspector) --
+    static bool DrawPropertySpecEditor(const TEString &id, TEPropertySpec &spec,
+                                       TEMemberModifiers modifiers = TEMemberModifiers::Public(),
+                                       const TEArray<TEString> *conditionCandidates = nullptr,
+                                       const TEArray<TEString> *onRepCandidates = nullptr);
+    static bool DrawFunctionSpecEditor(const TEString &id, TEFunctionSpec &spec,
+                                       TEMemberModifiers modifiers = TEMemberModifiers::Public());
 
     template <typename T, typename... Args> static TERef<T> CreateEditorResource(Args &&...args)
     {

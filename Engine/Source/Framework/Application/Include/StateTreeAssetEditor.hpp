@@ -6,7 +6,7 @@ class TE_API StateTreeAssetEditor : public DataAssetEditor
 {
 public:
     virtual ~StateTreeAssetEditor() override = default;
-    virtual TEString GetAssetType() const override { return "StateTree"; }
+    virtual TEString GetAssetType() const override { return "StateTreeAsset"; }
     virtual TEString GetAssetCategory() const override { return "AI"; }
     virtual TEString GetAssetDescription() const override { return "Hierarchical StateTree behavior asset"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override

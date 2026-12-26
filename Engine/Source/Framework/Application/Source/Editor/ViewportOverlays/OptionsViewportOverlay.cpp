@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "Editor/ViewportOverlays/OptionsViewportOverlay.hpp"
+#include "CollisionTypes.hpp"
 #include "TimeGUI.hpp"
 #include "EditorUtils.hpp"
 #include "Layers/EditorLayer.hpp"
@@ -53,6 +54,8 @@ void OptionsViewportOverlay::OnRenderCustom(const TEString &itemId, TERef<Editor
         TimeGUI::Separator();
 
         TimeGUI::TextDisabled("Diagnostics");
+        TimeGUI::Checkbox("Show Colliders", &TECollisionDebug::bShowOutlines);
+        TimeGUI::Checkbox("Show Colliders in Game", &TECollisionDebug::bShowOutlinesInGame);
         auto profilerPanel = editor ? editor->GetPanelByID("ProfilerPanel") : nullptr;
         bool isProfilingVisible = profilerPanel ? profilerPanel->IsVisible() : false;
         if (TimeGUI::Checkbox("Profiling Tool", &isProfilingVisible))

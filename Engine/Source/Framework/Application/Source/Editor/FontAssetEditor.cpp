@@ -2,31 +2,38 @@
 #include "FontAssetEditor.hpp"
 #include "FontAsset.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
+#include "AssetSystems.hpp"
+#include "AssetWorld.hpp"
 #include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Utils/PlatformUtils.hpp"
+#include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
 
 void FontAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto fontAsset = DynamicCastRef<FontAsset>(tab.LoadedAsset);
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    FontAsset *fontAsset = world.GetData<FontAsset>(tab.LoadedAssetHandle);
     if (!fontAsset)
     {
-        fontAsset = CreateRef<FontAsset>(tab.AssetPath.GetStem());
         if (TEFileSystem::Exists(tab.AssetPath))
-        {
-            fontAsset->LoadFromFile(tab.AssetPath);
-        }
-        tab.LoadedAsset = fontAsset;
+            AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "Font");
+        else
+            AssetLoadSystem::CreateDefault(world, tab.LoadedAssetHandle, "Font", tab.AssetPath.GetStem(),
+                                           tab.AssetPath);
+        fontAsset = world.GetData<FontAsset>(tab.LoadedAssetHandle);
     }
     if (!fontAsset)
         return;
 
-    TimeGUI::TextColored(TEColor(0.2f, 0.8f, 1.0f, 1.0f), "FontAsset: %s", fontAsset->GetName().c_str());
+    TimeGUI::TextColored(TEColor(0.2f, 0.8f, 1.0f, 1.0f), "FontAsset: %s", fontAsset->Name.c_str());
     TimeGUI::SameLine();
     TimeGUI::TextDisabled("(Pixel Size: %.1f | Line Height: %.1f | Ascent: %.1f | Descent: %.1f)",
-                          fontAsset->GetPixelSize(), fontAsset->GetLineHeight(), fontAsset->GetAscent(),
-                          fontAsset->GetDescent());
+                          fontAsset->PixelSize, fontAsset->LineHeight, fontAsset->Ascent, fontAsset->Descent);
 
     TimeGUI::Separator();
 
@@ -34,14 +41,14 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
     if (!state.Initialized)
     {
         state.Initialized = true;
-        state.RebakePixelSize = fontAsset->GetPixelSize() > 0.0f ? fontAsset->GetPixelSize() : 32.0f;
-        state.RenameStyleBuf = fontAsset->GetActiveStyle();
+        state.RebakePixelSize = fontAsset->PixelSize > 0.0f ? fontAsset->PixelSize : 32.0f;
+        state.RenameStyleBuf = fontAsset->ActiveStyle;
     }
 
     // Row 1: Save Font
     if (EditorUtils::SuccessIconButton("Save Font", "UI/SaveIcon"))
     {
-        if (fontAsset->SaveToFile(tab.AssetPath))
+        if (AssetSaveSystem::Save(world, tab.LoadedAssetHandle, tab.AssetPath))
         {
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
         }
@@ -50,29 +57,29 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
     // Row 2: Styles (Dropdown + Rename + Delete + Empty Add)
     TEArray<TEString> styleNames = fontAsset->GetStyleNames();
     TimeGUI::SetNextItemWidth(130.0f);
-    if (TimeGUI::BeginCombo("##FontStyle", fontAsset->GetActiveStyle().c_str()))
+    if (TimeGUI::BeginCombo("##FontStyle", fontAsset->ActiveStyle.c_str()))
     {
         for (size_t i = 0; i < styleNames.Num(); ++i)
         {
-            bool isSelected = (styleNames[i] == fontAsset->GetActiveStyle());
+            bool isSelected = (styleNames[i] == fontAsset->ActiveStyle);
             if (TimeGUI::Selectable(styleNames[i].c_str(), isSelected))
             {
                 fontAsset->SetActiveStyle(styleNames[i]);
-                state.RebakePixelSize = fontAsset->GetPixelSize();
-                state.RenameStyleBuf = fontAsset->GetActiveStyle();
+                state.RebakePixelSize = fontAsset->PixelSize;
+                state.RenameStyleBuf = fontAsset->ActiveStyle;
             }
         }
         TimeGUI::EndCombo();
     }
     TimeGUI::SameLine();
     if (state.RenameStyleBuf.IsEmpty())
-        state.RenameStyleBuf = fontAsset->GetActiveStyle();
+        state.RenameStyleBuf = fontAsset->ActiveStyle;
     TimeGUI::SetNextItemWidth(110.0f);
     TimeGUI::InputTextWithHint("##RenameStyleInput", "Rename...", state.RenameStyleBuf);
     TimeGUI::SameLine();
     if (EditorUtils::PrimaryButton("Rename"))
     {
-        if (fontAsset->RenameStyle(fontAsset->GetActiveStyle(), state.RenameStyleBuf))
+        if (fontAsset->RenameStyle(fontAsset->ActiveStyle, state.RenameStyleBuf))
         {
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
@@ -82,10 +89,10 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
         TimeGUI::SameLine();
         if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
         {
-            if (fontAsset->RemoveStyle(fontAsset->GetActiveStyle()))
+            if (fontAsset->RemoveStyle(fontAsset->ActiveStyle))
             {
-                state.RebakePixelSize = fontAsset->GetPixelSize();
-                state.RenameStyleBuf = fontAsset->GetActiveStyle();
+                state.RebakePixelSize = fontAsset->PixelSize;
+                state.RenameStyleBuf = fontAsset->ActiveStyle;
                 AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
             }
         }
@@ -99,14 +106,13 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
         if (fontAsset->AddStyle(state.NewStyleName, "", state.RebakePixelSize))
         {
             state.NewStyleName = "";
-            state.RenameStyleBuf = fontAsset->GetActiveStyle();
+            state.RenameStyleBuf = fontAsset->ActiveStyle;
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
     }
 
     // Row 3: Source TTF & Bake
-    TimeGUI::Text("Source TTF: %s",
-                  fontAsset->GetSourcePath().IsEmpty() ? "(None)" : fontAsset->GetSourcePath().c_str());
+    TimeGUI::Text("Source TTF: %s", fontAsset->SourcePath.IsEmpty() ? "(None)" : fontAsset->SourcePath.c_str());
     TimeGUI::SameLine();
     if (EditorUtils::PrimaryIconButton("Select TTF File...", "Assets/Core/FolderIcon"))
     {
@@ -129,17 +135,17 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
     TimeGUI::SameLine();
     if (EditorUtils::PrimaryIconButton("Rebake Atlas", "Playback/RestartIcon"))
     {
-        if (!fontAsset->GetSourcePath().IsEmpty())
+        if (!fontAsset->SourcePath.IsEmpty())
         {
-            fontAsset->BakeFromTTF(fontAsset->GetSourcePath(), state.RebakePixelSize);
+            fontAsset->BakeFromTTF(fontAsset->SourcePath, state.RebakePixelSize);
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
     }
-    if (Abs(state.RebakePixelSize - fontAsset->GetPixelSize()) > 0.25f)
+    if (Abs(state.RebakePixelSize - fontAsset->PixelSize) > 0.25f)
     {
         TimeGUI::TextDisabled(
             "Pending bake size: %.0f px (currently baked at %.0f px) — click 'Rebake Atlas' to apply.",
-            state.RebakePixelSize, fontAsset->GetPixelSize());
+            state.RebakePixelSize, fontAsset->PixelSize);
     }
 
     TimeGUI::Separator();
@@ -156,18 +162,18 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::BeginChild("FontTypographyPreview", TEVector2(0.0f, 0.0f), true);
     TEVector2 canvasP0 = TimeGUI::GetCursorScreenPos();
-    float availW = TimeGUI::GetContentRegionAvail().x;
-    float wrapLimit = canvasP0.x + Max(60.0f, availW - 10.0f);
-    float lineStep = Max(12.0f, fontAsset->GetLineHeight()) * state.TestScale;
-    float maxY = canvasP0.y + 180.0f;
+    float32 availW = TimeGUI::GetContentRegionAvail().x;
+    float32 wrapLimit = canvasP0.x + Max(60.0f, availW - 10.0f);
+    float32 lineStep = Max(12.0f, fontAsset->LineHeight) * state.TestScale;
+    float32 maxY = canvasP0.y + 180.0f;
 
     auto atlasTex = fontAsset->GetAtlasTexture();
     if (atlasTex && atlasTex->GetRendererID() != 0)
     {
         TimeGUITextureID texId = (TimeGUITextureID)(intptr_t)atlasTex->GetRendererID();
         TimeGUIDrawList drawList = TimeGUI::GetWindowDrawList();
-        float cursorX = canvasP0.x + 10.0f;
-        float cursorY = canvasP0.y + 12.0f + fontAsset->GetAscent() * state.TestScale;
+        float32 cursorX = canvasP0.x + 10.0f;
+        float32 cursorY = canvasP0.y + 12.0f + fontAsset->Ascent * state.TestScale;
         TEString prevChar = "";
 
         TEString sampleText(state.SampleText);
@@ -242,12 +248,12 @@ void FontAssetEditor::DrawEditor(EditorTab &tab)
 
     TimeGUI::NextColumn();
 
-    TimeGUI::Text("Glyph Atlas Texture (%u x %u):", fontAsset->GetAtlasWidth(), fontAsset->GetAtlasHeight());
+    TimeGUI::Text("Glyph Atlas Texture (%u x %u):", fontAsset->AtlasWidth, fontAsset->AtlasHeight);
     if (atlasTex && atlasTex->GetRendererID() != 0)
     {
         TimeGUITextureID texId = (TimeGUITextureID)(intptr_t)atlasTex->GetRendererID();
-        float atlasAvailW = TimeGUI::GetContentRegionAvail().x;
-        float previewH = atlasAvailW * ((float)fontAsset->GetAtlasHeight() / (float)fontAsset->GetAtlasWidth());
+        float32 atlasAvailW = TimeGUI::GetContentRegionAvail().x;
+        float32 previewH = atlasAvailW * (TECast<float32>(fontAsset->AtlasHeight) / TECast<float32>(fontAsset->AtlasWidth));
         TimeGUI::Image(texId, TEVector2(atlasAvailW, previewH), TEVector2(0, 0), TEVector2(1, 1));
     }
     else

@@ -147,7 +147,7 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             auto *tc = em.GetComponent<TransformComponent>(primaryEntity);
             if (tc)
             {
-                TEMatrix4 worldMat = GameplayUtils::ResolveWorldTransform(em, primaryEntity, nullptr);
+                TEMatrix4 worldMat = GameplayUtils::ResolveWorldTransform(em, primaryEntity);
                 TEVector2 worldPos(worldMat[3][0], worldMat[3][1]);
                 TEVector2 screenPos = vpMin + GameplayUtils::WorldToViewportPixel(
                                                   worldPos, vpSize, TEVector2(camPos.x, camPos.y), camZoom);
@@ -216,7 +216,7 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                             if (tc->Parent != 0 && em.IsValid(tc->Parent))
                             {
                                 TEMatrix4 pMat =
-                                    GameplayUtils::ResolveWorldTransform(em, Entity(tc->Parent, &em), nullptr);
+                                    GameplayUtils::ResolveWorldTransform(em, Entity(tc->Parent, &em));
                                 float pRot = Atan2(pMat[0][1], pMat[0][0]);
                                 float pScaleX = Sqrt(pMat[0][0] * pMat[0][0] + pMat[0][1] * pMat[0][1]);
                                 float pScaleY = Sqrt(pMat[1][0] * pMat[1][0] + pMat[1][1] * pMat[1][1]);
@@ -347,7 +347,9 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     if (activeScene)
     {
         auto &em = activeScene->GetEntityManager();
-        const auto &entities = em.GetAliveEntities();
+        TEArray<EntityID> entities;
+        entities.Reserve(em.GetAliveCount());
+        em.ForEachAliveEntity([&](EntityID id) { entities.Add(id); });
         for (EntityID id : entities)
         {
             Entity entity(id, &em);
@@ -545,27 +547,29 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             Entity hitEntity;
 
             // Prioritize clicking directly on Sticky Note cards in screen-space
-            for (EntityID id : activeScene->GetEntityManager().GetAliveEntities())
-            {
-                Entity e(id, &activeScene->GetEntityManager());
-                auto *sn = e.GetComponent<StickyNoteComponent>();
-                auto *snTc = e.GetComponent<TransformComponent>();
-                if (sn && snTc)
+            activeScene->GetEntityManager().ForEachAliveEntity(
+                [&](EntityID id)
                 {
-                    TEVector2 snWorldPos(snTc->Transform.Position.x, snTc->Transform.Position.y);
-                    TEVector2 snScreen = vpMin + GameplayUtils::WorldToViewportPixel(
-                                                     snWorldPos, vpSize, TEVector2(camPos.x, camPos.y), camZoom);
-                    float snW = sn->IsCollapsed ? 140.0f : ((sn->Size.x >= 60.0f) ? sn->Size.x : 220.0f);
-                    float snH = sn->IsCollapsed ? 26.0f : ((sn->Size.y >= 40.0f) ? sn->Size.y : 130.0f);
-
-                    if (mousePos.x >= snScreen.x && mousePos.x <= snScreen.x + snW && mousePos.y >= snScreen.y &&
-                        mousePos.y <= snScreen.y + snH)
+                    if (hitEntity.IsValid())
+                        return;
+                    Entity e(id, &activeScene->GetEntityManager());
+                    auto *sn = e.GetComponent<StickyNoteComponent>();
+                    auto *snTc = e.GetComponent<TransformComponent>();
+                    if (sn && snTc)
                     {
-                        hitEntity = e;
-                        break;
+                        TEVector2 snWorldPos(snTc->Transform.Position.x, snTc->Transform.Position.y);
+                        TEVector2 snScreen = vpMin + GameplayUtils::WorldToViewportPixel(
+                                                         snWorldPos, vpSize, TEVector2(camPos.x, camPos.y), camZoom);
+                        float snW = sn->IsCollapsed ? 140.0f : ((sn->Size.x >= 60.0f) ? sn->Size.x : 220.0f);
+                        float snH = sn->IsCollapsed ? 26.0f : ((sn->Size.y >= 40.0f) ? sn->Size.y : 130.0f);
+
+                        if (mousePos.x >= snScreen.x && mousePos.x <= snScreen.x + snW && mousePos.y >= snScreen.y &&
+                            mousePos.y <= snScreen.y + snH)
+                        {
+                            hitEntity = e;
+                        }
                     }
-                }
-            }
+                });
 
             if (!hitEntity.IsValid())
             {

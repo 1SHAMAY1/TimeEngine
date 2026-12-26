@@ -12,13 +12,6 @@ struct MemoryAllocation
     bool isHeap = true;
 };
 
-struct StackProfileScope
-{
-    TEString funcName;
-    StackProfileScope(const TEString &name, size_t size);
-    ~StackProfileScope();
-};
-
 struct PerformanceMetrics
 {
     float fps = 0.0f;
@@ -124,8 +117,6 @@ public:
     // ===== Memory Tracking =====
     static void TrackClassAllocation(const TEString &className, size_t sizeBytes, bool isHeap = true);
     static void TrackClassDeallocation(const TEString &className, size_t sizeBytes, bool isHeap = true);
-    static void PushStackFrame(const TEString &functionName, size_t sizeBytes);
-    static void PopStackFrame(const TEString &functionName);
 
 private:
     static ProfilingLayer *s_Instance;
@@ -167,7 +158,6 @@ private:
     TEArray<float> m_RAMHistory;
     TEArray<float> m_GPUHistory;
     TEArray<float> m_HeapHistory;
-    TEArray<float> m_StackHistory;
     TEArray<float> m_DrawCallHistory;
 
     // Cached ring-buffer snapshot from Instrumentor
@@ -184,7 +174,6 @@ private:
 
     // Memory Allocations Tracking
     TEMap<TEString, MemoryAllocation> m_ClassAllocations;
-    TEMap<TEString, size_t> m_ActiveStackFrames;
 
     // ===== Timing =====
     TETimePoint m_LastFrameTime;

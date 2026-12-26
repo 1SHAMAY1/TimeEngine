@@ -17,7 +17,7 @@ public:
 protected:
     virtual TEString GetReflectedClassName() const override { return "MovementMode"; }
     virtual TEString GetDefaultParentClassName() const override { return "MovementMode"; }
-    virtual Asset *GetClassDefaultsAsset(EditorTab &tab) override;
+    virtual void *GetClassDefaultsData(EditorTab &tab) override;
     virtual bool UsesMultiPaneLayout() const override { return true; }
     virtual bool UsesECSTree() const override { return false; }
     virtual bool HasPreview() const override { return false; }

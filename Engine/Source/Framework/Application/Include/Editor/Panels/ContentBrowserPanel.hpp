@@ -68,4 +68,13 @@ private:
     TERef<class Texture> m_FileIcon;
     TERef<class Texture> m_FolderIcon;
     TERef<class Texture> m_LeftArrowIcon;
+
+    // Cached directory scan & plugin root check (avoids 15ms/frame filesystem + .teasset header I/O)
+    TEString m_CachedDir;
+    TEString m_CachedCategoryFilter;
+    TEString m_CachedSearchQuery;
+    double m_LastTileRefreshTime = -10.0;
+    bool m_CachedHasPluginResources = false;
+    double m_LastPluginCheckTime = -10.0;
+    bool m_TileCacheDirty = true;
 };
