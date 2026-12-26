@@ -9,7 +9,7 @@ public:
     TTSAssetEditor();
     virtual ~TTSAssetEditor() override = default;
 
-    virtual TEString GetAssetType() const override { return "TTSAudio"; }
+    virtual TEString GetAssetType() const override { return "TTSAsset"; }
     virtual TEString GetAssetCategory() const override { return "Audio"; }
     virtual TEString GetAssetDescription() const override { return "Text-to-Speech & Acoustic Voice Asset"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override;

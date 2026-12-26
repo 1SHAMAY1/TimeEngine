@@ -1,6 +1,6 @@
 #include "MotionMatchingPlugin.hpp"
 
-TE_REGISTER_PLUGIN(MotionMatchingPlugin)
+TE_DEFINE_PLUGIN(MotionMatchingPlugin)
 
 void MotionMatchingPlugin::OnLoad()
 {

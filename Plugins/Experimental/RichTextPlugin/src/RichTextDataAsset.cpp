@@ -1,26 +1,15 @@
 #include "RichTextDataAsset.hpp"
-#include "AssetManager.hpp"
-
-TE_REGISTER_ASSET(RichTextDataAsset);
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 
 RichTextDataAsset::RichTextDataAsset() : DataAsset("NewRichTextStyle", "RichTextDataAsset")
 {
-    m_AssetTypeName = "RichTextDataAsset";
     m_Style.StyleName = "NewRichTextStyle";
 }
 
 RichTextDataAsset::RichTextDataAsset(const TEString &styleName) : DataAsset(styleName, "RichTextDataAsset")
 {
-    m_AssetTypeName = "RichTextDataAsset";
     m_Style.StyleName = styleName;
-}
-
-TERef<Asset> RichTextDataAsset::Clone() const
-{
-    auto copy = CreateRef<RichTextDataAsset>(m_Style.StyleName);
-    copy->m_Style = m_Style;
-    copy->m_Properties = m_Properties;
-    return copy;
 }
 
 RichTextStyle RichTextDataAsset::ToStyle() const { return m_Style; }

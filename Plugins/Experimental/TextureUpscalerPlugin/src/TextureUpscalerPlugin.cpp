@@ -1,6 +1,6 @@
 #include "TextureUpscalerPlugin.hpp"
 
-TE_REGISTER_PLUGIN(TextureUpscalerPlugin)
+TE_DEFINE_PLUGIN(TextureUpscalerPlugin)
 
 void TextureUpscalerPlugin::OnLoad()
 {

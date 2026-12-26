@@ -1,114 +1,30 @@
 #include "PreRequisites.h"
 #include "ParticleFXPlugin.hpp"
 #include "AssetEditorRegistry.hpp"
-#include "AssetManager.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "ComponentRegistry.hpp"
 #include "EntityManager.hpp"
 #include "Log.h"
 #include "ParticleFXAsset.hpp"
 #include "ParticleFXAssetEditor.hpp"
+#include "ParticleEmitterComponent.hpp"
 #include "ParticleModuleAsset.hpp"
 #include "Renderer2D.hpp"
-#include "TComponent.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 #include "Utils/TEFileSystem.hpp"
 
-class ParticleEmitterComponent : public TComponent
-{
-public:
-    static constexpr const char *StaticClassName = "ParticleEmitterComponent";
-
-    TEString EffectAssetPath = "";
-    bool AutoPlay = true;
-    float WorldScale = 0.012f;
-    bool bShowFrame = true;
-    TEColor FrameColor = TEColor(0.10f, 0.12f, 0.17f, 0.85f);
-
-    ParticleEmitterComponent() = default;
-    virtual ~ParticleEmitterComponent() override = default;
-
-    void LoadEffect()
-    {
-        if (EffectAssetPath.IsEmpty() || !TEFileSystem::Exists(EffectAssetPath))
-            return;
-
-        m_Emitter.Reset();
-        m_Loaded = m_Emitter.LoadFromFile(EffectAssetPath);
-        if (m_Loaded && AutoPlay)
-        {
-            for (int i = 0; i < 60; ++i)
-                m_Emitter.Tick(0.016f, TEVector2(0.0f, 0.0f));
-        }
-        m_LoadedPath = EffectAssetPath;
-    }
-
-    virtual void OnAttach() override { LoadEffect(); }
-
-    virtual void OnPropertyChanged(const TEString &propertyName) override
-    {
-        if (propertyName == "EffectAssetPath")
-            LoadEffect();
-    }
-
-    virtual void Tick(float deltaTime) override
-    {
-        if (!EffectAssetPath.IsEmpty() && (!m_Loaded || m_LoadedPath != EffectAssetPath))
-            LoadEffect();
-        if (m_Loaded && AutoPlay)
-            m_Emitter.Tick(deltaTime, TEVector2(0.0f, 0.0f));
-    }
-
-    virtual void OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel,
-                          const TERef<Material> &material) const override
-    {
-        (void)material;
-        if (!renderer)
-            return;
-
-        TEVector2 origin(worldModel[3][0], worldModel[3][1]);
-        if (bShowFrame)
-        {
-            renderer->DrawQuad(origin, TEVector2(3.10f, 2.20f), FrameColor);
-            renderer->DrawRectOutline(origin, TEVector2(3.10f, 2.20f), 0.03f, TEColor(0.28f, 0.34f, 0.46f, 0.90f));
-        }
-
-        const auto &pool = m_Emitter.GetParticles();
-        const uint32 count = pool.GetCount();
-        if (count == 0)
-            return;
-
-        TEArray<CircleInstanceData2D> instances;
-        instances.Reserve(count);
-        for (uint32 i = 0; i < count; ++i)
-        {
-            CircleInstanceData2D inst;
-            inst.Position = TEVector(origin.x + pool.PosX[i] * WorldScale, origin.y + pool.PosY[i] * WorldScale, 0.0f);
-            inst.Radius = Max(0.02f, pool.Size[i] * WorldScale * 0.45f);
-            inst.Color = TEVector4(pool.ColorR[i], pool.ColorG[i], pool.ColorB[i], pool.ColorA[i]);
-            inst.EntityID = -1;
-            instances.Add(inst);
-        }
-        renderer->DrawInstancedCircles(instances);
-    }
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
-private:
-    ParticleEmitter m_Emitter;
-    TEString m_LoadedPath = "";
-    bool m_Loaded = false;
-};
-
 void ParticleFXPlugin::OnLoad()
 {
     TE_CORE_INFO("[ParticleFXPlugin] Loading DOD SoA + TScript ParticleFXPlugin v2.0...");
+    // Premake runs TEHT on Engine only (not Plugins yet), so register metadata at plugin load.
     auto &reg = ComponentRegistry::Get();
     reg.SetCurrentRegistrationPlugin("ParticleFXPlugin");
     reg.RegisterComponent<ParticleEmitterComponent>("ParticleEmitterComponent", "Particle Emitter");
-    reg.RegisterProperty<ParticleEmitterComponent, TEString>("ParticleEmitterComponent", "EffectAssetPath",
-                                                             "Effect Asset Path", "TEString",
-                                                             &ParticleEmitterComponent::EffectAssetPath, 0);
+    reg.RegisterProperty<ParticleEmitterComponent, TESoftObjectPtr<ParticleFXAsset>>(
+        "ParticleEmitterComponent", "EffectAsset", "Effect Asset", "TESoftObjectPtr<ParticleFXAsset>",
+        &ParticleEmitterComponent::EffectAsset, 0);
     reg.RegisterProperty<ParticleEmitterComponent, bool>("ParticleEmitterComponent", "AutoPlay", "Auto Play", "bool",
                                                          &ParticleEmitterComponent::AutoPlay, 0);
     reg.RegisterProperty<ParticleEmitterComponent, float>("ParticleEmitterComponent", "WorldScale", "World Scale",
@@ -190,8 +106,64 @@ TE_TEST_CASE(ParticleFX, Scalability_PotatoTierEnforcesHardCaps)
     ParticleEmitter::SetGlobalQualityTier(EParticleQualityTier::High);
 }
 
-TE_REGISTER_PLUGIN(ParticleFXPlugin)
-TE_REGISTER_ASSET(ParticleFXAsset)
-TE_REGISTER_ASSET(ParticleModuleAsset)
+static AssetTypeDescriptor MakeParticleFXDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "ParticleFX";
+    desc.OwnerModule = "ParticleFXPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<ParticleFXAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultHoverDescription = "DOD Particle FX Emitter Asset (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<ParticleFXAsset>();
+        if (!asset->GetEmitter().LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<ParticleFXAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<ParticleFXAsset>(h);
+        return asset && asset->GetEmitter().SaveToFile(path);
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<ParticleFXAsset>();
+        asset->m_Name = name.IsEmpty() ? "NewParticleFX" : name;
+        w.SetPayloadRef<ParticleFXAsset>(h, asset);
+        return true;
+    };
+    return desc;
+}
+
+static AssetTypeDescriptor MakeParticleModuleDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "ParticleModule";
+    desc.OwnerModule = "ParticleFXPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<ParticleModuleAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultHoverDescription = "Reusable TScript Particle Module Asset (.teasset)";
+#endif
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<ParticleModuleAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<ParticleModuleAsset>();
+        asset->m_Name = name.IsEmpty() ? "NewParticleModule" : name;
+        w.SetPayloadRef<ParticleModuleAsset>(h, asset);
+        return true;
+    };
+    return desc;
+}
+
+TE_DEFINE_PLUGIN(ParticleFXPlugin)
+TE_REGISTER_ASSET_TYPE(ParticleFX, MakeParticleFXDescriptor())
+TE_REGISTER_ASSET_TYPE(ParticleModule, MakeParticleModuleDescriptor())
 TE_REGISTER_ASSET_EDITOR(ParticleFXAssetEditor)
 TE_REGISTER_ASSET_EDITOR(ParticleModuleAssetEditor)

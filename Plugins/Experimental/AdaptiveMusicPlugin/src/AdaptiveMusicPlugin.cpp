@@ -3,7 +3,7 @@
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 
-TE_REGISTER_PLUGIN(AdaptiveMusicPlugin)
+TE_DEFINE_PLUGIN(AdaptiveMusicPlugin)
 
 void AdaptiveMusicPlugin::OnLoad()
 {

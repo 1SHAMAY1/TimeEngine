@@ -16,32 +16,9 @@ public:
     DialogueAsset() = default;
     ~DialogueAsset() override = default;
 
-    // ── Asset Interface ─────────────────────────────────────────────────
-    AssetHandle GetHandle() const override { return m_Handle; }
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
-
-    const TEString &GetType() const override
-    {
-        static TEString s_Type = "Dialogue";
-        return s_Type;
-    }
-
-    const TEString &GetName() const override { return DialogueName; }
+    // ── Asset Metadata (decoupled from OOP Asset base) ──────────────────
+    const TEString &GetName() const { return DialogueName; }
     void SetName(const TEString &name) { DialogueName = name; }
-
-    const TEString &GetHoverDescription() const override
-    {
-        static TEString s_Desc =
-            "Dialogue Asset: Lightweight multi-author FSM dialogue with branching, input mapping, and TScript hooks.";
-        return s_Desc;
-    }
-
-    TERef<Asset> Clone() const override
-    {
-        TERef<DialogueAsset> clone = CreateRef<DialogueAsset>();
-        clone->DeserializeFromText(SerializeToText());
-        return clone;
-    }
 
     bool LoadFromFile(const TEString &path) override { return LoadFromPath(path); }
     bool SaveToFile(const TEString &path) override { return SaveToPath(path); }

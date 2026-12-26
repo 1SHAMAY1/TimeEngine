@@ -1,6 +1,6 @@
 #include "LLMDialoguePlugin.hpp"
 
-TE_REGISTER_PLUGIN(LLMDialoguePlugin)
+TE_DEFINE_PLUGIN(LLMDialoguePlugin)
 
 void LLMDialoguePlugin::OnLoad()
 {

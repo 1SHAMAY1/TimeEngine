@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "PCGPlugin.hpp"
-#include "AssetManager.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "PCGAsset.hpp"
 #include "PCGEngine.hpp"
 #include "PCGModuleAsset.hpp"
@@ -11,10 +12,106 @@
 #include "TestRegistry.hpp"
 #include <math.h>
 
-TE_REGISTER_PLUGIN(PCGPlugin)
-TE_REGISTER_ASSET(PCGAsset)
-TE_REGISTER_ASSET(PCGModuleAsset)
-TE_REGISTER_ASSET(PCGParamCollectionAsset)
+static AssetTypeDescriptor MakePCGAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "PCGAsset";
+    desc.OwnerModule = "PCGPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<PCGAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultHoverDescription = "Deterministic Procedural Content Generation Asset (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<PCGAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<PCGAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<PCGAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<PCGAsset>();
+        asset->GetConfig().Name = name.IsEmpty() ? "NewPCGAsset" : name;
+        w.SetPayloadRef<PCGAsset>(h, asset);
+        return true;
+    };
+    return desc;
+}
+
+static AssetTypeDescriptor MakePCGModuleDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "PCGModule";
+    desc.OwnerModule = "PCGPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<PCGModuleAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultHoverDescription = "Reusable TScript PCG Module Asset (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<PCGModuleAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<PCGModuleAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<PCGModuleAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<PCGModuleAsset>();
+        asset->m_Name = name.IsEmpty() ? "NewPCGModule" : name;
+        w.SetPayloadRef<PCGModuleAsset>(h, asset);
+        return true;
+    };
+    return desc;
+}
+
+static AssetTypeDescriptor MakePCGParamCollectionDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "PCGParamCollection";
+    desc.OwnerModule = "PCGPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<PCGParamCollectionAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultHoverDescription = "Shared Global PCG Parameters & Triggers (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<PCGParamCollectionAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<PCGParamCollectionAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<PCGParamCollectionAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<PCGParamCollectionAsset>();
+        asset->SetName(name.IsEmpty() ? "NewPCGParamCollection" : name);
+        w.SetPayloadRef<PCGParamCollectionAsset>(h, asset);
+        return true;
+    };
+    return desc;
+}
+
+TE_DEFINE_PLUGIN(PCGPlugin)
+TE_REGISTER_ASSET_TYPE(PCGAsset, MakePCGAssetDescriptor())
+TE_REGISTER_ASSET_TYPE(PCGModule, MakePCGModuleDescriptor())
+TE_REGISTER_ASSET_TYPE(PCGParamCollection, MakePCGParamCollectionDescriptor())
 
 void PCGPlugin::OnLoad()
 {

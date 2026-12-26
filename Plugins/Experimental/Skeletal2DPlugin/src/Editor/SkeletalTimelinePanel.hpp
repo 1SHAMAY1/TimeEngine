@@ -11,7 +11,7 @@ public:
     SkeletalAssetEditor();
     virtual ~SkeletalAssetEditor() override = default;
 
-    virtual TEString GetAssetType() const override { return "Skeletal2D"; }
+    virtual TEString GetAssetType() const override { return "SkeletalData"; }
     virtual TEString GetAssetCategory() const override { return "Animation"; }
     virtual TEString GetAssetDescription() const override { return "2D Skeletal Mesh & Bone Rig Asset"; }
     virtual TEString CreateDefaultTemplate(const TEString &name) const override;

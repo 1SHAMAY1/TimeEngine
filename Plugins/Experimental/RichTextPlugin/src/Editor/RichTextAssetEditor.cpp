@@ -1,5 +1,6 @@
 #include "Editor/RichTextAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorUtils.hpp"
 #include "MathUtils.hpp"
@@ -170,7 +171,8 @@ TEString RichTextAssetEditor::CreateDefaultTemplate(const TEString &name) const
 
 void RichTextAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto table = DynamicCastRef<RichTextTable>(tab.LoadedAsset);
+    AssetWorld &assetWorld = AssetWorld::Get();
+    auto table = (tab.LoadedAssetHandle != 0) ? assetWorld.GetPayloadRef<RichTextTable>(tab.LoadedAssetHandle) : nullptr;
     if (!table)
     {
         table = CreateRef<RichTextTable>(tab.Title);
@@ -178,7 +180,8 @@ void RichTextAssetEditor::DrawEditor(EditorTab &tab)
             table->LoadFromFile(tab.AssetPath);
         if (table->GetRowCount() == 0)
             SeedDefaultRichTextStyles(*table);
-        tab.LoadedAsset = table;
+        if (tab.LoadedAssetHandle != 0)
+            assetWorld.SetPayloadRef<RichTextTable>(tab.LoadedAssetHandle, table);
 
         TEArray<TEString> rows = table->GetRowNames();
         if (!rows.IsEmpty())

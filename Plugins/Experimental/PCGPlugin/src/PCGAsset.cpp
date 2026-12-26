@@ -2,13 +2,11 @@
 
 bool PCGAsset::LoadFromFile(const TEString &path)
 {
-    SetAssetPath(path);
     return PCGEngine::LoadAssetFromFile(path, m_Config);
 }
 
 bool PCGAsset::SaveToFile(const TEString &path)
 {
-    SetAssetPath(path);
     return PCGEngine::SaveAssetToFile(m_Config, path);
 }
 

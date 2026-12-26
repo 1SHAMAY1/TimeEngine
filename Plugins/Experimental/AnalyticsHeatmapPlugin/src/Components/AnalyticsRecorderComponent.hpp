@@ -2,7 +2,6 @@
 
 #include "ComponentRegistry.hpp"
 #include "GameplayUtils.hpp"
-#include "TComponent.hpp"
 #include "EngineTypes/TEString.hpp"
 
 struct AnalyticsDataPoint
@@ -13,12 +12,10 @@ struct AnalyticsDataPoint
 };
 
 TE_CLASS(Component, DisplayName = "Analytics Recorder Component")
-class AnalyticsRecorderComponent : public TComponent
+class AnalyticsRecorderComponent
 {
 public:
     GENERATED_BODY(AnalyticsRecorderComponent)
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
 
     TEArray<AnalyticsDataPoint> SessionEvents;
 

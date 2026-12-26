@@ -1,31 +1,10 @@
 #include "RichTextTable.hpp"
-#include "AssetRegistry.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
 
-RichTextTable::RichTextTable() : TEDataTable("NewRichTextTable", "RichTextDataAsset")
-{
-    m_AssetTypeName = "RichTextTable";
-    m_Description = "TimeEngine Rich Text Style Sheet Table";
-}
+RichTextTable::RichTextTable() : TEDataTable("NewRichTextTable", "RichTextDataAsset") {}
 
-RichTextTable::RichTextTable(const TEString &name) : TEDataTable(name, "RichTextDataAsset")
-{
-    m_AssetTypeName = "RichTextTable";
-    m_Description = "TimeEngine Rich Text Style Sheet Table";
-}
-
-TERef<Asset> RichTextTable::Clone() const
-{
-    auto copy = CreateRef<RichTextTable>(m_Name);
-    copy->m_RowOrder = m_RowOrder;
-    for (const auto &[key, val] : m_Rows)
-    {
-        if (val)
-            copy->m_Rows[key] = StaticCastRef<DataAsset>(val->Clone());
-    }
-    return copy;
-}
+RichTextTable::RichTextTable(const TEString &name) : TEDataTable(name, "RichTextDataAsset") {}
 
 RichTextStyle RichTextTable::GetStyle(const TEString &styleName, const RichTextStyle &fallbackStyle) const
 {
@@ -54,7 +33,6 @@ bool RichTextTable::LoadFromFile(const TEString &path)
         return false;
     }
 
-    m_Handle = AssetRegistry::RegisterPath(path);
     ClearRows();
 
     return TEFileSystem::ForEachLine(path,

@@ -3,21 +3,16 @@
 #include "EntityManager.hpp"
 #include "TransformComponent.hpp"
 
-void IKChain2DComponent::OnUpdate(float dt)
+void IKChain2DComponent::OnUpdate(float dt, EntityManager *em, EntityID ownerID)
 {
-    if (!Enabled || Weight <= 0.0f)
-        return;
-
-    Entity owner = GetOwnerEntity();
-    if (!owner)
+    (void)dt;
+    if (!Enabled || Weight <= 0.0f || !em || !em->IsValid(ownerID))
         return;
 
     TEVector2 rootPos(0.0f, 0.0f);
-    if (owner.HasComponent<TransformComponent>())
+    if (auto *tc = em->GetComponent<TransformComponent>(ownerID))
     {
-        auto *tc = owner.GetComponent<TransformComponent>();
-        if (tc)
-            rootPos = TEVector2(tc->Transform.Position.x, tc->Transform.Position.y);
+        rootPos = TEVector2(tc->Transform.Position.x, tc->Transform.Position.y);
     }
 
     TEVector2 targetPos(m_TargetPosition.x, m_TargetPosition.y);

@@ -1,18 +1,17 @@
 #pragma once
 
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 
 TE_CLASS(Component, DisplayName = "Difficulty Controller Component")
-class DifficultyControllerComponent : public TComponent
+class DifficultyControllerComponent
 {
 public:
     GENERATED_BODY(DifficultyControllerComponent)
 
-    TE_PROPERTY(float, CurrentDifficulty, "Current Difficulty", 0.5f)
-    TE_PROPERTY(float, TargetKDTRatio, "Target KDT Ratio", 2.5f)
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
+    TE_PROPERTY(DisplayName = "Current Difficulty")
+    float CurrentDifficulty = 0.5f;
+    TE_PROPERTY(DisplayName = "Target KDT Ratio")
+    float TargetKDTRatio = 2.5f;
 
     struct PlayerMetrics
     {

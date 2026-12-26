@@ -43,4 +43,4 @@ void IKPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, const TE
     dl.AddLine(TEVector2(effector.x, effector.y - 7.0f), TEVector2(effector.x, effector.y + 7.0f), 0xFF00CEC9, 1.2f);
 }
 
-TE_REGISTER_PLUGIN(IKPlugin);
+TE_DEFINE_PLUGIN(IKPlugin);

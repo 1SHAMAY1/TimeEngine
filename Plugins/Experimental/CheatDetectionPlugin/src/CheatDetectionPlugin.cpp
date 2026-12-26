@@ -2,7 +2,7 @@
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 
-TE_REGISTER_PLUGIN(CheatDetectionPlugin)
+TE_DEFINE_PLUGIN(CheatDetectionPlugin)
 
 void CheatDetectionPlugin::OnLoad()
 {

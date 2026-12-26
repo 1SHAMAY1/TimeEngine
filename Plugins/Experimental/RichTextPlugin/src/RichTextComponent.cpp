@@ -3,7 +3,6 @@
 
 void RichTextComponent::OnInitialize()
 {
-    TComponent::OnInitialize();
     RecomputeLayout();
 }
 

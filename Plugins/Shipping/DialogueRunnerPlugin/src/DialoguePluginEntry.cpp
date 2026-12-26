@@ -120,4 +120,4 @@ public:
     }
 };
 
-TE_REGISTER_PLUGIN(DialogueRunnerPlugin);
+TE_DEFINE_PLUGIN(DialogueRunnerPlugin);

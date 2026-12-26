@@ -1,8 +1,7 @@
 #pragma once
 
-#include "Asset.hpp"
+#include "AssetWorld.hpp"
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "GameplayUtils.hpp"
 
 enum class MotionMatchingDimensionMode : uint8_t
@@ -23,15 +22,15 @@ struct UnifiedPoseFeature
 };
 
 TE_CLASS(Component, DisplayName = "Motion Matching Component")
-class MotionMatchingComponent : public TComponent
+class MotionMatchingComponent
 {
 public:
     GENERATED_BODY(MotionMatchingComponent)
 
-    TE_PROPERTY(AssetHandle, AnimationDatabase, "Animation Database", 0)
-    TE_PROPERTY(float, BlendTime, "Blend Time", 0.1f)
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
+    TE_PROPERTY(DisplayName = "Animation Database")
+    AssetHandle AnimationDatabase = 0;
+    TE_PROPERTY(DisplayName = "Blend Time")
+    float BlendTime = 0.1f;
 
     MotionMatchingDimensionMode DimensionMode = MotionMatchingDimensionMode::Sprite2D;
 

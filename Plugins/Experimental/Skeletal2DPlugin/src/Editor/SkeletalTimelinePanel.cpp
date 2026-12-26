@@ -1,5 +1,6 @@
 #include "SkeletalTimelinePanel.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorMode.hpp"
 #include "EditorUtils.hpp"
@@ -389,7 +390,8 @@ void SkeletalAssetEditor::DrawSelectedBoneDetails()
 
 void SkeletalAssetEditor::DrawEditor(EditorTab &tab)
 {
-    auto asset = DynamicCastRef<SkeletalDataAsset>(tab.LoadedAsset);
+    AssetWorld &assetWorld = AssetWorld::Get();
+    auto asset = (tab.LoadedAssetHandle != 0) ? assetWorld.GetPayloadRef<SkeletalDataAsset>(tab.LoadedAssetHandle) : nullptr;
     bool needsSync = false;
     if (!asset)
     {
@@ -416,7 +418,8 @@ void SkeletalAssetEditor::DrawEditor(EditorTab &tab)
             idleClip->IsLooping = true;
             asset->AddAnimation("idle", idleClip);
         }
-        tab.LoadedAsset = asset;
+        if (tab.LoadedAssetHandle != 0)
+            assetWorld.SetPayloadRef<SkeletalDataAsset>(tab.LoadedAssetHandle, asset);
         m_ActiveAsset = asset;
         needsSync = true;
     }

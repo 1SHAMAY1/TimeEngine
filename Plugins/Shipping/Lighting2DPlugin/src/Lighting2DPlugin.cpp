@@ -81,4 +81,4 @@ void Lighting2DPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, 
     }
 }
 
-TE_REGISTER_PLUGIN(Lighting2DPlugin);
+TE_DEFINE_PLUGIN(Lighting2DPlugin);

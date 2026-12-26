@@ -48,7 +48,7 @@
 
 #include "Utils/TEFileSystem.hpp"
 
-TE_REGISTER_PLUGIN(MCPPlugin);
+TE_DEFINE_PLUGIN(MCPPlugin);
 
 // ---------------------------------------------------------------------------
 // Lifecycle
@@ -615,14 +615,15 @@ TEString MCPPlugin::Tool_GetSceneHierarchy()
 
         TEString ss = "Scene: " + scene->GetName() + "\\nEntities:";
         auto &manager = scene->GetEntityManager();
-        for (EntityID id : manager.GetAliveEntities())
-        {
-            Entity entity(id, &manager);
-            TEString name = "Entity";
-            if (entity.HasComponent<TagComponent>())
-                name = entity.GetComponent<TagComponent>()->Tag;
-            ss += "\\n- [" + TEString::FromUInt64(id) + "] " + name;
-        }
+        manager.ForEachAliveEntity(
+            [&](EntityID id)
+            {
+                Entity entity(id, &manager);
+                TEString name = "Entity";
+                if (entity.HasComponent<TagComponent>())
+                    name = entity.GetComponent<TagComponent>()->Tag;
+                ss += "\\n- [" + TEString::FromUInt64(id) + "] " + name;
+            });
         return "\"" + ss + "\"";
     }
     return "\"No active scene\"";
@@ -1009,29 +1010,24 @@ TEString MCPPlugin::Tool_SetEntityProperties(const TEString &paramsJson)
             TE_CORE_INFO("[MCPPlugin Diagnostic] compName: {0}, compPropsJson: {1}", compName, compPropsJson);
 
             // Update matching component instance on the target entity
-            TEArray<TComponent *> allComponents = manager.GetAllComponents((EntityID)entityId);
+            TEArray<ComponentID> compIDs;
+            manager.GetAllComponentIDs((EntityID)entityId, compIDs);
             TE_CORE_INFO("[MCPPlugin Diagnostic] Entity ID: {0}, Total Components found: {1}", entityId,
-                         allComponents.Num());
-            TComponent *targetComponent = nullptr;
-            for (auto *c : allComponents)
+                         compIDs.Num());
+            void *targetComponent = nullptr;
+            for (size_t i = 0; i < compIDs.Num(); ++i)
             {
-                if (c)
+                const auto *meta = Scene::GetGlobalComponentRegistry().GetMetadataByID(compIDs[i]);
+                TEString cClassName = meta ? meta->ClassName : "";
+                if (cClassName.empty() && compIDs[i] == ComponentTypeID::Get<TransformComponent>())
                 {
-                    const auto *meta = Scene::GetGlobalComponentRegistry().GetMetadata(typeid(*c).hash_code());
-                    TEString cClassName = meta ? meta->ClassName : "";
-                    if (cClassName.empty() && typeid(*c) == typeid(TransformComponent))
-                    {
-                        cClassName = "TransformComponent";
-                    }
+                    cClassName = "TransformComponent";
+                }
 
-                    TE_CORE_INFO("[MCPPlugin Diagnostic] - cClassName: {0}, raw_name: {1}", cClassName,
-                                 typeid(*c).name());
-
-                    if (cClassName == compName)
-                    {
-                        targetComponent = c;
-                        break;
-                    }
+                if (cClassName == compName)
+                {
+                    targetComponent = manager.GetComponentRaw((EntityID)entityId, compIDs[i]);
+                    break;
                 }
             }
 
@@ -1039,6 +1035,7 @@ TEString MCPPlugin::Tool_SetEntityProperties(const TEString &paramsJson)
             {
                 if (compName == "TransformComponent")
                 {
+                    auto *tc = static_cast<TransformComponent *>(targetComponent);
                     TEString posStr = ExtractString(compPropsJson, "Position");
                     TEString rotStr = ExtractString(compPropsJson, "Rotation");
                     TEString scaleStr = ExtractString(compPropsJson, "Scale");
@@ -1051,9 +1048,9 @@ TEString MCPPlugin::Tool_SetEntityProperties(const TEString &paramsJson)
                         auto pParts = posStr.Split(' ');
                         if (pParts.Num() >= 3)
                         {
-                            targetComponent->Transform.Position.x = pParts[0].ToFloat();
-                            targetComponent->Transform.Position.y = pParts[1].ToFloat();
-                            targetComponent->Transform.Position.z = pParts[2].ToFloat();
+                            tc->Transform.Position.x = pParts[0].ToFloat();
+                            tc->Transform.Position.y = pParts[1].ToFloat();
+                            tc->Transform.Position.z = pParts[2].ToFloat();
                             successfulUpdates++;
                         }
                     }
@@ -1062,9 +1059,9 @@ TEString MCPPlugin::Tool_SetEntityProperties(const TEString &paramsJson)
                         auto rParts = rotStr.Split(' ');
                         if (rParts.Num() >= 3)
                         {
-                            targetComponent->Transform.Rotation.Pitch = rParts[0].ToFloat();
-                            targetComponent->Transform.Rotation.Yaw = rParts[1].ToFloat();
-                            targetComponent->Transform.Rotation.Roll = rParts[2].ToFloat();
+                            tc->Transform.Rotation.Pitch = rParts[0].ToFloat();
+                            tc->Transform.Rotation.Yaw = rParts[1].ToFloat();
+                            tc->Transform.Rotation.Roll = rParts[2].ToFloat();
                             successfulUpdates++;
                         }
                     }
@@ -1073,9 +1070,9 @@ TEString MCPPlugin::Tool_SetEntityProperties(const TEString &paramsJson)
                         auto sParts = scaleStr.Split(' ');
                         if (sParts.Num() >= 3)
                         {
-                            targetComponent->Transform.Scale.Scale.x = sParts[0].ToFloat();
-                            targetComponent->Transform.Scale.Scale.y = sParts[1].ToFloat();
-                            targetComponent->Transform.Scale.Scale.z = sParts[2].ToFloat();
+                            tc->Transform.Scale.Scale.x = sParts[0].ToFloat();
+                            tc->Transform.Scale.Scale.y = sParts[1].ToFloat();
+                            tc->Transform.Scale.Scale.z = sParts[2].ToFloat();
                             successfulUpdates++;
                         }
                     }
@@ -1162,16 +1159,16 @@ TEString MCPPlugin::Tool_AddComponent(const TEString &paramsJson)
         if (!manager.IsValid((EntityID)entityId))
             return "\"Error: Entity ID " + TEString::FromInt((int)entityId) + " not found\"";
 
-        const auto &factories = manager.GetRegisteredComponents();
-        auto it = factories.find(compType);
-        if (it == factories.end())
-            return "\"Error: Component type '" + compType + "' not registered in EntityManager factories\"";
+        const auto *meta = ComponentRegistry::Get().GetMetadata(compType);
+        if (!meta || !meta->Factory)
+            return "\"Error: Component type '" + compType + "' not registered in ComponentRegistry\"";
 
         // Call the factory to instantiate the component onto the entity
-        TComponent *comp = it->second((EntityID)entityId);
+        void *comp = meta->Factory(&manager, (EntityID)entityId);
         if (comp)
         {
-            comp->OnInitialize();
+            if (meta->Lifecycle.OnInit)
+                meta->Lifecycle.OnInit(&manager, (EntityID)entityId, comp);
             return "\"Added component '" + compType + "' to entity " + TEString::FromInt((int)entityId) + "\"";
         }
         return "\"Error: Component factory failed to instantiate component\"";

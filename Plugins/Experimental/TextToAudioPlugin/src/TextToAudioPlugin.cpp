@@ -44,4 +44,4 @@ void TextToAudioPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min,
     dl.AddCircle(TEVector2(min.x + 28.0f, c.y), 10.5f, 0x9955EFC4, 16, 1.2f);
 }
 
-TE_REGISTER_PLUGIN(TextToAudioPlugin);
+TE_DEFINE_PLUGIN(TextToAudioPlugin);

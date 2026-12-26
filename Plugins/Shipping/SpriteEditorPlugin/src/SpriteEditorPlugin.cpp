@@ -99,4 +99,4 @@ void SpriteEditorPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min
     dl.AddRectFilled(TEVector2(min.x + 30.0f, max.y - 9.0f), TEVector2(min.x + 37.0f, max.y - 4.0f), 0xFF1E90FF, 1.5f);
 }
 
-TE_REGISTER_PLUGIN(SpriteEditorPlugin);
+TE_DEFINE_PLUGIN(SpriteEditorPlugin);

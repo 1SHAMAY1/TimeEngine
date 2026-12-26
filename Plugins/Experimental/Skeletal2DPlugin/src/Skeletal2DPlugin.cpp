@@ -55,4 +55,4 @@ void Skeletal2DPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, 
     dl.AddCircle(j, 7.0f, 0x6681ECEC, 16, 1.0f);
 }
 
-TE_REGISTER_PLUGIN(Skeletal2DPlugin);
+TE_DEFINE_PLUGIN(Skeletal2DPlugin);

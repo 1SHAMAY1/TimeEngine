@@ -15,10 +15,12 @@
 TE_STRUCT()
 struct PCGTextureMask
 {
-    GENERATED_STRUCT_BODY(PCGTextureMask)
+    GENERATED_BODY(PCGTextureMask)
 
-    TE_PROPERTY(int32, Width, "Width", 0)
-    TE_PROPERTY(int32, Height, "Height", 0)
+    TE_PROPERTY(DisplayName = "Width")
+    int32 Width = 0;
+    TE_PROPERTY(DisplayName = "Height")
+    int32 Height = 0;
     TEArray<float32> AlphaValues; // Normalized [0.0 .. 1.0] alpha/density mask
 
     bool IsValid() const
@@ -148,7 +150,7 @@ struct PCGScalabilityProfile
 TE_STRUCT()
 struct PCGPoint
 {
-    GENERATED_STRUCT_BODY(PCGPoint)
+    GENERATED_BODY(PCGPoint)
 
     TEVector2 Position = TEVector2(0.0f, 0.0f);
     float32 RotationDeg = 0.0f;
@@ -171,7 +173,7 @@ struct PCGCell
 TE_STRUCT()
 struct PCGAutoTileRule
 {
-    GENERATED_STRUCT_BODY(PCGAutoTileRule)
+    GENERATED_BODY(PCGAutoTileRule)
 
     TEString Name;
     int32 TargetCellType = 1;
@@ -220,7 +222,7 @@ struct PCGParamEntry
 TE_STRUCT()
 struct PCGAssetConfig
 {
-    GENERATED_STRUCT_BODY(PCGAssetConfig)
+    GENERATED_BODY(PCGAssetConfig)
 
     TEString Name = "NewPCG";
     TEString ModeId = "Scatter"; // Extensible via PCGModeRegistry ("Scatter", "OpenWorldChunk", "LinearLevel",

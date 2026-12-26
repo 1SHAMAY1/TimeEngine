@@ -1,9 +1,61 @@
 #include "SkeletalDataAsset.hpp"
-#include "AssetManager.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
 
-TE_REGISTER_ASSET(SkeletalDataAsset);
+static AssetTypeDescriptor MakeSkeletal2DDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "SkeletalData";
+    desc.OwnerModule = "Skeletal2DPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<SkeletalDataAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Plugins/Experimental/Skeletal2DPlugin/Resources/Icons/PluginIcon.png";
+    desc.DefaultHoverDescription = "TimeEngine Native 2D Skeletal Animation & Rig (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<SkeletalDataAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<SkeletalDataAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<SkeletalDataAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcAsset = w.GetPayloadRef<SkeletalDataAsset>(src);
+        if (!srcAsset)
+            return false;
+        w.SetPayloadRef<SkeletalDataAsset>(dst, srcAsset->Clone());
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<SkeletalDataAsset>();
+        asset->SetName(name.IsEmpty() ? "NewSkeleton" : name);
+        w.SetPayloadRef<SkeletalDataAsset>(h, asset);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &w, AssetHandle h, const TEString &path)
+    {
+        auto asset = w.GetPayloadRef<SkeletalDataAsset>(h);
+        if (!asset)
+        {
+            asset = CreateRef<SkeletalDataAsset>();
+            w.SetPayloadRef<SkeletalDataAsset>(h, asset);
+        }
+        asset->OnContentBrowserCreate(path);
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(SkeletalData, MakeSkeletal2DDescriptor())
 
 namespace
 {
@@ -381,7 +433,7 @@ static TEVector2 ReadVec2Json(const MiniJsonValue *v, const TEVector2 &def = TEV
 
 SkeletalDataAsset::SkeletalDataAsset() {}
 
-TERef<Asset> SkeletalDataAsset::Clone() const
+TERef<SkeletalDataAsset> SkeletalDataAsset::Clone() const
 {
     auto cloned = CreateRef<SkeletalDataAsset>();
     cloned->m_Name = m_Name;

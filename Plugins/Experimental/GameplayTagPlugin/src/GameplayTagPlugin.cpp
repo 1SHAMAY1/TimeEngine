@@ -4,58 +4,11 @@
 #include "GameplayTagManagerLayer.hpp"
 #include "GameplayTag.hpp"
 #include "GameplayTagContainer.hpp"
+#include "GameplayTagUtils.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "TScriptValue.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
-
-// ── Helper static functions for zero-overhead TE_FUNCTION reflection ───────
-namespace
-{
-static bool TagMatchesTag(const TEString &tag1, const TEString &tag2)
-{
-    return GameplayTag(tag1).MatchesTag(GameplayTag(tag2));
-}
-
-static bool TagIsValid(const TEString &tag) { return GameplayTag(tag).IsValid(); }
-
-static bool TagRegister(const TEString &tag, const TEString &desc)
-{
-    return GameplayTagManager::Get().RegisterTag(tag, desc).IsValid();
-}
-
-static bool TagRemove(const TEString &tag) { return GameplayTagManager::Get().RemoveTag(tag); }
-
-static bool TagIsRegistered(const TEString &tag) { return GameplayTagManager::Get().IsTagRegistered(tag); }
-
-static TEString TagGetParent(const TEString &tag) { return GameplayTag(tag).GetParentTag().ToString(); }
-
-static TEString TagGetLeafName(const TEString &tag) { return GameplayTag(tag).GetLeafName(); }
-
-static TEString TagGetRootName(const TEString &tag) { return GameplayTag(tag).GetRootName(); }
-
-static TEString TagGetDescription(const TEString &tag)
-{
-    return GameplayTagManager::Get().GetTagDescription(GameplayTag(tag));
-}
-
-static size_t TagGetCount() { return GameplayTagManager::Get().GetTagCount(); }
-
-static void TagClearAll() { GameplayTagManager::Get().Clear(); }
-} // namespace
-
-// ── Declarative Function Auto-Registrations via TE_FUNCTION ──────────────────
-TE_FUNCTION("GameplayTag.MatchesTag", &TagMatchesTag)
-TE_FUNCTION("GameplayTag.IsValid", &TagIsValid)
-TE_FUNCTION("GameplayTag.RegisterTag", &TagRegister)
-TE_FUNCTION("GameplayTag.RemoveTag", &TagRemove)
-TE_FUNCTION("GameplayTag.IsTagRegistered", &TagIsRegistered)
-TE_FUNCTION("GameplayTag.GetParentTag", &TagGetParent)
-TE_FUNCTION("GameplayTag.GetLeafName", &TagGetLeafName)
-TE_FUNCTION("GameplayTag.GetRootName", &TagGetRootName)
-TE_FUNCTION("GameplayTag.GetTagDescription", &TagGetDescription)
-TE_FUNCTION("GameplayTag.GetRegisteredTagsCount", &TagGetCount)
-TE_FUNCTION("GameplayTag.ClearAllTags", &TagClearAll)
 
 void GameplayTagPlugin::OnLoad()
 {
@@ -122,4 +75,4 @@ void GameplayTagPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min,
     dl.AddLine(TEVector2(min.x + 24.0f, min.y + 30.0f), TEVector2(min.x + 33.0f, min.y + 30.0f), 0xFF00CEC9, 2.0f);
 }
 
-TE_REGISTER_PLUGIN(GameplayTagPlugin)
+TE_DEFINE_PLUGIN(GameplayTagPlugin)

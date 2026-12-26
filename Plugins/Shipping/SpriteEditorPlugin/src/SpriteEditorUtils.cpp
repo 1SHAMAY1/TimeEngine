@@ -12,7 +12,7 @@ void SpriteEditorUtils::EnsureRegistered()
 
     TEClass cls("SpriteEditorUtils", "TFunctionLibrary", sizeof(SpriteEditorUtils), nullptr, TETypeSource::Plugin,
                 "SpriteEditorPlugin");
-    constexpr uint32_t kStaticFn = TEFunc_ScriptCallable | TEFunc_Static;
+    constexpr uint32_t kStaticFn = TEFunc_ScriptCallable;
     cls.AddMethod(MakeFunctionDesc("clear", &SpriteEditorUtils::clear, kStaticFn));
     cls.AddMethod(MakeFunctionDesc("get_width", &SpriteEditorUtils::get_width, kStaticFn));
     cls.AddMethod(MakeFunctionDesc("get_height", &SpriteEditorUtils::get_height, kStaticFn));

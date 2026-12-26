@@ -10,10 +10,8 @@ public:
     GENERATED_BODY(RichTextDataAsset)
 
     RichTextDataAsset();
-    RichTextDataAsset(const TEString &styleName);
+    explicit RichTextDataAsset(const TEString &styleName);
     virtual ~RichTextDataAsset() = default;
-
-    virtual TERef<Asset> Clone() const override;
 
     // Get / Set Style Struct
     RichTextStyle ToStyle() const;

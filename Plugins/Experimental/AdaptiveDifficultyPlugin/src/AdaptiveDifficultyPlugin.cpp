@@ -3,7 +3,7 @@
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 
-TE_REGISTER_PLUGIN(AdaptiveDifficultyPlugin)
+TE_DEFINE_PLUGIN(AdaptiveDifficultyPlugin)
 
 void AdaptiveDifficultyPlugin::OnLoad()
 {

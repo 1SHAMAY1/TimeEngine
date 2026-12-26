@@ -3,7 +3,7 @@
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 
-TE_REGISTER_PLUGIN(AnalyticsHeatmapPlugin)
+TE_DEFINE_PLUGIN(AnalyticsHeatmapPlugin)
 
 void AnalyticsHeatmapPlugin::OnLoad()
 {

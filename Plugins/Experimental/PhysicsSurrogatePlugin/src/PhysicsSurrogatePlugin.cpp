@@ -1,6 +1,6 @@
 #include "PhysicsSurrogatePlugin.hpp"
 
-TE_REGISTER_PLUGIN(PhysicsSurrogatePlugin)
+TE_DEFINE_PLUGIN(PhysicsSurrogatePlugin)
 
 void PhysicsSurrogatePlugin::OnLoad()
 {

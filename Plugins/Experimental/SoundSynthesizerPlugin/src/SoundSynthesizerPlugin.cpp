@@ -1,7 +1,8 @@
 #include "PreRequisites.h"
 #include "SoundSynthesizerPlugin.hpp"
 #include "AssetEditorRegistry.hpp"
-#include "AssetManager.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "SoundModuleAsset.hpp"
 #include "SoundParamCollectionAsset.hpp"
@@ -40,11 +41,92 @@ void SoundSynthesizerPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 
     }
 }
 
-TE_REGISTER_PLUGIN(SoundSynthesizerPlugin)
-TE_REGISTER_ASSET(SoundSynthAsset)
-TE_REGISTER_ASSET(SoundScoreAsset)
-TE_REGISTER_ASSET(SoundModuleAsset)
-TE_REGISTER_ASSET(SoundParamCollectionAsset)
+static AssetTypeDescriptor MakeSoundSynthDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "SoundSynth";
+    desc.OwnerModule = "SoundSynthesizerPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<SoundSynthAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultHoverDescription = "Polyphonic Stereo Synthesizer Instrument Asset (.teasset)";
+#endif
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<SoundSynthAsset>();
+        asset->GetConfig().Name = name.IsEmpty() ? "NewSoundSynth" : name;
+        w.SetPayloadRef<SoundSynthAsset>(h, asset);
+        return true;
+    };
+    return desc;
+}
+
+static AssetTypeDescriptor MakeSoundScoreDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "SoundScore";
+    desc.OwnerModule = "SoundSynthesizerPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<SoundScoreAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultHoverDescription = "Multi-Track Musical Score Asset (.teasset)";
+#endif
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<SoundScoreAsset>();
+        asset->m_Name = name.IsEmpty() ? "NewSoundScore" : name;
+        w.SetPayloadRef<SoundScoreAsset>(h, asset);
+        return true;
+    };
+    return desc;
+}
+
+static AssetTypeDescriptor MakeSoundModuleDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "SoundModule";
+    desc.OwnerModule = "SoundSynthesizerPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<SoundModuleAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultHoverDescription = "Reusable TScript DSP / Music Module Asset (.teasset)";
+#endif
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<SoundModuleAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<SoundModuleAsset>();
+        asset->m_Name = name.IsEmpty() ? "NewSoundModule" : name;
+        w.SetPayloadRef<SoundModuleAsset>(h, asset);
+        return true;
+    };
+    return desc;
+}
+
+static AssetTypeDescriptor MakeSoundParamCollectionDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "SoundParamCollection";
+    desc.OwnerModule = "SoundSynthesizerPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<SoundParamCollectionAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultHoverDescription = "Shared Audio Parameters & Triggers (.teasset)";
+#endif
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<SoundParamCollectionAsset>();
+        asset->SetName(name.IsEmpty() ? "NewSoundParamCollection" : name);
+        w.SetPayloadRef<SoundParamCollectionAsset>(h, asset);
+        return true;
+    };
+    return desc;
+}
+
+TE_DEFINE_PLUGIN(SoundSynthesizerPlugin)
+TE_REGISTER_ASSET_TYPE(SoundSynth, MakeSoundSynthDescriptor())
+TE_REGISTER_ASSET_TYPE(SoundScore, MakeSoundScoreDescriptor())
+TE_REGISTER_ASSET_TYPE(SoundModule, MakeSoundModuleDescriptor())
+TE_REGISTER_ASSET_TYPE(SoundParamCollection, MakeSoundParamCollectionDescriptor())
 TE_REGISTER_ASSET_EDITOR(SoundSynthAssetEditor)
 TE_REGISTER_ASSET_EDITOR(SoundScoreAssetEditor)
 TE_REGISTER_ASSET_EDITOR(SoundModuleAssetEditor)

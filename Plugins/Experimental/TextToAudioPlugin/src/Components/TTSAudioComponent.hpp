@@ -2,31 +2,36 @@
 
 #include "../TTSAudioEngine.hpp"
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "EngineTypes/TEString.hpp"
 
-TE_CLASS(Component, DisplayName = "TTS Audio Component")
-class TTSAudioComponent : public TComponent
+TE_CLASS(Component, DisplayName = "TTS Audio Component", Category = "Audio")
+class TTSAudioComponent
 {
 public:
     GENERATED_BODY(TTSAudioComponent)
 
-    TE_PROPERTY(TEString, DefaultText, "Default Text", "Hello from TimeEngine!")
-    TE_PROPERTY(float, Volume, "Volume", 1.0f)
-    TE_PROPERTY(float, Pitch, "Pitch", 1.0f)
-    TE_PROPERTY(float, Rate, "Speed / Rate", 1.0f)
-    TE_PROPERTY(bool, AutoSpeakOnStart, "Auto Speak On Start", false)
-    TE_PROPERTY(bool, EnableRichTextAcoustics, "Enable RichText Acoustics", true)
-    TE_PROPERTY(TEString, VoiceOverride, "Voice Override", "")
+    TE_PROPERTY(DisplayName = "Default Text")
+    TEString DefaultText = "Hello from TimeEngine!";
+    TE_PROPERTY(DisplayName = "Volume")
+    float Volume = 1.0f;
+    TE_PROPERTY(DisplayName = "Pitch")
+    float Pitch = 1.0f;
+    TE_PROPERTY(DisplayName = "Speed / Rate")
+    float Rate = 1.0f;
+    TE_PROPERTY(DisplayName = "Auto Speak On Start")
+    bool AutoSpeakOnStart = false;
+    TE_PROPERTY(DisplayName = "Enable RichText Acoustics")
+    bool EnableRichTextAcoustics = true;
+    TE_PROPERTY(DisplayName = "Voice Override")
+    TEString VoiceOverride = "";
 
     TTSAudioComponent() = default;
-    virtual ~TTSAudioComponent() = default;
+    ~TTSAudioComponent() = default;
 
-    void OnInitialize() override { TComponent::OnInitialize(); }
+    void OnInitialize() {}
 
-    void OnAttach() override
+    void OnAttach()
     {
-        TComponent::OnAttach();
         if (AutoSpeakOnStart && !DefaultText.empty())
         {
             Speak(DefaultText);
@@ -48,11 +53,5 @@ public:
     }
 
     void Stop() { TTSAudioEngine::Get().StopAll(); }
-
-    const char *GetClassName() const override { return StaticClassName; }
 };
 
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(TTSAudioComponent, "TTS Speaker", "Audio",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<TTSAudioComponent>(id); })
-#endif

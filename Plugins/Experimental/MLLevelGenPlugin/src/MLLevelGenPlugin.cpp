@@ -1,6 +1,6 @@
 #include "MLLevelGenPlugin.hpp"
 
-TE_REGISTER_PLUGIN(MLLevelGenPlugin)
+TE_DEFINE_PLUGIN(MLLevelGenPlugin)
 
 void MLLevelGenPlugin::OnLoad()
 {

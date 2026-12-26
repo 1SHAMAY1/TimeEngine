@@ -18,7 +18,7 @@ enum class EDialogueLifecycleState : uint8_t
 TE_STRUCT()
 struct DialogueAuthor
 {
-    GENERATED_STRUCT_BODY(DialogueAuthor)
+    GENERATED_BODY(DialogueAuthor)
 
     TE_PROPERTY(DisplayName = "Author ID", Category = "Author")
     uint64_t AuthorID = 0;
@@ -36,7 +36,7 @@ struct DialogueAuthor
 TE_STRUCT()
 struct DialogueBranch
 {
-    GENERATED_STRUCT_BODY(DialogueBranch)
+    GENERATED_BODY(DialogueBranch)
 
     TE_PROPERTY(DisplayName = "Branch ID", Category = "Branch")
     uint64_t BranchID = 0;
@@ -60,7 +60,7 @@ struct DialogueBranch
 TE_STRUCT()
 struct DialogueState
 {
-    GENERATED_STRUCT_BODY(DialogueState)
+    GENERATED_BODY(DialogueState)
 
     TE_PROPERTY(DisplayName = "State ID", Category = "State")
     uint64_t StateID = 0;

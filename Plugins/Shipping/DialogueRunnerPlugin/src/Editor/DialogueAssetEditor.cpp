@@ -1,5 +1,6 @@
 #include "Editor/DialogueAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "TimeGUI.hpp"
 
 void DialogueAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
@@ -27,7 +28,8 @@ TERef<DialogueAsset> DialogueAssetEditor::GetOrCreateAsset(EditorTab &tab)
     {
         AppendLog("Failed to load Dialogue asset: " + tab.AssetPath);
     }
-    tab.LoadedAsset = asset;
+    if (tab.LoadedAssetHandle != 0)
+        AssetWorld::Get().SetPayloadRef<DialogueAsset>(tab.LoadedAssetHandle, asset);
 
     if (asset->States.Size() > 0 && m_SelectedStateID == 0)
         m_SelectedStateID = asset->States[0].StateID;

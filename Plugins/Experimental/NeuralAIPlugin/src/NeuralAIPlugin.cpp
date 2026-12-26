@@ -1,6 +1,6 @@
 #include "NeuralAIPlugin.hpp"
 
-TE_REGISTER_PLUGIN(NeuralAIPlugin)
+TE_DEFINE_PLUGIN(NeuralAIPlugin)
 
 void NeuralAIPlugin::OnLoad()
 {

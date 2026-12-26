@@ -1,4 +1,6 @@
 #include "Core/DialogueAsset.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "AssetManager.hpp"
 #include "Utils/TEFileSystem.hpp"
 
@@ -484,4 +486,48 @@ void DialogueAsset::TransitionToState(uint64_t nextStateID)
         OnStateEntered(m_CurrentStateID);
 }
 
-TE_REGISTER_ASSET(DialogueAsset)
+static AssetTypeDescriptor MakeDialogueAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "Dialogue";
+    desc.OwnerModule = "DialogueRunnerPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<DialogueAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Gameplay/DialogueIcon.png";
+    desc.DefaultHoverDescription =
+        "Dialogue Asset: Lightweight multi-author FSM dialogue with branching, input mapping, and TScript hooks.";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<DialogueAsset>();
+        if (!asset->LoadFromPath(path))
+            return false;
+        w.SetPayloadRef<DialogueAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<DialogueAsset>(h);
+        return asset && asset->SaveToPath(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcAsset = w.GetPayloadRef<DialogueAsset>(src);
+        if (!srcAsset)
+            return false;
+        auto clone = CreateRef<DialogueAsset>();
+        clone->DeserializeFromText(srcAsset->SerializeToText());
+        w.SetPayloadRef<DialogueAsset>(dst, clone);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<DialogueAsset>();
+        asset->SetName(name.IsEmpty() ? "Untitled Dialogue" : name);
+        w.SetPayloadRef<DialogueAsset>(h, asset);
+        return true;
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(Dialogue, MakeDialogueAssetDescriptor())

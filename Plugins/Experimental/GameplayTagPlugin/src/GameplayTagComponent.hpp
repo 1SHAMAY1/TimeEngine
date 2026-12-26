@@ -1,17 +1,15 @@
 #pragma once
 
-#include "TComponent.hpp"
+#include "ComponentRegistry.hpp"
 #include "GameplayTagContainer.hpp"
 #include "GameplayTagWidgets.hpp"
 
-class GameplayTagComponent : public TComponent
+class GameplayTagComponent
 {
 public:
     GameplayTagContainer Container;
 
     GameplayTagComponent() = default;
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
 
     inline static const TEString StaticClassName = "GameplayTagComponent";
 
@@ -26,5 +24,5 @@ public:
 
     void RemoveTag(const TEString &tagString) { Container.RemoveTag(tagString); }
 
-    virtual void OnDrawInspector() override { DrawGameplayTagContainerWidget("Gameplay Tags", Container); }
+    void OnDrawInspector() { DrawGameplayTagContainerWidget("Gameplay Tags", Container); }
 };

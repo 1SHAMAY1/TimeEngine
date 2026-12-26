@@ -1,5 +1,6 @@
 #include "RichTextPlugin.hpp"
-#include "AssetManager.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "RichTextDataAsset.hpp"
 #include "RichTextTable.hpp"
@@ -8,9 +9,49 @@ void RichTextPlugin::OnLoad()
 {
     TE_CORE_INFO("[RichTextPlugin] Initializing...");
 
-    // Register RichTextTable (.teasset) and RichTextDataAsset asset types
-    AssetManager::RegisterAssetType(CreateRef<RichTextTable>());
-    AssetManager::RegisterAssetType(CreateRef<RichTextDataAsset>());
+    AssetTypeDescriptor tableDesc;
+    tableDesc.TypeName = "RichTextTable";
+    tableDesc.OwnerModule = "RichTextPlugin";
+    tableDesc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<RichTextTable>>();
+#if !defined(TE_DIST)
+    tableDesc.DefaultHoverDescription = "RichText Style DataTable (.teasset)";
+#endif
+    tableDesc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<RichTextTable>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<RichTextTable>(h, asset);
+        return true;
+    };
+    tableDesc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<RichTextTable>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    tableDesc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<RichTextTable>(name.IsEmpty() ? "NewRichTextTable" : name);
+        w.SetPayloadRef<RichTextTable>(h, asset);
+        return true;
+    };
+    AssetTypeRegistry::Get().RegisterType(tableDesc);
+
+    AssetTypeDescriptor dataDesc;
+    dataDesc.TypeName = "RichTextDataAsset";
+    dataDesc.OwnerModule = "RichTextPlugin";
+    dataDesc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<RichTextDataAsset>>();
+#if !defined(TE_DIST)
+    dataDesc.DefaultHoverDescription = "RichText Style DataAsset Row";
+#endif
+    dataDesc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<RichTextDataAsset>(name.IsEmpty() ? "NewRichTextStyle" : name);
+        w.SetPayloadRef<RichTextDataAsset>(h, asset);
+        return true;
+    };
+    AssetTypeRegistry::Get().RegisterType(dataDesc);
+
     TE_CORE_INFO("[RichTextPlugin] Registered asset types: RichTextTable (.teasset) & RichTextDataAsset");
 
     TE_CORE_INFO("[RichTextPlugin] Ready. Rich text parser, table styles, animators, and layout loaded.");
@@ -19,6 +60,7 @@ void RichTextPlugin::OnLoad()
 void RichTextPlugin::OnUnload()
 {
     TE_CORE_INFO("[RichTextPlugin] Unloading...");
+    AssetTypeRegistry::Get().UnregisterByOwner("RichTextPlugin");
     TE_CORE_INFO("[RichTextPlugin] Unloaded.");
 }
 
@@ -50,4 +92,4 @@ void RichTextPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, co
     dl.AddCircleFilled(TEVector2(min.x + 36.0f, min.y + 18.0f), 2.5f, 0xFF2ED573);
 }
 
-TE_REGISTER_PLUGIN(RichTextPlugin)
+TE_DEFINE_PLUGIN(RichTextPlugin)
