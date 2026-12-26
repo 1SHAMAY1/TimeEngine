@@ -14,6 +14,7 @@ struct ThreadLocalProfileBuffer
 {
     uint32 ThreadId = 0;
     uint16 CurrentDepth = 0;
+    bool Registered = false;
     TEMutex BufferMutex;
     TEArray<ProfileEvent> Events;
 
@@ -21,18 +22,28 @@ struct ThreadLocalProfileBuffer
     {
         ThreadId = Instrumentor::GetCurrentThreadId();
         Events.Reserve(1024);
-        if (g_InstrumentorAlive)
-            Instrumentor::Get().RegisterThreadBuffer(this);
+        EnsureRegistered();
     }
 
     ~ThreadLocalProfileBuffer()
     {
-        if (g_InstrumentorAlive)
+        if (Registered && g_InstrumentorAlive)
             Instrumentor::Get().UnregisterThreadBuffer(this);
+        Registered = false;
+    }
+
+    void EnsureRegistered()
+    {
+        if (!Registered && g_InstrumentorAlive)
+        {
+            Instrumentor::Get().RegisterThreadBuffer(this);
+            Registered = true;
+        }
     }
 
     void Push(const ProfileEvent &ev)
     {
+        EnsureRegistered();
         TELockGuard<TEMutex> lock(BufferMutex);
         if (Events.Num() < 32768)
             Events.Add(ev);
@@ -146,8 +157,8 @@ void Instrumentor::SetThreadName(const char *name)
     if (!name || name[0] == '\0')
         return;
     uint32 tid = GetCurrentThreadId();
-    // Ensure buffer is registered for this thread
-    (void)GetThreadLocalBuffer();
+    // Ensure buffer exists and is registered for this thread (even if created before Instrumentor::Get())
+    GetThreadLocalBuffer().EnsureRegistered();
     TELockGuard<TEMutex> lock(m_Mutex);
     m_ThreadNames[tid] = TEString(name);
 }
