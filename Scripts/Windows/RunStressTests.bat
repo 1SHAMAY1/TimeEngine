@@ -38,11 +38,14 @@ if exist "%EXE_DEBUG%" (
 
 if "%TARGET_EXE%"=="" (
     echo [ERROR] TimeEngine executable not found in Artifacts\Bin\Debug-windows-x86_64 or Artifacts\Bin\Release-windows-x86_64.
-    echo Please build the project first using Scripts\Windows\MSVC\BuildDebug.bat
+    echo Please build the project first using Scripts\Windows\MSVC\Build.bat
+    if not defined CI pause
     exit /b 1
 )
 
 echo [TimeEngine] Executing headless stress benchmarks with: %TARGET_EXE%
 cd /d "%ROOT_DIR%"
 "%TARGET_EXE%" --headless --test --stress %*
-exit /b %ERRORLEVEL%
+set "TEST_EXIT=!ERRORLEVEL!"
+if not defined CI pause
+exit /b !TEST_EXIT!

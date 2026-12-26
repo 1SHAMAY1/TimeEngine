@@ -322,8 +322,10 @@ if exist "ThirdParty\Premake\Windows\premake5.exe" (
 )
 
 :: ========== Incremental MSBuild (ClangCL) ==========
-echo [INFO] Running incremental MSBuild with ClangCL toolset (%BUILD_CONFIG%)...
-"!MSBUILD_PATH!" "%SLN_PATH%" /p:Configuration=%BUILD_CONFIG% /p:Platform=x64 /p:PlatformToolset=ClangCL /m
+set /a CLANG_JOBS=%NUMBER_OF_PROCESSORS% * 3 / 4
+if !CLANG_JOBS! lss 1 set CLANG_JOBS=1
+echo [INFO] Running incremental MSBuild with ClangCL toolset (%BUILD_CONFIG%, max !CLANG_JOBS! parallel jobs)...
+"!MSBUILD_PATH!" "%SLN_PATH%" /p:Configuration=%BUILD_CONFIG% /p:Platform=x64 /p:PlatformToolset=ClangCL /p:UseMultiToolTask=true /p:CL_MPCount=!CLANG_JOBS! /m:!CLANG_JOBS!
 if !errorlevel! neq 0 (
     echo [ERROR] Build failed!
     if not defined CI pause

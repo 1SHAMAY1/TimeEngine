@@ -14,6 +14,10 @@ group "ThirdParty"
             disablewarnings { "4267" }
         filter {}
 
+        filter { "system:windows", "architecture:x86_64" }
+            vectorextensions "AVX"
+        filter {}
+
         filter "system:macosx"
             xcodebuildsettings {
                 ["LD_DYLIB_INSTALL_NAME"] = "@rpath/libVelox.dylib"
