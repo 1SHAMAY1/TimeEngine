@@ -236,8 +236,7 @@ bool ForgeUIAPI::InitRenderBackend()
             forge::UnpackDefaultFontAtlas(pixels.Data(), atlasSize);
             uint64_t fontAtlasHandle = backend->CreateTexture(atlasSize, atlasSize, pixels.Data(), true);
             ctx->GetFont().SetAtlasTextureHandle(fontAtlasHandle);
-            backend->SetTextMode(forge::kDefaultFontIsMSDF ? 1 : 0, forge::kDefaultFontPxRange,
-                                 static_cast<float>(atlasSize));
+            backend->SetMSDFParams(forge::kDefaultFontPxRange, static_cast<float>(atlasSize));
         }
     }
 
