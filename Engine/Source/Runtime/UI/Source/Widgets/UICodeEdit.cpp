@@ -981,6 +981,29 @@ void UICodeEdit::HandleKeyboardInput()
     }
 }
 
+static float MeasureLinePrefixX(const TEString &line, int col)
+{
+    if (col <= 0 || line.IsEmpty())
+        return 0.0f;
+    size_t clamped = (size_t)col < line.Length() ? (size_t)col : line.Length();
+    return TimeGUI::CalcTextSize(line.Substr(0, clamped)).x;
+}
+
+static int FindColumnAtX(const TEString &line, float relX)
+{
+    if (relX <= 0.0f || line.IsEmpty())
+        return 0;
+    float prevW = 0.0f;
+    for (size_t c = 1; c <= line.Length(); ++c)
+    {
+        float currW = TimeGUI::CalcTextSize(line.Substr(0, c)).x;
+        if (relX < (prevW + currW) * 0.5f)
+            return (int)(c - 1);
+        prevW = currW;
+    }
+    return (int)line.Length();
+}
+
 void UICodeEdit::HandleMouseInput(const TEVector2 &canvasMin, const TEVector2 &textMin, float charWidth,
                                   float lineHeight, float scrollY)
 {
@@ -1040,12 +1063,8 @@ void UICodeEdit::HandleMouseInput(const TEVector2 &canvasMin, const TEVector2 &t
         if (clickLine >= (int)m_Lines.Num())
             clickLine = (int)m_Lines.Num() - 1;
 
-        int clickCol = (int)((relX + charWidth * 0.5f) / charWidth);
-        if (clickCol < 0)
-            clickCol = 0;
-        int maxCol = (int)m_Lines[clickLine].Length();
-        if (clickCol > maxCol)
-            clickCol = maxCol;
+        int clickCol = FindColumnAtX(m_Lines[clickLine], relX);
+        (void)charWidth;
 
         m_Cursor = {clickLine, clickCol};
         m_SelectionStart = m_Cursor;
@@ -1069,12 +1088,7 @@ void UICodeEdit::HandleMouseInput(const TEVector2 &canvasMin, const TEVector2 &t
         if (dragLine >= (int)m_Lines.Num())
             dragLine = (int)m_Lines.Num() - 1;
 
-        int dragCol = (int)((relX + charWidth * 0.5f) / charWidth);
-        if (dragCol < 0)
-            dragCol = 0;
-        int maxCol = (int)m_Lines[dragLine].Length();
-        if (dragCol > maxCol)
-            dragCol = maxCol;
+        int dragCol = FindColumnAtX(m_Lines[dragLine], relX);
 
         m_Cursor = {dragLine, dragCol};
         m_SelectionEnd = m_Cursor;
@@ -1249,8 +1263,10 @@ void UICodeEdit::DrawSelf()
                 int startCol = ((int)i == selStart.Line) ? selStart.Col : 0;
                 int endCol = ((int)i == selEnd.Line) ? selEnd.Col : (int)m_Lines[i].Length() + 1;
 
-                float selX1 = textMin.x + (float)startCol * charWidth;
-                float selX2 = textMin.x + (float)endCol * charWidth;
+                float selX1 = textMin.x + MeasureLinePrefixX(m_Lines[i], startCol);
+                float selX2 = (endCol > (int)m_Lines[i].Length())
+                                  ? (textMin.x + MeasureLinePrefixX(m_Lines[i], (int)m_Lines[i].Length()) + charWidth * 0.5f)
+                                  : (textMin.x + MeasureLinePrefixX(m_Lines[i], endCol));
                 dl.AddRectFilled(TEVector2(selX1, lineY - 1.0f), TEVector2(selX2, lineY + lineHeight - 1.0f),
                                  TIMEGUI_COL32(45, 85, 145, 180));
             }
@@ -1266,7 +1282,7 @@ void UICodeEdit::DrawSelf()
                         continue;
 
                     dl.AddText(TEVector2(currX, lineY), tok.Color, tok.Text);
-                    currX += (float)tok.Text.Length() * charWidth;
+                    currX += TimeGUI::CalcTextSize(tok.Text).x;
                 }
             }
             else if (!lineText.IsEmpty())
@@ -1296,8 +1312,8 @@ void UICodeEdit::DrawSelf()
 
                 if (startCol < endCol)
                 {
-                    float uX1 = textMin.x + (float)startCol * charWidth;
-                    float uX2 = textMin.x + (float)endCol * charWidth;
+                    float uX1 = textMin.x + MeasureLinePrefixX(lineText, (int)startCol);
+                    float uX2 = textMin.x + MeasureLinePrefixX(lineText, (int)endCol);
                     float uY = lineY + lineHeight - 3.0f;
                     uint32 uCol = isWarningOnly ? TIMEGUI_COL32(245, 195, 65, 255) : TIMEGUI_COL32(255, 65, 65, 255);
                     dl.AddLine(TEVector2(uX1, uY), TEVector2(uX2, uY), uCol, 2.0f);
@@ -1322,7 +1338,7 @@ void UICodeEdit::DrawSelf()
             // Caret on Cursor Line
             if (isCursorLine && m_IsFocused)
             {
-                float caretX = textMin.x + (float)m_Cursor.Col * charWidth;
+                float caretX = textMin.x + MeasureLinePrefixX(lineText, m_Cursor.Col);
                 caretScreenPos = TEVector2(caretX, lineY + lineHeight + 2.0f);
                 if (showCaret)
                 {

@@ -392,17 +392,20 @@ void Application::Run()
                     RenderCommand::SetViewport(0, 0, winW, winH);
                     RenderCommand::SetClearColor(TEColor::Black());
                     RenderCommand::Clear();
+                    RenderCommand::BeginGpuProfileFrame();
 
                     // 1. Custom Game Render Hook (if any)
                     if (m_Game)
                     {
                         TE_PROFILE_CATEGORY("Render", "Game::OnGameRender");
+                        TE_GPU_PROFILE_SCOPE("Game::OnGameRender");
                         m_Game->OnGameRender();
                     }
 
                     // 2. Execute layer scene render passes (framebuffers, Renderer2D, RuntimeLayer, lights, etc.)
                     {
                         TE_PROFILE_CATEGORY("Render", "LayerStack::OnRender");
+                        TE_GPU_PROFILE_SCOPE("LayerStack::OnRender");
                         for (Layer *layer : m_LayerStack)
                         {
                             if (layer)
@@ -414,6 +417,10 @@ void Application::Run()
                     if (drawData)
                     {
                         TE_PROFILE_CATEGORY("UI", "TimeGUI::RenderDrawData");
+                        TE_GPU_PROFILE_SCOPE("TimeGUI::RenderDrawData");
+                        // Always restore full-window viewport before UI pass in case any layer/asset-editor
+                        // bound a smaller offscreen preview framebuffer during LayerStack::OnRender().
+                        RenderCommand::SetViewport(0, 0, winW, winH);
                         TimeGUI::RenderDrawData(drawData);
                     }
 #endif
@@ -481,6 +488,7 @@ void Application::Run()
                 {
                     m_Running = false;
                 }
+                RenderCommand::EndGpuProfileFrame();
                 {
                     TE_PROFILE_CATEGORY("Render", "RenderCommand::Present");
                     RenderCommand::Present();

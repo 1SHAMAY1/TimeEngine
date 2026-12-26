@@ -521,6 +521,7 @@ StmtNode TScriptParser::ParseEventFunc()
 
 TERef<BlockNode> TScriptParser::ParseBlock()
 {
+    SkipNewlinesAndSemicolons();
     Consume(TScriptTokenType::LBrace, "Expected '{' to start block");
     SkipNewlinesAndSemicolons();
 
@@ -635,6 +636,7 @@ StmtNode TScriptParser::ParseSwitchStatement()
     Consume(TScriptTokenType::LParen, "Expected '('", "Wrap switch expression in '(' and ')'");
     ExprNode expr = ParseExpression();
     Consume(TScriptTokenType::RParen, "Expected ')'", "Close switch expression ')'");
+    SkipNewlinesAndSemicolons();
     Consume(TScriptTokenType::LBrace, "Expected '{' to start switch body");
     SkipNewlinesAndSemicolons();
 
@@ -740,6 +742,7 @@ StmtNode TScriptParser::ParseBreakStatement()
 StmtNode TScriptParser::ParseParallelStatement()
 {
     Consume(TScriptTokenType::Parallel, "Expected 'parallel'");
+    SkipNewlinesAndSemicolons();
     Consume(TScriptTokenType::LBrace, "Expected '{' to start parallel block");
     SkipNewlinesAndSemicolons();
 

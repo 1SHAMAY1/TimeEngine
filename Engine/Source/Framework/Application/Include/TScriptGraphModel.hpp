@@ -48,7 +48,8 @@ class TE_API TScriptGraphModel
 {
 public:
     static GraphBuildReport BuildFromProgram(const TScriptProgram &program, const GraphLayoutData &layout,
-                                             UINodeGraph &outGraph, const TEString &sourceHint = "");
+                                             UINodeGraph &outGraph, const TEString &sourceHint = "",
+                                             const TEMap<TEString, TEString> *variableTypes = nullptr);
 
     static GraphBuildReport EmitTScript(const UINodeGraph &graph, GraphLayoutData &outLayout, TEString &outSource);
 };

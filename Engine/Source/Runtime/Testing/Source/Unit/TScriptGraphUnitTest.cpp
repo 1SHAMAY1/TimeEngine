@@ -396,3 +396,190 @@ TE_TEST_CASE(TScriptGraph, UnresolvedFunctionPreservedAndEmptyScriptSafe)
     TScriptGraphModel::EmitTScript(graph, outLayout, emitted);
     TE_CHECK(emitted.Contains("TotallyRemovedFunction(123)"));
 }
+
+TE_TEST_CASE(TScriptGraph, AutoLayoutZeroOverlapAndInlineDefaultRoundTrip)
+{
+    // Reproduces the exact on_update + (MatchDuration > 0) + Branch + Set MatchDuration graph
+    TEString src = "on_update(float dt)\n"
+                   "{\n"
+                   "    if (MatchDuration > 0)\n"
+                   "    {\n"
+                   "        MatchDuration = MatchDuration - dt\n"
+                   "    }\n"
+                   "}\n";
+    TScriptDiagnostic diag;
+    TScriptProgram prog;
+    TE_CHECK(TScriptParser::ValidateSource(src, &diag, &prog));
+
+    UINodeGraph graph;
+    GraphLayoutData layout;
+    TScriptGraphModel::BuildFromProgram(prog, layout, graph);
+    graph.AutoLayout();
+
+    // Verify no two non-note nodes overlap in world-space bounding boxes
+    const auto &nodes = graph.GetNodes();
+    TE_CHECK(nodes.Num() >= 3);
+    for (size_t i = 0; i < nodes.Num(); ++i)
+    {
+        if (!nodes[i] || nodes[i]->IsCommentNote())
+            continue;
+        TEVector2 aMin = nodes[i]->Position;
+        TEVector2 aSz = nodes[i]->MeasureSize(1.0f);
+        TEVector2 aMax(aMin.x + aSz.x, aMin.y + aSz.y);
+
+        for (size_t j = i + 1; j < nodes.Num(); ++j)
+        {
+            if (!nodes[j] || nodes[j]->IsCommentNote())
+                continue;
+            TEVector2 bMin = nodes[j]->Position;
+            TEVector2 bSz = nodes[j]->MeasureSize(1.0f);
+            TEVector2 bMax(bMin.x + bSz.x, bMin.y + bSz.y);
+
+            bool overlaps = !(aMax.x <= bMin.x || aMin.x >= bMax.x || aMax.y <= bMin.y || aMin.y >= bMax.y);
+            TE_CHECK(!overlaps);
+        }
+    }
+}
+
+TE_TEST_CASE(TScriptGraph, DataFlowVariableParamOperatorAndIdiomaticRoundTrip)
+{
+    TEString src = "on_ready() {\n"
+                   "    Score = 0;\n"
+                   "}\n\n"
+                   "on_update(dt) {\n"
+                   "    if (MatchDuration > 0.0) {\n"
+                   "        MatchDuration = MatchDuration - dt;\n"
+                   "    }\n"
+                   "}\n";
+    TScriptDiagnostic diag;
+    TScriptProgram prog;
+    TE_CHECK(TScriptParser::ValidateSource(src, &diag, &prog));
+
+    TEMap<TEString, TEString> varTypes;
+    varTypes["MatchDuration"] = "float";
+    varTypes["Score"] = "int";
+
+    UINodeGraph graph;
+    GraphLayoutData emptyLayout;
+    TScriptGraphModel::BuildFromProgram(prog, emptyLayout, graph, src, &varTypes);
+
+    bool foundGetMatchDur = false;
+    bool foundBoolComparator = false;
+    bool foundSubWiredToSet = false;
+    bool foundDtWiredFromEvent = false;
+    uint64 onUpdateId = 0;
+
+    const auto &nodes = graph.GetNodes();
+    for (size_t i = 0; i < nodes.Num(); ++i)
+    {
+        if (!nodes[i])
+            continue;
+        if (nodes[i]->Role == EGraphNodeRole::Event && nodes[i]->SymbolName == "on_update")
+            onUpdateId = nodes[i]->Id;
+        if (nodes[i]->Role == EGraphNodeRole::GetProperty && nodes[i]->SymbolName == "MatchDuration")
+            foundGetMatchDur = true;
+        if (nodes[i]->Kind == EGraphNodeKind::Operator && nodes[i]->SymbolName == ">")
+        {
+            const GraphPin *res = nodes[i]->FindPinByName("Result", ENodePinDir::Output);
+            if (res && res->TypeName == "bool")
+                foundBoolComparator = true;
+        }
+        if (nodes[i]->Role == EGraphNodeRole::SetProperty && nodes[i]->SymbolName == "MatchDuration")
+        {
+            const GraphPin *valPin = nodes[i]->FindPinByName("MatchDuration", ENodePinDir::Input);
+            if (valPin)
+            {
+                const GraphLink *inL = graph.GetIncomingLink(nodes[i]->Id, valPin->Id);
+                if (inL)
+                {
+                    const GraphNode *srcN = graph.FindNode(inL->FromNodeId);
+                    if (srcN && srcN->Kind == EGraphNodeKind::Operator && srcN->SymbolName == "-")
+                        foundSubWiredToSet = true;
+                }
+            }
+        }
+    }
+
+    const auto &links = graph.GetLinks();
+    for (size_t i = 0; i < links.Num(); ++i)
+    {
+        if (!links[i].IsExec && links[i].FromNodeId == onUpdateId)
+            foundDtWiredFromEvent = true;
+    }
+
+    TE_CHECK(foundGetMatchDur);
+    TE_CHECK(foundBoolComparator);
+    TE_CHECK(foundSubWiredToSet);
+    TE_CHECK(foundDtWiredFromEvent);
+
+    // Emit idiomatic K&R TScript without outer parens around top-level binary expressions
+    GraphLayoutData outLayout;
+    TEString emitted;
+    GraphBuildReport emitRep = TScriptGraphModel::EmitTScript(graph, outLayout, emitted);
+    TE_CHECK(!emitRep.HadCycle);
+    TE_CHECK(emitted.Contains("if (MatchDuration > 0) {"));
+    TE_CHECK(emitted.Contains("MatchDuration = MatchDuration - dt;"));
+
+    TScriptDiagnostic reDiag;
+    TScriptProgram reProg;
+    TE_CHECK(TScriptParser::ValidateSource(emitted, &reDiag, &reProg));
+}
+
+TE_TEST_CASE(TScriptGraph, TypeMismatchLiveCycleDuplicateEventAndBreakGuards)
+{
+    UINodeGraph graph;
+
+    auto evt = CreateRef<GraphNode>();
+    evt->Title = "on_ready";
+    evt->SymbolName = "on_ready";
+    evt->Role = EGraphNodeRole::Event;
+    evt->LayoutKey = "event:on_ready";
+    GraphPin evtExec = graph.AddPin(*evt, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Output);
+    uint64 evtId = graph.AddNode(evt);
+
+    // Duplicate Event guard
+    TE_CHECK(graph.HasEventNode("on_ready"));
+    TE_CHECK(!graph.HasEventNode("on_destroy"));
+
+    // Type mismatch guard: string -> bool rejected, int -> float allowed
+    auto strSrc = CreateRef<GraphNode>();
+    strSrc->Role = EGraphNodeRole::GetProperty;
+    strSrc->SymbolName = "Name";
+    GraphPin pStrOut = graph.AddPin(*strSrc, "Name", "string", ENodePinKind::Data, ENodePinDir::Output);
+    uint64 strSrcId = graph.AddNode(strSrc);
+
+    auto intSrc = CreateRef<GraphNode>();
+    intSrc->Role = EGraphNodeRole::GetProperty;
+    intSrc->SymbolName = "Count";
+    GraphPin pIntOut = graph.AddPin(*intSrc, "Count", "int", ENodePinKind::Data, ENodePinDir::Output);
+    uint64 intSrcId = graph.AddNode(intSrc);
+
+    auto dst = CreateRef<GraphNode>();
+    dst->Role = EGraphNodeRole::Call;
+    dst->SymbolName = "Test";
+    GraphPin pBoolIn = graph.AddPin(*dst, "Flag", "bool", ENodePinKind::Data, ENodePinDir::Input);
+    GraphPin pFloatIn = graph.AddPin(*dst, "Speed", "float", ENodePinKind::Data, ENodePinDir::Input);
+    uint64 dstId = graph.AddNode(dst);
+
+    TEString reason;
+    TE_CHECK(!graph.CanConnectPins(strSrcId, pStrOut.Id, dstId, pBoolIn.Id, &reason));
+    TE_CHECK(reason.Contains("Type mismatch"));
+    TE_CHECK(graph.CanConnectPins(intSrcId, pIntOut.Id, dstId, pFloatIn.Id, &reason));
+
+    // Break outside loop/switch warning + live cycle detector
+    auto brk = CreateRef<FlowControlGraphNode>(EFlowControlKind::Break);
+    brk->LayoutKey = "break:bad";
+    GraphPin brkIn = graph.AddPin(*brk, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
+    uint64 brkId = graph.AddNode(brk);
+    TE_CHECK(graph.AddLink(evtId, evtExec.Id, brkId, brkIn.Id));
+    TE_CHECK(graph.WouldCreateExecCycle(brkId, evtId));
+
+    GraphLayoutData outLayout;
+    TEString emitted;
+    GraphBuildReport rep = TScriptGraphModel::EmitTScript(graph, outLayout, emitted);
+    bool foundBreakWarn = false;
+    for (size_t i = 0; i < rep.Warnings.Num(); ++i)
+        if (rep.Warnings[i].Contains("Break"))
+            foundBreakWarn = true;
+    TE_CHECK(foundBreakWarn);
+}

@@ -2077,7 +2077,7 @@ void TimeGUIDrawList::SetSamplerNearest(bool nearest)
 
 void DrawImageNineSlice(TimeGUITextureID userTextureId, const TEVector2 &pos, const TEVector2 &size,
                         const TEVector4 &margins, const TEVector2 &texSize, const TEVector4 &tintCol,
-                        const TEVector2 &uv0, const TEVector2 &uv1)
+                        const TEVector2 &uv0, const TEVector2 &uv1, float marginScale)
 {
     if (!userTextureId || size.x <= 0.0f || size.y <= 0.0f)
         return;
@@ -2091,15 +2091,16 @@ void DrawImageNineSlice(TimeGUITextureID userTextureId, const TEVector2 &pos, co
     if (size.x <= 0.0f || size.y <= 0.0f)
         return;
 
+    float mScale = marginScale > 0.05f ? marginScale : 0.05f;
     float srcML = margins.x; // Left margin in source texels
     float srcMT = margins.y; // Top margin in source texels
     float srcMR = margins.z; // Right margin in source texels
     float srcMB = margins.w; // Bottom margin in source texels
 
-    float dstML = srcML;
-    float dstMT = srcMT;
-    float dstMR = srcMR;
-    float dstMB = srcMB;
+    float dstML = srcML * mScale;
+    float dstMT = srcMT * mScale;
+    float dstMR = srcMR * mScale;
+    float dstMB = srcMB * mScale;
 
     if (dstML + dstMR > size.x && (dstML + dstMR) > 0.0f)
     {

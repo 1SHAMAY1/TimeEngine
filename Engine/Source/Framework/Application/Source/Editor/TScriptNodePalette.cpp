@@ -112,8 +112,9 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
         e.Description = f.desc;
         e.FactoryKey = f.key;
         e.IconPath = f.icon;
-        e.HeaderColor = (TEString(f.key) == "flow:parallel") ? TEColor(0.45f, 0.25f, 0.65f, 1.0f)
-                                                             : TEColor(0.29f, 0.33f, 0.41f, 1.0f);
+        e.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::FlowControl,
+                                              (TEString(f.key) == "flow:parallel") ? EFlowControlKind::Parallel
+                                                                                   : EFlowControlKind::Branch);
         e.Role = EGraphNodeRole::FlowControl;
         AddUnique(e);
     }
@@ -131,7 +132,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
         getE.Description = "Read variable " + v.Name + " (" + v.TypeName + ")";
         getE.FactoryKey = "var:get:" + v.Name;
         getE.TypeName = v.TypeName;
-        getE.HeaderColor = TEColor(0.17f, 0.48f, 0.48f, 1.0f);
+        getE.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::GetProperty);
         getE.Role = EGraphNodeRole::GetProperty;
         getE.IsPure = true;
         AddUnique(getE);
@@ -142,7 +143,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
         setE.Description = "Write variable " + v.Name + " (" + v.TypeName + ")";
         setE.FactoryKey = "var:set:" + v.Name;
         setE.TypeName = v.TypeName;
-        setE.HeaderColor = TEColor(0.17f, 0.48f, 0.48f, 1.0f);
+        setE.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::SetProperty);
         setE.Role = EGraphNodeRole::SetProperty;
         AddUnique(setE);
     }
@@ -158,7 +159,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
             e.Description = item.Detail;
             e.FactoryKey = "event:" + item.Label;
             e.IconPath = "Graph/EventNodeIcon";
-            e.HeaderColor = TEColor(0.62f, 0.16f, 0.17f, 1.0f);
+            e.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Event);
             e.Role = EGraphNodeRole::Event;
             AddUnique(e);
         }
@@ -170,7 +171,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
             e.Description = item.Detail;
             e.FactoryKey = "call:" + item.Label;
             e.IconPath = "Graph/FunctionNodeIcon";
-            e.HeaderColor = TEColor(0.17f, 0.42f, 0.69f, 1.0f);
+            e.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Call);
             e.Role = EGraphNodeRole::Call;
             AddUnique(e);
         }
@@ -190,7 +191,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
                 e.Description = "Local function defined in this script";
                 e.FactoryKey = "call:" + fn->eventName;
                 e.IconPath = "Graph/FunctionNodeIcon";
-                e.HeaderColor = TEColor(0.17f, 0.42f, 0.69f, 1.0f);
+                e.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Call);
                 e.Role = EGraphNodeRole::Call;
                 AddUnique(e);
             }
@@ -210,7 +211,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
             e.Description = fnName;
             e.FactoryKey = "call:" + fnName;
             e.IconPath = "Graph/FunctionNodeIcon";
-            e.HeaderColor = TEColor(0.17f, 0.42f, 0.69f, 1.0f);
+            e.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Call);
             e.Role = EGraphNodeRole::Call;
             AddUnique(e);
         });
@@ -231,7 +232,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
                 getE.Description = prop.GetTypeName();
                 getE.FactoryKey = "prop:get:" + full;
                 getE.TypeName = prop.GetTypeName();
-                getE.HeaderColor = TEColor(0.17f, 0.48f, 0.48f, 1.0f);
+                getE.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::GetProperty);
                 getE.Role = EGraphNodeRole::GetProperty;
                 getE.IsPure = true;
                 AddUnique(getE);
@@ -242,7 +243,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
                 setE.Description = prop.GetTypeName();
                 setE.FactoryKey = "prop:set:" + full;
                 setE.TypeName = prop.GetTypeName();
-                setE.HeaderColor = TEColor(0.17f, 0.48f, 0.48f, 1.0f);
+                setE.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::SetProperty);
                 setE.Role = EGraphNodeRole::SetProperty;
                 AddUnique(setE);
             }
@@ -261,7 +262,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
                 getE.Description = meta.DisplayName.IsEmpty() ? compName : meta.DisplayName;
                 getE.FactoryKey = "prop:get:" + full;
                 getE.TypeName = "any";
-                getE.HeaderColor = TEColor(0.17f, 0.48f, 0.48f, 1.0f);
+                getE.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::GetProperty);
                 getE.Role = EGraphNodeRole::GetProperty;
                 getE.IsPure = true;
                 AddUnique(getE);
@@ -277,7 +278,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
         e.Category = "Operators";
         e.Description = "Operator expression";
         e.FactoryKey = TEString("op:") + op;
-        e.HeaderColor = TEColor(0.30f, 0.42f, 0.26f, 1.0f);
+        e.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Operator);
         e.Role = EGraphNodeRole::Operator;
         e.IsPure = true;
         AddUnique(e);
@@ -289,7 +290,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
     litE.Description = "Constant literal expression";
     litE.FactoryKey = "literal:float";
     litE.TypeName = "float";
-    litE.HeaderColor = TEColor(0.28f, 0.45f, 0.35f, 1.0f);
+    litE.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Literal);
     litE.Role = EGraphNodeRole::Literal;
     litE.IsPure = true;
     AddUnique(litE);
@@ -300,7 +301,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
     varDeclE.Description = "var name = value";
     varDeclE.FactoryKey = "vardecl:new_var";
     varDeclE.TypeName = "var";
-    varDeclE.HeaderColor = TEColor(0.17f, 0.48f, 0.48f, 1.0f);
+    varDeclE.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::VarDecl);
     varDeclE.Role = EGraphNodeRole::VarDecl;
     AddUnique(varDeclE);
 
@@ -310,7 +311,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
     noteE.Description = "Resizable comment box saved in ---GRAPH_LAYOUT---";
     noteE.FactoryKey = "note:box";
     noteE.IconPath = "Graph/NoteNodeIcon";
-    noteE.HeaderColor = TEColor(0.84f, 0.62f, 0.18f, 0.25f);
+    noteE.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Note);
     noteE.Role = EGraphNodeRole::Note;
     AddUnique(noteE);
 

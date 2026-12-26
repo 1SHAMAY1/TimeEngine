@@ -102,8 +102,10 @@ public:
             m_CaptureEditors = AssetEditorRegistry::GetRegisteredEditors();
             m_CaptureIndex = 0;
             m_CaptureWaitFrames = 0;
+            m_CaptureGraphPhase = false;
+            m_CaptureSavedCount = 0;
             m_CaptureCurrentPath.Clear();
-            TE_CORE_INFO("[AssetEditorHost] --capture-all: capturing %d registered asset editors to %s",
+            TE_CORE_INFO("[AssetEditorHost] --capture-all: capturing {} registered asset editors (plus Graph Views) to {}",
                          static_cast<int32>(m_CaptureEditors.GetSize()), m_CaptureDir.c_str());
         }
         else if (!m_InitialAsset.IsEmpty())
@@ -178,8 +180,8 @@ private:
                 AssetEditorRegistry::CloseAsset(m_CaptureCurrentPath);
                 m_CaptureCurrentPath.Clear();
             }
-            TE_CORE_INFO("[AssetEditorHost] --capture-all complete! Saved %d screenshots to %s",
-                         static_cast<int32>(m_CaptureEditors.GetSize()), m_CaptureDir.c_str());
+            TE_CORE_INFO("[AssetEditorHost] --capture-all complete! Saved {} screenshots to {}",
+                         m_CaptureSavedCount, m_CaptureDir.c_str());
             m_CaptureAll = false;
             Application::Get().Close();
             return;
@@ -189,6 +191,8 @@ private:
         if (!ed)
         {
             ++m_CaptureIndex;
+            m_CaptureGraphPhase = false;
+            m_CaptureWaitFrames = 0;
             return;
         }
 
@@ -198,7 +202,10 @@ private:
             {
                 AssetEditorRegistry::CloseAsset(m_CaptureCurrentPath);
             }
+            m_CaptureGraphPhase = false;
             m_CaptureCurrentPath = "Capture_" + ed->GetAssetType() + ed->GetAssetExtension();
+            TE_CORE_INFO("[AssetEditorHost] Opening [{}/{}]: {}", static_cast<int32>(m_CaptureIndex + 1),
+                         static_cast<int32>(m_CaptureEditors.GetSize()), ed->GetAssetType().c_str());
             AssetEditorRegistry::OpenAsset(m_CaptureCurrentPath, ed->GetAssetType());
             ++m_CaptureWaitFrames;
             return;
@@ -213,15 +220,31 @@ private:
         // Request a Render-Thread screenshot at the end of this frame, then advance on the next frame
         if (m_CaptureWaitFrames == 4)
         {
-            TEString outFile = m_CaptureDir / (ed->GetAssetType() + ".png");
+            TEString suffix = m_CaptureGraphPhase ? "_Graph.png" : ".png";
+            TEString outFile = m_CaptureDir / (ed->GetAssetType() + suffix);
             Application::Get().RequestScreenshot(outFile);
-            TE_CORE_INFO("[AssetEditorHost] Queued capture [%d/%d]: %s", static_cast<int32>(m_CaptureIndex + 1),
-                         static_cast<int32>(m_CaptureEditors.GetSize()), outFile.c_str());
+            ++m_CaptureSavedCount;
+            TE_CORE_INFO("[AssetEditorHost] Queued capture [{}/{}]{}: {}", static_cast<int32>(m_CaptureIndex + 1),
+                         static_cast<int32>(m_CaptureEditors.GetSize()),
+                         m_CaptureGraphPhase ? " (Graph)" : "", outFile.c_str());
             ++m_CaptureWaitFrames;
             return;
         }
 
+        if (!m_CaptureGraphPhase && ed->SupportsGraphView())
+        {
+            if (ed->SetGraphViewMode(m_CaptureCurrentPath, true))
+            {
+                m_CaptureGraphPhase = true;
+                m_CaptureWaitFrames = 1;
+                return;
+            }
+            TE_CORE_WARN("[AssetEditorHost] Could not switch {} to Graph View for capture.",
+                         ed->GetAssetType().c_str());
+        }
+
         ++m_CaptureIndex;
+        m_CaptureGraphPhase = false;
         m_CaptureWaitFrames = 0;
     }
     void UI_DrawEditorCatalog()
@@ -433,7 +456,8 @@ private:
     bool m_ShowCatalog = true;
 
     bool m_CaptureAll = false;
-    bool m_CaptureReadyToRead = false;
+    bool m_CaptureGraphPhase = false;
+    int32 m_CaptureSavedCount = 0;
     TEString m_CaptureDir = "Artifacts/EditorScreenshots";
     TEArray<TERef<AssetEditor>> m_CaptureEditors;
     size_t m_CaptureIndex = 0;

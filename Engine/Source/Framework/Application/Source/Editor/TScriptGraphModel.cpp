@@ -173,42 +173,184 @@ static TEString MakeUniqueLayoutKey(const TEString &baseKey, TESet<TEString> &us
     }
 }
 
-static uint64 BuildDataExpr(UINodeGraph &graph, const ExprNode &expr, TESet<TEString> &usedKeys,
-                            const GraphLayoutData &layout, float x, float y, uint64 &outPinId)
+struct BuildCtx
+{
+    UINodeGraph *Graph = nullptr;
+    const GraphLayoutData *Layout = nullptr;
+    TESet<TEString> UsedKeys;
+    TESet<TEString> LocalFunctions;
+    TEMap<TEString, TEString> VarTypes;
+    TEMap<TEString, TEPair<uint64, uint64>> EventParamPins; // paramName -> (eventNodeId, outputPinId)
+    GraphBuildReport *Report = nullptr;
+};
+
+static bool IsComparisonOp(const TEString &op)
+{
+    return op == ">" || op == "<" || op == ">=" || op == "<=" || op == "==" || op == "!=";
+}
+
+static bool IsLogicalOp(const TEString &op)
+{
+    return op == "&&" || op == "||" || op == "and" || op == "or" || op == "!" || op == "not";
+}
+
+static TEString InferExprType(const ExprNode &expr, const BuildCtx &ctx)
+{
+    if (!expr)
+        return "any";
+    switch (expr->type)
+    {
+    case ASTNodeType::Literal:
+    {
+        auto lit = StaticCastRef<LiteralNode>(expr);
+        if (lit->value.IsBool())
+            return "bool";
+        if (lit->value.IsString())
+            return "string";
+        if (lit->value.IsVec2())
+            return "vec2";
+        if (lit->value.IsNumber())
+        {
+            double d = lit->value.numberVal;
+            return (Abs(d - static_cast<double>(static_cast<int64>(d))) < 1e-6) ? "int" : "float";
+        }
+        return "any";
+    }
+    case ASTNodeType::Variable:
+    {
+        auto v = StaticCastRef<VariableNode>(expr);
+        if (const TEString *t = ctx.VarTypes.Find(v->name))
+            return *t;
+        return "float";
+    }
+    case ASTNodeType::BinaryOp:
+    {
+        auto b = StaticCastRef<BinaryOpNode>(expr);
+        if (IsComparisonOp(b->op) || IsLogicalOp(b->op))
+            return "bool";
+        TEString lt = InferExprType(b->left, ctx);
+        if (lt != "any")
+            return lt;
+        return InferExprType(b->right, ctx);
+    }
+    case ASTNodeType::UnaryOp:
+    {
+        auto u = StaticCastRef<UnaryOpNode>(expr);
+        if (IsLogicalOp(u->op))
+            return "bool";
+        return InferExprType(u->operand, ctx);
+    }
+    default:
+        return "any";
+    }
+}
+
+static bool ShouldSpawnDataNode(const ExprNode &expr)
+{
+    if (!expr)
+        return false;
+    return expr->type == ASTNodeType::BinaryOp || expr->type == ASTNodeType::UnaryOp ||
+           expr->type == ASTNodeType::Variable || expr->type == ASTNodeType::PropertyAccess;
+}
+
+static uint64 BuildDataExpr(BuildCtx &ctx, const ExprNode &expr, float x, float y, uint64 &outPinId)
 {
     outPinId = 0;
     if (!expr)
         return 0;
 
+    UINodeGraph &graph = *ctx.Graph;
+    const GraphLayoutData &layout = *ctx.Layout;
+
+    // Event parameter (e.g. 'dt' in on_update(float dt)): wire directly from Event node output pin!
+    if (expr->type == ASTNodeType::Variable)
+    {
+        auto v = StaticCastRef<VariableNode>(expr);
+        if (const auto *paramPin = ctx.EventParamPins.Find(v->name))
+        {
+            outPinId = paramPin->Value;
+            return paramPin->Key;
+        }
+
+        // Declared variable / property: spawn a clean pure Get <Var> node
+        auto getNode = CreateRef<GraphNode>();
+        getNode->Title = "Get " + v->name;
+        getNode->SymbolName = v->name;
+        getNode->Role = EGraphNodeRole::GetProperty;
+        getNode->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::GetProperty);
+        getNode->LayoutKey = MakeUniqueLayoutKey("get:" + v->name, ctx.UsedKeys);
+        if (const TEVector2 *saved = layout.NodePositions.Find(getNode->LayoutKey))
+            getNode->Position = *saved;
+        else
+            getNode->Position = TEVector2(x, y);
+
+        TEString varType = InferExprType(expr, ctx);
+        GraphPin pOut = graph.AddPin(*getNode, v->name, varType, ENodePinKind::Data, ENodePinDir::Output);
+        uint64 id = graph.AddNode(getNode);
+        outPinId = pOut.Id;
+        return id;
+    }
+
+    if (expr->type == ASTNodeType::PropertyAccess)
+    {
+        auto pa = StaticCastRef<PropertyAccessNode>(expr);
+        TEString fullProp = ExprToInlineString(pa->object) + "." + pa->field;
+        auto getNode = CreateRef<GraphNode>();
+        getNode->Title = "Get " + fullProp;
+        getNode->SymbolName = fullProp;
+        getNode->Role = EGraphNodeRole::GetProperty;
+        getNode->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::GetProperty);
+        getNode->LayoutKey = MakeUniqueLayoutKey("get:" + fullProp, ctx.UsedKeys);
+        if (const TEVector2 *saved = layout.NodePositions.Find(getNode->LayoutKey))
+            getNode->Position = *saved;
+        else
+            getNode->Position = TEVector2(x, y);
+
+        GraphPin pOut = graph.AddPin(*getNode, pa->field, "any", ENodePinKind::Data, ENodePinDir::Output);
+        uint64 id = graph.AddNode(getNode);
+        outPinId = pOut.Id;
+        return id;
+    }
+
     if (expr->type == ASTNodeType::BinaryOp)
     {
         auto b = StaticCastRef<BinaryOpNode>(expr);
         auto opNode = CreateRef<OperatorGraphNode>(b->op, false);
-        opNode->LayoutKey = MakeUniqueLayoutKey("op:" + b->op, usedKeys);
+        opNode->LayoutKey = MakeUniqueLayoutKey("op:" + b->op, ctx.UsedKeys);
         if (auto *saved = layout.NodePositions.Find(opNode->LayoutKey))
             opNode->Position = *saved;
         else
             opNode->Position = TEVector2(x, y);
 
-        GraphPin pA = graph.AddPin(*opNode, "A", "any", ENodePinKind::Data, ENodePinDir::Input,
+        TEString typeA = IsLogicalOp(b->op) ? "bool" : InferExprType(b->left, ctx);
+        TEString typeB = IsLogicalOp(b->op) ? "bool" : InferExprType(b->right, ctx);
+        if (typeA == "any" && typeB != "any")
+            typeA = typeB;
+        if (typeB == "any" && typeA != "any")
+            typeB = typeA;
+        TEString outType = (IsComparisonOp(b->op) || IsLogicalOp(b->op)) ? "bool" : typeA;
+
+        GraphPin pA = graph.AddPin(*opNode, "A", typeA, ENodePinKind::Data, ENodePinDir::Input,
                                    ExprToInlineString(b->left), true);
-        GraphPin pB = graph.AddPin(*opNode, "B", "any", ENodePinKind::Data, ENodePinDir::Input,
+        GraphPin pB = graph.AddPin(*opNode, "B", typeB, ENodePinKind::Data, ENodePinDir::Input,
                                    ExprToInlineString(b->right), true);
-        GraphPin pOut = graph.AddPin(*opNode, "Result", "any", ENodePinKind::Data, ENodePinDir::Output);
+        GraphPin pOut = graph.AddPin(*opNode, "Result", outType, ENodePinKind::Data, ENodePinDir::Output);
         uint64 id = graph.AddNode(opNode);
         outPinId = pOut.Id;
 
-        if (b->left && (b->left->type == ASTNodeType::BinaryOp || b->left->type == ASTNodeType::UnaryOp))
+        if (ShouldSpawnDataNode(b->left))
         {
             uint64 srcPin = 0;
-            uint64 srcNode = BuildDataExpr(graph, b->left, usedKeys, layout, x - 160.0f, y - 35.0f, srcPin);
-            graph.AddLink(srcNode, srcPin, id, pA.Id);
+            uint64 srcNode = BuildDataExpr(ctx, b->left, x - 180.0f, y - 36.0f, srcPin);
+            if (srcNode != 0 && srcPin != 0)
+                graph.AddLink(srcNode, srcPin, id, pA.Id);
         }
-        if (b->right && (b->right->type == ASTNodeType::BinaryOp || b->right->type == ASTNodeType::UnaryOp))
+        if (ShouldSpawnDataNode(b->right))
         {
             uint64 srcPin = 0;
-            uint64 srcNode = BuildDataExpr(graph, b->right, usedKeys, layout, x - 160.0f, y + 35.0f, srcPin);
-            graph.AddLink(srcNode, srcPin, id, pB.Id);
+            uint64 srcNode = BuildDataExpr(ctx, b->right, x - 180.0f, y + 36.0f, srcPin);
+            if (srcNode != 0 && srcPin != 0)
+                graph.AddLink(srcNode, srcPin, id, pB.Id);
         }
         return id;
     }
@@ -217,23 +359,27 @@ static uint64 BuildDataExpr(UINodeGraph &graph, const ExprNode &expr, TESet<TESt
     {
         auto u = StaticCastRef<UnaryOpNode>(expr);
         auto opNode = CreateRef<OperatorGraphNode>(u->op, true);
-        opNode->LayoutKey = MakeUniqueLayoutKey("op:" + u->op, usedKeys);
+        opNode->LayoutKey = MakeUniqueLayoutKey("op:" + u->op, ctx.UsedKeys);
         if (auto *saved = layout.NodePositions.Find(opNode->LayoutKey))
             opNode->Position = *saved;
         else
             opNode->Position = TEVector2(x, y);
 
-        GraphPin pIn = graph.AddPin(*opNode, "In", "any", ENodePinKind::Data, ENodePinDir::Input,
+        TEString inType = IsLogicalOp(u->op) ? "bool" : InferExprType(u->operand, ctx);
+        TEString outType = IsLogicalOp(u->op) ? "bool" : inType;
+
+        GraphPin pIn = graph.AddPin(*opNode, "In", inType, ENodePinKind::Data, ENodePinDir::Input,
                                     ExprToInlineString(u->operand), true);
-        GraphPin pOut = graph.AddPin(*opNode, "Result", "any", ENodePinKind::Data, ENodePinDir::Output);
+        GraphPin pOut = graph.AddPin(*opNode, "Result", outType, ENodePinKind::Data, ENodePinDir::Output);
         uint64 id = graph.AddNode(opNode);
         outPinId = pOut.Id;
 
-        if (u->operand && (u->operand->type == ASTNodeType::BinaryOp || u->operand->type == ASTNodeType::UnaryOp))
+        if (ShouldSpawnDataNode(u->operand))
         {
             uint64 srcPin = 0;
-            uint64 srcNode = BuildDataExpr(graph, u->operand, usedKeys, layout, x - 150.0f, y, srcPin);
-            graph.AddLink(srcNode, srcPin, id, pIn.Id);
+            uint64 srcNode = BuildDataExpr(ctx, u->operand, x - 160.0f, y, srcPin);
+            if (srcNode != 0 && srcPin != 0)
+                graph.AddLink(srcNode, srcPin, id, pIn.Id);
         }
         return id;
     }
@@ -241,14 +387,16 @@ static uint64 BuildDataExpr(UINodeGraph &graph, const ExprNode &expr, TESet<TESt
     return 0;
 }
 
-struct BuildCtx
+static void WireDataExprIfComplex(BuildCtx &ctx, const ExprNode &expr, uint64 dstNodeId, uint64 dstPinId, float x,
+                                  float y)
 {
-    UINodeGraph *Graph = nullptr;
-    const GraphLayoutData *Layout = nullptr;
-    TESet<TEString> UsedKeys;
-    TESet<TEString> LocalFunctions;
-    GraphBuildReport *Report = nullptr;
-};
+    if (!ShouldSpawnDataNode(expr))
+        return;
+    uint64 srcPin = 0;
+    uint64 srcId = BuildDataExpr(ctx, expr, x, y, srcPin);
+    if (srcId != 0 && srcPin != 0)
+        ctx.Graph->AddLink(srcId, srcPin, dstNodeId, dstPinId);
+}
 
 static uint64 BuildBlockChain(BuildCtx &ctx, const BlockNode &block, const TEString &pathPrefix, uint64 prevNodeId,
                               uint64 prevExecPinId, float startX, float startY);
@@ -288,19 +436,16 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
                                   ExprToInlineString(n->condition), true);
         GraphPin pTrue = g.AddPin(*node, "True", "exec", ENodePinKind::Exec, ENodePinDir::Output);
         GraphPin pFalse = g.AddPin(*node, "False", "exec", ENodePinKind::Exec, ENodePinDir::Output);
+        GraphPin pDone = g.AddPin(*node, "Then", "exec", ENodePinKind::Exec, ENodePinDir::Output);
         uint64 id = g.AddNode(node);
         LinkPrev(id, pExecIn.Id);
 
-        if (n->condition && (n->condition->type == ASTNodeType::BinaryOp || n->condition->type == ASTNodeType::UnaryOp))
-        {
-            uint64 srcPin = 0;
-            uint64 srcId = BuildDataExpr(g, n->condition, ctx.UsedKeys, *ctx.Layout, x - 180.0f, y + 60.0f, srcPin);
-            g.AddLink(srcId, srcPin, id, pCond.Id);
-        }
+        WireDataExprIfComplex(ctx, n->condition, id, pCond.Id, x - 180.0f, y + 60.0f);
         if (n->thenBlock)
             BuildBlockChain(ctx, *n->thenBlock, pathKey + "/then", id, pTrue.Id, x + 260.0f, y);
         if (n->elseBlock)
             BuildBlockChain(ctx, *n->elseBlock, pathKey + "/else", id, pFalse.Id, x + 260.0f, y + 160.0f);
+        outNextExecPin = pDone.Id;
         return id;
     }
     case ASTNodeType::Switch:
@@ -309,9 +454,12 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
         auto node = CreateRef<FlowControlGraphNode>(EFlowControlKind::Switch);
         PlaceNode(ctx, *node, pathKey + ":switch", x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
-        g.AddPin(*node, "Value", "any", ENodePinKind::Data, ENodePinDir::Input, ExprToInlineString(n->expr), true);
+        GraphPin pVal =
+            g.AddPin(*node, "Value", InferExprType(n->expr, ctx), ENodePinKind::Data, ENodePinDir::Input,
+                     ExprToInlineString(n->expr), true);
         uint64 id = g.AddNode(node);
         LinkPrev(id, pExecIn.Id);
+        WireDataExprIfComplex(ctx, n->expr, id, pVal.Id, x - 180.0f, y + 60.0f);
 
         float branchY = y;
         for (size_t i = 0; i < n->cases.Num(); ++i)
@@ -341,6 +489,8 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
             }
             branchY += 130.0f;
         }
+        GraphPin pDone = g.AddPin(*node, "Completed", "exec", ENodePinKind::Exec, ENodePinDir::Output);
+        outNextExecPin = pDone.Id;
         return id;
     }
     case ASTNodeType::Parallel:
@@ -373,12 +523,13 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
         auto node = CreateRef<FlowControlGraphNode>(EFlowControlKind::While);
         PlaceNode(ctx, *node, pathKey + ":while", x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
-        g.AddPin(*node, "Condition", "bool", ENodePinKind::Data, ENodePinDir::Input, ExprToInlineString(n->condition),
-                 true);
+        GraphPin pCond = g.AddPin(*node, "Condition", "bool", ENodePinKind::Data, ENodePinDir::Input,
+                                  ExprToInlineString(n->condition), true);
         GraphPin pBody = g.AddPin(*node, "Loop Body", "exec", ENodePinKind::Exec, ENodePinDir::Output);
         GraphPin pDone = g.AddPin(*node, "Completed", "exec", ENodePinKind::Exec, ENodePinDir::Output);
         uint64 id = g.AddNode(node);
         LinkPrev(id, pExecIn.Id);
+        WireDataExprIfComplex(ctx, n->condition, id, pCond.Id, x - 180.0f, y + 60.0f);
         if (n->body)
             BuildBlockChain(ctx, *n->body, pathKey + "/body", id, pBody.Id, x + 260.0f, y);
         outNextExecPin = pDone.Id;
@@ -409,12 +560,13 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
         auto node = CreateRef<FlowControlGraphNode>(EFlowControlKind::For);
         PlaceNode(ctx, *node, pathKey + ":for", x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
-        g.AddPin(*node, "Condition", "bool", ENodePinKind::Data, ENodePinDir::Input, ExprToInlineString(n->condition),
-                 true);
+        GraphPin pCond = g.AddPin(*node, "Condition", "bool", ENodePinKind::Data, ENodePinDir::Input,
+                                  ExprToInlineString(n->condition), true);
         GraphPin pBody = g.AddPin(*node, "Loop Body", "exec", ENodePinKind::Exec, ENodePinDir::Output);
         GraphPin pDone = g.AddPin(*node, "Completed", "exec", ENodePinKind::Exec, ENodePinDir::Output);
         uint64 id = g.AddNode(node);
         LinkPrev(id, pExecIn.Id);
+        WireDataExprIfComplex(ctx, n->condition, id, pCond.Id, x - 180.0f, y + 60.0f);
         if (n->body)
             BuildBlockChain(ctx, *n->body, pathKey + "/body", id, pBody.Id, x + 260.0f, y);
         outNextExecPin = pDone.Id;
@@ -435,46 +587,62 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
         auto node = CreateRef<FlowControlGraphNode>(EFlowControlKind::Return);
         PlaceNode(ctx, *node, pathKey + ":return", x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
+        uint64 pValId = 0;
         if (n->value)
-            g.AddPin(*node, "Value", "any", ENodePinKind::Data, ENodePinDir::Input, ExprToInlineString(n->value), true);
+            pValId = g.AddPin(*node, "Value", InferExprType(n->value, ctx), ENodePinKind::Data, ENodePinDir::Input,
+                              ExprToInlineString(n->value), true)
+                         .Id;
         uint64 id = g.AddNode(node);
         LinkPrev(id, pExecIn.Id);
+        if (n->value && pValId != 0)
+            WireDataExprIfComplex(ctx, n->value, id, pValId, x - 180.0f, y + 50.0f);
         return id;
     }
     case ASTNodeType::VarDecl:
     {
         auto n = StaticCastRef<VarDeclNode>(stmt);
+        ctx.VarTypes[n->name] = n->type;
         auto node = CreateRef<GraphNode>();
         node->Title = n->type + " " + n->name;
         node->SymbolName = n->name;
         node->Metadata = n->type;
         node->Role = EGraphNodeRole::VarDecl;
-        node->HeaderColor = TEColor(0.17f, 0.48f, 0.48f, 1.0f);
+        node->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::SetProperty);
         PlaceNode(ctx, *node, pathKey + ":var:" + n->name, x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
         GraphPin pThen = g.AddPin(*node, "Then", "exec", ENodePinKind::Exec, ENodePinDir::Output);
         g.AddPin(*node, "Name", "string", ENodePinKind::Data, ENodePinDir::Input, n->name, true);
-        g.AddPin(*node, "Init", n->type, ENodePinKind::Data, ENodePinDir::Input, ExprToInlineString(n->init), true);
+        GraphPin pInit = g.AddPin(*node, "Init", n->type, ENodePinKind::Data, ENodePinDir::Input,
+                                  ExprToInlineString(n->init), true);
         uint64 id = g.AddNode(node);
         LinkPrev(id, pExecIn.Id);
+        WireDataExprIfComplex(ctx, n->init, id, pInit.Id, x - 180.0f, y + 60.0f);
         outNextExecPin = pThen.Id;
         return id;
     }
     case ASTNodeType::Assign:
     {
         auto n = StaticCastRef<AssignNode>(stmt);
+        TEString valType = "any";
+        if (const TEString *vt = ctx.VarTypes.Find(n->name))
+            valType = *vt;
+        else
+            valType = InferExprType(n->value, ctx);
+
         auto node = CreateRef<GraphNode>();
         node->Title = "Set " + n->name;
         node->SymbolName = n->name;
         node->Metadata = n->op;
         node->Role = EGraphNodeRole::SetProperty;
-        node->HeaderColor = TEColor(0.17f, 0.48f, 0.48f, 1.0f);
+        node->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::SetProperty);
         PlaceNode(ctx, *node, pathKey + ":set:" + n->name, x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
         GraphPin pThen = g.AddPin(*node, "Then", "exec", ENodePinKind::Exec, ENodePinDir::Output);
-        g.AddPin(*node, n->name, "any", ENodePinKind::Data, ENodePinDir::Input, ExprToInlineString(n->value), true);
+        GraphPin pVal = g.AddPin(*node, n->name, valType, ENodePinKind::Data, ENodePinDir::Input,
+                                 ExprToInlineString(n->value), true);
         uint64 id = g.AddNode(node);
         LinkPrev(id, pExecIn.Id);
+        WireDataExprIfComplex(ctx, n->value, id, pVal.Id, x - 180.0f, y + 60.0f);
         outNextExecPin = pThen.Id;
         return id;
     }
@@ -487,13 +655,15 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
         node->SymbolName = target;
         node->Metadata = n->op;
         node->Role = EGraphNodeRole::SetProperty;
-        node->HeaderColor = TEColor(0.17f, 0.48f, 0.48f, 1.0f);
+        node->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::SetProperty);
         PlaceNode(ctx, *node, pathKey + ":pset:" + target, x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
         GraphPin pThen = g.AddPin(*node, "Then", "exec", ENodePinKind::Exec, ENodePinDir::Output);
-        g.AddPin(*node, target, "any", ENodePinKind::Data, ENodePinDir::Input, ExprToInlineString(n->value), true);
+        GraphPin pVal = g.AddPin(*node, target, InferExprType(n->value, ctx), ENodePinKind::Data, ENodePinDir::Input,
+                                 ExprToInlineString(n->value), true);
         uint64 id = g.AddNode(node);
         LinkPrev(id, pExecIn.Id);
+        WireDataExprIfComplex(ctx, n->value, id, pVal.Id, x - 180.0f, y + 60.0f);
         outNextExecPin = pThen.Id;
         return id;
     }
@@ -506,7 +676,7 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
         node->SymbolName = fullName;
         node->IconPath = "Graph/FunctionNodeIcon";
         node->Role = EGraphNodeRole::Call;
-        node->HeaderColor = TEColor(0.17f, 0.42f, 0.69f, 1.0f);
+        node->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Call);
 
         if (!n->callee && !IsKnownFunction(fullName, ctx.LocalFunctions))
         {
@@ -519,13 +689,19 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
         PlaceNode(ctx, *node, pathKey + ":call:" + fullName, x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
         GraphPin pThen = g.AddPin(*node, "Then", "exec", ENodePinKind::Exec, ENodePinDir::Output);
+        TEArray<uint64> argPinIds;
         for (size_t i = 0; i < n->args.Num(); ++i)
         {
-            g.AddPin(*node, "arg" + TEString::FromInt(static_cast<int32>(i)), "any", ENodePinKind::Data,
-                     ENodePinDir::Input, ExprToInlineString(n->args[i]), true);
+            GraphPin ap = g.AddPin(*node, "arg" + TEString::FromInt(static_cast<int32>(i)),
+                                   InferExprType(n->args[i], ctx), ENodePinKind::Data, ENodePinDir::Input,
+                                   ExprToInlineString(n->args[i]), true);
+            argPinIds.Add(ap.Id);
         }
         uint64 id = g.AddNode(node);
         LinkPrev(id, pExecIn.Id);
+        for (size_t i = 0; i < n->args.Num(); ++i)
+            WireDataExprIfComplex(ctx, n->args[i], id, argPinIds[i], x - 180.0f,
+                                  y + 40.0f + static_cast<float>(i) * 52.0f);
         outNextExecPin = pThen.Id;
         return id;
     }
@@ -551,6 +727,31 @@ static uint64 BuildBlockChain(BuildCtx &ctx, const BlockNode &block, const TEStr
             break;
     }
     return curNode;
+}
+
+static TEString StripOuterParens(const TEString &expr)
+{
+    TEString s = expr.Trim();
+    if (s.Length() >= 2 && s[0] == '(' && s[s.Length() - 1] == ')')
+    {
+        int32 depth = 0;
+        bool wrapsWhole = true;
+        for (size_t i = 0; i < s.Length(); ++i)
+        {
+            if (s[i] == '(')
+                ++depth;
+            else if (s[i] == ')')
+                --depth;
+            if (depth == 0 && i + 1 < s.Length())
+            {
+                wrapsWhole = false;
+                break;
+            }
+        }
+        if (wrapsWhole)
+            return s.Substr(1, s.Length() - 2).Trim();
+    }
+    return s;
 }
 
 static TEString ResolveDataPinExpr(const UINodeGraph &graph, uint64 nodeId, const GraphPin &pin,
@@ -579,6 +780,12 @@ static TEString ResolveDataPinExpr(const UINodeGraph &graph, uint64 nodeId, cons
         else
             res = op->Operator;
     }
+    else if (src->Role == EGraphNodeRole::Event)
+    {
+        // Event parameter output pin (e.g. 'dt' from on_update(float dt))
+        const GraphPin *srcPin = src->FindPin(inLink->FromPinId);
+        res = (srcPin && !srcPin->Name.IsEmpty()) ? srcPin->Name : src->SymbolName;
+    }
     else if (src->Role == EGraphNodeRole::GetProperty)
     {
         res = src->SymbolName;
@@ -602,7 +809,8 @@ static void EmitIndent(TEString &out, int32 indent)
 }
 
 static void EmitExecChain(const UINodeGraph &graph, uint64 startNodeId, int32 indent, TESet<uint64> &execVisited,
-                          TESet<uint64> &globalReachable, GraphBuildReport &report, TEString &out)
+                          TESet<uint64> &globalReachable, GraphBuildReport &report, TEString &out,
+                          bool insideBreakable = false)
 {
     uint64 curId = startNodeId;
     int32 safety = 0;
@@ -627,7 +835,8 @@ static void EmitExecChain(const UINodeGraph &graph, uint64 startNodeId, int32 in
             if (!p)
                 return fallback;
             TESet<uint64> dataVis;
-            return ResolveDataPinExpr(graph, n->Id, *p, dataVis);
+            TEString resolved = StripOuterParens(ResolveDataPinExpr(graph, n->Id, *p, dataVis));
+            return resolved.IsEmpty() ? fallback : resolved;
         };
 
         auto FollowPin = [&](const TEString &pinName) -> uint64
@@ -646,36 +855,29 @@ static void EmitExecChain(const UINodeGraph &graph, uint64 startNodeId, int32 in
             {
                 TEString cond = ResolveArg("Condition", "true");
                 EmitIndent(out, indent);
-                out += "if (" + cond + ")\n";
-                EmitIndent(out, indent);
-                out += "{\n";
+                out += "if (" + cond + ") {\n";
                 if (uint64 tId = FollowPin("True"))
-                    EmitExecChain(graph, tId, indent + 1, execVisited, globalReachable, report, out);
+                    EmitExecChain(graph, tId, indent + 1, execVisited, globalReachable, report, out, insideBreakable);
                 EmitIndent(out, indent);
-                out += "}\n";
                 if (uint64 fId = FollowPin("False"))
                 {
+                    out += "} else {\n";
+                    EmitExecChain(graph, fId, indent + 1, execVisited, globalReachable, report, out, insideBreakable);
                     EmitIndent(out, indent);
-                    out += "else\n";
-                    EmitIndent(out, indent);
-                    out += "{\n";
-                    EmitExecChain(graph, fId, indent + 1, execVisited, globalReachable, report, out);
-                    EmitIndent(out, indent);
-                    out += "}\n";
                 }
-                break;
+                out += "}\n";
+                curId = FollowPin("Then");
+                continue;
             }
             if (fc->FlowKind == EFlowControlKind::Switch)
             {
                 TEString val = ResolveArg("Value", "0");
                 EmitIndent(out, indent);
-                out += "switch (" + val + ")\n";
-                EmitIndent(out, indent);
-                out += "{\n";
+                out += "switch (" + val + ") {\n";
                 for (size_t i = 0; i < fc->Outputs.Num(); ++i)
                 {
                     const auto &op = fc->Outputs[i];
-                    if (op.Kind != ENodePinKind::Exec)
+                    if (op.Kind != ENodePinKind::Exec || op.Name == "Completed")
                         continue;
                     auto outs = graph.GetOutgoingLinks(fc->Id, op.Id);
                     if (op.Name == "Default")
@@ -690,30 +892,29 @@ static void EmitExecChain(const UINodeGraph &graph, uint64 startNodeId, int32 in
                         out += "case " + caseVal + ":\n";
                     }
                     if (!outs.IsEmpty())
-                        EmitExecChain(graph, outs[0].ToNodeId, indent + 2, execVisited, globalReachable, report, out);
+                        EmitExecChain(graph, outs[0].ToNodeId, indent + 2, execVisited, globalReachable, report, out,
+                                      true);
                 }
                 EmitIndent(out, indent);
                 out += "}\n";
-                break;
+                curId = FollowPin("Completed");
+                continue;
             }
             if (fc->FlowKind == EFlowControlKind::Parallel)
             {
                 EmitIndent(out, indent);
-                out += "parallel\n";
-                EmitIndent(out, indent);
-                out += "{\n";
+                out += "parallel {\n";
                 for (size_t i = 0; i < fc->Outputs.Num(); ++i)
                 {
                     const auto &op = fc->Outputs[i];
                     if (op.Kind != ENodePinKind::Exec || op.Name == "Completed")
                         continue;
                     EmitIndent(out, indent + 1);
-                    out += "branch\n";
-                    EmitIndent(out, indent + 1);
-                    out += "{\n";
+                    out += "branch {\n";
                     auto outs = graph.GetOutgoingLinks(fc->Id, op.Id);
                     if (!outs.IsEmpty())
-                        EmitExecChain(graph, outs[0].ToNodeId, indent + 2, execVisited, globalReachable, report, out);
+                        EmitExecChain(graph, outs[0].ToNodeId, indent + 2, execVisited, globalReachable, report, out,
+                                      insideBreakable);
                     EmitIndent(out, indent + 1);
                     out += "}\n";
                 }
@@ -731,7 +932,8 @@ static void EmitExecChain(const UINodeGraph &graph, uint64 startNodeId, int32 in
                         continue;
                     auto outs = graph.GetOutgoingLinks(fc->Id, op.Id);
                     if (!outs.IsEmpty())
-                        EmitExecChain(graph, outs[0].ToNodeId, indent, execVisited, globalReachable, report, out);
+                        EmitExecChain(graph, outs[0].ToNodeId, indent, execVisited, globalReachable, report, out,
+                                      insideBreakable);
                 }
                 break;
             }
@@ -739,11 +941,9 @@ static void EmitExecChain(const UINodeGraph &graph, uint64 startNodeId, int32 in
             {
                 TEString cond = ResolveArg("Condition", "true");
                 EmitIndent(out, indent);
-                out += "while (" + cond + ")\n";
-                EmitIndent(out, indent);
-                out += "{\n";
+                out += "while (" + cond + ") {\n";
                 if (uint64 bId = FollowPin("Loop Body"))
-                    EmitExecChain(graph, bId, indent + 1, execVisited, globalReachable, report, out);
+                    EmitExecChain(graph, bId, indent + 1, execVisited, globalReachable, report, out, true);
                 EmitIndent(out, indent);
                 out += "}\n";
                 curId = FollowPin("Completed");
@@ -754,11 +954,9 @@ static void EmitExecChain(const UINodeGraph &graph, uint64 startNodeId, int32 in
                 TEString varName = fc->Metadata.IsEmpty() ? "item" : fc->Metadata;
                 TEString col = ResolveArg("Collection", "items");
                 EmitIndent(out, indent);
-                out += "for (var " + varName + " : " + col + ")\n";
-                EmitIndent(out, indent);
-                out += "{\n";
+                out += "for (var " + varName + " : " + col + ") {\n";
                 if (uint64 bId = FollowPin("Loop Body"))
-                    EmitExecChain(graph, bId, indent + 1, execVisited, globalReachable, report, out);
+                    EmitExecChain(graph, bId, indent + 1, execVisited, globalReachable, report, out, true);
                 EmitIndent(out, indent);
                 out += "}\n";
                 curId = FollowPin("Completed");
@@ -766,6 +964,8 @@ static void EmitExecChain(const UINodeGraph &graph, uint64 startNodeId, int32 in
             }
             if (fc->FlowKind == EFlowControlKind::Break)
             {
+                if (!insideBreakable)
+                    report.Warnings.Add("Break node is outside any loop or switch statement.");
                 EmitIndent(out, indent);
                 out += "break;\n";
                 break;
@@ -896,7 +1096,8 @@ TEString GraphLayoutData::Serialize() const
 // ── TScriptGraphModel ───────────────────────────────────────────────────────
 
 GraphBuildReport TScriptGraphModel::BuildFromProgram(const TScriptProgram &program, const GraphLayoutData &layout,
-                                                     UINodeGraph &outGraph, const TEString &sourceHint)
+                                                     UINodeGraph &outGraph, const TEString &sourceHint,
+                                                     const TEMap<TEString, TEString> *variableTypes)
 {
     (void)sourceHint;
     outGraph.Clear();
@@ -908,41 +1109,78 @@ GraphBuildReport TScriptGraphModel::BuildFromProgram(const TScriptProgram &progr
     ctx.Layout = &layout;
     ctx.Report = &report;
 
-    // Collect local function names first so local calls aren't flagged unresolved
+    if (variableTypes)
+    {
+        variableTypes->ForEach([&](const TEString &k, const TEString &v) { ctx.VarTypes[k] = v; });
+    }
+
+    // Collect local function names and top-level variable types first
     for (const auto &stmt : program.topLevel)
     {
-        if (stmt && stmt->type == ASTNodeType::EventFunc)
+        if (!stmt)
+            continue;
+        if (stmt->type == ASTNodeType::EventFunc)
             ctx.LocalFunctions.Add(StaticCastRef<EventFuncNode>(stmt)->eventName);
+        else if (stmt->type == ASTNodeType::VarDecl)
+        {
+            auto vd = StaticCastRef<VarDeclNode>(stmt);
+            ctx.VarTypes[vd->name] = vd->type;
+        }
+        else if (stmt->type == ASTNodeType::PropertyDecl)
+        {
+            auto pd = StaticCastRef<PropertyDeclNode>(stmt);
+            ctx.VarTypes[pd->name] = pd->type;
+        }
     }
     for (const auto &cls : program.classes)
     {
         if (!cls)
             continue;
         for (const auto &m : cls->members)
-            if (m && m->type == ASTNodeType::EventFunc)
+        {
+            if (!m)
+                continue;
+            if (m->type == ASTNodeType::EventFunc)
                 ctx.LocalFunctions.Add(StaticCastRef<EventFuncNode>(m)->eventName);
+            else if (m->type == ASTNodeType::VarDecl)
+            {
+                auto vd = StaticCastRef<VarDeclNode>(m);
+                ctx.VarTypes[vd->name] = vd->type;
+            }
+            else if (m->type == ASTNodeType::PropertyDecl)
+            {
+                auto pd = StaticCastRef<PropertyDeclNode>(m);
+                ctx.VarTypes[pd->name] = pd->type;
+            }
+        }
     }
 
     auto EmitEventNode = [&](const TERef<EventFuncNode> &evt, float y)
     {
         if (!evt)
             return;
+        ctx.EventParamPins.Clear();
         auto node = CreateRef<GraphNode>();
         node->Title = evt->eventName;
         node->SymbolName = evt->eventName;
         node->IconPath = "Graph/EventNodeIcon";
         node->Role = EGraphNodeRole::Event;
-        node->HeaderColor = TEColor(0.62f, 0.16f, 0.17f, 1.0f);
+        node->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Event);
         PlaceNode(ctx, *node, "event:" + evt->eventName, 40.0f, y);
         GraphPin pExec = outGraph.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Output);
+        TEArray<TEPair<TEString, uint64>> paramPinIds;
         for (size_t i = 0; i < evt->params.Num(); ++i)
         {
             const auto &pm = evt->params[i];
-            TEString t = pm.type.IsEmpty() ? "var" : pm.type;
-            outGraph.AddPin(*node, pm.name, t, ENodePinKind::Data, ENodePinDir::Output);
-            node->Metadata += (i > 0 ? ", " : "") + t + " " + pm.name;
+            TEString t = pm.type.IsEmpty() ? "float" : pm.type;
+            GraphPin pp = outGraph.AddPin(*node, pm.name, t, ENodePinKind::Data, ENodePinDir::Output);
+            paramPinIds.Add(TEPair<TEString, uint64>(pm.name, pp.Id));
+            ctx.VarTypes[pm.name] = t;
+            node->Metadata += (i > 0 ? ", " : "") + (pm.type.IsEmpty() ? pm.name : (pm.type + " " + pm.name));
         }
         uint64 evtId = outGraph.AddNode(node);
+        for (size_t i = 0; i < paramPinIds.Num(); ++i)
+            ctx.EventParamPins[paramPinIds[i].Key] = TEPair<uint64, uint64>(evtId, paramPinIds[i].Value);
         if (evt->body)
             BuildBlockChain(ctx, *evt->body, "event:" + evt->eventName, evtId, pExec.Id, 300.0f, y);
     };
@@ -982,6 +1220,11 @@ GraphBuildReport TScriptGraphModel::BuildFromProgram(const TScriptProgram &progr
     }
 
     outGraph.PruneDanglingLinks();
+
+    // Auto-arrange cleanly when no saved ---GRAPH_LAYOUT--- positions exist yet
+    if (layout.NodePositions.IsEmpty() && !outGraph.GetNodes().IsEmpty())
+        outGraph.AutoLayout();
+
     return report;
 }
 
@@ -1029,7 +1272,7 @@ GraphBuildReport TScriptGraphModel::EmitTScript(const UINodeGraph &graph, GraphL
             outSource += "\n";
         firstEvt = false;
 
-        outSource += n->SymbolName + "(" + n->Metadata + ")\n{\n";
+        outSource += n->SymbolName + "(" + n->Metadata + ") {\n";
         const GraphPin *pExec = n->FindPinByName("Exec", ENodePinDir::Output);
         if (pExec)
         {

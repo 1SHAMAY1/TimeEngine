@@ -39,6 +39,8 @@ public:
                         TEString *outReason = nullptr) const;
     bool AddLink(uint64 fromNodeId, uint64 fromPinId, uint64 toNodeId, uint64 toPinId, TEString *outReason = nullptr);
     bool RemoveLink(uint64 linkId);
+    size_t BreakLinksForPin(uint64 nodeId, uint64 pinId);
+    size_t BreakLinksForNode(uint64 nodeId);
     size_t PruneDanglingLinks();
 
     // Queries
@@ -55,6 +57,8 @@ public:
 
     // Cycle check for exec flow safety
     bool HasExecCycleFrom(uint64 startNodeId) const;
+    bool WouldCreateExecCycle(uint64 fromNodeId, uint64 toNodeId) const;
+    bool HasEventNode(const TEString &eventName) const;
 
     // Palette & resources
     void SetPalette(const TEArray<GraphPaletteEntry> &entries) { m_Palette = entries; }
@@ -64,10 +68,13 @@ public:
     // Camera / layout
     void AutoLayout();
     void ZoomToFit();
+    void RequestInitialFrame() { m_PendingInitialFrame = true; }
     void SetPan(const TEVector2 &pan) { m_Pan = pan; }
     const TEVector2 &GetPan() const { return m_Pan; }
     void SetZoom(float zoom);
     float GetZoom() const { return m_Zoom; }
+    void SetSnapToGrid(bool snap) { m_SnapToGrid = snap; }
+    bool IsSnapToGrid() const { return m_SnapToGrid; }
 
     // Undo / Redo
     void PushUndoSnapshot();
@@ -91,8 +98,14 @@ private:
     void DrawToolbar();
     void DrawGrid(TimeGUIDrawList &dl, const TEVector2 &origin, const TEVector2 &size) const;
     void DrawLinks(TimeGUIDrawList &dl, const TEVector2 &origin) const;
+    bool DrawInlinePinWidgets(const TEVector2 &origin, const TEVector2 &canvasSize);
     void DrawPalettePopup();
+    void DrawNodeContextMenu();
     void DrawSelectedNodeInspectorPopup();
+    void DuplicateSelectedNodes();
+    void CopySelectedNodes();
+    void PasteCopiedNodes();
+    void DeleteSelectedNodes();
     bool HitTestPin(const TEVector2 &mousePos, uint64 &outNodeId, uint64 &outPinId, ENodePinDir &outDir,
                     ENodePinKind &outKind) const;
     TEVector2 ScreenToWorld(const TEVector2 &screenPos, const TEVector2 &origin) const;
@@ -109,16 +122,26 @@ private:
 
     TEVector2 m_Pan = {40.0f, 40.0f};
     float m_Zoom = 1.0f;
+    TEVector2 m_LastCanvasSize = {960.0f, 540.0f};
+    bool m_PendingInitialFrame = false;
+    bool m_SnapToGrid = true;
+    static constexpr float kGridSnapSize = 16.0f;
 
     uint64 m_SelectedNodeId = 0;
     uint64 m_HoveredNodeId = 0;
     uint64 m_DraggingNodeId = 0;
     uint64 m_ResizingNoteId = 0;
+    uint64 m_EditingNoteId = 0;
+    uint64 m_ContextNodeId = 0;
     bool m_IsPanning = false;
+    bool m_IsMarqueeSelecting = false;
     bool m_UndoPushedForDrag = false;
     TEVector2 m_DragStartMouse = {0.0f, 0.0f};
     TEVector2 m_DragStartNodePos = {0.0f, 0.0f};
-    TEVector2 m_DragStartNoteSize = {260.0f, 120.0f};
+    TEVector2 m_DragStartNoteSize = {280.0f, 130.0f};
+    TEVector2 m_MarqueeStart = {0.0f, 0.0f};
+    TEVector2 m_MarqueeEnd = {0.0f, 0.0f};
+    TEMap<uint64, TEVector2> m_GroupDragStartPositions;
 
     bool m_IsLinking = false;
     uint64 m_LinkStartNodeId = 0;
@@ -126,9 +149,20 @@ private:
     ENodePinDir m_LinkStartDir = ENodePinDir::Output;
     ENodePinKind m_LinkStartKind = ENodePinKind::Exec;
 
+    // Pending wire-to-empty-canvas auto-connect state
+    bool m_PendingWireConnect = false;
+    uint64 m_PendingWireNodeId = 0;
+    uint64 m_PendingWirePinId = 0;
+    ENodePinDir m_PendingWireDir = ENodePinDir::Output;
+    ENodePinKind m_PendingWireKind = ENodePinKind::Exec;
+
     bool m_OpenPaletteRequested = false;
+    bool m_OpenNodeContextRequested = false;
     TEVector2 m_PaletteWorldPos = {0.0f, 0.0f};
     TEString m_PaletteSearch;
+
+    // Clipboard for Ctrl+C / Ctrl+V
+    TEArray<TERef<GraphNode>> m_ClipboardNodes;
 
     TEString m_DiagnosticsBanner;
     TEArray<GraphSnapshot> m_UndoStack;

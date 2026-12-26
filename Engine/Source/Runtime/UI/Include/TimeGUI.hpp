@@ -769,7 +769,7 @@ TE_API void Image(TimeGUITextureID userTextureId, const TEVector2 &size, const T
 TE_API void DrawImageNineSlice(TimeGUITextureID userTextureId, const TEVector2 &pos, const TEVector2 &size,
                                const TEVector4 &margins, const TEVector2 &texSize = {100, 100},
                                const TEVector4 &tintCol = {1, 1, 1, 1}, const TEVector2 &uv0 = {0, 0},
-                               const TEVector2 &uv1 = {1, 1});
+                               const TEVector2 &uv1 = {1, 1}, float marginScale = 1.0f);
 
 struct TE_API NineSliceSkin
 {

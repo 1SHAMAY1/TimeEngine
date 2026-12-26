@@ -66,9 +66,13 @@ struct TE_API GraphPin
     TEColor Color = TEColor(0.63f, 0.68f, 0.75f, 1.0f);
     TEString InlineDefaultValue;
     bool EditableInline = false;
+    TEArray<TEString> EnumOptions; // Optional dynamic enum choices for inline combo box
 
-    // Computed in screen/canvas space during draw for hit-testing & wire anchors
+    // Computed in screen/canvas space during draw for hit-testing, wire anchors & inline widgets
     TEVector2 CachedCanvasPos = {0.0f, 0.0f};
+    TEVector2 CachedInlinePos = {0.0f, 0.0f};
+    TEVector2 CachedInlineSize = {0.0f, 0.0f};
+    bool HasInlineWidgetRect = false;
 };
 
 struct TE_API GraphLink
@@ -106,6 +110,8 @@ struct TE_API GraphSpriteRef
 using GraphTextureResolverFn = TEFunction<GraphSpriteRef(const TEString &resourcePath)>;
 
 TE_API TEColor GetPinColorForType(const TEString &typeName, ENodePinKind kind);
+TE_API TEColor GetHeaderColorForRole(EGraphNodeRole role, EFlowControlKind flowKind = EFlowControlKind::Branch);
+TE_API float GetInlineWidgetWidthForType(const TEString &typeName);
 TE_API uint32 PackGraphColor(const TEColor &color, float alphaScale = 1.0f);
 
 /**
@@ -140,6 +146,10 @@ public:
 
     TEArray<GraphPin> Inputs;
     TEArray<GraphPin> Outputs;
+
+    // Cached screen-space bounds of the dynamic expand pill button (+ Case / + Then / + Branch)
+    TEVector2 CachedExpandBtnMin = {0.0f, 0.0f};
+    TEVector2 CachedExpandBtnMax = {0.0f, 0.0f};
 
     virtual void BuildPins() {}
     virtual TEString GetIconPath() const { return IconPath; }

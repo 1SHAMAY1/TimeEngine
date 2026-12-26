@@ -35,4 +35,13 @@ public:
     virtual void OnInitImportConfig(AssetImportConfig &config) const {}
     virtual void DrawImportSettings(AssetImportConfig &config) {}
     virtual bool SupportsReimport() const { return false; }
+
+    // Optional visual Graph View toggle hooks (implemented by DualViewAssetEditor)
+    virtual bool SupportsGraphView() const { return false; }
+    virtual bool SetGraphViewMode(const TEString &assetPath, bool enabled)
+    {
+        (void)assetPath;
+        (void)enabled;
+        return false;
+    }
 };

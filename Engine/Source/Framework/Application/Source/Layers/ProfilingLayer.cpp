@@ -844,7 +844,16 @@ void ProfilingLayer::RenderToolbar(const FrameStatsSummary &stats)
     TEVector4 fpsCol = GetColorForValue(stats.AvgMs, 16.67f, 33.33f);
     TimeGUI::TextColored(fpsCol, "%.1f FPS (%.2f ms)", stats.AvgFps, stats.AvgMs);
     TimeGUI::SameLine(0, 8.0f);
-    TimeGUI::TextDisabled("| 1%% Low: %.1f FPS | P99: %.2f ms", stats.OnePctLowFps, stats.P99Ms);
+    if (inst.IsGpuProfilingAvailable() && !m_CachedFrames.IsEmpty())
+    {
+        float32 latestGpu = m_CachedFrames[m_CachedFrames.Num() - 1].Counters.GpuTimeMs;
+        TimeGUI::TextDisabled("| GPU: %.2f ms | 1%% Low: %.1f FPS | P99: %.2f ms", latestGpu, stats.OnePctLowFps,
+                              stats.P99Ms);
+    }
+    else
+    {
+        TimeGUI::TextDisabled("| 1%% Low: %.1f FPS | P99: %.2f ms", stats.OnePctLowFps, stats.P99Ms);
+    }
 
     if (!m_LastActionMessage.IsEmpty())
     {
@@ -1055,9 +1064,9 @@ void ProfilingLayer::RenderCpuProfilerTab(const ProfileFrameSnapshot *selectedFr
 
 void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32 height)
 {
-    if (frame.Events.IsEmpty())
+    if (frame.Events.IsEmpty() && frame.GpuScopes.IsEmpty())
     {
-        TimeGUI::TextDisabled("No CPU scope events recorded in Frame #%llu. Use TE_PROFILE_SCOPE / TE_PROFILE_CATEGORY.",
+        TimeGUI::TextDisabled("No CPU/GPU scope events recorded in Frame #%llu. Use TE_PROFILE_SCOPE / TE_GPU_PROFILE_SCOPE.",
                               TECast<unsigned long long>(frame.FrameIndex));
         return;
     }
@@ -1066,7 +1075,7 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
     TEArray<uint32> threadIds;
     int64 minTs = frame.FrameStartUs;
     int64 maxTs = frame.FrameEndUs;
-    if (minTs == 0 || maxTs <= minTs)
+    if ((minTs == 0 || maxTs <= minTs) && !frame.Events.IsEmpty())
     {
         minTs = frame.Events[0].StartUs;
         maxTs = frame.Events[0].StartUs + frame.Events[0].DurationUs;
@@ -1108,8 +1117,29 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
     const float32 laneHeaderH = 20.0f;
     const float32 lanePad = 6.0f;
 
+    // Compute GPU lane depth if GPU scopes are present
+    const bool hasGpuLane = !frame.GpuScopes.IsEmpty();
+    uint16 gpuMaxDepth = 0;
+    int64 gpuSpanUs = TECast<int64>(frame.Counters.GpuTimeMs * 1000.0f);
+    if (hasGpuLane)
+    {
+        for (size_t g = 0; g < frame.GpuScopes.Num(); ++g)
+        {
+            if (frame.GpuScopes[g].Depth > gpuMaxDepth)
+                gpuMaxDepth = frame.GpuScopes[g].Depth;
+            int64 endUs = frame.GpuScopes[g].StartUs + TECast<int64>(frame.GpuScopes[g].DurationMs * 1000.0f);
+            if (endUs > gpuSpanUs)
+                gpuSpanUs = endUs;
+        }
+        if (gpuSpanUs <= 0)
+            gpuSpanUs = spanUs;
+    }
+
     // Compute total required canvas height
     float32 totalH = 8.0f;
+    if (hasGpuLane)
+        totalH += laneHeaderH + TECast<float32>(gpuMaxDepth + 1) * (rowH + 2.0f) + lanePad;
+
     TEArray<uint16> laneMaxDepth;
     laneMaxDepth.Reserve(threadIds.Num());
     for (size_t t = 0; t < threadIds.Num(); ++t)
@@ -1134,7 +1164,61 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
 
     float32 yCursor = origin.y + 4.0f;
     const ProfileEvent *hoveredEv = nullptr;
+    const ProfileGpuScope *hoveredGpu = nullptr;
     TEString hoveredThreadName;
+
+    // Dedicated GPU Hardware Timeline Lane
+    if (hasGpuLane)
+    {
+        TEString gpuHeader = "GPU Hardware Timestamps (" + TEString::FromFloat(frame.Counters.GpuTimeMs, 2) + " ms)";
+        drawList.AddRectFilled(TEVector2(origin.x, yCursor), TEVector2(origin.x + canvasW, yCursor + laneHeaderH),
+                               TIMEGUI_COL32(18, 44, 54, 255));
+        drawList.AddText(TEVector2(origin.x + 6.0f, yCursor + 3.0f), TIMEGUI_COL32(110, 235, 245, 255), gpuHeader);
+        yCursor += laneHeaderH + 2.0f;
+
+        int64 gpuScaleUs = (gpuSpanUs > spanUs) ? gpuSpanUs : spanUs;
+        if (gpuScaleUs <= 0)
+            gpuScaleUs = 1;
+
+        for (size_t g = 0; g < frame.GpuScopes.Num(); ++g)
+        {
+            const ProfileGpuScope &gs = frame.GpuScopes[g];
+            if (!m_ScopeSearchFilter.IsEmpty())
+            {
+                TEString gName = gs.Name ? gs.Name : "";
+                if (!gName.Contains(m_ScopeSearchFilter, ESearchCase::IgnoreCase) &&
+                    !TEString("gpu").Contains(m_ScopeSearchFilter, ESearchCase::IgnoreCase))
+                    continue;
+            }
+
+            float32 normStart = TECast<float32>(gs.StartUs) / TECast<float32>(gpuScaleUs);
+            float32 normDur = (gs.DurationMs * 1000.0f) / TECast<float32>(gpuScaleUs);
+            float32 x0 = origin.x + normStart * canvasW;
+            float32 w = normDur * canvasW;
+            if (w < 3.0f)
+                w = 3.0f;
+            float32 y0 = yCursor + TECast<float32>(gs.Depth) * (rowH + 2.0f);
+            float32 y1 = y0 + rowH;
+
+            uint32_t fillCol = (gs.Depth == 0) ? TIMEGUI_COL32(34, 196, 214, 230) : TIMEGUI_COL32(58, 168, 224, 225);
+            drawList.AddRectFilled(TEVector2(x0, y0), TEVector2(x0 + w, y1), fillCol, 2.0f);
+            drawList.AddRect(TEVector2(x0, y0), TEVector2(x0 + w, y1), TIMEGUI_COL32(10, 24, 30, 220), 2.0f);
+
+            if (w >= 46.0f && gs.Name)
+            {
+                TEString label = TEString(gs.Name);
+                size_t maxChars = TECast<size_t>((w - 8.0f) / 7.0f);
+                if (maxChars > 3 && label.Length() > maxChars)
+                    label = label.Substr(0, maxChars - 2) + "..";
+                drawList.AddText(TEVector2(x0 + 4.0f, y0 + 2.0f), TIMEGUI_COL32(12, 16, 20, 255), label);
+            }
+
+            if (canvasHovered && mouse.x >= x0 && mouse.x <= x0 + w && mouse.y >= y0 && mouse.y <= y1)
+                hoveredGpu = &gs;
+        }
+
+        yCursor += TECast<float32>(gpuMaxDepth + 1) * (rowH + 2.0f) + lanePad;
+    }
 
     for (size_t t = 0; t < threadIds.Num(); ++t)
     {
@@ -1196,7 +1280,18 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
         yCursor += TECast<float32>(laneMaxDepth[t] + 1) * (rowH + 2.0f) + lanePad;
     }
 
-    if (hoveredEv)
+    if (hoveredGpu)
+    {
+        float32 gpuTotalMs = frame.Counters.GpuTimeMs > 0.001f ? frame.Counters.GpuTimeMs : 1.0f;
+        float32 pct = (hoveredGpu->DurationMs / gpuTotalMs) * 100.0f;
+        float32 offsetMs = TECast<float32>(hoveredGpu->StartUs) / 1000.0f;
+        TEString tip = TEString("[GPU Pass] ") + (hoveredGpu->Name ? hoveredGpu->Name : "GpuPass") +
+                       "\nDuration: " + TEString::FromFloat(hoveredGpu->DurationMs, 3) + " ms (" +
+                       TEString::FromFloat(pct, 1) + "% of GPU frame)\nOffset: +" + TEString::FromFloat(offsetMs, 3) +
+                       " ms | Depth: " + TEString::FromUInt64(TECast<uint64>(hoveredGpu->Depth));
+        TimeGUI::SetTooltip(tip);
+    }
+    else if (hoveredEv)
     {
         float32 durMs = TECast<float32>(hoveredEv->DurationUs) / 1000.0f;
         float32 framePct = (TECast<float32>(hoveredEv->DurationUs) / TECast<float32>(spanUs)) * 100.0f;
@@ -1523,6 +1618,14 @@ void ProfilingLayer::RenderSystemInfo(const FrameStatsSummary &stats, const Prof
     TimeGUI::SameLine();
     TimeGUI::Text("%.2f ms (%.1f%%)", uiMs, uiPct * 100.0f);
 
+    if (Instrumentor::Get().IsGpuProfilingAvailable())
+    {
+        const float32 gpuMs = selectedFrame ? selectedFrame->Counters.GpuTimeMs : 0.0f;
+        TimeGUI::TextColored(TEVector4(0.18f, 0.84f, 0.92f, 1.0f), "GPU Hardware: ");
+        TimeGUI::SameLine();
+        TimeGUI::Text("%.2f ms", gpuMs);
+    }
+
     TimeGUI::Separator();
     if (m_ShowSystemInfo)
     {
@@ -1539,6 +1642,29 @@ void ProfilingLayer::RenderRenderingInfo(const ProfileFrameSnapshot *selectedFra
     const uint32 vertices = selectedFrame ? selectedFrame->Counters.Vertices : m_CurrentMetrics.vertices;
     const uint32 textures = selectedFrame ? selectedFrame->Counters.Textures : m_CurrentMetrics.textures;
     const uint32 shaders = selectedFrame ? selectedFrame->Counters.Shaders : m_CurrentMetrics.shaders;
+    const float32 gpuMs = selectedFrame ? selectedFrame->Counters.GpuTimeMs : 0.0f;
+    const float32 cpuMs = selectedFrame ? selectedFrame->Counters.FrameTimeMs : m_CurrentMetrics.frameTime;
+    const bool gpuAvailable = Instrumentor::Get().IsGpuProfilingAvailable();
+
+    TimeGUI::Text("GPU Hardware Frame Time: ");
+    TimeGUI::SameLine();
+    if (gpuAvailable)
+    {
+        TimeGUI::TextColored(GetColorForValue(gpuMs, 12.0f, 16.67f), "%.2f ms", gpuMs);
+        TimeGUI::SameLine(0, 12.0f);
+        if (gpuMs > 0.5f && gpuMs >= cpuMs * 0.88f)
+            TimeGUI::TextColored(TEVector4(1.0f, 0.55f, 0.22f, 1.0f), "[GPU Bound]");
+        else if (cpuMs > 0.5f && cpuMs > gpuMs * 1.15f)
+            TimeGUI::TextColored(TEVector4(0.32f, 0.68f, 1.0f, 1.0f), "[CPU Bound]");
+        else
+            TimeGUI::TextColored(TEVector4(0.28f, 0.86f, 0.45f, 1.0f), "[Balanced]");
+    }
+    else
+    {
+        TimeGUI::TextDisabled("Unavailable on current backend / headless context");
+    }
+
+    TimeGUI::Separator();
 
     TimeGUI::Text("Draw Calls: ");
     TimeGUI::SameLine();
@@ -1562,9 +1688,51 @@ void ProfilingLayer::RenderRenderingInfo(const ProfileFrameSnapshot *selectedFra
     TimeGUI::SameLine();
     TimeGUI::TextColored(m_CPUColor, "%u", shaders);
 
+    if (selectedFrame && !selectedFrame->GpuScopes.IsEmpty())
+    {
+        TimeGUI::Separator();
+        TimeGUI::Text("GPU Passes (Hardware Timestamps)");
+        float32 denomMs = gpuMs > 0.001f ? gpuMs : 1.0f;
+        if (TimeGUI::BeginTable("GpuPassesTable", 4, 1))
+        {
+            TimeGUI::TableSetupColumn("GPU Pass");
+            TimeGUI::TableSetupColumn("Duration (ms)");
+            TimeGUI::TableSetupColumn("% GPU Frame");
+            TimeGUI::TableSetupColumn("Depth");
+            TimeGUI::TableHeadersRow();
+
+            for (size_t g = 0; g < selectedFrame->GpuScopes.Num(); ++g)
+            {
+                const ProfileGpuScope &gs = selectedFrame->GpuScopes[g];
+                float32 pct = (gs.DurationMs / denomMs) * 100.0f;
+                TimeGUI::TableNextRow();
+                TimeGUI::TableNextColumn();
+                TimeGUI::TextColored(TEVector4(0.22f, 0.85f, 0.94f, 1.0f), "%s", gs.Name ? gs.Name : "GpuPass");
+                TimeGUI::TableNextColumn();
+                TimeGUI::Text("%.3f", gs.DurationMs);
+                TimeGUI::TableNextColumn();
+                TimeGUI::Text("%.1f%%", pct);
+                TimeGUI::TableNextColumn();
+                TimeGUI::Text("%u", TECast<uint32>(gs.Depth));
+            }
+            TimeGUI::EndTable();
+        }
+    }
+
     TimeGUI::Separator();
-    if (m_ShowGraphs && !m_DrawCallHistory.IsEmpty())
-        RenderGraph("Draw Calls", m_DrawCallHistory, m_CPUColor, 0.0f, 500.0f);
+    if (m_ShowGraphs)
+    {
+        if (gpuAvailable && !m_CachedFrames.IsEmpty())
+        {
+            TEArray<float> gpuHistory;
+            gpuHistory.Reserve(m_CachedFrames.Num());
+            for (size_t i = 0; i < m_CachedFrames.Num(); ++i)
+                gpuHistory.Add(m_CachedFrames[i].Counters.GpuTimeMs);
+            RenderGraph("GPU Frame Time (ms)", gpuHistory, TEVector4(0.18f, 0.84f, 0.92f, 1.0f), 0.0f, 33.33f);
+        }
+        if (!m_DrawCallHistory.IsEmpty())
+            RenderGraph("Draw Calls", m_DrawCallHistory, m_CPUColor, 0.0f, 500.0f);
+    }
 }
 
 void ProfilingLayer::RenderMemoryInfo()

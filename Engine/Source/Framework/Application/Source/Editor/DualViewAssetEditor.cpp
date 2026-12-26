@@ -116,6 +116,8 @@ DualViewTabState &DualViewAssetEditor::GetOrCreateTabState(EditorTab &tab)
     {
         state->CodeEditor.SetText(source);
         ValidateCodeEditor(tab, *state, source);
+        if (state->GraphLayout.NodePositions.IsEmpty())
+            state->GraphLayout = BuildDefaultGraphLayoutForSource(source, state->Variables);
     }
     state->Loaded = true;
 
@@ -125,6 +127,56 @@ DualViewTabState &DualViewAssetEditor::GetOrCreateTabState(EditorTab &tab)
         m_TabStates[tab.AssetPath] = TEMove(state);
     }
     return *resultPtr;
+}
+
+GraphLayoutData DualViewAssetEditor::BuildDefaultGraphLayoutForSource(
+    const TEString &tscriptSource, const TEArray<DualViewVariable> &variables) const
+{
+    GraphLayoutData outLayout;
+    if (tscriptSource.Trim().IsEmpty())
+        return outLayout;
+
+    TScriptParseOptions opts;
+    opts.AllowClassDecl = AllowClassDeclInCode();
+    opts.AllowTopLevelVar = AllowTopLevelVarInCode();
+    TScriptProgram program;
+    if (!TScriptParser::ValidateSource(tscriptSource, nullptr, &program, opts))
+        return outLayout;
+
+    TEMap<TEString, TEString> varTypes;
+    for (size_t i = 0; i < variables.Num(); ++i)
+        varTypes[variables[i].Name] = variables[i].TypeName;
+
+    UINodeGraph tempGraph;
+    GraphLayoutData emptyLayout;
+    TScriptGraphModel::BuildFromProgram(program, emptyLayout, tempGraph, tscriptSource, &varTypes);
+
+    // Record auto-laid-out node positions + a clean starter note positioned above the first event
+    float minX = 48.0f, minY = 48.0f;
+    const auto &nodes = tempGraph.GetNodes();
+    for (size_t i = 0; i < nodes.Num(); ++i)
+    {
+        if (!nodes[i] || nodes[i]->IsCommentNote())
+            continue;
+        if (!nodes[i]->LayoutKey.IsEmpty())
+            outLayout.NodePositions[nodes[i]->LayoutKey] = nodes[i]->Position;
+        if (nodes[i]->Position.x < minX)
+            minX = nodes[i]->Position.x;
+        if (nodes[i]->Position.y < minY)
+            minY = nodes[i]->Position.y;
+    }
+
+    TEString starterNote = GetDefaultGraphStarterNote();
+    if (!starterNote.IsEmpty() && !nodes.IsEmpty())
+    {
+        GraphNoteLayout nl;
+        nl.Key = "note:starter";
+        nl.Position = TEVector2(minX, Max(8.0f, minY - 40.0f));
+        nl.Size = TEVector2(340.0f, 36.0f);
+        nl.Text = starterNote;
+        outLayout.Notes.Add(nl);
+    }
+    return outLayout;
 }
 
 static const char *s_DualViewScriptSeparator = "---TSCRIPT---";
@@ -204,6 +256,58 @@ bool DualViewAssetEditor::SaveTab(EditorTab &tab)
         return true;
     }
     return false;
+}
+
+bool DualViewAssetEditor::SwitchViewMode(DualViewTabState &state, EDualViewMode targetMode)
+{
+    if (targetMode == EDualViewMode::Code)
+    {
+        state.ViewMode = EDualViewMode::Code;
+        return true;
+    }
+
+    TScriptParseOptions opts;
+    opts.AllowClassDecl = AllowClassDeclInCode();
+    opts.AllowTopLevelVar = AllowTopLevelVarInCode();
+    TScriptDiagnostic diag;
+    TScriptProgram program;
+    if (!TScriptParser::ValidateSource(state.CodeEditor.GetText(), &diag, &program, opts))
+    {
+        AppendOutputLog(state, "[Graph] Cannot switch: " + diag.message);
+        return false;
+    }
+
+    state.GraphEditor.SetPalette(
+        TScriptNodePalette::BuildPalette(state.Variables, &program, state.ParentClassName));
+    TEMap<TEString, TEString> varTypes;
+    for (size_t vi = 0; vi < state.Variables.Num(); ++vi)
+        varTypes[state.Variables[vi].Name] = state.Variables[vi].TypeName;
+
+    GraphBuildReport report = TScriptGraphModel::BuildFromProgram(
+        program, state.GraphLayout, state.GraphEditor, state.CodeEditor.GetText(), &varTypes);
+    if (!report.Warnings.IsEmpty())
+        state.GraphEditor.SetDiagnosticsBanner(report.Warnings[0]);
+    for (size_t wi = 0; wi < report.Warnings.Num(); ++wi)
+        AppendOutputLog(state, "[Graph] " + report.Warnings[wi]);
+
+    state.GraphEditor.RequestInitialFrame();
+    state.GraphDirty = false;
+    state.ViewMode = EDualViewMode::Graph;
+    return true;
+}
+
+bool DualViewAssetEditor::SetGraphViewMode(const TEString &assetPath, bool enabled)
+{
+    TERef<DualViewTabState> stateRef;
+    {
+        TELockGuard<TEMutex> lock(m_TabStatesMutex);
+        if (auto *existing = m_TabStates.Find(assetPath))
+            stateRef = *existing;
+    }
+    if (!stateRef || !stateRef->Loaded)
+        return false;
+
+    return SwitchViewMode(*stateRef, enabled ? EDualViewMode::Graph : EDualViewMode::Code);
 }
 
 void DualViewAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &state)
@@ -1347,37 +1451,9 @@ void DualViewAssetEditor::DrawEditor(EditorTab &tab)
         (state.ViewMode == EDualViewMode::Graph) ? "Graph/CodeViewIcon" : "Graph/GraphViewIcon";
     if (EditorUtils::PrimaryIconButton(toggleLabel, toggleIcon))
     {
-        if (state.ViewMode == EDualViewMode::Code)
-        {
-            TScriptParseOptions opts;
-            opts.AllowClassDecl = AllowClassDeclInCode();
-            opts.AllowTopLevelVar = AllowTopLevelVarInCode();
-            TScriptDiagnostic diag;
-            TScriptProgram program;
-            if (TScriptParser::ValidateSource(state.CodeEditor.GetText(), &diag, &program, opts))
-            {
-                state.GraphEditor.SetPalette(
-                    TScriptNodePalette::BuildPalette(state.Variables, &program, state.ParentClassName));
-                GraphBuildReport report =
-                    TScriptGraphModel::BuildFromProgram(program, state.GraphLayout, state.GraphEditor,
-                                                        state.CodeEditor.GetText());
-                if (!report.Warnings.IsEmpty())
-                    state.GraphEditor.SetDiagnosticsBanner(report.Warnings[0]);
-                for (size_t wi = 0; wi < report.Warnings.Num(); ++wi)
-                    AppendOutputLog(state, "[Graph] " + report.Warnings[wi]);
-                state.GraphEditor.ZoomToFit();
-                state.GraphDirty = false;
-                state.ViewMode = EDualViewMode::Graph;
-            }
-            else
-            {
-                AppendOutputLog(state, "[Graph] Cannot switch: " + diag.message);
-            }
-        }
-        else
-        {
-            state.ViewMode = EDualViewMode::Code;
-        }
+        EDualViewMode targetMode =
+            (state.ViewMode == EDualViewMode::Code) ? EDualViewMode::Graph : EDualViewMode::Code;
+        SwitchViewMode(state, targetMode);
     }
     TimeGUI::EndDisabled();
     if (blockToggle && TimeGUI::IsItemHovered(TimeGUIHoveredFlags_AllowWhenDisabled))

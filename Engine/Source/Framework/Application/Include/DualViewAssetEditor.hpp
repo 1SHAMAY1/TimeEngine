@@ -68,11 +68,17 @@ public:
     virtual void DrawEditor(EditorTab &tab) override;
     virtual void OnRender(EditorTab &tab) override;
     virtual bool SaveTab(EditorTab &tab) override;
+    virtual bool SupportsGraphView() const override { return true; }
+    virtual bool SetGraphViewMode(const TEString &assetPath, bool enabled) override;
 
 protected:
+    bool SwitchViewMode(DualViewTabState &state, EDualViewMode targetMode);
     // Optional hooks for active-TScript subclasses
     virtual TEString GetReflectedClassName() const { return ""; }
     virtual TEString GetDefaultParentClassName() const { return GetReflectedClassName(); }
+    virtual TEString GetDefaultGraphStarterNote() const { return GetAssetType() + " Graph (Right-click to add nodes)"; }
+    GraphLayoutData BuildDefaultGraphLayoutForSource(const TEString &tscriptSource,
+                                                     const TEArray<DualViewVariable> &variables) const;
     virtual Asset *GetClassDefaultsAsset(EditorTab &tab) { return nullptr; }
     virtual bool HasPreview() const { return false; }
     virtual AssetComponentContainer *GetAssetComponentContainer(EditorTab &tab)
