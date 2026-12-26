@@ -11,13 +11,14 @@ Hosts the application loop, layer stack, project config, editor framework, MCP t
 - **Packaging (`Include/Packaging/`):** `GamePackager.hpp`, `IPlatformPackager.hpp`, and platform packagers (`WindowsPlatformPackager`, `LinuxPlatformPackager`, `MacOSPlatformPackager`, `WebPlatformPackager`).
 
 ### 2. `Asset` (`Engine/Source/Framework/Asset/`)
-Manages unified `.teasset` metadata, handles, file watching, and core asset types:
-- **Core:** `Asset.hpp`, `AssetHandle`, `AssetRegistry.hpp`, `AssetManager.hpp`, `AssetFileWatcher.hpp`, `AssetComponentContainer.hpp`.
+Manages pure-ECS assets in `AssetWorld`, function-pointer dispatch in `AssetTypeRegistry`, unified `.teasset` metadata, handles, and file watching (zero OOP `Asset` base class):
+- **Core:** `AssetWorld.hpp`, `AssetTypeRegistry.hpp`, `AssetSystems.hpp`, `AssetHandle`, `AssetRegistry.hpp`, `AssetManager.hpp`, `AssetFileWatcher.hpp`, `AssetComponentContainer.hpp`.
+- **Editor-Only Metadata:** `EditorAssetMetaComponent` (icon, hover description, thumbnail handle) is stripped in shipping (`TE_DIST`) builds; `AssetEditor` implementations are strictly UI tools operating on `AssetWorld` handles (`EditorTab::LoadedAssetHandle`).
 - **Built-in Asset Types:** `CurveFloatAsset`, `CurveVectorAsset`, `CurveColorAsset`, `DataAsset`, `FontAsset`, `GameManagerAsset`, `MarkdownAsset`, `PlayerAsset`, `PlayerControllerAsset`, `StateTreeAsset`, `TEDataTable`, `TEStringTable`, `TETable`, `TileSetAsset`, `UIAsset`, `UserEnumAsset`, `UserStructAsset`, `ViewModelAsset`.
 
 ### 3. `Gameplay` (`Engine/Source/Framework/Gameplay/`)
 Provides reflected base gameplay types and cross-cutting utilities:
-- `TComponent.hpp`, `TFunctionLibrary.hpp`
+- `TFunctionLibrary.hpp`
 - `SaveGame.hpp`, `SaveGameManager.hpp`
 - `GameplayUtils.hpp`, `CurveUtils.hpp`, `MaterialUtils.hpp`
 

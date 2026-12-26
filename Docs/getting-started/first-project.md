@@ -63,7 +63,7 @@ Create a new `.teasset` script in your project's `Assets/Scripts/` folder (or br
 
 ```tscript
 // AssetType: TScript
-class SimpleMover : TComponent
+class SimpleMover
 
     T_REGISTER_PROPERTY(float, move_speed, 5.0)
     T_REGISTER_PROPERTY(float, bounce_height, 1.5)

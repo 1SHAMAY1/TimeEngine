@@ -71,7 +71,7 @@ All `Build`/`Rebuild` scripts accept `[Debug|Release|Dist] [--graphics-api=all|d
   - `Engine/Source/Runtime/Network/Include/NetworkManager.hpp`, `NetworkObjectComponent.hpp`, `NetworkTransformComponent.hpp`, `BitStream.hpp`
   - `Engine/Source/Runtime/Video/Include/VideoRecorder.hpp`
   - `Engine/Source/Runtime/Testing/Include/HeadlessTestRunner.hpp`, `TestRegistry.hpp`, `ImageDiff.hpp`
-- **Framework:** `Engine/Source/Framework/Asset/Include/AssetRegistry.hpp`, `AssetManager.hpp`, `Engine/Source/Framework/Gameplay/Include/TComponent.hpp`, `Engine/Source/Framework/Input/Include/InputSystem.hpp`, `Engine/Source/Framework/VCS/Include/VCSManager.hpp`, `Engine/Source/Framework/Application/Include/AssetEditorRegistry.hpp`, `MCPToolRegistry.hpp`
+- **Framework:** `Engine/Source/Framework/Asset/Include/AssetRegistry.hpp`, `AssetManager.hpp`, `Engine/Source/Framework/Gameplay/Include/GameplayUtils.hpp`, `Engine/Source/Framework/Input/Include/InputSystem.hpp`, `Engine/Source/Framework/VCS/Include/VCSManager.hpp`, `Engine/Source/Framework/Application/Include/AssetEditorRegistry.hpp`, `MCPToolRegistry.hpp`
 
 ## Serialization & MCP Automation
 

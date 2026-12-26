@@ -47,12 +47,12 @@ The asset editor captures below live directly in `Resources/Media/EditorScreensh
     <p><strong>DirectX 11</strong> — <code>TScript/AnimationStateMachine.png</code></p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/AudioBus.png" alt="OpenGL AudioBus Editor" />
-    <p><strong>OpenGL</strong> — <code>OtherEditors/AudioBus.png</code></p>
+    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/AudioBusAsset.png" alt="OpenGL AudioBusAsset Editor" />
+    <p><strong>OpenGL</strong> — <code>OtherEditors/AudioBusAsset.png</code></p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/DX11/OtherEditors/AudioBus.png" alt="DirectX 11 AudioBus Editor" />
-    <p><strong>DirectX 11</strong> — <code>OtherEditors/AudioBus.png</code></p>
+    <img src="../../../Resources/Media/EditorScreenshots/DX11/OtherEditors/AudioBusAsset.png" alt="DirectX 11 AudioBusAsset Editor" />
+    <p><strong>DirectX 11</strong> — <code>OtherEditors/AudioBusAsset.png</code></p>
   </div>
   <div class="te-media-card">
     <img src="../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/CurveFloat.png" alt="OpenGL CurveFloat Editor" />
@@ -88,11 +88,12 @@ The asset editor captures below live directly in `Resources/Media/EditorScreensh
   </div>
 </div>
 
-## `Renderer2D` & Camera Subsystem (`Engine/Source/Runtime/Renderer2D/`)
+## `Renderer2D`, `RenderWorld` & Camera Subsystem (`Engine/Source/Runtime/Renderer2D/`)
 
 ```mermaid
 flowchart LR
-    Scene["Scene Components\n(Sprite, AnimatedSprite, Tilemap, Shapes, Lights)"] --> Batch["RenderBatcher / Renderer2D"]
+    Scene["Scene ECS Chunks\n(Sprite, Shapes, Lights, Plugins)"] --> RW["Double-Buffered RenderWorld\n& RenderExtractorRegistry"]
+    RW --> Batch["Renderer2D::SubmitRenderWorld\n& RenderBatcher (Zero Scene Deps)"]
     Mat["Material / MaterialInstance\nMaterialModule / MaterialParamCollection"] --> Batch
     Batch --> PP["PostProcessStack"]
     PP --> Pool["TERenderTargetPool\n& TENestedViewportManager"]
@@ -100,7 +101,7 @@ flowchart LR
 ```
 
 Key headers:
-- **Batching & Sprites:** `Renderer2D.hpp`, `RenderBatcher.hpp`, `Sprite.hpp`, `SpriteSheet.hpp`, `SpriteSerializer.hpp`, `SpriteSheetSerializer.hpp`.
+- **Render Packets & Batching:** `RenderPackets.hpp` (`RenderPacket`, `RenderLightData`, `RenderAmbientData`, `RenderCameraData`, `RenderFrameData`), `Renderer2D.hpp`, `RenderBatcher.hpp`, `Sprite.hpp`, `SpriteSheet.hpp`, `SpriteSerializer.hpp`, `SpriteSheetSerializer.hpp`.
 - **Materials & Post-Processing:** `Material.hpp`, `MaterialInstance.hpp`, `MaterialModule.hpp`, `MaterialParamCollection.hpp`, `MaterialLibrary.hpp`, `MaterialSerializer.hpp`, `MaterialTypes.hpp`, `PostProcessStack.hpp`.
 - **Viewport Infrastructure:** `TEViewportContext.hpp`, `TERenderTargetPool.hpp`, `TENestedViewportManager.hpp`.
 - **Cameras:** `Camera.hpp`, `OrthographicCamera.hpp`, `PerspectiveCamera.hpp`, `CameraController.hpp`.

@@ -16,7 +16,7 @@ These plugins live under `Plugins/Experimental/` and may evolve between releases
 - **Components:** `SkeletalMesh2DComponent`, `BoneSocket2DComponent`.
 - **Editor Mode & UI:** `SkeletalAnimationEditorMode`, `SkeletalTimelinePanel`, `SkeletalGizmoHelper`, and `SkeletalAnimationGameplayLib`.
 
-![Skeletal2D Editor](../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/Skeletal2D.png)
+![Skeletal2D Editor](../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/SkeletalData.png)
 
 ## IKPlugin
 

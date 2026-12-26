@@ -8,7 +8,7 @@
 | :--- | :--- | :--- |
 | **`EngineTypes/`** | `SmartPointers.hpp`, `TEString.hpp`, `TEArray.hpp`, `TEMap.hpp`, `TESet.hpp`, `TEBitSet.hpp`, `TEOption.hpp`, `TEResult.hpp`, `TESpan.hpp`, `TEFunction.hpp`, `TEDelegate.hpp`, `TEAlgorithm.hpp`, `TENumeric.hpp`, `TEEnum.hpp`, `TEPlumbing.hpp`, `TEThreading.hpp`, `TETime.hpp` | Complete standalone replacements for standard library types, smart pointers, delegates, and numeric primitives. |
 | **`Memory/`** | `TEArenaAllocator.hpp`, `TEPoolAllocator.hpp` | Deterministic linear arena and fixed-block pool allocators. |
-| **`Reflection/`** | `TEReflection.hpp`, `TETypeIds.hpp` | Runtime type registry (`TEReflectionRegistry`), 64-bit FNV-1a property hashing, `TEClass`, `TEProperty`, `TEFunctionDesc`, and owner-scoped unregistration. |
+| **`Reflection/`** | `TEReflection.hpp`, `TETypeIds.hpp` | Runtime type registry (`TEReflectionRegistry`), 64-bit FNV-1a property hashing, 1-byte `TEMemberModifiers` (auto-detected access/`static`), hot/cold `TEProperty` & `TEFunctionDesc` with lazy `RareMeta`, inline `TECompiledCondition`, `TEValidatePropertySpec`/`TEValidateFunctionSpec`, `TENetAuthorityHook`, and owner-scoped unregistration. |
 | **`Events/`** | `Event.h`, `ApplicationEvent.h`, `KeyEvent.h`, `MouseEvent.h` | Blocking, category-filtered event hierarchy and type-safe `EventDispatcher`. |
 | **`Threading/`** | `ThreadPool.hpp`, `TaskSystem.hpp`, `TaskSystem.inl`, `Threading.hpp` | Worker thread pools and task submission queues. |
 | **`Time/`** | `Timestep.hpp`, `Ticker.hpp`, `Timer.hpp`, `Instrumentor.hpp` | Frame delta wrappers, fixed-rate tickers, delayed timers, and profiling instrumentation. |

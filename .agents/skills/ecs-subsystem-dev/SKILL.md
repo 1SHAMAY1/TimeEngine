@@ -39,47 +39,63 @@ TimeEngine's core differentiator is **deterministic simulation and time manipula
 
 ## 3. Creating a New Component
 
-### Step 1: Component Definition
-Define the component inside `Engine/Source/Runtime/Scene/Include/` with `#pragma once` at the very top:
+### Step 1: Pure-Data Component Definition
+Define the component inside `Engine/Source/Runtime/Scene/Include/` with `#pragma once` at the very top. Components are **pure-data types** (no `TComponent` base class, zero `virtual` methods) stored in 16 KB SoA `Archetype` chunks:
 
 ```cpp
 #pragma once
 
+#include "ComponentRegistry.hpp"
 #include "EngineTypes/TEString.hpp"
-#include "Math/MathUtils.hpp"
+#include "MathUtils.hpp"
 
-struct MyGameplayComponent
+TE_CLASS(Component, DisplayName = "My Gameplay Component", Category = "Gameplay")
+class MyGameplayComponent
 {
-    TEVector position = { 0.0f, 0.0f, 0.0f };
-    TEFloat32 health = 100.0f;
-    TEString tag = "Default";
+public:
+    GENERATED_BODY(MyGameplayComponent)
 
-    MyGameplayComponent() = default;
-    MyGameplayComponent(const MyGameplayComponent&) = default;
+    TE_PROPERTY(DisplayName = "Health", Category = "Gameplay")
+    float32 Health = 100.0f;
+
+    TE_PROPERTY(DisplayName = "Label", Category = "Gameplay")
+    TEString Label = "Default";
 };
 ```
 
-### Step 2: Component Registration
-Register the component using `T_REGISTER_COMPONENT` so the editor and scene serializer can inspect and persist it.
+### Step 2: Automatic `TEHT` Registration & Side-Table Hooks
+`TEHT` automatically generates `ComponentRegistry::Get().RegisterComponent<MyGameplayComponent>(...)` and registers all `TE_PROPERTY(...)` fields into `TEReflectionRegistry` and `ComponentRegistry`.
+- Optional non-virtual helper methods (`OnPropertyChanged`, `OnDrawInspector`, `GetWorldVertices`, `ContainsPoint`, `CastsOcclusionShadow`, `OnInitialize`, `OnAttach`, `OnDetach`) are automatically wired into `ComponentRegistry` side-tables at registration time with zero vtable overhead.
+- Never place `Public`, `Protected`, `Private`, or `Static` inside `TE_PROPERTY(...)` or `TE_FUNCTION(...)`.
 
-### Step 3: Serialization Support
-Add the component's serialization and deserialization logic in `SceneSerializer.cpp`:
-* Read and write using `TEFileSystem` streams or JSON/YAML engine serializers.
-* Always use `TEString` for string serialization.
+### Step 3: Writing a System
+Register pure ECS systems with `SystemScheduler` using `ComponentQuery<...>`:
+```cpp
+void UpdateMyGameplaySystem(EntityManager &em, float dt)
+{
+    ComponentQuery<TransformComponent, MyGameplayComponent> query(em);
+    query.ForEach([dt](EntityID id, TransformComponent &tc, MyGameplayComponent &comp) {
+        // deterministic per-entity update
+    });
+}
+TE_REGISTER_SYSTEM("MyGameplaySystem", ESystemPhase::Logic, ETickMode::PerFrame, 0.0f, UpdateMyGameplaySystem)
+```
 
 ---
 
 ## 4. Verification Workflow
 
 1. **Rule Checker**:
-   Verify that no STL headers, `std::` prefixes, or raw pointers exist in the component:
+   Verify that no STL headers, `std::` prefixes, or raw owning pointers exist:
    ```powershell
    .\ThirdParty\Premake\Windows\premake5.exe check-rules
+   .\ThirdParty\Premake\Windows\premake5.exe check-memory-safety
+   .\ThirdParty\Premake\Windows\premake5.exe check-vendor-leakage
    ```
-2. **Build Debug**:
-   Compile the engine to verify clean template instantiation:
+2. **Build Debug (MSVC & Clang Windows)**:
    ```powershell
-   .\Scripts\Windows\MSVC\BuildDebug.bat
+   .\Scripts\Windows\MSVC\Build.bat Debug
+   .\Scripts\Windows\Clang\Rebuild.bat Debug
    ```
 3. **Run Automated Test Suite**:
    Execute the headless test runner to confirm scene serialization and deterministic ticking:

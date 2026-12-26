@@ -61,7 +61,7 @@ Screenshots captured directly from `Resources/Media/EditorScreenshots/OpenGL/`.
 
 `ViewModelAssetEditor` (`Engine/Source/Framework/Application/Include/ViewModelAssetEditor.hpp`) authors observable property schemas consumed by `UIAsset` data bindings.
 
-![ViewModel Asset Editor](../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/ViewModel.png)
+![ViewModel Asset Editor](../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/ViewModelAsset.png)
 
 ## Markdown Asset
 

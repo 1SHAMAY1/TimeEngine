@@ -9,20 +9,20 @@ Place new engine components in `Engine/Source/Runtime/Scene/Include/` (or inside
 ```cpp
 #pragma once
 
-#include "TComponent.hpp"
+#include "ComponentRegistry.hpp"
 #include "Reflection/TEReflection.hpp"
 
-TE_CLASS()
-class HealthComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Health Component", Category = "Gameplay")
+class HealthComponent
 {
 public:
     GENERATED_BODY(HealthComponent)
 
     TE_PROPERTY(DisplayName = "Max Health", Category = "Gameplay")
-    float MaxHealth = 100.0f;
+    float32 MaxHealth = 100.0f;
 
     TE_PROPERTY(DisplayName = "Current Health", Category = "Gameplay")
-    float CurrentHealth = 100.0f;
+    float32 CurrentHealth = 100.0f;
 };
 ```
 
@@ -31,9 +31,29 @@ Because `TEHT` scans reflected `TE_CLASS()` and `TE_PROPERTY(...)` macros during
 - `SceneSerializer` persists reflected fields cleanly in `.teasset` scenes.
 - `TScriptInterpreter` reads and mutates reflected properties automatically.
 
-## 2. Adding a Custom Asset Editor
+## 2. Adding a Custom Asset Type & Asset Editor
 
-Derive from `AssetEditor` (standard single-view) or `DualViewAssetEditor` (Code View + Visual Node Graph View) and register it with `TE_REGISTER_ASSET_EDITOR(...)`:
+Register pure-data asset types via `AssetTypeRegistry` (`TE_REGISTER_ASSET_TYPE(Name, Descriptor)` in engine code, or `RegisterAssetType` through `TEPluginHostAPI` in dynamic `.teplugin` DLLs):
+
+```cpp
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
+
+static AssetTypeDescriptor MakeCustomAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "CustomData";
+    desc.OwnerModule = "MyPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<CustomData>>();
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool { /* ... */ };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool { /* ... */ };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(CustomData, MakeCustomAssetDescriptor())
+```
+
+To expose a UI tool for editing the asset in `TimeEditor`, derive from `AssetEditor` (standard single-view) or `DualViewAssetEditor` (Code View + Visual Node Graph View) and register it with `TE_REGISTER_ASSET_EDITOR(...)`:
 
 ```cpp
 #pragma once
@@ -44,7 +64,8 @@ Derive from `AssetEditor` (standard single-view) or `DualViewAssetEditor` (Code 
 class CustomDataEditor : public AssetEditor
 {
 public:
-    // Implement AssetEditor interface (Load, Save, OnDrawUI, supported type/header)
+    TEString GetAssetType() const override { return "CustomData"; }
+    // Read/mutate AssetWorld via tab.LoadedAssetHandle
 };
 
 TE_REGISTER_ASSET_EDITOR(CustomDataEditor);
@@ -71,12 +92,12 @@ Registered editors appear automatically in:
    Category: Gameplay
    SubCategory: Tools
    ```
-3. Implement `IPlugin` (`Engine/Source/Runtime/Core/Include/Plugin/IPlugin.hpp`):
+3. Implement `IPlugin` via the versioned C-ABI SDK (`Engine/Source/Runtime/Core/Include/Plugin/TEPluginSDK.hpp` and `TE_DEFINE_PLUGIN(MyPlugin)`):
 
 ```cpp
 #pragma once
 
-#include "Plugin/IPlugin.hpp"
+#include "Plugin/TEPluginSDK.hpp"
 
 class MyPlugin : public IPlugin
 {

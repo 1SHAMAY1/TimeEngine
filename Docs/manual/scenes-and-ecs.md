@@ -4,15 +4,16 @@ TimeEngine represents every game world as a **`Scene`** powered by a data-orient
 
 ## Entities and Components
 
-- An **Entity** is a lightweight numeric identifier (`EntityID`) managed by `EntityManager`.
-- **Components** derive from `TComponent` (`Engine/Source/Framework/Gameplay/Include/TComponent.hpp`), hold plain serializable data, and expose editor fields via `TE_PROPERTY(...)`.
-- Every entity in a scene has a `TagComponent` (display name) and a `TransformComponent` (position, rotation, scale, and optional `Parent` `EntityID`).
+- An **Entity** is a lightweight generational 64-bit identifier (`EntityID`, packing 32-bit slot index + 32-bit generation) managed by `EntityManager` (`Engine/Source/Runtime/Scene/Include/EntityManager.hpp`). Stale handles from destroyed entities are rejected in O(1) time.
+- **Components** are **pure-data structs/classes** (zero base class, zero vtable) stored in cache-friendly **16 KB 64-byte-aligned SoA archetype chunks** (`Archetype`). Fields are reflected to the editor, serializer, and TScript via `TE_CLASS(Component, ...)` / `GENERATED_BODY(...)` and `TE_PROPERTY(...)`.
+- Every entity in a scene has a `TagComponent` (display name) and a `TransformComponent` (position, rotation, scale, and intrusive hierarchy links `Parent`, `FirstChild`, `NextSibling`, `PrevSibling`).
+- Behavior runs in explicit **DAG systems** scheduled per-scene via `SystemScheduler` (`Input`, `PrePhysics`, `Physics`, `PostPhysics`, `Logic`, `ExtractRender`, `Render`), iterating chunks with `ComponentQuery<...>`.
 
 ### Hierarchy and Transforms
 
-Entities form parent-child trees via `TransformComponent::Parent`:
+Entities form parent-child trees via intrusive links (`TransformComponent::Parent`, `FirstChild`, `NextSibling`, `PrevSibling` — zero per-entity heap allocations):
 - In **Scene Hierarchy**, drag one entity onto another to parent it; drag to the root to unparent.
-- World transforms propagate top-down from parent to children before rendering and physics sync.
+- `TransformPropagationSystem` updates `WorldTransformComponent` top-down before physics (`PrePhysics`) and after physics (`PostPhysics`).
 - `FolderComponent` provides editor-only grouping nodes in **Scene Hierarchy** without affecting gameplay transforms.
 
 ### Composing Reusable Scenes (`SubSceneComponent`)

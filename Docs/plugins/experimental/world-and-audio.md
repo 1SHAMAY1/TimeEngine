@@ -103,4 +103,4 @@ These plugins live under `Plugins/Experimental/` and may evolve between releases
 - **Preprocessors:** `TTSRichTextPreprocessor`, `TTSGameplayTagFilter`.
 - **Assets, Component & Editor:** `TTSAsset`, `TTSAudioEngine`, `TTSAudioComponent`, `TTSAssetEditor`.
 
-![TTSAudio Asset Editor](../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/TTSAudio.png)
+![TTSAsset Editor](../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/TTSAsset.png)

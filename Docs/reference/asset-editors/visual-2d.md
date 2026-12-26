@@ -6,7 +6,7 @@ All screenshots below are captured directly from `Resources/Media/EditorScreensh
 
 `TextureAssetEditor` (`Engine/Source/Framework/Application/Include/TextureAssetEditor.hpp`) imports and wraps `.png`, `.jpg`, `.jpeg`, `.tga`, and `.bmp` images with filtering, wrapping, mipmap, and reimport controls.
 
-![Texture Asset Editor](../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/Texture.png)
+![Texture Asset Editor](../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/Texture2D.png)
 
 ## Sprite
 
@@ -30,7 +30,7 @@ All screenshots below are captured directly from `Resources/Media/EditorScreensh
 
 `TileSetAssetEditor` (`Engine/Source/Framework/Application/Include/TileSetAssetEditor.hpp`) defines tile regions, collision flags, and autotile terrain bitmasks for `TilemapComponent`.
 
-![TileSet Asset Editor](../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/TileSet.png)
+![TileSet Asset Editor](../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/TileSetAsset.png)
 
 ## Font
 
@@ -79,11 +79,11 @@ Registered in `Engine/Source/Framework/Application/Source/Editor/MaterialAssetEd
 
 <div class="te-media-grid">
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/TScript/UI.png" alt="UI Asset Editor Code View" />
+    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/TScript/UIAsset.png" alt="UI Asset Editor Code View" />
     <p><strong>UIAsset</strong> (Code View)</p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/Graph/UI_Graph.png" alt="UI Asset Editor Graph View" />
+    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/Graph/UIAsset_Graph.png" alt="UI Asset Editor Graph View" />
     <p><strong>UIAsset</strong> (Graph View + Live UI Preview)</p>
   </div>
 </div>

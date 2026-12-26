@@ -32,7 +32,7 @@ Use **`SweepLine2DComponent`** (`Engine/Source/Runtime/Scene/Include/SweepLine2D
 
 ## Movement Helpers
 
-Additional movement components derive from `MovementComponentBase` (`Velocity`, `MaxSpeed`, `bMovementEnabled`):
+Additional pure-data movement components expose `Velocity`, `MaxSpeed`, and `bMovementEnabled`:
 - **`PlayerMovementComponent2D`** — mode-driven player controller (`DefaultMovementMode`, `ActiveMovementMode`, `Acceleration`, `Friction`, `JumpForce`, `bIsGrounded`).
 - **`ProjectileMovementComponent`** — ballistic flight (`InitialSpeed`, `GravityScale`, `Lifespan`, `bRotationFollowsVelocity`, `FlightDirection`).
 - **`RotationComponent`** — continuous or target-angle rotation (`RotationSpeed`, `TargetAngle`, `bAutoRotate`).

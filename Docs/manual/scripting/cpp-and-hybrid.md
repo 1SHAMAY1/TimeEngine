@@ -54,13 +54,20 @@ flowchart LR
 
 `TScriptHeaderGen` (`Engine/Source/Runtime/Scripting/Include/TScriptHeaderGen.hpp`) generates lightweight C++ wrapper headers (`*.generated.hpp`) plus `GeneratedIndex.hpp` for TScript programs, reflected `UserEnum` assets, and `UserStruct` assets:
 - Generated wrappers use 100% standalone TimeEngine types (`TEString`, `TEArray`, `TEVector2`, etc.) and compile-time 64-bit FNV-1a property hashes.
-- `WriteIfChanged(...)` compares content hashes (`HashContent`) before touching disk so unchanged scripts never trigger unnecessary C++ recompilation.
+- Respects TScript `public:` / `protected:` / `private:` access (omitting `private:` members from `<Class>View`), `static` variables and methods, `ReadOnly` properties, `Tooltip` doc comments (`///`), and function execution/network metadata (`kExecFlags_*`, `kNetBits_*`).
+- `TScriptAsset::Recompile()` automatically syncs parsed classes/structs/enums into `TEReflectionRegistry`, and `TScriptAsset::SaveToFile()` writes hash-gated `*.generated.hpp` headers via `WriteIfChanged(...)` so unchanged scripts never trigger unnecessary C++ recompilation.
 - Invoke batch generation via `TScriptHeaderGen::GenerateForDirectory(scriptsDir, outputDir)`.
 
 ### C++ to TScript (`TEHT`)
 
 The **TimeEngine Header Tool** (`Tools/TEHT/`) scans engine, game, and plugin headers during Tier 2 of the build pipeline and generates reflection metadata:
-- Exposes reflected C++ classes, `TE_PROPERTY` fields, and `TEFunction` methods to the **Properties** panel and `TScriptInterpreter`.
+- **Single-Form Declarations**: Both classes and structs use `GENERATED_BODY(Type)`, and `TE_PROPERTY(...)` accepts named specifiers only with the C++ member declared on the next line.
+- **Automatic Access & Storage Detection**: `public:` / `protected:` / `private:` and `static` / `const` / `constexpr` are inferred exclusively from C++ (and TScript) syntax into a packed 1-byte `TEMemberModifiers`. Passing `Public`, `Protected`, `Private`, or `Static` inside `TE_PROPERTY(...)`, `TE_FUNCTION(...)`, or TScript `#[...]` is a **syntax error**.
+- **Organized, Validated Specifiers**:
+  - **Shared Presentation**: `DisplayName = "..."`, `Tooltip = "..."`, nested `Category = "A|B|C"` (also preserves `"Asset:<Type>"`).
+  - **Variables (`TE_PROPERTY` & Declaration Containers)**: `EditAnywhere` | `ReadOnly`; single unified `EditCondition = "..."` (bool vars, zero-arg bool functions, `!`/`&&`/`||`/`==`/`!=`) + `EditConditionHides`; `Transient` | `Config`; Replication Type `Replicated` | `OnRep = "Fn"` (mutually exclusive, forbidden on `static`), Replication Method `Everyone` | `RepOwnerOnly` | `SimulatedOnly` | `ServerOnly`, plus `InitialOnly` and `Reliable` | `Unreliable`.
+  - **Functions (`TE_FUNCTION` & TScript `#[...]`)**: Execution Flow `Pure` | `MultiOut` | `Async` (`MultiOut` and `Async` are forbidden on RPCs); Call Wire `Server` | `Client` | `Multicast` + `Reliable` | `Unreliable`; Authority Guard `ServerOnly` | `LocalOnly` (blocks invocation on mismatched authority via `TENetAuthorityHook`).
+- **Hot/Cold Memory Layout**: `TEProperty` packs core/network/UI flags into 2 bytes and allocates `TEPropertyRareMeta` (`Tooltip`, `OnRepFunc`, `EditCondition` + inline 8-op `TECompiledCondition`) lazily only when used; declaration containers (`DualViewVariable`, `UserStructField`, `ViewModelFieldDef`) similarly store a nullable `TEScope<TEPropertySpec> RareSpec`.
 - Emits per-module `TEHT_UnregisterModule_<Module>()` cleanup hooks so unloading a game or plugin module cleanly deregisters only its own types.
 - `TEProperty::GetNameHash()` and `TEClass::FindPropertyIndexByHash(...)` resolve reflected property lookups in $O(1)$ without heap-allocating lookup keys.
 

@@ -43,8 +43,8 @@ flowchart TD
 | Module | Role |
 | :--- | :--- |
 | **`Application`** | App loop, `LayerStack`, `Project`, `Editor` registries & panels, 32 built-in asset editors, `MCPToolRegistry`, and `Packaging` (Windows, Linux, macOS, Web packagers). |
-| **`Asset`** | `AssetHandle`, `AssetRegistry`, `AssetManager`, `AssetFileWatcher`, and typed asset definitions (`DataAsset`, `TEDataTable`, `TEStringTable`, curves, UI, gameplay assets). |
-| **`Gameplay`** | `TComponent`, `TFunctionLibrary`, `SaveGame` / `SaveGameManager`, and shared gameplay utilities (`GameplayUtils.hpp`, `CurveUtils.hpp`, `MaterialUtils.hpp`). |
+| **`Asset`** | Pure-ECS `AssetWorld`, `AssetTypeRegistry`, `AssetSystems` (Load/Reload/Save/Streaming/GC), `AssetHandle`, `AssetRegistry`, `AssetManager`, `AssetFileWatcher`, and typed asset definitions (`DataAsset`, `TEDataTable`, `TEStringTable`, curves, UI, gameplay assets). |
+| **`Gameplay`** | `TFunctionLibrary`, `SaveGame` / `SaveGameManager`, and shared gameplay utilities (`GameplayUtils.hpp`, `CurveUtils.hpp`, `MaterialUtils.hpp`). |
 | **`Input`** | `InputSystem`, `InputAction`, `InputMappingContext`, `InputComponent`, `InputRemapper`, `InputRouter`, and `ShortcutManager`. |
 | **`VCS`** | `IVCSProvider`, `VCSManager`, `GitVCSProvider`, and `LocalHistoryManager`. |
 

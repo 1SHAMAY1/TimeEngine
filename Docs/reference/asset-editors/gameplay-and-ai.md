@@ -21,7 +21,7 @@ Screenshots captured directly from `Resources/Media/EditorScreenshots/OpenGL/`.
 
 `StateTreeAssetEditor` (`Engine/Source/Framework/Application/Include/StateTreeAssetEditor.hpp`) authors hierarchical AI decision trees referenced by `StateTreeComponent`.
 
-![State Tree Asset Editor](../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/StateTree.png)
+![State Tree Asset Editor](../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/StateTreeAsset.png)
 
 ## Input Mapping Context
 

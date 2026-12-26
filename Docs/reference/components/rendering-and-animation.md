@@ -88,20 +88,16 @@ Layers (`TilemapLayer`) store `Name`, `ZIndex`, `Opacity`, `bIsVisible`, and `bI
 
 ## Procedural Shapes & Lines
 
-### `ProceduralSpriteComponent` (Base)
-Header: `Engine/Source/Runtime/Scene/Include/ProceduralSpriteComponent.hpp`
-- `BaseColor` (`TEColor`, default `White`), `bIsVisible` (`bool`, default `true`).
-
 ### `BoxComponent`
-Header: `Engine/Source/Runtime/Scene/Include/BoxComponent.hpp` (inherits `ProceduralSpriteComponent`)
-- `Size` (`TEVector2`, default `(1.0, 1.0)`), `BaseColor`, `bIsVisible`.
+Header: `Engine/Source/Runtime/Scene/Include/BoxComponent.hpp`
+- `Size` (`TEVector2`, default `(1.0, 1.0)`), `BaseColor` (`TEColor`, default `White`), `bIsVisible` (`bool`, default `true`).
 
 ### `CircleComponent`
-Header: `Engine/Source/Runtime/Scene/Include/CircleComponent.hpp` (inherits `ProceduralSpriteComponent`)
+Header: `Engine/Source/Runtime/Scene/Include/CircleComponent.hpp`
 - `Radius` (`float`, default `0.5f`), `BaseColor`, `bIsVisible`, `bOutlineOnly` (`false`), `OutlineThickness` (`0.04f`).
 
 ### `TriangleComponent`
-Header: `Engine/Source/Runtime/Scene/Include/TriangleComponent.hpp` (inherits `ProceduralSpriteComponent`)
+Header: `Engine/Source/Runtime/Scene/Include/TriangleComponent.hpp`
 - `Point1` (`(-0.5, -0.5)`), `Point2` (`(0.5, -0.5)`), `Point3` (`(0.0, 0.5)`), `BaseColor`, `bIsVisible`.
 
 ### `Line2DComponent`

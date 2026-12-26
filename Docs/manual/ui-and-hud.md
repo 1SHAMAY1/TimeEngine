@@ -13,11 +13,11 @@ Create a `UIAsset` (`.teasset`) in the **Content Browser** and double-click it t
 
 <div class="te-media-grid">
   <div class="te-media-card">
-    <img src="../../Resources/Media/EditorScreenshots/OpenGL/TScript/UI.png" alt="UIAsset Editor Code View" />
+    <img src="../../Resources/Media/EditorScreenshots/OpenGL/TScript/UIAsset.png" alt="UIAsset Editor Code View" />
     <p><strong>UI Asset Editor (Code View)</strong></p>
   </div>
   <div class="te-media-card">
-    <img src="../../Resources/Media/EditorScreenshots/OpenGL/Graph/UI_Graph.png" alt="UIAsset Editor Node Graph View" />
+    <img src="../../Resources/Media/EditorScreenshots/OpenGL/Graph/UIAsset_Graph.png" alt="UIAsset Editor Node Graph View" />
     <p><strong>UI Asset Editor (Graph View)</strong> — ECS Hierarchy, node graph, live UI preview, ViewModel bindings, and Class Defaults.</p>
   </div>
 </div>

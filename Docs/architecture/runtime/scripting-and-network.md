@@ -23,7 +23,7 @@ flowchart LR
 | `TScriptAST.hpp` | Defines AST statements (`VarDecl`, `Assign`, `If`, `Switch`, `While`, `ForCStyle`, `ForRange`, `Parallel`, `Block`) and expressions. |
 | `TScriptValue.hpp` | Tagged runtime value (`Nil`, `Bool`, `Number`, `String`, `Entity`, etc.). |
 | `TScriptAsset.hpp` & `TScriptInstance.hpp` | Loaded script asset wrapper and per-entity runtime instance. |
-| `TScriptInterpreter.hpp` | Executes AST nodes, dispatches lifecycle events (`on_ready`, `on_update`, `on_collision`, `on_input`, `on_action`, `on_timer`, `on_destroy`), enforces `TEFunc_Private` access rules, executes conflict-checked `parallel` blocks via an internal `ThreadPool`, and exposes `SnapshotVariables()` / `RestoreVariables(...)`. |
+| `TScriptInterpreter.hpp` | Executes AST nodes, dispatches lifecycle events (`on_ready`, `on_update`, `on_collision`, `on_input`, `on_action`, `on_timer`, `on_destroy`), enforces `private` access rules (`IsPrivate()`), executes conflict-checked `parallel` blocks via an internal `ThreadPool`, and exposes `SnapshotVariables()` / `RestoreVariables(...)`. |
 | `TScriptReflectionSync.hpp` | Synchronizes script properties and delegates with `TEReflectionRegistry`. |
 | `TScriptHeaderGen.hpp` | Hash-gated (`HashContent` / `WriteIfChanged`) C++ header generator emitting standalone `*.generated.hpp` wrappers and `GeneratedIndex.hpp` for TScript classes, `UserEnum`, and `UserStruct` assets. |
 | `TScriptMacros.hpp` | Shared registration macros. |

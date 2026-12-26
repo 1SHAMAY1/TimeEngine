@@ -15,7 +15,7 @@
 
 | Class / File | Path | Responsibility |
 | :--- | :--- | :--- |
-| **`DialogueAsset`** | `Plugins/Shipping/DialogueRunnerPlugin/src/Core/DialogueAsset.hpp` | `DataAsset` subclass storing `DialogueName`, `EntryStateID`, `Authors` (`TEArray<DialogueAuthor>`), and `States` (`TEArray<DialogueState>`). |
+| **`DialogueAsset`** | `Plugins/Shipping/DialogueRunnerPlugin/src/Core/DialogueAsset.hpp` | `DataAsset` type registered via `TE_REGISTER_ASSET_TYPE(Dialogue, ...)` storing `DialogueName`, `EntryStateID`, `Authors` (`TEArray<DialogueAuthor>`), and `States` (`TEArray<DialogueState>`). |
 | **`DialogueFSMRunner`** | `Plugins/Shipping/DialogueRunnerPlugin/src/Core/DialogueFSMRunner.hpp` | Executes dialogue state transitions, branch selection, and input-action handling. |
 | **`DialogueAssetEditor`** | `Plugins/Shipping/DialogueRunnerPlugin/src/Editor/DialogueAssetEditor.hpp` | 3-pane `TimeGUI` editor (authors/states list, state inspector, and isolated preview simulator). |
 | **`DialogueUtils`** | `Plugins/Shipping/DialogueRunnerPlugin/src/Scripting/DialogueUtils.hpp` | Global `TE_FUNCTION` library for active-dialogue registration, cross-dialogue messaging, and event broadcasts. |

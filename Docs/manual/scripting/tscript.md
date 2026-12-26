@@ -19,7 +19,7 @@ TScript files use the unified `.teasset` extension and declare their asset type 
 
 ```tscript
 // AssetType: TScript
-class PlatformerController2D : TComponent
+class PlatformerController2D
 
     T_REGISTER_PROPERTY(float, move_speed, 8.0)
     T_REGISTER_PROPERTY(float, jump_force, 14.5)
@@ -79,7 +79,7 @@ private:
     bool m_dead = false
 ```
 
-Private reflected C++ functions marked `TEFunc_Private` cannot be invoked from TScript; attempting to call them logs a runtime warning and returns `nil`.
+Private reflected C++ functions (`private:`) cannot be invoked from TScript; attempting to call them logs a runtime warning and returns `nil`.
 
 ## Built-in Context Identifiers
 

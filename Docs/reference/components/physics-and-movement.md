@@ -47,7 +47,7 @@ Casts a directional 2D sweep query across scene colliders (`PerformSweep(Scene* 
 
 | Component | Header | Geometry |
 | :--- | :--- | :--- |
-| `CollisionComponent` | `Engine/Source/Runtime/Physics/Include/CollisionComponent.hpp` | Base collision filter & shape interface. |
+| `ColliderHeader` | `Engine/Source/Runtime/Physics/Include/CollisionTypes.hpp` | POD collision filter & shape header embedded in collider components. |
 | `BoxColliderComponent` | `Engine/Source/Runtime/Physics/Include/BoxColliderComponent.hpp` | Axis-aligned / oriented 2D box collider. |
 | `CircleColliderComponent` | `Engine/Source/Runtime/Physics/Include/CircleColliderComponent.hpp` | Circular 2D collider. |
 | `CapsuleColliderComponent` | `Engine/Source/Runtime/Physics/Include/CapsuleColliderComponent.hpp` | Rounded capsule collider for characters. |
@@ -57,14 +57,12 @@ Casts a directional 2D sweep query across scene colliders (`PerformSweep(Scene* 
 
 ## Movement & Navigation Components
 
-### `MovementComponentBase`
-Header: `Engine/Source/Runtime/Scene/Include/MovementComponentBase.hpp`
-- `Velocity` (`TEVector2`, `(0, 0)`), `MaxSpeed` (`float`, `10.0f`), `bMovementEnabled` (`bool`, `true`).
+All movement components are pure-data structs with `Velocity`, `MaxSpeed`, and `bMovementEnabled` fields directly inline (no `MovementComponentBase` inheritance).
 
 ### `CharacterBody2DComponent`
-Header: `Engine/Source/Runtime/Scene/Include/CharacterBody2DComponent.hpp` (inherits `MovementComponentBase`)
+Header: `Engine/Source/Runtime/Scene/Include/CharacterBody2DComponent.hpp`
 
-Kinematic character movement with slope and step handling (`MoveAndSlide(float dt, PhysicsWorld* physicsWorld)`).
+Kinematic character movement with slope and step handling (`MoveAndSlide(float dt, PhysicsWorld* physicsWorld, EntityManager* em, EntityID ownerID)`).
 
 | Property | Type | Default |
 | :--- | :--- | :--- |
@@ -77,7 +75,7 @@ Kinematic character movement with slope and step handling (`MoveAndSlide(float d
 Contact queries: `IsOnFloor()`, `IsOnWall()`, `IsOnCeiling()`, `GetFloorNormal()`, `GetVelocity()`.
 
 ### `PlayerMovementComponent2D`
-Header: `Engine/Source/Runtime/Scene/Include/PlayerMovementComponent2D.hpp` (inherits `MovementComponentBase`)
+Header: `Engine/Source/Runtime/Scene/Include/PlayerMovementComponent2D.hpp`
 
 Mode-driven player controller paired with `MovementMode` assets.
 
@@ -91,14 +89,14 @@ Mode-driven player controller paired with `MovementMode` assets.
 | `bIsGrounded` | `bool` | `false` |
 
 ### `ProjectileMovementComponent`
-Header: `Engine/Source/Runtime/Scene/Include/ProjectileMovementComponent.hpp` (inherits `MovementComponentBase`)
+Header: `Engine/Source/Runtime/Scene/Include/ProjectileMovementComponent.hpp`
 - `InitialSpeed` (`15.0f`), `GravityScale` (`0.0f`), `Lifespan` (`5.0f`), `bRotationFollowsVelocity` (`true`), `FlightDirection` (`(1.0, 0.0)`).
 
 ### `RotationComponent`
-Header: `Engine/Source/Runtime/Scene/Include/RotationComponent.hpp` (inherits `MovementComponentBase`)
+Header: `Engine/Source/Runtime/Scene/Include/RotationComponent.hpp`
 - `RotationSpeed` (`90.0f` deg/sec), `TargetAngle` (`0.0f`), `bAutoRotate` (`true`).
 
 ### `NavigationAgent2DComponent`
-Header: `Engine/Source/Runtime/Scene/Include/NavigationAgent2DComponent.hpp` (inherits `MovementComponentBase`)
+Header: `Engine/Source/Runtime/Scene/Include/NavigationAgent2DComponent.hpp`
 - `StoppingDistance` (`8.0f`), `PathUpdateInterval` (`0.25f`), `AvoidanceEnabled` (`true`), `TargetPosition` (`(0, 0)`).
 - Runtime queries: `IsNavigating()`, `HasReachedTarget()`.

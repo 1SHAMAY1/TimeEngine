@@ -8,18 +8,21 @@
 
 | Header | Role |
 | :--- | :--- |
-| `EntityManager.hpp` | Entity ID allocation, recycling, and component storage lifecycle. |
-| `ComponentRegistry.hpp` | Registration metadata linking `TComponent` subclasses to reflection and `SceneSerializer`. |
-| `ComponentMask.hpp` / `ComponentTypeID.hpp` | Compact bitmasks and stable runtime type IDs for fast component queries. |
-| `Scene.hpp` | Owns the active entity world, fixed/variable update hooks, rendering dispatch, and play/stop lifecycle. |
+| `EntityManager.hpp` | Generational 64-bit `EntityID` allocation (`EntitySlotTable`), 16 KB SoA `Archetype` chunk storage, and transition graph. |
+| `ComponentRegistry.hpp` | Side-table metadata (`ComponentID`, `TEHashId`, `ComponentFactory`, `InspectorDrawerFn`, `PropertyChangedFn`, `GeometryProviderOps`, `SerializeHookOps`, `LifecycleOps`, `ComponentInterfaceRegistry`) linking pure-data components to reflection and `SceneSerializer` with zero virtuals. |
+| `ECS/ComponentMask.hpp` / `ECS/ComponentTypeID.hpp` | Dynamically spilling bitmasks (unlimited component IDs) and DLL-safe FNV-1a type IDs. |
+| `ECS/Archetype.hpp` / `ECS/Query.hpp` | 16 KB 64-byte-aligned SoA chunks and version-cached `ComponentQuery<...>` iterators. |
+| `ECS/SystemScheduler.hpp` | Per-scene topological DAG system scheduler with `ReadMask`/`WriteMask` batching and parallel chunk dispatch. |
+| `ECS/RenderWorld.hpp` | Double-buffered (`m_Frames[2]`) render packet extraction and pluggable `RenderExtractorRegistry`. |
+| `DynamicSchemaComponent.hpp` | Unlimited flat-packed runtime component schemas (`DynamicSchemaCompiler`) for designer-authored `ComponentSchema` `.teasset` definitions with hot-reload migration. |
+| `Scene.hpp` | Owns the active `EntityManager`, `SystemScheduler`, `RenderWorld`, fixed/variable update hooks, and play/stop lifecycle. |
 | `SceneManager.hpp` | Manages active scene switching and loading. |
-| `SceneSerializer.hpp` | Plain-text `.teasset` serializer and deserializer for scenes and entities. |
-| `AnimationSubsystem.hpp` | Updates `AnimatedSpriteComponent`, `FlipBookComponent`, and `AnimationStateMachine2DComponent`. |
+| `SceneSerializer.hpp` | Plain-text `.teasset` serializer and deserializer for scenes, entities, and entity-level `ScriptComponent`. |
 | `WorldPartitionSubsystem.hpp` | Spatial partitioning helper for larger scenes. |
-| `GameManager.hpp`, `PlayerBase.hpp`, `PlayerControllerBase.hpp`, `MovementMode.hpp`, `2DPlayer.hpp`, `2DPlayerController.hpp` | Built-in gameplay framework classes corresponding to dual-view gameplay assets. |
+| `GameManager.hpp`, `MovementMode.hpp`, `2DPlayer.hpp`, `2DPlayerController.hpp` | Pure-data gameplay components corresponding to dual-view gameplay assets. |
 | `PropertyDrawers.hpp` | Editor property drawing hooks for reflected scene fields. |
 
-All 39 component headers live under `Engine/Source/Runtime/Scene/Include/` (documented in [Component Reference](/reference/components/)).
+All 40 Scene component headers live under `Engine/Source/Runtime/Scene/Include/` (documented in [Component Reference](/reference/components/)).
 
 ### Sub-Scene Isolation
 
@@ -29,20 +32,20 @@ Entities instantiated by `SubSceneComponent` set `TransformComponent::bIsSubScen
 
 ## Physics & Collision (`Engine/Source/Runtime/Physics/`)
 
-TimeEngine wraps the **Velox** XPBD physics engine (`ThirdParty/Velox/`) behind `PhysicsWorld` and abstract collision components so vendor physics headers (`vx*`) never leak into scene, gameplay, or editor layers.
+TimeEngine wraps the **Velox** XPBD physics engine (`ThirdParty/Velox/`) behind `PhysicsWorld` (contiguous value storage keyed by `EntityID` + Velox handle map — zero raw component pointers) and pure-data collider components embedding POD `ColliderHeader`, so vendor physics headers (`vx*`) never leak into scene, gameplay, or editor layers.
 
 ```mermaid
 flowchart LR
-    Scene["Scene Fixed Step"] --> PW["PhysicsWorld\n(Velox XPBD Solver)"]
-    PW --> BP["BroadPhase\n(Spatial Pair Filtering)"]
-    BP --> CS["CollisionSystem\n(Narrowphase & Manifold Resolution)"]
-    CS --> Comps["RigidBody2D · StaticBody2D\nCharacterBody2D · Area2D · Colliders"]
+    Scene["Scene DAG (PrePhysics / Physics / PostPhysics)"] --> Pre["PhysicsSyncPreSystem"]
+    Pre --> PW["PhysicsWorld\n(Velox XPBD Solver, Value Storage)"]
+    PW --> Post["PhysicsSyncPostSystem\nCharacterBodySystem · AreaOverlapSystem · SweepLineSystem"]
+    Post --> Comps["RigidBody2D · StaticBody2D\nCharacterBody2D · Area2D · Colliders"]
 ```
 
 ### Core Headers (`Engine/Source/Runtime/Physics/Include/`)
 
 - **Simulation:** `PhysicsWorld.hpp`, `RigidBodyComponent.hpp`
-- **Collision Pipeline:** `BroadPhase.hpp`, `CollisionSystem.hpp`, `CollisionTypes.hpp`, `CollisionComponent.hpp`
+- **Collision Types:** `CollisionTypes.hpp` (`CollisionShape`, POD `ColliderHeader`)
 - **Collider Shapes:** `BoxColliderComponent.hpp`, `CircleColliderComponent.hpp`, `CapsuleColliderComponent.hpp`, `TriangleColliderComponent.hpp`, `PolygonColliderComponent.hpp`, `SpriteColliderComponent.hpp`
 
 ### Determinism Invariants
