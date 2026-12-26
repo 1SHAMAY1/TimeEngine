@@ -28,6 +28,8 @@ group "ThirdParty"
             "Velox/src/math/**.h",
             "Velox/src/physics/**.cpp",
             "Velox/src/physics/**.h",
+            "Velox/src/physics3d/**.cpp",
+            "Velox/src/physics3d/**.h",
             "Velox/src/api/**.cpp",
             "Velox/src/api/**.h"
         }
@@ -38,6 +40,7 @@ group "ThirdParty"
             "Velox/src/core",
             "Velox/src/math",
             "Velox/src/physics",
+            "Velox/src/physics3d",
             "Velox/src/api"
         }
 
