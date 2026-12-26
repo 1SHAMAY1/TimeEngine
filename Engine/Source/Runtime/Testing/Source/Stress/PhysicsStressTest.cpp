@@ -7,17 +7,18 @@ TE_STRESS_TEST_CASE(Stress, PhysicsRigidBodiesBenchmark)
 {
     const size_t bodyCount = 1000;
     PhysicsWorld world;
-    world.SetGravity(TEVector2(0.0f, 980.0f));
+    // PhysicsWorld uses meters (bridged to Velox pixel units via kVeloxPixelsPerMeter = 100.0f).
+    world.SetGravity(TEVector2(0.0f, 9.8f));
 
     // 1. Add static floor body to test collision resolution and broadphase stacking
     RigidBody floor;
-    floor.Position = TEVector2(640.0f, 700.0f);
+    floor.Position = TEVector2(6.4f, 7.0f);
     floor.Mass = 0.0f;
     floor.InverseMass = 0.0f;
     floor.IsStatic = true;
     floor.Shape.type = CollisionType::AABB;
-    floor.Shape.aabb.min = TEVector2(-2000.0f, -20.0f);
-    floor.Shape.aabb.max = TEVector2(2000.0f, 20.0f);
+    floor.Shape.aabb.min = TEVector2(-20.0f, -0.2f);
+    floor.Shape.aabb.max = TEVector2(20.0f, 0.2f);
     world.AddBody(&floor);
 
     // 2. Add dense dynamic boxes
@@ -26,8 +27,8 @@ TE_STRESS_TEST_CASE(Stress, PhysicsRigidBodiesBenchmark)
     for (size_t i = 0; i < bodyCount; ++i)
     {
         RigidBody b;
-        float posX = 200.0f + static_cast<float>(i % cols) * 22.0f;
-        float posY = 100.0f + static_cast<float>(i / cols) * 22.0f;
+        float posX = 2.0f + static_cast<float>(i % cols) * 0.22f;
+        float posY = 1.0f + static_cast<float>(i / cols) * 0.22f;
         b.Position = TEVector2(posX, posY);
         b.Velocity = TEVector2(0.0f, 0.0f);
         b.Mass = 1.0f;
@@ -37,8 +38,8 @@ TE_STRESS_TEST_CASE(Stress, PhysicsRigidBodiesBenchmark)
         b.DynamicFriction = 0.5f;
         b.IsStatic = false;
         b.Shape.type = CollisionType::AABB;
-        b.Shape.aabb.min = TEVector2(-8.0f, -8.0f);
-        b.Shape.aabb.max = TEVector2(8.0f, 8.0f);
+        b.Shape.aabb.min = TEVector2(-0.08f, -0.08f);
+        b.Shape.aabb.max = TEVector2(0.08f, 0.08f);
         bodies.Add(b);
     }
 
@@ -63,7 +64,7 @@ TE_STRESS_TEST_CASE(Stress, PhysicsRigidBodiesBenchmark)
                      }
                  });
 
-    TE_CHECK(bodies[0].Position.y <= 700.0f);
+    TE_CHECK(bodies[0].Position.y <= 7.0f);
 
     // Let bodies complete fall and settle on ground (240 ticks)
     for (size_t s = 0; s < 240; ++s)
