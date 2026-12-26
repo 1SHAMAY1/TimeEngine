@@ -6,8 +6,6 @@
 #include "Scene.hpp"
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
-#include "TComponent.hpp"
-#include "ControllableGameObject.hpp"
 #include "UIAsset.hpp"
 #include "PhysicsWorld.hpp"
 #include "Renderer2D.hpp"
@@ -53,7 +51,7 @@ TEString GameplayUtils::GetEntityDisplayName(EntityManager &mgr, Entity entity)
     return TEString("Entity ") + TEString::FromInt64((uint64_t)entity);
 }
 
-TEMatrix4 GameplayUtils::ResolveWorldTransform(EntityManager &mgr, Entity entity, TComponent *comp)
+TEMatrix4 GameplayUtils::ResolveWorldTransform(EntityManager &mgr, Entity entity)
 {
     // Accumulate entity world transform by walking up the entity parent chain
     TEMatrix4 entityWorldModel(1.0f);
@@ -87,46 +85,34 @@ TEMatrix4 GameplayUtils::ResolveWorldTransform(EntityManager &mgr, Entity entity
         entityWorldModel = entityWorldModel * mat;
     }
 
-    // Walk the component parent chain (skip if comp is the root TransformComponent already factored into
-    // entityWorldModel)
-    TEMatrix4 model = entityWorldModel;
-    auto *rootTC = mgr.GetComponent<TransformComponent>(entity);
-    if (comp && comp != rootTC)
-    {
-        TEArray<TComponent *> chain;
-        TComponent *curr = comp;
-        while (curr)
-        {
-            chain.push_back(curr);
-            curr = curr->GetParentComponent();
-        }
-        chain.Reverse();
-
-        for (auto *node : chain)
-            model = model * node->Transform.GetMatrix();
-    }
-
-    return model;
+    return entityWorldModel;
 }
 
 bool GameplayUtils::EntityContainsPoint(EntityManager &mgr, Entity entity, const TEVector2 &worldPoint)
 {
-    auto allComponents = mgr.GetAllComponents(entity);
-    for (auto *comp : allComponents)
+    TEMatrix4 worldModel = ResolveWorldTransform(mgr, entity);
+    TEArray<ComponentID> compIDs;
+    mgr.GetAllComponentIDs(entity.GetID(), compIDs);
+
+    auto &registry = ComponentRegistry::Get();
+    for (size_t i = 0; i < compIDs.Num(); ++i)
     {
-        TEMatrix4 model = ResolveWorldTransform(mgr, entity, comp);
-        if (comp->ContainsPoint(model, worldPoint))
+        const ComponentMetadata *meta = registry.GetMetadataByID(compIDs[i]);
+        if (!meta || !meta->GeometryOps.ContainsPoint)
+            continue;
+
+        const void *raw = mgr.GetComponentRaw(entity.GetID(), compIDs[i]);
+        if (raw && meta->GeometryOps.ContainsPoint(raw, worldModel, worldPoint))
         {
-            TE_CORE_INFO("[PickEntity] Hit component '{0}' on entity '{1}'", comp->GetClassName(),
+            TE_CORE_INFO("[PickEntity] Hit component '{0}' on entity '{1}'", meta->ClassName,
                          GetEntityDisplayName(mgr, entity));
             return true;
         }
     }
 
     // Fallback: proximity check on transform origin
-    if (auto *transform = mgr.GetComponent<TransformComponent>(entity))
+    if (mgr.GetComponent<TransformComponent>(entity))
     {
-        TEMatrix4 worldModel = ResolveWorldTransform(mgr, entity, nullptr);
         TEVector2 pos = {worldModel[3][0], worldModel[3][1]};
         float d = Distance(worldPoint, pos);
         if (d <= 0.5f)
@@ -142,15 +128,14 @@ bool GameplayUtils::EntityContainsPoint(EntityManager &mgr, Entity entity, const
 Entity GameplayUtils::PickEntity(Scene &scene, const TEVector2 &worldPoint)
 {
     auto &entityManager = scene.GetEntityManager();
-    const auto &alive = entityManager.GetAliveEntities();
-
     Entity result; // invalid by default
-    for (auto id : alive)
-    {
-        Entity e(id, &entityManager);
-        if (EntityContainsPoint(entityManager, e, worldPoint))
-            result = e; // last hit wins (topmost drawn last)
-    }
+    entityManager.ForEachAliveEntity(
+        [&](EntityID id)
+        {
+            Entity e(id, &entityManager);
+            if (EntityContainsPoint(entityManager, e, worldPoint))
+                result = e; // last hit wins (topmost drawn last)
+        });
     return result;
 }
 
@@ -190,13 +175,17 @@ TEVector2 GameplayUtils::WorldToViewportPixel(TEVector2 worldPos, TEVector2 view
 Entity GameplayUtils::FindEntity(Scene &scene, const TEString &name)
 {
     auto &em = scene.GetEntityManager();
-    for (EntityID id : em.GetAliveEntities())
-    {
-        auto *tag = em.GetComponent<TagComponent>(id);
-        if (tag && tag->Tag == name)
-            return Entity(id, &em);
-    }
-    return Entity();
+    Entity found;
+    em.ForEachAliveEntity(
+        [&](EntityID id)
+        {
+            if (found.IsValid())
+                return;
+            auto *tag = em.GetComponent<TagComponent>(id);
+            if (tag && tag->Tag == name)
+                found = Entity(id, &em);
+        });
+    return found;
 }
 
 bool GameplayUtils::AddComponentByName(Scene &scene, uint64_t entityID, const TEString &compName)
@@ -217,46 +206,44 @@ TScriptValue GameplayUtils::GetComponentProperty(Scene &scene, uint64_t entityID
     const auto *meta = ComponentRegistry::Get().GetMetadata(compName);
     if (!meta)
         return TScriptValue::Nil();
-    auto allComps = scene.GetEntityManager().GetAllComponents(entityID);
-    for (TComponent *comp : allComps)
+    ComponentID compID = ComponentTypeRegistry::Get().FindByName(TEStringView(compName.c_str(), compName.Len()));
+    void *rawComp = (compID != NullComponentID) ? scene.GetEntityManager().GetComponentRaw(entityID, compID) : nullptr;
+    if (rawComp)
     {
-        if (comp && comp->GetClassName() == compName)
+        for (const auto &prop : meta->Properties)
         {
-            for (const auto &prop : meta->Properties)
+            if (prop.Name == propName && prop.SerializeFunc)
             {
-                if (prop.Name == propName && prop.SerializeFunc)
+                TEString raw = prop.SerializeFunc(rawComp);
+                if (raw == "true")
+                    return TScriptValue::Bool(true);
+                if (raw == "false")
+                    return TScriptValue::Bool(false);
+                if (!raw.IsEmpty())
                 {
-                    TEString raw = prop.SerializeFunc(comp);
-                    if (raw == "true")
-                        return TScriptValue::Bool(true);
-                    if (raw == "false")
-                        return TScriptValue::Bool(false);
-                    if (!raw.IsEmpty())
+                    bool isNumeric = true;
+                    bool hasDigit = false;
+                    size_t start = (raw[0] == '-' || raw[0] == '+') ? 1 : 0;
+                    bool hasDot = false;
+                    for (size_t i = start; i < raw.Length(); ++i)
                     {
-                        bool isNumeric = true;
-                        bool hasDigit = false;
-                        size_t start = (raw[0] == '-' || raw[0] == '+') ? 1 : 0;
-                        bool hasDot = false;
-                        for (size_t i = start; i < raw.Length(); ++i)
+                        if (raw[i] >= '0' && raw[i] <= '9')
+                            hasDigit = true;
+                        else if (raw[i] == '.' && !hasDot)
+                            hasDot = true;
+                        else
                         {
-                            if (raw[i] >= '0' && raw[i] <= '9')
-                                hasDigit = true;
-                            else if (raw[i] == '.' && !hasDot)
-                                hasDot = true;
-                            else
-                            {
-                                isNumeric = false;
-                                break;
-                            }
-                        }
-                        if (isNumeric && hasDigit)
-                        {
-                            float64 num = raw.ToDouble();
-                            return TScriptValue::Number(num);
+                            isNumeric = false;
+                            break;
                         }
                     }
-                    return TScriptValue::String(raw);
+                    if (isNumeric && hasDigit)
+                    {
+                        float64 num = raw.ToDouble();
+                        return TScriptValue::Number(num);
+                    }
                 }
+                return TScriptValue::String(raw);
             }
         }
     }
@@ -272,18 +259,16 @@ bool GameplayUtils::SetComponentProperty(Scene &scene, uint64_t entityID, const 
     if (!meta)
         return false;
     TEString serializedVal = val.ToString();
-    auto allComps = scene.GetEntityManager().GetAllComponents(entityID);
-    for (TComponent *comp : allComps)
+    ComponentID compID = ComponentTypeRegistry::Get().FindByName(TEStringView(compName.c_str(), compName.Len()));
+    void *rawComp = (compID != NullComponentID) ? scene.GetEntityManager().GetComponentRaw(entityID, compID) : nullptr;
+    if (rawComp)
     {
-        if (comp && comp->GetClassName() == compName)
+        for (const auto &prop : meta->Properties)
         {
-            for (const auto &prop : meta->Properties)
+            if (prop.Name == propName && prop.DeserializeFunc)
             {
-                if (prop.Name == propName && prop.DeserializeFunc)
-                {
-                    prop.DeserializeFunc(comp, serializedVal);
-                    return true;
-                }
+                prop.DeserializeFunc(rawComp, serializedVal);
+                return true;
             }
         }
     }
@@ -333,24 +318,6 @@ TScriptValue GameplayUtils::Cast(const TScriptValue &val, const TEString &target
         return TScriptValue::Number(val.AsNumber());
     }
     return val;
-}
-
-Entity GameplayUtils::SpawnControllableGameObject(Scene &scene, const TEString &name, const TEVector2 &position)
-{
-    Entity entity = scene.CreateEntity(name);
-    auto *transform = entity.GetComponent<TransformComponent>();
-    if (transform)
-    {
-        transform->Transform.Position.x = position.x;
-        transform->Transform.Position.y = position.y;
-    }
-
-    auto *controllable = entity.AddComponent<ControllableGameObject>();
-    if (controllable)
-    {
-        controllable->EnableInput();
-    }
-    return entity;
 }
 
 TERef<UIWidget> GameplayUtils::CreateWidget(const TEString &uiAssetPath)

@@ -82,7 +82,7 @@ inline EUIBindingOp UIBindingOpFromString(const TEString &s)
 TE_STRUCT()
 struct TE_API UIBindingEntry
 {
-    GENERATED_STRUCT_BODY(UIBindingEntry)
+    GENERATED_BODY(UIBindingEntry)
 
     TE_PROPERTY(DisplayName = "Target Property", Category = "Binding")
     TEString TargetProperty; // e.g. "Text", "Percent", "Value", "Checked", "Visible"
@@ -120,7 +120,7 @@ enum class EUIBrushKind : uint8_t
 TE_STRUCT()
 struct TE_API UIBrush
 {
-    GENERATED_STRUCT_BODY(UIBrush)
+    GENERATED_BODY(UIBrush)
 
     TE_PROPERTY(DisplayName = "Brush Kind", Category = "Brush")
     EUIBrushKind Kind = EUIBrushKind::Color;

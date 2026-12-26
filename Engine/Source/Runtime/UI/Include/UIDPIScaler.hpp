@@ -16,7 +16,7 @@ enum class EUIDPIScaleRule : uint8
 TE_STRUCT()
 struct TE_API UIDPIScaleSettings
 {
-    GENERATED_STRUCT_BODY(UIDPIScaleSettings)
+    GENERATED_BODY(UIDPIScaleSettings)
 
     TE_PROPERTY(DisplayName = "Reference Resolution", Category = "DPI Scale")
     TEVector2 ReferenceResolution = TEVector2(1920.0f, 1080.0f);
@@ -38,12 +38,12 @@ TE_CLASS()
 class TE_API UIDPIScaler
 {
 public:
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static float32 ComputeScale(float32 viewportW, float32 viewportH, const UIDPIScaleSettings &settings);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TEVector2 ToVirtualSpace(const TEVector2 &screenPos, float32 dpiScale);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TEVector2 ToScreenSpace(const TEVector2 &virtualPos, float32 dpiScale);
 };

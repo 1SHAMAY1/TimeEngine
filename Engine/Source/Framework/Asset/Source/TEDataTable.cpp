@@ -2,28 +2,16 @@
 #include "TEDataTable.hpp"
 #include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-
-TE_REGISTER_ASSET(TEDataTable);
 
 TEDataTable::TEDataTable() {}
 
 TEDataTable::TEDataTable(const TEString &name, const TEString &rowDataTypeName)
     : m_Name(name), m_RowDataTypeName(rowDataTypeName)
 {
-}
-
-TERef<Asset> TEDataTable::Clone() const
-{
-    auto copy = CreateRef<TEDataTable>(m_Name, m_RowDataTypeName);
-    copy->m_RowOrder = m_RowOrder;
-    for (const auto &pair : m_Rows)
-    {
-        if (pair.second)
-            copy->m_Rows[pair.first] = StaticCastRef<DataAsset>(pair.second->Clone());
-    }
-    return copy;
 }
 
 bool TEDataTable::LoadFromFile(const TEString &path)
@@ -34,7 +22,6 @@ bool TEDataTable::LoadFromFile(const TEString &path)
         return false;
     }
 
-    m_Handle = AssetRegistry::RegisterPath(path);
     ClearRows();
 
     bool success =
@@ -104,10 +91,10 @@ bool TEDataTable::SaveToFile(const TEString &path)
     return true;
 }
 
-void TEDataTable::OnContentBrowserCreate(const TEString &path)
+void TEDataTable::CreateDefaultOnDisk(const TEString &path)
 {
-    m_Name = path.GetStem();
-    SaveToFile(path);
+    TEDataTable table(path.GetStem());
+    table.SaveToFile(path);
 }
 
 bool TEDataTable::ContainsRow(const TEString &rowName) const { return m_Rows.Find(rowName) != nullptr; }
@@ -383,3 +370,66 @@ TScriptValue PropertyValueToScriptValue(const DataPropertyValue &val)
     }
 }
 } // namespace
+
+static AssetTypeDescriptor MakeDataTableAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "DataTable";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<TEDataTable>>();
+    desc.SupportedImportExts = {".csv"};
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Data/DataTableIcon.png";
+    desc.DefaultHoverDescription = "TimeEngine structured data table of DataAsset rows";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto table = CreateRef<TEDataTable>();
+        if (!table->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<TEDataTable>(h, table);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto table = w.GetPayloadRef<TEDataTable>(h);
+        return table && table->SaveToFile(path);
+    };
+    desc.ImportFn = [](AssetWorld &, const TEString &srcPath, const AssetImportConfig &config,
+                       const TEString &dstPath) -> bool
+    {
+        TEDataTable table;
+        return table.ImportFromSource(srcPath, config, dstPath);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcTable = w.GetPayloadRef<TEDataTable>(src);
+        if (!srcTable)
+            return false;
+        auto copy = CreateRef<TEDataTable>(srcTable->GetName(), srcTable->GetRowDataTypeName());
+        for (const auto &rowName : srcTable->GetRowNames())
+        {
+            if (auto r = srcTable->GetRow(rowName))
+            {
+                auto rCopy = CreateRef<DataAsset>(r->GetName(), r->GetDataAssetTypeName());
+                rCopy->GetAllProperties() = r->GetAllProperties();
+                copy->AddRow(rowName, rCopy);
+            }
+        }
+        w.SetPayloadRef<TEDataTable>(dst, copy);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto table = CreateRef<TEDataTable>(name.IsEmpty() ? "NewDataTable" : name);
+        w.SetPayloadRef<TEDataTable>(h, table);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    {
+        TEDataTable::CreateDefaultOnDisk(path);
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(DataTable, MakeDataTableAssetDescriptor())

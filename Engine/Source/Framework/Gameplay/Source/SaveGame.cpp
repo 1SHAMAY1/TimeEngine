@@ -1,85 +1,71 @@
 #include "PreRequisites.h"
 #include "SaveGame.hpp"
-#include "AssetManager.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "Log.h"
 
-TE_REGISTER_ASSET(SaveGame);
-
 SaveGame::SaveGame()
 {
-    m_Name = "NewSaveGame";
-    Timestamp = TECast<uint64_t>(TETimePoint::Now().TicksNanoseconds / 1000000000LL);
+    Name = "NewSaveGame";
+    Timestamp = TECast<uint64>(TETimePoint::Now().TicksNanoseconds / 1000000000LL);
 }
 
-SaveGame::SaveGame(const TEString &name) : m_Name(name)
+SaveGame::SaveGame(const TEString &name) : SlotName(name), Name(name)
 {
-    SlotName = name;
-    Timestamp = TECast<uint64_t>(TETimePoint::Now().TicksNanoseconds / 1000000000LL);
+    Timestamp = TECast<uint64>(TETimePoint::Now().TicksNanoseconds / 1000000000LL);
 }
 
-TERef<Asset> SaveGame::Clone() const
+bool SaveGame::SaveToFile(SaveGame &asset, const TEString &path)
 {
-    auto copy = CreateRef<SaveGame>(m_Name);
-    copy->Version = Version;
-    copy->SlotName = SlotName;
-    copy->Timestamp = Timestamp;
-    copy->PlaytimeSeconds = PlaytimeSeconds;
-    copy->m_IntData = m_IntData;
-    copy->m_FloatData = m_FloatData;
-    copy->m_StringData = m_StringData;
-    copy->m_BoolData = m_BoolData;
-    copy->m_SerializedWorldState = m_SerializedWorldState;
-    copy->m_SourceText = m_SourceText;
-    return copy;
+    asset.Timestamp = TECast<uint64>(TETimePoint::Now().TicksNanoseconds / 1000000000LL);
+    return SaveToFile(const_cast<const SaveGame &>(asset), path);
 }
 
-bool SaveGame::SaveToFile(const TEString &path)
+bool SaveGame::SaveToFile(const SaveGame &asset, const TEString &path)
 {
-    Timestamp = TECast<uint64_t>(TETimePoint::Now().TicksNanoseconds / 1000000000LL);
-
     TEString content;
-    content += "SaveGame: " + (SlotName.IsEmpty() ? m_Name : SlotName) + "\n";
+    content += "SaveGame: " + (asset.SlotName.IsEmpty() ? asset.Name : asset.SlotName) + "\n";
     content += "[TimeEngine.SaveGame]\n";
-    content += "Version=" + TEString::FromInt(TECast<int>(Version)) + "\n";
-    content += "SlotName=" + SlotName + "\n";
-    content += "Timestamp=" + TEString::FromInt(TECast<int>(Timestamp)) + "\n";
-    content += "PlaytimeSeconds=" + TEString::FromFloat(PlaytimeSeconds) + "\n";
+    content += "Version=" + TEString::FromInt(TECast<int32>(asset.Version)) + "\n";
+    content += "SlotName=" + asset.SlotName + "\n";
+    content += "Timestamp=" + TEString::FromInt64(TECast<int64>(asset.Timestamp)) + "\n";
+    content += "PlaytimeSeconds=" + TEString::FromFloat(asset.PlaytimeSeconds) + "\n";
 
     content += "[IntData]\n";
-    for (const auto &pair : m_IntData)
+    for (const auto &pair : asset.IntData)
     {
-        content += pair.first + "=" + TEString::FromInt(TECast<int>(pair.second)) + "\n";
+        content += pair.first + "=" + TEString::FromInt64(pair.second) + "\n";
     }
 
     content += "[FloatData]\n";
-    for (const auto &pair : m_FloatData)
+    for (const auto &pair : asset.FloatData)
     {
-        content += pair.first + "=" + TEString::FromFloat(TECast<float>(pair.second)) + "\n";
+        content += pair.first + "=" + TEString::FromFloat(TECast<float32>(pair.second)) + "\n";
     }
 
     content += "[StringData]\n";
-    for (const auto &pair : m_StringData)
+    for (const auto &pair : asset.StringData)
     {
         content += pair.first + "=" + pair.second + "\n";
     }
 
     content += "[BoolData]\n";
-    for (const auto &pair : m_BoolData)
+    for (const auto &pair : asset.BoolData)
     {
         content += pair.first + "=" + (pair.second ? "true" : "false") + "\n";
     }
 
     content += "[Script]\n";
-    content += m_SourceText + "\n";
+    content += asset.SourceText + "\n";
 
     content += "[WorldState]\n";
-    content += m_SerializedWorldState + "\n";
+    content += asset.SerializedWorldState + "\n";
 
     return TEFileSystem::WriteAllText(path, content);
 }
 
-bool SaveGame::LoadFromFile(const TEString &path)
+bool SaveGame::LoadFromFile(SaveGame &outAsset, const TEString &path)
 {
     if (!TEFileSystem::Exists(path))
     {
@@ -87,7 +73,7 @@ bool SaveGame::LoadFromFile(const TEString &path)
         return false;
     }
 
-    Clear();
+    outAsset.Clear();
 
     TEString currentSection = "";
     bool inWorldState = false;
@@ -104,12 +90,12 @@ bool SaveGame::LoadFromFile(const TEString &path)
                                                  {
                                                      if (inWorldState)
                                                      {
-                                                         m_SerializedWorldState = worldStateBuffer.Trim();
+                                                         outAsset.SerializedWorldState = worldStateBuffer.Trim();
                                                          inWorldState = false;
                                                      }
                                                      if (inScript)
                                                      {
-                                                         m_SourceText = scriptBuffer;
+                                                         outAsset.SourceText = scriptBuffer;
                                                          inScript = false;
                                                      }
 
@@ -142,7 +128,7 @@ bool SaveGame::LoadFromFile(const TEString &path)
                                                  if (trimmed.IsEmpty())
                                                      return true;
 
-                                                 int eqIdx = trimmed.Find("=");
+                                                 int32 eqIdx = trimmed.Find("=");
                                                  if (eqIdx == -1)
                                                      return true;
 
@@ -152,29 +138,30 @@ bool SaveGame::LoadFromFile(const TEString &path)
                                                  if (currentSection == "TimeEngine.SaveGame")
                                                  {
                                                      if (key == "Version")
-                                                         Version = TECast<uint32_t>(val.ToInt());
+                                                         outAsset.Version = TECast<uint32>(val.ToInt());
                                                      else if (key == "SlotName")
-                                                         SlotName = val;
+                                                         outAsset.SlotName = val;
                                                      else if (key == "Timestamp")
-                                                         Timestamp = TECast<uint64_t>(val.ToInt());
+                                                         outAsset.Timestamp = TECast<uint64>(val.ToInt64());
                                                      else if (key == "PlaytimeSeconds")
-                                                         PlaytimeSeconds = val.ToFloat();
+                                                         outAsset.PlaytimeSeconds = val.ToFloat();
                                                  }
                                                  else if (currentSection == "IntData")
                                                  {
-                                                     m_IntData[key] = TECast<int64_t>(val.ToInt());
+                                                     outAsset.IntData[key] = val.ToInt64();
                                                  }
                                                  else if (currentSection == "FloatData")
                                                  {
-                                                     m_FloatData[key] = TECast<double>(val.ToFloat());
+                                                     outAsset.FloatData[key] = TECast<float64>(val.ToFloat());
                                                  }
                                                  else if (currentSection == "StringData")
                                                  {
-                                                     m_StringData[key] = val;
+                                                     outAsset.StringData[key] = val;
                                                  }
                                                  else if (currentSection == "BoolData")
                                                  {
-                                                     m_BoolData[key] = (val.ToLower() == "true" || val == "1");
+                                                     outAsset.BoolData[key] =
+                                                         (val.ToLower() == "true" || val == "1");
                                                  }
 
                                                  return true;
@@ -182,19 +169,66 @@ bool SaveGame::LoadFromFile(const TEString &path)
 
     if (inWorldState)
     {
-        m_SerializedWorldState = worldStateBuffer.Trim();
+        outAsset.SerializedWorldState = worldStateBuffer.Trim();
     }
     if (inScript)
     {
-        m_SourceText = scriptBuffer;
+        outAsset.SourceText = scriptBuffer;
     }
 
     return success;
 }
 
-void SaveGame::OnContentBrowserCreate(const TEString &path)
+static AssetTypeDescriptor MakeSaveGameAssetDescriptor()
 {
-    m_Name = path.GetStem();
-    SlotName = m_Name;
-    SaveToFile(path);
+    AssetTypeDescriptor desc;
+    desc.TypeName = "SaveGame";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<SaveGame>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Gameplay/SaveGameIcon.png";
+    desc.DefaultHoverDescription = "TimeEngine runtime game state save asset";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto *data = w.GetData<SaveGame>(h);
+        if (!data)
+            data = w.AddData<SaveGame>(h);
+        return data && SaveGame::LoadFromFile(*data, path);
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        const auto *data = w.GetData<SaveGame>(h);
+        return data && SaveGame::SaveToFile(*data, path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        const auto *srcData = w.GetData<SaveGame>(src);
+        if (!srcData)
+            return false;
+        auto *dstData = w.GetData<SaveGame>(dst);
+        if (!dstData)
+            dstData = w.AddData<SaveGame>(dst);
+        if (!dstData)
+            return false;
+        *dstData = *srcData;
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto *data = w.AddData<SaveGame>(h);
+        if (!data)
+            return false;
+        data->Name = name.IsEmpty() ? "NewSaveGame" : name;
+        data->SlotName = data->Name;
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    {
+        SaveGame save(path.GetStem());
+        SaveGame::SaveToFile(save, path);
+    };
+    return desc;
 }
+
+TE_REGISTER_ASSET_TYPE(SaveGame, MakeSaveGameAssetDescriptor())

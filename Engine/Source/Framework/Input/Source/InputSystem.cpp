@@ -1,5 +1,7 @@
 #include "PreRequisites.h"
 #include "InputSystem.hpp"
+#include "EntityManager.hpp"
+#include "ECS/Query.hpp"
 #include "Input.hpp"
 #include "InputRouter.hpp"
 
@@ -75,20 +77,7 @@ void InputSystem::RemoveMappingContext(TERef<InputMappingContext> context)
     m_Contexts.RemoveBy([&](const ContextPriority &cp) { return cp.Context == context; });
 }
 
-void InputSystem::RegisterComponent(InputComponent *component)
-{
-    if (!component)
-        return;
-
-    if (!m_Components.Contains(component))
-    {
-        m_Components.Add(component);
-    }
-}
-
-void InputSystem::UnregisterComponent(InputComponent *component) { m_Components.Remove(component); }
-
-void InputSystem::Update(float deltaTime)
+void InputSystem::Update(float deltaTime, EntityManager *entityManager)
 {
     (void)deltaTime;
     InputRouter &router = InputRouter::Get();
@@ -131,12 +120,10 @@ void InputSystem::Update(float deltaTime)
                 break;
             }
 
-            for (auto *comp : m_Components)
+            if (entityManager)
             {
-                if (comp)
-                {
-                    comp->ExecuteAction(mapping.Action, val);
-                }
+                ComponentQuery<InputComponent> query(*entityManager);
+                query.ForEach([&](EntityID, InputComponent &comp) { comp.ExecuteAction(mapping.Action, val); });
             }
 
             // Higher-priority contexts consume matched keyboard/mouse bindings

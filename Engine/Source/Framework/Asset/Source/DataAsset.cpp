@@ -2,10 +2,10 @@
 #include "DataAsset.hpp"
 #include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-
-TE_REGISTER_ASSET(DataAsset);
 
 TEString DataPropertyValue::DefaultTypeName(EDataPropertyType type)
 {
@@ -716,13 +716,6 @@ DataAsset::DataAsset() {}
 
 DataAsset::DataAsset(const TEString &name, const TEString &typeName) : m_Name(name), m_DataAssetTypeName(typeName) {}
 
-TERef<Asset> DataAsset::Clone() const
-{
-    auto copy = CreateRef<DataAsset>(m_Name, m_DataAssetTypeName);
-    copy->m_Properties = m_Properties;
-    return copy;
-}
-
 bool DataAsset::LoadFromFile(const TEString &path)
 {
     if (!TEFileSystem::Exists(path))
@@ -731,7 +724,6 @@ bool DataAsset::LoadFromFile(const TEString &path)
         return false;
     }
 
-    m_Handle = AssetRegistry::RegisterPath(path);
     m_Properties.Clear();
 
     bool firstNonEmpty = true;
@@ -821,10 +813,10 @@ bool DataAsset::SaveToFile(const TEString &path)
     return true;
 }
 
-void DataAsset::OnContentBrowserCreate(const TEString &path)
+void DataAsset::CreateDefaultOnDisk(const TEString &path)
 {
-    m_Name = path.GetStem();
-    SaveToFile(path);
+    DataAsset asset(path.GetStem());
+    asset.SaveToFile(path);
 }
 
 bool DataAsset::HasProperty(const TEString &propName) const { return m_Properties.Find(propName) != nullptr; }
@@ -1137,3 +1129,51 @@ bool DataAsset::DeserializeRowString(const TEString &rowStr)
     }
     return true;
 }
+
+static AssetTypeDescriptor MakeDataAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "DataAsset";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<DataAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Data/DataAssetIcon.png";
+    desc.DefaultHoverDescription = "Universal TimeEngine structured data asset";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<DataAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<DataAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<DataAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcAsset = w.GetPayloadRef<DataAsset>(src);
+        if (!srcAsset)
+            return false;
+        auto copy = CreateRef<DataAsset>(srcAsset->GetName(), srcAsset->GetDataAssetTypeName());
+        copy->GetAllProperties() = srcAsset->GetAllProperties();
+        w.SetPayloadRef<DataAsset>(dst, copy);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<DataAsset>(name.IsEmpty() ? "NewDataAsset" : name);
+        w.SetPayloadRef<DataAsset>(h, asset);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    {
+        DataAsset::CreateDefaultOnDisk(path);
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(DataAsset, MakeDataAssetDescriptor())

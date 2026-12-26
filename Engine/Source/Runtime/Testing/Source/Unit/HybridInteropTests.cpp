@@ -3,6 +3,7 @@
 #include "Reflection/TEReflection.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
+#include "TScriptAsset.hpp"
 #include "TScriptHeaderGen.hpp"
 #include "TScriptParser.hpp"
 #include "Utils/TEFileSystem.hpp"
@@ -14,7 +15,7 @@ TE_TEST_CASE(HybridInterop, TScriptHeaderGen_HashIdsAndIndexHeader)
     TEFileSystem::RemoveAll(tempDir);
     TEFileSystem::CreateDirectories(genDir);
 
-    const TEString srcV1 = "class HeroScript : TComponent\n"
+    const TEString srcV1 = "class HeroScript\n"
                            "    T_REGISTER_PROPERTY(float, Speed, 10.0)\n"
                            "    on_ready() {}\n";
 
@@ -36,7 +37,7 @@ TE_TEST_CASE(HybridInterop, TScriptHeaderGen_HashIdsAndIndexHeader)
     TE_CHECK(contentV1 == contentV1Again);
 
     // Updating a property emits a new header with the new hash symbol
-    const TEString srcV2 = "class HeroScript : TComponent\n"
+    const TEString srcV2 = "class HeroScript\n"
                            "    T_REGISTER_PROPERTY(float, MaxSpeed, 20.0)\n"
                            "    on_ready() {}\n";
     TScriptProgram progV2;
@@ -166,4 +167,58 @@ TE_TEST_CASE(HybridInterop, PluginManager_CreateUserPluginNativeAndHybrid)
     TE_CHECK(TEFileSystem::Exists(rootDir / "HybridDemoPlugin/Components/HybridDemoPluginComponent.teasset"));
 
     TEFileSystem::RemoveAll(rootDir);
+}
+
+TE_TEST_CASE(HybridInterop, TScriptHeaderGen_AccessStaticReadOnlyAndTooltip)
+{
+    const TEString tempDir = "Artifacts/Intermediate/TempTest_HeaderGenSpec";
+    TEFileSystem::RemoveAll(tempDir);
+    TEFileSystem::CreateDirectories(tempDir);
+
+    const TEString src =
+        "class InteropHero\n"
+        "    public:\n"
+        "    static float GlobalScale = 2.0\n"
+        "    float Health = 100.0\n"
+        "    #[Tooltip = \"Performs server dash\", Server, Reliable]\n"
+        "    void Dash() {}\n"
+        "    private:\n"
+        "    float SecretCode = 99.0\n"
+        "    void HiddenFn() {}\n";
+
+    TScriptProgram prog;
+    TE_CHECK(TScriptParser::ValidateSource(src, nullptr, &prog));
+
+    const TEString outHeader = tempDir / "InteropHero.generated.hpp";
+    TE_CHECK(TScriptHeaderGen::GenerateForProgram(prog, outHeader));
+
+    const TEString text = TEFileSystem::ReadAllText(outHeader);
+    TE_CHECK(text.Contains("static float Get_GlobalScale()"));
+    TE_CHECK(text.Contains("float Get_Health() const"));
+    TE_CHECK(text.Contains("/// Performs server dash"));
+    TE_CHECK(text.Contains("kNetBits_Dash"));
+    TE_CHECK(!text.Contains("SecretCode"));
+    TE_CHECK(!text.Contains("HiddenFn"));
+
+    TEFileSystem::RemoveAll(tempDir);
+}
+
+TE_TEST_CASE(HybridInterop, TScriptAsset_RecompileSyncsReflectionAndSaveGeneratesHeader)
+{
+    const TEString tempDir = "Artifacts/Intermediate/TempTest_ScriptAssetInterop";
+    TEFileSystem::RemoveAll(tempDir);
+    TEFileSystem::CreateDirectories(tempDir);
+
+    const TEString scriptPath = tempDir / "AutoSyncHero.teasset";
+    TScriptAsset asset("class AutoSyncHero\n"
+                       "    public:\n"
+                       "    float MoveSpeed = 12.0\n"
+                       "    void Boost() {}\n");
+    TE_CHECK(asset.SaveToFile(scriptPath));
+    TE_CHECK(asset.ASTValid);
+    TE_CHECK(TEReflectionRegistry::Get().FindClass("AutoSyncHero") != nullptr);
+    TE_CHECK(TEFileSystem::Exists(asset.GetGeneratedHeaderPath()));
+
+    TEReflectionRegistry::Get().UnregisterTypesBySourcePath(scriptPath);
+    TEFileSystem::RemoveAll(tempDir);
 }

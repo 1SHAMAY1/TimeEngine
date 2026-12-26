@@ -1,53 +1,24 @@
 #pragma once
-#include "Asset.hpp"
+#include "PreRequisites.h"
 #include "AssetComponentContainer.hpp"
 #include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
 
 TE_CLASS()
-class TE_API PlayerControllerAsset : public Asset
+class TE_API PlayerControllerAsset
 {
 public:
     GENERATED_BODY(PlayerControllerAsset)
 
     PlayerControllerAsset() = default;
-    virtual ~PlayerControllerAsset() override = default;
+    virtual ~PlayerControllerAsset() = default;
 
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
-
-    virtual const TEString &GetType() const override
-    {
-        static TEString s_Type = "PlayerController";
-        return s_Type;
-    }
-
-    virtual const TEString &GetName() const override { return m_Name; }
+    const TEString &GetName() const { return m_Name; }
     void SetName(const TEString &name) { m_Name = name; }
 
-    virtual const TEString &GetHoverDescription() const override
-    {
-        static TEString s_Desc =
-            "Player Controller Asset: Defines input routing and action evaluation via InputMappingContext.";
-        return s_Desc;
-    }
-
-    virtual TERef<Asset> Clone() const override
-    {
-        auto clone = CreateRef<PlayerControllerAsset>();
-        clone->m_Name = m_Name;
-        clone->m_MappingContextPath = m_MappingContextPath;
-        clone->m_bEnableLookAtCursor = m_bEnableLookAtCursor;
-        clone->m_Deadzone = m_Deadzone;
-        clone->m_SourceText = m_SourceText;
-        if (m_Components.IsInitialized())
-            clone->m_Components.DeserializeFromText(m_Components.SerializeToText());
-        return clone;
-    }
-
-    virtual bool LoadFromFile(const TEString &path) override;
-    virtual bool SaveToFile(const TEString &path) override;
-    virtual void OnContentBrowserCreate(const TEString &path) override;
+    bool LoadFromFile(const TEString &path);
+    bool SaveToFile(const TEString &path);
+    static void CreateDefaultOnDisk(const TEString &path);
 
     const TEString &GetMappingContextPath() const { return m_MappingContextPath; }
     void SetMappingContextPath(const TEString &path) { m_MappingContextPath = path; }
@@ -75,7 +46,6 @@ public:
 
 private:
     AssetComponentContainer m_Components;
-    AssetHandle m_Handle = 0;
     TEString m_Name = "NewPlayerController";
     TEString m_SourceText = "// PlayerController - TScript\n"
                             "// Variables are declared in the Variables panel (Bottom-Left).\n"

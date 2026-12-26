@@ -48,7 +48,7 @@ TE_TEST_CASE(SubSceneSystem, SubScene_InstantiateRemapClearAndSaveSkip)
     auto *subA = em.AddComponent<SubSceneComponent>(spawnerA.GetID());
     subA->ScenePath = subScenePath;
     subA->bAutoLoad = false;
-    TE_CHECK(subA->Instantiate());
+    TE_CHECK(subA->Instantiate(&em, spawnerA.GetID()));
     TE_CHECK_EQ(subA->GetSpawnedRoots().Num(), 1u);
     TE_CHECK_EQ(subA->GetAllSpawnedEntities().Num(), 2u);
 
@@ -56,7 +56,7 @@ TE_TEST_CASE(SubSceneSystem, SubScene_InstantiateRemapClearAndSaveSkip)
     auto *subB = em.AddComponent<SubSceneComponent>(spawnerB.GetID());
     subB->ScenePath = subScenePath;
     subB->bAutoLoad = false;
-    TE_CHECK(subB->Instantiate());
+    TE_CHECK(subB->Instantiate(&em, spawnerB.GetID()));
     TE_CHECK_EQ(subB->GetSpawnedRoots().Num(), 1u);
     TE_CHECK_EQ(subB->GetAllSpawnedEntities().Num(), 2u);
 
@@ -73,7 +73,7 @@ TE_TEST_CASE(SubSceneSystem, SubScene_InstantiateRemapClearAndSaveSkip)
     TE_CHECK(savedParent.Find("EnemyWeapon") < 0);
 
     // ClearInstance removes only spawned entities
-    subA->ClearInstance();
+    subA->ClearInstance(&em);
     TE_CHECK(!subA->IsInstantiated());
     TE_CHECK(em.IsValid(spawnerA.GetID()));
     TE_CHECK(subB->IsInstantiated());
@@ -185,7 +185,7 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
     srcScene->GetEntityManager().AddComponent<AmbientLightComponent>(hero.GetID());
 
     const TEString gameplayScript =
-        "class HeroAbilityProof : TComponent\n"
+        "class HeroAbilityProof\n"
         "    on_ready() {\n"
         "        GameplayUtils.AddComponentByName(scene, self_entity, \"UserAbilityCaster\")\n"
         "        GameplayUtils.AddComponentByName(scene, self_entity, \"UserItemBag\")\n"
@@ -232,20 +232,22 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
     TE_CHECK(reader.DeserializeFromString(savedScene));
 
     EntityID loadedHeroID = 0;
-    for (EntityID id : loadedScene->GetEntityManager().GetAliveEntities())
-    {
-        auto *tag = loadedScene->GetEntityManager().GetComponent<TagComponent>(id);
-        if (tag && tag->Tag == "Hero")
+    loadedScene->GetEntityManager().ForEachAliveEntity(
+        [&](EntityID id)
         {
-            loadedHeroID = id;
-            break;
-        }
-    }
+            if (loadedHeroID != 0)
+                return;
+            auto *tag = loadedScene->GetEntityManager().GetComponent<TagComponent>(id);
+            if (tag && tag->Tag == "Hero")
+            {
+                loadedHeroID = id;
+            }
+        });
     TE_CHECK(loadedHeroID != 0);
 
     // Read persisted properties back via TScript on the reloaded entity
     const TEString verifyScript =
-        "class VerifyProof : TComponent\n"
+        "class VerifyProof\n"
         "    float outMana = 0\n"
         "    float outPots = 0\n"
         "    float outAmb = 0\n"

@@ -50,6 +50,11 @@ void UITileView::DrawSelf()
 
     int currentColumn = 0;
 
+    TEVector2 winPos = TimeGUI::GetWindowPos();
+    TEVector2 winSize = TimeGUI::GetWindowSize();
+    const float clipMinY = winPos.y - m_TileSize.y;
+    const float clipMaxY = winPos.y + winSize.y + m_TileSize.y;
+
     for (const auto &item : m_Items)
     {
         TimeGUI::PushID(item.ID);
@@ -111,10 +116,12 @@ void UITileView::DrawSelf()
             TimeGUI::PopStyleColor();
         }
 
-        // Draw icon, text, and badge inside the button rect
+        // Draw icon, text, and badge inside the button rect (skip off-screen tiles)
         TEVector2 itemMin = TimeGUI::GetItemRectMin();
         TEVector2 itemSize = TimeGUI::GetItemRectSize();
         TEVector2 itemMax = TEVector2(itemMin.x + itemSize.x, itemMin.y + itemSize.y);
+        if (itemMax.y >= clipMinY && itemMin.y <= clipMaxY)
+        {
         TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
 
         // Dark Glass Card Background & Border
@@ -175,6 +182,7 @@ void UITileView::DrawSelf()
             dl.AddCircleFilled(dotCenter, dotRadius + 1.5f, 0xDD000000);
             dl.AddCircleFilled(dotCenter, dotRadius,
                                0xFF19AFFF); // Amber/orange glowing dot (ABGR: 0xFF19AFFF -> RGBA: 255, 175, 25, 255)
+        }
         }
 
         TimeGUI::PopID();

@@ -10,6 +10,7 @@
 #include "LoopbackTransport.hpp"
 #include "UdpTransport.hpp"
 #include "NetworkManager.hpp"
+#include "EntityManager.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "Time/Instrumentor.hpp"
 
@@ -236,7 +237,7 @@ TE_TEST_CASE(NetworkSystem, PushDirty_Over64SlotsAndConditions)
     NetworkObjectComponent serverObj;
     serverObj.OwnerClientId = 1;
     serverObj.Role = ENetworkRole::Authority;
-    serverObj.InitializeTarget(clsName, &serverState, sizeof(serverState));
+    serverObj.InitializeTarget(clsName, ComponentTypeID::Get<TestNetEntityState>(), sizeof(serverState));
     serverObj.MarkPropertyDirty(sHealth);
     serverObj.MarkPropertyDirty(sOwnerMana);
     serverObj.MarkPropertyDirty(sInitSeed);
@@ -244,14 +245,14 @@ TE_TEST_CASE(NetworkSystem, PushDirty_Over64SlotsAndConditions)
 
     // Non-owner delta omits OwnerOnly & InitialOnly, keeps Health & slot >= 68
     BitStreamWriter nonOwnerW;
-    uint32_t nonOwnerCount = serverObj.SerializeFiltered(nonOwnerW, 2, false);
+    uint32_t nonOwnerCount = serverObj.SerializeFiltered(nonOwnerW, 2, false, &serverState);
     TE_CHECK_EQ(nonOwnerCount, 2u);
 
     TestNetEntityState client2State;
     NetworkObjectComponent client2Obj;
-    client2Obj.InitializeTarget(clsName, &client2State, sizeof(client2State));
+    client2Obj.InitializeTarget(clsName, ComponentTypeID::Get<TestNetEntityState>(), sizeof(client2State));
     BitStreamReader nonOwnerR(nonOwnerW.GetData(), nonOwnerW.GetByteLength());
-    client2Obj.Deserialize(nonOwnerR);
+    client2Obj.Deserialize(nonOwnerR, &client2State);
     TE_CHECK_EQ(client2State.Health, 80);
     TE_CHECK(client2State.OnRepFired);
     TE_CHECK_EQ(client2State.LastOldHealth, 100);
@@ -261,14 +262,14 @@ TE_TEST_CASE(NetworkSystem, PushDirty_Over64SlotsAndConditions)
 
     // Owner initial baseline gets ALL 69 properties including OwnerOnly & InitialOnly
     BitStreamWriter ownerBaseW;
-    uint32_t ownerBaseCount = serverObj.SerializeFiltered(ownerBaseW, 1, true);
+    uint32_t ownerBaseCount = serverObj.SerializeFiltered(ownerBaseW, 1, true, &serverState);
     TE_CHECK_EQ(ownerBaseCount, 69u);
 
     TestNetEntityState client1State;
     NetworkObjectComponent client1Obj;
-    client1Obj.InitializeTarget(clsName, &client1State, sizeof(client1State));
+    client1Obj.InitializeTarget(clsName, ComponentTypeID::Get<TestNetEntityState>(), sizeof(client1State));
     BitStreamReader ownerBaseR(ownerBaseW.GetData(), ownerBaseW.GetByteLength());
-    client1Obj.Deserialize(ownerBaseR);
+    client1Obj.Deserialize(ownerBaseR, &client1State);
     TE_CHECK_EQ(client1State.SecretOwnerMana, 99);
     TE_CHECK_EQ(client1State.InitialSeed, 12345);
     netReg.ClearClass(clsName);
@@ -280,39 +281,49 @@ TE_TEST_CASE(NetworkSystem, MultiClient_RelevancyLateJoinAndRPC)
     auto c1T = CreateRef<LoopbackTransport>();
     auto c2T = CreateRef<LoopbackTransport>();
 
+    EntityManager srvEM;
+    EntityManager c1EM;
+    EntityManager c2EM;
+
     NetworkManager serverMgr(srvT);
     NetworkManager c1Mgr(c1T);
     NetworkManager c2Mgr(c2T);
+    serverMgr.SetEntityManager(&srvEM);
+    c1Mgr.SetEntityManager(&c1EM);
+    c2Mgr.SetEntityManager(&c2EM);
 
     TE_CHECK(serverMgr.StartServer(7777, 8));
     srvT->ConnectToPeer(c1T);
     srvT->ConnectToPeer(c2T);
 
-    TestNetEntityState srvState;
-    srvState.Health = 75;
     const TEString clsName = "TestNetMulti_P4";
     NetworkRegistry::Get().ClearClass(clsName);
     uint32_t sHp = NetworkRegistry::Get().RegisterReplicatedProperty<TestNetEntityState, int32_t>(
         clsName, "Health", "Int", offsetof(TestNetEntityState, Health), sizeof(int32_t), TEProp_Replicated);
 
-    NetworkObjectComponent srvObj;
-    srvObj.WorldPosition = TEVector2(100.0f, 100.0f);
-    srvObj.InitializeTarget(clsName, &srvState, sizeof(srvState));
-    NetId id = serverMgr.RegisterNetworkObject(&srvObj, 1);
+    EntityID srvEnt = srvEM.CreateEntity();
+    auto *srvState = srvEM.AddComponent<TestNetEntityState>(srvEnt);
+    srvState->Health = 75;
+    auto *srvObj = srvEM.AddComponent<NetworkObjectComponent>(srvEnt);
+    srvObj->WorldPosition = TEVector2(100.0f, 100.0f);
+    srvObj->InitializeTarget(clsName, ComponentTypeID::Get<TestNetEntityState>(), sizeof(TestNetEntityState));
+    NetId id = serverMgr.RegisterNetworkEntity(srvEnt, 1);
 
-    TestNetEntityState c1State;
-    c1State.Health = 10;
-    NetworkObjectComponent c1Obj;
-    c1Obj.NetworkId = id;
-    c1Obj.InitializeTarget(clsName, &c1State, sizeof(c1State));
-    c1Mgr.RegisterNetworkObject(&c1Obj, 1);
+    EntityID c1Ent = c1EM.CreateEntity();
+    auto *c1State = c1EM.AddComponent<TestNetEntityState>(c1Ent);
+    c1State->Health = 10;
+    auto *c1Obj = c1EM.AddComponent<NetworkObjectComponent>(c1Ent);
+    c1Obj->NetworkId = id;
+    c1Obj->InitializeTarget(clsName, ComponentTypeID::Get<TestNetEntityState>(), sizeof(TestNetEntityState));
+    c1Mgr.RegisterNetworkEntity(c1Ent, 1);
 
-    TestNetEntityState c2State;
-    c2State.Health = 10;
-    NetworkObjectComponent c2Obj;
-    c2Obj.NetworkId = id;
-    c2Obj.InitializeTarget(clsName, &c2State, sizeof(c2State));
-    c2Mgr.RegisterNetworkObject(&c2Obj, 1);
+    EntityID c2Ent = c2EM.CreateEntity();
+    auto *c2State = c2EM.AddComponent<TestNetEntityState>(c2Ent);
+    c2State->Health = 10;
+    auto *c2Obj = c2EM.AddComponent<NetworkObjectComponent>(c2Ent);
+    c2Obj->NetworkId = id;
+    c2Obj->InitializeTarget(clsName, ComponentTypeID::Get<TestNetEntityState>(), sizeof(TestNetEntityState));
+    c2Mgr.RegisterNetworkEntity(c2Ent, 1);
 
     // Server tick connects both clients, sends SpawnBaseline to relevant client 1; client 2 is far away
     serverMgr.OnFixedTick(0.016f);
@@ -320,15 +331,15 @@ TE_TEST_CASE(NetworkSystem, MultiClient_RelevancyLateJoinAndRPC)
     serverMgr.UpdateClientPosition(2, TEVector2(9000.0f, 9000.0f));
     c1Mgr.OnFixedTick(0.016f);
     c2Mgr.OnFixedTick(0.016f);
-    TE_CHECK_EQ(c1State.Health, 75);
+    TE_CHECK_EQ(c1EM.GetComponent<TestNetEntityState>(c1Ent)->Health, 75);
 
     // Push-dirty mutation reaches client 1 via batched delta
-    srvState.Health = 42;
-    srvObj.MarkPropertyDirty(sHp);
-    serverMgr.MarkObjectDirty(&srvObj);
+    srvEM.GetComponent<TestNetEntityState>(srvEnt)->Health = 42;
+    srvEM.GetComponent<NetworkObjectComponent>(srvEnt)->MarkPropertyDirty(sHp);
+    serverMgr.MarkObjectDirty(id);
     serverMgr.OnFixedTick(0.016f);
     c1Mgr.OnFixedTick(0.016f);
-    TE_CHECK_EQ(c1State.Health, 42);
+    TE_CHECK_EQ(c1EM.GetComponent<TestNetEntityState>(c1Ent)->Health, 42);
 
     // Compact TEFuncId Server RPC ownership check
     static int s_ServerRpcCalls = 0;
@@ -337,7 +348,10 @@ TE_TEST_CASE(NetworkSystem, MultiClient_RelevancyLateJoinAndRPC)
     s_LastRpcArg = 0.0;
     TEFunctionDesc rpcDesc;
     rpcDesc.Name = "TestNet.ServerHeal";
-    rpcDesc.Flags = TEFunc_NetServer | TEFunc_NetReliable;
+    rpcDesc.Net.SetCallWire(TEFunctionCallWire::Server);
+    rpcDesc.Net.SetReliability(TENetReliability::Reliable);
+    rpcDesc.SyncFlagsFromSpec();
+    TE_CHECK((rpcDesc.Flags & (TEFunc_NetServer | TEFunc_NetReliable)) == (TEFunc_NetServer | TEFunc_NetReliable));
     rpcDesc.Thunk = [](void *, TESpan<const TScriptValue> args) -> TScriptValue
     {
         s_ServerRpcCalls++;
@@ -423,4 +437,75 @@ TE_TEST_CASE(NetworkSystem, UdpTransport_LocalhostHandshakeAndFragmentation)
 
     client.Shutdown();
     server.Shutdown();
+}
+
+TE_TEST_CASE(NetworkSystem, Network_PropertyRepTypeMethodAndReliability)
+{
+    TEReplicatedProperty pEveryone("HP", "Int", 0, sizeof(int), 0, nullptr, nullptr, nullptr, TEProp_Replicated);
+    TE_CHECK(pEveryone.ShouldReplicateToClient(true, true));
+    TE_CHECK(pEveryone.ShouldReplicateToClient(false, false));
+    TE_CHECK(pEveryone.IsReliable() && !pEveryone.IsUnreliable());
+
+    TEReplicatedProperty pServerOnly("Secret", "Int", 0, sizeof(int), 1, nullptr, nullptr, nullptr,
+                                     TEProp_Replicated | TEProp_ServerOnly);
+    TE_CHECK(pServerOnly.IsServerOnly());
+    TE_CHECK(!pServerOnly.ShouldReplicateToClient(true, true));
+    TE_CHECK(!pServerOnly.ShouldReplicateToClient(false, false));
+
+    TEReplicatedProperty pOwner("Inventory", "Int", 0, sizeof(int), 2, nullptr, nullptr, nullptr,
+                                TEProp_Replicated | TEProp_OwnerOnly);
+    TE_CHECK(pOwner.ShouldReplicateToClient(true, false));
+    TE_CHECK(!pOwner.ShouldReplicateToClient(false, false));
+
+    TEReplicatedProperty pSim("AimYaw", "Float", 0, sizeof(float), 3, nullptr, nullptr, nullptr,
+                              TEProp_Replicated | TEProp_SkipOwner | TEProp_Unreliable);
+    TE_CHECK(!pSim.ShouldReplicateToClient(true, false));
+    TE_CHECK(pSim.ShouldReplicateToClient(false, false));
+    TE_CHECK(pSim.IsUnreliable() && !pSim.IsReliable());
+}
+
+TE_TEST_CASE(NetworkSystem, Network_FunctionAuthorityGuards)
+{
+    int serverCalls = 0;
+    int localCalls = 0;
+
+    TEFunctionDesc serverOnlyFn;
+    serverOnlyFn.Name = "GuardTest.ServerOnlyFn";
+    serverOnlyFn.Net.SetAuthorityGuard(TEFunctionAuthorityGuard::ServerOnly);
+    serverOnlyFn.SyncFlagsFromSpec();
+    serverOnlyFn.Thunk = [&](void *, TESpan<const TScriptValue>) -> TScriptValue
+    {
+        ++serverCalls;
+        return TScriptValue::Number(1.0);
+    };
+
+    TEFunctionDesc localOnlyFn;
+    localOnlyFn.Name = "GuardTest.LocalOnlyFn";
+    localOnlyFn.Net.SetAuthorityGuard(TEFunctionAuthorityGuard::LocalOnly);
+    localOnlyFn.SyncFlagsFromSpec();
+    localOnlyFn.Thunk = [&](void *, TESpan<const TScriptValue>) -> TScriptValue
+    {
+        ++localCalls;
+        return TScriptValue::Number(2.0);
+    };
+
+    auto &reg = TEReflectionRegistry::Get();
+
+    // Simulate client machine: ServerOnly blocked, LocalOnly allowed
+    reg.SetNetAuthorityHook([](TEFunctionAuthorityGuard g, void *, const TEString &) -> bool
+                            { return g != TEFunctionAuthorityGuard::ServerOnly; });
+    TE_CHECK(serverOnlyFn.Call({}).IsNil());
+    TE_CHECK_EQ(serverCalls, 0);
+    TE_CHECK_EQ(localOnlyFn.Call({}).AsNumber(), 2.0);
+    TE_CHECK_EQ(localCalls, 1);
+
+    // Simulate dedicated server: ServerOnly allowed, LocalOnly blocked
+    reg.SetNetAuthorityHook([](TEFunctionAuthorityGuard g, void *, const TEString &) -> bool
+                            { return g != TEFunctionAuthorityGuard::LocalOnly; });
+    TE_CHECK_EQ(serverOnlyFn.Call({}).AsNumber(), 1.0);
+    TE_CHECK_EQ(serverCalls, 1);
+    TE_CHECK(localOnlyFn.Call({}).IsNil());
+    TE_CHECK_EQ(localCalls, 1);
+
+    reg.SetNetAuthorityHook(nullptr);
 }

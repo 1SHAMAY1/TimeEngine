@@ -12,28 +12,18 @@ public:
     GENERATED_BODY(TEDataTable)
 
     TEDataTable();
-    TEDataTable(const TEString &name, const TEString &rowDataTypeName = "DataAsset");
+    explicit TEDataTable(const TEString &name, const TEString &rowDataTypeName = "DataAsset");
     virtual ~TEDataTable() = default;
 
-    // Asset Overrides
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override { return m_AssetTypeName; }
-    virtual const TEString &GetName() const override { return m_Name; }
-    virtual const TEString &GetHoverDescription() const override { return m_Description; }
+    const TEString &GetName() const { return m_Name; }
+    void SetName(const TEString &name) { m_Name = name; }
 
-    virtual TEString GetDefaultIconPath() const override
-    {
-        return "Resources/Editor/Icons/Assets/Data/DataTableIcon.png";
-    }
-
-    virtual TERef<Asset> Clone() const override;
-    virtual bool LoadFromFile(const TEString &path) override;
+    virtual bool LoadFromFile(const TEString &path);
     virtual bool SaveToFile(const TEString &path);
-    virtual void OnContentBrowserCreate(const TEString &path) override;
+    static void CreateDefaultOnDisk(const TEString &path);
 
-    virtual TEArray<TEString> GetSupportedImportExtensions() const override { return {".csv"}; }
     virtual bool ImportFromSource(const TEString &sourceFilePath, const struct AssetImportConfig &config,
-                                  const TEString &destinationAssetPath) override;
+                                  const TEString &destinationAssetPath);
 
     virtual size_t GetRowCount() const override { return m_RowOrder.size(); }
     virtual TEArray<TEString> GetRowNames() const override { return m_RowOrder; }
@@ -45,8 +35,6 @@ public:
     virtual bool ImportFromCSV(const TEString &csvPath) override;
 
     // Row Operations
-    void SetName(const TEString &name) { m_Name = name; }
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
     void SetRowDataTypeName(const TEString &name) { m_RowDataTypeName = name; }
     const TEString &GetRowDataTypeName() const { return m_RowDataTypeName; }
 
@@ -79,11 +67,8 @@ public:
     TEMap<TEString, TERef<DataAsset>> &GetAllRows() { return m_Rows; }
 
 protected:
-    AssetHandle m_Handle = 0;
     TEString m_Name = "NewDataTable";
-    TEString m_AssetTypeName = "DataTable";
     TEString m_RowDataTypeName = "DataAsset";
-    TEString m_Description = "TimeEngine structured data table of DataAsset rows";
 
     TEArray<TEString> m_RowOrder;
     TEMap<TEString, TERef<DataAsset>> m_Rows;

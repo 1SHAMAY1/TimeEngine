@@ -1,5 +1,5 @@
 #pragma once
-#include "Asset.hpp"
+#include "AssetWorld.hpp"
 #include "GameplayUtils.hpp"
 
 class TE_API AssetRegistry
@@ -20,7 +20,6 @@ public:
     static TEArray<TEPair<AssetHandle, TEString>> GetAssetsByType(const TEString &reflectedTypeName);
     static TEString GetAssetType(const TEString &path);
     static void InvalidateAssetType(const TEString &path);
-    static bool AreAssetTypesEquivalent(const TEString &typeA, const TEString &typeB);
     static bool MatchesAssetType(const TEString &path, const TEString &expectedType);
 
     static void Save(const TEString &path);

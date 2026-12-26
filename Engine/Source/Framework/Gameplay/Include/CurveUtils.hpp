@@ -8,31 +8,31 @@ TE_CLASS()
 class CurveUtils
 {
 public:
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static float32 SampleFloatCurveAsset(const TEString &assetPath, float32 time);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TEVector SampleVectorCurveAsset(const TEString &assetPath, float32 time);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TEColor SampleColorCurveAsset(const TEString &assetPath, float32 time);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static float32 EvalLinear(float32 t, float32 a, float32 b);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static float32 EvalSmoothStep(float32 t);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static float32 EvalEaseInOut(float32 t);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static float32 EvalEaseOutBack(float32 t);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static float32 EvalBell(float32 t);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static float32 EvalDecayExp(float32 t, float32 rate = 4.0f);
 
     // Time/Value Range Helpers

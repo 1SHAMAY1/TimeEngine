@@ -280,7 +280,7 @@ TE_TEST_CASE(SpatialSweep, SweepLineHitAndMiss)
     body.Position = TEVector2(5.0f, 0.0f);
     body.IsStatic = true;
     body.Shape = CollisionShape(BoundsAABB(TEVector2(-1.0f, -1.0f), TEVector2(1.0f, 1.0f)));
-    world.AddBody(&body);
+    world.AddBody(body);
 
     // Sweep along X — should hit
     TESpatialHitResult hit = world.SweepLine(TEVector2(0.0f, 0.0f), TEVector2(10.0f, 0.0f));
@@ -304,14 +304,14 @@ TE_TEST_CASE(SpatialSweep, MultiSweepLineMultipleHits)
     bodyA.Position = TEVector2(3.0f, 0.0f);
     bodyA.IsStatic = true;
     bodyA.Shape = CollisionShape(BoundsAABB(TEVector2(-1.0f, -0.5f), TEVector2(1.0f, 0.5f)));
-    world.AddBody(&bodyA);
+    world.AddBody(bodyA);
 
     // Second box centred at Position=(7, 0) with extents [-1, 1]x[-0.5, 0.5] (spans x=6..8)
     RigidBody bodyB;
     bodyB.Position = TEVector2(7.0f, 0.0f);
     bodyB.IsStatic = true;
     bodyB.Shape = CollisionShape(BoundsAABB(TEVector2(-1.0f, -0.5f), TEVector2(1.0f, 0.5f)));
-    world.AddBody(&bodyB);
+    world.AddBody(bodyB);
 
     TEArray<TESpatialHitResult> hits = world.MultiSweepLine(TEVector2(0.0f, 0.0f), TEVector2(10.0f, 0.0f));
 
@@ -335,7 +335,7 @@ TE_TEST_CASE(SpatialSweep, MultiSweepLineMiss)
     body.Position = TEVector2(5.0f, 10.0f);
     body.IsStatic = true;
     body.Shape = CollisionShape(BoundsAABB(TEVector2(-1.0f, -1.0f), TEVector2(1.0f, 1.0f)));
-    world.AddBody(&body);
+    world.AddBody(body);
 
     // Sweep at y=0 — completely misses the box at y=10
     TEArray<TESpatialHitResult> hits = world.MultiSweepLine(TEVector2(0.0f, 0.0f), TEVector2(10.0f, 0.0f));
@@ -352,7 +352,7 @@ TE_TEST_CASE(SpatialSweep, SweepCircleHit)
     body.Position = TEVector2(5.0f, 0.0f);
     body.IsStatic = true;
     body.Shape = CollisionShape(BoundsCircle(TEVector2(0.0f, 0.0f), 1.0f));
-    world.AddBody(&body);
+    world.AddBody(body);
 
     // Uniform circle sweep (radius 1) sweeping left-to-right
     TESpatialHitResult hit = world.SweepCircle(TEVector2(0.0f, 0.0f), TEVector2(10.0f, 0.0f), TEVector2(1.0f, 1.0f));
@@ -371,7 +371,7 @@ TE_TEST_CASE(SpatialSweep, SweepCircleEllipseHit)
     body.Position = TEVector2(5.0f, 0.0f);
     body.IsStatic = true;
     body.Shape = CollisionShape(BoundsAABB(TEVector2(-1.0f, -1.0f), TEVector2(1.0f, 1.0f)));
-    world.AddBody(&body);
+    world.AddBody(body);
 
     // Non-uniform (ellipse) radii — wider on X axis
     TESpatialHitResult hit = world.SweepCircle(TEVector2(0.0f, 0.0f), TEVector2(10.0f, 0.0f), TEVector2(2.0f, 1.0f));
@@ -389,13 +389,13 @@ TE_TEST_CASE(SpatialSweep, MultiSweepCircleAllHits)
     bodyA.Position = TEVector2(3.0f, 0.0f);
     bodyA.IsStatic = true;
     bodyA.Shape = CollisionShape(BoundsCircle(TEVector2(0.0f, 0.0f), 0.5f));
-    world.AddBody(&bodyA);
+    world.AddBody(bodyA);
 
     RigidBody bodyB;
     bodyB.Position = TEVector2(7.0f, 0.0f);
     bodyB.IsStatic = true;
     bodyB.Shape = CollisionShape(BoundsCircle(TEVector2(0.0f, 0.0f), 0.5f));
-    world.AddBody(&bodyB);
+    world.AddBody(bodyB);
 
     TEArray<TESpatialHitResult> hits =
         world.MultiSweepCircle(TEVector2(0.0f, 0.0f), TEVector2(10.0f, 0.0f), TEVector2(0.5f, 0.5f));
@@ -416,7 +416,7 @@ TE_TEST_CASE(SpatialSweep, SweepBoxAxisAligned)
     body.Position = TEVector2(5.0f, 0.0f);
     body.IsStatic = true;
     body.Shape = CollisionShape(BoundsAABB(TEVector2(-1.0f, -1.0f), TEVector2(1.0f, 1.0f)));
-    world.AddBody(&body);
+    world.AddBody(body);
 
     // 0° rotation — pure AABB box sweep
     TESpatialHitResult hit = world.SweepBox(TEVector2(0.0f, 0.0f), TEVector2(10.0f, 0.0f), TEVector2(0.5f, 0.5f), 0.0f);
@@ -434,7 +434,7 @@ TE_TEST_CASE(SpatialSweep, SweepBoxRotated45)
     body.Position = TEVector2(5.0f, 0.0f);
     body.IsStatic = true;
     body.Shape = CollisionShape(BoundsAABB(TEVector2(-1.5f, -1.5f), TEVector2(1.5f, 1.5f)));
-    world.AddBody(&body);
+    world.AddBody(body);
 
     constexpr float k45Rad = 0.7853981633974483f; // pi / 4
     TESpatialHitResult hit =
@@ -453,7 +453,7 @@ TE_TEST_CASE(SpatialSweep, SweepBoxRotated90)
     body.Position = TEVector2(5.0f, 0.0f);
     body.IsStatic = true;
     body.Shape = CollisionShape(BoundsAABB(TEVector2(-1.0f, -2.0f), TEVector2(1.0f, 2.0f)));
-    world.AddBody(&body);
+    world.AddBody(body);
 
     constexpr float k90Rad = 1.5707963267948966f; // pi / 2
     TESpatialHitResult hit =
@@ -472,13 +472,13 @@ TE_TEST_CASE(SpatialSweep, MultiSweepBoxAllHits)
     bodyA.Position = TEVector2(3.0f, 0.0f);
     bodyA.IsStatic = true;
     bodyA.Shape = CollisionShape(BoundsAABB(TEVector2(-0.5f, -0.5f), TEVector2(0.5f, 0.5f)));
-    world.AddBody(&bodyA);
+    world.AddBody(bodyA);
 
     RigidBody bodyB;
     bodyB.Position = TEVector2(7.0f, 0.0f);
     bodyB.IsStatic = true;
     bodyB.Shape = CollisionShape(BoundsAABB(TEVector2(-0.5f, -0.5f), TEVector2(0.5f, 0.5f)));
-    world.AddBody(&bodyB);
+    world.AddBody(bodyB);
 
     TEArray<TESpatialHitResult> hits =
         world.MultiSweepBox(TEVector2(0.0f, 0.0f), TEVector2(10.0f, 0.0f), TEVector2(0.5f, 0.5f), 0.0f);
@@ -501,7 +501,7 @@ TE_TEST_CASE(SpatialSweep, SweepHitResultFields)
     body.EntityName = "TargetEntity";
     body.EntityTag = "Enemy";
     body.Shape = CollisionShape(BoundsAABB(TEVector2(-1.0f, -1.0f), TEVector2(1.0f, 1.0f)));
-    world.AddBody(&body);
+    world.AddBody(body);
 
     TESpatialHitResult hit = world.SweepLine(TEVector2(0.0f, 0.0f), TEVector2(10.0f, 0.0f));
 
@@ -529,7 +529,7 @@ TE_TEST_CASE(SpatialSweep, SweepCustomPolygon)
     body.Position = TEVector2(5.0f, 0.0f);
     body.IsStatic = true;
     body.Shape = CollisionShape(BoundsAABB(TEVector2(-1.0f, -1.0f), TEVector2(1.0f, 1.0f)));
-    world.AddBody(&body);
+    world.AddBody(body);
 
     // Create custom triangle shape
     BoundsTriangle tri(TEVector2(-0.5f, -0.5f), TEVector2(0.5f, -0.5f), TEVector2(0.0f, 0.5f));
@@ -976,8 +976,8 @@ TE_TEST_CASE(Reflection, DynamicRegistrationAndPropertyInspection)
 TE_TEST_CASE(Typography, FontMetricsAndKerningCalculations)
 {
     auto font = CreateRef<FontAsset>("TestTypographyFont", 32.0f);
-    TE_CHECK_EQ(font->GetName(), "TestTypographyFont");
-    TE_CHECK_EQ(font->GetPixelSize(), 32.0f);
+    TE_CHECK_EQ(font->Name, "TestTypographyFont");
+    TE_CHECK_EQ(font->PixelSize, 32.0f);
 
     // Set Kerning pairs
     font->SetKerning("A", "V", -2.5f);
@@ -1018,4 +1018,224 @@ TE_TEST_CASE(GameplayUtils, SpatialSweepRouting)
     TESpatialHitResult hit = GameplayUtils::SweepLine({0.0f, 0.0f}, {100.0f, 0.0f}, &scene);
     TE_CHECK(!hit.Hit);
     TE_CHECK_EQ(hit.Fraction, 1.0f);
+}
+
+TE_TEST_CASE(CoreReflection, Reflection_PackedMemoryLayoutAndLazyRareMeta)
+{
+    TE_CHECK_EQ(sizeof(TEMemberModifiers), static_cast<size_t>(1));
+    TE_CHECK_EQ(sizeof(TEFunctionNetConfig), static_cast<size_t>(1));
+
+    TEProperty prop("Health", "Float");
+    TE_CHECK(!prop.HasRareMeta());
+    TE_CHECK(prop.GetTooltip().IsEmpty());
+    TE_CHECK(prop.GetOnRepFunc().IsEmpty());
+    TE_CHECK(prop.GetEditConditionExpr().IsEmpty());
+
+    prop.SetTooltip("Player health points");
+    TE_CHECK(prop.HasRareMeta());
+    TE_CHECK_EQ(prop.GetTooltip(), "Player health points");
+
+    TEProperty copy = prop;
+    TE_CHECK(copy.HasRareMeta());
+    TE_CHECK_EQ(copy.GetTooltip(), "Player health points");
+
+    TEFunctionDesc fn;
+    fn.Name = "Jump";
+    TE_CHECK(!fn.HasRareMeta());
+    fn.SetTooltip("Makes actor jump");
+    TE_CHECK(fn.HasRareMeta());
+    TE_CHECK_EQ(fn.GetTooltip(), "Makes actor jump");
+}
+
+TE_TEST_CASE(CoreReflection, Reflection_CategorySegmentZeroAllocAndValidation)
+{
+    TEArray<TEString> segs;
+    ForEachCategorySegment("A|B|C|D", [&](TEStringView seg) { segs.Add(TEString(seg)); });
+    TE_CHECK_EQ(segs.Num(), static_cast<size_t>(4));
+    TE_CHECK_EQ(segs[0], "A");
+    TE_CHECK_EQ(segs[3], "D");
+
+    TE_CHECK(TEValidateCategoryPath(""));
+    TE_CHECK(TEValidateCategoryPath("Asset:Player"));
+    TE_CHECK(TEValidateCategoryPath("Stats|Combat|Core"));
+    TE_CHECK(!TEValidateCategoryPath("A||B"));
+    TE_CHECK(!TEValidateCategoryPath("|A"));
+    TE_CHECK(!TEValidateCategoryPath("A|"));
+}
+
+TE_TEST_CASE(CoreReflection, Reflection_SpecifierValidationMatrix)
+{
+    TEString err;
+    const TEMemberModifiers pub = TEMemberModifiers::Public(false);
+    const TEMemberModifiers stat = TEMemberModifiers::Public(true);
+
+    // Valid property
+    TEPropertySpec p;
+    p.Category = "Combat|Stats";
+    p.RepType = TEPropertyRepType::OnRep;
+    p.OnRepFunc = "OnRep_Health";
+    p.RepMethod = TEPropertyRepMethod::RepOwnerOnly;
+    TE_CHECK(TEValidatePropertySpec(p, pub, &err));
+
+    // Invalid: static + replicated
+    TE_CHECK(!TEValidatePropertySpec(p, stat, &err));
+
+    // Invalid: ServerOnly + Unreliable or InitialOnly
+    TEPropertySpec pSrv = p;
+    pSrv.RepMethod = TEPropertyRepMethod::ServerOnly;
+    pSrv.Reliability = TENetReliability::Unreliable;
+    TE_CHECK(!TEValidatePropertySpec(pSrv, pub, &err));
+
+    // Invalid: EditConditionHides without EditCondition
+    TEPropertySpec pHides;
+    pHides.EditConditionHides = true;
+    TE_CHECK(!TEValidatePropertySpec(pHides, pub, &err));
+
+    // Valid function: MultiOut + Async + ServerOnly
+    TEFunctionSpec f;
+    f.ExecFlags = TEFuncExec_MultiOut | TEFuncExec_Async;
+    f.Net.SetAuthorityGuard(TEFunctionAuthorityGuard::ServerOnly);
+    TE_CHECK(TEValidateFunctionSpec(f, pub, &err));
+
+    // Invalid: MultiOut + Server RPC
+    TEFunctionSpec fBadRpc = f;
+    fBadRpc.Net.SetCallWire(TEFunctionCallWire::Server);
+    TE_CHECK(!TEValidateFunctionSpec(fBadRpc, pub, &err));
+
+    // Invalid: Pure + Async
+    TEFunctionSpec fPureAsync;
+    fPureAsync.ExecFlags = TEFuncExec_Pure | TEFuncExec_Async;
+    TE_CHECK(!TEValidateFunctionSpec(fPureAsync, pub, &err));
+
+    // Invalid: ServerOnly + Client, LocalOnly + Server, static + Server
+    TEFunctionSpec fSrvClient;
+    fSrvClient.Net.SetCallWire(TEFunctionCallWire::Client);
+    fSrvClient.Net.SetAuthorityGuard(TEFunctionAuthorityGuard::ServerOnly);
+    TE_CHECK(!TEValidateFunctionSpec(fSrvClient, pub, &err));
+
+    TEFunctionSpec fLocSrv;
+    fLocSrv.Net.SetCallWire(TEFunctionCallWire::Server);
+    fLocSrv.Net.SetAuthorityGuard(TEFunctionAuthorityGuard::LocalOnly);
+    TE_CHECK(!TEValidateFunctionSpec(fLocSrv, pub, &err));
+
+    TEFunctionSpec fStatRpc;
+    fStatRpc.Net.SetCallWire(TEFunctionCallWire::Server);
+    TE_CHECK(!TEValidateFunctionSpec(fStatRpc, stat, &err));
+}
+
+TE_TEST_CASE(CoreReflection, Reflection_CompiledEditConditionEval)
+{
+    struct ShieldObj
+    {
+        bool bUseShield = true;
+        bool bLocked = false;
+        int Mode = 2;
+        bool CanEdit() const { return bUseShield && !bLocked; }
+    };
+
+    TEClass cls("CondTestShield", "", sizeof(ShieldObj));
+    cls.AddProperty(TEProperty(
+        "bUseShield", "Bool", offsetof(ShieldObj, bUseShield), sizeof(bool),
+        [](const void *i) -> TEString { return static_cast<const ShieldObj *>(i)->bUseShield ? "true" : "false"; }));
+    cls.AddProperty(TEProperty(
+        "bLocked", "Bool", offsetof(ShieldObj, bLocked), sizeof(bool),
+        [](const void *i) -> TEString { return static_cast<const ShieldObj *>(i)->bLocked ? "true" : "false"; }));
+    cls.AddProperty(TEProperty(
+        "Mode", "Int", offsetof(ShieldObj, Mode), sizeof(int),
+        [](const void *i) -> TEString { return TEString::FromInt(static_cast<const ShieldObj *>(i)->Mode); }));
+
+    TEFunctionDesc canEditFn;
+    canEditFn.Name = "CanEdit";
+    canEditFn.Thunk = [](void *i, TESpan<const TScriptValue>) -> TScriptValue
+    { return TScriptValue::Bool(static_cast<const ShieldObj *>(i)->CanEdit()); };
+    cls.AddMethod(canEditFn);
+
+    ShieldObj obj;
+    TEProperty shieldMax("ShieldMax", "Float");
+    shieldMax.SetEditConditionExpr("bUseShield && !bLocked", true, &cls);
+    TE_CHECK(shieldMax.IsEditConditionHides());
+    TE_CHECK(shieldMax.EvaluateEditCondition(&cls, &obj));
+
+    obj.bLocked = true;
+    TE_CHECK(!shieldMax.EvaluateEditCondition(&cls, &obj));
+
+    TECompiledCondition eqCond;
+    TE_CHECK(eqCond.Compile("Mode == 2", &cls));
+    TE_CHECK(eqCond.Evaluate(&cls, &obj));
+    obj.Mode = 3;
+    TE_CHECK(!eqCond.Evaluate(&cls, &obj));
+
+    TECompiledCondition fnCond;
+    TE_CHECK(fnCond.Compile("CanEdit", &cls));
+    TE_CHECK(!fnCond.Evaluate(&cls, &obj));
+    obj.bLocked = false;
+    TE_CHECK(fnCond.Evaluate(&cls, &obj));
+}
+
+namespace
+{
+struct NativeCodecTestObj
+{
+    int32_t Health = 42;
+    inline static float GlobalScale = 1.5f;
+    inline static int32_t ReadOnlyConst = 7;
+};
+} // namespace
+
+TE_TEST_CASE(CoreReflection, Reflection_NativeOffsetCodecsAndBatchIntern)
+{
+    using NativeObj = NativeCodecTestObj;
+
+    TEClass cls("NativeCodecTestObj", "", sizeof(NativeObj));
+    cls.ReserveProperties(3);
+    cls.AddProperty(TEProperty::MakeNative("Health", "Int", offsetof(NativeObj, Health), sizeof(int32_t),
+                                           &TEPropertyStringCodec<int32_t>::ToStringAt,
+                                           &TEPropertyStringCodec<int32_t>::FromStringAt));
+
+    TEProperty staticProp = TEProperty::MakeNative(
+        "GlobalScale", "Float", 0, sizeof(float), &TEPropertyStringCodec<float>::ToStringAt,
+        &TEPropertyStringCodec<float>::FromStringAt,
+        const_cast<void *>(static_cast<const void *>(&NativeObj::GlobalScale)));
+    staticProp.SetModifiers(TEMemberModifiers(TEAccessLevel::Public, true));
+    cls.AddProperty(TEMove(staticProp));
+
+    TEProperty roStatic = TEProperty::MakeNative(
+        "ReadOnlyConst", "Int", 0, sizeof(int32_t), &TEPropertyStringCodec<int32_t>::ToStringAt, nullptr,
+        const_cast<void *>(static_cast<const void *>(&NativeObj::ReadOnlyConst)));
+    roStatic.SetModifiers(TEMemberModifiers(TEAccessLevel::Public, true));
+    cls.AddProperty(TEMove(roStatic));
+
+    auto &reg = TEReflectionRegistry::Get();
+    reg.RegisterType(cls);
+
+    const TEClass *registered = reg.FindClass("NativeCodecTestObj");
+    TE_CHECK(registered != nullptr);
+    const TEProperty *hp = registered->FindProperty("Health");
+    const TEProperty *gs = registered->FindProperty("GlobalScale");
+    const TEProperty *ro = registered->FindProperty("ReadOnlyConst");
+    TE_CHECK(hp != nullptr && gs != nullptr && ro != nullptr);
+
+    // Batch-interned TypeIds resolved under RegisterType lock
+    TE_CHECK(hp->GetTypeId() != TE_INVALID_TYPE_ID);
+    TE_CHECK(gs->GetTypeId() != TE_INVALID_TYPE_ID);
+    TE_CHECK_EQ(hp->GetOffset(), offsetof(NativeObj, Health));
+    TE_CHECK_EQ(gs->GetOffset(), static_cast<size_t>(0));
+
+    NativeObj obj;
+    TE_CHECK_EQ(hp->ToString(&obj), TEString("42"));
+    TE_CHECK(hp->FromString(&obj, "99"));
+    TE_CHECK_EQ(obj.Health, 99);
+    TE_CHECK_EQ(hp->ToString(nullptr), TEString(""));
+    TE_CHECK(!hp->FromString(nullptr, "1"));
+
+    TE_CHECK(gs->ToString(nullptr).StartsWith("1.5"));
+    TE_CHECK(gs->FromString(nullptr, "3.0"));
+    TE_CHECK_EQ(NativeObj::GlobalScale, 3.0f);
+
+    TE_CHECK_EQ(ro->ToString(nullptr), TEString("7"));
+    TE_CHECK(!ro->FromString(nullptr, "10"));
+    TE_CHECK_EQ(NativeObj::ReadOnlyConst, 7);
+
+    reg.UnregisterClass("NativeCodecTestObj");
+    NativeObj::GlobalScale = 1.5f;
 }

@@ -185,7 +185,7 @@ TE_TEST_CASE(TScriptGraph, DynamicPaletteDiscoversReflectionHooksAndVariables)
     v.TypeName = "float";
     vars.Add(v);
 
-    auto palette = TScriptNodePalette::BuildPalette(vars, nullptr, "TComponent");
+    auto palette = TScriptNodePalette::BuildPalette(vars, nullptr, "");
     bool foundGetVar = false;
     bool foundSetVar = false;
     bool foundReflectedFn = false;
@@ -582,4 +582,49 @@ TE_TEST_CASE(TScriptGraph, TypeMismatchLiveCycleDuplicateEventAndBreakGuards)
         if (rep.Warnings[i].Contains("Break"))
             foundBreakWarn = true;
     TE_CHECK(foundBreakWarn);
+}
+
+TE_TEST_CASE(TScriptGraph, TScriptPalette_NestedCategoryAndExecSpecPins)
+{
+    auto &reg = TEReflectionRegistry::Get();
+
+    TEFunctionDesc pubFn;
+    pubFn.Name = "PaletteTest.DoWave";
+    pubFn.DisplayName = "Do Wave";
+    pubFn.Category = "Combat|Waves|Boss";
+    pubFn.ExecFlags = TEFuncExec_MultiOut | TEFuncExec_Async;
+    pubFn.Modifiers = TEMemberModifiers::Public(true);
+    pubFn.SetTooltip("Spawns boss wave asynchronously");
+    pubFn.SyncFlagsFromSpec();
+    reg.RegisterFunctionDesc(pubFn);
+
+    TEFunctionDesc privFn;
+    privFn.Name = "PaletteTest.Secret";
+    privFn.Modifiers = TEMemberModifiers::Private(true);
+    reg.RegisterFunctionDesc(privFn);
+
+    TEArray<DualViewVariable> vars;
+    auto palette = TScriptNodePalette::BuildPalette(vars, nullptr, "");
+
+    bool foundPub = false;
+    bool foundPriv = false;
+    for (size_t i = 0; i < palette.Num(); ++i)
+    {
+        if (palette[i].FactoryKey == "call:PaletteTest.DoWave")
+        {
+            foundPub = true;
+            TE_CHECK_EQ(palette[i].Category, "Reflected / Combat / Waves / Boss");
+            TE_CHECK(palette[i].Description.Contains("Spawns boss wave asynchronously"));
+            TE_CHECK(palette[i].Description.Contains("[Async]"));
+            TE_CHECK(palette[i].Description.Contains("[MultiOut]"));
+        }
+        if (palette[i].FactoryKey == "call:PaletteTest.Secret")
+            foundPriv = true;
+    }
+
+    TE_CHECK(foundPub);
+    TE_CHECK(!foundPriv);
+
+    reg.UnregisterFunction("PaletteTest.DoWave");
+    reg.UnregisterFunction("PaletteTest.Secret");
 }

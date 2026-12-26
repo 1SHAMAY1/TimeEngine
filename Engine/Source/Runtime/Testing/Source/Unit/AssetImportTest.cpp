@@ -15,7 +15,7 @@ TE_TEST_CASE(AssetImport, ExtensionValidation)
     TE_CHECK(pngEditor != nullptr);
     if (pngEditor)
     {
-        TE_CHECK_EQ(pngEditor->GetAssetType(), "Texture");
+        TE_CHECK_EQ(pngEditor->GetAssetType(), "Texture2D");
         TE_CHECK_EQ(pngEditor->GetImportTargetExtension(".png"), ".teasset");
     }
 

@@ -37,28 +37,41 @@ enum class ECursorLockMode : uint8_t
 TE_STRUCT()
 struct TE_API InputPolicy
 {
-    GENERATED_STRUCT_BODY(InputPolicy)
+    GENERATED_BODY(InputPolicy)
 
-    TE_PROPERTY(bool, AllowGameplayKeyboard, "Allow Gameplay Keyboard", true)
-    TE_PROPERTY(bool, AllowGameplayMouse, "Allow Gameplay Mouse", true)
-    TE_PROPERTY(bool, AllowEditorViewport, "Allow Editor Viewport", false)
-    TE_PROPERTY(bool, IgnoreMoveInput, "Ignore Move Input", false)
-    TE_PROPERTY(bool, IgnoreLookInput, "Ignore Look Input", false)
-    TE_PROPERTY(ECursorLockMode, CursorLockMode, "Cursor Lock Mode", ECursorLockMode::None)
-    TE_PROPERTY(bool, ShowCursor, "Show Cursor", true)
+    TE_PROPERTY(DisplayName = "Allow Gameplay Keyboard")
+    bool AllowGameplayKeyboard = true;
+    TE_PROPERTY(DisplayName = "Allow Gameplay Mouse")
+    bool AllowGameplayMouse = true;
+    TE_PROPERTY(DisplayName = "Allow Editor Viewport")
+    bool AllowEditorViewport = false;
+    TE_PROPERTY(DisplayName = "Ignore Move Input")
+    bool IgnoreMoveInput = false;
+    TE_PROPERTY(DisplayName = "Ignore Look Input")
+    bool IgnoreLookInput = false;
+    TE_PROPERTY(DisplayName = "Cursor Lock Mode")
+    ECursorLockMode CursorLockMode = ECursorLockMode::None;
+    TE_PROPERTY(DisplayName = "Show Cursor")
+    bool ShowCursor = true;
 };
 
 TE_STRUCT()
 struct TE_API InputSurface
 {
-    GENERATED_STRUCT_BODY(InputSurface)
+    GENERATED_BODY(InputSurface)
 
-    TE_PROPERTY(TEVector2, Min, "Min", TEVector2(0.0f, 0.0f))
-    TE_PROPERTY(TEVector2, Size, "Size", TEVector2(0.0f, 0.0f))
-    TE_PROPERTY(bool, IsHovered, "Is Hovered", false)
-    TE_PROPERTY(bool, IsFocused, "Is Focused", false)
-    TE_PROPERTY(bool, IsCaptured, "Is Captured", false)
-    TE_PROPERTY(bool, IsGameplayActive, "Is Gameplay Active", false)
+    TE_PROPERTY(DisplayName = "Min")
+    TEVector2 Min = TEVector2(0.0f, 0.0f);
+    TE_PROPERTY(DisplayName = "Size")
+    TEVector2 Size = TEVector2(0.0f, 0.0f);
+    TE_PROPERTY(DisplayName = "Is Hovered")
+    bool IsHovered = false;
+    TE_PROPERTY(DisplayName = "Is Focused")
+    bool IsFocused = false;
+    TE_PROPERTY(DisplayName = "Is Captured")
+    bool IsCaptured = false;
+    TE_PROPERTY(DisplayName = "Is Gameplay Active")
+    bool IsGameplayActive = false;
 
     TE_FUNCTION()
     bool IsValid() const { return Size.x > 0.0f && Size.y > 0.0f; }

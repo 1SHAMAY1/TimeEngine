@@ -1,136 +1,120 @@
 #pragma once
 
 #include "PreRequisites.h"
-#include "Asset.hpp"
 #include "GameplayUtils.hpp"
 #include "EngineTypes/TEMap.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "EngineTypes/TEArray.hpp"
-#include <cstdint>
 
-TE_CLASS()
-class TE_API SaveGame : public Asset
+// Pure-data SaveGame asset stored in AssetWorld ECS chunks or transient runtime slots.
+TE_STRUCT()
+struct TE_API SaveGame
 {
-public:
     GENERATED_BODY(SaveGame)
 
-    SaveGame();
-    SaveGame(const TEString &name);
-    virtual ~SaveGame() override = default;
-
-    // Asset Overrides
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override { return m_AssetTypeName; }
-    virtual const TEString &GetName() const override { return m_Name; }
-    virtual const TEString &GetHoverDescription() const override { return m_Description; }
-
-    virtual TEString GetDefaultIconPath() const override
-    {
-        return "Resources/Editor/Icons/Assets/Gameplay/SaveGameIcon.png";
-    }
-
-    virtual TERef<Asset> Clone() const override;
-    virtual bool LoadFromFile(const TEString &path) override;
-    virtual bool SaveToFile(const TEString &path);
-    virtual void OnContentBrowserCreate(const TEString &path) override;
-
-    // Save Game Header & Metadata
-    uint32_t Version = 1;
+    TE_PROPERTY(DisplayName = "Version")
+    uint32 Version = 1;
+    TE_PROPERTY(DisplayName = "Slot Name")
     TEString SlotName = "Slot0";
-    uint64_t Timestamp = 0;
-    float PlaytimeSeconds = 0.0f;
+    TE_PROPERTY(DisplayName = "Timestamp")
+    uint64 Timestamp = 0;
+    TE_PROPERTY(DisplayName = "Playtime Seconds")
+    float32 PlaytimeSeconds = 0.0f;
+    TE_PROPERTY(DisplayName = "Name")
+    TEString Name = "NewSaveGame";
+
+    TEString SerializedWorldState;
+    TEString SourceText = "// TimeEngine SaveGame Script\n"
+                          "class GameSaveData\n\n"
+                          "    on_save() {\n"
+                          "        SaveGame.CaptureWorldState()\n"
+                          "        TE_CORE_INFO(\"Saved game state.\")\n"
+                          "    }\n\n"
+                          "    on_load() {\n"
+                          "        SaveGame.RestoreWorldState()\n"
+                          "        TE_CORE_INFO(\"Loaded game state.\")\n"
+                          "    }\n";
+
+    TEMap<TEString, int64> IntData;
+    TEMap<TEString, float64> FloatData;
+    TEMap<TEString, TEString> StringData;
+    TEMap<TEString, bool> BoolData;
+
+    SaveGame();
+    explicit SaveGame(const TEString &name);
 
     // Fast Key-Value Data Stores
-    void SetInt(const TEString &key, int64_t value) { m_IntData[key] = value; }
-    int64_t GetInt(const TEString &key, int64_t defaultValue = 0) const
+    void SetInt(const TEString &key, int64 value) { IntData[key] = value; }
+    int64 GetInt(const TEString &key, int64 defaultValue = 0) const
     {
-        const int64_t *val = m_IntData.Find(key);
+        const int64 *val = IntData.Find(key);
         return val ? *val : defaultValue;
     }
-    bool HasInt(const TEString &key) const { return m_IntData.Contains(key); }
-    void RemoveInt(const TEString &key) { m_IntData.Remove(key); }
+    bool HasInt(const TEString &key) const { return IntData.Contains(key); }
+    void RemoveInt(const TEString &key) { IntData.Remove(key); }
 
-    void SetFloat(const TEString &key, double value) { m_FloatData[key] = value; }
-    double GetFloat(const TEString &key, double defaultValue = 0.0) const
+    void SetFloat(const TEString &key, float64 value) { FloatData[key] = value; }
+    float64 GetFloat(const TEString &key, float64 defaultValue = 0.0) const
     {
-        const double *val = m_FloatData.Find(key);
+        const float64 *val = FloatData.Find(key);
         return val ? *val : defaultValue;
     }
-    bool HasFloat(const TEString &key) const { return m_FloatData.Contains(key); }
-    void RemoveFloat(const TEString &key) { m_FloatData.Remove(key); }
+    bool HasFloat(const TEString &key) const { return FloatData.Contains(key); }
+    void RemoveFloat(const TEString &key) { FloatData.Remove(key); }
 
-    void SetString(const TEString &key, const TEString &value) { m_StringData[key] = value; }
+    void SetString(const TEString &key, const TEString &value) { StringData[key] = value; }
     TEString GetString(const TEString &key, const TEString &defaultValue = "") const
     {
-        const TEString *val = m_StringData.Find(key);
+        const TEString *val = StringData.Find(key);
         return val ? *val : defaultValue;
     }
-    bool HasString(const TEString &key) const { return m_StringData.Contains(key); }
-    void RemoveString(const TEString &key) { m_StringData.Remove(key); }
+    bool HasString(const TEString &key) const { return StringData.Contains(key); }
+    void RemoveString(const TEString &key) { StringData.Remove(key); }
 
-    void SetBool(const TEString &key, bool value) { m_BoolData[key] = value; }
+    void SetBool(const TEString &key, bool value) { BoolData[key] = value; }
     bool GetBool(const TEString &key, bool defaultValue = false) const
     {
-        const bool *val = m_BoolData.Find(key);
+        const bool *val = BoolData.Find(key);
         return val ? *val : defaultValue;
     }
-    bool HasBool(const TEString &key) const { return m_BoolData.Contains(key); }
-    void RemoveBool(const TEString &key) { m_BoolData.Remove(key); }
+    bool HasBool(const TEString &key) const { return BoolData.Contains(key); }
+    void RemoveBool(const TEString &key) { BoolData.Remove(key); }
 
     // Serialized ECS Scene Snapshot payload
-    void SetSerializedWorldState(const TEString &worldState) { m_SerializedWorldState = worldState; }
-    const TEString &GetSerializedWorldState() const { return m_SerializedWorldState; }
+    void SetSerializedWorldState(const TEString &worldState) { SerializedWorldState = worldState; }
+    const TEString &GetSerializedWorldState() const { return SerializedWorldState; }
 
     // Embedded TScript logic for save/load hooks
-    const TEString &GetSourceText() const { return m_SourceText; }
-    void SetSourceText(const TEString &sourceText) { m_SourceText = sourceText; }
+    const TEString &GetSourceText() const { return SourceText; }
+    void SetSourceText(const TEString &sourceText) { SourceText = sourceText; }
 
-    const TEMap<TEString, int64_t> &GetAllInts() const { return m_IntData; }
-    TEMap<TEString, int64_t> &GetAllInts() { return m_IntData; }
+    const TEMap<TEString, int64> &GetAllInts() const { return IntData; }
+    TEMap<TEString, int64> &GetAllInts() { return IntData; }
 
-    const TEMap<TEString, double> &GetAllFloats() const { return m_FloatData; }
-    TEMap<TEString, double> &GetAllFloats() { return m_FloatData; }
+    const TEMap<TEString, float64> &GetAllFloats() const { return FloatData; }
+    TEMap<TEString, float64> &GetAllFloats() { return FloatData; }
 
-    const TEMap<TEString, TEString> &GetAllStrings() const { return m_StringData; }
-    TEMap<TEString, TEString> &GetAllStrings() { return m_StringData; }
+    const TEMap<TEString, TEString> &GetAllStrings() const { return StringData; }
+    TEMap<TEString, TEString> &GetAllStrings() { return StringData; }
 
-    const TEMap<TEString, bool> &GetAllBools() const { return m_BoolData; }
-    TEMap<TEString, bool> &GetAllBools() { return m_BoolData; }
+    const TEMap<TEString, bool> &GetAllBools() const { return BoolData; }
+    TEMap<TEString, bool> &GetAllBools() { return BoolData; }
 
     void Clear()
     {
-        m_IntData.Clear();
-        m_FloatData.Clear();
-        m_StringData.Clear();
-        m_BoolData.Clear();
-        m_SerializedWorldState = "";
+        IntData.Clear();
+        FloatData.Clear();
+        StringData.Clear();
+        BoolData.Clear();
+        SerializedWorldState = "";
         PlaytimeSeconds = 0.0f;
         Timestamp = 0;
     }
 
-    void SetName(const TEString &name) { m_Name = name; }
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
+    bool LoadFromFile(const TEString &path) { return LoadFromFile(*this, path); }
+    bool SaveToFile(const TEString &path) { return SaveToFile(*this, path); }
 
-protected:
-    AssetHandle m_Handle = 0;
-    TEString m_Name = "NewSaveGame";
-    TEString m_AssetTypeName = "SaveGame";
-    TEString m_Description = "TimeEngine runtime game state save asset";
-
-    TEMap<TEString, int64_t> m_IntData;
-    TEMap<TEString, double> m_FloatData;
-    TEMap<TEString, TEString> m_StringData;
-    TEMap<TEString, bool> m_BoolData;
-
-    TEString m_SerializedWorldState;
-    TEString m_SourceText = "// TimeEngine SaveGame Script\n"
-                            "class GameSaveData : SaveGame\n\n"
-                            "    on_save() {\n"
-                            "        SaveGame.CaptureWorldState()\n"
-                            "        TE_CORE_INFO(\"Saved game state.\")\n"
-                            "    }\n\n"
-                            "    on_load() {\n"
-                            "        SaveGame.RestoreWorldState()\n"
-                            "        TE_CORE_INFO(\"Loaded game state.\")\n"
-                            "    }\n";
+    static bool LoadFromFile(SaveGame &outAsset, const TEString &path);
+    static bool SaveToFile(SaveGame &asset, const TEString &path);
+    static bool SaveToFile(const SaveGame &asset, const TEString &path);
 };

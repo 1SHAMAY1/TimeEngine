@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Asset.hpp"
+#include "PreRequisites.h"
 #include "AssetComponentContainer.hpp"
 #include "DataAsset.hpp"
 #include "UIDPIScaler.hpp"
@@ -49,31 +49,23 @@ struct UIWidgetNodeDef
 };
 
 TE_CLASS()
-class TE_API UIAsset : public Asset
+class TE_API UIAsset
 {
 public:
     GENERATED_BODY(UIAsset)
 
     UIAsset();
-    UIAsset(const TEString &name);
-    virtual ~UIAsset() override = default;
+    explicit UIAsset(const TEString &name);
+    virtual ~UIAsset() = default;
 
     void EnsureDefaultComponents();
 
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override { return m_AssetTypeName; }
-    virtual const TEString &GetName() const override { return m_Name; }
-    virtual const TEString &GetHoverDescription() const override { return m_Description; }
-
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/2D/UIAssetIcon.png"; }
-
-    virtual TERef<Asset> Clone() const override;
-    virtual bool LoadFromFile(const TEString &path) override;
-    virtual bool SaveToFile(const TEString &path) override;
-    virtual void OnContentBrowserCreate(const TEString &path) override;
-
+    const TEString &GetName() const { return m_Name; }
     void SetName(const TEString &name) { m_Name = name; }
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
+
+    bool LoadFromFile(const TEString &path);
+    bool SaveToFile(const TEString &path);
+    static void CreateDefaultOnDisk(const TEString &path);
 
     const TEArray<UIWidgetNodeDef> &GetNodes() const { return m_Nodes; }
     TEArray<UIWidgetNodeDef> &GetNodesMutable() { return m_Nodes; }
@@ -131,10 +123,7 @@ public:
     EUIDPIScaleRule m_DPIScaleRule = EUIDPIScaleRule::ShortestSide;
 
 private:
-    AssetHandle m_Handle = 0;
     TEString m_Name = "NewUIAsset";
-    TEString m_AssetTypeName = "UIAsset";
-    TEString m_Description = "TimeEngine UI Layout Asset";
     TEArray<UIWidgetNodeDef> m_Nodes;
     TEArray<UIAssetVariableDef> m_Variables;
     TEArray<UIAssetViewModelRef> m_AttachedViewModels;

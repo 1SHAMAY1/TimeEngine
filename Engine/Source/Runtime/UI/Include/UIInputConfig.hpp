@@ -14,14 +14,20 @@ enum class EUIInputMode : uint8
 TE_STRUCT()
 struct TE_API UIInputConfig
 {
-    GENERATED_STRUCT_BODY(UIInputConfig)
+    GENERATED_BODY(UIInputConfig)
 
-    TE_PROPERTY(EUIInputMode, InputMode, "Input Mode", EUIInputMode::GameAndUI)
-    TE_PROPERTY(ECursorLockMode, CursorLockMode, "Cursor Lock Mode", ECursorLockMode::None)
-    TE_PROPERTY(bool, ShowCursor, "Show Cursor", true)
-    TE_PROPERTY(bool, IgnoreMoveInput, "Ignore Move Input", false)
-    TE_PROPERTY(bool, IgnoreLookInput, "Ignore Look Input", false)
-    TE_PROPERTY(bool, HasExplicitConfig, "Has Explicit Config", false)
+    TE_PROPERTY(DisplayName = "Input Mode")
+    EUIInputMode InputMode = EUIInputMode::GameAndUI;
+    TE_PROPERTY(DisplayName = "Cursor Lock Mode")
+    ECursorLockMode CursorLockMode = ECursorLockMode::None;
+    TE_PROPERTY(DisplayName = "Show Cursor")
+    bool ShowCursor = true;
+    TE_PROPERTY(DisplayName = "Ignore Move Input")
+    bool IgnoreMoveInput = false;
+    TE_PROPERTY(DisplayName = "Ignore Look Input")
+    bool IgnoreLookInput = false;
+    TE_PROPERTY(DisplayName = "Has Explicit Config")
+    bool HasExplicitConfig = false;
 
     static UIInputConfig MakeGameOnly(ECursorLockMode lockMode = ECursorLockMode::Locked, bool showCursor = false)
     {

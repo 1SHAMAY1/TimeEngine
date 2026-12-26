@@ -1,11 +1,10 @@
 #include "PreRequisites.h"
 #include "InputComponent.hpp"
-#include "InputSystem.hpp"
 
-InputComponent::InputComponent() {}
+InputComponent::InputComponent() = default;
 
-InputComponent::~InputComponent() { OnDetach(); }
+InputComponent::~InputComponent() = default;
 
-void InputComponent::OnAttach() { InputSystem::Get().RegisterComponent(this); }
+void InputComponent::OnAttach() {}
 
-void InputComponent::OnDetach() { InputSystem::Get().UnregisterComponent(this); }
+void InputComponent::OnDetach() {}

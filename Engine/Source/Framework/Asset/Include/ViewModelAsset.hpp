@@ -1,10 +1,11 @@
 #pragma once
 
-#include "Asset.hpp"
+#include "PreRequisites.h"
 #include "DataAsset.hpp"
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "EngineTypes/SmartPointers.hpp"
+#include "Reflection/TEReflection.hpp"
 
 class TEViewModel;
 
@@ -12,58 +13,77 @@ struct ViewModelFieldDef
 {
     TEString Name = "NewField";
     DataPropertyValue Value;
-    TEString ComputedExpr = ""; // Optional TScript/expression description
+    TEString ComputedExpr = "";       // Optional TScript/expression description
+    TEScope<TEPropertySpec> RareSpec; // Lazy 8-byte cold metadata (nullptr until customized)
+
+    ViewModelFieldDef() = default;
+    ViewModelFieldDef(const ViewModelFieldDef &other)
+        : Name(other.Name), Value(other.Value), ComputedExpr(other.ComputedExpr)
+    {
+        if (other.RareSpec)
+            RareSpec = CreateScope<TEPropertySpec>(*other.RareSpec);
+    }
+    ViewModelFieldDef &operator=(const ViewModelFieldDef &other)
+    {
+        if (this == &other)
+            return *this;
+        Name = other.Name;
+        Value = other.Value;
+        ComputedExpr = other.ComputedExpr;
+        if (other.RareSpec)
+            RareSpec = CreateScope<TEPropertySpec>(*other.RareSpec);
+        else
+            RareSpec.Reset();
+        return *this;
+    }
+    ViewModelFieldDef(ViewModelFieldDef &&) noexcept = default;
+    ViewModelFieldDef &operator=(ViewModelFieldDef &&) noexcept = default;
+
+    TEPropertySpec &EnsureSpec()
+    {
+        if (!RareSpec)
+            RareSpec = CreateScope<TEPropertySpec>();
+        return *RareSpec;
+    }
+    void TrimSpecIfDefault()
+    {
+        if (RareSpec && RareSpec->IsDefault())
+            RareSpec.Reset();
+    }
 };
 
 /**
- * Designer-authored reusable ViewModel Asset (.teasset).
+ * Pure-data designer-authored reusable ViewModel Asset (.teasset) stored in AssetWorld ECS chunks.
  * Holds typed fields (DataPropertyValue — all engine types, structs, enums, asset refs)
  * that can be attached to 1 or many UIAsset (.teasset) files without writing C++.
  */
-TE_CLASS()
-class TE_API ViewModelAsset : public Asset
+TE_STRUCT()
+struct TE_API ViewModelAsset
 {
-public:
     GENERATED_BODY(ViewModelAsset)
 
-    ViewModelAsset();
-    ViewModelAsset(const TEString &name);
-    virtual ~ViewModelAsset() override = default;
+    TE_PROPERTY(DisplayName = "Name")
+    TEString Name = "NewViewModel";
 
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override { return m_AssetTypeName; }
-    virtual const TEString &GetName() const override { return m_Name; }
-    virtual const TEString &GetHoverDescription() const override { return m_Description; }
+    TEArray<ViewModelFieldDef> Fields;
 
-    virtual TEString GetDefaultIconPath() const override
-    {
-        return "Resources/Editor/Icons/Assets/Data/DataAssetIcon.png";
-    }
+    ViewModelAsset() = default;
+    explicit ViewModelAsset(const TEString &name) : Name(name) {}
 
-    virtual TERef<Asset> Clone() const override;
-    virtual bool LoadFromFile(const TEString &path) override;
-    virtual bool SaveToFile(const TEString &path) override;
-    virtual void OnContentBrowserCreate(const TEString &path) override;
+    const TEString &GetName() const { return Name; }
+    void SetName(const TEString &name) { Name = name; }
 
-    void SetName(const TEString &name) { m_Name = name; }
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
+    TEArray<ViewModelFieldDef> &GetFieldsMutable() { return Fields; }
+    const TEArray<ViewModelFieldDef> &GetFields() const { return Fields; }
+    void AddField(const ViewModelFieldDef &field) { Fields.Add(field); }
+    void ClearFields() { Fields.Clear(); }
 
-    TEArray<ViewModelFieldDef> &GetFieldsMutable() { return m_Fields; }
-    const TEArray<ViewModelFieldDef> &GetFields() const { return m_Fields; }
-    void AddField(const ViewModelFieldDef &field) { m_Fields.Add(field); }
-    void ClearFields() { m_Fields.Clear(); }
+    bool LoadFromFile(const TEString &path) { return LoadFromFile(*this, path); }
+    bool SaveToFile(const TEString &path) const { return SaveToFile(*this, path); }
 
-    /**
-     * Instantiates a live TEViewModel seeded with all default field values from this ViewModelAsset (.teasset).
-     */
     TERef<TEViewModel> CreateRuntimeViewModel() const;
 
     static TERef<TEViewModel> CreateFromPath(const TEString &assetPath);
-
-private:
-    AssetHandle m_Handle = 0;
-    TEString m_Name = "NewViewModel";
-    TEString m_AssetTypeName = "ViewModelAsset";
-    TEString m_Description = "TimeEngine Reusable MVVM ViewModel Asset (.teasset)";
-    TEArray<ViewModelFieldDef> m_Fields;
+    static bool LoadFromFile(ViewModelAsset &outAsset, const TEString &path);
+    static bool SaveToFile(const ViewModelAsset &asset, const TEString &path);
 };

@@ -15,7 +15,7 @@
 TE_TEST_CASE(TScriptIDE, ParserDiagnosticsForInvalidClassAndBareIdentifier)
 {
     // 1. Invalid class-body token ('sada')
-    TEString badClassBody = "class TestComp : TComponent\n"
+    TEString badClassBody = "class TestComp\n"
                             "    on_ready() {\n"
                             "    }\n"
                             "    sada\n";
@@ -27,7 +27,7 @@ TE_TEST_CASE(TScriptIDE, ParserDiagnosticsForInvalidClassAndBareIdentifier)
     TE_CHECK(!diags1[0].Message.IsEmpty());
 
     // 2. Bare identifier inside function ('asd')
-    TEString badStmt = "class TestComp : TComponent\n"
+    TEString badStmt = "class TestComp\n"
                        "    on_update(float dt) {\n"
                        "        asd\n"
                        "    }\n";
@@ -38,7 +38,7 @@ TE_TEST_CASE(TScriptIDE, ParserDiagnosticsForInvalidClassAndBareIdentifier)
     TE_CHECK(!diags2[0].Suggestion.IsEmpty());
 
     // 3. Valid custom typed & untyped methods
-    TEString validScript = "class TestComp : TComponent\n"
+    TEString validScript = "class TestComp\n"
                            "    on_ready() {\n"
                            "        my_helper()\n"
                            "    }\n"
@@ -55,7 +55,7 @@ TE_TEST_CASE(TScriptIDE, AutoCompleteLocalReflectionAndComponents)
     TEReflectionRegistry::Get().RegisterFunction("TestAPI.Ping", [](void *, TESpan<const TScriptValue>) -> TScriptValue
                                                  { return TScriptValue(); });
 
-    TEString source = "class TestComp : TComponent\n"
+    TEString source = "class TestComp\n"
                       "    float moveSpeed = 10.0\n"
                       "    void my_custom_fn(int count)\n"
                       "    {\n"
@@ -100,8 +100,7 @@ TE_TEST_CASE(TScriptIDE, AutoCompleteLocalReflectionAndComponents)
     }
     TE_CHECK(foundApi);
 
-    // ComponentRegistry type recognition in highlighter
-    ComponentRegistry::Get().RegisterComponent<TransformComponent>("TransformComponent", "Transform");
+    // ComponentRegistry type recognition in highlighter (TransformComponent registered by TEHT)
     TE_CHECK(TScriptSyntaxHighlighter::IsType("TransformComponent"));
     TE_CHECK(TScriptSyntaxHighlighter::IsGlobalAPI("TestAPI"));
 }
@@ -228,7 +227,7 @@ TE_TEST_CASE(TScriptIDE, ReflectionRegistryConcurrentPluginOwnershipIsolation)
 
 TE_TEST_CASE(TScriptIDE, ValidateSourceAndEditorTemplates)
 {
-    TEString gameManagerTemplate = "class GameRuleManager : TComponent\n\n"
+    TEString gameManagerTemplate = "class GameRuleManager\n\n"
                                    "    on_ready() {\n"
                                    "        TE_CORE_INFO(\"Game Manager initialized.\");\n"
                                    "    }\n";
@@ -237,7 +236,7 @@ TE_TEST_CASE(TScriptIDE, ValidateSourceAndEditorTemplates)
     TE_CHECK(TScriptParser::ValidateSource(gameManagerTemplate, &gmDiag, &gmProgram));
     TE_CHECK_EQ(gmProgram.classes.Num(), (size_t)1);
 
-    TEString playerTemplate = "class PlayerController : TComponent\n\n"
+    TEString playerTemplate = "class PlayerController\n\n"
                               "    on_ready() {\n"
                               "        TE_CORE_INFO(\"Player ready.\");\n"
                               "    }\n\n"
@@ -251,7 +250,7 @@ TE_TEST_CASE(TScriptIDE, ValidateSourceAndEditorTemplates)
 
 TE_TEST_CASE(TScriptIDE, ClassBodyAccessRegionKeywords)
 {
-    TEString scriptWithSections = "class SectionedComp : TComponent\n"
+    TEString scriptWithSections = "class SectionedComp\n"
                                   "    public:\n"
                                   "    float speed = 5.0\n"
                                   "    private:\n"
@@ -371,7 +370,8 @@ TE_TEST_CASE(TScriptIDE, PerClassBindingVisibilityAndStaticCalls)
             static_cast<NativeTestActor *>(inst)->PublicHealth = s.ToFloat();
             return true;
         },
-        TEContainerKind::Single, "100.0", TEProp_EditAnywhere | TEProp_ScriptReadWrite | TEProp_Public));
+        TEContainerKind::Single, "100.0", TEProp_EditAnywhere | TEProp_ScriptReadWrite, "", "",
+        TEMemberModifiers::Public()));
     nativeCls.AddProperty(TEProperty(
         "ProtectedArmor", "Float", offsetof(NativeTestActor, ProtectedArmor), sizeof(float),
         [](const void *inst) -> TEString
@@ -381,7 +381,8 @@ TE_TEST_CASE(TScriptIDE, PerClassBindingVisibilityAndStaticCalls)
             static_cast<NativeTestActor *>(inst)->ProtectedArmor = s.ToFloat();
             return true;
         },
-        TEContainerKind::Single, "25.0", TEProp_EditAnywhere | TEProp_ScriptReadWrite | TEProp_Protected));
+        TEContainerKind::Single, "25.0", TEProp_EditAnywhere | TEProp_ScriptReadWrite, "", "",
+        TEMemberModifiers::Protected()));
     nativeCls.AddProperty(TEProperty(
         "PrivateSecret", "Float", offsetof(NativeTestActor, PrivateSecret), sizeof(float),
         [](const void *inst) -> TEString
@@ -391,11 +392,13 @@ TE_TEST_CASE(TScriptIDE, PerClassBindingVisibilityAndStaticCalls)
             static_cast<NativeTestActor *>(inst)->PrivateSecret = s.ToFloat();
             return true;
         },
-        TEContainerKind::Single, "999.0", TEProp_Private));
+        TEContainerKind::Single, "999.0", TEProp_EditAnywhere | TEProp_ScriptReadWrite, "", "",
+        TEMemberModifiers::Private()));
 
     TEFunctionDesc addScoreFn;
     addScoreFn.Name = "AddScore";
-    addScoreFn.Flags = TEFunc_ScriptCallable | TEFunc_Public;
+    addScoreFn.Flags = TEFunc_ScriptCallable;
+    addScoreFn.Modifiers = TEMemberModifiers::Public();
     addScoreFn.Thunk = [](void *inst, TESpan<const TScriptValue> args) -> TScriptValue
     {
         auto *actor = static_cast<NativeTestActor *>(inst);
@@ -407,14 +410,16 @@ TE_TEST_CASE(TScriptIDE, PerClassBindingVisibilityAndStaticCalls)
 
     TEFunctionDesc privateHelperFn;
     privateHelperFn.Name = "PrivateHelper";
-    privateHelperFn.Flags = TEFunc_ScriptCallable | TEFunc_Private;
+    privateHelperFn.Flags = TEFunc_ScriptCallable;
+    privateHelperFn.Modifiers = TEMemberModifiers::Private();
     privateHelperFn.Thunk = [](void *, TESpan<const TScriptValue>) -> TScriptValue
     { return TScriptValue::Number(777.0); };
     nativeCls.AddMethod(privateHelperFn);
 
     TEFunctionDesc staticDoubleFn;
     staticDoubleFn.Name = "StaticDouble";
-    staticDoubleFn.Flags = TEFunc_ScriptCallable | TEFunc_Static | TEFunc_Public;
+    staticDoubleFn.Flags = TEFunc_ScriptCallable;
+    staticDoubleFn.Modifiers = TEMemberModifiers::Public(true);
     staticDoubleFn.Thunk = [](void *, TESpan<const TScriptValue> args) -> TScriptValue
     { return TScriptValue::Number(args.size() >= 1 ? args[0].AsNumber() * 2.0 : 0.0); };
     nativeCls.AddMethod(staticDoubleFn);
@@ -465,4 +470,119 @@ TE_TEST_CASE(TScriptIDE, PerClassBindingVisibilityAndStaticCalls)
     TE_CHECK_EQ(interp.GetPropertyValue("t").AsNumber(), 21.0);
 
     TScriptReflectionSync::UnregisterAsset("temp://derived_actor.teasset");
+}
+
+TE_TEST_CASE(TScriptIDE, TScript_StaticPropertiesAndAccessModifiers)
+{
+    static float s_Gravity = 9.8f;
+    static float s_PrivateKey = 42.0f;
+    static float s_ConstMax = 100.0f;
+    s_Gravity = 9.8f;
+    s_PrivateKey = 42.0f;
+
+    auto &reg = TEReflectionRegistry::Get();
+    TEClass physCls("StaticTestPhysics", "", 0);
+    physCls.AddProperty(TEProperty(
+        "Gravity", "Float", 0, sizeof(float),
+        [](const void *) -> TEString { return TEString::FromFloat(s_Gravity); },
+        [](void *, const TEString &s) -> bool
+        {
+            s_Gravity = s.ToFloat();
+            return true;
+        },
+        TEContainerKind::Single, "9.8", TEProp_EditAnywhere | TEProp_ScriptReadWrite, "", "",
+        TEMemberModifiers::Public(true)));
+    physCls.AddProperty(TEProperty(
+        "PrivateKey", "Float", 0, sizeof(float),
+        [](const void *) -> TEString { return TEString::FromFloat(s_PrivateKey); },
+        [](void *, const TEString &s) -> bool
+        {
+            s_PrivateKey = s.ToFloat();
+            return true;
+        },
+        TEContainerKind::Single, "42.0", TEProp_EditAnywhere | TEProp_ScriptReadWrite, "", "",
+        TEMemberModifiers::Private(true)));
+    physCls.AddProperty(TEProperty(
+        "MaxSpeed", "Float", 0, sizeof(float),
+        [](const void *) -> TEString { return TEString::FromFloat(s_ConstMax); },
+        [](void *, const TEString &) -> bool { return false; }, TEContainerKind::Single, "100.0",
+        TEProp_ReadOnly | TEProp_ScriptReadOnly, "", "", TEMemberModifiers::Public(true)));
+    reg.RegisterType(physCls);
+
+    TEString scriptSrc = "class StaticUser\n"
+                         "    public:\n"
+                         "    static float LocalCount = 3.0\n"
+                         "    on_ready() {\n"
+                         "        float g0 = StaticTestPhysics.Gravity\n"
+                         "        StaticTestPhysics.Gravity = 20.0\n"
+                         "        float pk = StaticTestPhysics.PrivateKey\n"
+                         "        StaticTestPhysics.PrivateKey = 1.0\n"
+                         "        StaticTestPhysics.MaxSpeed = 999.0\n"
+                         "    }\n";
+
+    TScriptProgram prog;
+    TScriptDiagnostic diag;
+    TE_CHECK(TScriptParser::ValidateSource(scriptSrc, &diag, &prog));
+    TScriptReflectionSync::RegisterProgram(prog, "temp://static_user.teasset");
+
+    const TEClass *synced = reg.FindClass("StaticUser");
+    TE_CHECK(synced != nullptr);
+    if (synced)
+    {
+        const TEProperty *localCount = synced->FindProperty("LocalCount");
+        TE_CHECK(localCount != nullptr && localCount->IsStatic() && localCount->IsPublic());
+    }
+
+    TScriptInterpreter interp;
+    interp.LoadProgram(prog);
+    interp.DispatchReady();
+
+    TE_CHECK(Abs(interp.GetPropertyValue("g0").AsNumber() - 9.8) < 0.01);
+    TE_CHECK(Abs(s_Gravity - 20.0f) < 0.01f);
+    TE_CHECK(interp.GetPropertyValue("pk").IsNil());
+    TE_CHECK(Abs(s_PrivateKey - 42.0f) < 0.01f);
+    TE_CHECK(Abs(s_ConstMax - 100.0f) < 0.01f);
+
+    TScriptReflectionSync::UnregisterAsset("temp://static_user.teasset");
+    reg.UnregisterClass("StaticTestPhysics");
+}
+
+TE_TEST_CASE(TScriptIDE, TScript_FunctionAttributeSpecifiersAndSyntaxErrors)
+{
+    TScriptDiagnostic diag;
+    TScriptProgram prog;
+
+    TEString validSrc =
+        "class SpecActor\n"
+        "    public:\n"
+        "    #[Category = \"Combat|Actions\", DisplayName = \"Fire Weapon\", Tooltip = \"Fires on server\", Server, Reliable]\n"
+        "    void ServerFire() {}\n"
+        "    #[MultiOut, Async, ServerOnly]\n"
+        "    void RunWave() {}\n";
+    TE_CHECK(TScriptParser::ValidateSource(validSrc, &diag, &prog));
+    TScriptReflectionSync::RegisterProgram(prog, "temp://spec_actor.teasset");
+
+    const TEClass *cls = TEReflectionRegistry::Get().FindClass("SpecActor");
+    TE_CHECK(cls != nullptr);
+    if (cls)
+    {
+        const TEFunctionDesc *fire = cls->FindMethod("ServerFire");
+        TE_CHECK(fire != nullptr);
+        if (fire)
+        {
+            TE_CHECK_EQ(fire->Category, "Combat|Actions");
+            TE_CHECK_EQ(fire->DisplayName, "Fire Weapon");
+            TE_CHECK_EQ(fire->GetTooltip(), "Fires on server");
+            TE_CHECK(fire->Net.IsServer() && fire->Net.IsReliable());
+        }
+        const TEFunctionDesc *wave = cls->FindMethod("RunWave");
+        TE_CHECK(wave != nullptr && wave->IsMultiOut() && wave->IsAsync() && wave->IsServerOnly());
+    }
+    TScriptReflectionSync::UnregisterAsset("temp://spec_actor.teasset");
+
+    // Syntax errors: access/static inside #[...], MultiOut+RPC, ServerOnly+Client
+    TE_CHECK(!TScriptParser::ValidateSource("class E1\n #[Public]\n void F() {}\n", &diag));
+    TE_CHECK(!TScriptParser::ValidateSource("class E2\n #[Static]\n void F() {}\n", &diag));
+    TE_CHECK(!TScriptParser::ValidateSource("class E3\n #[MultiOut, Server]\n void F() {}\n", &diag));
+    TE_CHECK(!TScriptParser::ValidateSource("class E4\n #[ServerOnly, Client]\n void F() {}\n", &diag));
 }

@@ -149,28 +149,6 @@ void AssetRegistry::InvalidateAssetType(const TEString &path)
     GetPathToAssetType().Remove(path.LexicallyNormal());
 }
 
-bool AssetRegistry::AreAssetTypesEquivalent(const TEString &typeA, const TEString &typeB)
-{
-    if (typeA.IsEmpty() || typeB.IsEmpty())
-        return false;
-
-    if (typeA.Equals(typeB, ESearchCase::IgnoreCase))
-        return true;
-    if ((typeA + "Asset").Equals(typeB, ESearchCase::IgnoreCase))
-        return true;
-    if (typeA.Equals(typeB + "Asset", ESearchCase::IgnoreCase))
-        return true;
-
-    auto isPair = [&](const char *x, const char *y) -> bool
-    {
-        return (typeA.Equals(x, ESearchCase::IgnoreCase) && typeB.Equals(y, ESearchCase::IgnoreCase)) ||
-               (typeA.Equals(y, ESearchCase::IgnoreCase) && typeB.Equals(x, ESearchCase::IgnoreCase));
-    };
-
-    return isPair("Texture2D", "Texture") || isPair("AudioClip", "Audio") ||
-           isPair("FlipBook", "FlipBookAnimation") || isPair("AnimStateMachine", "AnimationStateMachine");
-}
-
 bool AssetRegistry::MatchesAssetType(const TEString &path, const TEString &expectedType)
 {
     if (expectedType.IsEmpty() || expectedType == "Asset" || expectedType == "Any")
@@ -180,7 +158,16 @@ bool AssetRegistry::MatchesAssetType(const TEString &path, const TEString &expec
     if (detected.IsEmpty())
         return false;
 
-    return AreAssetTypesEquivalent(detected, expectedType);
+    if (detected.Equals(expectedType, ESearchCase::IgnoreCase))
+        return true;
+
+    auto stripAssetSuffix = [](const TEString &s) -> TEString
+    {
+        if (s.Length() > 5 && s.EndsWith("Asset"))
+            return s.Left(s.Length() - 5);
+        return s;
+    };
+    return stripAssetSuffix(detected).Equals(stripAssetSuffix(expectedType), ESearchCase::IgnoreCase);
 }
 
 TEArray<TEPair<AssetHandle, TEString>> AssetRegistry::GetAssetsByType(const TEString &reflectedTypeName)

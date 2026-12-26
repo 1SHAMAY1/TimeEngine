@@ -2,23 +2,16 @@
 #include "TEStringTable.hpp"
 #include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-
-TE_REGISTER_ASSET(TEStringTable);
 
 TEStringTable::TEStringTable() {}
 
 TEStringTable::TEStringTable(const TEString &name, const TEString &defaultCulture)
     : m_Name(name), m_DefaultCulture(defaultCulture)
 {
-}
-
-TERef<Asset> TEStringTable::Clone() const
-{
-    auto copy = CreateRef<TEStringTable>(m_Name, m_DefaultCulture);
-    copy->m_Entries = m_Entries;
-    return copy;
 }
 
 bool TEStringTable::LoadFromFile(const TEString &path)
@@ -29,7 +22,6 @@ bool TEStringTable::LoadFromFile(const TEString &path)
         return false;
     }
 
-    m_Handle = AssetRegistry::RegisterPath(path);
     m_Entries.Clear();
 
     bool success = TEFileSystem::ForEachLine(path,
@@ -90,10 +82,10 @@ bool TEStringTable::SaveToFile(const TEString &path)
     return true;
 }
 
-void TEStringTable::OnContentBrowserCreate(const TEString &path)
+void TEStringTable::CreateDefaultOnDisk(const TEString &path)
 {
-    m_Name = path.GetStem();
-    SaveToFile(path);
+    TEStringTable table(path.GetStem());
+    table.SaveToFile(path);
 }
 
 TEArray<TEString> TEStringTable::GetRowNames() const
@@ -248,3 +240,58 @@ bool TEStringTable::ImportFromSource(const TEString &sourceFilePath, const Asset
     }
     return SaveToFile(destinationAssetPath);
 }
+
+static AssetTypeDescriptor MakeStringTableAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "StringTable";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<TEStringTable>>();
+    desc.SupportedImportExts = {".csv"};
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Data/StringTableIcon.png";
+    desc.DefaultHoverDescription = "TimeEngine multi-culture localization string table";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto table = CreateRef<TEStringTable>();
+        if (!table->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<TEStringTable>(h, table);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto table = w.GetPayloadRef<TEStringTable>(h);
+        return table && table->SaveToFile(path);
+    };
+    desc.ImportFn = [](AssetWorld &, const TEString &srcPath, const AssetImportConfig &config,
+                       const TEString &dstPath) -> bool
+    {
+        TEStringTable table;
+        return table.ImportFromSource(srcPath, config, dstPath);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcTable = w.GetPayloadRef<TEStringTable>(src);
+        if (!srcTable)
+            return false;
+        auto copy = CreateRef<TEStringTable>(srcTable->GetName(), srcTable->GetDefaultCulture());
+        copy->GetAllEntries() = srcTable->GetAllEntries();
+        w.SetPayloadRef<TEStringTable>(dst, copy);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto table = CreateRef<TEStringTable>(name.IsEmpty() ? "NewStringTable" : name);
+        w.SetPayloadRef<TEStringTable>(h, table);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    {
+        TEStringTable::CreateDefaultOnDisk(path);
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(StringTable, MakeStringTableAssetDescriptor())

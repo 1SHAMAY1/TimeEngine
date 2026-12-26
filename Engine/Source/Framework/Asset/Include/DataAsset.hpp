@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Asset.hpp"
+#include "PreRequisites.h"
 #include "GameplayUtils.hpp"
 #include "TEColor.hpp"
 #include "MathUtils.hpp"
@@ -196,34 +196,23 @@ inline const TEString &DataPropertyValue::GetKeyTypeName() const
 inline void DataPropertyValue::SetKeyTypeName(const TEString &keyType) { EnsureComplex().KeyTypeName = keyType; }
 
 TE_CLASS()
-class TE_API DataAsset : public Asset
+class TE_API DataAsset
 {
 public:
     GENERATED_BODY(DataAsset)
 
     DataAsset();
-    DataAsset(const TEString &name, const TEString &typeName = "DataAsset");
+    explicit DataAsset(const TEString &name, const TEString &typeName = "DataAsset");
     virtual ~DataAsset() = default;
 
-    // Asset Interface Overrides
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override { return m_AssetTypeName; }
-    virtual const TEString &GetName() const override { return m_Name; }
-    virtual const TEString &GetHoverDescription() const override { return m_Description; }
+    const TEString &GetName() const { return m_Name; }
+    void SetName(const TEString &name) { m_Name = name; }
 
-    virtual TEString GetDefaultIconPath() const override
-    {
-        return "Resources/Editor/Icons/Assets/Data/DataAssetIcon.png";
-    }
-
-    virtual TERef<Asset> Clone() const override;
-    virtual bool LoadFromFile(const TEString &path) override;
+    virtual bool LoadFromFile(const TEString &path);
     virtual bool SaveToFile(const TEString &path);
-    virtual void OnContentBrowserCreate(const TEString &path) override;
+    static void CreateDefaultOnDisk(const TEString &path);
 
     // Data Asset Property System
-    void SetName(const TEString &name) { m_Name = name; }
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
     void SetDataAssetTypeName(const TEString &typeName) { m_DataAssetTypeName = typeName; }
     const TEString &GetDataAssetTypeName() const { return m_DataAssetTypeName; }
 
@@ -288,10 +277,7 @@ public:
     virtual bool DeserializeRowString(const TEString &rowStr);
 
 protected:
-    AssetHandle m_Handle = 0;
     TEString m_Name = "NewDataAsset";
-    TEString m_AssetTypeName = "DataAsset";
     TEString m_DataAssetTypeName = "DataAsset";
-    TEString m_Description = "Universal TimeEngine structured data asset";
     TEMap<TEString, DataPropertyValue> m_Properties;
 };

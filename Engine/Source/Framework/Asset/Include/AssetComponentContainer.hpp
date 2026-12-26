@@ -129,7 +129,7 @@ public:
         return true;
     }
 
-    TComponent *AddComponentByName(EntityID targetID, const TEString &className)
+    void *AddComponentByName(EntityID targetID, const TEString &className)
     {
         EnsureInitialized();
         if (targetID == 0 || !m_EntityManager->IsValid(targetID))
@@ -141,18 +141,27 @@ public:
         return meta->Factory(m_EntityManager.get(), targetID);
     }
 
-    void RemoveComponent(EntityID targetID, TComponent *comp)
+    void RemoveComponentByID(EntityID targetID, ComponentID compID)
     {
-        if (!m_EntityManager || !comp || targetID == 0)
+        if (!m_EntityManager || compID == NullComponentID || targetID == 0)
             return;
-        m_EntityManager->RemoveComponentInstance(targetID, comp);
+        m_EntityManager->RemoveComponentByID(targetID, compID);
     }
 
-    TEArray<TComponent *> GetComponents(EntityID targetID) const
+    TEArray<ComponentID> GetComponentIDs(EntityID targetID) const
+    {
+        TEArray<ComponentID> out;
+        if (!m_EntityManager || targetID == 0 || !m_EntityManager->IsValid(targetID))
+            return out;
+        m_EntityManager->GetAllComponentIDs(targetID, out);
+        return out;
+    }
+
+    void *GetComponentRaw(EntityID targetID, ComponentID compID)
     {
         if (!m_EntityManager || targetID == 0 || !m_EntityManager->IsValid(targetID))
-            return {};
-        return m_EntityManager->GetAllComponents(targetID);
+            return nullptr;
+        return m_EntityManager->GetComponentRaw(targetID, compID);
     }
 
     void Clear()
@@ -168,6 +177,7 @@ public:
             return "";
 
         TEString out;
+        auto &registry = ComponentRegistry::Get();
         for (size_t i = 0; i < m_Nodes.Num(); ++i)
         {
             const AssetNodeEntry &node = m_Nodes[i];
@@ -175,18 +185,16 @@ public:
                    TEString::FromInt64(static_cast<int64>(node.ParentID)) + "|" + node.Name + "|" +
                    (node.Visible ? "1" : "0") + "\n";
 
-            TEArray<TComponent *> comps = m_EntityManager->GetAllComponents(node.ID);
-            for (size_t c = 0; c < comps.Num(); ++c)
+            TEArray<ComponentID> compIDs;
+            m_EntityManager->GetAllComponentIDs(node.ID, compIDs);
+            for (size_t c = 0; c < compIDs.Num(); ++c)
             {
-                TComponent *comp = comps[c];
-                if (!comp)
+                const ComponentMetadata *meta = registry.GetMetadataByID(compIDs[c]);
+                void *comp = m_EntityManager->GetComponentRaw(node.ID, compIDs[c]);
+                if (!meta || !comp)
                     continue;
-                TEString cname = comp->GetClassName();
-                out += "ECSComp: " + TEString::FromInt64(static_cast<int64>(node.ID)) + "|" + cname + "\n";
+                out += "ECSComp: " + TEString::FromInt64(static_cast<int64>(node.ID)) + "|" + meta->ClassName + "\n";
 
-                const ComponentMetadata *meta = ComponentRegistry::Get().GetMetadata(cname);
-                if (!meta)
-                    continue;
                 for (size_t p = 0; p < meta->Properties.Num(); ++p)
                 {
                     const auto &prop = meta->Properties[p];
@@ -208,7 +216,8 @@ public:
 
         m_EntityManager = CreateScope<EntityManager>();
         TEMap<EntityID, EntityID> idMap;
-        TComponent *currentComp = nullptr;
+        void *currentComp = nullptr;
+        EntityID currentEntityID = NullEntity;
         const ComponentMetadata *currentMeta = nullptr;
 
         TEArray<TEString> lines = text.Split("\n");
@@ -239,6 +248,7 @@ public:
                         m_RootID = newId;
                     m_Nodes.Add({newId, newParent, name, visible});
                     currentComp = nullptr;
+                    currentEntityID = NullEntity;
                     currentMeta = nullptr;
                 }
             }
@@ -255,11 +265,13 @@ public:
                     if (meta && meta->Factory && targetId != 0)
                     {
                         currentComp = meta->Factory(m_EntityManager.get(), targetId);
+                        currentEntityID = targetId;
                         currentMeta = meta;
                     }
                     else
                     {
                         currentComp = nullptr;
+                        currentEntityID = NullEntity;
                         currentMeta = nullptr;
                     }
                 }
@@ -277,7 +289,9 @@ public:
                         if (currentMeta->Properties[p].Name == key && currentMeta->Properties[p].DeserializeFunc)
                         {
                             currentMeta->Properties[p].DeserializeFunc(currentComp, val);
-                            currentComp->OnPropertyChanged(key);
+                            if (currentMeta->OnPropertyChanged)
+                                currentMeta->OnPropertyChanged(m_EntityManager.get(), currentEntityID, currentComp,
+                                                               key);
                             break;
                         }
                     }

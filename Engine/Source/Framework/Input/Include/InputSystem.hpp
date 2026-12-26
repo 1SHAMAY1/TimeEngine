@@ -3,6 +3,8 @@
 #include "InputMappingContext.hpp"
 #include "InputRemapper.hpp"
 
+class EntityManager;
+
 class TE_API InputSystem
 {
 public:
@@ -11,15 +13,11 @@ public:
     void AddMappingContext(TERef<InputMappingContext> context, int priority = 0);
     void RemoveMappingContext(TERef<InputMappingContext> context);
 
-    void Update(float deltaTime);
+    void Update(float deltaTime, EntityManager *entityManager = nullptr);
 
     static float EvaluateMapping(const ActionKeyMapping &mapping, float extraDeadzone = 0.0f);
 
     void SetRemapper(TERef<InputRemapper> remapper) { m_Remapper = remapper; }
-
-    // Internally used by components to register themselves
-    void RegisterComponent(InputComponent *component);
-    void UnregisterComponent(InputComponent *component);
 
 private:
     InputSystem() = default;
@@ -31,6 +29,5 @@ private:
     };
 
     TEArray<ContextPriority> m_Contexts;
-    TEArray<InputComponent *> m_Components;
     TERef<InputRemapper> m_Remapper;
 };

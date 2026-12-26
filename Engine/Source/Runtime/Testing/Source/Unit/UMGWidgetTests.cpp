@@ -430,3 +430,41 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_ViewModelAssetRoundTripAndReflection)
     TE_CHECK(refl.FindClass("UIButton") != nullptr);
     TE_CHECK(refl.FindClass("UIImage") != nullptr);
 }
+
+TE_TEST_CASE(UMGWidgetSuite, ViewModelAsset_PropertySpecRoundTrip)
+{
+    const TEString vmPath = "TempTest_SpecVM.teasset";
+    ViewModelAsset vm("SpecVM");
+
+    ViewModelFieldDef f0;
+    f0.Name = "Score";
+    f0.Value.Type = EDataPropertyType::Int;
+    f0.Value.IntVal = 10;
+    TE_CHECK(f0.RareSpec == nullptr);
+    vm.AddField(f0);
+
+    ViewModelFieldDef f1;
+    f1.Name = "Armor";
+    f1.Value.Type = EDataPropertyType::Float;
+    f1.Value.FloatVal = 50.0f;
+    auto &sp = f1.EnsureSpec();
+    sp.Category = "HUD|Stats";
+    sp.Tooltip = "Displayed armor value";
+    sp.Editability = TEPropertyEditability::ReadOnly;
+    vm.AddField(f1);
+
+    TE_CHECK(vm.SaveToFile(vmPath));
+
+    ViewModelAsset loaded;
+    TE_CHECK(loaded.LoadFromFile(vmPath));
+    TE_CHECK_EQ(loaded.GetFields().Num(), static_cast<size_t>(2));
+    TE_CHECK(loaded.GetFields()[0].RareSpec == nullptr);
+    TE_CHECK(loaded.GetFields()[1].RareSpec != nullptr);
+    if (loaded.GetFields()[1].RareSpec)
+    {
+        TE_CHECK_EQ(loaded.GetFields()[1].RareSpec->Category, "HUD|Stats");
+        TE_CHECK_EQ(loaded.GetFields()[1].RareSpec->Tooltip, "Displayed armor value");
+        TE_CHECK(loaded.GetFields()[1].RareSpec->Editability == TEPropertyEditability::ReadOnly);
+    }
+    TEFileSystem::Remove(vmPath);
+}

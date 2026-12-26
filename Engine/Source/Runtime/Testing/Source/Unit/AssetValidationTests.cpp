@@ -9,6 +9,7 @@
 #include "GameManagerAsset.hpp"
 #include "InputMappingContext.hpp"
 #include "DataAsset.hpp"
+#include "UserStructAsset.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "TScriptParser.hpp"
 #include "Utils/TEFileSystem.hpp"
@@ -32,7 +33,7 @@ TE_TEST_CASE(AssetValidation, ValidAndInvalidTScriptSyntax)
 {
     TScriptDiagnostic diag;
     TEString validScript =
-        "class ValidAssetTest : TComponent\nvar speed = 10\non_update(float dt) {\n    speed = speed + dt\n}\n";
+        "class ValidAssetTest\nvar speed = 10\non_update(float dt) {\n    speed = speed + dt\n}\n";
     TE_CHECK(TScriptParser::ValidateSource(validScript, &diag));
 
     TEString brokenScript = "on_update(dt) {\n    var x = (\n";
@@ -94,9 +95,10 @@ TE_TEST_CASE(AssetValidation, GroupAAssets_ECSRoundTripAndTopDownPreserved)
         TE_CHECK_EQ(loaded->GetComponents().GetNodes().Num(), 2u);
         EntityID childID = loaded->GetComponents().GetNodes()[1].ID;
         bool foundBox = false;
-        for (TComponent *comp : loaded->GetComponents().GetComponents(childID))
+        for (ComponentID cid : loaded->GetComponents().GetComponentIDs(childID))
         {
-            if (comp && comp->GetClassName() == "BoxColliderComponent")
+            const ComponentMetadata *meta = ComponentRegistry::Get().GetMetadataByID(cid);
+            if (meta && meta->ClassName == "BoxColliderComponent")
                 foundBox = true;
         }
         TE_CHECK(foundBox);
@@ -116,9 +118,10 @@ TE_TEST_CASE(AssetValidation, GroupAAssets_ECSRoundTripAndTopDownPreserved)
         TE_CHECK(loaded->LoadFromFile(pcPath));
         TE_CHECK(loaded->GetComponents().IsInitialized());
         bool foundTimer = false;
-        for (TComponent *comp : loaded->GetComponents().GetComponents(loaded->GetComponents().GetRootID()))
+        for (ComponentID cid : loaded->GetComponents().GetComponentIDs(loaded->GetComponents().GetRootID()))
         {
-            if (comp && comp->GetClassName() == "TimerComponent")
+            const ComponentMetadata *meta = ComponentRegistry::Get().GetMetadataByID(cid);
+            if (meta && meta->ClassName == "TimerComponent")
                 foundTimer = true;
         }
         TE_CHECK(foundTimer);
@@ -138,9 +141,10 @@ TE_TEST_CASE(AssetValidation, GroupAAssets_ECSRoundTripAndTopDownPreserved)
         TE_CHECK(loaded->LoadFromFile(gmPath));
         TE_CHECK(loaded->GetComponents().IsInitialized());
         bool foundTimer = false;
-        for (TComponent *comp : loaded->GetComponents().GetComponents(loaded->GetComponents().GetRootID()))
+        for (ComponentID cid : loaded->GetComponents().GetComponentIDs(loaded->GetComponents().GetRootID()))
         {
-            if (comp && comp->GetClassName() == "TimerComponent")
+            const ComponentMetadata *meta = ComponentRegistry::Get().GetMetadataByID(cid);
+            if (meta && meta->ClassName == "TimerComponent")
                 foundTimer = true;
         }
         TE_CHECK(foundTimer);
@@ -173,15 +177,15 @@ TE_TEST_CASE(AssetValidation, TeAssetLine1ParityAndTypeIsolation)
     TEString texPath = tempDir / "HeroTex.teasset";
 
     TEFileSystem::WriteAllText(matPath, "Material: Mat\nAlbedo: 1 1 1 1\n");
-    TEFileSystem::WriteAllText(kvPath, "AssetType: FontAsset\nName: MainFont\n");
+    TEFileSystem::WriteAllText(kvPath, "AssetType: Font\nName: MainFont\n");
     TEFileSystem::WriteAllText(scriptPath, "// @AssetType: TScript\nfn ready() {}\n");
     TEFileSystem::WriteAllText(texPath, "Texture2D: HeroTex\nImagePath: hero.png\n");
 
     // Verify AssetManager::ParseTeAssetLine1Type and AssetEditorRegistry::ReadAssetTypeHeader match identically
     TE_CHECK_EQ(AssetManager::ParseTeAssetLine1Type(matPath), "Material");
     TE_CHECK_EQ(AssetEditorRegistry::ReadAssetTypeHeader(matPath), "Material");
-    TE_CHECK_EQ(AssetManager::ParseTeAssetLine1Type(kvPath), "FontAsset");
-    TE_CHECK_EQ(AssetEditorRegistry::ReadAssetTypeHeader(kvPath), "FontAsset");
+    TE_CHECK_EQ(AssetManager::ParseTeAssetLine1Type(kvPath), "Font");
+    TE_CHECK_EQ(AssetEditorRegistry::ReadAssetTypeHeader(kvPath), "Font");
     TE_CHECK_EQ(AssetManager::ParseTeAssetLine1Type(scriptPath), "TScript");
     TE_CHECK_EQ(AssetEditorRegistry::ReadAssetTypeHeader(scriptPath), "TScript");
     TE_CHECK_EQ(AssetManager::ParseTeAssetLine1Type(texPath), "Texture2D");
@@ -196,15 +200,18 @@ TE_TEST_CASE(AssetValidation, TeAssetLine1ParityAndTypeIsolation)
 
     auto scripts = AssetRegistry::GetAssetsByType("TScript");
     TE_CHECK_EQ(scripts.Num(), 1u);
-    TE_CHECK_EQ(scripts[0].Value, scriptPath);
+    if (scripts.Num() > 0)
+        TE_CHECK_EQ(scripts[0].Value, scriptPath);
 
-    auto textures = AssetRegistry::GetAssetsByType("Texture");
+    auto textures = AssetRegistry::GetAssetsByType("Texture2D");
     TE_CHECK_EQ(textures.Num(), 1u);
-    TE_CHECK_EQ(textures[0].Value, texPath);
+    if (textures.Num() > 0)
+        TE_CHECK_EQ(textures[0].Value, texPath);
 
     auto fonts = AssetRegistry::GetAssetsByType("Font");
     TE_CHECK_EQ(fonts.Num(), 1u);
-    TE_CHECK_EQ(fonts[0].Value, kvPath);
+    if (fonts.Num() > 0)
+        TE_CHECK_EQ(fonts[0].Value, kvPath);
 
     AssetRegistry::Clear();
     TEFileSystem::RemoveAll(tempDir);
@@ -324,5 +331,60 @@ TE_TEST_CASE(AssetValidation, DataAssetNestedPropertiesRoundTrip)
     TE_CHECK(loadedSet.GetSetElements() != nullptr && loadedSet.GetSetElements()->Num() == 2u);
 
     reg.UnregisterTypesBySourcePath("temp://nested_test.teasset");
+    TEFileSystem::RemoveAll(tempDir);
+}
+
+TE_TEST_CASE(AssetValidation, UserStructAsset_PropertySpecRoundTrip)
+{
+    const TEString tempDir = "Artifacts/Intermediate/TempTest_UserStructSpec";
+    TEFileSystem::RemoveAll(tempDir);
+    TEFileSystem::CreateDirectories(tempDir);
+    const TEString path = tempDir / "StatsStruct.teasset";
+
+    UserStructAsset src;
+    src.Name = "StatsStruct";
+    UserStructField plainField;
+    plainField.Name = "PlainVal";
+    plainField.TypeName = "Float";
+    plainField.DefaultValue = DataPropertyValue::CreateDefaultForType("Float");
+    TE_CHECK(plainField.RareSpec == nullptr);
+    src.AddField(plainField);
+
+    UserStructField metaField;
+    metaField.Name = "Shield";
+    metaField.TypeName = "Float";
+    metaField.DefaultValue = DataPropertyValue::CreateDefaultForType("Float");
+    auto &sp = metaField.EnsureSpec();
+    sp.DisplayName = "Max Shield";
+    sp.Category = "Defense|Shields";
+    sp.Tooltip = "Maximum shield energy";
+    sp.RepType = TEPropertyRepType::OnRep;
+    sp.OnRepFunc = "OnRep_Shield";
+    sp.RepMethod = TEPropertyRepMethod::RepOwnerOnly;
+    sp.EditCondition = "bUseShield";
+    sp.EditConditionHides = true;
+    src.AddField(metaField);
+
+    TE_CHECK(UserStructAsset::SaveToFile(src, path));
+
+    UserStructAsset loaded;
+    TE_CHECK(UserStructAsset::LoadFromFile(loaded, path));
+    TE_CHECK_EQ(loaded.Fields.Num(), static_cast<size_t>(2));
+    TE_CHECK(loaded.Fields[0].RareSpec == nullptr);
+    TE_CHECK(loaded.Fields[1].RareSpec != nullptr);
+    if (loaded.Fields[1].RareSpec)
+    {
+        const auto &ls = *loaded.Fields[1].RareSpec;
+        TE_CHECK_EQ(ls.DisplayName, "Max Shield");
+        TE_CHECK_EQ(ls.Category, "Defense|Shields");
+        TE_CHECK_EQ(ls.Tooltip, "Maximum shield energy");
+        TE_CHECK(ls.RepType == TEPropertyRepType::OnRep);
+        TE_CHECK_EQ(ls.OnRepFunc, "OnRep_Shield");
+        TE_CHECK(ls.RepMethod == TEPropertyRepMethod::RepOwnerOnly);
+        TE_CHECK_EQ(ls.EditCondition, "bUseShield");
+        TE_CHECK(ls.EditConditionHides);
+    }
+
+    TEReflectionRegistry::Get().UnregisterTypesBySourcePath(path);
     TEFileSystem::RemoveAll(tempDir);
 }

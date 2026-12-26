@@ -268,15 +268,16 @@ TE_TEST_CASE(TilemapSystem, Tilemap_SceneSerializerRoundTrip)
 
     TilemapComponent *loadedTm = nullptr;
     auto &dstEm = dstScene->GetEntityManager();
-    for (EntityID id : dstEm.GetAliveEntities())
-    {
-        auto *cand = dstEm.GetComponent<TilemapComponent>(id);
-        if (cand)
+    dstEm.ForEachAliveEntity(
+        [&](EntityID id)
         {
-            loadedTm = cand;
-            break;
-        }
-    }
+            if (loadedTm)
+                return;
+            if (auto *cand = dstEm.GetComponent<TilemapComponent>(id))
+            {
+                loadedTm = cand;
+            }
+        });
 
     TE_CHECK(loadedTm != nullptr);
     if (loadedTm)

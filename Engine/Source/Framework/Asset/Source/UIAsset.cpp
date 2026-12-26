@@ -2,14 +2,14 @@
 #include "UIAsset.hpp"
 #include "AssetManager.hpp"
 #include "AssetRegistry.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "ViewModelAsset.hpp"
 #include "TEViewModel.hpp"
 #include "UI/UIComponent.hpp"
 #include "UIWidgetRegistry.hpp"
 #include "Widgets/UICoreWidgets.hpp"
 #include "Utils/TEFileSystem.hpp"
-
-TE_REGISTER_ASSET(UIAsset);
 
 UIAsset::UIAsset() {}
 
@@ -60,23 +60,11 @@ static TScriptValue DataValueToScriptValue(const DataPropertyValue &dv)
     }
 }
 
-TERef<Asset> UIAsset::Clone() const
-{
-    auto clone = CreateRef<UIAsset>(m_Name);
-    clone->m_Handle = m_Handle;
-    clone->m_DefaultViewModelType = m_DefaultViewModelType;
-    clone->m_Nodes = m_Nodes;
-    clone->m_Variables = m_Variables;
-    clone->m_AttachedViewModels = m_AttachedViewModels;
-    return clone;
-}
-
 bool UIAsset::LoadFromFile(const TEString &path)
 {
     if (!TEFileSystem::Exists(path))
         return false;
 
-    m_Handle = AssetRegistry::RegisterPath(path);
     m_Nodes.Clear();
     m_Variables.Clear();
     m_AttachedViewModels.Clear();
@@ -379,23 +367,24 @@ bool UIAsset::SaveToFile(const TEString &path)
     return TEFileSystem::WriteAllText(path, output);
 }
 
-void UIAsset::OnContentBrowserCreate(const TEString &path)
+void UIAsset::CreateDefaultOnDisk(const TEString &path)
 {
     TEString baseName = "NewUI";
     TEString finalPath = path / (baseName + ".teasset");
-    int counter = 1;
+    int32 counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
         finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
     }
 
+    UIAsset asset(finalPath.GetStem());
     UIWidgetNodeDef rootBorder;
     rootBorder.Type = "UIBorder";
     rootBorder.ID = "Root";
     rootBorder.Size = {360.0f, 240.0f};
     rootBorder.Color = {0.14f, 0.17f, 0.24f, 0.96f};
     rootBorder.ParentIndex = -1;
-    m_Nodes.Add(rootBorder);
+    asset.m_Nodes.Add(rootBorder);
 
     UIWidgetNodeDef btn;
     btn.Type = "UIButton";
@@ -403,9 +392,9 @@ void UIAsset::OnContentBrowserCreate(const TEString &path)
     btn.Text = "Click Me";
     btn.Size = {140.0f, 36.0f};
     btn.ParentIndex = 0;
-    m_Nodes.Add(btn);
+    asset.m_Nodes.Add(btn);
 
-    SaveToFile(finalPath);
+    asset.SaveToFile(finalPath);
 }
 
 TERef<UIWidget> UIAsset::InstantiateWidgetTree(int recursionDepth, const TESet<TEString> *visitedPaths) const
@@ -601,3 +590,54 @@ TERef<UIWidget> UIAsset::CreateWidget(const TEString &uiAssetPath)
         return nullptr;
     return asset.InstantiateWidgetTree();
 }
+
+static AssetTypeDescriptor MakeUIAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "UIAsset";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<UIAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/2D/UIAssetIcon.png";
+    desc.DefaultHoverDescription = "TimeEngine UI Layout Asset";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<UIAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<UIAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<UIAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcAsset = w.GetPayloadRef<UIAsset>(src);
+        if (!srcAsset)
+            return false;
+        auto clone = CreateRef<UIAsset>(srcAsset->GetName());
+        clone->SetDefaultViewModelType(srcAsset->GetDefaultViewModelType());
+        clone->GetNodesMutable() = srcAsset->GetNodes();
+        clone->GetVariablesMutable() = srcAsset->GetVariables();
+        clone->GetAttachedViewModelsMutable() = srcAsset->GetAttachedViewModels();
+        w.SetPayloadRef<UIAsset>(dst, clone);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<UIAsset>(name.IsEmpty() ? "NewUIAsset" : name);
+        w.SetPayloadRef<UIAsset>(h, asset);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    {
+        UIAsset::CreateDefaultOnDisk(path);
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(UIAsset, MakeUIAssetDescriptor())

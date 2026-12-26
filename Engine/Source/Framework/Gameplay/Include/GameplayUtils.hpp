@@ -10,7 +10,6 @@
 class Scene;
 class Entity;
 class EntityManager;
-class TComponent;
 
 // ==========================================
 // Managed Memory Allocation & Lifetime Helpers (Global Scope)
@@ -47,7 +46,6 @@ struct TESpatialHitResult
     TEString EntityName;
     TE_PROPERTY()
     TEString EntityTag;
-    class TComponent *Component = nullptr;
     TE_PROPERTY()
     bool StartPenetrating = false;
 
@@ -64,16 +62,16 @@ public:
     inline static const TEString StaticClassName = "GameplayUtils";
 
     // ── Build & Packaging Environment Queries ───────────────────────────
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static bool IsShippingBuild();
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static bool IsDevelopmentBuild();
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static bool IsEditor();
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static bool IsStandalone();
 
     // ── Container helpers ───────────────────────────────────────────────
@@ -91,34 +89,34 @@ public:
     template <typename T> static bool Equals(const T &a, const T &b) { return a == b; }
 
     // ── Entity helpers ──────────────────────────────────────────────────
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TEString GetEntityDisplayName(class EntityManager &mgr, Entity entity);
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static bool EntityContainsPoint(class EntityManager &mgr, Entity entity, const TEVector2 &worldPoint);
-    TE_FUNCTION(Static, Public)
-    static TEMatrix4 ResolveWorldTransform(class EntityManager &mgr, Entity entity, class TComponent *comp);
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
+    static TEMatrix4 ResolveWorldTransform(class EntityManager &mgr, Entity entity);
+    TE_FUNCTION()
     static Entity PickEntity(Scene &scene, const TEVector2 &worldPoint);
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static Entity FindEntity(Scene &scene, const TEString &name);
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static bool AddComponentByName(Scene &scene, uint64_t entityID, const TEString &compName);
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TScriptValue GetComponentProperty(Scene &scene, uint64_t entityID, const TEString &compName,
                                              const TEString &propName);
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static bool SetComponentProperty(Scene &scene, uint64_t entityID, const TEString &compName,
                                      const TEString &propName, const TScriptValue &val);
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TEVector2 ViewportPixelToWorld(TEVector2 pixelPos, TEVector2 viewportSize, TEVector2 cameraPos,
                                           float cameraZoom);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TEVector2 WorldToViewportPixel(TEVector2 worldPos, TEVector2 viewportSize, TEVector2 cameraPos,
                                           float cameraZoom);
 
     // ── Spawning, Lifecycle & Application Helpers ─────────────────────────
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static Entity SpawnEntity(Scene &scene, const TEString &name = "SpawnedEntity",
                               const TEVector2 &position = {0.0f, 0.0f});
 
@@ -134,41 +132,38 @@ public:
         return entity;
     }
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static void Destroy(Scene &scene, Entity entity);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static void QuitGame();
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TScriptValue Cast(const TScriptValue &val, const TEString &targetType);
 
-    TE_FUNCTION(Static, Public)
-    static Entity SpawnControllableGameObject(Scene &scene, const TEString &name = "ControllableObject",
-                                              const TEVector2 &position = {0.0f, 0.0f});
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TERef<class UIWidget> CreateWidget(const TEString &uiAssetPath);
 
     // ── Spatial Sweep Pipeline ───────────────────────────────────────────
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TESpatialHitResult SweepLine(const TEVector2 &start, const TEVector2 &end, Scene *scene = nullptr,
                                         bool drawDebug = false, float debugDuration = 0.0f,
                                         const TEColor &traceColor = TEColor(0.0f, 1.0f, 0.0f, 1.0f),
                                         const TEColor &hitColor = TEColor(1.0f, 0.0f, 0.0f, 1.0f));
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TEArray<TESpatialHitResult> MultiSweepLine(const TEVector2 &start, const TEVector2 &end,
                                                       Scene *scene = nullptr, bool drawDebug = false,
                                                       float debugDuration = 0.0f,
                                                       const TEColor &traceColor = TEColor(0.0f, 1.0f, 0.0f, 1.0f),
                                                       const TEColor &hitColor = TEColor(1.0f, 0.0f, 0.0f, 1.0f));
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TESpatialHitResult SweepCircle(const TEVector2 &start, const TEVector2 &end,
                                           const TEVector2 &radius = {1.0f, 1.0f}, float angleRadians = 0.0f,
                                           Scene *scene = nullptr, bool drawDebug = false, float debugDuration = 0.0f,
                                           const TEColor &traceColor = TEColor(0.0f, 1.0f, 0.0f, 1.0f),
                                           const TEColor &hitColor = TEColor(1.0f, 0.0f, 0.0f, 1.0f));
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TEArray<TESpatialHitResult> MultiSweepCircle(const TEVector2 &start, const TEVector2 &end,
                                                         const TEVector2 &radius = {1.0f, 1.0f},
                                                         float angleRadians = 0.0f, Scene *scene = nullptr,
@@ -176,13 +171,13 @@ public:
                                                         const TEColor &traceColor = TEColor(0.0f, 1.0f, 0.0f, 1.0f),
                                                         const TEColor &hitColor = TEColor(1.0f, 0.0f, 0.0f, 1.0f));
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TESpatialHitResult SweepBox(const TEVector2 &start, const TEVector2 &end, const TEVector2 &halfExtents,
                                        float angleRadians = 0.0f, Scene *scene = nullptr, bool drawDebug = false,
                                        float debugDuration = 0.0f,
                                        const TEColor &traceColor = TEColor(0.0f, 1.0f, 0.0f, 1.0f),
                                        const TEColor &hitColor = TEColor(1.0f, 0.0f, 0.0f, 1.0f));
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TEArray<TESpatialHitResult> MultiSweepBox(const TEVector2 &start, const TEVector2 &end,
                                                      const TEVector2 &halfExtents, float angleRadians = 0.0f,
                                                      Scene *scene = nullptr, bool drawDebug = false,
@@ -190,13 +185,13 @@ public:
                                                      const TEColor &traceColor = TEColor(0.0f, 1.0f, 0.0f, 1.0f),
                                                      const TEColor &hitColor = TEColor(1.0f, 0.0f, 0.0f, 1.0f));
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TESpatialHitResult SweepCustom(const TEVector2 &start, const TEVector2 &end, const CollisionShape &shape,
                                           float angleRadians = 0.0f, Scene *scene = nullptr, bool drawDebug = false,
                                           float debugDuration = 0.0f,
                                           const TEColor &traceColor = TEColor(0.0f, 1.0f, 0.0f, 1.0f),
                                           const TEColor &hitColor = TEColor(1.0f, 0.0f, 0.0f, 1.0f));
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TEArray<TESpatialHitResult> MultiSweepCustom(const TEVector2 &start, const TEVector2 &end,
                                                         const CollisionShape &shape, float angleRadians = 0.0f,
                                                         Scene *scene = nullptr, bool drawDebug = false,

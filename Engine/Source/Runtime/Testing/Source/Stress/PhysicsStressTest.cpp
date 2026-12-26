@@ -19,10 +19,11 @@ TE_STRESS_TEST_CASE(Stress, PhysicsRigidBodiesBenchmark)
     floor.Shape.type = CollisionType::AABB;
     floor.Shape.aabb.min = TEVector2(-20.0f, -0.2f);
     floor.Shape.aabb.max = TEVector2(20.0f, 0.2f);
-    world.AddBody(&floor);
+    uint32 floorID = world.AddBody(floor);
 
     // 2. Add dense dynamic boxes
-    TEArray<RigidBody> bodies;
+    TEArray<uint32> bodyIDs;
+    bodyIDs.Reserve(bodyCount);
     const int cols = 40;
     for (size_t i = 0; i < bodyCount; ++i)
     {
@@ -40,12 +41,7 @@ TE_STRESS_TEST_CASE(Stress, PhysicsRigidBodiesBenchmark)
         b.Shape.type = CollisionType::AABB;
         b.Shape.aabb.min = TEVector2(-0.08f, -0.08f);
         b.Shape.aabb.max = TEVector2(0.08f, 0.08f);
-        bodies.Add(b);
-    }
-
-    for (size_t i = 0; i < bodyCount; ++i)
-    {
-        world.AddBody(&bodies[i]);
+        bodyIDs.Add(world.AddBody(b));
     }
 
     // Warmup 5 ticks
@@ -64,7 +60,8 @@ TE_STRESS_TEST_CASE(Stress, PhysicsRigidBodiesBenchmark)
                      }
                  });
 
-    TE_CHECK(bodies[0].Position.y <= 7.0f);
+    const RigidBody *firstBody = world.GetBody(bodyIDs[0]);
+    TE_CHECK(firstBody != nullptr && firstBody->Position.y <= 7.0f);
 
     // Let bodies complete fall and settle on ground (240 ticks)
     for (size_t s = 0; s < 240; ++s)
@@ -83,12 +80,12 @@ TE_STRESS_TEST_CASE(Stress, PhysicsRigidBodiesBenchmark)
                  });
 
     // Test wake propagation on contact
-    world.WakeTouching(bodies[0].m_VeloxEntityID);
+    world.WakeTouching(bodyIDs[0]);
     world.Step(1.0f / 60.0f);
 
     for (size_t i = 0; i < bodyCount; ++i)
     {
-        world.RemoveBody(&bodies[i]);
+        world.RemoveBody(bodyIDs[i]);
     }
-    world.RemoveBody(&floor);
+    world.RemoveBody(floorID);
 }

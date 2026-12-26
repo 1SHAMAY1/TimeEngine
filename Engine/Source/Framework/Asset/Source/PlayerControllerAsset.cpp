@@ -1,17 +1,15 @@
 #include "PreRequisites.h"
 #include "PlayerControllerAsset.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-
-TE_REGISTER_ASSET(PlayerControllerAsset)
 
 bool PlayerControllerAsset::LoadFromFile(const TEString &path)
 {
     if (!TEFileSystem::Exists(path))
         return false;
 
-    m_AssetPath = path;
-    m_Handle = AssetRegistry::RegisterPath(path);
     m_Name = path.GetStem();
 
     bool inSource = false;
@@ -99,16 +97,15 @@ bool PlayerControllerAsset::SaveToFile(const TEString &path)
             content += "---BeginECS---\n" + ecsText + "---EndECS---\n";
     }
 
-    m_AssetPath = path;
     return TEFileSystem::WriteAllText(path, content);
 }
 
-void PlayerControllerAsset::OnContentBrowserCreate(const TEString &path)
+void PlayerControllerAsset::CreateDefaultOnDisk(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "NewPlayerController";
     TEString finalPath = path / (baseName + ".teasset");
-    int counter = 1;
+    int32 counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
         finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
@@ -118,3 +115,59 @@ void PlayerControllerAsset::OnContentBrowserCreate(const TEString &path)
     pc->SetName(finalPath.GetStem());
     pc->SaveToFile(finalPath);
 }
+
+static AssetTypeDescriptor MakePlayerControllerAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "PlayerController";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<PlayerControllerAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Gameplay/PlayerControllerIcon.png";
+    desc.DefaultHoverDescription =
+        "Player Controller Asset: Defines input routing and action evaluation via InputMappingContext.";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<PlayerControllerAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<PlayerControllerAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<PlayerControllerAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcAsset = w.GetPayloadRef<PlayerControllerAsset>(src);
+        if (!srcAsset)
+            return false;
+        auto clone = CreateRef<PlayerControllerAsset>();
+        clone->SetName(srcAsset->GetName());
+        clone->SetMappingContextPath(srcAsset->GetMappingContextPath());
+        clone->SetEnableLookAtCursor(srcAsset->GetEnableLookAtCursor());
+        clone->SetDeadzone(srcAsset->GetDeadzone());
+        clone->SetSourceText(srcAsset->GetSourceText());
+        if (srcAsset->GetComponents().IsInitialized())
+            clone->GetComponents().DeserializeFromText(srcAsset->GetComponents().SerializeToText());
+        w.SetPayloadRef<PlayerControllerAsset>(dst, clone);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<PlayerControllerAsset>();
+        asset->SetName(name.IsEmpty() ? "NewPlayerController" : name);
+        w.SetPayloadRef<PlayerControllerAsset>(h, asset);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    {
+        PlayerControllerAsset::CreateDefaultOnDisk(path);
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(PlayerController, MakePlayerControllerAssetDescriptor())

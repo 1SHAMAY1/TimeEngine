@@ -26,32 +26,28 @@ TE_STRESS_TEST_CASE(Stress, EntityScaleMillionBenchmark)
                      }
                  });
 
-    TE_CHECK_EQ(scene->GetEntityManager().GetAliveEntities().Num(), entityCount);
+    TE_CHECK_EQ(scene->GetEntityManager().GetAliveCount(), entityCount);
 
     TE_BENCHMARK("Transform Mutation (200k)", entityCount,
                  [&]()
                  {
-                     for (EntityID id : scene->GetEntityManager().GetAliveEntities())
-                     {
-                         auto *transform = scene->GetEntityManager().GetComponent<TransformComponent>(id);
-                         if (transform)
-                         {
-                             transform->Transform.Position.y += 1.0f;
-                         }
-                     }
+                     ComponentQuery<TransformComponent> q(scene->GetEntityManager());
+                     q.ForEach([](EntityID, TransformComponent &transform) { transform.Transform.Position.y += 1.0f; });
                  });
 
     TE_BENCHMARK("Entity Destruction (200k)", entityCount,
                  [&]()
                  {
-                     auto alive = scene->GetEntityManager().GetAliveEntities();
+                     TEArray<EntityID> alive;
+                     alive.Reserve(scene->GetEntityManager().GetAliveCount());
+                     scene->GetEntityManager().ForEachAliveEntity([&](EntityID id) { alive.Add(id); });
                      for (EntityID id : alive)
                      {
                          scene->DestroyEntity(Entity(id, &scene->GetEntityManager()));
                      }
                  });
 
-    TE_CHECK_EQ(scene->GetEntityManager().GetAliveEntities().Num(), 0);
+    TE_CHECK_EQ(scene->GetEntityManager().GetAliveCount(), 0);
 }
 
 TE_STRESS_TEST_CASE(Stress, GameplayUtilsContinuousSpawnDestroyChurn)
@@ -73,5 +69,5 @@ TE_STRESS_TEST_CASE(Stress, GameplayUtilsContinuousSpawnDestroyChurn)
                      }
                  });
 
-    TE_CHECK_EQ(scene->GetEntityManager().GetAliveEntities().Num(), 0);
+    TE_CHECK_EQ(scene->GetEntityManager().GetAliveCount(), 0);
 }
