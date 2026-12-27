@@ -49,7 +49,8 @@ void GeneralEngineSettings::SetUnlimitedFrameRate(bool unlimited)
 void GeneralEngineSettings::SetVSync(bool enabled)
 {
     m_VSyncEnabled = enabled;
-    if (Application::Get().GetWindow().IsVSync() != enabled)
+    if (Application::HasInstance() && Application::Get().HasWindow() &&
+        Application::Get().GetWindow().IsVSync() != enabled)
     {
         Application::Get().GetWindow().SetVSync(enabled);
         TE_CORE_INFO("VSync {0}", enabled ? "enabled" : "disabled");
