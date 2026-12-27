@@ -4,6 +4,7 @@
 #include "TScriptAST.hpp"
 #include "TScriptLexer.hpp"
 #include "TScriptParser.hpp"
+#include "TScriptValue.hpp"
 
 // Handle-backed TScript asset object (decoupled from OOP Asset base).
 // Parsed AST lives in the payload object tracked in AssetWorld via AssetPayloadRef<TScriptAsset>.
@@ -18,6 +19,7 @@ public:
 
     TEString SourceText;
     TScriptProgram CachedAST;
+    TEMap<TEString, TScriptValue> DefaultVariables;
     bool ASTValid = false;
     TEString CompileError;
     TScriptDiagnostic Diagnostic;
@@ -26,6 +28,9 @@ public:
     int32 ErrorColumn = 0;
 
     void Recompile();
+
+    static void ParseVariablesSection(const TEString &sourceText, TEMap<TEString, TScriptValue> &outVars);
+    static TEString StripEditorSections(const TEString &sourceText);
 
     bool LoadFromFile(const TEString &path);
     bool SaveToFile(const TEString &path);

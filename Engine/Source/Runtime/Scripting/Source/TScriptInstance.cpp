@@ -4,6 +4,13 @@
 #include "TScriptAsset.hpp"
 #include "Scene.hpp"
 
+void TScriptInstance::LoadFromAsset(const TScriptAsset &asset)
+{
+    Interpreter.LoadProgram(asset.CachedAST);
+    for (const auto &kv : asset.DefaultVariables)
+        Interpreter.SetPropertyValue(kv.first, kv.second);
+}
+
 void TScriptInstance::Init(uint64_t entityID, TERef<Scene> scene)
 {
     if (ScriptHandle == 0)
@@ -18,7 +25,7 @@ void TScriptInstance::Init(uint64_t entityID, TERef<Scene> scene)
         }
         if (asset->ASTValid)
         {
-            Interpreter.LoadProgram(asset->CachedAST);
+            LoadFromAsset(*asset);
             Interpreter.BindEntity(entityID, scene);
         }
     }
