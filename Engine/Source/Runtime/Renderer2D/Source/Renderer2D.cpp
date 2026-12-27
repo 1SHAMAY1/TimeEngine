@@ -128,8 +128,10 @@ void Renderer2D::EndFrame()
             ambientMaterial->SetUniform("u_HorizonHeight", m_AmbientHorizonHeight);
             ambientMaterial->SetUniform("u_HorizonSpread", m_AmbientHorizonSpread);
 
-            // Draw very large quad to cover entire view (Ambient Light)
-            DrawQuad(TEMatrix4::Scale(TEMatrix4(1.0f), TEVector(1000000.0f, 1000000.0f, 1.0f)), m_AmbientSky);
+            // Draw very large quad to cover entire view (Additive Ambient Light so it never occludes sprites)
+            m_Batcher.Submit(m_UnitQuadVAO, ambientMaterial,
+                             TEMatrix4::Scale(TEMatrix4(1.0f), TEVector(1000000.0f, 1000000.0f, 1.0f)), 6,
+                             1 /* Additive */, m_AmbientSky);
         }
     }
 
@@ -247,6 +249,10 @@ void Renderer2D::SubmitRenderWorld(const RenderFrameData &frame)
         SetAmbientGradient(frame.Ambient.SkyColor, frame.Ambient.HorizonColor, frame.Ambient.GroundColor,
                            frame.Ambient.Intensity, frame.Ambient.HorizonHeight, frame.Ambient.HorizonSpread);
     }
+    else
+    {
+        m_AmbientIntensity = 0.0f;
+    }
 
     for (size_t i = 0; i < frame.Packets.Num(); ++i)
     {
@@ -258,10 +264,25 @@ void Renderer2D::SubmitRenderWorld(const RenderFrameData &frame)
         switch (pkt.Kind)
         {
         case ERenderPacketKind::SpriteQuad:
-            if (pkt.TextureRef)
-                DrawQuad(drawTransform, pkt.TextureRef, 1.0f, pkt.Color, static_cast<int>(pkt.SourceEntity));
+            if (pkt.MaterialRef && pkt.MaterialRef->GetShader() && m_UnitQuadVAO)
+            {
+                int32 blend = pkt.MaterialRef->GetRenderState().BlendMode == EMaterialBlendMode::Additive ? 1 : 0;
+                m_Batcher.Submit(m_UnitQuadVAO, pkt.MaterialRef, drawTransform, 6, blend, pkt.Color);
+            }
             else
-                DrawQuad(drawTransform, pkt.Color, static_cast<int>(pkt.SourceEntity));
+            {
+                TEColor finalColor = pkt.Color;
+                if (pkt.MaterialRef)
+                {
+                    auto mc = pkt.MaterialRef->GetColor().GetValue();
+                    auto pc = pkt.Color.GetValue();
+                    finalColor = TEColor(pc.r * mc.r, pc.g * mc.g, pc.b * mc.b, pc.a * mc.a);
+                }
+                if (pkt.TextureRef)
+                    DrawQuad(drawTransform, pkt.TextureRef, 1.0f, finalColor, static_cast<int>(pkt.SourceEntity));
+                else
+                    DrawQuad(drawTransform, finalColor, static_cast<int>(pkt.SourceEntity));
+            }
             break;
         case ERenderPacketKind::SubRectQuad:
             if (pkt.TextureRef)

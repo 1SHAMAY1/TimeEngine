@@ -75,10 +75,15 @@ public:
 
     // Modules & Parameter Collections
     void AddModule(const TEString &moduleNameOrPath);
+    void AddEmptyModuleSlot();
+    void SetModulePath(size_t index, const TEString &moduleNameOrPath);
     void RemoveModule(size_t index);
     const TEArray<TEString> &GetModulePaths() const { return m_ModulePaths; }
 
     void BindCollection(const TEString &collectionPath);
+    void AddEmptyCollectionSlot();
+    void SetCollectionPath(size_t index, const TEString &collectionPath);
+    void RemoveCollection(size_t index);
     const TEArray<TEString> &GetCollectionPaths() const { return m_CollectionPaths; }
 
     // Optional TScript Hook (Zero cost when empty)

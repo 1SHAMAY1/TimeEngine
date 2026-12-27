@@ -145,6 +145,12 @@ static void ExtractSingleEntity(EntityManager &em, EntityID id, RenderFrameData 
             pkt.WorldTransform = TEMatrix4::Scale(worldTransform, TEVector(sprite->Size.x, sprite->Size.y, 1.0f));
             pkt.SourceEntity = id;
             pkt.TextureRef = tex;
+            if (sprite->MaterialHandle != 0)
+            {
+                pkt.MaterialRef = AssetManager::GetAsset<Material>(sprite->MaterialHandle);
+                if (pkt.MaterialRef)
+                    pkt.SortKey = pkt.MaterialRef->GetSortKey();
+            }
             pkt.Color = sprite->Color;
             TEVector4 uv = sprite->UVRect;
             if (sprite->FlipX)

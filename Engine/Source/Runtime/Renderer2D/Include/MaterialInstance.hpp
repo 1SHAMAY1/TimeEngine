@@ -14,6 +14,11 @@ public:
     void SetBaseMaterial(const TERef<Material> &baseMaterial) { m_BaseMaterial = baseMaterial; }
     TERef<Material> GetBaseMaterial() const { return m_BaseMaterial; }
 
+    // Nested MaterialInstance parent (supports MI -> MI -> MAT chains)
+    void SetParentInstance(const TERef<MaterialInstance> &parentInstance) { m_ParentInstance = parentInstance; }
+    TERef<MaterialInstance> GetParentInstance() const { return m_ParentInstance; }
+    TERef<Material> ResolveRootMaterial(int32 maxDepth = 8) const;
+
     void SetParentPath(const TEString &path) { m_ParentPath = path; }
     const TEString &GetParentPath() const { return m_ParentPath; }
 
@@ -52,6 +57,7 @@ private:
     const MaterialParamEntry *FindOverride(const TEString &name) const;
 
     TERef<Material> m_BaseMaterial;
+    TERef<MaterialInstance> m_ParentInstance;
     TEString m_ParentPath;
     TEColor m_OverrideColor = TEColor::White();
     bool m_HasOverrideColor = false;

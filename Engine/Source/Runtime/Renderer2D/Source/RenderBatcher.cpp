@@ -701,4 +701,8 @@ void RenderBatcher::Flush()
     uint32 triangles = m_Stats.QuadCount * 2 + m_Stats.CircleCount * 2 + m_Stats.TriangleCount;
     uint32 vertices = m_Stats.QuadCount * 4 + m_Stats.CircleCount * 4 + m_Stats.TriangleCount * 3;
     Instrumentor::Get().RecordRenderStats(m_Stats.DrawCalls, triangles, vertices);
+
+    // Reset CPU/GPU batch accumulators so mid-frame flushes (e.g. blend-mode switches)
+    // do not re-submit already-drawn geometry on subsequent Flush() calls.
+    StartBatch();
 }

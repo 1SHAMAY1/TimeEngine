@@ -233,6 +233,21 @@ void Material::AddModule(const TEString &moduleNameOrPath)
     MarkAllDirty();
 }
 
+void Material::AddEmptyModuleSlot()
+{
+    m_ModulePaths.Add("");
+    MarkAllDirty();
+}
+
+void Material::SetModulePath(size_t index, const TEString &moduleNameOrPath)
+{
+    if (index < m_ModulePaths.Num())
+    {
+        m_ModulePaths[index] = moduleNameOrPath;
+        MarkAllDirty();
+    }
+}
+
 void Material::RemoveModule(size_t index)
 {
     if (index < m_ModulePaths.Num())
@@ -253,6 +268,30 @@ void Material::BindCollection(const TEString &collectionPath)
     }
     m_CollectionPaths.Add(collectionPath);
     MarkAllDirty();
+}
+
+void Material::AddEmptyCollectionSlot()
+{
+    m_CollectionPaths.Add("");
+    MarkAllDirty();
+}
+
+void Material::SetCollectionPath(size_t index, const TEString &collectionPath)
+{
+    if (index < m_CollectionPaths.Num())
+    {
+        m_CollectionPaths[index] = collectionPath;
+        MarkAllDirty();
+    }
+}
+
+void Material::RemoveCollection(size_t index)
+{
+    if (index < m_CollectionPaths.Num())
+    {
+        m_CollectionPaths.RemoveAt(index);
+        MarkAllDirty();
+    }
 }
 
 void Material::ApplyUniforms(float32 timeSeconds)
@@ -303,6 +342,21 @@ void Material::ApplyUniforms(float32 timeSeconds)
         case EMaterialParamType::Mat4:
             m_Shader->SetUniformMat4(p.Name, p.Mat4Val);
             break;
+        case EMaterialParamType::Texture:
+        {
+            if (!p.TexturePath.IsEmpty())
+            {
+                int32 slot = p.TextureSlot >= 0 ? p.TextureSlot : 0;
+                AssetHandle h = AssetManager::LoadAsset(p.TexturePath);
+                TERef<Texture> tex = (h != 0) ? AssetManager::GetAsset<Texture>(h) : nullptr;
+                if (tex)
+                {
+                    tex->Bind(static_cast<uint32>(slot));
+                    m_Shader->SetUniform1i(p.Name, slot);
+                }
+            }
+            break;
+        }
         default:
             break;
         }

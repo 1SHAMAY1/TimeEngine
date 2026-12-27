@@ -47,10 +47,21 @@ void MaterialInstance::SetColor(const TEColor &color)
     m_HasOverrideColor = true;
 }
 
+TERef<Material> MaterialInstance::ResolveRootMaterial(int32 maxDepth) const
+{
+    if (m_BaseMaterial)
+        return m_BaseMaterial;
+    if (m_ParentInstance && maxDepth > 0)
+        return m_ParentInstance->ResolveRootMaterial(maxDepth - 1);
+    return nullptr;
+}
+
 const TEColor &MaterialInstance::GetColor() const
 {
     if (m_HasOverrideColor)
         return m_OverrideColor;
+    if (m_ParentInstance)
+        return m_ParentInstance->GetColor();
     if (m_BaseMaterial)
         return m_BaseMaterial->GetColor();
     return m_OverrideColor;
@@ -102,6 +113,8 @@ float32 MaterialInstance::GetFloat(const TEString &name, float32 fallback) const
 {
     if (const auto *p = FindOverride(name))
         return p->Type == EMaterialParamType::Float ? p->FloatVal : fallback;
+    if (m_ParentInstance)
+        return m_ParentInstance->GetFloat(name, fallback);
     if (m_BaseMaterial)
         return m_BaseMaterial->GetFloat(name, fallback);
     return fallback;
@@ -111,6 +124,8 @@ TEColor MaterialInstance::GetColorParam(const TEString &name, const TEColor &fal
 {
     if (const auto *p = FindOverride(name))
         return p->Type == EMaterialParamType::Color ? p->ColorVal : fallback;
+    if (m_ParentInstance)
+        return m_ParentInstance->GetColorParam(name, fallback);
     if (m_BaseMaterial)
         return m_BaseMaterial->GetColorParam(name, fallback);
     return fallback;
@@ -139,13 +154,17 @@ void MaterialInstance::ResetAll()
 
 void MaterialInstance::ApplyUniforms(float32 timeSeconds)
 {
-    if (!m_BaseMaterial)
+    // 1. Apply parent chain (supports nested MI -> MI -> MAT)
+    if (m_ParentInstance)
+        m_ParentInstance->ApplyUniforms(timeSeconds);
+    else if (m_BaseMaterial)
+        m_BaseMaterial->ApplyUniforms(timeSeconds);
+
+    auto rootMat = ResolveRootMaterial();
+    if (!rootMat)
         return;
 
-    // 1. Apply parent material defaults
-    m_BaseMaterial->ApplyUniforms(timeSeconds);
-
-    auto shader = m_BaseMaterial->GetShader();
+    auto shader = rootMat->GetShader();
     if (!shader)
         return;
 
@@ -181,6 +200,21 @@ void MaterialInstance::ApplyUniforms(float32 timeSeconds)
         {
             auto c = p.ColorVal.GetValue();
             shader->SetUniform4f(p.Name, TEVector4(c.r, c.g, c.b, c.a));
+            break;
+        }
+        case EMaterialParamType::Texture:
+        {
+            if (!p.TexturePath.IsEmpty())
+            {
+                int32 slot = p.TextureSlot >= 0 ? p.TextureSlot : 0;
+                AssetHandle h = AssetManager::LoadAsset(p.TexturePath);
+                TERef<Texture> tex = (h != 0) ? AssetManager::GetAsset<Texture>(h) : nullptr;
+                if (tex)
+                {
+                    tex->Bind(static_cast<uint32>(slot));
+                    shader->SetUniform1i(p.Name, slot);
+                }
+            }
             break;
         }
         default:
