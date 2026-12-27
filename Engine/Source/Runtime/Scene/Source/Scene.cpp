@@ -532,6 +532,7 @@ void Scene::OnUpdateRuntime(float dt)
     {
         TE_PROFILE_CATEGORY("ECS", "Phase::Logic");
         m_SystemScheduler.ExecutePhase(ESystemPhase::Logic, m_EntityManager, dt);
+        ComponentRegistry::Get().TickComponents(m_EntityManager, dt, false);
         TickerManager::Get().TickPhase(ETickPhase::Logic, dt);
     }
 
@@ -545,6 +546,12 @@ void Scene::OnUpdateRuntime(float dt)
         UIWidget::UpdateViewportWidgets(dt);
         TickerManager::Get().TickPhase(ETickPhase::PostLogic, dt);
     }
+}
+
+void Scene::OnUpdateEditor(float dt)
+{
+    TE_PROFILE_CATEGORY("ECS", "Scene::OnUpdateEditor");
+    ComponentRegistry::Get().TickComponents(m_EntityManager, dt, true);
 }
 
 void Scene::OnRenderRuntime(Renderer2D *renderer, uint32_t viewportWidth, uint32_t viewportHeight)

@@ -55,6 +55,7 @@ public:
     void OnRuntimeStart();
     void OnRuntimeStop();
     void OnUpdateRuntime(float dt);
+    void OnUpdateEditor(float dt);
     void OnRenderRuntime(class Renderer2D *renderer, uint32_t viewportWidth, uint32_t viewportHeight);
 
     bool IsRuntimeRunning() const { return m_IsRuntimeRunning; }

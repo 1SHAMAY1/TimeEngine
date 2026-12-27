@@ -96,7 +96,7 @@ struct TEPropertyDrawerLayout
         return displayName;
     }
 
-    static void BeginRow(const TEString &displayName, float32 labelWidth = 100.0f)
+    static void BeginRow(const TEString &displayName, float32 labelWidth = 145.0f)
     {
         TimeGUI::PushID(displayName.c_str());
         TimeGUI::Columns(2);

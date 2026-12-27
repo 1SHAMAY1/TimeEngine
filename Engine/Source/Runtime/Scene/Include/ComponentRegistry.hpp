@@ -44,6 +44,7 @@ using InspectorDrawerFn = TEFunction<void(EntityManager *, EntityID, void *)>;
 using PropertyChangedFn = TEFunction<void(EntityManager *, EntityID, void *, const TEString &)>;
 using ComponentRenderFn =
     TEFunction<void(const void *, Renderer2D *, const TEMatrix4 &, const TERef<Material> &)>;
+using ComponentTickFn = TEFunction<void(EntityManager *, EntityID, void *, float)>;
 
 struct GeometryProviderOps
 {
@@ -104,6 +105,8 @@ struct ComponentMetadata
     SerializeHookOps SerializeHooks;
     LifecycleOps Lifecycle;
     ComponentRenderFn OnRender;
+    ComponentTickFn OnTick;
+    ComponentTickFn OnEditorTick;
 };
 
 class ComponentInterfaceRegistry
@@ -240,6 +243,18 @@ public:
     {
         m_Components[className].OnRender = TEMove(fn);
     }
+
+    void RegisterTickFn(const TEString &className, ComponentTickFn fn)
+    {
+        m_Components[className].OnTick = TEMove(fn);
+    }
+
+    void RegisterEditorTickFn(const TEString &className, ComponentTickFn fn)
+    {
+        m_Components[className].OnEditorTick = TEMove(fn);
+    }
+
+    void TickComponents(EntityManager &em, float dt, bool isEditor) const;
 
     ComponentInterfaceRegistry &GetInterfaceRegistry() { return m_Interfaces; }
     const ComponentInterfaceRegistry &GetInterfaceRegistry() const { return m_Interfaces; }
@@ -621,6 +636,55 @@ inline bool ComponentRegistry::RegisterComponent(const TEString &className, cons
         };
     }
 
+    if constexpr (requires(T &c, EntityManager *em, EntityID id, float dt) { c.Tick(em, id, dt); })
+    {
+        meta.OnTick = [](EntityManager *em, EntityID id, void *ptr, float dt)
+        {
+            if (ptr)
+                static_cast<T *>(ptr)->Tick(em, id, dt);
+        };
+    }
+    else if constexpr (requires(T &c, float dt) { c.Tick(dt); })
+    {
+        meta.OnTick = [](EntityManager *, EntityID, void *ptr, float dt)
+        {
+            if (ptr)
+                static_cast<T *>(ptr)->Tick(dt);
+        };
+    }
+
+    if constexpr (requires(T &c, EntityManager *em, EntityID id, float dt) { c.EditorTick(em, id, dt); })
+    {
+        meta.OnEditorTick = [](EntityManager *em, EntityID id, void *ptr, float dt)
+        {
+            if (ptr)
+                static_cast<T *>(ptr)->EditorTick(em, id, dt);
+        };
+    }
+    else if constexpr (requires(T &c, float dt) { c.EditorTick(dt); })
+    {
+        meta.OnEditorTick = [](EntityManager *, EntityID, void *ptr, float dt)
+        {
+            if (ptr)
+                static_cast<T *>(ptr)->EditorTick(dt);
+        };
+    }
+    else if constexpr (requires(T &c, float dt) {
+                           static_cast<bool>(c.bPreviewInEditor);
+                           c.Tick(dt);
+                       })
+    {
+        meta.OnEditorTick = [](EntityManager *, EntityID, void *ptr, float dt)
+        {
+            if (ptr)
+            {
+                auto *comp = static_cast<T *>(ptr);
+                if (comp->bPreviewInEditor)
+                    comp->Tick(dt);
+            }
+        };
+    }
+
     if constexpr (requires(T &c, EntityManager *em, EntityID id) { c.OnInitialize(em, id); })
     {
         meta.Lifecycle.OnInit = [](EntityManager *em, EntityID id, void *ptr)
@@ -650,4 +714,38 @@ inline bool ComponentRegistry::RegisterComponent(const TEString &className, cons
 
     TEBridgeRegisterComponent(className, sizeof(T), !m_CurrentOwnerPlugin.IsEmpty());
     return true;
+}
+
+inline void ComponentRegistry::TickComponents(EntityManager &em, float dt, bool isEditor) const
+{
+    for (const auto &pair : m_Components)
+    {
+        const ComponentMetadata &meta = pair.second;
+        const ComponentTickFn &fn = isEditor ? meta.OnEditorTick : meta.OnTick;
+        if (!fn || meta.ID == NullComponentID)
+            continue;
+
+        ComponentMask mask;
+        mask.Set(meta.ID);
+        TEArray<Archetype *> archs = em.GetArchetypesMatching(mask);
+        for (size_t a = 0; a < archs.Num(); ++a)
+        {
+            Archetype *arch = archs[a];
+            if (!arch)
+                continue;
+            const size_t chunkCount = arch->GetChunkCount();
+            for (size_t c = 0; c < chunkCount; ++c)
+            {
+                const ArchetypeChunk &chunk = arch->GetChunk(c);
+                const EntityID *entities = chunk.GetEntityArray();
+                for (uint32 e = 0; e < chunk.Count; ++e)
+                {
+                    EntityID id = entities[e];
+                    void *comp = em.GetComponentRaw(id, meta.ID);
+                    if (comp)
+                        fn(&em, id, comp, dt);
+                }
+            }
+        }
+    }
 }
