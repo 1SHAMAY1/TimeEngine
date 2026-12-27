@@ -1,8 +1,22 @@
 #include "PreRequisites.h"
 #include "Renderer/OpenGLES/OpenGLESRendererAPI.hpp"
 #include "RendererContext.hpp"
+#include "Time/Instrumentor.hpp"
 #include <GLES3/gl3.h>
 #include "Log.h"
+
+#ifndef GL_TIMESTAMP_EXT
+#define GL_TIMESTAMP_EXT 0x8E28
+#endif
+#ifndef GL_QUERY_RESULT_EXT
+#define GL_QUERY_RESULT_EXT 0x8866
+#endif
+#ifndef GL_QUERY_RESULT_AVAILABLE_EXT
+#define GL_QUERY_RESULT_AVAILABLE_EXT 0x8867
+#endif
+#ifndef GL_GPU_DISJOINT_EXT
+#define GL_GPU_DISJOINT_EXT 0x8FBB
+#endif
 
 // NOTE: RendererAPI::GetAPI() and RendererAPI::Create() are defined in
 // DirectX11RendererAPI.cpp so that all backends are visible in one place.
@@ -10,6 +24,11 @@
 // ---------------------------------------------------------------------------
 // OpenGLESRendererAPI implementation
 // ---------------------------------------------------------------------------
+
+OpenGLESRendererAPI::~OpenGLESRendererAPI()
+{
+    ShutdownGpuQueries();
+}
 
 static GLenum GetGLESBlendFactor(BlendFactor factor)
 {
@@ -105,7 +124,16 @@ void OpenGLESRendererAPI::SetBlendMode(int blendMode)
 
 bool OpenGLESRendererAPI::LoadLoader(void *(*loadProc)(const char *))
 {
-    (void)loadProc;
+    if (loadProc)
+    {
+        m_glGenQueriesEXT = reinterpret_cast<PFNGLGENQUERIESEXTPROC>(loadProc("glGenQueriesEXT"));
+        m_glDeleteQueriesEXT = reinterpret_cast<PFNGLDELETEQUERIESEXTPROC>(loadProc("glDeleteQueriesEXT"));
+        m_glQueryCounterEXT = reinterpret_cast<PFNGLQUERYCOUNTEREXTPROC>(loadProc("glQueryCounterEXT"));
+        m_glGetQueryObjectivEXT = reinterpret_cast<PFNGLGETQUERYOBJECTIVEXTPROC>(loadProc("glGetQueryObjectivEXT"));
+        m_glGetQueryObjectui64vEXT =
+            reinterpret_cast<PFNGLGETQUERYOBJECTUI64VEXTPROC>(loadProc("glGetQueryObjectui64vEXT"));
+    }
+
     const char *version = reinterpret_cast<const char *>(glGetString(GL_VERSION));
     if (!version)
         return false;
@@ -185,4 +213,209 @@ void OpenGLESRendererAPI::SetBlendFuncSeparate(BlendFactor srcRGB, BlendFactor d
 {
     glBlendFuncSeparate(GetGLESBlendFactor(srcRGB), GetGLESBlendFactor(dstRGB), GetGLESBlendFactor(srcAlpha),
                         GetGLESBlendFactor(dstAlpha));
+}
+
+// ---------------------------------------------------------------------------
+// OpenGL ES 3.0 GPU Hardware Timestamp Queries (EXT_disjoint_timer_query)
+// ---------------------------------------------------------------------------
+
+void OpenGLESRendererAPI::EnsureGpuQueriesInitialized()
+{
+    if (m_GpuQueriesInitialized)
+        return;
+
+    m_GpuQueriesInitialized = true;
+
+    bool hasFuncs = m_glGenQueriesEXT && m_glDeleteQueriesEXT && m_glQueryCounterEXT && m_glGetQueryObjectivEXT &&
+                    m_glGetQueryObjectui64vEXT;
+
+    bool hasExtension = false;
+    GLint numExtensions = 0;
+    glGetIntegerv(GL_NUM_EXTENSIONS, &numExtensions);
+    for (GLint i = 0; i < numExtensions; ++i)
+    {
+        const char *ext = reinterpret_cast<const char *>(glGetStringi(GL_EXTENSIONS, static_cast<GLuint>(i)));
+        if (ext && TEStringView(ext) == "GL_EXT_disjoint_timer_query")
+        {
+            hasExtension = true;
+            break;
+        }
+    }
+
+    if (!hasFuncs || !hasExtension)
+    {
+        m_GpuTimestampsSupported = false;
+        Instrumentor::Get().SetGpuProfilingAvailable(false);
+        return;
+    }
+
+    for (uint32 s = 0; s < kGpuFrameRingSize; ++s)
+    {
+        GpuFrameQueries &slot = m_GpuFrames[s];
+        uint32 frameIds[2] = {};
+        m_glGenQueriesEXT(2, frameIds);
+        slot.FrameStartQuery = frameIds[0];
+        slot.FrameEndQuery = frameIds[1];
+        m_glGenQueriesEXT(TECast<int>(kMaxGpuScopesPerFrame), slot.ScopeStartQueries);
+        m_glGenQueriesEXT(TECast<int>(kMaxGpuScopesPerFrame), slot.ScopeEndQueries);
+        slot.ActiveScopes.Reserve(kMaxGpuScopesPerFrame);
+        slot.Submitted = false;
+    }
+
+    m_GpuTimestampsSupported = true;
+    Instrumentor::Get().SetGpuProfilingAvailable(true);
+    TE_CORE_INFO("[OpenGL ES] GPU hardware timestamp queries enabled (GL_EXT_disjoint_timer_query).");
+}
+
+void OpenGLESRendererAPI::ShutdownGpuQueries()
+{
+    if (!m_GpuQueriesInitialized)
+        return;
+
+    if (m_glDeleteQueriesEXT)
+    {
+        for (uint32 s = 0; s < kGpuFrameRingSize; ++s)
+        {
+            GpuFrameQueries &slot = m_GpuFrames[s];
+            uint32 frameIds[2] = {slot.FrameStartQuery, slot.FrameEndQuery};
+            if (frameIds[0] || frameIds[1])
+                m_glDeleteQueriesEXT(2, frameIds);
+            m_glDeleteQueriesEXT(TECast<int>(kMaxGpuScopesPerFrame), slot.ScopeStartQueries);
+            m_glDeleteQueriesEXT(TECast<int>(kMaxGpuScopesPerFrame), slot.ScopeEndQueries);
+            slot.FrameStartQuery = 0;
+            slot.FrameEndQuery = 0;
+            slot.ActiveScopes.Clear();
+            slot.Submitted = false;
+        }
+    }
+    m_GpuQueriesInitialized = false;
+    m_GpuTimestampsSupported = false;
+    m_GpuFrameActive = false;
+}
+
+bool OpenGLESRendererAPI::SupportsGpuTimestamps() const
+{
+    if (m_GpuQueriesInitialized)
+        return m_GpuTimestampsSupported;
+    return m_glGenQueriesEXT && m_glQueryCounterEXT && m_glGetQueryObjectivEXT && m_glGetQueryObjectui64vEXT;
+}
+
+void OpenGLESRendererAPI::BeginGpuProfileFrame()
+{
+    EnsureGpuQueriesInitialized();
+    if (!m_GpuTimestampsSupported)
+        return;
+
+    // Resolve oldest slot (2 frames behind) without blocking the GPU pipeline
+    uint32 readSlot = (m_CurrentGpuSlot + 1) % kGpuFrameRingSize;
+    GpuFrameQueries &readFrame = m_GpuFrames[readSlot];
+    if (readFrame.Submitted)
+    {
+        GLint disjoint = 0;
+        glGetIntegerv(GL_GPU_DISJOINT_EXT, &disjoint);
+
+        GLint available = 0;
+        m_glGetQueryObjectivEXT(readFrame.FrameEndQuery, GL_QUERY_RESULT_AVAILABLE_EXT, &available);
+        if (available)
+        {
+            if (!disjoint)
+            {
+                uint64 frameStartNs = 0;
+                uint64 frameEndNs = 0;
+                m_glGetQueryObjectui64vEXT(readFrame.FrameStartQuery, GL_QUERY_RESULT_EXT, &frameStartNs);
+                m_glGetQueryObjectui64vEXT(readFrame.FrameEndQuery, GL_QUERY_RESULT_EXT, &frameEndNs);
+                if (frameEndNs >= frameStartNs)
+                {
+                    float32 frameGpuMs = TECast<float32>(frameEndNs - frameStartNs) / 1000000.0f;
+                    Instrumentor::Get().RecordGpuFrameTime(frameGpuMs);
+                }
+
+                for (size_t i = 0; i < readFrame.ActiveScopes.Num(); ++i)
+                {
+                    const GpuScopeRecord &rec = readFrame.ActiveScopes[i];
+                    if (!rec.Ended)
+                        continue;
+                    GLint scopeAvail = 0;
+                    m_glGetQueryObjectivEXT(rec.EndQuery, GL_QUERY_RESULT_AVAILABLE_EXT, &scopeAvail);
+                    if (!scopeAvail)
+                        continue;
+                    uint64 sNs = 0;
+                    uint64 eNs = 0;
+                    m_glGetQueryObjectui64vEXT(rec.StartQuery, GL_QUERY_RESULT_EXT, &sNs);
+                    m_glGetQueryObjectui64vEXT(rec.EndQuery, GL_QUERY_RESULT_EXT, &eNs);
+                    if (eNs >= sNs)
+                    {
+                        float32 durMs = TECast<float32>(eNs - sNs) / 1000000.0f;
+                        int64 relStartUs = (sNs >= frameStartNs) ? TECast<int64>((sNs - frameStartNs) / 1000) : 0;
+                        Instrumentor::Get().RecordGpuScope(rec.Name, durMs, relStartUs, rec.Depth);
+                    }
+                }
+            }
+            readFrame.Submitted = false;
+            readFrame.ActiveScopes.Clear();
+        }
+    }
+
+    GpuFrameQueries &cur = m_GpuFrames[m_CurrentGpuSlot];
+    cur.ActiveScopes.Clear();
+    cur.Submitted = false;
+    m_OpenScopeStack.Clear();
+    m_CurrentGpuDepth = 0;
+    m_GpuFrameActive = true;
+
+    m_glQueryCounterEXT(cur.FrameStartQuery, GL_TIMESTAMP_EXT);
+}
+
+void OpenGLESRendererAPI::EndGpuProfileFrame()
+{
+    if (!m_GpuTimestampsSupported || !m_GpuFrameActive)
+        return;
+
+    GpuFrameQueries &cur = m_GpuFrames[m_CurrentGpuSlot];
+    m_glQueryCounterEXT(cur.FrameEndQuery, GL_TIMESTAMP_EXT);
+    cur.Submitted = true;
+    m_GpuFrameActive = false;
+    m_OpenScopeStack.Clear();
+    m_CurrentGpuDepth = 0;
+    m_CurrentGpuSlot = (m_CurrentGpuSlot + 1) % kGpuFrameRingSize;
+}
+
+void OpenGLESRendererAPI::BeginGpuProfileScope(const char *name)
+{
+    if (!m_GpuTimestampsSupported || !m_GpuFrameActive || !name)
+        return;
+
+    GpuFrameQueries &cur = m_GpuFrames[m_CurrentGpuSlot];
+    if (cur.ActiveScopes.Num() >= kMaxGpuScopesPerFrame)
+        return;
+
+    uint32 idx = TECast<uint32>(cur.ActiveScopes.Num());
+    GpuScopeRecord rec;
+    rec.Name = name;
+    rec.StartQuery = cur.ScopeStartQueries[idx];
+    rec.EndQuery = cur.ScopeEndQueries[idx];
+    rec.Depth = m_CurrentGpuDepth++;
+    rec.Ended = false;
+    cur.ActiveScopes.Add(rec);
+    m_OpenScopeStack.Add(idx);
+
+    m_glQueryCounterEXT(rec.StartQuery, GL_TIMESTAMP_EXT);
+}
+
+void OpenGLESRendererAPI::EndGpuProfileScope()
+{
+    if (!m_GpuTimestampsSupported || !m_GpuFrameActive || m_OpenScopeStack.IsEmpty())
+        return;
+
+    uint32 idx = m_OpenScopeStack[m_OpenScopeStack.Num() - 1];
+    m_OpenScopeStack.RemoveAt(m_OpenScopeStack.Num() - 1);
+    if (m_CurrentGpuDepth > 0)
+        m_CurrentGpuDepth--;
+
+    GpuFrameQueries &cur = m_GpuFrames[m_CurrentGpuSlot];
+    if (idx < cur.ActiveScopes.Num())
+    {
+        cur.ActiveScopes[idx].Ended = true;
+        m_glQueryCounterEXT(cur.ActiveScopes[idx].EndQuery, GL_TIMESTAMP_EXT);
+    }
 }

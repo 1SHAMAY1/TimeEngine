@@ -4,7 +4,7 @@
 class OpenGLESRendererAPI : public RendererAPI
 {
 public:
-    virtual ~OpenGLESRendererAPI() override = default;
+    virtual ~OpenGLESRendererAPI() override;
 
     virtual void Init() override;
     virtual bool InitHeadless() override;
@@ -31,7 +31,60 @@ public:
     virtual void SetBlendFuncSeparate(BlendFactor srcRGB, BlendFactor dstRGB, BlendFactor srcAlpha,
                                       BlendFactor dstAlpha) override;
 
+    // GPU Hardware Timestamp Queries (EXT_disjoint_timer_query)
+    virtual bool SupportsGpuTimestamps() const override;
+    virtual void BeginGpuProfileFrame() override;
+    virtual void EndGpuProfileFrame() override;
+    virtual void BeginGpuProfileScope(const char *name) override;
+    virtual void EndGpuProfileScope() override;
+
 private:
+    static constexpr uint32 kGpuFrameRingSize = 3;
+    static constexpr uint32 kMaxGpuScopesPerFrame = 64;
+
+    struct GpuScopeRecord
+    {
+        const char *Name = nullptr;
+        uint32 StartQuery = 0;
+        uint32 EndQuery = 0;
+        uint16 Depth = 0;
+        bool Ended = false;
+    };
+
+    struct GpuFrameQueries
+    {
+        uint32 FrameStartQuery = 0;
+        uint32 FrameEndQuery = 0;
+        uint32 ScopeStartQueries[kMaxGpuScopesPerFrame] = {};
+        uint32 ScopeEndQueries[kMaxGpuScopesPerFrame] = {};
+        TEArray<GpuScopeRecord> ActiveScopes;
+        bool Submitted = false;
+    };
+
+    void EnsureGpuQueriesInitialized();
+    void ShutdownGpuQueries();
+
+    // EXT_disjoint_timer_query function pointers resolved via LoadLoader / runtime loader
+    using PFNGLGENQUERIESEXTPROC = void (*)(int, uint32 *);
+    using PFNGLDELETEQUERIESEXTPROC = void (*)(int, const uint32 *);
+    using PFNGLQUERYCOUNTEREXTPROC = void (*)(uint32, uint32);
+    using PFNGLGETQUERYOBJECTIVEXTPROC = void (*)(uint32, uint32, int *);
+    using PFNGLGETQUERYOBJECTUI64VEXTPROC = void (*)(uint32, uint32, uint64 *);
+
+    PFNGLGENQUERIESEXTPROC m_glGenQueriesEXT = nullptr;
+    PFNGLDELETEQUERIESEXTPROC m_glDeleteQueriesEXT = nullptr;
+    PFNGLQUERYCOUNTEREXTPROC m_glQueryCounterEXT = nullptr;
+    PFNGLGETQUERYOBJECTIVEXTPROC m_glGetQueryObjectivEXT = nullptr;
+    PFNGLGETQUERYOBJECTUI64VEXTPROC m_glGetQueryObjectui64vEXT = nullptr;
+
+    GpuFrameQueries m_GpuFrames[kGpuFrameRingSize];
+    TEArray<uint32> m_OpenScopeStack;
+    uint32 m_CurrentGpuSlot = 0;
+    uint16 m_CurrentGpuDepth = 0;
+    bool m_GpuQueriesInitialized = false;
+    bool m_GpuTimestampsSupported = false;
+    bool m_GpuFrameActive = false;
+
     TEString m_Vendor;
     TEString m_Renderer;
     TEString m_Version;

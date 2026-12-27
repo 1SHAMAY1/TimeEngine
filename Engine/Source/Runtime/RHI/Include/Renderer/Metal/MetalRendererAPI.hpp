@@ -1,10 +1,13 @@
 #pragma once
 #include "RendererAPI.hpp"
 
+struct MetalGpuProfilerState;
+
 class MetalRendererAPI : public RendererAPI
 {
 public:
-    virtual ~MetalRendererAPI() override = default;
+    MetalRendererAPI();
+    virtual ~MetalRendererAPI() override;
 
     virtual void Init() override;
     virtual bool InitHeadless() override;
@@ -31,4 +34,14 @@ public:
     virtual void SetBlendFunc(BlendFactor src, BlendFactor dst) override;
     virtual void SetBlendFuncSeparate(BlendFactor srcRGB, BlendFactor dstRGB, BlendFactor srcAlpha,
                                       BlendFactor dstAlpha) override;
+
+    // GPU Hardware Timestamp Queries (MTLCounterSampleBuffer)
+    virtual bool SupportsGpuTimestamps() const override;
+    virtual void BeginGpuProfileFrame() override;
+    virtual void EndGpuProfileFrame() override;
+    virtual void BeginGpuProfileScope(const char *name) override;
+    virtual void EndGpuProfileScope() override;
+
+private:
+    TEScope<MetalGpuProfilerState> m_GpuProfiler;
 };
