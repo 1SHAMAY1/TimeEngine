@@ -1408,32 +1408,87 @@ static const TEArray<TEPair<AssetHandle, TEString>> &GetCachedAssetsForType(cons
 
     TEArray<TEPair<AssetHandle, TEString>> queried = AssetRegistry::GetAssetsByType(assetType);
     TESet<TEString> seenPaths;
-    for (size_t i = 0; i < queried.Num(); ++i)
-        seenPaths.Add(queried[i].Value.LexicallyNormal());
+    TESet<TEString> seenTeAssetKeys;
+    auto makeStemKey = [](const TEString &path) -> TEString
+    {
+        TEString norm = path.LexicallyNormal();
+        TEString parent = norm.GetParentPath().ToLower();
+        TEString stem = norm.GetStem().ToLower();
+        return parent + "/" + stem;
+    };
 
-    // Merge unopened project assets matching registered extensions without mutating AssetRegistry handles
+    for (size_t i = 0; i < queried.Num(); ++i)
+    {
+        TEString norm = queried[i].Value.LexicallyNormal();
+        seenPaths.Add(norm.ToLower());
+        if (norm.GetExtension().Equals(".teasset", ESearchCase::IgnoreCase))
+            seenTeAssetKeys.Add(makeStemKey(norm));
+    }
+
+    // Merge unopened project assets matching registered extensions without mutating AssetRegistry handles.
+    // Prefer .teasset over raw source files (e.g. .png) sharing the same directory and stem.
     TEArray<TEString> exts = TEReflectionRegistry::Get().GetExtensionsForAssetType(assetType);
     for (size_t e = 0; e < exts.Num(); ++e)
     {
         TEString lowerExt = exts[e].ToLower();
-        bool isTeAsset = lowerExt.Equals(".teasset", ESearchCase::IgnoreCase);
+        if (!lowerExt.Equals(".teasset", ESearchCase::IgnoreCase))
+            continue;
         if (const auto *files = s_DiskFilesByExt.Find(lowerExt))
         {
             for (size_t f = 0; f < files->Num(); ++f)
             {
-                if (isTeAsset && !AssetRegistry::MatchesAssetType((*files)[f], assetType))
+                if (!AssetRegistry::MatchesAssetType((*files)[f], assetType))
                     continue;
                 TEString norm = (*files)[f].LexicallyNormal();
-                if (!seenPaths.Contains(norm))
+                TEString lowerNorm = norm.ToLower();
+                if (!seenPaths.Contains(lowerNorm))
                 {
-                    seenPaths.Add(norm);
+                    seenPaths.Add(lowerNorm);
+                    seenTeAssetKeys.Add(makeStemKey(norm));
                     queried.Add({0, (*files)[f]});
                 }
             }
         }
     }
 
-    s_CachedAssetsByType[assetType] = queried;
+    for (size_t e = 0; e < exts.Num(); ++e)
+    {
+        TEString lowerExt = exts[e].ToLower();
+        if (lowerExt.Equals(".teasset", ESearchCase::IgnoreCase))
+            continue;
+        if (const auto *files = s_DiskFilesByExt.Find(lowerExt))
+        {
+            for (size_t f = 0; f < files->Num(); ++f)
+            {
+                TEString norm = (*files)[f].LexicallyNormal();
+                TEString lowerNorm = norm.ToLower();
+                if (seenPaths.Contains(lowerNorm) || seenTeAssetKeys.Contains(makeStemKey(norm)))
+                    continue;
+                seenPaths.Add(lowerNorm);
+                queried.Add({0, (*files)[f]});
+            }
+        }
+    }
+
+    // Also drop any raw AssetRegistry entry superseded by a .teasset with the same directory and stem.
+    if (!seenTeAssetKeys.IsEmpty())
+    {
+        TEArray<TEPair<AssetHandle, TEString>> deduped;
+        deduped.Reserve(queried.Num());
+        for (size_t i = 0; i < queried.Num(); ++i)
+        {
+            const TEString &p = queried[i].Value;
+            if (!p.GetExtension().Equals(".teasset", ESearchCase::IgnoreCase) &&
+                seenTeAssetKeys.Contains(makeStemKey(p)))
+                continue;
+            deduped.Add(queried[i]);
+        }
+        s_CachedAssetsByType[assetType] = deduped;
+    }
+    else
+    {
+        s_CachedAssetsByType[assetType] = queried;
+    }
     return s_CachedAssetsByType[assetType];
 }
 } // namespace

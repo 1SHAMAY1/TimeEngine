@@ -10,6 +10,9 @@
 #include "Editor/UIIconAtlas.hpp"
 #include "Texture.hpp"
 #include "TextureSerializer.hpp"
+#include "SpriteSheet.hpp"
+#include "SpriteSheetSerializer.hpp"
+#include "TileSetAsset.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
@@ -23,6 +26,13 @@ void TextureAssetEditor::DrawEditor(EditorTab &tab)
     TERef<Texture> tex = world.GetPayloadRef<Texture>(tab.LoadedAssetHandle);
     if (!tex)
     {
+        if (!world.HasAssetEntity(tab.LoadedAssetHandle))
+        {
+            const AssetTypeDescriptor *desc = AssetTypeRegistry::Get().FindByName("Texture2D");
+            world.CreateAssetEntity(tab.LoadedAssetHandle, desc ? desc->TypeID : 0,
+                                    desc ? desc->TypeName : TEString("Texture2D"), tab.AssetPath.GetStem(),
+                                    tab.AssetPath);
+        }
         tex = CreateRef<Texture>(tab.AssetPath);
         world.SetPayloadRef<Texture>(tab.LoadedAssetHandle, tex);
     }
@@ -316,25 +326,42 @@ void TextureAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) co
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     UIIconAtlas::Get().DrawIcon(dl, "Assets/2D/TextureIcon", min, max);
-    /* Legacy procedural icon:
-    float w = max.x - min.x;
-    float h = max.y - min.y;
-    float pad = w * 0.12f;
+}
 
-    // Outer Photo Frame in Slate Blue
-    dl.AddRectFilled(min, max, TIMEGUI_COL32(50, 140, 230, 230), 4.0f);
-    TEVector2 iMin(min.x + pad, min.y + pad);
-    TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(25, 30, 45, 255), 2.0f);
+bool TextureAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVector2 &min, const TEVector2 &max) const
+{
+    TERef<Texture> tex = nullptr;
+    if (TERef<Texture> *found = m_ThumbnailCache.Find(assetPath))
+    {
+        tex = *found;
+    }
+    else
+    {
+        tex = CreateRef<Texture>(assetPath);
+        m_ThumbnailCache[assetPath] = tex;
+    }
 
-    // Sun
-    dl.AddCircleFilled(TEVector2(iMin.x + (iMax.x - iMin.x) * 0.72f, iMin.y + (iMax.y - iMin.y) * 0.32f),
-                       (iMax.x - iMin.x) * 0.14f, TIMEGUI_COL32(255, 220, 80, 255));
-    // Mountain Peak
-    dl.AddTriangleFilled(TEVector2(iMin.x + (iMax.x - iMin.x) * 0.15f, iMax.y),
-                         TEVector2(iMin.x + (iMax.x - iMin.x) * 0.50f, iMin.y + (iMax.y - iMin.y) * 0.40f),
-                         TEVector2(iMin.x + (iMax.x - iMin.x) * 0.85f, iMax.y), TIMEGUI_COL32(60, 180, 140, 255));
-    */
+    if (!tex || tex->GetRendererID() == 0)
+        return false;
+
+    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(24, 26, 32, 255), 4.0f);
+    float tw = static_cast<float>(tex->GetWidth());
+    float th = static_cast<float>(tex->GetHeight());
+    float bw = max.x - min.x;
+    float bh = max.y - min.y;
+    TEVector2 pMin = min;
+    TEVector2 pMax = max;
+    if (tw > 0.0f && th > 0.0f && bw > 0.0f && bh > 0.0f)
+    {
+        float scale = Min(bw / tw, bh / th);
+        float dw = tw * scale;
+        float dh = th * scale;
+        pMin = TEVector2(min.x + (bw - dw) * 0.5f, min.y + (bh - dh) * 0.5f);
+        pMax = TEVector2(pMin.x + dw, pMin.y + dh);
+    }
+    dl.AddImage((void *)(uintptr_t)tex->GetRendererID(), pMin, pMax, TEVector2(0.0f, 0.0f), TEVector2(1.0f, 1.0f));
+    return true;
 }
 
 bool TextureAssetEditor::CanImportExtension(const TEString &sourceExt) const
@@ -367,6 +394,59 @@ void TextureAssetEditor::DrawImportSettings(AssetImportConfig &config)
 
     TimeGUI::Checkbox("Generate Mipmaps", &config.GenerateMipmaps);
     TimeGUI::Checkbox("Premultiplied Alpha", &config.PremultipliedAlpha);
+}
+
+void TextureAssetEditor::OnContentBrowserContextMenu(const TEString &assetPath)
+{
+    if (TimeGUI::MenuItem("Create SpriteSheet"))
+    {
+        TEString dir = assetPath.GetParentPath();
+        TEString stem = assetPath.GetStem();
+        TEString outPath = dir / (stem + "_SpriteSheet.teasset");
+        int counter = 1;
+        while (TEFileSystem::Exists(outPath))
+        {
+            outPath = dir / (stem + "_SpriteSheet (" + TEString::FromInt(counter++) + ").teasset");
+        }
+
+        auto sheet = CreateRef<SpriteSheet>();
+        sheet->SetName(outPath.GetStem());
+        sheet->SetTexturePath(assetPath.GetFilename());
+        sheet->SliceGrid();
+        SpriteSheetSerializer serializer(sheet);
+        if (serializer.Serialize(outPath))
+        {
+            AssetRegistry::RegisterPath(outPath);
+            AssetEditorRegistry::OpenAsset(outPath);
+        }
+    }
+
+    if (TimeGUI::MenuItem("Create TileMap"))
+    {
+        TEString dir = assetPath.GetParentPath();
+        TEString stem = assetPath.GetStem();
+        TEString outPath = dir / (stem + "_TileSet.teasset");
+        int counter = 1;
+        while (TEFileSystem::Exists(outPath))
+        {
+            outPath = dir / (stem + "_TileSet (" + TEString::FromInt(counter++) + ").teasset");
+        }
+
+        TileSetAsset tileset(outPath.GetStem());
+        tileset.SetTextureAtlasHandle(AssetRegistry::RegisterPath(assetPath));
+        auto tex = CreateRef<Texture>();
+        TextureSerializer texSer(tex);
+        if (texSer.Deserialize(assetPath) && tex->GetWidth() > 0 && tex->GetHeight() > 0)
+        {
+            tileset.AtlasWidth = static_cast<int32>(tex->GetWidth());
+            tileset.AtlasHeight = static_cast<int32>(tex->GetHeight());
+        }
+        if (TileSetAsset::SaveToFile(tileset, outPath))
+        {
+            AssetRegistry::RegisterPath(outPath);
+            AssetEditorRegistry::OpenAsset(outPath);
+        }
+    }
 }
 
 TE_REGISTER_ASSET_EDITOR(TextureAssetEditor);

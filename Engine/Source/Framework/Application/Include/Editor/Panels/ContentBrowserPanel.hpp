@@ -28,6 +28,7 @@ public:
     TEString GetProjectAssetsDirectory() const;
     const TEString &GetCurrentDirectory() const { return m_CurrentDirectory; }
     static TEString GetActiveContentBrowserDirectory();
+    static bool AutoImportDirectory(const TEString &directory, bool recursive = true);
 
     void NavigateTo(const TEString &newDir, bool recordHistory = true);
     bool CanNavigateBack() const { return m_HistoryIndex > 0; }
@@ -53,6 +54,9 @@ private:
     TEString m_SelectedPath;
     TEArray<TEString> m_SelectedPaths;
     TEString m_RenamingPath;
+    TEString m_RenameBuffer;
+    bool m_OpenRenamePopup = false;
+    bool m_OpenContextMenu = false;
     TEString m_ClipboardPath;
     TEArray<TEString> m_ClipboardPaths;
     bool m_ClipboardIsCut = false;

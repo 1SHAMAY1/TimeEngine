@@ -285,6 +285,7 @@ void Application::Run()
     }
 
     auto lastTime = TETimePoint::Now();
+    bool renderInFlight = false;
     TE_PROFILE_THREAD("MainThread");
 
     while (m_Running)
@@ -303,17 +304,11 @@ void Application::Run()
             profiler->OnUpdate();
 
         // 1. Poll OS / Window events & Game Logic on Main Thread
+        //    (Overlaps asynchronously with Frame N-1 executing on RenderThread.)
         {
             TE_PROFILE_CATEGORY("Core", "Window::OnUpdate");
             m_Window->OnUpdate();
         }
-
-#ifdef TE_EDITOR
-        TimeGUI::PrepareGLFWFrame();
-        // Enforce single source of truth for UI delta time using engine's unscaled frame time
-        float uiDeltaTime = timestep.GetSeconds();
-        TimeGUI::GetIO().DeltaTime = uiDeltaTime > 0.0f ? uiDeltaTime : (1.0f / 60.0f);
-#endif
 
         auto gameStartTime = TETimePoint::Now();
         {
@@ -340,9 +335,38 @@ void Application::Run()
         if (profiler)
             profiler->RecordGameTime(gameDurationMs);
 
+        // Sync boundary: wait for Frame N-1 RenderThread before mutating m_LayerStack,
+        // swapping RenderWorld buffers, or touching TimeGUI frame state.
+        if (renderInFlight)
+        {
+            TE_PROFILE_CATEGORY("Core", "WaitRenderFrame");
+            TaskSystem::WaitRenderFrame();
+            renderInFlight = false;
+        }
+        if (m_Window && !m_Window->IsVisible() && !m_IsHeadlessCapture)
+            m_Window->ShowWindow();
+
         // Safe point for deferred layer mutations: neither WidgetThread nor RenderThread is iterating m_LayerStack.
         m_LayerStack.ProcessDeferredRemovals();
         ProcessDeferredAdditions();
+
+        // Extract immutable double-buffered RenderWorld snapshots on MainThread
+        // so RenderThread never reads live EntityManager concurrently with Frame N+1 updates.
+        {
+            TE_PROFILE_CATEGORY("Render", "LayerStack::OnExtractRenderWorld");
+            for (Layer *layer : m_LayerStack)
+            {
+                if (layer)
+                    layer->OnExtractRenderWorld();
+            }
+        }
+
+#ifdef TE_EDITOR
+        TimeGUI::PrepareGLFWFrame();
+        // Enforce single source of truth for UI delta time using engine's unscaled frame time
+        float uiDeltaTime = timestep.GetSeconds();
+        TimeGUI::GetIO().DeltaTime = uiDeltaTime > 0.0f ? uiDeltaTime : (1.0f / 60.0f);
+#endif
 
         void *drawData = nullptr;
 
@@ -377,7 +401,11 @@ void Application::Run()
         TaskSystem::WaitWidgetFrame(); // Wait for Widget Thread to finish generating draw data
 #endif
 
-        // 3. Stage 2: GPU Rasterization on Dedicated Render Thread
+        // 3. Stage 2: GPU Rasterization on Dedicated Render Thread (async 1-frame-in-flight).
+        //    Only fall back to immediate sync when readback/capture/shutdown depends on this exact frame.
+        const bool needSyncRender =
+            !m_PendingScreenshotPath.IsEmpty() || m_IsHeadlessCapture || !m_RecordOutputPath.IsEmpty() ||
+            m_QuitAfterFrames > 0;
         uint32_t winW = m_Window ? m_Window->GetWidth() : 1280;
         uint32_t winH = m_Window ? m_Window->GetHeight() : 720;
 
@@ -504,12 +532,18 @@ void Application::Run()
                 if (profiler)
                     profiler->RecordRenderTime(renderDurationMs);
             });
+        if (needSyncRender)
         {
             TE_PROFILE_CATEGORY("Core", "WaitRenderFrame");
             TaskSystem::WaitRenderFrame();
+            renderInFlight = false;
+            if (m_Window && !m_Window->IsVisible() && !m_IsHeadlessCapture)
+                m_Window->ShowWindow();
         }
-        if (m_Window && !m_Window->IsVisible() && !m_IsHeadlessCapture)
-            m_Window->ShowWindow();
+        else
+        {
+            renderInFlight = true;
+        }
 
         TE_PROFILE_FRAME_END();
     }

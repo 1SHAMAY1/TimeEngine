@@ -19,6 +19,7 @@ public:
 
     virtual void DrawEditor(EditorTab &tab) override;
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
+    virtual bool DrawThumbnail(const TEString &assetPath, const TEVector2 &min, const TEVector2 &max) const override;
 
 private:
     void DrawAtlasPane(TileSetAsset *tileset, const TEString &assetPath);
@@ -27,10 +28,14 @@ private:
     void DrawPropsMode(TileSetAsset *tileset, const TEString &assetPath);
     void DrawTerrainsMode(TileSetAsset *tileset, const TEString &assetPath);
 
+    TERef<Texture> ResolveAtlasTexture(AssetHandle handle) const;
     TEVector4 GetLiveTileUV(const TileSetAsset *tileset, const TileSetEntry &entry) const;
     void DrawTileThumbnail(const TileSetAsset *tileset, int32 tileID, const TEVector2 &size) const;
 
     TERef<Texture> m_CachedAtlasTexture;
+    AssetHandle m_CachedAtlasHandle = NullAssetHandle;
+    mutable TEMap<TEString, TERef<Texture>> m_ThumbnailCache;
+    mutable uint64 m_ThumbnailRegistryGen = 0;
     int32 m_SelectedTileIndex = -1;
     TEArray<int32> m_MultiSelectedTileIndices;
     bool m_OpenTileEditModal = false;

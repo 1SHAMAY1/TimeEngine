@@ -155,14 +155,6 @@ static const char *ResolveAssetIconKey(const TEString &assetTypeOrPath)
         {"Player", "Assets/Gameplay/PlayerIcon"},
         {"SaveGame", "Assets/Gameplay/SaveGameIcon"},
         {"StateTree", "Assets/Gameplay/StateTreeIcon"},
-        {"Particle", "ParticleFXPlugin/PluginIcon"},
-        {"PCG", "PCGPlugin/PluginIcon"},
-        {"RichText", "RichTextPlugin/PluginIcon"},
-        {"Skeletal", "Skeletal2DPlugin/PluginIcon"},
-        {"SoundGraph", "SoundSynthesizerPlugin/PluginIcon"},
-        {"Sound", "SoundSynthesizerPlugin/PluginIcon"},
-        {"TTS", "TextToAudioPlugin/PluginIcon"},
-        {"Dialogue", "DialogueRunnerPlugin/PluginIcon"},
     };
 
     for (const auto &m : s_Mappings)
@@ -175,13 +167,19 @@ static const char *ResolveAssetIconKey(const TEString &assetTypeOrPath)
 
 bool AssetEditorRegistry::DrawAssetIcon(const TEString &assetType, const TEVector2 &min, const TEVector2 &max)
 {
-    if (const char *iconKey = ResolveAssetIconKey(assetType))
+    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+
+    // 1. Plugin / asset-type registered icon path (zero engine hardcoding)
+    if (const AssetTypeDescriptor *desc = AssetTypeRegistry::Get().FindByName(assetType))
     {
-        TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-        if (UIIconAtlas::Get().DrawIcon(dl, iconKey, min, max))
-            return true;
+        if (!desc->DefaultIconPath.IsEmpty() && !desc->DefaultIconPath.EndsWith("FileIcon.png"))
+        {
+            if (UIIconAtlas::Get().DrawIcon(dl, desc->DefaultIconPath, min, max))
+                return true;
+        }
     }
 
+    // 2. Editor-owned custom DrawIcon
     auto editor = GetEditor(assetType);
     if (!editor)
         editor = GetEditorForPath(assetType);
@@ -189,6 +187,13 @@ bool AssetEditorRegistry::DrawAssetIcon(const TEString &assetType, const TEVecto
     {
         editor->DrawIcon(min, max);
         return true;
+    }
+
+    // 3. Built-in core asset fallback
+    if (const char *iconKey = ResolveAssetIconKey(assetType))
+    {
+        if (UIIconAtlas::Get().DrawIcon(dl, iconKey, min, max))
+            return true;
     }
     return false;
 }
@@ -287,6 +292,17 @@ void AssetEditorRegistry::OpenAsset(const TEString &assetPath, const TEString &e
     tab.AssetPath = assetPath;
     tab.Type = assetType;
     tab.LoadedAssetHandle = AssetRegistry::RegisterPath(assetPath);
+
+    // Ensure an AssetWorld entity exists so editors calling SetPayloadRef<T>/AddData<T>
+    // keep GPU textures (e.g. DX11 SRVs, Vulkan VkImageViews) and payloads alive across frames.
+    AssetWorld &world = AssetWorld::Get();
+    if (!world.HasAssetEntity(tab.LoadedAssetHandle))
+    {
+        const AssetTypeDescriptor *desc = AssetTypeRegistry::Get().FindByName(assetType);
+        AssetTypeID typeID = desc ? desc->TypeID : 0;
+        TEString typeName = desc ? desc->TypeName : assetType;
+        world.CreateAssetEntity(tab.LoadedAssetHandle, typeID, typeName, assetPath.GetStem(), assetPath);
+    }
 
     auto savable = EditorSaveManager::FindSavable(assetPath);
     if (!savable)

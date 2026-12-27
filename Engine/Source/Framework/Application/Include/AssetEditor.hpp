@@ -32,6 +32,15 @@ public:
         return false;
     }
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const {}
+    // Optional live preview thumbnail for Content Browser tiles. Return true if drawn.
+    // Future engine and plugin editors override this without modifying ContentBrowserPanel.
+    virtual bool DrawThumbnail(const TEString &assetPath, const TEVector2 &min, const TEVector2 &max) const
+    {
+        (void)assetPath;
+        (void)min;
+        (void)max;
+        return false;
+    }
 
     // Decentralized Import & Reimport hooks
     virtual bool CanImportExtension(const TEString &sourceExt) const { return false; }
@@ -49,4 +58,7 @@ public:
         (void)enabled;
         return false;
     }
+
+    // Optional custom right-click context actions for this asset type in Content Browser
+    virtual void OnContentBrowserContextMenu(const TEString &assetPath) { (void)assetPath; }
 };

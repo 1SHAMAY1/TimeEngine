@@ -116,6 +116,18 @@ void RuntimeLayer::OnUpdate(Timestep ts)
     }
 }
 
+void RuntimeLayer::OnExtractRenderWorld()
+{
+    auto activeScene = SceneManager::Get().GetActiveScene();
+    if (!activeScene)
+        return;
+
+    Application &app = Application::Get();
+    uint32_t width = app.GetWindow().GetWidth();
+    uint32_t height = app.GetWindow().GetHeight();
+    activeScene->ExtractRenderFrame(width, height);
+}
+
 void RuntimeLayer::OnRender()
 {
     auto activeScene = SceneManager::Get().GetActiveScene();

@@ -20,6 +20,7 @@ public:
 
     virtual void DrawEditor(EditorTab &tab) override;
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
+    virtual bool DrawThumbnail(const TEString &assetPath, const TEVector2 &min, const TEVector2 &max) const override;
 
 private:
     struct FlipBookTabState
@@ -28,6 +29,7 @@ private:
         bool IsPlaying = true;
         int32 SelectedFrameIndex = 0;
         bool AutoResolved = false;
+        TEString AssetPath;
         TEString SelectedSheetPath;
         TERef<SpriteSheet> LoadedSheet;
         TERef<Texture> CachedPreviewTex;
@@ -42,4 +44,10 @@ private:
                                            const TEString &assetPath);
 
     TEMap<TEString, FlipBookTabState> m_TabStates;
+    struct FlipBookThumb
+    {
+        TERef<Texture> Tex;
+        TEVector4 UV = TEVector4(0.0f, 0.0f, 1.0f, 1.0f);
+    };
+    mutable TEMap<TEString, FlipBookThumb> m_ThumbnailCache;
 };

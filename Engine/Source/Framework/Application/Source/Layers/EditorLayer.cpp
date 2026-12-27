@@ -91,6 +91,9 @@ void EditorLayer::OnAttach()
     if (TEFileSystem::Exists(registryPath))
         AssetRegistry::Load(registryPath);
 
+    // Recursively auto-import raw source files across the entire project Assets/ folder on startup
+    ContentBrowserPanel::AutoImportDirectory(Project::GetAssetDirectory(), true);
+
     // Initialize Persistent Workspace Docking Layout
     EditorLayoutManager::Get().Init(projectDir / "Config");
 
@@ -273,6 +276,63 @@ void EditorLayer::OnUpdate(Timestep ts)
         activeMode->OnUpdate(dt);
 }
 
+void EditorLayer::OnExtractRenderWorld()
+{
+    TE_PROFILE_CATEGORY("Render", "EditorLayer::ExtractRenderWorld");
+    if (!m_Framebuffer)
+    {
+        m_HasExtractedFrame = false;
+        return;
+    }
+
+    const FramebufferSpecification &spec = m_Framebuffer->GetSpecification();
+    float aspect = (spec.Height > 0) ? (float)spec.Width / (float)spec.Height : 1.0f;
+    TEMatrix4 viewProj(1.0f);
+    bool foundCamera = false;
+
+    if (m_SceneState == SceneState::Play && m_ActiveScene)
+    {
+        auto &entityManager = m_ActiveScene->GetEntityManager();
+        ComponentQuery<PlayerCameraComponent> camQuery(entityManager);
+        camQuery.ForEach(
+            [&](EntityID, PlayerCameraComponent &cam)
+            {
+                if (foundCamera)
+                    return;
+                TEVector2 camPos = cam.GetCalculatedCameraPosition();
+                float orthoSize = cam.OrthographicSize > 0.0f ? cam.OrthographicSize : 5.0f;
+                float halfWidth = orthoSize * aspect;
+                float halfHeight = orthoSize;
+
+                TEMatrix4 proj = TEMatrix4::Ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -1000.0f, 1000.0f);
+                TEMatrix4 view = TEMatrix4::Translate(TEMatrix4(1.0f), TEVector(-camPos.x, -camPos.y, 0.0f));
+                viewProj = proj * view;
+                foundCamera = true;
+            });
+    }
+
+    if (!foundCamera)
+    {
+        float zoom = m_CameraZoom;
+        TEMatrix4 projection = TEMatrix4::Ortho(-aspect * zoom, aspect * zoom, -zoom, zoom, -1.0f, 1.0f);
+        TEMatrix4 view =
+            TEMatrix4::Translate(TEMatrix4(1.0f), TEVector(-m_CameraPosition.x, -m_CameraPosition.y, 0.0f));
+        viewProj = projection * view;
+    }
+
+    m_ExtractedViewProj = viewProj;
+    if (m_ActiveScene)
+    {
+        m_RenderWorld.ExtractFrom(m_ActiveScene->GetEntityManager());
+        m_RenderWorld.SwapBuffers();
+        m_HasExtractedFrame = true;
+    }
+    else
+    {
+        m_HasExtractedFrame = false;
+    }
+}
+
 void EditorLayer::OnRender()
 {
     // Safe to release last frame's retired framebuffer now: its RenderDrawData already executed.
@@ -322,51 +382,16 @@ void EditorLayer::OnRender()
 
         if (m_Renderer2D)
         {
-            const FramebufferSpecification &spec = m_Framebuffer->GetSpecification();
-            float aspect = (spec.Height > 0) ? (float)spec.Width / (float)spec.Height : 1.0f;
-            TEMatrix4 viewProj(1.0f);
-            bool foundCamera = false;
-
-            if (m_SceneState == SceneState::Play && m_ActiveScene)
+            if (!m_HasExtractedFrame)
             {
-                auto &entityManager = m_ActiveScene->GetEntityManager();
-
-                // 1. Look for PlayerCameraComponent
-                ComponentQuery<PlayerCameraComponent> camQuery(entityManager);
-                camQuery.ForEach(
-                    [&](EntityID, PlayerCameraComponent &cam)
-                    {
-                        if (foundCamera)
-                            return;
-                        TEVector2 camPos = cam.GetCalculatedCameraPosition();
-                        float orthoSize = cam.OrthographicSize > 0.0f ? cam.OrthographicSize : 5.0f;
-                        float halfWidth = orthoSize * aspect;
-                        float halfHeight = orthoSize;
-
-                        TEMatrix4 proj =
-                            TEMatrix4::Ortho(-halfWidth, halfWidth, -halfHeight, halfHeight, -1000.0f, 1000.0f);
-                        TEMatrix4 view = TEMatrix4::Translate(TEMatrix4(1.0f), TEVector(-camPos.x, -camPos.y, 0.0f));
-                        viewProj = proj * view;
-                        foundCamera = true;
-                    });
+                OnExtractRenderWorld();
             }
 
-            if (!foundCamera)
-            {
-                float zoom = m_CameraZoom;
-                TEMatrix4 projection = TEMatrix4::Ortho(-aspect * zoom, aspect * zoom, -zoom, zoom, -1.0f, 1.0f);
-                TEMatrix4 view =
-                    TEMatrix4::Translate(TEMatrix4(1.0f), TEVector(-m_CameraPosition.x, -m_CameraPosition.y, 0.0f));
-                viewProj = projection * view;
-            }
+            m_Renderer2D->BeginFrame(reinterpret_cast<const TEMatrix4 &>(m_ExtractedViewProj));
 
-            m_Renderer2D->BeginFrame(reinterpret_cast<const TEMatrix4 &>(viewProj));
-
-            // Scene Rendering via double-buffered RenderWorld
-            if (m_ActiveScene)
+            // Scene Rendering via pre-extracted double-buffered RenderWorld (immutable on RenderThread)
+            if (m_HasExtractedFrame)
             {
-                m_RenderWorld.ExtractFrom(m_ActiveScene->GetEntityManager());
-                m_RenderWorld.SwapBuffers();
                 m_Renderer2D->SubmitRenderWorld(m_RenderWorld.GetReadFrame());
             }
 

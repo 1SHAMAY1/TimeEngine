@@ -20,6 +20,46 @@ void FlipBookAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) c
     UIIconAtlas::Get().DrawIcon(dl, "Assets/2D/FlipBookIcon", min, max);
 }
 
+bool FlipBookAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVector2 &min, const TEVector2 &max) const
+{
+    FlipBookThumb *thumb = m_ThumbnailCache.Find(assetPath);
+    if (!thumb)
+    {
+        FlipBookThumb entry;
+        FlipBookAnimation anim;
+        if (anim.LoadFromFile(assetPath) && anim.GetFrameCount() > 0)
+        {
+            const FlipBookFrame *f = anim.GetFrame(0);
+            if (f && !f->TexturePath.IsEmpty())
+            {
+                TEString resolved = f->TexturePath;
+                if (!TEFileSystem::Exists(resolved))
+                {
+                    TEString rel = (assetPath.GetParentPath() / f->TexturePath).LexicallyNormal();
+                    if (TEFileSystem::Exists(rel))
+                        resolved = rel;
+                }
+                if (TEFileSystem::Exists(resolved))
+                {
+                    entry.Tex = CreateRef<Texture>(resolved);
+                    entry.UV = f->UVRect;
+                }
+            }
+        }
+        m_ThumbnailCache[assetPath] = entry;
+        thumb = m_ThumbnailCache.Find(assetPath);
+    }
+
+    if (!thumb || !thumb->Tex || thumb->Tex->GetRendererID() == 0)
+        return false;
+
+    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(24, 26, 32, 255), 4.0f);
+    dl.AddImage((void *)(uintptr_t)thumb->Tex->GetRendererID(), min, max, TEVector2(thumb->UV.x, thumb->UV.y),
+                TEVector2(thumb->UV.z, thumb->UV.w));
+    return true;
+}
+
 void FlipBookAssetEditor::LoadSpriteSheet(FlipBookTabState &state, const TEString &sheetPath)
 {
     state.SelectedSheetPath = sheetPath;
@@ -50,27 +90,46 @@ void FlipBookAssetEditor::AutoResolvePreview(FlipBookTabState &state, const Flip
         return;
 
     // Preload preview texture for frame 0 immediately
-    if (first->TexturePath.EndsWith(".teasset", ESearchCase::IgnoreCase) && TEFileSystem::Exists(first->TexturePath) &&
-        AssetRegistry::MatchesAssetType(first->TexturePath, "Texture2D"))
+    TEString resolvedFirst = first->TexturePath;
+    if (!TEFileSystem::Exists(resolvedFirst) && !state.AssetPath.IsEmpty())
     {
-        state.CachedPreviewTexPath = first->TexturePath;
+        TEString rel = (state.AssetPath.GetParentPath() / first->TexturePath).LexicallyNormal();
+        if (TEFileSystem::Exists(rel))
+            resolvedFirst = rel;
+    }
+    if (resolvedFirst.EndsWith(".teasset", ESearchCase::IgnoreCase) && TEFileSystem::Exists(resolvedFirst) &&
+        AssetRegistry::MatchesAssetType(resolvedFirst, "Texture2D"))
+    {
+        state.CachedPreviewTexPath = resolvedFirst;
         state.CachedPreviewTex = CreateRef<Texture>();
         TextureSerializer ser(state.CachedPreviewTex);
-        if (!ser.Deserialize(first->TexturePath))
+        if (!ser.Deserialize(resolvedFirst))
             state.CachedPreviewTex = nullptr;
     }
 
-    // Best-effort match to a SpriteSheet sharing the same source texture
+    // Best-effort match to a SpriteSheet sharing the same resolved source texture
     TEString assetDir = Project::GetAssetDirectory();
     if (!assetDir.IsEmpty() && TEFileSystem::Exists(assetDir))
     {
+        TEString normTarget = TEFileSystem::GetAbsolutePath(resolvedFirst).LexicallyNormal();
         TEArray<TEString> allAssets = TEFileSystem::GetFiles(assetDir, ".teasset", true);
         for (size_t i = 0; i < allAssets.Num(); ++i)
         {
             if (!AssetRegistry::MatchesAssetType(allAssets[i], "SpriteSheet"))
                 continue;
             auto probe = CreateRef<SpriteSheet>();
-            if (probe->LoadFromFile(allAssets[i]) && probe->GetTexturePath() == first->TexturePath)
+            if (!probe->LoadFromFile(allAssets[i]))
+                continue;
+
+            TEString probeTex = probe->GetTexturePath();
+            if (probeTex.IsEmpty())
+                continue;
+            if (!TEFileSystem::Exists(probeTex))
+                probeTex = (allAssets[i].GetParentPath() / probeTex).LexicallyNormal();
+            TEString normProbe = TEFileSystem::GetAbsolutePath(probeTex).LexicallyNormal();
+
+            if (normProbe.Equals(normTarget, ESearchCase::IgnoreCase) ||
+                probeTex.GetFilename().Equals(resolvedFirst.GetFilename(), ESearchCase::IgnoreCase))
             {
                 if (probe->GetSubFrames().IsEmpty())
                     probe->SliceGrid();
@@ -116,6 +175,7 @@ void FlipBookAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     FlipBookTabState &state = m_TabStates[tab.AssetPath];
+    state.AssetPath = tab.AssetPath;
     AutoResolvePreview(state, *flipbook);
 
     // Top Header & Save Button (uses content region width so it never clips on narrow tabs)
@@ -241,19 +301,28 @@ void FlipBookAssetEditor::DrawPlaybackViewport(FlipBookTabState &state, FlipBook
         if (curFrame)
         {
             TERef<Texture> tex = state.LoadedSheet ? state.LoadedSheet->GetTexture() : nullptr;
-            if (!tex && !curFrame->TexturePath.IsEmpty() &&
-                curFrame->TexturePath.EndsWith(".teasset", ESearchCase::IgnoreCase) &&
-                AssetRegistry::MatchesAssetType(curFrame->TexturePath, "Texture2D"))
+            if (!tex && !curFrame->TexturePath.IsEmpty())
             {
-                if (state.CachedPreviewTexPath != curFrame->TexturePath)
+                TEString resolvedTex = curFrame->TexturePath;
+                if (!TEFileSystem::Exists(resolvedTex) && !state.AssetPath.IsEmpty())
                 {
-                    state.CachedPreviewTexPath = curFrame->TexturePath;
-                    state.CachedPreviewTex = CreateRef<Texture>();
-                    TextureSerializer ser(state.CachedPreviewTex);
-                    if (!ser.Deserialize(curFrame->TexturePath))
-                        state.CachedPreviewTex = nullptr;
+                    TEString rel = (state.AssetPath.GetParentPath() / curFrame->TexturePath).LexicallyNormal();
+                    if (TEFileSystem::Exists(rel))
+                        resolvedTex = rel;
                 }
-                tex = state.CachedPreviewTex;
+                if (resolvedTex.EndsWith(".teasset", ESearchCase::IgnoreCase) && TEFileSystem::Exists(resolvedTex) &&
+                    AssetRegistry::MatchesAssetType(resolvedTex, "Texture2D"))
+                {
+                    if (state.CachedPreviewTexPath != resolvedTex)
+                    {
+                        state.CachedPreviewTexPath = resolvedTex;
+                        state.CachedPreviewTex = CreateRef<Texture>();
+                        TextureSerializer ser(state.CachedPreviewTex);
+                        if (!ser.Deserialize(resolvedTex))
+                            state.CachedPreviewTex = nullptr;
+                    }
+                    tex = state.CachedPreviewTex;
+                }
             }
 
             TEVector2 avail = TimeGUI::GetContentRegionAvail();

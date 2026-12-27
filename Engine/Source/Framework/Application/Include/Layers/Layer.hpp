@@ -12,6 +12,7 @@ public:
     virtual void OnAttach();
     virtual void OnDetach();
     virtual void OnUpdate(Timestep ts);
+    virtual void OnExtractRenderWorld() {}
     virtual void OnRender();
     virtual void OnTimeGUIRender();
     virtual void OnEvent(class Event &event);

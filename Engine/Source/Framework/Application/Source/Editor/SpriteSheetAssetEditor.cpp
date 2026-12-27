@@ -9,6 +9,7 @@
 #include "Editor/History/Commands/ChangeAssetTextureCommand.hpp"
 #include "SpriteSheet.hpp"
 #include "SpriteSheetSerializer.hpp"
+#include "FlipBookAnimation.hpp"
 #include "Texture.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
@@ -91,7 +92,7 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
     AssetHandle currentTexHandle = oldHandle;
     TERef<Texture> currentTexRef = sheet->GetTexture();
     bool texDirty = false;
-    if (EditorUtils::DrawAssetPicker("Source Texture", currentTexHandle, "Texture", &texDirty))
+    if (EditorUtils::DrawAssetPicker("Source Texture", currentTexHandle, "Texture2D", &texDirty))
     {
         currentTexRef = (currentTexHandle != 0) ? AssetManager::GetAsset<Texture>(currentTexHandle) : nullptr;
         auto cmd = CreateRef<ChangeAssetTextureCommand<SpriteSheet>>(sheet, oldHandle, currentTexHandle, tab.AssetPath);
@@ -240,27 +241,81 @@ void SpriteSheetAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     UIIconAtlas::Get().DrawIcon(dl, "Assets/2D/SpriteSheetIcon", min, max);
-    /* Legacy procedural icon:
-    float w = max.x - min.x;
-    float h = max.y - min.y;
-    float pad = w * 0.12f;
+}
 
-    // Background Card
-    dl.AddRectFilled(min, max, TIMEGUI_COL32(245, 160, 40, 230), 4.0f);
-    // 2x2 Grid of Sprite Cells
-    float cellW = (w - pad * 3.0f) * 0.5f;
-    float cellH = (h - pad * 3.0f) * 0.5f;
-    for (int y = 0; y < 2; ++y)
+bool SpriteSheetAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVector2 &min, const TEVector2 &max) const
+{
+    SheetThumb *thumb = m_ThumbnailCache.Find(assetPath);
+    if (!thumb)
     {
-        for (int x = 0; x < 2; ++x)
+        SheetThumb entry;
+        auto sheet = CreateRef<SpriteSheet>();
+        if (sheet->LoadFromFile(assetPath))
         {
-            TEVector2 cMin(min.x + pad + x * (cellW + pad), min.y + pad + y * (cellH + pad));
-            TEVector2 cMax(cMin.x + cellW, cMin.y + cellH);
-            dl.AddRectFilled(cMin, cMax, TIMEGUI_COL32(35, 35, 42, 255), 1.5f);
-            dl.AddRect(cMin, cMax, TIMEGUI_COL32(255, 215, 100, 200), 1.5f, 0, 1.0f);
+            entry.Tex = sheet->GetTexture();
+            if (!sheet->GetSubFrames().IsEmpty())
+            {
+                const auto &sf = sheet->GetSubFrames()[0];
+                entry.UV = TEVector4(sf.U0, sf.V0, sf.U1, sf.V1);
+            }
+        }
+        m_ThumbnailCache[assetPath] = entry;
+        thumb = m_ThumbnailCache.Find(assetPath);
+    }
+
+    if (!thumb || !thumb->Tex || thumb->Tex->GetRendererID() == 0)
+        return false;
+
+    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(24, 26, 32, 255), 4.0f);
+    dl.AddImage((void *)(uintptr_t)thumb->Tex->GetRendererID(), min, max, TEVector2(thumb->UV.x, thumb->UV.y),
+                TEVector2(thumb->UV.z, thumb->UV.w));
+    return true;
+}
+
+void SpriteSheetAssetEditor::OnContentBrowserContextMenu(const TEString &assetPath)
+{
+    if (TimeGUI::MenuItem("Create FlipBook"))
+    {
+        TEString dir = assetPath.GetParentPath();
+        TEString stem = assetPath.GetStem();
+        TEString outPath = dir / (stem + "_FlipBook.teasset");
+        int counter = 1;
+        while (TEFileSystem::Exists(outPath))
+        {
+            outPath = dir / (stem + "_FlipBook (" + TEString::FromInt(counter++) + ").teasset");
+        }
+
+        auto sheet = CreateRef<SpriteSheet>();
+        if (sheet->LoadFromFile(assetPath) && sheet->GetSubFrames().IsEmpty())
+        {
+            sheet->SliceGrid();
+        }
+
+        FlipBookAnimation flipbook(outPath.GetStem());
+        const TEString &texPath = sheet->GetTexturePath();
+        TEString savedTexPath = texPath;
+        if (!texPath.IsEmpty() && texPath.GetParentPath() == dir)
+            savedTexPath = texPath.GetFilename();
+        AssetHandle texHandle = !texPath.IsEmpty() ? AssetRegistry::RegisterPath(texPath) : NullAssetHandle;
+        const float32 defaultFrameDur = 1.0f / flipbook.GetFramesPerSecond();
+
+        for (const auto &sf : sheet->GetSubFrames())
+        {
+            FlipBookFrame frame;
+            frame.TextureHandle = texHandle;
+            frame.TexturePath = savedTexPath;
+            frame.UVRect = TEVector4(sf.U0, sf.V0, sf.U1, sf.V1);
+            frame.Duration = defaultFrameDur;
+            flipbook.AddFrame(frame);
+        }
+
+        if (FlipBookAnimation::SaveToFile(flipbook, outPath))
+        {
+            AssetRegistry::RegisterPath(outPath);
+            AssetEditorRegistry::OpenAsset(outPath);
         }
     }
-    */
 }
 
 TE_REGISTER_ASSET_EDITOR(SpriteSheetAssetEditor);

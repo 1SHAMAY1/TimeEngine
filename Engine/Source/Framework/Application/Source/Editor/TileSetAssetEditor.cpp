@@ -18,25 +18,111 @@ void TileSetAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) co
 {
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     UIIconAtlas::Get().DrawIcon(dl, "Assets/2D/TileSetIcon", min, max);
-    /* Legacy procedural icon:
-    float w = max.x - min.x;
-    float pad = w * 0.12f;
+}
 
-    // Card background in Emerald/Forest Green
-    dl.AddRectFilled(min, max, TIMEGUI_COL32(40, 160, 95, 230), 4.0f);
-    TEVector2 iMin(min.x + pad, min.y + pad);
-    TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(20, 35, 25, 255), 2.0f);
+TERef<Texture> TileSetAssetEditor::ResolveAtlasTexture(AssetHandle handle) const
+{
+    if (handle == NullAssetHandle)
+        return nullptr;
 
-    // 2x2 Grid Icon
-    float cx = (iMin.x + iMax.x) * 0.5f;
-    float cy = (iMin.y + iMax.y) * 0.5f;
-    dl.AddRectFilled(TEVector2(cx - 8.0f, cy - 8.0f), TEVector2(cx - 1.0f, cy - 1.0f), TIMEGUI_COL32(80, 220, 140,
-    255), 1.0f); dl.AddRectFilled(TEVector2(cx + 1.0f, cy - 8.0f), TEVector2(cx + 8.0f, cy - 1.0f), TIMEGUI_COL32(60,
-    190, 120, 255), 1.0f); dl.AddRectFilled(TEVector2(cx - 8.0f, cy + 1.0f), TEVector2(cx - 1.0f, cy + 8.0f),
-    TIMEGUI_COL32(60, 190, 120, 255), 1.0f); dl.AddRectFilled(TEVector2(cx + 1.0f, cy + 1.0f), TEVector2(cx + 8.0f, cy
-    + 8.0f), TIMEGUI_COL32(80, 220, 140, 255), 1.0f);
-    */
+    TERef<Texture> tex = AssetManager::GetAsset<Texture>(handle);
+    if (tex && tex->GetRendererID() != 0)
+        return tex;
+
+    TEString texPath = AssetRegistry::GetPath(handle);
+    if (texPath.IsEmpty() || !TEFileSystem::Exists(texPath))
+        return nullptr;
+
+    if (texPath.GetExtension().Equals(".teasset", ESearchCase::IgnoreCase))
+    {
+        TEString imagePath;
+        TEString baseDir = texPath.GetParentPath();
+        TEFileSystem::ForEachLine(
+            texPath,
+            [&imagePath](const TEString &line)
+            {
+                TEString t = line.Trim();
+                if (t.StartsWith("ImagePath: "))
+                {
+                    imagePath = t.Mid(11).Trim();
+                    return false;
+                }
+                if (t.StartsWith("TexturePath: "))
+                {
+                    imagePath = t.Mid(13).Trim();
+                    return false;
+                }
+                return true;
+            });
+
+        if (imagePath.IsEmpty())
+            return nullptr;
+
+        if (!TEFileSystem::Exists(imagePath) && !baseDir.IsEmpty())
+        {
+            TEString combined = baseDir / imagePath;
+            if (TEFileSystem::Exists(combined))
+                imagePath = combined;
+        }
+        texPath = imagePath;
+    }
+
+    if (!TEFileSystem::Exists(texPath))
+        return nullptr;
+
+    return CreateRef<Texture>(texPath);
+}
+
+bool TileSetAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVector2 &min, const TEVector2 &max) const
+{
+    uint64 regGen = AssetRegistry::GetGeneration();
+    if (regGen != m_ThumbnailRegistryGen)
+    {
+        m_ThumbnailRegistryGen = regGen;
+        TEArray<TEString> staleKeys;
+        for (const auto &kv : m_ThumbnailCache)
+        {
+            if (!kv.second || kv.second->GetRendererID() == 0)
+                staleKeys.Add(kv.first);
+        }
+        for (size_t i = 0; i < staleKeys.Num(); ++i)
+            m_ThumbnailCache.Remove(staleKeys[i]);
+    }
+
+    TERef<Texture> tex = nullptr;
+    if (TERef<Texture> *found = m_ThumbnailCache.Find(assetPath))
+    {
+        tex = *found;
+    }
+    else
+    {
+        TileSetAsset probe;
+        if (TileSetAsset::LoadFromFile(probe, assetPath) && probe.GetTextureAtlasHandle() != 0)
+            tex = ResolveAtlasTexture(probe.GetTextureAtlasHandle());
+        m_ThumbnailCache[assetPath] = tex;
+    }
+
+    if (!tex || tex->GetRendererID() == 0)
+        return false;
+
+    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    dl.AddRectFilled(min, max, TIMEGUI_COL32(24, 26, 32, 255), 4.0f);
+    float tw = static_cast<float>(tex->GetWidth());
+    float th = static_cast<float>(tex->GetHeight());
+    float bw = max.x - min.x;
+    float bh = max.y - min.y;
+    TEVector2 pMin = min;
+    TEVector2 pMax = max;
+    if (tw > 0.0f && th > 0.0f && bw > 0.0f && bh > 0.0f)
+    {
+        float scale = Min(bw / tw, bh / th);
+        float dw = tw * scale;
+        float dh = th * scale;
+        pMin = TEVector2(min.x + (bw - dw) * 0.5f, min.y + (bh - dh) * 0.5f);
+        pMax = TEVector2(pMin.x + dw, pMin.y + dh);
+    }
+    dl.AddImage((void *)(uintptr_t)tex->GetRendererID(), pMin, pMax, TEVector2(0.0f, 0.0f), TEVector2(1.0f, 1.0f));
+    return true;
 }
 
 TEVector4 TileSetAssetEditor::GetLiveTileUV(const TileSetAsset *tileset, const TileSetEntry &entry) const
@@ -101,10 +187,12 @@ void TileSetAssetEditor::DrawEditor(EditorTab &tab)
     float dt = TimeGUI::GetIO().DeltaTime;
     m_AnimPreviewTimer += (dt > 0.0f && dt < 0.25f) ? dt : 0.016f;
 
-    // Resolve cached atlas texture if handle is set
-    if (tileset->GetTextureAtlasHandle() != 0 && !m_CachedAtlasTexture)
+    // Resolve cached atlas texture if handle is set or changed
+    AssetHandle curAtlasHandle = tileset->GetTextureAtlasHandle();
+    if (curAtlasHandle != m_CachedAtlasHandle || (curAtlasHandle != 0 && !m_CachedAtlasTexture))
     {
-        m_CachedAtlasTexture = AssetManager::GetAsset<Texture>(tileset->GetTextureAtlasHandle());
+        m_CachedAtlasHandle = curAtlasHandle;
+        m_CachedAtlasTexture = ResolveAtlasTexture(curAtlasHandle);
     }
 
     // Top Header & Save Button
@@ -166,9 +254,10 @@ void TileSetAssetEditor::DrawAtlasPane(TileSetAsset *tileset, const TEString &as
 {
     AssetHandle atlasHandle = tileset->GetTextureAtlasHandle();
     bool texDirty = false;
-    if (EditorUtils::DrawAssetPicker("Texture", atlasHandle, "Texture", &texDirty))
+    if (EditorUtils::DrawAssetPicker("Texture", atlasHandle, "Texture2D", &texDirty))
     {
-        m_CachedAtlasTexture = (atlasHandle != 0) ? AssetManager::GetAsset<Texture>(atlasHandle) : nullptr;
+        m_CachedAtlasHandle = atlasHandle;
+        m_CachedAtlasTexture = ResolveAtlasTexture(atlasHandle);
         tileset->SetTextureAtlasHandle(atlasHandle);
         if (m_CachedAtlasTexture)
         {
@@ -754,6 +843,13 @@ void TileSetAssetEditor::DrawPropsMode(TileSetAsset *tileset, const TEString &as
             AssetEditorRegistry::MarkAssetDirty(assetPath, true);
         if (TimeGUI::Checkbox("Blocks Movement", &prop.BlocksMovement))
             AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+        TEVector2 pivot = prop.Pivot;
+        if (TimeGUI::DragFloat2("Pivot", &pivot.x, 0.02f, 0.0f, 1.0f))
+        {
+            prop.Pivot.x = Clamp(pivot.x, 0.0f, 1.0f);
+            prop.Pivot.y = Clamp(pivot.y, 0.0f, 1.0f);
+            AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+        }
 
         const auto &tiles = tileset->GetTiles();
         if (m_SelectedTileIndex >= 0 && m_SelectedTileIndex < static_cast<int>(tiles.Num()))
@@ -894,6 +990,50 @@ void TileSetAssetEditor::DrawTerrainsMode(TileSetAsset *tileset, const TEString 
         else
         {
             TimeGUI::TextDisabled("Select a tile on the atlas to bind.");
+        }
+
+        TimeGUI::Separator();
+        TimeGUI::Text("Bound Masks (%zu):", activeRule->BitmaskToTileMap.Num());
+        if (activeRule->BitmaskToTileMap.Num() == 0)
+        {
+            TimeGUI::TextDisabled("No masks bound yet.");
+        }
+        else
+        {
+            int32 removeMask = -1;
+            const char *dirNames[8] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+            for (const auto &kv : activeRule->BitmaskToTileMap)
+            {
+                uint8 mask = kv.first;
+                int32 tileID = kv.second;
+                TimeGUI::PushID(static_cast<int>(mask));
+                DrawTileThumbnail(tileset, tileID, TEVector2(24.0f, 24.0f));
+                TimeGUI::SameLine();
+
+                TEString dirs;
+                for (int b = 0; b < 8; ++b)
+                {
+                    if ((mask & (1 << b)) != 0)
+                    {
+                        if (!dirs.IsEmpty())
+                            dirs += " ";
+                        dirs += dirNames[b];
+                    }
+                }
+                if (dirs.IsEmpty())
+                    dirs = "None (isolated)";
+
+                TimeGUI::Text("Mask %u [%s] -> Tile #%d", static_cast<unsigned>(mask), dirs.c_str(), tileID);
+                TimeGUI::SameLine();
+                if (TimeGUI::Button("X##RemoveMask", TEVector2(24.0f, 22.0f)))
+                    removeMask = static_cast<int32>(mask);
+                TimeGUI::PopID();
+            }
+            if (removeMask >= 0)
+            {
+                activeRule->BitmaskToTileMap.Remove(static_cast<uint8>(removeMask));
+                AssetEditorRegistry::MarkAssetDirty(assetPath, true);
+            }
         }
     }
 }

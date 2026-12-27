@@ -21,6 +21,7 @@ public:
     virtual void OnAttach() override;
     virtual void OnDetach() override;
     virtual void OnUpdate(Timestep ts) override;
+    virtual void OnExtractRenderWorld() override;
     virtual void OnRender() override;
     virtual void OnTimeGUIRender() override;
     virtual void OnEvent(Event &event) override;
@@ -174,6 +175,8 @@ private:
     TERef<class Framebuffer> m_LightMapFramebuffer;
     TERef<class Renderer2D> m_Renderer2D;
     RenderWorld m_RenderWorld;
+    TEMatrix4 m_ExtractedViewProj = TEMatrix4(1.0f);
+    bool m_HasExtractedFrame = false;
 
     // Registries (populated by overlays/panels)
     TEArray<struct EditorToolbarItem> m_ToolbarItems;

@@ -18,7 +18,15 @@ public:
     }
     virtual void DrawEditor(EditorTab &tab) override;
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
+    virtual bool DrawThumbnail(const TEString &assetPath, const TEVector2 &min, const TEVector2 &max) const override;
+    virtual void OnContentBrowserContextMenu(const TEString &assetPath) override;
 
 private:
+    struct SheetThumb
+    {
+        TERef<class Texture> Tex;
+        TEVector4 UV = TEVector4(0.0f, 0.0f, 1.0f, 1.0f);
+    };
     TEMap<TEString, float> m_TabZoom;
+    mutable TEMap<TEString, SheetThumb> m_ThumbnailCache;
 };
