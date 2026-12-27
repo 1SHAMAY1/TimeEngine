@@ -76,5 +76,7 @@ private:
     double m_LastTileRefreshTime = -10.0;
     bool m_CachedHasPluginResources = false;
     double m_LastPluginCheckTime = -10.0;
+    TEArray<TEString> m_CachedCategories;
+    size_t m_CachedEditorCount = 0;
     bool m_TileCacheDirty = true;
 };

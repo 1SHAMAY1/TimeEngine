@@ -13,6 +13,10 @@ struct UITileItem
     TEFunction<void(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)> CustomDrawIcon = nullptr;
     bool IsDirty = false;
     void *UserData = nullptr;
+
+    // Precomputed display cache (avoids per-frame string truncation and color packing)
+    TEString TruncatedTitle;
+    unsigned int CachedBadgeColorU32 = 0;
 };
 
 class TE_API UITileView : public UIWidget
@@ -20,7 +24,7 @@ class TE_API UITileView : public UIWidget
 public:
     UITileView(const TEVector2 &tileSize = {96.0f, 110.0f}, const TEString &id = "##UITileView");
 
-    void SetItems(const TEArray<UITileItem> &items) { m_Items = items; }
+    void SetItems(const TEArray<UITileItem> &items);
     const TEArray<UITileItem> &GetItems() const { return m_Items; }
 
     void SetTileSize(const TEVector2 &size) { m_TileSize = size; }

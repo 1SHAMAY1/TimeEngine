@@ -376,34 +376,39 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
     TimeGUI::Separator();
 
-    // Dynamic Category Quick Filters (driven by AssetEditorRegistry)
-    TEArray<TEString> categories;
-    categories.Add("All");
-    categories.Add("Scenes");
-    for (const auto &ed : AssetEditorRegistry::GetRegisteredEditors())
+    // Dynamic Category Quick Filters (cached, invalidated only when registered editor count changes)
+    const auto &registeredEditors = AssetEditorRegistry::GetRegisteredEditors();
+    if (m_CachedCategories.IsEmpty() || m_CachedEditorCount != registeredEditors.Num())
     {
-        if (!ed)
-            continue;
-        TEString cat = ed->GetAssetCategory();
-        if (!cat.empty() && !categories.Contains(cat))
-            categories.Add(cat);
+        m_CachedCategories.Clear();
+        m_CachedCategories.Add("All");
+        m_CachedCategories.Add("Scenes");
+        for (const auto &ed : registeredEditors)
+        {
+            if (!ed)
+                continue;
+            TEString cat = ed->GetAssetCategory();
+            if (!cat.empty() && !m_CachedCategories.Contains(cat))
+                m_CachedCategories.Add(cat);
+        }
+        m_CachedEditorCount = registeredEditors.Num();
     }
 
-    if (!categories.Contains(m_ActiveCategoryFilter))
+    if (!m_CachedCategories.Contains(m_ActiveCategoryFilter))
         m_ActiveCategoryFilter = "All";
 
-    for (size_t i = 0; i < categories.Num(); ++i)
+    for (size_t i = 0; i < m_CachedCategories.Num(); ++i)
     {
-        bool isSelected = (m_ActiveCategoryFilter == categories[i]);
+        bool isSelected = (m_ActiveCategoryFilter == m_CachedCategories[i]);
         if (isSelected)
         {
             TimeGUI::PushStyleColor(TimeGUI::TimeGUICol_Button, TEVector4(0.25f, 0.28f, 0.35f, 1.0f));
             TimeGUI::PushStyleColor(TimeGUI::TimeGUICol_ButtonHovered, TEVector4(0.32f, 0.36f, 0.44f, 1.0f));
         }
 
-        if (TimeGUI::Button(categories[i].c_str()))
+        if (TimeGUI::Button(m_CachedCategories[i].c_str()))
         {
-            m_ActiveCategoryFilter = categories[i];
+            m_ActiveCategoryFilter = m_CachedCategories[i];
         }
 
         if (isSelected)

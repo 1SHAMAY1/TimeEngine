@@ -5,6 +5,20 @@
 
 UITileView::UITileView(const TEVector2 &tileSize, const TEString &id) : UIWidget(id), m_TileSize(tileSize) {}
 
+void UITileView::SetItems(const TEArray<UITileItem> &items)
+{
+    m_Items = items;
+    for (auto &item : m_Items)
+    {
+        if (item.Title.Length() > 9)
+            item.TruncatedTitle = item.Title.Substr(0, 7) + "..";
+        else
+            item.TruncatedTitle = item.Title;
+        item.CachedBadgeColorU32 = TimeGUI::GetColorU32(
+            TEColor(item.BadgeColor.x, item.BadgeColor.y, item.BadgeColor.z, item.BadgeColor.w));
+    }
+}
+
 void UITileView::SelectRange(const TEString &fromID, const TEString &toID)
 {
     if (fromID.IsEmpty())
@@ -41,99 +55,108 @@ void UITileView::SelectRange(const TEString &fromID, const TEString &toID)
 
 void UITileView::DrawSelf()
 {
-    float panelWidth = TimeGUI::GetContentRegionAvail().x;
-    float padding = 10.0f;
-    float effectiveTileWidth = m_TileSize.x + padding;
+    if (m_Items.IsEmpty())
+        return;
+
+    const float panelWidth = TimeGUI::GetContentRegionAvail().x;
+    const float padding = 10.0f;
+    const float effectiveTileWidth = m_TileSize.x + padding;
     int columns = TECast<int>(panelWidth / effectiveTileWidth);
     if (columns < 1)
         columns = 1;
 
+    const float rowSpacingY = TimeGUI::GetStyle().ItemSpacing.y;
+    const float rowStrideY = m_TileSize.y + rowSpacingY;
+    const int totalItems = TECast<int>(m_Items.Num());
+    const int totalRows = (totalItems + columns - 1) / columns;
+
+    const TEVector2 winPos = TimeGUI::GetWindowPos();
+    const TEVector2 winSize = TimeGUI::GetWindowSize();
+    const float clipMinY = winPos.y - rowStrideY;
+    const float clipMaxY = winPos.y + winSize.y + rowStrideY;
+
+    const float startY = TimeGUI::GetCursorScreenPos().y;
+    int firstRow = 0;
+    if (clipMinY > startY)
+        firstRow = TECast<int>((clipMinY - startY) / rowStrideY);
+    if (firstRow < 0)
+        firstRow = 0;
+    if (firstRow > totalRows)
+        firstRow = totalRows;
+
+    int lastRow = totalRows;
+    if (clipMaxY > startY)
+        lastRow = TECast<int>((clipMaxY - startY) / rowStrideY) + 1;
+    if (lastRow < firstRow)
+        lastRow = firstRow;
+    if (lastRow > totalRows)
+        lastRow = totalRows;
+
+    if (firstRow > 0)
+        TimeGUI::Dummy(TEVector2(1.0f, TECast<float>(firstRow) * rowStrideY - rowSpacingY));
+
+    const int firstIdx = firstRow * columns;
+    const int endIdx = Min(totalItems, lastRow * columns);
     int currentColumn = 0;
+    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    static const TEString s_TileBtnLabel = "##Tile";
 
-    TEVector2 winPos = TimeGUI::GetWindowPos();
-    TEVector2 winSize = TimeGUI::GetWindowSize();
-    const float clipMinY = winPos.y - m_TileSize.y;
-    const float clipMaxY = winPos.y + winSize.y + m_TileSize.y;
-
-    for (const auto &item : m_Items)
+    for (int idx = firstIdx; idx < endIdx; ++idx)
     {
+        const auto &item = m_Items[TECast<size_t>(idx)];
         TimeGUI::PushID(item.ID);
 
-        bool isSelected = m_SelectedIDs.Contains(item.ID);
+        const bool isSelected = m_SelectedIDs.Contains(item.ID);
         if (isSelected)
-        {
             TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.2f, 0.35f, 0.6f, 0.8f));
-        }
 
-        // Draw card button container
-        TEString btnLabel = "##Tile_" + item.ID;
-        if (TimeGUI::Button(btnLabel, m_TileSize))
+        // Draw card button container (constant label inside PushID avoids per-frame heap allocation)
+        if (TimeGUI::Button(s_TileBtnLabel, m_TileSize))
         {
-            bool ctrlPressed = Input::IsKeyPressed(Key::LeftControl) || Input::IsKeyPressed(Key::RightControl);
-            bool shiftPressed = Input::IsKeyPressed(Key::LeftShift) || Input::IsKeyPressed(Key::RightShift);
+            const bool ctrlPressed = Input::IsKeyPressed(Key::LeftControl) || Input::IsKeyPressed(Key::RightControl);
+            const bool shiftPressed = Input::IsKeyPressed(Key::LeftShift) || Input::IsKeyPressed(Key::RightShift);
 
             if (shiftPressed && !m_LastClickedID.IsEmpty())
-            {
                 SelectRange(m_LastClickedID, item.ID);
-            }
             else if (ctrlPressed)
-            {
                 ToggleSelectedItem(item.ID);
-            }
             else
-            {
                 SetSelectedItem(item.ID);
-            }
 
             if (OnItemClicked)
                 OnItemClicked(item);
         }
 
-        if (TimeGUI::IsItemHovered() && TimeGUI::IsMouseDoubleClicked(0))
-        {
-            if (OnItemDoubleClicked)
-                OnItemDoubleClicked(item);
-        }
+        const bool isHovered = TimeGUI::IsItemHovered();
+        if (isHovered && TimeGUI::IsMouseDoubleClicked(0) && OnItemDoubleClicked)
+            OnItemDoubleClicked(item);
 
-        if (TimeGUI::IsItemHovered() && TimeGUI::IsMouseClicked(1))
-        {
-            if (OnItemContextMenu)
-                OnItemContextMenu(item);
-        }
+        if (isHovered && TimeGUI::IsMouseClicked(1) && OnItemContextMenu)
+            OnItemContextMenu(item);
 
         if (OnItemDragSource)
-        {
             OnItemDragSource(item);
-        }
 
         if (OnItemDropTarget)
-        {
             OnItemDropTarget(item);
-        }
 
         if (isSelected)
-        {
             TimeGUI::PopStyleColor();
-        }
 
-        // Draw icon, text, and badge inside the button rect (skip off-screen tiles)
-        TEVector2 itemMin = TimeGUI::GetItemRectMin();
-        TEVector2 itemSize = TimeGUI::GetItemRectSize();
-        TEVector2 itemMax = TEVector2(itemMin.x + itemSize.x, itemMin.y + itemSize.y);
-        if (itemMax.y >= clipMinY && itemMin.y <= clipMaxY)
-        {
-        TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+        const TEVector2 itemMin = TimeGUI::GetItemRectMin();
+        const TEVector2 itemSize = TimeGUI::GetItemRectSize();
+        const TEVector2 itemMax = TEVector2(itemMin.x + itemSize.x, itemMin.y + itemSize.y);
 
         // Dark Glass Card Background & Border
-        unsigned int cardBg = isSelected ? 0xEE1E2E4A : (TimeGUI::IsItemHovered() ? 0xDD1B202A : 0xBB13161C);
-        unsigned int cardBorder = isSelected ? 0xFF4A88E8 : (TimeGUI::IsItemHovered() ? 0x90384458 : 0x55222834);
+        const unsigned int cardBg = isSelected ? 0xEE1E2E4A : (isHovered ? 0xDD1B202A : 0xBB13161C);
+        const unsigned int cardBorder = isSelected ? 0xFF4A88E8 : (isHovered ? 0x90384458 : 0x55222834);
         dl.AddRectFilled(itemMin, itemMax, cardBg, 6.0f);
         dl.AddRect(itemMin, itemMax, cardBorder, 6.0f, 0, 1.0f);
 
         // Icon area
-        float iconSize = 48.0f;
-        TEVector2 iconPos = TEVector2(itemMin.x + (itemSize.x - iconSize) * 0.5f, itemMin.y + 8.0f);
-        TEVector2 iconMax = TEVector2(iconPos.x + iconSize, iconPos.y + iconSize);
+        const float iconSize = 48.0f;
+        const TEVector2 iconPos = TEVector2(itemMin.x + (itemSize.x - iconSize) * 0.5f, itemMin.y + 8.0f);
+        const TEVector2 iconMax = TEVector2(iconPos.x + iconSize, iconPos.y + iconSize);
         if (item.IconTexture)
         {
             TimeGUITextureID texID = (TimeGUITextureID)(uintptr_t)item.IconTexture->GetRendererID();
@@ -145,31 +168,30 @@ void UITileView::DrawSelf()
         }
         else
         {
-            // Placeholder box
             dl.AddRectFilled(iconPos, iconMax, 0x22FFFFFF, 4.0f);
         }
 
-        // Title text (Truncated with ...)
-        TEString truncatedTitle = item.Title;
-        if (truncatedTitle.Length() > 9)
-            truncatedTitle = truncatedTitle.Substr(0, 7) + "..";
-
-        TEVector2 textSize = TimeGUI::CalcTextSize(truncatedTitle);
-        TEVector2 textPos = TEVector2(itemMin.x + (itemSize.x - textSize.x) * 0.5f, itemMin.y + iconSize + 12.0f);
-        dl.AddText(textPos, 0xFFE0E2E8, truncatedTitle);
+        // Precomputed truncated title text
+        const TEString &displayTitle = item.TruncatedTitle.IsEmpty() ? item.Title : item.TruncatedTitle;
+        const TEVector2 textSize = TimeGUI::CalcTextSize(displayTitle);
+        const TEVector2 textPos =
+            TEVector2(itemMin.x + (itemSize.x - textSize.x) * 0.5f, itemMin.y + iconSize + 12.0f);
+        dl.AddText(textPos, 0xFFE0E2E8, displayTitle);
 
         // Type badge pill at bottom
         if (!item.BadgeText.IsEmpty())
         {
-            TEVector2 badgeSize = TimeGUI::CalcTextSize(item.BadgeText);
-            float badgeWidth = badgeSize.x + 10.0f;
-            float badgeHeight = badgeSize.y + 3.0f;
-            TEVector2 badgeMin =
+            const TEVector2 badgeSize = TimeGUI::CalcTextSize(item.BadgeText);
+            const float badgeWidth = badgeSize.x + 10.0f;
+            const float badgeHeight = badgeSize.y + 3.0f;
+            const TEVector2 badgeMin =
                 TEVector2(itemMin.x + (itemSize.x - badgeWidth) * 0.5f, itemMax.y - badgeHeight - 6.0f);
-            TEVector2 badgeMax = TEVector2(badgeMin.x + badgeWidth, badgeMin.y + badgeHeight);
+            const TEVector2 badgeMax = TEVector2(badgeMin.x + badgeWidth, badgeMin.y + badgeHeight);
 
-            unsigned int col = TimeGUI::GetColorU32(
-                TEColor(item.BadgeColor.x, item.BadgeColor.y, item.BadgeColor.z, item.BadgeColor.w));
+            const unsigned int col = item.CachedBadgeColorU32 != 0
+                                         ? item.CachedBadgeColorU32
+                                         : TimeGUI::GetColorU32(TEColor(item.BadgeColor.x, item.BadgeColor.y,
+                                                                        item.BadgeColor.z, item.BadgeColor.w));
             dl.AddRectFilled(badgeMin, badgeMax, col, 3.0f);
             dl.AddText(TEVector2(badgeMin.x + 5.0f, badgeMin.y + 1.5f), 0xFFFFFFFF, item.BadgeText);
         }
@@ -177,12 +199,10 @@ void UITileView::DrawSelf()
         // Unsaved dirty indicator dot in the top-right of the tile card
         if (item.IsDirty)
         {
-            float dotRadius = 4.5f;
-            TEVector2 dotCenter(itemMax.x - 7.0f, itemMin.y + 7.0f);
+            const float dotRadius = 4.5f;
+            const TEVector2 dotCenter(itemMax.x - 7.0f, itemMin.y + 7.0f);
             dl.AddCircleFilled(dotCenter, dotRadius + 1.5f, 0xDD000000);
-            dl.AddCircleFilled(dotCenter, dotRadius,
-                               0xFF19AFFF); // Amber/orange glowing dot (ABGR: 0xFF19AFFF -> RGBA: 255, 175, 25, 255)
-        }
+            dl.AddCircleFilled(dotCenter, dotRadius, 0xFF19AFFF);
         }
 
         TimeGUI::PopID();
@@ -190,12 +210,12 @@ void UITileView::DrawSelf()
         // Layout wrapping
         currentColumn++;
         if (currentColumn < columns)
-        {
             TimeGUI::SameLine(0.0f, padding);
-        }
         else
-        {
             currentColumn = 0;
-        }
     }
+
+    const int trailingRows = totalRows - lastRow;
+    if (trailingRows > 0)
+        TimeGUI::Dummy(TEVector2(1.0f, TECast<float>(trailingRows) * rowStrideY - rowSpacingY));
 }
