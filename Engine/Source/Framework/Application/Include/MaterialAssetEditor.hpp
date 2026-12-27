@@ -4,6 +4,9 @@
 #include "Material.hpp"
 #include "MaterialInstance.hpp"
 #include "MaterialModule.hpp"
+#include "Framebuffer.hpp"
+#include "Shader.hpp"
+#include "VertexArray.hpp"
 
 struct TScriptInstance;
 
@@ -19,6 +22,7 @@ public:
     virtual TEString CreateDefaultTemplate(const TEString &name) const override;
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
     virtual bool DrawThumbnail(const TEString &assetPath, const TEVector2 &min, const TEVector2 &max) const override;
+    virtual void OnRender(EditorTab &tab) override;
 
 protected:
     virtual bool HasPreview() const override { return true; }
@@ -49,6 +53,32 @@ private:
 
     TEString m_NewParamName = "NewParam";
     int32 m_NewParamTypeIdx = 0;
+
+    // Render-thread offscreen GPU preview state (mirrors ParticleFXAssetEditor)
+    mutable TEMutex m_PreviewMutex;
+    TERef<Framebuffer> m_PreviewFB;
+    TERef<Framebuffer> m_RetiredPreviewFB;
+    TERef<Shader> m_PreviewShader;
+    TERef<VertexArray> m_PreviewQuadVAO;
+    uint32 m_PendingPreviewW = 256;
+    uint32 m_PendingPreviewH = 220;
+    bool m_PreviewActive = false;
+
+    TEColor m_CachedBaseColor = TEColor::White();
+    TEColor m_CachedEdgeColor = TEColor(1.0f, 0.42f, 0.08f, 1.0f);
+    TERef<Texture> m_CachedAlbedoTex;
+    float32 m_CachedTime = 0.0f;
+    float32 m_CachedRoughness = 0.35f;
+    float32 m_CachedMetallic = 0.0f;
+    float32 m_CachedEmissive = 1.0f;
+    float32 m_CachedDissolve = 0.0f;
+    float32 m_CachedEdgeWidth = 0.08f;
+    float32 m_CachedWaveSpeed = 0.0f;
+    float32 m_CachedLightAngle = 0.7f;
+    float32 m_CachedLightIntensity = 1.2f;
+    int32 m_CachedShapeType = 1;
+    int32 m_CachedProcMode = 0;
+    float32 m_CachedZoom = 1.0f;
 };
 
 class TE_API MaterialModuleAssetEditor : public DualViewAssetEditor

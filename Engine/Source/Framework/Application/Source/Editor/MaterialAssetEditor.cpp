@@ -200,7 +200,7 @@ static void DrawMaterialGPUPreview(const MaterialGPUPreviewParams &p)
         }
 
         s_QuadVAO->Bind();
-        RenderCommand::DrawIndexed(6, 0);
+        RenderCommand::DrawIndexed(s_QuadVAO->GetRendererID(), 6);
         s_QuadVAO->Unbind();
         s_UberShader->Unbind();
         s_FB->Unbind();
@@ -317,6 +317,7 @@ void MaterialAssetEditor::CompilePreviewScript()
 
     auto inst = CreateRef<TScriptInstance>();
     inst->LoadFromAsset(asset);
+    inst->BindObject(m_ActiveMaterial.get(), "Material");
     inst->SetPropertyValue("anim_speed", TScriptValue(1.5));
     inst->SetPropertyValue("intensity", TScriptValue(1.0));
     inst->SetPropertyValue("live_intensity", TScriptValue(1.0));
@@ -338,8 +339,8 @@ void MaterialAssetEditor::EnsureMaterialLoaded(EditorTab &tab)
         auto mat = CreateRef<Material>(nullptr);
         if (mat->LoadFromFile(tab.AssetPath))
             m_ActiveMaterial = mat;
-        CompilePreviewScript();
         CompileModuleScripts();
+        CompilePreviewScript();
     }
 }
 
@@ -349,6 +350,7 @@ void MaterialAssetEditor::CompileModuleScripts()
     if (!m_ActiveMaterial)
         return;
 
+    m_ActiveMaterial->ClearModuleScripts();
     const auto &mods = m_ActiveMaterial->GetModulePaths();
     for (size_t i = 0; i < mods.Num(); ++i)
     {
@@ -374,12 +376,13 @@ void MaterialAssetEditor::CompileModuleScripts()
         {
             auto inst = CreateRef<TScriptInstance>();
             inst->LoadFromAsset(asset);
+            inst->BindObject(m_ActiveMaterial.get(), "Material");
             inst->SetPropertyValue("anim_speed", TScriptValue(1.5));
             inst->SetPropertyValue("intensity", TScriptValue(1.0));
             inst->SetPropertyValue("live_intensity", TScriptValue(1.0));
-            inst->SetPropertyValue("t", TScriptValue(0.0));
             inst->DispatchReady();
             m_ModuleScripts.Add(inst);
+            m_ActiveMaterial->RegisterModuleScript(mods[i].GetStem(), inst);
         }
     }
 }
@@ -405,6 +408,125 @@ void MaterialAssetEditor::OnDrawToolbar(EditorTab &tab, DualViewTabState &state)
     TimeGUI::Checkbox("Light Tester", &m_LightTester);
 }
 
+void MaterialAssetEditor::OnRender(EditorTab &tab)
+{
+    (void)tab;
+    if (!m_PreviewActive)
+        return;
+
+    uint32 vpW = 256;
+    uint32 vpH = 220;
+    MaterialGPUPreviewParams p;
+    {
+        TELockGuard<TEMutex> lock(m_PreviewMutex);
+        vpW = m_PendingPreviewW < 64 ? 64 : m_PendingPreviewW;
+        vpH = m_PendingPreviewH < 64 ? 64 : m_PendingPreviewH;
+        p.BaseColor = m_CachedBaseColor;
+        p.EdgeColor = m_CachedEdgeColor;
+        p.AlbedoTex = m_CachedAlbedoTex;
+        p.Time = m_CachedTime;
+        p.Roughness = m_CachedRoughness;
+        p.Metallic = m_CachedMetallic;
+        p.EmissiveStrength = m_CachedEmissive;
+        p.DissolveAmount = m_CachedDissolve;
+        p.EdgeWidth = m_CachedEdgeWidth;
+        p.WaveSpeed = m_CachedWaveSpeed;
+        p.LightAngle = m_CachedLightAngle;
+        p.LightIntensity = m_CachedLightIntensity;
+        p.ShapeType = m_CachedShapeType;
+        p.ProceduralMode = m_CachedProcMode;
+        p.Zoom = m_CachedZoom;
+
+        bool needsCreate = !m_PreviewFB;
+        if (!needsCreate)
+        {
+            const auto &spec = m_PreviewFB->GetSpecification();
+            if (spec.Width != vpW || spec.Height != vpH)
+            {
+                m_RetiredPreviewFB = m_PreviewFB;
+                needsCreate = true;
+            }
+        }
+        if (needsCreate)
+        {
+            FramebufferSpecification spec;
+            spec.Width = vpW;
+            spec.Height = vpH;
+            spec.Attachments = {FramebufferTextureFormat::RGBA8};
+            m_PreviewFB = Framebuffer::Create(spec);
+        }
+    }
+
+    if (!m_PreviewShader)
+        m_PreviewShader = ShaderLibrary::CreateMaterial2DUberShader();
+
+    if (!m_PreviewQuadVAO)
+    {
+        m_PreviewQuadVAO = VertexArray::Create();
+        float32 verts[12] = {-0.5f, -0.5f, 0.0f, 0.5f, -0.5f, 0.0f, 0.5f, 0.5f, 0.0f, -0.5f, 0.5f, 0.0f};
+        auto vb = VertexBuffer::Create(verts, sizeof(verts));
+        vb->SetLayout({{ShaderDataType::Float3, "a_Position"}});
+        uint32 indices[6] = {0, 1, 2, 2, 3, 0};
+        auto ib = IndexBuffer::Create(indices, 6);
+        m_PreviewQuadVAO->Bind();
+        vb->Bind();
+        m_PreviewQuadVAO->AddVertexBuffer(vb);
+        m_PreviewQuadVAO->SetIndexBuffer(ib);
+        m_PreviewQuadVAO->Unbind();
+    }
+
+    TERef<Framebuffer> fb;
+    {
+        TELockGuard<TEMutex> lock(m_PreviewMutex);
+        fb = m_PreviewFB;
+    }
+    if (!fb || !m_PreviewShader || !m_PreviewQuadVAO)
+        return;
+
+    fb->Bind();
+    RenderCommand::SetViewport(0, 0, vpW, vpH);
+    RenderCommand::SetClearColor(TEColor(0.08f, 0.09f, 0.11f, 1.0f));
+    RenderCommand::Clear();
+    RenderCommand::SetBlendMode(0);
+
+    float32 aspect = static_cast<float32>(vpW) / static_cast<float32>(vpH);
+    TEMatrix4 vp = ShaderLibrary::CreateOrthographicMatrix(-aspect, aspect, -1.0f, 1.0f, -1.0f, 1.0f);
+    float32 quadSize = 1.45f * p.Zoom;
+    TEMatrix4 xform = TEMatrix4::Scale(TEMatrix4(1.0f), TEVector(quadSize, quadSize, 1.0f));
+
+    m_PreviewShader->Bind();
+    m_PreviewShader->SetUniformMat4("u_Transform", xform);
+    m_PreviewShader->SetUniformMat4("u_ViewProjection", vp);
+    auto bc = p.BaseColor.GetValue();
+    auto ec = p.EdgeColor.GetValue();
+    m_PreviewShader->SetUniform4f("u_Color", TEVector4(bc.r, bc.g, bc.b, bc.a));
+    m_PreviewShader->SetUniform4f("u_EdgeColor", TEVector4(ec.r, ec.g, ec.b, ec.a));
+    m_PreviewShader->SetUniform1f("u_Time", p.Time);
+    m_PreviewShader->SetUniform1f("u_Roughness", p.Roughness);
+    m_PreviewShader->SetUniform1f("u_Metallic", p.Metallic);
+    m_PreviewShader->SetUniform1f("u_EmissiveStrength", p.EmissiveStrength);
+    m_PreviewShader->SetUniform1f("u_DissolveAmount", p.DissolveAmount);
+    m_PreviewShader->SetUniform1f("u_EdgeWidth", p.EdgeWidth);
+    m_PreviewShader->SetUniform1f("u_WaveSpeed", p.WaveSpeed);
+    m_PreviewShader->SetUniform1f("u_LightAngle", p.LightAngle);
+    m_PreviewShader->SetUniform1f("u_LightIntensity", p.LightIntensity);
+    m_PreviewShader->SetUniform1i("u_ShapeType", p.ShapeType);
+    m_PreviewShader->SetUniform1i("u_HasAlbedo", (p.AlbedoTex && p.AlbedoTex->GetRendererID() != 0) ? 1 : 0);
+    m_PreviewShader->SetUniform1i("u_ProceduralMode", p.ProceduralMode);
+
+    if (p.AlbedoTex && p.AlbedoTex->GetRendererID() != 0)
+    {
+        p.AlbedoTex->Bind(0);
+        m_PreviewShader->SetUniform1i("u_AlbedoMap", 0);
+    }
+
+    m_PreviewQuadVAO->Bind();
+    RenderCommand::DrawIndexed(m_PreviewQuadVAO->GetRendererID(), 6);
+    m_PreviewQuadVAO->Unbind();
+    m_PreviewShader->Unbind();
+    fb->Unbind();
+}
+
 void MaterialAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
 {
     (void)state;
@@ -414,15 +536,14 @@ void MaterialAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
 
     const float32 dt = 1.0f / 60.0f;
     m_PreviewTime += dt;
+    m_ActiveMaterial->SetLiveTime(m_PreviewTime);
     if (m_PreviewScript)
     {
+        m_PreviewScript->SetPropertyValue("time", TScriptValue(static_cast<double>(m_PreviewTime)));
         m_PreviewScript->DispatchUpdate(dt);
         TScriptValue liVal = m_PreviewScript->GetPropertyValue("live_intensity");
         if (liVal.type == EScriptValueType::Number)
             m_LiveIntensity = static_cast<float32>(liVal.numberVal);
-        TScriptValue tVal = m_PreviewScript->GetPropertyValue("t");
-        if (tVal.type == EScriptValueType::Number)
-            m_PreviewTime = static_cast<float32>(tVal.numberVal);
     }
 
     // Tick attached MaterialModule TScripts and merge live outputs
@@ -430,6 +551,7 @@ void MaterialAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
     {
         if (!m_ModuleScripts[i])
             continue;
+        m_ModuleScripts[i]->SetPropertyValue("time", TScriptValue(static_cast<double>(m_PreviewTime)));
         m_ModuleScripts[i]->DispatchUpdate(dt);
         TScriptValue modLi = m_ModuleScripts[i]->GetPropertyValue("live_intensity");
         if (modLi.type == EScriptValueType::Number)
@@ -485,10 +607,53 @@ void MaterialAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
     else
         gp.ProceduralMode = 0;
 
-    DrawMaterialGPUPreview(gp);
+    TEVector2 avail = TimeGUI::GetContentRegionAvail();
+    float32 w = avail.x > 64.0f ? avail.x : 256.0f;
+    float32 h = (avail.y - 22.0f) > 64.0f ? (avail.y - 22.0f) : 180.0f;
 
-    TimeGUI::Text("GPU UberShader | TScript: %s | t: %.2fs | Intensity: %.2f | Mods: %zu/%zu | MPCs: %d",
-                  m_PreviewScript ? "LIVE" : "Idle", m_PreviewTime, m_LiveIntensity,
+    {
+        TELockGuard<TEMutex> lock(m_PreviewMutex);
+        m_PreviewActive = true;
+        m_PendingPreviewW = static_cast<uint32>(w);
+        m_PendingPreviewH = static_cast<uint32>(h);
+        m_CachedBaseColor = gp.BaseColor;
+        m_CachedEdgeColor = gp.EdgeColor;
+        m_CachedAlbedoTex = gp.AlbedoTex;
+        m_CachedTime = gp.Time;
+        m_CachedRoughness = gp.Roughness;
+        m_CachedMetallic = gp.Metallic;
+        m_CachedEmissive = gp.EmissiveStrength;
+        m_CachedDissolve = gp.DissolveAmount;
+        m_CachedEdgeWidth = gp.EdgeWidth;
+        m_CachedWaveSpeed = gp.WaveSpeed;
+        m_CachedLightAngle = gp.LightAngle;
+        m_CachedLightIntensity = gp.LightIntensity;
+        m_CachedShapeType = gp.ShapeType;
+        m_CachedProcMode = gp.ProceduralMode;
+        m_CachedZoom = gp.Zoom;
+    }
+
+    TERef<Framebuffer> fb;
+    {
+        TELockGuard<TEMutex> lock(m_PreviewMutex);
+        fb = m_PreviewFB;
+    }
+    uintptr_t texId = fb ? fb->GetColorAttachmentRendererID() : 0;
+    if (texId != 0)
+    {
+        bool flipY =
+            (RendererAPI::GetAPI() == GraphicsAPI::OpenGL || RendererAPI::GetAPI() == GraphicsAPI::OpenGLES);
+        TEVector2 uv0 = flipY ? TEVector2(0.0f, 1.0f) : TEVector2(0.0f, 0.0f);
+        TEVector2 uv1 = flipY ? TEVector2(1.0f, 0.0f) : TEVector2(1.0f, 1.0f);
+        TimeGUI::Image(reinterpret_cast<TimeGUI::TimeGUITextureID>(texId), TEVector2(w, h), uv0, uv1);
+    }
+    else
+    {
+        TimeGUI::Dummy(TEVector2(w, h));
+    }
+
+    TimeGUI::Text("GPU UberShader | TScript: %s | Mods: %zu/%zu | MPCs: %d",
+                  m_PreviewScript ? "LIVE" : "Idle",
                   m_ModuleScripts.Num(), m_ActiveMaterial->GetModulePaths().Num(), activeCollections);
 }
 

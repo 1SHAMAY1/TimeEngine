@@ -3,7 +3,39 @@
 #include "AssetEditorRegistry.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorUtils.hpp"
+#include "Project/Project.hpp"
+#include "TScriptAsset.hpp"
+#include "TextureSerializer.hpp"
 #include "TimeGUI.hpp"
+
+static TEString ResolveAnimAssetPath(const TEString &path, const TEString &baseDir = "")
+{
+    if (path.IsEmpty())
+        return "";
+    if (TEFileSystem::Exists(path))
+        return path;
+    if (!baseDir.IsEmpty())
+    {
+        TEString rel = (baseDir / path).LexicallyNormal();
+        if (TEFileSystem::Exists(rel))
+            return rel;
+    }
+    TEString projDir = Project::GetProjectDirectory();
+    if (!projDir.IsEmpty())
+    {
+        TEString projRel = (projDir / path).LexicallyNormal();
+        if (TEFileSystem::Exists(projRel))
+            return projRel;
+    }
+    TEString assetDir = Project::GetAssetDirectory();
+    if (!assetDir.IsEmpty())
+    {
+        TEString assetRel = (assetDir / path).LexicallyNormal();
+        if (TEFileSystem::Exists(assetRel))
+            return assetRel;
+    }
+    return path;
+}
 
 AnimSMTabData &AnimationStateMachineAssetEditor::GetOrCreateAnimData(EditorTab &tab)
 {
@@ -104,18 +136,84 @@ void AnimationStateMachineAssetEditor::SyncVariablesToFSM(DualViewTabState &stat
     }
 }
 
-TEString AnimationStateMachineAssetEditor::EvaluatePreviewStateFromParams(const AnimSMTabData &animData) const
+TEString AnimationStateMachineAssetEditor::EvaluatePreviewStateFromScript(DualViewTabState &state,
+                                                                          AnimSMTabData &animData, float32 dt)
 {
     if (!animData.FSM)
         return animData.CurrentPreviewState;
 
-    // Live simulation based on current parameter values
-    if (animData.FSM->GetBool("Jump", false) && animData.FSM->GetState("Jump"))
-        return "Jump";
-    if (!animData.FSM->GetBool("IsGrounded", true) && animData.FSM->GetState("Jump"))
-        return "Jump";
-    if (animData.FSM->GetFloat("Speed", 0.0f) > 0.1f && animData.FSM->GetState("Run"))
-        return "Run";
+    TEString src = state.CodeEditor.GetText();
+    if (!animData.PreviewScript || animData.CompiledPreviewSource != src)
+    {
+        animData.CompiledPreviewSource = src;
+        animData.PreviewScript.Reset();
+
+        TEString wrapped = "SetState(__s) {\n    __ActiveState = __s;\n}\n" + src;
+        TScriptAsset asset(wrapped);
+        if (asset.ASTValid)
+        {
+            auto inst = CreateRef<TScriptInstance>();
+            inst->LoadFromAsset(asset);
+            inst->SetPropertyValue("__ActiveState", TScriptValue(animData.FSM->GetEntryState()));
+            for (size_t i = 0; i < state.Variables.Num(); ++i)
+            {
+                const auto &v = state.Variables[i];
+                switch (v.Value.Type)
+                {
+                case EDataPropertyType::Float:
+                    inst->SetPropertyValue(v.Name, TScriptValue(TECast<double>(v.Value.FloatVal)));
+                    break;
+                case EDataPropertyType::Int:
+                    inst->SetPropertyValue(v.Name, TScriptValue(TECast<double>(v.Value.IntVal)));
+                    break;
+                case EDataPropertyType::Bool:
+                    inst->SetPropertyValue(v.Name, TScriptValue::Bool(v.Value.BoolVal));
+                    break;
+                case EDataPropertyType::String:
+                    inst->SetPropertyValue(v.Name, TScriptValue(v.Value.GetStringVal()));
+                    break;
+                default:
+                    break;
+                }
+            }
+            inst->DispatchReady();
+            animData.PreviewScript = inst;
+        }
+    }
+
+    if (animData.PreviewScript)
+    {
+        for (size_t i = 0; i < state.Variables.Num(); ++i)
+        {
+            const auto &v = state.Variables[i];
+            switch (v.Value.Type)
+            {
+            case EDataPropertyType::Float:
+                animData.PreviewScript->SetPropertyValue(v.Name, TScriptValue(TECast<double>(v.Value.FloatVal)));
+                break;
+            case EDataPropertyType::Int:
+                animData.PreviewScript->SetPropertyValue(v.Name, TScriptValue(TECast<double>(v.Value.IntVal)));
+                break;
+            case EDataPropertyType::Bool:
+                animData.PreviewScript->SetPropertyValue(v.Name, TScriptValue::Bool(v.Value.BoolVal));
+                break;
+            case EDataPropertyType::String:
+                animData.PreviewScript->SetPropertyValue(v.Name, TScriptValue(v.Value.GetStringVal()));
+                break;
+            default:
+                break;
+            }
+        }
+        animData.PreviewScript->DispatchUpdate(dt);
+        TScriptValue activeVal = animData.PreviewScript->GetPropertyValue("__ActiveState");
+        if (!activeVal.IsNil())
+        {
+            TEString nextState = activeVal.ToString();
+            if (!nextState.IsEmpty() && animData.FSM->GetState(nextState))
+                return nextState;
+        }
+    }
+
     if (animData.FSM->GetState(animData.FSM->GetEntryState()))
         return animData.FSM->GetEntryState();
     return animData.CurrentPreviewState;
@@ -129,9 +227,16 @@ TERef<FlipBookAnimation> AnimationStateMachineAssetEditor::GetOrLoadFlipBook(Ani
     if (auto *cached = animData.FlipBookCache.Find(path))
         return *cached;
 
+    TEString resolved = ResolveAnimAssetPath(path);
     auto fb = CreateRef<FlipBookAnimation>();
-    if (TEFileSystem::Exists(path) && fb->LoadFromFile(path))
+    if (TEFileSystem::Exists(resolved) && fb->LoadFromFile(resolved))
     {
+        TEString fbDir = resolved.GetParentPath();
+        for (size_t i = 0; i < fb->Frames.Num(); ++i)
+        {
+            if (!fb->Frames[i].TexturePath.IsEmpty())
+                fb->Frames[i].TexturePath = ResolveAnimAssetPath(fb->Frames[i].TexturePath, fbDir);
+        }
         animData.FlipBookCache[path] = fb;
         return fb;
     }
@@ -146,9 +251,21 @@ TERef<Texture2D> AnimationStateMachineAssetEditor::GetOrLoadTexture(AnimSMTabDat
     if (auto *cached = animData.TextureCache.Find(path))
         return *cached;
 
-    if (TEFileSystem::Exists(path))
+    TEString resolved = ResolveAnimAssetPath(path);
+    if (TEFileSystem::Exists(resolved))
     {
-        auto tex = CreateRef<Texture2D>(path);
+        TERef<Texture2D> tex;
+        if (resolved.EndsWith(".teasset", ESearchCase::IgnoreCase))
+        {
+            tex = CreateRef<Texture2D>();
+            TextureSerializer ser(tex);
+            if (!ser.Deserialize(resolved))
+                tex = nullptr;
+        }
+        else
+        {
+            tex = CreateRef<Texture2D>(resolved);
+        }
         animData.TextureCache[path] = tex;
         return tex;
     }
@@ -184,7 +301,7 @@ void AnimationStateMachineAssetEditor::OnInitVariables(EditorTab &tab, DualViewT
 
     AnimSMTabData &animData = GetOrCreateAnimData(tab);
     SyncVariablesToFSM(state, animData);
-    animData.CurrentPreviewState = EvaluatePreviewStateFromParams(animData);
+    animData.CurrentPreviewState = EvaluatePreviewStateFromScript(state, animData, 0.0f);
     AppendOutputLog(state,
                     "[FSM] Ready (" + TEString::FromInt((int32)animData.FSM->GetStateOrder().Num()) + " states)");
 }
@@ -194,7 +311,7 @@ void AnimationStateMachineAssetEditor::OnVariablesChanged(EditorTab &tab, DualVi
     AnimSMTabData &animData = GetOrCreateAnimData(tab);
     SyncVariablesToFSM(state, animData);
 
-    TEString nextState = EvaluatePreviewStateFromParams(animData);
+    TEString nextState = EvaluatePreviewStateFromScript(state, animData, 0.0f);
     if (!nextState.IsEmpty() && nextState != animData.CurrentPreviewState)
     {
         AppendOutputLog(state, "[FSM] " + animData.CurrentPreviewState + " -> " + nextState);
@@ -227,8 +344,8 @@ void AnimationStateMachineAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTab
     TimeGUI::DragFloat("##AnimPrevSpd", &animData.PreviewSpeed, 0.05f, 0.1f, 3.0f, "%.2fx");
     TimeGUI::Separator();
 
-    // Always simulate live preview from parameter values
-    TEString simState = EvaluatePreviewStateFromParams(animData);
+    // Always simulate live preview from TScript + parameter values
+    TEString simState = EvaluatePreviewStateFromScript(state, animData, 0.016f);
     if (!simState.IsEmpty() && simState != animData.CurrentPreviewState)
     {
         AppendOutputLog(state, "[FSM] " + animData.CurrentPreviewState + " -> " + simState);

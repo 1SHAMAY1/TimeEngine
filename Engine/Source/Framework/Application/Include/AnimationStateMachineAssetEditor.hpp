@@ -4,11 +4,14 @@
 #include "DualViewAssetEditor.hpp"
 #include "EngineTypes/TEMap.hpp"
 #include "FlipBookAnimation.hpp"
+#include "TScriptInstance.hpp"
 #include "Texture.hpp"
 
 struct AnimSMTabData
 {
     TERef<AnimationStateMachine> FSM;
+    TERef<TScriptInstance> PreviewScript;
+    TEString CompiledPreviewSource;
     TEMap<TEString, TERef<FlipBookAnimation>> FlipBookCache;
     TEMap<TEString, TERef<Texture2D>> TextureCache;
     TEString CurrentPreviewState = "Idle";
@@ -70,7 +73,7 @@ protected:
 private:
     AnimSMTabData &GetOrCreateAnimData(EditorTab &tab);
     void SyncVariablesToFSM(DualViewTabState &state, AnimSMTabData &animData);
-    TEString EvaluatePreviewStateFromParams(const AnimSMTabData &animData) const;
+    TEString EvaluatePreviewStateFromScript(DualViewTabState &state, AnimSMTabData &animData, float32 dt);
     TERef<FlipBookAnimation> GetOrLoadFlipBook(AnimSMTabData &animData, const TEString &path);
     TERef<Texture2D> GetOrLoadTexture(AnimSMTabData &animData, const TEString &path);
 
