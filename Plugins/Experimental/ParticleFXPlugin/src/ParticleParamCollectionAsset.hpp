@@ -29,13 +29,21 @@ public:
 
     void Clear() { m_FloatParams.Empty(); }
 
+    static uint64 GetGlobalVersion() { return s_GlobalVersion; }
+    static void NotifyModified() { ++s_GlobalVersion; }
+
     bool SaveToFile(const TEString &path) const
     {
         TEString out;
         out += "ParticleParamCollection: " + m_Name + "\n";
         for (const auto &kv : m_FloatParams)
-            out += "Param: " + kv.first + "|float|" + TEString::FromFloat(kv.second) + "\n";
-        return TEFileSystem::WriteAllText(path, out);
+            out += "Property: " + kv.first + "|Float|" + TEString::FromFloat(kv.second) + "\n";
+        if (TEFileSystem::WriteAllText(path, out))
+        {
+            NotifyModified();
+            return true;
+        }
+        return false;
     }
 
     bool LoadFromFile(const TEString &path)
@@ -53,6 +61,12 @@ public:
                                       {
                                           m_Name = line.Substr(25).Trim();
                                       }
+                                      else if (line.StartsWith("Property: "))
+                                      {
+                                          auto parts = line.Substr(10).Trim().Split('|');
+                                          if (parts.Num() >= 3)
+                                              m_FloatParams.Add(parts[0].Trim(), parts[2].Trim().ToFloat());
+                                      }
                                       else if (line.StartsWith("Param: "))
                                       {
                                           auto parts = line.Substr(7).Trim().Split('|');
@@ -68,36 +82,44 @@ public:
 
 private:
     TEMap<TEString, float32> m_FloatParams;
+    static inline uint64 s_GlobalVersion = 1;
 };
 
 // ============================================================================
-// ParticleParamCollectionAsset — First-Class Asset Wrapper (.teasset)
+// ParticleParamCollectionAsset — Pure-Data ECS Asset stored in AssetWorld
 // ============================================================================
 
-TE_CLASS()
-class ParticleParamCollectionAsset
+TE_STRUCT()
+struct ParticleParamCollectionAsset
 {
-public:
     GENERATED_BODY(ParticleParamCollectionAsset)
+
+    ParticleParamCollection Collection;
 
     const TEString &GetType() const
     {
         static const TEString s_Type = "ParticleParamCollection";
         return s_Type;
     }
-    const TEString &GetName() const { return m_Collection.m_Name; }
+    const TEString &GetName() const { return Collection.m_Name; }
     const TEString &GetHoverDescription() const
     {
-        static const TEString s_Desc = "Shared Global Particle FX Parameter Collection (.teasset)";
+        static const TEString s_Desc = "Pure-Data ECS Global Particle FX Parameter Collection (.teasset)";
         return s_Desc;
     }
 
-    bool LoadFromFile(const TEString &path) { return m_Collection.LoadFromFile(path); }
-    bool SaveToFile(const TEString &path) const { return m_Collection.SaveToFile(path); }
+    bool LoadFromFile(const TEString &path) { return Collection.LoadFromFile(path); }
+    bool SaveToFile(const TEString &path) const { return Collection.SaveToFile(path); }
 
-    ParticleParamCollection &GetCollection() { return m_Collection; }
-    const ParticleParamCollection &GetCollection() const { return m_Collection; }
+    static bool LoadFromFile(ParticleParamCollectionAsset &outAsset, const TEString &path)
+    {
+        return outAsset.Collection.LoadFromFile(path);
+    }
+    static bool SaveToFile(const ParticleParamCollectionAsset &asset, const TEString &path)
+    {
+        return asset.Collection.SaveToFile(path);
+    }
 
-private:
-    ParticleParamCollection m_Collection;
+    ParticleParamCollection &GetCollection() { return Collection; }
+    const ParticleParamCollection &GetCollection() const { return Collection; }
 };

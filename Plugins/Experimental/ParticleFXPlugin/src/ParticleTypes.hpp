@@ -32,6 +32,15 @@ enum class EParticleBlendMode : uint8
 };
 
 TE_ENUM()
+enum class EParticleRenderMode : uint8
+{
+    GlowCircle = 0,
+    Streak,
+    Ribbon,
+    TexturedQuad
+};
+
+TE_ENUM()
 enum class EParticleShape : uint8
 {
     Point = 0,
@@ -69,6 +78,50 @@ enum class EParticleEventType : uint8
     OnCustom
 };
 
+TE_ENUM()
+enum class EParticlePhysicsMode : uint8
+{
+    None = 0,
+    SceneRaycast,  // Sweeps rays against active Scene PhysicsWorld colliders (zero extra bodies)
+    PhysicsBodies  // Dedicated lightweight PhysicsWorld simulation with inter-particle collisions & force fields
+};
+
+static constexpr uint32 kMaxParticleTrailPoints = 8u;
+
+struct ParticleBurstEntry
+{
+    float32 Time = 0.0f;
+    int32 Count = 16;
+    int32 Cycles = 1; // 0 = repeat forever while emitter is active
+    float32 Interval = 0.5f;
+};
+
+struct ParticleForcePoint
+{
+    TEVector2 Position = TEVector2(0.0f, 0.0f);
+    float32 Strength = 0.0f; // > 0 attractor, < 0 repulsor
+    float32 Radius = 200.0f;
+    float32 Falloff = 1.0f;
+};
+
+struct ParticleSubEmitterEntry
+{
+    TEString Path;
+    int32 BurstCount = 1;
+    float32 SpawnChance = 1.0f; // [0..1] probability per trigger
+    float32 VelocityInherit = 0.0f; // [0..1] fraction of parent velocity inherited
+    TEVector2 PositionOffset = TEVector2(0.0f, 0.0f);
+    bool bUseEmitterOrigin = false; // If true, spawn at emitter origin + offset (e.g. ground dust at y=0)
+};
+
+struct ParticleCustomEventEntry
+{
+    TEString EventName = "OnCustomEvent";
+    TEString SubEmitterPath;
+    int32 BurstCount = 8;
+    bool bUseEventPosition = true;
+};
+
 struct ParticleRNG
 {
     uint32 State = 0x9E3779B9u;
@@ -97,6 +150,7 @@ struct ParticleEvent
     TEVector2 Velocity = TEVector2(0.0f, 0.0f);
     TEVector2 Normal = TEVector2(0.0f, 1.0f);
     float32 CustomPayload = 0.0f;
+    TEString EventName;
 };
 
 struct ParticleScalabilityProfile
