@@ -28,3 +28,7 @@ on_update(dt) {
     velocity_spread = ember_spread + sin(ember_t) * 16.0;
     gravity_y = 95.0 + sin(ember_t * 1.4) * 28.0;
 }
+---VARIABLES---
+Var: ember_spread|float|58.00
+Var: ember_t|float|0.00
+

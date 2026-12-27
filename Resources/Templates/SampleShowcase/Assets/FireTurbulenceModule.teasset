@@ -14,3 +14,9 @@ on_update(dt) {
     gravity_x = gust * wind_strength + micro;
     velocity_spread = 28.0 + abs(gust) * 14.0;
 }
+---VARIABLES---
+Var: wind_strength|float|48.00
+Var: wind_freq|float|0.72
+Var: turbulence|float|18.00
+Var: turb_t|float|0.00
+

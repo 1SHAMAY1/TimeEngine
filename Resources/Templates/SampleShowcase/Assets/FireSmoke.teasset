@@ -23,3 +23,8 @@ on_update(dt) {
     smoke_t = smoke_t + dt;
     gravity_x = sin(smoke_t * wind_freq) * wind_strength * 0.55;
 }
+---VARIABLES---
+Var: wind_strength|float|48.00
+Var: wind_freq|float|0.72
+Var: smoke_t|float|0.00
+

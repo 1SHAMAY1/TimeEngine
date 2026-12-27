@@ -14,3 +14,8 @@ on_update(dt) {
     size_start = (24.0 + pulse * 4.5) * intensity;
     initial_vy = 115.0 + pulse * 26.0;
 }
+---VARIABLES---
+Var: intensity|float|1.15
+Var: flicker_speed|float|8.50
+Var: heat_t|float|0.00
+
