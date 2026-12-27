@@ -18,6 +18,145 @@
 #include "TransformComponent.hpp"
 #include "Editor/UIIconAtlas.hpp"
 
+static constexpr const char *s_DualViewVariablesSeparator = "---VARIABLES---";
+
+static TEString SerializeDualViewVariables(const TEArray<DualViewVariable> &variables)
+{
+    if (variables.IsEmpty())
+        return "";
+
+    TEString out;
+    for (size_t i = 0; i < variables.Num(); ++i)
+    {
+        const DualViewVariable &v = variables[i];
+        if (v.Name.IsEmpty())
+            continue;
+        out += "Var: " + v.Name + "|" + v.TypeName + "|" + v.Value.ToString() + "\n";
+        if (!v.Category.IsEmpty() && v.Category != "Default")
+            out += "  Category: " + v.Category + "\n";
+        if (v.RareSpec && !v.RareSpec->IsDefault())
+        {
+            const TEPropertySpec &spec = *v.RareSpec;
+            if (!spec.DisplayName.IsEmpty())
+                out += "  DisplayName: " + spec.DisplayName + "\n";
+            if (!spec.Tooltip.IsEmpty())
+                out += "  Tooltip: " + spec.Tooltip + "\n";
+            if (!spec.Category.IsEmpty() && spec.Category != v.Category)
+                out += "  SpecCategory: " + spec.Category + "\n";
+            if (spec.Editability != TEPropertyEditability::EditAnywhere)
+                out += "  Editability: " + TEString::FromInt(TECast<int32>(spec.Editability)) + "\n";
+            if (spec.Persistence != TEPropertyPersistence::Default)
+                out += "  Persistence: " + TEString::FromInt(TECast<int32>(spec.Persistence)) + "\n";
+            if (spec.RepType != TEPropertyRepType::None)
+                out += "  RepType: " + TEString::FromInt(TECast<int32>(spec.RepType)) + "\n";
+            if (spec.RepMethod != TEPropertyRepMethod::Everyone)
+                out += "  RepMethod: " + TEString::FromInt(TECast<int32>(spec.RepMethod)) + "\n";
+            if (spec.Reliability != TENetReliability::Reliable)
+                out += "  Reliability: " + TEString::FromInt(TECast<int32>(spec.Reliability)) + "\n";
+            if (spec.InitialOnly)
+                out += "  InitialOnly: 1\n";
+            if (!spec.OnRepFunc.IsEmpty())
+                out += "  OnRepFunc: " + spec.OnRepFunc + "\n";
+            if (!spec.EditCondition.IsEmpty())
+                out += "  EditCondition: " + spec.EditCondition + "\n";
+            if (spec.EditConditionHides)
+                out += "  EditConditionHides: 1\n";
+        }
+    }
+    return out;
+}
+
+static void DeserializeDualViewVariables(const TEString &raw, TEArray<DualViewVariable> &variables)
+{
+    if (raw.Trim().IsEmpty())
+        return;
+
+    DualViewVariable *currentVar = nullptr;
+    TEArray<TEString> lines = raw.Split('\n');
+    for (size_t i = 0; i < lines.Num(); ++i)
+    {
+        TEString line = lines[i];
+        if (!line.IsEmpty() && line[line.Length() - 1] == '\r')
+            line = line.Left(line.Length() - 1);
+        TEString trimmed = line.Trim();
+        if (trimmed.IsEmpty())
+            continue;
+
+        if (trimmed.StartsWith("Var:"))
+        {
+            TEString body = trimmed.Mid(4).Trim();
+            int32 p1 = body.Find("|");
+            if (p1 == -1)
+                continue;
+            int32 p2 = body.Find("|", static_cast<size_t>(p1 + 1));
+            TEString name = body.Left(static_cast<size_t>(p1)).Trim();
+            TEString typeName =
+                (p2 != -1) ? body.Substr(static_cast<size_t>(p1 + 1), static_cast<size_t>(p2 - p1 - 1)).Trim()
+                           : body.Mid(static_cast<size_t>(p1 + 1)).Trim();
+            TEString valStr = (p2 != -1) ? body.Mid(static_cast<size_t>(p2 + 1)) : TEString("");
+
+            if (name.IsEmpty())
+                continue;
+
+            currentVar = nullptr;
+            for (size_t vi = 0; vi < variables.Num(); ++vi)
+            {
+                if (variables[vi].Name == name)
+                {
+                    currentVar = &variables[vi];
+                    break;
+                }
+            }
+            if (!currentVar)
+            {
+                DualViewVariable newVar;
+                newVar.Name = name;
+                variables.Add(TEMove(newVar));
+                currentVar = &variables[variables.Num() - 1];
+            }
+
+            currentVar->TypeName = typeName.IsEmpty() ? "float" : typeName;
+            currentVar->Value = DataPropertyValue::CreateDefaultForType(currentVar->TypeName);
+            if (!valStr.IsEmpty())
+                currentVar->Value = DataPropertyValue::FromString(currentVar->Value.Type, valStr, currentVar->TypeName);
+        }
+        else if (currentVar)
+        {
+            int32 colon = trimmed.Find(":");
+            if (colon == -1)
+                continue;
+            TEString key = trimmed.Left(static_cast<size_t>(colon)).Trim();
+            TEString val = trimmed.Mid(static_cast<size_t>(colon + 1)).Trim();
+            if (key == "Category")
+                currentVar->Category = val;
+            else if (key == "DisplayName")
+                currentVar->EnsureSpec().DisplayName = val;
+            else if (key == "Tooltip")
+                currentVar->EnsureSpec().Tooltip = val;
+            else if (key == "SpecCategory")
+                currentVar->EnsureSpec().Category = val;
+            else if (key == "Editability")
+                currentVar->EnsureSpec().Editability = TECast<TEPropertyEditability>(val.ToInt());
+            else if (key == "Persistence")
+                currentVar->EnsureSpec().Persistence = TECast<TEPropertyPersistence>(val.ToInt());
+            else if (key == "RepType")
+                currentVar->EnsureSpec().RepType = TECast<TEPropertyRepType>(val.ToInt());
+            else if (key == "RepMethod")
+                currentVar->EnsureSpec().RepMethod = TECast<TEPropertyRepMethod>(val.ToInt());
+            else if (key == "Reliability")
+                currentVar->EnsureSpec().Reliability = TECast<TENetReliability>(val.ToInt());
+            else if (key == "InitialOnly")
+                currentVar->EnsureSpec().InitialOnly = (val.ToInt() != 0);
+            else if (key == "OnRepFunc")
+                currentVar->EnsureSpec().OnRepFunc = val;
+            else if (key == "EditCondition")
+                currentVar->EnsureSpec().EditCondition = val;
+            else if (key == "EditConditionHides")
+                currentVar->EnsureSpec().EditConditionHides = (val.ToInt() != 0);
+        }
+    }
+}
+
 DualViewTabState &DualViewAssetEditor::GetOrCreateTabState(EditorTab &tab)
 {
     {
@@ -110,6 +249,13 @@ DualViewTabState &DualViewAssetEditor::GetOrCreateTabState(EditorTab &tab)
             TEString layoutRaw = source.Mid(static_cast<size_t>(layoutSep + 18));
             state->GraphLayout = GraphLayoutData::Parse(layoutRaw);
             source = source.Left(static_cast<size_t>(layoutSep));
+        }
+        int32 varsSep = source.Find(s_DualViewVariablesSeparator);
+        if (varsSep != -1)
+        {
+            TEString varsRaw = source.Mid(static_cast<size_t>(varsSep + 15));
+            DeserializeDualViewVariables(varsRaw, state->Variables);
+            source = source.Left(static_cast<size_t>(varsSep));
         }
     }
     SyncCodeEditorReflection(tab, *state);
@@ -243,6 +389,13 @@ bool DualViewAssetEditor::SaveTab(EditorTab &tab)
         ValidateCodeEditor(tab, state, emitted);
     }
     TEString toWrite = state.CodeEditor.GetText();
+    TEString varsSerialized = SerializeDualViewVariables(state.Variables);
+    if (!varsSerialized.IsEmpty())
+    {
+        if (!toWrite.IsEmpty() && toWrite[toWrite.Length() - 1] != '\n')
+            toWrite += "\n";
+        toWrite += TEString(s_DualViewVariablesSeparator) + "\n" + varsSerialized;
+    }
     TEString layoutSerialized = state.GraphLayout.Serialize();
     if (!layoutSerialized.IsEmpty())
     {

@@ -139,9 +139,11 @@ private:
     void HandleViewportInput();
     void UpdateGizmoHover();
     void ProcessDeletionQueues();
+    void ExecuteSceneStop();
 
     // Scene
     SceneState m_SceneState = SceneState::Edit;
+    bool m_PendingSceneStop = false;
     TEString m_StartScenePath;
     TERef<Scene> m_ActiveScene;
     TERef<Scene> m_EditorScene;

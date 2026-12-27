@@ -212,8 +212,24 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             continue;
         TEString displayName = (meta && !meta->DisplayName.empty()) ? meta->DisplayName : compName;
 
-        if (m_SearchBar && !m_SearchBar->Matches(displayName))
-            continue;
+        bool compMatchesSearch = !m_SearchBar || m_SearchBar->Matches(displayName) || m_SearchBar->Matches(compName);
+        if (!compMatchesSearch)
+        {
+            bool anyPropMatches = false;
+            if (meta)
+            {
+                for (const auto &prop : meta->Properties)
+                {
+                    if (m_SearchBar->Matches(prop.DisplayName) || m_SearchBar->Matches(prop.Name))
+                    {
+                        anyPropMatches = true;
+                        break;
+                    }
+                }
+            }
+            if (!anyPropMatches)
+                continue;
+        }
 
         TEString headerLabel = displayName + "###" + compName + "_" + TEString::FromInt(static_cast<int>(cid));
         bool isProtected = (compName == "TransformComponent" || compName == "TagComponent");
@@ -272,7 +288,8 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                         (prop.Name == "TileSetHandle" || prop.Name == "MaterialHandle"))
                         continue;
 
-                    if (m_SearchBar && !m_SearchBar->Matches(prop.DisplayName) && !m_SearchBar->Matches(prop.Name))
+                    if (m_SearchBar && !compMatchesSearch && !m_SearchBar->Matches(prop.DisplayName) &&
+                        !m_SearchBar->Matches(prop.Name))
                         continue;
 
                     if (prop.DrawFunc)

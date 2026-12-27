@@ -228,6 +228,11 @@ void EditorLayer::OnDetach()
 
 void EditorLayer::OnUpdate(Timestep ts)
 {
+    if (m_PendingSceneStop)
+    {
+        m_PendingSceneStop = false;
+        ExecuteSceneStop();
+    }
     float dt = ts.GetSeconds();
     if (dt <= 0.0f || dt > 0.05f)
         dt = 0.016f; // Clamp / default
@@ -254,9 +259,13 @@ void EditorLayer::OnUpdate(Timestep ts)
     VCSManager::Get().Tick(dt);
 
     // Scene Runtime Execution Update
-    if (m_SceneState == SceneState::Play && m_ActiveScene)
+    if ((m_SceneState == SceneState::Play || m_SceneState == SceneState::Simulate) && m_ActiveScene)
     {
         m_ActiveScene->OnUpdateRuntime(dt);
+    }
+    else if (m_SceneState == SceneState::Edit && m_ActiveScene)
+    {
+        m_ActiveScene->OnUpdateEditor(dt);
     }
 
     // Update Active Mode
@@ -830,7 +839,18 @@ void EditorLayer::OnSceneStop()
     if (m_SceneState == SceneState::Edit)
         return;
 
+    // Defer teardown to the start of OnUpdate() so mid-frame UI panels & RenderThread
+    // never read from a destroyed m_RuntimeScene.
+    m_PendingSceneStop = true;
+}
+
+void EditorLayer::ExecuteSceneStop()
+{
+    if (m_SceneState == SceneState::Edit)
+        return;
+
     m_SceneState = SceneState::Edit;
+    m_SelectedEntities.Clear();
     SetActiveViewportClient(m_EditorViewportClient);
     if (m_ActiveScene && m_RuntimeScene)
     {
