@@ -525,6 +525,10 @@ void DualViewAssetEditor::OnRender(EditorTab &tab)
 
     // Safe to release last frame's retired framebuffer now: its UI draw data already executed.
     stateRef->RetiredPreviewFramebuffer.Reset();
+    if (stateRef->PreviewViewport)
+    {
+        stateRef->PreviewViewport->ReleaseRetiredFramebuffer();
+    }
 
     TEString vpId = "AssetPreview_" + tab.AssetPath;
     if (!stateRef->PreviewViewport)

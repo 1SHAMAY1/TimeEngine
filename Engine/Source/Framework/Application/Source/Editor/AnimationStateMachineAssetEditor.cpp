@@ -16,31 +16,64 @@ AnimSMTabData &AnimationStateMachineAssetEditor::GetOrCreateAnimData(EditorTab &
     auto data = CreateRef<AnimSMTabData>();
     data->FSM = CreateRef<AnimationStateMachine>(tab.Title.IsEmpty() ? "AnimationStateMachine" : tab.Title);
 
-    // Seed default FSM states (Idle, Run, Jump)
-    AnimStateNode idle;
-    idle.Name = "Idle";
-    idle.PlaybackSpeed = 1.0f;
-    idle.Loop = true;
-    data->FSM->AddState(idle);
+    bool loadedFromDisk = !tab.AssetPath.IsEmpty() && AnimationStateMachine::LoadFromFile(*data->FSM, tab.AssetPath);
+    if (!loadedFromDisk || data->FSM->GetStateOrder().IsEmpty())
+    {
+        // Seed default FSM states (Idle, Run, Jump) when creating a new/empty asset
+        AnimStateNode idle;
+        idle.Name = "Idle";
+        idle.PlaybackSpeed = 1.0f;
+        idle.Loop = true;
+        data->FSM->AddState(idle);
 
-    AnimStateNode run;
-    run.Name = "Run";
-    run.PlaybackSpeed = 1.2f;
-    run.Loop = true;
-    data->FSM->AddState(run);
+        AnimStateNode run;
+        run.Name = "Run";
+        run.PlaybackSpeed = 1.2f;
+        run.Loop = true;
+        data->FSM->AddState(run);
 
-    AnimStateNode jump;
-    jump.Name = "Jump";
-    jump.PlaybackSpeed = 1.0f;
-    jump.Loop = false;
-    data->FSM->AddState(jump);
+        AnimStateNode jump;
+        jump.Name = "Jump";
+        jump.PlaybackSpeed = 1.0f;
+        jump.Loop = false;
+        data->FSM->AddState(jump);
 
-    data->FSM->SetEntryState("Idle");
+        data->FSM->SetEntryState("Idle");
+    }
+
     data->CurrentPreviewState = data->FSM->GetEntryState();
+    if (data->CurrentPreviewState.IsEmpty() && !data->FSM->GetStateOrder().IsEmpty())
+        data->CurrentPreviewState = data->FSM->GetStateOrder()[0];
     data->SelectedState = data->CurrentPreviewState;
 
     m_AnimTabs[tab.AssetPath] = TEMove(data);
     return *m_AnimTabs[tab.AssetPath];
+}
+
+bool AnimationStateMachineAssetEditor::SaveSource(EditorTab &tab, const TEString &source)
+{
+    if (tab.AssetPath.IsEmpty())
+        return false;
+
+    AnimSMTabData &animData = GetOrCreateAnimData(tab);
+    TEString name = tab.AssetPath.GetStem();
+    TEString content;
+    content += "AnimationStateMachine: " + name + "\n";
+    content += "EntryState: " + (animData.FSM->GetEntryState().IsEmpty() ? TEString("Idle") : animData.FSM->GetEntryState()) + "\n";
+
+    const auto &order = animData.FSM->GetStateOrder();
+    for (size_t i = 0; i < order.Num(); ++i)
+    {
+        const AnimStateNode *node = animData.FSM->GetState(order[i]);
+        if (!node)
+            continue;
+        content += "State: " + node->Name + "|" + node->AnimationAssetPath + "|" +
+                   TEString::FromFloat(node->PlaybackSpeed, 2) + "|" + (node->Loop ? "true" : "false") + "\n";
+    }
+
+    content += "---TSCRIPT---\n";
+    content += source;
+    return TEFileSystem::WriteAllText(tab.AssetPath, content);
 }
 
 void AnimationStateMachineAssetEditor::SyncVariablesToFSM(DualViewTabState &state, AnimSMTabData &animData)

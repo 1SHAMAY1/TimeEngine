@@ -81,6 +81,7 @@ public:
     virtual TEString CreateDefaultTemplate(const TEString &name) const override;
     virtual void DrawEditor(EditorTab &tab) override;
     virtual bool SaveTab(EditorTab &tab) override;
+    virtual bool DrawThumbnail(const TEString &assetPath, const TEVector2 &min, const TEVector2 &max) const override;
     virtual void DrawIcon(const TEVector2 &min, const TEVector2 &max) const override;
 
 private:

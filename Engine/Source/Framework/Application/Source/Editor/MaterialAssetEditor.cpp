@@ -4,14 +4,20 @@
 #include "AssetManager.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorUtils.hpp"
+#include "Framebuffer.hpp"
 #include "MaterialLibrary.hpp"
 #include "MaterialSerializer.hpp"
 #include "Project/Project.hpp"
+#include "RenderCommand.hpp"
+#include "Renderer2D.hpp"
+#include "RendererAPI.hpp"
+#include "ShaderLibrary.hpp"
 #include "TScriptAsset.hpp"
 #include "TScriptInstance.hpp"
 #include "Texture.hpp"
 #include "TimeGUI.hpp"
 #include "Utils/TEFileSystem.hpp"
+#include "VertexArray.hpp"
 
 namespace
 {
@@ -89,66 +95,144 @@ static TERef<Texture> FindPrimaryMaterialTexture(const TERef<Material> &mat, con
     return nullptr;
 }
 
+struct MaterialGPUPreviewParams
+{
+    TEColor BaseColor = TEColor::White();
+    TEColor EdgeColor = TEColor(1.0f, 0.42f, 0.08f, 1.0f);
+    TERef<Texture> AlbedoTex = nullptr;
+    float32 Time = 0.0f;
+    float32 Roughness = 0.35f;
+    float32 Metallic = 0.0f;
+    float32 EmissiveStrength = 1.0f;
+    float32 DissolveAmount = 0.0f;
+    float32 EdgeWidth = 0.08f;
+    float32 WaveSpeed = 0.0f;
+    float32 LightAngle = 0.7f;
+    float32 LightIntensity = 1.2f;
+    int32 ShapeType = 1;
+    int32 ProceduralMode = 0; // 0=Standard, 1=Procedural, 2=Pixel
+    float32 Zoom = 1.0f;
+};
+
+static void DrawMaterialGPUPreview(const MaterialGPUPreviewParams &p)
+{
+    TEVector2 avail = TimeGUI::GetContentRegionAvail();
+    float32 w = avail.x > 64.0f ? avail.x : 256.0f;
+    float32 h = (avail.y - 22.0f) > 64.0f ? (avail.y - 22.0f) : 180.0f;
+
+    static TERef<Framebuffer> s_FB = nullptr;
+    static TERef<Shader> s_UberShader = nullptr;
+    static TERef<VertexArray> s_QuadVAO = nullptr;
+
+    uint32 fbW = static_cast<uint32>(w);
+    uint32 fbH = static_cast<uint32>(h);
+    if (fbW < 64) fbW = 64;
+    if (fbH < 64) fbH = 64;
+
+    if (!s_FB)
+    {
+        FramebufferSpecification spec;
+        spec.Width = fbW;
+        spec.Height = fbH;
+        spec.Attachments = {FramebufferTextureFormat::RGBA8};
+        s_FB = Framebuffer::Create(spec);
+    }
+    else if (s_FB->GetSpecification().Width != fbW || s_FB->GetSpecification().Height != fbH)
+    {
+        s_FB->Resize(fbW, fbH);
+    }
+
+    if (!s_UberShader)
+        s_UberShader = ShaderLibrary::CreateMaterial2DUberShader();
+
+    if (!s_QuadVAO)
+    {
+        s_QuadVAO = VertexArray::Create();
+        float32 verts[12] = {-0.5f, -0.5f, 0.0f, 0.5f, -0.5f, 0.0f, 0.5f, 0.5f, 0.0f, -0.5f, 0.5f, 0.0f};
+        auto vb = VertexBuffer::Create(verts, sizeof(verts));
+        vb->SetLayout({{ShaderDataType::Float3, "a_Position"}});
+        uint32 indices[6] = {0, 1, 2, 2, 3, 0};
+        auto ib = IndexBuffer::Create(indices, 6);
+        s_QuadVAO->Bind();
+        vb->Bind();
+        s_QuadVAO->AddVertexBuffer(vb);
+        s_QuadVAO->SetIndexBuffer(ib);
+        s_QuadVAO->Unbind();
+    }
+
+    if (s_FB && s_UberShader && s_QuadVAO)
+    {
+        s_FB->Bind();
+        RenderCommand::SetViewport(0, 0, fbW, fbH);
+        RenderCommand::SetClearColor(TEColor(0.08f, 0.09f, 0.11f, 1.0f));
+        RenderCommand::Clear();
+        RenderCommand::SetBlendMode(0);
+
+        float32 aspect = static_cast<float32>(fbW) / static_cast<float32>(fbH);
+        TEMatrix4 vp = ShaderLibrary::CreateOrthographicMatrix(-aspect, aspect, -1.0f, 1.0f, -1.0f, 1.0f);
+        float32 quadSize = 1.45f * p.Zoom;
+        TEMatrix4 xform = TEMatrix4::Scale(TEMatrix4(1.0f), TEVector(quadSize, quadSize, 1.0f));
+
+        s_UberShader->Bind();
+        s_UberShader->SetUniformMat4("u_Transform", xform);
+        s_UberShader->SetUniformMat4("u_ViewProjection", vp);
+        auto bc = p.BaseColor.GetValue();
+        auto ec = p.EdgeColor.GetValue();
+        s_UberShader->SetUniform4f("u_Color", TEVector4(bc.r, bc.g, bc.b, bc.a));
+        s_UberShader->SetUniform4f("u_EdgeColor", TEVector4(ec.r, ec.g, ec.b, ec.a));
+        s_UberShader->SetUniform1f("u_Time", p.Time);
+        s_UberShader->SetUniform1f("u_Roughness", p.Roughness);
+        s_UberShader->SetUniform1f("u_Metallic", p.Metallic);
+        s_UberShader->SetUniform1f("u_EmissiveStrength", p.EmissiveStrength);
+        s_UberShader->SetUniform1f("u_DissolveAmount", p.DissolveAmount);
+        s_UberShader->SetUniform1f("u_EdgeWidth", p.EdgeWidth);
+        s_UberShader->SetUniform1f("u_WaveSpeed", p.WaveSpeed);
+        s_UberShader->SetUniform1f("u_LightAngle", p.LightAngle);
+        s_UberShader->SetUniform1f("u_LightIntensity", p.LightIntensity);
+        s_UberShader->SetUniform1i("u_ShapeType", p.ShapeType);
+        s_UberShader->SetUniform1i("u_HasAlbedo", (p.AlbedoTex && p.AlbedoTex->GetRendererID() != 0) ? 1 : 0);
+        s_UberShader->SetUniform1i("u_ProceduralMode", p.ProceduralMode);
+
+        if (p.AlbedoTex && p.AlbedoTex->GetRendererID() != 0)
+        {
+            p.AlbedoTex->Bind(0);
+            s_UberShader->SetUniform1i("u_AlbedoMap", 0);
+        }
+
+        s_QuadVAO->Bind();
+        RenderCommand::DrawIndexed(6, 0);
+        s_QuadVAO->Unbind();
+        s_UberShader->Unbind();
+        s_FB->Unbind();
+
+        uintptr_t texId = s_FB->GetColorAttachmentRendererID();
+        if (texId != 0)
+        {
+            bool flipY =
+                (RendererAPI::GetAPI() == GraphicsAPI::OpenGL || RendererAPI::GetAPI() == GraphicsAPI::OpenGLES);
+            TEVector2 uv0 = flipY ? TEVector2(0.0f, 1.0f) : TEVector2(0.0f, 0.0f);
+            TEVector2 uv1 = flipY ? TEVector2(1.0f, 0.0f) : TEVector2(1.0f, 1.0f);
+            TimeGUI::Image(reinterpret_cast<TimeGUI::TimeGUITextureID>(texId), TEVector2(w, h), uv0, uv1);
+            return;
+        }
+    }
+
+    TimeGUI::Dummy(TEVector2(w, h));
+}
+
 static void DrawMaterialPreviewCanvas(const TEColor &baseColor, float32 roughness, const TERef<Texture> &tex,
                                       int32 shapeType, bool lightTester, float32 lightIntensity, float32 lightAngle,
                                       float32 zoom)
 {
-    TEVector2 avail = TimeGUI::GetContentRegionAvail();
-    float32 w = avail.x > 64.0f ? avail.x : 256.0f;
-    float32 h = avail.y > 64.0f ? avail.y : 220.0f;
-
-    TEVector2 pos = TimeGUI::GetCursorScreenPos();
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-
-    dl.AddRectFilled(pos, TEVector2(pos.x + w, pos.y + h),
-                     TimeGUI::ColorConvertFloat4ToU32(TEVector4(0.11f, 0.12f, 0.14f, 1.0f)), 4.0f);
-
-    TEVector2 center(pos.x + w * 0.5f, pos.y + h * 0.5f);
-    float32 radius = (w < h ? w : h) * 0.36f * zoom;
-
-    auto base = baseColor.GetValue();
-    uint32 fillCol = TimeGUI::ColorConvertFloat4ToU32(TEVector4(base.r, base.g, base.b, base.a));
-    uint32 borderCol = TimeGUI::ColorConvertFloat4ToU32(TEVector4(0.85f, 0.9f, 1.0f, 0.35f));
-
-    TEVector2 pMin(center.x - radius, center.y - radius);
-    TEVector2 pMax(center.x + radius, center.y + radius);
-
-    if (tex && tex->GetRendererID() != 0)
-    {
-        void *tid = reinterpret_cast<void *>(static_cast<uintptr_t>(tex->GetRendererID()));
-        dl.AddImage(tid, pMin, pMax, TEVector2(0.0f, 0.0f), TEVector2(1.0f, 1.0f), fillCol);
-        dl.AddRect(pMin, pMax, borderCol, shapeType == 2 ? 12.0f : 0.0f, 1.5f);
-    }
-    else if (shapeType == 0)
-    {
-        dl.AddRectFilled(pMin, pMax, fillCol, 0.0f);
-        dl.AddRect(pMin, pMax, borderCol, 0.0f, 1.5f);
-    }
-    else if (shapeType == 1)
-    {
-        dl.AddCircleFilled(center, radius, fillCol, 48);
-        dl.AddCircle(center, radius, borderCol, 48, 1.5f);
-    }
-    else
-    {
-        dl.AddRectFilled(pMin, pMax, fillCol, 16.0f);
-        dl.AddRect(pMin, pMax, borderCol, 16.0f, 1.5f);
-    }
-
-    if (lightTester)
-    {
-        float32 specAlpha = (1.0f - roughness) * 0.55f * lightIntensity;
-        if (specAlpha > 0.85f)
-            specAlpha = 0.85f;
-        if (specAlpha < 0.05f)
-            specAlpha = 0.05f;
-        TEVector2 lightOffset(cosf(lightAngle) * radius * 0.38f, -sinf(lightAngle) * radius * 0.38f);
-        dl.AddCircleFilled(TEVector2(center.x + lightOffset.x, center.y + lightOffset.y),
-                           radius * (0.18f + roughness * 0.25f),
-                           TimeGUI::ColorConvertFloat4ToU32(TEVector4(1.0f, 1.0f, 1.0f, specAlpha)), 24);
-    }
-
-    TimeGUI::Dummy(TEVector2(w, h));
+    MaterialGPUPreviewParams p;
+    p.BaseColor = baseColor;
+    p.AlbedoTex = tex;
+    p.Roughness = roughness;
+    p.ShapeType = shapeType;
+    p.LightIntensity = lightTester ? lightIntensity : 0.65f;
+    p.LightAngle = lightAngle;
+    p.Zoom = zoom;
+    DrawMaterialGPUPreview(p);
 }
 } // namespace
 
@@ -285,11 +369,15 @@ void MaterialAssetEditor::CompileModuleScripts()
         if (src.IsEmpty())
             continue;
 
-        auto asset = CreateRef<TScriptAsset>();
-        asset->SetSource(src);
-        if (asset->Compile())
+        TScriptAsset asset(src);
+        if (asset.ASTValid)
         {
-            auto inst = CreateRef<TScriptInstance>(asset);
+            auto inst = CreateRef<TScriptInstance>();
+            inst->LoadFromAsset(asset);
+            inst->SetPropertyValue("anim_speed", TScriptValue(1.5));
+            inst->SetPropertyValue("intensity", TScriptValue(1.0));
+            inst->SetPropertyValue("live_intensity", TScriptValue(1.0));
+            inst->SetPropertyValue("t", TScriptValue(0.0));
             inst->DispatchReady();
             m_ModuleScripts.Add(inst);
         }
@@ -367,17 +455,39 @@ void MaterialAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
     }
 
     TERef<Texture> tex = FindPrimaryMaterialTexture(m_ActiveMaterial);
-    float32 roughness = m_ActiveMaterial->GetFloat("Roughness", 0.35f);
     auto bc = m_ActiveMaterial->GetColor().GetValue();
-    float32 mult = Clamp(m_LiveIntensity * collectionIntensityMult, 0.25f, 2.0f);
-    TEColor animatedColor(Clamp(bc.r * mult, 0.0f, 1.0f), Clamp(bc.g * mult, 0.0f, 1.0f),
-                          Clamp(bc.b * mult, 0.0f, 1.0f), bc.a);
-    float32 animatedAngle = m_LightAngle + sinf(m_PreviewTime * 0.8f) * 0.35f;
+    float32 mult = Clamp(m_LiveIntensity * collectionIntensityMult, 0.25f, 2.5f);
 
-    DrawMaterialPreviewCanvas(animatedColor, roughness, tex, m_ShapeType, m_LightTester,
-                              m_LightIntensity * mult, animatedAngle, m_PreviewZoom);
+    MaterialGPUPreviewParams gp;
+    gp.BaseColor = TEColor(Clamp(bc.r * mult, 0.0f, 1.0f), Clamp(bc.g * mult, 0.0f, 1.0f),
+                           Clamp(bc.b * mult, 0.0f, 1.0f), bc.a);
+    gp.EdgeColor = m_ActiveMaterial->GetColorParam("EdgeColor", TEColor(1.0f, 0.42f, 0.08f, 1.0f));
+    gp.AlbedoTex = tex;
+    gp.Time = m_PreviewTime;
+    gp.Roughness = m_ActiveMaterial->GetFloat("Roughness", 0.35f);
+    gp.Metallic = m_ActiveMaterial->GetFloat("Metallic", 0.0f);
+    gp.EmissiveStrength = m_ActiveMaterial->GetFloat("EmissiveStrength", 1.0f) * mult;
+    gp.DissolveAmount = m_ActiveMaterial->GetFloat("DissolveAmount", 0.0f);
+    gp.EdgeWidth = m_ActiveMaterial->GetFloat("EdgeWidth", 0.08f);
+    gp.WaveSpeed = m_ActiveMaterial->GetFloat("WaveSpeed",
+                       m_ActiveMaterial->GetFloat("RippleSpeed",
+                           m_ActiveMaterial->GetFloat("WindSpeed", 0.0f)));
+    gp.LightAngle = m_LightAngle + sinf(m_PreviewTime * 0.8f) * 0.35f;
+    gp.LightIntensity = m_LightTester ? (m_LightIntensity * mult) : 0.75f;
+    gp.ShapeType = m_ShapeType;
+    gp.Zoom = m_PreviewZoom;
 
-    TimeGUI::Text("TScript: %s  |  t: %.2fs  |  Intensity: %.2f  |  Mods: %zu/%zu  |  MPCs: %d",
+    TEString matName = m_ActiveMaterial->GetName();
+    if (matName.Contains("Proc_") || matName.Contains("Voronoi") || matName.Contains("Plasma"))
+        gp.ProceduralMode = 1;
+    else if (matName.Contains("Pixel"))
+        gp.ProceduralMode = 2;
+    else
+        gp.ProceduralMode = 0;
+
+    DrawMaterialGPUPreview(gp);
+
+    TimeGUI::Text("GPU UberShader | TScript: %s | t: %.2fs | Intensity: %.2f | Mods: %zu/%zu | MPCs: %d",
                   m_PreviewScript ? "LIVE" : "Idle", m_PreviewTime, m_LiveIntensity,
                   m_ModuleScripts.Num(), m_ActiveMaterial->GetModulePaths().Num(), activeCollections);
 }
@@ -870,6 +980,47 @@ bool MaterialInstanceAssetEditor::SaveTab(EditorTab &tab)
         return false;
 
     return MaterialSerializer::SerializeInstance(tab.AssetPath, *m_ActiveInstance);
+}
+
+bool MaterialInstanceAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVector2 &min,
+                                                const TEVector2 &max) const
+{
+    auto inst = CreateRef<MaterialInstance>();
+    if (!inst->LoadFromFile(assetPath))
+        return false;
+
+    TERef<Material> parentMat = nullptr;
+    if (!inst->GetParentPath().IsEmpty())
+    {
+        TEString resolved = ResolveFullAssetPath(inst->GetParentPath());
+        if (TEFileSystem::Exists(resolved))
+        {
+            parentMat = CreateRef<Material>(nullptr);
+            if (!parentMat->LoadFromFile(resolved))
+                parentMat = nullptr;
+        }
+    }
+
+    TERef<Texture> tex = FindPrimaryMaterialTexture(parentMat, inst);
+    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    dl.PushClipRect(min, max, true);
+
+    auto c = inst->GetColor().GetValue();
+    uint32 col = TimeGUI::ColorConvertFloat4ToU32(TEVector4(c.r, c.g, c.b, c.a));
+    if (tex && tex->GetRendererID() != 0)
+    {
+        void *tid = reinterpret_cast<void *>(static_cast<uintptr_t>(tex->GetRendererID()));
+        dl.AddImage(tid, min, max, TEVector2(0.0f, 0.0f), TEVector2(1.0f, 1.0f), col);
+    }
+    else
+    {
+        TEVector2 center((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f);
+        float32 r = ((max.x - min.x) < (max.y - min.y) ? (max.x - min.x) : (max.y - min.y)) * 0.38f;
+        dl.AddCircleFilled(center, r, col, 32);
+    }
+
+    dl.PopClipRect();
+    return true;
 }
 
 void MaterialInstanceAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const

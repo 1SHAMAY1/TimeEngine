@@ -61,6 +61,7 @@ protected:
     virtual bool AllowClassDeclInCode() const override { return false; }
     virtual bool AllowTopLevelVarInCode() const override { return false; }
 
+    virtual bool SaveSource(EditorTab &tab, const TEString &source) override;
     virtual void OnInitVariables(EditorTab &tab, DualViewTabState &state) override;
     virtual void OnVariablesChanged(EditorTab &tab, DualViewTabState &state) override;
     virtual void OnDrawPreview(EditorTab &tab, DualViewTabState &state) override;
