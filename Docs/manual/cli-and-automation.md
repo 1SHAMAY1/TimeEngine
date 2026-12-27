@@ -81,6 +81,8 @@ TimeEngine's testing subsystem (`Engine/Source/Runtime/Testing/`) registers unit
 | **Stress & Hardware Benchmarks** | `Scripts\Windows\RunStressTests.bat` | — | `./Artifacts/Bin/Debug-linux-x86_64-gmake2/TimeEditor/TimeEditor --headless --stress-test` |
 | **Filtered CLI Tests** | `Scripts\Windows\TimeEngineCLI.bat test --suite ECS --json` | — | `./Artifacts/Bin/Debug-linux-x86_64-gmake2/TimeEditor/TimeEngineCLI test --suite ECS --json` |
 
+On Windows, `RunTests.bat` and `RunStressTests.bat` automatically pick the newest built `TimeEditor.exe` by timestamp (preferring Debug over Release across toolset folders such as `v145` and `vs2022`).
+
 ### Code Quality & Architecture Rule Checks
 
 Run the Premake Rule Checker across the whole codebase or only Git-changed files (`--changed-only`):

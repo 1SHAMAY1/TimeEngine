@@ -31,9 +31,9 @@ Platform scripts (`Scripts/Windows/{MSVC,Clang,MinGW}/Build.bat`, `Scripts/Linux
 ## TimeEngine Header Tool (`TEHT`)
 
 Located at `Tools/TEHT/`, **`TEHT`** is built in Tier 2 before Core and higher modules compile:
-- Scans `Engine/Source/Runtime` and `Engine/Source/Framework` headers (plus `<ProjectDir>/Source/` and plugin headers).
-- Extracts `TE_CLASS()`, `TE_PROPERTY(...)`, `TE_FUNCTION(...)`, and reflection metadata into `Artifacts/Generated/Reflection/`.
-- Maintains an incremental cache at `Artifacts/Intermediate/TEHT/Engine.teht_cache`.
+- Scans `Engine/Source/Runtime` and `Engine/Source/Framework` headers (`Engine/premake5.lua`) as well as every shipping and experimental plugin (`Plugins/premake5.lua`).
+- Extracts `TE_CLASS()`, `TE_STRUCT()`, `TE_ENUM()`, `TE_PROPERTY(...)`, `TE_FUNCTION(...)`, and reflection metadata into per-module `Artifacts/Generated/Reflection/<Module>.gen.cpp` manifests (emitting `TEProperty::MakeNative(...)` with shared per-type `TEPropertyStringCodec<T>::ToStringAt` / `FromStringAt` codecs and deferring `TypeId` interning to `RegisterType`/`RegisterStruct` under a single lock).
+- Maintains incremental per-module caches at `Artifacts/Intermediate/TEHT/<Module>.teht_cache` (e.g. `Engine.teht_cache`, `GameplayTagPlugin.teht_cache`).
 - Emits per-module `TEHT_UnregisterModule_<Module>()` functions so dynamic plugin unloading cleans up only its own reflected types.
 
 ## Automated Rule Checker (`Scripts/Premake/Rules.lua`)
