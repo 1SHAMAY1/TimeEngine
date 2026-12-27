@@ -1155,8 +1155,8 @@ void ParticleEmitter::Tick(float32 dt, const TEVector2 &origin, PhysicsWorld *sc
                 const ParticleForcePoint &fp = m_Config.Attractors[a];
                 if (Abs(fp.Strength) < 1e-4f || fp.Radius <= 0.0f)
                     continue;
-                const float32 dx = fp.Position.x - prevX;
-                const float32 dy = fp.Position.y - prevY;
+                const float32 dx = (origin.x + fp.Position.x) - prevX;
+                const float32 dy = (origin.y + fp.Position.y) - prevY;
                 const float32 distSq = dx * dx + dy * dy;
                 const float32 maxR = fp.Radius;
                 if (distSq > 1.0f && distSq < maxR * maxR)
@@ -1249,11 +1249,11 @@ void ParticleEmitter::Tick(float32 dt, const TEVector2 &origin, PhysicsWorld *sc
                 }
             }
 
-            // Optional flat floor collision + OnCollision event
-            if (m_Config.EnableCollision && s_GlobalScalability.EnablePhysicsCollision &&
-                newY < m_Config.CollisionFloorY)
+            // Optional flat floor collision (relative to emitter origin) + OnCollision event
+            const float32 floorY = origin.y + m_Config.CollisionFloorY;
+            if (m_Config.EnableCollision && s_GlobalScalability.EnablePhysicsCollision && newY < floorY)
             {
-                newY = m_Config.CollisionFloorY;
+                newY = floorY;
                 vy = -vy * m_Config.Restitution;
                 if (m_Config.EmitCollisionEvents)
                 {
@@ -1421,7 +1421,9 @@ TEVector4 ParticleEmitter::ComputeParticleUV(const ParticleEmitterConfig &cfg, f
         v1 += dv;
     }
 
-    return TEVector4(u0, v0, u1, v1);
+    // RenderBatcher::DrawInstancedQuads maps UVRect.y to quad bottom (y = -0.5) and UVRect.w to quad top (y = +0.5).
+    // Swap v0/v1 so image top (v = 0) maps to quad top and image bottom (v = 1) maps to quad bottom.
+    return TEVector4(u0, v1, u1, v0);
 }
 
 bool ParticleEmitter::SaveToFile(const TEString &path) const

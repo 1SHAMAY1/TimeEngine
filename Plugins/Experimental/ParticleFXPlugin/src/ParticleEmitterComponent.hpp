@@ -9,6 +9,7 @@
 #include "Renderer2D.hpp"
 #include "SceneManager.hpp"
 #include "Texture.hpp"
+#include "Threading/Threading.hpp"
 #include "Utils/TEFileSystem.hpp"
 
 class EntityManager;
@@ -30,7 +31,9 @@ public:
     static uint32 AcquireSlot();
     static void ReleaseSlot(uint32 slot);
     static ParticleEmitter *GetEmitter(uint32 slot);
-    static bool LoadEffectIntoSlot(uint32 slot, const TEString &rawOrRelPath);
+    static TEMutex *GetSlotMutex(uint32 slot);
+    static bool LoadEffectIntoSlot(uint32 slot, const TEString &rawOrRelPath,
+                                   const TEVector2 &warmupOrigin = TEVector2(0.0f, 0.0f));
     static TEString GetLoadedPath(uint32 slot);
     static uint32 GetActiveSlotCount();
 
@@ -81,6 +84,34 @@ public:
     ParticleEmitterComponent() = default;
     ~ParticleEmitterComponent() = default;
 
+    // Cloned entities (e.g. Editor -> Runtime Play scene snapshot) must acquire their own
+    // isolated SimSlot so runtime world-space simulation never mutates editor preview state.
+    ParticleEmitterComponent(const ParticleEmitterComponent &other)
+        : EffectAsset(other.EffectAsset), AutoPlay(other.AutoPlay), bPreviewInEditor(other.bPreviewInEditor),
+          WorldScale(other.WorldScale), bShowFrame(other.bShowFrame), bShowFrameInGame(other.bShowFrameInGame),
+          FrameColor(other.FrameColor), SimSlot(ParticleFXSystem::InvalidSlot)
+    {
+    }
+
+    ParticleEmitterComponent &operator=(const ParticleEmitterComponent &other)
+    {
+        if (this != &other)
+        {
+            EffectAsset = other.EffectAsset;
+            AutoPlay = other.AutoPlay;
+            bPreviewInEditor = other.bPreviewInEditor;
+            WorldScale = other.WorldScale;
+            bShowFrame = other.bShowFrame;
+            bShowFrameInGame = other.bShowFrameInGame;
+            FrameColor = other.FrameColor;
+            SimSlot = ParticleFXSystem::InvalidSlot;
+        }
+        return *this;
+    }
+
+    ParticleEmitterComponent(ParticleEmitterComponent &&other) noexcept = default;
+    ParticleEmitterComponent &operator=(ParticleEmitterComponent &&other) noexcept = default;
+
     TEString ResolveEffectPath() const
     {
         TEString path = EffectAsset.Path;
@@ -111,13 +142,13 @@ public:
         return SimSlot;
     }
 
-    void LoadEffect() const
+    void LoadEffect(const TEVector2 &warmupOrigin = TEVector2(0.0f, 0.0f)) const
     {
         TEString resolved = ResolveEffectPath();
         if (resolved.IsEmpty() || !TEFileSystem::Exists(resolved))
             return;
         const uint32 slot = EnsureSlot();
-        ParticleFXSystem::LoadEffectIntoSlot(slot, resolved);
+        ParticleFXSystem::LoadEffectIntoSlot(slot, resolved, warmupOrigin);
     }
 
     void OnAttach() { LoadEffect(); }
@@ -223,7 +254,7 @@ public:
     TE_FUNCTION()
     void SetWorldScale(float scale) { WorldScale = scale; }
 
-    void LoadEffectIfNeeded() const
+    void LoadEffectIfNeeded(const TEVector2 &warmupOrigin = TEVector2(0.0f, 0.0f)) const
     {
         TEString path = EffectAsset.Path;
         if (path.IsEmpty() && EffectAsset.Handle != 0)
@@ -231,7 +262,7 @@ public:
         if (path.IsEmpty())
             return;
         if (SimSlot == ParticleFXSystem::InvalidSlot || ParticleFXSystem::GetLoadedPath(SimSlot) != ResolveEffectPath())
-            LoadEffect();
+            LoadEffect(warmupOrigin);
     }
 
     void OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<Material> &material) const
@@ -240,11 +271,14 @@ public:
         if (!renderer)
             return;
 
-        LoadEffectIfNeeded();
-        const ParticleEmitter *em = ParticleFXSystem::GetEmitter(SimSlot);
         TEVector2 entityOrigin(worldModel[3][0], worldModel[3][1]);
         auto activeScene = SceneManager::Get().GetActiveScene();
         const bool isPlaying = activeScene && activeScene->IsRuntimeRunning();
+        const float safeScale = Max(0.0001f, WorldScale * 0.01f);
+        const TEVector2 warmupOrigin =
+            isPlaying ? TEVector2(entityOrigin.x / safeScale, entityOrigin.y / safeScale) : TEVector2(0.0f, 0.0f);
+        LoadEffectIfNeeded(warmupOrigin);
+        const ParticleEmitter *em = ParticleFXSystem::GetEmitter(SimSlot);
         const bool drawFrame = isPlaying ? bShowFrameInGame : bShowFrame;
         if (drawFrame)
         {
@@ -255,17 +289,24 @@ public:
         if (!em)
             return;
 
-        const float scale = WorldScale * 0.01f;
-        const bool isLocal = (em->GetConfig().Space == EParticleSpace::Local);
-        const TEVector2 renderOrigin = (isPlaying && !isLocal) ? TEVector2(0.0f, 0.0f) : entityOrigin;
-        DrawEmitterRecursive(renderer, renderOrigin, scale, *em, em->GetSourceDir().IsEmpty() ? ResolveEffectPath().GetParentPath() : em->GetSourceDir());
+        TEMutex *slotMutex = ParticleFXSystem::GetSlotMutex(SimSlot);
+        if (slotMutex)
+        {
+            TELockGuard<TEMutex> lock(*slotMutex);
+            const float scale = WorldScale * 0.01f;
+            const bool isLocal = (em->GetConfig().Space == EParticleSpace::Local);
+            const TEVector2 renderOrigin = (isPlaying && !isLocal) ? TEVector2(0.0f, 0.0f) : entityOrigin;
+            DrawEmitterRecursive(renderer, renderOrigin, scale, *em,
+                                 em->GetSourceDir().IsEmpty() ? ResolveEffectPath().GetParentPath()
+                                                              : em->GetSourceDir());
+        }
     }
 
     static void DrawEmitterRecursive(Renderer2D *renderer, const TEVector2 &origin, float scale,
                                      const ParticleEmitter &emitter, const TEString &sourceDir)
     {
         const auto &pool = emitter.GetParticles();
-        const uint32 count = pool.GetCount();
+        const uint32 count = Min(pool.GetCount(), pool.GetCapacity());
         if (count > 0)
         {
             const auto &cfg = emitter.GetConfig();

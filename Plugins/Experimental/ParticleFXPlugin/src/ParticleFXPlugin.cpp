@@ -29,6 +29,7 @@ namespace
 {
 struct ParticleFXSlot
 {
+    TEMutex SlotMutex;
     ParticleEmitter Emitter;
     TEString LoadedPath;
     bool InUse = false;
@@ -108,7 +109,15 @@ ParticleEmitter *ParticleFXSystem::GetEmitter(uint32 slot)
     return &s_Slots[slot]->Emitter;
 }
 
-bool ParticleFXSystem::LoadEffectIntoSlot(uint32 slot, const TEString &rawOrRelPath)
+TEMutex *ParticleFXSystem::GetSlotMutex(uint32 slot)
+{
+    TELockGuard<TEMutex> lock(s_SlotsMutex);
+    if (slot == InvalidSlot || slot >= s_Slots.Num() || !s_Slots[slot] || !s_Slots[slot]->InUse)
+        return nullptr;
+    return &s_Slots[slot]->SlotMutex;
+}
+
+bool ParticleFXSystem::LoadEffectIntoSlot(uint32 slot, const TEString &rawOrRelPath, const TEVector2 &warmupOrigin)
 {
     if (rawOrRelPath.IsEmpty())
         return false;
@@ -122,6 +131,7 @@ bool ParticleFXSystem::LoadEffectIntoSlot(uint32 slot, const TEString &rawOrRelP
     }
 
     ParticleFXSlot &entry = *entryPtr;
+    TELockGuard<TEMutex> slotLock(entry.SlotMutex);
     entry.Emitter.Reset();
 
     // Prefer pure-data ECS AssetWorld data when already loaded
@@ -134,7 +144,11 @@ bool ParticleFXSystem::LoadEffectIntoSlot(uint32 slot, const TEString &rawOrRelP
             entry.Emitter.ReloadDependencies();
             entry.Emitter.CompileScripts();
             if (assetData->Config.WarmupTime > 0.0f)
-                entry.Emitter.Warmup(assetData->Config.WarmupTime);
+            {
+                const TEVector2 effectiveOrigin =
+                    (assetData->Config.Space == EParticleSpace::Local) ? TEVector2(0.0f, 0.0f) : warmupOrigin;
+                entry.Emitter.Warmup(assetData->Config.WarmupTime, effectiveOrigin);
+            }
             entry.LoadedPath = rawOrRelPath;
             return true;
         }
@@ -145,7 +159,11 @@ bool ParticleFXSystem::LoadEffectIntoSlot(uint32 slot, const TEString &rawOrRelP
 
     bool ok = entry.Emitter.LoadFromFile(rawOrRelPath);
     if (ok && entry.Emitter.GetConfig().WarmupTime > 0.0f)
-        entry.Emitter.Warmup(entry.Emitter.GetConfig().WarmupTime);
+    {
+        const TEVector2 effectiveOrigin =
+            (entry.Emitter.GetConfig().Space == EParticleSpace::Local) ? TEVector2(0.0f, 0.0f) : warmupOrigin;
+        entry.Emitter.Warmup(entry.Emitter.GetConfig().WarmupTime, effectiveOrigin);
+    }
     entry.LoadedPath = ok ? rawOrRelPath : TEString("");
     return ok;
 }
@@ -295,17 +313,20 @@ void ParticleFXSystem::UpdateSystem(EntityManager &em, float dt)
     query.ForEach(
         [dt, scenePhysics](EntityID, TransformComponent &tc, ParticleEmitterComponent &comp)
         {
-            comp.LoadEffectIfNeeded();
+            const float scale = Max(0.0001f, comp.WorldScale * 0.01f);
+            const TEVector2 worldSpawnOrigin(tc.Transform.Position.x / scale, tc.Transform.Position.y / scale);
+            comp.LoadEffectIfNeeded(worldSpawnOrigin);
             ParticleEmitter *emInst = GetEmitter(comp.SimSlot);
             if (!emInst || !comp.AutoPlay)
                 return;
 
-            const float scale = Max(0.0001f, comp.WorldScale * 0.01f);
             const bool isLocal = (emInst->GetConfig().Space == EParticleSpace::Local);
-            const TEVector2 spawnOrigin =
-                isLocal ? TEVector2(0.0f, 0.0f)
-                        : TEVector2(tc.Transform.Position.x / scale, tc.Transform.Position.y / scale);
-            emInst->Tick(dt, spawnOrigin, scenePhysics, scale);
+            const TEVector2 spawnOrigin = isLocal ? TEVector2(0.0f, 0.0f) : worldSpawnOrigin;
+            if (TEMutex *slotMutex = GetSlotMutex(comp.SimSlot))
+            {
+                TELockGuard<TEMutex> slotLock(*slotMutex);
+                emInst->Tick(dt, spawnOrigin, scenePhysics, scale);
+            }
         });
 }
 
@@ -316,7 +337,13 @@ void ParticleFXSystem::TickEditorPreview(ParticleEmitterComponent &comp, float d
     comp.LoadEffectIfNeeded();
     ParticleEmitter *emInst = GetEmitter(comp.SimSlot);
     if (emInst && comp.AutoPlay)
-        emInst->Tick(dt, TEVector2(0.0f, 0.0f), nullptr, Max(0.0001f, comp.WorldScale * 0.01f));
+    {
+        if (TEMutex *slotMutex = GetSlotMutex(comp.SimSlot))
+        {
+            TELockGuard<TEMutex> slotLock(*slotMutex);
+            emInst->Tick(dt, TEVector2(0.0f, 0.0f), nullptr, Max(0.0001f, comp.WorldScale * 0.01f));
+        }
+    }
 }
 
 // ============================================================================

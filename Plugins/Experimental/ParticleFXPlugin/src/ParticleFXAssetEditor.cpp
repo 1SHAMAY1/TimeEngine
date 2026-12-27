@@ -9,7 +9,6 @@
 #include "ParticleEmitterComponent.hpp"
 #include "RenderCommand.hpp"
 #include "RendererAPI.hpp"
-#include "TENestedViewportManager.hpp"
 #include "TimeGUI.hpp"
 
 namespace
@@ -187,6 +186,8 @@ bool ParticleFXAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVec
             info.ColorEnd = probe.Config.ColorEnd;
             info.VortexStrength = probe.Config.VortexStrength;
             info.FunnelSlope = probe.Config.FunnelSlope;
+            info.FlipBookCols = static_cast<int32>(probe.Config.FlipBookGrid.x);
+            info.FlipBookRows = static_cast<int32>(probe.Config.FlipBookGrid.y);
             info.TexturePath = probe.Config.TexturePath;
             info.SourceDir = assetPath.GetParentPath();
         }
@@ -222,6 +223,8 @@ bool ParticleFXAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVec
         if (tex && tex->GetRendererID() != 0)
         {
             void *tid = reinterpret_cast<void *>(static_cast<uintptr_t>(tex->GetRendererID()));
+            const float32 uvMaxX = (info.FlipBookCols > 1) ? (1.0f / static_cast<float32>(info.FlipBookCols)) : 1.0f;
+            const float32 uvMaxY = (info.FlipBookRows > 1) ? (1.0f / static_cast<float32>(info.FlipBookRows)) : 1.0f;
             // Draw 3 soft layered sprites representing rising emission
             for (int i = 2; i >= 0; --i)
             {
@@ -230,7 +233,7 @@ bool ParticleFXAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVec
                 float32 cy = by - h * (0.18f + t * 0.42f);
                 float32 ox = (i == 1 ? -w * 0.08f : (i == 2 ? w * 0.07f : 0.0f));
                 dl.AddImage(tid, TEVector2(cx + ox - r, cy - r), TEVector2(cx + ox + r, cy + r),
-                            TEVector2(0.0f, 0.0f), TEVector2(1.0f, 1.0f), mixCol(t, i == 0 ? 1.0f : 0.65f));
+                            TEVector2(0.0f, 0.0f), TEVector2(uvMaxX, uvMaxY), mixCol(t, i == 0 ? 1.0f : 0.65f));
             }
             dl.PopClipRect();
             return true;
@@ -350,34 +353,35 @@ void ParticleFXAssetEditor::OnRender(EditorTab &tab)
     // Safe to release last frame's retired framebuffer now: its UI draw data already ran.
     m_RetiredPreviewFB.Reset();
 
-    TEString vpId = "ParticleFXPreview_" + tab.AssetPath;
-    if (!m_PreviewViewport)
+    TERef<Framebuffer> fb;
     {
-        m_PreviewViewport = TENestedViewportManager::Get().GetViewport(vpId);
-        if (!m_PreviewViewport)
-            m_PreviewViewport = TENestedViewportManager::Get().CreateViewport(vpId, vpW, vpH);
-    }
-    if (m_PreviewViewport)
-    {
-        const auto curFb = m_PreviewViewport->GetFramebuffer();
-        if (curFb)
+        TELockGuard<TEMutex> lock(m_PreviewMutex);
+        bool needsCreate = !m_PreviewFB;
+        if (!needsCreate)
         {
-            const auto &spec = curFb->GetSpecification();
+            const auto &spec = m_PreviewFB->GetSpecification();
             if (spec.Width != vpW || spec.Height != vpH)
             {
-                m_RetiredPreviewFB = curFb;
-                m_PreviewViewport->Resize(vpW, vpH);
+                // Keep the previous framebuffer alive until next frame so ImGui drawData recorded
+                // on the UI thread this frame does not bind a freed D3D11 SRV in RenderDrawData.
+                m_RetiredPreviewFB = m_PreviewFB;
+                needsCreate = true;
             }
         }
-        else
+        if (needsCreate)
         {
-            m_PreviewViewport->Resize(vpW, vpH);
+            FramebufferSpecification spec;
+            spec.Width = vpW;
+            spec.Height = vpH;
+            spec.Attachments = {FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::RED_INTEGER,
+                                FramebufferTextureFormat::Depth};
+            m_PreviewFB = Framebuffer::Create(spec);
         }
+        fb = m_PreviewFB;
     }
     if (!m_PreviewRenderer)
         m_PreviewRenderer = Renderer2D::Create();
 
-    TERef<Framebuffer> fb = m_PreviewViewport ? m_PreviewViewport->GetFramebuffer() : nullptr;
     if (!fb || !m_PreviewRenderer)
         return;
 
@@ -388,11 +392,14 @@ void ParticleFXAssetEditor::OnRender(EditorTab &tab)
     const TEMatrix4 viewProj = TEMatrix4::Ortho(-halfW, halfW, bottom, top, -10.0f, 10.0f);
 
     fb->Bind();
-    RenderCommand::SetViewport(0, 0, vpW, vpH);
+    RenderCommand::SetBlendMode(0);
     RenderCommand::SetClearColor(TEVector4(0.055f, 0.050f, 0.068f, 1.0f));
     RenderCommand::Clear();
 
     m_PreviewRenderer->BeginFrame(viewProj);
+    // Subtle ground reference line at y = 0
+    m_PreviewRenderer->DrawLine(TEVector2(-halfW, 0.0f), TEVector2(halfW, 0.0f), 1.0f / zoom,
+                                TEColor(0.22f, 0.26f, 0.34f, 0.55f));
     {
         TELockGuard<TEMutex> lock(m_PreviewMutex);
         const TEString &srcDir =
@@ -402,6 +409,7 @@ void ParticleFXAssetEditor::OnRender(EditorTab &tab)
     }
     m_PreviewRenderer->EndFrame();
     m_PreviewRenderer->Flush();
+    RenderCommand::SetBlendMode(0);
     fb->Unbind();
 }
 
@@ -450,7 +458,11 @@ void ParticleFXAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &stat
     TEVector2 pos = TimeGUI::GetCursorScreenPos();
     TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
 
-    TERef<Framebuffer> fb = m_PreviewViewport ? m_PreviewViewport->GetFramebuffer() : nullptr;
+    TERef<Framebuffer> fb;
+    {
+        TELockGuard<TEMutex> lock(m_PreviewMutex);
+        fb = m_PreviewFB;
+    }
     uintptr_t texId = fb ? fb->GetColorAttachmentRendererID() : 0;
     if (texId != 0)
     {
@@ -464,6 +476,8 @@ void ParticleFXAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &stat
     {
         dl.AddRectFilled(pos, TEVector2(pos.x + w, pos.y + h),
                          TimeGUI::ColorConvertFloat4ToU32(TEVector4(0.055f, 0.050f, 0.068f, 1.0f)), 4.0f);
+        dl.AddText(TEVector2(pos.x + 10.0f, pos.y + 10.0f), TIMEGUI_COL32(160, 170, 190, 180),
+                   "Initializing preview framebuffer...");
         TimeGUI::Dummy(TEVector2(w, h));
     }
 

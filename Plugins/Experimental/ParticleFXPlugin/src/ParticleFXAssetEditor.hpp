@@ -38,6 +38,8 @@ private:
         TEColor ColorEnd = TEColor(1.0f, 0.1f, 0.1f, 0.0f);
         float32 VortexStrength = 0.0f;
         float32 FunnelSlope = 0.0f;
+        int32 FlipBookCols = 1;
+        int32 FlipBookRows = 1;
         TEString TexturePath;
         TEString SourceDir;
     };
@@ -56,7 +58,7 @@ private:
     int32 m_SimModeIdx = 0; // Auto
     float32 m_PreviewZoom = 1.0f;
     mutable TEMutex m_PreviewMutex;
-    TERef<TEViewportContext> m_PreviewViewport;
+    TERef<Framebuffer> m_PreviewFB;
     TERef<Framebuffer> m_RetiredPreviewFB;
     TERef<Renderer2D> m_PreviewRenderer;
     uint32 m_PendingPreviewW = 0;
