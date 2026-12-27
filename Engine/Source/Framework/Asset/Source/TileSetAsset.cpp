@@ -17,9 +17,10 @@ bool TileSetAsset::LoadFromFile(TileSetAsset &outAsset, const TEString &path)
     outAsset.AnimatedTiles.Clear();
     outAsset.TerrainRules.Clear();
 
+    TEString baseDir = path.GetParentPath();
     return TEFileSystem::ForEachLine(
         path,
-        [&outAsset](const TEString &line)
+        [&outAsset, &baseDir](const TEString &line)
         {
             TEString trimmed = line.Trim();
             if (trimmed.empty() || trimmed.StartsWith("#"))
@@ -43,6 +44,12 @@ bool TileSetAsset::LoadFromFile(TileSetAsset &outAsset, const TEString &path)
                 TEString texPath = trimmed.Mid(prefixLen).Trim();
                 if (!texPath.empty())
                 {
+                    if (!TEFileSystem::Exists(texPath) && !baseDir.IsEmpty())
+                    {
+                        TEString combined = baseDir / texPath;
+                        if (TEFileSystem::Exists(combined))
+                            texPath = combined;
+                    }
                     AssetHandle texHandle = AssetManager::LoadAsset(texPath);
                     if (texHandle != 0)
                         outAsset.TextureAtlasHandle = texHandle;
@@ -50,9 +57,12 @@ bool TileSetAsset::LoadFromFile(TileSetAsset &outAsset, const TEString &path)
             }
             else if (trimmed.StartsWith("Atlas: "))
             {
-                AssetHandle parsed = TECast<AssetHandle>(trimmed.Mid(7).Trim().ToInt64());
-                if (parsed != 0)
-                    outAsset.TextureAtlasHandle = parsed;
+                if (outAsset.TextureAtlasHandle == NullAssetHandle)
+                {
+                    AssetHandle parsed = TECast<AssetHandle>(trimmed.Mid(7).Trim().ToInt64());
+                    if (parsed != 0)
+                        outAsset.TextureAtlasHandle = parsed;
+                }
             }
             else if (trimmed.StartsWith("GridSize: "))
             {
@@ -159,6 +169,44 @@ bool TileSetAsset::LoadFromFile(TileSetAsset &outAsset, const TEString &path)
                     }
                 }
             }
+            else if (trimmed.StartsWith("AnimTile: "))
+            {
+                auto parts = trimmed.Mid(10).Split(" ");
+                if (parts.Num() >= 2)
+                {
+                    AnimatedTileEntry anim;
+                    anim.MasterTileID = parts[0].ToInt();
+                    anim.FrameRate = parts[1].ToFloat();
+                    for (size_t f = 2; f < parts.Num(); ++f)
+                        anim.FrameTileIDs.Add(parts[f].ToInt());
+                    outAsset.AnimatedTiles[anim.MasterTileID] = anim;
+                }
+            }
+            else if (trimmed.StartsWith("Terrain: "))
+            {
+                auto parts = trimmed.Mid(9).Split(" ");
+                if (parts.Num() >= 2)
+                {
+                    TerrainAutotileRule rule;
+                    rule.TerrainID = parts[0].ToInt();
+                    rule.TerrainName = parts[1];
+                    for (size_t ti = 2; ti < parts.Num(); ++ti)
+                        rule.TerrainName += " " + parts[ti];
+                    outAsset.TerrainRules[rule.TerrainID] = rule;
+                }
+            }
+            else if (trimmed.StartsWith("TerrainMask: "))
+            {
+                auto parts = trimmed.Mid(13).Split(" ");
+                if (parts.Num() >= 3)
+                {
+                    int32 tid = parts[0].ToInt();
+                    uint8 mask = TECast<uint8>(parts[1].ToInt());
+                    int32 tileID = parts[2].ToInt();
+                    if (TerrainAutotileRule *rule = outAsset.TerrainRules.Find(tid))
+                        rule->BitmaskToTileMap[mask] = tileID;
+                }
+            }
             return true;
         });
 }
@@ -166,7 +214,19 @@ bool TileSetAsset::LoadFromFile(TileSetAsset &outAsset, const TEString &path)
 bool TileSetAsset::SaveToFile(const TileSetAsset &asset, const TEString &path)
 {
     TEString content = "TileSetAsset: " + (asset.Name.IsEmpty() ? path.GetStem() : asset.Name) + "\n";
-    content += "Atlas: " + TEString::FromInt64(TECast<int64>(asset.TextureAtlasHandle)) + "\n";
+    TEString atlasPath = (asset.TextureAtlasHandle != NullAssetHandle) ? AssetRegistry::GetPath(asset.TextureAtlasHandle) : TEString("");
+    if (!atlasPath.IsEmpty())
+    {
+        TEString normAtlas = atlasPath.LexicallyNormal();
+        TEString normBase = path.GetParentPath().LexicallyNormal();
+        if (!normBase.IsEmpty() && normAtlas.GetParentPath().LexicallyNormal().Equals(normBase, ESearchCase::IgnoreCase))
+            atlasPath = normAtlas.GetFilename();
+        content += "Texture: " + atlasPath + "\n";
+    }
+    else
+    {
+        content += "Atlas: " + TEString::FromInt64(TECast<int64>(asset.TextureAtlasHandle)) + "\n";
+    }
     content += "AtlasSize: " + TEString::FromInt(asset.AtlasWidth) + " " + TEString::FromInt(asset.AtlasHeight) + "\n";
     content += "Grid: " + TEString::FromInt(asset.TileWidth) + " " + TEString::FromInt(asset.TileHeight) + " " +
                TEString::FromInt(asset.Margin) + " " + TEString::FromInt(asset.Spacing) + "\n";
@@ -199,6 +259,24 @@ bool TileSetAsset::SaveToFile(const TileSetAsset &asset, const TEString &path)
         {
             content += "PropCell: " + TEString::FromInt(p.PropID) + " " + TEString::FromInt(p.Cells[c].OffsetX) + " " +
                        TEString::FromInt(p.Cells[c].OffsetY) + " " + TEString::FromInt(p.Cells[c].TileID) + "\n";
+        }
+    }
+    for (const auto &kv : asset.AnimatedTiles)
+    {
+        const AnimatedTileEntry &anim = kv.second;
+        content += "AnimTile: " + TEString::FromInt(anim.MasterTileID) + " " + TEString::FromFloat(anim.FrameRate);
+        for (size_t f = 0; f < anim.FrameTileIDs.Num(); ++f)
+            content += " " + TEString::FromInt(anim.FrameTileIDs[f]);
+        content += "\n";
+    }
+    for (const auto &kv : asset.TerrainRules)
+    {
+        const TerrainAutotileRule &rule = kv.second;
+        content += "Terrain: " + TEString::FromInt(rule.TerrainID) + " " + rule.TerrainName + "\n";
+        for (const auto &m : rule.BitmaskToTileMap)
+        {
+            content += "TerrainMask: " + TEString::FromInt(rule.TerrainID) + " " + TEString::FromInt(m.first) + " " +
+                       TEString::FromInt(m.second) + "\n";
         }
     }
     return TEFileSystem::WriteAllText(path, content);

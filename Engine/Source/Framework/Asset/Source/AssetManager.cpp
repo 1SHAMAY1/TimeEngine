@@ -79,6 +79,39 @@ bool AssetManager::DeleteAsset(const TEString &path)
         return false;
     }
 
+    // If deleting an auto-imported Texture2D .teasset, also check for a same-stem companion source file
+    // so the Content Browser auto-importer does not immediately resurrect it on the next refresh.
+    TEString companionSource;
+    if (path.GetExtension().Equals(".teasset", ESearchCase::IgnoreCase))
+    {
+        TEString line1 = ParseTeAssetLine1Type(path);
+        if (line1 == "Texture2D")
+        {
+            TEFileSystem::ForEachLine(path,
+                                      [&](const TEString &line)
+                                      {
+                                          int colon = line.Find(":");
+                                          if (colon > 0 && line.Left(colon).Trim() == "ImagePath")
+                                          {
+                                              TEString imgRel = line.Mid(colon + 1).Trim();
+                                              if (!imgRel.IsEmpty())
+                                              {
+                                                  TEString candidate =
+                                                      imgRel.IsAbsolute() ? imgRel : (path.GetParentPath() / imgRel);
+                                                  if (TEFileSystem::Exists(candidate) &&
+                                                      candidate.GetStem().Equals(path.GetStem(),
+                                                                                 ESearchCase::IgnoreCase))
+                                                  {
+                                                      companionSource = candidate;
+                                                  }
+                                              }
+                                              return false;
+                                          }
+                                          return true;
+                                      });
+        }
+    }
+
     // Resolve handle if registered
     if (AssetRegistry::Exists(path))
     {
@@ -91,6 +124,11 @@ bool AssetManager::DeleteAsset(const TEString &path)
     {
         TE_CORE_ERROR("AssetManager::DeleteAsset - failed to remove file: {0}", path);
         return false;
+    }
+
+    if (!companionSource.IsEmpty() && TEFileSystem::Exists(companionSource))
+    {
+        TEFileSystem::Remove(companionSource);
     }
 
     TE_CORE_INFO("AssetManager: Deleted asset at {0}", path);
@@ -115,13 +153,31 @@ AssetHandle AssetManager::LoadAsset(const TEString &path)
     TE_PROFILE_CATEGORY("Asset", "AssetManager::LoadAsset");
     TEString finalPath = path;
 
-    // Resolve relative paths starting with Resources/
-    if (!TEFileSystem::Exists(finalPath) && (path.StartsWith("Resources/") || path.StartsWith("Resources\\")))
+    // Resolve relative paths starting with Resources/ or relative to active Project Assets directory
+    if (!TEFileSystem::Exists(finalPath))
     {
-        TEString root = GetRootPath();
-        if (!root.empty())
+        if (path.StartsWith("Resources/") || path.StartsWith("Resources\\"))
         {
-            finalPath = root / path;
+            TEString root = GetRootPath();
+            if (!root.empty())
+            {
+                finalPath = root / path;
+            }
+        }
+        else
+        {
+            TEString assetDir = Project::GetAssetDirectory();
+            if (!assetDir.IsEmpty())
+            {
+                TEString rel = path.Replace("\\", "/");
+                if (rel.StartsWith("./"))
+                    rel = rel.Substr(2);
+                if (rel.StartsWith("Assets/", ESearchCase::IgnoreCase))
+                    rel = rel.Substr(7);
+                TEString cand = assetDir / rel;
+                if (TEFileSystem::Exists(cand))
+                    finalPath = cand;
+            }
         }
     }
 
