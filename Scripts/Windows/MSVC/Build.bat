@@ -160,18 +160,37 @@ if defined PlatformToolset (
 )
 
 :: ========== Incremental ThirdParty Check (Logger & GLFW) ==========
+set "EXPECTED_CMAKE_STAMP=msvc-%CMAKE_CONFIG%"
+set "LOGGER_STAMP=%ROOT_DIR%\ThirdParty\Customizable_Logger\build\.cmake_config.stamp"
 set "NEED_LOGGER=1"
 if exist "%ROOT_DIR%\ThirdParty\Customizable_Logger\build\lib\Customizable_Logger.lib" set "NEED_LOGGER=0"
 if exist "%ROOT_DIR%\ThirdParty\Customizable_Logger\build\lib\%CMAKE_CONFIG%\Customizable_Logger.lib" set "NEED_LOGGER=0"
+if "!NEED_LOGGER!"=="0" (
+    set "SAVED_LOGGER_STAMP="
+    if exist "%LOGGER_STAMP%" set /p SAVED_LOGGER_STAMP=<"%LOGGER_STAMP%"
+    if /i not "!SAVED_LOGGER_STAMP!"=="%EXPECTED_CMAKE_STAMP%" (
+        echo [INFO] Logger CMake cache config changed ^(!SAVED_LOGGER_STAMP! -^> %EXPECTED_CMAKE_STAMP%^). Rebuilding...
+        set "NEED_LOGGER=1"
+    )
+)
 
+set "GLFW_STAMP=%ROOT_DIR%\ThirdParty\GLFW\build\.cmake_config.stamp"
 set "NEED_GLFW=1"
 if exist "%ROOT_DIR%\ThirdParty\GLFW\build\src\glfw3.lib" set "NEED_GLFW=0"
 if exist "%ROOT_DIR%\ThirdParty\GLFW\build\src\%CMAKE_CONFIG%\glfw3.lib" set "NEED_GLFW=0"
+if "!NEED_GLFW!"=="0" (
+    set "SAVED_GLFW_STAMP="
+    if exist "%GLFW_STAMP%" set /p SAVED_GLFW_STAMP=<"%GLFW_STAMP%"
+    if /i not "!SAVED_GLFW_STAMP!"=="%EXPECTED_CMAKE_STAMP%" (
+        echo [INFO] GLFW CMake cache config changed ^(!SAVED_GLFW_STAMP! -^> %EXPECTED_CMAKE_STAMP%^). Rebuilding...
+        set "NEED_GLFW=1"
+    )
+)
 
 if "!NEED_LOGGER!"=="1" (
-    echo [=== CMake configure/build: Logger ===]
-    cd /d "%ROOT_DIR%\ThirdParty\Customizable_Logger"
-    if not exist build mkdir build
+    echo [=== CMake configure/build: Logger ^(%EXPECTED_CMAKE_STAMP%^) ===]
+    if exist "%ROOT_DIR%\ThirdParty\Customizable_Logger\build" rd /s /q "%ROOT_DIR%\ThirdParty\Customizable_Logger\build"
+    mkdir "%ROOT_DIR%\ThirdParty\Customizable_Logger\build"
     cd /d "%ROOT_DIR%\ThirdParty\Customizable_Logger\build"
 
     if defined VSCMD_VER (
@@ -191,15 +210,16 @@ if "!NEED_LOGGER!"=="1" (
         if not defined CI pause
         exit /b 1
     )
+    > "%LOGGER_STAMP%" echo %EXPECTED_CMAKE_STAMP%
     cd /d "%ROOT_DIR%"
 ) else (
-    echo [INFO] Logger library already built. Skipping.
+    echo [INFO] Logger library already built ^(%EXPECTED_CMAKE_STAMP%^). Skipping.
 )
 
 if "!NEED_GLFW!"=="1" (
-    echo [=== CMake configure/build: GLFW ===]
-    cd /d "%ROOT_DIR%\ThirdParty\GLFW"
-    if not exist build mkdir build
+    echo [=== CMake configure/build: GLFW ^(%EXPECTED_CMAKE_STAMP%^) ===]
+    if exist "%ROOT_DIR%\ThirdParty\GLFW\build" rd /s /q "%ROOT_DIR%\ThirdParty\GLFW\build"
+    mkdir "%ROOT_DIR%\ThirdParty\GLFW\build"
     cd /d "%ROOT_DIR%\ThirdParty\GLFW\build"
 
     if defined VSCMD_VER (
@@ -219,9 +239,10 @@ if "!NEED_GLFW!"=="1" (
         if not defined CI pause
         exit /b 1
     )
+    > "%GLFW_STAMP%" echo %EXPECTED_CMAKE_STAMP%
     cd /d "%ROOT_DIR%"
 ) else (
-    echo [INFO] GLFW library already built. Skipping.
+    echo [INFO] GLFW library already built ^(%EXPECTED_CMAKE_STAMP%^). Skipping.
 )
 
 :: ========== Incremental Premake Check ==========

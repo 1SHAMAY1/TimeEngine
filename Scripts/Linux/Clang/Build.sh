@@ -85,12 +85,18 @@ esac
 echo "[=== Building TimeEngine (Linux Clang $CONFIG_DISPLAY) ===]"
 echo "[INFO] Compiler: CC=$CC_BIN CXX=$CXX_BIN | Graphics API: $GRAPHICS_API | UI Backend: $UI_BACKEND"
 
-# 1. Incremental ThirdParty Dependencies (only build if missing)
-LOGGER_LIB="$ROOT_DIR/ThirdParty/Customizable_Logger/build/lib/libCustomizable_Logger.a"
-if [ ! -f "$LOGGER_LIB" ]; then
-    echo "[≡ CMake configure/build: Logger (Clang)]"
-    mkdir -p "$ROOT_DIR/ThirdParty/Customizable_Logger/build"
-    cd "$ROOT_DIR/ThirdParty/Customizable_Logger/build" || exit 1
+# 1. Incremental ThirdParty Dependencies (rebuild if missing or config/toolchain changed)
+EXPECTED_CMAKE_STAMP="linux-clang-$CMAKE_BUILD_TYPE"
+LOGGER_BUILD_DIR="$ROOT_DIR/ThirdParty/Customizable_Logger/build"
+LOGGER_LIB="$LOGGER_BUILD_DIR/lib/libCustomizable_Logger.a"
+LOGGER_STAMP="$LOGGER_BUILD_DIR/.cmake_config.stamp"
+SAVED_LOGGER_STAMP=""
+[ -f "$LOGGER_STAMP" ] && SAVED_LOGGER_STAMP="$(cat "$LOGGER_STAMP")"
+if [ ! -f "$LOGGER_LIB" ] || [ "$SAVED_LOGGER_STAMP" != "$EXPECTED_CMAKE_STAMP" ]; then
+    echo "[≡ CMake configure/build: Logger ($EXPECTED_CMAKE_STAMP)]"
+    rm -rf "$LOGGER_BUILD_DIR"
+    mkdir -p "$LOGGER_BUILD_DIR"
+    cd "$LOGGER_BUILD_DIR" || exit 1
     cmake .. -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_COMPILER="$CC_BIN" -DCMAKE_CXX_COMPILER="$CXX_BIN"
     if [ $? -ne 0 ]; then
         echo "[✖ Logger CMake configuration failed.]"
@@ -103,15 +109,21 @@ if [ ! -f "$LOGGER_LIB" ]; then
         pause_if_interactive "Press Enter to exit..."
         exit 1
     fi
+    printf '%s\n' "$EXPECTED_CMAKE_STAMP" > "$LOGGER_STAMP"
 else
-    echo "[INFO] ThirdParty Logger already built ($LOGGER_LIB); skipping."
+    echo "[INFO] ThirdParty Logger already built ($EXPECTED_CMAKE_STAMP); skipping."
 fi
 
-GLFW_LIB="$ROOT_DIR/ThirdParty/GLFW/build/src/libglfw3.a"
-if [ ! -f "$GLFW_LIB" ]; then
-    echo "[≡ CMake configure/build: GLFW (Clang)]"
-    mkdir -p "$ROOT_DIR/ThirdParty/GLFW/build"
-    cd "$ROOT_DIR/ThirdParty/GLFW/build" || exit 1
+GLFW_BUILD_DIR="$ROOT_DIR/ThirdParty/GLFW/build"
+GLFW_LIB="$GLFW_BUILD_DIR/src/libglfw3.a"
+GLFW_STAMP="$GLFW_BUILD_DIR/.cmake_config.stamp"
+SAVED_GLFW_STAMP=""
+[ -f "$GLFW_STAMP" ] && SAVED_GLFW_STAMP="$(cat "$GLFW_STAMP")"
+if [ ! -f "$GLFW_LIB" ] || [ "$SAVED_GLFW_STAMP" != "$EXPECTED_CMAKE_STAMP" ]; then
+    echo "[≡ CMake configure/build: GLFW ($EXPECTED_CMAKE_STAMP)]"
+    rm -rf "$GLFW_BUILD_DIR"
+    mkdir -p "$GLFW_BUILD_DIR"
+    cd "$GLFW_BUILD_DIR" || exit 1
     cmake ../glfw -DGLFW_BUILD_WAYLAND=OFF -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_COMPILER="$CC_BIN" -DCMAKE_CXX_COMPILER="$CXX_BIN"
     if [ $? -ne 0 ]; then
         echo "[✖ GLFW CMake configuration failed.]"
@@ -124,8 +136,9 @@ if [ ! -f "$GLFW_LIB" ]; then
         pause_if_interactive "Press Enter to exit..."
         exit 1
     fi
+    printf '%s\n' "$EXPECTED_CMAKE_STAMP" > "$GLFW_STAMP"
 else
-    echo "[INFO] ThirdParty GLFW already built ($GLFW_LIB); skipping."
+    echo "[INFO] ThirdParty GLFW already built ($EXPECTED_CMAKE_STAMP); skipping."
 fi
 
 # Locate Premake5
