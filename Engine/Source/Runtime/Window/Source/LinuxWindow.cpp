@@ -132,7 +132,7 @@ void LinuxWindow::Init(const WindowProps &props)
 
     glfwSetWindowUserPointer(m_Window, &m_Data);
     Input::Init(m_Window);
-    SetVSync(true);
+    SetVSync(false);
 
     // === EVENT CALLBACKS ===
     glfwSetWindowSizeCallback(m_Window,

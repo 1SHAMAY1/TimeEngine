@@ -32,7 +32,7 @@ static GLenum GetGLESBlendFactor(BlendFactor factor)
 void OpenGLESRendererAPI::Init()
 {
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     TE_CORE_INFO("[OpenGL ES] Initialized OpenGLESRendererAPI");
 }
 
@@ -88,17 +88,17 @@ void OpenGLESRendererAPI::SetBlendMode(int blendMode)
     glEnable(GL_BLEND);
     if (blendMode == 1) // Additive
     {
-        glBlendFunc(GL_ONE, GL_ONE);
+        glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         glDisable(GL_DEPTH_TEST);
     }
     else if (blendMode == 2) // Multiplicative
     {
-        glBlendFunc(GL_DST_COLOR, GL_ZERO);
+        glBlendFuncSeparate(GL_DST_COLOR, GL_ZERO, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         glDisable(GL_DEPTH_TEST);
     }
     else // Normal alpha
     {
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         glEnable(GL_DEPTH_TEST);
     }
 }

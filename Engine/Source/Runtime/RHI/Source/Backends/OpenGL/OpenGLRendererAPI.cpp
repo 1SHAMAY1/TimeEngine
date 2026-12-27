@@ -12,7 +12,10 @@ void OpenGLRendererAPI::Init()
     if (glad_glEnable && glad_glBlendFunc)
     {
         glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        if (glad_glBlendFuncSeparate)
+            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        else
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     }
 
     if (m_Vendor.IsEmpty() && glad_glGetString)
@@ -124,17 +127,26 @@ void OpenGLRendererAPI::SetBlendMode(int blendMode)
     glEnable(GL_BLEND);
     if (blendMode == 1) // Additive
     {
-        glBlendFunc(GL_ONE, GL_ONE);
+        if (glad_glBlendFuncSeparate)
+            glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        else
+            glBlendFunc(GL_ONE, GL_ONE);
         glDisable(GL_DEPTH_TEST);
     }
     else if (blendMode == 2) // Multiplicative
     {
-        glBlendFunc(GL_DST_COLOR, GL_ZERO);
+        if (glad_glBlendFuncSeparate)
+            glBlendFuncSeparate(GL_DST_COLOR, GL_ZERO, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        else
+            glBlendFunc(GL_DST_COLOR, GL_ZERO);
         glDisable(GL_DEPTH_TEST);
     }
     else // Normal
     {
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        if (glad_glBlendFuncSeparate)
+            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        else
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glEnable(GL_DEPTH_TEST);
     }
 }

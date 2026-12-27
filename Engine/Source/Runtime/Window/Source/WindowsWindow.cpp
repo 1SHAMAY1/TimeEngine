@@ -206,7 +206,7 @@ void WindowsWindow::Init(const WindowProps &props)
 
     Input::Init(m_Window); // Register window with input system
 
-    SetVSync(true);
+    SetVSync(false);
 
     // === EVENT CALLBACKS ===
     glfwSetWindowSizeCallback(m_Window,

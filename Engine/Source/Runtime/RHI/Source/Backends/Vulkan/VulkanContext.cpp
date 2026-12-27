@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "Renderer/Vulkan/VulkanContext.hpp"
+#include "Settings/GeneralEngineSettings.hpp"
 #include "Log.h"
 #include "MathUtils.hpp"
 #include <GLFW/glfw3.h>
@@ -389,16 +390,19 @@ bool VulkanContext::CreateSwapChain(uint32_t width, uint32_t height)
     }
 
     VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
-    for (const auto &availablePresentMode : swapChainSupport.PresentModes)
+    if (!GeneralEngineSettings::Get().IsVSyncEnabled())
     {
-        if (availablePresentMode == VK_PRESENT_MODE_IMMEDIATE_KHR)
+        for (const auto &availablePresentMode : swapChainSupport.PresentModes)
         {
-            presentMode = availablePresentMode;
-            break;
-        }
-        if (availablePresentMode == VK_PRESENT_MODE_MAILBOX_KHR)
-        {
-            presentMode = availablePresentMode;
+            if (availablePresentMode == VK_PRESENT_MODE_IMMEDIATE_KHR)
+            {
+                presentMode = availablePresentMode;
+                break;
+            }
+            if (availablePresentMode == VK_PRESENT_MODE_MAILBOX_KHR)
+            {
+                presentMode = availablePresentMode;
+            }
         }
     }
 

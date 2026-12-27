@@ -150,15 +150,16 @@ void VulkanRendererAPI::SetBlendMode(int blendMode)
     m_BlendMode = blendMode;
     if (blendMode == 1) // Additive
     {
-        SetBlendFunc(BlendFactor::One, BlendFactor::One);
+        SetBlendFuncSeparate(BlendFactor::One, BlendFactor::One, BlendFactor::One, BlendFactor::OneMinusSrcAlpha);
     }
     else if (blendMode == 2) // Multiplicative
     {
-        SetBlendFunc(BlendFactor::DstColor, BlendFactor::Zero);
+        SetBlendFuncSeparate(BlendFactor::DstColor, BlendFactor::Zero, BlendFactor::One, BlendFactor::OneMinusSrcAlpha);
     }
     else // Normal
     {
-        SetBlendFunc(BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha);
+        SetBlendFuncSeparate(BlendFactor::SrcAlpha, BlendFactor::OneMinusSrcAlpha, BlendFactor::One,
+                             BlendFactor::OneMinusSrcAlpha);
     }
 }
 
