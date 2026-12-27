@@ -144,6 +144,15 @@ void Renderer2D::DrawTriangle(const TEVector2 &p1, const TEVector2 &p2, const TE
     m_Batcher.DrawTriangle(p1, p2, p3, color.ToVector4());
 }
 
+void Renderer2D::DrawTexturedQuadCorners(const TEVector2 &p0, const TEVector2 &p1, const TEVector2 &p2,
+                                         const TEVector2 &p3, const TEVector4 &c0, const TEVector4 &c1,
+                                         const TEVector4 &c2, const TEVector4 &c3, const TEVector2 &uv0,
+                                         const TEVector2 &uv1, const TEVector2 &uv2, const TEVector2 &uv3,
+                                         const TERef<Texture> &texture, int entityID)
+{
+    m_Batcher.DrawTexturedQuadCorners(p0, p1, p2, p3, c0, c1, c2, c3, uv0, uv1, uv2, uv3, texture, entityID);
+}
+
 void Renderer2D::DrawCircle(const TEVector2 &center, float radius, const TEColor &color)
 {
     CircleInstanceData2D inst;

@@ -28,15 +28,16 @@ bool SpriteSheetSerializer::Serialize(const TEString &filepath)
                    TEString::FromInt64(static_cast<int64_t>(f.X)) + "," +
                    TEString::FromInt64(static_cast<int64_t>(f.Y)) + "," +
                    TEString::FromInt64(static_cast<int64_t>(f.Width)) + "," +
-                   TEString::FromInt64(static_cast<int64_t>(f.Height)) + "," + TEString::FromFloat(f.U0) + "," +
-                   TEString::FromFloat(f.V0) + "," + TEString::FromFloat(f.U1) + "," + TEString::FromFloat(f.V1) + "\n";
+                   TEString::FromInt64(static_cast<int64_t>(f.Height)) + "," + TEString::FromFloat(f.U0, 6) + "," +
+                   TEString::FromFloat(f.V0, 6) + "," + TEString::FromFloat(f.U1, 6) + "," +
+                   TEString::FromFloat(f.V1, 6) + "\n";
     }
 
     const auto &anims = m_SpriteSheet->GetAnimations();
     content += "AnimCount: " + TEString::FromInt64(static_cast<int64_t>(anims.Num())) + "\n";
     for (const auto &a : anims)
     {
-        content += "Anim: " + a.Name + "," + TEString::FromFloat(a.FPS) + "," + (a.Loop ? "1" : "0") + ",";
+        content += "Anim: " + a.Name + "," + TEString::FromFloat(a.FPS, 4) + "," + (a.Loop ? "1" : "0") + ",";
         for (size_t i = 0; i < a.FrameIndices.Num(); ++i)
         {
             content += TEString::FromInt64(static_cast<int64_t>(a.FrameIndices[i])) +

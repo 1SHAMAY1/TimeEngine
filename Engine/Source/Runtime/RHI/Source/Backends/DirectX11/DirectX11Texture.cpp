@@ -10,16 +10,20 @@
 
 #include "Renderer/DirectX11/DirectX11Texture.hpp"
 #include "Renderer/DirectX11/DirectX11RendererAPI.hpp"
+#include "EngineTypes/TEThreading.hpp"
+#include "Threading/TaskSystem.hpp"
 #include "Log.h"
 
 #if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
 
 // Cached sampler matrix: [filterMode: 0=Linear,1=Nearest][wrapMode: 0=Repeat,1=Clamp,2=Mirror][mipmaps: 0=Off,1=On]
+static TEMutex s_SamplerMutex;
 static ID3D11SamplerState *s_SamplerCache[2][3][2] = {};
 static TEMap<void *, ID3D11SamplerState *> s_SRVSamplers;
 
 static ID3D11SamplerState *GetOrCreateSampler(ID3D11Device *device, int filterMode, int wrapMode, bool generateMipmaps)
 {
+    TELockGuard<TEMutex> lock(s_SamplerMutex);
     int fIdx = (filterMode == 1) ? 1 : 0;
     int wIdx = (wrapMode == 1) ? 1 : (wrapMode == 2) ? 2 : 0;
     int mIdx = generateMipmaps ? 1 : 0;
@@ -122,12 +126,19 @@ bool DirectX11CreateTexture2D(uint32_t width, uint32_t height, uint32_t channels
 
     if (useMips && ctx.DeviceContext)
     {
-        ctx.DeviceContext->UpdateSubresource(tex, 0, nullptr, data, width * 4, 0);
-        ctx.DeviceContext->GenerateMips(srv);
+        TaskSystem::ExecuteOnRenderThreadBlocking(
+            [&]()
+            {
+                ctx.DeviceContext->UpdateSubresource(tex, 0, nullptr, data, width * 4, 0);
+                ctx.DeviceContext->GenerateMips(srv);
+            });
     }
 
     ID3D11SamplerState *sampler = GetOrCreateSampler(ctx.Device, filterMode, wrapMode, useMips);
-    s_SRVSamplers[reinterpret_cast<void *>(srv)] = sampler;
+    {
+        TELockGuard<TEMutex> lock(s_SamplerMutex);
+        s_SRVSamplers[reinterpret_cast<void *>(srv)] = sampler;
+    }
 
     *outTexture = reinterpret_cast<void *>(tex);
     *outSRV = reinterpret_cast<void *>(srv);
@@ -140,7 +151,10 @@ void DirectX11DestroyTexture(void *texture, void *srv)
 {
     if (srv)
     {
-        s_SRVSamplers.Remove(srv);
+        {
+            TELockGuard<TEMutex> lock(s_SamplerMutex);
+            s_SRVSamplers.Remove(srv);
+        }
         ID3D11ShaderResourceView *pSRV = static_cast<ID3D11ShaderResourceView *>(srv);
         pSRV->Release();
     }
@@ -161,8 +175,11 @@ void DirectX11BindTexture(void *srv, uint32_t slot)
     ctx.DeviceContext->PSSetShaderResources(slot, 1, &pSRV);
 
     ID3D11SamplerState *sampler = nullptr;
-    if (ID3D11SamplerState **found = s_SRVSamplers.Find(srv))
-        sampler = *found;
+    {
+        TELockGuard<TEMutex> lock(s_SamplerMutex);
+        if (ID3D11SamplerState **found = s_SRVSamplers.Find(srv))
+            sampler = *found;
+    }
     if (!sampler)
         sampler = GetOrCreateSampler(ctx.Device, 0, 0, false);
     if (sampler)
@@ -195,12 +212,16 @@ void DirectX11UpdateTextureParameters(void *texture, void *srv, void **ioSampler
         hasMipChain = (desc.MipLevels == 0 || desc.MipLevels > 1);
         if (generateMipmaps && hasMipChain && ctx.DeviceContext)
         {
-            ctx.DeviceContext->GenerateMips(static_cast<ID3D11ShaderResourceView *>(srv));
+            TaskSystem::ExecuteOnRenderThreadBlocking(
+                [&]() { ctx.DeviceContext->GenerateMips(static_cast<ID3D11ShaderResourceView *>(srv)); });
         }
     }
 
     ID3D11SamplerState *sampler = GetOrCreateSampler(ctx.Device, filterMode, wrapMode, generateMipmaps && hasMipChain);
-    s_SRVSamplers[srv] = sampler;
+    {
+        TELockGuard<TEMutex> lock(s_SamplerMutex);
+        s_SRVSamplers[srv] = sampler;
+    }
     if (ioSampler)
         *ioSampler = reinterpret_cast<void *>(sampler);
 }

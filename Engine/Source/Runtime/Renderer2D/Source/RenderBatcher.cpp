@@ -335,6 +335,36 @@ void RenderBatcher::DrawQuadSubRect(const TEMatrix4 &transform, const TERef<Text
     m_Stats.CPUQuadCount++;
 }
 
+void RenderBatcher::DrawTexturedQuadCorners(const TEVector2 &p0, const TEVector2 &p1, const TEVector2 &p2,
+                                            const TEVector2 &p3, const TEVector4 &c0, const TEVector4 &c1,
+                                            const TEVector4 &c2, const TEVector4 &c3, const TEVector2 &uv0,
+                                            const TEVector2 &uv1, const TEVector2 &uv2, const TEVector2 &uv3,
+                                            const TERef<Texture> &texture, int entityID)
+{
+    if (m_QuadIndexCount + 6 > MaxIndices)
+        NextBatch();
+
+    const float textureIndex = ResolveTextureSlot(texture);
+    const TEVector2 pts[4] = {p0, p1, p2, p3};
+    const TEVector4 cols[4] = {c0, c1, c2, c3};
+    const TEVector2 uvs[4] = {uv0, uv1, uv2, uv3};
+
+    for (size_t i = 0; i < 4; ++i)
+    {
+        m_QuadVertexBufferPtr->Position = {pts[i].x, pts[i].y, 0.0f};
+        m_QuadVertexBufferPtr->Color = cols[i];
+        m_QuadVertexBufferPtr->TexCoord = uvs[i];
+        m_QuadVertexBufferPtr->TexIndex = textureIndex;
+        m_QuadVertexBufferPtr->TilingFactor = 1.0f;
+        m_QuadVertexBufferPtr->EntityID = entityID;
+        m_QuadVertexBufferPtr++;
+    }
+
+    m_QuadIndexCount += 6;
+    m_Stats.QuadCount++;
+    m_Stats.CPUQuadCount++;
+}
+
 void RenderBatcher::DrawQuadInstanced(const QuadInstanceData2D &instance, const TERef<Texture> &texture)
 {
     if (m_QuadInstances.Num() >= MaxInstances)

@@ -50,6 +50,6 @@ public:
     virtual void BeginGpuProfileScope(const char *name) { (void)name; }
     virtual void EndGpuProfileScope() {}
 
-    static GraphicsAPI GetAPI();
-    static TEScope<RendererAPI> Create();
+    TE_API static GraphicsAPI GetAPI();
+    TE_API static TEScope<RendererAPI> Create();
 };

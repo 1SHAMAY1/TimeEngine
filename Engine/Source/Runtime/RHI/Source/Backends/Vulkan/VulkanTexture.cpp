@@ -4,9 +4,12 @@
 #ifdef TE_SUPPORT_VULKAN
 
 #include "Renderer/Vulkan/VulkanContext.hpp"
+#include "EngineTypes/TEThreading.hpp"
+#include "Threading/TaskSystem.hpp"
 #include "Log.h"
 #include <volk.h>
 
+static TEMutex s_TextureMemoryMutex;
 static TEMap<VkImage, VkDeviceMemory> s_TextureMemories;
 
 bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, const void *data, bool generateMipmaps,
@@ -15,17 +18,21 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
     if (!outImage || !outImageView || !outSampler)
         return false;
 
-    VkDevice device = VulkanContext::GetDevice();
+    bool ok = false;
+    TaskSystem::ExecuteOnRenderThreadBlocking(
+        [&]()
+        {
+            VkDevice device = VulkanContext::GetDevice();
     if (device == VK_NULL_HANDLE)
     {
         TE_CORE_ERROR("[Vulkan] Error: Device is null, skipping Texture creation");
-        return false;
+        return;
     }
 
     if (width == 0 || height == 0)
     {
         TE_CORE_ERROR("[Vulkan] Error: Invalid texture dimensions {0}x{1}", width, height);
-        return false;
+        return;
     }
 
     // 1. Create VkImage
@@ -48,7 +55,7 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
     if (vkCreateImage(device, &imageInfo, nullptr, &image) != VK_SUCCESS)
     {
         TE_CORE_ERROR("[Vulkan] Failed to create VkImage");
-        return false;
+        return;
     }
 
     // 2. Allocate & Bind Device Memory for Image
@@ -66,11 +73,14 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
     {
         TE_CORE_ERROR("[Vulkan] Failed to allocate device memory for texture image");
         vkDestroyImage(device, image, nullptr);
-        return false;
+        return;
     }
 
     vkBindImageMemory(device, image, imageMemory, 0);
-    s_TextureMemories.Add(image, imageMemory);
+    {
+        TELockGuard<TEMutex> lock(s_TextureMemoryMutex);
+        s_TextureMemories.Add(image, imageMemory);
+    }
 
     // 3. If pixel data provided, upload via Staging Buffer and transition layout
     VkDeviceSize imageSize = StaticCast<VkDeviceSize>(width) * StaticCast<VkDeviceSize>(height) * 4;
@@ -216,13 +226,16 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
     if (vkCreateImageView(device, &viewInfo, nullptr, &imageView) != VK_SUCCESS)
     {
         TE_CORE_ERROR("[Vulkan] Failed to create VkImageView");
-        if (VkDeviceMemory *mem = s_TextureMemories.Find(image))
         {
-            vkFreeMemory(device, *mem, nullptr);
-            s_TextureMemories.Remove(image);
+            TELockGuard<TEMutex> lock(s_TextureMemoryMutex);
+            if (VkDeviceMemory *mem = s_TextureMemories.Find(image))
+            {
+                vkFreeMemory(device, *mem, nullptr);
+                s_TextureMemories.Remove(image);
+            }
         }
         vkDestroyImage(device, image, nullptr);
-        return false;
+        return;
     }
 
     // 5. Create VkSampler
@@ -250,13 +263,16 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
     {
         TE_CORE_ERROR("[Vulkan] Failed to create VkSampler");
         vkDestroyImageView(device, imageView, nullptr);
-        if (VkDeviceMemory *mem = s_TextureMemories.Find(image))
         {
-            vkFreeMemory(device, *mem, nullptr);
-            s_TextureMemories.Remove(image);
+            TELockGuard<TEMutex> lock(s_TextureMemoryMutex);
+            if (VkDeviceMemory *mem = s_TextureMemories.Find(image))
+            {
+                vkFreeMemory(device, *mem, nullptr);
+                s_TextureMemories.Remove(image);
+            }
         }
         vkDestroyImage(device, image, nullptr);
-        return false;
+        return;
     }
 
     *outImage = StaticCast<void *>(image);
@@ -264,33 +280,42 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
     *outSampler = StaticCast<void *>(sampler);
 
     TE_CORE_INFO("[Vulkan] Allocated texture ({0}x{1}, {2} channels)", width, height, channels);
-    return true;
+    ok = true;
+        });
+    return ok;
 }
 
 void VulkanDestroyTexture(void *image, void *imageView, void *sampler)
 {
-    VkDevice device = VulkanContext::GetDevice();
-    if (device == VK_NULL_HANDLE)
-        return;
-
-    if (sampler != nullptr)
-    {
-        vkDestroySampler(device, StaticCast<VkSampler>(sampler), nullptr);
-    }
-    if (imageView != nullptr)
-    {
-        vkDestroyImageView(device, StaticCast<VkImageView>(imageView), nullptr);
-    }
-    if (image != nullptr)
-    {
-        VkImage vkImg = StaticCast<VkImage>(image);
-        if (VkDeviceMemory *mem = s_TextureMemories.Find(vkImg))
+    TaskSystem::ExecuteOnRenderThreadBlocking(
+        [image, imageView, sampler]()
         {
-            vkFreeMemory(device, *mem, nullptr);
-            s_TextureMemories.Remove(vkImg);
-        }
-        vkDestroyImage(device, vkImg, nullptr);
-    }
+            VkDevice device = VulkanContext::GetDevice();
+            if (device == VK_NULL_HANDLE)
+                return;
+
+            if (sampler != nullptr)
+            {
+                vkDestroySampler(device, StaticCast<VkSampler>(sampler), nullptr);
+            }
+            if (imageView != nullptr)
+            {
+                vkDestroyImageView(device, StaticCast<VkImageView>(imageView), nullptr);
+            }
+            if (image != nullptr)
+            {
+                VkImage vkImg = StaticCast<VkImage>(image);
+                {
+                    TELockGuard<TEMutex> lock(s_TextureMemoryMutex);
+                    if (VkDeviceMemory *mem = s_TextureMemories.Find(vkImg))
+                    {
+                        vkFreeMemory(device, *mem, nullptr);
+                        s_TextureMemories.Remove(vkImg);
+                    }
+                }
+                vkDestroyImage(device, vkImg, nullptr);
+            }
+        });
 }
 
 void VulkanBindTexture(void *imageView, void *sampler, uint32_t slot)

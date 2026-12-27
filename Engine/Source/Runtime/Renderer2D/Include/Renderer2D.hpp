@@ -73,6 +73,10 @@ public:
     // Shapes & Primitives
     void DrawTriangle(const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3,
                       const TEColor &color = TEColor::White());
+    void DrawTexturedQuadCorners(const TEVector2 &p0, const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3,
+                                 const TEVector4 &c0, const TEVector4 &c1, const TEVector4 &c2, const TEVector4 &c3,
+                                 const TEVector2 &uv0, const TEVector2 &uv1, const TEVector2 &uv2, const TEVector2 &uv3,
+                                 const TERef<Texture> &texture = nullptr, int entityID = -1);
     void DrawCircle(const TEVector2 &center, float radius, const TEColor &color = TEColor::White());
     void DrawLine(const TEVector2 &p1, const TEVector2 &p2, float thickness, const TEColor &color);
     void DrawLight(const RenderLightData &light);

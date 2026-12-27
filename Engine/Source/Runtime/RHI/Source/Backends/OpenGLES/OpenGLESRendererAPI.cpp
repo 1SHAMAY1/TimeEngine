@@ -235,7 +235,7 @@ void OpenGLESRendererAPI::EnsureGpuQueriesInitialized()
     for (GLint i = 0; i < numExtensions; ++i)
     {
         const char *ext = reinterpret_cast<const char *>(glGetStringi(GL_EXTENSIONS, static_cast<GLuint>(i)));
-        if (ext && TEStringView(ext) == "GL_EXT_disjoint_timer_query")
+        if (ext && TEStringView(ext) == TEStringView("GL_EXT_disjoint_timer_query"))
         {
             hasExtension = true;
             break;
