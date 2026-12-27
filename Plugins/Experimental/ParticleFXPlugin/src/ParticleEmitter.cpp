@@ -43,18 +43,6 @@ void ParticleEmitter::Reset()
     CompileScripts();
 }
 
-static TEString StripTrailingEditorSections(const TEString &src)
-{
-    TEString clean = src;
-    int32 varsSep = clean.Find("---VARIABLES---");
-    if (varsSep != -1)
-        clean = clean.Left(static_cast<size_t>(varsSep));
-    int32 layoutSep = clean.Find("---GRAPH_LAYOUT---");
-    if (layoutSep != -1)
-        clean = clean.Left(static_cast<size_t>(layoutSep));
-    return clean.Trim();
-}
-
 void ParticleEmitter::SyncConfigToScript(TScriptInstance &inst) const
 {
     inst.SetPropertyValue("spawn_rate", TScriptValue(static_cast<double>(m_Config.SpawnRate)));
@@ -140,14 +128,13 @@ void ParticleEmitter::CompileScripts()
     m_ScriptInstance.Reset();
     m_ModuleInstances.Clear();
 
-    TEString cleanMain = StripTrailingEditorSections(m_Config.TScriptSource);
-    if (!cleanMain.IsEmpty())
+    if (!m_Config.TScriptSource.IsEmpty())
     {
-        TScriptAsset asset(cleanMain);
+        TScriptAsset asset(m_Config.TScriptSource);
         if (asset.ASTValid)
         {
             auto inst = CreateRef<TScriptInstance>();
-            inst->Interpreter.LoadProgram(asset.CachedAST);
+            inst->LoadFromAsset(asset);
             SyncConfigToScript(*inst);
             inst->DispatchReady();
             SyncScriptToConfig(*inst);
@@ -164,14 +151,14 @@ void ParticleEmitter::CompileScripts()
         int32 sep = content.Find("---TSCRIPT---");
         if (sep == -1)
             continue;
-        TEString modSrc = StripTrailingEditorSections(content.Mid(static_cast<size_t>(sep + 13)));
-        if (modSrc.IsEmpty())
+        TEString modSrc = content.Mid(static_cast<size_t>(sep + 13));
+        if (modSrc.Trim().IsEmpty())
             continue;
         TScriptAsset modAsset(modSrc);
         if (modAsset.ASTValid)
         {
             auto inst = CreateRef<TScriptInstance>();
-            inst->Interpreter.LoadProgram(modAsset.CachedAST);
+            inst->LoadFromAsset(modAsset);
             SyncConfigToScript(*inst);
             inst->DispatchReady();
             SyncScriptToConfig(*inst);

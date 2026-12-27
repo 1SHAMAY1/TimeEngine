@@ -68,6 +68,7 @@ public:
     void Tick(float32 dt, const TEVector2 &origin);
     void EmitBurst(int32 count, const TEVector2 &origin);
     void Reset();
+    void ReloadDependencies();
     void CompileScripts();
 
     const ParticleAttributeSet &GetParticles() const { return m_Pool; }
@@ -88,7 +89,6 @@ private:
     void SpawnParticleAt(const TEVector2 &origin);
     void SyncConfigToScript(TScriptInstance &inst) const;
     void SyncScriptToConfig(const TScriptInstance &inst);
-    void ReloadDependencies();
     TEString ResolveAssetPath(const TEString &relOrAbs) const;
 
     ParticleEmitterConfig m_Config;

@@ -1,5 +1,7 @@
 #include "PreRequisites.h"
 #include "ParticleFXAssetEditor.hpp"
+#include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
 #include "TimeGUI.hpp"
 
 ParticleFXAssetEditor::ParticleFXAssetEditor()
@@ -270,19 +272,79 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
 
     TimeGUI::Separator();
     TimeGUI::Text("Modules & Chaining");
-    if (!cfg.ParamCollectionPath.IsEmpty())
-        TimeGUI::Text(("ParamCollection: " + cfg.ParamCollectionPath).c_str());
+
+    bool depsChanged = false;
+    auto drawAssetPicker = [&](const char *label, const char *assetType, TEString &targetPath)
+    {
+        auto items = AssetRegistry::GetAssetsByType(assetType);
+        TEString preview = targetPath.IsEmpty() ? "(None)" : targetPath.GetFilename();
+        if (TimeGUI::BeginCombo(label, preview.c_str()))
+        {
+            if (TimeGUI::Selectable("(None)", targetPath.IsEmpty()))
+            {
+                targetPath = "";
+                depsChanged = true;
+            }
+            for (size_t i = 0; i < items.Num(); ++i)
+            {
+                const TEString &fullPath = items[i].Value;
+                const TEString name = fullPath.GetFilename();
+                const bool selected = (targetPath == fullPath || targetPath == name);
+                if (TimeGUI::Selectable(name.c_str(), selected))
+                {
+                    targetPath = name;
+                    depsChanged = true;
+                }
+            }
+            TimeGUI::EndCombo();
+        }
+    };
+
+    drawAssetPicker("Param Collection", "ParticleParamCollection", cfg.ParamCollectionPath);
+
+    TimeGUI::Spacing();
+    TimeGUI::Text("Modules");
+    int32 removeModIdx = -1;
     for (size_t i = 0; i < cfg.ModulePaths.Num(); ++i)
-        TimeGUI::Text(("Module: " + cfg.ModulePaths[i]).c_str());
+    {
+        TimeGUI::PushID(static_cast<int>(i));
+        TEString modLabel = "Module " + TEString::FromInt(static_cast<int32>(i + 1));
+        drawAssetPicker(modLabel.c_str(), "ParticleModule", cfg.ModulePaths[i]);
+        TimeGUI::SameLine();
+        if (TimeGUI::Button("X"))
+            removeModIdx = static_cast<int32>(i);
+        TimeGUI::PopID();
+    }
+    if (removeModIdx >= 0)
+    {
+        cfg.ModulePaths.RemoveAt(static_cast<size_t>(removeModIdx));
+        depsChanged = true;
+    }
+    if (TimeGUI::Button("+ Add Module"))
+    {
+        cfg.ModulePaths.Add("");
+    }
+
+    TimeGUI::Spacing();
+    drawAssetPicker("OnDeath SubEmitter", "ParticleFX", cfg.SubEmitterOnDeathPath);
     if (!cfg.SubEmitterOnDeathPath.IsEmpty())
     {
-        TimeGUI::Text(("OnDeath SubEmitter: " + cfg.SubEmitterOnDeathPath).c_str());
-        TimeGUI::DragInt("OnDeath Burst", &cfg.SubEmitterOnDeathBurst, 1, 0, 32);
+        if (TimeGUI::DragInt("OnDeath Burst", &cfg.SubEmitterOnDeathBurst, 1, 0, 32))
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
+
+    drawAssetPicker("OnCollision SubEmitter", "ParticleFX", cfg.SubEmitterOnCollisionPath);
     if (!cfg.SubEmitterOnCollisionPath.IsEmpty())
     {
-        TimeGUI::Text(("OnCollision SubEmitter: " + cfg.SubEmitterOnCollisionPath).c_str());
-        TimeGUI::DragInt("OnCollision Burst", &cfg.SubEmitterOnCollisionBurst, 1, 0, 32);
+        if (TimeGUI::DragInt("OnCollision Burst", &cfg.SubEmitterOnCollisionBurst, 1, 0, 32))
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+    }
+
+    if (depsChanged)
+    {
+        m_Emitter.ReloadDependencies();
+        m_Emitter.CompileScripts();
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 }
 
