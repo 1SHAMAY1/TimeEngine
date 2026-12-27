@@ -23,7 +23,7 @@ flowchart TD
 - Startup project: `TimeEditor`
 
 Platform scripts (`Scripts/Windows/{MSVC,Clang,MinGW}/Build.bat`, `Scripts/Linux/{GCC,Clang}/Build.sh`, `Scripts/Mac/{Xcode,Makefiles}/Build.sh`) automate:
-1. Incremental CMake builds for `Customizable_Logger` and `GLFW` if missing.
+1. Incremental CMake builds for `Customizable_Logger` and `GLFW` tracked with per-config cache stamps so switching between `Debug` and `Release` rebuilds dependencies automatically.
 2. Stamp- and Git-aware Premake5 regeneration (only re-runs when flags, `Premake5.lua`, `Scripts/Premake/`, or added/removed/renamed source files change).
 3. Incremental architecture and safety checks (`premake5 --changed-only check-rules`).
 4. Parallel compilation into `Artifacts/Bin/<Config>-<Platform>-<Arch>-<Toolset>/`.

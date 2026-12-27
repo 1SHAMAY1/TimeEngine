@@ -43,6 +43,8 @@ void MySubsystem::OnUpdate(Timestep ts)
 
 * Name worker/dedicated threads once on startup with `TE_PROFILE_THREAD("MyWorkerThread")`.
 * Frame boundaries are bracketed by `TE_PROFILE_FRAME_BEGIN()` / `TE_PROFILE_FRAME_END()` in `Application::Run()`, populating a 300-frame ring buffer for live inspection in `ProfilingLayer` and retroactive dumps.
+* Hardware GPU timestamp scopes use `TE_GPU_PROFILE_SCOPE("PassName")` (inside `RenderCommand::BeginGpuProfileFrame()` / `EndGpuProfileFrame()`), supported across all 5 RHI backends: OpenGL 4.5+, DirectX 11, Vulkan 1.3, OpenGL ES 3.0, and Metal.
+* `Application::Run()` intentionally keeps `TaskSystem::WaitRenderFrame()` synchronous to prevent lags/freezes during capture and dump until `RenderThread` consumes an isolated double-buffered `RenderWorld` snapshot.
 
 ### B. Modular `profile` CLI Commands (Editor Terminal Shell & TimeEngineCLI)
 `ProfileCLICommand` is registered in `CLIRegistry` (`ECLITargetApp::All`) and works identically in both the Editor **Console & Terminal -> Terminal Shell** and headless `TimeEngineCLI`:
@@ -98,11 +100,11 @@ TimeEngine provides automated test runners in `Scripts/Windows/`:
    ```powershell
    .\ThirdParty\Premake\Windows\premake5.exe check-rules
    ```
-2. **Compile with Debug / Release Configurations**:
+2. **Compile with Debug / Release Configurations** (build scripts maintain per-config CMake cache stamps automatically):
    ```powershell
-   .\Scripts\Windows\MSVC\BuildDebug.bat
+   .\Scripts\Windows\MSVC\Build.bat Debug
    ```
-3. **Execute Test Suite**:
+3. **Execute Test Suite** (`RunTests.bat` and `RunStressTests.bat` auto-select the newest `TimeEditor.exe` by timestamp, preferring Debug over Release):
    ```powershell
    .\Scripts\Windows\RunTests.bat
    ```

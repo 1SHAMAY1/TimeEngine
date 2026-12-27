@@ -25,6 +25,8 @@ All backend headers live in `Engine/Source/Runtime/RHI/Include/Renderer/<Backend
 | **OpenGL ES 3.0** | Embedded/mobile ES profile backed by `ANGLE` on desktop platforms. | `--graphics-api=opengles` | `--api opengles` |
 | **Metal** | Native Apple Metal backend (macOS). | `--graphics-api=metal` | `--api metal` |
 
+All five backends implement non-blocking **GPU hardware timestamp queries** (`TE_GPU_PROFILE_SCOPE` inside `RenderCommand::BeginGpuProfileFrame()` / `EndGpuProfileFrame()`), feeding the GPU lane in `ProfilingLayer` and Perfetto trace exports.
+
 ### Cross-Backend Parity Captures (OpenGL vs. DirectX 11)
 
 The asset editor captures below live directly in `Resources/Media/EditorScreenshots/OpenGL/` and `Resources/Media/EditorScreenshots/DX11/` (organized into `TScript/`, `Graph/`, and `OtherEditors/`), verifying identical layout and rendering across backends:

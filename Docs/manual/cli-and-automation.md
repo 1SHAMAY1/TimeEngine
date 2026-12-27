@@ -97,3 +97,19 @@ Run the Premake Rule Checker across the whole codebase or only Git-changed files
 # Run the Rule Checker self-test suite against Pass/Fail fixtures
 .\ThirdParty\Premake\Windows\premake5.exe check-rules-tests
 ```
+
+### Profiling CLI (`profile`)
+
+`ProfileCLICommand` is registered in `CLIRegistry` and works in both `TimeEngineCLI` and the Editor's **Console & Terminal -> Terminal Shell**:
+
+```powershell
+# Record a continuous session to Saved/Profiling/
+profile start --name my_capture --format all
+profile mark "WaveStart"
+profile status --json
+profile stop
+
+# Retroactively dump the last N frames from the 300-frame ring buffer
+profile dump --frames 120 --format all
+profile clear
+```

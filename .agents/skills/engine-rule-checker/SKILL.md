@@ -90,4 +90,4 @@ When a rule check fails:
 2. Replace standard library types with TimeEngine standalone types.
 3. Check header placement: Ensure all `#include` lines are at the top.
 4. Rerun `.\ThirdParty\Premake\Windows\premake5.exe check-rules` to confirm zero warnings/errors.
-5. Compile via `Scripts\Windows\MSVC\BuildDebug.bat` to confirm MSVC compilation clean.
+5. Compile via `Scripts\Windows\MSVC\Build.bat Debug` to confirm MSVC compilation clean.
