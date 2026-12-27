@@ -35,6 +35,38 @@ for _, pluginDescriptor in ipairs(allPlugins) do
         group "Plugins/Experimental"
     end
 
+    local genOutDir = isProjectPlugin and (userProjectDir .. "/Artifacts/Generated/Reflection") or (wksRoot .. "/Artifacts/Generated/Reflection")
+    local tehtCacheFile = isProjectPlugin and (userProjectDir .. "/Artifacts/Intermediate/TEHT/" .. pluginName .. ".teht_cache") or (wksRoot .. "/Artifacts/Intermediate/TEHT/" .. pluginName .. ".teht_cache")
+    local pluginIncRoot = pluginDir
+    if os.isdir(pluginDir .. "/src") then
+        pluginIncRoot = pluginDir .. "/src"
+    elseif os.isdir(pluginDir .. "/Include") then
+        pluginIncRoot = pluginDir .. "/Include"
+    elseif os.isdir(pluginDir .. "/Source") then
+        pluginIncRoot = pluginDir .. "/Source"
+    end
+    local pluginScanDirs = {}
+    for _, sub in ipairs({ "Include", "Source", "src" }) do
+        local cand = pluginDir .. "/" .. sub
+        if os.isdir(cand) then
+            table.insert(pluginScanDirs, cand)
+        end
+    end
+    if #pluginScanDirs == 0 then
+        table.insert(pluginScanDirs, pluginDir)
+    end
+    local function buildTehtCmd(tehtExe, useBackslash)
+        local function fmt(p)
+            return useBackslash and p:gsub("/", "\\") or p
+        end
+        local cmd = '"' .. fmt(tehtExe) .. '" --root "' .. fmt(wksRoot) .. '" --module ' .. pluginName .. ' --include-root "' .. fmt(pluginIncRoot) .. '"'
+        for _, sd in ipairs(pluginScanDirs) do
+            cmd = cmd .. ' --scan "' .. fmt(sd) .. '"'
+        end
+        cmd = cmd .. ' --out-dir "' .. fmt(genOutDir) .. '" --cache "' .. fmt(tehtCacheFile) .. '"'
+        return cmd
+    end
+
     project(pluginName)
         kind "SharedLib"
         language "C++"
@@ -69,7 +101,8 @@ for _, pluginDescriptor in ipairs(allPlugins) do
             pluginDir .. "/src/**.h",
             pluginDir .. "/*.cpp",
             pluginDir .. "/*.hpp",
-            pluginDir .. "/*.h"
+            pluginDir .. "/*.h",
+            genOutDir .. "/" .. pluginName .. ".gen.cpp"
         }
 
         includedirs {
@@ -78,6 +111,7 @@ for _, pluginDescriptor in ipairs(allPlugins) do
             pluginDir .. "/Source",
             pluginDir .. "/src",
             (isProjectPlugin and (userProjectDir .. "/Artifacts/Generated") or (wksRoot .. "/Artifacts/Generated")),
+            genOutDir,
             "%{IncludeDir.Engine_Source}",
             "%{IncludeDir.Engine_Runtime}",
             "%{IncludeDir.Engine_Framework}",
@@ -139,7 +173,26 @@ for _, pluginDescriptor in ipairs(allPlugins) do
             "glfw3"
         }
 
-        dependson { "Engine", "Logger", "Velox" }
+        dependson { "Engine", "Logger", "Velox", "TEHT" }
+
+        -- TEHT reflection codegen for plugin headers (non-destructive; emits <Plugin>.gen.cpp with TEHT_UnregisterModule_<Plugin>)
+        filter { "system:windows", "action:vs*" }
+            prebuildcommands {
+                buildTehtCmd(wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/TEHT/TEHT.exe", true)
+            }
+        filter { "system:windows", "action:gmake*" }
+            prebuildcommands {
+                buildTehtCmd(wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/TEHT/TEHT.exe", false)
+            }
+        filter { "system:linux" }
+            prebuildcommands {
+                buildTehtCmd(wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/TEHT/TEHT", false)
+            }
+        filter { "system:macosx" }
+            prebuildcommands {
+                buildTehtCmd(wksRoot .. "/Artifacts/Bin/" .. outputdir .. "/TEHT/TEHT", false)
+            }
+        filter {}
 
         filter "action:vs*"
             buildoptions { "/utf-8", "/FS", "/bigobj" }
