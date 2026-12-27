@@ -1,0 +1,62 @@
+ParticleFX: FX_LightningStrike
+Space: 0
+BlendMode: 1
+RenderMode: 3
+Shape: 0
+ShapeRadius: 0.0
+ShapeInnerRadius: 0.0
+ShapeBoxExtents: 4.0 4.0
+ShapeLineLength: 10.0
+ConeAngleDeg: 8.0
+Duration: 1.4
+Looping: 1
+StartDelay: 0.0
+Burst: 0.0 2 1 1.4
+Burst: 0.14 1 1 1.4
+TurbulenceStrength: 0.0
+TurbulenceFreq: 1.0
+StreakLength: 0.08
+AlignToVelocity: 0
+StretchBySpeed: 0.0
+WarmupTime: 0.05
+TrailLength: 0
+TrailRecordInterval: 0.025
+TexturePath: Textures/Particles/FlipBooks/TEX_ElectricArc_2x4.teasset
+UVPanSpeed: 0.0 0.0
+FlipBookGrid: 4 2
+FlipBookMode: 1
+FlipBookFPS: 24.0
+MaxParticles: 32
+SpawnRate: 0.0
+LifetimeMin: 0.18
+LifetimeMax: 0.30
+SizeStart: 138.0
+SizeEnd: 120.0
+SizeRandom: 0.85 1.15
+SpeedScale: 1.0 1.0
+RotationStartDeg: -8.0 8.0
+AngularVelocityDeg: 0.0 0.0
+ColorVariation: 0.05
+Gravity: 0.0 0.0
+InitialVelocity: 0.0 0.0
+VelocitySpread: 4.0
+Drag: 0.0
+ColorStart: 0.85 0.96 1.0 1.0
+ColorEnd: 0.35 0.72 1.0 0.0
+AlphaCurvePath: ../_Shared/Curves/CRV_FastFade.teasset
+SubEmitterOnSpawn: SE_LightningFlash.teasset 1 1.0 0.0 0.0 -52.0 1
+SubEmitterOnDeathEntry: SE_ElectricSparks.teasset 8 0.85 0.0 0.0 -52.0 1
+CustomEvent: OnStrike|SE_LightningFlash.teasset|2|1
+CustomEvent: OnAftershock|SE_ElectricSparks.teasset|16|1
+PhysicsMode: 0
+EnableCollision: 0
+CollisionFloorY: -60.0
+Restitution: 0.6
+ParticleCollisionRadius: 3.0
+ParticleMass: 1.0
+ParticleFriction: 0.2
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Branching lightning bolt strike with impact flash & bouncing electric sparks
+on_ready() {
+}

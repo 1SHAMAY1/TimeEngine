@@ -1,0 +1,15 @@
+TileSetAsset: Starter_Terrain_Tiles_TileSet
+Texture: Starter_Terrain_Tiles.teasset
+AtlasSize: 128 32
+Grid: 32 32 0 0
+Tile: 0 0.00 0.00 0.25 1.00 1 Tile_0 1
+Tile: 1 0.25 0.00 0.50 1.00 0 Tile_1 0
+Tile: 2 0.50 0.00 0.75 1.00 1 Tile_2 1
+Tile: 3 0.75 0.00 1.00 1.00 1 Tile_3 2
+TilePoly: 3 0.00 0.00 1.00 0.00 1.00 0.50 0.00 0.50
+Prop: 0 0.50 1.00 1 Props Prop_0
+PropCell: 0 0 0 3
+Terrain: 0 Ground
+TerrainMask: 0 0 1
+Terrain: 1 Concrete
+TerrainMask: 1 0 2

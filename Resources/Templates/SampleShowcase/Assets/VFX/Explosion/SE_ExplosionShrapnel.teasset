@@ -1,0 +1,44 @@
+ParticleFX: SE_ExplosionShrapnel
+Space: 0
+BlendMode: 1
+RenderMode: 3
+Shape: 1
+ShapeRadius: 8.0
+ConeAngleDeg: 65.0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+AlignToVelocity: 1
+StretchBySpeed: 1.25
+WarmupTime: 0.0
+TexturePath: Textures/Particles/Core/SparkStreak.teasset
+FlipBookGrid: 1 1
+FlipBookMode: 0
+MaxParticles: 128
+SpawnRate: 0.0
+LifetimeMin: 0.65
+LifetimeMax: 1.25
+SizeStart: 12.0
+SizeEnd: 3.0
+SizeRandom: 0.7 1.35
+SpeedScale: 0.7 1.4
+Gravity: 0.0 -420.0
+InitialVelocity: 0.0 210.0
+VelocitySpread: 115.0
+Drag: 0.25
+ColorStart: 1.0 0.85 0.45 1.0
+ColorEnd: 1.0 0.25 0.08 0.0
+AlphaCurvePath: ../_Shared/Curves/CRV_FastFade.teasset
+SubEmitterOnCollisionEntry: ../Impacts/FX_DustLanding.teasset 1 0.55 0.0 0.0 0.0 0
+PhysicsMode: 2
+EnableCollision: 1
+CollisionFloorY: -48.0
+Restitution: 0.55
+ParticleCollisionRadius: 3.5
+ParticleMass: 1.2
+ParticleFriction: 0.35
+EmitCollisionEvents: 1
+---TSCRIPT---
+// PhysicsBodies bouncing explosion shrapnel that spawns landing dust on floor contact
+on_ready() {
+}

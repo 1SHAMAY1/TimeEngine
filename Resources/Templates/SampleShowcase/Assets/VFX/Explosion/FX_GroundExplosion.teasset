@@ -1,0 +1,42 @@
+ParticleFX: FX_GroundExplosion
+Space: 0
+BlendMode: 1
+RenderMode: 3
+Shape: 0
+Duration: 2.2
+Looping: 1
+StartDelay: 0.0
+Burst: 0.0 1 1 2.2
+WarmupTime: 0.1
+TexturePath: Textures/Particles/FlipBooks/TEX_Explosion_4x4.teasset
+FlipBookGrid: 4 4
+FlipBookMode: 2
+FlipBookFPS: 18.0
+MaxParticles: 32
+SpawnRate: 0.0
+LifetimeMin: 0.72
+LifetimeMax: 0.85
+SizeStart: 118.0
+SizeEnd: 148.0
+SizeRandom: 0.92 1.12
+RotationStartDeg: -15.0 15.0
+AngularVelocityDeg: -12.0 12.0
+Gravity: 0.0 24.0
+InitialVelocity: 0.0 14.0
+VelocitySpread: 8.0
+Drag: 0.4
+ColorStart: 1.0 0.98 0.92 1.0
+ColorEnd: 0.85 0.65 0.55 0.0
+SizeCurvePath: ../_Shared/Curves/CRV_BloomAndFade.teasset
+SubEmitterOnSpawn: SE_ShockwaveRing.teasset 1 1.0 0.0 0.0 0.0 1
+SubEmitterOnSpawn: SE_ExplosionShrapnel.teasset 12 1.0 0.0 0.0 4.0 1
+SubEmitterOnSpawn: SE_ExplosionSmoke.teasset 5 1.0 0.0 0.0 18.0 1
+CustomEvent: OnDetonate|SE_ShockwaveRing.teasset|2|1
+CustomEvent: OnSecondaryBlast|SE_ExplosionShrapnel.teasset|16|1
+PhysicsMode: 0
+EnableCollision: 0
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Multi-stage stylized blast: flipbook fireball + shockwave + bouncing shrapnel + billowing smoke
+on_ready() {
+}

@@ -1,0 +1,72 @@
+ParticleFX: FX_StylizedTornado
+Space: 0
+BlendMode: 1
+RenderMode: 2
+Shape: 1
+ShapeRadius: 10.0
+ShapeInnerRadius: 6.0
+ShapeBoxExtents: 10.0 4.0
+ShapeLineLength: 20.0
+ConeAngleDeg: 6.0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+VortexStrength: 7.2
+VortexRadialPull: 22.0
+FunnelSlope: 0.54
+FunnelBaseRadius: 10.0
+FunnelExponent: 1.45
+CoherentHelix: 1
+ConeTaper: 0.0
+HorizontalDrag: 0.0
+InwardPull: 0.0
+TurbulenceStrength: 0.0
+TurbulenceFreq: 1.0
+StreakLength: 0.05
+AlignToVelocity: 0
+StretchBySpeed: 0.0
+WarmupTime: 1.8
+TrailLength: 8
+TrailRecordInterval: 0.022
+TexturePath: Textures/Particles/Beams/TEX_TornadoBand.teasset
+UVPanSpeed: 1.6 0.0
+FlipBookGrid: 1 1
+FlipBookMode: 0
+FlipBookFPS: 12.0
+MaxParticles: 160
+SpawnRate: 26.0
+LifetimeMin: 1.45
+LifetimeMax: 2.05
+SizeStart: 24.0
+SizeEnd: 52.0
+SizeRandom: 0.85 1.18
+SpeedScale: 0.92 1.08
+RotationStartDeg: 0.0 0.0
+AngularVelocityDeg: 0.0 0.0
+ColorVariation: 0.05
+Gravity: 0.0 20.0
+InitialVelocity: 0.0 132.0
+VelocitySpread: 6.0
+Drag: 0.12
+ColorStart: 0.82 0.94 1.0 0.82
+ColorEnd: 0.42 0.66 0.95 0.0
+SizeCurvePath: ../_Shared/Curves/CRV_BloomAndFade.teasset
+AlphaCurvePath: ../_Shared/Curves/CRV_SoftBell.teasset
+ParamCollection: ../_Shared/ParamCollections/PC_ElementalPalette.teasset
+Module: ../_Shared/Modules/MOD_VortexSpin.teasset
+SubEmitterOnDeathEntry: SE_TornadoDust.teasset 1 0.22 0.0 0.0 8.0 1
+SubEmitterOnDeathEntry: SE_TornadoDebris.teasset 1 0.16 0.22 0.0 0.0 0
+CustomEvent: OnGust|SE_TornadoDebris.teasset|14|1
+CustomEvent: OnGroundSlam|SE_TornadoDust.teasset|20|0
+PhysicsMode: 0
+EnableCollision: 0
+CollisionFloorY: -100.0
+Restitution: 0.4
+ParticleCollisionRadius: 4.0
+ParticleMass: 1.0
+ParticleFriction: 0.3
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Coherent helical stylized storm funnel with ground-only dust skirt & outer debris
+on_ready() {
+}

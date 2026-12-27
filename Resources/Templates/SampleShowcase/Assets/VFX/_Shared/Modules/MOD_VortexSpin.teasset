@@ -1,0 +1,16 @@
+ParticleModule: MOD_VortexSpin
+Param: Strength|float|6.5
+---TSCRIPT---
+// Reusable helical vortex spin modulation module
+on_ready() {
+    spin_t = 0.0;
+}
+
+on_update(dt) {
+    spin_t = spin_t + dt * 1.6;
+    wave = sin(spin_t) * 0.14 + 1.0;
+    vortex_strength = spin_speed * wave;
+}
+---VARIABLES---
+Var: spin_speed|float|6.50
+Var: spin_t|float|0.00

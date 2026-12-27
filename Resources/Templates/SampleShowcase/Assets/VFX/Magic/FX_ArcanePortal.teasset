@@ -1,0 +1,49 @@
+ParticleFX: FX_ArcanePortal
+Space: 1
+BlendMode: 1
+RenderMode: 2
+Shape: 1
+ShapeRadius: 44.0
+ShapeInnerRadius: 38.0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+VortexStrength: 8.5
+VortexRadialPull: 24.0
+FunnelSlope: 0.0
+FunnelBaseRadius: 44.0
+FunnelExponent: 1.0
+CoherentHelix: 1
+WarmupTime: 1.4
+TrailLength: 8
+TrailRecordInterval: 0.022
+TexturePath: Textures/Particles/Beams/TEX_TornadoBand.teasset
+UVPanSpeed: 1.8 0.0
+FlipBookGrid: 1 1
+FlipBookMode: 0
+MaxParticles: 128
+SpawnRate: 24.0
+LifetimeMin: 1.1
+LifetimeMax: 1.6
+SizeStart: 20.0
+SizeEnd: 14.0
+SizeRandom: 0.85 1.18
+Gravity: 0.0 0.0
+InitialVelocity: 0.0 24.0
+VelocitySpread: 8.0
+Drag: 0.25
+ColorStart: 0.72 0.35 1.0 0.90
+ColorEnd: 0.22 0.92 1.0 0.0
+Attractor: 0.0 0.0 180.0 120.0 1.2
+AlphaCurvePath: ../_Shared/Curves/CRV_SoftBell.teasset
+ParamCollection: ../_Shared/ParamCollections/PC_ElementalPalette.teasset
+Module: ../_Shared/Modules/MOD_VortexSpin.teasset
+CustomEvent: OnEntityEnter|../Lightning/SE_LightningFlash.teasset|2|1
+CustomEvent: OnClose|../Explosion/SE_ShockwaveRing.teasset|1|1
+PhysicsMode: 0
+EnableCollision: 0
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Swirling arcane portal ring with inward attraction & entry flash event
+on_ready() {
+}

@@ -1,0 +1,9 @@
+Texture2D: TEX_StarFlare
+ImagePath: TEX_StarFlare.png
+Width: 256
+Height: 256
+Channels: 4
+FilterMode: Linear
+WrapMode: Clamp
+GenerateMipmaps: false
+PremultipliedAlpha: false

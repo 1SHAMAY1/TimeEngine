@@ -1,0 +1,5 @@
+ParticleParamCollection: PC_GlobalWind
+Property: wind_strength|Float|34.00
+Property: wind_freq|Float|0.72
+Property: turbulence|Float|18.00
+Property: gust_boost|Float|1.15

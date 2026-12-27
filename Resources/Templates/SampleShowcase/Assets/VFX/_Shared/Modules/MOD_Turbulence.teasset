@@ -1,0 +1,21 @@
+ParticleModule: MOD_Turbulence
+Param: Strength|float|24.0
+---TSCRIPT---
+// Reusable organic air-current turbulence module
+on_ready() {
+    turb_t = 0.0;
+}
+
+on_update(dt) {
+    turb_t = turb_t + dt * turbulence_freq;
+    gust = sin(turb_t * 1.15) * 0.6 + cos(turb_t * 2.13) * 0.4;
+    next_turb = turbulence * (0.85 + gust * 0.35);
+    if (next_turb < 0.0) {
+        next_turb = 0.0;
+    }
+    turbulence_strength = next_turb;
+}
+---VARIABLES---
+Var: turbulence|float|24.00
+Var: turbulence_freq|float|2.20
+Var: turb_t|float|0.00

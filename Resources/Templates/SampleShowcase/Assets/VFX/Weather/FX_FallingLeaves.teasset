@@ -1,0 +1,39 @@
+ParticleFX: FX_FallingLeaves
+Space: 0
+BlendMode: 0
+RenderMode: 3
+Shape: 4
+ShapeLineLength: 160.0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+WarmupTime: 2.0
+TexturePath: Textures/Particles/Shapes/TEX_LeafPetal.teasset
+FlipBookGrid: 1 1
+FlipBookMode: 0
+MaxParticles: 96
+SpawnRate: 12.0
+LifetimeMin: 2.4
+LifetimeMax: 3.8
+SizeStart: 20.0
+SizeEnd: 18.0
+SizeRandom: 0.72 1.32
+RotationStartDeg: 0.0 360.0
+AngularVelocityDeg: -110.0 110.0
+ColorVariation: 0.14
+Gravity: 16.0 -18.0
+InitialVelocity: 22.0 -42.0
+VelocitySpread: 18.0
+Drag: 0.45
+ColorStart: 0.96 0.52 0.14 0.95
+ColorEnd: 0.78 0.20 0.10 0.0
+AlphaCurvePath: ../_Shared/Curves/CRV_SoftBell.teasset
+ParamCollection: ../_Shared/ParamCollections/PC_GlobalWind.teasset
+Module: ../_Shared/Modules/MOD_WindSway.teasset
+PhysicsMode: 0
+EnableCollision: 0
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Tumbling autumn leaves driven by PC_GlobalWind
+on_ready() {
+}

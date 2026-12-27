@@ -1,0 +1,38 @@
+ParticleFX: FX_SnowStorm
+Space: 0
+BlendMode: 0
+RenderMode: 3
+Shape: 4
+ShapeLineLength: 180.0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+WarmupTime: 2.0
+TexturePath: Textures/Particles/Shapes/TEX_SnowFlake.teasset
+FlipBookGrid: 1 1
+FlipBookMode: 0
+MaxParticles: 160
+SpawnRate: 28.0
+LifetimeMin: 2.2
+LifetimeMax: 3.8
+SizeStart: 15.0
+SizeEnd: 12.0
+SizeRandom: 0.55 1.35
+RotationStartDeg: 0.0 360.0
+AngularVelocityDeg: -55.0 55.0
+Gravity: 14.0 -22.0
+InitialVelocity: 18.0 -48.0
+VelocitySpread: 18.0
+Drag: 0.25
+ColorStart: 0.96 0.98 1.0 0.88
+ColorEnd: 0.85 0.92 1.0 0.0
+AlphaCurvePath: ../_Shared/Curves/CRV_SoftBell.teasset
+ParamCollection: ../_Shared/ParamCollections/PC_GlobalWind.teasset
+Module: ../_Shared/Modules/MOD_WindSway.teasset
+PhysicsMode: 0
+EnableCollision: 0
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Tumbling crystalline snowflake flurry driven by MOD_WindSway & PC_GlobalWind
+on_ready() {
+}

@@ -1,0 +1,45 @@
+ParticleFX: FX_MetalSparks
+Space: 0
+BlendMode: 1
+RenderMode: 3
+Shape: 1
+ShapeRadius: 4.0
+ConeAngleDeg: 58.0
+Duration: 1.5
+Looping: 1
+StartDelay: 0.0
+Burst: 0.0 18 1 1.5
+AlignToVelocity: 1
+StretchBySpeed: 1.5
+WarmupTime: 0.15
+TexturePath: Textures/Particles/Core/SparkStreak.teasset
+FlipBookGrid: 1 1
+FlipBookMode: 0
+MaxParticles: 160
+SpawnRate: 0.0
+LifetimeMin: 0.45
+LifetimeMax: 0.95
+SizeStart: 12.0
+SizeEnd: 2.5
+SizeRandom: 0.65 1.35
+SpeedScale: 0.7 1.4
+Gravity: 0.0 -440.0
+InitialVelocity: 0.0 215.0
+VelocitySpread: 95.0
+Drag: 0.2
+ColorStart: 1.0 0.94 0.58 1.0
+ColorEnd: 1.0 0.36 0.06 0.0
+AlphaCurvePath: ../_Shared/Curves/CRV_FastFade.teasset
+CustomEvent: OnRicochet|../Laser/SE_LaserMuzzle.teasset|1|1
+PhysicsMode: 2
+EnableCollision: 1
+CollisionFloorY: -45.0
+Restitution: 0.72
+ParticleCollisionRadius: 2.5
+ParticleMass: 0.4
+ParticleFriction: 0.25
+EmitCollisionEvents: 1
+---TSCRIPT---
+// High-restitution PhysicsBodies ricochet sparks
+on_ready() {
+}

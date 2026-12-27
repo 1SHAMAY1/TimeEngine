@@ -1,0 +1,9 @@
+Texture2D: Mannequin2D_SideScroller_Female_Run
+ImagePath: Mannequin2D_SideScroller_Female_Run.png
+Width: 1187
+Height: 180
+Channels: 4
+FilterMode: Linear
+WrapMode: Repeat
+GenerateMipmaps: false
+PremultipliedAlpha: false

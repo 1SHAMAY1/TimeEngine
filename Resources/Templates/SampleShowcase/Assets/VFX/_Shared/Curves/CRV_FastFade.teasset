@@ -1,0 +1,4 @@
+CurveFloat: CRV_FastFade
+Key: 0.0 | 1.0 | 0.0 | 0.0 | Linear
+Key: 0.40 | 0.72 | 0.0 | 0.0 | Linear
+Key: 1.0 | 0.0 | 0.0 | 0.0 | Linear

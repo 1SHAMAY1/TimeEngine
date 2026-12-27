@@ -1,0 +1,39 @@
+ParticleFX: FX_DustLanding
+Space: 0
+BlendMode: 0
+RenderMode: 3
+Shape: 4
+ShapeLineLength: 32.0
+Duration: 1.5
+Looping: 1
+StartDelay: 0.0
+Burst: 0.0 8 1 1.5
+WarmupTime: 0.0
+TexturePath: Textures/Particles/FlipBooks/TEX_SmokeBurst_4x4.teasset
+FlipBookGrid: 4 4
+FlipBookMode: 2
+FlipBookFPS: 14.0
+MaxParticles: 64
+SpawnRate: 0.0
+LifetimeMin: 0.55
+LifetimeMax: 0.95
+SizeStart: 24.0
+SizeEnd: 52.0
+SizeRandom: 0.78 1.25
+RotationStartDeg: 0.0 360.0
+AngularVelocityDeg: -35.0 35.0
+Gravity: 0.0 8.0
+InitialVelocity: 0.0 16.0
+VelocitySpread: 78.0
+Drag: 2.8
+ColorStart: 0.72 0.65 0.56 0.42
+ColorEnd: 0.52 0.48 0.42 0.0
+SizeCurvePath: ../_Shared/Curves/CRV_SmokeExpand.teasset
+AlphaCurvePath: ../_Shared/Curves/CRV_FastFade.teasset
+PhysicsMode: 0
+EnableCollision: 0
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Horizontal sideways dust puff burst with fast drag brake
+on_ready() {
+}

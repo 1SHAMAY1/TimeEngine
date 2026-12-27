@@ -1,0 +1,14 @@
+SpriteSheet: Starter_Collectibles_SpriteSheet
+TexturePath: E:\TimeEngine\Resources\Templates\SampleShowcase/Assets/Textures/EngineAssets/Sprites/Starter_Collectibles.teasset
+CellWidth: 32
+CellHeight: 32
+PaddingX: 0
+PaddingY: 0
+OffsetX: 0
+OffsetY: 0
+SubFrameCount: 4
+SubFrame: Frame_0,0,0,0,32,32,0.00,0.00,0.25,1.00
+SubFrame: Frame_1,1,32,0,32,32,0.25,0.00,0.50,1.00
+SubFrame: Frame_2,2,64,0,32,32,0.50,0.00,0.75,1.00
+SubFrame: Frame_3,3,96,0,32,32,0.75,0.00,1.00,1.00
+AnimCount: 0

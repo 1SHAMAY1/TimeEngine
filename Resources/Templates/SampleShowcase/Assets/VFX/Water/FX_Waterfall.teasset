@@ -1,0 +1,44 @@
+ParticleFX: FX_Waterfall
+Space: 0
+BlendMode: 0
+RenderMode: 3
+Shape: 4
+ShapeLineLength: 48.0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+AlignToVelocity: 1
+StretchBySpeed: 1.8
+WarmupTime: 1.4
+TexturePath: Textures/Particles/Beams/TEX_TornadoBand.teasset
+UVPanSpeed: 2.4 0.0
+FlipBookGrid: 1 1
+FlipBookMode: 0
+MaxParticles: 160
+SpawnRate: 38.0
+LifetimeMin: 0.55
+LifetimeMax: 0.85
+SizeStart: 32.0
+SizeEnd: 40.0
+SizeRandom: 0.85 1.2
+Gravity: 0.0 -340.0
+InitialVelocity: 0.0 -120.0
+VelocitySpread: 12.0
+Drag: 0.1
+ColorStart: 0.80 0.94 1.0 0.72
+ColorEnd: 0.52 0.80 1.0 0.22
+SubEmitterOnCollisionEntry: SE_WaterSplash.teasset 1 0.55 0.0 0.0 0.0 0
+SubEmitterOnCollisionEntry: SE_WaterMist.teasset 1 0.22 0.0 0.0 8.0 1
+CustomEvent: OnSplashBurst|SE_WaterSplash.teasset|18|1
+PhysicsMode: 1
+EnableCollision: 1
+CollisionFloorY: -120.0
+Restitution: 0.28
+ParticleCollisionRadius: 3.0
+ParticleMass: 1.0
+ParticleFriction: 0.2
+EmitCollisionEvents: 1
+---TSCRIPT---
+// UV-panned cascading waterfall sheet spawning splashes & base mist on floor contact
+on_ready() {
+}

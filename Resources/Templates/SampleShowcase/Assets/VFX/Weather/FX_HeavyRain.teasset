@@ -1,0 +1,37 @@
+ParticleFX: FX_HeavyRain
+Space: 0
+BlendMode: 0
+RenderMode: 1
+Shape: 4
+ShapeLineLength: 160.0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+StreakLength: 0.055
+WarmupTime: 1.2
+MaxParticles: 256
+SpawnRate: 95.0
+LifetimeMin: 0.55
+LifetimeMax: 0.82
+SizeStart: 7.5
+SizeEnd: 6.5
+SizeRandom: 0.8 1.2
+Gravity: -35.0 -180.0
+InitialVelocity: -65.0 -340.0
+VelocitySpread: 14.0
+Drag: 0.0
+ColorStart: 0.72 0.88 1.0 0.65
+ColorEnd: 0.55 0.78 1.0 0.35
+SubEmitterOnCollisionEntry: ../Water/SE_WaterSplash.teasset 1 0.35 0.0 0.0 0.0 0
+PhysicsMode: 1
+EnableCollision: 1
+CollisionFloorY: -120.0
+Restitution: 0.15
+ParticleCollisionRadius: 2.0
+ParticleMass: 0.3
+ParticleFriction: 0.1
+EmitCollisionEvents: 1
+---TSCRIPT---
+// Wind-slanted rain streaks with SceneRaycast splash ripples
+on_ready() {
+}

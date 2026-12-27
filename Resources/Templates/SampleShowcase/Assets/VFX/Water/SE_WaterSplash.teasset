@@ -1,0 +1,37 @@
+ParticleFX: SE_WaterSplash
+Space: 0
+BlendMode: 0
+RenderMode: 3
+Shape: 4
+ShapeLineLength: 44.0
+ConeAngleDeg: 55.0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+AlignToVelocity: 1
+StretchBySpeed: 0.85
+WarmupTime: 0.0
+TexturePath: Textures/Particles/Shapes/TEX_WaterDroplet.teasset
+FlipBookGrid: 1 1
+FlipBookMode: 0
+MaxParticles: 128
+SpawnRate: 0.0
+LifetimeMin: 0.35
+LifetimeMax: 0.65
+SizeStart: 12.0
+SizeEnd: 5.0
+SizeRandom: 0.65 1.35
+Gravity: 0.0 -380.0
+InitialVelocity: 0.0 118.0
+VelocitySpread: 45.0
+Drag: 0.35
+ColorStart: 0.90 0.97 1.0 0.88
+ColorEnd: 0.55 0.84 1.0 0.0
+AlphaCurvePath: ../_Shared/Curves/CRV_FastFade.teasset
+PhysicsMode: 0
+EnableCollision: 0
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Glossy bouncing water droplet splash spray
+on_ready() {
+}

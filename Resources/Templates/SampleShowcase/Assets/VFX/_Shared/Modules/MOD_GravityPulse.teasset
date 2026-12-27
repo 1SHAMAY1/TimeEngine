@@ -1,0 +1,22 @@
+ParticleModule: MOD_GravityPulse
+Param: Strength|float|1.0
+---TSCRIPT---
+// Gentle rhythmic buoyancy / pulsing vertical gravity wave
+on_ready() {
+    grav_t = 0.0;
+    base_gy = 0.0;
+    grav_init = 0;
+}
+
+on_update(dt) {
+    if (grav_init == 0) {
+        base_gy = gravity_y;
+        grav_init = 1;
+    }
+    grav_t = grav_t + dt * 2.4;
+    gravity_y = base_gy + sin(grav_t) * 18.0;
+}
+---VARIABLES---
+Var: grav_t|float|0.00
+Var: base_gy|float|0.00
+Var: grav_init|int|0

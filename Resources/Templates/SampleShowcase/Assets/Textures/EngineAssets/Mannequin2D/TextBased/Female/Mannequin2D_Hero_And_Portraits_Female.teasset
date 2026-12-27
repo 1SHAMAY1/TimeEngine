@@ -1,0 +1,9 @@
+Texture2D: Mannequin2D_Hero_And_Portraits_Female
+ImagePath: Mannequin2D_Hero_And_Portraits_Female.png
+Width: 1344
+Height: 756
+Channels: 4
+FilterMode: Linear
+WrapMode: Repeat
+GenerateMipmaps: false
+PremultipliedAlpha: false

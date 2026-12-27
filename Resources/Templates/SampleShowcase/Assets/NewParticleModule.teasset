@@ -1,6 +1,0 @@
-ParticleModule: NewParticleModule
-Param: Strength|float|1.0
----TSCRIPT---
-// Reusable ParticleModule TScript
-on_update(float dt) {
-}

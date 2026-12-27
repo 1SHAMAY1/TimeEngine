@@ -1,0 +1,5 @@
+CurveFloat: CRV_BloomAndFade
+Key: 0.0 | 0.25 | 0.0 | 0.0 | Linear
+Key: 0.16 | 1.0 | 0.0 | 0.0 | Linear
+Key: 0.55 | 0.90 | 0.0 | 0.0 | Linear
+Key: 1.0 | 0.0 | 0.0 | 0.0 | Linear

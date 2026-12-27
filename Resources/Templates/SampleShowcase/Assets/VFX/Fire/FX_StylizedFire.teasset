@@ -1,0 +1,72 @@
+ParticleFX: FX_StylizedFire
+Space: 0
+BlendMode: 1
+RenderMode: 3
+Shape: 4
+ShapeRadius: 0.0
+ShapeInnerRadius: 0.0
+ShapeBoxExtents: 12.0 6.0
+ShapeLineLength: 26.0
+ConeAngleDeg: 10.0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+VortexStrength: 0.0
+VortexRadialPull: 0.0
+FunnelSlope: 0.0
+FunnelBaseRadius: 6.0
+FunnelExponent: 1.0
+CoherentHelix: 0
+ConeTaper: 6.5
+HorizontalDrag: 2.6
+InwardPull: 2.2
+TurbulenceStrength: 10.0
+TurbulenceFreq: 3.2
+StreakLength: 0.08
+AlignToVelocity: 0
+StretchBySpeed: 0.0
+WarmupTime: 1.5
+TrailLength: 0
+TrailRecordInterval: 0.025
+TexturePath: Textures/Particles/FlipBooks/TEX_FireLick_4x4.teasset
+UVPanSpeed: 0.0 0.0
+FlipBookGrid: 4 4
+FlipBookMode: 1
+FlipBookFPS: 18.0
+MaxParticles: 128
+SpawnRate: 18.0
+LifetimeMin: 0.55
+LifetimeMax: 0.92
+SizeStart: 78.0
+SizeEnd: 54.0
+SizeRandom: 0.78 1.24
+SpeedScale: 0.85 1.20
+RotationStartDeg: -8.0 8.0
+AngularVelocityDeg: -10.0 10.0
+ColorVariation: 0.06
+Gravity: 0.0 26.0
+InitialVelocity: 0.0 52.0
+VelocitySpread: 12.0
+Drag: 0.35
+ColorStart: 1.0 0.96 0.88 0.92
+ColorEnd: 1.0 0.45 0.12 0.0
+SizeCurvePath: ../_Shared/Curves/CRV_BloomAndFade.teasset
+AlphaCurvePath: ../_Shared/Curves/CRV_SoftBell.teasset
+ParamCollection: ../_Shared/ParamCollections/PC_ElementalPalette.teasset
+Module: ../_Shared/Modules/MOD_Flicker.teasset
+SubEmitterOnDeathEntry: SE_FireEmbers.teasset 1 0.25 0.35 0.0 8.0 0
+SubEmitterOnDeathEntry: SE_FireSmoke.teasset 1 0.12 0.15 0.0 46.0 0
+CustomEvent: OnFlare|SE_FireEmbers.teasset|18|1
+CustomEvent: OnExtinguish|SE_FireSmoke.teasset|10|1
+PhysicsMode: 0
+EnableCollision: 0
+CollisionFloorY: -100.0
+Restitution: 0.5
+ParticleCollisionRadius: 4.0
+ParticleMass: 1.0
+ParticleFriction: 0.3
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Primary stylized campfire/torch flame tongue effect
+on_ready() {
+}
