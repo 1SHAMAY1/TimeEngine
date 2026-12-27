@@ -12,6 +12,8 @@
 #include "TEColor.hpp"
 #include "Texture.hpp"
 
+struct TScriptInstance;
+
 TE_CLASS()
 class TE_API Material
 {
@@ -80,6 +82,18 @@ public:
     void RemoveModule(size_t index);
     const TEArray<TEString> &GetModulePaths() const { return m_ModulePaths; }
 
+    // UE5-Style Callable Material Functions (Reflected to TScript via TE_FUNCTION)
+    TE_FUNCTION()
+    bool ReadyModule(const TEString &moduleName);
+
+    TE_FUNCTION()
+    bool UpdateModule(const TEString &moduleName, float32 dt);
+
+    void RegisterModuleScript(const TEString &moduleName, const TERef<TScriptInstance> &script);
+    void ClearModuleScripts();
+    void SetLiveTime(float32 timeSeconds) { m_LiveTime = timeSeconds; }
+    float32 GetLiveTime() const { return m_LiveTime; }
+
     void BindCollection(const TEString &collectionPath);
     void AddEmptyCollectionSlot();
     void SetCollectionPath(size_t index, const TEString &collectionPath);
@@ -123,6 +137,8 @@ private:
     TEArray<MaterialParamEntry> m_Params;
     TEArray<TEString> m_ModulePaths;
     TEArray<TEString> m_CollectionPaths;
+    TEMap<TEString, TERef<TScriptInstance>> m_ModuleScriptMap;
+    float32 m_LiveTime = 0.0f;
     TEString m_TScriptSource;
 
     uint64 m_DirtyMask = ~0ull;

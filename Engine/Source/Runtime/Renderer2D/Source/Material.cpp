@@ -6,6 +6,8 @@
 #include "MaterialLibrary.hpp"
 #include "MaterialSerializer.hpp"
 #include "ShaderLibrary.hpp"
+#include "TScriptAsset.hpp"
+#include "TScriptInstance.hpp"
 #include "Utils/TEFileSystem.hpp"
 
 Material::Material() : m_Shader(nullptr), m_BaseColor(TEColor::White()) { RebuildSortKey(); }
@@ -255,6 +257,105 @@ void Material::RemoveModule(size_t index)
         m_ModulePaths.RemoveAt(index);
         MarkAllDirty();
     }
+}
+
+void Material::RegisterModuleScript(const TEString &moduleName, const TERef<TScriptInstance> &script)
+{
+    if (!moduleName.IsEmpty() && script)
+        m_ModuleScriptMap[moduleName] = script;
+}
+
+void Material::ClearModuleScripts()
+{
+    m_ModuleScriptMap.Clear();
+}
+
+bool Material::ReadyModule(const TEString &moduleName)
+{
+    if (moduleName.IsEmpty())
+        return false;
+
+    auto *found = m_ModuleScriptMap.Find(moduleName);
+    if (!found || !(*found))
+    {
+        // Lazy-compile from attached m_ModulePaths by stem or full path match
+        for (size_t i = 0; i < m_ModulePaths.Num(); ++i)
+        {
+            const TEString &mp = m_ModulePaths[i];
+            if (mp.IsEmpty())
+                continue;
+            if (mp == moduleName || mp.GetStem() == moduleName)
+            {
+                if (TEFileSystem::Exists(mp))
+                {
+                    TEString text = TEFileSystem::ReadAllText(mp);
+                    int64 tsPos = text.Find("---TSCRIPT---");
+                    if (tsPos != -1)
+                    {
+                        TEString src = text.Substr(static_cast<size_t>(tsPos + 13));
+                        int64 varPos = src.Find("---VARIABLES---");
+                        if (varPos != -1)
+                            src = src.Left(static_cast<size_t>(varPos));
+                        src = src.Trim();
+                        TScriptAsset asset(src);
+                        if (asset.ASTValid)
+                        {
+                            auto inst = CreateRef<TScriptInstance>();
+                            inst->LoadFromAsset(asset);
+                            inst->BindObject(this, "Material");
+                            m_ModuleScriptMap[moduleName] = inst;
+                            found = m_ModuleScriptMap.Find(moduleName);
+                        }
+                    }
+                }
+                break;
+            }
+        }
+    }
+
+    if (!found || !(*found))
+        return false;
+
+    auto &inst = *found;
+    inst->SetPropertyValue("time", TScriptValue(static_cast<double>(m_LiveTime)));
+    for (size_t i = 0; i < m_Params.Num(); ++i)
+    {
+        if (m_Params[i].Type == EMaterialParamType::Float)
+            inst->SetPropertyValue(m_Params[i].Name, TScriptValue(static_cast<double>(m_Params[i].FloatVal)));
+    }
+    inst->DispatchReady();
+    return true;
+}
+
+bool Material::UpdateModule(const TEString &moduleName, float32 dt)
+{
+    if (moduleName.IsEmpty())
+        return false;
+
+    auto *found = m_ModuleScriptMap.Find(moduleName);
+    if (!found || !(*found))
+    {
+        if (!ReadyModule(moduleName))
+            return false;
+        found = m_ModuleScriptMap.Find(moduleName);
+        if (!found || !(*found))
+            return false;
+    }
+
+    auto &inst = *found;
+    inst->SetPropertyValue("time", TScriptValue(static_cast<double>(m_LiveTime)));
+    inst->DispatchUpdate(dt);
+
+    // Merge module output values back into Material's live parameters
+    static const char *s_SyncParams[] = {"live_intensity", "DissolveAmount", "EdgeWidth",
+                                         "EmissiveStrength", "WaveSpeed", "RippleSpeed", "WindSpeed"};
+    for (size_t i = 0; i < 7; ++i)
+    {
+        TScriptValue v = inst->GetPropertyValue(s_SyncParams[i]);
+        if (v.type == EScriptValueType::Number)
+            SetFloat(s_SyncParams[i], static_cast<float32>(v.numberVal));
+    }
+    return true;
 }
 
 void Material::BindCollection(const TEString &collectionPath)
