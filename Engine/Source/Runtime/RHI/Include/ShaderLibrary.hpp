@@ -28,6 +28,7 @@ public:
     static TERef<Shader> CreateBatch2DShader();
     static TERef<Shader> CreateInstanced2DShader();
     static TERef<Shader> CreateInstancedCircle2DShader();
+    static TERef<Shader> CreateMaterial2DUberShader();
 
     // ===== Common Shader Functions =====
     static void SetMVP(Shader *shader, const TEMatrix4 &model, const TEMatrix4 &view, const TEMatrix4 &projection);

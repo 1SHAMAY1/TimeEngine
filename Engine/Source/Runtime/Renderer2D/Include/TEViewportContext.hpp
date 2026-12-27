@@ -47,6 +47,8 @@ public:
         m_Framebuffer = Framebuffer::Create(spec);
     }
 
+    void ReleaseRetiredFramebuffer() { m_RetiredFramebuffer.Reset(); }
+
     void Resize(uint32_t width, uint32_t height)
     {
         if (width == 0 || height == 0 || (m_Width == width && m_Height == height))
@@ -55,7 +57,14 @@ public:
         m_Height = height;
         if (m_Framebuffer)
         {
-            m_Framebuffer->Resize(width, height);
+            // Keep the previous framebuffer (and its DX11 SRV / Vulkan descriptor) alive
+            // until the next frame so in-flight UI draw lists never sample a destroyed texture.
+            m_RetiredFramebuffer = m_Framebuffer;
+            FramebufferSpecification spec;
+            spec.Width = width;
+            spec.Height = height;
+            spec.Attachments = {FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::Depth};
+            m_Framebuffer = Framebuffer::Create(spec);
         }
     }
 
@@ -101,6 +110,7 @@ private:
     uint32_t m_Width = 1280;
     uint32_t m_Height = 720;
     TERef<Framebuffer> m_Framebuffer;
+    TERef<Framebuffer> m_RetiredFramebuffer;
 
     EViewportTickPolicy m_TickPolicy = EViewportTickPolicy::FullTick;
     uint32_t m_RenderPassFlags = (uint32_t)EViewportRenderPassFlags::DefaultAll;
