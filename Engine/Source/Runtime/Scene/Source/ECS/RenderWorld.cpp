@@ -12,6 +12,7 @@
 #include "Line2DComponent.hpp"
 #include "PlayerStartComponent.hpp"
 #include "AssetManager.hpp"
+#include "MaterialInstance.hpp"
 #include "GameplayUtils.hpp"
 #include "Time/Instrumentor.hpp"
 
@@ -148,6 +149,14 @@ static void ExtractSingleEntity(EntityManager &em, EntityID id, RenderFrameData 
             if (sprite->MaterialHandle != 0)
             {
                 pkt.MaterialRef = AssetManager::GetAsset<Material>(sprite->MaterialHandle);
+                if (!pkt.MaterialRef)
+                {
+                    if (auto inst = AssetManager::GetAsset<MaterialInstance>(sprite->MaterialHandle))
+                    {
+                        pkt.MaterialRef = inst->ResolveRootMaterial();
+                        pkt.Color = inst->GetColor();
+                    }
+                }
                 if (pkt.MaterialRef)
                     pkt.SortKey = pkt.MaterialRef->GetSortKey();
             }
