@@ -1,0 +1,7 @@
+ParticleParamCollection: FireParamCollection
+Param: wind_strength|float|48.00
+Param: wind_freq|float|0.72
+Param: intensity|float|1.15
+Param: turbulence|float|18.00
+Param: flicker_speed|float|8.50
+Param: ember_spread|float|58.00

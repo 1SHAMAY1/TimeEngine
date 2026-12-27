@@ -1,5 +1,9 @@
-// AssetType: PlayerController
-// PlayerController - NewPlayerController
+PlayerControllerAsset: NewPlayerController
+MappingContextPath: E:\TimeEngine\Resources\Templates\SampleShowcase/Assets/NewInputMappingContext.teasset
+EnableLookAtCursor: false
+Deadzone: 0.15
+---BeginTScript---
+// PlayerController - TScript
 // Variables are declared in the Variables panel (Bottom-Left).
 // ECS components are managed in the ECS Hierarchy (Top-Left).
 
@@ -12,3 +16,22 @@ on_action(string actionName) {
         TE_CORE_INFO("Jump action triggered");
     }
 }
+---VARIABLES---
+Var: MoveSpeed|float|250.00
+Var: InputEnabled|bool|true
+---GRAPH_LAYOUT---
+Node: op:== 318.0 262.0
+Node: event:on_action/s0:if 502.0 224.0
+Node: event:on_ready 48.0 48.0
+Node: event:on_action/s0/then/s0:call:TE_CORE_INFO 790.0 224.0
+Node: event:on_ready/s0:set:InputEnabled 318.0 48.0
+Node: event:on_action 48.0 224.0
+Note: note:starter 48.0 8.0 340.0 36.0 PlayerController Graph (Right-click to add nodes)
+---EndTScript---
+---BeginECS---
+ECSNode: 1|0|Root|1
+ECSComp: 1|TransformComponent
+ECSProp: Transform=0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
+ECSProp: Parent=0
+ECSComp: 1|TagComponent
+---EndECS---

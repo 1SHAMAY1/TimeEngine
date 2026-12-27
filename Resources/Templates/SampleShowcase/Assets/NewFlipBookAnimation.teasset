@@ -1,5 +1,9 @@
-// AssetType: FlipBookAnimation
-FlipBook: NewFlipBookAnimation
-LoopMode: 0
-FPS: 12.0
-FrameCount: 0
+{
+  "FlipBookAnimation": {
+    "Name": "NewFlipBookAnimation",
+    "LoopMode": 0,
+    "FPS": 12.00,
+    "Frames": [
+    ]
+  }
+}

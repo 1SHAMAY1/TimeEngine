@@ -1,2 +1,18 @@
 InputMappingContext: NewInputMappingContext
-MappingCount: 0
+Mappings:
+  - Action: NewAction
+    ValueType: 0
+    BindingType: 0
+    Code: 32
+    Remappable: true
+    ScaleNegate: false
+    Multiplier: 1.00
+    Deadzone: 0.05
+  - Action: NewAction
+    ValueType: 0
+    BindingType: 0
+    Code: 32
+    Remappable: true
+    ScaleNegate: false
+    Multiplier: 1.00
+    Deadzone: 0.05

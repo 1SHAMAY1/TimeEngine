@@ -1,0 +1,16 @@
+ParticleModule: FireHeatFlickerModule
+Param: Strength|float|1.0
+---TSCRIPT---
+// Reusable thermal convection & multi-harmonic flame pulse module
+// Consumes intensity and flicker_speed from FireParamCollection.teasset
+on_ready() {
+    heat_t = 0.0;
+}
+
+on_update(dt) {
+    heat_t = heat_t + dt * flicker_speed;
+    pulse = sin(heat_t) * 0.55 + sin(heat_t * 2.31) * 0.30 + sin(heat_t * 4.07) * 0.15;
+    spawn_rate = (165.0 + pulse * 48.0) * intensity;
+    size_start = (24.0 + pulse * 4.5) * intensity;
+    initial_vy = 115.0 + pulse * 26.0;
+}

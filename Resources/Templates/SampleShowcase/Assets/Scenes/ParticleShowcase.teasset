@@ -6,10 +6,10 @@ Entities:
       Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
       Parent: 0
     PlayerCameraComponent:
-      bFollowOwner: true
+      bFollowOwner: false
       SmoothSpeed: 8.00
       FollowOffset: 0.00 0.00
-      OrthographicSize: 5.00
+      OrthographicSize: 1.00
       bPerspective: false
       FOV: 60.00
       NearClip: 0.10
@@ -30,8 +30,10 @@ Entities:
       Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
       Parent: 0
     ParticleEmitterComponent:
-      EffectAsset: 
+      EffectAsset: E:\TimeEngine\Resources\Templates\SampleShowcase/Assets\StylizedFire.teasset
       AutoPlay: true
-      WorldScale: 0.01
+      bPreviewInEditor: true
+      WorldScale: 1.00
       bShowFrame: true
+      bShowFrameInGame: false
       FrameColor: 0.10 0.12 0.17 0.85
