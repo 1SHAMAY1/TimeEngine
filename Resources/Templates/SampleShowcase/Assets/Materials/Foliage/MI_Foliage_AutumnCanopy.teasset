@@ -1,0 +1,4 @@
+MaterialInstance: MI_Foliage_AutumnCanopy
+Property: ParentMaterial|Asset|Materials/Foliage/MAT_Foliage_WindSway.teasset
+Property: BaseColor|Color|1.00 0.56 0.24 1.00
+Property: SubsurfaceTranslucency|Float|0.72

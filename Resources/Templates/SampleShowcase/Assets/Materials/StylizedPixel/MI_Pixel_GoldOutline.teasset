@@ -1,0 +1,5 @@
+MaterialInstance: MI_Pixel_GoldOutline
+Property: ParentMaterial|Asset|Materials/StylizedPixel/MAT_Pixel_OutlineSprite.teasset
+Property: BaseColor|Color|1.00 0.96 0.86 1.00
+Property: OutlineColor|Color|1.00 0.82 0.24 1.00
+Property: OutlineThicknessPx|Float|2.0

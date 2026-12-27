@@ -57,6 +57,23 @@ ParticleMass: 1.0
 ParticleFriction: 0.2
 EmitCollisionEvents: 0
 ---TSCRIPT---
-// Branching lightning bolt strike with impact flash & bouncing electric sparks
+// High-Voltage Lightning Bolt Strike Controller
+// Jitters arc turbulence and scales high-voltage crackle intensity.
 on_ready() {
+    t = 0.0;
+    base_turb = 0.0;
 }
+
+on_update(dt) {
+    if (base_turb <= 0.001) {
+        base_turb = turbulence_strength;
+    }
+    t = t + dt * crackle_freq;
+    jitter = 1.0 + abs(sin(t * 5.7) * cos(t * 3.1)) * 0.65;
+    turbulence_strength = base_turb * voltage_scale * jitter;
+}
+---VARIABLES---
+Var: voltage_scale|float|1.00
+Var: crackle_freq|float|14.00
+Var: t|float|0.00
+Var: base_turb|float|0.00

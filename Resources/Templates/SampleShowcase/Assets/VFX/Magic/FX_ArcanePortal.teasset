@@ -44,6 +44,26 @@ PhysicsMode: 0
 EnableCollision: 0
 EmitCollisionEvents: 0
 ---TSCRIPT---
-// Swirling arcane portal ring with inward attraction & entry flash event
+// Arcane Dimensional Portal Controller
+// Drives smooth orbital ring breathing and mystic vortex spin.
 on_ready() {
+    t = 0.0;
+    base_radius = 0.0;
+    base_vortex = 0.0;
 }
+
+on_update(dt) {
+    if (base_radius <= 0.001) {
+        base_radius = shape_radius;
+        base_vortex = vortex_strength;
+    }
+    t = t + dt * breath_speed;
+    shape_radius = base_radius * (0.94 + sin(t) * 0.08) * portal_scale;
+    vortex_strength = base_vortex * (0.9 + cos(t * 1.4) * 0.15);
+}
+---VARIABLES---
+Var: portal_scale|float|1.00
+Var: breath_speed|float|2.20
+Var: t|float|0.00
+Var: base_radius|float|0.00
+Var: base_vortex|float|0.00

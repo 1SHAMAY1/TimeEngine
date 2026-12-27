@@ -65,6 +65,29 @@ ParticleMass: 1.0
 ParticleFriction: 0.3
 EmitCollisionEvents: 1
 ---TSCRIPT---
-// World-space moving fireball trail (triggers explosion on impact)
+// World-Space Projectile Fireball Trail Controller
+// Modulates core heat surge, turbulence wake, and speed-reactive trail density.
 on_ready() {
+    t = 0.0;
+    base_rate = 0.0;
+    base_size = 0.0;
 }
+
+on_update(dt) {
+    if (base_rate <= 0.001) {
+        base_rate = spawn_rate;
+        base_size = size_start;
+    }
+    t = t + dt * pulse_speed;
+    surge = 1.0 + sin(t) * 0.18 + sin(t * 2.6) * 0.08;
+
+    spawn_rate = base_rate * heat_intensity * surge;
+    size_start = base_size * (0.94 + surge * 0.08);
+    turbulence_strength = 14.0 + abs(sin(t * 1.4)) * 10.0 * heat_intensity;
+}
+---VARIABLES---
+Var: heat_intensity|float|1.00
+Var: pulse_speed|float|9.00
+Var: t|float|0.00
+Var: base_rate|float|0.00
+Var: base_size|float|0.00

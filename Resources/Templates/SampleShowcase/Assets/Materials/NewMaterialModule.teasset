@@ -1,7 +1,0 @@
-MaterialModule: NewMaterialModule
-Category: Custom
-Param: Intensity|float|1.0
----TSCRIPT---
-// Reusable MaterialModule TScript
-on_ready() {
-}

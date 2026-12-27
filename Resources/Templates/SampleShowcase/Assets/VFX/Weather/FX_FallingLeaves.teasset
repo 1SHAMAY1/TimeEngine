@@ -30,10 +30,29 @@ ColorEnd: 0.78 0.20 0.10 0.0
 AlphaCurvePath: ../_Shared/Curves/CRV_SoftBell.teasset
 ParamCollection: ../_Shared/ParamCollections/PC_GlobalWind.teasset
 Module: ../_Shared/Modules/MOD_WindSway.teasset
-PhysicsMode: 0
-EnableCollision: 0
+PhysicsMode: 1
+EnableCollision: 1
+CollisionFloorY: -115.0
+Restitution: 0.12
 EmitCollisionEvents: 0
 ---TSCRIPT---
-// Tumbling autumn leaves driven by PC_GlobalWind
+// Autumn Falling Leaves Controller
+// Simulates oscillating wind gusts and fluttering turbulence.
 on_ready() {
+    t = 0.0;
+    base_turb = 0.0;
 }
+
+on_update(dt) {
+    if (base_turb <= 0.001) {
+        base_turb = turbulence_strength;
+    }
+    t = t + dt * gust_freq;
+    gravity_x = wind_bias + sin(t) * 22.0;
+    turbulence_strength = base_turb * (0.85 + abs(sin(t * 1.7)) * 0.55);
+}
+---VARIABLES---
+Var: wind_bias|float|14.00
+Var: gust_freq|float|1.40
+Var: t|float|0.00
+Var: base_turb|float|0.00

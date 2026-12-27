@@ -35,6 +35,22 @@ PhysicsMode: 0
 EnableCollision: 0
 EmitCollisionEvents: 0
 ---TSCRIPT---
-// Violet/cyan sci-fi plasma ring detonation with inward collapse attractor
+// Sci-Fi Plasma Detonation Controller
+// Modulates plasma core expansion and electromagnetic turbulence.
 on_ready() {
+    t = 0.0;
+    base_size = 0.0;
 }
+
+on_update(dt) {
+    if (base_size <= 0.001) {
+        base_size = size_start;
+    }
+    t = t + dt * 10.0;
+    size_start = base_size * plasma_yield * (0.95 + sin(t) * 0.08);
+    turbulence_strength = 18.0 * plasma_yield;
+}
+---VARIABLES---
+Var: plasma_yield|float|1.00
+Var: t|float|0.00
+Var: base_size|float|0.00

@@ -37,6 +37,22 @@ PhysicsMode: 0
 EnableCollision: 0
 EmitCollisionEvents: 0
 ---TSCRIPT---
-// Multi-stage stylized blast: flipbook fireball + shockwave + bouncing shrapnel + billowing smoke
+// Ground Detonation Controller
+// Scales blast spread and upward thermal plume velocity via blast_power.
 on_ready() {
+    base_spread = 0.0;
+    base_size = 0.0;
 }
+
+on_update(dt) {
+    if (base_spread <= 0.001) {
+        base_spread = velocity_spread;
+        base_size = size_start;
+    }
+    velocity_spread = base_spread * blast_power;
+    size_start = base_size * blast_power;
+}
+---VARIABLES---
+Var: blast_power|float|1.00
+Var: base_spread|float|0.00
+Var: base_size|float|0.00

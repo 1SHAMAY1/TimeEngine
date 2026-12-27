@@ -1,0 +1,21 @@
+MaterialModule: MOD_DissolveRamp
+Category: Noise
+Param: DissolveAmount|float|0.25
+Param: EdgeWidth|float|0.08
+Param: EdgeColor|TEColor|1.0 0.42 0.08 1.0
+Param: AutoCycle|bool|true
+---TSCRIPT---
+// Animated dissolve threshold and burn-edge driver
+on_ready() {
+    t = 0.0;
+    dissolve_amount = 0.25;
+}
+
+on_update(dt) {
+    t = t + dt * cycle_speed;
+    dissolve_amount = (0.5 + 0.5 * sin(t)) * 0.85;
+}
+---VARIABLES---
+Var: cycle_speed|float|0.90
+Var: dissolve_amount|float|0.25
+Var: edge_width|float|0.08

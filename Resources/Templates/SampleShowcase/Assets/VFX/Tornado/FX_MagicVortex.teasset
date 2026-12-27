@@ -64,6 +64,28 @@ ParticleMass: 1.0
 ParticleFriction: 0.3
 EmitCollisionEvents: 0
 ---TSCRIPT---
-// Electric cyan/violet arcane energy cyclone with inward core attractor
+// Arcane Swirling Vortex Controller
+// Pulses inward mana pull and helical rotation harmonics.
 on_ready() {
+    t = 0.0;
+    base_vortex = 0.0;
+    base_pull = 0.0;
 }
+
+on_update(dt) {
+    if (base_vortex <= 0.001) {
+        base_vortex = vortex_strength;
+        base_pull = vortex_radial_pull;
+    }
+    t = t + dt * harmonic_speed;
+    wave = 1.0 + sin(t) * 0.22;
+
+    vortex_strength = base_vortex * mana_intensity * wave;
+    vortex_radial_pull = base_pull * (0.85 + cos(t * 1.5) * 0.25);
+}
+---VARIABLES---
+Var: mana_intensity|float|1.00
+Var: harmonic_speed|float|3.20
+Var: t|float|0.00
+Var: base_vortex|float|0.00
+Var: base_pull|float|0.00

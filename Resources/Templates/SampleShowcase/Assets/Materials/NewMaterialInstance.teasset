@@ -1,5 +1,0 @@
-MaterialInstance: NewMaterialInstance
-Property: ParentMaterial|Asset|Resources/Assets/Materials/Mat_Sprite_Default.teasset
-Property: BaseColor|Color|1.000 1.000 1.000 1.000
-Property: Roughness|Float|0.350
-Property: Metallic|Float|0.250

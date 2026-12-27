@@ -1,0 +1,6 @@
+MaterialParamCollection: MPC_GlobalWeather
+Property: RainWetness|Float|0.350
+Property: WindStrength|Float|0.650
+Property: WindDirectionX|Float|1.000
+Property: WindDirectionY|Float|0.150
+Property: FogDensity|Float|0.080

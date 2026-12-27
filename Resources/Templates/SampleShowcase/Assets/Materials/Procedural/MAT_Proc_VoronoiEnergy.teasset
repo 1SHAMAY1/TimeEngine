@@ -1,0 +1,30 @@
+Material: MAT_Proc_VoronoiEnergy
+Domain: Surface2D
+EvalMode: Hybrid
+BlendMode: Additive
+CullMode: None
+DepthTest: false
+DepthWrite: false
+BaseColor: 0.24 0.82 1.00 1.00
+Module: Materials/_Shared/Modules/MOD_ProceduralWave.teasset
+Collection: Materials/_Shared/ParamCollections/MPC_ProceduralClock.teasset
+Param: NoiseMap|Texture|Textures/Materials/Noise/TEX_VoronoiCells_Noise.png|0
+Param: CellDensity|float|6.0
+Param: EdgeThickness|float|0.12
+Param: GlowPower|float|2.2
+---TSCRIPT---
+// MAT_Proc_VoronoiEnergy (Procedural) — Reactive Material Controller
+on_ready() {
+    t = 0.0;
+    live_intensity = intensity;
+}
+
+on_update(dt) {
+    t = t + dt * anim_speed;
+    wave = 0.5 + 0.5 * sin(t);
+    live_intensity = intensity * (0.85 + wave * 0.30);
+}
+---VARIABLES---
+Var: anim_speed|float|1.50
+Var: intensity|float|1.00
+Var: live_intensity|float|1.00

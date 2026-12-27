@@ -43,6 +43,28 @@ ParticleMass: 1.0
 ParticleFriction: 0.2
 EmitCollisionEvents: 1
 ---TSCRIPT---
-// Charged plasma laser beam with charge-up orbs, muzzle glint & impact sparks
+// Charged Energy Beam Controller
+// Drives high-energy beam width oscillation and UV plasma scroll speed.
 on_ready() {
+    t = 0.0;
+    base_size = 0.0;
+    base_pan = 0.0;
 }
+
+on_update(dt) {
+    if (base_size <= 0.001) {
+        base_size = size_start;
+        base_pan = uv_pan_x;
+    }
+    t = t + dt * overcharge_freq;
+    pulse = 1.0 + sin(t) * 0.14 + sin(t * 3.1) * 0.06;
+
+    size_start = base_size * beam_power * pulse;
+    uv_pan_x = base_pan * (0.9 + beam_power * 0.25);
+}
+---VARIABLES---
+Var: beam_power|float|1.00
+Var: overcharge_freq|float|16.00
+Var: t|float|0.00
+Var: base_size|float|0.00
+Var: base_pan|float|0.00

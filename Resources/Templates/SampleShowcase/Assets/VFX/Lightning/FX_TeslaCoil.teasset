@@ -57,6 +57,35 @@ ParticleMass: 1.0
 ParticleFriction: 0.2
 EmitCollisionEvents: 0
 ---TSCRIPT---
-// Continuous arcing coil pulled toward overhead electrode attractor
+// Continuous Tesla Coil Arc Controller
+// Modulates high-frequency electrical corona and periodic arc discharge events.
 on_ready() {
+    t = 0.0;
+    arc_timer = 0.0;
+    base_rate = 0.0;
 }
+
+on_update(dt) {
+    if (base_rate <= 0.001) {
+        base_rate = spawn_rate;
+    }
+    t = t + dt * hum_speed;
+    hum = 0.85 + abs(sin(t)) * 0.35;
+    spawn_rate = base_rate * charge_level * hum;
+    turbulence_strength = 28.0 + abs(sin(t * 2.9)) * 22.0 * charge_level;
+
+    if (arc_interval > 0.4) {
+        arc_timer = arc_timer + dt;
+        if (arc_timer >= arc_interval) {
+            arc_timer = 0.0;
+            emit_event("OnArcDischarge");
+        }
+    }
+}
+---VARIABLES---
+Var: charge_level|float|1.00
+Var: hum_speed|float|12.00
+Var: arc_interval|float|2.20
+Var: t|float|0.00
+Var: arc_timer|float|0.00
+Var: base_rate|float|0.00

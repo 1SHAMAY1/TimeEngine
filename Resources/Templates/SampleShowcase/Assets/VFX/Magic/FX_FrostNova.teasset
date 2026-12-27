@@ -41,6 +41,23 @@ PhysicsMode: 0
 EnableCollision: 0
 EmitCollisionEvents: 0
 ---TSCRIPT---
-// Expanding radial frost burst slowed quickly by DragOverLife curve
+// Radial Frost Nova Burst Controller
+// Controls crystalline shockwave spread and chill drag.
 on_ready() {
+    base_spread = 0.0;
+    base_drag = 0.0;
 }
+
+on_update(dt) {
+    if (base_spread <= 0.001) {
+        base_spread = velocity_spread;
+        base_drag = drag;
+    }
+    velocity_spread = base_spread * nova_radius_scale;
+    drag = base_drag * (0.9 + chill_factor * 0.2);
+}
+---VARIABLES---
+Var: nova_radius_scale|float|1.00
+Var: chill_factor|float|1.00
+Var: base_spread|float|0.00
+Var: base_drag|float|0.00

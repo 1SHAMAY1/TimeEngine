@@ -32,6 +32,24 @@ ParticleMass: 0.3
 ParticleFriction: 0.1
 EmitCollisionEvents: 1
 ---TSCRIPT---
-// Wind-slanted rain streaks with SceneRaycast splash ripples
+// Heavy Rainstorm Controller
+// Drives wind-slanted rain streaks and storm intensity gusts.
 on_ready() {
+    t = 0.0;
+    base_rate = 0.0;
 }
+
+on_update(dt) {
+    if (base_rate <= 0.001) {
+        base_rate = spawn_rate;
+    }
+    t = t + dt * 0.75;
+    gust = wind_slant + sin(t) * 18.0 + sin(t * 2.1) * 8.0;
+    initial_vx = gust;
+    spawn_rate = base_rate * rain_density;
+}
+---VARIABLES---
+Var: rain_density|float|1.00
+Var: wind_slant|float|-32.00
+Var: t|float|0.00
+Var: base_rate|float|0.00

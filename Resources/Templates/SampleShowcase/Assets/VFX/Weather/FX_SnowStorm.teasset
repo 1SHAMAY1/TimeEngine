@@ -29,10 +29,30 @@ ColorEnd: 0.85 0.92 1.0 0.0
 AlphaCurvePath: ../_Shared/Curves/CRV_SoftBell.teasset
 ParamCollection: ../_Shared/ParamCollections/PC_GlobalWind.teasset
 Module: ../_Shared/Modules/MOD_WindSway.teasset
-PhysicsMode: 0
-EnableCollision: 0
+PhysicsMode: 1
+EnableCollision: 1
+CollisionFloorY: -115.0
+Restitution: 0.04
 EmitCollisionEvents: 0
 ---TSCRIPT---
-// Tumbling crystalline snowflake flurry driven by MOD_WindSway & PC_GlobalWind
+// Drifting Snowstorm Controller
+// Applies gentle cross-breeze waves and snow flurry density.
 on_ready() {
+    t = 0.0;
+    base_rate = 0.0;
 }
+
+on_update(dt) {
+    if (base_rate <= 0.001) {
+        base_rate = spawn_rate;
+    }
+    t = t + dt * breeze_freq;
+    gravity_x = sin(t) * breeze_strength + cos(t * 0.43) * (breeze_strength * 0.45);
+    spawn_rate = base_rate * snow_density;
+}
+---VARIABLES---
+Var: snow_density|float|1.00
+Var: breeze_strength|float|26.00
+Var: breeze_freq|float|1.10
+Var: t|float|0.00
+Var: base_rate|float|0.00

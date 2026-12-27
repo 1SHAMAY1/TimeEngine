@@ -32,6 +32,18 @@ PhysicsMode: 0
 EnableCollision: 0
 EmitCollisionEvents: 0
 ---TSCRIPT---
-// Instant melee/crit star flare pop with ricochet metal sparks
+// Combat Hit Flash / Star Flare Controller
+// Modulates flash scale for light vs critical hits.
 on_ready() {
+    base_size = 0.0;
 }
+
+on_update(dt) {
+    if (base_size <= 0.001) {
+        base_size = size_start;
+    }
+    size_start = base_size * crit_scale;
+}
+---VARIABLES---
+Var: crit_scale|float|1.00
+Var: base_size|float|0.00

@@ -39,6 +39,23 @@ ParticleMass: 2.0
 ParticleFriction: 0.5
 EmitCollisionEvents: 1
 ---TSCRIPT---
-// Heavy gravity PhysicsBodies tumbling rock debris chunks
+// Shattered Rock Debris Controller
+// Adjusts ejecta velocity and gravity weight for surface impacts.
 on_ready() {
+    base_spread = 0.0;
+    base_gy = 0.0;
 }
+
+on_update(dt) {
+    if (base_spread <= 0.001) {
+        base_spread = velocity_spread;
+        base_gy = gravity_y;
+    }
+    velocity_spread = base_spread * shatter_force;
+    gravity_y = base_gy * weight_scale;
+}
+---VARIABLES---
+Var: shatter_force|float|1.00
+Var: weight_scale|float|1.00
+Var: base_spread|float|0.00
+Var: base_gy|float|0.00

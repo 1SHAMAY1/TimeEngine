@@ -67,6 +67,34 @@ ParticleMass: 1.0
 ParticleFriction: 0.3
 EmitCollisionEvents: 0
 ---TSCRIPT---
-// Coherent helical stylized storm funnel with ground-only dust skirt & outer debris
+// Stylized Funnel Tornado Controller
+// Drives cyclical vortex gusts, funnel breathing, and scrolling wind band speed.
 on_ready() {
+    t = 0.0;
+    base_vortex = 0.0;
+    base_slope = 0.0;
+    base_pan_x = 0.0;
 }
+
+on_update(dt) {
+    if (base_vortex <= 0.001) {
+        base_vortex = vortex_strength;
+        base_slope = funnel_slope;
+        base_pan_x = uv_pan_x;
+    }
+    t = t + dt * gust_speed;
+    gust = 1.0 + sin(t) * 0.16 + sin(t * 2.3) * 0.07;
+
+    vortex_strength = base_vortex * storm_power * gust;
+    funnel_slope = base_slope * (0.95 + sin(t * 0.7) * 0.08);
+    uv_pan_x = base_pan_x * storm_power * gust;
+    gravity_x = sin(t * 0.45) * lean_sway;
+}
+---VARIABLES---
+Var: storm_power|float|1.00
+Var: gust_speed|float|2.40
+Var: lean_sway|float|18.00
+Var: t|float|0.00
+Var: base_vortex|float|0.00
+Var: base_slope|float|0.00
+Var: base_pan_x|float|0.00

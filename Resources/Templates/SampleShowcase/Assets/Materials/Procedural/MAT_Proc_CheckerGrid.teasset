@@ -1,0 +1,28 @@
+Material: MAT_Proc_CheckerGrid
+Domain: Surface2D
+EvalMode: GPU
+BlendMode: Opaque
+CullMode: None
+DepthTest: false
+DepthWrite: false
+BaseColor: 1.00 1.00 1.00 1.00
+Param: GridTiling|TEVector2|8.0 8.0
+Param: ColorEven|TEColor|0.18 0.20 0.26 1.0
+Param: ColorOdd|TEColor|0.82 0.86 0.92 1.0
+Param: AntiAliasWidth|float|0.02
+---TSCRIPT---
+// MAT_Proc_CheckerGrid (Procedural) — Reactive Material Controller
+on_ready() {
+    t = 0.0;
+    live_intensity = intensity;
+}
+
+on_update(dt) {
+    t = t + dt * anim_speed;
+    wave = 0.5 + 0.5 * sin(t);
+    live_intensity = intensity * (0.85 + wave * 0.30);
+}
+---VARIABLES---
+Var: anim_speed|float|1.50
+Var: intensity|float|1.00
+Var: live_intensity|float|1.00

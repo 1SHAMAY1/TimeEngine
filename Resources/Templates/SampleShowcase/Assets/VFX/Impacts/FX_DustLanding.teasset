@@ -34,6 +34,22 @@ PhysicsMode: 0
 EnableCollision: 0
 EmitCollisionEvents: 0
 ---TSCRIPT---
-// Horizontal sideways dust puff burst with fast drag brake
+// Footstep / Landing Dust Puff Controller
+// Scales outward dust plume radius and size with landing speed.
 on_ready() {
+    base_size = 0.0;
+    base_spread = 0.0;
 }
+
+on_update(dt) {
+    if (base_size <= 0.001) {
+        base_size = size_start;
+        base_spread = velocity_spread;
+    }
+    size_start = base_size * puff_scale;
+    velocity_spread = base_spread * puff_scale;
+}
+---VARIABLES---
+Var: puff_scale|float|1.00
+Var: base_size|float|0.00
+Var: base_spread|float|0.00

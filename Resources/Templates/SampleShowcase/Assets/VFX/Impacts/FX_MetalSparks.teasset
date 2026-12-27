@@ -40,6 +40,22 @@ ParticleMass: 0.4
 ParticleFriction: 0.25
 EmitCollisionEvents: 1
 ---TSCRIPT---
-// High-restitution PhysicsBodies ricochet sparks
+// Metallic Impact Sparks Controller
+// Scales spark velocity spread and streak length by impact force.
 on_ready() {
+    base_spread = 0.0;
+    base_streak = 0.0;
 }
+
+on_update(dt) {
+    if (base_spread <= 0.001) {
+        base_spread = velocity_spread;
+        base_streak = streak_length;
+    }
+    velocity_spread = base_spread * impact_force;
+    streak_length = base_streak * (0.8 + impact_force * 0.35);
+}
+---VARIABLES---
+Var: impact_force|float|1.00
+Var: base_spread|float|0.00
+Var: base_streak|float|0.00

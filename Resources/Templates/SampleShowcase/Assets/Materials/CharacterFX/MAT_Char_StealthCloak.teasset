@@ -1,0 +1,28 @@
+Material: MAT_Char_StealthCloak
+Domain: Surface2D
+EvalMode: GPU
+BlendMode: AlphaBlend
+CullMode: None
+DepthTest: false
+DepthWrite: false
+BaseColor: 0.55 0.78 0.96 0.34
+Module: Materials/_Shared/Modules/MOD_RaytracedRim.teasset
+Param: AlbedoMap|Texture|Textures/Materials/Albedo/TEX_CharacterSwatch_Albedo.png|0
+Param: CloakOpacity|float|0.32
+Param: RefractionWarp|float|0.045
+---TSCRIPT---
+// MAT_Char_StealthCloak (CharacterFX) — Reactive Material Controller
+on_ready() {
+    t = 0.0;
+    live_intensity = intensity;
+}
+
+on_update(dt) {
+    t = t + dt * anim_speed;
+    wave = 0.5 + 0.5 * sin(t);
+    live_intensity = intensity * (0.85 + wave * 0.30);
+}
+---VARIABLES---
+Var: anim_speed|float|1.50
+Var: intensity|float|1.00
+Var: live_intensity|float|1.00
