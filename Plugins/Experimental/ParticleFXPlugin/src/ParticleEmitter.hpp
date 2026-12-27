@@ -1,9 +1,13 @@
 #pragma once
+#include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "ParticleAttributeSet.hpp"
 #include "ParticleEventQueue.hpp"
+#include "ParticleParamCollectionAsset.hpp"
 #include "ParticleTypes.hpp"
 #include "PreRequisites.h"
+
+struct TScriptInstance;
 
 struct ParticleEmitterConfig
 {
@@ -43,6 +47,12 @@ struct ParticleEmitterConfig
     bool EmitCollisionEvents = true;
 
     TEString TScriptSource;
+    TEArray<TEString> ModulePaths;
+    TEString ParamCollectionPath;
+    TEString SubEmitterOnDeathPath;
+    int32 SubEmitterOnDeathBurst = 1;
+    TEString SubEmitterOnCollisionPath;
+    int32 SubEmitterOnCollisionBurst = 2;
 };
 
 class ParticleEmitter
@@ -58,10 +68,14 @@ public:
     void Tick(float32 dt, const TEVector2 &origin);
     void EmitBurst(int32 count, const TEVector2 &origin);
     void Reset();
+    void CompileScripts();
 
     const ParticleAttributeSet &GetParticles() const { return m_Pool; }
     const ParticleEventQueue &GetEvents() const { return m_Events; }
     uint32 GetActiveCount() const { return m_Pool.GetCount(); }
+    const ParticleEmitter *GetDeathSubEmitter() const { return m_DeathSubEmitter.get(); }
+    const ParticleEmitter *GetCollisionSubEmitter() const { return m_CollisionSubEmitter.get(); }
+    const ParticleParamCollection &GetParamCollection() const { return m_ParamCollection; }
 
     bool SaveToFile(const TEString &path) const;
     bool LoadFromFile(const TEString &path);
@@ -72,12 +86,22 @@ public:
 
 private:
     void SpawnParticleAt(const TEVector2 &origin);
+    void SyncConfigToScript(TScriptInstance &inst) const;
+    void SyncScriptToConfig(const TScriptInstance &inst);
+    void ReloadDependencies();
+    TEString ResolveAssetPath(const TEString &relOrAbs) const;
 
     ParticleEmitterConfig m_Config;
     ParticleAttributeSet m_Pool;
     ParticleEventQueue m_Events;
     ParticleRNG m_Rng;
     float32 m_SpawnAccum = 0.0f;
+    TEString m_SourceDir;
+    ParticleParamCollection m_ParamCollection;
+    TERef<TScriptInstance> m_ScriptInstance;
+    TEArray<TERef<TScriptInstance>> m_ModuleInstances;
+    TERef<ParticleEmitter> m_DeathSubEmitter;
+    TERef<ParticleEmitter> m_CollisionSubEmitter;
 
     static ParticleScalabilityProfile s_GlobalScalability;
 };

@@ -1,5 +1,7 @@
 #include "PreRequisites.h"
 #include "ParticleEmitter.hpp"
+#include "TScriptAsset.hpp"
+#include "TScriptInstance.hpp"
 #include "Utils/TEFileSystem.hpp"
 
 ParticleScalabilityProfile ParticleEmitter::s_GlobalScalability =
@@ -34,6 +36,148 @@ void ParticleEmitter::Reset()
     m_Pool.Clear();
     m_Events.Clear();
     m_SpawnAccum = 0.0f;
+    if (m_DeathSubEmitter)
+        m_DeathSubEmitter->Reset();
+    if (m_CollisionSubEmitter)
+        m_CollisionSubEmitter->Reset();
+    CompileScripts();
+}
+
+static TEString StripTrailingEditorSections(const TEString &src)
+{
+    TEString clean = src;
+    int32 varsSep = clean.Find("---VARIABLES---");
+    if (varsSep != -1)
+        clean = clean.Left(static_cast<size_t>(varsSep));
+    int32 layoutSep = clean.Find("---GRAPH_LAYOUT---");
+    if (layoutSep != -1)
+        clean = clean.Left(static_cast<size_t>(layoutSep));
+    return clean.Trim();
+}
+
+void ParticleEmitter::SyncConfigToScript(TScriptInstance &inst) const
+{
+    inst.SetPropertyValue("spawn_rate", TScriptValue(static_cast<double>(m_Config.SpawnRate)));
+    inst.SetPropertyValue("size_start", TScriptValue(static_cast<double>(m_Config.SizeStart)));
+    inst.SetPropertyValue("size_end", TScriptValue(static_cast<double>(m_Config.SizeEnd)));
+    inst.SetPropertyValue("velocity_spread", TScriptValue(static_cast<double>(m_Config.VelocitySpread)));
+    inst.SetPropertyValue("drag", TScriptValue(static_cast<double>(m_Config.Drag)));
+    inst.SetPropertyValue("gravity_x", TScriptValue(static_cast<double>(m_Config.Gravity.x)));
+    inst.SetPropertyValue("gravity_y", TScriptValue(static_cast<double>(m_Config.Gravity.y)));
+    inst.SetPropertyValue("initial_vx", TScriptValue(static_cast<double>(m_Config.InitialVelocity.x)));
+    inst.SetPropertyValue("initial_vy", TScriptValue(static_cast<double>(m_Config.InitialVelocity.y)));
+    inst.SetPropertyValue("lifetime_min", TScriptValue(static_cast<double>(m_Config.LifetimeMin)));
+    inst.SetPropertyValue("lifetime_max", TScriptValue(static_cast<double>(m_Config.LifetimeMax)));
+    for (const auto &kv : m_ParamCollection.GetFloatParams())
+        inst.SetPropertyValue(kv.first, TScriptValue(static_cast<double>(kv.second)));
+}
+
+void ParticleEmitter::SyncScriptToConfig(const TScriptInstance &inst)
+{
+    auto readFloat = [&](const char *name, float32 &target)
+    {
+        TScriptValue v = inst.GetPropertyValue(name);
+        if (v.type == EScriptValueType::Number)
+            target = static_cast<float32>(v.numberVal);
+    };
+    readFloat("spawn_rate", m_Config.SpawnRate);
+    readFloat("size_start", m_Config.SizeStart);
+    readFloat("size_end", m_Config.SizeEnd);
+    readFloat("velocity_spread", m_Config.VelocitySpread);
+    readFloat("drag", m_Config.Drag);
+    readFloat("gravity_x", m_Config.Gravity.x);
+    readFloat("gravity_y", m_Config.Gravity.y);
+    readFloat("initial_vx", m_Config.InitialVelocity.x);
+    readFloat("initial_vy", m_Config.InitialVelocity.y);
+    readFloat("lifetime_min", m_Config.LifetimeMin);
+    readFloat("lifetime_max", m_Config.LifetimeMax);
+}
+
+TEString ParticleEmitter::ResolveAssetPath(const TEString &relOrAbs) const
+{
+    if (relOrAbs.IsEmpty() || TEFileSystem::Exists(relOrAbs))
+        return relOrAbs;
+    if (!m_SourceDir.IsEmpty())
+    {
+        TEString candidate = m_SourceDir + "/" + relOrAbs;
+        if (TEFileSystem::Exists(candidate))
+            return candidate;
+    }
+    return relOrAbs;
+}
+
+void ParticleEmitter::ReloadDependencies()
+{
+    m_ParamCollection.Clear();
+    if (!m_Config.ParamCollectionPath.IsEmpty())
+    {
+        TEString resolved = ResolveAssetPath(m_Config.ParamCollectionPath);
+        if (TEFileSystem::Exists(resolved))
+            m_ParamCollection.LoadFromFile(resolved);
+    }
+
+    auto loadSubEmitter = [&](const TEString &path, TERef<ParticleEmitter> &outSub)
+    {
+        outSub.Reset();
+        if (path.IsEmpty())
+            return;
+        TEString resolved = ResolveAssetPath(path);
+        if (!TEFileSystem::Exists(resolved))
+            return;
+        if (resolved.GetStem() == m_Config.Name)
+            return;
+        auto sub = CreateRef<ParticleEmitter>();
+        if (sub->LoadFromFile(resolved))
+            outSub = TEMove(sub);
+    };
+
+    loadSubEmitter(m_Config.SubEmitterOnDeathPath, m_DeathSubEmitter);
+    loadSubEmitter(m_Config.SubEmitterOnCollisionPath, m_CollisionSubEmitter);
+}
+
+void ParticleEmitter::CompileScripts()
+{
+    m_ScriptInstance.Reset();
+    m_ModuleInstances.Clear();
+
+    TEString cleanMain = StripTrailingEditorSections(m_Config.TScriptSource);
+    if (!cleanMain.IsEmpty())
+    {
+        TScriptAsset asset(cleanMain);
+        if (asset.ASTValid)
+        {
+            auto inst = CreateRef<TScriptInstance>();
+            inst->Interpreter.LoadProgram(asset.CachedAST);
+            SyncConfigToScript(*inst);
+            inst->DispatchReady();
+            SyncScriptToConfig(*inst);
+            m_ScriptInstance = TEMove(inst);
+        }
+    }
+
+    for (size_t i = 0; i < m_Config.ModulePaths.Num(); ++i)
+    {
+        TEString modPath = ResolveAssetPath(m_Config.ModulePaths[i]);
+        if (modPath.IsEmpty() || !TEFileSystem::Exists(modPath))
+            continue;
+        TEString content = TEFileSystem::ReadAllText(modPath);
+        int32 sep = content.Find("---TSCRIPT---");
+        if (sep == -1)
+            continue;
+        TEString modSrc = StripTrailingEditorSections(content.Mid(static_cast<size_t>(sep + 13)));
+        if (modSrc.IsEmpty())
+            continue;
+        TScriptAsset modAsset(modSrc);
+        if (modAsset.ASTValid)
+        {
+            auto inst = CreateRef<TScriptInstance>();
+            inst->Interpreter.LoadProgram(modAsset.CachedAST);
+            SyncConfigToScript(*inst);
+            inst->DispatchReady();
+            SyncScriptToConfig(*inst);
+            m_ModuleInstances.Add(TEMove(inst));
+        }
+    }
 }
 
 void ParticleEmitter::SpawnParticleAt(const TEVector2 &origin)
@@ -86,6 +230,23 @@ void ParticleEmitter::Tick(float32 dt, const TEVector2 &origin)
         return;
 
     m_Events.Clear();
+
+    // 0. Execute attached TScript & ParticleModules to drive live emitter parameters
+    if (m_ScriptInstance)
+    {
+        SyncConfigToScript(*m_ScriptInstance);
+        m_ScriptInstance->DispatchUpdate(dt);
+        SyncScriptToConfig(*m_ScriptInstance);
+    }
+    for (size_t m = 0; m < m_ModuleInstances.Num(); ++m)
+    {
+        if (m_ModuleInstances[m])
+        {
+            SyncConfigToScript(*m_ModuleInstances[m]);
+            m_ModuleInstances[m]->DispatchUpdate(dt);
+            SyncScriptToConfig(*m_ModuleInstances[m]);
+        }
+    }
 
     // 1. Spawn new particles respecting global scalability multiplier
     float32 effectiveRate = m_Config.SpawnRate * s_GlobalScalability.SpawnRateMultiplier;
@@ -165,12 +326,36 @@ void ParticleEmitter::Tick(float32 dt, const TEVector2 &origin)
 
         ++i;
     }
+
+    // 3. Drive chained sub-emitters from emitted lifecycle events
+    if (m_DeathSubEmitter || m_CollisionSubEmitter)
+    {
+        const auto &evts = m_Events.GetEvents();
+        for (size_t e = 0; e < evts.Num(); ++e)
+        {
+            const ParticleEvent &evt = evts[e];
+            if (evt.Type == EParticleEventType::OnDeath && m_DeathSubEmitter && m_Config.SubEmitterOnDeathBurst > 0)
+            {
+                m_DeathSubEmitter->EmitBurst(m_Config.SubEmitterOnDeathBurst, evt.Position);
+            }
+            else if (evt.Type == EParticleEventType::OnCollision && m_CollisionSubEmitter &&
+                     m_Config.SubEmitterOnCollisionBurst > 0)
+            {
+                m_CollisionSubEmitter->EmitBurst(m_Config.SubEmitterOnCollisionBurst, evt.Position);
+            }
+        }
+        if (m_DeathSubEmitter)
+            m_DeathSubEmitter->Tick(dt, origin);
+        if (m_CollisionSubEmitter)
+            m_CollisionSubEmitter->Tick(dt, origin);
+    }
 }
 
 bool ParticleEmitter::SaveToFile(const TEString &path) const
 {
     TEString out;
     out += "ParticleFX: " + m_Config.Name + "\n";
+    out += "BlendMode: " + TEString::FromInt(static_cast<int32>(m_Config.BlendMode)) + "\n";
     out += "MaxParticles: " + TEString::FromInt(static_cast<int32>(m_Config.MaxParticles)) + "\n";
     out += "SpawnRate: " + TEString::FromFloat(m_Config.SpawnRate) + "\n";
     out += "LifetimeMin: " + TEString::FromFloat(m_Config.LifetimeMin) + "\n";
@@ -181,6 +366,27 @@ bool ParticleEmitter::SaveToFile(const TEString &path) const
     out += "InitialVelocity: " + TEString::FromFloat(m_Config.InitialVelocity.x) + " " +
            TEString::FromFloat(m_Config.InitialVelocity.y) + "\n";
     out += "VelocitySpread: " + TEString::FromFloat(m_Config.VelocitySpread) + "\n";
+    out += "Drag: " + TEString::FromFloat(m_Config.Drag) + "\n";
+    auto cs = m_Config.ColorStart.GetValue();
+    auto ce = m_Config.ColorEnd.GetValue();
+    out += "ColorStart: " + TEString::FromFloat(cs.r) + " " + TEString::FromFloat(cs.g) + " " +
+           TEString::FromFloat(cs.b) + " " + TEString::FromFloat(cs.a) + "\n";
+    out += "ColorEnd: " + TEString::FromFloat(ce.r) + " " + TEString::FromFloat(ce.g) + " " +
+           TEString::FromFloat(ce.b) + " " + TEString::FromFloat(ce.a) + "\n";
+    for (size_t i = 0; i < m_Config.ModulePaths.Num(); ++i)
+        out += "Module: " + m_Config.ModulePaths[i] + "\n";
+    if (!m_Config.ParamCollectionPath.IsEmpty())
+        out += "ParamCollection: " + m_Config.ParamCollectionPath + "\n";
+    if (!m_Config.SubEmitterOnDeathPath.IsEmpty())
+    {
+        out += "SubEmitterOnDeath: " + m_Config.SubEmitterOnDeathPath + "\n";
+        out += "SubEmitterOnDeathBurst: " + TEString::FromInt(m_Config.SubEmitterOnDeathBurst) + "\n";
+    }
+    if (!m_Config.SubEmitterOnCollisionPath.IsEmpty())
+    {
+        out += "SubEmitterOnCollision: " + m_Config.SubEmitterOnCollisionPath + "\n";
+        out += "SubEmitterOnCollisionBurst: " + TEString::FromInt(m_Config.SubEmitterOnCollisionBurst) + "\n";
+    }
     if (!m_Config.TScriptSource.IsEmpty())
     {
         out += "---TSCRIPT---\n";
@@ -195,6 +401,21 @@ bool ParticleEmitter::LoadFromFile(const TEString &path)
 {
     if (!TEFileSystem::Exists(path))
         return false;
+
+    int32 sepIdx = -1;
+    for (int32 k = static_cast<int32>(path.Length()) - 1; k >= 0; --k)
+    {
+        if (path[static_cast<size_t>(k)] == '/' || path[static_cast<size_t>(k)] == '\\')
+        {
+            sepIdx = k;
+            break;
+        }
+    }
+    m_SourceDir = sepIdx > 0 ? path.Left(static_cast<size_t>(sepIdx)) : TEString();
+    m_Config.ModulePaths.Clear();
+    m_Config.ParamCollectionPath = "";
+    m_Config.SubEmitterOnDeathPath = "";
+    m_Config.SubEmitterOnCollisionPath = "";
 
     bool inScript = false;
     TEString scriptBuf;
@@ -216,6 +437,20 @@ bool ParticleEmitter::LoadFromFile(const TEString &path)
                                   }
                                   if (line.StartsWith("ParticleFX: "))
                                       m_Config.Name = line.Substr(12).Trim();
+                                  else if (line.StartsWith("BlendMode: "))
+                                  {
+                                      TEString bm = line.Substr(11).Trim();
+                                      if (bm == "Alpha")
+                                          m_Config.BlendMode = EParticleBlendMode::Alpha;
+                                      else if (bm == "Additive")
+                                          m_Config.BlendMode = EParticleBlendMode::Additive;
+                                      else if (bm == "Multiply")
+                                          m_Config.BlendMode = EParticleBlendMode::Multiply;
+                                      else if (bm == "Premultiplied")
+                                          m_Config.BlendMode = EParticleBlendMode::Premultiplied;
+                                      else
+                                          m_Config.BlendMode = static_cast<EParticleBlendMode>(bm.ToInt64());
+                                  }
                                   else if (line.StartsWith("MaxParticles: "))
                                       m_Config.MaxParticles = static_cast<uint32>(line.Substr(14).Trim().ToInt64());
                                   else if (line.StartsWith("SpawnRate: "))
@@ -230,6 +465,36 @@ bool ParticleEmitter::LoadFromFile(const TEString &path)
                                       m_Config.SizeEnd = line.Substr(9).Trim().ToFloat();
                                   else if (line.StartsWith("VelocitySpread: "))
                                       m_Config.VelocitySpread = line.Substr(16).Trim().ToFloat();
+                                  else if (line.StartsWith("Drag: "))
+                                      m_Config.Drag = line.Substr(6).Trim().ToFloat();
+                                  else if (line.StartsWith("ColorStart: "))
+                                  {
+                                      auto v = line.Substr(12).Trim().Split(' ');
+                                      if (v.Num() >= 4)
+                                          m_Config.ColorStart =
+                                              TEColor(v[0].ToFloat(), v[1].ToFloat(), v[2].ToFloat(), v[3].ToFloat());
+                                  }
+                                  else if (line.StartsWith("ColorEnd: "))
+                                  {
+                                      auto v = line.Substr(10).Trim().Split(' ');
+                                      if (v.Num() >= 4)
+                                          m_Config.ColorEnd =
+                                              TEColor(v[0].ToFloat(), v[1].ToFloat(), v[2].ToFloat(), v[3].ToFloat());
+                                  }
+                                  else if (line.StartsWith("Module: "))
+                                      m_Config.ModulePaths.Add(line.Substr(8).Trim());
+                                  else if (line.StartsWith("ParamCollection: "))
+                                      m_Config.ParamCollectionPath = line.Substr(17).Trim();
+                                  else if (line.StartsWith("SubEmitterOnDeath: "))
+                                      m_Config.SubEmitterOnDeathPath = line.Substr(19).Trim();
+                                  else if (line.StartsWith("SubEmitterOnDeathBurst: "))
+                                      m_Config.SubEmitterOnDeathBurst =
+                                          static_cast<int32>(line.Substr(24).Trim().ToInt64());
+                                  else if (line.StartsWith("SubEmitterOnCollision: "))
+                                      m_Config.SubEmitterOnCollisionPath = line.Substr(23).Trim();
+                                  else if (line.StartsWith("SubEmitterOnCollisionBurst: "))
+                                      m_Config.SubEmitterOnCollisionBurst =
+                                          static_cast<int32>(line.Substr(28).Trim().ToInt64());
                                   else if (line.StartsWith("Gravity: "))
                                   {
                                       auto v = line.Substr(9).Trim().Split(' ');
@@ -269,6 +534,8 @@ bool ParticleEmitter::LoadFromFile(const TEString &path)
         parseColorParam("ColorEnd", m_Config.ColorEnd);
     }
     Configure(m_Config);
+    ReloadDependencies();
+    CompileScripts();
     return true;
 }
 

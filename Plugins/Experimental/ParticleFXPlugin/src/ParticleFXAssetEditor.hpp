@@ -32,6 +32,7 @@ private:
     bool m_SimPlaying = true;
     int32 m_QualityIdx = 4; // Auto
     int32 m_SimModeIdx = 0; // Auto
+    float32 m_PreviewZoom = 1.0f;
 };
 
 class ParticleModuleAssetEditor : public DualViewAssetEditor

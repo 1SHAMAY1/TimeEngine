@@ -10,6 +10,7 @@
 #include "ParticleFXAssetEditor.hpp"
 #include "ParticleEmitterComponent.hpp"
 #include "ParticleModuleAsset.hpp"
+#include "ParticleParamCollectionAsset.hpp"
 #include "Renderer2D.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
@@ -27,10 +28,16 @@ void ParticleFXPlugin::OnLoad()
         &ParticleEmitterComponent::EffectAsset, 0);
     reg.RegisterProperty<ParticleEmitterComponent, bool>("ParticleEmitterComponent", "AutoPlay", "Auto Play", "bool",
                                                          &ParticleEmitterComponent::AutoPlay, 0);
+    reg.RegisterProperty<ParticleEmitterComponent, bool>("ParticleEmitterComponent", "bPreviewInEditor",
+                                                         "Preview In Editor", "bool",
+                                                         &ParticleEmitterComponent::bPreviewInEditor, 0);
     reg.RegisterProperty<ParticleEmitterComponent, float>("ParticleEmitterComponent", "WorldScale", "World Scale",
                                                           "float", &ParticleEmitterComponent::WorldScale, 0);
     reg.RegisterProperty<ParticleEmitterComponent, bool>("ParticleEmitterComponent", "bShowFrame", "Show Frame", "bool",
                                                          &ParticleEmitterComponent::bShowFrame, 0);
+    reg.RegisterProperty<ParticleEmitterComponent, bool>("ParticleEmitterComponent", "bShowFrameInGame",
+                                                         "Show Frame in Game", "bool",
+                                                         &ParticleEmitterComponent::bShowFrameInGame, 0);
     reg.RegisterProperty<ParticleEmitterComponent, TEColor>("ParticleEmitterComponent", "FrameColor", "Frame Color",
                                                             "TEColor", &ParticleEmitterComponent::FrameColor, 0);
     reg.SetComponentCategory("ParticleEmitterComponent", "VFX");
@@ -162,8 +169,41 @@ static AssetTypeDescriptor MakeParticleModuleDescriptor()
     return desc;
 }
 
+static AssetTypeDescriptor MakeParticleParamCollectionDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "ParticleParamCollection";
+    desc.OwnerModule = "ParticleFXPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<ParticleParamCollectionAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultHoverDescription = "Shared Global Particle FX Parameter Collection (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<ParticleParamCollectionAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<ParticleParamCollectionAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<ParticleParamCollectionAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<ParticleParamCollectionAsset>();
+        asset->GetCollection().m_Name = name.IsEmpty() ? "NewParticleParamCollection" : name;
+        w.SetPayloadRef<ParticleParamCollectionAsset>(h, asset);
+        return true;
+    };
+    return desc;
+}
+
 TE_DEFINE_PLUGIN(ParticleFXPlugin)
 TE_REGISTER_ASSET_TYPE(ParticleFX, MakeParticleFXDescriptor())
 TE_REGISTER_ASSET_TYPE(ParticleModule, MakeParticleModuleDescriptor())
+TE_REGISTER_ASSET_TYPE(ParticleParamCollection, MakeParticleParamCollectionDescriptor())
 TE_REGISTER_ASSET_EDITOR(ParticleFXAssetEditor)
 TE_REGISTER_ASSET_EDITOR(ParticleModuleAssetEditor)

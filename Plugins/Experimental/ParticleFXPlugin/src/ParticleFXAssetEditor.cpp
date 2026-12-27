@@ -104,26 +104,60 @@ void ParticleFXAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &stat
     dl.AddRectFilled(pos, TEVector2(pos.x + w, pos.y + h),
                      TimeGUI::ColorConvertFloat4ToU32(TEVector4(0.08f, 0.06f, 0.07f, 1.0f)), 4.0f);
 
+    TimeGUI::Dummy(TEVector2(w, h));
+    if (TimeGUI::IsItemHovered())
+    {
+        float32 wheel = TimeGUI::GetIO().MouseWheel;
+        if (wheel != 0.0f)
+        {
+            m_PreviewZoom *= (wheel > 0.0f) ? 1.12f : (1.0f / 1.12f);
+            if (m_PreviewZoom < 0.2f)
+                m_PreviewZoom = 0.2f;
+            if (m_PreviewZoom > 4.0f)
+                m_PreviewZoom = 4.0f;
+        }
+    }
+
+    dl.PushClipRect(pos, TEVector2(pos.x + w, pos.y + h), true);
+
     TEVector2 origin(pos.x + w * 0.5f, pos.y + h * 0.78f);
     const auto &pool = m_Emitter.GetParticles();
     uint32 count = pool.GetCount();
     for (uint32 i = 0; i < count; ++i)
     {
-        TEVector2 p(origin.x + pool.PosX[i], origin.y - pool.PosY[i]);
-        uint32 col =
-            TimeGUI::ColorConvertFloat4ToU32(TEVector4(pool.ColorR[i], pool.ColorG[i], pool.ColorB[i], pool.ColorA[i]));
-        float32 rad = pool.Size[i] * 0.5f;
+        TEVector2 p(origin.x + pool.PosX[i] * m_PreviewZoom, origin.y - pool.PosY[i] * m_PreviewZoom);
+        float32 rad = pool.Size[i] * 0.5f * m_PreviewZoom;
         if (rad < 1.0f)
             rad = 1.0f;
-        dl.AddCircleFilled(p, rad, col, 12);
+
+        float32 r = pool.ColorR[i];
+        float32 g = pool.ColorG[i];
+        float32 b = pool.ColorB[i];
+        float32 a = pool.ColorA[i];
+
+        // 1. Soft outer glow halo
+        uint32 haloCol = TimeGUI::ColorConvertFloat4ToU32(TEVector4(r, g * 0.85f, b * 0.6f, a * 0.20f));
+        dl.AddCircleFilled(p, rad * 1.48f, haloCol, 20);
+
+        // 2. Mid flame body
+        uint32 bodyCol = TimeGUI::ColorConvertFloat4ToU32(TEVector4(r, g, b, a * 0.62f));
+        dl.AddCircleFilled(p, rad, bodyCol, 20);
+
+        // 3. Hot luminous inner core
+        float32 cr = r + (1.0f - r) * 0.55f;
+        float32 cg = g + (1.0f - g) * 0.45f;
+        float32 cb = b + (1.0f - b) * 0.35f;
+        uint32 coreCol = TimeGUI::ColorConvertFloat4ToU32(TEVector4(cr, cg, cb, a * 0.85f));
+        dl.AddCircleFilled(p, rad * 0.52f, coreCol, 16);
     }
 
     // Emitter nozzle marker
-    dl.AddCircle(origin, 5.0f, 0xFFFF7675, 16, 1.5f);
+    dl.AddCircle(origin, 5.0f * m_PreviewZoom, 0xFFFF7675, 16, 1.5f);
+    dl.PopClipRect();
 
-    TimeGUI::Dummy(TEVector2(w, h));
     TEString stats = "Active Particles: " + TEString::FromInt(static_cast<int32>(count)) + " / " +
-                     TEString::FromInt(static_cast<int32>(pool.GetCapacity()));
+                     TEString::FromInt(static_cast<int32>(pool.GetCapacity())) + "   |   Zoom: " +
+                     TEString::FromFloat(m_PreviewZoom) + "x (Scroll)";
     TimeGUI::Text(stats.c_str());
 }
 
@@ -147,6 +181,7 @@ bool ParticleFXAssetEditor::SaveSource(EditorTab &tab, const TEString &source)
     TEString name = tab.AssetPath.GetStem();
     TEString content;
     content += "ParticleFX: " + name + "\n";
+    content += "BlendMode: " + TEString::FromInt(static_cast<int32>(cfg.BlendMode)) + "\n";
     content += "MaxParticles: " + TEString::FromInt(static_cast<int32>(m_Emitter.GetParticles().GetCapacity())) + "\n";
     content += "SpawnRate: " + TEString::FromFloat(cfg.SpawnRate) + "\n";
     content += "LifetimeMin: " + TEString::FromFloat(cfg.LifetimeMin) + "\n";
@@ -157,8 +192,31 @@ bool ParticleFXAssetEditor::SaveSource(EditorTab &tab, const TEString &source)
     content += "InitialVelocity: " + TEString::FromFloat(cfg.InitialVelocity.x) + " " +
                TEString::FromFloat(cfg.InitialVelocity.y) + "\n";
     content += "VelocitySpread: " + TEString::FromFloat(cfg.VelocitySpread) + "\n";
+    content += "Drag: " + TEString::FromFloat(cfg.Drag) + "\n";
+    auto cs = cfg.ColorStart.GetValue();
+    auto ce = cfg.ColorEnd.GetValue();
+    content += "ColorStart: " + TEString::FromFloat(cs.r) + " " + TEString::FromFloat(cs.g) + " " +
+               TEString::FromFloat(cs.b) + " " + TEString::FromFloat(cs.a) + "\n";
+    content += "ColorEnd: " + TEString::FromFloat(ce.r) + " " + TEString::FromFloat(ce.g) + " " +
+               TEString::FromFloat(ce.b) + " " + TEString::FromFloat(ce.a) + "\n";
+    for (size_t i = 0; i < cfg.ModulePaths.Num(); ++i)
+        content += "Module: " + cfg.ModulePaths[i] + "\n";
+    if (!cfg.ParamCollectionPath.IsEmpty())
+        content += "ParamCollection: " + cfg.ParamCollectionPath + "\n";
+    if (!cfg.SubEmitterOnDeathPath.IsEmpty())
+    {
+        content += "SubEmitterOnDeath: " + cfg.SubEmitterOnDeathPath + "\n";
+        content += "SubEmitterOnDeathBurst: " + TEString::FromInt(cfg.SubEmitterOnDeathBurst) + "\n";
+    }
+    if (!cfg.SubEmitterOnCollisionPath.IsEmpty())
+    {
+        content += "SubEmitterOnCollision: " + cfg.SubEmitterOnCollisionPath + "\n";
+        content += "SubEmitterOnCollisionBurst: " + TEString::FromInt(cfg.SubEmitterOnCollisionBurst) + "\n";
+    }
     content += "---TSCRIPT---\n";
     content += source;
+    m_Emitter.GetConfig().TScriptSource = source;
+    m_Emitter.CompileScripts();
     return TEFileSystem::WriteAllText(tab.AssetPath, content);
 }
 
@@ -170,6 +228,11 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
     auto &cfg = m_Emitter.GetConfig();
     TimeGUI::Text("Emitter Parameters");
     TimeGUI::Separator();
+
+    const char *blendModes[] = {"Alpha", "Additive", "Multiply", "Premultiplied"};
+    int blendIdx = static_cast<int>(cfg.BlendMode);
+    if (TimeGUI::Combo("Blend Mode", &blendIdx, blendModes, 4))
+        cfg.BlendMode = static_cast<EParticleBlendMode>(blendIdx);
 
     TimeGUI::DragFloat("Spawn Rate", &cfg.SpawnRate, 1.0f, 0.0f, 2000.0f);
     TimeGUI::DragFloat("Lifetime Min", &cfg.LifetimeMin, 0.05f, 0.05f, 10.0f);
@@ -203,6 +266,23 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
     {
         TimeGUI::DragFloat("Floor Y", &cfg.CollisionFloorY, 1.0f);
         TimeGUI::SliderFloat("Restitution", &cfg.Restitution, 0.0f, 1.0f);
+    }
+
+    TimeGUI::Separator();
+    TimeGUI::Text("Modules & Chaining");
+    if (!cfg.ParamCollectionPath.IsEmpty())
+        TimeGUI::Text(("ParamCollection: " + cfg.ParamCollectionPath).c_str());
+    for (size_t i = 0; i < cfg.ModulePaths.Num(); ++i)
+        TimeGUI::Text(("Module: " + cfg.ModulePaths[i]).c_str());
+    if (!cfg.SubEmitterOnDeathPath.IsEmpty())
+    {
+        TimeGUI::Text(("OnDeath SubEmitter: " + cfg.SubEmitterOnDeathPath).c_str());
+        TimeGUI::DragInt("OnDeath Burst", &cfg.SubEmitterOnDeathBurst, 1, 0, 32);
+    }
+    if (!cfg.SubEmitterOnCollisionPath.IsEmpty())
+    {
+        TimeGUI::Text(("OnCollision SubEmitter: " + cfg.SubEmitterOnCollisionPath).c_str());
+        TimeGUI::DragInt("OnCollision Burst", &cfg.SubEmitterOnCollisionBurst, 1, 0, 32);
     }
 }
 
