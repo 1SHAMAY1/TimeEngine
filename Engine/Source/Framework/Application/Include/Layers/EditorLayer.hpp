@@ -149,6 +149,8 @@ private:
     TERef<Scene> m_ActiveScene;
     TERef<Scene> m_EditorScene;
     TERef<Scene> m_RuntimeScene;
+    TERef<Scene> m_RetiredRuntimeScene;
+    int32 m_RetiredSceneFrames = 0;
     TESet<Entity> m_SelectedEntities;
 
     // Gizmo

@@ -231,6 +231,13 @@ void EditorLayer::OnDetach()
 
 void EditorLayer::OnUpdate(Timestep ts)
 {
+    if (m_RetiredRuntimeScene)
+    {
+        if (m_RetiredSceneFrames > 0)
+            --m_RetiredSceneFrames;
+        else
+            m_RetiredRuntimeScene.reset();
+    }
     if (m_PendingSceneStop)
     {
         m_PendingSceneStop = false;
@@ -883,6 +890,10 @@ void EditorLayer::ExecuteSceneStop()
         EditorSaveManager::UnregisterSavable(m_RuntimeScene);
         m_ActiveScene = m_EditorScene;
         SceneManager::Get().SetActiveScene(m_ActiveScene);
+        // Keep the stopped runtime scene alive for 2 frames so the Dedicated Render Thread
+        // finishes rendering any in-flight RenderWorld read frame that references its components.
+        m_RetiredRuntimeScene = m_RuntimeScene;
+        m_RetiredSceneFrames = 2;
         m_RuntimeScene.reset();
         if (m_EditorScene)
         {
