@@ -56,6 +56,7 @@ public:
     void OnRuntimeStop();
     void OnUpdateRuntime(float dt);
     void OnUpdateEditor(float dt);
+    void ExtractRenderFrame(uint32_t viewportWidth, uint32_t viewportHeight);
     void OnRenderRuntime(class Renderer2D *renderer, uint32_t viewportWidth, uint32_t viewportHeight);
 
     bool IsRuntimeRunning() const { return m_IsRuntimeRunning; }
@@ -86,6 +87,8 @@ private:
     EntityManager m_EntityManager;
     SystemScheduler m_SystemScheduler;
     RenderWorld m_RenderWorld;
+    TEMatrix4 m_ExtractedViewProjection = TEMatrix4(1.0f);
+    bool m_HasExtractedFrame = false;
     TERef<PhysicsWorld> m_PhysicsWorld;
     TERef<NetworkManager> m_NetworkManager;
     TEScope<TScriptInstance> m_SceneScriptInstance;

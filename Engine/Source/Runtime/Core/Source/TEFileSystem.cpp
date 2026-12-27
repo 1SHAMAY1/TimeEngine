@@ -76,6 +76,15 @@ bool TEFileSystem::CopyFile(const TEString &from, const TEString &to, bool overw
     return fs::copy_file(fs::path(from.c_str()), dst, options, ec);
 }
 
+bool TEFileSystem::Rename(const TEString &from, const TEString &to)
+{
+    if (from.IsEmpty() || to.IsEmpty())
+        return false;
+    std::error_code ec;
+    fs::rename(fs::path(from.c_str()), fs::path(to.c_str()), ec);
+    return !ec;
+}
+
 uint64_t TEFileSystem::FileSize(const TEString &path)
 {
     if (path.IsEmpty())

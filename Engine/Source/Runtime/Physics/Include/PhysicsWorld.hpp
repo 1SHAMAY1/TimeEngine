@@ -48,6 +48,8 @@ struct RigidBody
     }
 };
 
+using PhysicsCollisionCallback = void (*)(uint32 entityA, uint32 entityB, const TEVector2 &normal, void *userData);
+
 class TE_API PhysicsWorld
 {
 public:
@@ -116,6 +118,17 @@ public:
     bool Raycast(const TEVector2 &start, const TEVector2 &direction, float maxDistance, TEVector2 &hitPoint,
                  TEVector2 &hitNormal, float &fraction, uint32_t &hitEntityID);
 
+    // Lightweight backend-agnostic particle / raw body API (zero RigidBody string overhead, world meters)
+    void SetCollisionBeginCallback(PhysicsCollisionCallback callback, void *userData);
+    uint32 AddChainColliderBody(const TEVector2 &position, const TEArray<TEVector2> &points, float restitution = 0.2f,
+                                float friction = 0.3f);
+    uint32 AddForceFieldPoint(const TEVector2 &position, int type, float strength, float radius);
+    uint32 AddCircleParticleBody(const TEVector2 &position, const TEVector2 &velocity, float radius, float mass,
+                                 float linearDamping, float restitution, float friction);
+    bool GetRawBodyState(uint32 bodyID, TEVector2 &outPosition, TEVector2 &outVelocity) const;
+    void SetRawBodyVelocity(uint32 bodyID, const TEVector2 &velocity);
+    void RemoveRawBody(uint32 bodyID);
+
     TESpatialHitResult SweepLine(const TEVector2 &start, const TEVector2 &end);
     TEArray<TESpatialHitResult> MultiSweepLine(const TEVector2 &start, const TEVector2 &end);
 
@@ -140,6 +153,8 @@ private:
     TEMap<uint64, uint32> m_EntityToVelox;
     TEVector2 m_Gravity = {0.0f, -9.81f};
     void *m_VeloxWorld = nullptr;
+    PhysicsCollisionCallback m_CollisionBeginCallback = nullptr;
+    void *m_CollisionBeginUserData = nullptr;
 
     void ResolveCollisions();
 };

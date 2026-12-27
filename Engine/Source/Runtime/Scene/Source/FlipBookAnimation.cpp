@@ -60,32 +60,24 @@ const FlipBookFrame *FlipBookAnimation::GetFrameAtTime(float32 time) const
 
 bool FlipBookAnimation::SaveToFile(const FlipBookAnimation &asset, const TEString &filePath)
 {
-    TEString json = "{\n";
-    json += "  \"FlipBookAnimation\": {\n";
-    json += "    \"Name\": \"" + asset.Name + "\",\n";
-    json += "    \"LoopMode\": " + TEString::FromInt(TECast<int32>(asset.LoopMode)) + ",\n";
-    json += "    \"FPS\": " + TEString::FromFloat(asset.FramesPerSecond) + ",\n";
-    json += "    \"Frames\": [\n";
+    TEString content = "FlipBookAnimation: " + (asset.Name.IsEmpty() ? filePath.GetStem() : asset.Name) + "\n";
+    content += "LoopMode: " + TEString::FromInt(TECast<int32>(asset.LoopMode)) + "\n";
+    content += "FPS: " + TEString::FromFloat(asset.FramesPerSecond, 4) + "\n";
+    content += "FrameCount: " + TEString::FromInt(TECast<int32>(asset.Frames.Size())) + "\n";
 
     for (size_t i = 0; i < asset.Frames.Size(); ++i)
     {
         const auto &f = asset.Frames[i];
-        json += "      {\n";
-        json += "        \"TexturePath\": \"" + f.TexturePath + "\",\n";
-        json += "        \"Duration\": " + TEString::FromFloat(f.Duration) + ",\n";
-        json +=
-            "        \"UVMin\": [" + TEString::FromFloat(f.UVRect.x) + ", " + TEString::FromFloat(f.UVRect.y) + "],\n";
-        json +=
-            "        \"UVMax\": [" + TEString::FromFloat(f.UVRect.z) + ", " + TEString::FromFloat(f.UVRect.w) + "],\n";
-        json += "        \"EventTrigger\": \"" + f.EventTrigger + "\"\n";
-        json += (i + 1 < asset.Frames.Size()) ? "      },\n" : "      }\n";
+        content += "Frame: " + TEString::FromFloat(f.UVRect.x, 6) + " " + TEString::FromFloat(f.UVRect.y, 6) + " " +
+                   TEString::FromFloat(f.UVRect.z, 6) + " " + TEString::FromFloat(f.UVRect.w, 6) + " " +
+                   TEString::FromFloat(f.Duration, 6) + " " + f.TexturePath + "\n";
+        if (!f.EventTrigger.IsEmpty())
+        {
+            content += "FrameEvent: " + TEString::FromInt(TECast<int32>(i)) + " " + f.EventTrigger + "\n";
+        }
     }
 
-    json += "    ]\n";
-    json += "  }\n";
-    json += "}\n";
-
-    return TEFileSystem::WriteAllText(filePath, json);
+    return TEFileSystem::WriteAllText(filePath, content);
 }
 
 static TEString ExtractJsonStringValue(const TEString &block, const TEString &key)
@@ -162,6 +154,71 @@ bool FlipBookAnimation::LoadFromFile(FlipBookAnimation &outAsset, const TEString
 
     outAsset.Frames.Clear();
     outAsset.Name = filePath.GetStem();
+
+    if (!content.Trim().StartsWith("{"))
+    {
+        TEFileSystem::ForEachLine(filePath,
+                                  [&](const TEString &rawLine)
+                                  {
+                                      TEString line = rawLine.Trim();
+                                      if (line.IsEmpty() || line.StartsWith("#"))
+                                          return true;
+                                      if (line.StartsWith("FlipBookAnimation: "))
+                                      {
+                                          TEString val = line.Mid(19).Trim();
+                                          if (!val.IsEmpty())
+                                              outAsset.Name = val;
+                                      }
+                                      else if (line.StartsWith("FlipBook: "))
+                                      {
+                                          TEString val = line.Mid(10).Trim();
+                                          if (!val.IsEmpty())
+                                              outAsset.Name = val;
+                                      }
+                                      else if (line.StartsWith("LoopMode: "))
+                                      {
+                                          int32 modeInt = Clamp(line.Mid(10).Trim().ToInt(), 0, 2);
+                                          outAsset.LoopMode = TECast<FlipBookLoopMode>(modeInt);
+                                      }
+                                      else if (line.StartsWith("FPS: "))
+                                      {
+                                          float32 fps = line.Mid(5).Trim().ToFloat();
+                                          if (fps > 0.0f)
+                                              outAsset.FramesPerSecond = fps;
+                                      }
+                                      else if (line.StartsWith("Frame: "))
+                                      {
+                                          auto parts = line.Mid(7).Trim().Split(" ");
+                                          if (parts.Num() >= 6)
+                                          {
+                                              FlipBookFrame fr;
+                                              fr.UVRect = TEVector4(parts[0].ToFloat(), parts[1].ToFloat(),
+                                                                    parts[2].ToFloat(), parts[3].ToFloat());
+                                              float32 dur = parts[4].ToFloat();
+                                              fr.Duration = (dur > 0.0f) ? dur : (1.0f / Max(1.0f, outAsset.FramesPerSecond));
+                                              TEString texPath = parts[5];
+                                              for (size_t k = 6; k < parts.Num(); ++k)
+                                                  texPath += " " + parts[k];
+                                              fr.TexturePath = texPath;
+                                              outAsset.Frames.Add(fr);
+                                          }
+                                      }
+                                      else if (line.StartsWith("FrameEvent: "))
+                                      {
+                                          TEString rest = line.Mid(12).Trim();
+                                          int32 sp = rest.Find(" ");
+                                          if (sp > 0)
+                                          {
+                                              int32 idx = rest.Left(sp).ToInt();
+                                              if (idx >= 0 && TECast<size_t>(idx) < outAsset.Frames.Size())
+                                                  outAsset.Frames[TECast<size_t>(idx)].EventTrigger =
+                                                      rest.Mid(sp + 1).Trim();
+                                          }
+                                      }
+                                      return true;
+                                  });
+        return true;
+    }
 
     int32 framesKey = content.Find("\"Frames\"");
     TEString header = (framesKey >= 0) ? content.Mid(0, TECast<size_t>(framesKey)) : content;

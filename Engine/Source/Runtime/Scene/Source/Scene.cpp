@@ -554,13 +554,11 @@ void Scene::OnUpdateEditor(float dt)
     ComponentRegistry::Get().TickComponents(m_EntityManager, dt, true);
 }
 
-void Scene::OnRenderRuntime(Renderer2D *renderer, uint32_t viewportWidth, uint32_t viewportHeight)
+void Scene::ExtractRenderFrame(uint32_t viewportWidth, uint32_t viewportHeight)
 {
-    TE_PROFILE_CATEGORY("Render", "Scene::OnRenderRuntime");
-    if (!renderer)
-        return;
+    TE_PROFILE_CATEGORY("Render", "Scene::ExtractRenderFrame");
 
-    // 1. Resolve View-Projection Matrix from Primary Camera or Center-Origin Fallback
+    // 1. Resolve View-Projection Matrix from Primary Camera or Center-Origin Fallback on MainThread
     TEMatrix4 viewProjection(1.0f);
     bool foundCamera = false;
 
@@ -595,11 +593,25 @@ void Scene::OnRenderRuntime(Renderer2D *renderer, uint32_t viewportWidth, uint32
         viewProjection = TEMatrix4::Ortho(-halfW, halfW, -halfH, halfH, -1.0f, 1.0f);
     }
 
-    // 2. Extract into double-buffered RenderWorld, swap, and submit
+    // 2. Extract into double-buffered RenderWorld and swap so RenderThread only reads an immutable snapshot
+    m_ExtractedViewProjection = viewProjection;
     m_RenderWorld.ExtractFrom(m_EntityManager);
     m_RenderWorld.SwapBuffers();
+    m_HasExtractedFrame = true;
+}
 
-    renderer->BeginFrame(viewProjection);
+void Scene::OnRenderRuntime(Renderer2D *renderer, uint32_t viewportWidth, uint32_t viewportHeight)
+{
+    TE_PROFILE_CATEGORY("Render", "Scene::OnRenderRuntime");
+    if (!renderer)
+        return;
+
+    if (!m_HasExtractedFrame)
+    {
+        ExtractRenderFrame(viewportWidth, viewportHeight);
+    }
+
+    renderer->BeginFrame(m_ExtractedViewProjection);
     renderer->SubmitRenderWorld(m_RenderWorld.GetReadFrame());
     renderer->EndFrame();
     renderer->Flush();
