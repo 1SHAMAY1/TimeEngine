@@ -93,7 +93,6 @@ IncludeDir["Engine_VCS"]          = wksRoot .. "/Engine/Source/Framework/VCS/Inc
 IncludeDir["ThirdParty_Logger"]   = wksRoot .. "/ThirdParty/Customizable_Logger/Include"
 IncludeDir["ThirdParty_GLFW"]     = wksRoot .. "/ThirdParty/GLFW/glfw/include"
 IncludeDir["ThirdParty_GLAD"]     = wksRoot .. "/ThirdParty/GLAD/include"
-IncludeDir["ThirdParty_ImGui"]    = wksRoot .. "/ThirdParty/IMGUI/ImGui"
 IncludeDir["ThirdParty_GLM"]      = wksRoot .. "/ThirdParty/GLM"
 IncludeDir["ThirdParty_stb"]      = wksRoot .. "/ThirdParty/stb_image"
 IncludeDir["ThirdParty_Velox"]    = wksRoot .. "/ThirdParty/Velox/include"

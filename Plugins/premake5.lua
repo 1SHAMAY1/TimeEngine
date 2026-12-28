@@ -130,22 +130,18 @@ for _, pluginDescriptor in ipairs(allPlugins) do
             "%{IncludeDir.Engine_Gameplay}",
             "%{IncludeDir.Engine_App}",
             "%{IncludeDir.ThirdParty_Logger}",
-            "%{IncludeDir.ThirdParty_ImGui}",
             "%{IncludeDir.ThirdParty_GLM}",
             "%{IncludeDir.ThirdParty_GLFW}",
             "%{IncludeDir.ThirdParty_GLAD}",
             "%{IncludeDir.ThirdParty_Velox}",
-            "%{IncludeDir.ThirdParty_ForgeUI}"
         }
 
         externalincludedirs {
             "%{IncludeDir.ThirdParty_Logger}",
-            "%{IncludeDir.ThirdParty_ImGui}",
             "%{IncludeDir.ThirdParty_GLM}",
             "%{IncludeDir.ThirdParty_GLFW}",
             "%{IncludeDir.ThirdParty_GLAD}",
             "%{IncludeDir.ThirdParty_Velox}",
-            "%{IncludeDir.ThirdParty_ForgeUI}"
         }
 
         filter "action:vs*"
@@ -295,22 +291,18 @@ if userProjectDir and userProjectDir ~= "" and os.isdir(userProjectDir .. "/Sour
             "%{IncludeDir.Engine_Gameplay}",
             "%{IncludeDir.Engine_App}",
             "%{IncludeDir.ThirdParty_Logger}",
-            "%{IncludeDir.ThirdParty_ImGui}",
             "%{IncludeDir.ThirdParty_GLM}",
             "%{IncludeDir.ThirdParty_GLFW}",
             "%{IncludeDir.ThirdParty_GLAD}",
             "%{IncludeDir.ThirdParty_Velox}",
-            "%{IncludeDir.ThirdParty_ForgeUI}"
         }
 
         externalincludedirs {
             "%{IncludeDir.ThirdParty_Logger}",
-            "%{IncludeDir.ThirdParty_ImGui}",
             "%{IncludeDir.ThirdParty_GLM}",
             "%{IncludeDir.ThirdParty_GLFW}",
             "%{IncludeDir.ThirdParty_GLAD}",
             "%{IncludeDir.ThirdParty_Velox}",
-            "%{IncludeDir.ThirdParty_ForgeUI}"
         }
 
         filter "action:vs*"

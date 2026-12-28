@@ -9,7 +9,6 @@ set "SCRIPT_DIR=%ROOT_DIR%\Scripts\Windows\Clang"
 :: ========== Parse CLI Arguments ==========
 set "BUILD_CONFIG=Debug"
 set "GRAPHICS_API=all"
-set "UI_BACKEND=all"
 
 :parse_args
 if "%~1"=="" goto :args_done
@@ -47,14 +46,12 @@ if /i "!ARG:~0,15!"=="--graphics-api=" (
 
 if /i "!ARG!"=="--ui-backend" (
     if not "%~2"=="" (
-        set "UI_BACKEND=%~2"
         shift
     )
     shift
     goto :parse_args
 )
 if /i "!ARG:~0,13!"=="--ui-backend=" (
-    set "UI_BACKEND=!ARG:~13!"
     shift
     goto :parse_args
 )
@@ -66,8 +63,6 @@ if /i "!ARG!"=="vulkan" set "GRAPHICS_API=vulkan"
 if /i "!ARG!"=="opengles" set "GRAPHICS_API=opengles"
 if /i "!ARG!"=="metal" set "GRAPHICS_API=metal"
 if /i "!ARG!"=="all" set "GRAPHICS_API=all"
-if /i "!ARG!"=="imgui" set "UI_BACKEND=imgui"
-if /i "!ARG!"=="forgeui" set "UI_BACKEND=forgeui"
 
 shift
 goto :parse_args
@@ -78,7 +73,6 @@ if /i not "%BUILD_CONFIG%"=="Debug" set "CMAKE_CONFIG=Release"
 
 title Rebuilding TimeEngine (ClangCL %BUILD_CONFIG%)
 echo [=== Rebuilding TimeEngine: Full Clean + CMake + Premake + Rebuild (ClangCL %BUILD_CONFIG%) ===]
-echo [INFO] Config: %BUILD_CONFIG% ^| Graphics API: %GRAPHICS_API% ^| UI Backend: %UI_BACKEND%
 
 :: ========== Full Clean ==========
 echo [INFO] Cleaning previous build artifacts, CMake, and Visual Studio files...
@@ -233,8 +227,7 @@ set "PROJ_DIR=%ROOT_DIR%\Artifacts\Intermediate\ProjectFiles\vs2022"
 set "SLN_PATH=%PROJ_DIR%\TimeEngine.sln"
 set "STAMP_FILE=%PROJ_DIR%\.premake_flags.stamp"
 
-echo [=== Generating Visual Studio solution with Premake (Graphics API: %GRAPHICS_API%, UI Backend: %UI_BACKEND%) ===]
-"ThirdParty\Premake\Windows\premake5.exe" --graphics-api=%GRAPHICS_API% --ui-backend=%UI_BACKEND% vs2022
+"ThirdParty\Premake\Windows\premake5.exe" --graphics-api=%GRAPHICS_API% vs2022
 if !errorlevel! neq 0 (
     echo [ERROR] Premake generation failed.
     if not defined CI pause
@@ -242,7 +235,6 @@ if !errorlevel! neq 0 (
 )
 
 if not exist "%PROJ_DIR%" mkdir "%PROJ_DIR%"
-> "%STAMP_FILE%" echo graphics-api=%GRAPHICS_API%;ui-backend=%UI_BACKEND%
 
 :: ========== Full Rule Check ==========
 if exist "ThirdParty\Premake\Windows\premake5.exe" (

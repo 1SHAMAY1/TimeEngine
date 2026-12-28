@@ -28,8 +28,6 @@ project "Engine"
         buildoptions { "-fobjc-arc" }
         files {
             "Source/**.mm",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_metal.mm",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_metal.h"
         }
     filter {}
 
@@ -49,16 +47,6 @@ project "Engine"
 
         -- ThirdParty Glue
         wksRoot .. "/ThirdParty/GLAD/src/glad.c",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/*.cpp",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/*.h",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_glfw.cpp",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_glfw.h",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.cpp",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.h",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.cpp",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.h",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.cpp",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.h",
         wksRoot .. "/ThirdParty/volk/volk.c",
         wksRoot .. "/ThirdParty/md4c/src/md4c.c",
         wksRoot .. "/ThirdParty/md4c/src/md4c.h",
@@ -80,13 +68,9 @@ project "Engine"
     filter "system:not windows"
         removefiles {
             "Source/Runtime/RHI/Source/Backends/DirectX11/**",
-            "Source/Runtime/UI/Source/ImGui/ImGuiDX11Backend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIDX11Backend.*",
             "Source/Runtime/Core/Source/Platform/Windows/**",
             "Source/Runtime/Window/Source/WindowsWindow.cpp",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.cpp",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.h",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_win32.cpp",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_win32.h"
         }
     filter {}
 
@@ -101,7 +85,7 @@ project "Engine"
         removefiles {
             "Source/Runtime/Core/Source/Platform/Mac/**",
             "Source/Runtime/RHI/Source/Backends/Metal/**",
-            "Source/Runtime/UI/Source/ImGui/ImGuiMetalBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIMetalBackend.*",
             "Source/**.mm",
             "Source/Runtime/Window/Source/MacWindow.cpp"
         }
@@ -111,11 +95,9 @@ project "Engine"
         removefiles {
             "Source/Runtime/RHI/Source/Backends/OpenGLES/**",
             "Source/Runtime/RHI/Source/Backends/Vulkan/**",
-            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLESBackend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiVulkanBackend.*",
-            "Source/Runtime/UI/Source/ForgeUI/**",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIOpenGLESBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIVulkanBackend.*",
             wksRoot .. "/ThirdParty/volk/**",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.*"
         }
     filter {}
 
@@ -132,15 +114,12 @@ project "Engine"
             "Source/Runtime/RHI/Include/Renderer/OpenGLES/**",
             "Source/Runtime/RHI/Include/Renderer/Vulkan/**",
             "Source/Runtime/RHI/Include/Renderer/Metal/**",
-            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLBackend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLESBackend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiVulkanBackend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiMetalBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIOpenGLBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIOpenGLESBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIVulkanBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIMetalBackend.*",
             wksRoot .. "/ThirdParty/GLAD/src/glad.c",
             wksRoot .. "/ThirdParty/volk/volk.c",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.*",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.*",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_metal.*"
         }
     elseif targetAPI == "opengl" then
         defines { "TE_TARGET_API_OPENGL" }
@@ -153,17 +132,14 @@ project "Engine"
             "Source/Runtime/RHI/Include/Renderer/OpenGLES/**",
             "Source/Runtime/RHI/Include/Renderer/Vulkan/**",
             "Source/Runtime/RHI/Include/Renderer/Metal/**",
-            "Source/Runtime/UI/Source/ImGui/ImGuiDX11Backend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLESBackend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiVulkanBackend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiMetalBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIDX11Backend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIOpenGLESBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIVulkanBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIMetalBackend.*",
             wksRoot .. "/ThirdParty/volk/volk.c",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.*",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.*",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_metal.*"
         }
     elseif targetAPI == "vulkan" then
-        defines { "TE_TARGET_API_VULKAN", "IMGUI_IMPL_VULKAN_USE_VOLK" }
+        defines { "TE_TARGET_API_VULKAN" }
         removefiles {
             "Source/Runtime/RHI/Source/Backends/DirectX11/**",
             "Source/Runtime/RHI/Source/Backends/OpenGL/**",
@@ -173,14 +149,11 @@ project "Engine"
             "Source/Runtime/RHI/Include/Renderer/OpenGL/**",
             "Source/Runtime/RHI/Include/Renderer/OpenGLES/**",
             "Source/Runtime/RHI/Include/Renderer/Metal/**",
-            "Source/Runtime/UI/Source/ImGui/ImGuiDX11Backend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLBackend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLESBackend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiMetalBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIDX11Backend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIOpenGLBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIOpenGLESBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIMetalBackend.*",
             wksRoot .. "/ThirdParty/GLAD/src/glad.c",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.*",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.*",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_metal.*"
         }
     elseif targetAPI == "opengles" then
         defines { "TE_TARGET_API_OPENGLES" }
@@ -193,15 +166,12 @@ project "Engine"
             "Source/Runtime/RHI/Include/Renderer/OpenGL/**",
             "Source/Runtime/RHI/Include/Renderer/Vulkan/**",
             "Source/Runtime/RHI/Include/Renderer/Metal/**",
-            "Source/Runtime/UI/Source/ImGui/ImGuiDX11Backend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLBackend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiVulkanBackend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiMetalBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIDX11Backend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIOpenGLBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIVulkanBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIMetalBackend.*",
             wksRoot .. "/ThirdParty/GLAD/src/glad.c",
             wksRoot .. "/ThirdParty/volk/volk.c",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.*",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.*",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_metal.*"
         }
     elseif targetAPI == "metal" then
         defines { "TE_TARGET_API_METAL" }
@@ -214,15 +184,12 @@ project "Engine"
             "Source/Runtime/RHI/Include/Renderer/OpenGL/**",
             "Source/Runtime/RHI/Include/Renderer/OpenGLES/**",
             "Source/Runtime/RHI/Include/Renderer/Vulkan/**",
-            "Source/Runtime/UI/Source/ImGui/ImGuiDX11Backend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLBackend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiOpenGLESBackend.*",
-            "Source/Runtime/UI/Source/ImGui/ImGuiVulkanBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIDX11Backend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIOpenGLBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIOpenGLESBackend.*",
+            "Source/Runtime/UI/Source/ForgeUI/ForgeUIVulkanBackend.*",
             wksRoot .. "/ThirdParty/GLAD/src/glad.c",
             wksRoot .. "/ThirdParty/volk/volk.c",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_dx11.*",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.*",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_vulkan.*"
         }
     end
 
@@ -247,7 +214,6 @@ project "Engine"
         "%{IncludeDir.Engine_Gameplay}",
         "%{IncludeDir.Engine_App}",
         "%{IncludeDir.Engine_VCS}",
-        "%{IncludeDir.ThirdParty_ImGui}",
         "%{IncludeDir.ThirdParty_ForgeUI}",
         "%{IncludeDir.ThirdParty_Logger}",
         "%{IncludeDir.ThirdParty_GLFW}",
@@ -267,7 +233,6 @@ project "Engine"
     defines { "TE_HAS_OPENH264_MP4" }
 
     externalincludedirs {
-        "%{IncludeDir.ThirdParty_ImGui}",
         "%{IncludeDir.ThirdParty_ForgeUI}",
         "%{IncludeDir.ThirdParty_Logger}",
         "%{IncludeDir.ThirdParty_GLFW}",
@@ -305,25 +270,15 @@ project "Engine"
         "openh264"
     }
 
-    local uiBackend = _OPTIONS["ui-backend"] or "all"
-    if uiBackend == "imgui" then
-        defines { "TE_TARGET_UI_IMGUI" }
-        removefiles {
-            "Source/Runtime/UI/Source/ForgeUI/**"
-        }
-    elseif uiBackend == "forgeui" then
-        defines { "TE_TARGET_UI_FORGEUI" }
-        removefiles {
-            "Source/Runtime/UI/Source/ImGui/**",
-            wksRoot .. "/ThirdParty/IMGUI/ImGui/**"
-        }
-    end
-
-    filter "system:not macosx"
-        if uiBackend ~= "imgui" then
-            links { "ForgeUI" }
-            dependson { "ForgeUI" }
-        end
+    links { "ForgeUI" }
+    dependson { "ForgeUI" }
+    defines { "FORGE_HAS_MULTI_VIEWPORT=0", "FORGE_HAS_VULKAN=0" }
+    filter "system:windows"
+        defines { "FORGE_HAS_DX11=1", "FORGE_HAS_OPENGL=1" }
+    filter "system:linux"
+        defines { "FORGE_HAS_OPENGL=1" }
+    filter "system:macosx"
+        defines { "FORGE_HAS_METAL=1", "FORGE_HAS_OPENGL=1" }
     filter {}
 
 
@@ -391,7 +346,6 @@ project "Engine"
     filter {}
 
     if targetAPI == "all" or targetAPI == "opengl" then
-        defines { "IMGUI_IMPL_OPENGL_LOADER_GLAD" }
         filter "system:windows"
             links { "opengl32" }
         filter {}
@@ -399,7 +353,6 @@ project "Engine"
 
     if targetAPI == "all" or targetAPI == "opengles" then
         if targetAPI == "opengles" then
-            defines { "IMGUI_IMPL_OPENGL_ES3" }
         end
         filter "system:windows"
             includedirs { wksRoot .. "/ThirdParty/ANGLE/angle-x64/include" }

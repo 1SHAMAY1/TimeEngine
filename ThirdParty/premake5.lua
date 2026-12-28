@@ -92,11 +92,7 @@ group "ThirdParty"
         includedirs { "%{IncludeDir.ThirdParty_Logger}" }
 
     project "ForgeUI"
-        filter "system:macosx"
-            kind "None"
-        filter "system:not macosx"
-            kind "StaticLib"
-        filter {}
+        kind "StaticLib"
         language "C++"
         cppdialect "C++20"
         staticruntime "off"
@@ -110,22 +106,44 @@ group "ThirdParty"
             "ForgeUI/src/**.h"
         }
 
+        defines {
+            "FORGE_HAS_MULTI_VIEWPORT=0",
+            "FORGE_HAS_VULKAN=0"
+        }
+
+        -- Vulkan backend requires volk + precompiled SPIR-V (Option A: disabled until ForgeUI follow-up)
+        removefiles { "ForgeUI/src/Backend/ForgeBackend_Vulkan.cpp" }
+
         local gapi = _OPTIONS["graphics-api"] or "all"
-        if gapi ~= "dx11" then
-            removefiles { "ForgeUI/src/Backend/ForgeBackend_DX11.cpp" }
-        else
-            defines { "FORGE_ENABLE_DX11=1" }
-        end
 
-        if gapi ~= "vulkan" then
-            removefiles { "ForgeUI/src/Backend/ForgeBackend_Vulkan.cpp" }
-        else
-            defines { "FORGE_ENABLE_VULKAN=1" }
-        end
-
-        if gapi ~= "opengl" and gapi ~= "all" then
+        if gapi ~= "opengl" and gapi ~= "opengles" and gapi ~= "all" then
             removefiles { "ForgeUI/src/Backend/ForgeBackend_OpenGL.cpp" }
+        else
+            defines { "FORGE_HAS_OPENGL=1" }
         end
+
+        filter "system:windows"
+            systemversion "latest"
+            defines { "WIN32", "_CRT_SECURE_NO_WARNINGS" }
+            if gapi == "dx11" or gapi == "all" then
+                defines { "FORGE_HAS_DX11=1" }
+            else
+                removefiles { "ForgeUI/src/Backend/ForgeBackend_DX11.cpp" }
+            end
+
+        filter "system:not windows"
+            removefiles { "ForgeUI/src/Backend/ForgeBackend_DX11.cpp" }
+
+        filter "system:macosx"
+            if gapi == "metal" or gapi == "all" then
+                files { "ForgeUI/src/Backend/ForgeBackend_Metal.mm" }
+                defines { "FORGE_HAS_METAL=1" }
+            end
+
+        filter { "system:macosx", "files:**.mm" }
+            buildoptions { "-fobjc-arc" }
+
+        filter {}
 
         includedirs {
             "%{IncludeDir.ThirdParty_ForgeUI}",
@@ -138,10 +156,6 @@ group "ThirdParty"
             "%{IncludeDir.ThirdParty_GLAD}",
             "%{IncludeDir.ThirdParty_GLFW}"
         }
-
-        filter "system:windows"
-            systemversion "latest"
-            defines { "WIN32", "_CRT_SECURE_NO_WARNINGS" }
 
         filter "configurations:Debug"
             symbols "On"

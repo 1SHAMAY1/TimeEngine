@@ -101,15 +101,7 @@ project "TimeEditor"
     files {
         "Source/**.h",
         "Source/**.hpp",
-        "Source/**.cpp",
-
-        -- ThirdParty ImGui core & backends
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/*.cpp",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/*.h",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_glfw.cpp",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_glfw.h",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.cpp",
-        wksRoot .. "/ThirdParty/IMGUI/ImGui/backends/imgui_impl_opengl3.h"
+        "Source/**.cpp"
     }
 
     removefiles {
@@ -140,7 +132,6 @@ project "TimeEditor"
         "%{IncludeDir.Engine_Input}",
         "%{IncludeDir.Engine_Gameplay}",
         "%{IncludeDir.Engine_App}",
-        "%{IncludeDir.ThirdParty_ImGui}",
         "%{IncludeDir.ThirdParty_Logger}",
         "%{IncludeDir.ThirdParty_GLM}",
         "%{IncludeDir.ThirdParty_GLFW}",
@@ -150,7 +141,6 @@ project "TimeEditor"
     }
 
     externalincludedirs {
-        "%{IncludeDir.ThirdParty_ImGui}",
         "%{IncludeDir.ThirdParty_Logger}",
         "%{IncludeDir.ThirdParty_GLM}",
         "%{IncludeDir.ThirdParty_GLFW}",
@@ -286,8 +276,6 @@ project "TimeEngineCLI"
         "%{IncludeDir.Engine_App}",
         "%{IncludeDir.Engine_VCS}",
         "%{IncludeDir.ThirdParty_Logger}",
-        "%{IncludeDir.ThirdParty_ImGui}",
-        "%{IncludeDir.ThirdParty_ForgeUI}",
         "%{IncludeDir.ThirdParty_GLM}",
         "%{IncludeDir.ThirdParty_GLFW}",
         "%{IncludeDir.ThirdParty_Velox}"
@@ -388,8 +376,6 @@ project "AssetEditorHost"
         "%{IncludeDir.Engine_App}",
         "%{IncludeDir.Engine_VCS}",
         "%{IncludeDir.ThirdParty_Logger}",
-        "%{IncludeDir.ThirdParty_ImGui}",
-        "%{IncludeDir.ThirdParty_ForgeUI}",
         "%{IncludeDir.ThirdParty_GLM}",
         "%{IncludeDir.ThirdParty_GLFW}",
         "%{IncludeDir.ThirdParty_Velox}"

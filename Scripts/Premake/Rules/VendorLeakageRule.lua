@@ -46,7 +46,7 @@ local vendorRules = {
             "Engine/Source/Runtime/RHI/Include/Renderer/OpenGL/",
             "Engine/Source/Runtime/RHI/Include/Renderer/OpenGLES/",
             "Engine/Source/Runtime/RHI/Source/ShaderLibrary.cpp",
-            "Engine/Source/Runtime/UI/Source/ImGui/ImGuiOpenGLBackend.cpp"
+            "Engine/Source/Runtime/UI/Source/ForgeUI/ForgeUIOpenGLBackend.cpp"
         },
         msg = "OpenGL/GLAD header/symbol leaked outside OpenGL/OpenGLES renderer backend. Must use TimeEngine Renderer2D/RenderCommand abstractions."
     },
@@ -64,7 +64,7 @@ local vendorRules = {
             "Engine/Source/Runtime/RHI/Include/Renderer/OpenGLES/",
             "Engine/Source/Runtime/RHI/Include/Renderer/OpenGL/",
             "Engine/Source/Runtime/RHI/Source/ShaderLibrary.cpp",
-            "Engine/Source/Runtime/UI/Source/ImGui/ImGuiOpenGLESBackend.cpp"
+            "Engine/Source/Runtime/UI/Source/ForgeUI/ForgeUIOpenGLESBackend.cpp"
         },
         msg = "OpenGL ES header/symbol leaked outside OpenGLES renderer backend. Must use TimeEngine Renderer abstractions."
     },
@@ -77,7 +77,7 @@ local vendorRules = {
             "Engine/src/Renderer/Vulkan/", "Engine/Include/Renderer/Vulkan/",
             "Engine/Source/Runtime/RHI/Source/Backends/Vulkan/",
             "Engine/Source/Runtime/RHI/Include/Renderer/Vulkan/",
-            "Engine/Source/Runtime/UI/Source/ImGui/ImGuiVulkanBackend.cpp"
+            "Engine/Source/Runtime/UI/Source/ForgeUI/ForgeUIVulkanBackend.cpp"
         },
         msg = "Vulkan/Volk header/symbol leaked outside Vulkan renderer backend. Must use TimeEngine Renderer abstractions."
     },
@@ -93,7 +93,7 @@ local vendorRules = {
             "Engine/Source/Runtime/RHI/Source/Backends/DirectX11/",
             "Engine/Source/Runtime/RHI/Include/Renderer/DirectX11/",
             "Engine/Source/Runtime/Window/Source/WindowsWindow.cpp",
-            "Engine/Source/Runtime/UI/Source/ImGui/ImGuiDX11Backend.cpp"
+            "Engine/Source/Runtime/UI/Source/ForgeUI/ForgeUIDX11Backend.cpp"
         },
         msg = "DirectX 11 header/symbol leaked outside DirectX11 renderer backend. Must use TimeEngine Renderer abstractions."
     },
@@ -106,7 +106,7 @@ local vendorRules = {
             "Engine/src/Renderer/Metal/", "Engine/Include/Renderer/Metal/",
             "Engine/Source/Runtime/RHI/Source/Backends/Metal/",
             "Engine/Source/Runtime/RHI/Include/Renderer/Metal/",
-            "Engine/Source/Runtime/UI/Source/ImGui/ImGuiMetalBackend"
+            "Engine/Source/Runtime/UI/Source/ForgeUI/ForgeUIMetalBackend"
         },
         msg = "Metal header/symbol leaked outside Metal renderer backend. Must use TimeEngine Renderer abstractions."
     },
@@ -143,6 +143,7 @@ local vendorRules = {
         allowedPaths = {
             "Engine/src/UI/ForgeUI", "Engine/src/UI/ForgeUIBackend.cpp",
             "Engine/Source/Runtime/UI/Source/ForgeUI", "Engine/Source/Runtime/UI/Source/UI/ForgeUI",
+            "Engine/Source/Runtime/UI/Source/UIEngine.cpp", "Engine/Source/Runtime/UI/Source/TimeGUI.cpp",
             "Engine/Source/Runtime/UI/Source/UIAPI.cpp", "Engine/Source/Runtime/UI/Include/UIBackendType.hpp",
             "Engine/Source/Runtime/UI/Include/UIAPI.hpp"
         },

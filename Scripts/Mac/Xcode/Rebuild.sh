@@ -11,7 +11,7 @@ pause_if_interactive() {
 }
 
 usage() {
-    echo "Usage: $(basename "$0") [Debug|Release|Dist] [--graphics-api=<api>] [--ui-backend=<backend>]"
+    echo "Usage: $(basename "$0") [Debug|Release|Dist] [--graphics-api=<api>] ["
     echo "  Config:         Debug (default), Release, Dist (case-insensitive)"
     echo "  --graphics-api: dx11 | opengl | vulkan | opengles | metal | all (default: all)"
     echo "  --ui-backend:   all (default) | imgui | forgeui"
@@ -20,7 +20,6 @@ usage() {
 XCODE_CONFIG="Debug"
 CMAKE_BUILD_TYPE="Debug"
 GRAPHICS_API="all"
-UI_BACKEND="all"
 
 for arg in "$@"; do
     arg_lower="$(printf '%s' "$arg" | tr '[:upper:]' '[:lower:]')"
@@ -47,11 +46,8 @@ for arg in "$@"; do
         dx11|opengl|vulkan|opengles|metal|all)
             GRAPHICS_API="$arg_lower"
             ;;
-        --ui-backend=*)
-            UI_BACKEND="${arg_lower#*=}"
             ;;
         imgui|forgeui)
-            UI_BACKEND="$arg_lower"
             ;;
         *)
             echo "[ERROR] Unknown argument: $arg"
@@ -72,17 +68,14 @@ case "$GRAPHICS_API" in
         ;;
 esac
 
-case "$UI_BACKEND" in
     all|imgui|forgeui) ;;
     *)
-        echo "[ERROR] Invalid --ui-backend value: $UI_BACKEND"
         usage
         pause_if_interactive "Press Enter to exit..."
         exit 1
         ;;
 esac
 
-echo "[=== Rebuilding TimeEngine (Mac Xcode | Config: $XCODE_CONFIG | Graphics: $GRAPHICS_API | UI: $UI_BACKEND) ===]"
 
 # Locate premake5 upfront
 PREMAKE_BIN=""
@@ -156,15 +149,12 @@ cd "$ROOT_DIR"
 XCODE_DIR="$ROOT_DIR/Artifacts/Intermediate/ProjectFiles/xcode4"
 STAMP_FILE="$XCODE_DIR/.premake_args.stamp"
 
-echo "[INFO] Generating Xcode workspace with Premake (Graphics API: $GRAPHICS_API, UI Backend: $UI_BACKEND)..."
-"$PREMAKE_BIN" --graphics-api="$GRAPHICS_API" --ui-backend="$UI_BACKEND" xcode4 --file="$ROOT_DIR/Premake5.lua"
 if [ $? -ne 0 ]; then
     echo "[ERROR] Premake generation failed."
     pause_if_interactive "Press Enter to exit..."
     exit 1
 fi
 mkdir -p "$XCODE_DIR"
-printf '%s\n' "graphics-api=$GRAPHICS_API|ui-backend=$UI_BACKEND" > "$STAMP_FILE"
 
 WORKSPACE_FILE="$(find "$XCODE_DIR" -maxdepth 1 -name "*.xcworkspace" | head -n 1)"
 if [ -z "$WORKSPACE_FILE" ]; then

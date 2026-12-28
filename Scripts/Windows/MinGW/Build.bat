@@ -10,7 +10,6 @@ set "SCRIPT_DIR=%ROOT_DIR%\Scripts\Windows\MinGW"
 set "BUILD_CONFIG=Debug"
 set "MAKE_CONFIG=debug"
 set "GRAPHICS_API=all"
-set "UI_BACKEND=all"
 
 :parse_args
 if "%~1"=="" goto :args_done
@@ -51,14 +50,12 @@ if /i "!ARG:~0,15!"=="--graphics-api=" (
 
 if /i "!ARG!"=="--ui-backend" (
     if not "%~2"=="" (
-        set "UI_BACKEND=%~2"
         shift
     )
     shift
     goto :parse_args
 )
 if /i "!ARG:~0,13!"=="--ui-backend=" (
-    set "UI_BACKEND=!ARG:~13!"
     shift
     goto :parse_args
 )
@@ -70,8 +67,6 @@ if /i "!ARG!"=="vulkan" set "GRAPHICS_API=vulkan"
 if /i "!ARG!"=="opengles" set "GRAPHICS_API=opengles"
 if /i "!ARG!"=="metal" set "GRAPHICS_API=metal"
 if /i "!ARG!"=="all" set "GRAPHICS_API=all"
-if /i "!ARG!"=="imgui" set "UI_BACKEND=imgui"
-if /i "!ARG!"=="forgeui" set "UI_BACKEND=forgeui"
 
 shift
 goto :parse_args
@@ -82,7 +77,6 @@ if /i not "%BUILD_CONFIG%"=="Debug" set "CMAKE_CONFIG=Release"
 
 title Building TimeEngine (MinGW %BUILD_CONFIG%)
 echo [=== Building TimeEngine: Incremental (MinGW %BUILD_CONFIG%) ===]
-echo [INFO] Config: %BUILD_CONFIG% ^| Graphics API: %GRAPHICS_API% ^| UI Backend: %UI_BACKEND%
 
 :: ========== Locate MinGW / MSYS2 / GCC dynamically via PATH, Environment & Drives ==========
 set "GCC_PATH="
@@ -217,7 +211,6 @@ if "!NEED_GLFW!"=="1" (
 :: ========== Incremental Premake Check ==========
 set "MAKEFILE_DIR=%ROOT_DIR%\Artifacts\Intermediate\ProjectFiles\gmake2"
 set "STAMP_FILE=%MAKEFILE_DIR%\.premake_flags.stamp"
-set "EXPECTED_STAMP=graphics-api=%GRAPHICS_API%;ui-backend=%UI_BACKEND%"
 set "NEED_PREMAKE=0"
 set "PREMAKE_REASON="
 
@@ -294,7 +287,7 @@ if "!NEED_PREMAKE!"=="0" (
 
 if "!NEED_PREMAKE!"=="1" (
     echo [=== Regenerating Makefiles with Premake - !PREMAKE_REASON! ===]
-    "ThirdParty\Premake\Windows\premake5.exe" --graphics-api=%GRAPHICS_API% --ui-backend=%UI_BACKEND% gmake2
+    "ThirdParty\Premake\Windows\premake5.exe" --graphics-api=%GRAPHICS_API% gmake2
     if !errorlevel! neq 0 (
         echo [ERROR] Premake generation failed.
         if not defined CI pause

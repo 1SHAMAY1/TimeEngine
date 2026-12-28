@@ -19,7 +19,6 @@ CONFIG_DISPLAY="Debug"
 MAKE_CONFIG="debug"
 CMAKE_BUILD_TYPE="Debug"
 GRAPHICS_API="all"
-UI_BACKEND="all"
 
 for arg in "$@"; do
     arg_lower="$(echo "$arg" | tr '[:upper:]' '[:lower:]')"
@@ -45,19 +44,16 @@ for arg in "$@"; do
         dx11|opengl|vulkan|opengles|metal|all)
             GRAPHICS_API="$arg_lower"
             ;;
-        --ui-backend=*)
-            UI_BACKEND="${arg_lower#*=}"
             ;;
         imgui|forgeui)
-            UI_BACKEND="$arg_lower"
             ;;
         -h|--help)
-            echo "Usage: $0 [Debug|Release|Dist] [--graphics-api=<dx11|opengl|vulkan|opengles|metal|all>] [--ui-backend=<all|imgui|forgeui>]"
+            echo "Usage: $0 [Debug|Release|Dist] [--graphics-api=<dx11|opengl|vulkan|opengles|metal|all>] ["
             exit 0
             ;;
         *)
             echo "[ERROR] Unknown argument: $arg"
-            echo "Usage: $0 [Debug|Release|Dist] [--graphics-api=<dx11|opengl|vulkan|opengles|metal|all>] [--ui-backend=<all|imgui|forgeui>]"
+            echo "Usage: $0 [Debug|Release|Dist] [--graphics-api=<dx11|opengl|vulkan|opengles|metal|all>] ["
             pause_if_interactive "Press Enter to exit..."
             exit 1
             ;;
@@ -73,17 +69,14 @@ case "$GRAPHICS_API" in
         ;;
 esac
 
-case "$UI_BACKEND" in
     all|imgui|forgeui) ;;
     *)
-        echo "[ERROR] Invalid --ui-backend value: $UI_BACKEND (expected: all, imgui, forgeui)"
         pause_if_interactive "Press Enter to exit..."
         exit 1
         ;;
 esac
 
 echo "[=== Rebuilding TimeEngine: Full Clean + CMake + Premake + Build (Linux Clang $CONFIG_DISPLAY) ===]"
-echo "[INFO] Compiler: CC=$CC_BIN CXX=$CXX_BIN | Graphics API: $GRAPHICS_API | UI Backend: $UI_BACKEND"
 
 # 1. Full Clean
 echo "[🧹 Cleaning previous build artifacts, CMake, and project files...]"
@@ -141,7 +134,6 @@ if [ $? -ne 0 ]; then
 fi
 
 # 4. Locate Premake5 & Generate Makefiles
-echo "[≡ Generating Makefiles with Premake (Graphics API: $GRAPHICS_API, UI Backend: $UI_BACKEND)...]"
 cd "$ROOT_DIR" || exit 1
 
 PREMAKE_BIN=""
@@ -170,7 +162,6 @@ if [ -z "$PREMAKE_BIN" ]; then
     exit 1
 fi
 
-"$PREMAKE_BIN" --graphics-api="$GRAPHICS_API" --ui-backend="$UI_BACKEND" gmake2 --file="$ROOT_DIR/Premake5.lua"
 if [ $? -ne 0 ]; then
     echo "[✖ Premake generation failed.]"
     pause_if_interactive "Press Enter to exit..."
@@ -178,7 +169,6 @@ if [ $? -ne 0 ]; then
 fi
 
 mkdir -p "$MAKEFILE_DIR"
-printf '%s\n' "graphics-api=${GRAPHICS_API};ui-backend=${UI_BACKEND}" > "$MAKEFILE_DIR/.premake_flags"
 
 # 5. Full Rule Check
 echo "[INFO] Running full architecture and code safety rule check..."

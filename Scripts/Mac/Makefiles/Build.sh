@@ -11,7 +11,7 @@ pause_if_interactive() {
 }
 
 usage() {
-    echo "Usage: $(basename "$0") [Debug|Release|Dist] [--graphics-api=<api>] [--ui-backend=<backend>]"
+    echo "Usage: $(basename "$0") [Debug|Release|Dist] [--graphics-api=<api>] ["
     echo "  Config:         Debug (default), Release, Dist (case-insensitive)"
     echo "  --graphics-api: dx11 | opengl | vulkan | opengles | metal | all (default: all)"
     echo "  --ui-backend:   all (default) | imgui | forgeui"
@@ -21,7 +21,6 @@ CONFIG_RAW="Debug"
 MAKE_CONFIG="debug"
 CMAKE_BUILD_TYPE="Debug"
 GRAPHICS_API="all"
-UI_BACKEND="all"
 
 for arg in "$@"; do
     arg_lower="$(printf '%s' "$arg" | tr '[:upper:]' '[:lower:]')"
@@ -51,11 +50,8 @@ for arg in "$@"; do
         dx11|opengl|vulkan|opengles|metal|all)
             GRAPHICS_API="$arg_lower"
             ;;
-        --ui-backend=*)
-            UI_BACKEND="${arg_lower#*=}"
             ;;
         imgui|forgeui)
-            UI_BACKEND="$arg_lower"
             ;;
         *)
             echo "[ERROR] Unknown argument: $arg"
@@ -76,17 +72,14 @@ case "$GRAPHICS_API" in
         ;;
 esac
 
-case "$UI_BACKEND" in
     all|imgui|forgeui) ;;
     *)
-        echo "[ERROR] Invalid --ui-backend value: $UI_BACKEND"
         usage
         pause_if_interactive "Press Enter to exit..."
         exit 1
         ;;
 esac
 
-echo "[=== Building TimeEngine (Mac Makefiles | Config: $CONFIG_RAW | Graphics: $GRAPHICS_API | UI: $UI_BACKEND) ===]"
 
 # Locate premake5
 PREMAKE_BIN=""
@@ -158,7 +151,6 @@ fi
 # 3. Incremental Premake Regeneration Check
 MAKEFILE_DIR="$ROOT_DIR/Artifacts/Intermediate/ProjectFiles/gmake2"
 STAMP_FILE="$MAKEFILE_DIR/.premake_args.stamp"
-CURRENT_STAMP="graphics-api=$GRAPHICS_API|ui-backend=$UI_BACKEND"
 
 NEED_PREMAKE=0
 PREMAKE_REASON=""
@@ -205,7 +197,6 @@ cd "$ROOT_DIR"
 
 if [ "$NEED_PREMAKE" -eq 1 ]; then
     echo "[INFO] Running Premake ($PREMAKE_REASON)..."
-    "$PREMAKE_BIN" --graphics-api="$GRAPHICS_API" --ui-backend="$UI_BACKEND" gmake2 --file="$ROOT_DIR/Premake5.lua"
     if [ $? -ne 0 ]; then
         echo "[ERROR] Premake generation failed."
         pause_if_interactive "Press Enter to exit..."
