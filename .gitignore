@@ -95,4 +95,5 @@ __pycache__/
 Tools/DocsSite/node_modules/
 Tools/DocsSite/.vitepress/cache/
 Tools/DocsSite/.vitepress/dist/
+Tools/DocsSite/.vitepress/generated/
 

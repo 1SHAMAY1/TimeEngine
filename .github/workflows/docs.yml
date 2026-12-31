@@ -34,6 +34,8 @@ on:
       - 'Resources/TimeEngineResources.md'
       - '.github/CONTRIBUTING.md'
       - '.github/workflows/docs.yml'
+  release:
+    types: [ published ]
   workflow_dispatch:
 
 permissions:
@@ -70,6 +72,8 @@ jobs:
 
       - name: Build VitePress Site
         working-directory: Tools/DocsSite
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run docs:build
 
       - name: Upload GitHub Pages artifact
