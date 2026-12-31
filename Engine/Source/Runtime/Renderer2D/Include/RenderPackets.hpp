@@ -10,6 +10,13 @@
 
 class Renderer2D;
 
+enum class EShadingMode : uint8
+{
+    Lit = 0,
+    Wireframe = 1,
+    Unlit = 2
+};
+
 enum class ERenderLightType : uint8
 {
     Point = 0,
@@ -85,6 +92,7 @@ struct RenderFrameData
 {
     RenderCameraData Camera;
     RenderAmbientData Ambient;
+    EShadingMode ShadingMode = EShadingMode::Lit;
     bool HasAmbient = false;
     TEArray<RenderLightData> Lights;
     TEArray<RenderPacket> Packets;
@@ -92,6 +100,7 @@ struct RenderFrameData
 
     void Clear()
     {
+        ShadingMode = EShadingMode::Lit;
         HasAmbient = false;
         Lights.Clear();
         Packets.Clear();

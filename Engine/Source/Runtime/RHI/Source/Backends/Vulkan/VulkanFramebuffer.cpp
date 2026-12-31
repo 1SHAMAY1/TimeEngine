@@ -1,48 +1,80 @@
 #include "PreRequisites.h"
 #include "Renderer/Vulkan/VulkanFramebuffer.hpp"
 #include "Renderer/Vulkan/VulkanContext.hpp"
-#include "TimeGUI.hpp"
+#include "RHIDeferredDestroyQueue.hpp"
 #include "Log.h"
+
+static void DestroyVkFramebufferDeferred(uint64_t handle, uint64_t /*aux*/)
+{
+    VkDevice device = VulkanContext::GetDevice();
+    if (device != VK_NULL_HANDLE && handle != 0u)
+        vkDestroyFramebuffer(device, ReinterpretCast<VkFramebuffer>(handle), nullptr);
+}
+
+static void DestroyVkImageViewDeferred(uint64_t handle, uint64_t /*aux*/)
+{
+    VkDevice device = VulkanContext::GetDevice();
+    if (device != VK_NULL_HANDLE && handle != 0u)
+        vkDestroyImageView(device, ReinterpretCast<VkImageView>(handle), nullptr);
+}
+
+static void DestroyVkImageDeferred(uint64_t handle, uint64_t /*aux*/)
+{
+    VkDevice device = VulkanContext::GetDevice();
+    if (device != VK_NULL_HANDLE && handle != 0u)
+        vkDestroyImage(device, ReinterpretCast<VkImage>(handle), nullptr);
+}
+
+static void FreeVkMemoryDeferred(uint64_t handle, uint64_t /*aux*/)
+{
+    VkDevice device = VulkanContext::GetDevice();
+    if (device != VK_NULL_HANDLE && handle != 0u)
+        vkFreeMemory(device, ReinterpretCast<VkDeviceMemory>(handle), nullptr);
+}
+
+static void RetireVulkanFramebufferResources(VkImageView &colorView, VkFramebuffer &fb, VkImage &colorImg,
+                                             VkDeviceMemory &colorMem, VkImage &depthImg, VkDeviceMemory &depthMem)
+{
+    // Strict one-way RHI lifetime: never call into UI/TimeGUI from RHI.
+    // Any future Vulkan UI backend caching descriptor sets must invalidate via a UI-side hook.
+    if (colorView != VK_NULL_HANDLE)
+    {
+        RHIDeferredDestroyQueue::Enqueue(DestroyVkImageViewDeferred, ReinterpretCast<uint64_t>(colorView));
+        colorView = VK_NULL_HANDLE;
+    }
+    if (fb != VK_NULL_HANDLE)
+    {
+        RHIDeferredDestroyQueue::Enqueue(DestroyVkFramebufferDeferred, ReinterpretCast<uint64_t>(fb));
+        fb = VK_NULL_HANDLE;
+    }
+    if (colorImg != VK_NULL_HANDLE)
+    {
+        RHIDeferredDestroyQueue::Enqueue(DestroyVkImageDeferred, ReinterpretCast<uint64_t>(colorImg));
+        colorImg = VK_NULL_HANDLE;
+    }
+    if (colorMem != VK_NULL_HANDLE)
+    {
+        RHIDeferredDestroyQueue::Enqueue(FreeVkMemoryDeferred, ReinterpretCast<uint64_t>(colorMem));
+        colorMem = VK_NULL_HANDLE;
+    }
+    if (depthImg != VK_NULL_HANDLE)
+    {
+        RHIDeferredDestroyQueue::Enqueue(DestroyVkImageDeferred, ReinterpretCast<uint64_t>(depthImg));
+        depthImg = VK_NULL_HANDLE;
+    }
+    if (depthMem != VK_NULL_HANDLE)
+    {
+        RHIDeferredDestroyQueue::Enqueue(FreeVkMemoryDeferred, ReinterpretCast<uint64_t>(depthMem));
+        depthMem = VK_NULL_HANDLE;
+    }
+}
 
 VulkanFramebuffer::VulkanFramebuffer(const FramebufferSpecification &spec) : m_Specification(spec) { Invalidate(); }
 
 VulkanFramebuffer::~VulkanFramebuffer()
 {
-    VkDevice device = VulkanContext::GetDevice();
-    if (device != VK_NULL_HANDLE)
-    {
-        if (m_ColorImageView != VK_NULL_HANDLE)
-        {
-            TimeGUI::InvalidateTexture(ReinterpretCast<void *>(m_ColorImageView));
-            vkDestroyImageView(device, m_ColorImageView, nullptr);
-            m_ColorImageView = VK_NULL_HANDLE;
-        }
-        if (m_Framebuffer != VK_NULL_HANDLE)
-        {
-            vkDestroyFramebuffer(device, m_Framebuffer, nullptr);
-            m_Framebuffer = VK_NULL_HANDLE;
-        }
-        if (m_ColorImage != VK_NULL_HANDLE)
-        {
-            vkDestroyImage(device, m_ColorImage, nullptr);
-            m_ColorImage = VK_NULL_HANDLE;
-        }
-        if (m_ColorMemory != VK_NULL_HANDLE)
-        {
-            vkFreeMemory(device, m_ColorMemory, nullptr);
-            m_ColorMemory = VK_NULL_HANDLE;
-        }
-        if (m_DepthImage != VK_NULL_HANDLE)
-        {
-            vkDestroyImage(device, m_DepthImage, nullptr);
-            m_DepthImage = VK_NULL_HANDLE;
-        }
-        if (m_DepthMemory != VK_NULL_HANDLE)
-        {
-            vkFreeMemory(device, m_DepthMemory, nullptr);
-            m_DepthMemory = VK_NULL_HANDLE;
-        }
-    }
+    RetireVulkanFramebufferResources(m_ColorImageView, m_Framebuffer, m_ColorImage, m_ColorMemory, m_DepthImage,
+                                     m_DepthMemory);
 }
 
 void VulkanFramebuffer::Invalidate()
@@ -53,38 +85,8 @@ void VulkanFramebuffer::Invalidate()
         return;
     }
 
-    // Clean up existing resources if any
-    if (m_ColorImageView != VK_NULL_HANDLE)
-    {
-        TimeGUI::InvalidateTexture(ReinterpretCast<void *>(m_ColorImageView));
-        vkDestroyImageView(device, m_ColorImageView, nullptr);
-        m_ColorImageView = VK_NULL_HANDLE;
-    }
-    if (m_Framebuffer != VK_NULL_HANDLE)
-    {
-        vkDestroyFramebuffer(device, m_Framebuffer, nullptr);
-        m_Framebuffer = VK_NULL_HANDLE;
-    }
-    if (m_ColorImage != VK_NULL_HANDLE)
-    {
-        vkDestroyImage(device, m_ColorImage, nullptr);
-        m_ColorImage = VK_NULL_HANDLE;
-    }
-    if (m_ColorMemory != VK_NULL_HANDLE)
-    {
-        vkFreeMemory(device, m_ColorMemory, nullptr);
-        m_ColorMemory = VK_NULL_HANDLE;
-    }
-    if (m_DepthImage != VK_NULL_HANDLE)
-    {
-        vkDestroyImage(device, m_DepthImage, nullptr);
-        m_DepthImage = VK_NULL_HANDLE;
-    }
-    if (m_DepthMemory != VK_NULL_HANDLE)
-    {
-        vkFreeMemory(device, m_DepthMemory, nullptr);
-        m_DepthMemory = VK_NULL_HANDLE;
-    }
+    RetireVulkanFramebufferResources(m_ColorImageView, m_Framebuffer, m_ColorImage, m_ColorMemory, m_DepthImage,
+                                     m_DepthMemory);
 
     if (m_Specification.Width == 0 || m_Specification.Height == 0)
         return;

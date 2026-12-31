@@ -29,7 +29,11 @@ public:
     virtual void DrawArraysInstanced(uint32_t vao, uint32_t vertexCount, uint32_t instanceCount,
                                      uint32_t firstVertex = 0, uint32_t firstInstance = 0) = 0;
     virtual void SetBlendMode(int blendMode) = 0;
+    virtual void SetWireframe(bool enabled) { (void)enabled; }
     virtual void Present() {} // No-op by default; DX11 overrides to call SwapChain->Present()
+    virtual bool SupportsNativeHalfVSync() const { return false; }
+    virtual float GetRefreshIntervalMs() const { return 16.6667f; }
+    virtual float GetLastPresentWaitMs() const { return 0.0f; }
 
     virtual bool LoadLoader(void *(*loadProc)(const char *)) = 0;
     virtual TEString GetVersionString() = 0;
@@ -49,6 +53,35 @@ public:
     virtual void EndGpuProfileFrame() {}
     virtual void BeginGpuProfileScope(const char *name) { (void)name; }
     virtual void EndGpuProfileScope() {}
+
+    // ===== Secondary OS Window SwapChains (Multi-Window / Multi-Monitor UI) =====
+    virtual bool CreateSecondarySwapChain(uint32_t surfaceId, void *nativeWindowHandle, uint32_t width, uint32_t height)
+    {
+        (void)surfaceId;
+        (void)nativeWindowHandle;
+        (void)width;
+        (void)height;
+        return false;
+    }
+    virtual void ResizeSecondarySwapChain(uint32_t surfaceId, uint32_t width, uint32_t height)
+    {
+        (void)surfaceId;
+        (void)width;
+        (void)height;
+    }
+    virtual bool BeginSecondarySwapChain(uint32_t surfaceId, uint32_t width, uint32_t height,
+                                         const TEVector4 &clearColor)
+    {
+        (void)surfaceId;
+        (void)width;
+        (void)height;
+        (void)clearColor;
+        return false;
+    }
+    virtual void EndSecondarySwapChain(uint32_t surfaceId) { (void)surfaceId; }
+    virtual void PresentSecondarySwapChain(uint32_t surfaceId) { (void)surfaceId; }
+    virtual void DestroySecondarySwapChain(uint32_t surfaceId) { (void)surfaceId; }
+    virtual void DestroyAllSecondarySwapChains() {}
 
     TE_API static GraphicsAPI GetAPI();
     TE_API static TEScope<RendererAPI> Create();

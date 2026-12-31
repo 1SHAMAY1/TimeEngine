@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "PreRequisites.h"
 #include "RendererAPI.hpp"
+#include "RHIDeferredDestroyQueue.hpp"
 #include "MathUtils.hpp"
 
 class TE_API RenderCommand
@@ -71,11 +72,83 @@ public:
             s_RendererAPI->SetBlendMode(blendMode);
     }
 
+    static void SetWireframe(bool enabled)
+    {
+        EnsureAPI();
+        if (s_RendererAPI)
+            s_RendererAPI->SetWireframe(enabled);
+    }
+
     static void Present()
     {
         EnsureAPI();
         if (s_RendererAPI)
             s_RendererAPI->Present();
+        RHIDeferredDestroyQueue::Drain();
+    }
+
+    static bool CreateSecondarySwapChain(uint32_t surfaceId, void *nativeWindowHandle, uint32_t width, uint32_t height)
+    {
+        EnsureAPI();
+        return s_RendererAPI ? s_RendererAPI->CreateSecondarySwapChain(surfaceId, nativeWindowHandle, width, height)
+                             : false;
+    }
+
+    static void ResizeSecondarySwapChain(uint32_t surfaceId, uint32_t width, uint32_t height)
+    {
+        EnsureAPI();
+        if (s_RendererAPI)
+            s_RendererAPI->ResizeSecondarySwapChain(surfaceId, width, height);
+    }
+
+    static bool BeginSecondarySwapChain(uint32_t surfaceId, uint32_t width, uint32_t height,
+                                        const TEVector4 &clearColor)
+    {
+        EnsureAPI();
+        return s_RendererAPI ? s_RendererAPI->BeginSecondarySwapChain(surfaceId, width, height, clearColor) : false;
+    }
+
+    static void EndSecondarySwapChain(uint32_t surfaceId)
+    {
+        EnsureAPI();
+        if (s_RendererAPI)
+            s_RendererAPI->EndSecondarySwapChain(surfaceId);
+    }
+
+    static void PresentSecondarySwapChain(uint32_t surfaceId)
+    {
+        EnsureAPI();
+        if (s_RendererAPI)
+            s_RendererAPI->PresentSecondarySwapChain(surfaceId);
+    }
+
+    static void DestroySecondarySwapChain(uint32_t surfaceId)
+    {
+        EnsureAPI();
+        if (s_RendererAPI)
+            s_RendererAPI->DestroySecondarySwapChain(surfaceId);
+    }
+
+    static void DestroyAllSecondarySwapChains()
+    {
+        EnsureAPI();
+        if (s_RendererAPI)
+            s_RendererAPI->DestroyAllSecondarySwapChains();
+    }
+
+    static bool SupportsNativeHalfVSync()
+    {
+        return s_RendererAPI ? s_RendererAPI->SupportsNativeHalfVSync() : false;
+    }
+
+    static float GetRefreshIntervalMs()
+    {
+        return s_RendererAPI ? s_RendererAPI->GetRefreshIntervalMs() : 16.6667f;
+    }
+
+    static float GetLastPresentWaitMs()
+    {
+        return s_RendererAPI ? s_RendererAPI->GetLastPresentWaitMs() : 0.0f;
     }
 
     static bool LoadLoader(void *(*loadProc)(const char *));
@@ -175,6 +248,7 @@ public:
     }
 
     static void RecreateAPI();
+    static void Shutdown();
 
 private:
     inline static TEScope<RendererAPI> s_RendererAPI = nullptr;

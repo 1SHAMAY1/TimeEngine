@@ -1,4 +1,5 @@
 #include "Renderer/Metal/MetalRendererAPI.hpp"
+#include "RHIDeferredDestroyQueue.hpp"
 #include "RendererContext.hpp"
 #include "Time/Instrumentor.hpp"
 #include "Log.h"
@@ -143,7 +144,7 @@ MetalRendererAPI::MetalRendererAPI()
 {
 }
 
-MetalRendererAPI::~MetalRendererAPI() = default;
+MetalRendererAPI::~MetalRendererAPI() { RHIDeferredDestroyQueue::FlushAll(); }
 
 void MetalRendererAPI::Init()
 {

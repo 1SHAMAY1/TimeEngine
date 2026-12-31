@@ -10,6 +10,7 @@
 
 #include "Renderer/DirectX11/DirectX11Texture.hpp"
 #include "Renderer/DirectX11/DirectX11RendererAPI.hpp"
+#include "RHIDeferredDestroyQueue.hpp"
 #include "EngineTypes/TEThreading.hpp"
 #include "Threading/TaskSystem.hpp"
 #include "Log.h"
@@ -147,21 +148,37 @@ bool DirectX11CreateTexture2D(uint32_t width, uint32_t height, uint32_t channels
     return true;
 }
 
+static void ReleaseDX11TextureCOM(uint64_t handle, uint64_t /*aux*/)
+{
+    IUnknown *unk = reinterpret_cast<IUnknown *>(static_cast<uintptr_t>(handle));
+    if (unk)
+        unk->Release();
+}
+
 void DirectX11DestroyTexture(void *texture, void *srv)
 {
+    const bool hasDevice = (DX11Context::Get().Device != nullptr);
     if (srv)
     {
         {
             TELockGuard<TEMutex> lock(s_SamplerMutex);
             s_SRVSamplers.Remove(srv);
         }
-        ID3D11ShaderResourceView *pSRV = static_cast<ID3D11ShaderResourceView *>(srv);
-        pSRV->Release();
+        IUnknown *pSRV = static_cast<IUnknown *>(static_cast<ID3D11ShaderResourceView *>(srv));
+        if (hasDevice)
+            RHIDeferredDestroyQueue::Enqueue(ReleaseDX11TextureCOM,
+                                             static_cast<uint64_t>(reinterpret_cast<uintptr_t>(pSRV)));
+        else
+            pSRV->Release();
     }
     if (texture)
     {
-        ID3D11Texture2D *pTex = static_cast<ID3D11Texture2D *>(texture);
-        pTex->Release();
+        IUnknown *pTex = static_cast<IUnknown *>(static_cast<ID3D11Texture2D *>(texture));
+        if (hasDevice)
+            RHIDeferredDestroyQueue::Enqueue(ReleaseDX11TextureCOM,
+                                             static_cast<uint64_t>(reinterpret_cast<uintptr_t>(pTex)));
+        else
+            pTex->Release();
     }
 }
 
@@ -224,6 +241,26 @@ void DirectX11UpdateTextureParameters(void *texture, void *srv, void **ioSampler
     }
     if (ioSampler)
         *ioSampler = reinterpret_cast<void *>(sampler);
+}
+
+void DirectX11ShutdownTextureSamplers()
+{
+    TELockGuard<TEMutex> lock(s_SamplerMutex);
+    s_SRVSamplers.Clear();
+    for (int f = 0; f < 2; ++f)
+    {
+        for (int w = 0; w < 3; ++w)
+        {
+            for (int m = 0; m < 2; ++m)
+            {
+                if (s_SamplerCache[f][w][m])
+                {
+                    s_SamplerCache[f][w][m]->Release();
+                    s_SamplerCache[f][w][m] = nullptr;
+                }
+            }
+        }
+    }
 }
 
 #endif

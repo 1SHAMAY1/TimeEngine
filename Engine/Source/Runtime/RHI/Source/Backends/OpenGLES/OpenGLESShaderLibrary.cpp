@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "Renderer/OpenGLES/OpenGLESShaderLibrary.hpp"
+#include "Renderer/OpenGLES/OpenGLESProcs.hpp"
 #include "Log.h"
 
 // ---------------------------------------------------------------------------
@@ -251,34 +252,269 @@ void main() {
 TERef<OpenGLESShader> OpenGLESShaderLibrary::CreateOpenGLESLight2DShader()
 {
     const TEString vert = R"(#version 300 es
+precision highp float;
 layout(location = 0) in vec3 a_Position;
-layout(location = 1) in vec2 a_TexCoord;
-out vec2 v_TexCoord;
-out vec2 v_WorldPos;
-uniform mat4 u_ViewProjection;
+
 uniform mat4 u_Transform;
+uniform mat4 u_ViewProjection;
+
+out vec2 v_LocalPos;
+
 void main() {
-    vec4 world  = u_Transform * vec4(a_Position, 1.0);
-    v_WorldPos  = world.xy;
-    v_TexCoord  = a_TexCoord;
-    gl_Position = u_ViewProjection * world;
+    v_LocalPos = a_Position.xy * 2.0;
+    gl_Position = u_ViewProjection * u_Transform * vec4(a_Position, 1.0);
 })";
 
     const TEString frag = R"(#version 300 es
-precision mediump float;
-in  vec2 v_TexCoord;
-in  vec2 v_WorldPos;
-out vec4 o_Color;
-uniform sampler2D u_Texture;
-uniform vec2      u_LightPos;
-uniform vec4      u_LightColor;
-uniform float     u_LightRadius;
+precision highp float;
+precision highp int;
+in vec2 v_LocalPos;
+
+uniform vec4 u_Color;
+uniform float u_Intensity;
+uniform int u_LightType;
+
+uniform vec2 u_Direction;
+uniform float u_InnerAngle;
+uniform float u_OuterAngle;
+uniform float u_LineLength;
+uniform float u_Radius;
+uniform float u_FalloffExponent;
+
+out vec4 FragColor;
+
 void main() {
-    float dist     = length(v_WorldPos - u_LightPos);
-    float attenuation = clamp(1.0 - dist / u_LightRadius, 0.0, 1.0);
-    attenuation    = attenuation * attenuation;
-    vec4 texColor  = texture(u_Texture, v_TexCoord);
-    o_Color        = texColor * u_LightColor * attenuation;
+    float falloff = 0.0;
+
+    if (u_LightType == 0 || u_LightType == 1) {
+        float dist = length(v_LocalPos);
+        if (dist > 1.0) discard;
+
+        float baseFalloff = pow(max(1.0 - dist, 0.0), max(u_FalloffExponent, 0.001));
+        float core = exp(-dist * 10.0) * 2.0;
+        falloff = (baseFalloff + core) * u_Intensity;
+
+        if (u_LightType == 1) {
+            float radInner = radians(u_InnerAngle);
+            float radOuter = radians(u_OuterAngle);
+            float cosTheta = dot(normalize(v_LocalPos), normalize(u_Direction));
+            float cosInner = cos(radInner);
+            float cosOuter = cos(radOuter);
+            float spotEffect = smoothstep(cosOuter, cosInner, cosTheta);
+            falloff *= spotEffect;
+        }
+    } else if (u_LightType == 2) {
+        float halfLen = (u_LineLength * 0.5);
+        float r = max(u_Radius, 0.0001);
+
+        float quadX = u_LineLength + r * 2.0;
+        float quadY = r * 2.0;
+        vec2 p = v_LocalPos * vec2(quadX * 0.5, quadY * 0.5);
+
+        float d = length(p - vec2(clamp(p.x, -halfLen, halfLen), 0.0));
+        float dist = d / r;
+        if (dist > 1.0) discard;
+
+        float baseFalloff = pow(max(1.0 - dist, 0.0), max(u_FalloffExponent, 0.001));
+        float core = exp(-dist * 12.0) * 1.5;
+        falloff = (baseFalloff + core) * u_Intensity;
+    }
+
+    FragColor = vec4(u_Color.rgb * falloff, falloff);
+})";
+
+    return CreateRef<OpenGLESShader>(vert, frag);
+}
+
+TERef<OpenGLESShader> OpenGLESShaderLibrary::CreateOpenGLESAmbientGradientShader()
+{
+    const TEString vert = R"(#version 300 es
+precision highp float;
+layout(location = 0) in vec3 a_Position;
+
+uniform mat4 u_Transform;
+uniform mat4 u_ViewProjection;
+
+out vec2 v_LocalPos;
+
+void main() {
+    v_LocalPos = a_Position.xy * 2.0;
+    gl_Position = u_ViewProjection * u_Transform * vec4(a_Position, 1.0);
+})";
+
+    const TEString frag = R"(#version 300 es
+precision highp float;
+in vec2 v_LocalPos;
+
+uniform vec4 u_SkyColor;
+uniform vec4 u_HorizonColor;
+uniform vec4 u_GroundColor;
+uniform float u_Intensity;
+uniform float u_HorizonHeight;
+uniform float u_HorizonSpread;
+
+out vec4 FragColor;
+
+void main() {
+    float y = v_LocalPos.y * 0.5 + 0.5;
+    float spread = max(u_HorizonSpread, 0.0001);
+
+    vec3 color;
+    if (y > u_HorizonHeight) {
+        float t = clamp((y - u_HorizonHeight) / spread, 0.0, 1.0);
+        color = mix(u_HorizonColor.rgb, u_SkyColor.rgb, t);
+    } else {
+        float t = clamp((u_HorizonHeight - y) / spread, 0.0, 1.0);
+        color = mix(u_HorizonColor.rgb, u_GroundColor.rgb, t);
+    }
+
+    FragColor = vec4(color * u_Intensity, 1.0);
+})";
+
+    return CreateRef<OpenGLESShader>(vert, frag);
+}
+
+TERef<OpenGLESShader> OpenGLESShaderLibrary::CreateOpenGLESLightBlendShader()
+{
+    const TEString vert = R"(#version 300 es
+precision highp float;
+layout(location = 0) in vec3 a_Position;
+
+uniform mat4 u_Transform;
+uniform mat4 u_ViewProjection;
+
+out vec2 v_TexCoord;
+
+void main() {
+    v_TexCoord = a_Position.xy + 0.5;
+    gl_Position = u_ViewProjection * u_Transform * vec4(a_Position, 1.0);
+})";
+
+    const TEString frag = R"(#version 300 es
+precision highp float;
+in vec2 v_TexCoord;
+uniform sampler2D u_Texture;
+
+out vec4 FragColor;
+
+void main() {
+    FragColor = texture(u_Texture, v_TexCoord);
+})";
+
+    return CreateRef<OpenGLESShader>(vert, frag);
+}
+
+TERef<OpenGLESShader> OpenGLESShaderLibrary::CreateOpenGLESMaterial2DUberShader()
+{
+    const TEString vert = R"(#version 300 es
+precision highp float;
+layout(location = 0) in vec3 a_Position;
+uniform mat4 u_Transform;
+uniform mat4 u_ViewProjection;
+out vec2 v_LocalPos;
+void main()
+{
+    v_LocalPos = a_Position.xy * 2.0;
+    gl_Position = u_ViewProjection * u_Transform * vec4(a_Position, 1.0);
+})";
+
+    const TEString frag = R"(#version 300 es
+precision highp float;
+precision highp int;
+in vec2 v_LocalPos;
+out vec4 FragColor;
+
+uniform sampler2D u_AlbedoMap;
+uniform vec4  u_Color;
+uniform vec4  u_EdgeColor;
+uniform float u_Time;
+uniform float u_Roughness;
+uniform float u_Metallic;
+uniform float u_EmissiveStrength;
+uniform float u_DissolveAmount;
+uniform float u_EdgeWidth;
+uniform float u_WaveSpeed;
+uniform float u_LightAngle;
+uniform float u_LightIntensity;
+uniform int   u_ShapeType;
+uniform int   u_HasAlbedo;
+uniform int   u_ProceduralMode;
+
+float hash21(vec2 p)
+{
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+float noise2D(vec2 p)
+{
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+void main()
+{
+    if (u_ShapeType == 1 && length(v_LocalPos) > 0.96)
+        discard;
+    if (u_ShapeType == 2)
+    {
+        vec2 q = abs(v_LocalPos) - vec2(0.76);
+        if (length(max(q, 0.0)) > 0.20)
+            discard;
+    }
+
+    vec2 uv = v_LocalPos * 0.5 + 0.5;
+    if (u_ProceduralMode == 2)
+        uv = floor(uv * 32.0) / 32.0;
+
+    if (u_WaveSpeed > 0.001)
+    {
+        uv.x += sin(uv.y * 12.0 + u_Time * u_WaveSpeed * 2.5) * 0.018;
+        uv.y += cos(uv.x * 10.0 + u_Time * u_WaveSpeed * 2.0) * 0.014;
+    }
+
+    vec4 baseTex = (u_HasAlbedo != 0) ? texture(u_AlbedoMap, uv) : vec4(1.0);
+    vec3 col = baseTex.rgb * u_Color.rgb;
+    float alpha = baseTex.a * u_Color.a;
+
+    if (u_ProceduralMode == 1)
+    {
+        float n1 = noise2D(uv * 6.0 + vec2(u_Time * 0.6, -u_Time * 0.4));
+        float n2 = noise2D(uv * 12.0 - vec2(u_Time * 0.9, u_Time * 0.5));
+        float pattern = clamp(n1 * 0.65 + n2 * 0.35, 0.0, 1.0);
+        col = mix(col * 0.45, col * 1.45 + u_EdgeColor.rgb * 0.35, pattern);
+    }
+
+    vec2 lightDir2D = normalize(vec2(cos(u_LightAngle), sin(u_LightAngle)));
+    vec3 N = normalize(vec3(v_LocalPos.x * 0.65, v_LocalPos.y * 0.65, 1.0));
+    vec3 L = normalize(vec3(lightDir2D * 0.85, 0.75));
+    vec3 V = vec3(0.0, 0.0, 1.0);
+    vec3 H = normalize(L + V);
+    float ndotl = max(dot(N, L), 0.18);
+    float shininess = mix(48.0, 6.0, clamp(u_Roughness, 0.0, 1.0));
+    float spec = pow(max(dot(N, H), 0.0), shininess) * mix(0.25, 1.15, clamp(u_Metallic, 0.0, 1.0));
+    vec3 lit = col * (0.35 + 0.65 * ndotl * u_LightIntensity) + mix(vec3(1.0), col, u_Metallic) * spec * u_LightIntensity;
+
+    lit += col * max(u_EmissiveStrength - 1.0, 0.0) * 0.55;
+
+    if (u_DissolveAmount > 0.001)
+    {
+        float dNoise = noise2D(uv * 7.5 + vec2(u_Time * 0.15, 0.0));
+        float cutoff = clamp(u_DissolveAmount + sin(u_Time * 1.2) * 0.08, 0.0, 0.98);
+        if (dNoise < cutoff)
+            discard;
+        float edge = 1.0 - smoothstep(cutoff, cutoff + max(u_EdgeWidth, 0.02), dNoise);
+        lit = mix(lit, u_EdgeColor.rgb * 2.2, edge);
+    }
+
+    FragColor = vec4(lit, alpha);
 })";
 
     return CreateRef<OpenGLESShader>(vert, frag);
@@ -540,23 +776,76 @@ void OpenGLESShaderLibrary::SetUniformMat4Array(OpenGLESShader *shader, const TE
 // State Management
 // ---------------------------------------------------------------------------
 
-void OpenGLESShaderLibrary::EnableBlending() { glEnable(GL_BLEND); }
-void OpenGLESShaderLibrary::DisableBlending() { glDisable(GL_BLEND); }
-void OpenGLESShaderLibrary::SetBlendFunc(GLenum src, GLenum dst) { glBlendFunc(src, dst); }
-void OpenGLESShaderLibrary::EnableDepthTest() { glEnable(GL_DEPTH_TEST); }
-void OpenGLESShaderLibrary::DisableDepthTest() { glDisable(GL_DEPTH_TEST); }
-void OpenGLESShaderLibrary::SetDepthFunc(GLenum func) { glDepthFunc(func); }
-void OpenGLESShaderLibrary::EnableStencilTest() { glEnable(GL_STENCIL_TEST); }
-void OpenGLESShaderLibrary::DisableStencilTest() { glDisable(GL_STENCIL_TEST); }
-void OpenGLESShaderLibrary::SetStencilFunc(GLenum func, int ref, unsigned int mask) { glStencilFunc(func, ref, mask); }
+void OpenGLESShaderLibrary::EnableBlending()
+{
+    if (GetOpenGLESCoreProcs().Enable)
+        GetOpenGLESCoreProcs().Enable(GL_BLEND);
+}
+void OpenGLESShaderLibrary::DisableBlending()
+{
+    if (GetOpenGLESCoreProcs().Disable)
+        GetOpenGLESCoreProcs().Disable(GL_BLEND);
+}
+void OpenGLESShaderLibrary::SetBlendFunc(GLenum src, GLenum dst)
+{
+    if (GetOpenGLESCoreProcs().BlendFunc)
+        GetOpenGLESCoreProcs().BlendFunc(src, dst);
+}
+void OpenGLESShaderLibrary::EnableDepthTest()
+{
+    if (GetOpenGLESCoreProcs().Enable)
+        GetOpenGLESCoreProcs().Enable(GL_DEPTH_TEST);
+}
+void OpenGLESShaderLibrary::DisableDepthTest()
+{
+    if (GetOpenGLESCoreProcs().Disable)
+        GetOpenGLESCoreProcs().Disable(GL_DEPTH_TEST);
+}
+void OpenGLESShaderLibrary::SetDepthFunc(GLenum func)
+{
+    if (GetOpenGLESCoreProcs().DepthFunc)
+        GetOpenGLESCoreProcs().DepthFunc(func);
+}
+void OpenGLESShaderLibrary::EnableStencilTest()
+{
+    if (GetOpenGLESCoreProcs().Enable)
+        GetOpenGLESCoreProcs().Enable(GL_STENCIL_TEST);
+}
+void OpenGLESShaderLibrary::DisableStencilTest()
+{
+    if (GetOpenGLESCoreProcs().Disable)
+        GetOpenGLESCoreProcs().Disable(GL_STENCIL_TEST);
+}
+void OpenGLESShaderLibrary::SetStencilFunc(GLenum func, int ref, unsigned int mask)
+{
+    if (GetOpenGLESCoreProcs().StencilFunc)
+        GetOpenGLESCoreProcs().StencilFunc(func, ref, mask);
+}
 void OpenGLESShaderLibrary::SetStencilOp(GLenum sfail, GLenum dpfail, GLenum dppass)
 {
-    glStencilOp(sfail, dpfail, dppass);
+    if (GetOpenGLESCoreProcs().StencilOp)
+        GetOpenGLESCoreProcs().StencilOp(sfail, dpfail, dppass);
 }
-void OpenGLESShaderLibrary::EnableCullFace() { glEnable(GL_CULL_FACE); }
-void OpenGLESShaderLibrary::DisableCullFace() { glDisable(GL_CULL_FACE); }
-void OpenGLESShaderLibrary::SetCullFace(GLenum face) { glCullFace(face); }
-void OpenGLESShaderLibrary::SetFrontFace(GLenum mode) { glFrontFace(mode); }
+void OpenGLESShaderLibrary::EnableCullFace()
+{
+    if (GetOpenGLESCoreProcs().Enable)
+        GetOpenGLESCoreProcs().Enable(GL_CULL_FACE);
+}
+void OpenGLESShaderLibrary::DisableCullFace()
+{
+    if (GetOpenGLESCoreProcs().Disable)
+        GetOpenGLESCoreProcs().Disable(GL_CULL_FACE);
+}
+void OpenGLESShaderLibrary::SetCullFace(GLenum face)
+{
+    if (GetOpenGLESCoreProcs().CullFace)
+        GetOpenGLESCoreProcs().CullFace(face);
+}
+void OpenGLESShaderLibrary::SetFrontFace(GLenum mode)
+{
+    if (GetOpenGLESCoreProcs().FrontFace)
+        GetOpenGLESCoreProcs().FrontFace(mode);
+}
 
 // ---------------------------------------------------------------------------
 // Texture Helpers
@@ -565,28 +854,41 @@ void OpenGLESShaderLibrary::SetFrontFace(GLenum mode) { glFrontFace(mode); }
 void OpenGLESShaderLibrary::BindTexture2D(unsigned int textureID, int slot)
 {
     glActiveTexture(GL_TEXTURE0 + slot);
-    glBindTexture(GL_TEXTURE_2D, textureID);
+    if (GetOpenGLESCoreProcs().BindTexture)
+        GetOpenGLESCoreProcs().BindTexture(GL_TEXTURE_2D, textureID);
 }
 void OpenGLESShaderLibrary::BindTextureCube(unsigned int textureID, int slot)
 {
     glActiveTexture(GL_TEXTURE0 + slot);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, textureID);
+    if (GetOpenGLESCoreProcs().BindTexture)
+        GetOpenGLESCoreProcs().BindTexture(GL_TEXTURE_CUBE_MAP, textureID);
 }
 void OpenGLESShaderLibrary::SetTextureFiltering(unsigned int textureID, GLenum minFilter, GLenum magFilter)
 {
-    glBindTexture(GL_TEXTURE_2D, textureID);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, minFilter);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, magFilter);
+    const auto &gles = GetOpenGLESCoreProcs();
+    if (gles.BindTexture)
+        gles.BindTexture(GL_TEXTURE_2D, textureID);
+    if (gles.TexParameteri)
+    {
+        gles.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, minFilter);
+        gles.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, magFilter);
+    }
 }
 void OpenGLESShaderLibrary::SetTextureWrapping(unsigned int textureID, GLenum wrapS, GLenum wrapT)
 {
-    glBindTexture(GL_TEXTURE_2D, textureID);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapS);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapT);
+    const auto &gles = GetOpenGLESCoreProcs();
+    if (gles.BindTexture)
+        gles.BindTexture(GL_TEXTURE_2D, textureID);
+    if (gles.TexParameteri)
+    {
+        gles.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapS);
+        gles.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapT);
+    }
 }
 void OpenGLESShaderLibrary::GenerateMipmaps(unsigned int textureID)
 {
-    glBindTexture(GL_TEXTURE_2D, textureID);
+    if (GetOpenGLESCoreProcs().BindTexture)
+        GetOpenGLESCoreProcs().BindTexture(GL_TEXTURE_2D, textureID);
     glGenerateMipmap(GL_TEXTURE_2D);
 }
 

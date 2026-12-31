@@ -1,5 +1,7 @@
 #include "PreRequisites.h"
 #include "Renderer/OpenGL/OpenGLRendererAPI.hpp"
+#include "RHIDeferredDestroyQueue.hpp"
+#include "IWindow.hpp"
 #include "RendererContext.hpp"
 #include "Time/Instrumentor.hpp"
 #include <glad/glad.h>
@@ -17,6 +19,8 @@ void OpenGLRendererAPI::Init()
         else
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     }
+    if (glad_glDepthFunc)
+        glDepthFunc(GL_LEQUAL);
 
     if (m_Vendor.IsEmpty() && glad_glGetString)
     {
@@ -148,7 +152,28 @@ void OpenGLRendererAPI::SetBlendMode(int blendMode)
         else
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glEnable(GL_DEPTH_TEST);
+        if (glad_glDepthFunc)
+            glDepthFunc(GL_LEQUAL);
     }
+}
+
+void OpenGLRendererAPI::SetWireframe(bool enabled)
+{
+    if (m_WireframeEnabled == enabled || !glad_glPolygonMode)
+        return;
+    glPolygonMode(GL_FRONT_AND_BACK, enabled ? GL_LINE : GL_FILL);
+    m_WireframeEnabled = enabled;
+}
+
+void OpenGLRendererAPI::Present()
+{
+    if (void *nativeWindow = RendererContext::GetNativeWindow())
+        IWindow::SwapBuffers(nativeWindow);
+}
+
+float OpenGLRendererAPI::GetRefreshIntervalMs() const
+{
+    return IWindow::GetMonitorRefreshIntervalMs(RendererContext::GetNativeWindow());
 }
 
 bool OpenGLRendererAPI::LoadLoader(void *(*loadProc)(const char *))
@@ -255,7 +280,11 @@ void OpenGLRendererAPI::SetBlendFuncSeparate(BlendFactor srcRGB, BlendFactor dst
                         GetGLBlendFactor(dstAlpha));
 }
 
-OpenGLRendererAPI::~OpenGLRendererAPI() { ShutdownGpuQueries(); }
+OpenGLRendererAPI::~OpenGLRendererAPI()
+{
+    ShutdownGpuQueries();
+    RHIDeferredDestroyQueue::FlushAll();
+}
 
 void OpenGLRendererAPI::EnsureGpuQueriesInitialized()
 {
@@ -445,4 +474,32 @@ void OpenGLRendererAPI::EndGpuProfileScope()
         cur.ActiveScopes[idx].Ended = true;
         glQueryCounter(cur.ActiveScopes[idx].EndQuery, GL_TIMESTAMP);
     }
+}
+
+bool OpenGLRendererAPI::CreateSecondarySwapChain(uint32_t /*surfaceId*/, void * /*nativeWindowHandle*/,
+                                                 uint32_t /*width*/, uint32_t /*height*/)
+{
+    return true;
+}
+
+bool OpenGLRendererAPI::BeginSecondarySwapChain(uint32_t /*surfaceId*/, uint32_t width, uint32_t height,
+                                                const TEVector4 &clearColor)
+{
+    if (width == 0u || height == 0u)
+        return false;
+    if (glad_glBindFramebuffer)
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (glad_glViewport)
+        glViewport(0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height));
+    if (glad_glClearColor)
+        glClearColor(clearColor.x, clearColor.y, clearColor.z, clearColor.w);
+    if (glad_glClear)
+        glClear(GL_COLOR_BUFFER_BIT);
+    return true;
+}
+
+void OpenGLRendererAPI::EndSecondarySwapChain(uint32_t /*surfaceId*/)
+{
+    if (glad_glBindFramebuffer)
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }

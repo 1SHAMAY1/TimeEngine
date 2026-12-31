@@ -115,6 +115,8 @@ private:
 
     TERef<VertexArray> m_UnitQuadVAO;
     TERef<Material> m_Light2DMaterial;
+    TEArray<TERef<Material>> m_LightMaterialPool;
+    uint32_t m_LightMaterialCursor = 0;
 
     TEColor m_AmbientSky = TEColor(0.04f, 0.04f, 0.06f, 1.0f);
     TEColor m_AmbientHorizon = TEColor(0.08f, 0.08f, 0.12f, 1.0f);
@@ -122,4 +124,5 @@ private:
     float m_AmbientIntensity = 0.0f;
     float m_AmbientHorizonHeight = 0.5f;
     float m_AmbientHorizonSpread = 0.2f;
+    TERef<Material> m_AmbientMaterial;
 };

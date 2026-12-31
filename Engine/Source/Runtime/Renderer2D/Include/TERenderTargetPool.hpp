@@ -74,6 +74,13 @@ public:
 
     void TickFrame() { m_CurrentFrameIndex++; }
 
+    void Clear()
+    {
+        m_AvailablePool.Clear();
+        m_InUsePool.Clear();
+        m_CurrentFrameIndex = 0;
+    }
+
 private:
     struct PooledEntry
     {

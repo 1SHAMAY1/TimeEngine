@@ -374,7 +374,7 @@ Texture::~Texture()
             TE_PROFILE_MEMORY("RHI::Textures", -bytes);
     }
 #ifdef TE_SUPPORT_DIRECTX11
-    if (m_NativeSRV || m_NativeTexture)
+    if ((m_NativeSRV || m_NativeTexture) && RendererContext::GetAPI() == GraphicsAPI::DirectX11)
     {
         DirectX11DestroyTexture(m_NativeTexture, m_NativeSRV);
         m_NativeTexture = nullptr;

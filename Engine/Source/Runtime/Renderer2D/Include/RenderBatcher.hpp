@@ -90,6 +90,10 @@ public:
     Stats GetStats() const { return m_Stats; }
 
 private:
+    void EnsureQuadBatch();
+    void EnsureUnitQuad();
+    void EnsureInstancedQuadBatch();
+    void EnsureInstancedCircleBatch();
     void StartBatch();
     void NextBatch();
     void FlushCPUQuads();
@@ -99,17 +103,17 @@ private:
     float ResolveTextureSlot(const TERef<Texture> &texture);
 
 private:
-    static const size_t MaxQuads = 20000;
+    static const size_t MaxQuads = 4096;
     static const size_t MaxVertices = MaxQuads * 4;
     static const size_t MaxIndices = MaxQuads * 6;
     static const size_t MaxTextureSlots = 16; // Aligned with u_Textures[16] across all shaders
-    static const size_t MaxInstances = 65536;
-    static const size_t MaxTriangles = 16384;
+    static const size_t MaxInstances = 8192;
+    static const size_t MaxTriangles = 2048;
 
     InstanceMode m_InstanceMode = InstanceMode::Auto;
     uint32_t m_GPUInstanceThreshold = 16;
 
-    // CPU quad batch
+    // CPU quad batch (lazily allocated on first CPU draw)
     TERef<VertexArray> m_QuadVA;
     TERef<VertexBuffer> m_QuadVB;
     TERef<Shader> m_QuadShader;
@@ -123,6 +127,7 @@ private:
     // GPU instanced quad path (slot 0 = unit quad, slot 1 = QuadInstanceData2D)
     TERef<VertexArray> m_InstancedQuadVA;
     TERef<VertexBuffer> m_UnitQuadVB;
+    TERef<IndexBuffer> m_UnitQuadIB;
     TERef<VertexBuffer> m_QuadInstanceVB;
     TERef<Shader> m_InstancedQuadShader;
     TEArray<QuadInstanceData2D> m_QuadInstances;
@@ -133,7 +138,7 @@ private:
     TERef<Shader> m_InstancedCircleShader;
     TEArray<CircleInstanceData2D> m_CircleInstances;
 
-    // Dynamic CPU triangle batch
+    // Reserved for future standalone triangle path (unallocated while DrawTriangle shares quad batch)
     TERef<VertexArray> m_TriangleVA;
     TERef<VertexBuffer> m_TriangleVB;
     TERef<Shader> m_TriangleShader;

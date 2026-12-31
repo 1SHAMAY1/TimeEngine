@@ -18,6 +18,39 @@ struct WindowProps
     }
 };
 
+TE_ENUM()
+enum class EVSyncMode : int8_t
+{
+    Off = 0,
+    On = 1,
+    Half = 2
+};
+
+inline const char *VSyncModeToString(EVSyncMode mode)
+{
+    switch (mode)
+    {
+    case EVSyncMode::Off:
+        return "Off";
+    case EVSyncMode::On:
+        return "On";
+    case EVSyncMode::Half:
+        return "Half";
+    default:
+        return "Off";
+    }
+}
+
+inline EVSyncMode VSyncModeFromString(const TEString &value)
+{
+    const TEString lower = value.Trim().ToLower();
+    if (lower == "on" || lower == "true" || lower == "1")
+        return EVSyncMode::On;
+    if (lower == "half" || lower == "2")
+        return EVSyncMode::Half;
+    return EVSyncMode::Off;
+}
+
 class IWindow
 {
 public:
@@ -31,8 +64,9 @@ public:
     virtual unsigned int GetHeight() const = 0;
 
     virtual void SetEventCallback(const EventCallbackFn &callback) = 0;
-    virtual void SetVSync(bool enabled) = 0;
-    virtual bool IsVSync() const = 0;
+    virtual void SetVSyncMode(EVSyncMode mode) = 0;
+    virtual EVSyncMode GetVSyncMode() const = 0;
+    virtual float GetRefreshIntervalMs() const { return GetMonitorRefreshIntervalMs(GetNativeWindow()); }
 
     virtual void *GetNativeWindow() const = 0;
 
@@ -45,6 +79,7 @@ public:
     static void *GetCurrentContext();
     static void MakeContextCurrent(void *context);
     static void SwapBuffers(void *nativeWindow);
+    static float GetMonitorRefreshIntervalMs(void *nativeWindow);
     static void *GetProcAddressFunction();
 
     static TEScope<IWindow> Create(const WindowProps &props = WindowProps());

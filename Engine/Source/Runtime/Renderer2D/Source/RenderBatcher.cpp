@@ -11,13 +11,25 @@ RenderBatcher::~RenderBatcher() { Shutdown(); }
 
 void RenderBatcher::Init()
 {
+    m_TextureSlots.Resize(MaxTextureSlots);
+
+    m_QuadVertexPositions[0] = {-0.5f, -0.5f, 0.0f, 1.0f};
+    m_QuadVertexPositions[1] = {0.5f, -0.5f, 0.0f, 1.0f};
+    m_QuadVertexPositions[2] = {0.5f, 0.5f, 0.0f, 1.0f};
+    m_QuadVertexPositions[3] = {-0.5f, 0.5f, 0.0f, 1.0f};
+}
+
+void RenderBatcher::EnsureQuadBatch()
+{
+    if (m_QuadVertexBufferBase)
+        return;
+
     m_QuadVertexBuffer.Resize(MaxVertices);
     m_QuadVertexBufferBase = m_QuadVertexBuffer.GetData();
     m_QuadVertexBufferPtr = m_QuadVertexBufferBase;
 
     m_QuadVA = VertexArray::Create();
     m_QuadVB = VertexBuffer::Create((uint32_t)(MaxVertices * sizeof(QuadVertex)));
-
     if (m_QuadVB)
     {
         m_QuadVB->SetLayout({{ShaderDataType::Float3, "a_Position"},
@@ -50,8 +62,13 @@ void RenderBatcher::Init()
         if (quadIB)
             m_QuadVA->SetIndexBuffer(quadIB);
     }
+}
 
-    // Shared static unit quad geometry (slot 0) for GPU instanced quads & SDF circles
+void RenderBatcher::EnsureUnitQuad()
+{
+    if (m_UnitQuadVB && m_UnitQuadIB)
+        return;
+
     float unitQuadVertices[] = {
         -0.5f, -0.5f, 0.0f, 0.0f, 0.0f,
          0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
@@ -66,9 +83,15 @@ void RenderBatcher::Init()
         m_UnitQuadVB->SetLayout({{ShaderDataType::Float3, "a_Position"},
                                  {ShaderDataType::Float2, "a_TexCoord"}});
     }
-    TERef<IndexBuffer> unitQuadIB = IndexBuffer::Create(unitQuadIndices, 6);
+    m_UnitQuadIB = IndexBuffer::Create(unitQuadIndices, 6);
+}
 
-    // GPU instanced quad VAO (slot 0 = unit quad, slot 1 = QuadInstanceData2D)
+void RenderBatcher::EnsureInstancedQuadBatch()
+{
+    if (m_InstancedQuadVA && m_QuadInstanceVB)
+        return;
+
+    EnsureUnitQuad();
     m_InstancedQuadVA = VertexArray::Create();
     m_QuadInstanceVB = VertexBuffer::Create(TECast<uint32_t>(MaxInstances * sizeof(QuadInstanceData2D)));
     if (m_QuadInstanceVB)
@@ -83,15 +106,20 @@ void RenderBatcher::Init()
                                      {ShaderDataType::Int, "i_EntityID", false, 1},
                                      {ShaderDataType::Float, "i_Pad", false, 1}});
     }
-    if (m_InstancedQuadVA && m_UnitQuadVB && m_QuadInstanceVB && unitQuadIB)
+    if (m_InstancedQuadVA && m_UnitQuadVB && m_QuadInstanceVB && m_UnitQuadIB)
     {
         m_InstancedQuadVA->AddVertexBuffer(m_UnitQuadVB);
         m_InstancedQuadVA->AddVertexBuffer(m_QuadInstanceVB);
-        m_InstancedQuadVA->SetIndexBuffer(unitQuadIB);
+        m_InstancedQuadVA->SetIndexBuffer(m_UnitQuadIB);
     }
-    m_QuadInstances.Reserve(1024);
+}
 
-    // GPU instanced SDF circle VAO (slot 0 = unit quad, slot 1 = CircleInstanceData2D)
+void RenderBatcher::EnsureInstancedCircleBatch()
+{
+    if (m_InstancedCircleVA && m_CircleInstanceVB)
+        return;
+
+    EnsureUnitQuad();
     m_InstancedCircleVA = VertexArray::Create();
     m_CircleInstanceVB = VertexBuffer::Create(TECast<uint32_t>(MaxInstances * sizeof(CircleInstanceData2D)));
     if (m_CircleInstanceVB)
@@ -101,46 +129,12 @@ void RenderBatcher::Init()
                                        {ShaderDataType::Float4, "i_Color", false, 1},
                                        {ShaderDataType::Int, "i_EntityID", false, 1}});
     }
-    if (m_InstancedCircleVA && m_UnitQuadVB && m_CircleInstanceVB && unitQuadIB)
+    if (m_InstancedCircleVA && m_UnitQuadVB && m_CircleInstanceVB && m_UnitQuadIB)
     {
         m_InstancedCircleVA->AddVertexBuffer(m_UnitQuadVB);
         m_InstancedCircleVA->AddVertexBuffer(m_CircleInstanceVB);
-        m_InstancedCircleVA->SetIndexBuffer(unitQuadIB);
+        m_InstancedCircleVA->SetIndexBuffer(m_UnitQuadIB);
     }
-    m_CircleInstances.Reserve(1024);
-
-    // Dynamic CPU triangle batch (avoids per-triangle VAO/VBO/IBO allocation)
-    m_TriangleVA = VertexArray::Create();
-    m_TriangleVB = VertexBuffer::Create(TECast<uint32_t>(MaxTriangles * 3 * sizeof(TriangleVertex)));
-    if (m_TriangleVB)
-    {
-        m_TriangleVB->SetLayout({{ShaderDataType::Float3, "a_Position"},
-                                 {ShaderDataType::Float4, "a_Color"}});
-    }
-    TEArray<uint32_t> triIndices;
-    triIndices.Resize(MaxTriangles * 3);
-    for (uint32_t i = 0; i < TECast<uint32_t>(MaxTriangles * 3); ++i)
-        triIndices[i] = i;
-    TERef<IndexBuffer> triIB = IndexBuffer::Create(triIndices.GetData(), TECast<uint32_t>(MaxTriangles * 3));
-    if (m_TriangleVA && m_TriangleVB && triIB)
-    {
-        m_TriangleVA->AddVertexBuffer(m_TriangleVB);
-        m_TriangleVA->SetIndexBuffer(triIB);
-    }
-    m_TriangleVertices.Reserve(512);
-
-    m_TextureSlots.Resize(MaxTextureSlots);
-    uint32_t whiteData = 0xffffffff;
-    m_WhiteTexture = Texture::Create(1, 1, &whiteData);
-    if (m_WhiteTexture)
-    {
-        m_TextureSlots[0] = m_WhiteTexture;
-    }
-
-    m_QuadVertexPositions[0] = {-0.5f, -0.5f, 0.0f, 1.0f};
-    m_QuadVertexPositions[1] = {0.5f, -0.5f, 0.0f, 1.0f};
-    m_QuadVertexPositions[2] = {0.5f, 0.5f, 0.0f, 1.0f};
-    m_QuadVertexPositions[3] = {-0.5f, 0.5f, 0.0f, 1.0f};
 }
 
 void RenderBatcher::Shutdown()
@@ -234,6 +228,9 @@ void RenderBatcher::DrawQuad(const TEMatrix4 &transform, const TEVector4 &color,
 
     if (m_QuadIndexCount >= MaxIndices)
         NextBatch();
+    EnsureQuadBatch();
+    if (!m_QuadVertexBufferPtr)
+        return;
 
     for (size_t i = 0; i < quadVertexCount; i++)
     {
@@ -273,6 +270,9 @@ void RenderBatcher::DrawQuad(const TEMatrix4 &transform, const TERef<Texture> &t
 
     if (m_QuadIndexCount >= MaxIndices)
         NextBatch();
+    EnsureQuadBatch();
+    if (!m_QuadVertexBufferPtr)
+        return;
 
     const float textureIndex = ResolveTextureSlot(texture);
 
@@ -315,6 +315,9 @@ void RenderBatcher::DrawQuadSubRect(const TEMatrix4 &transform, const TERef<Text
 
     if (m_QuadIndexCount >= MaxIndices)
         NextBatch();
+    EnsureQuadBatch();
+    if (!m_QuadVertexBufferPtr)
+        return;
 
     const float textureIndex = ResolveTextureSlot(texture);
 
@@ -343,6 +346,9 @@ void RenderBatcher::DrawTexturedQuadCorners(const TEVector2 &p0, const TEVector2
 {
     if (m_QuadIndexCount + 6 > MaxIndices)
         NextBatch();
+    EnsureQuadBatch();
+    if (!m_QuadVertexBufferPtr)
+        return;
 
     const float textureIndex = ResolveTextureSlot(texture);
     const TEVector2 pts[4] = {p0, p1, p2, p3};
@@ -392,6 +398,9 @@ void RenderBatcher::DrawInstancedQuads(const QuadInstanceData2D *instances, uint
         {
             if (m_QuadIndexCount >= MaxIndices)
                 NextBatch();
+            EnsureQuadBatch();
+            if (!m_QuadVertexBufferPtr)
+                return;
 
             const auto &inst = instances[i];
             const float c = Cos(inst.Rotation);
@@ -465,6 +474,9 @@ void RenderBatcher::DrawTriangle(const TEVector2 &p1, const TEVector2 &p2, const
 {
     if (m_QuadIndexCount + 6 > MaxIndices)
         NextBatch();
+    EnsureQuadBatch();
+    if (!m_QuadVertexBufferPtr)
+        return;
 
     const TEVector2 pts[4] = {p1, p2, p3, p3};
     for (int i = 0; i < 4; ++i)
@@ -482,9 +494,18 @@ void RenderBatcher::DrawTriangle(const TEVector2 &p1, const TEVector2 &p2, const
     m_Stats.TriangleCount++;
 }
 
+static void InitBatchTextureSlotUniforms(const TERef<Shader> &shader, int maxSlots)
+{
+    if (!shader)
+        return;
+    shader->Bind();
+    for (int i = 0; i < maxSlots; ++i)
+        shader->SetUniform1i(TEString("u_Textures[") + TEString::FromInt64(i) + "]", i);
+}
+
 void RenderBatcher::FlushCPUQuads()
 {
-    if (m_QuadIndexCount == 0)
+    if (m_QuadIndexCount == 0 || !m_QuadVertexBufferBase || !m_QuadVB)
         return;
 
     uint32_t dataSize = (uint32_t)((uint8_t *)m_QuadVertexBufferPtr - (uint8_t *)m_QuadVertexBufferBase);
@@ -505,15 +526,15 @@ void RenderBatcher::FlushCPUQuads()
     }
 
     if (!m_QuadShader)
+    {
         m_QuadShader = ShaderLibrary::CreateBatch2DShader();
+        InitBatchTextureSlotUniforms(m_QuadShader, static_cast<int>(MaxTextureSlots));
+    }
 
     if (m_QuadShader && m_QuadVA)
     {
         m_QuadShader->Bind();
         ShaderLibrary::SetViewProjection(m_QuadShader.get(), m_ViewProjection);
-
-        for (int i = 0; i < static_cast<int>(MaxTextureSlots); ++i)
-            m_QuadShader->SetUniform1i(TEString("u_Textures[") + TEString::FromInt64(i) + "]", i);
 
         m_QuadVA->Bind();
         RenderCommand::DrawIndexed(m_QuadVA->GetRendererID(), m_QuadIndexCount);
@@ -523,7 +544,10 @@ void RenderBatcher::FlushCPUQuads()
 
 void RenderBatcher::FlushGPUQuadInstances()
 {
-    if (m_QuadInstances.IsEmpty() || !m_InstancedQuadVA || !m_QuadInstanceVB)
+    if (m_QuadInstances.IsEmpty())
+        return;
+    EnsureInstancedQuadBatch();
+    if (!m_InstancedQuadVA || !m_QuadInstanceVB)
         return;
 
     const uint32_t instanceCount = TECast<uint32_t>(m_QuadInstances.Num());
@@ -545,15 +569,15 @@ void RenderBatcher::FlushGPUQuadInstances()
     }
 
     if (!m_InstancedQuadShader)
+    {
         m_InstancedQuadShader = ShaderLibrary::CreateInstanced2DShader();
+        InitBatchTextureSlotUniforms(m_InstancedQuadShader, static_cast<int>(MaxTextureSlots));
+    }
 
     if (m_InstancedQuadShader)
     {
         m_InstancedQuadShader->Bind();
         ShaderLibrary::SetViewProjection(m_InstancedQuadShader.get(), m_ViewProjection);
-
-        for (int i = 0; i < static_cast<int>(MaxTextureSlots); ++i)
-            m_InstancedQuadShader->SetUniform1i(TEString("u_Textures[") + TEString::FromInt64(i) + "]", i);
 
         m_InstancedQuadVA->Bind();
         RenderCommand::DrawIndexedInstanced(m_InstancedQuadVA->GetRendererID(), 6, instanceCount);
@@ -566,7 +590,10 @@ void RenderBatcher::FlushGPUQuadInstances()
 
 void RenderBatcher::FlushGPUCircleInstances()
 {
-    if (m_CircleInstances.IsEmpty() || !m_InstancedCircleVA || !m_CircleInstanceVB)
+    if (m_CircleInstances.IsEmpty())
+        return;
+    EnsureInstancedCircleBatch();
+    if (!m_InstancedCircleVA || !m_CircleInstanceVB)
         return;
 
     const uint32_t instanceCount = TECast<uint32_t>(m_CircleInstances.Num());
@@ -618,6 +645,10 @@ void RenderBatcher::FlushTriangles()
 
 void RenderBatcher::Flush()
 {
+    if (m_QuadIndexCount == 0 && m_QuadInstances.IsEmpty() && m_CircleInstances.IsEmpty() &&
+        m_TriangleVertices.IsEmpty() && m_DrawCommands.IsEmpty())
+        return;
+
     TE_PROFILE_CATEGORY("Render", "RenderBatcher::Flush");
     TE_GPU_PROFILE_SCOPE("RenderBatcher::Flush");
     // 1. Flush dynamic CPU quad batch
@@ -648,17 +679,11 @@ void RenderBatcher::Flush()
 
         RenderCommand::SetBlendMode(0);
 
-        static TERef<Material> s_DefaultMaterial = nullptr;
-        if (!s_DefaultMaterial)
-        {
-            auto sh = ShaderLibrary::CreateColorShader();
-            if (sh)
-                s_DefaultMaterial = CreateRef<Material>(sh);
-        }
+        TERef<Material> defaultMat = Material::GetDefault();
 
         for (const auto &cmd : m_DrawCommands)
         {
-            TERef<Material> mat = cmd.material ? cmd.material : s_DefaultMaterial;
+            TERef<Material> mat = cmd.material ? cmd.material : defaultMat;
             if (!mat || !mat->GetShader() || !cmd.vertexArray)
                 continue;
 

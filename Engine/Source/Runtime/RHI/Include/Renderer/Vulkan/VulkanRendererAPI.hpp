@@ -22,6 +22,7 @@ public:
                                      uint32_t firstVertex = 0, uint32_t firstInstance = 0) override;
     virtual void SetBlendMode(int blendMode) override;
     virtual void Present() override;
+    virtual float GetRefreshIntervalMs() const override;
 
     virtual bool LoadLoader(void *(*loadProc)(const char *)) override;
     virtual TEString GetVersionString() override;

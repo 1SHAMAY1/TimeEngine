@@ -18,6 +18,10 @@ public:
     virtual void DrawArraysInstanced(uint32_t vao, uint32_t vertexCount, uint32_t instanceCount,
                                      uint32_t firstVertex = 0, uint32_t firstInstance = 0) override;
     virtual void SetBlendMode(int blendMode) override;
+    virtual void SetWireframe(bool enabled) override;
+    virtual void Present() override;
+    virtual bool SupportsNativeHalfVSync() const override { return true; }
+    virtual float GetRefreshIntervalMs() const override;
 
     virtual bool LoadLoader(void *(*loadProc)(const char *)) override;
     virtual TEString GetVersionString() override;
@@ -36,6 +40,12 @@ public:
     virtual void EndGpuProfileFrame() override;
     virtual void BeginGpuProfileScope(const char *name) override;
     virtual void EndGpuProfileScope() override;
+
+    virtual bool CreateSecondarySwapChain(uint32_t surfaceId, void *nativeWindowHandle, uint32_t width,
+                                          uint32_t height) override;
+    virtual bool BeginSecondarySwapChain(uint32_t surfaceId, uint32_t width, uint32_t height,
+                                         const TEVector4 &clearColor) override;
+    virtual void EndSecondarySwapChain(uint32_t surfaceId) override;
 
 private:
     static constexpr uint32 kGpuFrameRingSize = 3;
@@ -66,6 +76,7 @@ private:
     TEString m_Vendor;
     TEString m_Renderer;
     TEString m_Version;
+    bool m_WireframeEnabled = false;
 
     bool m_GpuQueriesInitialized = false;
     bool m_GpuTimestampsSupported = false;

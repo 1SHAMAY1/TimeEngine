@@ -1,4 +1,5 @@
 #pragma once
+#include "IWindow.hpp"
 #include "PreRequisites.h"
 #include <volk.h>
 
@@ -50,6 +51,7 @@ public:
     static void SetRenderPassActive(bool active) { s_RenderPassActive = active; }
     static uint32_t GetCurrentImageIndex() { return s_CurrentImageIndex; }
     static VkFramebuffer GetSwapChainFramebuffer(uint32_t index);
+    static float GetRefreshIntervalMs();
 
     static VulkanQueueFamilyIndices FindQueueFamilies(VkPhysicalDevice device);
     static VulkanSwapChainSupportDetails QuerySwapChainSupport(VkPhysicalDevice device);
@@ -99,4 +101,5 @@ private:
 
     inline static void *s_WindowHandle = nullptr;
     inline static bool s_Initialized = false;
+    inline static EVSyncMode s_ActiveSwapChainVSyncMode = EVSyncMode::Off;
 };

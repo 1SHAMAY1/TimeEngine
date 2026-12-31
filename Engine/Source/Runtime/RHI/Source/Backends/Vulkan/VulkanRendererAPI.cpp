@@ -165,6 +165,8 @@ void VulkanRendererAPI::SetBlendMode(int blendMode)
 
 void VulkanRendererAPI::Present() { VulkanContext::EndFrameAndPresent(); }
 
+float VulkanRendererAPI::GetRefreshIntervalMs() const { return VulkanContext::GetRefreshIntervalMs(); }
+
 bool VulkanRendererAPI::LoadLoader(void *(*loadProc)(const char *))
 {
     if (loadProc)
@@ -185,7 +187,8 @@ TEString VulkanRendererAPI::GetVersionString()
         uint32_t major = VK_API_VERSION_MAJOR(properties.apiVersion);
         uint32_t minor = VK_API_VERSION_MINOR(properties.apiVersion);
         uint32_t patch = VK_API_VERSION_PATCH(properties.apiVersion);
-        return TEString("Vulkan ") + major + "." + minor + "." + patch;
+        return TEString("Vulkan ") + TEString::FromUInt64(major) + "." + TEString::FromUInt64(minor) + "." +
+               TEString::FromUInt64(patch);
     }
     return "Vulkan 1.3";
 }
@@ -210,7 +213,7 @@ TEString VulkanRendererAPI::GetGPUVendor()
         case 0x5143:
             return "Qualcomm";
         default:
-            return TEString("Vendor ID: ") + properties.vendorID;
+            return TEString("Vendor ID: ") + TEString::FromUInt64(properties.vendorID);
         }
     }
     return "Vulkan Vendor";

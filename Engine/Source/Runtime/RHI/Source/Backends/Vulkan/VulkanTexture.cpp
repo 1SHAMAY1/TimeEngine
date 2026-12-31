@@ -4,6 +4,7 @@
 #ifdef TE_SUPPORT_VULKAN
 
 #include "Renderer/Vulkan/VulkanContext.hpp"
+#include "RHIDeferredDestroyQueue.hpp"
 #include "EngineTypes/TEThreading.hpp"
 #include "Threading/TaskSystem.hpp"
 #include "Log.h"
@@ -285,37 +286,52 @@ bool VulkanCreateTexture2D(uint32_t width, uint32_t height, uint32_t channels, c
     return ok;
 }
 
+static void DestroyVkTexSamplerDeferred(uint64_t handle, uint64_t /*aux*/)
+{
+    VkDevice device = VulkanContext::GetDevice();
+    if (device != VK_NULL_HANDLE && handle != 0u)
+        vkDestroySampler(device, ReinterpretCast<VkSampler>(handle), nullptr);
+}
+
+static void DestroyVkTexImageViewDeferred(uint64_t handle, uint64_t /*aux*/)
+{
+    VkDevice device = VulkanContext::GetDevice();
+    if (device != VK_NULL_HANDLE && handle != 0u)
+        vkDestroyImageView(device, ReinterpretCast<VkImageView>(handle), nullptr);
+}
+
+static void DestroyVkTexImageAndMemoryDeferred(uint64_t imageHandle, uint64_t memoryHandle)
+{
+    VkDevice device = VulkanContext::GetDevice();
+    if (device == VK_NULL_HANDLE)
+        return;
+    if (imageHandle != 0u)
+        vkDestroyImage(device, ReinterpretCast<VkImage>(imageHandle), nullptr);
+    if (memoryHandle != 0u)
+        vkFreeMemory(device, ReinterpretCast<VkDeviceMemory>(memoryHandle), nullptr);
+}
+
 void VulkanDestroyTexture(void *image, void *imageView, void *sampler)
 {
-    TaskSystem::ExecuteOnRenderThreadBlocking(
-        [image, imageView, sampler]()
+    if (sampler != nullptr)
+        RHIDeferredDestroyQueue::Enqueue(DestroyVkTexSamplerDeferred, ReinterpretCast<uint64_t>(sampler));
+    if (imageView != nullptr)
+        RHIDeferredDestroyQueue::Enqueue(DestroyVkTexImageViewDeferred, ReinterpretCast<uint64_t>(imageView));
+    if (image != nullptr)
+    {
+        VkImage vkImg = StaticCast<VkImage>(image);
+        VkDeviceMemory mem = VK_NULL_HANDLE;
         {
-            VkDevice device = VulkanContext::GetDevice();
-            if (device == VK_NULL_HANDLE)
-                return;
-
-            if (sampler != nullptr)
+            TELockGuard<TEMutex> lock(s_TextureMemoryMutex);
+            if (VkDeviceMemory *found = s_TextureMemories.Find(vkImg))
             {
-                vkDestroySampler(device, StaticCast<VkSampler>(sampler), nullptr);
+                mem = *found;
+                s_TextureMemories.Remove(vkImg);
             }
-            if (imageView != nullptr)
-            {
-                vkDestroyImageView(device, StaticCast<VkImageView>(imageView), nullptr);
-            }
-            if (image != nullptr)
-            {
-                VkImage vkImg = StaticCast<VkImage>(image);
-                {
-                    TELockGuard<TEMutex> lock(s_TextureMemoryMutex);
-                    if (VkDeviceMemory *mem = s_TextureMemories.Find(vkImg))
-                    {
-                        vkFreeMemory(device, *mem, nullptr);
-                        s_TextureMemories.Remove(vkImg);
-                    }
-                }
-                vkDestroyImage(device, vkImg, nullptr);
-            }
-        });
+        }
+        RHIDeferredDestroyQueue::Enqueue(DestroyVkTexImageAndMemoryDeferred, ReinterpretCast<uint64_t>(vkImg),
+                                         ReinterpretCast<uint64_t>(mem));
+    }
 }
 
 void VulkanBindTexture(void *imageView, void *sampler, uint32_t slot)
@@ -361,8 +377,7 @@ void VulkanUpdateTextureParameters(void **ioSampler, int filterMode, int wrapMod
     {
         if (*ioSampler != nullptr)
         {
-            vkDeviceWaitIdle(device);
-            vkDestroySampler(device, StaticCast<VkSampler>(*ioSampler), nullptr);
+            RHIDeferredDestroyQueue::Enqueue(DestroyVkTexSamplerDeferred, ReinterpretCast<uint64_t>(*ioSampler));
         }
         *ioSampler = StaticCast<void *>(newSampler);
     }

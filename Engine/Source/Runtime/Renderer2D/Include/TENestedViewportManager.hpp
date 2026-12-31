@@ -29,6 +29,8 @@ public:
 
     void DestroyViewport(const TEString &id) { m_Viewports.Remove(id); }
 
+    void Clear() { m_Viewports.Clear(); }
+
     TEMap<TEString, TERef<TEViewportContext>> &GetAllViewports() { return m_Viewports; }
 
     const TEMap<TEString, TERef<TEViewportContext>> &GetAllViewports() const { return m_Viewports; }

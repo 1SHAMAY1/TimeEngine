@@ -14,7 +14,7 @@ public:
                     uint64 timestampNs) override;
     void Close() override;
 
-    const char *GetBackendName() const override { return "ImageSequence (PPM P6)"; }
+    const char *GetBackendName() const override { return "ImageSequence (PNG)"; }
     uint64 GetBytesWritten() const override { return m_BytesWritten; }
 
 private:

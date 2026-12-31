@@ -35,6 +35,7 @@ void Renderer2D::BeginFrame(const TEMatrix4 &viewProjection)
 {
     m_ViewProjection = viewProjection;
     m_HasViewProjection = true;
+    m_LightMaterialCursor = 0;
     m_Batcher.SetViewProjection(viewProjection);
     m_Batcher.Begin();
 }
@@ -108,28 +109,27 @@ void Renderer2D::EndFrame()
     // Draw Ambient Light (Fullscreen additive quad)
     if (m_AmbientIntensity > 0.0f)
     {
-        static TERef<Material> ambientMaterial = nullptr;
-        if (!ambientMaterial)
+        if (!m_AmbientMaterial)
         {
             auto shader = ShaderLibrary::CreateAmbientGradientShader();
             if (shader)
-                ambientMaterial = CreateRef<Material>(shader);
+                m_AmbientMaterial = CreateRef<Material>(shader);
         }
 
-        if (ambientMaterial && ambientMaterial->GetShader())
+        if (m_AmbientMaterial && m_AmbientMaterial->GetShader())
         {
-            ambientMaterial->SetUniform("u_SkyColor", TEVector4(m_AmbientSky.GetR(), m_AmbientSky.GetG(),
-                                                                m_AmbientSky.GetB(), m_AmbientSky.GetA()));
-            ambientMaterial->SetUniform("u_HorizonColor", TEVector4(m_AmbientHorizon.GetR(), m_AmbientHorizon.GetG(),
-                                                                    m_AmbientHorizon.GetB(), m_AmbientHorizon.GetA()));
-            ambientMaterial->SetUniform("u_GroundColor", TEVector4(m_AmbientGround.GetR(), m_AmbientGround.GetG(),
-                                                                   m_AmbientGround.GetB(), m_AmbientGround.GetA()));
-            ambientMaterial->SetUniform("u_Intensity", m_AmbientIntensity);
-            ambientMaterial->SetUniform("u_HorizonHeight", m_AmbientHorizonHeight);
-            ambientMaterial->SetUniform("u_HorizonSpread", m_AmbientHorizonSpread);
+            m_AmbientMaterial->SetUniform("u_SkyColor", TEVector4(m_AmbientSky.GetR(), m_AmbientSky.GetG(),
+                                                                  m_AmbientSky.GetB(), m_AmbientSky.GetA()));
+            m_AmbientMaterial->SetUniform("u_HorizonColor", TEVector4(m_AmbientHorizon.GetR(), m_AmbientHorizon.GetG(),
+                                                                      m_AmbientHorizon.GetB(), m_AmbientHorizon.GetA()));
+            m_AmbientMaterial->SetUniform("u_GroundColor", TEVector4(m_AmbientGround.GetR(), m_AmbientGround.GetG(),
+                                                                     m_AmbientGround.GetB(), m_AmbientGround.GetA()));
+            m_AmbientMaterial->SetUniform("u_Intensity", m_AmbientIntensity);
+            m_AmbientMaterial->SetUniform("u_HorizonHeight", m_AmbientHorizonHeight);
+            m_AmbientMaterial->SetUniform("u_HorizonSpread", m_AmbientHorizonSpread);
 
             // Draw very large quad to cover entire view (Additive Ambient Light so it never occludes sprites)
-            m_Batcher.Submit(m_UnitQuadVAO, ambientMaterial,
+            m_Batcher.Submit(m_UnitQuadVAO, m_AmbientMaterial,
                              TEMatrix4::Scale(TEMatrix4(1.0f), TEVector(1000000.0f, 1000000.0f, 1.0f)), 6,
                              1 /* Additive */, m_AmbientSky);
         }
@@ -180,7 +180,17 @@ void Renderer2D::DrawLight(const RenderLightData &light)
     if (!m_Light2DMaterial || !m_UnitQuadVAO)
         return;
 
-    auto lightMat = CreateRef<Material>(m_Light2DMaterial->GetShader());
+    TERef<Material> lightMat;
+    if (m_LightMaterialCursor < m_LightMaterialPool.Num())
+    {
+        lightMat = m_LightMaterialPool[m_LightMaterialCursor++];
+    }
+    else
+    {
+        lightMat = CreateRef<Material>(m_Light2DMaterial->GetShader());
+        m_LightMaterialPool.Add(lightMat);
+        ++m_LightMaterialCursor;
+    }
 
     TEVector4 colVec(light.Color.r, light.Color.g, light.Color.b, light.Color.a);
     lightMat->SetUniform("u_Color", colVec);
@@ -244,7 +254,8 @@ void Renderer2D::DrawLight(const RenderLightData &light)
 
 void Renderer2D::SubmitRenderWorld(const RenderFrameData &frame)
 {
-    if (frame.HasAmbient)
+    const bool applyLighting = (frame.ShadingMode == EShadingMode::Lit);
+    if (applyLighting && frame.HasAmbient)
     {
         SetAmbientGradient(frame.Ambient.SkyColor, frame.Ambient.HorizonColor, frame.Ambient.GroundColor,
                            frame.Ambient.Intensity, frame.Ambient.HorizonHeight, frame.Ambient.HorizonSpread);
@@ -316,9 +327,12 @@ void Renderer2D::SubmitRenderWorld(const RenderFrameData &frame)
         }
     }
 
-    for (size_t i = 0; i < frame.Lights.Num(); ++i)
+    if (applyLighting)
     {
-        DrawLight(frame.Lights[i]);
+        for (size_t i = 0; i < frame.Lights.Num(); ++i)
+        {
+            DrawLight(frame.Lights[i]);
+        }
     }
 
     for (size_t i = 0; i < frame.CustomCallbacks.Num(); ++i)

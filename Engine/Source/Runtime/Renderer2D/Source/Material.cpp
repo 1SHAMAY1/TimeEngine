@@ -16,9 +16,10 @@ Material::Material(const TERef<Shader> &shader) : m_Shader(shader), m_BaseColor(
 
 Material::~Material() {}
 
+static TERef<Material> s_DefaultMaterial = nullptr;
+
 TERef<Material> Material::GetDefault()
 {
-    static TERef<Material> s_DefaultMaterial = nullptr;
     if (!s_DefaultMaterial)
     {
         s_DefaultMaterial = CreateRef<Material>(ShaderLibrary::CreateColorShader());
@@ -26,6 +27,8 @@ TERef<Material> Material::GetDefault()
     }
     return s_DefaultMaterial;
 }
+
+void Material::ClearDefault() { s_DefaultMaterial.Reset(); }
 
 void Material::SetColor(const TEColor &color)
 {
@@ -164,6 +167,8 @@ void Material::SetTexture(const TEString &name, const TEString &texturePath, int
     auto &p = FindOrAddParam(name, EMaterialParamType::Texture, &idx);
     p.TexturePath = texturePath;
     p.TextureSlot = slot;
+    p.CachedTexture.Reset();
+    p.CachedTextureEpoch = 0;
     m_DirtyMask |= (idx < 64 ? (1ull << idx) : ~0ull);
 }
 
@@ -447,12 +452,17 @@ void Material::ApplyUniforms(float32 timeSeconds)
         {
             if (!p.TexturePath.IsEmpty())
             {
-                int32 slot = p.TextureSlot >= 0 ? p.TextureSlot : 0;
-                AssetHandle h = AssetManager::LoadAsset(p.TexturePath);
-                TERef<Texture> tex = (h != 0) ? AssetManager::GetAsset<Texture>(h) : nullptr;
-                if (tex)
+                const int32 slot = p.TextureSlot >= 0 ? p.TextureSlot : 0;
+                const uint64 curEpoch = AssetManager::GetCacheEpoch();
+                if (p.CachedTextureEpoch != curEpoch)
                 {
-                    tex->Bind(static_cast<uint32>(slot));
+                    AssetHandle h = AssetManager::LoadAsset(p.TexturePath);
+                    p.CachedTexture = (h != 0) ? AssetManager::GetAsset<Texture>(h) : nullptr;
+                    p.CachedTextureEpoch = curEpoch;
+                }
+                if (p.CachedTexture)
+                {
+                    p.CachedTexture->Bind(static_cast<uint32>(slot));
                     m_Shader->SetUniform1i(p.Name, slot);
                 }
             }

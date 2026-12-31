@@ -33,6 +33,7 @@
 #include "Events/ApplicationEvent.h"
 #include "Events/KeyEvent.h"
 #include "Events/MouseEvent.h"
+#include "Threading/TaskSystem.hpp"
 #include "Log.h"
 #include "Settings/EngineSettings.hpp"
 #include "Input.hpp"
@@ -206,23 +207,35 @@ void WindowsWindow::Init(const WindowProps &props)
 
     Input::Init(m_Window); // Register window with input system
 
-    SetVSync(false);
+    SetVSyncMode(EVSyncMode::Off);
 
     // === EVENT CALLBACKS ===
     glfwSetWindowSizeCallback(m_Window,
                               [](GLFWwindow *window, int width, int height)
                               {
                                   WindowData &data = *(WindowData *)glfwGetWindowUserPointer(window);
-                                  data.Width = width;
-                                  data.Height = height;
-                                  WindowResizeEvent event(width, height);
+                                  int fbW = width;
+                                  int fbH = height;
+                                  glfwGetFramebufferSize(window, &fbW, &fbH);
+                                  data.Width = (fbW > 0) ? static_cast<unsigned int>(fbW) : static_cast<unsigned int>(width);
+                                  data.Height = (fbH > 0) ? static_cast<unsigned int>(fbH) : static_cast<unsigned int>(height);
+                                  WindowResizeEvent event(data.Width, data.Height);
                                   TE_INPUT_DEBUG(event.ToString());
                                   data.EventCallback(event);
                               });
 
     // === FRAMEBUFFER SIZE CALLBACK ===
-    glfwSetFramebufferSizeCallback(m_Window, [](GLFWwindow *window, int width, int height)
-                                   { RenderCommand::SetViewport(0, 0, width, height); });
+    // Update cached framebuffer dimensions only; Dedicated RenderThread applies SetViewport safely.
+    glfwSetFramebufferSizeCallback(m_Window,
+                                   [](GLFWwindow *window, int width, int height)
+                                   {
+                                       WindowData &data = *(WindowData *)glfwGetWindowUserPointer(window);
+                                       if (width > 0 && height > 0)
+                                       {
+                                           data.Width = static_cast<unsigned int>(width);
+                                           data.Height = static_cast<unsigned int>(height);
+                                       }
+                                   });
 
     glfwSetWindowCloseCallback(m_Window,
                                [](GLFWwindow *window)
@@ -374,17 +387,39 @@ void WindowsWindow::OnUpdate()
     glfwPollEvents();
 }
 
-void WindowsWindow::SetVSync(bool enabled)
+void WindowsWindow::SetVSyncMode(EVSyncMode mode)
 {
+    m_Data.VSyncMode = mode;
     if (m_Window &&
         (RendererContext::GetAPI() == GraphicsAPI::OpenGL || RendererContext::GetAPI() == GraphicsAPI::OpenGLES))
     {
-        glfwSwapInterval(enabled ? 1 : 0);
+        auto applySwapInterval = [mode]()
+        {
+            int interval = 0;
+            switch (mode)
+            {
+            case EVSyncMode::Off:
+                interval = 0;
+                break;
+            case EVSyncMode::On:
+                interval = 1;
+                break;
+            case EVSyncMode::Half:
+                interval = 2;
+                break;
+            }
+            glfwSwapInterval(interval);
+        };
+
+        // OpenGL context belongs to RenderThread once started; dispatch there so glfwSwapInterval applies reliably.
+        if (TaskSystem::IsRenderThreadRunning())
+            TaskSystem::ExecuteOnRenderThreadBlocking(applySwapInterval);
+        else
+            applySwapInterval();
     }
-    m_Data.VSync = enabled;
 }
 
-bool WindowsWindow::IsVSync() const { return m_Data.VSync; }
+EVSyncMode WindowsWindow::GetVSyncMode() const { return m_Data.VSyncMode; }
 
 void WindowsWindow::ShowWindow()
 {

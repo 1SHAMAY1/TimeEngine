@@ -121,6 +121,7 @@ public:
     static void CreateDefaultOnDisk(const TEString &path);
 
     static TERef<Material> GetDefault();
+    static void ClearDefault();
 
 private:
     MaterialParamEntry &FindOrAddParam(const TEString &name, EMaterialParamType type, size_t *outIndex = nullptr);

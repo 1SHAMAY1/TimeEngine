@@ -179,6 +179,10 @@ TERef<Shader> ShaderLibrary::CreateLight2DShader()
 
 TERef<Shader> ShaderLibrary::CreateAmbientGradientShader()
 {
+#if defined(TE_SUPPORT_OPENGLES)
+    if (RendererContext::GetAPI() == GraphicsAPI::OpenGLES)
+        return OpenGLESShaderLibrary::CreateOpenGLESAmbientGradientShader();
+#endif
 #if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
     if (RendererContext::GetAPI() == GraphicsAPI::DirectX11)
         return DirectX11ShaderLibrary::CreateDirectX11AmbientGradientShader();
@@ -188,6 +192,10 @@ TERef<Shader> ShaderLibrary::CreateAmbientGradientShader()
 
 TERef<Shader> ShaderLibrary::CreateLightBlendShader()
 {
+#if defined(TE_SUPPORT_OPENGLES)
+    if (RendererContext::GetAPI() == GraphicsAPI::OpenGLES)
+        return OpenGLESShaderLibrary::CreateOpenGLESLightBlendShader();
+#endif
 #if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
     if (RendererContext::GetAPI() == GraphicsAPI::DirectX11)
         return DirectX11ShaderLibrary::CreateDirectX11LightBlendShader();
@@ -276,14 +284,17 @@ TERef<Shader> ShaderLibrary::CreateMaterial2DUberShader()
         return cached;
 
     TERef<Shader> shader = nullptr;
+#if defined(TE_SUPPORT_OPENGLES)
+    if (RendererContext::GetAPI() == GraphicsAPI::OpenGLES)
+        shader = OpenGLESShaderLibrary::CreateOpenGLESMaterial2DUberShader();
+#endif
 #if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
-    if (RendererContext::GetAPI() == GraphicsAPI::DirectX11)
+    if (!shader && RendererContext::GetAPI() == GraphicsAPI::DirectX11)
         shader = DirectX11ShaderLibrary::CreateDirectX11Material2DUberShader();
 #endif
     if (!shader)
     {
-        const TEString glslVert = R"(
-#version 450 core
+        const TEString glslVert = R"(#version 450 core
 layout(location = 0) in vec3 a_Position;
 uniform mat4 u_Transform;
 uniform mat4 u_ViewProjection;
@@ -294,8 +305,7 @@ void main()
     gl_Position = u_ViewProjection * u_Transform * vec4(a_Position, 1.0);
 }
 )";
-        const TEString glslFrag = R"(
-#version 450 core
+        const TEString glslFrag = R"(#version 450 core
 in vec2 v_LocalPos;
 out vec4 FragColor;
 

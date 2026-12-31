@@ -7,6 +7,8 @@ class TE_API RendererContext
 public:
     static void SetAPI(GraphicsAPI api);
     static GraphicsAPI GetAPI();
+    static void SetNativeWindow(void *window);
+    static void *GetNativeWindow();
     static bool IsAPISupported(GraphicsAPI api);
     static GraphicsAPI GetDefaultSupportedAPI();
     static TEString APIToString(GraphicsAPI api);
@@ -19,4 +21,5 @@ public:
     static TEString GetGPUType(); // "Dedicated", "Integrated", or "Unknown"
 private:
     static GraphicsAPI s_API;
+    static void *s_NativeWindow;
 };

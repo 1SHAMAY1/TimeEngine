@@ -15,8 +15,8 @@ public:
     unsigned int GetHeight() const override { return m_Data.Height; }
 
     void SetEventCallback(const EventCallbackFn &callback) override { m_Data.EventCallback = callback; }
-    void SetVSync(bool enabled) override;
-    bool IsVSync() const override;
+    void SetVSyncMode(EVSyncMode mode) override;
+    EVSyncMode GetVSyncMode() const override;
 
     void *GetNativeWindow() const override { return m_Window; }
 
@@ -35,7 +35,7 @@ private:
     {
         TEString Title;
         unsigned int Width, Height;
-        bool VSync;
+        EVSyncMode VSyncMode = EVSyncMode::Off;
 
         EventCallbackFn EventCallback;
     };

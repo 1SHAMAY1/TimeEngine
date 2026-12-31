@@ -1,4 +1,5 @@
 #pragma once
+#include "IWindow.hpp"
 #include "RendererAPI.hpp"
 
 // Forward-declare D3D11 COM types to avoid pulling windows.h into headers.
@@ -52,8 +53,20 @@ public:
                                       uint32_t firstInstance = 0) override;
     virtual void DrawArraysInstanced(uint32_t vao, uint32_t vertexCount, uint32_t instanceCount,
                                      uint32_t firstVertex = 0, uint32_t firstInstance = 0) override;
+    struct TE_API PresentParams
+    {
+        uint32_t SyncInterval = 0u;
+        bool UseAllowTearing = false;
+    };
+
+    TE_API static PresentParams SelectPresentParams(EVSyncMode mode, bool allowTearingSupported);
+
     virtual void SetBlendMode(int blendMode) override;
+    virtual void SetWireframe(bool enabled) override;
     virtual void Present() override;
+    virtual bool SupportsNativeHalfVSync() const override { return true; }
+    virtual float GetRefreshIntervalMs() const override { return m_RefreshIntervalMs; }
+    virtual float GetLastPresentWaitMs() const override { return m_LastPresentWaitMs; }
 
     virtual bool LoadLoader(void *(*loadProc)(const char *)) override;
     virtual TEString GetVersionString() override;
@@ -72,6 +85,16 @@ public:
     virtual void EndGpuProfileFrame() override;
     virtual void BeginGpuProfileScope(const char *name) override;
     virtual void EndGpuProfileScope() override;
+
+    virtual bool CreateSecondarySwapChain(uint32_t surfaceId, void *nativeWindowHandle, uint32_t width,
+                                          uint32_t height) override;
+    virtual void ResizeSecondarySwapChain(uint32_t surfaceId, uint32_t width, uint32_t height) override;
+    virtual bool BeginSecondarySwapChain(uint32_t surfaceId, uint32_t width, uint32_t height,
+                                         const TEVector4 &clearColor) override;
+    virtual void EndSecondarySwapChain(uint32_t surfaceId) override;
+    virtual void PresentSecondarySwapChain(uint32_t surfaceId) override;
+    virtual void DestroySecondarySwapChain(uint32_t surfaceId) override;
+    virtual void DestroyAllSecondarySwapChains() override;
 
 private:
     static constexpr uint32 kGpuFrameRingSize = 3;
@@ -103,6 +126,7 @@ private:
     void CreateRenderTargetView();
     void CreateDepthStencilView(uint32_t width, uint32_t height);
     void ReleaseRenderTargets();
+    void RefreshMonitorInterval();
     // NOTE: ToDXBlend is a file-local free function in the .cpp (requires D3D11_BLEND from d3d11.h)
 
     TEVector4 m_ClearColor = {0.1f, 0.1f, 0.1f, 1.0f};
@@ -111,10 +135,27 @@ private:
     uint32_t m_ViewportW = 0;
     uint32_t m_ViewportH = 0;
     TEString m_GPUDescription;
+    void *m_WindowHandle = nullptr;
+    bool m_AllowTearing = false;
+    bool m_UsingFlipModel = false;
+    float m_RefreshIntervalMs = 16.6667f;
+    float m_LastPresentWaitMs = 0.0f;
+    bool m_HasLastMonitorQuery = false;
+    TETimePoint m_LastMonitorQueryTime;
 
     ID3D11DepthStencilState *m_DepthStateEnabled = nullptr;
     ID3D11DepthStencilState *m_DepthStateDisabled = nullptr;
     ID3D11RasterizerState *m_RasterizerState = nullptr;
+    ID3D11RasterizerState *m_RasterizerWireframeState = nullptr;
+    bool m_WireframeEnabled = false;
+
+    struct DX11SecondarySurface
+    {
+        IDXGISwapChain *SwapChain = nullptr;
+        ID3D11RenderTargetView *RenderTargetView = nullptr;
+        uint32_t Width = 0u;
+        uint32_t Height = 0u;
+    };
 
     bool m_GpuQueriesInitialized = false;
     bool m_GpuTimestampsSupported = false;
@@ -123,4 +164,5 @@ private:
     uint16 m_CurrentGpuDepth = 0;
     TEArray<uint32> m_OpenScopeStack;
     DX11GpuFrameQueries m_GpuFrames[kGpuFrameRingSize];
+    TEMap<uint32_t, DX11SecondarySurface> m_SecondarySurfaces;
 };

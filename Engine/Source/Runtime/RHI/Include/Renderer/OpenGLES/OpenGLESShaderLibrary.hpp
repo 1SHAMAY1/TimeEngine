@@ -25,6 +25,9 @@ public:
     static TERef<OpenGLESShader> CreateOpenGLESInstanced2DShader();
     static TERef<OpenGLESShader> CreateOpenGLESInstancedCircle2DShader();
     static TERef<OpenGLESShader> CreateOpenGLESLight2DShader();
+    static TERef<OpenGLESShader> CreateOpenGLESAmbientGradientShader();
+    static TERef<OpenGLESShader> CreateOpenGLESLightBlendShader();
+    static TERef<OpenGLESShader> CreateOpenGLESMaterial2DUberShader();
 
     // ===== OpenGL ES-Specific Uniform Functions =====
     static void SetUniform1i(OpenGLESShader *shader, const TEString &name, int value);

@@ -217,6 +217,8 @@ void OpenH264MP4Backend::Close()
         }
         if (!muxCtx->OutputBytes.IsEmpty() && !m_OutputPath.IsEmpty())
         {
+            if (m_OutputPath.HasParentPath())
+                TEFileSystem::CreateDirectories(m_OutputPath.GetParentPath());
             TEFileSystem::WriteAllBytes(m_OutputPath, muxCtx->OutputBytes.Data(), muxCtx->OutputBytes.Size());
             m_BytesWritten = static_cast<uint64>(muxCtx->OutputBytes.Size());
             TE_CORE_INFO("OpenH264MP4Backend wrote {} bytes to {}", m_BytesWritten, m_OutputPath);

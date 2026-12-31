@@ -14,6 +14,7 @@
 #include <d3d11.h>
 #include <d3dcompiler.h>
 #include <dxgi.h>
+#include <dxgi1_5.h>
 #include <wrl/client.h>
 
 #pragma comment(lib, "d3d11.lib")
@@ -23,6 +24,8 @@
 // Engine headers after Windows/D3D11
 #include "Renderer/DirectX11/DirectX11RendererAPI.hpp"
 #include "Renderer/DirectX11/DirectX11Shader.hpp"
+#include "Renderer/DirectX11/DirectX11Texture.hpp"
+#include "RHIDeferredDestroyQueue.hpp"
 #ifdef TE_SUPPORT_OPENGL
 #include "Renderer/OpenGL/OpenGLRendererAPI.hpp"
 #endif
@@ -64,10 +67,16 @@ static D3D11_BLEND ToDXBlend(BlendFactor factor)
 DirectX11RendererAPI::~DirectX11RendererAPI()
 {
     ShutdownGpuQueries();
+    DirectX11ShutdownTextureSamplers();
     if (m_RasterizerState)
     {
         m_RasterizerState->Release();
         m_RasterizerState = nullptr;
+    }
+    if (m_RasterizerWireframeState)
+    {
+        m_RasterizerWireframeState->Release();
+        m_RasterizerWireframeState = nullptr;
     }
     if (m_DepthStateEnabled)
     {
@@ -79,8 +88,15 @@ DirectX11RendererAPI::~DirectX11RendererAPI()
         m_DepthStateDisabled->Release();
         m_DepthStateDisabled = nullptr;
     }
+    DestroyAllSecondarySwapChains();
     ReleaseRenderTargets();
     DX11Context &ctx = DX11Context::Get();
+    if (ctx.DeviceContext)
+    {
+        ctx.DeviceContext->ClearState();
+        ctx.DeviceContext->Flush();
+    }
+    RHIDeferredDestroyQueue::FlushAll();
     if (ctx.SwapChain)
     {
         ctx.SwapChain->Release();
@@ -165,32 +181,112 @@ bool DirectX11RendererAPI::InitHeadless()
     return true;
 }
 
+DirectX11RendererAPI::PresentParams DirectX11RendererAPI::SelectPresentParams(EVSyncMode mode,
+                                                                              bool allowTearingSupported)
+{
+    PresentParams out;
+    switch (mode)
+    {
+    case EVSyncMode::Off:
+        out.SyncInterval = 0u;
+        out.UseAllowTearing = allowTearingSupported;
+        break;
+    case EVSyncMode::On:
+        out.SyncInterval = 1u;
+        out.UseAllowTearing = false;
+        break;
+    case EVSyncMode::Half:
+        out.SyncInterval = 2u;
+        out.UseAllowTearing = false;
+        break;
+    }
+    return out;
+}
+
+void DirectX11RendererAPI::RefreshMonitorInterval()
+{
+    float detected = 16.6667f;
+    if (m_WindowHandle)
+    {
+        HMONITOR hMon = MonitorFromWindow(static_cast<HWND>(m_WindowHandle), MONITOR_DEFAULTTOPRIMARY);
+        if (hMon)
+        {
+            MONITORINFOEXW mi = {};
+            mi.cbSize = sizeof(mi);
+            if (GetMonitorInfoW(hMon, &mi))
+            {
+                DEVMODEW dm = {};
+                dm.dmSize = sizeof(dm);
+                if (EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm) && dm.dmDisplayFrequency >= 24 &&
+                    dm.dmDisplayFrequency <= 500)
+                {
+                    detected = 1000.0f / static_cast<float>(dm.dmDisplayFrequency);
+                }
+            }
+        }
+    }
+    m_RefreshIntervalMs = detected;
+    m_LastMonitorQueryTime = TETimePoint::Now();
+    m_HasLastMonitorQuery = true;
+}
+
 void DirectX11RendererAPI::Present()
 {
     DX11Context &ctx = DX11Context::Get();
-    if (ctx.SwapChain)
-        ctx.SwapChain->Present(GeneralEngineSettings::Get().IsVSyncEnabled() ? 1 : 0, 0);
+    if (!ctx.SwapChain)
+        return;
+
+    const TETimePoint presentStart = TETimePoint::Now();
+    if (!m_HasLastMonitorQuery || (presentStart - m_LastMonitorQueryTime).AsSecondsF() >= 1.0f)
+        RefreshMonitorInterval();
+
+    const PresentParams params =
+        SelectPresentParams(GeneralEngineSettings::Get().GetVSyncMode(), m_UsingFlipModel && m_AllowTearing);
+    const UINT presentFlags = params.UseAllowTearing ? DXGI_PRESENT_ALLOW_TEARING : 0u;
+    ctx.SwapChain->Present(params.SyncInterval, presentFlags);
+
+    const TETimePoint presentEnd = TETimePoint::Now();
+    m_LastPresentWaitMs = (presentEnd - presentStart).AsMillisecondsF();
+
+    // DXGI_SWAP_EFFECT_FLIP_DISCARD unbinds the backbuffer RTV on Present(); rebind immediately for the next frame.
+    if (m_UsingFlipModel && ctx.DeviceContext && ctx.RenderTargetView)
+        ctx.DeviceContext->OMSetRenderTargets(1, &ctx.RenderTargetView, ctx.DepthStencilView);
 }
 
 void DirectX11RendererAPI::InitWithWindow(void *hwnd, uint32_t width, uint32_t height)
 {
     DX11Context &ctx = DX11Context::Get();
+    m_WindowHandle = hwnd;
     m_ViewportW = width;
     m_ViewportH = height;
 
+    // Detect DXGI 1.5 variable refresh / tearing support for modern FLIP_DISCARD presentation
+    BOOL allowTearing = FALSE;
+    IDXGIFactory5 *factory5 = nullptr;
+    if (SUCCEEDED(CreateDXGIFactory1(__uuidof(IDXGIFactory5), reinterpret_cast<void **>(&factory5))) && factory5)
+    {
+        if (FAILED(factory5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing,
+                                                 sizeof(allowTearing))))
+            allowTearing = FALSE;
+        factory5->Release();
+    }
+    m_AllowTearing = (allowTearing == TRUE);
+    m_UsingFlipModel = true;
+
     DXGI_SWAP_CHAIN_DESC scd = {};
-    scd.BufferCount = 1;
+    scd.BufferCount = 2;
     scd.BufferDesc.Width = width;
     scd.BufferDesc.Height = height;
     scd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    scd.BufferDesc.RefreshRate.Numerator = 60;
+    scd.BufferDesc.RefreshRate.Numerator = 0;
     scd.BufferDesc.RefreshRate.Denominator = 1;
     scd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     scd.OutputWindow = static_cast<HWND>(hwnd);
     scd.SampleDesc.Count = 1;
     scd.SampleDesc.Quality = 0;
     scd.Windowed = TRUE;
-    scd.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+    scd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    scd.Flags = m_AllowTearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0u;
 
     D3D_FEATURE_LEVEL featureLevel;
     const D3D_FEATURE_LEVEL featureLevels[] = {D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0};
@@ -206,10 +302,18 @@ void DirectX11RendererAPI::InitWithWindow(void *hwnd, uint32_t width, uint32_t h
 
     if (FAILED(hr))
     {
-        TE_CORE_ERROR("[DirectX11] D3D11CreateDeviceAndSwapChain failed: 0x{0}",
+        m_UsingFlipModel = false;
+        m_AllowTearing = false;
+        TE_CORE_ERROR("[DirectX11] FLIP_DISCARD D3D11CreateDeviceAndSwapChain failed (0x{0}); refusing legacy fallback.",
                       TEString::ToHex(static_cast<uint32_t>(hr)));
         return;
     }
+
+    // Query host monitor refresh rate for accurate Adaptive VSync budget
+    RefreshMonitorInterval();
+
+    TE_CORE_INFO("[DirectX11] SwapChain ready (FlipDiscard={0}, AllowTearing={1}, RefreshMs={2})",
+                 m_UsingFlipModel ? 1 : 0, m_AllowTearing ? 1 : 0, m_RefreshIntervalMs);
 
     // Retrieve GPU description via DXGI
     IDXGIDevice *dxgiDevice = nullptr;
@@ -285,7 +389,11 @@ void DirectX11RendererAPI::InitWithWindow(void *hwnd, uint32_t width, uint32_t h
         ctx.DeviceContext->ClearDepthStencilView(ctx.DepthStencilView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f,
                                                  0);
     if (ctx.SwapChain)
+    {
         ctx.SwapChain->Present(0, 0);
+        if (m_UsingFlipModel && ctx.DeviceContext && ctx.RenderTargetView)
+            ctx.DeviceContext->OMSetRenderTargets(1, &ctx.RenderTargetView, ctx.DepthStencilView);
+    }
 }
 
 // -------------------------------------------------------------------------
@@ -353,32 +461,50 @@ void DirectX11RendererAPI::SetViewport(uint32_t x, uint32_t y, uint32_t width, u
 {
     DX11Context &ctx = DX11Context::Get();
 
-    // Check if swapchain backbuffer dimensions need to be updated
-    if (ctx.SwapChain && width > 0 && height > 0 && (width != m_ViewportW || height != m_ViewportH))
+    bool renderingToBackbuffer = true;
+    if (ctx.DeviceContext)
     {
-        m_ViewportW = width;
-        m_ViewportH = height;
-
-        if (ctx.DeviceContext)
+        ID3D11RenderTargetView *curRTV = nullptr;
+        ctx.DeviceContext->OMGetRenderTargets(1, &curRTV, nullptr);
+        if (curRTV)
         {
-            ID3D11RenderTargetView *nullRTV[1] = {nullptr};
-            ctx.DeviceContext->OMSetRenderTargets(1, nullRTV, nullptr);
-        }
-
-        ReleaseRenderTargets();
-
-        HRESULT hr = ctx.SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
-        if (SUCCEEDED(hr))
-        {
-            CreateRenderTargetView();
-            CreateDepthStencilView(width, height);
+            renderingToBackbuffer = (curRTV == ctx.RenderTargetView);
+            curRTV->Release();
         }
     }
 
-    m_ViewportX = static_cast<int>(x);
-    m_ViewportY = static_cast<int>(y);
-    m_ViewportW = width;
-    m_ViewportH = height;
+    // Only resize the swapchain when rendering directly to the backbuffer (never when an offscreen FBO is bound).
+    if (renderingToBackbuffer)
+    {
+        if (ctx.SwapChain && width > 0 && height > 0 && (width != m_ViewportW || height != m_ViewportH))
+        {
+            m_ViewportW = width;
+            m_ViewportH = height;
+
+            if (ctx.DeviceContext)
+            {
+                ID3D11RenderTargetView *nullRTV[1] = {nullptr};
+                ctx.DeviceContext->OMSetRenderTargets(1, nullRTV, nullptr);
+            }
+
+            ReleaseRenderTargets();
+
+            const UINT swapFlags = (m_UsingFlipModel && m_AllowTearing) ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0u;
+            HRESULT hr = ctx.SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, swapFlags);
+            if (SUCCEEDED(hr))
+            {
+                CreateRenderTargetView();
+                CreateDepthStencilView(width, height);
+                if (ctx.DeviceContext && ctx.RenderTargetView)
+                    ctx.DeviceContext->OMSetRenderTargets(1, &ctx.RenderTargetView, ctx.DepthStencilView);
+            }
+        }
+
+        m_ViewportX = static_cast<int>(x);
+        m_ViewportY = static_cast<int>(y);
+        m_ViewportW = width;
+        m_ViewportH = height;
+    }
 
     if (!ctx.DeviceContext)
         return;
@@ -425,6 +551,7 @@ void DirectX11RendererAPI::Clear()
 
     if (!clearedAny && ctx.RenderTargetView)
     {
+        ctx.DeviceContext->OMSetRenderTargets(1, &ctx.RenderTargetView, ctx.DepthStencilView);
         ctx.DeviceContext->ClearRenderTargetView(ctx.RenderTargetView, c.Data());
         if (ctx.DepthStencilView)
             ctx.DeviceContext->ClearDepthStencilView(ctx.DepthStencilView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL,
@@ -496,6 +623,36 @@ void DirectX11RendererAPI::SetBlendMode(int blendMode)
     ctx.Device->CreateBlendState(&blendDesc, &bs);
     ctx.DeviceContext->OMSetBlendState(bs, nullptr, 0xFFFFFFFF);
     bs->Release();
+}
+
+void DirectX11RendererAPI::SetWireframe(bool enabled)
+{
+    if (m_WireframeEnabled == enabled)
+        return;
+
+    DX11Context &ctx = DX11Context::Get();
+    if (!ctx.Device || !ctx.DeviceContext)
+        return;
+
+    if (enabled && !m_RasterizerWireframeState)
+    {
+        D3D11_RASTERIZER_DESC rasterDesc = {};
+        rasterDesc.FillMode = D3D11_FILL_WIREFRAME;
+        rasterDesc.CullMode = D3D11_CULL_NONE;
+        rasterDesc.FrontCounterClockwise = FALSE;
+        rasterDesc.DepthClipEnable = TRUE;
+        rasterDesc.ScissorEnable = FALSE;
+        rasterDesc.MultisampleEnable = FALSE;
+        rasterDesc.AntialiasedLineEnable = FALSE;
+        ctx.Device->CreateRasterizerState(&rasterDesc, &m_RasterizerWireframeState);
+    }
+
+    ID3D11RasterizerState *target = enabled ? m_RasterizerWireframeState : m_RasterizerState;
+    if (target)
+    {
+        ctx.DeviceContext->RSSetState(target);
+        m_WireframeEnabled = enabled;
+    }
 }
 
 bool DirectX11RendererAPI::LoadLoader(void *(* /*loadProc*/)(const char *))
@@ -849,6 +1006,230 @@ void DirectX11RendererAPI::EndGpuProfileScope()
         cur.ActiveScopes[idx].Ended = true;
         ctx.DeviceContext->End(cur.ActiveScopes[idx].EndQuery);
     }
+}
+
+bool DirectX11RendererAPI::CreateSecondarySwapChain(uint32_t surfaceId, void *nativeWindowHandle, uint32_t width,
+                                                    uint32_t height)
+{
+    if (surfaceId == 0u || !nativeWindowHandle || width == 0u || height == 0u)
+        return false;
+
+    DX11Context &ctx = DX11Context::Get();
+    if (!ctx.Device || !ctx.DeviceContext)
+        return false;
+
+    if (m_SecondarySurfaces.Find(surfaceId) != nullptr)
+        DestroySecondarySwapChain(surfaceId);
+
+    IDXGIDevice *dxgiDevice = nullptr;
+    IDXGIAdapter *dxgiAdapter = nullptr;
+    IDXGIFactory *dxgiFactory = nullptr;
+    if (FAILED(ctx.Device->QueryInterface(__uuidof(IDXGIDevice), reinterpret_cast<void **>(&dxgiDevice))) ||
+        !dxgiDevice)
+        return false;
+    if (FAILED(dxgiDevice->GetAdapter(&dxgiAdapter)) || !dxgiAdapter)
+    {
+        dxgiDevice->Release();
+        return false;
+    }
+    if (FAILED(dxgiAdapter->GetParent(__uuidof(IDXGIFactory), reinterpret_cast<void **>(&dxgiFactory))) || !dxgiFactory)
+    {
+        dxgiAdapter->Release();
+        dxgiDevice->Release();
+        return false;
+    }
+
+    DXGI_SWAP_CHAIN_DESC scd = {};
+    scd.BufferCount = 2;
+    scd.BufferDesc.Width = width;
+    scd.BufferDesc.Height = height;
+    scd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    scd.BufferDesc.RefreshRate.Numerator = 0;
+    scd.BufferDesc.RefreshRate.Denominator = 1;
+    scd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    scd.OutputWindow = static_cast<HWND>(nativeWindowHandle);
+    scd.SampleDesc.Count = 1;
+    scd.SampleDesc.Quality = 0;
+    scd.Windowed = TRUE;
+    scd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    scd.Flags = (m_UsingFlipModel && m_AllowTearing) ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0u;
+
+    IDXGISwapChain *swapChain = nullptr;
+    const HRESULT hr = dxgiFactory->CreateSwapChain(ctx.Device, &scd, &swapChain);
+    if (SUCCEEDED(hr) && swapChain)
+        dxgiFactory->MakeWindowAssociation(static_cast<HWND>(nativeWindowHandle), DXGI_MWA_NO_ALT_ENTER);
+
+    dxgiFactory->Release();
+    dxgiAdapter->Release();
+    dxgiDevice->Release();
+
+    if (FAILED(hr) || !swapChain)
+    {
+        TE_CORE_ERROR("[DirectX11] CreateSecondarySwapChain failed for surface {0} (hr=0x{1})", surfaceId,
+                      TEString::ToHex(static_cast<uint32_t>(hr)).c_str());
+        return false;
+    }
+
+    ID3D11Texture2D *backBuffer = nullptr;
+    ID3D11RenderTargetView *rtv = nullptr;
+    if (SUCCEEDED(swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void **>(&backBuffer))) &&
+        backBuffer)
+    {
+        ctx.Device->CreateRenderTargetView(backBuffer, nullptr, &rtv);
+        backBuffer->Release();
+    }
+
+    if (!rtv)
+    {
+        swapChain->Release();
+        return false;
+    }
+
+    DX11SecondarySurface surf;
+    surf.SwapChain = swapChain;
+    surf.RenderTargetView = rtv;
+    surf.Width = width;
+    surf.Height = height;
+    m_SecondarySurfaces[surfaceId] = surf;
+    return true;
+}
+
+void DirectX11RendererAPI::ResizeSecondarySwapChain(uint32_t surfaceId, uint32_t width, uint32_t height)
+{
+    if (width == 0u || height == 0u)
+        return;
+
+    DX11SecondarySurface *surf = m_SecondarySurfaces.Find(surfaceId);
+    DX11Context &ctx = DX11Context::Get();
+    if (!surf || !surf->SwapChain || !ctx.Device || !ctx.DeviceContext)
+        return;
+    if (surf->Width == width && surf->Height == height)
+        return;
+
+    ctx.DeviceContext->OMSetRenderTargets(0, nullptr, nullptr);
+    if (surf->RenderTargetView)
+    {
+        surf->RenderTargetView->Release();
+        surf->RenderTargetView = nullptr;
+    }
+
+    const UINT flags = (m_UsingFlipModel && m_AllowTearing) ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0u;
+    const HRESULT hr = surf->SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, flags);
+    if (SUCCEEDED(hr))
+    {
+        ID3D11Texture2D *backBuffer = nullptr;
+        if (SUCCEEDED(
+                surf->SwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void **>(&backBuffer))) &&
+            backBuffer)
+        {
+            ctx.Device->CreateRenderTargetView(backBuffer, nullptr, &surf->RenderTargetView);
+            backBuffer->Release();
+        }
+        surf->Width = width;
+        surf->Height = height;
+    }
+
+    if (ctx.RenderTargetView)
+        ctx.DeviceContext->OMSetRenderTargets(1, &ctx.RenderTargetView, ctx.DepthStencilView);
+}
+
+bool DirectX11RendererAPI::BeginSecondarySwapChain(uint32_t surfaceId, uint32_t width, uint32_t height,
+                                                   const TEVector4 &clearColor)
+{
+    if (width == 0u || height == 0u)
+        return false;
+
+    DX11SecondarySurface *surf = m_SecondarySurfaces.Find(surfaceId);
+    DX11Context &ctx = DX11Context::Get();
+    if (!surf || !surf->SwapChain || !ctx.DeviceContext)
+        return false;
+
+    if (surf->Width != width || surf->Height != height)
+        ResizeSecondarySwapChain(surfaceId, width, height);
+
+    if (!surf->RenderTargetView)
+        return false;
+
+    ctx.DeviceContext->OMSetRenderTargets(1, &surf->RenderTargetView, nullptr);
+    D3D11_VIEWPORT vp = {};
+    vp.TopLeftX = 0.0f;
+    vp.TopLeftY = 0.0f;
+    vp.Width = static_cast<float>(width);
+    vp.Height = static_cast<float>(height);
+    vp.MinDepth = 0.0f;
+    vp.MaxDepth = 1.0f;
+    ctx.DeviceContext->RSSetViewports(1, &vp);
+
+    const float col[4] = {clearColor.x, clearColor.y, clearColor.z, clearColor.w};
+    ctx.DeviceContext->ClearRenderTargetView(surf->RenderTargetView, col);
+    return true;
+}
+
+void DirectX11RendererAPI::EndSecondarySwapChain(uint32_t /*surfaceId*/)
+{
+    DX11Context &ctx = DX11Context::Get();
+    if (!ctx.DeviceContext)
+        return;
+
+    if (ctx.RenderTargetView)
+        ctx.DeviceContext->OMSetRenderTargets(1, &ctx.RenderTargetView, ctx.DepthStencilView);
+    if (m_ViewportW > 0u && m_ViewportH > 0u)
+    {
+        D3D11_VIEWPORT vp = {};
+        vp.TopLeftX = static_cast<float>(m_ViewportX);
+        vp.TopLeftY = static_cast<float>(m_ViewportY);
+        vp.Width = static_cast<float>(m_ViewportW);
+        vp.Height = static_cast<float>(m_ViewportH);
+        vp.MinDepth = 0.0f;
+        vp.MaxDepth = 1.0f;
+        ctx.DeviceContext->RSSetViewports(1, &vp);
+    }
+}
+
+void DirectX11RendererAPI::PresentSecondarySwapChain(uint32_t surfaceId)
+{
+    DX11SecondarySurface *surf = m_SecondarySurfaces.Find(surfaceId);
+    if (!surf || !surf->SwapChain)
+        return;
+    const UINT flags = (m_UsingFlipModel && m_AllowTearing) ? DXGI_PRESENT_ALLOW_TEARING : 0u;
+    surf->SwapChain->Present(0u, flags);
+}
+
+void DirectX11RendererAPI::DestroySecondarySwapChain(uint32_t surfaceId)
+{
+    DX11SecondarySurface *surf = m_SecondarySurfaces.Find(surfaceId);
+    if (!surf)
+        return;
+
+    DX11Context &ctx = DX11Context::Get();
+    if (ctx.DeviceContext)
+    {
+        ctx.DeviceContext->OMSetRenderTargets(0, nullptr, nullptr);
+        ctx.DeviceContext->Flush();
+    }
+
+    ID3D11RenderTargetView *rtv = surf->RenderTargetView;
+    IDXGISwapChain *sc = surf->SwapChain;
+    m_SecondarySurfaces.Remove(surfaceId);
+
+    // Release synchronously on RenderThread BEFORE the host OS window (HWND) is destroyed
+    // so DXGI flip-model composition surfaces never outlive their HWND.
+    if (rtv)
+        rtv->Release();
+    if (sc)
+        sc->Release();
+
+    if (ctx.DeviceContext && ctx.RenderTargetView)
+        ctx.DeviceContext->OMSetRenderTargets(1, &ctx.RenderTargetView, ctx.DepthStencilView);
+}
+
+void DirectX11RendererAPI::DestroyAllSecondarySwapChains()
+{
+    TEArray<uint32_t> ids;
+    for (const auto &kv : m_SecondarySurfaces)
+        ids.Add(kv.first);
+    for (size_t i = 0; i < ids.Num(); ++i)
+        DestroySecondarySwapChain(ids[i]);
 }
 
 #endif // TE_SUPPORT_DIRECTX11 && TE_PLATFORM_WINDOWS
