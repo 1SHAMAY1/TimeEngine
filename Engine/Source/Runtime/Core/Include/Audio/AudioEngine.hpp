@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PreRequisites.h"
+#include "Audio/AudioSettings.hpp"
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"
 #include <cstdint>
@@ -78,8 +79,17 @@ public:
     // Procedural PCM Submission (used by TTS, synthesized instruments, audio generators)
     static void SubmitPCMFrames(const void *pFrames, uint64_t frameCount, uint32_t sampleRate = 44100,
                                 uint32_t channels = 2);
+    static void SubmitPCMFramesForBus(const void *pFrames, uint64_t frameCount, uint32_t sampleRate, uint32_t channels,
+                                      const TEString &busName);
 
-    // Global mix & category controls
+    // Project Audio Settings & path resolution
+    static void ApplySettings(const AudioSettingsConfig &settings);
+    static const AudioSettingsConfig &GetSettings();
+    static void SetProjectDirectories(const TEString &projectDir, const TEString &assetDir);
+    static TEString FindExistingAudioPath(const TEString &path, const TEString &baseDir = "");
+    static TEString ResolveAudioClipSourcePath(const TEString &path, const TEString &baseDir = "", int32 depth = 0);
+
+    // Global mix & category controls (Music/SFX/Voice delegate to matching AudioBuses)
     static void SetMasterVolume(float volume);
     static float GetMasterVolume();
 
@@ -106,6 +116,9 @@ public:
     static float GetBusPitch(const TEString &busName);
     static float GetEffectiveBusGain(const TEString &busName);
     static float GetEffectiveBusPitch(const TEString &busName);
+    static float GetBusDuckGain(const TEString &busName);
+    static size_t GetActiveBusVoiceCount(const TEString &busName);
+    static void ClearCustomBuses();
     static void StopBus(const TEString &busName);
     static TEArray<TEString> GetRegisteredBusNames();
 

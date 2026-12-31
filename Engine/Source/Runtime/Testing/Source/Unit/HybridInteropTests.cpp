@@ -45,16 +45,16 @@ TE_TEST_CASE(HybridInterop, TScriptHeaderGen_HashIdsAndIndexHeader)
     TE_CHECK(contentV1 == contentV1Again);
 
     // Updating a property emits a new header with the new hash symbol
-    const TEString srcV2 = "class HeroScript\n"
-                           "    TE_PROPERTY(float, MaxSpeed, 20.0)\n"
-                           "    on_ready() {}\n";
-    TScriptProgram progV2;
-    TE_CHECK(TScriptParser::ValidateSource(srcV2, nullptr, &progV2));
-    TE_CHECK(TScriptHeaderGen::GenerateForProgram(progV2, headerPath));
+    const TEString srcUpdated = "class HeroScript\n"
+                                "    TE_PROPERTY(float, MaxSpeed, 20.0)\n"
+                                "    on_ready() {}\n";
+    TScriptProgram progUpdated;
+    TE_CHECK(TScriptParser::ValidateSource(srcUpdated, nullptr, &progUpdated));
+    TE_CHECK(TScriptHeaderGen::GenerateForProgram(progUpdated, headerPath));
 
-    TEString contentV2 = TEFileSystem::ReadAllText(headerPath);
-    TE_CHECK(contentV2.Contains("kHash_MaxSpeed"));
-    TE_CHECK(contentV1 != contentV2);
+    TEString contentUpdated = TEFileSystem::ReadAllText(headerPath);
+    TE_CHECK(contentUpdated.Contains("kHash_MaxSpeed"));
+    TE_CHECK(contentV1 != contentUpdated);
 
     // Index header aggregator
     TEArray<TEString> headers;
@@ -135,19 +135,19 @@ TE_TEST_CASE(HybridInterop, PluginManager_ShadowCopyNonLocking)
     TEFileSystem::CreateDirectories(tempDir);
 
     const TEString srcLib = tempDir / "FakeModule.bin";
-    TE_CHECK(TEFileSystem::WriteAllText(srcLib, "v1-payload"));
+    TE_CHECK(TEFileSystem::WriteAllText(srcLib, "initial-payload"));
 
     TEString shadowLib;
     TEString shadowPdb;
     TE_CHECK(PluginManager::CreateShadowLibraryCopy(srcLib, "FakeModule", shadowLib, &shadowPdb));
     TE_CHECK(!shadowLib.IsEmpty());
     TE_CHECK(TEFileSystem::Exists(shadowLib));
-    TE_CHECK(TEFileSystem::ReadAllText(shadowLib) == "v1-payload");
+    TE_CHECK(TEFileSystem::ReadAllText(shadowLib) == "initial-payload");
 
     // Original file on disk must remain freely writable / replaceable
-    TE_CHECK(TEFileSystem::WriteAllText(srcLib, "v2-payload"));
-    TE_CHECK(TEFileSystem::ReadAllText(srcLib) == "v2-payload");
-    TE_CHECK(TEFileSystem::ReadAllText(shadowLib) == "v1-payload");
+    TE_CHECK(TEFileSystem::WriteAllText(srcLib, "updated-payload"));
+    TE_CHECK(TEFileSystem::ReadAllText(srcLib) == "updated-payload");
+    TE_CHECK(TEFileSystem::ReadAllText(shadowLib) == "initial-payload");
 
     TEFileSystem::RemoveAll(tempDir);
 }

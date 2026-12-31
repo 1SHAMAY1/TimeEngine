@@ -2,6 +2,9 @@
 #include "PropertyDrawers.hpp"
 #include "DataAsset.hpp"
 #include "EditorUtils.hpp"
+#include "Path2DComponent.hpp"
+#include "SubSceneComponent.hpp"
+#include "TilemapComponent.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 
@@ -163,4 +166,174 @@ TE_TEST_CASE(PropertyDrawers, ReflectedUIMetadataContextPropagation)
         if (smoothPan)
             TE_CHECK(smoothPan->GetBoolStyle() == TEPropertyBoolStyle::Toggle);
     }
+}
+
+namespace
+{
+struct TETestCallInEditorTarget
+{
+    int32 Counter = 0;
+
+    void Increment() { ++Counter; }
+    void AddAmount(int32 delta) { Counter += delta; }
+    static void StaticPing() {}
+};
+
+struct TETestMetaActionComp
+{
+    int32 Value = 0;
+};
+} // namespace
+
+TE_TEST_CASE(PropertyDrawers, CallInEditor_ExecFlagAndPreIndexedTable)
+{
+    // Verify CallInEditor occupies bit 3 of the packed 1-byte ExecFlags without growing TEFunctionNetConfig.
+    TE_CHECK_EQ(static_cast<uint32>(TEFuncExec_CallInEditor), static_cast<uint32>(1u << 3));
+    TE_CHECK_EQ(static_cast<uint32>(TEFunc_CallInEditor), static_cast<uint32>(1u << 11));
+    TE_CHECK_EQ(sizeof(TEFunctionNetConfig), static_cast<size_t>(1));
+
+    // Plain class without CallInEditor methods keeps m_EditorMethodIndices empty (zero heap allocs).
+    TEClass plainCls("TETestPlainNoEditorBtns", "", sizeof(TETestCallInEditorTarget), nullptr);
+    TEFunctionDesc normalMethod = MakeFunctionDesc("Increment", &TETestCallInEditorTarget::Increment);
+    plainCls.AddMethod(TEMove(normalMethod));
+    TE_CHECK(!plainCls.HasEditorMethods());
+    TE_CHECK_EQ(plainCls.GetEditorMethodIndices().Num(), static_cast<size_t>(0));
+
+    // Class with valid zero-arg CallInEditor + invalid static/parameterized entries only indexes the valid one.
+    TEClass btnCls("TETestWithEditorBtns", "", sizeof(TETestCallInEditorTarget), nullptr);
+    TEFunctionDesc validBtn = MakeFunctionDesc("Increment", &TETestCallInEditorTarget::Increment);
+    validBtn.ExecFlags |= TEFuncExec_CallInEditor;
+    validBtn.SyncFlagsFromSpec();
+    TE_CHECK(validBtn.IsCallInEditor());
+    TE_CHECK(validBtn.HasFlag(TEFunc_CallInEditor));
+
+    TEFunctionDesc paramBtn = MakeFunctionDesc("AddAmount", &TETestCallInEditorTarget::AddAmount);
+    paramBtn.ExecFlags |= TEFuncExec_CallInEditor;
+    paramBtn.SyncFlagsFromSpec();
+
+    TEFunctionDesc staticBtn = MakeFunctionDesc("StaticPing", &TETestCallInEditorTarget::StaticPing);
+    staticBtn.Modifiers = TEMemberModifiers::Public(true);
+    staticBtn.ExecFlags |= TEFuncExec_CallInEditor;
+    staticBtn.SyncFlagsFromSpec();
+
+    btnCls.AddMethod(TEMove(paramBtn));  // index 0 — rejected (has params)
+    btnCls.AddMethod(TEMove(staticBtn)); // index 1 — rejected (static)
+    btnCls.AddMethod(TEMove(validBtn));  // index 2 — accepted
+
+    TE_CHECK(btnCls.HasEditorMethods());
+    TE_CHECK_EQ(btnCls.GetEditorMethodIndices().Num(), static_cast<size_t>(1));
+    TE_CHECK_EQ(btnCls.GetEditorMethodIndices()[0], static_cast<uint32>(2));
+
+    TETestCallInEditorTarget target;
+    target.Counter = 7;
+    const TEFunctionDesc &indexed = btnCls.GetMethods()[btnCls.GetEditorMethodIndices()[0]];
+    indexed.CallOn(&target, TESpan<const TScriptValue>{});
+    TE_CHECK_EQ(target.Counter, 8);
+
+    // Verify real TEHT-generated Path2DComponent::Clear and TilemapComponent::MarkCollidersDirty are pre-indexed.
+    const TEClass *pathCls = TEReflectionRegistry::Get().FindClass("Path2DComponent");
+    TE_CHECK(pathCls != nullptr);
+    if (pathCls)
+    {
+        TE_CHECK(pathCls->HasEditorMethods());
+        bool foundClear = false;
+        for (size_t i = 0; i < pathCls->GetEditorMethodIndices().Num(); ++i)
+        {
+            const TEFunctionDesc &m = pathCls->GetMethods()[pathCls->GetEditorMethodIndices()[i]];
+            if (m.Name == "Clear")
+            {
+                foundClear = true;
+                TE_CHECK(m.IsCallInEditor());
+                TE_CHECK_EQ(m.DisplayName, TEString("Clear Path"));
+                Path2DComponent pc;
+                pc.AddPoint(1.0f, 2.0f);
+                pc.AddPoint(3.0f, 4.0f);
+                TE_CHECK_EQ(pc.GetPointCount(), 2);
+                m.CallOn(&pc, TESpan<const TScriptValue>{});
+                TE_CHECK_EQ(pc.GetPointCount(), 0);
+            }
+        }
+        TE_CHECK(foundClear);
+    }
+
+    const TEClass *tmCls = TEReflectionRegistry::Get().FindClass("TilemapComponent");
+    TE_CHECK(tmCls != nullptr);
+    if (tmCls)
+    {
+        TE_CHECK(tmCls->HasEditorMethods());
+        bool foundMarkDirty = false;
+        for (size_t i = 0; i < tmCls->GetEditorMethodIndices().Num(); ++i)
+        {
+            const TEFunctionDesc &m = tmCls->GetMethods()[tmCls->GetEditorMethodIndices()[i]];
+            if (m.Name == "MarkCollidersDirty")
+            {
+                foundMarkDirty = true;
+                TilemapComponent tm;
+                tm.RebuildColliders(nullptr, NullEntity);
+                TE_CHECK(!tm.AreCollidersDirty());
+                m.CallOn(&tm, TESpan<const TScriptValue>{});
+                TE_CHECK(tm.AreCollidersDirty());
+            }
+        }
+        TE_CHECK(foundMarkDirty);
+    }
+}
+
+TE_TEST_CASE(PropertyDrawers, ComponentMetadata_EditorActions_DispatchWithoutHardcoding)
+{
+    auto &compReg = ComponentRegistry::Get();
+
+    // Verify SubSceneComponent registers its world-context actions via pure-data side table.
+    const ComponentMetadata *subMeta = compReg.GetMetadata("SubSceneComponent");
+    TE_CHECK(subMeta != nullptr);
+    if (subMeta)
+    {
+        bool hasReload = false;
+        bool hasClear = false;
+        for (size_t i = 0; i < subMeta->EditorActions.Num(); ++i)
+        {
+            if (subMeta->EditorActions[i].Label == "Reload Sub-Scene")
+                hasReload = true;
+            if (subMeta->EditorActions[i].Label == "Clear Instance")
+                hasClear = true;
+        }
+        TE_CHECK(hasReload);
+        TE_CHECK(hasClear);
+    }
+
+    // Verify typed RegisterEditorAction and RegisterHiddenProperty dispatch cleanly.
+    const TEString fakeCompName = "TETestMetaActionComp_UnitTest";
+    EntityManager *seenEM = nullptr;
+    EntityID seenID = 0;
+    compReg.SetCurrentRegistrationPlugin("TestEditorActionsPlugin");
+    compReg.RegisterCustomComponent(fakeCompName, fakeCompName, nullptr);
+    compReg.RegisterHiddenProperty(fakeCompName, "InternalHandle");
+    compReg.RegisterEditorAction<TETestMetaActionComp>(
+        fakeCompName, "Bump Value",
+        [&](EntityManager *em, EntityID id, TETestMetaActionComp *comp)
+        {
+            seenEM = em;
+            seenID = id;
+            comp->Value += 42;
+        },
+        "Actions", "Adds 42", false);
+    compReg.SetCurrentRegistrationPlugin("");
+
+    const ComponentMetadata *fakeMeta = compReg.GetMetadata(fakeCompName);
+    TE_CHECK(fakeMeta != nullptr);
+    if (fakeMeta)
+    {
+        TE_CHECK(fakeMeta->IsPropertyHidden("InternalHandle"));
+        TE_CHECK(!fakeMeta->IsPropertyHidden("VisibleProp"));
+        TE_CHECK_EQ(fakeMeta->EditorActions.Num(), static_cast<size_t>(1));
+        TETestMetaActionComp inst;
+        fakeMeta->EditorActions[0].Invoke(nullptr, 1234ULL, &inst);
+        TE_CHECK(seenEM == nullptr);
+        TE_CHECK_EQ(seenID, static_cast<EntityID>(1234ULL));
+        TE_CHECK_EQ(inst.Value, 42);
+        TE_CHECK(!fakeMeta->EditorActions[0].ModifiesScene);
+    }
+
+    compReg.UnregisterPlugin("TestEditorActionsPlugin");
+    TE_CHECK(compReg.GetMetadata(fakeCompName) == nullptr);
 }

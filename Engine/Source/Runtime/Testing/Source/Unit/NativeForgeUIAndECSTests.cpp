@@ -3,7 +3,11 @@
 #include "AssetEditorRegistry.hpp"
 #include "AssetManager.hpp"
 #include "AssetTypeRegistry.hpp"
+#include "Audio/AudioBusAsset.hpp"
+#include "Audio/AudioEngine.hpp"
+#include "Audio/AudioSettings.hpp"
 #include "Audio/TEAudioClipAsset.hpp"
+#include "AudioSource2DComponent.hpp"
 #include "BoxComponent.hpp"
 #include "CircleComponent.hpp"
 #include "CollisionTypes.hpp"
@@ -24,6 +28,9 @@
 #include "LightComponent.hpp"
 #include "Line2DComponent.hpp"
 #include "MarkdownAsset.hpp"
+#include "MultiplayerPIELauncher.hpp"
+#include "Project/Project.hpp"
+#include "Project/ProjectSerializer.hpp"
 #include "Reflection/TEReflection.hpp"
 #if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
 #include "Renderer/DirectX11/DirectX11RendererAPI.hpp"
@@ -535,11 +542,11 @@ TE_TEST_CASE(NativeForgeUISuite, AssetEditorDocking_SafeDockTitleAndZeroGhostTab
     TimeGUI::ClearSavedLayout();
 
     const TEString longPathA =
-        "E:\\TimeEngine\\Resources\\Templates\\SampleShowcase/Assets/VFX/Fire/FX_StylizedFire.teasset";
+        "E:\\TimeEngine\\Samples\\SampleShowcase/Assets/VFX/Fire/FX_StylizedFire.teasset";
     const TEString longPathB =
-        "E:\\TimeEngine\\Resources\\Templates\\SampleShowcase/Assets/VFX/Ice/FX_StylizedFire.teasset";
+        "E:\\TimeEngine\\Samples\\SampleShowcase/Assets/VFX/Ice/FX_StylizedFire.teasset";
     const TEString hugeNamePath =
-        "E:\\TimeEngine\\Resources\\Templates\\SampleShowcase/Assets/Data/"
+        "E:\\TimeEngine\\Samples\\SampleShowcase/Assets/Data/"
         "ExtremelyLongAssetFilenameThatExceedsForgeUIFortyEightCharacterBufferLimit.teasset";
 
     TEArray<AssetEditorTabComponent> tabs;
@@ -1134,6 +1141,97 @@ TE_TEST_CASE(NativeForgeUISuite, TemplateTeinfo_NestedVariantDiscovery)
     TEFileSystem::RemoveAll(root);
 }
 
+TE_TEST_CASE(NativeForgeUISuite, TemplateTeinfo_BasePathParsingAndTraversalGuard)
+{
+    const TEString root = TEFileSystem::GetTempDirectory() / "te_unit_tpl_basepath";
+    if (TEFileSystem::Exists(root))
+        TEFileSystem::RemoveAll(root);
+
+    // 1. Traversal attempt in BasePath must be ignored
+    const TEString escapeInfo = root / "escape.teinfo";
+    TEFileSystem::CreateDirectories(root);
+    TEFileSystem::WriteAllText(escapeInfo,
+                               "FormatVersion: 1\nName: Escape\nBasePath: ../Outside\nVariant: TScript | false | TScript\n");
+    ProjectHubLayer::ProjectTemplateInfo parsedEscape;
+    TE_CHECK(ProjectHubLayer::ParseTemplateInfoFile(escapeInfo, parsedEscape));
+    TE_CHECK(parsedEscape.BasePath.IsEmpty());
+
+    // 2. Missing declared BasePath must cause template to be skipped
+    const TEString missingBase = root / "MissingBase";
+    TEFileSystem::CreateDirectories(missingBase / "TScript");
+    TEFileSystem::WriteAllText(missingBase / "TScript" / "Game.teproj", "Project: MissingBase\n");
+    TEFileSystem::WriteAllText(missingBase / "Template.teinfo",
+                               "FormatVersion: 1\nName: Missing Base\nBasePath: Base\nDefaultScriptMode: TScript\n"
+                               "Variant: TScript | false | TScript\n");
+
+    // 3. Valid BasePath + nested variant overlay
+    const TEString validTpl = root / "ValidOverlay";
+    TEFileSystem::CreateDirectories(validTpl / "Base" / "Assets");
+    TEFileSystem::CreateDirectories(validTpl / "TScript");
+    TEFileSystem::WriteAllText(validTpl / "TScript" / "Game.teproj", "Project: Valid Overlay\n");
+    TEFileSystem::WriteAllText(validTpl / "Template.teinfo",
+                               "FormatVersion: 1\nName: Valid Overlay\nBasePath: Base\nDefaultScriptMode: TScript\n"
+                               "Variant: TScript | false | TScript\n");
+
+    TEArray<ProjectHubLayer::ProjectTemplateInfo> discovered;
+    ProjectHubLayer::ScanTemplateDirectory(root, discovered);
+    TE_CHECK_EQ(discovered.Num(), 1u);
+    if (discovered.Num() == 1u)
+    {
+        TE_CHECK_EQ(discovered[0].BasePath, TEString("Base"));
+        TE_CHECK(!discovered[0].ResolvedBasePath.IsEmpty());
+        TE_CHECK(TEFileSystem::IsDirectory(discovered[0].ResolvedBasePath));
+    }
+
+    TEFileSystem::RemoveAll(root);
+}
+
+TE_TEST_CASE(NativeForgeUISuite, ProjectSerializer_SourceModuleRoundTrip)
+{
+    const TEString tmpProj = TEFileSystem::GetTempDirectory() / "te_unit_srcmod.teproj";
+    {
+        TERef<Project> p = CreateRef<Project>();
+        p->GetConfig().Name = "NativeGame";
+        p->GetConfig().AssetDirectory = "Assets";
+        p->GetConfig().StartScene = "Assets/Scenes/MainScene.teasset";
+        p->GetConfig().SourceModule = true;
+        ProjectSerializer s(p);
+        TE_CHECK(s.Serialize(tmpProj));
+    }
+    {
+        TERef<Project> loaded = CreateRef<Project>();
+        ProjectSerializer s(loaded);
+        TE_CHECK(s.Deserialize(tmpProj));
+        TE_CHECK(loaded->GetConfig().SourceModule);
+        TE_CHECK_EQ(loaded->GetConfig().Name, TEString("NativeGame"));
+    }
+    if (TEFileSystem::Exists(tmpProj))
+        TEFileSystem::Remove(tmpProj);
+}
+
+TE_TEST_CASE(NativeForgeUISuite, MultiplayerPIESettings_DefaultsOfflineInViewport)
+{
+    MultiplayerPIESettings defaults;
+    TE_CHECK(defaults.ExecutionMode == EPlayExecutionMode::PlayInViewport);
+    TE_CHECK(defaults.NetMode == EPIENetMode::Standalone);
+
+    MultiplayerPIELauncher launcher;
+    launcher.ApplyProjectDefaults(false, false, 0, 0);
+    TE_CHECK(launcher.GetSettings().ExecutionMode == EPlayExecutionMode::PlayInViewport);
+    TE_CHECK(launcher.GetSettings().NetMode == EPIENetMode::Standalone);
+    TE_CHECK_EQ(launcher.GetSettings().ServerPort, defaults.ServerPort);
+    TE_CHECK_EQ(launcher.GetSettings().PlayerCount, defaults.PlayerCount);
+
+    launcher.ApplyProjectDefaults(true, true, 8888, 4);
+    TE_CHECK(launcher.GetSettings().NetMode == EPIENetMode::PlayAsClient);
+    TE_CHECK_EQ(launcher.GetSettings().ServerPort, static_cast<uint16_t>(8888));
+    TE_CHECK_EQ(launcher.GetSettings().PlayerCount, 4u);
+
+    launcher.ApplyProjectDefaults(true, false, 7777, 3);
+    TE_CHECK(launcher.GetSettings().NetMode == EPIENetMode::PlayAsListenServer);
+    TE_CHECK_EQ(launcher.GetSettings().PlayerCount, 3u);
+}
+
 TE_TEST_CASE(NativeForgeUISuite, AssetRegistry_NoDuplicateTypesAndAudioMarkdownImport)
 {
     TE_CHECK_EQ(AssetTypeRegistry::Get().GetDuplicateRegistrationCount(), 0u);
@@ -1430,4 +1528,140 @@ TE_TEST_CASE(NativeForgeUISuite, RenderWorld_ArchetypeExtractionAndCacheEpoch)
     rw.ExtractFrom(em, &hidden);
     rw.SwapBuffers();
     TE_CHECK_EQ(rw.GetReadFrame().Packets.Num(), static_cast<size_t>(4));
+}
+
+TE_TEST_CASE(Audio, ProjectAudioSettings_BusRoutingAndCueUnwrap)
+{
+    AudioSettingsConfig prev = AudioSettingsConfig::Get();
+    AudioEngine::ClearCustomBuses();
+
+    AudioSettingsConfig cfg;
+    cfg.bEnabled = true;
+    cfg.MasterVolume = 0.8f;
+    cfg.SampleRate = 44100;
+    cfg.Channels = 2;
+    cfg.GlobalMaxVoices = 24;
+    cfg.VoiceStealingPolicy = EAudioVoiceStealingPolicy::Oldest;
+    cfg.DefaultBus = "SFX";
+    cfg.DuckingAttackSec = 0.04f;
+    cfg.DuckingReleaseSec = 0.20f;
+    AudioEngine::ApplySettings(cfg);
+
+    TE_CHECK(Abs(AudioEngine::GetMasterVolume() - 0.8f) < 0.001f);
+    TE_CHECK_EQ(AudioEngine::GetSettings().DefaultBus, TEString("SFX"));
+    TE_CHECK(AudioEngine::GetSettings().VoiceStealingPolicy == EAudioVoiceStealingPolicy::Oldest);
+
+    // Category volume setters delegate directly to buses
+    AudioEngine::SetMusicVolume(0.55f);
+    AudioEngine::SetSFXVolume(0.75f);
+    AudioEngine::SetVoiceVolume(0.90f);
+    TE_CHECK(Abs(AudioEngine::GetBusVolume("Music") - 0.55f) < 0.001f);
+    TE_CHECK(Abs(AudioEngine::GetBusVolume("SFX") - 0.75f) < 0.001f);
+    TE_CHECK(Abs(AudioEngine::GetBusVolume("Voice") - 0.90f) < 0.001f);
+
+    // Verify BusName round-trip on TEAudioClipAsset
+    const TEString root = TEFileSystem::GetTempDirectory() / "te_unit_audio_bus_cue";
+    if (TEFileSystem::Exists(root))
+        TEFileSystem::RemoveAll(root);
+    TEFileSystem::CreateDirectories(root);
+
+    TEAudioClipAsset outCue;
+    outCue.Name = "Cue_BusTest";
+    outCue.SourceFilePath = "Resources/Audio/SampleTone.wav";
+    outCue.BusName = "Ambience";
+    outCue.Volume = 0.85f;
+    outCue.Pitch = 1.1f;
+    const TEString cuePath = root / "Cue_BusTest.teasset";
+    TE_CHECK(TEAudioClipAsset::SaveToFile(outCue, cuePath));
+
+    TEAudioClipAsset inCue;
+    TE_CHECK(TEAudioClipAsset::LoadFromFile(inCue, cuePath));
+    TE_CHECK_EQ(inCue.BusName, TEString("Ambience"));
+    TE_CHECK_EQ(inCue.SourceFilePath, TEString("Resources/Audio/SampleTone.wav"));
+
+    // Verify AudioBusAsset round-trip preserves voice cap and ducking config
+    AudioBusAsset outBus;
+    outBus.Name = "Bus_Voice";
+    outBus.BusName = "Voice";
+    outBus.ParentBusName = "Master";
+    outBus.Volume = 1.0f;
+    outBus.MaxConcurrentVoices = 2;
+    outBus.DuckingTargetBus = "Music";
+    outBus.DuckingAmount = 0.55f;
+    const TEString busPath = root / "Bus_Voice.teasset";
+    TE_CHECK(AudioBusAsset::SaveToFile(outBus, busPath));
+
+    AudioBusAsset inBus;
+    TE_CHECK(AudioBusAsset::LoadFromFile(inBus, busPath));
+    TE_CHECK_EQ(inBus.BusName, TEString("Voice"));
+    TE_CHECK_EQ(inBus.MaxConcurrentVoices, 2);
+    TE_CHECK_EQ(inBus.DuckingTargetBus, TEString("Music"));
+    TE_CHECK(Abs(inBus.DuckingAmount - 0.55f) < 0.001f);
+
+    // Verify AudioSource2DComponent default effective bus & unwrapping
+    AudioSource2DComponent src;
+    src.BusName = "Ambience";
+    TE_CHECK_EQ(src.GetEffectiveBusName(), TEString("Ambience"));
+    src.BusName = "";
+    TE_CHECK_EQ(src.GetEffectiveBusName(), TEString("SFX"));
+
+    TEFileSystem::RemoveAll(root);
+    AudioEngine::ClearCustomBuses();
+    AudioEngine::ApplySettings(prev);
+}
+
+TE_TEST_CASE(Audio, SampleShowcase_AudioPackIntegrity)
+{
+    const TEString audioRoot = "Samples/SampleShowcase/TScript/Assets/Audio";
+    if (!TEFileSystem::Exists(audioRoot))
+    {
+        TE_CHECK(TEFileSystem::Exists(audioRoot));
+        return;
+    }
+
+    // Confirm no stale New* stubs remain
+    const TEString stubs[] = {"NewAudioBusAsset.teasset",      "NewAudioClip.teasset",
+                              "NewSoundModule.teasset",        "NewSoundParamCollection.teasset",
+                              "NewSoundScore.teasset",         "NewSoundSynth.teasset",
+                              "NewTTSAsset.teasset"};
+    for (const auto &s : stubs)
+        TE_CHECK(!TEFileSystem::Exists(audioRoot / s));
+
+    // Verify all 5 Bus assets parse cleanly
+    const TEString buses[] = {"Bus_Music.teasset", "Bus_Ambience.teasset", "Bus_SFX.teasset", "Bus_UI.teasset",
+                              "Bus_Voice.teasset"};
+    for (const auto &bName : buses)
+    {
+        const TEString path = audioRoot / "Buses" / bName;
+        TE_CHECK(TEFileSystem::Exists(path));
+        AudioBusAsset bus;
+        TE_CHECK(AudioBusAsset::LoadFromFile(bus, path));
+        TE_CHECK(!bus.BusName.IsEmpty());
+    }
+
+    // Verify all AudioClip cues resolve to existing WAVs under Sources/
+    const TEString cueFolders[] = {"Ambience", "BGM", "Footsteps", "SFX", "UI"};
+    size_t cueCount = 0;
+    for (const auto &folder : cueFolders)
+    {
+        TEArray<TEString> files = TEFileSystem::GetFiles(audioRoot / folder, ".teasset", false);
+        for (size_t i = 0; i < files.Num(); ++i)
+        {
+            cueCount++;
+            TEAudioClipAsset cue;
+            TE_CHECK(TEAudioClipAsset::LoadFromFile(cue, files[i]));
+            TE_CHECK(!cue.BusName.IsEmpty());
+            const TEString resolvedWav =
+                AudioEngine::ResolveAudioClipSourcePath(cue.SourceFilePath, files[i].GetParentPath());
+            TE_CHECK(TEFileSystem::Exists(resolvedWav));
+        }
+    }
+    TE_CHECK_EQ(cueCount, static_cast<size_t>(30));
+
+    // Verify SampleShowcase ProjectSettings.ini persists [Audio] and lists startup buses
+    const TEString iniPath = "Samples/SampleShowcase/TScript/Config/ProjectSettings.ini";
+    const TEString iniText = TEFileSystem::ReadAllText(iniPath);
+    TE_CHECK(iniText.Contains("[Audio]"));
+    TE_CHECK(iniText.Contains("StartupBusAssets="));
+    TE_CHECK(iniText.Contains("Assets/Audio/Buses/Bus_Voice.teasset"));
 }

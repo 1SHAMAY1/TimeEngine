@@ -573,6 +573,47 @@ void TScriptInterpreter::BindObject(void *instance, const TEString &className)
         RebuildBoundObjectCaches();
 }
 
+static const TEClass *ResolveObjectRefClass(const TScriptValue &obj, void *&outPtr, const TEString *&outTypeName)
+{
+    if (obj.type != EScriptValueType::ObjectRef || obj.handleVal.id == 0 || obj.handleVal.typeId == TE_INVALID_TYPE_ID)
+        return nullptr;
+    const TEString &typeName = TEReflectionRegistry::Get().GetTypeName(obj.handleVal.typeId);
+    const TEClass *cls = TEReflectionRegistry::Get().FindClass(typeName);
+    if (!cls)
+        return nullptr;
+    outPtr = reinterpret_cast<void *>(obj.handleVal.id);
+    outTypeName = &typeName;
+    return cls;
+}
+
+static bool TryReadObjectRefProperty(const TScriptValue &obj, const TEString &field, TScriptValue &outVal)
+{
+    void *objPtr = nullptr;
+    const TEString *typeName = nullptr;
+    const TEClass *cls = ResolveObjectRefClass(obj, objPtr, typeName);
+    if (!cls)
+        return false;
+    const TEProperty *prop = cls->FindProperty(field);
+    if (!prop)
+        return false;
+    return prop->ReadAt(prop->IsStatic() ? nullptr : objPtr, outVal);
+}
+
+static bool TryCallObjectRefMethod(const TScriptValue &obj, const TEString &methodName,
+                                   TESpan<const TScriptValue> args, TScriptValue &outVal)
+{
+    void *objPtr = nullptr;
+    const TEString *typeName = nullptr;
+    const TEClass *cls = ResolveObjectRefClass(obj, objPtr, typeName);
+    if (!cls)
+        return false;
+    const TEFunctionDesc *method = cls->FindMethod(methodName);
+    if (!method || !method->IsValid())
+        return false;
+    outVal = method->IsStatic() ? method->Call(args) : method->CallOn(objPtr, args);
+    return true;
+}
+
 bool TScriptInterpreter::ReadReflectedProperty(const TEString &field, TScriptValue &outVal) const
 {
     const TEProperty *prop = LookupCachedProperty(field);
@@ -766,6 +807,9 @@ TScriptValue TScriptInterpreter::GetProperty(const ExprNode &target, const TEStr
                 return TScriptValue::Vec2(TEVector2{tc->Transform.Position.x, tc->Transform.Position.y});
         }
     }
+    TScriptValue objPropVal;
+    if (TryReadObjectRefProperty(base, field, objPropVal))
+        return objPropVal;
     return TScriptValue::Nil();
 }
 
@@ -906,6 +950,33 @@ void TScriptInterpreter::SetProperty(const ExprNode &target, const TEString &fie
 
         const uint32_t slot = GetOrAddGlobalSlot(varName);
         TScriptValue &base = m_GlobalSlots[slot];
+        {
+            void *objPtr = nullptr;
+            const TEString *typeName = nullptr;
+            if (const TEClass *cls = ResolveObjectRefClass(base, objPtr, typeName))
+            {
+                if (const TEProperty *prop = cls->FindProperty(field))
+                {
+                    if (prop->IsReadOnly())
+                    {
+                        TE_CORE_WARN("[TScript] Access denied: property '{}.{}' is ReadOnly", typeName->c_str(),
+                                     field.c_str());
+                        return;
+                    }
+                    void *targetPtr = prop->IsStatic() ? nullptr : objPtr;
+                    TScriptValue finalVal = val;
+                    if (op != "=")
+                    {
+                        TScriptValue cur;
+                        if (!prop->ReadAt(targetPtr, cur))
+                            return;
+                        finalVal = ApplyCompoundNumberOp(cur, op, val);
+                    }
+                    prop->WriteAt(targetPtr, finalVal);
+                    return;
+                }
+            }
+        }
         if (base.IsVec2())
         {
             TEVector2 v = base.AsVec2();
@@ -1075,6 +1146,15 @@ TScriptValue TScriptInterpreter::EvalExpr(const ExprNode &node)
                 return TScriptValue::Nil();
             }
 
+            if (const TScriptValue *varVal = FindGlobalValuePtr(calleeName);
+                varVal && varVal->type == EScriptValueType::ObjectRef)
+            {
+                TScriptValue callRet;
+                if (TryCallObjectRefMethod(*varVal, call->name, argSpan, callRet))
+                    return callRet;
+                return TScriptValue::Nil();
+            }
+
             TEString qualifiedName = calleeName + "." + call->name;
             if (const auto *globalFn = TEReflectionRegistry::Get().FindFunction(qualifiedName))
             {
@@ -1090,6 +1170,18 @@ TScriptValue TScriptInterpreter::EvalExpr(const ExprNode &node)
                 }
             }
             return TScriptValue::Nil();
+        }
+
+        if (call->callee)
+        {
+            TScriptValue objVal = EvalExpr(call->callee);
+            if (objVal.type == EScriptValueType::ObjectRef)
+            {
+                TScriptValue callRet;
+                if (TryCallObjectRefMethod(objVal, call->name, argSpan, callRet))
+                    return callRet;
+                return TScriptValue::Nil();
+            }
         }
 
         if (m_EventMap.Find(call->name) != nullptr)

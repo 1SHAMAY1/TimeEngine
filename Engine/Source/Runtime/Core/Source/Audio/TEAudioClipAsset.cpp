@@ -56,6 +56,11 @@ bool TEAudioClipAsset::LoadFromFile(TEAudioClipAsset &outAsset, const TEString &
                         sourcePath = val;
                         parsedAnyField = true;
                     }
+                    else if (key == "bus")
+                    {
+                        outAsset.BusName = val;
+                        parsedAnyField = true;
+                    }
                     else if (key == "volume")
                     {
                         outAsset.Volume = val.ToFloat();
@@ -97,8 +102,9 @@ bool TEAudioClipAsset::LoadFromFile(TEAudioClipAsset &outAsset, const TEString &
             {
                 if (outAsset.ClipHandle != InvalidAudioClip)
                     AudioEngine::UnloadClip(outAsset.ClipHandle);
-                if (TEFileSystem::Exists(sourcePath))
-                    outAsset.ClipHandle = AudioEngine::LoadClip(sourcePath, outAsset.Stream);
+                const TEString resolvedPath = AudioEngine::ResolveAudioClipSourcePath(sourcePath, path.GetParentPath());
+                if (TEFileSystem::Exists(resolvedPath))
+                    outAsset.ClipHandle = AudioEngine::LoadClip(resolvedPath, outAsset.Stream);
             }
             return true;
         }
@@ -127,6 +133,8 @@ bool TEAudioClipAsset::SaveToFile(const TEAudioClipAsset &asset, const TEString 
     content += "---BeginTScript---\n";
     content += "sound_cue \"" + cueName + "\" {\n";
     content += "    clip = \"" + asset.SourceFilePath.Replace("\\", "/") + "\"\n";
+    if (!asset.BusName.IsEmpty())
+        content += "    bus = \"" + asset.BusName + "\"\n";
     content += "    volume = " + TEString::FromFloat(asset.Volume) + "\n";
     content += "    pitch = " + TEString::FromFloat(asset.Pitch) + "\n";
     content += "    loop = " + TEString(asset.Loop ? "true" : "false") + "\n";

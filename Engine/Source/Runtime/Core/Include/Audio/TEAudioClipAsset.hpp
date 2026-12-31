@@ -15,6 +15,8 @@ struct TE_API TEAudioClipAsset
     TEString Name = "NewAudioClip";
     TE_PROPERTY(DisplayName = "Source File Path")
     TEString SourceFilePath = "";
+    TE_PROPERTY(DisplayName = "Audio Bus")
+    TEString BusName = "";
     TE_PROPERTY(DisplayName = "Duration")
     float32 Duration = 0.0f;
     TE_PROPERTY(DisplayName = "Sample Rate")

@@ -131,7 +131,8 @@ enum TEFunctionExecFlags : uint8_t
     TEFuncExec_None = 0,
     TEFuncExec_Pure = 1u << 0,
     TEFuncExec_MultiOut = 1u << 1,
-    TEFuncExec_Async = 1u << 2
+    TEFuncExec_Async = 1u << 2,
+    TEFuncExec_CallInEditor = 1u << 3
 };
 
 enum class TEFunctionCallWire : uint8_t
@@ -234,7 +235,8 @@ enum TEFuncFlags : uint32_t
     TEFunc_Async = 1u << 7,
     TEFunc_ServerOnly = 1u << 8,
     TEFunc_LocalOnly = 1u << 9,
-    TEFunc_NetUnreliable = 1u << 10
+    TEFunc_NetUnreliable = 1u << 10,
+    TEFunc_CallInEditor = 1u << 11
 };
 
 // Compact unbounded bitset:

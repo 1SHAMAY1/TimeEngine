@@ -1301,6 +1301,10 @@ struct TE_API TEFunctionDesc
     bool IsPure() const { return (ExecFlags & TEFuncExec_Pure) != 0 || HasFlag(TEFunc_Pure); }
     bool IsMultiOut() const { return (ExecFlags & TEFuncExec_MultiOut) != 0 || HasFlag(TEFunc_MultiOut); }
     bool IsAsync() const { return (ExecFlags & TEFuncExec_Async) != 0 || HasFlag(TEFunc_Async); }
+    bool IsCallInEditor() const
+    {
+        return (ExecFlags & TEFuncExec_CallInEditor) != 0 || HasFlag(TEFunc_CallInEditor);
+    }
     bool IsServerOnly() const { return Net.IsServerOnly() || HasFlag(TEFunc_ServerOnly); }
     bool IsLocalOnly() const { return Net.IsLocalOnly() || HasFlag(TEFunc_LocalOnly); }
 
@@ -1325,15 +1329,17 @@ struct TE_API TEFunctionDesc
 
     void SyncFlagsFromSpec()
     {
-        Flags &= ~(TEFunc_Pure | TEFunc_MultiOut | TEFunc_Async | TEFunc_NetServer | TEFunc_NetClient |
-                   TEFunc_NetMulticast | TEFunc_NetReliable | TEFunc_NetUnreliable | TEFunc_ServerOnly |
-                   TEFunc_LocalOnly);
+        Flags &= ~(TEFunc_Pure | TEFunc_MultiOut | TEFunc_Async | TEFunc_CallInEditor | TEFunc_NetServer |
+                   TEFunc_NetClient | TEFunc_NetMulticast | TEFunc_NetReliable | TEFunc_NetUnreliable |
+                   TEFunc_ServerOnly | TEFunc_LocalOnly);
         if ((ExecFlags & TEFuncExec_Pure) != 0)
             Flags |= TEFunc_Pure;
         if ((ExecFlags & TEFuncExec_MultiOut) != 0)
             Flags |= TEFunc_MultiOut;
         if ((ExecFlags & TEFuncExec_Async) != 0)
             Flags |= TEFunc_Async;
+        if ((ExecFlags & TEFuncExec_CallInEditor) != 0)
+            Flags |= TEFunc_CallInEditor;
         if (Net.IsServer())
             Flags |= TEFunc_NetServer;
         else if (Net.IsClient())
@@ -1569,10 +1575,24 @@ public:
         }
     }
 
-    void AddMethod(const TEFunctionDesc &method) { m_Methods.Add(method); }
-    void AddMethod(TEFunctionDesc &&method) { m_Methods.Add(TEMove(method)); }
+    void AddMethod(const TEFunctionDesc &method)
+    {
+        const uint32_t idx = static_cast<uint32_t>(m_Methods.Num());
+        m_Methods.Add(method);
+        if (m_Methods[idx].IsCallInEditor() && m_Methods[idx].Params.IsEmpty() && !m_Methods[idx].IsStatic())
+            m_EditorMethodIndices.Add(idx);
+    }
+    void AddMethod(TEFunctionDesc &&method)
+    {
+        const uint32_t idx = static_cast<uint32_t>(m_Methods.Num());
+        m_Methods.Add(TEMove(method));
+        if (m_Methods[idx].IsCallInEditor() && m_Methods[idx].Params.IsEmpty() && !m_Methods[idx].IsStatic())
+            m_EditorMethodIndices.Add(idx);
+    }
     void ReserveMethods(size_t count) { m_Methods.Reserve(count); }
     const TEArray<TEFunctionDesc> &GetMethods() const { return m_Methods; }
+    const TEArray<uint32_t> &GetEditorMethodIndices() const { return m_EditorMethodIndices; }
+    bool HasEditorMethods() const { return !m_EditorMethodIndices.IsEmpty(); }
 
     void AddDelegate(const TEDelegateDesc &del) { m_Delegates.Add(del); }
     const TEArray<TEDelegateDesc> &GetDelegates() const { return m_Delegates; }
@@ -1638,6 +1658,7 @@ private:
     TEArray<TEProperty> m_Properties;
     TEMap<uint64_t, int32_t> m_PropertyHashToIndex;
     TEArray<TEFunctionDesc> m_Methods;
+    TEArray<uint32_t> m_EditorMethodIndices;
     TEArray<TEDelegateDesc> m_Delegates;
     TEFunction<void *()> m_Constructor;
 };

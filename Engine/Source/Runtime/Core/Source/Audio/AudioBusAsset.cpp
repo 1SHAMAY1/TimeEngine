@@ -2,6 +2,7 @@
 #include "Audio/AudioBusAsset.hpp"
 #include "AssetTypeRegistry.hpp"
 #include "AssetWorld.hpp"
+#include "Log.h"
 #include "Utils/TEFileSystem.hpp"
 
 bool AudioBusAsset::LoadFromFile(AudioBusAsset &outAsset, const TEString &path)
@@ -11,11 +12,16 @@ bool AudioBusAsset::LoadFromFile(AudioBusAsset &outAsset, const TEString &path)
 
     outAsset.Name = path.GetStem();
     outAsset.BusName = outAsset.Name;
+    bool sawLegacyDataAssetHeader = false;
 
     TEFileSystem::ForEachLine(path,
                               [&](const TEString &line)
                               {
-                                  if (line.StartsWith("BusName: "))
+                                  if (line.StartsWith("DataAsset: "))
+                                      sawLegacyDataAssetHeader = true;
+                                  else if (line.StartsWith("AudioBusAsset: "))
+                                      outAsset.Name = line.Mid(15).Trim();
+                                  else if (line.StartsWith("BusName: "))
                                       outAsset.BusName = line.Mid(9).Trim();
                                   else if (line.StartsWith("ParentBusName: "))
                                       outAsset.ParentBusName = line.Mid(15).Trim();
@@ -37,6 +43,13 @@ bool AudioBusAsset::LoadFromFile(AudioBusAsset &outAsset, const TEString &path)
                                       outAsset.DuckingAmount = line.Mid(15).Trim().ToFloat();
                                   return true;
                               });
+
+    if (sawLegacyDataAssetHeader)
+    {
+        TE_CORE_WARN("AudioBusAsset::LoadFromFile: Legacy DataAsset stub header in '{0}'. Re-save to migrate to "
+                     "'AudioBusAsset:' format.",
+                     path.c_str());
+    }
 
     return true;
 }
