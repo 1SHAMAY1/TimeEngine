@@ -21,7 +21,6 @@ struct ThreadLocalProfileBuffer
     ThreadLocalProfileBuffer()
     {
         ThreadId = Instrumentor::GetCurrentThreadId();
-        Events.Reserve(1024);
         EnsureRegistered();
     }
 
@@ -129,13 +128,15 @@ static void SortFloatsAscending(TEArray<float32> &values)
 Instrumentor::Instrumentor()
 {
     g_InstrumentorAlive = true;
-    m_FrameRing.Reserve(m_MaxRingFrames);
 }
 
 Instrumentor::~Instrumentor()
 {
     if (m_CurrentSession)
-        EndSession();
+    {
+        TEString shutdownSummary;
+        EndSession(&shutdownSummary, nullptr);
+    }
     g_InstrumentorAlive = false;
 }
 
@@ -210,13 +211,19 @@ const char *Instrumentor::InternDynamicString(const TEString &str)
 {
     for (size_t i = 0; i < m_InternedStrings.Num(); ++i)
     {
-        if (m_InternedStrings[i] == str)
-            return m_InternedStrings[i].c_str();
+        if (m_InternedStrings[i] && *m_InternedStrings[i] == str)
+            return m_InternedStrings[i]->c_str();
     }
     if (m_InternedStrings.Num() >= 4096)
         return "DynamicScope";
-    m_InternedStrings.Add(str);
-    return m_InternedStrings[m_InternedStrings.Num() - 1].c_str();
+    m_InternedStrings.Add(CreateScope<TEString>(str));
+    return m_InternedStrings[m_InternedStrings.Num() - 1]->c_str();
+}
+
+const char *Instrumentor::InternScopeName(const TEString &str)
+{
+    TELockGuard<TEMutex> lock(m_Mutex);
+    return InternDynamicString(str);
 }
 
 EProfileDumpFormat Instrumentor::ParseFormat(const TEString &formatStr)
@@ -347,12 +354,16 @@ bool Instrumentor::DumpLastFrames(uint32 frameCount, const TEString &filepath, E
     TEArray<ProfileFrameSnapshot> framesToWrite;
     {
         TELockGuard<TEMutex> lock(m_Mutex);
-        uint32 available = TECast<uint32>(m_FrameRing.Num());
+        const size_t cap = m_FrameRing.Num();
+        uint32 available = TECast<uint32>(m_RingCount);
         uint32 count = (frameCount == 0 || frameCount > available) ? available : frameCount;
-        size_t startIdx = m_FrameRing.Num() - count;
+        size_t startOffset = m_RingCount - count;
         framesToWrite.Reserve(count);
-        for (size_t i = startIdx; i < m_FrameRing.Num(); ++i)
-            framesToWrite.Add(m_FrameRing[i]);
+        for (size_t i = 0; i < count && cap > 0; ++i)
+        {
+            const size_t slotIdx = (m_RingHead + startOffset + i) % cap;
+            framesToWrite.Add(m_FrameRing[slotIdx]);
+        }
     }
 
     if (framesToWrite.IsEmpty())
@@ -381,7 +392,7 @@ ProfileSessionStatus Instrumentor::GetSessionStatus() const
     TELockGuard<TEMutex> lock(m_Mutex);
     ProfileSessionStatus st;
     st.IsPaused = m_Paused;
-    st.BufferedFrames = TECast<uint32>(m_FrameRing.Num());
+    st.BufferedFrames = TECast<uint32>(m_RingCount);
     st.RingCapacity = m_MaxRingFrames;
     if (m_CurrentSession)
     {
@@ -401,6 +412,8 @@ void Instrumentor::ClearHistory()
 {
     TELockGuard<TEMutex> lock(m_Mutex);
     m_FrameRing.Clear();
+    m_RingHead = 0;
+    m_RingCount = 0;
     m_PendingGpuScopes.Clear();
     m_PendingMarkers.Clear();
     m_MemoryTags.Clear();
@@ -430,39 +443,61 @@ void Instrumentor::EndFrame()
     if (elapsedUs < 0)
         elapsedUs = 0;
 
-    ProfileFrameSnapshot snap;
-    snap.FrameIndex = ++m_FrameCounter;
-    snap.FrameStartUs = startUs;
-    snap.FrameEndUs = nowUs;
-    snap.Counters = m_PendingCounters;
-    snap.Counters.FrameTimeMs = TECast<float32>(elapsedUs) / 1000.0f;
-    snap.Counters.Fps = snap.Counters.FrameTimeMs > 0.0001f ? (1000.0f / snap.Counters.FrameTimeMs) : 0.0f;
-    snap.GpuScopes = TEMove(m_PendingGpuScopes);
+    const uint64 nextFrameIdx = ++m_FrameCounter;
+    const float32 frameMs = TECast<float32>(elapsedUs) / 1000.0f;
+    const float32 fps = frameMs > 0.0001f ? (1000.0f / frameMs) : 0.0f;
+
+    // Select destination slot directly inside the circular ring (O(1), reuses existing TEArray capacity)
+    ProfileFrameSnapshot tempSnap;
+    ProfileFrameSnapshot *target = &tempSnap;
+    if (!m_Paused && m_MaxRingFrames > 0)
+    {
+        if (m_FrameRing.Num() < m_MaxRingFrames)
+        {
+            m_FrameRing.Add(ProfileFrameSnapshot{});
+            target = &m_FrameRing[m_FrameRing.Num() - 1];
+            m_RingCount = m_FrameRing.Num();
+        }
+        else
+        {
+            const size_t writeIdx = (m_RingHead + m_RingCount) % m_FrameRing.Num();
+            if (m_RingCount == m_FrameRing.Num())
+                m_RingHead = (m_RingHead + 1) % m_FrameRing.Num();
+            else
+                ++m_RingCount;
+            target = &m_FrameRing[writeIdx];
+        }
+    }
+
+    target->FrameIndex = nextFrameIdx;
+    target->FrameStartUs = startUs;
+    target->FrameEndUs = nowUs;
+    target->Counters = m_PendingCounters;
+    target->Counters.FrameTimeMs = frameMs;
+    target->Counters.Fps = fps;
+    target->Events.Clear();
+    target->GpuScopes.Clear();
+    for (size_t g = 0; g < m_PendingGpuScopes.Num(); ++g)
+        target->GpuScopes.Add(m_PendingGpuScopes[g]);
     m_PendingGpuScopes.Clear();
-    snap.Markers = TEMove(m_PendingMarkers);
+    target->Markers.Clear();
+    for (size_t m = 0; m < m_PendingMarkers.Num(); ++m)
+        target->Markers.Add(TEMove(m_PendingMarkers[m]));
     m_PendingMarkers.Clear();
 
     for (size_t i = 0; i < m_ThreadBuffers.Num(); ++i)
     {
         if (m_ThreadBuffers[i])
-            m_ThreadBuffers[i]->DrainInto(snap.Events);
+            m_ThreadBuffers[i]->DrainInto(target->Events);
     }
 
     if (m_CurrentSession)
     {
         m_CurrentSession->RecordedFrames++;
-        m_CurrentSession->RecordedEvents += snap.Events.Num();
+        m_CurrentSession->RecordedEvents += target->Events.Num();
         // Cap in-memory session frames at 3600 (~60s at 60fps) to protect RAM
         if (m_SessionFrames.Num() < 3600)
-            m_SessionFrames.Add(snap);
-    }
-
-    if (!m_Paused)
-    {
-        if (m_FrameRing.Num() >= m_MaxRingFrames && m_MaxRingFrames > 0)
-            m_FrameRing.RemoveAt(0);
-        if (m_MaxRingFrames > 0)
-            m_FrameRing.Add(TEMove(snap));
+            m_SessionFrames.Add(*target);
     }
 
     m_FrameInProgress = false;
@@ -484,8 +519,19 @@ void Instrumentor::SetMaxRingFrames(uint32 maxFrames)
 {
     TELockGuard<TEMutex> lock(m_Mutex);
     m_MaxRingFrames = maxFrames < 10 ? 10 : (maxFrames > 2000 ? 2000 : maxFrames);
-    while (m_FrameRing.Num() > m_MaxRingFrames)
-        m_FrameRing.RemoveAt(0);
+    if (m_FrameRing.Num() > m_MaxRingFrames)
+    {
+        TEArray<ProfileFrameSnapshot> compacted;
+        const size_t cap = m_FrameRing.Num();
+        const size_t keep = m_RingCount < m_MaxRingFrames ? m_RingCount : m_MaxRingFrames;
+        const size_t skip = m_RingCount - keep;
+        compacted.Reserve(keep);
+        for (size_t i = 0; i < keep; ++i)
+            compacted.Add(TEMove(m_FrameRing[(m_RingHead + skip + i) % cap]));
+        m_FrameRing = TEMove(compacted);
+        m_RingHead = 0;
+        m_RingCount = m_FrameRing.Num();
+    }
 }
 
 uint32 Instrumentor::GetMaxRingFrames() const
@@ -658,15 +704,54 @@ NetworkTelemetrySummary Instrumentor::GetNetworkSummaryCopy() const
 void Instrumentor::GetFrameHistoryCopy(TEArray<ProfileFrameSnapshot> &outFrames) const
 {
     TELockGuard<TEMutex> lock(m_Mutex);
-    outFrames = m_FrameRing;
+    outFrames.Clear();
+    const size_t cap = m_FrameRing.Num();
+    if (m_RingCount == 0 || cap == 0)
+        return;
+    outFrames.Reserve(m_RingCount);
+    for (size_t i = 0; i < m_RingCount; ++i)
+        outFrames.Add(m_FrameRing[(m_RingHead + i) % cap]);
+}
+
+void Instrumentor::GetFrameSummariesCopy(TEArray<ProfileFrameSummary> &outSummaries) const
+{
+    TELockGuard<TEMutex> lock(m_Mutex);
+    outSummaries.Clear();
+    const size_t cap = m_FrameRing.Num();
+    if (m_RingCount == 0 || cap == 0)
+        return;
+    outSummaries.Reserve(m_RingCount);
+    for (size_t i = 0; i < m_RingCount; ++i)
+    {
+        const ProfileFrameSnapshot &f = m_FrameRing[(m_RingHead + i) % cap];
+        ProfileFrameSummary s;
+        s.FrameIndex = f.FrameIndex;
+        s.Counters = f.Counters;
+        s.EventCount = TECast<uint32>(f.Events.Num());
+        s.MarkerCount = TECast<uint32>(f.Markers.Num());
+        if (!f.Markers.IsEmpty())
+            s.FirstMarkerLabel = f.Markers[0].Label;
+        outSummaries.Add(TEMove(s));
+    }
+}
+
+bool Instrumentor::GetFrameSnapshotAt(size_t logicalIndex, ProfileFrameSnapshot &outFrame) const
+{
+    TELockGuard<TEMutex> lock(m_Mutex);
+    const size_t cap = m_FrameRing.Num();
+    if (m_RingCount == 0 || cap == 0 || logicalIndex >= m_RingCount)
+        return false;
+    outFrame = m_FrameRing[(m_RingHead + logicalIndex) % cap];
+    return true;
 }
 
 bool Instrumentor::GetLatestFrame(ProfileFrameSnapshot &outFrame) const
 {
     TELockGuard<TEMutex> lock(m_Mutex);
-    if (m_FrameRing.IsEmpty())
+    const size_t cap = m_FrameRing.Num();
+    if (m_RingCount == 0 || cap == 0)
         return false;
-    outFrame = m_FrameRing[m_FrameRing.Num() - 1];
+    outFrame = m_FrameRing[(m_RingHead + m_RingCount - 1) % cap];
     return true;
 }
 

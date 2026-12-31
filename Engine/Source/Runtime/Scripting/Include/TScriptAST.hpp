@@ -26,7 +26,6 @@ enum class ASTNodeType
     Block,
     VarDecl,
     PropertyDecl,
-    AccessModifier,
     EventFunc,
     ClassDecl,
     StructDecl,
@@ -36,8 +35,9 @@ enum class ASTNodeType
 struct ASTNode
 {
     ASTNodeType type;
+    int32_t line = 0;
 
-    ASTNode(ASTNodeType t) : type(t) {}
+    ASTNode(ASTNodeType t, int32_t srcLine = 0) : type(t), line(srcLine) {}
     virtual ~ASTNode() = default;
 };
 
@@ -227,19 +227,6 @@ struct PropertyDeclNode : public ASTNode
     }
 };
 
-enum class ScriptAccessModifier
-{
-    Public,
-    Private,
-    Protected
-};
-
-struct AccessModifierNode : public ASTNode
-{
-    ScriptAccessModifier modifier;
-    AccessModifierNode(ScriptAccessModifier m) : ASTNode(ASTNodeType::AccessModifier), modifier(m) {}
-};
-
 struct ScriptParam
 {
     TEString type;
@@ -249,13 +236,14 @@ struct ScriptParam
 struct EventFuncNode : public ASTNode
 {
     TEString eventName;
+    TEString returnType;
     TEArray<ScriptParam> params;
     TERef<BlockNode> body;
-    AccessModifierNode access{ScriptAccessModifier::Public};
     bool isStatic = false;
     TEFunctionSpec spec;
-    EventFuncNode(TEString name, TEArray<ScriptParam> p, TERef<BlockNode> b)
-        : ASTNode(ASTNodeType::EventFunc), eventName(TEMove(name)), params(TEMove(p)), body(TEMove(b))
+    EventFuncNode(TEString name, TEArray<ScriptParam> p, TERef<BlockNode> b, TEString retType = "")
+        : ASTNode(ASTNodeType::EventFunc), eventName(TEMove(name)), returnType(TEMove(retType)), params(TEMove(p)),
+          body(TEMove(b))
     {
     }
 };
@@ -264,7 +252,7 @@ struct ClassDeclNode : public ASTNode
 {
     TEString className;
     TEArray<TEString> baseClasses;
-    TEArray<StmtNode> members; // VarDeclNode, PropertyDeclNode, EventFuncNode, AccessModifierNode
+    TEArray<StmtNode> members; // VarDeclNode, PropertyDeclNode, EventFuncNode
     ClassDeclNode(TEString name, TEArray<TEString> bases = {})
         : ASTNode(ASTNodeType::ClassDecl), className(TEMove(name)), baseClasses(TEMove(bases))
     {

@@ -73,7 +73,11 @@ struct TickerEntry
 class TE_API TickerManager
 {
 public:
+    TickerManager() = default;
+    ~TickerManager() = default;
+
     static TickerManager &Get();
+    static void SetActiveInstance(TickerManager *instance);
 
     TickerHandle Register(const TEString &name, ETickPhase phase, ETickMode mode, float rate,
                           Ticker::Callback callback);
@@ -85,18 +89,13 @@ public:
     const TEArray<TickerEntry> &GetEntries(ETickPhase phase) const;
 
 private:
-    TickerManager() = default;
-
     TEArray<TickerEntry> m_Entries[static_cast<size_t>(ETickPhase::Count)];
     uint64_t m_NextId = 1;
 };
 
 #define TE_REGISTER_TICKER(Name, Phase, Mode, Rate, Func)                                                              \
-    namespace                                                                                                          \
+    static bool TE_CONCAT(s_TickerAutoReg_, __LINE__) = []()                                                           \
     {                                                                                                                  \
-    struct TE_CONCAT(TickerAutoReg_, __LINE__)                                                                         \
-    {                                                                                                                  \
-        TE_CONCAT(TickerAutoReg_, __LINE__)() { TickerManager::Get().Register(Name, Phase, Mode, Rate, Func); }        \
-    };                                                                                                                 \
-    static TE_CONCAT(TickerAutoReg_, __LINE__) TE_CONCAT(s_TickerAutoReg_, __LINE__);                                  \
-    }
+        TickerManager::Get().Register(Name, Phase, Mode, Rate, Func);                                                  \
+        return true;                                                                                                   \
+    }();

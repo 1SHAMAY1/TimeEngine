@@ -42,28 +42,53 @@ public:
             {
                 std::lock_guard<std::mutex> lock(m_Mutex);
                 m_Running = false;
+                m_DrawDataConsumed = true;
+                m_FrameDone = true;
             }
             m_WorkCV.notify_all();
+            m_DrawDataConsumedCV.notify_all();
+            m_DoneCV.notify_all();
             if (m_Thread.joinable())
                 m_Thread.join();
         }
     }
 
+    bool IsRunning() const { return m_Running; }
+
     void SubmitFrame(const std::function<void()> &job)
     {
         {
             std::unique_lock<std::mutex> lock(m_Mutex);
+            m_DoneCV.wait(lock, [this]() { return m_FrameDone || !m_Running; });
+            if (!m_Running)
+                return;
             m_Job = job;
             m_HasWork = true;
             m_FrameDone = false;
+            m_DrawDataConsumed = false;
         }
         m_WorkCV.notify_one();
+    }
+
+    void SignalDrawDataConsumed()
+    {
+        {
+            std::lock_guard<std::mutex> lock(m_Mutex);
+            m_DrawDataConsumed = true;
+        }
+        m_DrawDataConsumedCV.notify_one();
+    }
+
+    void WaitDrawDataConsumed()
+    {
+        std::unique_lock<std::mutex> lock(m_Mutex);
+        m_DrawDataConsumedCV.wait(lock, [this]() { return m_DrawDataConsumed || m_FrameDone || !m_Running; });
     }
 
     void WaitFrame()
     {
         std::unique_lock<std::mutex> lock(m_Mutex);
-        m_DoneCV.wait(lock, [this]() { return m_FrameDone; });
+        m_DoneCV.wait(lock, [this]() { return m_FrameDone || !m_Running; });
     }
 
     void ExecuteBlocking(const std::function<void()> &task)
@@ -135,7 +160,7 @@ private:
         updateContext(RendererContext::GetAPI());
 
 #if defined(TE_EDITOR)
-        TimeGUI::InitOpenGLBackend(); // routes to active render backend
+        TimeGUI::InitRenderBackend(); // routes to active render backend
 #endif
         while (true)
         {
@@ -173,35 +198,18 @@ private:
             {
                 currentJob();
 
-                switch (currentAPI)
-                {
-                case GraphicsAPI::DirectX11:
-                case GraphicsAPI::Vulkan:
-                    RenderCommand::Present();
-                    break;
-                case GraphicsAPI::OpenGL:
-                case GraphicsAPI::OpenGLES:
-#if defined(TE_SUPPORT_OPENGL) || defined(TE_SUPPORT_OPENGLES)
-                    if (m_NativeWindow)
-                    {
-                        IWindow::SwapBuffers(m_NativeWindow);
-                    }
-#endif
-                    break;
-                default:
-                    break;
-                }
-
                 {
                     std::lock_guard<std::mutex> lock(m_Mutex);
+                    m_DrawDataConsumed = true;
                     m_FrameDone = true;
                 }
+                m_DrawDataConsumedCV.notify_one();
                 m_DoneCV.notify_one();
             }
         }
 
 #if defined(TE_EDITOR)
-        TimeGUI::ShutdownOpenGLBackend();
+        TimeGUI::ShutdownRenderBackend();
 #endif
         if (activeContextAPI == GraphicsAPI::OpenGL || activeContextAPI == GraphicsAPI::OpenGLES)
         {
@@ -217,9 +225,11 @@ private:
     TEArray<std::function<void()>> m_PendingTasks;
     std::mutex m_Mutex;
     std::condition_variable m_WorkCV;
+    std::condition_variable m_DrawDataConsumedCV;
     std::condition_variable m_DoneCV;
     bool m_Running = false;
     bool m_HasWork = false;
+    bool m_DrawDataConsumed = true;
     bool m_FrameDone = true;
 };
 
@@ -237,8 +247,10 @@ public:
             {
                 std::lock_guard<std::mutex> lock(m_Mutex);
                 m_Running = false;
+                m_FrameDone = true;
             }
             m_WorkCV.notify_all();
+            m_DoneCV.notify_all();
             if (m_Thread.joinable())
                 m_Thread.join();
         }
@@ -248,6 +260,9 @@ public:
     {
         {
             std::unique_lock<std::mutex> lock(m_Mutex);
+            m_DoneCV.wait(lock, [this]() { return m_FrameDone || !m_Running; });
+            if (!m_Running)
+                return;
             m_Job = job;
             m_HasWork = true;
             m_FrameDone = false;
@@ -258,7 +273,7 @@ public:
     void WaitFrame()
     {
         std::unique_lock<std::mutex> lock(m_Mutex);
-        m_DoneCV.wait(lock, [this]() { return m_FrameDone; });
+        m_DoneCV.wait(lock, [this]() { return m_FrameDone || !m_Running; });
     }
 
 private:
@@ -389,7 +404,10 @@ public:
     static void InitRenderThread(void *nativeWindow = nullptr);
     static void ShutdownRenderThread();
     static void SubmitRenderFrame(const std::function<void()> &renderJob);
+    static void SignalRenderDrawDataConsumed();
+    static void WaitRenderDrawDataConsumed();
     static void WaitRenderFrame();
+    static bool IsRenderThreadRunning();
     static void ExecuteOnRenderThreadBlocking(const std::function<void()> &task);
     static void InitGameplayThread();
     static void InitAIThread();
@@ -403,6 +421,9 @@ public:
     static void InitAudioThread();
     static void ShutdownAudioThread();
     static void SubmitAudioTask(const TEAction &audioJob);
+
+    // Worker Pool Teardown
+    static void ShutdownAllPools();
 
 private:
     inline static TEMap<TaskType, TEScope<ThreadPool>> threadPools;

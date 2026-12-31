@@ -86,7 +86,12 @@ int HeadlessTestRunner::Run(int argc, char **argv)
     std::cout << "======================================================================\n" << std::flush;
 
     PluginManager::Initialize();
-    PluginManager::LoadAllDiscoveredPlugins();
+    const auto &discoveredPlugins = PluginManager::GetDiscoveredPlugins();
+    for (size_t pi = 0; pi < discoveredPlugins.Num(); ++pi)
+    {
+        if (!discoveredPlugins[pi].Path.IsEmpty())
+            PluginManager::LoadPlugin(discoveredPlugins[pi].Path);
+    }
 
     auto &tests = TestRegistry::GetTests();
     size_t totalRun = 0;

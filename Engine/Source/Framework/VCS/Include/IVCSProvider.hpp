@@ -24,6 +24,12 @@ public:
     /// Returns true if the required client executable/CLI is installed and accessible on PATH.
     virtual bool IsInstalled() const = 0;
 
+    /// Capability queries so UI can cleanly adapt across Git, Local VCS, Perforce, SVN, etc.
+    virtual bool SupportsRemotes() const { return true; }
+    virtual bool SupportsBranches() const { return true; }
+    virtual bool SupportsStash() const { return true; }
+    virtual bool SupportsCommitRestore() const { return false; }
+
     /// Checks synchronously if the given directory path is an active repository for this VCS.
     virtual bool IsRepository(const TEString &repoPath) const = 0;
 

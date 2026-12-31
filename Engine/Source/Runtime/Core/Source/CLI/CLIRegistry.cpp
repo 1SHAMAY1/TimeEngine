@@ -10,15 +10,12 @@ CLIRegistry &CLIRegistry::Get()
     return s_Instance;
 }
 
-void CLIRegistry::RegisterCommand(TEScope<ICLICommand> command)
+void CLIRegistry::RegisterCommand(CLICommandDescriptor command)
 {
-    if (!command)
+    if (command.Name.IsEmpty() || !command.ExecuteFn)
         return;
 
-    const TEString name = command->GetName();
-    if (name.IsEmpty())
-        return;
-
+    const TEString name = command.Name;
     m_Commands[name] = TEMove(command);
 }
 
@@ -31,19 +28,18 @@ bool CLIRegistry::UnregisterCommand(const TEString &name)
     return true;
 }
 
-ICLICommand *CLIRegistry::FindCommand(const TEString &name) const
+const CLICommandDescriptor *CLIRegistry::FindCommand(const TEString &name) const
 {
-    const TEScope<ICLICommand> *found = m_Commands.Find(name);
-    return found ? found->Get() : nullptr;
+    return m_Commands.Find(name);
 }
 
-TEArray<ICLICommand *> CLIRegistry::GetCommands(uint32 targetMask) const
+TEArray<const CLICommandDescriptor *> CLIRegistry::GetCommands(uint32 targetMask) const
 {
-    TEArray<ICLICommand *> result;
-    for (auto &pair : m_Commands)
+    TEArray<const CLICommandDescriptor *> result;
+    for (const auto &pair : m_Commands)
     {
-        if (pair.second && (pair.second->GetTargetMask() & targetMask) != 0)
-            result.Add(pair.second.Get());
+        if ((pair.second.TargetMask & targetMask) != 0)
+            result.Add(&pair.second);
     }
     return result;
 }
@@ -195,12 +191,12 @@ int32 CLIRegistry::Dispatch(int32 argc, char **argv, uint32 targetMask) const
     if (args.CommandName.IsEmpty())
         return TECast<int32>(ECLIExitCode::InvalidArgs);
 
-    ICLICommand *cmd = FindCommand(args.CommandName);
-    if (!cmd || (cmd->GetTargetMask() & targetMask) == 0)
+    const CLICommandDescriptor *cmd = FindCommand(args.CommandName);
+    if (!cmd || (cmd->TargetMask & targetMask) == 0 || !cmd->ExecuteFn)
         return TECast<int32>(ECLIExitCode::UnknownCommand);
 
     InvokeFlagHandlers(args, targetMask);
-    return cmd->Execute(args);
+    return cmd->ExecuteFn(args);
 }
 
 TEArray<TEString> CLIRegistry::TokenizeCommandLine(const TEString &commandLine)
@@ -316,7 +312,7 @@ void CLIRegistry::InvokeFlagHandlers(const CLIParsedArgs &args, uint32 targetMas
 
 TEString CLIRegistry::FormatHelp(const TEString &appName, uint32 targetMask) const
 {
-    TEArray<ICLICommand *> commands = GetCommands(targetMask);
+    TEArray<const CLICommandDescriptor *> commands = GetCommands(targetMask);
     TEString out;
     if (!commands.IsEmpty())
         out += "Usage: " + appName + " <command> [options]\n\n";
@@ -328,8 +324,8 @@ TEString CLIRegistry::FormatHelp(const TEString &appName, uint32 targetMask) con
         out += "Commands:\n";
         for (size_t i = 0; i < commands.Size(); ++i)
         {
-            ICLICommand *cmd = commands[i];
-            out += "  " + cmd->GetName() + "  [" + cmd->GetCategory() + "]  " + cmd->GetSummary() + "\n";
+            const CLICommandDescriptor *cmd = commands[i];
+            out += "  " + cmd->Name + "  [" + cmd->Category + "]  " + cmd->Summary + "\n";
         }
         out += "\n";
     }
@@ -353,15 +349,14 @@ TEString CLIRegistry::FormatHelp(const TEString &appName, uint32 targetMask) con
     return out;
 }
 
-TEString CLIRegistry::FormatCommandHelp(const TEString &appName, const ICLICommand &command) const
+TEString CLIRegistry::FormatCommandHelp(const TEString &appName, const CLICommandDescriptor &command) const
 {
     TEString out;
-    out += "Usage: " + appName + " " + command.GetName() + " [options]\n";
-    if (!command.GetSummary().IsEmpty())
-        out += command.GetSummary() + "\n";
+    out += "Usage: " + appName + " " + command.Name + " [options]\n";
+    if (!command.Summary.IsEmpty())
+        out += command.Summary + "\n";
 
-    TEArray<CLIFlagDesc> flags;
-    command.GetFlags(flags);
+    const TEArray<CLIFlagDesc> &flags = command.Flags;
     if (!flags.IsEmpty())
     {
         out += "\nOptions:\n";

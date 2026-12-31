@@ -86,6 +86,15 @@ struct ProfileFrameSnapshot
     TEArray<ProfileMarker> Markers;
 };
 
+struct ProfileFrameSummary
+{
+    uint64 FrameIndex = 0;
+    ProfileFrameCounters Counters;
+    uint32 EventCount = 0;
+    uint32 MarkerCount = 0;
+    TEString FirstMarkerLabel;
+};
+
 struct ProfileSessionStatus
 {
     bool IsRecording = false;
@@ -165,6 +174,7 @@ public:
     // ===== Scope, Marker & Counter Recording =====
     void WriteProfile(const ProfileResult &result);
     void WriteScopeEvent(const char *name, const char *category, int64 startUs, int64 durationUs, uint16 depth);
+    const char *InternScopeName(const TEString &str);
     void RecordMarker(const TEString &label);
     void RecordMemoryDelta(const TEString &tag, int64 deltaBytes);
 
@@ -187,6 +197,8 @@ public:
 
     // ===== Live Read API (Thread-Safe Snapshots for UI / CLI) =====
     void GetFrameHistoryCopy(TEArray<ProfileFrameSnapshot> &outFrames) const;
+    void GetFrameSummariesCopy(TEArray<ProfileFrameSummary> &outSummaries) const;
+    bool GetFrameSnapshotAt(size_t logicalIndex, ProfileFrameSnapshot &outFrame) const;
     bool GetLatestFrame(ProfileFrameSnapshot &outFrame) const;
     void GetMemoryTagsCopy(TEArray<ProfileMemoryTag> &outTags) const;
 
@@ -219,6 +231,8 @@ private:
     TEScope<InstrumentationSession> m_CurrentSession;
     TEArray<ProfileFrameSnapshot> m_SessionFrames;
     TEArray<ProfileFrameSnapshot> m_FrameRing;
+    size_t m_RingHead = 0;  // Index of oldest valid frame in m_FrameRing
+    size_t m_RingCount = 0; // Number of valid frames currently stored in m_FrameRing
     uint32 m_MaxRingFrames = 300;
     uint64 m_FrameCounter = 0;
     int64 m_CurrentFrameStartUs = 0;
@@ -233,7 +247,7 @@ private:
     TEMap<uint32, TEString> m_ThreadNames;
     TEArray<ThreadLocalProfileBuffer *> m_ThreadBuffers;
     TEMap<TEString, ProfileMemoryTag> m_MemoryTags;
-    TEArray<TEString> m_InternedStrings;
+    TEArray<TEScope<TEString>> m_InternedStrings;
 
     TEArray<NetworkTelemetrySample> m_NetworkSamples;
     TEMap<TEString, size_t> m_RpcStats;

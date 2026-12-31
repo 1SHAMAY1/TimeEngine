@@ -250,16 +250,33 @@ TE_TEST_CASE(TScriptIDE, ValidateSourceAndEditorTemplates)
 
 TE_TEST_CASE(TScriptIDE, ClassBodyAccessRegionKeywords)
 {
-    TEString scriptWithSections = "class SectionedComp\n"
-                                  "    public:\n"
-                                  "    float speed = 5.0\n"
-                                  "    private:\n"
-                                  "    int internalState = 0\n"
-                                  "    protected:\n"
-                                  "    on_ready() {\n"
-                                  "    }\n";
+    TEString validPublic = "class SectionedComp\n"
+                           "    public:\n"
+                           "    float speed = 5.0\n"
+                           "    on_ready() {\n"
+                           "    }\n";
     TScriptDiagnostic diag;
-    TE_CHECK(TScriptParser::ValidateSource(scriptWithSections, &diag));
+    TE_CHECK(TScriptParser::ValidateSource(validPublic, &diag));
+
+    TEString privateRejected = "class SectionedComp\n"
+                               "    private:\n"
+                               "    int internalState = 0\n";
+    TScriptDiagnostic privDiag;
+    TE_CHECK(!TScriptParser::ValidateSource(privateRejected, &privDiag));
+    TE_CHECK(privDiag.message.Contains("private"));
+
+    TEString protectedRejected = "class SectionedComp\n"
+                                 "    protected:\n"
+                                 "    on_ready() {\n"
+                                 "    }\n";
+    TScriptDiagnostic protDiag;
+    TE_CHECK(!TScriptParser::ValidateSource(protectedRejected, &protDiag));
+    TE_CHECK(protDiag.message.Contains("protected"));
+
+    TEString topLevelPrivateRejected = "private:\n"
+                                       "on_ready() {}\n";
+    TScriptDiagnostic topPrivDiag;
+    TE_CHECK(!TScriptParser::ValidateSource(topLevelPrivateRejected, &topPrivDiag));
 
     auto hasCompletion = [](const TEString &prefix, const TEString &expected) -> bool
     {
@@ -273,8 +290,8 @@ TE_TEST_CASE(TScriptIDE, ClassBodyAccessRegionKeywords)
     };
 
     TE_CHECK(hasCompletion("pub", "public:"));
-    TE_CHECK(hasCompletion("pri", "private:"));
-    TE_CHECK(hasCompletion("pro", "protected:"));
+    TE_CHECK(!hasCompletion("pri", "private:"));
+    TE_CHECK(!hasCompletion("pro", "protected:"));
 }
 
 TE_TEST_CASE(ReflectionTypes, EngineContainersAndTScriptRoundTrip)
@@ -361,39 +378,15 @@ TE_TEST_CASE(TScriptIDE, PerClassBindingVisibilityAndStaticCalls)
     auto &reg = TEReflectionRegistry::Get();
 
     TEClass nativeCls("NativeTestActor", "", sizeof(NativeTestActor));
-    nativeCls.AddProperty(TEProperty(
-        "PublicHealth", "Float", offsetof(NativeTestActor, PublicHealth), sizeof(float),
-        [](const void *inst) -> TEString
-        { return TEString::FromFloat(static_cast<const NativeTestActor *>(inst)->PublicHealth); },
-        [](void *inst, const TEString &s) -> bool
-        {
-            static_cast<NativeTestActor *>(inst)->PublicHealth = s.ToFloat();
-            return true;
-        },
-        TEContainerKind::Single, "100.0", TEProp_EditAnywhere | TEProp_ScriptReadWrite, "", "",
-        TEMemberModifiers::Public()));
-    nativeCls.AddProperty(TEProperty(
-        "ProtectedArmor", "Float", offsetof(NativeTestActor, ProtectedArmor), sizeof(float),
-        [](const void *inst) -> TEString
-        { return TEString::FromFloat(static_cast<const NativeTestActor *>(inst)->ProtectedArmor); },
-        [](void *inst, const TEString &s) -> bool
-        {
-            static_cast<NativeTestActor *>(inst)->ProtectedArmor = s.ToFloat();
-            return true;
-        },
-        TEContainerKind::Single, "25.0", TEProp_EditAnywhere | TEProp_ScriptReadWrite, "", "",
-        TEMemberModifiers::Protected()));
-    nativeCls.AddProperty(TEProperty(
-        "PrivateSecret", "Float", offsetof(NativeTestActor, PrivateSecret), sizeof(float),
-        [](const void *inst) -> TEString
-        { return TEString::FromFloat(static_cast<const NativeTestActor *>(inst)->PrivateSecret); },
-        [](void *inst, const TEString &s) -> bool
-        {
-            static_cast<NativeTestActor *>(inst)->PrivateSecret = s.ToFloat();
-            return true;
-        },
-        TEContainerKind::Single, "999.0", TEProp_EditAnywhere | TEProp_ScriptReadWrite, "", "",
-        TEMemberModifiers::Private()));
+    nativeCls.AddProperty(TEProperty::MakeNative("PublicHealth", "Float", offsetof(NativeTestActor, PublicHealth),
+                                                 sizeof(float), &TEPropertyStringCodec<float>::ToStringAt,
+                                                 &TEPropertyStringCodec<float>::FromStringAt));
+    nativeCls.AddProperty(TEProperty::MakeNative("ProtectedArmor", "Float", offsetof(NativeTestActor, ProtectedArmor),
+                                                 sizeof(float), &TEPropertyStringCodec<float>::ToStringAt,
+                                                 &TEPropertyStringCodec<float>::FromStringAt));
+    nativeCls.AddProperty(TEProperty::MakeNative("PrivateSecret", "Float", offsetof(NativeTestActor, PrivateSecret),
+                                                 sizeof(float), &TEPropertyStringCodec<float>::ToStringAt,
+                                                 &TEPropertyStringCodec<float>::FromStringAt));
 
     TEFunctionDesc addScoreFn;
     addScoreFn.Name = "AddScore";
@@ -408,13 +401,13 @@ TE_TEST_CASE(TScriptIDE, PerClassBindingVisibilityAndStaticCalls)
     };
     nativeCls.AddMethod(addScoreFn);
 
-    TEFunctionDesc privateHelperFn;
-    privateHelperFn.Name = "PrivateHelper";
-    privateHelperFn.Flags = TEFunc_ScriptCallable;
-    privateHelperFn.Modifiers = TEMemberModifiers::Private();
-    privateHelperFn.Thunk = [](void *, TESpan<const TScriptValue>) -> TScriptValue
+    TEFunctionDesc publicHelperFn;
+    publicHelperFn.Name = "PublicHelper";
+    publicHelperFn.Flags = TEFunc_ScriptCallable;
+    publicHelperFn.Modifiers = TEMemberModifiers::Public();
+    publicHelperFn.Thunk = [](void *, TESpan<const TScriptValue>) -> TScriptValue
     { return TScriptValue::Number(777.0); };
-    nativeCls.AddMethod(privateHelperFn);
+    nativeCls.AddMethod(publicHelperFn);
 
     TEFunctionDesc staticDoubleFn;
     staticDoubleFn.Name = "StaticDouble";
@@ -438,15 +431,15 @@ TE_TEST_CASE(TScriptIDE, PerClassBindingVisibilityAndStaticCalls)
                          "        self.ProtectedArmor += 15.0\n"
                          "        self.PrivateSecret = 1.0\n"
                          "        float s = self.AddScore(12.0)\n"
-                         "        float p = self.PrivateHelper()\n"
+                         "        float p = self.PublicHelper()\n"
                          "        float d = NativeTestActor.StaticDouble(21.0)\n"
                          "        float t = TestLib.Triple(7.0)\n"
                          "    }\n";
 
-    TScriptProgram program;
+    auto program = CreateRef<TScriptProgram>();
     TScriptDiagnostic diag;
-    TE_CHECK(TScriptParser::ValidateSource(scriptSrc, &diag, &program));
-    TScriptReflectionSync::RegisterProgram(program, "temp://derived_actor.teasset");
+    TE_CHECK(TScriptParser::ValidateSource(scriptSrc, &diag, program.get()));
+    TScriptReflectionSync::RegisterProgram(*program, "temp://derived_actor.teasset");
 
     NativeTestActor nativeInst;
     TScriptInterpreter interp;
@@ -459,12 +452,11 @@ TE_TEST_CASE(TScriptIDE, PerClassBindingVisibilityAndStaticCalls)
 
     TE_CHECK_EQ(nativeInst.PublicHealth, 80.0f);
     TE_CHECK_EQ(nativeInst.ProtectedArmor, 40.0f);
-    // Private property write from subclass must be blocked
-    TE_CHECK_EQ(nativeInst.PrivateSecret, 999.0f);
+    // True-ECS: all reflected properties and methods are public
+    TE_CHECK_EQ(nativeInst.PrivateSecret, 1.0f);
     TE_CHECK_EQ(nativeInst.Score, 12.0f);
     TE_CHECK_EQ(interp.GetPropertyValue("s").AsNumber(), 12.0);
-    // Private method call from subclass must be blocked (returns Nil)
-    TE_CHECK(interp.GetPropertyValue("p").IsNil());
+    TE_CHECK_EQ(interp.GetPropertyValue("p").AsNumber(), 777.0);
     // Class-scoped static call & global TFunctionLibrary static call
     TE_CHECK_EQ(interp.GetPropertyValue("d").AsNumber(), 42.0);
     TE_CHECK_EQ(interp.GetPropertyValue("t").AsNumber(), 21.0);
@@ -482,31 +474,23 @@ TE_TEST_CASE(TScriptIDE, TScript_StaticPropertiesAndAccessModifiers)
 
     auto &reg = TEReflectionRegistry::Get();
     TEClass physCls("StaticTestPhysics", "", 0);
-    physCls.AddProperty(TEProperty(
-        "Gravity", "Float", 0, sizeof(float),
-        [](const void *) -> TEString { return TEString::FromFloat(s_Gravity); },
-        [](void *, const TEString &s) -> bool
-        {
-            s_Gravity = s.ToFloat();
-            return true;
-        },
-        TEContainerKind::Single, "9.8", TEProp_EditAnywhere | TEProp_ScriptReadWrite, "", "",
-        TEMemberModifiers::Public(true)));
-    physCls.AddProperty(TEProperty(
-        "PrivateKey", "Float", 0, sizeof(float),
-        [](const void *) -> TEString { return TEString::FromFloat(s_PrivateKey); },
-        [](void *, const TEString &s) -> bool
-        {
-            s_PrivateKey = s.ToFloat();
-            return true;
-        },
-        TEContainerKind::Single, "42.0", TEProp_EditAnywhere | TEProp_ScriptReadWrite, "", "",
-        TEMemberModifiers::Private(true)));
-    physCls.AddProperty(TEProperty(
-        "MaxSpeed", "Float", 0, sizeof(float),
-        [](const void *) -> TEString { return TEString::FromFloat(s_ConstMax); },
-        [](void *, const TEString &) -> bool { return false; }, TEContainerKind::Single, "100.0",
-        TEProp_ReadOnly | TEProp_ScriptReadOnly, "", "", TEMemberModifiers::Public(true)));
+    TEProperty gravityProp =
+        TEProperty::MakeNative("Gravity", "Float", 0, sizeof(float), &TEPropertyStringCodec<float>::ToStringAt,
+                               &TEPropertyStringCodec<float>::FromStringAt, &s_Gravity);
+    gravityProp.SetModifiers(TEMemberModifiers::Public(true));
+    physCls.AddProperty(TEMove(gravityProp));
+
+    TEProperty privateKeyProp =
+        TEProperty::MakeNative("PrivateKey", "Float", 0, sizeof(float), &TEPropertyStringCodec<float>::ToStringAt,
+                               &TEPropertyStringCodec<float>::FromStringAt, &s_PrivateKey);
+    privateKeyProp.SetModifiers(TEMemberModifiers::Public(true));
+    physCls.AddProperty(TEMove(privateKeyProp));
+
+    TEProperty maxSpeedProp = TEProperty::MakeNative("MaxSpeed", "Float", 0, sizeof(float),
+                                                     &TEPropertyStringCodec<float>::ToStringAt, nullptr, &s_ConstMax);
+    maxSpeedProp.SetModifiers(TEMemberModifiers::Public(true));
+    maxSpeedProp.SetEditability(TEPropertyEditability::ReadOnly);
+    physCls.AddProperty(TEMove(maxSpeedProp));
     reg.RegisterType(physCls);
 
     TEString scriptSrc = "class StaticUser\n"
@@ -520,10 +504,10 @@ TE_TEST_CASE(TScriptIDE, TScript_StaticPropertiesAndAccessModifiers)
                          "        StaticTestPhysics.MaxSpeed = 999.0\n"
                          "    }\n";
 
-    TScriptProgram prog;
+    auto prog = CreateRef<TScriptProgram>();
     TScriptDiagnostic diag;
-    TE_CHECK(TScriptParser::ValidateSource(scriptSrc, &diag, &prog));
-    TScriptReflectionSync::RegisterProgram(prog, "temp://static_user.teasset");
+    TE_CHECK(TScriptParser::ValidateSource(scriptSrc, &diag, prog.get()));
+    TScriptReflectionSync::RegisterProgram(*prog, "temp://static_user.teasset");
 
     const TEClass *synced = reg.FindClass("StaticUser");
     TE_CHECK(synced != nullptr);
@@ -539,8 +523,8 @@ TE_TEST_CASE(TScriptIDE, TScript_StaticPropertiesAndAccessModifiers)
 
     TE_CHECK(Abs(interp.GetPropertyValue("g0").AsNumber() - 9.8) < 0.01);
     TE_CHECK(Abs(s_Gravity - 20.0f) < 0.01f);
-    TE_CHECK(interp.GetPropertyValue("pk").IsNil());
-    TE_CHECK(Abs(s_PrivateKey - 42.0f) < 0.01f);
+    TE_CHECK(Abs(interp.GetPropertyValue("pk").AsNumber() - 42.0) < 0.01);
+    TE_CHECK(Abs(s_PrivateKey - 1.0f) < 0.01f);
     TE_CHECK(Abs(s_ConstMax - 100.0f) < 0.01f);
 
     TScriptReflectionSync::UnregisterAsset("temp://static_user.teasset");

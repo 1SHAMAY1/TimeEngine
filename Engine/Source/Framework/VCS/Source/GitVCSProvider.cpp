@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "GitVCSProvider.hpp"
+#include "LocalHistoryManager.hpp"
 #include "Threading/TaskSystem.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
@@ -8,10 +9,16 @@ GitVCSProvider::GitVCSProvider() {}
 
 bool GitVCSProvider::IsInstalled() const
 {
+    TELockGuard<TEMutex> lock(m_InstallMutex);
+    if (m_IsInstalledCached)
+        return m_IsInstalledValue;
+
     int exitCode = 0;
     TEString stdOut, stdErr;
     PlatformUtils::ExecuteProcess("git --version", "", exitCode, stdOut, stdErr);
-    return (exitCode == 0 && stdOut.Contains("git version"));
+    m_IsInstalledValue = (exitCode == 0 && stdOut.Contains("git version"));
+    m_IsInstalledCached = true;
+    return m_IsInstalledValue;
 }
 
 bool GitVCSProvider::IsRepository(const TEString &repoPath) const
@@ -31,9 +38,9 @@ bool GitVCSProvider::IsRepository(const TEString &repoPath) const
         return false;
 
     TEString toplevel = stdOut.Trim();
-    toplevel.Replace("\\", "/");
+    toplevel.ReplaceInline("\\", "/");
     TEString normalizedRepo = repoPath;
-    normalizedRepo.Replace("\\", "/");
+    normalizedRepo.ReplaceInline("\\", "/");
 
     while (toplevel.EndsWith("/"))
         toplevel = toplevel.Substr(0, toplevel.Length() - 1);
@@ -178,7 +185,7 @@ void GitVCSProvider::CommitAsync(const TEString &repoPath, const TEString &messa
                        [repoPath, message, callback]()
                        {
                            TEString safeMsg = message;
-                           safeMsg.Replace("\"", "\\\"");
+                           safeMsg.ReplaceInline("\"", "\\\"");
                            TEString cmd = "git commit -m \"" + safeMsg + "\"";
 
                            int exitCode = 0;
@@ -256,7 +263,7 @@ void GitVCSProvider::StashSaveAsync(const TEString &repoPath, const TEString &me
                            if (!message.IsEmpty())
                            {
                                TEString safeMsg = message;
-                               safeMsg.Replace("\"", "\\\"");
+                               safeMsg.ReplaceInline("\"", "\\\"");
                                cmd += " -m \"" + safeMsg + "\"";
                            }
 
@@ -335,6 +342,44 @@ void GitVCSProvider::GetDiffAsync(const TEString &repoPath, const TEString &file
                            }
 
                            VCSFileDiff diff = ParseGitDiff(stdOut, filePath);
+
+                           // Synthesize addition preview for untracked files (git diff omits them)
+                           if (diff.Hunks.IsEmpty() && !diff.IsBinary && !filePath.IsEmpty())
+                           {
+                               int trackedCode = 0;
+                               TEString lsOut, lsErr;
+                               PlatformUtils::ExecuteProcess("git ls-files --error-unmatch -- \"" + filePath + "\"",
+                                                             repoPath, trackedCode, lsOut, lsErr);
+                               if (trackedCode != 0)
+                               {
+                                   TEString fullPath = repoPath + "/" + filePath;
+                                   if (TEFileSystem::Exists(fullPath) && !TEFileSystem::IsDirectory(fullPath))
+                                   {
+                                       TEArray<uint8_t> bytes = TEFileSystem::ReadAllBytes(fullPath);
+                                       bool isBinary = false;
+                                       const size_t checkLen = (bytes.Num() < 8192u) ? bytes.Num() : 8192u;
+                                       for (size_t i = 0; i < checkLen; ++i)
+                                       {
+                                           if (bytes[i] == 0)
+                                           {
+                                               isBinary = true;
+                                               break;
+                                           }
+                                       }
+                                       if (isBinary)
+                                       {
+                                           diff.IsBinary = true;
+                                           diff.IsNewFile = true;
+                                       }
+                                       else
+                                       {
+                                           TEString text(reinterpret_cast<const char *>(bytes.Data()), bytes.Num());
+                                           diff = LocalHistoryManager::ComputeLineDiff("", text, filePath, true, false);
+                                       }
+                                   }
+                               }
+                           }
+
                            if (callback)
                                callback(TEResult<VCSFileDiff, TEString>::Ok(diff));
                        });

@@ -1,48 +1,30 @@
 #include "PreRequisites.h"
-#include "IInputProcessor.hpp"
-#include "InputRouter.hpp"
+#include "InputRouting.hpp"
 #include "Events/KeyEvent.h"
 #include "KeyCodes.hpp"
 #include "MouseCodes.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 
-namespace
+static InputProcessorDesc MakeTestInputProcessor(const TEString &name, int32 priority, EInputConsumeResult result,
+                                                 TEArray<TEString> *log, TEOption<InputPolicy> policy = TENone,
+                                                 bool *enabledFlag = nullptr)
 {
-class MockInputProcessor : public IInputProcessor
-{
-public:
-    MockInputProcessor(const TEString &name, int32 priority, EInputConsumeResult result, TEArray<TEString> *log)
-        : m_Name(name), m_Priority(priority), m_Result(result), m_Log(log)
+    InputProcessorDesc desc;
+    desc.Name = name;
+    desc.Priority = priority;
+    if (enabledFlag)
+        desc.EnabledFn = [enabledFlag]() { return *enabledFlag; };
+    if (policy.HasValue())
+        desc.PolicyFn = [policy]() { return policy; };
+    desc.HandleEventFn = [name, result, log](Event &, const InputSurface &) -> EInputConsumeResult
     {
-    }
-
-    void SetPolicy(const InputPolicy &policy) { m_Policy = policy; }
-    void SetEnabled(bool enabled) { m_Enabled = enabled; }
-
-    virtual TEString GetName() const override { return m_Name; }
-    virtual int32 GetPriority() const override { return m_Priority; }
-    virtual bool IsEnabled() const override { return m_Enabled; }
-    virtual TEOption<InputPolicy> GetInputPolicy() const override { return m_Policy; }
-
-    virtual EInputConsumeResult OnEvent(Event &event, const InputSurface &surface) override
-    {
-        (void)event;
-        (void)surface;
-        if (m_Log)
-            m_Log->Add(m_Name);
-        return m_Result;
-    }
-
-private:
-    TEString m_Name;
-    int32 m_Priority = 0;
-    EInputConsumeResult m_Result = EInputConsumeResult::Unhandled;
-    TEOption<InputPolicy> m_Policy;
-    bool m_Enabled = true;
-    TEArray<TEString> *m_Log = nullptr;
-};
-} // namespace
+        if (log)
+            log->Add(name);
+        return result;
+    };
+    return desc;
+}
 
 TE_TEST_CASE(InputRouter, SurfaceBoundsAndLocalClamping)
 {
@@ -71,88 +53,110 @@ TE_TEST_CASE(InputRouter, SurfaceBoundsAndLocalClamping)
 
 TE_TEST_CASE(InputRouter, PriorityOrderingAndConsumption)
 {
-    InputRouter &router = InputRouter::Get();
-    router.Reset();
+    InputStateComponent state;
 
     TEArray<TEString> log;
-    auto low = CreateRef<MockInputProcessor>("Low", static_cast<int32>(EInputPriority::EditorViewport),
-                                             EInputConsumeResult::Unhandled, &log);
-    auto mid = CreateRef<MockInputProcessor>("Mid", static_cast<int32>(EInputPriority::ClientUI),
-                                             EInputConsumeResult::Consumed, &log);
-    auto high = CreateRef<MockInputProcessor>("High", static_cast<int32>(EInputPriority::System),
-                                              EInputConsumeResult::Unhandled, &log);
-
-    router.RegisterProcessor(low);
-    router.RegisterProcessor(mid);
-    router.RegisterProcessor(high);
+    InputRouting::RegisterProcessor(
+        state, MakeTestInputProcessor("Low", static_cast<int32>(EInputPriority::EditorViewport),
+                                      EInputConsumeResult::Unhandled, &log));
+    InputRouting::RegisterProcessor(
+        state, MakeTestInputProcessor("Mid", static_cast<int32>(EInputPriority::ClientUI),
+                                      EInputConsumeResult::Consumed, &log));
+    InputRouting::RegisterProcessor(
+        state, MakeTestInputProcessor("High", static_cast<int32>(EInputPriority::System),
+                                      EInputConsumeResult::Unhandled, &log));
 
     KeyPressedEvent e(Key::Space, false);
-    const bool consumed = router.DispatchEvent(e);
+    const bool consumed = InputRouting::DispatchEvent(state, e);
 
     TE_CHECK(consumed);
     TE_CHECK_EQ(static_cast<int>(log.Num()), 2);
     TE_CHECK(log[0] == "High");
     TE_CHECK(log[1] == "Mid");
 
-    router.Reset();
+    // Disabled processor is skipped cleanly
+    log.Clear();
+    bool midEnabled = false;
+    InputRouting::RegisterProcessor(
+        state, MakeTestInputProcessor("Mid", static_cast<int32>(EInputPriority::ClientUI),
+                                      EInputConsumeResult::Consumed, &log, TENone, &midEnabled));
+    KeyPressedEvent e2(Key::Space, false);
+    TE_CHECK(!InputRouting::DispatchEvent(state, e2));
+    TE_CHECK_EQ(static_cast<int>(log.Num()), 2);
+    TE_CHECK(log[0] == "High");
+    TE_CHECK(log[1] == "Low");
+
+    // Dynamic unregister during dispatch is snapshot-safe
+    log.Clear();
+    InputProcessorDesc selfUnreg;
+    selfUnreg.Name = "SelfUnreg";
+    selfUnreg.Priority = static_cast<int32>(EInputPriority::System) + 10;
+    selfUnreg.HandleEventFn = [&state, &log](Event &, const InputSurface &) -> EInputConsumeResult
+    {
+        log.Add("SelfUnreg");
+        InputRouting::UnregisterProcessor(state, "SelfUnreg");
+        return EInputConsumeResult::Unhandled;
+    };
+    InputRouting::RegisterProcessor(state, TEMove(selfUnreg));
+    KeyPressedEvent e3(Key::Space, false);
+    InputRouting::DispatchEvent(state, e3);
+    TE_CHECK(!InputRouting::HasProcessor(state, "SelfUnreg"));
+    TE_CHECK_EQ(static_cast<int>(log.Num()), 3);
+    TE_CHECK(log[0] == "SelfUnreg");
 }
 
 TE_TEST_CASE(InputRouter, PolicyFoldingAndCaptureGating)
 {
-    InputRouter &router = InputRouter::Get();
-    router.Reset();
+    InputStateComponent state;
 
     // Non-gameplay surface (Edit / Simulate)
     InputSurface editSurface;
     editSurface.Min = {0.0f, 0.0f};
     editSurface.Size = {1280.0f, 720.0f};
     editSurface.IsGameplayActive = false;
-    router.SetActiveSurface(editSurface);
+    InputRouting::SetActiveSurface(state, editSurface);
 
-    TE_CHECK(!router.CanGameplayReceiveKeyboard());
-    TE_CHECK(!router.CanGameplayReceiveMouse());
-    TE_CHECK(router.CanEditorViewportReceiveInput());
+    TE_CHECK(!InputRouting::CanGameplayReceiveKeyboard(state));
+    TE_CHECK(!InputRouting::CanGameplayReceiveMouse(state));
+    TE_CHECK(InputRouting::CanEditorViewportReceiveInput(state));
 
     // Gameplay surface uncaptured
     InputSurface playSurface = editSurface;
     playSurface.IsGameplayActive = true;
     playSurface.IsCaptured = false;
-    router.SetActiveSurface(playSurface);
+    InputRouting::SetActiveSurface(state, playSurface);
 
-    TE_CHECK(!router.CanGameplayReceiveKeyboard());
-    TE_CHECK(!router.CanGameplayReceiveMouse());
-    TE_CHECK(!router.CanEditorViewportReceiveInput());
+    TE_CHECK(!InputRouting::CanGameplayReceiveKeyboard(state));
+    TE_CHECK(!InputRouting::CanGameplayReceiveMouse(state));
+    TE_CHECK(!InputRouting::CanEditorViewportReceiveInput(state));
 
     // Gameplay surface captured
-    router.CaptureSurface();
-    TE_CHECK(router.CanGameplayReceiveKeyboard());
-    TE_CHECK(router.CanGameplayReceiveMouse());
+    InputRouting::CaptureSurface(state);
+    TE_CHECK(InputRouting::CanGameplayReceiveKeyboard(state));
+    TE_CHECK(InputRouting::CanGameplayReceiveMouse(state));
 
     // Register UIOnly processor override
-    auto uiProc = CreateRef<MockInputProcessor>("UIOnlyMock", static_cast<int32>(EInputPriority::ClientUI),
-                                                EInputConsumeResult::Unhandled, nullptr);
     InputPolicy uiPolicy;
     uiPolicy.AllowGameplayKeyboard = false;
     uiPolicy.AllowGameplayMouse = false;
     uiPolicy.IgnoreMoveInput = true;
     uiPolicy.IgnoreLookInput = true;
     uiPolicy.ShowCursor = true;
-    uiProc->SetPolicy(uiPolicy);
-    router.RegisterProcessor(uiProc);
+    InputRouting::RegisterProcessor(
+        state, MakeTestInputProcessor("UIOnlyMock", static_cast<int32>(EInputPriority::ClientUI),
+                                      EInputConsumeResult::Unhandled, nullptr, uiPolicy));
 
-    TE_CHECK(!router.CanGameplayReceiveKeyboard());
-    TE_CHECK(!router.CanGameplayReceiveMouse());
-    TE_CHECK(router.GetEffectivePolicy().IgnoreMoveInput);
-    TE_CHECK(router.GetEffectivePolicy().IgnoreLookInput);
+    TE_CHECK(!InputRouting::CanGameplayReceiveKeyboard(state));
+    TE_CHECK(!InputRouting::CanGameplayReceiveMouse(state));
+    TE_CHECK(state.EffectivePolicy.IgnoreMoveInput);
+    TE_CHECK(state.EffectivePolicy.IgnoreLookInput);
 
     // Per-frame consumption reset
-    router.ConsumeKey(Key::W);
-    router.ConsumeMouseButton(Mouse::ButtonLeft);
-    TE_CHECK(router.IsKeyConsumed(Key::W));
-    TE_CHECK(router.IsMouseButtonConsumed(Mouse::ButtonLeft));
-    router.BeginFrame();
-    TE_CHECK(!router.IsKeyConsumed(Key::W));
-    TE_CHECK(!router.IsMouseButtonConsumed(Mouse::ButtonLeft));
-
-    router.Reset();
+    InputRouting::ConsumeKey(state, Key::W);
+    InputRouting::ConsumeMouseButton(state, Mouse::ButtonLeft);
+    TE_CHECK(InputRouting::IsKeyConsumed(state, Key::W));
+    TE_CHECK(InputRouting::IsMouseButtonConsumed(state, Mouse::ButtonLeft));
+    InputRouting::BeginFrame(state);
+    TE_CHECK(!InputRouting::IsKeyConsumed(state, Key::W));
+    TE_CHECK(!InputRouting::IsMouseButtonConsumed(state, Mouse::ButtonLeft));
 }

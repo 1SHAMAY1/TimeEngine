@@ -1239,3 +1239,133 @@ TE_TEST_CASE(CoreReflection, Reflection_NativeOffsetCodecsAndBatchIntern)
     reg.UnregisterClass("NativeCodecTestObj");
     NativeObj::GlobalScale = 1.5f;
 }
+
+TE_TEST_CASE(CoreReflection, Reflection_ClampSliderBoolCompileAndRuntimeValidation)
+{
+    // Layer 2 compile-time scalar trait verification (including typedef/using aliases)
+    using MyFloatAlias = float32;
+    using MyBoolAlias = bool;
+    static_assert(TEIsReflectedBool_v<bool>, "bool must satisfy TEIsReflectedBool_v");
+    static_assert(TEIsReflectedBool_v<const MyBoolAlias>, "const bool alias must satisfy TEIsReflectedBool_v");
+    static_assert(!TEIsReflectedBool_v<int32>, "int32 must not satisfy TEIsReflectedBool_v");
+    static_assert(!TEIsReflectedBool_v<TEString>, "TEString must not satisfy TEIsReflectedBool_v");
+
+    static_assert(TEIsReflectedNumeric_v<int32>, "int32 must satisfy TEIsReflectedNumeric_v");
+    static_assert(TEIsReflectedNumeric_v<uint32>, "uint32 must satisfy TEIsReflectedNumeric_v");
+    static_assert(TEIsReflectedNumeric_v<MyFloatAlias>, "float32 alias must satisfy TEIsReflectedNumeric_v");
+    static_assert(TEIsReflectedNumeric_v<float64>, "float64 must satisfy TEIsReflectedNumeric_v");
+    static_assert(!TEIsReflectedNumeric_v<bool>, "bool must NOT satisfy TEIsReflectedNumeric_v");
+    static_assert(!TEIsReflectedNumeric_v<char>, "char must NOT satisfy TEIsReflectedNumeric_v");
+    static_assert(!TEIsReflectedNumeric_v<TEString>, "TEString must NOT satisfy TEIsReflectedNumeric_v");
+
+    const TEMemberModifiers pub = TEMemberModifiers::Public(false);
+    TEString err;
+
+    // 1. Valid float slider + thumb
+    TEPropertySpec validFloatSlider;
+    validFloatSlider.HasClampMin = true;
+    validFloatSlider.HasClampMax = true;
+    validFloatSlider.ClampMin = 0.0;
+    validFloatSlider.ClampMax = 100.0;
+    validFloatSlider.SliderType = TEPropertySliderType::LabelLeft;
+    validFloatSlider.SliderThumb = TEPropertySliderThumb::Circle;
+    validFloatSlider.HasExplicitThumb = true;
+    TE_CHECK(!validFloatSlider.IsDefault());
+    TE_CHECK(TEValidatePropertySpec(validFloatSlider, pub, &err, "float32"));
+    TE_CHECK(TEValidatePropertySpec(validFloatSlider, pub, &err, "Float"));
+
+    // 2. Valid integer slider and one-sided clamp
+    TEPropertySpec validIntClamp;
+    validIntClamp.HasClampMin = true;
+    validIntClamp.ClampMin = 0.0;
+    TE_CHECK(TEValidatePropertySpec(validIntClamp, pub, &err, "uint32"));
+    TE_CHECK(TEValidatePropertySpec(validIntClamp, pub, &err, "int32"));
+
+    // 3. Valid bool checkbox (and default toggle)
+    TEPropertySpec validBoolCb;
+    validBoolCb.BoolStyle = TEPropertyBoolStyle::Checkbox;
+    TE_CHECK(TEValidatePropertySpec(validBoolCb, pub, &err, "bool"));
+    TE_CHECK(TEValidatePropertySpec(validBoolCb, pub, &err, "Bool"));
+
+    // 4. Negative: Checkbox on non-bool types
+    TE_CHECK(!TEValidatePropertySpec(validBoolCb, pub, &err, "float32"));
+    TE_CHECK(!TEValidatePropertySpec(validBoolCb, pub, &err, "int32"));
+    TE_CHECK(!TEValidatePropertySpec(validBoolCb, pub, &err, "TEString"));
+
+    // 5. Negative: Numeric/slider specifiers on bool or non-scalar types
+    TE_CHECK(!TEValidatePropertySpec(validFloatSlider, pub, &err, "bool"));
+    TE_CHECK(!TEValidatePropertySpec(validFloatSlider, pub, &err, "TEString"));
+    TE_CHECK(!TEValidatePropertySpec(validFloatSlider, pub, &err, "TEVector"));
+
+    // 6. Negative: Checkbox combined with numeric specifiers
+    TEPropertySpec mixedBad = validFloatSlider;
+    mixedBad.BoolStyle = TEPropertyBoolStyle::Checkbox;
+    TE_CHECK(!TEValidatePropertySpec(mixedBad, pub, &err, "bool"));
+    TE_CHECK(!TEValidatePropertySpec(mixedBad, pub, &err, "float32"));
+
+    // 7. Negative: ClampMin > ClampMax
+    TEPropertySpec invertedRange;
+    invertedRange.HasClampMin = true;
+    invertedRange.HasClampMax = true;
+    invertedRange.ClampMin = 50.0;
+    invertedRange.ClampMax = 10.0;
+    TE_CHECK(!TEValidatePropertySpec(invertedRange, pub, &err, "float32"));
+
+    // 8. Negative: Slider without both ClampMin & ClampMax
+    TEPropertySpec sliderMissingMax;
+    sliderMissingMax.HasClampMin = true;
+    sliderMissingMax.ClampMin = 0.0;
+    sliderMissingMax.SliderType = TEPropertySliderType::Overlay;
+    TE_CHECK(!TEValidatePropertySpec(sliderMissingMax, pub, &err, "float32"));
+
+    // 9. Negative: Thumb without Slider
+    TEPropertySpec thumbNoSlider;
+    thumbNoSlider.HasClampMin = true;
+    thumbNoSlider.HasClampMax = true;
+    thumbNoSlider.ClampMin = 0.0;
+    thumbNoSlider.ClampMax = 10.0;
+    thumbNoSlider.SliderThumb = TEPropertySliderThumb::Circle;
+    thumbNoSlider.HasExplicitThumb = true;
+    TE_CHECK(!TEValidatePropertySpec(thumbNoSlider, pub, &err, "float32"));
+
+    // 10. Negative: Negative clamp on unsigned integer
+    TEPropertySpec negUnsigned;
+    negUnsigned.HasClampMin = true;
+    negUnsigned.ClampMin = -5.0;
+    TE_CHECK(!TEValidatePropertySpec(negUnsigned, pub, &err, "uint32"));
+    TE_CHECK(!TEValidatePropertySpec(negUnsigned, pub, &err, "UInt"));
+    TE_CHECK(TEValidatePropertySpec(negUnsigned, pub, &err, "int32"));
+
+    // 11. Negative: Fractional clamp on integral property
+    TEPropertySpec fracInt;
+    fracInt.HasClampMin = true;
+    fracInt.HasClampMax = true;
+    fracInt.ClampMin = 0.5;
+    fracInt.ClampMax = 10.5;
+    TE_CHECK(!TEValidatePropertySpec(fracInt, pub, &err, "int32"));
+    TE_CHECK(!TEValidatePropertySpec(fracInt, pub, &err, "uint32"));
+    TE_CHECK(TEValidatePropertySpec(fracInt, pub, &err, "float32"));
+
+    // 12. Lazy RareMeta allocation + ApplySpec / ToSpec round-trip
+    TEProperty plainProp("Plain", "Float");
+    TE_CHECK(!plainProp.HasRareMeta());
+    TE_CHECK(!plainProp.HasClampMin());
+    TE_CHECK(!plainProp.HasClampMax());
+    TE_CHECK(plainProp.GetSliderType() == TEPropertySliderType::None);
+    TE_CHECK(plainProp.GetBoolStyle() == TEPropertyBoolStyle::Toggle);
+
+    plainProp.ApplySpec(validFloatSlider, pub);
+    TE_CHECK(plainProp.HasRareMeta());
+    TE_CHECK(plainProp.HasClampMin());
+    TE_CHECK(plainProp.HasClampMax());
+    TE_CHECK_EQ(plainProp.GetClampMin(), 0.0);
+    TE_CHECK_EQ(plainProp.GetClampMax(), 100.0);
+    TE_CHECK(plainProp.GetSliderType() == TEPropertySliderType::LabelLeft);
+    TE_CHECK(plainProp.GetSliderThumb() == TEPropertySliderThumb::Circle);
+    const TEPropertySpec roundTrip = plainProp.ToSpec();
+    TE_CHECK(roundTrip.HasClampMin && roundTrip.HasClampMax);
+    TE_CHECK_EQ(roundTrip.ClampMin, 0.0);
+    TE_CHECK_EQ(roundTrip.ClampMax, 100.0);
+    TE_CHECK(roundTrip.SliderType == TEPropertySliderType::LabelLeft);
+    TE_CHECK(roundTrip.SliderThumb == TEPropertySliderThumb::Circle);
+}

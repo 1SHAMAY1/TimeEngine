@@ -21,19 +21,7 @@ static void PrintProfileUsage()
         "  clear                                                                    Clear ring buffer & telemetry");
 }
 
-void ProfileCLICommand::GetFlags(TEArray<CLIFlagDesc> &outFlags) const
-{
-    const uint32 allMask = TECast<uint32>(ECLITargetApp::All);
-    outFlags.Add({"name", "n", "Session name for profile start", "Session", ECLIFlagType::String, allMask});
-    outFlags.Add({"out", "o", "Output file path (default: Saved/Profiling/<name>_<ts>.*)", "", ECLIFlagType::String,
-                  allMask});
-    outFlags.Add({"frames", "f", "Number of recent frames to dump (0 = all buffered)", "120", ECLIFlagType::Int,
-                  allMask});
-    outFlags.Add({"format", "", "Output format: json | summary | csv | all", "all", ECLIFlagType::String, allMask});
-    outFlags.Add({"json", "", "Format status output as JSON", "false", ECLIFlagType::Bool, allMask});
-}
-
-int32 ProfileCLICommand::Execute(const CLIParsedArgs &args)
+static int32 ExecuteProfileCommand(const CLIParsedArgs &args)
 {
     if (args.HasFlag("help") || args.HasFlag("h") || args.Positionals.IsEmpty())
     {
@@ -199,8 +187,27 @@ int32 ProfileCLICommand::Execute(const CLIParsedArgs &args)
     return TECast<int32>(ECLIExitCode::InvalidArgs);
 }
 
+CLICommandDescriptor BuildProfileCLICommand()
+{
+    const uint32 allMask = TECast<uint32>(ECLITargetApp::All);
+    CLICommandDescriptor desc;
+    desc.Name = "profile";
+    desc.Category = "Diagnostics";
+    desc.Summary = "Control live profiling sessions and dumps (start|stop|dump|status|mark|clear)";
+    desc.TargetMask = allMask;
+    desc.Flags.Add({"name", "n", "Session name for profile start", "Session", ECLIFlagType::String, allMask});
+    desc.Flags.Add({"out", "o", "Output file path (default: Saved/Profiling/<name>_<ts>.*)", "", ECLIFlagType::String,
+                    allMask});
+    desc.Flags.Add({"frames", "f", "Number of recent frames to dump (0 = all buffered)", "120", ECLIFlagType::Int,
+                    allMask});
+    desc.Flags.Add({"format", "", "Output format: json | summary | csv | all", "all", ECLIFlagType::String, allMask});
+    desc.Flags.Add({"json", "", "Format status output as JSON", "false", ECLIFlagType::Bool, allMask});
+    desc.ExecuteFn = ExecuteProfileCommand;
+    return desc;
+}
+
 void RegisterBuiltInProfileCommand()
 {
     if (CLIRegistry::Get().FindCommand("profile") == nullptr)
-        CLIRegistry::Get().RegisterCommand(CreateScope<ProfileCLICommand>());
+        CLIRegistry::Get().RegisterCommand(BuildProfileCLICommand());
 }

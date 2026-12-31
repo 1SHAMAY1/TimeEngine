@@ -3,6 +3,8 @@
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include <commdlg.h>
+#include <psapi.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <windows.h>
 
@@ -371,4 +373,40 @@ bool PlatformUtils::ExecuteProcess(const TEString &command, const TEString &work
     CloseHandle(hStdErrRead);
 
     return (outExitCode == 0);
+}
+
+bool PlatformUtils::RevealInExplorer(const TEString &path)
+{
+    if (path.IsEmpty())
+        return false;
+
+    TEString winPath = path;
+    winPath.Replace("/", "\\");
+
+    TEString args;
+    if (TEFileSystem::IsDirectory(path))
+        args = "\"" + winPath + "\"";
+    else
+        args = "/select,\"" + winPath + "\"";
+
+    HINSTANCE res = ShellExecuteA(NULL, "open", "explorer.exe", args.c_str(), NULL, SW_SHOWNORMAL);
+    return reinterpret_cast<uintptr_t>(res) > 32u;
+}
+
+uint64_t PlatformUtils::GetProcessMemoryBytes()
+{
+    PROCESS_MEMORY_COUNTERS_EX pmc;
+    ZeroMemory(&pmc, sizeof(pmc));
+    pmc.cb = sizeof(pmc);
+    if (GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&pmc), sizeof(pmc)))
+        return static_cast<uint64_t>(pmc.WorkingSetSize);
+    return 0;
+}
+
+TEString PlatformUtils::FormatLocalTimeHMS()
+{
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    return TEString::Format("%02u:%02u:%02u", static_cast<unsigned int>(st.wHour),
+                            static_cast<unsigned int>(st.wMinute), static_cast<unsigned int>(st.wSecond));
 }

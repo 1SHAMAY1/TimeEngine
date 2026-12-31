@@ -183,3 +183,63 @@ TE_TEST_CASE(Profiler, GpuTimestampsAndExport)
     inst.SetGpuProfilingAvailable(false);
     inst.ClearHistory();
 }
+
+TE_TEST_CASE(Profiler, CircularRingWrapAndSummaryAPI)
+{
+    Instrumentor &inst = Instrumentor::Get();
+    inst.ClearHistory();
+    inst.SetPaused(false);
+    inst.SetMaxRingFrames(10); // Minimum ring capacity is 10
+
+    // Push 25 frames into a 10-slot circular ring to exercise multiple wrap-arounds
+    for (int i = 1; i <= 25; ++i)
+    {
+        inst.BeginFrame();
+        {
+            TE_PROFILE_CATEGORY("Game", "WrapScope");
+        }
+        inst.RecordEntityCount(static_cast<uint32>(i * 10));
+        if (i == 20)
+            inst.RecordMarker("MarkerTwenty");
+        inst.EndFrame();
+    }
+
+    TEArray<ProfileFrameSummary> summaries;
+    inst.GetFrameSummariesCopy(summaries);
+    TE_CHECK_EQ(summaries.Num(), static_cast<size_t>(10));
+
+    // Oldest kept frame should be #16 (ActiveEntities == 160), newest #25 (ActiveEntities == 250)
+    for (size_t idx = 0; idx < summaries.Num(); ++idx)
+    {
+        const uint32 expectedEntities = static_cast<uint32>((16 + idx) * 10);
+        TE_CHECK_EQ(summaries[idx].Counters.ActiveEntities, expectedEntities);
+        if (idx > 0)
+            TE_CHECK(summaries[idx].FrameIndex > summaries[idx - 1].FrameIndex);
+    }
+    TE_CHECK_EQ(summaries[4].MarkerCount, static_cast<uint32>(1));
+    TE_CHECK_EQ(summaries[4].FirstMarkerLabel, TEString("MarkerTwenty"));
+
+    // Verify GetFrameSnapshotAt matches logical circular indices and rejects out-of-range
+    ProfileFrameSnapshot snap0;
+    ProfileFrameSnapshot snap9;
+    ProfileFrameSnapshot snapOob;
+    TE_CHECK(inst.GetFrameSnapshotAt(0, snap0));
+    TE_CHECK(inst.GetFrameSnapshotAt(9, snap9));
+    TE_CHECK(!inst.GetFrameSnapshotAt(10, snapOob));
+    TE_CHECK_EQ(snap0.Counters.ActiveEntities, static_cast<uint32>(160));
+    TE_CHECK_EQ(snap9.Counters.ActiveEntities, static_cast<uint32>(250));
+    TE_CHECK(snap9.Events.Num() >= 1u);
+
+    ProfileFrameSnapshot latest;
+    TE_CHECK(inst.GetLatestFrame(latest));
+    TE_CHECK_EQ(latest.FrameIndex, snap9.FrameIndex);
+
+    TEArray<ProfileFrameSnapshot> fullCopy;
+    inst.GetFrameHistoryCopy(fullCopy);
+    TE_CHECK_EQ(fullCopy.Num(), static_cast<size_t>(10));
+    TE_CHECK_EQ(fullCopy[0].FrameIndex, snap0.FrameIndex);
+    TE_CHECK_EQ(fullCopy[9].FrameIndex, snap9.FrameIndex);
+
+    inst.SetMaxRingFrames(300);
+    inst.ClearHistory();
+}

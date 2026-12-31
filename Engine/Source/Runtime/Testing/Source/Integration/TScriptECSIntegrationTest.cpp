@@ -28,7 +28,7 @@ TE_TEST_CASE(TScriptGameplayIntegration, TransformDirectMutationViaScript)
     TE_CHECK(asset.ASTValid);
 
     TScriptInterpreter interpreter;
-    interpreter.LoadProgram(asset.CachedAST);
+    interpreter.LoadProgram(asset.GetSharedAST());
     interpreter.BindEntity(entity.GetID(), scene);
 
     interpreter.DispatchReady();
@@ -70,7 +70,7 @@ TE_TEST_CASE(TScriptGameplayIntegration, SpawningAndFindingEntitiesViaScript)
     TE_CHECK(asset.ASTValid);
 
     TScriptInterpreter interpreter;
-    interpreter.LoadProgram(asset.CachedAST);
+    interpreter.LoadProgram(asset.GetSharedAST());
     interpreter.BindEntity(spawner.GetID(), scene);
 
     size_t countBefore = scene->GetEntityManager().GetAliveCount();

@@ -58,7 +58,80 @@ bool TEValidateCategoryPath(TEStringView category, TEString *outError)
     return true;
 }
 
-bool TEValidatePropertySpec(const TEPropertySpec &spec, TEMemberModifiers modifiers, TEString *outError)
+static bool TEIsFiniteDoubleVal(double v)
+{
+    return (v == v) && ((v - v) == 0.0);
+}
+
+static bool TEIsWholeIntegerDouble(double v)
+{
+    if (!TEIsFiniteDoubleVal(v))
+        return false;
+    if (v > 9007199254740992.0 || v < -9007199254740992.0)
+        return true;
+    const int64_t truncVal = static_cast<int64_t>(v);
+    return static_cast<double>(truncVal) == v;
+}
+
+enum class TEValidatedScalarKind : uint8_t
+{
+    Unknown = 0,
+    Bool = 1,
+    SignedInt = 2,
+    UnsignedInt = 3,
+    Float = 4,
+    NonScalar = 5
+};
+
+static TEValidatedScalarKind TEClassifyPropertyTypeName(TEStringView rawType)
+{
+    size_t s = 0;
+    size_t e = rawType.size();
+    while (s < e && (rawType[s] == ' ' || rawType[s] == '\t' || rawType[s] == '\r' || rawType[s] == '\n'))
+        ++s;
+    while (e > s && (rawType[e - 1] == ' ' || rawType[e - 1] == '\t' || rawType[e - 1] == '\r' || rawType[e - 1] == '\n'))
+        --e;
+    if (s >= e)
+        return TEValidatedScalarKind::Unknown;
+
+    TEString t(rawType.substr(s, e - s));
+    if (t.StartsWith("const "))
+        t = t.Mid(6).Trim();
+    if (t.StartsWith("volatile "))
+        t = t.Mid(9).Trim();
+
+    if (t == "bool" || t == "Bool")
+        return TEValidatedScalarKind::Bool;
+
+    if (t == "int" || t == "Int" || t == "int8" || t == "int16" || t == "int32" || t == "int64" || t == "Int64" ||
+        t == "int8_t" || t == "int16_t" || t == "int32_t" || t == "int64_t" || t == "short" || t == "long" ||
+        t == "long long" || t == "signed" || t == "signed int" || t == "signed short" || t == "signed long" ||
+        t == "signed char" || t == "intptr_t" || t == "ptrdiff_t")
+        return TEValidatedScalarKind::SignedInt;
+
+    if (t == "uint8" || t == "uint16" || t == "uint32" || t == "uint64" || t == "UInt" || t == "UInt64" ||
+        t == "uint8_t" || t == "uint16_t" || t == "uint32_t" || t == "uint64_t" || t == "unsigned" ||
+        t == "unsigned int" || t == "unsigned short" || t == "unsigned long" || t == "unsigned long long" ||
+        t == "unsigned char" || t == "size_t" || t == "uintptr_t")
+        return TEValidatedScalarKind::UnsignedInt;
+
+    if (t == "float" || t == "Float" || t == "float32" || t == "double" || t == "Double" || t == "float64" ||
+        t == "long double")
+        return TEValidatedScalarKind::Float;
+
+    if (t.Contains("<") || t.Contains("*") || t.Contains("&") || t == "TEString" || t == "String" ||
+        t == "TEVector2" || t == "Vector2" || t == "TEVector" || t == "Vector3" || t == "TEVector4" ||
+        t == "Vector4" || t == "TEColor" || t == "Color" || t == "TERotator" || t == "TEScale" ||
+        t == "TETransform" || t == "TEQuat" || t == "TEMatrix4" || t == "Object" || t == "ObjectRef" ||
+        t == "Entity" || t == "Asset" || t == "AssetHandle" || t == "EntityID" || t == "char" || t == "wchar_t" ||
+        t == "char16_t" || t == "char32_t")
+        return TEValidatedScalarKind::NonScalar;
+
+    return TEValidatedScalarKind::NonScalar;
+}
+
+bool TEValidatePropertySpec(const TEPropertySpec &spec, TEMemberModifiers modifiers, TEString *outError,
+                            TEStringView typeName)
 {
     if (!TEValidateCategoryPath(TEStringView(spec.Category.c_str(), spec.Category.Len()), outError))
         return false;
@@ -115,6 +188,94 @@ bool TEValidatePropertySpec(const TEPropertySpec &spec, TEMemberModifiers modifi
             if (outError)
                 *outError = "Unreliable requires Replicated/OnRep and cannot be combined with ServerOnly";
             return false;
+        }
+    }
+
+    // UI Metadata (ClampMin / ClampMax / Slider / Thumb / Checkbox) validation
+    const bool hasNumericUI = spec.HasClampMin || spec.HasClampMax || spec.SliderType != TEPropertySliderType::None ||
+                              spec.HasExplicitThumb;
+    const bool hasCheckbox = (spec.BoolStyle == TEPropertyBoolStyle::Checkbox);
+
+    if (spec.HasClampMin && !TEIsFiniteDoubleVal(spec.ClampMin))
+    {
+        if (outError)
+            *outError = "ClampMin must be a finite numeric value";
+        return false;
+    }
+
+    if (spec.HasClampMax && !TEIsFiniteDoubleVal(spec.ClampMax))
+    {
+        if (outError)
+            *outError = "ClampMax must be a finite numeric value";
+        return false;
+    }
+
+    if (hasCheckbox && hasNumericUI)
+    {
+        if (outError)
+            *outError = "Checkbox cannot be combined with ClampMin, ClampMax, Slider, or Thumb";
+        return false;
+    }
+
+    if (spec.HasClampMin && spec.HasClampMax && spec.ClampMin > spec.ClampMax)
+    {
+        if (outError)
+            *outError = "ClampMin cannot exceed ClampMax";
+        return false;
+    }
+
+    if (spec.SliderType != TEPropertySliderType::None && (!spec.HasClampMin || !spec.HasClampMax))
+    {
+        if (outError)
+            *outError = "Slider requires both ClampMin and ClampMax";
+        return false;
+    }
+
+    if (spec.HasExplicitThumb && spec.SliderType == TEPropertySliderType::None)
+    {
+        if (outError)
+            *outError = "Thumb requires Slider to be set";
+        return false;
+    }
+
+    if (!typeName.empty())
+    {
+        const TEValidatedScalarKind kind = TEClassifyPropertyTypeName(typeName);
+        if (hasCheckbox && kind != TEValidatedScalarKind::Bool)
+        {
+            if (outError)
+                *outError = "Checkbox specifier is only valid on Bool properties";
+            return false;
+        }
+        if (hasNumericUI)
+        {
+            const bool isNumeric = (kind == TEValidatedScalarKind::SignedInt ||
+                                    kind == TEValidatedScalarKind::UnsignedInt || kind == TEValidatedScalarKind::Float);
+            if (!isNumeric)
+            {
+                if (outError)
+                    *outError = "ClampMin/ClampMax/Slider/Thumb specifiers are only valid on numeric scalar properties";
+                return false;
+            }
+            if (kind == TEValidatedScalarKind::UnsignedInt)
+            {
+                if ((spec.HasClampMin && spec.ClampMin < 0.0) || (spec.HasClampMax && spec.ClampMax < 0.0))
+                {
+                    if (outError)
+                        *outError = "ClampMin/ClampMax cannot be negative on unsigned integer properties";
+                    return false;
+                }
+            }
+            if (kind == TEValidatedScalarKind::SignedInt || kind == TEValidatedScalarKind::UnsignedInt)
+            {
+                if ((spec.HasClampMin && !TEIsWholeIntegerDouble(spec.ClampMin)) ||
+                    (spec.HasClampMax && !TEIsWholeIntegerDouble(spec.ClampMax)))
+                {
+                    if (outError)
+                        *outError = "ClampMin/ClampMax must be whole integers on integral properties";
+                    return false;
+                }
+            }
         }
     }
 
@@ -876,6 +1037,28 @@ void TEReflectionRegistry::RegisterPrimitives()
     ++m_Generation;
 }
 
+void TEReflectionRegistry::RegisterNativeType(const TEString &typeName, const TEString &category)
+{
+    if (typeName.IsEmpty())
+        return;
+    TELockGuard<TEMutex> lock(m_Mutex);
+    TETypeDescriptor desc;
+    desc.Name = typeName;
+    desc.DisplayName = typeName;
+    desc.Category = category.IsEmpty() ? TEString("Native Types") : category;
+    desc.Kind = TETypeKind::Primitive;
+    desc.Source = IsRegistrationOwnerPlugin() ? TETypeSource::Plugin : TETypeSource::Native;
+    desc.IsAssignableVariable = true;
+    UpsertDescriptorLocked(desc, "");
+    ++m_Generation;
+}
+
+TENativeTypeRegistry &TENativeTypeRegistry::Get()
+{
+    static TENativeTypeRegistry s_Instance;
+    return s_Instance;
+}
+
 void TEReflectionRegistry::RegisterType(const TEClass &cls)
 {
     TELockGuard<TEMutex> lock(m_Mutex);
@@ -908,6 +1091,13 @@ void TEReflectionRegistry::RegisterType(const TEClass &cls)
     desc.Source = copy.GetSource();
     desc.SourceAssetPath = copy.GetSourceAssetPath();
     desc.IsAssignableVariable = true;
+    if (const TEAssetTypeInfo *assetInfo = m_AssetTypes.Find(className))
+    {
+        desc.Kind = TETypeKind::Asset;
+        desc.Category = "Assets";
+        if (assetInfo->Extensions.Num() > 0)
+            desc.AssetExtension = assetInfo->Extensions[0];
+    }
     const TEString parentName = copy.GetParentName();
     m_Classes[className] = TEMove(copy);
 
@@ -957,6 +1147,13 @@ void TEReflectionRegistry::RegisterStruct(const TEStruct &st)
     desc.Source = copy.Source;
     desc.SourceAssetPath = copy.SourceAssetPath;
     desc.IsAssignableVariable = true;
+    if (const TEAssetTypeInfo *assetInfo = m_AssetTypes.Find(structName))
+    {
+        desc.Kind = TETypeKind::Asset;
+        desc.Category = "Assets";
+        if (assetInfo->Extensions.Num() > 0)
+            desc.AssetExtension = assetInfo->Extensions[0];
+    }
     const TEString parentName = copy.ParentName;
     m_Structs[structName] = TEMove(copy);
 
@@ -1222,6 +1419,51 @@ TEArray<TETypeDescriptor> TEReflectionRegistry::GetAssignableTypes(uint32_t filt
         }
     }
     return result;
+}
+
+void TETypePickerFilter::AddAllowedType(const TEString &typeName)
+{
+    if (typeName.IsEmpty())
+        return;
+    for (size_t i = 0; i < AllowedTypes.Num(); ++i)
+    {
+        if (AllowedTypes[i].Equals(typeName, ESearchCase::IgnoreCase))
+            return;
+    }
+    AllowedTypes.Add(typeName);
+}
+
+bool TETypePickerFilter::Matches(const TETypeDescriptor &desc, const TEReflectionRegistry &reg) const
+{
+    if (!desc.MatchesFilter(KindFlags))
+        return false;
+
+    if (!AllowedTypes.IsEmpty())
+    {
+        bool found = false;
+        for (size_t i = 0; i < AllowedTypes.Num(); ++i)
+        {
+            const TEString &allowed = AllowedTypes[i];
+            if (desc.Name.Equals(allowed, ESearchCase::IgnoreCase) ||
+                desc.DisplayName.Equals(allowed, ESearchCase::IgnoreCase))
+            {
+                found = true;
+                break;
+            }
+            if (AllowDerivedTypes && reg.IsTypeAssignableTo(desc.Name, allowed))
+            {
+                found = true;
+                break;
+            }
+        }
+        if (!found)
+            return false;
+    }
+
+    if (PredicateFn && !PredicateFn(desc))
+        return false;
+
+    return true;
 }
 
 TEArray<TEString> TEReflectionRegistry::GetExtensionsForAssetType(const TEString &typeName) const

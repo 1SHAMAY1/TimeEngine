@@ -13,23 +13,13 @@
 #include "Log.h"
 #include "Project/Project.hpp"
 #include "Threading/Threading.hpp"
-#include "MCPToolRegistry.hpp"
 #include "ShortcutManager.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "AssetManager.hpp"
 #include "Settings/EngineSettingsRegistry.hpp"
 #include "AssetEditorRegistry.hpp"
-#include "EditorMenubarRegistry.hpp"
-#include "EditorSettingsRegistry.hpp"
-#include "EditorToolbarRegistry.hpp"
-#include "Editor/Panels/IEditorPanel.hpp"
-#include "ProjectSettingsRegistry.hpp"
-#include "ViewportOverlayRegistry.hpp"
-#include "EditorMode.hpp"
-#include "EditorMenubarOverlay.hpp"
-#include "EditorToolbarOverlay.hpp"
-#include "Editor/DragDrop/DragDropRegistry.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "TestRegistry.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "MathUtils.hpp"
@@ -410,8 +400,8 @@ void RunPluginEntryScript(const TEString &pluginDir, const PluginInfo &info, boo
         return;
 
     TEString src = TEFileSystem::ReadAllText(scriptPath);
-    TScriptProgram program;
-    if (TScriptParser::ValidateSource(src, nullptr, &program))
+    auto program = CreateRef<TScriptProgram>();
+    if (TScriptParser::ValidateSource(src, nullptr, program.get()))
     {
         TScriptInterpreter interp;
         interp.LoadProgram(program);
@@ -623,20 +613,9 @@ void PluginManager::Shutdown()
 
     // 3. Cleanly clear all static registries holding plugin objects before unloading plugin DLLs
     CLIRegistry::Get().Clear();
-    EditorPanelRegistry::Clear();
     AssetEditorRegistry::Clear();
-    EditorToolbarRegistry::Clear();
-    EditorMenubarRegistry::Clear();
-    ViewportOverlayRegistry::Clear();
-    ViewportOverlayOwnerRegistry::Clear();
-    EditorSettingsRegistry::Clear();
-    ProjectSettingsRegistry::Clear();
     EngineSettingsRegistry::ClearAll();
-    MCPToolRegistry::Clear();
-    EditorModeRegistry::Clear();
-    EditorMenubarOverlayRegistry::Clear();
-    EditorToolbarOverlayRegistry::Clear();
-    DragDropRegistry::Clear();
+    EditorWorld::ClearAll();
     TestRegistry::Clear();
     TEReflectionRegistry::Get().ClearPluginRegistrations();
 
@@ -686,7 +665,7 @@ static bool HasPluginResourceAssets(const TEString &resourcesDir)
 {
     if (resourcesDir.IsEmpty() || !TEFileSystem::Exists(resourcesDir))
         return false;
-    return TEFileSystem::Exists(resourcesDir / "Icons") || TEFileSystem::Exists(resourcesDir / "UI");
+    return TEFileSystem::Exists(resourcesDir / "Icons");
 }
 
 static void ParseCommaList(const TEString &value, TEArray<TEString> &outList)
@@ -735,7 +714,7 @@ static void RegisterDiscoveredPlugin(const TEString &descriptorPath, bool isProj
     info.LibraryPath = ResolvePluginLibraryPath(info, descriptorPath);
 
     // Deduplicate by plugin name, preferring an entry whose LibraryPath exists on disk
-    // while preserving ResourcesDir from whichever copy actually contains Resources/Icons or Resources/UI.
+    // while preserving ResourcesDir from whichever copy actually contains Resources/Icons.
     for (auto &existing : outPlugins)
     {
         if (existing.Name == info.Name)
@@ -1010,8 +989,28 @@ void PluginManager::LoadPlugin(const TEString &pluginDescriptorPath)
         loadTargetPath = shadowLibPath;
     }
 
+    struct ScopedRegistrationOwner
+    {
+        TEString PrevOwner;
+        explicit ScopedRegistrationOwner(const TEString &owner)
+            : PrevOwner(TEReflectionRegistry::Get().GetRegistrationOwner())
+        {
+            TEReflectionRegistry::Get().SetRegistrationOwner(owner);
+            TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(true);
+        }
+        ~ScopedRegistrationOwner()
+        {
+            TEReflectionRegistry::Get().SetRegistrationOwner(PrevOwner);
+            TEReflectionRegistry::Get().SetRegistrationOwnerIsPlugin(false);
+        }
+    };
+
     TE_CORE_INFO("Loading plugin library: ", loadTargetPath);
-    DynamicLibHandle module = OpenDynamicLib(loadTargetPath);
+    DynamicLibHandle module = nullptr;
+    {
+        ScopedRegistrationOwner ownerScope(info.Name);
+        module = OpenDynamicLib(loadTargetPath);
+    }
     if (!module)
     {
         TE_CORE_ERROR("Failed to load plugin library: ", loadTargetPath, ". Error: ", GetDynamicLibError());
@@ -1064,8 +1063,11 @@ void PluginManager::LoadPlugin(const TEString &pluginDescriptorPath)
     }
 
     TE_CORE_INFO("Loaded and initializing plugin: ", info.Name);
-    instance->OnLoad();
-    instance->RegisterTests();
+    {
+        ScopedRegistrationOwner ownerScope(info.Name);
+        instance->OnLoad();
+        instance->RegisterTests();
+    }
 }
 
 void PluginManager::UnloadPlugin(const TEString &name)

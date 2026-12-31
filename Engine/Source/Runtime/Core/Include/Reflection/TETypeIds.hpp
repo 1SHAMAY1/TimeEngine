@@ -24,23 +24,21 @@ enum class TEContainerKind : uint8_t
 
 enum class TEAccessLevel : uint8_t
 {
-    Public = 0,
-    Protected = 1,
-    Private = 2
+    Public = 0
 };
 
-// Shared 1-byte packed access + storage modifier auto-detected from C++ / TScript syntax
+// Shared 1-byte packed modifier auto-detected from C++ / TScript syntax (True-ECS: reflected members are public)
 struct TEMemberModifiers
 {
-    uint8_t Bits = 0; // bits 0..1 = TEAccessLevel, bit 2 = Static
+    uint8_t Bits = 0; // bit 2 = Static (access bits reserved as Public = 0)
 
     static constexpr uint8_t kAccessMask = 0x03u;
     static constexpr uint8_t kStaticBit = 1u << 2;
 
     constexpr TEMemberModifiers() = default;
-    constexpr explicit TEMemberModifiers(uint8_t rawBits) : Bits(rawBits) {}
-    constexpr TEMemberModifiers(TEAccessLevel access, bool isStatic = false)
-        : Bits(static_cast<uint8_t>(static_cast<uint8_t>(access) & kAccessMask) | (isStatic ? kStaticBit : 0u))
+    constexpr explicit TEMemberModifiers(uint8_t rawBits) : Bits(static_cast<uint8_t>(rawBits & kStaticBit)) {}
+    constexpr TEMemberModifiers(TEAccessLevel /*access*/, bool isStatic = false)
+        : Bits(isStatic ? kStaticBit : 0u)
     {
     }
 
@@ -48,24 +46,11 @@ struct TEMemberModifiers
     {
         return TEMemberModifiers(TEAccessLevel::Public, isStatic);
     }
-    static constexpr TEMemberModifiers Protected(bool isStatic = false)
-    {
-        return TEMemberModifiers(TEAccessLevel::Protected, isStatic);
-    }
-    static constexpr TEMemberModifiers Private(bool isStatic = false)
-    {
-        return TEMemberModifiers(TEAccessLevel::Private, isStatic);
-    }
 
-    constexpr TEAccessLevel GetAccess() const { return static_cast<TEAccessLevel>(Bits & kAccessMask); }
-    constexpr void SetAccess(TEAccessLevel access)
-    {
-        Bits = static_cast<uint8_t>((Bits & ~kAccessMask) | (static_cast<uint8_t>(access) & kAccessMask));
-    }
+    constexpr TEAccessLevel GetAccess() const { return TEAccessLevel::Public; }
+    constexpr void SetAccess(TEAccessLevel /*access*/) { Bits = static_cast<uint8_t>(Bits & ~kAccessMask); }
 
-    constexpr bool IsPublic() const { return GetAccess() == TEAccessLevel::Public; }
-    constexpr bool IsProtected() const { return GetAccess() == TEAccessLevel::Protected; }
-    constexpr bool IsPrivate() const { return GetAccess() == TEAccessLevel::Private; }
+    constexpr bool IsPublic() const { return true; }
 
     constexpr bool IsStatic() const { return (Bits & kStaticBit) != 0; }
     constexpr void SetStatic(bool isStatic)
@@ -114,6 +99,30 @@ enum class TENetReliability : uint8_t
 {
     Reliable = 0,
     Unreliable = 1
+};
+
+enum class TEPropertySliderType : uint8_t
+{
+    None = 0,
+    Overlay = 1,
+    LabelLeft = 2,
+    LabelRight = 3,
+    LabelAbove = 4,
+    Bare = 5
+};
+
+enum class TEPropertySliderThumb : uint8_t
+{
+    Pill = 0,
+    Circle = 1,
+    Rect = 2,
+    Image = 3
+};
+
+enum class TEPropertyBoolStyle : uint8_t
+{
+    Toggle = 0,
+    Checkbox = 1
 };
 
 // Modular Function Execution & Network Config (packed into 2 bytes on TEFunctionDesc)
@@ -418,6 +427,14 @@ struct TE_API TEPropertySpec
     TEString OnRepFunc;
     TEString EditCondition;
     bool EditConditionHides = false;
+    bool HasClampMin = false;
+    bool HasClampMax = false;
+    double ClampMin = 0.0;
+    double ClampMax = 0.0;
+    TEPropertySliderType SliderType = TEPropertySliderType::None;
+    TEPropertySliderThumb SliderThumb = TEPropertySliderThumb::Pill;
+    bool HasExplicitThumb = false;
+    TEPropertyBoolStyle BoolStyle = TEPropertyBoolStyle::Toggle;
 
     bool IsDefault() const
     {
@@ -425,7 +442,9 @@ struct TE_API TEPropertySpec
                Editability == TEPropertyEditability::EditAnywhere && Persistence == TEPropertyPersistence::Default &&
                RepType == TEPropertyRepType::None && RepMethod == TEPropertyRepMethod::Everyone &&
                Reliability == TENetReliability::Reliable && !InitialOnly && OnRepFunc.IsEmpty() &&
-               EditCondition.IsEmpty() && !EditConditionHides;
+               EditCondition.IsEmpty() && !EditConditionHides && !HasClampMin && !HasClampMax &&
+               SliderType == TEPropertySliderType::None && SliderThumb == TEPropertySliderThumb::Pill &&
+               !HasExplicitThumb && BoolStyle == TEPropertyBoolStyle::Toggle;
     }
 };
 
@@ -445,6 +464,6 @@ struct TE_API TEFunctionSpec
 };
 
 TE_API bool TEValidatePropertySpec(const TEPropertySpec &spec, TEMemberModifiers modifiers,
-                                   TEString *outError = nullptr);
+                                   TEString *outError = nullptr, TEStringView typeName = "");
 TE_API bool TEValidateFunctionSpec(const TEFunctionSpec &spec, TEMemberModifiers modifiers,
                                    TEString *outError = nullptr);

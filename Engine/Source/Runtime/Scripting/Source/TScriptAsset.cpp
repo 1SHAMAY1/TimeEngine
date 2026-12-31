@@ -32,11 +32,12 @@ bool TScriptAsset::SaveToFile(const TEString &path)
     m_SourcePath = path;
     bool ok = TEFileSystem::WriteAllText(path, SourceText);
     Recompile();
-    if (ok && ASTValid && (!CachedAST.classes.IsEmpty() || !CachedAST.structs.IsEmpty() || !CachedAST.enums.IsEmpty()))
+    if (ok && ASTValid && m_SharedAST &&
+        (!m_SharedAST->classes.IsEmpty() || !m_SharedAST->structs.IsEmpty() || !m_SharedAST->enums.IsEmpty()))
     {
         TEString genPath = GetGeneratedHeaderPath();
         if (!genPath.IsEmpty())
-            TScriptHeaderGen::GenerateForProgram(CachedAST, genPath);
+            TScriptHeaderGen::GenerateForProgram(*m_SharedAST, genPath);
     }
     return ok;
 }
@@ -44,12 +45,26 @@ bool TScriptAsset::SaveToFile(const TEString &path)
 TEString TScriptAsset::StripEditorSections(const TEString &sourceText)
 {
     TEString clean = sourceText;
-    int32 varsSep = clean.Find("---VARIABLES---");
+    const int32 scriptSep = clean.Find("---TSCRIPT---");
+    if (scriptSep != -1)
+    {
+        int32 bodyStart = scriptSep + 13;
+        if (bodyStart < static_cast<int32>(clean.Length()) && clean[bodyStart] == '\r')
+            ++bodyStart;
+        if (bodyStart < static_cast<int32>(clean.Length()) && clean[bodyStart] == '\n')
+            ++bodyStart;
+        clean = clean.Substr(static_cast<size_t>(bodyStart));
+    }
+
+    int32 cutIdx = -1;
+    const int32 varsSep = clean.Find("---VARIABLES---");
     if (varsSep != -1)
-        clean = clean.Left(static_cast<size_t>(varsSep));
-    int32 layoutSep = clean.Find("---GRAPH_LAYOUT---");
-    if (layoutSep != -1)
-        clean = clean.Left(static_cast<size_t>(layoutSep));
+        cutIdx = varsSep;
+    const int32 layoutSep = clean.Find("---GRAPH_LAYOUT---");
+    if (layoutSep != -1 && (cutIdx == -1 || layoutSep < cutIdx))
+        cutIdx = layoutSep;
+    if (cutIdx != -1)
+        clean = clean.Left(static_cast<size_t>(cutIdx));
     return clean.Trim();
 }
 
@@ -129,8 +144,10 @@ void TScriptAsset::Recompile()
     ParseVariablesSection(SourceText, DefaultVariables);
     const TEString scriptBody = StripEditorSections(SourceText);
 
+    m_SharedAST.Reset();
     TScriptDiagnostic diag;
-    if (!TScriptParser::ValidateSource(scriptBody, &diag, &CachedAST))
+    auto parsed = CreateRef<TScriptProgram>();
+    if (!TScriptParser::ValidateSource(scriptBody, &diag, parsed.get()))
     {
         Diagnostic = diag;
         CompileSuggestion = diag.suggestion;
@@ -147,8 +164,9 @@ void TScriptAsset::Recompile()
     else
     {
         ASTValid = true;
-        if (!CachedAST.classes.IsEmpty() || !CachedAST.structs.IsEmpty() || !CachedAST.enums.IsEmpty())
-            TScriptReflectionSync::RegisterProgram(CachedAST, m_SourcePath);
+        if (!parsed->classes.IsEmpty() || !parsed->structs.IsEmpty() || !parsed->enums.IsEmpty())
+            TScriptReflectionSync::RegisterProgram(*parsed, m_SourcePath);
+        m_SharedAST = TEMove(parsed);
     }
 }
 
@@ -159,7 +177,7 @@ static AssetTypeDescriptor MakeTScriptAssetDescriptor()
     desc.OwnerModule = "Engine";
     desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<TScriptAsset>>();
 #if !defined(TE_DIST)
-    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Scripting/TScriptIcon.png";
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Data/TScriptIcon.png";
     desc.DefaultHoverDescription = "TimeEngine Script Asset (.teasset)";
 #endif
     desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool

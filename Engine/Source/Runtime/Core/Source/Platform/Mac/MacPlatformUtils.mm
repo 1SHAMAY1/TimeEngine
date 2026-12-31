@@ -7,11 +7,13 @@
 #include "EngineTypes/TEString.hpp"
 
 #import <Cocoa/Cocoa.h>
+#include <mach/mach.h>
 #include <mach-o/dyld.h>
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <signal.h>
+#include <time.h>
 
 TEString PlatformUtils::OpenFolder(const char *initialPath)
 {
@@ -247,6 +249,41 @@ bool PlatformUtils::ExecuteProcess(const TEString &command, const TEString &work
 
     outExitCode = pclose(pipe);
     return (outExitCode == 0);
+}
+
+bool PlatformUtils::RevealInExplorer(const TEString &path)
+{
+    if (path.IsEmpty())
+        return false;
+
+    @autoreleasepool
+    {
+        NSString *nsPath = [NSString stringWithUTF8String:path.c_str()];
+        NSURL *url = [NSURL fileURLWithPath:nsPath];
+        if (!url)
+            return false;
+        [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[url]];
+        return true;
+    }
+}
+
+uint64_t PlatformUtils::GetProcessMemoryBytes()
+{
+    mach_task_basic_info_data_t taskInfo;
+    mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+    if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, reinterpret_cast<task_info_t>(&taskInfo), &count) ==
+        KERN_SUCCESS)
+        return static_cast<uint64_t>(taskInfo.resident_size);
+    return 0;
+}
+
+TEString PlatformUtils::FormatLocalTimeHMS()
+{
+    const time_t now = time(nullptr);
+    struct tm localTm;
+    if (!localtime_r(&now, &localTm))
+        return "00:00:00";
+    return TEString::Format("%02d:%02d:%02d", localTm.tm_hour, localTm.tm_min, localTm.tm_sec);
 }
 
 #endif // TE_PLATFORM_MACOS

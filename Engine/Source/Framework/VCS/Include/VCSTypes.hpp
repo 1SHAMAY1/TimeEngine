@@ -27,7 +27,8 @@ enum class EVCSProviderType : uint8_t
     Git,
     Perforce,
     Subversion,
-    Custom
+    Custom,
+    Local
 };
 
 /// Operation type for a diff line.

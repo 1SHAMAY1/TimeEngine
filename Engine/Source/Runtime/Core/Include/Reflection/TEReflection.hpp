@@ -66,13 +66,34 @@ struct TE_API TECompiledCondition
     bool EvaluateWithResolver(const TEFunction<bool(const TEString &, TEString &outVal)> &resolver) const;
 };
 
-// Cold rare metadata allocated lazily ONLY when Tooltip / OnRepFunc / EditCondition are used
+// Compile-time reflection scalar type traits (strictly built on TEPlumbing.hpp)
+template <typename T> inline constexpr bool TEIsReflectedBool_v = TEIsSame_v<TERemoveCV_t<T>, bool>;
+
+template <typename T>
+inline constexpr bool TEIsReflectedChar_v =
+    TEIsSame_v<TERemoveCV_t<T>, char> || TEIsSame_v<TERemoveCV_t<T>, wchar_t> ||
+    TEIsSame_v<TERemoveCV_t<T>, char16_t> || TEIsSame_v<TERemoveCV_t<T>, char32_t>;
+
+template <typename T>
+inline constexpr bool TEIsReflectedNumeric_v =
+    (TEIsIntegral_v<TERemoveCV_t<T>> || TEIsFloatingPoint_v<TERemoveCV_t<T>>) && !TEIsReflectedBool_v<T> &&
+    !TEIsReflectedChar_v<T>;
+
+// Cold rare metadata allocated lazily ONLY when Tooltip / OnRepFunc / EditCondition / UI hints are used
 struct TE_API TEPropertyRareMeta
 {
     TEString Tooltip;
     TEString OnRepFunc;
     TEString EditConditionExpr;
     TECompiledCondition CompiledCondition;
+    bool HasClampMin = false;
+    bool HasClampMax = false;
+    double ClampMin = 0.0;
+    double ClampMax = 0.0;
+    TEPropertySliderType SliderType = TEPropertySliderType::None;
+    TEPropertySliderThumb SliderThumb = TEPropertySliderThumb::Pill;
+    bool HasExplicitThumb = false;
+    TEPropertyBoolStyle BoolStyle = TEPropertyBoolStyle::Toggle;
 };
 
 struct TE_API TEFunctionRareMeta
@@ -112,6 +133,18 @@ enum TETypeFilterFlags : uint32_t
         TETypeFilter_Primitive | TETypeFilter_Enum | TETypeFilter_Struct | TETypeFilter_Asset | TETypeFilter_Class
 };
 
+enum TEContainerMaskFlags : uint8
+{
+    TEContainerMask_None = 0,
+    TEContainerMask_Single = 1u << 0,
+    TEContainerMask_Array = 1u << 1,
+    TEContainerMask_Set = 1u << 2,
+    TEContainerMask_Map = 1u << 3,
+    TEContainerMask_All = TEContainerMask_Single | TEContainerMask_Array | TEContainerMask_Set | TEContainerMask_Map
+};
+
+class TEReflectionRegistry;
+
 struct TE_API TENetTypeSerializer
 {
     TEFunction<void(const void *, BitStreamWriter &)> SerializeFn;
@@ -120,6 +153,22 @@ struct TE_API TENetTypeSerializer
 
 using TEPropToStringAtFn = TEString (*)(const void *fieldPtr);
 using TEPropFromStringAtFn = bool (*)(void *fieldPtr, const TEString &str);
+
+enum class TEPropScalarTag : uint8_t
+{
+    Custom = 0,
+    Bool,
+    Int32,
+    UInt32,
+    Int64,
+    UInt64,
+    Float,
+    Double,
+    String,
+    Vec2,
+    Vec3,
+    Vec4
+};
 
 class TE_API TEProperty
 {
@@ -142,7 +191,7 @@ public:
           m_TypeName(other.m_TypeName), m_Offset(other.m_Offset), m_Size(other.m_Size), m_StaticPtr(other.m_StaticPtr),
           m_NameHash(other.m_NameHash), m_TypeNameHash(other.m_TypeNameHash), m_TypeId(other.m_TypeId),
           m_KeyTypeId(other.m_KeyTypeId), m_Container(other.m_Container), m_CoreBits(other.m_CoreBits),
-          m_NetUIBits(other.m_NetUIBits), m_Flags(other.m_Flags), m_RepSlot(other.m_RepSlot),
+          m_NetUIBits(other.m_NetUIBits), m_ScalarTag(other.m_ScalarTag), m_Flags(other.m_Flags), m_RepSlot(other.m_RepSlot),
           m_DefaultValue(other.m_DefaultValue), m_ToStringAtFn(other.m_ToStringAtFn),
           m_FromStringAtFn(other.m_FromStringAtFn), m_ToStringFn(other.m_ToStringFn),
           m_FromStringFn(other.m_FromStringFn), m_ToValueFn(other.m_ToValueFn), m_FromValueFn(other.m_FromValueFn),
@@ -174,6 +223,7 @@ public:
         m_Container = other.m_Container;
         m_CoreBits = other.m_CoreBits;
         m_NetUIBits = other.m_NetUIBits;
+        m_ScalarTag = other.m_ScalarTag;
         m_Flags = other.m_Flags;
         m_RepSlot = other.m_RepSlot;
         m_DefaultValue = other.m_DefaultValue;
@@ -217,6 +267,7 @@ public:
         prop.m_TypeNameHash = TEHashId(typeName);
         prop.m_ToStringAtFn = toStrAt;
         prop.m_FromStringAtFn = fromStrAt;
+        prop.RefreshScalarTag();
         return prop;
     }
 
@@ -233,12 +284,17 @@ public:
     {
         SetModifiers(modifiers);
         SyncBitsFromFlags(flags);
+        RefreshScalarTag();
     }
 
     const TEString &GetName() const { return m_Name; }
     uint64_t GetNameHash() const { return m_NameHash; }
     uint64_t GetTypeNameHash() const { return m_TypeNameHash; }
-    void SetTypeNameHash(uint64_t hash) { m_TypeNameHash = hash; }
+    void SetTypeNameHash(uint64_t hash)
+    {
+        m_TypeNameHash = hash;
+        RefreshScalarTag();
+    }
     const TEString &GetDisplayName() const { return m_DisplayName; }
     const TEString &GetCategory() const { return m_Category; }
     const TEString &GetTypeName() const { return m_TypeName; }
@@ -259,8 +315,6 @@ public:
     }
     TEAccessLevel GetAccess() const { return GetModifiers().GetAccess(); }
     bool IsPublic() const { return GetModifiers().IsPublic(); }
-    bool IsProtected() const { return GetModifiers().IsProtected(); }
-    bool IsPrivate() const { return GetModifiers().IsPrivate(); }
     bool IsStatic() const { return GetModifiers().IsStatic(); }
 
     // Packed Property Specifier Accessors
@@ -446,6 +500,86 @@ public:
         return true;
     }
 
+    bool EvaluateEditConditionWithResolver(const TEFunction<bool(const TEString &, TEString &outVal)> &resolver,
+                                           void *instance) const
+    {
+        if (m_RareMeta && !m_RareMeta->EditConditionExpr.IsEmpty())
+            return m_RareMeta->CompiledCondition.EvaluateWithResolver(resolver);
+#if !defined(TE_SHIPPING)
+        if (m_EditCondition)
+            return m_EditCondition(instance);
+#endif
+        return true;
+    }
+
+    bool HasClampMin() const { return m_RareMeta && m_RareMeta->HasClampMin; }
+    bool HasClampMax() const { return m_RareMeta && m_RareMeta->HasClampMax; }
+    double GetClampMin() const { return m_RareMeta ? m_RareMeta->ClampMin : 0.0; }
+    double GetClampMax() const { return m_RareMeta ? m_RareMeta->ClampMax : 0.0; }
+    TEPropertySliderType GetSliderType() const
+    {
+        return m_RareMeta ? m_RareMeta->SliderType : TEPropertySliderType::None;
+    }
+    TEPropertySliderThumb GetSliderThumb() const
+    {
+        return m_RareMeta ? m_RareMeta->SliderThumb : TEPropertySliderThumb::Pill;
+    }
+    bool HasExplicitSliderThumb() const { return m_RareMeta && m_RareMeta->HasExplicitThumb; }
+    TEPropertyBoolStyle GetBoolStyle() const
+    {
+        return m_RareMeta ? m_RareMeta->BoolStyle : TEPropertyBoolStyle::Toggle;
+    }
+
+    void SetClampRange(bool hasMin, double minVal, bool hasMax, double maxVal)
+    {
+        if (!hasMin && !hasMax)
+        {
+            if (m_RareMeta)
+            {
+                m_RareMeta->HasClampMin = false;
+                m_RareMeta->HasClampMax = false;
+                m_RareMeta->ClampMin = 0.0;
+                m_RareMeta->ClampMax = 0.0;
+            }
+            return;
+        }
+        TEPropertyRareMeta &meta = EnsureRareMeta();
+        meta.HasClampMin = hasMin;
+        meta.HasClampMax = hasMax;
+        meta.ClampMin = hasMin ? minVal : 0.0;
+        meta.ClampMax = hasMax ? maxVal : 0.0;
+    }
+
+    void SetSliderStyle(TEPropertySliderType type, TEPropertySliderThumb thumb = TEPropertySliderThumb::Pill,
+                        bool explicitThumb = false)
+    {
+        if (type == TEPropertySliderType::None && !explicitThumb)
+        {
+            if (m_RareMeta)
+            {
+                m_RareMeta->SliderType = TEPropertySliderType::None;
+                m_RareMeta->SliderThumb = TEPropertySliderThumb::Pill;
+                m_RareMeta->HasExplicitThumb = false;
+            }
+            return;
+        }
+        TEPropertyRareMeta &meta = EnsureRareMeta();
+        meta.SliderType = type;
+        meta.SliderThumb = thumb;
+        meta.HasExplicitThumb = explicitThumb;
+    }
+
+    void SetBoolStyle(TEPropertyBoolStyle style)
+    {
+        if (style == TEPropertyBoolStyle::Toggle)
+        {
+            if (m_RareMeta)
+                m_RareMeta->BoolStyle = TEPropertyBoolStyle::Toggle;
+            return;
+        }
+        EnsureRareMeta().BoolStyle = style;
+    }
+
     void ApplySpec(const TEPropertySpec &spec, TEMemberModifiers mods, const TEClass *ownerClass = nullptr)
     {
         SetModifiers(mods);
@@ -466,6 +600,9 @@ public:
             SetEditConditionExpr(spec.EditCondition, spec.EditConditionHides, ownerClass);
         else
             SetEditConditionHides(false);
+        SetClampRange(spec.HasClampMin, spec.ClampMin, spec.HasClampMax, spec.ClampMax);
+        SetSliderStyle(spec.SliderType, spec.SliderThumb, spec.HasExplicitThumb);
+        SetBoolStyle(spec.BoolStyle);
     }
 
     TEPropertySpec ToSpec() const
@@ -486,6 +623,14 @@ public:
             spec.Tooltip = m_RareMeta->Tooltip;
             spec.OnRepFunc = m_RareMeta->OnRepFunc;
             spec.EditCondition = m_RareMeta->EditConditionExpr;
+            spec.HasClampMin = m_RareMeta->HasClampMin;
+            spec.HasClampMax = m_RareMeta->HasClampMax;
+            spec.ClampMin = m_RareMeta->ClampMin;
+            spec.ClampMax = m_RareMeta->ClampMax;
+            spec.SliderType = m_RareMeta->SliderType;
+            spec.SliderThumb = m_RareMeta->SliderThumb;
+            spec.HasExplicitThumb = m_RareMeta->HasExplicitThumb;
+            spec.BoolStyle = m_RareMeta->BoolStyle;
         }
         return spec;
     }
@@ -519,6 +664,8 @@ public:
         m_NetDeserializeFn = TEMove(netDeser);
         m_OnRepFn = TEMove(onRep);
     }
+
+    void SetOnRepCallback(TEFunction<void(void *, const void *)> onRep) { m_OnRepFn = TEMove(onRep); }
 
     bool HasNetSerialize() const { return m_NetSerializeFn != nullptr; }
     bool HasNetDeserialize() const { return m_NetDeserializeFn != nullptr; }
@@ -570,6 +717,108 @@ public:
         *reinterpret_cast<T *>(bytePtr + m_Offset) = val;
     }
 
+    TEPropScalarTag GetScalarTag() const { return m_ScalarTag; }
+
+    bool ReadAt(const void *instance, TScriptValue &outVal) const
+    {
+        if (m_ScalarTag == TEPropScalarTag::Custom)
+            return false;
+        const void *fieldPtr =
+            IsStatic() ? m_StaticPtr : (instance ? static_cast<const uint8_t *>(instance) + m_Offset : nullptr);
+        if (!fieldPtr)
+            return false;
+        switch (m_ScalarTag)
+        {
+        case TEPropScalarTag::Bool:
+            outVal = TScriptValue::Bool(*static_cast<const bool *>(fieldPtr));
+            return true;
+        case TEPropScalarTag::Int32:
+            outVal = TScriptValue::Number(static_cast<double>(*static_cast<const int32_t *>(fieldPtr)));
+            return true;
+        case TEPropScalarTag::UInt32:
+            outVal = TScriptValue::Number(static_cast<double>(*static_cast<const uint32_t *>(fieldPtr)));
+            return true;
+        case TEPropScalarTag::Int64:
+            outVal = TScriptValue::Number(static_cast<double>(*static_cast<const int64_t *>(fieldPtr)));
+            return true;
+        case TEPropScalarTag::UInt64:
+            outVal = TScriptValue::Number(static_cast<double>(*static_cast<const uint64_t *>(fieldPtr)));
+            return true;
+        case TEPropScalarTag::Float:
+            outVal = TScriptValue::Number(static_cast<double>(*static_cast<const float *>(fieldPtr)));
+            return true;
+        case TEPropScalarTag::Double:
+            outVal = TScriptValue::Number(*static_cast<const double *>(fieldPtr));
+            return true;
+        case TEPropScalarTag::String:
+            outVal = TScriptValue::String(*static_cast<const TEString *>(fieldPtr));
+            return true;
+        case TEPropScalarTag::Vec2:
+            outVal = TScriptValue::Vec2(*static_cast<const TEVector2 *>(fieldPtr));
+            return true;
+        case TEPropScalarTag::Vec3:
+            outVal = TScriptValue::Vec3(*static_cast<const TEVector *>(fieldPtr));
+            return true;
+        case TEPropScalarTag::Vec4:
+            outVal = TScriptValue::Vec4(*static_cast<const TEVector4 *>(fieldPtr));
+            return true;
+        case TEPropScalarTag::Custom:
+            break;
+        }
+        return false;
+    }
+
+    bool WriteAt(void *instance, const TScriptValue &val) const
+    {
+        if (m_ScalarTag == TEPropScalarTag::Custom || IsReadOnly())
+            return false;
+        if (m_ToStringAtFn && !m_FromStringAtFn && !m_FromStringFn && !m_FromValueFn)
+            return false;
+        void *fieldPtr = IsStatic() ? m_StaticPtr : (instance ? static_cast<uint8_t *>(instance) + m_Offset : nullptr);
+        if (!fieldPtr)
+            return false;
+        switch (m_ScalarTag)
+        {
+        case TEPropScalarTag::Bool:
+            *static_cast<bool *>(fieldPtr) =
+                val.IsBool() ? val.AsBool() : (val.IsNumber() ? (val.AsNumber() != 0.0) : val.IsTruthy());
+            return true;
+        case TEPropScalarTag::Int32:
+            *static_cast<int32_t *>(fieldPtr) = static_cast<int32_t>(val.AsNumber());
+            return true;
+        case TEPropScalarTag::UInt32:
+            *static_cast<uint32_t *>(fieldPtr) = static_cast<uint32_t>(val.AsNumber());
+            return true;
+        case TEPropScalarTag::Int64:
+            *static_cast<int64_t *>(fieldPtr) = static_cast<int64_t>(val.AsNumber());
+            return true;
+        case TEPropScalarTag::UInt64:
+            *static_cast<uint64_t *>(fieldPtr) = static_cast<uint64_t>(val.AsNumber());
+            return true;
+        case TEPropScalarTag::Float:
+            *static_cast<float *>(fieldPtr) = static_cast<float>(val.AsNumber());
+            return true;
+        case TEPropScalarTag::Double:
+            *static_cast<double *>(fieldPtr) = val.AsNumber();
+            return true;
+        case TEPropScalarTag::String:
+            *static_cast<TEString *>(fieldPtr) = val.IsString() ? val.AsStringRef() : val.ToString();
+            return true;
+        case TEPropScalarTag::Vec2:
+            *static_cast<TEVector2 *>(fieldPtr) = val.AsVec2();
+            return true;
+        case TEPropScalarTag::Vec3:
+            *static_cast<TEVector *>(fieldPtr) = val.AsVec3();
+            return true;
+        case TEPropScalarTag::Vec4:
+            *static_cast<TEVector4 *>(fieldPtr) = val.AsVec4();
+            return true;
+        case TEPropScalarTag::Custom:
+            break;
+        }
+        return false;
+    }
+
     TEString ToString(const void *instance) const
     {
         if (m_ToStringAtFn)
@@ -615,6 +864,46 @@ public:
     }
 
 private:
+    void RefreshScalarTag()
+    {
+        m_ScalarTag = TEPropScalarTag::Custom;
+        if (m_Container != TEContainerKind::Single)
+            return;
+        const uint64_t h = m_TypeNameHash;
+        if (m_Size == sizeof(bool) && (h == TEHashId("bool") || h == TEHashId("Bool")))
+            m_ScalarTag = TEPropScalarTag::Bool;
+        else if (m_Size == sizeof(int32_t) &&
+                 (h == TEHashId("int") || h == TEHashId("Int") || h == TEHashId("int32") || h == TEHashId("int32_t")))
+            m_ScalarTag = TEPropScalarTag::Int32;
+        else if (m_Size == sizeof(uint32_t) && (h == TEHashId("uint") || h == TEHashId("UInt") ||
+                                                h == TEHashId("uint32") || h == TEHashId("uint32_t")))
+            m_ScalarTag = TEPropScalarTag::UInt32;
+        else if (m_Size == sizeof(int64_t) && (h == TEHashId("int64") || h == TEHashId("Int64") ||
+                                               h == TEHashId("int64_t")))
+            m_ScalarTag = TEPropScalarTag::Int64;
+        else if (m_Size == sizeof(uint64_t) && (h == TEHashId("uint64") || h == TEHashId("UInt64") ||
+                                                h == TEHashId("uint64_t")))
+            m_ScalarTag = TEPropScalarTag::UInt64;
+        else if (m_Size == sizeof(float) &&
+                 (h == TEHashId("float") || h == TEHashId("Float") || h == TEHashId("float32")))
+            m_ScalarTag = TEPropScalarTag::Float;
+        else if (m_Size == sizeof(double) &&
+                 (h == TEHashId("double") || h == TEHashId("Double") || h == TEHashId("float64")))
+            m_ScalarTag = TEPropScalarTag::Double;
+        else if (m_Size == sizeof(TEString) &&
+                 (h == TEHashId("string") || h == TEHashId("String") || h == TEHashId("TEString")))
+            m_ScalarTag = TEPropScalarTag::String;
+        else if (m_Size == sizeof(TEVector2) &&
+                 (h == TEHashId("vec2") || h == TEHashId("Vector2") || h == TEHashId("TEVector2")))
+            m_ScalarTag = TEPropScalarTag::Vec2;
+        else if (m_Size == sizeof(TEVector) && (h == TEHashId("vec3") || h == TEHashId("Vector3") ||
+                                                h == TEHashId("Vector") || h == TEHashId("TEVector")))
+            m_ScalarTag = TEPropScalarTag::Vec3;
+        else if (m_Size == sizeof(TEVector4) &&
+                 (h == TEHashId("vec4") || h == TEHashId("Vector4") || h == TEHashId("TEVector4")))
+            m_ScalarTag = TEPropScalarTag::Vec4;
+    }
+
     TEPropertyRareMeta &EnsureRareMeta()
     {
         if (!m_RareMeta)
@@ -679,6 +968,7 @@ private:
     TEContainerKind m_Container = TEContainerKind::Single;
     uint8_t m_CoreBits = 0;
     uint8_t m_NetUIBits = 0;
+    TEPropScalarTag m_ScalarTag = TEPropScalarTag::Custom;
     uint32_t m_Flags = TEProp_EditAnywhere | TEProp_ScriptReadWrite;
     uint32_t m_RepSlot = UINT32_MAX;
     TEString m_DefaultValue;
@@ -898,6 +1188,40 @@ struct TE_API TETypeDescriptor
     }
 };
 
+struct TE_API TETypePickerFilter
+{
+    uint32_t KindFlags = TETypeFilter_All;
+    uint8 ContainerMask = TEContainerMask_All;
+    TEArray<TEString> AllowedTypes; // Empty = all types matching KindFlags
+    bool AllowDerivedTypes = true;
+    TEFunction<bool(const TETypeDescriptor &desc)> PredicateFn;
+
+    bool IsRestricted() const
+    {
+        return !AllowedTypes.IsEmpty() || PredicateFn != nullptr || KindFlags != TETypeFilter_All ||
+               ContainerMask != TEContainerMask_All;
+    }
+
+    bool AllowsContainer(TEContainerKind kind) const
+    {
+        switch (kind)
+        {
+        case TEContainerKind::Single:
+            return (ContainerMask & TEContainerMask_Single) != 0;
+        case TEContainerKind::Array:
+            return (ContainerMask & TEContainerMask_Array) != 0;
+        case TEContainerKind::Set:
+            return (ContainerMask & TEContainerMask_Set) != 0;
+        case TEContainerKind::Map:
+            return (ContainerMask & TEContainerMask_Map) != 0;
+        }
+        return false;
+    }
+
+    void AddAllowedType(const TEString &typeName);
+    bool Matches(const TETypeDescriptor &desc, const TEReflectionRegistry &reg) const;
+};
+
 // =============================================================================
 // Full Function Reflection Descriptors & Zero-Allocation TESpan Thunks
 // =============================================================================
@@ -972,8 +1296,6 @@ struct TE_API TEFunctionDesc
 
     TEAccessLevel GetAccess() const { return Modifiers.GetAccess(); }
     bool IsPublic() const { return Modifiers.IsPublic(); }
-    bool IsProtected() const { return Modifiers.IsProtected(); }
-    bool IsPrivate() const { return Modifiers.IsPrivate(); }
     bool IsStatic() const { return Modifiers.IsStatic(); }
 
     bool IsPure() const { return (ExecFlags & TEFuncExec_Pure) != 0 || HasFlag(TEFunc_Pure); }
@@ -1063,7 +1385,7 @@ struct TE_API TEFunctionDesc
 
 // =============================================================================
 // Unified Reflected Delegate Bridge (Zero Per-Instance Overhead)
-// Any ECS component, UIWidget, or TEViewModel delegate works automatically with
+// Any reflected ECS component or asset delegate works automatically with
 // Bind / Unbind / Broadcast in both C++ and TScript.
 // =============================================================================
 using TEDelegateListenerFn = TEFunction<void(TESpan<const TScriptValue>)>;
@@ -1276,6 +1598,16 @@ public:
     }
 
     const TEProperty *FindProperty(const TEString &name) const
+    {
+        for (size_t i = 0; i < m_Properties.Num(); ++i)
+        {
+            if (m_Properties[i].GetName() == name)
+                return &m_Properties[i];
+        }
+        return nullptr;
+    }
+
+    TEProperty *FindPropertyMutable(const TEString &name)
     {
         for (size_t i = 0; i < m_Properties.Num(); ++i)
         {
@@ -1525,6 +1857,7 @@ public:
     static TEReflectionRegistry &Get();
 
     void RegisterPrimitives();
+    void RegisterNativeType(const TEString &typeName, const TEString &category = "Native Types");
 
     TETypeId InternTypeId(const TEString &typeName);
     TETypeId FindTypeId(const TEString &typeName) const;
@@ -1921,14 +2254,10 @@ struct TENativeTypeInfo
     bool (*FromStringFn)(void *ptr, const TEString &str) = nullptr;
 };
 
-class TENativeTypeRegistry
+class TE_API TENativeTypeRegistry
 {
 public:
-    static TENativeTypeRegistry &Get()
-    {
-        static TENativeTypeRegistry s_Instance;
-        return s_Instance;
-    }
+    static TENativeTypeRegistry &Get();
 
     void Register(const TENativeTypeInfo &info) { m_Types[info.Name] = info; }
 
@@ -1954,6 +2283,7 @@ template <typename T> struct TENativeTypeAutoRegister
         info.ToStringFn = toStr;
         info.FromStringFn = fromStr;
         TENativeTypeRegistry::Get().Register(info);
+        TEReflectionRegistry::Get().RegisterNativeType(typeName);
     }
 };
 

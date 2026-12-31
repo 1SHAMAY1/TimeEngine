@@ -1,12 +1,15 @@
 #include "PreRequisites.h"
 #include "TScriptInstance.hpp"
 #include "AssetManager.hpp"
+#include "AssetRegistry.hpp"
 #include "TScriptAsset.hpp"
 #include "Scene.hpp"
 
 void TScriptInstance::LoadFromAsset(const TScriptAsset &asset)
 {
-    Interpreter.LoadProgram(asset.CachedAST);
+    Interpreter.LoadProgram(asset.GetSharedAST());
+    if (!asset.GetName().IsEmpty() && Interpreter.GetDebugScriptId().IsEmpty())
+        Interpreter.SetDebugScriptId(asset.GetName());
     for (const auto &kv : asset.DefaultVariables)
         Interpreter.SetPropertyValue(kv.first, kv.second);
 }
@@ -25,6 +28,8 @@ void TScriptInstance::Init(uint64_t entityID, TERef<Scene> scene)
         }
         if (asset->ASTValid)
         {
+            const TEString assetPath = AssetRegistry::GetPath(ScriptHandle);
+            Interpreter.SetDebugScriptId(assetPath.IsEmpty() ? asset->GetName() : assetPath);
             LoadFromAsset(*asset);
             Interpreter.BindEntity(entityID, scene);
         }

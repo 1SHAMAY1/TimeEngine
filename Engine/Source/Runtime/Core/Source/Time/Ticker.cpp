@@ -84,11 +84,17 @@ float Ticker::GetElapsed() const { return m_Elapsed; }
 float Ticker::GetTotal() const { return m_Total; }
 bool Ticker::IsEnabled() const { return m_Enabled; }
 
+static TickerManager *s_ActiveTickerManager = nullptr;
+
 TickerManager &TickerManager::Get()
 {
+    if (s_ActiveTickerManager)
+        return *s_ActiveTickerManager;
     static TickerManager instance;
     return instance;
 }
+
+void TickerManager::SetActiveInstance(TickerManager *instance) { s_ActiveTickerManager = instance; }
 
 TickerHandle TickerManager::Register(const TEString &name, ETickPhase phase, ETickMode mode, float rate,
                                      Ticker::Callback callback)

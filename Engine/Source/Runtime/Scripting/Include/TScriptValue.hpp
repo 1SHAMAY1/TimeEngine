@@ -59,14 +59,13 @@ struct TE_API TScriptValue
         TScriptEntityRef entityVal;
         TScriptTypedHandle handleVal;
     };
-    TEString stringVal;
     TERef<TScriptComplexPayload> complex;
 
     TScriptValue() : type(EScriptValueType::Nil), numberVal(0.0) {}
     TScriptValue(bool b) : type(EScriptValueType::Bool), boolVal(b) {}
     TScriptValue(double n) : type(EScriptValueType::Number), numberVal(n) {}
     TScriptValue(int n) : type(EScriptValueType::Number), numberVal(static_cast<double>(n)) {}
-    TScriptValue(const TEString &s) : type(EScriptValueType::String), numberVal(0.0), stringVal(s) {}
+    TScriptValue(const TEString &s);
     TScriptValue(TEVector2 v) : type(EScriptValueType::Vec2), vec2Val(v) {}
     TScriptValue(TEVector v) : type(EScriptValueType::Vec3), vec3Val(v) {}
     TScriptValue(TEVector4 v) : type(EScriptValueType::Vec4), vec4Val(v) {}
@@ -126,7 +125,10 @@ struct TE_API TScriptValue
 
     bool AsBool() const { return type == EScriptValueType::Bool ? boolVal : false; }
     double AsNumber() const { return type == EScriptValueType::Number ? numberVal : 0.0; }
-    TEString AsString() const { return type == EScriptValueType::String ? stringVal : TEString(); }
+    const TEString &AsStringRef() const;
+    TEString AsString() const;
+    void SetString(const TEString &s);
+    void SetString(TEString &&s);
     TEVector2 AsVec2() const { return type == EScriptValueType::Vec2 ? vec2Val : TEVector2{0.0f, 0.0f}; }
     TEVector AsVec3() const { return type == EScriptValueType::Vec3 ? vec3Val : TEVector{0.0f, 0.0f, 0.0f}; }
     TEVector4 AsVec4() const
@@ -167,12 +169,13 @@ struct TE_API TScriptValue
     bool operator!=(const TScriptValue &other) const { return !(*this == other); }
 };
 
-// Lazily allocated ONLY for Array, Map, Set, or Struct values.
+// Lazily allocated ONLY for String, Array, Map, Set, or Struct values.
 // Primitives, Vec2, Vec3, Vec4, Color, Entity, AssetRef, and ObjectRef live inline (0 heap allocs).
 struct TE_API TScriptComplexPayload
 {
     TETypeId elementTypeId = TE_INVALID_TYPE_ID;
     TETypeId keyTypeId = TE_INVALID_TYPE_ID;
+    TEString stringVal;
     TEArray<TScriptValue> arrayVal;
     TEArray<TEPair<TScriptValue, TScriptValue>> mapEntries;
     TEArray<TScriptValue> setElements;
@@ -184,6 +187,34 @@ inline TScriptComplexPayload &TScriptValue::EnsureComplex()
     if (!complex)
         complex = CreateRef<TScriptComplexPayload>();
     return *complex;
+}
+
+inline TScriptValue::TScriptValue(const TEString &s) : type(EScriptValueType::String), numberVal(0.0)
+{
+    EnsureComplex().stringVal = s;
+}
+
+inline const TEString &TScriptValue::AsStringRef() const
+{
+    static const TEString s_Empty;
+    return (type == EScriptValueType::String && complex) ? complex->stringVal : s_Empty;
+}
+
+inline TEString TScriptValue::AsString() const
+{
+    return (type == EScriptValueType::String && complex) ? complex->stringVal : TEString();
+}
+
+inline void TScriptValue::SetString(const TEString &s)
+{
+    type = EScriptValueType::String;
+    EnsureComplex().stringVal = s;
+}
+
+inline void TScriptValue::SetString(TEString &&s)
+{
+    type = EScriptValueType::String;
+    EnsureComplex().stringVal = TEMove(s);
 }
 
 inline TEArray<TScriptValue> *TScriptValue::GetArray() { return (IsArray() && complex) ? &complex->arrayVal : nullptr; }

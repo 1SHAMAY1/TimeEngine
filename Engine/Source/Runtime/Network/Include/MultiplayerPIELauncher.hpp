@@ -67,13 +67,11 @@ struct PIEProcessInstance
 class TE_API MultiplayerPIELauncher
 {
 public:
-    static MultiplayerPIELauncher &Get()
-    {
-        static MultiplayerPIELauncher s_Instance;
-        return s_Instance;
-    }
+    static MultiplayerPIELauncher &Get();
+    static void SetActiveInstance(MultiplayerPIELauncher *instance);
 
     MultiplayerPIELauncher() { LoadSettings(); }
+    ~MultiplayerPIELauncher() = default;
 
     const MultiplayerPIESettings &GetSettings() const { return m_Settings; }
     MultiplayerPIESettings &GetSettings() { return m_Settings; }

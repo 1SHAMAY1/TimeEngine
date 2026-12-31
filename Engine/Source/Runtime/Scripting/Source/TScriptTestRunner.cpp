@@ -51,14 +51,14 @@ void TestParserAndInterpreter()
     assert(asset.ASTValid);
 
     TScriptInterpreter interpreter;
-    interpreter.LoadProgram(asset.CachedAST);
+    interpreter.LoadProgram(asset.GetSharedAST());
 
     interpreter.DispatchReady();
-    assert(interpreter.GetGlobals().at("score").AsNumber() == 50.0);
+    assert(interpreter.GetPropertyValue("score").AsNumber() == 50.0);
 
     interpreter.DispatchUpdate(0.1f);
-    assert(interpreter.GetGlobals().at("health").AsNumber() == 99.0);
-    assert(interpreter.GetGlobals().at("score").AsNumber() == 55.0);
+    assert(interpreter.GetPropertyValue("health").AsNumber() == 99.0);
+    assert(interpreter.GetPropertyValue("score").AsNumber() == 55.0);
 
     TE_CORE_INFO("[TestParserAndInterpreter] Passed!");
 }

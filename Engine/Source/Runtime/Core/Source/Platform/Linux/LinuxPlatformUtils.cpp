@@ -8,6 +8,7 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <signal.h>
+#include <time.h>
 #include <cstdio>
 #include <cstdlib>
 
@@ -212,4 +213,41 @@ bool PlatformUtils::ExecuteProcess(const TEString &command, const TEString &work
 
     outExitCode = pclose(pipe);
     return (outExitCode == 0);
+}
+
+bool PlatformUtils::RevealInExplorer(const TEString &path)
+{
+    if (path.IsEmpty())
+        return false;
+
+    const TEString targetDir = TEFileSystem::IsDirectory(path) ? path : path.GetParentPath();
+    if (targetDir.IsEmpty())
+        return false;
+
+    const TEString cmd = "xdg-open \"" + targetDir + "\" >/dev/null 2>&1 &";
+    return system(cmd.c_str()) == 0;
+}
+
+uint64_t PlatformUtils::GetProcessMemoryBytes()
+{
+    const TEString statm = TEFileSystem::ReadAllText("/proc/self/statm");
+    if (statm.IsEmpty())
+        return 0;
+    const TEArray<TEString> parts = statm.Split(' ');
+    if (parts.Num() < 2)
+        return 0;
+    const int64_t rssPages = parts[1].ToInt64();
+    const long pageSize = sysconf(_SC_PAGESIZE);
+    if (rssPages <= 0 || pageSize <= 0)
+        return 0;
+    return static_cast<uint64_t>(rssPages) * static_cast<uint64_t>(pageSize);
+}
+
+TEString PlatformUtils::FormatLocalTimeHMS()
+{
+    const time_t now = time(nullptr);
+    struct tm localTm;
+    if (!localtime_r(&now, &localTm))
+        return "00:00:00";
+    return TEString::Format("%02d:%02d:%02d", localTm.tm_hour, localTm.tm_min, localTm.tm_sec);
 }

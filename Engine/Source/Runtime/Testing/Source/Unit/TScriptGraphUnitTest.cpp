@@ -1,7 +1,7 @@
 #include "PreRequisites.h"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
-#include "DualViewAssetEditor.hpp"
+#include "Editor/Traits/DualViewTrait.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "TScriptGraphModel.hpp"
 #include "TScriptInterpreter.hpp"
@@ -31,8 +31,8 @@ TE_TEST_CASE(TScriptGraph, SwitchCaseStackedAndDefaultExecution)
                    "}\n";
 
     TScriptDiagnostic diag;
-    TScriptProgram prog;
-    TE_CHECK(TScriptParser::ValidateSource(src, &diag, &prog));
+    auto prog = CreateRef<TScriptProgram>();
+    TE_CHECK(TScriptParser::ValidateSource(src, &diag, prog.get()));
 
     TScriptInterpreter interp;
     interp.LoadProgram(prog);
@@ -63,8 +63,8 @@ TE_TEST_CASE(TScriptGraph, ParallelBranchesAndDeterministicMerge)
                    "}\n";
 
     TScriptDiagnostic diag;
-    TScriptProgram prog;
-    TE_CHECK(TScriptParser::ValidateSource(src, &diag, &prog));
+    auto prog = CreateRef<TScriptProgram>();
+    TE_CHECK(TScriptParser::ValidateSource(src, &diag, prog.get()));
 
     TScriptInterpreter interp;
     interp.LoadProgram(prog);
@@ -111,8 +111,8 @@ TE_TEST_CASE(TScriptGraph, AstToGraphToTScriptRoundTrip)
     TE_CHECK(!graph.GetNodes().IsEmpty());
     TE_CHECK_EQ(buildReport.UnresolvedNodeCount, static_cast<size_t>(0));
 
-    // Add a NoteGraphNode and verify it persists in layout, NOT in emitted TScript
-    auto note = CreateRef<NoteGraphNode>("Keep out of TScript");
+    // Add a Note node and verify it persists in layout, NOT in emitted TScript
+    auto note = GraphNode::MakeNote("Keep out of TScript");
     note->LayoutKey = "note:test_1";
     note->Position = TEVector2(120.0f, 320.0f);
     note->Size = TEVector2(280.0f, 110.0f);
@@ -248,8 +248,8 @@ TE_TEST_CASE(TScriptGraph, ParallelEdgeCasesConflictsAndNestedSafety)
 {
     // 1. Empty parallel block is a safe no-op
     TScriptDiagnostic d1;
-    TScriptProgram p1;
-    TE_CHECK(TScriptParser::ValidateSource("on_ready() { parallel {} }", &d1, &p1));
+    auto p1 = CreateRef<TScriptProgram>();
+    TE_CHECK(TScriptParser::ValidateSource("on_ready() { parallel {} }", &d1, p1.get()));
     TScriptInterpreter i1;
     i1.LoadProgram(p1);
     i1.DispatchReady();
@@ -266,8 +266,8 @@ TE_TEST_CASE(TScriptGraph, ParallelEdgeCasesConflictsAndNestedSafety)
                            "    }\n"
                            "}\n";
     TScriptDiagnostic d2;
-    TScriptProgram p2;
-    TE_CHECK(TScriptParser::ValidateSource(conflictSrc, &d2, &p2));
+    auto p2 = CreateRef<TScriptProgram>();
+    TE_CHECK(TScriptParser::ValidateSource(conflictSrc, &d2, p2.get()));
     TScriptInterpreter i2;
     i2.LoadProgram(p2);
     i2.DispatchReady();
@@ -292,8 +292,8 @@ TE_TEST_CASE(TScriptGraph, ParallelEdgeCasesConflictsAndNestedSafety)
                          "    }\n"
                          "}\n";
     TScriptDiagnostic d3;
-    TScriptProgram p3;
-    TE_CHECK(TScriptParser::ValidateSource(nestedSrc, &d3, &p3));
+    auto p3 = CreateRef<TScriptProgram>();
+    TE_CHECK(TScriptParser::ValidateSource(nestedSrc, &d3, p3.get()));
     TScriptInterpreter i3;
     i3.LoadProgram(p3);
     i3.DispatchReady();
@@ -567,7 +567,7 @@ TE_TEST_CASE(TScriptGraph, TypeMismatchLiveCycleDuplicateEventAndBreakGuards)
     TE_CHECK(graph.CanConnectPins(intSrcId, pIntOut.Id, dstId, pFloatIn.Id, &reason));
 
     // Break outside loop/switch warning + live cycle detector
-    auto brk = CreateRef<FlowControlGraphNode>(EFlowControlKind::Break);
+    auto brk = GraphNode::MakeFlowControl(EFlowControlKind::Break);
     brk->LayoutKey = "break:bad";
     GraphPin brkIn = graph.AddPin(*brk, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
     uint64 brkId = graph.AddNode(brk);
@@ -598,16 +598,10 @@ TE_TEST_CASE(TScriptGraph, TScriptPalette_NestedCategoryAndExecSpecPins)
     pubFn.SyncFlagsFromSpec();
     reg.RegisterFunctionDesc(pubFn);
 
-    TEFunctionDesc privFn;
-    privFn.Name = "PaletteTest.Secret";
-    privFn.Modifiers = TEMemberModifiers::Private(true);
-    reg.RegisterFunctionDesc(privFn);
-
     TEArray<DualViewVariable> vars;
     auto palette = TScriptNodePalette::BuildPalette(vars, nullptr, "");
 
     bool foundPub = false;
-    bool foundPriv = false;
     for (size_t i = 0; i < palette.Num(); ++i)
     {
         if (palette[i].FactoryKey == "call:PaletteTest.DoWave")
@@ -618,13 +612,165 @@ TE_TEST_CASE(TScriptGraph, TScriptPalette_NestedCategoryAndExecSpecPins)
             TE_CHECK(palette[i].Description.Contains("[Async]"));
             TE_CHECK(palette[i].Description.Contains("[MultiOut]"));
         }
-        if (palette[i].FactoryKey == "call:PaletteTest.Secret")
-            foundPriv = true;
     }
 
     TE_CHECK(foundPub);
-    TE_CHECK(!foundPriv);
 
     reg.UnregisterFunction("PaletteTest.DoWave");
-    reg.UnregisterFunction("PaletteTest.Secret");
+}
+
+TE_TEST_CASE(TScriptGraph, SingleCanvasFunctions_PureVsExecAndLocalVarsRoundTrip)
+{
+    TEString src = "#[Pure]\n"
+                   "float ComputeBonus(float baseVal) {\n"
+                   "    var scale = 2.0;\n"
+                   "    return baseVal * scale;\n"
+                   "}\n"
+                   "float DoWave() {\n"
+                   "    parallel {\n"
+                   "        branch { Log(\"a\"); }\n"
+                   "        branch { Log(\"b\"); }\n"
+                   "    }\n"
+                   "    return 1.0;\n"
+                   "}\n"
+                   "on_ready() {\n"
+                   "    DoWave();\n"
+                   "}\n";
+
+    TScriptDiagnostic diag;
+    TScriptProgram prog;
+    TE_CHECK(TScriptParser::ValidateSource(src, &diag, &prog));
+
+    UINodeGraph graph;
+    GraphLayoutData layout;
+    TScriptGraphModel::BuildFromProgram(prog, layout, graph);
+
+    GraphNode *pureFn = graph.FindFunctionEntry("ComputeBonus");
+    TE_CHECK(pureFn != nullptr);
+    if (pureFn)
+    {
+        TE_CHECK(pureFn->IsPureFunction);
+        TE_CHECK(!pureFn->IsLatent);
+        TE_CHECK(pureFn->FindPinByName("Exec", ENodePinDir::Output) == nullptr);
+        TE_CHECK_EQ(pureFn->LocalVariables.Num(), static_cast<size_t>(1));
+        TE_CHECK_EQ(pureFn->LocalVariables[0].Name, "scale");
+        TE_CHECK_EQ(pureFn->ReturnType, "float");
+    }
+
+    GraphNode *latentFn = graph.FindFunctionEntry("DoWave");
+    TE_CHECK(latentFn != nullptr);
+    if (latentFn)
+    {
+        TE_CHECK(!latentFn->IsPureFunction);
+        TE_CHECK(latentFn->IsLatent);
+        TE_CHECK(latentFn->FindPinByName("Exec", ENodePinDir::Output) != nullptr);
+    }
+
+    // Verify call-site node inherits transitive IsLatent badge
+    bool foundLatentCall = false;
+    for (size_t i = 0; i < graph.GetNodes().Num(); ++i)
+    {
+        const auto &n = graph.GetNodes()[i];
+        if (n && n->Role == EGraphNodeRole::Call && n->SymbolName == "DoWave")
+            foundLatentCall = n->IsLatent;
+    }
+    TE_CHECK(foundLatentCall);
+
+    // Scoped local variables appear in palette only when passed
+    TEArray<DualViewVariable> vars;
+    auto palNoLocals = TScriptNodePalette::BuildPalette(vars, &prog, "");
+    bool foundLocalWithout = false;
+    for (size_t i = 0; i < palNoLocals.Num(); ++i)
+        if (palNoLocals[i].FactoryKey == "local:get:scale")
+            foundLocalWithout = true;
+    TE_CHECK(!foundLocalWithout);
+
+    if (pureFn)
+    {
+        auto palWithLocals = TScriptNodePalette::BuildPalette(vars, &prog, "", &pureFn->LocalVariables);
+        bool foundLocalWith = false;
+        for (size_t i = 0; i < palWithLocals.Num(); ++i)
+            if (palWithLocals[i].FactoryKey == "local:get:scale")
+                foundLocalWith = true;
+        TE_CHECK(foundLocalWith);
+    }
+
+    // Round-trip EmitTScript preserves #[Pure], return type, and leading local var
+    TEString emitted;
+    GraphLayoutData outLayout;
+    TScriptGraphModel::EmitTScript(graph, outLayout, emitted);
+    TE_CHECK(emitted.Contains("#[Pure]"));
+    TE_CHECK(emitted.Contains("float ComputeBonus("));
+    TE_CHECK(emitted.Contains("var scale = 2"));
+    TE_CHECK(emitted.Contains("float DoWave("));
+}
+
+TE_TEST_CASE(TScriptGraph, AutoLayout_DataSubRowBelowExecAndCompactNote)
+{
+    TEString src = "on_update(float dt) {\n"
+                   "    if (MatchDuration > 0.0) {\n"
+                   "        MatchDuration = MatchDuration - dt;\n"
+                   "    }\n"
+                   "}\n";
+    TScriptProgram prog;
+    TE_CHECK(TScriptParser::ValidateSource(src, nullptr, &prog));
+
+    UINodeGraph graph;
+    GraphLayoutData layout;
+    TScriptGraphModel::BuildFromProgram(prog, layout, graph);
+    graph.AutoLayout();
+
+    float branchBottom = 0.0f;
+    float opTop = 1e9f;
+    for (size_t i = 0; i < graph.GetNodes().Num(); ++i)
+    {
+        const auto &n = graph.GetNodes()[i];
+        if (!n)
+            continue;
+        if (n->Kind == EGraphNodeKind::FlowControl && n->FlowKind == EFlowControlKind::Branch)
+            branchBottom = n->Position.y + n->MeasureSize(1.0f).y;
+        if (n->Kind == EGraphNodeKind::Operator && n->Operator == ">")
+            if (n->Position.y < opTop)
+                opTop = n->Position.y;
+    }
+    TE_CHECK(opTop >= branchBottom);
+
+    auto note = GraphNode::MakeNote("Short banner");
+    note->Size = TEVector2(260.0f, 40.0f);
+    TE_CHECK_EQ(note->MeasureSize(1.0f).y, 40.0f);
+}
+
+TE_TEST_CASE(TScriptGraph, TransitiveLatentAndFunctionSignatureSync)
+{
+    TEString src = "void LeafAsync() {\n"
+                   "    wait(0.5);\n"
+                   "}\n"
+                   "float OuterCallsAsync() {\n"
+                   "    LeafAsync();\n"
+                   "    return 42.0;\n"
+                   "}\n";
+    TScriptProgram prog;
+    TE_CHECK(TScriptParser::ValidateSource(src, nullptr, &prog));
+
+    UINodeGraph graph;
+    GraphLayoutData layout;
+    TScriptGraphModel::BuildFromProgram(prog, layout, graph);
+
+    GraphNode *outer = graph.FindFunctionEntry("OuterCallsAsync");
+    TE_CHECK(outer != nullptr);
+    if (outer)
+    {
+        TE_CHECK(outer->IsLatent);
+        // SyncFunctionSignature propagates added return output to FunctionReturn & call-sites
+        outer->FunctionReturns.Add(GraphLocalVar{"ExtraOut", "int", "0"});
+        graph.AddPin(*outer, "speed", "float", ENodePinKind::Data, ENodePinDir::Output);
+        graph.SyncFunctionSignature(outer->Id);
+
+        for (size_t i = 0; i < graph.GetNodes().Num(); ++i)
+        {
+            const auto &n = graph.GetNodes()[i];
+            if (n && n->Role == EGraphNodeRole::FunctionReturn && graph.FindOwningFunctionNodeId(n->Id) == outer->Id)
+                TE_CHECK(n->FindPinByName("ExtraOut", ENodePinDir::Input) != nullptr);
+        }
+    }
 }

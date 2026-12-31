@@ -154,15 +154,16 @@ TScriptProgram TScriptParser::ParseProgram()
                 break;
             SkipNewlinesAndSemicolons();
             bool isStatic = Match(TScriptTokenType::StaticKw);
+            TEString retType;
             if ((Check(TScriptTokenType::Identifier) || Check(TScriptTokenType::FloatKw) ||
                  Check(TScriptTokenType::IntKw) || Check(TScriptTokenType::StringKw) ||
                  Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw) || Check(TScriptTokenType::Var)) &&
                 m_Current + 2 < m_Tokens.size() && m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
                 m_Tokens[m_Current + 2].type == TScriptTokenType::LParen)
             {
-                Advance(); // Return type
+                retType = Advance().lexeme;
             }
-            StmtNode fn = ParseEventFunc();
+            StmtNode fn = ParseEventFunc(retType);
             if (fn && fn->type == ASTNodeType::EventFunc)
             {
                 auto evt = StaticCastRef<EventFuncNode>(fn);
@@ -186,8 +187,8 @@ TScriptProgram TScriptParser::ParseProgram()
                 m_Current + 2 < m_Tokens.size() && m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
                 m_Tokens[m_Current + 2].type == TScriptTokenType::LParen)
             {
-                Advance(); // Return type
-                StmtNode fn = ParseEventFunc();
+                TEString retType = Advance().lexeme;
+                StmtNode fn = ParseEventFunc(retType);
                 if (fn && fn->type == ASTNodeType::EventFunc)
                 {
                     StaticCastRef<EventFuncNode>(fn)->isStatic = true;
@@ -214,6 +215,14 @@ TScriptProgram TScriptParser::ParseProgram()
                 }
             }
         }
+        else if (Check(TScriptTokenType::Identifier) &&
+                 (Peek().lexeme == "private" || Peek().lexeme == "protected") &&
+                 m_Current + 1 < m_Tokens.size() && m_Tokens[m_Current + 1].type == TScriptTokenType::Colon)
+        {
+            SetError("Access modifiers 'private:' and 'protected:' are not allowed in True-ECS TScript",
+                     "Reflected TScript members are public data; use function Local Variables for internal state");
+            break;
+        }
         else if (Check(TScriptTokenType::OnReady) || Check(TScriptTokenType::OnUpdate) ||
                  Check(TScriptTokenType::OnCollision) || Check(TScriptTokenType::OnInput) ||
                  Check(TScriptTokenType::OnTimer) || Check(TScriptTokenType::OnDestroy) ||
@@ -231,8 +240,8 @@ TScriptProgram TScriptParser::ParseProgram()
                  m_Current + 2 < m_Tokens.size() && m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
                  m_Tokens[m_Current + 2].type == TScriptTokenType::LParen)
         {
-            Advance(); // Return type token
-            StmtNode fn = ParseEventFunc();
+            TEString retType = Advance().lexeme;
+            StmtNode fn = ParseEventFunc(retType);
             if (fn)
                 program.topLevel.push_back(fn);
         }
@@ -273,18 +282,13 @@ void TScriptParser::ParseClassDecl(TScriptProgram &program)
     auto classNode = CreateRef<ClassDeclNode>(classNameToken.lexeme, baseClasses);
     SkipNewlinesAndSemicolons();
 
-    ScriptAccessModifier currentAccess = ScriptAccessModifier::Public;
     while (!IsAtEnd() && !Check(TScriptTokenType::ClassKw) &&
            !(Check(TScriptTokenType::Identifier) && (Peek().lexeme == "struct" || Peek().lexeme == "enum")) &&
            !HasError())
     {
-        StmtNode member = ParseMemberDecl(currentAccess);
+        StmtNode member = ParseMemberDecl();
         if (member)
-        {
-            if (member->type == ASTNodeType::AccessModifier)
-                currentAccess = StaticCastRef<AccessModifierNode>(member)->modifier;
             classNode->members.push_back(member);
-        }
         SkipNewlinesAndSemicolons();
     }
 
@@ -457,8 +461,7 @@ bool TScriptParser::ParseFunctionSpecAttribute(TEFunctionSpec &outSpec, bool &ou
         const TEString &key = keyTok.lexeme;
 
         if (key == "Public" || key == "Protected" || key == "Private" || key == "Static" ||
-            keyTok.type == TScriptTokenType::PublicKw || keyTok.type == TScriptTokenType::ProtectedKw ||
-            keyTok.type == TScriptTokenType::PrivateKw || keyTok.type == TScriptTokenType::StaticKw)
+            keyTok.type == TScriptTokenType::PublicKw || keyTok.type == TScriptTokenType::StaticKw)
         {
             SetError("syntax error: '" + key +
                      "' is inferred from TScript declaration syntax and cannot be specified in #[...]");
@@ -583,22 +586,18 @@ bool TScriptParser::ParseFunctionSpecAttribute(TEFunctionSpec &outSpec, bool &ou
     return !HasError();
 }
 
-StmtNode TScriptParser::ParseMemberDecl(ScriptAccessModifier currentAccess)
+StmtNode TScriptParser::ParseMemberDecl()
 {
     if (Match(TScriptTokenType::PublicKw))
     {
         Match(TScriptTokenType::Colon);
-        return CreateRef<AccessModifierNode>(ScriptAccessModifier::Public);
+        return nullptr;
     }
-    if (Match(TScriptTokenType::PrivateKw))
+    if (Check(TScriptTokenType::Identifier) && (Peek().lexeme == "private" || Peek().lexeme == "protected"))
     {
-        Match(TScriptTokenType::Colon);
-        return CreateRef<AccessModifierNode>(ScriptAccessModifier::Private);
-    }
-    if (Match(TScriptTokenType::ProtectedKw))
-    {
-        Match(TScriptTokenType::Colon);
-        return CreateRef<AccessModifierNode>(ScriptAccessModifier::Protected);
+        SetError("Access modifiers 'private:' and 'protected:' are not allowed in True-ECS TScript",
+                 "Reflected TScript members are public data; use function Local Variables for internal state");
+        return nullptr;
     }
 
     bool hasFuncAttr = false;
@@ -614,7 +613,7 @@ StmtNode TScriptParser::ParseMemberDecl(ScriptAccessModifier currentAccess)
 
     const bool isStatic = Match(TScriptTokenType::StaticKw);
 
-    if (Check(TScriptTokenType::TRegisterPropertyKw))
+    if (Check(TScriptTokenType::TEPropertyKw))
     {
         if (hasFuncAttr)
         {
@@ -632,15 +631,9 @@ StmtNode TScriptParser::ParseMemberDecl(ScriptAccessModifier currentAccess)
         if (fn && fn->type == ASTNodeType::EventFunc)
         {
             auto evt = StaticCastRef<EventFuncNode>(fn);
-            evt->access.modifier = currentAccess;
             evt->isStatic = isStatic;
             evt->spec = funcSpec;
-            TEAccessLevel acc = TEAccessLevel::Public;
-            if (currentAccess == ScriptAccessModifier::Protected)
-                acc = TEAccessLevel::Protected;
-            else if (currentAccess == ScriptAccessModifier::Private)
-                acc = TEAccessLevel::Private;
-            TEMemberModifiers mods(acc, isStatic);
+            TEMemberModifiers mods = TEMemberModifiers::Public(isStatic);
             TEString err;
             if (explicitRel && !funcSpec.Net.HasCallWire())
                 SetError("syntax error: Reliable/Unreliable requires an RPC Call Wire (Server, Client, or Multicast)");
@@ -666,8 +659,8 @@ StmtNode TScriptParser::ParseMemberDecl(ScriptAccessModifier currentAccess)
         m_Current + 2 < m_Tokens.size() && m_Tokens[m_Current + 1].type == TScriptTokenType::Identifier &&
         m_Tokens[m_Current + 2].type == TScriptTokenType::LParen)
     {
-        Advance(); // Consume return type token
-        return finishFunc(ParseEventFunc());
+        TEString retType = Advance().lexeme;
+        return finishFunc(ParseEventFunc(retType));
     }
 
     if (hasFuncAttr)
@@ -709,8 +702,8 @@ StmtNode TScriptParser::ParseMemberDecl(ScriptAccessModifier currentAccess)
 
 StmtNode TScriptParser::ParsePropertyDecl()
 {
-    Consume(TScriptTokenType::TRegisterPropertyKw, "Expected T_REGISTER_PROPERTY");
-    Consume(TScriptTokenType::LParen, "Expected '(' after T_REGISTER_PROPERTY");
+    Consume(TScriptTokenType::TEPropertyKw, "Expected TE_PROPERTY");
+    Consume(TScriptTokenType::LParen, "Expected '(' after TE_PROPERTY");
 
     TScriptToken typeTok = Advance();
     Consume(TScriptTokenType::Comma, "Expected ','");
@@ -759,7 +752,7 @@ StmtNode TScriptParser::ParseVarDecl()
     return CreateRef<VarDeclNode>(typeTok.lexeme, nameTok.lexeme, init);
 }
 
-StmtNode TScriptParser::ParseEventFunc()
+StmtNode TScriptParser::ParseEventFunc(TEString returnType)
 {
     TScriptToken nameTok = Advance();
     TEArray<ScriptParam> params;
@@ -796,11 +789,23 @@ StmtNode TScriptParser::ParseEventFunc()
     Consume(TScriptTokenType::RParen, "Expected ')'");
 
     TERef<BlockNode> body = ParseBlock();
-    return CreateRef<EventFuncNode>(nameTok.lexeme, params, body);
+    return CreateRef<EventFuncNode>(nameTok.lexeme, params, body, returnType);
 }
 
 TERef<BlockNode> TScriptParser::ParseBlock()
 {
+    if (m_ParseDepth >= kMaxParseDepth)
+    {
+        SetError("Block nesting depth exceeded", "Flatten deeply nested blocks or move logic into helper functions");
+        return CreateRef<BlockNode>(TEArray<StmtNode>{});
+    }
+    struct ParseDepthGuard
+    {
+        int &D;
+        explicit ParseDepthGuard(int &d) : D(d) { ++D; }
+        ~ParseDepthGuard() { --D; }
+    } depthGuard(m_ParseDepth);
+
     SkipNewlinesAndSemicolons();
     Consume(TScriptTokenType::LBrace, "Expected '{' to start block");
     SkipNewlinesAndSemicolons();
@@ -834,29 +839,37 @@ TERef<BlockNode> TScriptParser::ParseBlockOrStatement()
 
 StmtNode TScriptParser::ParseStatement()
 {
+    const int32_t startLine = Peek().line;
+    StmtNode stmt;
     if (Check(TScriptTokenType::If))
-        return ParseIfStatement();
-    if (Check(TScriptTokenType::Switch))
-        return ParseSwitchStatement();
-    if (Check(TScriptTokenType::Break))
-        return ParseBreakStatement();
-    if (Check(TScriptTokenType::Parallel))
-        return ParseParallelStatement();
-    if (Check(TScriptTokenType::While))
-        return ParseWhileStatement();
-    if (Check(TScriptTokenType::For))
-        return ParseForStatement();
-    if (Check(TScriptTokenType::Return))
-        return ParseReturnStatement();
-    if (Check(TScriptTokenType::LBrace))
-        return ParseBlock();
-    if (Check(TScriptTokenType::Var) || Check(TScriptTokenType::FloatKw) || Check(TScriptTokenType::IntKw) ||
-        Check(TScriptTokenType::StringKw) || Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw))
+        stmt = ParseIfStatement();
+    else if (Check(TScriptTokenType::Switch))
+        stmt = ParseSwitchStatement();
+    else if (Check(TScriptTokenType::Break))
+        stmt = ParseBreakStatement();
+    else if (Check(TScriptTokenType::Parallel))
+        stmt = ParseParallelStatement();
+    else if (Check(TScriptTokenType::While))
+        stmt = ParseWhileStatement();
+    else if (Check(TScriptTokenType::For))
+        stmt = ParseForStatement();
+    else if (Check(TScriptTokenType::Return))
+        stmt = ParseReturnStatement();
+    else if (Check(TScriptTokenType::LBrace))
+        stmt = ParseBlock();
+    else if (Check(TScriptTokenType::Var) || Check(TScriptTokenType::FloatKw) || Check(TScriptTokenType::IntKw) ||
+             Check(TScriptTokenType::StringKw) || Check(TScriptTokenType::BoolKw) || Check(TScriptTokenType::Vec2Kw))
     {
-        return ParseVarDecl();
+        stmt = ParseVarDecl();
+    }
+    else
+    {
+        stmt = ParseExpressionStatement();
     }
 
-    return ParseExpressionStatement();
+    if (stmt && stmt->line <= 0)
+        stmt->line = startLine;
+    return stmt;
 }
 
 StmtNode TScriptParser::ParseIfStatement()
@@ -898,7 +911,7 @@ static TEString MakeCaseLiteralKey(const ExprNode &expr)
         case EScriptValueType::Number:
             return "N:" + TEString::FromDouble(lit->value.numberVal);
         case EScriptValueType::String:
-            return "S:" + lit->value.stringVal;
+            return "S:" + lit->value.AsStringRef();
         case EScriptValueType::Bool:
             return lit->value.boolVal ? "B:1" : "B:0";
         case EScriptValueType::Nil:
@@ -1145,11 +1158,31 @@ StmtNode TScriptParser::ParseExpressionStatement()
     return expr;
 }
 
-ExprNode TScriptParser::ParseExpression() { return ParseAssignment(); }
+ExprNode TScriptParser::ParseExpression()
+{
+    if (HasError())
+        return CreateRef<LiteralNode>(TScriptValue::Nil());
+    if (m_ParseDepth >= kMaxParseDepth)
+    {
+        SetError("Expression nesting depth exceeded", "Simplify deeply nested parentheses or expressions");
+        return CreateRef<LiteralNode>(TScriptValue::Nil());
+    }
+    struct ParseDepthGuard
+    {
+        int &D;
+        explicit ParseDepthGuard(int &d) : D(d) { ++D; }
+        ~ParseDepthGuard() { --D; }
+    } depthGuard(m_ParseDepth);
+    return ParseAssignment();
+}
 
 ExprNode TScriptParser::ParseAssignment()
 {
     ExprNode expr = ParseLogicOr();
+    if (!expr)
+        return CreateRef<LiteralNode>(TScriptValue::Nil());
+    if (HasError())
+        return expr;
 
     if (MatchAny({TScriptTokenType::Assign, TScriptTokenType::PlusEq, TScriptTokenType::MinusEq,
                   TScriptTokenType::StarEq, TScriptTokenType::SlashEq}))
@@ -1370,6 +1403,8 @@ ExprNode TScriptParser::ParsePrimary()
         return expr;
     }
 
+    if (HasError())
+        return CreateRef<LiteralNode>(TScriptValue::Nil());
     m_Error = "Unexpected token '" + Peek().lexeme + "'";
     return CreateRef<LiteralNode>(TScriptValue::Nil());
 }

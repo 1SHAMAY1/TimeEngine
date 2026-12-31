@@ -35,11 +35,9 @@ enum class TScriptTokenType
     Or,
     Not,
     PublicKw,
-    PrivateKw,
-    ProtectedKw,
     StaticKw,
     ClassKw,
-    TRegisterPropertyKw,
+    TEPropertyKw,
 
     // Events
     OnReady,

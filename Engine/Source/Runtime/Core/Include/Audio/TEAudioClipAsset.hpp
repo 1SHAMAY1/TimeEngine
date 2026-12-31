@@ -21,6 +21,18 @@ struct TE_API TEAudioClipAsset
     uint32 SampleRate = 44100;
     TE_PROPERTY(DisplayName = "Channels")
     uint32 Channels = 2;
+    TE_PROPERTY(DisplayName = "Volume", ClampMin = "0.0", ClampMax = "2.0")
+    float32 Volume = 1.0f;
+    TE_PROPERTY(DisplayName = "Pitch", ClampMin = "0.2", ClampMax = "3.0")
+    float32 Pitch = 1.0f;
+    TE_PROPERTY(DisplayName = "Loop")
+    bool Loop = false;
+    TE_PROPERTY(DisplayName = "Spatial")
+    bool Spatial = false;
+    TE_PROPERTY(DisplayName = "Stream")
+    bool Stream = false;
+    TE_PROPERTY(DisplayName = "Normalize")
+    bool Normalize = false;
 
     AudioClipHandle ClipHandle = InvalidAudioClip;
 

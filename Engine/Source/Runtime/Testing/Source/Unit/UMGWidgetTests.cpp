@@ -1,16 +1,29 @@
 #include "PreRequisites.h"
 #include "UIAnchor.hpp"
-#include "UIWidget.hpp"
-#include "UIWidgetRegistry.hpp"
 #include "UIAsset.hpp"
 #include "ViewModelAsset.hpp"
-#include "TEViewModel.hpp"
+#include "EntityManager.hpp"
+#include "TagComponent.hpp"
+#include "TransformComponent.hpp"
+#include "UI/UIComponents.hpp"
+#include "UI/UISystems.hpp"
 #include "Reflection/TEReflection.hpp"
-#include "Widgets/UIContainers.hpp"
-#include "Widgets/UICoreWidgets.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
+
+static EntityID FindEntityByTag(EntityManager &em, const TEString &tag)
+{
+    EntityID found = 0;
+    ComponentQuery<TagComponent> query(em);
+    query.ForEach(
+        [&](EntityID id, TagComponent &tc)
+        {
+            if (found == 0 && tc.Tag == tag)
+                found = id;
+        });
+    return found;
+}
 
 TE_TEST_CASE(UMGWidgetSuite, UMG_AnchorAndLayoutMath)
 {
@@ -32,8 +45,8 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_AnchorAndLayoutMath)
     slotCenter.Offsets = UIMargin(0.0f, 0.0f, 200.0f, 100.0f);
     slotCenter.Alignment = TEVector2(0.5f, 0.5f);
     TEVector4 rectC = slotCenter.ResolveRect(parentSize);
-    TE_CHECK_EQ(rectC.x, 300.0f); // 800 * 0.5 - 200 * 0.5 = 300
-    TE_CHECK_EQ(rectC.y, 250.0f); // 600 * 0.5 - 100 * 0.5 = 250
+    TE_CHECK_EQ(rectC.x, 300.0f);
+    TE_CHECK_EQ(rectC.y, 250.0f);
     TE_CHECK_EQ(rectC.z, 200.0f);
     TE_CHECK_EQ(rectC.w, 100.0f);
 
@@ -45,89 +58,91 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_AnchorAndLayoutMath)
     TEVector4 rectS = slotStretch.ResolveRect(parentSize);
     TE_CHECK_EQ(rectS.x, 10.0f);
     TE_CHECK_EQ(rectS.y, 10.0f);
-    TE_CHECK_EQ(rectS.z, 780.0f); // 800 - 10 - 10 = 780
-    TE_CHECK_EQ(rectS.w, 580.0f); // 600 - 10 - 10 = 580
+    TE_CHECK_EQ(rectS.z, 780.0f);
+    TE_CHECK_EQ(rectS.w, 580.0f);
 }
 
-TE_TEST_CASE(UMGWidgetSuite, UMG_CommonUIActivationAndModalStack)
+TE_TEST_CASE(UMGWidgetSuite, UMG_PureECSModalScreenStack)
 {
-    auto root = CreateRef<UIWidget>("RootWidget");
-    TE_CHECK(!root->IsActivated());
+    EntityManager em;
+    const EntityID host = em.CreateEntity();
+    auto *hostCanvas = em.AddComponent<HUDCanvasComponent>(host);
+    TE_CHECK(hostCanvas != nullptr);
 
-    // Activation Lifecycle
-    root->Activate();
-    TE_CHECK(root->IsActivated());
+    const EntityID modal1 = em.CreateEntity();
+    em.AddComponent<HUDCanvasComponent>(modal1)->IsModal = true;
+    em.AddComponent<HUDRectComponent>(modal1)->Visible = false;
 
-    // Screen Stack
-    auto modal1 = CreateRef<UIWidget>("PauseMenu");
-    auto modal2 = CreateRef<UIWidget>("SettingsMenu");
+    const EntityID modal2 = em.CreateEntity();
+    em.AddComponent<HUDCanvasComponent>(modal2)->IsModal = true;
+    em.AddComponent<HUDRectComponent>(modal2)->Visible = false;
 
-    root->PushScreen(modal1);
-    TE_CHECK_EQ(root->GetScreenStackDepth(), 1u);
-    TE_CHECK_EQ(root->GetActiveScreen(), modal1);
-    TE_CHECK(modal1->IsActivated());
+    UINavSystem::PushScreen(em, host, modal1);
+    TE_CHECK_EQ(UINavSystem::GetScreenStackDepth(em, host), 1u);
+    TE_CHECK_EQ(UINavSystem::GetActiveScreen(em, host), modal1);
+    TE_CHECK(em.GetComponent<HUDRectComponent>(modal1)->Visible);
 
-    root->PushScreen(modal2);
-    TE_CHECK_EQ(root->GetScreenStackDepth(), 2u);
-    TE_CHECK_EQ(root->GetActiveScreen(), modal2);
-    TE_CHECK(modal2->IsActivated());
+    UINavSystem::PushScreen(em, host, modal2);
+    TE_CHECK_EQ(UINavSystem::GetScreenStackDepth(em, host), 2u);
+    TE_CHECK_EQ(UINavSystem::GetActiveScreen(em, host), modal2);
+    TE_CHECK(!em.GetComponent<HUDRectComponent>(modal1)->Visible);
+    TE_CHECK(em.GetComponent<HUDRectComponent>(modal2)->Visible);
 
-    // Pop top screen
-    root->PopScreen();
-    TE_CHECK_EQ(root->GetScreenStackDepth(), 1u);
-    TE_CHECK_EQ(root->GetActiveScreen(), modal1);
+    // Pop top screen restores modal1
+    TE_CHECK_EQ(UINavSystem::PopScreen(em, host), modal2);
+    TE_CHECK_EQ(UINavSystem::GetScreenStackDepth(em, host), 1u);
+    TE_CHECK_EQ(UINavSystem::GetActiveScreen(em, host), modal1);
+    TE_CHECK(em.GetComponent<HUDRectComponent>(modal1)->Visible);
+    TE_CHECK(!em.GetComponent<HUDRectComponent>(modal2)->Visible);
 
-    root->PopScreen();
-    TE_CHECK_EQ(root->GetScreenStackDepth(), 0u);
-    TE_CHECK_EQ(root->GetActiveScreen(), nullptr);
-
-    root->Deactivate();
-    TE_CHECK(!root->IsActivated());
+    TE_CHECK_EQ(UINavSystem::PopScreen(em, host), modal1);
+    TE_CHECK_EQ(UINavSystem::GetScreenStackDepth(em, host), 0u);
+    TE_CHECK_EQ(UINavSystem::GetActiveScreen(em, host), 0ull);
 }
 
-TE_TEST_CASE(UMGWidgetSuite, UMG_StackBoxAndHierarchySearch)
+TE_TEST_CASE(UMGWidgetSuite, UMG_DecentralizedNodeSpawnerRegistry)
 {
-    auto root = CreateRef<UIBorder>();
-    auto stack = CreateRef<UIStackBox>(EUIStackOrientation::Vertical, 8.0f, "MainStack");
-    auto btn1 = CreateRef<UIButton>("Play", TEVector2(100, 30), "BtnPlay");
-    auto btn2 = CreateRef<UIButton>("Options", TEVector2(100, 30), "BtnOptions");
-
-    stack->AddChild(btn1);
-    stack->AddChild(btn2);
-    root->AddChild(stack);
-
-    // Test Recursive FindWidget
-    auto foundPlay = root->FindWidget("BtnPlay");
-    TE_CHECK(foundPlay != nullptr);
-    TE_CHECK_EQ(foundPlay->GetID(), "BtnPlay");
-
-    auto foundOptions = root->FindWidget("BtnOptions");
-    TE_CHECK(foundOptions != nullptr);
-    TE_CHECK_EQ(foundOptions->GetID(), "BtnOptions");
-
-    auto foundNonExistent = root->FindWidget("DoesNotExist");
-    TE_CHECK(foundNonExistent == nullptr);
-
-    // Test TScript Binding and Event Hook
-    btn1->SetTScriptBinding("Scripts/UI/MenuController.teasset");
-    TE_CHECK_EQ(btn1->GetTScriptBinding(), "Scripts/UI/MenuController.teasset");
-}
-
-TE_TEST_CASE(UMGWidgetSuite, UMG_WidgetRegistryAllRegistered)
-{
-    auto &reg = UIWidgetRegistry::Get();
-    const auto &all = reg.GetAll();
-    TE_CHECK(all.Num() >= 20u);
-
-    const char *expected[] = {"UIButton",    "UIText",        "UIImage",     "UICanvasPanel", "UIGridPanel",
-                              "UISpacer",    "UIBorder",      "UIScrollBox", "UIStackBox",    "UISizeBox",
-                              "UISlider",    "UICheckBox",    "UIComboBox",  "UITextBox",     "UIToggleSwitch",
-                              "UISearchBar", "UIProgressBar", "UITileView",  "UITreeView",    "UICodeEdit"};
-    for (const char *name : expected)
+    const char *builtIns[] = {"UIBorder", "UIImage", "UIText", "UIButton", "UIProgressBar", "UISlider", "UICanvasPanel"};
+    for (const char *name : builtIns)
     {
-        auto w = reg.Create(name, TEString("Test_") + name);
-        TE_CHECK(w != nullptr);
+        TE_CHECK(UIAssetNodeSpawnerRegistry::Has(name));
     }
+
+    // Plugin-style custom UI node type registration with zero Engine hardcoding
+    bool customInvoked = false;
+    UIAssetNodeSpawnerRegistry::Register(
+        "PluginCustomRadar",
+        [&](EntityManager &em, uint64_t entity, const UIWidgetNodeDef &def)
+        {
+            customInvoked = true;
+            auto *g = em.AddComponent<HUDGaugeComponent>(entity);
+            g->Kind = EUIGaugeKind::RadialArc;
+            g->Value = def.Value;
+        });
+
+    TE_CHECK(UIAssetNodeSpawnerRegistry::Has("PluginCustomRadar"));
+    EntityManager em;
+    UIAsset asset("CustomTest");
+    UIWidgetNodeDef node;
+    node.Type = "PluginCustomRadar";
+    node.ID = "RadarNode";
+    node.Value = 0.42f;
+    node.ParentIndex = -1;
+    asset.AddNode(node);
+
+    const EntityID root = asset.SpawnIntoECS(em);
+    TE_CHECK(root != 0);
+    TE_CHECK(customInvoked);
+    auto *gauge = em.GetComponent<HUDGaugeComponent>(root);
+    TE_CHECK(gauge != nullptr);
+    if (gauge)
+    {
+        TE_CHECK(gauge->Kind == EUIGaugeKind::RadialArc);
+        TE_CHECK(Abs(gauge->Value - 0.42f) < 0.001f);
+    }
+
+    TE_CHECK(UIAssetNodeSpawnerRegistry::Unregister("PluginCustomRadar"));
+    TE_CHECK(!UIAssetNodeSpawnerRegistry::Has("PluginCustomRadar"));
 }
 
 TE_TEST_CASE(UMGWidgetSuite, UMG_UIAssetPaddingAndCanvasSlotRoundTrip)
@@ -184,7 +199,6 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_ComposableSubWidgetOverridesAndCycleGuard)
     TEString childPath = "Artifacts/Temp_Test_HealthBar.teasset";
     TEString parentPath = "Artifacts/Temp_Test_PlayerHUD.teasset";
 
-    // Child CDO: HealthBar.teasset with exposed variable Label = "CDO_Default"
     UIAsset healthBar("HealthBar");
     UIAssetVariableDef varDef;
     varDef.Name = "Label";
@@ -195,11 +209,13 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_ComposableSubWidgetOverridesAndCycleGuard)
     hbRoot.Type = "UIText";
     hbRoot.ID = "HealthLabel";
     hbRoot.ParentIndex = -1;
-    hbRoot.Bindings.Add({"Text", "Label", false});
+    UIBindingEntry b;
+    b.TargetProperty = "Text";
+    b.SourceField = "Label";
+    hbRoot.Bindings.Add(b);
     healthBar.AddNode(hbRoot);
     TE_CHECK(healthBar.SaveToFile(childPath));
 
-    // Parent: PlayerHUD.teasset embeds HealthBar.teasset with instance override Label = "Override_99"
     UIAsset hud("PlayerHUD");
     UIWidgetNodeDef hudRoot;
     hudRoot.Type = "UIBorder";
@@ -219,13 +235,14 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_ComposableSubWidgetOverridesAndCycleGuard)
     hud.AddNode(subNode);
     TE_CHECK(hud.SaveToFile(parentPath));
 
-    // Instantiate parent and verify override took effect without mutating child CDO on disk
-    auto tree = hud.InstantiateWidgetTree();
-    TE_CHECK(tree != nullptr);
-    auto labelWidget = tree->FindWidget("HealthLabel");
-    TE_CHECK(labelWidget != nullptr);
-    if (auto *vm = labelWidget->GetViewModel().get())
-        TE_CHECK_EQ(vm->GetFieldValue("Label").ToString(), "Override_99");
+    EntityManager em;
+    const EntityID rootEnt = hud.SpawnIntoECS(em);
+    TE_CHECK(rootEnt != 0);
+
+    const EntityID labelEnt = FindEntityByTag(em, "HealthLabel");
+    TE_CHECK(labelEnt != 0);
+    if (auto *txt = em.GetComponent<HUDTextComponent>(labelEnt))
+        TE_CHECK_EQ(txt->Text, "Override_99");
 
     // Child CDO on disk must remain untouched
     UIAsset verifyCDO;
@@ -233,7 +250,7 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_ComposableSubWidgetOverridesAndCycleGuard)
     TE_CHECK_EQ(verifyCDO.GetVariables().Num(), 1u);
     TE_CHECK_EQ(verifyCDO.GetVariables()[0].Value.ToString(), "CDO_Default");
 
-    // Cycle guard: self-referencing asset must terminate cleanly
+    // Cycle guard: self-referencing asset must terminate cleanly with placeholder entity
     TESet<TEString> visited;
     visited.Add(childPath);
     UIWidgetNodeDef cycleNode;
@@ -243,158 +260,184 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_ComposableSubWidgetOverridesAndCycleGuard)
     cycleNode.SubWidgetAssetPath = childPath;
     UIAsset cyclic("Cyclic");
     cyclic.AddNode(cycleNode);
-    auto cycleTree = cyclic.InstantiateWidgetTree(0, &visited);
-    TE_CHECK(cycleTree != nullptr);
+    const EntityID cycleEnt = cyclic.SpawnIntoECS(em, 0, 0, &visited);
+    TE_CHECK(cycleEnt != 0);
+
+    UIAsset::DespawnFromECS(em, rootEnt);
+    TE_CHECK(!em.IsValid(rootEnt));
+    TE_CHECK(!em.IsValid(labelEnt));
 
     TEFileSystem::Remove(childPath);
     TEFileSystem::Remove(parentPath);
 }
 
-TE_TEST_CASE(UMGWidgetSuite, UMG_ViewModelListenUpdateBroadcastAPI)
+TE_TEST_CASE(UMGWidgetSuite, UMG_HUDDataStoreSoADirtyMaskAndVersionSkip)
 {
-    auto vm = CreateRef<TEViewModel>();
-    int singleCount = 0;
-    double lastHealth = 0.0;
-    uint64_t hSingle = vm->Listen("Health",
-                                  [&](const TScriptValue &val)
-                                  {
-                                      singleCount++;
-                                      lastHealth = val.AsNumber();
-                                  });
+    HUDDataStoreComponent store;
+    store.StoreName = "Player";
+    TE_CHECK(!store.IsDirty());
+    TE_CHECK_EQ(store.Version, 0ull);
 
-    int allCount = 0;
-    TEString lastField;
-    uint64_t hAll = vm->ListenAll(
-        [&](const TEString &f, const TScriptValue &)
-        {
-            allCount++;
-            lastField = f;
-        });
+    store.SetFloat("Health", 100.0f);
+    TE_CHECK(store.IsDirty());
+    TE_CHECK_EQ(store.Version, 1ull);
+    TE_CHECK(store.DirtyMask.TestBit(0));
 
-    TE_CHECK(vm->UpdateField("Health", TScriptValue::Number(100.0)));
-    TE_CHECK_EQ(singleCount, 1);
-    TE_CHECK_EQ(allCount, 1);
-    TE_CHECK_EQ(lastHealth, 100.0);
-    TE_CHECK_EQ(lastField, "Health");
+    // Identical write must NOT bump Version or re-dirty slot
+    store.ClearDirty();
+    TE_CHECK(!store.IsDirty());
+    store.SetFloat("Health", 100.0f);
+    TE_CHECK(!store.IsDirty());
+    TE_CHECK_EQ(store.Version, 1ull);
 
-    // Duplicate value must NOT fire notification
-    TE_CHECK(!vm->UpdateField("Health", TScriptValue::Number(100.0)));
-    TE_CHECK_EQ(singleCount, 1);
-
-    // Deferred batched update with TEInlineBitset
-    TE_CHECK(vm->UpdateField("Health", TScriptValue::Number(60.0), false));
-    TE_CHECK(vm->HasDirtyFields());
-    TE_CHECK_EQ(singleCount, 1);
-    vm->FlushNotifications();
-    TE_CHECK(!vm->HasDirtyFields());
-    TE_CHECK_EQ(singleCount, 2);
-    TE_CHECK_EQ(lastHealth, 60.0);
-
-    // Explicit BroadcastFieldChanged + BroadcastAll
-    vm->BroadcastFieldChanged("Health");
-    TE_CHECK_EQ(singleCount, 3);
-    vm->BroadcastAll();
-    TE_CHECK_EQ(singleCount, 4);
-
-    // Unlisten stops further callbacks
-    vm->Unlisten(hSingle);
-    vm->Unlisten(hAll);
-    vm->SetFieldValue("Health", TScriptValue::Number(25.0));
-    TE_CHECK_EQ(singleCount, 4);
-    TE_CHECK_EQ(allCount, 4);
+    // Mutating value bumps Version & sets exact slot bit
+    store.SetFloat("Health", 60.0f);
+    TE_CHECK(store.IsDirty());
+    TE_CHECK_EQ(store.Version, 2ull);
+    const HUDDataValue *val = store.GetValue("Health");
+    TE_CHECK(val != nullptr);
+    if (val)
+        TE_CHECK(Abs(val->AsFloat() - 60.0f) < 0.001f);
 }
 
-TE_TEST_CASE(UMGWidgetSuite, UMG_ViewModelLiveBindingUpdatesChildren)
+TE_TEST_CASE(UMGWidgetSuite, UMG_CachedReflectedECSBindingAndAllOps)
 {
-    auto root = CreateRef<UIBorder>(TEOption<TEVector4>(), TEOption<TEVector4>(), TEOption<float>(), "Root");
-    auto hpText = CreateRef<UIText>("HPText");
-    auto hpBar = CreateRef<UIProgressBar>("HPBar");
+    EntityManager em;
 
-    UIBindingEntry textBind;
-    textBind.TargetProperty = "Text";
-    textBind.SourceField = "Health";
-    textBind.Op = EUIBindingOp::FormatText;
-    textBind.FormatParam = "{0} HP";
-    hpText->AddBinding(textBind);
+    // Source entity with reflected HUDGaugeComponent (Value = 80.0f)
+    const EntityID srcEnt = em.CreateEntity();
+    auto *srcGauge = em.AddComponent<HUDGaugeComponent>(srcEnt);
+    srcGauge->Value = 80.0f;
 
-    UIBindingEntry barBind;
-    barBind.TargetProperty = "Percent";
-    barBind.SourceField = "Health";
-    barBind.Op = EUIBindingOp::Normalize;
-    barBind.ParamA = 100.0f;
-    hpBar->AddBinding(barBind);
+    // Target 1: HUDTextComponent bound directly via reflected offset to srcGauge->Value with FormatText
+    const EntityID textEnt = em.CreateEntity();
+    em.AddComponent<HUDTextComponent>(textEnt);
+    auto *tBind = em.AddComponent<HUDBindingComponent>(textEnt);
+    tBind->SourceEntity = srcEnt;
+    tBind->SourceComponent = "HUDGaugeComponent";
+    tBind->SourceField = "Value";
+    tBind->TargetProperty = "Text";
+    tBind->Op = EUIBindingOp::FormatText;
+    tBind->FormatPattern = "{0} HP";
 
-    UIBindingEntry visBind;
-    visBind.TargetProperty = "Visible";
-    visBind.SourceField = "IsAlive";
-    visBind.Op = EUIBindingOp::BoolToVisible;
-    hpBar->AddBinding(visBind);
+    // Target 2: HUDGaugeComponent bound via Normalize (/ 100.0f) + reflected generic target
+    const EntityID barEnt = em.CreateEntity();
+    em.AddComponent<HUDGaugeComponent>(barEnt);
+    auto *bList = em.AddComponent<HUDBindingListComponent>(barEnt);
 
-    root->AddChild(hpText);
-    root->AddChild(hpBar);
+    HUDBindingComponent normBind;
+    normBind.SourceEntity = srcEnt;
+    normBind.SourceComponent = "HUDGaugeComponent";
+    normBind.SourceField = "Value";
+    normBind.TargetProperty = "Value";
+    normBind.Op = EUIBindingOp::Normalize;
+    normBind.ParamA = 100.0f;
+    bList->Bindings.Add(normBind);
 
-    auto vm = CreateRef<TEViewModel>();
-    vm->SetFieldValue("Health", TScriptValue::Number(80.0), false);
-    vm->SetFieldValue("IsAlive", TScriptValue::Bool(true), false);
-    root->SetViewModel(vm);
+    HUDBindingComponent genericBind;
+    genericBind.SourceEntity = srcEnt;
+    genericBind.SourceComponent = "HUDGaugeComponent";
+    genericBind.SourceField = "Value";
+    genericBind.TargetProperty = "HUDGaugeComponent.Max";
+    genericBind.Op = EUIBindingOp::ScaleOffset;
+    genericBind.ParamA = 2.0f;
+    genericBind.ParamB = 5.0f;
+    bList->Bindings.Add(genericBind);
 
-    // Initial sync
-    TE_CHECK_EQ(hpText->GetText(), "80 HP");
-    TE_CHECK(Abs(hpBar->GetPercent() - 0.8f) < 0.001f);
-    TE_CHECK(hpBar->IsVisible());
+    // Fetch stable pointers after all archetype transitions have completed
+    auto *txt = em.GetComponent<HUDTextComponent>(textEnt);
+    auto *barGauge = em.GetComponent<HUDGaugeComponent>(barEnt);
+    TE_CHECK(txt != nullptr);
+    TE_CHECK(barGauge != nullptr);
 
-    // Live push AFTER instantiation MUST propagate from root to children
-    vm->SetFieldValue("Health", TScriptValue::Number(35.0));
-    TE_CHECK_EQ(hpText->GetText(), "35 HP");
-    TE_CHECK(Abs(hpBar->GetPercent() - 0.35f) < 0.001f);
+    // First tick resolves cached offset once and updates targets
+    UIBindingSystem::Update(em);
+    tBind = em.GetComponent<HUDBindingComponent>(textEnt);
+    bList = em.GetComponent<HUDBindingListComponent>(barEnt);
+    TE_CHECK(bList != nullptr);
+    TE_CHECK_EQ(bList->Bindings.Num(), 2u);
+    TE_CHECK_EQ(static_cast<int>(bList->Bindings[0].CachedSourceKind),
+                static_cast<int>(EHUDSourceKind::ReflectedComponent));
+    TE_CHECK_EQ(static_cast<int>(bList->Bindings[0].CachedTargetKind), static_cast<int>(EHUDTargetKind::Value));
+    TE_CHECK_EQ(static_cast<int>(bList->Bindings[1].CachedTargetKind),
+                static_cast<int>(EHUDTargetKind::ReflectedGeneric));
+    TE_CHECK(tBind->CachedSourceKind == EHUDSourceKind::ReflectedComponent);
+    TE_CHECK(tBind->HasCachedValue);
+    TE_CHECK(txt->Text.StartsWith("80"));
+    TE_CHECK(txt->Text.EndsWith(" HP"));
+    TE_CHECK_EQ(barGauge->Value, 0.8f);
+    TE_CHECK_EQ(barGauge->Max, 165.0f);
 
-    vm->SetFieldValue("IsAlive", TScriptValue::Bool(false));
-    TE_CHECK(!hpBar->IsVisible());
-}
+    // Steady-state unchanged tick: modify target manually, verify unchanged hash skips overwrite (0-alloc fast path)
+    txt->Text = "SentinelUnchanged";
+    UIBindingSystem::Update(em);
+    TE_CHECK_EQ(txt->Text, "SentinelUnchanged");
 
-TE_TEST_CASE(UMGWidgetSuite, UMG_NamedMultiViewModelsAndOps)
-{
-    auto root = CreateRef<UIBorder>(TEOption<TEVector4>(), TEOption<TEVector4>(), TEOption<float>(), "HUD");
-    auto coinsTxt = CreateRef<UIText>("CoinsTxt");
-    UIBindingEntry bCoins;
-    bCoins.TargetProperty = "Text";
-    bCoins.SourceField = "Player.Coins";
-    bCoins.Op = EUIBindingOp::FormatText;
-    bCoins.FormatParam = "{0}G";
-    coinsTxt->AddBinding(bCoins);
-    root->AddChild(coinsTxt);
-
-    auto playerVM = CreateRef<TEViewModel>();
-    playerVM->SetFieldValue("Coins", TScriptValue::Number(120.0), false);
-    root->BindViewModel("Player", playerVM);
-    TE_CHECK_EQ(coinsTxt->GetText(), "120G");
-
-    playerVM->SetFieldValue("Coins", TScriptValue::Number(250.0));
-    TE_CHECK_EQ(coinsTxt->GetText(), "250G");
+    // Mutate reflected ECS field directly -> next tick propagates immediately via cached offset
+    srcGauge = em.GetComponent<HUDGaugeComponent>(srcEnt);
+    srcGauge->Value = 35.0f;
+    UIBindingSystem::Update(em);
+    TE_CHECK(txt->Text.StartsWith("35"));
+    TE_CHECK(Abs(barGauge->Value - 0.35f) < 0.001f);
+    TE_CHECK(Abs(barGauge->Max - 75.0f) < 0.001f);
 
     // Verify all EUIBindingOp conversions
-    UIBindingEntry opInv;
+    HUDBindingComponent opInv;
     opInv.Op = EUIBindingOp::InvertBool;
-    TE_CHECK(!UIWidget::ApplyBindingOp(opInv, TScriptValue::Bool(true)).AsBool());
+    TE_CHECK(!UIBindingSystem::ApplyBindingOp(opInv, HUDDataValue::FromBool(true)).AsBool());
 
-    UIBindingEntry opNeg;
+    HUDBindingComponent opNeg;
     opNeg.Op = EUIBindingOp::Negate;
-    TE_CHECK_EQ(UIWidget::ApplyBindingOp(opNeg, TScriptValue::Number(12.0)).AsNumber(), -12.0);
+    TE_CHECK(Abs(UIBindingSystem::ApplyBindingOp(opNeg, HUDDataValue::FromFloat(12.0f)).AsFloat() + 12.0f) < 0.001f);
 
-    UIBindingEntry opScale;
+    HUDBindingComponent opScale;
     opScale.Op = EUIBindingOp::ScaleOffset;
     opScale.ParamA = 2.0f;
     opScale.ParamB = 5.0f;
-    TE_CHECK_EQ(UIWidget::ApplyBindingOp(opScale, TScriptValue::Number(10.0)).AsNumber(), 25.0);
+    TE_CHECK(Abs(UIBindingSystem::ApplyBindingOp(opScale, HUDDataValue::FromFloat(10.0f)).AsFloat() - 25.0f) < 0.001f);
 
-    UIBindingEntry opClamp;
+    HUDBindingComponent opClamp;
     opClamp.Op = EUIBindingOp::Clamp;
     opClamp.ParamA = 0.0f;
     opClamp.ParamB = 1.0f;
-    TE_CHECK_EQ(UIWidget::ApplyBindingOp(opClamp, TScriptValue::Number(3.5)).AsNumber(), 1.0);
+    TE_CHECK(Abs(UIBindingSystem::ApplyBindingOp(opClamp, HUDDataValue::FromFloat(3.5f)).AsFloat() - 1.0f) < 0.001f);
 }
 
-TE_TEST_CASE(UMGWidgetSuite, UMG_ViewModelAssetRoundTripAndReflection)
+TE_TEST_CASE(UMGWidgetSuite, UMG_NamedMultiDataStoresAndLayoutPush)
+{
+    EntityManager em;
+    const EntityID storeEnt = em.CreateEntity();
+    auto *playerStore = em.AddComponent<HUDDataStoreComponent>(storeEnt);
+    playerStore->StoreName = "Player";
+    playerStore->SetInt("Coins", 120);
+
+    const EntityID coinsEnt = em.CreateEntity();
+    em.AddComponent<HUDTextComponent>(coinsEnt);
+    auto *bind = em.AddComponent<HUDBindingComponent>(coinsEnt);
+    bind->SourceField = "Player.Coins";
+    bind->TargetProperty = "Text";
+    bind->Op = EUIBindingOp::FormatText;
+    bind->FormatPattern = "{0}G";
+
+    auto *txt = em.GetComponent<HUDTextComponent>(coinsEnt);
+    TE_CHECK(txt != nullptr);
+
+    UIBindingSystem::Update(em);
+    TE_CHECK(bind->CachedSourceKind == EHUDSourceKind::DataStore);
+    TE_CHECK_EQ(txt->Text, "120G");
+
+    playerStore->SetInt("Coins", 250);
+    UIBindingSystem::Update(em);
+    TE_CHECK_EQ(txt->Text, "250G");
+
+    // Dirty push to TimeHUDLayout
+    TimeHUDLayout layout;
+    UIBindingSystem::PushDataStoreToLayout(*playerStore, layout, true);
+    playerStore->ClearDirty();
+    TE_CHECK(!playerStore->IsDirty());
+}
+
+TE_TEST_CASE(UMGWidgetSuite, UMG_ViewModelAssetDataStoreAndZeroOverhead)
 {
     const TEString vmPath = "TempTest_PlayerVM.teasset";
     ViewModelAsset vmAsset("PlayerVM");
@@ -405,30 +448,36 @@ TE_TEST_CASE(UMGWidgetSuite, UMG_ViewModelAssetRoundTripAndReflection)
     vmAsset.AddField(f);
     TE_CHECK(vmAsset.SaveToFile(vmPath));
 
-    auto rtVM = ViewModelAsset::CreateFromPath(vmPath);
-    TE_CHECK(rtVM != nullptr);
-    TE_CHECK(rtVM->HasField("Gold"));
-    TE_CHECK_EQ(rtVM->GetFieldValue("Gold").AsNumber(), 42.0);
+    HUDDataStoreComponent store;
+    TE_CHECK(ViewModelAsset::LoadIntoDataStore(vmPath, store));
+    TE_CHECK_EQ(store.StoreName, "PlayerVM");
+    const HUDDataValue *gold = store.GetValue("Gold");
+    TE_CHECK(gold != nullptr);
+    if (gold)
+        TE_CHECK(Abs(gold->AsFloat() - 42.0f) < 0.001f);
     TEFileSystem::Remove(vmPath);
 
-    // Optional ViewModel: UIAsset with 0 vars and no VM type allocates NO TEViewModel
+    // Zero-overhead check: static UIAsset with 0 vars and 0 attached ViewModels attaches NO HUDDataStoreComponent
+    EntityManager em;
     UIAsset emptyUI("StaticCard");
     UIWidgetNodeDef r;
     r.Type = "UIBorder";
     r.ID = "CardRoot";
     r.ParentIndex = -1;
     emptyUI.AddNode(r);
-    auto staticTree = emptyUI.InstantiateWidgetTree();
-    TE_CHECK(staticTree != nullptr);
-    TE_CHECK(staticTree->GetViewModel() == nullptr);
+    const EntityID staticRoot = emptyUI.SpawnIntoECS(em);
+    TE_CHECK(staticRoot != 0);
+    TE_CHECK(!em.HasComponent<HUDDataStoreComponent>(staticRoot));
 
-    // True TEReflectionRegistry registration for UIWidget & core subclasses
+    // Verify pure-ECS HUD components are registered in TEReflectionRegistry
     auto &refl = TEReflectionRegistry::Get();
-    TE_CHECK(refl.FindClass("UIWidget") != nullptr);
-    TE_CHECK(refl.FindClass("UIText") != nullptr);
-    TE_CHECK(refl.FindClass("UIProgressBar") != nullptr);
-    TE_CHECK(refl.FindClass("UIButton") != nullptr);
-    TE_CHECK(refl.FindClass("UIImage") != nullptr);
+    TE_CHECK(refl.FindClass("HUDCanvasComponent") != nullptr);
+    TE_CHECK(refl.FindClass("HUDRectComponent") != nullptr);
+    TE_CHECK(refl.FindClass("HUDTextComponent") != nullptr);
+    TE_CHECK(refl.FindClass("HUDGaugeComponent") != nullptr);
+    TE_CHECK(refl.FindClass("HUDButtonComponent") != nullptr);
+    TE_CHECK(refl.FindClass("HUDDataStoreComponent") != nullptr);
+    TE_CHECK(refl.FindClass("HUDBindingComponent") != nullptr);
 }
 
 TE_TEST_CASE(UMGWidgetSuite, ViewModelAsset_PropertySpecRoundTrip)

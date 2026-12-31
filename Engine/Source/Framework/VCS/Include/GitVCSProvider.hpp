@@ -1,6 +1,7 @@
 #pragma once
 #include "PreRequisites.h"
 #include "IVCSProvider.hpp"
+#include "EngineTypes/TEThreading.hpp"
 
 // ==============================================================================
 // GitVCSProvider - Asynchronous Git CLI Version Control Provider
@@ -82,4 +83,8 @@ private:
     };
 
     static ProcessResult RunCommand(const TEString &command, const TEString &workingDir);
+
+    mutable TEMutex m_InstallMutex;
+    mutable bool m_IsInstalledCached = false;
+    mutable bool m_IsInstalledValue = false;
 };

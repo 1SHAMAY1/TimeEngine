@@ -10,36 +10,40 @@
 
 TE_TEST_CASE(AssetImport, ExtensionValidation)
 {
-    // Check supported image extensions
-    auto pngEditor = AssetEditorRegistry::GetEditorForImportExtension(".png");
-    TE_CHECK(pngEditor != nullptr);
-    if (pngEditor)
+    // Check supported image extensions via pure-ECS AssetEditorDescriptorComponent catalog
+    AssetEditorDescriptorComponent *pngDesc = AssetEditorRegistry::FindDescriptorForImportExtension(".png");
+    TE_CHECK(pngDesc != nullptr);
+    if (pngDesc)
     {
-        TE_CHECK_EQ(pngEditor->GetAssetType(), "Texture2D");
-        TE_CHECK_EQ(pngEditor->GetImportTargetExtension(".png"), ".teasset");
+        TE_CHECK_EQ(pngDesc->AssetType, "Texture2D");
+        TE_CHECK_EQ(pngDesc->ImportTargetExtensionFn ? pngDesc->ImportTargetExtensionFn(".png") : pngDesc->Extension,
+                    ".teasset");
     }
 
-    auto jpgEditor = AssetEditorRegistry::GetEditorForImportExtension(".jpg");
-    TE_CHECK(jpgEditor != nullptr);
+    AssetEditorDescriptorComponent *jpgDesc = AssetEditorRegistry::FindDescriptorForImportExtension(".jpg");
+    TE_CHECK(jpgDesc != nullptr);
 
-    auto ttfEditor = AssetEditorRegistry::GetEditorForImportExtension(".ttf");
-    TE_CHECK(ttfEditor != nullptr);
-    if (ttfEditor)
+    AssetEditorDescriptorComponent *ttfDesc = AssetEditorRegistry::FindDescriptorForImportExtension(".ttf");
+    TE_CHECK(ttfDesc != nullptr);
+    if (ttfDesc)
     {
-        TE_CHECK_EQ(ttfEditor->GetAssetType(), "Font");
-        TE_CHECK_EQ(ttfEditor->GetImportTargetExtension(".ttf"), ".teasset");
+        TE_CHECK_EQ(ttfDesc->AssetType, "Font");
+        TE_CHECK_EQ(ttfDesc->ImportTargetExtensionFn ? ttfDesc->ImportTargetExtensionFn(".ttf") : ttfDesc->Extension,
+                    ".teasset");
     }
 
-    auto csvEditor = AssetEditorRegistry::GetEditorForImportExtension(".csv");
-    TE_CHECK(csvEditor != nullptr);
-    if (csvEditor)
+    AssetEditorDescriptorComponent *csvDesc = AssetEditorRegistry::FindDescriptorForImportExtension(".csv");
+    TE_CHECK(csvDesc != nullptr);
+    if (csvDesc)
     {
-        TE_CHECK_EQ(csvEditor->GetAssetType(), "DataTable");
-        TE_CHECK_EQ(csvEditor->GetImportTargetExtension(".csv"), ".teasset");
+        TE_CHECK_EQ(csvDesc->AssetType, "DataTable");
+        TE_CHECK_EQ(csvDesc->ImportTargetExtensionFn ? csvDesc->ImportTargetExtensionFn(".csv") : csvDesc->Extension,
+                    ".teasset");
     }
 
-    auto invalidEditor = AssetEditorRegistry::GetEditorForImportExtension(".unknownext");
-    TE_CHECK(invalidEditor == nullptr);
+    AssetEditorDescriptorComponent *invalidDesc =
+        AssetEditorRegistry::FindDescriptorForImportExtension(".unknownext");
+    TE_CHECK(invalidDesc == nullptr);
 }
 
 TE_TEST_CASE(AssetImport, SourceCopyAndRename)

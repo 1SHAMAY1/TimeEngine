@@ -50,10 +50,10 @@ private:
     void ParseStructDecl(TScriptProgram &program);
     void ParseEnumDecl(TScriptProgram &program, bool isBitmask = false);
     bool ParseFunctionSpecAttribute(TEFunctionSpec &outSpec, bool &outExplicitReliability);
-    StmtNode ParseMemberDecl(ScriptAccessModifier currentAccess);
+    StmtNode ParseMemberDecl();
     StmtNode ParseVarDecl();
     StmtNode ParsePropertyDecl();
-    StmtNode ParseEventFunc();
+    StmtNode ParseEventFunc(TEString returnType = "");
     TERef<BlockNode> ParseBlock();
     TERef<BlockNode> ParseBlockOrStatement();
 
@@ -84,6 +84,8 @@ private:
     TScriptParseOptions m_Options;
     size_t m_Current = 0;
     int m_BreakableDepth = 0;
+    int m_ParseDepth = 0;
+    static constexpr int kMaxParseDepth = 32;
     TEString m_Error;
     TScriptDiagnostic m_Diagnostic;
 };

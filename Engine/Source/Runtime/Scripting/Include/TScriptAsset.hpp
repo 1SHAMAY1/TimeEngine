@@ -18,7 +18,7 @@ public:
     explicit TScriptAsset(TEString sourceText);
 
     TEString SourceText;
-    TScriptProgram CachedAST;
+    TERef<const TScriptProgram> GetSharedAST() const { return m_SharedAST; }
     TEMap<TEString, TScriptValue> DefaultVariables;
     bool ASTValid = false;
     TEString CompileError;
@@ -41,6 +41,7 @@ public:
     TEString GetGeneratedHeaderPath() const;
 
 private:
+    TERef<const TScriptProgram> m_SharedAST;
     TEString m_Name = "New Script";
     TEString m_SourcePath;
 };

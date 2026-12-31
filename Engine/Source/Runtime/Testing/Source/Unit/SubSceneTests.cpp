@@ -202,8 +202,8 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
         "duskIntensity)\n"
         "    }\n";
 
-    TScriptProgram prog;
-    TE_CHECK(TScriptParser::ValidateSource(gameplayScript, nullptr, &prog));
+    auto prog = CreateRef<TScriptProgram>();
+    TE_CHECK(TScriptParser::ValidateSource(gameplayScript, nullptr, prog.get()));
     TScriptInterpreter interp;
     interp.LoadProgram(prog);
     interp.BindEntity(hero.GetID(), srcScene);
@@ -257,16 +257,16 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
         "        outAmb  = GameplayUtils.GetComponentProperty(scene, self_entity, \"AmbientLightComponent\", "
         "\"Intensity\")\n"
         "    }\n";
-    TScriptProgram verifyProg;
-    TE_CHECK(TScriptParser::ValidateSource(verifyScript, nullptr, &verifyProg));
+    auto verifyProg = CreateRef<TScriptProgram>();
+    TE_CHECK(TScriptParser::ValidateSource(verifyScript, nullptr, verifyProg.get()));
     TScriptInterpreter verifyInterp;
     verifyInterp.LoadProgram(verifyProg);
     verifyInterp.BindEntity(loadedHeroID, loadedScene);
     verifyInterp.DispatchReady();
-    TE_CHECK_EQ(static_cast<int>(verifyInterp.GetGlobals().Find("outMana")->AsNumber()), 120);
-    TE_CHECK_EQ(static_cast<int>(verifyInterp.GetGlobals().Find("outPots")->AsNumber()), 2);
-    TE_CHECK(verifyInterp.GetGlobals().Find("outAmb")->AsNumber() > 0.56 &&
-             verifyInterp.GetGlobals().Find("outAmb")->AsNumber() < 0.59);
+    TE_CHECK_EQ(static_cast<int>(verifyInterp.GetPropertyValue("outMana").AsNumber()), 120);
+    TE_CHECK_EQ(static_cast<int>(verifyInterp.GetPropertyValue("outPots").AsNumber()), 2);
+    TE_CHECK(verifyInterp.GetPropertyValue("outAmb").AsNumber() > 0.56 &&
+             verifyInterp.GetPropertyValue("outAmb").AsNumber() < 0.59);
 
     // 5. Scoped hot-unload: unloading UserInventoryPlugin removes ONLY UserItemBag, leaving UserAbilityCaster intact!
     PluginManager::UnloadPlugin("UserInventoryPlugin");

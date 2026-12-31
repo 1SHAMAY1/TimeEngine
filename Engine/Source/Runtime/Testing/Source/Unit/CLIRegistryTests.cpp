@@ -3,41 +3,25 @@
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 
-namespace
+static CLICommandDescriptor MakeMockCLICommand(const TEString &name, int32 returnCode, int32 *outCalls,
+                                               TEString *outFirstPos)
 {
-    class MockCLICommand final : public ICLICommand
+    CLICommandDescriptor desc;
+    desc.Name = name;
+    desc.Category = "Tests";
+    desc.Summary = "Mock CLI command for unit testing";
+    desc.TargetMask = TECast<uint32>(ECLITargetApp::CLI);
+    desc.Flags.Add({"mode", "m", "Execution mode", "fast", ECLIFlagType::String});
+    desc.ExecuteFn = [returnCode, outCalls, outFirstPos](const CLIParsedArgs &args) -> int32
     {
-    public:
-        MockCLICommand(TEString name, int32 returnCode, int32 *outCalls, TEString *outFirstPos)
-            : m_Name(TEMove(name)), m_ReturnCode(returnCode), m_OutCalls(outCalls), m_OutFirstPos(outFirstPos)
-        {
-        }
-
-        TEString GetName() const override { return m_Name; }
-        TEString GetCategory() const override { return "Tests"; }
-        TEString GetSummary() const override { return "Mock CLI command for unit testing"; }
-
-        void GetFlags(TEArray<CLIFlagDesc> &outFlags) const override
-        {
-            outFlags.Add({"mode", "m", "Execution mode", "fast", ECLIFlagType::String});
-        }
-
-        int32 Execute(const CLIParsedArgs &args) override
-        {
-            if (m_OutCalls)
-                ++(*m_OutCalls);
-            if (m_OutFirstPos && !args.Positionals.IsEmpty())
-                *m_OutFirstPos = args.Positionals[0];
-            return m_ReturnCode;
-        }
-
-    private:
-        TEString m_Name;
-        int32 m_ReturnCode = 0;
-        int32 *m_OutCalls = nullptr;
-        TEString *m_OutFirstPos = nullptr;
+        if (outCalls)
+            ++(*outCalls);
+        if (outFirstPos && !args.Positionals.IsEmpty())
+            *outFirstPos = args.Positionals[0];
+        return returnCode;
     };
-} // namespace
+    return desc;
+}
 
 TE_TEST_CASE(CLIRegistry, ParseFlagsAndPositionals)
 {
@@ -71,7 +55,7 @@ TE_TEST_CASE(CLIRegistry, RegisterDispatchAndUnregisterCommand)
 
     int32 calls = 0;
     TEString firstPos;
-    cli.RegisterCommand(CreateScope<MockCLICommand>("mock", 7, &calls, &firstPos));
+    cli.RegisterCommand(MakeMockCLICommand("mock", 7, &calls, &firstPos));
 
     TE_CHECK(cli.FindCommand("mock") != nullptr);
 
@@ -105,7 +89,7 @@ TE_TEST_CASE(CLIRegistry, FormatHelpAndFlagHandlers)
     cli.InvokeFlagHandlers(parsed, TECast<uint32>(ECLITargetApp::Editor));
     TE_CHECK_EQ(capturedValue, TEString("enabled"));
 
-    cli.RegisterCommand(CreateScope<MockCLICommand>("mock", 0, nullptr, nullptr));
+    cli.RegisterCommand(MakeMockCLICommand("mock", 0, nullptr, nullptr));
     TEString cliHelp = cli.FormatHelp("TimeEngineCLI.exe", TECast<uint32>(ECLITargetApp::CLI));
     TE_CHECK(cliHelp.Contains("<command>"));
     TE_CHECK(cliHelp.Contains("mock"));

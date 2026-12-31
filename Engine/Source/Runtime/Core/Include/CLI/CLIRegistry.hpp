@@ -1,7 +1,6 @@
 #pragma once
 
-#include "CLI/ICLICommand.hpp"
-#include "EngineTypes/TEFunction.hpp"
+#include "CLI/CLITypes.hpp"
 #include "EngineTypes/EngineTypes.hpp"
 
 using CLIFlagHandler = TEFunction<void(const CLIParsedArgs &, const TEString &)>;
@@ -11,10 +10,10 @@ class TE_API CLIRegistry
 public:
     static CLIRegistry &Get();
 
-    void RegisterCommand(TEScope<ICLICommand> command);
+    void RegisterCommand(CLICommandDescriptor command);
     bool UnregisterCommand(const TEString &name);
-    ICLICommand *FindCommand(const TEString &name) const;
-    TEArray<ICLICommand *> GetCommands(uint32 targetMask = TECast<uint32>(ECLITargetApp::All)) const;
+    const CLICommandDescriptor *FindCommand(const TEString &name) const;
+    TEArray<const CLICommandDescriptor *> GetCommands(uint32 targetMask = TECast<uint32>(ECLITargetApp::All)) const;
 
     void RegisterFlag(const CLIFlagDesc &desc, CLIFlagHandler handler = CLIFlagHandler());
     void RegisterCommonFlags();
@@ -30,7 +29,7 @@ public:
     static TEArray<TEString> TokenizeCommandLine(const TEString &commandLine);
 
     TEString FormatHelp(const TEString &appName, uint32 targetMask = TECast<uint32>(ECLITargetApp::All)) const;
-    TEString FormatCommandHelp(const TEString &appName, const ICLICommand &command) const;
+    TEString FormatCommandHelp(const TEString &appName, const CLICommandDescriptor &command) const;
 
     void Clear();
 
@@ -48,6 +47,6 @@ private:
     const FlagEntry *FindFlagByLong(const TEString &longName) const;
     const FlagEntry *FindFlagByShort(const TEString &shortName) const;
 
-    TEMap<TEString, TEScope<ICLICommand>> m_Commands;
+    TEMap<TEString, CLICommandDescriptor> m_Commands;
     TEArray<FlagEntry> m_Flags;
 };

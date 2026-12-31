@@ -2,8 +2,10 @@
 #include "VCSTypes.hpp"
 #include "IVCSProvider.hpp"
 #include "GitVCSProvider.hpp"
+#include "LocalVCSProvider.hpp"
 #include "LocalHistoryManager.hpp"
 #include "VCSManager.hpp"
+#include "Threading/TaskSystem.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 #include "Utils/TEFileSystem.hpp"
@@ -351,4 +353,129 @@ TE_TEST_CASE(VCSSuite, VCSManager_MultiProviderRegistry)
     TE_CHECK_EQ(active->GetProviderName(), "Mock SVN");
 
     mgr.Shutdown();
+}
+
+// ==============================================================================
+// 5. Local History Path Normalization, Reload Persistence & Line Diff Tests
+// ==============================================================================
+
+TE_TEST_CASE(VCSSuite, LocalHistory_PathNormalizationAndPersistence)
+{
+    TEString testRoot = "Artifacts/TestLocalPersist";
+    TEFileSystem::RemoveAll(testRoot);
+    TEFileSystem::CreateDirectories(testRoot + "/Assets/Scenes");
+
+    TEString absFile = TEFileSystem::GetAbsolutePath(testRoot + "/Assets/Scenes/Hero.teasset");
+    TEFileSystem::WriteAllText(absFile, "line1\nline2\nline3\n");
+
+    LocalHistoryManager &hist = LocalHistoryManager::Get();
+    hist.Init(testRoot);
+    hist.ClearHistory();
+
+    // Pass absolute path (like ContentBrowserPanel does)
+    TE_CHECK(hist.CreateSnapshot(absFile, ESnapshotTrigger::ManualSave, "Saved via abs path"));
+    const TEString norm = hist.NormalizeRelativePath(absFile);
+    TE_CHECK_EQ(norm, "Assets/Scenes/Hero.teasset");
+
+    // Lookup works with both absolute and relative paths
+    TE_CHECK_EQ(hist.GetFileHistory(absFile).Num(), 1u);
+    TE_CHECK_EQ(hist.GetFileHistory("Assets/Scenes/Hero.teasset").Num(), 1u);
+
+    // Shutdown and re-Init must reload snapshots from .te/history/snapshots.manifest
+    hist.Shutdown();
+    hist.Init(testRoot);
+    TE_CHECK_EQ(hist.GetFileHistory("Assets/Scenes/Hero.teasset").Num(), 1u);
+    TE_CHECK_EQ(hist.GetTrackedFiles().Num(), 1u);
+
+    // Verify human-readable timestamp format (YYYY-MM-DD HH:MM:SS)
+    const TEString tsText = LocalHistoryManager::FormatTimestampReadable(LocalHistoryManager::GetUnixTimeMs());
+    TE_CHECK(tsText.Contains("-"));
+    TE_CHECK(tsText.Contains(":"));
+
+    // Verify line diff computation
+    VCSFileDiff diff = LocalHistoryManager::ComputeLineDiff("a\nb\nc\n", "a\nB\nc\nd\n", "test.txt");
+    TE_CHECK(!diff.IsBinary);
+    TE_CHECK(diff.Hunks.Num() >= 1u);
+
+    hist.ClearHistory();
+    hist.Shutdown();
+    TEFileSystem::RemoveAll(testRoot);
+}
+
+// ==============================================================================
+// 6. First-Class LocalVCSProvider End-to-End Workflow Tests
+// ==============================================================================
+
+TE_TEST_CASE(VCSSuite, LocalVCS_FullStageCommitDiffDiscardWorkflow)
+{
+    TEString testRoot = "Artifacts/TestLocalVCSRepo";
+    TEFileSystem::RemoveAll(testRoot);
+    TEFileSystem::CreateDirectories(testRoot + "/Assets");
+    TEFileSystem::WriteAllText(testRoot + "/Assets/Config.txt", "hp=100\nmp=50\n");
+    const TEString originalDiskText = TEFileSystem::ReadAllText(testRoot + "/Assets/Config.txt");
+
+    LocalHistoryManager &hist = LocalHistoryManager::Get();
+    hist.Init(testRoot);
+    hist.ClearHistory();
+
+    TE_CHECK(!LocalHistoryManager::IsLocalRepositoryAtPath(testRoot));
+    TE_CHECK(hist.InitializeLocalRepository());
+    TE_CHECK(LocalHistoryManager::IsLocalRepositoryAtPath(testRoot));
+
+    // 1. Workspace scan detects untracked file
+    TEArray<LocalWorkspaceFileStatus> ws1 = hist.ComputeWorkspaceStatus();
+    TE_CHECK_EQ(ws1.Num(), 1u);
+    if (ws1.Num() == 1u)
+    {
+        TE_CHECK_EQ(ws1[0].RelativePath, "Assets/Config.txt");
+        TE_CHECK(!ws1[0].ExistsInHead);
+        TE_CHECK(ws1[0].ExistsInWorking);
+    }
+
+    // 2. Stage & commit
+    TEArray<TEString> stageList;
+    stageList.Add("Assets/Config.txt");
+    TE_CHECK(hist.StageFiles(stageList));
+
+    TEString commitId, err;
+    TE_CHECK(hist.CreateLocalCommit("Initial local commit", "Tester", commitId, err));
+    TE_CHECK(!commitId.IsEmpty());
+    TE_CHECK_EQ(hist.ComputeWorkspaceStatus().Num(), 0u);
+    TE_CHECK_EQ(hist.GetCommits().Num(), 1u);
+
+    // 3. Modify & compute line diff against HEAD
+    TEFileSystem::WriteAllText(testRoot + "/Assets/Config.txt", "hp=250\nmp=50\n");
+    TEArray<LocalWorkspaceFileStatus> ws2 = hist.ComputeWorkspaceStatus();
+    TE_CHECK_EQ(ws2.Num(), 1u);
+    if (ws2.Num() == 1u)
+    {
+        TE_CHECK(ws2[0].ExistsInHead);
+    }
+
+    VCSFileDiff diff;
+    TE_CHECK(hist.ComputeDiffAgainstHead("Assets/Config.txt", false, diff, err));
+    TE_CHECK(!diff.Hunks.IsEmpty());
+
+    // 4. Discard restores committed content
+    TE_CHECK(hist.DiscardFiles(stageList, err));
+    TE_CHECK_EQ(TEFileSystem::ReadAllText(testRoot + "/Assets/Config.txt"), originalDiskText);
+    TE_CHECK_EQ(hist.ComputeWorkspaceStatus().Num(), 0u);
+
+    // 5. Commit snapshot survives aggressive prune
+    hist.PruneHistory(0, 0);
+    TEArray<LocalCommitEntry> commitsAfterPrune = hist.GetCommits();
+    TE_CHECK_EQ(commitsAfterPrune.Num(), 1u);
+
+    // 6. LocalVCSProvider capability flags
+    LocalVCSProvider localProv;
+    TE_CHECK(localProv.IsInstalled());
+    TE_CHECK(localProv.IsRepository(testRoot));
+    TE_CHECK(!localProv.SupportsRemotes());
+    TE_CHECK(!localProv.SupportsBranches());
+    TE_CHECK(!localProv.SupportsStash());
+    TE_CHECK(localProv.SupportsCommitRestore());
+
+    hist.ClearHistory();
+    hist.Shutdown();
+    TEFileSystem::RemoveAll(testRoot);
 }

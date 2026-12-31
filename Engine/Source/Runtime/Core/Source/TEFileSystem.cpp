@@ -214,7 +214,7 @@ bool TEFileSystem::WriteAllText(const TEString &path, const TEString &content)
     if (path.IsEmpty())
         return false;
 
-    std::ofstream stream(path.c_str(), std::ios::out | std::ios::trunc);
+    std::ofstream stream(path.c_str(), std::ios::out | std::ios::binary | std::ios::trunc);
     if (!stream.is_open())
         return false;
 

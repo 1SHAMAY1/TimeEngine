@@ -9,6 +9,7 @@ inline void TaskSystem::InitRenderThread(void *nativeWindow) {
     threadEnabled[TaskType::RENDER] = true;
     if (nativeWindow)
     {
+        RendererContext::SetNativeWindow(nativeWindow);
         s_RenderThread = CreateScope<RenderThread>(nativeWindow);
     }
 }
@@ -28,9 +29,23 @@ inline void TaskSystem::SubmitRenderFrame(const std::function<void()>& renderJob
         renderJob();
 }
 
+inline void TaskSystem::SignalRenderDrawDataConsumed() {
+    if (s_RenderThread)
+        s_RenderThread->SignalDrawDataConsumed();
+}
+
+inline void TaskSystem::WaitRenderDrawDataConsumed() {
+    if (s_RenderThread)
+        s_RenderThread->WaitDrawDataConsumed();
+}
+
 inline void TaskSystem::WaitRenderFrame() {
     if (s_RenderThread)
         s_RenderThread->WaitFrame();
+}
+
+inline bool TaskSystem::IsRenderThreadRunning() {
+    return s_RenderThread && s_RenderThread->IsRunning();
 }
 
 inline void TaskSystem::ExecuteOnRenderThreadBlocking(const std::function<void()> &task) {
@@ -129,6 +144,11 @@ inline void TaskSystem::ShutdownAudioThread() {
         s_AudioThread->Shutdown();
         s_AudioThread.reset();
     }
+}
+
+inline void TaskSystem::ShutdownAllPools() {
+    threadPools.Clear();
+    threadEnabled.Clear();
 }
 
 inline void TaskSystem::SubmitAudioTask(const TEAction &audioJob) {

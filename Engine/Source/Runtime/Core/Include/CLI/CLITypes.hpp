@@ -2,6 +2,7 @@
 
 #include "PreRequisites.h"
 #include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TEFunction.hpp"
 #include "EngineTypes/TEMap.hpp"
 #include "EngineTypes/TEString.hpp"
 
@@ -90,4 +91,16 @@ struct CLIParsedArgs
         const TEArray<TEString> *list = MultiValues.Find(name);
         return list ? *list : TEArray<TEString>();
     }
+};
+
+using CLICommandFn = TEFunction<int32(const CLIParsedArgs &)>;
+
+struct CLICommandDescriptor
+{
+    TEString Name;
+    TEString Category = "General";
+    TEString Summary;
+    uint32 TargetMask = TECast<uint32>(ECLITargetApp::CLI);
+    TEArray<CLIFlagDesc> Flags;
+    CLICommandFn ExecuteFn;
 };

@@ -46,29 +46,17 @@ void TScriptReflectionSync::RegisterProgram(const TScriptProgram &program, const
         TEString parent = clsNode->baseClasses.Num() > 0 ? clsNode->baseClasses[0] : "";
         TEClass cls(clsNode->className, parent, 0, nullptr, TETypeSource::TScript, assetPath);
 
-        ScriptAccessModifier currentAccess = ScriptAccessModifier::Public;
         for (size_t m = 0; m < clsNode->members.Num(); ++m)
         {
             const auto &member = clsNode->members[m];
             if (!member)
                 continue;
-            if (member->type == ASTNodeType::AccessModifier)
-            {
-                currentAccess = StaticCastRef<AccessModifierNode>(member)->modifier;
-                continue;
-            }
-
-            TEAccessLevel accessLevel = TEAccessLevel::Public;
-            if (currentAccess == ScriptAccessModifier::Protected)
-                accessLevel = TEAccessLevel::Protected;
-            else if (currentAccess == ScriptAccessModifier::Private)
-                accessLevel = TEAccessLevel::Private;
 
             if (member->type == ASTNodeType::PropertyDecl)
             {
                 auto prop = StaticCastRef<PropertyDeclNode>(member);
                 TEProperty teProp(prop->name, prop->type, 0, 0);
-                teProp.SetModifiers(TEMemberModifiers(accessLevel, prop->isStatic));
+                teProp.SetModifiers(TEMemberModifiers::Public(prop->isStatic));
                 if (prop->isReadOnly)
                     teProp.SetEditability(TEPropertyEditability::ReadOnly);
                 cls.AddProperty(teProp);
@@ -78,7 +66,7 @@ void TScriptReflectionSync::RegisterProgram(const TScriptProgram &program, const
                 auto varDecl = StaticCastRef<VarDeclNode>(member);
                 TEString typeName = varDecl->type.IsEmpty() ? "Float" : varDecl->type;
                 TEProperty teProp(varDecl->name, typeName, 0, 0);
-                teProp.SetModifiers(TEMemberModifiers(accessLevel, varDecl->isStatic));
+                teProp.SetModifiers(TEMemberModifiers::Public(varDecl->isStatic));
                 cls.AddProperty(teProp);
             }
             else if (member->type == ASTNodeType::EventFunc)
@@ -88,7 +76,7 @@ void TScriptReflectionSync::RegisterProgram(const TScriptProgram &program, const
                 methodDesc.Name = evt->eventName;
                 methodDesc.DisplayName = evt->eventName;
                 methodDesc.Flags = TEFunc_ScriptCallable;
-                methodDesc.ApplySpec(evt->spec, TEMemberModifiers(accessLevel, evt->isStatic));
+                methodDesc.ApplySpec(evt->spec, TEMemberModifiers::Public(evt->isStatic));
                 cls.AddMethod(methodDesc);
             }
         }
