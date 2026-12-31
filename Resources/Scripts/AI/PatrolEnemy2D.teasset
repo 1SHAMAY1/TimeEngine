@@ -2,8 +2,8 @@
 // PatrolEnemy2D.teasset
 class PatrolEnemy2D
 
-    T_REGISTER_PROPERTY(float, patrol_speed, 2.5)
-    T_REGISTER_PROPERTY(float, patrol_distance, 4.0)
+    TE_PROPERTY(float, patrol_speed, 2.5)
+    TE_PROPERTY(float, patrol_distance, 4.0)
 
     private:
         float m_origin_x = 0.0

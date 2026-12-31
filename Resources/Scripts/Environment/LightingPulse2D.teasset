@@ -2,9 +2,9 @@
 // LightingPulse2D.teasset
 class LightingPulse2D
 
-    T_REGISTER_PROPERTY(float, base_intensity, 1.35)
-    T_REGISTER_PROPERTY(float, pulse_amplitude, 0.25)
-    T_REGISTER_PROPERTY(float, pulse_speed, 3.5)
+    TE_PROPERTY(float, base_intensity, 1.35)
+    TE_PROPERTY(float, pulse_amplitude, 0.25)
+    TE_PROPERTY(float, pulse_speed, 3.5)
 
     private:
         float m_elapsed = 0.0

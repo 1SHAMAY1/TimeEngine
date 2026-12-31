@@ -2,9 +2,9 @@
 // TopDownController2D.teasset
 class TopDownController2D
 
-    T_REGISTER_PROPERTY(float, move_speed, 6.5)
-    T_REGISTER_PROPERTY(float, dash_multiplier, 2.2)
-    T_REGISTER_PROPERTY(float, dash_duration, 0.16)
+    TE_PROPERTY(float, move_speed, 6.5)
+    TE_PROPERTY(float, dash_multiplier, 2.2)
+    TE_PROPERTY(float, dash_duration, 0.16)
 
     private:
         float m_dash_timer = 0.0

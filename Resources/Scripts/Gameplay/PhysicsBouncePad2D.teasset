@@ -2,8 +2,8 @@
 // PhysicsBouncePad2D.teasset
 class PhysicsBouncePad2D
 
-    T_REGISTER_PROPERTY(float, bounce_impulse, 14.0)
-    T_REGISTER_PROPERTY(float, cooldown_seconds, 0.15)
+    TE_PROPERTY(float, bounce_impulse, 14.0)
+    TE_PROPERTY(float, cooldown_seconds, 0.15)
 
     private:
         float m_cooldown_timer = 0.0

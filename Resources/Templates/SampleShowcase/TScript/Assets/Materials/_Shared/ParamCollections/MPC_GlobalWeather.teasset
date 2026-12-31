@@ -1,0 +1,7 @@
+MaterialParamCollection: MPC_GlobalWeather
+Type: MaterialParamCollection
+PropertyCount: 4
+Property: RainWetness|Float|Single|0.000
+Property: FogDensity|Float|Single|0.050
+Property: WindDir|Vector2|Single|1.000 0.000
+Property: AmbientTint|Color|Single|1.000 1.000 1.000 1.000

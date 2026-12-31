@@ -1,0 +1,9 @@
+FormatVersion: 1
+Name: Text Based Game
+Description: Lightweight narrative and TScript starter tailored for text-driven experiences.
+Category: Narrative
+DefaultScriptMode: TScript
+SupportedScriptModes: TScript
+IsMultiplayer: false
+MultiplayerAuthority: ListenServer
+Variant: TScript | false | TScript

@@ -2,10 +2,10 @@
 // PlatformerController2D.teasset
 class PlatformerController2D
 
-    T_REGISTER_PROPERTY(float, move_speed, 8.0)
-    T_REGISTER_PROPERTY(float, jump_force, 14.5)
-    T_REGISTER_PROPERTY(float, gravity, -28.0)
-    T_REGISTER_PROPERTY(bool, enable_double_jump, true)
+    TE_PROPERTY(float, move_speed, 8.0)
+    TE_PROPERTY(float, jump_force, 14.5)
+    TE_PROPERTY(float, gravity, -28.0)
+    TE_PROPERTY(bool, enable_double_jump, true)
 
     private:
         float m_vel_y = 0.0

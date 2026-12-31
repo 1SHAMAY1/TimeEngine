@@ -1,7 +1,7 @@
 // AssetType: TScript
 class PlayerScript
-    T_REGISTER_PROPERTY(float, MoveSpeed, 250.0)
-    T_REGISTER_PROPERTY(int, Health, 100)
+    TE_PROPERTY(float, MoveSpeed, 250.0)
+    TE_PROPERTY(int, Health, 100)
 
     on_ready() {
         TE_CORE_INFO("PlayerScript ready!")

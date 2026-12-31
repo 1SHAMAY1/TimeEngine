@@ -2,9 +2,9 @@
 // HealthComponent.teasset
 class HealthComponent
 
-    T_REGISTER_PROPERTY(float, max_health, 100.0)
-    T_REGISTER_PROPERTY(float, current_health, 100.0)
-    T_REGISTER_PROPERTY(bool, invulnerable, false)
+    TE_PROPERTY(float, max_health, 100.0)
+    TE_PROPERTY(float, current_health, 100.0)
+    TE_PROPERTY(bool, invulnerable, false)
 
     on_ready() {
         current_health = max_health

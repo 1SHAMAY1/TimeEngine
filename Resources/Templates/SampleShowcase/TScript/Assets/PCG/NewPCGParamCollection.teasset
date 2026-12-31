@@ -1,0 +1,7 @@
+PCGParamCollection: NewPCGParamCollection
+Type: PCGParamCollection
+PropertyCount: 3
+Property: GlobalSeed|Int|Single|1337
+Property: BiomeMoisture|Float|Single|0.5500
+Property: TreeDensity|Float|Single|0.6500
+Trigger: OnRegenerateWorld

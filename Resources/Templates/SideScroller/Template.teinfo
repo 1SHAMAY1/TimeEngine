@@ -1,0 +1,9 @@
+FormatVersion: 1
+Name: Side Scroller
+Description: 2D platformer starter with character controller, tilemap scene, and SpriteEditor integration.
+Category: 2D Game
+DefaultScriptMode: TScript
+SupportedScriptModes: TScript
+IsMultiplayer: false
+MultiplayerAuthority: ListenServer
+Variant: TScript | false | TScript

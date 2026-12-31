@@ -2,10 +2,10 @@
 // SmoothFollowCamera2D.teasset
 class SmoothFollowCamera2D
 
-    T_REGISTER_PROPERTY(float, follow_speed, 6.0)
-    T_REGISTER_PROPERTY(float, offset_x, 0.0)
-    T_REGISTER_PROPERTY(float, offset_y, 1.0)
-    T_REGISTER_PROPERTY(float, deadzone, 0.25)
+    TE_PROPERTY(float, follow_speed, 6.0)
+    TE_PROPERTY(float, offset_x, 0.0)
+    TE_PROPERTY(float, offset_y, 1.0)
+    TE_PROPERTY(float, deadzone, 0.25)
 
     on_ready() {
         TE_CORE_INFO("SmoothFollowCamera2D ready.")

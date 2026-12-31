@@ -2,9 +2,9 @@
 // AudioTriggerZone2D.teasset
 class AudioTriggerZone2D
 
-    T_REGISTER_PROPERTY(string, audio_cue_path, "Resources/Assets/Audio/Cue_Spatial_EnemyAlert.teasset")
-    T_REGISTER_PROPERTY(bool, one_shot, true)
-    T_REGISTER_PROPERTY(bool, is_spatial, true)
+    TE_PROPERTY(string, audio_cue_path, "Resources/Assets/Audio/Cue_Spatial_EnemyAlert.teasset")
+    TE_PROPERTY(bool, one_shot, true)
+    TE_PROPERTY(bool, is_spatial, true)
 
     private:
         bool m_triggered = false

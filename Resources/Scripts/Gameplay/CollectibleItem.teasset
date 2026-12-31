@@ -2,10 +2,10 @@
 // CollectibleItem.teasset
 class CollectibleItem
 
-    T_REGISTER_PROPERTY(int, score_value, 10)
-    T_REGISTER_PROPERTY(float, bob_amplitude, 0.18)
-    T_REGISTER_PROPERTY(float, bob_speed, 3.0)
-    T_REGISTER_PROPERTY(string, pickup_cue, "Resources/Assets/Audio/Cue_CoinPickup.teasset")
+    TE_PROPERTY(int, score_value, 10)
+    TE_PROPERTY(float, bob_amplitude, 0.18)
+    TE_PROPERTY(float, bob_speed, 3.0)
+    TE_PROPERTY(string, pickup_cue, "Resources/Assets/Audio/Cue_CoinPickup.teasset")
 
     private:
         float m_base_y = 0.0

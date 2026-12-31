@@ -2,8 +2,8 @@
 // FloatingProp2D.teasset
 class FloatingProp2D
 
-    T_REGISTER_PROPERTY(float, amplitude, 0.25)
-    T_REGISTER_PROPERTY(float, frequency, 2.0)
+    TE_PROPERTY(float, amplitude, 0.25)
+    TE_PROPERTY(float, frequency, 2.0)
 
     private:
         float m_start_y = 0.0
