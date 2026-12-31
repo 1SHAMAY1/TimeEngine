@@ -25,7 +25,7 @@ features:
     link: /manual/editor-workspace
     linkText: Explore the Workspace
   - title: Multi-Backend Graphics & UI
-    details: Hardware-accelerated RHI supporting OpenGL 4.5+ DSA, DirectX 11, Vulkan 1.3, OpenGL ES 3.0, and Metal, paired with one-way TimeGUI isolation over ForgeUI and ImGui.
+    details: Hardware-accelerated RHI supporting OpenGL 4.5+ DSA, DirectX 11, Vulkan 1.3, OpenGL ES 3.0, and Metal, paired with one-way TimeGUI & TimeHUD isolation over native ForgeUI.
     link: /architecture/runtime/rhi-and-renderer
     linkText: Read RHI Architecture
   - title: ECS, Velox Physics & Hybrid Scripting

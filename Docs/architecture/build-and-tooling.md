@@ -6,9 +6,9 @@ TimeEngine uses **Premake5** (`Premake5.lua`) with a tiered parallel compilation
 
 ```mermaid
 flowchart TD
-    T1["Tier 1: ThirdParty Libraries\n(Customizable_Logger, GLFW, Velox, ForgeUI, ImGui, miniaudio, openh264, minimp4)"]
+    T1["Tier 1: ThirdParty Libraries\n(Customizable_Logger, GLFW, Velox, ForgeUI, miniaudio, openh264, minimp4)"]
     T2["Tier 2: TEHT & Core\n(Tools/TEHT -> Reflection Codegen -> TECore, TEMath)"]
-    T3["Tier 3: Abstract Interfaces\n(TERHI, IWindow, UIAPI, IPlugin)"]
+    T3["Tier 3: Abstract Interfaces\n(TERHI, IWindow, TimeGUI/TimeHUD, IPlugin)"]
     T4["Tier 4: Concrete Backends & Runtime\n(OpenGL, DX11, Vulkan, OpenGLES, Metal, Renderer2D, Physics, Scene, Scripting, Network, Video, Testing)"]
     T5["Tier 5: Framework, Apps & Plugins\n(Application, Asset, Gameplay, Input, VCS, TimeEditor, AssetEditorHost, TimeEngineCLI, Plugins)"]
 
@@ -19,7 +19,7 @@ flowchart TD
 - Workspace location: `Artifacts/Intermediate/ProjectFiles/<action>/`
 - C++ dialect: `C++20` (`x64` architecture on non-macOS targets)
 - Configurations: `Debug`, `Release`, `Dist`
-- Options: `--graphics-api` (`all`, `dx11`, `opengl`, `vulkan`, `opengles`, `metal`) and `--ui-backend` (`all`, `imgui`, `forgeui`)
+- Options: `--graphics-api` (`all`, `dx11`, `opengl`, `vulkan`, `opengles`, `metal`)
 - Startup project: `TimeEditor`
 
 Platform scripts (`Scripts/Windows/{MSVC,Clang,MinGW}/Build.bat`, `Scripts/Linux/{GCC,Clang}/Build.sh`, `Scripts/Mac/{Xcode,Makefiles}/Build.sh`) automate:
@@ -43,7 +43,7 @@ Premake loads four modular rule scripts from `Scripts/Premake/Rules/`:
 | Module | Premake Action | Enforces |
 | :--- | :--- | :--- |
 | `EngineTypesAndMemorySafetyRule.lua` | `check-memory-safety` | Bans raw `new`/`delete`, raw `std::` containers/streams, `<filesystem>`, and `TE::` / `TimeEngine::` namespace qualifiers. |
-| `VendorLeakageRule.lua` | `check-vendor-leakage` | Blocks direct vendor headers (`Velox`, `GLFW`, `ImGui`, `ForgeUI`, graphics APIs) outside isolated wrapper/backend folders. |
+| `VendorLeakageRule.lua` | `check-vendor-leakage` | Blocks direct vendor headers (`Velox`, `GLFW`, `ForgeUI`, graphics APIs) outside isolated wrapper/backend folders. |
 | `AISlopRule.lua` | `check-ai-slop` | Flags boilerplate LLM comments and unfinished placeholder markers. |
 | `CopyrightDetectorRule.lua` | `check-copyright` | Checks for unauthorized competitor references and copyright notices. |
 

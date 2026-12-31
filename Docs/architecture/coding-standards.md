@@ -27,7 +27,7 @@ All engine types live in the **global namespace**. Never prefix types with `TE::
 ## 3. Strict Vendor Isolation
 
 - **Graphics APIs:** OpenGL, DirectX 11, Vulkan, OpenGL ES, and Metal headers live exclusively inside `Engine/Source/Runtime/RHI/Source/Backends/` (and matching backend headers under `Engine/Source/Runtime/RHI/Include/Renderer/`).
-- **UI Backends (Strict One-Way Flow):** `TimeGUI` -> `UIEngine` / `UIAPI` -> Backends (`ForgeUIAPI`, `ImGuiUIAPI`). Client and editor code must never include `imgui.h` or `ForgeUI` headers; conversely, UI backend code must never call or include `TimeGUI`.
+- **UI Backends (Strict One-Way Flow):** `TimeGUI` / `TimeHUD` -> `ForgeUI` RHI backends (`Engine/Source/Runtime/UI/Source/ForgeUI/`). Client and editor code must never include `ForgeUI` headers; conversely, UI backend code inside `Source/ForgeUI/` must never call or include `TimeGUI`.
 - **Physics, Windowing & Audio:** Never leak `Velox`, `GLFW`, or `miniaudio` types into gameplay, scene, or editor layers — go through `PhysicsWorld`, `IWindow`, and `AudioEngine` / `AudioWorld`.
 
 ## 4. Header & Formatting Conventions

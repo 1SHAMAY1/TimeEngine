@@ -45,7 +45,6 @@ Every toolset provides an incremental `Build` script, a full `Rebuild` script, a
 
 - **Configurations:** `Debug` (default), `Release`, `Dist`
 - **`--graphics-api`:** `all` (default), `dx11`, `opengl`, `vulkan`, `opengles`, `metal`
-- **`--ui-backend`:** `all` (default), `forgeui`, `imgui`
 
 ### Platform Build Commands
 

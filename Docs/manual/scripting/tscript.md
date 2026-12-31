@@ -1,6 +1,6 @@
 # TScript Language Guide
 
-**TScript** (`Engine/Source/Runtime/Scripting/`) is TimeEngine's native, zero-dependency scripting language. It combines C++-style class declarations, access regions, and `T_REGISTER_PROPERTY` reflection with concise, indentation- and brace-friendly gameplay scripting.
+**TScript** (`Engine/Source/Runtime/Scripting/`) is TimeEngine's native, zero-dependency scripting language. It follows TimeEngine's True-ECS model—public flat data with `TE_PROPERTY` reflection and stateless handlers—using concise, indentation- and brace-friendly gameplay scripting.
 
 <div class="te-media-grid">
   <div class="te-media-card">
@@ -21,15 +21,14 @@ TScript files use the unified `.teasset` extension and declare their asset type 
 // AssetType: TScript
 class PlatformerController2D
 
-    T_REGISTER_PROPERTY(float, move_speed, 8.0)
-    T_REGISTER_PROPERTY(float, jump_force, 14.5)
-    T_REGISTER_PROPERTY(float, gravity, -28.0)
-    T_REGISTER_PROPERTY(bool, enable_double_jump, true)
+    TE_PROPERTY(float, move_speed, 8.0)
+    TE_PROPERTY(float, jump_force, 14.5)
+    TE_PROPERTY(float, gravity, -28.0)
+    TE_PROPERTY(bool, enable_double_jump, true)
 
-    private:
-        float m_vel_y = 0.0
-        bool m_grounded = false
-        int m_jumps_used = 0
+    float m_vel_y = 0.0
+    bool m_grounded = false
+    int m_jumps_used = 0
 
     on_ready() {
         TE_CORE_INFO("PlatformerController2D initialized.")
@@ -51,35 +50,21 @@ class PlatformerController2D
 
 Browse ten production starter scripts in `Resources/Scripts/` (covering platformer/top-down controllers, smooth camera follow, collectibles, health, bounce pads, patrol AI, lighting pulse, and audio triggers).
 
-## Property Registration (`T_REGISTER_PROPERTY`)
+## Property Registration (`TE_PROPERTY`)
 
-Expose script fields to the **Properties** panel, scene serialization, and C++ header generation (`TScriptHeaderGen`) using `T_REGISTER_PROPERTY(Type, Name, DefaultValue)`:
-
-```tscript
-T_REGISTER_PROPERTY(float, move_speed, 250.0)
-T_REGISTER_PROPERTY(int, max_ammo, 30)
-T_REGISTER_PROPERTY(bool, loop_animation, true)
-T_REGISTER_PROPERTY(string, default_state, "Idle")
-T_REGISTER_PROPERTY(TEVector2, spawn_point, {0.0, 0.0})
-```
-
-## Access Regions
-
-TScript supports C++-style access modifier blocks:
+Expose script fields to the **Properties** panel, scene serialization, and C++ header generation (`TScriptHeaderGen`) using `TE_PROPERTY(Type, Name, DefaultValue)`:
 
 ```tscript
-public:
-    float health = 100.0
-    int score = 0
-
-protected:
-    float m_invuln_timer = 0.0
-
-private:
-    bool m_dead = false
+TE_PROPERTY(float, move_speed, 250.0)
+TE_PROPERTY(int, max_ammo, 30)
+TE_PROPERTY(bool, loop_animation, true)
+TE_PROPERTY(string, default_state, "Idle")
+TE_PROPERTY(TEVector2, spawn_point, {0.0, 0.0})
 ```
 
-Private reflected C++ functions (`private:`) cannot be invoked from TScript; attempting to call them logs a runtime warning and returns `nil`.
+## Public-Only True-ECS Model
+
+In TimeEngine's True-ECS architecture, reflected script data and handlers are always public (`public:` is accepted as an optional region label). `private:` and `protected:` regions are rejected by `TScriptParser` with a diagnostic—keep per-call temporary state in function local variables (`var tmp = ...`) instead.
 
 ## Built-in Context Identifiers
 
@@ -134,7 +119,7 @@ Validate one script or an entire folder without launching the editor:
 
 ## Determinism & Snapshotting
 
-`TScriptInterpreter` exposes `SnapshotVariables()` and `RestoreVariables(...)` to capture and restore script variable maps cleanly for deterministic replay and future time-reversal states.
+`TScriptInterpreter` exposes `SnapshotSlots()` and `RestoreSlots(...)` to capture and restore flat `TEArray<TScriptValue>` variable slots cleanly for deterministic replay and future time-reversal states.
 
 ## Related Documentation
 

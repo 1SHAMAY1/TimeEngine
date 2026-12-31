@@ -5,8 +5,8 @@
 ## Identity & Status
 
 - **Type:** Cross-platform C++20 Integrated Game Development Environment (IGDE), 2D primary / 3D secondary.
-- **Implemented Today:** Core runtime (12 modules), Framework (5 modules), 39 Scene + 2 Network components, 7 collider components, Velox XPBD 2D physics, batched `Renderer2D`, `miniaudio` audio, `Networking` (UDP/Loopback transports, replication, prediction, multiplayer PIE), `VCS` (Git + local history), `Video` (OpenH264 MP4 + image sequence), `TimeGUI` (`ForgeUI` default / `ImGui`), TScript + C++20 hybrid workflow, 32 registered built-in Asset Editors, 4 Shipping plugins, 8 active Experimental plugins, `TimeEditor`, `AssetEditorHost`, and `TimeEngineCLI` (29 subcommands).
-- **In Progress (Do Not Assume Callable Runtime APIs):** Full deterministic timeline rewind/scrubbing/state-branching runtime and full 3D physics/rendering. (`TScriptInterpreter::SnapshotVariables()` / `RestoreVariables(...)` exist for script snapshotting.)
+- **Implemented Today:** Core runtime (12 modules), Framework (5 modules), 39 Scene + 2 Network components, 7 collider components, Velox XPBD 2D physics, batched `Renderer2D`, `miniaudio` audio, `Networking` (UDP/Loopback transports, replication, prediction, multiplayer PIE), `VCS` (Git + local history), `Video` (OpenH264 MP4 + image sequence), native `ForgeUI` UI (`TimeGUI` / `TimeHUD`), TScript + C++20 hybrid workflow, 32 registered built-in Asset Editors, 4 Shipping plugins, 8 active Experimental plugins, `TimeEditor`, `AssetEditorHost`, and `TimeEngineCLI` (29 subcommands).
+- **In Progress (Do Not Assume Callable Runtime APIs):** Full deterministic timeline rewind/scrubbing/state-branching runtime and full 3D physics/rendering. (`TScriptInterpreter::SnapshotSlots()` / `RestoreSlots(...)` exist for flat-slot script snapshotting.)
 
 ## Non-Negotiable Coding Rules
 
@@ -19,7 +19,7 @@
 | **Math & Numerics** | `TEVector2`, `TEVector`, `TEVector4`, `TEMatrix4`, `TEQuat`, `int8`..`int64`, `uint8`..`uint64`, `float32`, `float64`, `TECast<To>(from)`. |
 | **Logging** | Engine: `TE_CORE_INFO`, `TE_CORE_WARN`, `TE_CORE_ERROR`. Client/game: `TE_CLIENT_*`. |
 | **Headers & Style** | `#pragma once`, all `#include` directives at file head, 4-space `.clang-format`, `PascalCase` types, `camelCase` vars (`m_` private), `TE_` macros. |
-| **Vendor Isolation** | RHI backends live under `Engine/Source/Runtime/RHI/Source/Backends/`. UI is strictly one-way: `TimeGUI` -> `UIEngine`/`UIAPI` -> `ForgeUIAPI`/`ImGuiUIAPI`. Never leak `Velox`, `GLFW`, `miniaudio`, `openh264`, or graphics APIs. |
+| **Vendor Isolation** | RHI backends live under `Engine/Source/Runtime/RHI/Source/Backends/`. UI is strictly one-way: `TimeGUI` / `TimeHUD` -> `ForgeUI` backend (`Engine/Source/Runtime/UI/Source/ForgeUI/`). Never leak `Velox`, `GLFW`, `miniaudio`, `openh264`, or graphics APIs. |
 | **Docs & Media** | All docs live in `Docs/` (no in-tree `ARCHITECTURE.md`). All images/videos live in `Resources/` or `Plugins/<Tier>/<Plugin>/Resources/`. |
 
 ## Repository Layout
@@ -32,7 +32,7 @@ TimeEngine/
 │   ├── Runtime/                      # Core, Math, Network, Physics, RHI, Renderer2D, Scene, Scripting, Testing, UI, Video, Window
 │   └── Framework/                    # Application, Asset, Gameplay, Input, VCS
 ├── Plugins/
-│   ├── Shipping/                     # SpriteEditorPlugin, DialogueRunnerPlugin, Lighting2DPlugin, MCPPlugin
+│   ├── Shipping/                     # SpriteEditorPlugin, DialogueRunnerPlugin, Lighting2DPlugin
 │   └── Experimental/                 # 8 active: Skeletal2D, IK, ParticleFX, RichText, PCG, GameplayTag, SoundSynthesizer, TextToAudio (+ 10 stubs omitted from docs)
 ├── Resources/                        # Assets/, Audio/, Branding/, Editor/, Fonts/, Media/ (Screenshots, EditorScreenshots, Recordings), Scripts/, StandardAssets/, Templates/
 ├── Scripts/                          # Windows/{MSVC,Clang,MinGW}/, Linux/{GCC,Clang}/, Mac/{Xcode,Makefiles}/, Premake/
@@ -45,7 +45,7 @@ TimeEngine/
 
 ## Verified Build, Test & Tooling Commands
 
-All `Build`/`Rebuild` scripts accept `[Debug|Release|Dist] [--graphics-api=all|dx11|opengl|vulkan|opengles|metal] [--ui-backend=all|forgeui|imgui]`.
+All `Build`/`Rebuild` scripts accept `[Debug|Release|Dist] [--graphics-api=all|dx11|opengl|vulkan|opengles|metal]`.
 
 - **Setup Submodules:** `Scripts/Windows/SetupSubmodules.bat` · `bash Scripts/Mac/SetupSubmodules.sh` · `bash Scripts/Linux/SetupSubmodules.sh`
 - **Build:**
@@ -63,7 +63,7 @@ All `Build`/`Rebuild` scripts accept `[Debug|Release|Dist] [--graphics-api=all|d
 - **Filesystem, Log, Events, Plugins, Audio, CLI:** `Engine/Source/Runtime/Core/Include/Utils/TEFileSystem.hpp`, `Log.h`, `Events/Event.h`, `Plugin/PluginManager.hpp`, `Audio/AudioWorld.hpp`, `CLI/CLIRegistry.hpp`
 - **Math:** `Engine/Source/Runtime/Math/Include/MathUtils.hpp`, `MathAPI.hpp`
 - **RHI & Renderer2D:** `Engine/Source/Runtime/RHI/Include/RendererAPI.hpp`, `Shader.hpp`, `Texture.hpp`, `Framebuffer.hpp`, `TEColor.hpp`, `Engine/Source/Runtime/Renderer2D/Include/Renderer2D.hpp`, `PostProcessStack.hpp`
-- **UI & Window:** `Engine/Source/Runtime/UI/Include/TimeGUI.hpp`, `UIEngine.hpp`, `UIAPI.hpp`, `Engine/Source/Runtime/Window/Include/IWindow.hpp`
+- **UI & Window:** `Engine/Source/Runtime/UI/Include/TimeGUI.hpp`, `TimeHUD.hpp`, `Engine/Source/Runtime/Window/Include/IWindow.hpp`
 - **Physics, Scene, Scripting, Network, Video, Testing:**
   - `Engine/Source/Runtime/Physics/Include/PhysicsWorld.hpp`
   - `Engine/Source/Runtime/Scene/Include/Scene.hpp`, `SceneSerializer.hpp`, `EntityManager.hpp`, `ComponentRegistry.hpp`
@@ -71,14 +71,11 @@ All `Build`/`Rebuild` scripts accept `[Debug|Release|Dist] [--graphics-api=all|d
   - `Engine/Source/Runtime/Network/Include/NetworkManager.hpp`, `NetworkObjectComponent.hpp`, `NetworkTransformComponent.hpp`, `BitStream.hpp`
   - `Engine/Source/Runtime/Video/Include/VideoRecorder.hpp`
   - `Engine/Source/Runtime/Testing/Include/HeadlessTestRunner.hpp`, `TestRegistry.hpp`, `ImageDiff.hpp`
-- **Framework:** `Engine/Source/Framework/Asset/Include/AssetRegistry.hpp`, `AssetManager.hpp`, `Engine/Source/Framework/Gameplay/Include/GameplayUtils.hpp`, `Engine/Source/Framework/Input/Include/InputSystem.hpp`, `Engine/Source/Framework/VCS/Include/VCSManager.hpp`, `Engine/Source/Framework/Application/Include/AssetEditorRegistry.hpp`, `MCPToolRegistry.hpp`
+- **Framework:** `Engine/Source/Framework/Asset/Include/AssetRegistry.hpp`, `AssetManager.hpp`, `Engine/Source/Framework/Gameplay/Include/GameplayUtils.hpp`, `Engine/Source/Framework/Input/Include/InputSystem.hpp`, `Engine/Source/Framework/VCS/Include/VCSManager.hpp`, `Engine/Source/Framework/Application/Include/Editor/ECS/EditorWorld.hpp`
 
-## Serialization & MCP Automation
+## Serialization
 
-- **Unified Asset Format:** `.teasset` (Line-1 `<AssetType>: <Name>` or `// AssetType: TScript`), plus `.teproj` project manifests and `.teplugin` plugin descriptors.
-- **MCP Server (`Plugins/Shipping/MCPPlugin/`):** `http://127.0.0.1:3000` (`GET /health`, `GET /sse`, `POST /message`).
-  - Built-in tools (16): `get_engine_info`, `get_scene_hierarchy`, `create_entity`, `destroy_entity`, `create_sprite`, `create_directory`, `delete_file_or_directory`, `get_editor_modes`, `set_editor_mode`, `get_viewport_screenshot`, `send_editor_input`, `select_entity`, `set_entity_properties`, `add_component`, `delete_screenshot`, `open_asset_editor`.
-  - Extensible via `MCPToolRegistry::RegisterTool(...)`.
+- **Unified Asset Format:** `.teasset` (human-readable; Line-1 `<AssetType>: <Name>` or `// AssetType: TScript`), plus `.teproj` project manifests and `.teplugin` plugin descriptors.
 
 ## ThirdParty Wrapper Mapping (17 Libraries)
 
@@ -90,7 +87,6 @@ All `Build`/`Rebuild` scripts accept `[Debug|Release|Dist] [--graphics-api=all|d
 | `GLAD` | `Engine/Source/Runtime/RHI/` | OpenGL 4.5+ loader |
 | `GLFW` | `Engine/Source/Runtime/Window/` | Windowing and input callbacks |
 | `GLM` | `Engine/Source/Runtime/Math/` | Internal backing for `GLMMathAPI` |
-| `IMGUI` | `Engine/Source/Runtime/UI/` | Optional isolated UI backend |
 | `md4c` | `Engine/Source/Runtime/UI/` & `Application` | Markdown rendering |
 | `miniaudio` | `Engine/Source/Runtime/Core/` | Audio playback & spatial mixing |
 | `minimp4` | `Engine/Source/Runtime/Video/` | MP4 container muxer |

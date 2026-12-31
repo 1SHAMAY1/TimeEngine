@@ -11,7 +11,7 @@ Welcome to **TimeEngine**! This document provides operational guidelines, archit
 * **Language & Standard**: Modern C++ (C++Latest / C++20).
 * **Graphics Backends**: OpenGL 4.5+ DSA, Vulkan 1.3, DirectX 11, OpenGL ES 3.0, Metal (built-in `RHI` layer; see [`Docs/architecture/index.md`](Docs/architecture/index.md)).
 * **Architecture Pattern**: Entity-Component System (ECS) with batched 2D/3D renderers.
-* **UI Abstraction**: Non-vendor `TimeGUI` wrapper. Vendor headers (`ImGui`, `ForgeUI`) are strictly forbidden in client headers and only allowed in isolated UI backend implementations.
+* **UI Abstraction**: Non-vendor `TimeGUI` & `TimeHUD` wrappers over native `ForgeUI`. Vendor headers (`ForgeUI`) are strictly forbidden in client headers and only allowed in isolated UI backend implementations (`Engine/Source/Runtime/UI/Source/ForgeUI/` and `TimeGUI.cpp`).
 
 ---
 
@@ -32,7 +32,7 @@ All AI agents must strictly comply with the engine's development priorities (def
    * Never use `new` or `delete`. Always use smart pointer factories (`CreateScope`, `CreateRef`).
 3. **Strict Vendor Isolation**:
    * Graphics APIs (OpenGL, Vulkan, DirectX 11, Metal) must remain strictly encapsulated inside `Engine/Source/Runtime/RHI/Source/<Backend>/`.
-   * UI vendor libraries (`ImGui`, `ForgeUI`) must NEVER be included in `TimeGUI` public headers or engine code; dependencies flow strictly one-way (`TimeGUI` -> `UIEngine`/`UIAPI` -> Backends).
+   * UI vendor libraries (`ForgeUI`) must NEVER be included in `TimeGUI` / `TimeHUD` public headers or engine code; dependencies flow strictly one-way (`TimeGUI` / `TimeHUD` -> `ForgeUI` RHI backends).
 4. **Header Cleanliness**:
    * All headers must have `#pragma once`.
    * All `#include` directives must appear at the very head of the file. Never place includes between class declarations or at the bottom.

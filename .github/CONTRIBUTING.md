@@ -95,14 +95,13 @@ Never prefix types with `TE::` or `TimeEngine::` (`TE_NS01`–`TE_NS04`). All en
 
 ### Strict Vendor Isolation
 
-- **UI:** One-way architecture: `TimeGUI` -> `UIEngine` / `UIAPI` -> Backends (`ForgeUIAPI`, `ImGuiUIAPI`) inside `Engine/Source/Runtime/UI/`. Never include vendor UI headers outside UI backends, and never include `TimeGUI` inside UI backends.
+- **UI:** One-way architecture: `TimeGUI` / `TimeHUD` -> `ForgeUI` RHI backends inside `Engine/Source/Runtime/UI/Source/ForgeUI/`. Never include vendor UI headers outside UI backends, and never include `TimeGUI` inside `Source/ForgeUI/` backends.
 - **Physics, Windowing, Audio & RHI:** Never leak `Velox`, `GLFW`, `miniaudio`, or graphics API headers outside their wrapper/backend modules.
 
 ### Extending Components, Plugins, Assets & Docs
 
 - **Components:** Place under `Engine/Source/Runtime/Scene/Include/` and annotate with `TE_CLASS()` / `TE_PROPERTY(...)`.
 - **Plugins:** Author `<PluginName>.teplugin` under `Plugins/Experimental/<PluginName>/` (or scaffold with `TimeEngineCLI plugin create <Name>`).
-- **MCP Tools:** Register via `MCPToolRegistry::RegisterTool(...)` (`Engine/Source/Framework/Application/Include/MCPToolRegistry.hpp`).
 - **Documentation:** All docs live under `Docs/` (single source of truth; do not create in-tree `ARCHITECTURE.md` files). All images/videos live in `Resources/` or `Plugins/<Tier>/<Plugin>/Resources/` and are referenced directly. Validate changes in `Tools/DocsSite/` with `npm run docs:verify` and `npm run docs:build`.
 
 Full details: [`Docs/architecture/coding-standards.md`](../Docs/architecture/coding-standards.md) and [`Docs/architecture/extending.md`](../Docs/architecture/extending.md).

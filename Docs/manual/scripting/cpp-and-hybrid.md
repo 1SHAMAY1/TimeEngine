@@ -52,17 +52,17 @@ flowchart LR
 
 ### TScript to C++ (`TScriptHeaderGen`)
 
-`TScriptHeaderGen` (`Engine/Source/Runtime/Scripting/Include/TScriptHeaderGen.hpp`) generates lightweight C++ wrapper headers (`*.generated.hpp`) plus `GeneratedIndex.hpp` for TScript programs, reflected `UserEnum` assets, and `UserStruct` assets:
-- Generated wrappers use 100% standalone TimeEngine types (`TEString`, `TEArray`, `TEVector2`, etc.) and compile-time 64-bit FNV-1a property hashes.
-- Respects TScript `public:` / `protected:` / `private:` access (omitting `private:` members from `<Class>View`), `static` variables and methods, `ReadOnly` properties, `Tooltip` doc comments (`///`), and function execution/network metadata (`kExecFlags_*`, `kNetBits_*`).
-- `TScriptAsset::Recompile()` automatically syncs parsed classes/structs/enums into `TEReflectionRegistry`, and `TScriptAsset::SaveToFile()` writes hash-gated `*.generated.hpp` headers via `WriteIfChanged(...)` so unchanged scripts never trigger unnecessary C++ recompilation.
-- Invoke batch generation via `TScriptHeaderGen::GenerateForDirectory(scriptsDir, outputDir)`.
+`TScriptHeaderGen` (`Engine/Source/Runtime/Scripting/Include/TScriptHeaderGen.hpp`) generates lightweight C++ wrapper headers (`*.generated.hpp`) plus `GeneratedIndex.hpp` for TScript programs, all 16 `DualViewTrait` asset types, reflected `UserEnum` assets, and `UserStruct` assets:
+- Generated wrappers use 100% standalone TimeEngine types (`TEString`, `TEArray`, `TESet`, `TEMap`, `TEVector2`, `TEVector`, `TEVector4`, etc.) and compile-time 64-bit FNV-1a property/function hashes.
+- Emits `<Stem>HandlersView` for flat True-ECS top-level declarations, typed `Call_<fn>(...)` thunks from `EventFuncNode::returnType`, zero-string static `Get_`/`Set_` accessors backed directly by `TEProperty::ReadAt`/`WriteAt`, `ReadOnly` guards, `Tooltip` doc comments (`///`), and function execution/network metadata (`kExecFlags_*`, `kNetBits_*`).
+- `TScriptAsset::Recompile()` automatically syncs parsed classes/structs/enums into `TEReflectionRegistry`, and `TScriptAsset::SaveToFile()` / `DualViewTrait::Save()` write hash-gated `*.generated.hpp` headers via `WriteIfChanged(...)` so unchanged scripts never trigger unnecessary C++ recompilation.
+- Invoke batch generation via `TScriptHeaderGen::GenerateForDirectory(scriptsDir, outputDir)`, which strips `---TSCRIPT---` / `---VARIABLES---` / `---GRAPH_LAYOUT---` editor sections across all 16 `DualViewTrait` asset types.
 
 ### C++ to TScript (`TEHT`)
 
 The **TimeEngine Header Tool** (`Tools/TEHT/`) scans engine, game, and plugin headers during Tier 2 of the build pipeline and generates reflection metadata:
 - **Single-Form Declarations**: Both classes and structs use `GENERATED_BODY(Type)`, and `TE_PROPERTY(...)` accepts named specifiers only with the C++ member declared on the next line.
-- **Automatic Access & Storage Detection**: `public:` / `protected:` / `private:` and `static` / `const` / `constexpr` are inferred exclusively from C++ (and TScript) syntax into a packed 1-byte `TEMemberModifiers`. Passing `Public`, `Protected`, `Private`, or `Static` inside `TE_PROPERTY(...)`, `TE_FUNCTION(...)`, or TScript `#[...]` is a **syntax error**.
+- **Public-Only True-ECS Reflection & Storage Detection**: Reflected `TE_PROPERTY(...)` and `TE_FUNCTION(...)` declarations must live in `public:` sections (or structs); placing them in `private:` or `protected:` is a **parse error**. `static` / `const` / `constexpr` are inferred exclusively from C++ (and TScript) syntax into a packed 1-byte `TEMemberModifiers`. Passing `Public`, `Protected`, `Private`, or `Static` inside `TE_PROPERTY(...)`, `TE_FUNCTION(...)`, or TScript `#[...]` is a **syntax error**.
 - **Organized, Validated Specifiers**:
   - **Shared Presentation**: `DisplayName = "..."`, `Tooltip = "..."`, nested `Category = "A|B|C"` (also preserves `"Asset:<Type>"`).
   - **Variables (`TE_PROPERTY` & Declaration Containers)**: `EditAnywhere` | `ReadOnly`; single unified `EditCondition = "..."` (bool vars, zero-arg bool functions, `!`/`&&`/`||`/`==`/`!=`) + `EditConditionHides`; `Transient` | `Config`; Replication Type `Replicated` | `OnRep = "Fn"` (mutually exclusive, forbidden on `static`), Replication Method `Everyone` | `RepOwnerOnly` | `SimulatedOnly` | `ServerOnly`, plus `InitialOnly` and `Reliable` | `Unreliable`.

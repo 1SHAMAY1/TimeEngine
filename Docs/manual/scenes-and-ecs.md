@@ -50,7 +50,7 @@ Changes made in **Properties** while Play mode is active affect the live simulat
 ## Designing for Determinism
 
 Because deterministic simulation and time manipulation are core architectural goals in TimeEngine:
-- Keep gameplay state inside reflected, serializable component properties or TScript variables (which `TScriptInterpreter::SnapshotVariables()` captures).
+- Keep gameplay state inside reflected, serializable component properties or TScript variables (which `TScriptInterpreter::SnapshotSlots()` captures).
 - Avoid non-deterministic wall-clock queries or unseeded random calls inside `on_update(float dt)` gameplay logic.
 - Prefer fixed-timestep physics and `TimerComponent` intervals over frame-rate-dependent counters.
 

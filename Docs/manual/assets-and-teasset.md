@@ -7,8 +7,7 @@ TimeEngine manages all project and engine content through `Engine/Source/Framewo
 Rather than relying on dozens of file extensions to infer asset types, `.teasset` files declare their type on **Line 1**:
 
 - **Key-value / structured assets:** `<AssetType>: <Name>` (for example, `Scene: MainLevel`, `Material: SpriteLit`, `Type: Dialogue`)
-- **Code/script assets (TScript):** `// AssetType: TScript`
-- **Plain text / Markdown:** `MarkdownAsset` also recognizes `.md`, `.markdown`, and `.txt` directly.
+- **Code/script & documentation assets:** `// AssetType: TScript`, `// AssetType: AudioClip`, `// AssetType: MarkdownAsset` (importing `.md`, `.markdown`, or `.txt` wraps the text into a `.teasset` with the `// AssetType: MarkdownAsset` Line-1 header).
 
 `AssetRegistry::GetAssetType(path)` inspects the Line-1 header, caches the resolved type, and maps it to the appropriate registered `AssetEditor`.
 
@@ -47,6 +46,7 @@ Use **Content Browser -> Import** (or right-click an existing asset and select *
 | **Font** | `.ttf`, `.otf` | `FontAssetEditor` |
 | **Audio** | `.wav`, `.mp3`, `.ogg`, `.flac` | `AudioAssetEditor` |
 | **DataTable** | `.csv` | `DataTableAssetEditor` |
+| **Markdown** | `.md`, `.markdown`, `.txt` | `MarkdownAssetEditor` |
 
 Importing through the Content Browser generates the `.teasset` wrapper and registers a stable `AssetHandle` so scene components and materials do not break when source files are updated and reimported.
 

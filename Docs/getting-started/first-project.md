@@ -15,7 +15,7 @@ You can also skip the Project Hub and open a project and scene directly:
 
 ```powershell
 .\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe `
-  --project Resources/Templates/SampleShowcase/SampleShowcase.teproj `
+  --project Resources/Templates/SampleShowcase/TScript/SampleShowcase.teproj `
   --scene Resources/Assets/Scenes/Showcase_2D_Platformer_Playground.teasset
 ```
 
@@ -65,11 +65,10 @@ Create a new `.teasset` script in your project's `Assets/Scripts/` folder (or br
 // AssetType: TScript
 class SimpleMover
 
-    T_REGISTER_PROPERTY(float, move_speed, 5.0)
-    T_REGISTER_PROPERTY(float, bounce_height, 1.5)
+    TE_PROPERTY(float, move_speed, 5.0)
+    TE_PROPERTY(float, bounce_height, 1.5)
 
-    private:
-        float m_elapsed = 0.0
+    float m_elapsed = 0.0
 
     on_ready() {
         TE_CORE_INFO("SimpleMover ready.")
@@ -83,7 +82,7 @@ class SimpleMover
 
 1. Select `Player` in **Scene Hierarchy**.
 2. Add **`ScriptComponent`** in **Properties** and assign your script `.teasset`.
-3. Any field declared with `T_REGISTER_PROPERTY(...)` appears in **Properties** automatically.
+3. Any field declared with `TE_PROPERTY(...)` appears in **Properties** automatically.
 
 ## 5. Run Play-in-Editor (PIE)
 

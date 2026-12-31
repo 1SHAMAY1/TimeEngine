@@ -6,17 +6,15 @@ TimeEngine enforces a **strict one-way UI architecture** validated by `VendorLea
 
 ```mermaid
 flowchart LR
-    Client["Editor Panels, Asset Editors & Game UI"] --> TimeGUI["TimeGUI Facade\n(TimeGUI.hpp)"]
-    TimeGUI --> Engine["UIEngine & UIAPI Interface\n(UIEngine.hpp · UIAPI.hpp)"]
-    Engine --> Forge["ForgeUIAPI Backend\n(Default)"]
-    Engine --> ImGui["ImGuiUIAPI Backend\n(Optional)"]
+    Client["Editor Panels, Asset Editors & Game UI"] --> TimeGUI["TimeGUI & TimeHUD Facades\n(TimeGUI.hpp · TimeHUD.hpp)"]
+    TimeGUI --> Forge["Native ForgeUI + RHI Auto-Selected Backends\n(Engine/Source/Runtime/UI/Source/ForgeUI/)"]
 ```
 
-- Client, editor, and plugin code **always** targets `TimeGUI` and never includes `imgui.h` or `ForgeUI` headers.
-- UI backend code inside `Engine/Source/Runtime/UI/` **never** includes or calls `TimeGUI`.
+- Client, editor, and plugin code **always** targets `TimeGUI` or `TimeHUD` and never includes `ForgeUI` headers.
+- UI backend code inside `Engine/Source/Runtime/UI/Source/ForgeUI/` **never** includes or calls `TimeGUI`.
 - Reusable widgets (`Engine/Source/Runtime/UI/Include/Widgets/`): `UICoreWidgets`, `UIContainers`, `UICodeEdit`, `UIMarkdownViewer` (via `md4c`), `UINodeGraph`, `GraphNodes`, `UISearchBar`, `UITextBox`, `UITileView`, `UIToggleSwitch`, `UITreeView`.
-- Layout & MVVM helpers: `UIAnchor.hpp`, `UIDPIScaler.hpp`, `UIInputConfig.hpp`, `UIWidget.hpp`, `UIWidgetRegistry.hpp`, `TEViewModel.hpp`, `ClientUINavigationProcessor.hpp`, `UIBackendType.hpp`.
-- Select backends at build time via `--ui-backend=all|forgeui|imgui`, or at runtime via `--ui forgeui|imgui`.
+- Layout & MVVM helpers: `UIAnchor.hpp`, `UIDPIScaler.hpp`, `UIInputConfig.hpp`, `UIWidget.hpp`, `UIWidgetRegistry.hpp`, `TEViewModel.hpp`, `ClientUINavigationProcessor.hpp`, `TimeHUD.hpp`.
+- `IForgeUIRenderBackend::CreateForCurrentRHI()` automatically selects the active graphics backend (OpenGL 4.5, DirectX 11, OpenGL ES 3.0, Metal, Vulkan, or Null) from `RendererAPI::GetAPI()`.
 
 ---
 

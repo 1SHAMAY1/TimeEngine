@@ -7,7 +7,6 @@ TimeEngine uses **Premake5** (`Premake5.lua`) with a tiered parallel build layou
 | Option | Allowed Values | Default | Effect |
 | :--- | :--- | :--- | :--- |
 | `--graphics-api=<api>` | `all`, `dx11`, `opengl`, `vulkan`, `opengles`, `metal` | `all` | Compiles only the selected RHI backend (excludes others). |
-| `--ui-backend=<backend>` | `all`, `imgui`, `forgeui` | `all` | Compiles only the selected UI backend (excludes the other). |
 | `--project=<path>` | Path to folder containing `*.teproj` | unset | Includes `<ProjectDir>/Source/` and `<ProjectDir>/Plugins/*/*.teplugin`. |
 | `--changed-only` | flag | off | Scopes Rule Checker actions to Git-modified/added/untracked source files only. |
 
@@ -50,7 +49,7 @@ Defined in `Scripts/Premake/Rules.lua` (rule modules in `Scripts/Premake/Rules/`
 | :--- | :--- | :--- |
 | `premake5 check-rules` | All 4 modules | Runs every quality, safety, copyright, and isolation check together. |
 | `premake5 check-memory-safety` | `EngineTypesAndMemorySafetyRule.lua` | Prohibits raw `new`/`delete`, raw `std::` containers/streams, raw `<filesystem>`, and `TE::` namespace qualifiers (`TE_NS01`–`TE_NS04`). |
-| `premake5 check-vendor-leakage` | `VendorLeakageRule.lua` | Blocks direct vendor headers (`Velox`, `GLFW`, `ImGui`, `ForgeUI`, graphics APIs) outside their isolated wrapper/backend folders. |
+| `premake5 check-vendor-leakage` | `VendorLeakageRule.lua` | Blocks direct vendor headers (`Velox`, `GLFW`, `ForgeUI`, graphics APIs) outside their isolated wrapper/backend folders. |
 | `premake5 check-ai-slop` | `AISlopRule.lua` | Flags placeholder comments, LLM boilerplate markers, and unfinished stub prose. |
 | `premake5 check-copyright` | `CopyrightDetectorRule.lua` | Scans for unauthorized competitor references and copyright markers. |
 | `premake5 check-rules-tests` | `Engine/Source/Runtime/Testing/Fixtures/RuleChecker/` | Self-tests every rule against `Pass/` (0 violations required) and `Fail/` (must detect violations) fixtures. |

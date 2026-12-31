@@ -1,12 +1,12 @@
 # TimeEngine
 
-> Cross-platform C++20 Integrated Game Development Environment (IGDE) for 2D game development and deterministic simulation research. Features a standalone-type engine core, ECS, Velox XPBD physics, batched 2D rendering across 5 RHI backends, one-way TimeGUI isolation (`ForgeUI` default / `ImGui`), embedded TScript + native C++20 hybrid workflow, 32 built-in asset editors, `TimeEngineCLI`, and dynamic `.teplugin` modules.
+> Cross-platform C++20 Integrated Game Development Environment (IGDE) for 2D game development and deterministic simulation research. Features a standalone-type engine core, ECS, Velox XPBD physics, batched 2D rendering across 5 RHI backends, one-way TimeGUI / TimeHUD isolation over native ForgeUI, embedded TScript + native C++20 hybrid workflow, 32 built-in asset editors, `TimeEngineCLI`, and dynamic `.teplugin` modules.
 
 ## Key Constraints for AI Assistants
 
 - Global namespace only: never prefix types with `TE::` or `TimeEngine::` (`TE_NS01`-`TE_NS04`).
 - Standalone engine types only: use `TEString`, `TEArray<T>`, `TEMap<K, V>`, `TESet<T>`, `TEOption<T>`, `TESpan<T>`, `TEResult<T, E>`, `TEFileSystem`, `TEScope<T>`/`CreateScope`, `TERef<T>`/`CreateRef`, `TEWeakRef<T>`. Never use raw `new`/`delete` or raw `std::` containers/streams.
-- Strict vendor isolation: graphics APIs stay inside `Engine/Source/Runtime/RHI/Source/Backends/`; UI flows strictly one-way (`TimeGUI` -> `UIEngine`/`UIAPI` -> `ForgeUIAPI`/`ImGuiUIAPI`).
+- Strict vendor isolation: graphics APIs stay inside `Engine/Source/Runtime/RHI/Source/Backends/`; UI flows strictly one-way (`TimeGUI` / `TimeHUD` -> `ForgeUI` backend inside `Engine/Source/Runtime/UI/Source/ForgeUI/`).
 - Header cleanliness: `#pragma once` and all `#include` directives at file head.
 - Build via platform scripts only (e.g., `Scripts/Windows/MSVC/Build.bat`, `Scripts/Linux/GCC/Build.sh`, `Scripts/Mac/Xcode/Build.sh`), verify rules with `premake5 check-rules`, and test with `Scripts/Windows/RunTests.bat` or `Scripts/Mac/RunTests.sh`.
 - Full technical reference: [llms.md](llms.md).

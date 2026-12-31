@@ -7,7 +7,7 @@ Unless noted otherwise, headers reside in `Engine/Source/Runtime/Scene/Include/`
 ### `ScriptComponent`
 Header: `Engine/Source/Runtime/Scene/Include/ECS/ScriptComponent.hpp`
 
-Attaches a TScript `.teasset` behavior (`// AssetType: TScript`) to an entity. `TScriptInterpreter` binds the entity and exposes registered `T_REGISTER_PROPERTY` fields in **Properties** automatically.
+Attaches a TScript `.teasset` behavior (`// AssetType: TScript`) to an entity. `TScriptInterpreter` binds the entity and exposes registered `TE_PROPERTY` fields in **Properties** automatically.
 
 ### `StateTreeComponent`
 Header: `Engine/Source/Runtime/Scene/Include/StateTreeComponent.hpp`

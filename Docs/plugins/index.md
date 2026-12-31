@@ -22,7 +22,7 @@ Category: Engine
 SubCategory: Dialogue
 ```
 
-Plugin icons, assets, and starter scenes live inside `Plugins/<Tier>/<PluginName>/Resources/` (for example, `Plugins/Shipping/MCPPlugin/Resources/Icons/PluginIcon.png`).
+Plugin icons, assets, and starter scenes live inside `Plugins/<Tier>/<PluginName>/Resources/` (for example, `Plugins/Shipping/Lighting2DPlugin/Resources/Icons/PluginIcon.png`).
 
 ## Managing Plugins in TimeEditor
 
@@ -42,20 +42,19 @@ When `PluginManager` loads a native plugin, it copies the binary to a `.hot/<Nam
 
 ```powershell
 .\Scripts\Windows\TimeEngineCLI.bat plugin list
-.\Scripts\Windows\TimeEngineCLI.bat plugin validate Plugins/Shipping/MCPPlugin/MCPPlugin.teplugin
+.\Scripts\Windows\TimeEngineCLI.bat plugin validate Plugins/Shipping/Lighting2DPlugin/Lighting2DPlugin.teplugin
 .\Scripts\Windows\TimeEngineCLI.bat plugin enable Lighting2DPlugin
 .\Scripts\Windows\TimeEngineCLI.bat plugin disable Lighting2DPlugin
 .\Scripts\Windows\TimeEngineCLI.bat plugin create MyCustomPlugin
 ```
 
-## Shipping Plugins (4)
+## Shipping Plugins (3)
 
 | Plugin | Category | Key Features |
 | :--- | :--- | :--- |
 | [**SpriteEditorPlugin**](/plugins/shipping/sprite-editor) | Editor | Pixel Paint, Vector Editor, and Procedural TScript Sprite Studio (`SpriteMode`). |
 | [**DialogueRunnerPlugin**](/plugins/shipping/dialogue-runner) | Dialogue | Lightweight multi-author FSM dialogue asset, runner, 3-pane editor, and `DialogueUtils` API. |
 | [**Lighting2DPlugin**](/plugins/shipping/lighting-2d) | Rendering | 2D dynamic light types, shadow casters, lighting techniques, and project settings. |
-| [**MCPPlugin**](/plugins/shipping/mcp) | Editor | HTTP/SSE Model Context Protocol automation server on port `3000` with 16 built-in tools. |
 
 ## Active Experimental Plugins (8)
 

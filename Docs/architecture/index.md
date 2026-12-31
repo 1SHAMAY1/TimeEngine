@@ -9,12 +9,14 @@ flowchart TD
     Core["Core (Engine/Source/Runtime/Core)\nEngineTypes, Memory, Reflection, Events, Threading, Time, Plugin, Audio, CLI, Settings"]
     Runtime["Runtime (11 Additional Modules)\nMath · Network · Physics · RHI · Renderer2D · Scene · Scripting · Testing · UI · Video · Window"]
     Framework["Framework (5 Modules)\nApplication · Asset · Gameplay · Input · VCS"]
-    Editor["TimeEditor (TimeEditor/Source)\nTimeEditor · AssetEditorHost · TimeEngineCLI"]
+    Editor["TimeEditor (TimeEditor/Source)\nDesktop IGDE Workspace"]
+    Tools["Tools (Tools/)\nTEHT · AssetEditorHost · TimeEngineCLI"]
     Plugins["Plugins (Plugins/Shipping & Plugins/Experimental)\nDynamic .teplugin / .dll / .so / .dylib Modules"]
 
     Core --> Runtime
     Runtime --> Framework
     Framework --> Editor
+    Framework --> Tools
     Framework --> Plugins
     Editor -. loads via shadow copy .-> Plugins
 ```
@@ -34,7 +36,7 @@ flowchart TD
 | **`Scene`** | ECS (`EntityManager`, `ComponentRegistry`, `ComponentMask`), 39 component headers, `SceneSerializer`, `AnimationSubsystem`, and `WorldPartitionSubsystem`. | [Scene & Physics](/architecture/runtime/scene-and-physics) |
 | **`Scripting`** | Zero-dependency TScript lexer, Pratt parser, AST, interpreter, reflection bridge, and `TScriptHeaderGen`. | [Scripting & Network](/architecture/runtime/scripting-and-network) |
 | **`Testing`** | `HeadlessTestRunner`, `TestHarness`, `TestRegistry`, `ImageDiff`, and Rule Checker `Pass`/`Fail` fixtures. | [UI, Window, Video & Testing](/architecture/runtime/ui-window-video-testing) |
-| **`UI`** | One-way `TimeGUI` facade over `UIEngine` / `UIAPI` with isolated `ForgeUI` (default) and `ImGui` backends. | [UI, Window, Video & Testing](/architecture/runtime/ui-window-video-testing) |
+| **`UI`** | One-way `TimeGUI` & `TimeHUD` facades over native `ForgeUI` with RHI auto-selected backends. | [UI, Window, Video & Testing](/architecture/runtime/ui-window-video-testing) |
 | **`Video`** | `VideoRecorder`, `VideoFrameRingBuffer`, `OpenH264MP4Backend`, and `ImageSequenceBackend`. | [UI, Window, Video & Testing](/architecture/runtime/ui-window-video-testing) |
 | **`Window`** | `IWindow` OS abstraction (`WindowsWindow`, `LinuxWindow`, `MacWindow`) wrapping GLFW. | [UI, Window, Video & Testing](/architecture/runtime/ui-window-video-testing) |
 
@@ -42,7 +44,7 @@ flowchart TD
 
 | Module | Role |
 | :--- | :--- |
-| **`Application`** | App loop, `LayerStack`, `Project`, `Editor` registries & panels, 32 built-in asset editors, `MCPToolRegistry`, and `Packaging` (Windows, Linux, macOS, Web packagers). |
+| **`Application`** | App loop, `LayerStack`, `Project`, pure-ECS `EditorWorld`, panels, asset editors, and `Packaging` (Windows, Linux, macOS, Web packagers). |
 | **`Asset`** | Pure-ECS `AssetWorld`, `AssetTypeRegistry`, `AssetSystems` (Load/Reload/Save/Streaming/GC), `AssetHandle`, `AssetRegistry`, `AssetManager`, `AssetFileWatcher`, and typed asset definitions (`DataAsset`, `TEDataTable`, `TEStringTable`, curves, UI, gameplay assets). |
 | **`Gameplay`** | `TFunctionLibrary`, `SaveGame` / `SaveGameManager`, and shared gameplay utilities (`GameplayUtils.hpp`, `CurveUtils.hpp`, `MaterialUtils.hpp`). |
 | **`Input`** | `InputSystem`, `InputAction`, `InputMappingContext`, `InputComponent`, `InputRemapper`, `InputRouter`, and `ShortcutManager`. |
@@ -58,13 +60,13 @@ flowchart LR
     Fixed["2. Fixed Simulation\n(ECS, PhysicsWorld, TScript)"]
     Snapshot["3. State Snapshot\n(Deterministic Invariants / WIP Rewind)"]
     Render["4. Render Pass\n(Renderer2D -> PostProcessStack -> RHI)"]
-    UI["5. Editor & Game UI\n(TimeGUI -> UIEngine/UIAPI -> Backend)"]
+    UI["5. Editor & Game UI\n(TimeGUI / TimeHUD -> ForgeUI RHI Backend)"]
 
     Input --> Fixed --> Snapshot --> Render --> UI
 ```
 
 ::: info Status of Time Manipulation
-TimeEngine enforces deterministic coding patterns today: serializable component state, fixed-step physics, `TScriptInterpreter::SnapshotVariables()` / `RestoreVariables(...)`, and pure-data ECS storage. Full runtime timeline scrubbing, continuous snapshot rings, and multi-branch replay remain active architectural goals under development.
+TimeEngine enforces deterministic coding patterns today: serializable component state, fixed-step physics, `TScriptInterpreter::SnapshotSlots()` / `RestoreSlots(...)`, and pure-data ECS storage. Full runtime timeline scrubbing, continuous snapshot rings, and multi-branch replay remain active architectural goals under development.
 :::
 
 ## ThirdParty Vendor Inventory (`ThirdParty/`, 17 Total)
@@ -79,7 +81,6 @@ Every external library is strictly confined to its engine wrapper or backend imp
 | **GLAD** | `Engine/Source/Runtime/RHI/` (OpenGL) | OpenGL 4.5+ function loader |
 | **GLFW** | `Engine/Source/Runtime/Window/` | OS window creation and native input callbacks |
 | **GLM** | `Engine/Source/Runtime/Math/` | Internal backing for `GLMMathAPI` |
-| **IMGUI** | `Engine/Source/Runtime/UI/` | Optional isolated immediate-mode UI backend |
 | **md4c** | `Engine/Source/Runtime/UI/` & `Application` | Markdown parser for `UIMarkdownViewer` / `MarkdownAssetEditor` |
 | **miniaudio** | `Engine/Source/Runtime/Core/` (Audio) | Cross-platform audio mixing and spatial playback |
 | **minimp4** | `Engine/Source/Runtime/Video/` | MP4 container muxer for `OpenH264MP4Backend` |

@@ -76,7 +76,7 @@ Use `--headless --play` with `--record` to capture your own MP4 from any showcas
 ```powershell
 .\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe `
   --headless --play `
-  --project Resources/Templates/SampleShowcase/SampleShowcase.teproj `
+  --project Resources/Templates/SampleShowcase/TScript/SampleShowcase.teproj `
   --scene Resources/Assets/Scenes/Showcase_2D_Physics.teasset `
   --record Saved/Recordings/physics_capture.mp4 `
   --record-fps 30 --quit-after 310

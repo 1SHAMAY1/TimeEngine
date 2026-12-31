@@ -123,17 +123,7 @@ public:
 
 When unloaded, `PluginManager` calls `OnUnload()`, executes `TEHT_UnregisterModule_<Name>()` (if exported), and calls `TEReflectionRegistry::Get().UnregisterByOwner(name)` so sibling plugins remain unaffected.
 
-## 4. Registering a Custom MCP Automation Tool
-
-Include `MCPToolRegistry.hpp` (`Engine/Source/Framework/Application/Include/MCPToolRegistry.hpp`) and register tools inside `IPlugin::OnLoad()`:
-
-```cpp
-MCPToolRegistry::RegisterTool(toolDef);
-```
-
-Registered tools are exposed automatically over `POST http://127.0.0.1:3000/message` when `MCPPlugin` is loaded.
-
-## 5. Adding Automated Tests
+## 4. Adding Automated Tests
 
 Register unit or integration tests in `IPlugin::RegisterTests()` or engine test files using `TestRegistry::RegisterTest(...)`:
 

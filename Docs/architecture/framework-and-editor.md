@@ -3,11 +3,10 @@
 ## Framework Layer (`Engine/Source/Framework/`, 5 Modules)
 
 ### 1. `Application` (`Engine/Source/Framework/Application/`)
-Hosts the application loop, layer stack, project config, editor framework, MCP tool registry, and packaging backends:
+Hosts the application loop, layer stack, project config, pure-ECS `EditorWorld`, and packaging backends:
 - **Core Loop & Layers:** `Application.hpp` and `Include/Layers/` (`LayerStack` separating regular game layers from top-priority GUI overlays).
 - **Project Config:** `Include/Project/` manages `.teproj` serialization, active project root resolution, and `Artifacts/` path derivation.
-- **Editor Framework:** `Include/Editor/` and top-level `Include/*AssetEditor.hpp` host `AssetEditor`, `DualViewAssetEditor`, `AssetEditorRegistry`, `EditorMode` / `EditorModeRegistry`, `EditorPanel` (`Include/Editor/Panels/`), `EditorMenubarRegistry`, `EditorToolbarRegistry`, `EditorSettingsRegistry`, `ProjectSettingsRegistry`, `EditorLayoutManager`, `EditorSaveManager`, `EditorGizmoOverlays`, and `EditorCommandHistory`.
-- **MCP Registry:** `MCPToolRegistry.hpp` decouples tool registration from `MCPPlugin`.
+- **Editor Framework:** `Include/Editor/ECS/` (`EditorWorld`, `EditorComponents`, `EditorSystems`) and top-level `Include/*AssetEditor.hpp` host pure-ECS panels, modes, commands/shortcuts, asset editors, settings pages, layout persistence, and undo/redo history.
 - **Packaging (`Include/Packaging/`):** `GamePackager.hpp`, `IPlatformPackager.hpp`, and platform packagers (`WindowsPlatformPackager`, `LinuxPlatformPackager`, `MacOSPlatformPackager`, `WebPlatformPackager`).
 
 ### 2. `Asset` (`Engine/Source/Framework/Asset/`)
@@ -33,15 +32,15 @@ Version control abstraction and automatic local recovery snapshots:
 
 ---
 
-## TimeEditor Desktop Suite (`TimeEditor/Source/`)
+## TimeEditor Desktop Suite (`TimeEditor/Source/` & `Tools/`)
 
-`TimeEditor` produces three distinct executables built in Tier 5:
+`TimeEditor` is the desktop IDE while standalone tooling lives under top-level `Tools/` (all three output into `Artifacts/Bin/<cfg>/TimeEditor` to share `Engine.dll` and `Plugins/`):
 
 | Executable | Entry Point | Responsibility |
 | :--- | :--- | :--- |
-| **`TimeEditor`** | `TimeEditor/Source/TimeEditorApplication.cpp` | Full desktop IGDE workspace: CLI launch flag parsing (`RegisterTimeEditorFlags`), splash/plugin bootstrap, Project Hub, scene viewport, PIE, headless recording (`--record`), and UI capture (`--capture-ui`). |
-| **`AssetEditorHost`** | `TimeEditor/Source/Tools/AssetEditorHost/Main.cpp` | Lightweight standalone host opening any single `.teasset` (`--asset=`), blank registered editor tab (`--editor=`), or batch screenshot generator (`--capture-all --capture-dir=`). |
-| **`TimeEngineCLI`** | `TimeEditor/Source/CLI/Main.cpp` | Non-interactive CLI tooling backed by `AssetValidator.cpp` and `ApiInspector.cpp` (29 subcommands across `asset`, `api`, `tscript`, `scene`, `project`, `plugin`, `check`, `reflect`, `doctor`, `test`, `watch`, and `sprite`). |
+| **`TimeEditor`** | `TimeEditor/Source/TimeEditorApplication.cpp` | Full desktop IGDE workspace: CLI launch flag parsing (`RegisterTimeEditorFlags`), splash/plugin bootstrap, Project Hub, scene viewport, PIE, headless recording (`--record`), and universal UI capture (`--capture-*`). |
+| **`AssetEditorHost`** | `Tools/AssetEditorHost/Main.cpp` | Lightweight standalone host opening any single `.teasset` (`--asset=`), blank registered editor tab (`--editor=`), or batch screenshot generator (`--capture-all --capture-dir=`). |
+| **`TimeEngineCLI`** | `Tools/TimeEngineCLI/Main.cpp` | Non-interactive CLI tooling backed by `AssetValidator.cpp` and `ApiInspector.cpp` (29 subcommands across `asset`, `api`, `tscript`, `scene`, `project`, `plugin`, `check`, `reflect`, `doctor`, `test`, `watch`, and `sprite`). |
 
 ### Supporting Modules
 - **`TimeEditor/Source/Crash/EditorCrashHandler.hpp`** — crash interception and dump output (configurable via `--crash-dir`).

@@ -1,6 +1,6 @@
 # UI & HUD
 
-TimeEngine separates **in-game UI** (authored with `UIAsset` and rendered via `CanvasLayerComponent` / `UIComponent` / `UIWidgetComponent`) from **editor chrome** (`TimeGUI` -> `UIEngine`/`UIAPI` -> `ForgeUIAPI` / `ImGuiUIAPI`).
+TimeEngine separates **in-game UI** (authored with `UIAsset` or `.forgehud.ini` and rendered via `CanvasLayerComponent` / `TimeHUD` / `UIComponent` / `UIWidgetComponent`) from **editor chrome** (`TimeGUI` -> native `ForgeUI` RHI backends).
 
 ![UI and HUD Showcase](../../Resources/Media/Screenshots/Showcase_2D_UI_HUD.png)
 
@@ -58,13 +58,13 @@ Instantiates a reusable `UIAsset` either in screen space or anchored to a world-
 
 Create a **ViewModel** `.teasset` (`Engine/Source/Framework/Asset/Include/ViewModelAsset.hpp` and `Engine/Source/Runtime/UI/Include/TEViewModel.hpp`) to decouple HUD widgets from gameplay classes. Bind UI text, progress bars, and visibility to ViewModel fields so updating a value in C++ or TScript refreshes bound widgets without manual UI polling.
 
-## UI Backends (`ForgeUI` & `ImGui`)
+## UI Backend (Native `ForgeUI`)
 
-TimeEngine ships two isolated UI backends under `Engine/Source/Runtime/UI/`:
-- **ForgeUI** (default)
-- **Dear ImGui**
+TimeEngine uses **ForgeUI** natively under `Engine/Source/Runtime/UI/Source/ForgeUI/`:
+- **`TimeGUI`** (`Engine/Source/Runtime/UI/Include/TimeGUI.hpp`) — vendor-free immediate-mode & Flexbox editor/tooling UI facade with automatic High-DPI scaling and RHI auto-selected rendering backends.
+- **`TimeHUD`** (`Engine/Source/Runtime/UI/Include/TimeHUD.hpp`) — vendor-free retained D-GUI gameplay HUD facade (`TimeHUDScene` + `TimeHUDLayout`) with `.forgehud.ini` hot-reload, `TEViewModel` binding, and single-draw-call GPU-animated rendering.
 
-Game and editor code always targets `TimeGUI` (`Engine/Source/Runtime/UI/Include/TimeGUI.hpp`) and never includes vendor headers directly. Override the runtime backend via `--ui forgeui` or `--ui imgui`, or strip unused backends at build time via `--ui-backend=forgeui|imgui`.
+Game and editor code always targets `TimeGUI` or `TimeHUD` and never includes vendor headers directly.
 
 ## Related Documentation
 

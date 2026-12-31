@@ -18,14 +18,14 @@ flowchart LR
 
 | Header | Responsibility |
 | :--- | :--- |
-| `TScriptLexer.hpp` | Tokenizes TScript source into identifiers, literals, operators, access regions, and keywords. |
-| `TScriptParser.hpp` | Parses tokens into `TScriptProgram` AST nodes. |
-| `TScriptAST.hpp` | Defines AST statements (`VarDecl`, `Assign`, `If`, `Switch`, `While`, `ForCStyle`, `ForRange`, `Parallel`, `Block`) and expressions. |
-| `TScriptValue.hpp` | Tagged runtime value (`Nil`, `Bool`, `Number`, `String`, `Entity`, etc.). |
-| `TScriptAsset.hpp` & `TScriptInstance.hpp` | Loaded script asset wrapper and per-entity runtime instance. |
-| `TScriptInterpreter.hpp` | Executes AST nodes, dispatches lifecycle events (`on_ready`, `on_update`, `on_collision`, `on_input`, `on_action`, `on_timer`, `on_destroy`), enforces `private` access rules (`IsPrivate()`), executes conflict-checked `parallel` blocks via an internal `ThreadPool`, and exposes `SnapshotVariables()` / `RestoreVariables(...)`. |
+| `TScriptLexer.hpp` | Tokenizes TScript source into identifiers, literals, operators, and keywords (public-only True-ECS model). |
+| `TScriptParser.hpp` | Parses tokens into `TScriptProgram` AST nodes with recursion-depth guards (`kMaxParseDepth`). |
+| `TScriptAST.hpp` | Defines AST statements (`VarDecl`, `Assign`, `If`, `Switch`, `While`, `ForCStyle`, `ForRange`, `Parallel`, `Block`) and expressions (including typed `EventFuncNode::returnType`). |
+| `TScriptValue.hpp` | Compact 40-byte tagged runtime value (`Nil`, `Bool`, `Number`, `String`, `Vec2`/`Vec3`/`Vec4`, `Color`, `Entity`, `AssetRef`, `ObjectRef`, containers) with lazy `TScriptComplexPayload` for strings, arrays, maps, sets, and structs. |
+| `TScriptAsset.hpp` & `TScriptInstance.hpp` | Loaded script asset wrapper storing a single shared `TERef<const TScriptProgram>` (`GetSharedAST()`), editor section stripping (`StripEditorSections`), and per-entity runtime instance. |
+| `TScriptInterpreter.hpp` | Executes shared read-only AST programs over flat `TEArray<TScriptValue>` variable slots, dispatches cached lifecycle events (`on_ready`, `on_update`, `on_collision`, `on_input`, `on_action`, `on_timer`, `on_destroy`), uses generation-checked reflection caches and zero-string `ReadAt`/`WriteAt`, enforces instruction/call-depth/AST-depth guards, exposes `SetExecutionHook(...)`, runs conflict-checked `parallel` blocks via an internal `ThreadPool`, and provides `SnapshotSlots()` / `RestoreSlots(...)` plus `TryGetPropertyValue(...)`. |
 | `TScriptReflectionSync.hpp` | Synchronizes script properties and delegates with `TEReflectionRegistry`. |
-| `TScriptHeaderGen.hpp` | Hash-gated (`HashContent` / `WriteIfChanged`) C++ header generator emitting standalone `*.generated.hpp` wrappers and `GeneratedIndex.hpp` for TScript classes, `UserEnum`, and `UserStruct` assets. |
+| `TScriptHeaderGen.hpp` | Hash-gated (`HashContent` / `WriteIfChanged`) C++ header generator emitting standalone `*.generated.hpp` wrappers (`<Stem>HandlersView` for flat top-level ECS handlers, `<Class>View`, typed `Call_<fn>` thunks, zero-string static `ReadAt`/`WriteAt` accessors) and `GeneratedIndex.hpp` across all 16 `DualViewTrait` asset types, `UserEnum`, and `UserStruct` assets. |
 | `TScriptMacros.hpp` | Shared registration macros. |
 
 ---

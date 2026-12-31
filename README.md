@@ -25,7 +25,7 @@
 Traditional game development forces constant context-switching between separate art suites, external IDEs, asset pipelines, profiling tools, and engine runtimes. TimeEngine brings scene editing, procedural sprite authoring, materials, UI canvases, audio buses, TScript/C++ hybrid development, and profiling into a single native workspace.
 
 > [!NOTE]
-> **Development Status:** Core 2D runtime, ECS (39 scene components), Velox XPBD physics, batched `Renderer2D`, audio, UI (`ForgeUI` default / `ImGui`), TScript/C++ hybrid tooling, 32 built-in asset editors, `TimeEngineCLI`, and 4 Shipping plugins are implemented today. Full deterministic time manipulation (runtime snapshot rewind and state branching) and 3D rendering remain active architectural goals under development.
+> **Development Status:** Core 2D runtime, ECS (39 scene components), Velox XPBD physics, batched `Renderer2D`, audio, native `ForgeUI` UI (`TimeGUI` / `TimeHUD`), TScript/C++ hybrid tooling, 32 built-in asset editors, `TimeEngineCLI`, and 4 Shipping plugins are implemented today. Full deterministic time manipulation (runtime snapshot rewind and state branching) and 3D rendering remain active architectural goals under development.
 
 ---
 

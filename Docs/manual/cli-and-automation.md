@@ -4,7 +4,7 @@ TimeEngine ships three native command-line workflows: **`TimeEngineCLI`** for pr
 
 ## TimeEngineCLI
 
-`TimeEngineCLI` (`TimeEditor/Source/CLI/Main.cpp`) provides non-interactive inspection, validation, scaffolding, and asset pipelines. On Windows, invoke it via `Scripts/Windows/TimeEngineCLI.bat` (or call `TimeEngineCLI` directly from `Artifacts/Bin/` on any platform).
+`TimeEngineCLI` (`Tools/TimeEngineCLI/Main.cpp`) provides non-interactive inspection, validation, scaffolding, and asset pipelines. On Windows, invoke it via `Scripts/Windows/TimeEngineCLI.bat` (or call `TimeEngineCLI` directly from `Artifacts/Bin/` on any platform).
 
 ### Common Workflows
 
@@ -46,7 +46,7 @@ All commands accept global flags (`--quiet`/`-q`, `--verbose`/`-v`, `--no-color`
 ```powershell
 .\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe `
   --headless --play `
-  --project Resources/Templates/SampleShowcase/SampleShowcase.teproj `
+  --project Resources/Templates/SampleShowcase/TScript/SampleShowcase.teproj `
   --scene Resources/Assets/Scenes/Showcase_2D_Physics.teasset `
   --record Saved/Recordings/physics_demo.mp4 `
   --record-fps 30 --quit-after 310
@@ -57,7 +57,7 @@ All commands accept global flags (`--quiet`/`-q`, `--verbose`/`-v`, `--no-color`
 ```powershell
 .\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe `
   --headless --no-splash `
-  --project Resources/Templates/SampleShowcase/SampleShowcase.teproj `
+  --project Resources/Templates/SampleShowcase/TScript/SampleShowcase.teproj `
   --scene Resources/Assets/Scenes/Showcase_2D_Platformer_Playground.teasset `
   --capture-ui Saved/editor_capture.png `
   --capture-frames 60 --quit-after 65

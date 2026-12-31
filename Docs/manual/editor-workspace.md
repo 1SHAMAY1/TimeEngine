@@ -10,7 +10,7 @@
 | :--- | :--- | :--- |
 | **Viewport** | `Engine/Source/Framework/Application/Include/Editor/Panels/ViewportPanel.hpp` | Interactive 2D/3D scene viewport with camera navigation, transform gizmos, grid snapping, sticky notes, and Play/Pause/Stop/Step controls. |
 | **Scene Hierarchy** | `Engine/Source/Framework/Application/Include/Editor/Panels/SceneHierarchyPanel.hpp` | Tree view of all entities in the active scene. Supports search filtering, creating/deleting entities, and drag-and-drop parenting. |
-| **Properties** | `Engine/Source/Framework/Application/Include/Editor/Panels/InspectorPanel.hpp` | Displays components and reflected fields (`TE_PROPERTY` / `T_REGISTER_PROPERTY`) for the selected entity or asset. |
+| **Properties** | `Engine/Source/Framework/Application/Include/Editor/Panels/InspectorPanel.hpp` | Displays components and reflected fields (`TE_PROPERTY` / `TE_PROPERTY`) for the selected entity or asset. |
 | **Content Browser** | `Engine/Source/Framework/Application/Include/Editor/Panels/ContentBrowserPanel.hpp` | Navigates project `Assets/` and engine `Resources/`, filters by category (Scenes, Data, Animation, Audio, Input, UI, Rendering, Gameplay, VFX, AI), imports external files, and opens assets in their registered editors. |
 | **Action History** | `Engine/Source/Framework/Application/Include/Editor/Panels/HistoryPanel.hpp` | Interactive undo/redo stack backed by `EditorCommandHistory` (default capacity: `100` commands). Clicking any prior entry jumps directly to that state. |
 | **Console & Terminal** | `Engine/Source/Framework/Application/Include/Editor/Panels/TerminalPanel.hpp` | Live `TE_CORE_*` / `TE_CLIENT_*` output log with level filtering plus an interactive command terminal rooted at the active project directory. |
@@ -60,7 +60,7 @@ Built-in commands under `Engine/Source/Framework/Application/Include/Editor/Hist
 
 ## Standalone Asset Editor Host
 
-`AssetEditorHost` (`TimeEditor/Source/Tools/AssetEditorHost/Main.cpp`) runs any registered built-in or plugin asset editor without loading a full project:
+`AssetEditorHost` (`Tools/AssetEditorHost/Main.cpp`) runs any registered built-in or plugin asset editor without loading a full project:
 
 ```powershell
 # Launch the Asset Editor catalog
@@ -84,8 +84,8 @@ Both graphics and UI backends can be overridden at launch without rebuilding (wh
 # Run with Vulkan and ForgeUI (default UI backend)
 .\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe --api vulkan --ui forgeui
 
-# Run with DirectX 11 and Dear ImGui
-.\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe --api dx11 --ui imgui
+# Run with DirectX 11
+.\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe --api dx11
 ```
 
 See [CLI Commands & Launch Flags](/reference/cli-and-flags) for the full list of options.
