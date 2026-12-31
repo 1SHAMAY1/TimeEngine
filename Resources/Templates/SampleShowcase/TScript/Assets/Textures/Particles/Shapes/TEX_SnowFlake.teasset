@@ -1,9 +1,0 @@
-Texture2D: TEX_SnowFlake
-ImagePath: TEX_SnowFlake.png
-Width: 128
-Height: 128
-Channels: 4
-FilterMode: Linear
-WrapMode: Clamp
-GenerateMipmaps: false
-PremultipliedAlpha: false

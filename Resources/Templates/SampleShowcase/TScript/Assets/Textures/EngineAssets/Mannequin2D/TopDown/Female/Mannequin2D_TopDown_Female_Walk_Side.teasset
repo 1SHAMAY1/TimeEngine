@@ -1,9 +1,0 @@
-Texture2D: Mannequin2D_TopDown_Female_Walk_Side
-ImagePath: Mannequin2D_TopDown_Female_Walk_Side.png
-Width: 697
-Height: 174
-Channels: 4
-FilterMode: Linear
-WrapMode: Repeat
-GenerateMipmaps: false
-PremultipliedAlpha: false

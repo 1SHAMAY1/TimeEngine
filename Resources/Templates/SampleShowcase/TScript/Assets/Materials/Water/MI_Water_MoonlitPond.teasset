@@ -1,5 +1,0 @@
-MaterialInstance: MI_Water_MoonlitPond
-Property: ParentMaterial|Asset|Materials/Water/MAT_Water_HD2D_Reflective.teasset
-Property: BaseColor|Color|0.08 0.16 0.36 0.92
-Property: Reflectivity|Float|0.98
-Property: FresnelPower|Float|4.0

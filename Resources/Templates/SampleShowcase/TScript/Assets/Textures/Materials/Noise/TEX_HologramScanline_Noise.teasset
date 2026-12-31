@@ -1,9 +1,0 @@
-Texture2D: TEX_HologramScanline_Noise
-ImagePath: TEX_HologramScanline_Noise.png
-Width: 0
-Height: 0
-Channels: 0
-FilterMode: Linear
-WrapMode: Repeat
-GenerateMipmaps: false
-PremultipliedAlpha: false

@@ -1,9 +1,0 @@
-Texture2D: Mannequin2D_SideScroller_Male_Run
-ImagePath: Mannequin2D_SideScroller_Male_Run.png
-Width: 1169
-Height: 177
-Channels: 4
-FilterMode: Linear
-WrapMode: Repeat
-GenerateMipmaps: false
-PremultipliedAlpha: false

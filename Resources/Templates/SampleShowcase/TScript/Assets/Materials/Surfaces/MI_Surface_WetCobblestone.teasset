@@ -1,9 +1,0 @@
-MaterialInstance: MI_Surface_WetCobblestone
-Property: ParentMaterial|Asset|Materials/Surfaces/MAT_Surface_PBR2D_Stone.teasset
-Property: BaseColor|Color|0.72 0.78 0.88 1.00
-Property: AlbedoMap|Texture|Textures/Materials/Albedo/TEX_Cobblestone_Albedo.png|0
-Property: NormalMap|Texture|Textures/Materials/Normals/TEX_Cobblestone_Normal.png|1
-Property: PuddleMask|Texture|Textures/Materials/Masks/TEX_Cobblestone_PuddleMask.png|3
-Property: Roughness|Float|0.14
-Property: Metallic|Float|0.18
-Property: SpecularIntensity|Float|1.15

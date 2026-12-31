@@ -1,6 +1,0 @@
-Project: SampleShowcase
-StartScene: Assets/Scenes/MainScene.teasset
-AssetDirectory: Assets
-ScriptModulePath: 
-ThumbnailPath: 
-Plugins: SpriteEditorPlugin, ParticleFXPlugin, PCGPlugin, Lighting2DPlugin, DialogueRunnerPlugin, MCPPlugin, GameplayTagPlugin, IKPlugin, RichTextPlugin, Skeletal2DPlugin, SoundSynthesizerPlugin, TextToAudioPlugin

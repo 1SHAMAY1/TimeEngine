@@ -1,9 +1,0 @@
-FormatVersion: 1
-Name: Sample Showcase
-Description: Complete feature showcase with VFX, PCG, Lighting2D, Skeletal2D, Dialogue, Audio, and TScript samples.
-Category: Showcase
-DefaultScriptMode: TScript
-SupportedScriptModes: TScript
-IsMultiplayer: false
-MultiplayerAuthority: ListenServer
-Variant: TScript | false | TScript

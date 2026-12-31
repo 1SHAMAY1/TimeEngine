@@ -1,5 +1,0 @@
-MaterialParamCollection: MPC_HD2DAtmosphere
-Property: TiltShiftFocus|Float|0.520
-Property: BloomBoost|Float|1.200
-Property: ColorGradeWarmth|Float|0.180
-Property: TimeOfDay|Float|0.720

@@ -1,9 +1,0 @@
-Texture2D: Mannequin2D_SideScroller_Male_Dash
-ImagePath: Mannequin2D_SideScroller_Male_Dash.png
-Width: 358
-Height: 158
-Channels: 4
-FilterMode: Linear
-WrapMode: Repeat
-GenerateMipmaps: false
-PremultipliedAlpha: false

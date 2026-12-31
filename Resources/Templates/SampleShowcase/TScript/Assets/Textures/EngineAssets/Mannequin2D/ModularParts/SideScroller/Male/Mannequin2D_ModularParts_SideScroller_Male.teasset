@@ -1,9 +1,0 @@
-Texture2D: Mannequin2D_ModularParts_SideScroller_Male
-ImagePath: Mannequin2D_ModularParts_SideScroller_Male.png
-Width: 1152
-Height: 864
-Channels: 4
-FilterMode: Linear
-WrapMode: Repeat
-GenerateMipmaps: false
-PremultipliedAlpha: false

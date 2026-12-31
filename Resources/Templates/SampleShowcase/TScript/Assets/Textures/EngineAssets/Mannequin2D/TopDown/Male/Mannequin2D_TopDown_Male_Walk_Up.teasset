@@ -1,9 +1,0 @@
-Texture2D: Mannequin2D_TopDown_Male_Walk_Up
-ImagePath: Mannequin2D_TopDown_Male_Walk_Up.png
-Width: 727
-Height: 177
-Channels: 4
-FilterMode: Linear
-WrapMode: Repeat
-GenerateMipmaps: false
-PremultipliedAlpha: false

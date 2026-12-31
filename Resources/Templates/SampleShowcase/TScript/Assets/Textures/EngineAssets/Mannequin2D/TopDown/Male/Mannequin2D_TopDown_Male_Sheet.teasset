@@ -1,9 +1,0 @@
-Texture2D: Mannequin2D_TopDown_Male_Sheet
-ImagePath: Mannequin2D_TopDown_Male_Sheet.png
-Width: 832
-Height: 1248
-Channels: 4
-FilterMode: Linear
-WrapMode: Repeat
-GenerateMipmaps: false
-PremultipliedAlpha: false

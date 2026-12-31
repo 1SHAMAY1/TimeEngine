@@ -1,5 +1,0 @@
-MaterialInstance: MI_Emissive_FireRune
-Property: ParentMaterial|Asset|Materials/Emissive/MAT_Emissive_ArcaneRune.teasset
-Property: BaseColor|Color|1.00 0.45 0.10 1.00
-Property: EmissiveStrength|Float|2.60
-Property: PulseSpeed|Float|3.80

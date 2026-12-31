@@ -1,9 +1,0 @@
-FormatVersion: 1
-Name: Hybrid C++
-Description: Native C++ and TScript starter module with cross-platform hot-reload scaffolding.
-Category: Engineering
-DefaultScriptMode: Hybrid
-SupportedScriptModes: Hybrid
-IsMultiplayer: false
-MultiplayerAuthority: ListenServer
-Variant: Hybrid | false | Hybrid

@@ -1,5 +1,0 @@
-MaterialInstance: MI_Char_DissolveVoid
-Property: ParentMaterial|Asset|Materials/CharacterFX/MAT_Char_Dissolve.teasset
-Property: BaseColor|Color|0.76 0.64 1.00 1.00
-Property: EdgeColor|Color|0.68 0.16 1.00 1.00
-Property: EdgeWidth|Float|0.12

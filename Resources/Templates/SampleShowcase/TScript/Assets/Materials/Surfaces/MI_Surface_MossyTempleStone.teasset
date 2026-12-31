@@ -1,6 +1,0 @@
-MaterialInstance: MI_Surface_MossyTempleStone
-Property: ParentMaterial|Asset|Materials/Surfaces/MAT_Surface_PBR2D_Stone.teasset
-Property: BaseColor|Color|0.62 0.82 0.58 1.00
-Property: Roughness|Float|0.86
-Property: Metallic|Float|0.04
-Property: NormalScale|Float|1.40

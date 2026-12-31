@@ -1,5 +1,0 @@
-MaterialInstance: MI_Emissive_FrostRune
-Property: ParentMaterial|Asset|Materials/Emissive/MAT_Emissive_ArcaneRune.teasset
-Property: BaseColor|Color|0.48 0.94 1.00 1.00
-Property: EmissiveStrength|Float|1.95
-Property: PulseSpeed|Float|1.40

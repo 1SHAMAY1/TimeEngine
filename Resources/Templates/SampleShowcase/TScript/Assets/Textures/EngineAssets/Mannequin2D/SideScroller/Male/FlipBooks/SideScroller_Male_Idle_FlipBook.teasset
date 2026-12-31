@@ -1,6 +1,0 @@
-FlipBookAnimation: SideScroller_Male_Idle_FlipBook
-LoopMode: 0
-FPS: 4.0000
-FrameCount: 2
-Frame: 0.000000 0.000000 0.166667 0.250000 0.250000 ../Mannequin2D_SideScroller_Male_Sheet.teasset
-Frame: 0.166667 0.000000 0.333333 0.250000 0.250000 ../Mannequin2D_SideScroller_Male_Sheet.teasset

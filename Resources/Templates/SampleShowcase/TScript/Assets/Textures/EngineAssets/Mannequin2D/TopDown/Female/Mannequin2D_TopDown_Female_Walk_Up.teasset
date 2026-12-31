@@ -1,9 +1,0 @@
-Texture2D: Mannequin2D_TopDown_Female_Walk_Up
-ImagePath: Mannequin2D_TopDown_Female_Walk_Up.png
-Width: 706
-Height: 175
-Channels: 4
-FilterMode: Linear
-WrapMode: Repeat
-GenerateMipmaps: false
-PremultipliedAlpha: false

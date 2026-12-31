@@ -1,9 +1,0 @@
-Texture2D: TEX_DissolvePattern_Mask
-ImagePath: TEX_DissolvePattern_Mask.png
-Width: 0
-Height: 0
-Channels: 0
-FilterMode: Linear
-WrapMode: Repeat
-GenerateMipmaps: false
-PremultipliedAlpha: false

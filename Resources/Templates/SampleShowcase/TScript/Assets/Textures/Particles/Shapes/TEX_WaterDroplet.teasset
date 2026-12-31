@@ -1,9 +1,0 @@
-Texture2D: TEX_WaterDroplet
-ImagePath: TEX_WaterDroplet.png
-Width: 128
-Height: 128
-Channels: 4
-FilterMode: Linear
-WrapMode: Clamp
-GenerateMipmaps: false
-PremultipliedAlpha: false

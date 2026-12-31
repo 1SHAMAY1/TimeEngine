@@ -1,9 +1,0 @@
-Texture2D: TEX_PixelTiles_Albedo
-ImagePath: TEX_PixelTiles_Albedo.png
-Width: 0
-Height: 0
-Channels: 0
-FilterMode: Nearest
-WrapMode: Repeat
-GenerateMipmaps: false
-PremultipliedAlpha: false

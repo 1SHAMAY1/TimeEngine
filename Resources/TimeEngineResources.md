@@ -40,5 +40,7 @@ Captured showcase media referenced by `README.md` and [`Docs/getting-started/sho
 | **Basic Lighting** | **Lighting & Post-Process** | **Spatial Audio** |
 | <img src="Media/Screenshots/Showcase_2D_BasicLighting.png" alt="Basic Lighting" width="100%" /> | <img src="Media/Screenshots/Showcase_2D_Lighting_PostProcess.png" alt="Lighting and Post-Process" width="100%" /> | <img src="Media/Screenshots/Showcase_2D_SpatialAudio.png" alt="Spatial Audio" width="100%" /> |
 
-### 6. Branding (`/Branding`) & Editor (`/Editor`)
-Official TimeEngine icons, UI textures, and font assets (`/Fonts`).
+### 6. Branding (`/Branding`), Editor (`/Editor`) & Templates (`/Templates`)
+Official TimeEngine icons, UI textures, font assets (`/Fonts`), and project templates (`/Templates`):
+- **`/Templates/SampleShowcase`** — the curated starter template with its directly openable `TScript/` variant (`SampleShowcase.teproj`, `Assets/`, and `Config/`).
+- **`/Templates/CppClasses`** — `.hpp.tpl` / `.cpp.tpl` scaffolding templates used by `CppClassScaffolder` and the Editor's New C++ Class modal.

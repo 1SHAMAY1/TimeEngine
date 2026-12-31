@@ -1,5 +1,0 @@
-MaterialInstance: MI_Water_CrystalShallow
-Property: ParentMaterial|Asset|Materials/Water/MAT_Water_HD2D_Reflective.teasset
-Property: BaseColor|Color|0.24 0.82 0.88 0.72
-Property: CausticsIntensity|Float|0.95
-Property: Reflectivity|Float|0.76

@@ -1,9 +1,0 @@
-FormatVersion: 1
-Name: Top Down
-Description: 2D top-down exploration starter with camera setup and tile-based level layout.
-Category: 2D Game
-DefaultScriptMode: TScript
-SupportedScriptModes: TScript
-IsMultiplayer: false
-MultiplayerAuthority: ListenServer
-Variant: TScript | false | TScript

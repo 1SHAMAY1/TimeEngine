@@ -1,9 +1,0 @@
-Texture2D: Mannequin2D_ModularParts_TopDown_Female
-ImagePath: Mannequin2D_ModularParts_TopDown_Female.png
-Width: 1024
-Height: 1024
-Channels: 4
-FilterMode: Linear
-WrapMode: Repeat
-GenerateMipmaps: false
-PremultipliedAlpha: false

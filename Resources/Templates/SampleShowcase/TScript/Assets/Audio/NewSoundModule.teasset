@@ -1,5 +1,0 @@
-SoundModule: NewSoundModule
----TSCRIPT---
-on_update(float dt) {
-    // Reusable DSP / music modulation logic
-}

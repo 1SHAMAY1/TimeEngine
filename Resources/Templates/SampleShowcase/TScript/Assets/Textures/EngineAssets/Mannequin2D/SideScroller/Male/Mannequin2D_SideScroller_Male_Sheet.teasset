@@ -1,9 +1,0 @@
-Texture2D: Mannequin2D_SideScroller_Male_Sheet
-ImagePath: Mannequin2D_SideScroller_Male_Sheet.png
-Width: 1248
-Height: 832
-Channels: 4
-FilterMode: Linear
-WrapMode: Repeat
-GenerateMipmaps: false
-PremultipliedAlpha: false

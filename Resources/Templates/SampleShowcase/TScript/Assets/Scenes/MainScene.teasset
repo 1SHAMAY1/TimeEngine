@@ -1,7 +1,0 @@
-Scene: MainScene
-Entities:
-  - Entity: 1
-    Tag: Main Camera
-    TransformComponent:
-      Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
-      Parent: 0

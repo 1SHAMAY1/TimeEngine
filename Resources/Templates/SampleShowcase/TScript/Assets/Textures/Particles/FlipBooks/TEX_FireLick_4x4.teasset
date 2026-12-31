@@ -1,9 +1,0 @@
-Texture2D: TEX_FireLick_4x4
-ImagePath: TEX_FireLick_4x4.png
-Width: 512
-Height: 512
-Channels: 4
-FilterMode: Linear
-WrapMode: Clamp
-GenerateMipmaps: false
-PremultipliedAlpha: false
