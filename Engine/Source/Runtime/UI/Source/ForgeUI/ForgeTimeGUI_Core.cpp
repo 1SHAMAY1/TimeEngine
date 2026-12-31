@@ -309,6 +309,9 @@ void ForgeTimeGUIBackend::BeginFrame(uint32_t width, uint32_t height)
     s.Context->SetDeltaTime(s.DeltaTime);
     s.Context->SetTime(s.AccumulatedTime);
     s.Context->BeginFrame();
+    // ForgeInputState::ResetFrameDeltas() never clears hotId, so hovering any widget (e.g. Play)
+    // left TimeGUI::IsAnyItemHovered() and WantCaptureMouse() permanently true forever.
+    s.Context->GetInput().hotId = forge::FORGE_INVALID_ID;
 
     auto [mx, my] = Input::GetMousePosition();
     float lmx = mx / s.DisplayScaleX;

@@ -241,7 +241,7 @@ void MaterialInstance::CreateDefaultOnDisk(const TEString &path)
 
     MaterialInstance inst;
     inst.SetName(finalPath.GetStem());
-    inst.SetParentPath("Resources/Assets/Materials/Mat_Sprite_Default.teasset");
+    inst.SetParentPath("Samples/SampleShowcase/TScript/Assets/Materials/_Shared/Mat_Sprite_Default.teasset");
     MaterialSerializer::SerializeInstance(finalPath, inst);
 }
 

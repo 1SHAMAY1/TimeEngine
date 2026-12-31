@@ -102,11 +102,55 @@ public:
     TE_FUNCTION()
     static bool AddComponentByName(Scene &scene, uint64_t entityID, const TEString &compName);
     TE_FUNCTION()
+    static TScriptValue GetComponent(Scene &scene, uint64_t entityID, const TEString &compName);
+    TE_FUNCTION()
+    static bool HasComponent(Scene &scene, uint64_t entityID, const TEString &compName);
+    TE_FUNCTION()
+    static bool RemoveComponent(Scene &scene, uint64_t entityID, const TEString &compName);
+    TE_FUNCTION()
+    static TEString GetComponentTypeName(const TScriptValue &obj);
+    TE_FUNCTION()
+    static bool IsComponentType(const TScriptValue &obj, const TEString &compName);
+    TE_FUNCTION()
+    static TEArray<TEString> GetComponentNames(Scene &scene, uint64_t entityID);
+    TE_FUNCTION()
     static TScriptValue GetComponentProperty(Scene &scene, uint64_t entityID, const TEString &compName,
                                              const TEString &propName);
     TE_FUNCTION()
     static bool SetComponentProperty(Scene &scene, uint64_t entityID, const TEString &compName,
                                      const TEString &propName, const TScriptValue &val);
+    TE_FUNCTION()
+    static TScriptValue GetActiveScene();
+    TE_FUNCTION()
+    static bool EntityExists(Scene &scene, uint64_t entityID);
+    TE_FUNCTION()
+    static uint64_t GetEntityID(Entity entity);
+    TE_FUNCTION()
+    static bool SetParent(Scene &scene, uint64_t childID, uint64_t parentID);
+    TE_FUNCTION()
+    static uint64_t GetParent(Scene &scene, uint64_t entityID);
+    TE_FUNCTION()
+    static TEString GetEntityTag(Scene &scene, uint64_t entityID);
+    TE_FUNCTION()
+    static bool SetEntityTag(Scene &scene, uint64_t entityID, const TEString &tag);
+    TE_FUNCTION()
+    static TEArray<Entity> FindEntitiesByTag(Scene &scene, const TEString &tag);
+    TE_FUNCTION()
+    static TEArray<Entity> GetEntitiesWithComponent(Scene &scene, const TEString &compName);
+    TE_FUNCTION()
+    static TEVector GetEntityPosition(Scene &scene, uint64_t entityID);
+    TE_FUNCTION()
+    static bool SetEntityPosition(Scene &scene, uint64_t entityID, const TEVector &pos);
+    TE_FUNCTION()
+    static TEVector GetEntityRotationDeg(Scene &scene, uint64_t entityID);
+    TE_FUNCTION()
+    static bool SetEntityRotationDeg(Scene &scene, uint64_t entityID, const TEVector &rotDeg);
+    TE_FUNCTION()
+    static TEVector GetEntityScale(Scene &scene, uint64_t entityID);
+    TE_FUNCTION()
+    static bool SetEntityScale(Scene &scene, uint64_t entityID, const TEVector &scale);
+    TE_FUNCTION()
+    static uint64_t LoadAssetHandle(const TEString &assetPath);
     TE_FUNCTION()
     static TEVector2 ViewportPixelToWorld(TEVector2 pixelPos, TEVector2 viewportSize, TEVector2 cameraPos,
                                           float cameraZoom);

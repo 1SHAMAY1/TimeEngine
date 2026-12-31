@@ -198,6 +198,240 @@ bool GameplayUtils::AddComponentByName(Scene &scene, uint64_t entityID, const TE
     return false;
 }
 
+TScriptValue GameplayUtils::GetComponent(Scene &scene, uint64_t entityID, const TEString &compName)
+{
+    if (entityID == 0 || !scene.GetEntityManager().IsValid(entityID))
+        return TScriptValue::Nil();
+    ComponentID compID = ComponentTypeRegistry::Get().FindByName(TEStringView(compName.c_str(), compName.Len()));
+    if (compID == NullComponentID)
+        return TScriptValue::Nil();
+    void *rawComp = scene.GetEntityManager().GetComponentRaw(entityID, compID);
+    if (!rawComp)
+        return TScriptValue::Nil();
+
+    TETypeId typeId = TEReflectionRegistry::Get().FindTypeId(compName);
+    if (typeId == TE_INVALID_TYPE_ID)
+        typeId = TEReflectionRegistry::Get().InternTypeId(compName);
+    return TScriptValue::ObjectRef(reinterpret_cast<uint64_t>(rawComp), typeId);
+}
+
+bool GameplayUtils::HasComponent(Scene &scene, uint64_t entityID, const TEString &compName)
+{
+    if (entityID == 0 || !scene.GetEntityManager().IsValid(entityID))
+        return false;
+    ComponentID compID = ComponentTypeRegistry::Get().FindByName(TEStringView(compName.c_str(), compName.Len()));
+    if (compID == NullComponentID)
+        return false;
+    return scene.GetEntityManager().GetComponentRaw(entityID, compID) != nullptr;
+}
+
+bool GameplayUtils::RemoveComponent(Scene &scene, uint64_t entityID, const TEString &compName)
+{
+    if (entityID == 0 || !scene.GetEntityManager().IsValid(entityID))
+        return false;
+    ComponentID compID = ComponentTypeRegistry::Get().FindByName(TEStringView(compName.c_str(), compName.Len()));
+    if (compID == NullComponentID)
+        return false;
+    if (!scene.GetEntityManager().GetComponentRaw(entityID, compID))
+        return false;
+    scene.GetEntityManager().RemoveComponentByID(entityID, compID);
+    return true;
+}
+
+TEString GameplayUtils::GetComponentTypeName(const TScriptValue &obj)
+{
+    if (obj.type != EScriptValueType::ObjectRef || obj.handleVal.typeId == TE_INVALID_TYPE_ID)
+        return "";
+    return TEReflectionRegistry::Get().GetTypeName(obj.handleVal.typeId);
+}
+
+bool GameplayUtils::IsComponentType(const TScriptValue &obj, const TEString &compName)
+{
+    if (obj.type != EScriptValueType::ObjectRef || obj.handleVal.typeId == TE_INVALID_TYPE_ID)
+        return false;
+    const TEString &typeName = TEReflectionRegistry::Get().GetTypeName(obj.handleVal.typeId);
+    if (typeName == compName)
+        return true;
+    const TETypeId targetId = TEReflectionRegistry::Get().FindTypeId(compName);
+    return (targetId != TE_INVALID_TYPE_ID) &&
+           TEReflectionRegistry::Get().IsTypeAssignableTo(obj.handleVal.typeId, targetId);
+}
+
+TEArray<TEString> GameplayUtils::GetComponentNames(Scene &scene, uint64_t entityID)
+{
+    TEArray<TEString> out;
+    if (entityID == 0 || !scene.GetEntityManager().IsValid(entityID))
+        return out;
+    TEArray<ComponentID> compIDs;
+    scene.GetEntityManager().GetAllComponentIDs(entityID, compIDs);
+    const auto &registry = ComponentRegistry::Get();
+    for (size_t i = 0; i < compIDs.Num(); ++i)
+    {
+        if (const ComponentMetadata *meta = registry.GetMetadataByID(compIDs[i]))
+            out.Add(meta->ClassName);
+    }
+    return out;
+}
+
+TScriptValue GameplayUtils::GetActiveScene()
+{
+    TERef<Scene> active = SceneManager::GetCurrentScene();
+    if (!active)
+        return TScriptValue::Nil();
+    TETypeId sceneTypeId = TEReflectionRegistry::Get().FindTypeId("Scene");
+    if (sceneTypeId == TE_INVALID_TYPE_ID)
+        sceneTypeId = TEReflectionRegistry::Get().InternTypeId("Scene");
+    return TScriptValue::ObjectRef(reinterpret_cast<uint64_t>(active.get()), sceneTypeId);
+}
+
+bool GameplayUtils::EntityExists(Scene &scene, uint64_t entityID)
+{
+    return entityID != 0 && scene.GetEntityManager().IsValid(entityID);
+}
+
+uint64_t GameplayUtils::GetEntityID(Entity entity) { return entity.IsValid() ? entity.GetID() : 0; }
+
+bool GameplayUtils::SetParent(Scene &scene, uint64_t childID, uint64_t parentID)
+{
+    auto &em = scene.GetEntityManager();
+    if (childID == 0 || !em.IsValid(childID))
+        return false;
+    if (parentID != 0 && !em.IsValid(parentID))
+        return false;
+    scene.SetParent(Entity(childID, &em), parentID != 0 ? Entity(parentID, &em) : Entity());
+    return true;
+}
+
+uint64_t GameplayUtils::GetParent(Scene &scene, uint64_t entityID)
+{
+    auto &em = scene.GetEntityManager();
+    if (entityID == 0 || !em.IsValid(entityID))
+        return 0;
+    const auto *tc = em.GetComponent<TransformComponent>(entityID);
+    return tc ? tc->Parent : 0;
+}
+
+TEString GameplayUtils::GetEntityTag(Scene &scene, uint64_t entityID)
+{
+    auto &em = scene.GetEntityManager();
+    if (entityID == 0 || !em.IsValid(entityID))
+        return "";
+    const auto *tag = em.GetComponent<TagComponent>(entityID);
+    return tag ? tag->Tag : TEString("");
+}
+
+bool GameplayUtils::SetEntityTag(Scene &scene, uint64_t entityID, const TEString &tag)
+{
+    auto &em = scene.GetEntityManager();
+    if (entityID == 0 || !em.IsValid(entityID))
+        return false;
+    auto *tagComp = em.GetComponent<TagComponent>(entityID);
+    if (!tagComp)
+        tagComp = em.AddComponent<TagComponent>(entityID);
+    if (!tagComp)
+        return false;
+    tagComp->Tag = tag;
+    return true;
+}
+
+TEArray<Entity> GameplayUtils::FindEntitiesByTag(Scene &scene, const TEString &tag)
+{
+    TEArray<Entity> out;
+    auto &em = scene.GetEntityManager();
+    em.ForEachAliveEntity(
+        [&](EntityID id)
+        {
+            const auto *tagComp = em.GetComponent<TagComponent>(id);
+            if (tagComp && tagComp->Tag == tag)
+                out.Add(Entity(id, &em));
+        });
+    return out;
+}
+
+TEArray<Entity> GameplayUtils::GetEntitiesWithComponent(Scene &scene, const TEString &compName)
+{
+    TEArray<Entity> out;
+    ComponentID compID = ComponentTypeRegistry::Get().FindByName(TEStringView(compName.c_str(), compName.Len()));
+    if (compID == NullComponentID)
+        return out;
+    auto &em = scene.GetEntityManager();
+    em.ForEachAliveEntity(
+        [&](EntityID id)
+        {
+            if (em.GetComponentRaw(id, compID) != nullptr)
+                out.Add(Entity(id, &em));
+        });
+    return out;
+}
+
+TEVector GameplayUtils::GetEntityPosition(Scene &scene, uint64_t entityID)
+{
+    auto &em = scene.GetEntityManager();
+    if (entityID == 0 || !em.IsValid(entityID))
+        return TEVector(0.0f, 0.0f, 0.0f);
+    const auto *tc = em.GetComponent<TransformComponent>(entityID);
+    return tc ? tc->Transform.Position : TEVector(0.0f, 0.0f, 0.0f);
+}
+
+bool GameplayUtils::SetEntityPosition(Scene &scene, uint64_t entityID, const TEVector &pos)
+{
+    auto &em = scene.GetEntityManager();
+    if (entityID == 0 || !em.IsValid(entityID))
+        return false;
+    auto *tc = em.GetComponent<TransformComponent>(entityID);
+    if (!tc)
+        return false;
+    tc->Transform.Position = pos;
+    return true;
+}
+
+TEVector GameplayUtils::GetEntityRotationDeg(Scene &scene, uint64_t entityID)
+{
+    auto &em = scene.GetEntityManager();
+    if (entityID == 0 || !em.IsValid(entityID))
+        return TEVector(0.0f, 0.0f, 0.0f);
+    const auto *tc = em.GetComponent<TransformComponent>(entityID);
+    return tc ? tc->Transform.Rotation.ToVec3() : TEVector(0.0f, 0.0f, 0.0f);
+}
+
+bool GameplayUtils::SetEntityRotationDeg(Scene &scene, uint64_t entityID, const TEVector &rotDeg)
+{
+    auto &em = scene.GetEntityManager();
+    if (entityID == 0 || !em.IsValid(entityID))
+        return false;
+    auto *tc = em.GetComponent<TransformComponent>(entityID);
+    if (!tc)
+        return false;
+    tc->Transform.Rotation = TERotator(rotDeg.x, rotDeg.y, rotDeg.z);
+    return true;
+}
+
+TEVector GameplayUtils::GetEntityScale(Scene &scene, uint64_t entityID)
+{
+    auto &em = scene.GetEntityManager();
+    if (entityID == 0 || !em.IsValid(entityID))
+        return TEVector(1.0f, 1.0f, 1.0f);
+    const auto *tc = em.GetComponent<TransformComponent>(entityID);
+    return tc ? tc->Transform.Scale.Scale : TEVector(1.0f, 1.0f, 1.0f);
+}
+
+bool GameplayUtils::SetEntityScale(Scene &scene, uint64_t entityID, const TEVector &scale)
+{
+    auto &em = scene.GetEntityManager();
+    if (entityID == 0 || !em.IsValid(entityID))
+        return false;
+    auto *tc = em.GetComponent<TransformComponent>(entityID);
+    if (!tc)
+        return false;
+    tc->Transform.Scale.Scale = scale;
+    return true;
+}
+
+uint64_t GameplayUtils::LoadAssetHandle(const TEString &assetPath)
+{
+    return assetPath.IsEmpty() ? 0ull : static_cast<uint64_t>(AssetManager::LoadAsset(assetPath));
+}
+
 TScriptValue GameplayUtils::GetComponentProperty(Scene &scene, uint64_t entityID, const TEString &compName,
                                                  const TEString &propName)
 {

@@ -43,9 +43,22 @@ struct LoadedHUDFontEntry
 {
     UIFontHandle Handle = UI_DEFAULT_FONT;
     TEString Path;
+    int32_t PixelHeight = 16;
     TEScope<forge::ForgeFont_MSDF> Font;
     uint64_t AtlasTexture = 0;
 };
+
+static int32_t QuantizeHUDFontHeight(float pixelHeight)
+{
+    const float clamped = (pixelHeight < 6.0f) ? 6.0f : pixelHeight;
+    return static_cast<int32_t>(clamped + 0.5f);
+}
+
+static TEMutex &GetLoadedHUDFontsMutex()
+{
+    static TEMutex s_Mutex;
+    return s_Mutex;
+}
 
 static TEArray<LoadedHUDFontEntry> &GetLoadedHUDFonts()
 {
@@ -53,6 +66,7 @@ static TEArray<LoadedHUDFontEntry> &GetLoadedHUDFonts()
     return s_Fonts;
 }
 
+// RenderThread-only: uploads STB-baked font atlas via backend->CreateTexture and registers font on ForgeContext.
 UIFontHandle TimeHUDFont::LoadFromFile(const TEString &ttfPath, float pixelHeight, uint32_t atlasSize)
 {
     auto *ctx = ForgeUIContextAccess::GetContext();
@@ -60,11 +74,15 @@ UIFontHandle TimeHUDFont::LoadFromFile(const TEString &ttfPath, float pixelHeigh
     if (!ctx || !backend || ttfPath.IsEmpty())
         return UI_DEFAULT_FONT;
 
-    auto &fonts = GetLoadedHUDFonts();
-    for (size_t i = 0; i < fonts.Num(); ++i)
+    const int32_t quantizedPx = QuantizeHUDFontHeight(pixelHeight);
     {
-        if (fonts[i].Path == ttfPath)
-            return fonts[i].Handle;
+        TELockGuard<TEMutex> lock(GetLoadedHUDFontsMutex());
+        auto &fonts = GetLoadedHUDFonts();
+        for (size_t i = 0; i < fonts.Num(); ++i)
+        {
+            if (fonts[i].Path == ttfPath && fonts[i].PixelHeight == quantizedPx)
+                return fonts[i].Handle;
+        }
     }
 
 #if defined(STB_TRUETYPE_H_INCLUDED) || defined(__STB_INCLUDE_STB_TRUETYPE_H__)
@@ -72,43 +90,50 @@ UIFontHandle TimeHUDFont::LoadFromFile(const TEString &ttfPath, float pixelHeigh
     if (nativeBackend)
     {
         auto fontObj = CreateScope<forge::ForgeFont_MSDF>();
-        const forge::ForgeSTBFontLoadResult res =
-            forge::LoadFontFromFileSTB(*fontObj, *nativeBackend, ttfPath.c_str(), pixelHeight, atlasSize);
+        const forge::ForgeSTBFontLoadResult res = forge::LoadFontFromFileSTB(
+            *fontObj, *nativeBackend, ttfPath.c_str(), static_cast<float>(quantizedPx), atlasSize);
         if (res.success)
         {
             const UIFontHandle handle = ctx->RegisterFont(fontObj.get());
             LoadedHUDFontEntry entry;
             entry.Handle = handle;
             entry.Path = ttfPath;
+            entry.PixelHeight = quantizedPx;
             entry.Font = TEMove(fontObj);
             entry.AtlasTexture = res.atlasTexture;
-            fonts.Add(TEMove(entry));
+            TELockGuard<TEMutex> lock(GetLoadedHUDFontsMutex());
+            GetLoadedHUDFonts().Add(TEMove(entry));
             return handle;
         }
     }
 #else
-    (void)pixelHeight;
     (void)atlasSize;
 #endif
     return UI_DEFAULT_FONT;
 }
 
+// RenderThread-only: destroys GPU atlas texture.
 void TimeHUDFont::Unload(UIFontHandle handle)
 {
     if (handle == UI_DEFAULT_FONT)
         return;
     auto *backend = ForgeUIContextAccess::GetRenderBackend();
-    auto &fonts = GetLoadedHUDFonts();
-    for (size_t i = 0; i < fonts.Num(); ++i)
+    uint64_t atlasTex = 0;
     {
-        if (fonts[i].Handle == handle)
+        TELockGuard<TEMutex> lock(GetLoadedHUDFontsMutex());
+        auto &fonts = GetLoadedHUDFonts();
+        for (size_t i = 0; i < fonts.Num(); ++i)
         {
-            if (backend && fonts[i].AtlasTexture != 0)
-                backend->DestroyTexture(fonts[i].AtlasTexture);
-            fonts.RemoveAt(i);
-            return;
+            if (fonts[i].Handle == handle)
+            {
+                atlasTex = fonts[i].AtlasTexture;
+                fonts.RemoveAt(i);
+                break;
+            }
         }
     }
+    if (backend && atlasTex != 0)
+        backend->DestroyTexture(atlasTex);
 }
 
 void TimeHUDFont::Push(UIFontHandle handle)
@@ -141,16 +166,95 @@ TEVector2 TimeHUDFont::MeasureText(const TEString &text, float fontSize, UIFontH
     return ForgeFromVec2(font->MeasureText(text.c_str(), fontSize));
 }
 
+static uint32_t DecodeHUDUTF8(const char *&ptr)
+{
+    const uint8_t c0 = static_cast<uint8_t>(*ptr++);
+    if (c0 < 0x80u)
+        return c0;
+    if ((c0 & 0xE0u) == 0xC0u && (*ptr != '\0'))
+    {
+        const uint8_t c1 = static_cast<uint8_t>(*ptr++);
+        return ((static_cast<uint32_t>(c0 & 0x1Fu) << 6) | static_cast<uint32_t>(c1 & 0x3Fu));
+    }
+    if ((c0 & 0xF0u) == 0xE0u && ptr[0] != '\0' && ptr[1] != '\0')
+    {
+        const uint8_t c1 = static_cast<uint8_t>(*ptr++);
+        const uint8_t c2 = static_cast<uint8_t>(*ptr++);
+        return ((static_cast<uint32_t>(c0 & 0x0Fu) << 12) | (static_cast<uint32_t>(c1 & 0x3Fu) << 6) |
+                static_cast<uint32_t>(c2 & 0x3Fu));
+    }
+    if ((c0 & 0xF8u) == 0xF0u && ptr[0] != '\0' && ptr[1] != '\0' && ptr[2] != '\0')
+    {
+        const uint8_t c1 = static_cast<uint8_t>(*ptr++);
+        const uint8_t c2 = static_cast<uint8_t>(*ptr++);
+        const uint8_t c3 = static_cast<uint8_t>(*ptr++);
+        return ((static_cast<uint32_t>(c0 & 0x07u) << 18) | (static_cast<uint32_t>(c1 & 0x3Fu) << 12) |
+                (static_cast<uint32_t>(c2 & 0x3Fu) << 6) | static_cast<uint32_t>(c3 & 0x3Fu));
+    }
+    return static_cast<uint32_t>('?');
+}
+
 void TimeHUDFont::DrawText(const TEVector2 &pos, const TEString &text, float fontSize, const TEColor &color,
                            UIFontHandle handle)
 {
     auto *ctx = ForgeUIContextAccess::GetContext();
-    if (!ctx)
+    if (!ctx || text.IsEmpty())
         return;
     forge::ForgeFont_MSDF *font =
         (handle != UI_DEFAULT_FONT) ? ctx->GetFontByHandle(handle) : &ctx->GetActiveFont();
     if (!font)
         font = &ctx->GetFont();
+
+    // Non-MSDF fonts (STB-baked RGBA8 alpha atlases) cannot go through ForgePipelineType::Text
+    // because DX11/Vulkan backends hardcode textMode=1 (MSDF), turning white RGB into solid blocks.
+    // Route them through AddTexturedQuad so alpha blends sharply on every graphics backend.
+    if (!font->IsMSDF())
+    {
+        const uint64_t atlasTex = font->GetAtlasTextureHandle();
+        if (atlasTex != 0)
+        {
+            forge::ForgeDrawList &dl = ctx->GetDrawList();
+            const uint32_t colU32 = ForgeToColorU32(color);
+            const float scale = fontSize / forge::kDefaultFontBaseEm;
+            const float lineStep = font->GetLineHeight() * scale;
+            const float ascent = font->GetAscent();
+            const float baseOriginX = Floor(pos.x + 0.5f);
+            float curX = baseOriginX;
+            float curY = Floor(pos.y + 0.5f);
+
+            const char *ptr = text.c_str();
+            while (*ptr)
+            {
+                if (*ptr == '\n')
+                {
+                    curX = baseOriginX;
+                    curY = Floor(curY + lineStep + 0.5f);
+                    ++ptr;
+                    continue;
+                }
+                const uint32_t cp = DecodeHUDUTF8(ptr);
+                forge::ForgeGlyphMetrics gm{};
+                if (font->GetGlyphMetrics(cp, &gm))
+                {
+                    if (cp != ' ' && gm.width > 0.0f && gm.height > 0.0f)
+                    {
+                        const forge::ForgeVec2 minPos(curX + gm.bearingX * scale, curY + (ascent - gm.bearingY) * scale);
+                        const forge::ForgeVec2 maxPos(minPos.x + gm.width * scale, minPos.y + gm.height * scale);
+                        const forge::ForgeVec2 uvMin(gm.uvMinX, gm.uvMinY);
+                        const forge::ForgeVec2 uvMax(gm.uvMaxX, gm.uvMaxY);
+                        dl.AddTexturedQuad(minPos, maxPos, uvMin, uvMax, atlasTex, colU32);
+                    }
+                    curX += gm.advanceX * scale;
+                }
+                else
+                {
+                    curX += 7.0f * scale;
+                }
+            }
+            return;
+        }
+    }
+
     font->AppendTextToDrawList(&ctx->GetDrawList(), text.c_str(), ForgeToVec2(pos), fontSize, ForgeToColorU32(color));
 }
 

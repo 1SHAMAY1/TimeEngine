@@ -162,6 +162,39 @@ static void SetHUDFocusedEntity(TimeHUDNavRuntimeState &st, EntityManager &em, E
     }
 }
 
+static bool IsHierarchyVisible(const EntityManager &em, EntityID id)
+{
+    EntityID cur = id;
+    for (int depth = 0; depth < 32 && cur != 0; ++depth)
+    {
+        if (const auto *rc = em.GetComponent<HUDRectComponent>(cur); rc && !rc->Visible)
+            return false;
+        if (const auto *cv = em.GetComponent<HUDCanvasComponent>(cur); cv && (!cv->Visible || !cv->Active))
+            return false;
+        const auto *tc = em.GetComponent<TransformComponent>(cur);
+        if (!tc || tc->Parent == 0)
+            break;
+        cur = tc->Parent;
+    }
+    return true;
+}
+
+static int32_t ResolveEntityCanvasLayerOrder(const EntityManager &em, EntityID id)
+{
+    int32_t order = 0;
+    EntityID cur = id;
+    for (int depth = 0; depth < 32 && cur != 0; ++depth)
+    {
+        if (const auto *cv = em.GetComponent<HUDCanvasComponent>(cur))
+            order = cv->LayerOrder;
+        const auto *tc = em.GetComponent<TransformComponent>(cur);
+        if (!tc || tc->Parent == 0)
+            break;
+        cur = tc->Parent;
+    }
+    return order;
+}
+
 static void ActivateButtonEntity(EntityManager &em, EntityID id)
 {
     auto *btn = em.GetComponent<HUDButtonComponent>(id);
@@ -169,14 +202,44 @@ static void ActivateButtonEntity(EntityManager &em, EntityID id)
         return;
 
     btn->WasClicked = true;
+    if (btn->ToggleMode)
+        btn->Checked = !btn->Checked;
     if (!btn->OnClickAction.IsEmpty())
     {
         GameplayMessagePayload payload;
         payload.SetInt("EntityID", static_cast<int64>(id));
         payload.SetString("Action", btn->OnClickAction);
         payload.SetString("Label", btn->Label);
+        if (btn->ToggleMode)
+            payload.SetBool("Checked", btn->Checked);
         GameplayMessageBus::Get().Broadcast(btn->OnClickAction, payload);
+        HUDScriptSystem::DispatchButtonClick(em, static_cast<uint64_t>(id), btn->OnClickAction);
     }
+}
+
+static bool MatchesUIActionKey(const InputStateComponent &inputState, const TEString &actionName, KeyCode key,
+                               KeyCode fallbackKey)
+{
+    bool hasAnyBinding = false;
+    for (size_t c = 0; c < inputState.MappingContexts.Num(); ++c)
+    {
+        const auto &ctx = inputState.MappingContexts[c].Context;
+        if (!ctx)
+            continue;
+        for (size_t m = 0; m < ctx->Mappings.Num(); ++m)
+        {
+            const ActionKeyMapping &mapping = ctx->Mappings[m];
+            if (mapping.BindingType != EInputBindingType::Keyboard || mapping.Action.Name != actionName)
+                continue;
+            hasAnyBinding = true;
+            KeyCode boundKey = static_cast<KeyCode>(mapping.Code);
+            if (inputState.Remapper)
+                boundKey = inputState.Remapper->GetKey(ctx->ContextName, actionName, boundKey);
+            if (boundKey == key)
+                return true;
+        }
+    }
+    return hasAnyBinding ? false : (key == fallbackKey);
 }
 
 static bool HandleHUDNavigationKey(TimeHUDNavRuntimeState &st, KeyCode key, bool shiftHeld)
@@ -188,7 +251,7 @@ static bool HandleHUDNavigationKey(TimeHUDNavRuntimeState &st, KeyCode key, bool
     TEArray<EntityID> canvases;
     CollectSortedActiveCanvases(*em, canvases);
 
-    if (key == Key::Escape)
+    if (MatchesUIActionKey(InputRouting::GetState(), "UI_Back", key, Key::Escape))
     {
         for (size_t i = canvases.Num(); i > 0; --i)
         {
@@ -241,7 +304,7 @@ static bool HandleHUDNavigationKey(TimeHUDNavRuntimeState &st, KeyCode key, bool
             if (!navComp.Focusable)
                 return;
             auto *rc = em->GetComponent<HUDRectComponent>(id);
-            if (!rc || !rc->Visible)
+            if (!rc || !rc->Visible || !IsHierarchyVisible(*em, id))
                 return;
             if (auto *btn = em->GetComponent<HUDButtonComponent>(id); btn && !btn->Enabled)
                 return;
@@ -342,14 +405,15 @@ static bool HandleHUDMouseButton(TimeHUDNavRuntimeState &st, MouseCode button, c
     TEArray<EntityID> canvases;
     CollectSortedActiveCanvases(*em, canvases);
 
-    // Find topmost hit interactable entity (highest ZOrder first)
+    // Find topmost hit interactable entity (highest canvas LayerOrder, then ZOrder)
     EntityID hitEntity = 0;
+    int32_t bestLayer = -2147483647;
     int32_t bestZ = -2147483647;
     ComponentQuery<HUDRectComponent> rectQuery(*em);
     rectQuery.ForEach(
         [&](EntityID id, HUDRectComponent &rc)
         {
-            if (!rc.Visible)
+            if (!rc.Visible || !IsHierarchyVisible(*em, id))
                 return;
             const auto *btn = em->GetComponent<HUDButtonComponent>(id);
             const auto *nav = em->GetComponent<HUDNavComponent>(id);
@@ -361,8 +425,11 @@ static bool HandleHUDMouseButton(TimeHUDNavRuntimeState &st, MouseCode button, c
             UIRect bounds = (rc.ScreenRect.W > 0.0f && rc.ScreenRect.H > 0.0f)
                                 ? rc.ScreenRect
                                 : UIRect{rc.Offset.x, rc.Offset.y, rc.Size.x, rc.Size.y};
-            if ((bounds.Contains(rawPos) || bounds.Contains(localPos)) && rc.ZOrder >= bestZ)
+            const int32_t layerOrder = ResolveEntityCanvasLayerOrder(*em, id);
+            if ((bounds.Contains(rawPos) || bounds.Contains(localPos)) &&
+                (layerOrder > bestLayer || (layerOrder == bestLayer && rc.ZOrder >= bestZ)))
             {
+                bestLayer = layerOrder;
                 bestZ = rc.ZOrder;
                 hitEntity = id;
             }
@@ -373,7 +440,8 @@ static bool HandleHUDMouseButton(TimeHUDNavRuntimeState &st, MouseCode button, c
         st.HoveredEntity = hitEntity;
         if (auto *nav = em->GetComponent<HUDNavComponent>(hitEntity); nav && nav->Focusable)
             SetHUDFocusedEntity(st, *em, hitEntity);
-        ActivateButtonEntity(*em, hitEntity);
+        // Mouse click activation (ToggleMode, GameplayMessageBus, HUDScriptSystem::DispatchButtonClick)
+        // runs once in UIRenderSystem::Render on mouseClicked so buttons do not double-fire.
         InputRouting::ConsumeMouseButton(button);
         return true;
     }
