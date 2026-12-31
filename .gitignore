@@ -73,6 +73,10 @@ Saved/
 Saved
 **/Saved
 
+# Editor snapshot history directories
+.te/
+**/.te/
+
 # Engine Runtime Logs
 **/*_TimeEngineLog.json
 Client_TimeEngineLog.json
