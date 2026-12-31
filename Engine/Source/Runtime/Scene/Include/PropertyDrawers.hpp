@@ -1,10 +1,11 @@
 #pragma once
 #include "TEColor.hpp"
 #include "MathUtils.hpp"
-#include "EngineTypes/TEString.hpp"
-#include "EngineTypes/TENumeric.hpp"
-#include "EngineTypes/TEFunction.hpp"
 #include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TEFunction.hpp"
+#include "EngineTypes/TENumeric.hpp"
+#include "EngineTypes/TESet.hpp"
+#include "EngineTypes/TEString.hpp"
 #include "Reflection/TETypeIds.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "TimeGUI.hpp"
@@ -91,7 +92,15 @@ public:
 
     /// Renders all reflected TEProperty fields of a native C++ TE_STRUCT / TE_CLASS instance,
     /// honoring Category, DisplayName, Tooltip, ReadOnly, EditCondition, and EditConditionHides.
-    bool DrawReflectedStruct(const TEString &typeName, void *instance, const TEString &filterQuery = "") const;
+    /// When drawEditorActions is true, also dispatches pre-indexed zero-arg CallInEditor buttons.
+    bool DrawReflectedStruct(const TEString &typeName, void *instance, const TEString &filterQuery = "",
+                             bool drawEditorActions = true) const;
+
+    /// Renders pre-indexed zero-arg TE_FUNCTION(CallInEditor) buttons for typeName in O(1) skip when empty.
+    /// Returns true strictly when a button was clicked this frame. Optional callbacks run only on click.
+    bool DrawEditorActions(const TEString &typeName, void *instance, const TEString &filterQuery = "",
+                           const TEFunction<void(const TEString &)> &onBeforeInvoke = nullptr,
+                           const TEFunction<void(const TEString &)> &onAfterInvoke = nullptr) const;
 
     bool HasTypeDrawer(TETypeId typeId) const;
     bool HasKindDrawer(TETypeKind typeKind) const;
@@ -540,9 +549,40 @@ template <> struct TEPropertyDrawer<TEColor>
 {
     static bool Draw(void *addr, const TEString &displayName)
     {
+        auto *col = TECast<TEColor *>(addr);
+        auto &v = col->GetValue();
+        static TESet<uint64_t> s_Expanded;
+        const uint64_t toggleId = TimeGUI::GetID(displayName + "##TEColorSwatch");
+
+        auto toByte = [](float c) -> int { return static_cast<int>(Clamp(c, 0.0f, 1.0f) * 255.0f + 0.5f); };
+        const TEString hexStr =
+            TEString::Format("#%02X%02X%02X%02X", toByte(v.r), toByte(v.g), toByte(v.b), toByte(v.a));
+
         TEPropertyDrawerLayout::BeginRow(displayName);
-        bool edited = TimeGUI::ColorPicker("##val", *TECast<TEColor *>(addr));
+        TimeGUI::BeginRow(6.0f, 20.0f, UIAlign::Center);
+        if (TimeGUI::ColorButton("##val", *col, TEVector2(28.0f, 16.0f)))
+        {
+            if (s_Expanded.Contains(toggleId))
+                s_Expanded.Remove(toggleId);
+            else
+                s_Expanded.Add(toggleId);
+        }
+        if (TimeGUI::IsItemHovered())
+            TimeGUI::SetTooltip("Click to expand/collapse RGBA sliders");
+        TimeGUI::TextMuted(hexStr);
+        TimeGUI::EndRow();
         TEPropertyDrawerLayout::EndRow();
+
+        bool edited = false;
+        if (s_Expanded.Contains(toggleId))
+        {
+            TimeGUI::PushID(static_cast<int32_t>(toggleId & 0x7FFFFFFFu));
+            edited |= TimeGUI::SliderFloat("R##cR", &v.r, 0.0f, 1.0f, "%.2f");
+            edited |= TimeGUI::SliderFloat("G##cG", &v.g, 0.0f, 1.0f, "%.2f");
+            edited |= TimeGUI::SliderFloat("B##cB", &v.b, 0.0f, 1.0f, "%.2f");
+            edited |= TimeGUI::SliderFloat("A##cA", &v.a, 0.0f, 1.0f, "%.2f");
+            TimeGUI::PopID();
+        }
         return edited;
     }
     static TEString Serialize(void *addr)

@@ -18,6 +18,7 @@ struct AudioClipTabState
 {
     bool Loaded = false;
     TEString ClipPath = "Resources/Audio/SampleTone.wav";
+    TEString BusName = "";
     TEString LastPlayError;
     uint64_t ActivePreviewClip = 0;
     float ClipVolume = 1.0f;
@@ -32,84 +33,9 @@ static TEMap<TEString, AudioClipTabState> &GetAudioClipTabStates()
     return s_TabStates;
 }
 
-static TEString ResolveAudioClipPath(const TEString &clipPath, const TEString &ownerAssetPath = "", int depth = 0)
+static TEString ResolveAudioClipPath(const TEString &clipPath, const TEString &ownerAssetPath = "")
 {
-    if (clipPath.IsEmpty() || depth > 2)
-        return clipPath;
-
-    TEString resolved = clipPath;
-    if (!TEFileSystem::Exists(resolved))
-    {
-        TEString root = PlatformUtils::GetEngineRootDirectory();
-        if (!root.IsEmpty() && TEFileSystem::Exists(root / clipPath))
-        {
-            resolved = root / clipPath;
-        }
-        else
-        {
-            TEArray<TEString> seeds;
-            seeds.Add(TEFileSystem::GetCurrentWorkingDirectory());
-            seeds.Add(PlatformUtils::GetExecutablePath());
-
-            bool found = false;
-            for (const auto &seed : seeds)
-            {
-                TEString dir = seed;
-                for (int d = 0; d < 6 && !dir.IsEmpty(); ++d)
-                {
-                    if (TEFileSystem::Exists(dir / clipPath))
-                    {
-                        resolved = dir / clipPath;
-                        found = true;
-                        break;
-                    }
-
-                    int lastSlash = -1;
-                    for (int idx = TECast<int>(dir.Length()) - 1; idx >= 0; --idx)
-                    {
-                        if (dir[TECast<size_t>(idx)] == '/' || dir[TECast<size_t>(idx)] == '\\')
-                        {
-                            lastSlash = idx;
-                            break;
-                        }
-                    }
-                    if (lastSlash <= 0)
-                        break;
-                    dir = dir.Substr(0, TECast<size_t>(lastSlash));
-                }
-                if (found)
-                    break;
-            }
-        }
-    }
-
-    if (resolved.EndsWith(".teasset", ESearchCase::IgnoreCase) && TEFileSystem::Exists(resolved) &&
-        AssetRegistry::MatchesAssetType(resolved, "AudioClip") &&
-        (ownerAssetPath.IsEmpty() || resolved.LexicallyNormal() != ownerAssetPath.LexicallyNormal()))
-    {
-        TEString text = TEFileSystem::ReadAllText(resolved);
-        auto lines = text.Split("\n");
-        for (size_t i = 0; i < lines.Num(); ++i)
-        {
-            TEString ln = lines[i].Trim();
-            if (ln.StartsWith("Source:"))
-            {
-                TEString inner = ln.Mid(7).Trim();
-                if (!inner.IsEmpty())
-                    return ResolveAudioClipPath(inner, ownerAssetPath, depth + 1);
-            }
-            if (ln.StartsWith("clip ="))
-            {
-                TEString inner = ln.Mid(6).Trim();
-                if (inner.Length() >= 2 && inner[0] == '"' && inner[inner.Length() - 1] == '"')
-                    inner = inner.Mid(1, inner.Length() - 2);
-                if (!inner.IsEmpty())
-                    return ResolveAudioClipPath(inner, ownerAssetPath, depth + 1);
-            }
-        }
-    }
-
-    return resolved;
+    return AudioEngine::ResolveAudioClipSourcePath(clipPath, ownerAssetPath.GetParentPath());
 }
 
 static AudioClipTabState &EnsureAudioClipLoaded(const TEString &assetPath)
@@ -144,6 +70,8 @@ static AudioClipTabState &EnsureAudioClipLoaded(const TEString &assetPath)
 
         if (key == "clip")
             state.ClipPath = val;
+        else if (key == "bus")
+            state.BusName = val;
         else if (key == "volume")
             state.ClipVolume = val.ToFloat();
         else if (key == "pitch")
@@ -162,6 +90,7 @@ static bool SaveAudioClipTab(AssetEditorTabComponent &tab)
     TEAudioClipAsset clip;
     clip.Name = tab.AssetPath.GetStem();
     clip.SourceFilePath = state.ClipPath;
+    clip.BusName = state.BusName;
     clip.Volume = state.ClipVolume;
     clip.Pitch = state.ClipPitch;
     clip.Loop = state.ClipLoop;
@@ -316,6 +245,7 @@ static void DrawAudioClipEditor(AssetEditorTabComponent &tab)
                 params.Pitch = state.ClipPitch;
                 params.Loop = state.ClipLoop;
                 params.Spatial = state.IsSpatial;
+                params.BusName = state.BusName;
                 AudioEngine::Play(handle, params);
                 state.ActivePreviewClip = handle;
                 state.LastPlayError.Clear();
@@ -341,7 +271,31 @@ static void DrawAudioClipEditor(AssetEditorTabComponent &tab)
     EditorUtils::EndCard();
 
     EditorUtils::BeginCard("##AudioClipParamsCard", "Sound Parameters", true,
-                           "Configure playback volume, pitch shift, looping, and 3D spatialization.");
+                           "Configure AudioBus routing, playback volume, pitch shift, looping, and spatialization.");
+    {
+        TEArray<TEString> busOptions;
+        busOptions.Add("(Project Default)");
+        TEArray<TEString> liveBuses = AudioEngine::GetRegisteredBusNames();
+        for (size_t i = 0; i < liveBuses.Num(); ++i)
+            busOptions.Add(liveBuses[i]);
+        if (!state.BusName.IsEmpty() && !busOptions.Contains(state.BusName))
+            busOptions.Add(state.BusName);
+
+        int32 selIdx = 0;
+        for (int32 i = 1; i < TECast<int32>(busOptions.Num()); ++i)
+        {
+            if (busOptions[i] == state.BusName)
+            {
+                selIdx = i;
+                break;
+            }
+        }
+        if (TimeGUI::Combo("Audio Bus##ClipBus", &selIdx, busOptions))
+        {
+            state.BusName = (selIdx == 0) ? TEString("") : busOptions[selIdx];
+            changed = true;
+        }
+    }
     if (TimeGUI::SliderFloat("Volume##ClipVol", &state.ClipVolume, 0.0f, 2.0f))
         changed = true;
     if (TimeGUI::SliderFloat("Pitch##ClipPitch", &state.ClipPitch, 0.2f, 3.0f))

@@ -129,6 +129,10 @@ struct DualViewTabState
     TEContainerKind NewVarContainer = TEContainerKind::Single;
     TEString NewVarKeyTypeName = "String";
     TEString SelectedComponentClass;
+    EntityID SelectedNodeID = 0;
+    EntityID RenamingNodeID = 0;
+    TEString RenameNodeBuffer;
+    TESet<EntityID> CollapsedECSNodes;
     TEString ComponentSearchFilter;
     TEArray<TEString> InheritedComponents;
     ComponentMask HiddenComponents;
@@ -159,6 +163,7 @@ struct TE_API DualViewTraitConfig
     bool HasPreview = false;
     bool UsesMultiPaneLayout = false;
     bool UsesECSTree = false;
+    bool AllowNestedECSNodes = false;
     bool AllowClassDeclInCode = false;
     bool AllowTopLevelVarInCode = false;
     TETypePickerFilter VariableTypeFilter;
@@ -167,6 +172,7 @@ struct TE_API DualViewTraitConfig
     TEFunction<void *(AssetEditorTabComponent &tab)> GetClassDefaultsDataFn;
     TEFunction<AssetComponentContainer *(AssetEditorTabComponent &tab)> GetAssetComponentContainerFn;
     TEFunction<bool(const ComponentMetadata &meta)> IsComponentAllowedInHierarchyFn;
+    TEFunction<void(AssetEditorTabComponent &tab, DualViewTabState &state, EntityID parentNodeId)> OnDrawAddNodeMenuFn;
     TEFunction<void(AssetEditorTabComponent &tab, DualViewTabState &state)> OnInitPreviewSceneFn;
     TEFunction<void(AssetEditorTabComponent &tab, DualViewTabState &state)> OnInitVariablesFn;
     TEFunction<void(AssetEditorTabComponent &tab, DualViewTabState &state)> OnVariablesChangedFn;

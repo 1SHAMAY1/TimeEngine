@@ -4,6 +4,7 @@
 #include "ComponentRegistry.hpp"
 #include "TagComponent.hpp"
 #include "TilemapComponent.hpp"
+#include "Path2DComponent.hpp"
 #include "TransformComponent.hpp"
 #include "Utils/TEFileSystem.hpp"
 
@@ -119,6 +120,13 @@ bool SceneSerializer::SerializeToString(TEString &outString)
                             out += "\n";
                         }
                     }
+                }
+                else if (compName == "Path2DComponent")
+                {
+                    auto *pathComp = static_cast<Path2DComponent *>(rawComp);
+                    out += "      PathData: ";
+                    out += pathComp->SerializePathToLine();
+                    out += "\n";
                 }
             }
         }
@@ -321,6 +329,15 @@ bool SceneSerializer::DeserializeFromString(const TEString &inString)
                     sc = entityManager.AddComponent<ScriptComponent>(currentEntity.GetID());
                 if (sc)
                     sc->AddScript(handle);
+            }
+            continue;
+        }
+
+        if (indent == 6 && line.StartsWith("PathData:"))
+        {
+            if (currentComponent && currentComponentName == "Path2DComponent")
+            {
+                static_cast<Path2DComponent *>(currentComponent)->DeserializePathLine(line.Mid(9).Trim());
             }
             continue;
         }

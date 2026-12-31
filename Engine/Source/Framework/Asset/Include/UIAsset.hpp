@@ -9,7 +9,6 @@
 #include "UIInputConfig.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "EngineTypes/TESet.hpp"
-#include "EngineTypes/TEFunction.hpp"
 
 class EntityManager;
 
@@ -25,52 +24,6 @@ struct UIAssetViewModelRef
     TEString PathOrType = ""; // ViewModelAsset (.teasset) path OR reflected ECS Component name
     bool bIsAsset = true;     // true = ViewModelAsset (.teasset), false = Reflected ECS Component
 };
-
-struct UIWidgetNodeDef
-{
-    TEString Type = "UIBorder"; // Any node type registered in UIAssetNodeSpawnerRegistry
-    TEString ID = "Widget";
-    TEVector2 Position = {0.0f, 0.0f};
-    TEVector2 Size = {140.0f, 36.0f};
-    TEString Text = "";
-    TEVector4 Color = {1.0f, 1.0f, 1.0f, 1.0f};
-    float Value = 0.0f;
-    float MinValue = 0.0f;
-    float MaxValue = 1.0f;
-    int ParentIndex = -1;
-
-    // Common UI & Layout properties (9-slice is always active when textured; [0,0,0,0] = full image)
-    UICanvasSlot CanvasSlot;
-    UIMargin Padding = {8.0f, 8.0f, 8.0f, 8.0f};
-    UIMargin NineSliceMargins;
-    uint32_t TextureID = 0;
-    TEString TexturePath = "";
-    TEString SubWidgetAssetPath = "";              // Composable UserWidget (.teasset) CDO reference
-    TEArray<UIAssetVariableDef> InstanceOverrides; // Per-instance overrides over SubWidget's CDO variables
-    TEString InputActionName = "";
-    TEString TScriptPath = "";
-    TEArray<UIBindingEntry> Bindings;
-};
-
-using UINodeSpawnFn = TEFunction<void(EntityManager &em, uint64_t entity, const UIWidgetNodeDef &def)>;
-
-/// Decentralized spawner registry mapping UIAsset node types (e.g. "UIBorder", "UIButton",
-/// or plugin-defined custom UI node types) to pure-ECS component attachment functions.
-class TE_API UIAssetNodeSpawnerRegistry
-{
-public:
-    static void Register(const TEString &nodeType, UINodeSpawnFn fn);
-    static bool Unregister(const TEString &nodeType);
-    static bool Has(const TEString &nodeType);
-    static bool Spawn(const TEString &nodeType, EntityManager &em, uint64_t entity, const UIWidgetNodeDef &def);
-    static TEArray<TEString> GetRegisteredTypes();
-};
-
-#define TE_REGISTER_UI_NODE_SPAWNER(UniqueName, TypeNameStr, SpawnFnExpr)                                              \
-    static struct TEUINodeSpawnerRegistrar_##UniqueName                                                                \
-    {                                                                                                                  \
-        TEUINodeSpawnerRegistrar_##UniqueName() { UIAssetNodeSpawnerRegistry::Register(TypeNameStr, SpawnFnExpr); }    \
-    } s_TEUINodeSpawnerRegistrar_##UniqueName;
 
 TE_CLASS()
 class TE_API UIAsset
@@ -90,11 +43,6 @@ public:
     bool LoadFromFile(const TEString &path);
     bool SaveToFile(const TEString &path);
     static void CreateDefaultOnDisk(const TEString &path);
-
-    const TEArray<UIWidgetNodeDef> &GetNodes() const { return m_Nodes; }
-    TEArray<UIWidgetNodeDef> &GetNodesMutable() { return m_Nodes; }
-    void AddNode(const UIWidgetNodeDef &node) { m_Nodes.Add(node); }
-    void ClearNodes() { m_Nodes.Clear(); }
 
     // UIAsset-owned local variable container (populates HUDDataStoreComponent when non-empty)
     TEArray<UIAssetVariableDef> &GetVariablesMutable() { return m_Variables; }
@@ -122,7 +70,7 @@ public:
         return settings;
     }
 
-    // Lazy ECS component container
+    // Pure-ECS component hierarchy container (single source of truth)
     AssetComponentContainer &GetComponentContainer() { return m_Components; }
     const AssetComponentContainer &GetComponentContainer() const { return m_Components; }
 
@@ -153,7 +101,6 @@ public:
 
 private:
     TEString m_Name = "NewUIAsset";
-    TEArray<UIWidgetNodeDef> m_Nodes;
     TEArray<UIAssetVariableDef> m_Variables;
     TEArray<UIAssetViewModelRef> m_AttachedViewModels;
     TEArray<UIBindingEntry> m_Bindings;

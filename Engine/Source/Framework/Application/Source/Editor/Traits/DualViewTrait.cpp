@@ -189,7 +189,10 @@ static bool ResolveTargetEntity(AssetEditorTabComponent &tab, DualViewTabState &
         {
             container->EnsureInitialized("Root");
             outEm = container->GetEntityManager();
-            outRootId = container->GetRootID();
+            if (cfg.AllowNestedECSNodes && state.SelectedNodeID != 0 && container->FindNode(state.SelectedNodeID))
+                outRootId = state.SelectedNodeID;
+            else
+                outRootId = container->GetRootID();
             return (outEm != nullptr && outRootId != 0);
         }
     }
@@ -1128,14 +1131,286 @@ void DualViewTrait::DrawVariableContainer(AssetEditorTabComponent &tab, DualView
     }
 }
 
+static bool DrawAtlasIconBtn(const TEString &id, const TEString &iconKey, const TEString &tooltip,
+                             const TEVector2 &btnSize = TEVector2(20.0f, 20.0f), uint32_t tint = 0xFFDCE4F0)
+{
+    const bool clicked = TimeGUI::InvisibleButton(id, btnSize);
+    const bool hovered = TimeGUI::IsItemHovered();
+    const UIRect r = TimeGUI::GetItemRect();
+    TimeGUIDrawList dl = TimeGUI::GetDrawList();
+    if (hovered)
+        dl.AddRectFilled({r.X, r.Y}, {r.X + r.W, r.Y + r.H}, TEColor(1.0f, 1.0f, 1.0f, 0.10f), 4.0f);
+    const float32 pad = 3.0f;
+    UIIconAtlas::Get().DrawIcon(dl, iconKey, {r.X + pad, r.Y + pad}, {r.X + r.W - pad, r.Y + r.H - pad},
+                                hovered ? 0xFFFFFFFF : tint);
+    if (hovered && !tooltip.IsEmpty())
+        TimeGUI::SetTooltip(tooltip);
+    return clicked;
+}
+
+static void DrawNestedECSTreeNode(AssetEditorTabComponent &tab, DualViewTabState &state,
+                                  const DualViewTraitConfig &cfg, AssetComponentContainer &container,
+                                  EntityManager &em, EntityID nodeId, int32 depth, EntityID &pendingDeleteId,
+                                  EntityID &pendingDuplicateId, EntityID &pendingMoveId, int32 &pendingMoveDelta,
+                                  EntityID &pendingAddChildParentId, EntityID &pendingReparentSrc,
+                                  EntityID &pendingReparentDst)
+{
+    AssetNodeEntry *node = container.FindNode(nodeId);
+    if (!node)
+        return;
+
+    TEArray<EntityID> children;
+    const auto &allNodes = container.GetNodes();
+    for (size_t i = 0; i < allNodes.Num(); ++i)
+    {
+        if (allNodes[i].ParentID == nodeId)
+            children.Add(allNodes[i].ID);
+    }
+
+    const bool hasChildren = !children.IsEmpty();
+    const bool isRoot = (nodeId == container.GetRootID());
+    const bool isCollapsed = state.CollapsedECSNodes.Contains(nodeId);
+    const bool isSelected = (state.SelectedNodeID == nodeId && state.SelectedComponentClass.IsEmpty());
+
+    TimeGUI::PushID(static_cast<int32>(nodeId) + 30000);
+    TimeGUI::BeginRow(3.0f, 22.0f, UIAlign::Center);
+
+    if (depth > 0)
+    {
+        const float32 indentW = static_cast<float32>(depth) * 14.0f;
+        TimeGUI::InvisibleButton("##Indent", TEVector2(indentW, 22.0f));
+        const UIRect ir = TimeGUI::GetItemRect();
+        TimeGUIDrawList dl = TimeGUI::GetDrawList();
+        for (int32 lvl = 0; lvl < depth; ++lvl)
+        {
+            const float32 gx = ir.X + static_cast<float32>(lvl) * 14.0f + 7.0f;
+            dl.AddLine({gx, ir.Y}, {gx, ir.Y + ir.H}, TEColor(0.32f, 0.38f, 0.48f, 0.45f), 1.0f);
+        }
+    }
+
+    if (hasChildren)
+    {
+        if (DrawAtlasIconBtn("##Disclose", isCollapsed ? "UI/RightArrowIcon" : "UI/DownArrowIcon",
+                             isCollapsed ? "Expand" : "Collapse", TEVector2(18.0f, 18.0f), 0xFFB8C6DA))
+        {
+            if (isCollapsed)
+                state.CollapsedECSNodes.Remove(nodeId);
+            else
+                state.CollapsedECSNodes.Add(nodeId);
+        }
+    }
+    else
+    {
+        TimeGUI::Spacer(TEVector2(18.0f, 18.0f));
+    }
+
+    if (state.RenamingNodeID == nodeId)
+    {
+        TimeGUI::InputText("##RenameNode", state.RenameNodeBuffer, UIDimension::Grow());
+        if (TimeGUI::IsItemDeactivatedAfterEdit() || TimeGUI::WasKeyPressedThisFrame(257 /*Enter*/))
+        {
+            const TEString clean = state.RenameNodeBuffer.Trim();
+            if (!clean.IsEmpty())
+            {
+                node->Name = clean;
+                if (auto *tag = em.GetComponent<TagComponent>(nodeId))
+                    tag->Tag = clean;
+                AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+            }
+            state.RenamingNodeID = 0;
+        }
+    }
+    else
+    {
+        const TEString label = node->Name.IsEmpty() ? TEString("Node") : node->Name;
+        if (TimeGUI::Selectable(label.c_str(), isSelected, TEVector2(0.0f, 20.0f)))
+        {
+            state.SelectedNodeID = nodeId;
+            state.SelectedComponentClass = "";
+        }
+        if (TimeGUI::IsItemHovered() && TimeGUI::IsMouseDoubleClicked(0) && !isRoot)
+        {
+            state.RenamingNodeID = nodeId;
+            state.RenameNodeBuffer = node->Name;
+        }
+
+        if (!isRoot && TimeGUI::BeginDragDropSource())
+        {
+            TimeGUI::SetDragDropPayload("TE_ECS_NODE", &nodeId, sizeof(EntityID));
+            TimeGUI::Text(label);
+            TimeGUI::EndDragDropSource();
+        }
+        if (TimeGUI::BeginDragDropTarget())
+        {
+            const UIDragDropPayload payload = TimeGUI::AcceptDragDropPayload("TE_ECS_NODE");
+            if (payload.Active && payload.Data && payload.DataSize == sizeof(EntityID))
+            {
+                const EntityID dragged = *static_cast<const EntityID *>(payload.Data);
+                if (dragged != 0 && dragged != nodeId)
+                {
+                    pendingReparentSrc = dragged;
+                    pendingReparentDst = nodeId;
+                }
+            }
+            TimeGUI::EndDragDropTarget();
+        }
+
+        if (TimeGUI::BeginPopupContextItem("##NodeCtx"))
+        {
+            if (cfg.OnDrawAddNodeMenuFn && TimeGUI::BeginMenu("Add Child"))
+            {
+                cfg.OnDrawAddNodeMenuFn(tab, state, nodeId);
+                TimeGUI::EndMenu();
+            }
+            if (!isRoot && TimeGUI::MenuItem("Rename"))
+            {
+                state.RenamingNodeID = nodeId;
+                state.RenameNodeBuffer = node->Name;
+            }
+            if (!isRoot && TimeGUI::MenuItem("Duplicate"))
+                pendingDuplicateId = nodeId;
+            if (!isRoot && TimeGUI::MenuItem("Move Up"))
+            {
+                pendingMoveId = nodeId;
+                pendingMoveDelta = -1;
+            }
+            if (!isRoot && TimeGUI::MenuItem("Move Down"))
+            {
+                pendingMoveId = nodeId;
+                pendingMoveDelta = 1;
+            }
+            if (!isRoot && TimeGUI::MenuItem("Delete"))
+                pendingDeleteId = nodeId;
+            TimeGUI::EndPopup();
+        }
+    }
+
+    TimeGUI::FlexSpacer();
+    if (cfg.OnDrawAddNodeMenuFn)
+    {
+        if (DrawAtlasIconBtn("##AddChild", "UI/AddIcon", "Add Child Widget", TEVector2(18.0f, 18.0f), 0xFF7BE8A6))
+            pendingAddChildParentId = nodeId;
+    }
+    if (DrawAtlasIconBtn("##VisToggle", node->Visible ? "UI/EyeOpenIcon" : "UI/EyeClosedIcon",
+                         node->Visible ? "Hide Node" : "Show Node", TEVector2(18.0f, 18.0f),
+                         node->Visible ? 0xFFDCE4F0 : 0xFF707B8E))
+    {
+        node->Visible = !node->Visible;
+        if (auto *rcRaw = em.GetComponentRaw(nodeId, ComponentRegistry::Get().GetMetadata("HUDRectComponent")
+                                                         ? ComponentRegistry::Get().GetMetadata("HUDRectComponent")->ID
+                                                         : NullComponentID))
+        {
+            // Toggle Visible property via reflection so DualViewTrait stays decoupled from HUD components
+            const ComponentMetadata *rm = ComponentRegistry::Get().GetMetadata("HUDRectComponent");
+            for (size_t pi = 0; rm && pi < rm->Properties.Num(); ++pi)
+            {
+                if (rm->Properties[pi].Name == "Visible" && rm->Properties[pi].DeserializeFunc)
+                {
+                    rm->Properties[pi].DeserializeFunc(rcRaw, node->Visible ? "true" : "false");
+                    break;
+                }
+            }
+        }
+        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+    }
+    if (!isRoot)
+    {
+        if (DrawAtlasIconBtn("##DelNode", "UI/DeleteIcon", "Delete Node", TEVector2(18.0f, 18.0f), 0xFFFF8888))
+            pendingDeleteId = nodeId;
+    }
+    else
+    {
+        TimeGUI::Spacer(TEVector2(18.0f, 18.0f));
+    }
+    TimeGUI::EndRow();
+
+    // Show allowed attached components beneath the selected node so designers can inspect/remove them cleanly
+    if (state.SelectedNodeID == nodeId)
+    {
+        TEArray<ComponentID> compIDs;
+        em.GetAllComponentIDs(nodeId, compIDs);
+        auto &registry = ComponentRegistry::Get();
+        ComponentID pendingRemoveComp = NullComponentID;
+        TEString pendingRemoveCompName;
+        for (size_t ci = 0; ci < compIDs.Num(); ++ci)
+        {
+            const ComponentID cid = compIDs[ci];
+            const ComponentMetadata *meta = registry.GetMetadataByID(cid);
+            if (!meta || meta->IsInternal)
+                continue;
+            if (cfg.IsComponentAllowedInHierarchyFn && !cfg.IsComponentAllowedInHierarchyFn(*meta))
+                continue;
+            const TEString compLabel = meta->DisplayName.IsEmpty() ? meta->ClassName : meta->DisplayName;
+            const bool compSel = (state.SelectedComponentClass == meta->ClassName);
+
+            TimeGUI::PushID(static_cast<int32>(ci) + 45000);
+            TimeGUI::BeginRow(4.0f, 19.0f, UIAlign::Center);
+            TimeGUI::Spacer(TEVector2(static_cast<float32>(depth + 1) * 14.0f + 16.0f, 19.0f));
+            if (TimeGUI::Selectable(compLabel.c_str(), compSel, TEVector2(0.0f, 18.0f)))
+            {
+                state.SelectedNodeID = nodeId;
+                state.SelectedComponentClass = meta->ClassName;
+            }
+            TimeGUI::FlexSpacer();
+            if (DrawAtlasIconBtn("##RmNodeComp", "UI/DeleteIcon", "Remove Component", TEVector2(16.0f, 16.0f),
+                                 0xFFCC7777))
+            {
+                pendingRemoveComp = cid;
+                pendingRemoveCompName = meta->ClassName;
+            }
+            TimeGUI::EndRow();
+            TimeGUI::PopID();
+        }
+        if (pendingRemoveComp != NullComponentID)
+        {
+            em.RemoveComponentByID(nodeId, pendingRemoveComp);
+            if (state.SelectedComponentClass == pendingRemoveCompName)
+                state.SelectedComponentClass = "";
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        }
+    }
+
+    if (hasChildren && !isCollapsed)
+    {
+        for (size_t i = 0; i < children.Num(); ++i)
+        {
+            DrawNestedECSTreeNode(tab, state, cfg, container, em, children[i], depth + 1, pendingDeleteId,
+                                  pendingDuplicateId, pendingMoveId, pendingMoveDelta, pendingAddChildParentId,
+                                  pendingReparentSrc, pendingReparentDst);
+        }
+    }
+
+    TimeGUI::PopID();
+}
+
 void DualViewTrait::DrawECSHierarchy(AssetEditorTabComponent &tab, DualViewTabState &state,
                                      const DualViewTraitConfig &cfg)
 {
     TimeGUI::BeginRow(6.0f);
-    TimeGUI::Text("ECS Hierarchy");
-    if (EditorUtils::SuccessIconButton("Add##AddECSComp", "UI/AddIcon"))
+    TimeGUI::Text(cfg.AllowNestedECSNodes ? "Hierarchy" : "ECS Hierarchy");
+    if (cfg.AllowNestedECSNodes && cfg.OnDrawAddNodeMenuFn)
+    {
+        if (EditorUtils::SuccessIconButton("Widget##AddWidgetNode", "UI/AddIcon"))
+            TimeGUI::OpenPopup("##AddWidgetPalettePopup");
+    }
+    if (EditorUtils::PrimaryIconButton("Comp##AddECSComp", "UI/AddIcon"))
         TimeGUI::OpenPopup("##AddECSComponentPopup");
     TimeGUI::EndRow();
+
+    if (cfg.AllowNestedECSNodes && cfg.OnDrawAddNodeMenuFn)
+    {
+        if (TimeGUI::BeginPopup("##AddWidgetPalettePopup"))
+        {
+            AssetComponentContainer *container =
+                cfg.GetAssetComponentContainerFn ? cfg.GetAssetComponentContainerFn(tab) : nullptr;
+            const EntityID targetParent =
+                (state.SelectedNodeID != 0 && container && container->FindNode(state.SelectedNodeID))
+                    ? state.SelectedNodeID
+                    : (container ? container->GetRootID() : 0);
+            cfg.OnDrawAddNodeMenuFn(tab, state, targetParent);
+            TimeGUI::EndPopup();
+        }
+    }
 
     if (TimeGUI::BeginPopup("##AddECSComponentPopup"))
     {
@@ -1194,6 +1469,66 @@ void DualViewTrait::DrawECSHierarchy(AssetEditorTabComponent &tab, DualViewTabSt
 
     TimeGUI::Separator();
 
+    if (cfg.AllowNestedECSNodes && cfg.GetAssetComponentContainerFn)
+    {
+        if (AssetComponentContainer *container = cfg.GetAssetComponentContainerFn(tab))
+        {
+            container->EnsureInitialized("Root");
+            EntityManager *em = container->GetEntityManager();
+            if (em && container->GetRootID() != 0)
+            {
+                if (state.SelectedNodeID == 0 || !container->FindNode(state.SelectedNodeID))
+                    state.SelectedNodeID = container->GetRootID();
+
+                EntityID pendingDeleteId = 0;
+                EntityID pendingDuplicateId = 0;
+                EntityID pendingMoveId = 0;
+                int32 pendingMoveDelta = 0;
+                EntityID pendingAddChildParentId = 0;
+                EntityID pendingReparentSrc = 0;
+                EntityID pendingReparentDst = 0;
+
+                DrawNestedECSTreeNode(tab, state, cfg, *container, *em, container->GetRootID(), 0, pendingDeleteId,
+                                      pendingDuplicateId, pendingMoveId, pendingMoveDelta, pendingAddChildParentId,
+                                      pendingReparentSrc, pendingReparentDst);
+
+                if (pendingAddChildParentId != 0)
+                {
+                    state.SelectedNodeID = pendingAddChildParentId;
+                    TimeGUI::OpenPopup("##AddWidgetPalettePopup");
+                }
+                if (pendingReparentSrc != 0 && pendingReparentDst != 0 &&
+                    container->ReparentNode(pendingReparentSrc, pendingReparentDst))
+                {
+                    AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+                }
+                if (pendingDuplicateId != 0)
+                {
+                    const EntityID dupId = container->DuplicateNode(pendingDuplicateId);
+                    if (dupId != 0)
+                    {
+                        state.SelectedNodeID = dupId;
+                        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+                    }
+                }
+                if (pendingMoveId != 0 && container->MoveNodeOrder(pendingMoveId, pendingMoveDelta))
+                {
+                    AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+                }
+                if (pendingDeleteId != 0 && container->DeleteNode(pendingDeleteId))
+                {
+                    if (state.SelectedNodeID == pendingDeleteId || !container->FindNode(state.SelectedNodeID))
+                    {
+                        state.SelectedNodeID = container->GetRootID();
+                        state.SelectedComponentClass = "";
+                    }
+                    AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+                }
+                return;
+            }
+        }
+    }
+
     EntityManager *treeEm = nullptr;
     EntityID treeRootId = 0;
     if (!ResolveTargetEntity(tab, state, cfg, treeEm, treeRootId))
@@ -1225,6 +1560,8 @@ void DualViewTrait::DrawECSHierarchy(AssetEditorTabComponent &tab, DualViewTabSt
                 const ComponentID cid = compIDs[i];
                 const ComponentMetadata *meta = registry.GetMetadataByID(cid);
                 if (meta && meta->IsInternal)
+                    continue;
+                if (meta && cfg.IsComponentAllowedInHierarchyFn && !cfg.IsComponentAllowedInHierarchyFn(*meta))
                     continue;
                 const TEString clsName =
                     meta ? meta->ClassName : TEString(ComponentTypeRegistry::Get().GetName(cid));
@@ -1273,16 +1610,16 @@ void DualViewTrait::DrawECSHierarchy(AssetEditorTabComponent &tab, DualViewTabSt
                 }
 
                 TimeGUI::TableNextColumn();
-                if (TimeGUI::Button(isHidden ? "H##Vis" : "V##Vis"))
+                if (DrawAtlasIconBtn("##Vis", isHidden ? "UI/EyeClosedIcon" : "UI/EyeOpenIcon",
+                                     isHidden ? "Hidden in Preview (click to show)"
+                                              : "Visible in Preview (click to hide)",
+                                     TEVector2(20.0f, 20.0f), isHidden ? 0xFF707B8E : 0xFFDCE4F0))
                 {
                     if (isHidden)
                         state.HiddenComponents.Reset(cid);
                     else
                         state.HiddenComponents.Set(cid);
                 }
-                if (TimeGUI::IsItemHovered())
-                    TimeGUI::SetTooltip(isHidden ? "Hidden in Preview (click to show)"
-                                                 : "Visible in Preview (click to hide)");
 
                 TimeGUI::TableNextColumn();
                 if (!isInherited)

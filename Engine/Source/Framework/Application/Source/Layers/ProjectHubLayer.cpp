@@ -466,6 +466,11 @@ bool ProjectHubLayer::ParseTemplateInfoFile(const TEString &teinfoPath, ProjectT
                 outInfo.Description = val;
             else if (key == "Category")
                 outInfo.Category = val;
+            else if (key == "BasePath")
+            {
+                if (!val.IsEmpty() && !val.Contains(".."))
+                    outInfo.BasePath = val;
+            }
             else if (key == "DefaultScriptMode")
                 outInfo.DefaultScriptMode = val;
             else if (key == "SupportedScriptModes")
@@ -550,6 +555,18 @@ void ProjectHubLayer::ScanTemplateDirectory(const TEString &templateRoot, TEArra
         {
             TE_CORE_WARN("ProjectHub: Failed to parse Template.teinfo in '{0}'.", dir.c_str());
             continue;
+        }
+
+        if (!info.BasePath.IsEmpty())
+        {
+            const TEString baseDir = dir / info.BasePath;
+            if (!TEFileSystem::Exists(baseDir) || !TEFileSystem::IsDirectory(baseDir))
+            {
+                TE_CORE_WARN("ProjectHub: Skipping template '{0}' (missing BasePath folder '{1}').",
+                             info.Name.c_str(), baseDir.c_str());
+                continue;
+            }
+            info.ResolvedBasePath = baseDir;
         }
 
         // Validate declared nested variant project folders strictly (zero flat/fallback guessing)
@@ -707,7 +724,14 @@ void ProjectHubLayer::UI_DrawCreateProjectView()
                              theme.PanelBg, 7.0f);
             TERef<Texture> tplTex = nullptr;
             if (tpl)
-                tplTex = GetOrLoadPreviewTexture(tpl->Path, tpl->DefaultVariantPath, tpl->ThumbnailPath, tpl->IconPath);
+            {
+                const TEString previewRoot = (!tpl->ResolvedBasePath.IsEmpty() &&
+                                              (tpl->ThumbnailPath.IsEmpty() ||
+                                               !TEFileSystem::Exists(tpl->DefaultVariantPath / tpl->ThumbnailPath)))
+                                                 ? tpl->ResolvedBasePath
+                                                 : tpl->DefaultVariantPath;
+                tplTex = GetOrLoadPreviewTexture(tpl->Path, previewRoot, tpl->ThumbnailPath, tpl->IconPath);
+            }
             if (tplTex && tplTex->GetRendererID() != 0)
             {
                 dl.AddImage(static_cast<TimeGUITextureID>(tplTex->GetRendererID()),
@@ -873,6 +897,13 @@ void ProjectHubLayer::CreateProject(const TEString &name, const TEString &path, 
             return;
         }
 
+        if (!selectedTpl.ResolvedBasePath.IsEmpty())
+        {
+            TE_CORE_INFO("Copying template base: {0} -> {1}", selectedTpl.ResolvedBasePath.c_str(),
+                         projectPath.c_str());
+            CopyDirectoryRecursive(selectedTpl.ResolvedBasePath, projectPath);
+        }
+
         const TEString &templateDir = variant->ResolvedPath;
         TE_CORE_INFO("Creating project from template variant: {0} -> {1}", templateDir.c_str(), projectPath.c_str());
         CopyDirectoryRecursive(templateDir, projectPath);
@@ -942,16 +973,16 @@ void ProjectHubLayer::CreateProject(const TEString &name, const TEString &path, 
     config.Name = name;
     config.AssetDirectory = "Assets";
     config.StartScene = "Assets/Scenes/MainScene.teasset";
+    config.SourceModule = (m_SelectedScriptMode == "Cpp" || m_SelectedScriptMode == "Hybrid");
     if (!thumbnailPath.IsEmpty())
         config.ThumbnailPath = thumbnailPath;
 
-    // Save .teproj
+    // Save .teproj (and Config/ProjectSettings.ini [Rendering] using the best available supported API)
     TEString projFile = projectPath / (name + ".teproj");
     Project::SaveActive(projFile);
 
     // Apply creation-time scaffolding from wizard options (never written into .teproj)
-    if ((m_SelectedScriptMode == "Cpp" || m_SelectedScriptMode == "Hybrid") &&
-        !TEFileSystem::Exists(projectPath / "Source"))
+    if (config.SourceModule && !TEFileSystem::Exists(projectPath / "Source"))
     {
         TEFileSystem::CreateDirectories(projectPath / "Source");
         TEFileSystem::WriteAllText(projectPath / "Source" / "GameModule.cpp",
@@ -961,10 +992,16 @@ void ProjectHubLayer::CreateProject(const TEString &name, const TEString &path, 
     {
         const TEString cfgDir = projectPath / "Config";
         TEFileSystem::CreateDirectories(cfgDir);
-        const TEString authStr = (m_NewProjectAuthority == 1) ? "DedicatedServer" : "ListenServer";
-        TEFileSystem::WriteAllText(cfgDir / "ProjectSettings.ini",
-                                   TEString("[Network]\nDefaultAuthority=") + authStr +
-                                       "\nDefaultServerPort=7777\nMaxPlayers=2\n");
+        const TEString iniPath = cfgDir / "ProjectSettings.ini";
+        TEString existing = TEFileSystem::Exists(iniPath) ? TEFileSystem::ReadAllText(iniPath) : TEString();
+        if (!existing.Contains("[Network]"))
+        {
+            if (!existing.IsEmpty() && !existing.EndsWith("\n"))
+                existing += "\n";
+            const TEString authStr = (m_NewProjectAuthority == 1) ? "DedicatedServer" : "ListenServer";
+            existing += "\n[Network]\nDefaultAuthority=" + authStr + "\nDefaultServerPort=7777\nMaxPlayers=2\n";
+            TEFileSystem::WriteAllText(iniPath, existing);
+        }
     }
 
     // Open It

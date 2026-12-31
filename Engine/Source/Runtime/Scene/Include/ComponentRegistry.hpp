@@ -46,6 +46,15 @@ using ComponentRenderFn =
     TEFunction<void(const void *, Renderer2D *, const TEMatrix4 &, const TERef<Material> &)>;
 using ComponentTickFn = TEFunction<void(EntityManager *, EntityID, void *, float)>;
 
+struct ComponentEditorAction
+{
+    TEString Label;
+    TEString Category;
+    TEString Tooltip;
+    TEFunction<void(EntityManager *, EntityID, void *)> Invoke;
+    bool ModifiesScene = true;
+};
+
 struct GeometryProviderOps
 {
     TEFunction<TEArray<TEVector2>(const void *, const TEMatrix4 &)> GetWorldVertices;
@@ -108,6 +117,18 @@ struct ComponentMetadata
     ComponentRenderFn OnRender;
     ComponentTickFn OnTick;
     ComponentTickFn OnEditorTick;
+    TEArray<ComponentEditorAction> EditorActions;
+    TEArray<TEString> HiddenProperties;
+
+    bool IsPropertyHidden(const TEString &propName) const
+    {
+        for (size_t i = 0; i < HiddenProperties.Num(); ++i)
+        {
+            if (HiddenProperties[i] == propName)
+                return true;
+        }
+        return false;
+    }
 };
 
 class ComponentInterfaceRegistry
@@ -253,6 +274,40 @@ public:
     void RegisterEditorTickFn(const TEString &className, ComponentTickFn fn)
     {
         m_Components[className].OnEditorTick = TEMove(fn);
+    }
+
+    void RegisterEditorAction(const TEString &className, ComponentEditorAction action)
+    {
+        m_Components[className].EditorActions.Add(TEMove(action));
+    }
+
+    template <typename CompT>
+    void RegisterEditorAction(const TEString &className, const TEString &label,
+                              TEFunction<void(EntityManager *, EntityID, CompT *)> invoke,
+                              const TEString &category = "", const TEString &tooltip = "", bool modifiesScene = true)
+    {
+        ComponentEditorAction action;
+        action.Label = label;
+        action.Category = category;
+        action.Tooltip = tooltip;
+        action.ModifiesScene = modifiesScene;
+        action.Invoke = [fn = TEMove(invoke)](EntityManager *em, EntityID id, void *ptr)
+        {
+            if (ptr && fn)
+                fn(em, id, static_cast<CompT *>(ptr));
+        };
+        RegisterEditorAction(className, TEMove(action));
+    }
+
+    void RegisterHiddenProperty(const TEString &className, const TEString &propName)
+    {
+        auto &hidden = m_Components[className].HiddenProperties;
+        for (size_t i = 0; i < hidden.Num(); ++i)
+        {
+            if (hidden[i] == propName)
+                return;
+        }
+        hidden.Add(propName);
     }
 
     void TickComponents(EntityManager &em, float dt, bool isEditor) const;

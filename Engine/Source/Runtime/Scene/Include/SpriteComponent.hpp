@@ -46,6 +46,26 @@ public:
     TE_FUNCTION()
     void SetTexturePath(const TEString &path) { TexturePath = path; }
 
+    TE_FUNCTION()
+    void SetMaterialHandle(uint64_t handle)
+    {
+        MaterialHandle = handle;
+        InvalidateRenderCache();
+    }
+
+    TE_FUNCTION()
+    void SetSize(float32 width, float32 height) { Size = TEVector2(width, height); }
+
+    TE_FUNCTION()
+    void SetUVRect(float32 u0, float32 v0, float32 u1, float32 v1) { UVRect = TEVector4(u0, v0, u1, v1); }
+
+    TE_FUNCTION()
+    void SetFlip(bool flipX, bool flipY)
+    {
+        FlipX = flipX;
+        FlipY = flipY;
+    }
+
     TERef<class Texture> TextureRef;
 
     // Transient runtime extraction cache (non-reflected; auto-invalidated by handle/path/AssetManager epoch)

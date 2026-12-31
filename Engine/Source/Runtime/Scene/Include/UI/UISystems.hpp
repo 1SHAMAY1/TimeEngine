@@ -4,6 +4,7 @@
 
 class Scene;
 class EntityManager;
+class UIMaterialRenderer;
 
 /// Pure-ECS Gameplay UI Systems running on TimeHUD (zero TimeGUI, zero TEViewModel, zero UIWidget).
 /// Runs identically in Editor PIE (surface-clipped) and Standalone Packaged Runtime (fullscreen).
@@ -20,6 +21,7 @@ public:
 class TE_API UILayoutSystem
 {
 public:
+    static float ComputeCanvasScale(const HUDCanvasComponent &canvas, const UIRect &viewportRect);
     static void Update(EntityManager &em, const UIRect &viewportRect);
 };
 
@@ -43,11 +45,20 @@ public:
     static void ClearScreenStack(EntityManager &em, uint64_t hostCanvasEntity);
 };
 
+class TE_API HUDScriptSystem
+{
+public:
+    static void Tick(EntityManager &em, float dt, TERef<Scene> scene = nullptr);
+    static void DispatchButtonClick(EntityManager &em, uint64_t buttonEntity, const TEString &action);
+    static void ResetEntity(uint64_t entityId);
+    static void ClearRuntimeState();
+};
+
 class TE_API UIRenderSystem
 {
 public:
     static void Render(EntityManager &em, const UIRect &viewportRect, TimeHUDScene &sharedScene, TimeHUDNav &nav,
-                       float elapsedTimeSeconds);
+                       float elapsedTimeSeconds, bool interactive = true);
 };
 
 /// Single entry-point pipeline invoked by Scene::OnUpdateRuntime, RuntimeLayer, and GameViewport.
@@ -57,7 +68,12 @@ public:
     static void Tick(Scene &scene, float dt);
     static void Render(Scene &scene, const UIRect &viewportRect);
     static void TickAndRender(Scene &scene, float dt, const UIRect &viewportRect);
+    /// Drains retired GPU objects, queued texture/font uploads, offscreen MD_UI material draws,
+    /// and deferred TimeHUDScene GPU sync strictly on RenderThread.
+    /// Returns true if any UI resource became ready or refreshed and UI should redraw.
+    static bool FlushRenderThreadWork(uint32_t viewportW = 0, uint32_t viewportH = 0);
     static TimeHUDNav &GetNav();
     static TimeHUDScene &GetSharedHUDScene();
+    static void ClearAssetCaches();
     static void ResetRuntimeState();
 };

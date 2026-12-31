@@ -4,6 +4,7 @@
 #include "TimeHUD.hpp"
 #include "UIAnchor.hpp"
 #include "UIBindingTypes.hpp"
+#include "UIDPIScaler.hpp"
 #include "UIInputConfig.hpp"
 
 // =============================================================================
@@ -51,6 +52,25 @@ enum class EUITextVAlign : uint8_t
     Bottom = 2
 };
 
+TE_ENUM()
+enum class EUIBrushDrawAs : uint8_t
+{
+    RoundedBox = 0,
+    Image = 1,
+    Box9Slice = 2,
+    Border9Slice = 3
+};
+
+TE_ENUM()
+enum class EUILayoutMode : uint8_t
+{
+    Free = 0,
+    Horizontal = 1,
+    Vertical = 2,
+    Grid = 3,
+    Overlay = 4
+};
+
 TE_CLASS(Component, DisplayName = "HUD Canvas", Category = "UI & HUD")
 class TE_API HUDCanvasComponent
 {
@@ -65,6 +85,9 @@ public:
 
     TE_PROPERTY(DisplayName = "Scale Mode", Category = "Canvas")
     EUIScaleMode ScaleMode = EUIScaleMode::ScaleWithViewport;
+
+    TE_PROPERTY(DisplayName = "DPI Scale Rule", Category = "Canvas")
+    EUIDPIScaleRule ScaleRule = EUIDPIScaleRule::ShortestSide;
 
     TE_PROPERTY(DisplayName = "Reference Size", Category = "Canvas")
     TEVector2 ReferenceSize{1280.0f, 720.0f};
@@ -124,9 +147,40 @@ public:
     TE_PROPERTY(DisplayName = "Visible", Category = "Layout")
     bool Visible = true;
 
+    TE_PROPERTY(DisplayName = "Clip Children", Category = "Layout")
+    bool ClipChildren = false;
+
+    TE_PROPERTY(DisplayName = "Size To Content", Category = "Layout")
+    bool SizeToContent = false;
+
     // Runtime computed rect (resolved every frame by UILayoutSystem)
     UIRect ScreenRect{0.0f, 0.0f, 0.0f, 0.0f};
     uint32_t DirtyFlags = 1u;
+};
+
+TE_CLASS(Component, DisplayName = "HUD Layout Group", Category = "UI & HUD")
+class TE_API HUDLayoutGroupComponent
+{
+public:
+    GENERATED_BODY(HUDLayoutGroupComponent)
+
+    TE_PROPERTY(DisplayName = "Mode", Category = "Layout")
+    EUILayoutMode Mode = EUILayoutMode::Vertical;
+
+    TE_PROPERTY(DisplayName = "Spacing", Category = "Layout")
+    float Spacing = 6.0f;
+
+    TE_PROPERTY(DisplayName = "Content Padding", Category = "Layout")
+    TEVector4 ContentPadding{0.0f, 0.0f, 0.0f, 0.0f};
+
+    TE_PROPERTY(DisplayName = "Grid Columns", Category = "Layout")
+    int32_t GridColumns = 4;
+
+    TE_PROPERTY(DisplayName = "Horizontal Align", Category = "Layout")
+    EUITextHAlign HAlign = EUITextHAlign::Left;
+
+    TE_PROPERTY(DisplayName = "Vertical Align", Category = "Layout")
+    EUITextVAlign VAlign = EUITextVAlign::Top;
 };
 
 TE_CLASS(Component, DisplayName = "HUD Text", Category = "UI & HUD")
@@ -135,26 +189,33 @@ class TE_API HUDTextComponent
 public:
     GENERATED_BODY(HUDTextComponent)
 
-    TE_PROPERTY(DisplayName = "Text", Category = "Text")
+    TE_PROPERTY(DisplayName = "Text", Category = "Appearance")
     TEString Text;
 
-    TE_PROPERTY(DisplayName = "Font Path", Category = "Text")
+    TE_PROPERTY(DisplayName = "Font Path", Category = "Asset:FontAsset")
     TEString FontPath;
 
-    TE_PROPERTY(DisplayName = "Font Size", Category = "Text")
+    TE_PROPERTY(DisplayName = "Font Size", Category = "Appearance")
     float FontSize = 15.0f;
 
-    TE_PROPERTY(DisplayName = "Color", Category = "Text")
+    TE_PROPERTY(DisplayName = "Color", Category = "Appearance")
     TEColor Color{0.953f, 0.957f, 0.965f, 1.0f};
 
-    TE_PROPERTY(DisplayName = "Horizontal Align", Category = "Text")
+    TE_PROPERTY(DisplayName = "Shadow Color", Category = "Appearance")
+    TEColor ShadowColor{0.0f, 0.0f, 0.0f, 0.0f};
+
+    TE_PROPERTY(DisplayName = "Shadow Offset", Category = "Appearance")
+    TEVector2 ShadowOffset{1.0f, 1.0f};
+
+    TE_PROPERTY(DisplayName = "Horizontal Align", Category = "Appearance")
     EUITextHAlign HAlign = EUITextHAlign::Left;
 
-    TE_PROPERTY(DisplayName = "Vertical Align", Category = "Text")
+    TE_PROPERTY(DisplayName = "Vertical Align", Category = "Appearance")
     EUITextVAlign VAlign = EUITextVAlign::Center;
 
     UIFontHandle CachedFont = UI_DEFAULT_FONT;
     TEString CachedFontPath;
+    float CachedFontSize = 0.0f;
 };
 
 TE_CLASS(Component, DisplayName = "HUD Image", Category = "UI & HUD")
@@ -163,28 +224,41 @@ class TE_API HUDImageComponent
 public:
     GENERATED_BODY(HUDImageComponent)
 
-    TE_PROPERTY(DisplayName = "Asset Path", Category = "Image")
+    TE_PROPERTY(DisplayName = "Asset Path", Category = "Asset:Texture")
     TEString AssetPath;
 
-    TE_PROPERTY(DisplayName = "Tint", Category = "Image")
+    TE_PROPERTY(DisplayName = "Material Path", Category = "Asset:Material")
+    TEString MaterialPath;
+
+    TE_PROPERTY(DisplayName = "Draw As", Category = "Brush")
+    EUIBrushDrawAs DrawAs = EUIBrushDrawAs::RoundedBox;
+
+    TE_PROPERTY(DisplayName = "Tint", Category = "Brush")
     TEColor Tint{1.0f, 1.0f, 1.0f, 1.0f};
 
-    TE_PROPERTY(DisplayName = "Nine-Slice Borders (px)", Category = "Image")
+    TE_PROPERTY(DisplayName = "Border Color", Category = "Brush")
+    TEColor BorderColor{0.0f, 0.0f, 0.0f, 0.0f};
+
+    TE_PROPERTY(DisplayName = "Border Width", Category = "Brush")
+    float BorderWidth = 0.0f;
+
+    TE_PROPERTY(DisplayName = "Nine-Slice Borders (px)", Category = "Brush")
     TEVector4 NineSliceBordersPx{0.0f, 0.0f, 0.0f, 0.0f};
 
-    TE_PROPERTY(DisplayName = "Texture Size", Category = "Image")
+    TE_PROPERTY(DisplayName = "Texture Size", Category = "Brush")
     TEVector2 TextureSize{0.0f, 0.0f};
 
-    TE_PROPERTY(DisplayName = "UV Min", Category = "Image")
+    TE_PROPERTY(DisplayName = "UV Min", Category = "Brush")
     TEVector2 UVMin{0.0f, 0.0f};
 
-    TE_PROPERTY(DisplayName = "UV Max", Category = "Image")
+    TE_PROPERTY(DisplayName = "UV Max", Category = "Brush")
     TEVector2 UVMax{1.0f, 1.0f};
 
-    TE_PROPERTY(DisplayName = "Rounding", Category = "Image")
+    TE_PROPERTY(DisplayName = "Rounding", Category = "Brush")
     float Rounding = 4.0f;
 
     UITextureID TextureHandle = 0;
+    uint64_t MaterialHandle = 0;
 };
 
 TE_CLASS(Component, DisplayName = "HUD Gauge", Category = "UI & HUD")
@@ -214,14 +288,23 @@ public:
     TE_PROPERTY(DisplayName = "Inner Radius Fraction", Category = "Gauge")
     float InnerRadiusFrac = 0.70f;
 
-    TE_PROPERTY(DisplayName = "Fill Color", Category = "Gauge")
+    TE_PROPERTY(DisplayName = "Fill Color", Category = "Brush")
     TEColor FillColor{0.369f, 0.416f, 0.824f, 1.0f};
 
-    TE_PROPERTY(DisplayName = "Track Color", Category = "Gauge")
+    TE_PROPERTY(DisplayName = "Track Color", Category = "Brush")
     TEColor TrackColor{0.122f, 0.161f, 0.216f, 0.72f};
 
-    TE_PROPERTY(DisplayName = "Corner Radius", Category = "Gauge")
+    TE_PROPERTY(DisplayName = "Corner Radius", Category = "Brush")
     float CornerRadius = 4.0f;
+
+    TE_PROPERTY(DisplayName = "Material Path", Category = "Asset:Material")
+    TEString MaterialPath;
+
+    TE_PROPERTY(DisplayName = "Track Texture Path", Category = "Asset:Texture")
+    TEString TrackTexturePath;
+
+    TE_PROPERTY(DisplayName = "Fill Texture Path", Category = "Asset:Texture")
+    TEString FillTexturePath;
 
     float NormalizedFraction() const
     {
@@ -239,14 +322,20 @@ class TE_API HUDButtonComponent
 public:
     GENERATED_BODY(HUDButtonComponent)
 
-    TE_PROPERTY(DisplayName = "Label", Category = "Button")
+    TE_PROPERTY(DisplayName = "Label", Category = "Behavior")
     TEString Label = "Button";
 
-    TE_PROPERTY(DisplayName = "On Click Action", Category = "Button")
+    TE_PROPERTY(DisplayName = "On Click Action", Category = "Behavior")
     TEString OnClickAction;
 
-    TE_PROPERTY(DisplayName = "Enabled", Category = "Button")
+    TE_PROPERTY(DisplayName = "Enabled", Category = "Behavior")
     bool Enabled = true;
+
+    TE_PROPERTY(DisplayName = "Toggle Mode", Category = "Behavior")
+    bool ToggleMode = false;
+
+    TE_PROPERTY(DisplayName = "Checked", Category = "Behavior")
+    bool Checked = false;
 
     TE_PROPERTY(DisplayName = "Normal Color", Category = "Style")
     TEColor NormalColor{0.122f, 0.161f, 0.216f, 0.82f};
@@ -266,12 +355,128 @@ public:
     TE_PROPERTY(DisplayName = "Rounding", Category = "Style")
     float Rounding = 6.0f;
 
+    TE_PROPERTY(DisplayName = "Font Path", Category = "Asset:FontAsset")
+    TEString FontPath;
+
+    TE_PROPERTY(DisplayName = "Font Size", Category = "Style")
+    float FontSize = 14.0f;
+
+    TE_PROPERTY(DisplayName = "Normal Skin Path", Category = "Asset:Texture")
+    TEString NormalSkinPath;
+
+    TE_PROPERTY(DisplayName = "Hover Skin Path", Category = "Asset:Texture")
+    TEString HoverSkinPath;
+
+    TE_PROPERTY(DisplayName = "Pressed Skin Path", Category = "Asset:Texture")
+    TEString PressedSkinPath;
+
+    TE_PROPERTY(DisplayName = "Disabled Skin Path", Category = "Asset:Texture")
+    TEString DisabledSkinPath;
+
+    TE_PROPERTY(DisplayName = "Material Path", Category = "Asset:Material")
+    TEString MaterialPath;
+
+    TE_PROPERTY(DisplayName = "Skin Slice Borders (px)", Category = "Style")
+    TEVector4 SkinSliceBordersPx{8.0f, 8.0f, 8.0f, 8.0f};
+
     UINineSlice NormalSkin{};
     UINineSlice HoverSkin{};
     UINineSlice PressedSkin{};
+    UINineSlice DisabledSkin{};
+    UIFontHandle CachedFont = UI_DEFAULT_FONT;
+    TEString CachedFontPath;
+    float CachedFontSize = 0.0f;
 
     EUIButtonVisualState State = EUIButtonVisualState::Normal;
     bool WasClicked = false;
+};
+
+TE_CLASS(Component, DisplayName = "HUD Sub-Widget", Category = "UI & HUD")
+class TE_API HUDSubWidgetComponent
+{
+public:
+    GENERATED_BODY(HUDSubWidgetComponent)
+
+    TE_PROPERTY(DisplayName = "Sub-Widget Asset", Category = "Asset:UIAsset")
+    TEString SubWidgetAssetPath;
+
+    TE_PROPERTY(DisplayName = "Instance Overrides", Category = "Sub-Widget")
+    TEString InstanceOverrides; // Semicolon-separated Key=Value pairs applied to child HUDDataStoreComponent
+
+    uint64_t SpawnedRootEntity = 0;
+    TEString SpawnedAssetPath;
+
+    TEArray<TEPair<TEString, TEString>> ParseOverrides() const
+    {
+        TEArray<TEPair<TEString, TEString>> out;
+        if (InstanceOverrides.IsEmpty())
+            return out;
+        TEArray<TEString> parts = InstanceOverrides.Split(";");
+        for (size_t i = 0; i < parts.Num(); ++i)
+        {
+            const TEString entry = parts[i].Trim();
+            const int eq = entry.Find("=");
+            if (eq > 0)
+            {
+                TEPair<TEString, TEString> kv;
+                kv.Key = entry.Left(eq).Trim();
+                kv.Value = entry.Mid(eq + 1).Trim();
+                if (!kv.Key.IsEmpty())
+                    out.Add(kv);
+            }
+        }
+        return out;
+    }
+
+    void SetOverride(const TEString &key, const TEString &value)
+    {
+        if (key.IsEmpty())
+            return;
+        TEArray<TEPair<TEString, TEString>> entries = ParseOverrides();
+        bool updated = false;
+        for (size_t i = 0; i < entries.Num(); ++i)
+        {
+            if (entries[i].Key == key)
+            {
+                entries[i].Value = value;
+                updated = true;
+                break;
+            }
+        }
+        if (!updated)
+        {
+            TEPair<TEString, TEString> kv;
+            kv.Key = key;
+            kv.Value = value;
+            entries.Add(kv);
+        }
+        TEString serialized;
+        for (size_t i = 0; i < entries.Num(); ++i)
+        {
+            if (i > 0)
+                serialized += ";";
+            serialized += entries[i].Key + "=" + entries[i].Value;
+        }
+        InstanceOverrides = serialized;
+    }
+};
+
+TE_CLASS(Component, DisplayName = "HUD Script", Category = "UI & HUD")
+class TE_API HUDScriptComponent
+{
+public:
+    GENERATED_BODY(HUDScriptComponent)
+
+    TE_PROPERTY(DisplayName = "Script Source", Category = "Script")
+    TEString ScriptSource;
+
+    TE_PROPERTY(DisplayName = "Script Asset Path", Category = "Asset:TScript")
+    TEString ScriptAssetPath;
+
+    TE_PROPERTY(DisplayName = "Enabled", Category = "Script")
+    bool Enabled = true;
+
+    bool RuntimeInitialized = false;
 };
 
 TE_CLASS(Component, DisplayName = "HUD Anim", Category = "UI & HUD")

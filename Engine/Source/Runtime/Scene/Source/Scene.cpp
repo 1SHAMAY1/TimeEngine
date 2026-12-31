@@ -31,6 +31,8 @@
 #include "Renderer2D.hpp"
 #include "PlayerCameraComponent.hpp"
 #include "AmbientLightComponent.hpp"
+#include "AudioListenerComponent.hpp"
+#include "AudioSource2DComponent.hpp"
 #include "GameplayUtils.hpp"
 #include "TScriptAsset.hpp"
 #include "TScriptInstance.hpp"
@@ -331,6 +333,24 @@ void Scene::OnRuntimeStart()
         }
     }
 
+    // Sync active AudioListener before launching PlayOnStart spatial sources
+    {
+        ComponentQuery<AudioListenerComponent> listenerQuery(m_EntityManager);
+        listenerQuery.ForEach([this](EntityID id, AudioListenerComponent &listener)
+                              { listener.Tick(0.0f, &m_EntityManager, id); });
+
+        ComponentQuery<AudioSource2DComponent> audioQuery(m_EntityManager);
+        audioQuery.ForEach(
+            [this](EntityID id, AudioSource2DComponent &source)
+            {
+                if (source.PlayOnStart && !source.HasFiredPlayOnStart())
+                {
+                    source.MarkPlayOnStartFired();
+                    source.Play(AudioPlayMode::Async, &m_EntityManager, id);
+                }
+            });
+    }
+
     // 1. Cache and run Embedded Scene Script (if scene has an embedded script)
     if (HasEmbeddedScript())
     {
@@ -504,6 +524,15 @@ void Scene::OnRuntimeStart()
 void Scene::OnRuntimeStop()
 {
     m_IsRuntimeRunning = false;
+    {
+        ComponentQuery<AudioSource2DComponent> audioQuery(m_EntityManager);
+        audioQuery.ForEach(
+            [](EntityID, AudioSource2DComponent &source)
+            {
+                source.Stop();
+                source.ResetPlayOnStart();
+            });
+    }
     ComponentQuery<ScriptComponent> scriptQuery(m_EntityManager);
     scriptQuery.ForEach([](EntityID, ScriptComponent &sc) { sc.DispatchDestroy(); });
 

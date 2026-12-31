@@ -160,7 +160,7 @@ bool TEPropertyDrawerRegistry::DrawByTypeName(const TEString &typeName, void *ad
 }
 
 bool TEPropertyDrawerRegistry::DrawReflectedStruct(const TEString &typeName, void *instance,
-                                                   const TEString &filterQuery) const
+                                                   const TEString &filterQuery, bool drawEditorActions) const
 {
     if (!instance || typeName.IsEmpty())
         return false;
@@ -180,7 +180,7 @@ bool TEPropertyDrawerRegistry::DrawReflectedStruct(const TEString &typeName, voi
     }
 
     if (!props || props->IsEmpty())
-        return false;
+        return drawEditorActions ? DrawEditorActions(typeName, instance, filterQuery) : false;
 
     bool changed = false;
     TEString lastCategory;
@@ -270,7 +270,99 @@ bool TEPropertyDrawerRegistry::DrawReflectedStruct(const TEString &typeName, voi
             changed = true;
     }
 
+    if (drawEditorActions && DrawEditorActions(typeName, instance, filterQuery))
+        changed = true;
+
     return changed;
+}
+
+bool TEPropertyDrawerRegistry::DrawEditorActions(const TEString &typeName, void *instance,
+                                                 const TEString &filterQuery,
+                                                 const TEFunction<void(const TEString &)> &onBeforeInvoke,
+                                                 const TEFunction<void(const TEString &)> &onAfterInvoke) const
+{
+    if (!instance || typeName.IsEmpty())
+        return false;
+
+    const TEClass *ownerClass = TEReflectionRegistry::Get().FindClass(typeName);
+    if (!ownerClass || !ownerClass->HasEditorMethods())
+        return false;
+
+    const TEArray<TEFunctionDesc> &methods = ownerClass->GetMethods();
+    const TEArray<uint32_t> &indices = ownerClass->GetEditorMethodIndices();
+    const TEString lowerFilter = filterQuery.ToLower();
+
+    ScopedID actionScope("__CallInEditor");
+    bool invoked = false;
+    bool rowOpen = false;
+    int32 rowCount = 0;
+    TEString lastCategory;
+
+    auto closeRow = [&]()
+    {
+        if (rowOpen)
+        {
+            TimeGUI::EndRow();
+            rowOpen = false;
+            rowCount = 0;
+        }
+    };
+
+    for (size_t i = 0; i < indices.Num(); ++i)
+    {
+        const uint32_t methodIdx = indices[i];
+        if (methodIdx >= methods.Num())
+            continue;
+        const TEFunctionDesc &method = methods[methodIdx];
+        if (!method.IsValid() || !method.Params.IsEmpty() || method.IsStatic())
+            continue;
+
+        const TEString &label = method.DisplayName.IsEmpty() ? method.Name : method.DisplayName;
+        const TEString &tooltip = method.GetTooltip();
+        if (!lowerFilter.IsEmpty())
+        {
+            if (!label.ToLower().Contains(lowerFilter) && !method.Name.ToLower().Contains(lowerFilter) &&
+                !method.Category.ToLower().Contains(lowerFilter) && !tooltip.ToLower().Contains(lowerFilter))
+                continue;
+        }
+
+        if (!method.Category.IsEmpty() && method.Category != lastCategory)
+        {
+            closeRow();
+            lastCategory = method.Category;
+            TimeGUIToolkit::SectionHeader(lastCategory);
+        }
+
+        if (!rowOpen)
+        {
+            TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+            TimeGUI::BeginRow(6.0f);
+            rowOpen = true;
+            rowCount = 0;
+        }
+
+        const TEString buttonLabel = label + "##" + method.Name;
+        const bool clicked = TimeGUI::Button(buttonLabel);
+        if (!tooltip.IsEmpty() && TimeGUI::IsItemHovered())
+            TimeGUI::SetTooltip(tooltip);
+
+        if (clicked)
+        {
+            if (onBeforeInvoke)
+                onBeforeInvoke(label);
+            method.CallOn(instance, TESpan<const TScriptValue>{});
+            if (onAfterInvoke)
+                onAfterInvoke(label);
+            invoked = true;
+        }
+
+        ++rowCount;
+        if (rowCount >= 2)
+            closeRow();
+    }
+
+    closeRow();
+    return invoked;
 }
 
 bool TEPropertyDrawerRegistry::HasTypeDrawer(TETypeId typeId) const

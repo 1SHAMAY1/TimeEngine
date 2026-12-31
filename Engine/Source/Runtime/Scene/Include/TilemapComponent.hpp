@@ -99,34 +99,52 @@ public:
     }
 
     // Multi-Layer Management
+    TE_FUNCTION()
     size_t GetLayerCount() const { return m_Layers.Num(); }
+    TE_FUNCTION()
     int AddLayer(const TEString &name, int zIndex = 0, bool collidable = true);
+    TE_FUNCTION()
     void RemoveLayer(size_t layerIndex);
+    TE_FUNCTION()
     void ClearLayers();
     void MoveLayer(size_t fromIndex, size_t toIndex);
 
     // Native Pipe-Separated ('|') Serialization
     void SerializeLayersToLines(TEArray<TEString> &outLines) const;
     bool DeserializeLayerLine(const TEString &line);
+    TE_FUNCTION()
     void SetLayerVisibility(size_t layerIndex, bool visible);
+    TE_FUNCTION()
     void SetLayerCollidable(size_t layerIndex, bool collidable);
     TilemapLayer *GetLayer(size_t layerIndex);
     const TilemapLayer *GetLayer(size_t layerIndex) const;
 
     // Single / Default Layer Accessors (Layer 0)
+    TE_FUNCTION()
     void SetTile(int x, int y, int tileID, bool flipH = false, bool flipV = false, int rotationSteps = 0);
     TileData GetTile(int x, int y) const;
+    TE_FUNCTION()
     void ClearTile(int x, int y);
+    TE_FUNCTION()
     void ClearAll();
 
     // Multi-Layer Explicit Tile Operations (Infinite Sparse Coordinates)
+    TE_FUNCTION()
     void SetTileOnLayer(size_t layerIndex, int x, int y, int tileID, bool flipH = false, bool flipV = false,
                         int rotationSteps = 0);
     TileData GetTileOnLayer(size_t layerIndex, int x, int y) const;
+    TE_FUNCTION()
+    int GetTileIDOnLayer(int layerIndex, int x, int y) const
+    {
+        return (layerIndex >= 0) ? GetTileOnLayer(TECast<size_t>(layerIndex), x, y).TileID : -1;
+    }
+    TE_FUNCTION()
     void ClearTileOnLayer(size_t layerIndex, int x, int y);
 
     // Advanced Painting & Editing Operations
+    TE_FUNCTION()
     void FillRect(size_t layerIndex, int x0, int y0, int x1, int y1, int tileID);
+    TE_FUNCTION()
     void FloodFill(size_t layerIndex, int startX, int startY, int newTileID);
     void PaintAutotile(size_t layerIndex, int x, int y, int terrainID, const struct TileSetAsset *tileSet);
     void EraseAutotile(size_t layerIndex, int x, int y, int terrainID, const struct TileSetAsset *tileSet);
@@ -144,12 +162,17 @@ public:
     bool ExpandToInclude(int gx, int gy, int &outShiftX, int &outShiftY);
     TEVector2 GridToWorldCenter(int gx, int gy, const TEMatrix4 &worldModel) const;
 
+    TE_FUNCTION()
     void Resize(int newWidth, int newHeight);
     void RebuildColliders(EntityManager *em, EntityID ownerID);
+    TE_FUNCTION(CallInEditor, DisplayName = "Mark Colliders Dirty", Category = "Actions",
+                Tooltip = "Schedules tilemap colliders to rebuild on the next tick")
     void MarkCollidersDirty() { m_CollidersDirty = true; }
     bool AreCollidersDirty() const { return m_CollidersDirty; }
 
+    TE_FUNCTION()
     void SetTileSetHandle(AssetHandle handle) { TileSetHandle = handle; }
+    TE_FUNCTION()
     AssetHandle GetTileSetHandle() const { return TileSetHandle; }
 
     const TEArray<TilemapLayer> &GetLayers() const { return m_Layers; }

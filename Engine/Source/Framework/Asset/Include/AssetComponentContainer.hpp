@@ -129,6 +129,218 @@ public:
         return true;
     }
 
+    bool IsDescendantOf(EntityID candidate, EntityID ancestor) const
+    {
+        if (candidate == 0 || ancestor == 0)
+            return false;
+        EntityID cur = candidate;
+        for (int depth = 0; depth < 64 && cur != 0; ++depth)
+        {
+            const AssetNodeEntry *node = FindNode(cur);
+            if (!node)
+                return false;
+            if (node->ParentID == ancestor)
+                return true;
+            cur = node->ParentID;
+        }
+        return false;
+    }
+
+    bool ReparentNode(EntityID id, EntityID newParentID)
+    {
+        if (!m_EntityManager || id == 0 || id == m_RootID || id == newParentID)
+            return false;
+        if (newParentID == 0 || !FindNode(newParentID))
+            newParentID = m_RootID;
+        if (IsDescendantOf(newParentID, id))
+            return false;
+
+        AssetNodeEntry *entry = FindNode(id);
+        if (!entry)
+            return false;
+        entry->ParentID = newParentID;
+        if (auto *tc = m_EntityManager->GetComponent<TransformComponent>(id))
+            tc->Parent = newParentID;
+        return true;
+    }
+
+    bool MoveNodeOrder(EntityID id, int delta)
+    {
+        if (id == 0 || id == m_RootID || delta == 0)
+            return false;
+        int myIdx = -1;
+        EntityID myParent = 0;
+        for (size_t i = 0; i < m_Nodes.Num(); ++i)
+        {
+            if (m_Nodes[i].ID == id)
+            {
+                myIdx = TECast<int>(i);
+                myParent = m_Nodes[i].ParentID;
+                break;
+            }
+        }
+        if (myIdx < 0)
+            return false;
+
+        const int step = (delta < 0) ? -1 : 1;
+        int swapIdx = -1;
+        for (int i = myIdx + step; i >= 0 && i < TECast<int>(m_Nodes.Num()); i += step)
+        {
+            if (m_Nodes[static_cast<size_t>(i)].ParentID == myParent)
+            {
+                swapIdx = i;
+                break;
+            }
+        }
+        if (swapIdx < 0)
+            return false;
+
+        AssetNodeEntry tmp = m_Nodes[static_cast<size_t>(myIdx)];
+        m_Nodes[static_cast<size_t>(myIdx)] = m_Nodes[static_cast<size_t>(swapIdx)];
+        m_Nodes[static_cast<size_t>(swapIdx)] = tmp;
+        return true;
+    }
+
+    EntityID DuplicateNode(EntityID id)
+    {
+        if (!m_EntityManager || id == 0 || id == m_RootID)
+            return 0;
+        const AssetNodeEntry *srcRoot = FindNode(id);
+        if (!srcRoot)
+            return 0;
+
+        // Collect subtree in parent-before-child BFS order
+        TEArray<EntityID> subtree;
+        subtree.Add(id);
+        for (size_t idx = 0; idx < subtree.Num(); ++idx)
+        {
+            const EntityID cur = subtree[idx];
+            for (size_t i = 0; i < m_Nodes.Num(); ++i)
+            {
+                if (m_Nodes[i].ParentID == cur)
+                    subtree.Add(m_Nodes[i].ID);
+            }
+        }
+
+        auto &registry = ComponentRegistry::Get();
+        TEMap<EntityID, EntityID> remap;
+        EntityID newRootID = 0;
+        for (size_t idx = 0; idx < subtree.Num(); ++idx)
+        {
+            const EntityID oldID = subtree[idx];
+            const AssetNodeEntry *oldEntry = FindNode(oldID);
+            if (!oldEntry)
+                continue;
+
+            const EntityID mappedParent =
+                (idx == 0) ? oldEntry->ParentID : (remap.Find(oldEntry->ParentID) ? *remap.Find(oldEntry->ParentID) : m_RootID);
+            const TEString newName = (idx == 0) ? (oldEntry->Name + " (Copy)") : oldEntry->Name;
+
+            Entity created = m_EntityManager->CreateEntity();
+            const EntityID newID = created.GetID();
+            remap[oldID] = newID;
+            if (idx == 0)
+                newRootID = newID;
+
+            m_Nodes.Add({newID, mappedParent, newName, oldEntry->Visible});
+
+            TEArray<ComponentID> compIDs;
+            m_EntityManager->GetAllComponentIDs(oldID, compIDs);
+            for (size_t c = 0; c < compIDs.Num(); ++c)
+            {
+                const ComponentMetadata *meta = registry.GetMetadataByID(compIDs[c]);
+                if (!meta || !meta->Factory)
+                    continue;
+                void *dstComp = meta->Factory(m_EntityManager.get(), newID);
+                void *srcComp = m_EntityManager->GetComponentRaw(oldID, compIDs[c]);
+                if (!dstComp || !srcComp)
+                    continue;
+                for (size_t p = 0; p < meta->Properties.Num(); ++p)
+                {
+                    const auto &prop = meta->Properties[p];
+                    if (prop.SerializeFunc && prop.DeserializeFunc)
+                    {
+                        const TEString val = prop.SerializeFunc(srcComp);
+                        prop.DeserializeFunc(dstComp, val);
+                    }
+                }
+                if (meta->OnPropertyChanged)
+                    meta->OnPropertyChanged(m_EntityManager.get(), newID, dstComp, "");
+            }
+
+            if (auto *tc = m_EntityManager->GetComponent<TransformComponent>(newID))
+                tc->Parent = mappedParent;
+            if (auto *tag = m_EntityManager->GetComponent<TagComponent>(newID))
+                tag->Tag = newName;
+        }
+        return newRootID;
+    }
+
+    void CloneInto(EntityManager &dstEm, EntityID dstParent, TEMap<EntityID, EntityID> &outIdMap) const
+    {
+        outIdMap.Clear();
+        if (!m_EntityManager || m_Nodes.IsEmpty())
+            return;
+
+        auto &registry = ComponentRegistry::Get();
+
+        // First pass: create entities and map IDs
+        for (size_t i = 0; i < m_Nodes.Num(); ++i)
+        {
+            const AssetNodeEntry &node = m_Nodes[i];
+            Entity dstEnt = dstEm.CreateEntity();
+            const EntityID dstID = dstEnt.GetID();
+            outIdMap[node.ID] = dstID;
+        }
+
+        // Second pass: clone every reflected component via SerializeFunc/DeserializeFunc and sync hierarchy
+        for (size_t i = 0; i < m_Nodes.Num(); ++i)
+        {
+            const AssetNodeEntry &node = m_Nodes[i];
+            const EntityID *dstPtr = outIdMap.Find(node.ID);
+            if (!dstPtr)
+                continue;
+            const EntityID dstID = *dstPtr;
+
+            TEArray<ComponentID> compIDs;
+            m_EntityManager->GetAllComponentIDs(node.ID, compIDs);
+            for (size_t c = 0; c < compIDs.Num(); ++c)
+            {
+                const ComponentMetadata *meta = registry.GetMetadataByID(compIDs[c]);
+                void *srcComp = m_EntityManager->GetComponentRaw(node.ID, compIDs[c]);
+                if (!meta || !meta->Factory || !srcComp)
+                    continue;
+                void *dstComp = meta->Factory(&dstEm, dstID);
+                if (!dstComp)
+                    continue;
+                for (size_t p = 0; p < meta->Properties.Num(); ++p)
+                {
+                    const auto &prop = meta->Properties[p];
+                    if (prop.SerializeFunc && prop.DeserializeFunc)
+                        prop.DeserializeFunc(dstComp, prop.SerializeFunc(srcComp));
+                }
+                if (meta->OnPropertyChanged)
+                    meta->OnPropertyChanged(&dstEm, dstID, dstComp, "");
+            }
+
+            if (!dstEm.HasComponent<TagComponent>(dstID))
+                dstEm.AddComponent<TagComponent>(dstID);
+            if (auto *tag = dstEm.GetComponent<TagComponent>(dstID); tag && tag->Tag.IsEmpty())
+                tag->Tag = node.Name;
+            if (!dstEm.HasComponent<TransformComponent>(dstID))
+                dstEm.AddComponent<TransformComponent>(dstID);
+
+            EntityID mappedParent = dstParent;
+            if (node.ParentID != 0)
+            {
+                if (const EntityID *p = outIdMap.Find(node.ParentID))
+                    mappedParent = *p;
+            }
+            if (auto *tc = dstEm.GetComponent<TransformComponent>(dstID))
+                tc->Parent = mappedParent;
+        }
+    }
+
     void *AddComponentByName(EntityID targetID, const TEString &className)
     {
         EnsureInitialized();
@@ -297,6 +509,15 @@ public:
                     }
                 }
             }
+        }
+
+        // Guarantee TransformComponent::Parent and TagComponent::Tag always match AssetNodeEntry
+        for (size_t i = 0; i < m_Nodes.Num(); ++i)
+        {
+            if (auto *tc = m_EntityManager->GetComponent<TransformComponent>(m_Nodes[i].ID))
+                tc->Parent = m_Nodes[i].ParentID;
+            if (auto *tag = m_EntityManager->GetComponent<TagComponent>(m_Nodes[i].ID); tag && tag->Tag.IsEmpty())
+                tag->Tag = m_Nodes[i].Name;
         }
     }
 

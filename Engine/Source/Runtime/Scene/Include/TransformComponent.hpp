@@ -26,6 +26,27 @@ public:
     TransformComponent(const TEVector &position) { Transform.Position = position; }
 
     bool HasChildren() const { return FirstChild != NullEntity; }
+
+    TE_FUNCTION()
+    TEVector GetPosition() const { return Transform.Position; }
+
+    TE_FUNCTION()
+    void SetPosition(float32 x, float32 y, float32 z) { Transform.Position = TEVector(x, y, z); }
+
+    TE_FUNCTION()
+    TEVector GetRotationDeg() const { return Transform.Rotation.ToVec3(); }
+
+    TE_FUNCTION()
+    void SetRotationDeg(float32 pitch, float32 yaw, float32 roll)
+    {
+        Transform.Rotation = TERotator(pitch, yaw, roll);
+    }
+
+    TE_FUNCTION()
+    TEVector GetScale() const { return Transform.Scale.Scale; }
+
+    TE_FUNCTION()
+    void SetScale(float32 x, float32 y, float32 z) { Transform.Scale.Scale = TEVector(x, y, z); }
 };
 
 struct WorldTransformComponent

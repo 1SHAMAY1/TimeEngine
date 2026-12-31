@@ -22,6 +22,8 @@ public:
         TEString Name;
         TEString FolderName;
         TEString Path;
+        TEString BasePath;         // Optional shared base subfolder relative to template root
+        TEString ResolvedBasePath; // Full directory path to shared base folder on disk
         TEString DefaultVariantPath;
         TEString StartScene;
         TEString Description;

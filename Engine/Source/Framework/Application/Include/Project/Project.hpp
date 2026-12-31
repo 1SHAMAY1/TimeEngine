@@ -13,6 +13,7 @@ struct ProjectConfig
     TEString SplashImagePath;
     TEString SplashVideoPath;
     TEArray<TEString> EnabledPlugins;
+    bool SourceModule = false;
 };
 
 class TE_API Project
@@ -59,6 +60,7 @@ public:
 
     static bool LoadProjectSettings();
     static void SaveProjectSettings();
+    static void RegisterStartupAudioBuses();
 
 private:
     ProjectConfig m_Config;

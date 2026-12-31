@@ -11,11 +11,8 @@
 #include "SceneSerializer.hpp"
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
-#include "TilemapComponent.hpp"
-#include "SubSceneComponent.hpp"
 #include "Editor/ECS/EditorWorld.hpp"
 #include "Editor/History/EditorUndoActions.hpp"
-#include "Editor/Modes/TilemapPainterMode.hpp"
 #include "TScriptAsset.hpp"
 #include "EditorUtils.hpp"
 #include "ECS/ScriptComponent.hpp"
@@ -251,6 +248,42 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                         break;
                     }
                 }
+                if (!anyPropMatches)
+                {
+                    for (const auto &action : meta->EditorActions)
+                    {
+                        if (m_SearchBar->Matches(action.Label) || m_SearchBar->Matches(action.Category))
+                        {
+                            anyPropMatches = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!anyPropMatches)
+            {
+                if (const TEClass *reflCls = TEReflectionRegistry::Get().FindClass(compName))
+                {
+                    if (reflCls->HasEditorMethods())
+                    {
+                        const TEArray<TEFunctionDesc> &methods = reflCls->GetMethods();
+                        const TEArray<uint32_t> &indices = reflCls->GetEditorMethodIndices();
+                        for (size_t ai = 0; ai < indices.Num(); ++ai)
+                        {
+                            const uint32_t mIdx = indices[ai];
+                            if (mIdx >= methods.Num())
+                                continue;
+                            const TEFunctionDesc &m = methods[mIdx];
+                            const TEString &label = m.DisplayName.IsEmpty() ? m.Name : m.DisplayName;
+                            if (m_SearchBar->Matches(label) || m_SearchBar->Matches(m.Name) ||
+                                m_SearchBar->Matches(m.Category))
+                            {
+                                anyPropMatches = true;
+                                break;
+                            }
+                        }
+                    }
+                }
             }
             if (!anyPropMatches)
                 continue;
@@ -309,8 +342,7 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                     if (compName == "TransformComponent" && prop.Name == "Parent")
                         continue;
 
-                    if (compName == "TilemapComponent" &&
-                        (prop.Name == "TileSetHandle" || prop.Name == "MaterialHandle"))
+                    if (meta->IsPropertyHidden(prop.Name))
                         continue;
 
                     if (m_SearchBar && !compMatchesSearch && !m_SearchBar->Matches(prop.DisplayName) &&
@@ -380,39 +412,106 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 }
             }
 
-            if (compName == "TilemapComponent")
+            const bool trackActionUndo = (editor->GetSceneState() == EditorLayer::SceneState::Edit);
+            const TEString actionFilter = (m_SearchBar && !compMatchesSearch) ? m_SearchBar->GetQuery() : TEString();
+            TEString beforeActionSnap;
+
+            TEPropertyDrawerRegistry::Get().DrawEditorActions(
+                compName, comp, actionFilter,
+                [&](const TEString &)
+                {
+                    if (trackActionUndo)
+                        SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity, beforeActionSnap);
+                },
+                [&](const TEString &label)
+                {
+                    if (trackActionUndo)
+                    {
+                        TEString afterActionSnap;
+                        SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity, afterActionSnap);
+                        if (afterActionSnap != beforeActionSnap)
+                        {
+                            EditorWorld::GetUndoHistory().PushExecuted(EditorUndoActions::MakeEntitySnapshot(
+                                displayName + "." + label, activeScene, primaryEntity.GetID(), beforeActionSnap,
+                                afterActionSnap));
+                        }
+                    }
+                    activeScene->MarkDirty(true);
+                });
+
+            if (meta && !meta->EditorActions.IsEmpty())
             {
-                auto *tm = static_cast<TilemapComponent *>(comp);
-                TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-                TilemapPainterMode::DrawTileSetAssetPicker("TileSet Asset", tm, activeScene);
-                TilemapPainterMode::DrawMaterialAssetPicker("Material Asset", tm, activeScene);
-                TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-                TimeGUI::BeginRow(6.0f);
-                if (TimeGUI::Button("Open Tilemap Painter"))
-                    EditorWorld::SetActiveMode("Tilemap Painter");
-                if (TimeGUI::Button("Rebuild Colliders"))
+                ScopedID metaActionScope("__EditorActions");
+                bool rowOpen = false;
+                int32 rowCount = 0;
+                TEString lastCat;
+                auto closeRow = [&]()
                 {
-                    tm->RebuildColliders(&em, primaryEntity.GetID());
-                    activeScene->MarkDirty(true);
-                }
-                TimeGUI::EndRow();
-            }
-            else if (compName == "SubSceneComponent")
-            {
-                auto *ss = static_cast<SubSceneComponent *>(comp);
-                TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-                TimeGUI::BeginRow(6.0f);
-                if (TimeGUI::Button("Reload Sub-Scene"))
+                    if (rowOpen)
+                    {
+                        TimeGUI::EndRow();
+                        rowOpen = false;
+                        rowCount = 0;
+                    }
+                };
+
+                for (size_t ai = 0; ai < meta->EditorActions.Num(); ++ai)
                 {
-                    ss->Reload(&em, primaryEntity.GetID());
-                    activeScene->MarkDirty(true);
+                    const ComponentEditorAction &action = meta->EditorActions[ai];
+                    if (!action.Invoke)
+                        continue;
+                    if (m_SearchBar && !compMatchesSearch && !m_SearchBar->Matches(action.Label) &&
+                        !m_SearchBar->Matches(action.Category))
+                        continue;
+
+                    if (!action.Category.IsEmpty() && action.Category != lastCat)
+                    {
+                        closeRow();
+                        lastCat = action.Category;
+                        TimeGUIToolkit::SectionHeader(lastCat);
+                    }
+
+                    if (!rowOpen)
+                    {
+                        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+                        TimeGUI::BeginRow(6.0f);
+                        rowOpen = true;
+                        rowCount = 0;
+                    }
+
+                    const TEString btnLabel = action.Label + "##meta_" + TEString::FromInt(static_cast<int32>(ai));
+                    const bool clicked = TimeGUI::Button(btnLabel);
+                    if (!action.Tooltip.IsEmpty() && TimeGUI::IsItemHovered())
+                        TimeGUI::SetTooltip(action.Tooltip);
+
+                    if (clicked)
+                    {
+                        TEString beforeSnap;
+                        if (trackActionUndo && action.ModifiesScene)
+                            SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity, beforeSnap);
+                        action.Invoke(&em, primaryEntity.GetID(), comp);
+                        if (action.ModifiesScene)
+                        {
+                            if (trackActionUndo)
+                            {
+                                TEString afterSnap;
+                                SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity, afterSnap);
+                                if (afterSnap != beforeSnap)
+                                {
+                                    EditorWorld::GetUndoHistory().PushExecuted(EditorUndoActions::MakeEntitySnapshot(
+                                        displayName + "." + action.Label, activeScene, primaryEntity.GetID(),
+                                        beforeSnap, afterSnap));
+                                }
+                            }
+                            activeScene->MarkDirty(true);
+                        }
+                    }
+
+                    ++rowCount;
+                    if (rowCount >= 2)
+                        closeRow();
                 }
-                if (TimeGUI::Button("Clear Instance"))
-                {
-                    ss->ClearInstance(&em);
-                    activeScene->MarkDirty(true);
-                }
-                TimeGUI::EndRow();
+                closeRow();
             }
 
             TimeGUI::PopID();

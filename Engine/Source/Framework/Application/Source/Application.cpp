@@ -36,6 +36,7 @@
 #include "SceneManager.hpp"
 #include "Scene.hpp"
 #include "Renderer2D.hpp"
+#include "UI/UISystems.hpp"
 
 Application *Application::s_Instance = nullptr;
 
@@ -462,6 +463,20 @@ void Application::Run()
                         TE_PROFILE_CATEGORY("Render", "AppWorld::RenderScreens");
                         TE_GPU_PROFILE_SCOPE("AppWorld::RenderScreens");
                         AppWorld::Get().RenderScreens();
+                    }
+
+                    // 2b. Flush deferred pure-ECS UI GPU work (textures, fonts, MD_UI materials, TimeHUDScene)
+                    //     strictly on RenderThread before TimeGUI rasterization and before waking WidgetThread.
+                    {
+                        TE_PROFILE_CATEGORY("UI", "UISystemPipeline::FlushRenderThreadWork");
+                        TE_GPU_PROFILE_SCOPE("UISystemPipeline::FlushRenderThreadWork");
+                        const bool uiAssetsUpdated = UISystemPipeline::FlushRenderThreadWork(winW, winH);
+#ifdef TE_EDITOR
+                        if (uiAssetsUpdated)
+                            TimeGUI::RequestRedraw();
+#else
+                        (void)uiAssetsUpdated;
+#endif
                     }
 
 #ifdef TE_EDITOR

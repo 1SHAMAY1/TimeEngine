@@ -31,6 +31,9 @@ bool ProjectSerializer::Serialize(const TEString &filepath)
     content += "SplashImagePath: " + config.SplashImagePath + "\n";
     content += "SplashVideoPath: " + config.SplashVideoPath + "\n";
 
+    if (config.SourceModule)
+        content += "SourceModule: true\n";
+
     if (!config.EnabledPlugins.empty())
     {
         content += "Plugins: ";
@@ -50,6 +53,7 @@ bool ProjectSerializer::Deserialize(const TEString &filepath)
 {
     auto &config = m_Project->GetConfig();
     config.EnabledPlugins.Clear();
+    config.SourceModule = false;
 
     return TEFileSystem::ForEachLine(filepath,
                                      [&config](const TEString &line)
@@ -70,6 +74,12 @@ bool ProjectSerializer::Deserialize(const TEString &filepath)
                                              config.SplashImagePath = line.Mid(17).Trim();
                                          else if (line.StartsWith("SplashVideoPath: "))
                                              config.SplashVideoPath = line.Mid(17).Trim();
+                                         else if (line.StartsWith("SourceModule:"))
+                                         {
+                                             const TEString val = line.Mid(13).Trim();
+                                             config.SourceModule =
+                                                 val.Equals("true", ESearchCase::IgnoreCase) || val == "1";
+                                         }
                                          else if (line.StartsWith("Plugins: "))
                                          {
                                              TEString pluginsList = line.Mid(9).Trim();

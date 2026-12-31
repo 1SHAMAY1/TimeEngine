@@ -32,6 +32,8 @@ public:
     float MaxDistance = 50.0f;
     TE_PROPERTY(DisplayName = "Roll-Off Factor")
     float RollOff = 1.0f;
+    TE_PROPERTY(DisplayName = "Attenuation Model (0=Inv, 1=Lin, 2=Exp)")
+    int32 AttenuationModel = 0;
 
     AudioSource2DComponent() = default;
     ~AudioSource2DComponent();
@@ -49,8 +51,23 @@ public:
     void Resume();
     bool IsPlaying() const;
 
+    bool HasFiredPlayOnStart() const { return m_PlayOnStartFired; }
+    void MarkPlayOnStartFired() { m_PlayOnStartFired = true; }
+    void ResetPlayOnStart() { m_PlayOnStartFired = false; }
+    const TEString &GetResolvedClipPath() const { return m_ResolvedClipPath; }
+    const TEString &GetEffectiveBusName() const;
+
 private:
+    bool EnsureClipLoaded();
+
     AudioClipHandle m_ClipHandle = InvalidAudioClip;
+    TEString m_ResolvedClipPath;
+    TEString m_CueBusName;
+    float32 m_CueVolume = 1.0f;
+    float32 m_CuePitch = 1.0f;
+    bool m_CueLoop = false;
+    bool m_LoadedStream = false;
     bool m_WasPlaying = false;
+    bool m_PlayOnStartFired = false;
 };
 

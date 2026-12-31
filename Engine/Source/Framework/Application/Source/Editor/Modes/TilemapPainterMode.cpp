@@ -1312,3 +1312,27 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
 }
 
 TE_REGISTER_EDITOR_MODE_DESC(TilemapPainterMode, TilemapPainterMode::BuildDescriptor);
+
+static const bool s_TilemapInspectorRegistered = []()
+{
+    auto &compReg = ComponentRegistry::Get();
+    compReg.RegisterHiddenProperty("TilemapComponent", "TileSetHandle");
+    compReg.RegisterHiddenProperty("TilemapComponent", "MaterialHandle");
+    compReg.RegisterInspectorDrawer("TilemapComponent",
+                                    [](EntityManager *, EntityID, void *ptr)
+                                    {
+                                        auto *tm = static_cast<TilemapComponent *>(ptr);
+                                        TERef<Scene> activeScene = SceneManager::Get().GetActiveScene();
+                                        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+                                        TilemapPainterMode::DrawTileSetAssetPicker("TileSet Asset", tm, activeScene);
+                                        TilemapPainterMode::DrawMaterialAssetPicker("Material Asset", tm, activeScene);
+                                        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+                                        if (TimeGUI::Button("Open Tilemap Painter"))
+                                            EditorWorld::SetActiveMode("Tilemap Painter");
+                                    });
+    compReg.RegisterEditorAction<TilemapComponent>(
+        "TilemapComponent", "Rebuild Colliders",
+        [](EntityManager *em, EntityID id, TilemapComponent *tm) { tm->RebuildColliders(em, id); }, "",
+        "Rebuild box colliders from collidable tilemap layers");
+    return true;
+}();

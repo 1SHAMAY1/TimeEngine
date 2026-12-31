@@ -1492,7 +1492,7 @@ static AssetEditorDescriptorComponent BuildMaterialInstanceEditorDesc()
     {
         return "MaterialInstance: " + name +
                "\n"
-               "Property: ParentMaterial|Asset|Resources/Assets/Materials/Mat_Sprite_Default.teasset\n"
+               "Property: ParentMaterial|Asset|Samples/SampleShowcase/TScript/Assets/Materials/_Shared/Mat_Sprite_Default.teasset\n"
                "Property: BaseColor|Color|1.000 1.000 1.000 1.000\n"
                "Property: Roughness|Float|0.350\n"
                "Property: Metallic|Float|0.250\n";
