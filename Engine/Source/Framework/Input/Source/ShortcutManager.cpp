@@ -453,6 +453,8 @@ const TEString &ShortcutManager::GetActiveContext() { return s_ActiveContext; }
 TE_REGISTER_SHORTCUT(Editor_Save, "Save Current", "File", "Global", Key::S, KeyModifier::Ctrl);
 TE_REGISTER_SHORTCUT(Editor_SaveAll, "Save All Content", "File", "Global", Key::S,
                      KeyModifier::Ctrl | KeyModifier::Shift);
+TE_REGISTER_SHORTCUT(Editor_VCS, "Open Version Control Workspace", "Tools", "Global", Key::V,
+                     KeyModifier::Ctrl | KeyModifier::Shift);
 TE_REGISTER_SHORTCUT(Editor_Undo, "Undo", "Edit", "Global", Key::Z, KeyModifier::Ctrl);
 TE_REGISTER_SHORTCUT(Editor_Redo, "Redo", "Edit", "Global", Key::Y, KeyModifier::Ctrl);
 TE_REGISTER_SHORTCUT(Editor_SelectAll, "Select All", "Edit", "Global", Key::A, KeyModifier::Ctrl);

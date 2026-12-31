@@ -1,6 +1,6 @@
 #include "PreRequisites.h"
 #include "Input.hpp"
-#include "InputRouter.hpp"
+#include "InputRouting.hpp"
 
 #include "TimeGUI.hpp"
 #include <GLFW/glfw3.h>
@@ -24,16 +24,22 @@ void Input::Init(void *nativeWindow) { s_Window = nativeWindow; }
 
 bool Input::IsKeyPressed(KeyCode key)
 {
+    if (!s_Window)
+        return false;
     return glfwGetKey(static_cast<GLFWwindow *>(s_Window), static_cast<int>(key)) == GLFW_PRESS;
 }
 
 bool Input::IsMouseButtonPressed(MouseCode button)
 {
+    if (!s_Window)
+        return false;
     return glfwGetMouseButton(static_cast<GLFWwindow *>(s_Window), static_cast<int>(button)) == GLFW_PRESS;
 }
 
 float Input::GetMouseX()
 {
+    if (!s_Window)
+        return 0.0f;
     double x, y;
     glfwGetCursorPos(static_cast<GLFWwindow *>(s_Window), &x, &y);
     return (float)x;
@@ -41,6 +47,8 @@ float Input::GetMouseX()
 
 float Input::GetMouseY()
 {
+    if (!s_Window)
+        return 0.0f;
     double x, y;
     glfwGetCursorPos(static_cast<GLFWwindow *>(s_Window), &x, &y);
     return (float)y;
@@ -57,24 +65,21 @@ TEPair<float, float> Input::GetMousePosition()
 
 bool Input::IsGameplayKeyPressed(KeyCode key)
 {
-    InputRouter &router = InputRouter::Get();
-    if (!router.CanGameplayReceiveKeyboard() || router.IsKeyConsumed(key))
+    if (!InputRouting::CanGameplayReceiveKeyboard() || InputRouting::IsKeyConsumed(key))
         return false;
     return IsKeyPressed(key);
 }
 
 bool Input::IsGameplayMouseButtonPressed(MouseCode button)
 {
-    InputRouter &router = InputRouter::Get();
-    if (!router.CanGameplayReceiveMouse() || router.IsMouseButtonConsumed(button))
+    if (!InputRouting::CanGameplayReceiveMouse() || InputRouting::IsMouseButtonConsumed(button))
         return false;
     return IsMouseButtonPressed(button);
 }
 
 bool Input::GetGameplayMouseButtonDown(int button)
 {
-    InputRouter &router = InputRouter::Get();
-    if (!router.CanGameplayReceiveMouse() || router.IsMouseButtonConsumed(static_cast<MouseCode>(button)))
+    if (!InputRouting::CanGameplayReceiveMouse() || InputRouting::IsMouseButtonConsumed(static_cast<MouseCode>(button)))
         return false;
     return GetMouseButtonDown(button);
 }
@@ -82,7 +87,7 @@ bool Input::GetGameplayMouseButtonDown(int button)
 TEVector2 Input::GetViewportMousePosition()
 {
     auto [rx, ry] = GetMousePosition();
-    const InputSurface &surface = InputRouter::Get().GetActiveSurface();
+    const InputSurface &surface = InputRouting::GetActiveSurface();
     if (surface.IsGameplayActive && surface.IsValid())
     {
         return surface.ScreenToLocal(TEVector2(rx, ry));
@@ -92,8 +97,7 @@ TEVector2 Input::GetViewportMousePosition()
 
 MouseDelta Input::GetViewportMouseDelta()
 {
-    InputRouter &router = InputRouter::Get();
-    if (!router.CanGameplayReceiveMouse() || router.GetEffectivePolicy().IgnoreLookInput)
+    if (!InputRouting::CanGameplayReceiveMouse() || InputRouting::GetEffectivePolicy().IgnoreLookInput)
         return MouseDelta(0.0f, 0.0f);
     return MouseDelta(s_MouseDeltaX, s_MouseDeltaY);
 }
@@ -145,6 +149,8 @@ MouseDelta Input::GetMouseScrollDelta()
     s_MouseScrollY = 0.0f;
     return delta;
 }
+
+MouseDelta Input::PeekMouseScrollDelta() { return MouseDelta(s_MouseScrollX, s_MouseScrollY); }
 
 void Input::SetMouseScrollDelta(float x, float y)
 {
@@ -240,94 +246,4 @@ void Input::Update(float deltaTime)
         s_LastMouseX = mx;
         s_LastMouseY = my;
     }
-}
-
-TimeGUIKey Input::ToTimeGUIKey(KeyCode key)
-{
-    switch (key)
-    {
-    case Key::Tab:
-        return TimeGUIKey_Tab;
-    case Key::Left:
-        return TimeGUIKey_LeftArrow;
-    case Key::Right:
-        return TimeGUIKey_RightArrow;
-    case Key::Up:
-        return TimeGUIKey_UpArrow;
-    case Key::Down:
-        return TimeGUIKey_DownArrow;
-    case Key::PageUp:
-        return TimeGUIKey_PageUp;
-    case Key::PageDown:
-        return TimeGUIKey_PageDown;
-    case Key::Home:
-        return TimeGUIKey_Home;
-    case Key::End:
-        return TimeGUIKey_End;
-    case Key::Insert:
-        return TimeGUIKey_Insert;
-    case Key::Delete:
-        return TimeGUIKey_Delete;
-    case Key::Backspace:
-        return TimeGUIKey_Backspace;
-    case Key::Space:
-        return TimeGUIKey_Space;
-    case Key::Enter:
-        return TimeGUIKey_Enter;
-    case Key::Escape:
-        return TimeGUIKey_Escape;
-    case Key::A:
-        return TimeGUIKey_A;
-    case Key::B:
-        return TimeGUIKey_B;
-    case Key::C:
-        return TimeGUIKey_C;
-    case Key::D:
-        return TimeGUIKey_D;
-    case Key::E:
-        return TimeGUIKey_E;
-    case Key::F:
-        return TimeGUIKey_F;
-    case Key::G:
-        return TimeGUIKey_G;
-    case Key::H:
-        return TimeGUIKey_H;
-    case Key::I:
-        return TimeGUIKey_I;
-    case Key::J:
-        return TimeGUIKey_J;
-    case Key::K:
-        return TimeGUIKey_K;
-    case Key::L:
-        return TimeGUIKey_L;
-    case Key::M:
-        return TimeGUIKey_M;
-    case Key::N:
-        return TimeGUIKey_N;
-    case Key::O:
-        return TimeGUIKey_O;
-    case Key::P:
-        return TimeGUIKey_P;
-    case Key::Q:
-        return TimeGUIKey_Q;
-    case Key::R:
-        return TimeGUIKey_R;
-    case Key::S:
-        return TimeGUIKey_S;
-    case Key::T:
-        return TimeGUIKey_T;
-    case Key::U:
-        return TimeGUIKey_U;
-    case Key::V:
-        return TimeGUIKey_V;
-    case Key::W:
-        return TimeGUIKey_W;
-    case Key::X:
-        return TimeGUIKey_X;
-    case Key::Y:
-        return TimeGUIKey_Y;
-    case Key::Z:
-        return TimeGUIKey_Z;
-    }
-    return TimeGUIKey_None;
 }

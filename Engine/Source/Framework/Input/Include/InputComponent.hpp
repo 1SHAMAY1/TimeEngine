@@ -2,7 +2,7 @@
 #include "ComponentRegistry.hpp"
 #include "InputAction.hpp"
 
-TE_CLASS(Component, DisplayName = "Input Component", Category = "Input & Controls")
+TE_CLASS(Component, DisplayName = "Input Component", Category = "Input & Controls", IconKey = "Assets/Gameplay/InputMappingIcon")
 class TE_API InputComponent
 {
 public:

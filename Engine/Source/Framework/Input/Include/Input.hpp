@@ -6,7 +6,7 @@
 #include "Events/Event.h"
 #include "KeyCodes.hpp"
 #include "MouseCodes.hpp"
-#include "IInputProcessor.hpp"
+#include "InputRouting.hpp"
 #include "MathUtils.hpp"
 
 struct TE_API InputState
@@ -38,7 +38,7 @@ public:
     TE_API static float GetMouseY();
     TE_API static TEPair<float, float> GetMousePosition();
 
-    // --- Routed Gameplay Queries (gated by InputRouter policy & viewport-local coords) ---
+    // --- Routed Gameplay Queries (gated by InputRouting policy & viewport-local coords) ---
     TE_FUNCTION()
     TE_API static bool IsGameplayKeyPressed(KeyCode key);
 
@@ -70,15 +70,13 @@ public:
     TE_API static bool IsCursorVisible();
 
     // --- Mouse Scroll ---
-    TE_API static MouseDelta GetMouseScrollDelta(); // (x, y)
+    TE_API static MouseDelta GetMouseScrollDelta(); // (x, y) — drains accumulated delta
+    TE_API static MouseDelta PeekMouseScrollDelta(); // (x, y) — non-destructive peek
     TE_API static void SetMouseScrollDelta(float x, float y);
 
     // --- Mouse Buttons ---
     TE_API static bool GetMouseButtonDown(int button); // 0=left, 1=right, 2=middle
     TE_API static bool GetMouseButtonUp(int button);
-
-    // --- TimeGUI Key Mapping ---
-    TE_API static TimeGUIKey ToTimeGUIKey(KeyCode key);
 
 private:
     static void *s_Window;
