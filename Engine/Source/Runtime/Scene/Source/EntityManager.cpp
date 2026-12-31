@@ -321,8 +321,11 @@ bool TEBridgeGetEnumMetadata(const TEString &name, TEArray<TEPair<TEString, int>
 
 void TEBridgeRegisterComponent(const TEString &className, size_t sizeBytes, bool isPlugin)
 {
+    auto &reg = TEReflectionRegistry::Get();
+    if (reg.FindClass(className) != nullptr)
+        return; // Preserve TEHT-generated TEClass with native member offsets, codecs, and UI metadata
     TEClass cls(className, "", sizeBytes, nullptr, isPlugin ? TETypeSource::Plugin : TETypeSource::Native);
-    TEReflectionRegistry::Get().RegisterType(cls);
+    reg.RegisterType(cls);
 }
 
 void TEBridgeRegisterComponentProperty(const TEString &className, const TEString &propName, const TEString &displayName,
@@ -336,8 +339,21 @@ void TEBridgeRegisterComponentProperty(const TEString &className, const TEString
     if (!cls)
         return;
 
-    if (cls->FindProperty(propName) != nullptr)
+    if (TEProperty *existing = cls->FindPropertyMutable(propName))
+    {
+        if (onRepFn && !existing->HasOnRep())
+            existing->SetOnRepCallback(TEMove(onRepFn));
+#if !defined(TE_SHIPPING)
+        if (condition)
+            existing->SetEditCondition(TEMove(condition));
+        if (drawFn && !existing->HasDrawFunc())
+            existing->SetDrawFunc(TEMove(drawFn));
+#else
+        (void)condition;
+        (void)drawFn;
+#endif
         return;
+    }
 
     TEProperty prop(propName, typeName, 0, sizeBytes, nullptr, nullptr, container, "", flags, displayName);
     if (!typeName.IsEmpty())
@@ -354,105 +370,4 @@ void TEBridgeRegisterComponentProperty(const TEString &className, const TEString
     (void)drawFn;
 #endif
     cls->AddProperty(prop);
-}
-
-TEPropertyDrawerRegistry &TEPropertyDrawerRegistry::Get()
-{
-    static TEPropertyDrawerRegistry s_Instance;
-    static bool s_BuiltinsRegistered = false;
-    if (!s_BuiltinsRegistered)
-    {
-        s_BuiltinsRegistered = true;
-        s_Instance.RegisterTypeDrawerByName("TEString", &TEPropertyDrawer<TEString>::Draw);
-        s_Instance.RegisterTypeDrawerByName("bool", &TEPropertyDrawer<bool>::Draw);
-        s_Instance.RegisterTypeDrawerByName("float", &TEPropertyDrawer<float32>::Draw);
-        s_Instance.RegisterTypeDrawerByName("float32", &TEPropertyDrawer<float32>::Draw);
-        s_Instance.RegisterTypeDrawerByName("int", &TEPropertyDrawer<int32>::Draw);
-        s_Instance.RegisterTypeDrawerByName("int32", &TEPropertyDrawer<int32>::Draw);
-        s_Instance.RegisterTypeDrawerByName("uint64", &TEPropertyDrawer<uint64>::Draw);
-        s_Instance.RegisterTypeDrawerByName("TEVector2", &TEPropertyDrawer<TEVector2>::Draw);
-        s_Instance.RegisterTypeDrawerByName("TEVector", &TEPropertyDrawer<TEVector>::Draw);
-        s_Instance.RegisterTypeDrawerByName("TEVector4", &TEPropertyDrawer<TEVector4>::Draw);
-        s_Instance.RegisterTypeDrawerByName("TEColor", &TEPropertyDrawer<TEColor>::Draw);
-    }
-    return s_Instance;
-}
-
-void TEPropertyDrawerRegistry::RegisterTypeDrawer(TETypeId typeId, TEPropertyDrawFn drawFn)
-{
-    if (typeId == TE_INVALID_TYPE_ID)
-        return;
-    if (typeId >= m_DrawersByTypeId.Num())
-        m_DrawersByTypeId.Resize(typeId + 1);
-    m_DrawersByTypeId[typeId] = TEMove(drawFn);
-}
-
-void TEPropertyDrawerRegistry::RegisterTypeDrawerByName(const TEString &typeName, TEPropertyDrawFn drawFn)
-{
-    if (typeName.IsEmpty())
-        return;
-    TETypeId id = TEReflectionRegistry::Get().InternTypeId(typeName);
-    RegisterTypeDrawer(id, TEMove(drawFn));
-}
-
-void TEPropertyDrawerRegistry::RegisterKindDrawer(uint8_t typeKind, TEPropertyKindDrawFn drawFn)
-{
-    if (typeKind < 5)
-        m_KindDrawers[typeKind] = TEMove(drawFn);
-}
-
-void TEPropertyDrawerRegistry::RegisterContainerDrawer(TEContainerKind containerKind, TEPropertyContainerDrawFn drawFn)
-{
-    uint8_t idx = static_cast<uint8_t>(containerKind);
-    if (idx < 4)
-        m_ContainerDrawers[idx] = TEMove(drawFn);
-}
-
-bool TEPropertyDrawerRegistry::DrawByTypeId(TETypeId typeId, void *addr, const TEString &displayName,
-                                            TEContainerKind container, TETypeId keyTypeId) const
-{
-    if (container != TEContainerKind::Single)
-    {
-        uint8_t cIdx = static_cast<uint8_t>(container);
-        if (cIdx < 4 && m_ContainerDrawers[cIdx])
-            return m_ContainerDrawers[cIdx](keyTypeId, typeId, addr, displayName);
-        return false;
-    }
-
-    if (typeId > 0 && typeId < m_DrawersByTypeId.Num() && m_DrawersByTypeId[typeId])
-        return m_DrawersByTypeId[typeId](addr, displayName);
-
-    const TETypeDescriptor *desc = TEReflectionRegistry::Get().FindDescriptor(typeId);
-    if (desc)
-    {
-        uint8_t kIdx = static_cast<uint8_t>(desc->Kind);
-        if (kIdx < 5 && m_KindDrawers[kIdx])
-            return m_KindDrawers[kIdx](typeId, addr, displayName);
-    }
-    return false;
-}
-
-bool TEPropertyDrawerRegistry::DrawByTypeName(const TEString &typeName, void *addr, const TEString &displayName,
-                                              TEContainerKind container) const
-{
-    if (typeName.IsEmpty())
-        return false;
-    TETypeId id = TEReflectionRegistry::Get().FindTypeId(typeName);
-    if (id == TE_INVALID_TYPE_ID)
-        return false;
-    return DrawByTypeId(id, addr, displayName, container);
-}
-
-bool TEPropertyDrawerRegistry::HasTypeDrawer(TETypeId typeId) const
-{
-    return typeId > 0 && typeId < m_DrawersByTypeId.Num() && m_DrawersByTypeId[typeId] != nullptr;
-}
-
-void TEPropertyDrawerRegistry::Clear()
-{
-    m_DrawersByTypeId.Clear();
-    for (int i = 0; i < 5; ++i)
-        m_KindDrawers[i] = nullptr;
-    for (int i = 0; i < 4; ++i)
-        m_ContainerDrawers[i] = nullptr;
 }

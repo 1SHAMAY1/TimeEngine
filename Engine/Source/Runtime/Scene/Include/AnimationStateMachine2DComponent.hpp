@@ -4,7 +4,7 @@
 #include "AnimationStateMachine2D.hpp"
 #include "FlipBookAnimation.hpp"
 
-TE_CLASS(Component, DisplayName = "Animation State Machine 2D", Category = "2D Rendering")
+TE_CLASS(Component, DisplayName = "Animation State Machine 2D", Category = "2D Rendering", IconKey = "Assets/Gameplay/AnimationStateMachineIcon")
 class TE_API AnimationStateMachine2DComponent
 {
 public:

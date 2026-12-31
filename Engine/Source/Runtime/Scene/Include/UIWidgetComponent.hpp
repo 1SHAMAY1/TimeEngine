@@ -2,8 +2,9 @@
 
 #include "AssetWorld.hpp"
 #include "ComponentRegistry.hpp"
-#include "UIWidget.hpp"
 #include "MathUtils.hpp"
+
+class EntityManager;
 
 enum class EWidgetSpace : uint8_t
 {
@@ -11,7 +12,7 @@ enum class EWidgetSpace : uint8_t
     World = 1
 };
 
-TE_CLASS(Component, DisplayName = "UI Widget Component", Category = "UI & HUD")
+TE_CLASS(Component, DisplayName = "UI Widget Component", Category = "UI & HUD", IconKey = "Assets/2D/UIAssetIcon")
 class TE_API UIWidgetComponent
 {
 public:
@@ -38,10 +39,11 @@ public:
     void Tick(float deltaTime);
     void OnPropertyChanged(const TEString &propertyName);
 
-    void SetWidget(TERef<UIWidget> widget) { m_RootWidget = widget; }
-    TERef<UIWidget> GetWidget() const { return m_RootWidget; }
-
-    bool LoadFromUIAsset(const TEString &path);
+    /// Spawns UIAssetPath into pure-ECS HUD entities inside em (idempotent if already spawned).
+    EntityID EnsureSpawned(EntityManager &em, EntityID ownerEntity);
+    void Despawn(EntityManager &em);
+    void SyncRuntimeState(EntityManager &em);
+    EntityID GetSpawnedRootEntity() const { return m_SpawnedRootEntity; }
 
     EWidgetSpace GetWidgetSpace() const { return static_cast<EWidgetSpace>(Space); }
     void SetWidgetSpace(EWidgetSpace space) { Space = static_cast<int>(space); }
@@ -50,6 +52,6 @@ public:
                   const TERef<class Material> &material) const;
 
 private:
-    TERef<UIWidget> m_RootWidget = nullptr;
+    EntityID m_SpawnedRootEntity = 0;
+    TEString m_SpawnedAssetPath;
 };
-

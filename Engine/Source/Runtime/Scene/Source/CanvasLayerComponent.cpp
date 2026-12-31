@@ -1,19 +1,24 @@
 #include "PreRequisites.h"
 #include "CanvasLayerComponent.hpp"
 
-void CanvasLayerComponent::OnAttach() {}
+void CanvasLayerComponent::OnAttach()
+{
+    if (!HUDLayoutPath.IsEmpty())
+    {
+        LoadHUDLayout(HUDLayoutPath);
+    }
+}
 
 void CanvasLayerComponent::Tick(float deltaTime)
 {
     if (!Visible)
         return;
 
-    for (auto &widget : m_Widgets)
+    m_ElapsedTime += deltaTime;
+
+    if (m_HUDLayout)
     {
-        if (widget)
-        {
-            widget->OnUpdate(deltaTime);
-        }
+        m_HUDLayout->ReloadIfChanged();
     }
 }
 
@@ -22,36 +27,56 @@ void CanvasLayerComponent::Draw()
     if (!Visible)
         return;
 
-    for (auto &widget : m_Widgets)
+    if (m_HUDScene)
     {
-        if (widget && widget->IsVisible())
-        {
-            widget->Draw();
-        }
+        m_HUDScene->SyncAndRender(m_ElapsedTime);
+    }
+
+    if (m_HUDLayout)
+    {
+        m_HUDLayout->Render();
     }
 }
 
-void CanvasLayerComponent::AddWidget(TERef<UIWidget> widget)
+bool CanvasLayerComponent::LoadHUDLayout(const TEString &path)
 {
-    if (widget)
-    {
-        m_Widgets.Add(widget);
-    }
+    HUDLayoutPath = path;
+    if (!m_HUDLayout)
+        m_HUDLayout = CreateRef<TimeHUDLayout>();
+    return m_HUDLayout->LoadFromFile(path);
 }
 
-void CanvasLayerComponent::RemoveWidget(TERef<UIWidget> widget)
+TERef<TimeHUDLayout> CanvasLayerComponent::GetHUDLayout()
 {
-    if (!widget)
-        return;
-
-    for (size_t i = 0; i < m_Widgets.Num(); ++i)
-    {
-        if (m_Widgets[i] == widget)
-        {
-            m_Widgets.RemoveAt(i);
-            break;
-        }
-    }
+    if (!m_HUDLayout)
+        m_HUDLayout = CreateRef<TimeHUDLayout>();
+    return m_HUDLayout;
 }
 
-void CanvasLayerComponent::ClearWidgets() { m_Widgets.Clear(); }
+TERef<TimeHUDScene> CanvasLayerComponent::GetHUDScene()
+{
+    if (!m_HUDScene)
+        m_HUDScene = CreateRef<TimeHUDScene>();
+    return m_HUDScene;
+}
+
+TERef<TimeHUDCache> CanvasLayerComponent::GetHUDCache()
+{
+    if (!m_HUDCache)
+        m_HUDCache = CreateRef<TimeHUDCache>();
+    return m_HUDCache;
+}
+
+TERef<TimeHUDNav> CanvasLayerComponent::GetHUDNav()
+{
+    if (!m_HUDNav)
+        m_HUDNav = CreateRef<TimeHUDNav>();
+    return m_HUDNav;
+}
+
+TERef<TimeHUDAnim> CanvasLayerComponent::GetHUDAnim()
+{
+    if (!m_HUDAnim)
+        m_HUDAnim = CreateRef<TimeHUDAnim>();
+    return m_HUDAnim;
+}

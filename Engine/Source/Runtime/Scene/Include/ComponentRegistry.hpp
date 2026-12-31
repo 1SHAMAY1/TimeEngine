@@ -96,6 +96,7 @@ struct ComponentMetadata
     uint64 TypeHash = 0;
     bool IsInternal = false; // If true, hidden from Hierarchy component tree (shown in Properties only)
     TEString Category = "General";
+    TEString IconKey;
     TEString OwnerPlugin;
 
     // Pure-data ECS side-table callbacks (zero virtuals on component structs)
@@ -369,8 +370,6 @@ public:
                                     *val = pair.Value;
                                     changed = true;
                                 }
-                                if (isSelected)
-                                    TimeGUI::SetItemDefaultFocus();
                             }
                             TimeGUI::EndCombo();
                         }
@@ -515,6 +514,14 @@ public:
         auto *meta = m_Components.Find(className);
         if (meta)
             meta->Category = category;
+        return true;
+    }
+
+    bool SetComponentIconKey(const TEString &className, const TEString &iconKey)
+    {
+        auto *meta = m_Components.Find(className);
+        if (meta)
+            meta->IconKey = iconKey;
         return true;
     }
 

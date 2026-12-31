@@ -3,11 +3,17 @@
 #include "Log.h"
 #include "MathUtils.hpp"
 
+static NavigationMesh2D *s_ActiveNavMesh2D = nullptr;
+
 NavigationMesh2D &NavigationMesh2D::Get()
 {
+    if (s_ActiveNavMesh2D)
+        return *s_ActiveNavMesh2D;
     static NavigationMesh2D s_Instance;
     return s_Instance;
 }
+
+void NavigationMesh2D::SetActiveInstance(NavigationMesh2D *instance) { s_ActiveNavMesh2D = instance; }
 
 NavigationMesh2D::NavigationMesh2D() { Build2D({-1000.0f, -1000.0f}, {1000.0f, 1000.0f}, 16.0f); }
 

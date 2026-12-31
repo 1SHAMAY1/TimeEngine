@@ -3,7 +3,7 @@
 #include "Audio/AudioEngine.hpp"
 #include "ComponentRegistry.hpp"
 
-TE_CLASS(Component, DisplayName = "Audio Listener Component", Category = "Audio")
+TE_CLASS(Component, DisplayName = "Audio Listener Component", Category = "Audio", IconKey = "Assets/Core/AudioIcon")
 class TE_API AudioListenerComponent
 {
 public:

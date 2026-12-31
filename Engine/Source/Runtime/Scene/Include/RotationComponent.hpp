@@ -2,7 +2,7 @@
 #include "ComponentRegistry.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Rotation Component", Category = "Gameplay")
+TE_CLASS(Component, DisplayName = "Rotation Component", Category = "Gameplay", IconKey = "Transform/RotateIcon")
 class TE_API RotationComponent
 {
 public:

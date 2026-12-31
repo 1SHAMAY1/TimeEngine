@@ -3,7 +3,7 @@
 #include "ComponentRegistry.hpp"
 #include "Renderer2D.hpp"
 
-TE_CLASS(Component, DisplayName = "Circle Collider Component", Category = "Physics & Collisions")
+TE_CLASS(Component, DisplayName = "Circle Collider Component", Category = "Physics", IconKey = "SpriteTools/CircleIcon")
 class CircleColliderComponent
 {
 public:

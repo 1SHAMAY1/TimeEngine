@@ -4,7 +4,7 @@
 #include "GameplayUtils.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Sweep Line 2D Component", Category = "Physics & Spatial Query")
+TE_CLASS(Component, DisplayName = "Sweep Line 2D Component", Category = "Physics")
 class TE_API SweepLine2DComponent
 {
 public:

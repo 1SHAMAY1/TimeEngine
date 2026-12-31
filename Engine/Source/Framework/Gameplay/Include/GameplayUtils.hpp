@@ -142,7 +142,7 @@ public:
     static TScriptValue Cast(const TScriptValue &val, const TEString &targetType);
 
     TE_FUNCTION()
-    static TERef<class UIWidget> CreateWidget(const TEString &uiAssetPath);
+    static Entity SpawnUI(Scene &scene, const TEString &uiAssetPath);
 
     // ── Spatial Sweep Pipeline ───────────────────────────────────────────
     TE_FUNCTION()

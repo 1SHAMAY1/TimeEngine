@@ -4,7 +4,7 @@
 #include "StateTreeAsset.hpp"
 #include "ComponentRegistry.hpp"
 
-TE_CLASS(Component, DisplayName = "State Tree Component", Category = "AI")
+TE_CLASS(Component, DisplayName = "State Tree Component", Category = "AI", IconKey = "Assets/Gameplay/StateTreeIcon")
 class TE_API StateTreeComponent
 {
 public:

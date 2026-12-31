@@ -4,7 +4,7 @@
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEString.hpp"
 
-TE_CLASS(Component, DisplayName = "SubScene Component", Category = "Scene")
+TE_CLASS(Component, DisplayName = "SubScene Component", Category = "Scene", IconKey = "Assets/Core/SceneIcon")
 class TE_API SubSceneComponent
 {
 public:

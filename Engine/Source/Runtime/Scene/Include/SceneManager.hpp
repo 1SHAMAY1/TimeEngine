@@ -52,7 +52,13 @@ TE_CLASS()
 class TE_API SceneManager
 {
 public:
+    SceneManager() = default;
+    ~SceneManager() = default;
+    SceneManager(const SceneManager &) = delete;
+    SceneManager &operator=(const SceneManager &) = delete;
+
     static SceneManager &Get();
+    static void SetActiveInstance(SceneManager *instance);
 
     // ── Instance & Core Scene Management ──────────────────────────────────
     TEResult<TERef<Scene>, TEString> LoadScene(const TEString &filepath, SceneLoadMode mode = SceneLoadMode::Single);
@@ -160,11 +166,6 @@ public:
     TEFunction<void(SceneTransitionType)> OnTransitionCompleted;
 
 private:
-    SceneManager() = default;
-    ~SceneManager() = default;
-    SceneManager(const SceneManager &) = delete;
-    SceneManager &operator=(const SceneManager &) = delete;
-
     TERef<Scene> m_ActiveScene;
     TEArray<TERef<Scene>> m_LoadedScenes;
     SceneTransition m_CurrentTransition;

@@ -4,7 +4,7 @@
 #include "ComponentRegistry.hpp"
 #include "EngineTypes/TEString.hpp"
 
-TE_CLASS(Component, DisplayName = "Audio Source 2D Component", Category = "Audio")
+TE_CLASS(Component, DisplayName = "Audio Source 2D Component", Category = "Audio", IconKey = "Assets/Core/AudioIcon")
 class TE_API AudioSource2DComponent
 {
 public:

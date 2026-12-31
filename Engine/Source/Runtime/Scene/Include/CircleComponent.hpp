@@ -6,7 +6,7 @@
 #include "Renderer2D.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Circle Component", Category = "Shapes")
+TE_CLASS(Component, DisplayName = "Circle Component", Category = "Shapes", IconKey = "SpriteTools/CircleIcon")
 class CircleComponent
 {
 public:

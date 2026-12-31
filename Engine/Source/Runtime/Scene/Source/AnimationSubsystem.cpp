@@ -2,7 +2,19 @@
 #include "AnimationSubsystem.hpp"
 #include "Log.h"
 
-AnimationSubsystem::AnimationSubsystem() { Initialize(); }
+static AnimationSubsystem *s_ActiveAnimationSubsystem = nullptr;
+
+AnimationSubsystem &AnimationSubsystem::Get()
+{
+    if (s_ActiveAnimationSubsystem)
+        return *s_ActiveAnimationSubsystem;
+    static AnimationSubsystem s_Instance;
+    return s_Instance;
+}
+
+void AnimationSubsystem::SetActiveInstance(AnimationSubsystem *instance) { s_ActiveAnimationSubsystem = instance; }
+
+AnimationSubsystem::AnimationSubsystem() = default;
 
 AnimationSubsystem::~AnimationSubsystem() { Shutdown(); }
 
@@ -32,6 +44,8 @@ void AnimationSubsystem::Shutdown()
 
 void AnimationSubsystem::SubmitBatch(const TEArray<AnimEvaluationWorkItem> &workItems)
 {
+    if (!m_Running)
+        Initialize();
     TELockGuard<TEMutex> lock(m_WorkMutex);
     m_PendingWork = workItems;
     m_WorkCV.notify_one();

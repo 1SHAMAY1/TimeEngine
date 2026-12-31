@@ -10,6 +10,11 @@ void SpriteComponent::OnPropertyChanged(const TEString &propertyName)
     if (propertyName == "TexturePath" || propertyName == "TextureHandle")
     {
         TextureRef = nullptr;
+        InvalidateRenderCache();
+    }
+    else if (propertyName == "MaterialHandle")
+    {
+        InvalidateRenderCache();
     }
 }
 

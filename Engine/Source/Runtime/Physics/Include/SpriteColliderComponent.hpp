@@ -5,7 +5,7 @@
 #include "MathUtils.hpp"
 #include "Renderer2D.hpp"
 
-TE_CLASS(Component, DisplayName = "Sprite Collider Component", Category = "Physics & Collisions")
+TE_CLASS(Component, DisplayName = "Sprite Collider Component", Category = "Physics", IconKey = "Assets/2D/SpriteIcon")
 class TE_API SpriteColliderComponent
 {
 public:

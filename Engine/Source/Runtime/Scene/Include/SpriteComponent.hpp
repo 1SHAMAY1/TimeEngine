@@ -1,9 +1,10 @@
 #pragma once
 #include "ComponentRegistry.hpp"
+#include "Material.hpp"
 #include "TEColor.hpp"
 #include "Texture.hpp"
 
-TE_CLASS(Component, DisplayName = "Sprite Component", Category = "2D Rendering")
+TE_CLASS(Component, DisplayName = "Sprite Component", Category = "2D Rendering", IconKey = "Assets/2D/SpriteIcon")
 class TE_API SpriteComponent
 {
 public:
@@ -46,6 +47,28 @@ public:
     void SetTexturePath(const TEString &path) { TexturePath = path; }
 
     TERef<class Texture> TextureRef;
+
+    // Transient runtime extraction cache (non-reflected; auto-invalidated by handle/path/AssetManager epoch)
+    mutable AssetHandle CachedTextureHandle = 0;
+    mutable TEString CachedTexturePath;
+    mutable TERef<class Texture> CachedResolvedTexture;
+    mutable bool CachedTextureFailed = false;
+    mutable AssetHandle CachedMaterialHandle = 0;
+    mutable TERef<Material> CachedMaterialRef;
+    mutable uint64_t CachedMaterialSortKey = 0;
+    mutable uint64_t CachedAssetEpoch = 0;
+
+    void InvalidateRenderCache() const
+    {
+        CachedTextureHandle = 0;
+        CachedTexturePath.Clear();
+        CachedResolvedTexture.Reset();
+        CachedTextureFailed = false;
+        CachedMaterialHandle = 0;
+        CachedMaterialRef.Reset();
+        CachedMaterialSortKey = 0;
+        CachedAssetEpoch = 0;
+    }
 
     void OnPropertyChanged(const TEString &propertyName);
     void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,

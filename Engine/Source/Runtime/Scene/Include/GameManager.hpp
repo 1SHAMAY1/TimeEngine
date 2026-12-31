@@ -8,7 +8,11 @@
 class TE_API GameManager
 {
 public:
+    GameManager() = default;
+    ~GameManager() = default;
+
     static GameManager &Get();
+    static void SetActiveInstance(GameManager *instance);
     void RegisterGameplayComponents();
     void Init();
     void Update(float dt);
@@ -20,7 +24,7 @@ private:
     EntityID m_ActiveControllerEntity = NullEntity;
 };
 
-TE_CLASS(Component, DisplayName = "Game Manager", Category = "Gameplay & Managers")
+TE_CLASS(Component, DisplayName = "Game Manager", Category = "Gameplay", IconKey = "Assets/Gameplay/GameManagerIcon")
 class TE_API GameManagerComponent
 {
 public:

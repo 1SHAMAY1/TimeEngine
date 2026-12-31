@@ -6,7 +6,7 @@
 #include "Renderer2D.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Triangle Component", Category = "Shapes")
+TE_CLASS(Component, DisplayName = "Triangle Component", Category = "Shapes", IconKey = "SpriteTools/TriangleIcon")
 class TriangleComponent
 {
 public:

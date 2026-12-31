@@ -1,98 +1,92 @@
 #pragma once
 
 #include "PreRequisites.h"
-#include "Scene.hpp"
+#include "AI/StateTreeNodes.hpp"
 #include "GameplayUtils.hpp"
 #include "EngineTypes/TEString.hpp"
 
-#if defined(TE_HAS_PLUGIN_GAMEPLAYTAGPLUGIN) || defined(TE_PLUGIN_GAMEPLAYTAGPLUGIN)
-#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTag.hpp"
-#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagComponent.hpp"
-#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagContainer.hpp"
-#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagManager.hpp"
-#endif
-
-class TE_API IStateCondition
-{
-public:
-    virtual ~IStateCondition() = default;
-
-    virtual bool Evaluate(Entity agent) const = 0;
-    virtual TEString GetConditionType() const = 0;
-    virtual TERef<IStateCondition> Clone() const = 0;
-};
+// Pure reflected POD condition parameter structs (zero virtuals, zero IStateCondition hierarchy).
+// All built-in conditions self-register into StateTreeNodeRegistry in StateTreeConditions.cpp;
+// game C++ modules and plugins register custom conditions via TE_REGISTER_STATETREE_CONDITION
+// or StateTreeNodeRegistry::RegisterCondition without modifying engine code.
 
 // 1. Distance condition
-class TE_API STDistanceCondition : public IStateCondition
+TE_STRUCT()
+struct TE_API STDistanceCondition
 {
-public:
-    TEString TargetEntityName = "Player";
-    uint64_t TargetEntityID = 0;
-    float MinDistance = 0.0f;
-    float MaxDistance = 1000000.0f;
+    GENERATED_BODY(STDistanceCondition)
 
-    virtual bool Evaluate(Entity agent) const override;
-    virtual TEString GetConditionType() const override { return "STDistanceCondition"; }
-    virtual TERef<IStateCondition> Clone() const override { return CreateRef<STDistanceCondition>(*this); }
+    TE_PROPERTY(DisplayName = "Target Entity Name")
+    TEString TargetEntityName = "Player";
+
+    TE_PROPERTY(DisplayName = "Target Entity ID")
+    uint64_t TargetEntityID = 0;
+
+    TE_PROPERTY(DisplayName = "Min Distance", ClampMin = 0.0)
+    float MinDistance = 0.0f;
+
+    TE_PROPERTY(DisplayName = "Max Distance", ClampMin = 0.0)
+    float MaxDistance = 1000000.0f;
 };
 
 // 2. Health condition
-class TE_API STHealthCondition : public IStateCondition
+TE_STRUCT()
+struct TE_API STHealthCondition
 {
-public:
-    float MinHealth = 0.0f;
-    float MaxHealth = 1000.0f;
+    GENERATED_BODY(STHealthCondition)
 
-    virtual bool Evaluate(Entity agent) const override;
-    virtual TEString GetConditionType() const override { return "STHealthCondition"; }
-    virtual TERef<IStateCondition> Clone() const override { return CreateRef<STHealthCondition>(*this); }
+    TE_PROPERTY(DisplayName = "Min Health")
+    float MinHealth = 0.0f;
+
+    TE_PROPERTY(DisplayName = "Max Health")
+    float MaxHealth = 1000.0f;
 };
 
-// 3. Has tag condition (Direct PPB guarded)
-class TE_API STHasTagCondition : public IStateCondition
+// 3. Has tag condition
+TE_STRUCT()
+struct TE_API STHasTagCondition
 {
-public:
-    TEString TagPath = "";
-    bool bTargetEntity = false; // if true checks TargetEntity, else checks self
+    GENERATED_BODY(STHasTagCondition)
 
-    virtual bool Evaluate(Entity agent) const override;
-    virtual TEString GetConditionType() const override { return "STHasTagCondition"; }
-    virtual TERef<IStateCondition> Clone() const override { return CreateRef<STHasTagCondition>(*this); }
+    TE_PROPERTY(DisplayName = "Tag Path")
+    TEString TagPath = "";
+
+    TE_PROPERTY(DisplayName = "Check Target Entity")
+    bool bTargetEntity = false;
 };
 
 // 4. Has line of sight condition
-class TE_API STHasLineOfSightCondition : public IStateCondition
+TE_STRUCT()
+struct TE_API STHasLineOfSightCondition
 {
-public:
-    TEString TargetEntityName = "Player";
-    uint64_t TargetEntityID = 0;
+    GENERATED_BODY(STHasLineOfSightCondition)
 
-    virtual bool Evaluate(Entity agent) const override;
-    virtual TEString GetConditionType() const override { return "STHasLineOfSightCondition"; }
-    virtual TERef<IStateCondition> Clone() const override { return CreateRef<STHasLineOfSightCondition>(*this); }
+    TE_PROPERTY(DisplayName = "Target Entity Name")
+    TEString TargetEntityName = "Player";
+
+    TE_PROPERTY(DisplayName = "Target Entity ID")
+    uint64_t TargetEntityID = 0;
 };
 
-// 5. Timer condition (evaluated within state evaluator)
-class TE_API STTimerCondition : public IStateCondition
+// 5. Timer condition
+TE_STRUCT()
+struct TE_API STTimerCondition
 {
-public:
-    float RequiredDuration = 1.0f;
+    GENERATED_BODY(STTimerCondition)
 
-    virtual bool Evaluate(Entity agent) const override;
-    virtual TEString GetConditionType() const override { return "STTimerCondition"; }
-    virtual TERef<IStateCondition> Clone() const override { return CreateRef<STTimerCondition>(*this); }
+    TE_PROPERTY(DisplayName = "Required Duration", ClampMin = 0.0)
+    float RequiredDuration = 1.0f;
 };
 
 // 6. TScript condition
-class TE_API STTScriptCondition : public IStateCondition
+TE_STRUCT()
+struct TE_API STTScriptCondition
 {
-public:
-    TEString FunctionName = "can_transition";
+    GENERATED_BODY(STTScriptCondition)
 
-    virtual bool Evaluate(Entity agent) const override;
-    virtual TEString GetConditionType() const override { return "STTScriptCondition"; }
-    virtual TERef<IStateCondition> Clone() const override { return CreateRef<STTScriptCondition>(*this); }
+    TE_PROPERTY(DisplayName = "Function Name")
+    TEString FunctionName = "can_transition";
 };
 
 TE_API TEArray<TEString> GetRegisteredStateConditionTypes();
-TE_API TERef<IStateCondition> CreateStateConditionByType(const TEString &typeName);
+TE_API StateTreeConditionInstance CreateStateConditionByType(const TEString &typeName);

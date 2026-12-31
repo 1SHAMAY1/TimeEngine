@@ -5,7 +5,7 @@
 #include "MathUtils.hpp"
 #include "Renderer2D.hpp"
 
-TE_CLASS(Component, DisplayName = "Capsule Collider Component", Category = "Physics & Collisions")
+TE_CLASS(Component, DisplayName = "Capsule Collider Component", Category = "Physics")
 class TE_API CapsuleColliderComponent
 {
 public:

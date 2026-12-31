@@ -1,7 +1,6 @@
 #pragma once
 
 #include "PreRequisites.h"
-#include "ISavable.hpp"
 #include "EntityManager.hpp"
 #include "ECS/SystemScheduler.hpp"
 #include "ECS/RenderWorld.hpp"
@@ -14,7 +13,7 @@ class NetworkManager;
 // Pure-ECS runtime Scene world (decoupled from OOP Asset base).
 // Tracked in AssetWorld ECS chunks via AssetPayloadRef<Scene>.
 TE_CLASS()
-class TE_API Scene : public ISavable, public TEEnableSharedFromThis<Scene>
+class TE_API Scene : public TEEnableSharedFromThis<Scene>
 {
 public:
     GENERATED_BODY(Scene)
@@ -34,14 +33,12 @@ public:
     const TEString &GetAssetPath() const { return m_AssetPath; }
     void SetAssetPath(const TEString &path) { m_AssetPath = path; }
 
-    // ISavable Overrides
-    virtual TEString GetSavableID() const override { return "ActiveScene"; }
-    virtual TEString GetSavableDisplayName() const override { return m_Name.empty() ? "Untitled Scene" : m_Name; }
-    virtual TEString GetSavableType() const override { return "Scene"; }
-    virtual TEString GetSavablePath() const override { return m_AssetPath; }
-    virtual bool IsDirty() const override { return m_IsDirty; }
-    virtual void MarkDirty(bool dirty = true) override;
-    virtual bool Save() override;
+    // Dirty / Save state (registered into EditorWorld as an EditorSavableComponent)
+    TEString GetDisplayName() const { return m_Name.empty() ? "Untitled Scene" : m_Name; }
+    bool IsDirty() const { return m_IsDirty; }
+    void MarkDirty(bool dirty = true);
+    bool Save();
+    void RegisterAsSavable();
 
     static void CreateDefaultOnDisk(const TEString &path);
 

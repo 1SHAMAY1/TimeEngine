@@ -6,7 +6,7 @@
 #include "Renderer2D.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Box Component", Category = "Shapes")
+TE_CLASS(Component, DisplayName = "Box Component", Category = "Shapes", IconKey = "SpriteTools/RectIcon")
 class BoxComponent
 {
 public:

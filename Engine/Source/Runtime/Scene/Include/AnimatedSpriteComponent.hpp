@@ -15,7 +15,7 @@ struct AnimationClip
     bool PingPong = false;
 };
 
-TE_CLASS(Component, DisplayName = "Animated Sprite Component", Category = "2D Rendering")
+TE_CLASS(Component, DisplayName = "Animated Sprite Component", Category = "2D Rendering", IconKey = "Assets/2D/SpriteSheetIcon")
 class TE_API AnimatedSpriteComponent
 {
 public:

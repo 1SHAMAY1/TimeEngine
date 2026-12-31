@@ -11,7 +11,7 @@ enum class ERigidBodyType2D : uint8_t
     Dynamic = 2
 };
 
-TE_CLASS(Component, DisplayName = "RigidBody 2D Component", Category = "Physics & Collisions")
+TE_CLASS(Component, DisplayName = "RigidBody 2D Component", Category = "Physics")
 class TE_API RigidBody2DComponent
 {
 public:

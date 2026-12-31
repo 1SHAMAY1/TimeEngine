@@ -2,7 +2,7 @@
 #include "PhysicsWorld.hpp"
 #include "ComponentRegistry.hpp"
 
-TE_CLASS(Component, DisplayName = "RigidBody 3D Component", Category = "Physics & Collisions")
+TE_CLASS(Component, DisplayName = "RigidBody 3D Component", Category = "Physics")
 class RigidBodyComponent
 {
 public:

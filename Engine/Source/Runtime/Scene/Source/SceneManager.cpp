@@ -6,11 +6,17 @@
 #include "TScriptValue.hpp"
 #include "Log.h"
 
+static SceneManager *s_ActiveSceneManager = nullptr;
+
 SceneManager &SceneManager::Get()
 {
+    if (s_ActiveSceneManager)
+        return *s_ActiveSceneManager;
     static SceneManager instance;
     return instance;
 }
+
+void SceneManager::SetActiveInstance(SceneManager *instance) { s_ActiveSceneManager = instance; }
 
 TEResult<TERef<Scene>, TEString> SceneManager::LoadScene(const TEString &filepath, SceneLoadMode mode)
 {

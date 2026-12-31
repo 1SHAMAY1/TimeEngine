@@ -9,7 +9,7 @@ enum class ECameraSelectionMode
     None = 3
 };
 
-TE_CLASS(Component, DisplayName = "Player 2D", Category = "Gameplay & Managers")
+TE_CLASS(Component, DisplayName = "Player 2D", Category = "Gameplay", IconKey = "Assets/Gameplay/PlayerIcon")
 class TE_API Player2D
 {
 public:

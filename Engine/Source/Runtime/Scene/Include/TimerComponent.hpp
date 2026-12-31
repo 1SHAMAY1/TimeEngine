@@ -15,7 +15,7 @@ struct TimerEntry
     Timer::TimerRef Handle;
 };
 
-TE_CLASS(Component, DisplayName = "Timer Component", Category = "Utility")
+TE_CLASS(Component, DisplayName = "Timer Component", Category = "Utility", IconKey = "Graph/LatentClockIcon")
 class TE_API TimerComponent
 {
 public:

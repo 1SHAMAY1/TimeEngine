@@ -50,7 +50,7 @@ struct TilemapLayer
     TEMap<int64_t, TileChunk> Chunks;
 };
 
-TE_CLASS(Component, DisplayName = "Tilemap Component", Category = "2D Rendering")
+TE_CLASS(Component, DisplayName = "Tilemap Component", Category = "2D Rendering", IconKey = "Assets/2D/TileSetIcon")
 class TE_API TilemapComponent
 {
 public:

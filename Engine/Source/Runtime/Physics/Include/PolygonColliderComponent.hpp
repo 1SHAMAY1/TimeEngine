@@ -3,7 +3,7 @@
 #include "ComponentRegistry.hpp"
 #include "Renderer2D.hpp"
 
-TE_CLASS(Component, DisplayName = "Polygon Collider Component", Category = "Physics & Collisions")
+TE_CLASS(Component, DisplayName = "Polygon Collider Component", Category = "Physics", IconKey = "SpriteTools/PolygonIcon")
 class PolygonColliderComponent
 {
 public:

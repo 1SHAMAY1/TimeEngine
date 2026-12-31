@@ -4,7 +4,7 @@
 #include "ComponentRegistry.hpp"
 #include "GameplayUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Area 2D Component", Category = "Physics & Collisions")
+TE_CLASS(Component, DisplayName = "Area 2D Component", Category = "Physics")
 class TE_API Area2DComponent
 {
 public:

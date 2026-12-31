@@ -1,81 +1,82 @@
 #include "PreRequisites.h"
 #include "UIWidgetComponent.hpp"
 #include "UIAsset.hpp"
+#include "EntityManager.hpp"
+#include "UI/UIComponents.hpp"
 #include "Renderer2D.hpp"
 
-void UIWidgetComponent::OnAttach()
-{
-    if (!UIAssetPath.empty())
-    {
-        LoadFromUIAsset(UIAssetPath);
-    }
-}
+void UIWidgetComponent::OnAttach() {}
 
 void UIWidgetComponent::OnDetach()
 {
-    if (m_RootWidget && m_RootWidget->IsInViewport())
-    {
-        m_RootWidget->RemoveFromViewport();
-    }
+    m_SpawnedRootEntity = 0;
+    m_SpawnedAssetPath.Clear();
 }
 
-void UIWidgetComponent::Tick(float deltaTime)
-{
-    if (m_RootWidget && Visible)
-    {
-        m_RootWidget->OnUpdate(deltaTime);
-    }
-}
+void UIWidgetComponent::Tick(float deltaTime) { (void)deltaTime; }
 
 void UIWidgetComponent::OnPropertyChanged(const TEString &propertyName)
 {
     if (propertyName == "UIAssetPath")
     {
-        if (!UIAssetPath.empty())
-            LoadFromUIAsset(UIAssetPath);
-        else
-            m_RootWidget = nullptr;
-    }
-    else if (propertyName == "DrawSize" && m_RootWidget)
-    {
-        m_RootWidget->SetSize(DrawSize);
-    }
-    else if (propertyName == "Visible" && m_RootWidget)
-    {
-        m_RootWidget->SetVisible(Visible);
-    }
-    else if (propertyName == "Interactable" && m_RootWidget)
-    {
-        m_RootWidget->SetEnabled(Interactable);
+        m_SpawnedAssetPath.Clear();
     }
 }
 
-bool UIWidgetComponent::LoadFromUIAsset(const TEString &path)
+EntityID UIWidgetComponent::EnsureSpawned(EntityManager &em, EntityID ownerEntity)
 {
-    const bool wasInViewport = (m_RootWidget && m_RootWidget->IsInViewport());
-    const int prevZOrder = wasInViewport ? m_RootWidget->GetZOrder() : 0;
-    if (wasInViewport)
+    if (UIAssetPath.IsEmpty())
     {
-        m_RootWidget->RemoveFromViewport();
+        Despawn(em);
+        return 0;
     }
 
-    UIAsset asset;
-    if (asset.LoadFromFile(path))
+    if (m_SpawnedRootEntity != 0 && em.IsValid(m_SpawnedRootEntity) && m_SpawnedAssetPath == UIAssetPath)
     {
-        m_RootWidget = asset.InstantiateWidgetTree();
-        if (m_RootWidget)
-        {
-            m_RootWidget->SetSize(DrawSize);
-            m_RootWidget->SetVisible(Visible);
-            m_RootWidget->SetEnabled(Interactable);
-            if (wasInViewport)
-            {
-                m_RootWidget->AddToViewport(prevZOrder);
-            }
-        }
-        return true;
+        SyncRuntimeState(em);
+        return m_SpawnedRootEntity;
     }
-    return false;
+
+    Despawn(em);
+    m_SpawnedRootEntity = UIAsset::SpawnAssetIntoECS(em, UIAssetPath, ownerEntity);
+    if (m_SpawnedRootEntity != 0)
+    {
+        m_SpawnedAssetPath = UIAssetPath;
+        SyncRuntimeState(em);
+    }
+    return m_SpawnedRootEntity;
+}
+
+void UIWidgetComponent::Despawn(EntityManager &em)
+{
+    if (m_SpawnedRootEntity != 0)
+    {
+        UIAsset::DespawnFromECS(em, m_SpawnedRootEntity);
+        m_SpawnedRootEntity = 0;
+    }
+    m_SpawnedAssetPath.Clear();
+}
+
+void UIWidgetComponent::SyncRuntimeState(EntityManager &em)
+{
+    if (m_SpawnedRootEntity == 0 || !em.IsValid(m_SpawnedRootEntity))
+        return;
+
+    if (auto *rc = em.GetComponent<HUDRectComponent>(m_SpawnedRootEntity))
+    {
+        rc->Visible = Visible;
+        if (DrawSize.x > 0.0f && DrawSize.y > 0.0f && rc->AnchorMin.x == rc->AnchorMax.x &&
+            rc->AnchorMin.y == rc->AnchorMax.y)
+        {
+            rc->Size = DrawSize;
+        }
+    }
+    if (auto *cv = em.GetComponent<HUDCanvasComponent>(m_SpawnedRootEntity))
+    {
+        cv->Visible = Visible;
+        cv->Active = Visible;
+        cv->InputEnabled = Interactable;
+    }
 }
 
 void UIWidgetComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldModel,
@@ -85,8 +86,8 @@ void UIWidgetComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldMod
     if (!Visible || !renderer)
         return;
 
-    // Only draw a wireframe bounds indicator when no UIAsset widget tree is loaded.
-    if (m_RootWidget)
+    // Only draw a wireframe bounds indicator when no UIAsset ECS tree is spawned or assigned.
+    if (m_SpawnedRootEntity != 0 || !UIAssetPath.IsEmpty())
         return;
 
     const float kThickness = 0.03f;

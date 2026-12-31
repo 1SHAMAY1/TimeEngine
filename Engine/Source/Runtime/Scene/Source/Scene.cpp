@@ -10,7 +10,7 @@
 #include "SceneSerializer.hpp"
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
-#include "InputSystem.hpp"
+#include "InputRouting.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "ECS/Query.hpp"
 #include "ECS/SystemScheduler.hpp"
@@ -19,21 +19,58 @@
 #include "NetworkManager.hpp"
 
 #include "Project/Project.hpp"
-#include "EditorSaveManager.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "EditorUtils.hpp"
 #include "SweepLine2DComponent.hpp"
 #include "RigidBody2DComponent.hpp"
 #include "StaticBody2DComponent.hpp"
 #include "CharacterBody2DComponent.hpp"
 #include "Area2DComponent.hpp"
-#include "UIWidget.hpp"
 #include "UIWidgetComponent.hpp"
+#include "UI/UISystems.hpp"
 #include "Renderer2D.hpp"
 #include "PlayerCameraComponent.hpp"
 #include "AmbientLightComponent.hpp"
 #include "GameplayUtils.hpp"
 #include "TScriptAsset.hpp"
 #include "TScriptInstance.hpp"
+
+void Scene::RegisterAsSavable()
+{
+    try
+    {
+        TEWeakRef<Scene> weakSelf = weak_from_this();
+        if (weakSelf.expired())
+            return;
+        EditorSavableComponent sav;
+        sav.Id = "ActiveScene";
+        sav.DisplayName = GetDisplayName();
+        sav.Type = "Scene";
+        sav.Path = m_AssetPath;
+        sav.Dirty = m_IsDirty;
+        sav.IsDirtyFn = [weakSelf]() -> bool
+        {
+            if (auto s = weakSelf.lock())
+                return s->IsDirty();
+            return false;
+        };
+        sav.SetDirtyFn = [weakSelf](bool d)
+        {
+            if (auto s = weakSelf.lock())
+                s->m_IsDirty = d;
+        };
+        sav.SaveFn = [weakSelf]() -> bool
+        {
+            if (auto s = weakSelf.lock())
+                return s->Save();
+            return false;
+        };
+        EditorWorld::RegisterSavable(sav);
+    }
+    catch (...)
+    {
+    }
+}
 
 void Scene::MarkDirty(bool dirty)
 {
@@ -42,13 +79,7 @@ void Scene::MarkDirty(bool dirty)
     m_IsDirty = dirty;
     if (!dirty)
         return;
-    try
-    {
-        EditorSaveManager::RegisterSavable(shared_from_this());
-    }
-    catch (...)
-    {
-    }
+    RegisterAsSavable();
 }
 
 bool Scene::Save()
@@ -66,7 +97,7 @@ bool Scene::Save()
                                          if (serializer.Serialize(chosenPath))
                                          {
                                              self->MarkDirty(false);
-                                             EditorSaveManager::RegisterSavable(self);
+                                             self->RegisterAsSavable();
                                              TE_CORE_INFO("Scene saved to: {0}", chosenPath);
 
                                              if (Project::GetActive())
@@ -254,7 +285,6 @@ void Scene::OnRuntimeStart()
     m_IsRuntimeRunning = true;
     m_PhysicsWorld = CreateRef<PhysicsWorld>();
     m_SceneScriptInstance.reset();
-    UIWidget::ClearViewportWidgets();
 
     TEArray<EntityID> aliveEntities;
     aliveEntities.Reserve(m_EntityManager.GetAliveCount());
@@ -288,16 +318,9 @@ void Scene::OnRuntimeStart()
         }
 
         auto *uiWidgetComp = entity.GetComponent<UIWidgetComponent>();
-        if (uiWidgetComp && uiWidgetComp->Visible)
+        if (uiWidgetComp && uiWidgetComp->Visible && !uiWidgetComp->UIAssetPath.IsEmpty())
         {
-            if (!uiWidgetComp->GetWidget() && !uiWidgetComp->UIAssetPath.IsEmpty())
-            {
-                uiWidgetComp->LoadFromUIAsset(uiWidgetComp->UIAssetPath);
-            }
-            if (auto widget = uiWidgetComp->GetWidget())
-            {
-                widget->AddToViewport();
-            }
+            uiWidgetComp->EnsureSpawned(m_EntityManager, id);
         }
 
         // Initialize and dispatch ready to entity ScriptComponent
@@ -315,7 +338,7 @@ void Scene::OnRuntimeStart()
         if (tempScript.ASTValid)
         {
             m_SceneScriptInstance = CreateScope<TScriptInstance>();
-            m_SceneScriptInstance->Interpreter.LoadProgram(tempScript.CachedAST);
+            m_SceneScriptInstance->Interpreter.LoadProgram(tempScript.GetSharedAST());
             m_SceneScriptInstance->Interpreter.BindEntity(0, shared_from_this());
             m_SceneScriptInstance->DispatchReady();
         }
@@ -491,7 +514,15 @@ void Scene::OnRuntimeStop()
     }
 
     m_FixedTicker.Reset();
-    UIWidget::ClearViewportWidgets();
+    TEArray<EntityID> uiWidgetOwners;
+    ComponentQuery<UIWidgetComponent> uiWidgetQuery(m_EntityManager);
+    uiWidgetQuery.ForEach([&uiWidgetOwners](EntityID id, UIWidgetComponent &) { uiWidgetOwners.Add(id); });
+    for (size_t i = 0; i < uiWidgetOwners.Num(); ++i)
+    {
+        if (auto *wc = m_EntityManager.GetComponent<UIWidgetComponent>(uiWidgetOwners[i]))
+            wc->Despawn(m_EntityManager);
+    }
+    UISystemPipeline::ResetRuntimeState();
     m_PhysicsWorld.reset();
 }
 
@@ -503,7 +534,7 @@ void Scene::OnUpdateRuntime(float dt)
     // 1. Input Phase
     {
         TE_PROFILE_CATEGORY("ECS", "Phase::Input");
-        InputSystem::Get().Update(dt, &m_EntityManager);
+        InputRouting::UpdateMappings(dt, &m_EntityManager);
         m_SystemScheduler.ExecutePhase(ESystemPhase::Input, m_EntityManager, dt);
         TickerManager::Get().TickPhase(ETickPhase::Input, dt);
     }
@@ -543,7 +574,7 @@ void Scene::OnUpdateRuntime(float dt)
         {
             m_SceneScriptInstance->DispatchUpdate(dt);
         }
-        UIWidget::UpdateViewportWidgets(dt);
+        UISystemPipeline::Tick(*this, dt);
         TickerManager::Get().TickPhase(ETickPhase::PostLogic, dt);
     }
 }

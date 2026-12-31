@@ -4,7 +4,7 @@
 #include "FlipBookAnimation.hpp"
 #include "AnimationStateMachine2D.hpp"
 
-TE_CLASS(Component, DisplayName = "FlipBook Component", Category = "2D Rendering")
+TE_CLASS(Component, DisplayName = "FlipBook Component", Category = "2D Rendering", IconKey = "Assets/2D/FlipBookIcon")
 class TE_API FlipBookComponent
 {
 public:

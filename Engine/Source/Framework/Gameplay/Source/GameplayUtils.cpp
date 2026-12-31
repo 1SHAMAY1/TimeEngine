@@ -320,18 +320,12 @@ TScriptValue GameplayUtils::Cast(const TScriptValue &val, const TEString &target
     return val;
 }
 
-TERef<UIWidget> GameplayUtils::CreateWidget(const TEString &uiAssetPath)
+Entity GameplayUtils::SpawnUI(Scene &scene, const TEString &uiAssetPath)
 {
-    UIAsset asset;
-    if (asset.LoadFromFile(uiAssetPath))
-    {
-        return asset.InstantiateWidgetTree();
-    }
-    return nullptr;
+    const EntityID rootId = UIAsset::SpawnAssetIntoECS(scene.GetEntityManager(), uiAssetPath);
+    return rootId != 0 ? Entity(rootId, &scene.GetEntityManager()) : Entity();
 }
 
-namespace
-{
 static void DrawDebugSweepInternal(const TEVector2 &start, const TEVector2 &end, const TESpatialHitResult &hit,
                                    const TEColor &traceColor, const TEColor &hitColor)
 {
@@ -343,7 +337,6 @@ static void DrawDebugSweepInternal(const TEVector2 &start, const TEVector2 &end,
     (void)end;
     (void)hit;
 }
-} // namespace
 
 TESpatialHitResult GameplayUtils::SweepLine(const TEVector2 &start, const TEVector2 &end, Scene *scene, bool drawDebug,
                                             float debugDuration, const TEColor &traceColor, const TEColor &hitColor)

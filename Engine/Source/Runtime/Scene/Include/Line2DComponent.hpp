@@ -4,7 +4,7 @@
 #include "TEColor.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Line 2D Component", Category = "Shapes")
+TE_CLASS(Component, DisplayName = "Line 2D Component", Category = "Shapes", IconKey = "SpriteTools/LineIcon")
 class TE_API Line2DComponent
 {
 public:

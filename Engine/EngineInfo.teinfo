@@ -1,0 +1,12 @@
+Name: TimeEngine
+Description: Deterministic 2D/3D game engine with time manipulation
+Author: TimeEngine Team
+VersionMajor: 1
+VersionMinor: 0
+VersionPatch: 0
+Stage: dev
+MinProjectVersion: 1.0.0
+AssetFormatVersion: 1
+PluginAPIVersion: 1
+DefaultScriptLanguage: TScript
+SupportedBackends: DirectX11, Vulkan, OpenGL, OpenGLES, Metal

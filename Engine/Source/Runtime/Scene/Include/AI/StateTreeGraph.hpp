@@ -10,7 +10,7 @@ struct StateTransition
 {
     uint64_t FromStateID = 0;
     uint64_t ToStateID = 0;
-    TERef<IStateCondition> Condition = nullptr;
+    StateTreeConditionInstance Condition;
 };
 
 class TE_API StateNode
@@ -23,14 +23,14 @@ public:
     TEString StateName = "State";
     TEVector2 Position = {0.0f, 0.0f};
     uint64_t ParentStateID = 0;
-    TEArray<TERef<IStateTask>> EnterTasks;
-    TEArray<TERef<IStateTask>> TickTasks;
-    TEArray<TERef<IStateTask>> ExitTasks;
-    TEArray<TERef<IStateCondition>> TransitionConditions;
+    TEArray<StateTreeTaskInstance> EnterTasks;
+    TEArray<StateTreeTaskInstance> TickTasks;
+    TEArray<StateTreeTaskInstance> ExitTasks;
+    TEArray<StateTreeConditionInstance> TransitionConditions;
 
-    void AddEnterTask(TERef<IStateTask> task) { EnterTasks.Add(task); }
-    void AddTickTask(TERef<IStateTask> task) { TickTasks.Add(task); }
-    void AddExitTask(TERef<IStateTask> task) { ExitTasks.Add(task); }
+    void AddEnterTask(StateTreeTaskInstance task) { EnterTasks.Add(TEMove(task)); }
+    void AddTickTask(StateTreeTaskInstance task) { TickTasks.Add(TEMove(task)); }
+    void AddExitTask(StateTreeTaskInstance task) { ExitTasks.Add(TEMove(task)); }
 };
 
 class TE_API StateTreeGraph
@@ -45,6 +45,7 @@ public:
     TEArray<StateTransition> Transitions;
 
     void Clear();
+    TERef<StateTreeGraph> Clone() const;
 
     TERef<StateNode> GetInitialState() const;
     TERef<StateNode> FindStateByID(uint64_t id) const;
@@ -53,7 +54,8 @@ public:
     TERef<StateNode> CreateState(const TEString &name, const TEVector2 &pos);
     TERef<StateNode> CreateRootNode(const TEVector2 &pos);
 
-    bool ConnectStates(uint64_t fromStateNodeId, uint64_t toStateNodeId, TERef<IStateCondition> condition = nullptr);
+    bool ConnectStates(uint64_t fromStateNodeId, uint64_t toStateNodeId,
+                       StateTreeConditionInstance condition = StateTreeConditionInstance{});
 
 private:
     uint64_t m_NextID = 1;

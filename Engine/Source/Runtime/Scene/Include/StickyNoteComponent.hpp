@@ -16,7 +16,7 @@ enum class EStickyNoteColor
     Custom = 5
 };
 
-TE_CLASS(Component, DisplayName = "Sticky Note Component", Category = "Editor Tools")
+TE_CLASS(Component, DisplayName = "Sticky Note Component", Category = "Editor Tools", IconKey = "Graph/NoteNodeIcon")
 class TE_API StickyNoteComponent
 {
 public:
