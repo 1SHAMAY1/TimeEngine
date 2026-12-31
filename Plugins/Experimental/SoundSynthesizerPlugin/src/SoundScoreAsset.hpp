@@ -27,6 +27,20 @@ public:
     SoundScoreEngine &GetScoreEngine() { return m_ScoreEngine; }
     const SoundScoreEngine &GetScoreEngine() const { return m_ScoreEngine; }
 
+    bool LoadFromFile(const TEString &path)
+    {
+        if (!m_ScoreEngine.LoadFromFile(path))
+            return false;
+        if (!m_ScoreEngine.Config.Name.IsEmpty())
+            m_Name = m_ScoreEngine.Config.Name;
+        return true;
+    }
+
+    bool SaveToFile(const TEString &path) const
+    {
+        return m_ScoreEngine.SaveToFile(path);
+    }
+
     TEString m_Name = "NewSoundScore";
 
 private:

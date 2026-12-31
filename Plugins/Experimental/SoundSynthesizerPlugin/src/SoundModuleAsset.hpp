@@ -24,6 +24,34 @@ public:
         return s_Desc;
     }
 
+    bool LoadFromFile(const TEString &path)
+    {
+        if (!TEFileSystem::Exists(path))
+            return false;
+        bool inScript = false;
+        TEString scriptAccum;
+        TEFileSystem::ForEachLine(path,
+                                  [&](const TEString &rawLine) -> bool
+                                  {
+                                      if (inScript)
+                                      {
+                                          scriptAccum += rawLine + "\n";
+                                          return true;
+                                      }
+                                      TEString line = rawLine.Trim();
+                                      if (line == "---TSCRIPT---")
+                                      {
+                                          inScript = true;
+                                          return true;
+                                      }
+                                      if (line.StartsWith("SoundModule:"))
+                                          m_Name = line.Mid(12).Trim();
+                                      return true;
+                                  });
+        m_TScriptCode = scriptAccum;
+        return true;
+    }
+
     bool SaveToFile(const TEString &path)
     {
         return TEFileSystem::WriteAllText(path, "SoundModule: " + m_Name + "\n---TSCRIPT---\n" + m_TScriptCode);

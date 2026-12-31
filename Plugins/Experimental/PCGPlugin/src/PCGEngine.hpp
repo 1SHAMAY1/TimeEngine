@@ -3,7 +3,8 @@
 #include "PCGTypes.hpp"
 
 // ============================================================================
-// PCGPlugin — Deterministic PRNG/Noise, Point Cloud, Grid Auto-Tiler & Engine
+// PCGPlugin — Deterministic PRNG/Noise, Point Cloud, Grid Auto-Tiler,
+// TEPath2D Geometry & Data-Driven PCG Engine
 // ============================================================================
 
 struct PCGNoise
@@ -31,7 +32,7 @@ public:
     {
         if (index >= m_Points.Size())
             return;
-        size_t last = m_Points.Size() - 1;
+        const size_t last = m_Points.Size() - 1;
         if (index != last)
             m_Points[index] = m_Points[last];
         m_Points.PopBack();
@@ -51,8 +52,8 @@ public:
     int32 GetHeight() const { return m_Height; }
     bool IsValid(int32 x, int32 y) const { return x >= 0 && y >= 0 && x < m_Width && y < m_Height; }
 
-    PCGCell &At(int32 x, int32 y) { return m_Cells[static_cast<size_t>(y * m_Width + x)]; }
-    const PCGCell &At(int32 x, int32 y) const { return m_Cells[static_cast<size_t>(y * m_Width + x)]; }
+    PCGCell &At(int32 x, int32 y) { return m_Cells[TECast<size_t>(y * m_Width + x)]; }
+    const PCGCell &At(int32 x, int32 y) const { return m_Cells[TECast<size_t>(y * m_Width + x)]; }
 
     const TEArray<PCGCell> &GetCells() const { return m_Cells; }
 
@@ -62,7 +63,7 @@ public:
     // Automatically bridges elevation steps (h -> h+1) with Stair cells
     int32 PlaceStairsBetweenElevations(uint32 seed, int32 maxStairs = 8);
 
-    // Populates sensible default top-down or side-scroller auto-tile rules if none are specified
+    // Explicit opt-in preset builders (NEVER auto-injected silently by PCGEngine)
     static TEArray<PCGAutoTileRule> CreateDefaultTopDownRules();
     static TEArray<PCGAutoTileRule> CreateDefaultSideScrollerRules();
 
@@ -110,11 +111,12 @@ struct PCGExecutionResult
     PCGPointData Points;
     PCGGridLayer Grid;
     TEArray<PCGRoomDef> Rooms;
-    PCGTextureMask NoiseTexture; // Generated procedural noise texture mask (0..1)
+    TEArray<TEPath2D> Paths;     // User InputPaths + generated spine/road/branch paths
+    PCGTextureMask NoiseTexture; // Procedural noise mask or loaded image alpha mask (0..1)
     float64 ElapsedMs = 0.0;
 };
 
-// Extensible Mode Registry: allows C++ & plugins to register any custom PCG mode without hardcoded enums
+// Extensible Mode Registry: allows C++ & plugins to register any custom PCG mode
 using PCGModeFunc = void (*)(const PCGAssetConfig &cfg, PCGExecutionResult &out);
 
 class PCGModeRegistry
@@ -139,21 +141,45 @@ public:
     static void PoissonDisk(const PCGAssetConfig &cfg, PCGPointData &outPoints);
 
     static void GenerateOpenWorldChunk(const PCGAssetConfig &cfg, int32 chunkX, int32 chunkY, PCGExecutionResult &out);
+    static void GenerateOpenWorldWithSpine(const PCGAssetConfig &cfg, int32 chunkX, int32 chunkY,
+                                           PCGExecutionResult &out);
     static void GenerateLinearLevel(const PCGAssetConfig &cfg, PCGExecutionResult &out);
     static void GenerateSideScroller(const PCGAssetConfig &cfg, PCGExecutionResult &out);
 
-    // Procedural Noise Texture & Alpha Texture Mask generation/filtering
+    // Procedural Noise Texture & Real Image Alpha Mask Loading / Filtering
     static void GenerateNoiseTexture(const PCGAssetConfig &cfg, int32 width, int32 height, PCGTextureMask &outMask);
+    static bool LoadAlphaMaskFromTexture(const TEString &texturePath, const TEString &ownerAssetPath,
+                                         PCGTextureMask &outMask);
     static void FilterByAlphaMask(PCGPointData &points, const PCGTextureMask &mask, const TEVector2 &boundsMin,
                                   const TEVector2 &boundsMax, float32 threshold = 0.25f);
 
     static void FilterByNoise(PCGPointData &points, uint32 seed, float32 frequency, int32 octaves, float32 threshold);
+    static void FilterPointsByGrid(PCGPointData &points, const PCGGridLayer &grid, const TEVector2 &boundsMin,
+                                   const TEVector2 &boundsMax, uint32 disallowedFlags);
+
+    // Region & TEPath2D operations
     static void ExcludeCircleRegion(PCGPointData &points, const TEVector2 &center, float32 radius);
+    static void ExcludeRegion(PCGPointData &points, const PCGRegionDef &region);
+    static void ExcludeAlongPath(PCGPointData &points, const TEPath2D &path, float32 extraMargin = 0.0f);
+    static void StampPathOntoGrid(PCGGridLayer &grid, const TEPath2D &path, const TEVector2 &boundsMin,
+                                  const TEVector2 &boundsMax, int32 cellType, uint32 setFlags,
+                                  float32 widthOverride = 0.0f);
+    static void ScatterAlongPath(PCGPointData &points, const TEPath2D &path, float32 spacing, float32 lateralOffset,
+                                 uint32 seed, const TEString &tag);
+
+    // Biome classification
+    static int32 ClassifyBiome(float32 elevationNoise, float32 moistureNoise, bool useMoisture,
+                               const TEArray<PCGBiomeDef> &biomes);
     static void AssignBiomes(PCGPointData &points, uint32 seed, float32 frequency, const TEArray<PCGBiomeDef> &biomes);
+    static void AssignPointBiomesFromGrid(PCGPointData &points, const PCGGridLayer &grid, const TEVector2 &boundsMin,
+                                          const TEVector2 &boundsMax, const TEArray<PCGBiomeDef> &biomes);
 
-    static void Execute(const PCGAssetConfig &cfg, PCGExecutionResult &out);
+    static void Execute(const PCGAssetConfig &cfg, PCGExecutionResult &out, const TEString &ownerAssetPath = "");
 
-    // Native .teasset Key: Value + ---TSCRIPT--- serializer
+    // Shared path resolution (direct, owner-relative, Resources/, Project Assets/)
+    static TEString ResolveAssetPath(const TEString &assetPath, const TEString &ownerAssetPath = "");
+
+    // Native .teasset Key: Value + ---TSCRIPT--- serializer (full round-trip)
     static bool SaveAssetToFile(const PCGAssetConfig &cfg, const TEString &path);
     static bool LoadAssetFromFile(const TEString &path, PCGAssetConfig &outCfg);
 };

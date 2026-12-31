@@ -49,6 +49,19 @@ static AssetTypeDescriptor MakeSoundSynthDescriptor()
 #if !defined(TE_DIST)
     desc.DefaultHoverDescription = "Polyphonic Stereo Synthesizer Instrument Asset (.teasset)";
 #endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<SoundSynthAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<SoundSynthAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<SoundSynthAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
     desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
     {
         auto asset = CreateRef<SoundSynthAsset>();
@@ -68,6 +81,19 @@ static AssetTypeDescriptor MakeSoundScoreDescriptor()
 #if !defined(TE_DIST)
     desc.DefaultHoverDescription = "Multi-Track Musical Score Asset (.teasset)";
 #endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<SoundScoreAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<SoundScoreAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<SoundScoreAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
     desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
     {
         auto asset = CreateRef<SoundScoreAsset>();
@@ -87,6 +113,14 @@ static AssetTypeDescriptor MakeSoundModuleDescriptor()
 #if !defined(TE_DIST)
     desc.DefaultHoverDescription = "Reusable TScript DSP / Music Module Asset (.teasset)";
 #endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<SoundModuleAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<SoundModuleAsset>(h, asset);
+        return true;
+    };
     desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
     {
         auto asset = w.GetPayloadRef<SoundModuleAsset>(h);
@@ -111,6 +145,20 @@ static AssetTypeDescriptor MakeSoundParamCollectionDescriptor()
 #if !defined(TE_DIST)
     desc.DefaultHoverDescription = "Shared Audio Parameters & Triggers (.teasset)";
 #endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<SoundParamCollectionAsset>();
+        if (!asset->GetCollection().LoadFromFile(path))
+            return false;
+        asset->SetName(asset->GetCollection().Name);
+        w.SetPayloadRef<SoundParamCollectionAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<SoundParamCollectionAsset>(h);
+        return asset && asset->GetCollection().SaveToFile(path);
+    };
     desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
     {
         auto asset = CreateRef<SoundParamCollectionAsset>();
@@ -271,4 +319,93 @@ TE_TEST_CASE(SoundSynth, ParamCollection_TypedRoundTripAndDataAssetParity)
     TE_CHECK_EQ(da.GetString("ZoneTag", ""), TEString("Cavern"));
 
     TEFileSystem::Remove(path);
+}
+
+TE_TEST_CASE(SoundScore, DeclarativeLoadSaveAndRenderNonSilent)
+{
+    const TEString path = "Artifacts/Intermediate/Test_DeclarativeScore.teasset";
+    SoundScoreEngine src;
+    src.Config.Name = "DeclarativeTest";
+    src.Config.BPM = 120.0f;
+    src.Config.TimeSigNumerator = 3;
+    src.Config.TimeSigDenominator = 4;
+    src.Config.MusicalKey = "A Minor";
+    src.Config.DurationBeats = 4.0f;
+    src.Config.QualityTier = ESynthQualityTier::Low;
+
+    SoundTrackConfig track;
+    track.TrackName = "Lead";
+    track.InstrumentAssetPath = "Samples/SampleShowcase/TScript/Assets/Audio/Synth/Inst_CinematicBrass.teasset";
+    track.Gain = 0.9f;
+    src.AddTrack(track);
+    src.AddNote("Lead", "A3", 0.0f, 1.5f, 0.9f);
+    TEArray<TEString> chord;
+    chord.Add("C4");
+    chord.Add("E4");
+    src.AddChord("Lead", chord, 1.5f, 2.0f, 0.8f);
+    src.AddAutomation("Lead", "FilterCutoff", 0.0f, 3.5f, 500.0f, 3600.0f);
+
+    TE_CHECK(src.SaveToFile(path));
+
+    SoundScoreEngine dst;
+    dst.Config.QualityTier = ESynthQualityTier::Low;
+    TE_CHECK(dst.LoadFromFile(path));
+    TE_CHECK_EQ(dst.Config.TimeSigNumerator, 3);
+    TE_CHECK_EQ(dst.Config.TimeSigDenominator, 4);
+    TE_CHECK_EQ(dst.Config.Events.Size(), 3u);
+    TE_CHECK_EQ(dst.Config.Automations.Size(), 1u);
+
+    TEArray<float32> stereo;
+    uint32 sr = 0;
+    TE_CHECK(dst.RenderScoreStereo(stereo, sr));
+    float32 peak = 0.0f;
+    for (size_t i = 0; i < stereo.Size(); ++i)
+    {
+        float32 a = fabsf(stereo[i]);
+        if (a > peak)
+            peak = a;
+        TE_CHECK(a <= 1.001f);
+    }
+    TE_CHECK(peak > 0.01f);
+
+    TEFileSystem::Remove(path);
+}
+
+TE_TEST_CASE(SoundSynth, Descriptors_LoadAndSaveRoundTrip)
+{
+    const TEString synthPath = "Artifacts/Intermediate/Test_DescSynth.teasset";
+    const TEString scorePath = "Artifacts/Intermediate/Test_DescScore.teasset";
+    const TEString modPath = "Artifacts/Intermediate/Test_DescMod.teasset";
+    const TEString spcPath = "Artifacts/Intermediate/Test_DescSPC.teasset";
+
+    AssetWorld w;
+    const AssetTypeDescriptor *synthDesc = AssetTypeRegistry::Get().FindByName("SoundSynth");
+    const AssetTypeDescriptor *scoreDesc = AssetTypeRegistry::Get().FindByName("SoundScore");
+    const AssetTypeDescriptor *modDesc = AssetTypeRegistry::Get().FindByName("SoundModule");
+    const AssetTypeDescriptor *spcDesc = AssetTypeRegistry::Get().FindByName("SoundParamCollection");
+
+    TE_CHECK(synthDesc && synthDesc->LoadFn && synthDesc->SaveFn);
+    TE_CHECK(scoreDesc && scoreDesc->LoadFn && scoreDesc->SaveFn);
+    TE_CHECK(modDesc && modDesc->LoadFn && modDesc->SaveFn);
+    TE_CHECK(spcDesc && spcDesc->LoadFn && spcDesc->SaveFn);
+
+    AssetHandle nextHandle = 1;
+    auto roundTrip = [&](const AssetTypeDescriptor *d, const TEString &p, const TEString &name)
+    {
+        if (!d || !d->CreateDefaultFn || !d->SaveFn || !d->LoadFn)
+            return;
+        AssetHandle h1 = nextHandle++;
+        AssetHandle h2 = nextHandle++;
+        w.CreateAssetEntity(h1, d->TypeID, d->TypeName, name, p);
+        w.CreateAssetEntity(h2, d->TypeID, d->TypeName, name, p);
+        TE_CHECK(d->CreateDefaultFn(w, h1, name));
+        TE_CHECK(d->SaveFn(w, h1, p));
+        TE_CHECK(d->LoadFn(w, h2, p));
+        TEFileSystem::Remove(p);
+    };
+
+    roundTrip(synthDesc, synthPath, "DescSynth");
+    roundTrip(scoreDesc, scorePath, "DescScore");
+    roundTrip(modDesc, modPath, "DescMod");
+    roundTrip(spcDesc, spcPath, "DescSPC");
 }

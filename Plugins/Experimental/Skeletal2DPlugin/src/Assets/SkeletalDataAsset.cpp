@@ -543,7 +543,7 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
     else if (const auto *nameVLegacy = root.Get("Name"))
         m_Name = nameVLegacy->AsString("NewSkeleton");
 
-    // 1. Bones (supports v2.0, v1.0, and legacy capitalized keys)
+    // 1. Bones (supports v1.0 and legacy capitalized keys)
     const MiniJsonValue *bonesArr = root.Get("bones");
     if (!bonesArr)
         bonesArr = root.Get("Bones");
@@ -859,7 +859,7 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
     }
 
     m_Hierarchy.CalculateBindPoseMatrices();
-    TE_CORE_INFO("[SkeletalDataAsset] Loaded v2.0 skeleton '{0}' ({1} bones, {2} IK, {3} sockets, {4} clips) from {5}",
+    TE_CORE_INFO("[SkeletalDataAsset] Loaded v1.0 skeleton '{0}' ({1} bones, {2} IK, {3} sockets, {4} clips) from {5}",
                  m_Name.c_str(), TECast<int>(m_Hierarchy.GetBoneCount()), TECast<int>(m_IKConstraints.Num()),
                  TECast<int>(m_Sockets.Num()), TECast<int>(m_Animations.size()), path.c_str());
     return true;
@@ -1090,7 +1090,7 @@ bool SkeletalDataAsset::SaveToFile(const TEString &path)
     }
 
     m_SourcePath = path;
-    TE_CORE_INFO("[SkeletalDataAsset] Saved v2.0 skeleton to {0}", path.c_str());
+    TE_CORE_INFO("[SkeletalDataAsset] Saved v1.0 skeleton to {0}", path.c_str());
     return true;
 }
 

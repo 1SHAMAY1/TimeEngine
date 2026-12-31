@@ -1,8 +1,10 @@
 #include "PreRequisites.h"
+#include "Audio/AudioEngine.hpp"
 #include "Editor/ECS/EditorWorld.hpp"
 #include "Editor/Traits/AssetEditorTraits.hpp"
 #include "Editor/Traits/DualViewTrait.hpp"
 #include "EngineTypes/TEMap.hpp"
+#include "MathUtils.hpp"
 #include "SoundModuleAsset.hpp"
 #include "SoundParamCollectionAsset.hpp"
 #include "SoundScoreAsset.hpp"
@@ -17,12 +19,16 @@ struct SoundSynthTabState
     int32 Octave = 3;
     int32 LastMidiNote = 48;
     bool IsAuditioning = false;
+    float32 FrameAccumulatorSec = 0.0f;
 };
 
 struct SoundScoreTabState
 {
     SoundScoreEngine Score;
     TEString LoadedPath;
+    TEArray<float32> RenderedStereo;
+    uint32 RenderedSampleRate = 44100;
+    size_t PlaybackFrameCursor = 0;
     float32 PlayheadBeat = 0.0f;
     bool IsPlaying = false;
 };
@@ -120,14 +126,19 @@ static void SoundSynthOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabSta
     TimeGUI::BeginRow(6.0f);
     if (TimeGUI::Button("Play Note"))
     {
+        if (!AudioEngine::IsInitialized())
+            AudioEngine::Initialize();
         ss.Engine.NoteOn(ss.LastMidiNote, 0.9f);
         ss.IsAuditioning = true;
+        ss.FrameAccumulatorSec = 0.0f;
         ss.Engine.RenderStereoInterleaved(ss.ScopeBuffer, 512);
+        AudioEngine::SubmitPCMFramesForBus(ss.ScopeBuffer.Data(), 512, ss.Engine.GetSampleRate(), 2, "SFX");
     }
     if (TimeGUI::Button("Stop"))
     {
         ss.Engine.AllNotesOff();
         ss.IsAuditioning = false;
+        AudioEngine::StopBus("SFX");
     }
     if (TimeGUI::Button("Bake .WAV"))
     {
@@ -143,7 +154,23 @@ static void SoundSynthOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabSta
     TimeGUI::EndRow();
 
     if (ss.IsAuditioning)
-        ss.Engine.RenderStereoInterleaved(ss.ScopeBuffer, 512);
+    {
+        const uint32 sr = ss.Engine.GetSampleRate();
+        ss.FrameAccumulatorSec += Clamp(TimeGUI::GetDeltaTime(), 0.0f, 0.1f);
+        uint32 framesToRender = static_cast<uint32>(ss.FrameAccumulatorSec * static_cast<float32>(sr));
+        if (framesToRender >= 256)
+        {
+            if (framesToRender > 4096)
+                framesToRender = 4096;
+            ss.FrameAccumulatorSec = 0.0f;
+            if (ss.ScopeBuffer.Size() < static_cast<size_t>(framesToRender) * 2)
+                ss.ScopeBuffer.Resize(static_cast<size_t>(framesToRender) * 2);
+            ss.Engine.RenderStereoInterleaved(ss.ScopeBuffer, framesToRender);
+            AudioEngine::SubmitPCMFramesForBus(ss.ScopeBuffer.Data(), framesToRender, sr, 2, "SFX");
+            if (ss.Engine.GetActiveVoiceCount() == 0)
+                ss.IsAuditioning = false;
+        }
+    }
 
     TEVector2 avail = TimeGUI::GetAvailableRegion();
     float32 scopeW = avail.x > 100.0f ? avail.x : 300.0f;
@@ -199,10 +226,14 @@ static void SoundSynthOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabSta
     {
         if (TimeGUI::Button(kNoteLabels[i], TEVector2(keyW, 24.0f)))
         {
+            if (!AudioEngine::IsInitialized())
+                AudioEngine::Initialize();
             ss.LastMidiNote = (ss.Octave + 1) * 12 + i;
             ss.Engine.NoteOn(ss.LastMidiNote, 0.9f);
             ss.IsAuditioning = true;
+            ss.FrameAccumulatorSec = 0.0f;
             ss.Engine.RenderStereoInterleaved(ss.ScopeBuffer, 512);
+            AudioEngine::SubmitPCMFramesForBus(ss.ScopeBuffer.Data(), 512, ss.Engine.GetSampleRate(), 2, "SFX");
         }
     }
     TimeGUI::EndRow();
@@ -256,9 +287,14 @@ static TEString CreateSoundScoreDefaultTemplate(const TEString &name)
            "BPM: 72.0\n"
            "TimeSignature: 4/4\n"
            "Key: A Minor\n"
-           "DurationBeats: 32.0\n"
-           "Track: Brass | Resources/Assets/Audio/Synth/Inst_CinematicBrass.teasset | 0.90 | 0.0 | 0.55\n"
-           "Track: Organ | Resources/Assets/Audio/Synth/Inst_CathedralOrgan.teasset | 0.80 | -0.1 | 0.65\n"
+           "DurationBeats: 16.0\n"
+           "Track: Brass | Samples/SampleShowcase/TScript/Assets/Audio/Synth/Inst_CinematicBrass.teasset | "
+           "0.90 | 0.0 | 0.55\n"
+           "Track: Organ | Samples/SampleShowcase/TScript/Assets/Audio/Synth/Inst_CathedralOrgan.teasset | "
+           "0.80 | -0.1 | 0.65\n"
+           "Note: Organ | A3 | 0.0 | 4.0 | 0.75\n"
+           "Chord: Brass | A2,E3,A3 | 4.0 | 8.0 | 0.85\n"
+           "Automation: Brass | FilterCutoff | 4.0 | 12.0 | 600.0 | 3800.0\n"
            "---TSCRIPT---\n"
            "on_ready() {\n"
            "    // Compose grand multi-track cinematic music here\n"
@@ -271,11 +307,31 @@ static void SoundScoreOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabSta
     SoundScoreTabState &sc = EnsureSoundScoreLoaded(tab);
     TimeGUI::BeginRow(6.0f);
     if (TimeGUI::Button(sc.IsPlaying ? "Pause Score" : "Play Score"))
-        sc.IsPlaying = !sc.IsPlaying;
+    {
+        if (!sc.IsPlaying)
+        {
+            if (!AudioEngine::IsInitialized())
+                AudioEngine::Initialize();
+            if (sc.RenderedStereo.IsEmpty() || sc.PlaybackFrameCursor >= (sc.RenderedStereo.Size() / 2))
+            {
+                sc.RenderedStereo.Clear();
+                sc.PlaybackFrameCursor = 0;
+                sc.PlayheadBeat = 0.0f;
+                sc.Score.RenderScoreStereo(sc.RenderedStereo, sc.RenderedSampleRate);
+            }
+            sc.IsPlaying = !sc.RenderedStereo.IsEmpty();
+        }
+        else
+        {
+            sc.IsPlaying = false;
+        }
+    }
     if (TimeGUI::Button("Stop"))
     {
         sc.IsPlaying = false;
         sc.PlayheadBeat = 0.0f;
+        sc.PlaybackFrameCursor = 0;
+        AudioEngine::StopBus("Music");
     }
     if (TimeGUI::Button("Bake Stereo .WAV"))
     {
@@ -283,8 +339,36 @@ static void SoundScoreOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabSta
             sc.Score.BakeScoreToWav(tab.AssetPath + ".wav");
     }
     TimeGUI::EndRow();
-    TimeGUI::Text(TEString::Format("BPM: %.1f | Key: %s | Tracks: %d", sc.Score.Config.BPM,
-                                   sc.Score.Config.MusicalKey.c_str(), static_cast<int32>(sc.Score.Config.Tracks.Size())));
+
+    if (sc.IsPlaying && !sc.RenderedStereo.IsEmpty())
+    {
+        const size_t totalFrames = sc.RenderedStereo.Size() / 2;
+        const float32 dt = Clamp(TimeGUI::GetDeltaTime(), 0.0f, 0.1f);
+        uint32 chunkFrames = static_cast<uint32>(dt * static_cast<float32>(sc.RenderedSampleRate));
+        if (chunkFrames > 0 && sc.PlaybackFrameCursor < totalFrames)
+        {
+            size_t remaining = totalFrames - sc.PlaybackFrameCursor;
+            if (chunkFrames > remaining)
+                chunkFrames = static_cast<uint32>(remaining);
+            AudioEngine::SubmitPCMFramesForBus(sc.RenderedStereo.Data() + sc.PlaybackFrameCursor * 2, chunkFrames,
+                                               sc.RenderedSampleRate, 2, "Music");
+            sc.PlaybackFrameCursor += chunkFrames;
+            float32 elapsedSec = static_cast<float32>(sc.PlaybackFrameCursor) /
+                                 static_cast<float32>(Max(1u, sc.RenderedSampleRate));
+            sc.PlayheadBeat = elapsedSec * (sc.Score.Config.BPM / 60.0f);
+        }
+        if (sc.PlaybackFrameCursor >= totalFrames)
+        {
+            sc.IsPlaying = false;
+            sc.PlaybackFrameCursor = 0;
+        }
+    }
+
+    TimeGUI::Text(TEString::Format("BPM: %.1f | Key: %s | Beat: %.1f / %.1f | Tracks: %d | Events: %d | Auto: %d",
+                                   sc.Score.Config.BPM, sc.Score.Config.MusicalKey.c_str(), sc.PlayheadBeat,
+                                   sc.Score.Config.DurationBeats, static_cast<int32>(sc.Score.Config.Tracks.Size()),
+                                   static_cast<int32>(sc.Score.Config.Events.Size()),
+                                   static_cast<int32>(sc.Score.Config.Automations.Size())));
 }
 
 static void SoundScoreOnDrawInspector(AssetEditorTabComponent &tab, DualViewTabState &state)
@@ -373,6 +457,7 @@ static AssetEditorDescriptorComponent BuildSoundScoreEditorDesc()
     desc.OnCloseTabFn = [](const TEString &assetPath)
     {
         DualViewTrait::CloseTab(assetPath);
+        AudioEngine::StopBus("Music");
         GetSoundScoreTabs().Remove(assetPath);
     };
     return desc;

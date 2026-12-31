@@ -1,8 +1,0 @@
-PCGParamCollection: PCG_WorldParams
-Type: PCGParamCollection
-PropertyCount: 4
-Property: GlobalSeed|Int|Single|1337
-Property: BiomeMoisture|Float|Single|0.5500
-Property: TreeDensity|Float|Single|0.6500
-Property: AlphaMaskThreshold|Float|Single|0.2500
-Trigger: OnRegenerateWorld

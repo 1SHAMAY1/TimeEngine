@@ -1,15 +1,17 @@
 #pragma once
 
+#include "Math/TEPath2D.hpp"
 #include "MathUtils.hpp"
 #include "PreRequisites.h"
 
 // ============================================================================
 // PCGPlugin — Core Types, Enums, Scalability Profiles & Data Structures
-// Zero-graph, deterministic, DOD-friendly, potato-PC safe.
+// Zero-graph, zero-hardcoding, deterministic, DOD-friendly, potato-PC safe.
 // ============================================================================
 
 // Data-driven Mode ID (extensible via PCGModeRegistry — no hardcoded enum!)
-// Built-in registered modes: "Scatter", "OpenWorldChunk", "LinearLevel", "SideScroller"
+// Built-in registered modes:
+//   "Scatter", "OpenWorldChunk", "OpenWorldWithSpine", "LinearLevel", "SideScroller"
 // Users & plugins can register any custom mode name at runtime.
 
 TE_STRUCT()
@@ -25,7 +27,7 @@ struct PCGTextureMask
 
     bool IsValid() const
     {
-        return Width > 0 && Height > 0 && AlphaValues.Size() == static_cast<size_t>(Width * Height);
+        return Width > 0 && Height > 0 && AlphaValues.Size() == TECast<size_t>(Width * Height);
     }
 
     float32 SampleBilinear(float32 u, float32 v) const
@@ -41,22 +43,22 @@ struct PCGTextureMask
         if (v > 1.0f)
             v = 1.0f;
 
-        float32 fx = u * static_cast<float32>(Width - 1);
-        float32 fy = v * static_cast<float32>(Height - 1);
-        int32 x0 = static_cast<int32>(fx);
-        int32 y0 = static_cast<int32>(fy);
-        int32 x1 = (x0 + 1 < Width) ? (x0 + 1) : x0;
-        int32 y1 = (y0 + 1 < Height) ? (y0 + 1) : y0;
-        float32 tx = fx - static_cast<float32>(x0);
-        float32 ty = fy - static_cast<float32>(y0);
+        const float32 fx = u * TECast<float32>(Width - 1);
+        const float32 fy = v * TECast<float32>(Height - 1);
+        const int32 x0 = TECast<int32>(fx);
+        const int32 y0 = TECast<int32>(fy);
+        const int32 x1 = (x0 + 1 < Width) ? (x0 + 1) : x0;
+        const int32 y1 = (y0 + 1 < Height) ? (y0 + 1) : y0;
+        const float32 tx = fx - TECast<float32>(x0);
+        const float32 ty = fy - TECast<float32>(y0);
 
-        float32 a00 = AlphaValues[static_cast<size_t>(y0 * Width + x0)];
-        float32 a10 = AlphaValues[static_cast<size_t>(y0 * Width + x1)];
-        float32 a01 = AlphaValues[static_cast<size_t>(y1 * Width + x0)];
-        float32 a11 = AlphaValues[static_cast<size_t>(y1 * Width + x1)];
+        const float32 a00 = AlphaValues[TECast<size_t>(y0 * Width + x0)];
+        const float32 a10 = AlphaValues[TECast<size_t>(y0 * Width + x1)];
+        const float32 a01 = AlphaValues[TECast<size_t>(y1 * Width + x0)];
+        const float32 a11 = AlphaValues[TECast<size_t>(y1 * Width + x1)];
 
-        float32 top = a00 + (a10 - a00) * tx;
-        float32 bot = a01 + (a11 - a01) * tx;
+        const float32 top = a00 + (a10 - a00) * tx;
+        const float32 bot = a01 + (a11 - a01) * tx;
         return top + (bot - top) * ty;
     }
 };
@@ -79,6 +81,14 @@ enum class EPCGQualityTier : uint8
     Auto = 4
 };
 
+TE_ENUM()
+enum class EPCGRegionShape : uint8
+{
+    Circle = 0,
+    Rect = 1,
+    Segment = 2
+};
+
 enum EPCGCellFlags : uint32
 {
     PCGCellFlag_None = 0,
@@ -89,7 +99,9 @@ enum EPCGCellFlags : uint32
     PCGCellFlag_Stair = 1u << 4,
     PCGCellFlag_Ledge = 1u << 5,
     PCGCellFlag_Cliff = 1u << 6,
-    PCGCellFlag_OneWay = 1u << 7
+    PCGCellFlag_OneWay = 1u << 7,
+    PCGCellFlag_Road = 1u << 8,
+    PCGCellFlag_POI = 1u << 9
 };
 
 // 8-neighbor bitmask flags for data-driven auto-tiling
@@ -163,8 +175,9 @@ struct PCGPoint
 
 struct PCGCell
 {
-    int32 CellType = 0;  // 0 = Empty/Air, 1 = Ground/Solid, 2 = Water, etc.
+    int32 CellType = 0;  // 0 = Empty/Air, user-defined IDs otherwise (e.g. 1=Ground, 2=Liquid)
     int32 Elevation = 0; // Discrete height level for top-down cliffs/stairs
+    int32 BiomeIndex = 0;
     uint32 TagFlags = PCGCellFlag_None;
     uint8 NeighborMask = 0;
     TEString ResolvedTileTag;
@@ -181,33 +194,57 @@ struct PCGAutoTileRule
     uint8 ForbiddenMask = 0;  // Bits that MUST NOT be set in NeighborMask
     int32 MinElevDelta = -99; // Min (neighborElev - selfElev) across cardinal neighbors
     int32 MaxElevDelta = 99;  // Max (neighborElev - selfElev) across cardinal neighbors
-    TEString OutputTileTag;   // e.g. "OuterCorner_NW", "InnerCorner_SE", "Cliff_S", "Ledge_L"
+    TEString OutputTileTag;   // User-defined tag (e.g. "OuterCorner_NW", "Cliff_S")
     uint32 SetFlags = PCGCellFlag_None;
 };
 
 struct PCGRoomDef
 {
     int32 Id = 0;
-    TEString Role = "Combat"; // Start, Combat, Treasure, Boss, Corridor
+    TEString Role = "Node"; // Purely data-driven label from RoleSequence or TScript
     TEVector2 Center = TEVector2(0.0f, 0.0f);
-    TEVector2 Size = TEVector2(160.0f, 120.0f);
+    TEVector2 Size = TEVector2(64.0f, 64.0f);
     int32 ConnectedToId = -1;
 };
 
 struct PCGBiomeDef
 {
-    TEString Name = "Plains";
+    TEString Name = "Default";
     float32 MinNoise = 0.0f;
     float32 MaxNoise = 1.0f;
+    float32 MinMoisture = 0.0f;
+    float32 MaxMoisture = 1.0f;
+    int32 CellType = 1;
+    int32 Elevation = 1;
+    uint32 CellFlags = PCGCellFlag_Walkable;
+    TEString PropTagPrefix;
     TEVector4 DebugColor = TEVector4(0.35f, 0.72f, 0.38f, 1.0f);
 };
 
 struct PCGRegionDef
 {
     TEString Name = "Exclusion";
+    EPCGRegionShape Shape = EPCGRegionShape::Circle;
     TEVector2 Center = TEVector2(0.0f, 0.0f);
-    float32 Radius = 80.0f;
+    float32 Radius = 64.0f;
+    TEVector2 HalfExtents = TEVector2(32.0f, 32.0f); // Rect half-width / half-height
+    TEVector2 EndPoint = TEVector2(64.0f, 0.0f);     // Segment end (Center is start)
+    float32 Width = 16.0f;                           // Segment full width
     bool Exclude = true;
+};
+
+struct PCGNodeLayoutConfig
+{
+    TEArray<TEString> RoleSequence; // Authored in .teasset (empty => generic "Node")
+    TEVector2 NodeSizeMin = TEVector2(56.0f, 48.0f);
+    TEVector2 NodeSizeMax = TEVector2(88.0f, 72.0f);
+    float32 EdgePadding = 56.0f;
+    float32 LateralJitter = 64.0f;
+    float32 BranchChance = 0.0f;
+    int32 MaxNodes = 32;
+    EPath2DMode SpinePathMode = EPath2DMode::Rounded;
+    float32 SpineCornerRadius = 28.0f;
+    float32 PathWidth = 24.0f;
 };
 
 enum class EPCGParamType : uint8
@@ -238,8 +275,7 @@ struct PCGAssetConfig
     GENERATED_BODY(PCGAssetConfig)
 
     TEString Name = "NewPCG";
-    TEString ModeId = "Scatter"; // Extensible via PCGModeRegistry ("Scatter", "OpenWorldChunk", "LinearLevel",
-                                 // "SideScroller", or custom)
+    TEString ModeId = "Scatter";
     EPCGGeneratorMode GeneratorMode = EPCGGeneratorMode::PoissonDisk;
     EPCGQualityTier QualityTier = EPCGQualityTier::High;
 
@@ -254,33 +290,45 @@ struct PCGAssetConfig
     float32 Jitter = 0.25f;
     int32 TargetCount = 250;
 
-    // Noise parameters
+    // Noise parameters (Elevation / Primary)
     float32 NoiseFrequency = 0.008f;
     int32 NoiseOctaves = 3;
-    float32 NoiseThreshold = 0.35f;
+    float32 NoiseThreshold = 0.0f;
 
-    // Grid / Auto-tile / Level parameters
+    // Optional 2-Axis Biome Moisture noise
+    bool UseMoistureBiomeMap = false;
+    float32 MoistureFrequency = 0.006f;
+    int32 MoistureOctaves = 2;
+
+    // Grid / Auto-tile / Layout parameters
     int32 GridWidth = 32;
     int32 GridHeight = 32;
-    int32 RoomCount = 6;
+    int32 RoomCount = 5;
     float32 PlatformDensity = 0.45f;
+    bool EmbedLinearSpine = false;
+    bool FilterPointsByGrid = true;
+    uint32 DisallowedScatterFlags = PCGCellFlag_Liquid | PCGCellFlag_Cliff | PCGCellFlag_Road | PCGCellFlag_POI;
+    PCGNodeLayoutConfig NodeLayout;
 
-    // Optional noise-texture or alpha-texture mask path + threshold
+    // Optional alpha-texture mask path (real image pixels when set, baked FBM otherwise)
     TEString AlphaMaskTexturePath;
     float32 AlphaMaskThreshold = 0.25f;
     bool UseNoiseTextureMask = false;
 
-    // Optional shared ParamCollection path
+    // Shared ParamCollection & reusable PCGModule asset paths
     TEString ParamCollectionPath;
+    TEArray<TEString> ModulePaths;
 
     // Embedded per-asset parameter container
     TEArray<PCGParamEntry> Params;
 
-    // Data-driven biomes, regions, and auto-tile rules
+    // Data-driven biomes, regions, auto-tile rules & authored input paths
     TEArray<PCGBiomeDef> Biomes;
     TEArray<PCGRegionDef> Regions;
     TEArray<PCGAutoTileRule> AutoTileRules;
+    TEArray<TEPath2D> InputPaths;
 
     // Embedded TScript block (after ---TSCRIPT---)
+    bool EnableTScript = true;
     TEString TScriptCode;
 };

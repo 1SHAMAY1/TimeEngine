@@ -27,6 +27,22 @@ public:
     SoundSynthConfig &GetConfig() { return m_Config; }
     const SoundSynthConfig &GetConfig() const { return m_Config; }
 
+    bool LoadFromFile(const TEString &path)
+    {
+        SoundSynthEngine eng;
+        if (!eng.LoadFromFile(path))
+            return false;
+        m_Config = eng.Config;
+        return true;
+    }
+
+    bool SaveToFile(const TEString &path) const
+    {
+        SoundSynthEngine eng;
+        eng.Config = m_Config;
+        return eng.SaveToFile(path);
+    }
+
 private:
     SoundSynthConfig m_Config;
 };

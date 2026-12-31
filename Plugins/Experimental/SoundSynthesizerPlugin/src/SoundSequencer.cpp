@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "SoundSequencer.hpp"
+#include "Audio/AudioEngine.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include <math.h>
 #include <cstdlib>
@@ -31,6 +32,34 @@ static TEArray<TEString> SplitSeqPipe(const TEString &s)
         pos = next + 1;
     }
     return parts;
+}
+
+static TEArray<TEString> SplitSeqChar(const TEString &s, const char *delim)
+{
+    TEArray<TEString> parts;
+    size_t pos = 0;
+    while (pos <= s.Length())
+    {
+        size_t next = s.Find(delim, pos);
+        if (next == TEString::npos)
+        {
+            parts.Add(TrimSeq(s.Substr(pos)));
+            break;
+        }
+        parts.Add(TrimSeq(s.Substr(pos, next - pos)));
+        pos = next + 1;
+    }
+    return parts;
+}
+
+TEString SoundScoreEngine::MidiToNoteName(int32 midiNote)
+{
+    static const char *kNotes[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    if (midiNote < 0)
+        midiNote = 0;
+    int32 octave = (midiNote / 12) - 1;
+    int32 idx = midiNote % 12;
+    return TEString(kNotes[idx]) + TEString::FromInt(octave);
 }
 
 int32 SoundScoreEngine::NoteNameToMidi(const TEString &noteName)
@@ -115,11 +144,15 @@ void SoundScoreEngine::Prepare(ESynthQualityTier tier)
     for (size_t i = 0; i < Config.Tracks.Size(); ++i)
     {
         m_TrackSynths[i].Prepare(tier);
-        if (!Config.Tracks[i].InstrumentAssetPath.IsEmpty() &&
-            TEFileSystem::Exists(Config.Tracks[i].InstrumentAssetPath))
+        if (!Config.Tracks[i].InstrumentAssetPath.IsEmpty())
         {
-            m_TrackSynths[i].LoadFromFile(Config.Tracks[i].InstrumentAssetPath);
-            m_TrackSynths[i].Prepare(tier);
+            TEString resolvedInst =
+                AudioEngine::FindExistingAudioPath(Config.Tracks[i].InstrumentAssetPath, m_SourceDirectory);
+            if (TEFileSystem::Exists(resolvedInst))
+            {
+                m_TrackSynths[i].LoadFromFile(resolvedInst);
+                m_TrackSynths[i].Prepare(tier);
+            }
         }
     }
 }
@@ -294,6 +327,20 @@ bool SoundScoreEngine::SaveToFile(const TEString &filePath) const
         out += "Track: " + t.TrackName + " | " + t.InstrumentAssetPath + " | " + TEString::FromFloat(t.Gain) + " | " +
                TEString::FromFloat(t.Pan) + " | " + TEString::FromFloat(t.ReverbSend) + "\n";
     }
+    for (size_t i = 0; i < Config.Events.Size(); ++i)
+    {
+        const SoundScoreEvent &ev = Config.Events[i];
+        out += "Note: " + ev.TrackName + " | " + MidiToNoteName(ev.MidiNote) + " | " +
+               TEString::FromFloat(ev.StartBeat) + " | " + TEString::FromFloat(ev.DurationBeats) + " | " +
+               TEString::FromFloat(ev.Velocity) + "\n";
+    }
+    for (size_t i = 0; i < Config.Automations.Size(); ++i)
+    {
+        const SoundScoreAutomation &au = Config.Automations[i];
+        out += "Automation: " + au.TrackName + " | " + au.ParamName + " | " + TEString::FromFloat(au.StartBeat) +
+               " | " + TEString::FromFloat(au.EndBeat) + " | " + TEString::FromFloat(au.StartValue) + " | " +
+               TEString::FromFloat(au.EndValue) + "\n";
+    }
     if (!Config.TScriptSource.IsEmpty())
     {
         out += "---TSCRIPT---\n";
@@ -306,7 +353,10 @@ bool SoundScoreEngine::LoadFromFile(const TEString &filePath)
 {
     if (!TEFileSystem::Exists(filePath))
         return false;
+    m_SourceDirectory = filePath.GetParentPath();
     Config.Tracks.Clear();
+    Config.Events.Clear();
+    Config.Automations.Clear();
     bool inScript = false;
     TEString scriptAccum;
     TEFileSystem::ForEachLine(filePath,
@@ -335,6 +385,19 @@ bool SoundScoreEngine::LoadFromFile(const TEString &filePath)
                                       Config.Name = val;
                                   else if (key == "BPM")
                                       Config.BPM = static_cast<float32>(atof(val.c_str()));
+                                  else if (key == "TimeSignature")
+                                  {
+                                      TEArray<TEString> ts = SplitSeqChar(val, "/");
+                                      if (ts.Size() >= 2)
+                                      {
+                                          int32 num = atoi(ts[0].c_str());
+                                          int32 den = atoi(ts[1].c_str());
+                                          if (num > 0)
+                                              Config.TimeSigNumerator = num;
+                                          if (den > 0)
+                                              Config.TimeSigDenominator = den;
+                                      }
+                                  }
                                   else if (key == "Key")
                                       Config.MusicalKey = val;
                                   else if (key == "DurationBeats")
@@ -354,6 +417,43 @@ bool SoundScoreEngine::LoadFromFile(const TEString &filePath)
                                           if (parts.Size() >= 5)
                                               t.ReverbSend = static_cast<float32>(atof(parts[4].c_str()));
                                           Config.Tracks.Add(t);
+                                      }
+                                  }
+                                  else if (key == "Note")
+                                  {
+                                      TEArray<TEString> parts = SplitSeqPipe(val);
+                                      if (parts.Size() >= 4)
+                                      {
+                                          float32 vel = (parts.Size() >= 5)
+                                                            ? static_cast<float32>(atof(parts[4].c_str()))
+                                                            : 0.85f;
+                                          AddNote(parts[0], parts[1], static_cast<float32>(atof(parts[2].c_str())),
+                                                  static_cast<float32>(atof(parts[3].c_str())), vel);
+                                      }
+                                  }
+                                  else if (key == "Chord")
+                                  {
+                                      TEArray<TEString> parts = SplitSeqPipe(val);
+                                      if (parts.Size() >= 4)
+                                      {
+                                          TEArray<TEString> notes = SplitSeqChar(parts[1], ",");
+                                          float32 vel = (parts.Size() >= 5)
+                                                            ? static_cast<float32>(atof(parts[4].c_str()))
+                                                            : 0.85f;
+                                          AddChord(parts[0], notes, static_cast<float32>(atof(parts[2].c_str())),
+                                                   static_cast<float32>(atof(parts[3].c_str())), vel);
+                                      }
+                                  }
+                                  else if (key == "Automation")
+                                  {
+                                      TEArray<TEString> parts = SplitSeqPipe(val);
+                                      if (parts.Size() >= 6)
+                                      {
+                                          AddAutomation(parts[0], parts[1],
+                                                        static_cast<float32>(atof(parts[2].c_str())),
+                                                        static_cast<float32>(atof(parts[3].c_str())),
+                                                        static_cast<float32>(atof(parts[4].c_str())),
+                                                        static_cast<float32>(atof(parts[5].c_str())));
                                       }
                                   }
                                   return true;

@@ -18,6 +18,9 @@ public:
         return s_Type;
     }
     const TEString &GetName() const { return m_Name; }
+    const TEString &GetCategory() const { return m_Category; }
+    const TEString &GetDescription() const { return m_Description; }
+    const TEString &GetTScriptCode() const { return m_TScriptCode; }
     const TEString &GetHoverDescription() const
     {
         static const TEString s_Desc = "Reusable TScript PCG Module Asset (.teasset)";
@@ -33,7 +36,7 @@ public:
         TEFileSystem::ForEachLine(path,
                                   [this, &inScript](const TEString &line) -> bool
                                   {
-                                      TEString t = line.Trim();
+                                      const TEString t = line.Trim();
                                       if (t == "---TSCRIPT---")
                                       {
                                           inScript = true;
@@ -46,6 +49,8 @@ public:
                                       }
                                       if (t.StartsWith("PCGModule:"))
                                           m_Name = t.Substr(10).Trim();
+                                      else if (t.StartsWith("Category:"))
+                                          m_Category = t.Substr(9).Trim();
                                       else if (t.StartsWith("Description:"))
                                           m_Description = t.Substr(12).Trim();
                                       return true;
@@ -55,11 +60,13 @@ public:
 
     bool SaveToFile(const TEString &path)
     {
-        TEString out = "PCGModule: " + m_Name + "\nDescription: " + m_Description + "\n---TSCRIPT---\n" + m_TScriptCode;
+        TEString out = "PCGModule: " + m_Name + "\nCategory: " + m_Category + "\nDescription: " + m_Description +
+                       "\n---TSCRIPT---\n" + m_TScriptCode;
         return TEFileSystem::WriteAllText(path, out);
     }
 
     TEString m_Name = "NewPCGModule";
+    TEString m_Category = "Filter";
     TEString m_Description;
     TEString m_TScriptCode;
 };

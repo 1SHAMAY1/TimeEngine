@@ -347,7 +347,7 @@ void ParticleFXSystem::TickEditorPreview(ParticleEmitterComponent &comp, float d
 // ============================================================================
 void ParticleFXPlugin::OnLoad()
 {
-    TE_CORE_INFO("[ParticleFXPlugin] Loading Pure-Data ECS + DOD SoA ParticleFXPlugin v3.0...");
+    TE_CORE_INFO("[ParticleFXPlugin] Loading Pure-Data ECS + DOD SoA ParticleFXPlugin v1.0...");
     auto &reg = ComponentRegistry::Get();
     reg.SetCurrentRegistrationPlugin("ParticleFXPlugin");
     reg.RegisterComponent<ParticleEmitterComponent>("ParticleEmitterComponent", "Particle Emitter");
