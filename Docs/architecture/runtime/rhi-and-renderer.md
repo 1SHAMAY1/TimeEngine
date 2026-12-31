@@ -27,66 +27,38 @@ All backend headers live in `Engine/Source/Runtime/RHI/Include/Renderer/<Backend
 
 All five backends implement non-blocking **GPU hardware timestamp queries** (`TE_GPU_PROFILE_SCOPE` inside `RenderCommand::BeginGpuProfileFrame()` / `EndGpuProfileFrame()`), feeding the GPU lane in `ProfilingLayer` and Perfetto trace exports.
 
-### Cross-Backend Parity Captures (OpenGL vs. DirectX 11)
+### Captured Asset Editor Verification (`Resources/Media/EditorScreenshots/`)
 
-The asset editor captures below live directly in `Resources/Media/EditorScreenshots/OpenGL/` and `Resources/Media/EditorScreenshots/DX11/` (organized into `TScript/`, `Graph/`, and `OtherEditors/`), verifying identical layout and rendering across backends:
+Representative asset editor captures rendered with the active desktop backend live in `Resources/Media/EditorScreenshots/`:
 
 <div class="te-media-grid">
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/Graph/AnimationStateMachine_Graph.png" alt="OpenGL Animation State Machine Graph" />
-    <p><strong>OpenGL</strong> — <code>Graph/AnimationStateMachine_Graph.png</code></p>
+    <img src="../../../Resources/Media/EditorScreenshots/AnimationStateMachine_Graph.png" alt="Animation State Machine Graph" />
+    <p><code>AnimationStateMachine_Graph.png</code></p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/DX11/Graph/AnimationStateMachine_Graph.png" alt="DirectX 11 Animation State Machine Graph" />
-    <p><strong>DirectX 11</strong> — <code>Graph/AnimationStateMachine_Graph.png</code></p>
+    <img src="../../../Resources/Media/EditorScreenshots/AnimationStateMachine.png" alt="Animation State Machine Code View" />
+    <p><code>AnimationStateMachine.png</code></p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/TScript/AnimationStateMachine.png" alt="OpenGL Animation State Machine Code View" />
-    <p><strong>OpenGL</strong> — <code>TScript/AnimationStateMachine.png</code></p>
+    <img src="../../../Resources/Media/EditorScreenshots/AudioBusAsset.png" alt="AudioBusAsset Editor" />
+    <p><code>AudioBusAsset.png</code></p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/DX11/TScript/AnimationStateMachine.png" alt="DirectX 11 Animation State Machine Code View" />
-    <p><strong>DirectX 11</strong> — <code>TScript/AnimationStateMachine.png</code></p>
+    <img src="../../../Resources/Media/EditorScreenshots/CurveFloat.png" alt="CurveFloat Editor" />
+    <p><code>CurveFloat.png</code></p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/AudioBusAsset.png" alt="OpenGL AudioBusAsset Editor" />
-    <p><strong>OpenGL</strong> — <code>OtherEditors/AudioBusAsset.png</code></p>
+    <img src="../../../Resources/Media/EditorScreenshots/DataTable.png" alt="DataTable Editor" />
+    <p><code>DataTable.png</code></p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/DX11/OtherEditors/AudioBusAsset.png" alt="DirectX 11 AudioBusAsset Editor" />
-    <p><strong>DirectX 11</strong> — <code>OtherEditors/AudioBusAsset.png</code></p>
+    <img src="../../../Resources/Media/EditorScreenshots/FlipBookAnimation.png" alt="FlipBookAnimation Editor" />
+    <p><code>FlipBookAnimation.png</code></p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/CurveFloat.png" alt="OpenGL CurveFloat Editor" />
-    <p><strong>OpenGL</strong> — <code>OtherEditors/CurveFloat.png</code></p>
-  </div>
-  <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/DX11/OtherEditors/CurveFloat.png" alt="DirectX 11 CurveFloat Editor" />
-    <p><strong>DirectX 11</strong> — <code>OtherEditors/CurveFloat.png</code></p>
-  </div>
-  <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/DataTable.png" alt="OpenGL DataTable Editor" />
-    <p><strong>OpenGL</strong> — <code>OtherEditors/DataTable.png</code></p>
-  </div>
-  <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/DX11/OtherEditors/DataTable.png" alt="DirectX 11 DataTable Editor" />
-    <p><strong>DirectX 11</strong> — <code>OtherEditors/DataTable.png</code></p>
-  </div>
-  <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/FlipBookAnimation.png" alt="OpenGL FlipBookAnimation Editor" />
-    <p><strong>OpenGL</strong> — <code>OtherEditors/FlipBookAnimation.png</code></p>
-  </div>
-  <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/DX11/OtherEditors/FlipBookAnimation.png" alt="DirectX 11 FlipBookAnimation Editor" />
-    <p><strong>DirectX 11</strong> — <code>OtherEditors/FlipBookAnimation.png</code></p>
-  </div>
-  <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/InputMappingContext.png" alt="OpenGL InputMappingContext Editor" />
-    <p><strong>OpenGL</strong> — <code>OtherEditors/InputMappingContext.png</code></p>
-  </div>
-  <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/DX11/OtherEditors/InputMappingContext.png" alt="DirectX 11 InputMappingContext Editor" />
-    <p><strong>DirectX 11</strong> — <code>OtherEditors/InputMappingContext.png</code></p>
+    <img src="../../../Resources/Media/EditorScreenshots/InputMappingContext.png" alt="InputMappingContext Editor" />
+    <p><code>InputMappingContext.png</code></p>
   </div>
 </div>
 

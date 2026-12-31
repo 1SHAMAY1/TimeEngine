@@ -5,7 +5,7 @@
 ## Identity & Status
 
 - **Type:** Cross-platform C++20 Integrated Game Development Environment (IGDE), 2D primary / 3D secondary.
-- **Implemented Today:** Core runtime (12 modules), Framework (5 modules), 39 Scene + 2 Network components, 7 collider components, Velox XPBD 2D physics, batched `Renderer2D`, `miniaudio` audio, `Networking` (UDP/Loopback transports, replication, prediction, multiplayer PIE), `VCS` (Git + local history), `Video` (OpenH264 MP4 + image sequence), native `ForgeUI` UI (`TimeGUI` / `TimeHUD`), TScript + C++20 hybrid workflow, 32 registered built-in Asset Editors, 4 Shipping plugins, 8 active Experimental plugins, `TimeEditor`, `AssetEditorHost`, and `TimeEngineCLI` (29 subcommands).
+- **Implemented Today:** Core runtime (12 modules), Framework (5 modules), 39 Scene + 2 Network components, 7 collider components, Velox XPBD 2D physics, batched `Renderer2D`, `miniaudio` audio, `Networking` (UDP/Loopback transports, replication, prediction, multiplayer PIE), `VCS` (Git + local history), `Video` (OpenH264 MP4 + image sequence), native `ForgeUI` UI (`TimeGUI` / `TimeHUD`), TScript + C++20 hybrid workflow, 32 registered built-in Asset Editors, 3 Shipping plugins, 8 active Experimental plugins, `TimeEditor`, `AssetEditorHost`, and `TimeEngineCLI` (29 subcommands).
 - **In Progress (Do Not Assume Callable Runtime APIs):** Full deterministic timeline rewind/scrubbing/state-branching runtime and full 3D physics/rendering. (`TScriptInterpreter::SnapshotSlots()` / `RestoreSlots(...)` exist for flat-slot script snapshotting.)
 
 ## Non-Negotiable Coding Rules
@@ -33,14 +33,17 @@ TimeEngine/
 │   └── Framework/                    # Application, Asset, Gameplay, Input, VCS
 ├── Plugins/
 │   ├── Shipping/                     # SpriteEditorPlugin, DialogueRunnerPlugin, Lighting2DPlugin
-│   └── Experimental/                 # 8 active: Skeletal2D, IK, ParticleFX, RichText, PCG, GameplayTag, SoundSynthesizer, TextToAudio (+ 10 stubs omitted from docs)
-├── Resources/                        # Assets/, Audio/, Branding/, Editor/, Fonts/, Media/ (Screenshots, EditorScreenshots, Recordings), Scripts/, StandardAssets/, Templates/
+│   └── Experimental/                 # 8 active: Skeletal2D, IK, ParticleFX, RichText, PCG, GameplayTag, SoundSynthesizer, TextToAudio
+├── Resources/                        # Assets/ (raw PNGs/UI skins), Audio/, Branding/, Editor/, Fonts/, Media/, Scripts/README.md, StandardAssets/, Templates/CppClasses/
+├── Samples/SampleShowcase/TScript/   # Serialized .teasset showcase project (scenes, assets, materials, UI, VFX, PCG, audio, scripts)
 ├── Scripts/                          # Windows/{MSVC,Clang,MinGW}/, Linux/{GCC,Clang}/, Mac/{Xcode,Makefiles}/, Premake/
-├── ThirdParty/                       # 17 libraries (see wrapper table below)
-├── TimeEditor/Source/                # TimeEditorApplication.cpp, Crash/, IPC/, CLI/, Tools/AssetEditorHost/
+├── ThirdParty/                       # 16 libraries (see wrapper table below)
+├── TimeEditor/Source/                # TimeEditorApplication.cpp, Crash/, IPC/
 └── Tools/
+    ├── AssetEditorHost/              # Standalone single-asset editor host & screenshot capture tool
+    ├── TimeEngineCLI/                # Non-interactive CLI tool
     ├── TEHT/                         # TimeEngine Header Tool (Tier 2 reflection codegen)
-    └── DocsSite/                     # VitePress config + verify-docs.mjs anti-rot verifier
+    └── DocsSite/                     # VitePress config, Download Portal, + verify-docs.mjs anti-rot verifier
 ```
 
 ## Verified Build, Test & Tooling Commands
@@ -71,13 +74,13 @@ All `Build`/`Rebuild` scripts accept `[Debug|Release|Dist] [--graphics-api=all|d
   - `Engine/Source/Runtime/Network/Include/NetworkManager.hpp`, `NetworkObjectComponent.hpp`, `NetworkTransformComponent.hpp`, `BitStream.hpp`
   - `Engine/Source/Runtime/Video/Include/VideoRecorder.hpp`
   - `Engine/Source/Runtime/Testing/Include/HeadlessTestRunner.hpp`, `TestRegistry.hpp`, `ImageDiff.hpp`
-- **Framework:** `Engine/Source/Framework/Asset/Include/AssetRegistry.hpp`, `AssetManager.hpp`, `Engine/Source/Framework/Gameplay/Include/GameplayUtils.hpp`, `Engine/Source/Framework/Input/Include/InputSystem.hpp`, `Engine/Source/Framework/VCS/Include/VCSManager.hpp`, `Engine/Source/Framework/Application/Include/Editor/ECS/EditorWorld.hpp`
+- **Framework:** `Engine/Source/Framework/Asset/Include/AssetRegistry.hpp`, `AssetManager.hpp`, `Engine/Source/Framework/Gameplay/Include/GameplayUtils.hpp`, `Engine/Source/Framework/Input/Include/Input.hpp`, `Engine/Source/Framework/Input/Include/InputRouting.hpp`, `Engine/Source/Framework/VCS/Include/VCSManager.hpp`, `Engine/Source/Framework/Application/Include/Editor/ECS/EditorWorld.hpp`, `Engine/Source/Framework/Application/Include/Editor/History/EditorUndoActions.hpp`
 
 ## Serialization
 
 - **Unified Asset Format:** `.teasset` (human-readable; Line-1 `<AssetType>: <Name>` or `// AssetType: TScript`), plus `.teproj` project manifests and `.teplugin` plugin descriptors.
 
-## ThirdParty Wrapper Mapping (17 Libraries)
+## ThirdParty Wrapper Mapping (16 Libraries)
 
 | Library | Wrapper Location | Role |
 | :--- | :--- | :--- |

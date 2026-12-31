@@ -2,6 +2,8 @@
 
 TimeEngine represents every game world as a **`Scene`** powered by a data-oriented Entity-Component System (ECS) in `Engine/Source/Runtime/Scene/`.
 
+![Scene Asset Editor](../../Resources/Media/EditorScreenshots/Scene.png)
+
 ## Entities and Components
 
 - An **Entity** is a lightweight generational 64-bit identifier (`EntityID`, packing 32-bit slot index + 32-bit generation) managed by `EntityManager` (`Engine/Source/Runtime/Scene/Include/EntityManager.hpp`). Stale handles from destroyed entities are rejected in O(1) time.

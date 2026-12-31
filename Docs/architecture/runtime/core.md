@@ -55,5 +55,5 @@ If a top-priority overlay (such as the UI layer) sets `m_Handled = true`, lower 
 `PluginManager` discovers `.teplugin` manifests across `Plugins/Shipping/`, `Plugins/Experimental/`, and `<ProjectDir>/Plugins/`:
 1. Copies the native library into a unique `.hot/<Name>_<counter>.<ext>` shadow file so OS file locks never block rebuilds.
 2. Resolves and invokes the plugin's factory symbol to instantiate `IPlugin`.
-3. Calls `OnLoad()`, allowing the plugin to register components, asset editors, editor modes, settings panels, tests, and MCP tools.
+3. Calls `OnLoad()`, allowing the plugin to register components, asset editors, editor modes, settings panels, and tests.
 4. On unload, invokes `OnUnload()`, calls `TEHT_UnregisterModule_<Name>()` (if exported), and calls `TEReflectionRegistry::Get().UnregisterByOwner(name)`.

@@ -22,10 +22,10 @@ TimeEngine ships three native command-line workflows: **`TimeEngineCLI`** for pr
 .\Scripts\Windows\TimeEngineCLI.bat asset refs Samples/SampleShowcase/TScript/Assets/Textures --reverse
 
 # Find unreferenced orphan assets without deleting them
-.\Scripts\Windows\TimeEngineCLI.bat asset clean-orphans Resources/Assets --dry-run
+.\Scripts\Windows\TimeEngineCLI.bat asset clean-orphans Samples/SampleShowcase/TScript/Assets --dry-run
 
 # Lex and parse TScript (.teasset) files headlessly
-.\Scripts\Windows\TimeEngineCLI.bat tscript check Resources/Scripts
+.\Scripts\Windows\TimeEngineCLI.bat tscript check Samples/SampleShowcase/TScript/Assets/Scripting
 
 # Inspect reflected C++ / TScript types and properties
 .\Scripts\Windows\TimeEngineCLI.bat api list --scope all --filter Sprite

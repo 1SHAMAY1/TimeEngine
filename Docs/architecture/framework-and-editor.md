@@ -6,7 +6,7 @@
 Hosts the application loop, layer stack, project config, pure-ECS `EditorWorld`, and packaging backends:
 - **Core Loop & Layers:** `Application.hpp` and `Include/Layers/` (`LayerStack` separating regular game layers from top-priority GUI overlays).
 - **Project Config:** `Include/Project/` manages `.teproj` serialization, active project root resolution, and `Artifacts/` path derivation.
-- **Editor Framework:** `Include/Editor/ECS/` (`EditorWorld`, `EditorComponents`, `EditorSystems`) and top-level `Include/*AssetEditor.hpp` host pure-ECS panels, modes, commands/shortcuts, asset editors, settings pages, layout persistence, and undo/redo history.
+- **Editor Framework:** `Include/Editor/ECS/` (`EditorWorld`, `EditorComponents`, `EditorSystems`), `Include/Editor/Traits/AssetEditorTraits.hpp`, `Include/Editor/History/EditorUndoActions.hpp`, and implementations in `Source/Editor/*.cpp` (plus `Source/Editor/Panels/`) host pure-ECS panels, modes, shortcuts, asset editors, settings pages, layout persistence, and undo/redo history.
 - **Packaging (`Include/Packaging/`):** `GamePackager.hpp`, `IPlatformPackager.hpp`, and platform packagers (`WindowsPlatformPackager`, `LinuxPlatformPackager`, `MacOSPlatformPackager`, `WebPlatformPackager`).
 
 ### 2. `Asset` (`Engine/Source/Framework/Asset/`)
@@ -22,7 +22,7 @@ Provides reflected base gameplay types and cross-cutting utilities:
 - `GameplayUtils.hpp`, `CurveUtils.hpp`, `MaterialUtils.hpp`
 
 ### 4. `Input` (`Engine/Source/Framework/Input/`)
-Action-mapped input layer: `InputSystem.hpp`, `InputAction.hpp`, `InputMappingContext.hpp`, `InputComponent.hpp`, `InputRemapper.hpp`, `InputRouter.hpp`, `IInputProcessor.hpp`, `ShortcutManager.hpp`, and `Input.hpp`.
+Pure-ECS action-mapped input layer: `Input.hpp`, `InputAction.hpp`, `InputComponent.hpp`, `InputMappingContext.hpp`, `InputRemapper.hpp`, `InputRouting.hpp`, and `ShortcutManager.hpp`.
 
 ### 5. `VCS` (`Engine/Source/Framework/VCS/`)
 Version control abstraction and automatic local recovery snapshots:

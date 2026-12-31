@@ -19,15 +19,26 @@ You can also skip the Project Hub and open a project and scene directly:
   --scene Samples/SampleShowcase/TScript/Assets/Scenes/MainScene.teasset
 ```
 
-![Project Launcher Hub](../../Resources/Media/Screenshots/Editor_ProjectLauncher.png)
+<div class="te-media-grid">
+  <div class="te-media-card">
+    <img src="../../Resources/Media/Screenshots/Editor_ProjectLauncher.png" alt="Project Launcher Hub" />
+    <p><strong>Project Hub</strong> — Open recent workspaces such as <code>Samples/SampleShowcase/TScript/SampleShowcase.teproj</code>.</p>
+  </div>
+  <div class="te-media-card">
+    <img src="../../Resources/Media/Screenshots/screen/ProjectHub_CreateNewProject.png" alt="Create New Project Wizard" />
+    <p><strong>Create New Project</strong> — Configure project location and scripting mode (TScript, C++, or Hybrid).</p>
+  </div>
+</div>
 
-## 2. Starter Templates
+## 2. Sample Project (`SampleShowcase`)
 
-TimeEngine ships one curated starter project template under `Resources/Templates/`:
+The serialized showcase project lives at `Samples/SampleShowcase/TScript/` (ready to open directly in `TimeEditor` or pass to `--project`):
 
-| Template | Directory | Layout & Purpose |
+| Project | Directory | Layout & Purpose |
 | :--- | :--- | :--- |
-| **SampleShowcase** | `Samples/SampleShowcase` | Complete feature playground pre-wired to all sample assets and showcase scenes under `TScript/` (directly openable in TimeEditor). |
+| **SampleShowcase** | `Samples/SampleShowcase/TScript/` | Complete serialized `.teasset` playground covering scenes, materials, UI, audio, VFX, PCG, data tables, gameplay assets, and scripts. |
+
+C++ class scaffolding templates (`.hpp.tpl` / `.cpp.tpl`) live under `Resources/Templates/CppClasses/`.
 
 You can also scaffold a project headlessly from the CLI:
 

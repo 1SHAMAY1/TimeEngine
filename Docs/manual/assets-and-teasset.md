@@ -12,7 +12,7 @@ Rather than relying on dozens of file extensions to infer asset types, `.teasset
 `AssetRegistry::GetAssetType(path)` inspects the Line-1 header, caches the resolved type, and maps it to the appropriate registered `AssetEditor`.
 
 ::: info Unified Extension Only
-TimeEngine uses `.teasset` exclusively for all engine assets and scenes (plus `.teproj`, `.ini`, and `.teplugin`). Legacy per-type extensions (such as `.tesprite`, `.tetexture`, `.teaudio`, `.tescene`, and `.tscript`) have been removed and are no longer recognized at runtime.
+TimeEngine uses `.teasset` exclusively for all engine assets and scenes (plus `.teproj`, `.ini`, and `.teplugin`).
 :::
 
 ## Pure-ECS `AssetWorld`, `AssetTypeRegistry`, and `AssetRegistry`
@@ -21,7 +21,7 @@ TimeEngine treats assets as **pure-data ECS entities** inside `AssetWorld` (`Eng
 
 - **`AssetHandle`** (`uint64`) uniquely identifies an asset independently of runtime pointers.
 - **`AssetWorld`** stores lightweight metadata (`AssetMetaComponent`, `AssetDependencyComponent`, and editor-only `EditorAssetMetaComponent` stripped in shipping builds) in ECS chunks. Heavy payloads (GPU textures, shaders, PCM audio, parsed TScript ASTs) live in handle-backed pools (`AssetPayloadRef<T>`).
-- **`AssetTypeRegistry`** (`Engine/Source/Framework/Asset/Include/AssetTypeRegistry.hpp`) registers per-type function pointers (`LoadFn`, `SaveFn`, `ImportFn`, `ReimportFn`, `CloneFn`, `CreateDefaultFn`, `OnContentBrowserCreateFn`) via `TE_REGISTER_ASSET_TYPE(Name, Descriptor)` — replacing legacy `TE_REGISTER_ASSET` prototypes.
+- **`AssetTypeRegistry`** (`Engine/Source/Framework/Asset/Include/AssetTypeRegistry.hpp`) registers per-type function pointers (`LoadFn`, `SaveFn`, `ImportFn`, `ReimportFn`, `CloneFn`, `CreateDefaultFn`, `OnContentBrowserCreateFn`) via `TE_REGISTER_ASSET_TYPE(Name, Descriptor)`.
 - **`AssetSystems`** (`AssetLoadSystem`, `AssetReloadSystem`, `AssetSaveSystem`, `AssetStreamingSystem`, `AssetGCSystem`) drive asset lifecycles without virtual dispatch.
 - **`AssetRegistry`** (`Engine/Source/Framework/Asset/Include/AssetRegistry.hpp`) maintains bidirectional `AssetHandle <-> Path` and exact `Path -> AssetType` disk index mappings:
   - `AssetRegistry::RegisterPath(path)` assigns or retrieves a handle.
@@ -68,7 +68,7 @@ Importing through the Content Browser generates the `.teasset` wrapper and regis
 .\Scripts\Windows\TimeEngineCLI.bat asset refs Samples/SampleShowcase/TScript/Assets/Materials/_Shared/Mat_Sprite_Default.teasset --reverse
 
 # Detect unreferenced assets without deleting anything
-.\Scripts\Windows\TimeEngineCLI.bat asset clean-orphans Resources/Assets --dry-run
+.\Scripts\Windows\TimeEngineCLI.bat asset clean-orphans Samples/SampleShowcase/TScript/Assets --dry-run
 ```
 
 ## Related Documentation

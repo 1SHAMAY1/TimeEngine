@@ -1,45 +1,46 @@
 # Input System
 
-TimeEngine's action-based input framework lives in `Engine/Source/Framework/Input/` and converts raw window keyboard, mouse, and gamepad events into prioritized named actions.
+TimeEngine's action-based input framework lives in `Engine/Source/Framework/Input/` and converts raw window keyboard, mouse, and gamepad events into prioritized named actions using pure-ECS state routing.
 
 ## Core Types
 
 | Type | Header | Responsibility |
 | :--- | :--- | :--- |
-| **`InputSystem`** | `Engine/Source/Framework/Input/Include/InputSystem.hpp` | Singleton coordinator managing prioritized `InputMappingContext` stacks, evaluating mappings, and dispatching to registered `InputComponent` instances. |
-| **`InputAction`** | `Engine/Source/Framework/Input/Include/InputAction.hpp` | Named logical input (digital trigger or analog axis, e.g., `Jump`, `MoveHorizontal`, `Interact`). |
+| **`Input`** | `Engine/Source/Framework/Input/Include/Input.hpp` | Low-level and routed gameplay input queries (`IsKeyPressed`, `IsGameplayKeyPressed`, `GetViewportMousePosition`, cursor lock modes, scroll delta). |
+| **`InputRouting`** | `Engine/Source/Framework/Input/Include/InputRouting.hpp` | Stateless pure-ECS input routing & mapping evaluation system operating on `InputStateComponent` (prioritized surfaces, policies, processors, `InputMappingContext` stacks, and `UpdateMappings`). |
+| **`InputAction`** | `Engine/Source/Framework/Input/Include/InputAction.hpp` | Named logical input (digital trigger or analog axis, e.g., `Jump`, `MoveHorizontal`, `UI_Back`). |
 | **`InputMappingContext`** | `Engine/Source/Framework/Input/Include/InputMappingContext.hpp` | Maps physical keys/buttons/axes (`ActionKeyMapping`) to `InputAction` definitions; authored as a `.teasset` in the [Input Mapping Context Editor](/reference/asset-editors/gameplay-and-ai#input-mapping-context). |
 | **`InputComponent`** | `Engine/Source/Framework/Input/Include/InputComponent.hpp` | Entity-level listener receiving bound action callbacks. |
-| **`InputRemapper`** | `Engine/Source/Framework/Input/Include/InputRemapper.hpp` | Runtime keybinding override table plugged into `InputSystem::SetRemapper(...)`. |
-| **`InputRouter` & `ShortcutManager`** | `Engine/Source/Framework/Input/Include/InputRouter.hpp` · `ShortcutManager.hpp` | Routes input across UI/viewport focus layers and manages editor keyboard shortcuts. |
+| **`InputRemapper`** | `Engine/Source/Framework/Input/Include/InputRemapper.hpp` | Runtime keybinding override table plugged into `InputRouting::SetRemapper(...)`. |
+| **`ShortcutManager`** | `Engine/Source/Framework/Input/Include/ShortcutManager.hpp` | Manages editor keyboard shortcuts across panels and modes. |
 
 ## Authoring an Input Mapping Context
 
-1. Create an **InputMappingContext** `.teasset` in the **Content Browser** (see example in `Samples/SampleShowcase/TScript/Assets/Gameplay/`).
+1. Open or duplicate the sample asset at `Samples/SampleShowcase/TScript/Assets/Gameplay/NewInputMappingContext.teasset` (or create one in the **Content Browser**).
 2. Double-click the asset to open **`InputMappingContextAssetEditor`**.
-3. Define actions (e.g., `MoveLeft`, `MoveRight`, `Jump`) and assign physical keys, modifiers, and optional axis scale/deadzones.
+3. Define actions (e.g., `MoveLeft`, `MoveRight`, `Jump`, `UI_Back`) and assign physical keys, modifiers, and optional axis scale/deadzones.
 
-![Input Mapping Context Editor](../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/InputMappingContext.png)
+![Input Mapping Context Editor](../../Resources/Media/EditorScreenshots/InputMappingContext.png)
 
 ## Prioritized Context Stacks
 
-`InputSystem` allows multiple contexts to be active simultaneously with explicit integer priorities:
+`InputRouting` allows multiple contexts to be active simultaneously with explicit integer priorities (higher values evaluate first):
 
 ```cpp
 #pragma once
-#include "InputSystem.hpp"
+#include "InputRouting.hpp"
 
 // Gameplay context at base priority
-InputSystem::Get().AddMappingContext(gameplayContext, 0);
+InputRouting::AddMappingContext(gameplayContext, 0);
 
 // Push a higher-priority pause menu or dialogue context on top
-InputSystem::Get().AddMappingContext(menuContext, 10);
+InputRouting::AddMappingContext(menuContext, 10);
 
 // Remove the overlay context when closing the menu
-InputSystem::Get().RemoveMappingContext(menuContext);
+InputRouting::RemoveMappingContext(menuContext);
 ```
 
-Higher-priority contexts evaluate first, allowing menus, vehicle controls, or dialogue branches (such as `DialogueRunnerPlugin` `[InputAction]` triggers) to override base movement bindings cleanly.
+Priorities (`EInputPriority`) govern routing order from `System` (`1000`), `EditorUI` (`800`), `ClientUI` (`600`), `Gameplay` (`400`), down to `EditorViewport` (`200`), so menus, modal UI stacks (`UI_Back`), or dialogue branches cleanly consume input before base movement.
 
 ## Receiving Input in TScript
 
@@ -49,4 +50,4 @@ TScript classes receive input through two lifecycle callbacks dispatched by `TSc
 
 ## Runtime Key Rebinding
 
-Attach a custom `InputRemapper` via `InputSystem::Get().SetRemapper(remapper)` to override default `InputMappingContext` bindings from user settings or `SaveGame` data without mutating authored `.teasset` files.
+Attach a custom `InputRemapper` via `InputRouting::SetRemapper(remapper)` to override default `InputMappingContext` bindings from user settings or `SaveGame` data without mutating authored `.teasset` files.

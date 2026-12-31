@@ -9,7 +9,7 @@
 
 `DialogueRunnerPlugin` provides a lightweight, multi-author Finite State Machine (FSM) dialogue system with input-action branching, TScript lifecycle hooks, an isolated preview simulator, and cross-dialogue communication APIs.
 
-![Dialogue Asset Editor](../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/Dialogue.png)
+![Dialogue Asset Editor](../../../Resources/Media/EditorScreenshots/Dialogue.png)
 
 ## Core Types
 
@@ -17,7 +17,7 @@
 | :--- | :--- | :--- |
 | **`DialogueAsset`** | `Plugins/Shipping/DialogueRunnerPlugin/src/Core/DialogueAsset.hpp` | `DataAsset` type registered via `TE_REGISTER_ASSET_TYPE(Dialogue, ...)` storing `DialogueName`, `EntryStateID`, `Authors` (`TEArray<DialogueAuthor>`), and `States` (`TEArray<DialogueState>`). |
 | **`DialogueFSMRunner`** | `Plugins/Shipping/DialogueRunnerPlugin/src/Core/DialogueFSMRunner.hpp` | Executes dialogue state transitions, branch selection, and input-action handling. |
-| **`DialogueAssetEditor`** | `Plugins/Shipping/DialogueRunnerPlugin/src/Editor/DialogueAssetEditor.hpp` | 3-pane `TimeGUI` editor (authors/states list, state inspector, and isolated preview simulator). |
+| **`DialogueAssetEditor`** | `Plugins/Shipping/DialogueRunnerPlugin/src/Editor/DialogueAssetEditor.cpp` | 3-pane `TimeGUI` editor (authors/states list, state inspector, and isolated preview simulator). |
 | **`DialogueUtils`** | `Plugins/Shipping/DialogueRunnerPlugin/src/Scripting/DialogueUtils.hpp` | Global `TE_FUNCTION` library for active-dialogue registration, cross-dialogue messaging, and event broadcasts. |
 
 ## Asset Format

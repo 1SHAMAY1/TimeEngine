@@ -28,7 +28,7 @@ TimeEngine's material system is built directly into core (`Engine/Source/Runtime
 
 `PostProcessStack` (`Engine/Source/Runtime/Renderer2D/Include/PostProcessStack.hpp`) applies full-screen post-process materials (such as the `PP_*` presets under `Samples/SampleShowcase/TScript/Assets/Materials/PostProcess/`) after the main 2D scene pass.
 
-![2D Lighting and Post-Process Showcase](../../Resources/Media/Screenshots/Showcase_2D_Lighting_PostProcess.png)
+![Material Showcase](../../Resources/Media/Screenshots/Showcase_Material.png)
 
 ## 2D Lighting
 
@@ -38,7 +38,7 @@ Combine `LightComponent` and `AmbientLightComponent` to illuminate 2D scenes:
 - **`AmbientLightComponent`** (`Engine/Source/Runtime/Scene/Include/AmbientLightComponent.hpp`): Configures a vertical 3-stop gradient (`SkyColor`, `HorizonColor`, `GroundColor`), `Intensity`, `HorizonHeight`, and `HorizonSpread`.
 - For advanced 2D lighting pipeline settings and project-level defaults, enable [`Lighting2DPlugin`](/plugins/shipping/lighting-2d).
 
-![Basic 2D Lighting Showcase](../../Resources/Media/Screenshots/Showcase_2D_BasicLighting.png)
+![2D Lighting and Post-Process Showcase](../../Resources/Media/Screenshots/Showcase_Lighting_PostProcess.png)
 
 ## Cameras
 

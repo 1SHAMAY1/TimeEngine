@@ -1,7 +1,7 @@
 # Experimental: World, Gameplay & Audio Plugins
 
 ::: warning Experimental
-These plugins live under `Plugins/Experimental/` and may evolve between releases. All icons reference `Plugins/Experimental/<Plugin>/Resources/Icons/` and screenshots reference `Resources/Media/EditorScreenshots/OpenGL/` and `Resources/Media/Screenshots/`.
+These plugins live under `Plugins/Experimental/` and may evolve between releases. All icons reference `Plugins/Experimental/<Plugin>/Resources/Icons/` and screenshots reference `Resources/Media/EditorScreenshots/` and `Resources/Media/Screenshots/`.
 :::
 
 ## PCGPlugin
@@ -12,32 +12,32 @@ These plugins live under `Plugins/Experimental/` and may evolve between releases
 </div>
 
 - **Core:** `PCGEngine`, `PCGTypes`, `PCGUtils`.
-- **Assets & Editor:** `PCGAsset`, `PCGModuleAsset`, `PCGParamCollectionAsset`, `PCGAssetEditor` (Code + Graph views).
+- **Assets & Editor:** `PCGAsset`, `PCGModuleAsset`, `PCGParamCollectionAsset`, `PCGAssetEditor` (Code + Graph views). Sample assets live under `Samples/SampleShowcase/TScript/Assets/PCG/`.
 
 <div class="te-media-grid">
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/TScript/PCGAsset.png" alt="PCGAsset Code View" />
+    <img src="../../../Resources/Media/EditorScreenshots/PCGAsset.png" alt="PCGAsset Code View" />
     <p><strong>PCGAsset</strong> (Code View)</p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/Graph/PCGAsset_Graph.png" alt="PCGAsset Graph View" />
+    <img src="../../../Resources/Media/EditorScreenshots/PCGAsset_Graph.png" alt="PCGAsset Graph View" />
     <p><strong>PCGAsset</strong> (Graph View)</p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/TScript/PCGModule.png" alt="PCGModule Code View" />
+    <img src="../../../Resources/Media/EditorScreenshots/PCGModule.png" alt="PCGModule Code View" />
     <p><strong>PCGModule</strong> (Code View)</p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/Graph/PCGModule_Graph.png" alt="PCGModule Graph View" />
+    <img src="../../../Resources/Media/EditorScreenshots/PCGModule_Graph.png" alt="PCGModule Graph View" />
     <p><strong>PCGModule</strong> (Graph View)</p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/PCGParamCollection.png" alt="PCGParamCollection Editor" />
+    <img src="../../../Resources/Media/EditorScreenshots/PCGParamCollection.png" alt="PCGParamCollection Editor" />
     <p><strong>PCGParamCollection</strong></p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/Screenshots/Showcase_PCG_2D.png" alt="PCG 2D Showcase Scene" />
-    <p><strong>Showcase: PCG 2D</strong></p>
+    <img src="../../../Resources/Media/Screenshots/Showcase_PCG.png" alt="PCG Showcase Scene" />
+    <p><strong>Showcase: PCG</strong></p>
   </div>
 </div>
 
@@ -71,31 +71,31 @@ These plugins live under `Plugins/Experimental/` and may evolve between releases
 
 <div class="te-media-grid">
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/TScript/SoundSynth.png" alt="SoundSynth Code View" />
+    <img src="../../../Resources/Media/EditorScreenshots/SoundSynth.png" alt="SoundSynth Code View" />
     <p><strong>SoundSynth</strong> (Code View)</p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/Graph/SoundSynth_Graph.png" alt="SoundSynth Graph View" />
+    <img src="../../../Resources/Media/EditorScreenshots/SoundSynth_Graph.png" alt="SoundSynth Graph View" />
     <p><strong>SoundSynth</strong> (Graph View)</p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/TScript/SoundModule.png" alt="SoundModule Code View" />
+    <img src="../../../Resources/Media/EditorScreenshots/SoundModule.png" alt="SoundModule Code View" />
     <p><strong>SoundModule</strong> (Code View)</p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/Graph/SoundModule_Graph.png" alt="SoundModule Graph View" />
+    <img src="../../../Resources/Media/EditorScreenshots/SoundModule_Graph.png" alt="SoundModule Graph View" />
     <p><strong>SoundModule</strong> (Graph View)</p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/TScript/SoundScore.png" alt="SoundScore Code View" />
+    <img src="../../../Resources/Media/EditorScreenshots/SoundScore.png" alt="SoundScore Code View" />
     <p><strong>SoundScore</strong> (Code View)</p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/Graph/SoundScore_Graph.png" alt="SoundScore Graph View" />
+    <img src="../../../Resources/Media/EditorScreenshots/SoundScore_Graph.png" alt="SoundScore Graph View" />
     <p><strong>SoundScore</strong> (Graph View)</p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/SoundParamCollection.png" alt="SoundParamCollection Editor" />
+    <img src="../../../Resources/Media/EditorScreenshots/SoundParamCollection.png" alt="SoundParamCollection Editor" />
     <p><strong>SoundParamCollection</strong></p>
   </div>
 </div>
@@ -111,4 +111,4 @@ These plugins live under `Plugins/Experimental/` and may evolve between releases
 - **Preprocessors:** `TTSRichTextPreprocessor`, `TTSGameplayTagFilter`.
 - **Assets, Component & Editor:** `TTSAsset`, `TTSAudioEngine`, `TTSAudioComponent`, `TTSAssetEditor`.
 
-![TTSAsset Editor](../../../Resources/Media/EditorScreenshots/OpenGL/OtherEditors/TTSAsset.png)
+![TTSAsset Editor](../../../Resources/Media/EditorScreenshots/TTSAsset.png)

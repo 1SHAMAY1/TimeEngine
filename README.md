@@ -25,7 +25,7 @@
 Traditional game development forces constant context-switching between separate art suites, external IDEs, asset pipelines, profiling tools, and engine runtimes. TimeEngine brings scene editing, procedural sprite authoring, materials, UI canvases, audio buses, TScript/C++ hybrid development, and profiling into a single native workspace.
 
 > [!NOTE]
-> **Development Status:** Core 2D runtime, ECS (39 scene components), Velox XPBD physics, batched `Renderer2D`, audio, native `ForgeUI` UI (`TimeGUI` / `TimeHUD`), TScript/C++ hybrid tooling, 32 built-in asset editors, `TimeEngineCLI`, and 4 Shipping plugins are implemented today. Full deterministic time manipulation (runtime snapshot rewind and state branching) and 3D rendering remain active architectural goals under development.
+> **Development Status:** Core 2D runtime, ECS (39 scene components), Velox XPBD physics, batched `Renderer2D`, audio, native `ForgeUI` UI (`TimeGUI` / `TimeHUD`), TScript/C++ hybrid tooling, 32 built-in asset editors, `TimeEngineCLI`, and 3 Shipping plugins are implemented today. Full deterministic time manipulation (runtime snapshot rewind and state branching) and 3D rendering remain active architectural goals under development.
 
 ---
 
@@ -35,18 +35,18 @@ Traditional game development forces constant context-switching between separate 
 | :---: | :---: |
 | <img src="Resources/Media/Screenshots/Editor_SplashScreen.png" alt="Splash Screen and Plugin Bootstrapper" width="100%" /> | <img src="Resources/Media/Screenshots/Editor_ProjectLauncher.png" alt="Project Launcher Hub" width="100%" /> |
 | **Viewport & 2D Scene Editor** | **Dual-View Asset Editor (Graph View)** |
-| <img src="Resources/Media/Screenshots/Editor_Viewport_Scene.png" alt="Viewport and 2D Scene Editor" width="100%" /> | <img src="Resources/Media/EditorScreenshots/OpenGL/Graph/AnimationStateMachine_Graph.png" alt="Animation State Machine Dual-View Graph Editor" width="100%" /> |
+| <img src="Resources/Media/Screenshots/Editor_Viewport_Scene.png" alt="Viewport and 2D Scene Editor" width="100%" /> | <img src="Resources/Media/EditorScreenshots/AnimationStateMachine_Graph.png" alt="Animation State Machine Dual-View Graph Editor" width="100%" /> |
 
 ### Sample Showcases
 
 Showcase scenes live under `Samples/SampleShowcase/TScript/Assets/Scenes/` as `.teasset` files, with screenshots and 10s recordings under [`Resources/Media/`](Resources/Media/). See the full gallery and video players on the [Showcase page](https://1shamay1.github.io/TimeEngine/getting-started/showcase).
 
-| 2D Physics Arena (Velox XPBD) | 2D Platformer Playground | Basic 2D Lighting |
+| 2D Physics Arena (Velox XPBD) | ParticleFX Showcase | 2D Lighting & Post-Process |
 | :---: | :---: | :---: |
-| <img src="Resources/Media/Screenshots/Showcase_2D_Physics.png" alt="Showcase 2D Physics" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_Platformer.png" alt="Showcase 2D Platformer" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_BasicLighting.png" alt="Showcase 2D Basic Lighting" width="100%" /> |
-| [Watch Recording](Resources/Media/Recordings/Showcase_2D_Physics.mp4) | | |
-| **2D Lighting & Post-Process** | **Spatial Audio** | **UI & HUD Overlay** |
-| <img src="Resources/Media/Screenshots/Showcase_2D_Lighting_PostProcess.png" alt="Showcase 2D Lighting and Post-Process" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_SpatialAudio.png" alt="Showcase 2D Spatial Audio" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_2D_UI_HUD.png" alt="Showcase 2D UI and HUD" width="100%" /> |
+| <img src="Resources/Media/Screenshots/Showcase_2D_Physics.png" alt="Showcase 2D Physics" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_ParticleFX.png" alt="Showcase ParticleFX" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_Lighting_PostProcess.png" alt="Showcase Lighting and Post-Process" width="100%" /> |
+| [Watch Recording](Resources/Media/Recordings/Showcase_2D_Physics.mp4) | [Watch Recording](Resources/Media/Recordings/Showcase_ParticleFX.mp4) | |
+| **Material Showcase** | **PCG Showcase** | **UI & HUD Overlay** |
+| <img src="Resources/Media/Screenshots/Showcase_Material.png" alt="Showcase Material" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_PCG.png" alt="Showcase PCG" width="100%" /> | <img src="Resources/Media/Screenshots/Showcase_UI_HUD.png" alt="Showcase UI and HUD" width="100%" /> |
 
 ---
 
@@ -117,8 +117,8 @@ Browse the searchable documentation site at **[https://1shamay1.github.io/TimeEn
 - **Getting Started:** [Installation](Docs/getting-started/installation.md) · [First Project](Docs/getting-started/first-project.md) · [Showcase](Docs/getting-started/showcase.md)
 - **User Manual:** [Editor Workspace](Docs/manual/editor-workspace.md) · [Scenes & ECS](Docs/manual/scenes-and-ecs.md) · [Assets & `.teasset`](Docs/manual/assets-and-teasset.md) · [TScript](Docs/manual/scripting/tscript.md) · [C++ & Hybrid](Docs/manual/scripting/cpp-and-hybrid.md) · [CLI & Testing](Docs/manual/cli-and-automation.md)
 - **Reference:** [Components (39 Scene + 2 Network)](Docs/reference/components/index.md) · [Asset Editors (32 Registered)](Docs/reference/asset-editors/index.md) · [CLI & Flags](Docs/reference/cli-and-flags.md) · [Build Options](Docs/reference/build-options.md)
-- **Plugins:** [4 Shipping & 8 Active Experimental Plugins](Docs/plugins/index.md)
-- **Architecture:** [System Overview (12 Runtime, 5 Framework, 17 ThirdParty)](Docs/architecture/index.md) · [Build & TEHT](Docs/architecture/build-and-tooling.md) · [Coding Standards](Docs/architecture/coding-standards.md) · [Extending TimeEngine](Docs/architecture/extending.md)
+- **Plugins:** [3 Shipping & 8 Active Experimental Plugins](Docs/plugins/index.md)
+- **Architecture:** [System Overview (12 Runtime, 5 Framework, 16 ThirdParty)](Docs/architecture/index.md) · [Build & TEHT](Docs/architecture/build-and-tooling.md) · [Coding Standards](Docs/architecture/coding-standards.md) · [Extending TimeEngine](Docs/architecture/extending.md)
 - **AI & Contributors:** [`llms.txt`](llms.txt) · [`llms.md`](llms.md) · [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md)
 
 ---

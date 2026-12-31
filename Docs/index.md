@@ -36,7 +36,7 @@ features:
     link: /manual/scripting/tscript
     linkText: Learn Scripting
   - title: Automation, CLI & Plugins
-    details: Headless testing, MP4 viewport recording, 19+ TimeEngineCLI commands, an HTTP/SSE MCP automation server, and dynamic .teplugin extensions.
+    details: Headless testing, MP4 viewport recording, 19+ TimeEngineCLI commands, and dynamic .teplugin extensions.
     link: /manual/cli-and-automation
     linkText: View CLI & Automation
 ---
@@ -49,5 +49,5 @@ features:
 | **Engine Contributors** | [System Overview](/architecture/) · [Build System & TEHT](/architecture/build-and-tooling) · [Coding Standards](/architecture/coding-standards) | Layer architecture across 12 Runtime and 5 Framework subsystems, standalone engine types, vendor isolation rules, RHI backends, and extending the engine. |
 
 ::: info Development Status
-TimeEngine's core 2D runtime, ECS, Velox XPBD physics, batched `Renderer2D`, audio, UI, TScript/C++ hybrid pipeline, 32 built-in asset editors, `TimeEngineCLI`, and 4 Shipping plugins are active and testable today. Full deterministic time manipulation (runtime snapshot rewind and state branching) and 3D rendering remain active architectural goals under development.
+TimeEngine's core 2D runtime, ECS, Velox XPBD physics, batched `Renderer2D`, audio, UI, TScript/C++ hybrid pipeline, 32 built-in asset editors, `TimeEngineCLI`, and 3 Shipping plugins are active and testable today. Full deterministic time manipulation (runtime snapshot rewind and state branching) and 3D rendering remain active architectural goals under development.
 :::

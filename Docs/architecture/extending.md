@@ -53,22 +53,24 @@ static AssetTypeDescriptor MakeCustomAssetDescriptor()
 TE_REGISTER_ASSET_TYPE(CustomData, MakeCustomAssetDescriptor())
 ```
 
-To expose a UI tool for editing the asset in `TimeEditor`, derive from `AssetEditor` (standard single-view) or `DualViewAssetEditor` (Code View + Visual Node Graph View) and register it with `TE_REGISTER_ASSET_EDITOR(...)`:
+To expose a UI tool for editing the asset in `TimeEditor`, build an `AssetEditorDescriptorComponent` (via `DataAssetTrait::BuildDescriptor(...)`, `ReflectedAssetTrait::BuildDescriptor(...)`, or a custom builder) and register it with `TE_REGISTER_ASSET_EDITOR_EXT(Name, BuilderFn)` (`Engine/Source/Framework/Application/Include/Editor/ECS/EditorWorld.hpp`):
 
 ```cpp
 #pragma once
 
-#include "AssetEditor.hpp"
-#include "AssetEditorRegistry.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
+#include "Editor/Traits/AssetEditorTraits.hpp"
 
-class CustomDataEditor : public AssetEditor
+static AssetEditorDescriptorComponent BuildCustomDataEditorDesc()
 {
-public:
-    TEString GetAssetType() const override { return "CustomData"; }
-    // Read/mutate AssetWorld via tab.LoadedAssetHandle
-};
+    DataAssetTraitConfig cfg;
+    cfg.AssetType = "CustomData";
+    cfg.Category = "Data";
+    cfg.Description = "Custom reflected data asset editor";
+    return DataAssetTrait::BuildDescriptor(cfg);
+}
 
-TE_REGISTER_ASSET_EDITOR(CustomDataEditor);
+TE_REGISTER_ASSET_EDITOR_EXT(CustomData, BuildCustomDataEditorDesc)
 ```
 
 Registered editors appear automatically in:
@@ -136,7 +138,7 @@ TestRegistry::RegisterTest("MyPlugin", "BasicCheck", false, []() -> bool
 
 Run your suite headlessly via `TimeEngineCLI test --suite MyPlugin --json`.
 
-## 6. Before Submitting a Change
+## 5. Before Submitting a Change
 
 ```powershell
 .\ThirdParty\Premake\Windows\premake5.exe --changed-only check-rules

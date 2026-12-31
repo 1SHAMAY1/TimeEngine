@@ -1,0 +1,18 @@
+{
+  "target_count": 1,
+  "saved_count": 1,
+  "region": "full",
+  "audit_enabled": false,
+  "audit_failures": 0,
+  "captures": [
+    {
+      "id": "screen/ProjectHub/CreateNewProject",
+      "category": "screen",
+      "file": "Resources/Media/Screenshots/screen/ProjectHub_CreateNewProject.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    }
+  ]
+}

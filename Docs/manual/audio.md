@@ -2,7 +2,16 @@
 
 TimeEngine's cross-platform audio engine (`Engine/Source/Runtime/Core/Include/Audio/`) is powered by **miniaudio** (`ThirdParty/miniaudio/`) behind `AudioEngine`, `AudioWorld`, `TEAudioClipAsset`, and `AudioBusAsset`.
 
-![2D Spatial Audio Showcase](../../Resources/Media/Screenshots/Showcase_2D_SpatialAudio.png)
+<div class="te-media-grid">
+  <div class="te-media-card">
+    <img src="../../Resources/Media/EditorScreenshots/AudioClip.png" alt="Audio Clip Editor" />
+    <p><strong>AudioClip Editor</strong> — Waveform preview, playback, and bus routing.</p>
+  </div>
+  <div class="te-media-card">
+    <img src="../../Resources/Media/EditorScreenshots/AudioBusAsset.png" alt="Audio Bus Editor" />
+    <p><strong>AudioBus Editor</strong> — Hierarchical gain and mute/solo mixing under <code>Master</code>.</p>
+  </div>
+</div>
 
 ## Core Concepts
 

@@ -1,6 +1,6 @@
 # Asset Editor Reference
 
-TimeEngine registers **32 built-in Asset Editor classes** across 27 modules in `Engine/Source/Framework/Application/Source/Editor/` using `TE_REGISTER_ASSET_EDITOR(...)`. Asset editors are strictly UI tools operating on pure-ECS `AssetWorld` handles (`EditorTab::LoadedAssetHandle`) with canonical `AssetTypeRegistry` type names. All newly created assets use the unified **`.teasset`** format (see [Assets & `.teasset` Pipeline](/manual/assets-and-teasset)).
+TimeEngine registers **32 built-in Asset Editor descriptors** across `Engine/Source/Framework/Application/Source/Editor/` (plus `Source/Editor/Panels/` and `Source/Editor/Traits/AssetEditorTraits.cpp`) using `TE_REGISTER_ASSET_EDITOR_EXT(...)`. Asset editors are strictly UI tools operating on pure-ECS `AssetWorld` handles (`EditorTab::LoadedAssetHandle`) with canonical `AssetTypeRegistry` type names. All newly created assets use the unified **`.teasset`** format (see [Assets & `.teasset` Pipeline](/manual/assets-and-teasset)).
 
 Dual-view editors derive from `DualViewAssetEditor` and let you switch cleanly between **Code View** and the **Visual Node Graph View** (with live variables, syntax validation output log, and Class Defaults).
 

@@ -1,6 +1,6 @@
 # Component Reference
 
-TimeEngine ships **40 core Scene component headers** in `Engine/Source/Runtime/Scene/Include/`, **7 collider/body headers** in `Engine/Source/Runtime/Physics/Include/`, **1 Input component** in `Engine/Source/Framework/Input/Include/`, and **2 Network replication components** in `Engine/Source/Runtime/Network/Include/`. All components are **pure-data structs/classes** (zero base class, zero vtable) stored in 16 KB SoA `Archetype` chunks.
+TimeEngine ships **39 core Scene component headers** in `Engine/Source/Runtime/Scene/Include/`, **7 collider/body headers** in `Engine/Source/Runtime/Physics/Include/`, **1 Input component** in `Engine/Source/Framework/Input/Include/`, and **2 Network replication components** in `Engine/Source/Runtime/Network/Include/`. All components are **pure-data structs/classes** (zero base class, zero vtable) stored in 16 KB SoA `Archetype` chunks.
 
 ## Categories
 

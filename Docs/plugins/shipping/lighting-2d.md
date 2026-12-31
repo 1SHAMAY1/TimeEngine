@@ -9,7 +9,7 @@
 
 `Lighting2DPlugin` extends core 2D lighting (`LightComponent` and `AmbientLightComponent`) with structured light descriptors, shadow caster definitions, lighting technique selection, and a **Project Settings -> Rendering -> 2D Lighting** panel.
 
-![2D Lighting Showcase](../../../Resources/Media/Screenshots/Showcase_2D_BasicLighting.png)
+![2D Lighting and Post-Process Showcase](../../../Resources/Media/Screenshots/Showcase_Lighting_PostProcess.png)
 
 ## Core Types (`Lighting2DTypes.hpp`)
 

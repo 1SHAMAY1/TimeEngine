@@ -47,7 +47,7 @@ flowchart TD
 | **`Application`** | App loop, `LayerStack`, `Project`, pure-ECS `EditorWorld`, panels, asset editors, and `Packaging` (Windows, Linux, macOS, Web packagers). |
 | **`Asset`** | Pure-ECS `AssetWorld`, `AssetTypeRegistry`, `AssetSystems` (Load/Reload/Save/Streaming/GC), `AssetHandle`, `AssetRegistry`, `AssetManager`, `AssetFileWatcher`, and typed asset definitions (`DataAsset`, `TEDataTable`, `TEStringTable`, curves, UI, gameplay assets). |
 | **`Gameplay`** | `TFunctionLibrary`, `SaveGame` / `SaveGameManager`, and shared gameplay utilities (`GameplayUtils.hpp`, `CurveUtils.hpp`, `MaterialUtils.hpp`). |
-| **`Input`** | `InputSystem`, `InputAction`, `InputMappingContext`, `InputComponent`, `InputRemapper`, `InputRouter`, and `ShortcutManager`. |
+| **`Input`** | `Input`, `InputAction`, `InputComponent`, `InputMappingContext`, `InputRemapper`, `InputRouting`, and `ShortcutManager`. |
 | **`VCS`** | `IVCSProvider`, `VCSManager`, `GitVCSProvider`, and `LocalHistoryManager`. |
 
 See [Framework & TimeEditor](/architecture/framework-and-editor) for full details.
@@ -56,7 +56,7 @@ See [Framework & TimeEditor](/architecture/framework-and-editor) for full detail
 
 ```mermaid
 flowchart TD
-    Input["1. OS & Input\n(IWindow -> EventDispatcher -> InputSystem)"]
+    Input["1. OS & Input\n(IWindow -> EventDispatcher -> InputRouting)"]
     Fixed["2. Fixed Simulation\n(ECS, PhysicsWorld, TScript)"]
     Snapshot["3. State Snapshot\n(Deterministic Invariants / WIP Rewind)"]
     Render["4. Render Pass\n(Renderer2D -> PostProcessStack -> RHI)"]

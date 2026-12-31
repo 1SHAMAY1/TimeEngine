@@ -2,7 +2,7 @@
 
 TimeEngine separates **gameplay UI** (pure-ECS `HUD*` components authored in `UIAsset` `.teasset` files and executed by `UISystemPipeline` on top of `TimeHUD`) from **editor chrome** (`TimeGUI` -> native `ForgeUI` RHI backends).
 
-![UI and HUD Showcase](../../Resources/Media/Screenshots/Showcase_2D_UI_HUD.png)
+![UI and HUD Showcase](../../Resources/Media/Screenshots/Showcase_UI_HUD.png)
 
 ## Authoring UI Assets (`UIAssetEditor`)
 
@@ -14,11 +14,11 @@ Create a `UIAsset` (`.teasset`) in the **Content Browser** and double-click it t
 
 <div class="te-media-grid">
   <div class="te-media-card">
-    <img src="../../Resources/Media/EditorScreenshots/OpenGL/TScript/UIAsset.png" alt="UIAsset Editor Code View" />
+    <img src="../../Resources/Media/EditorScreenshots/UIAsset.png" alt="UIAsset Editor Code View" />
     <p><strong>UI Asset Editor (Code View)</strong></p>
   </div>
   <div class="te-media-card">
-    <img src="../../Resources/Media/EditorScreenshots/OpenGL/Graph/UIAsset_Graph.png" alt="UIAsset Editor Node Graph View" />
+    <img src="../../Resources/Media/EditorScreenshots/UIAsset_Graph.png" alt="UIAsset Editor Node Graph View" />
     <p><strong>UI Asset Editor (Graph View)</strong> — ECS Hierarchy, node graph, live UI preview, ViewModel bindings, and Class Defaults.</p>
   </div>
 </div>
@@ -51,7 +51,7 @@ All 16 gameplay UI components are deterministic, snapshot-safe POD types with ze
   - `HUDBindingComponent` — cached reflection or data-store binding (`SourceComponent`, `StoreName`, `SourceField`, `TargetProperty`, `EUIBindingOp`, `FormatPattern`, `ParamA`, `ParamB`, `TwoWay`).
   - `HUDBindingListComponent` — container for multiple `HUDBindingComponent` entries on a single entity.
 
-### Legacy / World-Space Wrappers
+### Screen & World-Space Wrappers
 
 - **`CanvasLayerComponent`** (`Engine/Source/Runtime/Scene/Include/CanvasLayerComponent.hpp`) — sorted overlay layer (`LayerOrder`, `Visible`, `InputEnabled`).
 - **`UIWidgetComponent`** (`Engine/Source/Runtime/Scene/Include/UIWidgetComponent.hpp`) — attaches a `UIAssetPath` in screen or world space (`Space`, `DrawSize`, `Pivot`, `Visible`, `Interactable`).

@@ -3,10 +3,8 @@
 TimeEngine extends both runtime and editor features through dynamic plugins (`.teplugin` manifest + `.dll` / `.so` / `.dylib`) discovered and loaded by `PluginManager` (`Engine/Source/Runtime/Core/Include/Plugin/PluginManager.hpp`).
 
 Plugins live in two tiers:
-- **`Plugins/Shipping/`** — **4 production-tier plugins** enabled for regular workflows.
+- **`Plugins/Shipping/`** — **3 production-tier plugins** enabled for regular workflows.
 - **`Plugins/Experimental/`** — **8 active experimental plugins** documented with Experimental notices.
-
-*(Empty prototype folders without complete runtime implementations are intentionally excluded from these docs.)*
 
 ## `.teplugin` Manifest Format
 

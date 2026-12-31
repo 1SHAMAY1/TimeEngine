@@ -15,19 +15,19 @@
 
 - [Documentation Home](Docs/index.md): Dual-track overview for Game Developers and Engine Contributors.
 - [Installation & Building](Docs/getting-started/installation.md): OS prerequisites, submodules, unified `Build`/`Rebuild` scripts, IDE workspaces, and test runners.
-- [Your First Project](Docs/getting-started/first-project.md): Project Hub, 5 starter templates, first scene, and TScript attachment.
-- [Editor & Demo Showcase](Docs/getting-started/showcase.md): Editor screenshots, 7 showcase scenes, and MP4 recordings.
+- [Your First Project](Docs/getting-started/first-project.md): Project Hub, `SampleShowcase` project, first scene, and TScript attachment.
+- [Editor & Demo Showcase](Docs/getting-started/showcase.md): Editor screenshots, `Samples/SampleShowcase/` scenes, and MP4 recordings (`Showcase_2D_Physics.mp4`, `Showcase_ParticleFX.mp4`).
 
 ## User Manual
 
-- [Editor Workspace](Docs/manual/editor-workspace.md): Core panels, shortcuts, `EditorCommandHistory`, and standalone `AssetEditorHost`.
+- [Editor Workspace](Docs/manual/editor-workspace.md): Core panels, modes, modals, shortcuts, `EditorUndoActions`, and standalone `AssetEditorHost`.
 - [Scenes & ECS](Docs/manual/scenes-and-ecs.md): Entities, components, hierarchy, `SubSceneComponent`, PIE lifecycle, and `.teasset` scene serialization.
 - [Assets & .teasset Pipeline](Docs/manual/assets-and-teasset.md): Unified `.teasset` format, `AssetHandle`, `AssetRegistry`, and import/reimport rules.
 - [Rendering & 2D Lighting](Docs/manual/rendering-and-lighting.md): `Renderer2D`, materials, post-process stack, lights, and cameras.
 - [Physics & Collision](Docs/manual/physics-and-collision.md): Velox XPBD `PhysicsWorld`, bodies, colliders, `Area2D`, and movement helpers.
 - [Audio & Mixing](Docs/manual/audio.md): `miniaudio` engine, `AudioSource2D`, `AudioListener`, and `AudioBus` hierarchy.
 - [UI & HUD](Docs/manual/ui-and-hud.md): Pure-ECS `HUD*` components, `UISystemPipeline`, `UIMaterialRenderer` (`RenderThread` flush), `UIAssetEditor`, `ViewModelAsset`, and the `SampleShowcase` UI pack.
-- [Input System](Docs/manual/input-system.md): `InputSystem`, `InputAction`, prioritized `InputMappingContext`, and remapping.
+- [Input System](Docs/manual/input-system.md): `Input`, `InputRouting`, `InputAction`, prioritized `InputMappingContext`, and remapping.
 - [TScript Language Guide](Docs/manual/scripting/tscript.md): Syntax, `T_REGISTER_PROPERTY`, lifecycle callbacks, and reflection calls.
 - [C++ & Hybrid Workflow](Docs/manual/scripting/cpp-and-hybrid.md): `--project=`, `TScriptHeaderGen`, `TEHT`, and `.hot/` shadow-copy hot-reload.
 - [CLI, Headless & Testing](Docs/manual/cli-and-automation.md): `TimeEngineCLI`, `--headless`, `--record`, `--capture-ui`, and test suites.
@@ -38,7 +38,7 @@
 - [Rendering & Animation Components](Docs/reference/components/rendering-and-animation.md): Sprites, animations, tilemaps, procedural shapes, parallax, and lights.
 - [Physics & Movement Components](Docs/reference/components/physics-and-movement.md): Bodies, triggers, colliders, sweep lines, and movement components.
 - [Gameplay, Audio, UI, Scene & Network Components](Docs/reference/components/gameplay-audio-ui-scene.md): Gameplay, audio, UI, organization, dynamic schema, and networking components.
-- [Asset Editor Index](Docs/reference/asset-editors/index.md): All 32 registered built-in Asset Editors across 27 modules.
+- [Asset Editor Index](Docs/reference/asset-editors/index.md): All 32 registered built-in Asset Editors (`TE_REGISTER_ASSET_EDITOR_EXT`).
 - [Visual 2D Editors](Docs/reference/asset-editors/visual-2d.md): Texture, Sprite, SpriteSheet, FlipBook, TileSet, Font, 4 Material editors, and UIAsset.
 - [Audio Editors](Docs/reference/asset-editors/audio.md): Audio and AudioBus editors.
 - [Data & Scripting Editors](Docs/reference/asset-editors/data-and-scripting.md): DataAsset, DataTable, StringTable, 3 Curve editors, UserEnum, UserStruct, ViewModel, Markdown, and TScript.
@@ -52,12 +52,11 @@
 - [SpriteEditorPlugin](Docs/plugins/shipping/sprite-editor.md): Shipping pixel, vector, and procedural TScript sprite studio.
 - [DialogueRunnerPlugin](Docs/plugins/shipping/dialogue-runner.md): Shipping FSM dialogue asset, runner, 3-pane editor, and `DialogueUtils`.
 - [Lighting2DPlugin](Docs/plugins/shipping/lighting-2d.md): Shipping 2D lighting types, techniques, and project settings.
-- [MCPPlugin](Docs/plugins/shipping/mcp.md): Shipping HTTP/SSE automation server on port `3000` with 16 built-in tools.
 - [Experimental Plugins](Docs/plugins/experimental/index.md): 8 active experimental plugins (`Skeletal2D`, `IK`, `ParticleFX`, `RichText`, `PCG`, `GameplayTag`, `SoundSynthesizer`, `TextToAudio`).
 
 ## Architecture
 
-- [System Overview](Docs/architecture/index.md): Layer map, 12 Runtime + 5 Framework modules, frame loop, WIP Time Manipulation status, and 17 ThirdParty libraries.
+- [System Overview](Docs/architecture/index.md): Layer map, 12 Runtime + 5 Framework modules, frame loop, WIP Time Manipulation status, and 16 ThirdParty libraries.
 - [Build System, TEHT & Tooling](Docs/architecture/build-and-tooling.md): Tiered Premake5 pipeline, `TEHT`, Rule Checker, and 7-target CI matrix.
 - [Coding Standards & Rules](Docs/architecture/coding-standards.md): Standalone types, ownership, vendor isolation, formatting, and commit conventions.
 - [Core Runtime](Docs/architecture/runtime/core.md): 13 `Core` subsystems including `EngineTypes`, `Memory`, `Reflection`, `Events`, `Threading`, `Time`, `Plugin`, `Audio`, `CLI`, and `Settings`.
@@ -66,4 +65,4 @@
 - [Scripting & Network](Docs/architecture/runtime/scripting-and-network.md): TScript pipeline, `TScriptHeaderGen`, `BitStream`, transports, replication, prediction, and multiplayer PIE.
 - [UI, Window, Video & Testing](Docs/architecture/runtime/ui-window-video-testing.md): One-way `TimeGUI`, `IWindow`, `VideoRecorder` (`openh264`/`minimp4`), and `HeadlessTestRunner`.
 - [Framework & TimeEditor](Docs/architecture/framework-and-editor.md): `Application`, `Asset`, `Gameplay`, `Input`, `VCS`, `TimeEditor`, `AssetEditorHost`, and `TimeEngineCLI`.
-- [Extending TimeEngine](Docs/architecture/extending.md): Rule-compliant C++ recipes for components, asset editors, plugins, MCP tools, and tests.
+- [Extending TimeEngine](Docs/architecture/extending.md): Rule-compliant C++ recipes for components, asset editors, plugins, and tests.

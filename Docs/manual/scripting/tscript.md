@@ -4,11 +4,11 @@
 
 <div class="te-media-grid">
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/TScript/TScript.png" alt="TScript Editor Code View" />
+    <img src="../../../Resources/Media/EditorScreenshots/TScript.png" alt="TScript Editor Code View" />
     <p><strong>TScript Code View</strong></p>
   </div>
   <div class="te-media-card">
-    <img src="../../../Resources/Media/EditorScreenshots/OpenGL/Graph/TScript_Graph.png" alt="TScript Editor Graph View" />
+    <img src="../../../Resources/Media/EditorScreenshots/TScript_Graph.png" alt="TScript Editor Graph View" />
     <p><strong>TScript Visual Graph View</strong> — Event nodes, variables, syntax validation, and Class Defaults.</p>
   </div>
 </div>
@@ -98,14 +98,14 @@ The TScript AST (`Engine/Source/Runtime/Scripting/Include/TScriptAST.hpp`) and i
 
 ## Calling Reflected C++ Functions & Libraries
 
-Any global function or static `TFunctionLibrary` method registered in `TEReflectionRegistry` (including logging helpers `TE_CORE_INFO`, `TE_CORE_WARN`, `TE_CORE_ERROR`, math helpers `min`, `max`, `abs`, `sqrt`, `lerp`, and plugin libraries such as `DialogueFunctionLibrary` or `IKGameplayLib`) can be called directly:
+Any global function or static `TFunctionLibrary` method registered in `TEReflectionRegistry` (including logging helpers `TE_CORE_INFO`, `TE_CORE_WARN`, `TE_CORE_ERROR`, math helpers `min`, `max`, `abs`, `sqrt`, `lerp`, and plugin libraries such as `DialogueUtils` or `IKGameplayLib`) can be called directly:
 
 ```tscript
 // Global reflected call
 TE_CORE_INFO("Distance: " + sqrt(dx * dx + dy * dy))
 
 // Static class / TFunctionLibrary call
-DialogueFunctionLibrary.BroadcastDialogueEvent("Quest", "Started")
+DialogueUtils.BroadcastDialogueEvent("Quest", "Started")
 ```
 
 ## Headless Syntax Validation
@@ -113,7 +113,7 @@ DialogueFunctionLibrary.BroadcastDialogueEvent("Quest", "Started")
 Validate one script or an entire folder without launching the editor:
 
 ```powershell
-.\Scripts\Windows\TimeEngineCLI.bat tscript check Resources/Scripts
+.\Scripts\Windows\TimeEngineCLI.bat tscript check Samples/SampleShowcase/TScript/Assets/Scripting
 .\Scripts\Windows\TimeEngineCLI.bat tscript check Samples/SampleShowcase/TScript/Assets/Scripting/NewTScript.teasset --json
 ```
 
