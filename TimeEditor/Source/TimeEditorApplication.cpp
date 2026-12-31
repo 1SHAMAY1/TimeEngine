@@ -36,8 +36,10 @@ class TimeEditor : public Application
 {
 public:
     TimeEditor(const TEString &startProject, const TEString &startScene = "", bool isStandalone = false,
-               bool noSplash = false)
+               bool noSplash = false, bool autoPlay = false)
     {
+        if (autoPlay)
+            SetAutoPlay(true);
         TE_CORE_INFO("TimeEditor Constructor started (Standalone: {0}, NoSplash: {1}).",
                      isStandalone ? "TRUE" : "FALSE", noSplash ? "TRUE" : "FALSE");
 
@@ -553,7 +555,7 @@ TEScope<Application> CreateApplication(int argc, char **argv)
         TE_CORE_INFO("Launch flag --quit-after: {0}", args.quitAfterFrames);
 
     const bool skipSplash = args.noSplash || hasManagedCapture;
-    auto app = CreateScope<TimeEditor>(startProject, startScene, isStandalone, skipSplash);
+    auto app = CreateScope<TimeEditor>(startProject, startScene, isStandalone, skipSplash, args.autoPlay);
     if (!args.vsyncOverride.IsEmpty())
         GeneralEngineSettings::Get().SetVSyncMode(VSyncModeFromString(args.vsyncOverride));
     if (hasManagedCapture)
