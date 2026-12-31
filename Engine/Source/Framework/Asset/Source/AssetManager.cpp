@@ -16,7 +16,7 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
 #define STB_TRUETYPE_IMPLEMENTATION
-#include <imstb_truetype.h>
+#include <stb_truetype.h>
 
 #ifdef _MSC_VER
 #pragma warning(pop)
@@ -29,12 +29,46 @@
 #include "TextureSerializer.hpp"
 #include "Time/Instrumentor.hpp"
 #include "PropertyDrawers.hpp"
+#include "EngineTypes/TEThreading.hpp"
 
-void AssetManager::Init() { TE_CORE_INFO("AssetManager initializing..."); }
+namespace
+{
+struct AssetPathCacheState
+{
+    TEMutex Mutex;
+    TEMap<TEString, AssetHandle> ResolvedPaths;
+    TESet<TEString> FailedPaths;
+    TEAtomic<uint64_t> Epoch{1u};
+};
+
+static AssetPathCacheState &GetAssetPathCache()
+{
+    static AssetPathCacheState s_Cache;
+    return s_Cache;
+}
+} // namespace
+
+uint64_t AssetManager::GetCacheEpoch() { return GetAssetPathCache().Epoch.load(); }
+
+void AssetManager::InvalidatePathCache()
+{
+    auto &cache = GetAssetPathCache();
+    TELockGuard<TEMutex> lock(cache.Mutex);
+    cache.ResolvedPaths.Clear();
+    cache.FailedPaths.Clear();
+    cache.Epoch.fetch_add(1u);
+}
+
+void AssetManager::Init()
+{
+    TE_CORE_INFO("AssetManager initializing...");
+    InvalidatePathCache();
+}
 
 void AssetManager::Shutdown()
 {
     TE_CORE_INFO("AssetManager shutting down...");
+    InvalidatePathCache();
     AssetWorld::Get().Clear();
 }
 
@@ -69,6 +103,7 @@ void AssetManager::UnloadAsset(AssetHandle handle)
         TE_CORE_INFO("AssetManager: Unloading asset handle {0}", handle);
         AssetWorld::Get().DestroyAssetEntity(handle);
     }
+    InvalidatePathCache();
 }
 
 bool AssetManager::DeleteAsset(const TEString &path)
@@ -150,6 +185,23 @@ AssetHandle AssetManager::ReloadAsset(AssetHandle handle)
 
 AssetHandle AssetManager::LoadAsset(const TEString &path)
 {
+    if (path.IsEmpty())
+        return 0;
+
+    // Fast O(1) in-memory path cache BEFORE any OS filesystem Exists() syscalls.
+    {
+        auto &cache = GetAssetPathCache();
+        TELockGuard<TEMutex> lock(cache.Mutex);
+        if (const AssetHandle *cached = cache.ResolvedPaths.Find(path))
+        {
+            if (*cached != 0 && HasAsset(*cached))
+                return *cached;
+            cache.ResolvedPaths.Remove(path);
+        }
+        if (cache.FailedPaths.Contains(path))
+            return 0;
+    }
+
     TE_PROFILE_CATEGORY("Asset", "AssetManager::LoadAsset");
     TEString finalPath = path;
 
@@ -185,20 +237,32 @@ AssetHandle AssetManager::LoadAsset(const TEString &path)
     AssetHandle handle = AssetRegistry::RegisterPath(finalPath);
     if (HasAsset(handle))
     {
+        auto &cache = GetAssetPathCache();
+        TELockGuard<TEMutex> lock(cache.Mutex);
+        cache.ResolvedPaths[path] = handle;
+        if (finalPath != path)
+            cache.ResolvedPaths[finalPath] = handle;
         return handle;
     }
 
     // Keep track of failed loads to avoid repeatedly hitting disk and logging every frame
-    static TESet<TEString> s_FailedLoads;
-    if (s_FailedLoads.find(finalPath) != s_FailedLoads.end())
     {
-        return 0;
+        auto &cache = GetAssetPathCache();
+        TELockGuard<TEMutex> lock(cache.Mutex);
+        if (cache.FailedPaths.Contains(finalPath))
+        {
+            cache.FailedPaths.Add(path);
+            return 0;
+        }
     }
 
     if (!TEFileSystem::Exists(finalPath))
     {
         TE_CORE_ERROR("AssetManager: Failed to find asset at path: {0}", finalPath);
-        s_FailedLoads.insert(finalPath);
+        auto &cache = GetAssetPathCache();
+        TELockGuard<TEMutex> lock(cache.Mutex);
+        cache.FailedPaths.Add(finalPath);
+        cache.FailedPaths.Add(path);
         return 0;
     }
 
@@ -206,6 +270,7 @@ AssetHandle AssetManager::LoadAsset(const TEString &path)
 
     // Dynamic registered asset type dispatch (Fully modular asset loader)
     TEString ext = finalPath.GetExtension();
+    AssetHandle loadedHandle = NullAssetHandle;
 
     // Pure-ECS .teasset Line-1 Identity dispatch (e.g., "Material: MyMat", "PCGAsset: WorldGen")
     if (ext.Equals(".teasset", ESearchCase::IgnoreCase))
@@ -213,8 +278,7 @@ AssetHandle AssetManager::LoadAsset(const TEString &path)
         TEString line1Type = ParseTeAssetLine1Type(finalPath);
         if (!line1Type.IsEmpty() && AssetTypeRegistry::Get().FindByName(line1Type) != nullptr)
         {
-            if (AssetLoadSystem::Load(AssetWorld::Get(), handle, finalPath, line1Type) != NullAssetHandle)
-                return handle;
+            loadedHandle = AssetLoadSystem::Load(AssetWorld::Get(), handle, finalPath, line1Type);
         }
     }
     else if (ext.Equals(".png", ESearchCase::IgnoreCase) || ext.Equals(".jpg", ESearchCase::IgnoreCase) ||
@@ -222,18 +286,33 @@ AssetHandle AssetManager::LoadAsset(const TEString &path)
     {
         if (AssetTypeRegistry::Get().FindByName("Texture2D") != nullptr)
         {
-            if (AssetLoadSystem::Load(AssetWorld::Get(), handle, finalPath, "Texture2D") != NullAssetHandle)
-                return handle;
+            loadedHandle = AssetLoadSystem::Load(AssetWorld::Get(), handle, finalPath, "Texture2D");
         }
     }
     else if (const AssetTypeDescriptor *desc = AssetTypeRegistry::Get().FindByImportExtension(ext))
     {
-        if (AssetLoadSystem::Load(AssetWorld::Get(), handle, finalPath, desc->TypeName) != NullAssetHandle)
-            return handle;
+        loadedHandle = AssetLoadSystem::Load(AssetWorld::Get(), handle, finalPath, desc->TypeName);
+    }
+
+    if (loadedHandle != NullAssetHandle)
+    {
+        auto &cache = GetAssetPathCache();
+        TELockGuard<TEMutex> lock(cache.Mutex);
+        cache.ResolvedPaths[path] = loadedHandle;
+        if (finalPath != path)
+            cache.ResolvedPaths[finalPath] = loadedHandle;
+        cache.FailedPaths.Remove(path);
+        cache.FailedPaths.Remove(finalPath);
+        return loadedHandle;
     }
 
     // If all load attempts failed, cache this path as a failed load to prevent retries
-    s_FailedLoads.insert(finalPath);
+    {
+        auto &cache = GetAssetPathCache();
+        TELockGuard<TEMutex> lock(cache.Mutex);
+        cache.FailedPaths.Add(finalPath);
+        cache.FailedPaths.Add(path);
+    }
     return 0;
 }
 
@@ -582,6 +661,7 @@ bool AssetManager::ImportAsset(const AssetImportConfig &config, TEString &outCre
         if (desc->ImportFn(AssetWorld::Get(), targetSourcePath, config, outCreatedAssetPath))
         {
             AssetRegistry::InvalidateAssetType(outCreatedAssetPath);
+            InvalidatePathCache();
             TE_CORE_INFO("AssetManager::ImportAsset: Successfully imported '{0}' as '{1}'",
                          config.SourceFilePath.c_str(), outCreatedAssetPath.c_str());
             return true;
@@ -608,7 +688,10 @@ bool AssetManager::ReimportAsset(const TEString &assetPath)
             AssetLoadSystem::Load(AssetWorld::Get(), handle, assetPath, line1Type);
         bool ok = AssetReloadSystem::Reimport(AssetWorld::Get(), handle, assetPath);
         if (ok)
+        {
+            InvalidatePathCache();
             TE_CORE_INFO("AssetManager: Successfully reimported '{0}' ({1})", assetPath.c_str(), line1Type.c_str());
+        }
         return ok;
     }
 
@@ -679,9 +762,10 @@ bool TEPropertyDrawerAssetHelpers::DrawClassPicker(const TEString &displayName, 
 
     if (TimeGUI::BeginDragDropTarget())
     {
-        if (const auto *payload = TimeGUI::AcceptDragDropPayload("TE_DND_ASSET_PATH"))
+        TimeGUIDragDropPayload payload = TimeGUI::AcceptDragDropPayload("TE_DND_ASSET_PATH");
+        if (payload.Active && payload.Data && payload.DataSize > 0)
         {
-            TEString droppedPath(TECast<const char *>(payload->Data), payload->DataSize);
+            TEString droppedPath(TECast<const char *>(payload.Data), payload.DataSize);
             if (droppedPath.EndsWith(ext) &&
                 (assetTypeFilter.IsEmpty() || AssetRegistry::MatchesAssetType(droppedPath, assetTypeFilter)))
             {
@@ -735,9 +819,10 @@ bool TEPropertyDrawerAssetHelpers::DrawAssetPicker(const TEString &displayName, 
 
     if (TimeGUI::BeginDragDropTarget())
     {
-        if (const auto *payload = TimeGUI::AcceptDragDropPayload("TE_DND_ASSET_PATH"))
+        TimeGUIDragDropPayload payload = TimeGUI::AcceptDragDropPayload("TE_DND_ASSET_PATH");
+        if (payload.Active && payload.Data && payload.DataSize > 0)
         {
-            TEString droppedPath(TECast<const char *>(payload->Data), payload->DataSize);
+            TEString droppedPath(TECast<const char *>(payload.Data), payload.DataSize);
             if (droppedPath.EndsWith(ext) &&
                 (assetTypeFilter.IsEmpty() || AssetRegistry::MatchesAssetType(droppedPath, assetTypeFilter)))
             {

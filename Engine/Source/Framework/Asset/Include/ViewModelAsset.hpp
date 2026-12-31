@@ -7,7 +7,7 @@
 #include "EngineTypes/SmartPointers.hpp"
 #include "Reflection/TEReflection.hpp"
 
-class TEViewModel;
+class HUDDataStoreComponent;
 
 struct ViewModelFieldDef
 {
@@ -54,8 +54,7 @@ struct ViewModelFieldDef
 
 /**
  * Pure-data designer-authored reusable ViewModel Asset (.teasset) stored in AssetWorld ECS chunks.
- * Holds typed fields (DataPropertyValue — all engine types, structs, enums, asset refs)
- * that can be attached to 1 or many UIAsset (.teasset) files without writing C++.
+ * Populates flat non-virtual HUDDataStoreComponent SoA storage directly without OOP ViewModel classes.
  */
 TE_STRUCT()
 struct TE_API ViewModelAsset
@@ -81,9 +80,9 @@ struct TE_API ViewModelAsset
     bool LoadFromFile(const TEString &path) { return LoadFromFile(*this, path); }
     bool SaveToFile(const TEString &path) const { return SaveToFile(*this, path); }
 
-    TERef<TEViewModel> CreateRuntimeViewModel() const;
+    void PopulateDataStore(HUDDataStoreComponent &outStore) const;
 
-    static TERef<TEViewModel> CreateFromPath(const TEString &assetPath);
+    static bool LoadIntoDataStore(const TEString &assetPath, HUDDataStoreComponent &outStore);
     static bool LoadFromFile(ViewModelAsset &outAsset, const TEString &path);
     static bool SaveToFile(const ViewModelAsset &asset, const TEString &path);
 };

@@ -65,6 +65,9 @@ struct AssetImportConfig
 
     // Table Options
     bool IsDataTable = true;
+
+    // Decentralized key/value import options owned by each asset/plugin descriptor
+    TEMap<TEString, TEString> CustomSettings;
 };
 
 class TE_API AssetManager
@@ -104,6 +107,8 @@ public:
     static bool DeleteAsset(const TEString &path);
 
     static bool HasAsset(AssetHandle handle);
+    static uint64_t GetCacheEpoch();
+    static void InvalidatePathCache();
 
     static TEString ParseTeAssetLine1Type(const TEString &filePath);
 

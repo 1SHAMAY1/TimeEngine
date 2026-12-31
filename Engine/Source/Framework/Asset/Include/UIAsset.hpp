@@ -4,10 +4,14 @@
 #include "AssetComponentContainer.hpp"
 #include "DataAsset.hpp"
 #include "UIDPIScaler.hpp"
-#include "UIWidget.hpp"
-#include "Widgets/UIContainers.hpp"
+#include "UIAnchor.hpp"
+#include "UIBindingTypes.hpp"
+#include "UIInputConfig.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "EngineTypes/TESet.hpp"
+#include "EngineTypes/TEFunction.hpp"
+
+class EntityManager;
 
 struct UIAssetVariableDef
 {
@@ -18,13 +22,13 @@ struct UIAssetVariableDef
 struct UIAssetViewModelRef
 {
     TEString Alias = "VM";    // Binding prefix, e.g. "Player" -> "Player.Health"
-    TEString PathOrType = ""; // ViewModelAsset (.teasset) path OR registered C++ TEViewModel type name
-    bool bIsAsset = true;     // true = ViewModelAsset (.teasset), false = C++ TEViewModelRegistry
+    TEString PathOrType = ""; // ViewModelAsset (.teasset) path OR reflected ECS Component name
+    bool bIsAsset = true;     // true = ViewModelAsset (.teasset), false = Reflected ECS Component
 };
 
 struct UIWidgetNodeDef
 {
-    TEString Type = "UIBorder"; // Any widget type registered in UIWidgetRegistry
+    TEString Type = "UIBorder"; // Any node type registered in UIAssetNodeSpawnerRegistry
     TEString ID = "Widget";
     TEVector2 Position = {0.0f, 0.0f};
     TEVector2 Size = {140.0f, 36.0f};
@@ -41,12 +45,32 @@ struct UIWidgetNodeDef
     UIMargin NineSliceMargins;
     uint32_t TextureID = 0;
     TEString TexturePath = "";
-    TEString SubWidgetAssetPath = "";              // Composable UserWidget (.teasset) CDO reference (e.g., HealthBar.teasset)
+    TEString SubWidgetAssetPath = "";              // Composable UserWidget (.teasset) CDO reference
     TEArray<UIAssetVariableDef> InstanceOverrides; // Per-instance overrides over SubWidget's CDO variables
     TEString InputActionName = "";
     TEString TScriptPath = "";
     TEArray<UIBindingEntry> Bindings;
 };
+
+using UINodeSpawnFn = TEFunction<void(EntityManager &em, uint64_t entity, const UIWidgetNodeDef &def)>;
+
+/// Decentralized spawner registry mapping UIAsset node types (e.g. "UIBorder", "UIButton",
+/// or plugin-defined custom UI node types) to pure-ECS component attachment functions.
+class TE_API UIAssetNodeSpawnerRegistry
+{
+public:
+    static void Register(const TEString &nodeType, UINodeSpawnFn fn);
+    static bool Unregister(const TEString &nodeType);
+    static bool Has(const TEString &nodeType);
+    static bool Spawn(const TEString &nodeType, EntityManager &em, uint64_t entity, const UIWidgetNodeDef &def);
+    static TEArray<TEString> GetRegisteredTypes();
+};
+
+#define TE_REGISTER_UI_NODE_SPAWNER(UniqueName, TypeNameStr, SpawnFnExpr)                                              \
+    static struct TEUINodeSpawnerRegistrar_##UniqueName                                                                \
+    {                                                                                                                  \
+        TEUINodeSpawnerRegistrar_##UniqueName() { UIAssetNodeSpawnerRegistry::Register(TypeNameStr, SpawnFnExpr); }    \
+    } s_TEUINodeSpawnerRegistrar_##UniqueName;
 
 TE_CLASS()
 class TE_API UIAsset
@@ -56,7 +80,7 @@ public:
 
     UIAsset();
     explicit UIAsset(const TEString &name);
-    virtual ~UIAsset() = default;
+    ~UIAsset() = default;
 
     void EnsureDefaultComponents();
 
@@ -72,11 +96,11 @@ public:
     void AddNode(const UIWidgetNodeDef &node) { m_Nodes.Add(node); }
     void ClearNodes() { m_Nodes.Clear(); }
 
-    // UIAsset-owned local variable container (UI-only, accessible in TScript)
+    // UIAsset-owned local variable container (populates HUDDataStoreComponent when non-empty)
     TEArray<UIAssetVariableDef> &GetVariablesMutable() { return m_Variables; }
     const TEArray<UIAssetVariableDef> &GetVariables() const { return m_Variables; }
 
-    // Optional attached ViewModels (0, 1, or many ViewModelAsset .teasset files / C++ TEViewModel subclasses)
+    // Optional attached Data Stores / Reflected ECS Component sources
     TEArray<UIAssetViewModelRef> &GetAttachedViewModelsMutable() { return m_AttachedViewModels; }
     const TEArray<UIAssetViewModelRef> &GetAttachedViewModels() const { return m_AttachedViewModels; }
 
@@ -98,14 +122,19 @@ public:
         return settings;
     }
 
-    // Lazy ECS component container (non-DataAsset hierarchy)
+    // Lazy ECS component container
     AssetComponentContainer &GetComponentContainer() { return m_Components; }
     const AssetComponentContainer &GetComponentContainer() const { return m_Components; }
 
-    TERef<UIWidget> InstantiateWidgetTree(int recursionDepth = 0, const TESet<TEString> *visitedPaths = nullptr) const;
+    /// Spawns this UIAsset directly into pure-ECS HUD entities in em (zero UIWidget allocations).
+    uint64_t SpawnIntoECS(EntityManager &em, uint64_t parentEntity = 0, int recursionDepth = 0,
+                          const TESet<TEString> *visitedPaths = nullptr) const;
 
-    // Gameplay Widget Factory API (usable from C++ and TScript)
-    static TERef<UIWidget> CreateWidget(const TEString &uiAssetPath);
+    /// Gameplay UI Factory API (loads from disk and spawns pure-ECS HUD entities into em).
+    static uint64_t SpawnAssetIntoECS(EntityManager &em, const TEString &uiAssetPath, uint64_t parentEntity = 0);
+
+    /// Recursively destroys a spawned HUD entity tree from em.
+    static void DespawnFromECS(EntityManager &em, uint64_t rootEntity);
 
     const UIInputConfig &GetInputConfig() const { return m_InputConfig; }
     void SetInputConfig(const UIInputConfig &config) { m_InputConfig = config; }
@@ -113,8 +142,8 @@ public:
     TE_PROPERTY(DisplayName = "Input Config", Category = "UI")
     UIInputConfig m_InputConfig;
 
-    TE_PROPERTY(DisplayName = "Default ViewModel", Category = "UI")
-    TEString m_DefaultViewModelType = ""; // Empty = None (zero ViewModel overhead by default)
+    TE_PROPERTY(DisplayName = "Default Data Source", Category = "UI")
+    TEString m_DefaultViewModelType = ""; // Empty = None (zero HUDDataStoreComponent overhead by default)
 
     TE_PROPERTY(DisplayName = "Design Resolution", Category = "UI")
     TEVector2 m_DesignResolution = TEVector2(1920.0f, 1080.0f);

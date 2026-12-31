@@ -5,6 +5,16 @@
 #include "Utils/TEFileSystem.hpp"
 #include "Log.h"
 
+static TEString StripMarkdownAssetHeader(const TEString &raw)
+{
+    if (!raw.StartsWith("// AssetType: MarkdownAsset"))
+        return raw;
+    const size_t nl = raw.Find("\n");
+    if (nl == TEString::npos)
+        return "";
+    return raw.Substr(nl + 1);
+}
+
 bool MarkdownAsset::LoadFromFile(MarkdownAsset &outAsset, const TEString &path)
 {
     if (!TEFileSystem::Exists(path))
@@ -14,7 +24,7 @@ bool MarkdownAsset::LoadFromFile(MarkdownAsset &outAsset, const TEString &path)
     }
 
     outAsset.Name = path.GetStem();
-    outAsset.Content = TEFileSystem::ReadAllText(path);
+    outAsset.Content = StripMarkdownAssetHeader(TEFileSystem::ReadAllText(path));
 
     TE_CORE_INFO("MarkdownAsset: Successfully loaded '{0}' ({1} characters)", path.c_str(), outAsset.Content.Length());
     return true;
@@ -28,7 +38,11 @@ bool MarkdownAsset::SaveToFile(const MarkdownAsset &asset, const TEString &path)
         return false;
     }
 
-    return TEFileSystem::WriteAllText(path, asset.Content);
+    TEString outText = asset.Content;
+    if (path.EndsWith(".teasset", ESearchCase::IgnoreCase) && !outText.StartsWith("// AssetType: MarkdownAsset"))
+        outText = "// AssetType: MarkdownAsset\n" + outText;
+
+    return TEFileSystem::WriteAllText(path, outText);
 }
 
 static AssetTypeDescriptor MakeMarkdownAssetDescriptor()
@@ -37,6 +51,7 @@ static AssetTypeDescriptor MakeMarkdownAssetDescriptor()
     desc.TypeName = "MarkdownAsset";
     desc.OwnerModule = "Engine";
     desc.DataComponentID = ComponentTypeID::Get<MarkdownAsset>();
+    desc.SupportedImportExts = {".md", ".markdown", ".txt"};
 #if !defined(TE_DIST)
     desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Core/MarkdownIcon.png";
     desc.DefaultHoverDescription = "Markdown & Flowchart Documentation";
@@ -52,6 +67,15 @@ static AssetTypeDescriptor MakeMarkdownAssetDescriptor()
     {
         const auto *data = w.GetData<MarkdownAsset>(h);
         return data && MarkdownAsset::SaveToFile(*data, path);
+    };
+    desc.ImportFn = [](AssetWorld &, const TEString &srcPath, const AssetImportConfig &,
+                       const TEString &dstPath) -> bool
+    {
+        MarkdownAsset doc;
+        if (!MarkdownAsset::LoadFromFile(doc, srcPath))
+            return false;
+        doc.Name = dstPath.GetStem();
+        return MarkdownAsset::SaveToFile(doc, dstPath);
     };
     desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
     {

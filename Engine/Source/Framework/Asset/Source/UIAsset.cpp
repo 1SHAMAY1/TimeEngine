@@ -5,12 +5,198 @@
 #include "AssetTypeRegistry.hpp"
 #include "AssetWorld.hpp"
 #include "ViewModelAsset.hpp"
-#include "TEViewModel.hpp"
-#include "UI/UIComponent.hpp"
-#include "UIWidgetRegistry.hpp"
-#include "Widgets/UICoreWidgets.hpp"
+#include "EntityManager.hpp"
+#include "TagComponent.hpp"
+#include "TransformComponent.hpp"
+#include "UI/UIComponents.hpp"
+#include "UI/UISystems.hpp"
 #include "Utils/TEFileSystem.hpp"
 
+// =============================================================================
+// Decentralized UIAssetNodeSpawnerRegistry (Zero-Hardcode Pure-ECS Node Spawners)
+// =============================================================================
+struct UINodeSpawnerEntry
+{
+    TEString TypeName;
+    UINodeSpawnFn SpawnFn;
+};
+
+static TEArray<UINodeSpawnerEntry> &GetUINodeSpawners()
+{
+    static TEArray<UINodeSpawnerEntry> s_Spawners;
+    return s_Spawners;
+}
+
+static void EnsureBuiltInUINodeSpawners();
+
+void UIAssetNodeSpawnerRegistry::Register(const TEString &nodeType, UINodeSpawnFn fn)
+{
+    if (nodeType.IsEmpty() || !fn)
+        return;
+    auto &spawners = GetUINodeSpawners();
+    for (size_t i = 0; i < spawners.Num(); ++i)
+    {
+        if (spawners[i].TypeName == nodeType)
+        {
+            spawners[i].SpawnFn = TEMove(fn);
+            return;
+        }
+    }
+    spawners.Add({nodeType, TEMove(fn)});
+}
+
+bool UIAssetNodeSpawnerRegistry::Unregister(const TEString &nodeType)
+{
+    auto &spawners = GetUINodeSpawners();
+    for (size_t i = 0; i < spawners.Num(); ++i)
+    {
+        if (spawners[i].TypeName == nodeType)
+        {
+            spawners.RemoveAt(i);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool UIAssetNodeSpawnerRegistry::Has(const TEString &nodeType)
+{
+    EnsureBuiltInUINodeSpawners();
+    auto &spawners = GetUINodeSpawners();
+    for (size_t i = 0; i < spawners.Num(); ++i)
+    {
+        if (spawners[i].TypeName == nodeType)
+            return true;
+    }
+    return false;
+}
+
+bool UIAssetNodeSpawnerRegistry::Spawn(const TEString &nodeType, EntityManager &em, uint64_t entity,
+                                       const UIWidgetNodeDef &def)
+{
+    EnsureBuiltInUINodeSpawners();
+    auto &spawners = GetUINodeSpawners();
+    for (size_t i = 0; i < spawners.Num(); ++i)
+    {
+        if (spawners[i].TypeName == nodeType)
+        {
+            spawners[i].SpawnFn(em, entity, def);
+            return true;
+        }
+    }
+    return false;
+}
+
+TEArray<TEString> UIAssetNodeSpawnerRegistry::GetRegisteredTypes()
+{
+    EnsureBuiltInUINodeSpawners();
+    TEArray<TEString> out;
+    auto &spawners = GetUINodeSpawners();
+    out.Reserve(spawners.Num());
+    for (size_t i = 0; i < spawners.Num(); ++i)
+        out.Add(spawners[i].TypeName);
+    return out;
+}
+
+static TEColor Vec4ToTEColor(const TEVector4 &v) { return TEColor(v.x, v.y, v.z, v.w); }
+
+static void SpawnImageOrBorderNode(EntityManager &em, uint64_t entity, const UIWidgetNodeDef &def)
+{
+    auto *img = em.AddComponent<HUDImageComponent>(entity);
+    if (!img)
+        return;
+    img->AssetPath = def.TexturePath;
+    img->TextureHandle = static_cast<UITextureID>(def.TextureID);
+    img->Tint = Vec4ToTEColor(def.Color);
+    img->NineSliceBordersPx = TEVector4(def.NineSliceMargins.Left, def.NineSliceMargins.Top, def.NineSliceMargins.Right,
+                                        def.NineSliceMargins.Bottom);
+    img->Rounding = (def.Type == "UIBorder") ? 6.0f : 0.0f;
+}
+
+static void SpawnTextNode(EntityManager &em, uint64_t entity, const UIWidgetNodeDef &def)
+{
+    auto *txt = em.AddComponent<HUDTextComponent>(entity);
+    if (!txt)
+        return;
+    txt->Text = def.Text.IsEmpty() ? def.ID : def.Text;
+    txt->Color = Vec4ToTEColor(def.Color);
+}
+
+static void SpawnButtonNode(EntityManager &em, uint64_t entity, const UIWidgetNodeDef &def)
+{
+    auto *btn = em.AddComponent<HUDButtonComponent>(entity);
+    if (btn)
+    {
+        btn->Label = def.Text.IsEmpty() ? def.ID : def.Text;
+        btn->NormalColor = Vec4ToTEColor(def.Color);
+        if (!def.InputActionName.IsEmpty() && def.InputActionName != "_")
+            btn->OnClickAction = def.InputActionName;
+    }
+    auto *nav = em.AddComponent<HUDNavComponent>(entity);
+    if (nav)
+        nav->Focusable = true;
+}
+
+static void SpawnGaugeNode(EntityManager &em, uint64_t entity, const UIWidgetNodeDef &def)
+{
+    auto *gauge = em.AddComponent<HUDGaugeComponent>(entity);
+    if (!gauge)
+        return;
+    gauge->Min = def.MinValue;
+    gauge->Max = (def.MaxValue > def.MinValue) ? def.MaxValue : 1.0f;
+    gauge->Value = (def.Type == "UIProgressBar" && def.Value <= 0.0f) ? 0.65f : def.Value;
+    gauge->FillColor = Vec4ToTEColor(def.Color);
+    gauge->Kind = EUIGaugeKind::LinearBar;
+}
+
+static void SpawnCheckBoxNode(EntityManager &em, uint64_t entity, const UIWidgetNodeDef &def)
+{
+    auto *btn = em.AddComponent<HUDButtonComponent>(entity);
+    if (btn)
+    {
+        btn->Label = def.Text.IsEmpty() ? def.ID : def.Text;
+        if (!def.InputActionName.IsEmpty() && def.InputActionName != "_")
+            btn->OnClickAction = def.InputActionName;
+    }
+    auto *nav = em.AddComponent<HUDNavComponent>(entity);
+    if (nav)
+        nav->Focusable = true;
+}
+
+static void SpawnContainerNode(EntityManager &em, uint64_t entity, const UIWidgetNodeDef &def)
+{
+    // Pure layout container entity carries HUDRectComponent (already attached); only attach HUDImageComponent if tinted
+    if (def.Color.w > 0.01f && (def.Type == "UIBorder" || def.TextureID != 0 || !def.TexturePath.IsEmpty()))
+        SpawnImageOrBorderNode(em, entity, def);
+}
+
+static void EnsureBuiltInUINodeSpawners()
+{
+    static bool s_Initialized = false;
+    if (s_Initialized)
+        return;
+    s_Initialized = true;
+
+    UIAssetNodeSpawnerRegistry::Register("UIBorder", SpawnImageOrBorderNode);
+    UIAssetNodeSpawnerRegistry::Register("UIImage", SpawnImageOrBorderNode);
+    UIAssetNodeSpawnerRegistry::Register("UIText", SpawnTextNode);
+    UIAssetNodeSpawnerRegistry::Register("UIButton", SpawnButtonNode);
+    UIAssetNodeSpawnerRegistry::Register("UIProgressBar", SpawnGaugeNode);
+    UIAssetNodeSpawnerRegistry::Register("UISlider", SpawnGaugeNode);
+    UIAssetNodeSpawnerRegistry::Register("UICheckBox", SpawnCheckBoxNode);
+    UIAssetNodeSpawnerRegistry::Register("UIToggleSwitch", SpawnCheckBoxNode);
+    UIAssetNodeSpawnerRegistry::Register("UICanvasPanel", SpawnContainerNode);
+    UIAssetNodeSpawnerRegistry::Register("UIHorizontalBox", SpawnContainerNode);
+    UIAssetNodeSpawnerRegistry::Register("UIVerticalBox", SpawnContainerNode);
+    UIAssetNodeSpawnerRegistry::Register("UIScrollBox", SpawnContainerNode);
+    UIAssetNodeSpawnerRegistry::Register("UIGridPanel", SpawnContainerNode);
+    UIAssetNodeSpawnerRegistry::Register("UIOverlay", SpawnContainerNode);
+    UIAssetNodeSpawnerRegistry::Register("UISpacer", SpawnContainerNode);
+}
+
+// =============================================================================
+// UIAsset Implementation
+// =============================================================================
 UIAsset::UIAsset() {}
 
 UIAsset::UIAsset(const TEString &name) : m_Name(name) {}
@@ -20,43 +206,37 @@ void UIAsset::EnsureDefaultComponents()
     m_Components.EnsureInitialized("UIRoot");
     EntityManager *em = m_Components.GetEntityManager();
     EntityID rootId = m_Components.GetRootID();
-    if (em && rootId != 0 && !em->HasComponent<UICanvasComponent>(rootId))
+    if (em && rootId != 0 && !em->HasComponent<HUDCanvasComponent>(rootId))
     {
-        auto *canvas = em->AddComponent<UICanvasComponent>(rootId);
+        auto *canvas = em->AddComponent<HUDCanvasComponent>(rootId);
         if (canvas)
         {
-            canvas->ReferenceResolution = m_DesignResolution;
-            canvas->ScaleRule = static_cast<int>(m_DPIScaleRule);
+            canvas->ReferenceSize = m_DesignResolution;
+            canvas->InputConfig = m_InputConfig;
         }
     }
 }
 
-static TScriptValue DataValueToScriptValue(const DataPropertyValue &dv)
+static HUDDataValue UIVarToHUDDataValue(const DataPropertyValue &dv)
 {
     switch (dv.Type)
     {
     case EDataPropertyType::Bool:
-        return TScriptValue::Bool(dv.BoolVal);
+        return HUDDataValue::FromBool(dv.BoolVal);
     case EDataPropertyType::Int:
-        return TScriptValue::Number(static_cast<double>(dv.IntVal));
+        return HUDDataValue::FromInt(static_cast<int64_t>(dv.IntVal));
     case EDataPropertyType::Float:
-        return TScriptValue::Number(static_cast<double>(dv.FloatVal));
+        return HUDDataValue::FromFloat(dv.FloatVal);
     case EDataPropertyType::Double:
-        return TScriptValue::Number(dv.DoubleVal);
-    case EDataPropertyType::Vector2:
-        return TScriptValue::Vec2(dv.Vec2Val);
-    case EDataPropertyType::Vector3:
-        return TScriptValue::Vec3(dv.Vec3Val);
-    case EDataPropertyType::Vector4:
-        return TScriptValue::Vec4(dv.Vec4Val);
+        return HUDDataValue::FromDouble(dv.DoubleVal);
     case EDataPropertyType::Color:
-        return TScriptValue::Vec4(dv.ColorVal.ToVector4());
+        return HUDDataValue::FromColor(dv.ColorVal);
     case EDataPropertyType::Enum:
-        return TScriptValue::Number(static_cast<double>(dv.EnumVal));
+        return HUDDataValue::FromInt(static_cast<int64_t>(dv.EnumVal));
     case EDataPropertyType::String:
-        return TScriptValue::String(dv.Complex ? dv.Complex->StringVal : TEString(""));
+        return HUDDataValue::FromString(dv.Complex ? dv.Complex->StringVal : TEString(""));
     default:
-        return TScriptValue::String(dv.ToString());
+        return HUDDataValue::FromString(dv.ToString());
     }
 }
 
@@ -397,41 +577,43 @@ void UIAsset::CreateDefaultOnDisk(const TEString &path)
     asset.SaveToFile(finalPath);
 }
 
-TERef<UIWidget> UIAsset::InstantiateWidgetTree(int recursionDepth, const TESet<TEString> *visitedPaths) const
+static HUDBindingComponent MakeHUDBindingFromEntry(const UIBindingEntry &entry)
+{
+    HUDBindingComponent comp;
+    comp.SourceComponent = entry.SourceComponent;
+    comp.SourceField = entry.SourceField;
+    comp.TargetProperty = entry.TargetProperty;
+    comp.Op = entry.Op;
+    comp.FormatPattern = entry.FormatParam;
+    comp.ParamA = entry.ParamA;
+    comp.ParamB = entry.ParamB;
+    comp.TwoWay = entry.TwoWay;
+    return comp;
+}
+
+uint64_t UIAsset::SpawnIntoECS(EntityManager &em, uint64_t parentEntity, int recursionDepth,
+                               const TESet<TEString> *visitedPaths) const
 {
     if (m_Nodes.Num() == 0 || recursionDepth >= 16)
-        return nullptr;
+        return 0;
 
-    TEArray<TERef<UIWidget>> createdWidgets;
-    createdWidgets.Reserve(m_Nodes.Num());
-
-    // Zero-overhead optional ViewModel: allocate ONLY if a type is specified or local vars exist
-    TERef<TEViewModel> vm = nullptr;
-    if (!m_DefaultViewModelType.IsEmpty())
-        vm = TEViewModelRegistry::Get().Create(m_DefaultViewModelType);
-    if (!vm && (!m_Variables.IsEmpty() || !m_DefaultViewModelType.IsEmpty()))
-        vm = CreateRef<TEViewModel>();
-    if (vm)
-    {
-        for (size_t v = 0; v < m_Variables.Num(); ++v)
-            vm->SetFieldValue(m_Variables[v].Name, DataValueToScriptValue(m_Variables[v].Value), false);
-    }
+    TEArray<EntityID> createdEntities;
+    createdEntities.Reserve(m_Nodes.Num());
 
     for (size_t i = 0; i < m_Nodes.Num(); ++i)
     {
         const auto &def = m_Nodes[i];
-        TERef<UIWidget> widget = nullptr;
+        EntityID entity = 0;
 
         // Composable UserWidget (UIAsset inside UIAsset) with CDO -> Instance Override separation & cycle guard
         if (!def.SubWidgetAssetPath.IsEmpty())
         {
-            bool hasCycle = (visitedPaths && visitedPaths->Contains(def.SubWidgetAssetPath));
+            const bool hasCycle = (visitedPaths && visitedPaths->Contains(def.SubWidgetAssetPath));
             if (!hasCycle && TEFileSystem::Exists(def.SubWidgetAssetPath))
             {
                 UIAsset subAsset;
                 if (subAsset.LoadFromFile(def.SubWidgetAssetPath))
                 {
-                    // Apply per-instance overrides on top of subAsset's loaded CDO defaults
                     auto &subVars = subAsset.GetVariablesMutable();
                     for (size_t ov = 0; ov < def.InstanceOverrides.Num(); ++ov)
                     {
@@ -453,142 +635,214 @@ TERef<UIWidget> UIAsset::InstantiateWidgetTree(int recursionDepth, const TESet<T
                     if (visitedPaths)
                         nextVisited = *visitedPaths;
                     nextVisited.Add(def.SubWidgetAssetPath);
-                    widget = subAsset.InstantiateWidgetTree(recursionDepth + 1, &nextVisited);
+                    entity = subAsset.SpawnIntoECS(em, 0, recursionDepth + 1, &nextVisited);
                 }
             }
-            if (!widget)
+
+            if (entity == 0)
             {
-                auto placeholder = CreateRef<UIBorder>(TEVector4(0.28f, 0.16f, 0.18f, 0.90f),
-                                                       TEVector4(0.85f, 0.32f, 0.32f, 1.0f), 4.0f, def.ID);
-                widget = placeholder;
+                entity = em.CreateEntity();
+                if (auto *tag = em.AddComponent<TagComponent>(entity))
+                    tag->Tag = def.ID;
+                em.AddComponent<TransformComponent>(entity);
+                auto *img = em.AddComponent<HUDImageComponent>(entity);
+                if (img)
+                {
+                    img->Tint = TEColor(0.28f, 0.16f, 0.18f, 0.90f);
+                    img->Rounding = 4.0f;
+                }
             }
         }
         else
         {
-            widget = UIWidgetRegistry::Get().Create(def.Type, def.ID);
-            if (!widget)
+            entity = em.CreateEntity();
+            if (auto *tag = em.AddComponent<TagComponent>(entity))
+                tag->Tag = def.ID;
+            em.AddComponent<TransformComponent>(entity);
+
+            if (!UIAssetNodeSpawnerRegistry::Spawn(def.Type, em, entity, def))
             {
-                auto border = CreateRef<UIBorder>(def.Color, TEVector4(0.24f, 0.30f, 0.42f, 1.0f), 6.0f, def.ID);
-                widget = border;
+                // Fallback for unknown custom type: attach visual image rect
+                SpawnImageOrBorderNode(em, entity, def);
             }
         }
 
-        if (def.SubWidgetAssetPath.IsEmpty())
+        auto *rc = em.GetComponent<HUDRectComponent>(entity);
+        if (!rc)
+            rc = em.AddComponent<HUDRectComponent>(entity);
+        if (rc)
         {
-            if (def.Type == "UIBorder")
+            rc->AnchorMin = def.CanvasSlot.Anchors.Minimum;
+            rc->AnchorMax = def.CanvasSlot.Anchors.Maximum;
+            rc->Pivot = def.CanvasSlot.Alignment;
+            rc->ZOrder = def.CanvasSlot.ZOrder;
+            rc->Offset = (def.CanvasSlot.Offsets.Left != 0.0f || def.CanvasSlot.Offsets.Top != 0.0f)
+                             ? TEVector2(def.CanvasSlot.Offsets.Left, def.CanvasSlot.Offsets.Top)
+                             : def.Position;
+            rc->Size = (def.Size.x > 0.0f || def.Size.y > 0.0f)
+                           ? def.Size
+                           : TEVector2(def.CanvasSlot.Offsets.Right, def.CanvasSlot.Offsets.Bottom);
+            rc->Padding = TEVector4(def.Padding.Left, def.Padding.Top, def.Padding.Right, def.Padding.Bottom);
+            if (rc->AnchorMin.x != rc->AnchorMax.x)
+                rc->Padding.z = def.CanvasSlot.Offsets.Right;
+            if (rc->AnchorMin.y != rc->AnchorMax.y)
+                rc->Padding.w = def.CanvasSlot.Offsets.Bottom;
+        }
+
+        if (def.Bindings.Num() == 1)
+        {
+            if (auto *bind = em.AddComponent<HUDBindingComponent>(entity))
+                *bind = MakeHUDBindingFromEntry(def.Bindings[0]);
+        }
+        else if (def.Bindings.Num() > 1)
+        {
+            if (auto *list = em.AddComponent<HUDBindingListComponent>(entity))
             {
-                auto border = StaticCastRef<UIBorder>(widget);
-                border->SetCustomBackgroundColor(def.Color);
-                border->SetCustomBorderColor(def.Color.w <= 0.01f ? TEVector4(0.0f, 0.0f, 0.0f, 0.0f)
-                                                                  : TEVector4(0.26f, 0.34f, 0.48f, 1.0f));
-                border->SetCustomRounding(6.0f);
-                border->SetPaddingMargin(def.Padding);
-                if (def.TextureID != 0)
-                    border->SetNineSliceTexture(def.TextureID, def.NineSliceMargins);
-            }
-            else if (def.Type == "UIButton")
-            {
-                auto btn = StaticCastRef<UIButton>(widget);
-                btn->SetLabel(def.Text.empty() ? def.ID : def.Text);
-                btn->SetCustomNormalColor(def.Color);
-                if (!def.InputActionName.empty() && def.InputActionName != "_")
-                    btn->SetInputActionName(def.InputActionName);
-                if (def.TextureID != 0)
-                    btn->SetNineSliceTexture(def.TextureID, def.NineSliceMargins);
-            }
-            else if (def.Type == "UISlider")
-            {
-                auto slider = StaticCastRef<UISlider>(widget);
-                slider->SetRange(def.MinValue, def.MaxValue);
-                slider->SetValue(def.Value);
-            }
-            else if (def.Type == "UIText")
-            {
-                auto txt = StaticCastRef<UIText>(widget);
-                txt->SetText(def.Text.empty() ? def.ID : def.Text);
-                txt->SetColor(def.Color);
-            }
-            else if (def.Type == "UIImage")
-            {
-                auto img = StaticCastRef<UIImage>(widget);
-                img->SetTintColor(def.Color);
-                if (def.TextureID != 0)
-                    img->SetTexture(def.TextureID, def.NineSliceMargins);
-            }
-            else if (def.Type == "UIProgressBar")
-            {
-                auto pb = StaticCastRef<UIProgressBar>(widget);
-                pb->SetPercent(def.Value > 0.0f ? def.Value : 0.65f);
-                pb->SetFillColor(def.Color);
-            }
-            else if (def.Type == "UICheckBox")
-            {
-                auto cb = StaticCastRef<UICheckBox>(widget);
-                cb->SetLabel(def.Text.empty() ? def.ID : def.Text);
-                cb->SetChecked(def.Value > 0.5f);
+                for (size_t b = 0; b < def.Bindings.Num(); ++b)
+                    list->Bindings.Add(MakeHUDBindingFromEntry(def.Bindings[b]));
             }
         }
 
-        if (widget)
-        {
-            widget->SetPosition(def.Position);
-            widget->SetSize(def.Size);
-            widget->SetCanvasSlot(def.CanvasSlot);
-            if (!def.TScriptPath.empty() && def.TScriptPath != "_")
-                widget->BindScript(def.TScriptPath);
-            for (size_t b = 0; b < def.Bindings.Num(); ++b)
-                widget->AddBinding(def.Bindings[b]);
-        }
-        createdWidgets.Add(widget);
+        createdEntities.Add(entity);
     }
 
-    TERef<UIWidget> rootWidget = nullptr;
+    EntityID rootEntity = 0;
     for (size_t i = 0; i < m_Nodes.Num(); ++i)
     {
-        int pIndex = m_Nodes[i].ParentIndex;
-        if (pIndex >= 0 && pIndex < static_cast<int>(createdWidgets.Num()))
+        const int pIndex = m_Nodes[i].ParentIndex;
+        if (pIndex >= 0 && pIndex < static_cast<int>(createdEntities.Num()))
         {
-            if (createdWidgets[pIndex] && createdWidgets[i])
-                createdWidgets[pIndex]->AddChild(createdWidgets[i]);
+            if (auto *tc = em.GetComponent<TransformComponent>(createdEntities[i]))
+                tc->Parent = createdEntities[static_cast<size_t>(pIndex)];
         }
-        else if (!rootWidget && createdWidgets[i])
+        else if (rootEntity == 0 && createdEntities[i] != 0)
         {
-            rootWidget = createdWidgets[i];
+            rootEntity = createdEntities[i];
         }
     }
 
-    TERef<UIWidget> result = rootWidget ? rootWidget : (createdWidgets.Num() > 0 ? createdWidgets[0] : nullptr);
-    if (result)
+    if (rootEntity == 0 && createdEntities.Num() > 0)
+        rootEntity = createdEntities[0];
+
+    if (rootEntity == 0)
+        return 0;
+
+    if (parentEntity != 0)
     {
-        if (m_InputConfig.HasExplicitConfig)
-            result->SetInputConfig(m_InputConfig);
-
-        if (vm)
-            result->SetViewModel(vm);
-
-        // Bind any optional attached ViewModels (ViewModelAsset .teasset or C++ TEViewModel subclasses)
-        for (size_t i = 0; i < m_AttachedViewModels.Num(); ++i)
-        {
-            const auto &vmr = m_AttachedViewModels[i];
-            if (vmr.Alias.IsEmpty() || vmr.PathOrType.IsEmpty())
-                continue;
-            TERef<TEViewModel> attached = vmr.bIsAsset ? ViewModelAsset::CreateFromPath(vmr.PathOrType)
-                                                       : TEViewModelRegistry::Get().Create(vmr.PathOrType);
-            if (attached)
-                result->BindViewModel(vmr.Alias, attached);
-        }
-
-        result->SyncBindingsFromViewModel();
+        if (auto *tc = em.GetComponent<TransformComponent>(rootEntity))
+            tc->Parent = parentEntity;
     }
-    return result;
+
+    if (recursionDepth == 0)
+    {
+        auto *canvas = em.GetComponent<HUDCanvasComponent>(rootEntity);
+        if (!canvas)
+            canvas = em.AddComponent<HUDCanvasComponent>(rootEntity);
+        if (canvas)
+        {
+            canvas->ReferenceSize = m_DesignResolution;
+            canvas->InputConfig = m_InputConfig;
+            canvas->Visible = true;
+            canvas->Active = true;
+        }
+    }
+
+    // Zero-overhead data store: attach HUDDataStoreComponent ONLY if local variables exist
+    if (!m_Variables.IsEmpty())
+    {
+        auto *store = em.GetComponent<HUDDataStoreComponent>(rootEntity);
+        if (!store)
+            store = em.AddComponent<HUDDataStoreComponent>(rootEntity);
+        if (store)
+        {
+            for (size_t v = 0; v < m_Variables.Num(); ++v)
+                store->SetValue(m_Variables[v].Name, UIVarToHUDDataValue(m_Variables[v].Value));
+        }
+    }
+
+    // Load any optional attached ViewModelAsset (.teasset) files as child HUDDataStoreComponent entities
+    for (size_t i = 0; i < m_AttachedViewModels.Num(); ++i)
+    {
+        const auto &vmr = m_AttachedViewModels[i];
+        if (!vmr.bIsAsset || vmr.Alias.IsEmpty() || vmr.PathOrType.IsEmpty())
+            continue;
+        EntityID storeEnt = em.CreateEntity();
+        if (auto *tag = em.AddComponent<TagComponent>(storeEnt))
+            tag->Tag = TEString("HUDDataStore_") + vmr.Alias;
+        if (auto *tc = em.AddComponent<TransformComponent>(storeEnt))
+            tc->Parent = rootEntity;
+        if (auto *store = em.AddComponent<HUDDataStoreComponent>(storeEnt))
+        {
+            store->StoreName = vmr.Alias;
+            ViewModelAsset::LoadIntoDataStore(vmr.PathOrType, *store);
+        }
+    }
+
+    // Run initial binding sync for all newly created entities
+    for (size_t i = 0; i < createdEntities.Num(); ++i)
+    {
+        const EntityID ent = createdEntities[i];
+        if (auto *bind = em.GetComponent<HUDBindingComponent>(ent))
+            UIBindingSystem::EvaluateBinding(em, ent, *bind);
+        if (auto *list = em.GetComponent<HUDBindingListComponent>(ent))
+        {
+            for (size_t b = 0; b < list->Bindings.Num(); ++b)
+                UIBindingSystem::EvaluateBinding(em, ent, list->Bindings[b]);
+        }
+    }
+
+    return rootEntity;
 }
 
-TERef<UIWidget> UIAsset::CreateWidget(const TEString &uiAssetPath)
+uint64_t UIAsset::SpawnAssetIntoECS(EntityManager &em, const TEString &uiAssetPath, uint64_t parentEntity)
 {
     UIAsset asset;
     if (!asset.LoadFromFile(uiAssetPath))
-        return nullptr;
-    return asset.InstantiateWidgetTree();
+        return 0;
+    return asset.SpawnIntoECS(em, parentEntity);
+}
+
+void UIAsset::DespawnFromECS(EntityManager &em, uint64_t rootEntity)
+{
+    if (rootEntity == 0 || !em.IsValid(rootEntity))
+        return;
+
+    TEArray<EntityID> toDestroy;
+    toDestroy.Add(rootEntity);
+
+    // Iteratively gather all descendants whose TransformComponent::Parent points into toDestroy
+    bool added = true;
+    while (added)
+    {
+        added = false;
+        em.ForEachAliveEntity(
+            [&](EntityID id)
+            {
+                for (size_t k = 0; k < toDestroy.Num(); ++k)
+                {
+                    if (toDestroy[k] == id)
+                        return;
+                }
+                if (auto *tc = em.GetComponent<TransformComponent>(id))
+                {
+                    for (size_t k = 0; k < toDestroy.Num(); ++k)
+                    {
+                        if (tc->Parent == toDestroy[k])
+                        {
+                            toDestroy.Add(id);
+                            added = true;
+                            return;
+                        }
+                    }
+                }
+            });
+    }
+
+    for (size_t i = toDestroy.Num(); i > 0; --i)
+    {
+        if (em.IsValid(toDestroy[i - 1]))
+            em.DestroyEntity(Entity(toDestroy[i - 1], &em));
+    }
 }
 
 static AssetTypeDescriptor MakeUIAssetDescriptor()

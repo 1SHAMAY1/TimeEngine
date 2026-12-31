@@ -79,6 +79,8 @@ EDataPropertyType DataPropertyValue::TypeFromTypeName(const TEString &typeName)
         return EDataPropertyType::ObjectRef;
 
     auto &reg = TEReflectionRegistry::Get();
+    if (reg.FindAssetType(typeName) != nullptr)
+        return EDataPropertyType::AssetHandle;
     if (const TETypeDescriptor *desc = reg.FindDescriptor(typeName))
     {
         switch (desc->Kind)
@@ -490,10 +492,29 @@ TEString DataPropertyValue::ToString() const
         return TEString::FromFloat(ColorVal.r) + " " + TEString::FromFloat(ColorVal.g) + " " +
                TEString::FromFloat(ColorVal.b) + " " + TEString::FromFloat(ColorVal.a);
     case EDataPropertyType::AssetHandle:
+    {
+        if (HandleVal != 0)
+        {
+            const TEString resolvedPath = AssetRegistry::GetPath(HandleVal);
+            if (!resolvedPath.IsEmpty())
+                return EscapeScalar(resolvedPath);
+        }
+        return TEString::FromUInt64(HandleVal);
+    }
     case EDataPropertyType::ObjectRef:
         return TEString::FromUInt64(HandleVal);
     case EDataPropertyType::Enum:
+    {
+        if (const TEReflectedEnum *en = TEReflectionRegistry::Get().FindEnum(GetTypeName()))
+        {
+            if (en->IsBitmask)
+                return en->FormatFlags(EnumVal);
+            TEString resolved = en->FindNameByValue(EnumVal);
+            if (!resolved.IsEmpty())
+                return resolved;
+        }
         return Complex && !Complex->EnumName.IsEmpty() ? Complex->EnumName : TEString::FromInt64(EnumVal);
+    }
     case EDataPropertyType::ClassRef:
         return GetClassRefName();
     case EDataPropertyType::Struct:
@@ -593,6 +614,25 @@ DataPropertyValue DataPropertyValue::FromString(EDataPropertyType type, const TE
         break;
     }
     case EDataPropertyType::AssetHandle:
+    {
+        const TEString unescaped = UnescapeScalar(str).Trim();
+        if (unescaped.IsEmpty() || unescaped == "0")
+        {
+            val.HandleVal = 0;
+            break;
+        }
+        bool allDigits = true;
+        for (size_t i = 0; i < unescaped.Length(); ++i)
+        {
+            if (unescaped[i] < '0' || unescaped[i] > '9')
+            {
+                allDigits = false;
+                break;
+            }
+        }
+        val.HandleVal = allDigits ? unescaped.ToUInt64() : AssetRegistry::RegisterPath(unescaped);
+        break;
+    }
     case EDataPropertyType::ObjectRef:
         val.HandleVal = str.ToUInt64();
         break;
@@ -987,6 +1027,12 @@ TEString DataAsset::GetEnumName(const TEString &propName, const TEString &defaul
     auto *found = m_Properties.Find(propName);
     if (!found || found->Type != EDataPropertyType::Enum)
         return defaultVal;
+    if (const TEReflectedEnum *en = TEReflectionRegistry::Get().FindEnum(found->GetTypeName()))
+    {
+        TEString resolved = en->IsBitmask ? en->FormatFlags(found->EnumVal) : en->FindNameByValue(found->EnumVal);
+        if (!resolved.IsEmpty())
+            return resolved;
+    }
     const TEString &name = found->GetEnumName();
     return name.IsEmpty() ? defaultVal : name;
 }

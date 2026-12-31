@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "AssetTypeRegistry.hpp"
 #include "ECS/ComponentTypeID.hpp"
+#include "Log.h"
 #include "Reflection/TEReflection.hpp"
 
 AssetTypeRegistry &AssetTypeRegistry::Get()
@@ -24,6 +25,13 @@ AssetTypeID AssetTypeRegistry::RegisterType(const AssetTypeDescriptor &desc)
     AssetTypeDescriptor copy = desc;
     if (copy.TypeID == NullAssetTypeID)
         copy.TypeID = ComputeTypeID(copy.TypeName);
+
+    if (auto existing = m_ByName.find(copy.TypeName); existing != m_ByName.end())
+    {
+        ++m_DuplicateRegistrationCount;
+        TE_CORE_WARN("[AssetTypeRegistry] Duplicate asset type registration for '{0}' (previous owner: '{1}', new owner: '{2}')",
+                     copy.TypeName.c_str(), existing->second.OwnerModule.c_str(), copy.OwnerModule.c_str());
+    }
 
     m_ByName[copy.TypeName] = copy;
     m_IDToName[copy.TypeID] = copy.TypeName;
@@ -71,6 +79,7 @@ void AssetTypeRegistry::Clear()
 {
     m_ByName.clear();
     m_IDToName.clear();
+    m_DuplicateRegistrationCount = 0u;
 }
 
 const AssetTypeDescriptor *AssetTypeRegistry::FindByName(const TEString &typeName) const

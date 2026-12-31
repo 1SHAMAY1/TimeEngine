@@ -4,35 +4,29 @@
 #include "AssetRegistry.hpp"
 #include "AssetTypeRegistry.hpp"
 #include "AssetWorld.hpp"
-#include "TEViewModel.hpp"
+#include "UI/UIComponents.hpp"
 #include "Utils/TEFileSystem.hpp"
 
-static TScriptValue VMDataValueToScriptValue(const DataPropertyValue &dv)
+static HUDDataValue VMDataValueToHUDValue(const DataPropertyValue &dv)
 {
     switch (dv.Type)
     {
     case EDataPropertyType::Bool:
-        return TScriptValue::Bool(dv.BoolVal);
+        return HUDDataValue::FromBool(dv.BoolVal);
     case EDataPropertyType::Int:
-        return TScriptValue::Number(static_cast<double>(dv.IntVal));
+        return HUDDataValue::FromInt(static_cast<int64_t>(dv.IntVal));
     case EDataPropertyType::Float:
-        return TScriptValue::Number(static_cast<double>(dv.FloatVal));
+        return HUDDataValue::FromFloat(dv.FloatVal);
     case EDataPropertyType::Double:
-        return TScriptValue::Number(dv.DoubleVal);
-    case EDataPropertyType::Vector2:
-        return TScriptValue::Vec2(dv.Vec2Val);
-    case EDataPropertyType::Vector3:
-        return TScriptValue::Vec3(dv.Vec3Val);
-    case EDataPropertyType::Vector4:
-        return TScriptValue::Vec4(dv.Vec4Val);
+        return HUDDataValue::FromDouble(dv.DoubleVal);
     case EDataPropertyType::Color:
-        return TScriptValue::Vec4(dv.ColorVal.ToVector4());
+        return HUDDataValue::FromColor(dv.ColorVal);
     case EDataPropertyType::Enum:
-        return TScriptValue::Number(static_cast<double>(dv.EnumVal));
+        return HUDDataValue::FromInt(static_cast<int64_t>(dv.EnumVal));
     case EDataPropertyType::String:
-        return TScriptValue::String(dv.Complex ? dv.Complex->StringVal : TEString(""));
+        return HUDDataValue::FromString(dv.Complex ? dv.Complex->StringVal : TEString(""));
     default:
-        return TScriptValue::String(dv.ToString());
+        return HUDDataValue::FromString(dv.ToString());
     }
 }
 
@@ -166,22 +160,23 @@ bool ViewModelAsset::SaveToFile(const ViewModelAsset &asset, const TEString &pat
     return TEFileSystem::WriteAllText(path, out);
 }
 
-TERef<TEViewModel> ViewModelAsset::CreateRuntimeViewModel() const
+void ViewModelAsset::PopulateDataStore(HUDDataStoreComponent &outStore) const
 {
-    auto vm = CreateRef<TEViewModel>();
+    if (outStore.StoreName.IsEmpty())
+        outStore.StoreName = Name;
     for (size_t i = 0; i < Fields.Num(); ++i)
     {
-        vm->SetFieldValue(Fields[i].Name, VMDataValueToScriptValue(Fields[i].Value), false);
+        outStore.SetValue(Fields[i].Name, VMDataValueToHUDValue(Fields[i].Value));
     }
-    return vm;
 }
 
-TERef<TEViewModel> ViewModelAsset::CreateFromPath(const TEString &assetPath)
+bool ViewModelAsset::LoadIntoDataStore(const TEString &assetPath, HUDDataStoreComponent &outStore)
 {
     ViewModelAsset asset;
     if (!LoadFromFile(asset, assetPath))
-        return nullptr;
-    return asset.CreateRuntimeViewModel();
+        return false;
+    asset.PopulateDataStore(outStore);
+    return true;
 }
 
 static AssetTypeDescriptor MakeViewModelAssetDescriptor()
@@ -192,7 +187,7 @@ static AssetTypeDescriptor MakeViewModelAssetDescriptor()
     desc.DataComponentID = ComponentTypeID::Get<ViewModelAsset>();
 #if !defined(TE_DIST)
     desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Data/DataAssetIcon.png";
-    desc.DefaultHoverDescription = "TimeEngine Reusable MVVM ViewModel Asset (.teasset)";
+    desc.DefaultHoverDescription = "TimeEngine Reusable Data Store / ViewModel Asset (.teasset)";
 #endif
     desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
     {

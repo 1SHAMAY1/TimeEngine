@@ -65,6 +65,9 @@ struct TE_API DataPropertyValue
 
     TEString GetTypeName() const;
     void SetTypeName(const TEString &typeName);
+    TETypeId GetTypeId() const;
+    TETypeId GetKeyTypeId() const;
+    void *GetDataPtr();
 
     const TEString &GetStringVal() const;
     void SetStringVal(const TEString &s);
@@ -135,6 +138,70 @@ inline void DataPropertyValue::SetTypeName(const TEString &typeName)
         TypeId = TEReflectionRegistry::Get().InternTypeId(typeName);
         EnsureComplex().TypeName = typeName;
     }
+}
+
+inline TETypeId DataPropertyValue::GetTypeId() const
+{
+    if (TypeId != TE_INVALID_TYPE_ID)
+        return TypeId;
+    const TEString name = GetTypeName();
+    return name.IsEmpty() ? TE_INVALID_TYPE_ID : TEReflectionRegistry::Get().InternTypeId(name);
+}
+
+inline TETypeId DataPropertyValue::GetKeyTypeId() const
+{
+    const TEString keyName = GetKeyTypeName();
+    return keyName.IsEmpty() ? TE_INVALID_TYPE_ID : TEReflectionRegistry::Get().InternTypeId(keyName);
+}
+
+inline void *DataPropertyValue::GetDataPtr()
+{
+    if (Container == TEContainerKind::Array || Type == EDataPropertyType::Array)
+        return &EnsureArrayElements();
+    if (Container == TEContainerKind::Map || Type == EDataPropertyType::Map)
+        return &EnsureMapEntries();
+    if (Container == TEContainerKind::Set || Type == EDataPropertyType::Set)
+        return &EnsureSetElements();
+
+    switch (Type)
+    {
+    case EDataPropertyType::Int:
+        return &IntVal;
+    case EDataPropertyType::Int64:
+        return &Int64Val;
+    case EDataPropertyType::Float:
+        return &FloatVal;
+    case EDataPropertyType::Double:
+        return &DoubleVal;
+    case EDataPropertyType::Bool:
+        return &BoolVal;
+    case EDataPropertyType::String:
+        return &EnsureComplex().StringVal;
+    case EDataPropertyType::Vector2:
+        return &Vec2Val;
+    case EDataPropertyType::Vector3:
+        return &Vec3Val;
+    case EDataPropertyType::Vector4:
+        return &Vec4Val;
+    case EDataPropertyType::Color:
+        return &ColorVal;
+    case EDataPropertyType::AssetHandle:
+    case EDataPropertyType::ObjectRef:
+        return &HandleVal;
+    case EDataPropertyType::Enum:
+        return &EnumVal;
+    case EDataPropertyType::Struct:
+        return &EnsureStructFields();
+    case EDataPropertyType::ClassRef:
+        return &EnsureComplex().ClassRefName;
+    case EDataPropertyType::Array:
+        return &EnsureArrayElements();
+    case EDataPropertyType::Map:
+        return &EnsureMapEntries();
+    case EDataPropertyType::Set:
+        return &EnsureSetElements();
+    }
+    return &EnsureComplex().StringVal;
 }
 
 inline const TEString &DataPropertyValue::GetStringVal() const

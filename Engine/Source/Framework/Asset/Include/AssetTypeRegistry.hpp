@@ -54,12 +54,14 @@ public:
     const AssetTypeDescriptor *FindByImportExtension(const TEString &sourceExt) const;
 
     const TEMap<TEString, AssetTypeDescriptor> &GetAllTypes() const { return m_ByName; }
+    uint32_t GetDuplicateRegistrationCount() const { return m_DuplicateRegistrationCount; }
 
 private:
     AssetTypeRegistry() = default;
 
     TEMap<TEString, AssetTypeDescriptor> m_ByName;
     TEMap<AssetTypeID, TEString> m_IDToName;
+    uint32_t m_DuplicateRegistrationCount = 0u;
 };
 
 #define TE_REGISTER_ASSET_TYPE(UniqueName, DescriptorExpr)                                                             \

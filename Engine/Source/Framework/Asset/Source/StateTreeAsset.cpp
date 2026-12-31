@@ -66,7 +66,7 @@ bool StateTreeAsset::LoadFromFile(StateTreeAsset &outAsset, const TEString &path
                 if (parts.Size() >= 2)
                 {
                     outAsset.Graph->ConnectStates(TECast<uint64>(parts[0].ToInt64()),
-                                                  TECast<uint64>(parts[1].ToInt64()), nullptr);
+                                                  TECast<uint64>(parts[1].ToInt64()));
                 }
             }
             return true;
@@ -142,7 +142,7 @@ static AssetTypeDescriptor MakeStateTreeAssetDescriptor()
             return false;
         dstData->Name = srcData->Name;
         if (srcData->Graph)
-            dstData->Graph = CreateRef<StateTreeGraph>(*srcData->Graph);
+            dstData->Graph = srcData->Graph->Clone();
         else
             dstData->Graph = nullptr;
         return true;
@@ -156,7 +156,7 @@ static AssetTypeDescriptor MakeStateTreeAssetDescriptor()
         data->Graph = CreateRef<StateTreeGraph>(data->Name);
         auto root = data->Graph->CreateRootNode({50.0f, 100.0f});
         auto patrol = data->Graph->CreateState("Patrol", {300.0f, 100.0f});
-        patrol->AddTickTask(CreateRef<STPlayAnimationTask>());
+        patrol->AddTickTask(StateTreeNodeRegistry::CreateTaskInstance("STPlayAnimationTask"));
         data->Graph->ConnectStates(root->ID, patrol->ID);
         return true;
     };
@@ -165,7 +165,7 @@ static AssetTypeDescriptor MakeStateTreeAssetDescriptor()
         StateTreeAsset asset(path.GetStem());
         auto root = asset.Graph->CreateRootNode({50.0f, 100.0f});
         auto patrol = asset.Graph->CreateState("Patrol", {300.0f, 100.0f});
-        patrol->AddTickTask(CreateRef<STPlayAnimationTask>());
+        patrol->AddTickTask(StateTreeNodeRegistry::CreateTaskInstance("STPlayAnimationTask"));
         asset.Graph->ConnectStates(root->ID, patrol->ID);
         StateTreeAsset::SaveToFile(asset, path);
     };
