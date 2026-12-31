@@ -51,7 +51,7 @@ public:
 // ============================================================================
 // ParticleEmitterComponent — Pure-Data ECS Component (zero embedded pools)
 // ============================================================================
-TE_CLASS(Component, DisplayName = "Particle Emitter", Category = "VFX")
+TE_CLASS(Component, DisplayName = "Particle Emitter", Category = "VFX", IconKey = "ParticleFXPlugin/ParticleFXIcon")
 class ParticleEmitterComponent
 {
 public:

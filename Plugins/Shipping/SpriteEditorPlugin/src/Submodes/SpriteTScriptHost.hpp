@@ -109,7 +109,7 @@ private:
     void PullVariablesFromInterpreter();
     void SyncHostFieldsFromVariables();
 
-    TScriptProgram m_Program;
+    TERef<TScriptProgram> m_Program;
     TScriptInterpreter m_Interpreter;
     TEString m_Source;
     TEArray<TEString> m_Errors;

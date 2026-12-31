@@ -1,18 +1,104 @@
 #include "PreRequisites.h"
-#include "ParticleFXAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "AssetRegistry.hpp"
 #include "AssetWorld.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
+#include "Editor/Traits/AssetEditorTraits.hpp"
+#include "Editor/Traits/DualViewTrait.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorUtils.hpp"
+#include "EngineTypes/TEMap.hpp"
 #include "Framebuffer.hpp"
 #include "ParticleEmitterComponent.hpp"
+#include "ParticleFXAsset.hpp"
+#include "ParticleModuleAsset.hpp"
+#include "ParticleParamCollectionAsset.hpp"
 #include "RenderCommand.hpp"
 #include "RendererAPI.hpp"
+#include "Threading/Threading.hpp"
 #include "TimeGUI.hpp"
 
-namespace
+struct PfxCachedThumbnail
 {
+    bool Valid = false;
+    EParticleRenderMode RenderMode = EParticleRenderMode::GlowCircle;
+    EParticleBlendMode BlendMode = EParticleBlendMode::Additive;
+    TEColor ColorStart = TEColor(1.0f, 0.6f, 0.1f, 1.0f);
+    TEColor ColorEnd = TEColor(1.0f, 0.1f, 0.1f, 0.0f);
+    float32 VortexStrength = 0.0f;
+    float32 FunnelSlope = 0.0f;
+    int32 FlipBookCols = 1;
+    int32 FlipBookRows = 1;
+    TEString TexturePath;
+    TEString SourceDir;
+};
+
+struct ParticleFXTabState
+{
+    ParticleEmitter Emitter;
+    TEString LoadedPath;
+    bool SimPlaying = true;
+    bool AutoBurstPreview = true;
+    float32 AutoBurstTimer = 0.0f;
+    int32 QualityIdx = 4; // Auto
+    int32 SimModeIdx = 0; // Auto
+    float32 PreviewZoom = 1.0f;
+    TEMutex PreviewMutex;
+    TERef<Framebuffer> PreviewFB;
+    TERef<Framebuffer> RetiredPreviewFB;
+    TERef<Renderer2D> PreviewRenderer;
+    uint32 PendingPreviewW = 0;
+    uint32 PendingPreviewH = 0;
+    bool PreviewActive = false;
+    bool PreviewDrawnSinceRender = false;
+    uint32 InactivePreviewTicks = 0;
+    uint32 CachedChainedCount = 0;
+    uint32 CachedPhysCount = 0;
+};
+
+static TEMap<TEString, TERef<ParticleFXTabState>> &GetParticleFXTabStates()
+{
+    static TEMap<TEString, TERef<ParticleFXTabState>> s_States;
+    return s_States;
+}
+
+static TEMap<TEString, PfxCachedThumbnail> &GetParticleFXThumbCache()
+{
+    static TEMap<TEString, PfxCachedThumbnail> s_Cache;
+    return s_Cache;
+}
+
+static uint64 s_ParticleFXThumbRegGen = 0;
+
+static TEMap<TEString, int32> &GetParticleModuleStages()
+{
+    static TEMap<TEString, int32> s_Stages;
+    return s_Stages;
+}
+
+static ParticleFXTabState &GetOrCreateParticleFXTabState(const TEString &assetPath)
+{
+    TEMap<TEString, TERef<ParticleFXTabState>> &map = GetParticleFXTabStates();
+    if (TERef<ParticleFXTabState> *found = map.Find(assetPath); found && *found)
+        return **found;
+    TERef<ParticleFXTabState> st = CreateRef<ParticleFXTabState>();
+    ParticleEmitterConfig cfg;
+    cfg.Name = "FX_SampleSparks";
+    cfg.SpawnRate = 60.0f;
+    cfg.LifetimeMin = 0.8f;
+    cfg.LifetimeMax = 1.6f;
+    cfg.InitialVelocity = TEVector2(0.0f, 120.0f);
+    cfg.VelocitySpread = 45.0f;
+    cfg.Gravity = TEVector2(0.0f, -98.0f);
+    cfg.SizeStart = 12.0f;
+    cfg.SizeEnd = 2.0f;
+    cfg.ColorStart = TEColor(1.0f, 0.6f, 0.1f, 1.0f);
+    cfg.ColorEnd = TEColor(1.0f, 0.1f, 0.1f, 0.0f);
+    st->Emitter.Configure(cfg);
+    map[assetPath] = st;
+    return *st;
+}
+
 static TEString NormalizePortableAssetPath(const TEString &rawPath)
 {
     if (rawPath.IsEmpty())
@@ -109,26 +195,8 @@ static TEString FindMissingTextureRecursive(const ParticleEmitter &emitter, cons
         }
     return "";
 }
-} // namespace
 
-ParticleFXAssetEditor::ParticleFXAssetEditor()
-{
-    ParticleEmitterConfig cfg;
-    cfg.Name = "FX_SampleSparks";
-    cfg.SpawnRate = 60.0f;
-    cfg.LifetimeMin = 0.8f;
-    cfg.LifetimeMax = 1.6f;
-    cfg.InitialVelocity = TEVector2(0.0f, 120.0f);
-    cfg.VelocitySpread = 45.0f;
-    cfg.Gravity = TEVector2(0.0f, -98.0f);
-    cfg.SizeStart = 12.0f;
-    cfg.SizeEnd = 2.0f;
-    cfg.ColorStart = TEColor(1.0f, 0.6f, 0.1f, 1.0f);
-    cfg.ColorEnd = TEColor(1.0f, 0.1f, 0.1f, 0.0f);
-    m_Emitter.Configure(cfg);
-}
-
-TEString ParticleFXAssetEditor::CreateDefaultTemplate(const TEString &name) const
+static TEString CreateParticleFXDefaultTemplate(const TEString &name)
 {
     return "ParticleFX: " + name +
            "\n"
@@ -147,30 +215,26 @@ TEString ParticleFXAssetEditor::CreateDefaultTemplate(const TEString &name) cons
            "}\n";
 }
 
-void ParticleFXAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
+static bool DrawParticleFXThumbnail(UIDrawList &dl, const TEString &assetPath, const TEVector2 &min,
+                                    const TEVector2 &max)
 {
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "ParticleFXPlugin/ParticleFXIcon", min, max);
-}
-
-bool ParticleFXAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVector2 &min, const TEVector2 &max) const
-{
+    TEMap<TEString, PfxCachedThumbnail> &cache = GetParticleFXThumbCache();
     uint64 regGen = AssetRegistry::GetGeneration();
-    if (regGen != m_ThumbnailRegistryGen)
+    if (regGen != s_ParticleFXThumbRegGen)
     {
-        m_ThumbnailRegistryGen = regGen;
+        s_ParticleFXThumbRegGen = regGen;
         TEArray<TEString> stale;
-        for (const auto &kv : m_ThumbnailCache)
+        for (const auto &kv : cache)
         {
             if (!kv.second.Valid)
                 stale.Add(kv.first);
         }
         for (size_t i = 0; i < stale.Num(); ++i)
-            m_ThumbnailCache.Remove(stale[i]);
+            cache.Remove(stale[i]);
     }
 
-    CachedThumbnail info;
-    if (CachedThumbnail *found = m_ThumbnailCache.Find(assetPath))
+    PfxCachedThumbnail info;
+    if (PfxCachedThumbnail *found = cache.Find(assetPath))
     {
         info = *found;
     }
@@ -191,15 +255,14 @@ bool ParticleFXAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVec
             info.TexturePath = probe.Config.TexturePath;
             info.SourceDir = assetPath.GetParentPath();
         }
-        m_ThumbnailCache[assetPath] = info;
+        cache[assetPath] = info;
     }
 
     if (!info.Valid)
         return false;
 
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    dl.AddRectFilled(min, max, TIMEGUI_COL32(18, 16, 22, 255), 5.0f);
-    dl.PushClipRect(min, max, true);
+    dl.AddRectFilled(min, max, TEColor::FromRGBA8(18, 16, 22, 255), 5.0f);
+    dl.PushClipRect(min, max);
 
     const float32 w = max.x - min.x;
     const float32 h = max.y - min.y;
@@ -208,13 +271,13 @@ bool ParticleFXAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVec
     auto cs = info.ColorStart.GetValue();
     auto ce = info.ColorEnd.GetValue();
 
-    auto mixCol = [&](float32 t, float32 alphaScale) -> uint32
+    auto mixCol = [&](float32 t, float32 alphaScale) -> TEColor
     {
         float32 r = Clamp(cs.r + (ce.r - cs.r) * t, 0.0f, 1.0f);
         float32 g = Clamp(cs.g + (ce.g - cs.g) * t, 0.0f, 1.0f);
         float32 b = Clamp(cs.b + (ce.b - cs.b) * t, 0.0f, 1.0f);
         float32 a = Clamp((cs.a + (ce.a - cs.a) * t) * alphaScale, 0.0f, 1.0f);
-        return TimeGUI::ColorConvertFloat4ToU32(TEVector4(r, g, b, a));
+        return TEColor(r, g, b, a);
     };
 
     if (info.RenderMode == EParticleRenderMode::TexturedQuad && !info.TexturePath.IsEmpty())
@@ -222,7 +285,6 @@ bool ParticleFXAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVec
         TERef<Texture> tex = ParticleFXSystem::ResolveTexture(info.TexturePath, info.SourceDir);
         if (tex && tex->GetRendererID() != 0)
         {
-            void *tid = reinterpret_cast<void *>(static_cast<uintptr_t>(tex->GetRendererID()));
             const float32 uvMaxX = (info.FlipBookCols > 1) ? (1.0f / static_cast<float32>(info.FlipBookCols)) : 1.0f;
             const float32 uvMaxY = (info.FlipBookRows > 1) ? (1.0f / static_cast<float32>(info.FlipBookRows)) : 1.0f;
             // Draw 3 soft layered sprites representing rising emission
@@ -232,7 +294,7 @@ bool ParticleFXAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVec
                 float32 r = w * (0.30f + t * 0.14f);
                 float32 cy = by - h * (0.18f + t * 0.42f);
                 float32 ox = (i == 1 ? -w * 0.08f : (i == 2 ? w * 0.07f : 0.0f));
-                dl.AddImage(tid, TEVector2(cx + ox - r, cy - r), TEVector2(cx + ox + r, cy + r),
+                dl.AddImage(tex->GetRendererID(), TEVector2(cx + ox - r, cy - r), TEVector2(cx + ox + r, cy + r),
                             TEVector2(0.0f, 0.0f), TEVector2(uvMaxX, uvMaxY), mixCol(t, i == 0 ? 1.0f : 0.65f));
             }
             dl.PopClipRect();
@@ -275,8 +337,8 @@ bool ParticleFXAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVec
             float32 cy = by - t * h * 0.56f;
             float32 rad = w * (0.24f - t * 0.08f);
             float32 ox = ((i % 2 == 0) ? -1.0f : 1.0f) * w * 0.04f * t;
-            dl.AddCircleFilled(TEVector2(cx + ox, cy), rad * 1.45f, mixCol(t, 0.25f), 16);
-            dl.AddCircleFilled(TEVector2(cx + ox, cy), rad, mixCol(t, 0.85f), 16);
+            dl.AddCircleFilled(TEVector2(cx + ox, cy), rad * 1.45f, mixCol(t, 0.25f));
+            dl.AddCircleFilled(TEVector2(cx + ox, cy), rad, mixCol(t, 0.85f));
         }
     }
 
@@ -284,87 +346,106 @@ bool ParticleFXAssetEditor::DrawThumbnail(const TEString &assetPath, const TEVec
     return true;
 }
 
-void ParticleFXAssetEditor::EnsureLoaded(EditorTab &tab)
+static ParticleFXTabState &EnsurePfxLoaded(AssetEditorTabComponent &tab)
 {
-    if (!tab.AssetPath.IsEmpty() && m_LoadedPath != tab.AssetPath)
+    ParticleFXTabState &ps = GetOrCreateParticleFXTabState(tab.AssetPath);
+    if (!tab.AssetPath.IsEmpty() && ps.LoadedPath != tab.AssetPath)
     {
-        TELockGuard<TEMutex> lock(m_PreviewMutex);
-        m_LoadedPath = tab.AssetPath;
-        m_Emitter.LoadFromFile(tab.AssetPath);
-        if (m_Emitter.GetConfig().WarmupTime > 0.0f)
-            m_Emitter.Warmup(m_Emitter.GetConfig().WarmupTime);
-        m_SimModeIdx = static_cast<int32>(m_Emitter.GetConfig().SimMode);
+        TELockGuard<TEMutex> lock(ps.PreviewMutex);
+        ps.LoadedPath = tab.AssetPath;
+        ps.Emitter.LoadFromFile(tab.AssetPath);
+        if (ps.Emitter.GetConfig().WarmupTime > 0.0f)
+            ps.Emitter.Warmup(ps.Emitter.GetConfig().WarmupTime);
+        ps.SimModeIdx = static_cast<int32>(ps.Emitter.GetConfig().SimMode);
     }
+    return ps;
 }
 
-void ParticleFXAssetEditor::OnDrawToolbar(EditorTab &tab, DualViewTabState &state)
+static void PfxOnDrawToolbar(AssetEditorTabComponent &tab, DualViewTabState &state)
 {
     (void)state;
-    EnsureLoaded(tab);
+    ParticleFXTabState &ps = EnsurePfxLoaded(tab);
 
-    if (TimeGUI::Button(m_SimPlaying ? "Pause" : "Play"))
-        m_SimPlaying = !m_SimPlaying;
+    TimeGUI::BeginRow(6.0f);
+    if (TimeGUI::Button(ps.SimPlaying ? "Pause" : "Play"))
+        ps.SimPlaying = !ps.SimPlaying;
 
-    TimeGUI::SameLine();
     if (TimeGUI::Button("Burst (+32)"))
     {
-        TELockGuard<TEMutex> lock(m_PreviewMutex);
-        m_Emitter.EmitBurst(32, TEVector2(0.0f, 0.0f));
+        TELockGuard<TEMutex> lock(ps.PreviewMutex);
+        ps.Emitter.EmitBurst(32, TEVector2(0.0f, 0.0f));
     }
 
-    TimeGUI::SameLine();
     if (TimeGUI::Button("Reset"))
     {
-        TELockGuard<TEMutex> lock(m_PreviewMutex);
-        m_Emitter.Reset();
-        if (m_Emitter.GetConfig().WarmupTime > 0.0f)
-            m_Emitter.Warmup(m_Emitter.GetConfig().WarmupTime);
+        TELockGuard<TEMutex> lock(ps.PreviewMutex);
+        ps.Emitter.Reset();
+        if (ps.Emitter.GetConfig().WarmupTime > 0.0f)
+            ps.Emitter.Warmup(ps.Emitter.GetConfig().WarmupTime);
     }
 
-    TimeGUI::SameLine();
-    const char *qualItems[] = {"Low (Potato)", "Medium", "High", "Ultra", "Auto"};
-    TimeGUI::SetNextItemWidth(115.0f);
-    if (TimeGUI::Combo("##PfxQual", &m_QualityIdx, qualItems, 5))
-        ParticleEmitter::SetGlobalQualityTier(static_cast<EParticleQualityTier>(m_QualityIdx));
+    TEArray<TEString> qualItems = {"Low (Potato)", "Medium", "High", "Ultra", "Auto"};
+    if (TimeGUI::Combo("##PfxQual", &ps.QualityIdx, qualItems, UIDimension::Px(130.0f)))
+        ParticleEmitter::SetGlobalQualityTier(static_cast<EParticleQualityTier>(ps.QualityIdx));
 
-    TimeGUI::SameLine();
-    const char *simItems[] = {"Auto", "CPU", "GPU", "Hybrid"};
-    TimeGUI::SetNextItemWidth(85.0f);
-    if (TimeGUI::Combo("##PfxSim", &m_SimModeIdx, simItems, 4))
-        m_Emitter.GetConfig().SimMode = static_cast<EParticleSimMode>(m_SimModeIdx);
+    TEArray<TEString> simItems = {"Auto", "CPU", "GPU", "Hybrid"};
+    if (TimeGUI::Combo("##PfxSim", &ps.SimModeIdx, simItems, UIDimension::Px(100.0f)))
+        ps.Emitter.GetConfig().SimMode = static_cast<EParticleSimMode>(ps.SimModeIdx);
 
-    if (m_Emitter.GetConfig().SpawnRate <= 0.001f)
-    {
-        TimeGUI::SameLine();
-        TimeGUI::Checkbox("Auto-Burst", &m_AutoBurstPreview);
-    }
+    if (ps.Emitter.GetConfig().SpawnRate <= 0.001f)
+        TimeGUI::Checkbox("Auto-Burst", &ps.AutoBurstPreview);
+    TimeGUI::EndRow();
 }
 
-void ParticleFXAssetEditor::OnRender(EditorTab &tab)
+static void PfxOnRender(AssetEditorTabComponent &tab)
 {
-    if (!m_PreviewActive || tab.AssetPath.IsEmpty() || m_LoadedPath != tab.AssetPath)
+    TERef<ParticleFXTabState> *found = GetParticleFXTabStates().Find(tab.AssetPath);
+    if (!found || !*found)
+        return;
+    ParticleFXTabState &ps = **found;
+    if (tab.AssetPath.IsEmpty() || ps.LoadedPath != tab.AssetPath)
         return;
 
-    const uint32 vpW = m_PendingPreviewW;
-    const uint32 vpH = m_PendingPreviewH;
+    uint32 vpW = 0;
+    uint32 vpH = 0;
+    {
+        TELockGuard<TEMutex> lock(ps.PreviewMutex);
+        if (!ps.PreviewActive)
+            return;
+        if (ps.PreviewDrawnSinceRender)
+        {
+            ps.PreviewDrawnSinceRender = false;
+            ps.InactivePreviewTicks = 0;
+        }
+        else
+        {
+            if (++ps.InactivePreviewTicks >= 60u)
+            {
+                ps.PreviewFB.Reset();
+                ps.RetiredPreviewFB.Reset();
+                ps.PreviewActive = false;
+                ps.InactivePreviewTicks = 0;
+            }
+            return;
+        }
+        vpW = ps.PendingPreviewW;
+        vpH = ps.PendingPreviewH;
+    }
     if (vpW < 4 || vpH < 4)
         return;
 
-    // Safe to release last frame's retired framebuffer now: its UI draw data already ran.
-    m_RetiredPreviewFB.Reset();
+    ps.RetiredPreviewFB.Reset();
 
     TERef<Framebuffer> fb;
     {
-        TELockGuard<TEMutex> lock(m_PreviewMutex);
-        bool needsCreate = !m_PreviewFB;
+        TELockGuard<TEMutex> lock(ps.PreviewMutex);
+        bool needsCreate = !ps.PreviewFB;
         if (!needsCreate)
         {
-            const auto &spec = m_PreviewFB->GetSpecification();
+            const auto &spec = ps.PreviewFB->GetSpecification();
             if (spec.Width != vpW || spec.Height != vpH)
             {
-                // Keep the previous framebuffer alive until next frame so ImGui drawData recorded
-                // on the UI thread this frame does not bind a freed D3D11 SRV in RenderDrawData.
-                m_RetiredPreviewFB = m_PreviewFB;
+                ps.RetiredPreviewFB = ps.PreviewFB;
                 needsCreate = true;
             }
         }
@@ -375,17 +456,17 @@ void ParticleFXAssetEditor::OnRender(EditorTab &tab)
             spec.Height = vpH;
             spec.Attachments = {FramebufferTextureFormat::RGBA8, FramebufferTextureFormat::RED_INTEGER,
                                 FramebufferTextureFormat::Depth};
-            m_PreviewFB = Framebuffer::Create(spec);
+            ps.PreviewFB = Framebuffer::Create(spec);
         }
-        fb = m_PreviewFB;
+        fb = ps.PreviewFB;
     }
-    if (!m_PreviewRenderer)
-        m_PreviewRenderer = Renderer2D::Create();
+    if (!ps.PreviewRenderer)
+        ps.PreviewRenderer = Renderer2D::Create();
 
-    if (!fb || !m_PreviewRenderer)
+    if (!fb || !ps.PreviewRenderer)
         return;
 
-    const float32 zoom = Max(0.2f, m_PreviewZoom);
+    const float32 zoom = Max(0.2f, ps.PreviewZoom);
     const float32 halfW = (static_cast<float32>(vpW) * 0.5f) / zoom;
     const float32 bottom = -(static_cast<float32>(vpH) * 0.22f) / zoom;
     const float32 top = (static_cast<float32>(vpH) * 0.78f) / zoom;
@@ -396,27 +477,26 @@ void ParticleFXAssetEditor::OnRender(EditorTab &tab)
     RenderCommand::SetClearColor(TEVector4(0.055f, 0.050f, 0.068f, 1.0f));
     RenderCommand::Clear();
 
-    m_PreviewRenderer->BeginFrame(viewProj);
-    // Subtle ground reference line at y = 0
-    m_PreviewRenderer->DrawLine(TEVector2(-halfW, 0.0f), TEVector2(halfW, 0.0f), 1.0f / zoom,
-                                TEColor(0.22f, 0.26f, 0.34f, 0.55f));
+    ps.PreviewRenderer->BeginFrame(viewProj);
+    ps.PreviewRenderer->DrawLine(TEVector2(-halfW, 0.0f), TEVector2(halfW, 0.0f), 1.0f / zoom,
+                                 TEColor(0.22f, 0.26f, 0.34f, 0.55f));
     {
-        TELockGuard<TEMutex> lock(m_PreviewMutex);
+        TELockGuard<TEMutex> lock(ps.PreviewMutex);
         const TEString &srcDir =
-            m_Emitter.GetSourceDir().IsEmpty() ? tab.AssetPath.GetParentPath() : m_Emitter.GetSourceDir();
-        ParticleEmitterComponent::DrawEmitterRecursive(m_PreviewRenderer.get(), TEVector2(0.0f, 0.0f), 1.0f, m_Emitter,
-                                                       srcDir);
+            ps.Emitter.GetSourceDir().IsEmpty() ? tab.AssetPath.GetParentPath() : ps.Emitter.GetSourceDir();
+        ParticleEmitterComponent::DrawEmitterRecursive(ps.PreviewRenderer.get(), TEVector2(0.0f, 0.0f), 1.0f,
+                                                       ps.Emitter, srcDir);
     }
-    m_PreviewRenderer->EndFrame();
-    m_PreviewRenderer->Flush();
+    ps.PreviewRenderer->EndFrame();
+    ps.PreviewRenderer->Flush();
     RenderCommand::SetBlendMode(0);
     fb->Unbind();
 }
 
-void ParticleFXAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
+static void PfxOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState &state)
 {
     (void)state;
-    EnsureLoaded(tab);
+    ParticleFXTabState &ps = EnsurePfxLoaded(tab);
 
     constexpr float32 dt = 1.0f / 60.0f;
     uint32 mainCount = 0;
@@ -425,43 +505,46 @@ void ParticleFXAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &stat
     uint32 physCount = 0;
     TEString missingTex;
     {
-        TELockGuard<TEMutex> lock(m_PreviewMutex);
-        if (m_SimPlaying)
+        TELockGuard<TEMutex> lock(ps.PreviewMutex);
+        if (ps.SimPlaying)
         {
-            if (m_AutoBurstPreview && m_Emitter.GetConfig().SpawnRate <= 0.001f &&
-                m_Emitter.GetConfig().BurstList.IsEmpty())
+            if (ps.AutoBurstPreview && ps.Emitter.GetConfig().SpawnRate <= 0.001f &&
+                ps.Emitter.GetConfig().BurstList.IsEmpty())
             {
-                m_AutoBurstTimer += dt;
-                if (m_AutoBurstTimer >= 0.55f)
+                ps.AutoBurstTimer += dt;
+                if (ps.AutoBurstTimer >= 0.55f)
                 {
-                    m_AutoBurstTimer = 0.0f;
-                    m_Emitter.EmitBurst(16, TEVector2(0.0f, 0.0f));
+                    ps.AutoBurstTimer = 0.0f;
+                    ps.Emitter.EmitBurst(16, TEVector2(0.0f, 0.0f));
                 }
             }
-            m_Emitter.Tick(dt, TEVector2(0.0f, 0.0f));
+            ps.Emitter.Tick(dt, TEVector2(0.0f, 0.0f));
         }
-        mainCount = m_Emitter.GetParticles().GetCount();
-        totalCount = CountParticlesRecursive(m_Emitter);
-        capacity = m_Emitter.GetParticles().GetCapacity();
-        physCount = m_Emitter.GetPhysicsBodyCount();
-        missingTex = FindMissingTextureRecursive(m_Emitter, tab.AssetPath.GetParentPath());
+        mainCount = ps.Emitter.GetParticles().GetCount();
+        totalCount = CountParticlesRecursive(ps.Emitter);
+        capacity = ps.Emitter.GetParticles().GetCapacity();
+        physCount = ps.Emitter.GetPhysicsBodyCount();
+        missingTex = FindMissingTextureRecursive(ps.Emitter, tab.AssetPath.GetParentPath());
     }
 
-    TEVector2 avail = TimeGUI::GetContentRegionAvail();
+    TEVector2 avail = TimeGUI::GetAvailableRegion();
     float32 w = avail.x > 64.0f ? avail.x : 256.0f;
     float32 h = (avail.y - 22.0f) > 64.0f ? (avail.y - 22.0f) : 140.0f;
 
-    m_PreviewActive = true;
-    m_PendingPreviewW = static_cast<uint32>(w);
-    m_PendingPreviewH = static_cast<uint32>(h);
+    {
+        TELockGuard<TEMutex> lock(ps.PreviewMutex);
+        ps.PreviewActive = true;
+        ps.PreviewDrawnSinceRender = true;
+        ps.PendingPreviewW = static_cast<uint32>(w);
+        ps.PendingPreviewH = static_cast<uint32>(h);
+    }
 
-    TEVector2 pos = TimeGUI::GetCursorScreenPos();
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    TimeGUIDrawList dl = TimeGUI::GetDrawList();
 
     TERef<Framebuffer> fb;
     {
-        TELockGuard<TEMutex> lock(m_PreviewMutex);
-        fb = m_PreviewFB;
+        TELockGuard<TEMutex> lock(ps.PreviewMutex);
+        fb = ps.PreviewFB;
     }
     uintptr_t texId = fb ? fb->GetColorAttachmentRendererID() : 0;
     if (texId != 0)
@@ -470,173 +553,150 @@ void ParticleFXAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &stat
             (RendererAPI::GetAPI() == GraphicsAPI::OpenGL || RendererAPI::GetAPI() == GraphicsAPI::OpenGLES);
         TEVector2 uv0 = flipY ? TEVector2(0.0f, 1.0f) : TEVector2(0.0f, 0.0f);
         TEVector2 uv1 = flipY ? TEVector2(1.0f, 0.0f) : TEVector2(1.0f, 1.0f);
-        TimeGUI::Image(reinterpret_cast<TimeGUI::TimeGUITextureID>(texId), TEVector2(w, h), uv0, uv1);
+        TimeGUI::Image(texId, TEVector2(w, h), uv0, uv1);
     }
     else
     {
-        dl.AddRectFilled(pos, TEVector2(pos.x + w, pos.y + h),
-                         TimeGUI::ColorConvertFloat4ToU32(TEVector4(0.055f, 0.050f, 0.068f, 1.0f)), 4.0f);
-        dl.AddText(TEVector2(pos.x + 10.0f, pos.y + 10.0f), TIMEGUI_COL32(160, 170, 190, 180),
-                   "Initializing preview framebuffer...");
-        TimeGUI::Dummy(TEVector2(w, h));
+        TimeGUI::InvisibleButton("##PfxPreviewPlaceholder", TEVector2(w, h));
+    }
+
+    TEVector4 previewRect = TimeGUI::GetItemRect();
+    TEVector2 pos(previewRect.x, previewRect.y);
+    if (previewRect.z > 1.0f)
+        w = previewRect.z;
+    if (previewRect.w > 1.0f)
+        h = previewRect.w;
+
+    if (texId == 0)
+    {
+        dl.AddRectFilled(pos, TEVector2(pos.x + w, pos.y + h), TEColor(0.055f, 0.050f, 0.068f, 1.0f), 4.0f);
+        dl.AddText(TEVector2(pos.x + 10.0f, pos.y + 10.0f), "Initializing preview framebuffer...",
+                   TEColor::FromRGBA8(160, 170, 190, 180));
     }
 
     if (TimeGUI::IsItemHovered())
     {
-        float32 wheel = TimeGUI::GetIO().MouseWheel;
+        float32 wheel = TimeGUI::GetMouseWheel();
         if (wheel != 0.0f)
         {
-            m_PreviewZoom *= (wheel > 0.0f) ? 1.12f : (1.0f / 1.12f);
-            m_PreviewZoom = Clamp(m_PreviewZoom, 0.2f, 4.0f);
+            ps.PreviewZoom *= (wheel > 0.0f) ? 1.12f : (1.0f / 1.12f);
+            ps.PreviewZoom = Clamp(ps.PreviewZoom, 0.2f, 4.0f);
         }
     }
 
-    dl.PushClipRect(pos, TEVector2(pos.x + w, pos.y + h), true);
+    dl.PushClipRect(pos, TEVector2(pos.x + w, pos.y + h));
 
     TEVector2 origin(pos.x + w * 0.5f, pos.y + h * 0.78f);
-    const auto &cfg = m_Emitter.GetConfig();
+    const auto &cfg = ps.Emitter.GetConfig();
 
     if (cfg.EnableCollision)
     {
-        float32 fy = origin.y - cfg.CollisionFloorY * m_PreviewZoom;
-        dl.AddLine(TEVector2(pos.x, fy), TEVector2(pos.x + w, fy), TIMEGUI_COL32(100, 181, 246, 130), 1.0f);
+        float32 fy = origin.y - cfg.CollisionFloorY * ps.PreviewZoom;
+        dl.AddLine(TEVector2(pos.x, fy), TEVector2(pos.x + w, fy), TEColor::FromRGBA8(100, 181, 246, 130), 1.0f);
     }
 
     if (cfg.Shape == EParticleShape::Circle && cfg.ShapeRadius > 0.0f)
     {
-        dl.AddCircle(origin, cfg.ShapeRadius * m_PreviewZoom, TIMEGUI_COL32(129, 199, 132, 95), 32, 1.0f);
+        dl.AddCircle(origin, cfg.ShapeRadius * ps.PreviewZoom, TEColor::FromRGBA8(129, 199, 132, 95), 32, 1.0f);
         if (cfg.ShapeInnerRadius > 0.0f)
-            dl.AddCircle(origin, cfg.ShapeInnerRadius * m_PreviewZoom, TIMEGUI_COL32(129, 199, 132, 70), 24, 1.0f);
+            dl.AddCircle(origin, cfg.ShapeInnerRadius * ps.PreviewZoom, TEColor::FromRGBA8(129, 199, 132, 70), 24, 1.0f);
     }
     else if (cfg.Shape == EParticleShape::Box)
     {
-        float32 ex = cfg.ShapeBoxExtents.x * m_PreviewZoom;
-        float32 ey = cfg.ShapeBoxExtents.y * m_PreviewZoom;
+        float32 ex = cfg.ShapeBoxExtents.x * ps.PreviewZoom;
+        float32 ey = cfg.ShapeBoxExtents.y * ps.PreviewZoom;
         dl.AddRect(TEVector2(origin.x - ex, origin.y - ey), TEVector2(origin.x + ex, origin.y + ey),
-                   TIMEGUI_COL32(129, 199, 132, 95), 0.0f, 0, 1.0f);
+                   TEColor::FromRGBA8(129, 199, 132, 95), 0.0f, 1.0f);
     }
     else if (cfg.Shape == EParticleShape::Line)
     {
-        float32 hl = cfg.ShapeLineLength * 0.5f * m_PreviewZoom;
+        float32 hl = cfg.ShapeLineLength * 0.5f * ps.PreviewZoom;
         dl.AddLine(TEVector2(origin.x - hl, origin.y), TEVector2(origin.x + hl, origin.y),
-                   TIMEGUI_COL32(129, 199, 132, 135), 1.5f);
+                   TEColor::FromRGBA8(129, 199, 132, 135), 1.5f);
     }
 
     for (size_t a = 0; a < cfg.Attractors.Num(); ++a)
     {
         const ParticleForcePoint &fp = cfg.Attractors[a];
-        TEVector2 ap(origin.x + fp.Position.x * m_PreviewZoom, origin.y - fp.Position.y * m_PreviewZoom);
-        uint32 ringCol = (fp.Strength >= 0.0f) ? TIMEGUI_COL32(77, 208, 225, 110) : TIMEGUI_COL32(239, 83, 80, 110);
-        uint32 dotCol = (fp.Strength >= 0.0f) ? TIMEGUI_COL32(77, 208, 225, 255) : TIMEGUI_COL32(239, 83, 80, 255);
-        dl.AddCircle(ap, fp.Radius * m_PreviewZoom, ringCol, 28, 1.0f);
-        dl.AddCircleFilled(ap, 3.5f, dotCol, 12);
+        TEVector2 ap(origin.x + fp.Position.x * ps.PreviewZoom, origin.y - fp.Position.y * ps.PreviewZoom);
+        TEColor ringCol =
+            (fp.Strength >= 0.0f) ? TEColor::FromRGBA8(77, 208, 225, 110) : TEColor::FromRGBA8(239, 83, 80, 110);
+        TEColor dotCol =
+            (fp.Strength >= 0.0f) ? TEColor::FromRGBA8(77, 208, 225, 255) : TEColor::FromRGBA8(239, 83, 80, 255);
+        dl.AddCircle(ap, fp.Radius * ps.PreviewZoom, ringCol, 28, 1.0f);
+        dl.AddCircleFilled(ap, 3.5f, dotCol);
     }
 
-    // Subtle warm-tinted nozzle origin reticle
-    dl.AddCircle(origin, 4.0f * m_PreviewZoom, TIMEGUI_COL32(255, 145, 95, 115), 16, 1.2f);
+    dl.AddCircle(origin, 4.0f * ps.PreviewZoom, TEColor::FromRGBA8(255, 145, 95, 115), 16, 1.2f);
 
-    // Explicit missing-texture warning badge (never silently hide behind flat circles)
     if (!missingTex.IsEmpty())
     {
         TEString warn = "MISSING TEX: " + missingTex;
         TEVector2 bMin(pos.x + 8.0f, pos.y + 8.0f);
         TEVector2 bMax(pos.x + Min(w - 8.0f, 18.0f + static_cast<float32>(warn.Length()) * 7.2f), pos.y + 30.0f);
-        dl.AddRectFilled(bMin, bMax, TIMEGUI_COL32(180, 95, 18, 230), 4.0f);
-        dl.AddRect(bMin, bMax, TIMEGUI_COL32(255, 195, 75, 255), 4.0f, 0, 1.0f);
-        dl.AddText(TEVector2(bMin.x + 7.0f, bMin.y + 4.0f), TIMEGUI_COL32(255, 250, 235, 255), warn.c_str());
+        dl.AddRectFilled(bMin, bMax, TEColor::FromRGBA8(180, 95, 18, 230), 4.0f);
+        dl.AddRect(bMin, bMax, TEColor::FromRGBA8(255, 195, 75, 255), 4.0f, 1.0f);
+        dl.AddText(TEVector2(bMin.x + 7.0f, bMin.y + 4.0f), warn, TEColor::FromRGBA8(255, 250, 235, 255));
     }
     dl.PopClipRect();
 
     const uint32 subCount = totalCount > mainCount ? (totalCount - mainCount) : 0;
-    TEString stats = "Active: " + TEString::FromInt(static_cast<int32>(mainCount)) + " / " +
-                     TEString::FromInt(static_cast<int32>(capacity));
-    if (subCount > 0)
-        stats += " (+" + TEString::FromInt(static_cast<int32>(subCount)) + " chained)";
-    if (physCount > 0)
-        stats += " | Phys: " + TEString::FromInt(static_cast<int32>(physCount));
-    stats += "   |   Renderer2D WYSIWYG   |   Zoom: " + TEString::FromFloat(m_PreviewZoom) + "x";
-    TimeGUI::Text(stats.c_str());
+    ps.CachedChainedCount = subCount;
+    ps.CachedPhysCount = physCount;
 }
 
-void ParticleFXAssetEditor::OnDrawBottomRight(EditorTab &tab, DualViewTabState &state)
-{
-    if (TimeGUI::BeginTabBar("##PfxBottomTabs"))
-    {
-        if (TimeGUI::BeginTabItem("Variables"))
-        {
-            DrawVariableContainer(tab, state);
-            TimeGUI::EndTabItem();
-        }
-        if (TimeGUI::BeginTabItem("Emitter"))
-        {
-            OnDrawInspector(tab, state);
-            TimeGUI::EndTabItem();
-        }
-        if (TimeGUI::BeginTabItem("Modules & Chaining"))
-        {
-            DrawModulesAndChaining(tab);
-            TimeGUI::EndTabItem();
-        }
-        if (TimeGUI::BeginTabItem("Events"))
-        {
-            DrawEventsPanel(tab);
-            TimeGUI::EndTabItem();
-        }
-        TimeGUI::EndTabBar();
-    }
-}
+static void PfxOnDrawInspector(AssetEditorTabComponent &tab, DualViewTabState &state);
+static void PfxDrawModulesAndChaining(AssetEditorTabComponent &tab);
+static void PfxDrawEventsPanel(AssetEditorTabComponent &tab);
 
-bool ParticleFXAssetEditor::SaveSource(EditorTab &tab, const TEString &source)
+static bool PfxSaveSource(AssetEditorTabComponent &tab, const TEString &source)
 {
     if (tab.AssetPath.IsEmpty())
         return false;
 
-    EnsureLoaded(tab);
+    ParticleFXTabState &ps = EnsurePfxLoaded(tab);
     {
-        TELockGuard<TEMutex> lock(m_PreviewMutex);
-        m_Emitter.GetConfig().Name = tab.AssetPath.GetStem();
-        m_Emitter.GetConfig().TScriptSource = source;
-        m_Emitter.ReloadDependencies();
-        m_Emitter.CompileScripts();
-
-        if (!m_Emitter.SaveToFile(tab.AssetPath))
+        TELockGuard<TEMutex> lock(ps.PreviewMutex);
+        ps.Emitter.GetConfig().Name = tab.AssetPath.GetStem();
+        ps.Emitter.GetConfig().TScriptSource = source;
+        ps.Emitter.ReloadDependencies();
+        ps.Emitter.CompileScripts();
+        if (!ps.Emitter.SaveToFile(tab.AssetPath))
             return false;
     }
 
-    m_ThumbnailCache.Remove(tab.AssetPath);
+    GetParticleFXThumbCache().Remove(tab.AssetPath);
 
     if (tab.LoadedAssetHandle != NullAssetHandle)
     {
         if (ParticleFXAsset *data = AssetWorld::Get().GetData<ParticleFXAsset>(tab.LoadedAssetHandle))
         {
-            data->Name = m_Emitter.GetConfig().Name;
-            data->Config = m_Emitter.GetConfig();
+            data->Name = ps.Emitter.GetConfig().Name;
+            data->Config = ps.Emitter.GetConfig();
         }
     }
     return true;
 }
 
-void ParticleFXAssetEditor::DrawFloatCurveEditor(const char *label, const char *id, TECurveFloat &curve,
-                                                 TEString &assetPath, bool &changed)
+static void PfxDrawFloatCurveEditor(const char *label, const char *id, TECurveFloat &curve, TEString &assetPath,
+                                    bool &changed)
 {
     TimeGUI::PushID(id);
-    TimeGUI::Text("%s", label);
+    TimeGUI::Text(label);
     changed |= DrawPortableAssetPicker("Curve Asset", assetPath, "CurveFloatAsset");
 
     int32 removeIdx = -1;
     for (size_t k = 0; k < curve.Keys.Num(); ++k)
     {
         TimeGUI::PushID(static_cast<int>(k));
-        TimeGUI::SetNextItemWidth(70.0f);
+        TimeGUI::BeginRow(4.0f);
         if (TimeGUI::DragFloat("T", &curve.Keys[k].Time, 0.01f, 0.0f, 1.0f))
             changed = true;
-        TimeGUI::SameLine();
-        TimeGUI::SetNextItemWidth(70.0f);
         if (TimeGUI::DragFloat("V", &curve.Keys[k].Value, 0.02f, 0.0f, 5.0f))
             changed = true;
-        TimeGUI::SameLine();
         if (TimeGUI::Button("X"))
             removeIdx = static_cast<int32>(k);
+        TimeGUI::EndRow();
         TimeGUI::PopID();
     }
     if (removeIdx >= 0)
@@ -652,39 +712,39 @@ void ParticleFXAssetEditor::DrawFloatCurveEditor(const char *label, const char *
     TimeGUI::PopID();
 }
 
-void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &state)
+static void PfxOnDrawInspector(AssetEditorTabComponent &tab, DualViewTabState &state)
 {
     (void)state;
-    EnsureLoaded(tab);
+    ParticleFXTabState &ps = EnsurePfxLoaded(tab);
 
-    auto &cfg = m_Emitter.GetConfig();
+    auto &cfg = ps.Emitter.GetConfig();
     bool dirty = false;
     bool depsDirty = false;
 
-    if (TimeGUI::CollapsingHeader("Core & Rendering", TimeGUITreeNodeFlags_DefaultOpen))
+    if (TimeGUI::CollapsingHeader("Core & Rendering", true))
     {
-        const char *spaces[] = {"World", "Local"};
+        TEArray<TEString> spaces = {"World", "Local"};
         int spaceIdx = static_cast<int>(cfg.Space);
-        if (TimeGUI::Combo("Space", &spaceIdx, spaces, 2))
+        if (TimeGUI::Combo("Space", &spaceIdx, spaces))
         {
             cfg.Space = static_cast<EParticleSpace>(spaceIdx);
             dirty = true;
         }
 
-        const char *blendModes[] = {"Alpha", "Additive", "Multiply", "Premultiplied"};
+        TEArray<TEString> blendModes = {"Alpha", "Additive", "Multiply", "Premultiplied"};
         int blendIdx = static_cast<int>(cfg.BlendMode);
-        if (TimeGUI::Combo("Blend Mode", &blendIdx, blendModes, 4))
+        if (TimeGUI::Combo("Blend Mode", &blendIdx, blendModes))
         {
             cfg.BlendMode = static_cast<EParticleBlendMode>(blendIdx);
             dirty = true;
         }
 
-        const char *renderModes[] = {"Glow Circle", "Streak", "Ribbon", "Textured Quad"};
+        TEArray<TEString> renderModes = {"Glow Circle", "Streak", "Ribbon", "Textured Quad"};
         int renderIdx = static_cast<int>(cfg.RenderMode);
-        if (TimeGUI::Combo("Render Mode", &renderIdx, renderModes, 4))
+        if (TimeGUI::Combo("Render Mode", &renderIdx, renderModes))
         {
             cfg.RenderMode = static_cast<EParticleRenderMode>(renderIdx);
-            m_Emitter.Configure(cfg);
+            ps.Emitter.Configure(cfg);
             dirty = true;
         }
 
@@ -695,15 +755,14 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
             if (cfg.bAlignToVelocity)
                 dirty |= TimeGUI::DragFloat("Stretch By Speed", &cfg.StretchBySpeed, 0.05f, 0.0f, 8.0f);
 
-            float32 grid[2] = {cfg.FlipBookGrid.x, cfg.FlipBookGrid.y};
-            if (TimeGUI::DragFloat2("FlipBook Grid", grid, 1.0f, 1.0f, 16.0f))
+            if (TimeGUI::DragFloat2("FlipBook Grid", cfg.FlipBookGrid, 1.0f, 1.0f, 16.0f))
             {
-                cfg.FlipBookGrid = TEVector2(Max(1.0f, grid[0]), Max(1.0f, grid[1]));
+                cfg.FlipBookGrid = TEVector2(Max(1.0f, cfg.FlipBookGrid.x), Max(1.0f, cfg.FlipBookGrid.y));
                 dirty = true;
             }
-            const char *fbModes[] = {"None", "Play By FPS", "Play Over Life", "Random Static"};
+            TEArray<TEString> fbModes = {"None", "Play By FPS", "Play Over Life", "Random Static"};
             int fbIdx = static_cast<int>(cfg.FlipBookMode);
-            if (TimeGUI::Combo("FlipBook Mode", &fbIdx, fbModes, 4))
+            if (TimeGUI::Combo("FlipBook Mode", &fbIdx, fbModes))
             {
                 cfg.FlipBookMode = static_cast<EParticleFlipBookMode>(fbIdx);
                 dirty = true;
@@ -711,12 +770,8 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
             if (cfg.FlipBookMode == EParticleFlipBookMode::PlayByFPS)
                 dirty |= TimeGUI::DragFloat("FlipBook FPS", &cfg.FlipBookFPS, 0.5f, 1.0f, 60.0f);
 
-            float32 pan[2] = {cfg.UVPanSpeed.x, cfg.UVPanSpeed.y};
-            if (TimeGUI::DragFloat2("UV Pan Speed", pan, 0.05f))
-            {
-                cfg.UVPanSpeed = TEVector2(pan[0], pan[1]);
+            if (TimeGUI::DragFloat2("UV Pan Speed", cfg.UVPanSpeed, 0.05f))
                 dirty = true;
-            }
         }
 
         if (cfg.RenderMode == EParticleRenderMode::Streak || cfg.RenderMode == EParticleRenderMode::Ribbon)
@@ -728,8 +783,8 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
             if (TimeGUI::DragInt("Trail Length", &cfg.TrailLength, 1, 0,
                                  static_cast<int>(kMaxParticleTrailPoints)))
             {
-                TELockGuard<TEMutex> lock(m_PreviewMutex);
-                m_Emitter.Configure(cfg);
+                TELockGuard<TEMutex> lock(ps.PreviewMutex);
+                ps.Emitter.Configure(cfg);
                 dirty = true;
             }
             dirty |= TimeGUI::DragFloat("Trail Interval", &cfg.TrailRecordInterval, 0.005f, 0.005f, 0.25f);
@@ -737,7 +792,7 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
         dirty |= TimeGUI::DragFloat("Warmup Time (s)", &cfg.WarmupTime, 0.05f, 0.0f, 5.0f);
     }
 
-    if (TimeGUI::CollapsingHeader("Timing, Shape & Bursts", TimeGUITreeNodeFlags_DefaultOpen))
+    if (TimeGUI::CollapsingHeader("Timing, Shape & Bursts", true))
     {
         dirty |= TimeGUI::DragFloat("Spawn Rate", &cfg.SpawnRate, 1.0f, 0.0f, 2000.0f);
         dirty |= TimeGUI::DragFloat("Duration (0=Inf)", &cfg.Duration, 0.1f, 0.0f, 60.0f);
@@ -746,9 +801,9 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
         dirty |= TimeGUI::DragFloat("Lifetime Min", &cfg.LifetimeMin, 0.05f, 0.05f, 10.0f);
         dirty |= TimeGUI::DragFloat("Lifetime Max", &cfg.LifetimeMax, 0.05f, 0.05f, 10.0f);
 
-        const char *shapes[] = {"Point", "Circle", "Box", "Cone", "Line"};
+        TEArray<TEString> shapes = {"Point", "Circle", "Box", "Cone", "Line"};
         int shapeIdx = static_cast<int>(cfg.Shape);
-        if (TimeGUI::Combo("Shape", &shapeIdx, shapes, 5))
+        if (TimeGUI::Combo("Shape", &shapeIdx, shapes))
         {
             cfg.Shape = static_cast<EParticleShape>(shapeIdx);
             dirty = true;
@@ -761,12 +816,8 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
             dirty |= TimeGUI::DragFloat("Cone Angle (deg)", &cfg.ConeAngleDeg, 1.0f, 0.0f, 180.0f);
         if (cfg.Shape == EParticleShape::Box)
         {
-            float32 ext[2] = {cfg.ShapeBoxExtents.x, cfg.ShapeBoxExtents.y};
-            if (TimeGUI::DragFloat2("Box Extents", ext, 1.0f, 0.0f, 500.0f))
-            {
-                cfg.ShapeBoxExtents = TEVector2(ext[0], ext[1]);
+            if (TimeGUI::DragFloat2("Box Extents", cfg.ShapeBoxExtents, 1.0f, 0.0f, 500.0f))
                 dirty = true;
-            }
         }
         if (cfg.Shape == EParticleShape::Line)
             dirty |= TimeGUI::DragFloat("Line Length", &cfg.ShapeLineLength, 1.0f, 0.0f, 600.0f);
@@ -777,20 +828,14 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
         {
             TimeGUI::PushID(static_cast<int>(i));
             ParticleBurstEntry &b = cfg.BurstList[i];
-            TimeGUI::SetNextItemWidth(60.0f);
+            TimeGUI::BeginRow(4.0f);
             dirty |= TimeGUI::DragFloat("T", &b.Time, 0.05f, 0.0f, 30.0f);
-            TimeGUI::SameLine();
-            TimeGUI::SetNextItemWidth(55.0f);
             dirty |= TimeGUI::DragInt("N", &b.Count, 1, 1, 512);
-            TimeGUI::SameLine();
-            TimeGUI::SetNextItemWidth(50.0f);
             dirty |= TimeGUI::DragInt("Cyc", &b.Cycles, 1, 0, 100);
-            TimeGUI::SameLine();
-            TimeGUI::SetNextItemWidth(55.0f);
             dirty |= TimeGUI::DragFloat("Int", &b.Interval, 0.05f, 0.05f, 10.0f);
-            TimeGUI::SameLine();
             if (TimeGUI::Button("X"))
                 remBurst = static_cast<int32>(i);
+            TimeGUI::EndRow();
             TimeGUI::PopID();
         }
         if (remBurst >= 0)
@@ -805,69 +850,63 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
         }
     }
 
-    if (TimeGUI::CollapsingHeader("Velocity, Size, Rotation & Color", TimeGUITreeNodeFlags_DefaultOpen))
+    if (TimeGUI::CollapsingHeader("Velocity, Size, Rotation & Color", true))
     {
-        float32 vel[2] = {cfg.InitialVelocity.x, cfg.InitialVelocity.y};
-        if (TimeGUI::DragFloat2("Initial Velocity", vel, 1.0f))
-        {
-            cfg.InitialVelocity = TEVector2(vel[0], vel[1]);
+        if (TimeGUI::DragFloat2("Initial Velocity", cfg.InitialVelocity, 1.0f))
             dirty = true;
-        }
         dirty |= TimeGUI::DragFloat("Velocity Spread", &cfg.VelocitySpread, 1.0f, 0.0f, 500.0f);
-        float32 spd[2] = {cfg.SpeedScaleMin, cfg.SpeedScaleMax};
+        TEVector2 spd(cfg.SpeedScaleMin, cfg.SpeedScaleMax);
         if (TimeGUI::DragFloat2("Speed Scale Min/Max", spd, 0.05f, 0.0f, 5.0f))
         {
-            cfg.SpeedScaleMin = spd[0];
-            cfg.SpeedScaleMax = spd[1];
+            cfg.SpeedScaleMin = spd.x;
+            cfg.SpeedScaleMax = spd.y;
             dirty = true;
         }
         dirty |= TimeGUI::DragFloat("Size Start", &cfg.SizeStart, 0.25f, 1.0f, 128.0f);
         dirty |= TimeGUI::DragFloat("Size End", &cfg.SizeEnd, 0.25f, 0.0f, 128.0f);
-        float32 sr[2] = {cfg.SizeRandomMin, cfg.SizeRandomMax};
+        TEVector2 sr(cfg.SizeRandomMin, cfg.SizeRandomMax);
         if (TimeGUI::DragFloat2("Size Rand Min/Max", sr, 0.05f, 0.1f, 5.0f))
         {
-            cfg.SizeRandomMin = sr[0];
-            cfg.SizeRandomMax = sr[1];
+            cfg.SizeRandomMin = sr.x;
+            cfg.SizeRandomMax = sr.y;
             dirty = true;
         }
-        float32 rs[2] = {cfg.RotationStartMinDeg, cfg.RotationStartMaxDeg};
+        TEVector2 rs(cfg.RotationStartMinDeg, cfg.RotationStartMaxDeg);
         if (TimeGUI::DragFloat2("Rotation Deg Min/Max", rs, 1.0f, -360.0f, 360.0f))
         {
-            cfg.RotationStartMinDeg = rs[0];
-            cfg.RotationStartMaxDeg = rs[1];
+            cfg.RotationStartMinDeg = rs.x;
+            cfg.RotationStartMaxDeg = rs.y;
             dirty = true;
         }
-        float32 av[2] = {cfg.AngularVelocityMinDeg, cfg.AngularVelocityMaxDeg};
+        TEVector2 av(cfg.AngularVelocityMinDeg, cfg.AngularVelocityMaxDeg);
         if (TimeGUI::DragFloat2("Ang Vel Deg/s Min/Max", av, 1.0f, -720.0f, 720.0f))
         {
-            cfg.AngularVelocityMinDeg = av[0];
-            cfg.AngularVelocityMaxDeg = av[1];
+            cfg.AngularVelocityMinDeg = av.x;
+            cfg.AngularVelocityMaxDeg = av.y;
             dirty = true;
         }
-        auto cs = cfg.ColorStart.GetValue();
-        float32 csArr[4] = {cs.r, cs.g, cs.b, cs.a};
-        if (TimeGUI::ColorEdit4("Color Start", csArr))
+        TEColor cs = cfg.ColorStart.GetValue();
+        if (TimeGUI::ColorEdit4("Color Start", cs))
         {
-            cfg.ColorStart = TEColor(csArr[0], csArr[1], csArr[2], csArr[3]);
+            cfg.ColorStart = cs;
             dirty = true;
         }
-        auto ce = cfg.ColorEnd.GetValue();
-        float32 ceArr[4] = {ce.r, ce.g, ce.b, ce.a};
-        if (TimeGUI::ColorEdit4("Color End", ceArr))
+        TEColor ce = cfg.ColorEnd.GetValue();
+        if (TimeGUI::ColorEdit4("Color End", ce))
         {
-            cfg.ColorEnd = TEColor(ceArr[0], ceArr[1], ceArr[2], ceArr[3]);
+            cfg.ColorEnd = ce;
             dirty = true;
         }
         dirty |= TimeGUI::SliderFloat("Color Variation", &cfg.ColorVariation, 0.0f, 1.0f);
     }
 
-    if (TimeGUI::CollapsingHeader("Over-Lifetime Curves & Gradients", 0))
+    if (TimeGUI::CollapsingHeader("Over-Lifetime Curves & Gradients", false))
     {
-        DrawFloatCurveEditor("Size Over Life", "SizeCurve", cfg.SizeOverLife, cfg.SizeCurvePath, depsDirty);
+        PfxDrawFloatCurveEditor("Size Over Life", "SizeCurve", cfg.SizeOverLife, cfg.SizeCurvePath, depsDirty);
         TimeGUI::Separator();
-        DrawFloatCurveEditor("Alpha Over Life", "AlphaCurve", cfg.AlphaOverLife, cfg.AlphaCurvePath, depsDirty);
+        PfxDrawFloatCurveEditor("Alpha Over Life", "AlphaCurve", cfg.AlphaOverLife, cfg.AlphaCurvePath, depsDirty);
         TimeGUI::Separator();
-        DrawFloatCurveEditor("Drag Over Life", "DragCurve", cfg.DragOverLife, cfg.DragCurvePath, depsDirty);
+        PfxDrawFloatCurveEditor("Drag Over Life", "DragCurve", cfg.DragOverLife, cfg.DragCurvePath, depsDirty);
         TimeGUI::Separator();
         depsDirty |= DrawPortableAssetPicker("Color Gradient Asset", cfg.ColorCurvePath, "CurveColorAsset");
         if (TimeGUI::Button("+ Color Stop"))
@@ -880,9 +919,9 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
         {
             TimeGUI::PushID(static_cast<int>(s));
             float32 tVal = cfg.ColorOverLife.R.Keys[s].Time;
-            float32 rgba[4] = {cfg.ColorOverLife.R.Keys[s].Value, cfg.ColorOverLife.G.Keys[s].Value,
-                               cfg.ColorOverLife.B.Keys[s].Value, cfg.ColorOverLife.A.Keys[s].Value};
-            TimeGUI::SetNextItemWidth(60.0f);
+            TEColor stopCol(cfg.ColorOverLife.R.Keys[s].Value, cfg.ColorOverLife.G.Keys[s].Value,
+                            cfg.ColorOverLife.B.Keys[s].Value, cfg.ColorOverLife.A.Keys[s].Value);
+            TimeGUI::BeginRow(4.0f);
             if (TimeGUI::DragFloat("T", &tVal, 0.01f, 0.0f, 1.0f))
             {
                 cfg.ColorOverLife.R.Keys[s].Time = tVal;
@@ -891,18 +930,17 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
                 cfg.ColorOverLife.A.Keys[s].Time = tVal;
                 dirty = true;
             }
-            TimeGUI::SameLine();
-            if (TimeGUI::ColorEdit4("##StopCol", rgba))
+            if (TimeGUI::ColorEdit4("##StopCol", stopCol))
             {
-                cfg.ColorOverLife.R.Keys[s].Value = rgba[0];
-                cfg.ColorOverLife.G.Keys[s].Value = rgba[1];
-                cfg.ColorOverLife.B.Keys[s].Value = rgba[2];
-                cfg.ColorOverLife.A.Keys[s].Value = rgba[3];
+                cfg.ColorOverLife.R.Keys[s].Value = stopCol.r;
+                cfg.ColorOverLife.G.Keys[s].Value = stopCol.g;
+                cfg.ColorOverLife.B.Keys[s].Value = stopCol.b;
+                cfg.ColorOverLife.A.Keys[s].Value = stopCol.a;
                 dirty = true;
             }
-            TimeGUI::SameLine();
             if (TimeGUI::Button("X"))
                 remStop = static_cast<int32>(s);
+            TimeGUI::EndRow();
             TimeGUI::PopID();
         }
         if (remStop >= 0)
@@ -915,14 +953,10 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
         }
     }
 
-    if (TimeGUI::CollapsingHeader("Forces & PhysicsWorld Collision", 0))
+    if (TimeGUI::CollapsingHeader("Forces & PhysicsWorld Collision", false))
     {
-        float32 grav[2] = {cfg.Gravity.x, cfg.Gravity.y};
-        if (TimeGUI::DragFloat2("Gravity", grav, 1.0f))
-        {
-            cfg.Gravity = TEVector2(grav[0], grav[1]);
+        if (TimeGUI::DragFloat2("Gravity", cfg.Gravity, 1.0f))
             dirty = true;
-        }
         dirty |= TimeGUI::DragFloat("Drag", &cfg.Drag, 0.01f, 0.0f, 5.0f);
         dirty |= TimeGUI::DragFloat("Vortex Strength", &cfg.VortexStrength, 0.25f, -30.0f, 30.0f);
         dirty |= TimeGUI::DragFloat("Vortex Radial Pull", &cfg.VortexRadialPull, 0.5f, 0.0f, 60.0f);
@@ -943,20 +977,14 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
         {
             TimeGUI::PushID(static_cast<int>(i));
             ParticleForcePoint &fp = cfg.Attractors[i];
-            float32 p[2] = {fp.Position.x, fp.Position.y};
-            if (TimeGUI::DragFloat2("Pos", p, 2.0f))
-            {
-                fp.Position = TEVector2(p[0], p[1]);
+            if (TimeGUI::DragFloat2("Pos", fp.Position, 2.0f))
                 dirty = true;
-            }
-            TimeGUI::SetNextItemWidth(80.0f);
+            TimeGUI::BeginRow(4.0f);
             dirty |= TimeGUI::DragFloat("Str", &fp.Strength, 10.0f, -2000.0f, 2000.0f);
-            TimeGUI::SameLine();
-            TimeGUI::SetNextItemWidth(80.0f);
             dirty |= TimeGUI::DragFloat("Rad", &fp.Radius, 5.0f, 10.0f, 1000.0f);
-            TimeGUI::SameLine();
             if (TimeGUI::Button("X"))
                 remAttr = static_cast<int32>(i);
+            TimeGUI::EndRow();
             TimeGUI::PopID();
         }
         if (remAttr >= 0)
@@ -974,12 +1002,12 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
         }
 
         TimeGUI::Separator();
-        const char *physModes[] = {"None", "Scene Raycast (PhysicsWorld)", "Physics Bodies (PhysicsWorld)"};
+        TEArray<TEString> physModes = {"None", "Scene Raycast (PhysicsWorld)", "Physics Bodies (PhysicsWorld)"};
         int physIdx = static_cast<int>(cfg.PhysicsMode);
-        if (TimeGUI::Combo("Physics Mode", &physIdx, physModes, 3))
+        if (TimeGUI::Combo("Physics Mode", &physIdx, physModes))
         {
             cfg.PhysicsMode = static_cast<EParticlePhysicsMode>(physIdx);
-            m_Emitter.Configure(cfg);
+            ps.Emitter.Configure(cfg);
             dirty = true;
         }
         dirty |= TimeGUI::Checkbox("Floor Collision", &cfg.EnableCollision);
@@ -997,34 +1025,35 @@ void ParticleFXAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &st
 
     if (depsDirty)
     {
-        TELockGuard<TEMutex> lock(m_PreviewMutex);
-        m_Emitter.ReloadDependencies();
+        TELockGuard<TEMutex> lock(ps.PreviewMutex);
+        ps.Emitter.ReloadDependencies();
         dirty = true;
     }
     if (dirty)
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
 }
 
-void ParticleFXAssetEditor::DrawModulesAndChaining(EditorTab &tab)
+static void PfxDrawModulesAndChaining(AssetEditorTabComponent &tab)
 {
-    EnsureLoaded(tab);
-    auto &cfg = m_Emitter.GetConfig();
+    ParticleFXTabState &ps = EnsurePfxLoaded(tab);
+    auto &cfg = ps.Emitter.GetConfig();
     bool depsChanged = false;
 
     depsChanged |= DrawPortableAssetPicker("Param Collection", cfg.ParamCollectionPath, "ParticleParamCollection");
 
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(6.0f);
     TimeGUI::Separator();
-    TimeGUI::Text("Modules (%zu)", cfg.ModulePaths.Num());
+    TimeGUI::Text(TEString::Format("Modules (%zu)", cfg.ModulePaths.Num()));
     int32 removeModIdx = -1;
     for (size_t i = 0; i < cfg.ModulePaths.Num(); ++i)
     {
         TimeGUI::PushID(static_cast<int>(i));
+        TimeGUI::BeginRow(4.0f);
         TEString modLabel = "Module " + TEString::FromInt(static_cast<int32>(i + 1));
         depsChanged |= DrawPortableAssetPicker(modLabel, cfg.ModulePaths[i], "ParticleModule");
-        TimeGUI::SameLine();
         if (EditorUtils::DangerButton("X##RemMod", TEVector2(26.0f, 22.0f)))
             removeModIdx = static_cast<int32>(i);
+        TimeGUI::EndRow();
         TimeGUI::PopID();
     }
     if (removeModIdx >= 0)
@@ -1038,35 +1067,28 @@ void ParticleFXAssetEditor::DrawModulesAndChaining(EditorTab &tab)
     auto drawSubList = [&](const char *heading, const char *idPrefix, TEArray<ParticleSubEmitterEntry> &list,
                            int32 defaultBurst)
     {
-        TimeGUI::Spacing();
-        TimeGUI::Text("%s (%zu)", heading, list.Num());
+        TimeGUI::Spacer(6.0f);
+        TimeGUI::Text(TEString::Format("%s (%zu)", heading, list.Num()));
         TimeGUI::PushID(idPrefix);
         int32 remIdx = -1;
         for (size_t i = 0; i < list.Num(); ++i)
         {
             TimeGUI::PushID(static_cast<int>(i));
             depsChanged |= DrawPortableAssetPicker("Sub-FX", list[i].Path, "ParticleFX");
-            TimeGUI::SetNextItemWidth(70.0f);
+            TimeGUI::BeginRow(4.0f);
             if (TimeGUI::DragInt("Burst", &list[i].BurstCount, 1, 0, 64))
                 AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-            TimeGUI::SameLine();
-            TimeGUI::SetNextItemWidth(75.0f);
             if (TimeGUI::SliderFloat("Chance", &list[i].SpawnChance, 0.0f, 1.0f))
                 AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-            TimeGUI::SameLine();
             if (EditorUtils::DangerButton("X##RemSub", TEVector2(26.0f, 22.0f)))
                 remIdx = static_cast<int32>(i);
-            TimeGUI::SetNextItemWidth(80.0f);
+            TimeGUI::EndRow();
+            TimeGUI::BeginRow(4.0f);
             if (TimeGUI::SliderFloat("Vel Inh", &list[i].VelocityInherit, 0.0f, 1.0f))
                 AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-            TimeGUI::SameLine();
-            float32 off[2] = {list[i].PositionOffset.x, list[i].PositionOffset.y};
-            TimeGUI::SetNextItemWidth(120.0f);
-            if (TimeGUI::DragFloat2("Offset", off, 1.0f))
-            {
-                list[i].PositionOffset = TEVector2(off[0], off[1]);
+            if (TimeGUI::DragFloat2("Offset", list[i].PositionOffset, 1.0f))
                 AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-            }
+            TimeGUI::EndRow();
             if (TimeGUI::Checkbox("Spawn At Origin", &list[i].bUseEmitterOrigin))
                 AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
             TimeGUI::PopID();
@@ -1084,7 +1106,7 @@ void ParticleFXAssetEditor::DrawModulesAndChaining(EditorTab &tab)
         TimeGUI::PopID();
     };
 
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(6.0f);
     TimeGUI::Separator();
     TimeGUI::Text("Multi-Sub-Emitter Chaining");
     drawSubList("OnSpawn", "SubSpawn", cfg.SubEmittersOnSpawn, 1);
@@ -1093,22 +1115,23 @@ void ParticleFXAssetEditor::DrawModulesAndChaining(EditorTab &tab)
 
     if (depsChanged)
     {
-        TELockGuard<TEMutex> lock(m_PreviewMutex);
-        m_Emitter.ReloadDependencies();
-        m_Emitter.CompileScripts();
+        TELockGuard<TEMutex> lock(ps.PreviewMutex);
+        ps.Emitter.ReloadDependencies();
+        ps.Emitter.CompileScripts();
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 }
 
-void ParticleFXAssetEditor::DrawEventsPanel(EditorTab &tab)
+static void PfxDrawEventsPanel(AssetEditorTabComponent &tab)
 {
-    EnsureLoaded(tab);
-    auto &cfg = m_Emitter.GetConfig();
+    ParticleFXTabState &ps = EnsurePfxLoaded(tab);
+    auto &cfg = ps.Emitter.GetConfig();
     bool depsChanged = false;
     bool dirty = false;
 
     TimeGUI::TextColored(TEColor(0.45f, 0.85f, 1.0f, 1.0f), "Custom Event Handlers");
-    TimeGUI::TextDisabled("Call from C++/TScript: TriggerEvent(\"EventName\"), TriggerEventAt(\"EventName\", pos), or emit_event(\"EventName\")");
+    TimeGUI::TextWrapped("Call from C++/TScript: TriggerEvent(\"EventName\"), TriggerEventAt(\"EventName\", pos), or emit_event(\"EventName\")",
+                         Max(120.0f, TimeGUI::GetAvailableRegion().x));
     TimeGUI::Separator();
 
     int32 remIdx = -1;
@@ -1117,26 +1140,25 @@ void ParticleFXAssetEditor::DrawEventsPanel(EditorTab &tab)
         TimeGUI::PushID(static_cast<int>(i));
         ParticleCustomEventEntry &ev = cfg.CustomEvents[i];
 
-        TimeGUI::SetNextItemWidth(160.0f);
+        TimeGUI::BeginRow(4.0f);
         if (TimeGUI::InputText("Event Name", ev.EventName))
             dirty = true;
-        TimeGUI::SameLine();
         if (EditorUtils::PrimaryButton("Test", TEVector2(54.0f, 22.0f)))
         {
-            TELockGuard<TEMutex> lock(m_PreviewMutex);
-            m_Emitter.TriggerEvent(ev.EventName, TEVector2(0.0f, 0.0f));
+            TELockGuard<TEMutex> lock(ps.PreviewMutex);
+            ps.Emitter.TriggerEvent(ev.EventName, TEVector2(0.0f, 0.0f));
         }
-        TimeGUI::SameLine();
         if (EditorUtils::DangerButton("X##DelEv", TEVector2(26.0f, 22.0f)))
             remIdx = static_cast<int32>(i);
+        TimeGUI::EndRow();
 
         depsChanged |= DrawPortableAssetPicker("Sub-Emitter FX", ev.SubEmitterPath, "ParticleFX");
-        TimeGUI::SetNextItemWidth(90.0f);
+        TimeGUI::BeginRow(4.0f);
         if (TimeGUI::DragInt("Burst", &ev.BurstCount, 1, 0, 256))
             dirty = true;
-        TimeGUI::SameLine();
         if (TimeGUI::Checkbox("Use Event Pos", &ev.bUseEventPosition))
             dirty = true;
+        TimeGUI::EndRow();
 
         TimeGUI::Separator();
         TimeGUI::PopID();
@@ -1158,58 +1180,223 @@ void ParticleFXAssetEditor::DrawEventsPanel(EditorTab &tab)
 
     if (depsChanged)
     {
-        TELockGuard<TEMutex> lock(m_PreviewMutex);
-        m_Emitter.ReloadDependencies();
+        TELockGuard<TEMutex> lock(ps.PreviewMutex);
+        ps.Emitter.ReloadDependencies();
         dirty = true;
     }
     if (dirty)
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
 }
 
-TEString ParticleModuleAssetEditor::CreateDefaultTemplate(const TEString &name) const
+static AssetEditorDescriptorComponent BuildParticleFXEditorDesc()
 {
-    return "ParticleModule: " + name +
-           "\n"
-           "Param: Strength|float|1.0\n"
-           "---TSCRIPT---\n"
-           "// Reusable ParticleModule TScript\n"
-           "on_update(float dt) {\n"
-           "}\n";
+    DualViewTraitConfig cfg;
+    cfg.AssetType = "ParticleFX";
+    cfg.Category = "VFX";
+    cfg.Description = "Pure-data ECS & DOD SoA particle FX asset";
+    cfg.IconKey = "ParticleFXPlugin/ParticleFXIcon";
+    cfg.HasPreview = true;
+    cfg.CreateDefaultTemplateFn = &CreateParticleFXDefaultTemplate;
+    cfg.OnDrawToolbarFn = &PfxOnDrawToolbar;
+    cfg.OnDrawPreviewFn = &PfxOnDrawPreview;
+    cfg.OnDrawInspectorFn = &PfxOnDrawInspector;
+    cfg.SaveSourceFn = &PfxSaveSource;
+    cfg.DrawIconFn = [](UIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+    { UIIconAtlas::Get().DrawIcon(dl, "ParticleFXPlugin/ParticleFXIcon", min, max); };
+    cfg.DrawThumbnailFn = &DrawParticleFXThumbnail;
+
+    DualViewTraitConfig varCfg = cfg;
+    cfg.OnDrawBottomRightFn = [varCfg](AssetEditorTabComponent &tab, DualViewTabState &state)
+    {
+        if (TimeGUI::BeginTabBar("##PfxBottomTabs"))
+        {
+            if (TimeGUI::BeginTabItem("Variables"))
+            {
+                DualViewTrait::DrawVariableContainer(tab, state, varCfg);
+                TimeGUI::EndTabItem();
+            }
+            if (TimeGUI::BeginTabItem("Emitter"))
+            {
+                PfxOnDrawInspector(tab, state);
+                TimeGUI::EndTabItem();
+            }
+            if (TimeGUI::BeginTabItem("Modules & Chaining"))
+            {
+                PfxDrawModulesAndChaining(tab);
+                TimeGUI::EndTabItem();
+            }
+            if (TimeGUI::BeginTabItem("Events"))
+            {
+                PfxDrawEventsPanel(tab);
+                TimeGUI::EndTabItem();
+            }
+            TimeGUI::EndTabBar();
+        }
+    };
+    cfg.EnumerateSubTabsFn = []() -> TEArray<TEString>
+    {
+        TEArray<TEString> tabs;
+        tabs.Add("Variables");
+        tabs.Add("Emitter");
+        tabs.Add("ModulesAndChaining");
+        tabs.Add("Events");
+        return tabs;
+    };
+    cfg.SetSubTabFn = [](const TEString &, const TEString &subTab) -> bool
+    {
+        if (subTab.Equals("Variables", ESearchCase::IgnoreCase))
+        {
+            TimeGUI::SetTabBarActiveIndex("##PfxBottomTabs", 0);
+            return true;
+        }
+        if (subTab.Equals("Emitter", ESearchCase::IgnoreCase))
+        {
+            TimeGUI::SetTabBarActiveIndex("##PfxBottomTabs", 1);
+            return true;
+        }
+        if (subTab.Equals("ModulesAndChaining", ESearchCase::IgnoreCase) ||
+            subTab.Equals("Modules", ESearchCase::IgnoreCase))
+        {
+            TimeGUI::SetTabBarActiveIndex("##PfxBottomTabs", 2);
+            return true;
+        }
+        if (subTab.Equals("Events", ESearchCase::IgnoreCase))
+        {
+            TimeGUI::SetTabBarActiveIndex("##PfxBottomTabs", 3);
+            return true;
+        }
+        return false;
+    };
+    cfg.OnGetStatusMetricsFn = [](AssetEditorTabComponent &tab, DualViewTabState &) -> TEArray<TEPair<TEString, TEString>>
+    {
+        TEArray<TEPair<TEString, TEString>> out;
+        TEMap<TEString, TERef<ParticleFXTabState>> &map = GetParticleFXTabStates();
+        if (TERef<ParticleFXTabState> *found = map.Find(tab.AssetPath); found && *found)
+        {
+            const ParticleFXTabState &ps = **found;
+            const auto &ec = ps.Emitter.GetConfig();
+            out.Add(TEPair<TEString, TEString>("Particles",
+                                               TEString::Format("%u/%u", ps.Emitter.GetActiveCount(), ec.MaxParticles)));
+            if (ps.CachedChainedCount > 0)
+                out.Add(TEPair<TEString, TEString>("Chained", TEString::FromInt(static_cast<int32>(ps.CachedChainedCount))));
+            if (ps.CachedPhysCount > 0)
+                out.Add(TEPair<TEString, TEString>("Phys", TEString::FromInt(static_cast<int32>(ps.CachedPhysCount))));
+            if (!ec.ModulePaths.IsEmpty())
+                out.Add(TEPair<TEString, TEString>("Modules",
+                                                   TEString::FromInt(static_cast<int32>(ec.ModulePaths.Num()))));
+            out.Add(TEPair<TEString, TEString>("Zoom", TEString::FromFloat(ps.PreviewZoom, 2) + "x"));
+        }
+        return out;
+    };
+
+    AssetEditorDescriptorComponent desc = DualViewTrait::BuildDescriptor(cfg);
+    desc.OnRenderFn = &PfxOnRender;
+    desc.OnCloseTabFn = [](const TEString &assetPath)
+    {
+        DualViewTrait::CloseTab(assetPath);
+        TEMap<TEString, TERef<ParticleFXTabState>> &map = GetParticleFXTabStates();
+        if (TERef<ParticleFXTabState> *found = map.Find(assetPath); found && *found)
+        {
+            TELockGuard<TEMutex> lock((*found)->PreviewMutex);
+            (*found)->PreviewActive = false;
+            (*found)->PreviewFB.Reset();
+            (*found)->RetiredPreviewFB.Reset();
+            (*found)->PreviewRenderer.Reset();
+        }
+        map.Remove(assetPath);
+    };
+    desc.OnShutdownFn = []()
+    {
+        TEMap<TEString, TERef<ParticleFXTabState>> &map = GetParticleFXTabStates();
+        for (auto &[_, st] : map)
+        {
+            if (st)
+            {
+                TELockGuard<TEMutex> lock(st->PreviewMutex);
+                st->PreviewActive = false;
+                st->PreviewFB.Reset();
+                st->RetiredPreviewFB.Reset();
+                st->PreviewRenderer.Reset();
+            }
+        }
+        map.Clear();
+        GetParticleFXThumbCache().Clear();
+        ParticleFXSystem::ClearTextureCache();
+    };
+    return desc;
 }
 
-void ParticleModuleAssetEditor::OnDrawBottomRight(EditorTab &tab, DualViewTabState &state)
+static AssetEditorDescriptorComponent BuildParticleModuleEditorDesc()
 {
-    TimeGUI::TextColored(TEColor(1.0f, 0.72f, 0.35f, 1.0f), "Particle Module");
-    const char *stages[] = {"Spawn", "Update", "Collision", "Render"};
-    TimeGUI::SetNextItemWidth(160.0f);
-    TimeGUI::Combo("Stage", &m_StageIdx, stages, 4);
-    TimeGUI::Separator();
-    DrawVariableContainer(tab, state);
+    DualViewTraitConfig cfg;
+    cfg.AssetType = "ParticleModule";
+    cfg.Category = "VFX";
+    cfg.Description = "Reusable TScript Particle Module (.teasset)";
+    cfg.IconKey = "ParticleFXPlugin/ParticleModuleIcon";
+    cfg.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
+    {
+        return "ParticleModule: " + name +
+               "\n"
+               "Param: Strength|float|1.0\n"
+               "---TSCRIPT---\n"
+               "// Reusable ParticleModule TScript\n"
+               "on_update(float dt) {\n"
+               "}\n";
+    };
+    cfg.DrawIconFn = [](UIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+    { UIIconAtlas::Get().DrawIcon(dl, "ParticleFXPlugin/ParticleModuleIcon", min, max); };
+
+    DualViewTraitConfig varCfg = cfg;
+    cfg.OnDrawBottomRightFn = [varCfg](AssetEditorTabComponent &tab, DualViewTabState &state)
+    {
+        int32 &stageIdx = GetParticleModuleStages()[tab.AssetPath];
+        TimeGUI::TextColored(TEColor(1.0f, 0.72f, 0.35f, 1.0f), "Particle Module");
+        TEArray<TEString> stages = {"Spawn", "Update", "Collision", "Render"};
+        TimeGUI::Combo("Stage", &stageIdx, stages);
+        TimeGUI::Separator();
+        DualViewTrait::DrawVariableContainer(tab, state, varCfg);
+    };
+
+    AssetEditorDescriptorComponent desc = DualViewTrait::BuildDescriptor(cfg);
+    desc.OnCloseTabFn = [](const TEString &assetPath)
+    {
+        DualViewTrait::CloseTab(assetPath);
+        GetParticleModuleStages().Remove(assetPath);
+    };
+    return desc;
 }
 
-void ParticleModuleAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
+static AssetEditorDescriptorComponent BuildParticleParamCollectionEditorDesc()
 {
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "ParticleFXPlugin/ParticleModuleIcon", min, max);
+    DataAssetTraitConfig cfg;
+    cfg.AssetType = "ParticleParamCollection";
+    cfg.Category = "VFX";
+    cfg.Description = "Shared Global Particle FX Parameter Collection (.teasset)";
+    cfg.IconKey = "ParticleFXPlugin/ParticleParamCollectionIcon";
+    cfg.TypeFilter.KindFlags = TETypeFilter_Primitive | TETypeFilter_Asset;
+    cfg.TypeFilter.ContainerMask = TEContainerMask_Single;
+    cfg.TypeFilter.AllowedTypes = {"Float", "Int", "Bool", "Vector2", "Vector3", "Vector4", "Color", "Texture2D",
+                                   "FlipBookAnimation", "Material"};
+    cfg.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
+    {
+        return "ParticleParamCollection: " + name +
+               "\n"
+               "Property: wind_strength|Float|1.00\n";
+    };
+    cfg.DrawIconFn = [](UIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+    { UIIconAtlas::Get().DrawIcon(dl, "ParticleFXPlugin/ParticleParamCollectionIcon", min, max); };
+
+    AssetEditorDescriptorComponent desc = DataAssetTrait::BuildDescriptor(cfg);
+    desc.SaveFn = [](AssetEditorTabComponent &tab)
+    {
+        bool ok = DataAssetTrait::Save(tab);
+        if (ok)
+            ParticleParamCollection::NotifyModified();
+        return ok;
+    };
+    return desc;
 }
 
-TEString ParticleParamCollectionAssetEditor::CreateDefaultTemplate(const TEString &name) const
-{
-    return "ParticleParamCollection: " + name +
-           "\n"
-           "Property: wind_strength|Float|1.00\n";
-}
-
-void ParticleParamCollectionAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
-{
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "ParticleFXPlugin/ParticleParamCollectionIcon", min, max);
-}
-
-bool ParticleParamCollectionAssetEditor::SaveTab(EditorTab &tab)
-{
-    bool ok = DataAssetEditor::SaveTab(tab);
-    if (ok)
-        ParticleParamCollection::NotifyModified();
-    return ok;
-}
+TE_REGISTER_ASSET_EDITOR_EXT(ParticleFX, BuildParticleFXEditorDesc)
+TE_REGISTER_ASSET_EDITOR_EXT(ParticleModule, BuildParticleModuleEditorDesc)
+TE_REGISTER_ASSET_EDITOR_EXT(ParticleParamCollection, BuildParticleParamCollectionEditorDesc)

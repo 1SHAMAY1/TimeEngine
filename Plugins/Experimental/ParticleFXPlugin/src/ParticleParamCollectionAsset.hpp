@@ -1,5 +1,7 @@
 #pragma once
 
+#include "AssetRegistry.hpp"
+#include "DataAsset.hpp"
 #include "EngineTypes/TEMap.hpp"
 #include "EngineTypes/TEString.hpp"
 #include "PreRequisites.h"
@@ -13,10 +15,18 @@
 class ParticleParamCollection
 {
 public:
-    void SetFloat(const TEString &name, float32 value) { m_FloatParams.Add(name, value); }
-    bool TryGetFloat(const TEString &name, float32 &outVal) const
+    void SetParam(const TEString &name, const DataPropertyValue &val)
     {
-        if (const float32 *found = m_FloatParams.Find(name))
+        m_Params[name] = val;
+        if (val.Type == EDataPropertyType::Float)
+            m_FloatCache[name] = val.FloatVal;
+        else
+            m_FloatCache.Remove(name);
+    }
+
+    bool TryGetParam(const TEString &name, DataPropertyValue &outVal) const
+    {
+        if (const DataPropertyValue *found = m_Params.Find(name))
         {
             outVal = *found;
             return true;
@@ -24,21 +34,165 @@ public:
         return false;
     }
 
-    const TEMap<TEString, float32> &GetFloatParams() const { return m_FloatParams; }
-    TEMap<TEString, float32> &GetFloatParams() { return m_FloatParams; }
+    bool HasParam(const TEString &name) const { return m_Params.Find(name) != nullptr; }
 
-    void Clear() { m_FloatParams.Empty(); }
+    void SetFloat(const TEString &name, float32 value)
+    {
+        DataPropertyValue v;
+        v.Type = EDataPropertyType::Float;
+        v.FloatVal = value;
+        m_Params[name] = v;
+        m_FloatCache[name] = value;
+    }
+    bool TryGetFloat(const TEString &name, float32 &outVal) const
+    {
+        if (const float32 *found = m_FloatCache.Find(name))
+        {
+            outVal = *found;
+            return true;
+        }
+        return false;
+    }
+
+    void SetInt(const TEString &name, int32 value)
+    {
+        DataPropertyValue v;
+        v.Type = EDataPropertyType::Int;
+        v.IntVal = value;
+        SetParam(name, v);
+    }
+    bool TryGetInt(const TEString &name, int32 &outVal) const
+    {
+        if (const DataPropertyValue *found = m_Params.Find(name); found && found->Type == EDataPropertyType::Int)
+        {
+            outVal = found->IntVal;
+            return true;
+        }
+        return false;
+    }
+
+    void SetBool(const TEString &name, bool value)
+    {
+        DataPropertyValue v;
+        v.Type = EDataPropertyType::Bool;
+        v.BoolVal = value;
+        SetParam(name, v);
+    }
+    bool TryGetBool(const TEString &name, bool &outVal) const
+    {
+        if (const DataPropertyValue *found = m_Params.Find(name); found && found->Type == EDataPropertyType::Bool)
+        {
+            outVal = found->BoolVal;
+            return true;
+        }
+        return false;
+    }
+
+    void SetVec2(const TEString &name, const TEVector2 &value)
+    {
+        DataPropertyValue v;
+        v.Type = EDataPropertyType::Vector2;
+        v.Vec2Val = value;
+        SetParam(name, v);
+    }
+    bool TryGetVec2(const TEString &name, TEVector2 &outVal) const
+    {
+        if (const DataPropertyValue *found = m_Params.Find(name); found && found->Type == EDataPropertyType::Vector2)
+        {
+            outVal = found->Vec2Val;
+            return true;
+        }
+        return false;
+    }
+
+    void SetVec3(const TEString &name, const TEVector &value)
+    {
+        DataPropertyValue v;
+        v.Type = EDataPropertyType::Vector3;
+        v.Vec3Val = value;
+        SetParam(name, v);
+    }
+    bool TryGetVec3(const TEString &name, TEVector &outVal) const
+    {
+        if (const DataPropertyValue *found = m_Params.Find(name); found && found->Type == EDataPropertyType::Vector3)
+        {
+            outVal = found->Vec3Val;
+            return true;
+        }
+        return false;
+    }
+
+    void SetVec4(const TEString &name, const TEVector4 &value)
+    {
+        DataPropertyValue v;
+        v.Type = EDataPropertyType::Vector4;
+        v.Vec4Val = value;
+        SetParam(name, v);
+    }
+    bool TryGetVec4(const TEString &name, TEVector4 &outVal) const
+    {
+        if (const DataPropertyValue *found = m_Params.Find(name); found && found->Type == EDataPropertyType::Vector4)
+        {
+            outVal = found->Vec4Val;
+            return true;
+        }
+        return false;
+    }
+
+    void SetColor(const TEString &name, const TEColor &value)
+    {
+        DataPropertyValue v;
+        v.Type = EDataPropertyType::Color;
+        v.ColorVal = value;
+        SetParam(name, v);
+    }
+    bool TryGetColor(const TEString &name, TEColor &outVal) const
+    {
+        if (const DataPropertyValue *found = m_Params.Find(name); found && found->Type == EDataPropertyType::Color)
+        {
+            outVal = found->ColorVal;
+            return true;
+        }
+        return false;
+    }
+
+    void SetAssetPath(const TEString &name, const TEString &assetTypeName, const TEString &assetPath)
+    {
+        DataPropertyValue v;
+        v.Type = EDataPropertyType::AssetHandle;
+        v.SetTypeName(assetTypeName);
+        v.HandleVal = assetPath.IsEmpty() ? 0 : AssetRegistry::RegisterPath(assetPath);
+        SetParam(name, v);
+    }
+    bool TryGetAssetPath(const TEString &name, TEString &outPath) const
+    {
+        if (const DataPropertyValue *found = m_Params.Find(name);
+            found && found->Type == EDataPropertyType::AssetHandle)
+        {
+            outPath = (found->HandleVal != 0) ? AssetRegistry::GetPath(found->HandleVal) : TEString("");
+            return true;
+        }
+        return false;
+    }
+
+    const TEMap<TEString, DataPropertyValue> &GetParams() const { return m_Params; }
+    const TEMap<TEString, float32> &GetFloatParams() const { return m_FloatCache; }
+
+    void Clear()
+    {
+        m_Params.Clear();
+        m_FloatCache.Clear();
+    }
 
     static uint64 GetGlobalVersion() { return s_GlobalVersion; }
     static void NotifyModified() { ++s_GlobalVersion; }
 
     bool SaveToFile(const TEString &path) const
     {
-        TEString out;
-        out += "ParticleParamCollection: " + m_Name + "\n";
-        for (const auto &kv : m_FloatParams)
-            out += "Property: " + kv.first + "|Float|" + TEString::FromFloat(kv.second) + "\n";
-        if (TEFileSystem::WriteAllText(path, out))
+        DataAsset dataAsset(m_Name, "ParticleParamCollection");
+        for (const auto &[key, val] : m_Params)
+            dataAsset.SetProperty(key, val);
+        if (dataAsset.SaveToFile(path))
         {
             NotifyModified();
             return true;
@@ -48,40 +202,22 @@ public:
 
     bool LoadFromFile(const TEString &path)
     {
-        if (!TEFileSystem::Exists(path))
+        DataAsset dataAsset;
+        if (!dataAsset.LoadFromFile(path))
             return false;
         Clear();
-        TEFileSystem::ForEachLine(path,
-                                  [&](const TEString &raw) -> bool
-                                  {
-                                      TEString line = raw.Trim();
-                                      if (line.IsEmpty() || line.StartsWith("//"))
-                                          return true;
-                                      if (line.StartsWith("ParticleParamCollection: "))
-                                      {
-                                          m_Name = line.Substr(25).Trim();
-                                      }
-                                      else if (line.StartsWith("Property: "))
-                                      {
-                                          auto parts = line.Substr(10).Trim().Split('|');
-                                          if (parts.Num() >= 3)
-                                              m_FloatParams.Add(parts[0].Trim(), parts[2].Trim().ToFloat());
-                                      }
-                                      else if (line.StartsWith("Param: "))
-                                      {
-                                          auto parts = line.Substr(7).Trim().Split('|');
-                                          if (parts.Num() >= 3)
-                                              m_FloatParams.Add(parts[0].Trim(), parts[2].Trim().ToFloat());
-                                      }
-                                      return true;
-                                  });
+        if (!dataAsset.GetName().IsEmpty())
+            m_Name = dataAsset.GetName();
+        for (const auto &[key, val] : dataAsset.GetAllProperties())
+            SetParam(key, val);
         return true;
     }
 
     TEString m_Name = "NewParticleParamCollection";
 
 private:
-    TEMap<TEString, float32> m_FloatParams;
+    TEMap<TEString, DataPropertyValue> m_Params;
+    TEMap<TEString, float32> m_FloatCache;
     static inline uint64 s_GlobalVersion = 1;
 };
 

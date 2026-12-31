@@ -1,29 +1,30 @@
 #pragma once
 
 #include "PreRequisites.h"
+#include "Events/Event.h"
+#include "Time/Timestep.hpp"
 #include "GameplayTag.hpp"
 #include "GameplayTagContainer.hpp"
 #include "GameplayTagManager.hpp"
-#include "Layers/Layer.hpp"
 #include "Widgets/UISearchBar.hpp"
 #include "TimeGUI.hpp"
 
 /**
  * GameplayTagManagerLayer
- * Comprehensive editor layer for managing, inspecting, editing, diagnosing,
+ * Comprehensive editor panel for managing, inspecting, editing, diagnosing,
  * and importing/exporting gameplay tags in TimeEngine.
  */
-class GameplayTagManagerLayer : public Layer
+class GameplayTagManagerLayer
 {
 public:
     GameplayTagManagerLayer(const TEString &name = "Gameplay Tag Manager");
-    virtual ~GameplayTagManagerLayer() override;
+    ~GameplayTagManagerLayer();
 
-    virtual void OnAttach() override;
-    virtual void OnDetach() override;
-    virtual void OnUpdate(Timestep ts) override;
-    virtual void OnTimeGUIRender() override;
-    virtual void OnEvent(Event &event) override;
+    void OnAttach();
+    void OnDetach();
+    void OnUpdate(Timestep ts);
+    void OnTimeGUIRender();
+    void OnEvent(Event &event);
 
     // Visibility controls
     void SetVisible(bool visible) { m_IsVisible = visible; }

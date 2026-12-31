@@ -81,20 +81,21 @@ void RichTextComponent::OnDrawInspector()
         m_bDirty = true;
     }
 
-    if (TimeGUI::DragFloat("Wrap Width", &WrapWidth, 5.0f, 0.0f, 2000.0f, "%.0f px"))
+    if (TimeGUI::DragFloat("Wrap Width", &WrapWidth, 5.0f, 0.0f, 2000.0f))
     {
         m_bDirty = true;
     }
 
+    TimeGUI::BeginRow(6.0f);
     TimeGUI::Checkbox("Enable Animations", &EnableAnimations);
-    TimeGUI::SameLine();
-    TimeGUI::SliderFloat("Typewriter", &TypewriterProgress, 0.0f, 1.0f, "%.2f");
+    TimeGUI::SliderFloat("Typewriter", &TypewriterProgress, 0.0f, 1.0f);
+    TimeGUI::EndRow();
 
     if (TimeGUI::Button("Recompute Layout"))
     {
         RecomputeLayout();
     }
 
-    TimeGUI::TextDisabled("Glyphs: %zu | Links: %zu | Bounds: %.0f x %.0f", m_Layout.GlyphQuads.Num(),
-                          m_Layout.LinkHitboxes.Num(), m_Layout.Bounds.x, m_Layout.Bounds.y);
+    TimeGUI::TextMuted(TEString::Format("Glyphs: %zu | Links: %zu | Bounds: %.0f x %.0f", m_Layout.GlyphQuads.Num(),
+                                        m_Layout.LinkHitboxes.Num(), m_Layout.Bounds.x, m_Layout.Bounds.y));
 }

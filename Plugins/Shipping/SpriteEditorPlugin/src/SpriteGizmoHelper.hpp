@@ -90,45 +90,42 @@ struct SpriteGizmoState
 
 struct SpriteGizmoHelper
 {
-    static inline constexpr unsigned int ActiveBorderCol = TIMEGUI_COL32(56, 189, 248, 255); // #38BDF8
-    static inline constexpr unsigned int ActiveFillOverlay = TIMEGUI_COL32(56, 189, 248, 42);
-    static inline constexpr TEVector4 ActiveTint = TEVector4(0.14f, 0.36f, 0.58f, 1.0f);
-    static inline constexpr TEVector4 InactiveTint = TEVector4(0.0f, 0.0f, 0.0f, 0.0f);
+    static inline TEColor ActiveBorderCol() { return TEColor::FromRGBA8(56, 189, 248, 255); } // #38BDF8
+    static inline TEColor ActiveFillOverlay() { return TEColor::FromRGBA8(56, 189, 248, 42); }
+    static inline TEColor ActiveTint() { return TEColor(0.14f, 0.36f, 0.58f, 1.0f); }
+    static inline TEColor InactiveTint() { return TEColor(0.0f, 0.0f, 0.0f, 0.0f); }
 
     /// Button with crisp cyan active highlight ring (works identically across backends).
     static inline bool DrawHighlightButton(const TEString &label, const TEVector2 &size, bool isActive,
-                                           const TEString &iconKey = "", unsigned int iconTint = 0xFFFFFFFF)
+                                           const TEString &iconKey = "", const TEColor &iconTint = TEColor::White())
     {
         bool clicked = false;
         if (!iconKey.IsEmpty())
         {
-            clicked = EditorUtils::ButtonWithIcon(label, iconKey, isActive ? ActiveTint : InactiveTint, size,
-                                                  isActive ? 0xFFFFFFFF : iconTint);
+            clicked = EditorUtils::ButtonWithIcon(label, iconKey, isActive ? ActiveTint() : InactiveTint(), size,
+                                                  isActive ? TEColor::White() : iconTint);
         }
         else
         {
-            if (isActive)
-                TimeGUI::PushButtonTint(ActiveTint);
             clicked = TimeGUI::Button(label, size);
-            if (isActive)
-                TimeGUI::PopButtonTint();
         }
 
         if (isActive)
         {
-            TEVector2 rMin = TimeGUI::GetItemRectMin();
-            TEVector2 rMax = TimeGUI::GetItemRectMax();
-            TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-            dl.AddRectFilled(rMin, rMax, ActiveFillOverlay, 4.0f);
-            dl.AddRect(rMin, rMax, ActiveBorderCol, 4.0f, 0, 2.0f);
+            TEVector4 rect = TimeGUI::GetItemRect();
+            TEVector2 rMin(rect.x, rect.y);
+            TEVector2 rMax(rect.x + rect.z, rect.y + rect.w);
+            TimeGUIDrawList dl = TimeGUI::GetDrawList();
+            dl.AddRectFilled(rMin, rMax, ActiveFillOverlay(), 4.0f);
+            dl.AddRect(rMin, rMax, ActiveBorderCol(), 4.0f, 2.0f);
         }
         return clicked;
     }
 
     /// Alternating high-contrast dotted selection rectangle using EditorUtils::DrawDottedLine.
-    static inline void DrawSelectionBox(TimeGUI::TimeGUIDrawList &dl, const TEVector2 &minP, const TEVector2 &maxP,
-                                        unsigned int colA = TIMEGUI_COL32(56, 189, 248, 255),
-                                        unsigned int colB = TIMEGUI_COL32(15, 23, 42, 255), float segLen = 6.0f,
+    static inline void DrawSelectionBox(TimeGUIDrawList &dl, const TEVector2 &minP, const TEVector2 &maxP,
+                                        const TEColor &colA = TEColor::FromRGBA8(56, 189, 248, 255),
+                                        const TEColor &colB = TEColor::FromRGBA8(15, 23, 42, 255), float segLen = 6.0f,
                                         float thickness = 1.6f)
     {
         TEVector2 tr(maxP.x, minP.y);
@@ -199,7 +196,7 @@ struct SpriteGizmoHelper
 
     /// Draws the EditorUtils transform gizmo, optional protractor, and delta badge,
     /// returning true while actively dragging (or on release).
-    static inline bool DrawAndHandleGizmo(TimeGUI::TimeGUIDrawList &dl, SpriteGizmoState &state,
+    static inline bool DrawAndHandleGizmo(TimeGUIDrawList &dl, SpriteGizmoState &state,
                                           const TEVector2 &screenCenter, const TEVector2 &mousePos, bool isLeftClicked,
                                           bool isLeftDown, bool isLeftReleased, bool shiftSnap,
                                           TEVector2 &outDeltaTranslateScreen, float &outDeltaAngleDeg,
@@ -327,13 +324,12 @@ struct SpriteGizmoHelper
             if (DrawHighlightButton(id, TEVector2(btnW, 28.0f), state.Mode == mode, iconKey))
                 state.Mode = mode;
         };
+        TimeGUI::BeginRow(gap);
         GzBtn("none", SpriteIcons::Select, SpriteGizmoMode::None);
-        TimeGUI::SameLine(0.0f, gap);
         GzBtn("move", SpriteIcons::Translate, SpriteGizmoMode::Translate);
-        TimeGUI::SameLine(0.0f, gap);
         GzBtn("rot", SpriteIcons::Rotate, SpriteGizmoMode::Rotate);
-        TimeGUI::SameLine(0.0f, gap);
         GzBtn("scl", SpriteIcons::Scale, SpriteGizmoMode::Scale);
+        TimeGUI::EndRow();
     }
 
     /// Evaluates a cubic Bézier curve at parameter t in [0, 1].

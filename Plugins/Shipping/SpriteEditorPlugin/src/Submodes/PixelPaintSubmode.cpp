@@ -1,4 +1,4 @@
-﻿#include "PixelPaintSubmode.hpp"
+#include "PixelPaintSubmode.hpp"
 #include "../SpriteEditorLayer.hpp"
 #include "../SpriteMode.hpp"
 #include "EngineTypes/TEPlumbing.hpp"
@@ -214,12 +214,28 @@ bool PixelPaintSubmode::OnShortcut(const TEString &shortcutId, SpriteMode *mode)
     return false;
 }
 
+static TEColor PxRGBA8(uint8 r, uint8 g, uint8 b, uint8 a = 255)
+{
+    return TEColor(r / 255.0f, g / 255.0f, b / 255.0f, a / 255.0f);
+}
+
+static TEColor Vec4ToColor(const TEVector4 &v) { return TEColor(v.x, v.y, v.z, v.w); }
+
+static bool DrawSwatchButton(const TEString &id, const TEVector4 &col, const TEVector2 &size)
+{
+    bool clicked = TimeGUI::Button(id, size);
+    TEVector4 r = TimeGUI::GetItemRect();
+    TimeGUIDrawList dl = TimeGUI::GetDrawList();
+    dl.AddRectFilled(TEVector2(r.x + 1.0f, r.y + 1.0f), TEVector2(r.x + r.z - 1.0f, r.y + r.w - 1.0f),
+                     Vec4ToColor(col), 3.0f);
+    return clicked;
+}
+
 void PixelPaintSubmode::OnTimeGUIRender(SpriteEditorLayer *layer, SpriteMode *mode)
 {
     if (!mode)
         return;
 
-    // Ensure at least one frame & layer exist
     if (mode->m_PixelFrames.IsEmpty())
     {
         PixelFrame frame;
@@ -232,52 +248,40 @@ void PixelPaintSubmode::OnTimeGUIRender(SpriteEditorLayer *layer, SpriteMode *mo
         mode->m_ActiveLayerIndex = 0;
     }
 
-    if (TimeGUI::BeginTable("##PiskelStudioLayout", 4, TimeGUITableFlags_Resizable | TimeGUITableFlags_BordersInnerV))
-    {
-        TimeGUI::TableSetupColumn("Tools", TimeGUITableColumnFlags_WidthFixed, 256.0f);
-        TimeGUI::TableSetupColumn("Frames", TimeGUITableColumnFlags_WidthFixed, 134.0f);
-        TimeGUI::TableSetupColumn("Canvas", TimeGUITableColumnFlags_WidthStretch, 0.6f);
-        TimeGUI::TableSetupColumn("Preview & Layers", TimeGUITableColumnFlags_WidthFixed, 272.0f);
+    TEVector2 avail = TimeGUI::GetAvailableRegion();
+    float canvasW = Max(200.0f, avail.x - 256.0f - 134.0f - 272.0f - 24.0f);
 
-        // 1. Tool Strip (Left)
-        TimeGUI::TableNextColumn();
-        DrawToolPalette(mode);
+    TimeGUI::BeginRow(6.0f);
 
-        // 2. Animation Frame Strip (Center-Left)
-        TimeGUI::TableNextColumn();
-        DrawAnimationFrameStrip(mode);
+    TimeGUI::BeginPanel("##PxToolsCol", TEVector2(256.0f, avail.y), false);
+    DrawToolPalette(mode);
+    TimeGUI::EndPanel();
 
-        // 3. Pixel Canvas Viewport (Center)
-        TimeGUI::TableNextColumn();
-        DrawCanvasViewport(mode);
+    TimeGUI::BeginPanel("##PxFramesCol", TEVector2(134.0f, avail.y), false);
+    DrawAnimationFrameStrip(mode);
+    TimeGUI::EndPanel();
 
-        // 4. Live Preview, Layers & Transforms (Right)
-        TimeGUI::TableNextColumn();
-        if (TimeGUI::BeginChild("##RightStudioSidebar", TEVector2(0, 0), false))
-        {
-            DrawLiveAnimatedPreview(mode);
-            DrawLayersPanel(mode);
-            DrawTransformPanel(mode);
-            DrawPalettesPanel(mode);
-        }
-        TimeGUI::EndChild();
+    TimeGUI::BeginPanel("##PxCanvasCol", TEVector2(canvasW, avail.y), false);
+    DrawCanvasViewport(mode);
+    TimeGUI::EndPanel();
 
-        TimeGUI::EndTable();
-    }
+    TimeGUI::BeginPanel("##RightStudioSidebar", TEVector2(272.0f, avail.y), false);
+    DrawLiveAnimatedPreview(mode);
+    DrawLayersPanel(mode);
+    DrawTransformPanel(mode);
+    DrawPalettesPanel(mode);
+    TimeGUI::EndPanel();
 
-    if (m_ShowResizeDialog)
-    {
-        DrawResizeModal(mode);
-    }
+    TimeGUI::EndRow();
 }
 
 void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
 {
-    TimeGUI::BeginChild("##ToolPalettePane", TEVector2(0, 0), true);
-    TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "TOOLS");
+    TimeGUI::BeginPanel("##ToolPalettePane", TEVector2(0, 0), true);
+    TimeGUI::TextColored(TEColor(0.4f, 0.8f, 1.0f, 1.0f), "TOOLS");
     TimeGUI::Separator();
 
-    float availW = TimeGUI::GetContentRegionAvail().x;
+    float availW = TimeGUI::GetAvailableRegion().x;
     float gap = 6.0f;
     float btnW = Max(60.0f, (availW - gap) * 0.5f);
 
@@ -302,51 +306,55 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
             }
             m_ActiveTool = type;
         }
-        if (tooltip && TimeGUI::IsItemHovered())
-            TimeGUI::SetTooltip(tooltip);
+        if (tooltip)
+            TimeGUI::Tooltip(tooltip);
     };
 
-    // 2-Column Icon Tool Grid
+    TimeGUI::BeginRow(gap);
     ToolBtn("Pen", PixelToolType::Pencil, SpriteIcons::Pen,
             "Pen: Paint pixels (1-64px). LMB paint | RMB erase | [ / ] brush size.");
-    TimeGUI::SameLine(0.0f, gap);
     ToolBtn("Mirror", PixelToolType::MirrorPen, SpriteIcons::MirrorPen,
             "Mirror Pen: Paint symmetrically across Mirror X (and Mirror Y if enabled). LMB paint | RMB erase.");
+    TimeGUI::EndRow();
 
+    TimeGUI::BeginRow(gap);
     ToolBtn("Bucket", PixelToolType::PaintBucket, SpriteIcons::Bucket,
             "Bucket: Flood-fill contiguous pixels matching the clicked color.");
-    TimeGUI::SameLine(0.0f, gap);
     ToolBtn("All Col", PixelToolType::ColorReplaceBucket, SpriteIcons::ColorReplace,
             "Replace Color: Replace every matching pixel across the entire layer.");
+    TimeGUI::EndRow();
 
+    TimeGUI::BeginRow(gap);
     ToolBtn("Eraser", PixelToolType::Eraser, SpriteIcons::Eraser,
             "Eraser: Clear pixels to transparent using active brush size.");
-    TimeGUI::SameLine(0.0f, gap);
     ToolBtn("Dither", PixelToolType::DitheringPen, SpriteIcons::Dither,
             "Dither: Paint a checkerboard dither pattern. LMB dither | RMB erase.");
+    TimeGUI::EndRow();
 
+    TimeGUI::BeginRow(gap);
     ToolBtn("Line", PixelToolType::Line, SpriteIcons::Line,
             "Line: Drag to draw a crisp integer Bresenham line. Mirrors live if enabled.");
-    TimeGUI::SameLine(0.0f, gap);
     ToolBtn("Picker", PixelToolType::ColorPicker, SpriteIcons::ColorPicker,
             "Color Picker: Sample the pixel color under cursor into the active swatch.");
+    TimeGUI::EndRow();
 
+    TimeGUI::BeginRow(gap);
     ToolBtn("Rect", PixelToolType::Rectangle, SpriteIcons::Rect,
             "Rectangle: Drag to draw a pixel-aligned rectangle outline. Mirrors live if enabled.");
-    TimeGUI::SameLine(0.0f, gap);
     ToolBtn("Circle", PixelToolType::Circle, SpriteIcons::Circle,
             "Circle: Drag to draw an integer midpoint circle outline. Mirrors live if enabled.");
+    TimeGUI::EndRow();
 
+    TimeGUI::BeginRow(gap);
     ToolBtn("Select", PixelToolType::MarqueeSelect, SpriteIcons::Marquee,
             "Rect Marquee [M]: Drag to select a rectangular pixel region for moving/transforming.");
-    TimeGUI::SameLine(0.0f, gap);
     ToolBtn("Wand", PixelToolType::MagicWand, SpriteIcons::MagicWand,
             "Magic Wand [G]: Click to select contiguous matching-color pixels within Tolerance.");
+    TimeGUI::EndRow();
 
-    // Selection Boolean Mode & Gizmo Bar
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(TEVector2(0.0f, 6.0f));
     TimeGUI::Separator();
-    TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "GIZMO & SELECT BOOL");
+    TimeGUI::TextColored(TEColor(0.4f, 0.8f, 1.0f, 1.0f), "GIZMO & SELECT BOOL");
     SpriteGizmoHelper::DrawGizmoModeBar(m_GizmoState, availW, "##pxgz_");
 
     float bGap = 4.0f;
@@ -355,36 +363,34 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
     {
         if (SpriteGizmoHelper::DrawHighlightButton(id, TEVector2(bBtnW, 26.0f), m_SelectionBoolOp == op, iconKey))
             m_SelectionBoolOp = op;
-        if (tooltip && TimeGUI::IsItemHovered())
-            TimeGUI::SetTooltip(tooltip);
+        if (tooltip)
+            TimeGUI::Tooltip(tooltip);
     };
+    TimeGUI::BeginRow(bGap);
     BoolBtn("##pb_rep", SpriteIcons::Rect, PixelBooleanOp::Replace, "Selection Mode: Replace current selection.");
-    TimeGUI::SameLine(0.0f, bGap);
     BoolBtn("##pb_add", SpriteIcons::BoolUnion, PixelBooleanOp::Add, "Selection Mode: Add (Union) to selection.");
-    TimeGUI::SameLine(0.0f, bGap);
     BoolBtn("##pb_sub", SpriteIcons::BoolSubtract, PixelBooleanOp::Subtract,
             "Selection Mode: Subtract from selection.");
-    TimeGUI::SameLine(0.0f, bGap);
     BoolBtn("##pb_int", SpriteIcons::BoolIntersect, PixelBooleanOp::Intersect,
             "Selection Mode: Intersect with selection.");
+    TimeGUI::EndRow();
 
     if (m_ActiveTool == PixelToolType::MagicWand)
     {
         TimeGUI::Text("Wand Tolerance");
-        TimeGUI::SetNextItemWidth(-1);
-        TimeGUI::SliderFloat("##WandTol", &m_WandTolerance, 0.0f, 1.0f, "%.2f");
+        TimeGUI::SliderFloat("##WandTol", &m_WandTolerance, 0.0f, 1.0f);
     }
 
     if (m_Selection.Active)
     {
         TimeGUI::Text("Commit Mode");
-        const char *stampModes[] = {"Replace", "Add (Union)", "Subtract", "Intersect"};
+        TEArray<TEString> stampModes = {"Replace", "Add (Union)", "Subtract", "Intersect"};
         int stampIdx = TECast<int>(m_StampBoolOp);
-        TimeGUI::SetNextItemWidth(-1);
-        if (TimeGUI::Combo("##StampBool", &stampIdx, stampModes, 4))
+        if (TimeGUI::Combo("##StampBool", &stampIdx, stampModes))
             m_StampBoolOp = TECast<PixelBooleanOp>(stampIdx);
 
         float halfW = Max(50.0f, (availW - gap) * 0.5f);
+        TimeGUI::BeginRow(gap);
         if (EditorUtils::SuccessIconButton("Apply##Sel", SpriteIcons::Save, TEVector2(halfW, 24.0f)))
         {
             if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
@@ -398,7 +404,6 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
                 }
             }
         }
-        TimeGUI::SameLine(0.0f, gap);
         if (EditorUtils::DangerIconButton("Cancel##Sel", SpriteIcons::Delete, TEVector2(halfW, 24.0f)))
         {
             if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
@@ -409,33 +414,32 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
                                            mode->m_PixelGridHeight, true);
             }
         }
+        TimeGUI::EndRow();
     }
 
-    // Editable Brush Size (1..64px + Quick Presets)
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(TEVector2(0.0f, 6.0f));
     TimeGUI::Separator();
-    TimeGUI::TextColored(TEVector4(1.0f, 0.8f, 0.4f, 1.0f), "PEN SIZE");
-    TimeGUI::SetNextItemWidth(-1);
-    TimeGUI::SliderInt("##BrushSizeSlider", &m_BrushSize, 1, 64, "%d px");
+    TimeGUI::TextColored(TEColor(1.0f, 0.8f, 0.4f, 1.0f), "PEN SIZE");
+    TimeGUI::SliderInt("##BrushSizeSlider", &m_BrushSize, 1, 64);
     m_BrushSize = Clamp(m_BrushSize, 1, 64);
 
     const int brushPresets[4] = {1, 2, 4, 8};
     float pGap = 4.0f;
     float pW = Max(28.0f, (availW - pGap * 3.0f) * 0.25f);
+    TimeGUI::BeginRow(pGap);
     for (int i = 0; i < 4; ++i)
     {
         TEString lbl = TEString::FromInt(brushPresets[i]) + "px";
         if (SpriteGizmoHelper::DrawHighlightButton(lbl, TEVector2(pW, 24.0f), m_BrushSize == brushPresets[i]))
             m_BrushSize = brushPresets[i];
-        if (i < 3)
-            TimeGUI::SameLine(0.0f, pGap);
     }
+    TimeGUI::EndRow();
 
-    // Inline Canvas Resolution Controls
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(TEVector2(0.0f, 6.0f));
     TimeGUI::Separator();
-    TimeGUI::TextColored(TEVector4(1.0f, 0.8f, 0.4f, 1.0f), "CANVAS SIZE");
+    TimeGUI::TextColored(TEColor(1.0f, 0.8f, 0.4f, 1.0f), "CANVAS SIZE");
     const int sizePresets[4] = {16, 32, 64, 128};
+    TimeGUI::BeginRow(pGap);
     for (int i = 0; i < 4; ++i)
     {
         TEString lbl = TEString::FromInt(sizePresets[i]);
@@ -444,65 +448,58 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
         {
             ResizeCanvasGrid(mode, sizePresets[i], sizePresets[i], 4, true);
         }
-        if (i < 3)
-            TimeGUI::SameLine(0.0f, pGap);
     }
+    TimeGUI::EndRow();
+
     float whW = Max(46.0f, (availW - gap) * 0.5f);
-    TimeGUI::SetNextItemWidth(whW);
-    TimeGUI::InputInt("##InlineW", &m_InlineCanvasW);
-    TimeGUI::SameLine(0.0f, gap);
-    TimeGUI::SetNextItemWidth(whW);
-    TimeGUI::InputInt("##InlineH", &m_InlineCanvasH);
+    TimeGUI::BeginRow(gap);
+    TimeGUI::DragInt("W##InlineW", &m_InlineCanvasW, 1.0f, 4, 512);
+    TimeGUI::DragInt("H##InlineH", &m_InlineCanvasH, 1.0f, 4, 512);
+    TimeGUI::EndRow();
     m_InlineCanvasW = Clamp(m_InlineCanvasW, 4, 512);
     m_InlineCanvasH = Clamp(m_InlineCanvasH, 4, 512);
 
+    TimeGUI::BeginRow(gap);
     if (TimeGUI::Button("Apply##CanvasWH", TEVector2(whW, 24.0f)))
     {
         ResizeCanvasGrid(mode, m_InlineCanvasW, m_InlineCanvasH, 4, true);
     }
-    TimeGUI::SameLine(0.0f, gap);
     if (TimeGUI::Button("More...", TEVector2(whW, 24.0f)))
     {
         m_ShowResizeDialog = true;
         m_NewResizeWidth = mode->m_PixelGridWidth;
         m_NewResizeHeight = mode->m_PixelGridHeight;
     }
+    TimeGUI::EndRow();
 
-    // Symmetry & View Controls
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(TEVector2(0.0f, 6.0f));
+    TimeGUI::BeginRow(8.0f);
     TimeGUI::Checkbox("Mirror X", &m_MirrorX);
-    if (TimeGUI::IsItemHovered())
-        TimeGUI::SetTooltip("Mirror strokes and shape previews horizontally across the center axis.");
-    TimeGUI::SameLine(0.0f, 8.0f);
+    TimeGUI::Tooltip("Mirror strokes and shape previews horizontally across the center axis.");
     TimeGUI::Checkbox("Mirror Y", &m_MirrorY);
-    if (TimeGUI::IsItemHovered())
-        TimeGUI::SetTooltip("Mirror strokes and shape previews vertically across the center axis.");
+    TimeGUI::Tooltip("Mirror strokes and shape previews vertically across the center axis.");
+    TimeGUI::EndRow();
 
     if (TimeGUI::Button("Reset View", TEVector2(availW, 22.0f)))
     {
         mode->m_CanvasPan = TEVector2(0.0f, 0.0f);
         mode->m_CanvasZoom = 1.0f;
     }
-    if (TimeGUI::IsItemHovered())
-        TimeGUI::SetTooltip("Re-center canvas and reset scroll zoom to 1.0x. Pan only with Middle Mouse.");
+    TimeGUI::Tooltip("Re-center canvas and reset scroll zoom to 1.0x. Pan only with Middle Mouse.");
 
-    // Swatches
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(TEVector2(0.0f, 6.0f));
     TimeGUI::Separator();
     TimeGUI::Text("Swatches");
-    TimeGUI::ColorEdit4("##Pri", (float *)&mode->m_PixelPaintColor,
-                        TimeGUIColorEditFlags_NoInputs | TimeGUIColorEditFlags_AlphaBar);
-    TimeGUI::SameLine();
-    if (TimeGUI::Button("<->", TEVector2(34, 24)))
-    {
+    TEColor priCol = Vec4ToColor(mode->m_PixelPaintColor);
+    if (TimeGUI::ColorEdit4("Pri##Pri", priCol))
+        mode->m_PixelPaintColor = TEVector4(priCol.r, priCol.g, priCol.b, priCol.a);
+    if (TimeGUI::Button("Swap Primary / Secondary", TEVector2(availW, 22.0f)))
         TESwap(mode->m_PixelPaintColor, m_SecondaryColor);
-    }
-    TimeGUI::SameLine();
-    TimeGUI::ColorEdit4("##Sec", (float *)&m_SecondaryColor,
-                        TimeGUIColorEditFlags_NoInputs | TimeGUIColorEditFlags_AlphaBar);
+    TEColor secCol = Vec4ToColor(m_SecondaryColor);
+    if (TimeGUI::ColorEdit4("Sec##Sec", secCol))
+        m_SecondaryColor = TEVector4(secCol.r, secCol.g, secCol.b, secCol.a);
 
-    // View & Onion Skin Options (no horizontal clipping!)
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(TEVector2(0.0f, 6.0f));
     TimeGUI::Separator();
     TimeGUI::Checkbox("Show Pixel Grid", &m_ShowGrid);
     TimeGUI::Checkbox("Tile Wrap 3x3", &m_SeamlessTileWrap);
@@ -510,40 +507,33 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
     TimeGUI::Checkbox("Onion Skin", &m_EnableOnionSkin);
     if (m_EnableOnionSkin)
     {
-        TimeGUI::Indent(8.0f);
-        const char *onionModes[] = {"Past & Future", "Specific Keyframe"};
-        TimeGUI::SetNextItemWidth(-1);
-        TimeGUI::Combo("##OnionMode", &m_OnionMode, onionModes, 2);
+        TEArray<TEString> onionModes = {"Past & Future", "Specific Keyframe"};
+        TimeGUI::Combo("##OnionMode", &m_OnionMode, onionModes);
 
         if (m_OnionMode == 0)
         {
             TimeGUI::Text("Past Frames");
-            TimeGUI::SetNextItemWidth(-1);
             TimeGUI::SliderInt("##OnionPast", &m_OnionPastFrames, 0, 5);
             TimeGUI::Text("Future Frames");
-            TimeGUI::SetNextItemWidth(-1);
             TimeGUI::SliderInt("##OnionFuture", &m_OnionFutureFrames, 0, 5);
         }
         else
         {
             int maxFrame = (mode->m_PixelFrames.Num() > 0) ? TECast<int>(mode->m_PixelFrames.Num() - 1) : 0;
             TimeGUI::Text("Keyframe");
-            TimeGUI::SetNextItemWidth(-1);
             TimeGUI::SliderInt("##OnionKey", &m_OnionKeyframeIndex, 0, maxFrame);
         }
         TimeGUI::Text("Ghost Alpha");
-        TimeGUI::SetNextItemWidth(-1);
-        TimeGUI::SliderFloat("##OnionAlpha", &m_OnionOpacity, 0.05f, 0.80f, "%.2f");
+        TimeGUI::SliderFloat("##OnionAlpha", &m_OnionOpacity, 0.05f, 0.80f);
         TimeGUI::Checkbox("Tint (Red/Blue)", &m_OnionColorTint);
-        TimeGUI::Unindent(8.0f);
     }
 
-    // Palette Presets (responsive widths, zero clipping)
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(TEVector2(0.0f, 6.0f));
     TimeGUI::Separator();
     TimeGUI::Text("Palette Presets");
     float palGap = 4.0f;
     float palW = Max(46.0f, (availW - palGap * 2.0f) / 3.0f);
+    TimeGUI::BeginRow(palGap);
     if (TimeGUI::Button("PICO-8", TEVector2(palW, 24.0f)))
     {
         mode->m_ColorHistory.Clear();
@@ -557,7 +547,6 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
                                                ((c >> 16) & 0xFF) / 255.0f, ((c >> 24) & 0xFF) / 255.0f));
         }
     }
-    TimeGUI::SameLine(0.0f, palGap);
     if (TimeGUI::Button("GB", TEVector2(palW, 24.0f)))
     {
         mode->m_ColorHistory.Clear();
@@ -566,7 +555,6 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
         mode->m_ColorHistory.Add(TEVector4(0.55f, 0.67f, 0.06f, 1.0f));
         mode->m_ColorHistory.Add(TEVector4(0.61f, 0.73f, 0.06f, 1.0f));
     }
-    TimeGUI::SameLine(0.0f, palGap);
     if (TimeGUI::Button("DB32", TEVector2(palW, 24.0f)))
     {
         mode->m_ColorHistory.Clear();
@@ -582,14 +570,15 @@ void PixelPaintSubmode::DrawToolPalette(SpriteMode *mode)
                                                ((c >> 16) & 0xFF) / 255.0f, ((c >> 24) & 0xFF) / 255.0f));
         }
     }
+    TimeGUI::EndRow();
 
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
 }
 
 void PixelPaintSubmode::DrawAnimationFrameStrip(SpriteMode *mode)
 {
-    TimeGUI::BeginChild("##FrameStripPane", TEVector2(0, 0), true);
-    TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "FRAMES");
+    TimeGUI::BeginPanel("##FrameStripPane", TEVector2(0, 0), true);
+    TimeGUI::TextColored(TEColor(0.4f, 0.8f, 1.0f, 1.0f), "FRAMES");
     TimeGUI::Separator();
 
     if (EditorUtils::ButtonWithIcon("Add Frame", SpriteIcons::Add, TEVector4(0, 0, 0, 0), TEVector2(-1, 28)))
@@ -617,20 +606,22 @@ void PixelPaintSubmode::DrawAnimationFrameStrip(SpriteMode *mode)
 
     TimeGUI::Separator();
 
-    // Frame Cards Stack
+    const float rowGap = 4.0f;
+    const float delBtnW = 26.0f;
+    const float frameBtnW = Max(52.0f, TimeGUI::GetAvailableRegion().x - delBtnW - rowGap - 2.0f);
     for (int i = 0; i < mode->m_PixelFrames.Num(); i++)
     {
-        TimeGUI::PushID(i);
         bool isCurrent = (mode->m_ActiveFrameIndex == i);
 
-        TEString label = "Frame " + TEString::FromInt(i + 1);
-        if (SpriteGizmoHelper::DrawHighlightButton(label, TEVector2(-32, 36), isCurrent))
+        TimeGUI::BeginRow(rowGap);
+        TEString label = "Frame " + TEString::FromInt(i + 1) + "##FCard_" + TEString::FromInt(i);
+        if (SpriteGizmoHelper::DrawHighlightButton(label, TEVector2(frameBtnW, 36.0f), isCurrent))
         {
             mode->m_ActiveFrameIndex = i;
         }
 
-        TimeGUI::SameLine(0.0f, 4.0f);
-        if (EditorUtils::DangerIconButton("##DelF", SpriteIcons::Delete, TEVector2(26, 36)))
+        if (EditorUtils::DangerIconButton(("##DelF_" + TEString::FromInt(i)).c_str(), SpriteIcons::Delete,
+                                          TEVector2(delBtnW, 36.0f)))
         {
             if (mode->m_PixelFrames.Num() > 1)
             {
@@ -638,18 +629,17 @@ void PixelPaintSubmode::DrawAnimationFrameStrip(SpriteMode *mode)
                 if (mode->m_ActiveFrameIndex >= mode->m_PixelFrames.Num())
                     mode->m_ActiveFrameIndex = mode->m_PixelFrames.Num() - 1;
                 mode->SaveUndoState();
-                TimeGUI::PopID();
+                TimeGUI::EndRow();
                 break;
             }
         }
-
-        TimeGUI::PopID();
+        TimeGUI::EndRow();
     }
 
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
 }
 
-static void DrawPixelBufferSpans(TimeGUI::TimeGUIDrawList &dl, const TEArray<TEVector4> &pixels, int gridW, int gridH,
+static void DrawPixelBufferSpans(TimeGUIDrawList &dl, const TEArray<TEVector4> &pixels, int gridW, int gridH,
                                  const TEVector2 &origin, float cellDim, float opacity = 1.0f,
                                  const TEVector4 &tint = TEVector4(1.0f, 1.0f, 1.0f, 1.0f))
 {
@@ -681,7 +671,7 @@ static void DrawPixelBufferSpans(TimeGUI::TimeGUIDrawList &dl, const TEArray<TEV
                 {
                     TEVector2 p1 = TEVector2(origin.x + startX * cellDim, origin.y + y * cellDim);
                     TEVector2 p2 = TEVector2(origin.x + x * cellDim, origin.y + (y + 1) * cellDim);
-                    dl.AddRectFilled(p1, p2, TimeGUI::ColorConvertFloat4ToU32(runColor));
+                    dl.AddRectFilled(p1, p2, Vec4ToColor(runColor));
                     startX = x;
                     runColor = c;
                 }
@@ -690,7 +680,7 @@ static void DrawPixelBufferSpans(TimeGUI::TimeGUIDrawList &dl, const TEArray<TEV
             {
                 TEVector2 p1 = TEVector2(origin.x + startX * cellDim, origin.y + y * cellDim);
                 TEVector2 p2 = TEVector2(origin.x + x * cellDim, origin.y + (y + 1) * cellDim);
-                dl.AddRectFilled(p1, p2, TimeGUI::ColorConvertFloat4ToU32(runColor));
+                dl.AddRectFilled(p1, p2, Vec4ToColor(runColor));
                 startX = -1;
             }
         }
@@ -699,28 +689,30 @@ static void DrawPixelBufferSpans(TimeGUI::TimeGUIDrawList &dl, const TEArray<TEV
         {
             TEVector2 p1 = TEVector2(origin.x + startX * cellDim, origin.y + y * cellDim);
             TEVector2 p2 = TEVector2(origin.x + gridW * cellDim, origin.y + (y + 1) * cellDim);
-            dl.AddRectFilled(p1, p2, TimeGUI::ColorConvertFloat4ToU32(runColor));
+            dl.AddRectFilled(p1, p2, Vec4ToColor(runColor));
         }
     }
 }
 
 void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
 {
-    TimeGUI::BeginChild("##PixelCanvasPane", TEVector2(0, 0), true);
-    TEVector2 canvasPos = TimeGUI::GetCursorScreenPos();
-    TEVector2 canvasSize = TimeGUI::GetContentRegionAvail();
+    TimeGUI::BeginPanel("##PixelCanvasPane", TEVector2(0, 0), true);
+    TEVector2 canvasSize = TimeGUI::GetAvailableRegion();
+    TimeGUI::Spacer(canvasSize);
+    TEVector4 canvasRect = TimeGUI::GetItemRect();
+    TEVector2 canvasPos(canvasRect.x, canvasRect.y);
 
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    dl.PushClipRect(canvasPos, TEVector2(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y), true);
+    TimeGUIDrawList dl = TimeGUI::GetDrawList();
+    dl.PushClipRect(canvasPos, TEVector2(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y));
     dl.AddRectFilled(canvasPos, TEVector2(canvasPos.x + canvasSize.x, canvasPos.y + canvasSize.y),
-                     TIMEGUI_COL32(18, 18, 22, 255));
+                     PxRGBA8(18, 18, 22, 255));
 
     int gridW = Max(1, mode->m_PixelGridWidth);
     int gridH = Max(1, mode->m_PixelGridHeight);
     if (canvasSize.x <= 4.0f || canvasSize.y <= 4.0f)
     {
         dl.PopClipRect();
-        TimeGUI::EndChild();
+        TimeGUI::EndPanel();
         return;
     }
 
@@ -746,9 +738,8 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
     TEVector2 origin = TEVector2(canvasPos.x + (canvasSize.x - drawW) * 0.5f + mode->m_CanvasPan.x,
                                  canvasPos.y + (canvasSize.y - drawH) * 0.5f + mode->m_CanvasPan.y);
 
-    // 1. Checkerboard Background
     dl.AddRectFilled(origin, TEVector2(origin.x + gridW * cellDim, origin.y + gridH * cellDim),
-                     TIMEGUI_COL32(26, 26, 30, 255));
+                     PxRGBA8(26, 26, 30, 255));
     float checkSize = Max(16.0f, cellDim);
     for (float y = 0; y < gridH * cellDim; y += checkSize)
     {
@@ -761,7 +752,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                 dl.AddRectFilled(TEVector2(origin.x + x, origin.y + y),
                                  TEVector2(origin.x + Min(x + checkSize, gridW * cellDim),
                                            origin.y + Min(y + checkSize, gridH * cellDim)),
-                                 TIMEGUI_COL32(34, 34, 40, 255));
+                                 PxRGBA8(34, 34, 40, 255));
             }
         }
     }
@@ -857,7 +848,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                 {
                     TEVector2 p1(origin.x + x * cellDim, origin.y + y * cellDim);
                     TEVector2 p2(origin.x + (x + 1) * cellDim, origin.y + (y + 1) * cellDim);
-                    dl.AddRectFilled(p1, p2, TimeGUI::ColorConvertFloat4ToU32(sc));
+                    dl.AddRectFilled(p1, p2, Vec4ToColor(sc));
                 }
             }
         }
@@ -894,34 +885,32 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
         DrawPixelBufferSpans(dl, preview, gridW, gridH, origin, cellDim, 0.85f);
     }
 
-    // 7. Grid Lines
     if (m_ShowGrid && cellDim >= 6.0f)
     {
         for (int y = 0; y <= gridH; y++)
             dl.AddLine(TEVector2(origin.x, origin.y + y * cellDim),
-                       TEVector2(origin.x + gridW * cellDim, origin.y + y * cellDim), TIMEGUI_COL32(50, 50, 55, 100));
+                       TEVector2(origin.x + gridW * cellDim, origin.y + y * cellDim), PxRGBA8(50, 50, 55, 100));
         for (int x = 0; x <= gridW; x++)
             dl.AddLine(TEVector2(origin.x + x * cellDim, origin.y),
-                       TEVector2(origin.x + x * cellDim, origin.y + gridH * cellDim), TIMEGUI_COL32(50, 50, 55, 100));
+                       TEVector2(origin.x + x * cellDim, origin.y + gridH * cellDim), PxRGBA8(50, 50, 55, 100));
     }
 
-    // 8. Mirror Symmetry Axes (X and/or Y)
     if (m_ActiveTool == PixelToolType::MirrorPen || m_MirrorX)
     {
         float midX = origin.x + (gridW * 0.5f) * cellDim;
-        dl.AddLine(TEVector2(midX, origin.y), TEVector2(midX, origin.y + gridH * cellDim),
-                   TIMEGUI_COL32(0, 200, 255, 180), 1.5f);
+        dl.AddLine(TEVector2(midX, origin.y), TEVector2(midX, origin.y + gridH * cellDim), PxRGBA8(0, 200, 255, 180),
+                   1.5f);
     }
     if (m_MirrorY)
     {
         float midY = origin.y + (gridH * 0.5f) * cellDim;
-        dl.AddLine(TEVector2(origin.x, midY), TEVector2(origin.x + gridW * cellDim, midY),
-                   TIMEGUI_COL32(0, 200, 255, 180), 1.5f);
+        dl.AddLine(TEVector2(origin.x, midY), TEVector2(origin.x + gridW * cellDim, midY), PxRGBA8(0, 200, 255, 180),
+                   1.5f);
     }
 
-    // 9. Active Selection Dotted Outline & EditorUtils Gizmo
-    bool hovered = TimeGUI::IsWindowHovered();
     TEVector2 mousePos = TimeGUI::GetMousePos();
+    bool hovered = (mousePos.x >= canvasPos.x && mousePos.x <= canvasPos.x + canvasSize.x &&
+                    mousePos.y >= canvasPos.y && mousePos.y <= canvasPos.y + canvasSize.y);
     bool gizmoConsumed = false;
 
     if (m_Selection.Active && mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
@@ -935,10 +924,10 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
             SpriteGizmoHelper::DrawSelectionBox(dl, selMin, selMax);
 
             TEVector2 selCenter((selMin.x + selMax.x) * 0.5f, (selMin.y + selMax.y) * 0.5f);
-            bool leftClick = hovered && TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left);
-            bool leftDown = TimeGUI::IsMouseDown(TimeGUIMouseButton_Left);
-            bool leftRel = TimeGUI::IsMouseReleased(TimeGUIMouseButton_Left);
-            bool shiftHeld = TimeGUI::GetIO().KeyShift;
+            bool leftClick = hovered && TimeGUI::IsMouseClicked(0);
+            bool leftDown = TimeGUI::IsMouseDown(0);
+            bool leftRel = TimeGUI::IsMouseReleased(0);
+            bool shiftHeld = Input::IsKeyPressed(Key::LeftShift) || Input::IsKeyPressed(Key::RightShift);
 
             TEVector2 deltaScreen;
             float deltaAngle = 0.0f;
@@ -1005,18 +994,17 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                     }
                     TEVector2 h1(origin.x + hx0 * cellDim, origin.y + hy0 * cellDim);
                     TEVector2 h2(origin.x + hx1 * cellDim, origin.y + hy1 * cellDim);
-                    dl.AddRect(h1, h2, TIMEGUI_COL32(255, 255, 255, 210), 0.0f, 0, 1.5f);
+                    dl.AddRect(h1, h2, PxRGBA8(255, 255, 255, 210), 0.0f, 1.5f);
 
                     if (m_ActiveTool == PixelToolType::MirrorPen)
                     {
                         int mirrorX = gridW - 1 - cellX;
                         TEVector2 m1(origin.x + (mirrorX - half) * cellDim, origin.y + hy0 * cellDim);
                         TEVector2 m2(m1.x + m_BrushSize * cellDim, m1.y + m_BrushSize * cellDim);
-                        dl.AddRect(m1, m2, TIMEGUI_COL32(56, 189, 248, 210), 0.0f, 0, 1.5f);
+                        dl.AddRect(m1, m2, PxRGBA8(56, 189, 248, 210), 0.0f, 1.5f);
                     }
                 }
 
-                // Selection Drag-to-Move inside bounds
                 if (m_Selection.Active &&
                     (m_ActiveTool == PixelToolType::MarqueeSelect || m_ActiveTool == PixelToolType::MoveSelection))
                 {
@@ -1024,8 +1012,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                     GetSelectionBoundsScreen(origin, cellDim, selMin, selMax);
                     bool insideSel = (mousePos.x >= selMin.x && mousePos.x <= selMax.x && mousePos.y >= selMin.y &&
                                       mousePos.y <= selMax.y);
-                    if (insideSel && TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left) &&
-                        m_SelectionBoolOp == PixelBooleanOp::Replace)
+                    if (insideSel && TimeGUI::IsMouseClicked(0) && m_SelectionBoolOp == PixelBooleanOp::Replace)
                     {
                         if (!m_Selection.HasFloating)
                             LiftSelectionToFloating(layer, gridW, gridH);
@@ -1037,7 +1024,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
 
                 if (m_IsDraggingSelection)
                 {
-                    if (TimeGUI::IsMouseDown(TimeGUIMouseButton_Left))
+                    if (TimeGUI::IsMouseDown(0))
                     {
                         m_Selection.OffsetX =
                             m_SelectionDragStartOffset.x + (mousePos.x - m_SelectionDragStartMouse.x) / cellDim;
@@ -1051,7 +1038,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                 }
                 else if (m_ActiveTool == PixelToolType::MarqueeSelect)
                 {
-                    if (inBounds && TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left))
+                    if (inBounds && TimeGUI::IsMouseClicked(0))
                     {
                         m_IsDraggingMarquee = true;
                         m_ShapeStartCoord = TEVector2(TECast<float>(cellX), TECast<float>(cellY));
@@ -1061,7 +1048,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                     {
                         m_ShapeCurrentCoord = TEVector2(TECast<float>(Clamp(cellX, 0, gridW - 1)),
                                                         TECast<float>(Clamp(cellY, 0, gridH - 1)));
-                        if (TimeGUI::IsMouseReleased(TimeGUIMouseButton_Left))
+                        if (TimeGUI::IsMouseReleased(0))
                         {
                             m_IsDraggingMarquee = false;
                             if (m_Selection.HasFloating)
@@ -1077,7 +1064,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                 }
                 else if (m_ActiveTool == PixelToolType::MagicWand)
                 {
-                    if (inBounds && TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left))
+                    if (inBounds && TimeGUI::IsMouseClicked(0))
                     {
                         if (m_Selection.HasFloating)
                         {
@@ -1090,7 +1077,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                 else if (m_ActiveTool == PixelToolType::Line || m_ActiveTool == PixelToolType::Rectangle ||
                          m_ActiveTool == PixelToolType::Circle)
                 {
-                    if (inBounds && TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left))
+                    if (inBounds && TimeGUI::IsMouseClicked(0))
                     {
                         m_IsDraggingShape = true;
                         m_ShapeStartCoord = TEVector2(TECast<float>(cellX), TECast<float>(cellY));
@@ -1100,7 +1087,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                     {
                         m_ShapeCurrentCoord = TEVector2(TECast<float>(Clamp(cellX, 0, gridW - 1)),
                                                         TECast<float>(Clamp(cellY, 0, gridH - 1)));
-                        if (TimeGUI::IsMouseReleased(TimeGUIMouseButton_Left))
+                        if (TimeGUI::IsMouseReleased(0))
                         {
                             m_IsDraggingShape = false;
                             int x0 = TECast<int>(m_ShapeStartCoord.x);
@@ -1136,8 +1123,8 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                 }
                 else if (inBounds)
                 {
-                    bool rightDown = TimeGUI::IsMouseDown(TimeGUIMouseButton_Right);
-                    bool leftDown = TimeGUI::IsMouseDown(TimeGUIMouseButton_Left);
+                    bool rightDown = TimeGUI::IsMouseDown(1);
+                    bool leftDown = TimeGUI::IsMouseDown(0);
                     auto StampWithSymmetry = [&](int px, int py, const TEVector4 &col, bool dither)
                     {
                         auto Put = [&](int tx, int ty)
@@ -1180,32 +1167,28 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
                         {
                             StampWithSymmetry(cellX, cellY, TEVector4(0, 0, 0, 0), false);
                         }
-                        else if (m_ActiveTool == PixelToolType::PaintBucket &&
-                                 TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left))
+                        else if (m_ActiveTool == PixelToolType::PaintBucket && TimeGUI::IsMouseClicked(0))
                         {
                             TEVector4 target = layer.Pixels[cellY * gridW + cellX];
                             FloodFill(layer.Pixels, gridW, gridH, cellX, cellY, target, drawCol);
                             mode->AddColorToHistory(drawCol);
                             mode->SaveUndoState();
                         }
-                        else if (m_ActiveTool == PixelToolType::ColorReplaceBucket &&
-                                 TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left))
+                        else if (m_ActiveTool == PixelToolType::ColorReplaceBucket && TimeGUI::IsMouseClicked(0))
                         {
                             TEVector4 target = layer.Pixels[cellY * gridW + cellX];
                             ReplaceColor(layer.Pixels, gridW, gridH, target, drawCol);
                             mode->AddColorToHistory(drawCol);
                             mode->SaveUndoState();
                         }
-                        else if (m_ActiveTool == PixelToolType::ColorPicker &&
-                                 TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left))
+                        else if (m_ActiveTool == PixelToolType::ColorPicker && TimeGUI::IsMouseClicked(0))
                         {
                             mode->m_PixelPaintColor = layer.Pixels[cellY * gridW + cellX];
                             m_ActiveTool = PixelToolType::Pencil;
                         }
                     }
 
-                    if ((TimeGUI::IsMouseReleased(TimeGUIMouseButton_Left) ||
-                         TimeGUI::IsMouseReleased(TimeGUIMouseButton_Right)) &&
+                    if ((TimeGUI::IsMouseReleased(0) || TimeGUI::IsMouseReleased(1)) &&
                         (m_ActiveTool == PixelToolType::Pencil || m_ActiveTool == PixelToolType::MirrorPen ||
                          m_ActiveTool == PixelToolType::DitheringPen || m_ActiveTool == PixelToolType::Eraser))
                     {
@@ -1215,8 +1198,7 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
             }
         }
 
-        // Scroll-Wheel Zoom (min 1.0x fit-to-center; MMB-only pan clamped within bounds when zoomed in)
-        float wheel = TimeGUI::GetIO().MouseWheel;
+        float wheel = TimeGUI::GetMouseWheel();
         if (wheel != 0.0f)
         {
             mode->m_CanvasZoom = Clamp(mode->m_CanvasZoom + wheel * 0.15f, 1.0f, 20.0f);
@@ -1225,38 +1207,45 @@ void PixelPaintSubmode::DrawCanvasViewport(SpriteMode *mode)
         float zDrawH = gridH * Min(canvasSize.x / (float)gridW, canvasSize.y / (float)gridH) * mode->m_CanvasZoom;
         float zMaxPanX = Max(0.0f, (zDrawW - canvasSize.x) * 0.5f);
         float zMaxPanY = Max(0.0f, (zDrawH - canvasSize.y) * 0.5f);
-        if (TimeGUI::IsMouseDragging(TimeGUIMouseButton_Middle) && (zMaxPanX > 0.0f || zMaxPanY > 0.0f))
+        if (TimeGUI::IsMouseDown(2) && (zMaxPanX > 0.0f || zMaxPanY > 0.0f))
         {
-            mode->m_CanvasPan.x += TimeGUI::GetIO().MouseDelta.x;
-            mode->m_CanvasPan.y += TimeGUI::GetIO().MouseDelta.y;
+            TEVector2 delta = TimeGUI::GetMouseDelta();
+            mode->m_CanvasPan.x += delta.x;
+            mode->m_CanvasPan.y += delta.y;
         }
         mode->m_CanvasPan.x = Clamp(mode->m_CanvasPan.x, -zMaxPanX, zMaxPanX);
         mode->m_CanvasPan.y = Clamp(mode->m_CanvasPan.y, -zMaxPanY, zMaxPanY);
     }
 
-    // Bottom Status Coordinates
-    TimeGUI::SetCursorPos(TEVector2(12, canvasSize.y - 28));
-    TimeGUI::TextColored(TEVector4(0.8f, 0.8f, 0.8f, 0.9f), "x%.2f [%dx%d] Brush:%dpx Frame %d/%d", mode->m_CanvasZoom,
-                         mode->m_PixelGridWidth, mode->m_PixelGridHeight, m_BrushSize, mode->m_ActiveFrameIndex + 1,
-                         mode->m_PixelFrames.Num());
+    TEString statusText = "x" + TEString::FromFloat(mode->m_CanvasZoom, 2) + " [" +
+                          TEString::FromInt(mode->m_PixelGridWidth) + "x" + TEString::FromInt(mode->m_PixelGridHeight) +
+                          "] Brush:" + TEString::FromInt(m_BrushSize) + "px Frame " +
+                          TEString::FromInt(mode->m_ActiveFrameIndex + 1) + "/" +
+                          TEString::FromInt(TECast<int>(mode->m_PixelFrames.Num()));
+    dl.AddText(TEVector2(canvasPos.x + 12.0f, canvasPos.y + canvasSize.y - 24.0f), statusText,
+               TEColor(0.8f, 0.8f, 0.8f, 0.9f));
 
     dl.PopClipRect();
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
 }
 
 void PixelPaintSubmode::DrawLiveAnimatedPreview(SpriteMode *mode)
 {
-    TimeGUI::BeginChild("##PreviewPane", TEVector2(0, 130), true);
-    TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "PREVIEW");
+    TimeGUI::BeginPanel("##PreviewPane", TEVector2(0, 130), true);
+    TimeGUI::TextColored(TEColor(0.4f, 0.8f, 1.0f, 1.0f), "PREVIEW");
     TimeGUI::Separator();
 
-    TEVector2 previewPos = TimeGUI::GetCursorScreenPos();
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
     float previewBox = 72.0f;
+    TimeGUI::BeginRow(10.0f);
 
-    dl.PushClipRect(previewPos, TEVector2(previewPos.x + previewBox, previewPos.y + previewBox), true);
+    TimeGUI::Spacer(TEVector2(previewBox, previewBox));
+    TEVector4 pRect = TimeGUI::GetItemRect();
+    TEVector2 previewPos(pRect.x, pRect.y);
+    TimeGUIDrawList dl = TimeGUI::GetDrawList();
+
+    dl.PushClipRect(previewPos, TEVector2(previewPos.x + previewBox, previewPos.y + previewBox));
     dl.AddRectFilled(previewPos, TEVector2(previewPos.x + previewBox, previewPos.y + previewBox),
-                     TIMEGUI_COL32(15, 15, 20, 255), 4.0f);
+                     PxRGBA8(15, 15, 20, 255), 4.0f);
 
     if (!mode->m_PixelFrames.IsEmpty() && m_PreviewFrameIndex >= 0 && m_PreviewFrameIndex < mode->m_PixelFrames.Num())
     {
@@ -1273,11 +1262,7 @@ void PixelPaintSubmode::DrawLiveAnimatedPreview(SpriteMode *mode)
     }
     dl.PopClipRect();
 
-    TimeGUI::Dummy(TEVector2(previewBox, previewBox));
-    TimeGUI::SameLine(previewBox + 14.0f);
-
-    TimeGUI::BeginGroup();
-    TimeGUI::SetNextItemWidth(95);
+    TimeGUI::BeginColumn(4.0f);
     TimeGUI::SliderInt("FPS", &m_PreviewFPS, 1, 30);
 
     if (EditorUtils::ButtonWithIcon(m_IsPlayingPreview ? "Pause" : "Play",
@@ -1286,16 +1271,17 @@ void PixelPaintSubmode::DrawLiveAnimatedPreview(SpriteMode *mode)
     {
         m_IsPlayingPreview = !m_IsPlayingPreview;
     }
-    TimeGUI::EndGroup();
+    TimeGUI::EndColumn();
+    TimeGUI::EndRow();
 
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
 }
 
 void PixelPaintSubmode::DrawLayersPanel(SpriteMode *mode)
 {
-    TimeGUI::BeginChild("##LayersPane", TEVector2(0, 165), true);
-    TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "LAYERS");
-    TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 38);
+    TimeGUI::BeginPanel("##LayersPane", TEVector2(0, 165), true);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::TextColored(TEColor(0.4f, 0.8f, 1.0f, 1.0f), "LAYERS");
 
     if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
     {
@@ -1310,51 +1296,48 @@ void PixelPaintSubmode::DrawLayersPanel(SpriteMode *mode)
             mode->m_ActiveLayerIndex = frame.Layers.Num() - 1;
             mode->SaveUndoState();
         }
+        TimeGUI::EndRow();
 
         TimeGUI::Separator();
 
+        TEArray<TEString> blendNames = {"Norm", "Mult", "Add", "Ovl"};
         for (int l = frame.Layers.Num() - 1; l >= 0; l--)
         {
-            TimeGUI::PushID(l);
             auto &layer = frame.Layers[l];
             bool active = (mode->m_ActiveLayerIndex == l);
+            TEString idSuf = "##PxL_" + TEString::FromInt(l);
 
-            TimeGUI::Checkbox("##Vis", &layer.Visible);
-            TimeGUI::SameLine();
+            TimeGUI::BeginRow(4.0f);
+            TimeGUI::Checkbox("##Vis" + idSuf, &layer.Visible);
 
-            float totalRowW = TimeGUI::GetContentRegionAvail().x;
-            float nameW = Max(40.0f, totalRowW - 108.0f);
-
-            if (TimeGUI::Selectable(layer.Name.c_str(), active, 0, TEVector2(nameW, 20)))
+            if (TimeGUI::Selectable(layer.Name + idSuf, active))
             {
                 mode->m_ActiveLayerIndex = l;
             }
 
-            TimeGUI::SameLine();
-            const char *blendNames[] = {"Norm", "Mult", "Add", "Ovl"};
             int bIdx = TECast<int>(layer.BlendMode);
-            TimeGUI::SetNextItemWidth(54);
-            if (TimeGUI::Combo("##Blend", &bIdx, blendNames, 4))
+            if (TimeGUI::Combo("##Blend" + idSuf, &bIdx, blendNames))
             {
                 layer.BlendMode = TECast<PixelBlendMode>(bIdx);
                 mode->SaveUndoState();
             }
 
-            TimeGUI::SameLine();
-            TimeGUI::SetNextItemWidth(44);
-            TimeGUI::DragFloat("##Op", &layer.Opacity, 0.05f, 0.0f, 1.0f, "%.1f");
-
-            TimeGUI::PopID();
+            TimeGUI::DragFloat("##Op" + idSuf, &layer.Opacity, 0.05f, 0.0f, 1.0f);
+            TimeGUI::EndRow();
         }
     }
+    else
+    {
+        TimeGUI::EndRow();
+    }
 
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
 }
 
 void PixelPaintSubmode::DrawTransformPanel(SpriteMode *mode)
 {
-    TimeGUI::BeginChild("##TransformPane", TEVector2(0, 178), true);
-    TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "TRANSFORM & FX");
+    TimeGUI::BeginPanel("##TransformPane", TEVector2(0, 178), true);
+    TimeGUI::TextColored(TEColor(0.4f, 0.8f, 1.0f, 1.0f), "TRANSFORM & FX");
     TimeGUI::Separator();
 
     if (mode->m_ActiveFrameIndex >= 0 && mode->m_ActiveFrameIndex < mode->m_PixelFrames.Num())
@@ -1366,9 +1349,10 @@ void PixelPaintSubmode::DrawTransformPanel(SpriteMode *mode)
             int w = mode->m_PixelGridWidth;
             int h = mode->m_PixelGridHeight;
 
-            float availW = TimeGUI::GetContentRegionAvail().x;
+            float availW = TimeGUI::GetAvailableRegion().x;
             float btnW = Max(60.0f, (availW - 8.0f) * 0.5f);
 
+            TimeGUI::BeginRow(6.0f);
             if (TimeGUI::Button("Flip Horiz", TEVector2(btnW, 24)))
             {
                 for (int y = 0; y < h; y++)
@@ -1376,7 +1360,6 @@ void PixelPaintSubmode::DrawTransformPanel(SpriteMode *mode)
                         TESwap(layer.Pixels[y * w + x], layer.Pixels[y * w + (w - 1 - x)]);
                 mode->SaveUndoState();
             }
-            TimeGUI::SameLine();
             if (TimeGUI::Button("Flip Vert", TEVector2(btnW, 24)))
             {
                 for (int y = 0; y < h / 2; y++)
@@ -1384,7 +1367,9 @@ void PixelPaintSubmode::DrawTransformPanel(SpriteMode *mode)
                         TESwap(layer.Pixels[y * w + x], layer.Pixels[(h - 1 - y) * w + x]);
                 mode->SaveUndoState();
             }
+            TimeGUI::EndRow();
 
+            TimeGUI::BeginRow(6.0f);
             if (TimeGUI::Button("Rotate 90", TEVector2(btnW, 24)) && w == h)
             {
                 TEArray<TEVector4> rotated;
@@ -1395,31 +1380,34 @@ void PixelPaintSubmode::DrawTransformPanel(SpriteMode *mode)
                 layer.Pixels = rotated;
                 mode->SaveUndoState();
             }
-            TimeGUI::SameLine();
             if (TimeGUI::Button("Auto-Outline", TEVector2(btnW, 24)))
             {
                 SpriteEditorUtils::ApplyOutline(layer.Pixels, w, h, m_OutlineColor, m_OutlineEightWay);
                 mode->SaveUndoState();
             }
+            TimeGUI::EndRow();
 
+            TimeGUI::BeginRow(6.0f);
             TimeGUI::Checkbox("8-Way", &m_OutlineEightWay);
-            TimeGUI::SameLine();
-            TimeGUI::SetNextItemWidth(availW - 80.0f);
-            TimeGUI::ColorEdit4("##OutCol", (float *)&m_OutlineColor, TimeGUIColorEditFlags_NoInputs);
+            TEColor outCol = Vec4ToColor(m_OutlineColor);
+            if (TimeGUI::ColorEdit4("##OutCol", outCol))
+                m_OutlineColor = TEVector4(outCol.r, outCol.g, outCol.b, outCol.a);
+            TimeGUI::EndRow();
 
+            TimeGUI::BeginRow(6.0f);
             TimeGUI::Checkbox("Bayer 4x4 Dither", &m_UseBayerDither);
-            TimeGUI::SameLine();
             TimeGUI::Checkbox("9-Slice", &m_ShowNineSliceGuides);
+            TimeGUI::EndRow();
         }
     }
 
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
 }
 
 void PixelPaintSubmode::DrawPalettesPanel(SpriteMode *mode)
 {
-    TimeGUI::BeginChild("##PalettePane", TEVector2(0, 0), true);
-    TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "PALETTES & RAMPS");
+    TimeGUI::BeginPanel("##PalettePane", TEVector2(0, 0), true);
+    TimeGUI::TextColored(TEColor(0.4f, 0.8f, 1.0f, 1.0f), "PALETTES & RAMPS");
     TimeGUI::Separator();
 
     if (TimeGUI::Button("Build 5-Step Ramp", TEVector2(-1, 22)))
@@ -1430,34 +1418,34 @@ void PixelPaintSubmode::DrawPalettesPanel(SpriteMode *mode)
 
     if (!m_ActiveRamp.IsEmpty())
     {
+        TimeGUI::BeginRow(4.0f);
         for (int r = 0; r < TECast<int>(m_ActiveRamp.Num()); ++r)
         {
-            TimeGUI::PushID(1000 + r);
-            if (TimeGUI::ColorButton("##RampSwatch", m_ActiveRamp[r], 0, TEVector2(24, 24)))
+            if (DrawSwatchButton("##RampSwatch_" + TEString::FromInt(r), m_ActiveRamp[r], TEVector2(24, 24)))
             {
                 mode->m_PixelPaintColor = m_ActiveRamp[r];
             }
-            if (r + 1 < TECast<int>(m_ActiveRamp.Num()))
-                TimeGUI::SameLine();
-            TimeGUI::PopID();
         }
+        TimeGUI::EndRow();
         TimeGUI::Separator();
     }
 
-    for (int i = 0; i < (int)mode->m_ColorHistory.Num() && i < 32; i++)
+    int histCount = Min(TECast<int>(mode->m_ColorHistory.Num()), 32);
+    for (int rowStart = 0; rowStart < histCount; rowStart += 6)
     {
-        TimeGUI::PushID(i);
-        const auto &col = mode->m_ColorHistory[i];
-        if (TimeGUI::ColorButton("##HistSwatch", col, 0, TEVector2(22, 22)))
+        TimeGUI::BeginRow(4.0f);
+        for (int i = rowStart; i < Min(rowStart + 6, histCount); ++i)
         {
-            mode->m_PixelPaintColor = col;
+            const auto &col = mode->m_ColorHistory[i];
+            if (DrawSwatchButton("##HistSwatch_" + TEString::FromInt(i), col, TEVector2(22, 22)))
+            {
+                mode->m_PixelPaintColor = col;
+            }
         }
-        if ((i + 1) % 6 != 0 && i + 1 < (int)mode->m_ColorHistory.Num())
-            TimeGUI::SameLine();
-        TimeGUI::PopID();
+        TimeGUI::EndRow();
     }
 
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
 }
 
 void PixelPaintSubmode::ResizeCanvasGrid(SpriteMode *mode, int newW, int newH, int anchorIdx, bool canvasOnly)
@@ -1522,10 +1510,21 @@ void PixelPaintSubmode::ResizeCanvasGrid(SpriteMode *mode, int newW, int newH, i
     mode->SaveUndoState();
 }
 
+void PixelPaintSubmode::OpenResizeModal(SpriteMode *mode)
+{
+    m_ShowResizeDialog = true;
+    if (mode)
+    {
+        m_NewResizeWidth = mode->m_PixelGridWidth;
+        m_NewResizeHeight = mode->m_PixelGridHeight;
+    }
+}
+
 void PixelPaintSubmode::DrawResizeModal(SpriteMode *mode)
 {
-    TimeGUI::OpenPopup("Resize Canvas##Modal");
-    if (TimeGUI::BeginPopupModal("Resize Canvas##Modal", &m_ShowResizeDialog, TimeGUIWindowFlags_AlwaysAutoResize))
+    if (!m_ShowResizeDialog || !mode)
+        return;
+    if (TimeGUI::BeginModal("Resize Canvas##Modal", &m_ShowResizeDialog, TEVector2(380.0f, 450.0f)))
     {
         TimeGUI::Text("Specify new sprite canvas dimensions (4..512):");
         TimeGUI::Separator();
@@ -1536,8 +1535,8 @@ void PixelPaintSubmode::DrawResizeModal(SpriteMode *mode)
                            ? TECast<float>(mode->m_PixelGridWidth) / TECast<float>(mode->m_PixelGridHeight)
                            : 1.0f;
 
-        TimeGUI::InputInt("Width", &m_NewResizeWidth);
-        TimeGUI::InputInt("Height", &m_NewResizeHeight);
+        TimeGUI::DragInt("Width", &m_NewResizeWidth, 1.0f, 4, 512);
+        TimeGUI::DragInt("Height", &m_NewResizeHeight, 1.0f, 4, 512);
 
         if (m_MaintainAspectRatio)
         {
@@ -1550,7 +1549,7 @@ void PixelPaintSubmode::DrawResizeModal(SpriteMode *mode)
         m_NewResizeWidth = Clamp(m_NewResizeWidth, 4, 512);
         m_NewResizeHeight = Clamp(m_NewResizeHeight, 4, 512);
 
-        TimeGUI::Spacing();
+        TimeGUI::Spacer(TEVector2(0.0f, 6.0f));
         TimeGUI::Checkbox("Maintain Aspect Ratio", &m_MaintainAspectRatio);
         TimeGUI::Checkbox("Resize Canvas Only (Crop/Expand)", &m_ResizeCanvasOnly);
 
@@ -1558,30 +1557,36 @@ void PixelPaintSubmode::DrawResizeModal(SpriteMode *mode)
         {
             TimeGUI::Text("Anchor Position:");
             const char *anchorLabels[9] = {"TL", "T", "TR", "L", "C", "R", "BL", "B", "BR"};
-            for (int i = 0; i < 9; ++i)
+            for (int row = 0; row < 3; ++row)
             {
-                if (SpriteGizmoHelper::DrawHighlightButton(anchorLabels[i], TEVector2(36, 26), m_AnchorGridIndex == i))
-                    m_AnchorGridIndex = i;
-                if ((i + 1) % 3 != 0)
-                    TimeGUI::SameLine(0.0f, 4.0f);
+                TimeGUI::BeginRow(4.0f);
+                for (int col = 0; col < 3; ++col)
+                {
+                    int i = row * 3 + col;
+                    if (SpriteGizmoHelper::DrawHighlightButton(anchorLabels[i], TEVector2(36, 26),
+                                                               m_AnchorGridIndex == i))
+                        m_AnchorGridIndex = i;
+                }
+                TimeGUI::EndRow();
             }
         }
 
-        TimeGUI::Spacing();
+        TimeGUI::Spacer(TEVector2(0.0f, 6.0f));
         TimeGUI::Separator();
 
+        TimeGUI::BeginRow(8.0f);
         if (EditorUtils::SuccessIconButton("Apply", SpriteIcons::Save, TEVector2(104, 28)))
         {
             ResizeCanvasGrid(mode, m_NewResizeWidth, m_NewResizeHeight, m_AnchorGridIndex, m_ResizeCanvasOnly);
             m_ShowResizeDialog = false;
         }
-        TimeGUI::SameLine();
         if (TimeGUI::Button("Cancel", TEVector2(100, 28)))
         {
             m_ShowResizeDialog = false;
         }
+        TimeGUI::EndRow();
 
-        TimeGUI::EndPopup();
+        TimeGUI::EndModal();
     }
 }
 

@@ -210,10 +210,23 @@ struct PCGRegionDef
     bool Exclude = true;
 };
 
+enum class EPCGParamType : uint8
+{
+    Float = 0,
+    Int = 1,
+    Bool = 2,
+    String = 3,
+    Vector2 = 4
+};
+
 struct PCGParamEntry
 {
     TEString Name;
+    EPCGParamType Type = EPCGParamType::Float;
     float32 FloatValue = 0.0f;
+    int32 IntValue = 0;
+    bool BoolValue = false;
+    TEVector2 Vec2Value = TEVector2(0.0f, 0.0f);
     float32 MinValue = 0.0f;
     float32 MaxValue = 1.0f;
     TEString StringValue;

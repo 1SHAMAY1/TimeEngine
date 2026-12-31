@@ -75,7 +75,7 @@ bool SpriteTScriptHost::Compile(const TEString &source, const TEString &assetPat
     opts.AllowClassDecl = false;
     opts.AllowTopLevelVar = false;
     TScriptParser parser(TEMove(tokens), opts);
-    m_Program = parser.ParseProgram();
+    m_Program = CreateRef<TScriptProgram>(parser.ParseProgram());
     if (parser.HasError())
     {
         m_ErrorLine = parser.GetErrorLine();
@@ -83,7 +83,8 @@ bool SpriteTScriptHost::Compile(const TEString &source, const TEString &assetPat
         return false;
     }
 
-    TScriptReflectionSync::RegisterProgram(m_Program, assetPath);
+    TScriptReflectionSync::RegisterProgram(*m_Program, assetPath);
+    m_Interpreter.SetDebugScriptId("SpriteTScript");
     m_Interpreter.LoadProgram(m_Program);
     m_Interpreter.BindObject(this, "SpriteEditorUtils");
 
@@ -845,11 +846,11 @@ void SpriteTScriptHost::PushVariablesToInterpreter()
 
 void SpriteTScriptHost::PullVariablesFromInterpreter()
 {
-    const auto &globals = m_Interpreter.GetGlobals();
+    TScriptValue val;
     for (size_t i = 0; i < m_Variables.Num(); ++i)
     {
-        if (const TScriptValue *g = globals.Find(m_Variables[i].Name))
-            m_Variables[i].Value = *g;
+        if (m_Interpreter.TryGetPropertyValue(m_Variables[i].Name, val))
+            m_Variables[i].Value = val;
     }
     SyncHostFieldsFromVariables();
 }

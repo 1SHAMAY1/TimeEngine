@@ -5,7 +5,11 @@
 #include "Submodes/ISubmode.hpp"
 #include "TimeGUI.hpp"
 
-SpriteEditorLayer::SpriteEditorLayer(const TEString &name) : Layer(name) { m_SpriteMode = CreateScope<SpriteMode>(); }
+SpriteEditorLayer::SpriteEditorLayer(const TEString &name)
+{
+    (void)name;
+    m_SpriteMode = CreateScope<SpriteMode>();
+}
 
 SpriteEditorLayer::~SpriteEditorLayer() {}
 
@@ -28,7 +32,7 @@ void SpriteEditorLayer::OnAttach()
         sc.Context = context;
         sc.Key = key;
         sc.Modifiers = mods;
-        sc.IsContextActive = [this]() { return m_IsStudioFocused && !TimeGUI::GetIO().WantTextInput; };
+        sc.IsContextActive = [this]() { return m_IsStudioFocused && !TimeGUI::WantTextInput(); };
         ShortcutManager::RegisterShortcut(sc);
     };
 
@@ -88,7 +92,7 @@ void SpriteEditorLayer::OnUpdate(Timestep ts)
     float dt = ts.GetSeconds();
     if (dt <= 0.0f || dt > 0.1f)
     {
-        dt = TimeGUI::GetIO().DeltaTime;
+        dt = TimeGUI::GetDeltaTime();
         if (dt <= 0.0f || dt > 0.1f)
             dt = 0.016f;
     }
@@ -104,68 +108,55 @@ void SpriteEditorLayer::OnTimeGUIRender()
     if (!m_SpriteMode)
         return;
 
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowPadding, TEVector2(8, 8));
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_FrameRounding, 6.0f);
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_ItemSpacing, TEVector2(8, 8));
-
-    TimeGUI::Begin("Sprite Studio", nullptr, TimeGUIWindowFlags_NoCollapse | TimeGUIWindowFlags_NoMove);
-    m_IsStudioFocused = TimeGUI::IsWindowFocused(TimeGUIFocusedFlags_ChildWindows) ||
-                        TimeGUI::IsWindowHovered(TimeGUIHoveredFlags_ChildWindows);
-
-    // ── Top Submode Navigation Header ──────────────────────────────────────────
-    TimeGUI::BeginChild("##SubmodeNavHeader", TEVector2(0, 38), false, TimeGUIWindowFlags_NoScrollbar);
-
-    TEVector4 activeCol(0.20f, 0.45f, 0.85f, 1.0f);
-    TEVector4 inactiveCol(0.18f, 0.18f, 0.22f, 1.0f);
-
-    for (int i = 0; i < (int)m_SpriteMode->m_Submodes.size(); i++)
+    if (TimeGUI::BeginWindow("Sprite Studio"))
     {
-        const auto &submode = m_SpriteMode->m_Submodes[i];
-        if (!submode)
-            continue;
+        m_IsStudioFocused = TimeGUI::IsWindowFocused() || TimeGUI::IsWindowHovered();
 
-        bool isActive = (m_SpriteMode->m_ActiveSubmodeIndex == i);
-        TimeGUI::PushStyleColor(TimeGUICol_Button, isActive ? activeCol : inactiveCol);
+        // ── Top Submode Navigation Header ──────────────────────────────────────────
+        TimeGUI::BeginPanel("##SubmodeNavHeader", TEVector2(0.0f, 38.0f), false);
+        TimeGUI::BeginRow(6.0f);
 
-        TEString btnText = TEString(submode->GetIcon()) + " " + submode->GetName();
-        if (TimeGUI::Button(btnText.c_str(), TEVector2(140, 30)))
+        for (int i = 0; i < (int)m_SpriteMode->m_Submodes.size(); i++)
         {
-            if (m_SpriteMode->m_ActiveSubmodeIndex != i)
+            const auto &submode = m_SpriteMode->m_Submodes[i];
+            if (!submode)
+                continue;
+
+            TEString btnText = TEString(submode->GetIcon()) + " " + submode->GetName();
+            if (TimeGUI::Button(btnText, TEVector2(140.0f, 30.0f)))
             {
-                if (m_SpriteMode->m_ActiveSubmodeIndex >= 0 &&
-                    m_SpriteMode->m_ActiveSubmodeIndex < (int)m_SpriteMode->m_Submodes.size())
+                if (m_SpriteMode->m_ActiveSubmodeIndex != i)
                 {
-                    m_SpriteMode->m_Submodes[m_SpriteMode->m_ActiveSubmodeIndex]->OnExit(m_SpriteMode.get());
+                    if (m_SpriteMode->m_ActiveSubmodeIndex >= 0 &&
+                        m_SpriteMode->m_ActiveSubmodeIndex < (int)m_SpriteMode->m_Submodes.size())
+                    {
+                        m_SpriteMode->m_Submodes[m_SpriteMode->m_ActiveSubmodeIndex]->OnExit(m_SpriteMode.get());
+                    }
+                    m_SpriteMode->m_ActiveSubmodeIndex = i;
+                    submode->OnEnter(m_SpriteMode.get());
                 }
-                m_SpriteMode->m_ActiveSubmodeIndex = i;
-                submode->OnEnter(m_SpriteMode.get());
             }
         }
-        TimeGUI::PopStyleColor();
-        TimeGUI::SameLine();
+
+        TimeGUI::Spacer(12.0f);
+        if (TimeGUI::Button("Export PNG", TEVector2(110.0f, 30.0f)))
+        {
+            m_SpriteMode->m_ShowExportPopup = true;
+        }
+
+        TimeGUI::EndRow();
+        TimeGUI::EndPanel();
+        TimeGUI::Separator();
+
+        // ── Active Submode Body Rendering ──────────────────────────────────────────
+        if (m_SpriteMode->m_ActiveSubmodeIndex >= 0 &&
+            m_SpriteMode->m_ActiveSubmodeIndex < (int)m_SpriteMode->m_Submodes.size())
+        {
+            m_SpriteMode->m_Submodes[m_SpriteMode->m_ActiveSubmodeIndex]->OnTimeGUIRender(this, m_SpriteMode.get());
+        }
+
+        TimeGUI::EndWindow();
     }
-
-    // Right-aligned Export Action
-    TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 130);
-    TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.15f, 0.6f, 0.3f, 1.0f));
-    if (TimeGUI::Button("Export PNG", TEVector2(110, 30)))
-    {
-        m_SpriteMode->m_ShowExportPopup = true;
-    }
-    TimeGUI::PopStyleColor();
-
-    TimeGUI::EndChild();
-    TimeGUI::Separator();
-
-    // ── Active Submode Body Rendering ──────────────────────────────────────────
-    if (m_SpriteMode->m_ActiveSubmodeIndex >= 0 &&
-        m_SpriteMode->m_ActiveSubmodeIndex < (int)m_SpriteMode->m_Submodes.size())
-    {
-        m_SpriteMode->m_Submodes[m_SpriteMode->m_ActiveSubmodeIndex]->OnTimeGUIRender(this, m_SpriteMode.get());
-    }
-
-    TimeGUI::End();
-    TimeGUI::PopStyleVar(3);
 }
 
 void SpriteEditorLayer::OnEvent(Event &event) {}

@@ -1,44 +1,26 @@
-#include "IKProjectSettings.hpp"
 #include "PreRequisites.h"
-#include "Layers/EditorLayer.hpp"
-#include "TimeGUI.hpp"
+#include "IKProjectSettings.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 
-TE_REGISTER_PROJECT_SETTINGS(IKProjectSettings);
-
-namespace
+IKPluginSettingsConfig &IKPluginSettingsConfig::Get()
 {
-static int s_MaxSolverIterations = 15;
-static float s_ToleranceDistance = 0.001f;
-static bool s_EnableAngleConstraints = true;
-static bool s_DrawDebugBones = false;
-static float s_FootRaycastDistance = 1.5f;
-} // namespace
-
-void IKProjectSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
-{
-    TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "IK Solver Parameters");
-    TimeGUI::Separator();
-
-    TimeGUI::SliderInt("Max Solver Iterations", &s_MaxSolverIterations, 1, 50);
-    TimeGUI::DragFloat("Convergence Tolerance", &s_ToleranceDistance, 0.0001f, 0.00001f, 0.1f, "%.5f m");
-    TimeGUI::Checkbox("Enforce Joint Angle Limits", &s_EnableAngleConstraints);
-
-    TimeGUI::Spacing();
-    TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "Foot Grounder & Debugging");
-    TimeGUI::Separator();
-
-    TimeGUI::SliderFloat("Foot Placement Ray Distance", &s_FootRaycastDistance, 0.1f, 5.0f, "%.2f m");
-    TimeGUI::Checkbox("Draw Runtime Debug Skeleton", &s_DrawDebugBones);
-
-    TimeGUI::Spacing();
-    TimeGUI::Separator();
-
-    if (TimeGUI::Button("Reset IK Defaults", 180.0f, 26.0f))
-    {
-        s_MaxSolverIterations = 15;
-        s_ToleranceDistance = 0.001f;
-        s_EnableAngleConstraints = true;
-        s_DrawDebugBones = false;
-        s_FootRaycastDistance = 1.5f;
-    }
+    static IKPluginSettingsConfig s_Config;
+    return s_Config;
 }
+
+static SettingsPageComponent BuildIKProjectSettingsPage()
+{
+    SettingsPageComponent page;
+    page.Scope = ESettingsScope::Project;
+    page.PageId = "Project.Animation.IK";
+    page.Category = "Animation";
+    page.DisplayName = "Inverse Kinematics";
+    page.Tooltip = "IK solver convergence limits, angle constraints, and debug visualization";
+    page.Order = 80;
+    page.TargetStructTypeId = TEReflectionRegistry::Get().InternTypeId("IKPluginSettingsConfig");
+    page.TargetDataPtr = &IKPluginSettingsConfig::Get();
+    page.ResetToDefaultsFn = []() { IKPluginSettingsConfig::Get() = IKPluginSettingsConfig{}; };
+    return page;
+}
+
+TE_REGISTER_SETTINGS_PAGE(IKProjectSettings, BuildIKProjectSettingsPage);

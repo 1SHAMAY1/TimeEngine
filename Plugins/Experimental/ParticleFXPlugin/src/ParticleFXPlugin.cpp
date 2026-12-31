@@ -10,7 +10,6 @@
 #include "Log.h"
 #include "ParticleEmitterComponent.hpp"
 #include "ParticleFXAsset.hpp"
-#include "ParticleFXAssetEditor.hpp"
 #include "ParticleModuleAsset.hpp"
 #include "ParticleParamCollectionAsset.hpp"
 #include "PhysicsWorld.hpp"
@@ -25,8 +24,6 @@
 // ============================================================================
 // ParticleFXSystem — Pointer-Stable Slot Pool & Pure ECS System
 // ============================================================================
-namespace
-{
 struct ParticleFXSlot
 {
     TEMutex SlotMutex;
@@ -41,7 +38,6 @@ static TEArray<uint32> s_FreeList;
 static TEMutex s_TextureCacheMutex;
 static TEMap<TEString, TERef<Texture>> s_TextureCache;
 static uint64 s_TextureRegistryGen = 0;
-} // namespace
 
 void ParticleFXSystem::Register()
 {
@@ -431,28 +427,28 @@ void ParticleFXPlugin::OnUnload()
 
 void ParticleFXPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max) const
 {
-    unsigned int bgCol = 0xFF2E120A;
-    unsigned int borderCol = 0xFFFF7675;
+    TEColor bgCol = TEColor::FromRGBA8(10, 18, 46, 255);
+    TEColor borderCol = TEColor::FromRGBA8(117, 118, 255, 255);
     dl.AddRectFilled(min, max, bgCol, 6.0f);
-    dl.AddRect(min, max, borderCol, 6.0f, 0, 1.0f);
+    dl.AddRect(min, max, borderCol, 6.0f, 1.0f);
 
     TEVector2 nz1(min.x + 8.0f, max.y - 8.0f), nz2(min.x + 16.0f, max.y - 12.0f), nz3(min.x + 12.0f, max.y - 16.0f);
-    dl.AddTriangleFilled(nz1, nz2, nz3, 0xFFE17055);
+    dl.AddTriangleFilled(nz1, nz2, nz3, TEColor::FromRGBA8(85, 112, 225, 255));
 
-    dl.AddLine(TEVector2(min.x + 15.0f, max.y - 15.0f), TEVector2(min.x + 25.0f, min.y + 20.0f), 0x88FF7675, 1.2f);
-    dl.AddLine(TEVector2(min.x + 16.0f, max.y - 13.0f), TEVector2(min.x + 36.0f, min.y + 26.0f), 0x88FDCB6E, 1.2f);
+    dl.AddLine(TEVector2(min.x + 15.0f, max.y - 15.0f), TEVector2(min.x + 25.0f, min.y + 20.0f), TEColor::FromRGBA8(117, 118, 255, 136), 1.2f);
+    dl.AddLine(TEVector2(min.x + 16.0f, max.y - 13.0f), TEVector2(min.x + 36.0f, min.y + 26.0f), TEColor::FromRGBA8(110, 203, 253, 136), 1.2f);
 
-    auto DrawStar = [&](const TEVector2 &p, float32 s, unsigned int col)
+    auto DrawStar = [&](const TEVector2 &p, float32 s, const TEColor &col)
     {
         dl.AddLine(TEVector2(p.x - s, p.y), TEVector2(p.x + s, p.y), col, 1.5f);
         dl.AddLine(TEVector2(p.x, p.y - s), TEVector2(p.x, p.y + s), col, 1.5f);
-        dl.AddCircleFilled(p, 1.5f, 0xFFFFFFFF);
+        dl.AddCircleFilled(p, 1.5f, TEColor::FromRGBA8(255, 255, 255, 255));
     };
 
-    DrawStar(TEVector2(min.x + 26.0f, min.y + 16.0f), 6.0f, 0xFFFFEAA7);
-    DrawStar(TEVector2(min.x + 36.0f, min.y + 22.0f), 4.5f, 0xFFFF7675);
-    DrawStar(TEVector2(min.x + 32.0f, min.y + 35.0f), 3.5f, 0xFFFD79A8);
-    dl.AddCircleFilled(TEVector2(min.x + 20.0f, min.y + 26.0f), 1.5f, 0xFFFEEAA7);
+    DrawStar(TEVector2(min.x + 26.0f, min.y + 16.0f), 6.0f, TEColor::FromRGBA8(167, 234, 255, 255));
+    DrawStar(TEVector2(min.x + 36.0f, min.y + 22.0f), 4.5f, TEColor::FromRGBA8(117, 118, 255, 255));
+    DrawStar(TEVector2(min.x + 32.0f, min.y + 35.0f), 3.5f, TEColor::FromRGBA8(168, 121, 253, 255));
+    dl.AddCircleFilled(TEVector2(min.x + 20.0f, min.y + 26.0f), 1.5f, TEColor::FromRGBA8(167, 234, 254, 255));
 }
 
 static AssetTypeDescriptor MakeParticleFXDescriptor()
@@ -663,10 +659,10 @@ TE_TEST_CASE(ParticleFX, Shapes_Bursts_DurationAndTrailRingBuffer)
     emitter.Tick(0.05f, TEVector2(0.0f, 0.0f));
     TE_CHECK(emitter.GetParticles().GetTrailPointCount(0) >= 2u);
 
-    // Confirm UV flipbook math
+    // Confirm UV flipbook math (ComputeParticleUV returns (u0, v1, u1, v0) for top-down quad UV mapping)
     cfg.FlipBookGrid = TEVector2(2.0f, 2.0f);
     TEVector4 uv = ParticleEmitter::ComputeParticleUV(cfg, 3.0f, 0.0f);
-    TE_CHECK(uv.x >= 0.49f && uv.y >= 0.49f && uv.z >= 0.99f && uv.w >= 0.99f);
+    TE_CHECK(uv.x >= 0.49f && uv.y >= 0.99f && uv.z >= 0.99f && uv.w >= 0.49f && uv.w <= 0.51f);
 }
 
 TE_TEST_CASE(ParticleFX, Curves_AttractorsAndPhysicsWorldBodies)
@@ -743,6 +739,59 @@ TE_TEST_CASE(ParticleFX, ECS_SlotPoolAndParamCollectionHotReload)
     TE_CHECK(ParticleParamCollection::GetGlobalVersion() == before + 1);
 }
 
+TE_TEST_CASE(ParticleFX, ParamCollection_TypedRoundTripAndDataAssetParity)
+{
+    const TEString path = "Artifacts/Intermediate/Test_ParticleParams.teasset";
+    ParticleParamCollection src;
+    src.m_Name = "PC_TestTyped";
+    src.SetFloat("wind_strength", 24.5f);
+    src.SetInt("burst_count", 16);
+    src.SetBool("use_vortex", true);
+    src.SetVec2("wind_dir", TEVector2(0.75f, -0.25f));
+    src.SetVec3("force_axis", TEVector(0.0f, 1.0f, 0.5f));
+    src.SetVec4("uv_rect", TEVector4(0.0f, 0.0f, 0.5f, 0.5f));
+    src.SetColor("spark_tint", TEColor(1.0f, 0.5f, 0.1f, 1.0f));
+    src.SetAssetPath("sprite_tex", "Texture2D", "Resources/Assets/Textures/Spark.png");
+    src.SetAssetPath("flipbook_ref", "FlipBookAnimation", "Resources/Assets/VFX/Flame.teasset");
+    src.SetAssetPath("override_mat", "Material", "Resources/Assets/Materials/Mat_Additive.teasset");
+
+    TE_CHECK(src.SaveToFile(path));
+
+    ParticleParamCollection dst;
+    TE_CHECK(dst.LoadFromFile(path));
+    TE_CHECK_EQ(dst.m_Name, TEString("PC_TestTyped"));
+
+    float32 wind = 0.0f;
+    int32 burst = 0;
+    bool vortex = false;
+    TEVector2 dir;
+    TEVector axis;
+    TEVector4 rect;
+    TEColor tint;
+    TEString texPath;
+    TEString fbPath;
+    TEString matPath;
+
+    TE_CHECK(dst.TryGetFloat("wind_strength", wind) && fabsf(wind - 24.5f) < 0.001f);
+    TE_CHECK_EQ(dst.GetFloatParams().Num(), 1u);
+    TE_CHECK(dst.TryGetInt("burst_count", burst) && burst == 16);
+    TE_CHECK(dst.TryGetBool("use_vortex", vortex) && vortex);
+    TE_CHECK(dst.TryGetVec2("wind_dir", dir) && fabsf(dir.x - 0.75f) < 0.001f);
+    TE_CHECK(dst.TryGetVec3("force_axis", axis) && fabsf(axis.z - 0.5f) < 0.001f);
+    TE_CHECK(dst.TryGetVec4("uv_rect", rect) && fabsf(rect.w - 0.5f) < 0.001f);
+    TE_CHECK(dst.TryGetColor("spark_tint", tint) && fabsf(tint.GetValue().g - 0.5f) < 0.001f);
+    TE_CHECK(dst.TryGetAssetPath("sprite_tex", texPath) && texPath == "Resources/Assets/Textures/Spark.png");
+    TE_CHECK(dst.TryGetAssetPath("flipbook_ref", fbPath) && fbPath == "Resources/Assets/VFX/Flame.teasset");
+    TE_CHECK(dst.TryGetAssetPath("override_mat", matPath) && matPath == "Resources/Assets/Materials/Mat_Additive.teasset");
+
+    DataAsset da;
+    TE_CHECK(da.LoadFromFile(path));
+    TE_CHECK(fabsf(da.GetFloat("wind_strength", 0.0f) - 24.5f) < 0.001f);
+    TE_CHECK_EQ(da.GetInt("burst_count", 0), 16);
+
+    TEFileSystem::Remove(path);
+}
+
 TE_TEST_CASE(ParticleFX, CustomEvents_TriggerAndSubEmitterReload)
 {
     ParticleEmitterConfig cfg;
@@ -760,6 +809,3 @@ TE_DEFINE_PLUGIN(ParticleFXPlugin)
 TE_REGISTER_ASSET_TYPE(ParticleFX, MakeParticleFXDescriptor())
 TE_REGISTER_ASSET_TYPE(ParticleModule, MakeParticleModuleDescriptor())
 TE_REGISTER_ASSET_TYPE(ParticleParamCollection, MakeParticleParamCollectionDescriptor())
-TE_REGISTER_ASSET_EDITOR(ParticleFXAssetEditor)
-TE_REGISTER_ASSET_EDITOR(ParticleModuleAssetEditor)
-TE_REGISTER_ASSET_EDITOR(ParticleParamCollectionAssetEditor)

@@ -1,285 +1,223 @@
-#include "Editor/DialogueAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "AssetWorld.hpp"
+#include "Core/DialogueAsset.hpp"
+#include "Core/DialogueFSMRunner.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
+#include "EditorUtils.hpp"
+#include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TEMap.hpp"
+#include "EngineTypes/TEString.hpp"
+#include "Project/Project.hpp"
 #include "TimeGUI.hpp"
 
-void DialogueAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
+struct DialogueVariableEntry
 {
-    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    dl.AddRectFilled(min, max, 0xFF1E2633, 6.0f);
-    dl.AddRect(min, max, 0xFF54A0FF, 6.0f, 0, 1.5f);
-    float w = max.x - min.x;
-    float h = max.y - min.y;
-    dl.AddRectFilled(TEVector2(min.x + w * 0.2f, min.y + h * 0.25f),
-                     TEVector2(max.x - w * 0.2f, max.y - h * 0.35f), 0xFF34495E, 4.0f);
+    TEString Name;
+    TEString TypeName = "float";
+};
+
+struct DialogueTabState
+{
+    TERef<DialogueAsset> Asset;
+    uint64_t SelectedAuthorID = 0;
+    uint64_t SelectedStateID = 0;
+    TEString NewVarName = "NewParam";
+    int32_t NewVarTypeIdx = 0;
+    TEArray<DialogueVariableEntry> Variables;
+    DialogueFSMRunner PreviewRunner;
+    TEArray<TEString> OutputLog;
+};
+
+static TEMap<TEString, TERef<DialogueTabState>> &GetDialogueTabStates()
+{
+    static TEMap<TEString, TERef<DialogueTabState>> s_States;
+    return s_States;
 }
 
-TERef<DialogueAsset> DialogueAssetEditor::GetOrCreateAsset(EditorTab &tab)
-{
-    if (m_Assets.Contains(tab.AssetPath))
-        return m_Assets[tab.AssetPath];
+static void DialogueAppendLog(DialogueTabState &st, const TEString &message) { st.OutputLog.Add(message); }
 
-    TERef<DialogueAsset> asset = CreateRef<DialogueAsset>();
-    if (asset->LoadFromPath(tab.AssetPath))
-    {
-        AppendLog("Loaded Dialogue asset: " + asset->DialogueName);
-    }
+static DialogueTabState &GetOrCreateDialogueTabState(AssetEditorTabComponent &tab)
+{
+    TEMap<TEString, TERef<DialogueTabState>> &map = GetDialogueTabStates();
+    TERef<DialogueTabState> *found = map.Find(tab.AssetPath);
+    if (found && *found && (*found)->Asset)
+        return **found;
+
+    TERef<DialogueTabState> st = CreateRef<DialogueTabState>();
+    st->Asset = CreateRef<DialogueAsset>();
+    if (st->Asset->LoadFromPath(tab.AssetPath))
+        DialogueAppendLog(*st, "Loaded Dialogue asset: " + st->Asset->DialogueName);
     else
-    {
-        AppendLog("Failed to load Dialogue asset: " + tab.AssetPath);
-    }
+        DialogueAppendLog(*st, "Failed to load Dialogue asset: " + tab.AssetPath);
+
     if (tab.LoadedAssetHandle != 0)
-        AssetWorld::Get().SetPayloadRef<DialogueAsset>(tab.LoadedAssetHandle, asset);
+        AssetWorld::Get().SetPayloadRef<DialogueAsset>(tab.LoadedAssetHandle, st->Asset);
 
-    if (asset->States.Size() > 0 && m_SelectedStateID == 0)
-        m_SelectedStateID = asset->States[0].StateID;
-    if (asset->Authors.Size() > 0 && m_SelectedAuthorID == 0)
-        m_SelectedAuthorID = asset->Authors[0].AuthorID;
+    if (st->Asset->States.Size() > 0 && st->SelectedStateID == 0)
+        st->SelectedStateID = st->Asset->States[0].StateID;
+    if (st->Asset->Authors.Size() > 0 && st->SelectedAuthorID == 0)
+        st->SelectedAuthorID = st->Asset->Authors[0].AuthorID;
 
-    m_Assets[tab.AssetPath] = asset;
-    return asset;
+    map[tab.AssetPath] = st;
+    return *st;
 }
 
-bool DialogueAssetEditor::SaveTab(EditorTab &tab)
+static void DialogueDrawVariablesPanel(DialogueTabState &st)
 {
-    TERef<DialogueAsset> asset = GetOrCreateAsset(tab);
-    if (!asset)
-        return false;
-    bool ok = asset->SaveToPath(tab.AssetPath);
-    AppendLog(ok ? "Saved: " + tab.AssetPath : "Save failed: " + tab.AssetPath);
-    return ok;
-}
-
-void DialogueAssetEditor::AppendLog(const TEString &message)
-{
-    m_OutputLog.Add(message);
-}
-
-void DialogueAssetEditor::OnDrawCustomPanel(EditorTab &tab)
-{
-    TERef<DialogueAsset> asset = GetOrCreateAsset(tab);
-    if (!asset)
-        return;
-
-    TEVector2 avail = TimeGUI::GetContentRegionAvail();
-    float32 totalW = avail.x > 300.0f ? avail.x : 900.0f;
-    float32 totalH = avail.y > 240.0f ? avail.y : 520.0f;
-
-    float32 leftW = totalW * 0.22f;
-    float32 rightW = totalW * 0.28f;
-    float32 midW = totalW - leftW - rightW - 16.0f;
-    float32 topH = totalH * 0.62f;
-    float32 botH = totalH - topH - 8.0f;
-
-    // ── LEFT COLUMN: Variables Container (Up + Down) ────────────────────
-    if (TimeGUI::BeginChild("Dialogue_LeftVars", TEVector2(leftW, totalH), true))
-    {
-        DrawVariablesPanel(tab, *asset);
-    }
-    TimeGUI::EndChild();
-
-    TimeGUI::SameLine();
-
-    // ── MIDDLE COLUMN: State Manager (Up) + Output Log (Down) ───────────
-    if (TimeGUI::BeginChild("Dialogue_MidCol", TEVector2(midW, totalH), false))
-    {
-        if (TimeGUI::BeginChild("Dialogue_StateManager", TEVector2(0.0f, topH), true))
-        {
-            DrawStateManagerPanel(tab, *asset);
-        }
-        TimeGUI::EndChild();
-
-        if (TimeGUI::BeginChild("Dialogue_OutputLog", TEVector2(0.0f, botH), true))
-        {
-            DrawOutputLogPanel();
-        }
-        TimeGUI::EndChild();
-    }
-    TimeGUI::EndChild();
-
-    TimeGUI::SameLine();
-
-    // ── RIGHT COLUMN: Preview Simulator (Up) + Inspector (Down) ─────────
-    if (TimeGUI::BeginChild("Dialogue_RightCol", TEVector2(rightW, totalH), false))
-    {
-        if (TimeGUI::BeginChild("Dialogue_Preview", TEVector2(0.0f, topH), true))
-        {
-            DrawPreviewPanel(asset);
-        }
-        TimeGUI::EndChild();
-
-        if (TimeGUI::BeginChild("Dialogue_Inspector", TEVector2(0.0f, botH), true))
-        {
-            DrawInspectorPanel(tab, *asset);
-        }
-        TimeGUI::EndChild();
-    }
-    TimeGUI::EndChild();
-}
-
-void DialogueAssetEditor::DrawVariablesPanel(EditorTab &tab, DialogueAsset &asset)
-{
-    (void)tab;
-    (void)asset;
-
     TimeGUI::Text("Variables");
     TimeGUI::Separator();
 
-    static const char *s_VarTypes[] = { "float", "int", "bool", "String" };
-    TimeGUI::InputText("##NewVarName", m_NewVarName);
-    TimeGUI::Combo("##NewVarType", &m_NewVarTypeIdx, s_VarTypes, 4);
+    TEArray<TEString> varTypes = {"float", "int", "bool", "String"};
+    TimeGUI::InputText("##NewVarName", st.NewVarName);
+    TimeGUI::Combo("##NewVarType", &st.NewVarTypeIdx, varTypes);
 
     if (TimeGUI::Button("+ Add"))
     {
         DialogueVariableEntry entry;
-        entry.Name = m_NewVarName;
-        entry.TypeName = TEString(s_VarTypes[m_NewVarTypeIdx]);
+        entry.Name = st.NewVarName;
+        entry.TypeName = varTypes[Clamp(st.NewVarTypeIdx, 0, 3)];
         if (!entry.Name.IsEmpty())
         {
-            m_Variables.Add(entry);
-            AppendLog("Added variable: " + entry.Name + " (" + entry.TypeName + ")");
+            st.Variables.Add(entry);
+            DialogueAppendLog(st, "Added variable: " + entry.Name + " (" + entry.TypeName + ")");
         }
     }
 
     TimeGUI::Separator();
-    if (m_Variables.Size() == 0)
+    if (st.Variables.Size() == 0)
     {
-        TimeGUI::TextDisabled("No variables yet.");
+        TimeGUI::TextMuted("No variables yet.");
         return;
     }
 
-    for (size_t i = 0; i < m_Variables.Size(); ++i)
-    {
-        TimeGUI::Text("%s : %s", m_Variables[i].Name.c_str(), m_Variables[i].TypeName.c_str());
-    }
+    for (size_t i = 0; i < st.Variables.Size(); ++i)
+        TimeGUI::Text(st.Variables[i].Name + " : " + st.Variables[i].TypeName);
 }
 
-void DialogueAssetEditor::DrawStateManagerPanel(EditorTab &tab, DialogueAsset &asset)
+static void DialogueDrawStateManagerPanel(AssetEditorTabComponent &tab, DialogueTabState &st, DialogueAsset &asset)
 {
-    TimeGUI::Text("State Manager  |  %s", asset.DialogueName.c_str());
+    TimeGUI::Text("State Manager  |  " + asset.DialogueName);
     TimeGUI::Separator();
 
+    TimeGUI::BeginRow(6.0f);
     if (TimeGUI::Button("+ Author"))
     {
         DialogueAuthor &a = asset.AddAuthor("New Speaker", "NPC");
-        m_SelectedAuthorID = a.AuthorID;
+        st.SelectedAuthorID = a.AuthorID;
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        AppendLog("Added Author #" + TEString::FromUInt64(a.AuthorID));
+        DialogueAppendLog(st, "Added Author #" + TEString::FromUInt64(a.AuthorID));
     }
-    TimeGUI::SameLine();
     if (TimeGUI::Button("+ State"))
     {
         uint64_t authorID = asset.Authors.Size() > 0 ? asset.Authors[0].AuthorID : 0;
-        DialogueState &st = asset.AddState(authorID, "New dialogue line...");
-        m_SelectedStateID = st.StateID;
+        DialogueState &node = asset.AddState(authorID, "New dialogue line...");
+        st.SelectedStateID = node.StateID;
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-        AppendLog("Added State #" + TEString::FromUInt64(st.StateID));
+        DialogueAppendLog(st, "Added State #" + TEString::FromUInt64(node.StateID));
     }
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
-    TimeGUI::Text("Authors (%zu)", asset.Authors.Size());
+    TimeGUI::Text(TEString::Format("Authors (%zu)", asset.Authors.Size()));
     for (size_t i = 0; i < asset.Authors.Size(); ++i)
     {
         const DialogueAuthor &author = asset.Authors[i];
         TEString label = "[" + TEString::FromUInt64(author.AuthorID) + "] " + author.DisplayName +
                          " (" + author.Tag + ")";
-        bool selected = (m_SelectedAuthorID == author.AuthorID);
-        if (TimeGUI::Selectable(label.c_str(), selected))
+        bool selected = (st.SelectedAuthorID == author.AuthorID);
+        if (TimeGUI::Selectable(label, selected))
         {
-            m_SelectedAuthorID = author.AuthorID;
-            m_SelectedStateID = 0;
+            st.SelectedAuthorID = author.AuthorID;
+            st.SelectedStateID = 0;
         }
     }
 
     TimeGUI::Separator();
-    TimeGUI::Text("States (%zu)", asset.States.Size());
+    TimeGUI::Text(TEString::Format("States (%zu)", asset.States.Size()));
     for (size_t i = 0; i < asset.States.Size(); ++i)
     {
-        const DialogueState &st = asset.States[i];
-        const DialogueAuthor *author = asset.FindAuthor(st.AuthorID);
-        TEString label = "State " + TEString::FromUInt64(st.StateID) + " [" +
+        const DialogueState &node = asset.States[i];
+        const DialogueAuthor *author = asset.FindAuthor(node.AuthorID);
+        TEString label = "State " + TEString::FromUInt64(node.StateID) + " [" +
                          (author ? author->DisplayName : TEString("Unknown")) + "]";
-        bool selected = (m_SelectedStateID == st.StateID);
-        if (TimeGUI::Selectable(label.c_str(), selected))
+        bool selected = (st.SelectedStateID == node.StateID);
+        if (TimeGUI::Selectable(label, selected))
         {
-            m_SelectedStateID = st.StateID;
-            m_SelectedAuthorID = 0;
+            st.SelectedStateID = node.StateID;
+            st.SelectedAuthorID = 0;
         }
-        TimeGUI::TextDisabled("    %s", st.Text.c_str());
-        for (size_t b = 0; b < st.Branches.Size(); ++b)
+        TimeGUI::TextMuted("    " + node.Text);
+        for (size_t b = 0; b < node.Branches.Size(); ++b)
         {
-            const DialogueBranch &br = st.Branches[b];
-            TimeGUI::Text("      -> [%s] %s (State %llu)",
-                          br.InputAction.c_str(),
-                          br.Label.c_str(),
-                          static_cast<unsigned long long>(br.TargetStateID));
+            const DialogueBranch &br = node.Branches[b];
+            TimeGUI::Text(TEString::Format("      -> [%s] %s (State %llu)",
+                                           br.InputAction.c_str(),
+                                           br.Label.c_str(),
+                                           static_cast<unsigned long long>(br.TargetStateID)));
         }
     }
 }
 
-void DialogueAssetEditor::DrawOutputLogPanel()
+static void DialogueDrawOutputLogPanel(DialogueTabState &st)
 {
+    TimeGUI::BeginRow(6.0f);
     TimeGUI::Text("Output Log");
-    TimeGUI::SameLine();
     if (TimeGUI::Button("Clear"))
-    {
-        m_OutputLog.Clear();
-    }
+        st.OutputLog.Clear();
+    TimeGUI::EndRow();
     TimeGUI::Separator();
 
-    if (m_OutputLog.Size() == 0)
+    if (st.OutputLog.Size() == 0)
     {
-        TimeGUI::TextDisabled("No log messages.");
+        TimeGUI::TextMuted("No log messages.");
         return;
     }
 
-    for (size_t i = 0; i < m_OutputLog.Size(); ++i)
-    {
-        TimeGUI::TextWrapped("%s", m_OutputLog[i].c_str());
-    }
+    for (size_t i = 0; i < st.OutputLog.Size(); ++i)
+        TimeGUI::Text(st.OutputLog[i]);
 }
 
-void DialogueAssetEditor::DrawPreviewPanel(TERef<DialogueAsset> asset)
+static void DialogueDrawPreviewPanel(DialogueTabState &st, TERef<DialogueAsset> asset)
 {
     TimeGUI::Text("Preview Simulator (Isolated)");
     TimeGUI::Separator();
 
+    TimeGUI::BeginRow(6.0f);
     if (TimeGUI::Button("Execute"))
     {
-        m_PreviewRunner.Execute(asset);
-        AppendLog("Preview: Executed from EntryState #" + TEString::FromUInt64(asset->EntryStateID));
+        st.PreviewRunner.Execute(asset);
+        DialogueAppendLog(st, "Preview: Executed from EntryState #" + TEString::FromUInt64(asset->EntryStateID));
     }
-    TimeGUI::SameLine();
     if (TimeGUI::Button("Stop"))
     {
-        m_PreviewRunner.Stop();
-        AppendLog("Preview: Stopped.");
+        st.PreviewRunner.Stop();
+        DialogueAppendLog(st, "Preview: Stopped.");
     }
-    TimeGUI::SameLine();
     if (TimeGUI::Button("Restart"))
     {
-        m_PreviewRunner.Restart();
-        AppendLog("Preview: Restarted.");
+        st.PreviewRunner.Restart();
+        DialogueAppendLog(st, "Preview: Restarted.");
     }
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
-    if (m_PreviewRunner.IsRunning())
+    if (st.PreviewRunner.IsRunning())
     {
-        const DialogueAuthor *author = m_PreviewRunner.GetCurrentAuthor();
-        const DialogueState *curState = m_PreviewRunner.GetCurrentState();
-        TimeGUI::Text("Speaker: %s", author ? author->DisplayName.c_str() : "Unknown");
+        const DialogueAuthor *author = st.PreviewRunner.GetCurrentAuthor();
+        const DialogueState *curState = st.PreviewRunner.GetCurrentState();
+        TimeGUI::Text("Speaker: " + (author ? author->DisplayName : TEString("Unknown")));
         if (curState)
-            TimeGUI::TextWrapped("%s", curState->Text.c_str());
+            TimeGUI::Text(curState->Text);
 
-        TEArray<DialogueBranch> branches = m_PreviewRunner.GetAvailableBranches();
+        TEArray<DialogueBranch> branches = st.PreviewRunner.GetAvailableBranches();
         for (size_t i = 0; i < branches.Size(); ++i)
         {
             const DialogueBranch &br = branches[i];
             TEString btnLabel = "[" + br.InputAction + "] " + br.Label;
-            if (TimeGUI::Button(btnLabel.c_str()))
+            if (TimeGUI::Button(btnLabel))
             {
-                m_PreviewRunner.SelectBranch(br.BranchID);
-                AppendLog("Preview: Selected branch '" + br.Label + "'");
+                st.PreviewRunner.SelectBranch(br.BranchID);
+                DialogueAppendLog(st, "Preview: Selected branch '" + br.Label + "'");
             }
         }
     }
@@ -289,42 +227,231 @@ void DialogueAssetEditor::DrawPreviewPanel(TERef<DialogueAsset> asset)
     }
 }
 
-void DialogueAssetEditor::DrawInspectorPanel(EditorTab &tab, DialogueAsset &asset)
+static TEString MakeDialogueRelativeLabel(const TEString &fullPath)
+{
+    TEString norm = fullPath.Replace("\\", "/");
+    TEString projDir = Project::GetProjectDirectory().Replace("\\", "/");
+    if (!projDir.IsEmpty() && !projDir.EndsWith("/"))
+        projDir += "/";
+    if (!projDir.IsEmpty() && norm.StartsWith(projDir, ESearchCase::IgnoreCase))
+        return norm.Substr(projDir.Length());
+    return norm.GetFilename();
+}
+
+static void DialogueDrawInspectorPanel(AssetEditorTabComponent &tab, DialogueTabState &st, DialogueAsset &asset)
 {
     TimeGUI::Text("Dialogue Inspector");
     TimeGUI::Separator();
 
-    TimeGUI::Text("Asset: %s", tab.AssetPath.c_str());
-    TimeGUI::Text("Entry State ID: %llu", static_cast<unsigned long long>(asset.EntryStateID));
-    TimeGUI::Separator();
+    TimeGUI::TextMuted("Asset: " + MakeDialogueRelativeLabel(tab.AssetPath));
+    bool dirty = false;
 
-    if (m_SelectedStateID != 0)
+    if (st.SelectedStateID != 0)
     {
-        DialogueState *st = asset.FindState(m_SelectedStateID);
-        if (st)
+        DialogueState *node = asset.FindState(st.SelectedStateID);
+        if (node)
         {
-            const DialogueAuthor *author = asset.FindAuthor(st->AuthorID);
-            TimeGUI::Text("Selected State #%llu", static_cast<unsigned long long>(st->StateID));
-            TimeGUI::Text("Speaker: %s", author ? author->DisplayName.c_str() : "Unknown");
-            TimeGUI::TextWrapped("Text: %s", st->Text.c_str());
-            TimeGUI::Text("Branches: %zu", st->Branches.Size());
+            TimeGUI::Text(TEString::Format("State #%llu", static_cast<unsigned long long>(node->StateID)));
+            bool isEntry = (asset.EntryStateID == node->StateID);
+            if (TimeGUI::Checkbox("Entry State##DlgEntry", &isEntry))
+            {
+                asset.EntryStateID = isEntry ? node->StateID : 0;
+                dirty = true;
+            }
+
+            // Speaker dropdown from Authors
+            TEArray<TEString> authorNames;
+            TEArray<uint64_t> authorIds;
+            int32 curAuthorIdx = 0;
+            for (size_t i = 0; i < asset.Authors.Size(); ++i)
+            {
+                authorNames.Add(asset.Authors[i].DisplayName);
+                authorIds.Add(asset.Authors[i].AuthorID);
+                if (asset.Authors[i].AuthorID == node->AuthorID)
+                    curAuthorIdx = static_cast<int32>(i);
+            }
+            if (!authorNames.IsEmpty() && TimeGUI::Combo("Speaker##DlgSpeaker", &curAuthorIdx, authorNames))
+            {
+                if (curAuthorIdx >= 0 && static_cast<size_t>(curAuthorIdx) < authorIds.Num())
+                {
+                    node->AuthorID = authorIds[static_cast<size_t>(curAuthorIdx)];
+                    dirty = true;
+                }
+            }
+
+            TimeGUI::TextMuted("Dialogue Text:");
+            if (TimeGUI::InputTextMultiline("##DlgStateText", node->Text, TEVector2(Max(120.0f, TimeGUI::GetAvailableRegion().x - 4.0f), 72.0f)))
+                dirty = true;
+
+            TimeGUI::Separator();
+            TimeGUI::BeginRow(6.0f);
+            TimeGUI::Text(TEString::Format("Branches (%zu)", node->Branches.Size()));
+            if (EditorUtils::SuccessIconButton("Add##DlgAddBr", "UI/AddIcon", TEVector2(62.0f, 22.0f)))
+            {
+                DialogueBranch br;
+                br.BranchID = static_cast<uint64_t>(node->Branches.Size() + 1);
+                br.Label = "Choice";
+                br.InputAction = "Confirm";
+                br.TargetStateID = node->StateID;
+                node->Branches.Add(br);
+                dirty = true;
+            }
+            TimeGUI::EndRow();
+
+            TEArray<TEString> stateLabels;
+            TEArray<uint64_t> stateIds;
+            for (size_t s = 0; s < asset.States.Size(); ++s)
+            {
+                stateLabels.Add(TEString::Format("#%llu", static_cast<unsigned long long>(asset.States[s].StateID)));
+                stateIds.Add(asset.States[s].StateID);
+            }
+
+            int32 removeBranchIdx = -1;
+            for (size_t b = 0; b < node->Branches.Size(); ++b)
+            {
+                DialogueBranch &br = node->Branches[b];
+                TimeGUI::PushID(2000 + static_cast<int32>(b));
+                TimeGUI::Separator();
+                TimeGUI::BeginRow(4.0f);
+                if (TimeGUI::InputText("Label##DlgBrLbl", br.Label, UIDimension::Px(Max(80.0f, TimeGUI::GetAvailableRegion().x - 36.0f))))
+                    dirty = true;
+                if (EditorUtils::DangerIconButton("##DlgBrDel", "UI/DeleteIcon", TEVector2(24.0f, 22.0f)))
+                    removeBranchIdx = static_cast<int32>(b);
+                TimeGUI::EndRow();
+                if (TimeGUI::InputText("Input##DlgBrInp", br.InputAction))
+                    dirty = true;
+                int32 tgtIdx = 0;
+                for (size_t s = 0; s < stateIds.Num(); ++s)
+                {
+                    if (stateIds[s] == br.TargetStateID)
+                        tgtIdx = static_cast<int32>(s);
+                }
+                if (!stateLabels.IsEmpty() && TimeGUI::Combo("Target##DlgBrTgt", &tgtIdx, stateLabels))
+                {
+                    if (tgtIdx >= 0 && static_cast<size_t>(tgtIdx) < stateIds.Num())
+                    {
+                        br.TargetStateID = stateIds[static_cast<size_t>(tgtIdx)];
+                        dirty = true;
+                    }
+                }
+                TimeGUI::PopID();
+            }
+            if (removeBranchIdx >= 0)
+            {
+                node->Branches.RemoveAt(static_cast<size_t>(removeBranchIdx));
+                dirty = true;
+            }
+
+            if (dirty)
+                AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
             return;
         }
     }
 
-    if (m_SelectedAuthorID != 0)
+    if (st.SelectedAuthorID != 0)
     {
-        DialogueAuthor *author = asset.FindAuthor(m_SelectedAuthorID);
+        DialogueAuthor *author = asset.FindAuthor(st.SelectedAuthorID);
         if (author)
         {
-            TimeGUI::Text("Selected Author #%llu", static_cast<unsigned long long>(author->AuthorID));
-            TimeGUI::Text("Name: %s", author->DisplayName.c_str());
-            TimeGUI::Text("Tag: %s", author->Tag.c_str());
+            TimeGUI::Text(TEString::Format("Author #%llu", static_cast<unsigned long long>(author->AuthorID)));
+            if (TimeGUI::InputText("Display Name##DlgAuthName", author->DisplayName))
+                dirty = true;
+            if (TimeGUI::InputText("Tag##DlgAuthTag", author->Tag))
+                dirty = true;
+            if (dirty)
+                AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
             return;
         }
     }
 
-    TimeGUI::TextDisabled("Select an author or state to inspect.");
+    TimeGUI::TextMuted("Select an author or state to inspect.");
 }
 
-TE_REGISTER_ASSET_EDITOR(DialogueAssetEditor);
+static void DrawDialogueEditor(AssetEditorTabComponent &tab)
+{
+    DialogueTabState &st = GetOrCreateDialogueTabState(tab);
+    TERef<DialogueAsset> asset = st.Asset;
+    if (!asset)
+        return;
+
+    TEVector2 avail = TimeGUI::GetAvailableRegion();
+    float32 totalW = avail.x > 300.0f ? avail.x : 900.0f;
+    float32 totalH = avail.y > 240.0f ? avail.y : 520.0f;
+
+    float32 leftW = totalW * 0.22f;
+    float32 rightW = totalW * 0.28f;
+    float32 midW = totalW - leftW - rightW - 16.0f;
+    float32 topH = totalH * 0.62f;
+    float32 botH = totalH - topH - 8.0f;
+
+    TimeGUI::BeginRow(6.0f);
+    if (TimeGUI::BeginPanel("Dialogue_LeftVars", TEVector2(leftW, totalH), true))
+        DialogueDrawVariablesPanel(st);
+    TimeGUI::EndPanel();
+
+    if (TimeGUI::BeginPanel("Dialogue_MidCol", TEVector2(midW, totalH), false))
+    {
+        if (TimeGUI::BeginPanel("Dialogue_StateManager", TEVector2(0.0f, topH), true))
+            DialogueDrawStateManagerPanel(tab, st, *asset);
+        TimeGUI::EndPanel();
+
+        if (TimeGUI::BeginPanel("Dialogue_OutputLog", TEVector2(0.0f, botH), true))
+            DialogueDrawOutputLogPanel(st);
+        TimeGUI::EndPanel();
+    }
+    TimeGUI::EndPanel();
+
+    if (TimeGUI::BeginPanel("Dialogue_RightCol", TEVector2(rightW, totalH), false))
+    {
+        if (TimeGUI::BeginPanel("Dialogue_Preview", TEVector2(0.0f, topH), true))
+            DialogueDrawPreviewPanel(st, asset);
+        TimeGUI::EndPanel();
+
+        if (TimeGUI::BeginPanel("Dialogue_Inspector", TEVector2(0.0f, botH), true))
+            DialogueDrawInspectorPanel(tab, st, *asset);
+        TimeGUI::EndPanel();
+    }
+    TimeGUI::EndPanel();
+    TimeGUI::EndRow();
+}
+
+static AssetEditorDescriptorComponent BuildDialogueEditorDesc()
+{
+    AssetEditorDescriptorComponent desc;
+    desc.AssetType = "Dialogue";
+    desc.Extension = ".teasset";
+    desc.Category = "Narrative";
+    desc.Description = "Lightweight multi-author FSM dialogue asset with branching, input mapping, and TScript hooks.";
+    desc.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
+    {
+        return "Dialogue: " + name + "\nType: Dialogue\nEntryStateID: 1\nAuthorCount: 1\n"
+               "Author: 1|Speaker|NPC|4283736319\nStateCount: 1\n"
+               "State: 1|1|Hello!||\n";
+    };
+    desc.DrawEditorFn = &DrawDialogueEditor;
+    desc.SaveFn = [](AssetEditorTabComponent &tab)
+    {
+        DialogueTabState &st = GetOrCreateDialogueTabState(tab);
+        if (!st.Asset)
+            return false;
+        bool ok = st.Asset->SaveToPath(tab.AssetPath);
+        DialogueAppendLog(st, ok ? "Saved: " + tab.AssetPath : "Save failed: " + tab.AssetPath);
+        if (ok)
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
+        return ok;
+    };
+    desc.OnCloseTabFn = [](const TEString &assetPath) { GetDialogueTabStates().Remove(assetPath); };
+    desc.DrawIconFn = [](UIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+    {
+        dl.AddRectFilled(min, max, TEColor::FromRGBA8(0x33, 0x26, 0x1E, 0xFF), 6.0f);
+        dl.AddRect(min, max, TEColor::FromRGBA8(0xFF, 0xA0, 0x54, 0xFF), 6.0f, 1.5f);
+        float w = max.x - min.x;
+        float h = max.y - min.y;
+        dl.AddRectFilled(TEVector2(min.x + w * 0.2f, min.y + h * 0.25f),
+                         TEVector2(max.x - w * 0.2f, max.y - h * 0.35f), TEColor::FromRGBA8(0x5E, 0x49, 0x34, 0xFF),
+                         4.0f);
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_EDITOR_EXT(Dialogue, BuildDialogueEditorDesc)

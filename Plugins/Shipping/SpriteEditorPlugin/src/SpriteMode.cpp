@@ -13,7 +13,9 @@ SpriteMode::SpriteMode()
     m_ExportLayer = CreateScope<SpriteExportLayer>(this);
 
     // Modular submodes
-    m_Submodes.Add(CreateScope<PixelPaintSubmode>());
+    auto pixelSubmode = CreateScope<PixelPaintSubmode>();
+    m_PixelPaintSubmode = pixelSubmode.get();
+    m_Submodes.Add(TEMove(pixelSubmode));
     m_Submodes.Add(CreateScope<VectorEditorSubmode>());
     m_Submodes.Add(CreateScope<TScriptSubmode>());
     m_ActiveSubmodeIndex = 0; // Default to Pixel Paint studio suite
@@ -396,18 +398,16 @@ void SpriteMode::OnUpdate(float dt)
 
 void SpriteMode::OnTimeGUIRender()
 {
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowPadding, TEVector2(8, 8));
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_FrameRounding, 6.0f);
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_ItemSpacing, TEVector2(8, 8));
-
-    TimeGUI::SetNextWindowDockID(TimeGUI::GetID("MyDockSpace"), TimeGUICond_Always);
-    TimeGUI::Begin("Sprite Studio", nullptr, TimeGUIWindowFlags_NoCollapse | TimeGUIWindowFlags_NoMove);
+    const TEVector2 disp = TimeGUI::GetDisplaySize();
+    const float topY = 68.0f;
+    const float winW = Max(640.0f, disp.x - 16.0f);
+    const float winH = Max(420.0f, disp.y - topY - 10.0f);
+    if (!TimeGUI::BeginWindow("Sprite Studio", nullptr, false, TEVector2(8.0f, topY), TEVector2(winW, winH)))
+        return;
 
     // ── Top Submode Navigation Header ──────────────────────────────────────────
-    TimeGUI::BeginChild("##SubmodeNavHeader", TEVector2(0, 38), false, TimeGUIWindowFlags_NoScrollbar);
-
-    TEVector4 activeCol(0.20f, 0.45f, 0.85f, 1.0f);
-    TEVector4 inactiveCol(0.18f, 0.18f, 0.22f, 1.0f);
+    TimeGUI::BeginPanel("##SubmodeNavHeader", TEVector2(0.0f, 38.0f), false);
+    TimeGUI::BeginRow(6.0f);
 
     for (int i = 0; i < m_Submodes.Num(); i++)
     {
@@ -417,22 +417,22 @@ void SpriteMode::OnTimeGUIRender()
 
         bool isActive = (m_ActiveSubmodeIndex == i);
         const char *iconKey = (i == 0) ? SpriteIcons::SubPixel : (i == 1 ? SpriteIcons::SubVector : SpriteIcons::SubCode);
-        if (SpriteGizmoHelper::DrawHighlightButton(submode->GetName(), TEVector2(146, 30), isActive, iconKey))
+        if (SpriteGizmoHelper::DrawHighlightButton(submode->GetName(), TEVector2(146.0f, 30.0f), isActive, iconKey))
         {
             SwitchSubmode(i);
         }
-        TimeGUI::SameLine();
     }
 
-    // Right-aligned Export Action
-    TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 140);
-    if (EditorUtils::SuccessIconButton("Export PNG", SpriteIcons::Package, TEVector2(124, 30)))
+    // Export Action
+    TimeGUI::Spacer(12.0f);
+    if (EditorUtils::SuccessIconButton("Export PNG", SpriteIcons::Package, TEVector2(124.0f, 30.0f)))
     {
         if (m_ExportLayer)
             m_ExportLayer->Open(this);
     }
 
-    TimeGUI::EndChild();
+    TimeGUI::EndRow();
+    TimeGUI::EndPanel();
     TimeGUI::Separator();
 
     // ── Render Active Submode ──────────────────────────────────────────────────
@@ -441,14 +441,7 @@ void SpriteMode::OnTimeGUIRender()
         m_Submodes[m_ActiveSubmodeIndex]->OnTimeGUIRender(nullptr, this);
     }
 
-    // ── Render Export Popup Modal Layer ───────────────────────────────────────
-    if (m_ExportLayer && m_ExportLayer->IsOpen())
-    {
-        m_ExportLayer->OnTimeGUIRender();
-    }
-
-    TimeGUI::End();
-    TimeGUI::PopStyleVar(3);
+    TimeGUI::EndWindow();
 }
 
 void SpriteMode::OnExit()
@@ -584,7 +577,7 @@ static bool PointInTri2D(const TEVector2 &p, const TEVector2 &a, const TEVector2
 }
 
 /// Ear-clipping triangulator for arbitrary simple concave OR convex polygons (handles CW & CCW).
-static void FillConcavePolygon(TimeGUI::TimeGUIDrawList &dl, const TEArray<TEVector2> &pts, unsigned int col)
+static void FillConcavePolygon(TimeGUIDrawList &dl, const TEArray<TEVector2> &pts, const TEColor &col)
 {
     int n = TECast<int>(pts.Num());
     if (n < 3)
@@ -764,7 +757,7 @@ static void BuildElementScreenPolyline(const VectorElement &elem, const TEVector
         outPts.Add(ToScreen(pt));
 }
 
-void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom,
+void SpriteMode::RenderVectorShapes(TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom,
                                     TEVector2 pan, int hoveredIdx, int selectedIdx, int frameIndex, int onlyGroupIdx)
 {
     const VectorFrame *frame = nullptr;
@@ -797,8 +790,8 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
             sColVec = TEVector4(0.22f, 0.74f, 0.97f, 0.95f);
         }
 
-        unsigned int fillCol = TimeGUI::ColorConvertFloat4ToU32(fColVec);
-        unsigned int strokeCol = TimeGUI::ColorConvertFloat4ToU32(sColVec);
+        TEColor fillCol(fColVec.x, fColVec.y, fColVec.z, fColVec.w);
+        TEColor strokeCol(sColVec.x, sColVec.y, sColVec.z, sColVec.w);
         float strokeW = Max(0.0f, elem.StrokeThickness * zoom);
 
         auto ToScreen = [&](const TEVector2 &norm) -> TEVector2
@@ -819,12 +812,11 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
                 for (int b = 0; b < bands; ++b)
                 {
                     float t = TECast<float>(b) / TECast<float>(bands - 1);
-                    TEVector4 mix(fColVec.x + (endVec.x - fColVec.x) * t, fColVec.y + (endVec.y - fColVec.y) * t,
-                                  fColVec.z + (endVec.z - fColVec.z) * t, fColVec.w + (endVec.w - fColVec.w) * t);
+                    TEColor mix(fColVec.x + (endVec.x - fColVec.x) * t, fColVec.y + (endVec.y - fColVec.y) * t,
+                                fColVec.z + (endVec.z - fColVec.z) * t, fColVec.w + (endVec.w - fColVec.w) * t);
                     float y0 = bMin.y + (bMax.y - bMin.y) * (TECast<float>(b) / TECast<float>(bands));
                     float y1 = bMin.y + (bMax.y - bMin.y) * (TECast<float>(b + 1) / TECast<float>(bands));
-                    dl.AddRectFilled(TEVector2(bMin.x, y0), TEVector2(bMax.x, y1),
-                                     TimeGUI::ColorConvertFloat4ToU32(mix),
+                    dl.AddRectFilled(TEVector2(bMin.x, y0), TEVector2(bMax.x, y1), mix,
                                      (b == 0 || b == bands - 1) ? rounding : 0.0f);
                 }
             }
@@ -838,9 +830,9 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
                 for (int r = rings; r >= 1; --r)
                 {
                     float t = TECast<float>(r) / TECast<float>(rings);
-                    TEVector4 mix(fColVec.x + (endVec.x - fColVec.x) * t, fColVec.y + (endVec.y - fColVec.y) * t,
-                                  fColVec.z + (endVec.z - fColVec.z) * t, fColVec.w + (endVec.w - fColVec.w) * t);
-                    dl.AddCircleFilled(center, maxR * t, TimeGUI::ColorConvertFloat4ToU32(mix), 32);
+                    TEColor mix(fColVec.x + (endVec.x - fColVec.x) * t, fColVec.y + (endVec.y - fColVec.y) * t,
+                                fColVec.z + (endVec.z - fColVec.z) * t, fColVec.w + (endVec.w - fColVec.w) * t);
+                    dl.AddCircleFilled(center, maxR * t, mix);
                 }
             }
             else
@@ -861,7 +853,7 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
             }
             if (strokeW > 0.0f && screenPts.Num() >= 2)
             {
-                dl.AddPolyline(screenPts.GetData(), screenPts.Num(), strokeCol, closed ? 1 : 0, strokeW);
+                dl.AddPolyline(screenPts.GetData(), screenPts.Num(), strokeCol, strokeW, closed);
             }
             return;
         }
@@ -921,14 +913,14 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
                 {
                     TEArray<TEVector2> strokePts;
                     BuildRoundedRectPts(rStroke, strokePts);
-                    dl.AddPolyline(strokePts.GetData(), strokePts.Num(), strokeCol, 1, strokeW);
+                    dl.AddPolyline(strokePts.GetData(), strokePts.Num(), strokeCol, strokeW, true);
                 }
             }
             else
             {
                 DrawFilledWithMode(bMin, bMax, elem.FillRounding * zoom);
                 if (strokeW > 0.0f)
-                    dl.AddRect(bMin, bMax, strokeCol, elem.StrokeRounding * zoom, 0, strokeW);
+                    dl.AddRect(bMin, bMax, strokeCol, elem.StrokeRounding * zoom, strokeW);
             }
         }
         else if (elem.Type == VectorShapeType::Circle && !elem.Points.IsEmpty())
@@ -943,14 +935,14 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
                 for (int ri = rings; ri >= 1; --ri)
                 {
                     float t = TECast<float>(ri) / TECast<float>(rings);
-                    TEVector4 mix(fColVec.x + (endVec.x - fColVec.x) * t, fColVec.y + (endVec.y - fColVec.y) * t,
-                                  fColVec.z + (endVec.z - fColVec.z) * t, fColVec.w + (endVec.w - fColVec.w) * t);
-                    dl.AddCircleFilled(center, r * t, TimeGUI::ColorConvertFloat4ToU32(mix), 32);
+                    TEColor mix(fColVec.x + (endVec.x - fColVec.x) * t, fColVec.y + (endVec.y - fColVec.y) * t,
+                                fColVec.z + (endVec.z - fColVec.z) * t, fColVec.w + (endVec.w - fColVec.w) * t);
+                    dl.AddCircleFilled(center, r * t, mix);
                 }
             }
             else if (fColVec.w > 0.001f)
             {
-                dl.AddCircleFilled(center, r, fillCol, 32);
+                dl.AddCircleFilled(center, r, fillCol);
             }
             if (strokeW > 0.0f)
                 dl.AddCircle(center, r, strokeCol, 32, strokeW);
@@ -965,7 +957,7 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
             if (strokeW > 0.0f)
             {
                 TEVector2 triPts[4] = {p1, p2, p3, p1};
-                dl.AddPolyline(triPts, 4, strokeCol, 0, strokeW);
+                dl.AddPolyline(triPts, 4, strokeCol, strokeW, false);
             }
         }
         else if (elem.Type == VectorShapeType::Semicircle && !elem.Points.IsEmpty())
@@ -987,7 +979,7 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
             if (strokeW > 0.0f)
             {
                 arcPts.Add(center);
-                dl.AddPolyline(arcPts.GetData(), arcPts.Num(), strokeCol, 0, strokeW);
+                dl.AddPolyline(arcPts.GetData(), arcPts.Num(), strokeCol, strokeW, false);
             }
         }
         else if (elem.Type == VectorShapeType::Polygon || elem.Type == VectorShapeType::CurveArc ||
@@ -999,7 +991,7 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
             if (closed && fColVec.w > 0.001f && screenPts.Num() >= 3)
                 FillConcavePolygon(dl, screenPts, fillCol);
             if (strokeW > 0.0f && screenPts.Num() >= 2)
-                dl.AddPolyline(screenPts.GetData(), screenPts.Num(), strokeCol, closed ? 1 : 0, strokeW);
+                dl.AddPolyline(screenPts.GetData(), screenPts.Num(), strokeCol, strokeW, closed);
         }
     };
 
@@ -1026,13 +1018,13 @@ void SpriteMode::RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origi
             {
                 TEVector2 p1 = TEVector2(origin.x + (elem.Points[0].x * cellSize.x + pan.x) * zoom,
                                          origin.y + (elem.Points[0].y * cellSize.y + pan.y) * zoom);
-                dl.AddCircle(p1, 5.0f, SpriteGizmoHelper::ActiveBorderCol, 0, 2.0f);
+                dl.AddCircle(p1, 5.0f, SpriteGizmoHelper::ActiveBorderCol(), 16, 2.0f);
             }
         }
     }
 }
 
-void SpriteMode::RenderPixelGrid(TimeGUI::TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom,
+void SpriteMode::RenderPixelGrid(TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom,
                                  TEVector2 pan, int frameIndex)
 {
     int idx = (frameIndex >= 0) ? frameIndex : m_ActiveFrameIndex;
@@ -1061,7 +1053,7 @@ void SpriteMode::RenderPixelGrid(TimeGUI::TimeGUIDrawList dl, TEVector2 origin, 
                         TEVector2(origin.x + (x * pixelW + pan.x) * zoom, origin.y + (y * pixelH + pan.y) * zoom);
                     TEVector2 p2 = TEVector2(origin.x + ((x + 1) * pixelW + pan.x) * zoom,
                                              origin.y + ((y + 1) * pixelH + pan.y) * zoom);
-                    dl.AddRectFilled(p1, p2, TimeGUI::ColorConvertFloat4ToU32(col));
+                    dl.AddRectFilled(p1, p2, TEColor(col.x, col.y, col.z, col.w));
                 }
             }
         }

@@ -41,8 +41,8 @@ struct SkeletalIcons
 
 struct SkeletalGizmoHelper
 {
-    inline static constexpr unsigned int ActiveBorderCol = TIMEGUI_COL32(56, 189, 248, 255);
-    inline static constexpr unsigned int ActiveFillOverlay = TIMEGUI_COL32(56, 189, 248, 42);
+    inline static const TEColor ActiveBorderCol = TEColor::FromRGBA8(56, 189, 248, 255);
+    inline static const TEColor ActiveFillOverlay = TEColor::FromRGBA8(56, 189, 248, 42);
     inline static const TEVector4 ActiveTint = TEVector4(0.14f, 0.36f, 0.58f, 1.0f);
     inline static const TEVector4 AutoKeyActiveTint = TEVector4(0.68f, 0.16f, 0.18f, 1.0f);
     inline static const TEVector4 InactiveTint = TEVector4(0.0f, 0.0f, 0.0f, 0.0f);
@@ -50,15 +50,16 @@ struct SkeletalGizmoHelper
     static bool DrawHighlightIconButton(const TEString &label, const TEVector2 &size, bool isActive,
                                         const TEString &iconKey, const TEVector4 &activeTint = ActiveTint)
     {
-        bool clicked =
-            EditorUtils::ButtonWithIcon(label, iconKey, isActive ? activeTint : InactiveTint, size, 0xFFFFFFFF);
+        bool clicked = EditorUtils::ButtonWithIcon(label, iconKey, isActive ? activeTint : InactiveTint, size,
+                                                   TEColor::White());
         if (isActive)
         {
-            TEVector2 rMin = TimeGUI::GetItemRectMin();
-            TEVector2 rMax = TimeGUI::GetItemRectMax();
-            TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+            TEVector4 r = TimeGUI::GetItemRect();
+            TEVector2 rMin(r.x, r.y);
+            TEVector2 rMax(r.x + r.z, r.y + r.w);
+            TimeGUIDrawList dl = TimeGUI::GetDrawList();
             dl.AddRectFilled(rMin, rMax, ActiveFillOverlay, 4.0f);
-            dl.AddRect(rMin, rMax, ActiveBorderCol, 4.0f, 0, 1.8f);
+            dl.AddRect(rMin, rMax, ActiveBorderCol, 4.0f, 1.8f);
         }
         return clicked;
     }
@@ -119,7 +120,7 @@ struct SkeletalGizmoHelper
         return SkeletalGizmoAxis::None;
     }
 
-    static bool DrawAndHandleGizmo(TimeGUI::TimeGUIDrawList &dl, SkeletalGizmoState &state,
+    static bool DrawAndHandleGizmo(TimeGUIDrawList &dl, SkeletalGizmoState &state,
                                    const TEVector2 &screenCenter, const TEVector2 &mousePos, bool isLeftClicked,
                                    bool isLeftDown, bool isLeftReleased, bool shiftSnap,
                                    TEVector2 &outDeltaTranslateScreen, float &outDeltaAngleDeg,

@@ -5,7 +5,7 @@
 #include "ComponentRegistry.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "IK Chain 2D")
+TE_CLASS(Component, DisplayName = "IK Chain 2D", Category = "2D Rendering", IconKey = "SkeletalTools/IKConstraintIcon")
 class IKChain2DComponent
 {
 public:

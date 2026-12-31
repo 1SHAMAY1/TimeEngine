@@ -1,13 +1,41 @@
-#include "PCGAssetEditor.hpp"
+#include "PreRequisites.h"
 #include "AssetEditorRegistry.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
+#include "Editor/Traits/AssetEditorTraits.hpp"
+#include "Editor/Traits/DualViewTrait.hpp"
+#include "EngineTypes/TEMap.hpp"
+#include "PCGAsset.hpp"
 #include "TimeGUI.hpp"
-#include <stdio.h>
 
-TE_REGISTER_ASSET_EDITOR(PCGAssetEditor)
-TE_REGISTER_ASSET_EDITOR(PCGModuleAssetEditor)
-TE_REGISTER_ASSET_EDITOR(PCGParamCollectionAssetEditor)
+struct PCGTabState
+{
+    PCGAsset Asset;
+    bool HasGenerated = false;
+};
 
-TEString PCGAssetEditor::CreateDefaultTemplate(const TEString &assetName) const
+static TEMap<TEString, TERef<PCGTabState>> &GetPCGTabStates()
+{
+    static TEMap<TEString, TERef<PCGTabState>> s_States;
+    return s_States;
+}
+
+static TEMap<TEString, int32> &GetPCGModuleCategories()
+{
+    static TEMap<TEString, int32> s_Categories;
+    return s_Categories;
+}
+
+static PCGTabState &GetOrCreatePCGTabState(const TEString &assetPath)
+{
+    TEMap<TEString, TERef<PCGTabState>> &map = GetPCGTabStates();
+    if (TERef<PCGTabState> *found = map.Find(assetPath); found && *found)
+        return **found;
+    TERef<PCGTabState> st = CreateRef<PCGTabState>();
+    map[assetPath] = st;
+    return *st;
+}
+
+static TEString CreatePCGAssetDefaultTemplate(const TEString &assetName)
 {
     TEString tmpl = "PCGAsset: " + assetName + "\n";
     tmpl += "ModeId: OpenWorldChunk\n";
@@ -32,58 +60,62 @@ TEString PCGAssetEditor::CreateDefaultTemplate(const TEString &assetName) const
     return tmpl;
 }
 
-void PCGAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
+static void PCGOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState &state)
 {
-    (void)tab;
     (void)state;
+    PCGTabState &ps = GetOrCreatePCGTabState(tab.AssetPath);
 
-    PCGAssetConfig &m_PreviewCfg = m_Asset.GetConfig();
-    PCGExecutionResult &m_PreviewResult = m_Asset.GetResult();
+    PCGAssetConfig &m_PreviewCfg = ps.Asset.GetConfig();
+    PCGExecutionResult &m_PreviewResult = ps.Asset.GetResult();
 
-    if (!m_HasGenerated)
+    if (!ps.HasGenerated)
     {
-        m_Asset.Execute();
-        m_HasGenerated = true;
+        ps.Asset.Execute();
+        ps.HasGenerated = true;
     }
 
     // Studio Toolbar
+    TimeGUI::BeginRow(6.0f);
     if (TimeGUI::Button("Regenerate"))
     {
         PCGEngine::Execute(m_PreviewCfg, m_PreviewResult);
     }
-    TimeGUI::SameLine();
     if (TimeGUI::Button("Randomize Seed"))
     {
         m_PreviewCfg.Seed = PCGNoise::Hash(m_PreviewCfg.Seed, 7919u, 1337u);
         PCGEngine::Execute(m_PreviewCfg, m_PreviewResult);
     }
-    TimeGUI::SameLine();
     if (TimeGUI::Button("Clear"))
     {
         m_PreviewResult.Points.Clear();
         m_PreviewResult.Grid.Clear();
         m_PreviewResult.Rooms.Clear();
     }
+    TimeGUI::EndRow();
 
     TEString statsStr = "Points: " + TEString::FromInt(static_cast<int32>(m_PreviewResult.Points.GetCount())) +
                         "  |  Grid: " + TEString::FromInt(m_PreviewResult.Grid.GetWidth()) + "x" +
                         TEString::FromInt(m_PreviewResult.Grid.GetHeight()) +
                         "  |  Rooms: " + TEString::FromInt(static_cast<int32>(m_PreviewResult.Rooms.Size())) +
                         "  |  Seed: " + TEString::FromInt(static_cast<int32>(m_PreviewCfg.Seed));
-    TimeGUI::Text(statsStr.c_str());
+    TimeGUI::Text(statsStr);
 
     // Interactive 2D Preview Canvas
-    TEVector2 canvasPos = TimeGUI::GetCursorScreenPos();
-    TEVector2 avail = TimeGUI::GetContentRegionAvail();
+    TEVector2 avail = TimeGUI::GetAvailableRegion();
     float32 w = (avail.x > 64.0f) ? avail.x : 256.0f;
     float32 h = (avail.y > 64.0f) ? avail.y : 140.0f;
 
-    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    TEVector2 pMin = canvasPos;
-    TEVector2 pMax(canvasPos.x + w, canvasPos.y + h);
+    TimeGUI::InvisibleButton("##PCGPreviewCanvas", TEVector2(w, h));
+    TEVector4 canvasRect = TimeGUI::GetItemRect();
+    TEVector2 pMin(canvasRect.x, canvasRect.y);
+    TEVector2 pMax(canvasRect.x + canvasRect.z, canvasRect.y + canvasRect.w);
+    w = canvasRect.z > 1.0f ? canvasRect.z : w;
+    h = canvasRect.w > 1.0f ? canvasRect.w : h;
 
-    dl.AddRectFilled(pMin, pMax, 0xFF15181Fu, 4.0f);
-    dl.AddRect(pMin, pMax, 0xFF3A4252u, 4.0f, 1.0f);
+    TimeGUIDrawList dl = TimeGUI::GetDrawList();
+
+    dl.AddRectFilled(pMin, pMax, TEColor::FromRGBA8(0x1F, 0x18, 0x15, 0xFF), 4.0f);
+    dl.AddRect(pMin, pMax, TEColor::FromRGBA8(0x52, 0x42, 0x3A, 0xFF), 4.0f, 1.0f);
 
     // Draw Grid / Elevation / Auto-Tiles if present
     int32 gw = m_PreviewResult.Grid.GetWidth();
@@ -97,17 +129,18 @@ void PCGAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
             for (int32 x = 0; x < gw; ++x)
             {
                 const PCGCell &cell = m_PreviewResult.Grid.At(x, y);
-                uint32 col = 0xFF1E2430u;
+                TEColor col = TEColor::FromRGBA8(0x30, 0x24, 0x1E, 0xFF);
                 if (cell.TagFlags & PCGCellFlag_Stair)
-                    col = 0xFF42D4F4u;
+                    col = TEColor::FromRGBA8(0xF4, 0xD4, 0x42, 0xFF);
                 else if (cell.TagFlags & PCGCellFlag_Cliff)
-                    col = 0xFF5A4E46u;
+                    col = TEColor::FromRGBA8(0x46, 0x4E, 0x5A, 0xFF);
                 else if (cell.TagFlags & PCGCellFlag_OneWay)
-                    col = 0xFF3CB371u;
+                    col = TEColor::FromRGBA8(0x71, 0xB3, 0x3C, 0xFF);
                 else if (cell.TagFlags & PCGCellFlag_Liquid)
-                    col = 0xFF8B4A1Eu;
+                    col = TEColor::FromRGBA8(0x1E, 0x4A, 0x8B, 0xFF);
                 else if (cell.CellType != 0)
-                    col = (cell.Elevation >= 2) ? 0xFF6B8E55u : 0xFF3F6A42u;
+                    col = (cell.Elevation >= 2) ? TEColor::FromRGBA8(0x55, 0x8E, 0x6B, 0xFF)
+                                                : TEColor::FromRGBA8(0x42, 0x6A, 0x3F, 0xFF);
 
                 TEVector2 c0(pMin.x + static_cast<float32>(x) * cw, pMin.y + static_cast<float32>(y) * ch);
                 TEVector2 c1(c0.x + cw - 1.0f, c0.y + ch - 1.0f);
@@ -137,19 +170,19 @@ void PCGAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
         TEVector2 c = toScreen(rm.Center);
         float32 rw = (rm.Size.x / bw) * w * 0.5f;
         float32 rh = (rm.Size.y / bh) * h * 0.5f;
-        uint32 col = 0xCC4488CCu;
+        TEColor col = TEColor::FromRGBA8(0xCC, 0x88, 0x44, 0xCC);
         if (rm.Role == "Start")
-            col = 0xCC44CC66u;
+            col = TEColor::FromRGBA8(0x66, 0xCC, 0x44, 0xCC);
         else if (rm.Role == "Boss")
-            col = 0xCC4444DDu;
+            col = TEColor::FromRGBA8(0xDD, 0x44, 0x44, 0xCC);
         else if (rm.Role == "Treasure")
-            col = 0xCC33CCEEu;
+            col = TEColor::FromRGBA8(0xEE, 0xCC, 0x33, 0xCC);
 
         dl.AddRectFilled(TEVector2(c.x - rw, c.y - rh), TEVector2(c.x + rw, c.y + rh), col, 3.0f);
         if (rm.ConnectedToId >= 0 && static_cast<size_t>(rm.ConnectedToId) < m_PreviewResult.Rooms.Size())
         {
             TEVector2 prevC = toScreen(m_PreviewResult.Rooms[static_cast<size_t>(rm.ConnectedToId)].Center);
-            dl.AddLine(prevC, c, 0xFFDDDDDDu, 2.0f);
+            dl.AddLine(prevC, c, TEColor::FromRGBA8(0xDD, 0xDD, 0xDD, 0xFF), 2.0f);
         }
     }
 
@@ -158,29 +191,17 @@ void PCGAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
     for (size_t i = 0; i < pts.Size(); ++i)
     {
         TEVector2 sp = toScreen(pts[i].Position);
-        dl.AddCircleFilled(sp, 3.0f * pts[i].Scale, 0xFF7BE08Bu, 8);
-    }
-
-    TimeGUI::Dummy(TEVector2(w, h));
-}
-
-void PCGAssetEditor::OnDrawBottomRight(EditorTab &tab, DualViewTabState &state)
-{
-    DrawVariableContainer(tab, state);
-    TimeGUI::Separator();
-    if (TimeGUI::CollapsingHeader("PCG Generator Parameters"))
-    {
-        OnDrawInspector(tab, state);
+        dl.AddCircleFilled(sp, 3.0f * pts[i].Scale, TEColor::FromRGBA8(0x8B, 0xE0, 0x7B, 0xFF));
     }
 }
 
-void PCGAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &state)
+static void PCGOnDrawInspector(AssetEditorTabComponent &tab, DualViewTabState &state)
 {
-    (void)tab;
     (void)state;
+    PCGTabState &ps = GetOrCreatePCGTabState(tab.AssetPath);
 
-    PCGAssetConfig &m_PreviewCfg = m_Asset.GetConfig();
-    PCGExecutionResult &m_PreviewResult = m_Asset.GetResult();
+    PCGAssetConfig &m_PreviewCfg = ps.Asset.GetConfig();
+    PCGExecutionResult &m_PreviewResult = ps.Asset.GetResult();
 
     bool dirty = false;
     TEArray<TEString> modes = PCGModeRegistry::Get().GetRegisteredModes();
@@ -241,34 +262,108 @@ void PCGAssetEditor::OnDrawInspector(EditorTab &tab, DualViewTabState &state)
     }
 }
 
-TEString PCGModuleAssetEditor::CreateDefaultTemplate(const TEString &assetName) const
+static AssetEditorDescriptorComponent BuildPCGAssetEditorDesc()
 {
-    TEString tmpl = "PCGModule: " + assetName + "\n";
-    tmpl += "Description: Reusable TScript PCG filter/topology rule module\n";
-    tmpl += "---TSCRIPT---\n";
-    tmpl += "// Reusable PCGModule TScript\n";
-    tmpl += "on_apply(int seed) {\n";
-    tmpl += "    var val = PCGUtils.EvaluateNoise2D(0.0, 0.0, seed, 2);\n";
-    tmpl += "}\n";
-    return tmpl;
+    DualViewTraitConfig cfg;
+    cfg.AssetType = "PCGAsset";
+    cfg.Category = "PCG";
+    cfg.Description = "Procedural Content Generation asset (.teasset)";
+    cfg.HasPreview = true;
+    cfg.CreateDefaultTemplateFn = &CreatePCGAssetDefaultTemplate;
+    cfg.OnDrawPreviewFn = &PCGOnDrawPreview;
+    cfg.OnDrawInspectorFn = &PCGOnDrawInspector;
+
+    DualViewTraitConfig varCfg = cfg;
+    cfg.OnDrawBottomRightFn = [varCfg](AssetEditorTabComponent &tab, DualViewTabState &state)
+    {
+        DualViewTrait::DrawVariableContainer(tab, state, varCfg);
+        TimeGUI::Separator();
+        if (TimeGUI::CollapsingHeader("PCG Generator Parameters"))
+            PCGOnDrawInspector(tab, state);
+    };
+    cfg.OnGetStatusMetricsFn = [](AssetEditorTabComponent &tab, DualViewTabState &) -> TEArray<TEPair<TEString, TEString>>
+    {
+        TEArray<TEPair<TEString, TEString>> out;
+        TEMap<TEString, TERef<PCGTabState>> &map = GetPCGTabStates();
+        if (TERef<PCGTabState> *found = map.Find(tab.AssetPath); found && *found)
+        {
+            const PCGTabState &ps = **found;
+            out.Add(TEPair<TEString, TEString>("Seed", TEString::Format("%u", ps.Asset.GetConfig().Seed)));
+            out.Add(TEPair<TEString, TEString>("Points", TEString::FromInt(ps.Asset.GetPointCount())));
+        }
+        return out;
+    };
+
+    AssetEditorDescriptorComponent desc = DualViewTrait::BuildDescriptor(cfg);
+    desc.OnCloseTabFn = [](const TEString &assetPath)
+    {
+        DualViewTrait::CloseTab(assetPath);
+        GetPCGTabStates().Remove(assetPath);
+    };
+    return desc;
 }
 
-void PCGModuleAssetEditor::OnDrawBottomRight(EditorTab &tab, DualViewTabState &state)
+static AssetEditorDescriptorComponent BuildPCGModuleEditorDesc()
 {
-    TimeGUI::TextColored(TEColor(0.45f, 0.88f, 0.55f, 1.0f), "PCG Module");
-    const char *categories[] = {"Filter", "Topology", "Scatter", "Noise", "Biome"};
-    TimeGUI::SetNextItemWidth(160.0f);
-    TimeGUI::Combo("Category", &m_CategoryIdx, categories, 5);
-    TimeGUI::Separator();
-    DrawVariableContainer(tab, state);
+    DualViewTraitConfig cfg;
+    cfg.AssetType = "PCGModule";
+    cfg.Category = "PCG";
+    cfg.Description = "Reusable TScript PCG filter/topology rule module";
+    cfg.CreateDefaultTemplateFn = [](const TEString &assetName) -> TEString
+    {
+        TEString tmpl = "PCGModule: " + assetName + "\n";
+        tmpl += "Description: Reusable TScript PCG filter/topology rule module\n";
+        tmpl += "---TSCRIPT---\n";
+        tmpl += "// Reusable PCGModule TScript\n";
+        tmpl += "on_apply(int seed) {\n";
+        tmpl += "    var val = PCGUtils.EvaluateNoise2D(0.0, 0.0, seed, 2);\n";
+        tmpl += "}\n";
+        return tmpl;
+    };
+
+    DualViewTraitConfig varCfg = cfg;
+    cfg.OnDrawBottomRightFn = [varCfg](AssetEditorTabComponent &tab, DualViewTabState &state)
+    {
+        int32 &catIdx = GetPCGModuleCategories()[tab.AssetPath];
+        TimeGUI::TextColored(TEColor(0.45f, 0.88f, 0.55f, 1.0f), "PCG Module");
+        TEArray<TEString> categories = {"Filter", "Topology", "Scatter", "Noise", "Biome"};
+        TimeGUI::Combo("Category", &catIdx, categories);
+        TimeGUI::Separator();
+        DualViewTrait::DrawVariableContainer(tab, state, varCfg);
+    };
+
+    AssetEditorDescriptorComponent desc = DualViewTrait::BuildDescriptor(cfg);
+    desc.OnCloseTabFn = [](const TEString &assetPath)
+    {
+        DualViewTrait::CloseTab(assetPath);
+        GetPCGModuleCategories().Remove(assetPath);
+    };
+    return desc;
 }
 
-TEString PCGParamCollectionAssetEditor::CreateDefaultTemplate(const TEString &assetName) const
+static AssetEditorDescriptorComponent BuildPCGParamCollectionEditorDesc()
 {
-    TEString tmpl = "PCGParamCollection: " + assetName + "\n";
-    tmpl += "Param: GlobalSeed|1337.0000|0.0000|999999.0000\n";
-    tmpl += "Param: BiomeMoisture|0.5500|0.0000|1.0000\n";
-    tmpl += "Param: TreeDensity|0.6500|0.0000|1.0000\n";
-    tmpl += "Trigger: OnRegenerateWorld\n";
-    return tmpl;
+    DataAssetTraitConfig cfg;
+    cfg.AssetType = "PCGParamCollection";
+    cfg.Category = "PCG";
+    cfg.Description = "Shared global PCG parameters & triggers (.teasset)";
+    cfg.TypeFilter.KindFlags = TETypeFilter_Primitive;
+    cfg.TypeFilter.ContainerMask = TEContainerMask_Single;
+    cfg.TypeFilter.AllowedTypes = {"Float", "Int", "Bool", "String", "Vector2"};
+    cfg.CreateDefaultTemplateFn = [](const TEString &assetName) -> TEString
+    {
+        TEString tmpl = "PCGParamCollection: " + assetName + "\n";
+        tmpl += "Type: PCGParamCollection\n";
+        tmpl += "PropertyCount: 3\n";
+        tmpl += "Property: GlobalSeed|Int|Single|1337\n";
+        tmpl += "Property: BiomeMoisture|Float|Single|0.5500\n";
+        tmpl += "Property: TreeDensity|Float|Single|0.6500\n";
+        tmpl += "Trigger: OnRegenerateWorld\n";
+        return tmpl;
+    };
+    return DataAssetTrait::BuildDescriptor(cfg);
 }
+
+TE_REGISTER_ASSET_EDITOR_EXT(PCGAsset, BuildPCGAssetEditorDesc)
+TE_REGISTER_ASSET_EDITOR_EXT(PCGModule, BuildPCGModuleEditorDesc)
+TE_REGISTER_ASSET_EDITOR_EXT(PCGParamCollection, BuildPCGParamCollectionEditorDesc)

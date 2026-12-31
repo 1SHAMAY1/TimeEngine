@@ -113,10 +113,10 @@ public:
     {
         float w = max.x - min.x;
         float h = max.y - min.y;
-        dl.AddRectFilled(min, max, 0xFF181E28, 6.0f);
-        dl.AddRect(min, max, 0xFF54A0FF, 6.0f, 0, 1.5f);
+        dl.AddRectFilled(min, max, TEColor::FromRGBA8(40, 30, 24, 255), 6.0f);
+        dl.AddRect(min, max, TEColor::FromRGBA8(255, 160, 84, 255), 6.0f, 1.5f);
         dl.AddRectFilled(TEVector2(min.x + w * 0.2f, min.y + h * 0.25f),
-                         TEVector2(max.x - w * 0.2f, max.y - h * 0.35f), 0xFF2B3F5C, 4.0f);
+                         TEVector2(max.x - w * 0.2f, max.y - h * 0.35f), TEColor::FromRGBA8(92, 63, 43, 255), 4.0f);
     }
 };
 

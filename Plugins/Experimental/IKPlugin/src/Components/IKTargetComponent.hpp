@@ -4,7 +4,7 @@
 #include "ComponentRegistry.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "IK Target 2D")
+TE_CLASS(Component, DisplayName = "IK Target 2D", Category = "2D Rendering", IconKey = "SkeletalTools/SocketIcon")
 class IKTarget2DComponent
 {
 public:

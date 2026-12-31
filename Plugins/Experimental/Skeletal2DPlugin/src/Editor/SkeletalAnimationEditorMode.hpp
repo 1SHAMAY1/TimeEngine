@@ -2,30 +2,32 @@
 
 #include "../Assets/SkeletalDataAsset.hpp"
 #include "../Core/SkeletalPoseEvaluator.hpp"
-#include "EditorMode.hpp"
+#include "Editor/ECS/EditorComponents.hpp"
 #include "PreRequisites.h"
 #include "SkeletalEditorTypes.hpp"
 #include "SkeletalGizmoHelper.hpp"
 #include "TimeGUI.hpp"
 
-class SkeletalAnimationEditorMode : public EditorMode
+class SkeletalAnimationEditorMode
 {
 public:
     SkeletalAnimationEditorMode();
-    virtual ~SkeletalAnimationEditorMode() override = default;
+    ~SkeletalAnimationEditorMode() = default;
 
-    virtual void OnEnter() override;
-    virtual void OnUpdate(float dt) override;
-    virtual void OnTimeGUIRender() override;
-    virtual void OnExit() override;
-    virtual bool OnShortcut(const TEString &shortcutId) override;
+    static EditorModeComponent BuildDescriptor();
 
-    virtual bool ShouldHideStandardPanels() const override { return true; }
-    virtual bool WantsFullscreenWorkspace() const override { return true; }
+    void OnEnter();
+    void OnUpdate(float dt);
+    void OnTimeGUIRender();
+    void OnExit();
+    bool OnShortcut(const TEString &shortcutId);
 
-    virtual TEString GetName() const override { return "Skeletal Rig"; }
-    virtual TEString GetWorkspaceWindowName() const override { return "Skeletal Rig Studio"; }
-    virtual TEString GetIcon() const override
+    bool ShouldHideStandardPanels() const { return true; }
+    bool WantsFullscreenWorkspace() const { return true; }
+
+    TEString GetName() const { return "Skeletal Rig"; }
+    TEString GetWorkspaceWindowName() const { return "Skeletal Rig Studio"; }
+    TEString GetIcon() const
     {
         return "Plugins/Experimental/Skeletal2DPlugin/Resources/Icons/PluginIcon.png";
     }
@@ -80,14 +82,14 @@ private:
     float GetMinZoomForCanvas(const TEVector2 &canvasSize) const;
 
     // Canvas Rendering Helpers
-    void RenderStage(TimeGUI::TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, const TEVector2 &canvasSize);
-    void RenderAttachments(TimeGUI::TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy,
+    void RenderStage(TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, const TEVector2 &canvasSize);
+    void RenderAttachments(TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy,
                            const TEVector2 &canvasOrigin);
-    void RenderBones(TimeGUI::TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
-    void RenderIKConstraints(TimeGUI::TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy,
+    void RenderBones(TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
+    void RenderIKConstraints(TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy,
                              const TEVector2 &canvasOrigin);
-    void RenderSockets(TimeGUI::TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
-    void HandleCanvasGizmo(TimeGUI::TimeGUIDrawList &dl, BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin,
+    void RenderSockets(TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
+    void HandleCanvasGizmo(TimeGUIDrawList &dl, BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin,
                            const TEVector2 &mousePos, bool hovered);
 
     // Coordinate Conversion & Picking

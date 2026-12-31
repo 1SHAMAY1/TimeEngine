@@ -1,9 +1,27 @@
 #include "TScriptSubmode.hpp"
+#include "TScriptInterpreter.hpp"
 #include "Utils/TEFileSystem.hpp"
 
 TScriptSubmode::TScriptSubmode()
 {
     m_CodeEditor.SetLanguage(ECodeLanguage::TScript);
+    m_CodeEditor.SetValidationDebounceSeconds(0.35f);
+    m_CodeEditor.OnTextChanged = [this](const TEString &) { m_Dirty = true; };
+    m_CodeEditor.OnValidateRequested = [this](const TEString &) { CompileAndEvaluate(); };
+    m_CodeEditor.OnBreakpointToggled = [](int line, bool enabled)
+    { TScriptInterpreter::SetGlobalBreakpoint("SpriteTScript", line, enabled); };
+    m_CodeEditor.OnLineClicked = [this](int line)
+    {
+        const auto &diags = m_CodeEditor.GetDiagnostics();
+        for (size_t i = 0; i < diags.Num(); ++i)
+        {
+            if (diags[i].Line == line)
+            {
+                m_ShowDiagnostics = true;
+                break;
+            }
+        }
+    };
     PopulateReflectedCompletions();
     RefreshTemplates();
     if (!m_Templates.IsEmpty())
@@ -59,37 +77,40 @@ void TScriptSubmode::OnUpdate(float dt, SpriteMode * /*mode*/)
 
 void TScriptSubmode::OnTimeGUIRender(SpriteEditorLayer * /*layer*/, SpriteMode * /*mode*/)
 {
-    const float availW = TimeGUI::GetContentRegionAvail().x;
+    const float availW = TimeGUI::GetAvailableRegion().x;
     const float leftW = Max(260.0f, availW * 0.57f);
 
-    TimeGUI::BeginChild("##TScriptLeftCol", TEVector2(leftW, 0), true);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::BeginPanel("##TScriptLeftCol", TEVector2(leftW, 0.0f), true);
     DrawToolbar();
     TimeGUI::Separator();
 
     const float logH = m_ShowDiagnostics ? 130.0f : 26.0f;
-    const float editorH = Max(120.0f, TimeGUI::GetContentRegionAvail().y - logH - 6.0f);
-    TimeGUI::BeginChild("##TScriptEditorPane", TEVector2(0, editorH), false);
+    const float editorH = Max(120.0f, TimeGUI::GetAvailableRegion().y - logH - 6.0f);
+    TimeGUI::BeginPanel("##TScriptEditorPane", TEVector2(0.0f, editorH), false);
     m_CodeEditor.DrawSelf();
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
 
     DrawDiagnosticsPane(logH);
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
 
-    TimeGUI::SameLine();
-
-    TimeGUI::BeginChild("##TScriptRightCol", TEVector2(0, 0), true);
+    TimeGUI::BeginPanel("##TScriptRightCol", TEVector2(0.0f, 0.0f), true);
     DrawPreviewPane();
     TimeGUI::Separator();
     DrawTimelineStrip();
     TimeGUI::Separator();
     DrawVariablesPane();
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
+    TimeGUI::EndRow();
 }
 
 void TScriptSubmode::OnExit(SpriteMode * /*mode*/) {}
 
 bool TScriptSubmode::OnShortcut(const TEString &shortcutId, SpriteMode * /*mode*/)
 {
+    if (m_CodeEditor.IsFocused() && m_CodeEditor.OnShortcut(shortcutId))
+        return true;
+
     if (shortcutId == "Sprite.CompileTScript")
     {
         CompileAndEvaluate();
@@ -172,66 +193,80 @@ void TScriptSubmode::LoadTemplateByIndex(int32 idx)
     }
 }
 
+static ButtonConfig MakeTScriptSemanticButton(const TEColor &tint, const TEVector2 &size)
+{
+    const UITheme theme = TimeGUI::GetTheme();
+    ButtonConfig cfg;
+    cfg.Width = UIDimension::Px(size.x);
+    cfg.Height = UIDimension::Px(size.y);
+    cfg.NormalBg = TEColor(tint.r * 0.24f + theme.WidgetBase.r * 0.76f, tint.g * 0.24f + theme.WidgetBase.g * 0.76f,
+                           tint.b * 0.24f + theme.WidgetBase.b * 0.76f, 0.96f);
+    cfg.HoveredBg = TEColor(tint.r * 0.40f + theme.WidgetHover.r * 0.60f, tint.g * 0.40f + theme.WidgetHover.g * 0.60f,
+                            tint.b * 0.40f + theme.WidgetHover.b * 0.60f, 1.0f);
+    cfg.ActiveBg = TEColor(tint.r * 0.56f + theme.WidgetActive.r * 0.44f, tint.g * 0.56f + theme.WidgetActive.g * 0.44f,
+                           tint.b * 0.56f + theme.WidgetActive.b * 0.44f, 1.0f);
+    cfg.TextColor = TEColor::White();
+    return cfg;
+}
+
 void TScriptSubmode::DrawToolbar()
 {
-    if (TimeGUI::Button("Compile", TEVector2(76, 26)))
+    const UITheme theme = TimeGUI::GetTheme();
+    TimeGUI::BeginRow(6.0f);
+    if (TimeGUI::Button("Compile", MakeTScriptSemanticButton(theme.Accent, TEVector2(76.0f, 26.0f))))
         CompileAndEvaluate();
-    TimeGUI::SameLine();
 
-    TimeGUI::SetNextItemWidth(190.0f);
-    if (TimeGUI::BeginCombo("##TScriptTemplate",
-                            (m_ActiveTemplateIdx >= 0 && m_ActiveTemplateIdx < TECast<int32>(m_Templates.Num()))
-                                ? m_Templates[TECast<size_t>(m_ActiveTemplateIdx)].DisplayName.c_str()
-                                : "Templates..."))
-    {
-        for (int32 i = 0; i < TECast<int32>(m_Templates.Num()); ++i)
-        {
-            bool sel = (i == m_ActiveTemplateIdx);
-            if (TimeGUI::Selectable(m_Templates[TECast<size_t>(i)].DisplayName.c_str(), sel))
-                LoadTemplateByIndex(i);
-        }
-        TimeGUI::EndCombo();
-    }
-    TimeGUI::SameLine();
+    TEArray<TEString> templateNames;
+    for (int32 i = 0; i < TECast<int32>(m_Templates.Num()); ++i)
+        templateNames.Add(m_Templates[TECast<size_t>(i)].DisplayName);
+
+    int32 selectedIdx = m_ActiveTemplateIdx;
+    if (!templateNames.IsEmpty() && TimeGUI::Combo("##TScriptTemplate", &selectedIdx, templateNames))
+        LoadTemplateByIndex(selectedIdx);
+
     TimeGUI::Checkbox("9-Slice", &m_ShowNineSlice);
-    TimeGUI::SameLine();
     if (TimeGUI::Checkbox("Sheet", &m_ShowFullSheet))
         m_Dirty = true;
+    TimeGUI::EndRow();
 }
 
 void TScriptSubmode::DrawDiagnosticsPane(float height)
 {
-    TimeGUI::BeginChild("##TScriptDiagPane", TEVector2(0, height), true);
+    TimeGUI::BeginPanel("##TScriptDiagPane", TEVector2(0.0f, height), true);
     if (TimeGUI::Selectable(m_ShowDiagnostics ? "v Output / Diagnostics" : "> Output / Diagnostics"))
         m_ShowDiagnostics = !m_ShowDiagnostics;
 
     if (m_ShowDiagnostics)
     {
+        const UITheme theme = TimeGUI::GetTheme();
         const auto &errs = m_Host.GetErrors();
         if (errs.IsEmpty())
         {
-            TimeGUI::TextColored(TEVector4(0.35f, 0.90f, 0.50f, 1.0f),
+            TimeGUI::TextColored(theme.Success,
                                  m_Host.IsValid() ? "Compiled cleanly (0 errors)." : "Not compiled yet.");
         }
         else
         {
             for (size_t i = 0; i < errs.Num(); ++i)
-                TimeGUI::TextColored(TEVector4(1.0f, 0.42f, 0.42f, 1.0f), "%s", errs[i].c_str());
+                TimeGUI::TextColored(theme.Error, errs[i]);
         }
     }
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
 }
 
 void TScriptSubmode::DrawPreviewPane()
 {
-    const float previewH = Max(160.0f, TimeGUI::GetContentRegionAvail().y * 0.46f);
-    TimeGUI::BeginChild("##TScriptPreviewPane", TEVector2(0, previewH), true);
-    TEVector2 pos = TimeGUI::GetCursorScreenPos();
-    TEVector2 size = TimeGUI::GetContentRegionAvail();
+    const float previewH = Max(160.0f, TimeGUI::GetAvailableRegion().y * 0.46f);
+    TimeGUI::BeginPanel("##TScriptPreviewPane", TEVector2(0.0f, previewH), true);
+    TEVector2 avail = TimeGUI::GetAvailableRegion();
+    TimeGUI::InvisibleButton("##TScriptPreviewCanvas", TEVector2(Max(1.0f, avail.x), Max(1.0f, avail.y)));
+    TEVector4 rect = TimeGUI::GetItemRect();
+    TEVector2 pos(rect.x, rect.y);
+    TEVector2 size(Max(1.0f, rect.z), Max(1.0f, rect.w));
 
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    dl.PushClipRect(pos, TEVector2(pos.x + size.x, pos.y + size.y), true);
-    dl.AddRectFilled(pos, TEVector2(pos.x + size.x, pos.y + size.y), TIMEGUI_COL32(20, 20, 26, 255));
+    TimeGUIDrawList dl = TimeGUI::GetDrawList();
+    dl.PushClipRect(pos, TEVector2(pos.x + size.x, pos.y + size.y));
+    dl.AddRectFilled(pos, TEVector2(pos.x + size.x, pos.y + size.y), TEColor::FromRGBA8(20, 20, 26, 255));
 
     const int32 bufW = Max(1, m_Host.GetBufferWidth());
     const int32 bufH = Max(1, m_Host.GetBufferHeight());
@@ -249,7 +284,7 @@ void TScriptSubmode::DrawPreviewPane()
             const bool even = ((TECast<int32>(x / chk) + TECast<int32>(y / chk)) % 2) == 0;
             dl.AddRectFilled(TEVector2(origin.x + x, origin.y + y),
                              TEVector2(origin.x + Min(x + chk, drawW), origin.y + Min(y + chk, drawH)),
-                             even ? TIMEGUI_COL32(34, 34, 42, 255) : TIMEGUI_COL32(46, 46, 56, 255));
+                             even ? TEColor::FromRGBA8(34, 34, 42, 255) : TEColor::FromRGBA8(46, 46, 56, 255));
         }
     }
 
@@ -268,24 +303,21 @@ void TScriptSubmode::DrawPreviewPane()
                 if (c.w <= 0.005f)
                     continue;
                 const float rx = origin.x + TECast<float>(px) * scale;
-                const unsigned int col32 = TIMEGUI_COL32(
-                    TECast<int32>(Clamp(c.x, 0.0f, 1.0f) * 255.0f + 0.5f),
-                    TECast<int32>(Clamp(c.y, 0.0f, 1.0f) * 255.0f + 0.5f),
-                    TECast<int32>(Clamp(c.z, 0.0f, 1.0f) * 255.0f + 0.5f),
-                    TECast<int32>(Clamp(c.w, 0.0f, 1.0f) * 255.0f + 0.5f));
-                dl.AddRectFilled(TEVector2(rx, ry), TEVector2(rx + scale, ry + scale), col32);
+                const TEColor col(Clamp(c.x, 0.0f, 1.0f), Clamp(c.y, 0.0f, 1.0f),
+                                  Clamp(c.z, 0.0f, 1.0f), Clamp(c.w, 0.0f, 1.0f));
+                dl.AddRectFilled(TEVector2(rx, ry), TEVector2(rx + scale, ry + scale), col);
             }
         }
     }
     else if (TERef<Texture2D> tex = m_Host.GetOrUploadTexture())
     {
-        dl.AddImage((void *)tex->GetRendererID(), origin, TEVector2(origin.x + drawW, origin.y + drawH));
+        dl.AddImage(tex->GetRendererID(), origin, TEVector2(origin.x + drawW, origin.y + drawH));
     }
 
     if (m_ShowNineSlice && !m_ShowFullSheet)
     {
         const SpriteNineSliceMargins m = m_Host.GetNineSlice();
-        const unsigned int sliceCol = TIMEGUI_COL32(250, 204, 21, 180);
+        const TEColor sliceCol = TEColor::FromRGBA8(250, 204, 21, 180);
         if (m.Left > 0)
         {
             float x = origin.x + TECast<float>(m.Left) * scale;
@@ -308,40 +340,37 @@ void TScriptSubmode::DrawPreviewPane()
         }
     }
 
-    dl.AddRect(origin, TEVector2(origin.x + drawW, origin.y + drawH), TIMEGUI_COL32(90, 96, 118, 255), 0.0f, 0, 1.0f);
+    dl.AddRect(origin, TEVector2(origin.x + drawW, origin.y + drawH), TEColor::FromRGBA8(90, 96, 118, 255), 0.0f, 1.0f);
     dl.PopClipRect();
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
 }
 
 void TScriptSubmode::DrawTimelineStrip()
 {
-    if (TimeGUI::Button(m_Playing ? "Pause" : "Play", TEVector2(56, 24)))
+    const UITheme theme = TimeGUI::GetTheme();
+    TimeGUI::BeginRow(6.0f);
+    if (TimeGUI::Button(m_Playing ? "Pause" : "Play",
+                        MakeTScriptSemanticButton(m_Playing ? theme.Warning : theme.Success, TEVector2(56.0f, 24.0f))))
         m_Playing = !m_Playing;
-    TimeGUI::SameLine();
     TimeGUI::Checkbox("Loop", &m_Loop);
-    TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(120.0f);
     int32 maxFrame = Max(0, m_Host.GetTotalFrames() - 1);
     if (TimeGUI::SliderInt("Frame", &m_CurrentFrame, 0, maxFrame))
         m_Dirty = true;
+    TimeGUI::EndRow();
 }
 
 void TScriptSubmode::DrawVariablesPane()
 {
-    TimeGUI::TextColored(TEVector4(0.45f, 0.82f, 1.0f, 1.0f), "VARIABLES");
+    TimeGUI::TextColored(TEColor(0.45f, 0.82f, 1.0f, 1.0f), "VARIABLES");
 
-    TimeGUI::SetNextItemWidth(100.0f);
+    TimeGUI::BeginRow(4.0f);
     TimeGUI::InputText("##NewVarName", m_NewVarName);
-    TimeGUI::SameLine();
-    const char *types[] = {"float", "int", "bool", "String", "Color", "Vector2"};
-    TimeGUI::SetNextItemWidth(76.0f);
-    TimeGUI::Combo("##NewVarType", &m_NewVarTypeIdx, types, 6);
-    TimeGUI::SameLine();
-    const char *containers[] = {"Single", "Array", "Set", "Map"};
-    TimeGUI::SetNextItemWidth(72.0f);
-    TimeGUI::Combo("##NewVarCont", &m_NewVarContIdx, containers, 4);
-    TimeGUI::SameLine();
-    if (TimeGUI::Button("+ Add", TEVector2(54, 22)) && !m_NewVarName.IsEmpty())
+    TEArray<TEString> types = {"float", "int", "bool", "String", "Color", "Vector2"};
+    TimeGUI::Combo("##NewVarType", &m_NewVarTypeIdx, types);
+    TEArray<TEString> containers = {"Single", "Array", "Set", "Map"};
+    TimeGUI::Combo("##NewVarCont", &m_NewVarContIdx, containers);
+    if (TimeGUI::Button("+ Add", MakeTScriptSemanticButton(TimeGUI::GetTheme().Success, TEVector2(54.0f, 22.0f))) &&
+        !m_NewVarName.IsEmpty())
     {
         SpriteTScriptVariable v;
         v.Name = m_NewVarName;
@@ -357,9 +386,10 @@ void TScriptSubmode::DrawVariablesPane()
         PopulateReflectedCompletions();
         m_Dirty = true;
     }
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
-    TimeGUI::BeginChild("##TScriptVarsScroll", TEVector2(0, 0), false);
+    TimeGUI::BeginPanel("##TScriptVarsScroll", TEVector2(0.0f, 0.0f), false);
     auto &vars = m_Host.GetVariables();
     for (int32 i = 0; i < TECast<int32>(vars.Num()); ++i)
     {
@@ -368,17 +398,21 @@ void TScriptSubmode::DrawVariablesPane()
         bool changed = false;
         if (v.TypeName == "Color")
         {
-            changed = TimeGUI::ColorEdit4(v.Name.c_str(), (float *)&v.Value.vec4Val, TimeGUIColorEditFlags_AlphaBar);
+            TEColor col(v.Value.vec4Val.x, v.Value.vec4Val.y, v.Value.vec4Val.z, v.Value.vec4Val.w);
+            if (TimeGUI::ColorEdit4(v.Name, col))
+            {
+                v.Value.vec4Val = TEVector4(col.r, col.g, col.b, col.a);
+                changed = true;
+            }
         }
         else if (v.TypeName == "bool")
         {
-            changed = TimeGUI::Checkbox(v.Name.c_str(), &v.Value.boolVal);
+            changed = TimeGUI::Checkbox(v.Name, &v.Value.boolVal);
         }
         else if (v.TypeName == "int")
         {
             int32 iv = TECast<int32>(v.Value.numberVal);
-            TimeGUI::SetNextItemWidth(140.0f);
-            if (TimeGUI::DragInt(v.Name.c_str(), &iv, 1.0f))
+            if (TimeGUI::DragInt(v.Name, &iv, 1.0f))
             {
                 v.Value.numberVal = TECast<double>(iv);
                 changed = true;
@@ -386,14 +420,17 @@ void TScriptSubmode::DrawVariablesPane()
         }
         else if (v.TypeName == "String")
         {
-            TimeGUI::SetNextItemWidth(140.0f);
-            changed = TimeGUI::InputText(v.Name.c_str(), v.Value.stringVal);
+            TEString buf = v.Value.AsString();
+            if (TimeGUI::InputText(v.Name, buf))
+            {
+                v.Value.SetString(TEMove(buf));
+                changed = true;
+            }
         }
         else
         {
             float fv = TECast<float>(v.Value.numberVal);
-            TimeGUI::SetNextItemWidth(140.0f);
-            if (TimeGUI::DragFloat(v.Name.c_str(), &fv, 0.1f))
+            if (TimeGUI::DragFloat(v.Name, &fv, 0.1f))
             {
                 v.Value.numberVal = TECast<double>(fv);
                 changed = true;
@@ -407,5 +444,5 @@ void TScriptSubmode::DrawVariablesPane()
         }
         TimeGUI::PopID();
     }
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
 }

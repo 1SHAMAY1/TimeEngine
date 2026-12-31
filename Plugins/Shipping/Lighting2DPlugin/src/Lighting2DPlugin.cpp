@@ -56,16 +56,16 @@ void Lighting2DPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, 
     float h = max.y - min.y;
     TEVector2 c = TEVector2(min.x + w * 0.5f, min.y + h * 0.5f);
 
-    unsigned int bgCol = 0xFF1A1D2B;
-    unsigned int borderCol = 0xFFF1C40F;
+    TEColor bgCol = TEColor::FromRGBA8(43, 29, 26, 255);
+    TEColor borderCol = TEColor::FromRGBA8(15, 196, 241, 255);
     dl.AddRectFilled(min, max, bgCol, 6.0f);
-    dl.AddRect(min, max, borderCol, 6.0f, 0, 1.0f);
+    dl.AddRect(min, max, borderCol, 6.0f, 1.0f);
 
     // Radial attenuation glow disks
-    dl.AddCircleFilled(c, 18.0f, 0x22F39C12);
-    dl.AddCircleFilled(c, 12.0f, 0x44F1C40F);
-    dl.AddCircleFilled(c, 6.0f, 0x88FFEAA7);
-    dl.AddCircleFilled(c, 3.0f, 0xFFFFFFFF);
+    dl.AddCircleFilled(c, 18.0f, TEColor::FromRGBA8(18, 156, 243, 34));
+    dl.AddCircleFilled(c, 12.0f, TEColor::FromRGBA8(15, 196, 241, 68));
+    dl.AddCircleFilled(c, 6.0f, TEColor::FromRGBA8(167, 234, 255, 136));
+    dl.AddCircleFilled(c, 3.0f, TEColor::FromRGBA8(255, 255, 255, 255));
 
     // Radiating light rays
     const float rayDistMin = 9.0f;
@@ -77,7 +77,7 @@ void Lighting2DPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, 
         float sinA = Sin(ang);
         TEVector2 r1(c.x + cosA * rayDistMin, c.y + sinA * rayDistMin);
         TEVector2 r2(c.x + cosA * rayDistMax, c.y + sinA * rayDistMax);
-        dl.AddLine(r1, r2, 0xCCF9CA24, 1.5f);
+        dl.AddLine(r1, r2, TEColor::FromRGBA8(36, 202, 249, 204), 1.5f);
     }
 }
 

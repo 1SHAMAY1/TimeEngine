@@ -9,7 +9,7 @@
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 
-SpriteExportLayer::SpriteExportLayer(SpriteMode *mode) : Layer("SpriteExportLayer"), m_SpriteMode(mode) {}
+SpriteExportLayer::SpriteExportLayer(SpriteMode *mode) : m_SpriteMode(mode) {}
 
 void SpriteExportLayer::OnAttach() {}
 
@@ -36,7 +36,7 @@ void SpriteExportLayer::OnUpdate(Timestep ts)
 
     float dt = ts.GetSeconds();
     if (dt <= 0.0f || dt > 0.1f)
-        dt = TimeGUI::GetIO().DeltaTime;
+        dt = TimeGUI::GetDeltaTime();
 
     // Advance live playback timer for spritesheet animation preview
     if (m_AnimPlaying && m_AnimFPS > 0)
@@ -126,6 +126,12 @@ void SpriteExportLayer::Close()
     m_ActiveDragHandle = -1;
 }
 
+void SpriteExportLayer::SetActiveTab(SpriteExportTab tab)
+{
+    m_ActiveTab = tab;
+    TimeGUI::SetTabBarActiveIndex("##SpriteExportTabs", tab == SpriteExportTab::Spritesheet ? 1 : 0);
+}
+
 void SpriteExportLayer::GetEffectiveGridDimensions(int &outW, int &outH) const
 {
     outW = 32;
@@ -162,28 +168,21 @@ void SpriteExportLayer::OnTimeGUIRender()
     if (!m_IsOpen || !m_SpriteMode)
         return;
 
-    TimeGUI::OpenPopup("Sprite Export Suite##ModalDialog");
-    TEVector2 center = TimeGUI::GetMainViewport().Pos;
-    TEVector2 size = TimeGUI::GetMainViewport().Size;
-    float modalW = Min(1200.0f, size.x - 30.0f);
-    float modalH = Min(820.0f, size.y - 30.0f);
-    TimeGUI::SetNextWindowPos(TEVector2(center.x + (size.x - modalW) * 0.5f, center.y + (size.y - modalH) * 0.5f));
-    TimeGUI::SetNextWindowSize(TEVector2(modalW, modalH));
+    TEVector2 size = TimeGUI::GetDisplaySize();
+    float modalW = Min(1200.0f, size.x - 40.0f);
+    float modalH = Min(680.0f, size.y - 40.0f);
 
-    if (TimeGUI::BeginPopupModal("Sprite Export Suite##ModalDialog", &m_IsOpen,
-                                 TimeGUIWindowFlags_NoResize | TimeGUIWindowFlags_NoScrollbar |
-                                     TimeGUIWindowFlags_NoScrollWithMouse))
+    if (TimeGUI::BeginModal("Sprite Export Suite", &m_IsOpen, TEVector2(modalW, modalH)))
     {
-        TimeGUI::TextColored(TEVector4(0.35f, 0.75f, 1.0f, 1.0f), "Sprite Export");
+        TimeGUI::TextColored(TEColor(0.35f, 0.75f, 1.0f, 1.0f), "Sprite Export");
         TimeGUI::Separator();
-        TimeGUI::Spacing();
+        TimeGUI::Spacer(6.0f);
 
-        // Main Content Region inside Child to prevent any footer collision
-        float contentHeight = modalH - 120.0f;
-        if (TimeGUI::BeginChild("##SpriteExportContent", TEVector2(0.0f, contentHeight), false,
-                                TimeGUIWindowFlags_NoScrollbar | TimeGUIWindowFlags_NoScrollWithMouse))
+        // Main Content Region inside Panel to prevent any footer collision
+        float contentHeight = Max(240.0f, modalH - 190.0f);
+        if (TimeGUI::BeginPanel("##SpriteExportContent", TEVector2(0.0f, contentHeight), false))
         {
-            if (TimeGUI::BeginTabBar("##SpriteExportTabs", TimeGUITabBarFlags_None))
+            if (TimeGUI::BeginTabBar("##SpriteExportTabs"))
             {
                 if (TimeGUI::BeginTabItem("Single Frame Export"))
                 {
@@ -201,22 +200,18 @@ void SpriteExportLayer::OnTimeGUIRender()
 
                 TimeGUI::EndTabBar();
             }
-            TimeGUI::EndChild();
+            TimeGUI::EndPanel();
         }
 
         // Dedicated Bottom Modal Action Footer
         TimeGUI::Separator();
-        TimeGUI::Spacing();
+        TimeGUI::Spacer(6.0f);
 
+        TimeGUI::BeginRow(12.0f);
         if (TimeGUI::Button("Cancel", TEVector2(110.0f, 28.0f)))
         {
             Close();
         }
-
-        TimeGUI::SameLine(modalW - 175.0f);
-        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.12f, 0.58f, 0.28f, 1.0f));
-        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.18f, 0.72f, 0.35f, 1.0f));
-        TimeGUI::PushStyleColor(TimeGUICol_ButtonActive, TEVector4(0.08f, 0.45f, 0.20f, 1.0f));
 
         const char *exportBtnLabel = (m_ActiveTab == SpriteExportTab::SingleFrame) ? "EXPORT FRAME" : "EXPORT SHEET";
         if (TimeGUI::Button(exportBtnLabel, TEVector2(150.0f, 28.0f)))
@@ -228,10 +223,9 @@ void SpriteExportLayer::OnTimeGUIRender()
 
             Close();
         }
+        TimeGUI::EndRow();
 
-        TimeGUI::PopStyleColor(3);
-
-        TimeGUI::EndPopup();
+        TimeGUI::EndModal();
     }
 }
 
@@ -244,7 +238,7 @@ void SpriteExportLayer::DrawSingleFramePipeline()
                                                                : (int)m_SpriteMode->m_PixelFrames.size();
     if (frameCount <= 0)
     {
-        TimeGUI::TextColored(TEVector4(1.0f, 0.4f, 0.4f, 1.0f), "No frames available for export.");
+        TimeGUI::TextColored(TEColor(1.0f, 0.4f, 0.4f, 1.0f), "No frames available for export.");
         return;
     }
 
@@ -253,158 +247,157 @@ void SpriteExportLayer::DrawSingleFramePipeline()
     if (m_SingleFrameIndex >= frameCount)
         m_SingleFrameIndex = frameCount - 1;
 
-    if (TimeGUI::BeginTable("##SingleFrameLayout", 2, TimeGUITableFlags_None))
+    TimeGUI::BeginRow(10.0f);
+
+    // Column 1: Interactive Crop & Zoom Preview Box
+    TimeGUI::BeginPanel("##SinglePreviewCol", TEVector2(480.0f, 0.0f), false);
+    TimeGUI::TextColored(TEColor(0.9f, 0.9f, 0.3f, 1.0f), "Interactive Frame Preview");
+    TimeGUI::Separator();
+
+    // Frame Selector
+    TimeGUI::Text(TEString::Format("Active Frame: %d / %d", m_SingleFrameIndex + 1, frameCount));
+    TimeGUI::BeginRow(4.0f);
+    TimeGUI::SliderInt("##SingleFrameSlider", &m_SingleFrameIndex, 0, frameCount - 1);
+    if (TimeGUI::Button("<##PrevFrame", TEVector2(32.0f, 22.0f)))
     {
-        TimeGUI::TableSetupColumn("PreviewCol", TimeGUITableColumnFlags_WidthFixed, 480.0f);
-        TimeGUI::TableSetupColumn("SettingsCol", TimeGUITableColumnFlags_WidthStretch, 1.0f);
-
-        // Column 1: Interactive Crop & Zoom Preview Box
-        TimeGUI::TableNextColumn();
-        TimeGUI::TextColored(TEVector4(0.9f, 0.9f, 0.3f, 1.0f), "Interactive Frame Preview");
-        TimeGUI::Separator();
-
-        // Frame Selector
-        TimeGUI::Text("Active Frame: %d / %d", m_SingleFrameIndex + 1, frameCount);
-        TimeGUI::SetNextItemWidth(340.0f);
-        TimeGUI::SliderInt("##SingleFrameSlider", &m_SingleFrameIndex, 0, frameCount - 1, "Frame %d");
-
-        TimeGUI::SameLine();
-        if (TimeGUI::Button("<##PrevFrame", TEVector2(32.0f, 22.0f)))
-        {
-            if (m_SingleFrameIndex > 0)
-                m_SingleFrameIndex--;
-        }
-        TimeGUI::SameLine();
-        if (TimeGUI::Button(">##NextFrame", TEVector2(32.0f, 22.0f)))
-        {
-            if (m_SingleFrameIndex < frameCount - 1)
-                m_SingleFrameIndex++;
-        }
-
-        // Preview Canvas Viewport
-        TEVector2 previewBoxSize = TEVector2(460.0f, 400.0f);
-        TEVector2 previewScreenPos = TimeGUI::GetCursorScreenPos();
-        DrawSingleFramePreview(previewScreenPos, previewBoxSize);
-        TimeGUI::Dummy(previewBoxSize);
-
-        // Pan / Zoom Controls
-        TimeGUI::Spacing();
-        TimeGUI::Text("Zoom: %.2fx", m_SinglePreviewZoom);
-        TimeGUI::SameLine();
-        TimeGUI::SetNextItemWidth(160.0f);
-        TimeGUI::SliderFloat("##SingleZoomSlider", &m_SinglePreviewZoom, 0.2f, 8.0f, "%.2fx");
-        TimeGUI::SameLine();
-        if (TimeGUI::Button("Reset View##SingleReset", TEVector2(85.0f, 22.0f)))
-        {
-            m_SinglePreviewZoom = 1.0f;
-            m_SinglePreviewPan = TEVector2(0.0f, 0.0f);
-        }
-        TimeGUI::TextDisabled("(Right/Middle Drag: Pan | Wheel: Zoom | Left: Adjust Crop)");
-
-        // Column 2: Export Configuration & Crop Controls
-        TimeGUI::TableNextColumn();
-        TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "Single Frame Configuration");
-        TimeGUI::Separator();
-
-        // Destination Path
-        TimeGUI::Text("Destination Path:");
-        TimeGUI::SetNextItemWidth(360.0f);
-        TimeGUI::InputText("##SingleExportPath", m_ExportPath);
-        TimeGUI::SameLine();
-        if (TimeGUI::Button("Browse...##SingleBrowse", TEVector2(75.0f, 22.0f)))
-        {
-            TEString path = PlatformUtils::SaveFile("PNG Image (*.png)\0*.png\0");
-            if (!path.empty())
-            {
-                if (path.length() >= 4 && path.substr(path.length() - 4) != ".png")
-                    path += ".png";
-                m_ExportPath = path;
-            }
-        }
-
-        TimeGUI::Spacing();
-        TimeGUI::Checkbox("Preserve Clean Alpha Transparency", &m_ExportTransparent);
-        if (!m_ExportTransparent)
-        {
-            TimeGUI::Text("Matte Background Color:");
-            TimeGUI::ColorEdit4("##SingleBgColor", &m_BackgroundColor.x, TimeGUIColorEditFlags_NoAlpha);
-        }
-
-        TimeGUI::Spacing();
-        TimeGUI::Text("Pixel Scaling Factor:");
-        TimeGUI::RadioButton("1x (Native)", &m_ScaleMultiplier, 1);
-        TimeGUI::SameLine();
-        TimeGUI::RadioButton("2x", &m_ScaleMultiplier, 2);
-        TimeGUI::SameLine();
-        TimeGUI::RadioButton("4x", &m_ScaleMultiplier, 4);
-        TimeGUI::SameLine();
-        TimeGUI::RadioButton("8x", &m_ScaleMultiplier, 8);
-
-        TimeGUI::Spacing();
-        TimeGUI::Separator();
-        TimeGUI::TextColored(TEVector4(1.0f, 0.8f, 0.4f, 1.0f), "Bounding Crop Region");
-
-        TimeGUI::Checkbox("Enable Interactive Crop", &m_EnableCrop);
-
-        int origW = 32, origH = 32;
-        GetEffectiveGridDimensions(origW, origH);
-
-        if (m_EnableCrop)
-        {
-            TimeGUI::BeginChild("##CropControlsBox", TEVector2(0.0f, 140.0f), true);
-
-            TimeGUI::SetNextItemWidth(100.0f);
-            if (TimeGUI::DragInt("Crop X", &m_CropX, 1.0f, 0, origW - 1))
-                m_CropX = Clamp(m_CropX, 0, origW - 1);
-
-            TimeGUI::SameLine(180.0f);
-            TimeGUI::SetNextItemWidth(100.0f);
-            if (TimeGUI::DragInt("Crop Y", &m_CropY, 1.0f, 0, origH - 1))
-                m_CropY = Clamp(m_CropY, 0, origH - 1);
-
-            TimeGUI::SetNextItemWidth(100.0f);
-            if (TimeGUI::DragInt("Width##CropW", &m_CropW, 1.0f, 1, origW - m_CropX))
-                m_CropW = Clamp(m_CropW, 1, origW - m_CropX);
-
-            TimeGUI::SameLine(180.0f);
-            TimeGUI::SetNextItemWidth(100.0f);
-            if (TimeGUI::DragInt("Height##CropH", &m_CropH, 1.0f, 1, origH - m_CropY))
-                m_CropH = Clamp(m_CropH, 1, origH - m_CropY);
-
-            if (TimeGUI::Button("Reset Crop to Full Frame", TEVector2(180.0f, 22.0f)))
-            {
-                ResetCropToFull();
-            }
-
-            TimeGUI::EndChild();
-        }
-        else
-        {
-            TimeGUI::TextDisabled("Whole Frame Mode (%d x %d px)", origW, origH);
-        }
-
-        // Final Export Summary
-        int outW = (m_EnableCrop ? m_CropW : origW) * m_ScaleMultiplier;
-        int outH = (m_EnableCrop ? m_CropH : origH) * m_ScaleMultiplier;
-        TimeGUI::Spacing();
-        TimeGUI::TextColored(TEVector4(0.2f, 0.9f, 0.4f, 1.0f), "Final Output Image: %d x %d px (%s)", outW, outH,
-                             m_ExportTransparent ? "RGBA 32-bit" : "RGB 24-bit");
-
-        TimeGUI::EndTable();
+        if (m_SingleFrameIndex > 0)
+            m_SingleFrameIndex--;
     }
+    if (TimeGUI::Button(">##NextFrame", TEVector2(32.0f, 22.0f)))
+    {
+        if (m_SingleFrameIndex < frameCount - 1)
+            m_SingleFrameIndex++;
+    }
+    TimeGUI::EndRow();
+
+    // Preview Canvas Viewport
+    TEVector2 previewBoxSize = TEVector2(460.0f, 320.0f);
+    TimeGUI::InvisibleButton("##SinglePreviewCanvas", previewBoxSize);
+    TEVector4 pr = TimeGUI::GetItemRect();
+    DrawSingleFramePreview(TEVector2(pr.x, pr.y), TEVector2(pr.z > 1.0f ? pr.z : previewBoxSize.x,
+                                                            pr.w > 1.0f ? pr.w : previewBoxSize.y));
+
+    // Pan / Zoom Controls
+    TimeGUI::Spacer(6.0f);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::Text(TEString::Format("Zoom: %.2fx", m_SinglePreviewZoom));
+    TimeGUI::SliderFloat("##SingleZoomSlider", &m_SinglePreviewZoom, 0.2f, 8.0f, UIDimension::Px(240.0f));
+    if (TimeGUI::Button("Reset View##SingleReset", TEVector2(92.0f, 22.0f)))
+    {
+        m_SinglePreviewZoom = 1.0f;
+        m_SinglePreviewPan = TEVector2(0.0f, 0.0f);
+    }
+    TimeGUI::EndRow();
+    TimeGUI::TextMuted("(Right/Middle Drag: Pan | Wheel: Zoom | Left: Adjust Crop)");
+    TimeGUI::EndPanel();
+
+    // Column 2: Export Configuration & Crop Controls
+    TimeGUI::BeginPanel("##SingleSettingsCol", TEVector2(0.0f, 0.0f), false);
+    TimeGUI::TextColored(TEColor(0.4f, 0.8f, 1.0f, 1.0f), "Single Frame Configuration");
+    TimeGUI::Separator();
+
+    // Destination Path
+    TimeGUI::Text("Destination Path:");
+    TimeGUI::BeginRow(6.0f);
+    const float singlePathW = Max(200.0f, TimeGUI::GetAvailableRegion().x - 98.0f);
+    TimeGUI::InputText("##SingleExportPath", m_ExportPath, UIDimension::Px(singlePathW));
+    if (TimeGUI::Button("Browse...##SingleBrowse", TEVector2(86.0f, 24.0f)))
+    {
+        TEString path = PlatformUtils::SaveFile("PNG Image (*.png)\0*.png\0");
+        if (!path.empty())
+        {
+            if (path.length() >= 4 && path.substr(path.length() - 4) != ".png")
+                path += ".png";
+            m_ExportPath = path;
+        }
+    }
+    TimeGUI::EndRow();
+
+    TimeGUI::Spacer(6.0f);
+    TimeGUI::Checkbox("Preserve Clean Alpha Transparency", &m_ExportTransparent);
+    if (!m_ExportTransparent)
+    {
+        TimeGUI::Text("Matte Background Color:");
+        TEColor bg(m_BackgroundColor.x, m_BackgroundColor.y, m_BackgroundColor.z, 1.0f);
+        if (TimeGUI::ColorEdit4("##SingleBgColor", bg))
+            m_BackgroundColor = TEVector4(bg.r, bg.g, bg.b, 1.0f);
+    }
+
+    TimeGUI::Spacer(6.0f);
+    TimeGUI::Text("Pixel Scaling Factor:");
+    TimeGUI::BeginRow(8.0f);
+    if (TimeGUI::RadioButton("1x (Native)", m_ScaleMultiplier == 1))
+        m_ScaleMultiplier = 1;
+    if (TimeGUI::RadioButton("2x", m_ScaleMultiplier == 2))
+        m_ScaleMultiplier = 2;
+    if (TimeGUI::RadioButton("4x", m_ScaleMultiplier == 4))
+        m_ScaleMultiplier = 4;
+    if (TimeGUI::RadioButton("8x", m_ScaleMultiplier == 8))
+        m_ScaleMultiplier = 8;
+    TimeGUI::EndRow();
+
+    TimeGUI::Spacer(6.0f);
+    TimeGUI::Separator();
+    TimeGUI::TextColored(TEColor(1.0f, 0.8f, 0.4f, 1.0f), "Bounding Crop Region");
+
+    TimeGUI::Checkbox("Enable Interactive Crop", &m_EnableCrop);
+
+    int origW = 32, origH = 32;
+    GetEffectiveGridDimensions(origW, origH);
+
+    if (m_EnableCrop)
+    {
+        TimeGUI::BeginPanel("##CropControlsBox", TEVector2(0.0f, 140.0f), true);
+
+        TimeGUI::BeginRow(6.0f);
+        if (TimeGUI::DragInt("Crop X", &m_CropX, 1.0f, 0, origW - 1))
+            m_CropX = Clamp(m_CropX, 0, origW - 1);
+        if (TimeGUI::DragInt("Crop Y", &m_CropY, 1.0f, 0, origH - 1))
+            m_CropY = Clamp(m_CropY, 0, origH - 1);
+        TimeGUI::EndRow();
+
+        TimeGUI::BeginRow(6.0f);
+        if (TimeGUI::DragInt("Width##CropW", &m_CropW, 1.0f, 1, origW - m_CropX))
+            m_CropW = Clamp(m_CropW, 1, origW - m_CropX);
+        if (TimeGUI::DragInt("Height##CropH", &m_CropH, 1.0f, 1, origH - m_CropY))
+            m_CropH = Clamp(m_CropH, 1, origH - m_CropY);
+        TimeGUI::EndRow();
+
+        if (TimeGUI::Button("Reset Crop to Full Frame", TEVector2(180.0f, 22.0f)))
+        {
+            ResetCropToFull();
+        }
+
+        TimeGUI::EndPanel();
+    }
+    else
+    {
+        TimeGUI::TextMuted(TEString::Format("Whole Frame Mode (%d x %d px)", origW, origH));
+    }
+
+    // Final Export Summary
+    int outW = (m_EnableCrop ? m_CropW : origW) * m_ScaleMultiplier;
+    int outH = (m_EnableCrop ? m_CropH : origH) * m_ScaleMultiplier;
+    TimeGUI::Spacer(6.0f);
+    TimeGUI::TextColored(TEColor(0.2f, 0.9f, 0.4f, 1.0f),
+                         TEString::Format("Final Output Image: %d x %d px (%s)", outW, outH,
+                                          m_ExportTransparent ? "RGBA 32-bit" : "RGB 24-bit"));
+
+    TimeGUI::EndPanel();
+    TimeGUI::EndRow();
 }
 
 void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, const TEVector2 &previewSize)
 {
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    TimeGUIDrawList dl = TimeGUI::GetDrawList();
 
     // 1. Background Box & Clip Rect
     dl.AddRectFilled(previewPos, TEVector2(previewPos.x + previewSize.x, previewPos.y + previewSize.y),
-                     TIMEGUI_COL32(18, 18, 22, 255), 4.0f);
+                     TEColor::FromRGBA8(18, 18, 22, 255), 4.0f);
     dl.AddRect(previewPos, TEVector2(previewPos.x + previewSize.x, previewPos.y + previewSize.y),
-               TIMEGUI_COL32(45, 45, 55, 255), 4.0f);
+               TEColor::FromRGBA8(45, 45, 55, 255), 4.0f);
 
-    dl.PushClipRect(previewPos, TEVector2(previewPos.x + previewSize.x, previewPos.y + previewSize.y), true);
+    dl.PushClipRect(previewPos, TEVector2(previewPos.x + previewSize.x, previewPos.y + previewSize.y));
 
     int gridW = 32, gridH = 32;
     GetEffectiveGridDimensions(gridW, gridH);
@@ -423,7 +416,7 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
     else
     {
         dl.AddRectFilled(origin, TEVector2(origin.x + gridW * cellDim, origin.y + gridH * cellDim),
-                         TimeGUI::ColorConvertFloat4ToU32(m_BackgroundColor));
+                         TEColor(m_BackgroundColor.x, m_BackgroundColor.y, m_BackgroundColor.z, m_BackgroundColor.w));
     }
 
     // 3. Render composited frame pixels, vector shapes, or TScript single-texture output
@@ -435,7 +428,7 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
             host.EvaluateFrame(m_SingleFrameIndex, TECast<float>(m_SingleFrameIndex) / Max(1.0f, host.GetFPS()), false);
             if (TERef<Texture2D> tex = host.GetOrUploadTexture())
             {
-                dl.AddImage((void *)tex->GetRendererID(), origin,
+                dl.AddImage(tex->GetRendererID(), origin,
                             TEVector2(origin.x + gridW * cellDim, origin.y + gridH * cellDim));
             }
         }
@@ -464,7 +457,7 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
                         col.w *= layer.Opacity;
                         TEVector2 p1 = TEVector2(origin.x + x * cellDim, origin.y + y * cellDim);
                         TEVector2 p2 = TEVector2(origin.x + (x + 1) * cellDim, origin.y + (y + 1) * cellDim);
-                        dl.AddRectFilled(p1, p2, TimeGUI::ColorConvertFloat4ToU32(col));
+                        dl.AddRectFilled(p1, p2, TEColor(col.x, col.y, col.z, col.w));
                     }
                 }
             }
@@ -473,7 +466,7 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
 
     // 4. Outer Sprite Frame Border
     dl.AddRect(origin, TEVector2(origin.x + gridW * cellDim, origin.y + gridH * cellDim),
-               TIMEGUI_COL32(90, 90, 110, 255), 0.0f, 0, 1.5f);
+               TEColor::FromRGBA8(90, 90, 110, 255), 0.0f, 1.5f);
 
     // 5. Interactive Crop Region Overlay
     if (m_EnableCrop)
@@ -493,21 +486,21 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
 
         // Top band
         if (cropP1.y > frameP1.y)
-            dl.AddRectFilled(frameP1, TEVector2(frameP2.x, cropP1.y), TIMEGUI_COL32(0, 0, 0, 150));
+            dl.AddRectFilled(frameP1, TEVector2(frameP2.x, cropP1.y), TEColor::FromRGBA8(0, 0, 0, 150));
         // Bottom band
         if (cropP2.y < frameP2.y)
-            dl.AddRectFilled(TEVector2(frameP1.x, cropP2.y), frameP2, TIMEGUI_COL32(0, 0, 0, 150));
+            dl.AddRectFilled(TEVector2(frameP1.x, cropP2.y), frameP2, TEColor::FromRGBA8(0, 0, 0, 150));
         // Left band
         if (cropP1.x > frameP1.x)
             dl.AddRectFilled(TEVector2(frameP1.x, cropP1.y), TEVector2(cropP1.x, cropP2.y),
-                             TIMEGUI_COL32(0, 0, 0, 150));
+                             TEColor::FromRGBA8(0, 0, 0, 150));
         // Right band
         if (cropP2.x < frameP2.x)
             dl.AddRectFilled(TEVector2(cropP2.x, cropP1.y), TEVector2(frameP2.x, cropP2.y),
-                             TIMEGUI_COL32(0, 0, 0, 150));
+                             TEColor::FromRGBA8(0, 0, 0, 150));
 
         // Crop Bounding Box Outline
-        dl.AddRect(cropP1, cropP2, TIMEGUI_COL32(0, 220, 255, 255), 0.0f, 0, 2.0f);
+        dl.AddRect(cropP1, cropP2, TEColor::FromRGBA8(0, 220, 255, 255), 0.0f, 2.0f);
 
         // Corner & Edge Handles
         float handleSize = 7.0f;
@@ -515,10 +508,10 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
         {
             dl.AddRectFilled(TEVector2(center.x - handleSize * 0.5f, center.y - handleSize * 0.5f),
                              TEVector2(center.x + handleSize * 0.5f, center.y + handleSize * 0.5f),
-                             TIMEGUI_COL32(255, 255, 255, 255), 1.0f);
+                             TEColor::FromRGBA8(255, 255, 255, 255), 1.0f);
             dl.AddRect(TEVector2(center.x - handleSize * 0.5f, center.y - handleSize * 0.5f),
                        TEVector2(center.x + handleSize * 0.5f, center.y + handleSize * 0.5f),
-                       TIMEGUI_COL32(0, 150, 220, 255), 1.0f, 0, 1.5f);
+                       TEColor::FromRGBA8(0, 150, 220, 255), 1.0f, 1.5f);
         };
 
         drawHandle(cropP1);                                            // TL (1)
@@ -532,7 +525,7 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
 
         // Text Dimensions overlay
         TEString dimText = TEString::Format("%d x %d", m_CropW, m_CropH);
-        dl.AddText(TEVector2(cropP1.x + 4.0f, cropP1.y + 4.0f), TIMEGUI_COL32(0, 230, 255, 255), dimText);
+        dl.AddText(TEVector2(cropP1.x + 4.0f, cropP1.y + 4.0f), dimText, TEColor::FromRGBA8(0, 230, 255, 255));
     }
 
     dl.PopClipRect();
@@ -545,14 +538,15 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
     if (isHovered)
     {
         // Pan with Right / Middle Click
-        if (TimeGUI::IsMouseDragging(TimeGUIMouseButton_Right) || TimeGUI::IsMouseDragging(TimeGUIMouseButton_Middle))
+        if (TimeGUI::IsMouseDown(1) || TimeGUI::IsMouseDown(2))
         {
-            m_SinglePreviewPan.x += TimeGUI::GetIO().MouseDelta.x;
-            m_SinglePreviewPan.y += TimeGUI::GetIO().MouseDelta.y;
+            TEVector2 delta = TimeGUI::GetMouseDelta();
+            m_SinglePreviewPan.x += delta.x;
+            m_SinglePreviewPan.y += delta.y;
         }
 
         // Zoom with Mouse Wheel
-        float wheel = TimeGUI::GetIO().MouseWheel;
+        float wheel = TimeGUI::GetMouseWheel();
         if (wheel != 0.0f)
         {
             m_SinglePreviewZoom = Clamp(m_SinglePreviewZoom + wheel * 0.15f, 0.2f, 10.0f);
@@ -588,20 +582,8 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
             else if (mousePos.x > cropP1.x && mousePos.x < cropP2.x && mousePos.y > cropP1.y && mousePos.y < cropP2.y)
                 hoveredHandle = 0; // Interior Move
 
-            // Mouse Cursor Feedback
-            if (hoveredHandle == 1 || hoveredHandle == 4)
-                TimeGUI::SetMouseCursor(TimeGUIMouseCursor_ResizeNWSE);
-            else if (hoveredHandle == 2 || hoveredHandle == 3)
-                TimeGUI::SetMouseCursor(TimeGUIMouseCursor_ResizeNESW);
-            else if (hoveredHandle == 5 || hoveredHandle == 6)
-                TimeGUI::SetMouseCursor(TimeGUIMouseCursor_ResizeEW);
-            else if (hoveredHandle == 7 || hoveredHandle == 8)
-                TimeGUI::SetMouseCursor(TimeGUIMouseCursor_ResizeNS);
-            else if (hoveredHandle == 0)
-                TimeGUI::SetMouseCursor(TimeGUIMouseCursor_ResizeAll);
-
             // Handle Click Initiation
-            if (TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left) && hoveredHandle >= 0)
+            if (TimeGUI::IsMouseClicked(0) && hoveredHandle >= 0)
             {
                 m_ActiveDragHandle = hoveredHandle;
                 m_CropDragMouseStart = mousePos;
@@ -616,7 +598,7 @@ void SpriteExportLayer::DrawSingleFramePreview(const TEVector2 &previewPos, cons
     // Active Drag Processing
     if (m_ActiveDragHandle >= 0)
     {
-        if (TimeGUI::IsMouseDown(TimeGUIMouseButton_Left))
+        if (TimeGUI::IsMouseDown(0))
         {
             int dx = (int)(mousePos.x - m_CropDragMouseStart.x >= 0
                                ? (mousePos.x - m_CropDragMouseStart.x) / cellDim + 0.5f
@@ -695,180 +677,182 @@ void SpriteExportLayer::DrawSpritesheetPipeline()
                                                                : (int)m_SpriteMode->m_PixelFrames.size();
     if (frameCount <= 0)
     {
-        TimeGUI::TextColored(TEVector4(1.0f, 0.4f, 0.4f, 1.0f), "No frames available for spritesheet export.");
+        TimeGUI::TextColored(TEColor(1.0f, 0.4f, 0.4f, 1.0f), "No frames available for spritesheet export.");
         return;
     }
 
     int gridW = 32, gridH = 32;
     GetEffectiveGridDimensions(gridW, gridH);
 
-    if (TimeGUI::BeginTable("##SpritesheetLayout", 2, TimeGUITableFlags_None))
+    TimeGUI::BeginRow(10.0f);
+
+    // Column 1: Live Playback & Spritesheet Preview
+    TimeGUI::BeginPanel("##SheetPreviewCol", TEVector2(480.0f, 0.0f), false);
+    TimeGUI::BeginRow(8.0f);
+    TimeGUI::TextColored(TEColor(0.9f, 0.9f, 0.3f, 1.0f), "Live Preview");
+    if (TimeGUI::RadioButton("Animated##AnimTab", !m_ShowFullSheetPreview))
+        m_ShowFullSheetPreview = false;
+    if (TimeGUI::RadioButton("Sheet Grid##GridTab", m_ShowFullSheetPreview))
+        m_ShowFullSheetPreview = true;
+    TimeGUI::EndRow();
+    TimeGUI::Separator();
+
+    // Animation Controls
+    if (!m_ShowFullSheetPreview)
     {
-        TimeGUI::TableSetupColumn("SheetPreviewCol", TimeGUITableColumnFlags_WidthFixed, 480.0f);
-        TimeGUI::TableSetupColumn("SheetSettingsCol", TimeGUITableColumnFlags_WidthStretch, 1.0f);
-
-        // Column 1: Live Playback & Spritesheet Preview
-        TimeGUI::TableNextColumn();
-        TimeGUI::TextColored(TEVector4(0.9f, 0.9f, 0.3f, 1.0f), "Live Preview");
-        TimeGUI::SameLine(220.0f);
-        TimeGUI::RadioButton("Animated##AnimTab", (int *)&m_ShowFullSheetPreview, 0);
-        TimeGUI::SameLine();
-        TimeGUI::RadioButton("Sheet Grid##GridTab", (int *)&m_ShowFullSheetPreview, 1);
-        TimeGUI::Separator();
-
-        // Animation Controls
-        if (!m_ShowFullSheetPreview)
+        TimeGUI::BeginRow(6.0f);
+        TimeGUI::Text(TEString::Format("Playing Frame: %d / %d", m_AnimFrameIndex + 1, frameCount));
+        if (TimeGUI::Button(m_AnimPlaying ? "Pause##PlayPause" : "Play##PlayPause", TEVector2(60.0f, 22.0f)))
         {
-            TimeGUI::Text("Playing Frame: %d / %d", m_AnimFrameIndex + 1, frameCount);
-            TimeGUI::SameLine(200.0f);
-            if (TimeGUI::Button(m_AnimPlaying ? "Pause##PlayPause" : "Play##PlayPause", TEVector2(60.0f, 22.0f)))
-            {
-                m_AnimPlaying = !m_AnimPlaying;
-            }
-            TimeGUI::SameLine();
-            if (TimeGUI::Button("<##StepPrev", TEVector2(28.0f, 22.0f)))
-            {
-                m_AnimPlaying = false;
-                m_AnimFrameIndex = (m_AnimFrameIndex - 1 + frameCount) % frameCount;
-            }
-            TimeGUI::SameLine();
-            if (TimeGUI::Button(">##StepNext", TEVector2(28.0f, 22.0f)))
-            {
-                m_AnimPlaying = false;
-                m_AnimFrameIndex = (m_AnimFrameIndex + 1) % frameCount;
-            }
-            TimeGUI::SameLine();
-            TimeGUI::Checkbox("Loop", &m_AnimLoop);
-
-            TimeGUI::SetNextItemWidth(180.0f);
-            TimeGUI::SliderInt("Playback FPS", &m_AnimFPS, 1, 60, "%d fps");
+            m_AnimPlaying = !m_AnimPlaying;
         }
-        else
+        if (TimeGUI::Button("<##StepPrev", TEVector2(28.0f, 22.0f)))
         {
-            TimeGUI::Text("Full Grid Layout Preview (Total Frames: %d)", frameCount);
-            TimeGUI::TextDisabled("(Right/Middle Drag: Pan | Wheel: Zoom)");
+            m_AnimPlaying = false;
+            m_AnimFrameIndex = (m_AnimFrameIndex - 1 + frameCount) % frameCount;
         }
-
-        // Preview Box Viewport
-        TEVector2 previewBoxSize = TEVector2(460.0f, 380.0f);
-        TEVector2 previewScreenPos = TimeGUI::GetCursorScreenPos();
-        DrawSpritesheetPreview(previewScreenPos, previewBoxSize);
-        TimeGUI::Dummy(previewBoxSize);
-
-        // Zoom / Pan Footer for Sheet View
-        if (m_ShowFullSheetPreview)
+        if (TimeGUI::Button(">##StepNext", TEVector2(28.0f, 22.0f)))
         {
-            TimeGUI::Spacing();
-            TimeGUI::Text("Zoom: %.2fx", m_SheetPreviewZoom);
-            TimeGUI::SameLine();
-            TimeGUI::SetNextItemWidth(140.0f);
-            TimeGUI::SliderFloat("##SheetZoomSlider", &m_SheetPreviewZoom, 0.2f, 6.0f, "%.2fx");
-            TimeGUI::SameLine();
-            if (TimeGUI::Button("Reset View##SheetReset", TEVector2(85.0f, 22.0f)))
-            {
-                m_SheetPreviewZoom = 1.0f;
-                m_SheetPreviewPan = TEVector2(0.0f, 0.0f);
-            }
+            m_AnimPlaying = false;
+            m_AnimFrameIndex = (m_AnimFrameIndex + 1) % frameCount;
         }
+        TimeGUI::Checkbox("Loop", &m_AnimLoop);
+        TimeGUI::EndRow();
 
-        // Column 2: Spritesheet Grid Configuration & Metadata
-        TimeGUI::TableNextColumn();
-        TimeGUI::TextColored(TEVector4(0.4f, 0.8f, 1.0f, 1.0f), "Spritesheet Grid Configuration");
-        TimeGUI::Separator();
-
-        // Destination Path
-        TimeGUI::Text("Destination Texture PNG:");
-        TimeGUI::SetNextItemWidth(360.0f);
-        TimeGUI::InputText("##SheetExportPath", m_ExportPath);
-        TimeGUI::SameLine();
-        if (TimeGUI::Button("Browse...##SheetBrowse", TEVector2(75.0f, 22.0f)))
-        {
-            TEString path = PlatformUtils::SaveFile("PNG Image (*.png)\0*.png\0");
-            if (!path.empty())
-            {
-                if (path.length() >= 4 && path.substr(path.length() - 4) != ".png")
-                    path += ".png";
-                m_ExportPath = path;
-            }
-        }
-
-        TimeGUI::Spacing();
-        TimeGUI::Checkbox("Preserve Clean Alpha Transparency##Sheet", &m_ExportTransparent);
-        if (!m_ExportTransparent)
-        {
-            TimeGUI::Text("Matte Background Color:");
-            TimeGUI::ColorEdit4("##SheetBgColor", &m_BackgroundColor.x, TimeGUIColorEditFlags_NoAlpha);
-        }
-
-        TimeGUI::Checkbox("Generate 2D Normal Map (_normal.png)", &m_GenerateNormalMap);
-        if (m_SpriteMode && m_SpriteMode->m_ActiveSubmodeIndex == 1)
-        {
-            TimeGUI::Checkbox("Export Selected Group Only", &m_ExportSelectedGroupOnly);
-            TimeGUI::Checkbox("Cull / Trim Empty Borders", &m_TrimTransparent);
-            if (TimeGUI::IsItemHovered())
-                TimeGUI::SetTooltip("Trim fully transparent outer pixels to shrink PNG/spritesheet size.");
-            if (m_TrimTransparent)
-            {
-                TimeGUI::SetNextItemWidth(120.0f);
-                TimeGUI::SliderInt("Trim Padding", &m_TrimPadding, 0, 4, "%d px");
-            }
-        }
-
-        TimeGUI::Spacing();
-        TimeGUI::Text("Pixel Scaling Multiplier:");
-        TimeGUI::RadioButton("1x##SheetScale", &m_ScaleMultiplier, 1);
-        TimeGUI::SameLine();
-        TimeGUI::RadioButton("2x##SheetScale", &m_ScaleMultiplier, 2);
-        TimeGUI::SameLine();
-        TimeGUI::RadioButton("4x##SheetScale", &m_ScaleMultiplier, 4);
-        TimeGUI::SameLine();
-        TimeGUI::RadioButton("8x##SheetScale", &m_ScaleMultiplier, 8);
-
-        TimeGUI::Spacing();
-        TimeGUI::Separator();
-        TimeGUI::TextColored(TEVector4(1.0f, 0.8f, 0.4f, 1.0f), "Grid Layout Parameters");
-
-        TimeGUI::SetNextItemWidth(120.0f);
-        if (TimeGUI::InputInt("Columns##SheetCols", &m_SheetCols))
-        {
-            if (m_SheetCols < 1)
-                m_SheetCols = 1;
-        }
-
-        m_SheetRows = (frameCount + m_SheetCols - 1) / m_SheetCols;
-        TimeGUI::SameLine(180.0f);
-        TimeGUI::Text("Rows: %d", m_SheetRows);
-
-        TimeGUI::SetNextItemWidth(120.0f);
-        TimeGUI::DragInt("Padding (px)##SheetPad", &m_SheetPadding, 1.0f, 0, 64);
-        TimeGUI::SameLine(180.0f);
-        TimeGUI::SetNextItemWidth(120.0f);
-        TimeGUI::DragInt("Spacing (px)##SheetSpace", &m_SheetSpacing, 1.0f, 0, 64);
-
-        int cellW = gridW * m_ScaleMultiplier;
-        int cellH = gridH * m_ScaleMultiplier;
-        int totalSheetW = m_SheetPadding * 2 + m_SheetCols * cellW + (m_SheetCols - 1) * m_SheetSpacing;
-        int totalSheetH = m_SheetPadding * 2 + m_SheetRows * cellH + (m_SheetRows - 1) * m_SheetSpacing;
-
-        TimeGUI::Spacing();
-        TimeGUI::TextColored(TEVector4(0.2f, 0.9f, 0.4f, 1.0f), "Resulting Sheet: %d x %d px (%d Cols x %d Rows)",
-                             totalSheetW, totalSheetH, m_SheetCols, m_SheetRows);
-
-        TimeGUI::EndTable();
+        TimeGUI::SliderInt("Playback FPS", &m_AnimFPS, 1, 60);
     }
+    else
+    {
+        TimeGUI::Text(TEString::Format("Full Grid Layout Preview (Total Frames: %d)", frameCount));
+        TimeGUI::TextMuted("(Right/Middle Drag: Pan | Wheel: Zoom)");
+    }
+
+    // Preview Box Viewport
+    TEVector2 previewBoxSize = TEVector2(460.0f, 300.0f);
+    TimeGUI::InvisibleButton("##SheetPreviewCanvas", previewBoxSize);
+    TEVector4 spr = TimeGUI::GetItemRect();
+    DrawSpritesheetPreview(TEVector2(spr.x, spr.y), TEVector2(spr.z > 1.0f ? spr.z : previewBoxSize.x,
+                                                              spr.w > 1.0f ? spr.w : previewBoxSize.y));
+
+    // Zoom / Pan Footer for Sheet View
+    if (m_ShowFullSheetPreview)
+    {
+        TimeGUI::Spacer(6.0f);
+        TimeGUI::BeginRow(6.0f);
+        TimeGUI::Text(TEString::Format("Zoom: %.2fx", m_SheetPreviewZoom));
+        TimeGUI::SliderFloat("##SheetZoomSlider", &m_SheetPreviewZoom, 0.2f, 6.0f, UIDimension::Px(240.0f));
+        if (TimeGUI::Button("Reset View##SheetReset", TEVector2(92.0f, 22.0f)))
+        {
+            m_SheetPreviewZoom = 1.0f;
+            m_SheetPreviewPan = TEVector2(0.0f, 0.0f);
+        }
+        TimeGUI::EndRow();
+    }
+    TimeGUI::EndPanel();
+
+    // Column 2: Spritesheet Grid Configuration & Metadata
+    TimeGUI::BeginPanel("##SheetSettingsCol", TEVector2(0.0f, 0.0f), false);
+    TimeGUI::TextColored(TEColor(0.4f, 0.8f, 1.0f, 1.0f), "Spritesheet Grid Configuration");
+    TimeGUI::Separator();
+
+    // Destination Path
+    TimeGUI::Text("Destination Texture PNG:");
+    TimeGUI::BeginRow(6.0f);
+    const float sheetPathW = Max(200.0f, TimeGUI::GetAvailableRegion().x - 98.0f);
+    TimeGUI::InputText("##SheetExportPath", m_ExportPath, UIDimension::Px(sheetPathW));
+    if (TimeGUI::Button("Browse...##SheetBrowse", TEVector2(86.0f, 24.0f)))
+    {
+        TEString path = PlatformUtils::SaveFile("PNG Image (*.png)\0*.png\0");
+        if (!path.empty())
+        {
+            if (path.length() >= 4 && path.substr(path.length() - 4) != ".png")
+                path += ".png";
+            m_ExportPath = path;
+        }
+    }
+    TimeGUI::EndRow();
+
+    TimeGUI::Spacer(6.0f);
+    TimeGUI::Checkbox("Preserve Clean Alpha Transparency##Sheet", &m_ExportTransparent);
+    if (!m_ExportTransparent)
+    {
+        TimeGUI::Text("Matte Background Color:");
+        TEColor bg(m_BackgroundColor.x, m_BackgroundColor.y, m_BackgroundColor.z, 1.0f);
+        if (TimeGUI::ColorEdit4("##SheetBgColor", bg))
+            m_BackgroundColor = TEVector4(bg.r, bg.g, bg.b, 1.0f);
+    }
+
+    TimeGUI::Checkbox("Generate 2D Normal Map (_normal.png)", &m_GenerateNormalMap);
+    if (m_SpriteMode && m_SpriteMode->m_ActiveSubmodeIndex == 1)
+    {
+        TimeGUI::Checkbox("Export Selected Group Only", &m_ExportSelectedGroupOnly);
+        TimeGUI::Checkbox("Cull / Trim Empty Borders", &m_TrimTransparent);
+        if (TimeGUI::IsItemHovered())
+            TimeGUI::Tooltip("Trim fully transparent outer pixels to shrink PNG/spritesheet size.");
+        if (m_TrimTransparent)
+        {
+            TimeGUI::SliderInt("Trim Padding", &m_TrimPadding, 0, 4);
+        }
+    }
+
+    TimeGUI::Spacer(6.0f);
+    TimeGUI::Text("Pixel Scaling Multiplier:");
+    TimeGUI::BeginRow(8.0f);
+    if (TimeGUI::RadioButton("1x##SheetScale", m_ScaleMultiplier == 1))
+        m_ScaleMultiplier = 1;
+    if (TimeGUI::RadioButton("2x##SheetScale", m_ScaleMultiplier == 2))
+        m_ScaleMultiplier = 2;
+    if (TimeGUI::RadioButton("4x##SheetScale", m_ScaleMultiplier == 4))
+        m_ScaleMultiplier = 4;
+    if (TimeGUI::RadioButton("8x##SheetScale", m_ScaleMultiplier == 8))
+        m_ScaleMultiplier = 8;
+    TimeGUI::EndRow();
+
+    TimeGUI::Spacer(6.0f);
+    TimeGUI::Separator();
+    TimeGUI::TextColored(TEColor(1.0f, 0.8f, 0.4f, 1.0f), "Grid Layout Parameters");
+
+    TimeGUI::BeginRow(8.0f);
+    if (TimeGUI::DragInt("Columns##SheetCols", &m_SheetCols, 1.0f, 1, 256))
+    {
+        if (m_SheetCols < 1)
+            m_SheetCols = 1;
+    }
+
+    m_SheetRows = (frameCount + m_SheetCols - 1) / m_SheetCols;
+    TimeGUI::Text(TEString::Format("Rows: %d", m_SheetRows));
+    TimeGUI::EndRow();
+
+    TimeGUI::BeginRow(8.0f);
+    TimeGUI::DragInt("Padding (px)##SheetPad", &m_SheetPadding, 1.0f, 0, 64);
+    TimeGUI::DragInt("Spacing (px)##SheetSpace", &m_SheetSpacing, 1.0f, 0, 64);
+    TimeGUI::EndRow();
+
+    int cellW = gridW * m_ScaleMultiplier;
+    int cellH = gridH * m_ScaleMultiplier;
+    int totalSheetW = m_SheetPadding * 2 + m_SheetCols * cellW + (m_SheetCols - 1) * m_SheetSpacing;
+    int totalSheetH = m_SheetPadding * 2 + m_SheetRows * cellH + (m_SheetRows - 1) * m_SheetSpacing;
+
+    TimeGUI::Spacer(6.0f);
+    TimeGUI::TextColored(TEColor(0.2f, 0.9f, 0.4f, 1.0f),
+                         TEString::Format("Resulting Sheet: %d x %d px (%d Cols x %d Rows)", totalSheetW, totalSheetH,
+                                          m_SheetCols, m_SheetRows));
+
+    TimeGUI::EndPanel();
+    TimeGUI::EndRow();
 }
 
 void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, const TEVector2 &previewSize)
 {
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    TimeGUIDrawList dl = TimeGUI::GetDrawList();
 
     // Background Container
     dl.AddRectFilled(previewPos, TEVector2(previewPos.x + previewSize.x, previewPos.y + previewSize.y),
-                     TIMEGUI_COL32(18, 18, 22, 255), 4.0f);
+                     TEColor::FromRGBA8(18, 18, 22, 255), 4.0f);
     dl.AddRect(previewPos, TEVector2(previewPos.x + previewSize.x, previewPos.y + previewSize.y),
-               TIMEGUI_COL32(45, 45, 55, 255), 4.0f);
+               TEColor::FromRGBA8(45, 45, 55, 255), 4.0f);
 
-    dl.PushClipRect(previewPos, TEVector2(previewPos.x + previewSize.x, previewPos.y + previewSize.y), true);
+    dl.PushClipRect(previewPos, TEVector2(previewPos.x + previewSize.x, previewPos.y + previewSize.y));
 
     int gridW = 32, gridH = 32;
     GetEffectiveGridDimensions(gridW, gridH);
@@ -917,7 +901,7 @@ void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, cons
                             TEVector2 p1 = TEVector2(origin.x + x * baseCellDim, origin.y + y * baseCellDim);
                             TEVector2 p2 =
                                 TEVector2(origin.x + (x + 1) * baseCellDim, origin.y + (y + 1) * baseCellDim);
-                            dl.AddRectFilled(p1, p2, TimeGUI::ColorConvertFloat4ToU32(col));
+                            dl.AddRectFilled(p1, p2, TEColor(col.x, col.y, col.z, col.w));
                         }
                     }
                 }
@@ -925,7 +909,7 @@ void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, cons
         }
 
         dl.AddRect(origin, TEVector2(origin.x + gridW * baseCellDim, origin.y + gridH * baseCellDim),
-                   TIMEGUI_COL32(90, 90, 110, 255), 0.0f, 0, 1.5f);
+                   TEColor::FromRGBA8(90, 90, 110, 255), 0.0f, 1.5f);
     }
     else
     {
@@ -960,7 +944,7 @@ void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, cons
             float cellPixelDim = finalScale;
 
             dl.PushClipRect(TEVector2(cellOriginX, cellOriginY),
-                            TEVector2(cellOriginX + cellW * finalScale, cellOriginY + cellH * finalScale), true);
+                            TEVector2(cellOriginX + cellW * finalScale, cellOriginY + cellH * finalScale));
 
             if (m_SpriteMode->m_ActiveSubmodeIndex == 1)
             {
@@ -988,7 +972,7 @@ void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, cons
                                     TEVector2(cellOriginX + x * cellPixelDim, cellOriginY + y * cellPixelDim);
                                 TEVector2 p2 = TEVector2(cellOriginX + (x + 1) * cellPixelDim,
                                                          cellOriginY + (y + 1) * cellPixelDim);
-                                dl.AddRectFilled(p1, p2, TimeGUI::ColorConvertFloat4ToU32(col));
+                                dl.AddRectFilled(p1, p2, TEColor(col.x, col.y, col.z, col.w));
                             }
                         }
                     }
@@ -1000,12 +984,12 @@ void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, cons
             // Cell boundary line
             dl.AddRect(TEVector2(cellOriginX, cellOriginY),
                        TEVector2(cellOriginX + cellW * finalScale, cellOriginY + cellH * finalScale),
-                       TIMEGUI_COL32(80, 80, 100, 150), 0.0f, 0, 1.0f);
+                       TEColor::FromRGBA8(80, 80, 100, 150), 0.0f, 1.0f);
         }
 
         // Sheet outer border
         dl.AddRect(origin, TEVector2(origin.x + totalPreviewW * finalScale, origin.y + totalPreviewH * finalScale),
-                   TIMEGUI_COL32(0, 200, 255, 255), 0.0f, 0, 2.0f);
+                   TEColor::FromRGBA8(0, 200, 255, 255), 0.0f, 2.0f);
     }
 
     dl.PopClipRect();
@@ -1019,14 +1003,14 @@ void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, cons
 
         if (isHovered)
         {
-            if (TimeGUI::IsMouseDragging(TimeGUIMouseButton_Right) ||
-                TimeGUI::IsMouseDragging(TimeGUIMouseButton_Middle))
+            if (TimeGUI::IsMouseDown(1) || TimeGUI::IsMouseDown(2))
             {
-                m_SheetPreviewPan.x += TimeGUI::GetIO().MouseDelta.x;
-                m_SheetPreviewPan.y += TimeGUI::GetIO().MouseDelta.y;
+                TEVector2 delta = TimeGUI::GetMouseDelta();
+                m_SheetPreviewPan.x += delta.x;
+                m_SheetPreviewPan.y += delta.y;
             }
 
-            float wheel = TimeGUI::GetIO().MouseWheel;
+            float wheel = TimeGUI::GetMouseWheel();
             if (wheel != 0.0f)
             {
                 m_SheetPreviewZoom = Clamp(m_SheetPreviewZoom + wheel * 0.15f, 0.2f, 8.0f);
@@ -1035,7 +1019,7 @@ void SpriteExportLayer::DrawSpritesheetPreview(const TEVector2 &previewPos, cons
     }
 }
 
-void SpriteExportLayer::RenderCheckerboard(TimeGUI::TimeGUIDrawList &dl, const TEVector2 &pos, const TEVector2 &size,
+void SpriteExportLayer::RenderCheckerboard(TimeGUIDrawList &dl, const TEVector2 &pos, const TEVector2 &size,
                                            float checkSize)
 {
     if (checkSize <= 1.0f)
@@ -1047,7 +1031,8 @@ void SpriteExportLayer::RenderCheckerboard(TimeGUI::TimeGUIDrawList &dl, const T
         {
             int ix = (int)(x / checkSize);
             int iy = (int)(y / checkSize);
-            unsigned int col = ((ix + iy) % 2 == 0) ? TIMEGUI_COL32(28, 28, 34, 255) : TIMEGUI_COL32(38, 38, 46, 255);
+            TEColor col =
+                ((ix + iy) % 2 == 0) ? TEColor::FromRGBA8(28, 28, 34, 255) : TEColor::FromRGBA8(38, 38, 46, 255);
             dl.AddRectFilled(TEVector2(pos.x + x, pos.y + y),
                              TEVector2(pos.x + Min(x + checkSize, size.x), pos.y + Min(y + checkSize, size.y)), col);
         }

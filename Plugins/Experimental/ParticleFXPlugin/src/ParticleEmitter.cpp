@@ -457,8 +457,50 @@ void ParticleEmitter::SyncConfigToScript(TScriptInstance &inst) const
     inst.SetPropertyValue("uv_pan_y", TScriptValue(static_cast<double>(m_Config.UVPanSpeed.y)));
     inst.SetPropertyValue("shape_radius", TScriptValue(static_cast<double>(m_Config.ShapeRadius)));
     inst.SetPropertyValue("elapsed_time", TScriptValue(static_cast<double>(m_ElapsedTime)));
-    for (const auto &kv : m_ParamCollection.GetFloatParams())
-        inst.SetPropertyValue(kv.first, TScriptValue(static_cast<double>(kv.second)));
+    for (const auto &[name, val] : m_ParamCollection.GetParams())
+    {
+        switch (val.Type)
+        {
+        case EDataPropertyType::Float:
+            inst.SetPropertyValue(name, TScriptValue::Number(static_cast<double>(val.FloatVal)));
+            break;
+        case EDataPropertyType::Double:
+            inst.SetPropertyValue(name, TScriptValue::Number(val.DoubleVal));
+            break;
+        case EDataPropertyType::Int:
+            inst.SetPropertyValue(name, TScriptValue::Number(static_cast<double>(val.IntVal)));
+            break;
+        case EDataPropertyType::Int64:
+            inst.SetPropertyValue(name, TScriptValue::Number(static_cast<double>(val.Int64Val)));
+            break;
+        case EDataPropertyType::Bool:
+            inst.SetPropertyValue(name, TScriptValue::Bool(val.BoolVal));
+            break;
+        case EDataPropertyType::String:
+            inst.SetPropertyValue(name, TScriptValue::String(val.GetStringVal()));
+            break;
+        case EDataPropertyType::Vector2:
+            inst.SetPropertyValue(name, TScriptValue::Vec2(val.Vec2Val));
+            break;
+        case EDataPropertyType::Vector3:
+            inst.SetPropertyValue(name, TScriptValue::Vec3(val.Vec3Val));
+            break;
+        case EDataPropertyType::Vector4:
+            inst.SetPropertyValue(name, TScriptValue::Vec4(val.Vec4Val));
+            break;
+        case EDataPropertyType::Color:
+        {
+            const auto c = val.ColorVal.GetValue();
+            inst.SetPropertyValue(name, TScriptValue::Color(TEVector4(c.r, c.g, c.b, c.a)));
+            break;
+        }
+        case EDataPropertyType::AssetHandle:
+            inst.SetPropertyValue(name, TScriptValue::AssetRef(val.HandleVal, val.GetTypeId()));
+            break;
+        default:
+            break;
+        }
+    }
 }
 
 void ParticleEmitter::SyncScriptToConfig(const TScriptInstance &inst)

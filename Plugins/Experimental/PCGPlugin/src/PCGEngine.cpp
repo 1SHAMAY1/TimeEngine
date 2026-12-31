@@ -1,4 +1,6 @@
+#include "PreRequisites.h"
 #include "PCGEngine.hpp"
+#include "DataAsset.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include <math.h>
 #include <stdio.h>
@@ -324,6 +326,7 @@ void PCGParamContainer::SetFloat(const TEString &name, float32 value, float32 mi
 {
     PCGParamEntry entry;
     entry.Name = name;
+    entry.Type = EPCGParamType::Float;
     entry.FloatValue = value;
     entry.MinValue = minVal;
     entry.MaxValue = maxVal;
@@ -333,13 +336,56 @@ void PCGParamContainer::SetFloat(const TEString &name, float32 value, float32 mi
 float32 PCGParamContainer::GetFloat(const TEString &name, float32 defaultVal) const
 {
     const PCGParamEntry *found = m_Params.Find(name);
-    return found ? found->FloatValue : defaultVal;
+    if (!found)
+        return defaultVal;
+    if (found->Type == EPCGParamType::Int)
+        return static_cast<float32>(found->IntValue);
+    if (found->Type == EPCGParamType::Bool)
+        return found->BoolValue ? 1.0f : 0.0f;
+    return found->FloatValue;
+}
+
+void PCGParamContainer::SetInt(const TEString &name, int32 value)
+{
+    PCGParamEntry entry;
+    entry.Name = name;
+    entry.Type = EPCGParamType::Int;
+    entry.IntValue = value;
+    entry.FloatValue = static_cast<float32>(value);
+    m_Params[name] = entry;
+}
+
+int32 PCGParamContainer::GetInt(const TEString &name, int32 defaultVal) const
+{
+    const PCGParamEntry *found = m_Params.Find(name);
+    if (!found)
+        return defaultVal;
+    return (found->Type == EPCGParamType::Int) ? found->IntValue : static_cast<int32>(found->FloatValue);
+}
+
+void PCGParamContainer::SetBool(const TEString &name, bool value)
+{
+    PCGParamEntry entry;
+    entry.Name = name;
+    entry.Type = EPCGParamType::Bool;
+    entry.BoolValue = value;
+    entry.FloatValue = value ? 1.0f : 0.0f;
+    m_Params[name] = entry;
+}
+
+bool PCGParamContainer::GetBool(const TEString &name, bool defaultVal) const
+{
+    const PCGParamEntry *found = m_Params.Find(name);
+    if (!found)
+        return defaultVal;
+    return (found->Type == EPCGParamType::Bool) ? found->BoolValue : (found->FloatValue != 0.0f);
 }
 
 void PCGParamContainer::SetString(const TEString &name, const TEString &value)
 {
     PCGParamEntry entry;
     entry.Name = name;
+    entry.Type = EPCGParamType::String;
     entry.StringValue = value;
     m_Params[name] = entry;
 }
@@ -350,63 +396,110 @@ TEString PCGParamContainer::GetString(const TEString &name, const TEString &defa
     return found ? found->StringValue : defaultVal;
 }
 
+void PCGParamContainer::SetVec2(const TEString &name, const TEVector2 &value)
+{
+    PCGParamEntry entry;
+    entry.Name = name;
+    entry.Type = EPCGParamType::Vector2;
+    entry.Vec2Value = value;
+    m_Params[name] = entry;
+}
+
+TEVector2 PCGParamContainer::GetVec2(const TEString &name, const TEVector2 &defaultVal) const
+{
+    const PCGParamEntry *found = m_Params.Find(name);
+    return (found && found->Type == EPCGParamType::Vector2) ? found->Vec2Value : defaultVal;
+}
+
 bool PCGParamContainer::HasParam(const TEString &name) const { return m_Params.Find(name) != nullptr; }
 
 bool PCGParamCollection::SaveToFile(const TEString &path) const
 {
-    TEString out = "PCGParamCollection: " + Name + "\n";
+    DataAsset dataAsset(Name, "PCGParamCollection");
     for (auto it = Params.GetAll().begin(); it != Params.GetAll().end(); ++it)
     {
-        out += "Param: " + it->first + "|" + TEString::FromFloat(it->second.FloatValue, 4) + "|" +
-               TEString::FromFloat(it->second.MinValue, 4) + "|" + TEString::FromFloat(it->second.MaxValue, 4) + "\n";
+        const PCGParamEntry &e = it->second;
+        switch (e.Type)
+        {
+        case EPCGParamType::Float:
+            dataAsset.SetFloat(it->first, e.FloatValue);
+            break;
+        case EPCGParamType::Int:
+            dataAsset.SetInt(it->first, e.IntValue);
+            break;
+        case EPCGParamType::Bool:
+            dataAsset.SetBool(it->first, e.BoolValue);
+            break;
+        case EPCGParamType::String:
+            dataAsset.SetString(it->first, e.StringValue);
+            break;
+        case EPCGParamType::Vector2:
+            dataAsset.SetVector2(it->first, e.Vec2Value);
+            break;
+        }
     }
-    for (size_t i = 0; i < Triggers.Size(); ++i)
+    if (!dataAsset.SaveToFile(path))
+        return false;
+
+    if (!Triggers.IsEmpty())
     {
-        out += "Trigger: " + Triggers[i] + "\n";
+        TEString content = TEFileSystem::ReadAllText(path);
+        for (size_t i = 0; i < Triggers.Size(); ++i)
+            content += "Trigger: " + Triggers[i] + "\n";
+        return TEFileSystem::WriteAllText(path, content);
     }
-    return TEFileSystem::WriteAllText(path, out);
+    return true;
 }
 
 bool PCGParamCollection::LoadFromFile(const TEString &path)
 {
-    if (!TEFileSystem::Exists(path))
+    DataAsset dataAsset;
+    if (!dataAsset.LoadFromFile(path))
         return false;
 
     Params.Clear();
     Triggers.Clear();
+    if (!dataAsset.GetName().IsEmpty())
+        Name = dataAsset.GetName();
+
+    for (const auto &[key, val] : dataAsset.GetAllProperties())
+    {
+        switch (val.Type)
+        {
+        case EDataPropertyType::Float:
+            Params.SetFloat(key, val.FloatVal);
+            break;
+        case EDataPropertyType::Double:
+            Params.SetFloat(key, static_cast<float32>(val.DoubleVal));
+            break;
+        case EDataPropertyType::Int:
+            Params.SetInt(key, val.IntVal);
+            break;
+        case EDataPropertyType::Int64:
+            Params.SetInt(key, static_cast<int32>(val.Int64Val));
+            break;
+        case EDataPropertyType::Bool:
+            Params.SetBool(key, val.BoolVal);
+            break;
+        case EDataPropertyType::String:
+            Params.SetString(key, val.GetStringVal());
+            break;
+        case EDataPropertyType::Vector2:
+            Params.SetVec2(key, val.Vec2Val);
+            break;
+        default:
+            break;
+        }
+    }
 
     TEFileSystem::ForEachLine(path,
                               [this](const TEString &line) -> bool
                               {
-                                  TEString trimmed = line.Trim();
-                                  if (trimmed.IsEmpty() || trimmed.StartsWith("#"))
-                                      return true;
-
-                                  if (trimmed.StartsWith("PCGParamCollection:"))
-                                  {
-                                      Name = trimmed.Substr(19).Trim();
-                                  }
-                                  else if (trimmed.StartsWith("Param:"))
-                                  {
-                                      TEString val = trimmed.Substr(6).Trim();
-                                      TEArray<TEString> parts = val.Split('|');
-                                      if (parts.Size() >= 2)
-                                      {
-                                          float32 v = static_cast<float32>(atof(parts[1].c_str()));
-                                          float32 mn =
-                                              (parts.Size() >= 3) ? static_cast<float32>(atof(parts[2].c_str())) : 0.0f;
-                                          float32 mx =
-                                              (parts.Size() >= 4) ? static_cast<float32>(atof(parts[3].c_str())) : 1.0f;
-                                          Params.SetFloat(parts[0].Trim(), v, mn, mx);
-                                      }
-                                  }
-                                  else if (trimmed.StartsWith("Trigger:"))
-                                  {
+                                  const TEString trimmed = line.Trim();
+                                  if (trimmed.StartsWith("Trigger:"))
                                       Triggers.Add(trimmed.Substr(8).Trim());
-                                  }
                                   return true;
                               });
-
     return true;
 }
 

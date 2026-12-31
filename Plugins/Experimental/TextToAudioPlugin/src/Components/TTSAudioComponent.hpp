@@ -4,7 +4,7 @@
 #include "ComponentRegistry.hpp"
 #include "EngineTypes/TEString.hpp"
 
-TE_CLASS(Component, DisplayName = "TTS Audio Component", Category = "Audio")
+TE_CLASS(Component, DisplayName = "TTS Audio Component", Category = "Audio", IconKey = "Assets/Core/AudioIcon")
 class TTSAudioComponent
 {
 public:

@@ -10,6 +10,7 @@
 #include "Log.h"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
+#include "Utils/TEFileSystem.hpp"
 #include <math.h>
 
 static AssetTypeDescriptor MakePCGAssetDescriptor()
@@ -230,4 +231,39 @@ TE_TEST_CASE(PCG, Scalability_PotatoTierCapsMaxPointsAndGrid)
     PCGEngine::Execute(cfg, res);
 
     TE_CHECK(res.Points.GetCount() <= 512);
+}
+
+TE_TEST_CASE(PCG, ParamCollection_TypedRoundTripAndTriggers)
+{
+    const TEString path = "Artifacts/Intermediate/Test_PCGParams.teasset";
+    PCGParamCollection src;
+    src.Name = "PCG_TestTyped";
+    src.Params.SetFloat("BiomeMoisture", 0.72f);
+    src.Params.SetInt("GlobalSeed", 9001);
+    src.Params.SetBool("EnableCliffs", true);
+    src.Params.SetString("BiomeName", "Alpine");
+    src.Params.SetVec2("ChunkOffset", TEVector2(16.0f, -32.0f));
+    src.Triggers.Add("OnRegenerateWorld");
+
+    TE_CHECK(src.SaveToFile(path));
+
+    PCGParamCollection dst;
+    TE_CHECK(dst.LoadFromFile(path));
+    TE_CHECK_EQ(dst.Name, TEString("PCG_TestTyped"));
+    TE_CHECK(fabsf(dst.Params.GetFloat("BiomeMoisture", 0.0f) - 0.72f) < 0.001f);
+    TE_CHECK_EQ(dst.Params.GetInt("GlobalSeed", 0), 9001);
+    TE_CHECK(dst.Params.GetBool("EnableCliffs", false));
+    TE_CHECK_EQ(dst.Params.GetString("BiomeName", ""), TEString("Alpine"));
+    TE_CHECK(fabsf(dst.Params.GetVec2("ChunkOffset").x - 16.0f) < 0.001f);
+    TE_CHECK(fabsf(dst.Params.GetVec2("ChunkOffset").y + 32.0f) < 0.001f);
+    TE_CHECK_EQ(dst.Triggers.Size(), 1u);
+    TE_CHECK_EQ(dst.Triggers[0], TEString("OnRegenerateWorld"));
+
+    DataAsset da;
+    TE_CHECK(da.LoadFromFile(path));
+    TE_CHECK_EQ(da.GetInt("GlobalSeed", 0), 9001);
+    TE_CHECK(da.GetBool("EnableCliffs", false));
+    TE_CHECK_EQ(da.GetString("BiomeName", ""), TEString("Alpine"));
+
+    TEFileSystem::Remove(path);
 }

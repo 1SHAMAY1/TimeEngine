@@ -23,7 +23,7 @@ public:
     bool LoadFromFile(const TEString &path) override { return LoadFromPath(path); }
     bool SaveToFile(const TEString &path) override { return SaveToPath(path); }
 
-    // ── Reflected Properties (Auto-drawn by DataAssetEditor) ────────────
+    // ── Reflected Properties (Auto-drawn by DataAssetTrait) ─────────────
     TE_PROPERTY(DisplayName = "Dialogue Name", Category = "Dialogue")
     TEString DialogueName = "Untitled Dialogue";
 

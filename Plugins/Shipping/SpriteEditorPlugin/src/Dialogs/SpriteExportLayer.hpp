@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../SpriteEditorTypes.hpp"
-#include "Layers/Layer.hpp"
+#include "Time/Timestep.hpp"
 #include "TimeGUI.hpp"
 
 class SpriteMode;
@@ -12,20 +12,21 @@ enum class SpriteExportTab
     Spritesheet = 1
 };
 
-class SpriteExportLayer : public Layer
+class SpriteExportLayer
 {
 public:
     SpriteExportLayer(SpriteMode *mode = nullptr);
-    virtual ~SpriteExportLayer() = default;
+    ~SpriteExportLayer() = default;
 
-    virtual void OnAttach() override;
-    virtual void OnDetach() override;
-    virtual void OnUpdate(Timestep ts) override;
-    virtual void OnTimeGUIRender() override;
+    void OnAttach();
+    void OnDetach();
+    void OnUpdate(Timestep ts);
+    void OnTimeGUIRender();
 
     void Open(SpriteMode *mode);
     void Close();
     bool IsOpen() const { return m_IsOpen; }
+    void SetActiveTab(SpriteExportTab tab);
 
 private:
     // UI Layout Methods
@@ -33,7 +34,7 @@ private:
     void DrawSpritesheetPipeline();
     void DrawSingleFramePreview(const TEVector2 &previewPos, const TEVector2 &previewSize);
     void DrawSpritesheetPreview(const TEVector2 &previewPos, const TEVector2 &previewSize);
-    void RenderCheckerboard(TimeGUI::TimeGUIDrawList &dl, const TEVector2 &pos, const TEVector2 &size, float checkSize);
+    void RenderCheckerboard(TimeGUIDrawList &dl, const TEVector2 &pos, const TEVector2 &size, float checkSize);
 
     // Compositing & Exporting
     void CompositeFramePixels(int frameIndex, int width, int height, TEArray<unsigned char> &outPixels) const;

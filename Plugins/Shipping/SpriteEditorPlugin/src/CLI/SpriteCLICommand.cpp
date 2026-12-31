@@ -4,29 +4,7 @@
 #include "Submodes/SpriteTScriptHost.hpp"
 #include "Utils/TEFileSystem.hpp"
 
-TEString SpriteCLICommand::GetName() const { return "sprite"; }
-
-TEString SpriteCLICommand::GetCategory() const { return "Plugins"; }
-
-TEString SpriteCLICommand::GetSummary() const
-{
-    return "Headless SpriteEditor TScript runner and template exporter";
-}
-
-void SpriteCLICommand::GetFlags(TEArray<CLIFlagDesc> &outFlags) const
-{
-    outFlags.Add({"in", "", "Input TScript .teasset path", "", ECLIFlagType::String});
-    outFlags.Add({"id", "", "Template ID for export-template", "", ECLIFlagType::String});
-    outFlags.Add({"out", "", "Output PNG path", "", ECLIFlagType::String});
-    outFlags.Add({"sheet", "", "Export full spritesheet/tilemap", "", ECLIFlagType::Bool});
-    outFlags.Add({"frame", "", "Frame index to evaluate", "0", ECLIFlagType::Int});
-    outFlags.Add({"cols", "", "Override spritesheet columns", "0", ECLIFlagType::Int});
-    outFlags.Add({"rows", "", "Override spritesheet rows", "0", ECLIFlagType::Int});
-    outFlags.Add({"var", "", "Override variable (key=value)", "", ECLIFlagType::StringList,
-                  TECast<uint32>(ECLITargetApp::CLI), true});
-}
-
-int32 SpriteCLICommand::Execute(const CLIParsedArgs &args)
+static int32 ExecuteSpriteCLICommand(const CLIParsedArgs &args)
 {
     if (args.Positionals.IsEmpty())
     {
@@ -131,4 +109,24 @@ int32 SpriteCLICommand::Execute(const CLIParsedArgs &args)
 
     printf("ok=false\nerror=Unknown sprite action: %s\n", action.c_str());
     return 2;
+}
+
+CLICommandDescriptor BuildSpriteCLICommand()
+{
+    CLICommandDescriptor desc;
+    desc.Name = "sprite";
+    desc.Category = "Plugins";
+    desc.Summary = "Headless SpriteEditor TScript runner and template exporter";
+    desc.TargetMask = TECast<uint32>(ECLITargetApp::CLI);
+    desc.Flags.Add({"in", "", "Input TScript .teasset path", "", ECLIFlagType::String});
+    desc.Flags.Add({"id", "", "Template ID for export-template", "", ECLIFlagType::String});
+    desc.Flags.Add({"out", "", "Output PNG path", "", ECLIFlagType::String});
+    desc.Flags.Add({"sheet", "", "Export full spritesheet/tilemap", "", ECLIFlagType::Bool});
+    desc.Flags.Add({"frame", "", "Frame index to evaluate", "0", ECLIFlagType::Int});
+    desc.Flags.Add({"cols", "", "Override spritesheet columns", "0", ECLIFlagType::Int});
+    desc.Flags.Add({"rows", "", "Override spritesheet rows", "0", ECLIFlagType::Int});
+    desc.Flags.Add({"var", "", "Override variable (key=value)", "", ECLIFlagType::StringList,
+                    TECast<uint32>(ECLITargetApp::CLI), true});
+    desc.ExecuteFn = ExecuteSpriteCLICommand;
+    return desc;
 }

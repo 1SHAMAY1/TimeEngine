@@ -493,7 +493,7 @@ static AssetTypeDescriptor MakeDialogueAssetDescriptor()
     desc.OwnerModule = "DialogueRunnerPlugin";
     desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<DialogueAsset>>();
 #if !defined(TE_DIST)
-    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Gameplay/DialogueIcon.png";
+    desc.DefaultIconPath = "DialogueRunnerPlugin/PluginIcon";
     desc.DefaultHoverDescription =
         "Dialogue Asset: Lightweight multi-author FSM dialogue with branching, input mapping, and TScript hooks.";
 #endif

@@ -5,6 +5,7 @@
 #include "GameplayTag.hpp"
 #include "GameplayTagContainer.hpp"
 #include "GameplayTagUtils.hpp"
+#include "GameplayTagWidgets.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "TScriptValue.hpp"
 #include "TestHarness.hpp"
@@ -20,6 +21,8 @@ void GameplayTagPlugin::OnLoad()
 void GameplayTagPlugin::OnUnload()
 {
     TE_CORE_INFO("[GameplayTagPlugin] Unloading GameplayTagPlugin...");
+    TEPropertyDrawerRegistry::Get().UnregisterTypeDrawerByName("GameplayTag");
+    TEPropertyDrawerRegistry::Get().UnregisterTypeDrawerByName("GameplayTagContainer");
     if (m_ManagerLayer)
     {
         m_ManagerLayer.reset();
@@ -49,30 +52,40 @@ void GameplayTagPlugin::RegisterTests()
                                    TE_CHECK(container.HasTag(tagEnemy));
                                    TE_CHECK(container.HasTag(tagParent));
                                    TE_CHECK(!container.HasTag(tagUnrelated));
+
+                                   TE_CHECK(TENativeTypeRegistry::Get().IsRegistered("GameplayTag"));
+                                   TE_CHECK(TENativeTypeRegistry::Get().IsRegistered("GameplayTagContainer"));
+                                   auto &refl = TEReflectionRegistry::Get();
+                                   const TETypeId tagTypeId = refl.FindTypeId("GameplayTag");
+                                   const TETypeId containerTypeId = refl.FindTypeId("GameplayTagContainer");
+                                   TE_CHECK(tagTypeId != TE_INVALID_TYPE_ID);
+                                   TE_CHECK(containerTypeId != TE_INVALID_TYPE_ID);
+                                   TE_CHECK(TEPropertyDrawerRegistry::Get().HasTypeDrawer(tagTypeId));
+                                   TE_CHECK(TEPropertyDrawerRegistry::Get().HasTypeDrawer(containerTypeId));
                                });
 }
 
 void GameplayTagPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max) const
 {
-    unsigned int bgCol = 0xFF2A200B;
-    unsigned int borderCol = 0xFFFFA502;
+    TEColor bgCol = TEColor::FromRGBA8(11, 32, 42, 255);
+    TEColor borderCol = TEColor::FromRGBA8(2, 165, 255, 255);
     dl.AddRectFilled(min, max, bgCol, 6.0f);
-    dl.AddRect(min, max, borderCol, 6.0f, 0, 1.0f);
+    dl.AddRect(min, max, borderCol, 6.0f, 1.0f);
 
     // Angled tag polygon
     TEVector2 tagPts[5] = {TEVector2(min.x + 10.0f, min.y + 18.0f), TEVector2(min.x + 20.0f, min.y + 8.0f),
                            TEVector2(min.x + 38.0f, min.y + 8.0f), TEVector2(min.x + 38.0f, min.y + 38.0f),
                            TEVector2(min.x + 10.0f, min.y + 38.0f)};
-    dl.AddConvexPolyFilled(tagPts, 5, 0xFF4A3812);
-    dl.AddPolyline(tagPts, 5, 0xFFFFBE76, 1, 1.5f);
+    dl.AddConvexPolyFilled(tagPts, 5, TEColor::FromRGBA8(18, 56, 74, 255));
+    dl.AddPolyline(tagPts, 5, TEColor::FromRGBA8(118, 190, 255, 255), 1.5f, true);
 
     // Tag hole eyelet
-    dl.AddCircleFilled(TEVector2(min.x + 18.0f, min.y + 15.0f), 2.5f, 0xFF1E1608);
-    dl.AddCircle(TEVector2(min.x + 18.0f, min.y + 15.0f), 2.5f, 0xFFF6E58D, 10, 1.2f);
+    dl.AddCircleFilled(TEVector2(min.x + 18.0f, min.y + 15.0f), 2.5f, TEColor::FromRGBA8(8, 22, 30, 255));
+    dl.AddCircle(TEVector2(min.x + 18.0f, min.y + 15.0f), 2.5f, TEColor::FromRGBA8(141, 229, 246, 255), 10, 1.2f);
 
     // Subtag hierarchy notch lines
-    dl.AddLine(TEVector2(min.x + 20.0f, min.y + 24.0f), TEVector2(min.x + 33.0f, min.y + 24.0f), 0xFF2ECC71, 2.0f);
-    dl.AddLine(TEVector2(min.x + 24.0f, min.y + 30.0f), TEVector2(min.x + 33.0f, min.y + 30.0f), 0xFF00CEC9, 2.0f);
+    dl.AddLine(TEVector2(min.x + 20.0f, min.y + 24.0f), TEVector2(min.x + 33.0f, min.y + 24.0f), TEColor::FromRGBA8(113, 204, 46, 255), 2.0f);
+    dl.AddLine(TEVector2(min.x + 24.0f, min.y + 30.0f), TEVector2(min.x + 33.0f, min.y + 30.0f), TEColor::FromRGBA8(201, 206, 0, 255), 2.0f);
 }
 
 TE_DEFINE_PLUGIN(GameplayTagPlugin)

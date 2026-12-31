@@ -77,8 +77,14 @@ class PCGParamContainer
 public:
     void SetFloat(const TEString &name, float32 value, float32 minVal = 0.0f, float32 maxVal = 1.0f);
     float32 GetFloat(const TEString &name, float32 defaultVal = 0.0f) const;
+    void SetInt(const TEString &name, int32 value);
+    int32 GetInt(const TEString &name, int32 defaultVal = 0) const;
+    void SetBool(const TEString &name, bool value);
+    bool GetBool(const TEString &name, bool defaultVal = false) const;
     void SetString(const TEString &name, const TEString &value);
     TEString GetString(const TEString &name, const TEString &defaultVal = "") const;
+    void SetVec2(const TEString &name, const TEVector2 &value);
+    TEVector2 GetVec2(const TEString &name, const TEVector2 &defaultVal = TEVector2(0.0f, 0.0f)) const;
     bool HasParam(const TEString &name) const;
     void Clear() { m_Params.Clear(); }
 

@@ -9,7 +9,6 @@
 #include "SoundScoreAsset.hpp"
 #include "SoundStudioUtils.hpp"
 #include "SoundSynthAsset.hpp"
-#include "SoundSynthAssetEditor.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 #include "TimeGUI.hpp"
@@ -28,8 +27,8 @@ void SoundSynthesizerPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 
     float32 w = max.x - min.x;
     float32 h = max.y - min.y;
     float32 midY = min.y + h * 0.5f;
-    uint32 bg = TimeGUI::ColorConvertFloat4ToU32(TEVector4(0.08f, 0.10f, 0.16f, 1.0f));
-    uint32 wave = TimeGUI::ColorConvertFloat4ToU32(TEVector4(0.25f, 0.85f, 1.0f, 1.0f));
+    TEColor bg(0.08f, 0.10f, 0.16f, 1.0f);
+    TEColor wave(0.25f, 0.85f, 1.0f, 1.0f);
     dl.AddRectFilled(min, max, bg, 6.0f);
     for (int32 i = 1; i < 24; ++i)
     {
@@ -127,10 +126,6 @@ TE_REGISTER_ASSET_TYPE(SoundSynth, MakeSoundSynthDescriptor())
 TE_REGISTER_ASSET_TYPE(SoundScore, MakeSoundScoreDescriptor())
 TE_REGISTER_ASSET_TYPE(SoundModule, MakeSoundModuleDescriptor())
 TE_REGISTER_ASSET_TYPE(SoundParamCollection, MakeSoundParamCollectionDescriptor())
-TE_REGISTER_ASSET_EDITOR(SoundSynthAssetEditor)
-TE_REGISTER_ASSET_EDITOR(SoundScoreAssetEditor)
-TE_REGISTER_ASSET_EDITOR(SoundModuleAssetEditor)
-TE_REGISTER_ASSET_EDITOR(SoundParamCollectionAssetEditor)
 
 // =========================================================================
 // Automated Unit Tests (Phase 6.3G)
@@ -239,4 +234,41 @@ TE_TEST_CASE(SoundSynth, Scalability_PotatoTierCapsVoicesUnisonAndRate)
     TE_CHECK(engine.GetProfile().MaxUnisonVoices == 1);
     TE_CHECK(!engine.GetProfile().EnableChorus);
     TE_CHECK(!engine.GetProfile().EnableDelay);
+}
+
+TE_TEST_CASE(SoundSynth, ParamCollection_TypedRoundTripAndDataAssetParity)
+{
+    const TEString path = "Artifacts/Intermediate/Test_SoundParams.teasset";
+    SoundParamCollection src;
+    src.Name = "SPC_TestTyped";
+    src.Params.SetFloat("CombatIntensity", 0.85f);
+    src.Params.SetInt("LayerIndex", 2);
+    src.Params.SetBool("Underwater", true);
+    src.Params.SetString("ZoneTag", "Cavern");
+    src.Params.RegisterTrigger("OnBossPhase2");
+    SoundParamBinding bind;
+    bind.SourceParam = "CombatIntensity";
+    bind.TargetPath = "Brass.Gain";
+    bind.OutMin = 0.25f;
+    bind.OutMax = 1.0f;
+    src.Params.AddBinding(bind);
+
+    TE_CHECK(src.SaveToFile(path));
+
+    SoundParamCollection dst;
+    TE_CHECK(dst.LoadFromFile(path));
+    TE_CHECK_EQ(dst.Name, TEString("SPC_TestTyped"));
+    TE_CHECK(fabsf(dst.Params.GetFloat("CombatIntensity", 0.0f) - 0.85f) < 0.001f);
+    TE_CHECK_EQ(dst.Params.GetInt("LayerIndex", 0), 2);
+    TE_CHECK(dst.Params.GetBool("Underwater", false));
+    TE_CHECK_EQ(dst.Params.GetString("ZoneTag", ""), TEString("Cavern"));
+    TE_CHECK_EQ(dst.Params.GetBindings().Size(), 1u);
+
+    DataAsset da;
+    TE_CHECK(da.LoadFromFile(path));
+    TE_CHECK_EQ(da.GetInt("LayerIndex", 0), 2);
+    TE_CHECK(da.GetBool("Underwater", false));
+    TE_CHECK_EQ(da.GetString("ZoneTag", ""), TEString("Cavern"));
+
+    TEFileSystem::Remove(path);
 }

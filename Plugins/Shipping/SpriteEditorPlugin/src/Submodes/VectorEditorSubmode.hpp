@@ -36,7 +36,7 @@ private:
     void DrawAnimationFrameStrip(SpriteMode *mode);
     void DrawVectorCanvas(SpriteMode *mode);
     void DrawPropertiesSidebar(SpriteMode *mode);
-    void DrawIconPreviewStrip(SpriteMode *mode, TimeGUI::TimeGUIDrawList &dl);
+    void DrawIconPreviewStrip(SpriteMode *mode, TimeGUIDrawList &dl);
     void DrawSelectedShapeInspector(SpriteMode *mode, VectorFrame *frame, VectorElement &elem);
     void DrawGroupsAndHierarchy(SpriteMode *mode, VectorFrame *frame);
     void DrawPartPresetsSection(SpriteMode *mode, VectorFrame *frame);
