@@ -5,6 +5,25 @@
 #include "TScriptSyntaxHighlighter.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "ComponentRegistry.hpp"
+#include "EngineTypes/TEMap.hpp"
+
+static TEMap<TEString, TScriptAutoComplete::CompletionSourceFn> &GetExternalCompletionSources()
+{
+    static TEMap<TEString, TScriptAutoComplete::CompletionSourceFn> s_Sources;
+    return s_Sources;
+}
+
+void TScriptAutoComplete::RegisterCompletionSourceFn(const TEString &sourceId, CompletionSourceFn fn)
+{
+    if (sourceId.IsEmpty() || !fn)
+        return;
+    GetExternalCompletionSources()[sourceId] = TEMove(fn);
+}
+
+void TScriptAutoComplete::UnregisterCompletionSourceFn(const TEString &sourceId)
+{
+    GetExternalCompletionSources().Remove(sourceId);
+}
 
 const TEArray<TScriptCompletionItem> &TScriptAutoComplete::GetAllBuiltins()
 {
@@ -89,8 +108,6 @@ const TEArray<TScriptCompletionItem> &TScriptAutoComplete::GetAllBuiltins()
         {"const", "const ", "Constant qualifier", TScriptCompletionKind::Keyword},
         {"return", "return ${1};", "Return statement", TScriptCompletionKind::Keyword},
         {"public:", "public:\n    ", "Public class member access section", TScriptCompletionKind::Keyword},
-        {"private:", "private:\n    ", "Private class member access section", TScriptCompletionKind::Keyword},
-        {"protected:", "protected:\n    ", "Protected class member access section", TScriptCompletionKind::Keyword},
         {"TE_PROPERTY", "TE_PROPERTY(${1:DisplayName = \"Name\"})", "Expose property to inspector",
          TScriptCompletionKind::Snippet},
 
@@ -231,7 +248,7 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
         [&](const TEString &fnName, const TEFuncId &)
         {
             const TEFunctionDesc *fnDesc = TEReflectionRegistry::Get().FindFunction(fnName);
-            if (fnDesc && fnDesc->IsPrivate())
+            if (!fnDesc)
                 return;
 
             int dotIdx = fnName.Find(".");
@@ -295,7 +312,7 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
             }
         });
 
-    // Wire TEReflectionRegistry classes (and public/protected reflected properties)
+    // Wire TEReflectionRegistry classes (reflected properties are always public in True-ECS)
     TEReflectionRegistry::Get().GetAllClasses().ForEach(
         [&](const TEString &clsName, const TEClass &cls)
         {
@@ -311,8 +328,6 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
             {
                 for (const auto &prop : cls.GetProperties())
                 {
-                    if (prop.IsPrivate())
-                        continue;
                     TEString fullProp = clsName + "." + prop.GetName();
                     if (!addedLabels.Contains(fullProp) &&
                         (contextWord.IsEmpty() || StartsWithIgnoreCase(fullProp, contextWord) ||
@@ -325,6 +340,30 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
                 }
             }
         });
+
+    // Decentralized completion sources registered by owning engine modules & plugins
+    {
+        auto &sources = GetExternalCompletionSources();
+        sources.ForEach(
+            [&](const TEString &, const CompletionSourceFn &fn)
+            {
+                if (!fn)
+                    return;
+                TEArray<TScriptCompletionItem> ext;
+                fn(contextWord, linePrefix, scriptSource, ext);
+                for (const auto &item : ext)
+                {
+                    if (item.Label.IsEmpty() || addedLabels.Contains(item.Label))
+                        continue;
+                    if (contextWord.IsEmpty() || StartsWithIgnoreCase(item.Label, contextWord) ||
+                        StartsWithIgnoreCase(item.InsertText, contextWord))
+                    {
+                        addedLabels.Add(item.Label);
+                        results.Add(item);
+                    }
+                }
+            });
+    }
 
     for (const auto &item : all)
     {
@@ -465,11 +504,8 @@ void TScriptAutoComplete::RegisterWithUICodeEdit()
         { return TScriptAutoComplete::GetCodeCompletions(prefix, linePrefix, fullSource); });
 }
 
-namespace
-{
 struct TScriptUICodeEditAutoRegistrar
 {
     TScriptUICodeEditAutoRegistrar() { TScriptAutoComplete::RegisterWithUICodeEdit(); }
 };
 static TScriptUICodeEditAutoRegistrar s_TScriptUICodeEditAutoRegistrar;
-} // namespace

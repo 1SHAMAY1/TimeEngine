@@ -47,6 +47,8 @@ struct TE_API GraphBuildReport
 class TE_API TScriptGraphModel
 {
 public:
+    static void RegisterKnownFunction(const TEString &name);
+
     static GraphBuildReport BuildFromProgram(const TScriptProgram &program, const GraphLayoutData &layout,
                                              UINodeGraph &outGraph, const TEString &sourceHint = "",
                                              const TEMap<TEString, TEString> *variableTypes = nullptr);

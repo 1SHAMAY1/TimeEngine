@@ -1,10 +1,14 @@
 #include "PreRequisites.h"
 #include "Editor/Panels/TerminalPanel.hpp"
+#include "Editor/UIIconAtlas.hpp"
 #include "CLI/CLIRegistry.hpp"
+#include "TimeGUIScopes.hpp"
 #include "Plugin/PluginManager.hpp"
 #include "Scene.hpp"
 #include "Layers/EditorLayer.hpp"
+#include "KeyCodes.hpp"
 #include "TimeGUI.hpp"
+#include "Utils/PlatformUtils.hpp"
 #include <cstdio>
 
 #ifdef TE_PLATFORM_WINDOWS
@@ -15,19 +19,56 @@
 #define TE_PCLOSE pclose
 #endif
 
-TerminalPanel::TerminalPanel() : IEditorPanel("Console & Terminal")
+TerminalPanel::TerminalPanel()
 {
     m_Visible = true;
     m_InputBuffer.Reserve(512);
 
-    // Initial greeting in Terminal Shell
-    m_History.Add("TimeEngine Developer Terminal [Version 1.0.0]");
+    // Initial greeting in Terminal Shell (loaded from Engine/EngineInfo.teinfo)
+    TEString engineName = "TimeEngine";
+    TEString verMajor;
+    TEString verMinor;
+    TEString verPatch;
+    TEString verStage;
+    const TEString engineInfoPath = PlatformUtils::GetEngineRootDirectory() / "Engine/EngineInfo.teinfo";
+    if (TEFileSystem::Exists(engineInfoPath))
+    {
+        TEFileSystem::ForEachLine(engineInfoPath,
+                                  [&](const TEString &line) -> bool
+                                  {
+                                      const TEString t = line.Trim();
+                                      if (t.StartsWith("Name:"))
+                                          engineName = t.Mid(5).Trim();
+                                      else if (t.StartsWith("VersionMajor:"))
+                                          verMajor = t.Mid(13).Trim();
+                                      else if (t.StartsWith("VersionMinor:"))
+                                          verMinor = t.Mid(13).Trim();
+                                      else if (t.StartsWith("VersionPatch:"))
+                                          verPatch = t.Mid(13).Trim();
+                                      else if (t.StartsWith("Stage:"))
+                                          verStage = t.Mid(6).Trim();
+                                      return true;
+                                  });
+    }
+    TEString engineVersion = "unknown";
+    if (!verMajor.IsEmpty() && !verMinor.IsEmpty() && !verPatch.IsEmpty())
+    {
+        engineVersion = verMajor + "." + verMinor + "." + verPatch;
+        if (!verStage.IsEmpty() && !verStage.Equals("release", ESearchCase::IgnoreCase))
+            engineVersion += "-" + verStage;
+    }
+    m_History.Add(engineName + " Developer Terminal [Version " + engineVersion + "]");
     m_History.Add(
         "Type 'help' for engine commands or run any system CLI / shell command (e.g. dir, git status, cmake).");
     m_History.Add("");
 }
 
 void TerminalPanel::OnAttach() {}
+
+float TerminalPanel::ComputeNextAutoScrollY(float currentScrollY, bool autoScroll, bool shouldPin)
+{
+    return (autoScroll && shouldPin) ? 1000000.0f : currentScrollY;
+}
 
 void TerminalPanel::ExecuteSystemCLI(const TEString &cmd)
 {
@@ -88,14 +129,14 @@ void TerminalPanel::ExecuteTerminalCommand(const TEString &commandLine, TERef<Ed
         m_History.Add("  reload            - Reload current active scene from disk");
 
         const uint32 editorMask = TECast<uint32>(ECLITargetApp::Editor) | TECast<uint32>(ECLITargetApp::Runtime);
-        TEArray<ICLICommand *> registeredCmds = CLIRegistry::Get().GetCommands(editorMask);
+        TEArray<const CLICommandDescriptor *> registeredCmds = CLIRegistry::Get().GetCommands(editorMask);
         if (!registeredCmds.IsEmpty())
         {
             m_History.Add("Modular Registered Engine Commands (CLIRegistry):");
             for (size_t i = 0; i < registeredCmds.Num(); ++i)
             {
-                ICLICommand *cmd = registeredCmds[i];
-                m_History.Add("  " + cmd->GetName() + " [" + cmd->GetCategory() + "] - " + cmd->GetSummary());
+                const CLICommandDescriptor *cmd = registeredCmds[i];
+                m_History.Add("  " + cmd->Name + " [" + cmd->Category + "] - " + cmd->Summary);
             }
         }
 
@@ -108,7 +149,7 @@ void TerminalPanel::ExecuteTerminalCommand(const TEString &commandLine, TERef<Ed
     }
     else if (lowerCmd == "stats" || lowerCmd == "fps")
     {
-        float dt = TimeGUI::GetIO().DeltaTime;
+        float dt = TimeGUI::GetDeltaTime();
         float fps = dt > 0.0f ? (1.0f / dt) : 60.0f;
         float ms = dt * 1000.0f;
         m_History.Add(TEString("Performance: ") + TEString::FromFloat(fps, 1) + " FPS (" + TEString::FromFloat(ms, 2) +
@@ -159,8 +200,8 @@ void TerminalPanel::ExecuteTerminalCommand(const TEString &commandLine, TERef<Ed
         const uint32 editorMask = TECast<uint32>(ECLITargetApp::Editor) | TECast<uint32>(ECLITargetApp::Runtime);
         if (!tokens.IsEmpty())
         {
-            ICLICommand *registered = CLIRegistry::Get().FindCommand(tokens[0].ToLower());
-            if (registered && (registered->GetTargetMask() & editorMask) != 0)
+            const CLICommandDescriptor *registered = CLIRegistry::Get().FindCommand(tokens[0].ToLower());
+            if (registered && (registered->TargetMask & editorMask) != 0)
             {
                 TEArray<TEString> captured;
                 CLIRegistry::Get().DispatchLine(trimmed, editorMask, &captured);
@@ -180,185 +221,177 @@ void TerminalPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     if (!editor || !m_Visible)
         return;
 
-    TimeGUI::SetNextWindowSize(TEVector2(700.0f, 320.0f), TimeGUICond_FirstUseEver);
-    if (!TimeGUI::Begin(GetTitle().c_str(), &m_Visible))
-    {
-        TimeGUI::End();
+    WindowConfig wcfg;
+    wcfg.Open = &m_Visible;
+    wcfg.Pos = TEVector2(0.0f, 0.0f);
+    wcfg.Size = TEVector2(700.0f, 320.0f);
+    ScopedWindow win{GetTitle(), wcfg};
+    if (!win)
         return;
-    }
 
-    // ── Top Submode View Switcher Bar ─────────────────────────────────────────
-    bool isConsoleLogs = (m_ViewMode == ETerminalViewMode::ConsoleLogs);
-    bool isTerminalShell = (m_ViewMode == ETerminalViewMode::TerminalShell);
+    const UITheme theme = TimeGUI::GetTheme();
 
-    // 1. View Mode Switcher Buttons
-    if (isConsoleLogs)
+    // Top Submode View Switcher Bar
+    if (ScopedRow switcher{6.0f})
     {
-        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.20f, 0.40f, 0.68f, 1.0f));
-        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.24f, 0.48f, 0.80f, 1.0f));
-    }
-    else
-    {
-        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.14f, 0.18f, 0.24f, 0.85f));
-        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.18f, 0.24f, 0.32f, 1.0f));
-    }
-    if (TimeGUI::Button("Console Logs", TEVector2(120.0f, 26.0f)))
-    {
-        m_ViewMode = ETerminalViewMode::ConsoleLogs;
-    }
-    TimeGUI::PopStyleColor(2);
+        ButtonConfig logsBtn;
+        logsBtn.Width = UIDimension::Px(120.0f);
+        logsBtn.Height = UIDimension::Px(26.0f);
+        logsBtn.Primary = (m_ViewMode == ETerminalViewMode::ConsoleLogs);
+        if (TimeGUI::Button("Console Logs", logsBtn))
+            m_ViewMode = ETerminalViewMode::ConsoleLogs;
 
-    TimeGUI::SameLine(0, 6.0f);
-
-    if (isTerminalShell)
-    {
-        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.20f, 0.40f, 0.68f, 1.0f));
-        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.24f, 0.48f, 0.80f, 1.0f));
-    }
-    else
-    {
-        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.14f, 0.18f, 0.24f, 0.85f));
-        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.18f, 0.24f, 0.32f, 1.0f));
-    }
-    if (TimeGUI::Button("Terminal Shell", TEVector2(120.0f, 26.0f)))
-    {
-        m_ViewMode = ETerminalViewMode::TerminalShell;
-        m_ReclaimFocus = true;
-    }
-    TimeGUI::PopStyleColor(2);
-
-    TimeGUI::SameLine();
-    TimeGUI::Spacing();
-    TimeGUI::SameLine();
-
-    // ── Mode-Specific Header Controls (Right-aligned) ─────────────────────────
-    if (m_ViewMode == ETerminalViewMode::ConsoleLogs)
-    {
-        TimeGUI::Checkbox("Auto-Scroll", &m_AutoScrollLogs);
-        TimeGUI::SameLine(0, 14.0f);
-
-        if (TimeGUI::Button("Clear Logs", TEVector2(85.0f, 24.0f)))
+        ButtonConfig shellBtn;
+        shellBtn.Width = UIDimension::Px(120.0f);
+        shellBtn.Height = UIDimension::Px(26.0f);
+        shellBtn.Primary = (m_ViewMode == ETerminalViewMode::TerminalShell);
+        if (TimeGUI::Button("Terminal Shell", shellBtn))
         {
-            Log::ClearMessageBuffer();
+            m_ViewMode = ETerminalViewMode::TerminalShell;
+            m_ReclaimFocus = true;
         }
 
-        TimeGUI::SameLine(0, 14.0f);
-        TimeGUI::SetNextItemWidth(160.0f);
-        TimeGUI::InputTextWithHint("##LogFilter", "Filter logs...", m_LogFilter);
-    }
-    else
-    {
-        TimeGUI::Checkbox("Auto-Scroll", &m_AutoScrollShell);
-        TimeGUI::SameLine(0, 14.0f);
+        TimeGUI::Spacer(TEVector2(12.0f, 0.0f));
 
-        if (TimeGUI::Button("Clear Output", TEVector2(95.0f, 24.0f)))
+        if (m_ViewMode == ETerminalViewMode::ConsoleLogs)
         {
-            m_History.Clear();
+            TimeGUI::Checkbox("Auto-Scroll", &m_AutoScrollLogs);
+            if (TimeGUI::Button("Clear Logs", TEVector2(85.0f, 24.0f)))
+            {
+                Log::ClearMessageBuffer();
+                m_LogsScrollY = 0.0f;
+                m_PreviousLogCount = 0;
+            }
+            TimeGUI::InputText("##LogFilter", m_LogFilter, "Filter logs...");
+        }
+        else
+        {
+            TimeGUI::Checkbox("Auto-Scroll", &m_AutoScrollShell);
+            if (TimeGUI::Button("Clear Output", TEVector2(95.0f, 24.0f)))
+            {
+                m_History.Clear();
+                m_ShellScrollY = 0.0f;
+                m_PreviousHistoryCount = 0;
+            }
         }
     }
 
-    TimeGUI::Spacing();
     TimeGUI::Separator();
 
-    // ── 1. FULL-PANEL VIEW: Console Logs ──────────────────────────────────────
+    // 1. FULL-PANEL VIEW: Console Logs
     if (m_ViewMode == ETerminalViewMode::ConsoleLogs)
     {
-        TimeGUI::BeginChild("##ConsoleLogsScrollArea", TEVector2(0, 0), false,
-                            TimeGUIWindowFlags_AlwaysVerticalScrollbar);
-
         auto messages = Log::GetMessageBuffer();
-        for (const auto &msg : messages)
-        {
-            if (!m_LogFilter.IsEmpty())
-            {
-                if (!msg.Message.Contains(m_LogFilter, ESearchCase::IgnoreCase) &&
-                    !msg.Category.Contains(m_LogFilter, ESearchCase::IgnoreCase) &&
-                    !msg.Level.Contains(m_LogFilter, ESearchCase::IgnoreCase))
-                {
-                    continue;
-                }
-            }
-
-            // Dynamic Log Color from Logger system
-            TEVector4 logCol = Log::GetLogColor(msg.Category, msg.Level);
-
-            // Render full log line matching console logger
-            TimeGUI::TextColored(logCol, "[%s] [%s] [%s] %s", msg.Timestamp.c_str(), msg.Category.c_str(),
-                                 msg.Level.c_str(), msg.Message.c_str());
-        }
-
-        // Only auto-scroll to bottom on first appearance or when NEW log messages arrive
-        if (m_FirstLogsFrame || (m_AutoScrollLogs && messages.Size() > m_PreviousLogCount))
-        {
-            TimeGUI::SetScrollHereY(1.0f);
-            m_FirstLogsFrame = false;
-        }
+        const bool shouldPinLogs = m_FirstLogsFrame || (messages.Size() > m_PreviousLogCount);
+        m_LogsScrollY = ComputeNextAutoScrollY(m_LogsScrollY, m_AutoScrollLogs, shouldPinLogs);
+        m_FirstLogsFrame = false;
         m_PreviousLogCount = messages.Size();
 
-        TimeGUI::EndChild();
+        if (TimeGUI::BeginScrollView("##ConsoleLogsScrollArea", UIDimension::Grow(), UIDimension::Grow(),
+                                     &m_LogsScrollY))
+        {
+            for (const auto &msg : messages)
+            {
+                if (!m_LogFilter.IsEmpty())
+                {
+                    if (!msg.Message.Contains(m_LogFilter, ESearchCase::IgnoreCase) &&
+                        !msg.Category.Contains(m_LogFilter, ESearchCase::IgnoreCase) &&
+                        !msg.Level.Contains(m_LogFilter, ESearchCase::IgnoreCase))
+                    {
+                        continue;
+                    }
+                }
+
+                const TEVector4 logCol = Log::GetLogColor(msg.Category, msg.Level);
+                TimeGUI::TextColored(TEColor(logCol.x, logCol.y, logCol.z, logCol.w),
+                                     "[" + msg.Timestamp + "] [" + msg.Category + "] [" + msg.Level + "] " +
+                                         msg.Message);
+            }
+            TimeGUI::EndScrollView();
+        }
     }
-    // ── 2. FULL-PANEL VIEW: Interactive Terminal Shell ────────────────────────
+    // 2. FULL-PANEL VIEW: Interactive Terminal Shell
     else
     {
-        float footerHeight = 36.0f;
-        TimeGUI::BeginChild("##TerminalShellScrollArea", TEVector2(0, -footerHeight), false,
-                            TimeGUIWindowFlags_AlwaysVerticalScrollbar);
-
-        for (const auto &line : m_History)
-        {
-            if (line.StartsWith("> "))
-            {
-                TimeGUI::TextColored(TEVector4(0.35f, 0.75f, 1.0f, 1.0f), "%s", line.c_str());
-            }
-            else if (line.StartsWith("[Error") || line.StartsWith("[Shell Error") || line.StartsWith("Error"))
-            {
-                TimeGUI::TextColored(TEVector4(0.95f, 0.30f, 0.35f, 1.0f), "%s", line.c_str());
-            }
-            else if (line.StartsWith("---") || line.StartsWith("==="))
-            {
-                TimeGUI::TextColored(TEVector4(0.30f, 0.45f, 0.65f, 1.0f), "%s", line.c_str());
-            }
-            else
-            {
-                TimeGUI::TextUnformatted(line.c_str());
-            }
-        }
-
+        const float footerHeight = 46.0f;
+        const TEVector2 avail = TimeGUI::GetAvailableRegion();
+        const bool shellGrew = (m_History.Num() > m_PreviousHistoryCount);
         if (m_ScrollShellToBottom)
-        {
-            TimeGUI::SetScrollHereY(1.0f);
-            m_ScrollShellToBottom = false;
-        }
+            m_ShellScrollY = 1000000.0f;
+        else
+            m_ShellScrollY = ComputeNextAutoScrollY(m_ShellScrollY, m_AutoScrollShell, shellGrew);
+        m_ScrollShellToBottom = false;
+        m_PreviousHistoryCount = m_History.Num();
 
-        TimeGUI::EndChild();
+        if (TimeGUI::BeginScrollView("##TerminalShellScrollArea", UIDimension::Grow(),
+                                     UIDimension::Px(Max(80.0f, avail.y - footerHeight)), &m_ShellScrollY))
+        {
+            for (const auto &line : m_History)
+            {
+                if (line.StartsWith("> "))
+                {
+                    if (ScopedRow cmdRow{4.0f, 16.0f, UIAlign::Center})
+                    {
+                        TimeGUI::Spacer(TEVector2(12.0f, 12.0f));
+                        const TEVector4 r = TimeGUI::GetItemRect();
+                        if (r.z > 0.0f && r.w > 0.0f)
+                        {
+                            const TEColor c = theme.Accent;
+                            const uint32_t col = (TECast<uint32_t>(Clamp(c.r, 0.0f, 1.0f) * 255.0f) << 0) |
+                                                 (TECast<uint32_t>(Clamp(c.g, 0.0f, 1.0f) * 255.0f) << 8) |
+                                                 (TECast<uint32_t>(Clamp(c.b, 0.0f, 1.0f) * 255.0f) << 16) | (255u << 24);
+                            UIIconAtlas::Get().DrawIcon(TimeGUI::GetDrawList(), "UI/RightArrowIcon",
+                                                        TEVector2(r.x, r.y), TEVector2(r.x + 12.0f, r.y + 12.0f), col);
+                        }
+                        TimeGUI::TextColored(theme.Accent, line.Mid(2));
+                    }
+                }
+                else if (line.StartsWith("[Error") || line.StartsWith("[Shell Error") || line.StartsWith("Error"))
+                    TimeGUI::TextColored(theme.Error, line);
+                else if (line.StartsWith("---") || line.StartsWith("==="))
+                    TimeGUI::TextColored(theme.TextMuted, line);
+                else
+                    TimeGUI::Text(line);
+            }
+            TimeGUI::EndScrollView();
+        }
 
         TimeGUI::Separator();
 
-        // Interactive Command Execution Prompt at bottom
-        TimeGUI::TextColored(TEVector4(0.35f, 0.75f, 1.0f, 1.0f), ">");
-        TimeGUI::SameLine(0, 6.0f);
-
-        float availW = TimeGUI::GetContentRegionAvail().x;
-        float execBtnWidth = 80.0f;
-        TimeGUI::SetNextItemWidth(availW - execBtnWidth - 10.0f);
-
         bool executeSubmitted = false;
-        if (m_ReclaimFocus)
+        const float rowGap = 6.0f;
+        const float execBtnW = 84.0f;
+        const float promptW = 14.0f;
+        const float inputW = Max(80.0f, TimeGUI::GetAvailableRegion().x - promptW - execBtnW - rowGap * 2.0f - 4.0f);
+        if (ScopedRow promptRow{rowGap})
         {
-            TimeGUI::SetKeyboardFocusHere();
-            m_ReclaimFocus = false;
-        }
-
-        if (TimeGUI::InputTextWithHint("##TerminalInputLine", "Enter engine or system CLI command...", m_InputBuffer,
-                                       TimeGUIInputTextFlags_EnterReturnsTrue))
-        {
-            executeSubmitted = true;
-        }
-
-        TimeGUI::SameLine(0, 8.0f);
-        if (TimeGUI::Button("Execute", TEVector2(execBtnWidth, 26.0f)))
-        {
-            executeSubmitted = true;
+            TimeGUI::Spacer(TEVector2(promptW, 20.0f));
+            const TEVector4 pRect = TimeGUI::GetItemRect();
+            if (pRect.z > 0.0f && pRect.w > 0.0f)
+            {
+                const TEColor c = theme.Accent;
+                const uint32_t col = (TECast<uint32_t>(Clamp(c.r, 0.0f, 1.0f) * 255.0f) << 0) |
+                                     (TECast<uint32_t>(Clamp(c.g, 0.0f, 1.0f) * 255.0f) << 8) |
+                                     (TECast<uint32_t>(Clamp(c.b, 0.0f, 1.0f) * 255.0f) << 16) | (255u << 24);
+                const float cy = pRect.y + pRect.w * 0.5f;
+                UIIconAtlas::Get().DrawIcon(TimeGUI::GetDrawList(), "UI/RightArrowIcon",
+                                            TEVector2(pRect.x + 1.0f, cy - 6.0f),
+                                            TEVector2(pRect.x + 13.0f, cy + 6.0f), col);
+            }
+            if (m_ReclaimFocus)
+            {
+                TimeGUI::SetKeyboardFocusHere(0);
+                m_ReclaimFocus = false;
+            }
+            TimeGUI::InputTextWithHint("##TerminalInputLine", "Enter engine or system CLI command...",
+                                       m_InputBuffer, UIDimension::Px(inputW));
+            const bool enterPressed = TimeGUI::WasKeyPressedThisFrame(Key::Enter) ||
+                                      TimeGUI::WasKeyPressedThisFrame(Key::KPEnter);
+            if (!TimeGUI::IsAnyModalOrPopupOpen() && m_InputWasFocused && enterPressed)
+                executeSubmitted = true;
+            m_InputWasFocused = TimeGUI::IsItemFocused();
+            if (TimeGUI::Button("Execute", TEVector2(execBtnW, 26.0f)))
+                executeSubmitted = true;
         }
 
         if (executeSubmitted && !m_InputBuffer.IsEmpty())
@@ -368,8 +401,47 @@ void TerminalPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             m_ReclaimFocus = true;
         }
     }
-
-    TimeGUI::End();
 }
 
-TE_REGISTER_EDITOR_PANEL(TerminalPanel);
+static EditorPanelComponent BuildTerminalPanelDesc()
+{
+    auto panel = CreateRef<TerminalPanel>();
+    EditorPanelComponent desc;
+    desc.PanelId = panel->GetID();
+    desc.Title = panel->GetTitle();
+    desc.DefaultDockSlot = panel->GetDefaultDockLocation();
+    desc.DefaultDockPriority = panel->GetDefaultDockPriority();
+    desc.DefaultOpen = panel->IsDefaultOpen();
+    desc.Open = panel->IsVisible();
+    desc.MenuExposed = true;
+    desc.ManagesOwnWindow = true;
+    desc.OnAttachFn = [panel]() { panel->OnAttach(); };
+    desc.DrawWithEditorFn = [panel](TERef<EditorLayer> ed) { panel->OnTimeGUIRender(ed); };
+    desc.IsOpenFn = [panel]() { return panel->IsVisible(); };
+    desc.SetOpenFn = [panel](bool open) { panel->SetVisible(open); };
+    desc.EnumerateSubStatesFn = []() -> TEArray<TEString>
+    {
+        TEArray<TEString> states;
+        states.Add("ConsoleLogs");
+        states.Add("TerminalShell");
+        return states;
+    };
+    desc.SetSubStateFn = [panel](const TEString &subState) -> bool
+    {
+        if (subState.Equals("ConsoleLogs", ESearchCase::IgnoreCase) || subState.Equals("Logs", ESearchCase::IgnoreCase))
+        {
+            panel->SetViewMode(ETerminalViewMode::ConsoleLogs);
+            return true;
+        }
+        if (subState.Equals("TerminalShell", ESearchCase::IgnoreCase) ||
+            subState.Equals("Shell", ESearchCase::IgnoreCase))
+        {
+            panel->SetViewMode(ETerminalViewMode::TerminalShell);
+            return true;
+        }
+        return false;
+    };
+    return desc;
+}
+
+TE_REGISTER_EDITOR_PANEL_DESC(TerminalPanel, BuildTerminalPanelDesc);

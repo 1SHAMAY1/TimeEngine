@@ -4,32 +4,37 @@
 #include "AssetRegistry.hpp"
 #include "Project/Project.hpp"
 #include "ComponentRegistry.hpp"
+#include "PropertyDrawers.hpp"
+#include "Reflection/TEReflection.hpp"
 #include "EntityManager.hpp"
 #include "Scene.hpp"
+#include "SceneSerializer.hpp"
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
 #include "TilemapComponent.hpp"
 #include "SubSceneComponent.hpp"
-#include "EditorMode.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
+#include "Editor/History/EditorUndoActions.hpp"
 #include "Editor/Modes/TilemapPainterMode.hpp"
 #include "TScriptAsset.hpp"
-#include "EditorSaveManager.hpp"
 #include "EditorUtils.hpp"
 #include "ECS/ScriptComponent.hpp"
 #include "Layers/EditorLayer.hpp"
 #include "Widgets/UISearchBar.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
+#include "TimeGUIScopes.hpp"
+#include "TimeGUIToolkit.hpp"
 #include "Editor/UIIconAtlas.hpp"
-#include "Editor/DragDrop/DragDropManager.hpp"
+#include "Editor/DragDrop/DragDropTypes.hpp"
 
 static void DrawEntityTScriptSlots(EntityManager &em, EntityID entityID, TERef<Scene> activeScene)
 {
-    TimeGUI::PushID(TEString::FromInt64(static_cast<int64_t>(entityID)));
+    ScopedID entityScope(TEString::FromInt64(static_cast<int64_t>(entityID)));
+    const UITheme theme = TimeGUI::GetTheme();
 
-    TimeGUI::Spacing();
-    TimeGUI::Separator();
-    TimeGUI::TextColored(TEColor(0.9f, 0.75f, 0.3f, 1.0f), "TScript Slots");
+    TimeGUI::Spacing(4.0f);
+    TimeGUIToolkit::SectionHeader("TScript Slots");
 
     auto *sc = em.GetComponent<ScriptComponent>(entityID);
     int toRemove = -1;
@@ -43,20 +48,18 @@ static void DrawEntityTScriptSlots(EntityManager &em, EntityID entityID, TERef<S
             TEString scriptName =
                 asset ? asset->GetName() : ("Script #" + TEString::FromInt64(static_cast<int64_t>(slot.ScriptHandle)));
 
-            TimeGUI::PushID(i);
-            if (TimeGUI::Checkbox("##Enabled", &slot.Enabled))
+            ScopedID slotScope(i);
+            if (ScopedRow slotRow{6.0f})
             {
-                if (activeScene)
-                    activeScene->MarkDirty(true);
+                if (TimeGUI::Checkbox("##Enabled", &slot.Enabled))
+                {
+                    if (activeScene)
+                        activeScene->MarkDirty(true);
+                }
+                TimeGUI::TextColored(theme.Accent, scriptName);
+                if (EditorUtils::DangerIconButton("Remove", "UI/DeleteIcon"))
+                    toRemove = i;
             }
-            TimeGUI::SameLine();
-            TimeGUI::TextColored(TEColor(0.85f, 0.65f, 1.0f, 1.0f), "%s", scriptName.c_str());
-            TimeGUI::SameLine();
-            if (TimeGUI::SmallButton("Remove"))
-            {
-                toRemove = i;
-            }
-            TimeGUI::PopID();
         }
 
         if (toRemove >= 0)
@@ -69,16 +72,15 @@ static void DrawEntityTScriptSlots(EntityManager &em, EntityID entityID, TERef<S
 
     TEString popupName = "AddScriptPopup_" + TEString::FromInt64(static_cast<int64_t>(entityID));
     if (TimeGUI::Button("+ Add Script##Btn"))
-    {
         TimeGUI::OpenPopup(popupName);
-    }
 
     // Drag Drop target on "+ Add Script" button accepting TScript (.teasset) assets
-    if (TimeGUI::BeginDragDropTarget())
+    if (ScopedDragTarget target{})
     {
-        if (const auto *payload = TimeGUI::AcceptDragDropPayload(TE_DND_ASSET_PATH))
+        const TimeGUIDragDropPayload payload = TimeGUI::AcceptDragDropPayload(TE_DND_ASSET_PATH);
+        if (payload.Active && payload.Data)
         {
-            TEString path((const char *)payload->Data, payload->DataSize);
+            TEString path(static_cast<const char *>(payload.Data), payload.DataSize);
             if (path.EndsWith(".teasset", ESearchCase::IgnoreCase) &&
                 AssetRegistry::MatchesAssetType(path, "TScript"))
             {
@@ -95,13 +97,12 @@ static void DrawEntityTScriptSlots(EntityManager &em, EntityID entityID, TERef<S
                 }
             }
         }
-        TimeGUI::EndDragDropTarget();
     }
 
-    if (TimeGUI::BeginPopup(popupName))
+    if (ScopedPopup popup{popupName})
     {
         TEString assetDir = Project::GetAssetDirectory();
-        if (!assetDir.empty() && TEFileSystem::Exists(assetDir))
+        if (!assetDir.IsEmpty() && TEFileSystem::Exists(assetDir))
         {
             auto files = TEFileSystem::GetFiles(assetDir, ".teasset", true);
             bool foundAny = false;
@@ -110,7 +111,7 @@ static void DrawEntityTScriptSlots(EntityManager &em, EntityID entityID, TERef<S
                 if (AssetRegistry::MatchesAssetType(file, "TScript"))
                 {
                     foundAny = true;
-                    if (TimeGUI::MenuItem(file.GetFilename().c_str()))
+                    if (TimeGUI::MenuItem(file.GetFilename()))
                     {
                         AssetHandle handle = AssetManager::LoadAsset(file);
                         auto *targetSC = em.GetComponent<ScriptComponent>(entityID);
@@ -124,21 +125,16 @@ static void DrawEntityTScriptSlots(EntityManager &em, EntityID entityID, TERef<S
                 }
             }
             if (!foundAny)
-            {
-                TimeGUI::TextDisabled("No Script (.teasset) files found.");
-            }
+                TimeGUI::TextMuted("No Script (.teasset) files found.");
         }
         else
         {
-            TimeGUI::TextDisabled("No asset directory loaded.");
+            TimeGUI::TextMuted("No asset directory loaded.");
         }
-        TimeGUI::EndPopup();
     }
-
-    TimeGUI::PopID();
 }
 
-InspectorPanel::InspectorPanel() : IEditorPanel("Inspector")
+InspectorPanel::InspectorPanel()
 {
     m_SearchBar = CreateRef<UISearchBar>("Search properties...", "##InspectorSearchBar");
 }
@@ -148,41 +144,70 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     if (!editor || !m_Visible)
         return;
 
-    TimeGUI::Begin(GetTitle().c_str(), &m_Visible);
+    WindowConfig wcfg;
+    wcfg.Open = &m_Visible;
+    ScopedWindow win{GetTitle(), wcfg};
+    if (!win)
+        return;
 
+    const UITheme theme = TimeGUI::GetTheme();
     auto activeScene = editor->GetActiveScene();
     if (!activeScene)
     {
-        TimeGUI::TextDisabled("No active scene.");
-        TimeGUI::End();
+        TimeGUI::TextMuted("No active scene.");
         return;
     }
 
     const auto &selectedEntities = editor->GetSelectedEntities();
-    if (selectedEntities.empty())
+    if (selectedEntities.IsEmpty() && (m_ShouldOpenAddComponentPopup || m_AddComponentCaptureStage > 0))
     {
-        TimeGUI::TextDisabled("Select an entity to view properties.");
-        TimeGUI::End();
+        EntityID firstAlive = NullEntity;
+        activeScene->GetEntityManager().ForEachAliveEntity(
+            [&](EntityID id)
+            {
+                if (firstAlive == NullEntity)
+                    firstAlive = id;
+            });
+        if (firstAlive != NullEntity)
+            editor->SelectEntity(Entity(firstAlive, &activeScene->GetEntityManager()));
+    }
+    const auto &activeSelection = editor->GetSelectedEntities();
+    if (activeSelection.IsEmpty())
+    {
+        TimeGUI::TextMuted("Select an entity to view properties.");
         return;
     }
 
-    Entity primaryEntity = *selectedEntities.begin();
+    Entity primaryEntity = *activeSelection.begin();
     auto &em = activeScene->GetEntityManager();
 
     // ── Entity Header ────────────────────────────────────────────────────────
     TEString tagStr = "Entity";
     if (auto *tag = em.GetComponent<TagComponent>(primaryEntity))
-    {
         tagStr = tag->Tag;
-    }
 
-    TimeGUI::SetNextItemWidth(-1);
+    const TEString prevTagStr = tagStr;
     if (TimeGUI::InputText("##EntityTagInput", tagStr))
     {
         if (auto *tag = em.GetComponent<TagComponent>(primaryEntity))
         {
-            tag->Tag = tagStr;
-            activeScene->MarkDirty(true);
+            if (tagStr != prevTagStr)
+            {
+                TEString beforeSnap;
+                TEString afterSnap;
+                if (editor->GetSceneState() == EditorLayer::SceneState::Edit)
+                    SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity, beforeSnap);
+                tag->Tag = tagStr;
+                activeScene->MarkDirty(true);
+                if (editor->GetSceneState() == EditorLayer::SceneState::Edit)
+                {
+                    SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity, afterSnap);
+                    const uint64_t mergeKey = EditorUndoActions::MixKey(0x5441474544495401ull,
+                                                                        static_cast<uint64_t>(primaryEntity.GetID()));
+                    EditorWorld::GetUndoHistory().PushExecuted(EditorUndoActions::MakeEntitySnapshot(
+                        "Rename Entity", activeScene, primaryEntity.GetID(), beforeSnap, afterSnap, mergeKey));
+                }
+            }
         }
     }
 
@@ -192,7 +217,7 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     if (m_SearchBar)
     {
         m_SearchBar->Draw();
-        TimeGUI::Spacing();
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
     }
 
     // ── Render Attached Components ───────────────────────────────────────────
@@ -234,30 +259,27 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         TEString headerLabel = displayName + "###" + compName + "_" + TEString::FromInt(static_cast<int>(cid));
         bool isProtected = (compName == "TransformComponent" || compName == "TagComponent");
 
-        bool headerOpen = TimeGUI::CollapsingHeader(headerLabel, TimeGUITreeNodeFlags_DefaultOpen);
+        TimeGUI::BeginRow(4.0f);
+        bool headerOpen = TimeGUI::CollapsingHeader(headerLabel, true);
         if (!isProtected)
         {
-            TEVector2 hdrMin = TimeGUI::GetItemRectMin();
-            TEVector2 hdrMax = TimeGUI::GetItemRectMax();
-            float btnSize = Max(16.0f, (hdrMax.y - hdrMin.y) - 4.0f);
-            float btnX = hdrMax.x - btnSize - 4.0f;
-            float btnY = hdrMin.y + (hdrMax.y - hdrMin.y - btnSize) * 0.5f;
-            TEVector2 prevCursor = TimeGUI::GetCursorScreenPos();
-            TimeGUI::SetCursorScreenPos(TEVector2(btnX, btnY));
-            bool delClicked = TimeGUI::InvisibleButton(
-                (TEString("##DelComp_") + compName + "_" + TEString::FromInt(static_cast<int>(cid))).c_str(),
-                TEVector2(btnSize, btnSize));
+            const float btnSize = 20.0f;
+            bool delClicked =
+                TimeGUI::InvisibleButton("##DelComp_" + compName + "_" + TEString::FromInt(static_cast<int>(cid)),
+                                         TEVector2(btnSize, btnSize));
             bool delHovered = TimeGUI::IsItemHovered();
-            TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-            TEVector2 iMin(btnX + 2.0f, btnY + 2.0f);
-            TEVector2 iMax(btnX + btnSize - 2.0f, btnY + btnSize - 2.0f);
+            const TEVector4 btnRect = TimeGUI::GetItemRect();
+            const TimeGUIDrawList dl = TimeGUI::GetDrawList();
+            const TEVector2 bMin(btnRect.x, btnRect.y);
+            const TEVector2 bMax(btnRect.x + btnSize, btnRect.y + btnSize);
             if (delHovered)
-                dl.AddRectFilled(TEVector2(btnX, btnY), TEVector2(btnX + btnSize, btnY + btnSize),
-                                 TIMEGUI_COL32(215, 60, 60, 180), 4.0f);
-            uint32_t iconTint = delHovered ? TIMEGUI_COL32(255, 255, 255, 255) : TIMEGUI_COL32(210, 110, 110, 220);
-            if (!UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", iMin, iMax, iconTint))
+                dl.AddRectFilled(bMin, bMax, TEColor(theme.Error.r, theme.Error.g, theme.Error.b, 0.72f), 4.0f);
+            const uint32_t iconTint = delHovered ? 0xFFFFFFFF : 0xDC6E6ED2;
+            if (!UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", TEVector2(bMin.x + 2.0f, bMin.y + 2.0f),
+                                             TEVector2(bMax.x - 2.0f, bMax.y - 2.0f), iconTint))
             {
-                dl.AddText(iMin, iconTint, "X");
+                dl.AddText(TEVector2(bMin.x + 5.0f, bMin.y + 2.0f), "X",
+                           delHovered ? theme.TextPrimary : theme.Error);
             }
             if (delClicked)
             {
@@ -266,16 +288,19 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             }
             if (delHovered)
             {
-                TimeGUI::SetTooltip("Remove Component");
+                TimeGUI::BeginTooltip();
+                TimeGUI::Text("Remove Component");
+                TimeGUI::EndTooltip();
             }
-            TimeGUI::SetCursorScreenPos(prevCursor);
         }
+        TimeGUI::EndRow();
 
         if (headerOpen)
         {
             TimeGUI::PushID(headerLabel);
             if (meta)
             {
+                const TEClass *reflCls = TEReflectionRegistry::Get().FindClass(compName);
                 for (const auto &prop : meta->Properties)
                 {
                     if (prop.Condition && !prop.Condition(comp))
@@ -294,11 +319,48 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
                     if (prop.DrawFunc)
                     {
-                        TimeGUI::PushID(prop.Name.c_str());
-                        bool edited = prop.DrawFunc(comp, prop.DisplayName);
-                        TimeGUI::PopID();
-                        if (edited || TimeGUI::IsItemDeactivatedAfterEdit())
+                        const TEProperty *reflProp = reflCls ? reflCls->FindProperty(prop.Name) : nullptr;
+                        const bool readOnly = reflProp && reflProp->IsReadOnly();
+                        TEPropertyDrawContext propCtx =
+                            reflProp ? TEPropertyDrawContext::FromProperty(*reflProp) : TEPropertyDrawContext{};
+                        TEString beforePropSnap;
+                        const bool trackUndo = (editor->GetSceneState() == EditorLayer::SceneState::Edit && !readOnly);
+                        if (trackUndo && prop.SerializeFunc)
                         {
+                            // Lightweight pre-edit capture only serialized into full entity snapshot when edited
+                            beforePropSnap = prop.SerializeFunc(comp);
+                        }
+                        TimeGUI::PushID(prop.Name);
+                        bool edited = false;
+                        {
+                            ScopedDisabled dis(readOnly);
+                            ScopedPropertyDrawContext ctxGuard(reflProp ? &propCtx : nullptr);
+                            edited = prop.DrawFunc(comp, prop.DisplayName);
+                        }
+                        TimeGUI::PopID();
+                        if (reflProp && !reflProp->GetTooltip().IsEmpty() && TimeGUI::IsItemHovered())
+                            TimeGUI::SetTooltip(reflProp->GetTooltip());
+                        if (edited)
+                        {
+                            TEString afterPropSnap;
+                            if (trackUndo && prop.SerializeFunc)
+                                afterPropSnap = prop.SerializeFunc(comp);
+                            if (trackUndo && prop.SerializeFunc && prop.DeserializeFunc && afterPropSnap != beforePropSnap)
+                            {
+                                TEString afterEntitySnap;
+                                TEString beforeEntitySnap;
+                                SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity, afterEntitySnap);
+                                prop.DeserializeFunc(comp, beforePropSnap);
+                                SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity, beforeEntitySnap);
+                                prop.DeserializeFunc(comp, afterPropSnap);
+                                const uint64_t mergeKey = EditorUndoActions::MixString(
+                                    EditorUndoActions::MixKey(static_cast<uint64_t>(primaryEntity.GetID()),
+                                                              static_cast<uint64_t>(cid)),
+                                    prop.Name);
+                                EditorWorld::GetUndoHistory().PushExecuted(EditorUndoActions::MakeEntitySnapshot(
+                                    "Edit " + displayName + "." + prop.DisplayName, activeScene,
+                                    primaryEntity.GetID(), beforeEntitySnap, afterEntitySnap, mergeKey));
+                            }
                             if (meta->OnPropertyChanged)
                                 meta->OnPropertyChanged(&em, primaryEntity.GetID(), comp, prop.Name);
                             activeScene->MarkDirty(true);
@@ -313,46 +375,44 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 if (meta->InspectorDrawer)
                 {
                     meta->InspectorDrawer(&em, primaryEntity.GetID(), comp);
-                    if (TimeGUI::IsItemDeactivatedAfterEdit() || TimeGUI::IsItemActive())
-                    {
+                    if (TimeGUI::IsItemActive())
                         activeScene->MarkDirty(true);
-                    }
                 }
             }
 
             if (compName == "TilemapComponent")
             {
                 auto *tm = static_cast<TilemapComponent *>(comp);
-                TimeGUI::Spacing();
+                TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
                 TilemapPainterMode::DrawTileSetAssetPicker("TileSet Asset", tm, activeScene);
                 TilemapPainterMode::DrawMaterialAssetPicker("Material Asset", tm, activeScene);
-                TimeGUI::Spacing();
+                TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+                TimeGUI::BeginRow(6.0f);
                 if (TimeGUI::Button("Open Tilemap Painter"))
-                {
-                    EditorModeRegistry::SetActiveMode("Tilemap Painter");
-                }
-                TimeGUI::SameLine();
+                    EditorWorld::SetActiveMode("Tilemap Painter");
                 if (TimeGUI::Button("Rebuild Colliders"))
                 {
                     tm->RebuildColliders(&em, primaryEntity.GetID());
                     activeScene->MarkDirty(true);
                 }
+                TimeGUI::EndRow();
             }
             else if (compName == "SubSceneComponent")
             {
                 auto *ss = static_cast<SubSceneComponent *>(comp);
-                TimeGUI::Spacing();
+                TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+                TimeGUI::BeginRow(6.0f);
                 if (TimeGUI::Button("Reload Sub-Scene"))
                 {
                     ss->Reload(&em, primaryEntity.GetID());
                     activeScene->MarkDirty(true);
                 }
-                TimeGUI::SameLine();
                 if (TimeGUI::Button("Clear Instance"))
                 {
                     ss->ClearInstance(&em);
                     activeScene->MarkDirty(true);
                 }
+                TimeGUI::EndRow();
             }
 
             TimeGUI::PopID();
@@ -361,92 +421,395 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
     DrawEntityTScriptSlots(em, primaryEntity.GetID(), activeScene);
 
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
 
     // ── Add Component Button ─────────────────────────────────────────────────
-    TimeGUI::PushButtonTint(TEVector4(0.18f, 0.62f, 0.42f, 1.0f));
-    bool addClicked = TimeGUI::Button("   Add Component", TEVector2(-1, 28));
-    TimeGUI::PopButtonTint();
+    const TEVector2 popupSize(468.0f, 500.0f);
+    const TEVector2 disp = TimeGUI::GetDisplaySize();
+    auto computePopupPos = [&](const TEVector4 &btnRect) -> TEVector2
     {
-        TEVector2 abMin = TimeGUI::GetItemRectMin();
-        TEVector2 abMax = TimeGUI::GetItemRectMax();
-        TEVector2 center((abMin.x + abMax.x) * 0.5f - 54.0f, (abMin.y + abMax.y) * 0.5f);
-        TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+        const float maxX = Max(8.0f, disp.x - popupSize.x - 8.0f);
+        const float maxY = Max(68.0f, disp.y - popupSize.y - 8.0f);
+        if (btnRect.z > 0.0f && btnRect.w > 0.0f)
+        {
+            const float px = Clamp(btnRect.x + btnRect.z - popupSize.x, 8.0f, maxX);
+            float py = btnRect.y + btnRect.w + 4.0f;
+            if (py + popupSize.y > disp.y - 8.0f)
+                py = btnRect.y - popupSize.y - 4.0f;
+            return TEVector2(px, Clamp(py, 68.0f, maxY));
+        }
+        // Button scrolled outside Properties panel viewport: anchor cleanly right-aligned over Properties
+        return TEVector2(maxX, Clamp(disp.y - popupSize.y - 16.0f, 68.0f, maxY));
+    };
+
+    bool addClicked = TimeGUI::Button("   Add Component", TEVector2(TimeGUI::GetContentWidth(), 28.0f));
+    const TEVector4 abRect = TimeGUI::GetItemRect();
+    {
+        m_LastAddComponentAnchor = computePopupPos(abRect);
+        const TEVector2 center(abRect.x + abRect.z * 0.5f - 54.0f, abRect.y + abRect.w * 0.5f);
+        const TimeGUIDrawList dl = TimeGUI::GetDrawList();
         UIIconAtlas::Get().DrawIcon(dl, "UI/AddIcon", TEVector2(center.x - 8.0f, center.y - 8.0f),
-                                    TEVector2(center.x + 8.0f, center.y + 8.0f), TIMEGUI_COL32(255, 255, 255, 245));
+                                    TEVector2(center.x + 8.0f, center.y + 8.0f), 0xF5FFFFFF);
     }
-    if (addClicked)
+    if (m_AddComponentCaptureStage == 2)
+    {
+        TimeGUI::SetAuditPointer(m_LastAddComponentAnchor, false, false, false);
+        m_AddComponentCaptureStage = 1;
+    }
+    else if (addClicked || m_ShouldOpenAddComponentPopup || m_AddComponentCaptureStage == 1)
     {
         m_AddComponentFilter.Clear();
-        TimeGUI::OpenPopup("AddComponentPopup");
+        m_AddComponentCategory = "All";
+        m_ShowAddComponentFilters = false;
+        TimeGUI::OpenSizedPopup("AddComponentPopup", computePopupPos(abRect));
+        m_ShouldOpenAddComponentPopup = false;
+        m_AddComponentCaptureStage = 0;
     }
 
-    if (TimeGUI::BeginPopup("AddComponentPopup"))
+    if (TimeGUI::BeginSizedPopup("AddComponentPopup", popupSize))
     {
-        TimeGUI::SetNextItemWidth(250.0f);
-        TimeGUI::InputTextWithHint("##AddCompFilter", "Search components...", m_AddComponentFilter);
-        TimeGUI::Separator();
+        const UITheme theme = TimeGUI::GetTheme();
+        const float innerW = popupSize.x - 16.0f;
+        const TimeGUIDrawList popupDl = TimeGUI::GetDrawList();
 
-        TEMap<TEString, TEArray<const ComponentMetadata *>> categorized;
+        // Collect all visible non-UI components and categories (strictly from TE_CLASS metadata)
+        TEArray<TEString> categories;
+        categories.Add("All");
+        TEArray<const ComponentMetadata *> allComps;
         for (const auto &[className, meta] : ComponentRegistry::Get().GetComponents())
         {
-            if (meta.IsInternal || !meta.Factory)
+            if (meta.IsInternal || !meta.Factory || meta.Category == "UI")
                 continue;
-            if (meta.Category == "UI")
-                continue;
-
-            const TEString &disp = meta.DisplayName.empty() ? className : meta.DisplayName;
-            const TEString cat = meta.Category.empty() ? TEString("General") : meta.Category;
-            if (!m_AddComponentFilter.IsEmpty())
-            {
-                TEString filterLower = m_AddComponentFilter.ToLower();
-                if (!disp.ToLower().Contains(filterLower) && !cat.ToLower().Contains(filterLower) &&
-                    !className.ToLower().Contains(filterLower))
-                    continue;
-            }
-            categorized[cat].Add(&meta);
+            const TEString cat = meta.Category.IsEmpty() ? TEString("General") : meta.Category;
+            if (!categories.Contains(cat))
+                categories.Add(cat);
+            allComps.Add(&meta);
+        }
+        if (categories.Num() > 2)
+        {
+            TEArray<TEString> tail;
+            for (size_t i = 1; i < categories.Num(); ++i)
+                tail.Add(categories[i]);
+            tail.Sort([](const TEString &a, const TEString &b) { return a < b; });
+            categories.Clear();
+            categories.Add("All");
+            for (size_t i = 0; i < tail.Num(); ++i)
+                categories.Add(tail[i]);
         }
 
-        TEArray<TEString> sortedCats;
-        for (const auto &[cat, _] : categorized)
-            sortedCats.Add(cat);
-        sortedCats.Sort([](const TEString &a, const TEString &b) { return a < b; });
-
-        TimeGUI::BeginChild("##AddCompList", TEVector2(260.0f, 320.0f), false);
-        for (size_t ci = 0; ci < sortedCats.Num(); ++ci)
+        // Single clean top bar: SearchIcon + Search input + FilterIcon toggle button
+        const bool hasActiveFilter = (m_AddComponentCategory != "All");
         {
-            const TEString &cat = sortedCats[ci];
-            auto &comps = categorized[cat];
-            comps.Sort(
-                [](const ComponentMetadata *a, const ComponentMetadata *b)
-                {
-                    const TEString &da = a->DisplayName.empty() ? a->ClassName : a->DisplayName;
-                    const TEString &db = b->DisplayName.empty() ? b->ClassName : b->DisplayName;
-                    return da < db;
-                });
-
-            if (TimeGUI::TreeNodeEx(cat.c_str(), TimeGUITreeNodeFlags_DefaultOpen))
+            constexpr float iconBoxW = 20.0f;
+            constexpr float filterBtnW = 28.0f;
+            constexpr float rowGap = 6.0f;
+            TimeGUI::BeginRow(rowGap, 26.0f, UIAlign::Center, UIRowFlags::Shrink);
+            TimeGUI::Spacer(TEVector2(iconBoxW, 20.0f));
+            const TEVector4 sr = TimeGUI::GetItemRect();
+            if (sr.z > 0.0f && sr.w > 0.0f)
             {
-                for (size_t mi = 0; mi < comps.Num(); ++mi)
+                const float cx = sr.x + sr.z * 0.5f;
+                const float cy = sr.y + sr.w * 0.5f;
+                UIIconAtlas::Get().DrawIcon(popupDl, "UI/SearchIcon", TEVector2(cx - 7.0f, cy - 7.0f),
+                                            TEVector2(cx + 7.0f, cy + 7.0f), 0xCC9BA5B4);
+            }
+            const float searchW = Max(120.0f, innerW - iconBoxW - filterBtnW - rowGap * 2.0f - 2.0f);
+            TimeGUI::InputTextWithHint("##AddCompFilter", "Search components...", m_AddComponentFilter,
+                                       UIDimension::Px(searchW));
+
+            ButtonConfig filterBtnCfg;
+            filterBtnCfg.Width = UIDimension::Px(filterBtnW);
+            filterBtnCfg.Height = UIDimension::Px(24.0f);
+            filterBtnCfg.Tooltip =
+                hasActiveFilter ? ("Filter: " + m_AddComponentCategory + " (click to change)") : TEString("Filter by category");
+            if (m_ShowAddComponentFilters || hasActiveFilter)
+            {
+                filterBtnCfg.NormalBg = TEColor(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.24f);
+                filterBtnCfg.HoveredBg = TEColor(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.36f);
+                filterBtnCfg.ActiveBg = TEColor(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.48f);
+            }
+            if (TimeGUI::Button("##AddCompFilterToggle", filterBtnCfg))
+                m_ShowAddComponentFilters = !m_ShowAddComponentFilters;
+            const TEVector4 fr = TimeGUI::GetItemRect();
+            if (fr.z > 0.0f && fr.w > 0.0f)
+            {
+                const float cx = fr.x + fr.z * 0.5f;
+                const float cy = fr.y + fr.w * 0.5f;
+                const uint32_t filterCol =
+                    (m_ShowAddComponentFilters || hasActiveFilter) ? 0xFF6BA6FFu : 0xCC9BA5B4u;
+                UIIconAtlas::Get().DrawIcon(popupDl, "UI/FilterIcon", TEVector2(cx - 7.0f, cy - 7.0f),
+                                            TEVector2(cx + 7.0f, cy + 7.0f), filterCol);
+            }
+            TimeGUI::EndRow();
+        }
+
+        // Collapsible category filter tray (hidden by default so the popup stays minimal)
+        float extraHeaderH = 0.0f;
+        if (m_ShowAddComponentFilters)
+        {
+            constexpr float pillGap = 4.0f;
+            constexpr float pillH = 22.0f;
+            constexpr float pillRowStride = 26.0f;
+            TEArray<TEArray<size_t>> pillRows;
+            {
+                TEArray<size_t> curRow;
+                float rowX = 0.0f;
+                for (size_t ci = 0; ci < categories.Num(); ++ci)
                 {
-                    const ComponentMetadata *meta = comps[mi];
-                    TEString label =
-                        (meta->DisplayName.empty() ? meta->ClassName : meta->DisplayName) + "##" + meta->ClassName;
-                    if (TimeGUI::Selectable(label.c_str()))
+                    const float estW = Max(38.0f, TimeGUI::CalcTextSize(categories[ci]).x + 20.0f);
+                    if (!curRow.IsEmpty() && (rowX + estW > innerW - 4.0f))
                     {
-                        meta->Factory(&em, primaryEntity.GetID());
-                        activeScene->MarkDirty(true);
-                        TimeGUI::CloseCurrentPopup();
+                        pillRows.Add(curRow);
+                        curRow.Clear();
+                        rowX = 0.0f;
+                    }
+                    curRow.Add(ci);
+                    rowX += estW + pillGap;
+                }
+                if (!curRow.IsEmpty())
+                    pillRows.Add(curRow);
+            }
+            TimeGUI::Separator();
+            for (size_t ri = 0; ri < pillRows.Num(); ++ri)
+            {
+                TimeGUI::BeginRow(pillGap, pillH, UIAlign::Center, UIRowFlags::Shrink);
+                for (size_t k = 0; k < pillRows[ri].Num(); ++k)
+                {
+                    const TEString &cat = categories[pillRows[ri][k]];
+                    const bool active = (m_AddComponentCategory == cat);
+                    const float pillW = Max(38.0f, TimeGUI::CalcTextSize(cat).x + 20.0f);
+                    ButtonConfig pillCfg;
+                    pillCfg.Width = UIDimension::Px(pillW);
+                    pillCfg.Height = UIDimension::Px(20.0f);
+                    if (active)
+                    {
+                        pillCfg.NormalBg = theme.Accent;
+                        pillCfg.HoveredBg = theme.AccentHover;
+                        pillCfg.ActiveBg = theme.WidgetActive;
+                        pillCfg.TextColor = TEColor::White();
+                    }
+                    if (TimeGUI::Button(cat + "##AddCat_" + cat, pillCfg))
+                    {
+                        m_AddComponentCategory = cat;
+                        m_ShowAddComponentFilters = false;
                     }
                 }
-                TimeGUI::TreePop();
+                TimeGUI::EndRow();
+            }
+            extraHeaderH = 8.0f + static_cast<float>(pillRows.Num()) * (pillRowStride + 2.0f);
+        }
+        else if (hasActiveFilter)
+        {
+            TimeGUI::BeginRow(6.0f, 22.0f, UIAlign::Center, UIRowFlags::Shrink);
+            TimeGUI::TextMuted("Category:");
+            TimeGUI::TextColored(theme.Accent, m_AddComponentCategory);
+            ButtonConfig clearCfg;
+            clearCfg.Width = UIDimension::Fit();
+            clearCfg.Height = UIDimension::Px(18.0f);
+            if (TimeGUI::Button("Clear##ClearAddCompCat", clearCfg))
+                m_AddComponentCategory = "All";
+            TimeGUI::EndRow();
+            extraHeaderH = 26.0f;
+        }
+        TimeGUI::Separator();
+
+        // Filter & group visible components strictly by TE_CLASS Category metadata (like AssetEditorHost)
+        struct CategoryGroup
+        {
+            TEString Name;
+            TEArray<const ComponentMetadata *> Items;
+        };
+        TEArray<CategoryGroup> groups;
+        const TEString filterLower = m_AddComponentFilter.ToLower();
+        for (size_t ci = 1; ci < categories.Num(); ++ci)
+        {
+            const TEString &catName = categories[ci];
+            if (m_AddComponentCategory != "All" && catName != m_AddComponentCategory)
+                continue;
+
+            CategoryGroup grp;
+            grp.Name = catName;
+            for (size_t i = 0; i < allComps.Num(); ++i)
+            {
+                const ComponentMetadata *meta = allComps[i];
+                const TEString metaCat = meta->Category.IsEmpty() ? TEString("General") : meta->Category;
+                if (metaCat != catName)
+                    continue;
+                const TEString &disp = meta->DisplayName.IsEmpty() ? meta->ClassName : meta->DisplayName;
+                if (!filterLower.IsEmpty() && !disp.ToLower().Contains(filterLower) &&
+                    !metaCat.ToLower().Contains(filterLower) && !meta->ClassName.ToLower().Contains(filterLower))
+                    continue;
+                grp.Items.Add(meta);
+            }
+            if (!grp.Items.IsEmpty())
+            {
+                grp.Items.Sort(
+                    [](const ComponentMetadata *a, const ComponentMetadata *b)
+                    {
+                        const TEString &da = a->DisplayName.IsEmpty() ? a->ClassName : a->DisplayName;
+                        const TEString &db = b->DisplayName.IsEmpty() ? b->ClassName : b->DisplayName;
+                        return da < db;
+                    });
+                groups.Add(grp);
             }
         }
-        TimeGUI::EndChild();
-        TimeGUI::EndPopup();
-    }
 
-    TimeGUI::End();
+        const float listH = Max(140.0f, popupSize.y - 54.0f - extraHeaderH);
+        if (ScopedPanel gridPanel{"##AddCompGrid", TEVector2(innerW, listH), false})
+        {
+            if (groups.IsEmpty())
+            {
+                TimeGUI::Spacer(TEVector2(0.0f, 16.0f));
+                TimeGUI::TextMuted("No matching components.");
+            }
+            else
+            {
+                constexpr int32_t kCols = 3;
+                constexpr float kGap = 6.0f;
+                const float cardW = Max(104.0f, (innerW - 18.0f - kGap * (kCols - 1)) / static_cast<float>(kCols));
+                const float cardH = 66.0f;
+                const TimeGUIDrawList dl = TimeGUI::GetDrawList();
+
+                for (size_t gi = 0; gi < groups.Num(); ++gi)
+                {
+                    const CategoryGroup &grp = groups[gi];
+                    if (gi > 0)
+                        TimeGUI::Spacer(TEVector2(0.0f, 6.0f));
+
+                    TimeGUI::BeginRow(6.0f, 18.0f, UIAlign::Center, UIRowFlags::Shrink);
+                    TimeGUI::TextColored(theme.Accent, grp.Name);
+                    TimeGUI::TextMuted("(" + TEString::FromUInt64(grp.Items.Num()) + ")");
+                    TimeGUI::EndRow();
+
+                    for (size_t idx = 0; idx < grp.Items.Num(); idx += static_cast<size_t>(kCols))
+                    {
+                        TimeGUI::BeginRow(kGap, cardH, UIAlign::Center, UIRowFlags::Shrink);
+                        for (int32_t col = 0; col < kCols && (idx + static_cast<size_t>(col)) < grp.Items.Num(); ++col)
+                        {
+                            const ComponentMetadata *meta = grp.Items[idx + static_cast<size_t>(col)];
+                            const TEString &disp = meta->DisplayName.IsEmpty() ? meta->ClassName : meta->DisplayName;
+                            TEString shortLabel = disp;
+                            const float maxLabelW = cardW - 14.0f;
+                            if (TimeGUI::CalcTextSize(shortLabel).x > maxLabelW)
+                            {
+                                while (shortLabel.Length() > 3 &&
+                                       TimeGUI::CalcTextSize(shortLabel + "..").x > maxLabelW)
+                                {
+                                    shortLabel = shortLabel.Left(shortLabel.Length() - 1);
+                                }
+                                shortLabel += "..";
+                            }
+                            const bool hasIcon =
+                                !meta->IconKey.IsEmpty() && (UIIconAtlas::Get().Find(meta->IconKey) != nullptr);
+
+                            ButtonConfig cardCfg;
+                            cardCfg.Width = UIDimension::Px(cardW);
+                            cardCfg.Height = UIDimension::Px(cardH);
+                            cardCfg.NormalBg =
+                                TEColor(theme.WidgetBase.r, theme.WidgetBase.g, theme.WidgetBase.b, 0.72f);
+                            cardCfg.HoveredBg = TEColor(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.22f);
+                            cardCfg.ActiveBg = TEColor(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.34f);
+                            cardCfg.TextColor = TEColor(0.0f, 0.0f, 0.0f, 0.0f);
+
+                            const bool picked = TimeGUI::Button("##CompCard_" + meta->ClassName, cardCfg);
+                            const TEVector4 rect = TimeGUI::GetItemRect();
+                            const bool hovered = TimeGUI::IsItemHovered();
+
+                            if (rect.z > 0.0f && rect.w > 0.0f)
+                            {
+                                const TEVector2 rMin(rect.x, rect.y);
+                                const TEVector2 rMax(rect.x + rect.z, rect.y + rect.w);
+                                const TEColor borderCol = hovered ? theme.Accent : TEColor(1.0f, 1.0f, 1.0f, 0.08f);
+                                dl.AddRect(rMin, rMax, borderCol, 6.0f, 1.0f);
+
+                                // Strict ComponentMetadata::IconKey only (zero category fallback)
+                                const float textY = hasIcon ? (rect.y + 42.0f) : (rect.y + (rect.w - 14.0f) * 0.5f);
+                                if (hasIcon)
+                                {
+                                    const float iconSz = 24.0f;
+                                    const float ix = rect.x + (rect.z - iconSz) * 0.5f;
+                                    const float iy = rect.y + 10.0f;
+                                    UIIconAtlas::Get().DrawIcon(dl, meta->IconKey, TEVector2(ix, iy),
+                                                                TEVector2(ix + iconSz, iy + iconSz), 0xFFE6ECF5);
+                                }
+
+                                const TEVector2 tSize = TimeGUI::CalcTextSize(shortLabel);
+                                const float tx = rect.x + Max(4.0f, (rect.z - tSize.x) * 0.5f);
+                                dl.AddText(TEVector2(tx, textY), shortLabel,
+                                           hovered ? TEColor::White() : theme.TextPrimary, 12.0f);
+                            }
+
+                            if (hovered)
+                            {
+                                TimeGUI::SetTooltip(disp + "\nCategory: " + grp.Name + "\nType: " + meta->ClassName);
+                            }
+
+                            if (picked)
+                            {
+                                TEString beforeSnap;
+                                TEString afterSnap;
+                                const bool trackUndo = (editor->GetSceneState() == EditorLayer::SceneState::Edit);
+                                if (trackUndo)
+                                    SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity,
+                                                                             beforeSnap);
+                                meta->Factory(&em, primaryEntity.GetID());
+                                if (trackUndo)
+                                {
+                                    SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity,
+                                                                             afterSnap);
+                                    EditorWorld::GetUndoHistory().PushExecuted(EditorUndoActions::MakeEntitySnapshot(
+                                        "Add Component: " + disp, activeScene, primaryEntity.GetID(), beforeSnap,
+                                        afterSnap));
+                                }
+                                activeScene->MarkDirty(true);
+                                TimeGUI::CloseSizedPopup("AddComponentPopup");
+                            }
+                        }
+                        TimeGUI::EndRow();
+                    }
+                }
+            }
+        }
+        TimeGUI::EndSizedPopup();
+    }
 }
 
-TE_REGISTER_EDITOR_PANEL(InspectorPanel);
+static EditorPanelComponent BuildInspectorPanelDesc()
+{
+    auto panel = CreateRef<InspectorPanel>();
+    UICaptureTargetDesc cap;
+    cap.TargetId = "popup/add_component";
+    cap.Category = EUICaptureCategory::Popup;
+    cap.Description = "Inspector Add Component Popup";
+    cap.WarmupFrames = 7u;
+    cap.SupportsInputAudit = true;
+    cap.PrepareFn = [panel](const TEString &)
+    {
+        EditorWorld::SetPanelOpen("Inspector", true);
+        panel->RequestOpenAddComponentForCapture();
+        return true;
+    };
+    cap.RestoreFn = [panel]()
+    {
+        panel->ClearAddComponentCapture();
+        TimeGUI::ClearAuditPointer();
+        TimeGUI::CloseSizedPopup("AddComponentPopup");
+    };
+    EditorWorld::RegisterCaptureTarget(cap);
+
+    EditorPanelComponent desc;
+    desc.PanelId = panel->GetID();
+    desc.Title = panel->GetTitle();
+    desc.DefaultDockSlot = panel->GetDefaultDockLocation();
+    desc.DefaultDockPriority = panel->GetDefaultDockPriority();
+    desc.DefaultOpen = panel->IsDefaultOpen();
+    desc.Open = panel->IsVisible();
+    desc.MenuExposed = true;
+    desc.ManagesOwnWindow = true;
+    desc.DrawWithEditorFn = [panel](TERef<EditorLayer> ed) { panel->OnTimeGUIRender(ed); };
+    desc.IsOpenFn = [panel]() { return panel->IsVisible(); };
+    desc.SetOpenFn = [panel](bool open) { panel->SetVisible(open); };
+    return desc;
+}
+
+TE_REGISTER_EDITOR_PANEL_DESC(InspectorPanel, BuildInspectorPanelDesc);

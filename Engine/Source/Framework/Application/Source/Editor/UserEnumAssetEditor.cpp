@@ -1,16 +1,16 @@
 #include "PreRequisites.h"
-#include "UserEnumAssetEditor.hpp"
-#include "UserEnumAsset.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "AssetRegistry.hpp"
 #include "AssetSystems.hpp"
 #include "AssetWorld.hpp"
-#include "EditorUtils.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "Editor/UIIconAtlas.hpp"
-#include "Utils/TEFileSystem.hpp"
+#include "EditorUtils.hpp"
 #include "TimeGUI.hpp"
+#include "UserEnumAsset.hpp"
+#include "Utils/TEFileSystem.hpp"
 
-void UserEnumAssetEditor::DrawEditor(EditorTab &tab)
+static void DrawUserEnumEditor(AssetEditorTabComponent &tab)
 {
     AssetWorld &world = AssetWorld::Get();
     if (tab.LoadedAssetHandle == NullAssetHandle)
@@ -29,8 +29,8 @@ void UserEnumAssetEditor::DrawEditor(EditorTab &tab)
     if (!enumAsset)
         return;
 
-    TimeGUI::TextColored(TEColor(0.95f, 0.75f, 0.25f, 1.0f), "User Enum: %s", enumAsset->Name.c_str());
-    TimeGUI::SameLine();
+    TimeGUI::BeginRow(8.0f);
+    TimeGUI::TextColored(TEColor(0.95f, 0.75f, 0.25f, 1.0f), "User Enum: " + enumAsset->Name);
     bool isBitmask = enumAsset->IsBitmask;
     if (TimeGUI::Checkbox("Bitmask Flags", &isBitmask))
     {
@@ -40,7 +40,6 @@ void UserEnumAssetEditor::DrawEditor(EditorTab &tab)
     }
     if (isBitmask)
     {
-        TimeGUI::SameLine();
         if (EditorUtils::PrimaryButton("Auto Power-of-2"))
         {
             auto &entries = enumAsset->Entries;
@@ -59,12 +58,12 @@ void UserEnumAssetEditor::DrawEditor(EditorTab &tab)
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
     }
-    TimeGUI::SameLine();
     if (EditorUtils::SuccessIconButton("Save Enum", "UI/SaveIcon"))
     {
         if (AssetSaveSystem::Save(world, tab.LoadedAssetHandle, tab.AssetPath))
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
     }
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
 
@@ -74,12 +73,9 @@ void UserEnumAssetEditor::DrawEditor(EditorTab &tab)
         s_NewEntryValue = 1;
 
     TimeGUI::Text("Add Entry:");
-    TimeGUI::SetNextItemWidth(160.0f);
-    TimeGUI::InputTextWithHint("##NewEnumEntry", "Enumerator Name...", s_NewEntryName);
-    TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(90.0f);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::InputText("##NewEnumEntry", s_NewEntryName, "Enumerator Name...");
     TimeGUI::DragInt("##NewEnumVal", &s_NewEntryValue);
-    TimeGUI::SameLine();
     if (EditorUtils::SuccessIconButton("Add Entry", "UI/AddIcon"))
     {
         if (!s_NewEntryName.IsEmpty())
@@ -94,70 +90,56 @@ void UserEnumAssetEditor::DrawEditor(EditorTab &tab)
                 ++s_NewEntryValue;
         }
     }
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
 
     auto &entries = enumAsset->Entries;
-    TimeGUI::Text("Entries (%zu):", entries.Num());
+    TimeGUI::Text("Entries (" + TEString::FromUInt64(TECast<uint64>(entries.Num())) + "):");
 
     int32 removeIdx = -1;
     bool modified = false;
 
     if (entries.IsEmpty())
     {
-        TimeGUI::TextDisabled("No entries yet. Use Add Entry above.");
+        TimeGUI::TextMuted("No entries yet. Use Add Entry above.");
     }
-    else if (TimeGUI::BeginTable("##EnumEntriesTable", 4,
-                                 TimeGUITableFlags_Borders | TimeGUITableFlags_RowBg |
-                                     TimeGUITableFlags_SizingStretchProp))
+    else
     {
-        TimeGUI::TableSetupColumn("Name", TimeGUITableColumnFlags_WidthStretch, 0.35f);
-        TimeGUI::TableSetupColumn("Display Name", TimeGUITableColumnFlags_WidthStretch, 0.35f);
-        TimeGUI::TableSetupColumn("Value", TimeGUITableColumnFlags_WidthStretch, 0.18f);
-        TimeGUI::TableSetupColumn("Actions", TimeGUITableColumnFlags_WidthFixed, 90.0f);
-        TimeGUI::TableHeadersRow();
+        TimeGUI::TextMuted("Name | Display Name | Value | Actions");
+        TimeGUI::Separator();
 
         for (size_t i = 0; i < entries.Num(); ++i)
         {
             TEEnumEntry &e = entries[i];
-            TimeGUI::TableNextRow();
             TEString rowId = TEString::FromInt(TECast<int32>(i));
-            TimeGUI::PushID(rowId.c_str());
+            TimeGUI::PushID(rowId);
 
-            TimeGUI::TableNextColumn();
-            TimeGUI::SetNextItemWidth(-1.0f);
+            TimeGUI::BeginRow(6.0f);
             if (TimeGUI::InputText("##name", e.Name))
                 modified = true;
 
-            TimeGUI::TableNextColumn();
-            TimeGUI::SetNextItemWidth(-1.0f);
             if (TimeGUI::InputText("##display", e.DisplayName))
                 modified = true;
 
-            TimeGUI::TableNextColumn();
             int32 valInt = TECast<int32>(e.Value);
-            TimeGUI::SetNextItemWidth(isBitmask ? 64.0f : -1.0f);
             if (TimeGUI::DragInt("##val", &valInt))
             {
                 e.Value = TECast<int64>(valInt);
                 modified = true;
             }
             if (isBitmask)
-            {
-                TimeGUI::SameLine();
-                TimeGUI::TextDisabled("0x%llX", TECast<uint64>(e.Value));
-            }
+                TimeGUI::TextMuted("(" + TEString::FromInt64(e.Value) + ")");
 
-            TimeGUI::TableNextColumn();
             if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
             {
                 removeIdx = TECast<int32>(i);
                 modified = true;
             }
+            TimeGUI::EndRow();
 
             TimeGUI::PopID();
         }
-        TimeGUI::EndTable();
     }
 
     if (removeIdx >= 0)
@@ -170,10 +152,30 @@ void UserEnumAssetEditor::DrawEditor(EditorTab &tab)
     }
 }
 
-void UserEnumAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
+static AssetEditorDescriptorComponent BuildUserEnumEditorDesc()
 {
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/UserEnumIcon", min, max);
+    AssetEditorDescriptorComponent desc;
+    desc.AssetType = "UserEnum";
+    desc.Category = "Data";
+    desc.Description = "User-defined reflected enum asset";
+    desc.Traits = EAssetEditorTrait_DataAssetProperties;
+    desc.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
+    { return "UserEnum: " + name + "\nEntryCount: 0\n"; };
+    desc.DrawEditorFn = &DrawUserEnumEditor;
+    desc.SaveFn = [](AssetEditorTabComponent &tab) -> bool
+    {
+        if (tab.LoadedAssetHandle == NullAssetHandle || tab.AssetPath.IsEmpty())
+            return false;
+        if (AssetSaveSystem::Save(AssetWorld::Get(), tab.LoadedAssetHandle, tab.AssetPath))
+        {
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
+            return true;
+        }
+        return false;
+    };
+    desc.DrawIconFn = [](UIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+    { UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/UserEnumIcon", min, max); };
+    return desc;
 }
 
-TE_REGISTER_ASSET_EDITOR(UserEnumAssetEditor);
+TE_REGISTER_ASSET_EDITOR_EXT(UserEnum, BuildUserEnumEditorDesc)

@@ -2,8 +2,11 @@
 #include "Layers/ProfilingLayer.hpp"
 #include "Log.h"
 #include "MathUtils.hpp"
+#include "RenderCommand.hpp"
 #include "RendererContext.hpp"
+#include "Settings/GeneralEngineSettings.hpp"
 #include "TimeGUI.hpp"
+#include "TimeGUIScopes.hpp"
 #include "Utils/TEFileSystem.hpp"
 
 #ifdef _WIN32
@@ -25,6 +28,7 @@
 #endif
 
 ProfilingLayer *ProfilingLayer::s_Instance = nullptr;
+static TimeGUISignalID s_ProfilerSignal = 0;
 
 static float32 ClampF(float32 v, float32 lo, float32 hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
@@ -85,7 +89,7 @@ void ProfilingLayer::TrackClassDeallocation(const TEString &className, size_t si
     }
 }
 
-ProfilingLayer::ProfilingLayer() : IEditorPanel("ProfilingLayer")
+ProfilingLayer::ProfilingLayer()
 {
     s_Instance = this;
     m_Visible = false;
@@ -275,30 +279,41 @@ void ProfilingLayer::UpdateMetrics()
     Instrumentor::Get().RecordProcessMemoryMB(privateMB, workingSetMB);
     PushHistorySample(m_HeapHistory, privateMB);
 
-    // Update smoothed FPS and latched status with hysteresis
+    // Update smoothed FPS and latched status with refresh-rate + EVSyncMode-aware hysteresis
     m_SmoothedFPS = m_FPSHistory.IsEmpty() ? m_CurrentMetrics.fps : GetAverageFPS();
+    const float32 refreshIntervalMs = Max(2.0f, RenderCommand::GetRefreshIntervalMs());
+    const float32 monitorHz = 1000.0f / refreshIntervalMs;
+    const EVSyncMode vsyncMode = GeneralEngineSettings::Get().GetVSyncMode();
+    float32 targetFps = monitorHz;
+    if (vsyncMode == EVSyncMode::Half)
+        targetFps = monitorHz * 0.5f;
+    const float32 goodThresh = targetFps * 0.94f;
+    const float32 noticeThresh = targetFps * 0.50f;
+    const float32 critThresh = targetFps * 0.46f;
     switch (m_FPSStatus)
     {
     case EPerformanceStatus::Critical:
-        if (m_SmoothedFPS >= 60.0f)
+        if (m_SmoothedFPS >= goodThresh)
             m_FPSStatus = EPerformanceStatus::Good;
-        else if (m_SmoothedFPS >= 30.0f)
+        else if (m_SmoothedFPS >= noticeThresh)
             m_FPSStatus = EPerformanceStatus::Notice;
         break;
     case EPerformanceStatus::Notice:
-        if (m_SmoothedFPS < 28.0f)
+        if (m_SmoothedFPS < critThresh)
             m_FPSStatus = EPerformanceStatus::Critical;
-        else if (m_SmoothedFPS >= 60.0f)
+        else if (m_SmoothedFPS >= goodThresh)
             m_FPSStatus = EPerformanceStatus::Good;
         break;
     case EPerformanceStatus::Good:
     default:
-        if (m_SmoothedFPS < 28.0f)
+        if (m_SmoothedFPS < critThresh)
             m_FPSStatus = EPerformanceStatus::Critical;
-        else if (m_SmoothedFPS < 58.0f)
+        else if (m_SmoothedFPS < targetFps * 0.90f)
             m_FPSStatus = EPerformanceStatus::Notice;
         break;
     }
+    if (s_ProfilerSignal != 0)
+        TimeGUI::MarkSignalDirty(s_ProfilerSignal);
 }
 
 void ProfilingLayer::UpdateSystemMetrics()
@@ -323,15 +338,15 @@ float ProfilingLayer::GetAverageGPUUsage() const { return AverageArray(m_GPUHist
 ProfilingLayer::FrameStatsSummary ProfilingLayer::ComputeFrameStats() const
 {
     FrameStatsSummary s;
-    if (m_CachedFrames.IsEmpty())
+    if (m_CachedSummaries.IsEmpty())
         return s;
 
     TEArray<float32> times;
-    times.Reserve(m_CachedFrames.Num());
+    times.Reserve(m_CachedSummaries.Num());
     float64 sum = 0.0;
-    for (size_t i = 0; i < m_CachedFrames.Num(); ++i)
+    for (size_t i = 0; i < m_CachedSummaries.Num(); ++i)
     {
-        float32 ms = m_CachedFrames[i].Counters.FrameTimeMs;
+        float32 ms = m_CachedSummaries[i].Counters.FrameTimeMs;
         times.Add(ms);
         sum += TECast<float64>(ms);
     }
@@ -594,32 +609,56 @@ void ProfilingLayer::GetSystemInfo()
 #endif
 }
 
-uint32_t ProfilingLayer::GetCategoryColorU32(const char *category, uint8 alpha)
+static TEColor Vec4ToColor(const TEVector4 &v, float alphaOverride = -1.0f)
 {
-    TEVector4 c = GetCategoryColorVec4(category);
-    return TIMEGUI_COL32(TECast<int>(c.x * 255.0f), TECast<int>(c.y * 255.0f), TECast<int>(c.z * 255.0f), alpha);
+    return TEColor(v.x, v.y, v.z, alphaOverride >= 0.0f ? alphaOverride : v.w);
 }
 
-TEVector4 ProfilingLayer::GetCategoryColorVec4(const char *category)
+static TEVector4 GetCategoryColorVec4(const char *category);
+
+static TEColor GetCategoryTEColor(const char *category, float alpha = 1.0f)
 {
-    TEString cat = category ? TEString(category).ToLower() : TEString("general");
-    if (cat == "game")
+    TEVector4 c = GetCategoryColorVec4(category);
+    return TEColor(c.x, c.y, c.z, alpha);
+}
+
+static bool AsciiEqualsIgnoreCase(const char *a, const char *b)
+{
+    if (!a || !b)
+        return false;
+    while (*a && *b)
+    {
+        char ca = (*a >= 'A' && *a <= 'Z') ? static_cast<char>(*a + ('a' - 'A')) : *a;
+        char cb = (*b >= 'A' && *b <= 'Z') ? static_cast<char>(*b + ('a' - 'A')) : *b;
+        if (ca != cb)
+            return false;
+        ++a;
+        ++b;
+    }
+    return *a == '\0' && *b == '\0';
+}
+
+static TEVector4 GetCategoryColorVec4(const char *category)
+{
+    if (!category || category[0] == '\0')
+        return TEVector4(0.42f, 0.52f, 0.64f, 1.0f);
+    if (AsciiEqualsIgnoreCase(category, "game"))
         return TEVector4(0.24f, 0.78f, 0.36f, 1.0f);
-    if (cat == "render")
+    if (AsciiEqualsIgnoreCase(category, "render") || AsciiEqualsIgnoreCase(category, "renderer"))
         return TEVector4(0.20f, 0.56f, 0.96f, 1.0f);
-    if (cat == "physics")
+    if (AsciiEqualsIgnoreCase(category, "physics"))
         return TEVector4(0.95f, 0.48f, 0.22f, 1.0f);
-    if (cat == "ui")
+    if (AsciiEqualsIgnoreCase(category, "ui"))
         return TEVector4(0.96f, 0.78f, 0.18f, 1.0f);
-    if (cat == "ecs")
+    if (AsciiEqualsIgnoreCase(category, "ecs"))
         return TEVector4(0.62f, 0.42f, 0.94f, 1.0f);
-    if (cat == "script")
+    if (AsciiEqualsIgnoreCase(category, "script"))
         return TEVector4(0.88f, 0.34f, 0.68f, 1.0f);
-    if (cat == "audio")
+    if (AsciiEqualsIgnoreCase(category, "audio"))
         return TEVector4(0.18f, 0.80f, 0.78f, 1.0f);
-    if (cat == "asset")
+    if (AsciiEqualsIgnoreCase(category, "asset"))
         return TEVector4(0.92f, 0.58f, 0.82f, 1.0f);
-    if (cat == "core")
+    if (AsciiEqualsIgnoreCase(category, "core"))
         return TEVector4(0.55f, 0.64f, 0.76f, 1.0f);
     return TEVector4(0.42f, 0.52f, 0.64f, 1.0f);
 }
@@ -632,77 +671,119 @@ void ProfilingLayer::RenderPerformanceWindow()
     if (m_CPUName.IsEmpty() || m_CPUName == "Unknown CPU")
         GetSystemInfo();
 
-    // Pull latest snapshot history from Core Instrumentor
-    Instrumentor::Get().GetFrameHistoryCopy(m_CachedFrames);
-    Instrumentor::Get().GetThreadNamesCopy(m_CachedThreadNames);
+    // Pull lightweight POD frame summaries + ONLY the single selected frame snapshot at ~30 Hz (or on click/selection)
+    if (s_ProfilerSignal == 0)
+        s_ProfilerSignal = TimeGUI::RegisterSignal("ProfilerTabBody");
 
-    if (m_SelectedFrameIndex >= TECast<int32>(m_CachedFrames.Num()))
-        m_SelectedFrameIndex = m_CachedFrames.IsEmpty() ? -1 : TECast<int32>(m_CachedFrames.Num() - 1);
-
-    const ProfileFrameSnapshot *selectedFrame = nullptr;
-    if (!m_CachedFrames.IsEmpty())
+    Instrumentor &inst = Instrumentor::Get();
+    const TETimePoint nowPull = TETimePoint::Now();
+    const bool selectionChanged = (m_SelectedFrameIndex != m_LastPulledSelectedIndex);
+    const bool liveCadenceDue =
+        !m_HasSelectedFrameSnap || m_CachedSummaries.IsEmpty() ||
+        (nowPull - m_LastSnapshotPullTime).AsMillisecondsF() >= 50.0f;
+    if (selectionChanged || liveCadenceDue)
     {
-        if (m_SelectedFrameIndex >= 0 && m_SelectedFrameIndex < TECast<int32>(m_CachedFrames.Num()))
-            selectedFrame = &m_CachedFrames[TECast<size_t>(m_SelectedFrameIndex)];
+        inst.GetFrameSummariesCopy(m_CachedSummaries);
+        inst.GetThreadNamesCopy(m_CachedThreadNames);
+
+        if (m_SelectedFrameIndex >= TECast<int32>(m_CachedSummaries.Num()))
+            m_SelectedFrameIndex = m_CachedSummaries.IsEmpty() ? -1 : TECast<int32>(m_CachedSummaries.Num() - 1);
+
+        if (!m_CachedSummaries.IsEmpty())
+        {
+            const size_t targetIdx = (m_SelectedFrameIndex >= 0 &&
+                                      m_SelectedFrameIndex < TECast<int32>(m_CachedSummaries.Num()))
+                                         ? TECast<size_t>(m_SelectedFrameIndex)
+                                         : (m_CachedSummaries.Num() - 1);
+            m_HasSelectedFrameSnap = inst.GetFrameSnapshotAt(targetIdx, m_SelectedFrameSnap);
+        }
         else
-            selectedFrame = &m_CachedFrames[m_CachedFrames.Num() - 1];
+        {
+            m_HasSelectedFrameSnap = false;
+        }
+        m_CachedStats = ComputeFrameStats();
+        const float32 liveRefreshMs = Max(2.0f, RenderCommand::GetRefreshIntervalMs());
+        const EVSyncMode liveVsync = GeneralEngineSettings::Get().GetVSyncMode();
+        const float32 goodBudgetMs =
+            (liveVsync == EVSyncMode::Half ? liveRefreshMs * 2.0f : liveRefreshMs) * 1.06f;
+        const float32 critBudgetMs = goodBudgetMs * 1.5f;
+        m_CachedToolbarFpsColor = Vec4ToColor(GetColorForValue(m_CachedStats.AvgMs, goodBudgetMs, critBudgetMs));
+        m_CachedToolbarFpsText = TEString::FromFloat(m_CachedStats.AvgFps, 1) + " FPS (" +
+                                 TEString::FromFloat(m_CachedStats.AvgMs, 2) + " ms)";
+        if (inst.IsGpuProfilingAvailable() && !m_CachedSummaries.IsEmpty())
+        {
+            const float32 latestGpu = m_CachedSummaries[m_CachedSummaries.Num() - 1].Counters.GpuTimeMs;
+            m_CachedToolbarMetaText = "| GPU: " + TEString::FromFloat(latestGpu, 2) + " ms | 1% Low: " +
+                                      TEString::FromFloat(m_CachedStats.OnePctLowFps, 1) + " FPS | P99: " +
+                                      TEString::FromFloat(m_CachedStats.P99Ms, 2) + " ms";
+        }
+        else
+        {
+            m_CachedToolbarMetaText = "| 1% Low: " + TEString::FromFloat(m_CachedStats.OnePctLowFps, 1) +
+                                      " FPS | P99: " + TEString::FromFloat(m_CachedStats.P99Ms, 2) + " ms";
+        }
+        m_LastPulledSelectedIndex = m_SelectedFrameIndex;
+        m_LastSnapshotPullTime = nowPull;
+        TimeGUI::MarkSignalDirty(s_ProfilerSignal);
     }
 
-    FrameStatsSummary stats = ComputeFrameStats();
-
-    TimeGUI::SetNextWindowPos(m_WindowPos, TimeGUICond_FirstUseEver);
-    TimeGUI::SetNextWindowSize(m_WindowSize, TimeGUICond_FirstUseEver);
-
-    TimeGUIWindowFlags windowFlags = TimeGUIWindowFlags_NoCollapse;
-    if (!m_WindowResizable)
-        windowFlags |= TimeGUIWindowFlags_NoResize;
-    if (m_IsFloating)
-        windowFlags |= TimeGUIWindowFlags_NoDocking;
+    const ProfileFrameSnapshot *selectedFrame = m_HasSelectedFrameSnap ? &m_SelectedFrameSnap : nullptr;
+    const FrameStatsSummary &stats = m_CachedStats;
 
     bool windowOpen = true;
-    if (TimeGUI::Begin(GetTitle().c_str(), &windowOpen, windowFlags))
+    if (TimeGUI::BeginWindow(GetTitle(), &windowOpen, false, m_WindowPos, m_WindowSize))
     {
         RenderToolbar(stats);
         TimeGUI::Separator();
-        RenderFrameScrubber();
+        if (TimeGUI::BeginRetainedPanel("##ProfilerScrubber", TimeGUIDimension::Grow(), TimeGUIDimension::Px(76.0f),
+                                        &s_ProfilerSignal, 1))
+        {
+            RenderFrameScrubber();
+            TimeGUI::EndRetainedPanel();
+        }
         TimeGUI::Separator();
 
-        if (TimeGUI::BeginTabBar("PerformanceTabs"))
+        if (TimeGUI::BeginRetainedPanel("ProfilerTabBody", TimeGUIDimension::Grow(), TimeGUIDimension::Grow(),
+                                        &s_ProfilerSignal, 1))
         {
-            if (TimeGUI::BeginTabItem("CPU Profiler"))
+            if (TimeGUI::BeginTabBar("PerformanceTabs"))
             {
-                RenderCpuProfilerTab(selectedFrame);
-                TimeGUI::EndTabItem();
+                if (TimeGUI::BeginTabItem("CPU Profiler"))
+                {
+                    RenderCpuProfilerTab(selectedFrame);
+                    TimeGUI::EndTabItem();
+                }
+                if (TimeGUI::BeginTabItem("Overview"))
+                {
+                    RenderSystemInfo(stats, selectedFrame);
+                    TimeGUI::EndTabItem();
+                }
+                if (TimeGUI::BeginTabItem("Rendering"))
+                {
+                    RenderRenderingInfo(selectedFrame);
+                    TimeGUI::EndTabItem();
+                }
+                if (TimeGUI::BeginTabItem("Memory"))
+                {
+                    RenderMemoryInfo();
+                    TimeGUI::EndTabItem();
+                }
+                if (TimeGUI::BeginTabItem("Subsystems"))
+                {
+                    RenderSubsystemsTab(selectedFrame);
+                    TimeGUI::EndTabItem();
+                }
+                if (TimeGUI::BeginTabItem("Graphs"))
+                {
+                    RenderPerformanceGraphs();
+                    TimeGUI::EndTabItem();
+                }
+                TimeGUI::EndTabBar();
             }
-            if (TimeGUI::BeginTabItem("Overview"))
-            {
-                RenderSystemInfo(stats, selectedFrame);
-                TimeGUI::EndTabItem();
-            }
-            if (TimeGUI::BeginTabItem("Rendering"))
-            {
-                RenderRenderingInfo(selectedFrame);
-                TimeGUI::EndTabItem();
-            }
-            if (TimeGUI::BeginTabItem("Memory"))
-            {
-                RenderMemoryInfo();
-                TimeGUI::EndTabItem();
-            }
-            if (TimeGUI::BeginTabItem("Subsystems"))
-            {
-                RenderSubsystemsTab(selectedFrame);
-                TimeGUI::EndTabItem();
-            }
-            if (TimeGUI::BeginTabItem("Graphs"))
-            {
-                RenderPerformanceGraphs();
-                TimeGUI::EndTabItem();
-            }
-            TimeGUI::EndTabBar();
+            TimeGUI::EndRetainedPanel();
         }
     }
-    TimeGUI::End();
+    TimeGUI::EndWindow();
 
     if (!windowOpen)
         SetVisible(false);
@@ -713,21 +794,21 @@ void ProfilingLayer::RenderToolbar(const FrameStatsSummary &stats)
     Instrumentor &inst = Instrumentor::Get();
     ProfileSessionStatus st = inst.GetSessionStatus();
 
+    TimeGUI::BeginRow(6.0f);
+
     // Record / Stop Session
     if (st.IsRecording)
     {
-        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.75f, 0.16f, 0.16f, 1.0f));
-        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.88f, 0.22f, 0.22f, 1.0f));
         TEString recLabel = "Stop Rec (" + TEString::FromFloat(st.ElapsedSeconds, 1) + "s)###StopRecBtn";
-        if (TimeGUI::Button(recLabel.c_str()))
+        if (TimeGUI::Button(recLabel))
         {
             TEString writtenPath;
             if (inst.EndSession(nullptr, &writtenPath))
                 m_LastActionMessage = "Saved session: " + writtenPath;
             else
                 m_LastActionMessage = "Failed to save session.";
+            TimeGUI::MarkSignalDirty(s_ProfilerSignal);
         }
-        TimeGUI::PopStyleColor(2);
     }
     else
     {
@@ -735,10 +816,10 @@ void ProfilingLayer::RenderToolbar(const FrameStatsSummary &stats)
         {
             inst.BeginSession("EditorCapture", "", EProfileDumpFormat::All);
             m_LastActionMessage = "Recording started...";
+            TimeGUI::MarkSignalDirty(s_ProfilerSignal);
         }
     }
 
-    TimeGUI::SameLine(0, 6.0f);
     if (TimeGUI::Button("Dump 120f"))
     {
         TEString writtenPath;
@@ -746,129 +827,126 @@ void ProfilingLayer::RenderToolbar(const FrameStatsSummary &stats)
             m_LastActionMessage = "Dumped: " + writtenPath;
         else
             m_LastActionMessage = "No buffered frames to dump.";
+        TimeGUI::MarkSignalDirty(s_ProfilerSignal);
     }
 
-    TimeGUI::SameLine(0, 6.0f);
     bool paused = st.IsPaused;
     if (paused)
     {
-        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.20f, 0.45f, 0.72f, 1.0f));
         if (TimeGUI::Button("Resume"))
         {
             inst.SetPaused(false);
             m_SelectedFrameIndex = -1;
+            TimeGUI::MarkSignalDirty(s_ProfilerSignal);
         }
-        TimeGUI::PopStyleColor(1);
     }
     else
     {
         if (TimeGUI::Button("Pause"))
         {
             inst.SetPaused(true);
-            if (!m_CachedFrames.IsEmpty())
-                m_SelectedFrameIndex = TECast<int32>(m_CachedFrames.Num() - 1);
+            if (!m_CachedSummaries.IsEmpty())
+                m_SelectedFrameIndex = TECast<int32>(m_CachedSummaries.Num() - 1);
+            TimeGUI::MarkSignalDirty(s_ProfilerSignal);
         }
     }
 
-    TimeGUI::SameLine(0, 6.0f);
-    if (TimeGUI::Button("Jump to Spike") && !m_CachedFrames.IsEmpty())
+    if (TimeGUI::Button("Jump to Spike") && !m_CachedSummaries.IsEmpty())
     {
         size_t worstIdx = 0;
         float32 worstMs = -1.0f;
-        for (size_t i = 0; i < m_CachedFrames.Num(); ++i)
+        for (size_t i = 0; i < m_CachedSummaries.Num(); ++i)
         {
-            if (m_CachedFrames[i].Counters.FrameTimeMs > worstMs)
+            if (m_CachedSummaries[i].Counters.FrameTimeMs > worstMs)
             {
-                worstMs = m_CachedFrames[i].Counters.FrameTimeMs;
+                worstMs = m_CachedSummaries[i].Counters.FrameTimeMs;
                 worstIdx = i;
             }
         }
         inst.SetPaused(true);
         m_SelectedFrameIndex = TECast<int32>(worstIdx);
-        m_LastActionMessage = "Selected spike frame #" + TEString::FromUInt64(m_CachedFrames[worstIdx].FrameIndex) +
+        m_LastActionMessage = "Selected spike frame #" + TEString::FromUInt64(m_CachedSummaries[worstIdx].FrameIndex) +
                               " (" + TEString::FromFloat(worstMs, 2) + " ms)";
+        TimeGUI::MarkSignalDirty(s_ProfilerSignal);
     }
 
-    TimeGUI::SameLine(0, 6.0f);
-    if (TimeGUI::Button("<") && !m_CachedFrames.IsEmpty())
+    if (TimeGUI::Button("<") && !m_CachedSummaries.IsEmpty())
     {
         inst.SetPaused(true);
         if (m_SelectedFrameIndex < 0)
-            m_SelectedFrameIndex = TECast<int32>(m_CachedFrames.Num() - 1);
+            m_SelectedFrameIndex = TECast<int32>(m_CachedSummaries.Num() - 1);
         else if (m_SelectedFrameIndex > 0)
             m_SelectedFrameIndex--;
+        TimeGUI::MarkSignalDirty(s_ProfilerSignal);
     }
-    TimeGUI::SameLine(0, 2.0f);
-    if (TimeGUI::Button(">") && !m_CachedFrames.IsEmpty())
+
+    if (TimeGUI::Button(">") && !m_CachedSummaries.IsEmpty())
     {
         inst.SetPaused(true);
         if (m_SelectedFrameIndex < 0)
-            m_SelectedFrameIndex = TECast<int32>(m_CachedFrames.Num() - 1);
-        else if (m_SelectedFrameIndex + 1 < TECast<int32>(m_CachedFrames.Num()))
+            m_SelectedFrameIndex = TECast<int32>(m_CachedSummaries.Num() - 1);
+        else if (m_SelectedFrameIndex + 1 < TECast<int32>(m_CachedSummaries.Num()))
             m_SelectedFrameIndex++;
+        TimeGUI::MarkSignalDirty(s_ProfilerSignal);
     }
 
-    TimeGUI::SameLine(0, 6.0f);
     if (TimeGUI::Button("Clear"))
     {
         inst.ClearHistory();
+        m_CachedSummaries.Clear();
+        m_HasSelectedFrameSnap = false;
         m_SelectedFrameIndex = -1;
+        m_LastPulledSelectedIndex = -2;
         m_LastActionMessage = "Cleared history.";
+        TimeGUI::MarkSignalDirty(s_ProfilerSignal);
     }
 
-    TimeGUI::SameLine(0, 14.0f);
-    TEVector4 fpsCol = GetColorForValue(stats.AvgMs, 16.67f, 33.33f);
-    TimeGUI::TextColored(fpsCol, "%.1f FPS (%.2f ms)", stats.AvgFps, stats.AvgMs);
-    TimeGUI::SameLine(0, 8.0f);
-    if (inst.IsGpuProfilingAvailable() && !m_CachedFrames.IsEmpty())
-    {
-        float32 latestGpu = m_CachedFrames[m_CachedFrames.Num() - 1].Counters.GpuTimeMs;
-        TimeGUI::TextDisabled("| GPU: %.2f ms | 1%% Low: %.1f FPS | P99: %.2f ms", latestGpu, stats.OnePctLowFps,
-                              stats.P99Ms);
-    }
-    else
-    {
-        TimeGUI::TextDisabled("| 1%% Low: %.1f FPS | P99: %.2f ms", stats.OnePctLowFps, stats.P99Ms);
-    }
+    TimeGUI::EndRow();
+
+    TimeGUI::BeginRow(8.0f);
+    TimeGUI::TextColored(m_CachedToolbarFpsColor, m_CachedToolbarFpsText);
+    TimeGUI::TextMuted(m_CachedToolbarMetaText);
+    TimeGUI::EndRow();
 
     if (!m_LastActionMessage.IsEmpty())
     {
-        TimeGUI::TextDisabled("%s", m_LastActionMessage.c_str());
+        TimeGUI::TextMuted(m_LastActionMessage);
     }
 }
 
 void ProfilingLayer::RenderFrameScrubber()
 {
-    if (m_CachedFrames.IsEmpty())
+    if (m_CachedSummaries.IsEmpty())
     {
-        TimeGUI::TextDisabled("Waiting for profiled frames... (TE_PROFILE_FRAME_BEGIN/END)");
+        TimeGUI::TextMuted("Waiting for profiled frames... (TE_PROFILE_FRAME_BEGIN/END)");
         return;
     }
 
-    TEVector2 pos = TimeGUI::GetCursorScreenPos();
-    float32 availW = TimeGUI::GetContentRegionAvail().x;
+    float32 availW = TimeGUI::GetAvailableRegion().x;
     if (availW < 60.0f)
         availW = 60.0f;
     const float32 height = 74.0f;
 
     TimeGUI::InvisibleButton("##FrameScrubberCanvas", TEVector2(availW, height));
+    TEVector4 rect = TimeGUI::GetItemRect();
+    TEVector2 pos(rect.x, rect.y);
     bool hovered = TimeGUI::IsItemHovered();
     TEVector2 mouse = TimeGUI::GetMousePos();
 
-    TimeGUI::TimeGUIDrawList drawList = TimeGUI::GetWindowDrawList();
-    drawList.AddRectFilled(pos, TEVector2(pos.x + availW, pos.y + height), TIMEGUI_COL32(16, 18, 22, 255), 4.0f);
+    TimeGUIDrawList drawList = TimeGUI::GetDrawList();
+    drawList.AddRectFilled(pos, TEVector2(pos.x + availW, pos.y + height), TEColor(0.06f, 0.07f, 0.09f, 1.0f), 4.0f);
 
     // Determine Y scale (at least 33.3ms, auto-expand if spikes exist)
     float32 maxMs = 33.33f;
-    for (size_t i = 0; i < m_CachedFrames.Num(); ++i)
+    for (size_t i = 0; i < m_CachedSummaries.Num(); ++i)
     {
-        if (m_CachedFrames[i].Counters.FrameTimeMs > maxMs)
-            maxMs = m_CachedFrames[i].Counters.FrameTimeMs;
+        if (m_CachedSummaries[i].Counters.FrameTimeMs > maxMs)
+            maxMs = m_CachedSummaries[i].Counters.FrameTimeMs;
     }
     if (maxMs > 100.0f)
         maxMs = 100.0f;
 
-    const size_t count = m_CachedFrames.Num();
+    const size_t count = m_CachedSummaries.Num();
     const float32 barW = availW / TECast<float32>(count > 0 ? count : 1);
     const int32 activeIdx =
         (m_SelectedFrameIndex >= 0 && m_SelectedFrameIndex < TECast<int32>(count))
@@ -884,16 +962,19 @@ void ProfilingLayer::RenderFrameScrubber()
             hoveredIdx = idx;
     }
 
+    // Pass 1: All filled rectangles (background, stacked frame bars, legend pill) — single batched shape command
+    static TEArray<float32> s_MarkerXsScratch;
+    s_MarkerXsScratch.Clear();
     for (size_t i = 0; i < count; ++i)
     {
-        const ProfileFrameSnapshot &f = m_CachedFrames[i];
+        const ProfileFrameSummary &f = m_CachedSummaries[i];
         float32 x0 = pos.x + TECast<float32>(i) * barW;
         float32 x1 = x0 + (barW > 1.5f ? (barW - 1.0f) : barW);
         float32 totalMs = ClampF(f.Counters.FrameTimeMs, 0.0f, maxMs);
         float32 totalH = (totalMs / maxMs) * (height - 4.0f);
 
         float32 yCursor = pos.y + height - 2.0f;
-        auto drawSlice = [&](float32 sliceMs, uint32_t col)
+        auto drawSlice = [&](float32 sliceMs, const TEColor &col)
         {
             if (sliceMs <= 0.0f)
                 return;
@@ -909,52 +990,67 @@ void ProfilingLayer::RenderFrameScrubber()
             f.Counters.GameTimeMs + f.Counters.RenderTimeMs + f.Counters.PhysicsTimeMs + f.Counters.UITimeMs;
         if (accounted > 0.01f)
         {
-            drawSlice(f.Counters.GameTimeMs, TIMEGUI_COL32(60, 195, 92, 220));
-            drawSlice(f.Counters.PhysicsTimeMs, TIMEGUI_COL32(240, 120, 56, 220));
-            drawSlice(f.Counters.RenderTimeMs, TIMEGUI_COL32(50, 142, 245, 220));
-            drawSlice(f.Counters.UITimeMs, TIMEGUI_COL32(245, 200, 48, 220));
+            drawSlice(f.Counters.GameTimeMs, TEColor(0.24f, 0.76f, 0.36f, 0.86f));
+            drawSlice(f.Counters.PhysicsTimeMs, TEColor(0.94f, 0.47f, 0.22f, 0.86f));
+            drawSlice(f.Counters.RenderTimeMs, TEColor(0.20f, 0.56f, 0.96f, 0.86f));
+            drawSlice(f.Counters.UITimeMs, TEColor(0.96f, 0.78f, 0.19f, 0.86f));
             if (totalMs > accounted)
-                drawSlice(totalMs - accounted, TIMEGUI_COL32(100, 115, 138, 180));
+                drawSlice(totalMs - accounted, TEColor(0.39f, 0.45f, 0.54f, 0.71f));
         }
         else
         {
-            uint32_t barCol = (totalMs > 16.67f) ? TIMEGUI_COL32(235, 85, 65, 220) : TIMEGUI_COL32(75, 175, 110, 220);
+            TEColor barCol =
+                (totalMs > 16.67f) ? TEColor(0.92f, 0.33f, 0.25f, 0.86f) : TEColor(0.29f, 0.69f, 0.43f, 0.86f);
             drawList.AddRectFilled(TEVector2(x0, pos.y + height - 2.0f - totalH), TEVector2(x1, pos.y + height - 2.0f),
                                    barCol);
         }
 
-        // Marker indicator tick at top
-        if (!f.Markers.IsEmpty())
-        {
-            drawList.AddLine(TEVector2((x0 + x1) * 0.5f, pos.y + 2.0f), TEVector2((x0 + x1) * 0.5f, pos.y + 12.0f),
-                             TIMEGUI_COL32(60, 235, 255, 255), 2.0f);
-        }
-
-        // Selection highlight
-        if (TECast<int32>(i) == activeIdx)
-        {
-            drawList.AddRect(TEVector2(x0, pos.y + 1.0f), TEVector2(x1 + 1.0f, pos.y + height - 1.0f),
-                             TIMEGUI_COL32(255, 255, 255, 240));
-        }
+        if (f.MarkerCount > 0u)
+            s_MarkerXsScratch.Add((x0 + x1) * 0.5f);
     }
 
-    // Budget target lines (16.67 ms = 60 FPS, 8.33 ms = 120 FPS)
-    auto drawBudgetLine = [&](float32 targetMs, uint32_t col, const char *label)
+    const float32 pillW = 166.0f;
+    const float32 pillH = 16.0f;
+    const TEVector2 pMin(pos.x + availW - pillW - 6.0f, pos.y + 4.0f);
+    const TEVector2 pMax(pMin.x + pillW, pMin.y + pillH);
+    drawList.AddRectFilled(pMin, pMax, TEColor(0.05f, 0.06f, 0.08f, 0.86f), 3.0f);
+
+    // Selection highlight & outer border (batched with shape commands)
+    if (activeIdx >= 0 && activeIdx < TECast<int32>(count))
+    {
+        const float32 x0 = pos.x + TECast<float32>(activeIdx) * barW;
+        const float32 x1 = x0 + (barW > 1.5f ? (barW - 1.0f) : barW);
+        drawList.AddRect(TEVector2(x0, pos.y + 1.0f), TEVector2(x1 + 1.0f, pos.y + height - 1.0f),
+                         TEColor(1.0f, 1.0f, 1.0f, 0.94f));
+    }
+    drawList.AddRect(pos, TEVector2(pos.x + availW, pos.y + height), TEColor(0.24f, 0.27f, 0.32f, 0.86f), 4.0f);
+
+    // Pass 2: All lines (markers + 60/120 FPS budget lines)
+    for (size_t m = 0; m < s_MarkerXsScratch.Num(); ++m)
+    {
+        const float32 mx = s_MarkerXsScratch[m];
+        drawList.AddLine(TEVector2(mx, pos.y + 2.0f), TEVector2(mx, pos.y + 12.0f), TEColor(0.24f, 0.92f, 1.0f, 1.0f),
+                         2.0f);
+    }
+    auto drawBudgetLine = [&](float32 targetMs, const TEColor &col)
     {
         if (targetMs > maxMs)
             return;
         float32 y = pos.y + height - 2.0f - (targetMs / maxMs) * (height - 4.0f);
         drawList.AddLine(TEVector2(pos.x, y), TEVector2(pos.x + availW, y), col, 1.0f);
-        drawList.AddText(TEVector2(pos.x + availW - 76.0f, y - 13.0f), col, label);
     };
-    drawBudgetLine(16.67f, TIMEGUI_COL32(255, 110, 90, 175), "16.6ms (60)");
-    drawBudgetLine(8.33f, TIMEGUI_COL32(100, 225, 140, 150), "8.3ms (120)");
+    const TEColor col60(1.0f, 0.43f, 0.35f, 0.78f);
+    const TEColor col120(0.39f, 0.88f, 0.55f, 0.78f);
+    drawBudgetLine(16.67f, col60);
+    drawBudgetLine(8.33f, col120);
 
-    drawList.AddRect(pos, TEVector2(pos.x + availW, pos.y + height), TIMEGUI_COL32(62, 68, 82, 220), 4.0f);
+    // Pass 3: All text labels
+    drawList.AddText(TEVector2(pMin.x + 6.0f, pMin.y + 1.0f), "16.6ms (60)", col60);
+    drawList.AddText(TEVector2(pMin.x + 88.0f, pMin.y + 1.0f), "8.3ms (120)", col120);
 
     if (hoveredIdx >= 0)
     {
-        const ProfileFrameSnapshot &hf = m_CachedFrames[TECast<size_t>(hoveredIdx)];
+        const ProfileFrameSummary &hf = m_CachedSummaries[TECast<size_t>(hoveredIdx)];
         TEString tip = "Frame #" + TEString::FromUInt64(hf.FrameIndex) + " | " +
                        TEString::FromFloat(hf.Counters.FrameTimeMs, 2) + " ms (" +
                        TEString::FromFloat(hf.Counters.Fps, 1) + " FPS)\n" +
@@ -962,16 +1058,17 @@ void ProfilingLayer::RenderFrameScrubber()
                        "Render: " + TEString::FromFloat(hf.Counters.RenderTimeMs, 2) + " ms | " +
                        "Physics: " + TEString::FromFloat(hf.Counters.PhysicsTimeMs, 2) + " ms | " +
                        "UI: " + TEString::FromFloat(hf.Counters.UITimeMs, 2) + " ms\n" +
-                       "Events: " + TEString::FromUInt64(TECast<uint64>(hf.Events.Num())) +
+                       "Events: " + TEString::FromUInt64(TECast<uint64>(hf.EventCount)) +
                        " | Click to inspect frame";
-        if (!hf.Markers.IsEmpty())
-            tip += "\nMarker: " + hf.Markers[0].Label;
+        if (hf.MarkerCount > 0u && !hf.FirstMarkerLabel.IsEmpty())
+            tip += "\nMarker: " + hf.FirstMarkerLabel;
         TimeGUI::SetTooltip(tip);
 
-        if (TimeGUI::IsMouseClicked(0, false))
+        if (TimeGUI::IsCurrentWindowInputAllowed() && TimeGUI::IsMouseClicked(0))
         {
             Instrumentor::Get().SetPaused(true);
             m_SelectedFrameIndex = hoveredIdx;
+            TimeGUI::MarkSignalDirty(s_ProfilerSignal);
         }
     }
 }
@@ -980,41 +1077,39 @@ void ProfilingLayer::RenderCpuProfilerTab(const ProfileFrameSnapshot *selectedFr
 {
     if (!selectedFrame)
     {
-        TimeGUI::TextDisabled("No frame selected.");
+        TimeGUI::TextMuted("No frame selected.");
         return;
     }
 
     // View mode switcher + filter controls
+    TimeGUI::BeginRow(6.0f);
     auto modeBtn = [&](const char *label, ECpuViewMode mode)
     {
         bool active = (m_CpuViewMode == mode);
-        if (active)
-            TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.20f, 0.44f, 0.72f, 1.0f));
-        if (TimeGUI::Button(label))
+        TEString btnText = active ? (TEString("[") + label + "]") : TEString(label);
+        if (TimeGUI::Button(btnText))
+        {
             m_CpuViewMode = mode;
-        if (active)
-            TimeGUI::PopStyleColor(1);
+            TimeGUI::MarkSignalDirty(s_ProfilerSignal);
+        }
     };
 
     modeBtn("Split", ECpuViewMode::Split);
-    TimeGUI::SameLine(0, 4.0f);
     modeBtn("Flame Graph", ECpuViewMode::FlameGraph);
-    TimeGUI::SameLine(0, 4.0f);
     modeBtn("Call Tree", ECpuViewMode::CallTree);
-    TimeGUI::SameLine(0, 4.0f);
     modeBtn("Hotspots", ECpuViewMode::Hotspots);
+    TimeGUI::EndRow();
 
-    TimeGUI::SameLine(0, 12.0f);
-    TimeGUI::SetNextItemWidth(160.0f);
-    TimeGUI::InputTextWithHint("##ScopeSearch", "Filter scopes...", m_ScopeSearchFilter);
+    TimeGUI::BeginRow(6.0f);
+    if (TimeGUI::InputText("##ScopeSearch", m_ScopeSearchFilter, "Filter scopes..."))
+        TimeGUI::MarkSignalDirty(s_ProfilerSignal);
 
-    TimeGUI::SameLine(0, 10.0f);
-    TimeGUI::SetNextItemWidth(110.0f);
-    TimeGUI::SliderFloat("Zoom", &m_FlameZoom, 1.0f, 10.0f, "%.1fx");
+    if (TimeGUI::SliderFloat("Zoom", &m_FlameZoom, 1.0f, 10.0f))
+        TimeGUI::MarkSignalDirty(s_ProfilerSignal);
 
-    TimeGUI::SameLine(0, 10.0f);
-    TimeGUI::TextDisabled("Frame #%llu (%zu events)", TECast<unsigned long long>(selectedFrame->FrameIndex),
-                          selectedFrame->Events.Num());
+    TimeGUI::TextMuted("Frame #" + TEString::FromUInt64(selectedFrame->FrameIndex) + " (" +
+                       TEString::FromUInt64(TECast<uint64>(selectedFrame->Events.Num())) + " events)");
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
 
@@ -1042,50 +1137,90 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
 {
     if (frame.Events.IsEmpty() && frame.GpuScopes.IsEmpty())
     {
-        TimeGUI::TextDisabled("No CPU/GPU scope events recorded in Frame #%llu. Use TE_PROFILE_SCOPE / TE_GPU_PROFILE_SCOPE.",
-                              TECast<unsigned long long>(frame.FrameIndex));
+        TimeGUI::TextMuted("No CPU/GPU scope events recorded in Frame #" + TEString::FromUInt64(frame.FrameIndex) +
+                           ". Use TE_PROFILE_SCOPE / TE_GPU_PROFILE_SCOPE.");
         return;
     }
 
-    // Collect distinct threads and compute frame time bounds
-    TEArray<uint32> threadIds;
-    int64 minTs = frame.FrameStartUs;
-    int64 maxTs = frame.FrameEndUs;
-    if ((minTs == 0 || maxTs <= minTs) && !frame.Events.IsEmpty())
+    // Rebuild per-thread flame lanes only when the selected frame snapshot changes (20 Hz live pull)
+    if (m_CachedFlameFrameIdx != frame.FrameIndex)
     {
-        minTs = frame.Events[0].StartUs;
-        maxTs = frame.Events[0].StartUs + frame.Events[0].DurationUs;
-    }
+        m_CachedFlameFrameIdx = frame.FrameIndex;
+        m_CachedFlameLanes.Clear();
 
-    for (size_t i = 0; i < frame.Events.Num(); ++i)
-    {
-        const ProfileEvent &ev = frame.Events[i];
-        if (ev.StartUs < minTs)
-            minTs = ev.StartUs;
-        if (ev.StartUs + ev.DurationUs > maxTs)
-            maxTs = ev.StartUs + ev.DurationUs;
-
-        bool found = false;
-        for (size_t t = 0; t < threadIds.Num(); ++t)
+        int64 minTs = frame.FrameStartUs;
+        int64 maxTs = frame.FrameEndUs;
+        if ((minTs == 0 || maxTs <= minTs) && !frame.Events.IsEmpty())
         {
-            if (threadIds[t] == ev.ThreadId)
-            {
-                found = true;
-                break;
-            }
+            minTs = frame.Events[0].StartUs;
+            maxTs = frame.Events[0].StartUs + frame.Events[0].DurationUs;
         }
-        if (!found)
-            threadIds.Add(ev.ThreadId);
+
+        for (size_t i = 0; i < frame.Events.Num(); ++i)
+        {
+            const ProfileEvent &ev = frame.Events[i];
+            if (ev.StartUs < minTs)
+                minTs = ev.StartUs;
+            if (ev.StartUs + ev.DurationUs > maxTs)
+                maxTs = ev.StartUs + ev.DurationUs;
+
+            FlameThreadLane *lane = nullptr;
+            for (size_t t = 0; t < m_CachedFlameLanes.Num(); ++t)
+            {
+                if (m_CachedFlameLanes[t].ThreadId == ev.ThreadId)
+                {
+                    lane = &m_CachedFlameLanes[t];
+                    break;
+                }
+            }
+            if (!lane)
+            {
+                FlameThreadLane newLane;
+                newLane.ThreadId = ev.ThreadId;
+                const TEString *foundName = m_CachedThreadNames.Find(ev.ThreadId);
+                newLane.Label = (foundName && !foundName->IsEmpty())
+                                    ? *foundName
+                                    : ("Thread " + TEString::FromUInt64(TECast<uint64>(ev.ThreadId)));
+                m_CachedFlameLanes.Add(TEMove(newLane));
+                lane = &m_CachedFlameLanes[m_CachedFlameLanes.Num() - 1];
+            }
+            if (ev.Depth > lane->MaxDepth)
+                lane->MaxDepth = ev.Depth;
+            lane->EventIndices.Add(i);
+        }
+
+        m_CachedFlameMinTs = minTs;
+        m_CachedFlameSpanUs = (maxTs > minTs) ? (maxTs - minTs) : 1;
+
+        m_CachedFlameGpuMaxDepth = 0;
+        m_CachedFlameGpuSpanUs = TECast<int64>(frame.Counters.GpuTimeMs * 1000.0f);
+        if (!frame.GpuScopes.IsEmpty())
+        {
+            for (size_t g = 0; g < frame.GpuScopes.Num(); ++g)
+            {
+                if (frame.GpuScopes[g].Depth > m_CachedFlameGpuMaxDepth)
+                    m_CachedFlameGpuMaxDepth = frame.GpuScopes[g].Depth;
+                int64 endUs = frame.GpuScopes[g].StartUs + TECast<int64>(frame.GpuScopes[g].DurationMs * 1000.0f);
+                if (endUs > m_CachedFlameGpuSpanUs)
+                    m_CachedFlameGpuSpanUs = endUs;
+            }
+            if (m_CachedFlameGpuSpanUs <= 0)
+                m_CachedFlameGpuSpanUs = m_CachedFlameSpanUs;
+            m_CachedFlameGpuHeader =
+                "GPU Hardware Timestamps (" + TEString::FromFloat(frame.Counters.GpuTimeMs, 2) + " ms)";
+        }
+        else
+        {
+            m_CachedFlameGpuHeader.Clear();
+        }
     }
 
-    int64 spanUs = maxTs - minTs;
-    if (spanUs <= 0)
-        spanUs = 1;
+    const int64 minTs = m_CachedFlameMinTs;
+    const int64 spanUs = m_CachedFlameSpanUs;
 
-    TimeGUI::BeginChild("##FlameGraphScroll", TEVector2(0.0f, height), true,
-                        TimeGUIWindowFlags_HorizontalScrollbar);
+    TimeGUI::BeginPanel("##FlameGraphScroll", TEVector2(0.0f, height), true);
 
-    float32 baseW = TimeGUI::GetContentRegionAvail().x;
+    float32 baseW = TimeGUI::GetAvailableRegion().x;
     if (baseW < 200.0f)
         baseW = 200.0f;
     float32 canvasW = baseW * m_FlameZoom;
@@ -1093,63 +1228,51 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
     const float32 laneHeaderH = 20.0f;
     const float32 lanePad = 6.0f;
 
-    // Compute GPU lane depth if GPU scopes are present
     const bool hasGpuLane = !frame.GpuScopes.IsEmpty();
-    uint16 gpuMaxDepth = 0;
-    int64 gpuSpanUs = TECast<int64>(frame.Counters.GpuTimeMs * 1000.0f);
-    if (hasGpuLane)
-    {
-        for (size_t g = 0; g < frame.GpuScopes.Num(); ++g)
-        {
-            if (frame.GpuScopes[g].Depth > gpuMaxDepth)
-                gpuMaxDepth = frame.GpuScopes[g].Depth;
-            int64 endUs = frame.GpuScopes[g].StartUs + TECast<int64>(frame.GpuScopes[g].DurationMs * 1000.0f);
-            if (endUs > gpuSpanUs)
-                gpuSpanUs = endUs;
-        }
-        if (gpuSpanUs <= 0)
-            gpuSpanUs = spanUs;
-    }
+    const uint16 gpuMaxDepth = m_CachedFlameGpuMaxDepth;
+    const int64 gpuSpanUs = m_CachedFlameGpuSpanUs;
 
-    // Compute total required canvas height
+    // Compute total required canvas height from pre-cached lane depths
     float32 totalH = 8.0f;
     if (hasGpuLane)
         totalH += laneHeaderH + TECast<float32>(gpuMaxDepth + 1) * (rowH + 2.0f) + lanePad;
 
-    TEArray<uint16> laneMaxDepth;
-    laneMaxDepth.Reserve(threadIds.Num());
-    for (size_t t = 0; t < threadIds.Num(); ++t)
+    for (size_t t = 0; t < m_CachedFlameLanes.Num(); ++t)
     {
-        uint16 maxD = 0;
-        for (size_t i = 0; i < frame.Events.Num(); ++i)
-        {
-            if (frame.Events[i].ThreadId == threadIds[t] && frame.Events[i].Depth > maxD)
-                maxD = frame.Events[i].Depth;
-        }
-        laneMaxDepth.Add(maxD);
-        totalH += laneHeaderH + TECast<float32>(maxD + 1) * (rowH + 2.0f) + lanePad;
+        totalH += laneHeaderH + TECast<float32>(m_CachedFlameLanes[t].MaxDepth + 1) * (rowH + 2.0f) + lanePad;
     }
 
-    TEVector2 origin = TimeGUI::GetCursorScreenPos();
     TimeGUI::InvisibleButton("##FlameCanvas", TEVector2(canvasW, totalH));
+    TEVector4 canvasRect = TimeGUI::GetItemRect();
+    TEVector2 origin(canvasRect.x, canvasRect.y);
     bool canvasHovered = TimeGUI::IsItemHovered();
     TEVector2 mouse = TimeGUI::GetMousePos();
-    TimeGUI::TimeGUIDrawList drawList = TimeGUI::GetWindowDrawList();
+    TimeGUIDrawList drawList = TimeGUI::GetDrawList();
 
-    drawList.AddRectFilled(origin, TEVector2(origin.x + canvasW, origin.y + totalH), TIMEGUI_COL32(15, 17, 21, 255));
+    drawList.AddRectFilled(origin, TEVector2(origin.x + canvasW, origin.y + totalH), TEColor(0.06f, 0.07f, 0.08f, 1.0f));
 
     float32 yCursor = origin.y + 4.0f;
     const ProfileEvent *hoveredEv = nullptr;
     const ProfileGpuScope *hoveredGpu = nullptr;
     TEString hoveredThreadName;
+    const bool hasFilter = !m_ScopeSearchFilter.IsEmpty();
 
-    // Dedicated GPU Hardware Timeline Lane
+    struct DeferredFlameText
+    {
+        TEVector2 Pos;
+        TEString Text;
+        TEColor Color;
+    };
+    static TEArray<DeferredFlameText> s_FlameTextsScratch;
+    s_FlameTextsScratch.Clear();
+
+    // Pass 1: All rectangles (lane headers + GPU/CPU bars) — minimizes draw-command switches & enables ForgeDrawCache
     if (hasGpuLane)
     {
-        TEString gpuHeader = "GPU Hardware Timestamps (" + TEString::FromFloat(frame.Counters.GpuTimeMs, 2) + " ms)";
         drawList.AddRectFilled(TEVector2(origin.x, yCursor), TEVector2(origin.x + canvasW, yCursor + laneHeaderH),
-                               TIMEGUI_COL32(18, 44, 54, 255));
-        drawList.AddText(TEVector2(origin.x + 6.0f, yCursor + 3.0f), TIMEGUI_COL32(110, 235, 245, 255), gpuHeader);
+                               TEColor(0.07f, 0.17f, 0.21f, 1.0f));
+        s_FlameTextsScratch.Add(
+            {TEVector2(origin.x + 6.0f, yCursor + 3.0f), m_CachedFlameGpuHeader, TEColor(0.43f, 0.92f, 0.96f, 1.0f)});
         yCursor += laneHeaderH + 2.0f;
 
         int64 gpuScaleUs = (gpuSpanUs > spanUs) ? gpuSpanUs : spanUs;
@@ -1159,7 +1282,7 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
         for (size_t g = 0; g < frame.GpuScopes.Num(); ++g)
         {
             const ProfileGpuScope &gs = frame.GpuScopes[g];
-            if (!m_ScopeSearchFilter.IsEmpty())
+            if (hasFilter)
             {
                 TEString gName = gs.Name ? gs.Name : "";
                 if (!gName.Contains(m_ScopeSearchFilter, ESearchCase::IgnoreCase) &&
@@ -1176,17 +1299,19 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
             float32 y0 = yCursor + TECast<float32>(gs.Depth) * (rowH + 2.0f);
             float32 y1 = y0 + rowH;
 
-            uint32_t fillCol = (gs.Depth == 0) ? TIMEGUI_COL32(34, 196, 214, 230) : TIMEGUI_COL32(58, 168, 224, 225);
+            TEColor fillCol =
+                (gs.Depth == 0) ? TEColor(0.13f, 0.77f, 0.84f, 0.90f) : TEColor(0.23f, 0.66f, 0.88f, 0.88f);
             drawList.AddRectFilled(TEVector2(x0, y0), TEVector2(x0 + w, y1), fillCol, 2.0f);
-            drawList.AddRect(TEVector2(x0, y0), TEVector2(x0 + w, y1), TIMEGUI_COL32(10, 24, 30, 220), 2.0f);
+            drawList.AddRect(TEVector2(x0, y0), TEVector2(x0 + w, y1), TEColor(0.04f, 0.09f, 0.12f, 0.86f), 2.0f);
 
             if (w >= 46.0f && gs.Name)
             {
-                TEString label = TEString(gs.Name);
-                size_t maxChars = TECast<size_t>((w - 8.0f) / 7.0f);
-                if (maxChars > 3 && label.Length() > maxChars)
-                    label = label.Substr(0, maxChars - 2) + "..";
-                drawList.AddText(TEVector2(x0 + 4.0f, y0 + 2.0f), TIMEGUI_COL32(12, 16, 20, 255), label);
+                const size_t maxChars = TECast<size_t>((w - 8.0f) / 7.0f);
+                const size_t rawLen = strlen(gs.Name);
+                TEString label = (maxChars > 3 && rawLen > maxChars) ? (TEString(gs.Name).Substr(0, maxChars - 2) + "..")
+                                                                     : TEString(gs.Name);
+                s_FlameTextsScratch.Add(
+                    {TEVector2(x0 + 4.0f, y0 + 2.0f), TEMove(label), TEColor(0.05f, 0.06f, 0.08f, 1.0f)});
             }
 
             if (canvasHovered && mouse.x >= x0 && mouse.x <= x0 + w && mouse.y >= y0 && mouse.y <= y1)
@@ -1196,26 +1321,26 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
         yCursor += TECast<float32>(gpuMaxDepth + 1) * (rowH + 2.0f) + lanePad;
     }
 
-    for (size_t t = 0; t < threadIds.Num(); ++t)
+    const float32 invSpanUs = 1.0f / TECast<float32>(spanUs);
+    for (size_t t = 0; t < m_CachedFlameLanes.Num(); ++t)
     {
-        uint32 tid = threadIds[t];
-        const TEString *foundName = m_CachedThreadNames.Find(tid);
-        TEString threadLabel =
-            (foundName && !foundName->IsEmpty()) ? *foundName : ("Thread " + TEString::FromUInt64(TECast<uint64>(tid)));
+        const FlameThreadLane &lane = m_CachedFlameLanes[t];
 
         // Thread lane header
         drawList.AddRectFilled(TEVector2(origin.x, yCursor), TEVector2(origin.x + canvasW, yCursor + laneHeaderH),
-                               TIMEGUI_COL32(28, 33, 42, 255));
-        drawList.AddText(TEVector2(origin.x + 6.0f, yCursor + 3.0f), TIMEGUI_COL32(215, 224, 240, 255), threadLabel);
+                               TEColor(0.11f, 0.13f, 0.16f, 1.0f));
+        s_FlameTextsScratch.Add(
+            {TEVector2(origin.x + 6.0f, yCursor + 3.0f), lane.Label, TEColor(0.84f, 0.88f, 0.94f, 1.0f)});
         yCursor += laneHeaderH + 2.0f;
 
-        for (size_t i = 0; i < frame.Events.Num(); ++i)
+        for (size_t k = 0; k < lane.EventIndices.Num(); ++k)
         {
-            const ProfileEvent &ev = frame.Events[i];
-            if (ev.ThreadId != tid)
+            const size_t evIdx = lane.EventIndices[k];
+            if (evIdx >= frame.Events.Num())
                 continue;
+            const ProfileEvent &ev = frame.Events[evIdx];
 
-            if (!m_ScopeSearchFilter.IsEmpty())
+            if (hasFilter)
             {
                 TEString evName = ev.Name ? ev.Name : "";
                 TEString evCat = ev.Category ? ev.Category : "";
@@ -1224,37 +1349,43 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
                     continue;
             }
 
-            float32 normStart = TECast<float32>(ev.StartUs - minTs) / TECast<float32>(spanUs);
-            float32 normDur = TECast<float32>(ev.DurationUs) / TECast<float32>(spanUs);
+            float32 normStart = TECast<float32>(ev.StartUs - minTs) * invSpanUs;
+            float32 normDur = TECast<float32>(ev.DurationUs) * invSpanUs;
+            float32 rawW = normDur * canvasW;
+            if (rawW < 0.75f && !canvasHovered)
+                continue;
             float32 x0 = origin.x + normStart * canvasW;
-            float32 w = normDur * canvasW;
-            if (w < 2.0f)
-                w = 2.0f;
+            float32 w = rawW < 2.0f ? 2.0f : rawW;
             float32 y0 = yCursor + TECast<float32>(ev.Depth) * (rowH + 2.0f);
             float32 y1 = y0 + rowH;
 
-            uint32_t fillCol = GetCategoryColorU32(ev.Category, 225);
+            TEColor fillCol = GetCategoryTEColor(ev.Category, 0.88f);
             drawList.AddRectFilled(TEVector2(x0, y0), TEVector2(x0 + w, y1), fillCol, 2.0f);
-            drawList.AddRect(TEVector2(x0, y0), TEVector2(x0 + w, y1), TIMEGUI_COL32(12, 14, 18, 200), 2.0f);
+            drawList.AddRect(TEVector2(x0, y0), TEVector2(x0 + w, y1), TEColor(0.05f, 0.05f, 0.07f, 0.78f), 2.0f);
 
             if (w >= 46.0f && ev.Name)
             {
-                TEString label = TEString(ev.Name);
-                size_t maxChars = TECast<size_t>((w - 8.0f) / 7.0f);
-                if (maxChars > 3 && label.Length() > maxChars)
-                    label = label.Substr(0, maxChars - 2) + "..";
-                drawList.AddText(TEVector2(x0 + 4.0f, y0 + 2.0f), TIMEGUI_COL32(15, 16, 20, 255), label);
+                const size_t maxChars = TECast<size_t>((w - 8.0f) / 7.0f);
+                const size_t rawLen = strlen(ev.Name);
+                TEString label = (maxChars > 3 && rawLen > maxChars) ? (TEString(ev.Name).Substr(0, maxChars - 2) + "..")
+                                                                     : TEString(ev.Name);
+                s_FlameTextsScratch.Add(
+                    {TEVector2(x0 + 4.0f, y0 + 2.0f), TEMove(label), TEColor(0.06f, 0.06f, 0.08f, 1.0f)});
             }
 
             if (canvasHovered && mouse.x >= x0 && mouse.x <= x0 + w && mouse.y >= y0 && mouse.y <= y1)
             {
                 hoveredEv = &ev;
-                hoveredThreadName = threadLabel;
+                hoveredThreadName = lane.Label;
             }
         }
 
-        yCursor += TECast<float32>(laneMaxDepth[t] + 1) * (rowH + 2.0f) + lanePad;
+        yCursor += TECast<float32>(lane.MaxDepth + 1) * (rowH + 2.0f) + lanePad;
     }
+
+    // Pass 2: All deferred text labels in one batched text command
+    for (size_t i = 0; i < s_FlameTextsScratch.Num(); ++i)
+        drawList.AddText(s_FlameTextsScratch[i].Pos, s_FlameTextsScratch[i].Text, s_FlameTextsScratch[i].Color);
 
     if (hoveredGpu)
     {
@@ -1280,66 +1411,111 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
         TimeGUI::SetTooltip(tip);
     }
 
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
+}
+
+static void ComputeEventSelfTimesUs(const TEArray<ProfileEvent> &events, TEArray<int64> &outSelfUs)
+{
+    const size_t n = events.Num();
+    outSelfUs.Clear();
+    outSelfUs.Resize(n);
+    for (size_t i = 0; i < n; ++i)
+        outSelfUs[i] = events[i].DurationUs;
+
+    // Group indices per thread and compute direct child durations in O(N) using a depth stack.
+    TEMap<uint32, TEArray<size_t>> byThread;
+    for (size_t i = 0; i < n; ++i)
+        byThread[events[i].ThreadId].Add(i);
+
+    for (auto &pair : byThread)
+    {
+        TEArray<size_t> &indices = pair.second;
+        // Events within a thread are already nearly ordered by StartUs; insertion sort is O(N) on sorted input.
+        for (size_t i = 1; i < indices.Num(); ++i)
+        {
+            size_t keyIdx = indices[i];
+            int64 keyStart = events[keyIdx].StartUs;
+            size_t j = i;
+            while (j > 0 && events[indices[j - 1]].StartUs > keyStart)
+            {
+                indices[j] = indices[j - 1];
+                --j;
+            }
+            indices[j] = keyIdx;
+        }
+
+        TEArray<size_t> stack;
+        for (size_t k = 0; k < indices.Num(); ++k)
+        {
+            const size_t idx = indices[k];
+            const ProfileEvent &ev = events[idx];
+            while (!stack.IsEmpty())
+            {
+                const size_t topIdx = stack.Back();
+                const ProfileEvent &top = events[topIdx];
+                if (ev.StartUs >= top.StartUs + top.DurationUs || ev.Depth <= top.Depth)
+                    stack.PopBack();
+                else
+                    break;
+            }
+            if (!stack.IsEmpty())
+            {
+                const size_t parentIdx = stack.Back();
+                outSelfUs[parentIdx] =
+                    outSelfUs[parentIdx] > ev.DurationUs ? (outSelfUs[parentIdx] - ev.DurationUs) : 0;
+            }
+            stack.Add(idx);
+        }
+    }
 }
 
 void ProfilingLayer::RenderCallTreeTable(const ProfileFrameSnapshot &frame)
 {
     if (frame.Events.IsEmpty())
     {
-        TimeGUI::TextDisabled("No CPU scope events in selected frame.");
+        TimeGUI::TextMuted("No CPU scope events in selected frame.");
         return;
     }
 
     float32 frameMs = frame.Counters.FrameTimeMs > 0.001f ? frame.Counters.FrameTimeMs : 1.0f;
 
-    if (TimeGUI::BeginTable("CpuCallTreeTable", 5, 1))
+    TEArray<int64> selfTimesUs;
+    ComputeEventSelfTimesUs(frame.Events, selfTimesUs);
+
+    TimeGUI::BeginRow(12.0f);
+    TimeGUI::TextMuted("Thread / Scope | Category | Inclusive (ms) | Self (ms) | % Frame");
+    TimeGUI::EndRow();
+    TimeGUI::Separator();
+
+    // Group by ThreadId
+    TEArray<uint32> threadIds;
+    for (size_t i = 0; i < frame.Events.Num(); ++i)
     {
-        TimeGUI::TableSetupColumn("Thread / Scope");
-        TimeGUI::TableSetupColumn("Category");
-        TimeGUI::TableSetupColumn("Inclusive (ms)");
-        TimeGUI::TableSetupColumn("Self (ms)");
-        TimeGUI::TableSetupColumn("% Frame");
-        TimeGUI::TableHeadersRow();
-
-        // Group by ThreadId
-        TEArray<uint32> threadIds;
-        for (size_t i = 0; i < frame.Events.Num(); ++i)
+        uint32 tid = frame.Events[i].ThreadId;
+        bool exists = false;
+        for (size_t t = 0; t < threadIds.Num(); ++t)
         {
-            uint32 tid = frame.Events[i].ThreadId;
-            bool exists = false;
-            for (size_t t = 0; t < threadIds.Num(); ++t)
+            if (threadIds[t] == tid)
             {
-                if (threadIds[t] == tid)
-                {
-                    exists = true;
-                    break;
-                }
+                exists = true;
+                break;
             }
-            if (!exists)
-                threadIds.Add(tid);
         }
+        if (!exists)
+            threadIds.Add(tid);
+    }
 
+    if (ScopedPanel tableScroll("##CallTreeScroll", TEVector2(0.0f, 260.0f), false); tableScroll)
+    {
         for (size_t t = 0; t < threadIds.Num(); ++t)
         {
             uint32 tid = threadIds[t];
             const TEString *foundName = m_CachedThreadNames.Find(tid);
-            TEString tName =
-                (foundName && !foundName->IsEmpty()) ? *foundName : ("Thread " + TEString::FromUInt64(TECast<uint64>(tid)));
+            TEString tName = (foundName && !foundName->IsEmpty())
+                                 ? *foundName
+                                 : ("Thread " + TEString::FromUInt64(TECast<uint64>(tid)));
 
-            TimeGUI::TableNextRow();
-            TimeGUI::TableNextColumn();
-            bool open = TimeGUI::TreeNodeEx(tName.c_str(), TimeGUITreeNodeFlags_DefaultOpen);
-            TimeGUI::TableNextColumn();
-            TimeGUI::TextDisabled("Thread");
-            TimeGUI::TableNextColumn();
-            TimeGUI::TextDisabled("-");
-            TimeGUI::TableNextColumn();
-            TimeGUI::TextDisabled("-");
-            TimeGUI::TableNextColumn();
-            TimeGUI::TextDisabled("-");
-
-            if (open)
+            if (TimeGUI::TreeNode(tName, true))
             {
                 for (size_t i = 0; i < frame.Events.Num(); ++i)
                 {
@@ -1356,20 +1532,7 @@ void ProfilingLayer::RenderCallTreeTable(const ProfileFrameSnapshot &frame)
                             continue;
                     }
 
-                    // Compute direct child time on same thread for Self ms
-                    int64 childUs = 0;
-                    int64 evEnd = ev.StartUs + ev.DurationUs;
-                    for (size_t j = 0; j < frame.Events.Num(); ++j)
-                    {
-                        const ProfileEvent &c = frame.Events[j];
-                        if (c.ThreadId == tid && c.Depth == ev.Depth + 1 && c.StartUs >= ev.StartUs &&
-                            c.StartUs + c.DurationUs <= evEnd)
-                        {
-                            childUs += c.DurationUs;
-                        }
-                    }
-                    int64 selfUs = ev.DurationUs > childUs ? (ev.DurationUs - childUs) : 0;
-
+                    const int64 selfUs = selfTimesUs[i];
                     float32 incMs = TECast<float32>(ev.DurationUs) / 1000.0f;
                     float32 selfMs = TECast<float32>(selfUs) / 1000.0f;
                     float32 pct = (incMs / frameMs) * 100.0f;
@@ -1378,23 +1541,17 @@ void ProfilingLayer::RenderCallTreeTable(const ProfileFrameSnapshot &frame)
                     for (uint16 d = 0; d < ev.Depth; ++d)
                         indent += "  ";
 
-                    TimeGUI::TableNextRow();
-                    TimeGUI::TableNextColumn();
-                    TimeGUI::Text("%s%s", indent.c_str(), ev.Name ? ev.Name : "Unnamed");
-                    TimeGUI::TableNextColumn();
-                    TimeGUI::TextColored(GetCategoryColorVec4(ev.Category), "%s",
-                                         ev.Category ? ev.Category : "General");
-                    TimeGUI::TableNextColumn();
-                    TimeGUI::Text("%.3f", incMs);
-                    TimeGUI::TableNextColumn();
-                    TimeGUI::Text("%.3f", selfMs);
-                    TimeGUI::TableNextColumn();
-                    TimeGUI::Text("%.1f%%", pct);
+                    TimeGUI::BeginRow(10.0f);
+                    TimeGUI::Text(indent + (ev.Name ? ev.Name : "Unnamed"));
+                    TimeGUI::TextColored(GetCategoryTEColor(ev.Category), ev.Category ? ev.Category : "General");
+                    TimeGUI::Text(TEString::FromFloat(incMs, 3) + " ms");
+                    TimeGUI::Text(TEString::FromFloat(selfMs, 3) + " ms");
+                    TimeGUI::Text(TEString::FromFloat(pct, 1) + "%");
+                    TimeGUI::EndRow();
                 }
                 TimeGUI::TreePop();
             }
         }
-        TimeGUI::EndTable();
     }
 }
 
@@ -1402,112 +1559,150 @@ void ProfilingLayer::RenderHotspotsTable(const ProfileFrameSnapshot &frame)
 {
     if (frame.Events.IsEmpty())
     {
-        TimeGUI::TextDisabled("No CPU scope events in selected frame.");
+        TimeGUI::TextMuted("No CPU scope events in selected frame.");
         return;
     }
 
     if (TimeGUI::Button(m_SortHotspotsBySelf ? "Sort: Self Time (desc)" : "Sort: Inclusive Time (desc)"))
+    {
         m_SortHotspotsBySelf = !m_SortHotspotsBySelf;
+        TimeGUI::MarkSignalDirty(s_ProfilerSignal);
+    }
 
-    struct HotspotRow
+    const bool hotspotsDirty = (m_CachedHotspotsFrameIdx != frame.FrameIndex) ||
+                               (m_CachedHotspotsBySelf != m_SortHotspotsBySelf) ||
+                               (m_CachedHotspotsFilter != m_ScopeSearchFilter);
+    if (hotspotsDirty)
     {
-        TEString Name;
-        TEString Category;
-        int64 InclusiveUs = 0;
-        int64 SelfUs = 0;
-        uint32 Calls = 0;
-    };
+        TEArray<int64> selfTimesUs;
+        ComputeEventSelfTimesUs(frame.Events, selfTimesUs);
 
-    TEMap<TEString, HotspotRow> map;
-    for (size_t i = 0; i < frame.Events.Num(); ++i)
-    {
-        const ProfileEvent &ev = frame.Events[i];
-        TEString nameStr = ev.Name ? ev.Name : "Unnamed";
-        TEString catStr = ev.Category ? ev.Category : "General";
-
-        if (!m_ScopeSearchFilter.IsEmpty())
+        TEMap<TEString, HotspotRow> map;
+        for (size_t i = 0; i < frame.Events.Num(); ++i)
         {
-            if (!nameStr.Contains(m_ScopeSearchFilter, ESearchCase::IgnoreCase) &&
-                !catStr.Contains(m_ScopeSearchFilter, ESearchCase::IgnoreCase))
-                continue;
-        }
+            const ProfileEvent &ev = frame.Events[i];
+            TEString nameStr = ev.Name ? ev.Name : "Unnamed";
+            TEString catStr = ev.Category ? ev.Category : "General";
 
-        int64 childUs = 0;
-        int64 evEnd = ev.StartUs + ev.DurationUs;
-        for (size_t j = 0; j < frame.Events.Num(); ++j)
-        {
-            const ProfileEvent &c = frame.Events[j];
-            if (c.ThreadId == ev.ThreadId && c.Depth == ev.Depth + 1 && c.StartUs >= ev.StartUs &&
-                c.StartUs + c.DurationUs <= evEnd)
+            if (!m_ScopeSearchFilter.IsEmpty())
             {
-                childUs += c.DurationUs;
+                if (!nameStr.Contains(m_ScopeSearchFilter, ESearchCase::IgnoreCase) &&
+                    !catStr.Contains(m_ScopeSearchFilter, ESearchCase::IgnoreCase))
+                    continue;
             }
-        }
-        int64 selfUs = ev.DurationUs > childUs ? (ev.DurationUs - childUs) : 0;
 
-        TEString key = catStr + "::" + nameStr;
-        HotspotRow &row = map[key];
-        if (row.Name.IsEmpty())
-        {
-            row.Name = nameStr;
-            row.Category = catStr;
+            const int64 selfUs = selfTimesUs[i];
+            TEString key = catStr + "::" + nameStr;
+            HotspotRow &row = map[key];
+            if (row.Name.IsEmpty())
+            {
+                row.Name = nameStr;
+                row.Category = catStr;
+            }
+            row.InclusiveUs += ev.DurationUs;
+            row.SelfUs += selfUs;
+            row.Calls++;
         }
-        row.InclusiveUs += ev.DurationUs;
-        row.SelfUs += selfUs;
-        row.Calls++;
+
+        m_CachedHotspots.Clear();
+        m_CachedHotspots.Reserve(map.Size());
+        for (const auto &pair : map)
+            m_CachedHotspots.Add(pair.second);
+
+        for (size_t i = 1; i < m_CachedHotspots.Num(); ++i)
+        {
+            HotspotRow key = m_CachedHotspots[i];
+            int64 keyVal = m_SortHotspotsBySelf ? key.SelfUs : key.InclusiveUs;
+            size_t j = i;
+            while (j > 0 &&
+                   ((m_SortHotspotsBySelf ? m_CachedHotspots[j - 1].SelfUs : m_CachedHotspots[j - 1].InclusiveUs) <
+                    keyVal))
+            {
+                m_CachedHotspots[j] = m_CachedHotspots[j - 1];
+                --j;
+            }
+            m_CachedHotspots[j] = key;
+        }
+
+        const float32 frameMs = frame.Counters.FrameTimeMs > 0.001f ? frame.Counters.FrameTimeMs : 1.0f;
+        for (size_t i = 0; i < m_CachedHotspots.Num(); ++i)
+        {
+            HotspotRow &r = m_CachedHotspots[i];
+            const float32 incMs = TECast<float32>(r.InclusiveUs) / 1000.0f;
+            const float32 selfMs = TECast<float32>(r.SelfUs) / 1000.0f;
+            const float32 pct = (incMs / frameMs) * 100.0f;
+            r.IncText = TEString::FromFloat(incMs, 3) + " ms";
+            r.SelfText = TEString::FromFloat(selfMs, 3) + " ms";
+            r.PctText = TEString::FromFloat(pct, 1) + "%";
+            r.CallsText = TEString::FromUInt64(TECast<uint64>(r.Calls));
+            r.CatColor = GetCategoryTEColor(r.Category.c_str());
+        }
+
+        m_CachedHotspotsFrameIdx = frame.FrameIndex;
+        m_CachedHotspotsBySelf = m_SortHotspotsBySelf;
+        m_CachedHotspotsFilter = m_ScopeSearchFilter;
     }
 
-    TEArray<HotspotRow> rows;
-    for (const auto &pair : map)
-        rows.Add(pair.second);
+    const TEArray<HotspotRow> &rows = m_CachedHotspots;
 
-    for (size_t i = 1; i < rows.Num(); ++i)
+    TimeGUI::TextMuted("Scope | Category | Inclusive | Self | % Frame | Calls");
+    TimeGUI::Separator();
+    const TEVector4 tableTopRect = TimeGUI::GetItemRect();
+    const float32 tableClipMinY = tableTopRect.y - 24.0f;
+    const float32 tableClipMaxY = tableTopRect.y + 260.0f + 24.0f;
+
+    if (ScopedPanel hotspotsScroll("##HotspotsScroll", TEVector2(0.0f, 260.0f), false); hotspotsScroll)
     {
-        HotspotRow key = rows[i];
-        int64 keyVal = m_SortHotspotsBySelf ? key.SelfUs : key.InclusiveUs;
-        size_t j = i;
-        while (j > 0 && ((m_SortHotspotsBySelf ? rows[j - 1].SelfUs : rows[j - 1].InclusiveUs) < keyVal))
-        {
-            rows[j] = rows[j - 1];
-            --j;
-        }
-        rows[j] = key;
-    }
+        float32 availW = TimeGUI::GetAvailableRegion().x;
+        if (availW < 360.0f)
+            availW = 360.0f;
+        const float32 rowH = 20.0f;
+        const float32 totalH = Max(rowH, TECast<float32>(rows.Num()) * rowH);
+        TimeGUI::InvisibleButton("##HotspotsCanvas", TEVector2(availW, totalH));
+        const TEVector4 rect = TimeGUI::GetItemRect();
+        const float32 clipMinY = tableClipMinY;
+        const float32 clipMaxY = tableClipMaxY;
 
-    float32 frameMs = frame.Counters.FrameTimeMs > 0.001f ? frame.Counters.FrameTimeMs : 1.0f;
+        TimeGUIDrawList dl = TimeGUI::GetDrawList();
+        const float32 colName = rect.x + 4.0f;
+        const float32 colCat = rect.x + availW * 0.44f;
+        const float32 colInc = rect.x + availW * 0.58f;
+        const float32 colSelf = rect.x + availW * 0.72f;
+        const float32 colPct = rect.x + availW * 0.85f;
+        const float32 colCalls = rect.x + availW * 0.93f;
+        const TEColor stripeCol(0.10f, 0.11f, 0.14f, 0.55f);
+        const TEColor textCol(0.88f, 0.90f, 0.94f, 1.0f);
+        const TEColor dimCol(0.68f, 0.72f, 0.78f, 1.0f);
 
-    if (TimeGUI::BeginTable("CpuHotspotsTable", 6, 1))
-    {
-        TimeGUI::TableSetupColumn("Scope");
-        TimeGUI::TableSetupColumn("Category");
-        TimeGUI::TableSetupColumn("Inclusive (ms)");
-        TimeGUI::TableSetupColumn("Self (ms)");
-        TimeGUI::TableSetupColumn("% Frame");
-        TimeGUI::TableSetupColumn("Calls");
-        TimeGUI::TableHeadersRow();
-
+        // Pass 1: Alternating row backgrounds (visible rows only)
         for (size_t i = 0; i < rows.Num(); ++i)
         {
-            const HotspotRow &r = rows[i];
-            float32 incMs = TECast<float32>(r.InclusiveUs) / 1000.0f;
-            float32 selfMs = TECast<float32>(r.SelfUs) / 1000.0f;
-            float32 pct = (incMs / frameMs) * 100.0f;
-
-            TimeGUI::TableNextRow();
-            TimeGUI::TableNextColumn();
-            TimeGUI::Text("%s", r.Name.c_str());
-            TimeGUI::TableNextColumn();
-            TimeGUI::TextColored(GetCategoryColorVec4(r.Category.c_str()), "%s", r.Category.c_str());
-            TimeGUI::TableNextColumn();
-            TimeGUI::Text("%.3f", incMs);
-            TimeGUI::TableNextColumn();
-            TimeGUI::Text("%.3f", selfMs);
-            TimeGUI::TableNextColumn();
-            TimeGUI::Text("%.1f%%", pct);
-            TimeGUI::TableNextColumn();
-            TimeGUI::Text("%u", r.Calls);
+            const float32 y0 = rect.y + TECast<float32>(i) * rowH;
+            if (y0 + rowH < clipMinY)
+                continue;
+            if (y0 > clipMaxY)
+                break;
+            if ((i & 1u) != 0u)
+                dl.AddRectFilled(TEVector2(rect.x, y0), TEVector2(rect.x + availW, y0 + rowH), stripeCol);
         }
-        TimeGUI::EndTable();
+
+        // Pass 2: Pre-formatted column text (single batched text command, visible rows only)
+        for (size_t i = 0; i < rows.Num(); ++i)
+        {
+            const float32 y0 = rect.y + TECast<float32>(i) * rowH;
+            if (y0 + rowH < clipMinY)
+                continue;
+            if (y0 > clipMaxY)
+                break;
+            const HotspotRow &r = rows[i];
+            const float32 ty = y0 + 2.0f;
+            dl.AddText(TEVector2(colName, ty), r.Name, textCol);
+            dl.AddText(TEVector2(colCat, ty), r.Category, r.CatColor);
+            dl.AddText(TEVector2(colInc, ty), r.IncText, textCol);
+            dl.AddText(TEVector2(colSelf, ty), r.SelfText, dimCol);
+            dl.AddText(TEVector2(colPct, ty), r.PctText, dimCol);
+            dl.AddText(TEVector2(colCalls, ty), r.CallsText, dimCol);
+        }
     }
 }
 
@@ -1518,30 +1713,35 @@ void ProfilingLayer::RenderSystemInfo(const FrameStatsSummary &stats, const Prof
     const float32 physicsMs = selectedFrame ? selectedFrame->Counters.PhysicsTimeMs : m_CurrentMetrics.physicsTime;
     const float32 uiMs = selectedFrame ? selectedFrame->Counters.UITimeMs : m_CurrentMetrics.uiTime;
 
-    TimeGUI::Text("FPS: ");
-    TimeGUI::SameLine();
-    TimeGUI::TextColored(m_FPSColor, "%.1f", stats.AvgFps);
-    TimeGUI::SameLine();
-    TimeGUI::TextDisabled("(1%% Low: %.1f)", stats.OnePctLowFps);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::Text("FPS:");
+    TimeGUI::TextColored(Vec4ToColor(m_FPSColor), TEString::FromFloat(stats.AvgFps, 1));
+    TimeGUI::TextMuted("(1% Low: " + TEString::FromFloat(stats.OnePctLowFps, 1) + ")");
+    TimeGUI::EndRow();
 
-    TimeGUI::Text("Frame Time: ");
-    TimeGUI::SameLine();
-    TimeGUI::TextColored(GetColorForValue(stats.AvgMs, 16.67f, 33.33f), "%.2f ms", stats.AvgMs);
-    TimeGUI::SameLine();
-    TimeGUI::TextDisabled("(Min: %.2f | Max: %.2f | P95: %.2f | P99: %.2f)", stats.MinMs, stats.MaxMs, stats.P95Ms,
-                         stats.P99Ms);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::Text("Frame Time:");
+    TimeGUI::TextColored(Vec4ToColor(GetColorForValue(stats.AvgMs, 16.67f, 33.33f)),
+                         TEString::FromFloat(stats.AvgMs, 2) + " ms");
+    TimeGUI::TextMuted("(Min: " + TEString::FromFloat(stats.MinMs, 2) + " | Max: " + TEString::FromFloat(stats.MaxMs, 2) +
+                       " | P95: " + TEString::FromFloat(stats.P95Ms, 2) + " | P99: " +
+                       TEString::FromFloat(stats.P99Ms, 2) + ")");
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
 
-    TimeGUI::Text("CPU Usage: ");
-    TimeGUI::SameLine();
-    TimeGUI::TextColored(GetColorForValue(m_CurrentMetrics.cpuUsage, 70.0f, 90.0f), "%.1f%%", m_CurrentMetrics.cpuUsage);
-    TimeGUI::SameLine();
-    TimeGUI::TextDisabled("(%.1f%% avg)", GetAverageCPUUsage());
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::Text("CPU Usage:");
+    TimeGUI::TextColored(Vec4ToColor(GetColorForValue(m_CurrentMetrics.cpuUsage, 70.0f, 90.0f)),
+                         TEString::FromFloat(m_CurrentMetrics.cpuUsage, 1) + "%");
+    TimeGUI::TextMuted("(" + TEString::FromFloat(GetAverageCPUUsage(), 1) + "% avg)");
+    TimeGUI::EndRow();
 
-    TimeGUI::Text("System RAM: ");
-    TimeGUI::SameLine();
-    TimeGUI::TextColored(GetColorForValue(m_CurrentMetrics.ramUsage, 70.0f, 90.0f), "%.1f%%", m_CurrentMetrics.ramUsage);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::Text("System RAM:");
+    TimeGUI::TextColored(Vec4ToColor(GetColorForValue(m_CurrentMetrics.ramUsage, 70.0f, 90.0f)),
+                         TEString::FromFloat(m_CurrentMetrics.ramUsage, 1) + "%");
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
 
@@ -1552,16 +1752,20 @@ void ProfilingLayer::RenderSystemInfo(const FrameStatsSummary &stats, const Prof
     float32 uiPct = sumTime > 0.001f ? uiMs / sumTime : 0.0f;
 
     TimeGUI::Text("Frame Timing Breakdown");
-    TEVector2 barPos = TimeGUI::GetCursorScreenPos();
-    float32 width = TimeGUI::GetContentRegionAvail().x;
+    float32 width = TimeGUI::GetAvailableRegion().x;
+    if (width < 40.0f)
+        width = 40.0f;
     const float32 height = 22.0f;
-    TimeGUI::TimeGUIDrawList drawList = TimeGUI::GetWindowDrawList();
+    TimeGUI::InvisibleButton("##TimingBreakdownBar", TEVector2(width, height));
+    TEVector4 barRect = TimeGUI::GetItemRect();
+    TEVector2 barPos(barRect.x, barRect.y);
+    TimeGUIDrawList drawList = TimeGUI::GetDrawList();
 
-    drawList.AddRectFilled(barPos, TEVector2(barPos.x + width, barPos.y + height), TIMEGUI_COL32(30, 30, 30, 255));
+    drawList.AddRectFilled(barPos, TEVector2(barPos.x + width, barPos.y + height), TEColor(0.12f, 0.12f, 0.12f, 1.0f));
     float32 cx = barPos.x;
     if (sumTime > 0.001f)
     {
-        auto seg = [&](float32 pct, uint32_t col)
+        auto seg = [&](float32 pct, const TEColor &col)
         {
             float32 w = width * pct;
             if (w > 0.0f)
@@ -1570,44 +1774,49 @@ void ProfilingLayer::RenderSystemInfo(const FrameStatsSummary &stats, const Prof
                 cx += w;
             }
         };
-        seg(gamePct, TIMEGUI_COL32(50, 205, 50, 255));
-        seg(renderPct, TIMEGUI_COL32(30, 144, 255, 255));
-        seg(physicsPct, TIMEGUI_COL32(255, 127, 80, 255));
-        seg(uiPct, TIMEGUI_COL32(255, 215, 0, 255));
+        seg(gamePct, TEColor(0.20f, 0.80f, 0.20f, 1.0f));
+        seg(renderPct, TEColor(0.12f, 0.56f, 1.0f, 1.0f));
+        seg(physicsPct, TEColor(1.0f, 0.50f, 0.31f, 1.0f));
+        seg(uiPct, TEColor(1.0f, 0.84f, 0.0f, 1.0f));
     }
-    drawList.AddRect(barPos, TEVector2(barPos.x + width, barPos.y + height), TIMEGUI_COL32(100, 100, 100, 255));
-    TimeGUI::SetCursorScreenPos(TEVector2(barPos.x, barPos.y + height + 8.0f));
+    drawList.AddRect(barPos, TEVector2(barPos.x + width, barPos.y + height), TEColor(0.39f, 0.39f, 0.39f, 1.0f));
+    TimeGUI::Spacer(4.0f);
 
-    TimeGUI::TextColored(TEVector4(0.2f, 0.8f, 0.2f, 1.0f), "Game Update:  ");
-    TimeGUI::SameLine();
-    TimeGUI::Text("%.2f ms (%.1f%%)", gameMs, gamePct * 100.0f);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::TextColored(TEColor(0.2f, 0.8f, 0.2f, 1.0f), "Game Update:  ");
+    TimeGUI::Text(TEString::FromFloat(gameMs, 2) + " ms (" + TEString::FromFloat(gamePct * 100.0f, 1) + "%)");
+    TimeGUI::EndRow();
 
-    TimeGUI::TextColored(TEVector4(0.12f, 0.56f, 1.0f, 1.0f), "Render Flush: ");
-    TimeGUI::SameLine();
-    TimeGUI::Text("%.2f ms (%.1f%%)", renderMs, renderPct * 100.0f);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::TextColored(TEColor(0.12f, 0.56f, 1.0f, 1.0f), "Render Flush: ");
+    TimeGUI::Text(TEString::FromFloat(renderMs, 2) + " ms (" + TEString::FromFloat(renderPct * 100.0f, 1) + "%)");
+    TimeGUI::EndRow();
 
-    TimeGUI::TextColored(TEVector4(1.0f, 0.5f, 0.31f, 1.0f), "Physics Step: ");
-    TimeGUI::SameLine();
-    TimeGUI::Text("%.2f ms (%.1f%%)", physicsMs, physicsPct * 100.0f);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::TextColored(TEColor(1.0f, 0.5f, 0.31f, 1.0f), "Physics Step: ");
+    TimeGUI::Text(TEString::FromFloat(physicsMs, 2) + " ms (" + TEString::FromFloat(physicsPct * 100.0f, 1) + "%)");
+    TimeGUI::EndRow();
 
-    TimeGUI::TextColored(TEVector4(1.0f, 0.84f, 0.0f, 1.0f), "UI Render:    ");
-    TimeGUI::SameLine();
-    TimeGUI::Text("%.2f ms (%.1f%%)", uiMs, uiPct * 100.0f);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::TextColored(TEColor(1.0f, 0.84f, 0.0f, 1.0f), "UI Render:    ");
+    TimeGUI::Text(TEString::FromFloat(uiMs, 2) + " ms (" + TEString::FromFloat(uiPct * 100.0f, 1) + "%)");
+    TimeGUI::EndRow();
 
     if (Instrumentor::Get().IsGpuProfilingAvailable())
     {
         const float32 gpuMs = selectedFrame ? selectedFrame->Counters.GpuTimeMs : 0.0f;
-        TimeGUI::TextColored(TEVector4(0.18f, 0.84f, 0.92f, 1.0f), "GPU Hardware: ");
-        TimeGUI::SameLine();
-        TimeGUI::Text("%.2f ms", gpuMs);
+        TimeGUI::BeginRow(6.0f);
+        TimeGUI::TextColored(TEColor(0.18f, 0.84f, 0.92f, 1.0f), "GPU Hardware: ");
+        TimeGUI::Text(TEString::FromFloat(gpuMs, 2) + " ms");
+        TimeGUI::EndRow();
     }
 
     TimeGUI::Separator();
     if (m_ShowSystemInfo)
     {
-        TimeGUI::Text("CPU: %s (%u cores)", m_CPUName.c_str(), m_CPUCores);
-        TimeGUI::Text("GPU: %s", m_GPUName.c_str());
-        TimeGUI::Text("RAM: %s", FormatBytes(TECast<uint64_t>(m_RAMTotal) * 1024ull * 1024ull).c_str());
+        TimeGUI::Text("CPU: " + m_CPUName + " (" + TEString::FromUInt64(TECast<uint64>(m_CPUCores)) + " cores)");
+        TimeGUI::Text("GPU: " + m_GPUName);
+        TimeGUI::Text("RAM: " + FormatBytes(TECast<uint64_t>(m_RAMTotal) * 1024ull * 1024ull));
     }
 }
 
@@ -1622,88 +1831,83 @@ void ProfilingLayer::RenderRenderingInfo(const ProfileFrameSnapshot *selectedFra
     const float32 cpuMs = selectedFrame ? selectedFrame->Counters.FrameTimeMs : m_CurrentMetrics.frameTime;
     const bool gpuAvailable = Instrumentor::Get().IsGpuProfilingAvailable();
 
-    TimeGUI::Text("GPU Hardware Frame Time: ");
-    TimeGUI::SameLine();
+    TimeGUI::BeginRow(8.0f);
+    TimeGUI::Text("GPU Hardware Frame Time:");
     if (gpuAvailable)
     {
-        TimeGUI::TextColored(GetColorForValue(gpuMs, 12.0f, 16.67f), "%.2f ms", gpuMs);
-        TimeGUI::SameLine(0, 12.0f);
+        TimeGUI::TextColored(Vec4ToColor(GetColorForValue(gpuMs, 12.0f, 16.67f)), TEString::FromFloat(gpuMs, 2) + " ms");
         if (gpuMs > 0.5f && gpuMs >= cpuMs * 0.88f)
-            TimeGUI::TextColored(TEVector4(1.0f, 0.55f, 0.22f, 1.0f), "[GPU Bound]");
+            TimeGUI::TextColored(TEColor(1.0f, 0.55f, 0.22f, 1.0f), "[GPU Bound]");
         else if (cpuMs > 0.5f && cpuMs > gpuMs * 1.15f)
-            TimeGUI::TextColored(TEVector4(0.32f, 0.68f, 1.0f, 1.0f), "[CPU Bound]");
+            TimeGUI::TextColored(TEColor(0.32f, 0.68f, 1.0f, 1.0f), "[CPU Bound]");
         else
-            TimeGUI::TextColored(TEVector4(0.28f, 0.86f, 0.45f, 1.0f), "[Balanced]");
+            TimeGUI::TextColored(TEColor(0.28f, 0.86f, 0.45f, 1.0f), "[Balanced]");
     }
     else
     {
-        TimeGUI::TextDisabled("Unavailable on current backend / headless context");
+        TimeGUI::TextMuted("Unavailable on current backend / headless context");
     }
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
 
-    TimeGUI::Text("Draw Calls: ");
-    TimeGUI::SameLine();
-    TimeGUI::TextColored(m_FPSColor, "%u", drawCalls);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::Text("Draw Calls:");
+    TimeGUI::TextColored(Vec4ToColor(m_FPSColor), TEString::FromUInt64(TECast<uint64>(drawCalls)));
+    TimeGUI::EndRow();
 
-    TimeGUI::Text("Triangles: ");
-    TimeGUI::SameLine();
-    TimeGUI::TextColored(m_FPSColor, "%u", triangles);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::Text("Triangles:");
+    TimeGUI::TextColored(Vec4ToColor(m_FPSColor), TEString::FromUInt64(TECast<uint64>(triangles)));
+    TimeGUI::EndRow();
 
-    TimeGUI::Text("Vertices: ");
-    TimeGUI::SameLine();
-    TimeGUI::TextColored(m_FPSColor, "%u", vertices);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::Text("Vertices:");
+    TimeGUI::TextColored(Vec4ToColor(m_FPSColor), TEString::FromUInt64(TECast<uint64>(vertices)));
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
 
-    TimeGUI::Text("Textures: ");
-    TimeGUI::SameLine();
-    TimeGUI::TextColored(m_CPUColor, "%u", textures);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::Text("Textures:");
+    TimeGUI::TextColored(Vec4ToColor(m_CPUColor), TEString::FromUInt64(TECast<uint64>(textures)));
+    TimeGUI::EndRow();
 
-    TimeGUI::Text("Shaders: ");
-    TimeGUI::SameLine();
-    TimeGUI::TextColored(m_CPUColor, "%u", shaders);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::Text("Shaders:");
+    TimeGUI::TextColored(Vec4ToColor(m_CPUColor), TEString::FromUInt64(TECast<uint64>(shaders)));
+    TimeGUI::EndRow();
 
     if (selectedFrame && !selectedFrame->GpuScopes.IsEmpty())
     {
         TimeGUI::Separator();
         TimeGUI::Text("GPU Passes (Hardware Timestamps)");
         float32 denomMs = gpuMs > 0.001f ? gpuMs : 1.0f;
-        if (TimeGUI::BeginTable("GpuPassesTable", 4, 1))
-        {
-            TimeGUI::TableSetupColumn("GPU Pass");
-            TimeGUI::TableSetupColumn("Duration (ms)");
-            TimeGUI::TableSetupColumn("% GPU Frame");
-            TimeGUI::TableSetupColumn("Depth");
-            TimeGUI::TableHeadersRow();
+        TimeGUI::TextMuted("GPU Pass | Duration (ms) | % GPU Frame | Depth");
+        TimeGUI::Separator();
 
-            for (size_t g = 0; g < selectedFrame->GpuScopes.Num(); ++g)
-            {
-                const ProfileGpuScope &gs = selectedFrame->GpuScopes[g];
-                float32 pct = (gs.DurationMs / denomMs) * 100.0f;
-                TimeGUI::TableNextRow();
-                TimeGUI::TableNextColumn();
-                TimeGUI::TextColored(TEVector4(0.22f, 0.85f, 0.94f, 1.0f), "%s", gs.Name ? gs.Name : "GpuPass");
-                TimeGUI::TableNextColumn();
-                TimeGUI::Text("%.3f", gs.DurationMs);
-                TimeGUI::TableNextColumn();
-                TimeGUI::Text("%.1f%%", pct);
-                TimeGUI::TableNextColumn();
-                TimeGUI::Text("%u", TECast<uint32>(gs.Depth));
-            }
-            TimeGUI::EndTable();
+        for (size_t g = 0; g < selectedFrame->GpuScopes.Num(); ++g)
+        {
+            const ProfileGpuScope &gs = selectedFrame->GpuScopes[g];
+            float32 pct = (gs.DurationMs / denomMs) * 100.0f;
+            TimeGUI::BeginRow(10.0f);
+            TimeGUI::TextColored(TEColor(0.22f, 0.85f, 0.94f, 1.0f), gs.Name ? gs.Name : "GpuPass");
+            TimeGUI::Text(TEString::FromFloat(gs.DurationMs, 3) + " ms");
+            TimeGUI::Text(TEString::FromFloat(pct, 1) + "%");
+            TimeGUI::Text(TEString::FromUInt64(TECast<uint64>(gs.Depth)));
+            TimeGUI::EndRow();
         }
     }
 
     TimeGUI::Separator();
     if (m_ShowGraphs)
     {
-        if (gpuAvailable && !m_CachedFrames.IsEmpty())
+        if (gpuAvailable && !m_CachedSummaries.IsEmpty())
         {
             TEArray<float> gpuHistory;
-            gpuHistory.Reserve(m_CachedFrames.Num());
-            for (size_t i = 0; i < m_CachedFrames.Num(); ++i)
-                gpuHistory.Add(m_CachedFrames[i].Counters.GpuTimeMs);
+            gpuHistory.Reserve(m_CachedSummaries.Num());
+            for (size_t i = 0; i < m_CachedSummaries.Num(); ++i)
+                gpuHistory.Add(m_CachedSummaries[i].Counters.GpuTimeMs);
             RenderGraph("GPU Frame Time (ms)", gpuHistory, TEVector4(0.18f, 0.84f, 0.92f, 1.0f), 0.0f, 33.33f);
         }
         if (!m_DrawCallHistory.IsEmpty())
@@ -1725,97 +1929,78 @@ void ProfilingLayer::RenderMemoryInfo()
 
     if (memTags.IsEmpty())
     {
-        TimeGUI::TextDisabled("No TE_PROFILE_MEMORY tags recorded yet.");
+        TimeGUI::TextMuted("No TE_PROFILE_MEMORY tags recorded yet.");
     }
-    else if (TimeGUI::BeginTable("TaggedMemoryTable", 4, 1))
+    else
     {
-        TimeGUI::TableSetupColumn("Tag");
-        TimeGUI::TableSetupColumn("Active");
-        TimeGUI::TableSetupColumn("Peak");
-        TimeGUI::TableSetupColumn("Allocs");
-        TimeGUI::TableHeadersRow();
-
+        TimeGUI::TextMuted("Tag | Active | Peak | Allocs");
+        TimeGUI::Separator();
         for (size_t i = 0; i < memTags.Num(); ++i)
         {
             const ProfileMemoryTag &t = memTags[i];
-            TimeGUI::TableNextRow();
-            TimeGUI::TableNextColumn();
-            TimeGUI::Text("%s", t.Tag.c_str());
-            TimeGUI::TableNextColumn();
-            TimeGUI::Text("%s", FormatBytes(TECast<uint64_t>(t.ActiveBytes > 0 ? t.ActiveBytes : 0)).c_str());
-            TimeGUI::TableNextColumn();
-            TimeGUI::Text("%s", FormatBytes(TECast<uint64_t>(t.PeakBytes > 0 ? t.PeakBytes : 0)).c_str());
-            TimeGUI::TableNextColumn();
-            TimeGUI::Text("%u", t.AllocCount);
+            TimeGUI::BeginRow(10.0f);
+            TimeGUI::Text(t.Tag);
+            TimeGUI::Text(FormatBytes(TECast<uint64_t>(t.ActiveBytes > 0 ? t.ActiveBytes : 0)));
+            TimeGUI::Text(FormatBytes(TECast<uint64_t>(t.PeakBytes > 0 ? t.PeakBytes : 0)));
+            TimeGUI::Text(TEString::FromUInt64(TECast<uint64>(t.AllocCount)));
+            TimeGUI::EndRow();
         }
-        TimeGUI::EndTable();
     }
 
     TimeGUI::Separator();
     TimeGUI::Text("Process & Tracked Class Allocations");
-    if (TimeGUI::BeginTable("ClassAllocationsTable", 3, 1))
+    TimeGUI::TextMuted("Metric / Class | Count | Size");
+    TimeGUI::Separator();
+    for (const auto &pair : m_ClassAllocations)
     {
-        TimeGUI::TableSetupColumn("Metric / Class");
-        TimeGUI::TableSetupColumn("Count");
-        TimeGUI::TableSetupColumn("Size");
-        TimeGUI::TableHeadersRow();
-
-        for (const auto &pair : m_ClassAllocations)
-        {
-            TimeGUI::TableNextRow();
-            TimeGUI::TableNextColumn();
-            TimeGUI::Text("%s", pair.first.c_str());
-            TimeGUI::TableNextColumn();
-            TimeGUI::Text("%u", TECast<uint32_t>(pair.second.count));
-            TimeGUI::TableNextColumn();
-            TimeGUI::Text("%s", FormatBytes(TECast<uint64_t>(pair.second.sizeBytes)).c_str());
-        }
-        TimeGUI::EndTable();
+        TimeGUI::BeginRow(10.0f);
+        TimeGUI::Text(pair.first);
+        TimeGUI::Text(TEString::FromUInt64(TECast<uint64>(pair.second.count)));
+        TimeGUI::Text(FormatBytes(TECast<uint64_t>(pair.second.sizeBytes)));
+        TimeGUI::EndRow();
     }
 }
 
 void ProfilingLayer::RenderSubsystemsTab(const ProfileFrameSnapshot *selectedFrame)
 {
     TimeGUI::Text("ECS & Scene");
-    TimeGUI::Text("  Active Entities: %u", selectedFrame ? selectedFrame->Counters.ActiveEntities : 0u);
+    TimeGUI::Text("  Active Entities: " +
+                  TEString::FromUInt64(TECast<uint64>(selectedFrame ? selectedFrame->Counters.ActiveEntities : 0u)));
 
     TimeGUI::Separator();
     TimeGUI::Text("Timeline Markers (profile mark <label>)");
     bool anyMarkers = false;
-    for (size_t i = 0; i < m_CachedFrames.Num(); ++i)
+    for (size_t i = 0; i < m_CachedSummaries.Num(); ++i)
     {
-        const ProfileFrameSnapshot &f = m_CachedFrames[i];
-        for (size_t m = 0; m < f.Markers.Num(); ++m)
+        const ProfileFrameSummary &f = m_CachedSummaries[i];
+        if (f.MarkerCount > 0u && !f.FirstMarkerLabel.IsEmpty())
         {
             anyMarkers = true;
-            TimeGUI::TextColored(TEVector4(0.25f, 0.90f, 1.0f, 1.0f), "  [Frame #%llu] %s",
-                                 TECast<unsigned long long>(f.FrameIndex), f.Markers[m].Label.c_str());
+            TimeGUI::TextColored(TEColor(0.25f, 0.90f, 1.0f, 1.0f),
+                                 "  [Frame #" + TEString::FromUInt64(f.FrameIndex) + "] " + f.FirstMarkerLabel);
         }
     }
     if (!anyMarkers)
-        TimeGUI::TextDisabled("  No markers in ring buffer. Run 'profile mark <label>' in Terminal Shell.");
+        TimeGUI::TextMuted("  No markers in ring buffer. Run 'profile mark <label>' in Terminal Shell.");
 
     TimeGUI::Separator();
     TimeGUI::Text("Network & Rollback Telemetry");
     NetworkTelemetrySummary net = Instrumentor::Get().GetNetworkSummaryCopy();
-    TimeGUI::Text("  Total Bytes Sent     : %s", FormatBytes(TECast<uint64_t>(net.TotalBytesSent)).c_str());
-    TimeGUI::Text("  Total Bytes Received : %s", FormatBytes(TECast<uint64_t>(net.TotalBytesReceived)).c_str());
-    TimeGUI::Text("  Total Rollbacks      : %llu", TECast<unsigned long long>(net.TotalRollbacks));
+    TimeGUI::Text("  Total Bytes Sent     : " + FormatBytes(TECast<uint64_t>(net.TotalBytesSent)));
+    TimeGUI::Text("  Total Bytes Received : " + FormatBytes(TECast<uint64_t>(net.TotalBytesReceived)));
+    TimeGUI::Text("  Total Rollbacks      : " + TEString::FromUInt64(net.TotalRollbacks));
 
-    if (!net.RpcStats.IsEmpty() && TimeGUI::BeginTable("RpcTelemetryTable", 2, 1))
+    if (!net.RpcStats.IsEmpty())
     {
-        TimeGUI::TableSetupColumn("RPC Name");
-        TimeGUI::TableSetupColumn("Payload Bytes");
-        TimeGUI::TableHeadersRow();
+        TimeGUI::TextMuted("RPC Name | Payload Bytes");
+        TimeGUI::Separator();
         for (const auto &pair : net.RpcStats)
         {
-            TimeGUI::TableNextRow();
-            TimeGUI::TableNextColumn();
-            TimeGUI::Text("%s", pair.first.c_str());
-            TimeGUI::TableNextColumn();
-            TimeGUI::Text("%s", FormatBytes(TECast<uint64_t>(pair.second)).c_str());
+            TimeGUI::BeginRow(10.0f);
+            TimeGUI::Text(pair.first);
+            TimeGUI::Text(FormatBytes(TECast<uint64_t>(pair.second)));
+            TimeGUI::EndRow();
         }
-        TimeGUI::EndTable();
     }
 }
 
@@ -1831,7 +2016,7 @@ void ProfilingLayer::RenderPerformanceGraphs()
     RenderGraph("RAM Usage (%)", m_RAMHistory, m_RAMColor, 0.0f, 100.0f);
 }
 
-void ProfilingLayer::RenderGraph(const TEString &title, const TEArray<float> &data, const TEVector4 &color,
+void ProfilingLayer::RenderGraph(const TEString &title, const TEArray<float> &data, const TEColor &color,
                                  float minValue, float maxValue)
 {
     if (data.IsEmpty())
@@ -1851,35 +2036,39 @@ void ProfilingLayer::RenderGraph(const TEString &title, const TEArray<float> &da
     }
     float32 avgVal = TECast<float32>(sumVal / TECast<float64>(data.Num()));
 
-    TimeGUI::TextColored(color, "%s: ", title.c_str());
-    TimeGUI::SameLine();
-    TimeGUI::TextColored(TEColor(0.95f, 0.96f, 0.98f, 1.0f), "%.1f", currentVal);
-    TimeGUI::SameLine();
-    TimeGUI::TextDisabled("(Avg: %.1f | Min: %.1f | Max: %.1f)", avgVal, minVal, maxVal);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::TextColored(color, title + ":");
+    TimeGUI::TextColored(TEColor(0.95f, 0.96f, 0.98f, 1.0f), TEString::FromFloat(currentVal, 1));
+    TimeGUI::TextMuted("(Avg: " + TEString::FromFloat(avgVal, 1) + " | Min: " + TEString::FromFloat(minVal, 1) +
+                       " | Max: " + TEString::FromFloat(maxVal, 1) + ")");
+    TimeGUI::EndRow();
 
-    TEVector2 graphPos = TimeGUI::GetCursorScreenPos();
-    TEVector2 graphSize = TEVector2(TimeGUI::GetContentRegionAvail().x, 56.0f);
-    TimeGUI::TimeGUIDrawList drawList = TimeGUI::GetWindowDrawList();
+    float32 availW = TimeGUI::GetAvailableRegion().x;
+    if (availW < 40.0f)
+        availW = 40.0f;
+    TEVector2 graphSize(availW, 56.0f);
+    TimeGUI::InvisibleButton("##Graph_" + title, graphSize);
+    TEVector4 rect = TimeGUI::GetItemRect();
+    TEVector2 graphPos(rect.x, rect.y);
+    TimeGUIDrawList drawList = TimeGUI::GetDrawList();
     DrawLineGraph(drawList, graphPos, graphSize, data, color, minValue, maxValue, title);
-
-    TimeGUI::SetCursorScreenPos(TEVector2(graphPos.x, graphPos.y + graphSize.y + 6.0f));
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(4.0f);
 }
 
-void ProfilingLayer::DrawLineGraph(TimeGUI::TimeGUIDrawList drawList, const TEVector2 &pos, const TEVector2 &size,
-                                   const TEArray<float> &data, const TEVector4 &color, float minValue, float maxValue,
+void ProfilingLayer::DrawLineGraph(const TimeGUIDrawList &drawList, const TEVector2 &pos, const TEVector2 &size,
+                                   const TEArray<float> &data, const TEColor &color, float minValue, float maxValue,
                                    const TEString &label)
 {
     (void)label;
     if (data.IsEmpty())
         return;
 
-    drawList.AddRectFilled(pos, TEVector2(pos.x + size.x, pos.y + size.y), TIMEGUI_COL32(18, 20, 24, 255), 4.0f);
+    drawList.AddRectFilled(pos, TEVector2(pos.x + size.x, pos.y + size.y), TEColor(0.07f, 0.08f, 0.09f, 1.0f), 4.0f);
 
     for (int i = 0; i <= 4; i++)
     {
         float y = pos.y + (size.y * i / 4.0f);
-        drawList.AddLine(TEVector2(pos.x, y), TEVector2(pos.x + size.x, y), TIMEGUI_COL32(40, 44, 52, 200));
+        drawList.AddLine(TEVector2(pos.x, y), TEVector2(pos.x + size.x, y), TEColor(0.16f, 0.17f, 0.20f, 0.78f));
     }
 
     if (data.Num() > 1)
@@ -1888,10 +2077,8 @@ void ProfilingLayer::DrawLineGraph(TimeGUI::TimeGUIDrawList drawList, const TEVe
         if (range <= 0.0f)
             range = 1.0f;
 
-        uint32_t fillCol = TIMEGUI_COL32(TECast<int>(color.x * 255), TECast<int>(color.y * 255),
-                                         TECast<int>(color.z * 255), TECast<int>(color.w * 45));
-        uint32_t lineCol = TIMEGUI_COL32(TECast<int>(color.x * 255), TECast<int>(color.y * 255),
-                                         TECast<int>(color.z * 255), TECast<int>(color.w * 255));
+        TEColor fillCol(color.r, color.g, color.b, color.a * 0.18f);
+        TEColor lineCol(color.r, color.g, color.b, color.a);
 
         for (size_t i = 1; i < data.Num(); i++)
         {
@@ -1907,12 +2094,13 @@ void ProfilingLayer::DrawLineGraph(TimeGUI::TimeGUIDrawList drawList, const TEVe
             TEVector2 p2(x2, y2);
             TEVector2 p3(x2, pos.y + size.y);
             TEVector2 p4(x1, pos.y + size.y);
-            drawList.AddQuadFilled(p1, p2, p3, p4, fillCol);
+            drawList.AddTriangleFilled(p1, p2, p3, fillCol);
+            drawList.AddTriangleFilled(p1, p3, p4, fillCol);
             drawList.AddLine(p1, p2, lineCol, 2.0f);
         }
     }
 
-    drawList.AddRect(pos, TEVector2(pos.x + size.x, pos.y + size.y), TIMEGUI_COL32(60, 66, 78, 200), 4.0f);
+    drawList.AddRect(pos, TEVector2(pos.x + size.x, pos.y + size.y), TEColor(0.24f, 0.26f, 0.31f, 0.78f), 4.0f);
 }
 
 TEString ProfilingLayer::FormatBytes(uint64_t bytes)
@@ -1928,7 +2116,7 @@ TEString ProfilingLayer::FormatBytes(uint64_t bytes)
     return TEString::FromDouble(size, 1) + " " + units[unitIndex];
 }
 
-TEVector4 ProfilingLayer::GetColorForValue(float value, float warningThreshold, float criticalThreshold)
+TEColor ProfilingLayer::GetColorForValue(float value, float warningThreshold, float criticalThreshold)
 {
     if (value >= criticalThreshold)
         return m_CriticalColor;
@@ -1937,4 +2125,49 @@ TEVector4 ProfilingLayer::GetColorForValue(float value, float warningThreshold, 
     return m_FPSColor;
 }
 
-TE_REGISTER_EDITOR_PANEL(ProfilingLayer);
+static EditorPanelComponent BuildProfilingPanelDesc()
+{
+    auto panel = CreateRef<ProfilingLayer>();
+    EditorPanelComponent desc;
+    desc.PanelId = panel->GetID();
+    desc.Title = panel->GetTitle();
+    desc.DefaultDockSlot = panel->GetDefaultDockLocation();
+    desc.DefaultDockPriority = 100;
+    desc.DefaultOpen = panel->IsDefaultOpen();
+    desc.Open = panel->IsVisible();
+    desc.MenuExposed = panel->IsWindowMenuExposed();
+    desc.ManagesOwnWindow = true;
+    desc.OnAttachFn = [panel]() { panel->OnAttach(); };
+    desc.DrawWithEditorFn = [panel](TERef<EditorLayer> ed) { panel->OnTimeGUIRender(ed); };
+    desc.IsOpenFn = [panel]() { return panel->IsVisible(); };
+    desc.SetOpenFn = [panel](bool open) { panel->SetVisible(open); };
+    desc.EnumerateSubStatesFn = []() -> TEArray<TEString>
+    {
+        TEArray<TEString> tabs;
+        tabs.Add("CPUProfiler");
+        tabs.Add("Overview");
+        tabs.Add("Rendering");
+        tabs.Add("Memory");
+        tabs.Add("Subsystems");
+        tabs.Add("Graphs");
+        return tabs;
+    };
+    desc.SetSubStateFn = [](const TEString &subState) -> bool
+    {
+        const char *kNames[6] = {"CPUProfiler", "Overview", "Rendering", "Memory", "Subsystems", "Graphs"};
+        for (int32_t i = 0; i < 6; ++i)
+        {
+            if (subState.Equals(kNames[i], ESearchCase::IgnoreCase))
+            {
+                TimeGUI::SetTabBarActiveIndex("PerformanceTabs", i);
+                if (s_ProfilerSignal != 0)
+                    TimeGUI::MarkSignalDirty(s_ProfilerSignal);
+                return true;
+            }
+        }
+        return false;
+    };
+    return desc;
+}
+
+TE_REGISTER_EDITOR_PANEL_DESC(ProfilingLayer, BuildProfilingPanelDesc);

@@ -20,7 +20,8 @@ class TE_API TScriptNodePalette
 public:
     static TEArray<GraphPaletteEntry> BuildPalette(const TEArray<DualViewVariable> &variables,
                                                    const TScriptProgram *activeProgram = nullptr,
-                                                   const TEString &parentClassName = "");
+                                                   const TEString &parentClassName = "",
+                                                   const TEArray<GraphLocalVar> *localVars = nullptr);
 
     static TERef<GraphNode> CreateNodeFromEntry(UINodeGraph &graph, const GraphPaletteEntry &entry,
                                                 const TEVector2 &worldPos);

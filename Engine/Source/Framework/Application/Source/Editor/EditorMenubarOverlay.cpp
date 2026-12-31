@@ -1,222 +1,194 @@
 #include "PreRequisites.h"
-#include "EditorMenubarOverlay.hpp"
 #include "Application.hpp"
 #include "Log.h"
 #include "Scene.hpp"
 #include "SceneSerializer.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "EditorLayoutManager.hpp"
-#include "EditorSaveManager.hpp"
 #include "EditorUtils.hpp"
-#include "Editor/Panels/IEditorPanel.hpp"
+#include "LocalHistoryManager.hpp"
 #include "Layers/EditorLayer.hpp"
+#include "Widgets/UICodeEdit.hpp"
 
-static TEArray<TERef<IEditorMenubarOverlay>> s_MenubarOverlays;
+// =============================================================================
+// Decentralized File & Edit Menubar Commands (Pure-ECS EditorWorld)
+// =============================================================================
 
-void EditorMenubarOverlayRegistry::RegisterOverlay(TERef<IEditorMenubarOverlay> overlay)
+static void RegisterMenubarCmd(const TEString &id, const TEString &category, const TEString &label,
+                               const TEString &shortcut, int32_t priority, TEFunction<void()> onClick,
+                               TEFunction<bool()> isChecked = nullptr)
 {
-    if (overlay)
-    {
-        s_MenubarOverlays.Add(overlay);
-    }
+    EditorCommandComponent cmd;
+    cmd.ID = id;
+    cmd.Category = category;
+    cmd.Label = label;
+    cmd.ShortcutDisplay = shortcut;
+    cmd.ExecuteFn = TEMove(onClick);
+    cmd.IsActiveFn = TEMove(isChecked);
+    EditorPlacementComponent place;
+    place.Slot = EEditorSlot::Menubar;
+    place.Priority = priority;
+    cmd.Placements.Add(place);
+    EditorWorld::RegisterCommand(cmd);
 }
 
-TEArray<TERef<IEditorMenubarOverlay>> EditorMenubarOverlayRegistry::GetOverlays() { return s_MenubarOverlays; }
-
-void EditorMenubarOverlayRegistry::Clear() { s_MenubarOverlays.Clear(); }
-
-// ── FileMenubarOverlay ───────────────────────────────────────────────────────
-
-void FileMenubarOverlay::RegisterMenubarItems(TERef<EditorLayer> editor)
+static void RegisterFileAndEditMenubarCommands(TERef<EditorLayer> editor)
 {
     if (!editor)
         return;
 
-    EditorMenubarItem newItem;
-    newItem.id = "File.NewScene";
-    newItem.category = "File";
-    newItem.label = "New Scene";
-    newItem.shortcut = "Ctrl+N";
-    newItem.priority = 0;
-    newItem.onClick = [editor]()
-    {
-        auto createScenePrompt = [editor]()
+    // ── File ─────────────────────────────────────────────────────────────────
+    RegisterMenubarCmd(
+        "File.NewScene", "File", "New Scene", "Ctrl+N", 0,
+        [editor]()
         {
-            EditorUtils::OpenFileBrowser("Create New Scene", "Create", "NewScene", ".teasset", true,
-                                         [editor](const TEString &chosenPath)
-                                         {
-                                             auto newScene = CreateRef<Scene>();
-                                             newScene->SetName(chosenPath.GetStem());
-                                             newScene->SetAssetPath(chosenPath);
-                                             newScene->CreateEntity("Main Camera");
-                                             SceneSerializer serializer(newScene);
-                                             serializer.Serialize(chosenPath);
-                                             editor->SetActiveScene(newScene);
-                                             editor->ClearSelection();
-                                             EditorSaveManager::RegisterSavable(newScene);
-                                             TE_CORE_INFO("Created and Loaded New Scene: {0}", chosenPath);
-                                         });
+            auto createScenePrompt = [editor]()
+            {
+                EditorUtils::OpenFileBrowser("Create New Scene", "Create", "NewScene", ".teasset", true,
+                                             [editor](const TEString &chosenPath)
+                                             {
+                                                 auto newScene = CreateRef<Scene>();
+                                                 newScene->SetName(chosenPath.GetStem());
+                                                 newScene->SetAssetPath(chosenPath);
+                                                 newScene->CreateEntity("Main Camera");
+                                                 SceneSerializer serializer(newScene);
+                                                 serializer.Serialize(chosenPath);
+                                                 editor->SetActiveScene(newScene);
+                                                 editor->ClearSelection();
+                                                 newScene->RegisterAsSavable();
+                                                 TE_CORE_INFO("Created and Loaded New Scene: {0}", chosenPath);
+                                             });
+            };
+
+            auto activeScene = editor->GetActiveScene();
+            if (activeScene && activeScene->IsDirty())
+                EditorWorld::RequestSavePromptWithAction(createScenePrompt);
+            else
+                createScenePrompt();
+        });
+
+    RegisterMenubarCmd(
+        "File.Save", "File", "Save", "Ctrl+S", 1,
+        []()
+        {
+            if (!EditorWorld::GetActiveSavableId().IsEmpty())
+                EditorWorld::SaveActive();
+            else
+                EditorWorld::RequestSavePrompt(false);
+        });
+
+    RegisterMenubarCmd("File.SaveAll", "File", "Save All", "Ctrl+Shift+S", 2, []() { EditorWorld::SaveAllDirty(); });
+
+    RegisterMenubarCmd(
+        "File.SaveSceneAs", "File", "Save Scene As...", "Ctrl+Alt+S", 3,
+        [editor]()
+        {
+            auto scene = editor->GetActiveScene();
+            if (scene)
+            {
+                EditorUtils::OpenFileBrowser("Save Scene As", "Save", scene->GetName(), ".teasset", true,
+                                             [scene](const TEString &chosenPath)
+                                             {
+                                                 scene->SetAssetPath(chosenPath);
+                                                 scene->SetName(chosenPath.GetStem());
+                                                 SceneSerializer serializer(scene);
+                                                 serializer.Serialize(chosenPath);
+                                                 scene->MarkDirty(false);
+                                                 LocalHistoryManager::Get().CreateSnapshot(
+                                                     chosenPath, ESnapshotTrigger::ManualSave,
+                                                     "Save Scene As: " + scene->GetName());
+                                                 TE_CORE_INFO("Scene saved to: {0}", chosenPath);
+                                             });
+            }
+        });
+
+    RegisterMenubarCmd("File.Exit", "File", "Exit", "", 10,
+                       []()
+                       {
+                           if (EditorWorld::HasUnsavedChanges())
+                               EditorWorld::RequestSavePrompt(true);
+                           else
+                               Application::Get().Close();
+                       });
+
+    // ── Edit ─────────────────────────────────────────────────────────────────
+    {
+        EditorCommandComponent undoCmd;
+        undoCmd.ID = "Edit.Undo";
+        undoCmd.Category = "Edit";
+        undoCmd.Label = "Undo";
+        undoCmd.ShortcutDisplay = "Ctrl+Z";
+        undoCmd.IsEnabledFn = [editor]()
+        { return UICodeEdit::HasFocusedEditor() || (editor && EditorWorld::GetUndoHistory().CanUndo()); };
+        undoCmd.ExecuteFn = [editor]()
+        {
+            if (editor)
+                editor->OnShortcut("Editor_Undo");
         };
-
-        auto activeScene = editor->GetActiveScene();
-        if (activeScene && activeScene->IsDirty())
-        {
-            EditorSaveManager::RequestSavePromptWithAction(createScenePrompt);
-        }
-        else
-        {
-            createScenePrompt();
-        }
-    };
-    editor->RegisterMenubarItem(newItem);
-
-    EditorMenubarItem saveItem;
-    saveItem.id = "File.Save";
-    saveItem.category = "File";
-    saveItem.label = "Save";
-    saveItem.shortcut = "Ctrl+S";
-    saveItem.priority = 1;
-    saveItem.onClick = [editor]()
+        EditorPlacementComponent place;
+        place.Slot = EEditorSlot::Menubar;
+        place.Priority = -20;
+        undoCmd.Placements.Add(place);
+        EditorWorld::RegisterCommand(undoCmd);
+    }
     {
-        if (EditorSaveManager::GetActiveSavable())
-            EditorSaveManager::SaveActive();
-        else
-            EditorSaveManager::RequestSavePrompt(false);
-    };
-    editor->RegisterMenubarItem(saveItem);
-
-    EditorMenubarItem saveAllItem;
-    saveAllItem.id = "File.SaveAll";
-    saveAllItem.category = "File";
-    saveAllItem.label = "Save All";
-    saveAllItem.shortcut = "Ctrl+Shift+S";
-    saveAllItem.priority = 2;
-    saveAllItem.onClick = [editor]() { EditorSaveManager::SaveAll(); };
-    editor->RegisterMenubarItem(saveAllItem);
-
-    EditorMenubarItem saveAsItem;
-    saveAsItem.id = "File.SaveSceneAs";
-    saveAsItem.category = "File";
-    saveAsItem.label = "Save Scene As...";
-    saveAsItem.shortcut = "Ctrl+Alt+S";
-    saveAsItem.priority = 3;
-    saveAsItem.onClick = [editor]()
-    {
-        auto scene = editor->GetActiveScene();
-        if (scene)
+        EditorCommandComponent redoCmd;
+        redoCmd.ID = "Edit.Redo";
+        redoCmd.Category = "Edit";
+        redoCmd.Label = "Redo";
+        redoCmd.ShortcutDisplay = "Ctrl+Y";
+        redoCmd.IsEnabledFn = [editor]()
+        { return UICodeEdit::HasFocusedEditor() || (editor && EditorWorld::GetUndoHistory().CanRedo()); };
+        redoCmd.ExecuteFn = [editor]()
         {
-            EditorUtils::OpenFileBrowser("Save Scene As", "Save", scene->GetName(), ".teasset", true,
-                                         [scene](const TEString &chosenPath)
-                                         {
-                                             scene->SetAssetPath(chosenPath);
-                                             scene->SetName(chosenPath.GetStem());
-                                             SceneSerializer serializer(scene);
-                                             serializer.Serialize(chosenPath);
-                                             scene->MarkDirty(false);
-                                             TE_CORE_INFO("Scene saved to: {0}", chosenPath);
-                                         });
-        }
-    };
-    editor->RegisterMenubarItem(saveAsItem);
+            if (editor)
+                editor->OnShortcut("Editor_Redo");
+        };
+        EditorPlacementComponent place;
+        place.Slot = EEditorSlot::Menubar;
+        place.Priority = -19;
+        redoCmd.Placements.Add(place);
+        EditorWorld::RegisterCommand(redoCmd);
+    }
 
-    EditorMenubarItem exitItem;
-    exitItem.id = "File.Exit";
-    exitItem.category = "File";
-    exitItem.label = "Exit";
-    exitItem.priority = 10;
-    exitItem.onClick = []()
-    {
-        if (EditorSaveManager::HasUnsavedChanges())
-        {
-            EditorSaveManager::RequestSavePrompt(true);
-        }
-        else
-        {
-            Application::Get().Close();
-        }
-    };
-    editor->RegisterMenubarItem(exitItem);
+    RegisterMenubarCmd("Edit.Cut", "Edit", "Cut", "Ctrl+X", -15,
+                       [editor]()
+                       {
+                           if (editor)
+                               editor->OnShortcut("Editor_Cut");
+                       });
+    RegisterMenubarCmd("Edit.Copy", "Edit", "Copy", "Ctrl+C", -14,
+                       [editor]()
+                       {
+                           if (editor)
+                               editor->OnShortcut("Editor_Copy");
+                       });
+    RegisterMenubarCmd("Edit.Paste", "Edit", "Paste", "Ctrl+V", -13,
+                       [editor]()
+                       {
+                           if (editor)
+                               editor->OnShortcut("Editor_Paste");
+                       });
+    RegisterMenubarCmd("Edit.SelectAll", "Edit", "Select All", "Ctrl+A", -12,
+                       [editor]()
+                       {
+                           if (editor)
+                               editor->OnShortcut("Editor_SelectAll");
+                       });
+
+    RegisterMenubarCmd("Edit.Delete", "Edit", "Delete Selection", "Del", 0,
+                       [editor]() { editor->TriggerDeleteSelectedEntities(); });
+
+    RegisterMenubarCmd("Edit.ResetLayout", "Edit", "Reset Layout to Default", "", 200,
+                       [editor]() { EditorLayoutManager::Get().ResetToDefaultLayout(editor); });
 }
 
-// ── EditMenubarOverlay ───────────────────────────────────────────────────────
-
-void EditMenubarOverlay::RegisterMenubarItems(TERef<EditorLayer> editor)
+static EditorSessionContributorDesc BuildMenubarContributor()
 {
-    if (!editor)
-        return;
-
-    EditorMenubarItem delItem;
-    delItem.id = "Edit.Delete";
-    delItem.category = "Edit";
-    delItem.label = "Delete Selection";
-    delItem.shortcut = "Del";
-    delItem.priority = 0;
-    delItem.onClick = [editor]() { editor->TriggerDeleteSelectedEntities(); };
-    editor->RegisterMenubarItem(delItem);
-
-    EditorMenubarItem editorSettingsItem;
-    editorSettingsItem.id = "Edit.EditorSettings";
-    editorSettingsItem.category = "Edit";
-    editorSettingsItem.label = "Editor Settings";
-    editorSettingsItem.priority = 50;
-    editorSettingsItem.isChecked = [editor]() -> bool
-    {
-        auto panel = editor->GetPanelByID("EditorSettings");
-        return panel && panel->IsVisible();
-    };
-    editorSettingsItem.onClick = [editor]()
-    {
-        auto panel = editor->GetPanelByID("EditorSettings");
-        if (panel)
-            panel->SetVisible(!panel->IsVisible());
-    };
-    editor->RegisterMenubarItem(editorSettingsItem);
-
-    EditorMenubarItem projSettingsItem;
-    projSettingsItem.id = "Edit.ProjectSettings";
-    projSettingsItem.category = "Edit";
-    projSettingsItem.label = "Project Settings";
-    projSettingsItem.priority = 51;
-    projSettingsItem.isChecked = [editor]() -> bool
-    {
-        auto panel = editor->GetPanelByID("ProjectSettings");
-        return panel && panel->IsVisible();
-    };
-    projSettingsItem.onClick = [editor]()
-    {
-        auto panel = editor->GetPanelByID("ProjectSettings");
-        if (panel)
-            panel->SetVisible(!panel->IsVisible());
-    };
-    editor->RegisterMenubarItem(projSettingsItem);
-
-    EditorMenubarItem pluginsItem;
-    pluginsItem.id = "Edit.Plugins";
-    pluginsItem.category = "Edit";
-    pluginsItem.label = "Plugins";
-    pluginsItem.priority = 52;
-    pluginsItem.isChecked = [editor]() -> bool
-    {
-        auto panel = editor->GetPanelByID("Plugins");
-        return panel && panel->IsVisible();
-    };
-    pluginsItem.onClick = [editor]()
-    {
-        auto panel = editor->GetPanelByID("Plugins");
-        if (panel)
-            panel->SetVisible(!panel->IsVisible());
-    };
-    editor->RegisterMenubarItem(pluginsItem);
-
-    // Edit -> Reset Layout to Default
-    EditorMenubarItem resetLayoutItem;
-    resetLayoutItem.id = "Edit.ResetLayout";
-    resetLayoutItem.category = "Edit";
-    resetLayoutItem.label = "Reset Layout to Default";
-    resetLayoutItem.priority = 60;
-    resetLayoutItem.onClick = [editor]() { EditorLayoutManager::Get().ResetToDefaultLayout(editor); };
-    editor->RegisterMenubarItem(resetLayoutItem);
+    EditorSessionContributorDesc desc;
+    desc.Id = "Core.Menubar";
+    desc.OnAttachFn = RegisterFileAndEditMenubarCommands;
+    return desc;
 }
 
-// Auto-register menubar overlays
-TE_REGISTER_MENUBAR_OVERLAY(FileMenubarOverlay);
-TE_REGISTER_MENUBAR_OVERLAY(EditMenubarOverlay);
+TE_REGISTER_EDITOR_CONTRIBUTOR(CoreMenubar, BuildMenubarContributor);

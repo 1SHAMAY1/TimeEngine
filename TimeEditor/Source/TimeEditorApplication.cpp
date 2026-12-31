@@ -1,5 +1,6 @@
 #include "CLI/CLIRegistry.hpp"
 #include "CLI/ProfileCLICommand.hpp"
+#include "Editor/ECS/UICaptureSystem.hpp"
 #include "Plugin/PluginManager.hpp"
 #include "Project/Project.hpp"
 #include "Layers/LogoLayer.hpp"
@@ -11,7 +12,7 @@
 #include "Layers/ProjectHubLayer.hpp"
 #endif
 #include "RendererContext.hpp"
-#include "UIEngine.hpp"
+#include "Settings/GeneralEngineSettings.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "Application.hpp"
 #include "EntryPoint.h"
@@ -34,9 +35,11 @@ static CLIParsedArgs s_EditorParsedArgs;
 class TimeEditor : public Application
 {
 public:
-    TimeEditor(const TEString &startProject, const TEString &startScene = "", bool isStandalone = false)
+    TimeEditor(const TEString &startProject, const TEString &startScene = "", bool isStandalone = false,
+               bool noSplash = false)
     {
-        TE_CORE_INFO("TimeEditor Constructor started (Standalone: {0}).", isStandalone ? "TRUE" : "FALSE");
+        TE_CORE_INFO("TimeEditor Constructor started (Standalone: {0}, NoSplash: {1}).",
+                     isStandalone ? "TRUE" : "FALSE", noSplash ? "TRUE" : "FALSE");
 
         if (isStandalone)
         {
@@ -50,13 +53,40 @@ public:
 
             TE_CORE_INFO("Launching Standalone RuntimeLayer (Scene: {0})",
                          startScene.IsEmpty() ? "Default" : startScene.c_str());
-            PushLayer(CreateRef<RuntimeLayer>(startScene));
+            PushScreen(RuntimeLayer::BuildScreen(CreateRef<RuntimeLayer>(startScene)));
+            return;
+        }
+
+        if (noSplash)
+        {
+            PluginManager::LoadAllDiscoveredPlugins();
+            CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs, TECast<uint32>(ECLITargetApp::Editor));
+            if (!startProject.IsEmpty() && TEFileSystem::Exists(startProject))
+            {
+#ifdef TE_EDITOR
+                if (Project::Load(startProject))
+                    PushScreen(EditorLayer::BuildScreen(CreateRef<EditorLayer>(startScene)));
+                else
+                    PushRegisteredScreen("ProjectHubLayer");
+#else
+                if (Project::Load(startProject))
+                    PushScreen(RuntimeLayer::BuildScreen(CreateRef<RuntimeLayer>(startScene)));
+#endif
+            }
+            else
+            {
+#ifdef TE_EDITOR
+                PushRegisteredScreen("ProjectHubLayer");
+#else
+                Close();
+#endif
+            }
             return;
         }
 
 #if TE_ENABLE_TEST_RENDER_LAYER
         TE_CORE_INFO("Launching TestRenderLayer for render testing verification...");
-        PushLayer(CreateRef<TestRenderLayer>());
+        PushRegisteredScreen("TestRenderLayer");
 #else
         auto logoLayer = CreateRef<LogoLayer>();
         logoLayer->LogoFinishedDelegate.Add(
@@ -68,22 +98,22 @@ public:
 #ifdef TE_EDITOR
                     if (Project::Load(startProject))
                     {
-                        TE_CORE_INFO("Project loaded successfully. Pushing EditorLayer.");
+                        TE_CORE_INFO("Project loaded successfully. Queueing EditorLayer.");
                         CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs, TECast<uint32>(ECLITargetApp::Editor));
-                        MarkLayerForAddition(CreateRef<EditorLayer>(startScene));
+                        QueueAddScreen(EditorLayer::BuildScreen(CreateRef<EditorLayer>(startScene)));
                     }
                     else
                     {
                         TE_CORE_ERROR("Failed to load project from args: {0}", startProject.c_str());
                         CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs, TECast<uint32>(ECLITargetApp::Editor));
-                        MarkLayerForAddition(CreateRef<ProjectHubLayer>());
+                        QueueRegisteredScreen("ProjectHubLayer");
                     }
 #else
                     if (Project::Load(startProject))
                     {
                         TE_CORE_INFO("Project loaded successfully in runtime mode.");
                         CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs, TECast<uint32>(ECLITargetApp::Runtime));
-                        MarkLayerForAddition(CreateRef<RuntimeLayer>(startScene));
+                        QueueAddScreen(RuntimeLayer::BuildScreen(CreateRef<RuntimeLayer>(startScene)));
                     }
                     else
                     {
@@ -97,7 +127,7 @@ public:
                     TE_CORE_INFO("No valid project argument. Starting Project Hub.");
                     CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs, TECast<uint32>(ECLITargetApp::Editor));
                     // Start with the Project Hub (Launcher)
-                    MarkLayerForAddition(CreateRef<ProjectHubLayer>());
+                    QueueRegisteredScreen("ProjectHubLayer");
 #else
                     TE_CORE_INFO("No project specified for runtime build. Exiting...");
                     Close();
@@ -105,7 +135,7 @@ public:
                 }
             });
 
-        PushLayer(logoLayer);
+        PushScreen(LogoLayer::BuildScreen(logoLayer));
 #endif
     }
 
@@ -122,13 +152,14 @@ struct EditorLaunchArgs
     TEString startScene = "";
     TEString captureUIPath = "";
     TEString recordPath = "";
+    TEString recordRegion = "full";
+    TEString recordBackend = "auto";
     TEString apiOverride = "";
-    TEString uiOverride = "";
     uint32_t captureUIFrames = 5;
     uint32_t recordFps = 60;
     int windowWidth = 0;
     int windowHeight = 0;
-    int vsyncMode = -1; // -1 = default, 0 = off, 1 = on
+    TEString vsyncOverride = ""; // empty = default/ini, else off|on|half|0|1|2
     int adapterIndex = -1;
     int quitAfterFrames = -1;
     TEString logPath = "";
@@ -149,6 +180,7 @@ struct EditorLaunchArgs
     bool verbose = false;
     bool gpuValidation = false;
     bool autoPlay = false;
+    UICaptureConfig captureConfig;
 };
 
 static void RegisterTimeEditorFlags()
@@ -174,17 +206,20 @@ static void RegisterTimeEditorFlags()
     cli.RegisterFlag({"gpu-validation", "", "Enable GPU debug/validation layers", "false", ECLIFlagType::Bool, mask});
     cli.RegisterFlag({"d3ddebug", "", "Enable Direct3D debug layer", "false", ECLIFlagType::Bool, mask});
     cli.RegisterFlag({"vkvalidation", "", "Enable Vulkan validation layers", "false", ECLIFlagType::Bool, mask});
-    cli.RegisterFlag({"vsync", "", "Override VSync state (0|1)", "", ECLIFlagType::Int, mask});
+    cli.RegisterFlag({"vsync", "", "Override VSync mode (off|on|half or 0|1|2)", "", ECLIFlagType::String, mask});
     cli.RegisterFlag({"adapter", "", "Select GPU adapter index", "", ECLIFlagType::Int, mask});
     cli.RegisterFlag({"config", "", "Override Engine .ini configuration file", "", ECLIFlagType::String, mask});
     cli.RegisterFlag({"exec", "", "Execute console command after startup", "", ECLIFlagType::String, mask});
     cli.RegisterFlag({"quit-after", "", "Exit automatically after N frames (CI)", "", ECLIFlagType::Int, mask});
     cli.RegisterFlag({"capture-ui", "", "Capture UI screenshot to <path>", "", ECLIFlagType::String, mask});
-    cli.RegisterFlag({"capture-frames", "", "Number of frames before UI capture", "5", ECLIFlagType::Int, mask});
+    UICaptureSystem::RegisterCLIFlags();
     cli.RegisterFlag({"play", "", "Auto-start Play-in-Editor after loading scene", "false", ECLIFlagType::Bool, mask});
     cli.RegisterFlag({"pie", "", "Alias for --play", "false", ECLIFlagType::Bool, mask});
     cli.RegisterFlag({"record", "", "Record frames to <path> via VideoRecorder", "", ECLIFlagType::String, mask});
     cli.RegisterFlag({"record-fps", "", "Target recording frame rate", "60", ECLIFlagType::Int, mask});
+    cli.RegisterFlag({"record-region", "", "Recording region: full | viewport", "full", ECLIFlagType::String, mask});
+    cli.RegisterFlag({"record-backend", "", "Recording backend: auto | mp4 | images", "auto", ECLIFlagType::String,
+                      mask});
     cli.RegisterFlag({"register", "", "Register .teproj file association and exit", "false", ECLIFlagType::Bool, mask});
     cli.RegisterFlag({"game", "", "Launch in standalone game mode", "false", ECLIFlagType::Bool, mask});
     cli.RegisterFlag({"server", "", "Launch in server mode", "false", ECLIFlagType::Bool, mask});
@@ -214,7 +249,6 @@ static EditorLaunchArgs ParseLaunchArgs(int argc, char **argv)
         return args;
 
     args.apiOverride = p.GetString("api");
-    args.uiOverride = p.GetString("ui");
     args.isNullRhi = p.GetBool("nullrhi", false);
     args.isHeadless = p.GetBool("headless", false);
     args.newInstance = p.GetBool("new-instance", false);
@@ -251,7 +285,7 @@ static EditorLaunchArgs ParseLaunchArgs(int argc, char **argv)
     args.crashDir = p.GetString("crash-dir");
     args.gpuValidation = p.GetBool("gpu-validation", false) || p.GetBool("d3ddebug", false) || p.GetBool("vkvalidation", false);
     if (p.HasFlag("vsync"))
-        args.vsyncMode = p.GetInt("vsync");
+        args.vsyncOverride = p.GetString("vsync").Trim();
     if (p.HasFlag("adapter"))
         args.adapterIndex = p.GetInt("adapter");
     args.configOverride = p.GetString("config");
@@ -259,6 +293,7 @@ static EditorLaunchArgs ParseLaunchArgs(int argc, char **argv)
     if (p.HasFlag("quit-after"))
         args.quitAfterFrames = p.GetInt("quit-after");
     args.captureUIPath = p.GetString("capture-ui");
+    args.captureConfig = UICaptureSystem::ParseConfig(p);
     if (p.HasFlag("capture-frames"))
     {
         int n = p.GetInt("capture-frames", 5);
@@ -277,6 +312,10 @@ static EditorLaunchArgs ParseLaunchArgs(int argc, char **argv)
         if (fps > 0)
             args.recordFps = static_cast<uint32_t>(fps);
     }
+    if (p.HasFlag("record-region"))
+        args.recordRegion = p.GetString("record-region").Trim().ToLower();
+    if (p.HasFlag("record-backend"))
+        args.recordBackend = p.GetString("record-backend").Trim().ToLower();
     args.isStandalone = p.GetBool("game", false) || p.GetBool("server", false) || p.GetBool("standalone", false);
     if (p.HasFlag("project"))
         args.startProject = StripQuotes(p.GetString("project"));
@@ -356,7 +395,6 @@ TEScope<Application> CreateApplication(int argc, char **argv)
     TEString &startScene = args.startScene;
     TEString &captureUIPath = args.captureUIPath;
     TEString &apiOverride = args.apiOverride;
-    TEString &uiOverride = args.uiOverride;
     uint32_t &captureUIFrames = args.captureUIFrames;
     bool &isStandalone = args.isStandalone;
     bool &isHeadless = args.isHeadless;
@@ -372,14 +410,17 @@ TEScope<Application> CreateApplication(int argc, char **argv)
     }
 
     // Check Single-Instance Named Pipe Guard (if another editor is open and not bypassed, forward arguments and exit)
+    const bool hasManagedCapture = args.captureConfig.HasCaptureRequest();
     if (!isStandalone)
     {
-        const bool bypassIPC = args.isStandalone || args.newInstance;
+        const bool bypassIPC = args.isStandalone || args.newInstance || hasManagedCapture || !captureUIPath.IsEmpty() ||
+                               !args.recordPath.IsEmpty();
         if (EditorIPC::CheckSingleInstanceAndForward(argc, argv, bypassIPC, startProject))
         {
             return nullptr;
         }
-        EditorIPC::StartServerThread(startProject);
+        if (!hasManagedCapture)
+            EditorIPC::StartServerThread(startProject);
     }
 
     // Check if running from a packaged standalone build directory (contains Config/DefaultEngine.ini or Content/)
@@ -465,25 +506,6 @@ TEScope<Application> CreateApplication(int argc, char **argv)
                          apiOverride.c_str());
     }
 
-    if (!uiOverride.IsEmpty())
-    {
-        TEString lowerUI = uiOverride.ToLower();
-        if (lowerUI == "imgui" || lowerUI == "dearimgui")
-        {
-            UIEngine::Get().SetBackendType(UIBackendType::DearImGui);
-            TE_CORE_INFO("UI backend override via --ui: Dear ImGui");
-        }
-        else if (lowerUI == "forgeui" || lowerUI == "forge")
-        {
-            UIEngine::Get().SetBackendType(UIBackendType::ForgeUI);
-            TE_CORE_INFO("UI backend override via --ui: ForgeUI");
-        }
-        else
-        {
-            TE_CORE_WARN("Unknown --ui value '{0}'. Expected: imgui, forgeui.", uiOverride.c_str());
-        }
-    }
-
     if (args.isNullRhi)
     {
         TE_CORE_INFO(
@@ -515,8 +537,12 @@ TEScope<Application> CreateApplication(int argc, char **argv)
         TE_CORE_INFO("Launch flag --crash-dir: {0}", args.crashDir.c_str());
     if (args.gpuValidation)
         TE_CORE_INFO("Launch flag --gpu-validation enabled.");
-    if (args.vsyncMode >= 0)
-        TE_CORE_INFO("Launch flag --vsync: {0}", args.vsyncMode);
+    if (!args.vsyncOverride.IsEmpty())
+    {
+        const EVSyncMode mode = VSyncModeFromString(args.vsyncOverride);
+        GeneralEngineSettings::Get().SetVSyncMode(mode);
+        TE_CORE_INFO("Launch flag --vsync: {0} -> {1}", args.vsyncOverride.c_str(), VSyncModeToString(mode));
+    }
     if (args.adapterIndex >= 0)
         TE_CORE_INFO("Launch flag --adapter: {0}", args.adapterIndex);
     if (!args.configOverride.IsEmpty())
@@ -526,39 +552,50 @@ TEScope<Application> CreateApplication(int argc, char **argv)
     if (args.quitAfterFrames > 0)
         TE_CORE_INFO("Launch flag --quit-after: {0}", args.quitAfterFrames);
 
-    auto app = CreateScope<TimeEditor>(startProject, startScene, isStandalone);
-    if (!captureUIPath.IsEmpty())
-        app->SetCaptureUI(captureUIPath, captureUIFrames);
+    const bool skipSplash = args.noSplash || hasManagedCapture;
+    auto app = CreateScope<TimeEditor>(startProject, startScene, isStandalone, skipSplash);
+    if (!args.vsyncOverride.IsEmpty())
+        GeneralEngineSettings::Get().SetVSyncMode(VSyncModeFromString(args.vsyncOverride));
+    if (hasManagedCapture)
+    {
+        app->SetHeadless(true);
+        UICaptureSystem::SetActiveConfig(args.captureConfig);
+    }
+    else if (!captureUIPath.IsEmpty())
+    {
+        app->SetCaptureUI(captureUIPath, captureUIFrames, args.captureConfig.Region == EUICaptureRegion::Viewport);
+    }
     if (args.isHeadless)
         app->SetHeadless(true);
     if (args.autoPlay)
         app->SetAutoPlay(true);
     if (!args.recordPath.IsEmpty())
     {
+        const bool recordViewportOnly =
+            (args.recordRegion == "viewport" || args.recordRegion == "scene-viewport" || args.recordRegion == "scene");
+        EVideoBackend recordBackend = EVideoBackend::Auto;
+        if (args.recordBackend == "mp4" || args.recordBackend == "h264" || args.recordBackend == "openh264")
+            recordBackend = EVideoBackend::OpenH264MP4;
+        else if (args.recordBackend == "images" || args.recordBackend == "png" || args.recordBackend == "sequence")
+            recordBackend = EVideoBackend::ImageSequence;
+
         if (args.recordPath == "default")
         {
+            TEString baseDir = "Saved/Recordings";
             if (!args.startProject.IsEmpty())
             {
-                TEString projDir = args.startProject;
-                int sep = -1;
-                for (int idx = static_cast<int>(projDir.Length()) - 1; idx >= 0; --idx)
-                {
-                    if (projDir[static_cast<size_t>(idx)] == '/' || projDir[static_cast<size_t>(idx)] == '\\')
-                    {
-                        sep = idx;
-                        break;
-                    }
-                }
-                if (sep > 0)
-                    projDir = projDir.Substr(0, static_cast<size_t>(sep));
-                args.recordPath = projDir + "/Saved/Recordings";
+                TEString projDir = args.startProject.GetParentPath();
+                if (!projDir.IsEmpty())
+                    baseDir = projDir / "Saved" / "Recordings";
             }
-            else
-                args.recordPath = "Saved/Recordings";
+            args.recordPath = (recordBackend == EVideoBackend::ImageSequence) ? (baseDir / "Frames")
+                                                                              : (baseDir / "capture.mp4");
         }
-        app->SetRecordOutput(args.recordPath, args.recordFps, args.isHeadless);
+        app->SetRecordOutput(args.recordPath, args.recordFps, args.isHeadless, recordViewportOnly, recordBackend);
     }
     if (args.quitAfterFrames > 0)
         app->SetQuitAfterFrames(static_cast<uint32_t>(args.quitAfterFrames));
+    if (!args.execCommand.IsEmpty())
+        CLIRegistry::Get().DispatchLine(args.execCommand, TECast<uint32>(ECLITargetApp::All));
     return app;
 }

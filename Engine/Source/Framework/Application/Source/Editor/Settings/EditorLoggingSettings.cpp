@@ -1,77 +1,73 @@
 #include "PreRequisites.h"
-#include "Settings/EditorLoggingSettings.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "Settings/GeneralEngineSettings.hpp"
-#include "Layers/EditorLayer.hpp"
 #include "TimeGUI.hpp"
+#include "TimeGUIToolkit.hpp"
 
-TE_REGISTER_EDITOR_SETTINGS(EditorLoggingSettings);
-
-void EditorLoggingSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
+static void DrawEditorLoggingSettings()
 {
     auto &settings = GeneralEngineSettings::Get();
 
-    TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "Output Channels");
-    TimeGUI::Separator();
+    TimeGUIToolkit::SectionHeader("Output Channels");
 
     bool logToConsole = settings.IsLogToConsoleEnabled();
     if (TimeGUI::Checkbox("Output to Terminal / Console", &logToConsole))
-    {
         settings.SetLogToConsole(logToConsole);
-    }
 
     bool logToFile = settings.IsLogToFileEnabled();
     if (TimeGUI::Checkbox("Write Session Log to File", &logToFile))
-    {
         settings.SetLogToFile(logToFile);
-    }
 
     bool logTimestamps = settings.IsLogTimestampEnabled();
     if (TimeGUI::Checkbox("Include Millisecond Timestamps", &logTimestamps))
-    {
         settings.SetLogTimestamp(logTimestamps);
-    }
 
-    TimeGUI::Spacing();
-    TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "Verbosity & Thresholds");
-    TimeGUI::Separator();
+    TimeGUI::Spacing(4.0f);
+    TimeGUIToolkit::SectionHeader("Verbosity & Thresholds");
 
-    const char *logLevels[] = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"};
+    static const TEArray<TEString> s_LogLevels = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"};
     int currentLevelIdx = 1;
-    TEString curLevel = settings.GetLogLevel();
-    for (int i = 0; i < 5; ++i)
+    const TEString curLevel = settings.GetLogLevel();
+    for (int i = 0; i < static_cast<int>(s_LogLevels.Num()); ++i)
     {
-        if (curLevel == logLevels[i])
+        if (curLevel == s_LogLevels[static_cast<size_t>(i)])
         {
             currentLevelIdx = i;
             break;
         }
     }
 
-    if (TimeGUI::Combo("Minimum Log Level", &currentLevelIdx, logLevels, 5))
+    if (TimeGUI::Combo("Minimum Log Level", &currentLevelIdx, s_LogLevels))
     {
-        settings.SetLogLevel(logLevels[currentLevelIdx]);
+        if (currentLevelIdx >= 0 && currentLevelIdx < static_cast<int>(s_LogLevels.Num()))
+            settings.SetLogLevel(s_LogLevels[static_cast<size_t>(currentLevelIdx)]);
     }
 
-    TimeGUI::Spacing();
-    TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "Active Subsystem Channels");
-    TimeGUI::Separator();
+    TimeGUI::Spacing(4.0f);
+    TimeGUIToolkit::SectionHeader("Active Subsystem Channels");
 
     auto &categories = settings.GetLogCategories();
     for (auto it = categories.begin(); it != categories.end(); ++it)
     {
         bool enabled = it->second;
-        TEString label = it->first + " Channel";
-        if (TimeGUI::Checkbox(label, &enabled))
-        {
+        if (TimeGUI::Checkbox(it->first + " Channel", &enabled))
             settings.SetLogCategory(it->first, enabled);
-        }
     }
+}
 
-    TimeGUI::Spacing();
-    TimeGUI::Separator();
-
-    if (TimeGUI::Button("Reset Logging Defaults", 200.0f, 26.0f))
+static SettingsPageComponent BuildEditorLoggingSettingsPage()
+{
+    SettingsPageComponent page;
+    page.Scope = ESettingsScope::Editor;
+    page.PageId = "Editor.Tooling.Logging";
+    page.Category = "Tooling";
+    page.DisplayName = "Logging";
+    page.Tooltip = "Console/file log channels, verbosity thresholds, and subsystem filters";
+    page.Order = 40;
+    page.CustomDrawFn = DrawEditorLoggingSettings;
+    page.ResetToDefaultsFn = []()
     {
+        auto &settings = GeneralEngineSettings::Get();
         settings.SetLogToConsole(true);
         settings.SetLogToFile(true);
         settings.SetLogTimestamp(true);
@@ -81,5 +77,8 @@ void EditorLoggingSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
         settings.SetLogCategory("Input", true);
         settings.SetLogCategory("Audio", true);
         settings.SetLogCategory("Physics", true);
-    }
+    };
+    return page;
 }
+
+TE_REGISTER_SETTINGS_PAGE(EditorLoggingSettings, BuildEditorLoggingSettingsPage);

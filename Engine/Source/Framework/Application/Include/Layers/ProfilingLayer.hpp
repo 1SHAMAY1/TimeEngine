@@ -1,7 +1,9 @@
 #pragma once
 
-#include "Editor/Panels/IEditorPanel.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
+#include "Events/Event.h"
 #include "Time/Instrumentor.hpp"
+#include "Time/Timestep.hpp"
 #include "TimeGUI.hpp"
 
 struct MemoryAllocation
@@ -34,31 +36,30 @@ struct PerformanceMetrics
     float uiTime = 0.0f;
 };
 
-class TE_API ProfilingLayer : public IEditorPanel
+class TE_API ProfilingLayer
 {
 public:
     ProfilingLayer();
-    virtual ~ProfilingLayer();
+    ~ProfilingLayer();
 
     static ProfilingLayer *GetInstance() { return s_Instance; }
 
-    // IEditorPanel interface overrides
-    TEString GetID() const override { return "ProfilerPanel"; }
-    TEString GetTitle() const override { return "Profiling Tool"; }
-    bool IsWindowMenuExposed() const override { return true; }
-    bool IsDefaultOpen() const override { return false; }
-    EDockLocation GetDefaultDockLocation() const override { return EDockLocation::None; }
-    void OnTimeGUIRender(TERef<EditorLayer> editor) override
+    TEString GetID() const { return "ProfilerPanel"; }
+    TEString GetTitle() const { return "Profiling Tool"; }
+    bool IsWindowMenuExposed() const { return true; }
+    bool IsDefaultOpen() const { return false; }
+    EEditorDockSlot GetDefaultDockLocation() const { return EEditorDockSlot::None; }
+    void OnTimeGUIRender(TERef<EditorLayer> editor)
     {
         (void)editor;
         OnTimeGUIRender();
     }
 
-    virtual void OnAttach() override;
-    virtual void OnDetach() override;
-    virtual void OnUpdate(Timestep ts = Timestep()) override;
-    virtual void OnTimeGUIRender() override;
-    virtual void OnEvent(Event &event) override;
+    void OnAttach();
+    void OnDetach();
+    void OnUpdate(Timestep ts = Timestep());
+    void OnTimeGUIRender();
+    void OnEvent(Event &event);
 
     // ===== Performance Tracking =====
     void BeginFrame();
@@ -97,12 +98,12 @@ public:
     void SetShowDetailedInfo(bool show) { m_ShowDetailedInfo = show; }
     void SetShowGraphs(bool show) { m_ShowGraphs = show; }
     void SetFloating(bool floating) { m_IsFloating = floating; }
-    void SetVisible(bool visible) override
+    void SetVisible(bool visible)
     {
         m_Visible = visible;
         m_IsVisible = visible;
     }
-    bool IsVisible() const override { return m_Visible || m_IsVisible; }
+    bool IsVisible() const { return m_Visible || m_IsVisible; }
     void ToggleVisibility() { SetVisible(!IsVisible()); }
     void SetWindowTitle(const TEString &title) { m_WindowTitle = title; }
     void SetWindowPosition(const TEVector2 &pos) { m_WindowPos = pos; }
@@ -119,6 +120,7 @@ public:
     static void TrackClassDeallocation(const TEString &className, size_t sizeBytes, bool isHeap = true);
 
 private:
+    bool m_Visible = false;
     static ProfilingLayer *s_Instance;
 
     enum class EPerformanceStatus : uint8
@@ -160,8 +162,49 @@ private:
     TEArray<float> m_HeapHistory;
     TEArray<float> m_DrawCallHistory;
 
-    // Cached ring-buffer snapshot from Instrumentor
-    TEArray<ProfileFrameSnapshot> m_CachedFrames;
+    struct HotspotRow
+    {
+        TEString Name;
+        TEString Category;
+        TEString IncText;
+        TEString SelfText;
+        TEString PctText;
+        TEString CallsText;
+        TEColor CatColor = TEColor::White();
+        int64 InclusiveUs = 0;
+        int64 SelfUs = 0;
+        uint32 Calls = 0;
+    };
+
+    struct FlameThreadLane
+    {
+        uint32 ThreadId = 0;
+        TEString Label;
+        uint16 MaxDepth = 0;
+        TEArray<size_t> EventIndices;
+    };
+
+    // Lightweight ring-buffer summaries + single selected frame snapshot from Instrumentor
+    TEArray<ProfileFrameSummary> m_CachedSummaries;
+    FrameStatsSummary m_CachedStats;
+    TEString m_CachedToolbarFpsText;
+    TEString m_CachedToolbarMetaText;
+    TEColor m_CachedToolbarFpsColor = TEColor(0.2f, 0.92f, 0.35f, 1.0f);
+    ProfileFrameSnapshot m_SelectedFrameSnap;
+    bool m_HasSelectedFrameSnap = false;
+    int32 m_LastPulledSelectedIndex = -2;
+    TETimePoint m_LastSnapshotPullTime;
+    TEArray<HotspotRow> m_CachedHotspots;
+    uint64 m_CachedHotspotsFrameIdx = 0;
+    bool m_CachedHotspotsBySelf = false;
+    TEString m_CachedHotspotsFilter;
+    uint64 m_CachedFlameFrameIdx = 0;
+    int64 m_CachedFlameMinTs = 0;
+    int64 m_CachedFlameSpanUs = 1;
+    uint16 m_CachedFlameGpuMaxDepth = 0;
+    int64 m_CachedFlameGpuSpanUs = 1;
+    TEString m_CachedFlameGpuHeader;
+    TEArray<FlameThreadLane> m_CachedFlameLanes;
     TEMap<uint32, TEString> m_CachedThreadNames;
     int32 m_SelectedFrameIndex = -1; // -1 = follow latest live frame
 
@@ -190,19 +233,22 @@ private:
 
     // ===== Window Settings =====
     TEVector2 m_WindowSize = TEVector2(920, 640);
-    TEVector2 m_WindowPos = TEVector2(40, 40);
+    TEVector2 m_WindowPos = TEVector2(80, 96);
     bool m_WindowResizable = true;
     bool m_IsFloating = false;
     bool m_IsVisible = false;
     TEString m_WindowTitle = "Performance Monitor";
 
     // ===== Colors =====
-    TEVector4 m_FPSColor = TEVector4(0.2f, 0.92f, 0.35f, 1.0f);
-    TEVector4 m_CPUColor = TEVector4(1.0f, 0.8f, 0.2f, 1.0f);
-    TEVector4 m_RAMColor = TEVector4(0.2f, 0.8f, 1.0f, 1.0f);
-    TEVector4 m_GPUColor = TEVector4(1.0f, 0.4f, 0.8f, 1.0f);
-    TEVector4 m_WarningColor = TEVector4(1.0f, 0.55f, 0.0f, 1.0f);
-    TEVector4 m_CriticalColor = TEVector4(1.0f, 0.2f, 0.2f, 1.0f);
+    TEColor m_FPSColor = TEColor(0.2f, 0.92f, 0.35f, 1.0f);
+    TEColor m_CPUColor = TEColor(1.0f, 0.8f, 0.2f, 1.0f);
+    TEColor m_RAMColor = TEColor(0.2f, 0.8f, 1.0f, 1.0f);
+    TEColor m_GPUColor = TEColor(1.0f, 0.4f, 0.8f, 1.0f);
+    TEColor m_WarningColor = TEColor(1.0f, 0.55f, 0.0f, 1.0f);
+    TEColor m_CriticalColor = TEColor(1.0f, 0.2f, 0.2f, 1.0f);
+
+    TimeGUISignalID m_DirtySignal = 0;
+    float m_FlameScrollY = 0.0f;
 
     // ===== System Info =====
     TEString m_CPUName;
@@ -225,7 +271,7 @@ private:
     void RenderSubsystemsTab(const ProfileFrameSnapshot *selectedFrame);
     void RenderPerformanceGraphs();
 
-    void RenderGraph(const TEString &title, const TEArray<float> &data, const TEVector4 &color, float minValue = 0.0f,
+    void RenderGraph(const TEString &title, const TEArray<float> &data, const TEColor &color, float minValue = 0.0f,
                      float maxValue = 100.0f);
     void UpdateMetrics();
     FrameStatsSummary ComputeFrameStats() const;
@@ -236,17 +282,16 @@ private:
     void PushHistorySample(TEArray<float> &history, float value);
 
     // ===== Graph Rendering =====
-    void DrawLineGraph(TimeGUI::TimeGUIDrawList drawList, const TEVector2 &pos, const TEVector2 &size,
-                       const TEArray<float> &data, const TEVector4 &color, float minValue, float maxValue,
+    void DrawLineGraph(const TimeGUIDrawList &drawList, const TEVector2 &pos, const TEVector2 &size,
+                       const TEArray<float> &data, const TEColor &color, float minValue, float maxValue,
                        const TEString &label);
 
     void ResetCountersIfNewFrame();
 
     // ===== Utility Functions =====
-    static uint32_t GetCategoryColorU32(const char *category, uint8 alpha = 230);
-    static TEVector4 GetCategoryColorVec4(const char *category);
+    static TEColor GetCategoryColor(const char *category, float alpha = 0.9f);
     TEString FormatBytes(uint64_t bytes);
-    TEVector4 GetColorForValue(float value, float warningThreshold, float criticalThreshold);
+    TEColor GetColorForValue(float value, float warningThreshold, float criticalThreshold);
 
     uint32_t m_LastResetFrame = 0;
 };

@@ -4,57 +4,82 @@
 #include "ComponentRegistry.hpp"
 #include "TScriptAutoComplete.hpp"
 
-namespace
+static inline bool IsDigit(char c) { return c >= '0' && c <= '9'; }
+static inline bool IsAlpha(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+static inline bool IsAlNum(char c) { return IsAlpha(c) || IsDigit(c); }
+
+static constexpr unsigned int PackRGBA(unsigned int r, unsigned int g, unsigned int b, unsigned int a)
 {
-inline bool IsDigit(char c) { return c >= '0' && c <= '9'; }
-inline bool IsAlpha(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
-inline bool IsAlNum(char c) { return IsAlpha(c) || IsDigit(c); }
-} // namespace
+    return (a << 24) | (b << 16) | (g << 8) | r;
+}
 
 unsigned int TScriptSyntaxHighlighter::GetColorForTokenType(TScriptSyntaxTokenType type)
 {
     switch (type)
     {
-    case TScriptSyntaxTokenType::Keyword:
-        return TIMEGUI_COL32(255, 121, 198, 255); // Pink / Purple keyword (Godot/VSCode)
+    case TScriptSyntaxTokenType::ControlKeyword:
+        return PackRGBA(255, 123, 114, 255); // #FF7B72 Vivid coral-rose
+    case TScriptSyntaxTokenType::DeclarationKeyword:
+        return PackRGBA(121, 192, 255, 255); // #79C0FF Crisp indigo-blue
+    case TScriptSyntaxTokenType::BoolNilConstant:
+        return PackRGBA(210, 168, 255, 255); // #D2A8FF Bright magenta
     case TScriptSyntaxTokenType::Type:
-        return TIMEGUI_COL32(78, 201, 176, 255); // Teal type
+        return PackRGBA(57, 208, 184, 255); // #39D0B8 Crisp teal-cyan
+    case TScriptSyntaxTokenType::FunctionCall:
+        return PackRGBA(242, 204, 96, 255); // #F2CC60 Warm bright gold
     case TScriptSyntaxTokenType::Hook:
-        return TIMEGUI_COL32(220, 220, 170, 255); // Gold / Yellow lifecycle hook
+        return PackRGBA(255, 166, 87, 255); // #FFA657 Luminous amber
+    case TScriptSyntaxTokenType::PropertyField:
+        return PackRGBA(124, 232, 255, 255); // #7CE8FF Sky aqua
     case TScriptSyntaxTokenType::GlobalAPI:
-        return TIMEGUI_COL32(156, 220, 254, 255); // Light Blue API / Global
+        return PackRGBA(165, 180, 252, 255); // #A5B4FC Periwinkle
     case TScriptSyntaxTokenType::Macro:
-        return TIMEGUI_COL32(186, 134, 240, 255); // Violet macro / annotation
+        return PackRGBA(244, 114, 182, 255); // #F472B6 Electric orchid
     case TScriptSyntaxTokenType::Number:
-        return TIMEGUI_COL32(181, 206, 168, 255); // Light green number
+        return PackRGBA(163, 230, 53, 255); // #A3E635 Bright lime-mint
     case TScriptSyntaxTokenType::String:
-        return TIMEGUI_COL32(206, 145, 120, 255); // Coral / Orange string
+        return PackRGBA(134, 239, 172, 255); // #86EFAC Mint-emerald
     case TScriptSyntaxTokenType::Comment:
-        return TIMEGUI_COL32(106, 153, 85, 255); // Green comment
+        return PackRGBA(125, 133, 144, 255); // #7D8590 Cool muted slate
     case TScriptSyntaxTokenType::Operator:
-        return TIMEGUI_COL32(218, 112, 214, 255); // Operator
+        return PackRGBA(229, 231, 235, 255); // #E5E7EB Crisp white-silver
     case TScriptSyntaxTokenType::Punctuation:
-        return TIMEGUI_COL32(200, 200, 200, 255); // Light gray
+        return PackRGBA(156, 163, 175, 255); // #9CA3AF Muted cool gray
     case TScriptSyntaxTokenType::Error:
-        return TIMEGUI_COL32(244, 71, 71, 255); // Red error
+        return PackRGBA(255, 85, 85, 255); // #FF5555 Vivid crimson
     case TScriptSyntaxTokenType::Default:
     default:
-        return TIMEGUI_COL32(220, 220, 220, 255); // Default off-white text
+        return PackRGBA(243, 244, 246, 255); // #F3F4F6 Crisp off-white identifier
     }
+}
+
+static TScriptSyntaxTokenType ClassifyKeyword(const TEString &word)
+{
+    static const char *kControl[] = {"if",     "else",    "switch", "case",   "default",
+                                     "break",  "parallel", "branch", "while", "for",     "return"};
+    for (const char *kw : kControl)
+    {
+        if (word == kw)
+            return TScriptSyntaxTokenType::ControlKeyword;
+    }
+    static const char *kDecl[] = {"class", "let", "var", "public"};
+    for (const char *kw : kDecl)
+    {
+        if (word == kw)
+            return TScriptSyntaxTokenType::DeclarationKeyword;
+    }
+    static const char *kBoolNil[] = {"and", "or", "not", "true", "false", "nil"};
+    for (const char *kw : kBoolNil)
+    {
+        if (word == kw)
+            return TScriptSyntaxTokenType::BoolNilConstant;
+    }
+    return TScriptSyntaxTokenType::Default;
 }
 
 bool TScriptSyntaxHighlighter::IsKeyword(const TEString &word)
 {
-    static const TEArray<TEString> keywords = {"class", "let",      "var",    "if",     "else",   "switch",
-                                               "case",  "default",  "break",  "parallel", "branch", "while",
-                                               "for",   "return",   "public", "private", "protected", "and",
-                                               "or",    "not",      "true",   "false",  "nil"};
-    for (const auto &kw : keywords)
-    {
-        if (word == kw)
-            return true;
-    }
-    return false;
+    return ClassifyKeyword(word) != TScriptSyntaxTokenType::Default;
 }
 
 bool TScriptSyntaxHighlighter::IsType(const TEString &word)
@@ -267,6 +292,11 @@ TEArray<TScriptHighlightedToken> TScriptSyntaxHighlighter::Highlight(const TEStr
                 col++;
             }
             TEString word(start, p - start);
+            const char *lookahead = p;
+            while (*lookahead == ' ' || *lookahead == '\t')
+                ++lookahead;
+            const bool followedByParen = (*lookahead == '(');
+
             TScriptSyntaxTokenType type = TScriptSyntaxTokenType::Default;
             if (IsMacro(word))
                 type = TScriptSyntaxTokenType::Macro;
@@ -274,10 +304,16 @@ TEArray<TScriptHighlightedToken> TScriptSyntaxHighlighter::Highlight(const TEStr
                 type = TScriptSyntaxTokenType::Hook;
             else if (IsType(word))
                 type = TScriptSyntaxTokenType::Type;
-            else if (IsKeyword(word))
-                type = TScriptSyntaxTokenType::Keyword;
-            else if (IsGlobalAPI(word))
-                type = TScriptSyntaxTokenType::GlobalAPI;
+            else
+            {
+                const TScriptSyntaxTokenType kwType = ClassifyKeyword(word);
+                if (kwType != TScriptSyntaxTokenType::Default)
+                    type = kwType;
+                else if (IsGlobalAPI(word))
+                    type = TScriptSyntaxTokenType::GlobalAPI;
+                else if (followedByParen)
+                    type = TScriptSyntaxTokenType::FunctionCall;
+            }
 
             TScriptHighlightedToken tok;
             tok.type = type;
@@ -287,7 +323,7 @@ TEArray<TScriptHighlightedToken> TScriptSyntaxHighlighter::Highlight(const TEStr
             tok.column = startCol;
             tokens.push_back(tok);
 
-            // Support dotted API calls like Camera2D.AddTrauma or TimeGUI.Button
+            // Support dotted API calls & member property access like Camera2D.AddTrauma or player.speed
             if (*p == '.' && (IsAlpha(*(p + 1)) || *(p + 1) == '_'))
             {
                 TScriptHighlightedToken dotTok;
@@ -307,16 +343,24 @@ TEArray<TScriptHighlightedToken> TScriptSyntaxHighlighter::Highlight(const TEStr
                     p++;
                     col++;
                 }
+                const char *mLook = p;
+                while (*mLook == ' ' || *mLook == '\t')
+                    ++mLook;
+                const bool memberIsCall = (*mLook == '(');
                 TEString member(mStart, p - mStart);
                 TEString fullName = word + "." + member;
-                TScriptSyntaxTokenType mType = TScriptSyntaxTokenType::Default;
+                TScriptSyntaxTokenType mType = TScriptSyntaxTokenType::PropertyField;
                 if (TEReflectionRegistry::Get().FindFunction(fullName) != nullptr || IsGlobalAPI(fullName))
                 {
-                    mType = TScriptSyntaxTokenType::GlobalAPI;
+                    mType = memberIsCall ? TScriptSyntaxTokenType::FunctionCall : TScriptSyntaxTokenType::GlobalAPI;
                 }
                 else if (IsHook(member))
                 {
                     mType = TScriptSyntaxTokenType::Hook;
+                }
+                else if (memberIsCall)
+                {
+                    mType = TScriptSyntaxTokenType::FunctionCall;
                 }
 
                 TScriptHighlightedToken mTok;

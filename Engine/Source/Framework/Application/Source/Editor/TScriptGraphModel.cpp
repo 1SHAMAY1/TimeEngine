@@ -79,9 +79,17 @@ static bool ParseFloatSafe(const TEString &s, float &outVal)
     return true;
 }
 
+static TESet<TEString> &GetRegisteredKnownFunctions()
+{
+    static TESet<TEString> s_KnownFunctions;
+    return s_KnownFunctions;
+}
+
 static bool IsKnownFunction(const TEString &name, const TESet<TEString> &localFns)
 {
     if (name.IsEmpty() || localFns.Contains(name))
+        return true;
+    if (GetRegisteredKnownFunctions().Contains(name))
         return true;
     if (TEReflectionRegistry::Get().FindFunction(name) != nullptr)
         return true;
@@ -103,7 +111,7 @@ static TEString ExprToInlineString(const ExprNode &expr)
     {
         auto lit = StaticCastRef<LiteralNode>(expr);
         if (lit->value.IsString())
-            return "\"" + lit->value.stringVal + "\"";
+            return "\"" + lit->value.AsStringRef() + "\"";
         if (lit->value.IsBool())
             return lit->value.boolVal ? "true" : "false";
         if (lit->value.IsNil())
@@ -179,10 +187,146 @@ struct BuildCtx
     const GraphLayoutData *Layout = nullptr;
     TESet<TEString> UsedKeys;
     TESet<TEString> LocalFunctions;
+    TESet<TEString> LatentFunctions;
     TEMap<TEString, TEString> VarTypes;
     TEMap<TEString, TEPair<uint64, uint64>> EventParamPins; // paramName -> (eventNodeId, outputPinId)
+    bool InsideFunction = false;
+    bool CurrentFunctionPure = false;
+    TEString CurrentFunctionReturnType;
     GraphBuildReport *Report = nullptr;
 };
+
+static bool IsDirectLatentCallName(const TEString &fullName)
+{
+    TEString low = fullName.ToLower();
+    if (low == "delay" || low == "wait" || low.StartsWith("async_"))
+        return true;
+    if (const TEFunctionDesc *desc = TEReflectionRegistry::Get().FindFunction(fullName))
+        return desc->IsAsync();
+    return false;
+}
+
+static void CollectDirectLatentAndCalls(const StmtNode &stmt, bool &outDirectLatent, TESet<TEString> &outCalls);
+static void CollectLatentFromExpr(const ExprNode &expr, bool &outDirectLatent, TESet<TEString> &outCalls)
+{
+    if (!expr)
+        return;
+    if (expr->type == ASTNodeType::Call)
+    {
+        auto c = StaticCastRef<CallNode>(expr);
+        TEString fullName = c->callee ? (ExprToInlineString(c->callee) + "." + c->name) : c->name;
+        outCalls.Add(fullName);
+        if (IsDirectLatentCallName(fullName))
+            outDirectLatent = true;
+        for (size_t i = 0; i < c->args.Num(); ++i)
+            CollectLatentFromExpr(c->args[i], outDirectLatent, outCalls);
+    }
+    else if (expr->type == ASTNodeType::BinaryOp)
+    {
+        auto b = StaticCastRef<BinaryOpNode>(expr);
+        CollectLatentFromExpr(b->left, outDirectLatent, outCalls);
+        CollectLatentFromExpr(b->right, outDirectLatent, outCalls);
+    }
+    else if (expr->type == ASTNodeType::UnaryOp)
+    {
+        CollectLatentFromExpr(StaticCastRef<UnaryOpNode>(expr)->operand, outDirectLatent, outCalls);
+    }
+}
+
+static void CollectDirectLatentAndCalls(const StmtNode &stmt, bool &outDirectLatent, TESet<TEString> &outCalls)
+{
+    if (!stmt)
+        return;
+    switch (stmt->type)
+    {
+    case ASTNodeType::Parallel:
+    {
+        outDirectLatent = true;
+        auto p = StaticCastRef<ParallelNode>(stmt);
+        for (size_t i = 0; i < p->branches.Num(); ++i)
+            if (p->branches[i])
+                for (size_t s = 0; s < p->branches[i]->statements.Num(); ++s)
+                    CollectDirectLatentAndCalls(p->branches[i]->statements[s], outDirectLatent, outCalls);
+        break;
+    }
+    case ASTNodeType::If:
+    {
+        auto n = StaticCastRef<IfNode>(stmt);
+        CollectLatentFromExpr(n->condition, outDirectLatent, outCalls);
+        if (n->thenBlock)
+            for (size_t s = 0; s < n->thenBlock->statements.Num(); ++s)
+                CollectDirectLatentAndCalls(n->thenBlock->statements[s], outDirectLatent, outCalls);
+        if (n->elseBlock)
+            for (size_t s = 0; s < n->elseBlock->statements.Num(); ++s)
+                CollectDirectLatentAndCalls(n->elseBlock->statements[s], outDirectLatent, outCalls);
+        break;
+    }
+    case ASTNodeType::Switch:
+    {
+        auto n = StaticCastRef<SwitchNode>(stmt);
+        CollectLatentFromExpr(n->expr, outDirectLatent, outCalls);
+        for (size_t i = 0; i < n->cases.Num(); ++i)
+            if (n->cases[i].body)
+                for (size_t s = 0; s < n->cases[i].body->statements.Num(); ++s)
+                    CollectDirectLatentAndCalls(n->cases[i].body->statements[s], outDirectLatent, outCalls);
+        break;
+    }
+    case ASTNodeType::While:
+    {
+        auto n = StaticCastRef<WhileNode>(stmt);
+        CollectLatentFromExpr(n->condition, outDirectLatent, outCalls);
+        if (n->body)
+            for (size_t s = 0; s < n->body->statements.Num(); ++s)
+                CollectDirectLatentAndCalls(n->body->statements[s], outDirectLatent, outCalls);
+        break;
+    }
+    case ASTNodeType::ForCStyle:
+    {
+        auto n = StaticCastRef<ForCStyleNode>(stmt);
+        CollectLatentFromExpr(n->condition, outDirectLatent, outCalls);
+        if (n->body)
+            for (size_t s = 0; s < n->body->statements.Num(); ++s)
+                CollectDirectLatentAndCalls(n->body->statements[s], outDirectLatent, outCalls);
+        break;
+    }
+    case ASTNodeType::ForRange:
+    {
+        auto n = StaticCastRef<ForRangeNode>(stmt);
+        CollectLatentFromExpr(n->collection, outDirectLatent, outCalls);
+        if (n->body)
+            for (size_t s = 0; s < n->body->statements.Num(); ++s)
+                CollectDirectLatentAndCalls(n->body->statements[s], outDirectLatent, outCalls);
+        break;
+    }
+    case ASTNodeType::Assign:
+        CollectLatentFromExpr(StaticCastRef<AssignNode>(stmt)->value, outDirectLatent, outCalls);
+        break;
+    case ASTNodeType::PropertySet:
+        CollectLatentFromExpr(StaticCastRef<PropertySetNode>(stmt)->value, outDirectLatent, outCalls);
+        break;
+    case ASTNodeType::VarDecl:
+        CollectLatentFromExpr(StaticCastRef<VarDeclNode>(stmt)->init, outDirectLatent, outCalls);
+        break;
+    case ASTNodeType::Return:
+        CollectLatentFromExpr(StaticCastRef<ReturnNode>(stmt)->value, outDirectLatent, outCalls);
+        break;
+    case ASTNodeType::Call:
+    {
+        auto c = StaticCastRef<CallNode>(stmt);
+        TEString fullName = c->callee ? (ExprToInlineString(c->callee) + "." + c->name) : c->name;
+        outCalls.Add(fullName);
+        if (IsDirectLatentCallName(fullName))
+            outDirectLatent = true;
+        for (size_t i = 0; i < c->args.Num(); ++i)
+            CollectLatentFromExpr(c->args[i], outDirectLatent, outCalls);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+static bool IsEventFuncName(const TEString &name) { return name.StartsWith("on_"); }
 
 static bool IsComparisonOp(const TEString &op)
 {
@@ -315,7 +459,7 @@ static uint64 BuildDataExpr(BuildCtx &ctx, const ExprNode &expr, float x, float 
     if (expr->type == ASTNodeType::BinaryOp)
     {
         auto b = StaticCastRef<BinaryOpNode>(expr);
-        auto opNode = CreateRef<OperatorGraphNode>(b->op, false);
+        auto opNode = GraphNode::MakeOperator(b->op, false);
         opNode->LayoutKey = MakeUniqueLayoutKey("op:" + b->op, ctx.UsedKeys);
         if (auto *saved = layout.NodePositions.Find(opNode->LayoutKey))
             opNode->Position = *saved;
@@ -358,7 +502,7 @@ static uint64 BuildDataExpr(BuildCtx &ctx, const ExprNode &expr, float x, float 
     if (expr->type == ASTNodeType::UnaryOp)
     {
         auto u = StaticCastRef<UnaryOpNode>(expr);
-        auto opNode = CreateRef<OperatorGraphNode>(u->op, true);
+        auto opNode = GraphNode::MakeOperator(u->op, true);
         opNode->LayoutKey = MakeUniqueLayoutKey("op:" + u->op, ctx.UsedKeys);
         if (auto *saved = layout.NodePositions.Find(opNode->LayoutKey))
             opNode->Position = *saved;
@@ -429,7 +573,7 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
     case ASTNodeType::If:
     {
         auto n = StaticCastRef<IfNode>(stmt);
-        auto node = CreateRef<FlowControlGraphNode>(EFlowControlKind::Branch);
+        auto node = GraphNode::MakeFlowControl(EFlowControlKind::Branch);
         PlaceNode(ctx, *node, pathKey + ":if", x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
         GraphPin pCond = g.AddPin(*node, "Condition", "bool", ENodePinKind::Data, ENodePinDir::Input,
@@ -451,7 +595,7 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
     case ASTNodeType::Switch:
     {
         auto n = StaticCastRef<SwitchNode>(stmt);
-        auto node = CreateRef<FlowControlGraphNode>(EFlowControlKind::Switch);
+        auto node = GraphNode::MakeFlowControl(EFlowControlKind::Switch);
         PlaceNode(ctx, *node, pathKey + ":switch", x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
         GraphPin pVal =
@@ -496,7 +640,8 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
     case ASTNodeType::Parallel:
     {
         auto n = StaticCastRef<ParallelNode>(stmt);
-        auto node = CreateRef<FlowControlGraphNode>(EFlowControlKind::Parallel);
+        auto node = GraphNode::MakeFlowControl(EFlowControlKind::Parallel);
+        node->IsLatent = true;
         node->DynamicBranchCount = static_cast<int32>(n->branches.Num());
         PlaceNode(ctx, *node, pathKey + ":parallel", x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
@@ -520,7 +665,7 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
     case ASTNodeType::While:
     {
         auto n = StaticCastRef<WhileNode>(stmt);
-        auto node = CreateRef<FlowControlGraphNode>(EFlowControlKind::While);
+        auto node = GraphNode::MakeFlowControl(EFlowControlKind::While);
         PlaceNode(ctx, *node, pathKey + ":while", x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
         GraphPin pCond = g.AddPin(*node, "Condition", "bool", ENodePinKind::Data, ENodePinDir::Input,
@@ -538,7 +683,7 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
     case ASTNodeType::ForRange:
     {
         auto n = StaticCastRef<ForRangeNode>(stmt);
-        auto node = CreateRef<FlowControlGraphNode>(EFlowControlKind::ForRange);
+        auto node = GraphNode::MakeFlowControl(EFlowControlKind::ForRange);
         node->Metadata = n->varName;
         PlaceNode(ctx, *node, pathKey + ":for_range", x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
@@ -557,7 +702,7 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
     case ASTNodeType::ForCStyle:
     {
         auto n = StaticCastRef<ForCStyleNode>(stmt);
-        auto node = CreateRef<FlowControlGraphNode>(EFlowControlKind::For);
+        auto node = GraphNode::MakeFlowControl(EFlowControlKind::For);
         PlaceNode(ctx, *node, pathKey + ":for", x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
         GraphPin pCond = g.AddPin(*node, "Condition", "bool", ENodePinKind::Data, ENodePinDir::Input,
@@ -574,7 +719,7 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
     }
     case ASTNodeType::Break:
     {
-        auto node = CreateRef<FlowControlGraphNode>(EFlowControlKind::Break);
+        auto node = GraphNode::MakeFlowControl(EFlowControlKind::Break);
         PlaceNode(ctx, *node, pathKey + ":break", x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
         uint64 id = g.AddNode(node);
@@ -584,16 +729,39 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
     case ASTNodeType::Return:
     {
         auto n = StaticCastRef<ReturnNode>(stmt);
-        auto node = CreateRef<FlowControlGraphNode>(EFlowControlKind::Return);
+        TERef<GraphNode> node;
+        if (ctx.InsideFunction)
+        {
+            node = CreateRef<GraphNode>();
+            node->Role = EGraphNodeRole::FunctionReturn;
+            node->SymbolName = "return";
+            node->Title = "Return";
+            node->ReturnType = ctx.CurrentFunctionReturnType;
+            node->IsPureFunction = ctx.CurrentFunctionPure;
+            node->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::FunctionReturn);
+        }
+        else
+        {
+            node = GraphNode::MakeFlowControl(EFlowControlKind::Return);
+        }
         PlaceNode(ctx, *node, pathKey + ":return", x, y);
-        GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
+        uint64 pExecInId = 0;
+        if (!ctx.CurrentFunctionPure)
+            pExecInId = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input).Id;
         uint64 pValId = 0;
         if (n->value)
-            pValId = g.AddPin(*node, "Value", InferExprType(n->value, ctx), ENodePinKind::Data, ENodePinDir::Input,
+        {
+            TEString retName = ctx.InsideFunction ? "ReturnValue" : "Value";
+            TEString retType = (!ctx.CurrentFunctionReturnType.IsEmpty() && ctx.CurrentFunctionReturnType != "void")
+                                   ? ctx.CurrentFunctionReturnType
+                                   : InferExprType(n->value, ctx);
+            pValId = g.AddPin(*node, retName, retType, ENodePinKind::Data, ENodePinDir::Input,
                               ExprToInlineString(n->value), true)
                          .Id;
+        }
         uint64 id = g.AddNode(node);
-        LinkPrev(id, pExecIn.Id);
+        if (pExecInId != 0)
+            LinkPrev(id, pExecInId);
         if (n->value && pValId != 0)
             WireDataExprIfComplex(ctx, n->value, id, pValId, x - 180.0f, y + 50.0f);
         return id;
@@ -677,6 +845,8 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
         node->IconPath = "Graph/FunctionNodeIcon";
         node->Role = EGraphNodeRole::Call;
         node->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Call);
+        if (ctx.LatentFunctions.Contains(fullName) || IsDirectLatentCallName(fullName))
+            node->IsLatent = true;
 
         if (!n->callee && !IsKnownFunction(fullName, ctx.LocalFunctions))
         {
@@ -771,14 +941,13 @@ static TEString ResolveDataPinExpr(const UINodeGraph &graph, uint64 nodeId, cons
     TEString res;
     if (src->Kind == EGraphNodeKind::Operator)
     {
-        auto *op = static_cast<const OperatorGraphNode *>(src);
-        if (op->IsUnary && src->Inputs.Num() >= 1)
-            res = op->Operator + ResolveDataPinExpr(graph, src->Id, src->Inputs[0], visiting);
+        if (src->IsUnary && src->Inputs.Num() >= 1)
+            res = src->Operator + ResolveDataPinExpr(graph, src->Id, src->Inputs[0], visiting);
         else if (src->Inputs.Num() >= 2)
-            res = "(" + ResolveDataPinExpr(graph, src->Id, src->Inputs[0], visiting) + " " + op->Operator + " " +
+            res = "(" + ResolveDataPinExpr(graph, src->Id, src->Inputs[0], visiting) + " " + src->Operator + " " +
                   ResolveDataPinExpr(graph, src->Id, src->Inputs[1], visiting) + ")";
         else
-            res = op->Operator;
+            res = src->Operator;
     }
     else if (src->Role == EGraphNodeRole::Event)
     {
@@ -850,7 +1019,7 @@ static void EmitExecChain(const UINodeGraph &graph, uint64 startNodeId, int32 in
 
         if (n->Kind == EGraphNodeKind::FlowControl)
         {
-            auto *fc = static_cast<const FlowControlGraphNode *>(n);
+            const GraphNode *fc = n;
             if (fc->FlowKind == EFlowControlKind::Branch)
             {
                 TEString cond = ResolveArg("Condition", "true");
@@ -997,6 +1166,22 @@ static void EmitExecChain(const UINodeGraph &graph, uint64 startNodeId, int32 in
             curId = FollowPin("Then");
             continue;
         }
+        else if (n->Role == EGraphNodeRole::FunctionReturn)
+        {
+            TEString val;
+            for (size_t i = 0; i < n->Inputs.Num(); ++i)
+            {
+                if (n->Inputs[i].Kind == ENodePinKind::Data)
+                {
+                    TESet<uint64> dataVis;
+                    val = StripOuterParens(ResolveDataPinExpr(graph, n->Id, n->Inputs[i], dataVis));
+                    break;
+                }
+            }
+            EmitIndent(out, indent);
+            out += val.IsEmpty() ? "return;\n" : ("return " + val + ";\n");
+            break;
+        }
         else if (n->Role == EGraphNodeRole::Call || n->Role == EGraphNodeRole::Unresolved)
         {
             TEString args;
@@ -1058,7 +1243,7 @@ GraphLayoutData GraphLayoutData::Parse(const TEString &rawSection)
             GraphNoteLayout note;
             note.Key = parts[0];
             note.Position = TEVector2(x, y);
-            note.Size = TEVector2(w < 120.0f ? 120.0f : w, h < 64.0f ? 64.0f : h);
+            note.Size = TEVector2(w < 120.0f ? 120.0f : w, h < 40.0f ? 40.0f : h);
             TEString text;
             for (size_t p = 5; p < parts.Num(); ++p)
             {
@@ -1094,6 +1279,12 @@ TEString GraphLayoutData::Serialize() const
 }
 
 // ── TScriptGraphModel ───────────────────────────────────────────────────────
+
+void TScriptGraphModel::RegisterKnownFunction(const TEString &name)
+{
+    if (!name.IsEmpty())
+        GetRegisteredKnownFunctions().Add(name);
+}
 
 GraphBuildReport TScriptGraphModel::BuildFromProgram(const TScriptProgram &program, const GraphLayoutData &layout,
                                                      UINodeGraph &outGraph, const TEString &sourceHint,
@@ -1155,19 +1346,85 @@ GraphBuildReport TScriptGraphModel::BuildFromProgram(const TScriptProgram &progr
         }
     }
 
+    // Compute transitive IsLatent set across all Event/Function handlers (fixed-point loop)
+    TEMap<TEString, TESet<TEString>> callGraph;
+    auto GatherFunc = [&](const TERef<EventFuncNode> &evt)
+    {
+        if (!evt)
+            return;
+        bool directLatent = (evt->spec.ExecFlags & TEFuncExec_Async) != 0;
+        TESet<TEString> calls;
+        if (evt->body)
+            for (size_t s = 0; s < evt->body->statements.Num(); ++s)
+                CollectDirectLatentAndCalls(evt->body->statements[s], directLatent, calls);
+        if (directLatent)
+            ctx.LatentFunctions.Add(evt->eventName);
+        callGraph[evt->eventName] = calls;
+    };
+    for (const auto &stmt : program.topLevel)
+        if (stmt && stmt->type == ASTNodeType::EventFunc)
+            GatherFunc(StaticCastRef<EventFuncNode>(stmt));
+    for (const auto &cls : program.classes)
+        if (cls)
+            for (const auto &m : cls->members)
+                if (m && m->type == ASTNodeType::EventFunc)
+                    GatherFunc(StaticCastRef<EventFuncNode>(m));
+    bool latentChanged = true;
+    int32 latentIters = 0;
+    while (latentChanged && latentIters < 32)
+    {
+        latentChanged = false;
+        ++latentIters;
+        callGraph.ForEach(
+            [&](const TEString &fnName, const TESet<TEString> &callees)
+            {
+                if (ctx.LatentFunctions.Contains(fnName))
+                    return;
+                for (const auto &callee : callees)
+                {
+                    if (ctx.LatentFunctions.Contains(callee))
+                    {
+                        ctx.LatentFunctions.Add(fnName);
+                        latentChanged = true;
+                        break;
+                    }
+                }
+            });
+    }
+
     auto EmitEventNode = [&](const TERef<EventFuncNode> &evt, float y)
     {
         if (!evt)
             return;
         ctx.EventParamPins.Clear();
+        const bool isEvent = IsEventFuncName(evt->eventName);
+        const bool isPure = !isEvent && ((evt->spec.ExecFlags & TEFuncExec_Pure) != 0);
+        const TEString retType = evt->returnType.IsEmpty() ? (isEvent ? "" : "void") : evt->returnType;
+        ctx.InsideFunction = !isEvent;
+        ctx.CurrentFunctionPure = isPure;
+        ctx.CurrentFunctionReturnType = retType;
+
         auto node = CreateRef<GraphNode>();
-        node->Title = evt->eventName;
         node->SymbolName = evt->eventName;
-        node->IconPath = "Graph/EventNodeIcon";
-        node->Role = EGraphNodeRole::Event;
-        node->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Event);
-        PlaceNode(ctx, *node, "event:" + evt->eventName, 40.0f, y);
-        GraphPin pExec = outGraph.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Output);
+        node->IconPath = isEvent ? "Graph/EventNodeIcon" : "Graph/FunctionNodeIcon";
+        node->Role = isEvent ? EGraphNodeRole::Event : EGraphNodeRole::FunctionEntry;
+        node->Title = isEvent ? evt->eventName : (TEString("\xc6\x92 ") + evt->eventName);
+        node->HeaderColor = GetHeaderColorForRole(node->Role);
+        node->IsLatent = ctx.LatentFunctions.Contains(evt->eventName);
+        node->IsPureFunction = isPure;
+        node->ReturnType = retType;
+        if (!isEvent)
+        {
+            node->Subtitle = isPure ? "Pure" : retType;
+            if (!retType.IsEmpty() && retType != "void")
+                node->FunctionReturns.Add(GraphLocalVar{"ReturnValue", retType, retType == "bool" ? "false" : "0"});
+        }
+        PlaceNode(ctx, *node, (isEvent ? "event:" : "fn:") + evt->eventName, 40.0f, y);
+
+        uint64 execOutId = 0;
+        if (!isPure)
+            execOutId = outGraph.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Output).Id;
+
         TEArray<TEPair<TEString, uint64>> paramPinIds;
         for (size_t i = 0; i < evt->params.Num(); ++i)
         {
@@ -1178,14 +1435,59 @@ GraphBuildReport TScriptGraphModel::BuildFromProgram(const TScriptProgram &progr
             ctx.VarTypes[pm.name] = t;
             node->Metadata += (i > 0 ? ", " : "") + (pm.type.IsEmpty() ? pm.name : (pm.type + " " + pm.name));
         }
+
+        // Extract leading var declarations into scoped FunctionEntry::LocalVariables
+        size_t bodyStartIdx = 0;
+        if (!isEvent && evt->body)
+        {
+            while (bodyStartIdx < evt->body->statements.Num())
+            {
+                const auto &st = evt->body->statements[bodyStartIdx];
+                if (!st || st->type != ASTNodeType::VarDecl)
+                    break;
+                auto vd = StaticCastRef<VarDeclNode>(st);
+                GraphLocalVar lv;
+                lv.Name = vd->name;
+                lv.TypeName = vd->type.IsEmpty() ? "float" : vd->type;
+                lv.DefaultValue = vd->init ? ExprToInlineString(vd->init) : "0";
+                node->LocalVariables.Add(lv);
+                ctx.VarTypes[lv.Name] = lv.TypeName;
+                ++bodyStartIdx;
+            }
+        }
+
         uint64 evtId = outGraph.AddNode(node);
         for (size_t i = 0; i < paramPinIds.Num(); ++i)
             ctx.EventParamPins[paramPinIds[i].Key] = TEPair<uint64, uint64>(evtId, paramPinIds[i].Value);
-        if (evt->body)
-            BuildBlockChain(ctx, *evt->body, "event:" + evt->eventName, evtId, pExec.Id, 300.0f, y);
+        if (evt->body && bodyStartIdx < evt->body->statements.Num())
+        {
+            if (bodyStartIdx == 0)
+            {
+                BuildBlockChain(ctx, *evt->body, (isEvent ? "event:" : "fn:") + evt->eventName, evtId, execOutId,
+                                300.0f, y);
+            }
+            else
+            {
+                BlockNode remaining;
+                for (size_t s = bodyStartIdx; s < evt->body->statements.Num(); ++s)
+                    remaining.statements.push_back(evt->body->statements[s]);
+                BuildBlockChain(ctx, remaining, "fn:" + evt->eventName, evtId, execOutId, 300.0f, y);
+            }
+        }
+        ctx.InsideFunction = false;
+        ctx.CurrentFunctionPure = false;
+        ctx.CurrentFunctionReturnType = "";
     };
 
     float rowY = 40.0f;
+    for (const auto &stmt : program.topLevel)
+    {
+        if (stmt && stmt->type == ASTNodeType::EventFunc)
+        {
+            EmitEventNode(StaticCastRef<EventFuncNode>(stmt), rowY);
+            rowY += 200.0f;
+        }
+    }
     for (const auto &cls : program.classes)
     {
         if (!cls)
@@ -1199,20 +1501,12 @@ GraphBuildReport TScriptGraphModel::BuildFromProgram(const TScriptProgram &progr
             }
         }
     }
-    for (const auto &stmt : program.topLevel)
-    {
-        if (stmt && stmt->type == ASTNodeType::EventFunc)
-        {
-            EmitEventNode(StaticCastRef<EventFuncNode>(stmt), rowY);
-            rowY += 200.0f;
-        }
-    }
 
     // Restore Custom Notes strictly from ---GRAPH_LAYOUT---
     for (size_t i = 0; i < layout.Notes.Num(); ++i)
     {
         const auto &nl = layout.Notes[i];
-        auto note = CreateRef<NoteGraphNode>(nl.Text);
+        auto note = GraphNode::MakeNote(nl.Text);
         note->LayoutKey = MakeUniqueLayoutKey(nl.Key.IsEmpty() ? "note:restored" : nl.Key, ctx.UsedKeys);
         note->Position = nl.Position;
         note->Size = nl.Size;
@@ -1246,12 +1540,11 @@ GraphBuildReport TScriptGraphModel::EmitTScript(const UINodeGraph &graph, GraphL
             continue;
         if (n->IsCommentNote())
         {
-            auto *note = static_cast<const NoteGraphNode *>(n.get());
             GraphNoteLayout nl;
             nl.Key = n->LayoutKey.IsEmpty() ? ("note:" + TEString::FromUInt64(n->Id)) : n->LayoutKey;
             nl.Position = n->Position;
             nl.Size = n->Size;
-            nl.Text = note->NoteText;
+            nl.Text = n->NoteText;
             outLayout.Notes.Add(nl);
             reachable.Add(n->Id);
         }
@@ -1265,12 +1558,62 @@ GraphBuildReport TScriptGraphModel::EmitTScript(const UINodeGraph &graph, GraphL
     for (size_t i = 0; i < nodes.Num(); ++i)
     {
         const auto &n = nodes[i];
-        if (!n || n->Role != EGraphNodeRole::Event)
+        if (!n || (n->Role != EGraphNodeRole::Event && n->Role != EGraphNodeRole::FunctionEntry))
             continue;
         reachable.Add(n->Id);
         if (!firstEvt)
             outSource += "\n";
         firstEvt = false;
+
+        if (n->Role == EGraphNodeRole::FunctionEntry)
+        {
+            if (n->IsPureFunction)
+                outSource += "#[Pure]\n";
+            TEString prefix = (!n->ReturnType.IsEmpty() && n->ReturnType != "void") ? (n->ReturnType + " ") : "";
+            outSource += prefix + n->SymbolName + "(" + n->Metadata + ") {\n";
+            for (size_t lv = 0; lv < n->LocalVariables.Num(); ++lv)
+            {
+                const auto &l = n->LocalVariables[lv];
+                outSource += "    var " + l.Name + " = " + (l.DefaultValue.IsEmpty() ? "0" : l.DefaultValue) + ";\n";
+            }
+            const GraphPin *pExec = n->FindPinByName("Exec", ENodePinDir::Output);
+            if (pExec)
+            {
+                auto outs = graph.GetOutgoingLinks(n->Id, pExec->Id);
+                if (!outs.IsEmpty())
+                {
+                    TESet<uint64> execVisited;
+                    execVisited.Add(n->Id);
+                    EmitExecChain(graph, outs[0].ToNodeId, 1, execVisited, reachable, report, outSource);
+                }
+            }
+            else if (n->IsPureFunction)
+            {
+                for (size_t ri = 0; ri < nodes.Num(); ++ri)
+                {
+                    const auto &rn = nodes[ri];
+                    if (rn && rn->Role == EGraphNodeRole::FunctionReturn &&
+                        graph.FindOwningFunctionNodeId(rn->Id) == n->Id)
+                    {
+                        reachable.Add(rn->Id);
+                        TEString val;
+                        for (size_t ip = 0; ip < rn->Inputs.Num(); ++ip)
+                        {
+                            if (rn->Inputs[ip].Kind == ENodePinKind::Data)
+                            {
+                                TESet<uint64> dataVis;
+                                val = StripOuterParens(ResolveDataPinExpr(graph, rn->Id, rn->Inputs[ip], dataVis));
+                                break;
+                            }
+                        }
+                        outSource += val.IsEmpty() ? "    return;\n" : ("    return " + val + ";\n");
+                        break;
+                    }
+                }
+            }
+            outSource += "}\n";
+            continue;
+        }
 
         outSource += n->SymbolName + "(" + n->Metadata + ") {\n";
         const GraphPin *pExec = n->FindPinByName("Exec", ENodePinDir::Output);

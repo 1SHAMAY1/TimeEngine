@@ -6,149 +6,163 @@
 #include "AssetEditorRegistry.hpp"
 #include "AssetRegistry.hpp"
 #include "Texture.hpp"
-#include "EditorPanel.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "Layers/EditorLayer.hpp"
 #include "MathUtils.hpp"
+#include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
+#include "TimeGUIScopes.hpp"
+#include "TimeGUIToolkit.hpp"
+#include "PropertyDrawers.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "TScriptValue.hpp"
 
 // ── Panel helpers ────────────────────────────────────────────────────────────
 
-TERef<IEditorPanel> EditorUtils::FindPanel(TERef<EditorLayer> editor, const TEString &id)
+EditorPanelComponent *EditorUtils::FindPanel(TERef<EditorLayer> /*editor*/, const TEString &id)
 {
-    if (!editor)
-        return nullptr;
-    return editor->GetPanelByID(id);
+    return EditorWorld::FindPanel(id);
 }
 
-void EditorUtils::TogglePanel(TERef<EditorLayer> editor, const TEString &id)
+void EditorUtils::TogglePanel(TERef<EditorLayer> /*editor*/, const TEString &id)
 {
-    auto panel = FindPanel(editor, id);
-    if (panel)
-        panel->SetVisible(!panel->IsVisible());
+    EditorWorld::TogglePanelOpen(id);
 }
 
-bool EditorUtils::IsPanelVisible(TERef<EditorLayer> editor, const TEString &id)
+bool EditorUtils::IsPanelVisible(TERef<EditorLayer> /*editor*/, const TEString &id)
 {
-    auto panel = FindPanel(editor, id);
-    return panel && panel->IsVisible();
+    return EditorWorld::IsPanelOpen(id);
 }
 
 // ── UI helpers ────────────────────────────────────────────────────────────────
 
-void EditorUtils::DrawSectionHeader(const TEString &label)
-{
-    TimeGUI::PushStyleColor(TimeGUICol_Text, TEVector4(0.85f, 0.85f, 0.85f, 1.0f));
-    TimeGUI::Separator();
-    TimeGUI::Text(label);
-    TimeGUI::Separator();
-    TimeGUI::PopStyleColor();
-}
+void EditorUtils::DrawSectionHeader(const TEString &label) { TimeGUIToolkit::SectionHeader(label); }
 
-void EditorUtils::DrawCenteredText(const TEString &label)
-{
-    float winW = TimeGUI::GetContentRegionAvail().x;
-    float textW = TimeGUI::CalcTextSize(label).x;
-    if (textW < winW)
-        TimeGUI::SetCursorPosX(TimeGUI::GetCursorPosX() + (winW - textW) * 0.5f);
-    TimeGUI::TextUnformatted(label);
-}
+void EditorUtils::DrawCenteredText(const TEString &label) { TimeGUI::Text(label); }
 
 void EditorUtils::DrawHelpMarker(const TEString &text)
 {
-    TimeGUI::TextDisabled("(?)");
+    TimeGUI::TextMuted("(?)");
     if (TimeGUI::IsItemHovered())
     {
-        TimeGUI::SetItemTooltip(text);
+        TimeGUI::BeginTooltip();
+        TimeGUI::Text(text);
+        TimeGUI::EndTooltip();
     }
 }
 
 void EditorUtils::DrawBadge(const TEString &label, float r, float g, float b, float a)
 {
-    TEVector2 pos = TimeGUI::GetCursorScreenPos();
-    TEVector2 textSz = TimeGUI::CalcTextSize(label);
-    TEVector2 pad = {6.0f, 2.0f};
-    TEVector2 rectMin = pos;
-    TEVector2 rectMax = {pos.x + textSz.x + pad.x * 2.0f, pos.y + textSz.y + pad.y * 2.0f};
+    const TEVector2 textSz = TimeGUI::CalcTextSize(label);
+    const TEVector2 pad(6.0f, 2.0f);
+    const TEVector2 size(textSz.x + pad.x * 2.0f, textSz.y + pad.y * 2.0f);
+    TimeGUI::Spacer(size);
+    const TEVector4 rect = TimeGUI::GetItemRect();
+    const TEVector2 rectMin(rect.x, rect.y);
+    const TEVector2 rectMax(rect.x + size.x, rect.y + size.y);
 
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    TEVector4 col(r, g, b, a);
-    dl.AddRectFilled(rectMin, rectMax, TimeGUI::ColorConvertFloat4ToU32(col), 4.0f);
-    dl.AddText({rectMin.x + pad.x, rectMin.y + pad.y}, 0xFFFFFFFF, label);
-    TimeGUI::Dummy({rectMax.x - rectMin.x, rectMax.y - rectMin.y});
+    const TimeGUIDrawList dl = TimeGUI::GetDrawList();
+    dl.AddRectFilled(rectMin, rectMax, TEColor(r, g, b, a), 4.0f);
+    dl.AddText(TEVector2(rectMin.x + pad.x, rectMin.y + pad.y), label, TEColor(1.0f, 1.0f, 1.0f, 1.0f));
 }
 
-bool EditorUtils::BeginCard(const char *id, const char *header, bool autoResizeY)
+bool EditorUtils::BeginCard(const char *id, const char *header, bool autoResizeY, const char *description)
 {
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_ChildRounding, 6.0f);
-    TimeGUI::PushStyleColor(TimeGUICol_ChildBg, TEVector4(0.08f, 0.10f, 0.13f, 0.92f));
-    int flags = autoResizeY ? TimeGUIWindowFlags_AlwaysAutoResize : 0;
-    bool open = TimeGUI::BeginChild(id, {0, 0}, false, flags);
-    if (open)
-    {
-        TEVector2 wPos = TimeGUI::GetWindowPos();
-        TEVector2 wSize = TimeGUI::GetWindowSize();
-        UIIconAtlas::Get().DrawNineSlice("PanelFrame", wPos, wSize, TEVector4(10.0f, 10.0f, 10.0f, 10.0f),
-                                         TEVector4(1.0f, 1.0f, 1.0f, 0.85f));
-        TimeGUI::Dummy(TEVector2(0.0f, 4.0f));
-        TimeGUI::Indent(8.0f);
-        if (header && header[0] != '\0')
-        {
-            TimeGUI::TextUnformatted(header);
-            TimeGUI::Separator();
-        }
-    }
+    CardConfig cfg;
+    cfg.Width = UIDimension::Grow();
+    cfg.Height = autoResizeY ? UIDimension::Fit() : UIDimension::Grow();
+    cfg.Padding = 10.0f;
+    cfg.ShowBorder = true;
+    const bool open = TimeGUI::BeginCard(id ? TEString(id) : TEString("##Card"), cfg);
+    if (open && header && header[0] != '\0')
+        EditorUtils::SectionHeader(header, description);
     return open;
 }
 
-void EditorUtils::EndCard()
+void EditorUtils::SectionHeader(const char *title, const char *description)
 {
-    TimeGUI::EndChild();
-    TimeGUI::PopStyleColor();
-    TimeGUI::PopStyleVar();
+    if (!title || title[0] == '\0')
+        return;
+    const TimeGUITheme theme = TimeGUI::GetTheme();
+    TimeGUI::TextColored(theme.TextPrimary, title);
+    if (description && description[0] != '\0' && TimeGUI::IsItemHovered())
+        TimeGUI::Tooltip(description);
+    TimeGUI::Separator();
 }
 
-TEVector4 EditorUtils::SemanticSuccessTint() { return {0.42f, 1.35f, 0.52f, 1.0f}; }
-TEVector4 EditorUtils::SemanticDangerTint() { return {1.45f, 0.42f, 0.42f, 1.0f}; }
-TEVector4 EditorUtils::SemanticPrimaryTint() { return {0.42f, 1.22f, 1.60f, 1.0f}; }
-TEVector4 EditorUtils::SemanticWarningTint() { return {1.50f, 1.15f, 0.35f, 1.0f}; }
+void EditorUtils::EndCard() { TimeGUI::EndCard(); }
+
+static ButtonConfig MakeTintedButtonConfig(const TEVector4 &tint, const TEVector2 &size)
+{
+    ButtonConfig cfg;
+    cfg.Width = (size.x > 0.0f) ? UIDimension::Px(size.x) : UIDimension::Fit();
+    cfg.Height = (size.y > 0.0f) ? UIDimension::Px(size.y) : UIDimension::Fit();
+    if (tint.w > 0.0f)
+    {
+        const float r = Clamp(tint.x, 0.0f, 1.0f);
+        const float g = Clamp(tint.y, 0.0f, 1.0f);
+        const float b = Clamp(tint.z, 0.0f, 1.0f);
+        const float a = Clamp(tint.w, 0.0f, 1.0f);
+        cfg.NormalBg = TEColor(r, g, b, 0.18f * a);
+        cfg.HoveredBg = TEColor(r, g, b, 0.30f * a);
+        cfg.ActiveBg = TEColor(r, g, b, 0.12f * a);
+        cfg.BorderColor = TEColor(r, g, b, 0.56f * a);
+        cfg.TextColor = TimeGUI::GetTheme().TextPrimary;
+    }
+    return cfg;
+}
+
+TEVector4 EditorUtils::SemanticSuccessTint()
+{
+    const TEColor c = TimeGUI::GetTheme().Success;
+    return {c.r, c.g, c.b, 1.0f};
+}
+
+TEVector4 EditorUtils::SemanticDangerTint()
+{
+    const TEColor c = TimeGUI::GetTheme().Error;
+    return {c.r, c.g, c.b, 1.0f};
+}
+
+TEVector4 EditorUtils::SemanticPrimaryTint()
+{
+    const TEColor c = TimeGUI::GetTheme().Accent;
+    return {c.r, c.g, c.b, 1.0f};
+}
+
+TEVector4 EditorUtils::SemanticWarningTint()
+{
+    const TEColor c = TimeGUI::GetTheme().Warning;
+    return {c.r, c.g, c.b, 1.0f};
+}
 
 bool EditorUtils::SuccessButton(const TEString &label, const TEVector2 &size)
 {
-    TimeGUI::PushButtonTint(SemanticSuccessTint());
-    bool clicked = TimeGUI::Button(label, size);
-    TimeGUI::PopButtonTint();
-    return clicked;
+    return TimeGUI::Button(label, MakeTintedButtonConfig(SemanticSuccessTint(), size));
 }
 
 bool EditorUtils::DangerButton(const TEString &label, const TEVector2 &size)
 {
-    TimeGUI::PushButtonTint(SemanticDangerTint());
-    bool clicked = TimeGUI::Button(label, size);
-    TimeGUI::PopButtonTint();
-    return clicked;
+    return TimeGUI::Button(label, MakeTintedButtonConfig(SemanticDangerTint(), size));
 }
 
 bool EditorUtils::PrimaryButton(const TEString &label, const TEVector2 &size)
 {
-    TimeGUI::PushButtonTint(SemanticPrimaryTint());
-    bool clicked = TimeGUI::Button(label, size);
-    TimeGUI::PopButtonTint();
-    return clicked;
+    ButtonConfig cfg;
+    cfg.Primary = true;
+    cfg.Width = (size.x > 0.0f) ? UIDimension::Px(size.x) : UIDimension::Fit();
+    cfg.Height = (size.y > 0.0f) ? UIDimension::Px(size.y) : UIDimension::Fit();
+    return TimeGUI::Button(label, cfg);
 }
 
 bool EditorUtils::WarningButton(const TEString &label, const TEVector2 &size)
 {
-    TimeGUI::PushButtonTint(SemanticWarningTint());
-    bool clicked = TimeGUI::Button(label, size);
-    TimeGUI::PopButtonTint();
-    return clicked;
+    return TimeGUI::Button(label, MakeTintedButtonConfig(SemanticWarningTint(), size));
 }
 
 bool EditorUtils::ButtonWithIcon(const TEString &label, const TEString &iconKey, const TEVector4 &tint,
-                                 const TEVector2 &size, unsigned int iconTint)
+                                 const TEVector2 &size, const TEColor &iconTint)
 {
     int hashIdx = label.Find("##");
     TEString visText =
@@ -167,43 +181,39 @@ bool EditorUtils::ButtonWithIcon(const TEString &label, const TEString &iconKey,
 
     float btnW = size.x;
     if (btnW < 0.0f)
-    {
-        btnW = Max(contentW + 16.0f, TimeGUI::GetContentRegionAvail().x);
-    }
+        btnW = Max(contentW + 16.0f, TimeGUI::GetAvailableRegion().x);
     else if (btnW == 0.0f)
-    {
         btnW = contentW + (visText.IsEmpty() ? 12.0f : 20.0f);
-    }
     else if (!visText.IsEmpty())
-    {
         btnW = Max(btnW, contentW + 14.0f);
-    }
 
-    const bool hasTint = (tint.w > 0.0f);
-    if (hasTint)
-        TimeGUI::PushButtonTint(tint);
-    bool clicked = TimeGUI::Button(idOnly, TEVector2(btnW, btnH));
-    if (hasTint)
-        TimeGUI::PopButtonTint();
+    bool clicked = TimeGUI::Button(idOnly, MakeTintedButtonConfig(tint, TEVector2(btnW, btnH)));
 
-    TEVector2 rMin = TimeGUI::GetItemRectMin();
-    TEVector2 rMax = TimeGUI::GetItemRectMax();
-    float realW = rMax.x - rMin.x;
-    float realH = rMax.y - rMin.y;
-    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    const TEVector4 r = TimeGUI::GetItemRect();
+    const float realW = r.z;
+    const float realH = r.w;
+    const TimeGUIDrawList dl = TimeGUI::GetDrawList();
 
-    float startX = rMin.x + Max(6.0f, (realW - contentW) * 0.5f);
+    if (hasIcon && visText.IsEmpty())
+        iconSize = Min(iconSize, Max(8.0f, realW - 4.0f));
+    contentW = (hasIcon ? iconSize : 0.0f) + gap + textSize.x;
+    float startX = r.x + (visText.IsEmpty() ? Max(0.0f, (realW - contentW) * 0.5f)
+                                            : Max(6.0f, (realW - contentW) * 0.5f));
     if (hasIcon)
     {
-        float iconY = rMin.y + (realH - iconSize) * 0.5f;
+        float iconY = r.y + (realH - iconSize) * 0.5f;
+        uint32_t tintU32 = (TECast<uint32_t>(Clamp(iconTint.r, 0.0f, 1.0f) * 255.0f) << 0) |
+                           (TECast<uint32_t>(Clamp(iconTint.g, 0.0f, 1.0f) * 255.0f) << 8) |
+                           (TECast<uint32_t>(Clamp(iconTint.b, 0.0f, 1.0f) * 255.0f) << 16) |
+                           (TECast<uint32_t>(Clamp(iconTint.a, 0.0f, 1.0f) * 255.0f) << 24);
         UIIconAtlas::Get().DrawIcon(dl, iconKey, TEVector2(startX, iconY),
-                                    TEVector2(startX + iconSize, iconY + iconSize), iconTint);
+                                    TEVector2(startX + iconSize, iconY + iconSize), tintU32);
         startX += iconSize + gap;
     }
     if (!visText.IsEmpty())
     {
-        float textY = rMin.y + (realH - textSize.y) * 0.5f;
-        dl.AddText(TEVector2(startX, textY), TIMEGUI_COL32(236, 242, 248, 255), visText);
+        float textY = r.y + (realH - textSize.y) * 0.5f;
+        dl.AddText(TEVector2(startX, textY), visText, TimeGUI::GetTheme().TextPrimary);
     }
     return clicked;
 }
@@ -230,7 +240,7 @@ bool EditorUtils::WarningIconButton(const TEString &label, const TEString &iconK
 
 void EditorUtils::DrawSaveIcon(const TEVector2 &min, const TEVector2 &max, bool isDirty, unsigned int tintColor)
 {
-    auto dl = TimeGUI::GetWindowDrawList();
+    auto dl = TimeGUI::GetDrawList();
     float w = max.x - min.x;
     float h = max.y - min.y;
     if (w <= 2.0f || h <= 2.0f)
@@ -238,43 +248,13 @@ void EditorUtils::DrawSaveIcon(const TEVector2 &min, const TEVector2 &max, bool 
 
     UIIconAtlas::Get().DrawIcon(dl, "UI/SaveIcon", min, max, tintColor);
 
-    /* Legacy procedural SaveIcon
-    unsigned int bodyColor = (tintColor == 0xFFFFFFFF) ? TIMEGUI_COL32(40, 72, 120, 255) : tintColor;
-    unsigned int borderColor = TIMEGUI_COL32(75, 125, 185, 255);
-    unsigned int shutterColor = TIMEGUI_COL32(195, 200, 210, 255);
-    unsigned int labelColor = TIMEGUI_COL32(235, 238, 245, 255);
-    unsigned int lineCol = TIMEGUI_COL32(100, 130, 170, 220);
-
-    dl.AddRectFilled(min, max, bodyColor, 2.0f);
-    dl.AddRect(min, max, borderColor, 2.0f, 0, 1.2f);
-    float shutterW = w * 0.55f;
-    float shutterH = h * 0.38f;
-    TEVector2 shutterMin(min.x + (w - shutterW) * 0.5f, min.y);
-    TEVector2 shutterMax(shutterMin.x + shutterW, min.y + shutterH);
-    dl.AddRectFilled(shutterMin, shutterMax, shutterColor, 1.0f);
-    float slotW = shutterW * 0.28f;
-    float slotH = shutterH * 0.60f;
-    TEVector2 slotMin(shutterMin.x + shutterW * 0.18f, min.y + shutterH * 0.20f);
-    TEVector2 slotMax(slotMin.x + slotW, slotMin.y + slotH);
-    dl.AddRectFilled(slotMin, slotMax, TIMEGUI_COL32(35, 40, 50, 255));
-    float labelW = w * 0.68f;
-    float labelH = h * 0.42f;
-    TEVector2 labelMin(min.x + (w - labelW) * 0.5f, max.y - labelH - 1.0f);
-    TEVector2 labelMax(labelMin.x + labelW, max.y - 1.0f);
-    dl.AddRectFilled(labelMin, labelMax, labelColor, 1.0f);
-    float lineY1 = labelMin.y + labelH * 0.35f;
-    float lineY2 = labelMin.y + labelH * 0.70f;
-    dl.AddLine(TEVector2(labelMin.x + 2.0f, lineY1), TEVector2(labelMax.x - 2.0f, lineY1), lineCol, 1.0f);
-    dl.AddLine(TEVector2(labelMin.x + 2.0f, lineY2), TEVector2(labelMax.x - 2.0f, lineY2), lineCol, 1.0f);
-    */
-
-    // If dirty, draw bright amber asterisk / indicator badge at top-right corner
     if (isDirty)
     {
-        float dotRadius = 3.5f;
-        TEVector2 dotCenter(max.x - 1.0f, min.y + 1.0f);
-        dl.AddCircleFilled(dotCenter, dotRadius + 1.0f, TIMEGUI_COL32(0, 0, 0, 200));
-        dl.AddCircleFilled(dotCenter, dotRadius, TIMEGUI_COL32(255, 175, 25, 255));
+        const UITheme theme = TimeGUI::GetTheme();
+        const float dotRadius = 3.5f;
+        const TEVector2 dotCenter(max.x - 1.0f, min.y + 1.0f);
+        dl.AddCircleFilled(dotCenter, dotRadius + 1.0f, TEColor(0.0f, 0.0f, 0.0f, 0.78f));
+        dl.AddCircleFilled(dotCenter, dotRadius, theme.Warning);
     }
 }
 
@@ -308,9 +288,9 @@ TEString EditorUtils::GetAssetTypeLabel(const TEString &path)
     if (AssetRegistry::MatchesAssetType(path, "Scene"))
         return "Scene";
 
-    auto editor = AssetEditorRegistry::GetEditorForPath(path);
-    if (editor)
-        return editor->GetAssetType();
+    AssetEditorDescriptorComponent *desc = AssetEditorRegistry::FindDescriptorForPath(path);
+    if (desc)
+        return desc->AssetType;
 
     return "File";
 }
@@ -320,7 +300,7 @@ bool EditorUtils::IsKnownAssetExtension(const TEString &path)
     if (AssetRegistry::MatchesAssetType(path, "Scene"))
         return true;
 
-    return AssetEditorRegistry::GetEditorForPath(path) != nullptr;
+    return AssetEditorRegistry::FindDescriptorForPath(path) != nullptr;
 }
 
 TEString EditorUtils::MakeProjectRelative(const TEString &absPath, const TEString &projectDir)
@@ -379,96 +359,13 @@ bool EditorUtils::QuickSaveScene(TERef<EditorLayer> editor)
 
 void EditorUtils::SetEditorThemeColors()
 {
-    auto &style = TimeGUI::GetStyle();
-    auto &colors = style.Colors;
-
-    // --- Style Tweaks (Modern Pro Metrics) ---
-    style.WindowRounding = 6.0f;
-    style.ChildRounding = 5.0f;
-    style.FrameRounding = 4.0f;
-    style.PopupRounding = 6.0f;
-    style.ScrollbarRounding = 9.0f;
-    style.TabRounding = 5.0f;
-    style.GrabRounding = 4.0f;
-
-    style.WindowPadding = TEVector2(10.0f, 10.0f);
-    style.FramePadding = TEVector2(8.0f, 5.0f);
-    style.ItemSpacing = TEVector2(8.0f, 6.0f);
-    style.IndentSpacing = 18.0f;
-
-    style.WindowBorderSize = 1.0f;
-    style.FrameBorderSize = 0.0f;
-    style.PopupBorderSize = 1.0f;
-    style.AntiAliasedLines = true;
-    style.AntiAliasedFill = true;
-
-    // --- Colors (Chrono Dark Slate with Cyan & Indigo Accents) ---
-    // Deep Obsidian / Slate Backgrounds
-    colors[TimeGUICol_WindowBg] = TEVector4(0.08f, 0.09f, 0.13f, 1.0f); // #141821
-    colors[TimeGUICol_ChildBg] = TEVector4(0.06f, 0.07f, 0.10f, 1.0f);  // #0F131A
-    colors[TimeGUICol_PopupBg] = TEVector4(0.09f, 0.11f, 0.15f, 0.98f);
-    colors[TimeGUICol_MenuBarBg] = TEVector4(0.05f, 0.06f, 0.09f, 1.0f);
-
-    // Text & Caret
-    colors[TimeGUICol_Text] = TEVector4(0.93f, 0.94f, 0.97f, 1.0f);
-    colors[TimeGUICol_TextDisabled] = TEVector4(0.48f, 0.52f, 0.58f, 1.0f);
-    colors[TimeGUICol_InputTextCursor] = TEVector4(1.0f, 1.0f, 1.0f, 1.0f);
-
-    // Borders (Subtle low-contrast outline)
-    colors[TimeGUICol_Border] = TEVector4(0.20f, 0.22f, 0.26f, 0.65f);
-    colors[TimeGUICol_BorderShadow] = TEVector4(0.0f, 0.0f, 0.0f, 0.0f);
-
-    // Frame BG (Inputs, text boxes, checkboxes)
-    colors[TimeGUICol_FrameBg] = TEVector4(0.14f, 0.15f, 0.18f, 0.90f);
-    colors[TimeGUICol_FrameBgHovered] = TEVector4(0.20f, 0.22f, 0.27f, 1.0f);
-    colors[TimeGUICol_FrameBgActive] = TEVector4(0.18f, 0.20f, 0.25f, 1.0f);
-
-    // Tabs
-    colors[TimeGUICol_Tab] = TEVector4(0.10f, 0.11f, 0.13f, 1.0f);
-    colors[TimeGUICol_TabHovered] = TEVector4(0.22f, 0.25f, 0.32f, 1.0f);
-    colors[TimeGUICol_TabSelected] = TEVector4(0.16f, 0.18f, 0.22f, 1.0f);
-    colors[TimeGUICol_TabSelectedOverline] = TEVector4(0.22f, 0.74f, 0.97f, 1.0f); // Chrono Cyan overline accent
-    colors[TimeGUICol_TabDimmed] = TEVector4(0.08f, 0.09f, 0.11f, 1.0f);
-    colors[TimeGUICol_TabDimmedSelected] = TEVector4(0.13f, 0.14f, 0.17f, 1.0f);
-
-    // Titles
-    colors[TimeGUICol_TitleBg] = TEVector4(0.08f, 0.09f, 0.11f, 1.0f);
-    colors[TimeGUICol_TitleBgActive] = TEVector4(0.11f, 0.12f, 0.15f, 1.0f);
-    colors[TimeGUICol_TitleBgCollapsed] = TEVector4(0.06f, 0.07f, 0.08f, 0.75f);
-
-    // Headers (Tree nodes, collapsing headers, selectables)
-    colors[TimeGUICol_Header] = TEVector4(0.17f, 0.19f, 0.23f, 0.75f);
-    colors[TimeGUICol_HeaderHovered] = TEVector4(0.24f, 0.27f, 0.34f, 0.90f);
-    colors[TimeGUICol_HeaderActive] = TEVector4(0.22f, 0.26f, 0.33f, 1.0f);
-
-    // Buttons
-    colors[TimeGUICol_Button] = TEVector4(0.18f, 0.20f, 0.25f, 0.90f);
-    colors[TimeGUICol_ButtonHovered] = TEVector4(0.26f, 0.30f, 0.39f, 1.0f);
-    colors[TimeGUICol_ButtonActive] = TEVector4(0.35f, 0.40f, 0.55f, 1.0f);
-
-    // Scrollbar
-    colors[TimeGUICol_ScrollbarBg] = TEVector4(0.08f, 0.09f, 0.10f, 0.5f);
-    colors[TimeGUICol_ScrollbarGrab] = TEVector4(0.22f, 0.24f, 0.29f, 1.0f);
-    colors[TimeGUICol_ScrollbarGrabHovered] = TEVector4(0.30f, 0.34f, 0.42f, 1.0f);
-    colors[TimeGUICol_ScrollbarGrabActive] = TEVector4(0.38f, 0.44f, 0.54f, 1.0f);
-
-    // Checkmark & Sliders (Chrono Cyan accents)
-    colors[TimeGUICol_CheckMark] = TEVector4(0.22f, 0.74f, 0.97f, 1.0f);
-    colors[TimeGUICol_CheckboxSelectedBg] = TEVector4(0.12f, 0.15f, 0.21f, 1.0f);
-    colors[TimeGUICol_SliderGrab] = TEVector4(0.22f, 0.74f, 0.97f, 0.90f);
-    colors[TimeGUICol_SliderGrabActive] = TEVector4(0.49f, 0.83f, 0.99f, 1.0f);
-
-    // Separators
-    colors[TimeGUICol_Separator] = TEVector4(0.18f, 0.20f, 0.24f, 0.70f);
-    colors[TimeGUICol_SeparatorHovered] = TEVector4(0.28f, 0.32f, 0.42f, 1.0f);
-    colors[TimeGUICol_SeparatorActive] = TEVector4(0.39f, 0.40f, 0.95f, 1.0f);
-
-    // Docking
-    colors[TimeGUICol_DockingPreview] = TEVector4(0.39f, 0.40f, 0.95f, 0.35f);
-    colors[TimeGUICol_DockingEmptyBg] = TEVector4(0.08f, 0.09f, 0.10f, 1.0f);
+    UITheme theme = UITheme::Dark();
+    theme.PanelBg.a = 0.98f;
+    theme.PanelHeader.a = 0.96f;
+    TimeGUI::SetTheme(theme);
 }
 
-void EditorUtils::DrawInfinite2DGrid(TimeGUIDrawList &dl, const TEVector2 &viewportMin, const TEVector2 &viewportSize,
+void EditorUtils::DrawInfinite2DGrid(const TimeGUIDrawList &dl, const TEVector2 &viewportMin, const TEVector2 &viewportSize,
                                      const TEVector2 &cameraPos, float zoom, float primaryGridStep,
                                      float subGridDivisions)
 {
@@ -476,7 +373,7 @@ void EditorUtils::DrawInfinite2DGrid(TimeGUIDrawList &dl, const TEVector2 &viewp
         return;
 
     TEVector2 viewportMax = TEVector2(viewportMin.x + viewportSize.x, viewportMin.y + viewportSize.y);
-    dl.PushClipRect(viewportMin, viewportMax, true);
+    dl.PushClipRect(viewportMin, viewportMax);
 
     TEVector2 center = TEVector2(viewportMin.x + viewportSize.x * 0.5f, viewportMin.y + viewportSize.y * 0.5f);
 
@@ -504,10 +401,10 @@ void EditorUtils::DrawInfinite2DGrid(TimeGUIDrawList &dl, const TEVector2 &viewp
     float worldMinY = cameraPos.y - worldHalfHeight;
     float worldMaxY = cameraPos.y + worldHalfHeight;
 
-    unsigned int subGridColor = 0x1AFFFFFF;     // Faint gray 10%
-    unsigned int primaryGridColor = 0x33FFFFFF; // Crisp gray 20%
-    unsigned int xAxisColor = 0x884040E0;       // Soft Red (X-Axis)
-    unsigned int yAxisColor = 0x8840E040;       // Soft Green (Y-Axis)
+    TEColor subGridColor = TEColor::FromRGBA8(255, 255, 255, 26);     // Faint gray 10%
+    TEColor primaryGridColor = TEColor::FromRGBA8(255, 255, 255, 51); // Crisp gray 20%
+    TEColor xAxisColor = TEColor::FromRGBA8(224, 64, 64, 136);        // Soft Red (X-Axis)
+    TEColor yAxisColor = TEColor::FromRGBA8(64, 224, 64, 136);        // Soft Green (Y-Axis)
 
     auto WorldToScreen = [&](const TEVector2 &world) -> TEVector2
     {
@@ -561,17 +458,18 @@ void EditorUtils::DrawInfinite2DGrid(TimeGUIDrawList &dl, const TEVector2 &viewp
     dl.PopClipRect();
 }
 
-void EditorUtils::DrawTransformGizmo(TimeGUIDrawList &dl, const TEVector2 &screenPos, int gizmoType, bool isHovered,
+void EditorUtils::DrawTransformGizmo(const TimeGUIDrawList &dl, const TEVector2 &screenPos, int gizmoType, bool isHovered,
                                      bool isDragging)
 {
     float armLength = 48.0f;
     float arrowHeadSize = 8.0f;
 
-    unsigned int redCol = isDragging ? TIMEGUI_COL32(255, 102, 102, 255)
-                                     : (isHovered ? TIMEGUI_COL32(255, 68, 68, 255) : TIMEGUI_COL32(238, 51, 51, 255));
-    unsigned int greenCol = isDragging ? TIMEGUI_COL32(102, 255, 102, 255)
-                                       : (isHovered ? TIMEGUI_COL32(68, 255, 68, 255) : TIMEGUI_COL32(51, 238, 51, 255));
-    unsigned int centerCol = TIMEGUI_COL32(255, 255, 255, 255);
+    TEColor redCol = isDragging ? TEColor(1.0f, 0.40f, 0.40f, 1.0f)
+                                : (isHovered ? TEColor(1.0f, 0.27f, 0.27f, 1.0f) : TEColor(0.93f, 0.20f, 0.20f, 1.0f));
+    TEColor greenCol = isDragging
+                           ? TEColor(0.40f, 1.0f, 0.40f, 1.0f)
+                           : (isHovered ? TEColor(0.27f, 1.0f, 0.27f, 1.0f) : TEColor(0.20f, 0.93f, 0.20f, 1.0f));
+    TEColor centerCol(1.0f, 1.0f, 1.0f, 1.0f);
 
     dl.AddCircleFilled(screenPos, 4.0f, centerCol);
 
@@ -591,8 +489,9 @@ void EditorUtils::DrawTransformGizmo(TimeGUIDrawList &dl, const TEVector2 &scree
     }
     else if (gizmoType == 2) // Rotate Mode (E)
     {
-        dl.AddCircle(screenPos, armLength * 0.8f, isDragging ? 0xFF66CCFF : (isHovered ? 0xFF55BBFF : 0xFF44AAFF), 32,
-                     2.0f);
+        TEColor ringCol = isDragging ? TEColor(0.40f, 0.80f, 1.0f, 1.0f)
+                                     : (isHovered ? TEColor(0.33f, 0.73f, 1.0f, 1.0f) : TEColor(0.27f, 0.67f, 1.0f, 1.0f));
+        dl.AddCircle(screenPos, armLength * 0.8f, ringCol, 32, 2.0f);
     }
     else if (gizmoType == 3) // Scale Mode (R)
     {
@@ -603,12 +502,12 @@ void EditorUtils::DrawTransformGizmo(TimeGUIDrawList &dl, const TEVector2 &scree
         TEVector2 yEnd = TEVector2(screenPos.x, screenPos.y - armLength);
         dl.AddLine(screenPos, yEnd, greenCol, 2.5f);
         dl.AddRectFilled(TEVector2(screenPos.x - 4.0f, screenPos.y - 4.0f),
-                         TEVector2(screenPos.x + 4.0f, screenPos.y + 4.0f), 0xFF4A88E8, 1.0f);
+                         TEVector2(screenPos.x + 4.0f, screenPos.y + 4.0f), TEColor(0.29f, 0.53f, 0.91f, 1.0f), 1.0f);
     }
 }
 
-void EditorUtils::DrawDottedLine(TimeGUIDrawList &dl, const TEVector2 &p1, const TEVector2 &p2, unsigned int colA,
-                                 unsigned int colB, float segmentLength, float thickness)
+void EditorUtils::DrawDottedLine(const TimeGUIDrawList &dl, const TEVector2 &p1, const TEVector2 &p2,
+                                 const TEColor &colA, const TEColor &colB, float segmentLength, float thickness)
 {
     TEVector2 diff = p2 - p1;
     float dist = diff.Length();
@@ -622,17 +521,17 @@ void EditorUtils::DrawDottedLine(TimeGUIDrawList &dl, const TEVector2 &p1, const
     {
         TEVector2 a = p1 + dir * (float(i) * segmentLength);
         TEVector2 b = p1 + dir * (Min(float(i + 1) * segmentLength, dist));
-        unsigned int col = (i % 2 == 0) ? colA : colB;
-        dl.AddLine(a, b, col, thickness);
+        dl.AddLine(a, b, (i % 2 == 0) ? colA : colB, thickness);
     }
 }
 
-void EditorUtils::DrawProtractorGizmo(TimeGUIDrawList &dl, const TEVector2 &center, float radius, float startAngleDeg,
+void EditorUtils::DrawProtractorGizmo(const TimeGUIDrawList &dl, const TEVector2 &center, float radius, float startAngleDeg,
                                       float currentAngleDeg, float snapStepDeg)
 {
+    (void)snapStepDeg;
     // 1. Outer guide circles
-    dl.AddCircle(center, radius, 0x66FFFFFF, 64, 1.2f);
-    dl.AddCircle(center, radius * 0.65f, 0x33FFFFFF, 32, 1.0f);
+    dl.AddCircle(center, radius, TEColor::FromRGBA8(255, 255, 255, 102), 64, 1.2f);
+    dl.AddCircle(center, radius * 0.65f, TEColor::FromRGBA8(255, 255, 255, 51), 32, 1.0f);
 
     // 2. Angle tick marks (every 15° major, every 5° minor)
     for (int deg = 0; deg < 360; deg += 5)
@@ -641,7 +540,9 @@ void EditorUtils::DrawProtractorGizmo(TimeGUIDrawList &dl, const TEVector2 &cent
         bool isMajor = (deg % 15 == 0);
         bool isCardinal = (deg % 90 == 0);
         float tickLen = isCardinal ? 12.0f : (isMajor ? 7.0f : 3.5f);
-        unsigned int tickCol = isCardinal ? 0xFFFFFFFF : (isMajor ? 0xBBFFFFFF : 0x55FFFFFF);
+        TEColor tickCol = isCardinal ? TEColor::White()
+                                     : (isMajor ? TEColor::FromRGBA8(255, 255, 255, 187)
+                                                : TEColor::FromRGBA8(255, 255, 255, 85));
 
         TEVector2 pOuter = center + TEVector2(Cos(rad), -Sin(rad)) * radius;
         TEVector2 pInner = center + TEVector2(Cos(rad), -Sin(rad)) * (radius - tickLen);
@@ -652,14 +553,15 @@ void EditorUtils::DrawProtractorGizmo(TimeGUIDrawList &dl, const TEVector2 &cent
     float startRad = Radians(startAngleDeg);
     TEVector2 startDir = TEVector2(Cos(startRad), -Sin(startRad));
     TEVector2 startEnd = center + startDir * (radius + 14.0f);
-    DrawDottedLine(dl, center, startEnd, 0xFFFFFFFF, 0xFF000000, 4.0f, 2.0f);
+    DrawDottedLine(dl, center, startEnd, TEColor::White(), TEColor::Black(), 4.0f, 2.0f);
 
     // 4. Current Angle Dynamic Ray (Bright Cyan)
     float curRad = Radians(currentAngleDeg);
     TEVector2 curDir = TEVector2(Cos(curRad), -Sin(curRad));
     TEVector2 curEnd = center + curDir * (radius + 14.0f);
-    dl.AddLine(center, curEnd, 0xFF44AAFF, 2.5f);
-    dl.AddCircleFilled(curEnd, 4.5f, 0xFF44AAFF);
+    const TEColor cyan = TEColor::FromRGBA8(255, 170, 68, 255);
+    dl.AddLine(center, curEnd, cyan, 2.5f);
+    dl.AddCircleFilled(curEnd, 4.5f, cyan);
 
     // 5. Translucent Pie/Arc Wedge between start and current angle
     float deltaDeg = currentAngleDeg - startAngleDeg;
@@ -671,8 +573,8 @@ void EditorUtils::DrawProtractorGizmo(TimeGUIDrawList &dl, const TEVector2 &cent
         float a2 = startRad + (float)(i + 1) * step;
         TEVector2 p1 = center + TEVector2(Cos(a1), -Sin(a1)) * (radius * 0.95f);
         TEVector2 p2 = center + TEVector2(Cos(a2), -Sin(a2)) * (radius * 0.95f);
-        dl.AddTriangleFilled(center, p1, p2, 0x4444AAFF);
-        dl.AddLine(p1, p2, 0xAA44AAFF, 1.5f);
+        dl.AddTriangleFilled(center, p1, p2, TEColor::FromRGBA8(255, 170, 68, 68));
+        dl.AddLine(p1, p2, TEColor::FromRGBA8(255, 170, 68, 170), 1.5f);
     }
 
     // 6. Floating Angle Delta Badge
@@ -682,19 +584,19 @@ void EditorUtils::DrawProtractorGizmo(TimeGUIDrawList &dl, const TEVector2 &cent
     DrawDeltaBadge(dl, curEnd + TEVector2(14.0f, -14.0f), badgeText);
 }
 
-void EditorUtils::DrawDeltaBadge(TimeGUIDrawList &dl, const TEVector2 &screenPos, const TEString &text)
+void EditorUtils::DrawDeltaBadge(const TimeGUIDrawList &dl, const TEVector2 &screenPos, const TEString &text)
 {
     TEVector2 textSz = TimeGUI::CalcTextSize(text);
     TEVector2 pad = {8.0f, 4.0f};
     TEVector2 bMin = screenPos;
     TEVector2 bMax = screenPos + textSz + pad * 2.0f;
 
-    dl.AddRectFilled(bMin, bMax, 0xEE181818, 4.0f);
-    dl.AddRect(bMin, bMax, 0xFF44AAFF, 4.0f, 0, 1.2f);
-    dl.AddText(bMin + pad, 0xFFFFFFFF, text);
+    dl.AddRectFilled(bMin, bMax, TEColor::FromRGBA8(24, 24, 24, 238), 4.0f);
+    dl.AddRect(bMin, bMax, TEColor::FromRGBA8(255, 170, 68, 255), 4.0f, 1.2f);
+    dl.AddText(bMin + pad, text, TEColor::White());
 }
 
-static void DrawAtlasIconCentered(TimeGUIDrawList &dl, const char *key, const TEVector2 &center, float size,
+static void DrawAtlasIconCentered(const TimeGUIDrawList &dl, const char *key, const TEVector2 &center, float size,
                                   unsigned int color)
 {
     float half = size * 0.5f;
@@ -702,243 +604,107 @@ static void DrawAtlasIconCentered(TimeGUIDrawList &dl, const char *key, const TE
                                 TEVector2(center.x + half, center.y + half), color);
 }
 
-void EditorUtils::DrawVerticalEllipsisIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+bool EditorUtils::SelectableArrowItem(const TEString &label, bool selected)
+{
+    const UITheme theme = TimeGUI::GetTheme();
+    const TEString padded = "    " + label;
+    const bool clicked = TimeGUI::Button(padded);
+    const TEVector4 rect = TimeGUI::GetItemRect();
+    if (selected && rect.z > 0.0f && rect.w > 0.0f)
+    {
+        const float sz = 11.0f;
+        const float ix = rect.x + 4.0f;
+        const float iy = rect.y + (rect.w - sz) * 0.5f;
+        const uint32_t tint = (TECast<uint32_t>(Clamp(theme.Accent.r, 0.0f, 1.0f) * 255.0f) << 0) |
+                              (TECast<uint32_t>(Clamp(theme.Accent.g, 0.0f, 1.0f) * 255.0f) << 8) |
+                              (TECast<uint32_t>(Clamp(theme.Accent.b, 0.0f, 1.0f) * 255.0f) << 16) | (255u << 24);
+        UIIconAtlas::Get().DrawIcon(TimeGUI::GetDrawList(), "UI/RightArrowIcon", TEVector2(ix, iy),
+                                    TEVector2(ix + sz, iy + sz), tint);
+    }
+    return clicked;
+}
+
+void EditorUtils::DrawVerticalEllipsisIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "UI/VerticalEllipsisIcon", center, size, color);
-    /* Legacy procedural VerticalEllipsisIcon
-    float dotRadius = size * 0.11f;
-    if (dotRadius < 1.5f)
-        dotRadius = 1.5f;
-    float spacing = size * 0.28f;
-    dl.AddCircleFilled(TEVector2(center.x, center.y - spacing), dotRadius, color, 12);
-    dl.AddCircleFilled(TEVector2(center.x, center.y), dotRadius, color, 12);
-    dl.AddCircleFilled(TEVector2(center.x, center.y + spacing), dotRadius, color, 12);
-    */
 }
 
-void EditorUtils::DrawPlayIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawPlayIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "Playback/PlayButtonIcon", center, size, color);
-    /* Legacy procedural PlayIcon
-    float half = size * 0.4f;
-    dl.AddTriangleFilled(TEVector2(center.x - half * 0.6f, center.y - half),
-                         TEVector2(center.x - half * 0.6f, center.y + half),
-                         TEVector2(center.x + half * 0.9f, center.y), color);
-    */
 }
 
-void EditorUtils::DrawPauseIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawPauseIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "Playback/PauseIcon", center, size, color);
-    /* Legacy procedural PauseIcon
-    float halfW = size * 0.35f;
-    float halfH = size * 0.4f;
-    float barW = size * 0.2f;
-    dl.AddRectFilled(TEVector2(center.x - halfW, center.y - halfH),
-                     TEVector2(center.x - halfW + barW, center.y + halfH), color, 1.0f);
-    dl.AddRectFilled(TEVector2(center.x + halfW - barW, center.y - halfH),
-                     TEVector2(center.x + halfW, center.y + halfH), color, 1.0f);
-    */
 }
 
-void EditorUtils::DrawStopIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawStopIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "Playback/StopIcon", center, size, color);
-    /* Legacy procedural StopIcon
-    float half = size * 0.35f;
-    dl.AddRectFilled(TEVector2(center.x - half, center.y - half), TEVector2(center.x + half, center.y + half),
-    color, 2.0f);
-    */
 }
 
-void EditorUtils::DrawRewindIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawRewindIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "Playback/RewindIcon", center, size, color);
-    /* Legacy procedural RewindIcon
-    float half = size * 0.35f;
-    float offset = size * 0.22f;
-    dl.AddTriangleFilled(TEVector2(center.x - offset + half * 0.6f, center.y - half),
-                         TEVector2(center.x - offset + half * 0.6f, center.y + half),
-                         TEVector2(center.x - offset - half * 0.7f, center.y), color);
-    dl.AddTriangleFilled(TEVector2(center.x + offset + half * 0.6f, center.y - half),
-                         TEVector2(center.x + offset + half * 0.6f, center.y + half),
-                         TEVector2(center.x + offset - half * 0.7f, center.y), color);
-    */
 }
 
-void EditorUtils::DrawRestartIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawRestartIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "Playback/RestartIcon", center, size, color);
-    /* Legacy procedural RestartIcon
-    float r = size * 0.38f;
-    const int numSegments = 16;
-    float startAngle = -2.35619f;
-    float endAngle = 1.8326f;
-    float angleStep = (endAngle - startAngle) / (float)numSegments;
-    for (int i = 0; i < numSegments; ++i)
-    {
-        float a1 = startAngle + (float)i * angleStep;
-        float a2 = startAngle + (float)(i + 1) * angleStep;
-        dl.AddLine(TEVector2(center.x + Cos(a1) * r, center.y + Sin(a1) * r),
-                   TEVector2(center.x + Cos(a2) * r, center.y + Sin(a2) * r), color, 2.0f);
-    }
-    float tipAngle = endAngle;
-    TEVector2 tip = TEVector2(center.x + Cos(tipAngle) * r, center.y + Sin(tipAngle) * r);
-    float arr = size * 0.22f;
-    dl.AddTriangleFilled(tip, TEVector2(tip.x + arr * 0.9f, tip.y - arr * 0.3f),
-                         TEVector2(tip.x - arr * 0.2f, tip.y - arr * 0.9f), color);
-    */
 }
 
-void EditorUtils::DrawStandaloneIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawStandaloneIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "UI/StandaloneIcon", center, size, color);
-    /* Legacy procedural StandaloneIcon
-    float w = size * 0.44f;
-    float h = size * 0.34f;
-    TEVector2 rMin(center.x - w, center.y - h);
-    TEVector2 rMax(center.x + w, center.y + h);
-    dl.AddRect(rMin, rMax, color, 2.0f, 0, 1.8f);
-    float titleH = h * 0.5f;
-    dl.AddLine(TEVector2(rMin.x, rMin.y + titleH), TEVector2(rMax.x, rMin.y + titleH), color, 1.2f);
-    float playHalf = (h - titleH) * 0.45f;
-    float playCenterY = center.y + titleH * 0.25f;
-    dl.AddTriangleFilled(TEVector2(center.x - playHalf * 0.6f, playCenterY - playHalf),
-                         TEVector2(center.x - playHalf * 0.6f, playCenterY + playHalf),
-                         TEVector2(center.x + playHalf * 0.8f, playCenterY), color);
-    */
 }
 
-void EditorUtils::DrawPackageIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawPackageIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "UI/PackageIcon", center, size, color);
-    /* Legacy procedural PackageIcon
-    float r = size * 0.44f;
-    TEVector2 top(center.x, center.y - r * 0.95f);
-    TEVector2 topR(center.x + r * 0.866f, center.y - r * 0.45f);
-    TEVector2 topL(center.x - r * 0.866f, center.y - r * 0.45f);
-    TEVector2 mid(center.x, center.y + r * 0.05f);
-    TEVector2 botR(center.x + r * 0.866f, center.y + r * 0.55f);
-    TEVector2 botL(center.x - r * 0.866f, center.y + r * 0.55f);
-    TEVector2 bot(center.x, center.y + r * 1.05f);
-    TEVector2 topFace[4] = {top, topR, mid, topL};
-    dl.AddPolyline(topFace, 4, color, TimeGUIDrawFlags_Closed, 1.6f);
-    TEVector2 leftFace[4] = {topL, mid, bot, botL};
-    dl.AddPolyline(leftFace, 4, color, TimeGUIDrawFlags_Closed, 1.6f);
-    TEVector2 rightFace[4] = {topR, mid, bot, botR};
-    dl.AddPolyline(rightFace, 4, color, TimeGUIDrawFlags_Closed, 1.6f);
-    dl.AddLine(top, mid, color, 1.4f);
-    dl.AddLine(mid, bot, color, 1.6f);
-    */
 }
 
-void EditorUtils::DrawSelectIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawSelectIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "Transform/SelectIcon", center, size, color);
-    /* Legacy procedural SelectIcon
-    float half = size * 0.5f;
-    TEVector2 p1 = TEVector2(center.x - half * 0.6f, center.y - half * 0.8f);
-    TEVector2 p2 = TEVector2(center.x - half * 0.6f, center.y + half * 0.7f);
-    TEVector2 p3 = TEVector2(center.x - half * 0.1f, center.y + half * 0.2f);
-    TEVector2 p4 = TEVector2(center.x + half * 0.4f, center.y + half * 0.8f);
-    TEVector2 p7 = TEVector2(center.x + half * 0.8f, center.y - half * 0.1f);
-    dl.AddTriangleFilled(p1, p2, p3, color);
-    dl.AddTriangleFilled(p1, p3, p7, color);
-    dl.AddLine(p3, p4, color, 2.0f);
-    */
 }
 
-void EditorUtils::DrawTranslateIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawTranslateIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "Transform/TranslateIcon", center, size, color);
-    /* Legacy procedural TranslateIcon
-    float h = size * 0.45f;
-    float arr = size * 0.22f;
-    dl.AddLine(TEVector2(center.x - h, center.y), TEVector2(center.x + h, center.y), color, 2.0f);
-    dl.AddLine(TEVector2(center.x, center.y - h), TEVector2(center.x, center.y + h), color, 2.0f);
-    dl.AddTriangleFilled(TEVector2(center.x - h - 1.0f, center.y), TEVector2(center.x - h + arr, center.y - arr * 0.6f),
-                         TEVector2(center.x - h + arr, center.y + arr * 0.6f), color);
-    dl.AddTriangleFilled(TEVector2(center.x + h + 1.0f, center.y), TEVector2(center.x + h - arr, center.y - arr * 0.6f),
-                         TEVector2(center.x + h - arr, center.y + arr * 0.6f), color);
-    dl.AddTriangleFilled(TEVector2(center.x, center.y - h - 1.0f), TEVector2(center.x - arr * 0.6f, center.y - h + arr),
-                         TEVector2(center.x + arr * 0.6f, center.y - h + arr), color);
-    dl.AddTriangleFilled(TEVector2(center.x, center.y + h + 1.0f), TEVector2(center.x - arr * 0.6f, center.y + h - arr),
-                         TEVector2(center.x + arr * 0.6f, center.y + h - arr), color);
-    */
 }
 
-void EditorUtils::DrawRotateIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawRotateIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "Transform/RotateIcon", center, size, color);
-    /* Legacy procedural RotateIcon
-    float r = size * 0.38f;
-    dl.AddCircle(center, r, color, 16, 2.0f);
-    float arr = size * 0.22f;
-    dl.AddTriangleFilled(TEVector2(center.x + r + 2.0f, center.y + 1.0f),
-                         TEVector2(center.x + r - arr * 0.8f, center.y - arr * 0.6f),
-                         TEVector2(center.x + r + arr * 0.4f, center.y - arr * 0.8f), color);
-    */
 }
 
-void EditorUtils::DrawScaleIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawScaleIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "Transform/ScaleIcon", center, size, color);
-    /* Legacy procedural ScaleIcon
-    float h = size * 0.38f;
-    float box = size * 0.22f;
-    dl.AddLine(TEVector2(center.x - h, center.y + h), TEVector2(center.x + h, center.y - h), color, 2.0f);
-    dl.AddRectFilled(TEVector2(center.x - h - box * 0.5f, center.y + h - box * 0.5f),
-                     TEVector2(center.x - h + box * 0.5f, center.y + h + box * 0.5f), color, 1.0f);
-    dl.AddRectFilled(TEVector2(center.x + h - box * 0.5f, center.y - h - box * 0.5f),
-                     TEVector2(center.x + h + box * 0.5f, center.y - h + box * 0.5f), color, 1.0f);
-    */
 }
 
-void EditorUtils::DrawAddIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawAddIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "UI/AddIcon", center, size, color);
-    /* Legacy procedural AddIcon
-    float arm = size * 0.38f;
-    dl.AddLine(TEVector2(center.x - arm, center.y), TEVector2(center.x + arm, center.y), color, 1.8f);
-    dl.AddLine(TEVector2(center.x, center.y - arm), TEVector2(center.x, center.y + arm), color, 1.8f);
-    */
 }
 
-void EditorUtils::DrawCrossIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawCrossIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "UI/DeleteIcon", center, size, color);
-    /* Legacy procedural CrossIcon
-    float arm = size * 0.32f;
-    dl.AddLine(TEVector2(center.x - arm, center.y - arm), TEVector2(center.x + arm, center.y + arm), color, 1.8f);
-    dl.AddLine(TEVector2(center.x + arm, center.y - arm), TEVector2(center.x - arm, center.y + arm), color, 1.8f);
-    */
 }
 
-void EditorUtils::DrawChevronLeftIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawChevronLeftIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "UI/LeftArrowIcon", center, size, color);
-    /* Legacy procedural ChevronLeftIcon
-    float halfH = size * 0.30f;
-    float halfW = size * 0.18f;
-    TEVector2 pts[3] = {TEVector2(center.x + halfW, center.y - halfH), TEVector2(center.x - halfW, center.y),
-                        TEVector2(center.x + halfW, center.y + halfH)};
-    dl.AddPolyline(pts, 3, color, 0, 2.0f);
-    */
 }
 
-void EditorUtils::DrawChevronRightIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawChevronRightIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     DrawAtlasIconCentered(dl, "UI/RightArrowIcon", center, size, color);
-    /* Legacy procedural ChevronRightIcon
-    float halfH = size * 0.30f;
-    float halfW = size * 0.18f;
-    TEVector2 pts[3] = {TEVector2(center.x - halfW, center.y - halfH), TEVector2(center.x + halfW, center.y),
-                        TEVector2(center.x - halfW, center.y + halfH)};
-    dl.AddPolyline(pts, 3, color, 0, 2.0f);
-    */
 }
 
-void EditorUtils::DrawVCSIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawVCSIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
 {
     float half = size * 0.45f;
     TEVector2 min(center.x - half, center.y - half);
@@ -946,7 +712,7 @@ void EditorUtils::DrawVCSIcon(TimeGUIDrawList &dl, const TEVector2 &center, floa
     DrawVCSIcon(dl, min, max, false, false, color);
 }
 
-void EditorUtils::DrawVCSIcon(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max, bool isModified,
+void EditorUtils::DrawVCSIcon(const TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max, bool isModified,
                               bool isSyncing, unsigned int tintColor)
 {
     float w = max.x - min.x;
@@ -957,56 +723,29 @@ void EditorUtils::DrawVCSIcon(TimeGUIDrawList &dl, const TEVector2 &min, const T
 
     UIIconAtlas::Get().DrawIcon(dl, "UI/VCSIcon", min, max, tintColor);
 
-    /* Legacy procedural VCSIcon
-    float stroke = 1.8f;
-    TEVector2 nodeA(min.x + w * 0.32f, max.y - h * 0.25f);
-    TEVector2 nodeB(min.x + w * 0.32f, min.y + h * 0.25f);
-    TEVector2 nodeC(min.x + w * 0.72f, min.y + h * 0.32f);
-    dl.AddLine(TEVector2(nodeA.x, nodeA.y - radius), TEVector2(nodeB.x, nodeB.y + radius), tintColor, stroke);
-    TEVector2 branchStart(nodeA.x, min.y + h * 0.60f);
-    TEVector2 cp1(nodeA.x, min.y + h * 0.45f);
-    TEVector2 cp2(nodeC.x - w * 0.10f, nodeC.y + h * 0.15f);
-    dl.AddBezierCubic(branchStart, cp1, cp2, TEVector2(nodeC.x, nodeC.y + radius), tintColor, stroke, 12);
-    dl.AddCircleFilled(nodeA, radius, tintColor, 12);
-    dl.AddCircleFilled(nodeB, radius, tintColor, 12);
-    dl.AddCircleFilled(nodeC, radius, tintColor, 12);
-    dl.AddCircle(nodeA, radius * 0.5f, 0xFF1E1E1E, 12, 1.2f);
-    dl.AddCircle(nodeB, radius * 0.5f, 0xFF1E1E1E, 12, 1.2f);
-    dl.AddCircle(nodeC, radius * 0.5f, 0xFF1E1E1E, 12, 1.2f);
-    */
-
     // Status Indicator Overlays
     if (isModified)
     {
         TEVector2 badgePos(min.x + w * 0.85f, min.y + h * 0.18f);
-        dl.AddCircleFilled(badgePos, radius * 0.75f, 0xFF00AAFF);
-        dl.AddCircle(badgePos, radius * 0.75f, 0xFFFFFFFF, 8, 1.0f);
+        dl.AddCircleFilled(badgePos, radius * 0.75f, TEColor::FromRGBA8(255, 170, 0, 255));
+        dl.AddCircle(badgePos, radius * 0.75f, TEColor::White(), 8, 1.0f);
     }
 
     if (isSyncing)
     {
         TEVector2 nodeC(min.x + w * 0.72f, min.y + h * 0.32f);
-        dl.AddCircle(nodeC, radius * 1.6f, 0xFFFFAA00, 16, 1.5f);
+        dl.AddCircle(nodeC, radius * 1.6f, TEColor::FromRGBA8(0, 170, 255, 255), 16, 1.5f);
     }
 }
 
 bool EditorUtils::DrawNavIconButton(const char *strID, bool isForward, bool enabled, const TEVector2 &btnSize)
 {
     TimeGUI::PushID(strID);
-    TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.0f, 0.0f, 0.0f, 0.0f));
-    TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered,
-                            enabled ? TEVector4(1.0f, 1.0f, 1.0f, 0.12f) : TEVector4(0.0f, 0.0f, 0.0f, 0.0f));
-    TimeGUI::PushStyleColor(TimeGUICol_ButtonActive,
-                            enabled ? TEVector4(1.0f, 1.0f, 1.0f, 0.22f) : TEVector4(0.0f, 0.0f, 0.0f, 0.0f));
-
     bool clicked = TimeGUI::Button("##nav", btnSize) && enabled;
 
-    TimeGUI::PopStyleColor(3);
-
-    TEVector2 bMin = TimeGUI::GetItemRectMin();
-    TEVector2 bMax = TimeGUI::GetItemRectMax();
-    TEVector2 center = TEVector2((bMin.x + bMax.x) * 0.5f, (bMin.y + bMax.y) * 0.5f);
-    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    TEVector4 rect = TimeGUI::GetItemRect();
+    TEVector2 center(rect.x + rect.z * 0.5f, rect.y + rect.w * 0.5f);
+    TimeGUIDrawList dl = TimeGUI::GetDrawList();
 
     unsigned int iconColor = enabled ? (TimeGUI::IsItemHovered() ? 0xFFFFFFFF : 0xDDFFFFFF)
                                      : 0x38FFFFFF; // Disabled: subtle transparent white
@@ -1083,20 +822,12 @@ void EditorUtils::DrawFileBrowserModal()
         return;
 
     if (s_FileBrowserOpenTrigger)
-    {
-        TimeGUI::OpenPopup(s_CurrentBrowserConfig.Title.c_str());
         s_FileBrowserOpenTrigger = false;
-    }
 
-    TEVector2 displaySize = TimeGUI::GetIO().DisplaySize;
-    TEVector2 centerPos = TEVector2(displaySize.x * 0.5f, displaySize.y * 0.5f);
-    TimeGUI::SetNextWindowPos(centerPos, TimeGUICond_Appearing, TEVector2(0.5f, 0.5f));
-    TimeGUI::SetNextWindowSize(TEVector2(850.0f, 560.0f), TimeGUICond_Appearing);
-    if (TimeGUI::BeginPopupModal(s_CurrentBrowserConfig.Title.c_str(), &s_FileBrowserOpen,
-                                 TimeGUIWindowFlags_NoCollapse))
+    if (TimeGUI::BeginModal(s_CurrentBrowserConfig.Title, &s_FileBrowserOpen, TEVector2(850.0f, 560.0f)))
     {
         // 1. Top Navigation Bar
-        TimeGUI::PushStyleVar(TimeGUIStyleVar_FramePadding, TEVector2(6.0f, 4.0f));
+        TimeGUI::BeginRow(6.0f);
 
         bool canGoUp = !s_BrowserCurrentDir.empty() && s_BrowserCurrentDir != Project::GetProjectDirectory();
         if (!canGoUp)
@@ -1112,15 +843,12 @@ void EditorUtils::DrawFileBrowserModal()
         if (!canGoUp)
             TimeGUI::EndDisabled();
 
-        TimeGUI::SameLine();
-
         TEString assetsDir = Project::GetAssetDirectory();
         if (TimeGUI::Button(" Assets ##NavAssets", TEVector2(65.0f, 26.0f)))
         {
             if (TEFileSystem::Exists(assetsDir))
                 s_BrowserCurrentDir = assetsDir;
         }
-        TimeGUI::SameLine();
 
         TEString scenesDir = assetsDir / "Scenes";
         if (TimeGUI::Button(" Scenes ##NavScenes", TEVector2(65.0f, 26.0f)))
@@ -1128,46 +856,43 @@ void EditorUtils::DrawFileBrowserModal()
             if (TEFileSystem::Exists(scenesDir))
                 s_BrowserCurrentDir = scenesDir;
         }
-        TimeGUI::SameLine();
 
-        TimeGUI::SetNextItemWidth(-1);
         TEString displayDir = EditorUtils::MakeProjectRelative(s_BrowserCurrentDir, Project::GetProjectDirectory());
-        TimeGUI::InputText("##BrowserPathDisplay", displayDir, TimeGUIInputTextFlags_ReadOnly);
+        TimeGUI::BeginDisabled();
+        TimeGUI::InputText("##BrowserPathDisplay", displayDir);
+        TimeGUI::EndDisabled();
 
-        TimeGUI::PopStyleVar();
+        TimeGUI::EndRow();
         TimeGUI::Separator();
 
         // 2. Main Content Split: Left Navigation / Right File List
-        TimeGUI::Columns(2, "##FileBrowserColumns", true);
-        TimeGUI::SetColumnWidth(0, 200.0f);
+        TimeGUI::BeginRow(8.0f);
 
         // Left Navigation
-        TimeGUI::BeginChild("##BrowserQuickNav", TEVector2(0, 320.0f), true);
+        TimeGUI::BeginPanel("##BrowserQuickNav", TEVector2(200.0f, 320.0f), true);
         TimeGUI::TextColored(TEColor(0.5f, 0.7f, 1.0f, 1.0f), "Project Folders");
         TimeGUI::Separator();
 
         TEString projDir = Project::GetProjectDirectory();
         if (!projDir.empty())
         {
-            if (TimeGUI::Selectable(" Project Root", s_BrowserCurrentDir == projDir))
+            if (TimeGUI::Button(" Project Root", TEVector2(0.0f, 0.0f)))
                 s_BrowserCurrentDir = projDir;
-            if (TimeGUI::Selectable(" Assets", s_BrowserCurrentDir == assetsDir))
+            if (TimeGUI::Button(" Assets", TEVector2(0.0f, 0.0f)))
                 s_BrowserCurrentDir = assetsDir;
-            if (TimeGUI::Selectable(" Scenes", s_BrowserCurrentDir == scenesDir))
+            if (TimeGUI::Button(" Scenes", TEVector2(0.0f, 0.0f)))
                 s_BrowserCurrentDir = scenesDir;
             TEString scriptsDir = assetsDir / "Scripts";
-            if (TimeGUI::Selectable(" Scripts", s_BrowserCurrentDir == scriptsDir))
+            if (TimeGUI::Button(" Scripts", TEVector2(0.0f, 0.0f)))
                 s_BrowserCurrentDir = scriptsDir;
             TEString texturesDir = assetsDir / "Textures";
-            if (TimeGUI::Selectable(" Textures", s_BrowserCurrentDir == texturesDir))
+            if (TimeGUI::Button(" Textures", TEVector2(0.0f, 0.0f)))
                 s_BrowserCurrentDir = texturesDir;
         }
-        TimeGUI::EndChild();
-
-        TimeGUI::NextColumn();
+        TimeGUI::EndPanel();
 
         // Right File List
-        TimeGUI::BeginChild("##BrowserItemsList", TEVector2(0, 320.0f), true);
+        TimeGUI::BeginPanel("##BrowserItemsList", TEVector2(0.0f, 320.0f), true);
 
         if (!s_BrowserCurrentDir.empty() && TEFileSystem::Exists(s_BrowserCurrentDir))
         {
@@ -1179,12 +904,9 @@ void EditorUtils::DrawFileBrowserModal()
                     folderName = dir;
 
                 TEString label = "[Folder]  " + folderName;
-                if (TimeGUI::Selectable(label.c_str(), false, TimeGUISelectableFlags_AllowDoubleClick))
+                if (TimeGUI::Button(label, TEVector2(0.0f, 0.0f)))
                 {
-                    if (TimeGUI::IsMouseDoubleClicked(0))
-                    {
-                        s_BrowserCurrentDir = dir;
-                    }
+                    s_BrowserCurrentDir = dir;
                 }
             }
 
@@ -1199,8 +921,8 @@ void EditorUtils::DrawFileBrowserModal()
                 TEString fileName = file.GetFilename();
                 bool isSelected = (s_BrowserSelectedFile == file);
 
-                TEString label = "[File]    " + fileName;
-                if (TimeGUI::Selectable(label.c_str(), isSelected, TimeGUISelectableFlags_AllowDoubleClick))
+                TEString label = (isSelected ? "> [File]  " : "  [File]  ") + fileName;
+                if (TimeGUI::Button(label, TEVector2(0.0f, 0.0f)))
                 {
                     s_BrowserSelectedFile = file;
                     if (s_CurrentBrowserConfig.AllowFilenameInput)
@@ -1213,51 +935,45 @@ void EditorUtils::DrawFileBrowserModal()
                         if (s_BrowserCallback)
                             s_BrowserCallback(file);
                         s_FileBrowserOpen = false;
-                        TimeGUI::CloseCurrentPopup();
                     }
                 }
             }
         }
         else
         {
-            TimeGUI::TextDisabled("Directory not found.");
+            TimeGUI::TextMuted("Directory not found.");
         }
 
-        TimeGUI::EndChild();
-        TimeGUI::Columns(1);
+        TimeGUI::EndPanel();
+        TimeGUI::EndRow();
         TimeGUI::Separator();
 
         // 3. Bottom Controls
-        TimeGUI::Spacing();
+        TimeGUI::Spacer(4.0f);
+        TimeGUI::BeginRow(8.0f);
         if (s_CurrentBrowserConfig.AllowFilenameInput)
         {
             TimeGUI::Text("File Name:");
-            TimeGUI::SameLine(90.0f);
-            TimeGUI::SetNextItemWidth(420.0f);
             TimeGUI::InputText("##BrowserFileNameInput", s_BrowserFilenameInput);
             if (!s_CurrentBrowserConfig.FilterExtension.empty())
             {
-                TimeGUI::SameLine();
-                TimeGUI::TextDisabled(s_CurrentBrowserConfig.FilterExtension.c_str());
+                TimeGUI::TextMuted(s_CurrentBrowserConfig.FilterExtension);
             }
         }
         else
         {
             TimeGUI::Text("Selected:");
-            TimeGUI::SameLine(90.0f);
-            TimeGUI::TextColored(TEColor(0.8f, 0.9f, 1.0f, 1.0f), "%s", s_BrowserSelectedFile.GetFilename().c_str());
+            TimeGUI::TextColored(TEColor(0.8f, 0.9f, 1.0f, 1.0f), s_BrowserSelectedFile.GetFilename());
         }
+        TimeGUI::EndRow();
 
         // Action Buttons
-        TimeGUI::Spacing();
-        TimeGUI::SetCursorPosX(TimeGUI::GetWindowWidth() - 220.0f);
-
+        TimeGUI::Spacer(6.0f);
+        TimeGUI::BeginRow(8.0f);
         TEString actionText =
             s_CurrentBrowserConfig.ActionButtonText.empty() ? "Select" : s_CurrentBrowserConfig.ActionButtonText;
-        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.18f, 0.50f, 0.85f, 0.95f));
-        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.24f, 0.60f, 0.95f, 1.0f));
 
-        if (TimeGUI::Button(actionText.c_str(), TEVector2(95.0f, 28.0f)))
+        if (TimeGUI::Button(actionText, TEVector2(95.0f, 28.0f)))
         {
             TEString chosenPath;
             if (s_CurrentBrowserConfig.AllowFilenameInput)
@@ -1283,22 +999,34 @@ void EditorUtils::DrawFileBrowserModal()
                 if (s_BrowserCallback)
                     s_BrowserCallback(chosenPath);
                 s_FileBrowserOpen = false;
-                TimeGUI::CloseCurrentPopup();
             }
         }
 
-        TimeGUI::PopStyleColor(2);
-
-        TimeGUI::SameLine();
         if (TimeGUI::Button("Cancel", TEVector2(95.0f, 28.0f)))
         {
             s_FileBrowserOpen = false;
-            TimeGUI::CloseCurrentPopup();
         }
+        TimeGUI::EndRow();
 
-        TimeGUI::EndPopup();
+        TimeGUI::EndModal();
     }
 }
+
+static EditorModalComponent BuildFileBrowserModalDesc()
+{
+    EditorModalComponent m;
+    m.ModalId = "file_browser";
+    m.Title = "File Browser";
+    m.Priority = 180;
+    m.IsOpenFn = []() { return EditorUtils::IsFileBrowserOpen(); };
+    m.DrawFn = []() { EditorUtils::DrawFileBrowserModal(); };
+    m.OpenForCaptureFn = [](const TEString &)
+    { EditorUtils::OpenFileBrowser("Open Asset File", "Open", "", ".teasset", true, nullptr); };
+    m.CloseForCaptureFn = []() { s_FileBrowserOpen = false; };
+    return m;
+}
+
+TE_REGISTER_EDITOR_MODAL(FileBrowserModal, BuildFileBrowserModalDesc);
 
 void EditorUtils::Log(const TEString &category, const TEString &message, const TEString &level, const TEVector4 &color)
 {
@@ -1317,8 +1045,6 @@ void EditorUtils::Log(const TEString &category, const TEString &message, const T
     }
 }
 
-namespace
-{
 static uint64_t s_CachedTypePickerGen = 0;
 static TEArray<TETypeDescriptor> s_CachedTypeDescriptors;
 
@@ -1491,7 +1217,6 @@ static const TEArray<TEPair<AssetHandle, TEString>> &GetCachedAssetsForType(cons
     }
     return s_CachedAssetsByType[assetType];
 }
-} // namespace
 
 TEColor EditorUtils::GetTypeColor(const TEString &typeName)
 {
@@ -1501,24 +1226,36 @@ TEColor EditorUtils::GetTypeColor(const TEString &typeName)
 }
 
 bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName, TEContainerKind *inOutContainer,
-                                 uint32_t filterFlags, TEString *inOutKeyTypeName)
+                                 uint32_t filterFlags, TEString *inOutKeyTypeName, float comboWidth)
+{
+    TETypePickerFilter filter;
+    filter.KindFlags = filterFlags;
+    return DrawTypePicker(id, inOutTypeName, inOutContainer, filter, inOutKeyTypeName, comboWidth);
+}
+
+bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName, TEContainerKind *inOutContainer,
+                                 const TETypePickerFilter &filter, TEString *inOutKeyTypeName, float comboWidth)
 {
     bool changed = false;
     EnsureTypePickerCache();
+    const TEReflectionRegistry &reg = TEReflectionRegistry::Get();
 
     static TEString s_SearchQuery;
     TEString display = inOutTypeName.IsEmpty() ? "[Select Type]" : inOutTypeName;
 
-    TEColor pillColor = GetTypeColor(inOutTypeName);
-
-    TimeGUI::PushStyleColor(TimeGUICol_Text, pillColor);
-    bool openCombo = TimeGUI::BeginCombo(("##TypePicker_" + id).c_str(), display.c_str());
-    TimeGUI::PopStyleColor();
+    const bool showsContainerBtn = (inOutContainer != nullptr && filter.ContainerMask != TEContainerMask_Single);
+    float resolvedW = comboWidth;
+    if (resolvedW <= 0.0f)
+    {
+        const float rem = TimeGUI::GetRemainingRowWidth();
+        const float containerReserve = showsContainerBtn ? 36.0f : 0.0f;
+        resolvedW = (rem > 260.0f) ? 140.0f : Clamp(rem - containerReserve, 84.0f, 140.0f);
+    }
+    bool openCombo = TimeGUI::BeginCombo("##TypePicker_" + id, display, UIDimension::Px(resolvedW));
 
     if (openCombo)
     {
-        TimeGUI::SetNextItemWidth(180.0f);
-        TimeGUI::InputTextWithHint(("##TypeSearch_" + id).c_str(), "Search types...", s_SearchQuery);
+        TimeGUI::InputText("##TypeSearch_" + id, s_SearchQuery, "Search types...");
         TimeGUI::Separator();
 
         auto drawCategory = [&](const char *categoryLabel, TETypeKind kind)
@@ -1527,7 +1264,7 @@ bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName, TE
             for (size_t i = 0; i < s_CachedTypeDescriptors.Num(); ++i)
             {
                 const TETypeDescriptor &d = s_CachedTypeDescriptors[i];
-                if (d.Kind != kind || !d.MatchesFilter(filterFlags))
+                if (d.Kind != kind || !filter.Matches(d, reg))
                     continue;
                 if (!s_SearchQuery.IsEmpty() && !d.Name.Contains(s_SearchQuery, ESearchCase::IgnoreCase))
                     continue;
@@ -1537,18 +1274,18 @@ bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName, TE
             if (!anyMatch)
                 return;
 
-            TimeGUI::TextColored(GetTypeKindColor(kind), "%s", categoryLabel);
+            TimeGUI::TextColored(GetTypeKindColor(kind), categoryLabel);
             for (size_t i = 0; i < s_CachedTypeDescriptors.Num(); ++i)
             {
                 const TETypeDescriptor &d = s_CachedTypeDescriptors[i];
-                if (d.Kind != kind || !d.MatchesFilter(filterFlags))
+                if (d.Kind != kind || !filter.Matches(d, reg))
                     continue;
                 if (!s_SearchQuery.IsEmpty() && !d.Name.Contains(s_SearchQuery, ESearchCase::IgnoreCase))
                     continue;
 
                 bool selected = (inOutTypeName == d.Name);
-                TEString itemLabel = d.IsBitmask ? ("  " + d.DisplayName + " [Flags]") : ("  " + d.DisplayName);
-                if (TimeGUI::Selectable((itemLabel + "##" + id + "_" + d.Name).c_str(), selected))
+                TEString itemLabel = d.IsBitmask ? (d.DisplayName + " [Flags]") : d.DisplayName;
+                if (EditorUtils::SelectableArrowItem(itemLabel + "##" + id + "_" + d.Name, selected))
                 {
                     inOutTypeName = d.Name;
                     changed = true;
@@ -1556,15 +1293,15 @@ bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName, TE
             }
         };
 
-        if (filterFlags & TETypeFilter_Primitive)
+        if (filter.KindFlags & TETypeFilter_Primitive)
             drawCategory("Primitives", TETypeKind::Primitive);
-        if (filterFlags & TETypeFilter_Enum)
+        if (filter.KindFlags & TETypeFilter_Enum)
             drawCategory("Enums", TETypeKind::Enum);
-        if (filterFlags & TETypeFilter_Struct)
+        if (filter.KindFlags & TETypeFilter_Struct)
             drawCategory("Structs", TETypeKind::Struct);
-        if (filterFlags & TETypeFilter_Asset)
+        if (filter.KindFlags & TETypeFilter_Asset)
             drawCategory("Assets", TETypeKind::Asset);
-        if (filterFlags & TETypeFilter_Class)
+        if (filter.KindFlags & TETypeFilter_Class)
             drawCategory("Classes", TETypeKind::Class);
 
         TimeGUI::EndCombo();
@@ -1572,6 +1309,24 @@ bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName, TE
 
     if (inOutContainer != nullptr)
     {
+        if (!filter.AllowsContainer(*inOutContainer))
+        {
+            const TEContainerKind fallbackKinds[4] = {TEContainerKind::Single, TEContainerKind::Array,
+                                                      TEContainerKind::Set, TEContainerKind::Map};
+            for (int k = 0; k < 4; ++k)
+            {
+                if (filter.AllowsContainer(fallbackKinds[k]))
+                {
+                    *inOutContainer = fallbackKinds[k];
+                    break;
+                }
+            }
+        }
+
+        // Hide container picker completely when only Single is permitted
+        if (filter.ContainerMask == TEContainerMask_Single)
+            return changed;
+
         auto getContainerIcon = [](TEContainerKind kind) -> const char *
         {
             switch (kind)
@@ -1604,24 +1359,25 @@ bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName, TE
         };
 
         TEString popupId = "##ContainerPopup_" + id;
-        TimeGUI::SameLine();
         if (EditorUtils::ButtonWithIcon("##Cnt_" + id, getContainerIcon(*inOutContainer)))
         {
-            TimeGUI::OpenPopup(popupId.c_str());
+            TimeGUI::OpenPopup(popupId);
         }
         if (TimeGUI::IsItemHovered())
         {
             TEString tip = TEString("Container: ") + getContainerLabel(*inOutContainer) + " (Click to change)";
-            TimeGUI::SetTooltip(tip.c_str());
+            TimeGUI::SetTooltip(tip);
         }
 
-        if (TimeGUI::BeginPopup(popupId.c_str()))
+        if (TimeGUI::BeginPopup(popupId))
         {
             const TEContainerKind kinds[4] = {TEContainerKind::Single, TEContainerKind::Array, TEContainerKind::Set,
                                               TEContainerKind::Map};
             for (int k = 0; k < 4; ++k)
             {
                 TEContainerKind kind = kinds[k];
+                if (!filter.AllowsContainer(kind))
+                    continue;
                 const char *lbl = getContainerLabel(kind);
                 if (EditorUtils::ButtonWithIcon(
                         TEString(lbl) + "##CntOpt_" + id + "_" + TEString::FromInt(k), getContainerIcon(kind),
@@ -1633,7 +1389,6 @@ bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName, TE
                         *inOutContainer = kind;
                         changed = true;
                     }
-                    TimeGUI::CloseCurrentPopup();
                 }
             }
             TimeGUI::EndPopup();
@@ -1643,15 +1398,14 @@ bool EditorUtils::DrawTypePicker(const TEString &id, TEString &inOutTypeName, TE
         {
             if (inOutKeyTypeName->IsEmpty())
                 *inOutKeyTypeName = "String";
-            TimeGUI::SameLine();
-            TimeGUI::TextDisabled("Key:");
-            TimeGUI::SameLine();
-            TimeGUI::SetNextItemWidth(100.0f);
+            TimeGUI::BeginRow(4.0f);
+            TimeGUI::TextMuted("Key:");
             if (DrawTypePicker(id + "_MapKey", *inOutKeyTypeName, nullptr,
                                TETypeFilter_Primitive | TETypeFilter_Enum | TETypeFilter_Asset, nullptr))
             {
                 changed = true;
             }
+            TimeGUI::EndRow();
         }
     }
 
@@ -1673,22 +1427,22 @@ bool EditorUtils::DrawAssetPicker(const TEString &label, AssetHandle &handle, co
             currentName = typeLabel + " #" + TEString::FromUInt64(handle);
     }
 
+    TimeGUI::BeginRow(6.0f);
     if (!label.StartsWith("##"))
     {
-        TimeGUI::Text("%s", label.c_str());
-        TimeGUI::SameLine();
+        TimeGUI::Text(label);
     }
-    float clearReserve = (handle != 0) ? 28.0f : 0.0f;
-    TimeGUI::SetNextItemWidth(Max(60.0f, TimeGUI::GetContentRegionAvail().x - clearReserve));
 
     static TEString s_AssetSearch;
-    if (TimeGUI::BeginCombo(("##" + label + "_AssetCombo").c_str(), currentName.c_str()))
+    const bool showBrowse = (handle != 0);
+    const float trailingReserve = showBrowse ? 60.0f : 4.0f;
+    const float pickerComboW = Max(80.0f, TimeGUI::GetRemainingRowWidth() - trailingReserve);
+    if (TimeGUI::BeginCombo("##" + label + "_AssetCombo", currentName, UIDimension::Px(pickerComboW)))
     {
-        TimeGUI::SetNextItemWidth(180.0f);
-        TimeGUI::InputTextWithHint(("##AssetSearch_" + label).c_str(), "Search...", s_AssetSearch);
+        TimeGUI::InputText("##AssetSearch_" + label, s_AssetSearch, "Search...");
         TimeGUI::Separator();
 
-        if (TimeGUI::Selectable("[None]", handle == 0))
+        if (TimeGUI::Button(handle == 0 ? "> [None]" : "  [None]"))
         {
             handle = 0;
             changed = true;
@@ -1707,7 +1461,7 @@ bool EditorUtils::DrawAssetPicker(const TEString &label, AssetHandle &handle, co
                 (handle != 0 && AssetRegistry::GetPath(handle).LexicallyNormal() == aPath.LexicallyNormal());
             TEString itemId = displayName + "##" + TEString::FromUInt64(static_cast<uint64_t>(i)) + "_" +
                               TEString::FromUInt64(aHandle);
-            if (TimeGUI::Selectable(itemId.c_str(), isSelected))
+            if (EditorUtils::SelectableArrowItem(itemId, isSelected))
             {
                 handle = (aHandle != 0) ? aHandle : AssetRegistry::RegisterPath(aPath);
                 changed = true;
@@ -1719,9 +1473,10 @@ bool EditorUtils::DrawAssetPicker(const TEString &label, AssetHandle &handle, co
     // Drag & Drop target accepting any extension registered for expectedAssetType
     if (TimeGUI::BeginDragDropTarget())
     {
-        if (const auto *payload = TimeGUI::AcceptDragDropPayload("TE_DND_ASSET_PATH"))
+        TimeGUIDragDropPayload payload = TimeGUI::AcceptDragDropPayload("TE_DND_ASSET_PATH");
+        if (payload.Active && payload.Data)
         {
-            TEString assetPath = TEString((const char *)payload->Data, payload->DataSize);
+            TEString assetPath((const char *)payload.Data, payload.DataSize);
             TEString ext = assetPath.GetExtension();
             bool matches = false;
             if (ext.Equals(".teasset", ESearchCase::IgnoreCase))
@@ -1752,13 +1507,30 @@ bool EditorUtils::DrawAssetPicker(const TEString &label, AssetHandle &handle, co
 
     if (handle != 0)
     {
-        TimeGUI::SameLine();
-        if (TimeGUI::Button(("X##Clear_" + label).c_str()))
+        if (EditorUtils::ButtonWithIcon("##Browse_" + label, "UI/SearchIcon", TEVector4(), TEVector2(24.0f, 24.0f)))
+        {
+            const TEString assetPath = AssetRegistry::GetPath(handle);
+            if (!assetPath.IsEmpty())
+            {
+                if (EditorWorld::CanRevealAssetInPanel())
+                    EditorWorld::RevealAssetInPanel(assetPath);
+                else
+                    PlatformUtils::RevealInExplorer(assetPath);
+            }
+        }
+        if (TimeGUI::IsItemHovered())
+        {
+            TimeGUI::SetTooltip(EditorWorld::CanRevealAssetInPanel() ? "Browse in Content Browser"
+                                                                     : "Reveal in File Explorer");
+        }
+
+        if (TimeGUI::Button("X##Clear_" + label, TEVector2(24.0f, 24.0f)))
         {
             handle = 0;
             changed = true;
         }
     }
+    TimeGUI::EndRow();
 
     if (changed && outDirty)
         *outDirty = true;
@@ -1778,363 +1550,245 @@ bool EditorUtils::DrawAssetPathPicker(const TEString &label, TEString &assetPath
     return changed;
 }
 
-bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyValue &value, bool *outDirty)
+// ====================================================================================
+// Editor-Enhanced Reflection ContainerDrawers & DataValue-Aware KindDrawers (Tier 1 & 3)
+// ====================================================================================
+static bool DrawDataArrayContainer(TETypeId keyTypeId, TETypeId elemTypeId, void *addr, const TEString &displayName,
+                                   const TEPropertyDrawContext &ctx)
 {
+    (void)keyTypeId;
+    if (!addr || (ctx.Flags & TEPropertyDraw_DataValue) == 0)
+        return false;
+
+    const TEString &elemType = TEReflectionRegistry::Get().GetTypeName(elemTypeId);
+    auto *elems = static_cast<TEArray<DataPropertyValue> *>(addr);
     bool changed = false;
 
-    if (value.Container == TEContainerKind::Array || value.Type == EDataPropertyType::Array)
+    if (TimeGUI::TreeNode(displayName + " [" + TEString::FromInt(static_cast<int>(elems->Num())) + " " + elemType +
+                          "]"))
     {
-        TEString elemType = value.GetTypeName();
-        auto &elems = value.EnsureArrayElements();
-        if (TimeGUI::TreeNodeEx((label + " [" + TEString::FromInt(elems.Num()) + " " + elemType + "]").c_str()))
+        if (TimeGUI::Button("+ Add Element##" + displayName))
         {
-            if (TimeGUI::Button(("+ Add Element##" + label).c_str()))
-            {
-                elems.Add(DataPropertyValue::CreateDefaultForType(elemType, TEContainerKind::Single));
-                changed = true;
-            }
-            int removeIdx = -1;
-            for (size_t i = 0; i < elems.Num(); ++i)
-            {
-                TEString elemLabel = "[" + TEString::FromInt(static_cast<int>(i)) + "]##" + label;
-                if (DrawPropertyValueEditor(elemLabel, elems[i], outDirty))
-                    changed = true;
-                TimeGUI::SameLine();
-                if (TimeGUI::Button(("X##Rem_" + label + "_" + TEString::FromInt(static_cast<int>(i))).c_str()))
-                    removeIdx = static_cast<int>(i);
-            }
-            if (removeIdx >= 0)
-            {
-                elems.RemoveAt(static_cast<size_t>(removeIdx));
-                changed = true;
-            }
-            TimeGUI::TreePop();
+            elems->Add(DataPropertyValue::CreateDefaultForType(elemType, TEContainerKind::Single));
+            changed = true;
         }
-        if (changed && outDirty)
-            *outDirty = true;
-        return changed;
+        int removeIdx = -1;
+        for (size_t i = 0; i < elems->Num(); ++i)
+        {
+            ScopedRow row(4.0f, 0.0f, UIAlign::Center);
+            const TEString idxStr = TEString::FromInt(static_cast<int>(i));
+            const TEString elemLabel = "[" + idxStr + "]##" + displayName;
+            if (EditorUtils::DrawPropertyValueEditor(elemLabel, (*elems)[i]))
+                changed = true;
+            if (TimeGUI::Button("X##Rem_" + displayName + "_" + idxStr))
+                removeIdx = static_cast<int>(i);
+        }
+        if (removeIdx >= 0)
+        {
+            elems->RemoveAt(static_cast<size_t>(removeIdx));
+            changed = true;
+        }
+        TimeGUI::TreePop();
     }
+    return changed;
+}
 
-    if (value.Container == TEContainerKind::Map || value.Type == EDataPropertyType::Map)
-    {
-        TEString valType = value.GetTypeName();
-        TEString keyType = value.GetKeyTypeName();
-        auto &entries = value.EnsureMapEntries();
-        if (TimeGUI::TreeNodeEx((label + " {" + TEString::FromInt(static_cast<int>(entries.Num())) + " " + keyType +
-                                 "->" + valType + "}")
-                                    .c_str()))
-        {
-            if (TimeGUI::Button(("+ Add Entry##" + label).c_str()))
-            {
-                entries.Add({DataPropertyValue::CreateDefaultForType(keyType, TEContainerKind::Single),
-                             DataPropertyValue::CreateDefaultForType(valType, TEContainerKind::Single)});
-                changed = true;
-            }
-            int removeIdx = -1;
-            for (size_t i = 0; i < entries.Num(); ++i)
-            {
-                TEString idxStr = TEString::FromInt(static_cast<int>(i));
-                if (DrawPropertyValueEditor("Key[" + idxStr + "]##mapk_" + label, entries[i].Key, outDirty))
-                    changed = true;
-                TimeGUI::SameLine();
-                if (DrawPropertyValueEditor("Val[" + idxStr + "]##mapv_" + label, entries[i].Value, outDirty))
-                    changed = true;
-                TimeGUI::SameLine();
-                if (TimeGUI::Button(("X##MapRem_" + label + "_" + idxStr).c_str()))
-                    removeIdx = static_cast<int>(i);
-            }
-            if (removeIdx >= 0)
-            {
-                entries.RemoveAt(static_cast<size_t>(removeIdx));
-                changed = true;
-            }
-            TimeGUI::TreePop();
-        }
-        if (changed && outDirty)
-            *outDirty = true;
-        return changed;
-    }
+static bool DrawDataMapContainer(TETypeId keyTypeId, TETypeId valTypeId, void *addr, const TEString &displayName,
+                                 const TEPropertyDrawContext &ctx)
+{
+    if (!addr || (ctx.Flags & TEPropertyDraw_DataValue) == 0)
+        return false;
 
-    if (value.Container == TEContainerKind::Set || value.Type == EDataPropertyType::Set)
-    {
-        TEString elemType = value.GetTypeName();
-        auto &elems = value.EnsureSetElements();
-        if (TimeGUI::TreeNodeEx(
-                (label + " {" + TEString::FromInt(static_cast<int>(elems.Num())) + " unique " + elemType + "}")
-                    .c_str()))
-        {
-            if (TimeGUI::Button(("+ Add Item##" + label).c_str()))
-            {
-                elems.Add(DataPropertyValue::CreateDefaultForType(elemType, TEContainerKind::Single));
-                changed = true;
-            }
-            int removeIdx = -1;
-            for (size_t i = 0; i < elems.Num(); ++i)
-            {
-                TEString idxStr = TEString::FromInt(static_cast<int>(i));
-                if (DrawPropertyValueEditor("[" + idxStr + "]##set_" + label, elems[i], outDirty))
-                    changed = true;
-                TimeGUI::SameLine();
-                if (TimeGUI::Button(("X##SetRem_" + label + "_" + idxStr).c_str()))
-                    removeIdx = static_cast<int>(i);
-            }
-            if (removeIdx >= 0)
-            {
-                elems.RemoveAt(static_cast<size_t>(removeIdx));
-                changed = true;
-            }
-            TimeGUI::TreePop();
-        }
-        if (changed && outDirty)
-            *outDirty = true;
-        return changed;
-    }
+    auto &reg = TEReflectionRegistry::Get();
+    const TEString &valType = reg.GetTypeName(valTypeId);
+    const TEString keyType = (keyTypeId != TE_INVALID_TYPE_ID) ? reg.GetTypeName(keyTypeId) : TEString("String");
+    auto *entries = static_cast<TEArray<TEPair<DataPropertyValue, DataPropertyValue>> *>(addr);
+    bool changed = false;
 
-    switch (value.Type)
+    if (TimeGUI::TreeNode(displayName + " {" + TEString::FromInt(static_cast<int>(entries->Num())) + " " + keyType +
+                          "->" + valType + "}"))
     {
-    case EDataPropertyType::Int:
-    {
-        int v = value.IntVal;
-        if (TimeGUI::DragInt(label.c_str(), &v))
+        if (TimeGUI::Button("+ Add Entry##" + displayName))
         {
-            value.IntVal = v;
+            entries->Add({DataPropertyValue::CreateDefaultForType(keyType, TEContainerKind::Single),
+                          DataPropertyValue::CreateDefaultForType(valType, TEContainerKind::Single)});
             changed = true;
         }
-        break;
-    }
-    case EDataPropertyType::Int64:
-    {
-        int v = static_cast<int>(value.Int64Val);
-        if (TimeGUI::DragInt(label.c_str(), &v))
+        int removeIdx = -1;
+        for (size_t i = 0; i < entries->Num(); ++i)
         {
-            value.Int64Val = static_cast<int64_t>(v);
-            changed = true;
-        }
-        break;
-    }
-    case EDataPropertyType::Float:
-    {
-        if (TimeGUI::DragFloat(label.c_str(), &value.FloatVal, 0.1f))
-            changed = true;
-        break;
-    }
-    case EDataPropertyType::Double:
-    {
-        float v = static_cast<float>(value.DoubleVal);
-        if (TimeGUI::DragFloat(label.c_str(), &v, 0.1f))
-        {
-            value.DoubleVal = static_cast<double>(v);
-            changed = true;
-        }
-        break;
-    }
-    case EDataPropertyType::Bool:
-    {
-        if (TimeGUI::Checkbox(label.c_str(), &value.BoolVal))
-            changed = true;
-        break;
-    }
-    case EDataPropertyType::String:
-    {
-        TEString s = value.GetStringVal();
-        if (TimeGUI::InputText(label.c_str(), s))
-        {
-            value.SetStringVal(s);
-            changed = true;
-        }
-        break;
-    }
-    case EDataPropertyType::Vector2:
-    {
-        float v[2] = {value.Vec2Val.x, value.Vec2Val.y};
-        if (TimeGUI::DragFloat2(label.c_str(), v, 0.1f))
-        {
-            value.Vec2Val = TEVector2(v[0], v[1]);
-            changed = true;
-        }
-        break;
-    }
-    case EDataPropertyType::Vector3:
-    {
-        float v[3] = {value.Vec3Val.x, value.Vec3Val.y, value.Vec3Val.z};
-        if (TimeGUI::DragFloat3(label.c_str(), v, 0.1f))
-        {
-            value.Vec3Val = TEVector(v[0], v[1], v[2]);
-            changed = true;
-        }
-        break;
-    }
-    case EDataPropertyType::Vector4:
-    {
-        float v[4] = {value.Vec4Val.x, value.Vec4Val.y, value.Vec4Val.z, value.Vec4Val.w};
-        if (TimeGUI::DragFloat4(label.c_str(), v, 0.1f))
-        {
-            value.Vec4Val = TEVector4(v[0], v[1], v[2], v[3]);
-            changed = true;
-        }
-        break;
-    }
-    case EDataPropertyType::Color:
-    {
-        float c[4] = {value.ColorVal.r, value.ColorVal.g, value.ColorVal.b, value.ColorVal.a};
-        if (TimeGUI::ColorEdit4(label.c_str(), c))
-        {
-            value.ColorVal = TEColor(c[0], c[1], c[2], c[3]);
-            changed = true;
-        }
-        break;
-    }
-    case EDataPropertyType::AssetHandle:
-    {
-        if (DrawAssetPicker(label, value.HandleVal, value.GetTypeName(), outDirty))
-            changed = true;
-        break;
-    }
-    case EDataPropertyType::ObjectRef:
-    {
-        int v = static_cast<int>(value.HandleVal);
-        if (TimeGUI::DragInt((label + " (ObjectID)").c_str(), &v))
-        {
-            value.HandleVal = v >= 0 ? static_cast<uint64_t>(v) : 0;
-            changed = true;
-        }
-        break;
-    }
-    case EDataPropertyType::Enum:
-    {
-        TEString typeName = value.GetTypeName();
-        const TEReflectedEnum *en = TEReflectionRegistry::Get().FindEnum(typeName);
-        if (en && en->Entries.Num() > 0)
-        {
-            if (en->IsBitmask)
-            {
-                TEString preview = en->FormatFlags(value.EnumVal);
-                if (TimeGUI::BeginCombo(label.c_str(), preview.c_str()))
-                {
-                    if (TimeGUI::Selectable("None (Clear)", value.EnumVal == 0))
-                    {
-                        value.EnumVal = 0;
-                        value.SetEnumName("None");
-                        changed = true;
-                    }
-                    TimeGUI::Separator();
-                    for (size_t i = 0; i < en->Entries.Num(); ++i)
-                    {
-                        const TEEnumEntry &entry = en->Entries[i];
-                        if (entry.Value == 0)
-                            continue;
-                        bool hasFlag = (value.EnumVal & entry.Value) == entry.Value;
-                        TEString checkLabel = entry.DisplayName + "##flag_" + TEString::FromInt64(entry.Value);
-                        if (TimeGUI::Checkbox(checkLabel.c_str(), &hasFlag))
-                        {
-                            if (hasFlag)
-                                value.EnumVal |= entry.Value;
-                            else
-                                value.EnumVal &= ~entry.Value;
-                            value.SetEnumName(en->FormatFlags(value.EnumVal));
-                            changed = true;
-                        }
-                    }
-                    TimeGUI::EndCombo();
-                }
-            }
-            else
-            {
-                TEString current = en->FindDisplayNameByValue(value.EnumVal);
-                if (current.IsEmpty())
-                    current = en->Entries[0].DisplayName;
-                if (TimeGUI::BeginCombo(label.c_str(), current.c_str()))
-                {
-                    for (size_t i = 0; i < en->Entries.Num(); ++i)
-                    {
-                        const TEEnumEntry &entry = en->Entries[i];
-                        bool selected = (value.EnumVal == entry.Value);
-                        if (TimeGUI::Selectable(entry.DisplayName.c_str(), selected))
-                        {
-                            value.EnumVal = entry.Value;
-                            value.SetEnumName(entry.Name);
-                            changed = true;
-                        }
-                    }
-                    TimeGUI::EndCombo();
-                }
-            }
-        }
-        else
-        {
-            int v = static_cast<int>(value.EnumVal);
-            if (TimeGUI::DragInt(label.c_str(), &v))
-            {
-                value.EnumVal = static_cast<int64_t>(v);
+            ScopedRow row(4.0f, 0.0f, UIAlign::Center);
+            const TEString idxStr = TEString::FromInt(static_cast<int>(i));
+            if (EditorUtils::DrawPropertyValueEditor("Key[" + idxStr + "]##mapk_" + displayName, (*entries)[i].Key))
                 changed = true;
-            }
+            if (EditorUtils::DrawPropertyValueEditor("Val[" + idxStr + "]##mapv_" + displayName, (*entries)[i].Value))
+                changed = true;
+            if (TimeGUI::Button("X##MapRem_" + displayName + "_" + idxStr))
+                removeIdx = static_cast<int>(i);
         }
-        break;
-    }
-    case EDataPropertyType::Struct:
-    {
-        TEString typeName = value.GetTypeName();
-        auto &fields = value.EnsureStructFields();
-        if (TimeGUI::TreeNodeEx((label + " (" + typeName + ")").c_str()))
+        if (removeIdx >= 0)
         {
-            if (const TEStruct *st = TEReflectionRegistry::Get().FindStruct(typeName))
+            entries->RemoveAt(static_cast<size_t>(removeIdx));
+            changed = true;
+        }
+        TimeGUI::TreePop();
+    }
+    return changed;
+}
+
+static bool DrawDataSetContainer(TETypeId keyTypeId, TETypeId elemTypeId, void *addr, const TEString &displayName,
+                                 const TEPropertyDrawContext &ctx)
+{
+    (void)keyTypeId;
+    if (!addr || (ctx.Flags & TEPropertyDraw_DataValue) == 0)
+        return false;
+
+    const TEString &elemType = TEReflectionRegistry::Get().GetTypeName(elemTypeId);
+    auto *elems = static_cast<TEArray<DataPropertyValue> *>(addr);
+    bool changed = false;
+
+    if (TimeGUI::TreeNode(displayName + " {" + TEString::FromInt(static_cast<int>(elems->Num())) + " unique " +
+                          elemType + "}"))
+    {
+        if (TimeGUI::Button("+ Add Item##" + displayName))
+        {
+            elems->Add(DataPropertyValue::CreateDefaultForType(elemType, TEContainerKind::Single));
+            changed = true;
+        }
+        int removeIdx = -1;
+        for (size_t i = 0; i < elems->Num(); ++i)
+        {
+            ScopedRow row(4.0f, 0.0f, UIAlign::Center);
+            const TEString idxStr = TEString::FromInt(static_cast<int>(i));
+            if (EditorUtils::DrawPropertyValueEditor("[" + idxStr + "]##set_" + displayName, (*elems)[i]))
+                changed = true;
+            if (TimeGUI::Button("X##SetRem_" + displayName + "_" + idxStr))
+                removeIdx = static_cast<int>(i);
+        }
+        if (removeIdx >= 0)
+        {
+            elems->RemoveAt(static_cast<size_t>(removeIdx));
+            changed = true;
+        }
+        TimeGUI::TreePop();
+    }
+    return changed;
+}
+
+static bool DrawEditorStructKind(TETypeId typeId, void *addr, const TEString &displayName,
+                                 const TEPropertyDrawContext &ctx)
+{
+    auto &reg = TEReflectionRegistry::Get();
+    const TEString &typeName = reg.GetTypeName(typeId);
+
+    if ((ctx.Flags & TEPropertyDraw_DataValue) != 0)
+    {
+        auto *fields = static_cast<TEMap<TEString, DataPropertyValue> *>(addr);
+        bool changed = false;
+        if (TimeGUI::TreeNode(displayName + " (" + typeName + ")"))
+        {
+            if (const TEStruct *st = reg.FindStruct(typeName))
             {
                 for (size_t i = 0; i < st->Properties.Num(); ++i)
                 {
                     const TEProperty &prop = st->Properties[i];
-                    if (!fields.Find(prop.GetName()))
-                        fields[prop.GetName()] =
+                    if (!fields->Find(prop.GetName()))
+                        (*fields)[prop.GetName()] =
                             DataPropertyValue::CreateDefaultForType(prop.GetTypeName(), prop.GetContainerKind());
-                    if (DrawPropertyValueEditor(prop.GetName() + "##" + label + "_" + prop.GetName(),
-                                                fields[prop.GetName()], outDirty))
+                    if (EditorUtils::DrawPropertyValueEditor(prop.GetName() + "##" + displayName + "_" + prop.GetName(),
+                                                             (*fields)[prop.GetName()]))
                         changed = true;
                 }
             }
             TimeGUI::TreePop();
         }
-        break;
-    }
-    case EDataPropertyType::ClassRef:
-    {
-        TEString className = value.GetClassRefName();
-        if (DrawTypePicker(label, className, nullptr, TETypeFilter_Class))
-        {
-            value.SetClassRefName(className);
-            changed = true;
-        }
-        break;
-    }
-    case EDataPropertyType::Array:
-    case EDataPropertyType::Map:
-    case EDataPropertyType::Set:
-        break;
+        return changed;
     }
 
+    const TEString cleanLabel = TEPropertyDrawerLayout::CleanDisplayLabel(displayName);
+    const TEString header = (cleanLabel.IsEmpty() ? typeName : cleanLabel) + " (" + typeName + ")###struct_" +
+                            displayName + "_" + typeName;
+    bool changed = false;
+    if (TimeGUI::TreeNode(header))
+    {
+        changed = TEPropertyDrawerRegistry::Get().DrawReflectedStruct(typeName, addr);
+        TimeGUI::TreePop();
+    }
+    return changed;
+}
+
+static bool DrawEditorClassKind(TETypeId typeId, void *addr, const TEString &displayName,
+                                const TEPropertyDrawContext &ctx)
+{
+    if ((ctx.Flags & TEPropertyDraw_DataValue) != 0)
+    {
+        auto *className = static_cast<TEString *>(addr);
+        return EditorUtils::DrawTypePicker(displayName, *className, nullptr, TETypeFilter_Class);
+    }
+
+    const TEString &typeName = TEReflectionRegistry::Get().GetTypeName(typeId);
+    const TEString cleanLabel = TEPropertyDrawerLayout::CleanDisplayLabel(displayName);
+    const TEString header = (cleanLabel.IsEmpty() ? typeName : cleanLabel) + " (" + typeName + ")###class_" +
+                            displayName + "_" + typeName;
+    bool changed = false;
+    if (TimeGUI::TreeNode(header))
+    {
+        changed = TEPropertyDrawerRegistry::Get().DrawReflectedStruct(typeName, addr);
+        TimeGUI::TreePop();
+    }
+    return changed;
+}
+
+static bool DrawEditorAssetKind(TETypeId typeId, void *addr, const TEString &displayName,
+                                const TEPropertyDrawContext &ctx)
+{
+    (void)ctx;
+    const TEString &typeName = TEReflectionRegistry::Get().GetTypeName(typeId);
+    auto *handle = static_cast<AssetHandle *>(addr);
+    return EditorUtils::DrawAssetPicker(displayName, *handle, typeName);
+}
+
+static bool s_EditorPropertyDrawersRegistered = []()
+{
+    auto &reg = TEPropertyDrawerRegistry::Get();
+    reg.RegisterContainerDrawer(TEContainerKind::Array, &DrawDataArrayContainer, 10);
+    reg.RegisterContainerDrawer(TEContainerKind::Map, &DrawDataMapContainer, 10);
+    reg.RegisterContainerDrawer(TEContainerKind::Set, &DrawDataSetContainer, 10);
+    reg.RegisterKindDrawer(TETypeKind::Struct, &DrawEditorStructKind, 10);
+    reg.RegisterKindDrawer(TETypeKind::Class, &DrawEditorClassKind, 10);
+    reg.RegisterKindDrawer(TETypeKind::Asset, &DrawEditorAssetKind, 10);
+    return true;
+}();
+
+bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyValue &value, bool *outDirty)
+{
+    const bool changed = TEPropertyDrawerRegistry::Get().DrawByTypeId(
+        value.GetTypeId(), value.GetDataPtr(), label, value.Container, value.GetKeyTypeId(),
+        TEPropertyDraw_DataValue, sizeof(int64_t));
     if (changed && outDirty)
         *outDirty = true;
-
     return changed;
 }
 
 bool EditorUtils::DrawPropertySpecEditor(const TEString &id, TEPropertySpec &spec, TEMemberModifiers modifiers,
                                          const TEArray<TEString> *conditionCandidates,
-                                         const TEArray<TEString> *onRepCandidates)
+                                         const TEArray<TEString> *onRepCandidates, const TEString &typeName)
 {
     bool changed = false;
     TimeGUI::PushID(id.c_str());
 
     // 1. Presentation
-    TimeGUI::TextDisabled("Presentation");
-    if (TimeGUI::InputTextWithHint("Display Name##dn", "Override display name...", spec.DisplayName))
+    TimeGUI::TextMuted("Presentation");
+    if (TimeGUI::InputText("Display Name##dn", spec.DisplayName, "Override display name..."))
         changed = true;
-    if (TimeGUI::InputTextWithHint("Category##cat", "e.g. Combat|Stats|Health", spec.Category))
+    if (TimeGUI::InputText("Category##cat", spec.Category, "e.g. Combat|Stats|Health"))
         changed = true;
-    if (TimeGUI::InputTextWithHint("Tooltip##tt", "Designer hover tooltip...", spec.Tooltip))
+    if (TimeGUI::InputText("Tooltip##tt", spec.Tooltip, "Designer hover tooltip..."))
         changed = true;
 
     // 2. Editability & Edit Condition
     TimeGUI::Separator();
-    TimeGUI::TextDisabled("Editability & Condition");
+    TimeGUI::TextMuted("Editability & Condition");
     bool isReadOnly = (spec.Editability == TEPropertyEditability::ReadOnly);
     if (TimeGUI::Checkbox("Read Only##ro", &isReadOnly))
     {
@@ -2142,7 +1796,7 @@ bool EditorUtils::DrawPropertySpecEditor(const TEString &id, TEPropertySpec &spe
         changed = true;
     }
 
-    if (TimeGUI::InputTextWithHint("Edit Condition##ec", "e.g. bUseShield && !bLocked", spec.EditCondition))
+    if (TimeGUI::InputText("Edit Condition##ec", spec.EditCondition, "e.g. bUseShield && !bLocked"))
     {
         if (spec.EditCondition.IsEmpty())
             spec.EditConditionHides = false;
@@ -2155,7 +1809,7 @@ bool EditorUtils::DrawPropertySpecEditor(const TEString &id, TEPropertySpec &spe
             for (size_t i = 0; i < conditionCandidates->Num(); ++i)
             {
                 const TEString &cand = (*conditionCandidates)[i];
-                if (TimeGUI::Selectable(cand.c_str(), spec.EditCondition == cand))
+                if (EditorUtils::SelectableArrowItem(cand, spec.EditCondition == cand))
                 {
                     spec.EditCondition = cand;
                     changed = true;
@@ -2172,14 +1826,14 @@ bool EditorUtils::DrawPropertySpecEditor(const TEString &id, TEPropertySpec &spe
 
     // 3. Persistence (mutually exclusive)
     TimeGUI::Separator();
-    TimeGUI::TextDisabled("Persistence");
+    TimeGUI::TextMuted("Persistence");
     const char *kPersistLabels[] = {"Default (Serialized)", "Transient", "Config"};
     int persistIdx = static_cast<int>(spec.Persistence);
     if (TimeGUI::BeginCombo("Persistence##pers", kPersistLabels[persistIdx]))
     {
         for (int p = 0; p < 3; ++p)
         {
-            if (TimeGUI::Selectable(kPersistLabels[p], persistIdx == p))
+            if (EditorUtils::SelectableArrowItem(kPersistLabels[p], persistIdx == p))
             {
                 spec.Persistence = static_cast<TEPropertyPersistence>(p);
                 changed = true;
@@ -2190,10 +1844,10 @@ bool EditorUtils::DrawPropertySpecEditor(const TEString &id, TEPropertySpec &spe
 
     // 4. Replication (hidden/disabled for static variables)
     TimeGUI::Separator();
-    TimeGUI::TextDisabled("Replication");
+    TimeGUI::TextMuted("Replication");
     if (modifiers.IsStatic())
     {
-        TimeGUI::TextDisabled("Static variables cannot be replicated.");
+        TimeGUI::TextMuted("Static variables cannot be replicated.");
         spec.RepType = TEPropertyRepType::None;
         spec.RepMethod = TEPropertyRepMethod::Everyone;
         spec.OnRepFunc.Clear();
@@ -2208,7 +1862,7 @@ bool EditorUtils::DrawPropertySpecEditor(const TEString &id, TEPropertySpec &spe
         {
             for (int r = 0; r < 3; ++r)
             {
-                if (TimeGUI::Selectable(kRepTypeLabels[r], repTypeIdx == r))
+                if (EditorUtils::SelectableArrowItem(kRepTypeLabels[r], repTypeIdx == r))
                 {
                     spec.RepType = static_cast<TEPropertyRepType>(r);
                     if (spec.RepType == TEPropertyRepType::None)
@@ -2230,7 +1884,7 @@ bool EditorUtils::DrawPropertySpecEditor(const TEString &id, TEPropertySpec &spe
 
         if (spec.RepType == TEPropertyRepType::OnRep)
         {
-            if (TimeGUI::InputTextWithHint("OnRep Function##onrep", "OnRep_MyVar", spec.OnRepFunc))
+            if (TimeGUI::InputText("OnRep Function##onrep", spec.OnRepFunc, "OnRep_MyVar"))
                 changed = true;
             if (onRepCandidates && !onRepCandidates->IsEmpty())
             {
@@ -2239,7 +1893,7 @@ bool EditorUtils::DrawPropertySpecEditor(const TEString &id, TEPropertySpec &spe
                     for (size_t i = 0; i < onRepCandidates->Num(); ++i)
                     {
                         const TEString &fn = (*onRepCandidates)[i];
-                        if (TimeGUI::Selectable(fn.c_str(), spec.OnRepFunc == fn))
+                        if (EditorUtils::SelectableArrowItem(fn, spec.OnRepFunc == fn))
                         {
                             spec.OnRepFunc = fn;
                             changed = true;
@@ -2258,7 +1912,7 @@ bool EditorUtils::DrawPropertySpecEditor(const TEString &id, TEPropertySpec &spe
             {
                 for (int m = 0; m < 4; ++m)
                 {
-                    if (TimeGUI::Selectable(kMethodLabels[m], methodIdx == m))
+                    if (EditorUtils::SelectableArrowItem(kMethodLabels[m], methodIdx == m))
                     {
                         spec.RepMethod = static_cast<TEPropertyRepMethod>(m);
                         if (spec.RepMethod == TEPropertyRepMethod::ServerOnly)
@@ -2283,7 +1937,7 @@ bool EditorUtils::DrawPropertySpecEditor(const TEString &id, TEPropertySpec &spe
                 {
                     for (int rl = 0; rl < 2; ++rl)
                     {
-                        if (TimeGUI::Selectable(kRelLabels[rl], relIdx == rl))
+                        if (EditorUtils::SelectableArrowItem(kRelLabels[rl], relIdx == rl))
                         {
                             spec.Reliability = static_cast<TENetReliability>(rl);
                             changed = true;
@@ -2295,10 +1949,91 @@ bool EditorUtils::DrawPropertySpecEditor(const TEString &id, TEPropertySpec &spe
         }
     }
 
-    TEString err;
-    if (!TEValidatePropertySpec(spec, modifiers, &err))
+    // 5. UI Widget Hints (Clamp / Slider / Bool Style)
+    const bool isBoolType = (typeName == "Bool" || typeName == "bool");
+    const bool isNumType =
+        (typeName == "Int" || typeName == "Int64" || typeName == "UInt" || typeName == "UInt64" ||
+         typeName == "Float" || typeName == "Double" || typeName == "int" || typeName == "int32" ||
+         typeName == "int64" || typeName == "uint32" || typeName == "uint64" || typeName == "float" ||
+         typeName == "float32" || typeName == "double" || typeName == "float64");
+    if (typeName.IsEmpty() || isBoolType || isNumType)
     {
-        TimeGUI::TextColored(TEColor(1.0f, 0.35f, 0.35f, 1.0f), "%s", err.c_str());
+        TimeGUI::Separator();
+        TimeGUI::TextMuted("UI Widget");
+        if (typeName.IsEmpty() || isBoolType)
+        {
+            bool useCheckbox = (spec.BoolStyle == TEPropertyBoolStyle::Checkbox);
+            if (TimeGUI::Checkbox("Use Checkbox (Default: Pill Toggle)##boolcb", &useCheckbox))
+            {
+                spec.BoolStyle = useCheckbox ? TEPropertyBoolStyle::Checkbox : TEPropertyBoolStyle::Toggle;
+                changed = true;
+            }
+        }
+        if (typeName.IsEmpty() || isNumType)
+        {
+            if (TimeGUI::Checkbox("Clamp Min##hcmin", &spec.HasClampMin))
+                changed = true;
+            if (spec.HasClampMin)
+            {
+                float cmin = static_cast<float>(spec.ClampMin);
+                if (TimeGUI::DragFloat("Min Value##cminv", &cmin, 0.1f))
+                {
+                    spec.ClampMin = static_cast<double>(cmin);
+                    changed = true;
+                }
+            }
+            if (TimeGUI::Checkbox("Clamp Max##hcmax", &spec.HasClampMax))
+                changed = true;
+            if (spec.HasClampMax)
+            {
+                float cmax = static_cast<float>(spec.ClampMax);
+                if (TimeGUI::DragFloat("Max Value##cmaxv", &cmax, 0.1f))
+                {
+                    spec.ClampMax = static_cast<double>(cmax);
+                    changed = true;
+                }
+            }
+            const char *kSliderLabels[] = {"None (Drag)", "Overlay", "LabelLeft", "LabelRight", "LabelAbove", "Bare"};
+            int sIdx = static_cast<int>(spec.SliderType);
+            if (TimeGUI::BeginCombo("Slider Type##sltype", kSliderLabels[sIdx]))
+            {
+                for (int sl = 0; sl < 6; ++sl)
+                {
+                    if (EditorUtils::SelectableArrowItem(kSliderLabels[sl], sIdx == sl))
+                    {
+                        spec.SliderType = static_cast<TEPropertySliderType>(sl);
+                        if (spec.SliderType == TEPropertySliderType::None)
+                            spec.HasExplicitThumb = false;
+                        changed = true;
+                    }
+                }
+                TimeGUI::EndCombo();
+            }
+            if (spec.SliderType != TEPropertySliderType::None)
+            {
+                const char *kThumbLabels[] = {"Pill", "Circle", "Rect", "Image"};
+                int tIdx = static_cast<int>(spec.SliderThumb);
+                if (TimeGUI::BeginCombo("Slider Thumb##slthumb", kThumbLabels[tIdx]))
+                {
+                    for (int th = 0; th < 4; ++th)
+                    {
+                        if (EditorUtils::SelectableArrowItem(kThumbLabels[th], tIdx == th))
+                        {
+                            spec.SliderThumb = static_cast<TEPropertySliderThumb>(th);
+                            spec.HasExplicitThumb = true;
+                            changed = true;
+                        }
+                    }
+                    TimeGUI::EndCombo();
+                }
+            }
+        }
+    }
+
+    TEString err;
+    if (!TEValidatePropertySpec(spec, modifiers, &err, TEStringView(typeName.c_str(), typeName.Len())))
+    {
+        TimeGUI::TextColored(TEColor(1.0f, 0.35f, 0.35f, 1.0f), err);
     }
 
     TimeGUI::PopID();
@@ -2311,17 +2046,17 @@ bool EditorUtils::DrawFunctionSpecEditor(const TEString &id, TEFunctionSpec &spe
     TimeGUI::PushID(id.c_str());
 
     // 1. Presentation
-    TimeGUI::TextDisabled("Presentation");
-    if (TimeGUI::InputTextWithHint("Display Name##fdn", "Override display name...", spec.DisplayName))
+    TimeGUI::TextMuted("Presentation");
+    if (TimeGUI::InputText("Display Name##fdn", spec.DisplayName, "Override display name..."))
         changed = true;
-    if (TimeGUI::InputTextWithHint("Category##fcat", "e.g. Combat|Actions", spec.Category))
+    if (TimeGUI::InputText("Category##fcat", spec.Category, "e.g. Combat|Actions"))
         changed = true;
-    if (TimeGUI::InputTextWithHint("Tooltip##ftt", "Function hover tooltip...", spec.Tooltip))
+    if (TimeGUI::InputText("Tooltip##ftt", spec.Tooltip, "Function hover tooltip..."))
         changed = true;
 
     // 2. Execution Flow
     TimeGUI::Separator();
-    TimeGUI::TextDisabled("Execution Flow");
+    TimeGUI::TextMuted("Execution Flow");
     bool isPure = (spec.ExecFlags & TEFuncExec_Pure) != 0;
     bool isMultiOut = (spec.ExecFlags & TEFuncExec_MultiOut) != 0;
     bool isAsync = (spec.ExecFlags & TEFuncExec_Async) != 0;
@@ -2374,7 +2109,7 @@ bool EditorUtils::DrawFunctionSpecEditor(const TEString &id, TEFunctionSpec &spe
 
     // 3. Call Wire (RPC) — only when non-static, non-Pure, non-MultiOut, non-Async
     TimeGUI::Separator();
-    TimeGUI::TextDisabled("Network Call Wire & Authority");
+    TimeGUI::TextMuted("Network Call Wire & Authority");
     const bool rpcAllowed = !modifiers.IsStatic() && (spec.ExecFlags == TEFuncExec_None);
     if (rpcAllowed)
     {
@@ -2384,7 +2119,7 @@ bool EditorUtils::DrawFunctionSpecEditor(const TEString &id, TEFunctionSpec &spe
         {
             for (int w = 0; w < 4; ++w)
             {
-                if (TimeGUI::Selectable(kWireLabels[w], wireIdx == w))
+                if (EditorUtils::SelectableArrowItem(kWireLabels[w], wireIdx == w))
                 {
                     spec.Net.SetCallWire(static_cast<TEFunctionCallWire>(w));
                     if (!spec.Net.HasCallWire())
@@ -2403,7 +2138,7 @@ bool EditorUtils::DrawFunctionSpecEditor(const TEString &id, TEFunctionSpec &spe
             {
                 for (int rl = 0; rl < 2; ++rl)
                 {
-                    if (TimeGUI::Selectable(kRelLabels[rl], relIdx == rl))
+                    if (TimeGUI::Button(TEString(relIdx == rl ? "> " : "  ") + kRelLabels[rl]))
                     {
                         spec.Net.SetReliability(static_cast<TENetReliability>(rl));
                         changed = true;
@@ -2415,7 +2150,7 @@ bool EditorUtils::DrawFunctionSpecEditor(const TEString &id, TEFunctionSpec &spe
     }
     else
     {
-        TimeGUI::TextDisabled("RPC Call Wire unavailable for static/Pure/MultiOut/Async functions.");
+        TimeGUI::TextMuted("RPC Call Wire unavailable for static/Pure/MultiOut/Async functions.");
     }
 
     // 4. Authority Guard
@@ -2429,7 +2164,7 @@ bool EditorUtils::DrawFunctionSpecEditor(const TEString &id, TEFunctionSpec &spe
                 continue;
             if (g == 2 && (spec.Net.IsServer() || spec.Net.IsMulticast()))
                 continue;
-            if (TimeGUI::Selectable(kGuardLabels[g], guardIdx == g))
+            if (EditorUtils::SelectableArrowItem(kGuardLabels[g], guardIdx == g))
             {
                 spec.Net.SetAuthorityGuard(static_cast<TEFunctionAuthorityGuard>(g));
                 changed = true;
@@ -2441,7 +2176,7 @@ bool EditorUtils::DrawFunctionSpecEditor(const TEString &id, TEFunctionSpec &spe
     TEString err;
     if (!TEValidateFunctionSpec(spec, modifiers, &err))
     {
-        TimeGUI::TextColored(TEColor(1.0f, 0.35f, 0.35f, 1.0f), "%s", err.c_str());
+        TimeGUI::TextColored(TEColor(1.0f, 0.35f, 0.35f, 1.0f), err);
     }
 
     TimeGUI::PopID();
@@ -2449,10 +2184,7 @@ bool EditorUtils::DrawFunctionSpecEditor(const TEString &id, TEFunctionSpec &spe
 }
 
 // ── Declarative Function Auto-Registrations via TE_FUNCTION ──────────────────
-namespace
-{
 static void EditorLog(const TEString &category, const TEString &message, const TEString &level)
 {
     EditorUtils::Log(category, message, level);
 }
-} // namespace

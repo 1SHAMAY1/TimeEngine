@@ -1,12 +1,10 @@
 #include "PreRequisites.h"
 #include "TScriptNodePalette.hpp"
 #include "ComponentRegistry.hpp"
-#include "DualViewAssetEditor.hpp"
+#include "Editor/Traits/DualViewTrait.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "TScriptAutoComplete.hpp"
 
-namespace
-{
 static void PopulateCallPinsFromReflection(UINodeGraph &graph, GraphNode &node, const TEString &fnName, bool isPure)
 {
     if (!isPure)
@@ -16,6 +14,17 @@ static void PopulateCallPinsFromReflection(UINodeGraph &graph, GraphNode &node, 
     }
 
     const TEFunctionDesc *desc = TEReflectionRegistry::Get().FindFunction(fnName);
+    if (!desc)
+    {
+        const int32 dot = fnName.Find(".");
+        if (dot != -1)
+        {
+            const TEString clsName = fnName.Left(static_cast<size_t>(dot));
+            const TEString methodName = fnName.Mid(static_cast<size_t>(dot + 1));
+            if (const TEClass *cls = TEReflectionRegistry::Get().FindClass(clsName))
+                desc = cls->FindMethod(methodName);
+        }
+    }
     if (desc)
     {
         for (size_t i = 0; i < desc->Params.Num(); ++i)
@@ -68,11 +77,11 @@ static EFlowControlKind ParseFlowKind(const TEString &key)
         return EFlowControlKind::Return;
     return EFlowControlKind::Branch;
 }
-} // namespace
 
 TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualViewVariable> &variables,
                                                             const TScriptProgram *activeProgram,
-                                                            const TEString &parentClassName)
+                                                            const TEString &parentClassName,
+                                                            const TEArray<GraphLocalVar> *localVars)
 {
     (void)parentClassName;
     TEArray<GraphPaletteEntry> entries;
@@ -148,6 +157,37 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
         AddUnique(setE);
     }
 
+    // 2b. Scoped Local Variables (visible only when a FunctionEntry or node in its chain is selected)
+    if (localVars)
+    {
+        for (size_t i = 0; i < localVars->Num(); ++i)
+        {
+            const auto &lv = (*localVars)[i];
+            if (lv.Name.IsEmpty())
+                continue;
+            GraphPaletteEntry getE;
+            getE.Label = "Get " + lv.Name + " (Local)";
+            getE.Category = "Local Variables";
+            getE.Description = "Read local variable " + lv.Name + " (" + lv.TypeName + ")";
+            getE.FactoryKey = "local:get:" + lv.Name;
+            getE.TypeName = lv.TypeName;
+            getE.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::GetProperty);
+            getE.Role = EGraphNodeRole::GetProperty;
+            getE.IsPure = true;
+            AddUnique(getE);
+
+            GraphPaletteEntry setE;
+            setE.Label = "Set " + lv.Name + " (Local)";
+            setE.Category = "Local Variables";
+            setE.Description = "Write local variable " + lv.Name + " (" + lv.TypeName + ")";
+            setE.FactoryKey = "local:set:" + lv.Name;
+            setE.TypeName = lv.TypeName;
+            setE.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::SetProperty);
+            setE.Role = EGraphNodeRole::SetProperty;
+            AddUnique(setE);
+        }
+    }
+
     // 3. Dynamic Events / Hooks from code-edit autocomplete (zero hardcoded event list!)
     for (const auto &item : TScriptAutoComplete::GetAllBuiltins())
     {
@@ -203,7 +243,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
         [&](const TEString &fnName, const TEFuncId &)
         {
             const TEFunctionDesc *desc = TEReflectionRegistry::Get().FindFunction(fnName);
-            if (!desc || desc->IsPrivate())
+            if (!desc)
                 return;
             GraphPaletteEntry e;
             e.Label = desc->DisplayName.IsEmpty() ? fnName : desc->DisplayName;
@@ -229,6 +269,7 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
             e.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Call);
             e.Role = EGraphNodeRole::Call;
             e.IsPure = desc->IsPure();
+            e.IsLatent = desc->IsAsync();
             AddUnique(e);
         });
 
@@ -238,8 +279,6 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
         {
             for (const auto &prop : cls.GetProperties())
             {
-                if (prop.IsPrivate())
-                    continue;
                 TEString full = clsName + "." + prop.GetName();
                 TEString propCat = "Reflected Properties";
                 if (!prop.GetCategory().IsEmpty())
@@ -273,6 +312,28 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
                     setE.Role = EGraphNodeRole::SetProperty;
                     AddUnique(setE);
                 }
+            }
+
+            // Expose reflected base-class instance / overridable methods
+            for (const auto &method : cls.GetMethods())
+            {
+                if (method.Name.IsEmpty())
+                    continue;
+                TEString full = clsName + "." + method.Name;
+                GraphPaletteEntry mEntry;
+                mEntry.Label = method.DisplayName.IsEmpty() ? method.Name : method.DisplayName;
+                mEntry.Category = "Reflected Methods / " + clsName;
+                TEString tip = method.GetTooltip();
+                mEntry.Description = tip.IsEmpty() ? full : tip;
+                if (method.IsAsync())
+                    mEntry.Description += " [Async]";
+                mEntry.FactoryKey = "call:" + full;
+                mEntry.IconPath = "Graph/FunctionNodeIcon";
+                mEntry.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Call);
+                mEntry.Role = EGraphNodeRole::Call;
+                mEntry.IsPure = method.IsPure();
+                mEntry.IsLatent = method.IsAsync();
+                AddUnique(mEntry);
             }
         });
 
@@ -350,7 +411,7 @@ TERef<GraphNode> TScriptNodePalette::CreateNodeFromEntry(UINodeGraph &graph, con
 {
     if (entry.FactoryKey.StartsWith("note:"))
     {
-        auto note = CreateRef<NoteGraphNode>("Designer note...");
+        auto note = GraphNode::MakeNote("Designer note...");
         note->Position = worldPos;
         note->LayoutKey = "note:" + TEString::FromUInt64(graph.AllocateNodeId());
         return note;
@@ -359,7 +420,7 @@ TERef<GraphNode> TScriptNodePalette::CreateNodeFromEntry(UINodeGraph &graph, con
     if (entry.FactoryKey.StartsWith("flow:"))
     {
         TEString kindStr = entry.FactoryKey.Mid(5);
-        auto node = CreateRef<FlowControlGraphNode>(ParseFlowKind(kindStr));
+        auto node = GraphNode::MakeFlowControl(ParseFlowKind(kindStr));
         node->Position = worldPos;
         node->LayoutKey = "flow:" + kindStr + ":" + TEString::FromUInt64(graph.AllocateNodeId());
         switch (node->FlowKind)
@@ -424,7 +485,7 @@ TERef<GraphNode> TScriptNodePalette::CreateNodeFromEntry(UINodeGraph &graph, con
     {
         TEString op = entry.FactoryKey.Mid(3);
         bool isUnary = (op == "!");
-        auto node = CreateRef<OperatorGraphNode>(op, isUnary);
+        auto node = GraphNode::MakeOperator(op, isUnary);
         node->Position = worldPos;
         node->LayoutKey = "op:" + op + ":" + TEString::FromUInt64(graph.AllocateNodeId());
         if (isUnary)
@@ -488,12 +549,18 @@ TERef<GraphNode> TScriptNodePalette::CreateNodeFromEntry(UINodeGraph &graph, con
         TEString fnName = entry.FactoryKey.Mid(5);
         node->SymbolName = fnName;
         node->Title = fnName;
+        node->IsLatent = entry.IsLatent;
+        node->IsPureFunction = entry.IsPure;
         node->LayoutKey = "call:" + fnName + ":" + TEString::FromUInt64(graph.AllocateNodeId());
         PopulateCallPinsFromReflection(graph, *node, fnName, entry.IsPure);
     }
-    else if (entry.FactoryKey.StartsWith("var:get:") || entry.FactoryKey.StartsWith("prop:get:"))
+    else if (entry.FactoryKey.StartsWith("var:get:") || entry.FactoryKey.StartsWith("prop:get:") ||
+             entry.FactoryKey.StartsWith("local:get:"))
     {
-        TEString name = entry.FactoryKey.StartsWith("var:get:") ? entry.FactoryKey.Mid(8) : entry.FactoryKey.Mid(9);
+        TEString name = entry.FactoryKey.StartsWith("var:get:")
+                            ? entry.FactoryKey.Mid(8)
+                            : (entry.FactoryKey.StartsWith("prop:get:") ? entry.FactoryKey.Mid(9)
+                                                                        : entry.FactoryKey.Mid(10));
         node->SymbolName = name;
         node->Title = "Get " + name;
         node->Role = EGraphNodeRole::GetProperty;
@@ -501,9 +568,13 @@ TERef<GraphNode> TScriptNodePalette::CreateNodeFromEntry(UINodeGraph &graph, con
         graph.AddPin(*node, name, entry.TypeName.IsEmpty() ? "any" : entry.TypeName, ENodePinKind::Data,
                      ENodePinDir::Output);
     }
-    else if (entry.FactoryKey.StartsWith("var:set:") || entry.FactoryKey.StartsWith("prop:set:"))
+    else if (entry.FactoryKey.StartsWith("var:set:") || entry.FactoryKey.StartsWith("prop:set:") ||
+             entry.FactoryKey.StartsWith("local:set:"))
     {
-        TEString name = entry.FactoryKey.StartsWith("var:set:") ? entry.FactoryKey.Mid(8) : entry.FactoryKey.Mid(9);
+        TEString name = entry.FactoryKey.StartsWith("var:set:")
+                            ? entry.FactoryKey.Mid(8)
+                            : (entry.FactoryKey.StartsWith("prop:set:") ? entry.FactoryKey.Mid(9)
+                                                                        : entry.FactoryKey.Mid(10));
         node->SymbolName = name;
         node->Title = "Set " + name;
         node->Role = EGraphNodeRole::SetProperty;

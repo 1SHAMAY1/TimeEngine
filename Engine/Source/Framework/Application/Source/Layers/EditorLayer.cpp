@@ -13,30 +13,24 @@
 #include "SceneSerializer.hpp"
 #include "TagComponent.hpp"
 #include "TransformComponent.hpp"
+#include "TilemapComponent.hpp"
 #include "PlayerCameraComponent.hpp"
 #include "AmbientLightComponent.hpp"
 #include "Settings/EngineSettings.hpp"
+#include "Settings/GeneralEngineSettings.hpp"
+#include "Editor/Settings/ProjectPerformanceSettings.hpp"
 #include "AssetEditorRegistry.hpp"
-#include "Editor/Modes/SelectionMode.hpp"
-#include "Editor/Modes/TilemapPainterMode.hpp"
-#include "EditorGizmoOverlays.hpp"
+#include "Editor/Panels/ContentBrowserPanel.hpp"
+#include "Editor/Panels/ViewportPanel.hpp"
 #include "EditorLayoutManager.hpp"
-#include "EditorMenubarOverlay.hpp"
-#include "EditorMenubarRegistry.hpp"
-#include "EditorMode.hpp"
-#include "EditorPanel.hpp"
-#include "EditorSaveManager.hpp"
-#include "EditorToolbar.hpp"
-#include "EditorToolbarOverlay.hpp"
-#include "EditorToolbarRegistry.hpp"
 #include "EditorUtils.hpp"
+#include "Editor/ECS/EditorSystems.hpp"
+#include "Editor/ECS/UICaptureSystem.hpp"
 #include "Editor/UIIconAtlas.hpp"
-#include "ViewportOverlayRegistry.hpp"
+#include "TimeGUIScopes.hpp"
 #include "Input.hpp"
-#include "InputRouter.hpp"
-#include "ClientUINavigationProcessor.hpp"
-#include "Editor/Viewport/EditorViewportClient.hpp"
-#include "Editor/Viewport/GameViewportClient.hpp"
+#include "InputRouting.hpp"
+#include "TimeHUD.hpp"
 #include "ShortcutManager.hpp"
 #include "Framebuffer.hpp"
 #include "RenderCommand.hpp"
@@ -45,9 +39,11 @@
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
+#include "Widgets/UICodeEdit.hpp"
 #include "Time/Instrumentor.hpp"
 #include "CollisionTypes.hpp"
-#include "Editor/History/EditorCommandHistory.hpp"
+#include "Editor/History/EditorUndoActions.hpp"
+#include "LocalHistoryManager.hpp"
 #include "VCSManager.hpp"
 
 #ifndef TE_BIND_EVENT_FN
@@ -55,32 +51,120 @@
     [this](auto &&...args) -> decltype(auto) { return this->fn(TEForward<decltype(args)>(args)...); }
 #endif
 
-const TEArray<TEScope<EditorMode>> &EditorLayer::GetGlobalModes() { return EditorModeRegistry::GetModes(); }
+static EditorLayer *s_ActiveEditorLayer = nullptr;
 
-void EditorLayer::SetGlobalActiveMode(const TEString &name) { EditorModeRegistry::SetActiveMode(name); }
+EditorLayer *EditorLayer::GetActive() { return s_ActiveEditorLayer; }
 
-EditorMode *EditorLayer::GetGlobalActiveMode() { return EditorModeRegistry::GetActiveMode(); }
+const TEArray<EditorModeComponent> &EditorLayer::GetGlobalModes() { return EditorWorld::GetModes(); }
 
-EditorLayer::EditorLayer(const TEString &startScene, const TEString &name) : Layer(name), m_StartScenePath(startScene)
+void EditorLayer::SetGlobalActiveMode(const TEString &name) { EditorWorld::SetActiveMode(name); }
+
+EditorModeComponent *EditorLayer::GetGlobalActiveMode() { return EditorWorld::GetActiveMode(); }
+
+EShadingMode EditorLayer::GetShadingMode() const
 {
+    if (GeneralEngineSettings::Get().IsShowWireframeEnabled())
+        return EShadingMode::Wireframe;
+    return (m_ShadingMode == EShadingMode::Wireframe) ? EShadingMode::Lit : m_ShadingMode;
+}
+
+void EditorLayer::SetShadingMode(EShadingMode mode)
+{
+    m_ShadingMode = mode;
+    const bool wireframe = (mode == EShadingMode::Wireframe);
+    GeneralEngineSettings::Get().SetShowWireframe(wireframe);
+    ProjectPerformanceConfig::Get().ShowWireframe = wireframe;
+}
+
+EditorLayer::EditorLayer(const TEString &startScene, const TEString &name) : m_StartScenePath(startScene)
+{
+    (void)name;
 }
 
 EditorLayer::~EditorLayer() {}
 
+AppScreenComponent EditorLayer::BuildScreen(TERef<EditorLayer> self)
+{
+    if (!self)
+        self = CreateRef<EditorLayer>();
+
+    AppScreenComponent screen;
+    screen.Id = "EditorLayer";
+    screen.Priority = 20;
+    screen.OnAttachFn = [self]() { self->OnAttach(); };
+    screen.OnDetachFn = [self]() { self->OnDetach(); };
+    screen.OnUpdateFn = [self](Timestep ts) { self->OnUpdate(ts); };
+    screen.OnExtractRenderWorldFn = [self]() { self->OnExtractRenderWorld(); };
+    screen.OnRenderFn = [self]() { self->OnRender(); };
+    screen.OnTimeGUIRenderFn = [self]() { self->OnTimeGUIRender(); };
+    screen.OnEventFn = [self](Event &e) { self->OnEvent(e); };
+    return screen;
+}
+
+TE_REGISTER_APP_SCREEN(EditorLayer, "EditorLayer", []() { return EditorLayer::BuildScreen(); })
+
 void EditorLayer::SetActiveScene(TERef<Scene> scene)
 {
+    const bool sceneChanged = (m_ActiveScene != scene);
     ClearSelection();
     m_HoveredEntity = Entity();
     m_ActiveScene = scene;
     SceneManager::Get().SetActiveScene(scene);
+    if (sceneChanged && m_SceneState == SceneState::Edit)
+        EditorWorld::GetUndoHistory().Clear();
+}
+
+void EditorLayer::PruneInvalidSelection()
+{
+    if (!m_ActiveScene)
+    {
+        ClearSelection();
+        m_HoveredEntity = Entity();
+        return;
+    }
+
+    auto &em = m_ActiveScene->GetEntityManager();
+    TEArray<Entity> invalid;
+    for (const Entity &e : m_SelectedEntities)
+    {
+        if (!em.IsValid(e.GetID()))
+            invalid.Add(e);
+    }
+    for (size_t i = 0; i < invalid.Num(); ++i)
+        m_SelectedEntities.Remove(invalid[i]);
+
+    if (m_HoveredEntity.IsValid() && !em.IsValid(m_HoveredEntity.GetID()))
+        m_HoveredEntity = Entity();
+}
+
+bool EditorLayer::ReloadSceneFromDisk(const TEString &filePath)
+{
+    if (filePath.IsEmpty() || !TEFileSystem::Exists(filePath))
+        return false;
+
+    auto reloaded = CreateRef<Scene>();
+    SceneSerializer serializer(reloaded);
+    if (!serializer.Deserialize(filePath))
+        return false;
+
+    reloaded->SetName(filePath.GetStem());
+    reloaded->SetAssetPath(filePath);
+    reloaded->MarkDirty(false);
+    reloaded->RegisterAsSavable();
+    EditorWorld::SetActiveSavableId("ActiveScene");
+    SetActiveScene(reloaded);
+    TE_CORE_INFO("Reloaded scene from disk after VCS restore: {0}", filePath);
+    return true;
 }
 
 void EditorLayer::OnAttach()
 {
+    s_ActiveEditorLayer = this;
     TE_CORE_INFO("EditorLayer::OnAttach processing...");
 
-    // Apply clean modern editor theme
+    // Apply clean modern editor theme & reserve top MenuBar + Toolbar chrome strip for floating windows
     EditorUtils::SetEditorThemeColors();
+    TimeGUI::SetFloatingWindowMinY(68.0f);
     UIIconAtlas::Get().Initialize();
 
     // Initialize Asset System
@@ -97,8 +181,23 @@ void EditorLayer::OnAttach()
     // Initialize Persistent Workspace Docking Layout
     EditorLayoutManager::Get().Init(projectDir / "Config");
 
-    // Initialize Version Control Subsystem
+    // Initialize Version Control Subsystem & automatic periodic shadow snapshots
     VCSManager::Get().Init(projectDir);
+    LocalHistoryManager::Get().SetAutoSnapshotCallback(
+        []()
+        {
+            const auto &savables = EditorWorld::GetSavables();
+            for (size_t i = 0; i < savables.Num(); ++i)
+            {
+                if (!savables[i].Path.IsEmpty())
+                {
+                    LocalHistoryManager::Get().CreateSnapshot(
+                        savables[i].Path, ESnapshotTrigger::AutoInterval,
+                        "Auto snapshot: " +
+                            (savables[i].DisplayName.IsEmpty() ? savables[i].Path : savables[i].DisplayName));
+                }
+            }
+        });
 
     // Register OS shell file association for .teproj
     TEString exePath = PlatformUtils::GetExecutablePath();
@@ -157,24 +256,62 @@ void EditorLayer::OnAttach()
             m_ActiveScene->SetName(startScenePath.GetStem());
             m_ActiveScene->SetAssetPath(startScenePath);
             m_ActiveScene->MarkDirty(false);
-            EditorSaveManager::RegisterSavable(m_ActiveScene);
+            m_ActiveScene->RegisterAsSavable();
             TE_CORE_INFO("Loaded Startup Scene: %s", startScenePath.c_str());
         }
     }
     SceneManager::Get().SetActiveScene(m_ActiveScene);
 
-    EditorModeRegistry::RegisterMode<SelectionMode>();
-    EditorModeRegistry::RegisterMode<TilemapPainterMode>();
-    EditorModeRegistry::SetActiveMode("Selection Mode");
+    // Modes self-register decentralized via TE_REGISTER_EDITOR_MODE_DESC
+    EditorWorld::SetActiveMode("Selection Mode");
 
     // Connect universal shortcut listener
     ShortcutManager::AddListener("EditorLayer", [this](const TEString &shortcutId) { return OnShortcut(shortcutId); });
 
-    // Initialize decentralized InputRouter processors and polymorphic ViewportClients
-    InputRouter::Get().RegisterProcessor(CreateRef<ClientUINavigationProcessor>());
-    m_EditorViewportClient = CreateRef<EditorViewportClient>();
-    m_GameViewportClient = CreateRef<GameViewportClient>(false);
-    SetActiveViewportClient(m_EditorViewportClient);
+    if (Application::HasInstance())
+    {
+        TEWeakRef<EditorLayer> weakSelf = GetShared();
+        Application::Get().SetViewportReadbackProvider(
+            [weakSelf](TEArray<uint8> &outRGBA, uint32_t &outW, uint32_t &outH) -> bool
+            {
+                TERef<EditorLayer> self = weakSelf.Lock();
+                if (!self)
+                    return false;
+                return ViewportPanel::ReadViewportPixels(self, outRGBA, outW, outH);
+            });
+    }
+
+    // Initialize decentralized InputRouting processors and POD ViewportClients
+    TimeHUDNav::RegisterInputProcessor();
+    EditorWorld::SetActiveViewportClient("EditorViewport");
+
+    // Lock the main scene Viewport strictly to the main OS window (non-closable, non-tearable, fixed dock)
+    TimeGUI::SetWindowPinnedToMainViewport("Viewport", true);
+    TimeGUI::SetDockWindowFlags("Viewport", UIWindowFlags::NoClose | UIWindowFlags::NoCollapse | UIWindowFlags::NoResize);
+
+    // Secondary OS window close ('X'): never quit the main app — prompt Save if dirty, else close/re-dock cleanly
+    TimeGUI::SetSecondaryViewportCloseCallback(
+        [](UIViewportID /*vpId*/, const TEString &title) -> bool
+        {
+            const auto &tabs = EditorWorld::GetOpenAssetTabs();
+            for (size_t i = 0; i < tabs.Num(); ++i)
+            {
+                const auto &tab = tabs[i];
+                if (tab.Open && (tab.DockTitle == title || tab.Title == title))
+                {
+                    if (tab.Dirty)
+                    {
+                        EditorWorld::RequestSavePrompt(false);
+                        return false;
+                    }
+                    AssetEditorRegistry::CloseAsset(tab.AssetPath);
+                    return true;
+                }
+            }
+            if (!title.IsEmpty() && EditorWorld::IsPanelOpen(title))
+                EditorWorld::SetPanelOpen(title, false);
+            return true;
+        });
 
     PopulateOverlaysAndPanels();
 
@@ -189,28 +326,23 @@ void EditorLayer::OnAttach()
 
 void EditorLayer::OnDetach()
 {
+    if (s_ActiveEditorLayer == this)
+        s_ActiveEditorLayer = nullptr;
+    if (Application::HasInstance())
+        Application::Get().SetViewportReadbackProvider(nullptr);
+    TimeGUI::SetSecondaryViewportCloseCallback(nullptr);
+    TimeGUI::SetWindowPinnedToMainViewport("Viewport", false);
+    TimeGUI::SetFloatingWindowMinY(0.0f);
     TE_CORE_INFO("EditorLayer::OnDetach processing...");
     ShortcutManager::RemoveListener("EditorLayer");
-    if (m_ActiveViewportClient)
-    {
-        m_ActiveViewportClient->OnDeactivate();
-        m_ActiveViewportClient.reset();
-    }
-    InputRouter::Get().UnregisterProcessor("ClientUINavigationProcessor");
-    InputRouter::Get().ReleaseSurfaceCapture();
+    EditorWorld::SetActiveViewportClient("");
+    TimeHUDNav::UnregisterInputProcessor();
+    InputRouting::ReleaseSurfaceCapture();
 
     // Cleanly release all savables and asset editor tabs before static deinitialization
     AssetEditorRegistry::Clear();
-    EditorSaveManager::Clear();
+    EditorWorld::ClearSavables();
     UIIconAtlas::Get().Shutdown();
-
-    // Cleanly release all active panel and overlay instances
-    m_Panels.Clear();
-    m_ToolbarOverlayOwners.Clear();
-    m_ViewportOverlayOwners.Clear();
-    m_ToolbarItems.Clear();
-    m_ViewportItems.Clear();
-    m_MenubarItems.Clear();
 
     // Release scenes and entities
     m_SelectedEntities.clear();
@@ -247,23 +379,22 @@ void EditorLayer::OnUpdate(Timestep ts)
     if (dt <= 0.0f || dt > 0.05f)
         dt = 0.016f; // Clamp / default
 
-    InputRouter &router = InputRouter::Get();
-    router.BeginFrame();
-    router.Tick(dt);
+    InputRouting::BeginFrame();
+    InputRouting::Tick(dt);
 
-    if (router.CanEditorViewportReceiveInput())
+    if (InputRouting::CanEditorViewportReceiveInput())
     {
         UpdateCamera(dt);
         HandleViewportInput();
     }
 
-    if (m_ActiveViewportClient)
+    if (ViewportClientDesc *vc = EditorWorld::GetActiveViewportClient(); vc && vc->OnUpdateFn)
     {
-        m_ActiveViewportClient->OnUpdate(dt, router.GetActiveSurface());
+        vc->OnUpdateFn(dt, InputRouting::GetActiveSurface());
     }
 
     // Tick universal auto-save
-    EditorSaveManager::OnUpdate(dt);
+    EditorWorld::UpdateAutoSave(dt);
 
     // Tick version control subsystem
     VCSManager::Get().Tick(dt);
@@ -279,8 +410,8 @@ void EditorLayer::OnUpdate(Timestep ts)
     }
 
     // Update Active Mode
-    if (EditorMode *activeMode = EditorModeRegistry::GetActiveMode())
-        activeMode->OnUpdate(dt);
+    if (EditorModeComponent *activeMode = EditorWorld::GetActiveMode(); activeMode && activeMode->OnUpdateFn)
+        activeMode->OnUpdateFn(dt);
 }
 
 void EditorLayer::OnExtractRenderWorld()
@@ -331,6 +462,7 @@ void EditorLayer::OnExtractRenderWorld()
     if (m_ActiveScene)
     {
         m_RenderWorld.ExtractFrom(m_ActiveScene->GetEntityManager());
+        m_RenderWorld.GetWriteFrame().ShadingMode = GetShadingMode();
         m_RenderWorld.SwapBuffers();
         m_HasExtractedFrame = true;
     }
@@ -352,8 +484,12 @@ void EditorLayer::OnRender()
         FramebufferSpecification fbSpec;
         fbSpec.Width = initialW;
         fbSpec.Height = initialH;
-        m_Framebuffer = Framebuffer::Create(fbSpec);
+        TERef<Framebuffer> newFB = Framebuffer::Create(fbSpec);
+        newFB->Bind();
+        newFB->Unbind();
+        m_Framebuffer = newFB;
         m_LightMapFramebuffer = Framebuffer::Create(fbSpec);
+        TimeGUI::RequestRedraw();
     }
     else if (m_PendingViewportSize.x > 0.0f && m_PendingViewportSize.y > 0.0f)
     {
@@ -362,15 +498,21 @@ void EditorLayer::OnRender()
         const FramebufferSpecification &spec = m_Framebuffer->GetSpecification();
         if (spec.Width != targetW || spec.Height != targetH)
         {
-            // Keep the previous framebuffer alive until next frame so ImGui drawData recorded
-            // on the Widget thread this frame does not bind a freed SRV/texture in RenderDrawData.
-            m_RetiredFramebuffer = m_Framebuffer;
+            // Allocate & initialize the new framebuffer before publishing it to the Widget thread
+            // so ViewportPanel never observes a partially constructed or zero-texture attachment.
             FramebufferSpecification newSpec = spec;
             newSpec.Width = targetW;
             newSpec.Height = targetH;
-            m_Framebuffer = Framebuffer::Create(newSpec);
+            TERef<Framebuffer> newFB = Framebuffer::Create(newSpec);
+            newFB->Bind();
+            newFB->Unbind();
+            m_RetiredFramebuffer = m_Framebuffer;
+            m_Framebuffer = newFB;
             if (m_LightMapFramebuffer)
                 m_LightMapFramebuffer->Resize(targetW, targetH);
+            // Force TimeGUI to re-record drawData with the new framebuffer color attachment handle
+            // before idle frame-skipping can replay a cached drawData referencing the retired texture.
+            TimeGUI::RequestRedraw();
         }
     }
 
@@ -384,7 +526,7 @@ void EditorLayer::OnRender()
     if (m_Framebuffer)
     {
         m_Framebuffer->Bind();
-        RenderCommand::SetClearColor({0.1f, 0.1f, 0.1f, 1.0f});
+        RenderCommand::SetClearColor(TEColor::Black());
         RenderCommand::Clear();
 
         if (m_Renderer2D)
@@ -397,13 +539,17 @@ void EditorLayer::OnRender()
             m_Renderer2D->BeginFrame(reinterpret_cast<const TEMatrix4 &>(m_ExtractedViewProj));
 
             // Scene Rendering via pre-extracted double-buffered RenderWorld (immutable on RenderThread)
+            const bool useWireframe = m_HasExtractedFrame &&
+                                      (m_RenderWorld.GetReadFrame().ShadingMode == EShadingMode::Wireframe);
+            RenderCommand::SetWireframe(useWireframe);
             if (m_HasExtractedFrame)
             {
                 m_Renderer2D->SubmitRenderWorld(m_RenderWorld.GetReadFrame());
             }
 
             m_Renderer2D->EndFrame();
-            m_Renderer2D->Flush();
+            if (useWireframe)
+                RenderCommand::SetWireframe(false);
         }
 
         m_Framebuffer->Unbind();
@@ -415,9 +561,9 @@ void EditorLayer::OnRender()
 
 bool EditorLayer::OnWindowClose(WindowCloseEvent &e)
 {
-    if (EditorSaveManager::HasUnsavedChanges())
+    if (EditorWorld::HasUnsavedChanges())
     {
-        EditorSaveManager::RequestSavePrompt(true);
+        EditorWorld::RequestSavePrompt(true);
         return true;
     }
     return false;
@@ -430,20 +576,19 @@ void EditorLayer::OnEvent(Event &event)
     if (event.Handled())
         return;
 
-    // Route through decentralized priority-ordered InputRouter
-    InputRouter &router = InputRouter::Get();
-    if (router.DispatchEvent(event))
+    // Route through decentralized priority-ordered InputRouting
+    if (InputRouting::DispatchEvent(event))
         return;
 
     // Escape fallback releases PIE viewport capture if Client UI didn't consume it
-    if (router.GetActiveSurface().IsGameplayActive && router.IsSurfaceCaptured())
+    if (InputRouting::GetActiveSurface().IsGameplayActive && InputRouting::IsSurfaceCaptured())
     {
         dispatcher.Dispatch<KeyPressedEvent>(
             [&](KeyPressedEvent &e)
             {
                 if (!e.IsRepeat() && e.GetKeyCode() == Key::Escape)
                 {
-                    router.ReleaseSurfaceCapture();
+                    InputRouting::ReleaseSurfaceCapture();
                     return true;
                 }
                 return false;
@@ -459,98 +604,63 @@ void EditorLayer::OnEvent(Event &event)
 void EditorLayer::OnTimeGUIRender()
 {
     static bool dockspaceOpen = true;
-    static bool opt_fullscreen_persistant = true;
-    bool opt_fullscreen = opt_fullscreen_persistant;
-    static TimeGUI::TimeGUIDockNodeFlags dockspace_flags = TimeGUI::TimeGUIDockNodeFlags_NoWindowMenuButton;
+    const TEVector2 displaySize = TimeGUI::GetDisplaySize();
+    WindowConfig wcfg;
+    wcfg.Open = &dockspaceOpen;
+    wcfg.Pos = TEVector2(0.0f, 0.0f);
+    wcfg.Size = displaySize;
+    wcfg.NoTitleBar = true;
+    wcfg.Collapsible = false;
+    wcfg.Dockable = false;
+    wcfg.PassthroughBackground = true;
+    ScopedWindow dockWin{"DockSpace Demo", wcfg};
+    if (!dockWin)
+        return;
 
-    TimeGUI::TimeGUIWindowFlags window_flags =
-        TimeGUI::TimeGUIWindowFlags_MenuBar | TimeGUI::TimeGUIWindowFlags_NoDocking;
-    if (opt_fullscreen)
+    const float topChromeH = 68.0f;
+    const TEVector2 dockOrigin(0.0f, topChromeH);
+    const TEVector2 dockSize(displaySize.x, Max(64.0f, displaySize.y - topChromeH));
+    const uint32_t dockspace_id = TimeGUI::DockSpace("MyDockSpace", dockSize, dockOrigin);
+    EditorDockStateComponent &dockState = EditorWorld::GetDockState();
+    dockState.RootDockSpaceId = dockspace_id;
+    dockState.LastViewportSize = displaySize;
+
+    if (EditorLayoutManager::Get().NeedsDefaultRebuild())
     {
-        TimeGUI::TimeGUIViewport mainViewport = TimeGUI::GetMainViewport();
-        TimeGUI::SetNextWindowPos(mainViewport.Pos);
-        TimeGUI::SetNextWindowSize(mainViewport.Size);
-        TimeGUI::SetNextWindowViewport(mainViewport.ID);
-        TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowRounding, 0.0f);
-        TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowBorderSize, 0.0f);
-        window_flags |= TimeGUI::TimeGUIWindowFlags_NoTitleBar | TimeGUI::TimeGUIWindowFlags_NoCollapse |
-                        TimeGUI::TimeGUIWindowFlags_NoResize | TimeGUI::TimeGUIWindowFlags_NoMove;
-        window_flags |= TimeGUI::TimeGUIWindowFlags_NoBringToFrontOnFocus | TimeGUI::TimeGUIWindowFlags_NoNavFocus;
+        EditorLayoutManager::Get().BuildDefaultTopology(dockspace_id);
+        TimeGUI::RequestRedraw();
+        return;
     }
+    if (dockState.MainDockNodeId == 0u)
+        EditorLayoutManager::Get().SyncDockStateFromLoadedLayout();
 
-    if (dockspace_flags & TimeGUI::TimeGUIDockNodeFlags_PassthruCentralNode)
-        window_flags |= TimeGUI::TimeGUIWindowFlags_NoBackground;
+    // Render active mode via pure-ECS EditorWorld descriptor
+    EditorModeComponent *activeMode = EditorWorld::GetActiveMode();
+    if (activeMode && activeMode->OnTimeGUIRenderFn)
+        activeMode->OnTimeGUIRenderFn();
 
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowPadding, TEVector2(0.0f, 0.0f));
-    TimeGUI::Begin("DockSpace Demo", &dockspaceOpen, window_flags);
-    TimeGUI::PopStyleVar();
+    // Render decentralized pure-ECS EditorWorld panels and overlays
+    EditorPanelSystem::RenderPanels(GetShared());
 
-    if (opt_fullscreen)
-        TimeGUI::PopStyleVar(2);
-
-    EditorMenubarRegistry::OnTimeGUIRender();
-
-    EditorToolbar::OnTimeGUIRender(nullptr, nullptr, nullptr);
-
-    auto &io = TimeGUI::GetIO();
-    if (io.ConfigFlags & TimeGUI::TimeGUIConfigFlags_DockingEnable)
-    {
-        unsigned int dockspace_id = TimeGUI::GetID("MyDockSpace");
-        TimeGUI::DockSpace(dockspace_id, TEVector2(0.0f, 0.0f), dockspace_flags);
-
-        if (EditorLayoutManager::Get().NeedsDefaultRebuild())
-        {
-            EditorLayoutManager::Get().BuildDefaultTopology(dockspace_id);
-            TimeGUI::End();
-            return;
-        }
-    }
-
-    // Render active mode polymorphically
-    EditorMode *activeMode = EditorModeRegistry::GetActiveMode();
-    if (activeMode)
-    {
-        activeMode->OnTimeGUIRender();
-    }
-
-    // Render registered panels
-    for (auto &panel : m_Panels)
-    {
-        if (panel && panel->IsVisible())
-        {
-            if (!activeMode || activeMode->IsPanelAllowed(panel->GetID()))
-            {
-                static TEArray<TEString> s_PanelScopeNames;
-                const TEString panelId = panel->GetID();
-                const char *panelScopeName = nullptr;
-                for (size_t i = 0; i < s_PanelScopeNames.Num(); ++i)
-                {
-                    if (s_PanelScopeNames[i] == panelId)
-                    {
-                        panelScopeName = s_PanelScopeNames[i].c_str();
-                        break;
-                    }
-                }
-                if (!panelScopeName)
-                {
-                    s_PanelScopeNames.Add(panelId);
-                    panelScopeName = s_PanelScopeNames[s_PanelScopeNames.Num() - 1].c_str();
-                }
-                TE_PROFILE_CATEGORY("UI", panelScopeName);
-                panel->OnTimeGUIRender(GetShared());
-            }
-        }
-    }
-
-    // Render open Asset Editor layers/tabs
+    // Render open Asset Editor tabs & asset modals via unified EditorWorld descriptor catalog
     {
         TE_PROFILE_CATEGORY("UI", "AssetEditorRegistry");
         AssetEditorRegistry::OnTimeGUIRender();
     }
 
-    ProcessDeletionQueues();
+    EditorPanelSystem::RenderOverlays();
 
-    TimeGUI::End();
+    // Render top Toolbar and MenuBar in the reserved top chrome strip, then top-most modals above everything
+    EditorBarSystem::RenderToolbar();
+    TimeGUI::BeginOverlay(TEVector2(0.0f, 0.0f), displaySize.x, 0.0f, false);
+    EditorBarSystem::RenderMenuBar();
+    TimeGUI::EndOverlay();
+
+    EditorModalSystem::RenderModals();
+
+    UICaptureSystem::TickDriver(false);
+
+    ProcessDeletionQueues();
 }
 
 void EditorLayer::HandleViewportInput()
@@ -560,7 +670,8 @@ void EditorLayer::HandleViewportInput()
 
     UpdateGizmoHover();
 
-    if (m_ViewportFocused && TimeGUI::IsKeyPressed(TimeGUI::TimeGUIKey_Escape))
+    if (!TimeGUI::IsAnyModalOrPopupOpen() && !TimeGUI::WantCaptureKeyboard() && m_ViewportFocused &&
+        Input::IsKeyPressed(Key::Escape))
     {
         ClearSelection();
     }
@@ -568,27 +679,21 @@ void EditorLayer::HandleViewportInput()
 
 void EditorLayer::UpdateCamera(float dt)
 {
-    if (m_ViewportHovered)
+    if (m_ViewportHovered && !TimeGUI::IsAnyModalOrPopupOpen())
     {
         float vpHeight = m_Framebuffer ? (float)m_Framebuffer->GetSpecification().Height : 720.0f;
 
         // Middle mouse or Right mouse click-drag to pan
-        if (TimeGUI::IsMouseDragging(TimeGUI::TimeGUIMouseButton_Middle) ||
-            TimeGUI::IsMouseDragging(TimeGUI::TimeGUIMouseButton_Right))
+        if (TimeGUI::IsMouseDown(2) || TimeGUI::IsMouseDown(1))
         {
-            TEVector2 delta = TimeGUI::GetMouseDragDelta(TimeGUI::IsMouseDragging(TimeGUI::TimeGUIMouseButton_Middle)
-                                                             ? TimeGUI::TimeGUIMouseButton_Middle
-                                                             : TimeGUI::TimeGUIMouseButton_Right);
+            const TEVector2 delta = TimeGUI::GetMouseDelta();
             float factor = (m_CameraZoom * 2.0f) / (vpHeight > 0.0f ? vpHeight : 720.0f);
             m_CameraPosition.x -= delta.x * factor;
             m_CameraPosition.y += delta.y * factor;
-            TimeGUI::ResetMouseDragDelta(TimeGUI::IsMouseDragging(TimeGUI::TimeGUIMouseButton_Middle)
-                                             ? TimeGUI::TimeGUIMouseButton_Middle
-                                             : TimeGUI::TimeGUIMouseButton_Right);
         }
 
         // WASD fly-through navigation when holding Right Click
-        if (TimeGUI::IsMouseDown(TimeGUI::TimeGUIMouseButton_Right))
+        if (TimeGUI::IsMouseDown(1))
         {
             float speed = 100.0f * dt;
 
@@ -606,7 +711,7 @@ void EditorLayer::UpdateCamera(float dt)
 
 bool EditorLayer::OnMouseScrolled(MouseScrolledEvent &e)
 {
-    if (m_ViewportHovered && InputRouter::Get().CanEditorViewportReceiveInput())
+    if (m_ViewportHovered && !TimeGUI::IsAnyModalOrPopupOpen() && InputRouting::CanEditorViewportReceiveInput())
     {
         m_CameraZoom -= e.GetYOffset() * (m_CameraZoom * 0.1f);
         if (m_CameraZoom < 0.05f)
@@ -618,14 +723,18 @@ bool EditorLayer::OnMouseScrolled(MouseScrolledEvent &e)
 
 bool EditorLayer::OnKeyPressed(KeyPressedEvent &e)
 {
-    if (TimeGUI::GetIO().WantTextInput)
+    if (TimeGUI::WantCaptureKeyboard())
         return false;
 
     if (e.IsRepeat())
         return false;
 
-    // Dispatch key event to universal ShortcutManager
+    // Dispatch key event to pure-ECS EditorShortcutSystem first, then universal ShortcutManager
     KeyModifier mods = ShortcutManager::QueryCurrentModifiers();
+    if (EditorShortcutSystem::DispatchKey(e.GetKeyCode(), mods, m_ViewportFocused ? "Viewport" : "Editor"))
+    {
+        return true;
+    }
     if (ShortcutManager::ProcessKeyPressed(e.GetKeyCode(), mods, "Editor"))
     {
         return true;
@@ -643,7 +752,7 @@ bool EditorLayer::IsEntitySelected(Entity entity) const
 
 void EditorLayer::SelectEntity(Entity entity, bool multiSelect, bool toggle)
 {
-    if (EditorMode *activeMode = EditorModeRegistry::GetActiveMode())
+    if (EditorModeComponent *activeMode = EditorWorld::GetActiveMode())
     {
         if (!activeMode->CanSelectEntity(entity))
             return;
@@ -687,51 +796,95 @@ void EditorLayer::PasteSelectedEntities()
         return;
 
     auto &em = m_ActiveScene->GetEntityManager();
-    TEArray<Entity> newSelection;
+    TEArray<EditorUndoEntry> entries;
+    TEArray<TERef<EditorEntityUndoState>> createdStates;
 
     for (auto srcEntity : m_SelectedEntities)
     {
-        TEString name = "Entity_Copy";
+        if (!em.IsValid(srcEntity.GetID()))
+            continue;
+
+        TEString baseName = "Entity";
         if (auto *tag = em.GetComponent<TagComponent>(srcEntity))
-            name = tag->Tag + "_Copy";
+            baseName = tag->Tag;
+        const TEString copyName = baseName + "_Copy";
 
-        Entity newEntity = m_ActiveScene->CreateEntity(name);
+        TEString serialized;
+        SceneSerializer::SerializeEntityToString(m_ActiveScene.get(), srcEntity, serialized);
 
-        if (auto *srcTrans = em.GetComponent<TransformComponent>(srcEntity))
+        auto state = CreateRef<EditorEntityUndoState>();
+        state->Name = copyName;
+        createdStates.Add(state);
+
+        EditorUndoEntry entry;
+        entry.Label = "Duplicate Entity: " + copyName;
+        TERef<Scene> scene = m_ActiveScene;
+        entry.DoFn = [scene, state, serialized, copyName]()
         {
-            if (auto *dstTrans = em.GetComponent<TransformComponent>(newEntity))
+            if (!scene)
+                return;
+            if (!state->Snapshot.IsEmpty())
             {
-                dstTrans->Transform = srcTrans->Transform;
-                dstTrans->Transform.Position.x += 10.0f;
-                dstTrans->Transform.Position.y += 10.0f;
-            }
-        }
-
-        if (auto *srcTilemap = em.GetComponent<TilemapComponent>(srcEntity))
-        {
-            if (auto *dstTilemap = em.AddComponent<TilemapComponent>(newEntity))
-            {
-                dstTilemap->TileSize = srcTilemap->TileSize;
-                dstTilemap->AutoColliders = srcTilemap->AutoColliders;
-                dstTilemap->TileSetHandle = srcTilemap->TileSetHandle;
-                dstTilemap->MaterialHandle = srcTilemap->MaterialHandle;
-                dstTilemap->GetLayersMutable() = srcTilemap->GetLayers();
-                dstTilemap->MarkCollidersDirty();
-                if (dstTilemap->AutoColliders)
+                Entity restored =
+                    SceneSerializer::DeserializeEntityFromString(scene.get(), state->Snapshot, state->EntityId);
+                if (restored.IsValid())
                 {
-                    dstTilemap->RebuildColliders(&em, newEntity.GetID());
+                    state->EntityId = restored.GetID();
+                    scene->MarkDirty(true);
+                    return;
                 }
             }
-        }
-        newSelection.push_back(newEntity);
+
+            Entity dup = SceneSerializer::DeserializeEntityFromString(scene.get(), serialized, NullEntity);
+            if (!dup.IsValid())
+                dup = scene->CreateEntity(copyName);
+            state->EntityId = dup.GetID();
+            if (auto *tag = dup.GetComponent<TagComponent>())
+                tag->Tag = copyName;
+            if (auto *tc = dup.GetComponent<TransformComponent>())
+            {
+                tc->Transform.Position.x += 10.0f;
+                tc->Transform.Position.y += 10.0f;
+            }
+            if (auto *tm = dup.GetComponent<TilemapComponent>())
+            {
+                tm->MarkCollidersDirty();
+                if (tm->AutoColliders)
+                    tm->RebuildColliders(&scene->GetEntityManager(), dup.GetID());
+            }
+            SceneSerializer::SerializeEntityToString(scene.get(), dup, state->Snapshot);
+            scene->MarkDirty(true);
+        };
+        entry.UndoFn = [scene, state]()
+        {
+            if (!scene || state->EntityId == NullEntity)
+                return;
+            Entity e(state->EntityId, &scene->GetEntityManager());
+            if (e.IsValid())
+            {
+                SceneSerializer::SerializeEntityToString(scene.get(), e, state->Snapshot);
+                scene->DestroyEntity(e);
+                scene->MarkDirty(true);
+            }
+        };
+        entries.Add(TEMove(entry));
     }
 
-    ClearSelection();
-    for (auto e : newSelection)
-        SelectEntity(e, true);
+    if (entries.IsEmpty())
+        return;
 
-    if (m_ActiveScene)
-        m_ActiveScene->MarkDirty(true);
+    if (entries.Num() == 1)
+        EditorWorld::GetUndoHistory().PushAndExecute(TEMove(entries[0]));
+    else
+        EditorWorld::GetUndoHistory().PushAndExecute(EditorUndoActions::MakeBatch(
+            "Duplicate " + TEString::FromUInt64(entries.Num()) + " Entities", TEMove(entries)));
+
+    ClearSelection();
+    for (size_t i = 0; i < createdStates.Num(); ++i)
+    {
+        if (createdStates[i]->EntityId != NullEntity && em.IsValid(createdStates[i]->EntityId))
+            SelectEntity(Entity(createdStates[i]->EntityId, &em), true);
+    }
 }
 
 void EditorLayer::DuplicateSelectedEntities()
@@ -742,36 +895,44 @@ void EditorLayer::DuplicateSelectedEntities()
 
 bool EditorLayer::OnShortcut(const TEString &shortcutId)
 {
+    // 0a. Focused UICodeEdit gets first priority for text editing shortcuts (Undo/Redo/Cut/Copy/Paste/SelectAll)
+    if (UICodeEdit::DispatchFocusedShortcut(shortcutId))
+        return true;
+
+    // 0b. Global Undo/Redo works even when Action History panel is closed (Edit mode only)
+    if (shortcutId == "Editor_Undo" || shortcutId == "Undo" || shortcutId == "Edit_Undo")
+    {
+        if (m_SceneState != SceneState::Edit)
+            return false;
+        const bool ok = EditorWorld::GetUndoHistory().Undo();
+        if (ok)
+            PruneInvalidSelection();
+        return ok;
+    }
+    if (shortcutId == "Editor_Redo" || shortcutId == "Redo" || shortcutId == "Edit_Redo")
+    {
+        if (m_SceneState != SceneState::Edit)
+            return false;
+        const bool ok = EditorWorld::GetUndoHistory().Redo();
+        if (ok)
+            PruneInvalidSelection();
+        return ok;
+    }
+
     // 1. Forward to the active Editor Mode
-    if (EditorMode *activeMode = EditorModeRegistry::GetActiveMode())
+    if (EditorModeComponent *activeMode = EditorWorld::GetActiveMode();
+        activeMode && activeMode->OnShortcutFn && activeMode->OnShortcutFn(shortcutId))
     {
-        if (activeMode->OnShortcut(shortcutId))
-            return true;
+        return true;
     }
 
-    // 2. Forward to registered Toolbar Overlays
-    for (auto &toolbarOverlay : m_ToolbarOverlayOwners)
-    {
-        if (toolbarOverlay && toolbarOverlay->OnShortcut(shortcutId, GetShared()))
-            return true;
-    }
+    // 2. Forward to decentralized pure-ECS EditorWorld session contributors
+    if (EditorWorld::DispatchSessionShortcut(shortcutId, GetShared()))
+        return true;
 
-    // 3. Forward to registered Viewport Overlays
-    for (auto &viewportOverlay : m_ViewportOverlayOwners)
-    {
-        if (viewportOverlay && viewportOverlay->OnShortcut(shortcutId, GetShared()))
-            return true;
-    }
-
-    // 4. Forward to registered visible Editor Panels
-    for (auto &panel : m_Panels)
-    {
-        if (panel && panel->IsVisible())
-        {
-            if (panel->OnShortcut(shortcutId, GetShared()))
-                return true;
-        }
-    }
+    // 3. Forward to open pure-ECS EditorWorld panels
+    if (EditorWorld::DispatchPanelShortcut(shortcutId, GetShared()))
+        return true;
 
     return false;
 }
@@ -780,42 +941,70 @@ void EditorLayer::UpdateGizmoHover() { m_HoveredGizmoAxis = -1; }
 
 void EditorLayer::ProcessDeletionQueues()
 {
-    if (m_EntitiesToDelete.IsEmpty() && m_ComponentsToDelete.IsEmpty())
+    if (!m_ActiveScene || (m_EntitiesToDelete.IsEmpty() && m_ComponentsToDelete.IsEmpty()))
         return;
 
     auto &entityManager = m_ActiveScene->GetEntityManager();
 
     for (auto &pair : m_ComponentsToDelete)
     {
-        entityManager.RemoveComponentByID(pair.Key, pair.Value);
+        const EntityID entId = pair.Key;
+        const ComponentID cid = pair.Value;
+        if (!entityManager.IsValid(entId))
+            continue;
+
+        if (m_SceneState == SceneState::Edit)
+        {
+            const ComponentMetadata *meta = ComponentRegistry::Get().GetMetadataByID(cid);
+            const TEString compName = meta ? meta->ClassName : TEString(ComponentTypeRegistry::Get().GetName(cid));
+            TEString beforeSnap;
+            TEString afterSnap;
+            SceneSerializer::SerializeEntityToString(m_ActiveScene.get(), Entity(entId, &entityManager), beforeSnap);
+            entityManager.RemoveComponentByID(entId, cid);
+            SceneSerializer::SerializeEntityToString(m_ActiveScene.get(), Entity(entId, &entityManager), afterSnap);
+            m_ActiveScene->MarkDirty(true);
+            EditorWorld::GetUndoHistory().PushExecuted(EditorUndoActions::MakeEntitySnapshot(
+                "Remove Component: " + compName, m_ActiveScene, entId, beforeSnap, afterSnap));
+        }
+        else
+        {
+            entityManager.RemoveComponentByID(entId, cid);
+            m_ActiveScene->MarkDirty(true);
+        }
     }
     m_ComponentsToDelete.Clear();
 
-    for (auto &entity : m_EntitiesToDelete)
+    if (!m_EntitiesToDelete.IsEmpty())
     {
-        m_ActiveScene->DestroyEntity(entity);
-        if (m_SelectedEntities.Contains(entity))
-            m_SelectedEntities.Remove(entity);
+        if (m_SceneState == SceneState::Edit)
+        {
+            TEArray<EditorUndoEntry> delEntries;
+            for (auto &entity : m_EntitiesToDelete)
+            {
+                if (!entityManager.IsValid(entity.GetID()))
+                    continue;
+                delEntries.Add(EditorUndoActions::MakeDestroyEntity(m_ActiveScene, entity));
+            }
+            if (delEntries.Num() == 1)
+                EditorWorld::GetUndoHistory().PushAndExecute(TEMove(delEntries[0]));
+            else if (delEntries.Num() > 1)
+                EditorWorld::GetUndoHistory().PushAndExecute(EditorUndoActions::MakeBatch(
+                    "Delete " + TEString::FromUInt64(delEntries.Num()) + " Entities", TEMove(delEntries)));
+        }
+        else
+        {
+            for (auto &entity : m_EntitiesToDelete)
+                m_ActiveScene->DestroyEntity(entity);
+            m_ActiveScene->MarkDirty(true);
+        }
+        m_EntitiesToDelete.Clear();
+        PruneInvalidSelection();
     }
-    m_EntitiesToDelete.Clear();
-
-    if (m_ActiveScene)
-        m_ActiveScene->MarkDirty(true);
 }
 
-void EditorLayer::SetActiveViewportClient(TERef<IViewportClient> client)
-{
-    if (m_ActiveViewportClient == client)
-        return;
+ViewportClientDesc *EditorLayer::GetActiveViewportClient() const { return EditorWorld::GetActiveViewportClient(); }
 
-    if (m_ActiveViewportClient)
-        m_ActiveViewportClient->OnDeactivate();
-
-    m_ActiveViewportClient = client;
-
-    if (m_ActiveViewportClient)
-        m_ActiveViewportClient->OnActivate();
-}
+void EditorLayer::SetActiveViewportClient(const TEString &clientId) { EditorWorld::SetActiveViewportClient(clientId); }
 
 void EditorLayer::OnScenePlay()
 {
@@ -831,7 +1020,7 @@ void EditorLayer::OnScenePlay()
         SceneManager::Get().SetActiveScene(m_ActiveScene);
         m_ActiveScene->OnRuntimeStart();
     }
-    SetActiveViewportClient(m_GameViewportClient);
+    EditorWorld::SetActiveViewportClient("GameViewport");
 }
 
 void EditorLayer::OnSceneSimulate()
@@ -848,7 +1037,7 @@ void EditorLayer::OnSceneSimulate()
         SceneManager::Get().SetActiveScene(m_ActiveScene);
         m_ActiveScene->OnRuntimeStart();
     }
-    SetActiveViewportClient(m_EditorViewportClient);
+    EditorWorld::SetActiveViewportClient("EditorViewport");
 }
 
 void EditorLayer::OnScenePause()
@@ -883,11 +1072,11 @@ void EditorLayer::ExecuteSceneStop()
 
     m_SceneState = SceneState::Edit;
     m_SelectedEntities.Clear();
-    SetActiveViewportClient(m_EditorViewportClient);
+    EditorWorld::SetActiveViewportClient("EditorViewport");
     if (m_ActiveScene && m_RuntimeScene)
     {
         m_ActiveScene->OnRuntimeStop();
-        EditorSaveManager::UnregisterSavable(m_RuntimeScene);
+        EditorWorld::UnregisterSavable("ActiveScene");
         m_ActiveScene = m_EditorScene;
         SceneManager::Get().SetActiveScene(m_ActiveScene);
         // Keep the stopped runtime scene alive for 2 frames so the Dedicated Render Thread
@@ -897,129 +1086,16 @@ void EditorLayer::ExecuteSceneStop()
         m_RuntimeScene.reset();
         if (m_EditorScene)
         {
-            EditorSaveManager::RegisterSavable(m_EditorScene);
+            m_EditorScene->RegisterAsSavable();
         }
-    }
-}
-
-void EditorLayer::RegisterToolbarItem(const EditorToolbarItem &item)
-{
-    m_ToolbarItems.Add(item);
-    EditorToolbarRegistry::RegisterItem(item);
-}
-
-void EditorLayer::RegisterToolbarOverlay(TERef<IEditorToolbarOverlay> overlay)
-{
-    if (overlay)
-    {
-        m_ToolbarOverlayOwners.Add(overlay);
-        overlay->RegisterToolbarItems(GetShared());
-    }
-}
-
-void EditorLayer::RegisterViewportOverlayItem(const ViewportOverlayItem &item)
-{
-    m_ViewportItems.Add(item);
-    ViewportOverlayRegistry::RegisterItem(item);
-}
-
-void EditorLayer::RegisterViewportOverlay(TERef<IViewportOverlay> overlay)
-{
-    if (overlay)
-    {
-        m_ViewportOverlayOwners.Add(overlay);
-    }
-}
-
-void EditorLayer::RegisterMenubarItem(const EditorMenubarItem &item)
-{
-    m_MenubarItems.Add(item);
-    EditorMenubarRegistry::RegisterItem(item);
-}
-
-void EditorLayer::RegisterEditorPanel(TERef<IEditorPanel> panel)
-{
-    if (panel)
-    {
-        m_Panels.Add(panel);
     }
 }
 
 void EditorLayer::PopulateOverlaysAndPanels()
 {
-    // Query decentralized toolbar overlays from registry
-    for (auto &overlay : EditorToolbarOverlayRegistry::GetOverlays())
-    {
-        RegisterToolbarOverlay(overlay);
-    }
+    // Initialize decentralized pure-ECS panels & auto-register Window menu commands
+    EditorWorld::AttachPanels();
 
-    // Query decentralized viewport overlays (including gizmos) from registry
-    for (auto &overlay : ViewportOverlayOwnerRegistry::GetOverlays())
-    {
-        if (auto gizmo = DynamicCastRef<GizmoOverlay>(overlay))
-        {
-            gizmo->RegisterViewportItem(GetShared());
-        }
-        RegisterViewportOverlay(overlay);
-    }
-
-    // Query decentralized panels from registry
-    for (auto &panel : EditorPanelRegistry::GetPanels())
-    {
-        RegisterEditorPanel(panel);
-    }
-
-    // Register Window Menubar Items for all Panels automatically
-    for (auto &panel : m_Panels)
-    {
-        if (!panel || !panel->IsWindowMenuExposed())
-            continue;
-
-        TEString panelId = panel->GetID();
-        EditorMenubarItem item;
-        item.id = "Window." + panelId;
-        item.category = "Window";
-        item.label = panel->GetTitle();
-        item.priority = 100;
-        item.isVisible = [panelId]() -> bool
-        {
-            EditorMode *mode = EditorModeRegistry::GetActiveMode();
-            return !mode || mode->IsPanelAllowed(panelId);
-        };
-        item.isChecked = [panel]() { return panel->IsVisible(); };
-        item.onClick = [panel]() { panel->SetVisible(!panel->IsVisible()); };
-        RegisterMenubarItem(item);
-    }
-
-    // Query decentralized menubar overlays (File, Edit, Window, etc.)
-    for (auto &overlay : EditorMenubarOverlayRegistry::GetOverlays())
-    {
-        if (overlay)
-        {
-            overlay->RegisterMenubarItems(GetShared());
-        }
-    }
-}
-
-TEArray<EditorToolbarItem> EditorLayer::GetToolbarItemsByAlignment(EditorToolbarAlignment align) const
-{
-    return EditorToolbarRegistry::GetItems(align);
-}
-
-TEArray<ViewportOverlayItem> EditorLayer::GetViewportItemsByCornerAndAlignment(ViewportOverlayCorner corner,
-                                                                               ViewportOverlayAlignment align) const
-{
-    return ViewportOverlayRegistry::GetItems(corner, align);
-}
-
-TEArray<TERef<IEditorPanel>> EditorLayer::GetRegisteredPanels() const { return m_Panels; }
-
-TERef<IEditorPanel> EditorLayer::GetPanelByID(const TEString &id) const
-{
-    for (const auto &panel : m_Panels)
-    {
-        if (panel && panel->GetID() == id)
-            return panel;
-    }
-    return nullptr;
+    // Populate decentralized pure-ECS menubar/toolbar/viewport-overlay contributors
+    EditorWorld::PopulateSessionContributors(GetShared());
 }

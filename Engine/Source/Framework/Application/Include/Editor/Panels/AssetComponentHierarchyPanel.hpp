@@ -38,7 +38,7 @@ public:
             TEVector2 bMin = TimeGUI::GetItemRectMin();
             TEVector2 bMax = TimeGUI::GetItemRectMax();
             TEVector2 c((bMin.x + bMax.x) * 0.5f - 20.0f, (bMin.y + bMax.y) * 0.5f);
-            TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+            TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
             UIIconAtlas::Get().DrawIcon(dl, "UI/AddIcon", TEVector2(c.x - 7.0f, c.y - 7.0f),
                                         TEVector2(c.x + 7.0f, c.y + 7.0f), TIMEGUI_COL32(255, 255, 255, 245));
         }
@@ -46,7 +46,7 @@ public:
             TimeGUI::OpenPopup(popupId.c_str());
 
         TimeGUI::SameLine();
-        if (TimeGUI::Button(("+ Node##" + popupId).c_str(), TEVector2(-1.0f, 24.0f)))
+        if (EditorUtils::SuccessIconButton(("Node##" + popupId).c_str(), "UI/AddIcon", TEVector2(-1.0f, 24.0f)))
         {
             TEString newName = "Node_" + TEString::FromInt(static_cast<int>(container.GetNodes().Num()));
             m_SelectedNodeID = container.CreateChildNode(newName, m_SelectedNodeID);
@@ -82,11 +82,11 @@ public:
         TimeGUI::Separator();
 
         // Compact node tree
-        if (TimeGUI::BeginChild(("##AssetECSTree_" + popupId).c_str(), TEVector2(0.0f, 140.0f), true))
+        if (TimeGUI::BeginPanel(("##AssetECSTree_" + popupId).c_str(), TEVector2(0.0f, 140.0f), true))
         {
             DrawNodeRecursive(container, container.GetRootID(), dirty);
         }
-        TimeGUI::EndChild();
+        TimeGUI::EndPanel();
 
         TimeGUI::Spacing();
         TimeGUI::TextColored(TEColor(1.0f, 0.82f, 0.35f, 1.0f), "Component Details");
@@ -119,7 +119,7 @@ public:
                 TimeGUI::SetCursorScreenPos(TEVector2(bx, by));
                 bool clicked = TimeGUI::InvisibleButton(("##DelAssetComp_" + headerId).c_str(), TEVector2(sz, sz));
                 bool hov = TimeGUI::IsItemHovered();
-                TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+                TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
                 dl.AddRectFilled(TEVector2(bx, by), TEVector2(bx + sz, by + sz),
                                  hov ? TIMEGUI_COL32(72, 24, 24, 235) : TIMEGUI_COL32(20, 24, 34, 220), 3.0f);
                 uint32_t tint = hov ? TIMEGUI_COL32(255, 96, 96, 255) : TIMEGUI_COL32(205, 130, 130, 210);
@@ -226,7 +226,7 @@ private:
                 return;
             }
             bool hov = TimeGUI::IsItemHovered();
-            TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+            TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
             dl.AddRectFilled(TEVector2(bx, by), TEVector2(bx + sz, by + sz),
                              hov ? TIMEGUI_COL32(72, 24, 24, 235) : TIMEGUI_COL32(20, 24, 34, 220), 3.0f);
             UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", TEVector2(bx + 2.0f, by + 2.0f),

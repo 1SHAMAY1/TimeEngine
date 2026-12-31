@@ -1,32 +1,34 @@
 #pragma once
 
+#include "PreRequisites.h"
+#include "AppWorld.hpp"
 #include "Events/ApplicationEvent.h"
 #include "Events/KeyEvent.h"
 #include "Events/MouseEvent.h"
 #include "Scene.hpp"
-#include "EditorMenubarRegistry.hpp"
-#include "EditorToolbarRegistry.hpp"
-#include "ViewportOverlayRegistry.hpp"
 #include "GameplayUtils.hpp"
-#include "Layers/Layer.hpp"
 #include "ECS/RenderWorld.hpp"
-#include "Editor/Viewport/IViewportClient.hpp"
 
-class TE_API EditorLayer : public Layer
+struct EditorModeComponent;
+struct ViewportClientDesc;
+
+class TE_API EditorLayer : public TEEnableSharedFromThis<EditorLayer>
 {
 public:
     EditorLayer(const TEString &startScene = "", const TEString &name = "EditorLayer");
-    virtual ~EditorLayer();
+    ~EditorLayer();
 
-    virtual void OnAttach() override;
-    virtual void OnDetach() override;
-    virtual void OnUpdate(Timestep ts) override;
-    virtual void OnExtractRenderWorld() override;
-    virtual void OnRender() override;
-    virtual void OnTimeGUIRender() override;
-    virtual void OnEvent(Event &event) override;
+    static AppScreenComponent BuildScreen(TERef<EditorLayer> self = nullptr);
 
-    TERef<EditorLayer> GetShared() { return StaticCastRef<EditorLayer>(shared_from_this()); }
+    void OnAttach();
+    void OnDetach();
+    void OnUpdate(Timestep ts);
+    void OnExtractRenderWorld();
+    void OnRender();
+    void OnTimeGUIRender();
+    void OnEvent(Event &event);
+
+    TERef<EditorLayer> GetShared() { return shared_from_this(); }
 
     enum class SceneState
     {
@@ -54,8 +56,8 @@ public:
     void SetActiveScene(TERef<Scene> scene);
     TERef<class Framebuffer> GetFramebuffer() const { return m_Framebuffer; }
     TERef<class Framebuffer> GetLightMapFramebuffer() const { return m_LightMapFramebuffer; }
-    TERef<IViewportClient> GetActiveViewportClient() const { return m_ActiveViewportClient; }
-    void SetActiveViewportClient(TERef<IViewportClient> client);
+    ViewportClientDesc *GetActiveViewportClient() const;
+    void SetActiveViewportClient(const TEString &clientId);
     TEVector2 GetViewportPos() const { return m_ViewportPos; }
     void SetViewportPos(const TEVector2 &pos) { m_ViewportPos = pos; }
     bool IsViewportFocused() const { return m_ViewportFocused; }
@@ -73,15 +75,20 @@ public:
     void SetCameraPosition(const TEVector &pos) { m_CameraPosition = pos; }
     float GetCameraZoom() const { return m_CameraZoom; }
     void SetCameraZoom(float zoom) { m_CameraZoom = zoom; }
+    EShadingMode GetShadingMode() const;
+    void SetShadingMode(EShadingMode mode);
 
-    // Editor modes
-    static const TEArray<TEScope<class EditorMode>> &GetGlobalModes();
+    // Editor modes (pure-ECS EditorWorld)
+    static EditorLayer *GetActive();
+    static const TEArray<EditorModeComponent> &GetGlobalModes();
     static void SetGlobalActiveMode(const TEString &name);
-    static class EditorMode *GetGlobalActiveMode();
+    static EditorModeComponent *GetGlobalActiveMode();
 
     // Selection & Actions
     void SelectEntity(Entity entity, bool multiSelect = false, bool toggle = false);
     void ClearSelection();
+    void PruneInvalidSelection();
+    bool ReloadSceneFromDisk(const TEString &filePath);
     const TESet<Entity> &GetSelectedEntities() const { return m_SelectedEntities; }
     void TriggerDeleteSelectedEntities() { DeleteSelectedEntities(); }
     void DuplicateSelectedEntities();
@@ -98,30 +105,7 @@ public:
     void SetGizmoDragging(bool dragging) { m_IsGizmoDragging = dragging; }
 
     // Decentralized registration
-    void RegisterToolbarItem(const struct EditorToolbarItem &item);
-    void RegisterToolbarOverlay(TERef<class IEditorToolbarOverlay> overlay);
-    void RegisterViewportOverlayItem(const struct ViewportOverlayItem &item);
-    void RegisterViewportOverlay(TERef<class IViewportOverlay> overlay);
-    void RegisterMenubarItem(const struct EditorMenubarItem &item);
-    void RegisterEditorPanel(TERef<class IEditorPanel> panel);
     void PopulateOverlaysAndPanels();
-
-    // Queries
-    TEArray<EditorToolbarItem> GetToolbarItemsByAlignment(EditorToolbarAlignment align) const;
-    TEArray<ViewportOverlayItem> GetViewportItemsByCornerAndAlignment(ViewportOverlayCorner corner,
-                                                                      ViewportOverlayAlignment align) const;
-    TEArray<TERef<class IEditorPanel>> GetRegisteredPanels() const;
-    TERef<class IEditorPanel> GetPanelByID(const TEString &id) const;
-
-    template <typename T> TERef<T> GetPanel() const
-    {
-        for (auto &panel : m_Panels)
-        {
-            if (auto casted = DynamicCastRef<T>(panel))
-                return casted;
-        }
-        return nullptr;
-    }
 
     void QueueComponentDeletion(EntityID id, ComponentID compID)
     {
@@ -178,22 +162,10 @@ private:
     TERef<class Renderer2D> m_Renderer2D;
     RenderWorld m_RenderWorld;
     TEMatrix4 m_ExtractedViewProj = TEMatrix4(1.0f);
+    EShadingMode m_ShadingMode = EShadingMode::Lit;
     bool m_HasExtractedFrame = false;
-
-    // Registries (populated by overlays/panels)
-    TEArray<struct EditorToolbarItem> m_ToolbarItems;
-    TEArray<TERef<class IEditorToolbarOverlay>> m_ToolbarOverlayOwners;
-    TEArray<struct ViewportOverlayItem> m_ViewportItems;
-    TEArray<TERef<class IViewportOverlay>> m_ViewportOverlayOwners;
-    TEArray<struct EditorMenubarItem> m_MenubarItems;
-    TEArray<TERef<class IEditorPanel>> m_Panels;
 
     // Deletion queues
     TEArray<Entity> m_EntitiesToDelete;
-
-    // Polymorphic viewport clients
-    TERef<IViewportClient> m_EditorViewportClient;
-    TERef<IViewportClient> m_GameViewportClient;
-    TERef<IViewportClient> m_ActiveViewportClient;
     TEArray<TEPair<EntityID, ComponentID>> m_ComponentsToDelete;
 };

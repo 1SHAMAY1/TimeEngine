@@ -1,113 +1,129 @@
 #include "PreRequisites.h"
-#include "GameManagerAssetEditor.hpp"
-#include "AssetEditorRegistry.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
+#include "Editor/Traits/DualViewTrait.hpp"
 #include "Editor/UIIconAtlas.hpp"
+#include "EngineTypes/TEMap.hpp"
+#include "GameManagerAsset.hpp"
 #include "TimeGUI.hpp"
 
-TERef<GameManagerAsset> GameManagerAssetEditor::GetOrCreateAsset(EditorTab &tab)
+static TEMap<TEString, TERef<GameManagerAsset>> &GetGameManagerEditorAssets()
 {
-    auto *existing = m_Assets.Find(tab.AssetPath);
-    if (existing && *existing)
-    {
+    static TEMap<TEString, TERef<GameManagerAsset>> s_Assets;
+    return s_Assets;
+}
+
+static TERef<GameManagerAsset> GetOrCreateGameManagerAsset(AssetEditorTabComponent &tab)
+{
+    auto &assets = GetGameManagerEditorAssets();
+    if (auto *existing = assets.Find(tab.AssetPath); existing && *existing)
         return *existing;
-    }
+
     auto asset = CreateRef<GameManagerAsset>();
     if (!tab.AssetPath.IsEmpty())
-    {
         asset->LoadFromFile(tab.AssetPath);
-    }
-    m_Assets[tab.AssetPath] = asset;
+    assets[tab.AssetPath] = asset;
     return asset;
 }
 
-void *GameManagerAssetEditor::GetClassDefaultsData(EditorTab &tab) { return GetOrCreateAsset(tab).get(); }
-
-AssetComponentContainer *GameManagerAssetEditor::GetAssetComponentContainer(EditorTab &tab)
+static AssetEditorDescriptorComponent BuildGameManagerEditorDesc()
 {
-    auto asset = GetOrCreateAsset(tab);
-    return asset ? &asset->GetComponents() : nullptr;
-}
+    DualViewTraitConfig cfg;
+    cfg.AssetType = "GameManager";
+    cfg.Category = "Gameplay";
+    cfg.Description = "TScript-driven game manager / rules asset";
+    cfg.IconKey = "Assets/Gameplay/GameManagerIcon";
+    cfg.ReflectedClassName = "GameManagerAsset";
+    cfg.DefaultParentClassName = "GameManagerAsset";
+    cfg.UsesMultiPaneLayout = true;
+    cfg.UsesECSTree = true;
+    cfg.HasPreview = false;
+    cfg.AllowClassDeclInCode = false;
+    cfg.AllowTopLevelVarInCode = false;
 
-bool GameManagerAssetEditor::LoadSource(EditorTab &tab, TEString &outSource)
-{
-    auto asset = GetOrCreateAsset(tab);
-    if (asset && !asset->GetSourceText().IsEmpty())
+    cfg.GetClassDefaultsDataFn = [](AssetEditorTabComponent &tab) -> void *
+    { return GetOrCreateGameManagerAsset(tab).get(); };
+    cfg.GetAssetComponentContainerFn = [](AssetEditorTabComponent &tab) -> AssetComponentContainer *
     {
-        outSource = asset->GetSourceText();
-        return true;
-    }
-    return false;
-}
-
-bool GameManagerAssetEditor::SaveSource(EditorTab &tab, const TEString &source)
-{
-    auto asset = GetOrCreateAsset(tab);
-    if (!asset || tab.AssetPath.IsEmpty())
+        auto asset = GetOrCreateGameManagerAsset(tab);
+        return asset ? &asset->GetComponents() : nullptr;
+    };
+    cfg.LoadSourceFn = [](AssetEditorTabComponent &tab, TEString &outSource) -> bool
+    {
+        auto asset = GetOrCreateGameManagerAsset(tab);
+        if (asset && !asset->GetSourceText().IsEmpty())
+        {
+            outSource = asset->GetSourceText();
+            return true;
+        }
         return false;
-
-    asset->SetSourceText(source);
-    return asset->SaveToFile(tab.AssetPath);
-}
-
-TEString GameManagerAssetEditor::CreateDefaultTemplate(const TEString &name) const
-{
-    TEString s;
-    s += "// GameManager - " + name + "\n";
-    s += "// Variables are declared in the Variables panel (Bottom-Left).\n";
-    s += "// ECS components are managed in the ECS Hierarchy (Top-Left).\n\n";
-    s += "on_ready() {\n";
-    s += "    Score = 0;\n";
-    s += "}\n\n";
-    s += "on_update(dt) {\n";
-    s += "    if (MatchDuration > 0.0) {\n";
-    s += "        MatchDuration = MatchDuration - dt;\n";
-    s += "    }\n";
-    s += "}\n";
-    return s;
-}
-
-void GameManagerAssetEditor::OnInitPreviewScene(EditorTab &tab, DualViewTabState &state)
-{
-    // Starts with Root only (no self-referential GameManagerComponent)
-    state.SelectedComponentClass = "";
-    AppendOutputLog(state, "[GameManager] Ready");
-}
-
-void GameManagerAssetEditor::OnInitVariables(EditorTab &tab, DualViewTabState &state)
-{
-    if (!state.Variables.IsEmpty())
-        return;
-
-    DualViewVariable matchDuration;
-    matchDuration.Name = "MatchDuration";
-    matchDuration.TypeName = "float";
-    matchDuration.Value = DataPropertyValue::CreateDefaultForType("float");
-    matchDuration.Value.FloatVal = 180.0f;
-    state.Variables.Add(matchDuration);
-
-    DualViewVariable score;
-    score.Name = "Score";
-    score.TypeName = "int";
-    score.Value = DataPropertyValue::CreateDefaultForType("int");
-    score.Value.IntVal = 0;
-    state.Variables.Add(score);
-}
-
-void GameManagerAssetEditor::OnDrawBottomRight(EditorTab &tab, DualViewTabState &state)
-{
-    if (!state.SelectedComponentClass.IsEmpty())
+    };
+    cfg.SaveSourceFn = [](AssetEditorTabComponent &tab, const TEString &source) -> bool
     {
-        DrawSelectedComponentInspector(tab, state);
-        return;
-    }
+        auto asset = GetOrCreateGameManagerAsset(tab);
+        if (!asset || tab.AssetPath.IsEmpty())
+            return false;
+        asset->SetSourceText(source);
+        return asset->SaveToFile(tab.AssetPath);
+    };
+    cfg.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
+    {
+        TEString s;
+        s += "// GameManager - " + name + "\n";
+        s += "// Variables are declared in the Variables panel (Bottom-Left).\n";
+        s += "// ECS components are managed in the ECS Hierarchy (Top-Left).\n\n";
+        s += "on_ready() {\n";
+        s += "    Score = 0;\n";
+        s += "}\n\n";
+        s += "on_update(dt) {\n";
+        s += "    if (MatchDuration > 0.0) {\n";
+        s += "        MatchDuration = MatchDuration - dt;\n";
+        s += "    }\n";
+        s += "}\n";
+        return s;
+    };
+    cfg.OnInitPreviewSceneFn = [](AssetEditorTabComponent &, DualViewTabState &state)
+    {
+        state.SelectedComponentClass = "";
+        DualViewTrait::AppendOutputLog(state, "[GameManager] Ready");
+    };
+    cfg.OnInitVariablesFn = [](AssetEditorTabComponent &, DualViewTabState &state)
+    {
+        if (!state.Variables.IsEmpty())
+            return;
 
-    DrawClassDefaults(tab, state);
+        DualViewVariable matchDuration;
+        matchDuration.Name = "MatchDuration";
+        matchDuration.TypeName = "float";
+        matchDuration.Value = DataPropertyValue::CreateDefaultForType("float");
+        matchDuration.Value.FloatVal = 180.0f;
+        state.Variables.Add(matchDuration);
+
+        DualViewVariable score;
+        score.Name = "Score";
+        score.TypeName = "int";
+        score.Value = DataPropertyValue::CreateDefaultForType("int");
+        score.Value.IntVal = 0;
+        state.Variables.Add(score);
+    };
+    cfg.OnDrawBottomRightFn = [cfg](AssetEditorTabComponent &tab, DualViewTabState &state)
+    {
+        if (!state.SelectedComponentClass.IsEmpty())
+        {
+            DualViewTrait::DrawSelectedComponentInspector(tab, state, cfg);
+            return;
+        }
+        DualViewTrait::DrawClassDefaults(tab, state, cfg);
+    };
+    cfg.DrawIconFn = [](UIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+    { UIIconAtlas::Get().DrawIcon(dl, "Assets/Gameplay/GameManagerIcon", min, max); };
+
+    AssetEditorDescriptorComponent desc = DualViewTrait::BuildDescriptor(cfg);
+    desc.OnCloseTabFn = [](const TEString &assetPath)
+    {
+        DualViewTrait::CloseTab(assetPath);
+        GetGameManagerEditorAssets().Remove(assetPath);
+    };
+    return desc;
 }
 
-void GameManagerAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
-{
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "Assets/Gameplay/GameManagerIcon", min, max);
-}
-
-TE_REGISTER_ASSET_EDITOR(GameManagerAssetEditor);
+TE_REGISTER_ASSET_EDITOR_EXT(GameManager, BuildGameManagerEditorDesc)

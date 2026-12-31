@@ -1,16 +1,16 @@
 #include "PreRequisites.h"
-#include "UserStructAssetEditor.hpp"
-#include "UserStructAsset.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "AssetRegistry.hpp"
 #include "AssetSystems.hpp"
 #include "AssetWorld.hpp"
-#include "EditorUtils.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "Editor/UIIconAtlas.hpp"
-#include "Utils/TEFileSystem.hpp"
+#include "EditorUtils.hpp"
 #include "TimeGUI.hpp"
+#include "UserStructAsset.hpp"
+#include "Utils/TEFileSystem.hpp"
 
-void UserStructAssetEditor::DrawEditor(EditorTab &tab)
+static void DrawUserStructEditor(AssetEditorTabComponent &tab)
 {
     AssetWorld &world = AssetWorld::Get();
     if (tab.LoadedAssetHandle == NullAssetHandle)
@@ -29,13 +29,14 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
     if (!structAsset)
         return;
 
-    TimeGUI::TextColored(TEColor(0.30f, 0.65f, 0.98f, 1.0f), "User Struct: %s", structAsset->Name.c_str());
-    TimeGUI::SameLine();
+    TimeGUI::BeginRow(8.0f);
+    TimeGUI::TextColored(TEColor(0.30f, 0.65f, 0.98f, 1.0f), "User Struct: " + structAsset->Name);
     if (EditorUtils::SuccessIconButton("Save Struct", "UI/SaveIcon"))
     {
         if (AssetSaveSystem::Save(world, tab.LoadedAssetHandle, tab.AssetPath))
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
     }
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
 
@@ -45,13 +46,10 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
     static TEString s_NewFieldKeyType = "String";
 
     TimeGUI::Text("Add Field:");
-    TimeGUI::SetNextItemWidth(160.0f);
-    TimeGUI::InputTextWithHint("##NewStructField", "Field Name...", s_NewFieldName);
-    TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(160.0f);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::InputText("##NewStructField", s_NewFieldName, "Field Name...");
     EditorUtils::DrawTypePicker("UserStructNewField", s_NewFieldType, &s_NewFieldContainer, TETypeFilter_All,
                                 &s_NewFieldKeyType);
-    TimeGUI::SameLine();
     if (EditorUtils::SuccessIconButton("Add Field", "UI/AddIcon"))
     {
         if (!s_NewFieldName.IsEmpty())
@@ -67,11 +65,12 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
             s_NewFieldName.Clear();
         }
     }
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
 
     auto &fields = structAsset->Fields;
-    TimeGUI::Text("Fields (%zu):", fields.Num());
+    TimeGUI::Text("Fields (" + TEString::FromUInt64(TECast<uint64>(fields.Num())) + "):");
 
     int32 removeIdx = -1;
     bool modified = false;
@@ -80,15 +79,12 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
     {
         UserStructField &f = fields[i];
         TEString rowId = TEString::FromInt(TECast<int32>(i));
-        TimeGUI::PushID(rowId.c_str());
+        TimeGUI::PushID(rowId);
 
-        // Header row: Name | Type + Container (+ Map Key) | Delete
-        TimeGUI::SetNextItemWidth(140.0f);
+        TimeGUI::BeginRow(6.0f);
         if (TimeGUI::InputText("##name", f.Name))
             modified = true;
 
-        TimeGUI::SameLine();
-        TimeGUI::SetNextItemWidth(150.0f);
         TEString keyType = f.DefaultValue.GetKeyTypeName();
         if (EditorUtils::DrawTypePicker("StructFieldType_" + rowId, f.TypeName, &f.Container, TETypeFilter_All,
                                         &keyType))
@@ -97,18 +93,16 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
             modified = true;
         }
 
-        TimeGUI::SameLine();
         if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
         {
             removeIdx = TECast<int32>(i);
             modified = true;
         }
+        TimeGUI::EndRow();
 
-        // Default value row via unified PropertyValueEditor (keeps Delete aligned on header row even when expanded)
-        TimeGUI::Indent(16.0f);
         if (EditorUtils::DrawPropertyValueEditor("Default##def_" + rowId, f.DefaultValue, &modified))
             modified = true;
-        if (TimeGUI::TreeNodeEx(("Metadata##meta_" + rowId).c_str()))
+        if (TimeGUI::TreeNode("Metadata##meta_" + rowId))
         {
             TEArray<TEString> boolCandidates;
             for (size_t c = 0; c < fields.Num(); ++c)
@@ -128,7 +122,6 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
             }
             TimeGUI::TreePop();
         }
-        TimeGUI::Unindent(16.0f);
 
         TimeGUI::PopID();
     }
@@ -143,10 +136,30 @@ void UserStructAssetEditor::DrawEditor(EditorTab &tab)
     }
 }
 
-void UserStructAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
+static AssetEditorDescriptorComponent BuildUserStructEditorDesc()
 {
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/UserStructIcon", min, max);
+    AssetEditorDescriptorComponent desc;
+    desc.AssetType = "UserStruct";
+    desc.Category = "Data";
+    desc.Description = "User-defined reflected struct asset";
+    desc.Traits = EAssetEditorTrait_DataAssetProperties;
+    desc.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
+    { return "UserStruct: " + name + "\nFieldCount: 0\n"; };
+    desc.DrawEditorFn = &DrawUserStructEditor;
+    desc.SaveFn = [](AssetEditorTabComponent &tab) -> bool
+    {
+        if (tab.LoadedAssetHandle == NullAssetHandle || tab.AssetPath.IsEmpty())
+            return false;
+        if (AssetSaveSystem::Save(AssetWorld::Get(), tab.LoadedAssetHandle, tab.AssetPath))
+        {
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
+            return true;
+        }
+        return false;
+    };
+    desc.DrawIconFn = [](UIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+    { UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/UserStructIcon", min, max); };
+    return desc;
 }
 
-TE_REGISTER_ASSET_EDITOR(UserStructAssetEditor);
+TE_REGISTER_ASSET_EDITOR_EXT(UserStruct, BuildUserStructEditorDesc)

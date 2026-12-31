@@ -1,18 +1,17 @@
 #pragma once
 #include "PreRequisites.h"
 #include "EntityManager.hpp"
-#include "Layers/Layer.hpp"
 #include "TimeGUI.hpp"
 
 class EditorLayer;
 
-class TE_API ViewportContextMenu : public Layer
+class TE_API ViewportContextMenu
 {
 public:
     ViewportContextMenu(EditorLayer *editor = nullptr);
-    virtual ~ViewportContextMenu() = default;
+    ~ViewportContextMenu() = default;
 
-    void OnTimeGUIRender() override;
+    void OnTimeGUIRender();
     void OnTimeGUIRender(EditorLayer *editor);
 
     static void OpenAt(const TEVector2 &screenPos, Entity hoveredEntity = Entity());

@@ -1,69 +1,140 @@
 #include "PreRequisites.h"
-#include "Editor/ViewportOverlays/OptionsViewportOverlay.hpp"
+#include "Application.hpp"
 #include "CollisionTypes.hpp"
-#include "TimeGUI.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "EditorUtils.hpp"
 #include "Layers/EditorLayer.hpp"
-#include "Editor/Panels/IEditorPanel.hpp"
+#include "Project/Project.hpp"
+#include "TimeGUI.hpp"
+#include "Utils/PlatformUtils.hpp"
 
-TE_REGISTER_VIEWPORT_OVERLAY(OptionsViewportOverlay);
+static int32_t s_ViewportOptionsCaptureStage = 0;
+static TEVector2 s_LastViewportOptionsAnchor = TEVector2(48.0f, 128.0f);
 
-OptionsViewportOverlay::OptionsViewportOverlay()
+static void RenderViewportOptionsWidget(TERef<EditorLayer> editor)
 {
-    ViewportOverlayItem item;
-    item.id = "ViewportOptions";
-    item.corner = ViewportOverlayCorner::TopLeft;
-    item.alignment = ViewportOverlayAlignment::Left;
-    item.priority = 0;
-    item.ownerOverlay = this;
-    ViewportOverlayRegistry::RegisterItem(item);
-}
+    const float btnW = 28.0f;
+    const float btnH = 26.0f;
+    const bool clicked = TimeGUI::Button("##VpOptionsMenu", TEVector2(btnW, btnH));
+    const TEVector4 hRect = TimeGUI::GetItemRect();
+    if (hRect.z > 0.0f && hRect.w > 0.0f)
+        s_LastViewportOptionsAnchor = TEVector2(hRect.x, hRect.y + hRect.w + 4.0f);
 
-void OptionsViewportOverlay::OnRenderCustom(const TEString &itemId, TERef<EditorLayer> editor)
-{
-    float btnW = 28.0f;
-    float btnH = 26.0f;
-    if (TimeGUI::Button("##VpOptionsMenu", TEVector2(btnW, btnH)))
+    if (s_ViewportOptionsCaptureStage == 2)
+    {
+        TimeGUI::SetAuditPointer(s_LastViewportOptionsAnchor, false, false, false);
+        s_ViewportOptionsCaptureStage = 1;
+    }
+    else if (clicked || s_ViewportOptionsCaptureStage == 1)
     {
         TimeGUI::OpenPopup("ViewportHamburgerPopup");
+        s_ViewportOptionsCaptureStage = 0;
     }
-    TEVector2 hMin = TimeGUI::GetItemRectMin();
-    TEVector2 hCenter = TEVector2(hMin.x + 14.0f, hMin.y + 13.0f);
-    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
+    const TEVector2 hCenter(hRect.x + 14.0f, hRect.y + 13.0f);
+    const TimeGUIDrawList dl = TimeGUI::GetDrawList();
     EditorUtils::DrawVerticalEllipsisIcon(dl, hCenter, 16.0f, 0xFFFFFFFF);
     if (TimeGUI::IsItemHovered())
         TimeGUI::SetTooltip("Viewport Display & Tools Menu");
 
     if (TimeGUI::BeginPopup("ViewportHamburgerPopup"))
     {
-        static int shadingMode = 0; // 0 = Lit, 1 = Wireframe, 2 = Unlit
-        TimeGUI::TextDisabled("Shading Mode");
-        if (TimeGUI::RadioButton("Lit", shadingMode == 0))
-        {
-            shadingMode = 0;
-        }
-        if (TimeGUI::RadioButton("Wireframe", shadingMode == 1))
-        {
-            shadingMode = 1;
-        }
-        if (TimeGUI::RadioButton("Unlit", shadingMode == 2))
-        {
-            shadingMode = 2;
-        }
+        const EShadingMode shadingMode = editor ? editor->GetShadingMode() : EShadingMode::Lit;
+        TimeGUI::TextMuted("Shading Mode");
+        if (TimeGUI::RadioButton("Lit", shadingMode == EShadingMode::Lit) && editor)
+            editor->SetShadingMode(EShadingMode::Lit);
+        if (TimeGUI::RadioButton("Wireframe", shadingMode == EShadingMode::Wireframe) && editor)
+            editor->SetShadingMode(EShadingMode::Wireframe);
+        if (TimeGUI::RadioButton("Unlit", shadingMode == EShadingMode::Unlit) && editor)
+            editor->SetShadingMode(EShadingMode::Unlit);
 
         TimeGUI::Separator();
 
-        TimeGUI::TextDisabled("Diagnostics");
+        TimeGUI::TextMuted("Diagnostics");
         TimeGUI::Checkbox("Show Colliders", &TECollisionDebug::bShowOutlines);
         TimeGUI::Checkbox("Show Colliders in Game", &TECollisionDebug::bShowOutlinesInGame);
-        auto profilerPanel = editor ? editor->GetPanelByID("ProfilerPanel") : nullptr;
-        bool isProfilingVisible = profilerPanel ? profilerPanel->IsVisible() : false;
+        bool isProfilingVisible = EditorWorld::IsPanelOpen("ProfilerPanel");
         if (TimeGUI::Checkbox("Profiling Tool", &isProfilingVisible))
+            EditorWorld::SetPanelOpen("ProfilerPanel", isProfilingVisible);
+
+        TimeGUI::Separator();
+        TimeGUI::TextMuted("Capture (Viewport Only)");
+        if (Application::HasInstance())
         {
-            if (profilerPanel)
-                profilerPanel->SetVisible(isProfilingVisible);
+            auto makeTimestampTag = []() -> TEString
+            { return PlatformUtils::FormatLocalTimeHMS().Replace(":", ""); };
+            const TEString baseDir = Project::GetProjectDirectory().IsEmpty()
+                                         ? TEString("Saved")
+                                         : (Project::GetProjectDirectory() / "Saved");
+
+            if (TimeGUI::MenuItem("Capture Viewport PNG"))
+            {
+                const TEString outPath = baseDir / "Screenshots" / ("Viewport_" + makeTimestampTag() + ".png");
+                Application::Get().RequestViewportScreenshot(outPath);
+                TimeGUI::CloseCurrentPopup();
+            }
+
+            const bool isRecording = Application::Get().IsRecording();
+            if (TimeGUI::MenuItem(isRecording ? "Stop Viewport Recording" : "Record Viewport (MP4)"))
+            {
+                if (isRecording)
+                {
+                    Application::Get().StopRecording();
+                }
+                else
+                {
+                    const TEString outPath = baseDir / "Recordings" / ("Viewport_" + makeTimestampTag() + ".mp4");
+                    Application::Get().SetRecordOutput(outPath, 60u, false, true, EVideoBackend::OpenH264MP4);
+                }
+                TimeGUI::CloseCurrentPopup();
+            }
         }
 
         TimeGUI::EndPopup();
     }
 }
+
+static UICaptureTargetDesc BuildViewportOptionsPopupCaptureTarget()
+{
+    UICaptureTargetDesc t;
+    t.TargetId = "popup/viewport_options";
+    t.Category = EUICaptureCategory::Popup;
+    t.Description = "Viewport Display & Tools Menu";
+    t.WarmupFrames = 7u;
+    t.SupportsInputAudit = true;
+    t.PrepareFn = [](const TEString &)
+    {
+        s_ViewportOptionsCaptureStage = 2;
+        return true;
+    };
+    t.RestoreFn = []()
+    {
+        s_ViewportOptionsCaptureStage = 0;
+        TimeGUI::ClearAuditPointer();
+        TimeGUI::CloseCurrentPopup();
+    };
+    return t;
+}
+
+TE_REGISTER_UI_CAPTURE_TARGET(ViewportOptionsPopup, BuildViewportOptionsPopupCaptureTarget);
+
+static EditorSessionContributorDesc BuildOptionsViewportContributor()
+{
+    EditorSessionContributorDesc desc;
+    desc.Id = "Viewport.Options";
+    desc.OnAttachFn = [](TERef<EditorLayer> editor)
+    {
+        EditorCommandComponent cmd;
+        cmd.ID = "ViewportOptions";
+        cmd.Label = "";
+        EditorPlacementComponent place;
+        place.Slot = EEditorSlot::ViewportTL;
+        place.Priority = 0;
+        place.Width = 28.0f;
+        place.CustomDrawFn = [editor]() { RenderViewportOptionsWidget(editor); };
+        cmd.Placements.Add(place);
+        EditorWorld::RegisterCommand(cmd);
+    };
+    return desc;
+}
+
+TE_REGISTER_EDITOR_CONTRIBUTOR(ViewportOptionsOverlay, BuildOptionsViewportContributor);

@@ -1,7 +1,6 @@
 #pragma once
 #include "PreRequisites.h"
-#include "EditorMode.hpp"
-#include "Editor/History/IEditorCommand.hpp"
+#include "Editor/ECS/EditorComponents.hpp"
 #include "TilemapComponent.hpp"
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEMap.hpp"
@@ -31,46 +30,30 @@ struct TileChangeEntry
     TileData After;
 };
 
-class TE_API TilemapStrokeCommand : public IEditorCommand
-{
-public:
-    TilemapStrokeCommand(const TERef<Scene> &scene, EntityID entityID, const TEString &description,
-                         const TEArray<TileChangeEntry> &changes);
-
-    virtual void Execute() override;
-    virtual void Undo() override;
-    virtual TEString GetDescription() const override { return m_Description; }
-
-private:
-    TERef<Scene> m_Scene;
-    EntityID m_EntityID = 0;
-    TEString m_Description;
-    TEArray<TileChangeEntry> m_Changes;
-};
-
-class TE_API TilemapPainterMode : public EditorMode
+class TE_API TilemapPainterMode
 {
 public:
     TilemapPainterMode() = default;
-    virtual ~TilemapPainterMode() override = default;
+    ~TilemapPainterMode() = default;
 
-    virtual TEString GetName() const override { return "Tilemap Painter"; }
-    virtual TEString GetIcon() const override { return ""; }
+    static EditorModeComponent BuildDescriptor();
 
-    virtual bool ShouldHideStandardPanels() const override { return false; }
-    virtual bool IsPanelAllowed(const TEString &panelId) const override { return true; }
-    virtual bool WantsFullscreenWorkspace() const override { return false; }
+    TEString GetName() const { return "Tilemap Painter"; }
+    TEString GetIcon() const { return ""; }
 
-    virtual void OnEnter() override;
-    virtual void OnUpdate(float dt) override;
-    virtual void OnTimeGUIRender() override;
-    virtual void OnViewportOverlayRender(EditorLayer *editor, const TEVector2 &vpMin, const TEVector2 &vpSize) override;
-    virtual bool WantsViewportSplitView() const override { return m_PanelOpen; }
-    virtual float GetViewportLeftInset(float viewportWidth) const override;
-    virtual void OnViewportSplitViewRender(EditorLayer *editor, const TEVector2 &vpMin,
-                                           const TEVector2 &vpSize) override;
-    virtual bool CanSelectEntity(const Entity &entity) const override;
-    virtual void OnExit() override;
+    bool ShouldHideStandardPanels() const { return false; }
+    bool IsPanelAllowed(const TEString & /*panelId*/) const { return true; }
+    bool WantsFullscreenWorkspace() const { return false; }
+
+    void OnEnter();
+    void OnUpdate(float dt);
+    void OnTimeGUIRender();
+    void OnViewportOverlayRender(EditorLayer *editor, const TEVector2 &vpMin, const TEVector2 &vpSize);
+    bool WantsViewportSplitView() const { return m_PanelOpen; }
+    float GetViewportLeftInset(float viewportWidth) const;
+    void OnViewportSplitViewRender(EditorLayer *editor, const TEVector2 &vpMin, const TEVector2 &vpSize);
+    bool CanSelectEntity(const Entity &entity) const;
+    void OnExit();
 
     void SetActiveTool(TilemapBrushTool tool) { m_ActiveTool = tool; }
     TilemapBrushTool GetActiveTool() const { return m_ActiveTool; }

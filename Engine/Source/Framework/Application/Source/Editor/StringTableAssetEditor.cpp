@@ -1,15 +1,36 @@
-﻿#include "PreRequisites.h"
-#include "StringTableAssetEditor.hpp"
-#include "TEStringTable.hpp"
+#include "PreRequisites.h"
 #include "AssetEditorRegistry.hpp"
 #include "AssetRegistry.hpp"
 #include "AssetWorld.hpp"
-#include "EditorUtils.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "Editor/UIIconAtlas.hpp"
-#include "Utils/PlatformUtils.hpp"
+#include "EditorUtils.hpp"
+#include "EngineTypes/TEMap.hpp"
+#include "TEStringTable.hpp"
 #include "TimeGUI.hpp"
+#include "Utils/PlatformUtils.hpp"
 
-bool StringTableAssetEditor::SaveTab(EditorTab &tab)
+struct StringTableTabUIState
+{
+    TEString NewNamespace = "UI";
+    TEString NewKey;
+    TEString NewCulture = "en-US";
+    TEString NewTranslation;
+    TEString NewComment;
+    TEString SearchFilter;
+    TEString CultureFilter = "All";
+    TEString VariantCulture = "fr-FR";
+    TEString VariantTranslation;
+    int SelectedIndex = -1;
+};
+
+static TEMap<TEString, StringTableTabUIState> &GetStringTableTabStates()
+{
+    static TEMap<TEString, StringTableTabUIState> s_TabStates;
+    return s_TabStates;
+}
+
+static bool SaveStringTableTab(AssetEditorTabComponent &tab)
 {
     TERef<TEStringTable> stringTable = AssetWorld::Get().GetPayloadRef<TEStringTable>(tab.LoadedAssetHandle);
     if (!stringTable)
@@ -23,7 +44,7 @@ bool StringTableAssetEditor::SaveTab(EditorTab &tab)
     return false;
 }
 
-void StringTableAssetEditor::DrawEditor(EditorTab &tab)
+static void DrawStringTableEditor(AssetEditorTabComponent &tab)
 {
     AssetWorld &world = AssetWorld::Get();
     if (tab.LoadedAssetHandle == NullAssetHandle)
@@ -39,29 +60,27 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
     if (!stringTable)
         return;
 
-    TabUIState &state = m_TabStates[tab.AssetPath];
+    StringTableTabUIState &state = GetStringTableTabStates()[tab.AssetPath];
     if (state.NewCulture.IsEmpty())
         state.NewCulture = stringTable->GetDefaultCulture();
 
     bool modified = false;
 
-    // 1. Header + Primary Toolbar (Save / CSV / Default Culture)
-    TimeGUI::TextColored(TEColor(0.2f, 0.8f, 1.0f, 1.0f), "StringTable: %s", stringTable->GetName().c_str());
-    TimeGUI::SameLine();
-    TimeGUI::TextDisabled("(Entries: %zu)", stringTable->GetAllEntries().Num());
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::TextColored(TEColor(0.2f, 0.8f, 1.0f, 1.0f),
+                         TEString::Format("StringTable: %s", stringTable->GetName().c_str()));
+    TimeGUI::TextMuted(TEString::Format("(Entries: %zu)", stringTable->GetAllEntries().Num()));
+    TimeGUI::EndRow();
 
+    TimeGUI::BeginRow(6.0f);
     if (EditorUtils::SuccessIconButton("Save (Ctrl+S)", "UI/SaveIcon"))
-    {
-        SaveTab(tab);
-    }
-    TimeGUI::SameLine();
+        SaveStringTableTab(tab);
     if (EditorUtils::PrimaryIconButton("Export CSV", "UI/SaveIcon"))
     {
         TEString csvPath = PlatformUtils::SaveFile("CSV Files (*.csv)\0*.csv\0");
         if (!csvPath.IsEmpty())
             stringTable->ExportToCSV(csvPath);
     }
-    TimeGUI::SameLine();
     if (EditorUtils::PrimaryIconButton("Import CSV", "UI/ImportIcon"))
     {
         TEString csvPath = PlatformUtils::OpenFile("CSV Files (*.csv)\0*.csv\0");
@@ -71,20 +90,15 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
             modified = true;
         }
     }
-    TimeGUI::SameLine();
-    TimeGUI::TextDisabled("|");
-    TimeGUI::SameLine();
-    TimeGUI::TextDisabled("Default:");
-    TimeGUI::SameLine();
+    TimeGUI::TextMuted("| Default:");
     TEString defCulture = stringTable->GetDefaultCulture();
-    TimeGUI::SetNextItemWidth(70.0f);
     if (TimeGUI::InputText("##DefaultCulture", defCulture))
     {
         stringTable->SetDefaultCulture(defCulture);
         modified = true;
     }
+    TimeGUI::EndRow();
 
-    // 2. Search & Culture Filter Row
     TEArray<StringTableEntry> &entries = stringTable->GetAllEntries();
 
     TEArray<TEString> cultures;
@@ -97,10 +111,8 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
     if (!cultures.Contains(state.CultureFilter))
         state.CultureFilter = "All";
 
-    TimeGUI::SetNextItemWidth(280.0f);
-    TimeGUI::InputTextWithHint("##SearchFilter", "Search key, namespace, translation...", state.SearchFilter);
-    TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(100.0f);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::InputText("##SearchFilter", state.SearchFilter, "Search key, namespace, translation...");
     if (TimeGUI::BeginCombo("Culture##Filter", state.CultureFilter))
     {
         for (size_t i = 0; i < cultures.Num(); ++i)
@@ -111,29 +123,16 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
         }
         TimeGUI::EndCombo();
     }
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
 
-    // 3. Compact Add / Update Entry Row (responsive widths, no clipping)
-    TimeGUI::TextDisabled("Add / Update:");
-    TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(85.0f);
-    TimeGUI::InputTextWithHint("##NewNs", "Namespace", state.NewNamespace);
-    TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(115.0f);
-    TimeGUI::InputTextWithHint("##NewKey", "Key", state.NewKey);
-    TimeGUI::SameLine();
-    TimeGUI::SetNextItemWidth(70.0f);
-    TimeGUI::InputTextWithHint("##NewCulture", "Culture", state.NewCulture);
-    TimeGUI::SameLine();
-
-    float availX = TimeGUI::GetContentRegionAvail().x;
-    float transWidth = availX - 96.0f;
-    if (transWidth < 110.0f)
-        transWidth = 110.0f;
-    TimeGUI::SetNextItemWidth(transWidth);
-    TimeGUI::InputTextWithHint("##NewTrans", "Source String / Translation", state.NewTranslation);
-    TimeGUI::SameLine();
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::TextMuted("Add / Update:");
+    TimeGUI::InputText("##NewNs", state.NewNamespace, "Namespace");
+    TimeGUI::InputText("##NewKey", state.NewKey, "Key");
+    TimeGUI::InputText("##NewCulture", state.NewCulture, "Culture");
+    TimeGUI::InputText("##NewTrans", state.NewTranslation, "Source String / Translation");
     if (EditorUtils::SuccessIconButton("Add", "UI/AddIcon"))
     {
         if (!state.NewKey.IsEmpty() && !state.NewTranslation.IsEmpty())
@@ -148,30 +147,28 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
             modified = true;
         }
     }
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
 
-    // 4. Main String Table Grid (UE5-style inline editing + selection)
     bool hasSelection = (state.SelectedIndex >= 0 && state.SelectedIndex < TECast<int>(entries.Num()));
     float bottomReserve = hasSelection ? 95.0f : 4.0f;
-    float tableHeight = TimeGUI::GetContentRegionAvail().y - bottomReserve;
+    float tableHeight = TimeGUI::GetAvailableRegion().y - bottomReserve;
     if (tableHeight < 120.0f)
         tableHeight = 120.0f;
 
     int entryToDelete = -1;
     TEString searchLower = state.SearchFilter.ToLower();
 
-    if (TimeGUI::BeginTable("StringTableGrid", 6,
-                            TimeGUITableFlags_Borders | TimeGUITableFlags_RowBg | TimeGUITableFlags_Resizable |
-                                TimeGUITableFlags_ScrollY,
-                            TEVector2(0.0f, tableHeight)))
+    TimeGUI::BeginPanel("StringTableGridHost", TEVector2(0.0f, tableHeight), true);
+    if (TimeGUI::BeginTable("StringTableGrid", 6))
     {
-        TimeGUI::TableSetupColumn("Namespace", TimeGUITableColumnFlags_WidthFixed, 95.0f);
-        TimeGUI::TableSetupColumn("Key", TimeGUITableColumnFlags_WidthFixed, 130.0f);
-        TimeGUI::TableSetupColumn("Culture", TimeGUITableColumnFlags_WidthFixed, 75.0f);
-        TimeGUI::TableSetupColumn("Translation", TimeGUITableColumnFlags_WidthStretch);
-        TimeGUI::TableSetupColumn("Comment", TimeGUITableColumnFlags_WidthStretch);
-        TimeGUI::TableSetupColumn("Actions", TimeGUITableColumnFlags_WidthFixed, 90.0f);
+        TimeGUI::TableSetupColumn("Namespace");
+        TimeGUI::TableSetupColumn("Key");
+        TimeGUI::TableSetupColumn("Culture");
+        TimeGUI::TableSetupColumn("Translation");
+        TimeGUI::TableSetupColumn("Comment");
+        TimeGUI::TableSetupColumn("Actions");
         TimeGUI::TableHeadersRow();
 
         for (size_t i = 0; i < entries.Num(); ++i)
@@ -194,43 +191,40 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
             TimeGUI::PushID(TECast<int>(i));
 
             TimeGUI::TableNextColumn();
-            TimeGUI::SetNextItemWidth(-1.0f);
             if (TimeGUI::InputText("##Ns", e.Namespace))
                 modified = true;
 
             TimeGUI::TableNextColumn();
-            TimeGUI::SetNextItemWidth(-1.0f);
             if (TimeGUI::InputText("##Key", e.Key))
                 modified = true;
 
             TimeGUI::TableNextColumn();
-            TimeGUI::SetNextItemWidth(-1.0f);
             if (TimeGUI::InputText("##Cul", e.Culture))
                 modified = true;
 
             TimeGUI::TableNextColumn();
-            TimeGUI::SetNextItemWidth(-1.0f);
             if (TimeGUI::InputText("##Trans", e.Translation))
                 modified = true;
 
             TimeGUI::TableNextColumn();
-            TimeGUI::SetNextItemWidth(-1.0f);
             if (TimeGUI::InputText("##Comm", e.Comment))
                 modified = true;
 
             TimeGUI::TableNextColumn();
+            TimeGUI::BeginRow(4.0f);
             bool isRowSelected = (state.SelectedIndex == TECast<int>(i));
             if (isRowSelected ? EditorUtils::PrimaryButton("*") : TimeGUI::Button("Sel"))
                 state.SelectedIndex = isRowSelected ? -1 : TECast<int>(i);
-            TimeGUI::SameLine();
             if (EditorUtils::DangerIconButton("Del", "UI/DeleteIcon"))
                 entryToDelete = TECast<int>(i);
+            TimeGUI::EndRow();
 
             TimeGUI::PopID();
         }
 
         TimeGUI::EndTable();
     }
+    TimeGUI::EndPanel();
 
     if (entryToDelete >= 0 && entryToDelete < TECast<int>(entries.Num()))
     {
@@ -242,30 +236,21 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
         modified = true;
     }
 
-    // 5. UE5-Style Bottom Selected Entry Metadata & Culture Variant Bar
     if (state.SelectedIndex >= 0 && state.SelectedIndex < TECast<int>(entries.Num()))
     {
         StringTableEntry &sel = entries[state.SelectedIndex];
         TimeGUI::Separator();
-        TimeGUI::TextColored(TEColor(1.0f, 0.84f, 0.0f, 1.0f), "Selected: [%s] %s (%s)", sel.Namespace.c_str(),
-                             sel.Key.c_str(), sel.Culture.c_str());
+        TimeGUI::TextColored(TEColor(1.0f, 0.84f, 0.0f, 1.0f),
+                             TEString::Format("Selected: [%s] %s (%s)", sel.Namespace.c_str(), sel.Key.c_str(),
+                                              sel.Culture.c_str()));
 
-        TimeGUI::SetNextItemWidth(260.0f);
-        if (TimeGUI::InputTextWithHint("##SelComment", "Metadata / Comment...", sel.Comment))
+        TimeGUI::BeginRow(6.0f);
+        if (TimeGUI::InputText("##SelComment", sel.Comment, "Metadata / Comment..."))
             modified = true;
 
-        TimeGUI::SameLine();
-        TimeGUI::TextDisabled("| + Variant:");
-        TimeGUI::SameLine();
-        TimeGUI::SetNextItemWidth(70.0f);
-        TimeGUI::InputTextWithHint("##VarCulture", "fr-FR", state.VariantCulture);
-        TimeGUI::SameLine();
-        float varW = TimeGUI::GetContentRegionAvail().x - 115.0f;
-        if (varW < 100.0f)
-            varW = 100.0f;
-        TimeGUI::SetNextItemWidth(varW);
-        TimeGUI::InputTextWithHint("##VarTrans", "Translated text...", state.VariantTranslation);
-        TimeGUI::SameLine();
+        TimeGUI::TextMuted("| + Variant:");
+        TimeGUI::InputText("##VarCulture", state.VariantCulture, "fr-FR");
+        TimeGUI::InputText("##VarTrans", state.VariantTranslation, "Translated text...");
         if (EditorUtils::SuccessIconButton("Add Var", "UI/AddIcon"))
         {
             if (!state.VariantCulture.IsEmpty() && !state.VariantTranslation.IsEmpty())
@@ -276,6 +261,7 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
                 modified = true;
             }
         }
+        TimeGUI::EndRow();
     }
 
     if (modified)
@@ -285,29 +271,30 @@ void StringTableAssetEditor::DrawEditor(EditorTab &tab)
     }
 }
 
-void StringTableAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
+static AssetEditorDescriptorComponent BuildStringTableEditorDesc()
 {
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/StringTableIcon", min, max);
-    /* Legacy procedural icon:
-    float w = max.x - min.x;
-    float h = max.y - min.y;
-    float pad = w * 0.12f;
-
-    // Card background in Emerald/Mint
-    dl.AddRectFilled(min, max, TIMEGUI_COL32(30, 160, 130, 230), 4.0f);
-    TEVector2 iMin(min.x + pad, min.y + pad);
-    TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(20, 32, 28, 255), 2.0f);
-
-    // Localization Quote / Speech Tag
-    float cx = (iMin.x + iMax.x) * 0.5f;
-    float cy = (iMin.y + iMax.y) * 0.5f;
-    dl.AddRectFilled(TEVector2(cx - 8.0f, cy - 6.0f), TEVector2(cx + 8.0f, cy + 4.0f), TIMEGUI_COL32(60, 220, 180, 255),
-                     2.0f);
-    dl.AddTriangleFilled(TEVector2(cx - 4.0f, cy + 4.0f), TEVector2(cx + 2.0f, cy + 4.0f),
-                         TEVector2(cx - 4.0f, cy + 8.0f), TIMEGUI_COL32(60, 220, 180, 255));
-    */
+    AssetEditorDescriptorComponent desc;
+    desc.AssetType = "StringTable";
+    desc.Category = "Localization";
+    desc.Description = "Key-value localization dictionary";
+    desc.Traits = EAssetEditorTrait_DataAssetProperties;
+    desc.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
+    {
+        return "StringTable: " + name +
+               "\n"
+               "DefaultCulture: en-US\n"
+               "EntryCount: 4\n"
+               "Entry: UI|PlayButton|en-US|Play Game|Main menu play button\n"
+               "Entry: UI|SettingsTitle|en-US|Settings|Settings screen header\n"
+               "Entry: Dialogue|Greeting|en-US|Hello, Traveler!|NPC greeting line\n"
+               "Entry: HUD|HealthLabel|en-US|Health|HUD health bar label\n";
+    };
+    desc.DrawEditorFn = &DrawStringTableEditor;
+    desc.SaveFn = &SaveStringTableTab;
+    desc.OnCloseTabFn = [](const TEString &assetPath) { GetStringTableTabStates().Remove(assetPath); };
+    desc.DrawIconFn = [](UIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+    { UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/StringTableIcon", min, max); };
+    return desc;
 }
 
-TE_REGISTER_ASSET_EDITOR(StringTableAssetEditor);
+TE_REGISTER_ASSET_EDITOR_EXT(StringTable, BuildStringTableEditorDesc)

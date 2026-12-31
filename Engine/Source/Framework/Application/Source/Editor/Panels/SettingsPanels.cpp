@@ -1,155 +1,101 @@
 #include "PreRequisites.h"
 #include "Editor/Panels/SettingsPanels.hpp"
-#include "EditorSettingsRegistry.hpp"
-#include "ProjectSettingsRegistry.hpp"
+#include "Editor/ECS/EditorSystems.hpp"
 #include "Layers/EditorLayer.hpp"
 #include "TimeGUI.hpp"
-
-// ── EditorSettingsPanel ────────────────────────────────────────────────────
+#include "TimeGUIScopes.hpp"
 
 void EditorSettingsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 {
     if (!editor || !m_Visible)
         return;
 
-    TimeGUI::SetNextWindowSize(TEVector2(750, 500), TimeGUICond_FirstUseEver);
-
-    if (TimeGUI::Begin(GetTitle().c_str(), &m_Visible))
+    WindowConfig cfg;
+    cfg.Open = &m_Visible;
+    cfg.Pos = TEVector2(100.0f, 76.0f);
+    cfg.Size = TEVector2(820.0f, 580.0f);
+    if (ScopedWindow win{GetTitle(), cfg})
     {
-        const auto &settingsList = EditorSettingsRegistry::GetSettings();
-        if (settingsList.empty())
-        {
-            TimeGUI::TextDisabled("No editor settings registered.");
-            TimeGUI::End();
-            return;
-        }
-
-        if (m_SelectedIdx < 0 || m_SelectedIdx >= (int)settingsList.size())
-        {
-            m_SelectedIdx = 0;
-        }
-
-        // Left sidebar: Categories & Section Items
-        TimeGUI::BeginChild("SettingsSidebar", TEVector2(200.0f, 0.0f), true);
-        TimeGUI::TextColored(TEColor(0.8f, 0.8f, 0.8f, 1.0f), "Categories");
-        TimeGUI::Separator();
-
-        for (int i = 0; i < (int)settingsList.size(); ++i)
-        {
-            auto &s = settingsList[i];
-            if (!s)
-                continue;
-
-            TEString itemLabel = s->GetDisplayName();
-            bool isSelected = (m_SelectedIdx == i);
-            if (TimeGUI::Selectable(itemLabel, isSelected))
-            {
-                m_SelectedIdx = i;
-            }
-        }
-        TimeGUI::EndChild();
-
-        TimeGUI::SameLine();
-
-        // Right pane: Active settings inspector
-        TimeGUI::BeginChild("SettingsContent", TEVector2(0.0f, 0.0f), true);
-        if (m_SelectedIdx >= 0 && m_SelectedIdx < (int)settingsList.size() && settingsList[m_SelectedIdx])
-        {
-            auto &activeSetting = settingsList[m_SelectedIdx];
-            TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "%s > %s", activeSetting->GetCategory().c_str(),
-                                 activeSetting->GetDisplayName().c_str());
-            TimeGUI::Separator();
-            TimeGUI::Spacing();
-
-            if (activeSetting->RequiresRestart())
-            {
-                TimeGUI::TextColored(
-                    TEColor(1.0f, 0.75f, 0.2f, 1.0f),
-                    "Notice: Changing settings in this section requires an application restart to take effect.");
-                TimeGUI::Spacing();
-                TimeGUI::Separator();
-                TimeGUI::Spacing();
-            }
-
-            activeSetting->OnDrawSettingsUI(editor);
-        }
-        TimeGUI::EndChild();
+        EditorSettingsSystem::RenderSettingsPanel(ESettingsScope::Editor, m_SearchQuery, m_SelectedIdx);
     }
-    TimeGUI::End();
 }
-
-// ── ProjectSettingsPanel ───────────────────────────────────────────────────
 
 void ProjectSettingsPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 {
     if (!editor || !m_Visible)
         return;
 
-    TimeGUI::SetNextWindowSize(TEVector2(750, 500), TimeGUICond_FirstUseEver);
-
-    if (TimeGUI::Begin(GetTitle().c_str(), &m_Visible))
+    WindowConfig cfg;
+    cfg.Open = &m_Visible;
+    cfg.Pos = TEVector2(120.0f, 74.0f);
+    cfg.Size = TEVector2(820.0f, 624.0f);
+    if (ScopedWindow win{GetTitle(), cfg})
     {
-        const auto &settingsList = ProjectSettingsRegistry::GetSettings();
-        if (settingsList.empty())
-        {
-            TimeGUI::TextDisabled("No project settings registered.");
-            TimeGUI::End();
-            return;
-        }
-
-        if (m_SelectedIdx < 0 || m_SelectedIdx >= (int)settingsList.size())
-        {
-            m_SelectedIdx = 0;
-        }
-
-        // Left sidebar: Categories & Section Items
-        TimeGUI::BeginChild("ProjectSettingsSidebar", TEVector2(200.0f, 0.0f), true);
-        TimeGUI::TextColored(TEColor(0.8f, 0.8f, 0.8f, 1.0f), "Categories");
-        TimeGUI::Separator();
-
-        for (int i = 0; i < (int)settingsList.size(); ++i)
-        {
-            auto &s = settingsList[i];
-            if (!s)
-                continue;
-
-            TEString itemLabel = s->GetDisplayName();
-            bool isSelected = (m_SelectedIdx == i);
-            if (TimeGUI::Selectable(itemLabel, isSelected))
-            {
-                m_SelectedIdx = i;
-            }
-        }
-        TimeGUI::EndChild();
-
-        TimeGUI::SameLine();
-
-        // Right pane: Active settings inspector
-        TimeGUI::BeginChild("ProjectSettingsContent", TEVector2(0.0f, 0.0f), true);
-        if (m_SelectedIdx >= 0 && m_SelectedIdx < (int)settingsList.size() && settingsList[m_SelectedIdx])
-        {
-            auto &activeSetting = settingsList[m_SelectedIdx];
-            TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "%s > %s", activeSetting->GetCategory().c_str(),
-                                 activeSetting->GetDisplayName().c_str());
-            TimeGUI::Separator();
-            TimeGUI::Spacing();
-
-            if (activeSetting->RequiresRestart())
-            {
-                TimeGUI::TextColored(
-                    TEColor(1.0f, 0.75f, 0.2f, 1.0f),
-                    "Notice: Changing settings in this section requires an application restart to take effect.");
-                TimeGUI::Spacing();
-                TimeGUI::Separator();
-                TimeGUI::Spacing();
-            }
-
-            activeSetting->OnDrawSettingsUI(editor);
-        }
-        TimeGUI::EndChild();
+        EditorSettingsSystem::RenderSettingsPanel(ESettingsScope::Project, m_SearchQuery, m_SelectedIdx);
     }
-    TimeGUI::End();
 }
 
-TE_REGISTER_EDITOR_PANEL(EditorSettingsPanel);
-TE_REGISTER_EDITOR_PANEL(ProjectSettingsPanel);
+bool EditorSettingsPanel::SelectPage(const TEString &pageIdOrName)
+{
+    m_SearchQuery.Clear();
+    const int32_t idx = EditorSettingsSystem::FindSortedPageIndex(ESettingsScope::Editor, pageIdOrName);
+    if (idx < 0)
+        return false;
+    m_SelectedIdx = idx;
+    return true;
+}
+
+bool ProjectSettingsPanel::SelectPage(const TEString &pageIdOrName)
+{
+    m_SearchQuery.Clear();
+    const int32_t idx = EditorSettingsSystem::FindSortedPageIndex(ESettingsScope::Project, pageIdOrName);
+    if (idx < 0)
+        return false;
+    m_SelectedIdx = idx;
+    return true;
+}
+
+static EditorPanelComponent BuildEditorSettingsPanelDesc()
+{
+    auto panel = CreateRef<EditorSettingsPanel>();
+    EditorPanelComponent desc;
+    desc.PanelId = panel->GetID();
+    desc.Title = panel->GetTitle();
+    desc.DefaultDockSlot = panel->GetDefaultDockLocation();
+    desc.DefaultDockPriority = panel->GetDefaultDockPriority();
+    desc.DefaultOpen = panel->IsDefaultOpen();
+    desc.Open = panel->IsVisible();
+    desc.MenuExposed = panel->IsWindowMenuExposed();
+    desc.MenuCategories = {"Edit", "Window"};
+    desc.ManagesOwnWindow = true;
+    desc.DrawWithEditorFn = [panel](TERef<EditorLayer> ed) { panel->OnTimeGUIRender(ed); };
+    desc.IsOpenFn = [panel]() { return panel->IsVisible(); };
+    desc.SetOpenFn = [panel](bool open) { panel->SetVisible(open); };
+    desc.EnumerateSubStatesFn = []() { return EditorSettingsSystem::CollectScopePageIds(ESettingsScope::Editor); };
+    desc.SetSubStateFn = [panel](const TEString &sub) { return panel->SelectPage(sub); };
+    return desc;
+}
+
+static EditorPanelComponent BuildProjectSettingsPanelDesc()
+{
+    auto panel = CreateRef<ProjectSettingsPanel>();
+    EditorPanelComponent desc;
+    desc.PanelId = panel->GetID();
+    desc.Title = panel->GetTitle();
+    desc.DefaultDockSlot = panel->GetDefaultDockLocation();
+    desc.DefaultDockPriority = panel->GetDefaultDockPriority();
+    desc.DefaultOpen = panel->IsDefaultOpen();
+    desc.Open = panel->IsVisible();
+    desc.MenuExposed = panel->IsWindowMenuExposed();
+    desc.MenuCategories = {"Edit", "Window"};
+    desc.ManagesOwnWindow = true;
+    desc.DrawWithEditorFn = [panel](TERef<EditorLayer> ed) { panel->OnTimeGUIRender(ed); };
+    desc.IsOpenFn = [panel]() { return panel->IsVisible(); };
+    desc.SetOpenFn = [panel](bool open) { panel->SetVisible(open); };
+    desc.EnumerateSubStatesFn = []() { return EditorSettingsSystem::CollectScopePageIds(ESettingsScope::Project); };
+    desc.SetSubStateFn = [panel](const TEString &sub) { return panel->SelectPage(sub); };
+    return desc;
+}
+
+TE_REGISTER_EDITOR_PANEL_DESC(EditorSettingsPanel, BuildEditorSettingsPanelDesc);
+TE_REGISTER_EDITOR_PANEL_DESC(ProjectSettingsPanel, BuildProjectSettingsPanelDesc);

@@ -5,7 +5,7 @@
 #include "Project/Project.hpp"
 #include "SceneSerializer.hpp"
 #include "AssetEditorRegistry.hpp"
-#include "EditorSaveManager.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "EditorUtils.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Layers/EditorLayer.hpp"
@@ -14,14 +14,16 @@
 #include "Utils/TEFileSystem.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "TimeGUI.hpp"
-#include "Editor/DragDrop/DragDropManager.hpp"
+#include "Editor/DragDrop/DragDropTypes.hpp"
+#include "Editor/ECS/EditorSystems.hpp"
+#include "Editor/ToolbarOverlays/NewCppClassModal.hpp"
 #include "Editor/ToolbarOverlays/VCSToolbarOverlay.hpp"
 #include "Plugin/PluginManager.hpp"
 
-ContentBrowserPanel::ContentBrowserPanel() : IEditorPanel("Content Browser")
+ContentBrowserPanel::ContentBrowserPanel()
 {
     m_SearchBar = CreateRef<UISearchBar>("Search assets...", "##ContentBrowserSearchBar");
-    m_TileView = CreateRef<UITileView>(TEVector2(96.0f, 110.0f), "##ContentBrowserTileView");
+    m_TileView = CreateRef<UITileView>(TEVector2(96.0f, 88.0f), "##ContentBrowserTileView");
 
     m_TileView->OnItemDragSource = [this](const UITileItem &item)
     {
@@ -30,11 +32,11 @@ ContentBrowserPanel::ContentBrowserPanel() : IEditorPanel("Content Browser")
             TEArray<TEString> paths;
             for (const auto &selectedId : m_TileView->GetSelectedItems())
                 paths.Add(selectedId);
-            DragDropManager::BeginSourcePathArray(paths, TEString::FromInt((int)paths.Size()) + " Items");
+            EditorDragDropSystem::BeginSourcePathArray(paths, TEString::FromInt((int)paths.Size()) + " Items");
         }
         else
         {
-            DragDropManager::BeginSourceString(TE_DND_ASSET_PATH, item.ID, item.Title);
+            EditorDragDropSystem::BeginSourceString(TE_DND_ASSET_PATH, item.ID, item.Title);
         }
     };
 }
@@ -45,6 +47,9 @@ TEString ContentBrowserPanel::GetProjectAssetsDirectory() const { return Project
 
 TEString ContentBrowserPanel::GetEngineResourcesDirectory() const
 {
+    if (!m_CachedEngineResourcesDir.IsEmpty())
+        return m_CachedEngineResourcesDir;
+
     TEString searchStarts[] = {Project::GetProjectDirectory(), TEFileSystem::GetCurrentWorkingDirectory()};
     for (const auto &start : searchStarts)
     {
@@ -53,12 +58,14 @@ TEString ContentBrowserPanel::GetEngineResourcesDirectory() const
         {
             if (curr.GetFilename() == "Resources" && TEFileSystem::Exists(curr / "Editor"))
             {
-                return TEFileSystem::GetAbsolutePath(curr);
+                m_CachedEngineResourcesDir = TEFileSystem::GetAbsolutePath(curr);
+                return m_CachedEngineResourcesDir;
             }
             TEString candidate = curr / "Resources";
             if (TEFileSystem::Exists(candidate) && TEFileSystem::Exists(candidate / "Editor"))
             {
-                return TEFileSystem::GetAbsolutePath(candidate);
+                m_CachedEngineResourcesDir = TEFileSystem::GetAbsolutePath(candidate);
+                return m_CachedEngineResourcesDir;
             }
             if (!curr.HasParentPath() || curr.GetParentPath() == curr)
                 break;
@@ -67,9 +74,13 @@ TEString ContentBrowserPanel::GetEngineResourcesDirectory() const
     }
 
     if (TEFileSystem::Exists("Resources"))
-        return TEFileSystem::GetAbsolutePath("Resources");
+    {
+        m_CachedEngineResourcesDir = TEFileSystem::GetAbsolutePath("Resources");
+        return m_CachedEngineResourcesDir;
+    }
 
-    return "Resources";
+    m_CachedEngineResourcesDir = "Resources";
+    return m_CachedEngineResourcesDir;
 }
 
 static TEString s_ActiveContentBrowserDir;
@@ -94,10 +105,11 @@ bool ContentBrowserPanel::AutoImportDirectory(const TEString &directory, bool re
         TEString stem = filePath.GetStem();
         TEString fileDir = filePath.GetParentPath();
 
-        auto importEditor = AssetEditorRegistry::GetEditorForImportExtension(ext);
-        if (importEditor)
+        AssetEditorDescriptorComponent *importDesc = AssetEditorRegistry::FindDescriptorForImportExtension(ext);
+        if (importDesc)
         {
-            TEString targetExt = importEditor->GetImportTargetExtension(ext);
+            TEString targetExt =
+                importDesc->ImportTargetExtensionFn ? importDesc->ImportTargetExtensionFn(ext) : importDesc->Extension;
             if (!targetExt.empty())
             {
                 TEString companionAsset = fileDir / (stem + targetExt);
@@ -108,8 +120,9 @@ bool ContentBrowserPanel::AutoImportDirectory(const TEString &directory, bool re
                     config.TargetDirectory = fileDir;
                     config.TargetAssetName = stem;
                     config.TargetExtension = targetExt;
-                    config.AssetType = importEditor->GetAssetType();
-                    importEditor->OnInitImportConfig(config);
+                    config.AssetType = importDesc->AssetType;
+                    if (importDesc->InitImportConfigFn)
+                        importDesc->InitImportConfigFn(config);
 
                     TEString createdPath;
                     if (AssetManager::ImportAsset(config, createdPath))
@@ -189,6 +202,72 @@ void ContentBrowserPanel::NavigateTo(const TEString &newDir, bool recordHistory)
     m_TileCacheDirty = true;
 }
 
+static TEString NormalizeContentPath(const TEString &path)
+{
+    TEString out = path.Replace("\\", "/");
+    while (out.Length() > 1 && out.EndsWith("/"))
+        out = out.Mid(0, out.Length() - 1);
+    return out;
+}
+
+static bool IsPathWithinRoot(const TEString &path, const TEString &root)
+{
+    if (root.IsEmpty())
+        return false;
+    const TEString normPath = NormalizeContentPath(path);
+    const TEString normRoot = NormalizeContentPath(root);
+    if (normPath.Equals(normRoot, ESearchCase::IgnoreCase))
+        return true;
+    const TEString prefix = normRoot + "/";
+    return normPath.StartsWith(prefix, ESearchCase::IgnoreCase);
+}
+
+bool ContentBrowserPanel::RevealAsset(const TEString &assetPath)
+{
+    if (assetPath.IsEmpty() || !TEFileSystem::Exists(assetPath))
+        return false;
+
+    const TEString absPath = TEFileSystem::GetAbsolutePath(assetPath);
+    const TEString parentDir = TEFileSystem::IsDirectory(absPath) ? absPath : absPath.GetParentPath();
+    if (parentDir.IsEmpty() || !TEFileSystem::Exists(parentDir))
+        return false;
+
+    const TEString projectAssetsDir = GetProjectAssetsDirectory();
+    const TEString engineResourcesDir = GetEngineResourcesDirectory();
+    if (!projectAssetsDir.IsEmpty() && IsPathWithinRoot(parentDir, TEFileSystem::GetAbsolutePath(projectAssetsDir)))
+    {
+        m_ActiveRoot = ContentRoot::Assets;
+    }
+    else if (!engineResourcesDir.IsEmpty() &&
+             IsPathWithinRoot(parentDir, TEFileSystem::GetAbsolutePath(engineResourcesDir)))
+    {
+        m_ActiveRoot = ContentRoot::Resources;
+    }
+    else
+    {
+        const auto pluginRoots = GetEnabledPluginResourceRoots();
+        for (size_t i = 0; i < pluginRoots.Num(); ++i)
+        {
+            if (IsPathWithinRoot(parentDir, pluginRoots[i].Value))
+            {
+                m_ActiveRoot = ContentRoot::Plugins;
+                break;
+            }
+        }
+    }
+
+    if (m_SearchBar)
+        m_SearchBar->Clear();
+    m_ActiveCategoryFilter = "All";
+    NavigateTo(parentDir, true);
+    m_PendingRevealItemPath = TEFileSystem::IsDirectory(absPath) ? TEString("") : absPath;
+    m_Visible = true;
+    EditorWorld::SetPanelOpen(GetID(), true);
+    m_TileCacheDirty = true;
+    TimeGUI::RequestRedraw();
+    return true;
+}
+
 void ContentBrowserPanel::NavigateBack()
 {
     if (CanNavigateBack())
@@ -261,17 +340,17 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     if (!editor || !m_Visible)
         return;
 
-    if (!TimeGUI::Begin(GetTitle().c_str(), &m_Visible))
-    {
-        TimeGUI::End();
+    if (!TimeGUI::BeginWindow(GetTitle(), &m_Visible))
         return;
-    }
 
-    m_Focused = TimeGUI::IsWindowFocused(TimeGUIFocusedFlags_RootAndChildWindows);
-    m_Hovered = TimeGUI::IsWindowHovered(TimeGUIHoveredFlags_RootAndChildWindows);
+    m_Focused = TimeGUI::IsWindowFocused();
+    m_Hovered = TimeGUI::IsWindowHovered();
 
-    double nowSec = TimeGUI::GetTime();
-    if (nowSec - m_LastPluginCheckTime >= 2.0)
+    static double s_ElapsedSec = 0.0;
+    s_ElapsedSec += static_cast<double>(TimeGUI::GetDeltaTime());
+    const double nowSec = s_ElapsedSec;
+    const bool periodicCheckDue = (nowSec - m_LastPluginCheckTime >= 2.0);
+    if (periodicCheckDue)
     {
         m_CachedHasPluginResources = HasEnabledPluginResources();
         m_LastPluginCheckTime = nowSec;
@@ -290,178 +369,222 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     else
         rootDir = "Plugins://";
 
-    if (m_CurrentDirectory.empty() || (m_CurrentDirectory != "Plugins://" && !TEFileSystem::Exists(m_CurrentDirectory)))
+    if (m_CurrentDirectory.empty() ||
+        (periodicCheckDue && m_CurrentDirectory != "Plugins://" && !TEFileSystem::Exists(m_CurrentDirectory)))
     {
         NavigateTo(rootDir, true);
     }
 
-    // Navigation History Icon Buttons: Back (<) and Forth (>) via EditorUtils
+    // Dynamic Category Quick Filters (cached, invalidated only when registered editor count changes)
+    const auto &registeredDescs = AssetEditorRegistry::GetRegisteredDescriptors();
+    if (m_CachedCategories.IsEmpty() || m_CachedEditorCount != registeredDescs.Num())
+    {
+        m_CachedCategories.Clear();
+        m_CachedCategories.Add("All");
+        m_CachedCategories.Add("Scenes");
+        for (size_t i = 0; i < registeredDescs.Num(); ++i)
+        {
+            const TEString &cat = registeredDescs[i].Category;
+            if (!cat.empty() && !m_CachedCategories.Contains(cat))
+                m_CachedCategories.Add(cat);
+        }
+        m_CachedEditorCount = registeredDescs.Num();
+    }
+
+    if (!m_CachedCategories.Contains(m_ActiveCategoryFilter))
+        m_ActiveCategoryFilter = "All";
+
+    // Top Navigation, Root Switcher, Import, Path Bar, Category Filter & Search Bar (single compact row)
+    const float rowTotalW = Max(420.0f, TimeGUI::GetAvailableRegion().x);
+    TimeGUI::BeginRow(6.0f, 28.0f, UIAlign::Center);
     bool canBack = CanNavigateBack() || (m_CurrentDirectory != rootDir);
     if (EditorUtils::DrawNavIconButton("##NavBack", false, canBack))
-    {
         NavigateBack();
-    }
-    TimeGUI::SameLine(0, 2);
 
     bool canForth = CanNavigateForward();
     if (EditorUtils::DrawNavIconButton("##NavForward", true, canForth))
-    {
         NavigateForward();
-    }
-    TimeGUI::SameLine(0, 8);
 
-    // Content Root Switcher Buttons (Assets / Resources)
-    bool isAssets = (m_ActiveRoot == ContentRoot::Assets);
-    if (isAssets)
-    {
-        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.24f, 0.27f, 0.33f, 1.0f));
-        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.30f, 0.34f, 0.42f, 1.0f));
-    }
     if (TimeGUI::Button("Assets"))
-    {
         SetActiveRoot(ContentRoot::Assets);
-    }
-    if (isAssets)
-        TimeGUI::PopStyleColor(2);
 
-    TimeGUI::SameLine(0, 4);
-
-    bool isResources = (m_ActiveRoot == ContentRoot::Resources);
-    if (isResources)
-    {
-        TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.24f, 0.27f, 0.33f, 1.0f));
-        TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.30f, 0.34f, 0.42f, 1.0f));
-    }
     if (TimeGUI::Button("Resources"))
-    {
         SetActiveRoot(ContentRoot::Resources);
-    }
-    if (isResources)
-        TimeGUI::PopStyleColor(2);
 
     if (hasPluginResources)
     {
-        TimeGUI::SameLine(0, 4);
-        bool isPlugins = (m_ActiveRoot == ContentRoot::Plugins);
-        if (isPlugins)
-        {
-            TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.24f, 0.27f, 0.33f, 1.0f));
-            TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.30f, 0.34f, 0.42f, 1.0f));
-        }
         if (TimeGUI::Button("Plugins"))
-        {
             SetActiveRoot(ContentRoot::Plugins);
-        }
-        if (isPlugins)
-            TimeGUI::PopStyleColor(2);
     }
 
-    TimeGUI::SameLine(0, 8);
-
-    // Green + Import Button
-    TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.18f, 0.65f, 0.28f, 1.0f));
-    TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.24f, 0.78f, 0.36f, 1.0f));
-    TimeGUI::PushStyleColor(TimeGUICol_ButtonActive, TEVector4(0.14f, 0.55f, 0.22f, 1.0f));
     bool importClicked = EditorUtils::SuccessButton("     Import");
+    const TEVector4 importRect = TimeGUI::GetItemRect();
     {
-        TEVector2 bMin = TimeGUI::GetItemRectMin();
-        TEVector2 bMax = TimeGUI::GetItemRectMax();
-        float h = bMax.y - bMin.y;
-        float iconSz = h * 0.68f;
-        float padY = (h - iconSz) * 0.5f;
-        TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-        UIIconAtlas::Get().DrawIcon(dl, "UI/ImportIcon", TEVector2(bMin.x + 6.0f, bMin.y + padY),
-                                    TEVector2(bMin.x + 6.0f + iconSz, bMin.y + padY + iconSz));
+        const float h = importRect.w;
+        const float iconSz = h * 0.68f;
+        const float padY = (h - iconSz) * 0.5f;
+        const TimeGUIDrawList dl = TimeGUI::GetDrawList();
+        UIIconAtlas::Get().DrawIcon(dl, "UI/ImportIcon", TEVector2(importRect.x + 6.0f, importRect.y + padY),
+                                    TEVector2(importRect.x + 6.0f + iconSz, importRect.y + padY + iconSz));
     }
-    TimeGUI::PopStyleColor(3);
     if (importClicked)
     {
         AssetEditorRegistry::OpenImportDialog(m_CurrentDirectory);
         m_TileCacheDirty = true;
     }
 
-    TimeGUI::SameLine(0, 10);
-
-    // Interactive & Editable Path Input Bar (Dynamically fitted with Search Bar)
-    float searchBarWidth = 220.0f;
-    float availWidth = TimeGUI::GetContentRegionAvail().x;
-    float pathWidth = availWidth - searchBarWidth - 12.0f;
-    if (pathWidth < 80.0f)
-        pathWidth = 80.0f;
-    TimeGUI::SetNextItemWidth(pathWidth);
-
     if (m_PathInputBuffer.empty() || (!m_IsEditingPath && m_PathInputBuffer != m_CurrentDirectory))
-    {
         m_PathInputBuffer = m_CurrentDirectory;
-    }
 
-    if (TimeGUI::InputTextWithHint("##ContentBrowserPathInput", "Enter directory path...", m_PathInputBuffer,
-                                   TimeGUIInputTextFlags_EnterReturnsTrue | TimeGUIInputTextFlags_AutoSelectAll))
+    const float catW = 110.0f;
+    const float searchW = 165.0f;
+    const float fixedLeftW = hasPluginResources ? 395.0f : 325.0f;
+    const float pathW = Max(110.0f, rowTotalW - fixedLeftW - catW - searchW - 24.0f);
+    if (m_IsEditingPath)
     {
-        if (TEFileSystem::Exists(m_PathInputBuffer) && TEFileSystem::IsDirectory(m_PathInputBuffer))
+        const float editInputW = Max(70.0f, pathW - 34.0f);
+        if (m_FocusPathInputNextFrame)
         {
-            NavigateTo(m_PathInputBuffer, true);
+            TimeGUI::SetKeyboardFocusHere(0);
+            m_FocusPathInputNextFrame = false;
         }
-        else
+        if (TimeGUI::InputTextWithHint("##ContentBrowserPathInput", "Enter directory path...", m_PathInputBuffer,
+                                       UIDimension::Px(editInputW)))
+        {
+            if (TEFileSystem::Exists(m_PathInputBuffer) && TEFileSystem::IsDirectory(m_PathInputBuffer))
+                NavigateTo(m_PathInputBuffer, true);
+        }
+        const bool activeNow = TimeGUI::IsItemActive() || TimeGUI::IsItemFocused();
+        if (activeNow)
+            m_PathEditWasActive = true;
+        if (TimeGUI::Button("OK##ExitPathEdit", TEVector2(30.0f, 0.0f)))
+        {
+            if (TEFileSystem::Exists(m_PathInputBuffer) && TEFileSystem::IsDirectory(m_PathInputBuffer))
+                NavigateTo(m_PathInputBuffer, true);
+            else
+                m_PathInputBuffer = m_CurrentDirectory;
+            m_IsEditingPath = false;
+            m_PathEditWasActive = false;
+        }
+        else if (m_PathEditWasActive && !activeNow)
         {
             m_PathInputBuffer = m_CurrentDirectory;
+            m_IsEditingPath = false;
+            m_PathEditWasActive = false;
         }
     }
-    m_IsEditingPath = TimeGUI::IsItemActive();
-
-    TimeGUI::SameLine(0, 8.0f);
-    if (m_SearchBar)
+    else
     {
-        m_SearchBar->SetSize(TEVector2(searchBarWidth, 0.0f));
-        m_SearchBar->Draw();
-    }
-
-    TimeGUI::Separator();
-
-    // Dynamic Category Quick Filters (cached, invalidated only when registered editor count changes)
-    const auto &registeredEditors = AssetEditorRegistry::GetRegisteredEditors();
-    if (m_CachedCategories.IsEmpty() || m_CachedEditorCount != registeredEditors.Num())
-    {
-        m_CachedCategories.Clear();
-        m_CachedCategories.Add("All");
-        m_CachedCategories.Add("Scenes");
-        for (const auto &ed : registeredEditors)
+        if (m_CachedBreadcrumbRoot != rootDir || m_CachedBreadcrumbDir != m_CurrentDirectory)
         {
-            if (!ed)
-                continue;
-            TEString cat = ed->GetAssetCategory();
-            if (!cat.empty() && !m_CachedCategories.Contains(cat))
-                m_CachedCategories.Add(cat);
+            m_CachedBreadcrumbRoot = rootDir;
+            m_CachedBreadcrumbDir = m_CurrentDirectory;
+            m_CachedBreadcrumbs.Clear();
+
+            const TEString rootLabel = (m_ActiveRoot == ContentRoot::Assets)
+                                           ? TEString("Assets")
+                                           : ((m_ActiveRoot == ContentRoot::Resources) ? TEString("Resources")
+                                                                                       : TEString("Plugins"));
+            TEString normRoot = rootDir.Replace("\\", "/");
+            if (normRoot.EndsWith("/"))
+                normRoot = normRoot.Substr(0, normRoot.Length() - 1);
+            TEString normCur = m_CurrentDirectory.Replace("\\", "/");
+            if (normCur.EndsWith("/"))
+                normCur = normCur.Substr(0, normCur.Length() - 1);
+
+            if (m_ActiveRoot == ContentRoot::Plugins && m_CurrentDirectory == "Plugins://")
+            {
+                m_CachedBreadcrumbs.Add({"Plugins", "Plugins://", "Plugins##Crumb_0"});
+            }
+            else
+            {
+                m_CachedBreadcrumbs.Add({rootLabel, rootDir, rootLabel + "##Crumb_0"});
+                TEString rel;
+                if (!normRoot.IsEmpty() && normCur.StartsWith(normRoot, ESearchCase::IgnoreCase))
+                {
+                    rel = normCur.Substr(normRoot.Length());
+                    if (rel.StartsWith("/"))
+                        rel = rel.Substr(1);
+                }
+                if (!rel.IsEmpty())
+                {
+                    TEArray<TEString> parts = rel.Split("/");
+                    TEString accum = normRoot;
+                    for (size_t i = 0; i < parts.Num(); ++i)
+                    {
+                        if (parts[i].IsEmpty())
+                            continue;
+                        accum = accum / parts[i];
+                        const uint64 segIdx = static_cast<uint64>(m_CachedBreadcrumbs.Num());
+                        m_CachedBreadcrumbs.Add({parts[i], accum, parts[i] + "##Crumb_" + TEString::FromUInt64(segIdx)});
+                    }
+                }
+            }
         }
-        m_CachedEditorCount = registeredEditors.Num();
+
+        const auto &segs = m_CachedBreadcrumbs;
+        const size_t kMaxVisibleSegs = 5u;
+        const size_t startIdx = (segs.Num() > kMaxVisibleSegs) ? (segs.Num() - kMaxVisibleSegs) : 0u;
+        TimeGUI::BeginPanel("##ContentBrowserBreadcrumbs", TEVector2(pathW, 28.0f), false);
+        TimeGUI::BeginRow(2.0f, 24.0f, UIAlign::Center);
+        if (startIdx > 0u)
+        {
+            if (TimeGUI::Button("...##CrumbRoot", TEVector2(0.0f, 22.0f)))
+                NavigateTo(segs[0].FullPath, true);
+            TimeGUI::TextMuted("/");
+        }
+        for (size_t i = startIdx; i < segs.Num(); ++i)
+        {
+            if (i > startIdx)
+                TimeGUI::TextMuted("/");
+            const bool isLast = (i + 1u == segs.Num());
+            if (isLast)
+            {
+                if (EditorUtils::PrimaryButton(segs[i].ButtonId, TEVector2(0.0f, 22.0f)))
+                    NavigateTo(segs[i].FullPath, true);
+            }
+            else if (TimeGUI::Button(segs[i].ButtonId, TEVector2(0.0f, 22.0f)))
+            {
+                NavigateTo(segs[i].FullPath, true);
+            }
+        }
+        if (TimeGUI::Button("Edit##CrumbEdit", TEVector2(0.0f, 22.0f)))
+        {
+            m_PathInputBuffer = m_CurrentDirectory;
+            m_IsEditingPath = true;
+            m_FocusPathInputNextFrame = true;
+            m_PathEditWasActive = false;
+        }
+        TimeGUI::EndRow();
+        TimeGUI::EndPanel();
     }
 
-    if (!m_CachedCategories.Contains(m_ActiveCategoryFilter))
-        m_ActiveCategoryFilter = "All";
-
+    int32_t activeCatIdx = 0;
     for (size_t i = 0; i < m_CachedCategories.Num(); ++i)
     {
-        bool isSelected = (m_ActiveCategoryFilter == m_CachedCategories[i]);
-        if (isSelected)
+        if (m_CachedCategories[i] == m_ActiveCategoryFilter)
         {
-            TimeGUI::PushStyleColor(TimeGUI::TimeGUICol_Button, TEVector4(0.25f, 0.28f, 0.35f, 1.0f));
-            TimeGUI::PushStyleColor(TimeGUI::TimeGUICol_ButtonHovered, TEVector4(0.32f, 0.36f, 0.44f, 1.0f));
+            activeCatIdx = static_cast<int32_t>(i);
+            break;
         }
-
-        if (TimeGUI::Button(m_CachedCategories[i].c_str()))
-        {
-            m_ActiveCategoryFilter = m_CachedCategories[i];
-        }
-
-        if (isSelected)
-            TimeGUI::PopStyleColor(2);
-
-        TimeGUI::SameLine();
     }
-    TimeGUI::NewLine();
+    if (TimeGUI::Combo("##ContentCategoryFilter", &activeCatIdx, m_CachedCategories, UIDimension::Px(catW)))
+    {
+        if (activeCatIdx >= 0 && static_cast<size_t>(activeCatIdx) < m_CachedCategories.Num())
+            m_ActiveCategoryFilter = m_CachedCategories[static_cast<size_t>(activeCatIdx)];
+    }
+
+    if (m_SearchBar)
+    {
+        m_SearchBar->SetSize(TEVector2(searchW, 0.0f));
+        m_SearchBar->Draw();
+    }
+    TimeGUI::EndRow();
+
     TimeGUI::Separator();
 
-    // Directory & Asset Tile View (cached to avoid per-frame filesystem & .teasset header scans)
+    // Directory & Asset Tile View (cached + ForgeUI retained panel signal to avoid idle rebuilds)
+    static const TimeGUISignalID s_ContentBrowserSignal = TimeGUI::RegisterSignal("ContentBrowserTiles");
     TEString currentSearchQuery = m_SearchBar ? m_SearchBar->GetQuery() : TEString();
     bool hasSearchQuery = !currentSearchQuery.empty();
     bool needsTileRefresh = m_TileCacheDirty || (m_CachedDir != m_CurrentDirectory) ||
@@ -470,6 +593,7 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
     if (needsTileRefresh)
     {
+        TimeGUI::MarkSignalDirty(s_ContentBrowserSignal);
         m_CachedDir = m_CurrentDirectory;
         m_CachedCategoryFilter = m_ActiveCategoryFilter;
         m_CachedSearchQuery = currentSearchQuery;
@@ -487,8 +611,6 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             item.ID = pair.Value;
             item.Title = pair.Key;
             item.Subtitle = "Folder";
-            item.BadgeText = "PLUGIN";
-            item.BadgeColor = TEVector4(0.25f, 0.55f, 0.85f, 1.0f);
             item.CustomDrawIcon = [](TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
             {
                 float pad = 4.0f;
@@ -513,8 +635,8 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 if (!m_SearchBar->Matches(filename))
                     continue;
 
-                auto registeredEditor = AssetEditorRegistry::GetEditorForPath(filePath);
-                bool isEngineAsset = (registeredEditor != nullptr) || EditorUtils::IsKnownAssetExtension(filePath);
+                AssetEditorDescriptorComponent *desc = AssetEditorRegistry::FindDescriptorForPath(filePath);
+                bool isEngineAsset = (desc != nullptr) || EditorUtils::IsKnownAssetExtension(filePath);
                 if (!isEngineAsset)
                     continue;
 
@@ -527,7 +649,7 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                     }
                     else
                     {
-                        TEString fileCategory = registeredEditor ? registeredEditor->GetAssetCategory() : "";
+                        TEString fileCategory = desc ? desc->Category : "";
                         if (fileCategory != m_ActiveCategoryFilter)
                             continue;
                     }
@@ -537,12 +659,7 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 UITileItem item;
                 item.ID = filePath;
                 item.Title = stem;
-                item.Subtitle =
-                    registeredEditor ? registeredEditor->GetAssetType() : EditorUtils::GetAssetTypeLabel(filePath);
-                item.BadgeText = ext.IsEmpty() ? "FILE" : ext.Mid(1);
-                item.BadgeColor = isScene ? TEVector4(0.25f, 0.55f, 0.90f, 1.0f)
-                                          : (registeredEditor ? TEVector4(0.25f, 0.75f, 0.55f, 1.0f)
-                                                              : TEVector4(0.45f, 0.48f, 0.55f, 1.0f));
+                item.Subtitle = desc ? desc->AssetType : EditorUtils::GetAssetTypeLabel(filePath);
                 if (isScene)
                 {
                     item.CustomDrawIcon = [](TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
@@ -554,15 +671,17 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 }
                 else
                 {
-                    item.CustomDrawIcon = [registeredEditor, filePath, assetType = item.Subtitle](
+                    item.CustomDrawIcon = [filePath, assetType = item.Subtitle](
                                               TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
                     {
-                        if (registeredEditor && registeredEditor->DrawThumbnail(filePath, min, max))
+                        if (AssetEditorDescriptorComponent *liveDesc = AssetEditorRegistry::FindDescriptor(assetType);
+                            liveDesc && liveDesc->DrawThumbnailFn && liveDesc->DrawThumbnailFn(dl, filePath, min, max))
                             return;
                         if (!AssetEditorRegistry::DrawAssetIcon(assetType, min, max))
                         {
-                            dl.AddRectFilled(min, max, TIMEGUI_COL32(40, 45, 58, 230), 4.0f);
-                            dl.AddRect(min, max, TIMEGUI_COL32(80, 90, 110, 200), 4.0f, 0, 1.0f);
+                            const UITheme theme = TimeGUI::GetTheme();
+                            dl.AddRectFilled(min, max, theme.WidgetBase, 4.0f);
+                            dl.AddRect(min, max, theme.Border, 4.0f, 1.0f);
                         }
                     };
                 }
@@ -586,11 +705,10 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             item.ID = filename;
             item.Title = filename;
             item.Subtitle = "Folder";
-            item.BadgeText = "DIR";
             bool dirHasDirty = false;
-            for (const auto &savable : EditorSaveManager::GetDirtySavables())
+            for (const auto &savable : EditorWorld::GetDirtySavables())
             {
-                if (savable && savable->GetSavablePath().StartsWith(dirPath))
+                if (savable.Path.StartsWith(dirPath))
                 {
                     dirHasDirty = true;
                     break;
@@ -620,8 +738,8 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 continue;
 
             // Only recognize and show registered/supported engine asset extensions
-            auto registeredEditor = AssetEditorRegistry::GetEditorForPath(filePath);
-            bool isEngineAsset = (registeredEditor != nullptr) || EditorUtils::IsKnownAssetExtension(filePath);
+            AssetEditorDescriptorComponent *desc = AssetEditorRegistry::FindDescriptorForPath(filePath);
+            bool isEngineAsset = (desc != nullptr) || EditorUtils::IsKnownAssetExtension(filePath);
             if (!isEngineAsset)
                 continue;
 
@@ -635,7 +753,7 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 }
                 else
                 {
-                    TEString fileCategory = registeredEditor ? registeredEditor->GetAssetCategory() : "";
+                    TEString fileCategory = desc ? desc->Category : "";
                     if (fileCategory != m_ActiveCategoryFilter)
                         continue;
                 }
@@ -644,12 +762,10 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             UITileItem item;
             item.ID = hasSearchQuery ? filePath : filename;
             item.Title = stem;
-            item.Subtitle =
-                registeredEditor ? registeredEditor->GetAssetType() : EditorUtils::GetAssetTypeLabel(filePath);
-            item.BadgeText = ext.IsEmpty() ? "FILE" : ext.Mid(1);
+            item.Subtitle = desc ? desc->AssetType : EditorUtils::GetAssetTypeLabel(filePath);
 
             bool isDirty = false;
-            if (auto savable = EditorSaveManager::FindSavable(filePath))
+            if (EditorSavableComponent *savable = EditorWorld::FindSavable(filePath))
                 isDirty = savable->IsDirty();
             else if (AssetEditorRegistry::IsAssetDirty(filePath))
                 isDirty = true;
@@ -657,7 +773,6 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
             if (isScene)
             {
-                item.BadgeColor = TEVector4(0.25f, 0.55f, 0.90f, 1.0f);
                 item.CustomDrawIcon = [](TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
                 {
                     float pad = 4.0f;
@@ -667,18 +782,16 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             }
             else
             {
-                item.BadgeColor =
-                    registeredEditor ? TEVector4(0.25f, 0.75f, 0.55f, 1.0f) : TEVector4(0.45f, 0.48f, 0.55f, 1.0f);
-
-                item.CustomDrawIcon = [registeredEditor, filePath, assetType = item.Subtitle](
+                item.CustomDrawIcon = [filePath, assetType = item.Subtitle](
                                           TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
                 {
-                    if (registeredEditor && registeredEditor->DrawThumbnail(filePath, min, max))
+                    if (AssetEditorDescriptorComponent *liveDesc = AssetEditorRegistry::FindDescriptor(assetType);
+                        liveDesc && liveDesc->DrawThumbnailFn && liveDesc->DrawThumbnailFn(dl, filePath, min, max))
                         return;
                     if (!AssetEditorRegistry::DrawAssetIcon(assetType, min, max))
                     {
-                        dl.AddRectFilled(min, max, TIMEGUI_COL32(40, 45, 58, 230), 4.0f);
-                        dl.AddRect(min, max, TIMEGUI_COL32(80, 90, 110, 200), 4.0f, 0, 1.0f);
+                        dl.AddRectFilled(min, max, TEColor::FromRGBA8(40, 45, 58, 230), 4.0f);
+                        dl.AddRect(min, max, TEColor::FromRGBA8(80, 90, 110, 200), 4.0f, 1.0f);
                     }
                 };
             }
@@ -689,100 +802,131 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
         if (m_TileView)
             m_TileView->SetItems(tileItems);
+
+        if (!m_PendingRevealItemPath.IsEmpty() && m_TileView)
+        {
+            const TEString targetNorm = NormalizeContentPath(m_PendingRevealItemPath);
+            for (size_t i = 0; i < tileItems.Num(); ++i)
+            {
+                const TEString itemAbs = NormalizeContentPath(TEFileSystem::GetAbsolutePath(ResolveItemPath(tileItems[i].ID)));
+                if (itemAbs.Equals(targetNorm, ESearchCase::IgnoreCase))
+                {
+                    m_TileView->SetSelectedItem(tileItems[i].ID);
+                    m_SelectedPaths.Clear();
+                    m_SelectedPaths.Add(ResolveItemPath(tileItems[i].ID));
+                    m_SelectedPath = m_SelectedPaths[0];
+                    break;
+                }
+            }
+            m_PendingRevealItemPath.Clear();
+        }
     }
 
     if (m_TileView)
     {
-        m_TileView->OnItemClicked = [this](const UITileItem &item)
+        m_LastEditor = editor;
+        if (!m_TileViewCallbacksBound)
         {
-            m_SelectedPaths.Clear();
-            if (m_TileView)
+            m_TileViewCallbacksBound = true;
+            m_TileView->OnItemClicked = [this](const UITileItem &item)
             {
-                for (const auto &id : m_TileView->GetSelectedItems())
+                (void)item;
+                m_SelectedPaths.Clear();
+                if (m_TileView)
                 {
-                    m_SelectedPaths.Add(ResolveItemPath(id));
-                }
-            }
-            m_SelectedPath = m_SelectedPaths.IsEmpty() ? "" : m_SelectedPaths[0];
-        };
-        m_TileView->OnItemDoubleClicked = [this, editor](const UITileItem &item)
-        {
-            TEString fullPath = ResolveItemPath(item.ID);
-            if (TEFileSystem::IsDirectory(fullPath))
-            {
-                NavigateTo(fullPath, true);
-            }
-            else if (AssetRegistry::MatchesAssetType(fullPath, "Scene"))
-            {
-                auto loadSceneAction = [editor, fullPath]()
-                {
-                    auto newScene = CreateRef<Scene>();
-                    SceneSerializer serializer(newScene);
-                    if (serializer.Deserialize(fullPath))
+                    for (const auto &id : m_TileView->GetSelectedItems())
                     {
-                        newScene->SetName(fullPath.GetStem());
-                        newScene->SetAssetPath(fullPath);
-                        editor->SetActiveScene(newScene);
-                        EditorSaveManager::RegisterSavable(newScene);
+                        m_SelectedPaths.Add(ResolveItemPath(id));
                     }
-                };
-
-                auto activeScene = editor->GetActiveScene();
-                if (activeScene && activeScene->IsDirty())
+                }
+                m_SelectedPath = m_SelectedPaths.IsEmpty() ? "" : m_SelectedPaths[0];
+            };
+            m_TileView->OnItemDoubleClicked = [this](const UITileItem &item)
+            {
+                TERef<EditorLayer> ed = m_LastEditor.Lock();
+                if (!ed)
+                    return;
+                TEString fullPath = ResolveItemPath(item.ID);
+                if (TEFileSystem::IsDirectory(fullPath))
                 {
-                    EditorSaveManager::RequestSavePromptWithAction(loadSceneAction);
+                    NavigateTo(fullPath, true);
+                }
+                else if (AssetRegistry::MatchesAssetType(fullPath, "Scene"))
+                {
+                    auto loadSceneAction = [ed, fullPath]()
+                    {
+                        auto newScene = CreateRef<Scene>();
+                        SceneSerializer serializer(newScene);
+                        if (serializer.Deserialize(fullPath))
+                        {
+                            newScene->SetName(fullPath.GetStem());
+                            newScene->SetAssetPath(fullPath);
+                            ed->SetActiveScene(newScene);
+                            newScene->RegisterAsSavable();
+                        }
+                    };
+
+                    auto activeScene = ed->GetActiveScene();
+                    if (activeScene && activeScene->IsDirty())
+                    {
+                        EditorWorld::RequestSavePromptWithAction(loadSceneAction);
+                    }
+                    else
+                    {
+                        loadSceneAction();
+                    }
                 }
                 else
                 {
-                    loadSceneAction();
+                    AssetEditorRegistry::OpenAsset(fullPath);
                 }
-            }
-            else
+            };
+            m_TileView->OnItemDragSource = [this](const UITileItem &item)
             {
-                AssetEditorRegistry::OpenAsset(fullPath);
-            }
-        };
-        m_TileView->OnItemDragSource = [this](const UITileItem &item)
+                TEString fullPath = ResolveItemPath(item.ID);
+                if (m_SelectedPaths.Size() > 1 && m_SelectedPaths.Contains(fullPath))
+                {
+                    EditorDragDropSystem::BeginSourcePathArray(m_SelectedPaths);
+                }
+                else
+                {
+                    EditorDragDropSystem::BeginSourceString(TE_DND_ASSET_PATH, fullPath, "Drag " + item.Title);
+                }
+            };
+            m_TileView->OnItemDropTarget = [this](const UITileItem &item)
+            {
+                TERef<EditorLayer> ed = m_LastEditor.Lock();
+                if (ed && item.Subtitle == "Folder")
+                {
+                    TEString folderPath = ResolveItemPath(item.ID);
+                    EditorDragDropSystem::ExecuteTarget(DragDropTargetContext::ContentBrowserFolder, &folderPath, ed);
+                }
+            };
+            m_TileView->OnItemContextMenu = [this](const UITileItem &item)
+            {
+                if (m_TileView && !m_TileView->IsItemSelected(item.ID))
+                {
+                    m_TileView->SetSelectedItem(item.ID);
+                }
+                m_SelectedPaths.Clear();
+                if (m_TileView)
+                {
+                    for (const auto &id : m_TileView->GetSelectedItems())
+                        m_SelectedPaths.Add(ResolveItemPath(id));
+                }
+                m_SelectedPath = m_SelectedPaths.IsEmpty() ? "" : m_SelectedPaths[0];
+                m_OpenContextMenu = true;
+            };
+        }
+        if (TimeGUI::BeginPanel("##ContentBrowserTiles", TimeGUI::GetAvailableRegion(), false))
         {
-            TEString fullPath = ResolveItemPath(item.ID);
-            if (m_SelectedPaths.Size() > 1 && m_SelectedPaths.Contains(fullPath))
-            {
-                DragDropManager::BeginSourcePathArray(m_SelectedPaths);
-            }
-            else
-            {
-                DragDropManager::BeginSourceString(TE_DND_ASSET_PATH, fullPath, "Drag " + item.Title);
-            }
-        };
-        m_TileView->OnItemDropTarget = [this, editor](const UITileItem &item)
-        {
-            if (item.Subtitle == "Folder")
-            {
-                TEString folderPath = ResolveItemPath(item.ID);
-                DragDropManager::ExecuteTarget(DragDropTargetContext::ContentBrowserFolder, &folderPath, editor);
-            }
-        };
-        m_TileView->OnItemContextMenu = [this](const UITileItem &item)
-        {
-            if (m_TileView && !m_TileView->IsItemSelected(item.ID))
-            {
-                m_TileView->SetSelectedItem(item.ID);
-            }
-            m_SelectedPaths.Clear();
-            if (m_TileView)
-            {
-                for (const auto &id : m_TileView->GetSelectedItems())
-                    m_SelectedPaths.Add(ResolveItemPath(id));
-            }
-            m_SelectedPath = m_SelectedPaths.IsEmpty() ? "" : m_SelectedPaths[0];
-            m_OpenContextMenu = true;
-        };
-        m_TileView->Draw();
+            m_TileView->Draw();
+            TimeGUI::EndPanel();
+        }
     }
 
     // Left Click in empty space clears selection
-    if (TimeGUI::IsWindowHovered(TimeGUIHoveredFlags_RootAndChildWindows) && TimeGUI::IsMouseClicked(0) &&
-        !TimeGUI::IsAnyItemHovered())
+    if (TimeGUI::IsWindowHovered() && TimeGUI::IsMouseClicked(0) && !TimeGUI::IsAnyItemHovered())
     {
         if (m_TileView)
             m_TileView->ClearSelection();
@@ -791,8 +935,7 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     }
 
     // Right Click in empty space opens context menu
-    if (!m_OpenContextMenu && TimeGUI::IsWindowHovered(TimeGUIHoveredFlags_RootAndChildWindows) &&
-        TimeGUI::IsMouseClicked(1) && !TimeGUI::IsAnyItemHovered())
+    if (!m_OpenContextMenu && TimeGUI::IsWindowHovered() && TimeGUI::IsMouseClicked(1) && !TimeGUI::IsAnyItemHovered())
     {
         m_SelectedPath = "";
         m_SelectedPaths.Clear();
@@ -836,14 +979,14 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                             newScene->SetName(pathToOpen.GetStem());
                             newScene->SetAssetPath(pathToOpen);
                             editor->SetActiveScene(newScene);
-                            EditorSaveManager::RegisterSavable(newScene);
+                            newScene->RegisterAsSavable();
                         }
                     };
 
                     auto activeScene = editor->GetActiveScene();
                     if (activeScene && activeScene->IsDirty())
                     {
-                        EditorSaveManager::RequestSavePromptWithAction(loadSceneAction);
+                        EditorWorld::RequestSavePromptWithAction(loadSceneAction);
                     }
                     else
                     {
@@ -860,7 +1003,7 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             {
                 m_RenamingPath = m_SelectedPath;
                 m_RenameBuffer = isDirectory ? m_SelectedPath.GetFilename() : m_SelectedPath.GetStem();
-                m_OpenRenamePopup = true;
+                m_ShowRenameModal = true;
             }
 
             TEString cutLabel = isSingleItem ? "Cut" : ("Cut (" + TEString::FromInt((int)selectCount) + " items)");
@@ -914,7 +1057,7 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                             if (dest == src || TEFileSystem::Exists(dest))
                                 continue;
                             AssetEditorRegistry::CloseAsset(src);
-                            EditorSaveManager::UnregisterSavable(src);
+                            EditorWorld::UnregisterSavable(src);
                             if (TEFileSystem::Rename(src, dest))
                             {
                                 AssetRegistry::InvalidateAssetType(src);
@@ -982,7 +1125,7 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                         if (TEFileSystem::Exists(target))
                         {
                             AssetEditorRegistry::CloseAsset(target);
-                            EditorSaveManager::UnregisterSavable(target);
+                            EditorWorld::UnregisterSavable(target);
                             if (TEFileSystem::IsDirectory(target))
                                 TEFileSystem::RemoveAll(target);
                             else
@@ -1001,10 +1144,11 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             // Reimport & Custom Per-Asset Context Actions for Selected Asset
             if (isSingleItem && !TEFileSystem::IsDirectory(m_SelectedPath))
             {
-                auto editorForAsset = AssetEditorRegistry::GetEditorForPath(m_SelectedPath);
-                if (editorForAsset)
+                AssetEditorDescriptorComponent *descForAsset =
+                    AssetEditorRegistry::FindDescriptorForPath(m_SelectedPath);
+                if (descForAsset)
                 {
-                    if (editorForAsset->SupportsReimport())
+                    if (descForAsset->SupportsReimport)
                     {
                         if (TimeGUI::MenuItem("Reimport"))
                         {
@@ -1022,8 +1166,9 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                         TimeGUI::Separator();
                     }
 
-                    // Let the owning AssetEditor (engine or plugin) append its own context actions
-                    editorForAsset->OnContentBrowserContextMenu(m_SelectedPath);
+                    // Let the owning AssetEditor descriptor (engine or plugin) append its own context actions
+                    if (descForAsset->ContextMenuFn)
+                        descForAsset->ContextMenuFn(m_SelectedPath);
                 }
 
                 if (TimeGUI::MenuItem("Show in Local History"))
@@ -1093,6 +1238,21 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 }
                 TEFileSystem::WriteAllText(newScriptPath,
                                            "// @AssetType: TScript\nfunction OnUpdate(deltaTime) {\n}\n");
+            }
+
+            if (TimeGUI::MenuItem("C++ Class..."))
+            {
+                TEString suggestedSub;
+                const TEString assetsDir = Project::GetAssetDirectory().Replace("\\", "/");
+                const TEString curDir = m_CurrentDirectory.Replace("\\", "/");
+                if (!assetsDir.IsEmpty() && curDir.StartsWith(assetsDir, ESearchCase::IgnoreCase) &&
+                    curDir.Length() > assetsDir.Length())
+                {
+                    suggestedSub = curDir.Mid(assetsDir.Length());
+                    while (suggestedSub.StartsWith("/"))
+                        suggestedSub = suggestedSub.Mid(1);
+                }
+                NewCppClassModal::OpenModal(suggestedSub);
             }
 
             TimeGUI::Separator();
@@ -1177,18 +1337,20 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         TimeGUI::EndPopup();
     }
 
-    // Rename Modal Popup
-    if (m_OpenRenamePopup)
-    {
-        TimeGUI::OpenPopup("Rename Asset");
-        m_OpenRenamePopup = false;
-    }
+    TimeGUI::EndWindow();
+}
 
-    if (TimeGUI::BeginPopupModal("Rename Asset", nullptr, TimeGUIWindowFlags_AlwaysAutoResize))
+void ContentBrowserPanel::DrawRenameModal()
+{
+    if (!m_ShowRenameModal)
+        return;
+
+    if (TimeGUI::BeginModal("Rename Asset", &m_ShowRenameModal, TEVector2(360.0f, 150.0f)))
     {
         TimeGUI::Text("Enter new name:");
         TimeGUI::InputText("##RenameInput", m_RenameBuffer);
 
+        TimeGUI::BeginRow(6.0f);
         if (TimeGUI::Button("Rename"))
         {
             if (!m_RenamingPath.empty() && !m_RenameBuffer.empty() && TEFileSystem::Exists(m_RenamingPath))
@@ -1206,7 +1368,7 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 if (destPath != m_RenamingPath && !TEFileSystem::Exists(destPath))
                 {
                     AssetEditorRegistry::CloseAsset(m_RenamingPath);
-                    EditorSaveManager::UnregisterSavable(m_RenamingPath);
+                    EditorWorld::UnregisterSavable(m_RenamingPath);
                     if (TEFileSystem::Rename(m_RenamingPath, destPath))
                     {
                         AssetRegistry::InvalidateAssetType(m_RenamingPath);
@@ -1218,18 +1380,16 @@ void ContentBrowserPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 }
             }
             m_RenamingPath = "";
-            TimeGUI::CloseCurrentPopup();
+            m_ShowRenameModal = false;
         }
-        TimeGUI::SameLine();
         if (TimeGUI::Button("Cancel"))
         {
             m_RenamingPath = "";
-            TimeGUI::CloseCurrentPopup();
+            m_ShowRenameModal = false;
         }
-        TimeGUI::EndPopup();
+        TimeGUI::EndRow();
+        TimeGUI::EndModal();
     }
-
-    TimeGUI::End();
 }
 
 void ContentBrowserPanel::PasteClipboard(const TEString &targetFolder)
@@ -1280,7 +1440,7 @@ void ContentBrowserPanel::PasteClipboard(const TEString &targetFolder)
                 if (destPath != srcPath && !TEFileSystem::Exists(destPath))
                 {
                     AssetEditorRegistry::CloseAsset(srcPath);
-                    EditorSaveManager::UnregisterSavable(srcPath);
+                    EditorWorld::UnregisterSavable(srcPath);
                     if (TEFileSystem::Rename(srcPath, destPath))
                     {
                         AssetRegistry::InvalidateAssetType(srcPath);
@@ -1439,7 +1599,7 @@ bool ContentBrowserPanel::OnShortcut(const TEString &shortcutId, TERef<EditorLay
             if (TEFileSystem::Exists(targetPath))
             {
                 AssetEditorRegistry::CloseAsset(targetPath);
-                EditorSaveManager::UnregisterSavable(targetPath);
+                EditorWorld::UnregisterSavable(targetPath);
                 if (TEFileSystem::IsDirectory(targetPath))
                     TEFileSystem::RemoveAll(targetPath);
                 else
@@ -1458,4 +1618,56 @@ bool ContentBrowserPanel::OnShortcut(const TEString &shortcutId, TERef<EditorLay
     return false;
 }
 
-TE_REGISTER_EDITOR_PANEL(ContentBrowserPanel);
+static EditorPanelComponent BuildContentBrowserPanelDesc()
+{
+    auto panel = CreateRef<ContentBrowserPanel>();
+
+    EditorModalComponent renameModal;
+    renameModal.ModalId = "rename_asset";
+    renameModal.Title = "Rename Asset";
+    renameModal.Priority = 140;
+    renameModal.IsOpenFn = [panel]() { return panel->IsRenameModalOpen(); };
+    renameModal.DrawFn = [panel]() { panel->DrawRenameModal(); };
+    renameModal.OpenForCaptureFn = [panel](const TEString &) { panel->OpenRenameModalForCapture(); };
+    renameModal.CloseForCaptureFn = [panel]() { panel->CloseRenameModal(); };
+    EditorWorld::RegisterModal(renameModal);
+
+    UICaptureTargetDesc ctxCap;
+    ctxCap.TargetId = "popup/content_browser_context";
+    ctxCap.Category = EUICaptureCategory::Popup;
+    ctxCap.Description = "Content Browser Context Action Menu";
+    ctxCap.WarmupFrames = 6u;
+    ctxCap.SupportsInputAudit = true;
+    ctxCap.PrepareFn = [panel](const TEString &)
+    {
+        EditorWorld::SetPanelOpen("ContentBrowser", true);
+        TimeGUI::ActivateDockedWindowTab(panel->GetTitle());
+        panel->RequestOpenContextMenuForCapture();
+        return true;
+    };
+    ctxCap.RestoreFn = [panel]()
+    {
+        panel->ClearContextMenuCapture();
+        TimeGUI::CloseCurrentPopup();
+    };
+    EditorWorld::RegisterCaptureTarget(ctxCap);
+
+    EditorPanelComponent desc;
+    desc.PanelId = panel->GetID();
+    desc.Title = panel->GetTitle();
+    desc.DefaultDockSlot = panel->GetDefaultDockLocation();
+    desc.DefaultDockPriority = panel->GetDefaultDockPriority();
+    desc.DefaultOpen = panel->IsDefaultOpen();
+    desc.Open = panel->IsVisible();
+    desc.MenuExposed = true;
+    desc.ManagesOwnWindow = true;
+    desc.OnAttachFn = [panel]() { panel->OnAttach(); };
+    desc.DrawWithEditorFn = [panel](TERef<EditorLayer> ed) { panel->OnTimeGUIRender(ed); };
+    desc.IsOpenFn = [panel]() { return panel->IsVisible(); };
+    desc.SetOpenFn = [panel](bool open) { panel->SetVisible(open); };
+    desc.OnShortcutFn = [panel](const TEString &sc, TERef<EditorLayer> ed) { return panel->OnShortcut(sc, ed); };
+    desc.RevealAssetFn = [panel](const TEString &assetPath) { return panel->RevealAsset(assetPath); };
+    return desc;
+}
+
+TE_REGISTER_EDITOR_PANEL_DESC(ContentBrowserPanel, BuildContentBrowserPanelDesc);

@@ -8,11 +8,17 @@
 
 #include <string.h>
 
+static UIIconAtlas *s_ActiveIconAtlas = nullptr;
+
 UIIconAtlas &UIIconAtlas::Get()
 {
+    if (s_ActiveIconAtlas)
+        return *s_ActiveIconAtlas;
     static UIIconAtlas instance;
     return instance;
 }
+
+void UIIconAtlas::SetActiveInstance(UIIconAtlas *instance) { s_ActiveIconAtlas = instance; }
 
 TEString UIIconAtlas::ResolveEditorResourcesDir(const TEString &overrideDir)
 {
@@ -46,7 +52,7 @@ TEString UIIconAtlas::NormalizeKey(const TEString &rawKey)
 {
     TEString key = rawKey.Replace("\\", "/");
 
-    const char *prefixes[] = {"Resources/Editor/Icons/", "Resources/Editor/UI/", "Resources/Editor/"};
+    const char *prefixes[] = {"Resources/Editor/Icons/", "Resources/Editor/"};
     for (const char *prefix : prefixes)
     {
         if (key.StartsWith(prefix))
@@ -74,10 +80,6 @@ void UIIconAtlas::Initialize(const TEString &editorResourcesDir)
     TEString iconsDir = resDir / "Icons";
     if (TEFileSystem::Exists(iconsDir))
         MountDirectory(iconsDir, "");
-
-    TEString uiDir = resDir / "UI";
-    if (TEFileSystem::Exists(uiDir))
-        MountDirectory(uiDir, "");
 
     MountLoadedPlugins();
     RebuildAtlas();
@@ -122,12 +124,6 @@ void UIIconAtlas::MountLoadedPlugins()
         if (TEFileSystem::Exists(pluginIcons))
         {
             MountDirectory(pluginIcons, prefix);
-        }
-
-        TEString pluginUI = resourcesDir / "UI";
-        if (TEFileSystem::Exists(pluginUI))
-        {
-            MountDirectory(pluginUI, prefix);
         }
     }
 }
@@ -175,6 +171,68 @@ bool UIIconAtlas::RebuildAtlas()
         return false;
     }
 
+    // Downsample oversized source PNGs for memory-efficient UI atlas packing (4x-16x savings)
+    auto downsampleRGBA = [](ImageData &img, uint32_t maxDim)
+    {
+        const uint32_t srcW = StaticCast<uint32_t>(img.Width);
+        const uint32_t srcH = StaticCast<uint32_t>(img.Height);
+        if (srcW <= maxDim && srcH <= maxDim)
+            return;
+        const float scale = (srcW >= srcH) ? (StaticCast<float>(maxDim) / StaticCast<float>(srcW))
+                                           : (StaticCast<float>(maxDim) / StaticCast<float>(srcH));
+        const uint32_t dstW = Max(1u, StaticCast<uint32_t>(srcW * scale + 0.5f));
+        const uint32_t dstH = Max(1u, StaticCast<uint32_t>(srcH * scale + 0.5f));
+        TEArray<uint8_t> out;
+        out.Resize(StaticCast<size_t>(dstW) * dstH * 4u, 0);
+        for (uint32_t dy = 0; dy < dstH; ++dy)
+        {
+            const float sy0 = (StaticCast<float>(dy) / StaticCast<float>(dstH)) * StaticCast<float>(srcH);
+            const float sy1 = (StaticCast<float>(dy + 1u) / StaticCast<float>(dstH)) * StaticCast<float>(srcH);
+            const uint32_t iy0 = Min(srcH - 1u, StaticCast<uint32_t>(sy0));
+            const uint32_t iy1 = Min(srcH, Max(iy0 + 1u, StaticCast<uint32_t>(sy1 + 0.999f)));
+            for (uint32_t dx = 0; dx < dstW; ++dx)
+            {
+                const float sx0 = (StaticCast<float>(dx) / StaticCast<float>(dstW)) * StaticCast<float>(srcW);
+                const float sx1 = (StaticCast<float>(dx + 1u) / StaticCast<float>(dstW)) * StaticCast<float>(srcW);
+                const uint32_t ix0 = Min(srcW - 1u, StaticCast<uint32_t>(sx0));
+                const uint32_t ix1 = Min(srcW, Max(ix0 + 1u, StaticCast<uint32_t>(sx1 + 0.999f)));
+                uint32_t accR = 0, accG = 0, accB = 0, accA = 0, count = 0;
+                for (uint32_t y = iy0; y < iy1; ++y)
+                {
+                    for (uint32_t x = ix0; x < ix1; ++x)
+                    {
+                        const size_t idx = (StaticCast<size_t>(y) * srcW + x) * 4u;
+                        const uint32_t a = img.Pixels[idx + 3u];
+                        accR += img.Pixels[idx + 0u] * a;
+                        accG += img.Pixels[idx + 1u] * a;
+                        accB += img.Pixels[idx + 2u] * a;
+                        accA += a;
+                        ++count;
+                    }
+                }
+                const size_t dstIdx = (StaticCast<size_t>(dy) * dstW + dx) * 4u;
+                if (accA > 0u)
+                {
+                    out[dstIdx + 0u] = StaticCast<uint8_t>(Min(255u, accR / accA));
+                    out[dstIdx + 1u] = StaticCast<uint8_t>(Min(255u, accG / accA));
+                    out[dstIdx + 2u] = StaticCast<uint8_t>(Min(255u, accB / accA));
+                    out[dstIdx + 3u] = StaticCast<uint8_t>(Min(255u, accA / Max(1u, count)));
+                }
+            }
+        }
+        img.Width = StaticCast<int>(dstW);
+        img.Height = StaticCast<int>(dstH);
+        img.Pixels = TEMove(out);
+    };
+
+    for (size_t i = 0; i < pending.size(); ++i)
+    {
+        const TEString &k = pending[i].Key;
+        const bool isNineSlice = k.StartsWith("Graph/Nodes/");
+        const bool keepLarger = k.StartsWith("Assets/") || k.Contains("PluginIcon");
+        downsampleRGBA(pending[i].Data, isNineSlice ? 256u : (keepLarger ? 64u : 48u));
+    }
+
     // Sort descending by height for tighter shelf packing
     for (size_t i = 0; i < pending.size(); ++i)
     {
@@ -190,6 +248,45 @@ bool UIIconAtlas::RebuildAtlas()
     }
 
     const uint32_t padding = 1;
+    auto fitsInSize = [&](uint32_t dim) -> bool
+    {
+        uint32_t cx = padding;
+        uint32_t cy = padding;
+        uint32_t sh = 0;
+        for (const auto &img : pending)
+        {
+            const uint32_t iw = StaticCast<uint32_t>(img.Data.Width);
+            const uint32_t ih = StaticCast<uint32_t>(img.Data.Height);
+            if (iw + padding * 2u > dim || ih + padding * 2u > dim)
+                return false;
+            if (cx + iw + padding > dim)
+            {
+                cx = padding;
+                cy += sh + padding;
+                sh = 0;
+            }
+            if (cy + ih + padding > dim)
+                return false;
+            cx += iw + padding;
+            if (ih > sh)
+                sh = ih;
+        }
+        return true;
+    };
+
+    uint32_t chosenDim = 2048u;
+    const uint32_t candidates[] = {256u, 512u, 1024u, 2048u};
+    for (uint32_t c : candidates)
+    {
+        if (fitsInSize(c))
+        {
+            chosenDim = c;
+            break;
+        }
+    }
+    m_AtlasWidth = chosenDim;
+    m_AtlasHeight = chosenDim;
+
     TEArray<uint8_t> atlasPixels;
     atlasPixels.Resize(StaticCast<size_t>(m_AtlasWidth) * m_AtlasHeight * 4, 0);
 
@@ -239,46 +336,13 @@ bool UIIconAtlas::RebuildAtlas()
     if (m_AtlasTexture)
         m_AtlasTexture->SetFilterMode(TextureFilterMode::Linear);
 
-    // Register 9-slice UI skins globally with TimeGUI
-    if (TimeGUITextureID texID = GetTextureID())
-    {
-        struct SkinDef
-        {
-            const char *Name;
-            TEVector4 Margins;
-        };
-        static constexpr SkinDef s_Skins[] = {
-            {"PanelFrame", {10.0f, 10.0f, 10.0f, 10.0f}}, {"ButtonNormal", {8.0f, 8.0f, 8.0f, 8.0f}},
-            {"ButtonHover", {8.0f, 8.0f, 8.0f, 8.0f}},    {"ButtonPressed", {8.0f, 8.0f, 8.0f, 8.0f}},
-            {"InputBox", {8.0f, 8.0f, 8.0f, 8.0f}},       {"InputBoxFocused", {8.0f, 8.0f, 8.0f, 8.0f}},
-            {"SliderTrack", {8.0f, 8.0f, 8.0f, 8.0f}},    {"SliderFill", {8.0f, 8.0f, 8.0f, 8.0f}},
-            {"SliderKnob", {0.0f, 0.0f, 0.0f, 0.0f}},     {"CheckboxOff", {0.0f, 0.0f, 0.0f, 0.0f}},
-            {"CheckboxOn", {0.0f, 0.0f, 0.0f, 0.0f}},     {"ToggleOff", {12.0f, 8.0f, 12.0f, 8.0f}},
-            {"ToggleOn", {12.0f, 8.0f, 12.0f, 8.0f}},     {"TabActive", {8.0f, 8.0f, 8.0f, 4.0f}},
-        };
-        for (const auto &s : s_Skins)
-        {
-            if (const UIAtlasEntry *entry = Find(s.Name))
-            {
-                TimeGUI::NineSliceSkin skin;
-                skin.TextureID = texID;
-                skin.UVMin = entry->UVMin;
-                skin.UVMax = entry->UVMax;
-                skin.TexSize = entry->PixelSize;
-                skin.Margins = s.Margins;
-                TimeGUI::RegisterNineSliceSkin(s.Name, skin);
-            }
-        }
-    }
-
     TE_CORE_INFO("UIIconAtlas: Packed {} UI/icon assets into {}x{} atlas (TexID={}).", m_Entries.size(), m_AtlasWidth,
-                 m_AtlasHeight, ReinterpretCast<uintptr_t>(GetTextureID()));
+                 m_AtlasHeight, GetTextureID());
     return m_AtlasTexture != nullptr;
 }
 
 void UIIconAtlas::Shutdown()
 {
-    TimeGUI::ClearNineSliceSkins();
     m_Entries.Clear();
     m_MountedSources.Clear();
     m_AtlasTexture.Reset();
@@ -286,12 +350,64 @@ void UIIconAtlas::Shutdown()
 
 TimeGUITextureID UIIconAtlas::GetTextureID() const
 {
-    return m_AtlasTexture ? ReinterpretCast<TimeGUITextureID>(m_AtlasTexture->GetRendererID()) : nullptr;
+    return m_AtlasTexture ? TECast<TimeGUITextureID>(m_AtlasTexture->GetRendererID()) : 0;
 }
 
-const UIAtlasEntry *UIIconAtlas::Find(const TEString &key) const { return m_Entries.Find(NormalizeKey(key)); }
+const UIAtlasEntry *UIIconAtlas::Find(const TEString &key) const
+{
+    if (const UIAtlasEntry *direct = m_Entries.Find(key))
+        return direct;
+    return m_Entries.Find(NormalizeKey(key));
+}
 
-bool UIIconAtlas::DrawIcon(TimeGUIDrawList &dl, const TEString &key, const TEVector2 &min, const TEVector2 &max,
+TEString UIIconAtlas::FindKeyByAssetType(const TEString &assetTypeOrPath) const
+{
+    if (assetTypeOrPath.IsEmpty() || m_Entries.IsEmpty())
+        return "";
+
+    const TEString lowerQuery = assetTypeOrPath.ToLower();
+    TEString stripped = lowerQuery;
+    if (stripped.StartsWith("te") && stripped.Length() > 2)
+        stripped = stripped.Substr(2);
+    if (stripped.EndsWith("asset") && stripped.Length() > 5)
+        stripped = stripped.Substr(0, stripped.Length() - 5);
+    if (stripped.EndsWith("clip") && stripped.Length() > 4)
+        stripped = stripped.Substr(0, stripped.Length() - 4);
+
+    TEString bestKey;
+    int bestScore = 0;
+
+    for (const auto &pair : m_Entries)
+    {
+        const TEString &key = pair.first;
+        if (!key.Contains("Assets/") && !key.EndsWith("Icon", ESearchCase::IgnoreCase))
+            continue;
+
+        const TEString stem = key.GetFilename().ToLower();
+        TEString baseStem = stem;
+        if (baseStem.EndsWith("icon") && baseStem.Length() > 4)
+            baseStem = baseStem.Substr(0, baseStem.Length() - 4);
+        if (baseStem.IsEmpty())
+            continue;
+
+        int score = 0;
+        if (baseStem == lowerQuery || stem == lowerQuery)
+            score = 100;
+        else if (!stripped.IsEmpty() && baseStem == stripped)
+            score = 90;
+        else if (lowerQuery.Contains(baseStem))
+            score = 50 + static_cast<int>(baseStem.Length());
+
+        if (score > bestScore)
+        {
+            bestScore = score;
+            bestKey = key;
+        }
+    }
+    return bestKey;
+}
+
+bool UIIconAtlas::DrawIcon(const TimeGUIDrawList &dl, const TEString &key, const TEVector2 &min, const TEVector2 &max,
                            uint32_t tintColor) const
 {
     TimeGUITextureID texID = GetTextureID();
@@ -320,21 +436,9 @@ bool UIIconAtlas::DrawIcon(TimeGUIDrawList &dl, const TEString &key, const TEVec
         return false;
     }
 
-    dl.AddImage(texID, min, max, entry->UVMin, entry->UVMax, tintColor);
-    return true;
-}
-
-bool UIIconAtlas::DrawNineSlice(const TEString &key, const TEVector2 &pos, const TEVector2 &size,
-                                const TEVector4 &margins, const TEVector4 &tintCol) const
-{
-    TimeGUITextureID texID = GetTextureID();
-    if (!texID)
-        return false;
-
-    const UIAtlasEntry *entry = Find(key);
-    if (!entry)
-        return false;
-
-    TimeGUI::DrawImageNineSlice(texID, pos, size, margins, entry->PixelSize, tintCol, entry->UVMin, entry->UVMax);
+    const TEColor tint = TEColor::FromRGBA8(TECast<uint8_t>(tintColor & 0xFFu), TECast<uint8_t>((tintColor >> 8) & 0xFFu),
+                                            TECast<uint8_t>((tintColor >> 16) & 0xFFu),
+                                            TECast<uint8_t>((tintColor >> 24) & 0xFFu));
+    dl.AddImage(texID, min, max, entry->UVMin, entry->UVMax, tint);
     return true;
 }

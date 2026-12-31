@@ -1,20 +1,66 @@
 #pragma once
 #include "Events/Event.h"
 #include "PreRequisites.h"
+#include "AppWorld.hpp"
 #include "GameplayUtils.hpp"
-#include "Layers/Layer.hpp"
 
-class TE_API ProjectHubLayer : public Layer
+class TE_API ProjectHubLayer
 {
 public:
-    ProjectHubLayer();
-    virtual ~ProjectHubLayer();
+    struct TemplateVariant
+    {
+        TEString ScriptMode;   // TScript | Cpp | Hybrid
+        bool IsMultiplayer = false;
+        TEString RelativePath; // Nested subfolder relative to template root
+        TEString ResolvedPath; // Full directory path on disk
+        TEString TeprojPath;   // Full path to .teproj inside ResolvedPath
+    };
 
-    virtual void OnAttach() override;
-    virtual void OnDetach() override;
-    virtual void OnUpdate(Timestep ts) override;
-    virtual void OnTimeGUIRender() override;
-    virtual void OnEvent(Event &event) override;
+    struct ProjectTemplateInfo
+    {
+        int32_t FormatVersion = 1;
+        TEString Name;
+        TEString FolderName;
+        TEString Path;
+        TEString DefaultVariantPath;
+        TEString StartScene;
+        TEString Description;
+        TEString Category = "Template";
+        TEString DefaultScriptMode = "TScript";
+        TEArray<TEString> SupportedScriptModes;
+        bool IsMultiplayer = false;
+        bool SupportsMultiplayer = false;
+        TEString MultiplayerAuthority = "ListenServer"; // ListenServer | DedicatedServer
+        TEString ThumbnailPath;
+        TEString IconPath;
+        TEArray<TemplateVariant> Variants;
+
+        const TemplateVariant *FindVariant(const TEString &scriptMode, bool isMultiplayer) const
+        {
+            for (size_t i = 0; i < Variants.Num(); ++i)
+            {
+                if (Variants[i].ScriptMode.Equals(scriptMode, ESearchCase::IgnoreCase) &&
+                    Variants[i].IsMultiplayer == isMultiplayer)
+                {
+                    return &Variants[i];
+                }
+            }
+            return nullptr;
+        }
+    };
+
+    ProjectHubLayer();
+    ~ProjectHubLayer();
+
+    static AppScreenComponent BuildScreen(TERef<ProjectHubLayer> self = nullptr);
+    static bool ParseTemplateInfoFile(const TEString &teinfoPath, ProjectTemplateInfo &outInfo);
+    static void ScanTemplateDirectory(const TEString &templateRoot, TEArray<ProjectTemplateInfo> &outTemplates);
+
+    void OnAttach();
+    void OnDetach();
+    void OnUpdate(Timestep ts);
+    void OnTimeGUIRender();
+    void OnEvent(Event &event);
 
 private:
     enum class HubView
@@ -28,6 +74,8 @@ private:
 
     void CreateProject(const TEString &name, const TEString &path, const TEString &thumbnailPath = "");
     void OpenProject(const TEString &path);
+    TERef<class Texture> GetOrLoadPreviewTexture(const TEString &teprojPath, const TEString &projectDir,
+                                                 const TEString &preferredRelPath, const TEString &fallbackRelPath);
 
     // Styles
     void SetDarkThemeColors();
@@ -35,26 +83,23 @@ private:
     // Persistence
     void LoadRecentProjects();
     void SaveRecentProjects();
-
-    struct ProjectTemplateInfo
-    {
-        TEString Name;
-        TEString FolderName;
-        TEString Path;
-        TEString StartScene;
-        TEString Description;
-    };
-
     void ScanTemplates();
+    void ApplySelectedTemplateDefaults();
 
 private:
     TEArray<TEString> m_RecentProjects;
     TEArray<ProjectTemplateInfo> m_DiscoveredTemplates;
+    TEMap<TEString, TERef<class Texture>> m_PreviewTextureCache;
+    TESet<TEString> m_MissingPreviewPaths;
     HubView m_CurrentView = HubView::RecentProjects;
     int m_SelectedTemplateIndex = 1; // 0 = Empty, 1..N = Discovered templates
 
     TEString m_NewProjectName = "NewProject";
     TEString m_NewProjectPath;
+    TEString m_NewProjectThumbnailPath;
+    TEString m_SelectedScriptMode = "TScript"; // TScript | Cpp | Hybrid (wizard-only)
+    bool m_NewProjectMultiplayer = false;      // wizard-only
+    int32_t m_NewProjectAuthority = 0;         // 0 = ListenServer, 1 = DedicatedServer (wizard-only)
 
     // UI Resources
     TERef<class Texture> m_LogoIcon;

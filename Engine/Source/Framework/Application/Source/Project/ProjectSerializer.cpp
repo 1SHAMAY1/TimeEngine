@@ -10,6 +10,9 @@
 //   AssetDirectory: <RelativePathToAssets>
 //   ScriptModulePath: <RelativePathToScriptDll>
 //   ThumbnailPath: <RelativePathToThumbnailImage>
+//   IconPath: <RelativePathToAppIconImage>
+//   SplashImagePath: <RelativePathToSplashImage>
+//   SplashVideoPath: <RelativePathToSplashVideo>
 // =============================================================================
 
 ProjectSerializer::ProjectSerializer(TERef<Project> project) : m_Project(project) {}
@@ -24,6 +27,9 @@ bool ProjectSerializer::Serialize(const TEString &filepath)
     content += "AssetDirectory: " + config.AssetDirectory + "\n";
     content += "ScriptModulePath: " + config.ScriptModulePath + "\n";
     content += "ThumbnailPath: " + config.ThumbnailPath + "\n";
+    content += "IconPath: " + config.IconPath + "\n";
+    content += "SplashImagePath: " + config.SplashImagePath + "\n";
+    content += "SplashVideoPath: " + config.SplashVideoPath + "\n";
 
     if (!config.EnabledPlugins.empty())
     {
@@ -58,6 +64,12 @@ bool ProjectSerializer::Deserialize(const TEString &filepath)
                                              config.ScriptModulePath = line.Mid(18).Trim();
                                          else if (line.StartsWith("ThumbnailPath: "))
                                              config.ThumbnailPath = line.Mid(15).Trim();
+                                         else if (line.StartsWith("IconPath: "))
+                                             config.IconPath = line.Mid(10).Trim();
+                                         else if (line.StartsWith("SplashImagePath: "))
+                                             config.SplashImagePath = line.Mid(17).Trim();
+                                         else if (line.StartsWith("SplashVideoPath: "))
+                                             config.SplashVideoPath = line.Mid(17).Trim();
                                          else if (line.StartsWith("Plugins: "))
                                          {
                                              TEString pluginsList = line.Mid(9).Trim();

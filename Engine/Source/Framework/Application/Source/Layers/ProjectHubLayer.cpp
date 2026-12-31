@@ -9,7 +9,11 @@
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "TimeGUI.hpp"
+#include "TimeGUIScopes.hpp"
+#include "TimeGUIToolkit.hpp"
 #include "EditorUtils.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
+#include "Editor/ECS/UICaptureSystem.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "Texture.hpp"
 
@@ -17,18 +21,34 @@
 
 static void DrawUI_Title(const TEString &text, const TEVector4 &color = TEVector4(1, 1, 1, 1))
 {
-    TimeGUI::PushFont(TimeGUI::GetDefaultFont()); // Assuming default font for now, ideally use a Large Font
-    TimeGUI::TextColored(color, text);
-    TimeGUI::PopFont();
+    TimeGUI::TextColored(TEColor(color.x, color.y, color.z, color.w), text);
 }
 
-ProjectHubLayer::ProjectHubLayer() : Layer("ProjectHubLayer")
+ProjectHubLayer::ProjectHubLayer()
 {
     // Default path to where new projects will be created
     m_NewProjectPath = PlatformUtils::GetEngineRootDirectory() / "Projects";
 }
 
 ProjectHubLayer::~ProjectHubLayer() {}
+
+AppScreenComponent ProjectHubLayer::BuildScreen(TERef<ProjectHubLayer> self)
+{
+    if (!self)
+        self = CreateRef<ProjectHubLayer>();
+
+    AppScreenComponent screen;
+    screen.Id = "ProjectHubLayer";
+    screen.Priority = 10;
+    screen.OnAttachFn = [self]() { self->OnAttach(); };
+    screen.OnDetachFn = [self]() { self->OnDetach(); };
+    screen.OnUpdateFn = [self](Timestep ts) { self->OnUpdate(ts); };
+    screen.OnTimeGUIRenderFn = [self]() { self->OnTimeGUIRender(); };
+    screen.OnEventFn = [self](Event &e) { self->OnEvent(e); };
+    return screen;
+}
+
+TE_REGISTER_APP_SCREEN(ProjectHubLayer, "ProjectHubLayer", []() { return ProjectHubLayer::BuildScreen(); })
 
 // Helper to find projects in a directory
 static TEArray<TEString> ScanForProjects(const TEString &directory)
@@ -46,20 +66,97 @@ void ProjectHubLayer::OnAttach()
     LoadRecentProjects();
     ScanTemplates();
 
-    // Load Branding
+    // Load Branding from engine root (no hardcoded absolute drive paths)
+    const TEString engineRoot = PlatformUtils::GetEngineRootDirectory();
     if (TEFileSystem::Exists("Resources/Branding/TimeEngineIcon.png"))
         m_LogoIcon = CreateRef<Texture>("Resources/Branding/TimeEngineIcon.png");
-    else if (TEFileSystem::Exists("e:/TimeEngine/Resources/Branding/TimeEngineIcon.png"))
-        m_LogoIcon = CreateRef<Texture>("e:/TimeEngine/Resources/Branding/TimeEngineIcon.png");
+    else if (!engineRoot.IsEmpty() && TEFileSystem::Exists(engineRoot / "Resources/Branding/TimeEngineIcon.png"))
+        m_LogoIcon = CreateRef<Texture>(engineRoot / "Resources/Branding/TimeEngineIcon.png");
 
-    // Use custom project thumbnail if available, or fallback to SceneIcon
+    // Default project icon
     if (TEFileSystem::Exists("Resources/Editor/Icons/Assets/Core/SceneIcon.png"))
         m_ProjectIcon = CreateRef<Texture>("Resources/Editor/Icons/Assets/Core/SceneIcon.png");
-    else if (TEFileSystem::Exists("e:/TimeEngine/Resources/Editor/Icons/Assets/Core/SceneIcon.png"))
-        m_ProjectIcon = CreateRef<Texture>("e:/TimeEngine/Resources/Editor/Icons/Assets/Core/SceneIcon.png");
+    else if (!engineRoot.IsEmpty() &&
+             TEFileSystem::Exists(engineRoot / "Resources/Editor/Icons/Assets/Core/SceneIcon.png"))
+        m_ProjectIcon = CreateRef<Texture>(engineRoot / "Resources/Editor/Icons/Assets/Core/SceneIcon.png");
+
+    UICaptureTargetDesc hubTarget;
+    hubTarget.TargetId = "screen/ProjectHub";
+    hubTarget.Category = EUICaptureCategory::Screen;
+    hubTarget.Description = "Project Hub launcher screen";
+    hubTarget.EnumerateSubStatesFn = []() -> TEArray<TEString>
+    {
+        TEArray<TEString> views;
+        views.Add("RecentProjects");
+        views.Add("CreateNewProject");
+        return views;
+    };
+    hubTarget.PrepareFn = [this](const TEString &subState) -> bool
+    {
+        if (subState.Equals("CreateNewProject", ESearchCase::IgnoreCase) ||
+            subState.Equals("CreateNew", ESearchCase::IgnoreCase))
+            m_CurrentView = HubView::CreateNew;
+        else
+            m_CurrentView = HubView::RecentProjects;
+        return true;
+    };
+    hubTarget.RestoreFn = [this]() { m_CurrentView = HubView::RecentProjects; };
+    EditorWorld::RegisterCaptureTarget(hubTarget);
 }
 
-void ProjectHubLayer::OnDetach() {}
+void ProjectHubLayer::OnDetach()
+{
+    EditorWorld::UnregisterCaptureTarget("screen/ProjectHub");
+    m_PreviewTextureCache.Clear();
+    m_MissingPreviewPaths.Clear();
+    m_LogoIcon.Reset();
+    m_ProjectIcon.Reset();
+}
+
+TERef<Texture> ProjectHubLayer::GetOrLoadPreviewTexture(const TEString &teprojPath, const TEString &projectDir,
+                                                        const TEString &preferredRelPath,
+                                                        const TEString &fallbackRelPath)
+{
+    TEString cacheKey = teprojPath.IsEmpty() ? (projectDir + "|" + preferredRelPath) : teprojPath;
+    if (auto *cached = m_PreviewTextureCache.Find(cacheKey))
+        return *cached;
+    if (m_MissingPreviewPaths.Contains(cacheKey))
+        return nullptr;
+
+    auto resolveCandidate = [&](const TEString &raw) -> TEString
+    {
+        if (raw.IsEmpty())
+            return "";
+        if (raw.IsAbsolute() && TEFileSystem::Exists(raw))
+            return raw;
+        if (!projectDir.IsEmpty())
+        {
+            const TEString joined = projectDir / raw;
+            if (TEFileSystem::Exists(joined))
+                return joined;
+        }
+        return "";
+    };
+
+    TEString resolved = resolveCandidate(preferredRelPath);
+    if (resolved.IsEmpty())
+        resolved = resolveCandidate(fallbackRelPath);
+
+    if (resolved.IsEmpty())
+    {
+        m_MissingPreviewPaths.Add(cacheKey);
+        return nullptr;
+    }
+
+    TERef<Texture> tex = CreateRef<Texture>(resolved);
+    if (!tex || tex->GetRendererID() == 0)
+    {
+        m_MissingPreviewPaths.Add(cacheKey);
+        return nullptr;
+    }
+    m_PreviewTextureCache[cacheKey] = tex;
+    return tex;
+}
 
 void ProjectHubLayer::OnUpdate(Timestep ts) { (void)ts; }
 
@@ -67,285 +164,239 @@ void ProjectHubLayer::OnEvent(Event &event) {}
 
 void ProjectHubLayer::OnTimeGUIRender()
 {
-    // Fullscreen dockspace-like window for the Hub
-    TimeGUIViewport viewport = TimeGUI::GetMainViewport();
-    TimeGUI::SetNextWindowPos(viewport.Pos);
-    TimeGUI::SetNextWindowSize(viewport.Size);
-    TimeGUI::SetNextWindowViewport(viewport.ID);
-
-    TimeGUIWindowFlags window_flags = TimeGUIWindowFlags_NoDocking | TimeGUIWindowFlags_NoTitleBar |
-                                      TimeGUIWindowFlags_NoCollapse | TimeGUIWindowFlags_NoResize |
-                                      TimeGUIWindowFlags_NoMove;
-
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowRounding, 0.0f);
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowBorderSize, 0.0f);
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowPadding, TEVector2(0.0f, 0.0f));
-
-    TimeGUI::Begin("ProjectHubDockSpace", nullptr, window_flags);
-
-    TimeGUI::PopStyleVar(3);
-
-    // --- Layout Splitting ---
-    // Left Sidebar (240px) | Main Content (Rest)
-    const float sidebarWidth = 240.0f;
-
-    // --- Left Sidebar ---
-    TimeGUI::PushStyleColor(TimeGUICol_ChildBg, TEVector4(0.10f, 0.105f, 0.12f, 1.0f));
-    TimeGUI::BeginChild("Sidebar", TEVector2(sidebarWidth, 0), false);
-
-    TimeGUI::Spacing();
-    TimeGUI::Spacing();
-    TimeGUI::Indent(18.0f);
-
-    if (m_LogoIcon && m_LogoIcon->GetRendererID() != 0)
+    const TEVector2 displaySize = TimeGUI::GetDisplaySize();
+    WindowConfig wcfg;
+    wcfg.Pos = TEVector2(0.0f, 0.0f);
+    wcfg.Size = displaySize;
+    wcfg.NoTitleBar = true;
+    wcfg.Collapsible = false;
+    wcfg.Dockable = false;
+    if (ScopedWindow win{"ProjectHubDockSpace", wcfg})
     {
-        TimeGUI::Image((TimeGUITextureID)(uint64_t)m_LogoIcon->GetRendererID(), TEVector2(48, 48));
-        TimeGUI::SameLine(0, 12.0f);
-    }
+        const UITheme theme = TimeGUI::GetTheme();
+        const float sidebarWidth = 240.0f;
 
-    TimeGUI::TextColored(TEVector4(0.95f, 0.96f, 0.98f, 1.0f), "TIME ENGINE");
-
-    TimeGUI::Unindent(18.0f);
-    TimeGUI::Spacing();
-    TimeGUI::Spacing();
-    TimeGUI::Separator();
-    TimeGUI::Spacing();
-    TimeGUI::Spacing();
-
-    float btnHeight = 42.0f;
-
-    // Navigation Buttons
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_FramePadding, TEVector2(16, 12));
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_FrameRounding, 6.0f);
-
-    auto drawNavButton = [&](const TEString &label, HubView view)
-    {
-        bool active = m_CurrentView == view;
-        float availW = TimeGUI::GetContentRegionAvail().x;
-        float btnW = Max(120.0f, availW - 20.0f);
-        TimeGUI::SetCursorPosX(TimeGUI::GetCursorPosX() + 10.0f);
-        TEVector2 btnPos = TimeGUI::GetCursorScreenPos();
-
-        if (active)
+        if (ScopedRow rootRow{0.0f})
         {
-            TimeGUI::PushStyleColor(TimeGUICol_Button, TEVector4(0.18f, 0.20f, 0.26f, 0.95f));
-            TimeGUI::PushStyleColor(TimeGUICol_ButtonHovered, TEVector4(0.22f, 0.26f, 0.34f, 1.0f));
-            TimeGUI::PushStyleColor(TimeGUICol_ButtonActive, TEVector4(0.16f, 0.18f, 0.24f, 1.0f));
-            TimeGUI::PushStyleColor(TimeGUICol_Text, TEVector4(1.0f, 1.0f, 1.0f, 1.0f));
-            TimeGUI::PushStyleVar(TimeGUIStyleVar_FrameBorderSize, 1.0f);
-
-            if (TimeGUI::Button(label, TEVector2(btnW, btnHeight)))
-                m_CurrentView = view;
-
-            // Draw left Chrono Cyan accent bar for active navigation item
-            auto dl = TimeGUI::GetWindowDrawList();
-            dl.AddRectFilled(TEVector2(btnPos.x, btnPos.y + 4.0f),
-                             TEVector2(btnPos.x + 3.0f, btnPos.y + btnHeight - 4.0f), 0xFFFEBE38, 2.0f);
-
-            TimeGUI::PopStyleVar();
-            TimeGUI::PopStyleColor(4);
-        }
-        else
-        {
-            TEString invisId = "##Nav_" + label;
-            if (TimeGUI::InvisibleButton(invisId, TEVector2(btnW, btnHeight)))
-                m_CurrentView = view;
-
-            bool hovered = TimeGUI::IsItemHovered();
-            auto dl = TimeGUI::GetWindowDrawList();
-            if (hovered)
+            if (ScopedPanel sidebar{"Sidebar", TEVector2(sidebarWidth, displaySize.y), true})
             {
-                dl.AddRectFilled(btnPos, TEVector2(btnPos.x + btnW, btnPos.y + btnHeight),
-                                 TIMEGUI_COL32(36, 40, 52, 160), 6.0f);
+                TimeGUI::Spacing(12.0f);
+                if (ScopedRow brandRow{12.0f})
+                {
+                    if (m_LogoIcon && m_LogoIcon->GetRendererID() != 0)
+                        TimeGUI::Image(static_cast<TimeGUITextureID>(m_LogoIcon->GetRendererID()),
+                                       TEVector2(48.0f, 48.0f));
+                    TimeGUI::TextColored(theme.TextPrimary, "TIME ENGINE");
+                }
+
+                TimeGUI::Separator();
+                TimeGUI::Spacing(16.0f);
+
+                const float btnHeight = 42.0f;
+                auto drawNavButton = [&](const TEString &label, HubView view)
+                {
+                    const bool active = (m_CurrentView == view);
+                    ButtonConfig navCfg;
+                    navCfg.Width = UIDimension::Px(sidebarWidth - 24.0f);
+                    navCfg.Height = UIDimension::Px(btnHeight);
+                    navCfg.Primary = active;
+                    if (TimeGUI::Button(label, navCfg))
+                        m_CurrentView = view;
+
+                    if (active)
+                    {
+                        const TEVector4 r = TimeGUI::GetItemRect();
+                        TimeGUI::GetDrawList().AddRectFilled(TEVector2(r.x, r.y + 4.0f),
+                                                             TEVector2(r.x + 3.0f, r.y + btnHeight - 4.0f),
+                                                             theme.Accent, 2.0f);
+                    }
+                };
+
+                drawNavButton("Recent Projects", HubView::RecentProjects);
+                TimeGUI::Spacing(4.0f);
+                drawNavButton("Create New Project", HubView::CreateNew);
             }
-            TEVector2 textSz = TimeGUI::CalcTextSize(label);
-            TEVector2 textPos(btnPos.x + 14.0f, btnPos.y + (btnHeight - textSz.y) * 0.5f);
-            dl.AddText(textPos, hovered ? TIMEGUI_COL32(235, 240, 248, 255) : TIMEGUI_COL32(175, 182, 196, 255), label);
+
+            if (ScopedPanel mainContent{"MainContent", TEVector2(Max(200.0f, displaySize.x - sidebarWidth), displaySize.y),
+                                        false})
+            {
+                if (m_CurrentView == HubView::RecentProjects)
+                    UI_DrawProjectsList();
+                else if (m_CurrentView == HubView::CreateNew)
+                    UI_DrawCreateProjectView();
+            }
         }
-    };
-
-    drawNavButton("Recent Projects", HubView::RecentProjects);
-    TimeGUI::Spacing();
-    drawNavButton("Create New Project", HubView::CreateNew);
-
-    TimeGUI::PopStyleVar(2);
-
-    TimeGUI::EndChild();
-    TimeGUI::PopStyleColor();
-
-    TimeGUI::SameLine(0.0f, 0.0f);
-
-    // --- Main Content Area ---
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowPadding, TEVector2(24.0f, 24.0f));
-    TimeGUI::PushStyleColor(TimeGUICol_ChildBg, TEVector4(0.12f, 0.125f, 0.14f, 1.0f));
-    TimeGUI::BeginChild("MainContent", TEVector2(0, 0), false);
-    TimeGUI::Dummy(TEVector2(0.0f, 14.0f));
-    TimeGUI::Indent(24.0f);
-
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_ItemSpacing, TEVector2(12, 16));
-
-    if (m_CurrentView == HubView::RecentProjects)
-    {
-        UI_DrawProjectsList();
-    }
-    else if (m_CurrentView == HubView::CreateNew)
-    {
-        UI_DrawCreateProjectView();
     }
 
-    TimeGUI::PopStyleVar();
-    TimeGUI::EndChild();
-    TimeGUI::PopStyleColor();
-    TimeGUI::PopStyleVar();
+    UICaptureSystem::TickDriver(false);
 
-    TimeGUI::End(); // Root
-
-    if (!m_ProjectToOpen.empty())
+    if (!m_ProjectToOpen.IsEmpty())
     {
         OpenProject(m_ProjectToOpen);
-        m_ProjectToOpen = "";
+        m_ProjectToOpen.Clear();
     }
 }
 
 void ProjectHubLayer::UI_DrawProjectsList()
 {
     static TEString s_SearchFilter = "";
+    const UITheme theme = TimeGUI::GetTheme();
 
-    // Header Title and Action Bar
-    TimeGUI::TextColored(TEVector4(0.96f, 0.97f, 1.0f, 1.0f), "Recent Projects");
-    TimeGUI::SameLine();
-    TimeGUI::TextDisabled("(%zu)", m_RecentProjects.Size());
-
-    TimeGUI::SameLine(0, 24.0f);
-    TimeGUI::SetNextItemWidth(220.0f);
-    TimeGUI::InputTextWithHint("##HubSearch", "Filter projects...", s_SearchFilter);
-
-    TimeGUI::SameLine(0, 16.0f);
-    bool browseClicked = EditorUtils::PrimaryButton("    Browse Directory...", TEVector2(170.0f, 26.0f));
+    if (ScopedRow headerRow{12.0f, 30.0f, UIAlign::Center})
     {
-        TEVector2 bMin = TimeGUI::GetItemRectMin();
-        TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-        UIIconAtlas::Get().DrawIcon(dl, "Assets/Core/FolderIcon", TEVector2(bMin.x + 8.0f, bMin.y + 5.0f),
-                                    TEVector2(bMin.x + 24.0f, bMin.y + 21.0f));
-    }
-    if (browseClicked)
-    {
-        TEString folder = PlatformUtils::OpenFolder("");
-        if (!folder.empty())
+        TimeGUI::TextColored(theme.TextPrimary, "Recent Projects");
+        TimeGUI::TextMuted("(" + TEString::FromUInt64(m_RecentProjects.Size()) + ")");
+        TimeGUIToolkit::SearchBox("HubSearch", s_SearchFilter, "Filter projects...", 280.0f);
+
+        bool browseClicked = EditorUtils::PrimaryButton("    Browse Directory...", TEVector2(170.0f, 26.0f));
         {
-            auto projects = ScanForProjects(folder);
-            for (const auto &p : projects)
-            {
-                if (!m_RecentProjects.Contains(p))
-                {
-                    m_RecentProjects.Add(p);
-                }
-            }
-            SaveRecentProjects();
+            const TEVector4 bRect = TimeGUI::GetItemRect();
+            const TimeGUIDrawList dl = TimeGUI::GetDrawList();
+            UIIconAtlas::Get().DrawIcon(dl, "Assets/Core/FolderIcon", TEVector2(bRect.x + 8.0f, bRect.y + 5.0f),
+                                        TEVector2(bRect.x + 24.0f, bRect.y + 21.0f));
         }
-    }
+        if (browseClicked)
+        {
+            TEString folder = PlatformUtils::OpenFolder("");
+            if (!folder.IsEmpty())
+            {
+                auto projects = ScanForProjects(folder);
+                for (const auto &p : projects)
+                {
+                    if (!m_RecentProjects.Contains(p))
+                        m_RecentProjects.Add(p);
+                }
+                SaveRecentProjects();
+            }
+        }
 
-    TimeGUI::SameLine(0, 10.0f);
-    if (EditorUtils::SuccessButton("+ New Project", TEVector2(130.0f, 26.0f)))
-    {
-        m_CurrentView = HubView::CreateNew;
+        if (EditorUtils::SuccessIconButton("New Project", "UI/AddIcon", TEVector2(130.0f, 26.0f)))
+            m_CurrentView = HubView::CreateNew;
     }
 
     TimeGUI::Separator();
-    TimeGUI::Spacing();
+    TimeGUI::Spacing(12.0f);
 
-    if (m_RecentProjects.empty())
+    if (m_RecentProjects.IsEmpty())
     {
-        TimeGUI::TextDisabled(
-            "No recent projects found. Click '+ New Project' or 'Browse Directory...' to get started.");
+        TimeGUI::TextMuted(
+            "No recent projects found. Click 'New Project' or 'Browse Directory...' to get started.");
     }
     else
     {
-        float cardWidth = 320.0f;
-        float cardHeight = 96.0f;
-        float padding = 16.0f;
-
-        float panelWidth = TimeGUI::GetContentRegionAvail().x;
-        float currentX = 0.0f;
+        const float cardWidth = 248.0f;
+        const float cardHeight = 166.0f;
+        const float thumbH = 104.0f;
+        const float padding = 14.0f;
+        const float panelWidth = Max(cardWidth, TimeGUI::GetAvailableRegion().x);
+        const int cols = Max(1, static_cast<int>((panelWidth + padding) / (cardWidth + padding)));
 
         TEString filterLower = s_SearchFilter.ToLower();
+        int col = 0;
 
         for (const auto &path : m_RecentProjects)
         {
             TEString filename = path.GetStem();
-            if (!filterLower.empty() && !filename.ToLower().Contains(filterLower) &&
+            if (!filterLower.IsEmpty() && !filename.ToLower().Contains(filterLower) &&
                 !path.ToLower().Contains(filterLower))
                 continue;
 
-            if (currentX + cardWidth > panelWidth && currentX > 0.0f)
-            {
-                currentX = 0.0f;
-            }
-            else if (currentX > 0.0f)
-            {
-                TimeGUI::SameLine(0, padding);
-            }
+            if (col == 0)
+                TimeGUI::BeginRow(padding);
 
-            bool hovered = false;
-            TEVector2 pos = TimeGUI::GetCursorScreenPos();
-            TEVector2 size(cardWidth, cardHeight);
+            // Read branding paths (ThumbnailPath / IconPath) without activating the project
+            TERef<Project> tempProj = CreateRef<Project>();
+            ProjectSerializer projSer(tempProj);
+            projSer.Deserialize(path);
+            const TEString projectDir = path.GetParentPath();
+            TERef<Texture> previewTex = GetOrLoadPreviewTexture(
+                path, projectDir, tempProj->GetConfig().ThumbnailPath, tempProj->GetConfig().IconPath);
 
-            if (TimeGUI::BeginProjectCard(path, size, hovered))
-            {
+            const bool cardClicked = TimeGUI::InvisibleButton("##ProjectCard_" + path, TEVector2(cardWidth, cardHeight));
+            const bool hovered = TimeGUI::IsItemHovered();
+            const TEVector4 cardRect = TimeGUI::GetItemRect();
+            const TEVector2 pos(cardRect.x, cardRect.y);
+            const TEVector2 size(cardWidth, cardHeight);
+            const TimeGUIDrawList drawList = TimeGUI::GetDrawList();
+
+            const float expSize = 24.0f;
+            const UIRect expRect{pos.x + size.x - expSize - 8.0f, pos.y + size.y - expSize - 10.0f, expSize, expSize};
+            const TEVector2 mp = TimeGUI::GetMousePos();
+            const bool inputAllowed = TimeGUI::IsCurrentWindowInputAllowed();
+            const bool expHovered = inputAllowed && expRect.Contains(mp);
+            const bool expClicked = expHovered && TimeGUI::IsMouseClicked(0);
+
+            if (expClicked)
+                PlatformUtils::RevealInExplorer(path);
+            else if (cardClicked && !expHovered)
                 m_ProjectToOpen = path;
-            }
 
-            // Clip all drawings strictly to the card's rounded boundary
-            auto drawList = TimeGUI::GetWindowDrawList();
-            drawList.PushClipRect(pos, TEVector2(pos.x + size.x - 4.0f, pos.y + size.y - 2.0f), true);
+            if (expHovered)
+                TimeGUI::SetTooltip("Show in Explorer\n" + path);
+            else if (hovered)
+                TimeGUI::SetTooltip(path);
 
-            // Icon background backing
-            TEVector2 iconSize(44, 44);
-            TEVector2 iconPos(pos.x + 12.0f, pos.y + 12.0f);
-
-            drawList.AddRectFilled(iconPos, TEVector2(iconPos.x + iconSize.x, iconPos.y + iconSize.y),
-                                   TimeGUI::GetColorU32(TEColor(0.09f, 0.11f, 0.14f, 1.0f)), 6.0f);
-            drawList.AddRect(iconPos, TEVector2(iconPos.x + iconSize.x, iconPos.y + iconSize.y),
-                             TimeGUI::GetColorU32(TEColor(0.19f, 0.21f, 0.27f, 0.78f)), 6.0f);
-
-            if (m_ProjectIcon && m_ProjectIcon->GetRendererID() != 0)
             {
-                drawList.AddImage((TimeGUITextureID)(uint64_t)m_ProjectIcon->GetRendererID(),
-                                  TEVector2(iconPos.x + 2, iconPos.y + 2),
-                                  TEVector2(iconPos.x + iconSize.x - 2, iconPos.y + iconSize.y - 2));
+                ScopedClip clip(pos, TEVector2(pos.x + size.x - 2.0f, pos.y + size.y - 2.0f));
+                drawList.AddRectFilled(pos, pos + size, hovered ? theme.WidgetHover : theme.WidgetBase, 8.0f);
+                drawList.AddRect(pos, pos + size, hovered ? theme.Accent : theme.Border, 8.0f, 1.0f);
+
+                // Thumbnail banner area
+                const TEVector2 thumbMin(pos.x + 1.0f, pos.y + 1.0f);
+                const TEVector2 thumbMax(pos.x + size.x - 1.0f, pos.y + thumbH);
+                drawList.AddRectFilled(thumbMin, thumbMax, theme.PanelBg, 7.0f);
+                if (previewTex && previewTex->GetRendererID() != 0)
+                {
+                    drawList.AddImage(static_cast<TimeGUITextureID>(previewTex->GetRendererID()),
+                                      TEVector2(thumbMin.x + 2.0f, thumbMin.y + 2.0f),
+                                      TEVector2(thumbMax.x - 2.0f, thumbMax.y - 2.0f));
+                }
+                else if (m_ProjectIcon && m_ProjectIcon->GetRendererID() != 0)
+                {
+                    const float iconSz = 46.0f;
+                    const float ix = pos.x + (size.x - iconSz) * 0.5f;
+                    const float iy = pos.y + (thumbH - iconSz) * 0.5f;
+                    drawList.AddImage(static_cast<TimeGUITextureID>(m_ProjectIcon->GetRendererID()),
+                                      TEVector2(ix, iy), TEVector2(ix + iconSz, iy + iconSz));
+                }
+                else
+                {
+                    const float iconSz = 40.0f;
+                    const float ix = pos.x + (size.x - iconSz) * 0.5f;
+                    const float iy = pos.y + (thumbH - iconSz) * 0.5f;
+                    UIIconAtlas::Get().DrawIcon(drawList, "Assets/Core/SceneIcon", TEVector2(ix, iy),
+                                                TEVector2(ix + iconSz, iy + iconSz));
+                }
+
+                TEString dirPath = projectDir;
+                if (dirPath.Length() > 26)
+                    dirPath = "..." + dirPath.Substr(dirPath.Length() - 23);
+
+                const float textX = pos.x + 12.0f;
+                {
+                    ScopedClip textClip(TEVector2(textX, pos.y + thumbH), TEVector2(expRect.X - 6.0f, pos.y + size.y));
+                    drawList.AddText(TEVector2(textX, pos.y + thumbH + 10.0f), filename, theme.TextPrimary);
+                    drawList.AddText(TEVector2(textX, pos.y + thumbH + 30.0f), dirPath, theme.TextMuted, 12.0f);
+                }
+
+                const TEVector2 expMin(expRect.X, expRect.Y);
+                const TEVector2 expMax(expRect.X + expRect.W, expRect.Y + expRect.H);
+                drawList.AddRectFilled(expMin, expMax, expHovered ? theme.WidgetActive : theme.PanelBg, 6.0f);
+                drawList.AddRect(expMin, expMax, expHovered ? theme.Accent : theme.Border, 6.0f, 1.0f);
+                UIIconAtlas::Get().DrawIcon(drawList, "Assets/Core/FolderIcon",
+                                            TEVector2(expMin.x + 4.0f, expMin.y + 4.0f),
+                                            TEVector2(expMax.x - 4.0f, expMax.y - 4.0f));
             }
-            else
+
+            col++;
+            if (col >= cols)
             {
-                UIIconAtlas::Get().DrawIcon(drawList, "Assets/Core/SceneIcon", TEVector2(iconPos.x + 6, iconPos.y + 6),
-                                            TEVector2(iconPos.x + iconSize.x - 6, iconPos.y + iconSize.y - 6));
+                TimeGUI::EndRow();
+                col = 0;
             }
-
-            // Text inside card with clean ellipsis formatting
-            TEString dirPath = path.GetParentPath();
-            if (dirPath.Length() > 24)
-                dirPath = "..." + dirPath.Substr(dirPath.Length() - 21);
-
-            float textX = pos.x + 66.0f;
-            drawList.AddText(TEVector2(textX, pos.y + 12.0f),
-                             TimeGUI::GetColorU32(TEVector4(0.95f, 0.96f, 0.98f, 1.0f)), filename.c_str());
-
-            drawList.AddText(TEVector2(textX, pos.y + 34.0f),
-                             TimeGUI::GetColorU32(TEVector4(0.55f, 0.58f, 0.65f, 1.0f)), dirPath.c_str());
-
-            // Badge at bottom of card
-            TEVector2 badgePos(textX, pos.y + 58.0f);
-            TEVector2 badgeSize(96.0f, 20.0f);
-            drawList.AddRectFilled(badgePos, TEVector2(badgePos.x + badgeSize.x, badgePos.y + badgeSize.y),
-                                   TimeGUI::GetColorU32(TEColor(0.12f, 0.16f, 0.20f, 0.86f)), 4.0f);
-            drawList.AddText(TEVector2(badgePos.x + 8.0f, badgePos.y + 3.0f),
-                             TimeGUI::GetColorU32(TEColor(0.47f, 0.63f, 0.82f, 1.0f)), "TimeEngine 2D");
-
-            drawList.PopClipRect();
-
-            TimeGUI::EndProjectCard();
-
-            currentX += cardWidth + padding;
         }
+        if (col > 0)
+            TimeGUI::EndRow();
     }
 }
 
@@ -387,12 +438,196 @@ static bool CopyDirectoryRecursive(const TEString &source, const TEString &desti
     return true;
 }
 
+bool ProjectHubLayer::ParseTemplateInfoFile(const TEString &teinfoPath, ProjectTemplateInfo &outInfo)
+{
+    if (teinfoPath.IsEmpty() || !TEFileSystem::Exists(teinfoPath))
+        return false;
+
+    bool parsedAny = false;
+    TEFileSystem::ForEachLine(
+        teinfoPath,
+        [&](const TEString &line)
+        {
+            const TEString trimmed = line.Trim();
+            if (trimmed.IsEmpty() || trimmed.StartsWith("#"))
+                return true;
+            const int32 colon = trimmed.Find(":");
+            if (colon <= 0)
+                return true;
+            const TEString key = trimmed.Left(static_cast<size_t>(colon)).Trim();
+            const TEString val = trimmed.Mid(static_cast<size_t>(colon + 1)).Trim();
+            parsedAny = true;
+
+            if (key == "FormatVersion")
+                outInfo.FormatVersion = val.ToInt();
+            else if (key == "Name")
+                outInfo.Name = val;
+            else if (key == "Description")
+                outInfo.Description = val;
+            else if (key == "Category")
+                outInfo.Category = val;
+            else if (key == "DefaultScriptMode")
+                outInfo.DefaultScriptMode = val;
+            else if (key == "SupportedScriptModes")
+            {
+                outInfo.SupportedScriptModes.Clear();
+                for (const auto &tok : val.Split(','))
+                {
+                    const TEString mode = tok.Trim();
+                    if (!mode.IsEmpty() && !outInfo.SupportedScriptModes.Contains(mode))
+                        outInfo.SupportedScriptModes.Add(mode);
+                }
+            }
+            else if (key == "IsMultiplayer")
+                outInfo.IsMultiplayer = val.Equals("true", ESearchCase::IgnoreCase) || val == "1";
+            else if (key == "MultiplayerAuthority")
+            {
+                if (val.Equals("DedicatedServer", ESearchCase::IgnoreCase))
+                    outInfo.MultiplayerAuthority = "DedicatedServer";
+                else
+                    outInfo.MultiplayerAuthority = "ListenServer";
+            }
+            else if (key == "Variant")
+            {
+                TEArray<TEString> parts = val.Split('|');
+                if (parts.Num() >= 3)
+                {
+                    TemplateVariant v;
+                    v.ScriptMode = parts[0].Trim();
+                    const TEString mpStr = parts[1].Trim();
+                    v.IsMultiplayer = mpStr.Equals("true", ESearchCase::IgnoreCase) || mpStr == "1";
+                    v.RelativePath = parts[2].Trim();
+                    if (!v.ScriptMode.IsEmpty() && !v.RelativePath.IsEmpty() && !v.RelativePath.Contains(".."))
+                        outInfo.Variants.Add(v);
+                }
+            }
+            return true;
+        });
+    return parsedAny;
+}
+
+void ProjectHubLayer::ApplySelectedTemplateDefaults()
+{
+    if (m_SelectedTemplateIndex > 0 && static_cast<size_t>(m_SelectedTemplateIndex - 1) < m_DiscoveredTemplates.Num())
+    {
+        const auto &tpl = m_DiscoveredTemplates[static_cast<size_t>(m_SelectedTemplateIndex - 1)];
+        m_NewProjectMultiplayer = tpl.SupportsMultiplayer ? tpl.IsMultiplayer : false;
+        if (!tpl.DefaultScriptMode.IsEmpty() && tpl.SupportedScriptModes.Contains(tpl.DefaultScriptMode))
+            m_SelectedScriptMode = tpl.DefaultScriptMode;
+        else if (!tpl.Variants.IsEmpty())
+            m_SelectedScriptMode = tpl.Variants[0].ScriptMode;
+        else
+            m_SelectedScriptMode = "TScript";
+        m_NewProjectAuthority = tpl.MultiplayerAuthority.Equals("DedicatedServer", ESearchCase::IgnoreCase) ? 1 : 0;
+    }
+    else
+    {
+        m_SelectedScriptMode = "TScript";
+        m_NewProjectMultiplayer = false;
+        m_NewProjectAuthority = 0;
+    }
+}
+
+void ProjectHubLayer::ScanTemplateDirectory(const TEString &templateRoot, TEArray<ProjectTemplateInfo> &outTemplates)
+{
+    outTemplates.Clear();
+    if (templateRoot.IsEmpty() || !TEFileSystem::Exists(templateRoot) || !TEFileSystem::IsDirectory(templateRoot))
+        return;
+
+    auto subDirs = TEFileSystem::GetDirectories(templateRoot, false);
+    for (const auto &dir : subDirs)
+    {
+        const TEString teinfoPath = dir / "Template.teinfo";
+        if (!TEFileSystem::Exists(teinfoPath))
+            continue;
+
+        ProjectTemplateInfo info;
+        info.Path = dir;
+        info.FolderName = dir.GetFilename();
+        info.Name = info.FolderName;
+
+        if (!ParseTemplateInfoFile(teinfoPath, info))
+        {
+            TE_CORE_WARN("ProjectHub: Failed to parse Template.teinfo in '{0}'.", dir.c_str());
+            continue;
+        }
+
+        // Validate declared nested variant project folders strictly (zero flat/fallback guessing)
+        TEArray<TemplateVariant> validVariants;
+        for (size_t i = 0; i < info.Variants.Num(); ++i)
+        {
+            TemplateVariant v = info.Variants[i];
+            const TEString variantDir = dir / v.RelativePath;
+            if (!TEFileSystem::Exists(variantDir) || !TEFileSystem::IsDirectory(variantDir))
+            {
+                TE_CORE_WARN("ProjectHub: Template '{0}' declares missing variant folder '{1}'.",
+                             info.Name.c_str(), variantDir.c_str());
+                continue;
+            }
+            auto projFiles = TEFileSystem::GetFiles(variantDir, ".teproj", false);
+            if (projFiles.IsEmpty())
+            {
+                TE_CORE_WARN("ProjectHub: Template '{0}' variant '{1}' contains no .teproj file.",
+                             info.Name.c_str(), variantDir.c_str());
+                continue;
+            }
+            v.ResolvedPath = variantDir;
+            v.TeprojPath = projFiles[0];
+            validVariants.Add(v);
+        }
+
+        if (validVariants.IsEmpty())
+        {
+            TE_CORE_WARN("ProjectHub: Skipping template '{0}' (no valid nested Variant folders found).",
+                         dir.c_str());
+            continue;
+        }
+
+        info.Variants = validVariants;
+        info.SupportedScriptModes.Clear();
+        info.SupportsMultiplayer = false;
+        for (size_t i = 0; i < info.Variants.Num(); ++i)
+        {
+            const auto &v = info.Variants[i];
+            if (!info.SupportedScriptModes.Contains(v.ScriptMode))
+                info.SupportedScriptModes.Add(v.ScriptMode);
+            if (v.IsMultiplayer)
+                info.SupportsMultiplayer = true;
+        }
+
+        const TemplateVariant *defaultVar = info.FindVariant(info.DefaultScriptMode, info.IsMultiplayer);
+        if (!defaultVar)
+            defaultVar = &info.Variants[0];
+        info.DefaultVariantPath = defaultVar->ResolvedPath;
+
+        // Read .teproj from default nested variant strictly for project branding/start scene
+        TERef<Project> tempProj = CreateRef<Project>();
+        ProjectSerializer serializer(tempProj);
+        if (serializer.Deserialize(defaultVar->TeprojPath))
+        {
+            if (info.Name == info.FolderName && !tempProj->GetConfig().Name.IsEmpty())
+                info.Name = tempProj->GetConfig().Name;
+            info.StartScene = tempProj->GetConfig().StartScene;
+            info.ThumbnailPath = tempProj->GetConfig().ThumbnailPath;
+            info.IconPath = tempProj->GetConfig().IconPath;
+        }
+
+        outTemplates.Add(info);
+    }
+
+    outTemplates.Sort([](const ProjectTemplateInfo &a, const ProjectTemplateInfo &b) { return a.Name < b.Name; });
+}
+
 void ProjectHubLayer::ScanTemplates()
 {
     m_DiscoveredTemplates.Clear();
 
-    TEArray<TEString> searchPaths = {"Resources/Templates", "e:/TimeEngine/Resources/Templates",
-                                     TEFileSystem::GetCurrentWorkingDirectory() / "Resources" / "Templates"};
+    const TEString engineRoot = PlatformUtils::GetEngineRootDirectory();
+    TEArray<TEString> searchPaths;
+    searchPaths.Add("Resources/Templates");
+    if (!engineRoot.IsEmpty())
+        searchPaths.Add(engineRoot / "Resources" / "Templates");
+    searchPaths.Add(TEFileSystem::GetCurrentWorkingDirectory() / "Resources" / "Templates");
 
     TEString validTemplateRoot = "";
     for (const auto &root : searchPaths)
@@ -407,124 +642,213 @@ void ProjectHubLayer::ScanTemplates()
     if (validTemplateRoot.IsEmpty())
         return;
 
-    auto subDirs = TEFileSystem::GetDirectories(validTemplateRoot, false);
-    for (const auto &dir : subDirs)
-    {
-        auto projFiles = TEFileSystem::GetFiles(dir, ".teproj", false);
-        if (!projFiles.IsEmpty())
-        {
-            ProjectTemplateInfo info;
-            info.Path = dir;
-            info.FolderName = dir.GetFilename();
-            info.Name = info.FolderName;
-
-            // Load template metadata to extract friendly name and start scene without activating it
-            TERef<Project> tempProj = CreateRef<Project>();
-            ProjectSerializer serializer(tempProj);
-            if (serializer.Deserialize(projFiles[0]))
-            {
-                if (!tempProj->GetConfig().Name.IsEmpty())
-                    info.Name = tempProj->GetConfig().Name;
-                info.StartScene = tempProj->GetConfig().StartScene;
-            }
-
-            m_DiscoveredTemplates.Add(info);
-        }
-    }
+    ScanTemplateDirectory(validTemplateRoot, m_DiscoveredTemplates);
+    ApplySelectedTemplateDefaults();
 }
 
 void ProjectHubLayer::UI_DrawCreateProjectView()
 {
-    TimeGUI::Text("Create New Project");
+    const UITheme theme = TimeGUI::GetTheme();
+    TimeGUI::TextColored(theme.TextPrimary, "Create New Project");
     TimeGUI::Separator();
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(TEVector2(0.0f, 8.0f));
 
-    // -- Template Selection --
-    TimeGUI::Text("Choose Template");
-    TimeGUI::Spacing();
+    // -- Responsive Template Icon/Thumbnail Grid --
+    TimeGUI::TextMuted("Choose Template");
+    TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
 
-    // 0 = Empty Project
-    bool isEmpty = (m_SelectedTemplateIndex == 0);
-    if (TimeGUI::RadioButton("Empty Project (Blank Canvas)", isEmpty))
+    const float cardW = 200.0f;
+    const float cardH = 132.0f;
+    const float thumbH = 68.0f;
+    const float gap = 12.0f;
+    const float availW = Max(cardW, TimeGUI::GetAvailableRegion().x - 16.0f);
+    const int cols = Max(1, static_cast<int>((availW + gap) / (cardW + gap)));
+    const int totalCards = 1 + static_cast<int>(m_DiscoveredTemplates.Num());
+    const TimeGUIDrawList dl = TimeGUI::GetDrawList();
+
+    for (int idx = 0; idx < totalCards; idx += cols)
     {
-        m_SelectedTemplateIndex = 0;
-        if (m_NewProjectName.StartsWith("2D_") || m_NewProjectName.EndsWith("_Game"))
-            m_NewProjectName = "NewProject";
+        TimeGUI::BeginRow(gap, cardH, UIAlign::Start, UIRowFlags::Shrink);
+        for (int c = 0; c < cols && (idx + c) < totalCards; ++c)
+        {
+            const int cardIdx = idx + c;
+            const bool isEmpty = (cardIdx == 0);
+            const bool isSelected = (m_SelectedTemplateIndex == cardIdx);
+            const ProjectTemplateInfo *tpl = isEmpty ? nullptr : &m_DiscoveredTemplates[static_cast<size_t>(cardIdx - 1)];
+            const TEString title = isEmpty ? TEString("Empty Project") : tpl->Name;
+            const TEString category = isEmpty ? TEString("Blank") : tpl->Category;
+            const TEString desc = isEmpty ? TEString("Clean blank canvas with a single camera scene.") : tpl->Description;
+
+            const bool clicked = TimeGUI::InvisibleButton("##TplCard_" + TEString::FromInt(cardIdx),
+                                                          TEVector2(cardW, cardH));
+            const bool hovered = TimeGUI::IsItemHovered();
+            const TEVector4 rect = TimeGUI::GetItemRect();
+            const TEVector2 pMin(rect.x, rect.y);
+            const TEVector2 pMax(rect.x + cardW, rect.y + cardH);
+
+            if (clicked)
+            {
+                m_SelectedTemplateIndex = cardIdx;
+                m_NewProjectName = isEmpty ? TEString("NewProject") : (tpl->FolderName + "_Game");
+                ApplySelectedTemplateDefaults();
+            }
+
+            if (hovered)
+                TimeGUI::SetTooltip(title + " (" + category + ")\n" + desc);
+
+            ScopedClip clip(pMin, pMax);
+            dl.AddRectFilled(pMin, pMax, isSelected ? theme.WidgetActive : (hovered ? theme.WidgetHover : theme.WidgetBase),
+                             8.0f);
+            dl.AddRect(pMin, pMax, isSelected ? theme.Accent : (hovered ? theme.AccentHover : theme.Border), 8.0f,
+                       isSelected ? 1.8f : 1.0f);
+
+            // Thumbnail / icon slot
+            dl.AddRectFilled(TEVector2(pMin.x + 1.0f, pMin.y + 1.0f), TEVector2(pMax.x - 1.0f, pMin.y + thumbH),
+                             theme.PanelBg, 7.0f);
+            TERef<Texture> tplTex = nullptr;
+            if (tpl)
+                tplTex = GetOrLoadPreviewTexture(tpl->Path, tpl->DefaultVariantPath, tpl->ThumbnailPath, tpl->IconPath);
+            if (tplTex && tplTex->GetRendererID() != 0)
+            {
+                dl.AddImage(static_cast<TimeGUITextureID>(tplTex->GetRendererID()),
+                            TEVector2(pMin.x + 2.0f, pMin.y + 2.0f),
+                            TEVector2(pMax.x - 2.0f, pMin.y + thumbH - 2.0f));
+            }
+            else
+            {
+                const float iconSz = 34.0f;
+                const float ix = pMin.x + (cardW - iconSz) * 0.5f;
+                const float iy = pMin.y + (thumbH - iconSz) * 0.5f;
+                UIIconAtlas::Get().DrawIcon(dl, isEmpty ? "UI/AddIcon" : "Assets/Core/SceneIcon",
+                                            TEVector2(ix, iy), TEVector2(ix + iconSz, iy + iconSz));
+            }
+
+            const TEString shortDesc = (desc.Length() > 30) ? (desc.Left(28) + "..") : desc;
+            dl.AddText(TEVector2(pMin.x + 10.0f, pMin.y + thumbH + 8.0f), title,
+                       isSelected ? TEColor::White() : theme.TextPrimary, 13.0f);
+            dl.AddText(TEVector2(pMin.x + 10.0f, pMin.y + thumbH + 28.0f), category, theme.Accent, 11.0f);
+            dl.AddText(TEVector2(pMin.x + 10.0f, pMin.y + thumbH + 44.0f), shortDesc, theme.TextMuted, 11.0f);
+        }
+        TimeGUI::EndRow();
     }
 
-    // Dynamic discovered templates parsed directly from Resources/Templates/
-    for (size_t i = 0; i < m_DiscoveredTemplates.Num(); ++i)
-    {
-        const auto &tpl = m_DiscoveredTemplates[i];
-        bool isSelected = (m_SelectedTemplateIndex == (int)(i + 1));
+    TimeGUI::Spacer(TEVector2(0.0f, 8.0f));
+    TimeGUI::Separator();
+    TimeGUI::Spacer(TEVector2(0.0f, 8.0f));
 
-        TEString radioLabel = tpl.Name + " Template (" + tpl.FolderName + ")";
-        if (TimeGUI::RadioButton(radioLabel.c_str(), isSelected))
+    // -- Creation Options (Scripting Mode + Multiplayer checkbox + 2-option Authority) --
+    const TEArray<TEString> *modesPtr = nullptr;
+    TEArray<TEString> fallbackModes;
+    if (m_SelectedTemplateIndex > 0 && static_cast<size_t>(m_SelectedTemplateIndex - 1) < m_DiscoveredTemplates.Num())
+    {
+        modesPtr = &m_DiscoveredTemplates[static_cast<size_t>(m_SelectedTemplateIndex - 1)].SupportedScriptModes;
+    }
+    else
+    {
+        fallbackModes.Add("TScript");
+        fallbackModes.Add("Cpp");
+        fallbackModes.Add("Hybrid");
+        modesPtr = &fallbackModes;
+    }
+
+    TimeGUI::BeginRow(14.0f, 28.0f, UIAlign::Center, UIRowFlags::Shrink);
+    TimeGUI::TextMuted("Scripting:");
+    for (size_t i = 0; i < modesPtr->Num(); ++i)
+    {
+        const TEString &mode = (*modesPtr)[i];
+        const TEString label = (mode == "Cpp") ? TEString("C++") : mode;
+        const bool active = (m_SelectedScriptMode == mode);
+        ButtonConfig modeCfg;
+        modeCfg.Width = UIDimension::Fit();
+        modeCfg.Height = UIDimension::Px(24.0f);
+        modeCfg.Primary = active;
+        if (TimeGUI::Button(label + "##ScriptMode_" + mode, modeCfg))
+            m_SelectedScriptMode = mode;
+    }
+
+    const bool isTemplateSelected =
+        (m_SelectedTemplateIndex > 0 && static_cast<size_t>(m_SelectedTemplateIndex - 1) < m_DiscoveredTemplates.Num());
+    const ProjectTemplateInfo *activeTpl =
+        isTemplateSelected ? &m_DiscoveredTemplates[static_cast<size_t>(m_SelectedTemplateIndex - 1)] : nullptr;
+    const bool allowMultiplayer = !activeTpl || activeTpl->SupportsMultiplayer;
+    if (!allowMultiplayer)
+        m_NewProjectMultiplayer = false;
+
+    if (allowMultiplayer)
+    {
+        TimeGUI::Checkbox("Is Multiplayer", &m_NewProjectMultiplayer);
+    }
+    else
+    {
+        bool mpDisabled = false;
+        TimeGUI::Checkbox("Is Multiplayer", &mpDisabled);
+        if (TimeGUI::IsItemHovered())
+            TimeGUI::SetTooltip("No multiplayer Variant declared in Template.teinfo for this template.");
+    }
+    if (m_NewProjectMultiplayer)
+    {
+        const char *kAuthLabels[] = {"Listen Server", "Dedicated Server"};
+        if (TimeGUI::BeginCombo("Authority##NetAuth", kAuthLabels[m_NewProjectAuthority == 1 ? 1 : 0],
+                                UIDimension::Px(150.0f)))
         {
-            m_SelectedTemplateIndex = (int)(i + 1);
-            m_NewProjectName = tpl.FolderName + "_Game";
+            for (int a = 0; a < 2; ++a)
+            {
+                if (EditorUtils::SelectableArrowItem(kAuthLabels[a], m_NewProjectAuthority == a))
+                    m_NewProjectAuthority = a;
+            }
+            TimeGUI::EndCombo();
         }
     }
+    TimeGUI::EndRow();
 
-    TimeGUI::Spacing();
-    TimeGUI::Separator();
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(TEVector2(0.0f, 8.0f));
+    const float rowAvailW = Max(200.0f, TimeGUI::GetAvailableRegion().x - 16.0f);
+    const float fieldWithBtnW = Max(140.0f, rowAvailW - 44.0f);
 
-    // -- Project Details Form --
-
-    // Name
     TimeGUI::Text("Project Name");
-    TimeGUI::SetNextItemWidth(400.0f);
-    TimeGUI::InputText("##project_name", m_NewProjectName);
+    TimeGUI::InputText("##project_name", m_NewProjectName, UIDimension::Px(rowAvailW));
 
-    TimeGUI::Spacing();
-
-    // Location
     TimeGUI::Text("Location");
-    TimeGUI::SetNextItemWidth(400.0f);
-    TimeGUI::InputText("##project_path", m_NewProjectPath);
-    TimeGUI::SameLine();
-    if (EditorUtils::PrimaryButton("...", TEVector2(34.0f, 26.0f)))
+    TimeGUI::BeginRow(6.0f, 28.0f, UIAlign::Center);
+    TimeGUI::InputText("##project_path", m_NewProjectPath, UIDimension::Px(fieldWithBtnW));
+    if (EditorUtils::PrimaryButton("...", TEVector2(34.0f, 28.0f)))
     {
-        // Use Platform Utils to pick folder
         TEString folder = PlatformUtils::OpenFolder(m_NewProjectPath);
         if (!folder.empty())
-        {
             m_NewProjectPath = folder;
-        }
     }
+    TimeGUI::EndRow();
 
-    TimeGUI::Spacing();
-    TimeGUI::Spacing();
-
-    // Thumbnail
     TimeGUI::Text("Thumbnail (Optional)");
-    TimeGUI::SetNextItemWidth(400.0f);
-    static TEString thumbnailPath;
-    TimeGUI::InputText("##thumbnail_path", thumbnailPath);
-    TimeGUI::SameLine();
-    if (EditorUtils::PrimaryButton("...##thumb", TEVector2(34.0f, 26.0f)))
+    TimeGUI::BeginRow(6.0f, 28.0f, UIAlign::Center);
+    TimeGUI::InputText("##thumbnail_path", m_NewProjectThumbnailPath, UIDimension::Px(fieldWithBtnW));
+    if (EditorUtils::PrimaryButton("...##thumb", TEVector2(34.0f, 28.0f)))
     {
         TEString file = PlatformUtils::OpenFile("Image Files\0*.png;*.jpg;*.jpeg\0");
         if (!file.empty())
-        {
-            thumbnailPath = file;
-        }
+            m_NewProjectThumbnailPath = file;
     }
+    TimeGUI::EndRow();
 
-    TimeGUI::Spacing();
-    TimeGUI::Spacing();
-
-    // Preview Result
-    TimeGUI::TextDisabled("Project will be created at: %s\\%s", m_NewProjectPath.c_str(), m_NewProjectName.c_str());
-
-    TimeGUI::Spacing();
+    TimeGUI::TextMuted("Project will be created at: " + (m_NewProjectPath / m_NewProjectName));
     TimeGUI::Separator();
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(TEVector2(0.0f, 8.0f));
 
-    if (EditorUtils::SuccessButton("Create Project", TEVector2(150, 40)))
+    const bool hasValidVariant =
+        !activeTpl || (activeTpl->FindVariant(m_SelectedScriptMode, m_NewProjectMultiplayer) != nullptr);
+    if (hasValidVariant)
     {
-        CreateProject(m_NewProjectName, m_NewProjectPath, thumbnailPath);
+        if (EditorUtils::SuccessIconButton("Create Project", "UI/AddIcon", TEVector2(160.0f, 36.0f)))
+            CreateProject(m_NewProjectName, m_NewProjectPath, m_NewProjectThumbnailPath);
+    }
+    else
+    {
+        ButtonConfig createCfg;
+        createCfg.Width = UIDimension::Px(160.0f);
+        createCfg.Height = UIDimension::Px(36.0f);
+        createCfg.Disabled = true;
+        createCfg.Tooltip = "No nested Variant folder configured for this Scripting Mode / Multiplayer selection.";
+        TimeGUI::Button("Create Project", createCfg);
     }
 }
 
@@ -540,38 +864,61 @@ void ProjectHubLayer::CreateProject(const TEString &name, const TEString &path, 
     if (m_SelectedTemplateIndex > 0 && (size_t)(m_SelectedTemplateIndex - 1) < m_DiscoveredTemplates.Num())
     {
         const auto &selectedTpl = m_DiscoveredTemplates[m_SelectedTemplateIndex - 1];
-        TEString templateDir = selectedTpl.Path;
-
-        if (TEFileSystem::Exists(templateDir))
+        const TemplateVariant *variant = selectedTpl.FindVariant(m_SelectedScriptMode, m_NewProjectMultiplayer);
+        if (!variant || !TEFileSystem::Exists(variant->ResolvedPath))
         {
-            TE_CORE_INFO("Creating project from parsed template: {0} -> {1}", templateDir.c_str(), projectPath.c_str());
-            CopyDirectoryRecursive(templateDir, projectPath);
-
-            // Find copied .teproj file and rename to <name>.teproj
-            auto teprojFiles = TEFileSystem::GetFiles(projectPath, ".teproj", false);
-            TEString finalProjFile = projectPath / (name + ".teproj");
-            if (!teprojFiles.IsEmpty())
-            {
-                if (teprojFiles[0] != finalProjFile)
-                {
-                    TEFileSystem::CopyFile(teprojFiles[0], finalProjFile, true);
-                    TEFileSystem::Remove(teprojFiles[0]);
-                }
-            }
-
-            // Load project and update name & thumbnail
-            TERef<Project> loadedProj = Project::Load(finalProjFile);
-            if (loadedProj)
-            {
-                loadedProj->GetConfig().Name = name;
-                if (!thumbnailPath.empty())
-                    loadedProj->GetConfig().ThumbnailPath = thumbnailPath;
-                Project::SaveActive(finalProjFile);
-            }
-
-            m_ProjectToOpen = finalProjFile;
+            TE_CORE_ERROR("Template '{0}' has no nested variant for mode='{1}' multiplayer={2}.",
+                          selectedTpl.Name.c_str(), m_SelectedScriptMode.c_str(),
+                          m_NewProjectMultiplayer ? "true" : "false");
             return;
         }
+
+        const TEString &templateDir = variant->ResolvedPath;
+        TE_CORE_INFO("Creating project from template variant: {0} -> {1}", templateDir.c_str(), projectPath.c_str());
+        CopyDirectoryRecursive(templateDir, projectPath);
+
+        // Find copied .teproj file and rename to <name>.teproj
+        auto teprojFiles = TEFileSystem::GetFiles(projectPath, ".teproj", false);
+        TEString finalProjFile = projectPath / (name + ".teproj");
+        if (!teprojFiles.IsEmpty())
+        {
+            if (teprojFiles[0] != finalProjFile)
+            {
+                TEFileSystem::CopyFile(teprojFiles[0], finalProjFile, true);
+                TEFileSystem::Remove(teprojFiles[0]);
+            }
+        }
+
+        // Load project and update name & thumbnail (do not persist wizard-only fields into .teproj)
+        TERef<Project> loadedProj = Project::Load(finalProjFile);
+        if (loadedProj)
+        {
+            loadedProj->GetConfig().Name = name;
+            if (!thumbnailPath.empty())
+                loadedProj->GetConfig().ThumbnailPath = thumbnailPath;
+            Project::SaveActive(finalProjFile);
+        }
+
+        if (m_NewProjectMultiplayer)
+        {
+            const TEString cfgDir = projectPath / "Config";
+            TEFileSystem::CreateDirectories(cfgDir);
+            const TEString iniPath = cfgDir / "ProjectSettings.ini";
+            TEString existing = TEFileSystem::Exists(iniPath) ? TEFileSystem::ReadAllText(iniPath) : TEString();
+            if (!existing.Contains("[Network]"))
+            {
+                if (!existing.IsEmpty() && !existing.EndsWith("\n"))
+                    existing += "\n";
+                existing += "[Network]\n";
+                existing += TEString("DefaultAuthority=") +
+                            (m_NewProjectAuthority == 1 ? "DedicatedServer" : "ListenServer") + "\n";
+                existing += "DefaultServerPort=7777\nMaxPlayers=2\n";
+                TEFileSystem::WriteAllText(iniPath, existing);
+            }
+        }
+
+        m_ProjectToOpen = finalProjFile;
+        return;
     }
 
     // Default Blank Project fallback
@@ -601,6 +948,24 @@ void ProjectHubLayer::CreateProject(const TEString &name, const TEString &path, 
     // Save .teproj
     TEString projFile = projectPath / (name + ".teproj");
     Project::SaveActive(projFile);
+
+    // Apply creation-time scaffolding from wizard options (never written into .teproj)
+    if ((m_SelectedScriptMode == "Cpp" || m_SelectedScriptMode == "Hybrid") &&
+        !TEFileSystem::Exists(projectPath / "Source"))
+    {
+        TEFileSystem::CreateDirectories(projectPath / "Source");
+        TEFileSystem::WriteAllText(projectPath / "Source" / "GameModule.cpp",
+                                   "// Auto-scaffolded native gameplay module\n#include \"PreRequisites.h\"\n");
+    }
+    if (m_NewProjectMultiplayer)
+    {
+        const TEString cfgDir = projectPath / "Config";
+        TEFileSystem::CreateDirectories(cfgDir);
+        const TEString authStr = (m_NewProjectAuthority == 1) ? "DedicatedServer" : "ListenServer";
+        TEFileSystem::WriteAllText(cfgDir / "ProjectSettings.ini",
+                                   TEString("[Network]\nDefaultAuthority=") + authStr +
+                                       "\nDefaultServerPort=7777\nMaxPlayers=2\n");
+    }
 
     // Open It
     OpenProject(projFile);
@@ -642,8 +1007,8 @@ void ProjectHubLayer::OpenProject(const TEString &path)
                 path.c_str());
             if (Project::Load(path))
             {
-                Application::Get().MarkLayerForAddition(CreateRef<EditorLayer>());
-                Application::Get().MarkLayerForRemoval(shared_from_this());
+                Application::Get().QueueAddScreen(EditorLayer::BuildScreen(CreateRef<EditorLayer>()));
+                Application::Get().QueueRemoveScreen("ProjectHubLayer");
             }
         }
     }
@@ -655,16 +1020,19 @@ void ProjectHubLayer::OpenProject(const TEString &path)
 
 void ProjectHubLayer::LoadRecentProjects()
 {
-    TEString recentFile = PlatformUtils::GetEngineRootDirectory() / "Config/recent_projects.txt";
+    TEString recentFile = PlatformUtils::GetEngineRootDirectory() / "Config/RecentProjects.teinfo";
     if (!TEFileSystem::Exists(recentFile))
         return;
 
     TEFileSystem::ForEachLine(recentFile,
                               [this](const TEString &line)
                               {
-                                  if (!line.IsEmpty() && TEFileSystem::Exists(line))
+                                  const TEString trimmed = line.Trim();
+                                  if (trimmed.StartsWith("Project:"))
                                   {
-                                      m_RecentProjects.Add(line);
+                                      const TEString projPath = trimmed.Mid(8).Trim();
+                                      if (!projPath.IsEmpty() && TEFileSystem::Exists(projPath))
+                                          m_RecentProjects.Add(projPath);
                                   }
                                   return true;
                               });
@@ -674,64 +1042,18 @@ void ProjectHubLayer::SaveRecentProjects()
 {
     TEString configDir = PlatformUtils::GetEngineRootDirectory() / "Config";
     TEFileSystem::CreateDirectories(configDir);
-    TEString content = "";
+    TEString content = "FormatVersion: 1\n";
     for (const auto &path : m_RecentProjects)
     {
-        content += path + "\n";
+        content += "Project: " + path + "\n";
     }
-    TEFileSystem::WriteAllText(configDir / "recent_projects.txt", content);
+    TEFileSystem::WriteAllText(configDir / "RecentProjects.teinfo", content);
 }
 
 void ProjectHubLayer::SetDarkThemeColors()
 {
-    auto &colors = TimeGUI::GetStyle().Colors;
-    auto &style = TimeGUI::GetStyle();
-
-    // --- Style Tweaks ---
-    style.WindowRounding = 4.0f; // Sharper corners for pro look
-    style.FrameRounding = 3.0f;
-    style.PopupRounding = 3.0f;
-    style.ScrollbarRounding = 2.0f;
-    style.GrabRounding = 2.0f;
-    style.TabRounding = 4.0f;
-    style.FramePadding = TEVector2(10, 8);
-    style.ItemSpacing = TEVector2(10, 10);
-    style.WindowPadding = TEVector2(0, 0);
-
-    // --- Colors (AAA Glass Theme) ---
-    style.AntiAliasedLines = true;
-    style.AntiAliasedFill = true;
-
-    // Backgrounds
-    colors[TimeGUICol_WindowBg] = TEVector4{0.1f, 0.105f, 0.11f, 0.95f};
-    colors[TimeGUICol_ChildBg] = TEVector4{0.12f, 0.12f, 0.14f, 0.4f};
-    colors[TimeGUICol_PopupBg] = TEVector4{0.1f, 0.105f, 0.11f, 0.98f};
-
-    // Text
-    colors[TimeGUICol_Text] = TEVector4{0.95f, 0.95f, 1.0f, 1.0f};
-    colors[TimeGUICol_TextDisabled] = TEVector4{0.55f, 0.58f, 0.62f, 1.0f};
-
-    // Interactive
-    colors[TimeGUICol_Header] = TEVector4{0.20f, 0.22f, 0.28f, 0.50f};
-    colors[TimeGUICol_HeaderHovered] = TEVector4{0.26f, 0.30f, 0.38f, 0.75f};
-    colors[TimeGUICol_HeaderActive] = TEVector4{0.20f, 0.24f, 0.30f, 0.90f};
-
-    colors[TimeGUICol_Button] = TEVector4{0.18f, 0.20f, 0.25f, 0.90f};        // Chrono Slate idle button
-    colors[TimeGUICol_ButtonHovered] = TEVector4{0.24f, 0.28f, 0.35f, 0.65f}; // Slate highlight on hover
-    colors[TimeGUICol_ButtonActive] = TEVector4{0.18f, 0.22f, 0.28f, 0.90f};
-
-    colors[TimeGUICol_FrameBg] = TEVector4{0.14f, 0.15f, 0.18f, 0.60f};
-    colors[TimeGUICol_FrameBgHovered] = TEVector4{0.20f, 0.22f, 0.26f, 0.85f};
-    colors[TimeGUICol_FrameBgActive] = TEVector4{0.16f, 0.18f, 0.22f, 0.95f};
-
-    // Border
-    colors[TimeGUICol_Border] = TEVector4{0.32f, 0.35f, 0.40f, 0.45f};
-    style.WindowBorderSize = 0.0f;
-    style.FrameBorderSize = 1.0f;
-
-    // Accents (Neutral Slate & Bright White Caret)
-    colors[TimeGUICol_InputTextCursor] = TEVector4{1.0f, 1.0f, 1.0f, 1.0f};
-    colors[TimeGUICol_CheckMark] = TEVector4{1.0f, 1.0f, 1.0f, 1.0f};
-    colors[TimeGUICol_SliderGrab] = TEVector4{0.48f, 0.52f, 0.60f, 1.0f};
-    colors[TimeGUICol_SliderGrabActive] = TEVector4{0.92f, 0.95f, 1.00f, 1.0f};
+    UITheme theme = UITheme::Dark();
+    theme.PanelBg.a = 0.99f;
+    theme.PanelHeader.a = 0.98f;
+    TimeGUI::SetTheme(theme);
 }

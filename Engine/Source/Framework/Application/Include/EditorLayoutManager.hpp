@@ -1,33 +1,34 @@
 #pragma once
 #include "PreRequisites.h"
-#include "ISavable.hpp"
 
 class EditorLayer;
 
-class TE_API EditorLayoutManager : public ISavable
+class TE_API EditorLayoutManager
 {
 public:
+    EditorLayoutManager() = default;
+    ~EditorLayoutManager() = default;
+
     static EditorLayoutManager &Get();
+    static void SetActiveInstance(EditorLayoutManager *instance);
 
     void Init(const TEString &projectConfigDir);
-    void BuildDefaultTopology(unsigned int dockspaceID);
+    void BuildDefaultTopology(unsigned int dockspaceID, bool persist = true);
     void ResetToDefaultLayout(TERef<EditorLayer> editor);
 
     bool NeedsDefaultRebuild() const { return m_NeedsDefaultRebuild; }
     void SetNeedsDefaultRebuild(bool needs) { m_NeedsDefaultRebuild = needs; }
 
-    // ISavable Implementation
-    TEString GetSavableID() const override { return "EditorLayoutManager"; }
-    TEString GetSavableDisplayName() const override { return "Workspace Layout"; }
-    TEString GetSavableType() const override { return "Layout"; }
-    TEString GetSavablePath() const override { return m_LayoutIniPath; }
+    bool IsDirty() const { return m_IsDirty; }
+    void MarkDirty(bool dirty = true) { m_IsDirty = dirty; }
+    const TEString &GetLayoutIniPath() const { return m_LayoutIniPath; }
 
-    bool Save() override;
+    bool Save();
     bool Load();
+    void SyncDockStateFromLoadedLayout();
 
 private:
-    EditorLayoutManager() = default;
-
     TEString m_LayoutIniPath;
     bool m_NeedsDefaultRebuild = false;
+    bool m_IsDirty = false;
 };

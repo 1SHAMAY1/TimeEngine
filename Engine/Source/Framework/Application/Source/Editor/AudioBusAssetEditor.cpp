@@ -1,10 +1,11 @@
 #include "PreRequisites.h"
-#include "AudioBusAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "AssetRegistry.hpp"
 #include "AssetSystems.hpp"
 #include "AssetWorld.hpp"
+#include "Audio/AudioBusAsset.hpp"
 #include "Audio/AudioEngine.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorUtils.hpp"
 #include "MathUtils.hpp"
@@ -12,15 +13,7 @@
 #include "TimeGUI.hpp"
 #include "Utils/TEFileSystem.hpp"
 
-TE_REGISTER_ASSET_EDITOR(AudioBusAssetEditor)
-
-void AudioBusAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
-{
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "Assets/Core/AudioIcon", min, max);
-}
-
-void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
+static void DrawAudioBusEditor(AssetEditorTabComponent &tab)
 {
     AssetWorld &world = AssetWorld::Get();
     if (tab.LoadedAssetHandle == NullAssetHandle)
@@ -48,13 +41,10 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     // Top Header Toolbar
-    TimeGUI::TextColored(TEColor(0.2f, 0.85f, 1.0f, 1.0f), "AudioBus: %s", busAsset->BusName.c_str());
-    TimeGUI::SameLine();
-    TimeGUI::TextDisabled("(%s)", tab.AssetPath.GetFilename().c_str());
+    TimeGUI::BeginRow(8.0f);
+    TimeGUI::TextColored(TEColor(0.2f, 0.85f, 1.0f, 1.0f), "AudioBus: " + busAsset->BusName);
+    TimeGUI::TextMuted("(" + tab.AssetPath.GetFilename() + ")");
 
-    float32 availHeader = TimeGUI::GetContentRegionAvail().x;
-    if (availHeader > 246.0f)
-        TimeGUI::SameLine(TimeGUI::GetCursorPosX() + availHeader - 238.0f);
     if (EditorUtils::PrimaryIconButton("Test Bus", "Playback/PlayButtonIcon", TEVector2(102.0f, 24.0f)))
     {
         if (!AudioEngine::IsInitialized())
@@ -81,35 +71,28 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
         AudioEngine::SubmitPCMFrames(pcm.Data(), frameCount, sampleRate, 2);
     }
 
-    TimeGUI::SameLine();
     if (EditorUtils::SuccessIconButton("Save (Ctrl+S)", "UI/SaveIcon", TEVector2(126.0f, 24.0f)))
     {
         AssetSaveSystem::Save(world, tab.LoadedAssetHandle, tab.AssetPath);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
     }
+    TimeGUI::EndRow();
 
-    const float32 fieldStartX = 140.0f;
-    const float32 fieldWidth = Max(120.0f, TimeGUI::GetContentRegionAvail().x - fieldStartX - 16.0f);
     bool dirty = false;
 
-    // ── Bus Identity & Routing ───────────────────────────────────────────────
-    EditorUtils::DrawSectionHeader("Bus Identity & Routing");
+    EditorUtils::BeginCard("##AudioBusIdentityCard", "Bus Identity & Routing", true,
+                           "Configure the unique bus name and parent mixer bus routing target.");
 
-    TimeGUI::Text("Bus Name");
-    TimeGUI::SameLine();
-    TimeGUI::SetCursorPosX(fieldStartX);
-    TimeGUI::SetNextItemWidth(fieldWidth);
-    if (TimeGUI::InputText("##BusName", busAsset->BusName))
+    if (TimeGUI::InputText("Bus Name", busAsset->BusName))
         dirty = true;
 
+    TimeGUI::BeginRow(6.0f);
     TimeGUI::Text("Parent Bus");
-    TimeGUI::SameLine();
-    TimeGUI::SetCursorPosX(fieldStartX);
-    TimeGUI::SetNextItemWidth(fieldWidth - 34.0f);
     TEString parentPreview = busAsset->ParentBusName.IsEmpty() ? "Master" : busAsset->ParentBusName;
-    if (TimeGUI::BeginCombo("##ParentBusCombo", parentPreview.c_str()))
+    if (TimeGUI::BeginCombo("##ParentBusCombo", parentPreview))
     {
-        if (TimeGUI::Selectable("Master", busAsset->ParentBusName == "Master" || busAsset->ParentBusName.IsEmpty()))
+        bool isMaster = (busAsset->ParentBusName == "Master" || busAsset->ParentBusName.IsEmpty());
+        if (TimeGUI::Button(isMaster ? "> Master" : "  Master"))
         {
             busAsset->ParentBusName = "Master";
             busAsset->ParentBusPath = "";
@@ -128,7 +111,8 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
                 TEString stem = filePath.GetStem();
                 if (stem == busAsset->BusName || stem == "Master")
                     continue;
-                if (TimeGUI::Selectable(filePath.GetFilename().c_str(), busAsset->ParentBusPath == filePath))
+                bool sel = (busAsset->ParentBusPath == filePath);
+                if (EditorUtils::SelectableArrowItem(filePath.GetFilename(), sel))
                 {
                     busAsset->ParentBusName = stem;
                     busAsset->ParentBusPath = filePath;
@@ -142,7 +126,8 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
         {
             if (liveName == busAsset->BusName || listedBuses.Contains(liveName))
                 continue;
-            if (TimeGUI::Selectable(liveName.c_str(), busAsset->ParentBusName == liveName))
+            bool sel = (busAsset->ParentBusName == liveName);
+            if (EditorUtils::SelectableArrowItem(liveName, sel))
             {
                 busAsset->ParentBusName = liveName;
                 busAsset->ParentBusPath = "";
@@ -152,7 +137,6 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
         }
         TimeGUI::EndCombo();
     }
-    TimeGUI::SameLine();
     if (EditorUtils::PrimaryIconButton("##BrowseParentBus", "Assets/Core/FolderIcon", TEVector2(28.0f, 22.0f)))
     {
         EditorUtils::FileBrowserConfig cfg;
@@ -174,27 +158,20 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
                                          }
                                      });
     }
+    TimeGUI::EndRow();
+    EditorUtils::EndCard();
 
-    // ── Mixer Strip ──────────────────────────────────────────────────────────
-    EditorUtils::DrawSectionHeader("Mixer Strip");
+    EditorUtils::BeginCard("##AudioBusMixerCard", "Mixer Strip", true,
+                           "Adjust bus volume, pitch multiplier, mute/solo state, and view effective gain.");
 
-    TimeGUI::Text("Volume");
-    TimeGUI::SameLine();
-    TimeGUI::SetCursorPosX(fieldStartX);
-    TimeGUI::SetNextItemWidth(fieldWidth);
-    if (TimeGUI::SliderFloat("##BusVolume", &busAsset->Volume, 0.0f, 2.0f, "%.2f"))
+    if (TimeGUI::SliderFloat("Volume##BusVolume", &busAsset->Volume, 0.0f, 2.0f))
         dirty = true;
 
-    TimeGUI::Text("Pitch");
-    TimeGUI::SameLine();
-    TimeGUI::SetCursorPosX(fieldStartX);
-    TimeGUI::SetNextItemWidth(fieldWidth);
-    if (TimeGUI::SliderFloat("##BusPitch", &busAsset->Pitch, 0.25f, 4.0f, "%.2fx"))
+    if (TimeGUI::SliderFloat("Pitch##BusPitch", &busAsset->Pitch, 0.25f, 4.0f))
         dirty = true;
 
+    TimeGUI::BeginRow(6.0f);
     TimeGUI::Text("Channel State");
-    TimeGUI::SameLine();
-    TimeGUI::SetCursorPosX(fieldStartX);
     if (busAsset->bMuted)
     {
         if (EditorUtils::DangerButton("Muted (Click to Unmute)", TEVector2(170.0f, 24.0f)))
@@ -211,7 +188,6 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
             dirty = true;
         }
     }
-    TimeGUI::SameLine();
     if (busAsset->bSolo)
     {
         if (EditorUtils::SuccessButton("Solo: ON", TEVector2(90.0f, 24.0f)))
@@ -228,36 +204,31 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
             dirty = true;
         }
     }
+    TimeGUI::EndRow();
 
-    TimeGUI::Text("Effective Gain");
-    TimeGUI::SameLine();
-    TimeGUI::SetCursorPosX(fieldStartX);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::Text("Effective Gain:");
     float32 effGain = AudioEngine::GetEffectiveBusGain(busAsset->BusName);
-    TimeGUI::TextColored(TEColor(0.3f, 0.9f, 0.5f, 1.0f), "%.2f", effGain);
+    TimeGUI::TextColored(TEColor(0.3f, 0.9f, 0.5f, 1.0f), TEString::FromFloat(effGain, 2));
+    TimeGUI::EndRow();
+    EditorUtils::EndCard();
 
-    // ── Voice Cap & Ducking ──────────────────────────────────────────────────
-    EditorUtils::DrawSectionHeader("Voice Cap & Ducking");
+    EditorUtils::BeginCard("##AudioBusVoiceCard", "Voice Cap & Ducking", true,
+                           "Limit concurrent voices on this bus and configure sidechain ducking.");
 
-    TimeGUI::Text("Max Voices");
-    TimeGUI::SameLine();
-    TimeGUI::SetCursorPosX(fieldStartX);
-    TimeGUI::SetNextItemWidth(fieldWidth);
-    if (TimeGUI::DragInt("##MaxVoices", &busAsset->MaxConcurrentVoices, 1.0f, 0, 128))
+    if (TimeGUI::DragInt("Max Voices##MaxVoices", &busAsset->MaxConcurrentVoices, 1.0f, 0, 128))
         dirty = true;
 
+    TimeGUI::BeginRow(6.0f);
     TimeGUI::Text("Duck Target Bus");
-    TimeGUI::SameLine();
-    TimeGUI::SetCursorPosX(fieldStartX);
-    TimeGUI::SetNextItemWidth(fieldWidth);
     TEString duckPreview = busAsset->DuckingTargetBus.IsEmpty() ? "[None]" : busAsset->DuckingTargetBus;
     static TEString s_DuckSearch;
-    if (TimeGUI::BeginCombo("##DuckTargetCombo", duckPreview.c_str()))
+    if (TimeGUI::BeginCombo("##DuckTargetCombo", duckPreview))
     {
-        TimeGUI::SetNextItemWidth(Max(120.0f, fieldWidth - 16.0f));
-        TimeGUI::InputTextWithHint("##DuckTargetSearch", "Search buses...", s_DuckSearch);
+        TimeGUI::InputText("##DuckTargetSearch", s_DuckSearch, "Search buses...");
         TimeGUI::Separator();
 
-        if (TimeGUI::Selectable("[None]", busAsset->DuckingTargetBus.IsEmpty()))
+        if (EditorUtils::SelectableArrowItem("[None]", busAsset->DuckingTargetBus.IsEmpty()))
         {
             busAsset->DuckingTargetBus = "";
             dirty = true;
@@ -270,7 +241,8 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
                 return;
             if (!s_DuckSearch.IsEmpty() && !candidate.Contains(s_DuckSearch, ESearchCase::IgnoreCase))
                 return;
-            if (TimeGUI::Selectable(candidate.c_str(), busAsset->DuckingTargetBus == candidate))
+            bool sel = (busAsset->DuckingTargetBus == candidate);
+            if (EditorUtils::SelectableArrowItem(candidate, sel))
             {
                 busAsset->DuckingTargetBus = candidate;
                 dirty = true;
@@ -295,14 +267,12 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
 
         TimeGUI::EndCombo();
     }
+    TimeGUI::EndRow();
 
-    TimeGUI::Text("Duck Amount");
-    TimeGUI::SameLine();
-    TimeGUI::SetCursorPosX(fieldStartX);
-    TimeGUI::SetNextItemWidth(fieldWidth);
-    if (TimeGUI::SliderFloat("##DuckAmount", &busAsset->DuckingAmount, 0.0f, 1.0f, "%.2f"))
+    if (TimeGUI::SliderFloat("Duck Amount##DuckAmount", &busAsset->DuckingAmount, 0.0f, 1.0f))
         dirty = true;
-    TimeGUI::TextDisabled("Note: Voice cap & ducking are forwarded to AudioEngine; DSP auto-mix pending.");
+    TimeGUI::TextMuted("Note: Voice cap & ducking are forwarded to AudioEngine; DSP auto-mix pending.");
+    EditorUtils::EndCard();
 
     if (dirty)
     {
@@ -312,3 +282,32 @@ void AudioBusAssetEditor::DrawEditor(EditorTab &tab)
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 }
+
+static AssetEditorDescriptorComponent BuildAudioBusEditorDesc()
+{
+    AssetEditorDescriptorComponent desc;
+    desc.AssetType = "AudioBusAsset";
+    desc.Category = "Audio";
+    desc.Description = "AudioBus Asset: Data-driven audio submix bus with volume/pitch, mute/solo, and ducking.";
+    desc.ReflectedTypeName = "AudioBusAsset";
+    desc.Traits = EAssetEditorTrait_DataAssetProperties;
+    desc.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
+    { return "DataAsset: " + name + "\nType: AudioBusAsset\nPropertyCount: 0\n"; };
+    desc.DrawEditorFn = &DrawAudioBusEditor;
+    desc.SaveFn = [](AssetEditorTabComponent &tab) -> bool
+    {
+        if (tab.LoadedAssetHandle == NullAssetHandle || tab.AssetPath.IsEmpty())
+            return false;
+        if (AssetSaveSystem::Save(AssetWorld::Get(), tab.LoadedAssetHandle, tab.AssetPath))
+        {
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
+            return true;
+        }
+        return false;
+    };
+    desc.DrawIconFn = [](UIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+    { UIIconAtlas::Get().DrawIcon(dl, "Assets/Core/AudioIcon", min, max); };
+    return desc;
+}
+
+TE_REGISTER_ASSET_EDITOR_EXT(AudioBusAsset, BuildAudioBusEditorDesc)

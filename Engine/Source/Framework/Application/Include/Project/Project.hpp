@@ -9,6 +9,9 @@ struct ProjectConfig
     TEString AssetDirectory;
     TEString ScriptModulePath;
     TEString ThumbnailPath;
+    TEString IconPath;
+    TEString SplashImagePath;
+    TEString SplashVideoPath;
     TEArray<TEString> EnabledPlugins;
 };
 

@@ -1,23 +1,26 @@
 ﻿#include "PreRequisites.h"
-#include "InputMappingContextAssetEditor.hpp"
-#include "KeyCodes.hpp"
-#include "MouseCodes.hpp"
 #include "AssetEditorRegistry.hpp"
 #include "AssetRegistry.hpp"
 #include "AssetSystems.hpp"
 #include "AssetWorld.hpp"
-#include "EditorUtils.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "Editor/UIIconAtlas.hpp"
+#include "EditorUtils.hpp"
+#include "EngineTypes/TEMap.hpp"
 #include "Input.hpp"
-#include "Utils/TEFileSystem.hpp"
+#include "InputMappingContext.hpp"
+#include "KeyCodes.hpp"
+#include "MouseCodes.hpp"
+#include "TScriptAutoComplete.hpp"
 #include "TimeGUI.hpp"
+#include "Utils/TEFileSystem.hpp"
+
 static const char *s_ValueTypeNames[] = {"Digital (Bool)", "Axis 1D (Float)", "Axis 2D (Vector2)"};
-static const char *s_BindingTypeNames[] = {"Keyboard Key", "Mouse Button", "Mouse Axis"};
 static const char *s_MouseAxisNames[] = {"Mouse Delta X", "Mouse Delta Y", "Mouse Scroll Wheel"};
 static const char *s_MouseButtonNames[] = {"Left Button", "Right Button", "Middle Button",
                                            "Button 3",    "Button 4",     "Button 5"};
 
-static struct KeyOption
+static struct IMCKeyOption
 {
     const char *Name;
     KeyCode Code;
@@ -90,7 +93,13 @@ static struct KeyOption
                     {"Numpad Enter", Key::KPEnter},
                     {"Numpad =", Key::KPEqual}};
 
-static TEString GetBindingDisplayName(EInputBindingType type, uint32_t code)
+static TEMap<TEString, int32> &GetIMCListeningIndices()
+{
+    static TEMap<TEString, int32> s_Listening;
+    return s_Listening;
+}
+
+static TEString GetIMCBindingDisplayName(EInputBindingType type, uint32_t code)
 {
     if (type == EInputBindingType::Keyboard)
     {
@@ -101,13 +110,13 @@ static TEString GetBindingDisplayName(EInputBindingType type, uint32_t code)
         }
         return "Key (" + TEString::FromInt(code) + ")";
     }
-    else if (type == EInputBindingType::MouseButton)
+    if (type == EInputBindingType::MouseButton)
     {
         if (code < 6)
             return s_MouseButtonNames[code];
         return "Mouse Btn " + TEString::FromInt(code);
     }
-    else if (type == EInputBindingType::MouseAxis)
+    if (type == EInputBindingType::MouseAxis)
     {
         if (code < 3)
             return s_MouseAxisNames[code];
@@ -116,7 +125,7 @@ static TEString GetBindingDisplayName(EInputBindingType type, uint32_t code)
     return "Unknown";
 }
 
-void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
+static void DrawInputMappingContextEditor(AssetEditorTabComponent &tab)
 {
     AssetWorld &world = AssetWorld::Get();
     if (tab.LoadedAssetHandle == NullAssetHandle)
@@ -135,24 +144,23 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
     if (!contextAsset)
         return;
 
-    TimeGUI::Text("Editing Input Mapping Context Asset: %s", tab.AssetPath.GetFilename().c_str());
+    auto &listeningMap = GetIMCListeningIndices();
+    int32 *foundListen = listeningMap.Find(tab.AssetPath);
+    int32 &listeningIndex = foundListen ? *foundListen : (listeningMap[tab.AssetPath] = -1);
+
+    TimeGUI::Text("Editing Input Mapping Context Asset: " + tab.AssetPath.GetFilename());
     TimeGUI::Separator();
 
-    // Context Header Controls
-    TimeGUI::SetNextItemWidth(Max(180.0f, TimeGUI::GetContentRegionAvail().x - 240.0f));
+    TimeGUI::BeginRow(8.0f);
     if (TimeGUI::InputText("Context Name", contextAsset->ContextName))
-    {
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-    }
 
-    TimeGUI::SameLine();
     if (EditorUtils::SuccessIconButton("Save Asset", "UI/SaveIcon"))
     {
         if (AssetSaveSystem::Save(world, tab.LoadedAssetHandle, tab.AssetPath))
-        {
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
-        }
     }
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
 
@@ -168,108 +176,100 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(4.0f);
 
-    // Auto-detect key detection check if actively listening
-    if (m_ListeningIndex >= 0 && m_ListeningIndex < (int)contextAsset->Mappings.size())
+    if (listeningIndex >= 0 && listeningIndex < TECast<int32>(contextAsset->Mappings.size()))
     {
-        TimeGUI::TextColored(TEVector4(1.0f, 0.8f, 0.2f, 1.0f),
+        TimeGUI::TextColored(TEColor(1.0f, 0.8f, 0.2f, 1.0f),
                              "Listening for input... Press any keyboard key or click mouse button!");
 
-        // Listen for Keyboard Press
         for (const auto &opt : s_KeyOptions)
         {
             if (Input::IsKeyPressed(opt.Code))
             {
-                contextAsset->Mappings[m_ListeningIndex].BindingType = EInputBindingType::Keyboard;
-                contextAsset->Mappings[m_ListeningIndex].Code = opt.Code;
+                contextAsset->Mappings[listeningIndex].BindingType = EInputBindingType::Keyboard;
+                contextAsset->Mappings[listeningIndex].Code = opt.Code;
                 AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-                m_ListeningIndex = -1;
+                listeningIndex = -1;
                 break;
             }
         }
 
-        // Listen for Mouse Press if still listening
-        if (m_ListeningIndex >= 0)
+        if (listeningIndex >= 0)
         {
             for (uint32_t b = 0; b < 3; ++b)
             {
                 if (Input::GetMouseButtonDown(b))
                 {
-                    contextAsset->Mappings[m_ListeningIndex].BindingType = EInputBindingType::MouseButton;
-                    contextAsset->Mappings[m_ListeningIndex].Code = b;
+                    contextAsset->Mappings[listeningIndex].BindingType = EInputBindingType::MouseButton;
+                    contextAsset->Mappings[listeningIndex].Code = b;
                     AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-                    m_ListeningIndex = -1;
+                    listeningIndex = -1;
                     break;
                 }
             }
         }
 
         if (EditorUtils::WarningButton("Cancel Auto-Detect"))
-        {
-            m_ListeningIndex = -1;
-        }
+            listeningIndex = -1;
     }
 
-    // Render Table of Mappings
-    if (TimeGUI::BeginTable("InputMappingTable", 6,
-                            TimeGUI::TimeGUITableFlags_Borders | TimeGUI::TimeGUITableFlags_RowBg |
-                                TimeGUI::TimeGUITableFlags_Resizable))
+    if (contextAsset->Mappings.size() == 0)
     {
-        TimeGUI::TableSetupColumn("Action Name");
-        TimeGUI::TableSetupColumn("Value Type");
-        TimeGUI::TableSetupColumn("Binding / Key");
-        TimeGUI::TableSetupColumn("Remappable");
-        TimeGUI::TableSetupColumn("Modifiers & Configs");
-        TimeGUI::TableSetupColumn("Actions");
+        TimeGUI::TextMuted("No action mappings yet. Click 'Add Action Mapping' above to bind keys or axes.");
+    }
+    else if (TimeGUI::BeginTable("##IMCMappingsTable", 6))
+    {
+        TimeGUI::TableSetupColumn("Action Name", 0.22f);
+        TimeGUI::TableSetupColumn("Value Type", 0.14f);
+        TimeGUI::TableSetupColumn("Binding / Key", 0.22f);
+        TimeGUI::TableSetupColumn("Remappable", 0.14f);
+        TimeGUI::TableSetupColumn("Modifiers", 0.18f);
+        TimeGUI::TableSetupColumn("Actions", 0.10f);
         TimeGUI::TableHeadersRow();
 
         int toRemove = -1;
-        for (int i = 0; i < (int)contextAsset->Mappings.size(); ++i)
+        for (int i = 0; i < TECast<int>(contextAsset->Mappings.size()); ++i)
         {
-            TimeGUI::TableNextRow();
             auto &mapping = contextAsset->Mappings[i];
 
             TimeGUI::PushID(i);
+            TimeGUI::TableNextRow(30.0f);
 
-            // Column 1: Action Name
             TimeGUI::TableNextColumn();
             if (TimeGUI::InputText("##ActName", mapping.Action.Name))
-            {
                 AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-            }
 
-            // Column 2: Value Type Combo
             TimeGUI::TableNextColumn();
-            int currentValType = (int)mapping.Action.ValueType;
-            if (TimeGUI::Combo("##ValType", &currentValType, s_ValueTypeNames, 3))
+            int currentValType = TECast<int>(mapping.Action.ValueType);
+            if (TimeGUI::BeginCombo("##ValType", s_ValueTypeNames[currentValType]))
             {
-                mapping.Action.ValueType = (EInputActionValueType)currentValType;
-                AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+                for (int vt = 0; vt < 3; ++vt)
+                {
+                    if (TimeGUI::Button(TEString(currentValType == vt ? "> " : "  ") + s_ValueTypeNames[vt]))
+                    {
+                        mapping.Action.ValueType = TECast<EInputActionValueType>(vt);
+                        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+                    }
+                }
+                TimeGUI::EndCombo();
             }
 
-            // Column 3: Binding & Auto Detect / Dropdown
             TimeGUI::TableNextColumn();
-            TEString displayBinding = GetBindingDisplayName(mapping.BindingType, mapping.Code);
-
-            bool isListeningThis = (m_ListeningIndex == i);
-            TEString detectBtnLabel = isListeningThis ? "Press Input..." : ("[" + displayBinding + "]");
-            if (TimeGUI::Button(detectBtnLabel.c_str()))
+            TimeGUI::BeginRow(4.0f);
+            TEString displayBinding = GetIMCBindingDisplayName(mapping.BindingType, mapping.Code);
+            bool isListeningThis = (listeningIndex == i);
+            TEString detectBtnLabel = isListeningThis ? "Press..." : ("[" + displayBinding + "]");
+            if (TimeGUI::Button(detectBtnLabel))
+                listeningIndex = isListeningThis ? -1 : i;
+            if (TimeGUI::BeginCombo("##SelectDropdown", "...", UIDimension::Px(54.0f)))
             {
-                m_ListeningIndex = isListeningThis ? -1 : i;
-            }
-            TimeGUI::SameLine();
-
-            // Fallback Dropdown Selector
-            float comboW = Max(60.0f, TimeGUI::GetContentRegionAvail().x);
-            TimeGUI::SetNextItemWidth(comboW);
-            if (TimeGUI::BeginCombo("##SelectDropdown", "Select..."))
-            {
-                TimeGUI::TextDisabled("--- Mouse Axes (Un-detectable) ---");
+                TimeGUI::TextMuted("--- Mouse Axes ---");
                 for (int a = 0; a < 3; ++a)
                 {
-                    if (TimeGUI::Selectable(s_MouseAxisNames[a], mapping.BindingType == EInputBindingType::MouseAxis &&
-                                                                     mapping.Code == (uint32_t)a))
+                    bool sel =
+                        (mapping.BindingType == EInputBindingType::MouseAxis && mapping.Code == TECast<uint32_t>(a));
+                    if (TimeGUI::Button(TEString(sel ? "> " : "  ") + s_MouseAxisNames[a]))
                     {
                         mapping.BindingType = EInputBindingType::MouseAxis;
                         mapping.Code = a;
@@ -277,11 +277,11 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
                     }
                 }
 
-                TimeGUI::TextDisabled("--- Keyboard Keys ---");
+                TimeGUI::TextMuted("--- Keyboard Keys ---");
                 for (const auto &opt : s_KeyOptions)
                 {
-                    if (TimeGUI::Selectable(opt.Name, mapping.BindingType == EInputBindingType::Keyboard &&
-                                                          mapping.Code == opt.Code))
+                    bool sel = (mapping.BindingType == EInputBindingType::Keyboard && mapping.Code == opt.Code);
+                    if (TimeGUI::Button(TEString(sel ? "> " : "  ") + opt.Name))
                     {
                         mapping.BindingType = EInputBindingType::Keyboard;
                         mapping.Code = opt.Code;
@@ -289,86 +289,122 @@ void InputMappingContextAssetEditor::DrawEditor(EditorTab &tab)
                     }
                 }
 
-                TimeGUI::TextDisabled("--- Mouse Buttons ---");
+                TimeGUI::TextMuted("--- Mouse Buttons ---");
                 for (int b = 0; b < 3; ++b)
                 {
-                    if (TimeGUI::Selectable(s_MouseButtonNames[b],
-                                            mapping.BindingType == EInputBindingType::MouseButton &&
-                                                mapping.Code == (uint32_t)b))
+                    bool sel =
+                        (mapping.BindingType == EInputBindingType::MouseButton && mapping.Code == TECast<uint32_t>(b));
+                    if (TimeGUI::Button(TEString(sel ? "> " : "  ") + s_MouseButtonNames[b]))
                     {
                         mapping.BindingType = EInputBindingType::MouseButton;
                         mapping.Code = b;
                         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
                     }
                 }
-
                 TimeGUI::EndCombo();
             }
+            TimeGUI::EndRow();
 
-            // Column 4: Is Remappable
             TimeGUI::TableNextColumn();
             if (TimeGUI::Checkbox("##Remappable", &mapping.IsRemappable))
-            {
                 AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-            }
 
-            // Column 5: Modifiers & Configs
             TimeGUI::TableNextColumn();
-            if (TimeGUI::CollapsingHeader("Modifiers"))
+            if (TimeGUI::CollapsingHeader("Edit##Mods"))
             {
-                if (TimeGUI::Checkbox("Scale Negate (-1)", &mapping.Modifier.ScaleNegate))
+                if (TimeGUI::Checkbox("Negate", &mapping.Modifier.ScaleNegate))
                     AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-                if (TimeGUI::DragFloat("Multiplier", &mapping.Modifier.Multiplier, 0.05f, -10.0f, 10.0f))
+                if (TimeGUI::DragFloat("Mult", &mapping.Modifier.Multiplier, 0.05f, -10.0f, 10.0f))
                     AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
                 if (TimeGUI::DragFloat("Deadzone", &mapping.Modifier.Deadzone, 0.01f, 0.0f, 1.0f))
                     AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
             }
 
-            // Column 6: Actions / Delete
             TimeGUI::TableNextColumn();
-            if (EditorUtils::DangerIconButton("Delete", "UI/DeleteIcon"))
-            {
+            if (EditorUtils::DangerIconButton("##DelIMC", "UI/DeleteIcon", TEVector2(26.0f, 22.0f)))
                 toRemove = i;
-            }
 
             TimeGUI::PopID();
         }
+        TimeGUI::EndTable();
 
         if (toRemove >= 0)
         {
             contextAsset->RemoveMapping(toRemove);
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
-            if (m_ListeningIndex == toRemove)
-                m_ListeningIndex = -1;
+            if (listeningIndex == toRemove)
+                listeningIndex = -1;
         }
-
-        TimeGUI::EndTable();
     }
 }
 
-void InputMappingContextAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
+static AssetEditorDescriptorComponent BuildInputMappingContextEditorDesc()
 {
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "Assets/Gameplay/InputMappingIcon", min, max);
-    /* Legacy procedural icon:
-    float w = max.x - min.x;
-    float h = max.y - min.y;
-    float pad = w * 0.12f;
-
-    // Card background in Neon Green / Forest
-    dl.AddRectFilled(min, max, TIMEGUI_COL32(30, 160, 80, 230), 4.0f);
-    TEVector2 iMin(min.x + pad, min.y + pad);
-    TEVector2 iMax(max.x - pad, max.y - pad);
-    dl.AddRectFilled(iMin, iMax, TIMEGUI_COL32(18, 30, 22, 255), 2.0f);
-
-    // Gamepad / D-Pad Cross
-    float cx = (iMin.x + iMax.x) * 0.5f;
-    float cy = (iMin.y + iMax.y) * 0.5f;
-    dl.AddRectFilled(TEVector2(cx - 8.0f, cy - 3.0f), TEVector2(cx + 8.0f, cy + 3.0f), TIMEGUI_COL32(80, 230, 120, 255),
-                     1.0f);
-    dl.AddRectFilled(TEVector2(cx - 3.0f, cy - 8.0f), TEVector2(cx + 3.0f, cy + 8.0f), TIMEGUI_COL32(80, 230, 120, 255),
-                     1.0f);
-    */
+    AssetEditorDescriptorComponent desc;
+    desc.AssetType = "InputMappingContext";
+    desc.Category = "Input";
+    desc.Description = "Action and axis keybindings context";
+    desc.Traits = EAssetEditorTrait_DataAssetProperties;
+    desc.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
+    {
+        return "InputMappingContext: " + name +
+               "\nMappings:\n"
+               "  - Action: Jump\n"
+               "    ValueType: 0\n"
+               "    BindingType: 0\n"
+               "    Code: 32\n"
+               "    Remappable: true\n"
+               "    ScaleNegate: false\n"
+               "    Multiplier: 1.000000\n"
+               "    Deadzone: 0.000000\n";
+    };
+    desc.DrawEditorFn = &DrawInputMappingContextEditor;
+    desc.SaveFn = [](AssetEditorTabComponent &tab) -> bool
+    {
+        if (tab.LoadedAssetHandle == NullAssetHandle || tab.AssetPath.IsEmpty())
+            return false;
+        if (AssetSaveSystem::Save(AssetWorld::Get(), tab.LoadedAssetHandle, tab.AssetPath))
+        {
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
+            return true;
+        }
+        return false;
+    };
+    desc.OnCloseTabFn = [](const TEString &assetPath) { GetIMCListeningIndices().Remove(assetPath); };
+    desc.DrawIconFn = [](UIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+    { UIIconAtlas::Get().DrawIcon(dl, "Assets/Gameplay/InputMappingIcon", min, max); };
+    return desc;
 }
 
-TE_REGISTER_ASSET_EDITOR(InputMappingContextAssetEditor);
+static struct IMCCompletionRegistrar
+{
+    IMCCompletionRegistrar()
+    {
+        TScriptAutoComplete::RegisterCompletionSourceFn(
+            "InputMappingContextActions",
+            [](const TEString &, const TEString &, const TEString &, TEArray<TScriptCompletionItem> &outItems)
+            {
+                AssetWorld &world = AssetWorld::Get();
+                TEArray<AssetHandle> handles;
+                world.GetAllHandles(handles);
+                for (size_t i = 0; i < handles.Num(); ++i)
+                {
+                    if (const InputMappingContext *imc = world.GetData<InputMappingContext>(handles[i]))
+                    {
+                        for (size_t m = 0; m < imc->Mappings.size(); ++m)
+                        {
+                            const TEString &actName = imc->Mappings[m].Action.Name;
+                            if (!actName.IsEmpty())
+                            {
+                                outItems.Add({actName, "\"" + actName + "\"",
+                                              "Input Action (" + imc->ContextName + ")",
+                                              TScriptCompletionKind::Global});
+                            }
+                        }
+                    }
+                }
+            });
+    }
+} s_IMCCompletionRegistrar;
+
+TE_REGISTER_ASSET_EDITOR_EXT(InputMappingContext, BuildInputMappingContextEditorDesc)
