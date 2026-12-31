@@ -571,6 +571,7 @@ inline void ParseAndValidateFunctionArgs(const std::vector<std::string> &args, R
     constexpr uint32_t kCallWire = 1u << 6;
     constexpr uint32_t kReliability = 1u << 7;
     constexpr uint32_t kAuthorityGuard = 1u << 8;
+    constexpr uint32_t kCallInEditor = 1u << 9;
 
     for (const auto &raw : args)
     {
@@ -661,6 +662,18 @@ inline void ParseAndValidateFunctionArgs(const std::vector<std::string> &args, R
                 fn.IsAsync = true;
             }
         }
+        else if (key == "CallInEditor")
+        {
+            if (eq != std::string::npos)
+                AddError(diags, file, line, "CallInEditor does not accept a value");
+            else if (seenMask & kCallInEditor)
+                AddError(diags, file, line, "duplicate CallInEditor specifier");
+            else
+            {
+                seenMask |= kCallInEditor;
+                fn.IsCallInEditor = true;
+            }
+        }
         else if (key == "Server" || key == "Client" || key == "Multicast")
         {
             if (eq != std::string::npos)
@@ -745,5 +758,17 @@ inline void ValidateFunctionFinal(ReflectedFunction &fn, const std::string &file
     if (fn.AuthorityGuard == FunctionAuthorityGuard::LocalOnly &&
         (fn.CallWire == FunctionCallWire::Server || fn.CallWire == FunctionCallWire::Multicast))
         AddError(diags, file, line, "LocalOnly cannot be combined with Server or Multicast");
+
+    if (fn.IsCallInEditor)
+    {
+        if (fn.IsStatic)
+            AddError(diags, file, line, "static function '" + fn.Name + "' cannot be marked CallInEditor");
+        if (fn.HasParams)
+            AddError(diags, file, line, "CallInEditor function '" + fn.Name + "' must take zero parameters");
+        if (fn.CallWire != FunctionCallWire::Unset)
+            AddError(diags, file, line, "CallInEditor cannot be combined with RPCs (Server/Client/Multicast)");
+        if (fn.IsAsync)
+            AddError(diags, file, line, "CallInEditor cannot be combined with Async");
+    }
 }
 } // namespace TEHT

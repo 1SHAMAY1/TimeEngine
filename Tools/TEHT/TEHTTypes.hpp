@@ -138,6 +138,8 @@ struct ReflectedFunction
     bool IsPure = false;
     bool IsMultiOut = false;
     bool IsAsync = false;
+    bool IsCallInEditor = false;
+    bool HasParams = false;
     FunctionCallWire CallWire = FunctionCallWire::Unset;
     NetReliability Reliability = NetReliability::Reliable;
     bool ExplicitReliability = false;

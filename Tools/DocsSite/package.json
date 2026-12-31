@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "docs:dev": "vitepress dev",
-    "docs:build": "vitepress build",
+    "docs:fetch-releases": "node scripts/fetch-releases.mjs",
+    "docs:dev": "node scripts/fetch-releases.mjs --if-missing && vitepress dev",
+    "docs:build": "node scripts/fetch-releases.mjs && vitepress build",
     "docs:preview": "vitepress preview",
     "docs:verify": "node scripts/verify-docs.mjs"
   },

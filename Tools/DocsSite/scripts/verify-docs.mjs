@@ -277,6 +277,58 @@ if (fs.existsSync(llmsTxt)) {
   report(llmsTxt, 'Root llms.txt is missing.')
 }
 
+// 11. Docs/site-manifest.json contract check
+const manifestPath = path.join(docsRoot, 'site-manifest.json')
+if (fs.existsSync(manifestPath)) {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+    const iconFile = manifest.site?.brandingIcon
+    if (!iconFile || !fs.existsSync(path.join(repoRoot, iconFile))) {
+      report(manifestPath, `brandingIcon does not exist: "${iconFile}"`)
+    }
+    const llmsFile = manifest.site?.llmsTxt
+    if (!llmsFile || !fs.existsSync(path.join(repoRoot, llmsFile))) {
+      report(manifestPath, `llmsTxt does not exist: "${llmsFile}"`)
+    }
+    for (const mediaRoot of manifest.mediaRoots || []) {
+      if (!fs.existsSync(path.join(repoRoot, mediaRoot))) {
+        report(manifestPath, `mediaRoot does not exist: "${mediaRoot}"`)
+      }
+    }
+    const checkRoute = (route, label) => {
+      if (typeof route !== 'string' || !route.startsWith('/')) {
+        report(manifestPath, `Invalid route for ${label}: "${route}"`)
+        return
+      }
+      const stripped = route.replace(/^\/+/, '').replace(/\/+$/, '')
+      const candidates = stripped === ''
+        ? [path.join(docsRoot, 'index.md')]
+        : [
+            path.join(docsRoot, stripped),
+            path.join(docsRoot, `${stripped}.md`),
+            path.join(docsRoot, stripped, 'index.md')
+          ]
+      if (!candidates.some(c => fs.existsSync(c))) {
+        report(manifestPath, `Route target missing in Docs/ for ${label}: "${route}"`)
+      }
+    }
+    for (const navItem of manifest.nav || []) {
+      checkRoute(navItem.link, `nav "${navItem.text}"`)
+    }
+    for (const [section, groups] of Object.entries(manifest.sidebar || {})) {
+      for (const group of groups || []) {
+        for (const item of group.items || []) {
+          checkRoute(item.link, `sidebar[${section}] "${item.text}"`)
+        }
+      }
+    }
+  } catch (err) {
+    report(manifestPath, `Invalid JSON: ${err?.message || err}`)
+  }
+} else {
+  report(manifestPath, 'Docs/site-manifest.json is missing.')
+}
+
 console.log(`Checked ${docFiles.length} documentation files.`)
 if (errors.length > 0) {
   console.error(`\nFAILED with ${errors.length} documentation verification error(s):\n`)

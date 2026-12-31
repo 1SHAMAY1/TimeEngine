@@ -224,6 +224,8 @@ void EmitFunction(std::ostringstream &out, const std::string &ownerName, const R
         execBits |= 1u << 1;
     if (f.IsAsync)
         execBits |= 1u << 2;
+    if (f.IsCallInEditor)
+        execBits |= 1u << 3;
     if (execBits != 0)
         out << "            methodDesc.ExecFlags = " << static_cast<int>(execBits) << ";\n";
 

@@ -532,8 +532,9 @@ bool ParseFunctionDeclaration(const std::string &src, size_t &i, ReflectedFuncti
         --nameStart;
     fn.Name = prefix.substr(nameStart, nameEnd - nameStart);
 
-    // Skip parameter list (...)
-    (void)ReadParenArgs(src, i);
+    // Inspect parameter list (...) to track zero-arg functions for validators (e.g. CallInEditor)
+    const std::string paramArgs = Trim(ReadParenArgs(src, i));
+    fn.HasParams = !paramArgs.empty() && paramArgs != "void";
 
     // Inspect trailing qualifiers before ';' or '{' (detect trailing const)
     const size_t qualStart = i;

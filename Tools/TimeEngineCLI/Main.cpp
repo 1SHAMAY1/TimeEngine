@@ -756,15 +756,32 @@ static int RunProjectCreate(const TEString &name, const TEString &tmpl, const TE
         return 1;
     }
 
+    struct RawVariant
+    {
+        TEString Mode;
+        bool IsMultiplayer = false;
+        TEString RelPath;
+    };
+
+    TEString basePathRel;
     TEString defaultMode;
     bool defaultMp = false;
-    TEString resolvedVariant;
-    TEString firstVariant;
+    TEArray<RawVariant> rawVariants;
+
+    // Pass 1: Read all fields regardless of line order in Template.teinfo
     TEFileSystem::ForEachLine(teinfoPath,
                               [&](const TEString &line) -> bool
                               {
                                   const TEString t = line.Trim();
-                                  if (t.StartsWith("DefaultScriptMode:"))
+                                  if (t.IsEmpty() || t.StartsWith("#"))
+                                      return true;
+                                  if (t.StartsWith("BasePath:"))
+                                  {
+                                      const TEString rel = t.Mid(9).Trim();
+                                      if (!rel.IsEmpty() && !rel.Contains(".."))
+                                          basePathRel = rel;
+                                  }
+                                  else if (t.StartsWith("DefaultScriptMode:"))
                                       defaultMode = t.Mid(18).Trim();
                                   else if (t.StartsWith("IsMultiplayer:"))
                                   {
@@ -780,34 +797,61 @@ static int RunProjectCreate(const TEString &name, const TEString &tmpl, const TE
                                           const TEString mpStr = parts[1].Trim();
                                           const bool mp = mpStr.Equals("true", ESearchCase::IgnoreCase) || mpStr == "1";
                                           const TEString rel = parts[2].Trim();
-                                          if (!rel.IsEmpty() && !rel.Contains(".."))
-                                          {
-                                              const TEString cand = tmplRoot / rel;
-                                              if (TEFileSystem::IsDirectory(cand))
-                                              {
-                                                  if (firstVariant.IsEmpty())
-                                                      firstVariant = cand;
-                                                  if (!defaultMode.IsEmpty() &&
-                                                      mode.Equals(defaultMode, ESearchCase::IgnoreCase) &&
-                                                      mp == defaultMp)
-                                                  {
-                                                      resolvedVariant = cand;
-                                                  }
-                                              }
-                                          }
+                                          if (!mode.IsEmpty() && !rel.IsEmpty() && !rel.Contains(".."))
+                                              rawVariants.Add({mode, mp, rel});
                                       }
                                   }
                                   return true;
                               });
 
-    const TEString srcDir = resolvedVariant.IsEmpty() ? firstVariant : resolvedVariant;
+    // Pass 2: Validate BasePath (if declared) and resolve matching default variant
+    TEString baseDir;
+    if (!basePathRel.IsEmpty())
+    {
+        baseDir = tmplRoot / basePathRel;
+        if (!TEFileSystem::IsDirectory(baseDir))
+        {
+            printf("[ERROR] Template '%s' declares missing BasePath folder: %s\n", tmpl.c_str(), baseDir.c_str());
+            return 1;
+        }
+    }
+
+    TEString resolvedVariant;
+    TEString firstVariant;
+    for (size_t i = 0; i < rawVariants.Num(); ++i)
+    {
+        const TEString cand = tmplRoot / rawVariants[i].RelPath;
+        if (!TEFileSystem::IsDirectory(cand))
+            continue;
+        if (firstVariant.IsEmpty())
+            firstVariant = cand;
+        if (!defaultMode.IsEmpty() && rawVariants[i].Mode.Equals(defaultMode, ESearchCase::IgnoreCase) &&
+            rawVariants[i].IsMultiplayer == defaultMp)
+        {
+            resolvedVariant = cand;
+            break;
+        }
+    }
+
+    const TEString srcDir = !resolvedVariant.IsEmpty() ? resolvedVariant : (defaultMode.IsEmpty() ? firstVariant : TEString());
     if (srcDir.IsEmpty() || !TEFileSystem::IsDirectory(srcDir))
     {
-        printf("[ERROR] Template '%s' declares no valid nested Variant folder.\n", tmpl.c_str());
+        printf("[ERROR] Template '%s' declares no matching valid nested Variant folder.\n", tmpl.c_str());
         return 1;
     }
 
     TEString dstDir = outDir.IsEmpty() ? name : (outDir / name);
+    if (!baseDir.IsEmpty())
+    {
+        TEString baseCmd = "xcopy /E /I /Y /Q \"" + baseDir + "\" \"" + dstDir + "\" > nul";
+        int baseRc = system(baseCmd.c_str());
+        if (baseRc != 0)
+        {
+            printf("[ERROR] Failed to copy template BasePath to: %s\n", dstDir.c_str());
+            return 1;
+        }
+    }
+
     TEString cmd = "xcopy /E /I /Y /Q \"" + srcDir + "\" \"" + dstDir + "\" > nul";
     int rc = system(cmd.c_str());
     if (rc != 0)
@@ -1326,7 +1370,7 @@ int main(int argc, char **argv)
                         const TEString &sub = a.Positionals[0];
                         const TEString &target = a.Positionals[1];
                         if (sub == "create")
-                            return RunProjectCreate(target, a.GetString("template", "SideScroller"), a.GetString("out"));
+                            return RunProjectCreate(target, a.GetString("template", "SampleShowcase"), a.GetString("out"));
                         if (sub == "info")
                             return RunProjectInfo(target, a.GetBool("json", false));
                         return TECast<int32>(CliExitCode::InvalidArgs);
