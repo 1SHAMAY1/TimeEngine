@@ -15,7 +15,7 @@ TimeEngine's action-based input framework lives in `Engine/Source/Framework/Inpu
 
 ## Authoring an Input Mapping Context
 
-1. Create an **InputMappingContext** `.teasset` in the **Content Browser** (see starter examples in `Resources/Assets/Input/`).
+1. Create an **InputMappingContext** `.teasset` in the **Content Browser** (see example in `Samples/SampleShowcase/TScript/Assets/Gameplay/`).
 2. Double-click the asset to open **`InputMappingContextAssetEditor`**.
 3. Define actions (e.g., `MoveLeft`, `MoveRight`, `Jump`) and assign physical keys, modifiers, and optional axis scale/deadzones.
 

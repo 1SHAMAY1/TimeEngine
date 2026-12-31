@@ -67,7 +67,7 @@ Built-in commands under `Engine/Source/Framework/Application/Include/Editor/Hist
 .\Artifacts\Bin\Debug-windows-x86_64-vs2022\AssetEditorHost\AssetEditorHost.exe
 
 # Open a specific .teasset file directly
-.\Artifacts\Bin\Debug-windows-x86_64-vs2022\AssetEditorHost\AssetEditorHost.exe --asset=Resources/Assets/Sprites/Hero.teasset
+.\Artifacts\Bin\Debug-windows-x86_64-vs2022\AssetEditorHost\AssetEditorHost.exe --asset=Samples/SampleShowcase/TScript/Assets/Materials/_Shared/Mat_Sprite_Default.teasset
 
 # Open a blank scratch tab for a registered editor
 .\Artifacts\Bin\Debug-windows-x86_64-vs2022\AssetEditorHost\AssetEditorHost.exe --editor=MaterialAsset

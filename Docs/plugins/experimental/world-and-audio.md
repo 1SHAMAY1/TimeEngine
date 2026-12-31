@@ -48,8 +48,16 @@ These plugins live under `Plugins/Experimental/` and may evolve between releases
   <div><code>Plugins/Experimental/GameplayTagPlugin/</code> · Hierarchical gameplay tags &amp; editor tag manager</div>
 </div>
 
-- **Core:** `GameplayTag`, `GameplayTagContainer`, `GameplayTagManager`.
+- **Core:** `GameplayTag`, `GameplayTagContainer`, `GameplayTagManager`, `GameplayTagUtils`.
 - **Component & Editor:** `GameplayTagComponent`, `GameplayTagManagerLayer`, `GameplayTagWidgets`, `GameplayTagProjectSettings`.
+- **Native Tags:** Declare with `TE_DECLARE_GAMEPLAY_TAG(TagName)` and define with `TE_DEFINE_GAMEPLAY_TAG_COMMENT(TagName, "Tag.Path", "Description")` (or call `GameplayTagManager::Get().RegisterNativeTag(...)`). Missing ancestor tags are registered implicitly.
+- **Default Tags (`DefaultGameplayTags` in `GameplayTagPlugin.cpp`):**
+  - **Actor / Identity:** `Actor.Player`, `Actor.NPC`, `Actor.Enemy`, `Actor.Enemy.Boss`
+  - **Team:** `Team.Player`, `Team.Enemy`, `Team.Neutral`
+  - **State:** `State.Idle`, `State.Moving`, `State.Alive`, `State.Dead`, `State.Stunned`, `State.Invulnerable`
+  - **Damage:** `Damage.Physical`, `Damage.Magical`, `Damage.Fire`, `Damage.Poison`, `Damage.True`
+  - **Input & UI:** `Input.Blocked`, `UI.Paused`, `UI.ModalOpen`
+  - **Time Manipulation:** `Time.Rewinding`, `Time.SlowMotion`, `Time.Frozen`, `Time.Immune`
 
 ## SoundSynthesizerPlugin
 

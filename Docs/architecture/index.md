@@ -55,7 +55,7 @@ See [Framework & TimeEditor](/architecture/framework-and-editor) for full detail
 ## Frame Loop & Determinism
 
 ```mermaid
-flowchart LR
+flowchart TD
     Input["1. OS & Input\n(IWindow -> EventDispatcher -> InputSystem)"]
     Fixed["2. Fixed Simulation\n(ECS, PhysicsWorld, TScript)"]
     Snapshot["3. State Snapshot\n(Deterministic Invariants / WIP Rewind)"]

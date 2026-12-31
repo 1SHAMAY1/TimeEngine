@@ -39,7 +39,7 @@ Traditional game development forces constant context-switching between separate 
 
 ### Sample Showcases
 
-Showcase scenes live under `Resources/Assets/Scenes/` as `.teasset` files, with screenshots and 10s recordings under [`Resources/Media/`](Resources/Media/). See the full gallery and video players on the [Showcase page](https://1shamay1.github.io/TimeEngine/getting-started/showcase).
+Showcase scenes live under `Samples/SampleShowcase/TScript/Assets/Scenes/` as `.teasset` files, with screenshots and 10s recordings under [`Resources/Media/`](Resources/Media/). See the full gallery and video players on the [Showcase page](https://1shamay1.github.io/TimeEngine/getting-started/showcase).
 
 | 2D Physics Arena (Velox XPBD) | 2D Platformer Playground | Basic 2D Lighting |
 | :---: | :---: | :---: |

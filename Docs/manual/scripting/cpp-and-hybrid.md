@@ -1,6 +1,6 @@
 # C++ & Hybrid Workflow
 
-TimeEngine supports **pure TScript**, **pure C++20**, and **Hybrid (C++ + TScript)** projects across Windows, Linux, and macOS — with no external Lua VM and no C# runtime dependency. See the starter template at `Resources/Templates/HybridCpp/`.
+TimeEngine supports **pure TScript**, **pure C++20**, and **Hybrid (C++ + TScript)** projects across Windows, Linux, and macOS — with no external Lua VM and no C# runtime dependency. Choose **C++** or **Hybrid** in the Project Hub's **Empty Project** wizard to scaffold `<ProjectDir>/Source/` automatically.
 
 ## Project & Artifact Layout
 

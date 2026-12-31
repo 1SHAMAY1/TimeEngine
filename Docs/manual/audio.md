@@ -49,7 +49,7 @@ TimeEngine ships a starter library of **44.1 kHz, 16-bit PCM WAV** files under `
 - `Resources/Audio/UI/` — 5 UI interaction sounds
 - `Resources/Audio/Footsteps/` — Grass and Stone footsteps
 
-Pre-configured `.teasset` buses and audio cues live in `Resources/Assets/Audio/`.
+Pre-configured `.teasset` buses, audio cues, synth instruments, and scores live in `Samples/SampleShowcase/TScript/Assets/Audio/`.
 
 ## Headless / CI Runs
 

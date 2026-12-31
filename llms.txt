@@ -26,7 +26,7 @@
 - [Rendering & 2D Lighting](Docs/manual/rendering-and-lighting.md): `Renderer2D`, materials, post-process stack, lights, and cameras.
 - [Physics & Collision](Docs/manual/physics-and-collision.md): Velox XPBD `PhysicsWorld`, bodies, colliders, `Area2D`, and movement helpers.
 - [Audio & Mixing](Docs/manual/audio.md): `miniaudio` engine, `AudioSource2D`, `AudioListener`, and `AudioBus` hierarchy.
-- [UI & HUD](Docs/manual/ui-and-hud.md): `UIAssetEditor`, `CanvasLayer`, `UIComponent`, `UIWidgetComponent`, and `ViewModel`.
+- [UI & HUD](Docs/manual/ui-and-hud.md): Pure-ECS `HUD*` components, `UISystemPipeline`, `UIMaterialRenderer` (`RenderThread` flush), `UIAssetEditor`, `ViewModelAsset`, and the `SampleShowcase` UI pack.
 - [Input System](Docs/manual/input-system.md): `InputSystem`, `InputAction`, prioritized `InputMappingContext`, and remapping.
 - [TScript Language Guide](Docs/manual/scripting/tscript.md): Syntax, `T_REGISTER_PROPERTY`, lifecycle callbacks, and reflection calls.
 - [C++ & Hybrid Workflow](Docs/manual/scripting/cpp-and-hybrid.md): `--project=`, `TScriptHeaderGen`, `TEHT`, and `.hot/` shadow-copy hot-reload.

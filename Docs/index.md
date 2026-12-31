@@ -13,6 +13,9 @@ hero:
       text: Get Started
       link: /getting-started/installation
     - theme: alt
+      text: Downloads
+      link: /downloads
+    - theme: alt
       text: User Manual
       link: /manual/editor-workspace
     - theme: alt

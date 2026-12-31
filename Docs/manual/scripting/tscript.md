@@ -48,7 +48,7 @@ class PlatformerController2D
     }
 ```
 
-Browse ten production starter scripts in `Resources/Scripts/` (covering platformer/top-down controllers, smooth camera follow, collectibles, health, bounce pads, patrol AI, lighting pulse, and audio triggers).
+Browse example scripts in `Samples/SampleShowcase/TScript/Assets/Scripting/` (and PCG consumer scripts in `Samples/SampleShowcase/TScript/Assets/PCG/ConsumerScripts/`).
 
 ## Property Registration (`TE_PROPERTY`)
 
@@ -114,7 +114,7 @@ Validate one script or an entire folder without launching the editor:
 
 ```powershell
 .\Scripts\Windows\TimeEngineCLI.bat tscript check Resources/Scripts
-.\Scripts\Windows\TimeEngineCLI.bat tscript check Resources/Scripts/Player/PlatformerController2D.teasset --json
+.\Scripts\Windows\TimeEngineCLI.bat tscript check Samples/SampleShowcase/TScript/Assets/Scripting/NewTScript.teasset --json
 ```
 
 ## Determinism & Snapshotting

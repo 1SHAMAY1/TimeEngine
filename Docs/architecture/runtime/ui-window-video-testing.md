@@ -12,9 +12,22 @@ flowchart LR
 
 - Client, editor, and plugin code **always** targets `TimeGUI` or `TimeHUD` and never includes `ForgeUI` headers.
 - UI backend code inside `Engine/Source/Runtime/UI/Source/ForgeUI/` **never** includes or calls `TimeGUI`.
-- Reusable widgets (`Engine/Source/Runtime/UI/Include/Widgets/`): `UICoreWidgets`, `UIContainers`, `UICodeEdit`, `UIMarkdownViewer` (via `md4c`), `UINodeGraph`, `GraphNodes`, `UISearchBar`, `UITextBox`, `UITileView`, `UIToggleSwitch`, `UITreeView`.
-- Layout & MVVM helpers: `UIAnchor.hpp`, `UIDPIScaler.hpp`, `UIInputConfig.hpp`, `UIWidget.hpp`, `UIWidgetRegistry.hpp`, `TEViewModel.hpp`, `ClientUINavigationProcessor.hpp`, `TimeHUD.hpp`.
+- Reusable widgets (`Engine/Source/Runtime/UI/Include/Widgets/`): `UICodeEdit.hpp`, `UIMarkdownViewer.hpp` (via `md4c`), `UINodeGraph.hpp`, `UISearchBar.hpp`, `UITextBox.hpp`, `UITileView.hpp`, `UITreeView.hpp`.
+- Layout & input helpers: `UIAnchor.hpp`, `UIDPIScaler.hpp`, `UIInputConfig.hpp`, `UIBindingTypes.hpp`, `TimeHUD.hpp`.
 - `IForgeUIRenderBackend::CreateForCurrentRHI()` automatically selects the active graphics backend from `RendererAPI::GetAPI()` (DirectX 11 and OpenGL 4.5 active on Windows; Vulkan returns `CreateForgeUINullBackend()` while `FORGE_HAS_VULKAN=0`; OpenGL ES 3.0 UI overlay is currently blocked on upstream `ForgeBackend_OpenGL.cpp` calling `glDrawElementsBaseVertex` on ES 3.0 contexts).
+
+### Pure-ECS Gameplay UI Runtime & Threading Model
+
+Gameplay UI runs without `TimeGUI` or OOP widget hierarchies through three Scene headers:
+- `Engine/Source/Runtime/Scene/Include/UI/UIComponents.hpp` — 16 deterministic POD `HUD*` components (`HUDCanvasComponent`, `HUDRectComponent`, `HUDLayoutGroupComponent`, `HUDTextComponent`, `HUDImageComponent`, `HUDGaugeComponent`, `HUDButtonComponent`, `HUDSubWidgetComponent`, `HUDScriptComponent`, `HUDAnimComponent`, `HUDNavComponent`, `HUDDataStoreComponent`, `HUDBindingComponent`, `HUDBindingListComponent`, `HUDSlotComponent`, `HUDSemanticsComponent`).
+- `Engine/Source/Runtime/Scene/Include/UI/UISystems.hpp` — `UIBindingSystem`, `UILayoutSystem` (outermost-canvas DPI scaling, topological sort, layout groups), `UIAnimSystem`, `UINavSystem` (modal `ScreenStack` + `UIInputConfig`), `HUDScriptSystem`, `UIRenderSystem`, and `UISystemPipeline`.
+- `Engine/Source/Runtime/Scene/Include/UI/UIMaterialRenderer.hpp` — offscreen `MD_UI` material renderer with `BaseColor` tint fallback when running headlessly without a GPU backend.
+
+**`WidgetThread` / `RenderThread` Isolation & Backend Safeguards:**
+- `UIMaterialRenderer::Render()` performs only mutex-guarded cache reads and request enqueues (zero GPU calls).
+- `UISystemPipeline::FlushRenderThreadWork(viewportW, viewportH)` executes strictly on `RenderThread` in `Engine/Source/Framework/Application/Source/Application.cpp` before `TimeGUI::RenderDrawData(...)`, draining retired GPU objects, queued texture/font uploads, offscreen `Framebuffer` material draws, and deferred `TimeHUDScene` GPU sync (calling `TimeGUI::RequestRedraw()` when newly loaded UI assets finish).
+- `Engine/Source/Runtime/UI/Source/ForgeUI/ForgeTimeHUD_CacheFont.cpp` mutex-guards the font cache keyed by `(Path, quantized PixelHeight)` and draws non-MSDF STB RGBA8 alpha fonts via `AddTexturedQuad` (bypassing `ForgeUI` DX11/Vulkan's hardcoded `textMode = 1` MSDF shader path without modifying `ThirdParty/ForgeUI/`).
+- `Engine/Source/Runtime/UI/Source/ForgeUI/ForgeTimeGUI_Core.cpp` resets `ForgeUI` `hotId` after `BeginFrame()` so hover/click state cannot remain latched and block viewport input capture.
 
 ---
 
@@ -52,3 +65,4 @@ Added as the 12th runtime module, `Video` provides asynchronous offscreen viewpo
 | `HeadlessTestRunner.hpp` | Runs registered suites headlessly via `--headless --test`, `--headless --stress-test`, or `TimeEngineCLI test`. |
 | `ImageDiff.hpp` | Pixel-level screenshot comparison utility for rendering regression checks. |
 | `Fixtures/RuleChecker/{Pass,Fail}/` | Verified fixture corpus used by `premake5 check-rules-tests`. |
+| `Engine/Source/Runtime/Testing/Source/Unit/UISystemTests.cpp` | `UISystemSuite` (14 test cases) covering pure-ECS UI layout, bindings, modal screen stacks, sub-widget cycle guards, starter/`SampleShowcase` UI packs, and deferred `RenderThread` safety. |

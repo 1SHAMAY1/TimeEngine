@@ -63,7 +63,7 @@ All `Build`/`Rebuild` scripts accept `[Debug|Release|Dist] [--graphics-api=all|d
 - **Filesystem, Log, Events, Plugins, Audio, CLI:** `Engine/Source/Runtime/Core/Include/Utils/TEFileSystem.hpp`, `Log.h`, `Events/Event.h`, `Plugin/PluginManager.hpp`, `Audio/AudioWorld.hpp`, `CLI/CLIRegistry.hpp`
 - **Math:** `Engine/Source/Runtime/Math/Include/MathUtils.hpp`, `MathAPI.hpp`
 - **RHI & Renderer2D:** `Engine/Source/Runtime/RHI/Include/RendererAPI.hpp`, `Shader.hpp`, `Texture.hpp`, `Framebuffer.hpp`, `TEColor.hpp`, `Engine/Source/Runtime/Renderer2D/Include/Renderer2D.hpp`, `PostProcessStack.hpp`
-- **UI & Window:** `Engine/Source/Runtime/UI/Include/TimeGUI.hpp`, `TimeHUD.hpp`, `Engine/Source/Runtime/Window/Include/IWindow.hpp`
+- **UI & Window:** `Engine/Source/Runtime/UI/Include/TimeGUI.hpp`, `TimeHUD.hpp`, `Engine/Source/Runtime/Scene/Include/UI/UIComponents.hpp`, `UISystems.hpp`, `UIMaterialRenderer.hpp`, `Engine/Source/Runtime/Window/Include/IWindow.hpp`
 - **Physics, Scene, Scripting, Network, Video, Testing:**
   - `Engine/Source/Runtime/Physics/Include/PhysicsWorld.hpp`
   - `Engine/Source/Runtime/Scene/Include/Scene.hpp`, `SceneSerializer.hpp`, `EntityManager.hpp`, `ComponentRegistry.hpp`

@@ -13,13 +13,13 @@ TimeEngine ships three native command-line workflows: **`TimeEngineCLI`** for pr
 .\Scripts\Windows\TimeEngineCLI.bat doctor
 
 # Create a new project from a starter template
-.\Scripts\Windows\TimeEngineCLI.bat project create MyGame --template SideScroller --out ./MyGame
+.\Scripts\Windows\TimeEngineCLI.bat project create MyGame --template SampleShowcase --out ./MyGame
 
 # Validate asset integrity and references (JSON output for CI)
-.\Scripts\Windows\TimeEngineCLI.bat asset validate Resources/Assets/Scenes/Showcase_2D_Physics.teasset --json
+.\Scripts\Windows\TimeEngineCLI.bat asset validate Samples/SampleShowcase/TScript/Assets/Scenes/PhysicsShowcase.teasset --json
 
 # Check forward and reverse asset dependencies
-.\Scripts\Windows\TimeEngineCLI.bat asset refs Resources/Assets/Sprites --reverse
+.\Scripts\Windows\TimeEngineCLI.bat asset refs Samples/SampleShowcase/TScript/Assets/Textures --reverse
 
 # Find unreferenced orphan assets without deleting them
 .\Scripts\Windows\TimeEngineCLI.bat asset clean-orphans Resources/Assets --dry-run
@@ -46,8 +46,8 @@ All commands accept global flags (`--quiet`/`-q`, `--verbose`/`-v`, `--no-color`
 ```powershell
 .\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe `
   --headless --play `
-  --project Resources/Templates/SampleShowcase/TScript/SampleShowcase.teproj `
-  --scene Resources/Assets/Scenes/Showcase_2D_Physics.teasset `
+  --project Samples/SampleShowcase/TScript/SampleShowcase.teproj `
+  --scene Samples/SampleShowcase/TScript/Assets/Scenes/PhysicsShowcase.teasset `
   --record Saved/Recordings/physics_demo.mp4 `
   --record-region viewport `
   --record-fps 30 --quit-after 310
@@ -58,8 +58,8 @@ All commands accept global flags (`--quiet`/`-q`, `--verbose`/`-v`, `--no-color`
 ```powershell
 .\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe `
   --headless --no-splash `
-  --project Resources/Templates/SampleShowcase/TScript/SampleShowcase.teproj `
-  --scene Resources/Assets/Scenes/Showcase_2D_Platformer_Playground.teasset `
+  --project Samples/SampleShowcase/TScript/SampleShowcase.teproj `
+  --scene Samples/SampleShowcase/TScript/Assets/Scenes/MainScene.teasset `
   --capture-ui Saved/editor_capture.png `
   --capture-frames 60 --quit-after 65
 ```

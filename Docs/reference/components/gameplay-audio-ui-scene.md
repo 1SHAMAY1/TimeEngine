@@ -65,11 +65,15 @@ Header: `Engine/Source/Runtime/Scene/Include/AudioSource2DComponent.hpp`
 Header: `Engine/Source/Runtime/Scene/Include/CanvasLayerComponent.hpp`
 - `LayerOrder` (`int`, `0`), `Visible` (`bool`, `true`), `InputEnabled` (`bool`, `true`).
 
-### `UIComponent`, `UICanvasComponent` & `UIImageComponent`
-Header: `Engine/Source/Runtime/Scene/Include/UI/UIComponent.hpp`
-- **`UIComponent`:** `Anchors` (`TEVector4`), `Position` (`TEVector2`), `Size` (`(200, 48)`), `Pivot` (`TEVector2`), `Padding` (`(4, 4, 4, 4)`), `ZOrder` (`0`), `Visible` (`true`), `Interactable` (`true`), `TintColor` (`TEVector4`), `TexturePath` (`""`), `NineSliceMargins` (`(8, 8, 8, 8)`), `Rounding` (`4.0f`).
-- **`UICanvasComponent`:** `ReferenceResolution` (`(1920, 1080)`), `ScaleRule` (`EUIDPIScaleRule::ShortestSide`), `ClipToBounds` (`true`).
-- **`UIImageComponent`:** `PreserveAspect` (`false`).
+### `UIComponents` (Pure-ECS Gameplay UI)
+Header: `Engine/Source/Runtime/Scene/Include/UI/UIComponents.hpp`
+
+Sixteen deterministic, snapshot-safe POD components driven by `UISystemPipeline` (`Engine/Source/Runtime/Scene/Include/UI/UISystems.hpp`):
+- **Layout & Root:** `HUDCanvasComponent` (`LayerOrder`, `ScaleMode`, `ScaleRule`, `ReferenceSize`, `Visible`, `Active`, `InputEnabled`, `IsModal`, `AutoHandleBackButton`, `InputConfig`, `UseRetainedCache`, `ScreenStack`), `HUDRectComponent` (`AnchorMin`/`AnchorMax`, `Offset`, `Size`, `Pivot`, `Padding`, `ZOrder`, `Visible`, `ClipChildren`, `SizeToContent`, `ScreenRect`), `HUDLayoutGroupComponent` (`Mode`: `Free`/`Horizontal`/`Vertical`/`Grid`/`Overlay`, `Spacing`, `ContentPadding`, `GridColumns`, `HAlign`, `VAlign`).
+- **Visuals & Controls:** `HUDTextComponent` (`Text`, `FontPath`, `FontSize`, `Color`, `ShadowColor`/`ShadowOffset`, `HAlign`, `VAlign`), `HUDImageComponent` (`AssetPath`, `MaterialPath`, `DrawAs`: `RoundedBox`/`Image`/`Box9Slice`/`Border9Slice`, `Tint`, `BorderColor`, `BorderWidth`, `NineSliceBordersPx`, `TextureSize`, `UVMin`/`UVMax`, `Rounding`), `HUDGaugeComponent` (`Value`/`Min`/`Max`, `Kind`: `LinearBar`/`RadialArc`/`Ring`, `StartAngleRad`, `Clockwise`, `InnerRadiusFrac`, `FillColor`, `TrackColor`, `CornerRadius`, `MaterialPath`, `TrackTexturePath`, `FillTexturePath`), `HUDButtonComponent` (`Label`, `OnClickAction`, `Enabled`, `ToggleMode`, `Checked`, style colors, `Rounding`, `FontPath`/`FontSize`, normal/hover/pressed/disabled skin paths, `MaterialPath`, `SkinSliceBordersPx`, `State`, `WasClicked`).
+- **Composition & Scripting:** `HUDSubWidgetComponent` (`SubWidgetAssetPath`, `InstanceOverrides` semicolon-separated `Key=Value` pairs), `HUDScriptComponent` (`ScriptSource`, `ScriptAssetPath`, `Enabled`).
+- **Animation, Navigation & Accessibility:** `HUDAnimComponent` (`AnimId`, `TargetField`, `Curve`, `StartValue`, `TargetValue`, `DurationOrSpeed`, `Playing`), `HUDNavComponent` (`Focusable`, `TabIndex`, `ShowFocusRing`, directional entity links, `Focused`), `HUDSlotComponent` (`UseGpuScene`, `SceneSlot`), `HUDSemanticsComponent` (`Role`, `Label`).
+- **Data Stores & Binding:** `HUDDataStoreComponent` (flat SoA `KeyHashes`/`Keys`/`Values`/`DirtyMask`/`Version`), `HUDBindingComponent` (`SourceComponent`, `StoreName`, `SourceField`, `TargetProperty`, `Op`, `FormatPattern`, `ParamA`, `ParamB`, `TwoWay`), `HUDBindingListComponent` (`TEArray<HUDBindingComponent>`).
 
 ### `UIWidgetComponent`
 Header: `Engine/Source/Runtime/Scene/Include/UIWidgetComponent.hpp`

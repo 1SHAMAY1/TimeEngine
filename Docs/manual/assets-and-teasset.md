@@ -53,7 +53,7 @@ Importing through the Content Browser generates the `.teasset` wrapper and regis
 ## Project & Starter Asset Layout
 
 - **Project assets** live under `<ProjectDir>/Assets/` and are configured by `<ProjectDir>/<ProjectName>.teproj`.
-- **Engine starter assets** live under `Resources/Assets/` (audio cues, sprites, animations, tilesets, materials, input contexts, UI canvases, and showcase scenes) and `Resources/Audio/` (44.1 kHz 16-bit PCM WAV starter tracks).
+- **Sample showcase assets** live under `Samples/SampleShowcase/TScript/Assets/` (audio buses/cues/synth/scores, textures, animations, materials, gameplay/input assets, UI assets, VFX, PCG, and showcase scenes), alongside starter WAV tracks in `Resources/Audio/`.
 - **Plugin assets** live inside `Plugins/<Category>/<PluginName>/Resources/`.
 
 ## Validating Assets from the CLI
@@ -62,10 +62,10 @@ Importing through the Content Browser generates the `.teasset` wrapper and regis
 
 ```powershell
 # Validate integrity and broken references in an asset or folder
-.\Scripts\Windows\TimeEngineCLI.bat asset validate Resources/Assets/Scenes/Showcase_2D_Physics.teasset
+.\Scripts\Windows\TimeEngineCLI.bat asset validate Samples/SampleShowcase/TScript/Assets/Scenes/PhysicsShowcase.teasset
 
 # Inspect forward and reverse references
-.\Scripts\Windows\TimeEngineCLI.bat asset refs Resources/Assets/Materials/Mat_Sprite_Default.teasset --reverse
+.\Scripts\Windows\TimeEngineCLI.bat asset refs Samples/SampleShowcase/TScript/Assets/Materials/_Shared/Mat_Sprite_Default.teasset --reverse
 
 # Detect unreferenced assets without deleting anything
 .\Scripts\Windows\TimeEngineCLI.bat asset clean-orphans Resources/Assets --dry-run

@@ -30,9 +30,9 @@ Scenes are saved as plain-text `.teasset` files by `SceneSerializer` (`Engine/So
 - You can validate and inspect scene files headlessly using `TimeEngineCLI`:
 
 ```powershell
-.\Scripts\Windows\TimeEngineCLI.bat scene list Resources/Assets/Scenes
-.\Scripts\Windows\TimeEngineCLI.bat scene validate Resources/Assets/Scenes/Showcase_2D_Physics.teasset
-.\Scripts\Windows\TimeEngineCLI.bat scene inspect Resources/Assets/Scenes/Showcase_2D_Physics.teasset --json
+.\Scripts\Windows\TimeEngineCLI.bat scene list Samples/SampleShowcase/TScript/Assets/Scenes
+.\Scripts\Windows\TimeEngineCLI.bat scene validate Samples/SampleShowcase/TScript/Assets/Scenes/PhysicsShowcase.teasset
+.\Scripts\Windows\TimeEngineCLI.bat scene inspect Samples/SampleShowcase/TScript/Assets/Scenes/PhysicsShowcase.teasset --json
 ```
 
 ## Play-in-Editor (PIE) Lifecycle

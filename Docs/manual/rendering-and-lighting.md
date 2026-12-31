@@ -26,7 +26,7 @@ TimeEngine's material system is built directly into core (`Engine/Source/Runtime
 | **MaterialInstance** | Lightweight parameter override referencing a parent Material without duplicating shader logic. |
 | **MaterialParamCollection** | Global shared parameter set (e.g., time-of-day tint, wind vector) readable by multiple materials at once. |
 
-`PostProcessStack` (`Engine/Source/Runtime/Renderer2D/Include/PostProcessStack.hpp`) applies full-screen post-process materials (such as the `PP_*` presets under `Resources/Assets/Materials/`) after the main 2D scene pass.
+`PostProcessStack` (`Engine/Source/Runtime/Renderer2D/Include/PostProcessStack.hpp`) applies full-screen post-process materials (such as the `PP_*` presets under `Samples/SampleShowcase/TScript/Assets/Materials/PostProcess/`) after the main 2D scene pass.
 
 ![2D Lighting and Post-Process Showcase](../../Resources/Media/Screenshots/Showcase_2D_Lighting_PostProcess.png)
 

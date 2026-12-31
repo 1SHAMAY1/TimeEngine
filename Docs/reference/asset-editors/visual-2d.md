@@ -75,7 +75,7 @@ Registered in `Engine/Source/Framework/Application/Source/Editor/MaterialAssetEd
 
 ## UI Asset
 
-`UIAssetEditor` (`Engine/Source/Framework/Application/Include/Editor/Panels/UIAssetEditor.hpp`) is a dual-view editor combining an **ECS Hierarchy**, **Visual Node Graph** / **Code View**, **UI Preview (9-Slice & Auto-Scale)** with aspect presets (`1080p`, `720p`, `9:16`, `4K`), **ViewModel Bindings**, and **Class Defaults**.
+`UIAssetEditor` (`Engine/Source/Framework/Application/Source/Editor/Panels/UIAssetEditor.cpp`) is a dual-view editor for pure-ECS `UIAsset` (`m_Components`) files combining an **ECS Hierarchy** (visibility eye toggles, inline add-child controls), **Visual Node Graph** / **Code View**, **UI Preview (9-Slice & Auto-Scale)** with aspect presets (`1080p`, `720p`, `9:16`, `4K`), **ViewModel Bindings**, `Asset:*` pickers, inline `TEColor` swatch/hex editing, and **Class Defaults**.
 
 <div class="te-media-grid">
   <div class="te-media-card">

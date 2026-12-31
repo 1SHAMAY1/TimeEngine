@@ -15,28 +15,24 @@ You can also skip the Project Hub and open a project and scene directly:
 
 ```powershell
 .\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe `
-  --project Resources/Templates/SampleShowcase/TScript/SampleShowcase.teproj `
-  --scene Resources/Assets/Scenes/Showcase_2D_Platformer_Playground.teasset
+  --project Samples/SampleShowcase/TScript/SampleShowcase.teproj `
+  --scene Samples/SampleShowcase/TScript/Assets/Scenes/MainScene.teasset
 ```
 
 ![Project Launcher Hub](../../Resources/Media/Screenshots/Editor_ProjectLauncher.png)
 
 ## 2. Starter Templates
 
-TimeEngine ships five ready-to-open project templates under `Resources/Templates/`:
+TimeEngine ships one curated starter project template under `Resources/Templates/`:
 
-| Template | Directory | Purpose |
+| Template | Directory | Layout & Purpose |
 | :--- | :--- | :--- |
-| **SampleShowcase** | `Resources/Templates/SampleShowcase` | Playground pre-wired to engine starter assets and showcase scenes. |
-| **SideScroller** | `Resources/Templates/SideScroller` | 2D side-scrolling platformer starter using `Mannequin2D` sheets. |
-| **TopDown** | `Resources/Templates/TopDown` | 4-directional top-down 2D starter. |
-| **TextBasedGame** | `Resources/Templates/TextBasedGame` | Narrative/UI-focused project layout. |
-| **HybridCpp** | `Resources/Templates/HybridCpp` | Native C++20 `<ProjectDir>/Source/` module combined with TScript assets. |
+| **SampleShowcase** | `Samples/SampleShowcase` | Complete feature playground pre-wired to all sample assets and showcase scenes under `TScript/` (directly openable in TimeEditor). |
 
 You can also scaffold a project headlessly from the CLI:
 
 ```powershell
-.\Scripts\Windows\TimeEngineCLI.bat project create MyFirstGame --template SideScroller --out ./MyFirstGame
+.\Scripts\Windows\TimeEngineCLI.bat project create MyFirstGame --template SampleShowcase --out ./MyFirstGame
 ```
 
 ## 3. Build a Minimal 2D Scene
@@ -52,14 +48,14 @@ Once your project opens in the workspace:
 2. **Create a Player Entity:**
    - Click **+ Add Entity** and name it `Player`.
    - Set its `TransformComponent` position to `(0, 2, 0)`.
-   - Add **`SpriteComponent`** and assign a texture `.teasset` from `Resources/Assets/Sprites/` via the **Content Browser**.
+   - Add **`SpriteComponent`** and assign a texture `.teasset` from `Samples/SampleShowcase/TScript/Assets/Textures/` via the **Content Browser**.
    - Add **`RigidBody2DComponent`** (default `BodyType` is `Dynamic`, `Mass` is `1.0`, `GravityScale` is `1.0`).
 3. **Add a Camera:**
    - Ensure a camera entity exists with **`PlayerCameraComponent`** (`OrthographicSize = 5.0` by default).
 
 ## 4. Attach a TScript Behavior
 
-Create a new `.teasset` script in your project's `Assets/Scripts/` folder (or browse the 10 starter scripts in `Resources/Scripts/`). TScript files identify themselves on Line 1 with `// AssetType: TScript`:
+Create a new `.teasset` script in your project's `Assets/Scripts/` folder (or inspect scripts under `Samples/SampleShowcase/TScript/Assets/Scripting/`). TScript files identify themselves on Line 1 with `// AssetType: TScript`:
 
 ```tscript
 // AssetType: TScript
