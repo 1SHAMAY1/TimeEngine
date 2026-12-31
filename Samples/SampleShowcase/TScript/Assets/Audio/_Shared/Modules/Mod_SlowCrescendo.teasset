@@ -1,0 +1,10 @@
+SoundModule: Mod_SlowCrescendo
+---TSCRIPT---
+// Reusable cinematic filter & volume crescendo module
+func OnModulate(dt, age)
+{
+    var t = age * 0.15
+    if (t > 1.0) { t = 1.0 }
+    SetParam("FilterCutoff", 350.0 + t * 4800.0)
+    SetParam("MasterGain", 0.35 + t * 0.55)
+}

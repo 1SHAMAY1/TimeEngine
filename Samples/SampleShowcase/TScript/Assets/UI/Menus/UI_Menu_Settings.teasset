@@ -1,0 +1,162 @@
+UIAsset: UI_Menu_Settings
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 1920.0 1080.0
+DPIScaleRule: 0
+InputConfig: 1|0|1|1|1|1
+ViewModel: Audio
+AttachedVM: Audio|UI/_Shared/ViewModels/VM_AudioSettings.teasset|1
+ECSNode: 1|0|SetRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDCanvasComponent
+ECSProp: ReferenceSize=1920.0 1080.0
+ECSProp: ScaleRule=0
+ECSProp: Visible=true
+ECSProp: Active=true
+ECSProp: IsModal=true
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=1920.0 1080.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSNode: 2|1|SetPanel|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.50
+ECSProp: AnchorMax=0.50 0.50
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=520.0 420.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=18.0 18.0 18.0 18.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_DarkGlass.png
+ECSProp: MaterialPath=Materials/UI/MAT_UI_FrostedGlass.teasset
+ECSComp: 2|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=14.0
+ECSProp: ContentPadding=28.0 24.0 28.0 24.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=1
+ECSProp: VAlign=0
+ECSNode: 3|2|Title|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=460.0 40.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 3|HUDTextComponent
+ECSProp: Text=AUDIO & DISPLAY SETTINGS
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=22.0
+ECSProp: Color=0.42 0.78 1.00 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1
+ECSNode: 4|2|Row0|1
+ECSComp: 4|TagComponent
+ECSComp: 4|TransformComponent
+ECSComp: 4|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=440.0 44.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 4|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Controls/W_SliderRow.teasset
+ECSProp: InstanceOverrides=Label=Master Volume
+ECSNode: 5|2|Row1|1
+ECSComp: 5|TagComponent
+ECSComp: 5|TransformComponent
+ECSComp: 5|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=440.0 44.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=3
+ECSProp: Visible=true
+ECSComp: 5|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Controls/W_SliderRow.teasset
+ECSProp: InstanceOverrides=Label=Music Volume
+ECSNode: 6|2|Row2|1
+ECSComp: 6|TagComponent
+ECSComp: 6|TransformComponent
+ECSComp: 6|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=440.0 44.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=4
+ECSProp: Visible=true
+ECSComp: 6|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Controls/W_SliderRow.teasset
+ECSProp: InstanceOverrides=Label=SFX Volume
+ECSNode: 7|2|Row3|1
+ECSComp: 7|TagComponent
+ECSComp: 7|TransformComponent
+ECSComp: 7|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=440.0 44.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=5
+ECSProp: Visible=true
+ECSComp: 7|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Controls/W_SliderRow.teasset
+ECSProp: InstanceOverrides=Label=Voice Volume
+ECSNode: 8|2|SubToggle|1
+ECSComp: 8|TagComponent
+ECSComp: 8|TransformComponent
+ECSComp: 8|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=260.0 40.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=6
+ECSProp: Visible=true
+ECSComp: 8|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Buttons/W_ToggleSwitch.teasset
+ECSNode: 9|2|ApplyBtn|1
+ECSComp: 9|TagComponent
+ECSComp: 9|TransformComponent
+ECSComp: 9|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=200.0 44.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=7
+ECSProp: Visible=true
+ECSComp: 9|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Buttons/W_PrimaryButton.teasset
+ECSProp: InstanceOverrides=Label=APPLY CHANGES

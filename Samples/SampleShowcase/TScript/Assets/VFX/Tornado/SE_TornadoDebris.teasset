@@ -1,0 +1,65 @@
+ParticleFX: SE_TornadoDebris
+Space: 0
+BlendMode: 1
+RenderMode: 3
+Shape: 1
+ShapeRadius: 56.0
+ShapeInnerRadius: 34.0
+ShapeBoxExtents: 40.0 12.0
+ShapeLineLength: 60.0
+ConeAngleDeg: 35.0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+VortexStrength: 8.0
+VortexRadialPull: 10.0
+FunnelSlope: 0.50
+FunnelBaseRadius: 28.0
+FunnelExponent: 1.35
+CoherentHelix: 0
+ConeTaper: 0.0
+HorizontalDrag: 0.1
+InwardPull: 0.0
+TurbulenceStrength: 35.0
+TurbulenceFreq: 3.0
+StreakLength: 0.06
+AlignToVelocity: 1
+StretchBySpeed: 1.1
+WarmupTime: 0.0
+TrailLength: 0
+TrailRecordInterval: 0.025
+TexturePath: Textures/Particles/Core/SparkStreak.teasset
+UVPanSpeed: 0.0 0.0
+FlipBookGrid: 1 1
+FlipBookMode: 0
+FlipBookFPS: 12.0
+MaxParticles: 160
+SpawnRate: 0.0
+LifetimeMin: 0.65
+LifetimeMax: 1.15
+SizeStart: 10.0
+SizeEnd: 5.0
+SizeRandom: 0.7 1.4
+SpeedScale: 0.8 1.25
+RotationStartDeg: 0.0 0.0
+AngularVelocityDeg: 0.0 0.0
+ColorVariation: 0.1
+Gravity: 0.0 -40.0
+InitialVelocity: 0.0 75.0
+VelocitySpread: 45.0
+Drag: 0.25
+ColorStart: 0.80 0.86 0.94 0.90
+ColorEnd: 0.45 0.54 0.65 0.0
+AlphaCurvePath: ../_Shared/Curves/CRV_FastFade.teasset
+PhysicsMode: 0
+EnableCollision: 0
+CollisionFloorY: -100.0
+Restitution: 0.5
+ParticleCollisionRadius: 3.0
+ParticleMass: 0.5
+ParticleFriction: 0.3
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Sparse thin debris streaks orbiting the outer funnel rim
+on_ready() {
+}

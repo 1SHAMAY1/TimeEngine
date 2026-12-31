@@ -1,0 +1,16 @@
+ParticleModule: MOD_WindSway
+Param: Strength|float|36.0
+---TSCRIPT---
+// Smooth lateral sine wind drift driven by PC_GlobalWind
+on_ready() {
+    wind_t = 0.0;
+}
+
+on_update(dt) {
+    wind_t = wind_t + dt * wind_freq;
+    gravity_x = wind_strength * (0.65 + 0.35 * sin(wind_t));
+}
+---VARIABLES---
+Var: wind_strength|float|36.00
+Var: wind_freq|float|0.85
+Var: wind_t|float|0.00

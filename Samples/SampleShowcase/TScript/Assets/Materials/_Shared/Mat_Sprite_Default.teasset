@@ -1,0 +1,10 @@
+Material: Mat_Sprite_Default
+Domain: Surface2D
+EvalMode: GPU
+BlendMode: AlphaBlend
+CullMode: None
+DepthTest: false
+DepthWrite: false
+BaseColor: 1.0 1.0 1.0 1.0
+Param: Roughness|float|0.5
+Param: Metallic|float|0.0

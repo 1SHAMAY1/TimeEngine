@@ -1,0 +1,29 @@
+Material: MAT_Emissive_Hologram
+Domain: Surface2D
+EvalMode: Hybrid
+BlendMode: AlphaBlend
+CullMode: None
+DepthTest: false
+DepthWrite: false
+BaseColor: 0.18 0.90 1.00 0.78
+Module: Materials/_Shared/Modules/MOD_EmissivePulse.teasset
+Param: ScanlineMap|Texture|Textures/Materials/Noise/TEX_HologramScanline_Noise.png|0
+Param: ScanlineDensity|float|48.0
+Param: GlitchJitter|float|0.04
+Param: FresnelAlpha|float|0.85
+---TSCRIPT---
+// MAT_Emissive_Hologram (Emissive) — Reactive Material Controller
+on_ready() {
+    t = 0.0;
+    live_intensity = intensity;
+}
+
+on_update(dt) {
+    t = t + dt * anim_speed;
+    wave = 0.5 + 0.5 * sin(t);
+    live_intensity = intensity * (0.85 + wave * 0.30);
+}
+---VARIABLES---
+Var: anim_speed|float|1.50
+Var: intensity|float|1.00
+Var: live_intensity|float|1.00

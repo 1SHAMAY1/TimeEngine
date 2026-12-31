@@ -1,0 +1,58 @@
+UIAsset: W_PrimaryButton
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 200.0 48.0
+DPIScaleRule: 0
+InputConfig: 0|0|0|0|0|0
+Var: Label|String|CONFIRM
+ECSNode: 1|0|BtnRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=200.0 48.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSNode: 2|1|Button|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=200.0 48.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDButtonComponent
+ECSProp: Label=CONFIRM
+ECSProp: OnClickAction=W_PrimaryButton_Click
+ECSProp: Enabled=true
+ECSProp: ToggleMode=false
+ECSProp: Checked=false
+ECSProp: NormalColor=0.14 0.22 0.34 0.92
+ECSProp: HoverColor=0.20 0.32 0.50 0.96
+ECSProp: PressedColor=0.10 0.44 0.78 1.00
+ECSProp: BorderColor=0.35 0.58 0.90 0.65
+ECSProp: TextColor=0.96 0.97 0.99 1.00
+ECSProp: Rounding=6.0
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=14.0
+ECSProp: SkinSliceBordersPx=12.0 12.0 12.0 12.0
+ECSProp: NormalSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Normal.png
+ECSProp: HoverSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Hover.png
+ECSProp: PressedSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Pressed.png
+ECSComp: 2|HUDNavComponent
+ECSProp: Focusable=true
+ECSProp: ShowFocusRing=true
+ECSComp: 2|HUDBindingComponent
+ECSProp: TargetProperty=Label
+ECSProp: SourceField=Label
+ECSProp: Op=0
+ECSProp: FormatPattern=
+ECSProp: ParamA=100.00
+ECSProp: ParamB=0.00

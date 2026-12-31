@@ -1,0 +1,16 @@
+ViewModelAsset: VM_InventoryState
+Name: VM_InventoryState
+Field: SelectedItem|String|Aegis Blade
+FieldSpec: 0	cat=Selection	tt=Focused item name
+Field: SelectedRarity|String|LEGENDARY
+FieldSpec: 1	cat=Selection	tt=Item rarity tier
+Field: SelectedStats|String|+48 ATK  |  +12% CRIT
+FieldSpec: 2	cat=Selection	tt=Item stat summary
+Field: Weight|float|34.5
+FieldSpec: 3	cat=Capacity	tt=Carried weight in kg
+Field: MaxWeight|float|60.0
+FieldSpec: 4	cat=Capacity	tt=Carry capacity
+Field: Gold|int|2480
+FieldSpec: 5	cat=Currency	tt=Available currency
+Field: SlotCount|int|16
+FieldSpec: 6	cat=Capacity	tt=Inventory slot count

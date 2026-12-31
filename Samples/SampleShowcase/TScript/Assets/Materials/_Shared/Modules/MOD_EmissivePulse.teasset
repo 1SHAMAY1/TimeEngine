@@ -1,0 +1,23 @@
+MaterialModule: MOD_EmissivePulse
+Category: Color
+Param: PulseSpeed|float|2.4
+Param: PulseMin|float|0.65
+Param: PulseMax|float|1.85
+Param: EmissiveStrength|float|1.25
+---TSCRIPT---
+// Smooth sine-wave emissive breathing pulse
+on_ready() {
+    t = 0.0;
+    emissive_strength = 1.25;
+}
+
+on_update(dt) {
+    t = t + dt * pulse_speed;
+    wave = 0.5 + 0.5 * sin(t);
+    emissive_strength = pulse_min + (pulse_max - pulse_min) * wave;
+}
+---VARIABLES---
+Var: pulse_speed|float|2.40
+Var: pulse_min|float|0.65
+Var: pulse_max|float|1.85
+Var: emissive_strength|float|1.25

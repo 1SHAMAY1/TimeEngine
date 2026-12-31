@@ -1,0 +1,115 @@
+UIAsset: UI_Inv_CharacterSheet
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 1920.0 1080.0
+DPIScaleRule: 0
+InputConfig: 1|0|1|1|1|1
+ViewModel: Player
+AttachedVM: Player|UI/_Shared/ViewModels/VM_PlayerStats.teasset|1
+ECSNode: 1|0|CharRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDCanvasComponent
+ECSProp: ReferenceSize=1920.0 1080.0
+ECSProp: ScaleRule=0
+ECSProp: Visible=true
+ECSProp: Active=true
+ECSProp: IsModal=true
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=1920.0 1080.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSNode: 2|1|SheetPanel|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.50
+ECSProp: AnchorMax=0.50 0.50
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=440.0 380.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=18.0 18.0 18.0 18.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_DarkGlass.png
+ECSProp: MaterialPath=Materials/UI/MAT_UI_FrostedGlass.teasset
+ECSComp: 2|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=10.0
+ECSProp: ContentPadding=24.0 22.0 24.0 22.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=0
+ECSNode: 3|2|Name|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=390.0 34.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 3|HUDTextComponent
+ECSProp: Text=VALKYRIE-07  •  LVL 14
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=20.0
+ECSProp: Color=0.98 0.88 0.48 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 4|2|HP|1
+ECSComp: 4|TagComponent
+ECSComp: 4|TransformComponent
+ECSComp: 4|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=390.0 56.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 4|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Bars/W_HealthBar.teasset
+ECSNode: 5|2|MP|1
+ECSComp: 5|TagComponent
+ECSComp: 5|TransformComponent
+ECSComp: 5|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=390.0 56.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=3
+ECSProp: Visible=true
+ECSComp: 5|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Bars/W_ManaBar.teasset
+ECSNode: 6|2|XP|1
+ECSComp: 6|TagComponent
+ECSComp: 6|TransformComponent
+ECSComp: 6|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=390.0 56.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=4
+ECSProp: Visible=true
+ECSComp: 6|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Bars/W_XPProgressBar.teasset

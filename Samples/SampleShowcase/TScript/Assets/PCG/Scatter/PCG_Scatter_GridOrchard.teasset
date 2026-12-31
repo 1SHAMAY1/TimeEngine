@@ -1,0 +1,14 @@
+PCGAsset: PCG_Scatter_GridOrchard
+ModeId: Scatter
+GeneratorMode: 0
+QualityTier: 2
+Seed: 6620
+Bounds: -224.00|-224.00|224.00|224.00
+Spacing: 56.00
+Jitter: 0.140
+TargetCount: 120
+Module: ../_Shared/Modules/Mod_ScatterEdgeBoost.teasset
+---TSCRIPT---
+on_generate() {
+    // Ordered orchard grid with gentle jitter + corner landmark markers from module
+}

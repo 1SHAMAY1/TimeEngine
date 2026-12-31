@@ -1,0 +1,6 @@
+ParticleParamCollection: PC_ElementalPalette
+Property: intensity|Float|1.00
+Property: flicker_speed|Float|8.50
+Property: ember_spread|Float|48.00
+Property: spin_speed|Float|7.20
+Property: vortex_radius|Float|12.00

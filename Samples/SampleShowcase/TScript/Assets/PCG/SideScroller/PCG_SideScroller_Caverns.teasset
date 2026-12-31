@@ -1,0 +1,14 @@
+PCGAsset: PCG_SideScroller_Caverns
+ModeId: SideScroller
+GeneratorMode: 0
+QualityTier: 2
+Seed: 8821
+Bounds: -256.00|-128.00|256.00|128.00
+Grid: 48|24
+PlatformDensity: 0.550
+ParamCollection: ../_Shared/ParamCollections/PCG_SideScrollerParams.teasset
+Module: ../_Shared/Modules/Mod_SideScrollerAutoTiles.teasset
+---TSCRIPT---
+on_generate() {
+    // Side-scroller auto-tile rules are supplied cleanly by Mod_SideScrollerAutoTiles
+}

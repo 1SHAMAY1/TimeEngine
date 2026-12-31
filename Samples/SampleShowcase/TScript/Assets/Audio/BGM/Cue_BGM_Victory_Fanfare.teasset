@@ -1,0 +1,13 @@
+// AssetType: AudioClip
+---BeginTScript---
+sound_cue "Cue_BGM_Victory_Fanfare" {
+    clip = "../Sources/BGM/BGM_Victory_Fanfare.wav"
+    bus = "Music"
+    volume = 0.75
+    pitch = 1.00
+    loop = false
+    spatial = false
+    stream = false
+    normalize = false
+}
+---EndTScript---

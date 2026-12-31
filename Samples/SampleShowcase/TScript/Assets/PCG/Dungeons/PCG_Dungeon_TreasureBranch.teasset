@@ -1,0 +1,23 @@
+PCGAsset: PCG_Dungeon_TreasureBranch
+ModeId: LinearLevel
+GeneratorMode: 2
+QualityTier: 2
+Seed: 4040
+Bounds: -256.00|-220.00|256.00|220.00
+RoomCount: 5
+NodeRoles: Entry|Hall|Crossroads|Hall|Sanctum
+NodeLayout: 56.00|48.00|76.00|62.00|54.00|36.00|0.000|16|0|0.00|18.00
+ParamCollection: ../_Shared/ParamCollections/PCG_DungeonParams.teasset
+---TSCRIPT---
+// Scripted alcove extending the central node with a secret side chamber & TEPath2D spur
+on_generate() {
+    if (GetRoomCount() >= 3) {
+        var cx = GetRoomCenterX(2);
+        var cy = GetRoomCenterY(2) + 115.0;
+        AddRoom("SecretVault", cx, cy, 58.0, 52.0, 2);
+        var p = AddPath("SecretPassage", 0, false, 0.0, 16.0);
+        AddPathPoint(p, cx, GetRoomCenterY(2), 16.0);
+        AddPathPoint(p, cx, cy, 16.0);
+        AddPoint(cx, cy, 1.4, 0.0, "VaultChest");
+    }
+}

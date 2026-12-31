@@ -1,0 +1,7 @@
+Dialogue: NewDialogue
+Type: Dialogue
+EntryStateID: 1
+AuthorCount: 1
+Author: 1|Speaker|NPC|4283736319
+StateCount: 1
+State: 1|1|Hello!||

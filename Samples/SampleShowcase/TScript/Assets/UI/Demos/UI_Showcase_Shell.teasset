@@ -1,0 +1,185 @@
+UIAsset: UI_Showcase_Shell
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 1920.0 1080.0
+DPIScaleRule: 0
+InputConfig: 2|0|1|0|0|1
+ViewModel: Player
+AttachedVM: Player|UI/_Shared/ViewModels/VM_PlayerStats.teasset|1
+AttachedVM: Match|UI/_Shared/ViewModels/VM_MatchHUD.teasset|1
+Var: ActiveTab|String|HUD
+Var: Pulse|float|0.0
+ECSNode: 1|0|ShowcaseShellRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDCanvasComponent
+ECSProp: ReferenceSize=1920.0 1080.0
+ECSProp: ScaleRule=0
+ECSProp: Visible=true
+ECSProp: Active=true
+ECSProp: LayerOrder=50
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Size=1920.0 1080.0
+ECSProp: ZOrder=50
+ECSNode: 2|1|TopNavBar|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.00
+ECSProp: AnchorMax=0.50 0.00
+ECSProp: Pivot=0.50 0.00
+ECSProp: Offset=0.0 14.0
+ECSProp: Size=980.0 52.0
+ECSProp: ZOrder=10
+ECSComp: 2|HUDImageComponent
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_DarkGlass.png
+ECSProp: MaterialPath=Materials/UI/MAT_UI_FrostedGlass.teasset
+ECSProp: DrawAs=2
+ECSProp: NineSliceBordersPx=16.0 16.0 16.0 16.0
+ECSProp: Rounding=10.0
+ECSComp: 2|HUDLayoutGroupComponent
+ECSProp: Mode=1
+ECSProp: Spacing=8.0
+ECSProp: ContentPadding=12.0 8.0 12.0 8.0
+ECSProp: VAlign=1
+ECSNode: 3|2|Tab_HUD|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: Size=128.0 36.0
+ECSProp: ZOrder=1
+ECSComp: 3|HUDButtonComponent
+ECSProp: Label=HUD
+ECSProp: OnClickAction=Showcase_Tab_HUD
+ECSProp: ToggleMode=false
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=13.0
+ECSProp: NormalSkinPath=Textures/UI/Buttons/TEX_Btn_Cyan_Normal.png
+ECSProp: HoverSkinPath=Textures/UI/Buttons/TEX_Btn_Cyan_Hover.png
+ECSProp: PressedSkinPath=Textures/UI/Buttons/TEX_Btn_Cyan_Pressed.png
+ECSProp: SkinSliceBordersPx=12.0 12.0 12.0 12.0
+ECSComp: 3|HUDNavComponent
+ECSProp: Focusable=true
+ECSNode: 4|2|Tab_Menu|1
+ECSComp: 4|TagComponent
+ECSComp: 4|TransformComponent
+ECSComp: 4|HUDRectComponent
+ECSProp: Size=128.0 36.0
+ECSProp: ZOrder=2
+ECSComp: 4|HUDButtonComponent
+ECSProp: Label=MENU
+ECSProp: OnClickAction=Showcase_Tab_Menu
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=13.0
+ECSProp: NormalSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Normal.png
+ECSProp: HoverSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Hover.png
+ECSProp: PressedSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Pressed.png
+ECSProp: SkinSliceBordersPx=12.0 12.0 12.0 12.0
+ECSComp: 4|HUDNavComponent
+ECSProp: Focusable=true
+ECSNode: 5|2|Tab_Inventory|1
+ECSComp: 5|TagComponent
+ECSComp: 5|TransformComponent
+ECSComp: 5|HUDRectComponent
+ECSProp: Size=128.0 36.0
+ECSProp: ZOrder=3
+ECSComp: 5|HUDButtonComponent
+ECSProp: Label=INVENTORY
+ECSProp: OnClickAction=Showcase_Tab_Inventory
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=13.0
+ECSProp: NormalSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Normal.png
+ECSProp: HoverSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Hover.png
+ECSProp: PressedSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Pressed.png
+ECSProp: SkinSliceBordersPx=12.0 12.0 12.0 12.0
+ECSComp: 5|HUDNavComponent
+ECSProp: Focusable=true
+ECSNode: 6|2|Tab_Combat|1
+ECSComp: 6|TagComponent
+ECSComp: 6|TransformComponent
+ECSComp: 6|HUDRectComponent
+ECSProp: Size=128.0 36.0
+ECSProp: ZOrder=4
+ECSComp: 6|HUDButtonComponent
+ECSProp: Label=COMBAT
+ECSProp: OnClickAction=Showcase_Tab_Combat
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=13.0
+ECSProp: NormalSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Normal.png
+ECSProp: HoverSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Hover.png
+ECSProp: PressedSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Pressed.png
+ECSProp: SkinSliceBordersPx=12.0 12.0 12.0 12.0
+ECSComp: 6|HUDNavComponent
+ECSProp: Focusable=true
+ECSNode: 7|2|Tab_Dialogue|1
+ECSComp: 7|TagComponent
+ECSComp: 7|TransformComponent
+ECSComp: 7|HUDRectComponent
+ECSProp: Size=128.0 36.0
+ECSProp: ZOrder=5
+ECSComp: 7|HUDButtonComponent
+ECSProp: Label=DIALOGUE
+ECSProp: OnClickAction=Showcase_Tab_Dialogue
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=13.0
+ECSProp: NormalSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Normal.png
+ECSProp: HoverSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Hover.png
+ECSProp: PressedSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Pressed.png
+ECSProp: SkinSliceBordersPx=12.0 12.0 12.0 12.0
+ECSComp: 7|HUDNavComponent
+ECSProp: Focusable=true
+ECSNode: 8|2|Tab_Controls|1
+ECSComp: 8|TagComponent
+ECSComp: 8|TransformComponent
+ECSComp: 8|HUDRectComponent
+ECSProp: Size=128.0 36.0
+ECSProp: ZOrder=6
+ECSComp: 8|HUDButtonComponent
+ECSProp: Label=CONTROLS
+ECSProp: OnClickAction=Showcase_Tab_Controls
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=13.0
+ECSProp: NormalSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Normal.png
+ECSProp: HoverSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Hover.png
+ECSProp: PressedSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Pressed.png
+ECSProp: SkinSliceBordersPx=12.0 12.0 12.0 12.0
+ECSComp: 8|HUDNavComponent
+ECSProp: Focusable=true
+ECSNode: 9|2|Tab_Themes|1
+ECSComp: 9|TagComponent
+ECSComp: 9|TransformComponent
+ECSComp: 9|HUDRectComponent
+ECSProp: Size=128.0 36.0
+ECSProp: ZOrder=7
+ECSComp: 9|HUDButtonComponent
+ECSProp: Label=THEMES
+ECSProp: OnClickAction=Showcase_Tab_Themes
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=13.0
+ECSProp: NormalSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Normal.png
+ECSProp: HoverSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Hover.png
+ECSProp: PressedSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Pressed.png
+ECSProp: SkinSliceBordersPx=12.0 12.0 12.0 12.0
+ECSComp: 9|HUDNavComponent
+ECSProp: Focusable=true
+---TSCRIPT---
+on_ready() {
+    Pulse = 0.0;
+    ActiveTab = "HUD";
+    UI.PushScreen("UI/HUD/UI_HUD_ActionRPG.teasset");
+}
+
+on_update(dt) {
+    Pulse = Pulse + dt;
+}
+
+on_button_click(action) {
+    if (action == "Showcase_Tab_HUD") { ActiveTab = "HUD"; UI.PushScreen("UI/HUD/UI_HUD_ActionRPG.teasset"); }
+    if (action == "Showcase_Tab_Menu") { ActiveTab = "Menu"; UI.PushScreen("UI/Menus/UI_Menu_MainFantasy.teasset"); }
+    if (action == "Showcase_Tab_Inventory") { ActiveTab = "Inventory"; UI.PushScreen("UI/Inventory/UI_Inv_GridPanel.teasset"); }
+    if (action == "Showcase_Tab_Combat") { ActiveTab = "Combat"; UI.PushScreen("UI/Combat/UI_Combat_SkillWheel.teasset"); }
+    if (action == "Showcase_Tab_Dialogue") { ActiveTab = "Dialogue"; UI.PushScreen("UI/Dialogue/UI_Dialogue_RPGBox.teasset"); }
+    if (action == "Showcase_Tab_Controls") { ActiveTab = "Controls"; UI.PushScreen("UI/Demos/UI_Demo_ControlsBoard.teasset"); }
+    if (action == "Showcase_Tab_Themes") { ActiveTab = "Themes"; UI.PushScreen("UI/Demos/UI_Demo_MaterialThemesBoard.teasset"); }
+}

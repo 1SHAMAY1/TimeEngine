@@ -1,0 +1,14 @@
+PCGAsset: PCG_Scatter_DebrisClearing
+ModeId: Scatter
+GeneratorMode: 1
+QualityTier: 2
+Seed: 7730
+Bounds: -256.00|-256.00|256.00|256.00
+TargetCount: 240
+Region: ArenaCenter|0|0.00|0.00|68.00|0.00|0.00|0.00|0.00|0.00|1
+Region: SouthGate|1|0.00|-160.00|0.00|48.00|56.00|0.00|0.00|0.00|1
+Region: WestTrail|2|-256.00|0.00|0.00|0.00|0.00|0.00|0.00|34.00|1
+---TSCRIPT---
+on_generate() {
+    AddPoint(0.0, 0.0, 1.5, 0.0, "Campfire");
+}

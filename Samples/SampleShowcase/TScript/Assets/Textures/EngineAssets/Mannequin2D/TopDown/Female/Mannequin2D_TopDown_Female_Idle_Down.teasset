@@ -1,0 +1,9 @@
+Texture2D: Mannequin2D_TopDown_Female_Idle_Down
+ImagePath: Mannequin2D_TopDown_Female_Idle_Down.png
+Width: 291
+Height: 174
+Channels: 4
+FilterMode: Linear
+WrapMode: Repeat
+GenerateMipmaps: false
+PremultipliedAlpha: false

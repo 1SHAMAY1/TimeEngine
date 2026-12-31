@@ -1,0 +1,27 @@
+AnimationStateMachine: ASM_SideScroller_Male
+EntryState: Idle
+State: Idle|Assets/Textures/EngineAssets/Mannequin2D/SideScroller/Male/FlipBooks/SideScroller_Male_Idle_FlipBook.teasset|1.00|true
+State: Run|Assets/Textures/EngineAssets/Mannequin2D/SideScroller/Male/FlipBooks/SideScroller_Male_Run_FlipBook.teasset|1.00|true
+State: Jump|Assets/Textures/EngineAssets/Mannequin2D/SideScroller/Male/FlipBooks/SideScroller_Male_Jump_FlipBook.teasset|1.00|false
+State: Dash|Assets/Textures/EngineAssets/Mannequin2D/SideScroller/Male/FlipBooks/SideScroller_Male_Dash_FlipBook.teasset|1.20|false
+---TSCRIPT---
+// Side-Scroller Male 2D Animation State Machine
+on_ready() {
+    SetState("Idle");
+}
+
+on_update(dt) {
+    if (IsDashing) {
+        SetState("Dash");
+    } else if (IsGrounded == false) {
+        SetState("Jump");
+    } else if (Speed > 0.1) {
+        SetState("Run");
+    } else {
+        SetState("Idle");
+    }
+}
+---VARIABLES---
+Var: Speed|float|0.00
+Var: IsGrounded|bool|true
+Var: IsDashing|bool|false

@@ -1,0 +1,23 @@
+PCGAsset: PCG_Script_SpiralRuins
+ModeId: Scatter
+GeneratorMode: 2
+QualityTier: 2
+Seed: 9901
+Bounds: -256.00|-256.00|256.00|256.00
+TargetCount: 0
+---TSCRIPT---
+// Pure TScript generator: builds a spiral ring of ruin pillars + Smooth TEPath2D
+on_generate() {
+    Clear();
+    var p = AddPath("SpiralWalk", 1, false, 16.0, 20.0);
+    var i = 0;
+    while (i < 18) {
+        var ang = i * 0.55;
+        var rad = 28.0 + i * 10.5;
+        var x = cos(ang) * rad;
+        var y = sin(ang) * rad;
+        AddPoint(x, y, 1.0 + i * 0.03, ang * 57.2958, "RuinPillar");
+        AddPathPoint(p, x, y, 20.0);
+        i = i + 1;
+    }
+}

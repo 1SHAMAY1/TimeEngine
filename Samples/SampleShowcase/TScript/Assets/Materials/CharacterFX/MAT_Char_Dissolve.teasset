@@ -1,0 +1,51 @@
+Material: MAT_Char_Dissolve
+Domain: Surface2D
+EvalMode: Hybrid
+BlendMode: AlphaBlend
+CullMode: None
+DepthTest: false
+DepthWrite: false
+BaseColor: 1.00 1.00 1.00 1.00
+Module: Materials/_Shared/Modules/MOD_DissolveRamp.teasset
+Param: AlbedoMap|Texture|Textures/Materials/Albedo/TEX_CharacterSwatch_Albedo.png|0
+Param: DissolveMap|Texture|Textures/Materials/Masks/TEX_DissolvePattern_Mask.png|1
+Param: DissolveAmount|float|0.35
+Param: EdgeWidth|float|0.08
+Param: EdgeColor|TEColor|1.00 0.42 0.08 1.00
+---TSCRIPT---
+// MAT_Char_Dissolve (CharacterFX) — Reactive Material Controller
+on_ready() {
+    ReadyModule("MOD_DissolveRamp");
+    live_intensity = intensity;
+}
+
+on_update(dt) {
+    UpdateModule("MOD_DissolveRamp", dt);
+    wave = 0.5 + 0.5 * sin(time * anim_speed);
+    live_intensity = intensity * (0.85 + wave * 0.30);
+}
+---VARIABLES---
+Var: anim_speed|float|1.50
+Var: intensity|float|1.00
+Var: live_intensity|float|1.00
+---GRAPH_LAYOUT---
+Node: get:wave 1855.0 506.0
+Node: event:on_update 48.0 256.0
+Node: op:* 556.0 430.0
+Node: event:on_ready 48.0 48.0
+Node: event:on_update/s0:set:t 924.0 256.0
+Node: event:on_ready/s0:set:t 318.0 48.0
+Node: event:on_ready/s1:set:live_intensity 827.0 48.0
+Node: get:intensity 589.0 86.0
+Node: get:t 502.0 332.0
+Node: op:+ 740.0 294.0
+Node: get:anim_speed 318.0 468.0
+Node: event:on_update/s1:set:wave 1563.0 256.0
+Node: op:+#2 1379.0 294.0
+Node: op:*#2 1195.0 332.0
+Node: event:on_update/s2:set:live_intensity 2645.0 256.0
+Node: op:*#3 2461.0 294.0
+Node: get:intensity#2 2223.0 332.0
+Node: op:+#3 2277.0 430.0
+Node: op:*#4 2093.0 468.0
+Note: note:starter 48.0 8.0 340.0 36.0 Material Graph (Right-click to add nodes)

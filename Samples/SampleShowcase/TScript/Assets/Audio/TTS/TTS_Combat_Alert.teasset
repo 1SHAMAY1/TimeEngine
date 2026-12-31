@@ -1,0 +1,6 @@
+TTSAsset: TTS_Combat_Alert
+Text: <pitch value="+18%"><rate value="+15%">Warning!</rate></pitch> <pause time="180ms"/> Hostile detected ahead!
+Volume: 0.95
+Pitch: 1.12
+Rate: 1.15
+EnableAcoustics: true

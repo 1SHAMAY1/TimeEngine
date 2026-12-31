@@ -1,0 +1,8 @@
+SoundParamCollection: SPC_GameAudioState
+Param: CombatIntensity | Float | 0.0
+Param: Underwater | Float | 0.0
+Param: TimeScale | Float | 1.0
+Trigger: OnBossPhase2
+Trigger: OnPlayerHit
+Bind: CombatIntensity | Brass.Gain | 0.15 | 0.95
+Bind: Underwater | Master.FilterCutoff | 16000.0 | 450.0

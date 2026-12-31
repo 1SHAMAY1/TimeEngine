@@ -1,0 +1,26 @@
+SoundSynth: Inst_SubBraaam
+EngineMode: FM
+Waveform: Sawtooth
+FMRatio: 0.5
+FMIndex: 3.8
+SubOscMix: 0.75
+NoiseMix: 0.08
+Attack: 0.06
+Decay: 0.60
+Sustain: 0.75
+Release: 2.20
+FilterType: LowPass
+FilterCutoff: 950.0
+FilterResonance: 1.40
+FilterEnvAmount: 1400.0
+Drive: 0.45
+ReverbRoomSize: 0.94
+ReverbDamping: 0.40
+ReverbMix: 0.45
+MasterGain: 0.90
+---TSCRIPT---
+// Seismic film-trailer BRAAAM impact
+func OnNoteOn(midiNote, velocity)
+{
+    SetParam("Drive", 0.35 + velocity * 0.35)
+}

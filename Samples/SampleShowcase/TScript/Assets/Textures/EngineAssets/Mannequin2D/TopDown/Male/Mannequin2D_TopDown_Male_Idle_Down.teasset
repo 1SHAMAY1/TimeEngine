@@ -1,0 +1,9 @@
+Texture2D: Mannequin2D_TopDown_Male_Idle_Down
+ImagePath: Mannequin2D_TopDown_Male_Idle_Down.png
+Width: 315
+Height: 177
+Channels: 4
+FilterMode: Linear
+WrapMode: Repeat
+GenerateMipmaps: false
+PremultipliedAlpha: false

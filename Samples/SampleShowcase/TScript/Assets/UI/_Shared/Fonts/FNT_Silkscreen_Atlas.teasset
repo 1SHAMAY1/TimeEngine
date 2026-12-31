@@ -1,0 +1,9 @@
+﻿Texture2D: FNT_Silkscreen_Atlas
+ImagePath: FNT_Silkscreen_Atlas.png
+Width: 0
+Height: 0
+Channels: 0
+FilterMode: Linear
+WrapMode: Repeat
+GenerateMipmaps: false
+PremultipliedAlpha: false

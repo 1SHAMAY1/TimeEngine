@@ -1,0 +1,6 @@
+TTSAsset: TTS_Story_Narration
+Text: Beneath the ancient pines, <pause time="450ms"/> the glowing embers crackle softly beside the rushing falls.
+Volume: 0.90
+Pitch: 0.92
+Rate: 0.88
+EnableAcoustics: true

@@ -1,0 +1,9 @@
+Texture2D: TEX_BayerDither_Mask
+ImagePath: TEX_BayerDither_Mask.png
+Width: 0
+Height: 0
+Channels: 0
+FilterMode: Nearest
+WrapMode: Repeat
+GenerateMipmaps: false
+PremultipliedAlpha: false

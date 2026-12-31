@@ -1,0 +1,9 @@
+Texture2D: TEX_PixelKnight_Albedo
+ImagePath: TEX_PixelKnight_Albedo.png
+Width: 0
+Height: 0
+Channels: 0
+FilterMode: Nearest
+WrapMode: Repeat
+GenerateMipmaps: false
+PremultipliedAlpha: false

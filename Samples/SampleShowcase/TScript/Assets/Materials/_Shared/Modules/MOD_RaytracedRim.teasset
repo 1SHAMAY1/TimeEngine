@@ -1,0 +1,21 @@
+MaterialModule: MOD_RaytracedRim
+Category: Lighting
+Param: RimIntensity|float|1.4
+Param: RimPower|float|2.6
+Param: RimColor|TEColor|0.72 0.88 1.0 1.0
+Param: ReflectionBoost|float|0.85
+---TSCRIPT---
+// Dynamic 2D raytraced rim-light and specular modulation
+on_ready() {
+    t = 0.0;
+    rim_live = rim_intensity;
+}
+
+on_update(dt) {
+    t = t + dt * 1.2;
+    rim_live = rim_intensity * (0.92 + 0.08 * sin(t));
+}
+---VARIABLES---
+Var: rim_intensity|float|1.40
+Var: rim_power|float|2.60
+Var: rim_live|float|1.40

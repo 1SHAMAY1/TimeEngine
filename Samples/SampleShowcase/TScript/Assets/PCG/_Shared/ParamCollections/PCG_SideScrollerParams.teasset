@@ -1,0 +1,8 @@
+PCGParamCollection: PCG_SideScrollerParams
+Type: PCGParamCollection
+PropertyCount: 4
+Property: StageSeed|Int|Single|8821
+Property: PlatformDensity|Float|Single|0.5500
+Property: GapChance|Float|Single|0.2000
+Property: MaxPlatforms|Int|Single|12
+Trigger: OnRebuildStage

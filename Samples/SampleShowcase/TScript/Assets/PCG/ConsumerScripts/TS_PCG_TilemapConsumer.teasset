@@ -1,0 +1,36 @@
+// AssetType: TScript
+// Reference Consumer: PCG Grid -> TilemapComponent (via GameplayUtils + ObjectRef dispatch)
+on_ready() {
+    var pcg = PCGUtils.EvaluateAsset("PCG/OpenWorld/PCG_OpenWorld_Biomes.teasset", 1337);
+    if (pcg == nil) {
+        return;
+    }
+    var mapEnt = GameplayUtils.SpawnEntity(scene, "PCG_Tilemap", vec2(0.0, 0.0));
+    GameplayUtils.AddComponentByName(scene, mapEnt.id, "TilemapComponent");
+    var tm = GameplayUtils.GetComponent(scene, mapEnt.id, "TilemapComponent");
+    var tileset = GameplayUtils.LoadAssetHandle("Textures/EngineAssets/Tilesets/Starter_Terrain_Tiles_TileSet.teasset");
+    tm.SetTileSetHandle(tileset);
+    tm.ClearLayers();
+    tm.AddLayer("Terrain", 0, false);
+
+    var gw = pcg.GetGridWidth();
+    var gh = pcg.GetGridHeight();
+    var y = 0;
+    while (y < gh) {
+        var x = 0;
+        while (x < gw) {
+            var elev = pcg.GetCellElevation(x, y);
+            var cellType = pcg.GetCellType(x, y);
+            var tileId = 0;
+            if (cellType == 2) {
+                tileId = 1;
+            } else if (elev >= 2) {
+                tileId = 2;
+            }
+            tm.SetTileOnLayer(0, x - gw / 2, y - gh / 2, tileId, false, false, 0);
+            x = x + 1;
+        }
+        y = y + 1;
+    }
+    PCGUtils.ReleaseAsset(pcg);
+}

@@ -1,0 +1,50 @@
+Scene: UIShowcase
+Entities:
+  - Entity: 1
+    Tag: Main Camera
+    TransformComponent:
+      Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    PlayerCameraComponent:
+      bFollowOwner: false
+      SmoothSpeed: 8.00
+      FollowOffset: 0.00 0.00
+      OrthographicSize: 9.00
+      bPerspective: false
+      FOV: 60.00
+      NearClip: 0.10
+      FarClip: 1000.00
+      bUseDeadzone: false
+      DeadzoneSize: 2.00 2.00
+      bPixelPerfect: false
+      PixelsPerUnit: 16.00
+      bClampToBounds: false
+      MinBounds: -100.00 -100.00
+      MaxBounds: 100.00 100.00
+      TraumaDecayRate: 1.20
+      MaxShakeOffset: 1.50
+      MaxShakeRotationDegrees: 5.00
+  - Entity: 2
+    Tag: HD2D_GlobalAmbientLight
+    TransformComponent:
+      Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    AmbientLightComponent:
+      SkyColor: 0.05 0.08 0.16 1.00
+      HorizonColor: 0.12 0.18 0.30 1.00
+      GroundColor: 0.03 0.04 0.07 1.00
+      Intensity: 0.85
+      HorizonHeight: 0.50
+      HorizonSpread: 0.30
+  - Entity: 3
+    Tag: UI_Showcase_Shell
+    TransformComponent:
+      Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    UIWidgetComponent:
+      Space: 0
+      DrawSize: 1920.00 1080.00
+      Pivot: 0.50 0.50
+      Visible: true
+      Interactable: true
+      UIAssetPath: UI/Demos/UI_Showcase_Shell.teasset

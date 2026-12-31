@@ -1,0 +1,12 @@
+// AssetType: AudioClip
+---BeginTScript---
+sound_cue "SFX_EnemyAlert" {
+    clip = "E:/TimeEngine/Resources/Templates/SampleShowcase/TScript/Assets/Audio/Sources/SFX/SFX_EnemyAlert.wav"
+    volume = 1.00
+    pitch = 1.00
+    loop = false
+    spatial = false
+    stream = false
+    normalize = false
+}
+---EndTScript---

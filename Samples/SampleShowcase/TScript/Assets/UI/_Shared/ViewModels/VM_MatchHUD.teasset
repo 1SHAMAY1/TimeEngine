@@ -1,0 +1,16 @@
+ViewModelAsset: VM_MatchHUD
+Name: VM_MatchHUD
+Field: Score|int|12450
+FieldSpec: 0	cat=Match	tt=Team or player score
+Field: Wave|int|4
+FieldSpec: 1	cat=Match	tt=Current wave index
+Field: Combo|int|12
+FieldSpec: 2	cat=Combat	tt=Active combo multiplier
+Field: Keys|int|2
+FieldSpec: 3	cat=Objective	tt=Collected keys
+Field: TimeRemaining|String|04:18
+FieldSpec: 4	cat=Match	tt=Round clock
+Field: Ammo|int|24
+FieldSpec: 5	cat=Weapon	tt=Magazine ammo
+Field: MaxAmmo|int|30
+FieldSpec: 6	cat=Weapon	tt=Magazine capacity

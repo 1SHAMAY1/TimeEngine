@@ -1,0 +1,13 @@
+// AssetType: AudioClip
+---BeginTScript---
+sound_cue "Cue_UI_Confirm" {
+    clip = "../Sources/UI/UI_Confirm.wav"
+    bus = "UI"
+    volume = 0.85
+    pitch = 1.00
+    loop = false
+    spatial = false
+    stream = false
+    normalize = false
+}
+---EndTScript---

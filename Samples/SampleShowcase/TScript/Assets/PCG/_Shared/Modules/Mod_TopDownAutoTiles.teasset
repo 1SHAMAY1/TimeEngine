@@ -1,0 +1,13 @@
+PCGModule: Mod_TopDownAutoTiles
+Category: Topology
+Description: Registers top-down cliff, outer corner, inner corner and interior auto-tile rules
+---TSCRIPT---
+on_apply() {
+    ClearAutoTileRules();
+    AddAutoTileRule("Cliff_South", 1, 0, 16, -99, -1, "Cliff_S", 66);
+    AddAutoTileRule("OuterCorner_NW", 1, 20, 65, -99, 99, "OuterCorner_NW", 1);
+    AddAutoTileRule("OuterCorner_NE", 1, 80, 5, -99, 99, "OuterCorner_NE", 1);
+    AddAutoTileRule("InnerCorner_SE", 1, 85, 8, -99, 99, "InnerCorner_SE", 1);
+    AddAutoTileRule("Ground_Interior", 1, 85, 0, -99, 99, "Ground_Center", 1);
+    ApplyAutoTileRules();
+}

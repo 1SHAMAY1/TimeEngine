@@ -1,0 +1,38 @@
+ParticleFX: SE_WaterMist
+Space: 0
+BlendMode: 0
+RenderMode: 3
+Shape: 4
+ShapeLineLength: 62.0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+WarmupTime: 0.0
+TexturePath: Textures/Particles/FlipBooks/TEX_SmokeBurst_4x4.teasset
+FlipBookGrid: 4 4
+FlipBookMode: 2
+FlipBookFPS: 10.0
+MaxParticles: 64
+SpawnRate: 0.0
+LifetimeMin: 0.9
+LifetimeMax: 1.5
+SizeStart: 36.0
+SizeEnd: 74.0
+SizeRandom: 0.8 1.25
+RotationStartDeg: 0.0 360.0
+AngularVelocityDeg: -18.0 18.0
+Gravity: 0.0 12.0
+InitialVelocity: 0.0 18.0
+VelocitySpread: 28.0
+Drag: 1.2
+ColorStart: 0.88 0.96 1.0 0.24
+ColorEnd: 0.78 0.92 1.0 0.0
+SizeCurvePath: ../_Shared/Curves/CRV_SmokeExpand.teasset
+AlphaCurvePath: ../_Shared/Curves/CRV_SoftBell.teasset
+PhysicsMode: 0
+EnableCollision: 0
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Soft billowing mist cloud at waterfall base
+on_ready() {
+}

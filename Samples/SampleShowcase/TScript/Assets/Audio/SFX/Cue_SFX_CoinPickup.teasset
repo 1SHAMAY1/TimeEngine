@@ -1,0 +1,13 @@
+// AssetType: AudioClip
+---BeginTScript---
+sound_cue "Cue_SFX_CoinPickup" {
+    clip = "../Sources/SFX/SFX_CoinPickup.wav"
+    bus = "SFX"
+    volume = 0.90
+    pitch = 1.00
+    loop = false
+    spatial = false
+    stream = false
+    normalize = false
+}
+---EndTScript---

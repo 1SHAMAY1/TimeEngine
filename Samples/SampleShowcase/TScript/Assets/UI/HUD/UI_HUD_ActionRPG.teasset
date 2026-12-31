@@ -1,0 +1,227 @@
+UIAsset: UI_HUD_ActionRPG
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 1920.0 1080.0
+DPIScaleRule: 0
+InputConfig: 0|0|0|0|0|0
+ViewModel: Player
+AttachedVM: Player|UI/_Shared/ViewModels/VM_PlayerStats.teasset|1
+AttachedVM: Quest|UI/_Shared/ViewModels/VM_QuestTracker.teasset|1
+ECSNode: 1|0|HUDRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDCanvasComponent
+ECSProp: ReferenceSize=1920.0 1080.0
+ECSProp: ScaleRule=0
+ECSProp: Visible=true
+ECSProp: Active=true
+ECSProp: IsModal=false
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=1920.0 1080.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSNode: 2|1|VitalsPanel|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=28.0 84.0
+ECSProp: Size=340.0 152.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=18.0 18.0 18.0 18.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_GoldFantasy.png
+ECSComp: 2|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=6.0
+ECSProp: ContentPadding=14.0 12.0 14.0 12.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=0
+ECSNode: 3|2|HPWidget|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=310.0 56.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 3|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Bars/W_HealthBar.teasset
+ECSProp: InstanceOverrides=Label=VITALITY
+ECSNode: 4|2|MPWidget|1
+ECSComp: 4|TagComponent
+ECSComp: 4|TransformComponent
+ECSComp: 4|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=310.0 56.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 4|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Bars/W_ManaBar.teasset
+ECSProp: InstanceOverrides=Label=ARCANA
+ECSNode: 5|1|TopRight|1
+ECSComp: 5|TagComponent
+ECSComp: 5|TransformComponent
+ECSComp: 5|HUDRectComponent
+ECSProp: AnchorMin=1.00 0.00
+ECSProp: AnchorMax=1.00 0.00
+ECSProp: Offset=-28.0 84.0
+ECSProp: Size=260.0 110.0
+ECSProp: Pivot=1.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 5|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=8.0
+ECSProp: ContentPadding=0.0 0.0 0.0 0.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=2
+ECSProp: VAlign=0
+ECSNode: 6|5|Gold|1
+ECSComp: 6|TagComponent
+ECSComp: 6|TransformComponent
+ECSComp: 6|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=168.0 40.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 6|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_CurrencyCounter.teasset
+ECSProp: InstanceOverrides=Amount=2,480
+ECSNode: 7|5|QuestLabel|1
+ECSComp: 7|TagComponent
+ECSComp: 7|TransformComponent
+ECSComp: 7|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=260.0 26.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 7|HUDTextComponent
+ECSProp: Text=Recover 3 Shards (2/3)
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_UncialAntiqua.teasset
+ECSProp: FontSize=13.0
+ECSProp: Color=1.00 0.90 0.62 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=2
+ECSProp: VAlign=1
+ECSComp: 7|HUDBindingComponent
+ECSProp: TargetProperty=Text
+ECSProp: SourceField=Quest.Objective
+ECSProp: Op=0
+ECSProp: FormatPattern=
+ECSProp: ParamA=100.00
+ECSProp: ParamB=0.00
+ECSNode: 8|1|Hotbar|1
+ECSComp: 8|TagComponent
+ECSComp: 8|TransformComponent
+ECSComp: 8|HUDRectComponent
+ECSProp: AnchorMin=0.50 1.00
+ECSProp: AnchorMax=0.50 1.00
+ECSProp: Offset=0.0 -28.0
+ECSProp: Size=340.0 88.0
+ECSProp: Pivot=0.50 1.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 8|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=0.06 0.08 0.14 0.88
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=14.0 14.0 14.0 14.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_DarkGlass.png
+ECSComp: 8|HUDLayoutGroupComponent
+ECSProp: Mode=1
+ECSProp: Spacing=10.0
+ECSProp: ContentPadding=10.0 8.0 10.0 8.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 9|8|Skill1|1
+ECSComp: 9|TagComponent
+ECSComp: 9|TransformComponent
+ECSComp: 9|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 9|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_SkillSlot.teasset
+ECSNode: 10|8|Skill2|1
+ECSComp: 10|TagComponent
+ECSComp: 10|TransformComponent
+ECSComp: 10|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 10|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_SkillSlot.teasset
+ECSNode: 11|8|Skill3|1
+ECSComp: 11|TagComponent
+ECSComp: 11|TransformComponent
+ECSComp: 11|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=3
+ECSProp: Visible=true
+ECSComp: 11|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_SkillSlot.teasset
+ECSNode: 12|8|Skill4|1
+ECSComp: 12|TagComponent
+ECSComp: 12|TransformComponent
+ECSComp: 12|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=4
+ECSProp: Visible=true
+ECSComp: 12|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_SkillSlot.teasset

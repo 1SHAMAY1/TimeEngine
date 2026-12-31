@@ -1,0 +1,28 @@
+SoundSynth: Inst_CinematicStrings
+EngineMode: Unison
+Waveform: Sawtooth
+UnisonVoices: 5
+UnisonDetuneCents: 12.0
+StereoSpread: 0.90
+SubOscMix: 0.15
+NoiseMix: 0.04
+Attack: 0.65
+Decay: 0.50
+Sustain: 0.88
+Release: 1.60
+FilterType: LowPass
+FilterCutoff: 2800.0
+FilterResonance: 0.65
+ChorusMix: 0.45
+ReverbRoomSize: 0.90
+ReverbDamping: 0.35
+ReverbMix: 0.55
+MasterGain: 0.80
+---TSCRIPT---
+// Slow-attack lush stereo orchestral string section
+func OnUpdate(dt, age)
+{
+    var swell = age * 0.25
+    if (swell > 1.0) { swell = 1.0 }
+    SetParam("FilterCutoff", 1400.0 + swell * 2200.0)
+}

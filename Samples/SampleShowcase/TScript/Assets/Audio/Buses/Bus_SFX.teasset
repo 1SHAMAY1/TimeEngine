@@ -1,0 +1,11 @@
+AudioBusAsset: Bus_SFX
+BusName: SFX
+ParentBusName: Master
+ParentBusPath: 
+Volume: 0.90
+Pitch: 1.0
+Muted: false
+Solo: false
+MaxConcurrentVoices: 16
+DuckingTargetBus: 
+DuckingAmount: 0.0

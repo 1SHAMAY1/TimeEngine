@@ -1,0 +1,8 @@
+FlipBookAnimation: TopDown_Male_Walk_Down_FlipBook
+LoopMode: 0
+FPS: 8.0000
+FrameCount: 4
+Frame: 0.000000 0.500000 0.250000 0.666667 0.125000 ../Mannequin2D_TopDown_Male_Sheet.teasset
+Frame: 0.250000 0.500000 0.500000 0.666667 0.125000 ../Mannequin2D_TopDown_Male_Sheet.teasset
+Frame: 0.500000 0.500000 0.750000 0.666667 0.125000 ../Mannequin2D_TopDown_Male_Sheet.teasset
+Frame: 0.750000 0.500000 1.000000 0.666667 0.125000 ../Mannequin2D_TopDown_Male_Sheet.teasset

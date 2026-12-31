@@ -1,0 +1,13 @@
+// AssetType: AudioClip
+---BeginTScript---
+sound_cue "Cue_Ambience_Wind" {
+    clip = "../Sources/Ambience/Ambience_Wind.wav"
+    bus = "Ambience"
+    volume = 0.60
+    pitch = 1.00
+    loop = true
+    spatial = false
+    stream = false
+    normalize = false
+}
+---EndTScript---

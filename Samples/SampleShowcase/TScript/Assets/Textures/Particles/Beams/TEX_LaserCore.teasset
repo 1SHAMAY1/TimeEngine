@@ -1,0 +1,9 @@
+Texture2D: TEX_LaserCore
+ImagePath: TEX_LaserCore.png
+Width: 256
+Height: 128
+Channels: 4
+FilterMode: Linear
+WrapMode: Repeat
+GenerateMipmaps: false
+PremultipliedAlpha: false

@@ -1,0 +1,236 @@
+UIAsset: UI_HUD_SciFiCockpit
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 1920.0 1080.0
+DPIScaleRule: 0
+InputConfig: 0|0|0|0|0|0
+ViewModel: Match
+AttachedVM: Match|UI/_Shared/ViewModels/VM_MatchHUD.teasset|1
+AttachedVM: Player|UI/_Shared/ViewModels/VM_PlayerStats.teasset|1
+ECSNode: 1|0|CockpitRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDCanvasComponent
+ECSProp: ReferenceSize=1920.0 1080.0
+ECSProp: ScaleRule=0
+ECSProp: Visible=true
+ECSProp: Active=true
+ECSProp: IsModal=false
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=1920.0 1080.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSNode: 2|1|ShieldBox|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=32.0 32.0
+ECSProp: Size=310.0 112.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=20.0 20.0 20.0 20.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_HoloSciFi.png
+ECSProp: MaterialPath=Materials/UI/MAT_UI_HolographicHUD.teasset
+ECSComp: 2|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=8.0
+ECSProp: ContentPadding=18.0 14.0 18.0 14.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=0
+ECSNode: 3|2|Callsign|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=270.0 22.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 3|HUDTextComponent
+ECSProp: Text=VALKYRIE-07 // ONLINE
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_Audiowide.teasset
+ECSProp: FontSize=14.0
+ECSProp: Color=0.28 0.94 1.00 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSComp: 3|HUDBindingComponent
+ECSProp: TargetProperty=Text
+ECSProp: SourceField=Player.PlayerName
+ECSProp: Op=0
+ECSProp: FormatPattern=
+ECSProp: ParamA=100.00
+ECSProp: ParamB=0.00
+ECSNode: 4|2|ShieldBar|1
+ECSComp: 4|TagComponent
+ECSComp: 4|TransformComponent
+ECSComp: 4|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=270.0 18.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 4|HUDGaugeComponent
+ECSProp: Value=0.84
+ECSProp: Min=0.00
+ECSProp: Max=1.00
+ECSProp: Kind=0
+ECSProp: InnerRadiusFrac=0.72
+ECSProp: FillColor=0.18 0.90 1.00 1.00
+ECSProp: TrackColor=0.10 0.14 0.22 0.85
+ECSProp: CornerRadius=6.0
+ECSProp: TrackTexturePath=Textures/UI/Gauges/TEX_Gauge_LinearTrack.png
+ECSProp: FillTexturePath=Textures/UI/Gauges/TEX_Gauge_LinearFill.png
+ECSComp: 4|HUDBindingComponent
+ECSProp: TargetProperty=Value
+ECSProp: SourceField=Player.Shield
+ECSProp: Op=5
+ECSProp: FormatPattern=
+ECSProp: ParamA=100.00
+ECSProp: ParamB=0.00
+ECSNode: 5|2|HPBar|1
+ECSComp: 5|TagComponent
+ECSComp: 5|TransformComponent
+ECSComp: 5|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=270.0 14.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=3
+ECSProp: Visible=true
+ECSComp: 5|HUDGaugeComponent
+ECSProp: Value=0.76
+ECSProp: Min=0.00
+ECSProp: Max=1.00
+ECSProp: Kind=0
+ECSProp: InnerRadiusFrac=0.72
+ECSProp: FillColor=0.38 0.98 0.68 1.00
+ECSProp: TrackColor=0.10 0.14 0.22 0.85
+ECSProp: CornerRadius=6.0
+ECSProp: TrackTexturePath=Textures/UI/Gauges/TEX_Gauge_LinearTrack.png
+ECSProp: FillTexturePath=Textures/UI/Gauges/TEX_Gauge_LinearFill.png
+ECSComp: 5|HUDBindingComponent
+ECSProp: TargetProperty=Value
+ECSProp: SourceField=Player.Health
+ECSProp: Op=5
+ECSProp: FormatPattern=
+ECSProp: ParamA=100.00
+ECSProp: ParamB=0.00
+ECSNode: 6|1|AmmoBox|1
+ECSComp: 6|TagComponent
+ECSComp: 6|TransformComponent
+ECSComp: 6|HUDRectComponent
+ECSProp: AnchorMin=1.00 1.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=-32.0 -32.0
+ECSProp: Size=220.0 96.0
+ECSProp: Pivot=1.00 1.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 6|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=18.0 18.0 18.0 18.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_HoloSciFi.png
+ECSComp: 6|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=4.0
+ECSProp: ContentPadding=16.0 12.0 16.0 12.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=2
+ECSProp: VAlign=0
+ECSNode: 7|6|AmmoCount|1
+ECSComp: 7|TagComponent
+ECSComp: 7|TransformComponent
+ECSComp: 7|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=180.0 40.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 7|HUDTextComponent
+ECSProp: Text=24 / 30
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_Audiowide.teasset
+ECSProp: FontSize=28.0
+ECSProp: Color=0.94 0.99 1.00 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=2
+ECSProp: VAlign=1
+ECSComp: 7|HUDBindingComponent
+ECSProp: TargetProperty=Text
+ECSProp: SourceField=Match.Ammo
+ECSProp: Op=2
+ECSProp: FormatPattern={0} / 30
+ECSProp: ParamA=100.00
+ECSProp: ParamB=0.00
+ECSNode: 8|6|ClockText|1
+ECSComp: 8|TagComponent
+ECSComp: 8|TransformComponent
+ECSComp: 8|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=180.0 20.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 8|HUDTextComponent
+ECSProp: Text=04:18
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_Silkscreen.teasset
+ECSProp: FontSize=13.0
+ECSProp: Color=0.35 0.85 0.95 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=2
+ECSProp: VAlign=1
+ECSComp: 8|HUDBindingComponent
+ECSProp: TargetProperty=Text
+ECSProp: SourceField=Match.TimeRemaining
+ECSProp: Op=0
+ECSProp: FormatPattern=
+ECSProp: ParamA=100.00
+ECSProp: ParamB=0.00
+ECSNode: 9|1|RadarRing|1
+ECSComp: 9|TagComponent
+ECSComp: 9|TransformComponent
+ECSComp: 9|HUDRectComponent
+ECSProp: AnchorMin=1.00 0.00
+ECSProp: AnchorMax=1.00 0.00
+ECSProp: Offset=-32.0 32.0
+ECSProp: Size=96.0 96.0
+ECSProp: Pivot=1.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 9|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Bars/W_RadialCooldown.teasset

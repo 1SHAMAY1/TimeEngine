@@ -1,0 +1,32 @@
+ParticleFX: SE_ShockwaveRing
+Space: 0
+BlendMode: 1
+RenderMode: 3
+Shape: 0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+WarmupTime: 0.0
+TexturePath: Textures/Particles/Shapes/TEX_ShockwaveRing.teasset
+FlipBookGrid: 1 1
+FlipBookMode: 0
+MaxParticles: 24
+SpawnRate: 0.0
+LifetimeMin: 0.32
+LifetimeMax: 0.44
+SizeStart: 16.0
+SizeEnd: 168.0
+Gravity: 0.0 0.0
+InitialVelocity: 0.0 0.0
+VelocitySpread: 0.0
+Drag: 0.0
+ColorStart: 1.0 0.92 0.72 0.95
+ColorEnd: 1.0 0.45 0.16 0.0
+AlphaCurvePath: ../_Shared/Curves/CRV_FastFade.teasset
+PhysicsMode: 0
+EnableCollision: 0
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Expanding radial pressure shockwave ring
+on_ready() {
+}

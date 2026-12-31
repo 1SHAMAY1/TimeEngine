@@ -1,0 +1,8 @@
+PCGModule: Mod_BiomeNoiseFilter
+Category: Filter
+Description: Filters scattered points using shared FBM density threshold from PCGParamCollection
+---TSCRIPT---
+on_apply() {
+    var thresh = GetParam("FilterThreshold", 0.25);
+    FilterPointsByNoise(noise_frequency, noise_octaves, thresh);
+}

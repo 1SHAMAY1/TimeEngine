@@ -1,0 +1,22 @@
+// AssetType: TScript
+// Reference Consumer: PCG Points -> SpriteComponent + Material assets
+on_ready() {
+    var pcg = PCGUtils.EvaluateAsset("PCG/Scatter/PCG_Scatter_PoissonForest.teasset", 5510);
+    if (pcg == nil) {
+        return;
+    }
+    var n = pcg.GetPointCount();
+    var i = 0;
+    while (i < n) {
+        var px = pcg.GetPointX(i) * 0.04;
+        var py = pcg.GetPointY(i) * 0.04;
+        var e = GameplayUtils.SpawnEntity(scene, "PCG_Prop_" + i, vec2(px, py));
+        GameplayUtils.AddComponentByName(scene, e.id, "SpriteComponent");
+        var sp = GameplayUtils.GetComponent(scene, e.id, "SpriteComponent");
+        sp.SetTexturePath("Textures/EngineAssets/Sprites/Starter_Collectibles.png");
+        sp.SetSize(0.55, 0.55);
+        sp.SetUVRect(0.0, 0.0, 0.25, 1.0);
+        i = i + 1;
+    }
+    PCGUtils.ReleaseAsset(pcg);
+}

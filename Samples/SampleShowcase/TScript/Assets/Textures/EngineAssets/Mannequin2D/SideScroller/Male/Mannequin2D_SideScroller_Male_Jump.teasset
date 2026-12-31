@@ -1,0 +1,9 @@
+Texture2D: Mannequin2D_SideScroller_Male_Jump
+ImagePath: Mannequin2D_SideScroller_Male_Jump.png
+Width: 334
+Height: 181
+Channels: 4
+FilterMode: Linear
+WrapMode: Repeat
+GenerateMipmaps: false
+PremultipliedAlpha: false

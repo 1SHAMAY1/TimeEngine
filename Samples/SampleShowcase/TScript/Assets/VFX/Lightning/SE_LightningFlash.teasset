@@ -1,0 +1,36 @@
+ParticleFX: SE_LightningFlash
+Space: 0
+BlendMode: 1
+RenderMode: 3
+Shape: 0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+WarmupTime: 0.0
+TexturePath: Textures/Particles/Shapes/TEX_StarFlare.teasset
+FlipBookGrid: 1 1
+FlipBookMode: 0
+MaxParticles: 32
+SpawnRate: 0.0
+LifetimeMin: 0.12
+LifetimeMax: 0.20
+SizeStart: 78.0
+SizeEnd: 12.0
+SizeRandom: 0.85 1.2
+RotationStartDeg: 0.0 45.0
+AngularVelocityDeg: -90.0 90.0
+Gravity: 0.0 0.0
+InitialVelocity: 0.0 0.0
+VelocitySpread: 0.0
+Drag: 0.0
+ColorStart: 1.0 1.0 1.0 1.0
+ColorEnd: 0.45 0.80 1.0 0.0
+SizeCurvePath: ../_Shared/Curves/CRV_PopAndShrink.teasset
+AlphaCurvePath: ../_Shared/Curves/CRV_FastFade.teasset
+PhysicsMode: 0
+EnableCollision: 0
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Crisp 4-point electrical flash flare
+on_ready() {
+}

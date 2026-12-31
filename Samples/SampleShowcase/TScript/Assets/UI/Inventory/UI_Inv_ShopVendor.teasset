@@ -1,0 +1,348 @@
+UIAsset: UI_Inv_ShopVendor
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 1920.0 1080.0
+DPIScaleRule: 0
+InputConfig: 1|0|1|1|1|1
+ViewModel: Inv
+AttachedVM: Inv|UI/_Shared/ViewModels/VM_InventoryState.teasset|1
+ECSNode: 1|0|ShopRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDCanvasComponent
+ECSProp: ReferenceSize=1920.0 1080.0
+ECSProp: ScaleRule=0
+ECSProp: Visible=true
+ECSProp: Active=true
+ECSProp: IsModal=true
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=1920.0 1080.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSNode: 2|1|ShopPanel|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.50
+ECSProp: AnchorMax=0.50 0.50
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=540.0 340.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=18.0 18.0 18.0 18.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_Parchment.png
+ECSComp: 2|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=10.0
+ECSProp: ContentPadding=24.0 20.0 24.0 20.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=0
+ECSNode: 3|2|Title|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=490.0 34.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 3|HUDTextComponent
+ECSProp: Text=MERCHANT EXCHANGE
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_UncialAntiqua.teasset
+ECSProp: FontSize=22.0
+ECSProp: Color=0.32 0.16 0.05 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.00
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 4|2|Offer1|1
+ECSComp: 4|TagComponent
+ECSComp: 4|TransformComponent
+ECSComp: 4|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=490.0 56.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 4|HUDLayoutGroupComponent
+ECSProp: Mode=1
+ECSProp: Spacing=12.0
+ECSProp: ContentPadding=6.0 6.0 6.0 6.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 5|4|Name1|1
+ECSComp: 5|TagComponent
+ECSComp: 5|TransformComponent
+ECSComp: 5|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=260.0 28.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 5|HUDTextComponent
+ECSProp: Text=Health Elixir
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=15.0
+ECSProp: Color=0.20 0.10 0.04 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.00
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 6|4|Cost1|1
+ECSComp: 6|TagComponent
+ECSComp: 6|TransformComponent
+ECSComp: 6|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=80.0 28.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 6|HUDTextComponent
+ECSProp: Text=120G
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=15.0
+ECSProp: Color=0.55 0.30 0.02 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.00
+ECSProp: HAlign=2
+ECSProp: VAlign=1
+ECSNode: 7|4|Buy1|1
+ECSComp: 7|TagComponent
+ECSComp: 7|TransformComponent
+ECSComp: 7|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=110.0 38.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=3
+ECSProp: Visible=true
+ECSComp: 7|HUDButtonComponent
+ECSProp: Label=BUY
+ECSProp: OnClickAction=Shop_Buy_1
+ECSProp: Enabled=true
+ECSProp: ToggleMode=false
+ECSProp: Checked=false
+ECSProp: NormalColor=0.14 0.22 0.34 0.92
+ECSProp: HoverColor=0.20 0.32 0.50 0.96
+ECSProp: PressedColor=0.10 0.44 0.78 1.00
+ECSProp: BorderColor=0.35 0.58 0.90 0.65
+ECSProp: TextColor=0.96 0.97 0.99 1.00
+ECSProp: Rounding=6.0
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=14.0
+ECSProp: SkinSliceBordersPx=12.0 12.0 12.0 12.0
+ECSProp: NormalSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Normal.png
+ECSProp: HoverSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Hover.png
+ECSProp: PressedSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Pressed.png
+ECSComp: 7|HUDNavComponent
+ECSProp: Focusable=true
+ECSProp: ShowFocusRing=true
+ECSNode: 8|2|Offer2|1
+ECSComp: 8|TagComponent
+ECSComp: 8|TransformComponent
+ECSComp: 8|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=490.0 56.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=3
+ECSProp: Visible=true
+ECSComp: 8|HUDLayoutGroupComponent
+ECSProp: Mode=1
+ECSProp: Spacing=12.0
+ECSProp: ContentPadding=6.0 6.0 6.0 6.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 9|8|Name2|1
+ECSComp: 9|TagComponent
+ECSComp: 9|TransformComponent
+ECSComp: 9|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=260.0 28.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 9|HUDTextComponent
+ECSProp: Text=Arcane Key
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=15.0
+ECSProp: Color=0.20 0.10 0.04 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.00
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 10|8|Cost2|1
+ECSComp: 10|TagComponent
+ECSComp: 10|TransformComponent
+ECSComp: 10|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=80.0 28.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 10|HUDTextComponent
+ECSProp: Text=450G
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=15.0
+ECSProp: Color=0.55 0.30 0.02 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.00
+ECSProp: HAlign=2
+ECSProp: VAlign=1
+ECSNode: 11|8|Buy2|1
+ECSComp: 11|TagComponent
+ECSComp: 11|TransformComponent
+ECSComp: 11|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=110.0 38.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=3
+ECSProp: Visible=true
+ECSComp: 11|HUDButtonComponent
+ECSProp: Label=BUY
+ECSProp: OnClickAction=Shop_Buy_2
+ECSProp: Enabled=true
+ECSProp: ToggleMode=false
+ECSProp: Checked=false
+ECSProp: NormalColor=0.14 0.22 0.34 0.92
+ECSProp: HoverColor=0.20 0.32 0.50 0.96
+ECSProp: PressedColor=0.10 0.44 0.78 1.00
+ECSProp: BorderColor=0.35 0.58 0.90 0.65
+ECSProp: TextColor=0.96 0.97 0.99 1.00
+ECSProp: Rounding=6.0
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=14.0
+ECSProp: SkinSliceBordersPx=12.0 12.0 12.0 12.0
+ECSProp: NormalSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Normal.png
+ECSProp: HoverSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Hover.png
+ECSProp: PressedSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Pressed.png
+ECSComp: 11|HUDNavComponent
+ECSProp: Focusable=true
+ECSProp: ShowFocusRing=true
+ECSNode: 12|2|Offer3|1
+ECSComp: 12|TagComponent
+ECSComp: 12|TransformComponent
+ECSComp: 12|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=490.0 56.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=4
+ECSProp: Visible=true
+ECSComp: 12|HUDLayoutGroupComponent
+ECSProp: Mode=1
+ECSProp: Spacing=12.0
+ECSProp: ContentPadding=6.0 6.0 6.0 6.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 13|12|Name3|1
+ECSComp: 13|TagComponent
+ECSComp: 13|TransformComponent
+ECSComp: 13|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=260.0 28.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 13|HUDTextComponent
+ECSProp: Text=Runed Shield
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=15.0
+ECSProp: Color=0.20 0.10 0.04 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.00
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 14|12|Cost3|1
+ECSComp: 14|TagComponent
+ECSComp: 14|TransformComponent
+ECSComp: 14|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=80.0 28.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 14|HUDTextComponent
+ECSProp: Text=890G
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=15.0
+ECSProp: Color=0.55 0.30 0.02 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.00
+ECSProp: HAlign=2
+ECSProp: VAlign=1
+ECSNode: 15|12|Buy3|1
+ECSComp: 15|TagComponent
+ECSComp: 15|TransformComponent
+ECSComp: 15|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=110.0 38.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=3
+ECSProp: Visible=true
+ECSComp: 15|HUDButtonComponent
+ECSProp: Label=BUY
+ECSProp: OnClickAction=Shop_Buy_3
+ECSProp: Enabled=true
+ECSProp: ToggleMode=false
+ECSProp: Checked=false
+ECSProp: NormalColor=0.14 0.22 0.34 0.92
+ECSProp: HoverColor=0.20 0.32 0.50 0.96
+ECSProp: PressedColor=0.10 0.44 0.78 1.00
+ECSProp: BorderColor=0.35 0.58 0.90 0.65
+ECSProp: TextColor=0.96 0.97 0.99 1.00
+ECSProp: Rounding=6.0
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=14.0
+ECSProp: SkinSliceBordersPx=12.0 12.0 12.0 12.0
+ECSProp: NormalSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Normal.png
+ECSProp: HoverSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Hover.png
+ECSProp: PressedSkinPath=Textures/UI/Buttons/TEX_Btn_Gold_Pressed.png
+ECSComp: 15|HUDNavComponent
+ECSProp: Focusable=true
+ECSProp: ShowFocusRing=true

@@ -1,0 +1,46 @@
+PCGAsset: PCG_SideScroller_VerticalShaft
+ModeId: Scatter
+GeneratorMode: 0
+QualityTier: 2
+Seed: 31415
+Bounds: -160.00|-256.00|160.00|256.00
+Grid: 20|36
+TargetCount: 0
+Module: ../_Shared/Modules/Mod_SideScrollerAutoTiles.teasset
+---TSCRIPT---
+// Pure scripted vertical climbing tower built via CreateGrid + SetCell + ApplyAutoTileRules
+on_generate() {
+    Clear();
+    CreateGrid(20, 36);
+    var y = 0;
+    while (y < 36) {
+        SetCell(0, y, 1, 1, 3);
+        SetCell(1, y, 1, 1, 3);
+        SetCell(18, y, 1, 1, 3);
+        SetCell(19, y, 1, 1, 3);
+        y = y + 1;
+    }
+    var x = 2;
+    while (x < 18) {
+        SetCell(x, 34, 1, 1, 3);
+        SetCell(x, 35, 1, 1, 3);
+        x = x + 1;
+    }
+    // Alternating climbable ledges
+    var step = 5;
+    var side = 0;
+    while (step < 32) {
+        var px = 3;
+        if (side == 1) {
+            px = 10;
+        }
+        var dx = 0;
+        while (dx < 6) {
+            SetCell(px + dx, step, 1, 1, 129);
+            dx = dx + 1;
+        }
+        side = 1 - side;
+        step = step + 4;
+    }
+    ApplyAutoTileRules();
+}
