@@ -17,13 +17,6 @@ struct CacheEntry
     bool HasReflection = false;
 };
 
-enum class AccessLevel : uint8_t
-{
-    Public = 0,
-    Protected = 1,
-    Private = 2
-};
-
 enum class PropertyEditability : uint8_t
 {
     EditAnywhere = 0,
@@ -56,6 +49,30 @@ enum class NetReliability : uint8_t
 {
     Reliable = 0,
     Unreliable = 1
+};
+
+enum class PropertySliderType : uint8_t
+{
+    None = 0,
+    Overlay = 1,
+    LabelLeft = 2,
+    LabelRight = 3,
+    LabelAbove = 4,
+    Bare = 5
+};
+
+enum class PropertySliderThumb : uint8_t
+{
+    Pill = 0,
+    Circle = 1,
+    Rect = 2,
+    Image = 3
+};
+
+enum class PropertyBoolStyle : uint8_t
+{
+    Toggle = 0,
+    Checkbox = 1
 };
 
 enum class FunctionCallWire : uint8_t
@@ -97,10 +114,16 @@ struct ReflectedProperty
     bool ExplicitReliability = false;
     bool InitialOnly = false;
     bool EditConditionHides = false;
-    bool IsPublic = false;
+    bool HasClampMin = false;
+    bool HasClampMax = false;
+    double ClampMin = 0.0;
+    double ClampMax = 0.0;
+    PropertySliderType SliderType = PropertySliderType::None;
+    PropertySliderThumb SliderThumb = PropertySliderThumb::Pill;
+    bool HasExplicitThumb = false;
+    PropertyBoolStyle BoolStyle = PropertyBoolStyle::Toggle;
     bool IsStatic = false;
     bool IsConst = false;
-    AccessLevel Access = AccessLevel::Public;
     int Line = 0;
 };
 
@@ -112,7 +135,6 @@ struct ReflectedFunction
     std::string Category;
     bool IsStatic = false;
     bool IsConst = false;
-    bool IsPublic = false;
     bool IsPure = false;
     bool IsMultiOut = false;
     bool IsAsync = false;
@@ -120,7 +142,6 @@ struct ReflectedFunction
     NetReliability Reliability = NetReliability::Reliable;
     bool ExplicitReliability = false;
     FunctionAuthorityGuard AuthorityGuard = FunctionAuthorityGuard::Unset;
-    AccessLevel Access = AccessLevel::Public;
     int Line = 0;
 };
 
@@ -139,6 +160,7 @@ struct ReflectedClass
     bool IsInternal = false;
     std::string Category;
     std::string DisplayName;
+    std::string IconKey;
     std::vector<ReflectedProperty> Properties;
     std::vector<ReflectedFunction> Functions;
 };

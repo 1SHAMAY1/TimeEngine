@@ -40,6 +40,8 @@ include "Tools/TEHT/Premake5.lua"
 include "Engine"
 include "Plugins"
 include "TimeEditor"
+include "Tools/TimeEngineCLI/Premake5.lua"
+include "Tools/AssetEditorHost/Premake5.lua"
 
 -- ========== Root Workspace Projects (In-IDE Browsing) ==========
 group "Workspace"

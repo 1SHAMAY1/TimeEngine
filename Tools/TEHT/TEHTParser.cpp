@@ -275,6 +275,12 @@ void ParseClassMetadata(const std::string &metaArgs, ReflectedClass &cls)
             if (eq != std::string::npos)
                 cls.Category = Unquote(p.substr(eq + 1));
         }
+        else if (p.rfind("IconKey", 0) == 0)
+        {
+            size_t eq = p.find('=');
+            if (eq != std::string::npos)
+                cls.IconKey = Unquote(p.substr(eq + 1));
+        }
     }
 }
 
@@ -620,7 +626,6 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
             ++i;
             int depth = 1;
             bool isPublic = isStruct;
-            AccessLevel currentAccess = isStruct ? AccessLevel::Public : AccessLevel::Private;
 
             ReflectedClass cls;
             cls.Name = name;
@@ -640,7 +645,6 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
                         if (j < n && src[j] == ':')
                         {
                             isPublic = true;
-                            currentAccess = AccessLevel::Public;
                             i = j + 1;
                             continue;
                         }
@@ -653,7 +657,6 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
                         if (j < n && src[j] == ':')
                         {
                             isPublic = false;
-                            currentAccess = isProt ? AccessLevel::Protected : AccessLevel::Private;
                             i = j + 1;
                             continue;
                         }
@@ -672,9 +675,14 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
                         std::string propArgs = ReadParenArgs(src, i);
                         auto topArgs = SplitTopLevelArgs(propArgs);
                         ReflectedProperty prop;
-                        prop.IsPublic = isPublic;
-                        prop.Access = currentAccess;
                         prop.Line = macroLine;
+                        if (!isPublic)
+                        {
+                            unit.Diagnostics.push_back(
+                                {headerInclude, macroLine,
+                                 "syntax error: TE_PROPERTY cannot be declared in a private or protected section "
+                                 "(True-ECS requires reflected members to be public)"});
+                        }
                         ParseAndValidatePropertyArgs(topArgs, prop, headerInclude, macroLine, unit.Diagnostics);
                         std::string mType, mName;
                         bool isStatic = false, isConst = false;
@@ -685,7 +693,8 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
                             prop.IsStatic = isStatic;
                             prop.IsConst = isConst;
                             ValidatePropertyFinal(prop, headerInclude, macroLine, unit.Diagnostics);
-                            cls.Properties.push_back(prop);
+                            if (isPublic)
+                                cls.Properties.push_back(prop);
                         }
                         continue;
                     }
@@ -696,14 +705,20 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
                         std::string fnArgs = ReadParenArgs(src, i);
                         auto topArgs = SplitTopLevelArgs(fnArgs);
                         ReflectedFunction fn;
-                        fn.IsPublic = isPublic;
-                        fn.Access = currentAccess;
                         fn.Line = macroLine;
+                        if (!isPublic)
+                        {
+                            unit.Diagnostics.push_back(
+                                {headerInclude, macroLine,
+                                 "syntax error: TE_FUNCTION cannot be declared in a private or protected section "
+                                 "(True-ECS requires reflected members to be public)"});
+                        }
                         ParseAndValidateFunctionArgs(topArgs, fn, headerInclude, macroLine, unit.Diagnostics);
                         if (ParseFunctionDeclaration(src, i, fn))
                         {
                             ValidateFunctionFinal(fn, headerInclude, macroLine, unit.Diagnostics);
-                            cls.Functions.push_back(fn);
+                            if (isPublic)
+                                cls.Functions.push_back(fn);
                         }
                         continue;
                     }
@@ -718,29 +733,7 @@ HeaderReflectionUnit ParseHeader(const std::string &rawSrc, const std::string &h
 
             if (cls.HasGeneratedBody || (!cls.Properties.empty() && isStruct) || !cls.Functions.empty())
             {
-                bool allAccessible = cls.HasGeneratedBody;
-                if (!allAccessible)
-                {
-                    allAccessible = true;
-                    for (const auto &p : cls.Properties)
-                    {
-                        if (!p.IsPublic)
-                        {
-                            allAccessible = false;
-                            break;
-                        }
-                    }
-                    for (const auto &f : cls.Functions)
-                    {
-                        if (!f.IsPublic)
-                        {
-                            allAccessible = false;
-                            break;
-                        }
-                    }
-                }
-                if (allAccessible)
-                    unit.Classes.push_back(cls);
+                unit.Classes.push_back(cls);
             }
             continue;
         }

@@ -2,7 +2,9 @@
 #include "TEHTCache.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
+#include <iomanip>
 #include <sstream>
 
 namespace TEHT
@@ -29,20 +31,6 @@ std::string EscapeStr(const std::string &s)
             out.push_back(c);
     }
     return out;
-}
-
-const char *AccessEnumExpr(AccessLevel access)
-{
-    switch (access)
-    {
-    case AccessLevel::Public:
-        return "TEAccessLevel::Public";
-    case AccessLevel::Protected:
-        return "TEAccessLevel::Protected";
-    case AccessLevel::Private:
-        return "TEAccessLevel::Private";
-    }
-    return "TEAccessLevel::Public";
 }
 
 uint32_t BuildPropFlagMask(const ReflectedProperty &p)
@@ -78,12 +66,89 @@ std::string BuildPropFlagsExpr(const ReflectedProperty &p)
     return expr;
 }
 
+const char *SliderTypeEnumExpr(PropertySliderType sliderType)
+{
+    switch (sliderType)
+    {
+    case PropertySliderType::None:
+        return "TEPropertySliderType::None";
+    case PropertySliderType::Overlay:
+        return "TEPropertySliderType::Overlay";
+    case PropertySliderType::LabelLeft:
+        return "TEPropertySliderType::LabelLeft";
+    case PropertySliderType::LabelRight:
+        return "TEPropertySliderType::LabelRight";
+    case PropertySliderType::LabelAbove:
+        return "TEPropertySliderType::LabelAbove";
+    case PropertySliderType::Bare:
+        return "TEPropertySliderType::Bare";
+    }
+    return "TEPropertySliderType::None";
+}
+
+const char *SliderThumbEnumExpr(PropertySliderThumb thumb)
+{
+    switch (thumb)
+    {
+    case PropertySliderThumb::Pill:
+        return "TEPropertySliderThumb::Pill";
+    case PropertySliderThumb::Circle:
+        return "TEPropertySliderThumb::Circle";
+    case PropertySliderThumb::Rect:
+        return "TEPropertySliderThumb::Rect";
+    case PropertySliderThumb::Image:
+        return "TEPropertySliderThumb::Image";
+    }
+    return "TEPropertySliderThumb::Pill";
+}
+
+std::string FormatDoubleLiteral(double v)
+{
+    std::ostringstream ss;
+    ss << std::setprecision(17) << v;
+    std::string out = ss.str();
+    if (out.find('.') == std::string::npos && out.find('e') == std::string::npos && out.find('E') == std::string::npos)
+        out += ".0";
+    return out;
+}
+
 void EmitProperty(std::ostringstream &out, const std::string &ownerName, const ReflectedProperty &p,
                   const char *targetVar)
 {
     const std::string flagsExpr = BuildPropFlagsExpr(p);
     const bool readOnly = (p.Editability == PropertyEditability::ReadOnly) || p.IsConst;
+    const bool hasNumericUI = p.HasClampMin || p.HasClampMax || p.SliderType != PropertySliderType::None ||
+                              p.HasExplicitThumb;
+    const bool hasCheckbox = (p.BoolStyle == PropertyBoolStyle::Checkbox);
+
     out << "        {\n";
+    // Layer 2: True C++ compiler static_assert type checks (catches typedef/using aliases too)
+    if (hasCheckbox)
+    {
+        out << "            static_assert(TEIsReflectedBool_v<decltype(" << ownerName << "::" << p.Name
+            << ")>, \"TE_PROPERTY(Checkbox) on " << ownerName << "::" << p.Name
+            << " requires a bool member.\");\n";
+    }
+    if (hasNumericUI)
+    {
+        out << "            static_assert(TEIsReflectedNumeric_v<decltype(" << ownerName << "::" << p.Name
+            << ")>, \"TE_PROPERTY(ClampMin/ClampMax/Slider/Thumb) on " << ownerName << "::" << p.Name
+            << " requires a numeric scalar member (int/uint/float/double, not bool).\");\n";
+        if ((p.HasClampMin && p.ClampMin < 0.0) || (p.HasClampMax && p.ClampMax < 0.0))
+        {
+            out << "            static_assert(!TEIsUnsigned_v<TERemoveCV_t<decltype(" << ownerName << "::" << p.Name
+                << ")>>, \"TE_PROPERTY(ClampMin/ClampMax) on " << ownerName << "::" << p.Name
+                << " cannot use negative bounds on an unsigned integer member.\");\n";
+        }
+        if ((p.HasClampMin && std::floor(p.ClampMin) != p.ClampMin) ||
+            (p.HasClampMax && std::floor(p.ClampMax) != p.ClampMax))
+        {
+            out << "            static_assert(!TEIsIntegral_v<TERemoveCV_t<decltype(" << ownerName << "::" << p.Name
+                << ")>>, \"TE_PROPERTY(ClampMin/ClampMax) on " << ownerName << "::" << p.Name
+                << " cannot use fractional bounds on an integral member.\");\n";
+        }
+    }
+
     if (p.IsStatic)
     {
         out << "            TEProperty prop = TEProperty::MakeNative(\"" << p.Name << "\", \"" << p.Type
@@ -110,9 +175,8 @@ void EmitProperty(std::ostringstream &out, const std::string &ownerName, const R
         out << "            prop.SetDisplayName(\"" << EscapeStr(p.DisplayName) << "\");\n";
     if (!p.Category.empty())
         out << "            prop.SetCategory(\"" << EscapeStr(p.Category) << "\");\n";
-    if (p.Access != AccessLevel::Public || p.IsStatic)
-        out << "            prop.SetModifiers(TEMemberModifiers(" << AccessEnumExpr(p.Access) << ", "
-            << (p.IsStatic ? "true" : "false") << "));\n";
+    if (p.IsStatic)
+        out << "            prop.SetModifiers(TEMemberModifiers::Public(true));\n";
     if (flagsExpr != "(TEProp_EditAnywhere | TEProp_ScriptReadWrite)")
         out << "            prop.SetFlags(" << flagsExpr << ");\n";
     if (!p.Tooltip.empty())
@@ -122,6 +186,19 @@ void EmitProperty(std::ostringstream &out, const std::string &ownerName, const R
     if (!p.EditCondition.empty())
         out << "            prop.SetEditConditionExpr(\"" << EscapeStr(p.EditCondition) << "\", "
             << (p.EditConditionHides ? "true" : "false") << ");\n";
+    if (p.HasClampMin || p.HasClampMax)
+    {
+        out << "            prop.SetClampRange(" << (p.HasClampMin ? "true" : "false") << ", "
+            << FormatDoubleLiteral(p.HasClampMin ? p.ClampMin : 0.0) << ", " << (p.HasClampMax ? "true" : "false")
+            << ", " << FormatDoubleLiteral(p.HasClampMax ? p.ClampMax : 0.0) << ");\n";
+    }
+    if (p.SliderType != PropertySliderType::None || p.HasExplicitThumb)
+    {
+        out << "            prop.SetSliderStyle(" << SliderTypeEnumExpr(p.SliderType) << ", "
+            << SliderThumbEnumExpr(p.SliderThumb) << ", " << (p.HasExplicitThumb ? "true" : "false") << ");\n";
+    }
+    if (hasCheckbox)
+        out << "            prop.SetBoolStyle(TEPropertyBoolStyle::Checkbox);\n";
     out << "            " << targetVar << ".AddProperty(TEMove(prop));\n";
     out << "        }\n";
 }
@@ -131,9 +208,8 @@ void EmitFunction(std::ostringstream &out, const std::string &ownerName, const R
     out << "        {\n";
     out << "            TEFunctionDesc methodDesc = ::MakeFunctionDesc(\"" << f.Name << "\", &" << ownerName
         << "::" << f.Name << ", TEFunc_ScriptCallable);\n";
-    if (f.Access != AccessLevel::Public || f.IsStatic)
-        out << "            methodDesc.Modifiers = TEMemberModifiers(" << AccessEnumExpr(f.Access) << ", "
-            << (f.IsStatic ? "true" : "false") << ");\n";
+    if (f.IsStatic)
+        out << "            methodDesc.Modifiers = TEMemberModifiers::Public(true);\n";
     if (!f.DisplayName.empty() && f.DisplayName != f.Name)
         out << "            methodDesc.DisplayName = \"" << EscapeStr(f.DisplayName) << "\";\n";
     if (!f.Category.empty())
@@ -226,6 +302,9 @@ std::string EmitHeaderUnitCpp(const HeaderReflectionUnit &unit)
                     << "\");\n";
                 if (!c.Category.empty())
                     out << "        compReg.SetComponentCategory(\"" << c.Name << "\", \"" << c.Category << "\");\n";
+                if (!c.IconKey.empty())
+                    out << "        compReg.SetComponentIconKey(\"" << c.Name << "\", \"" << EscapeStr(c.IconKey)
+                        << "\");\n";
                 if (c.IsInternal)
                     out << "        compReg.MarkInternal(\"" << c.Name << "\");\n";
 

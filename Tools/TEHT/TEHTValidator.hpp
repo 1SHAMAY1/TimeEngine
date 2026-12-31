@@ -3,6 +3,8 @@
 #include "TEHTTypes.hpp"
 
 #include <cctype>
+#include <cmath>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -66,6 +68,82 @@ inline void AddError(std::vector<ParseDiagnostic> &diags, const std::string &fil
 {
     diags.push_back({file, line, "syntax error: " + msg});
 }
+
+inline bool ParseFiniteNumber(const std::string &raw, double &outVal)
+{
+    std::string s = TrimStr(raw);
+    if (s.empty())
+        return false;
+    // Allow optional C++ float literal suffix ('f' / 'F')
+    if (s.size() > 1 && (s.back() == 'f' || s.back() == 'F'))
+        s.pop_back();
+    if (s.empty())
+        return false;
+    char *endPtr = nullptr;
+    const double val = std::strtod(s.c_str(), &endPtr);
+    if (!endPtr || endPtr == s.c_str() || *endPtr != '\0')
+        return false;
+    if (!std::isfinite(val))
+        return false;
+    outVal = val;
+    return true;
+}
+
+enum class KnownCppScalarKind : uint8_t
+{
+    Unknown = 0,
+    Bool = 1,
+    SignedInt = 2,
+    UnsignedInt = 3,
+    Float = 4,
+    KnownNonScalar = 5
+};
+
+inline KnownCppScalarKind ClassifyKnownCppScalarType(const std::string &rawType)
+{
+    std::string t = TrimStr(rawType);
+    while (true)
+    {
+        if (t.rfind("const ", 0) == 0)
+            t = TrimStr(t.substr(6));
+        else if (t.rfind("volatile ", 0) == 0)
+            t = TrimStr(t.substr(9));
+        else if (t.rfind("std::", 0) == 0)
+            t = TrimStr(t.substr(5));
+        else
+            break;
+    }
+    if (t.empty())
+        return KnownCppScalarKind::Unknown;
+
+    if (t == "bool")
+        return KnownCppScalarKind::Bool;
+
+    if (t == "int" || t == "signed" || t == "signed int" || t == "short" || t == "short int" ||
+        t == "signed short" || t == "signed short int" || t == "long" || t == "long int" || t == "signed long" ||
+        t == "long long" || t == "long long int" || t == "signed long long" || t == "signed char" || t == "int8" ||
+        t == "int16" || t == "int32" || t == "int64" || t == "int8_t" || t == "int16_t" || t == "int32_t" ||
+        t == "int64_t" || t == "intptr_t" || t == "ptrdiff_t")
+        return KnownCppScalarKind::SignedInt;
+
+    if (t == "unsigned" || t == "unsigned int" || t == "unsigned short" || t == "unsigned short int" ||
+        t == "unsigned long" || t == "unsigned long int" || t == "unsigned long long" ||
+        t == "unsigned long long int" || t == "unsigned char" || t == "uint8" || t == "uint16" || t == "uint32" ||
+        t == "uint64" || t == "uint8_t" || t == "uint16_t" || t == "uint32_t" || t == "uint64_t" || t == "size_t" ||
+        t == "uintptr_t")
+        return KnownCppScalarKind::UnsignedInt;
+
+    if (t == "float" || t == "double" || t == "long double" || t == "float32" || t == "float64")
+        return KnownCppScalarKind::Float;
+
+    if (t.find('<') != std::string::npos || t.find('*') != std::string::npos || t.find('&') != std::string::npos ||
+        t == "TEString" || t == "TEStringView" || t == "TEVector2" || t == "TEVector" || t == "TEVector4" ||
+        t == "TEColor" || t == "TERotator" || t == "TEScale" || t == "TETransform" || t == "TEQuat" ||
+        t == "TEMatrix4" || t == "char" || t == "wchar_t" || t == "char16_t" || t == "char32_t")
+        return KnownCppScalarKind::KnownNonScalar;
+
+    return KnownCppScalarKind::Unknown;
+}
 } // namespace ValidatorDetail
 
 inline void ParseAndValidatePropertyArgs(const std::vector<std::string> &args, ReflectedProperty &prop,
@@ -85,6 +163,11 @@ inline void ParseAndValidatePropertyArgs(const std::vector<std::string> &args, R
     constexpr uint32_t kRepMethod = 1u << 8;
     constexpr uint32_t kInitialOnly = 1u << 9;
     constexpr uint32_t kReliability = 1u << 10;
+    constexpr uint32_t kClampMin = 1u << 11;
+    constexpr uint32_t kClampMax = 1u << 12;
+    constexpr uint32_t kSlider = 1u << 13;
+    constexpr uint32_t kThumb = 1u << 14;
+    constexpr uint32_t kCheckbox = 1u << 15;
 
     // Reject positional inline declaration form early with a clear diagnostic
     if (args.size() >= 4 && args[0].find('=') == std::string::npos && args[1].find('=') == std::string::npos &&
@@ -266,6 +349,119 @@ inline void ParseAndValidatePropertyArgs(const std::vector<std::string> &args, R
                 prop.Reliability = (key == "Unreliable") ? NetReliability::Unreliable : NetReliability::Reliable;
             }
         }
+        else if (key == "ClampMin")
+        {
+            double parsed = 0.0;
+            if (eq == std::string::npos || !ParseFiniteNumber(val, parsed))
+                AddError(diags, file, line, "ClampMin requires a finite numeric '= <number>'");
+            else if (seenMask & kClampMin)
+                AddError(diags, file, line, "duplicate ClampMin specifier");
+            else
+            {
+                seenMask |= kClampMin;
+                prop.HasClampMin = true;
+                prop.ClampMin = parsed;
+            }
+        }
+        else if (key == "ClampMax")
+        {
+            double parsed = 0.0;
+            if (eq == std::string::npos || !ParseFiniteNumber(val, parsed))
+                AddError(diags, file, line, "ClampMax requires a finite numeric '= <number>'");
+            else if (seenMask & kClampMax)
+                AddError(diags, file, line, "duplicate ClampMax specifier");
+            else
+            {
+                seenMask |= kClampMax;
+                prop.HasClampMax = true;
+                prop.ClampMax = parsed;
+            }
+        }
+        else if (key == "Slider")
+        {
+            if (eq == std::string::npos || val.empty())
+                AddError(diags, file, line, "Slider requires '= Overlay|LabelLeft|LabelRight|LabelAbove|Bare'");
+            else if (seenMask & kSlider)
+                AddError(diags, file, line, "duplicate Slider specifier");
+            else if (val == "Overlay")
+            {
+                seenMask |= kSlider;
+                prop.SliderType = PropertySliderType::Overlay;
+            }
+            else if (val == "LabelLeft")
+            {
+                seenMask |= kSlider;
+                prop.SliderType = PropertySliderType::LabelLeft;
+            }
+            else if (val == "LabelRight")
+            {
+                seenMask |= kSlider;
+                prop.SliderType = PropertySliderType::LabelRight;
+            }
+            else if (val == "LabelAbove")
+            {
+                seenMask |= kSlider;
+                prop.SliderType = PropertySliderType::LabelAbove;
+            }
+            else if (val == "Bare")
+            {
+                seenMask |= kSlider;
+                prop.SliderType = PropertySliderType::Bare;
+            }
+            else
+            {
+                AddError(diags, file, line,
+                         "unknown Slider type '" + val +
+                             "' (expected Overlay, LabelLeft, LabelRight, LabelAbove, or Bare)");
+            }
+        }
+        else if (key == "Thumb")
+        {
+            if (eq == std::string::npos || val.empty())
+                AddError(diags, file, line, "Thumb requires '= Pill|Circle|Rect|Image'");
+            else if (seenMask & kThumb)
+                AddError(diags, file, line, "duplicate Thumb specifier");
+            else if (val == "Pill")
+            {
+                seenMask |= kThumb;
+                prop.SliderThumb = PropertySliderThumb::Pill;
+                prop.HasExplicitThumb = true;
+            }
+            else if (val == "Circle")
+            {
+                seenMask |= kThumb;
+                prop.SliderThumb = PropertySliderThumb::Circle;
+                prop.HasExplicitThumb = true;
+            }
+            else if (val == "Rect")
+            {
+                seenMask |= kThumb;
+                prop.SliderThumb = PropertySliderThumb::Rect;
+                prop.HasExplicitThumb = true;
+            }
+            else if (val == "Image")
+            {
+                seenMask |= kThumb;
+                prop.SliderThumb = PropertySliderThumb::Image;
+                prop.HasExplicitThumb = true;
+            }
+            else
+            {
+                AddError(diags, file, line, "unknown Thumb shape '" + val + "' (expected Pill, Circle, Rect, or Image)");
+            }
+        }
+        else if (key == "Checkbox")
+        {
+            if (eq != std::string::npos)
+                AddError(diags, file, line, "Checkbox does not accept a value");
+            else if (seenMask & kCheckbox)
+                AddError(diags, file, line, "duplicate Checkbox specifier");
+            else
+            {
+                seenMask |= kCheckbox;
+                prop.BoolStyle = PropertyBoolStyle::Checkbox;
+            }
+        }
         else
         {
             AddError(diags, file, line, "unknown TE_PROPERTY specifier '" + tok + "'");
@@ -302,6 +498,62 @@ inline void ValidatePropertyFinal(ReflectedProperty &prop, const std::string &fi
         (prop.RepType == PropertyRepType::None || prop.RepMethod == PropertyRepMethod::ServerOnly))
         AddError(diags, file, line,
                  "Reliable/Unreliable requires Replicated/OnRep and cannot be combined with ServerOnly");
+
+    // UI Metadata (ClampMin / ClampMax / Slider / Thumb / Checkbox) validation
+    const bool hasNumericUI = prop.HasClampMin || prop.HasClampMax || prop.SliderType != PropertySliderType::None ||
+                              prop.HasExplicitThumb;
+    const bool hasCheckbox = (prop.BoolStyle == PropertyBoolStyle::Checkbox);
+
+    if (hasCheckbox && hasNumericUI)
+        AddError(diags, file, line, "Checkbox cannot be combined with ClampMin, ClampMax, Slider, or Thumb");
+
+    if (prop.HasClampMin && prop.HasClampMax && prop.ClampMin > prop.ClampMax)
+        AddError(diags, file, line, "ClampMin cannot exceed ClampMax on property '" + prop.Name + "'");
+
+    if (prop.SliderType != PropertySliderType::None && (!prop.HasClampMin || !prop.HasClampMax))
+        AddError(diags, file, line, "Slider requires both ClampMin and ClampMax on property '" + prop.Name + "'");
+
+    if (prop.HasExplicitThumb && prop.SliderType == PropertySliderType::None)
+        AddError(diags, file, line, "Thumb requires Slider = <type> on property '" + prop.Name + "'");
+
+    if (hasCheckbox || hasNumericUI)
+    {
+        const KnownCppScalarKind kind = ClassifyKnownCppScalarType(prop.Type);
+        if (hasCheckbox && kind != KnownCppScalarKind::Bool && kind != KnownCppScalarKind::Unknown)
+        {
+            AddError(diags, file, line,
+                     "Checkbox specifier on '" + prop.Name + "' is only valid on 'bool' properties (found '" +
+                         prop.Type + "')");
+        }
+        if (hasNumericUI)
+        {
+            if (kind == KnownCppScalarKind::Bool || kind == KnownCppScalarKind::KnownNonScalar)
+            {
+                AddError(diags, file, line,
+                         "ClampMin/ClampMax/Slider/Thumb specifiers on '" + prop.Name +
+                             "' are only valid on numeric scalar properties (found '" + prop.Type + "')");
+            }
+            if (kind == KnownCppScalarKind::UnsignedInt)
+            {
+                if ((prop.HasClampMin && prop.ClampMin < 0.0) || (prop.HasClampMax && prop.ClampMax < 0.0))
+                {
+                    AddError(diags, file, line,
+                             "ClampMin/ClampMax cannot be negative on unsigned integer property '" + prop.Name + "' (" +
+                                 prop.Type + ")");
+                }
+            }
+            if (kind == KnownCppScalarKind::SignedInt || kind == KnownCppScalarKind::UnsignedInt)
+            {
+                if ((prop.HasClampMin && std::floor(prop.ClampMin) != prop.ClampMin) ||
+                    (prop.HasClampMax && std::floor(prop.ClampMax) != prop.ClampMax))
+                {
+                    AddError(diags, file, line,
+                             "ClampMin/ClampMax must be whole integers on integral property '" + prop.Name + "' (" +
+                                 prop.Type + ")");
+                }
+            }
+        }
+    }
 }
 
 inline void ParseAndValidateFunctionArgs(const std::vector<std::string> &args, ReflectedFunction &fn,
