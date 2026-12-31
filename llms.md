@@ -96,4 +96,4 @@ All `Build`/`Rebuild` scripts accept `[Debug|Release|Dist] [--graphics-api=all|d
 | `stb_image` | `Engine/Source/Framework/Asset/` & `RHI` | Image decoding |
 | `Velox` | `Engine/Source/Runtime/Physics/` | XPBD physics & collision |
 | `volk` | `Engine/Source/Runtime/RHI/` | Dynamic Vulkan loader |
-| `Vulkan` | `Engine/Source/Runtime/RHI/` | Vulkan 1.3 SDK headers |
+| `Vulkan` | `Engine/Source/Runtime/RHI/` | Vulkan 1.3 headers (startup/teardown only; full rendering deferred) |

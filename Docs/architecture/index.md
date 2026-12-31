@@ -69,7 +69,7 @@ flowchart LR
 TimeEngine enforces deterministic coding patterns today: serializable component state, fixed-step physics, `TScriptInterpreter::SnapshotSlots()` / `RestoreSlots(...)`, and pure-data ECS storage. Full runtime timeline scrubbing, continuous snapshot rings, and multi-branch replay remain active architectural goals under development.
 :::
 
-## ThirdParty Vendor Inventory (`ThirdParty/`, 17 Total)
+## ThirdParty Vendor Inventory (`ThirdParty/`, 16 Total)
 
 Every external library is strictly confined to its engine wrapper or backend implementation:
 
@@ -90,4 +90,4 @@ Every external library is strictly confined to its engine wrapper or backend imp
 | **stb_image** | `Engine/Source/Framework/Asset/` & `RHI` | Image decoding (`.png`, `.jpg`, `.tga`, `.bmp`) |
 | **Velox** | `Engine/Source/Runtime/Physics/` | XPBD 2D rigid body & collision solver |
 | **volk** | `Engine/Source/Runtime/RHI/` (Vulkan) | Dynamic Vulkan function loader |
-| **Vulkan** | `Engine/Source/Runtime/RHI/` (Vulkan) | Vulkan 1.3 SDK headers |
+| **Vulkan** | `Engine/Source/Runtime/RHI/` (Vulkan) | Vulkan 1.3 headers (no SDK submodule; full rendering deferred) |

@@ -23,7 +23,7 @@ Verified directly against `TimeEditor/Source/TimeEditorApplication.cpp`, `Tools/
 | `--api <backend>` | Override RHI backend: `opengl`, `opengles`, `vulkan`, `dx11`, `metal`. |
 | `--res <WxH>` | Override initial window resolution (e.g., `1920x1080`). |
 | `--fullscreen` / `--windowed` | Force initial window display mode. |
-| `--vsync <0\|1>` | Override VSync state. |
+| `--vsync <off\|on\|half>` | Override VSync mode (`off`, `on`, `half`, or `0`, `1`, `2`; live monitor-Hz locked). |
 | `--adapter <index>` | Select GPU adapter index. |
 | `--no-splash` | Skip the startup splash screen. |
 | `--nosound` | Disable audio device initialization. |
@@ -37,17 +37,19 @@ Verified directly against `TimeEditor/Source/TimeEditorApplication.cpp`, `Tools/
 | `--headless` | Run with a hidden window for offscreen rendering, tests, or captures. |
 | `--nullrhi` | Disable rendering hardware interface (skip window/swapchain and exit). |
 | `--quit-after <N>` | Exit cleanly after rendering `N` frames. |
-| `--capture-ui <path.png>` | Save a UI screenshot PNG to `<path>`. |
-| `--capture-frames <N>` | Warmup frames to wait before capturing (default: `5`; use `60+` past splash). |
+| `--capture-ui <path.png>` | Save a UI screenshot PNG to `<path>` (auto-enables headless mode). |
+| `--capture-frames <N>` | Warmup frames to wait before capturing (default: `4`; use `60+` past splash). |
 | `--capture-list` | Dump all Pure-ECS synthesized UI capture targets and sub-states, then exit `0`. |
-| `--capture-target <id>[+<id2>...]` | Prepare a single or stacked (`+`) UI target before capture (e.g., `"mode/TilemapPainter+modal/save"`). |
+| `--capture-target <id>[+<id2>...]` | Prepare a single or stacked (`+`) UI target before capture (e.g., `"mode/TilemapPainter+modal/save"`; auto-enables headless mode). |
 | `--capture-targets <glob1,glob2,...>` | Batch-capture targets matching `*`/`?` globs into `--capture-dir` (plus `capture_manifest.json`). |
 | `--capture-all` | Capture every synthesized target (works in both `TimeEditor` and `AssetEditorHost`). |
 | `--capture-dir <dir>` | Output directory for `--capture-targets` and `--capture-all`. |
-| `--capture-region <mode>` | Crop region: `full`, `active-window`, or `active-modal`. |
+| `--capture-region <mode>` | Crop region: `full`, `active-window`, `active-modal`, or `viewport`. |
 | `--capture-input-audit` | Run non-destructive hover input-leak assertions on modals/floating windows (exit `1` on failure). |
-| `--record <path.mp4>` | Record viewport frames via `VideoRecorder`. |
+| `--record <path.mp4>` | Record frames via `VideoRecorder`. |
 | `--record-fps <N>` | Target frame rate for `--record` (default: `60`). |
+| `--record-region <mode>` | Recording region: `full` or `viewport` (default: `full`). |
+| `--record-backend <mode>` | Recording backend: `auto`, `mp4`, or `images` (default: `auto`). |
 
 ### Diagnostics, Config & Network Simulation
 

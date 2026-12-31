@@ -78,14 +78,16 @@ Built-in commands under `Engine/Source/Framework/Application/Include/Editor/Hist
 
 ## Runtime Backend Overrides
 
-Both graphics and UI backends can be overridden at launch without rebuilding (when compiled with `--graphics-api=all` and `--ui-backend=all`):
+The graphics backend can be overridden at launch without rebuilding (when compiled with `--graphics-api=all`):
 
 ```powershell
-# Run with Vulkan and ForgeUI (default UI backend)
-.\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe --api vulkan --ui forgeui
-
 # Run with DirectX 11
 .\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe --api dx11
+
+# Run with OpenGL 4.5
+.\Artifacts\Bin\Debug-windows-x86_64-vs2022\TimeEditor\TimeEditor.exe --api opengl
 ```
+
+> **Note:** On Windows, DirectX 11 and OpenGL 4.5 are full rendering + UI backends. OpenGL ES 3.0 renders the scene viewport (UI overlay awaits an upstream `ForgeUI` fix), and Vulkan 1.3 currently supports startup/teardown only while full rendering is deferred.
 
 See [CLI Commands & Launch Flags](/reference/cli-and-flags) for the full list of options.

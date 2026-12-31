@@ -49,6 +49,7 @@ All commands accept global flags (`--quiet`/`-q`, `--verbose`/`-v`, `--no-color`
   --project Resources/Templates/SampleShowcase/TScript/SampleShowcase.teproj `
   --scene Resources/Assets/Scenes/Showcase_2D_Physics.teasset `
   --record Saved/Recordings/physics_demo.mp4 `
+  --record-region viewport `
   --record-fps 30 --quit-after 310
 ```
 
@@ -62,6 +63,8 @@ All commands accept global flags (`--quiet`/`-q`, `--verbose`/`-v`, `--no-color`
   --capture-ui Saved/editor_capture.png `
   --capture-frames 60 --quit-after 65
 ```
+
+Pass `--capture-region viewport` to crop strictly to the main viewport, and `--vsync off|on|half` to override VSync timing. Both `--capture-ui` and `--capture-target` enable headless mode automatically.
 
 ### Null RHI Smoke Check
 

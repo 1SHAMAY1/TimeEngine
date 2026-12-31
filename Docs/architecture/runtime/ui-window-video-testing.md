@@ -14,7 +14,7 @@ flowchart LR
 - UI backend code inside `Engine/Source/Runtime/UI/Source/ForgeUI/` **never** includes or calls `TimeGUI`.
 - Reusable widgets (`Engine/Source/Runtime/UI/Include/Widgets/`): `UICoreWidgets`, `UIContainers`, `UICodeEdit`, `UIMarkdownViewer` (via `md4c`), `UINodeGraph`, `GraphNodes`, `UISearchBar`, `UITextBox`, `UITileView`, `UIToggleSwitch`, `UITreeView`.
 - Layout & MVVM helpers: `UIAnchor.hpp`, `UIDPIScaler.hpp`, `UIInputConfig.hpp`, `UIWidget.hpp`, `UIWidgetRegistry.hpp`, `TEViewModel.hpp`, `ClientUINavigationProcessor.hpp`, `TimeHUD.hpp`.
-- `IForgeUIRenderBackend::CreateForCurrentRHI()` automatically selects the active graphics backend (OpenGL 4.5, DirectX 11, OpenGL ES 3.0, Metal, Vulkan, or Null) from `RendererAPI::GetAPI()`.
+- `IForgeUIRenderBackend::CreateForCurrentRHI()` automatically selects the active graphics backend from `RendererAPI::GetAPI()` (DirectX 11 and OpenGL 4.5 active on Windows; Vulkan returns `CreateForgeUINullBackend()` while `FORGE_HAS_VULKAN=0`; OpenGL ES 3.0 UI overlay is currently blocked on upstream `ForgeBackend_OpenGL.cpp` calling `glDrawElementsBaseVertex` on ES 3.0 contexts).
 
 ---
 

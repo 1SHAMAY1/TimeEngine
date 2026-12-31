@@ -19,11 +19,11 @@ All backend headers live in `Engine/Source/Runtime/RHI/Include/Renderer/<Backend
 
 | Backend | Key Implementation Characteristics | Build Flag | Runtime Flag |
 | :--- | :--- | :--- | :--- |
-| **OpenGL 4.5+ DSA** | Direct State Access buffers/textures via `GLAD` and `OpenGL-Registry`. | `--graphics-api=opengl` | `--api opengl` |
-| **DirectX 11** | D3D11 device/context, HLSL shaders, DXGI swapchain (Windows). | `--graphics-api=dx11` | `--api dx11` |
-| **Vulkan 1.3** | Dynamic loading via `volk`, explicit `VulkanContext`, command pools, SPIR-V shaders. | `--graphics-api=vulkan` | `--api vulkan` |
-| **OpenGL ES 3.0** | Embedded/mobile ES profile backed by `ANGLE` on desktop platforms. | `--graphics-api=opengles` | `--api opengles` |
-| **Metal** | Native Apple Metal backend (macOS). | `--graphics-api=metal` | `--api metal` |
+| **OpenGL 4.5+ DSA** | Direct State Access buffers/textures via `GLAD` and `OpenGL-Registry`; `GL_LEQUAL` depth test for DX11 2D sprite parity. | `--graphics-api=opengl` | `--api opengl` |
+| **DirectX 11** | D3D11 device/context, HLSL shaders, DXGI Flip-Discard swapchain (Windows). | `--graphics-api=dx11` | `--api dx11` |
+| **Vulkan 1.3** | Dynamic loading via `volk` and header-only `ThirdParty/Vulkan`. Startup and clean teardown verified; full rendering/shaders deferred (`FORGE_HAS_VULKAN=0`, no Vulkan SDK / SPIR-V compiler required for contributors). | `--graphics-api=vulkan` | `--api vulkan` |
+| **OpenGL ES 3.0** | Backed by `ANGLE` (`libGLESv2.dll`) on Windows via `OpenGLESProcs.hpp` (routes colliding GL 1.x symbols away from `OPENGL32.dll`) with GLSL ES 3.00 `Light2D`/`AmbientGradient`/`LightBlend`/`Material2DUber` shaders. Scene viewport parity verified; `ForgeUI` overlay blocked on upstream `glDrawElementsBaseVertex` (`0x502`) ES 3.0 issue. | `--graphics-api=opengles` | `--api opengles` |
+| **Metal** | Native Apple Metal backend stub (macOS-only; cannot compile or test on Windows). | `--graphics-api=metal` | `--api metal` |
 
 All five backends implement non-blocking **GPU hardware timestamp queries** (`TE_GPU_PROFILE_SCOPE` inside `RenderCommand::BeginGpuProfileFrame()` / `EndGpuProfileFrame()`), feeding the GPU lane in `ProfilingLayer` and Perfetto trace exports.
 
