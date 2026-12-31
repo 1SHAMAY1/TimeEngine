@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "Widgets/UIMarkdownViewer.hpp"
 #include "TimeGUI.hpp"
+#include "TimeGUIScopes.hpp"
 #include <md4c.h>
 
 static void RenderInlineText(const TEString &text, const TEColor &baseColor = TEColor(0.90f, 0.92f, 0.95f, 1.0f))
@@ -116,9 +117,9 @@ static void RenderInlineText(const TEString &text, const TEColor &baseColor = TE
     }
     pushPlain(plain);
 
-    float availW = TimeGUI::GetContentRegionAvail().x;
+    const float availW = TimeGUI::GetContentWidth();
     float curX = 0.0f;
-    bool firstOnLine = true;
+    bool inRow = false;
 
     for (const auto &span : spans)
     {
@@ -136,95 +137,131 @@ static void RenderInlineText(const TEString &text, const TEColor &baseColor = TE
             if (piece.empty())
                 continue;
 
-            float pieceW = TimeGUI::CalcTextSize(piece.c_str()).x;
-            if (!firstOnLine && curX + pieceW > availW && availW > 40.0f)
+            const float pieceW = TECast<float>(piece.Length()) * 7.5f;
+            if (inRow && curX + pieceW > availW && availW > 40.0f)
             {
+                TimeGUI::EndRow();
+                inRow = false;
                 curX = 0.0f;
-                firstOnLine = true;
             }
-            if (!firstOnLine)
-                TimeGUI::SameLine(0.0f, 0.0f);
+            if (!inRow)
+            {
+                TimeGUI::BeginRow(0.0f);
+                inRow = true;
+            }
 
-            TimeGUI::TextColored(span.Color, "%s", piece.c_str());
+            TimeGUI::TextColored(span.Color, piece);
             if (!span.Tooltip.empty() && TimeGUI::IsItemHovered())
             {
-                TimeGUI::SetTooltip(span.Tooltip.c_str());
+                TimeGUI::SetTooltip(span.Tooltip);
             }
 
             curX += pieceW;
-            firstOnLine = false;
         }
     }
+    if (inRow)
+        TimeGUI::EndRow();
 }
 
 void UIMarkdownViewer::RenderAlertBox(const TEString &alertType, const TEString &alertBody)
 {
-    TEColor bannerColor(0.2f, 0.6f, 1.0f, 1.0f); // Default NOTE blue
+    const UITheme theme = TimeGUI::GetTheme();
+    TEColor bannerColor = theme.Accent;
     TEString title = "NOTE";
 
     if (alertType.Equals("TIP", ESearchCase::IgnoreCase))
     {
-        bannerColor = TEColor(0.2f, 0.8f, 0.4f, 1.0f);
+        bannerColor = theme.Success;
         title = "TIP";
     }
     else if (alertType.Equals("IMPORTANT", ESearchCase::IgnoreCase))
     {
-        bannerColor = TEColor(0.6f, 0.3f, 0.9f, 1.0f);
+        bannerColor = theme.AccentHover;
         title = "IMPORTANT";
     }
     else if (alertType.Equals("WARNING", ESearchCase::IgnoreCase))
     {
-        bannerColor = TEColor(0.95f, 0.7f, 0.1f, 1.0f);
+        bannerColor = theme.Warning;
         title = "WARNING";
     }
     else if (alertType.Equals("CAUTION", ESearchCase::IgnoreCase))
     {
-        bannerColor = TEColor(0.9f, 0.2f, 0.2f, 1.0f);
+        bannerColor = theme.Error;
         title = "CAUTION";
     }
 
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    TEVector2 curPos = TimeGUI::GetCursorScreenPos();
-    float availW = TimeGUI::GetContentRegionAvail().x;
+    const TimeGUIDrawList dl = TimeGUI::GetDrawList();
+    float availW = TimeGUI::GetContentWidth();
     if (availW < 100.0f)
         availW = 100.0f;
 
-    // Render box container
-    TimeGUI::PushStyleColor(TimeGUICol_ChildBg,
-                            TEVector4(bannerColor.r * 0.15f, bannerColor.g * 0.15f, bannerColor.b * 0.15f, 0.4f));
-    TimeGUI::BeginChild(TEString::Printf("##Alert_%s_%zu", alertType.c_str(), alertBody.length()),
-                        TEVector2(availW, 0.0f), true, TimeGUIWindowFlags_AlwaysAutoResize);
+    const float approxCharsPerLine = Max(16.0f, (availW - 24.0f) / 7.5f);
+    size_t estLines = 1;
+    size_t curLineLen = 0;
+    for (size_t i = 0; i < alertBody.length(); ++i)
+    {
+        if (alertBody[i] == '\n')
+        {
+            ++estLines;
+            curLineLen = 0;
+        }
+        else if (++curLineLen >= static_cast<size_t>(approxCharsPerLine))
+        {
+            ++estLines;
+            curLineLen = 0;
+        }
+    }
+    const float alertH = 26.0f + static_cast<float>(estLines) * 18.0f + 16.0f;
 
-    TimeGUI::TextColored(bannerColor, "[!%s]", title.c_str());
-    TimeGUI::TextWrapped("%s", alertBody.c_str());
+    {
+        UITheme alertTheme = theme;
+        alertTheme.PanelBg = TEColor(bannerColor.r * 0.15f, bannerColor.g * 0.15f, bannerColor.b * 0.15f, 0.4f);
+        ScopedTheme alertThemeScope(alertTheme);
 
-    TimeGUI::EndChild();
-    TimeGUI::PopStyleColor();
+        PanelConfig pcfg;
+        pcfg.Width = UIDimension::Px(availW);
+        pcfg.Height = UIDimension::Px(alertH);
+        pcfg.Border = true;
+        if (ScopedPanel alertPanel{TEString::Printf("##Alert_%s_%zu", alertType.c_str(), alertBody.length()), pcfg})
+        {
+            TimeGUI::TextColored(bannerColor, "[!" + title + "]");
+            TimeGUI::TextWrapped(alertBody, availW - 16.0f);
+        }
+    }
 
-    // Accent left line
-    dl.AddLine(curPos, TEVector2(curPos.x, curPos.y + TimeGUI::GetItemRectSize().y),
-               TIMEGUI_COL32((uint8_t)(bannerColor.r * 255), (uint8_t)(bannerColor.g * 255),
-                             (uint8_t)(bannerColor.b * 255), 255),
-               4.0f);
+    const TimeGUIRect rect = TimeGUI::GetItemRect();
+    const float barH = (rect.H > 0.0f) ? rect.H : alertH;
+    dl.AddLine(TEVector2(rect.X, rect.Y), TEVector2(rect.X, rect.Y + barH), bannerColor, 4.0f);
 }
 
 void UIMarkdownViewer::RenderCodeBlock(const TEString &lang, const TEString &code)
 {
-    float availW = TimeGUI::GetContentRegionAvail().x;
-    TimeGUI::PushStyleColor(TimeGUICol_ChildBg, TEVector4(0.08f, 0.09f, 0.12f, 0.9f));
-    TimeGUI::BeginChild(TEString::Printf("##CodeBlock_%zu", code.length()), TEVector2(availW, 0.0f), true,
-                        TimeGUIWindowFlags_AlwaysAutoResize | TimeGUIWindowFlags_HorizontalScrollbar);
+    const float availW = TimeGUI::GetContentWidth();
+    UITheme codeTheme = TimeGUI::GetTheme();
+    codeTheme.PanelBg = codeTheme.Background;
+    ScopedTheme codeThemeScope(codeTheme);
 
-    if (!lang.empty())
+    size_t codeLines = 1;
+    for (size_t i = 0; i < code.length(); ++i)
     {
-        TimeGUI::TextDisabled("[%s]", lang.c_str());
-        TimeGUI::Separator();
+        if (code[i] == '\n')
+            ++codeLines;
     }
+    const float codeH = (lang.empty() ? 0.0f : 26.0f) + static_cast<float>(codeLines) * 16.0f + 20.0f;
 
-    TimeGUI::TextUnformatted(code.c_str());
-
-    TimeGUI::EndChild();
-    TimeGUI::PopStyleColor();
+    PanelConfig pcfg;
+    pcfg.Width = UIDimension::Px(availW);
+    pcfg.Height = UIDimension::Px(codeH);
+    pcfg.Border = true;
+    if (ScopedPanel codePanel{TEString::Printf("##CodeBlock_%zu", code.length()), pcfg})
+    {
+        if (!lang.empty())
+        {
+            TimeGUI::TextDisabled("[" + lang + "]");
+            TimeGUI::Separator();
+        }
+        TimeGUI::Text(code);
+    }
 }
 
 void UIMarkdownViewer::RenderFlowchartBlock(const TEString &flowchartCode)
@@ -314,78 +351,81 @@ void UIMarkdownViewer::RenderFlowchartBlock(const TEString &flowchartCode)
     }
 
     // Draw Flowchart Canvas
-    float availW = TimeGUI::GetContentRegionAvail().x;
-    float canvasHeight = 120.0f;
+    const float availW = TimeGUI::GetContentWidth();
+    const float canvasHeight = 120.0f;
     float canvasWidth = startX + (float)nodes.Num() * spacingX + 40.0f;
     if (canvasWidth < availW)
         canvasWidth = availW;
 
-    TimeGUI::PushStyleColor(TimeGUICol_ChildBg, TEVector4(0.06f, 0.07f, 0.10f, 0.95f));
-    TimeGUI::BeginChild("##FlowchartCanvas", TEVector2(availW, canvasHeight), true,
-                        TimeGUIWindowFlags_HorizontalScrollbar);
+    const UITheme theme = TimeGUI::GetTheme();
+    UITheme canvasTheme = theme;
+    canvasTheme.PanelBg = theme.Background;
+    ScopedTheme canvasThemeScope(canvasTheme);
 
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    TEVector2 canvasPos = TimeGUI::GetCursorScreenPos();
-
-    // Draw edges (bezier arrows)
-    for (const auto &edge : edges)
+    PanelConfig pcfg;
+    pcfg.Width = UIDimension::Px(availW);
+    pcfg.Height = UIDimension::Px(canvasHeight);
+    pcfg.Border = true;
+    if (ScopedPanel canvasPanel{"##FlowchartCanvas", pcfg})
     {
-        FlowchartNode *srcNode = nullptr;
-        FlowchartNode *dstNode = nullptr;
-        for (auto &n : nodes)
-        {
-            if (n.ID == edge.FromID)
-                srcNode = &n;
-            if (n.ID == edge.ToID)
-                dstNode = &n;
-        }
-        if (srcNode && dstNode)
-        {
-            TEVector2 p1 = canvasPos + srcNode->Position + TEVector2(srcNode->Size.x, srcNode->Size.y * 0.5f);
-            TEVector2 p4 = canvasPos + dstNode->Position + TEVector2(0.0f, dstNode->Size.y * 0.5f);
-            TEVector2 p2 = p1 + TEVector2(40.0f, 0.0f);
-            TEVector2 p3 = p4 - TEVector2(40.0f, 0.0f);
+        const TimeGUIDrawList dl = TimeGUI::GetDrawList();
+        TimeGUI::InvisibleButton("##FlowchartSpacer", TEVector2(canvasWidth, canvasHeight - 16.0f));
+        const TimeGUIRect canvasRect = TimeGUI::GetItemRect();
+        const TEVector2 canvasPos(canvasRect.X, canvasRect.Y);
 
-            dl.AddBezierCubic(p1, p2, p3, p4, TIMEGUI_COL32(100, 180, 255, 230), 2.5f);
-            // Arrowhead
-            dl.AddTriangleFilled(p4, p4 + TEVector2(-8.0f, -5.0f), p4 + TEVector2(-8.0f, 5.0f),
-                                 TIMEGUI_COL32(100, 180, 255, 255));
+        // Draw edges (bezier arrows)
+        const TEColor edgeColor = theme.Accent;
+        for (const auto &edge : edges)
+        {
+            FlowchartNode *srcNode = nullptr;
+            FlowchartNode *dstNode = nullptr;
+            for (auto &n : nodes)
+            {
+                if (n.ID == edge.FromID)
+                    srcNode = &n;
+                if (n.ID == edge.ToID)
+                    dstNode = &n;
+            }
+            if (srcNode && dstNode)
+            {
+                TEVector2 p1 = canvasPos + srcNode->Position + TEVector2(srcNode->Size.x, srcNode->Size.y * 0.5f);
+                TEVector2 p4 = canvasPos + dstNode->Position + TEVector2(0.0f, dstNode->Size.y * 0.5f);
+                TEVector2 p2 = p1 + TEVector2(40.0f, 0.0f);
+                TEVector2 p3 = p4 - TEVector2(40.0f, 0.0f);
+
+                dl.AddBezierCubic(p1, p2, p3, p4, edgeColor, 2.5f);
+                // Arrowhead lines
+                dl.AddLine(p4, p4 + TEVector2(-8.0f, -5.0f), edgeColor, 2.0f);
+                dl.AddLine(p4, p4 + TEVector2(-8.0f, 5.0f), edgeColor, 2.0f);
+            }
+        }
+
+        // Draw nodes
+        for (const auto &node : nodes)
+        {
+            TEVector2 nPos = canvasPos + node.Position;
+            TEVector2 nMax = nPos + node.Size;
+
+            if (node.IsDecision)
+            {
+                TEVector2 top(nPos.x + node.Size.x * 0.5f, nPos.y);
+                TEVector2 right(nMax.x, nPos.y + node.Size.y * 0.5f);
+                TEVector2 bottom(nPos.x + node.Size.x * 0.5f, nMax.y);
+                TEVector2 left(nPos.x, nPos.y + node.Size.y * 0.5f);
+
+                TEVector2 diamondPoints[4] = {top, right, bottom, left};
+                dl.AddRectFilled(nPos, nMax, theme.WidgetBase, theme.WidgetRounding);
+                dl.AddPolyline(diamondPoints, 4, theme.AccentHover, 2.0f, true);
+            }
+            else
+            {
+                dl.AddRectFilled(nPos, nMax, theme.PanelBg, theme.WidgetRounding);
+                dl.AddRect(nPos, nMax, theme.Accent, theme.WidgetRounding, 1.8f);
+            }
+
+            dl.AddText(nPos + TEVector2(10.0f, node.Size.y * 0.3f), node.Label, theme.TextPrimary, 13.0f);
         }
     }
-
-    // Draw nodes
-    for (const auto &node : nodes)
-    {
-        TEVector2 nPos = canvasPos + node.Position;
-        TEVector2 nMax = nPos + node.Size;
-
-        if (node.IsDecision)
-        {
-            // Diamond
-            TEVector2 top(nPos.x + node.Size.x * 0.5f, nPos.y);
-            TEVector2 right(nMax.x, nPos.y + node.Size.y * 0.5f);
-            TEVector2 bottom(nPos.x + node.Size.x * 0.5f, nMax.y);
-            TEVector2 left(nPos.x, nPos.y + node.Size.y * 0.5f);
-
-            dl.AddQuadFilled(top, right, bottom, left, TIMEGUI_COL32(50, 40, 80, 240));
-            TEVector2 diamondPoints[4] = {top, right, bottom, left};
-            dl.AddPolyline(diamondPoints, 4, TIMEGUI_COL32(160, 120, 240, 255), TimeGUIDrawFlags_Closed, 2.0f);
-        }
-        else
-        {
-            // Rounded Rectangle Box
-            dl.AddRectFilled(nPos, nMax, TIMEGUI_COL32(25, 45, 75, 240), 6.0f);
-            dl.AddRect(nPos, nMax, TIMEGUI_COL32(70, 140, 230, 255), 6.0f, 0, 1.8f);
-        }
-
-        // Node label
-        TimeGUI::SetCursorScreenPos(nPos + TEVector2(10.0f, node.Size.y * 0.3f));
-        TimeGUI::TextColored(TEColor(0.95f, 0.95f, 0.95f, 1.0f), "%s", node.Label.c_str());
-    }
-
-    TimeGUI::Dummy(TEVector2(canvasWidth, canvasHeight - 16.0f));
-    TimeGUI::EndChild();
-    TimeGUI::PopStyleColor();
 }
 
 void UIMarkdownViewer::RenderTable(const TEArray<TEString> &tableLines)
@@ -405,12 +445,11 @@ void UIMarkdownViewer::RenderTable(const TEArray<TEString> &tableLines)
     if (cleanHeaders.IsEmpty())
         return;
 
-    if (TimeGUI::BeginTable(TEString::Printf("##MDTable_%zu", tableLines.Num()), (int)cleanHeaders.Num(),
-                            TimeGUITableFlags_Borders | TimeGUITableFlags_RowBg | TimeGUITableFlags_Resizable))
+    if (TimeGUI::BeginTable(TEString::Printf("##MDTable_%zu", tableLines.Num()), (int32_t)cleanHeaders.Num()))
     {
         for (const auto &h : cleanHeaders)
         {
-            TimeGUI::TableSetupColumn(h.c_str());
+            TimeGUI::TableSetupColumn(h);
         }
         TimeGUI::TableHeadersRow();
 
@@ -436,7 +475,7 @@ void UIMarkdownViewer::RenderTable(const TEArray<TEString> &tableLines)
                 TimeGUI::TableNextColumn();
                 if (c < (int)cleanCols.Num())
                 {
-                    TimeGUI::Text("%s", cleanCols[c].c_str());
+                    TimeGUI::Text(cleanCols[c]);
                 }
             }
         }

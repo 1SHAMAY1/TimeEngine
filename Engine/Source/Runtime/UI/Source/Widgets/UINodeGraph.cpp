@@ -1,9 +1,837 @@
 #include "PreRequisites.h"
 #include "Widgets/UINodeGraph.hpp"
 #include "EngineTypes/TESet.hpp"
+#include "Input.hpp"
 
-namespace
+// =============================================================================
+// Flattened Non-Virtual POD GraphNode Implementation
+// =============================================================================
+static constexpr const char *kNodeBodyTex = "Graph/Nodes/NodeBody";
+static constexpr const char *kNodeHeaderTex = "Graph/Nodes/NodeHeader";
+static constexpr const char *kNodeGlowTex = "Graph/Nodes/NodeGlow";
+static constexpr const char *kNodeOpBadgeTex = "Graph/Nodes/NodeOperatorBadge";
+static constexpr const char *kNoteFrameTex = "Graph/Nodes/NoteFrame";
+static constexpr const char *kLatentClockTex = "Graph/LatentClockIcon";
+static constexpr const char *kExecPinTex = "Graph/Pins/ExecPin";
+static constexpr const char *kExecPinFilledTex = "Graph/Pins/ExecPinFilled";
+static constexpr const char *kDataPinTex = "Graph/Pins/DataPin";
+static constexpr const char *kDataPinFilledTex = "Graph/Pins/DataPinFilled";
+
+static TEVector2 ApproxTextSize(const TEString &text, float fontSize = 13.0f)
 {
+    return TEVector2(TECast<float>(text.Length()) * (fontSize * 0.54f), fontSize + 2.0f);
+}
+
+static GraphSpriteRef ResolveTex(const GraphTextureResolverFn &resolver, const char *path)
+{
+    return resolver ? resolver(path) : GraphSpriteRef{};
+}
+
+static GraphSpriteRef ResolveTexStr(const GraphTextureResolverFn &resolver, const TEString &path)
+{
+    return (resolver && !path.IsEmpty()) ? resolver(path) : GraphSpriteRef{};
+}
+
+static void DrawTintedNineSlice(TimeGUIDrawList &dl, const GraphTextureResolverFn &resolver, const char *path,
+                                const TEVector2 &pos, const TEVector2 &size, const TEVector4 &margins,
+                                const TEVector2 &texSize, const TEColor &tint, float marginScale)
+{
+    GraphSpriteRef sprite = ResolveTex(resolver, path);
+    if (!sprite.IsValid())
+        return;
+
+    const float invW = texSize.x > 0.0f ? (1.0f / texSize.x) : 0.0f;
+    const float invH = texSize.y > 0.0f ? (1.0f / texSize.y) : 0.0f;
+    const float uvSpanX = sprite.UVMax.x - sprite.UVMin.x;
+    const float uvSpanY = sprite.UVMax.y - sprite.UVMin.y;
+    UINineSlice slice;
+    slice.Texture = sprite.TextureID;
+    slice.UVMin = sprite.UVMin;
+    slice.UVMax = sprite.UVMax;
+    slice.BorderPx = TEVector4(margins.x * marginScale, margins.y * marginScale, margins.z * marginScale,
+                               margins.w * marginScale);
+    slice.BorderUV = TEVector4(margins.x * invW * uvSpanX, margins.y * invH * uvSpanY,
+                               margins.z * invW * uvSpanX, margins.w * invH * uvSpanY);
+    slice.Tint = tint;
+    dl.AddNineSlice(slice, pos, TEVector2(pos.x + size.x, pos.y + size.y));
+}
+
+static TEString TruncateToWidth(const TEString &text, float maxWidth)
+{
+    if (text.IsEmpty() || maxWidth <= 14.0f)
+        return text;
+    if (ApproxTextSize(text).x <= maxWidth)
+        return text;
+
+    TEString out = text;
+    while (out.Length() > 3)
+    {
+        out = out.Substr(0, out.Length() - 1);
+        TEString candidate = out + "...";
+        if (ApproxTextSize(candidate).x <= maxWidth)
+            return candidate;
+    }
+    return "...";
+}
+
+static bool IsBoolType(const TEString &typeName)
+{
+    TEString lower = typeName.ToLower();
+    return lower == "bool" || lower == "boolean";
+}
+
+static bool IsVec2Type(const TEString &typeName)
+{
+    TEString lower = typeName.ToLower();
+    return lower == "vec2" || lower == "tevector2";
+}
+
+static bool IsVec3Type(const TEString &typeName)
+{
+    TEString lower = typeName.ToLower();
+    return lower == "vec3" || lower == "tevector" || lower == "vector";
+}
+
+static bool IsColorType(const TEString &typeName)
+{
+    TEString lower = typeName.ToLower();
+    return lower == "color" || lower == "tecolor";
+}
+
+uint32 PackGraphColor(const TEColor &c, float alphaScale)
+{
+    auto ToByte = [](float v) -> uint32
+    {
+        if (v < 0.0f)
+            v = 0.0f;
+        if (v > 1.0f)
+            v = 1.0f;
+        return TECast<uint32>(v * 255.0f + 0.5f);
+    };
+    const uint32 r = ToByte(c.r);
+    const uint32 g = ToByte(c.g);
+    const uint32 b = ToByte(c.b);
+    const uint32 a = ToByte(c.a * alphaScale);
+    return (a << 24) | (b << 16) | (g << 8) | r;
+}
+
+TEColor GetPinColorForType(const TEString &typeName, ENodePinKind kind)
+{
+    if (kind == ENodePinKind::Exec)
+        return TEColor(1.0f, 1.0f, 1.0f, 1.0f);
+
+    TEString lower = typeName.ToLower();
+    if (lower == "bool" || lower == "boolean")
+        return TEColor(0.98f, 0.32f, 0.32f, 1.0f);
+    if (lower == "int" || lower == "int32" || lower == "int64" || lower == "uint32" || lower == "uint64")
+        return TEColor(0.13f, 0.79f, 0.59f, 1.0f);
+    if (lower == "float" || lower == "float32" || lower == "float64" || lower == "double" || lower == "number")
+        return TEColor(0.32f, 0.81f, 0.40f, 1.0f);
+    if (lower == "string" || lower == "testring" || lower == "text")
+        return TEColor(0.94f, 0.40f, 0.58f, 1.0f);
+    if (lower == "vec2" || lower == "tevector2" || lower == "vec3" || lower == "tevector" || lower == "vector")
+        return TEColor(0.99f, 0.77f, 0.10f, 1.0f);
+    if (lower == "entity" || lower == "object" || lower == "asset" || lower == "class")
+        return TEColor(0.20f, 0.60f, 0.94f, 1.0f);
+    if (lower == "color" || lower == "tecolor")
+        return TEColor(0.95f, 0.55f, 0.98f, 1.0f);
+    return TEColor(0.80f, 0.84f, 0.89f, 1.0f);
+}
+
+TEColor GetHeaderColorForRole(EGraphNodeRole role, EFlowControlKind flowKind)
+{
+    switch (role)
+    {
+    case EGraphNodeRole::Event:
+        return TEColor(0.788f, 0.165f, 0.165f, 1.0f);
+    case EGraphNodeRole::Call:
+    case EGraphNodeRole::PureCall:
+        return TEColor(0.098f, 0.443f, 0.761f, 1.0f);
+    case EGraphNodeRole::GetProperty:
+        return TEColor(0.047f, 0.522f, 0.600f, 1.0f);
+    case EGraphNodeRole::SetProperty:
+    case EGraphNodeRole::VarDecl:
+        return TEColor(0.043f, 0.447f, 0.522f, 1.0f);
+    case EGraphNodeRole::FlowControl:
+        if (flowKind == EFlowControlKind::Parallel)
+            return TEColor(0.439f, 0.282f, 0.910f, 1.0f);
+        return TEColor(0.212f, 0.310f, 0.780f, 1.0f);
+    case EGraphNodeRole::Operator:
+    case EGraphNodeRole::Literal:
+        return TEColor(0.169f, 0.541f, 0.243f, 1.0f);
+    case EGraphNodeRole::Unresolved:
+        return TEColor(0.902f, 0.467f, 0.0f, 1.0f);
+    case EGraphNodeRole::Note:
+        return TEColor(0.961f, 0.624f, 0.0f, 1.0f);
+    case EGraphNodeRole::FunctionEntry:
+    case EGraphNodeRole::FunctionReturn:
+        return TEColor(0.494f, 0.294f, 0.784f, 1.0f); // #7E4BC8 purple function lane
+    default:
+        return TEColor(0.098f, 0.443f, 0.761f, 1.0f);
+    }
+}
+
+float GetInlineWidgetWidthForType(const TEString &typeName)
+{
+    if (IsBoolType(typeName))
+        return 22.0f;
+    if (IsVec3Type(typeName))
+        return 146.0f;
+    if (IsVec2Type(typeName))
+        return 102.0f;
+    if (IsColorType(typeName))
+        return 26.0f;
+    TEString lower = typeName.ToLower();
+    if (lower == "int" || lower == "int32" || lower == "int64" || lower == "uint32" || lower == "uint64" ||
+        lower == "float" || lower == "float32" || lower == "float64" || lower == "double" || lower == "number")
+        return 68.0f;
+    if (lower == "string" || lower == "testring" || lower == "text")
+        return 118.0f;
+    return 96.0f;
+}
+
+TERef<GraphNode> GraphNode::MakeFlowControl(EFlowControlKind flowKind)
+{
+    auto node = CreateRef<GraphNode>();
+    node->Kind = EGraphNodeKind::FlowControl;
+    node->Role = EGraphNodeRole::FlowControl;
+    node->FlowKind = flowKind;
+    node->Category = "Flow Control";
+    node->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::FlowControl, flowKind);
+
+    switch (flowKind)
+    {
+    case EFlowControlKind::Branch:
+        node->Title = "Branch (If / Else)";
+        node->SymbolName = "if";
+        break;
+    case EFlowControlKind::Switch:
+        node->Title = "Switch";
+        node->SymbolName = "switch";
+        break;
+    case EFlowControlKind::While:
+        node->Title = "While Loop";
+        node->SymbolName = "while";
+        break;
+    case EFlowControlKind::ForRange:
+        node->Title = "For Range";
+        node->SymbolName = "for_range";
+        break;
+    case EFlowControlKind::For:
+        node->Title = "For Loop";
+        node->SymbolName = "for";
+        break;
+    case EFlowControlKind::Sequence:
+        node->Title = "Sequence";
+        node->SymbolName = "sequence";
+        break;
+    case EFlowControlKind::Parallel:
+        node->Title = "Parallel";
+        node->SymbolName = "parallel";
+        break;
+    case EFlowControlKind::Break:
+        node->Title = "Break";
+        node->SymbolName = "break";
+        break;
+    case EFlowControlKind::Return:
+        node->Title = "Return";
+        node->SymbolName = "return";
+        break;
+    }
+    return node;
+}
+
+TERef<GraphNode> GraphNode::MakeOperator(const TEString &op, bool isUnary)
+{
+    auto node = CreateRef<GraphNode>();
+    node->Kind = EGraphNodeKind::Operator;
+    node->Role = EGraphNodeRole::Operator;
+    node->Operator = op;
+    node->IsUnary = isUnary;
+    node->Title = op;
+    node->SymbolName = op;
+    node->Category = "Operators";
+    node->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Operator);
+    return node;
+}
+
+TERef<GraphNode> GraphNode::MakeNote(const TEString &text)
+{
+    auto node = CreateRef<GraphNode>();
+    node->Kind = EGraphNodeKind::Note;
+    node->Role = EGraphNodeRole::Note;
+    node->NoteText = text;
+    node->Title = "Note";
+    node->Category = "Annotations";
+    node->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::Note);
+    node->Size = TEVector2(280.0f, 130.0f);
+    return node;
+}
+
+TEString GraphNode::GetIconPath() const
+{
+    if (!IconPath.IsEmpty())
+        return IconPath;
+    if (Kind == EGraphNodeKind::Note)
+        return "Graph/NoteNodeIcon";
+    if (Role == EGraphNodeRole::FunctionEntry || Role == EGraphNodeRole::FunctionReturn)
+        return "Graph/FunctionNodeIcon";
+    if (Kind == EGraphNodeKind::FlowControl)
+    {
+        switch (FlowKind)
+        {
+        case EFlowControlKind::Branch:
+        case EFlowControlKind::Switch:
+            return "Graph/BranchNodeIcon";
+        case EFlowControlKind::While:
+        case EFlowControlKind::For:
+        case EFlowControlKind::ForRange:
+            return "Graph/LoopNodeIcon";
+        case EFlowControlKind::Sequence:
+            return "Graph/SequenceNodeIcon";
+        case EFlowControlKind::Parallel:
+            return "Graph/ParallelNodeIcon";
+        default:
+            return "Graph/BranchNodeIcon";
+        }
+    }
+    return IconPath;
+}
+
+bool GraphNode::CanExpandPins() const
+{
+    if (Kind != EGraphNodeKind::FlowControl)
+        return false;
+    return FlowKind == EFlowControlKind::Switch || FlowKind == EFlowControlKind::Sequence ||
+           FlowKind == EFlowControlKind::Parallel;
+}
+
+TEString GraphNode::GetExpandButtonLabel() const
+{
+    if (Kind != EGraphNodeKind::FlowControl)
+        return "";
+    switch (FlowKind)
+    {
+    case EFlowControlKind::Switch:
+        return "+ Add Case";
+    case EFlowControlKind::Sequence:
+        return "+ Add Then";
+    case EFlowControlKind::Parallel:
+        return "+ Add Branch";
+    default:
+        return "";
+    }
+}
+
+void GraphNode::ExpandDynamicPin(uint64 &nextPinId)
+{
+    if (Kind != EGraphNodeKind::FlowControl)
+        return;
+
+    if (FlowKind == EFlowControlKind::Switch)
+    {
+        int32 idx = static_cast<int32>(CaseValues.Num());
+        CaseValues.Add(TEString::FromInt(idx));
+        GraphPin pin;
+        pin.Id = nextPinId++;
+        pin.NodeId = Id;
+        pin.Name = "Case " + TEString::FromInt(idx);
+        pin.TypeName = "exec";
+        pin.Kind = ENodePinKind::Exec;
+        pin.Dir = ENodePinDir::Output;
+        pin.Color = GetPinColorForType("exec", ENodePinKind::Exec);
+        size_t insertIdx = Outputs.Num();
+        for (size_t i = 0; i < Outputs.Num(); ++i)
+        {
+            if (Outputs[i].Name == "Default" || Outputs[i].Name == "Completed")
+            {
+                insertIdx = i;
+                break;
+            }
+        }
+        if (insertIdx < Outputs.Num())
+            Outputs.Insert(insertIdx, pin);
+        else
+            Outputs.Add(pin);
+    }
+    else if (FlowKind == EFlowControlKind::Sequence)
+    {
+        GraphPin pin;
+        pin.Id = nextPinId++;
+        pin.NodeId = Id;
+        pin.Name = "Then " + TEString::FromInt(DynamicBranchCount++);
+        pin.TypeName = "exec";
+        pin.Kind = ENodePinKind::Exec;
+        pin.Dir = ENodePinDir::Output;
+        pin.Color = GetPinColorForType("exec", ENodePinKind::Exec);
+        Outputs.Add(pin);
+    }
+    else if (FlowKind == EFlowControlKind::Parallel)
+    {
+        GraphPin pin;
+        pin.Id = nextPinId++;
+        pin.NodeId = Id;
+        pin.Name = "Branch " + TEString::FromInt(DynamicBranchCount++);
+        pin.TypeName = "exec";
+        pin.Kind = ENodePinKind::Exec;
+        pin.Dir = ENodePinDir::Output;
+        pin.Color = GetPinColorForType("exec", ENodePinKind::Exec);
+        if (!Outputs.IsEmpty() && Outputs.Back().Name == "Completed")
+            Outputs.Insert(Outputs.Num() - 1, pin);
+        else
+            Outputs.Add(pin);
+    }
+}
+
+TERef<GraphNode> GraphNode::Clone() const { return CreateRef<GraphNode>(*this); }
+
+GraphPin *GraphNode::FindPin(uint64 pinId)
+{
+    for (size_t i = 0; i < Inputs.Num(); ++i)
+        if (Inputs[i].Id == pinId)
+            return &Inputs[i];
+    for (size_t i = 0; i < Outputs.Num(); ++i)
+        if (Outputs[i].Id == pinId)
+            return &Outputs[i];
+    return nullptr;
+}
+
+const GraphPin *GraphNode::FindPin(uint64 pinId) const
+{
+    for (size_t i = 0; i < Inputs.Num(); ++i)
+        if (Inputs[i].Id == pinId)
+            return &Inputs[i];
+    for (size_t i = 0; i < Outputs.Num(); ++i)
+        if (Outputs[i].Id == pinId)
+            return &Outputs[i];
+    return nullptr;
+}
+
+GraphPin *GraphNode::FindPinByName(const TEString &name, ENodePinDir dir)
+{
+    auto &list = (dir == ENodePinDir::Input) ? Inputs : Outputs;
+    for (size_t i = 0; i < list.Num(); ++i)
+        if (list[i].Name == name)
+            return &list[i];
+    return nullptr;
+}
+
+const GraphPin *GraphNode::FindPinByName(const TEString &name, ENodePinDir dir) const
+{
+    const auto &list = (dir == ENodePinDir::Input) ? Inputs : Outputs;
+    for (size_t i = 0; i < list.Num(); ++i)
+        if (list[i].Name == name)
+            return &list[i];
+    return nullptr;
+}
+
+TEVector2 GraphNode::MeasureSize(float zoom) const
+{
+    if (Kind == EGraphNodeKind::Note)
+    {
+        float w = Size.x < 140.0f ? 140.0f : Size.x;
+        float h = Size.y < 40.0f ? 40.0f : Size.y;
+        return TEVector2(w * zoom, h * zoom);
+    }
+    if (Kind == EGraphNodeKind::Operator)
+    {
+        const size_t rows = Inputs.Num() > 0 ? Inputs.Num() : (IsUnary ? 1 : 2);
+        const float h = Max(IsUnary ? 44.0f : 62.0f, static_cast<float>(rows) * 26.0f + 12.0f);
+        float symW = ApproxTextSize(Operator).x;
+        bool hasEditableInput = false;
+        for (size_t i = 0; i < Inputs.Num(); ++i)
+        {
+            if (Inputs[i].EditableInline && !Inputs[i].InlineDefaultValue.IsEmpty())
+                hasEditableInput = true;
+        }
+        float w = Max(hasEditableInput ? 136.0f : 96.0f, symW + (hasEditableInput ? 96.0f : 64.0f));
+        return TEVector2(w * zoom, h * zoom);
+    }
+
+    const size_t maxRows = Inputs.Num() > Outputs.Num() ? Inputs.Num() : Outputs.Num();
+    const float headerH = 34.0f;
+    const float rowH = 26.0f;
+    float titleW = ApproxTextSize(Title).x + 56.0f + (IsLatent ? 24.0f : 0.0f);
+
+    float leftColW = 0.0f;
+    for (size_t i = 0; i < Inputs.Num(); ++i)
+    {
+        const GraphPin &pin = Inputs[i];
+        float w = 26.0f + ApproxTextSize(pin.Name).x;
+        if (pin.Kind == ENodePinKind::Data && pin.EditableInline)
+        {
+            float widgetW = !pin.EnumOptions.IsEmpty() ? 104.0f : GetInlineWidgetWidthForType(pin.TypeName);
+            w += 8.0f + widgetW;
+        }
+        if (w > leftColW)
+            leftColW = w;
+    }
+
+    float rightColW = 0.0f;
+    for (size_t i = 0; i < Outputs.Num(); ++i)
+    {
+        float w = 26.0f + ApproxTextSize(Outputs[i].Name).x;
+        if (w > rightColW)
+            rightColW = w;
+    }
+
+    bool hasOverlapRow = false;
+    const size_t minRows = Inputs.Num() < Outputs.Num() ? Inputs.Num() : Outputs.Num();
+    if (minRows > 0)
+        hasOverlapRow = true;
+    float bodyW = hasOverlapRow ? (leftColW + rightColW + 28.0f) : (Max(leftColW, rightColW) + 20.0f);
+    float baseW = Max(190.0f, Max(titleW, bodyW));
+    if (baseW > 460.0f)
+        baseW = 460.0f;
+
+    float extraH = 0.0f;
+    if (CanExpandPins())
+        extraH += 28.0f;
+    if (!WarningText.IsEmpty())
+        extraH += 22.0f;
+
+    float baseH = headerH + 10.0f + static_cast<float>(maxRows > 0 ? maxRows : 1) * rowH + 8.0f + extraH;
+    return TEVector2(baseW * zoom, baseH * zoom);
+}
+
+void GraphNode::DrawPins(TimeGUIDrawList &dl, const TEVector2 &screenMin, float headerH, float zoom,
+                         const GraphTextureResolverFn &texResolver, const TEFunction<bool(uint64)> &isPinConnected)
+{
+    const float rowH = 26.0f * zoom;
+    const float pinRadius = 6.0f * zoom;
+    const float startY = screenMin.y + headerH + 10.0f * zoom + rowH * 0.5f;
+    const TEVector2 nodeSize = MeasureSize(zoom);
+    const float textH = ApproxTextSize("Ay").y;
+
+    auto DrawPinSprite = [&](const GraphPin &pin, float x, float y, bool connected)
+    {
+        const TEColor pCol = pin.Color;
+        const char *texPath = (pin.Kind == ENodePinKind::Exec) ? (connected ? kExecPinFilledTex : kExecPinTex)
+                                                               : (connected ? kDataPinFilledTex : kDataPinTex);
+        GraphSpriteRef sprite = ResolveTex(texResolver, texPath);
+        if (sprite.IsValid())
+        {
+            const float half = 7.5f * zoom;
+            dl.AddImage(sprite.TextureID, TEVector2(x - half, y - half), TEVector2(x + half, y + half), sprite.UVMin,
+                        sprite.UVMax, pCol);
+        }
+        else if (pin.Kind == ENodePinKind::Exec)
+        {
+            TEVector2 pts[3] = {TEVector2(x - pinRadius * 0.8f, y - pinRadius), TEVector2(x + pinRadius, y),
+                                TEVector2(x - pinRadius * 0.8f, y + pinRadius)};
+            dl.AddPolyline(pts, 3, pCol, connected ? 2.6f : 1.8f, true);
+        }
+        else
+        {
+            if (connected)
+                dl.AddCircleFilled(TEVector2(x, y), pinRadius, pCol);
+            else
+                dl.AddRect(TEVector2(x - pinRadius, y - pinRadius), TEVector2(x + pinRadius, y + pinRadius), pCol,
+                           pinRadius, 1.8f);
+        }
+    };
+
+    float rightMinTextX = screenMin.x + nodeSize.x - 14.0f * zoom;
+    for (size_t i = 0; i < Outputs.Num(); ++i)
+    {
+        GraphPin &pin = Outputs[i];
+        float px = screenMin.x + nodeSize.x - 14.0f * zoom;
+        float py = startY + static_cast<float>(i) * rowH;
+        pin.CachedCanvasPos = TEVector2(px, py);
+        pin.HasInlineWidgetRect = false;
+
+        bool connected = isPinConnected ? isPinConnected(pin.Id) : false;
+        DrawPinSprite(pin, px, py, connected);
+
+        if (!pin.Name.IsEmpty())
+        {
+            float maxLabelW = (i >= Inputs.Num()) ? Max(24.0f, nodeSize.x - 38.0f * zoom)
+                                                  : Max(24.0f, nodeSize.x * 0.45f - 24.0f * zoom);
+            TEString label = TruncateToWidth(pin.Name, maxLabelW);
+            float lw = ApproxTextSize(label).x;
+            float tx = px - 12.0f * zoom - lw;
+            if (tx < rightMinTextX)
+                rightMinTextX = tx;
+            dl.AddText(TEVector2(tx, py - textH * 0.5f), label, TEColor(0.929f, 0.949f, 0.969f, 1.0f), 13.0f);
+        }
+    }
+
+    for (size_t i = 0; i < Inputs.Num(); ++i)
+    {
+        GraphPin &pin = Inputs[i];
+        float px = screenMin.x + 14.0f * zoom;
+        float py = startY + static_cast<float>(i) * rowH;
+        pin.CachedCanvasPos = TEVector2(px, py);
+        pin.HasInlineWidgetRect = false;
+
+        bool connected = isPinConnected ? isPinConnected(pin.Id) : false;
+        DrawPinSprite(pin, px, py, connected);
+
+        float labelStartX = px + 12.0f * zoom;
+        float availRight =
+            (i < Outputs.Num() ? (rightMinTextX - 10.0f * zoom) : (screenMin.x + nodeSize.x - 12.0f * zoom));
+        float labelW = 0.0f;
+        if (!pin.Name.IsEmpty())
+        {
+            float reserveWidget =
+                (!connected && pin.Kind == ENodePinKind::Data && pin.EditableInline) ? 28.0f * zoom : 0.0f;
+            float maxLabelW = Max(22.0f, availRight - labelStartX - reserveWidget);
+            TEString label = TruncateToWidth(pin.Name, maxLabelW);
+            labelW = ApproxTextSize(label).x;
+            dl.AddText(TEVector2(labelStartX, py - textH * 0.5f), label, TEColor(0.929f, 0.949f, 0.969f, 1.0f), 13.0f);
+        }
+
+        if (!connected && pin.Kind == ENodePinKind::Data && pin.EditableInline)
+        {
+            float widgetX = labelStartX + (labelW > 0.0f ? (labelW + 8.0f * zoom) : 0.0f);
+            float rawWidgetW =
+                (!pin.EnumOptions.IsEmpty() ? 104.0f : GetInlineWidgetWidthForType(pin.TypeName)) * zoom;
+            float maxW = availRight - widgetX;
+            if (maxW >= 20.0f * zoom)
+            {
+                float finalW = rawWidgetW < maxW ? rawWidgetW : maxW;
+                float finalH = 20.0f * zoom;
+                float widgetY = py - finalH * 0.5f;
+                pin.CachedInlinePos = TEVector2(widgetX, widgetY);
+                pin.CachedInlineSize = TEVector2(finalW, finalH);
+                pin.HasInlineWidgetRect = true;
+
+                if (zoom < 0.60f)
+                {
+                    dl.AddRectFilled(pin.CachedInlinePos, pin.CachedInlinePos + pin.CachedInlineSize,
+                                     TEColor(0.09f, 0.11f, 0.15f, 0.95f), 4.0f * zoom);
+                    TEString disp = TruncateToWidth(pin.InlineDefaultValue, finalW - 6.0f);
+                    dl.AddText(TEVector2(widgetX + 4.0f * zoom, py - textH * 0.5f), disp,
+                               TEColor(0.839f, 0.878f, 0.925f, 1.0f), 12.0f);
+                }
+            }
+        }
+    }
+}
+
+void GraphNode::Draw(TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, const TEVector2 &pan, float zoom, bool hovered,
+                     const GraphTextureResolverFn &texResolver, const TEFunction<bool(uint64)> &isPinConnected)
+{
+    if (Kind == EGraphNodeKind::Operator)
+        DrawOperator(dl, canvasOrigin, pan, zoom, hovered, texResolver, isPinConnected);
+    else if (Kind == EGraphNodeKind::Note)
+        DrawNote(dl, canvasOrigin, pan, zoom, hovered, texResolver);
+    else
+        DrawGeneric(dl, canvasOrigin, pan, zoom, hovered, texResolver, isPinConnected);
+}
+
+void GraphNode::DrawGeneric(TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, const TEVector2 &pan, float zoom,
+                            bool hovered, const GraphTextureResolverFn &texResolver,
+                            const TEFunction<bool(uint64)> &isPinConnected)
+{
+    const TEVector2 screenMin(canvasOrigin.x + (Position.x + pan.x) * zoom,
+                              canvasOrigin.y + (Position.y + pan.y) * zoom);
+    const TEVector2 sz = MeasureSize(zoom);
+    const TEVector2 screenMax(screenMin.x + sz.x, screenMin.y + sz.y);
+    const float headerH = 34.0f * zoom;
+    CachedExpandBtnMin = TEVector2(0.0f, 0.0f);
+    CachedExpandBtnMax = TEVector2(0.0f, 0.0f);
+
+    if (Selected || hovered)
+    {
+        TEColor glowCol = Selected ? TEColor(0.28f, 0.78f, 1.0f, 0.95f) : TEColor(0.75f, 0.87f, 0.98f, 0.50f);
+        const float pad = 8.0f * zoom;
+        DrawTintedNineSlice(dl, texResolver, kNodeGlowTex, TEVector2(screenMin.x - pad, screenMin.y - pad),
+                            TEVector2(sz.x + pad * 2.0f, sz.y + pad * 2.0f), TEVector4(22.0f, 22.0f, 22.0f, 22.0f),
+                            TEVector2(256.0f, 128.0f), glowCol, zoom);
+    }
+
+    DrawTintedNineSlice(dl, texResolver, kNodeBodyTex, screenMin, sz, TEVector4(16.0f, 16.0f, 16.0f, 16.0f),
+                        TEVector2(256.0f, 128.0f), TEColor(0.118f, 0.137f, 0.173f, 0.96f), zoom);
+
+    TEColor hdrTint = !WarningText.IsEmpty() ? GetHeaderColorForRole(EGraphNodeRole::Unresolved) : HeaderColor;
+    DrawTintedNineSlice(dl, texResolver, kNodeHeaderTex, screenMin, TEVector2(sz.x, headerH),
+                        TEVector4(16.0f, 16.0f, 16.0f, 6.0f), TEVector2(256.0f, 64.0f), hdrTint, zoom);
+
+    float textStartX = screenMin.x + 10.0f * zoom;
+    TEString iconPath = GetIconPath();
+    GraphSpriteRef iconSprite = ResolveTexStr(texResolver, iconPath);
+    if (iconSprite.IsValid())
+    {
+        float icSz = 18.0f * zoom;
+        dl.AddImage(iconSprite.TextureID, TEVector2(textStartX, screenMin.y + (headerH - icSz) * 0.5f),
+                    TEVector2(textStartX + icSz, screenMin.y + (headerH + icSz) * 0.5f), iconSprite.UVMin,
+                    iconSprite.UVMax);
+        textStartX += icSz + 8.0f * zoom;
+    }
+
+    float rightReserve = 10.0f * zoom + (IsLatent ? 24.0f * zoom : 0.0f);
+    float maxTitleW = Max(24.0f, screenMax.x - textStartX - rightReserve);
+    TEString dispTitle = TruncateToWidth(Title, maxTitleW);
+    float titleH = ApproxTextSize(dispTitle).y;
+    dl.AddText(TEVector2(textStartX, screenMin.y + (headerH - titleH) * 0.5f), dispTitle,
+               TEColor(0.973f, 0.980f, 0.988f, 1.0f), 13.0f);
+
+    if (IsLatent)
+    {
+        GraphSpriteRef clockSp = ResolveTex(texResolver, kLatentClockTex);
+        float cSz = 18.0f * zoom;
+        TEVector2 cMin(screenMax.x - cSz - 8.0f * zoom, screenMin.y + (headerH - cSz) * 0.5f);
+        TEVector2 cMax(cMin.x + cSz, cMin.y + cSz);
+        if (clockSp.IsValid())
+            dl.AddImage(clockSp.TextureID, cMin, cMax, clockSp.UVMin, clockSp.UVMax);
+        else
+            dl.AddCircle(TEVector2((cMin.x + cMax.x) * 0.5f, (cMin.y + cMax.y) * 0.5f), cSz * 0.42f,
+                         TEColor(0.99f, 0.78f, 0.25f, 1.0f), 16, 1.8f);
+    }
+
+    DrawPins(dl, screenMin, headerH, zoom, texResolver, isPinConnected);
+
+    if (!WarningText.IsEmpty())
+    {
+        TEString warnStr = TruncateToWidth("! " + WarningText, sz.x - 20.0f * zoom);
+        float warnH = ApproxTextSize(warnStr).y;
+        dl.AddText(TEVector2(screenMin.x + 10.0f * zoom, screenMax.y - 11.0f * zoom - warnH * 0.5f), warnStr,
+                   TEColor(1.0f, 0.831f, 0.322f, 1.0f), 12.0f);
+    }
+    else if (CanExpandPins())
+    {
+        TEString btnLabel = GetExpandButtonLabel();
+        TEVector2 lblSz = ApproxTextSize(btnLabel);
+        float btnW = lblSz.x + 16.0f * zoom;
+        float btnH = 20.0f * zoom;
+        TEVector2 bMin(screenMax.x - btnW - 10.0f * zoom, screenMax.y - btnH - 6.0f * zoom);
+        TEVector2 bMax(bMin.x + btnW, bMin.y + btnH);
+        CachedExpandBtnMin = bMin;
+        CachedExpandBtnMax = bMax;
+
+        dl.AddRectFilled(bMin, bMax, TEColor(0.20f, 0.30f, 0.48f, 0.95f), 5.0f * zoom);
+        dl.AddText(TEVector2(bMin.x + (btnW - lblSz.x) * 0.5f, bMin.y + (btnH - lblSz.y) * 0.5f), btnLabel,
+                   TEColor(0.922f, 0.961f, 1.0f, 1.0f), 12.0f);
+    }
+}
+
+void GraphNode::DrawOperator(TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, const TEVector2 &pan, float zoom,
+                             bool hovered, const GraphTextureResolverFn &texResolver,
+                             const TEFunction<bool(uint64)> &isPinConnected)
+{
+    const TEVector2 screenMin(canvasOrigin.x + (Position.x + pan.x) * zoom,
+                              canvasOrigin.y + (Position.y + pan.y) * zoom);
+    const TEVector2 sz = MeasureSize(zoom);
+    const TEVector2 screenMax(screenMin.x + sz.x, screenMin.y + sz.y);
+
+    if (Selected || hovered)
+    {
+        TEColor glowCol = Selected ? TEColor(0.28f, 0.78f, 1.0f, 0.92f) : TEColor(0.75f, 0.92f, 0.80f, 0.50f);
+        const float pad = 7.0f * zoom;
+        DrawTintedNineSlice(dl, texResolver, kNodeGlowTex, TEVector2(screenMin.x - pad, screenMin.y - pad),
+                            TEVector2(sz.x + pad * 2.0f, sz.y + pad * 2.0f), TEVector4(22.0f, 22.0f, 22.0f, 22.0f),
+                            TEVector2(256.0f, 128.0f), glowCol, zoom);
+    }
+
+    DrawTintedNineSlice(dl, texResolver, kNodeOpBadgeTex, screenMin, sz, TEVector4(20.0f, 20.0f, 20.0f, 20.0f),
+                        TEVector2(128.0f, 96.0f), HeaderColor, zoom);
+
+    const float textH = ApproxTextSize("Ay").y;
+    bool anyInlineDrawn = false;
+    auto DrawOpPin = [&](GraphPin &pin, float px, float py, bool isInput)
+    {
+        pin.CachedCanvasPos = TEVector2(px, py);
+        pin.HasInlineWidgetRect = false;
+        bool connected = isPinConnected ? isPinConnected(pin.Id) : false;
+        GraphSpriteRef sp = ResolveTex(texResolver, connected ? kDataPinFilledTex : kDataPinTex);
+        if (sp.IsValid())
+        {
+            const float half = 6.5f * zoom;
+            dl.AddImage(sp.TextureID, TEVector2(px - half, py - half), TEVector2(px + half, py + half), sp.UVMin,
+                        sp.UVMax, pin.Color);
+        }
+        else
+        {
+            const float r = 5.5f * zoom;
+            if (connected)
+                dl.AddCircleFilled(pin.CachedCanvasPos, r, pin.Color);
+            else
+                dl.AddRect(TEVector2(px - r, py - r), TEVector2(px + r, py + r), pin.Color, r, 1.8f);
+        }
+
+        if (isInput && !connected && pin.EditableInline)
+        {
+            float wx = px + 10.0f * zoom;
+            float ww = Min(56.0f * zoom, sz.x * 0.44f);
+            float wh = 20.0f * zoom;
+            if (ww >= 20.0f * zoom)
+            {
+                pin.CachedInlinePos = TEVector2(wx, py - wh * 0.5f);
+                pin.CachedInlineSize = TEVector2(ww, wh);
+                pin.HasInlineWidgetRect = true;
+                anyInlineDrawn = true;
+                if (zoom < 0.60f)
+                {
+                    dl.AddRectFilled(pin.CachedInlinePos, pin.CachedInlinePos + pin.CachedInlineSize,
+                                     TEColor(0.09f, 0.11f, 0.15f, 0.95f), 4.0f * zoom);
+                    TEString disp = TruncateToWidth(pin.InlineDefaultValue, ww - 6.0f);
+                    dl.AddText(TEVector2(wx + 4.0f * zoom, py - textH * 0.5f), disp,
+                               TEColor(0.886f, 0.925f, 0.961f, 1.0f), 12.0f);
+                }
+            }
+        }
+    };
+
+    for (size_t i = 0; i < Inputs.Num(); ++i)
+    {
+        float py = screenMin.y + sz.y * ((static_cast<float>(i) + 1.0f) / static_cast<float>(Inputs.Num() + 1));
+        DrawOpPin(Inputs[i], screenMin.x + 13.0f * zoom, py, true);
+    }
+    for (size_t i = 0; i < Outputs.Num(); ++i)
+    {
+        float py = screenMin.y + sz.y * ((static_cast<float>(i) + 1.0f) / static_cast<float>(Outputs.Num() + 1));
+        DrawOpPin(Outputs[i], screenMax.x - 13.0f * zoom, py, false);
+    }
+
+    TEVector2 opSz = ApproxTextSize(Operator);
+    float symCenterX = anyInlineDrawn ? (screenMin.x + sz.x * 0.66f) : (screenMin.x + sz.x * 0.5f);
+    dl.AddText(TEVector2(symCenterX - opSz.x * 0.5f, screenMin.y + (sz.y - opSz.y) * 0.5f), Operator,
+               TEColor(0.973f, 1.0f, 0.941f, 1.0f), 14.0f);
+}
+
+void GraphNode::DrawNote(TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, const TEVector2 &pan, float zoom,
+                         bool hovered, const GraphTextureResolverFn &texResolver)
+{
+    const TEVector2 screenMin(canvasOrigin.x + (Position.x + pan.x) * zoom,
+                              canvasOrigin.y + (Position.y + pan.y) * zoom);
+    const TEVector2 sz = MeasureSize(zoom);
+    const float headerH = 32.0f * zoom;
+
+    if (Selected || hovered)
+    {
+        const float pad = 6.0f * zoom;
+        TEColor glowCol = Selected ? TEColor(1.0f, 0.85f, 0.30f, 0.90f) : TEColor(1.0f, 0.88f, 0.45f, 0.40f);
+        DrawTintedNineSlice(dl, texResolver, kNodeGlowTex, TEVector2(screenMin.x - pad, screenMin.y - pad),
+                            TEVector2(sz.x + pad * 2.0f, sz.y + pad * 2.0f), TEVector4(22.0f, 22.0f, 22.0f, 22.0f),
+                            TEVector2(256.0f, 128.0f), glowCol, zoom);
+    }
+
+    TEColor frameTint(HeaderColor.r * 0.45f, HeaderColor.g * 0.42f, HeaderColor.b * 0.35f + 0.08f, 0.94f);
+    DrawTintedNineSlice(dl, texResolver, kNoteFrameTex, screenMin, sz, TEVector4(16.0f, 36.0f, 16.0f, 18.0f),
+                        TEVector2(256.0f, 128.0f), frameTint, zoom);
+
+    float tx = screenMin.x + 10.0f * zoom;
+    GraphSpriteRef iconSprite = ResolveTexStr(texResolver, GetIconPath());
+    if (iconSprite.IsValid())
+    {
+        float ic = 16.0f * zoom;
+        dl.AddImage(iconSprite.TextureID, TEVector2(tx, screenMin.y + (headerH - ic) * 0.5f),
+                    TEVector2(tx + ic, screenMin.y + (headerH + ic) * 0.5f), iconSprite.UVMin, iconSprite.UVMax);
+        tx += ic + 6.0f * zoom;
+    }
+
+    float maxTextW = Max(24.0f, sz.x - (tx - screenMin.x) - 10.0f * zoom);
+    TEString dispNote = TruncateToWidth(NoteText, maxTextW);
+    float textH = ApproxTextSize(dispNote).y;
+    dl.AddText(TEVector2(tx, screenMin.y + (headerH - textH) * 0.5f), dispNote,
+               TEColor(1.0f, 0.953f, 0.749f, 1.0f), 13.0f);
+}
+
+// =============================================================================
+// UINodeGraph Canvas Widget
+// =============================================================================
+
 static float DistSq(const TEVector2 &a, const TEVector2 &b)
 {
     float dx = a.x - b.x;
@@ -162,9 +990,8 @@ static bool CheckExecCycleDFS(const UINodeGraph &graph, uint64 current, TESet<ui
     visited.Add(current);
     return false;
 }
-} // namespace
 
-UINodeGraph::UINodeGraph(const TEString &id) : UIWidget(id) {}
+UINodeGraph::UINodeGraph(const TEString &id) : m_ID(id) {}
 
 void UINodeGraph::Clear()
 {
@@ -491,6 +1318,307 @@ bool UINodeGraph::HasEventNode(const TEString &eventName) const
     return false;
 }
 
+GraphNode *UINodeGraph::FindFunctionEntry(const TEString &fnName)
+{
+    for (size_t i = 0; i < m_Nodes.Num(); ++i)
+    {
+        if (m_Nodes[i] && m_Nodes[i]->Role == EGraphNodeRole::FunctionEntry && m_Nodes[i]->SymbolName == fnName)
+            return m_Nodes[i].get();
+    }
+    return nullptr;
+}
+
+const GraphNode *UINodeGraph::FindFunctionEntry(const TEString &fnName) const
+{
+    for (size_t i = 0; i < m_Nodes.Num(); ++i)
+    {
+        if (m_Nodes[i] && m_Nodes[i]->Role == EGraphNodeRole::FunctionEntry && m_Nodes[i]->SymbolName == fnName)
+            return m_Nodes[i].get();
+    }
+    return nullptr;
+}
+
+uint64 UINodeGraph::FindOwningFunctionNodeId(uint64 nodeId) const
+{
+    if (nodeId == 0)
+        return 0;
+    const GraphNode *start = FindNode(nodeId);
+    if (!start)
+        return 0;
+    if (start->Role == EGraphNodeRole::FunctionEntry)
+        return start->Id;
+
+    TEArray<uint64> stack;
+    TESet<uint64> visited;
+    stack.Add(nodeId);
+    while (!stack.IsEmpty())
+    {
+        uint64 cur = stack.Back();
+        stack.PopBack();
+        if (visited.Contains(cur))
+            continue;
+        visited.Add(cur);
+        const GraphNode *n = FindNode(cur);
+        if (!n)
+            continue;
+        if (n->Role == EGraphNodeRole::FunctionEntry)
+            return n->Id;
+        if (n->Role == EGraphNodeRole::Event)
+            continue;
+        for (size_t i = 0; i < m_Links.Num(); ++i)
+        {
+            if (m_Links[i].ToNodeId == cur && !visited.Contains(m_Links[i].FromNodeId))
+                stack.Add(m_Links[i].FromNodeId);
+        }
+    }
+    return 0;
+}
+
+bool UINodeGraph::IsNodeHiddenByCollapse(uint64 nodeId) const
+{
+    const GraphNode *n = FindNode(nodeId);
+    if (!n || n->Role == EGraphNodeRole::FunctionEntry || n->Role == EGraphNodeRole::Event || n->IsCommentNote())
+        return false;
+    uint64 ownerId = FindOwningFunctionNodeId(nodeId);
+    if (ownerId == 0)
+        return false;
+    const GraphNode *owner = FindNode(ownerId);
+    return owner && owner->Collapsed;
+}
+
+void UINodeGraph::FocusNode(uint64 nodeId)
+{
+    GraphNode *n = FindNode(nodeId);
+    if (!n)
+        return;
+    for (size_t i = 0; i < m_Nodes.Num(); ++i)
+        if (m_Nodes[i])
+            m_Nodes[i]->Selected = (m_Nodes[i]->Id == nodeId);
+    m_SelectedNodeId = nodeId;
+    if (n->Role == EGraphNodeRole::FunctionEntry)
+        n->Collapsed = false;
+
+    TEVector2 sz = n->MeasureSize(1.0f);
+    m_Pan.x = (m_LastCanvasSize.x * 0.5f) / m_Zoom - (n->Position.x + sz.x * 0.5f);
+    m_Pan.y = (m_LastCanvasSize.y * 0.5f) / m_Zoom - (n->Position.y + sz.y * 0.5f);
+    if (OnNodeSelected)
+        OnNodeSelected(m_SelectedNodeId);
+    uint64 activeFunc = FindOwningFunctionNodeId(m_SelectedNodeId);
+    if (activeFunc != m_LastActiveFuncId)
+    {
+        m_LastActiveFuncId = activeFunc;
+        if (OnActiveFunctionChanged)
+            OnActiveFunctionChanged(activeFunc);
+    }
+}
+
+void UINodeGraph::SyncFunctionSignature(uint64 funcEntryId, const TEString &oldSymbolName)
+{
+    GraphNode *entry = FindNode(funcEntryId);
+    if (!entry || entry->Role != EGraphNodeRole::FunctionEntry)
+        return;
+
+    const TEString matchName = oldSymbolName.IsEmpty() ? entry->SymbolName : oldSymbolName;
+    entry->Title = TEString("\xc6\x92 ") + entry->SymbolName; // UTF-8 'ƒ '
+    entry->Subtitle = entry->IsPureFunction ? "Pure" : (entry->ReturnType.IsEmpty() ? "void" : entry->ReturnType);
+
+    auto SyncExecPins = [&](GraphNode &node, bool wantsExec)
+    {
+        bool hasExecIn = node.FindPinByName("Exec", ENodePinDir::Input) != nullptr;
+        bool hasThenOut = node.FindPinByName("Then", ENodePinDir::Output) != nullptr;
+        if (!wantsExec)
+        {
+            for (int32 i = static_cast<int32>(node.Inputs.Num()) - 1; i >= 0; --i)
+            {
+                if (node.Inputs[static_cast<size_t>(i)].Kind == ENodePinKind::Exec)
+                {
+                    BreakLinksForPin(node.Id, node.Inputs[static_cast<size_t>(i)].Id);
+                    node.Inputs.RemoveAt(static_cast<size_t>(i));
+                }
+            }
+            for (int32 i = static_cast<int32>(node.Outputs.Num()) - 1; i >= 0; --i)
+            {
+                if (node.Outputs[static_cast<size_t>(i)].Kind == ENodePinKind::Exec)
+                {
+                    BreakLinksForPin(node.Id, node.Outputs[static_cast<size_t>(i)].Id);
+                    node.Outputs.RemoveAt(static_cast<size_t>(i));
+                }
+            }
+        }
+        else
+        {
+            if (!hasExecIn && node.Role != EGraphNodeRole::FunctionEntry)
+            {
+                GraphPin p;
+                p.Id = m_NextPinId++;
+                p.NodeId = node.Id;
+                p.Name = "Exec";
+                p.TypeName = "exec";
+                p.Kind = ENodePinKind::Exec;
+                p.Dir = ENodePinDir::Input;
+                p.Color = GetPinColorForType("exec", ENodePinKind::Exec);
+                node.Inputs.Insert(0, p);
+            }
+            if (!hasThenOut && node.Role != EGraphNodeRole::FunctionReturn)
+            {
+                GraphPin p;
+                p.Id = m_NextPinId++;
+                p.NodeId = node.Id;
+                p.Name = "Then";
+                p.TypeName = "exec";
+                p.Kind = ENodePinKind::Exec;
+                p.Dir = ENodePinDir::Output;
+                p.Color = GetPinColorForType("exec", ENodePinKind::Exec);
+                node.Outputs.Insert(0, p);
+            }
+        }
+    };
+
+    SyncExecPins(*entry, !entry->IsPureFunction);
+
+    // Sync ReturnType summary from FunctionReturns if populated
+    if (!entry->FunctionReturns.IsEmpty())
+        entry->ReturnType = entry->FunctionReturns[0].TypeName;
+
+    // Collect owned FunctionReturn nodes and all matching local call-sites
+    TEArray<uint64> retNodeIds;
+    TEArray<uint64> callSiteIds;
+    for (size_t i = 0; i < m_Nodes.Num(); ++i)
+    {
+        if (!m_Nodes[i])
+            continue;
+        if (m_Nodes[i]->Role == EGraphNodeRole::FunctionReturn &&
+            FindOwningFunctionNodeId(m_Nodes[i]->Id) == funcEntryId)
+            retNodeIds.Add(m_Nodes[i]->Id);
+        else if ((m_Nodes[i]->Role == EGraphNodeRole::Call || m_Nodes[i]->Role == EGraphNodeRole::PureCall) &&
+                 m_Nodes[i]->SymbolName == matchName)
+            callSiteIds.Add(m_Nodes[i]->Id);
+    }
+
+    // Re-snapshot param names/types from entry's Data outputs
+    TEArray<TEPair<TEString, TEString>> params;
+    for (size_t i = 0; i < entry->Outputs.Num(); ++i)
+    {
+        if (entry->Outputs[i].Kind == ENodePinKind::Data)
+            params.Add(TEPair<TEString, TEString>(entry->Outputs[i].Name, entry->Outputs[i].TypeName));
+    }
+
+    // Update owned FunctionReturn nodes
+    for (size_t r = 0; r < retNodeIds.Num(); ++r)
+    {
+        GraphNode *retNode = FindNode(retNodeIds[r]);
+        if (!retNode)
+            continue;
+        retNode->IsPureFunction = entry->IsPureFunction;
+        retNode->ReturnType = entry->ReturnType;
+        SyncExecPins(*retNode, !entry->IsPureFunction);
+
+        // Remove old data input pins not in FunctionReturns
+        for (int32 i = static_cast<int32>(retNode->Inputs.Num()) - 1; i >= 0; --i)
+        {
+            const auto &pin = retNode->Inputs[static_cast<size_t>(i)];
+            if (pin.Kind != ENodePinKind::Data)
+                continue;
+            bool keep = false;
+            for (size_t k = 0; k < entry->FunctionReturns.Num(); ++k)
+                if (entry->FunctionReturns[k].Name == pin.Name)
+                    keep = true;
+            if (!keep)
+            {
+                BreakLinksForPin(retNode->Id, pin.Id);
+                retNode->Inputs.RemoveAt(static_cast<size_t>(i));
+            }
+        }
+        for (size_t k = 0; k < entry->FunctionReturns.Num(); ++k)
+        {
+            const auto &rv = entry->FunctionReturns[k];
+            if (GraphPin *existing = retNode->FindPinByName(rv.Name, ENodePinDir::Input))
+            {
+                existing->TypeName = rv.TypeName;
+                existing->Color = GetPinColorForType(rv.TypeName, ENodePinKind::Data);
+            }
+            else
+            {
+                AddPin(*retNode, rv.Name, rv.TypeName, ENodePinKind::Data, ENodePinDir::Input, rv.DefaultValue, true);
+            }
+        }
+    }
+
+    // Update matching call-site nodes
+    for (size_t c = 0; c < callSiteIds.Num(); ++c)
+    {
+        GraphNode *call = FindNode(callSiteIds[c]);
+        if (!call)
+            continue;
+        call->SymbolName = entry->SymbolName;
+        call->Title = entry->SymbolName;
+        call->IsPureFunction = entry->IsPureFunction;
+        call->IsLatent = entry->IsLatent;
+        call->Role = entry->IsPureFunction ? EGraphNodeRole::PureCall : EGraphNodeRole::Call;
+        SyncExecPins(*call, !entry->IsPureFunction);
+
+        // Sync call-site Data inputs to match FunctionEntry params
+        for (int32 i = static_cast<int32>(call->Inputs.Num()) - 1; i >= 0; --i)
+        {
+            const auto &pin = call->Inputs[static_cast<size_t>(i)];
+            if (pin.Kind != ENodePinKind::Data)
+                continue;
+            bool keep = false;
+            for (size_t k = 0; k < params.Num(); ++k)
+                if (params[k].Key == pin.Name)
+                    keep = true;
+            if (!keep)
+            {
+                BreakLinksForPin(call->Id, pin.Id);
+                call->Inputs.RemoveAt(static_cast<size_t>(i));
+            }
+        }
+        for (size_t k = 0; k < params.Num(); ++k)
+        {
+            if (GraphPin *existing = call->FindPinByName(params[k].Key, ENodePinDir::Input))
+            {
+                existing->TypeName = params[k].Value;
+                existing->Color = GetPinColorForType(params[k].Value, ENodePinKind::Data);
+            }
+            else
+            {
+                AddPin(*call, params[k].Key, params[k].Value, ENodePinKind::Data, ENodePinDir::Input, "", true);
+            }
+        }
+
+        // Sync call-site Data outputs to match FunctionReturns
+        for (int32 i = static_cast<int32>(call->Outputs.Num()) - 1; i >= 0; --i)
+        {
+            const auto &pin = call->Outputs[static_cast<size_t>(i)];
+            if (pin.Kind != ENodePinKind::Data)
+                continue;
+            bool keep = false;
+            for (size_t k = 0; k < entry->FunctionReturns.Num(); ++k)
+                if (entry->FunctionReturns[k].Name == pin.Name)
+                    keep = true;
+            if (!keep)
+            {
+                BreakLinksForPin(call->Id, pin.Id);
+                call->Outputs.RemoveAt(static_cast<size_t>(i));
+            }
+        }
+        for (size_t k = 0; k < entry->FunctionReturns.Num(); ++k)
+        {
+            const auto &rv = entry->FunctionReturns[k];
+            if (GraphPin *existing = call->FindPinByName(rv.Name, ENodePinDir::Output))
+            {
+                existing->TypeName = rv.TypeName;
+                existing->Color = GetPinColorForType(rv.TypeName, ENodePinKind::Data);
+            }
+            else
+            {
+                AddPin(*call, rv.Name, rv.TypeName, ENodePinKind::Data, ENodePinDir::Output);
+            }
+        }
+    }
+    NotifyChanged();
+}
+
 void UINodeGraph::SetZoom(float zoom)
 {
     if (zoom < 0.35f)
@@ -505,49 +1633,57 @@ void UINodeGraph::AutoLayout()
     constexpr float kXGap = 80.0f;
     constexpr float kYGap = 36.0f;
     constexpr float kEventGap = 72.0f;
-    constexpr float kDataXGap = 48.0f;
-    constexpr float kDataYGap = 20.0f;
+    constexpr float kSectionGap = 96.0f;
+    constexpr float kDataXGap = 24.0f;
+    constexpr float kDataYGap = 16.0f;
 
     TESet<uint64> placed;
 
-    // Measure incoming pure/data producer width recursively so consumer shifts right to avoid overlap
-    TEFunction<float(uint64, TESet<uint64> &)> MeasureProducerSubtreeWidth = [&](uint64 consumerId,
-                                                                                 TESet<uint64> &vis) -> float
+    auto IsPureDataNode = [](const GraphNode *n) -> bool
     {
-        const GraphNode *consumer = FindNode(consumerId);
-        if (!consumer)
-            return 0.0f;
-        float maxW = 0.0f;
-        for (size_t i = 0; i < consumer->Inputs.Num(); ++i)
-        {
-            if (consumer->Inputs[i].Kind != ENodePinKind::Data)
-                continue;
-            const GraphLink *inLink = GetIncomingLink(consumerId, consumer->Inputs[i].Id);
-            if (!inLink || placed.Contains(inLink->FromNodeId) || vis.Contains(inLink->FromNodeId))
-                continue;
-            const GraphNode *prod = FindNode(inLink->FromNodeId);
-            if (!prod || prod->IsCommentNote() || prod->Role == EGraphNodeRole::Event)
-                continue;
-            // Skip exec-bearing nodes (they live on the exec chain)
-            bool hasExec = false;
-            for (size_t p = 0; p < prod->Inputs.Num(); ++p)
-                if (prod->Inputs[p].Kind == ENodePinKind::Exec)
-                    hasExec = true;
-            for (size_t p = 0; p < prod->Outputs.Num(); ++p)
-                if (prod->Outputs[p].Kind == ENodePinKind::Exec)
-                    hasExec = true;
-            if (hasExec)
-                continue;
-
-            vis.Add(prod->Id);
-            float w = prod->MeasureSize(1.0f).x + kDataXGap + MeasureProducerSubtreeWidth(prod->Id, vis);
-            if (w > maxW)
-                maxW = w;
-        }
-        return maxW;
+        if (!n || n->IsCommentNote() || n->Role == EGraphNodeRole::Event || n->Role == EGraphNodeRole::FunctionEntry ||
+            n->Role == EGraphNodeRole::FunctionReturn)
+            return false;
+        for (size_t p = 0; p < n->Inputs.Num(); ++p)
+            if (n->Inputs[p].Kind == ENodePinKind::Exec)
+                return false;
+        for (size_t p = 0; p < n->Outputs.Num(); ++p)
+            if (n->Outputs[p].Kind == ENodePinKind::Exec)
+                return false;
+        return true;
     };
 
-    // Place pure/data producer nodes cleanly to the left of their consumer without overlapping
+    auto ResolveVerticalOverlap = [&](float px, float py, float pw, float ph) -> float
+    {
+        constexpr float kPad = 16.0f;
+        bool moved = true;
+        int32 guard = 0;
+        while (moved && guard < 32)
+        {
+            moved = false;
+            ++guard;
+            for (size_t k = 0; k < m_Nodes.Num(); ++k)
+            {
+                const auto &other = m_Nodes[k];
+                if (!other || other->IsCommentNote() || !placed.Contains(other->Id))
+                    continue;
+                TEVector2 oSz = other->MeasureSize(1.0f);
+                const bool xOverlap =
+                    !(px + pw + kPad <= other->Position.x || px >= other->Position.x + oSz.x + kPad);
+                const bool yOverlap =
+                    !(py + ph + kPad <= other->Position.y || py >= other->Position.y + oSz.y + kPad);
+                if (xOverlap && yOverlap)
+                {
+                    py = other->Position.y + oSz.y + kPad;
+                    moved = true;
+                }
+            }
+        }
+        return py;
+    };
+
+    // Place pure/data producer nodes on a dedicated lower sub-row below their consumer
+    // so Exec wires never pass behind data nodes (Get <Var>, Operator, pure getters).
     TEFunction<float(uint64, float, float)> PlaceDataProducers = [&](uint64 consumerId, float consumerX,
                                                                      float consumerTopY) -> float
     {
@@ -555,8 +1691,9 @@ void UINodeGraph::AutoLayout()
         if (!consumer)
             return consumerTopY;
 
-        float dataY = consumerTopY + 38.0f;
-        float maxBottomY = consumerTopY + consumer->MeasureSize(1.0f).y;
+        const float consumerH = consumer->MeasureSize(1.0f).y;
+        float dataY = consumerTopY + Max(consumerH + 24.0f, 104.0f);
+        float maxBottomY = consumerTopY + consumerH;
 
         for (size_t i = 0; i < consumer->Inputs.Num(); ++i)
         {
@@ -566,24 +1703,39 @@ void UINodeGraph::AutoLayout()
             if (!inLink || placed.Contains(inLink->FromNodeId))
                 continue;
             GraphNode *prod = FindNode(inLink->FromNodeId);
-            if (!prod || prod->IsCommentNote() || prod->Role == EGraphNodeRole::Event)
-                continue;
-            bool hasExec = false;
-            for (size_t p = 0; p < prod->Inputs.Num(); ++p)
-                if (prod->Inputs[p].Kind == ENodePinKind::Exec)
-                    hasExec = true;
-            for (size_t p = 0; p < prod->Outputs.Num(); ++p)
-                if (prod->Outputs[p].Kind == ENodePinKind::Exec)
-                    hasExec = true;
-            if (hasExec)
+            if (!IsPureDataNode(prod))
                 continue;
 
-            placed.Add(prod->Id);
             TEVector2 pSz = prod->MeasureSize(1.0f);
-            float px = consumerX - pSz.x - kDataXGap;
-            prod->Position = TEVector2(px, dataY);
-            float subBottom = PlaceDataProducers(prod->Id, px, dataY);
-            dataY = Max(dataY + pSz.y, subBottom) + kDataYGap;
+            float px = Max(48.0f, consumerX - pSz.x * 0.45f);
+            float py = ResolveVerticalOverlap(px, dataY, pSz.x, pSz.y);
+            prod->Position = TEVector2(px, py);
+            placed.Add(prod->Id);
+            if (py + pSz.y > maxBottomY)
+                maxBottomY = py + pSz.y;
+
+            float subRight = px - kDataXGap;
+            float subY = py;
+            for (size_t sp = 0; sp < prod->Inputs.Num(); ++sp)
+            {
+                if (prod->Inputs[sp].Kind != ENodePinKind::Data)
+                    continue;
+                const GraphLink *subLink = GetIncomingLink(prod->Id, prod->Inputs[sp].Id);
+                if (!subLink || placed.Contains(subLink->FromNodeId))
+                    continue;
+                GraphNode *subProd = FindNode(subLink->FromNodeId);
+                if (!IsPureDataNode(subProd))
+                    continue;
+                TEVector2 sSz = subProd->MeasureSize(1.0f);
+                float spx = Max(48.0f, subRight - sSz.x);
+                float spy = ResolveVerticalOverlap(spx, subY, sSz.x, sSz.y);
+                subProd->Position = TEVector2(spx, spy);
+                placed.Add(subProd->Id);
+                subY = spy + sSz.y + kDataYGap;
+                if (spy + sSz.y > maxBottomY)
+                    maxBottomY = spy + sSz.y;
+            }
+            dataY = Max(py + pSz.y + kDataYGap, subY);
             if (dataY > maxBottomY)
                 maxBottomY = dataY;
         }
@@ -600,20 +1752,15 @@ void UINodeGraph::AutoLayout()
         if (!node || node->IsCommentNote())
             return y;
 
-        // Reserve horizontal space to the left if this node has unplaced data producers (e.g. > operator)
-        TESet<uint64> vis;
-        float leftNeed = MeasureProducerSubtreeWidth(nodeId, vis);
-        float actualX = x + leftNeed;
-
         placed.Add(nodeId);
-        node->Position = TEVector2(actualX, y);
+        node->Position = TEVector2(x, y);
         TEVector2 sz = node->MeasureSize(1.0f);
-        float subtreeBottom = PlaceDataProducers(nodeId, actualX, y);
+        float subtreeBottom = PlaceDataProducers(nodeId, x, y);
         if (y + sz.y > subtreeBottom)
             subtreeBottom = y + sz.y;
 
-        // Collect all outgoing Exec targets in pin order
-        TEArray<uint64> nextExecTargets;
+        // Collect all outgoing Exec targets in pin order (or pure Data chain for Pure FunctionEntry)
+        TEArray<uint64> nextTargets;
         for (size_t o = 0; o < node->Outputs.Num(); ++o)
         {
             if (node->Outputs[o].Kind != ENodePinKind::Exec)
@@ -622,15 +1769,28 @@ void UINodeGraph::AutoLayout()
             for (size_t l = 0; l < outs.Num(); ++l)
             {
                 if (!placed.Contains(outs[l].ToNodeId))
-                    nextExecTargets.Add(outs[l].ToNodeId);
+                    nextTargets.Add(outs[l].ToNodeId);
+            }
+        }
+        if (nextTargets.IsEmpty() && node->Role == EGraphNodeRole::FunctionEntry && node->IsPureFunction)
+        {
+            for (size_t o = 0; o < node->Outputs.Num(); ++o)
+            {
+                TEArray<GraphLink> outs = GetOutgoingLinks(nodeId, node->Outputs[o].Id);
+                for (size_t l = 0; l < outs.Num(); ++l)
+                {
+                    GraphNode *t = FindNode(outs[l].ToNodeId);
+                    if (t && t->Role == EGraphNodeRole::FunctionReturn && !placed.Contains(t->Id))
+                        nextTargets.Add(t->Id);
+                }
             }
         }
 
-        float childX = actualX + sz.x + kXGap;
+        float childX = x + sz.x + kXGap;
         float branchY = y;
-        for (size_t t = 0; t < nextExecTargets.Num(); ++t)
+        for (size_t t = 0; t < nextTargets.Num(); ++t)
         {
-            float branchBottom = LayoutExecSubtree(nextExecTargets[t], childX, branchY, depth + 1);
+            float branchBottom = LayoutExecSubtree(nextTargets[t], childX, branchY, depth + 1);
             if (branchBottom > subtreeBottom)
                 subtreeBottom = branchBottom;
             branchY = branchBottom + kYGap;
@@ -639,12 +1799,30 @@ void UINodeGraph::AutoLayout()
         return subtreeBottom;
     };
 
-    float cursorY = 48.0f;
+    float cursorY = 64.0f;
+    bool hadEvents = false;
     for (size_t i = 0; i < m_Nodes.Num(); ++i)
     {
         auto &n = m_Nodes[i];
         if (!n || n->IsCommentNote() || n->Role != EGraphNodeRole::Event || placed.Contains(n->Id))
             continue;
+        hadEvents = true;
+        float bottom = LayoutExecSubtree(n->Id, 48.0f, cursorY, 0);
+        cursorY = bottom + kEventGap;
+    }
+
+    // Place FunctionEntry lanes cleanly below all Events
+    bool hadFuncHeaderGap = false;
+    for (size_t i = 0; i < m_Nodes.Num(); ++i)
+    {
+        auto &n = m_Nodes[i];
+        if (!n || n->IsCommentNote() || n->Role != EGraphNodeRole::FunctionEntry || placed.Contains(n->Id))
+            continue;
+        if (hadEvents && !hadFuncHeaderGap)
+        {
+            cursorY += (kSectionGap - kEventGap);
+            hadFuncHeaderGap = true;
+        }
         float bottom = LayoutExecSubtree(n->Id, 48.0f, cursorY, 0);
         cursorY = bottom + kEventGap;
     }
@@ -891,43 +2069,46 @@ void UINodeGraph::DrawToolbar()
             if (sprite.IsValid())
                 clicked = TimeGUI::ImageButton(id, sprite.TextureID, TEVector2(18.0f, 18.0f), sprite.UVMin, sprite.UVMax);
             else
-                clicked = TimeGUI::SmallButton(fallbackLabel);
+                clicked = TimeGUI::Button(fallbackLabel);
         }
         else
         {
-            clicked = TimeGUI::SmallButton(fallbackLabel);
+            clicked = TimeGUI::Button(fallbackLabel);
         }
         if (tooltip && TimeGUI::IsItemHovered())
         {
-            TimeGUI::BeginTooltip();
-            TimeGUI::Text("%s", tooltip);
-            TimeGUI::EndTooltip();
+            TimeGUI::Tooltip(tooltip);
         }
         return clicked;
     };
 
+    TimeGUI::BeginRow(6.0f);
     if (IconBtn("##GraphAutoLayout", "Graph/AutoLayoutIcon", "Auto Layout", "Auto-arrange nodes cleanly"))
     {
         PushUndoSnapshot();
         AutoLayout();
         NotifyChanged();
     }
-    TimeGUI::SameLine();
     if (IconBtn("##GraphZoomFit", "Graph/ZoomFitIcon", "Fit", "Zoom to Fit all nodes (F / Home)"))
     {
         ZoomToFit();
     }
-    TimeGUI::SameLine();
     if (IconBtn("##GraphAddNote", "Graph/NoteNodeIcon", "+ Note", "Add translucent comment note box"))
     {
         PushUndoSnapshot();
-        auto note = CreateRef<NoteGraphNode>("Designer note...");
+        auto note = GraphNode::MakeNote("Designer note...");
         note->Position = TEVector2(-m_Pan.x + 80.0f, -m_Pan.y + 80.0f);
         note->LayoutKey = "note:" + TEString::FromUInt64(m_NextNodeId);
         AddNode(note);
         NotifyChanged();
     }
-    TimeGUI::SameLine();
+    if (IconBtn("##GraphAddFunc", "Graph/FunctionNodeIcon", "+ Function", "Add a reusable single-canvas function"))
+    {
+        m_NewFuncName = "NewFunction";
+        m_NewFuncReturnIdx = 0;
+        m_NewFuncPure = false;
+        m_OpenNewFuncRequested = true;
+    }
     if (TimeGUI::Checkbox("Snap##GraphSnap", &m_SnapToGrid))
     {
         // Snap toggled
@@ -939,28 +2120,29 @@ void UINodeGraph::DrawToolbar()
         TimeGUI::EndTooltip();
     }
 
-    TimeGUI::SameLine();
-    TimeGUI::TextDisabled("  %d%%  |  %zu nodes  %zu links  |  Right-click: Add  Alt+Click pin: Break",
-                          static_cast<int32>(m_Zoom * 100.0f + 0.5f), m_Nodes.Num(), m_Links.Num());
+    TimeGUI::TextMuted("  " + TEString::FromInt(static_cast<int32>(m_Zoom * 100.0f + 0.5f)) + "%  |  " +
+                       TEString::FromUInt64(m_Nodes.Num()) + " nodes  " + TEString::FromUInt64(m_Links.Num()) +
+                       " links  |  Right-click: Add  Alt+Click pin: Break");
     if (!m_DiagnosticsBanner.IsEmpty())
     {
-        TimeGUI::SameLine();
-        TimeGUI::TextColored(TEColor(1.0f, 0.78f, 0.25f, 1.0f), "  ! %s", m_DiagnosticsBanner.c_str());
+        TimeGUI::TextColored(TEColor(1.0f, 0.78f, 0.25f, 1.0f), "  ! " + m_DiagnosticsBanner);
     }
+    TimeGUI::EndRow();
 }
 
 void UINodeGraph::DrawGrid(TimeGUIDrawList &dl, const TEVector2 &origin, const TEVector2 &size) const
 {
     // Deep, calm UE5-inspired canvas charcoal-navy (#0E1117)
-    dl.AddRectFilled(origin, TEVector2(origin.x + size.x, origin.y + size.y), TIMEGUI_COL32(14, 17, 23, 255));
+    dl.AddRectFilled(origin, TEVector2(origin.x + size.x, origin.y + size.y),
+                     TEColor(14.0f / 255.0f, 17.0f / 255.0f, 23.0f / 255.0f, 1.0f));
     const float minor = 28.0f * m_Zoom;
     if (minor < 8.0f)
         return;
 
     const float offsetX = m_Pan.x * m_Zoom - static_cast<float>(static_cast<int32>((m_Pan.x * m_Zoom) / minor)) * minor;
     const float offsetY = m_Pan.y * m_Zoom - static_cast<float>(static_cast<int32>((m_Pan.y * m_Zoom) / minor)) * minor;
-    const unsigned int minorCol = TIMEGUI_COL32(24, 28, 36, 255);
-    const unsigned int majorCol = TIMEGUI_COL32(35, 41, 54, 255);
+    const TEColor minorCol(24.0f / 255.0f, 28.0f / 255.0f, 36.0f / 255.0f, 1.0f);
+    const TEColor majorCol(35.0f / 255.0f, 41.0f / 255.0f, 54.0f / 255.0f, 1.0f);
 
     int32 ix = 0;
     for (float x = origin.x + offsetX; x < origin.x + size.x; x += minor, ++ix)
@@ -974,7 +2156,7 @@ void UINodeGraph::DrawGrid(TimeGUIDrawList &dl, const TEVector2 &origin, const T
 void UINodeGraph::DrawLinks(TimeGUIDrawList &dl, const TEVector2 &origin) const
 {
     (void)origin;
-    const unsigned int haloCol = TIMEGUI_COL32(7, 9, 12, 190);
+    const TEColor haloCol(7.0f / 255.0f, 9.0f / 255.0f, 12.0f / 255.0f, 190.0f / 255.0f);
 
     for (size_t i = 0; i < m_Links.Num(); ++i)
     {
@@ -984,6 +2166,8 @@ void UINodeGraph::DrawLinks(TimeGUIDrawList &dl, const TEVector2 &origin) const
         const GraphPin *pFrom = nFrom ? nFrom->FindPin(l.FromPinId) : nullptr;
         const GraphPin *pTo = nTo ? nTo->FindPin(l.ToPinId) : nullptr;
         if (!pFrom || !pTo)
+            continue;
+        if (IsNodeHiddenByCollapse(l.FromNodeId) || IsNodeHiddenByCollapse(l.ToNodeId))
             continue;
 
         TEVector2 a = pFrom->CachedCanvasPos;
@@ -1001,7 +2185,7 @@ void UINodeGraph::DrawLinks(TimeGUIDrawList &dl, const TEVector2 &origin) const
 
         // Dark contrast halo beneath wire so it stays legible over any grid or node
         dl.AddBezierCubic(a, cp1, cp2, b, haloCol, baseWidth + 2.6f * m_Zoom, 24);
-        dl.AddBezierCubic(a, cp1, cp2, b, PackGraphColor(pFrom->Color), baseWidth, 24);
+        dl.AddBezierCubic(a, cp1, cp2, b, pFrom->Color, baseWidth, 24);
     }
 
     if (m_IsLinking)
@@ -1032,15 +2216,16 @@ void UINodeGraph::DrawLinks(TimeGUIDrawList &dl, const TEVector2 &origin) const
                     if (targetPin)
                     {
                         b = targetPin->CachedCanvasPos;
-                        dl.AddCircle(b, 10.0f * m_Zoom, TIMEGUI_COL32(80, 235, 160, 240), 16, 2.2f);
+                        dl.AddCircleFilled(b, 8.0f * m_Zoom,
+                                           TEColor(80.0f / 255.0f, 235.0f / 255.0f, 160.0f / 255.0f, 0.75f));
                     }
                 }
                 else
                 {
                     wireCol = TEColor(0.95f, 0.30f, 0.30f, 1.0f);
                     if (targetPin)
-                        dl.AddCircle(targetPin->CachedCanvasPos, 10.0f * m_Zoom, TIMEGUI_COL32(245, 75, 75, 240), 16,
-                                     2.2f);
+                        dl.AddCircleFilled(targetPin->CachedCanvasPos, 8.0f * m_Zoom,
+                                           TEColor(245.0f / 255.0f, 75.0f / 255.0f, 75.0f / 255.0f, 0.75f));
                 }
             }
 
@@ -1048,8 +2233,8 @@ void UINodeGraph::DrawLinks(TimeGUIDrawList &dl, const TEVector2 &origin) const
             float dist = Max(Abs(b.x - a.x) * 0.5f, 44.0f * m_Zoom);
             dl.AddBezierCubic(a, TEVector2(a.x + sign * dist, a.y), TEVector2(b.x - sign * dist, b.y), b, haloCol,
                               5.0f * m_Zoom, 24);
-            dl.AddBezierCubic(a, TEVector2(a.x + sign * dist, a.y), TEVector2(b.x - sign * dist, b.y), b,
-                              PackGraphColor(wireCol), 2.6f * m_Zoom, 24);
+            dl.AddBezierCubic(a, TEVector2(a.x + sign * dist, a.y), TEVector2(b.x - sign * dist, b.y), b, wireCol,
+                              2.6f * m_Zoom, 24);
         }
     }
 }
@@ -1060,229 +2245,97 @@ bool UINodeGraph::DrawInlinePinWidgets(const TEVector2 &origin, const TEVector2 
         return false;
 
     bool anyInteracted = false;
-    const TEVector2 cMax(origin.x + canvasSize.x, origin.y + canvasSize.y);
-    auto &io = TimeGUI::GetIO();
+    const TEVector2 mouse = TimeGUI::GetMousePos();
+    const bool mouseInCanvas = (mouse.x >= origin.x && mouse.x <= origin.x + canvasSize.x && mouse.y >= origin.y &&
+                                mouse.y <= origin.y + canvasSize.y);
 
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_FramePadding, TEVector2(4.0f, 1.5f));
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_FrameRounding, 3.0f);
-    TimeGUI::PushStyleColor(TimeGUICol_FrameBg, TEColor(0.08f, 0.10f, 0.14f, 0.96f));
-    TimeGUI::PushStyleColor(TimeGUICol_FrameBgHovered, TEColor(0.14f, 0.18f, 0.25f, 1.0f));
-    TimeGUI::PushStyleColor(TimeGUICol_FrameBgActive, TEColor(0.17f, 0.24f, 0.35f, 1.0f));
-    TimeGUI::PushStyleColor(TimeGUICol_Border, TEColor(0.28f, 0.35f, 0.46f, 0.90f));
-
-    for (size_t ni = 0; ni < m_Nodes.Num(); ++ni)
+    for (size_t i = 0; i < m_Nodes.Num(); ++i)
     {
-        GraphNode *node = m_Nodes[ni].get();
-        if (!node)
+        auto &n = m_Nodes[i];
+        if (!n || n->IsCommentNote() || IsNodeHiddenByCollapse(n->Id))
             continue;
 
-        // Inline Note header edit when double-clicked
-        if (node->IsCommentNote() && node->Id == m_EditingNoteId)
+        for (size_t p = 0; p < n->Inputs.Num(); ++p)
         {
-            auto *note = static_cast<NoteGraphNode *>(node);
-            TEVector2 sMin = WorldToScreen(note->Position, origin);
-            TEVector2 sz = note->MeasureSize(m_Zoom);
-            if (sMin.x + sz.x >= origin.x && sMin.x <= cMax.x && sMin.y + sz.y >= origin.y && sMin.y <= cMax.y)
-            {
-                TimeGUI::SetCursorScreenPos(TEVector2(sMin.x + 28.0f * m_Zoom, sMin.y + 5.0f * m_Zoom));
-                TimeGUI::SetNextItemWidth(Max(60.0f, sz.x - 38.0f * m_Zoom));
-                TEString editId = "##InlineNote_" + TEString::FromUInt64(note->Id);
-                if (TimeGUI::InputText(editId, note->NoteText))
-                    NotifyChanged();
-                if (TimeGUI::IsItemHovered() || TimeGUI::IsItemActive())
-                    anyInteracted = true;
-                if (TimeGUI::IsKeyPressed(TimeGUIKey_Enter) || TimeGUI::IsKeyPressed(TimeGUIKey_Escape))
-                    m_EditingNoteId = 0;
-            }
-            continue;
-        }
-
-        if (node->IsCommentNote())
-            continue;
-
-        for (size_t pi = 0; pi < node->Inputs.Num(); ++pi)
-        {
-            GraphPin &pin = node->Inputs[pi];
-            if (!pin.HasInlineWidgetRect || IsPinConnected(pin.Id))
+            GraphPin &pin = n->Inputs[p];
+            if (!pin.HasInlineWidgetRect || pin.Kind != ENodePinKind::Data || !pin.EditableInline ||
+                IsPinConnected(pin.Id))
+                continue;
+            const float x0 = pin.CachedInlinePos.x;
+            const float y0 = pin.CachedInlinePos.y;
+            const float w = pin.CachedInlineSize.x;
+            const float h = pin.CachedInlineSize.y;
+            if (x0 + w < origin.x || x0 > origin.x + canvasSize.x || y0 + h < origin.y || y0 > origin.y + canvasSize.y)
                 continue;
 
-            // Skip widgets completely outside visible canvas
-            if (pin.CachedInlinePos.x + pin.CachedInlineSize.x < origin.x || pin.CachedInlinePos.x > cMax.x ||
-                pin.CachedInlinePos.y + pin.CachedInlineSize.y < origin.y || pin.CachedInlinePos.y > cMax.y)
-                continue;
+            const bool over = mouseInCanvas && mouse.x >= x0 && mouse.x <= x0 + w && mouse.y >= y0 && mouse.y <= y0 + h;
+            if (over)
+                anyInteracted = true;
 
-            TimeGUI::SetCursorScreenPos(pin.CachedInlinePos);
-            TEString wid = "##PinW_" + TEString::FromUInt64(pin.Id);
-            TEString lowerType = pin.TypeName.ToLower();
+            TimeGUI::PushID(static_cast<int32>(pin.Id & 0x7FFFFFFF));
+            TimeGUI::BeginOverlay(TEVector2(x0, y0), Max(20.0f, w), 2.0f, true);
 
-            if (!pin.EnumOptions.IsEmpty())
+            TEArray<TEString> choices = pin.EnumOptions;
+            if (choices.IsEmpty() && OnQueryPinChoices)
+                choices = OnQueryPinChoices(*n, pin.Name, pin.TypeName);
+
+            if (!choices.IsEmpty())
             {
-                TimeGUI::SetNextItemWidth(pin.CachedInlineSize.x);
-                if (TimeGUI::BeginCombo(wid, pin.InlineDefaultValue))
+                TEString curVal = pin.InlineDefaultValue;
+                if (curVal.Length() >= 2 && curVal[0] == '"' && curVal[curVal.Length() - 1] == '"')
+                    curVal = curVal.Substr(1, curVal.Length() - 2);
+                int32 selIdx = -1;
+                for (size_t ci = 0; ci < choices.Num(); ++ci)
+                    if (choices[ci] == curVal)
+                        selIdx = static_cast<int32>(ci);
+                TEString preview = (selIdx >= 0) ? choices[static_cast<size_t>(selIdx)]
+                                                 : (curVal.IsEmpty() ? "Pick..." : curVal);
+                if (TimeGUI::BeginCombo("##pin_cb", preview, UIDimension::Px(Max(48.0f, w))))
                 {
                     anyInteracted = true;
-                    for (size_t e = 0; e < pin.EnumOptions.Num(); ++e)
+                    for (size_t ci = 0; ci < choices.Num(); ++ci)
                     {
-                        bool sel = (pin.InlineDefaultValue == pin.EnumOptions[e]);
-                        if (TimeGUI::Selectable(pin.EnumOptions[e], sel))
+                        if (TimeGUI::Selectable(choices[ci], static_cast<int32>(ci) == selIdx))
                         {
                             PushUndoSnapshot();
-                            pin.InlineDefaultValue = pin.EnumOptions[e];
+                            pin.InlineDefaultValue =
+                                (pin.TypeName.ToLower() == "string" && choices[ci] != "Custom...")
+                                    ? ("\"" + choices[ci] + "\"")
+                                    : choices[ci];
+                            if (choices[ci] == "Custom...")
+                                pin.InlineDefaultValue = "";
                             NotifyChanged();
                         }
                     }
                     TimeGUI::EndCombo();
                 }
             }
-            else if (lowerType == "bool" || lowerType == "boolean")
+            else if (IsBoolType(pin.TypeName))
             {
-                TEString lv = pin.InlineDefaultValue.Trim().ToLower();
-                bool bVal = (lv == "true" || lv == "1");
-                if (TimeGUI::Checkbox(wid, &bVal))
+                bool bv = (pin.InlineDefaultValue.ToLower() == "true" || pin.InlineDefaultValue == "1");
+                if (TimeGUI::Checkbox("##pin_b", &bv))
                 {
                     PushUndoSnapshot();
-                    pin.InlineDefaultValue = bVal ? "true" : "false";
+                    pin.InlineDefaultValue = bv ? "true" : "false";
                     NotifyChanged();
-                }
-            }
-            else if (lowerType == "int" || lowerType == "int32" || lowerType == "int64" || lowerType == "uint32" ||
-                     lowerType == "uint64")
-            {
-                int32 iVal = 0;
-                TimeGUI::SetNextItemWidth(pin.CachedInlineSize.x);
-                if (IsPlainIntLiteral(pin.InlineDefaultValue, iVal))
-                {
-                    int32 prev = iVal;
-                    if (TimeGUI::DragInt(wid, &iVal, io.KeyCtrl ? 5.0f : 0.5f))
-                    {
-                        if (iVal != prev)
-                        {
-                            pin.InlineDefaultValue = TEString::FromInt(iVal);
-                            NotifyChanged();
-                        }
-                    }
-                }
-                else if (TimeGUI::InputText(wid, pin.InlineDefaultValue))
-                {
-                    NotifyChanged();
-                }
-            }
-            else if (lowerType == "float" || lowerType == "float32" || lowerType == "float64" ||
-                     lowerType == "double" || lowerType == "number")
-            {
-                float fVal = 0.0f;
-                TimeGUI::SetNextItemWidth(pin.CachedInlineSize.x);
-                if (IsPlainFloatLiteral(pin.InlineDefaultValue, fVal))
-                {
-                    float step = io.KeyShift ? 0.01f : (io.KeyCtrl ? 1.0f : 0.1f);
-                    if (TimeGUI::DragFloat(wid, &fVal, step, 0.0f, 0.0f, "%.2f"))
-                    {
-                        pin.InlineDefaultValue = TEString::FromFloat(fVal, 2);
-                        NotifyChanged();
-                    }
-                }
-                else if (TimeGUI::InputText(wid, pin.InlineDefaultValue))
-                {
-                    NotifyChanged();
-                }
-            }
-            else if (lowerType == "vec2" || lowerType == "tevector2")
-            {
-                float v[2] = {0.0f, 0.0f};
-                if (ParseFloatTuple(pin.InlineDefaultValue, v, 2))
-                {
-                    float halfW = Max(28.0f, (pin.CachedInlineSize.x - 4.0f) * 0.5f);
-                    TimeGUI::SetNextItemWidth(halfW);
-                    bool changed = TimeGUI::DragFloat(wid + "_x", &v[0], 0.1f, 0.0f, 0.0f, "X:%.1f");
-                    if (TimeGUI::IsItemHovered() || TimeGUI::IsItemActive())
-                        anyInteracted = true;
-                    TimeGUI::SameLine(0.0f, 4.0f);
-                    TimeGUI::SetNextItemWidth(halfW);
-                    changed |= TimeGUI::DragFloat(wid + "_y", &v[1], 0.1f, 0.0f, 0.0f, "Y:%.1f");
-                    if (changed)
-                    {
-                        pin.InlineDefaultValue = "TEVector2(" + TEString::FromFloat(v[0], 2) + ", " +
-                                                 TEString::FromFloat(v[1], 2) + ")";
-                        NotifyChanged();
-                    }
-                }
-                else
-                {
-                    TimeGUI::SetNextItemWidth(pin.CachedInlineSize.x);
-                    if (TimeGUI::InputText(wid, pin.InlineDefaultValue))
-                        NotifyChanged();
-                }
-            }
-            else if (lowerType == "vec3" || lowerType == "tevector" || lowerType == "vector")
-            {
-                float v[3] = {0.0f, 0.0f, 0.0f};
-                if (ParseFloatTuple(pin.InlineDefaultValue, v, 3))
-                {
-                    float thirdW = Max(24.0f, (pin.CachedInlineSize.x - 8.0f) / 3.0f);
-                    TimeGUI::SetNextItemWidth(thirdW);
-                    bool changed = TimeGUI::DragFloat(wid + "_x", &v[0], 0.1f, 0.0f, 0.0f, "X:%.1f");
-                    if (TimeGUI::IsItemHovered() || TimeGUI::IsItemActive())
-                        anyInteracted = true;
-                    TimeGUI::SameLine(0.0f, 4.0f);
-                    TimeGUI::SetNextItemWidth(thirdW);
-                    changed |= TimeGUI::DragFloat(wid + "_y", &v[1], 0.1f, 0.0f, 0.0f, "Y:%.1f");
-                    if (TimeGUI::IsItemHovered() || TimeGUI::IsItemActive())
-                        anyInteracted = true;
-                    TimeGUI::SameLine(0.0f, 4.0f);
-                    TimeGUI::SetNextItemWidth(thirdW);
-                    changed |= TimeGUI::DragFloat(wid + "_z", &v[2], 0.1f, 0.0f, 0.0f, "Z:%.1f");
-                    if (changed)
-                    {
-                        pin.InlineDefaultValue = "TEVector(" + TEString::FromFloat(v[0], 2) + ", " +
-                                                 TEString::FromFloat(v[1], 2) + ", " + TEString::FromFloat(v[2], 2) +
-                                                 ")";
-                        NotifyChanged();
-                    }
-                }
-                else
-                {
-                    TimeGUI::SetNextItemWidth(pin.CachedInlineSize.x);
-                    if (TimeGUI::InputText(wid, pin.InlineDefaultValue))
-                        NotifyChanged();
-                }
-            }
-            else if (lowerType == "color" || lowerType == "tecolor")
-            {
-                float col[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-                ParseFloatTuple(pin.InlineDefaultValue, col, 4);
-                if (TimeGUI::ColorEdit4(wid, col, TimeGUIColorEditFlags_NoInputs | TimeGUIColorEditFlags_NoLabel))
-                {
-                    pin.InlineDefaultValue = "TEColor(" + TEString::FromFloat(col[0], 2) + ", " +
-                                             TEString::FromFloat(col[1], 2) + ", " + TEString::FromFloat(col[2], 2) +
-                                             ", " + TEString::FromFloat(col[3], 2) + ")";
-                    NotifyChanged();
+                    anyInteracted = true;
                 }
             }
             else
             {
-                TimeGUI::SetNextItemWidth(pin.CachedInlineSize.x);
-                if (TimeGUI::InputText(wid, pin.InlineDefaultValue))
-                    NotifyChanged();
-            }
-
-            if (TimeGUI::IsItemHovered())
-            {
-                anyInteracted = true;
-                if (pin.InlineDefaultValue.Length() > 14)
+                TEString buf = pin.InlineDefaultValue;
+                if (TimeGUI::InputText("##pin_txt", buf, UIDimension::Px(Max(24.0f, w))))
                 {
-                    TimeGUI::BeginTooltip();
-                    TimeGUI::Text("%s (%s): %s", pin.Name.c_str(), pin.TypeName.c_str(),
-                                  pin.InlineDefaultValue.c_str());
-                    TimeGUI::EndTooltip();
+                    PushUndoSnapshot();
+                    pin.InlineDefaultValue = buf;
+                    NotifyChanged();
+                    anyInteracted = true;
                 }
             }
-            if (TimeGUI::IsItemActive())
-                anyInteracted = true;
+            TimeGUI::EndOverlay();
+            TimeGUI::PopID();
         }
     }
-
-    TimeGUI::PopStyleColor(4);
-    TimeGUI::PopStyleVar(2);
     return anyInteracted;
 }
 
@@ -1335,10 +2388,9 @@ void UINodeGraph::DrawPalettePopup()
         if (m_PendingWireConnect)
             TimeGUI::TextColored(TEColor(0.45f, 0.85f, 1.0f, 1.0f), "Add Compatible Node (auto-connect)");
         else
-            TimeGUI::TextDisabled("Add Node");
+            TimeGUI::TextMuted("Add Node");
 
-        TimeGUI::SetNextItemWidth(280.0f);
-        TimeGUI::InputTextWithHint("##PaletteFilter", "Search reflected functions, vars, flow...", m_PaletteSearch);
+        TimeGUI::InputText("##PaletteFilter", m_PaletteSearch, "Search reflected functions, vars, flow...");
         TimeGUI::Separator();
 
         TEString filterLower = m_PaletteSearch.ToLower();
@@ -1367,7 +2419,7 @@ void UINodeGraph::DrawPalettePopup()
             if (entry.Category != lastCat)
             {
                 lastCat = entry.Category;
-                TimeGUI::TextColored(TEColor(0.45f, 0.78f, 1.0f, 1.0f), "%s", lastCat.c_str());
+                TimeGUI::TextColored(TEColor(0.45f, 0.78f, 1.0f, 1.0f), lastCat);
             }
 
             bool dupEvent = false;
@@ -1426,12 +2478,95 @@ void UINodeGraph::DrawPalettePopup()
         }
 
         if (shown == 0)
-            TimeGUI::TextDisabled("No matching nodes.");
+            TimeGUI::TextMuted("No matching nodes.");
         TimeGUI::EndPopup();
     }
     else
     {
         m_PendingWireConnect = false;
+    }
+}
+
+void UINodeGraph::DrawNewFunctionPopup()
+{
+    if (m_OpenNewFuncRequested)
+    {
+        TimeGUI::OpenPopup("##UINodeGraphNewFunc");
+        m_OpenNewFuncRequested = false;
+    }
+
+    if (TimeGUI::BeginPopup("##UINodeGraphNewFunc"))
+    {
+        TimeGUI::TextColored(GetHeaderColorForRole(EGraphNodeRole::FunctionEntry), "Create Function");
+        TimeGUI::Separator();
+        TimeGUI::InputText("Name##NewFnName", m_NewFuncName, "e.g. CalcDamage");
+        static const TEArray<TEString> kRetTypes = {"void", "float", "int", "bool", "string", "vec2"};
+        TimeGUI::Combo("Return Type##NewFnRet", &m_NewFuncReturnIdx, kRetTypes);
+        TimeGUI::Checkbox("Pure (no Exec pins)##NewFnPure", &m_NewFuncPure);
+
+        if (TimeGUI::Button("Create Function"))
+        {
+            TEString fnName = m_NewFuncName.Trim();
+            if (!fnName.IsEmpty() && !FindFunctionEntry(fnName))
+            {
+                PushUndoSnapshot();
+                TEString retType = (m_NewFuncReturnIdx >= 0 && m_NewFuncReturnIdx < static_cast<int32>(kRetTypes.Num()))
+                                       ? kRetTypes[static_cast<size_t>(m_NewFuncReturnIdx)]
+                                       : "void";
+                float maxY = 48.0f;
+                for (size_t i = 0; i < m_Nodes.Num(); ++i)
+                {
+                    if (m_Nodes[i] && !m_Nodes[i]->IsCommentNote())
+                    {
+                        float b = m_Nodes[i]->Position.y + m_Nodes[i]->MeasureSize(1.0f).y;
+                        if (b > maxY)
+                            maxY = b;
+                    }
+                }
+                auto entry = CreateRef<GraphNode>();
+                entry->Role = EGraphNodeRole::FunctionEntry;
+                entry->SymbolName = fnName;
+                entry->Title = TEString("\xc6\x92 ") + fnName;
+                entry->ReturnType = retType;
+                entry->IsPureFunction = m_NewFuncPure;
+                entry->Subtitle = m_NewFuncPure ? "Pure" : retType;
+                entry->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::FunctionEntry);
+                entry->LayoutKey = "fn:" + fnName;
+                entry->Position = TEVector2(48.0f, maxY + 96.0f);
+                if (!m_NewFuncPure)
+                    AddPin(*entry, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Output);
+                if (retType != "void")
+                    entry->FunctionReturns.Add(GraphLocalVar{"ReturnValue", retType, retType == "bool" ? "false" : "0"});
+                uint64 entryId = AddNode(entry);
+
+                if (retType != "void" || m_NewFuncPure)
+                {
+                    auto ret = CreateRef<GraphNode>();
+                    ret->Role = EGraphNodeRole::FunctionReturn;
+                    ret->SymbolName = "return";
+                    ret->Title = "Return";
+                    ret->ReturnType = retType;
+                    ret->IsPureFunction = m_NewFuncPure;
+                    ret->HeaderColor = GetHeaderColorForRole(EGraphNodeRole::FunctionReturn);
+                    ret->LayoutKey = "fnret:" + fnName;
+                    ret->Position = TEVector2(340.0f, maxY + 96.0f);
+                    uint64 retExecIn = 0;
+                    if (!m_NewFuncPure)
+                        retExecIn = AddPin(*ret, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input).Id;
+                    if (retType != "void")
+                        AddPin(*ret, "ReturnValue", retType, ENodePinKind::Data, ENodePinDir::Input,
+                               retType == "bool" ? "false" : "0", true);
+                    uint64 retId = AddNode(ret);
+                    if (!m_NewFuncPure && entry->FindPinByName("Exec", ENodePinDir::Output))
+                        AddLink(entryId, entry->FindPinByName("Exec", ENodePinDir::Output)->Id, retId, retExecIn);
+                }
+
+                FocusNode(entryId);
+                NotifyChanged();
+                TimeGUI::CloseCurrentPopup();
+            }
+        }
+        TimeGUI::EndPopup();
     }
 }
 
@@ -1452,7 +2587,7 @@ void UINodeGraph::DrawNodeContextMenu()
             return;
         }
 
-        TimeGUI::TextColored(node->HeaderColor, "%s", node->Title.c_str());
+        TimeGUI::TextColored(node->HeaderColor, node->Title);
         TimeGUI::Separator();
 
         if (TimeGUI::MenuItem("Duplicate (Ctrl+D)"))
@@ -1469,8 +2604,34 @@ void UINodeGraph::DrawNodeContextMenu()
             DeleteSelectedNodes();
         }
 
+        if (node->Kind == EGraphNodeKind::Operator)
+        {
+            TimeGUI::Separator();
+            TimeGUI::TextMuted("Switch Operator");
+            static const char *kOps[] = {"==", "!=", ">", "<", ">=", "<=", "+", "-", "*", "/", "&&", "||"};
+            for (size_t i = 0; i < sizeof(kOps) / sizeof(kOps[0]); ++i)
+            {
+                TEString opStr = kOps[i];
+                if (TimeGUI::MenuItem(opStr, "", node->Operator == opStr))
+                {
+                    PushUndoSnapshot();
+                    node->Operator = opStr;
+                    node->Title = opStr;
+                    node->SymbolName = opStr;
+                    const bool isBoolOut = (opStr == "==" || opStr == "!=" || opStr == ">" || opStr == "<" ||
+                                            opStr == ">=" || opStr == "<=" || opStr == "&&" || opStr == "||");
+                    for (size_t o = 0; o < node->Outputs.Num(); ++o)
+                    {
+                        node->Outputs[o].TypeName = isBoolOut ? "bool" : "float";
+                        node->Outputs[o].Color = GetPinColorForType(node->Outputs[o].TypeName, ENodePinKind::Data);
+                    }
+                    NotifyChanged();
+                }
+            }
+        }
+
         TimeGUI::Separator();
-        TimeGUI::TextDisabled("Header Color Tint");
+        TimeGUI::TextMuted("Header Color Tint");
         struct TintPreset
         {
             const char *Name;
@@ -1516,25 +2677,98 @@ void UINodeGraph::DrawSelectedNodeInspectorPopup()
 
     TimeGUI::Separator();
     TimeGUI::PushID("##SelectedGraphNodeBar");
-    TimeGUI::TextColored(sel->HeaderColor, "%s", sel->Title.c_str());
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::TextColored(sel->HeaderColor, sel->Title);
     if (!sel->Subtitle.IsEmpty())
-    {
-        TimeGUI::SameLine();
-        TimeGUI::TextDisabled("(%s)", sel->Subtitle.c_str());
-    }
+        TimeGUI::TextMuted("(" + sel->Subtitle + ")");
     if (!sel->WarningText.IsEmpty())
-    {
-        TimeGUI::SameLine();
-        TimeGUI::TextColored(TEColor(1.0f, 0.80f, 0.28f, 1.0f), "  ! %s", sel->WarningText.c_str());
-    }
+        TimeGUI::TextColored(TEColor(1.0f, 0.80f, 0.28f, 1.0f), "  ! " + sel->WarningText);
 
     if (sel->IsCommentNote())
     {
-        auto *note = static_cast<NoteGraphNode *>(sel);
-        TimeGUI::SameLine();
-        TimeGUI::SetNextItemWidth(260.0f);
-        if (TimeGUI::InputText("##NoteEdit", note->NoteText))
+        if (TimeGUI::InputText("##NoteEdit", sel->NoteText))
             NotifyChanged();
+    }
+    else if (sel->IsLatent)
+    {
+        TimeGUI::TextColored(TEColor(0.99f, 0.78f, 0.25f, 1.0f), "  [Latent/Async]");
+    }
+    else if (sel->Role == EGraphNodeRole::FunctionEntry)
+    {
+        bool pure = sel->IsPureFunction;
+        if (TimeGUI::Checkbox("Pure##FnPureToggle", &pure))
+        {
+            PushUndoSnapshot();
+            sel->IsPureFunction = pure;
+            SyncFunctionSignature(sel->Id);
+        }
+        bool col = sel->Collapsed;
+        if (TimeGUI::Checkbox("Collapse##FnCollapse", &col))
+            sel->Collapsed = col;
+        if (TimeGUI::Button("+ Param##FnAddParam"))
+        {
+            PushUndoSnapshot();
+            TEString pName = "param" + TEString::FromInt(static_cast<int32>(sel->Outputs.Num()));
+            AddPin(*sel, pName, "float", ENodePinKind::Data, ENodePinDir::Output);
+            SyncFunctionSignature(sel->Id);
+        }
+        if (TimeGUI::Button("+ Return##FnAddRet"))
+        {
+            PushUndoSnapshot();
+            TEString rName = sel->FunctionReturns.IsEmpty()
+                                 ? "ReturnValue"
+                                 : ("Return" + TEString::FromInt(static_cast<int32>(sel->FunctionReturns.Num())));
+            sel->FunctionReturns.Add(GraphLocalVar{rName, "float", "0"});
+            SyncFunctionSignature(sel->Id);
+        }
+    }
+    TimeGUI::EndRow();
+
+    if (sel->Role == EGraphNodeRole::FunctionEntry)
+    {
+        static const TEArray<TEString> kSigTypes = {"float", "int", "bool", "string", "vec2"};
+        TEString oldName = sel->SymbolName;
+        TEString editName = sel->SymbolName;
+        if (TimeGUI::InputText("Name##FnNameEdit", editName))
+        {
+            TEString trimmed = editName.Trim();
+            if (!trimmed.IsEmpty() && trimmed != oldName && !FindFunctionEntry(trimmed))
+            {
+                PushUndoSnapshot();
+                sel->SymbolName = trimmed;
+                sel->LayoutKey = "fn:" + trimmed;
+                SyncFunctionSignature(sel->Id, oldName);
+            }
+        }
+        for (int32 r = 0; r < static_cast<int32>(sel->FunctionReturns.Num()); ++r)
+        {
+            auto &rv = sel->FunctionReturns[static_cast<size_t>(r)];
+            TimeGUI::PushID(9000 + r);
+            TimeGUI::BeginRow(4.0f);
+            TimeGUI::TextMuted("Out:");
+            if (TimeGUI::InputText("##RetName", rv.Name, UIDimension::Px(110.0f)))
+                SyncFunctionSignature(sel->Id);
+            int32 tIdx = 0;
+            for (size_t k = 0; k < kSigTypes.Num(); ++k)
+                if (kSigTypes[k] == rv.TypeName)
+                    tIdx = static_cast<int32>(k);
+            if (TimeGUI::Combo("##RetType", &tIdx, kSigTypes, UIDimension::Px(80.0f)))
+            {
+                rv.TypeName = kSigTypes[static_cast<size_t>(tIdx)];
+                SyncFunctionSignature(sel->Id);
+            }
+            if (TimeGUI::Button("x##DelRet"))
+            {
+                PushUndoSnapshot();
+                sel->FunctionReturns.RemoveAt(static_cast<size_t>(r));
+                SyncFunctionSignature(sel->Id);
+                TimeGUI::EndRow();
+                TimeGUI::PopID();
+                break;
+            }
+            TimeGUI::EndRow();
+            TimeGUI::PopID();
+        }
     }
     TimeGUI::PopID();
 }
@@ -1544,7 +2778,7 @@ void UINodeGraph::DrawSelf()
     TimeGUI::PushID(m_ID);
     DrawToolbar();
 
-    TEVector2 avail = TimeGUI::GetContentRegionAvail();
+    TEVector2 avail = TimeGUI::GetAvailableRegion();
     float barReserve = m_SelectedNodeId != 0 ? 30.0f : 0.0f;
     TEVector2 canvasSize(avail.x > 64.0f ? avail.x : 64.0f,
                          (avail.y - barReserve) > 64.0f ? (avail.y - barReserve) : 64.0f);
@@ -1589,13 +2823,14 @@ void UINodeGraph::DrawSelf()
         }
     }
 
-    TEVector2 origin = TimeGUI::GetCursorScreenPos();
     TimeGUI::InvisibleButton("##GraphCanvas", canvasSize);
+    const TEVector4 canvasRect = TimeGUI::GetItemRect();
+    const TEVector2 origin(canvasRect.x, canvasRect.y);
     const bool canvasHovered = TimeGUI::IsItemHovered();
-    const bool canvasFocused = TimeGUI::IsItemFocused() || canvasHovered;
+    const bool canvasFocused = canvasHovered;
 
-    TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    dl.PushClipRect(origin, TEVector2(origin.x + canvasSize.x, origin.y + canvasSize.y), true);
+    TimeGUIDrawList dl = TimeGUI::GetDrawList();
+    dl.PushClipRect(origin, TEVector2(origin.x + canvasSize.x, origin.y + canvasSize.y));
 
     DrawGrid(dl, origin, canvasSize);
 
@@ -1604,7 +2839,7 @@ void UINodeGraph::DrawSelf()
         TEString hint = "Right-click to add nodes or switch to Code View";
         TEVector2 hSz = TimeGUI::CalcTextSize(hint);
         dl.AddText(TEVector2(origin.x + (canvasSize.x - hSz.x) * 0.5f, origin.y + (canvasSize.y - hSz.y) * 0.5f),
-                   TIMEGUI_COL32(125, 138, 158, 210), hint);
+                   hint, TEColor(125.0f / 255.0f, 138.0f / 255.0f, 158.0f / 255.0f, 210.0f / 255.0f));
     }
 
     auto IsConnFn = [this](uint64 pinId) { return IsPinConnected(pinId); };
@@ -1622,7 +2857,7 @@ void UINodeGraph::DrawSelf()
     // Pass 3: Foreground nodes (draws pins & caches pin + inline widget rects)
     for (size_t i = 0; i < m_Nodes.Num(); ++i)
     {
-        if (m_Nodes[i] && !m_Nodes[i]->IsCommentNote())
+        if (m_Nodes[i] && !m_Nodes[i]->IsCommentNote() && !IsNodeHiddenByCollapse(m_Nodes[i]->Id))
             m_Nodes[i]->Draw(dl, origin, m_Pan, m_Zoom, m_Nodes[i]->Id == m_HoveredNodeId, m_TextureResolver, IsConnFn);
     }
 
@@ -1631,39 +2866,43 @@ void UINodeGraph::DrawSelf()
     {
         TEVector2 rMin(Min(m_MarqueeStart.x, m_MarqueeEnd.x), Min(m_MarqueeStart.y, m_MarqueeEnd.y));
         TEVector2 rMax(Max(m_MarqueeStart.x, m_MarqueeEnd.x), Max(m_MarqueeStart.y, m_MarqueeEnd.y));
-        dl.AddRectFilled(rMin, rMax, TIMEGUI_COL32(56, 152, 240, 42), 2.0f);
-        dl.AddRect(rMin, rMax, TIMEGUI_COL32(72, 184, 255, 220), 2.0f, 0, 1.5f);
+        dl.AddRectFilled(rMin, rMax, TEColor(56.0f / 255.0f, 152.0f / 255.0f, 240.0f / 255.0f, 42.0f / 255.0f), 2.0f);
+        dl.AddRect(rMin, rMax, TEColor(72.0f / 255.0f, 184.0f / 255.0f, 1.0f, 220.0f / 255.0f), 2.0f, 1.5f);
     }
 
     // Pass 5: Live interactive in-node value boxes & checkboxes (UE5 parity)
     const bool inlineWidgetUsed = DrawInlinePinWidgets(origin, canvasSize);
 
     // Interaction
-    auto &io = TimeGUI::GetIO();
     const TEVector2 mouse = TimeGUI::GetMousePos();
+    const TEVector2 mouseDelta = TimeGUI::GetMouseDelta();
+    const float mouseWheel = TimeGUI::GetMouseWheel();
+    const bool keyAlt = Input::IsKeyPressed(Key::LeftAlt) || Input::IsKeyPressed(Key::RightAlt);
+    const bool keyShift = Input::IsKeyPressed(Key::LeftShift) || Input::IsKeyPressed(Key::RightShift);
+    const bool keyCtrl = Input::IsKeyPressed(Key::LeftControl) || Input::IsKeyPressed(Key::RightControl);
     const bool mouseInCanvas = (mouse.x >= origin.x && mouse.x <= origin.x + canvasSize.x && mouse.y >= origin.y &&
                                 mouse.y <= origin.y + canvasSize.y);
 
-    if (canvasHovered && !inlineWidgetUsed && Abs(io.MouseWheel) > 0.001f)
+    if (canvasHovered && !inlineWidgetUsed && Abs(mouseWheel) > 0.001f)
     {
         TEVector2 before = ScreenToWorld(mouse, origin);
-        SetZoom(m_Zoom + io.MouseWheel * 0.1f);
+        SetZoom(m_Zoom + mouseWheel * 0.1f);
         TEVector2 after = ScreenToWorld(mouse, origin);
         m_Pan.x += (after.x - before.x);
         m_Pan.y += (after.y - before.y);
     }
 
     // Panning (middle mouse or Alt + left mouse when not clicking a pin)
-    if (mouseInCanvas && TimeGUI::IsMouseClicked(TimeGUIMouseButton_Middle))
+    if (mouseInCanvas && TimeGUI::IsMouseClicked(2))
     {
         m_IsPanning = true;
     }
     if (m_IsPanning)
     {
-        if (TimeGUI::IsMouseDown(TimeGUIMouseButton_Middle))
+        if (TimeGUI::IsMouseDown(2))
         {
-            m_Pan.x += io.MouseDelta.x / m_Zoom;
-            m_Pan.y += io.MouseDelta.y / m_Zoom;
+            m_Pan.x += mouseDelta.x / m_Zoom;
+            m_Pan.y += mouseDelta.y / m_Zoom;
         }
         else
         {
@@ -1686,6 +2925,8 @@ void UINodeGraph::DrawSelf()
                 if (!n)
                     continue;
                 if ((pass == 0 && n->IsCommentNote()) || (pass == 1 && !n->IsCommentNote()))
+                    continue;
+                if (IsNodeHiddenByCollapse(n->Id))
                     continue;
                 TEVector2 sMin = WorldToScreen(n->Position, origin);
                 TEVector2 sz = n->MeasureSize(m_Zoom);
@@ -1714,7 +2955,7 @@ void UINodeGraph::DrawSelf()
     if (hoveredNode)
         m_HoveredNodeId = hoveredNode->Id;
 
-    // Hover pin tooltip (shows full type, default, and Alt+Click hint)
+    // Hover pin or latent badge tooltip (shows full type, default, and Alt+Click hint)
     if (mouseInCanvas && !inlineWidgetUsed && !m_IsLinking && m_DraggingNodeId == 0)
     {
         uint64 hNodeId = 0, hPinId = 0;
@@ -1725,18 +2966,25 @@ void UINodeGraph::DrawSelf()
             if (const GraphPin *hp = FindPin(hNodeId, hPinId))
             {
                 TimeGUI::BeginTooltip();
-                TimeGUI::Text("%s (%s)", hp->Name.c_str(), hp->TypeName.c_str());
+                TimeGUI::Text(hp->Name + " (" + hp->TypeName + ")");
                 if (!hp->InlineDefaultValue.IsEmpty() && !IsPinConnected(hp->Id))
-                    TimeGUI::TextDisabled("Default: %s", hp->InlineDefaultValue.c_str());
+                    TimeGUI::TextMuted("Default: " + hp->InlineDefaultValue);
                 if (IsPinConnected(hp->Id))
-                    TimeGUI::TextDisabled("Alt + Left-Click to break link(s)");
+                    TimeGUI::TextMuted("Alt + Left-Click to break link(s)");
                 TimeGUI::EndTooltip();
             }
+        }
+        else if (hoveredNode && hoveredNode->IsLatent && hitHeader)
+        {
+            TimeGUI::BeginTooltip();
+            TimeGUI::TextColored(TEColor(0.99f, 0.78f, 0.25f, 1.0f), "Latent / Async");
+            TimeGUI::TextMuted("May suspend or run across multiple frames.");
+            TimeGUI::EndTooltip();
         }
     }
 
     // Left click: Alt+Click pin break, pin linking, double-click note edit, expand, resize, select/group-drag, marquee
-    if (mouseInCanvas && !inlineWidgetUsed && TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left))
+    if (mouseInCanvas && !inlineWidgetUsed && TimeGUI::IsMouseClicked(0))
     {
         m_EditingNoteId = 0;
 
@@ -1745,7 +2993,7 @@ void UINodeGraph::DrawSelf()
         ENodePinKind pKind = ENodePinKind::Exec;
         if (HitTestPin(mouse, pNodeId, pPinId, pDir, pKind))
         {
-            if (io.KeyAlt)
+            if (keyAlt)
             {
                 PushUndoSnapshot();
                 BreakLinksForPin(pNodeId, pPinId);
@@ -1761,13 +3009,18 @@ void UINodeGraph::DrawSelf()
         }
         else if (hoveredNode)
         {
-            if (hoveredNode->IsCommentNote() && hitHeader && TimeGUI::IsMouseDoubleClicked(TimeGUIMouseButton_Left))
+            if (hoveredNode->IsCommentNote() && hitHeader && TimeGUI::IsMouseDoubleClicked(0))
             {
                 m_EditingNoteId = hoveredNode->Id;
             }
+            else if ((hoveredNode->Role == EGraphNodeRole::Call || hoveredNode->Role == EGraphNodeRole::PureCall) &&
+                     TimeGUI::IsMouseDoubleClicked(0) && FindFunctionEntry(hoveredNode->SymbolName) != nullptr)
+            {
+                FocusNode(FindFunctionEntry(hoveredNode->SymbolName)->Id);
+            }
             else
             {
-                if (io.KeyShift || io.KeyCtrl)
+                if (keyShift || keyCtrl)
                 {
                     hoveredNode->Selected = !hoveredNode->Selected;
                 }
@@ -1780,6 +3033,13 @@ void UINodeGraph::DrawSelf()
                 m_SelectedNodeId = hoveredNode->Selected ? hoveredNode->Id : 0;
                 if (OnNodeSelected)
                     OnNodeSelected(m_SelectedNodeId);
+                uint64 activeFunc = FindOwningFunctionNodeId(m_SelectedNodeId);
+                if (activeFunc != m_LastActiveFuncId)
+                {
+                    m_LastActiveFuncId = activeFunc;
+                    if (OnActiveFunctionChanged)
+                        OnActiveFunctionChanged(activeFunc);
+                }
 
                 if (hitExpand)
                 {
@@ -1809,7 +3069,7 @@ void UINodeGraph::DrawSelf()
         }
         else
         {
-            if (!io.KeyShift && !io.KeyCtrl)
+            if (!keyShift && !keyCtrl)
             {
                 for (size_t i = 0; i < m_Nodes.Num(); ++i)
                     if (m_Nodes[i])
@@ -1825,7 +3085,7 @@ void UINodeGraph::DrawSelf()
     // Marquee selection drag
     if (m_IsMarqueeSelecting)
     {
-        if (TimeGUI::IsMouseDown(TimeGUIMouseButton_Left))
+        if (TimeGUI::IsMouseDown(0))
         {
             m_MarqueeEnd = mouse;
             TEVector2 rMin(Min(m_MarqueeStart.x, m_MarqueeEnd.x), Min(m_MarqueeStart.y, m_MarqueeEnd.y));
@@ -1852,7 +3112,7 @@ void UINodeGraph::DrawSelf()
     // Group node drag (with optional 16px grid snap; Shift temporarily bypasses)
     if (m_DraggingNodeId != 0)
     {
-        if (TimeGUI::IsMouseDown(TimeGUIMouseButton_Left))
+        if (TimeGUI::IsMouseDown(0))
         {
             TEVector2 delta((mouse.x - m_DragStartMouse.x) / m_Zoom, (mouse.y - m_DragStartMouse.y) / m_Zoom);
             if (!m_UndoPushedForDrag && (Abs(delta.x) > 1.0f || Abs(delta.y) > 1.0f))
@@ -1860,7 +3120,7 @@ void UINodeGraph::DrawSelf()
                 PushUndoSnapshot();
                 m_UndoPushedForDrag = true;
             }
-            const bool doSnap = m_SnapToGrid && !io.KeyShift;
+            const bool doSnap = m_SnapToGrid && !keyShift;
             for (size_t i = 0; i < m_Nodes.Num(); ++i)
             {
                 if (!m_Nodes[i])
@@ -1889,7 +3149,7 @@ void UINodeGraph::DrawSelf()
 
     if (m_ResizingNoteId != 0)
     {
-        if (TimeGUI::IsMouseDown(TimeGUIMouseButton_Left))
+        if (TimeGUI::IsMouseDown(0))
         {
             if (GraphNode *rn = FindNode(m_ResizingNoteId))
             {
@@ -1912,7 +3172,7 @@ void UINodeGraph::DrawSelf()
     }
 
     // Wire release: connect to pin, OR drop on empty canvas to open compatible Add Node palette!
-    if (m_IsLinking && TimeGUI::IsMouseReleased(TimeGUIMouseButton_Left))
+    if (m_IsLinking && TimeGUI::IsMouseReleased(0))
     {
         uint64 endNodeId = 0, endPinId = 0;
         ENodePinDir endDir = ENodePinDir::Input;
@@ -1960,7 +3220,7 @@ void UINodeGraph::DrawSelf()
     }
 
     // Right click: Node context menu (on node) or searchable Add Node palette (on empty canvas)
-    if (mouseInCanvas && !inlineWidgetUsed && TimeGUI::IsMouseClicked(TimeGUIMouseButton_Right))
+    if (mouseInCanvas && !inlineWidgetUsed && TimeGUI::IsMouseClicked(1))
     {
         if (hoveredNode)
         {
@@ -1983,34 +3243,34 @@ void UINodeGraph::DrawSelf()
         }
     }
 
-    // Keyboard shortcuts (guarded by !io.WantTextInput)
-    if (canvasFocused && !io.WantTextInput && m_EditingNoteId == 0)
+    // Keyboard shortcuts (guarded by !WantTextInput)
+    if (canvasFocused && !TimeGUI::WantTextInput() && m_EditingNoteId == 0)
     {
-        if (TimeGUI::IsKeyPressed(TimeGUIKey_Delete))
+        if (Input::IsKeyPressed(Key::Delete))
         {
             DeleteSelectedNodes();
         }
-        else if (io.KeyCtrl && TimeGUI::IsKeyPressed(TimeGUIKey_Z))
+        else if (keyCtrl && Input::IsKeyPressed(Key::Z))
         {
             Undo();
         }
-        else if (io.KeyCtrl && TimeGUI::IsKeyPressed(TimeGUIKey_Y))
+        else if (keyCtrl && Input::IsKeyPressed(Key::Y))
         {
             Redo();
         }
-        else if (io.KeyCtrl && TimeGUI::IsKeyPressed(TimeGUIKey_D))
+        else if (keyCtrl && Input::IsKeyPressed(Key::D))
         {
             DuplicateSelectedNodes();
         }
-        else if (io.KeyCtrl && TimeGUI::IsKeyPressed(TimeGUIKey_C))
+        else if (keyCtrl && Input::IsKeyPressed(Key::C))
         {
             CopySelectedNodes();
         }
-        else if (io.KeyCtrl && TimeGUI::IsKeyPressed(TimeGUIKey_V))
+        else if (keyCtrl && Input::IsKeyPressed(Key::V))
         {
             PasteCopiedNodes();
         }
-        else if (TimeGUI::IsKeyPressed(TimeGUIKey_F) || TimeGUI::IsKeyPressed(TimeGUIKey_Home))
+        else if (Input::IsKeyPressed(Key::F) || Input::IsKeyPressed(Key::Home))
         {
             ZoomToFit();
         }
@@ -2019,6 +3279,7 @@ void UINodeGraph::DrawSelf()
     dl.PopClipRect();
 
     DrawPalettePopup();
+    DrawNewFunctionPopup();
     DrawNodeContextMenu();
     DrawSelectedNodeInspectorPopup();
     TimeGUI::PopID();

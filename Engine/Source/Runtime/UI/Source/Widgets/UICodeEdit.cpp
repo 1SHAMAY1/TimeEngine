@@ -1,22 +1,65 @@
 #include "PreRequisites.h"
 #include "Widgets/UICodeEdit.hpp"
+#include "Input.hpp"
+#include "KeyCodes.hpp"
 #include "ShortcutManager.hpp"
 #include "TimeGUI.hpp"
+#include "TimeGUIScopes.hpp"
 
-namespace
-{
-TEMap<int, UICodeEdit::SyntaxHighlighterFn> &GetDefaultHighlighters()
+static TEMap<int, UICodeEdit::SyntaxHighlighterFn> &GetDefaultHighlighters()
 {
     static TEMap<int, UICodeEdit::SyntaxHighlighterFn> s_Highlighters;
     return s_Highlighters;
 }
 
-TEMap<int, UICodeEdit::CompletionProviderFn> &GetDefaultCompletionProviders()
+static TEMap<int, UICodeEdit::CompletionProviderFn> &GetDefaultCompletionProviders()
 {
     static TEMap<int, UICodeEdit::CompletionProviderFn> s_Providers;
     return s_Providers;
 }
-} // namespace
+
+static TEString s_CodeEditClipboard;
+static UICodeEdit *s_FocusedCodeEditor = nullptr;
+
+static TEColor UnpackColorU32(uint32 col)
+{
+    const float r = TECast<float>(col & 0xFFu) / 255.0f;
+    const float g = TECast<float>((col >> 8) & 0xFFu) / 255.0f;
+    const float b = TECast<float>((col >> 16) & 0xFFu) / 255.0f;
+    const float a = TECast<float>((col >> 24) & 0xFFu) / 255.0f;
+    return TEColor(r, g, b, a);
+}
+
+static TEString ExpandCodeTabs(const TEString &text)
+{
+    if (text.Find("\t") == TEString::npos)
+        return text;
+    TEString out;
+    for (size_t i = 0; i < text.Length(); ++i)
+    {
+        if (text[i] == '\t')
+            out += "    ";
+        else
+            out.Append(text[i]);
+    }
+    return out;
+}
+
+static float MeasureCodeTextWidth(const TEString &text)
+{
+    if (text.IsEmpty())
+        return 0.0f;
+    const TEString expanded = ExpandCodeTabs(text);
+    const TEVector2 sz = TimeGUI::CalcTextSize(expanded, 13.0f);
+    if (sz.x > 0.0f)
+        return sz.x;
+    return TECast<float>(expanded.Length()) * 7.5f;
+}
+
+static bool IsCodeWordChar(char c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+}
 
 static TEString ResolveSnippetPlaceholders(TEString toInsert)
 {
@@ -38,7 +81,7 @@ static TEString ResolveSnippetPlaceholders(TEString toInsert)
 }
 
 UICodeEdit::UICodeEdit(const TEString &id)
-    : UIWidget(id), m_SearchBar("Find in script (fuzzy matching)...", "##CodeEditSearch")
+    : m_ID(id), m_SearchBar("Find in script (fuzzy matching)...", "##CodeEditSearch")
 {
     m_SearchBar.OnQueryChanged = [this](const TEString &query) { HandleSearchQuery(query); };
     m_SearchBar.OnSearchSubmitted = [this](const TEString &query) { HandleSearchQuery(query); };
@@ -53,10 +96,52 @@ UICodeEdit::UICodeEdit(const TEString &id)
 
 UICodeEdit::~UICodeEdit()
 {
+    if (s_FocusedCodeEditor == this)
+        s_FocusedCodeEditor = nullptr;
+    if (m_FocusWidgetId != 0u && TimeGUI::GetKeyboardFocusWidget() == m_FocusWidgetId)
+        TimeGUI::SetKeyboardFocusWidget(0u);
     if (!m_ListenerName.empty())
     {
         ShortcutManager::RemoveListener(m_ListenerName);
     }
+}
+
+void UICodeEdit::SetFocused(bool focused)
+{
+    m_IsFocused = focused;
+    if (m_FocusWidgetId == 0u)
+        m_FocusWidgetId = TimeGUI::GetID("##UICodeEditFocus_" + m_ID);
+    if (focused)
+    {
+        s_FocusedCodeEditor = this;
+        TimeGUI::SetKeyboardFocusWidget(m_FocusWidgetId);
+        m_BlinkTimer = 0.0f;
+    }
+    else
+    {
+        if (s_FocusedCodeEditor == this)
+            s_FocusedCodeEditor = nullptr;
+        if (TimeGUI::GetKeyboardFocusWidget() == m_FocusWidgetId)
+            TimeGUI::SetKeyboardFocusWidget(0u);
+    }
+}
+
+bool UICodeEdit::HasFocusedEditor()
+{
+    return s_FocusedCodeEditor != nullptr && s_FocusedCodeEditor->IsFocused();
+}
+
+bool UICodeEdit::DispatchFocusedShortcut(const TEString &shortcutId)
+{
+    if (!s_FocusedCodeEditor || !s_FocusedCodeEditor->IsFocused())
+        return false;
+    return s_FocusedCodeEditor->OnShortcut(shortcutId);
+}
+
+void UICodeEdit::SetScroll(float x, float y)
+{
+    m_ScrollX = x > 0.0f ? x : 0.0f;
+    m_ScrollY = y > 0.0f ? y : 0.0f;
 }
 
 bool UICodeEdit::OnShortcut(const TEString &shortcutId)
@@ -64,32 +149,32 @@ bool UICodeEdit::OnShortcut(const TEString &shortcutId)
     if (!m_IsFocused)
         return false;
 
-    if (shortcutId == "Editor_SelectAll")
+    if (shortcutId == "Editor_SelectAll" || shortcutId == "Edit_SelectAll" || shortcutId == "SelectAll")
     {
         SelectAll();
         return true;
     }
-    if (shortcutId == "Editor_Copy")
+    if (shortcutId == "Editor_Copy" || shortcutId == "Edit_Copy" || shortcutId == "Copy")
     {
         Copy();
         return true;
     }
-    if (shortcutId == "Editor_Paste")
+    if (shortcutId == "Editor_Paste" || shortcutId == "Edit_Paste" || shortcutId == "Paste")
     {
         Paste();
         return true;
     }
-    if (shortcutId == "Editor_Cut")
+    if (shortcutId == "Editor_Cut" || shortcutId == "Edit_Cut" || shortcutId == "Cut")
     {
         Cut();
         return true;
     }
-    if (shortcutId == "Editor_Undo")
+    if (shortcutId == "Editor_Undo" || shortcutId == "Edit_Undo" || shortcutId == "Undo")
     {
         Undo();
         return true;
     }
-    if (shortcutId == "Editor_Redo")
+    if (shortcutId == "Editor_Redo" || shortcutId == "Edit_Redo" || shortcutId == "Redo")
     {
         Redo();
         return true;
@@ -253,6 +338,44 @@ void UICodeEdit::SetCursor(int line, int col)
     ClampCursor();
 }
 
+void UICodeEdit::JumpToLine(int oneBasedLine, int oneBasedCol)
+{
+    const int targetLine = oneBasedLine > 0 ? (oneBasedLine - 1) : 0;
+    const int targetCol = oneBasedCol > 0 ? (oneBasedCol - 1) : 0;
+    SetCursor(targetLine, targetCol);
+    ClearSelection();
+    SetFocused(true);
+    const float lineHeight = 18.0f;
+    const int scrollLine = m_Cursor.Line > 2 ? (m_Cursor.Line - 2) : 0;
+    m_ScrollY = TECast<float>(scrollLine) * lineHeight;
+    EnsureCursorVisible();
+}
+
+void UICodeEdit::EnsureCursorVisible()
+{
+    ClampCursor();
+    const float lineHeight = 18.0f;
+    const float gutterWidth = 58.0f;
+    const float visW = Max(60.0f, m_LastViewportW - gutterWidth - 28.0f);
+    const float visH = Max(36.0f, m_LastViewportH - 24.0f);
+
+    const TEString &line = m_Lines[m_Cursor.Line];
+    const size_t clampedCol =
+        (m_Cursor.Col > 0 && static_cast<size_t>(m_Cursor.Col) <= line.Length()) ? static_cast<size_t>(m_Cursor.Col) : 0u;
+    const float caretX = (clampedCol > 0u) ? MeasureCodeTextWidth(line.Substr(0, clampedCol)) : 0.0f;
+    const float caretTopY = TECast<float>(m_Cursor.Line) * lineHeight;
+
+    if (caretX < m_ScrollX + 16.0f)
+        m_ScrollX = Max(0.0f, caretX - 16.0f);
+    else if (caretX > m_ScrollX + visW - 24.0f)
+        m_ScrollX = caretX - visW + 24.0f;
+
+    if (caretTopY < m_ScrollY)
+        m_ScrollY = Max(0.0f, caretTopY);
+    else if (caretTopY + lineHeight > m_ScrollY + visH)
+        m_ScrollY = caretTopY + lineHeight - visH;
+}
+
 void UICodeEdit::ClampCursor()
 {
     if (m_Lines.IsEmpty())
@@ -328,7 +451,26 @@ void UICodeEdit::SyncFullTextFromLines()
     }
 }
 
-void UICodeEdit::InvalidateHighlightCache() { m_TokenCacheDirty = true; }
+void UICodeEdit::InvalidateHighlightCache()
+{
+    m_TokenCacheDirty = true;
+    m_MaxLineWidthDirty = true;
+}
+
+void UICodeEdit::UpdateMaxLineWidthIfNeeded() const
+{
+    if (!m_MaxLineWidthDirty)
+        return;
+    float maxW = 0.0f;
+    for (size_t i = 0; i < m_Lines.Num(); ++i)
+    {
+        const float w = MeasureCodeTextWidth(m_Lines[i]);
+        if (w > maxW)
+            maxW = w;
+    }
+    m_CachedMaxLineWidth = maxW;
+    m_MaxLineWidthDirty = false;
+}
 
 void UICodeEdit::RebuildHighlightCacheIfNeeded() const
 {
@@ -582,7 +724,7 @@ void UICodeEdit::Copy()
         selectedText += "\n" + m_Lines[end.Line].Substr(0, end.Col);
     }
 
-    TimeGUI::SetClipboardText(selectedText);
+    s_CodeEditClipboard = selectedText;
 }
 
 void UICodeEdit::Cut()
@@ -596,10 +738,9 @@ void UICodeEdit::Cut()
 
 void UICodeEdit::Paste()
 {
-    TEString clip = TimeGUI::GetClipboardText();
-    if (!clip.IsEmpty())
+    if (!s_CodeEditClipboard.IsEmpty())
     {
-        InsertTextAtCursor(clip);
+        InsertTextAtCursor(s_CodeEditClipboard);
     }
 }
 
@@ -659,50 +800,56 @@ void UICodeEdit::Redo()
 
 void UICodeEdit::HandleKeyboardInput()
 {
-    auto &io = TimeGUI::GetIO();
-    bool ctrl = io.KeyCtrl;
-    bool shift = io.KeyShift;
+    if (!TimeGUI::IsCurrentWindowInputAllowed())
+        return;
 
-    // Shortcuts
-    if (ctrl && TimeGUI::IsKeyPressed(TimeGUIKey_A))
+    const bool ctrl = Input::IsKeyPressed(Key::LeftControl) || Input::IsKeyPressed(Key::RightControl);
+    const bool shift = Input::IsKeyPressed(Key::LeftShift) || Input::IsKeyPressed(Key::RightShift);
+
+    // Shortcuts (edge/repeat gated via TimeGUI per-frame key queue)
+    if (ctrl && TimeGUI::WasKeyPressedThisFrame(Key::A))
     {
         SelectAll();
         return;
     }
-    if (ctrl && TimeGUI::IsKeyPressed(TimeGUIKey_C))
+    if (ctrl && TimeGUI::WasKeyPressedThisFrame(Key::C))
     {
         Copy();
         return;
     }
-    if (ctrl && TimeGUI::IsKeyPressed(TimeGUIKey_V))
+    if (ctrl && TimeGUI::WasKeyPressedThisFrame(Key::V))
     {
         Paste();
+        EnsureCursorVisible();
         return;
     }
-    if (ctrl && TimeGUI::IsKeyPressed(TimeGUIKey_X))
+    if (ctrl && TimeGUI::WasKeyPressedThisFrame(Key::X))
     {
         Cut();
+        EnsureCursorVisible();
         return;
     }
-    if (ctrl && TimeGUI::IsKeyPressed(TimeGUIKey_Z))
+    if (ctrl && TimeGUI::WasKeyPressedThisFrame(Key::Z))
     {
         if (shift)
             Redo();
         else
             Undo();
+        EnsureCursorVisible();
         return;
     }
-    if (ctrl && TimeGUI::IsKeyPressed(TimeGUIKey_Y))
+    if (ctrl && TimeGUI::WasKeyPressedThisFrame(Key::Y))
     {
         Redo();
+        EnsureCursorVisible();
         return;
     }
-    if (ctrl && TimeGUI::IsKeyPressed(TimeGUIKey_F))
+    if (ctrl && TimeGUI::WasKeyPressedThisFrame(Key::F))
     {
         ToggleSearchBar();
         return;
     }
-    if (ctrl && TimeGUI::IsKeyPressed(TimeGUIKey_Space))
+    if (ctrl && TimeGUI::WasKeyPressedThisFrame(Key::Space))
     {
         UpdateAutoCompletePrefix(true);
         return;
@@ -711,18 +858,18 @@ void UICodeEdit::HandleKeyboardInput()
     // Autocomplete Navigation Keys (takes priority over normal caret movement)
     if (m_ShowAutoComplete)
     {
-        if (TimeGUI::IsKeyPressed(TimeGUIKey_UpArrow))
+        if (TimeGUI::WasKeyPressedThisFrame(Key::Up))
         {
             if (m_AutoCompleteSelectedIndex > 0)
                 m_AutoCompleteSelectedIndex--;
             return;
         }
-        if (TimeGUI::IsKeyPressed(TimeGUIKey_DownArrow))
+        if (TimeGUI::WasKeyPressedThisFrame(Key::Down))
         {
             m_AutoCompleteSelectedIndex++;
             return;
         }
-        if (TimeGUI::IsKeyPressed(TimeGUIKey_Escape))
+        if (TimeGUI::WasKeyPressedThisFrame(Key::Escape))
         {
             m_ShowAutoComplete = false;
             return;
@@ -744,13 +891,31 @@ void UICodeEdit::HandleKeyboardInput()
         {
             ClearSelection();
         }
+        m_BlinkTimer = 0.0f;
+        EnsureCursorVisible();
     };
 
     TextCursorPos prevPos = m_Cursor;
 
-    if (TimeGUI::IsKeyPressed(TimeGUIKey_LeftArrow))
+    if (TimeGUI::WasKeyPressedThisFrame(Key::Left))
     {
-        if (m_Cursor.Col > 0)
+        if (ctrl)
+        {
+            if (m_Cursor.Col == 0 && m_Cursor.Line > 0)
+            {
+                m_Cursor.Line--;
+                m_Cursor.Col = (int)m_Lines[m_Cursor.Line].Length();
+            }
+            else
+            {
+                const TEString &line = m_Lines[m_Cursor.Line];
+                while (m_Cursor.Col > 0 && !IsCodeWordChar(line[m_Cursor.Col - 1]))
+                    m_Cursor.Col--;
+                while (m_Cursor.Col > 0 && IsCodeWordChar(line[m_Cursor.Col - 1]))
+                    m_Cursor.Col--;
+            }
+        }
+        else if (m_Cursor.Col > 0)
         {
             m_Cursor.Col--;
         }
@@ -762,10 +927,26 @@ void UICodeEdit::HandleKeyboardInput()
         updateSelection(prevPos);
         return;
     }
-    if (TimeGUI::IsKeyPressed(TimeGUIKey_RightArrow))
+    if (TimeGUI::WasKeyPressedThisFrame(Key::Right))
     {
         int lineLen = (int)m_Lines[m_Cursor.Line].Length();
-        if (m_Cursor.Col < lineLen)
+        if (ctrl)
+        {
+            if (m_Cursor.Col >= lineLen && m_Cursor.Line + 1 < (int)m_Lines.Num())
+            {
+                m_Cursor.Line++;
+                m_Cursor.Col = 0;
+            }
+            else
+            {
+                const TEString &line = m_Lines[m_Cursor.Line];
+                while (m_Cursor.Col < lineLen && !IsCodeWordChar(line[m_Cursor.Col]))
+                    m_Cursor.Col++;
+                while (m_Cursor.Col < lineLen && IsCodeWordChar(line[m_Cursor.Col]))
+                    m_Cursor.Col++;
+            }
+        }
+        else if (m_Cursor.Col < lineLen)
         {
             m_Cursor.Col++;
         }
@@ -777,7 +958,7 @@ void UICodeEdit::HandleKeyboardInput()
         updateSelection(prevPos);
         return;
     }
-    if (TimeGUI::IsKeyPressed(TimeGUIKey_UpArrow))
+    if (TimeGUI::WasKeyPressedThisFrame(Key::Up))
     {
         if (m_Cursor.Line > 0)
         {
@@ -787,7 +968,7 @@ void UICodeEdit::HandleKeyboardInput()
         updateSelection(prevPos);
         return;
     }
-    if (TimeGUI::IsKeyPressed(TimeGUIKey_DownArrow))
+    if (TimeGUI::WasKeyPressedThisFrame(Key::Down))
     {
         if (m_Cursor.Line + 1 < (int)m_Lines.Num())
         {
@@ -797,20 +978,49 @@ void UICodeEdit::HandleKeyboardInput()
         updateSelection(prevPos);
         return;
     }
-    if (TimeGUI::IsKeyPressed(TimeGUIKey_Home))
+    if (TimeGUI::WasKeyPressedThisFrame(Key::PageUp))
     {
-        m_Cursor.Col = 0;
+        const int pageLines = Max(1, TECast<int>(m_LastViewportH / 18.0f) - 2);
+        m_Cursor.Line = Max(0, m_Cursor.Line - pageLines);
+        ClampCursor();
         updateSelection(prevPos);
         return;
     }
-    if (TimeGUI::IsKeyPressed(TimeGUIKey_End))
+    if (TimeGUI::WasKeyPressedThisFrame(Key::PageDown))
     {
-        m_Cursor.Col = (int)m_Lines[m_Cursor.Line].Length();
+        const int pageLines = Max(1, TECast<int>(m_LastViewportH / 18.0f) - 2);
+        m_Cursor.Line = Min((int)m_Lines.Num() - 1, m_Cursor.Line + pageLines);
+        ClampCursor();
+        updateSelection(prevPos);
+        return;
+    }
+    if (TimeGUI::WasKeyPressedThisFrame(Key::Home))
+    {
+        if (ctrl)
+            m_Cursor = {0, 0};
+        else
+            m_Cursor.Col = 0;
+        updateSelection(prevPos);
+        return;
+    }
+    if (TimeGUI::WasKeyPressedThisFrame(Key::End))
+    {
+        if (ctrl)
+        {
+            m_Cursor.Line = (int)m_Lines.Num() - 1;
+            m_Cursor.Col = (int)m_Lines[m_Cursor.Line].Length();
+        }
+        else
+        {
+            m_Cursor.Col = (int)m_Lines[m_Cursor.Line].Length();
+        }
         updateSelection(prevPos);
         return;
     }
 
-    if (TimeGUI::IsKeyPressed(TimeGUIKey_Enter) || (m_ShowAutoComplete && TimeGUI::IsKeyPressed(TimeGUIKey_Tab)))
+    const bool enterPressed =
+        TimeGUI::WasKeyPressedThisFrame(Key::Enter) || TimeGUI::WasKeyPressedThisFrame(Key::KPEnter);
+    if (enterPressed || (m_ShowAutoComplete && TimeGUI::WasKeyPressedThisFrame(Key::Tab)))
     {
         if (m_ShowAutoComplete)
         {
@@ -823,7 +1033,6 @@ void UICodeEdit::HandleKeyboardInput()
                     m_AutoCompleteSelectedIndex = 0;
 
                 const auto &chosen = completions[m_AutoCompleteSelectedIndex];
-                // Replace prefix with chosen insert text
                 int prefixLen = (int)m_CurrentWordPrefix.Length();
                 for (int b = 0; b < prefixLen; ++b)
                 {
@@ -838,6 +1047,8 @@ void UICodeEdit::HandleKeyboardInput()
                 InsertTextAtCursor(ResolveSnippetPlaceholders(toInsert));
                 m_ShowAutoComplete = false;
                 SyncFullTextFromLines();
+                m_BlinkTimer = 0.0f;
+                EnsureCursorVisible();
                 return;
             }
             m_ShowAutoComplete = false;
@@ -869,16 +1080,20 @@ void UICodeEdit::HandleKeyboardInput()
         m_Cursor.Col = (int)indent.Length();
         ClampCursor();
         SyncFullTextFromLines();
+        m_BlinkTimer = 0.0f;
+        EnsureCursorVisible();
         return;
     }
 
-    if (TimeGUI::IsKeyPressed(TimeGUIKey_Tab))
+    if (TimeGUI::WasKeyPressedThisFrame(Key::Tab))
     {
         InsertTextAtCursor("    ");
+        m_BlinkTimer = 0.0f;
+        EnsureCursorVisible();
         return;
     }
 
-    if (TimeGUI::IsKeyPressed(TimeGUIKey_Backspace))
+    if (TimeGUI::WasKeyPressedThisFrame(Key::Backspace))
     {
         PushUndoState();
         if (HasSelection())
@@ -902,10 +1117,12 @@ void UICodeEdit::HandleKeyboardInput()
             SyncFullTextFromLines();
         }
         UpdateAutoCompletePrefix(false);
+        m_BlinkTimer = 0.0f;
+        EnsureCursorVisible();
         return;
     }
 
-    if (TimeGUI::IsKeyPressed(TimeGUIKey_Delete))
+    if (TimeGUI::WasKeyPressedThisFrame(Key::Delete))
     {
         PushUndoState();
         if (HasSelection())
@@ -929,55 +1146,22 @@ void UICodeEdit::HandleKeyboardInput()
             }
         }
         UpdateAutoCompletePrefix(false);
+        m_BlinkTimer = 0.0f;
+        EnsureCursorVisible();
         return;
     }
 
-    // Direct Character Typing
-    auto queue = TimeGUI::GetInputQueueCharacters();
-    if (!queue.IsEmpty())
+    // Real typed characters from OS / GLFW KeyTypedEvent queue
+    if (!ctrl)
     {
-        for (unsigned int c : queue)
+        const TEString typed = TimeGUI::GetTextInputThisFrame();
+        if (!typed.IsEmpty())
         {
-            if (c >= 32 && c != 127)
-            {
-                char ch = (char)c;
-                if (m_Language != ECodeLanguage::Plain && ch == '(')
-                {
-                    InsertTextAtCursor("()");
-                    if (m_Cursor.Col > 0)
-                        m_Cursor.Col--;
-                }
-                else if (m_Language != ECodeLanguage::Plain && ch == '{')
-                {
-                    const TEString &curLine = m_Lines[m_Cursor.Line];
-                    char prevCh =
-                        (m_Cursor.Col > 0 && m_Cursor.Col <= (int)curLine.Length()) ? curLine[m_Cursor.Col - 1] : '\0';
-                    char nextCh = (m_Cursor.Col < (int)curLine.Length()) ? curLine[m_Cursor.Col] : '\0';
-                    if (prevCh != '{' && nextCh != '}')
-                    {
-                        InsertTextAtCursor("{}");
-                        if (m_Cursor.Col > 0)
-                            m_Cursor.Col--;
-                    }
-                    else
-                    {
-                        InsertTextAtCursor("{");
-                    }
-                }
-                else if (m_Language != ECodeLanguage::Plain && ch == '"')
-                {
-                    InsertTextAtCursor("\"\"");
-                    if (m_Cursor.Col > 0)
-                        m_Cursor.Col--;
-                }
-                else
-                {
-                    InsertTextAtCursor(TEString(&ch, 1));
-                }
-            }
+            InsertTextAtCursor(typed);
+            UpdateAutoCompletePrefix(false);
+            m_BlinkTimer = 0.0f;
+            EnsureCursorVisible();
         }
-        TimeGUI::ClearInputQueueCharacters();
-        UpdateAutoCompletePrefix(false);
     }
 }
 
@@ -986,7 +1170,7 @@ static float MeasureLinePrefixX(const TEString &line, int col)
     if (col <= 0 || line.IsEmpty())
         return 0.0f;
     size_t clamped = (size_t)col < line.Length() ? (size_t)col : line.Length();
-    return TimeGUI::CalcTextSize(line.Substr(0, clamped)).x;
+    return MeasureCodeTextWidth(line.Substr(0, clamped));
 }
 
 static int FindColumnAtX(const TEString &line, float relX)
@@ -996,7 +1180,7 @@ static int FindColumnAtX(const TEString &line, float relX)
     float prevW = 0.0f;
     for (size_t c = 1; c <= line.Length(); ++c)
     {
-        float currW = TimeGUI::CalcTextSize(line.Substr(0, c)).x;
+        float currW = MeasureCodeTextWidth(line.Substr(0, c));
         if (relX < (prevW + currW) * 0.5f)
             return (int)(c - 1);
         prevW = currW;
@@ -1004,15 +1188,18 @@ static int FindColumnAtX(const TEString &line, float relX)
     return (int)line.Length();
 }
 
-void UICodeEdit::HandleMouseInput(const TEVector2 &canvasMin, const TEVector2 &textMin, float charWidth,
-                                  float lineHeight, float scrollY)
+void UICodeEdit::HandleMouseInput(const TEVector2 &canvasMin, const TEVector2 &textMin, float gutterScreenX,
+                                  float charWidth, float lineHeight)
 {
-    TEVector2 mousePos = TimeGUI::GetMousePos();
-    float gutterWidth = 58.0f;
-    float breakpointMargin = 18.0f;
+    (void)canvasMin;
+    const bool inputAllowed = TimeGUI::IsCurrentWindowInputAllowed();
+    const TEVector2 mousePos = TimeGUI::GetMousePos();
+    const float gutterWidth = 58.0f;
+    const float breakpointMargin = 18.0f;
+    const bool canvasHovered = inputAllowed && TimeGUI::IsItemHovered();
 
     // Detect hovered gutter line for ghost breakpoint circle
-    if (mousePos.x >= canvasMin.x && mousePos.x <= canvasMin.x + gutterWidth)
+    if (canvasHovered && mousePos.x >= gutterScreenX && mousePos.x <= gutterScreenX + gutterWidth)
     {
         float relY = mousePos.y - textMin.y;
         int hoverLine = (int)(relY / lineHeight) + 1;
@@ -1030,19 +1217,20 @@ void UICodeEdit::HandleMouseInput(const TEVector2 &canvasMin, const TEVector2 &t
         m_HoveredGutterLine = 0;
     }
 
-    if (TimeGUI::IsMouseClicked(0) && !TimeGUI::IsWindowHovered(TimeGUIHoveredFlags_None))
+    if (TimeGUI::IsMouseClicked(0) && !canvasHovered)
     {
-        m_IsFocused = false;
+        if (m_IsFocused)
+            SetFocused(false);
         m_ShowAutoComplete = false;
         return;
     }
 
-    if (TimeGUI::IsMouseClicked(0) && TimeGUI::IsWindowHovered(TimeGUIHoveredFlags_None))
+    if (inputAllowed && TimeGUI::IsMouseClicked(0) && canvasHovered)
     {
-        m_IsFocused = true;
+        SetFocused(true);
 
-        // Check if clicked inside Breakpoint Gutter Margin (0 to 18px)
-        if (mousePos.x >= canvasMin.x && mousePos.x <= canvasMin.x + breakpointMargin)
+        // Check if clicked inside sticky Breakpoint Gutter Margin (0 to 18px)
+        if (mousePos.x >= gutterScreenX && mousePos.x <= gutterScreenX + breakpointMargin)
         {
             float relY = mousePos.y - textMin.y;
             int clickedLine = (int)(relY / lineHeight) + 1;
@@ -1070,6 +1258,7 @@ void UICodeEdit::HandleMouseInput(const TEVector2 &canvasMin, const TEVector2 &t
         m_SelectionStart = m_Cursor;
         m_SelectionEnd = m_Cursor;
         m_IsSelecting = true;
+        EnsureCursorVisible();
 
         if (OnLineClicked)
         {
@@ -1077,7 +1266,7 @@ void UICodeEdit::HandleMouseInput(const TEVector2 &canvasMin, const TEVector2 &t
         }
     }
 
-    if (m_IsSelecting && TimeGUI::IsMouseDragging(0))
+    if (m_IsSelecting && TimeGUI::IsMouseDown(0))
     {
         float relY = mousePos.y - textMin.y;
         float relX = mousePos.x - textMin.x;
@@ -1106,255 +1295,283 @@ void UICodeEdit::HandleMouseInput(const TEVector2 &canvasMin, const TEVector2 &t
 
 void UICodeEdit::DrawSelf()
 {
+    if (m_FocusWidgetId == 0u)
+        m_FocusWidgetId = TimeGUI::GetID("##UICodeEditFocus_" + m_ID);
+    if (m_IsFocused && TimeGUI::GetKeyboardFocusWidget() != m_FocusWidgetId)
+    {
+        // Reconcile if another custom or ForgeUI text widget stole keyboard focus
+        if (TimeGUI::GetKeyboardFocusWidget() != 0u)
+        {
+            m_IsFocused = false;
+            if (s_FocusedCodeEditor == this)
+                s_FocusedCodeEditor = nullptr;
+        }
+        else
+        {
+            s_FocusedCodeEditor = this;
+            TimeGUI::SetKeyboardFocusWidget(m_FocusWidgetId);
+        }
+    }
+
     // Search Bar (Ctrl+F)
     if (m_ShowSearchBar)
     {
-        TimeGUI::BeginChild("##CodeSearchHeader", TEVector2(0, 36.0f), false);
-        {
-            float availW = TimeGUI::GetContentRegionAvail().x;
-            m_SearchBar.SetSize(TEVector2(availW - 80.0f, 26.0f));
-            m_SearchBar.Draw();
+        TimeGUI::BeginRow(6.0f);
+        const float availW = TimeGUI::GetContentWidth();
+        m_SearchBar.SetSize(TEVector2(Max(120.0f, availW - 84.0f), 26.0f));
+        m_SearchBar.Draw();
 
-            TimeGUI::SameLine();
-            if (TimeGUI::Button("Close [X]", TEVector2(70.0f, 24.0f)))
-            {
-                m_ShowSearchBar = false;
-            }
+        if (TimeGUI::Button("Close [X]", TimeGUIDimension::Px(74.0f), TimeGUIDimension::Px(24.0f)))
+        {
+            m_ShowSearchBar = false;
         }
-        TimeGUI::EndChild();
+        TimeGUI::EndRow();
         TimeGUI::Separator();
     }
 
-    TEVector2 canvasSize = TEVector2(m_Size.x > 0 ? m_Size.x : 0, m_Size.y > 0 ? m_Size.y : 0);
+    const TEVector2 availRegion = TimeGUI::GetAvailableRegion();
+    m_LastViewportW = (m_Size.x > 0.0f) ? m_Size.x : (availRegion.x > 64.0f ? availRegion.x : 600.0f);
+    m_LastViewportH = (m_Size.y > 0.0f) ? m_Size.y : (availRegion.y > 64.0f ? availRegion.y : 300.0f);
+
+    const TimeGUIDimension widthDim = m_Size.x > 0.0f ? TimeGUIDimension::Px(m_Size.x) : TimeGUIDimension::Grow();
+    const TimeGUIDimension heightDim = m_Size.y > 0.0f ? TimeGUIDimension::Px(m_Size.y) : TimeGUIDimension::Grow();
     TEVector2 caretScreenPos(0.0f, 0.0f);
 
-    TimeGUI::PushStyleColor(TimeGUICol_ChildBg, TEColor(0.08f, 0.09f, 0.12f, 1.0f));
-    TimeGUI::BeginChild(m_ID.c_str(), canvasSize, true, TimeGUIWindowFlags_HorizontalScrollbar);
+    const float lineHeight = 18.0f;
+    const float charWidth = MeasureCodeTextWidth("M");
+    const float gutterWidth = 58.0f;
+    UpdateMaxLineWidthIfNeeded();
+    const float totalHeight = Max(m_LastViewportH, TECast<float>(m_Lines.Num()) * lineHeight + 24.0f);
+    const float totalWidth = Max(m_LastViewportW, gutterWidth + m_CachedMaxLineWidth + 64.0f);
+
     {
-        TEVector2 canvasMin = TimeGUI::GetCursorScreenPos();
-        TEVector2 avail = TimeGUI::GetContentRegionAvail();
+        UITheme editorTheme = TimeGUI::GetTheme();
+        editorTheme.PanelBg = editorTheme.Background;
+        ScopedTheme editorThemeScope(editorTheme);
 
-        float lineHeight = TimeGUI::CalcTextSize("A").y + 4.0f;
-        float charWidth = TimeGUI::CalcTextSize("M").x;
-        float gutterWidth = 58.0f;
-        TEVector2 textMin(canvasMin.x + gutterWidth + 8.0f, canvasMin.y + 4.0f);
-
-        // Input Handling: only process keyboard input when this code editor child window itself is focused
-        if (TimeGUI::IsMouseClicked(0) && !TimeGUI::IsWindowHovered(TimeGUIHoveredFlags_None))
+        if (TimeGUI::BeginScrollView2D(m_ID, widthDim, heightDim, &m_ScrollX, &m_ScrollY, totalWidth, totalHeight))
         {
-            m_IsFocused = false;
-            m_ShowAutoComplete = false;
-        }
+            TimeGUI::InvisibleButton("##CodeCanvas_" + m_ID, TEVector2(totalWidth, totalHeight));
+            const TimeGUIRect canvasRect = TimeGUI::GetItemRect();
+            const TEVector2 canvasMin(canvasRect.X, canvasRect.Y);
+            const float gutterScreenX = canvasMin.x + m_ScrollX;
+            const TEVector2 textMin(canvasMin.x + gutterWidth + 8.0f, canvasMin.y + 4.0f);
 
-        bool isCodeWindowFocused = TimeGUI::IsWindowFocused(TimeGUIFocusedFlags_None);
-        if (m_IsFocused && isCodeWindowFocused)
-        {
-            TimeGUI::GetIO().WantTextInput = true;
-            HandleKeyboardInput();
-        }
+            HandleMouseInput(canvasMin, textMin, gutterScreenX, charWidth, lineHeight);
 
-        HandleMouseInput(canvasMin, textMin, charWidth, lineHeight, TimeGUI::GetScrollY());
-
-        // Blink Timer
-        m_BlinkTimer += TimeGUI::GetIO().DeltaTime;
-        bool showCaret = ((int)(m_BlinkTimer * 2.0f) % 2) == 0;
-
-        // Debounced Live Validation
-        if (m_ValidationDirty && OnValidateRequested)
-        {
-            m_ValidationTimer += TimeGUI::GetIO().DeltaTime;
-            if (m_ValidationTimer >= m_ValidationDebounceSeconds)
+            if (m_IsFocused)
             {
-                m_ValidationDirty = false;
-                m_ValidationTimer = 0.0f;
-                OnValidateRequested(m_FullText);
+                HandleKeyboardInput();
             }
-        }
 
-        RebuildHighlightCacheIfNeeded();
+            // Blink Timer
+            m_BlinkTimer += TimeGUI::GetDeltaTime();
+            const bool showCaret = ((int)(m_BlinkTimer * 2.0f) % 2) == 0;
 
-        TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-
-        // Background Dimensions
-        float totalHeight = (float)m_Lines.Num() * lineHeight + 20.0f;
-        float totalWidth = avail.x > 800.0f ? avail.x : 800.0f;
-
-        // Draw Gutter Background
-        dl.AddRectFilled(canvasMin, TEVector2(canvasMin.x + gutterWidth, canvasMin.y + totalHeight),
-                         TIMEGUI_COL32(20, 24, 33, 255));
-        dl.AddLine(TEVector2(canvasMin.x + gutterWidth, canvasMin.y),
-                   TEVector2(canvasMin.x + gutterWidth, canvasMin.y + totalHeight), TIMEGUI_COL32(40, 46, 60, 255),
-                   1.0f);
-
-        // Normalize Selection
-        TextCursorPos selStart, selEnd;
-        bool hasSel = HasSelection();
-        if (hasSel)
-        {
-            GetNormalizedSelection(selStart, selEnd);
-        }
-
-        // Render Lines
-        for (size_t i = 0; i < m_Lines.Num(); i++)
-        {
-            int lineNum = (int)(i + 1);
-            float lineY = textMin.y + (float)i * lineHeight;
-
-            const CodeDiagnostic *lineDiag = nullptr;
-            for (const auto &d : m_Diagnostics)
+            // Debounced Live Validation
+            if (m_ValidationDirty && OnValidateRequested)
             {
-                if (d.Line == lineNum)
+                m_ValidationTimer += TimeGUI::GetDeltaTime();
+                if (m_ValidationTimer >= m_ValidationDebounceSeconds)
                 {
-                    lineDiag = &d;
-                    break;
+                    m_ValidationDirty = false;
+                    m_ValidationTimer = 0.0f;
+                    OnValidateRequested(m_FullText);
                 }
             }
-            bool isError = (lineDiag != nullptr) || (m_ErrorLine == lineNum);
-            bool isWarningOnly = (lineDiag != nullptr && lineDiag->IsWarning);
-            bool isCursorLine = (m_Cursor.Line == (int)i);
-            bool hasBreakpoint = HasBreakpoint(lineNum);
-            bool isHoveredGutter = (m_HoveredGutterLine == lineNum);
 
-            // Active Line Highlight
-            if (isCursorLine)
+            RebuildHighlightCacheIfNeeded();
+
+            const TimeGUIDrawList dl = TimeGUI::GetDrawList();
+
+            // Normalize Selection
+            TextCursorPos selStart, selEnd;
+            const bool hasSel = HasSelection();
+            if (hasSel)
             {
-                dl.AddRectFilled(TEVector2(canvasMin.x + gutterWidth, lineY - 2.0f),
-                                 TEVector2(canvasMin.x + totalWidth, lineY + lineHeight - 2.0f),
-                                 TIMEGUI_COL32(36, 42, 56, 160));
+                GetNormalizedSelection(selStart, selEnd);
             }
 
-            // Error Line Highlight
-            if (isError)
+            // Pass 1: Render line highlights, selections, syntax-highlighted text, diagnostics & caret
+            for (size_t i = 0; i < m_Lines.Num(); i++)
             {
-                dl.AddRectFilled(TEVector2(canvasMin.x + gutterWidth, lineY - 2.0f),
-                                 TEVector2(canvasMin.x + totalWidth, lineY + lineHeight - 2.0f),
-                                 TIMEGUI_COL32(110, 30, 40, 140));
-            }
+                const int lineNum = (int)(i + 1);
+                const float lineY = textMin.y + (float)i * lineHeight;
 
-            // Breakpoint Dot (🔴 Solid Red Circle)
-            float circleCenterY = lineY + lineHeight * 0.4f;
-            if (hasBreakpoint)
-            {
-                dl.AddCircleFilled(TEVector2(canvasMin.x + 9.0f, circleCenterY), 5.0f, TIMEGUI_COL32(235, 60, 60, 255));
-            }
-            else if (isHoveredGutter)
-            {
-                // Ghost Hover Circle
-                dl.AddCircle(TEVector2(canvasMin.x + 9.0f, circleCenterY), 5.0f, TIMEGUI_COL32(235, 60, 60, 100), 12,
-                             1.5f);
-            }
-
-            // Gutter Line Numbers / Error Marker
-            if (isError)
-            {
-                dl.AddText(TEVector2(canvasMin.x + 18.0f, lineY), TIMEGUI_COL32(255, 75, 75, 255), ">>");
-                dl.AddText(TEVector2(canvasMin.x + 32.0f, lineY), TIMEGUI_COL32(255, 75, 75, 255),
-                           TEString::FromInt(lineNum).c_str());
-            }
-            else
-            {
-                dl.AddText(TEVector2(canvasMin.x + 20.0f, lineY), TIMEGUI_COL32(110, 120, 135, 255),
-                           TEString::FromInt(lineNum).c_str());
-            }
-
-            // Selection Background on this line
-            if (hasSel && (int)i >= selStart.Line && (int)i <= selEnd.Line)
-            {
-                int startCol = ((int)i == selStart.Line) ? selStart.Col : 0;
-                int endCol = ((int)i == selEnd.Line) ? selEnd.Col : (int)m_Lines[i].Length() + 1;
-
-                float selX1 = textMin.x + MeasureLinePrefixX(m_Lines[i], startCol);
-                float selX2 = (endCol > (int)m_Lines[i].Length())
-                                  ? (textMin.x + MeasureLinePrefixX(m_Lines[i], (int)m_Lines[i].Length()) + charWidth * 0.5f)
-                                  : (textMin.x + MeasureLinePrefixX(m_Lines[i], endCol));
-                dl.AddRectFilled(TEVector2(selX1, lineY - 1.0f), TEVector2(selX2, lineY + lineHeight - 1.0f),
-                                 TIMEGUI_COL32(45, 85, 145, 180));
-            }
-
-            // Syntax Highlighted Text
-            const TEString &lineText = m_Lines[i];
-            if (i < m_LineTokenCache.Num() && !m_LineTokenCache[i].IsEmpty())
-            {
-                float currX = textMin.x;
-                for (const auto &tok : m_LineTokenCache[i])
+                const CodeDiagnostic *lineDiag = nullptr;
+                for (const auto &d : m_Diagnostics)
                 {
-                    if (tok.Text == "\n")
-                        continue;
-
-                    dl.AddText(TEVector2(currX, lineY), tok.Color, tok.Text);
-                    currX += TimeGUI::CalcTextSize(tok.Text).x;
-                }
-            }
-            else if (!lineText.IsEmpty())
-            {
-                dl.AddText(TEVector2(textMin.x, lineY), TIMEGUI_COL32(220, 220, 220, 255), lineText);
-            }
-
-            // Diagnostic Underline (Column + Length accurate)
-            if (isError && lineText.Length() > 0)
-            {
-                size_t startCol = 0;
-                size_t endCol = lineText.Length();
-                if (lineDiag != nullptr && lineDiag->Column >= 1 && lineDiag->Length > 0)
-                {
-                    startCol = (size_t)Min(lineDiag->Column - 1, (int)lineText.Length());
-                    endCol = (size_t)Min((int)startCol + lineDiag->Length, (int)lineText.Length());
-                    if (endCol <= startCol && startCol < lineText.Length())
+                    if (d.Line == lineNum)
                     {
-                        endCol = startCol + 1;
+                        lineDiag = &d;
+                        break;
                     }
+                }
+                const bool isError = (lineDiag != nullptr) || (m_ErrorLine == lineNum);
+                const bool isWarningOnly = (lineDiag != nullptr && lineDiag->IsWarning);
+                const bool isCursorLine = (m_Cursor.Line == (int)i);
+
+                if (isCursorLine)
+                {
+                    dl.AddRectFilled(TEVector2(gutterScreenX + gutterWidth, lineY - 2.0f),
+                                     TEVector2(canvasMin.x + totalWidth, lineY + lineHeight - 2.0f),
+                                     TEColor(0.141f, 0.165f, 0.220f, 0.63f));
+                }
+
+                if (isError)
+                {
+                    dl.AddRectFilled(TEVector2(gutterScreenX + gutterWidth, lineY - 2.0f),
+                                     TEVector2(canvasMin.x + totalWidth, lineY + lineHeight - 2.0f),
+                                     TEColor(0.431f, 0.118f, 0.157f, 0.55f));
+                }
+
+                if (hasSel && (int)i >= selStart.Line && (int)i <= selEnd.Line)
+                {
+                    int startCol = ((int)i == selStart.Line) ? selStart.Col : 0;
+                    int endCol = ((int)i == selEnd.Line) ? selEnd.Col : (int)m_Lines[i].Length() + 1;
+
+                    float selX1 = textMin.x + MeasureLinePrefixX(m_Lines[i], startCol);
+                    float selX2 = (endCol > (int)m_Lines[i].Length())
+                                      ? (textMin.x + MeasureLinePrefixX(m_Lines[i], (int)m_Lines[i].Length()) +
+                                         charWidth * 0.5f)
+                                      : (textMin.x + MeasureLinePrefixX(m_Lines[i], endCol));
+                    dl.AddRectFilled(TEVector2(selX1, lineY - 1.0f), TEVector2(selX2, lineY + lineHeight - 1.0f),
+                                     TEColor(0.176f, 0.333f, 0.569f, 0.71f));
+                }
+
+                const TEString &lineText = m_Lines[i];
+                if (i < m_LineTokenCache.Num() && !m_LineTokenCache[i].IsEmpty())
+                {
+                    float currX = textMin.x;
+                    for (const auto &tok : m_LineTokenCache[i])
+                    {
+                        if (tok.Text == "\n")
+                            continue;
+                        const TEString visTok = ExpandCodeTabs(tok.Text);
+                        dl.AddText(TEVector2(currX, lineY), visTok, UnpackColorU32(tok.Color), 13.0f);
+                        currX += MeasureCodeTextWidth(visTok);
+                    }
+                }
+                else if (!lineText.IsEmpty())
+                {
+                    dl.AddText(TEVector2(textMin.x, lineY), ExpandCodeTabs(lineText),
+                               TEColor(0.863f, 0.863f, 0.863f, 1.0f), 13.0f);
+                }
+
+                if (isError && lineText.Length() > 0)
+                {
+                    size_t startCol = 0;
+                    size_t endCol = lineText.Length();
+                    if (lineDiag != nullptr && lineDiag->Column >= 1 && lineDiag->Length > 0)
+                    {
+                        startCol = (size_t)Min(lineDiag->Column - 1, (int)lineText.Length());
+                        endCol = (size_t)Min((int)startCol + lineDiag->Length, (int)lineText.Length());
+                        if (endCol <= startCol && startCol < lineText.Length())
+                            endCol = startCol + 1;
+                    }
+                    else
+                    {
+                        while (startCol < lineText.Length() &&
+                               (lineText[startCol] == ' ' || lineText[startCol] == '\t'))
+                            startCol++;
+                    }
+
+                    if (startCol < endCol)
+                    {
+                        float uX1 = textMin.x + MeasureLinePrefixX(lineText, (int)startCol);
+                        float uX2 = textMin.x + MeasureLinePrefixX(lineText, (int)endCol);
+                        float uY = lineY + lineHeight - 3.0f;
+                        TEColor uCol = isWarningOnly ? TEColor(0.961f, 0.765f, 0.255f, 1.0f)
+                                                     : TEColor(1.0f, 0.255f, 0.255f, 1.0f);
+                        dl.AddLine(TEVector2(uX1, uY), TEVector2(uX2, uY), uCol, 2.0f);
+                    }
+
+                    TEString tipText = lineDiag ? lineDiag->Message : m_ErrorMessage;
+                    if (lineDiag && !lineDiag->Suggestion.IsEmpty())
+                    {
+                        if (!tipText.IsEmpty())
+                            tipText += "\n";
+                        tipText += "Suggestion: " + lineDiag->Suggestion;
+                    }
+
+                    TEVector2 mPos = TimeGUI::GetMousePos();
+                    if (!tipText.IsEmpty() && mPos.x >= gutterScreenX && mPos.x <= canvasMin.x + totalWidth &&
+                        mPos.y >= lineY - 2.0f && mPos.y <= lineY + lineHeight - 2.0f)
+                    {
+                        TimeGUI::SetTooltip(tipText);
+                    }
+                }
+
+                if (isCursorLine && m_IsFocused)
+                {
+                    float caretX = textMin.x + MeasureLinePrefixX(lineText, m_Cursor.Col);
+                    caretScreenPos = TEVector2(caretX, lineY + lineHeight + 2.0f);
+                    if (showCaret && caretX >= gutterScreenX + gutterWidth)
+                    {
+                        dl.AddLine(TEVector2(caretX, lineY - 1.0f), TEVector2(caretX, lineY + lineHeight - 3.0f),
+                                   TEColor(1.0f, 1.0f, 1.0f, 1.0f), 1.8f);
+                    }
+                }
+            }
+
+            // Pass 2: Sticky left gutter (stays pinned when scrolled horizontally so line numbers stay visible)
+            dl.AddRectFilled(TEVector2(gutterScreenX, canvasMin.y),
+                             TEVector2(gutterScreenX + gutterWidth, canvasMin.y + totalHeight),
+                             TEColor(0.078f, 0.094f, 0.129f, 1.0f));
+            dl.AddLine(TEVector2(gutterScreenX + gutterWidth, canvasMin.y),
+                       TEVector2(gutterScreenX + gutterWidth, canvasMin.y + totalHeight),
+                       TEColor(0.157f, 0.180f, 0.235f, 1.0f), 1.0f);
+
+            for (size_t i = 0; i < m_Lines.Num(); i++)
+            {
+                const int lineNum = (int)(i + 1);
+                const float lineY = textMin.y + (float)i * lineHeight;
+                bool isError = (m_ErrorLine == lineNum);
+                if (!isError)
+                {
+                    for (const auto &d : m_Diagnostics)
+                    {
+                        if (d.Line == lineNum)
+                        {
+                            isError = true;
+                            break;
+                        }
+                    }
+                }
+                const bool hasBreakpoint = HasBreakpoint(lineNum);
+                const bool isHoveredGutter = (m_HoveredGutterLine == lineNum);
+
+                const float circleCenterY = lineY + lineHeight * 0.4f;
+                if (hasBreakpoint)
+                {
+                    dl.AddCircleFilled(TEVector2(gutterScreenX + 9.0f, circleCenterY), 5.0f,
+                                       TEColor(0.922f, 0.235f, 0.235f, 1.0f));
+                }
+                else if (isHoveredGutter)
+                {
+                    dl.AddRect(TEVector2(gutterScreenX + 4.0f, circleCenterY - 5.0f),
+                               TEVector2(gutterScreenX + 14.0f, circleCenterY + 5.0f),
+                               TEColor(0.922f, 0.235f, 0.235f, 0.39f), 5.0f, 1.5f);
+                }
+
+                if (isError)
+                {
+                    const TEColor errCol(1.0f, 0.294f, 0.294f, 1.0f);
+                    dl.AddText(TEVector2(gutterScreenX + 18.0f, lineY), ">>", errCol, 13.0f);
+                    dl.AddText(TEVector2(gutterScreenX + 32.0f, lineY), TEString::FromInt(lineNum), errCol, 13.0f);
                 }
                 else
                 {
-                    while (startCol < lineText.Length() && (lineText[startCol] == ' ' || lineText[startCol] == '\t'))
-                        startCol++;
-                }
-
-                if (startCol < endCol)
-                {
-                    float uX1 = textMin.x + MeasureLinePrefixX(lineText, (int)startCol);
-                    float uX2 = textMin.x + MeasureLinePrefixX(lineText, (int)endCol);
-                    float uY = lineY + lineHeight - 3.0f;
-                    uint32 uCol = isWarningOnly ? TIMEGUI_COL32(245, 195, 65, 255) : TIMEGUI_COL32(255, 65, 65, 255);
-                    dl.AddLine(TEVector2(uX1, uY), TEVector2(uX2, uY), uCol, 2.0f);
-                }
-
-                TEString tipText = lineDiag ? lineDiag->Message : m_ErrorMessage;
-                if (lineDiag && !lineDiag->Suggestion.IsEmpty())
-                {
-                    if (!tipText.IsEmpty())
-                        tipText += "\n";
-                    tipText += "Suggestion: " + lineDiag->Suggestion;
-                }
-
-                TEVector2 mPos = TimeGUI::GetMousePos();
-                if (!tipText.IsEmpty() && mPos.x >= canvasMin.x && mPos.x <= canvasMin.x + totalWidth &&
-                    mPos.y >= lineY - 2.0f && mPos.y <= lineY + lineHeight - 2.0f)
-                {
-                    TimeGUI::SetTooltip(tipText.c_str());
+                    dl.AddText(TEVector2(gutterScreenX + 20.0f, lineY), TEString::FromInt(lineNum),
+                               TEColor(0.431f, 0.471f, 0.529f, 1.0f), 13.0f);
                 }
             }
 
-            // Caret on Cursor Line
-            if (isCursorLine && m_IsFocused)
-            {
-                float caretX = textMin.x + MeasureLinePrefixX(lineText, m_Cursor.Col);
-                caretScreenPos = TEVector2(caretX, lineY + lineHeight + 2.0f);
-                if (showCaret)
-                {
-                    dl.AddLine(TEVector2(caretX, lineY - 1.0f), TEVector2(caretX, lineY + lineHeight - 3.0f),
-                               TIMEGUI_COL32(255, 255, 255, 255), 1.8f);
-                }
-            }
+            TimeGUI::EndScrollView2D();
         }
-
-        // Invisible Item to reserve scroll area
-        TimeGUI::Dummy(TEVector2(totalWidth, totalHeight));
     }
-    TimeGUI::EndChild();
-    TimeGUI::PopStyleColor(1);
 
-    // Autocomplete Floating Recommendation Overlay (Drawn on ForegroundDrawList so it never clips or steals focus)
+    // Autocomplete Floating Recommendation Overlay
     if (m_ShowAutoComplete && m_IsFocused && caretScreenPos.x > 0.0f)
     {
         TEString linePrefix =
@@ -1362,42 +1579,42 @@ void UICodeEdit::DrawSelf()
         auto completions = GetMergedCompletions(m_CurrentWordPrefix, linePrefix);
         if (!completions.IsEmpty())
         {
-            TimeGUIDrawList fdl = TimeGUI::GetForegroundDrawList();
-            TEVector2 mousePos = TimeGUI::GetMousePos();
+            const TimeGUIDrawList fdl = TimeGUI::GetDrawList();
+            const TEVector2 mousePos = TimeGUI::GetMousePos();
 
-            float itemHeight = 22.0f;
-            int maxShow = Min((int)completions.Num(), 8);
+            const float itemHeight = 22.0f;
+            const int maxShow = Min((int)completions.Num(), 8);
             float maxLabelW = 120.0f;
             for (int ci = 0; ci < maxShow; ++ci)
             {
-                float lw = TimeGUI::CalcTextSize(completions[ci].Label.c_str()).x;
+                float lw = MeasureCodeTextWidth(completions[ci].Label);
                 if (lw > maxLabelW)
                     maxLabelW = lw;
             }
-            float detailX = 56.0f + maxLabelW + 16.0f;
-            float popupWidth = Max(360.0f, detailX + 175.0f);
-            float popupHeight = (float)maxShow * itemHeight + 8.0f;
+            const float detailX = 56.0f + maxLabelW + 16.0f;
+            const float popupWidth = Max(360.0f, detailX + 175.0f);
+            const float popupHeight = (float)maxShow * itemHeight + 8.0f;
 
             TEVector2 pMin = caretScreenPos;
-            TEVector2 displaySize = TimeGUI::GetIO().DisplaySize;
+            const TEVector2 displaySize = TimeGUI::GetDisplaySize();
             if (displaySize.x > 0.0f && pMin.x + popupWidth > displaySize.x - 20.0f)
             {
                 pMin.x = displaySize.x - popupWidth - 20.0f;
             }
             if (displaySize.y > 0.0f && pMin.y + popupHeight > displaySize.y - 20.0f)
             {
-                pMin.y = caretScreenPos.y - (TimeGUI::CalcTextSize("A").y + 4.0f) - popupHeight - 4.0f;
+                pMin.y = caretScreenPos.y - 18.0f - popupHeight - 4.0f;
             }
 
-            TEVector2 pMax = pMin + TEVector2(popupWidth, popupHeight);
+            const TEVector2 pMax = pMin + TEVector2(popupWidth, popupHeight);
 
             // Soft drop shadow
-            fdl.AddRectFilled(pMin + TEVector2(3.0f, 3.0f), pMax + TEVector2(5.0f, 5.0f), TIMEGUI_COL32(0, 0, 0, 110),
-                              6.0f);
+            fdl.AddRectFilled(pMin + TEVector2(3.0f, 3.0f), pMax + TEVector2(5.0f, 5.0f),
+                              TEColor(0.0f, 0.0f, 0.0f, 0.43f), 6.0f);
 
             // Background card with sleek border
-            fdl.AddRectFilled(pMin, pMax, TIMEGUI_COL32(18, 22, 30, 245), 6.0f);
-            fdl.AddRect(pMin, pMax, TIMEGUI_COL32(50, 85, 145, 230), 6.0f, 0, 1.2f);
+            fdl.AddRectFilled(pMin, pMax, TEColor(0.071f, 0.086f, 0.118f, 0.96f), 6.0f);
+            fdl.AddRect(pMin, pMax, TEColor(0.196f, 0.333f, 0.569f, 0.90f), 6.0f, 1.2f);
 
             // Render items
             for (int ci = 0; ci < maxShow; ++ci)
@@ -1405,12 +1622,12 @@ void UICodeEdit::DrawSelf()
                 const auto &comp = completions[ci];
                 bool isSel = (ci == m_AutoCompleteSelectedIndex);
 
-                float itemY = pMin.y + 4.0f + (float)ci * itemHeight;
-                TEVector2 rowMin(pMin.x + 3.0f, itemY);
-                TEVector2 rowMax(pMax.x - 3.0f, itemY + itemHeight);
+                const float itemY = pMin.y + 4.0f + (float)ci * itemHeight;
+                const TEVector2 rowMin(pMin.x + 3.0f, itemY);
+                const TEVector2 rowMax(pMax.x - 3.0f, itemY + itemHeight);
 
-                bool isHovered = (mousePos.x >= rowMin.x && mousePos.x <= rowMax.x && mousePos.y >= rowMin.y &&
-                                  mousePos.y <= rowMax.y);
+                const bool isHovered = (mousePos.x >= rowMin.x && mousePos.x <= rowMax.x && mousePos.y >= rowMin.y &&
+                                        mousePos.y <= rowMax.y);
 
                 if (isHovered)
                 {
@@ -1418,7 +1635,6 @@ void UICodeEdit::DrawSelf()
                     isSel = true;
                     if (TimeGUI::IsMouseClicked(0))
                     {
-                        // Commit selection via click
                         int prefixLen = (int)m_CurrentWordPrefix.Length();
                         for (int b = 0; b < prefixLen; ++b)
                         {
@@ -1439,47 +1655,47 @@ void UICodeEdit::DrawSelf()
 
                 if (isSel)
                 {
-                    fdl.AddRectFilled(rowMin, rowMax, TIMEGUI_COL32(40, 85, 160, 220), 4.0f);
+                    fdl.AddRectFilled(rowMin, rowMax, TEColor(0.157f, 0.333f, 0.627f, 0.86f), 4.0f);
                 }
 
                 // Symbol Kind Badge
                 TEString badgeText = "[fn]";
-                unsigned int badgeCol = TIMEGUI_COL32(60, 180, 255, 255);
+                TEColor badgeCol(0.235f, 0.706f, 1.0f, 1.0f);
                 if (comp.Kind == ECodeCompletionKind::Type)
                 {
                     badgeText = "[type]";
-                    badgeCol = TIMEGUI_COL32(60, 220, 140, 255);
+                    badgeCol = TEColor(0.235f, 0.863f, 0.549f, 1.0f);
                 }
                 else if (comp.Kind == ECodeCompletionKind::Property)
                 {
                     badgeText = "[prop]";
-                    badgeCol = TIMEGUI_COL32(255, 160, 60, 255);
+                    badgeCol = TEColor(1.0f, 0.627f, 0.235f, 1.0f);
                 }
                 else if (comp.Kind == ECodeCompletionKind::Keyword)
                 {
                     badgeText = "[kw]";
-                    badgeCol = TIMEGUI_COL32(190, 130, 255, 255);
+                    badgeCol = TEColor(0.745f, 0.510f, 1.0f, 1.0f);
                 }
                 else if (comp.Kind == ECodeCompletionKind::Snippet)
                 {
                     badgeText = "[snip]";
-                    badgeCol = TIMEGUI_COL32(255, 100, 170, 255);
+                    badgeCol = TEColor(1.0f, 0.392f, 0.667f, 1.0f);
                 }
                 else if (comp.Kind == ECodeCompletionKind::Global)
                 {
                     badgeText = "[glob]";
-                    badgeCol = TIMEGUI_COL32(255, 215, 60, 255);
+                    badgeCol = TEColor(1.0f, 0.843f, 0.235f, 1.0f);
                 }
                 else if (comp.Kind == ECodeCompletionKind::Hook)
                 {
                     badgeText = "[hook]";
-                    badgeCol = TIMEGUI_COL32(100, 220, 240, 255);
+                    badgeCol = TEColor(0.392f, 0.863f, 0.941f, 1.0f);
                 }
 
-                fdl.AddText(rowMin + TEVector2(6.0f, 3.0f), badgeCol, badgeText);
+                fdl.AddText(rowMin + TEVector2(6.0f, 3.0f), badgeText, badgeCol, 12.0f);
 
                 // Label Text
-                fdl.AddText(rowMin + TEVector2(56.0f, 3.0f), TIMEGUI_COL32(245, 245, 245, 255), comp.Label);
+                fdl.AddText(rowMin + TEVector2(56.0f, 3.0f), comp.Label, TEColor(0.961f, 0.961f, 0.961f, 1.0f), 13.0f);
 
                 // Right-aligned Detail text
                 if (!comp.Detail.IsEmpty())
@@ -1489,62 +1705,24 @@ void UICodeEdit::DrawSelf()
                     {
                         cleanDetail = cleanDetail.Substr(0, 20) + "..";
                     }
-                    fdl.AddText(rowMin + TEVector2(detailX, 3.0f), TIMEGUI_COL32(130, 140, 155, 220), cleanDetail);
+                    fdl.AddText(rowMin + TEVector2(detailX, 3.0f), cleanDetail, TEColor(0.510f, 0.549f, 0.608f, 0.86f),
+                                12.0f);
                     if (isHovered && comp.Detail.Length() > 22)
                     {
-                        TEVector2 tipSize = TimeGUI::CalcTextSize(comp.Detail.c_str()) + TEVector2(16.0f, 10.0f);
+                        TEVector2 tipSize(MeasureCodeTextWidth(comp.Detail) + 16.0f, 24.0f);
                         TEVector2 tipMin(pMax.x + 6.0f, rowMin.y);
                         if (displaySize.x > 0.0f && tipMin.x + tipSize.x > displaySize.x - 10.0f)
                         {
                             tipMin.x = pMin.x - tipSize.x - 6.0f;
                         }
                         TEVector2 tipMax = tipMin + tipSize;
-                        fdl.AddRectFilled(tipMin, tipMax, TIMEGUI_COL32(22, 26, 36, 250), 4.0f);
-                        fdl.AddRect(tipMin, tipMax, TIMEGUI_COL32(70, 110, 180, 230), 4.0f, 0, 1.0f);
-                        fdl.AddText(tipMin + TEVector2(8.0f, 5.0f), TIMEGUI_COL32(230, 235, 245, 255), comp.Detail);
+                        fdl.AddRectFilled(tipMin, tipMax, TEColor(0.086f, 0.102f, 0.141f, 0.98f), 4.0f);
+                        fdl.AddRect(tipMin, tipMax, TEColor(0.275f, 0.431f, 0.706f, 0.90f), 4.0f, 1.0f);
+                        fdl.AddText(tipMin + TEVector2(8.0f, 5.0f), comp.Detail, TEColor(0.902f, 0.922f, 0.961f, 1.0f),
+                                    12.0f);
                     }
                 }
             }
         }
     }
-
-    if (m_ShowDiagnosticsPanel)
-    {
-        DrawDiagnosticsPanel();
-    }
-}
-
-void UICodeEdit::DrawDiagnosticsPanel()
-{
-    TEString panelId = m_ID + "_Diagnostics";
-    TimeGUI::PushStyleColor(TimeGUICol_ChildBg, TEColor(0.06f, 0.07f, 0.09f, 1.0f));
-    if (TimeGUI::BeginChild(panelId.c_str(), TEVector2(0.0f, 68.0f), true))
-    {
-        if (m_Diagnostics.IsEmpty() && m_ErrorLine <= 0)
-        {
-            TimeGUI::TextColored(TEColor(0.35f, 0.90f, 0.45f, 1.0f), "[OK] No syntax errors.");
-        }
-        else if (m_Diagnostics.IsEmpty() && m_ErrorLine > 0)
-        {
-            TimeGUI::TextColored(TEColor(0.95f, 0.35f, 0.35f, 1.0f),
-                                 ("[Error] Line " + TEString::FromInt(m_ErrorLine) + ": " + m_ErrorMessage).c_str());
-        }
-        else
-        {
-            for (const auto &d : m_Diagnostics)
-            {
-                TEColor col = d.IsWarning ? TEColor(0.96f, 0.78f, 0.25f, 1.0f) : TEColor(0.95f, 0.35f, 0.35f, 1.0f);
-                TEString prefix = d.IsWarning ? "[Warning] Line " : "[Error] Line ";
-                TEString text =
-                    prefix + TEString::FromInt(d.Line) + ":" + TEString::FromInt(d.Column) + ": " + d.Message;
-                if (!d.Suggestion.IsEmpty())
-                {
-                    text += " [Suggestion: " + d.Suggestion + "]";
-                }
-                TimeGUI::TextColored(col, text.c_str());
-            }
-        }
-    }
-    TimeGUI::EndChild();
-    TimeGUI::PopStyleColor(1);
 }

@@ -1,7 +1,211 @@
 #pragma once
 
-#include "UIWidget.hpp"
-#include "Widgets/GraphNodes.hpp"
+#include "PreRequisites.h"
+#include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TEMap.hpp"
+#include "EngineTypes/TEString.hpp"
+#include "EngineTypes/TEFunction.hpp"
+#include "EngineTypes/SmartPointers.hpp"
+#include "MathUtils.hpp"
+#include "TEColor.hpp"
+#include "TimeGUI.hpp"
+
+enum class ENodePinKind : uint8
+{
+    Exec = 0,
+    Data = 1
+};
+
+enum class ENodePinDir : uint8
+{
+    Input = 0,
+    Output = 1
+};
+
+enum class EGraphNodeKind : uint8
+{
+    Generic = 0,     // Standard GraphNode (dynamic Event/Hook, Call, Property, VarDecl, Literal)
+    FlowControl = 1, // FlowControl node (Branch, Switch, While, For, ForRange, Sequence, Parallel, Break, Return)
+    Operator = 2,    // Compact headerless binary/unary operator badge
+    Note = 3         // Translucent resizable background comment frame
+};
+
+enum class EGraphNodeRole : uint8
+{
+    Event = 0,
+    Call = 1,
+    PureCall = 2,
+    GetProperty = 3,
+    SetProperty = 4,
+    VarDecl = 5,
+    Literal = 6,
+    FlowControl = 7,
+    Operator = 8,
+    Note = 9,
+    Unresolved = 10,
+    FunctionEntry = 11,
+    FunctionReturn = 12
+};
+
+struct TE_API GraphLocalVar
+{
+    TEString Name;
+    TEString TypeName = "float";
+    TEString DefaultValue = "0";
+};
+
+enum class EFlowControlKind : uint8
+{
+    Branch = 0,
+    Switch = 1,
+    While = 2,
+    ForRange = 3,
+    For = 4,
+    Sequence = 5,
+    Parallel = 6,
+    Break = 7,
+    Return = 8
+};
+
+struct TE_API GraphPin
+{
+    uint64 Id = 0;
+    uint64 NodeId = 0;
+    TEString Name;
+    TEString TypeName = "any";
+    ENodePinKind Kind = ENodePinKind::Data;
+    ENodePinDir Dir = ENodePinDir::Input;
+    TEColor Color = TEColor(0.63f, 0.68f, 0.75f, 1.0f);
+    TEString InlineDefaultValue;
+    bool EditableInline = false;
+    TEArray<TEString> EnumOptions; // Optional dynamic enum choices for inline combo box
+
+    // Computed in screen/canvas space during draw for hit-testing, wire anchors & inline widgets
+    TEVector2 CachedCanvasPos = {0.0f, 0.0f};
+    TEVector2 CachedInlinePos = {0.0f, 0.0f};
+    TEVector2 CachedInlineSize = {0.0f, 0.0f};
+    bool HasInlineWidgetRect = false;
+};
+
+struct TE_API GraphLink
+{
+    uint64 Id = 0;
+    uint64 FromNodeId = 0;
+    uint64 FromPinId = 0;
+    uint64 ToNodeId = 0;
+    uint64 ToPinId = 0;
+    bool IsExec = false;
+};
+
+struct TE_API GraphPaletteEntry
+{
+    TEString Label;
+    TEString Category;
+    TEString Description;
+    TEString FactoryKey; // e.g. "flow:branch", "op:+", "call:Math.Lerp", "var:get:speed", "event:on_update"
+    TEString TypeName;
+    TEString IconPath;
+    TEColor HeaderColor = TEColor(0.17f, 0.42f, 0.69f, 1.0f);
+    EGraphNodeRole Role = EGraphNodeRole::Call;
+    bool IsPure = false;
+    bool IsLatent = false;
+};
+
+struct TE_API GraphSpriteRef
+{
+    TimeGUITextureID TextureID = 0;
+    TEVector2 UVMin = {0.0f, 0.0f};
+    TEVector2 UVMax = {1.0f, 1.0f};
+    TEVector2 PixelSize = {64.0f, 64.0f};
+    bool IsValid() const { return TextureID != 0; }
+};
+
+using GraphTextureResolverFn = TEFunction<GraphSpriteRef(const TEString &resourcePath)>;
+
+TE_API TEColor GetPinColorForType(const TEString &typeName, ENodePinKind kind);
+TE_API TEColor GetHeaderColorForRole(EGraphNodeRole role, EFlowControlKind flowKind = EFlowControlKind::Branch);
+TE_API float GetInlineWidgetWidthForType(const TEString &typeName);
+TE_API uint32 PackGraphColor(const TEColor &color, float alphaScale = 1.0f);
+
+/**
+ * Flattened non-virtual POD visual graph node representing Generic, FlowControl,
+ * Operator, and Note nodes with zero inheritance or virtual dispatch.
+ */
+struct TE_API GraphNode
+{
+    uint64 Id = 0;
+    TEString LayoutKey;
+    TEString Title;
+    TEString Subtitle;
+    TEString Category;
+    TEString IconPath;
+    TEString SymbolName;   // Function, property, variable, event, or operator symbol name
+    TEString OwnerType;    // Optional target class/component
+    TEString Metadata;     // Optional extra descriptor (e.g. unresolved warning or literal type)
+    TEString WarningText;  // Non-empty renders an amber warning badge on the node
+
+    EGraphNodeKind Kind = EGraphNodeKind::Generic;
+    EGraphNodeRole Role = EGraphNodeRole::Call;
+
+    TEColor HeaderColor = TEColor(0.17f, 0.42f, 0.69f, 1.0f);
+    TEVector2 Position = {0.0f, 0.0f};
+    TEVector2 Size = {210.0f, 96.0f};
+    bool Selected = false;
+    bool HasCustomColor = false;
+    bool IsLatent = false;       // Renders LatentClockIcon badge top-right when true
+    bool IsPureFunction = false; // FunctionEntry/FunctionReturn/Call without Exec pins
+    bool Collapsed = false;      // FunctionEntry fold toggle for lower lanes
+    TEString ReturnType;         // Primary return type for FunctionEntry / FunctionReturn
+    TEArray<GraphLocalVar> LocalVariables; // Scoped local vars owned by FunctionEntry
+    TEArray<GraphLocalVar> FunctionReturns; // Typed return outputs owned by FunctionEntry
+
+    TEArray<GraphPin> Inputs;
+    TEArray<GraphPin> Outputs;
+
+    // Kind-specific POD fields (FlowControl / Operator / Note)
+    EFlowControlKind FlowKind = EFlowControlKind::Branch;
+    int32 DynamicBranchCount = 2;
+    TEArray<TEString> CaseValues; // Used when Kind == FlowControl && FlowKind == Switch
+    TEString Operator = "+";      // Used when Kind == Operator
+    bool IsUnary = false;         // Used when Kind == Operator
+    TEString NoteText = "Note";   // Used when Kind == Note
+
+    // Cached screen-space bounds of the dynamic expand pill button (+ Case / + Then / + Branch)
+    TEVector2 CachedExpandBtnMin = {0.0f, 0.0f};
+    TEVector2 CachedExpandBtnMax = {0.0f, 0.0f};
+
+    static TERef<GraphNode> MakeFlowControl(EFlowControlKind flowKind = EFlowControlKind::Branch);
+    static TERef<GraphNode> MakeOperator(const TEString &op = "+", bool isUnary = false);
+    static TERef<GraphNode> MakeNote(const TEString &text = "Note");
+
+    TEString GetIconPath() const;
+    bool IsCommentNote() const { return Kind == EGraphNodeKind::Note; }
+    bool CanExpandPins() const;
+    TEString GetExpandButtonLabel() const;
+    void ExpandDynamicPin(uint64 &nextPinId);
+
+    TEVector2 MeasureSize(float zoom) const;
+    void Draw(TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, const TEVector2 &pan, float zoom, bool hovered,
+              const GraphTextureResolverFn &texResolver, const TEFunction<bool(uint64)> &isPinConnected);
+
+    GraphPin *FindPin(uint64 pinId);
+    const GraphPin *FindPin(uint64 pinId) const;
+    GraphPin *FindPinByName(const TEString &name, ENodePinDir dir);
+    const GraphPin *FindPinByName(const TEString &name, ENodePinDir dir) const;
+
+    TERef<GraphNode> Clone() const;
+
+private:
+    void DrawPins(TimeGUIDrawList &dl, const TEVector2 &screenMin, float headerH, float zoom,
+                  const GraphTextureResolverFn &texResolver, const TEFunction<bool(uint64)> &isPinConnected);
+    void DrawGeneric(TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, const TEVector2 &pan, float zoom, bool hovered,
+                     const GraphTextureResolverFn &texResolver, const TEFunction<bool(uint64)> &isPinConnected);
+    void DrawOperator(TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, const TEVector2 &pan, float zoom,
+                      bool hovered, const GraphTextureResolverFn &texResolver,
+                      const TEFunction<bool(uint64)> &isPinConnected);
+    void DrawNote(TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, const TEVector2 &pan, float zoom, bool hovered,
+                  const GraphTextureResolverFn &texResolver);
+};
 
 struct TE_API GraphSnapshot
 {
@@ -16,13 +220,24 @@ struct TE_API GraphSnapshot
  * Reusable UE5-style node graph canvas widget built strictly on TimeGUI.
  * Knows nothing about TScript, ASTs, or specific asset types.
  */
-class TE_API UINodeGraph : public UIWidget
+class TE_API UINodeGraph
 {
 public:
     UINodeGraph(const TEString &id = "##UINodeGraph");
-    virtual ~UINodeGraph() override = default;
+    ~UINodeGraph() = default;
 
-    void DrawSelf() override;
+    void Draw()
+    {
+        if (m_Visible)
+            DrawSelf();
+    }
+    void DrawSelf();
+
+    const TEString &GetID() const { return m_ID; }
+    void SetSize(const TEVector2 &size) { m_Size = size; }
+    const TEVector2 &GetSize() const { return m_Size; }
+    void SetVisible(bool visible) { m_Visible = visible; }
+    bool IsVisible() const { return m_Visible; }
 
     // Graph mutation
     void Clear();
@@ -59,6 +274,13 @@ public:
     bool HasExecCycleFrom(uint64 startNodeId) const;
     bool WouldCreateExecCycle(uint64 fromNodeId, uint64 toNodeId) const;
     bool HasEventNode(const TEString &eventName) const;
+    GraphNode *FindFunctionEntry(const TEString &fnName);
+    const GraphNode *FindFunctionEntry(const TEString &fnName) const;
+    uint64 FindOwningFunctionNodeId(uint64 nodeId) const;
+    uint64 GetSelectedNodeId() const { return m_SelectedNodeId; }
+    void FocusNode(uint64 nodeId);
+    void SyncFunctionSignature(uint64 funcEntryId, const TEString &oldSymbolName = "");
+    void RequestNewFunctionPopup() { m_OpenNewFuncRequested = true; }
 
     // Palette & resources
     void SetPalette(const TEArray<GraphPaletteEntry> &entries) { m_Palette = entries; }
@@ -85,7 +307,10 @@ public:
     // Callbacks
     TEFunction<void()> OnGraphChanged;
     TEFunction<void(uint64 nodeId)> OnNodeSelected;
+    TEFunction<void(uint64 activeFuncNodeId)> OnActiveFunctionChanged;
     TEFunction<TERef<GraphNode>(const GraphPaletteEntry &entry, const TEVector2 &worldPos)> OnCreateNodeFromPalette;
+    TEFunction<TEArray<TEString>(const GraphNode &node, const TEString &pinName, const TEString &pinType)>
+        OnQueryPinChoices;
 
     // Optional inline warnings rendered in mini-toolbar / canvas banner
     void SetDiagnosticsBanner(const TEString &banner) { m_DiagnosticsBanner = banner; }
@@ -100,8 +325,10 @@ private:
     void DrawLinks(TimeGUIDrawList &dl, const TEVector2 &origin) const;
     bool DrawInlinePinWidgets(const TEVector2 &origin, const TEVector2 &canvasSize);
     void DrawPalettePopup();
+    void DrawNewFunctionPopup();
     void DrawNodeContextMenu();
     void DrawSelectedNodeInspectorPopup();
+    bool IsNodeHiddenByCollapse(uint64 nodeId) const;
     void DuplicateSelectedNodes();
     void CopySelectedNodes();
     void PasteCopiedNodes();
@@ -110,6 +337,10 @@ private:
                     ENodePinKind &outKind) const;
     TEVector2 ScreenToWorld(const TEVector2 &screenPos, const TEVector2 &origin) const;
     TEVector2 WorldToScreen(const TEVector2 &worldPos, const TEVector2 &origin) const;
+
+    TEString m_ID;
+    TEVector2 m_Size = {0.0f, 0.0f};
+    bool m_Visible = true;
 
     TEArray<TERef<GraphNode>> m_Nodes;
     TEArray<GraphLink> m_Links;
@@ -158,6 +389,11 @@ private:
 
     bool m_OpenPaletteRequested = false;
     bool m_OpenNodeContextRequested = false;
+    bool m_OpenNewFuncRequested = false;
+    TEString m_NewFuncName = "NewFunction";
+    int32 m_NewFuncReturnIdx = 0;
+    bool m_NewFuncPure = false;
+    uint64 m_LastActiveFuncId = 0;
     TEVector2 m_PaletteWorldPos = {0.0f, 0.0f};
     TEString m_PaletteSearch;
 

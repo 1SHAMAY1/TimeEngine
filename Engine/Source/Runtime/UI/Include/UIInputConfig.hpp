@@ -1,7 +1,7 @@
 #pragma once
 
 #include "PreRequisites.h"
-#include "IInputProcessor.hpp"
+#include "InputRouting.hpp"
 
 TE_ENUM()
 enum class EUIInputMode : uint8

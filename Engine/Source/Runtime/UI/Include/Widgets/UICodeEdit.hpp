@@ -1,13 +1,12 @@
 #pragma once
 
-#include "UIWidget.hpp"
+#include "PreRequisites.h"
+#include "EngineTypes/TEMap.hpp"
 #include "Widgets/UISearchBar.hpp"
 
 enum class ECodeLanguage
 {
     TScript,
-    DSL,
-    GLSL,
     Plain
 };
 
@@ -61,13 +60,24 @@ struct TextCursorPos
     }
 };
 
-class TE_API UICodeEdit : public UIWidget
+class TE_API UICodeEdit
 {
 public:
     UICodeEdit(const TEString &id = "##UICodeEdit");
-    virtual ~UICodeEdit();
+    ~UICodeEdit();
 
-    void DrawSelf() override;
+    void Draw()
+    {
+        if (m_Visible)
+            DrawSelf();
+    }
+    void DrawSelf();
+
+    const TEString &GetID() const { return m_ID; }
+    void SetSize(const TEVector2 &size) { m_Size = size; }
+    const TEVector2 &GetSize() const { return m_Size; }
+    void SetVisible(bool visible) { m_Visible = visible; }
+    bool IsVisible() const { return m_Visible; }
 
     // Text & Content Management
     const TEString &GetText() const { return m_FullText; }
@@ -102,12 +112,9 @@ public:
     int GetErrorLine() const { return m_ErrorLine; }
     const TEString &GetErrorMessage() const { return m_ErrorMessage; }
 
-    // Live Validation & Diagnostics Drawer
+    // Live Validation
     void SetValidationDebounceSeconds(float seconds) { m_ValidationDebounceSeconds = seconds; }
     float GetValidationDebounceSeconds() const { return m_ValidationDebounceSeconds; }
-    void SetShowDiagnosticsPanel(bool show) { m_ShowDiagnosticsPanel = show; }
-    bool IsShowDiagnosticsPanel() const { return m_ShowDiagnosticsPanel; }
-    void DrawDiagnosticsPanel();
 
     // Breakpoint Management (Godot-Style)
     void ToggleBreakpoint(int line);
@@ -134,12 +141,19 @@ public:
 
     // Focus & Shortcuts
     bool IsFocused() const { return m_IsFocused; }
-    void SetFocused(bool focused) { m_IsFocused = focused; }
+    void SetFocused(bool focused);
     bool OnShortcut(const TEString &shortcutId);
+    static bool HasFocusedEditor();
+    static bool DispatchFocusedShortcut(const TEString &shortcutId);
 
-    // Cursor Navigation
+    // Cursor Navigation & 2D Scroll
     void SetCursor(int line, int col);
+    void JumpToLine(int oneBasedLine, int oneBasedCol = 1);
     TextCursorPos GetCursor() const { return m_Cursor; }
+    float GetScrollX() const { return m_ScrollX; }
+    float GetScrollY() const { return m_ScrollY; }
+    void SetScroll(float x, float y);
+    void EnsureCursorVisible();
 
     // Event Delegates
     TEFunction<void(const TEString &)> OnTextChanged;
@@ -151,17 +165,21 @@ private:
     void SyncFullTextFromLines();
     void InvalidateHighlightCache();
     void RebuildHighlightCacheIfNeeded() const;
+    void UpdateMaxLineWidthIfNeeded() const;
     TEArray<CodeCompletionItem> GetMergedCompletions(const TEString &prefix, const TEString &linePrefix) const;
     void UpdateAutoCompletePrefix(bool forceOpen = false);
     void HandleSearchQuery(const TEString &query);
     void HandleKeyboardInput();
-    void HandleMouseInput(const TEVector2 &canvasMin, const TEVector2 &textMin, float charWidth, float lineHeight,
-                          float scrollY);
+    void HandleMouseInput(const TEVector2 &canvasMin, const TEVector2 &textMin, float gutterScreenX, float charWidth,
+                          float lineHeight);
     void ClampCursor();
     bool HasSelection() const;
     void ClearSelection();
     void GetNormalizedSelection(TextCursorPos &outStart, TextCursorPos &outEnd) const;
 
+    TEString m_ID;
+    TEVector2 m_Size = {0.0f, 0.0f};
+    bool m_Visible = true;
     TEString m_FullText;
     TEArray<TEString> m_Lines;
     TextCursorPos m_Cursor;
@@ -186,11 +204,10 @@ private:
     mutable TEArray<TEArray<CodeHighlightToken>> m_LineTokenCache;
     mutable bool m_TokenCacheDirty = true;
 
-    // Debounced Live Validation & Diagnostics Panel
+    // Debounced Live Validation
     bool m_ValidationDirty = false;
     float m_ValidationTimer = 0.0f;
     float m_ValidationDebounceSeconds = 0.25f;
-    bool m_ShowDiagnosticsPanel = false;
 
     UISearchBar m_SearchBar;
     bool m_ShowSearchBar = false;
@@ -198,6 +215,13 @@ private:
 
     float m_BlinkTimer = 0.0f;
     bool m_IsFocused = false;
+    uint64_t m_FocusWidgetId = 0u;
+    float m_ScrollX = 0.0f;
+    float m_ScrollY = 0.0f;
+    float m_LastViewportW = 600.0f;
+    float m_LastViewportH = 300.0f;
+    mutable float m_CachedMaxLineWidth = 0.0f;
+    mutable bool m_MaxLineWidthDirty = true;
     TEString m_ListenerName;
 
     // Undo / Redo History
