@@ -1,13 +1,13 @@
 # Contributing to TimeEngine
 
-Thank you for contributing to TimeEngine. **TimeEngine is maintained by a single developer**, so clear, focused PRs are genuinely welcome and make reviews fast. Before opening a Pull Request, please skim the conventions below and browse the [Coding Standards](https://1shamay1.github.io/TimeEngine/architecture/coding-standards) and [Extending TimeEngine](https://1shamay1.github.io/TimeEngine/architecture/extending) guides.
+Thank you for contributing to TimeEngine. **TimeEngine is maintained by a single developer**, so clear, focused PRs are genuinely welcome and make reviews fast. Before opening a Pull Request, please skim the conventions below and browse the [Coding Standards](https://timeengineorg.github.io/TimeEngine/architecture/coding-standards) and [Extending TimeEngine](https://timeengineorg.github.io/TimeEngine/architecture/extending) guides.
 
 ---
 
 ## Code of Conduct & Community
 
 - By participating, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md) (Contributor Covenant v2.1). Report unacceptable behavior to **shankharajdatta2004@gmail.com** or repository maintainers.
-- Join [GitHub Discussions](https://github.com/1SHAMAY1/TimeEngine/discussions) for questions, RFCs, and architectural proposals before implementing major changes.
+- Join [GitHub Discussions](https://github.com/TimeEngineOrg/TimeEngine/discussions) for questions, RFCs, and architectural proposals before implementing major changes.
 
 ---
 
@@ -16,7 +16,7 @@ Thank you for contributing to TimeEngine. **TimeEngine is maintained by a single
 ### 1. Clone & Initialize Submodules
 
 ```bash
-git clone --recursive https://github.com/1SHAMAY1/TimeEngine.git
+git clone --recursive https://github.com/TimeEngineOrg/TimeEngine.git
 cd TimeEngine
 ```
 
@@ -66,7 +66,7 @@ Fill out the relevant sections of [`.github/PULL_REQUEST_TEMPLATE.md`](PULL_REQU
 
 - **Small & Focused PRs:** One bug fix or feature per PR keeps reviews fast for a solo maintainer. Use **Draft PRs** for work in progress.
 - **Avoid Duplicate Work:** Leaving a quick comment on an issue before starting is appreciated (no formal claim gate required).
-- **Major Changes First:** For large features or architectural changes not covered by an open issue, start a thread in [GitHub Discussions](https://github.com/1SHAMAY1/TimeEngine/discussions) first so you don't spend time on something that conflicts with the roadmap.
+- **Major Changes First:** For large features or architectural changes not covered by an open issue, start a thread in [GitHub Discussions](https://github.com/TimeEngineOrg/TimeEngine/discussions) first so you don't spend time on something that conflicts with the roadmap.
 - **Review Pace:** There is no strict PR cap or cooldown — just remember reviews are handled by one person. Opening several small, clean PRs is fine, though waiting for feedback when possible helps keep turnaround quick.
 - **Commit Formatting Help:** If CI flags a minor commit-header format issue on a fork PR, don't stress — maintainers can squash-merge with the formatted title.
 

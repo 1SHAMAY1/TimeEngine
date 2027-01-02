@@ -14,9 +14,9 @@ function readManifest() {
   if (!fs.existsSync(manifestPath)) {
     return {
       repo: {
-        owner: '1SHAMAY1',
+        owner: 'TimeEngineOrg',
         name: 'TimeEngine',
-        url: 'https://github.com/1SHAMAY1/TimeEngine'
+        url: 'https://github.com/TimeEngineOrg/TimeEngine'
       }
     }
   }
@@ -65,7 +65,7 @@ async function main() {
   }
 
   const manifest = readManifest()
-  const owner = manifest.repo?.owner || '1SHAMAY1'
+  const owner = manifest.repo?.owner || 'TimeEngineOrg'
   const repo = manifest.repo?.name || 'TimeEngine'
   const repoUrl = manifest.repo?.url || `https://github.com/${owner}/${repo}`
   const apiUrl = `https://api.github.com/repos/${owner}/${repo}/releases?per_page=10`

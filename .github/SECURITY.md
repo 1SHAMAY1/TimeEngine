@@ -16,7 +16,7 @@ We take the security and integrity of TimeEngine seriously. If you discover a se
 
 1. **Do NOT disclose the vulnerability publicly** (do not open public issues, discussions, or pull requests disclosing exploit details).
 2. **Report via GitHub Private Security Advisories (Preferred)**:
-   - Navigate to the [Security Advisories](https://github.com/1SHAMAY1/TimeEngine/security/advisories) tab on GitHub.
+   - Navigate to the [Security Advisories](https://github.com/TimeEngineOrg/TimeEngine/security/advisories) tab on GitHub.
    - Click **"Report a vulnerability"** to draft a private advisory directly with maintainers.
 3. **Report via Email**:
    - Alternatively, email the lead maintainer directly at **`shankharajdatta2004@gmail.com`** with the subject `[TimeEngine Security Vulnerability]`.

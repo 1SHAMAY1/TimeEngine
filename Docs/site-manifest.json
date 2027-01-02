@@ -1,16 +1,18 @@
 {
   "schemaVersion": 1,
   "repo": {
-    "owner": "1SHAMAY1",
+    "owner": "TimeEngineOrg",
     "name": "TimeEngine",
     "branch": "main",
-    "url": "https://github.com/1SHAMAY1/TimeEngine"
+    "url": "https://github.com/TimeEngineOrg/TimeEngine"
   },
   "site": {
     "title": "TimeEngine",
-    "description": "C++20 Integrated Game Development Environment (IGDE) — User Manual, Reference, Downloads, and Engine Architecture",
+    "description": "Open-source C++20 2D game engine and Integrated Game Development Environment (IGDE) with pure ECS, multi-backend RHI, Velox physics, ForgeUI, TScript, and 32 built-in asset editors.",
+    "url": "https://timeengineorg.github.io/TimeEngine/",
     "base": "/TimeEngine/",
     "brandingIcon": "Resources/Branding/TimeEngineIcon.png",
+    "ogImage": "Resources/Media/Screenshots/Editor_Viewport_Scene.png",
     "llmsTxt": "llms.txt"
   },
   "mediaRoots": [

@@ -22,7 +22,7 @@ interface ReleaseEntry {
   assets: ReleaseAsset[]
 }
 
-const repoUrl = computed(() => releasesData.repoUrl || 'https://github.com/1SHAMAY1/TimeEngine')
+const repoUrl = computed(() => releasesData.repoUrl || 'https://github.com/TimeEngineOrg/TimeEngine')
 const releases = computed<ReleaseEntry[]>(() =>
   Array.isArray(releasesData.releases) ? (releasesData.releases as ReleaseEntry[]) : []
 )
