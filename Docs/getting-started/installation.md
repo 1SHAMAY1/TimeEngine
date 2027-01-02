@@ -23,7 +23,7 @@ sudo apt update && sudo apt install -y \
 ## 1. Clone and Initialize Submodules
 
 ```bash
-git clone --recursive https://github.com/1SHAMAY1/TimeEngine.git
+git clone --recursive https://github.com/TimeEngineOrg/TimeEngine.git
 cd TimeEngine
 ```
 

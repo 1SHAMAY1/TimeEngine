@@ -1,5 +1,8 @@
 ---
 layout: home
+title: TimeEngine
+titleTemplate: ':title — Open-Source C++20 2D Game Engine & IGDE'
+description: Open-source C++20 2D game engine and Integrated Game Development Environment (IGDE) for Windows, Linux, and macOS with pure ECS, OpenGL/Vulkan/DirectX 11/Metal/GLES RHI, Velox 2D physics, ForgeUI, TScript, and 32 built-in asset editors.
 
 hero:
   name: TimeEngine

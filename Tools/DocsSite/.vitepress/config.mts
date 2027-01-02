@@ -10,7 +10,10 @@ const manifestPath = path.join(repoRoot, 'Docs', 'site-manifest.json')
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
 
 const brandIconPath = path.join(repoRoot, manifest.site.brandingIcon)
+const ogImagePath = path.join(repoRoot, manifest.site.ogImage)
 const llmsTxtPath = path.join(repoRoot, manifest.site.llmsTxt)
+const siteUrl = manifest.site.url.endsWith('/') ? manifest.site.url : `${manifest.site.url}/`
+const ogImageUrl = `${siteUrl}branding/og-preview.png`
 const generatedReleasesPath = path.join(__dirname, 'generated', 'releases.json')
 
 // Ensure generated/releases.json exists even if VitePress is invoked directly without fetch-releases.mjs
@@ -65,6 +68,7 @@ function repoStaticBridge() {
 }
 
 export default withMermaid({
+  lang: 'en-US',
   title: manifest.site.title,
   description: manifest.site.description,
   base: manifest.site.base,
@@ -75,6 +79,9 @@ export default withMermaid({
   lastUpdated: true,
   appearance: true,
   ignoreDeadLinks: false,
+  sitemap: {
+    hostname: siteUrl
+  },
 
   markdown: {
     languageAlias: {
@@ -92,6 +99,14 @@ export default withMermaid({
 
   head: [
     ['link', { rel: 'icon', type: 'image/png', href: `${manifest.site.base}branding/TimeEngineIcon.png` }],
+    ['meta', { name: 'google-site-verification', content: 'sbfvggm7xB5TslPbipPCdfZNQTBoqlUJO2c0_lvthAI' }],
+    ['meta', { name: 'theme-color', content: '#0969da' }],
+    ['meta', { name: 'author', content: 'Shankharaj Datta' }],
+    ['meta', { name: 'keywords', content: 'TimeEngine, C++20 game engine, 2D game engine, IGDE, ECS, entity component system, Vulkan, OpenGL, DirectX 11, Metal, OpenGL ES, Velox physics, ForgeUI, TScript, sprite editor, open source game engine' }],
+    ['meta', { property: 'og:site_name', content: manifest.site.title }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:locale', content: 'en_US' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     [
       'script',
       { id: 'te-init-theme-mode' },
@@ -106,6 +121,51 @@ export default withMermaid({
       })();`
     ]
   ],
+
+  transformHead({ pageData }) {
+    const rawPath = pageData.relativePath
+      .replace(/\.md$/, '')
+      .replace(/(^|\/)index$/, '')
+    const canonicalUrl = rawPath ? `${siteUrl}${rawPath}` : siteUrl
+    const pageTitle = pageData.title && pageData.title !== manifest.site.title
+      ? `${pageData.title} | ${manifest.site.title}`
+      : `${manifest.site.title} — Open-Source C++20 2D Game Engine & IGDE`
+    const pageDescription = pageData.description || manifest.site.description
+
+    const tags: Array<[string, Record<string, string>] | [string, Record<string, string>, string]> = [
+      ['link', { rel: 'canonical', href: canonicalUrl }],
+      ['meta', { property: 'og:title', content: pageTitle }],
+      ['meta', { property: 'og:description', content: pageDescription }],
+      ['meta', { property: 'og:url', content: canonicalUrl }],
+      ['meta', { property: 'og:image', content: ogImageUrl }],
+      ['meta', { property: 'og:image:alt', content: 'TimeEngine editor viewport and 2D scene workspace' }],
+      ['meta', { name: 'twitter:title', content: pageTitle }],
+      ['meta', { name: 'twitter:description', content: pageDescription }],
+      ['meta', { name: 'twitter:image', content: ogImageUrl }]
+    ]
+
+    if (pageData.relativePath === 'index.md') {
+      tags.push([
+        'script',
+        { type: 'application/ld+json' },
+        JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'SoftwareSourceCode',
+          name: manifest.site.title,
+          description: manifest.site.description,
+          url: siteUrl,
+          codeRepository: manifest.repo.url,
+          programmingLanguage: ['C++20', 'TScript'],
+          operatingSystem: ['Windows', 'Linux', 'macOS'],
+          license: 'https://opensource.org/licenses/MIT',
+          applicationCategory: 'DeveloperApplication',
+          image: ogImageUrl
+        })
+      ])
+    }
+
+    return tags
+  },
 
   vite: {
     resolve: {
@@ -138,9 +198,18 @@ export default withMermaid({
       fs.mkdirSync(outBrandingDir, { recursive: true })
       fs.copyFileSync(brandIconPath, path.join(outBrandingDir, 'TimeEngineIcon.png'))
     }
+    if (fs.existsSync(ogImagePath)) {
+      fs.mkdirSync(outBrandingDir, { recursive: true })
+      fs.copyFileSync(ogImagePath, path.join(outBrandingDir, 'og-preview.png'))
+    }
     if (fs.existsSync(llmsTxtPath)) {
       fs.copyFileSync(llmsTxtPath, path.join(siteConfig.outDir, 'llms.txt'))
     }
+    fs.writeFileSync(
+      path.join(siteConfig.outDir, 'robots.txt'),
+      `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}sitemap.xml\n`,
+      'utf8'
+    )
   },
 
   themeConfig: {

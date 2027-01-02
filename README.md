@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://1shamay1.github.io/TimeEngine/"><img src="https://img.shields.io/badge/Docs-GitHub%20Pages-0969da.svg" alt="Documentation"></a>
+  <a href="https://timeengineorg.github.io/TimeEngine/"><img src="https://img.shields.io/badge/Docs-GitHub%20Pages-0969da.svg" alt="Documentation"></a>
   <img src="https://img.shields.io/badge/Language-C%2B%2B20-blue.svg" alt="C++20">
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg" alt="Windows | Linux | macOS">
   <img src="https://img.shields.io/badge/Graphics-OpenGL%20%7C%20Vulkan%20%7C%20Metal%20%7C%20DX11%20%7C%20GLES-orange.svg" alt="Graphics Backends">
@@ -39,7 +39,7 @@ Traditional game development forces constant context-switching between separate 
 
 ### Sample Showcases
 
-Showcase scenes live under `Samples/SampleShowcase/TScript/Assets/Scenes/` as `.teasset` files, with screenshots and 10s recordings under [`Resources/Media/`](Resources/Media/). See the full gallery and video players on the [Showcase page](https://1shamay1.github.io/TimeEngine/getting-started/showcase).
+Showcase scenes live under `Samples/SampleShowcase/TScript/Assets/Scenes/` as `.teasset` files, with screenshots and 10s recordings under [`Resources/Media/`](Resources/Media/). See the full gallery and video players on the [Showcase page](https://timeengineorg.github.io/TimeEngine/getting-started/showcase).
 
 | 2D Physics Arena (Velox XPBD) | ParticleFX Showcase | 2D Lighting & Post-Process |
 | :---: | :---: | :---: |
@@ -55,7 +55,7 @@ Showcase scenes live under `Samples/SampleShowcase/TScript/Assets/Scenes/` as `.
 ### 1. Clone & Initialize Submodules
 
 ```bash
-git clone --recursive https://github.com/1SHAMAY1/TimeEngine.git
+git clone --recursive https://github.com/TimeEngineOrg/TimeEngine.git
 cd TimeEngine
 ```
 
@@ -112,7 +112,7 @@ Measured via the headless stress suite (`--headless --stress-test`), using stand
 
 ## Documentation
 
-Browse the searchable documentation site at **[https://1shamay1.github.io/TimeEngine/](https://1shamay1.github.io/TimeEngine/)** or directly in [`Docs/`](Docs/index.md):
+Browse the searchable documentation site at **[https://timeengineorg.github.io/TimeEngine/](https://timeengineorg.github.io/TimeEngine/)** or directly in [`Docs/`](Docs/index.md):
 
 - **Getting Started:** [Installation](Docs/getting-started/installation.md) · [First Project](Docs/getting-started/first-project.md) · [Showcase](Docs/getting-started/showcase.md)
 - **User Manual:** [Editor Workspace](Docs/manual/editor-workspace.md) · [Scenes & ECS](Docs/manual/scenes-and-ecs.md) · [Assets & `.teasset`](Docs/manual/assets-and-teasset.md) · [TScript](Docs/manual/scripting/tscript.md) · [C++ & Hybrid](Docs/manual/scripting/cpp-and-hybrid.md) · [CLI & Testing](Docs/manual/cli-and-automation.md)
@@ -125,6 +125,6 @@ Browse the searchable documentation site at **[https://1shamay1.github.io/TimeEn
 
 ## Community & License
 
-- [GitHub Discussions](https://github.com/1SHAMAY1/TimeEngine/discussions) — Questions, showcases, RFCs, and engine architecture discussions.
+- [GitHub Discussions](https://github.com/TimeEngineOrg/TimeEngine/discussions) — Questions, showcases, RFCs, and engine architecture discussions.
 - [Code of Conduct](.github/CODE_OF_CONDUCT.md) — Contributor Covenant v2.1 standards.
 - Licensed under the [MIT License](LICENSE).
