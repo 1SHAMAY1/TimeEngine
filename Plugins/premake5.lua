@@ -222,7 +222,7 @@ for _, pluginDescriptor in ipairs(allPlugins) do
                 'xcopy /Y /Q "' .. pluginDir .. '\\*.teplugin" "$(OutDir)" > nul'
             }
 
-        filter { "action:gmake*" }
+        filter { "action:gmake* or xcode*" }
             postbuildcommands {
                 '{COPY} "' .. pluginDescriptor .. '" "%{cfg.targetdir}/"'
             }

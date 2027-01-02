@@ -1481,10 +1481,7 @@ TEString ShaderLibrary::GetInstanced2DVertexShader()
         )";
 }
 
-TEString ShaderLibrary::GetInstanced2DFragmentShader()
-{
-    return GetBatch2DFragmentShader();
-}
+TEString ShaderLibrary::GetInstanced2DFragmentShader() { return GetBatch2DFragmentShader(); }
 
 TEString ShaderLibrary::GetInstancedCircle2DVertexShader()
 {

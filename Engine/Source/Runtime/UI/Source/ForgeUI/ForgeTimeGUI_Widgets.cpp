@@ -95,8 +95,7 @@ bool ForgeTimeGUIBackend::Button(const TEString &label, const ButtonConfig &cfg)
     const uint64_t expectedId = ctx->GetID(visible.c_str());
     if (cfg.Disabled)
         forge::BeginDisabled(true, ctx);
-    const bool clicked =
-        forge::Button(visible.c_str(), ForgeToDim(safeW), ForgeToDim(cfg.Height), style, ctx);
+    const bool clicked = forge::Button(visible.c_str(), ForgeToDim(safeW), ForgeToDim(cfg.Height), style, ctx);
     if (cfg.Disabled)
         forge::EndDisabled(ctx);
     if (ctx->GetLastItem().id != expectedId)
@@ -499,9 +498,8 @@ bool ForgeTimeGUIBackend::InputTextWithHint(const TEString &label, const TEStrin
     TEArray<uint8_t> buf;
     CopyStringToByteBuf(value, buf, 512u);
     const uint32_t vBefore = ctx->GetDrawList().GetVertexCount();
-    const bool changed =
-        forge::InputTextWithHint(visible.c_str(), hint.c_str(), reinterpret_cast<char *>(buf.Data()), buf.Num(),
-                                 ForgeToDim(ResolveRowSafeInputWidth(width)), ctx);
+    const bool changed = forge::InputTextWithHint(visible.c_str(), hint.c_str(), reinterpret_cast<char *>(buf.Data()),
+                                                  buf.Num(), ForgeToDim(ResolveRowSafeInputWidth(width)), ctx);
     ApplyTextCaretBlink(ctx, vBefore, changed);
     if (changed)
         value = TEString(reinterpret_cast<const char *>(buf.Data()));

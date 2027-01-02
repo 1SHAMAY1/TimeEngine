@@ -787,7 +787,8 @@ void VectorEditorSubmode::DrawVectorCanvas(SpriteMode *mode)
             TEVector2 vx1 = NormToScreen(TEVector2(t, 1.0f));
             TEVector2 vy0 = NormToScreen(TEVector2(0.0f, t));
             TEVector2 vy1 = NormToScreen(TEVector2(1.0f, t));
-            TEColor gCol = (i == 0 || i == m_GridSubdivisions) ? VecRGBA8(80, 120, 160, 140) : VecRGBA8(90, 95, 110, 48);
+            TEColor gCol =
+                (i == 0 || i == m_GridSubdivisions) ? VecRGBA8(80, 120, 160, 140) : VecRGBA8(90, 95, 110, 48);
             dl.AddLine(vx0, vx1, gCol, 1.0f);
             dl.AddLine(vy0, vy1, gCol, 1.0f);
         }

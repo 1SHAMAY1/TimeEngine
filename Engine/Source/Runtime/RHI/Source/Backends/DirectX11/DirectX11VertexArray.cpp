@@ -164,8 +164,7 @@ void DirectX11VertexArray::RebuildInputLayout()
             if (element.Type == ShaderDataType::Mat3 || element.Type == ShaderDataType::Mat4)
             {
                 const uint32_t count = element.GetComponentCount();
-                const DXGI_FORMAT colFmt =
-                    (count == 4) ? DXGI_FORMAT_R32G32B32A32_FLOAT : DXGI_FORMAT_R32G32B32_FLOAT;
+                const DXGI_FORMAT colFmt = (count == 4) ? DXGI_FORMAT_R32G32B32A32_FLOAT : DXGI_FORMAT_R32G32B32_FLOAT;
                 const char *colType = (count == 4) ? "float4" : "float3";
                 for (uint32_t c = 0; c < count; ++c)
                 {

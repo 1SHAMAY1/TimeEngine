@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "PhysicsWorld.hpp"
 #include "Log.h"
+#include "Threading/TaskSystem.hpp"
 #include "Time/Instrumentor.hpp"
 #include "MathUtils.hpp"
 #include <velox/VeloxAPI.h>
@@ -204,8 +205,15 @@ void PhysicsWorld::Step(float dt)
         }
     }
 
-    // 2. Step Velox Simulation
-    Velox_Step((VeloxWorld *)m_VeloxWorld, dt);
+    // 2. Step Velox Simulation (on dedicated PhysicsThread when active)
+    if (TaskSystem::IsPhysicsThreadRunning())
+    {
+        TaskSystem::ExecuteOnPhysicsThreadBlocking([this, dt]() { Velox_Step((VeloxWorld *)m_VeloxWorld, dt); });
+    }
+    else
+    {
+        Velox_Step((VeloxWorld *)m_VeloxWorld, dt);
+    }
 
     // 3. Query simulated results back to contiguous RigidBody value storage
     for (size_t i = 0; i < m_Bodies.Num(); ++i)

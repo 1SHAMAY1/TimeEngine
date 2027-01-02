@@ -225,8 +225,7 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
                             if (tc->Parent != 0 && em.IsValid(tc->Parent))
                             {
-                                TEMatrix4 pMat =
-                                    GameplayUtils::ResolveWorldTransform(em, Entity(tc->Parent, &em));
+                                TEMatrix4 pMat = GameplayUtils::ResolveWorldTransform(em, Entity(tc->Parent, &em));
                                 float pRot = Atan2(pMat[0][1], pMat[0][0]);
                                 float pScaleX = Sqrt(pMat[0][0] * pMat[0][0] + pMat[0][1] * pMat[0][1]);
                                 float pScaleY = Sqrt(pMat[1][0] * pMat[1][0] + pMat[1][1] * pMat[1][1]);
@@ -348,13 +347,12 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                                 if (auto *endTc = em.GetComponent<TransformComponent>(s_DragEntityId))
                                 {
                                     const TETransform &endT = endTc->Transform;
-                                    const bool changed =
-                                        (endT.Position.x != s_DragStartTransform.Position.x ||
-                                         endT.Position.y != s_DragStartTransform.Position.y ||
-                                         endT.Position.z != s_DragStartTransform.Position.z ||
-                                         endT.Rotation.Roll != s_DragStartTransform.Rotation.Roll ||
-                                         endT.Scale.Scale.x != s_DragStartTransform.Scale.Scale.x ||
-                                         endT.Scale.Scale.y != s_DragStartTransform.Scale.Scale.y);
+                                    const bool changed = (endT.Position.x != s_DragStartTransform.Position.x ||
+                                                          endT.Position.y != s_DragStartTransform.Position.y ||
+                                                          endT.Position.z != s_DragStartTransform.Position.z ||
+                                                          endT.Rotation.Roll != s_DragStartTransform.Rotation.Roll ||
+                                                          endT.Scale.Scale.x != s_DragStartTransform.Scale.Scale.x ||
+                                                          endT.Scale.Scale.y != s_DragStartTransform.Scale.Scale.y);
                                     if (changed)
                                     {
                                         auto &undo = EditorWorld::GetUndoHistory();
@@ -391,145 +389,147 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 TransformComponent *tc = &tcRef;
 
                 TEVector2 worldPos(tc->Transform.Position.x, tc->Transform.Position.y);
-            TEVector2 noteScreenPos =
-                vpMin + GameplayUtils::WorldToViewportPixel(worldPos, vpSize, TEVector2(camPos.x, camPos.y), camZoom);
+                TEVector2 noteScreenPos = vpMin + GameplayUtils::WorldToViewportPixel(
+                                                      worldPos, vpSize, TEVector2(camPos.x, camPos.y), camZoom);
 
-            TEColor headerColor = TEColor::FromRGBA8(66, 165, 245, 255);
-            TEColor bodyColor = TEColor::FromRGBA8(30, 41, 59, 238);
+                TEColor headerColor = TEColor::FromRGBA8(66, 165, 245, 255);
+                TEColor bodyColor = TEColor::FromRGBA8(30, 41, 59, 238);
 
-            switch (note->ColorTheme)
-            {
-            case EStickyNoteColor::Yellow:
-                headerColor = TEColor::FromRGBA8(249, 168, 37, 255);
-                bodyColor = TEColor::FromRGBA8(51, 42, 21, 238);
-                break;
-            case EStickyNoteColor::Green:
-                headerColor = TEColor::FromRGBA8(67, 160, 71, 255);
-                bodyColor = TEColor::FromRGBA8(20, 46, 27, 238);
-                break;
-            case EStickyNoteColor::Pink:
-                headerColor = TEColor::FromRGBA8(233, 30, 99, 255);
-                bodyColor = TEColor::FromRGBA8(56, 20, 36, 238);
-                break;
-            case EStickyNoteColor::Dark:
-                headerColor = TEColor::FromRGBA8(71, 85, 105, 255);
-                bodyColor = TEColor::FromRGBA8(30, 41, 59, 238);
-                break;
-            case EStickyNoteColor::Custom:
-                headerColor = TEColor(note->CustomColor.r, note->CustomColor.g, note->CustomColor.b, 1.0f);
-                bodyColor = TEColor(note->CustomColor.r * 0.33f, note->CustomColor.g * 0.33f,
-                                    note->CustomColor.b * 0.33f, 0.93f);
-                break;
-            case EStickyNoteColor::Blue:
-            default:
-                headerColor = TEColor::FromRGBA8(30, 136, 229, 255);
-                bodyColor = TEColor::FromRGBA8(16, 42, 67, 238);
-                break;
-            }
-
-            float noteW = note->IsCollapsed ? 140.0f : ((note->Size.x >= 60.0f) ? note->Size.x : 220.0f);
-            float noteH = note->IsCollapsed ? 26.0f : ((note->Size.y >= 40.0f) ? note->Size.y : 130.0f);
-
-            bool isSelected = editor->GetSelectedEntities().find(entity) != editor->GetSelectedEntities().end();
-
-            // Draw note card background & header
-            dl.AddRectFilled(noteScreenPos, noteScreenPos + TEVector2(noteW, noteH), bodyColor, 6.0f);
-            dl.AddRectFilled(noteScreenPos, noteScreenPos + TEVector2(noteW, 24.0f), headerColor, 6.0f);
-            dl.AddRect(noteScreenPos, noteScreenPos + TEVector2(noteW, noteH),
-                       isSelected ? TEColor::White() : headerColor, 6.0f, isSelected ? 2.0f : 1.5f);
-
-            // Note title
-            dl.AddText(noteScreenPos + TEVector2(8.0f, 4.0f), note->Title, TEColor::White());
-
-            // Note body text (if expanded) with boundary text wrapping
-            if (!note->IsCollapsed && !note->Content.IsEmpty())
-            {
-                dl.PushClipRect(noteScreenPos + TEVector2(6.0f, 26.0f),
-                                noteScreenPos + TEVector2(noteW - 6.0f, noteH - 6.0f));
-
-                float wrapWidth = noteW - 16.0f;
-                float lineHeight = 16.0f;
-                float currentY = noteScreenPos.y + 30.0f;
-
-                TEArray<TEString> paragraphs = note->Content.Split("\n");
-                for (const auto &para : paragraphs)
+                switch (note->ColorTheme)
                 {
-                    if (currentY + lineHeight > noteScreenPos.y + noteH)
-                        break;
+                case EStickyNoteColor::Yellow:
+                    headerColor = TEColor::FromRGBA8(249, 168, 37, 255);
+                    bodyColor = TEColor::FromRGBA8(51, 42, 21, 238);
+                    break;
+                case EStickyNoteColor::Green:
+                    headerColor = TEColor::FromRGBA8(67, 160, 71, 255);
+                    bodyColor = TEColor::FromRGBA8(20, 46, 27, 238);
+                    break;
+                case EStickyNoteColor::Pink:
+                    headerColor = TEColor::FromRGBA8(233, 30, 99, 255);
+                    bodyColor = TEColor::FromRGBA8(56, 20, 36, 238);
+                    break;
+                case EStickyNoteColor::Dark:
+                    headerColor = TEColor::FromRGBA8(71, 85, 105, 255);
+                    bodyColor = TEColor::FromRGBA8(30, 41, 59, 238);
+                    break;
+                case EStickyNoteColor::Custom:
+                    headerColor = TEColor(note->CustomColor.r, note->CustomColor.g, note->CustomColor.b, 1.0f);
+                    bodyColor = TEColor(note->CustomColor.r * 0.33f, note->CustomColor.g * 0.33f,
+                                        note->CustomColor.b * 0.33f, 0.93f);
+                    break;
+                case EStickyNoteColor::Blue:
+                default:
+                    headerColor = TEColor::FromRGBA8(30, 136, 229, 255);
+                    bodyColor = TEColor::FromRGBA8(16, 42, 67, 238);
+                    break;
+                }
 
-                    if (para.IsEmpty())
+                float noteW = note->IsCollapsed ? 140.0f : ((note->Size.x >= 60.0f) ? note->Size.x : 220.0f);
+                float noteH = note->IsCollapsed ? 26.0f : ((note->Size.y >= 40.0f) ? note->Size.y : 130.0f);
+
+                bool isSelected = editor->GetSelectedEntities().find(entity) != editor->GetSelectedEntities().end();
+
+                // Draw note card background & header
+                dl.AddRectFilled(noteScreenPos, noteScreenPos + TEVector2(noteW, noteH), bodyColor, 6.0f);
+                dl.AddRectFilled(noteScreenPos, noteScreenPos + TEVector2(noteW, 24.0f), headerColor, 6.0f);
+                dl.AddRect(noteScreenPos, noteScreenPos + TEVector2(noteW, noteH),
+                           isSelected ? TEColor::White() : headerColor, 6.0f, isSelected ? 2.0f : 1.5f);
+
+                // Note title
+                dl.AddText(noteScreenPos + TEVector2(8.0f, 4.0f), note->Title, TEColor::White());
+
+                // Note body text (if expanded) with boundary text wrapping
+                if (!note->IsCollapsed && !note->Content.IsEmpty())
+                {
+                    dl.PushClipRect(noteScreenPos + TEVector2(6.0f, 26.0f),
+                                    noteScreenPos + TEVector2(noteW - 6.0f, noteH - 6.0f));
+
+                    float wrapWidth = noteW - 16.0f;
+                    float lineHeight = 16.0f;
+                    float currentY = noteScreenPos.y + 30.0f;
+
+                    TEArray<TEString> paragraphs = note->Content.Split("\n");
+                    for (const auto &para : paragraphs)
                     {
-                        currentY += lineHeight * 0.7f;
-                        continue;
-                    }
+                        if (currentY + lineHeight > noteScreenPos.y + noteH)
+                            break;
 
-                    TEArray<TEString> words = para.Split(" ");
-                    TEString currentLine = "";
-
-                    for (const auto &w : words)
-                    {
-                        TEString testLine = currentLine.IsEmpty() ? w : (currentLine + " " + w);
-                        TEVector2 textSize = TimeGUI::CalcTextSize(testLine);
-                        if (textSize.x > wrapWidth && !currentLine.IsEmpty())
+                        if (para.IsEmpty())
                         {
-                            dl.AddText(TEVector2(noteScreenPos.x + 8.0f, currentY), currentLine, TEColor::FromRGBA8(226, 232, 240, 255));
+                            currentY += lineHeight * 0.7f;
+                            continue;
+                        }
+
+                        TEArray<TEString> words = para.Split(" ");
+                        TEString currentLine = "";
+
+                        for (const auto &w : words)
+                        {
+                            TEString testLine = currentLine.IsEmpty() ? w : (currentLine + " " + w);
+                            TEVector2 textSize = TimeGUI::CalcTextSize(testLine);
+                            if (textSize.x > wrapWidth && !currentLine.IsEmpty())
+                            {
+                                dl.AddText(TEVector2(noteScreenPos.x + 8.0f, currentY), currentLine,
+                                           TEColor::FromRGBA8(226, 232, 240, 255));
+                                currentY += lineHeight;
+                                if (currentY + lineHeight > noteScreenPos.y + noteH)
+                                    break;
+                                currentLine = w;
+                            }
+                            else
+                            {
+                                currentLine = testLine;
+                            }
+                        }
+
+                        if (!currentLine.IsEmpty() && currentY + lineHeight <= noteScreenPos.y + noteH)
+                        {
+                            dl.AddText(TEVector2(noteScreenPos.x + 8.0f, currentY), currentLine,
+                                       TEColor::FromRGBA8(226, 232, 240, 255));
                             currentY += lineHeight;
-                            if (currentY + lineHeight > noteScreenPos.y + noteH)
-                                break;
-                            currentLine = w;
-                        }
-                        else
-                        {
-                            currentLine = testLine;
                         }
                     }
 
-                    if (!currentLine.IsEmpty() && currentY + lineHeight <= noteScreenPos.y + noteH)
+                    dl.PopClipRect();
+
+                    // Interactive resize grip in bottom-right corner when selected
+                    if (isSelected)
                     {
-                        dl.AddText(TEVector2(noteScreenPos.x + 8.0f, currentY), currentLine, TEColor::FromRGBA8(226, 232, 240, 255));
-                        currentY += lineHeight;
-                    }
-                }
+                        TEVector2 br = noteScreenPos + TEVector2(noteW, noteH);
+                        const TEColor gripCol = TEColor::FromRGBA8(204, 204, 204, 255);
+                        dl.AddLine(TEVector2(br.x - 10.0f, br.y - 2.0f), TEVector2(br.x - 2.0f, br.y - 10.0f), gripCol,
+                                   1.5f);
+                        dl.AddLine(TEVector2(br.x - 6.0f, br.y - 2.0f), TEVector2(br.x - 2.0f, br.y - 6.0f), gripCol,
+                                   1.5f);
 
-                dl.PopClipRect();
+                        TEVector2 mPos = TimeGUI::GetMousePos();
+                        bool isOverGrip =
+                            (mPos.x >= br.x - 12.0f && mPos.x <= br.x && mPos.y >= br.y - 12.0f && mPos.y <= br.y);
+                        static EntityID s_ResizingNoteID = 0;
 
-                // Interactive resize grip in bottom-right corner when selected
-                if (isSelected)
-                {
-                    TEVector2 br = noteScreenPos + TEVector2(noteW, noteH);
-                    const TEColor gripCol = TEColor::FromRGBA8(204, 204, 204, 255);
-                    dl.AddLine(TEVector2(br.x - 10.0f, br.y - 2.0f), TEVector2(br.x - 2.0f, br.y - 10.0f), gripCol,
-                               1.5f);
-                    dl.AddLine(TEVector2(br.x - 6.0f, br.y - 2.0f), TEVector2(br.x - 2.0f, br.y - 6.0f), gripCol,
-                               1.5f);
-
-                    TEVector2 mPos = TimeGUI::GetMousePos();
-                    bool isOverGrip =
-                        (mPos.x >= br.x - 12.0f && mPos.x <= br.x && mPos.y >= br.y - 12.0f && mPos.y <= br.y);
-                    static EntityID s_ResizingNoteID = 0;
-
-                    if (editor->IsViewportHovered() && TimeGUI::IsCurrentWindowInputAllowed() &&
-                        !TimeGUI::IsAnyModalOrPopupOpen() && isOverGrip && TimeGUI::IsMouseClicked(0))
-                    {
-                        s_ResizingNoteID = id;
-                    }
-
-                    if (s_ResizingNoteID == id)
-                    {
-                        if (TimeGUI::IsMouseDown(0))
+                        if (editor->IsViewportHovered() && TimeGUI::IsCurrentWindowInputAllowed() &&
+                            !TimeGUI::IsAnyModalOrPopupOpen() && isOverGrip && TimeGUI::IsMouseClicked(0))
                         {
-                            float newW = mPos.x - noteScreenPos.x;
-                            float newH = mPos.y - noteScreenPos.y;
-                            note->Size.x = (newW >= 80.0f) ? newW : 80.0f;
-                            note->Size.y = (newH >= 50.0f) ? newH : 50.0f;
+                            s_ResizingNoteID = id;
                         }
-                        else
+
+                        if (s_ResizingNoteID == id)
                         {
-                            s_ResizingNoteID = 0;
+                            if (TimeGUI::IsMouseDown(0))
+                            {
+                                float newW = mPos.x - noteScreenPos.x;
+                                float newH = mPos.y - noteScreenPos.y;
+                                note->Size.x = (newW >= 80.0f) ? newW : 80.0f;
+                                note->Size.y = (newH >= 50.0f) ? newH : 50.0f;
+                            }
+                            else
+                            {
+                                s_ResizingNoteID = 0;
+                            }
                         }
                     }
                 }
-            }
             });
     }
 
@@ -580,11 +580,10 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     float pillLeftWidth = 12.0f; // Left + right inner padding
     for (const auto &entry : topLeftItems)
     {
-        const float itemW = entry.Place->Width > 0.0f
-                                ? entry.Place->Width
-                                : (entry.Cmd->Label.IsEmpty()
-                                       ? 28.0f
-                                       : (TimeGUI::CalcTextSize(entry.Cmd->Label.c_str()).x + 20.0f));
+        const float itemW =
+            entry.Place->Width > 0.0f
+                ? entry.Place->Width
+                : (entry.Cmd->Label.IsEmpty() ? 28.0f : (TimeGUI::CalcTextSize(entry.Cmd->Label.c_str()).x + 20.0f));
         pillLeftWidth += itemW + 4.0f;
     }
     if (pillLeftWidth < 40.0f)
@@ -602,21 +601,19 @@ void ViewportPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
     for (size_t i = 0; i < topRightItems.Num(); ++i)
     {
         const auto &entry = topRightItems[i];
-        const float itemW = entry.Place->Width > 0.0f
-                                ? entry.Place->Width
-                                : (entry.Cmd->Label.IsEmpty()
-                                       ? 28.0f
-                                       : (TimeGUI::CalcTextSize(entry.Cmd->Label.c_str()).x + 20.0f));
+        const float itemW =
+            entry.Place->Width > 0.0f
+                ? entry.Place->Width
+                : (entry.Cmd->Label.IsEmpty() ? 28.0f : (TimeGUI::CalcTextSize(entry.Cmd->Label.c_str()).x + 20.0f));
         pillRightWidth += itemW + (i + 1u < topRightItems.Num() ? 3.0f : 0.0f);
     }
     if (pillRightWidth < 40.0f)
         pillRightWidth = 40.0f;
 
     TEVector2 overlayPosRight = TEVector2(vpMin.x + vpSize.x - pillRightWidth - 12.0f, vpMin.y + 12.0f);
-    bool isOverRightPill =
-        !modeWantsSplitView && !topRightItems.IsEmpty() &&
-        (mousePos.x >= overlayPosRight.x && mousePos.x <= overlayPosRight.x + pillRightWidth &&
-         mousePos.y >= overlayPosRight.y && mousePos.y <= overlayPosRight.y + pillHeight);
+    bool isOverRightPill = !modeWantsSplitView && !topRightItems.IsEmpty() &&
+                           (mousePos.x >= overlayPosRight.x && mousePos.x <= overlayPosRight.x + pillRightWidth &&
+                            mousePos.y >= overlayPosRight.y && mousePos.y <= overlayPosRight.y + pillHeight);
 
     bool isOverOverlayUI = isOverLeftPill || isOverRightPill;
 
@@ -1088,25 +1085,25 @@ static void RegisterViewportRightPillContributors(TERef<EditorLayer> editor)
         EditorWorld::RegisterCommand(cmd);
     };
 
-    addTool("VpToolSelect", 0, "Select Tool (Q)",
-            [](const TimeGUIDrawList &dl, const TEVector2 &c, uint32_t col)
-            { EditorUtils::DrawSelectIcon(dl, c, 16.0f, col); },
-            [editor]() { editor->SetGizmoType(EditorLayer::GizmoType::None); });
+    addTool(
+        "VpToolSelect", 0, "Select Tool (Q)", [](const TimeGUIDrawList &dl, const TEVector2 &c, uint32_t col)
+        { EditorUtils::DrawSelectIcon(dl, c, 16.0f, col); },
+        [editor]() { editor->SetGizmoType(EditorLayer::GizmoType::None); });
 
-    addTool("VpToolTranslate", 1, "Move / Translate (W)",
-            [](const TimeGUIDrawList &dl, const TEVector2 &c, uint32_t col)
-            { EditorUtils::DrawTranslateIcon(dl, c, 16.0f, col); },
-            [editor]() { editor->SetGizmoType(EditorLayer::GizmoType::Translate); });
+    addTool(
+        "VpToolTranslate", 1, "Move / Translate (W)", [](const TimeGUIDrawList &dl, const TEVector2 &c, uint32_t col)
+        { EditorUtils::DrawTranslateIcon(dl, c, 16.0f, col); },
+        [editor]() { editor->SetGizmoType(EditorLayer::GizmoType::Translate); });
 
-    addTool("VpToolRotate", 2, "Rotate (E)",
-            [](const TimeGUIDrawList &dl, const TEVector2 &c, uint32_t col)
-            { EditorUtils::DrawRotateIcon(dl, c, 16.0f, col); },
-            [editor]() { editor->SetGizmoType(EditorLayer::GizmoType::Rotate); });
+    addTool(
+        "VpToolRotate", 2, "Rotate (E)", [](const TimeGUIDrawList &dl, const TEVector2 &c, uint32_t col)
+        { EditorUtils::DrawRotateIcon(dl, c, 16.0f, col); },
+        [editor]() { editor->SetGizmoType(EditorLayer::GizmoType::Rotate); });
 
-    addTool("VpToolScale", 3, "Scale (R)",
-            [](const TimeGUIDrawList &dl, const TEVector2 &c, uint32_t col)
-            { EditorUtils::DrawScaleIcon(dl, c, 16.0f, col); },
-            [editor]() { editor->SetGizmoType(EditorLayer::GizmoType::Scale); });
+    addTool(
+        "VpToolScale", 3, "Scale (R)", [](const TimeGUIDrawList &dl, const TEVector2 &c, uint32_t col)
+        { EditorUtils::DrawScaleIcon(dl, c, 16.0f, col); },
+        [editor]() { editor->SetGizmoType(EditorLayer::GizmoType::Scale); });
 
     EditorCommandComponent snapCmd;
     snapCmd.ID = "VpToolSnap";

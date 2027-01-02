@@ -50,4 +50,4 @@ struct MovementSystemAutoReg
     }
 };
 static MovementSystemAutoReg s_MovementSystemAutoReg;
-}
+} // namespace

@@ -3,7 +3,8 @@
 #include "ComponentRegistry.hpp"
 #include "Renderer2D.hpp"
 
-TE_CLASS(Component, DisplayName = "Triangle Collider Component", Category = "Physics", IconKey = "SpriteTools/TriangleIcon")
+TE_CLASS(Component, DisplayName = "Triangle Collider Component", Category = "Physics",
+         IconKey = "SpriteTools/TriangleIcon")
 class TriangleColliderComponent
 {
 public:
@@ -58,4 +59,3 @@ public:
         renderer->DrawLine(TEVector2(p2.x, p2.y), TEVector2(p0.x, p0.y), kThickness, col);
     }
 };
-

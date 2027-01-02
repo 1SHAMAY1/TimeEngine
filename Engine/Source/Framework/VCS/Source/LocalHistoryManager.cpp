@@ -155,8 +155,8 @@ static void WalkWorkspaceRecursive(const TEString &rootNorm, const TEString &cur
     {
         TEString f = NormalizeSlashes(files[i]);
         TEString rel = f;
-        if (f.Length() > rootNorm.Length() + 1 && f.Substr(0, rootNorm.Length()).Equals(rootNorm, ESearchCase::IgnoreCase) &&
-            f[rootNorm.Length()] == '/')
+        if (f.Length() > rootNorm.Length() + 1 &&
+            f.Substr(0, rootNorm.Length()).Equals(rootNorm, ESearchCase::IgnoreCase) && f[rootNorm.Length()] == '/')
         {
             rel = f.Mid(rootNorm.Length() + 1);
         }

@@ -48,8 +48,8 @@ public:
             s_RendererAPI->DrawIndexed(vao, indexCount);
     }
 
-    static void DrawIndexedInstanced(uint32_t vao, uint32_t indexCount, uint32_t instanceCount,
-                                     uint32_t firstIndex = 0, int32_t vertexOffset = 0, uint32_t firstInstance = 0)
+    static void DrawIndexedInstanced(uint32_t vao, uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex = 0,
+                                     int32_t vertexOffset = 0, uint32_t firstInstance = 0)
     {
         EnsureAPI();
         if (s_RendererAPI && instanceCount > 0 && indexCount > 0)
@@ -136,20 +136,11 @@ public:
             s_RendererAPI->DestroyAllSecondarySwapChains();
     }
 
-    static bool SupportsNativeHalfVSync()
-    {
-        return s_RendererAPI ? s_RendererAPI->SupportsNativeHalfVSync() : false;
-    }
+    static bool SupportsNativeHalfVSync() { return s_RendererAPI ? s_RendererAPI->SupportsNativeHalfVSync() : false; }
 
-    static float GetRefreshIntervalMs()
-    {
-        return s_RendererAPI ? s_RendererAPI->GetRefreshIntervalMs() : 16.6667f;
-    }
+    static float GetRefreshIntervalMs() { return s_RendererAPI ? s_RendererAPI->GetRefreshIntervalMs() : 16.6667f; }
 
-    static float GetLastPresentWaitMs()
-    {
-        return s_RendererAPI ? s_RendererAPI->GetLastPresentWaitMs() : 0.0f;
-    }
+    static float GetLastPresentWaitMs() { return s_RendererAPI ? s_RendererAPI->GetLastPresentWaitMs() : 0.0f; }
 
     static bool LoadLoader(void *(*loadProc)(const char *));
 
@@ -206,10 +197,7 @@ public:
             s_RendererAPI->SetBlendFuncSeparate(srcRGB, dstRGB, srcAlpha, dstAlpha);
     }
 
-    static bool SupportsGpuTimestamps()
-    {
-        return s_RendererAPI ? s_RendererAPI->SupportsGpuTimestamps() : false;
-    }
+    static bool SupportsGpuTimestamps() { return s_RendererAPI ? s_RendererAPI->SupportsGpuTimestamps() : false; }
 
     static void BeginGpuProfileFrame()
     {

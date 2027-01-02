@@ -82,8 +82,8 @@ TE_ENUM()
 enum class EParticlePhysicsMode : uint8
 {
     None = 0,
-    SceneRaycast,  // Sweeps rays against active Scene PhysicsWorld colliders (zero extra bodies)
-    PhysicsBodies  // Dedicated lightweight PhysicsWorld simulation with inter-particle collisions & force fields
+    SceneRaycast, // Sweeps rays against active Scene PhysicsWorld colliders (zero extra bodies)
+    PhysicsBodies // Dedicated lightweight PhysicsWorld simulation with inter-particle collisions & force fields
 };
 
 static constexpr uint32 kMaxParticleTrailPoints = 8u;
@@ -108,7 +108,7 @@ struct ParticleSubEmitterEntry
 {
     TEString Path;
     int32 BurstCount = 1;
-    float32 SpawnChance = 1.0f; // [0..1] probability per trigger
+    float32 SpawnChance = 1.0f;     // [0..1] probability per trigger
     float32 VelocityInherit = 0.0f; // [0..1] fraction of parent velocity inherited
     TEVector2 PositionOffset = TEVector2(0.0f, 0.0f);
     bool bUseEmitterOrigin = false; // If true, spawn at emitter origin + offset (e.g. ground dust at y=0)

@@ -139,10 +139,10 @@ struct TE_API GraphNode
     TEString Subtitle;
     TEString Category;
     TEString IconPath;
-    TEString SymbolName;   // Function, property, variable, event, or operator symbol name
-    TEString OwnerType;    // Optional target class/component
-    TEString Metadata;     // Optional extra descriptor (e.g. unresolved warning or literal type)
-    TEString WarningText;  // Non-empty renders an amber warning badge on the node
+    TEString SymbolName;  // Function, property, variable, event, or operator symbol name
+    TEString OwnerType;   // Optional target class/component
+    TEString Metadata;    // Optional extra descriptor (e.g. unresolved warning or literal type)
+    TEString WarningText; // Non-empty renders an amber warning badge on the node
 
     EGraphNodeKind Kind = EGraphNodeKind::Generic;
     EGraphNodeRole Role = EGraphNodeRole::Call;
@@ -152,11 +152,11 @@ struct TE_API GraphNode
     TEVector2 Size = {210.0f, 96.0f};
     bool Selected = false;
     bool HasCustomColor = false;
-    bool IsLatent = false;       // Renders LatentClockIcon badge top-right when true
-    bool IsPureFunction = false; // FunctionEntry/FunctionReturn/Call without Exec pins
-    bool Collapsed = false;      // FunctionEntry fold toggle for lower lanes
-    TEString ReturnType;         // Primary return type for FunctionEntry / FunctionReturn
-    TEArray<GraphLocalVar> LocalVariables; // Scoped local vars owned by FunctionEntry
+    bool IsLatent = false;                  // Renders LatentClockIcon badge top-right when true
+    bool IsPureFunction = false;            // FunctionEntry/FunctionReturn/Call without Exec pins
+    bool Collapsed = false;                 // FunctionEntry fold toggle for lower lanes
+    TEString ReturnType;                    // Primary return type for FunctionEntry / FunctionReturn
+    TEArray<GraphLocalVar> LocalVariables;  // Scoped local vars owned by FunctionEntry
     TEArray<GraphLocalVar> FunctionReturns; // Typed return outputs owned by FunctionEntry
 
     TEArray<GraphPin> Inputs;

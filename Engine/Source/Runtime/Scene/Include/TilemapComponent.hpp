@@ -78,8 +78,7 @@ public:
     // Sparse Chunk Coordinate Helpers
     static int FloorDivChunk(int coord)
     {
-        return (coord >= 0) ? (coord / kTilemapChunkSize)
-                            : -(((-coord) + kTilemapChunkSize - 1) / kTilemapChunkSize);
+        return (coord >= 0) ? (coord / kTilemapChunkSize) : -(((-coord) + kTilemapChunkSize - 1) / kTilemapChunkSize);
     }
     static int FloorModChunk(int coord)
     {
@@ -182,8 +181,7 @@ public:
     // External Map Import
     bool LoadFromTMX(const TEString &tmxFilePath);
 
-    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                  const TERef<class Material> &material) const;
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const;
 
 private:
     TEArray<TilemapLayer> m_Layers;
@@ -191,4 +189,3 @@ private:
     float m_AnimTime = 0.0f;
     bool m_CollidersDirty = false;
 };
-

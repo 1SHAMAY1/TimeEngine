@@ -48,4 +48,3 @@ private:
     bool m_IsOnCeiling = false;
     TEVector2 m_FloorNormal = {0.0f, 1.0f};
 };
-

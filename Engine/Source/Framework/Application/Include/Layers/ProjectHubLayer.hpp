@@ -9,7 +9,7 @@ class TE_API ProjectHubLayer
 public:
     struct TemplateVariant
     {
-        TEString ScriptMode;   // TScript | Cpp | Hybrid
+        TEString ScriptMode; // TScript | Cpp | Hybrid
         bool IsMultiplayer = false;
         TEString RelativePath; // Nested subfolder relative to template root
         TEString ResolvedPath; // Full directory path on disk

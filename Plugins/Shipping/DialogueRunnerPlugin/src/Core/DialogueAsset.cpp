@@ -19,10 +19,7 @@ uint64_t ParseU64(const TEString &str)
     return result;
 }
 
-uint32_t ParseU32(const TEString &str)
-{
-    return static_cast<uint32_t>(ParseU64(str));
-}
+uint32_t ParseU32(const TEString &str) { return static_cast<uint32_t>(ParseU64(str)); }
 
 TEString U64ToStr(uint64_t v)
 {
@@ -41,10 +38,7 @@ TEString U64ToStr(uint64_t v)
     return out;
 }
 
-TEString U32ToStr(uint32_t v)
-{
-    return U64ToStr(static_cast<uint64_t>(v));
-}
+TEString U32ToStr(uint32_t v) { return U64ToStr(static_cast<uint64_t>(v)); }
 } // namespace
 
 DialogueAuthor &DialogueAsset::AddAuthor(const TEString &displayName, const TEString &tag)
@@ -378,10 +372,7 @@ void DialogueAsset::Stop()
         OnStopped();
 }
 
-bool DialogueAsset::Restart()
-{
-    return Execute(m_StartStateID);
-}
+bool DialogueAsset::Restart() { return Execute(m_StartStateID); }
 
 bool DialogueAsset::Advance()
 {

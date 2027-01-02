@@ -70,6 +70,7 @@ goto :parse_args
 :args_done
 set "CMAKE_CONFIG=Debug"
 if /i not "%BUILD_CONFIG%"=="Debug" set "CMAKE_CONFIG=Release"
+set "EXPECTED_STAMP=api=%GRAPHICS_API%"
 
 title Building TimeEngine (MSVC %BUILD_CONFIG%)
 echo [=== Building TimeEngine: Incremental (MSVC %BUILD_CONFIG%) ===]
@@ -340,11 +341,15 @@ if exist "ThirdParty\Premake\Windows\premake5.exe" (
         if not defined CI pause
         exit /b 1
     )
+    set "TE_RULES_CHECKED=1"
 )
 
 :: ========== Incremental MSBuild (MSVC) ==========
-echo [INFO] Running incremental MSBuild (%BUILD_CONFIG%, capped parallel projects for system responsiveness)...
-msbuild "%SLN_PATH%" /p:Configuration=%BUILD_CONFIG% /p:Platform=x64 %TOOLSET_ARG% /m:4
+set /a BUILD_JOBS=%NUMBER_OF_PROCESSORS% / 2
+if !BUILD_JOBS! lss 1 set BUILD_JOBS=1
+if !BUILD_JOBS! gtr 4 set BUILD_JOBS=4
+echo [INFO] Running incremental MSBuild (%BUILD_CONFIG%, max !BUILD_JOBS! parallel jobs, thermal-safe cap)...
+msbuild "%SLN_PATH%" /p:Configuration=%BUILD_CONFIG% /p:Platform=x64 %TOOLSET_ARG% /m:!BUILD_JOBS!
 if !errorlevel! neq 0 (
     echo [ERROR] Build failed!
     if not defined CI pause

@@ -250,9 +250,9 @@ void TEPath2D::RebuildCache() const
             {
                 p0 = (i == 0) ? TEVector2(Points[0].x * 2.0f - Points[1].x, Points[0].y * 2.0f - Points[1].y)
                               : Points[i - 1];
-                p3 = (i + 2 >= n) ? TEVector2(Points[n - 1].x * 2.0f - Points[n - 2].x,
-                                              Points[n - 1].y * 2.0f - Points[n - 2].y)
-                                  : Points[i + 2];
+                p3 = (i + 2 >= n)
+                         ? TEVector2(Points[n - 1].x * 2.0f - Points[n - 2].x, Points[n - 1].y * 2.0f - Points[n - 2].y)
+                         : Points[i + 2];
             }
 
             const float32 w1 = ResolvePointWidth(i1);
@@ -623,8 +623,7 @@ bool TEPath2D::DeserializeFromLine(const TEString &line)
             TEArray<TEString> xy = ptTokens[i].Trim().Split(',');
             if (xy.Size() >= 2)
             {
-                Points.Add(
-                    TEVector2(TECast<float32>(atof(xy[0].c_str())), TECast<float32>(atof(xy[1].c_str()))));
+                Points.Add(TEVector2(TECast<float32>(atof(xy[0].c_str())), TECast<float32>(atof(xy[1].c_str()))));
             }
         }
     }

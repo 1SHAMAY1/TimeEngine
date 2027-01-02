@@ -36,4 +36,3 @@ private:
     TEArray<EntityID> m_SpawnedRoots;
     TEArray<EntityID> m_AllSpawnedEntities;
 };
-

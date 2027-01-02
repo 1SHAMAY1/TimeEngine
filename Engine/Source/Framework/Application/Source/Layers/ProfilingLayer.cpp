@@ -572,8 +572,8 @@ void ProfilingLayer::GetSystemInfo()
 
     int64_t memSize = 0;
     len = sizeof(memSize);
-    m_RAMTotal = (sysctlbyname("hw.memsize", &memSize, &len, NULL, 0) == 0) ? TECast<uint32_t>(memSize / (1024 * 1024))
-                                                                            : 0;
+    m_RAMTotal =
+        (sysctlbyname("hw.memsize", &memSize, &len, NULL, 0) == 0) ? TECast<uint32_t>(memSize / (1024 * 1024)) : 0;
     m_GPUName = RendererContext::GetGPUVendor() + " / " + RendererContext::GetGPURenderer() + " (" +
                 RendererContext::GetGPUType() + ")";
 #elif defined(__linux__)
@@ -678,9 +678,8 @@ void ProfilingLayer::RenderPerformanceWindow()
     Instrumentor &inst = Instrumentor::Get();
     const TETimePoint nowPull = TETimePoint::Now();
     const bool selectionChanged = (m_SelectedFrameIndex != m_LastPulledSelectedIndex);
-    const bool liveCadenceDue =
-        !m_HasSelectedFrameSnap || m_CachedSummaries.IsEmpty() ||
-        (nowPull - m_LastSnapshotPullTime).AsMillisecondsF() >= 50.0f;
+    const bool liveCadenceDue = !m_HasSelectedFrameSnap || m_CachedSummaries.IsEmpty() ||
+                                (nowPull - m_LastSnapshotPullTime).AsMillisecondsF() >= 50.0f;
     if (selectionChanged || liveCadenceDue)
     {
         inst.GetFrameSummariesCopy(m_CachedSummaries);
@@ -691,10 +690,10 @@ void ProfilingLayer::RenderPerformanceWindow()
 
         if (!m_CachedSummaries.IsEmpty())
         {
-            const size_t targetIdx = (m_SelectedFrameIndex >= 0 &&
-                                      m_SelectedFrameIndex < TECast<int32>(m_CachedSummaries.Num()))
-                                         ? TECast<size_t>(m_SelectedFrameIndex)
-                                         : (m_CachedSummaries.Num() - 1);
+            const size_t targetIdx =
+                (m_SelectedFrameIndex >= 0 && m_SelectedFrameIndex < TECast<int32>(m_CachedSummaries.Num()))
+                    ? TECast<size_t>(m_SelectedFrameIndex)
+                    : (m_CachedSummaries.Num() - 1);
             m_HasSelectedFrameSnap = inst.GetFrameSnapshotAt(targetIdx, m_SelectedFrameSnap);
         }
         else
@@ -704,8 +703,7 @@ void ProfilingLayer::RenderPerformanceWindow()
         m_CachedStats = ComputeFrameStats();
         const float32 liveRefreshMs = Max(2.0f, RenderCommand::GetRefreshIntervalMs());
         const EVSyncMode liveVsync = GeneralEngineSettings::Get().GetVSyncMode();
-        const float32 goodBudgetMs =
-            (liveVsync == EVSyncMode::Half ? liveRefreshMs * 2.0f : liveRefreshMs) * 1.06f;
+        const float32 goodBudgetMs = (liveVsync == EVSyncMode::Half ? liveRefreshMs * 2.0f : liveRefreshMs) * 1.06f;
         const float32 critBudgetMs = goodBudgetMs * 1.5f;
         m_CachedToolbarFpsColor = Vec4ToColor(GetColorForValue(m_CachedStats.AvgMs, goodBudgetMs, critBudgetMs));
         m_CachedToolbarFpsText = TEString::FromFloat(m_CachedStats.AvgFps, 1) + " FPS (" +
@@ -713,9 +711,9 @@ void ProfilingLayer::RenderPerformanceWindow()
         if (inst.IsGpuProfilingAvailable() && !m_CachedSummaries.IsEmpty())
         {
             const float32 latestGpu = m_CachedSummaries[m_CachedSummaries.Num() - 1].Counters.GpuTimeMs;
-            m_CachedToolbarMetaText = "| GPU: " + TEString::FromFloat(latestGpu, 2) + " ms | 1% Low: " +
-                                      TEString::FromFloat(m_CachedStats.OnePctLowFps, 1) + " FPS | P99: " +
-                                      TEString::FromFloat(m_CachedStats.P99Ms, 2) + " ms";
+            m_CachedToolbarMetaText = "| GPU: " + TEString::FromFloat(latestGpu, 2) +
+                                      " ms | 1% Low: " + TEString::FromFloat(m_CachedStats.OnePctLowFps, 1) +
+                                      " FPS | P99: " + TEString::FromFloat(m_CachedStats.P99Ms, 2) + " ms";
         }
         else
         {
@@ -948,10 +946,9 @@ void ProfilingLayer::RenderFrameScrubber()
 
     const size_t count = m_CachedSummaries.Num();
     const float32 barW = availW / TECast<float32>(count > 0 ? count : 1);
-    const int32 activeIdx =
-        (m_SelectedFrameIndex >= 0 && m_SelectedFrameIndex < TECast<int32>(count))
-            ? m_SelectedFrameIndex
-            : TECast<int32>(count - 1);
+    const int32 activeIdx = (m_SelectedFrameIndex >= 0 && m_SelectedFrameIndex < TECast<int32>(count))
+                                ? m_SelectedFrameIndex
+                                : TECast<int32>(count - 1);
 
     int32 hoveredIdx = -1;
     if (hovered)
@@ -1058,8 +1055,7 @@ void ProfilingLayer::RenderFrameScrubber()
                        "Render: " + TEString::FromFloat(hf.Counters.RenderTimeMs, 2) + " ms | " +
                        "Physics: " + TEString::FromFloat(hf.Counters.PhysicsTimeMs, 2) + " ms | " +
                        "UI: " + TEString::FromFloat(hf.Counters.UITimeMs, 2) + " ms\n" +
-                       "Events: " + TEString::FromUInt64(TECast<uint64>(hf.EventCount)) +
-                       " | Click to inspect frame";
+                       "Events: " + TEString::FromUInt64(TECast<uint64>(hf.EventCount)) + " | Click to inspect frame";
         if (hf.MarkerCount > 0u && !hf.FirstMarkerLabel.IsEmpty())
             tip += "\nMarker: " + hf.FirstMarkerLabel;
         TimeGUI::SetTooltip(tip);
@@ -1249,7 +1245,8 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
     TEVector2 mouse = TimeGUI::GetMousePos();
     TimeGUIDrawList drawList = TimeGUI::GetDrawList();
 
-    drawList.AddRectFilled(origin, TEVector2(origin.x + canvasW, origin.y + totalH), TEColor(0.06f, 0.07f, 0.08f, 1.0f));
+    drawList.AddRectFilled(origin, TEVector2(origin.x + canvasW, origin.y + totalH),
+                           TEColor(0.06f, 0.07f, 0.08f, 1.0f));
 
     float32 yCursor = origin.y + 4.0f;
     const ProfileEvent *hoveredEv = nullptr;
@@ -1308,8 +1305,9 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
             {
                 const size_t maxChars = TECast<size_t>((w - 8.0f) / 7.0f);
                 const size_t rawLen = strlen(gs.Name);
-                TEString label = (maxChars > 3 && rawLen > maxChars) ? (TEString(gs.Name).Substr(0, maxChars - 2) + "..")
-                                                                     : TEString(gs.Name);
+                TEString label = (maxChars > 3 && rawLen > maxChars)
+                                     ? (TEString(gs.Name).Substr(0, maxChars - 2) + "..")
+                                     : TEString(gs.Name);
                 s_FlameTextsScratch.Add(
                     {TEVector2(x0 + 4.0f, y0 + 2.0f), TEMove(label), TEColor(0.05f, 0.06f, 0.08f, 1.0f)});
             }
@@ -1367,8 +1365,9 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
             {
                 const size_t maxChars = TECast<size_t>((w - 8.0f) / 7.0f);
                 const size_t rawLen = strlen(ev.Name);
-                TEString label = (maxChars > 3 && rawLen > maxChars) ? (TEString(ev.Name).Substr(0, maxChars - 2) + "..")
-                                                                     : TEString(ev.Name);
+                TEString label = (maxChars > 3 && rawLen > maxChars)
+                                     ? (TEString(ev.Name).Substr(0, maxChars - 2) + "..")
+                                     : TEString(ev.Name);
                 s_FlameTextsScratch.Add(
                     {TEVector2(x0 + 4.0f, y0 + 2.0f), TEMove(label), TEColor(0.06f, 0.06f, 0.08f, 1.0f)});
             }
@@ -1406,8 +1405,8 @@ void ProfilingLayer::RenderFlameGraph(const ProfileFrameSnapshot &frame, float32
         TEString tip = TEString("[") + (hoveredEv->Category ? hoveredEv->Category : "General") + "] " +
                        (hoveredEv->Name ? hoveredEv->Name : "Unnamed") + "\nThread: " + hoveredThreadName +
                        "\nDuration: " + TEString::FromFloat(durMs, 3) + " ms (" + TEString::FromFloat(framePct, 1) +
-                       "%)\nOffset: +" + TEString::FromFloat(offsetMs, 3) + " ms | Depth: " +
-                       TEString::FromUInt64(TECast<uint64>(hoveredEv->Depth));
+                       "%)\nOffset: +" + TEString::FromFloat(offsetMs, 3) +
+                       " ms | Depth: " + TEString::FromUInt64(TECast<uint64>(hoveredEv->Depth));
         TimeGUI::SetTooltip(tip);
     }
 
@@ -1614,9 +1613,8 @@ void ProfilingLayer::RenderHotspotsTable(const ProfileFrameSnapshot &frame)
             HotspotRow key = m_CachedHotspots[i];
             int64 keyVal = m_SortHotspotsBySelf ? key.SelfUs : key.InclusiveUs;
             size_t j = i;
-            while (j > 0 &&
-                   ((m_SortHotspotsBySelf ? m_CachedHotspots[j - 1].SelfUs : m_CachedHotspots[j - 1].InclusiveUs) <
-                    keyVal))
+            while (j > 0 && ((m_SortHotspotsBySelf ? m_CachedHotspots[j - 1].SelfUs
+                                                   : m_CachedHotspots[j - 1].InclusiveUs) < keyVal))
             {
                 m_CachedHotspots[j] = m_CachedHotspots[j - 1];
                 --j;
@@ -1723,9 +1721,9 @@ void ProfilingLayer::RenderSystemInfo(const FrameStatsSummary &stats, const Prof
     TimeGUI::Text("Frame Time:");
     TimeGUI::TextColored(Vec4ToColor(GetColorForValue(stats.AvgMs, 16.67f, 33.33f)),
                          TEString::FromFloat(stats.AvgMs, 2) + " ms");
-    TimeGUI::TextMuted("(Min: " + TEString::FromFloat(stats.MinMs, 2) + " | Max: " + TEString::FromFloat(stats.MaxMs, 2) +
-                       " | P95: " + TEString::FromFloat(stats.P95Ms, 2) + " | P99: " +
-                       TEString::FromFloat(stats.P99Ms, 2) + ")");
+    TimeGUI::TextMuted(
+        "(Min: " + TEString::FromFloat(stats.MinMs, 2) + " | Max: " + TEString::FromFloat(stats.MaxMs, 2) +
+        " | P95: " + TEString::FromFloat(stats.P95Ms, 2) + " | P99: " + TEString::FromFloat(stats.P99Ms, 2) + ")");
     TimeGUI::EndRow();
 
     TimeGUI::Separator();
@@ -1835,7 +1833,8 @@ void ProfilingLayer::RenderRenderingInfo(const ProfileFrameSnapshot *selectedFra
     TimeGUI::Text("GPU Hardware Frame Time:");
     if (gpuAvailable)
     {
-        TimeGUI::TextColored(Vec4ToColor(GetColorForValue(gpuMs, 12.0f, 16.67f)), TEString::FromFloat(gpuMs, 2) + " ms");
+        TimeGUI::TextColored(Vec4ToColor(GetColorForValue(gpuMs, 12.0f, 16.67f)),
+                             TEString::FromFloat(gpuMs, 2) + " ms");
         if (gpuMs > 0.5f && gpuMs >= cpuMs * 0.88f)
             TimeGUI::TextColored(TEColor(1.0f, 0.55f, 0.22f, 1.0f), "[GPU Bound]");
         else if (cpuMs > 0.5f && cpuMs > gpuMs * 1.15f)

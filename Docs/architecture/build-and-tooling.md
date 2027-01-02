@@ -25,8 +25,8 @@ flowchart TD
 Platform scripts (`Scripts/Windows/{MSVC,Clang,MinGW}/Build.bat`, `Scripts/Linux/{GCC,Clang}/Build.sh`, `Scripts/Mac/{Xcode,Makefiles}/Build.sh`) automate:
 1. Incremental CMake builds for `Customizable_Logger` and `GLFW` tracked with per-config cache stamps so switching between `Debug` and `Release` rebuilds dependencies automatically.
 2. Stamp- and Git-aware Premake5 regeneration (only re-runs when flags, `Premake5.lua`, `Scripts/Premake/`, or added/removed/renamed source files change).
-3. Incremental architecture and safety checks (`premake5 --changed-only check-rules`).
-4. Parallel compilation into `Artifacts/Bin/<Config>-<Platform>-<Arch>-<Toolset>/`.
+3. Incremental architecture and safety checks (`premake5 --changed-only check-rules`), setting `TE_RULES_CHECKED=1` so the `Engine` prebuild step does not re-run them.
+4. Thermal-safe parallel compilation (`cores / 2`, clamped to `[1, 4]` jobs across all 7 compiler `Build`, `Rebuild`, and `BuildCommercialRelease` scripts) into `Artifacts/Bin/<Config>-<Platform>-<Arch>-<Toolset>/`.
 
 ## TimeEngine Header Tool (`TEHT`)
 
@@ -52,12 +52,12 @@ Self-test fixtures live in `Engine/Source/Runtime/Testing/Fixtures/RuleChecker/P
 ## Continuous Integration (`.github/workflows/ci.yml`)
 
 CI runs in three stages:
-1. **`static-checks`** (Ubuntu): Runs `.github/scripts/commit_guidelines.py` and `premake5 check-rules`.
+1. **`static-checks`** (Ubuntu): Runs `.github/scripts/commit_guidelines.py` (advisory warning) and `premake5 check-rules` (required gate).
 2. **`build-matrix`** (7 targets, skipped for docs-only PRs):
    - Linux (GCC), Linux (Clang)
    - Windows (MSVC), Windows (ClangCL), Windows (MinGW)
    - macOS (Apple Clang), macOS (Xcode)
-   Each target builds `TEHT`, runs reflection generation, builds the workspace, and executes headless engine tests (`--headless --test`).
+   Exports `TE_RULES_CHECKED=1` after `static-checks` succeeds so per-target builds skip duplicate rule checks. Each target builds `TEHT`, runs reflection generation, builds the workspace, and executes headless engine tests (`--headless --test`).
 3. **`build-gate`**: Final merge status gate requiring `static-checks` and `build-matrix` success.
 
-Documentation validation and GitHub Pages deployment run separately in `.github/workflows/docs.yml` using `Tools/DocsSite/scripts/verify-docs.mjs` and VitePress.
+Release packaging (`.github/workflows/release.yml`) caches/installs Premake5 and ANGLE on Windows, runs `premake5 --file=Premake5.lua check-rules` upfront, and passes `TE_RULES_CHECKED: "1"` into the build. Documentation validation and GitHub Pages deployment run separately in `.github/workflows/docs.yml` using `Tools/DocsSite/scripts/verify-docs.mjs` and VitePress.

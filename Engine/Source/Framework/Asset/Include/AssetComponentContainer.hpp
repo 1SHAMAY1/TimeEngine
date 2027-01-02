@@ -233,7 +233,8 @@ public:
                 continue;
 
             const EntityID mappedParent =
-                (idx == 0) ? oldEntry->ParentID : (remap.Find(oldEntry->ParentID) ? *remap.Find(oldEntry->ParentID) : m_RootID);
+                (idx == 0) ? oldEntry->ParentID
+                           : (remap.Find(oldEntry->ParentID) ? *remap.Find(oldEntry->ParentID) : m_RootID);
             const TEString newName = (idx == 0) ? (oldEntry->Name + " (Copy)") : oldEntry->Name;
 
             Entity created = m_EntityManager->CreateEntity();

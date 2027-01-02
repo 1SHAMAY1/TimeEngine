@@ -274,8 +274,8 @@ void SpriteExportLayer::DrawSingleFramePipeline()
     TEVector2 previewBoxSize = TEVector2(460.0f, 320.0f);
     TimeGUI::InvisibleButton("##SinglePreviewCanvas", previewBoxSize);
     TEVector4 pr = TimeGUI::GetItemRect();
-    DrawSingleFramePreview(TEVector2(pr.x, pr.y), TEVector2(pr.z > 1.0f ? pr.z : previewBoxSize.x,
-                                                            pr.w > 1.0f ? pr.w : previewBoxSize.y));
+    DrawSingleFramePreview(TEVector2(pr.x, pr.y),
+                           TEVector2(pr.z > 1.0f ? pr.z : previewBoxSize.x, pr.w > 1.0f ? pr.w : previewBoxSize.y));
 
     // Pan / Zoom Controls
     TimeGUI::Spacer(6.0f);
@@ -731,8 +731,8 @@ void SpriteExportLayer::DrawSpritesheetPipeline()
     TEVector2 previewBoxSize = TEVector2(460.0f, 300.0f);
     TimeGUI::InvisibleButton("##SheetPreviewCanvas", previewBoxSize);
     TEVector4 spr = TimeGUI::GetItemRect();
-    DrawSpritesheetPreview(TEVector2(spr.x, spr.y), TEVector2(spr.z > 1.0f ? spr.z : previewBoxSize.x,
-                                                              spr.w > 1.0f ? spr.w : previewBoxSize.y));
+    DrawSpritesheetPreview(TEVector2(spr.x, spr.y),
+                           TEVector2(spr.z > 1.0f ? spr.z : previewBoxSize.x, spr.w > 1.0f ? spr.w : previewBoxSize.y));
 
     // Zoom / Pan Footer for Sheet View
     if (m_ShowFullSheetPreview)

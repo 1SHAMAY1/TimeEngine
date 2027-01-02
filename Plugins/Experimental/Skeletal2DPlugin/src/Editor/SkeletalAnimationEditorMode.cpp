@@ -1716,8 +1716,7 @@ void SkeletalAnimationEditorMode::DrawInteractiveCanvas()
 
     TEString modeLabel =
         (m_WorkMode == SkeletalWorkMode::Setup) ? "SETUP MODE (Rest Pose)" : "ANIMATE MODE (Keyframes)";
-    TEColor modeCol =
-        (m_WorkMode == SkeletalWorkMode::Setup) ? RGBA8(56, 189, 248, 255) : RGBA8(244, 114, 182, 255);
+    TEColor modeCol = (m_WorkMode == SkeletalWorkMode::Setup) ? RGBA8(56, 189, 248, 255) : RGBA8(244, 114, 182, 255);
     dl.AddRectFilled(TEVector2(canvasOrigin.x + 8.0f, canvasOrigin.y + 8.0f),
                      TEVector2(canvasOrigin.x + 190.0f, canvasOrigin.y + 28.0f), RGBA8(15, 23, 42, 210), 4.0f);
     dl.AddText(TEVector2(canvasOrigin.x + 14.0f, canvasOrigin.y + 11.0f), modeLabel, modeCol);
@@ -1861,9 +1860,8 @@ void SkeletalAnimationEditorMode::DrawOutlinerAndInspector()
         targetItems.Add("Free Handle (X/Y)");
         for (int b = 0; b < TECast<int>(bones.Num()); ++b)
             targetItems.Add(bones[b].Name);
-        int targetIdx = (ik.TargetBoneIndex >= 0 && ik.TargetBoneIndex < TECast<int>(bones.Num()))
-                            ? (ik.TargetBoneIndex + 1)
-                            : 0;
+        int targetIdx =
+            (ik.TargetBoneIndex >= 0 && ik.TargetBoneIndex < TECast<int>(bones.Num())) ? (ik.TargetBoneIndex + 1) : 0;
         if (TimeGUI::Combo("Target##IKTargetBone", &targetIdx, targetItems))
         {
             ik.TargetBoneIndex = targetIdx - 1;
@@ -2193,11 +2191,14 @@ void SkeletalAnimationEditorMode::DrawTimelineDock(float height)
     if (s_TimelineTab == 0)
     {
         TimeGUI::BeginRow(4.0f);
-        if (EditorUtils::ButtonWithIcon("+Pos##KeyP", SkeletalIcons::Keyframe, TEVector4(0, 0, 0, 0), TEVector2(66, 22)))
+        if (EditorUtils::ButtonWithIcon("+Pos##KeyP", SkeletalIcons::Keyframe, TEVector4(0, 0, 0, 0),
+                                        TEVector2(66, 22)))
             InsertBoneKey(m_SelectedBoneIndex, SelectedKeyChannel::Translation);
-        if (EditorUtils::ButtonWithIcon("+Rot##KeyR", SkeletalIcons::Keyframe, TEVector4(0, 0, 0, 0), TEVector2(66, 22)))
+        if (EditorUtils::ButtonWithIcon("+Rot##KeyR", SkeletalIcons::Keyframe, TEVector4(0, 0, 0, 0),
+                                        TEVector2(66, 22)))
             InsertBoneKey(m_SelectedBoneIndex, SelectedKeyChannel::Rotation);
-        if (EditorUtils::ButtonWithIcon("+Scl##KeyS", SkeletalIcons::Keyframe, TEVector4(0, 0, 0, 0), TEVector2(66, 22)))
+        if (EditorUtils::ButtonWithIcon("+Scl##KeyS", SkeletalIcons::Keyframe, TEVector4(0, 0, 0, 0),
+                                        TEVector2(66, 22)))
             InsertBoneKey(m_SelectedBoneIndex, SelectedKeyChannel::Scale);
         if (m_SelectedIKIndex >= 0)
         {
@@ -2397,8 +2398,7 @@ void SkeletalAnimationEditorMode::DrawDopesheetGrid(float width, float height)
     dl.AddLine(TEVector2(origin.x + labelColW, clipMin.y), TEVector2(origin.x + labelColW, clipMax.y),
                RGBA8(71, 85, 105, 255), 1.0f);
 
-    dl.AddRectFilled(TEVector2(origin.x, rulerY), TEVector2(origin.x + width, rulerY + rulerH),
-                     RGBA8(30, 41, 59, 255));
+    dl.AddRectFilled(TEVector2(origin.x, rulerY), TEVector2(origin.x + width, rulerY + rulerH), RGBA8(30, 41, 59, 255));
     dl.AddLine(TEVector2(origin.x, rulerY + rulerH), TEVector2(origin.x + width, rulerY + rulerH),
                RGBA8(71, 85, 105, 255), 1.0f);
 

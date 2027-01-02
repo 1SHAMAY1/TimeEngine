@@ -111,10 +111,9 @@ TE_REGISTER_STATETREE_CONDITION(STTimerCondition,
 // =============================================================================
 static bool STTScript_Evaluate(const STTScriptCondition &, Entity) { return true; }
 
-TE_REGISTER_STATETREE_CONDITION(STTScriptCondition,
-                                MakeStateTreeConditionDesc<STTScriptCondition>("STTScriptCondition", "TScript Predicate",
-                                                                               "Scripting", "STTScriptCondition",
-                                                                               &STTScript_Evaluate))
+TE_REGISTER_STATETREE_CONDITION(STTScriptCondition, MakeStateTreeConditionDesc<STTScriptCondition>(
+                                                        "STTScriptCondition", "TScript Predicate", "Scripting",
+                                                        "STTScriptCondition", &STTScript_Evaluate))
 
 // =============================================================================
 // Zero-Hardcode Table-Driven Wrappers

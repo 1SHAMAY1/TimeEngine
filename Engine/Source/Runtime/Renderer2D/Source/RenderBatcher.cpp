@@ -70,18 +70,15 @@ void RenderBatcher::EnsureUnitQuad()
         return;
 
     float unitQuadVertices[] = {
-        -0.5f, -0.5f, 0.0f, 0.0f, 0.0f,
-         0.5f, -0.5f, 0.0f, 1.0f, 0.0f,
-         0.5f,  0.5f, 0.0f, 1.0f, 1.0f,
-        -0.5f,  0.5f, 0.0f, 0.0f, 1.0f,
+        -0.5f, -0.5f, 0.0f, 0.0f, 0.0f, 0.5f,  -0.5f, 0.0f, 1.0f, 0.0f,
+        0.5f,  0.5f,  0.0f, 1.0f, 1.0f, -0.5f, 0.5f,  0.0f, 0.0f, 1.0f,
     };
     uint32_t unitQuadIndices[] = {0, 1, 2, 2, 3, 0};
 
     m_UnitQuadVB = VertexBuffer::Create(unitQuadVertices, sizeof(unitQuadVertices));
     if (m_UnitQuadVB)
     {
-        m_UnitQuadVB->SetLayout({{ShaderDataType::Float3, "a_Position"},
-                                 {ShaderDataType::Float2, "a_TexCoord"}});
+        m_UnitQuadVB->SetLayout({{ShaderDataType::Float3, "a_Position"}, {ShaderDataType::Float2, "a_TexCoord"}});
     }
     m_UnitQuadIB = IndexBuffer::Create(unitQuadIndices, 6);
 }
@@ -197,9 +194,8 @@ void RenderBatcher::Submit(const TERef<VertexArray> &vao, const TERef<Material> 
     m_DrawCommands.Add({vao, material, transform, color, indexCount, 1, blendMode});
 }
 
-void RenderBatcher::SubmitInstanced(const TERef<VertexArray> &vao, uint32_t indexCount,
-                                    const TERef<Material> &material, uint32_t instanceCount, int blendMode,
-                                    const TEColor &color)
+void RenderBatcher::SubmitInstanced(const TERef<VertexArray> &vao, uint32_t indexCount, const TERef<Material> &material,
+                                    uint32_t instanceCount, int blendMode, const TEColor &color)
 {
     if (!vao || indexCount == 0 || instanceCount == 0)
         return;
@@ -551,8 +547,7 @@ void RenderBatcher::FlushGPUQuadInstances()
         return;
 
     const uint32_t instanceCount = TECast<uint32_t>(m_QuadInstances.Num());
-    m_QuadInstanceVB->SetData(m_QuadInstances.GetData(),
-                              TECast<uint32_t>(instanceCount * sizeof(QuadInstanceData2D)));
+    m_QuadInstanceVB->SetData(m_QuadInstances.GetData(), TECast<uint32_t>(instanceCount * sizeof(QuadInstanceData2D)));
 
     if (!m_WhiteTexture)
     {

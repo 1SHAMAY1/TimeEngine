@@ -145,15 +145,9 @@ bool Scene::Save()
     }
 }
 
-Scene::Scene() : m_Name("Untitled Scene"), m_Handle(0)
-{
-    m_SystemScheduler.CopyFromGlobalRegistry();
-}
+Scene::Scene() : m_Name("Untitled Scene"), m_Handle(0) { m_SystemScheduler.CopyFromGlobalRegistry(); }
 
-Scene::Scene(const TEString &name) : m_Name(name), m_Handle(0)
-{
-    m_SystemScheduler.CopyFromGlobalRegistry();
-}
+Scene::Scene(const TEString &name) : m_Name(name), m_Handle(0) { m_SystemScheduler.CopyFromGlobalRegistry(); }
 
 Entity Scene::CreateEntity(const TEString &name)
 {
@@ -592,7 +586,6 @@ void Scene::OnUpdateRuntime(float dt)
     {
         TE_PROFILE_CATEGORY("ECS", "Phase::Logic");
         m_SystemScheduler.ExecutePhase(ESystemPhase::Logic, m_EntityManager, dt);
-        ComponentRegistry::Get().TickComponents(m_EntityManager, dt, false);
         TickerManager::Get().TickPhase(ETickPhase::Logic, dt);
     }
 
@@ -748,9 +741,7 @@ static AssetTypeDescriptor MakeSceneAssetDescriptor()
         return true;
     };
     desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
-    {
-        Scene::CreateDefaultOnDisk(path);
-    };
+    { Scene::CreateDefaultOnDisk(path); };
     return desc;
 }
 

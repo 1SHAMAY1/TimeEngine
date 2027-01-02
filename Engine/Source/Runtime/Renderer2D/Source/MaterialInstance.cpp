@@ -286,9 +286,7 @@ static AssetTypeDescriptor MakeMaterialInstanceAssetDescriptor()
         return true;
     };
     desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
-    {
-        MaterialInstance::CreateDefaultOnDisk(path);
-    };
+    { MaterialInstance::CreateDefaultOnDisk(path); };
     return desc;
 }
 

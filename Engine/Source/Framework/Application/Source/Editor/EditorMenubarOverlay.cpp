@@ -38,69 +38,67 @@ static void RegisterFileAndEditMenubarCommands(TERef<EditorLayer> editor)
         return;
 
     // ── File ─────────────────────────────────────────────────────────────────
-    RegisterMenubarCmd(
-        "File.NewScene", "File", "New Scene", "Ctrl+N", 0,
-        [editor]()
-        {
-            auto createScenePrompt = [editor]()
-            {
-                EditorUtils::OpenFileBrowser("Create New Scene", "Create", "NewScene", ".teasset", true,
-                                             [editor](const TEString &chosenPath)
-                                             {
-                                                 auto newScene = CreateRef<Scene>();
-                                                 newScene->SetName(chosenPath.GetStem());
-                                                 newScene->SetAssetPath(chosenPath);
-                                                 newScene->CreateEntity("Main Camera");
-                                                 SceneSerializer serializer(newScene);
-                                                 serializer.Serialize(chosenPath);
-                                                 editor->SetActiveScene(newScene);
-                                                 editor->ClearSelection();
-                                                 newScene->RegisterAsSavable();
-                                                 TE_CORE_INFO("Created and Loaded New Scene: {0}", chosenPath);
-                                             });
-            };
+    RegisterMenubarCmd("File.NewScene", "File", "New Scene", "Ctrl+N", 0,
+                       [editor]()
+                       {
+                           auto createScenePrompt = [editor]()
+                           {
+                               EditorUtils::OpenFileBrowser("Create New Scene", "Create", "NewScene", ".teasset", true,
+                                                            [editor](const TEString &chosenPath)
+                                                            {
+                                                                auto newScene = CreateRef<Scene>();
+                                                                newScene->SetName(chosenPath.GetStem());
+                                                                newScene->SetAssetPath(chosenPath);
+                                                                newScene->CreateEntity("Main Camera");
+                                                                SceneSerializer serializer(newScene);
+                                                                serializer.Serialize(chosenPath);
+                                                                editor->SetActiveScene(newScene);
+                                                                editor->ClearSelection();
+                                                                newScene->RegisterAsSavable();
+                                                                TE_CORE_INFO("Created and Loaded New Scene: {0}",
+                                                                             chosenPath);
+                                                            });
+                           };
 
-            auto activeScene = editor->GetActiveScene();
-            if (activeScene && activeScene->IsDirty())
-                EditorWorld::RequestSavePromptWithAction(createScenePrompt);
-            else
-                createScenePrompt();
-        });
+                           auto activeScene = editor->GetActiveScene();
+                           if (activeScene && activeScene->IsDirty())
+                               EditorWorld::RequestSavePromptWithAction(createScenePrompt);
+                           else
+                               createScenePrompt();
+                       });
 
-    RegisterMenubarCmd(
-        "File.Save", "File", "Save", "Ctrl+S", 1,
-        []()
-        {
-            if (!EditorWorld::GetActiveSavableId().IsEmpty())
-                EditorWorld::SaveActive();
-            else
-                EditorWorld::RequestSavePrompt(false);
-        });
+    RegisterMenubarCmd("File.Save", "File", "Save", "Ctrl+S", 1,
+                       []()
+                       {
+                           if (!EditorWorld::GetActiveSavableId().IsEmpty())
+                               EditorWorld::SaveActive();
+                           else
+                               EditorWorld::RequestSavePrompt(false);
+                       });
 
     RegisterMenubarCmd("File.SaveAll", "File", "Save All", "Ctrl+Shift+S", 2, []() { EditorWorld::SaveAllDirty(); });
 
-    RegisterMenubarCmd(
-        "File.SaveSceneAs", "File", "Save Scene As...", "Ctrl+Alt+S", 3,
-        [editor]()
-        {
-            auto scene = editor->GetActiveScene();
-            if (scene)
-            {
-                EditorUtils::OpenFileBrowser("Save Scene As", "Save", scene->GetName(), ".teasset", true,
-                                             [scene](const TEString &chosenPath)
-                                             {
-                                                 scene->SetAssetPath(chosenPath);
-                                                 scene->SetName(chosenPath.GetStem());
-                                                 SceneSerializer serializer(scene);
-                                                 serializer.Serialize(chosenPath);
-                                                 scene->MarkDirty(false);
-                                                 LocalHistoryManager::Get().CreateSnapshot(
-                                                     chosenPath, ESnapshotTrigger::ManualSave,
-                                                     "Save Scene As: " + scene->GetName());
-                                                 TE_CORE_INFO("Scene saved to: {0}", chosenPath);
-                                             });
-            }
-        });
+    RegisterMenubarCmd("File.SaveSceneAs", "File", "Save Scene As...", "Ctrl+Alt+S", 3,
+                       [editor]()
+                       {
+                           auto scene = editor->GetActiveScene();
+                           if (scene)
+                           {
+                               EditorUtils::OpenFileBrowser("Save Scene As", "Save", scene->GetName(), ".teasset", true,
+                                                            [scene](const TEString &chosenPath)
+                                                            {
+                                                                scene->SetAssetPath(chosenPath);
+                                                                scene->SetName(chosenPath.GetStem());
+                                                                SceneSerializer serializer(scene);
+                                                                serializer.Serialize(chosenPath);
+                                                                scene->MarkDirty(false);
+                                                                LocalHistoryManager::Get().CreateSnapshot(
+                                                                    chosenPath, ESnapshotTrigger::ManualSave,
+                                                                    "Save Scene As: " + scene->GetName());
+                                                                TE_CORE_INFO("Scene saved to: {0}", chosenPath);
+                                                            });
+                           }
+                       });
 
     RegisterMenubarCmd("File.Exit", "File", "Exit", "", 10,
                        []()

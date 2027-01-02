@@ -218,9 +218,7 @@ static AssetTypeDescriptor MakeSpriteSheetAssetDescriptor()
         return true;
     };
     desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
-    {
-        SpriteSheet::CreateDefaultOnDisk(path);
-    };
+    { SpriteSheet::CreateDefaultOnDisk(path); };
     return desc;
 }
 

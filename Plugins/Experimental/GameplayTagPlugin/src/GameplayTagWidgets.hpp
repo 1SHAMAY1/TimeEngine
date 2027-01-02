@@ -135,7 +135,8 @@ inline bool DrawGameplayTagWidget(const TEString &label, GameplayTag &tag)
         TimeGUI::Separator();
 
         TimeGUI::BeginRow(6.0f);
-        if (TimeGUI::Button("Clear Selection", MakeTagSemanticButton(TimeGUI::GetTheme().Error, TEVector2(120.0f, 0.0f))))
+        if (TimeGUI::Button("Clear Selection",
+                            MakeTagSemanticButton(TimeGUI::GetTheme().Error, TEVector2(120.0f, 0.0f))))
         {
             tag = GameplayTag();
             changed = true;
@@ -239,7 +240,8 @@ inline bool DrawGameplayTagContainerWidget(const TEString &label, GameplayTagCon
         TimeGUI::EndRow();
     }
 
-    if (TimeGUI::Button("Edit Tags / Checkboxes...", MakeTagSemanticButton(TimeGUI::GetTheme().Accent, TEVector2(180.0f, 0.0f))))
+    if (TimeGUI::Button("Edit Tags / Checkboxes...",
+                        MakeTagSemanticButton(TimeGUI::GetTheme().Accent, TEVector2(180.0f, 0.0f))))
     {
         TimeGUI::OpenPopup(popupId);
     }

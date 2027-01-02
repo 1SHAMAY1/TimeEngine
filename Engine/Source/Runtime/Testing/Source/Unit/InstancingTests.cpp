@@ -38,9 +38,10 @@ TE_TEST_CASE(Instancing, InstancingTypes_TransformsSizesAndDirtyFlag)
     const TEVector expectedPos(10.0f, -4.5f, 0.25f);
     const TEVector2 expectedScale(3.0f, 2.0f);
 
-    TEMatrix4 m = MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), expectedPos) *
-                  MathEngine::Get().GetActiveAPI()->Rotate(TEMatrix4(1.0f), expectedRot, TEVector(0.0f, 0.0f, 1.0f)) *
-                  MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(expectedScale.x, expectedScale.y, 1.0f));
+    TEMatrix4 m =
+        MathEngine::Get().GetActiveAPI()->Translate(TEMatrix4(1.0f), expectedPos) *
+        MathEngine::Get().GetActiveAPI()->Rotate(TEMatrix4(1.0f), expectedRot, TEVector(0.0f, 0.0f, 1.0f)) *
+        MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(expectedScale.x, expectedScale.y, 1.0f));
 
     InstanceTransform2D t = InstanceTransform2D::FromMatrix(m);
     TE_CHECK(Abs(t.Position.x - expectedPos.x) < 1e-4f);

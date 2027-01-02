@@ -485,10 +485,7 @@ void TimeGUI::Label(const TEString &text, float fontSize, const TEColor &color)
     ForgeTimeGUIBackend::Label(text, fontSize, color);
 }
 void TimeGUI::Text(const TEString &text) { ForgeTimeGUIBackend::Text(text); }
-void TimeGUI::TextColored(const TEColor &color, const TEString &text)
-{
-    ForgeTimeGUIBackend::TextColored(color, text);
-}
+void TimeGUI::TextColored(const TEColor &color, const TEString &text) { ForgeTimeGUIBackend::TextColored(color, text); }
 void TimeGUI::TextDisabled(const TEString &text) { ForgeTimeGUIBackend::TextDisabled(text); }
 void TimeGUI::TextMuted(const TEString &text) { ForgeTimeGUIBackend::TextMuted(text); }
 void TimeGUI::TextWrapped(const TEString &text, float maxWidth) { ForgeTimeGUIBackend::TextWrapped(text, maxWidth); }
@@ -523,7 +520,10 @@ bool TimeGUI::ToggleSwitch(const TEString &label, bool *value, const TEVector2 &
 {
     return ForgeTimeGUIBackend::ToggleSwitch(label, value, size);
 }
-bool TimeGUI::RadioButton(const TEString &label, bool active) { return ForgeTimeGUIBackend::RadioButton(label, active); }
+bool TimeGUI::RadioButton(const TEString &label, bool active)
+{
+    return ForgeTimeGUIBackend::RadioButton(label, active);
+}
 bool TimeGUI::RadioButton(const TEString &label, int32_t *value, int32_t buttonValue)
 {
     return ForgeTimeGUIBackend::RadioButton(label, value, buttonValue);
@@ -655,7 +655,10 @@ bool TimeGUI::ColorPicker(const TEString &label, TEColor &color, UIDimension wid
 {
     return ForgeTimeGUIBackend::ColorPicker(label, color, width);
 }
-bool TimeGUI::ColorEdit4(const TEString &label, TEColor &color) { return ForgeTimeGUIBackend::ColorEdit4(label, color); }
+bool TimeGUI::ColorEdit4(const TEString &label, TEColor &color)
+{
+    return ForgeTimeGUIBackend::ColorEdit4(label, color);
+}
 bool TimeGUI::ColorButton(const TEString &descId, const TEColor &color, const TEVector2 &size)
 {
     return ForgeTimeGUIBackend::ColorButton(descId, color, size);

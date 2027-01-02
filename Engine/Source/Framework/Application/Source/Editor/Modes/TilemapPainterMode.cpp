@@ -80,8 +80,6 @@ static bool DrawIconOrTextButton(const char *id, const char *atlasKey, const cha
         clicked = TimeGUI::Button(btnLabel.c_str(), size);
     }
 
-
-
     if (tooltip && TimeGUI::IsItemHovered())
     {
         TimeGUI::SetTooltip(tooltip);
@@ -143,8 +141,7 @@ static bool DrawTypedAssetPicker(const char *label, AssetHandle &handle, const c
                 foundAny = true;
 
                 TEString itemLabel = filePath.GetStem() + filePath.GetExtension() + "##" + norm;
-                bool isSelected =
-                    (handle != 0 && AssetRegistry::GetPath(handle).LexicallyNormal() == norm);
+                bool isSelected = (handle != 0 && AssetRegistry::GetPath(handle).LexicallyNormal() == norm);
                 if (TimeGUI::Selectable(itemLabel.c_str(), isSelected))
                 {
                     AssetHandle loaded = AssetManager::LoadAsset(filePath);
@@ -227,8 +224,7 @@ bool TilemapPainterMode::DrawTileSetAssetPicker(const char *label, TilemapCompon
     teAssetTypes.Add("TileSetAsset");
 
     AssetHandle handle = tilemap->GetTileSetHandle();
-    bool changed =
-        DrawTypedAssetPicker(label, handle, "[None - Select TileSet]", directExts, teAssetTypes, scene);
+    bool changed = DrawTypedAssetPicker(label, handle, "[None - Select TileSet]", directExts, teAssetTypes, scene);
     if (changed)
     {
         tilemap->SetTileSetHandle(handle);
@@ -252,8 +248,7 @@ bool TilemapPainterMode::DrawMaterialAssetPicker(const char *label, TilemapCompo
 }
 
 static EditorUndoEntry BuildTilemapStrokeUndoEntry(const TERef<Scene> &scene, EntityID entityID,
-                                                   const TEString &description,
-                                                   const TEArray<TileChangeEntry> &changes)
+                                                   const TEString &description, const TEArray<TileChangeEntry> &changes)
 {
     EditorUndoEntry entry;
     entry.Label = description;
@@ -394,7 +389,8 @@ void TilemapPainterMode::DrawTargetTilemapPicker(EditorLayer *editor, const TERe
         });
 
     auto *curTag = em.GetComponent<TagComponent>(inOutTargetEntity);
-    TEString currentName = curTag ? curTag->Tag : ("Tilemap #" + TEString::FromInt64(static_cast<int64_t>(inOutTargetEntity)));
+    TEString currentName =
+        curTag ? curTag->Tag : ("Tilemap #" + TEString::FromInt64(static_cast<int64_t>(inOutTargetEntity)));
 
     TimeGUI::BeginRow(6.0f);
     TimeGUI::Text("Target");
@@ -405,8 +401,8 @@ void TilemapPainterMode::DrawTargetTilemapPicker(EditorLayer *editor, const TERe
         {
             EntityID candID = tilemapEntities[i];
             auto *candTag = em.GetComponent<TagComponent>(candID);
-            TEString label =
-                (candTag ? candTag->Tag : TEString("Tilemap")) + "##TM_" + TEString::FromInt64(static_cast<int64_t>(candID));
+            TEString label = (candTag ? candTag->Tag : TEString("Tilemap")) + "##TM_" +
+                             TEString::FromInt64(static_cast<int64_t>(candID));
             bool isSelected = (candID == inOutTargetEntity);
             if (TimeGUI::Selectable(label.c_str(), isSelected))
             {
@@ -680,9 +676,9 @@ void TilemapPainterMode::DrawTilesPalette(const TileSetAsset *tileSet, const TER
             {
                 TEVector4 uv = ResolvePreviewUV(tileSet, entry.TileID);
                 TimeGUITextureID texID = TECast<TimeGUITextureID>(atlasTex->GetRendererID());
-                if (TimeGUI::ImageButton(("##Tile_" + TEString::FromInt(entry.TileID)).c_str(),
-                                         texID, TEVector2(m_ThumbnailSize, m_ThumbnailSize),
-                                         TEVector2(uv.x, uv.y), TEVector2(uv.z, uv.w)))
+                if (TimeGUI::ImageButton(("##Tile_" + TEString::FromInt(entry.TileID)).c_str(), texID,
+                                         TEVector2(m_ThumbnailSize, m_ThumbnailSize), TEVector2(uv.x, uv.y),
+                                         TEVector2(uv.z, uv.w)))
                 {
                     m_SelectedTileID = entry.TileID;
                     m_ActiveTool = TilemapBrushTool::Brush;
@@ -700,7 +696,6 @@ void TilemapPainterMode::DrawTilesPalette(const TileSetAsset *tileSet, const TER
 
             if (selected)
             {
-
             }
             if (TimeGUI::IsItemHovered())
             {
@@ -784,8 +779,6 @@ void TilemapPainterMode::OnViewportSplitViewRender(EditorLayer *editor, const TE
     float splitWidth = ComputeTilemapSplitWidth(vpSize.x);
     TEVector2 splitPos = TEVector2(vpMin.x, vpMin.y);
     TEVector2 splitSize = TEVector2(splitWidth, vpSize.y);
-
-
 
     if (TimeGUI::BeginWindow("Tilemap Painter", &m_PanelOpen, false, splitPos, splitSize))
     {
@@ -916,8 +909,6 @@ void TilemapPainterMode::OnViewportSplitViewRender(EditorLayer *editor, const TE
         }
         TimeGUI::EndWindow();
     }
-
-
 
     if (!m_PanelOpen)
     {
@@ -1117,8 +1108,8 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
         TEVector2 cMax = toScreen(
             TEVector2(static_cast<float>(gx + 1) * tilemap->TileSize.x, static_cast<float>(gy) * tilemap->TileSize.y));
 
-        const bool isErasePreview = (m_ActiveTool == TilemapBrushTool::Erase ||
-                                     (m_IsPaintingStroke && m_StrokeMouseButton == 1));
+        const bool isErasePreview =
+            (m_ActiveTool == TilemapBrushTool::Erase || (m_IsPaintingStroke && m_StrokeMouseButton == 1));
         if (!isErasePreview && m_ActiveTool == TilemapBrushTool::Brush && tileSet && atlasTex)
         {
             TEVector4 uv = ResolvePreviewUV(tileSet, m_SelectedTileID);
@@ -1131,10 +1122,10 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
                         TEColor::FromRGBA8(255, 255, 255, 0x99));
         }
 
-        TEColor fillCol = isErasePreview ? TEColor::FromRGBA8(0x55, 0x44, 0xFF, 0x33)
-                                         : TEColor::FromRGBA8(0x99, 0xEE, 0x44, 0x26);
-        TEColor borderCol = isErasePreview ? TEColor::FromRGBA8(0x66, 0x55, 0xFF, 0xFF)
-                                           : TEColor::FromRGBA8(0x99, 0xEE, 0x44, 0xFF);
+        TEColor fillCol =
+            isErasePreview ? TEColor::FromRGBA8(0x55, 0x44, 0xFF, 0x33) : TEColor::FromRGBA8(0x99, 0xEE, 0x44, 0x26);
+        TEColor borderCol =
+            isErasePreview ? TEColor::FromRGBA8(0x66, 0x55, 0xFF, 0xFF) : TEColor::FromRGBA8(0x99, 0xEE, 0x44, 0xFF);
         dl.AddRectFilled(cMin, cMax, fillCol);
         dl.AddRect(cMin, cMax, borderCol, 0.0f, 2.0f);
 
@@ -1169,7 +1160,8 @@ void TilemapPainterMode::OnViewportOverlayRender(EditorLayer *editor, const TEVe
         TEVector2 pillMax(pillPos.x + pillW, pillPos.y + 24.0f);
         dl.AddRectFilled(pillPos, pillMax, TEColor::FromRGBA8(0x20, 0x18, 0x12, 0xCC), 5.0f);
         dl.PushClipRect(pillPos, pillMax);
-        dl.AddText(TEVector2(pillPos.x + 8.0f, pillPos.y + 4.0f), statusLine, TEColor::FromRGBA8(0xE5, 0xF3, 0xD8, 0xFF));
+        dl.AddText(TEVector2(pillPos.x + 8.0f, pillPos.y + 4.0f), statusLine,
+                   TEColor::FromRGBA8(0xE5, 0xF3, 0xD8, 0xFF));
         dl.PopClipRect();
     }
 
@@ -1331,8 +1323,7 @@ static const bool s_TilemapInspectorRegistered = []()
                                             EditorWorld::SetActiveMode("Tilemap Painter");
                                     });
     compReg.RegisterEditorAction<TilemapComponent>(
-        "TilemapComponent", "Rebuild Colliders",
-        [](EntityManager *em, EntityID id, TilemapComponent *tm) { tm->RebuildColliders(em, id); }, "",
-        "Rebuild box colliders from collidable tilemap layers");
+        "TilemapComponent", "Rebuild Colliders", [](EntityManager *em, EntityID id, TilemapComponent *tm)
+        { tm->RebuildColliders(em, id); }, "", "Rebuild box colliders from collidable tilemap layers");
     return true;
 }();

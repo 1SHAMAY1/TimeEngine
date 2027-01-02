@@ -201,8 +201,8 @@ void UIDrawList::AddNineSlice(UITextureID texture, const TEVector2 &pMin, const 
     const float uvSpanX = uvMax.x - uvMin.x;
     const float uvSpanY = uvMax.y - uvMin.y;
     const forge::ForgeVec4 bPx(margins.x, margins.y, margins.z, margins.w);
-    const forge::ForgeVec4 bUV(margins.x * invW * uvSpanX, margins.y * invH * uvSpanY,
-                               margins.z * invW * uvSpanX, margins.w * invH * uvSpanY);
+    const forge::ForgeVec4 bUV(margins.x * invW * uvSpanX, margins.y * invH * uvSpanY, margins.z * invW * uvSpanX,
+                               margins.w * invH * uvSpanY);
     dl->AddNineSlice(ForgeToVec2(pMin), ForgeToVec2(pMax), bPx, ForgeToVec2(uvMin), ForgeToVec2(uvMax), bUV, texture,
                      ForgeToColorU32(tint));
 }

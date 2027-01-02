@@ -1,7 +1,7 @@
 // AssetType: AudioClip
 ---BeginTScript---
 sound_cue "Ambience_Waterfall" {
-    clip = "E:/TimeEngine/Resources/Templates/SampleShowcase/TScript/Assets/Audio/Sources/Ambience/Ambience_Waterfall.wav"
+    clip = "Ambience_Waterfall.wav"
     volume = 1.00
     pitch = 1.00
     loop = false

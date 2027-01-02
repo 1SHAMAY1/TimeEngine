@@ -9,7 +9,7 @@
 class IKGameplayLib : public TFunctionLibrary
 {
 public:
-    inline static const TEString StaticClassName = "IKGameplayLib";
+    inline static const TEStringView StaticClassName = "IKGameplayLib";
 
     static bool SetIKTargetPosition(Entity entity, const TEVector2 &targetPos);
     static bool SetIKWeight(Entity entity, float weight);

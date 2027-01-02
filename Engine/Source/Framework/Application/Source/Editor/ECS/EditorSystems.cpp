@@ -476,8 +476,8 @@ void EditorPanelSystem::RenderPanels(TERef<EditorLayer> editor)
         if (activeMode && activeMode->PanelPolicyFn && !activeMode->PanelPolicyFn(panel.PanelId))
             continue;
 
-        const bool isDocked = (TimeGUI::GetWindowDockNode(panel.Title) != 0u) ||
-                              (TimeGUI::GetWindowDockNode(panel.PanelId) != 0u);
+        const bool isDocked =
+            (TimeGUI::GetWindowDockNode(panel.Title) != 0u) || (TimeGUI::GetWindowDockNode(panel.PanelId) != 0u);
         if (isDocked)
             s_DockedScratch.Add(&panel);
         else
@@ -815,8 +815,7 @@ void AssetEditorSystem::RenderOpenTabs()
     const TEVector2 displaySize = TimeGUI::GetDisplaySize();
     const float floatW = Min(1080.0f, Max(480.0f, displaySize.x - 80.0f));
     const float floatH = Min(700.0f, Max(320.0f, displaySize.y - 120.0f));
-    const TEVector2 floatPos(Max(20.0f, (displaySize.x - floatW) * 0.5f),
-                             Max(74.0f, (displaySize.y - floatH) * 0.5f));
+    const TEVector2 floatPos(Max(20.0f, (displaySize.x - floatW) * 0.5f), Max(74.0f, (displaySize.y - floatH) * 0.5f));
 
     auto renderTab = [&](AssetEditorTabComponent &tab, bool isFloating)
     {
@@ -881,8 +880,7 @@ void AssetEditorSystem::RenderOpenTabs()
                 if (TimeGUI::IsItemHovered())
                     TimeGUI::SetTooltip("Browse to Asset in Content Browser");
 
-                TEString displayPath =
-                    EditorUtils::MakeProjectRelative(tab.AssetPath, Project::GetProjectDirectory());
+                TEString displayPath = EditorUtils::MakeProjectRelative(tab.AssetPath, Project::GetProjectDirectory());
                 if (displayPath.Contains(":/") || displayPath.Contains(":\\") || displayPath.StartsWith("/"))
                     displayPath = tab.AssetPath.GetFilename();
                 TimeGUI::TextMuted(displayPath);
@@ -922,9 +920,9 @@ void AssetEditorSystem::RenderOpenTabs()
             TimeGUI::BeginRow(8.0f, 0.0f, UIAlign::Center, UIRowFlags::Shrink);
             if (status.ErrorCount > 0)
             {
-                TimeGUI::TextColored(TEColor(1.0f, 0.35f, 0.35f, 1.0f),
-                                     TEString::Format("%u Error%s", status.ErrorCount,
-                                                      status.ErrorCount == 1 ? "" : "s"));
+                TimeGUI::TextColored(
+                    TEColor(1.0f, 0.35f, 0.35f, 1.0f),
+                    TEString::Format("%u Error%s", status.ErrorCount, status.ErrorCount == 1 ? "" : "s"));
                 if (status.WarningCount > 0)
                 {
                     TimeGUI::TextColored(TEColor(1.0f, 0.82f, 0.25f, 1.0f),
@@ -933,9 +931,9 @@ void AssetEditorSystem::RenderOpenTabs()
             }
             else if (status.WarningCount > 0)
             {
-                TimeGUI::TextColored(TEColor(1.0f, 0.82f, 0.25f, 1.0f),
-                                     TEString::Format("%u Warning%s", status.WarningCount,
-                                                      status.WarningCount == 1 ? "" : "s"));
+                TimeGUI::TextColored(
+                    TEColor(1.0f, 0.82f, 0.25f, 1.0f),
+                    TEString::Format("%u Warning%s", status.WarningCount, status.WarningCount == 1 ? "" : "s"));
             }
             else
             {
@@ -1280,22 +1278,23 @@ static void SortSettingsPagesByCategory(TEArray<SettingsPageComponent *> &pages)
             categoryMinOrder[cat] = pages[i]->Order;
     }
 
-    pages.StableSortBy([&categoryMinOrder](SettingsPageComponent *a, SettingsPageComponent *b)
-                       {
-                           if (a->Category != b->Category)
-                           {
-                               const int32_t *ordA = categoryMinOrder.Find(a->Category);
-                               const int32_t *ordB = categoryMinOrder.Find(b->Category);
-                               const int32_t minA = ordA ? *ordA : a->Order;
-                               const int32_t minB = ordB ? *ordB : b->Order;
-                               if (minA != minB)
-                                   return minA < minB;
-                               return a->Category < b->Category;
-                           }
-                           if (a->Order != b->Order)
-                               return a->Order < b->Order;
-                           return a->DisplayName < b->DisplayName;
-                       });
+    pages.StableSortBy(
+        [&categoryMinOrder](SettingsPageComponent *a, SettingsPageComponent *b)
+        {
+            if (a->Category != b->Category)
+            {
+                const int32_t *ordA = categoryMinOrder.Find(a->Category);
+                const int32_t *ordB = categoryMinOrder.Find(b->Category);
+                const int32_t minA = ordA ? *ordA : a->Order;
+                const int32_t minB = ordB ? *ordB : b->Order;
+                if (minA != minB)
+                    return minA < minB;
+                return a->Category < b->Category;
+            }
+            if (a->Order != b->Order)
+                return a->Order < b->Order;
+            return a->DisplayName < b->DisplayName;
+        });
 }
 
 void EditorSettingsSystem::RenderSettingsPanel(ESettingsScope scope, TEString &searchQuery, int32_t &selectedPageIdx)
@@ -1309,10 +1308,9 @@ void EditorSettingsSystem::RenderSettingsPanel(ESettingsScope scope, TEString &s
             continue;
         if (!searchQuery.IsEmpty())
         {
-            const bool matchMeta =
-                allPages[i].DisplayName.Contains(searchQuery, ESearchCase::IgnoreCase) ||
-                allPages[i].Category.Contains(searchQuery, ESearchCase::IgnoreCase) ||
-                allPages[i].Tooltip.Contains(searchQuery, ESearchCase::IgnoreCase);
+            const bool matchMeta = allPages[i].DisplayName.Contains(searchQuery, ESearchCase::IgnoreCase) ||
+                                   allPages[i].Category.Contains(searchQuery, ESearchCase::IgnoreCase) ||
+                                   allPages[i].Tooltip.Contains(searchQuery, ESearchCase::IgnoreCase);
             bool matchReflectedField = false;
             if (!matchMeta && allPages[i].TargetStructTypeId != TE_INVALID_TYPE_ID)
             {

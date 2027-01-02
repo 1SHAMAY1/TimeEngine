@@ -271,10 +271,11 @@ static void DrawAudioBusEditor(AssetEditorTabComponent &tab)
 
     if (TimeGUI::SliderFloat("Duck Amount##DuckAmount", &busAsset->DuckingAmount, 0.0f, 1.0f))
         dirty = true;
-    const size_t activeVoices = AudioEngine::IsInitialized() ? AudioEngine::GetActiveBusVoiceCount(busAsset->BusName) : 0;
+    const size_t activeVoices =
+        AudioEngine::IsInitialized() ? AudioEngine::GetActiveBusVoiceCount(busAsset->BusName) : 0;
     const float32 duckGain = AudioEngine::GetBusDuckGain(busAsset->BusName);
-    TimeGUI::TextMuted("Live: " + TEString::FromUInt64(TECast<uint64>(activeVoices)) + " active voice(s) | Duck Gain: " +
-                       TEString::FromFloat(duckGain, 2));
+    TimeGUI::TextMuted("Live: " + TEString::FromUInt64(TECast<uint64>(activeVoices)) +
+                       " active voice(s) | Duck Gain: " + TEString::FromFloat(duckGain, 2));
     EditorUtils::EndCard();
 
     if (dirty)

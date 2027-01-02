@@ -55,8 +55,8 @@ unsigned int TScriptSyntaxHighlighter::GetColorForTokenType(TScriptSyntaxTokenTy
 
 static TScriptSyntaxTokenType ClassifyKeyword(const TEString &word)
 {
-    static const char *kControl[] = {"if",     "else",    "switch", "case",   "default",
-                                     "break",  "parallel", "branch", "while", "for",     "return"};
+    static const char *kControl[] = {"if",       "else",   "switch", "case", "default", "break",
+                                     "parallel", "branch", "while",  "for",  "return"};
     for (const char *kw : kControl)
     {
         if (word == kw)

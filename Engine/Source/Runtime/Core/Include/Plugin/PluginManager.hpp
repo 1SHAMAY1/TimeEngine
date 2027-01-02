@@ -19,9 +19,9 @@ enum class EPluginState : uint8
 struct PluginInfo
 {
     TEString Name;
-    TEString DisplayName;                            // Optional friendly UI title (falls back to Name)
+    TEString DisplayName; // Optional friendly UI title (falls back to Name)
     TEString Version;
-    TEString EngineVersion;                          // Optional compatible engine version
+    TEString EngineVersion; // Optional compatible engine version
     TEString Author = "TimeEngine Team";
     TEString Description;
     EPluginState State = EPluginState::Experimental; // Shipping | Experimental
@@ -32,14 +32,14 @@ struct PluginInfo
     TEString MarketplaceURL;                         // Optional marketplace URL
     TEString Type = "Native"; // "Native" (.dll/.so), "Script" (.teasset scripts + schemas), or "Content" (.teasset)
     TEString EntryScript;     // Optional relative path (e.g. "Scripts/plugin_main.teasset")
-    TEArray<TEString> Dependencies;                  // Optional comma-separated plugin dependencies
-    TEArray<TEString> Tags;                          // Optional searchable keywords
+    TEArray<TEString> Dependencies; // Optional comma-separated plugin dependencies
+    TEArray<TEString> Tags;         // Optional searchable keywords
     bool IsBetaVersion = false;
     bool CanContainContent = false;
-    bool Enabled = false;     // Controlled solely by active .teproj EnabledPlugins
-    TEString Path;            // Path to the .teplugin file
-    TEString LibraryPath;     // Path to the compiled .dll/.so/.dylib (if Native)
-    TEString ResourcesDir;    // Path to the plugin's Resources directory (Icons/UI) if present on disk
+    bool Enabled = false;  // Controlled solely by active .teproj EnabledPlugins
+    TEString Path;         // Path to the .teplugin file
+    TEString LibraryPath;  // Path to the compiled .dll/.so/.dylib (if Native)
+    TEString ResourcesDir; // Path to the plugin's Resources directory (Icons/UI) if present on disk
 };
 
 struct PluginProgressMessage

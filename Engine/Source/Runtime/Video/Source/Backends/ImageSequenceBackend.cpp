@@ -5,10 +5,7 @@
 #include "Utils/TEFileSystem.hpp"
 #include "Log.h"
 
-ImageSequenceBackend::~ImageSequenceBackend()
-{
-    Close();
-}
+ImageSequenceBackend::~ImageSequenceBackend() { Close(); }
 
 bool ImageSequenceBackend::Open(const VideoRecordConfig &config)
 {
@@ -79,7 +76,4 @@ bool ImageSequenceBackend::WriteFrame(const uint8 *pixels, uint32 width, uint32 
     return true;
 }
 
-void ImageSequenceBackend::Close()
-{
-    m_bOpen = false;
-}
+void ImageSequenceBackend::Close() { m_bOpen = false; }

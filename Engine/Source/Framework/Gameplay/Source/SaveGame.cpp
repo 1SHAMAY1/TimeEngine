@@ -160,8 +160,7 @@ bool SaveGame::LoadFromFile(SaveGame &outAsset, const TEString &path)
                                                  }
                                                  else if (currentSection == "BoolData")
                                                  {
-                                                     outAsset.BoolData[key] =
-                                                         (val.ToLower() == "true" || val == "1");
+                                                     outAsset.BoolData[key] = (val.ToLower() == "true" || val == "1");
                                                  }
 
                                                  return true;

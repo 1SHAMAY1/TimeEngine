@@ -79,105 +79,100 @@ bool Project::LoadProjectSettings()
     if (TEFileSystem::Exists(settingsPath))
     {
         TEString currentSection;
-        TEFileSystem::ForEachLine(settingsPath,
-                                  [&](const TEString &line)
-                                  {
-                                      const TEString trimmed = line.Trim();
-                                      if (trimmed.IsEmpty() || trimmed.StartsWith(";"))
-                                          return true;
-                                      if (trimmed.StartsWith("[") && trimmed.EndsWith("]"))
-                                      {
-                                          currentSection = trimmed;
-                                          if (trimmed.Equals("[Network]", ESearchCase::IgnoreCase))
-                                              hasNetworkSection = true;
-                                          return true;
-                                      }
-                                      if (currentSection.Equals("[Network]", ESearchCase::IgnoreCase))
-                                      {
-                                          if (trimmed.StartsWith("DefaultAuthority="))
-                                              isDedicatedServer = trimmed.Mid(17).Trim().Equals(
-                                                  "DedicatedServer", ESearchCase::IgnoreCase);
-                                          else if (trimmed.StartsWith("DefaultServerPort="))
-                                          {
-                                              const int port = trimmed.Mid(18).Trim().ToInt();
-                                              if (port > 0 && port <= 65535)
-                                                  defaultServerPort = static_cast<uint16_t>(port);
-                                          }
-                                          else if (trimmed.StartsWith("MaxPlayers="))
-                                          {
-                                              const int players = trimmed.Mid(11).Trim().ToInt();
-                                              if (players > 0)
-                                                  maxPlayers = static_cast<uint32_t>(players);
-                                          }
-                                          return true;
-                                      }
-                                      if (currentSection.Equals("[Audio]", ESearchCase::IgnoreCase))
-                                      {
-                                          if (trimmed.StartsWith("Enabled="))
-                                          {
-                                              const TEString val = trimmed.Mid(8).Trim();
-                                              audioCfg.bEnabled =
-                                                  val.Equals("true", ESearchCase::IgnoreCase) || val == "1";
-                                          }
-                                          else if (trimmed.StartsWith("MasterVolume="))
-                                              audioCfg.MasterVolume = Clamp(trimmed.Mid(13).Trim().ToFloat(), 0.0f, 2.0f);
-                                          else if (trimmed.StartsWith("SampleRate="))
-                                          {
-                                              const int sr = trimmed.Mid(11).Trim().ToInt();
-                                              if (sr >= 8000 && sr <= 96000)
-                                                  audioCfg.SampleRate = static_cast<uint32>(sr);
-                                          }
-                                          else if (trimmed.StartsWith("Channels="))
-                                          {
-                                              const int ch = trimmed.Mid(9).Trim().ToInt();
-                                              if (ch >= 1 && ch <= 8)
-                                                  audioCfg.Channels = static_cast<uint32>(ch);
-                                          }
-                                          else if (trimmed.StartsWith("GlobalMaxVoices="))
-                                              audioCfg.GlobalMaxVoices = Max(0, trimmed.Mid(16).Trim().ToInt());
-                                          else if (trimmed.StartsWith("VoiceStealingPolicy="))
-                                              audioCfg.VoiceStealingPolicy =
-                                                  StringToAudioVoiceStealingPolicy(trimmed.Mid(20).Trim());
-                                          else if (trimmed.StartsWith("DefaultBus="))
-                                          {
-                                              const TEString bus = trimmed.Mid(11).Trim();
-                                              if (!bus.IsEmpty())
-                                                  audioCfg.DefaultBus = bus;
-                                          }
-                                          else if (trimmed.StartsWith("DuckingAttackSec="))
-                                              audioCfg.DuckingAttackSec =
-                                                  Max(0.001f, trimmed.Mid(17).Trim().ToFloat());
-                                          else if (trimmed.StartsWith("DuckingReleaseSec="))
-                                              audioCfg.DuckingReleaseSec =
-                                                  Max(0.001f, trimmed.Mid(18).Trim().ToFloat());
-                                          else if (trimmed.StartsWith("StartupBusAssets="))
-                                          {
-                                              audioCfg.StartupBusAssets.Clear();
-                                              const TEString list = trimmed.Mid(17).Trim();
-                                              if (!list.IsEmpty())
-                                              {
-                                                  auto entries = list.Split(";");
-                                                  for (size_t i = 0; i < entries.Num(); ++i)
-                                                  {
-                                                      const TEString entry = entries[i].Trim();
-                                                      if (!entry.IsEmpty())
-                                                          audioCfg.StartupBusAssets.Add(entry.Replace("\\", "/"));
-                                                  }
-                                              }
-                                          }
-                                          return true;
-                                      }
-                                      if (trimmed.StartsWith("GraphicsAPI="))
-                                      {
-                                          configuredAPI = RendererContext::StringToAPI(trimmed.Mid(12).Trim());
-                                      }
-                                      else if (trimmed.StartsWith("TargetAPI: "))
-                                      {
-                                          configuredAPI =
-                                              static_cast<GraphicsAPI>(trimmed.Substr(11).Trim().ToInt());
-                                      }
-                                      return true;
-                                  });
+        TEFileSystem::ForEachLine(
+            settingsPath,
+            [&](const TEString &line)
+            {
+                const TEString trimmed = line.Trim();
+                if (trimmed.IsEmpty() || trimmed.StartsWith(";"))
+                    return true;
+                if (trimmed.StartsWith("[") && trimmed.EndsWith("]"))
+                {
+                    currentSection = trimmed;
+                    if (trimmed.Equals("[Network]", ESearchCase::IgnoreCase))
+                        hasNetworkSection = true;
+                    return true;
+                }
+                if (currentSection.Equals("[Network]", ESearchCase::IgnoreCase))
+                {
+                    if (trimmed.StartsWith("DefaultAuthority="))
+                        isDedicatedServer = trimmed.Mid(17).Trim().Equals("DedicatedServer", ESearchCase::IgnoreCase);
+                    else if (trimmed.StartsWith("DefaultServerPort="))
+                    {
+                        const int port = trimmed.Mid(18).Trim().ToInt();
+                        if (port > 0 && port <= 65535)
+                            defaultServerPort = static_cast<uint16_t>(port);
+                    }
+                    else if (trimmed.StartsWith("MaxPlayers="))
+                    {
+                        const int players = trimmed.Mid(11).Trim().ToInt();
+                        if (players > 0)
+                            maxPlayers = static_cast<uint32_t>(players);
+                    }
+                    return true;
+                }
+                if (currentSection.Equals("[Audio]", ESearchCase::IgnoreCase))
+                {
+                    if (trimmed.StartsWith("Enabled="))
+                    {
+                        const TEString val = trimmed.Mid(8).Trim();
+                        audioCfg.bEnabled = val.Equals("true", ESearchCase::IgnoreCase) || val == "1";
+                    }
+                    else if (trimmed.StartsWith("MasterVolume="))
+                        audioCfg.MasterVolume = Clamp(trimmed.Mid(13).Trim().ToFloat(), 0.0f, 2.0f);
+                    else if (trimmed.StartsWith("SampleRate="))
+                    {
+                        const int sr = trimmed.Mid(11).Trim().ToInt();
+                        if (sr >= 8000 && sr <= 96000)
+                            audioCfg.SampleRate = static_cast<uint32>(sr);
+                    }
+                    else if (trimmed.StartsWith("Channels="))
+                    {
+                        const int ch = trimmed.Mid(9).Trim().ToInt();
+                        if (ch >= 1 && ch <= 8)
+                            audioCfg.Channels = static_cast<uint32>(ch);
+                    }
+                    else if (trimmed.StartsWith("GlobalMaxVoices="))
+                        audioCfg.GlobalMaxVoices = Max(0, trimmed.Mid(16).Trim().ToInt());
+                    else if (trimmed.StartsWith("VoiceStealingPolicy="))
+                        audioCfg.VoiceStealingPolicy = StringToAudioVoiceStealingPolicy(trimmed.Mid(20).Trim());
+                    else if (trimmed.StartsWith("DefaultBus="))
+                    {
+                        const TEString bus = trimmed.Mid(11).Trim();
+                        if (!bus.IsEmpty())
+                            audioCfg.DefaultBus = bus;
+                    }
+                    else if (trimmed.StartsWith("DuckingAttackSec="))
+                        audioCfg.DuckingAttackSec = Max(0.001f, trimmed.Mid(17).Trim().ToFloat());
+                    else if (trimmed.StartsWith("DuckingReleaseSec="))
+                        audioCfg.DuckingReleaseSec = Max(0.001f, trimmed.Mid(18).Trim().ToFloat());
+                    else if (trimmed.StartsWith("StartupBusAssets="))
+                    {
+                        audioCfg.StartupBusAssets.Clear();
+                        const TEString list = trimmed.Mid(17).Trim();
+                        if (!list.IsEmpty())
+                        {
+                            auto entries = list.Split(";");
+                            for (size_t i = 0; i < entries.Num(); ++i)
+                            {
+                                const TEString entry = entries[i].Trim();
+                                if (!entry.IsEmpty())
+                                    audioCfg.StartupBusAssets.Add(entry.Replace("\\", "/"));
+                            }
+                        }
+                    }
+                    return true;
+                }
+                if (trimmed.StartsWith("GraphicsAPI="))
+                {
+                    configuredAPI = RendererContext::StringToAPI(trimmed.Mid(12).Trim());
+                }
+                else if (trimmed.StartsWith("TargetAPI: "))
+                {
+                    configuredAPI = static_cast<GraphicsAPI>(trimmed.Substr(11).Trim().ToInt());
+                }
+                return true;
+            });
     }
 
     MultiplayerPIELauncher::Get().ApplyProjectDefaults(hasNetworkSection, isDedicatedServer, defaultServerPort,

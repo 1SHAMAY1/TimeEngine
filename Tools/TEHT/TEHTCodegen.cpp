@@ -117,8 +117,8 @@ void EmitProperty(std::ostringstream &out, const std::string &ownerName, const R
 {
     const std::string flagsExpr = BuildPropFlagsExpr(p);
     const bool readOnly = (p.Editability == PropertyEditability::ReadOnly) || p.IsConst;
-    const bool hasNumericUI = p.HasClampMin || p.HasClampMax || p.SliderType != PropertySliderType::None ||
-                              p.HasExplicitThumb;
+    const bool hasNumericUI =
+        p.HasClampMin || p.HasClampMax || p.SliderType != PropertySliderType::None || p.HasExplicitThumb;
     const bool hasCheckbox = (p.BoolStyle == PropertyBoolStyle::Checkbox);
 
     out << "        {\n";
@@ -126,8 +126,7 @@ void EmitProperty(std::ostringstream &out, const std::string &ownerName, const R
     if (hasCheckbox)
     {
         out << "            static_assert(TEIsReflectedBool_v<decltype(" << ownerName << "::" << p.Name
-            << ")>, \"TE_PROPERTY(Checkbox) on " << ownerName << "::" << p.Name
-            << " requires a bool member.\");\n";
+            << ")>, \"TE_PROPERTY(Checkbox) on " << ownerName << "::" << p.Name << " requires a bool member.\");\n";
     }
     if (hasNumericUI)
     {
@@ -162,8 +161,8 @@ void EmitProperty(std::ostringstream &out, const std::string &ownerName, const R
     else
     {
         out << "            TEProperty prop = TEProperty::MakeNative(\"" << p.Name << "\", \"" << p.Type
-            << "\", offsetof(" << ownerName << ", " << p.Name << "), sizeof(" << p.Type
-            << "), &TEPropertyStringCodec<" << p.Type << ">::ToStringAt, ";
+            << "\", offsetof(" << ownerName << ", " << p.Name << "), sizeof(" << p.Type << "), &TEPropertyStringCodec<"
+            << p.Type << ">::ToStringAt, ";
         if (p.IsConst)
             out << "nullptr";
         else

@@ -265,8 +265,8 @@ void DirectX11RendererAPI::InitWithWindow(void *hwnd, uint32_t width, uint32_t h
     IDXGIFactory5 *factory5 = nullptr;
     if (SUCCEEDED(CreateDXGIFactory1(__uuidof(IDXGIFactory5), reinterpret_cast<void **>(&factory5))) && factory5)
     {
-        if (FAILED(factory5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing,
-                                                 sizeof(allowTearing))))
+        if (FAILED(
+                factory5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing))))
             allowTearing = FALSE;
         factory5->Release();
     }
@@ -304,8 +304,9 @@ void DirectX11RendererAPI::InitWithWindow(void *hwnd, uint32_t width, uint32_t h
     {
         m_UsingFlipModel = false;
         m_AllowTearing = false;
-        TE_CORE_ERROR("[DirectX11] FLIP_DISCARD D3D11CreateDeviceAndSwapChain failed (0x{0}); refusing legacy fallback.",
-                      TEString::ToHex(static_cast<uint32_t>(hr)));
+        TE_CORE_ERROR(
+            "[DirectX11] FLIP_DISCARD D3D11CreateDeviceAndSwapChain failed (0x{0}); refusing legacy fallback.",
+            TEString::ToHex(static_cast<uint32_t>(hr)));
         return;
     }
 

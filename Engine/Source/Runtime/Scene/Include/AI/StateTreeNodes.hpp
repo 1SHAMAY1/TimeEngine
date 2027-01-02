@@ -101,11 +101,10 @@ struct TE_API StateTreeNodeRegistry
 
 /// Typed zero-boilerplate builder for C++ modules and plugins defining a StateTree task.
 template <typename TParams>
-inline StateTreeTaskDesc MakeStateTreeTaskDesc(const TEString &nodeId, const TEString &displayName,
-                                               const TEString &category, const TEString &structTypeName,
-                                               void (*enterFn)(TParams &, Entity),
-                                               StateTaskStatus (*tickFn)(TParams &, Entity, float),
-                                               void (*exitFn)(TParams &, Entity))
+inline StateTreeTaskDesc
+MakeStateTreeTaskDesc(const TEString &nodeId, const TEString &displayName, const TEString &category,
+                      const TEString &structTypeName, void (*enterFn)(TParams &, Entity),
+                      StateTaskStatus (*tickFn)(TParams &, Entity, float), void (*exitFn)(TParams &, Entity))
 {
     StateTreeTaskDesc desc;
     desc.NodeId = nodeId;
@@ -181,13 +180,15 @@ inline StateTreeConditionInstance MakeStateTreeConditionInstance(const TEString 
 }
 
 #define TE_REGISTER_STATETREE_TASK(UniqueTag, BuilderExpr)                                                             \
-    inline static bool s_TEStateTreeTaskReg_##UniqueTag = []() {                                                       \
+    inline static bool s_TEStateTreeTaskReg_##UniqueTag = []()                                                         \
+    {                                                                                                                  \
         StateTreeNodeRegistry::RegisterTask(BuilderExpr);                                                              \
         return true;                                                                                                   \
     }();
 
 #define TE_REGISTER_STATETREE_CONDITION(UniqueTag, BuilderExpr)                                                        \
-    inline static bool s_TEStateTreeCondReg_##UniqueTag = []() {                                                       \
+    inline static bool s_TEStateTreeCondReg_##UniqueTag = []()                                                         \
+    {                                                                                                                  \
         StateTreeNodeRegistry::RegisterCondition(BuilderExpr);                                                         \
         return true;                                                                                                   \
     }();

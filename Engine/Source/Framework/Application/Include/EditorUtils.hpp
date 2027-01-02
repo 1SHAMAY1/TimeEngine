@@ -21,7 +21,7 @@ class Scene;
 class TE_API EditorUtils : public TFunctionLibrary
 {
 public:
-    inline static const TEString StaticClassName = "EditorUtils";
+    inline static const TEStringView StaticClassName = "EditorUtils";
 
     // -- Panel helpers ------------------------------------------------
 
@@ -49,7 +49,8 @@ public:
     static void DrawBadge(const TEString &label, float r, float g, float b, float a = 1.0f);
 
     /// Begins a framed glass card-style group with optional header and hover description tooltip.
-    static bool BeginCard(const char *id, const char *header, bool autoResizeY = true, const char *description = nullptr);
+    static bool BeginCard(const char *id, const char *header, bool autoResizeY = true,
+                          const char *description = nullptr);
 
     /// Draws a clean reusable section header with optional hover description tooltip.
     static void SectionHeader(const char *title, const char *description = nullptr);
@@ -112,9 +113,9 @@ public:
     // -- Viewport Grid & Vector UI Drawing Helpers ---------------------
 
     /// Draws an infinite procedural 2D grid in world-space onto the Viewport's drawlist
-    static void DrawInfinite2DGrid(const TimeGUIDrawList &dl, const TEVector2 &viewportMin, const TEVector2 &viewportSize,
-                                   const TEVector2 &cameraPos, float zoom, float primaryGridStep = 100.0f,
-                                   float subGridDivisions = 10.0f);
+    static void DrawInfinite2DGrid(const TimeGUIDrawList &dl, const TEVector2 &viewportMin,
+                                   const TEVector2 &viewportSize, const TEVector2 &cameraPos, float zoom,
+                                   float primaryGridStep = 100.0f, float subGridDivisions = 10.0f);
 
     /// Draws world-space transform vector handles (Translate arrows, Rotate ring, Scale box)
     static void DrawTransformGizmo(const TimeGUIDrawList &dl, const TEVector2 &screenPos, int gizmoType,
@@ -126,14 +127,15 @@ public:
                                float segmentLength = 6.0f, float thickness = 1.5f);
 
     /// Draws a circular protractor overlay for interactive rotation
-    static void DrawProtractorGizmo(const TimeGUIDrawList &dl, const TEVector2 &center, float radius, float startAngleDeg,
-                                    float currentAngleDeg, float snapStepDeg);
+    static void DrawProtractorGizmo(const TimeGUIDrawList &dl, const TEVector2 &center, float radius,
+                                    float startAngleDeg, float currentAngleDeg, float snapStepDeg);
 
     /// Draws a floating delta / measurement badge in the viewport
     static void DrawDeltaBadge(const TimeGUIDrawList &dl, const TEVector2 &screenPos, const TEString &text);
 
     /// Vector Icon Drawing Helpers for UI Toolbars and Overlays
-    static void DrawVerticalEllipsisIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawVerticalEllipsisIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size,
+                                         unsigned int color);
     static void DrawPlayIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
     static void DrawPauseIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
     static void DrawStopIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
@@ -148,10 +150,11 @@ public:
     static void DrawAddIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
     static void DrawCrossIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
     static void DrawChevronLeftIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawChevronRightIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawChevronRightIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size,
+                                     unsigned int color);
     static void DrawVCSIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawVCSIcon(const TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max, bool isModified = false,
-                            bool isSyncing = false, unsigned int tintColor = 0xFFFFFFFF);
+    static void DrawVCSIcon(const TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max,
+                            bool isModified = false, bool isSyncing = false, unsigned int tintColor = 0xFFFFFFFF);
     static bool DrawNavIconButton(const char *strID, bool isForward, bool enabled,
                                   const TEVector2 &btnSize = TEVector2(24.0f, 24.0f));
 

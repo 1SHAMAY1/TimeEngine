@@ -38,8 +38,8 @@ public:
     static void EndPropertyRow();
 
     /// Styled sortable/resizable data table backed by native ForgeUI tables.
-    static bool BeginDataTable(const TEString &id, const TEArray<TEString> &headers,
-                               const TEArray<float> &weights = {}, float outerWidth = 0.0f);
+    static bool BeginDataTable(const TEString &id, const TEArray<TEString> &headers, const TEArray<float> &weights = {},
+                               float outerWidth = 0.0f);
     static void EndDataTable();
 
     /// Renders a clean theme-driven drag ghost pill near the mouse cursor (top overlay).

@@ -37,4 +37,3 @@ public:
 private:
     TESet<EntityID> m_CurrentOverlaps;
 };
-

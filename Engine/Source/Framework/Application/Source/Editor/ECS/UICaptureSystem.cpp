@@ -49,10 +49,7 @@ static UICaptureDriverState &GetCaptureState()
     return s_State;
 }
 
-static char ToLowerAscii(char c)
-{
-    return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
-}
+static char ToLowerAscii(char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
 
 static TEString StripSpacesLower(const TEString &s)
 {
@@ -146,7 +143,8 @@ void UICaptureSystem::RegisterCLIFlags()
                       "Artifacts/EditorScreenshots", ECLIFlagType::String, mask});
     cli.RegisterFlag({"capture-region", "", "Screenshot region: full | active-window | active-modal | viewport", "full",
                       ECLIFlagType::String, mask});
-    cli.RegisterFlag({"capture-frames", "", "Warmup frames before capturing each target", "4", ECLIFlagType::Int, mask});
+    cli.RegisterFlag(
+        {"capture-frames", "", "Warmup frames before capturing each target", "4", ECLIFlagType::Int, mask});
     cli.RegisterFlag({"capture-input-audit", "",
                       "Run deterministic input-leak audit probes on captured modals/floating targets", "false",
                       ECLIFlagType::Bool, mask});
@@ -315,8 +313,8 @@ TEArray<UICaptureCatalogEntry> UICaptureSystem::SynthesizeCatalog(bool assetHost
             const TEString dockedId = "panel/" + p.PanelId;
             const TEString floatId = "floating/" + p.PanelId;
             AppendUniqueCatalogEntry(out, {dockedId, EUICaptureCategory::Panel, p.Title, false, false});
-            AppendUniqueCatalogEntry(out, {floatId, EUICaptureCategory::FloatingPanel, p.Title + " (Floating)", true,
-                                           false});
+            AppendUniqueCatalogEntry(
+                out, {floatId, EUICaptureCategory::FloatingPanel, p.Title + " (Floating)", true, false});
 
             if (p.EnumerateSubStatesFn)
             {
@@ -325,9 +323,8 @@ TEArray<UICaptureCatalogEntry> UICaptureSystem::SynthesizeCatalog(bool assetHost
                 {
                     if (subs[s].IsEmpty())
                         continue;
-                    AppendUniqueCatalogEntry(
-                        out, {dockedId + "/" + subs[s], EUICaptureCategory::Panel, p.Title + " > " + subs[s], false,
-                              false});
+                    AppendUniqueCatalogEntry(out, {dockedId + "/" + subs[s], EUICaptureCategory::Panel,
+                                                   p.Title + " > " + subs[s], false, false});
                     AppendUniqueCatalogEntry(out, {floatId + "/" + subs[s], EUICaptureCategory::FloatingPanel,
                                                    p.Title + " > " + subs[s] + " (Floating)", true, false});
                 }
@@ -361,9 +358,8 @@ TEArray<UICaptureCatalogEntry> UICaptureSystem::SynthesizeCatalog(bool assetHost
                 {
                     if (!subs[s].IsEmpty())
                     {
-                        AppendUniqueCatalogEntry(
-                            out, {modeId + "/" + subs[s], EUICaptureCategory::SubMode, m.Name + " > " + subs[s], false,
-                                  false});
+                        AppendUniqueCatalogEntry(out, {modeId + "/" + subs[s], EUICaptureCategory::SubMode,
+                                                       m.Name + " > " + subs[s], false, false});
                     }
                 }
             }
@@ -386,9 +382,8 @@ TEArray<UICaptureCatalogEntry> UICaptureSystem::SynthesizeCatalog(bool assetHost
             {
                 if (!subs[s].IsEmpty())
                 {
-                    AppendUniqueCatalogEntry(
-                        out, {baseId + "/" + subs[s], EUICaptureCategory::Modal, m.Title + " > " + subs[s], true,
-                              false});
+                    AppendUniqueCatalogEntry(out, {baseId + "/" + subs[s], EUICaptureCategory::Modal,
+                                                   m.Title + " > " + subs[s], true, false});
                 }
             }
         }
@@ -512,8 +507,8 @@ TEArray<UICaptureCatalogEntry> UICaptureSystem::ResolveRequestedTargets(const UI
             UICaptureCatalogEntry composite;
             composite.Id = spec;
             composite.Category = EUICaptureCategory::Screen;
-            composite.SupportsInputAudit = spec.Contains("modal/", ESearchCase::IgnoreCase) ||
-                                           spec.Contains("floating/", ESearchCase::IgnoreCase);
+            composite.SupportsInputAudit =
+                spec.Contains("modal/", ESearchCase::IgnoreCase) || spec.Contains("floating/", ESearchCase::IgnoreCase);
             if (spec.StartsWith("modal/", ESearchCase::IgnoreCase))
                 composite.Category = EUICaptureCategory::Modal;
             else if (spec.StartsWith("mode/", ESearchCase::IgnoreCase))
@@ -563,15 +558,9 @@ TEArray<UICaptureCatalogEntry> UICaptureSystem::ResolveRequestedTargets(const UI
     if (cfg.CaptureAll)
     {
         const EUICaptureCategory kOrder[] = {
-            EUICaptureCategory::Screen,
-            EUICaptureCategory::Panel,
-            EUICaptureCategory::AssetEditor,
-            EUICaptureCategory::Mode,
-            EUICaptureCategory::SubMode,
-            EUICaptureCategory::Modal,
-            EUICaptureCategory::Popup,
-            EUICaptureCategory::SettingsPage,
-            EUICaptureCategory::FloatingPanel,
+            EUICaptureCategory::Screen, EUICaptureCategory::Panel,        EUICaptureCategory::AssetEditor,
+            EUICaptureCategory::Mode,   EUICaptureCategory::SubMode,      EUICaptureCategory::Modal,
+            EUICaptureCategory::Popup,  EUICaptureCategory::SettingsPage, EUICaptureCategory::FloatingPanel,
         };
         for (size_t oi = 0; oi < sizeof(kOrder) / sizeof(kOrder[0]); ++oi)
         {
@@ -1071,8 +1060,8 @@ bool UICaptureSystem::TickDriver(bool assetHostOnly)
         bool prepSupportsAudit = false;
         if (!PrepareTargetSpec(entry.Id, prepSupportsAudit, st.ActiveRestores))
         {
-            TE_CORE_WARN("[UICapture] Skipping target [{0}/{1}] '{2}' (prepare returned false).",
-                         st.CurrentIndex + 1u, st.Queue.Num(), entry.Id.c_str());
+            TE_CORE_WARN("[UICapture] Skipping target [{0}/{1}] '{2}' (prepare returned false).", st.CurrentIndex + 1u,
+                         st.Queue.Num(), entry.Id.c_str());
             ++st.CurrentIndex;
             st.FrameInStep = 0u;
             return true;
@@ -1139,9 +1128,9 @@ bool UICaptureSystem::TickDriver(bool assetHostOnly)
             {
                 st.CurrentAuditNote = TEString::Format(
                     "modal=%d wantMouse=%d wantKb=%d bgViewportHover=%d probe=(%.0f,%.0f) rect=(%.0f,%.0f,%.0f,%.0f)",
-                    modalActive ? 1 : 0, capMouse ? 1 : 0, capKb ? 1 : 0, bgViewportHovered ? 1 : 0,
-                    st.AuditProbePos.x, st.AuditProbePos.y, st.AuditTargetRect.X, st.AuditTargetRect.Y,
-                    st.AuditTargetRect.W, st.AuditTargetRect.H);
+                    modalActive ? 1 : 0, capMouse ? 1 : 0, capKb ? 1 : 0, bgViewportHovered ? 1 : 0, st.AuditProbePos.x,
+                    st.AuditProbePos.y, st.AuditTargetRect.X, st.AuditTargetRect.Y, st.AuditTargetRect.W,
+                    st.AuditTargetRect.H);
             }
         }
         else

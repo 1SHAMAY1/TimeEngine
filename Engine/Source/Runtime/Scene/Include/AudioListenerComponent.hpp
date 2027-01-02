@@ -20,4 +20,3 @@ public:
     void OnDetach();
     void Tick(float deltaTime, EntityManager *em = nullptr, EntityID ownerID = NullEntity);
 };
-

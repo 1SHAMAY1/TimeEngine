@@ -136,8 +136,7 @@ static void RegisterSimulationToolbarCommands(TERef<EditorLayer> editor)
             const bool enabled = (editor != nullptr);
             const bool isPlaying = (editor && editor->GetSceneState() != EditorLayer::SceneState::Edit) ||
                                    MultiplayerPIELauncher::Get().IsSessionActive();
-            const TEString tip =
-                isPlaying ? "Restart Simulation (Ctrl+B)" : "Start Simulation / PIE Mode (Ctrl+B)";
+            const TEString tip = isPlaying ? "Restart Simulation (Ctrl+B)" : "Start Simulation / PIE Mode (Ctrl+B)";
             DrawVectorTransportButton(
                 "##PlayButton", enabled, tip,
                 [isPlaying](const TimeGUIDrawList &dl, const TEVector2 &c, uint32_t col)
@@ -173,8 +172,7 @@ static void RegisterSimulationToolbarCommands(TERef<EditorLayer> editor)
             DrawVectorTransportButton(
                 "##PauseButton", enabled, "Pause / Resume Runtime Simulation (Ctrl+P)",
                 [](const TimeGUIDrawList &dl, const TEVector2 &c, uint32_t col)
-                { EditorUtils::DrawPauseIcon(dl, c, 16.0f, col); },
-                [editor]() { TriggerPauseToggle(editor); });
+                { EditorUtils::DrawPauseIcon(dl, c, 16.0f, col); }, [editor]() { TriggerPauseToggle(editor); });
         };
         cmd.Placements.Add(place);
         EditorWorld::RegisterCommand(cmd);
@@ -205,8 +203,7 @@ static void RegisterSimulationToolbarCommands(TERef<EditorLayer> editor)
             DrawVectorTransportButton(
                 "##StopButton", enabled, "Stop Simulation / Exit Mode (Esc)",
                 [](const TimeGUIDrawList &dl, const TEVector2 &c, uint32_t col)
-                { EditorUtils::DrawStopIcon(dl, c, 16.0f, col); },
-                [editor]() { TriggerStop(editor); });
+                { EditorUtils::DrawStopIcon(dl, c, 16.0f, col); }, [editor]() { TriggerStop(editor); });
         };
         cmd.Placements.Add(place);
         EditorWorld::RegisterCommand(cmd);

@@ -351,8 +351,7 @@ static void DrawTextureEditor(AssetEditorTabComponent &tab)
     TimeGUI::EndRow();
 }
 
-static bool DrawTextureThumbnail(UIDrawList &dl, const TEString &assetPath, const TEVector2 &min,
-                                 const TEVector2 &max)
+static bool DrawTextureThumbnail(UIDrawList &dl, const TEString &assetPath, const TEVector2 &min, const TEVector2 &max)
 {
     TEMap<TEString, TERef<Texture>> &cache = GetTextureThumbCache();
     TERef<Texture> tex = nullptr;
@@ -384,7 +383,8 @@ static bool DrawTextureThumbnail(UIDrawList &dl, const TEString &assetPath, cons
         pMin = TEVector2(min.x + (bw - dw) * 0.5f, min.y + (bh - dh) * 0.5f);
         pMax = TEVector2(pMin.x + dw, pMin.y + dh);
     }
-    dl.AddImage(TECast<TimeGUITextureID>(tex->GetRendererID()), pMin, pMax, TEVector2(0.0f, 0.0f), TEVector2(1.0f, 1.0f));
+    dl.AddImage(TECast<TimeGUITextureID>(tex->GetRendererID()), pMin, pMax, TEVector2(0.0f, 0.0f),
+                TEVector2(1.0f, 1.0f));
     return true;
 }
 

@@ -87,7 +87,6 @@ void AssetRegistry::Clear()
     GetHandleToPath().Clear();
     GetPathToHandle().Clear();
     GetPathToAssetType().Clear();
-    s_NextHandle = 1;
     ++s_Generation;
 }
 

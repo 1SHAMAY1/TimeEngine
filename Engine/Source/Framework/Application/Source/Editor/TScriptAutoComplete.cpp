@@ -334,7 +334,8 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
                          StartsWithIgnoreCase(prop.GetName(), contextWord)))
                     {
                         addedLabels.Add(fullProp);
-                        TEString detail = prop.GetTooltip().IsEmpty() ? ("Property (" + clsName + ")") : prop.GetTooltip();
+                        TEString detail =
+                            prop.GetTooltip().IsEmpty() ? ("Property (" + clsName + ")") : prop.GetTooltip();
                         results.Add({fullProp, fullProp, detail, TScriptCompletionKind::Property});
                     }
                 }

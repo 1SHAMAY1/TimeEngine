@@ -1,5 +1,6 @@
 #include "Lighting2DPlugin.hpp"
 #include "Log.h"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "MathUtils.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
@@ -13,6 +14,7 @@ void Lighting2DPlugin::OnLoad()
 void Lighting2DPlugin::OnUnload()
 {
     TE_CORE_INFO("[Lighting2DPlugin] Unloading 2D Dynamic Lighting & Ray Tracing Plugin...");
+    EditorWorld::UnregisterSettingsPage("Project.Rendering.Lighting2D");
 }
 
 void Lighting2DPlugin::RegisterTests()

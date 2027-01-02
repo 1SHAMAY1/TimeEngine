@@ -83,8 +83,7 @@ bool SceneSerializer::SerializeToString(TEString &outString)
                 continue;
 
             const ComponentTypeInfo *typeInfo = entityManager.FindComponentTypeInfo(compID);
-            const bool isDynamicSchema =
-                typeInfo && HasComponentFlag(typeInfo->Flags, EComponentFlags::DynamicSchema);
+            const bool isDynamicSchema = typeInfo && HasComponentFlag(typeInfo->Flags, EComponentFlags::DynamicSchema);
 
             auto it = registryMap.find(compName);
             if (it != registryMap.end())

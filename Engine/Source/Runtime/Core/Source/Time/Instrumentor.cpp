@@ -8,7 +8,8 @@
 #include <pthread.h>
 #endif
 
-static bool g_InstrumentorAlive = false;
+static TEAtomic<bool> g_InstrumentorAlive{false};
+static TEAtomic<bool> g_InstrumentorDestroyed{false};
 
 struct ThreadLocalProfileBuffer
 {
@@ -127,17 +128,29 @@ static void SortFloatsAscending(TEArray<float32> &values)
 
 Instrumentor::Instrumentor()
 {
-    g_InstrumentorAlive = true;
+    g_InstrumentorDestroyed.store(false);
+    g_InstrumentorAlive.store(true);
 }
 
 Instrumentor::~Instrumentor()
 {
+    g_InstrumentorAlive.store(false);
+    g_InstrumentorDestroyed.store(true);
     if (m_CurrentSession)
     {
         TEString shutdownSummary;
         EndSession(&shutdownSummary, nullptr);
     }
-    g_InstrumentorAlive = false;
+}
+
+bool Instrumentor::IsAlive() { return g_InstrumentorAlive.load(); }
+
+bool Instrumentor::IsDestroyed() { return g_InstrumentorDestroyed.load(); }
+
+Instrumentor &Instrumentor::Get()
+{
+    static Instrumentor instance;
+    return instance;
 }
 
 uint32 Instrumentor::GetCurrentThreadId()
@@ -300,6 +313,10 @@ bool Instrumentor::EndSession(TEString *outSummary, TEString *outWrittenPath)
     TEString sessionName;
     TEString outputPath;
     EProfileDumpFormat format = EProfileDumpFormat::ChromeTraceJson;
+    TEMap<uint32, TEString> threadNames;
+    size_t netSent = 0;
+    size_t netRecv = 0;
+    size_t netRollbacks = 0;
 
     {
         TELockGuard<TEMutex> lock(m_Mutex);
@@ -333,25 +350,39 @@ bool Instrumentor::EndSession(TEString *outSummary, TEString *outWrittenPath)
         framesToWrite = TEMove(m_SessionFrames);
         m_SessionFrames.Clear();
         m_CurrentSession.reset();
+        threadNames = m_ThreadNames;
+        netSent = m_TotalNetBytesSent;
+        netRecv = m_TotalNetBytesReceived;
+        netRollbacks = m_TotalNetRollbacks;
     }
 
     if (!outSummary)
     {
         if (outWrittenPath)
             *outWrittenPath = outputPath;
-        TEThread([this, frames = TEMove(framesToWrite), sessionName, outputPath, format]()
-                 { WriteExportFiles(frames, sessionName, outputPath, format, nullptr, nullptr); })
+        TEThread(
+            [frames = TEMove(framesToWrite), names = TEMove(threadNames), netSent, netRecv, netRollbacks, sessionName,
+             outputPath, format]()
+            {
+                WriteExportFiles(frames, names, netSent, netRecv, netRollbacks, sessionName, outputPath, format,
+                                 nullptr, nullptr);
+            })
             .detach();
         return true;
     }
 
-    return WriteExportFiles(framesToWrite, sessionName, outputPath, format, outSummary, outWrittenPath);
+    return WriteExportFiles(framesToWrite, threadNames, netSent, netRecv, netRollbacks, sessionName, outputPath, format,
+                            outSummary, outWrittenPath);
 }
 
 bool Instrumentor::DumpLastFrames(uint32 frameCount, const TEString &filepath, EProfileDumpFormat format,
                                   TEString *outSummary, TEString *outWrittenPath)
 {
     TEArray<ProfileFrameSnapshot> framesToWrite;
+    TEMap<uint32, TEString> threadNames;
+    size_t netSent = 0;
+    size_t netRecv = 0;
+    size_t netRollbacks = 0;
     {
         TELockGuard<TEMutex> lock(m_Mutex);
         const size_t cap = m_FrameRing.Num();
@@ -364,6 +395,10 @@ bool Instrumentor::DumpLastFrames(uint32 frameCount, const TEString &filepath, E
             const size_t slotIdx = (m_RingHead + startOffset + i) % cap;
             framesToWrite.Add(m_FrameRing[slotIdx]);
         }
+        threadNames = m_ThreadNames;
+        netSent = m_TotalNetBytesSent;
+        netRecv = m_TotalNetBytesReceived;
+        netRollbacks = m_TotalNetRollbacks;
     }
 
     if (framesToWrite.IsEmpty())
@@ -378,13 +413,19 @@ bool Instrumentor::DumpLastFrames(uint32 frameCount, const TEString &filepath, E
     {
         if (outWrittenPath)
             *outWrittenPath = resolvedPath;
-        TEThread([this, frames = TEMove(framesToWrite), resolvedPath, format]()
-                 { WriteExportFiles(frames, "Dump", resolvedPath, format, nullptr, nullptr); })
+        TEThread(
+            [frames = TEMove(framesToWrite), names = TEMove(threadNames), netSent, netRecv, netRollbacks, resolvedPath,
+             format]()
+            {
+                WriteExportFiles(frames, names, netSent, netRecv, netRollbacks, "Dump", resolvedPath, format, nullptr,
+                                 nullptr);
+            })
             .detach();
         return true;
     }
 
-    return WriteExportFiles(framesToWrite, "Dump", resolvedPath, format, outSummary, outWrittenPath);
+    return WriteExportFiles(framesToWrite, threadNames, netSent, netRecv, netRollbacks, "Dump", resolvedPath, format,
+                            outSummary, outWrittenPath);
 }
 
 ProfileSessionStatus Instrumentor::GetSessionStatus() const
@@ -573,6 +614,8 @@ void Instrumentor::WriteScopeEvent(const char *name, const char *category, int64
 
 void Instrumentor::RecordMarker(const TEString &label)
 {
+    if (g_InstrumentorDestroyed.load())
+        return;
     ProfileMarker marker;
     marker.Label = label;
     marker.TimestampUs = TETimePoint::Now().TicksNanoseconds / 1000;
@@ -583,6 +626,8 @@ void Instrumentor::RecordMarker(const TEString &label)
 
 void Instrumentor::RecordMemoryDelta(const TEString &tag, int64 deltaBytes)
 {
+    if (g_InstrumentorDestroyed.load())
+        return;
     TELockGuard<TEMutex> lock(m_Mutex);
     ProfileMemoryTag &entry = m_MemoryTags[tag];
     entry.Tag = tag;
@@ -764,7 +809,8 @@ void Instrumentor::GetMemoryTagsCopy(TEArray<ProfileMemoryTag> &outTags) const
 }
 
 TEString Instrumentor::BuildChromeTraceJson(const TEArray<ProfileFrameSnapshot> &frames,
-                                            const TEMap<uint32, TEString> &threadNames) const
+                                            const TEMap<uint32, TEString> &threadNames, size_t totalNetBytesSent,
+                                            size_t totalNetBytesReceived, size_t totalNetRollbacks)
 {
     TEString out;
     out.Reserve(frames.Num() * 4096 + 65536);
@@ -883,25 +929,15 @@ TEString Instrumentor::BuildChromeTraceJson(const TEArray<ProfileFrameSnapshot> 
         }
     }
 
-    size_t sent = 0;
-    size_t recv = 0;
-    size_t rollbacks = 0;
-    {
-        TELockGuard<TEMutex> lock(m_Mutex);
-        sent = m_TotalNetBytesSent;
-        recv = m_TotalNetBytesReceived;
-        rollbacks = m_TotalNetRollbacks;
-    }
-
     out += "],\"networkSummary\":{";
-    out += "\"totalBytesSent\":" + TEString::FromUInt64(TECast<uint64>(sent)) + ",";
-    out += "\"totalBytesReceived\":" + TEString::FromUInt64(TECast<uint64>(recv)) + ",";
-    out += "\"totalRollbacks\":" + TEString::FromUInt64(TECast<uint64>(rollbacks));
+    out += "\"totalBytesSent\":" + TEString::FromUInt64(TECast<uint64>(totalNetBytesSent)) + ",";
+    out += "\"totalBytesReceived\":" + TEString::FromUInt64(TECast<uint64>(totalNetBytesReceived)) + ",";
+    out += "\"totalRollbacks\":" + TEString::FromUInt64(TECast<uint64>(totalNetRollbacks));
     out += "}}";
     return out;
 }
 
-TEString Instrumentor::BuildSummaryText(const TEArray<ProfileFrameSnapshot> &frames, const TEString &title) const
+TEString Instrumentor::BuildSummaryText(const TEArray<ProfileFrameSnapshot> &frames, const TEString &title)
 {
     TEString out;
     out += "==================================================================\n";
@@ -970,8 +1006,8 @@ TEString Instrumentor::BuildSummaryText(const TEArray<ProfileFrameSnapshot> &fra
         for (size_t e = 0; e < snap.Events.Num(); ++e)
         {
             const ProfileEvent &ev = snap.Events[e];
-            TEString key = TEString(ev.Category ? ev.Category : "General") + "::" +
-                           TEString(ev.Name ? ev.Name : "Unnamed");
+            TEString key =
+                TEString(ev.Category ? ev.Category : "General") + "::" + TEString(ev.Name ? ev.Name : "Unnamed");
             ScopeAgg &agg = scopeMap[key];
             if (agg.Name.IsEmpty())
             {
@@ -1009,8 +1045,8 @@ TEString Instrumentor::BuildSummaryText(const TEArray<ProfileFrameSnapshot> &fra
         float32 maxGpu = gpuTimes[gpuTimes.Num() - 1];
         size_t gpuP99Idx = TECast<size_t>((gpuTimes.Num() - 1) * 99 / 100);
         float32 p99Gpu = gpuTimes[gpuP99Idx];
-        out += "GPU Time (ms)   : Avg=" + TEString::FromFloat(avgGpu, 2) +
-               " | Max=" + TEString::FromFloat(maxGpu, 2) + " | P99=" + TEString::FromFloat(p99Gpu, 2) + "\n";
+        out += "GPU Time (ms)   : Avg=" + TEString::FromFloat(avgGpu, 2) + " | Max=" + TEString::FromFloat(maxGpu, 2) +
+               " | P99=" + TEString::FromFloat(p99Gpu, 2) + "\n";
     }
     out += "Avg Draw Calls  : " + TEString::FromUInt64(sumDrawCalls / frames.Num()) +
            " | Peak Heap: " + TEString::FromFloat(peakHeapMB, 1) + " MB\n";
@@ -1088,11 +1124,12 @@ TEString Instrumentor::BuildSummaryText(const TEArray<ProfileFrameSnapshot> &fra
     return out;
 }
 
-TEString Instrumentor::BuildCsv(const TEArray<ProfileFrameSnapshot> &frames) const
+TEString Instrumentor::BuildCsv(const TEArray<ProfileFrameSnapshot> &frames)
 {
     TEString out;
     out.Reserve(frames.Num() * 128 + 256);
-    out += "FrameIndex,FrameMs,GpuMs,FPS,GameMs,RenderMs,PhysicsMs,UIMs,DrawCalls,Triangles,Vertices,Entities,HeapMB,Events\n";
+    out += "FrameIndex,FrameMs,GpuMs,FPS,GameMs,RenderMs,PhysicsMs,UIMs,DrawCalls,Triangles,Vertices,Entities,HeapMB,"
+           "Events\n";
     for (size_t i = 0; i < frames.Num(); ++i)
     {
         const ProfileFrameSnapshot &snap = frames[i];
@@ -1115,16 +1152,15 @@ TEString Instrumentor::BuildCsv(const TEArray<ProfileFrameSnapshot> &frames) con
     return out;
 }
 
-bool Instrumentor::WriteExportFiles(const TEArray<ProfileFrameSnapshot> &frames, const TEString &sessionName,
+bool Instrumentor::WriteExportFiles(const TEArray<ProfileFrameSnapshot> &frames,
+                                    const TEMap<uint32, TEString> &threadNames, size_t totalNetBytesSent,
+                                    size_t totalNetBytesReceived, size_t totalNetRollbacks, const TEString &sessionName,
                                     const TEString &basePath, EProfileDumpFormat format, TEString *outSummary,
-                                    TEString *outPrimaryPath) const
+                                    TEString *outPrimaryPath)
 {
     TEString parentDir = GetParentDirectory(basePath);
     if (!parentDir.IsEmpty() && !TEFileSystem::Exists(parentDir))
         TEFileSystem::CreateDirectories(parentDir);
-
-    TEMap<uint32, TEString> threadNames;
-    GetThreadNamesCopy(threadNames);
 
     TEString summary = BuildSummaryText(frames, sessionName);
     if (outSummary)
@@ -1136,10 +1172,10 @@ bool Instrumentor::WriteExportFiles(const TEArray<ProfileFrameSnapshot> &frames,
 
     if (format == EProfileDumpFormat::ChromeTraceJson || format == EProfileDumpFormat::All)
     {
-        TEString jsonPath = (format == EProfileDumpFormat::ChromeTraceJson && basePath.EndsWith(".json"))
-                                ? basePath
-                                : (stem + ".json");
-        TEString json = BuildChromeTraceJson(frames, threadNames);
+        TEString jsonPath =
+            (format == EProfileDumpFormat::ChromeTraceJson && basePath.EndsWith(".json")) ? basePath : (stem + ".json");
+        TEString json =
+            BuildChromeTraceJson(frames, threadNames, totalNetBytesSent, totalNetBytesReceived, totalNetRollbacks);
         if (!TEFileSystem::WriteAllText(jsonPath, json))
             ok = false;
         else if (primaryWritten.IsEmpty())

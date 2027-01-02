@@ -47,8 +47,7 @@ bool ForgeTimeGUIBackend::BeginCombo(const TEString &label, const TEString &prev
     ForgeScopedHiddenID idScope(label);
     const TEString visible = ForgeStripHiddenID(label);
     const UIDimension resolvedDim = ResolveComboWidth(width, previewValue);
-    const float resolvedW =
-        (resolvedDim.Kind == UIDimensionKind::Px) ? resolvedDim.Value : forge::GetContentWidth(ctx);
+    const float resolvedW = (resolvedDim.Kind == UIDimensionKind::Px) ? resolvedDim.Value : forge::GetContentWidth(ctx);
     const forge::ForgeVec2 posBefore = forge::GetLayoutCursor();
     const forge::ForgeID comboId = ctx->GetID(visible.c_str());
 
@@ -107,9 +106,9 @@ bool ForgeTimeGUIBackend::BeginCombo(const TEString &label, const TEString &prev
         const float topG = (theme.panelBg.g * 1.20f > 1.0f) ? 1.0f : (theme.panelBg.g * 1.20f);
         const float topB = (theme.panelBg.b * 1.20f > 1.0f) ? 1.0f : (theme.panelBg.b * 1.20f);
         const uint32_t fillTop = forge::ForgeColor(topR, topG, topB, 0.98f).ToRGBA8();
-        const uint32_t fillBot = forge::ForgeColor(theme.panelBg.r * 0.72f, theme.panelBg.g * 0.72f,
-                                                   theme.panelBg.b * 0.72f, 0.98f)
-                                     .ToRGBA8();
+        const uint32_t fillBot =
+            forge::ForgeColor(theme.panelBg.r * 0.72f, theme.panelBg.g * 0.72f, theme.panelBg.b * 0.72f, 0.98f)
+                .ToRGBA8();
         dl.AddRoundedRectWithBorderGradient(
             pMin, pMax, theme.widgetRounding, fillTop, fillBot, 1.0f, theme.border.ToRGBA8(),
             forge::ForgeColor(theme.border.r, theme.border.g, theme.border.b, theme.border.a * 0.42f).ToRGBA8());
@@ -143,7 +142,8 @@ void ForgeTimeGUIBackend::EndCombo()
         s.ComboFrameStack.PopBack();
         const float usedH = forge::GetLayoutCursor().y - cf.PopupY;
         const float maxPopupH =
-            Min(320.0f, Max(80.0f, (ctx->RootHeight() > cf.PopupY + 8.0f) ? (ctx->RootHeight() - cf.PopupY - 8.0f) : 80.0f));
+            Min(320.0f,
+                Max(80.0f, (ctx->RootHeight() > cf.PopupY + 8.0f) ? (ctx->RootHeight() - cf.PopupY - 8.0f) : 80.0f));
         const float rawDesiredH = usedH > 24.0f ? (usedH + 8.0f) : 32.0f;
         const float desiredH = (rawDesiredH < maxPopupH) ? rawDesiredH : maxPopupH;
         const float deltaH = desiredH - cf.InitialH;
@@ -257,9 +257,9 @@ bool ForgeTimeGUIBackend::BeginMenu(const TEString &label, bool enabled)
         const float topG = (theme.panelBg.g * 1.20f > 1.0f) ? 1.0f : (theme.panelBg.g * 1.20f);
         const float topB = (theme.panelBg.b * 1.20f > 1.0f) ? 1.0f : (theme.panelBg.b * 1.20f);
         const uint32_t fillTop = forge::ForgeColor(topR, topG, topB, 0.98f).ToRGBA8();
-        const uint32_t fillBot = forge::ForgeColor(theme.panelBg.r * 0.72f, theme.panelBg.g * 0.72f,
-                                                   theme.panelBg.b * 0.72f, 0.98f)
-                                     .ToRGBA8();
+        const uint32_t fillBot =
+            forge::ForgeColor(theme.panelBg.r * 0.72f, theme.panelBg.g * 0.72f, theme.panelBg.b * 0.72f, 0.98f)
+                .ToRGBA8();
         dl.AddRoundedRectWithBorderGradient(
             pMin, pMax, theme.widgetRounding, fillTop, fillBot, 1.0f, theme.border.ToRGBA8(),
             forge::ForgeColor(theme.border.r, theme.border.g, theme.border.b, theme.border.a * 0.42f).ToRGBA8());
@@ -351,7 +351,8 @@ bool ForgeTimeGUIBackend::BeginPopupContextWindow(const TEString &strId, int32_t
     auto *ctx = s.Context.get();
     if (!ctx)
         return false;
-    if (IsCurrentWindowInputAllowed() && mouseButton >= 0 && mouseButton < 3 && ctx->GetInput().mousePressed[mouseButton])
+    if (IsCurrentWindowInputAllowed() && mouseButton >= 0 && mouseButton < 3 &&
+        ctx->GetInput().mousePressed[mouseButton])
         forge::OpenPopup(strId.c_str(), ctx);
     return BeginPopup(strId);
 }
@@ -567,9 +568,9 @@ bool ForgeTimeGUIBackend::BeginTooltip()
         const float topG = (theme.panelBg.g * 1.20f > 1.0f) ? 1.0f : (theme.panelBg.g * 1.20f);
         const float topB = (theme.panelBg.b * 1.20f > 1.0f) ? 1.0f : (theme.panelBg.b * 1.20f);
         const uint32_t fillTop = forge::ForgeColor(topR, topG, topB, 0.98f).ToRGBA8();
-        const uint32_t fillBot = forge::ForgeColor(theme.panelBg.r * 0.72f, theme.panelBg.g * 0.72f,
-                                                   theme.panelBg.b * 0.72f, 0.98f)
-                                     .ToRGBA8();
+        const uint32_t fillBot =
+            forge::ForgeColor(theme.panelBg.r * 0.72f, theme.panelBg.g * 0.72f, theme.panelBg.b * 0.72f, 0.98f)
+                .ToRGBA8();
         dl.AddRoundedRectWithBorderGradient(
             pMin, pMax, theme.widgetRounding, fillTop, fillBot, 1.0f, theme.border.ToRGBA8(),
             forge::ForgeColor(theme.border.r, theme.border.g, theme.border.b, theme.border.a * 0.42f).ToRGBA8());

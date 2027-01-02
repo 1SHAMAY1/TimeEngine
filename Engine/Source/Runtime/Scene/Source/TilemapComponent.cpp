@@ -638,9 +638,7 @@ void TilemapComponent::PaintAutotile(size_t layerIndex, int x, int y, int terrai
     auto updateCell = [&](int cx, int cy)
     {
         auto isTerrain = [&](int nx, int ny) -> bool
-        {
-            return TileBelongsToTerrain(GetTileOnLayer(layerIndex, nx, ny).TileID, terrainID, tileSet);
-        };
+        { return TileBelongsToTerrain(GetTileOnLayer(layerIndex, nx, ny).TileID, terrainID, tileSet); };
 
         bool n = isTerrain(cx, cy + 1);
         bool ne = isTerrain(cx + 1, cy + 1);
@@ -687,9 +685,7 @@ void TilemapComponent::EraseAutotile(size_t layerIndex, int x, int y, int terrai
         return;
 
     auto isTerrain = [&](int nx, int ny) -> bool
-    {
-        return TileBelongsToTerrain(GetTileOnLayer(layerIndex, nx, ny).TileID, terrainID, tileSet);
-    };
+    { return TileBelongsToTerrain(GetTileOnLayer(layerIndex, nx, ny).TileID, terrainID, tileSet); };
 
     for (int dy = -1; dy <= 1; ++dy)
     {
@@ -911,8 +907,8 @@ void TilemapComponent::RebuildColliders(EntityManager *em, EntityID ownerID)
                 auto *tc = em->GetComponent<TransformComponent>(childID);
                 if (tc)
                 {
-                    tc->Transform.Position = TEVector((baseX + lx + w * 0.5f) * TileSize.x,
-                                                      (baseY + ly + h * 0.5f) * TileSize.y, 0.0f);
+                    tc->Transform.Position =
+                        TEVector((baseX + lx + w * 0.5f) * TileSize.x, (baseY + ly + h * 0.5f) * TileSize.y, 0.0f);
                 }
 
                 auto *box = em->AddComponent<BoxColliderComponent>(childID);

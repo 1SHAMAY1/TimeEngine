@@ -8,10 +8,7 @@
 static InputStateComponent s_DefaultInputState;
 static InputStateComponent *s_ActiveInputState = &s_DefaultInputState;
 
-InputStateComponent &InputRouting::GetState()
-{
-    return s_ActiveInputState ? *s_ActiveInputState : s_DefaultInputState;
-}
+InputStateComponent &InputRouting::GetState() { return s_ActiveInputState ? *s_ActiveInputState : s_DefaultInputState; }
 
 void InputRouting::SetActiveState(InputStateComponent *state)
 {
@@ -270,8 +267,8 @@ float InputRouting::EvaluateMapping(const InputStateComponent &state, const Acti
     if (mapping.BindingType == EInputBindingType::Keyboard)
     {
         const KeyCode key = static_cast<KeyCode>(mapping.Code);
-        rawValue = (CanGameplayReceiveKeyboard(state) && !IsKeyConsumed(state, key) && Input::IsKeyPressed(key)) ? 1.0f
-                                                                                                                 : 0.0f;
+        rawValue =
+            (CanGameplayReceiveKeyboard(state) && !IsKeyConsumed(state, key) && Input::IsKeyPressed(key)) ? 1.0f : 0.0f;
     }
     else if (mapping.BindingType == EInputBindingType::MouseButton)
     {

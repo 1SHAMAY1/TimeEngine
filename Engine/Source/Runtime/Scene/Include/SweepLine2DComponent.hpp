@@ -29,7 +29,5 @@ public:
 
     bool PerformSweep(Scene *scene, EntityID ownerID = NullEntity);
 
-    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                  const TERef<class Material> &material) const;
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const;
 };
-

@@ -37,10 +37,7 @@ public:
     TEVector GetRotationDeg() const { return Transform.Rotation.ToVec3(); }
 
     TE_FUNCTION()
-    void SetRotationDeg(float32 pitch, float32 yaw, float32 roll)
-    {
-        Transform.Rotation = TERotator(pitch, yaw, roll);
-    }
+    void SetRotationDeg(float32 pitch, float32 yaw, float32 roll) { Transform.Rotation = TERotator(pitch, yaw, roll); }
 
     TE_FUNCTION()
     TEVector GetScale() const { return Transform.Scale.Scale; }

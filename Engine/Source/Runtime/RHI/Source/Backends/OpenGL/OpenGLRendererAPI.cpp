@@ -89,10 +89,9 @@ void OpenGLRendererAPI::DrawIndexedInstanced(uint32_t vao, uint32_t indexCount, 
     {
         if (glad_glDrawElementsInstancedBaseVertexBaseInstance)
         {
-            glDrawElementsInstancedBaseVertexBaseInstance(GL_TRIANGLES, static_cast<GLsizei>(indexCount),
-                                                          GL_UNSIGNED_INT, indexOffsetPtr,
-                                                          static_cast<GLsizei>(instanceCount),
-                                                          static_cast<GLint>(vertexOffset), firstInstance);
+            glDrawElementsInstancedBaseVertexBaseInstance(
+                GL_TRIANGLES, static_cast<GLsizei>(indexCount), GL_UNSIGNED_INT, indexOffsetPtr,
+                static_cast<GLsizei>(instanceCount), static_cast<GLint>(vertexOffset), firstInstance);
             return;
         }
     }

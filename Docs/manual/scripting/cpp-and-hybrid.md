@@ -72,6 +72,10 @@ The **TimeEngine Header Tool** (`Tools/TEHT/`) scans engine, game, and plugin he
 - Emits per-module `TEHT_UnregisterModule_<Module>()` cleanup hooks so unloading a game or plugin module cleanly deregisters only its own types.
 - `TEProperty::GetNameHash()` and `TEClass::FindPropertyIndexByHash(...)` resolve reflected property lookups in $O(1)$ without heap-allocating lookup keys.
 
+### Scaffolding New C++ Classes
+
+The Editor's **New C++ Class** modal (`CppClassScaffolder`) scaffolds files from `Resources/Templates/CppClasses/`, including pure-data ECS `Component` classes (`ComponentRegistry.hpp`, `GENERATED_BODY`, non-virtual destructor, `OnAttach`/`OnDetach(EntityManager*, EntityID)`) and `TE_STRUCT()` `ViewModel` types inheriting `ViewModelAsset`.
+
 ## Cross-Platform Shadow-Copy Hot-Reload
 
 `PluginManager` (`Engine/Source/Runtime/Core/Include/Plugin/PluginManager.hpp`) loads native `.dll` (`LoadLibraryW`/`GetProcAddress`), `.so`, and `.dylib` (`dlopen`/`dlsym`) modules by first copying binaries into `.hot/<Name>_<counter>.<ext>`:

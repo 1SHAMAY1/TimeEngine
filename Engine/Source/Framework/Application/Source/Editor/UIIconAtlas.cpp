@@ -436,9 +436,9 @@ bool UIIconAtlas::DrawIcon(const TimeGUIDrawList &dl, const TEString &key, const
         return false;
     }
 
-    const TEColor tint = TEColor::FromRGBA8(TECast<uint8_t>(tintColor & 0xFFu), TECast<uint8_t>((tintColor >> 8) & 0xFFu),
-                                            TECast<uint8_t>((tintColor >> 16) & 0xFFu),
-                                            TECast<uint8_t>((tintColor >> 24) & 0xFFu));
+    const TEColor tint =
+        TEColor::FromRGBA8(TECast<uint8_t>(tintColor & 0xFFu), TECast<uint8_t>((tintColor >> 8) & 0xFFu),
+                           TECast<uint8_t>((tintColor >> 16) & 0xFFu), TECast<uint8_t>((tintColor >> 24) & 0xFFu));
     dl.AddImage(texID, min, max, entry->UVMin, entry->UVMax, tint);
     return true;
 }

@@ -54,7 +54,10 @@ struct CLIParsedArgs
     TEMap<TEString, TEString> Values;
     TEMap<TEString, TEArray<TEString>> MultiValues;
 
-    bool HasFlag(const TEString &name) const { return Values.Find(name) != nullptr || MultiValues.Find(name) != nullptr; }
+    bool HasFlag(const TEString &name) const
+    {
+        return Values.Find(name) != nullptr || MultiValues.Find(name) != nullptr;
+    }
 
     TEString GetString(const TEString &name, const TEString &defaultValue = "") const
     {

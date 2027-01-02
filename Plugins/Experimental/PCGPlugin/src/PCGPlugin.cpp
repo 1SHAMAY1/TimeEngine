@@ -584,9 +584,8 @@ TE_TEST_CASE(PCG, Pipeline_ParamCollectionModuleAndTScriptExecution)
     asset.GetConfig().TargetCount = 0;
     asset.GetConfig().ParamCollectionPath = colPath;
     asset.GetConfig().ModulePaths.Add(modPath);
-    asset.GetConfig().TScriptCode =
-        "on_generate() {\n    var c = GetParamInt(\"BonusCount\", 0);\n"
-        "    if (c == 3) { AddPoint(10.0, 20.0, 1.0, 0.0, \"FromScript\"); }\n}\n";
+    asset.GetConfig().TScriptCode = "on_generate() {\n    var c = GetParamInt(\"BonusCount\", 0);\n"
+                                    "    if (c == 3) { AddPoint(10.0, 20.0, 1.0, 0.0, \"FromScript\"); }\n}\n";
     TE_CHECK(asset.SaveToFile(assetPath));
 
     PCGAsset loaded;
@@ -613,15 +612,14 @@ TE_TEST_CASE(PCG, GameplayUtils_GetComponentAndObjectRefDispatch)
     TE_CHECK(GameplayUtils::IsComponentType(tmRef, "TilemapComponent"));
 
     // Run TScript calling component-specific TE_FUNCTIONs directly on typed ObjectRefs
-    const TEString scriptSrc =
-        "on_ready() {\n"
-        "    var e = GameplayUtils.FindEntity(scene, \"TestMap\");\n"
-        "    var tm = GameplayUtils.GetComponent(scene, e.id, \"TilemapComponent\");\n"
-        "    tm.SetTileOnLayer(0, 2, 3, 1, false, false, 0);\n"
-        "    var p = GameplayUtils.GetComponent(scene, e.id, \"Path2DComponent\");\n"
-        "    p.AddPoint(0.0, 0.0);\n"
-        "    p.AddPoint(50.0, 0.0);\n"
-        "}\n";
+    const TEString scriptSrc = "on_ready() {\n"
+                               "    var e = GameplayUtils.FindEntity(scene, \"TestMap\");\n"
+                               "    var tm = GameplayUtils.GetComponent(scene, e.id, \"TilemapComponent\");\n"
+                               "    tm.SetTileOnLayer(0, 2, 3, 1, false, false, 0);\n"
+                               "    var p = GameplayUtils.GetComponent(scene, e.id, \"Path2DComponent\");\n"
+                               "    p.AddPoint(0.0, 0.0);\n"
+                               "    p.AddPoint(50.0, 0.0);\n"
+                               "}\n";
     TScriptAsset scriptAsset(scriptSrc);
     TE_CHECK(scriptAsset.ASTValid);
     auto inst = CreateScope<TScriptInstance>();
@@ -733,10 +731,11 @@ TE_TEST_CASE(PCG, AssetPack_AllSampleShowcaseAssetsLoadAndExecute)
         PCGAsset a;
         TE_CHECK(a.LoadFromFile(kAssets[i]));
         a.Execute();
-        const bool hasOutput = (a.GetPointCount() > 0) || (a.GetGridWidth() > 0) || (a.GetRoomCount() > 0) ||
-                               (a.GetPathCount() > 0);
+        const bool hasOutput =
+            (a.GetPointCount() > 0) || (a.GetGridWidth() > 0) || (a.GetRoomCount() > 0) || (a.GetPathCount() > 0);
         if (!hasOutput)
-            TE_CORE_WARN("[PCGPlugin] SampleShowcase asset produced empty output: '{0}' (pts={1}, grid={2}x{3}, rooms={4}, paths={5})",
+            TE_CORE_WARN("[PCGPlugin] SampleShowcase asset produced empty output: '{0}' (pts={1}, grid={2}x{3}, "
+                         "rooms={4}, paths={5})",
                          kAssets[i], a.GetPointCount(), a.GetGridWidth(), a.GetGridHeight(), a.GetRoomCount(),
                          a.GetPathCount());
         TE_CHECK(hasOutput);

@@ -217,8 +217,10 @@ void WindowsWindow::Init(const WindowProps &props)
                                   int fbW = width;
                                   int fbH = height;
                                   glfwGetFramebufferSize(window, &fbW, &fbH);
-                                  data.Width = (fbW > 0) ? static_cast<unsigned int>(fbW) : static_cast<unsigned int>(width);
-                                  data.Height = (fbH > 0) ? static_cast<unsigned int>(fbH) : static_cast<unsigned int>(height);
+                                  data.Width =
+                                      (fbW > 0) ? static_cast<unsigned int>(fbW) : static_cast<unsigned int>(width);
+                                  data.Height =
+                                      (fbH > 0) ? static_cast<unsigned int>(fbH) : static_cast<unsigned int>(height);
                                   WindowResizeEvent event(data.Width, data.Height);
                                   TE_INPUT_DEBUG(event.ToString());
                                   data.EventCallback(event);

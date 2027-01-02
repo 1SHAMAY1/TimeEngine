@@ -359,28 +359,27 @@ void VCSManager::RefreshStatus(TEFunction<void(bool)> onComplete)
         return;
     }
 
-    m_ActiveProvider->GetStatusAsync(
-        m_ProjectRoot,
-        [this, onComplete](const TEResult<VCSStatusResult, TEString> &res)
-        {
-            EnqueueMainThread(
-                [this, res, onComplete]()
-                {
-                    if (res.IsOk())
-                    {
-                        m_CachedStatus = res.Unwrap();
-                        if (OnStatusUpdated.IsBound())
-                            OnStatusUpdated.Broadcast(m_CachedStatus);
-                        if (onComplete)
-                            onComplete(true);
-                    }
-                    else
-                    {
-                        if (onComplete)
-                            onComplete(false);
-                    }
-                });
-        });
+    m_ActiveProvider->GetStatusAsync(m_ProjectRoot,
+                                     [this, onComplete](const TEResult<VCSStatusResult, TEString> &res)
+                                     {
+                                         EnqueueMainThread(
+                                             [this, res, onComplete]()
+                                             {
+                                                 if (res.IsOk())
+                                                 {
+                                                     m_CachedStatus = res.Unwrap();
+                                                     if (OnStatusUpdated.IsBound())
+                                                         OnStatusUpdated.Broadcast(m_CachedStatus);
+                                                     if (onComplete)
+                                                         onComplete(true);
+                                                 }
+                                                 else
+                                                 {
+                                                     if (onComplete)
+                                                         onComplete(false);
+                                                 }
+                                             });
+                                     });
 }
 
 void VCSManager::RefreshBranches(TEFunction<void(bool)> onComplete)
@@ -393,26 +392,25 @@ void VCSManager::RefreshBranches(TEFunction<void(bool)> onComplete)
         return;
     }
 
-    m_ActiveProvider->GetBranchesAsync(
-        m_ProjectRoot,
-        [this, onComplete](const TEResult<TEArray<VCSBranchInfo>, TEString> &res)
-        {
-            EnqueueMainThread(
-                [this, res, onComplete]()
-                {
-                    if (res.IsOk())
-                    {
-                        m_CachedBranches = res.Unwrap();
-                        if (onComplete)
-                            onComplete(true);
-                    }
-                    else
-                    {
-                        if (onComplete)
-                            onComplete(false);
-                    }
-                });
-        });
+    m_ActiveProvider->GetBranchesAsync(m_ProjectRoot,
+                                       [this, onComplete](const TEResult<TEArray<VCSBranchInfo>, TEString> &res)
+                                       {
+                                           EnqueueMainThread(
+                                               [this, res, onComplete]()
+                                               {
+                                                   if (res.IsOk())
+                                                   {
+                                                       m_CachedBranches = res.Unwrap();
+                                                       if (onComplete)
+                                                           onComplete(true);
+                                                   }
+                                                   else
+                                                   {
+                                                       if (onComplete)
+                                                           onComplete(false);
+                                                   }
+                                               });
+                                       });
 }
 
 void VCSManager::RefreshLog(int32_t maxCount, TEFunction<void(bool)> onComplete)
@@ -425,26 +423,25 @@ void VCSManager::RefreshLog(int32_t maxCount, TEFunction<void(bool)> onComplete)
         return;
     }
 
-    m_ActiveProvider->GetLogAsync(
-        m_ProjectRoot, maxCount,
-        [this, onComplete](const TEResult<TEArray<VCSCommitInfo>, TEString> &res)
-        {
-            EnqueueMainThread(
-                [this, res, onComplete]()
-                {
-                    if (res.IsOk())
-                    {
-                        m_CachedLog = res.Unwrap();
-                        if (onComplete)
-                            onComplete(true);
-                    }
-                    else
-                    {
-                        if (onComplete)
-                            onComplete(false);
-                    }
-                });
-        });
+    m_ActiveProvider->GetLogAsync(m_ProjectRoot, maxCount,
+                                  [this, onComplete](const TEResult<TEArray<VCSCommitInfo>, TEString> &res)
+                                  {
+                                      EnqueueMainThread(
+                                          [this, res, onComplete]()
+                                          {
+                                              if (res.IsOk())
+                                              {
+                                                  m_CachedLog = res.Unwrap();
+                                                  if (onComplete)
+                                                      onComplete(true);
+                                              }
+                                              else
+                                              {
+                                                  if (onComplete)
+                                                      onComplete(false);
+                                              }
+                                          });
+                                  });
 }
 
 void VCSManager::RequestDiff(const TEString &relativePath, bool staged,
@@ -501,8 +498,7 @@ void VCSManager::StageAll(TEFunction<void(bool, const TEString &)> callback)
     }
 
     SetBusy(true, "Staging all changes");
-    m_ActiveProvider->StageFilesAsync(m_ProjectRoot, {},
-                                      [this, callback](bool success, const TEString &err)
+    m_ActiveProvider->StageFilesAsync(m_ProjectRoot, {}, [this, callback](bool success, const TEString &err)
                                       { FinishOperation(success, "Staged all changes.", err, callback, true); });
 }
 
@@ -517,8 +513,7 @@ void VCSManager::UnstageAll(TEFunction<void(bool, const TEString &)> callback)
     }
 
     SetBusy(true, "Unstaging all changes");
-    m_ActiveProvider->UnstageFilesAsync(m_ProjectRoot, {},
-                                        [this, callback](bool success, const TEString &err)
+    m_ActiveProvider->UnstageFilesAsync(m_ProjectRoot, {}, [this, callback](bool success, const TEString &err)
                                         { FinishOperation(success, "Unstaged all changes.", err, callback, true); });
 }
 
@@ -533,8 +528,7 @@ void VCSManager::StageFiles(const TEArray<TEString> &relativePaths, TEFunction<v
     }
 
     SetBusy(true, "Staging files");
-    m_ActiveProvider->StageFilesAsync(m_ProjectRoot, relativePaths,
-                                      [this, callback](bool success, const TEString &err)
+    m_ActiveProvider->StageFilesAsync(m_ProjectRoot, relativePaths, [this, callback](bool success, const TEString &err)
                                       { FinishOperation(success, "", err, callback, true); });
 }
 
@@ -565,9 +559,9 @@ void VCSManager::DiscardFiles(const TEArray<TEString> &relativePaths, TEFunction
     }
 
     SetBusy(true, "Discarding changes");
-    m_ActiveProvider->DiscardFilesAsync(m_ProjectRoot, relativePaths,
-                                        [this, callback](bool success, const TEString &err)
-                                        { FinishOperation(success, "Discarded selected changes.", err, callback, true); });
+    m_ActiveProvider->DiscardFilesAsync(
+        m_ProjectRoot, relativePaths, [this, callback](bool success, const TEString &err)
+        { FinishOperation(success, "Discarded selected changes.", err, callback, true); });
 }
 
 void VCSManager::Commit(const TEString &message, TEFunction<void(bool, const TEString &)> callback)
@@ -584,15 +578,16 @@ void VCSManager::Commit(const TEString &message, TEFunction<void(bool, const TES
     m_ActiveProvider->CommitAsync(m_ProjectRoot, message,
                                   [this, callback](bool success, const TEString &err)
                                   {
-                                      FinishOperation(success, "Commit created.", err,
-                                                      [this, callback](bool ok, const TEString &e)
-                                                      {
-                                                          if (ok)
-                                                              RefreshLog();
-                                                          if (callback)
-                                                              callback(ok, e);
-                                                      },
-                                                      true);
+                                      FinishOperation(
+                                          success, "Commit created.", err,
+                                          [this, callback](bool ok, const TEString &e)
+                                          {
+                                              if (ok)
+                                                  RefreshLog();
+                                              if (callback)
+                                                  callback(ok, e);
+                                          },
+                                          true);
                                   });
 }
 
@@ -607,8 +602,7 @@ void VCSManager::Fetch(TEFunction<void(bool, const TEString &)> callback)
     }
 
     SetBusy(true, "Fetching remotes");
-    m_ActiveProvider->FetchAsync(m_ProjectRoot,
-                                 [this, callback](bool success, const TEString &err)
+    m_ActiveProvider->FetchAsync(m_ProjectRoot, [this, callback](bool success, const TEString &err)
                                  { FinishOperation(success, "Fetch completed.", err, callback, true); });
 }
 
@@ -626,15 +620,16 @@ void VCSManager::Pull(TEFunction<void(bool, const TEString &)> callback)
     m_ActiveProvider->PullAsync(m_ProjectRoot, "", "",
                                 [this, callback](bool success, const TEString &err)
                                 {
-                                    FinishOperation(success, "Pull completed.", err,
-                                                    [this, callback](bool ok, const TEString &e)
-                                                    {
-                                                        if (ok)
-                                                            RefreshLog();
-                                                        if (callback)
-                                                            callback(ok, e);
-                                                    },
-                                                    true);
+                                    FinishOperation(
+                                        success, "Pull completed.", err,
+                                        [this, callback](bool ok, const TEString &e)
+                                        {
+                                            if (ok)
+                                                RefreshLog();
+                                            if (callback)
+                                                callback(ok, e);
+                                        },
+                                        true);
                                 });
 }
 
@@ -649,8 +644,7 @@ void VCSManager::Push(TEFunction<void(bool, const TEString &)> callback)
     }
 
     SetBusy(true, "Pushing changes");
-    m_ActiveProvider->PushAsync(m_ProjectRoot, "", "",
-                                [this, callback](bool success, const TEString &err)
+    m_ActiveProvider->PushAsync(m_ProjectRoot, "", "", [this, callback](bool success, const TEString &err)
                                 { FinishOperation(success, "Push completed.", err, callback, true); });
 }
 
@@ -665,8 +659,7 @@ void VCSManager::StashSave(const TEString &message, TEFunction<void(bool, const 
     }
 
     SetBusy(true, "Stashing changes");
-    m_ActiveProvider->StashSaveAsync(m_ProjectRoot, message,
-                                     [this, callback](bool success, const TEString &err)
+    m_ActiveProvider->StashSaveAsync(m_ProjectRoot, message, [this, callback](bool success, const TEString &err)
                                      { FinishOperation(success, "Changes stashed.", err, callback, true); });
 }
 
@@ -681,8 +674,7 @@ void VCSManager::StashPop(TEFunction<void(bool, const TEString &)> callback)
     }
 
     SetBusy(true, "Popping stash");
-    m_ActiveProvider->StashPopAsync(m_ProjectRoot,
-                                    [this, callback](bool success, const TEString &err)
+    m_ActiveProvider->StashPopAsync(m_ProjectRoot, [this, callback](bool success, const TEString &err)
                                     { FinishOperation(success, "Stash popped.", err, callback, true); });
 }
 
@@ -700,18 +692,19 @@ void VCSManager::SwitchBranch(const TEString &branchName, TEFunction<void(bool, 
     m_ActiveProvider->SwitchBranchAsync(m_ProjectRoot, branchName,
                                         [this, branchName, callback](bool success, const TEString &err)
                                         {
-                                            FinishOperation(success, "Switched to branch '" + branchName + "'.", err,
-                                                            [this, callback](bool ok, const TEString &e)
-                                                            {
-                                                                if (ok)
-                                                                {
-                                                                    RefreshBranches();
-                                                                    RefreshLog();
-                                                                }
-                                                                if (callback)
-                                                                    callback(ok, e);
-                                                            },
-                                                            true);
+                                            FinishOperation(
+                                                success, "Switched to branch '" + branchName + "'.", err,
+                                                [this, callback](bool ok, const TEString &e)
+                                                {
+                                                    if (ok)
+                                                    {
+                                                        RefreshBranches();
+                                                        RefreshLog();
+                                                    }
+                                                    if (callback)
+                                                        callback(ok, e);
+                                                },
+                                                true);
                                         });
 }
 
@@ -729,18 +722,19 @@ void VCSManager::CreateBranch(const TEString &branchName, TEFunction<void(bool, 
     m_ActiveProvider->CreateBranchAsync(m_ProjectRoot, branchName,
                                         [this, branchName, callback](bool success, const TEString &err)
                                         {
-                                            FinishOperation(success, "Created branch '" + branchName + "'.", err,
-                                                            [this, callback](bool ok, const TEString &e)
-                                                            {
-                                                                if (ok)
-                                                                {
-                                                                    RefreshBranches();
-                                                                    RefreshLog();
-                                                                }
-                                                                if (callback)
-                                                                    callback(ok, e);
-                                                            },
-                                                            true);
+                                            FinishOperation(
+                                                success, "Created branch '" + branchName + "'.", err,
+                                                [this, callback](bool ok, const TEString &e)
+                                                {
+                                                    if (ok)
+                                                    {
+                                                        RefreshBranches();
+                                                        RefreshLog();
+                                                    }
+                                                    if (callback)
+                                                        callback(ok, e);
+                                                },
+                                                true);
                                         });
 }
 

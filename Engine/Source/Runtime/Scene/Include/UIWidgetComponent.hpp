@@ -48,8 +48,7 @@ public:
     EWidgetSpace GetWidgetSpace() const { return static_cast<EWidgetSpace>(Space); }
     void SetWidgetSpace(EWidgetSpace space) { Space = static_cast<int>(space); }
 
-    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                  const TERef<class Material> &material) const;
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const;
 
 private:
     EntityID m_SpawnedRootEntity = 0;

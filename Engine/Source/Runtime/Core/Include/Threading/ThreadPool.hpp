@@ -49,7 +49,10 @@ inline ThreadPool::ThreadPool(size_t count) : m_Stop(false)
 
 inline ThreadPool::~ThreadPool()
 {
-    m_Stop = true;
+    {
+        std::lock_guard<std::mutex> lock(m_QueueMutex);
+        m_Stop = true;
+    }
     m_Condition.notify_all();
     for (auto &thread : m_Workers)
     {

@@ -9,7 +9,11 @@ outputdir = "%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}" .. toolsetSuffix
 
 filter { "system:windows", "action:vs*" }
     if customToolset and customToolset ~= "" then
-        toolset(customToolset)
+        if customToolset == "ClangCL" then
+            toolset("clang")
+        else
+            toolset(customToolset)
+        end
     end
 
     local numProcs = tonumber(os.getenv("NUMBER_OF_PROCESSORS")) or 4

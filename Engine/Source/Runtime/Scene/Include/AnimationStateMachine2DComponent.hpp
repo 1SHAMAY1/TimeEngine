@@ -4,7 +4,8 @@
 #include "AnimationStateMachine2D.hpp"
 #include "FlipBookAnimation.hpp"
 
-TE_CLASS(Component, DisplayName = "Animation State Machine 2D", Category = "2D Rendering", IconKey = "Assets/Gameplay/AnimationStateMachineIcon")
+TE_CLASS(Component, DisplayName = "Animation State Machine 2D", Category = "2D Rendering",
+         IconKey = "Assets/Gameplay/AnimationStateMachineIcon")
 class TE_API AnimationStateMachine2DComponent
 {
 public:
@@ -73,4 +74,3 @@ private:
     size_t m_CurrentFrame = 0;
     TEVector4 m_CurrentUVRect = {0.0f, 0.0f, 1.0f, 1.0f};
 };
-

@@ -14,7 +14,7 @@ group "ThirdParty"
             disablewarnings { "4267" }
         filter {}
 
-        filter { "system:windows", "architecture:x86_64" }
+        filter "architecture:x86_64"
             vectorextensions "AVX"
         filter {}
 
@@ -212,6 +212,20 @@ group "ThirdParty"
             "openh264/codec/encoder/plus/inc"
         }
 
+        externalincludedirs {
+            "openh264/codec/api",
+            "openh264/codec/api/wels",
+            "openh264/codec/common/inc",
+            "openh264/codec/processing/interface",
+            "openh264/codec/processing/src/common",
+            "openh264/codec/processing/src/adaptivequantization",
+            "openh264/codec/processing/src/downsample",
+            "openh264/codec/processing/src/scrolldetection",
+            "openh264/codec/processing/src/vaacalc",
+            "openh264/codec/encoder/core/inc",
+            "openh264/codec/encoder/plus/inc"
+        }
+
         defines { "NO_DYNAMIC_VP", "HAVE_CACHE_LINE_ALIGN" }
 
         filter "system:windows"
@@ -221,6 +235,7 @@ group "ThirdParty"
         filter "system:linux or macosx"
             defines { "UNIX" }
             links { "pthread" }
+            removefiles { "openh264/codec/encoder/plus/src/DllEntry.cpp" }
 
         filter "configurations:Debug"
             symbols "On"

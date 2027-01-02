@@ -84,4 +84,3 @@ private:
     TEVector2 m_InputVector = {0.0f, 0.0f};
     bool m_JumpRequested = false;
 };
-

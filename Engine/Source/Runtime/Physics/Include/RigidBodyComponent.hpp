@@ -34,4 +34,3 @@ public:
 
     void AddForce(const TEVector2 &force) { Body.ApplyForce(force); }
 };
-

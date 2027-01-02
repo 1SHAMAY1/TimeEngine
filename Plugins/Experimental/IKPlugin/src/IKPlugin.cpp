@@ -1,5 +1,6 @@
 #include "IKPlugin.hpp"
 #include "Log.h"
+#include "Editor/ECS/EditorWorld.hpp"
 
 void IKPlugin::OnLoad()
 {
@@ -12,6 +13,7 @@ void IKPlugin::OnLoad()
 void IKPlugin::OnUnload()
 {
     TE_CORE_INFO("[IKPlugin] Unloading IKPlugin...");
+    EditorWorld::UnregisterSettingsPage("Project.Animation.IK");
     TE_CORE_INFO("[IKPlugin] IKPlugin unloaded.");
 }
 
@@ -39,8 +41,10 @@ void IKPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, const TE
 
     // Effector target crosshair
     dl.AddCircle(effector, 5.0f, TEColor::FromRGBA8(201, 206, 0, 255), 12, 1.5f);
-    dl.AddLine(TEVector2(effector.x - 7.0f, effector.y), TEVector2(effector.x + 7.0f, effector.y), TEColor::FromRGBA8(201, 206, 0, 255), 1.2f);
-    dl.AddLine(TEVector2(effector.x, effector.y - 7.0f), TEVector2(effector.x, effector.y + 7.0f), TEColor::FromRGBA8(201, 206, 0, 255), 1.2f);
+    dl.AddLine(TEVector2(effector.x - 7.0f, effector.y), TEVector2(effector.x + 7.0f, effector.y),
+               TEColor::FromRGBA8(201, 206, 0, 255), 1.2f);
+    dl.AddLine(TEVector2(effector.x, effector.y - 7.0f), TEVector2(effector.x, effector.y + 7.0f),
+               TEColor::FromRGBA8(201, 206, 0, 255), 1.2f);
 }
 
 TE_DEFINE_PLUGIN(IKPlugin);

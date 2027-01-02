@@ -102,11 +102,9 @@ bool ReflectedAssetTrait::Save(AssetEditorTabComponent &tab)
     return false;
 }
 
-AssetEditorDescriptorComponent ReflectedAssetTrait::BuildDescriptor(const TEString &assetType,
-                                                                    const TEString &reflectedTypeName,
-                                                                    const TEString &category,
-                                                                    const TEString &description,
-                                                                    const TEString &iconKey)
+AssetEditorDescriptorComponent
+ReflectedAssetTrait::BuildDescriptor(const TEString &assetType, const TEString &reflectedTypeName,
+                                     const TEString &category, const TEString &description, const TEString &iconKey)
 {
     AssetEditorDescriptorComponent desc;
     desc.AssetType = assetType;
@@ -238,7 +236,8 @@ void DataAssetTrait::Draw(AssetEditorTabComponent &tab, const DataAssetTraitConf
                                        DataPropertyValue::CreateDefaultForType(defaultType, TEContainerKind::Single));
                 if (IsTypeAllowed(effectiveFilter, "Bool"))
                 {
-                    DataPropertyValue enabled = DataPropertyValue::CreateDefaultForType("Bool", TEContainerKind::Single);
+                    DataPropertyValue enabled =
+                        DataPropertyValue::CreateDefaultForType("Bool", TEContainerKind::Single);
                     enabled.BoolVal = true;
                     dataAsset->SetProperty("Enabled", enabled);
                 }

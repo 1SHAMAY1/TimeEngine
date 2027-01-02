@@ -72,4 +72,3 @@ public:
     TEVector2 PendingForce = {0.0f, 0.0f};
     bool bIsSleeping = false;
 };
-

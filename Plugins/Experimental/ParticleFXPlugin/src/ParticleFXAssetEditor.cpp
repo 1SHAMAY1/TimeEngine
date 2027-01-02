@@ -313,8 +313,8 @@ static bool DrawParticleFXThumbnail(UIDrawList &dl, const TEString &assetPath, c
             float32 x0 = cx - rx;
             float32 x1 = cx + rx;
             float32 thick = 2.0f + t * 2.5f;
-            dl.AddLine(TEVector2(x0, y + (i % 2 == 0 ? 2.0f : -2.0f)),
-                       TEVector2(x1, y - (i % 2 == 0 ? 2.0f : -2.0f)), mixCol(t, 0.85f), thick);
+            dl.AddLine(TEVector2(x0, y + (i % 2 == 0 ? 2.0f : -2.0f)), TEVector2(x1, y - (i % 2 == 0 ? 2.0f : -2.0f)),
+                       mixCol(t, 0.85f), thick);
         }
     }
     else if (info.RenderMode == EParticleRenderMode::Streak)
@@ -549,8 +549,7 @@ static void PfxOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState &sta
     uintptr_t texId = fb ? fb->GetColorAttachmentRendererID() : 0;
     if (texId != 0)
     {
-        bool flipY =
-            (RendererAPI::GetAPI() == GraphicsAPI::OpenGL || RendererAPI::GetAPI() == GraphicsAPI::OpenGLES);
+        bool flipY = (RendererAPI::GetAPI() == GraphicsAPI::OpenGL || RendererAPI::GetAPI() == GraphicsAPI::OpenGLES);
         TEVector2 uv0 = flipY ? TEVector2(0.0f, 1.0f) : TEVector2(0.0f, 0.0f);
         TEVector2 uv1 = flipY ? TEVector2(1.0f, 0.0f) : TEVector2(1.0f, 1.0f);
         TimeGUI::Image(texId, TEVector2(w, h), uv0, uv1);
@@ -599,7 +598,8 @@ static void PfxOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState &sta
     {
         dl.AddCircle(origin, cfg.ShapeRadius * ps.PreviewZoom, TEColor::FromRGBA8(129, 199, 132, 95), 32, 1.0f);
         if (cfg.ShapeInnerRadius > 0.0f)
-            dl.AddCircle(origin, cfg.ShapeInnerRadius * ps.PreviewZoom, TEColor::FromRGBA8(129, 199, 132, 70), 24, 1.0f);
+            dl.AddCircle(origin, cfg.ShapeInnerRadius * ps.PreviewZoom, TEColor::FromRGBA8(129, 199, 132, 70), 24,
+                         1.0f);
     }
     else if (cfg.Shape == EParticleShape::Box)
     {
@@ -780,8 +780,7 @@ static void PfxOnDrawInspector(AssetEditorTabComponent &tab, DualViewTabState &s
         if (cfg.RenderMode == EParticleRenderMode::Ribbon || cfg.TrailLength > 0)
         {
             dirty |= DrawPortableAssetPicker("Ribbon Texture (opt)", cfg.TexturePath, "Texture2D");
-            if (TimeGUI::DragInt("Trail Length", &cfg.TrailLength, 1, 0,
-                                 static_cast<int>(kMaxParticleTrailPoints)))
+            if (TimeGUI::DragInt("Trail Length", &cfg.TrailLength, 1, 0, static_cast<int>(kMaxParticleTrailPoints)))
             {
                 TELockGuard<TEMutex> lock(ps.PreviewMutex);
                 ps.Emitter.Configure(cfg);
@@ -1064,8 +1063,8 @@ static void PfxDrawModulesAndChaining(AssetEditorTabComponent &tab)
     if (EditorUtils::SuccessIconButton("+ Add Module", "UI/AddIcon", TEVector2(130.0f, 24.0f)))
         cfg.ModulePaths.Add("");
 
-    auto drawSubList = [&](const char *heading, const char *idPrefix, TEArray<ParticleSubEmitterEntry> &list,
-                           int32 defaultBurst)
+    auto drawSubList =
+        [&](const char *heading, const char *idPrefix, TEArray<ParticleSubEmitterEntry> &list, int32 defaultBurst)
     {
         TimeGUI::Spacer(6.0f);
         TimeGUI::Text(TEString::Format("%s (%zu)", heading, list.Num()));
@@ -1130,7 +1129,8 @@ static void PfxDrawEventsPanel(AssetEditorTabComponent &tab)
     bool dirty = false;
 
     TimeGUI::TextColored(TEColor(0.45f, 0.85f, 1.0f, 1.0f), "Custom Event Handlers");
-    TimeGUI::TextWrapped("Call from C++/TScript: TriggerEvent(\"EventName\"), TriggerEventAt(\"EventName\", pos), or emit_event(\"EventName\")",
+    TimeGUI::TextWrapped("Call from C++/TScript: TriggerEvent(\"EventName\"), TriggerEventAt(\"EventName\", pos), or "
+                         "emit_event(\"EventName\")",
                          Max(120.0f, TimeGUI::GetAvailableRegion().x));
     TimeGUI::Separator();
 
@@ -1267,7 +1267,8 @@ static AssetEditorDescriptorComponent BuildParticleFXEditorDesc()
         }
         return false;
     };
-    cfg.OnGetStatusMetricsFn = [](AssetEditorTabComponent &tab, DualViewTabState &) -> TEArray<TEPair<TEString, TEString>>
+    cfg.OnGetStatusMetricsFn = [](AssetEditorTabComponent &tab,
+                                  DualViewTabState &) -> TEArray<TEPair<TEString, TEString>>
     {
         TEArray<TEPair<TEString, TEString>> out;
         TEMap<TEString, TERef<ParticleFXTabState>> &map = GetParticleFXTabStates();
@@ -1275,15 +1276,16 @@ static AssetEditorDescriptorComponent BuildParticleFXEditorDesc()
         {
             const ParticleFXTabState &ps = **found;
             const auto &ec = ps.Emitter.GetConfig();
-            out.Add(TEPair<TEString, TEString>("Particles",
-                                               TEString::Format("%u/%u", ps.Emitter.GetActiveCount(), ec.MaxParticles)));
+            out.Add(TEPair<TEString, TEString>(
+                "Particles", TEString::Format("%u/%u", ps.Emitter.GetActiveCount(), ec.MaxParticles)));
             if (ps.CachedChainedCount > 0)
-                out.Add(TEPair<TEString, TEString>("Chained", TEString::FromInt(static_cast<int32>(ps.CachedChainedCount))));
+                out.Add(TEPair<TEString, TEString>("Chained",
+                                                   TEString::FromInt(static_cast<int32>(ps.CachedChainedCount))));
             if (ps.CachedPhysCount > 0)
                 out.Add(TEPair<TEString, TEString>("Phys", TEString::FromInt(static_cast<int32>(ps.CachedPhysCount))));
             if (!ec.ModulePaths.IsEmpty())
-                out.Add(TEPair<TEString, TEString>("Modules",
-                                                   TEString::FromInt(static_cast<int32>(ec.ModulePaths.Num()))));
+                out.Add(
+                    TEPair<TEString, TEString>("Modules", TEString::FromInt(static_cast<int32>(ec.ModulePaths.Num()))));
             out.Add(TEPair<TEString, TEString>("Zoom", TEString::FromFloat(ps.PreviewZoom, 2) + "x"));
         }
         return out;
@@ -1375,8 +1377,8 @@ static AssetEditorDescriptorComponent BuildParticleParamCollectionEditorDesc()
     cfg.IconKey = "ParticleFXPlugin/ParticleParamCollectionIcon";
     cfg.TypeFilter.KindFlags = TETypeFilter_Primitive | TETypeFilter_Asset;
     cfg.TypeFilter.ContainerMask = TEContainerMask_Single;
-    cfg.TypeFilter.AllowedTypes = {"Float", "Int", "Bool", "Vector2", "Vector3", "Vector4", "Color", "Texture2D",
-                                   "FlipBookAnimation", "Material"};
+    cfg.TypeFilter.AllowedTypes = {"Float",   "Int",   "Bool",      "Vector2",           "Vector3",
+                                   "Vector4", "Color", "Texture2D", "FlipBookAnimation", "Material"};
     cfg.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
     {
         return "ParticleParamCollection: " + name +

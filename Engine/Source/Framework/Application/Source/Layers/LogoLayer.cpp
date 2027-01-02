@@ -163,8 +163,7 @@ void LogoLayer::OnTimeGUIRender()
         TEVector2 barMin = TEVector2(screenPos.x, screenPos.y + screenSize.y - barHeight);
         TEVector2 barMax = TEVector2(screenPos.x + screenSize.x, screenPos.y + screenSize.y);
 
-        drawList.AddRectFilled(barMin, barMax,
-                               TEColor(theme.PanelBg.r, theme.PanelBg.g, theme.PanelBg.b, 0.9f));
+        drawList.AddRectFilled(barMin, barMax, TEColor(theme.PanelBg.r, theme.PanelBg.g, theme.PanelBg.b, 0.9f));
 
         float filledW = screenSize.x * Clamp(m_Progress, 0.0f, 1.0f);
         if (filledW > 0.0f)

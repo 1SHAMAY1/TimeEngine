@@ -143,9 +143,8 @@ static StateTaskStatus STWait_Tick(STWaitTask &p, Entity, float dt)
 
 static void STWait_Exit(STWaitTask &p, Entity) { p.Elapsed = 0.0f; }
 
-TE_REGISTER_STATETREE_TASK(STWaitTask,
-                           MakeStateTreeTaskDesc<STWaitTask>("STWaitTask", "Wait", "Timing", "STWaitTask",
-                                                             &STWait_Enter, &STWait_Tick, &STWait_Exit))
+TE_REGISTER_STATETREE_TASK(STWaitTask, MakeStateTreeTaskDesc<STWaitTask>("STWaitTask", "Wait", "Timing", "STWaitTask",
+                                                                         &STWait_Enter, &STWait_Tick, &STWait_Exit))
 
 // =============================================================================
 // 5. STLookAtTask
@@ -262,10 +261,9 @@ static void STSetTag_Exit(STSetTagTask &, Entity agent)
 #endif
 }
 
-TE_REGISTER_STATETREE_TASK(STSetTagTask,
-                           MakeStateTreeTaskDesc<STSetTagTask>("STSetTagTask", "Set Gameplay Tag", "Tags",
-                                                               "STSetTagTask", &STSetTag_Enter, &STSetTag_Tick,
-                                                               &STSetTag_Exit))
+TE_REGISTER_STATETREE_TASK(STSetTagTask, MakeStateTreeTaskDesc<STSetTagTask>("STSetTagTask", "Set Gameplay Tag", "Tags",
+                                                                             "STSetTagTask", &STSetTag_Enter,
+                                                                             &STSetTag_Tick, &STSetTag_Exit))
 
 // =============================================================================
 // 9. STDebugLogTask
@@ -274,10 +272,9 @@ static void STDebugLog_Enter(STDebugLogTask &p, Entity) { TE_CORE_INFO("[StateTr
 
 static StateTaskStatus STDebugLog_Tick(STDebugLogTask &, Entity, float) { return StateTaskStatus::Succeeded; }
 
-TE_REGISTER_STATETREE_TASK(STDebugLogTask,
-                           MakeStateTreeTaskDesc<STDebugLogTask>("STDebugLogTask", "Debug Log", "Debug",
-                                                                 "STDebugLogTask", &STDebugLog_Enter, &STDebugLog_Tick,
-                                                                 nullptr))
+TE_REGISTER_STATETREE_TASK(STDebugLogTask, MakeStateTreeTaskDesc<STDebugLogTask>("STDebugLogTask", "Debug Log", "Debug",
+                                                                                 "STDebugLogTask", &STDebugLog_Enter,
+                                                                                 &STDebugLog_Tick, nullptr))
 
 // =============================================================================
 // Zero-Hardcode Table-Driven Wrappers

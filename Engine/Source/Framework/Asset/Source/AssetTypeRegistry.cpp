@@ -29,8 +29,9 @@ AssetTypeID AssetTypeRegistry::RegisterType(const AssetTypeDescriptor &desc)
     if (auto existing = m_ByName.find(copy.TypeName); existing != m_ByName.end())
     {
         ++m_DuplicateRegistrationCount;
-        TE_CORE_WARN("[AssetTypeRegistry] Duplicate asset type registration for '{0}' (previous owner: '{1}', new owner: '{2}')",
-                     copy.TypeName.c_str(), existing->second.OwnerModule.c_str(), copy.OwnerModule.c_str());
+        TE_CORE_WARN(
+            "[AssetTypeRegistry] Duplicate asset type registration for '{0}' (previous owner: '{1}', new owner: '{2}')",
+            copy.TypeName.c_str(), existing->second.OwnerModule.c_str(), copy.OwnerModule.c_str());
     }
 
     m_ByName[copy.TypeName] = copy;

@@ -167,7 +167,8 @@ AssetValidationResult AssetValidator::ValidateFile(const TEString &filePath, con
     }
 
     // Pure-ECS AssetTypeRegistry deserialization
-    TEString line1Type = ext.Equals(".teasset", ESearchCase::IgnoreCase) ? AssetManager::ParseTeAssetLine1Type(filePath) : TEString();
+    TEString line1Type =
+        ext.Equals(".teasset", ESearchCase::IgnoreCase) ? AssetManager::ParseTeAssetLine1Type(filePath) : TEString();
     const AssetTypeDescriptor *desc = !line1Type.IsEmpty() ? AssetTypeRegistry::Get().FindByName(line1Type) : nullptr;
     if (!desc && !ext.IsEmpty())
         desc = AssetTypeRegistry::Get().FindByImportExtension(ext);

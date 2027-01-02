@@ -17,8 +17,7 @@ public:
     PlayerStartComponent() = default;
     ~PlayerStartComponent() = default;
 
-    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                  const TERef<class Material> &material) const
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const
     {
         (void)material;
         if (!renderer)
@@ -30,4 +29,3 @@ public:
         renderer->DrawQuad(TEMatrix4::Scale(worldModel, TEVector(0.5f, 0.5f, 1.0f)), TEColor(0.2f, 0.8f, 1.0f, 0.5f));
     }
 };
-

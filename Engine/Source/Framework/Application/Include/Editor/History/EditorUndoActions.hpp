@@ -165,8 +165,7 @@ struct TE_API EditorUndoActions
 
     static EditorUndoEntry MakeEntitySnapshot(const TEString &label, TERef<Scene> scene, EntityID entityID,
                                               const TEString &beforeSnapshot, const TEString &afterSnapshot,
-                                              uint64_t mergeKey = 0,
-                                              TERef<EditorEntityUndoState> *outState = nullptr)
+                                              uint64_t mergeKey = 0, TERef<EditorEntityUndoState> *outState = nullptr)
     {
         auto state = CreateRef<EditorEntityUndoState>();
         state->EntityId = entityID;
@@ -194,7 +193,8 @@ struct TE_API EditorUndoActions
             EntityManager &em = scene->GetEntityManager();
             if (!em.IsValid(entityID))
                 return;
-            Entity parent = (newParentID != NullEntity && em.IsValid(newParentID)) ? Entity(newParentID, &em) : Entity();
+            Entity parent =
+                (newParentID != NullEntity && em.IsValid(newParentID)) ? Entity(newParentID, &em) : Entity();
             scene->SetParent(Entity(entityID, &em), parent);
         };
         entry.UndoFn = [scene, entityID, oldParentID]()
@@ -204,7 +204,8 @@ struct TE_API EditorUndoActions
             EntityManager &em = scene->GetEntityManager();
             if (!em.IsValid(entityID))
                 return;
-            Entity parent = (oldParentID != NullEntity && em.IsValid(oldParentID)) ? Entity(oldParentID, &em) : Entity();
+            Entity parent =
+                (oldParentID != NullEntity && em.IsValid(oldParentID)) ? Entity(oldParentID, &em) : Entity();
             scene->SetParent(Entity(entityID, &em), parent);
         };
         return entry;
@@ -343,8 +344,8 @@ struct TE_API EditorUndoActions
         return entry;
     }
 
-    static EditorUndoEntry MakeEntityHierarchy(EEntityHierarchyUndoAction action, TERef<Scene> scene,
-                                               EntityID entityID, const TEString &name = "Entity",
+    static EditorUndoEntry MakeEntityHierarchy(EEntityHierarchyUndoAction action, TERef<Scene> scene, EntityID entityID,
+                                               const TEString &name = "Entity",
                                                const TETransform &transform = TETransform(),
                                                TERef<EditorEntityUndoState> *outState = nullptr)
     {

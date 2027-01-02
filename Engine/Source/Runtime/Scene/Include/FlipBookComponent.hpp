@@ -54,4 +54,3 @@ private:
     TEVector4 m_CurrentUVRect = {0.0f, 0.0f, 1.0f, 1.0f};
     bool m_IsPlaying = true;
 };
-

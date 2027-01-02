@@ -78,8 +78,7 @@ static void DrawEntityTScriptSlots(EntityManager &em, EntityID entityID, TERef<S
         if (payload.Active && payload.Data)
         {
             TEString path(static_cast<const char *>(payload.Data), payload.DataSize);
-            if (path.EndsWith(".teasset", ESearchCase::IgnoreCase) &&
-                AssetRegistry::MatchesAssetType(path, "TScript"))
+            if (path.EndsWith(".teasset", ESearchCase::IgnoreCase) && AssetRegistry::MatchesAssetType(path, "TScript"))
             {
                 AssetHandle handle = AssetManager::LoadAsset(path);
                 if (handle != 0)
@@ -199,8 +198,8 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 if (editor->GetSceneState() == EditorLayer::SceneState::Edit)
                 {
                     SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity, afterSnap);
-                    const uint64_t mergeKey = EditorUndoActions::MixKey(0x5441474544495401ull,
-                                                                        static_cast<uint64_t>(primaryEntity.GetID()));
+                    const uint64_t mergeKey =
+                        EditorUndoActions::MixKey(0x5441474544495401ull, static_cast<uint64_t>(primaryEntity.GetID()));
                     EditorWorld::GetUndoHistory().PushExecuted(EditorUndoActions::MakeEntitySnapshot(
                         "Rename Entity", activeScene, primaryEntity.GetID(), beforeSnap, afterSnap, mergeKey));
                 }
@@ -297,9 +296,8 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
         if (!isProtected)
         {
             const float btnSize = 20.0f;
-            bool delClicked =
-                TimeGUI::InvisibleButton("##DelComp_" + compName + "_" + TEString::FromInt(static_cast<int>(cid)),
-                                         TEVector2(btnSize, btnSize));
+            bool delClicked = TimeGUI::InvisibleButton(
+                "##DelComp_" + compName + "_" + TEString::FromInt(static_cast<int>(cid)), TEVector2(btnSize, btnSize));
             bool delHovered = TimeGUI::IsItemHovered();
             const TEVector4 btnRect = TimeGUI::GetItemRect();
             const TimeGUIDrawList dl = TimeGUI::GetDrawList();
@@ -311,8 +309,7 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             if (!UIIconAtlas::Get().DrawIcon(dl, "UI/DeleteIcon", TEVector2(bMin.x + 2.0f, bMin.y + 2.0f),
                                              TEVector2(bMax.x - 2.0f, bMax.y - 2.0f), iconTint))
             {
-                dl.AddText(TEVector2(bMin.x + 5.0f, bMin.y + 2.0f), "X",
-                           delHovered ? theme.TextPrimary : theme.Error);
+                dl.AddText(TEVector2(bMin.x + 5.0f, bMin.y + 2.0f), "X", delHovered ? theme.TextPrimary : theme.Error);
             }
             if (delClicked)
             {
@@ -377,21 +374,24 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                             TEString afterPropSnap;
                             if (trackUndo && prop.SerializeFunc)
                                 afterPropSnap = prop.SerializeFunc(comp);
-                            if (trackUndo && prop.SerializeFunc && prop.DeserializeFunc && afterPropSnap != beforePropSnap)
+                            if (trackUndo && prop.SerializeFunc && prop.DeserializeFunc &&
+                                afterPropSnap != beforePropSnap)
                             {
                                 TEString afterEntitySnap;
                                 TEString beforeEntitySnap;
-                                SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity, afterEntitySnap);
+                                SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity,
+                                                                         afterEntitySnap);
                                 prop.DeserializeFunc(comp, beforePropSnap);
-                                SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity, beforeEntitySnap);
+                                SceneSerializer::SerializeEntityToString(activeScene.get(), primaryEntity,
+                                                                         beforeEntitySnap);
                                 prop.DeserializeFunc(comp, afterPropSnap);
                                 const uint64_t mergeKey = EditorUndoActions::MixString(
                                     EditorUndoActions::MixKey(static_cast<uint64_t>(primaryEntity.GetID()),
                                                               static_cast<uint64_t>(cid)),
                                     prop.Name);
                                 EditorWorld::GetUndoHistory().PushExecuted(EditorUndoActions::MakeEntitySnapshot(
-                                    "Edit " + displayName + "." + prop.DisplayName, activeScene,
-                                    primaryEntity.GetID(), beforeEntitySnap, afterEntitySnap, mergeKey));
+                                    "Edit " + displayName + "." + prop.DisplayName, activeScene, primaryEntity.GetID(),
+                                    beforeEntitySnap, afterEntitySnap, mergeKey));
                             }
                             if (meta->OnPropertyChanged)
                                 meta->OnPropertyChanged(&em, primaryEntity.GetID(), comp, prop.Name);
@@ -619,8 +619,8 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             ButtonConfig filterBtnCfg;
             filterBtnCfg.Width = UIDimension::Px(filterBtnW);
             filterBtnCfg.Height = UIDimension::Px(24.0f);
-            filterBtnCfg.Tooltip =
-                hasActiveFilter ? ("Filter: " + m_AddComponentCategory + " (click to change)") : TEString("Filter by category");
+            filterBtnCfg.Tooltip = hasActiveFilter ? ("Filter: " + m_AddComponentCategory + " (click to change)")
+                                                   : TEString("Filter by category");
             if (m_ShowAddComponentFilters || hasActiveFilter)
             {
                 filterBtnCfg.NormalBg = TEColor(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.24f);
@@ -634,8 +634,7 @@ void InspectorPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             {
                 const float cx = fr.x + fr.z * 0.5f;
                 const float cy = fr.y + fr.w * 0.5f;
-                const uint32_t filterCol =
-                    (m_ShowAddComponentFilters || hasActiveFilter) ? 0xFF6BA6FFu : 0xCC9BA5B4u;
+                const uint32_t filterCol = (m_ShowAddComponentFilters || hasActiveFilter) ? 0xFF6BA6FFu : 0xCC9BA5B4u;
                 UIIconAtlas::Get().DrawIcon(popupDl, "UI/FilterIcon", TEVector2(cx - 7.0f, cy - 7.0f),
                                             TEVector2(cx + 7.0f, cy + 7.0f), filterCol);
             }

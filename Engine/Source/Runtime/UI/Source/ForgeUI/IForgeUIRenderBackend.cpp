@@ -48,8 +48,7 @@ public:
         return m_Backend ? m_Backend->CreateTexture(w, h, static_cast<const uint8_t *>(pixels), isRGBA) : 0;
     }
 
-    void UpdateTexture(uint64_t handle, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
-                       const void *pixels) override
+    void UpdateTexture(uint64_t handle, uint32_t x, uint32_t y, uint32_t w, uint32_t h, const void *pixels) override
     {
         if (m_Backend)
             m_Backend->UpdateTexture(handle, x, y, w, h, static_cast<const uint8_t *>(pixels));
@@ -100,32 +99,32 @@ TEScope<IForgeUIRenderBackend> IForgeUIRenderBackend::CreateForCurrentRHI()
     const GraphicsAPI api = RendererAPI::GetAPI();
     switch (api)
     {
-#if defined(TE_TARGET_API_OPENGL) || (!defined(TE_TARGET_API_DX11) && !defined(TE_TARGET_API_VULKAN) && \
+#if defined(TE_TARGET_API_OPENGL) || (!defined(TE_TARGET_API_DX11) && !defined(TE_TARGET_API_VULKAN) &&                \
                                       !defined(TE_TARGET_API_OPENGLES) && !defined(TE_TARGET_API_METAL))
     case GraphicsAPI::OpenGL:
         return CreateForgeUIOpenGLBackend();
 #endif
-#if defined(TE_TARGET_API_OPENGLES) || (!defined(TE_TARGET_API_DX11) && !defined(TE_TARGET_API_VULKAN) && \
-                                        !defined(TE_TARGET_API_OPENGL) && !defined(TE_TARGET_API_METAL) && \
-                                        !defined(TE_PLATFORM_MACOS))
+#if defined(TE_TARGET_API_OPENGLES) ||                                                                                 \
+    (!defined(TE_TARGET_API_DX11) && !defined(TE_TARGET_API_VULKAN) && !defined(TE_TARGET_API_OPENGL) &&               \
+     !defined(TE_TARGET_API_METAL) && !defined(TE_PLATFORM_MACOS))
     case GraphicsAPI::OpenGLES:
         return CreateForgeUIOpenGLESBackend();
 #endif
-#if defined(TE_PLATFORM_WINDOWS) && (defined(TE_TARGET_API_DX11) || (!defined(TE_TARGET_API_OPENGL) && \
-                                     !defined(TE_TARGET_API_VULKAN) && !defined(TE_TARGET_API_OPENGLES) && \
-                                     !defined(TE_TARGET_API_METAL)))
+#if defined(TE_PLATFORM_WINDOWS) &&                                                                                    \
+    (defined(TE_TARGET_API_DX11) || (!defined(TE_TARGET_API_OPENGL) && !defined(TE_TARGET_API_VULKAN) &&               \
+                                     !defined(TE_TARGET_API_OPENGLES) && !defined(TE_TARGET_API_METAL)))
     case GraphicsAPI::DirectX11:
         return CreateForgeUIDX11Backend();
 #endif
-#if defined(TE_PLATFORM_MACOS) && (defined(TE_TARGET_API_METAL) || (!defined(TE_TARGET_API_OPENGL) && \
-                                   !defined(TE_TARGET_API_VULKAN) && !defined(TE_TARGET_API_OPENGLES) && \
-                                   !defined(TE_TARGET_API_DX11)))
+#if defined(TE_PLATFORM_MACOS) &&                                                                                      \
+    (defined(TE_TARGET_API_METAL) || (!defined(TE_TARGET_API_OPENGL) && !defined(TE_TARGET_API_VULKAN) &&              \
+                                      !defined(TE_TARGET_API_OPENGLES) && !defined(TE_TARGET_API_DX11)))
     case GraphicsAPI::Metal:
         return CreateForgeUIMetalBackend();
 #endif
-#if defined(TE_TARGET_API_VULKAN) || (!defined(TE_TARGET_API_DX11) && !defined(TE_TARGET_API_OPENGL) && \
-                                      !defined(TE_TARGET_API_OPENGLES) && !defined(TE_TARGET_API_METAL) && \
-                                      !defined(TE_PLATFORM_MACOS))
+#if defined(TE_TARGET_API_VULKAN) ||                                                                                   \
+    (!defined(TE_TARGET_API_DX11) && !defined(TE_TARGET_API_OPENGL) && !defined(TE_TARGET_API_OPENGLES) &&             \
+     !defined(TE_TARGET_API_METAL) && !defined(TE_PLATFORM_MACOS))
     case GraphicsAPI::Vulkan:
         return CreateForgeUIVulkanBackend();
 #endif

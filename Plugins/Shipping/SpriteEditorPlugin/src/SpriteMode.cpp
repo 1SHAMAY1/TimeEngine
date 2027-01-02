@@ -416,7 +416,8 @@ void SpriteMode::OnTimeGUIRender()
             continue;
 
         bool isActive = (m_ActiveSubmodeIndex == i);
-        const char *iconKey = (i == 0) ? SpriteIcons::SubPixel : (i == 1 ? SpriteIcons::SubVector : SpriteIcons::SubCode);
+        const char *iconKey =
+            (i == 0) ? SpriteIcons::SubPixel : (i == 1 ? SpriteIcons::SubVector : SpriteIcons::SubCode);
         if (SpriteGizmoHelper::DrawHighlightButton(submode->GetName(), TEVector2(146.0f, 30.0f), isActive, iconKey))
         {
             SwitchSubmode(i);
@@ -757,8 +758,8 @@ static void BuildElementScreenPolyline(const VectorElement &elem, const TEVector
         outPts.Add(ToScreen(pt));
 }
 
-void SpriteMode::RenderVectorShapes(TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom,
-                                    TEVector2 pan, int hoveredIdx, int selectedIdx, int frameIndex, int onlyGroupIdx)
+void SpriteMode::RenderVectorShapes(TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom, TEVector2 pan,
+                                    int hoveredIdx, int selectedIdx, int frameIndex, int onlyGroupIdx)
 {
     const VectorFrame *frame = nullptr;
     const TEArray<VectorElement> *elementsToDraw = &m_VectorElements;
@@ -1024,8 +1025,8 @@ void SpriteMode::RenderVectorShapes(TimeGUIDrawList dl, TEVector2 origin, TEVect
     }
 }
 
-void SpriteMode::RenderPixelGrid(TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom,
-                                 TEVector2 pan, int frameIndex)
+void SpriteMode::RenderPixelGrid(TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom, TEVector2 pan,
+                                 int frameIndex)
 {
     int idx = (frameIndex >= 0) ? frameIndex : m_ActiveFrameIndex;
     if (idx < 0 || idx >= m_PixelFrames.Num())

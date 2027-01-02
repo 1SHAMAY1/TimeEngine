@@ -22,6 +22,14 @@ public:
     virtual void ClearRows() = 0;
 
     // Import / Export
-    virtual bool ExportToCSV(const TEString &csvPath) const { (void)csvPath; return false; }
-    virtual bool ImportFromCSV(const TEString &csvPath) { (void)csvPath; return false; }
+    virtual bool ExportToCSV(const TEString &csvPath) const
+    {
+        (void)csvPath;
+        return false;
+    }
+    virtual bool ImportFromCSV(const TEString &csvPath)
+    {
+        (void)csvPath;
+        return false;
+    }
 };

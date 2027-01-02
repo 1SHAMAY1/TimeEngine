@@ -21,9 +21,7 @@ TE_TEST_CASE(DragDropIntegration, CustomPluginHandlerIntegration)
     vfxRule.TargetContext = DragDropTargetContext::Viewport;
     vfxRule.Priority = 50;
     vfxRule.CanDropCtxFn = [](const void *, const void *payloadPtr) -> bool
-    {
-        return payloadPtr && TECast<const DragDropPayload *>(payloadPtr)->IsType("TE_DND_VFX_PRESET");
-    };
+    { return payloadPtr && TECast<const DragDropPayload *>(payloadPtr)->IsType("TE_DND_VFX_PRESET"); };
     vfxRule.OnDropCtxFn = [&](const void *, const void *payloadPtr) -> bool
     {
         ++spawnedVFXCount;

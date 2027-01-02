@@ -191,10 +191,10 @@ void EditorLayer::OnAttach()
             {
                 if (!savables[i].Path.IsEmpty())
                 {
-                    LocalHistoryManager::Get().CreateSnapshot(
-                        savables[i].Path, ESnapshotTrigger::AutoInterval,
-                        "Auto snapshot: " +
-                            (savables[i].DisplayName.IsEmpty() ? savables[i].Path : savables[i].DisplayName));
+                    LocalHistoryManager::Get().CreateSnapshot(savables[i].Path, ESnapshotTrigger::AutoInterval,
+                                                              "Auto snapshot: " + (savables[i].DisplayName.IsEmpty()
+                                                                                       ? savables[i].Path
+                                                                                       : savables[i].DisplayName));
                 }
             }
         });
@@ -287,7 +287,8 @@ void EditorLayer::OnAttach()
 
     // Lock the main scene Viewport strictly to the main OS window (non-closable, non-tearable, fixed dock)
     TimeGUI::SetWindowPinnedToMainViewport("Viewport", true);
-    TimeGUI::SetDockWindowFlags("Viewport", UIWindowFlags::NoClose | UIWindowFlags::NoCollapse | UIWindowFlags::NoResize);
+    TimeGUI::SetDockWindowFlags("Viewport",
+                                UIWindowFlags::NoClose | UIWindowFlags::NoCollapse | UIWindowFlags::NoResize);
 
     // Secondary OS window close ('X'): never quit the main app — prompt Save if dirty, else close/re-dock cleanly
     TimeGUI::SetSecondaryViewportCloseCallback(
@@ -539,8 +540,8 @@ void EditorLayer::OnRender()
             m_Renderer2D->BeginFrame(reinterpret_cast<const TEMatrix4 &>(m_ExtractedViewProj));
 
             // Scene Rendering via pre-extracted double-buffered RenderWorld (immutable on RenderThread)
-            const bool useWireframe = m_HasExtractedFrame &&
-                                      (m_RenderWorld.GetReadFrame().ShadingMode == EShadingMode::Wireframe);
+            const bool useWireframe =
+                m_HasExtractedFrame && (m_RenderWorld.GetReadFrame().ShadingMode == EShadingMode::Wireframe);
             RenderCommand::SetWireframe(useWireframe);
             if (m_HasExtractedFrame)
             {

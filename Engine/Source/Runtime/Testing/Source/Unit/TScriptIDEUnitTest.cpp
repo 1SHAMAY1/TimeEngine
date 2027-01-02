@@ -546,13 +546,13 @@ TE_TEST_CASE(TScriptIDE, TScript_FunctionAttributeSpecifiersAndSyntaxErrors)
     TScriptDiagnostic diag;
     TScriptProgram prog;
 
-    TEString validSrc =
-        "class SpecActor\n"
-        "    public:\n"
-        "    #[Category = \"Combat|Actions\", DisplayName = \"Fire Weapon\", Tooltip = \"Fires on server\", Server, Reliable]\n"
-        "    void ServerFire() {}\n"
-        "    #[MultiOut, Async, ServerOnly]\n"
-        "    void RunWave() {}\n";
+    TEString validSrc = "class SpecActor\n"
+                        "    public:\n"
+                        "    #[Category = \"Combat|Actions\", DisplayName = \"Fire Weapon\", Tooltip = \"Fires on "
+                        "server\", Server, Reliable]\n"
+                        "    void ServerFire() {}\n"
+                        "    #[MultiOut, Async, ServerOnly]\n"
+                        "    void RunWave() {}\n";
     TE_CHECK(TScriptParser::ValidateSource(validSrc, &diag, &prog));
     TScriptReflectionSync::RegisterProgram(prog, "temp://spec_actor.teasset");
 

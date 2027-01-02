@@ -85,12 +85,36 @@ static TEColor RichHSVToRGB(float h, float s, float v)
     float t = v * (1.0f - (1.0f - f) * s);
     switch (i % 6)
     {
-    case 0: r = v; g = t; b = p; break;
-    case 1: r = q; g = v; b = p; break;
-    case 2: r = p; g = v; b = t; break;
-    case 3: r = p; g = q; b = v; break;
-    case 4: r = t; g = p; b = v; break;
-    case 5: r = v; g = p; b = q; break;
+    case 0:
+        r = v;
+        g = t;
+        b = p;
+        break;
+    case 1:
+        r = q;
+        g = v;
+        b = p;
+        break;
+    case 2:
+        r = p;
+        g = v;
+        b = t;
+        break;
+    case 3:
+        r = p;
+        g = q;
+        b = v;
+        break;
+    case 4:
+        r = t;
+        g = p;
+        b = v;
+        break;
+    case 5:
+        r = v;
+        g = p;
+        b = q;
+        break;
     }
     return TEColor(r, g, b, 1.0f);
 }
@@ -155,7 +179,8 @@ static void DrawRichTextEditor(AssetEditorTabComponent &tab)
 {
     RichTextTabState &st = GetRichTextTabStates()[tab.AssetPath];
     AssetWorld &assetWorld = AssetWorld::Get();
-    auto table = (tab.LoadedAssetHandle != 0) ? assetWorld.GetPayloadRef<RichTextTable>(tab.LoadedAssetHandle) : nullptr;
+    auto table =
+        (tab.LoadedAssetHandle != 0) ? assetWorld.GetPayloadRef<RichTextTable>(tab.LoadedAssetHandle) : nullptr;
     if (!table)
     {
         table = CreateRef<RichTextTable>(tab.Title);
@@ -179,8 +204,7 @@ static void DrawRichTextEditor(AssetEditorTabComponent &tab)
         st.TotalTime += dt;
 
     TimeGUI::BeginRow(6.0f);
-    TimeGUI::TextColored(TEColor(0.25f, 0.85f, 1.0f, 1.0f),
-                         "RichText Style DataTable: " + tab.AssetPath.GetFilename());
+    TimeGUI::TextColored(TEColor(0.25f, 0.85f, 1.0f, 1.0f), "RichText Style DataTable: " + tab.AssetPath.GetFilename());
     TimeGUI::TextMuted(TEString::Format("(%zu Styles)", table->GetRowCount()));
     TimeGUI::Spacer(12.0f);
     if (EditorUtils::SuccessButton("Save (Ctrl+S)", TEVector2(120.0f, 24.0f)))

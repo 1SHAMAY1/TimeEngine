@@ -164,8 +164,7 @@ static void PCGOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState &sta
         {
             for (int32 x = 0; x < res.NoiseTexture.Width; x += stepX)
             {
-                const float32 a =
-                    res.NoiseTexture.AlphaValues[TECast<size_t>(y * res.NoiseTexture.Width + x)];
+                const float32 a = res.NoiseTexture.AlphaValues[TECast<size_t>(y * res.NoiseTexture.Width + x)];
                 const TEColor gCol(a, a, a, 0.85f);
                 const TEVector2 c0(pMin.x + (TECast<float32>(x) / TECast<float32>(res.NoiseTexture.Width)) * w,
                                    pMin.y + (TECast<float32>(y) / TECast<float32>(res.NoiseTexture.Height)) * h);
@@ -235,10 +234,10 @@ static void PCGOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState &sta
             }
             const float32 avgPxWidth = (path.DefaultWidth / bw) * w;
             if (avgPxWidth >= 3.0f)
-                dl.AddPolyline(screenPts.Data(), TECast<int32>(screenPts.Size()),
-                               TEColor(0.95f, 0.82f, 0.45f, 0.35f), avgPxWidth);
-            dl.AddPolyline(screenPts.Data(), TECast<int32>(screenPts.Size()),
-                           TEColor(0.98f, 0.84f, 0.30f, 0.95f), 2.0f);
+                dl.AddPolyline(screenPts.Data(), TECast<int32>(screenPts.Size()), TEColor(0.95f, 0.82f, 0.45f, 0.35f),
+                               avgPxWidth);
+            dl.AddPolyline(screenPts.Data(), TECast<int32>(screenPts.Size()), TEColor(0.98f, 0.84f, 0.30f, 0.95f),
+                           2.0f);
         }
     }
 
@@ -257,8 +256,10 @@ static void PCGOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState &sta
             }
             else if (reg.Shape == EPCGRegionShape::Rect)
             {
-                const TEVector2 a = toScreen(TEVector2(reg.Center.x - reg.HalfExtents.x, reg.Center.y - reg.HalfExtents.y));
-                const TEVector2 b = toScreen(TEVector2(reg.Center.x + reg.HalfExtents.x, reg.Center.y + reg.HalfExtents.y));
+                const TEVector2 a =
+                    toScreen(TEVector2(reg.Center.x - reg.HalfExtents.x, reg.Center.y - reg.HalfExtents.y));
+                const TEVector2 b =
+                    toScreen(TEVector2(reg.Center.x + reg.HalfExtents.x, reg.Center.y + reg.HalfExtents.y));
                 dl.AddRect(a, b, rCol, 0.0f, 1.5f);
             }
             else
@@ -277,8 +278,8 @@ static void PCGOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState &sta
         const float32 rh = (rm.Size.y / bh) * h * 0.5f;
         dl.AddRectFilled(TEVector2(c.x - rw, c.y - rh), TEVector2(c.x + rw, c.y + rh),
                          TEColor(0.85f, 0.56f, 0.30f, 0.55f), 3.0f);
-        dl.AddRect(TEVector2(c.x - rw, c.y - rh), TEVector2(c.x + rw, c.y + rh),
-                   TEColor(0.98f, 0.84f, 0.55f, 0.9f), 3.0f, 1.2f);
+        dl.AddRect(TEVector2(c.x - rw, c.y - rh), TEVector2(c.x + rw, c.y + rh), TEColor(0.98f, 0.84f, 0.55f, 0.9f),
+                   3.0f, 1.2f);
         if (rm.ConnectedToId >= 0 && TECast<size_t>(rm.ConnectedToId) < res.Rooms.Size())
         {
             const TEVector2 prevC = toScreen(res.Rooms[TECast<size_t>(rm.ConnectedToId)].Center);
@@ -292,9 +293,10 @@ static void PCGOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState &sta
     for (size_t i = 0; i < pts.Size(); ++i)
     {
         const TEVector2 sp = toScreen(pts[i].Position);
-        const TEColor ptCol = (ps.ShowBiomes && !cfg.Biomes.IsEmpty())
-                                  ? BiomeColorOrDefault(cfg, pts[i].BiomeIndex, TEColor::FromRGBA8(0x8B, 0xE0, 0x7B, 0xFF))
-                                  : TEColor::FromRGBA8(0x8B, 0xE0, 0x7B, 0xFF);
+        const TEColor ptCol =
+            (ps.ShowBiomes && !cfg.Biomes.IsEmpty())
+                ? BiomeColorOrDefault(cfg, pts[i].BiomeIndex, TEColor::FromRGBA8(0x8B, 0xE0, 0x7B, 0xFF))
+                : TEColor::FromRGBA8(0x8B, 0xE0, 0x7B, 0xFF);
         dl.AddCircleFilled(sp, 2.8f * pts[i].Scale, ptCol);
     }
 
@@ -316,15 +318,14 @@ static void PCGOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState &sta
             if (gy >= gh)
                 gy = gh - 1;
             const PCGCell &c = res.Grid.At(gx, gy);
-            tip += "\nCell: (" + TEString::FromInt(gx) + ", " + TEString::FromInt(gy) + ")  Type: " +
-                   TEString::FromInt(c.CellType) + "  Elev: " + TEString::FromInt(c.Elevation) +
+            tip += "\nCell: (" + TEString::FromInt(gx) + ", " + TEString::FromInt(gy) +
+                   ")  Type: " + TEString::FromInt(c.CellType) + "  Elev: " + TEString::FromInt(c.Elevation) +
                    "  Biome: " + TEString::FromInt(c.BiomeIndex) + "  Mask: " + TEString::FromInt(c.NeighborMask) +
                    "  Tag: " + (c.ResolvedTileTag.IsEmpty() ? TEString("-") : c.ResolvedTileTag);
         }
         if (!res.Paths.IsEmpty())
         {
-            tip += "\nNearest Path Dist: " +
-                   TEString::FromFloat(res.Paths[0].DistanceTo(TEVector2(wx, wy)), 1);
+            tip += "\nNearest Path Dist: " + TEString::FromFloat(res.Paths[0].DistanceTo(TEVector2(wx, wy)), 1);
         }
         TimeGUI::SetTooltip(tip);
     }
@@ -649,7 +650,8 @@ static AssetEditorDescriptorComponent BuildPCGAssetEditorDesc()
         if (TimeGUI::CollapsingHeader("PCG Generator Parameters"))
             PCGOnDrawInspector(tab, state);
     };
-    cfg.OnGetStatusMetricsFn = [](AssetEditorTabComponent &tab, DualViewTabState &) -> TEArray<TEPair<TEString, TEString>>
+    cfg.OnGetStatusMetricsFn = [](AssetEditorTabComponent &tab,
+                                  DualViewTabState &) -> TEArray<TEPair<TEString, TEString>>
     {
         TEArray<TEPair<TEString, TEString>> out;
         TEMap<TEString, TERef<PCGTabState>> &map = GetPCGTabStates();

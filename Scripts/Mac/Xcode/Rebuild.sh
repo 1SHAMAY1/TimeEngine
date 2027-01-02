@@ -11,10 +11,9 @@ pause_if_interactive() {
 }
 
 usage() {
-    echo "Usage: $(basename "$0") [Debug|Release|Dist] [--graphics-api=<api>] ["
+    echo "Usage: $(basename "$0") [Debug|Release|Dist] [--graphics-api=<api>]"
     echo "  Config:         Debug (default), Release, Dist (case-insensitive)"
     echo "  --graphics-api: dx11 | opengl | vulkan | opengles | metal | all (default: all)"
-    echo "  --ui-backend:   all (default) | imgui | forgeui"
 }
 
 XCODE_CONFIG="Debug"
@@ -46,9 +45,6 @@ for arg in "$@"; do
         dx11|opengl|vulkan|opengles|metal|all)
             GRAPHICS_API="$arg_lower"
             ;;
-            ;;
-        imgui|forgeui)
-            ;;
         *)
             echo "[ERROR] Unknown argument: $arg"
             usage
@@ -68,13 +64,8 @@ case "$GRAPHICS_API" in
         ;;
 esac
 
-    all|imgui|forgeui) ;;
-    *)
-        usage
-        pause_if_interactive "Press Enter to exit..."
-        exit 1
-        ;;
-esac
+CURRENT_STAMP="api=$GRAPHICS_API"
+EXPECTED_CMAKE_STAMP="mac-xcode-$CMAKE_BUILD_TYPE"
 
 
 # Locate premake5 upfront
@@ -129,6 +120,7 @@ if [ $? -ne 0 ]; then
     pause_if_interactive "Press Enter to exit..."
     exit 1
 fi
+printf '%s\n' "$EXPECTED_CMAKE_STAMP" > "$ROOT_DIR/ThirdParty/Customizable_Logger/build/.cmake_config.stamp"
 
 # 2b. Configure & build ThirdParty: GLFW
 echo "[INFO] CMake configure/build: GLFW..."
@@ -143,18 +135,21 @@ if [ $? -ne 0 ]; then
     pause_if_interactive "Press Enter to exit..."
     exit 1
 fi
+printf '%s\n' "$EXPECTED_CMAKE_STAMP" > "$ROOT_DIR/ThirdParty/GLFW/build/.cmake_config.stamp"
 
 # 3. Run Premake
 cd "$ROOT_DIR"
 XCODE_DIR="$ROOT_DIR/Artifacts/Intermediate/ProjectFiles/xcode4"
 STAMP_FILE="$XCODE_DIR/.premake_args.stamp"
 
+"$PREMAKE_BIN" --file="$ROOT_DIR/Premake5.lua" --graphics-api="$GRAPHICS_API" xcode4
 if [ $? -ne 0 ]; then
     echo "[ERROR] Premake generation failed."
     pause_if_interactive "Press Enter to exit..."
     exit 1
 fi
 mkdir -p "$XCODE_DIR"
+printf '%s\n' "$CURRENT_STAMP" > "$STAMP_FILE"
 
 WORKSPACE_FILE="$(find "$XCODE_DIR" -maxdepth 1 -name "*.xcworkspace" | head -n 1)"
 if [ -z "$WORKSPACE_FILE" ]; then
@@ -171,10 +166,17 @@ if [ $? -ne 0 ]; then
     pause_if_interactive "Press Enter to exit..."
     exit 1
 fi
+export TE_RULES_CHECKED=1
 
 # 5. Full Clean + Rebuild
-echo "[INFO] Running xcodebuild clean build ($XCODE_CONFIG)..."
-DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer" xcodebuild -workspace "$WORKSPACE_FILE" -scheme TimeEditor -configuration "$XCODE_CONFIG" -parallelizeTargets clean build
+BUILD_JOBS=$(( $(sysctl -n hw.ncpu 2>/dev/null || echo 4) / 2 ))
+[ "$BUILD_JOBS" -lt 1 ] && BUILD_JOBS=1
+[ "$BUILD_JOBS" -gt 4 ] && BUILD_JOBS=4
+echo "[INFO] Running xcodebuild clean build ($XCODE_CONFIG, ${BUILD_JOBS} parallel job(s))..."
+if [ -z "${DEVELOPER_DIR:-}" ] && [ -d "/Applications/Xcode.app/Contents/Developer" ]; then
+    export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
+fi
+xcodebuild -workspace "$WORKSPACE_FILE" -scheme TimeEditor -configuration "$XCODE_CONFIG" -jobs "$BUILD_JOBS" -parallelizeTargets clean build
 if [ $? -ne 0 ]; then
     echo "[ERROR] Rebuild failed!"
     pause_if_interactive "Press Enter to exit..."

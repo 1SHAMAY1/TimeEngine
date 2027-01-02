@@ -6,6 +6,33 @@ TEArray<RegisteredSystem> SystemScheduler::s_Systems[static_cast<size_t>(ESystem
 TEArray<TEArray<size_t>> SystemScheduler::s_Batches[static_cast<size_t>(ESystemPhase::Count)];
 bool SystemScheduler::s_Dirty[static_cast<size_t>(ESystemPhase::Count)] = {true, true, true, true, true, true, true};
 
+static TEMutex s_SchedulerPoolMutex;
+static TEScope<ThreadPool> s_SchedulerBatchPool;
+static TEScope<ThreadPool> s_SchedulerChunkPool;
+
+static ThreadPool &GetSchedulerBatchPool()
+{
+    TELockGuard<TEMutex> lock(s_SchedulerPoolMutex);
+    if (!s_SchedulerBatchPool)
+        s_SchedulerBatchPool = CreateScope<ThreadPool>(TEGetHardwareConcurrency());
+    return *s_SchedulerBatchPool;
+}
+
+static ThreadPool &GetSchedulerChunkPool()
+{
+    TELockGuard<TEMutex> lock(s_SchedulerPoolMutex);
+    if (!s_SchedulerChunkPool)
+        s_SchedulerChunkPool = CreateScope<ThreadPool>(TEGetHardwareConcurrency());
+    return *s_SchedulerChunkPool;
+}
+
+void SystemScheduler::ShutdownPools()
+{
+    TELockGuard<TEMutex> lock(s_SchedulerPoolMutex);
+    s_SchedulerBatchPool.reset();
+    s_SchedulerChunkPool.reset();
+}
+
 static bool HasAccessConflict(const SystemDescriptor &a, const SystemDescriptor &b)
 {
     if (a.bRunOnMainThread || b.bRunOnMainThread)
@@ -200,13 +227,13 @@ void SystemScheduler::ExecuteSystemsInBatches(TEArray<RegisteredSystem> &systems
         else if (batch.Num() > 1)
         {
             // Conflict-free parallel batch (all systems in batch have bRunOnMainThread == false)
-            static ThreadPool s_Pool(TEGetHardwareConcurrency());
+            ThreadPool &batchPool = GetSchedulerBatchPool();
             TEAtomic<size_t> completed{0};
             const size_t total = batch.Num();
             for (size_t i = 0; i < total; ++i)
             {
                 size_t sysIdx = batch[i];
-                s_Pool.Enqueue(
+                batchPool.Enqueue(
                     [&systems, sysIdx, &manager, dt, &completed]()
                     {
                         RegisteredSystem &sys = systems[sysIdx];
@@ -399,11 +426,11 @@ void SystemScheduler::ParallelForChunks(size_t chunkCount, const TEFunction<void
         return;
     }
 
-    static ThreadPool s_ChunkPool(TEGetHardwareConcurrency());
+    ThreadPool &chunkPool = GetSchedulerChunkPool();
     TEAtomic<size_t> completed{0};
     for (size_t c = 0; c < chunkCount; ++c)
     {
-        s_ChunkPool.Enqueue(
+        chunkPool.Enqueue(
             [c, &fn, &completed]()
             {
                 fn(c);

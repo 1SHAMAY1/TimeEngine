@@ -19,10 +19,7 @@ public:
 
     virtual uint32_t GetRendererID() const override { return 0; }
 
-    TERef<VertexBuffer> GetVertexBuffer() const
-    {
-        return m_VertexBuffers.IsEmpty() ? nullptr : m_VertexBuffers[0];
-    }
+    TERef<VertexBuffer> GetVertexBuffer() const { return m_VertexBuffers.IsEmpty() ? nullptr : m_VertexBuffers[0]; }
 
 private:
     TEArray<TERef<VertexBuffer>> m_VertexBuffers;

@@ -55,4 +55,3 @@ public:
         renderer->DrawCircleOutline(TEVector2(pos4.x, pos4.y), worldRadius, kThickness, col);
     }
 };
-

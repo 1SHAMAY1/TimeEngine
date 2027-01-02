@@ -15,14 +15,20 @@ uint32_t OpenGLCreateTexture2D(uint32_t width, uint32_t height, uint32_t channel
     TaskSystem::ExecuteOnRenderThreadBlocking(
         [&, width, height, channels, data, generateMipmaps, filterMode, wrapMode, debugPath]()
         {
+            if (!glad_glGenTextures || !glad_glBindTexture || !glad_glTexImage2D)
+                return;
+
             GLenum internalFormat = (channels == 4)   ? GL_RGBA8
                                     : (channels == 3) ? GL_RGB8
                                     : (channels == 2) ? GL_RG8
                                                       : GL_R8;
             GLenum dataFormat = (channels == 4) ? GL_RGBA : (channels == 3) ? GL_RGB : (channels == 2) ? GL_RG : GL_RED;
 
-            for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; ++i)
-                ;
+            if (glad_glGetError)
+            {
+                for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; ++i)
+                    ;
+            }
 
             glGenTextures(1, &rendererID);
             glBindTexture(GL_TEXTURE_2D, rendererID);

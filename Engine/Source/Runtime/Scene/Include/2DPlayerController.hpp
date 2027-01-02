@@ -7,7 +7,8 @@
 #include "InputMappingContext.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "2D Player Controller", Category = "Gameplay", IconKey = "Assets/Gameplay/PlayerControllerIcon")
+TE_CLASS(Component, DisplayName = "2D Player Controller", Category = "Gameplay",
+         IconKey = "Assets/Gameplay/PlayerControllerIcon")
 class TE_API PlayerController2D
 {
 public:
@@ -130,4 +131,3 @@ public:
         }
     }
 };
-

@@ -344,8 +344,8 @@ void VulkanRendererAPI::ReadPixelsRGBA(int x, int y, int width, int height, void
     toSrc.subresourceRange.layerCount = 1;
     toSrc.srcAccessMask = VK_ACCESS_MEMORY_READ_BIT;
     toSrc.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0,
-                         nullptr, 1, &toSrc);
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr,
+                         1, &toSrc);
 
     VkBufferImageCopy region{};
     region.bufferOffset = 0;
@@ -392,8 +392,8 @@ void VulkanRendererAPI::ReadPixelsRGBA(int x, int y, int width, int height, void
         for (int row = 0; row < copyH; ++row)
         {
             const uint8 *srcRow = srcBytes + static_cast<size_t>(row) * copyRowBytes;
-            uint8 *dstRow = dstBytes + static_cast<size_t>(dstOffsetY + row) * dstRowBytes +
-                            static_cast<size_t>(dstOffsetX) * 4u;
+            uint8 *dstRow =
+                dstBytes + static_cast<size_t>(dstOffsetY + row) * dstRowBytes + static_cast<size_t>(dstOffsetX) * 4u;
             if (isBGRA)
             {
                 for (int col = 0; col < copyW; ++col)
@@ -539,9 +539,8 @@ void VulkanRendererAPI::BeginGpuProfileFrame()
     {
         TEArray<uint64> timestamps;
         timestamps.Resize(slot.NextQuery);
-        VkResult res = vkGetQueryPoolResults(device, slot.Pool, 0, slot.NextQuery,
-                                             slot.NextQuery * sizeof(uint64), timestamps.Data(), sizeof(uint64),
-                                             VK_QUERY_RESULT_64_BIT);
+        VkResult res = vkGetQueryPoolResults(device, slot.Pool, 0, slot.NextQuery, slot.NextQuery * sizeof(uint64),
+                                             timestamps.Data(), sizeof(uint64), VK_QUERY_RESULT_64_BIT);
         if (res == VK_SUCCESS)
         {
             uint64 fStart = timestamps[0];

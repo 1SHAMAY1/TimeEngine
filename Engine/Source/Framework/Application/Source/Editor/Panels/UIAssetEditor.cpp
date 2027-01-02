@@ -83,7 +83,8 @@ static EntityID AddPalettePreset(UIAsset &asset, DualViewTabState &state, AssetE
     if (!em)
         return 0;
 
-    const EntityID parent = (parentNodeId != 0 && container.FindNode(parentNodeId)) ? parentNodeId : container.GetRootID();
+    const EntityID parent =
+        (parentNodeId != 0 && container.FindNode(parentNodeId)) ? parentNodeId : container.GetRootID();
     const EntityID id = container.CreateChildNode(presetId, parent);
     auto *rc = em->AddComponent<HUDRectComponent>(id);
     if (!rc)
@@ -203,18 +204,12 @@ static void DrawAnchorPresetGrid(AssetEditorTabComponent &tab, DualViewTabState 
         TEVector2 Pivot;
     };
     static const PresetDef kPresets[] = {
-        {"TL", {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
-        {"TC", {0.5f, 0.0f}, {0.5f, 0.0f}, {0.5f, 0.0f}},
-        {"TR", {1.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 0.0f}},
-        {"ML", {0.0f, 0.5f}, {0.0f, 0.5f}, {0.0f, 0.5f}},
-        {"C", {0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.5f}},
-        {"MR", {1.0f, 0.5f}, {1.0f, 0.5f}, {1.0f, 0.5f}},
-        {"BL", {0.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 1.0f}},
-        {"BC", {0.5f, 1.0f}, {0.5f, 1.0f}, {0.5f, 1.0f}},
-        {"BR", {1.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 1.0f}},
-        {"Fill", {0.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 0.0f}},
-        {"HStr", {0.0f, 0.5f}, {1.0f, 0.5f}, {0.0f, 0.5f}},
-        {"VStr", {0.5f, 0.0f}, {0.5f, 1.0f}, {0.5f, 0.0f}},
+        {"TL", {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},   {"TC", {0.5f, 0.0f}, {0.5f, 0.0f}, {0.5f, 0.0f}},
+        {"TR", {1.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 0.0f}},   {"ML", {0.0f, 0.5f}, {0.0f, 0.5f}, {0.0f, 0.5f}},
+        {"C", {0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.5f}},    {"MR", {1.0f, 0.5f}, {1.0f, 0.5f}, {1.0f, 0.5f}},
+        {"BL", {0.0f, 1.0f}, {0.0f, 1.0f}, {0.0f, 1.0f}},   {"BC", {0.5f, 1.0f}, {0.5f, 1.0f}, {0.5f, 1.0f}},
+        {"BR", {1.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 1.0f}},   {"Fill", {0.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 0.0f}},
+        {"HStr", {0.0f, 0.5f}, {1.0f, 0.5f}, {0.0f, 0.5f}}, {"VStr", {0.5f, 0.0f}, {0.5f, 1.0f}, {0.5f, 0.0f}},
     };
 
     TimeGUI::TextMuted("Anchors");
@@ -227,9 +222,8 @@ static void DrawAnchorPresetGrid(AssetEditorTabComponent &tab, DualViewTabState 
             const bool active = (rc->AnchorMin.x == p.Min.x && rc->AnchorMin.y == p.Min.y &&
                                  rc->AnchorMax.x == p.Max.x && rc->AnchorMax.y == p.Max.y);
             const TEString btnLabel = TEString(p.Label) + "##Anc_" + TEString::FromInt(row * 3 + col);
-            const bool clicked =
-                active ? EditorUtils::PrimaryButton(btnLabel, TEVector2(42.0f, 20.0f))
-                       : TimeGUI::Button(btnLabel, TEVector2(42.0f, 20.0f));
+            const bool clicked = active ? EditorUtils::PrimaryButton(btnLabel, TEVector2(42.0f, 20.0f))
+                                        : TimeGUI::Button(btnLabel, TEVector2(42.0f, 20.0f));
             if (clicked)
             {
                 rc->AnchorMin = p.Min;
@@ -447,9 +441,9 @@ static AssetEditorDescriptorComponent BuildUIAssetEditorDesc()
             AssetComponentContainer &container = asset->GetComponentContainer();
             if (EntityManager *em = container.GetEntityManager())
             {
-                const EntityID targetNode =
-                    (state.SelectedNodeID != 0 && container.FindNode(state.SelectedNodeID)) ? state.SelectedNodeID
-                                                                                           : container.GetRootID();
+                const EntityID targetNode = (state.SelectedNodeID != 0 && container.FindNode(state.SelectedNodeID))
+                                                ? state.SelectedNodeID
+                                                : container.GetRootID();
                 if (targetNode != 0)
                 {
                     TEArray<ComponentID> compIDs;
@@ -787,8 +781,7 @@ static AssetEditorDescriptorComponent BuildUIAssetEditorDesc()
                     dl.AddRect({sr.X, sr.Y}, {sr.X + sr.W, sr.Y + sr.H}, selCol, 0.0f, 1.5f);
 
                     UIRect parentRect = virtualViewport;
-                    if (auto *tc = em->GetComponent<TransformComponent>(state.SelectedNodeID);
-                        tc && tc->Parent != 0)
+                    if (auto *tc = em->GetComponent<TransformComponent>(state.SelectedNodeID); tc && tc->Parent != 0)
                     {
                         if (auto *prc = em->GetComponent<HUDRectComponent>(tc->Parent))
                             parentRect = prc->ScreenRect;

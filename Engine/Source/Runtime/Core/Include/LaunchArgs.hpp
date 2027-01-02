@@ -54,17 +54,29 @@ struct LaunchArgs
         args.IsGameMode = parsed.GetBool("game", false);
         args.IsDedicatedServer = parsed.GetBool("server", false);
         args.IsListenServer = parsed.GetBool("listen", false);
-        if (parsed.HasFlag("connect")) args.ConnectAddress = parsed.GetString("connect");
-        if (parsed.HasFlag("port")) args.ServerPort = TECast<uint16_t>(parsed.GetInt("port", 7777));
-        if (parsed.HasFlag("project")) args.ProjectPath = parsed.GetString("project");
-        if (parsed.HasFlag("scene")) args.ScenePath = parsed.GetString("scene");
-        if (parsed.HasFlag("title")) args.WindowTitle = parsed.GetString("title");
-        if (parsed.HasFlag("winx")) args.WindowX = parsed.GetInt("winx", -1);
-        if (parsed.HasFlag("winy")) args.WindowY = parsed.GetInt("winy", -1);
-        if (parsed.HasFlag("winw")) args.WindowWidth = TECast<uint32_t>(parsed.GetInt("winw", 0));
-        if (parsed.HasFlag("winh")) args.WindowHeight = TECast<uint32_t>(parsed.GetInt("winh", 0));
-        if (parsed.HasFlag("simping")) args.SimulatedLatencyMs = parsed.GetFloat("simping", 0.0f);
-        if (parsed.HasFlag("simjitter")) args.SimulatedJitterMs = parsed.GetFloat("simjitter", 0.0f);
-        if (parsed.HasFlag("simloss")) args.PacketLossPercentage = parsed.GetFloat("simloss", 0.0f);
+        if (parsed.HasFlag("connect"))
+            args.ConnectAddress = parsed.GetString("connect");
+        if (parsed.HasFlag("port"))
+            args.ServerPort = TECast<uint16_t>(parsed.GetInt("port", 7777));
+        if (parsed.HasFlag("project"))
+            args.ProjectPath = parsed.GetString("project");
+        if (parsed.HasFlag("scene"))
+            args.ScenePath = parsed.GetString("scene");
+        if (parsed.HasFlag("title"))
+            args.WindowTitle = parsed.GetString("title");
+        if (parsed.HasFlag("winx"))
+            args.WindowX = parsed.GetInt("winx", -1);
+        if (parsed.HasFlag("winy"))
+            args.WindowY = parsed.GetInt("winy", -1);
+        if (parsed.HasFlag("winw"))
+            args.WindowWidth = TECast<uint32_t>(parsed.GetInt("winw", 0));
+        if (parsed.HasFlag("winh"))
+            args.WindowHeight = TECast<uint32_t>(parsed.GetInt("winh", 0));
+        if (parsed.HasFlag("simping"))
+            args.SimulatedLatencyMs = parsed.GetFloat("simping", 0.0f);
+        if (parsed.HasFlag("simjitter"))
+            args.SimulatedJitterMs = parsed.GetFloat("simjitter", 0.0f);
+        if (parsed.HasFlag("simloss"))
+            args.PacketLossPercentage = parsed.GetFloat("simloss", 0.0f);
     }
 };

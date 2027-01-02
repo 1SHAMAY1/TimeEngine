@@ -274,9 +274,7 @@ static AssetTypeDescriptor MakeMaterialParamCollectionAssetDescriptor()
         return true;
     };
     desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
-    {
-        MaterialParamCollection::CreateDefaultOnDisk(path);
-    };
+    { MaterialParamCollection::CreateDefaultOnDisk(path); };
     return desc;
 }
 

@@ -283,7 +283,8 @@ public:
         if (drawFrame)
         {
             renderer->DrawQuad(entityOrigin, TEVector2(3.10f, 2.20f), FrameColor);
-            renderer->DrawRectOutline(entityOrigin, TEVector2(3.10f, 2.20f), 0.03f, TEColor(0.28f, 0.34f, 0.46f, 0.90f));
+            renderer->DrawRectOutline(entityOrigin, TEVector2(3.10f, 2.20f), 0.03f,
+                                      TEColor(0.28f, 0.34f, 0.46f, 0.90f));
         }
 
         if (!em)
@@ -370,15 +371,15 @@ public:
 
                 const float streakMul = Max(0.01f, cfg.StreakLength);
                 const bool hasTrailHistory = (pool.GetTrailMaxPoints() > 0);
-                TERef<Texture> ribbonTex =
-                    (renderMode == EParticleRenderMode::Ribbon && !cfg.TexturePath.IsEmpty())
-                        ? ParticleFXSystem::ResolveTexture(cfg.TexturePath, sourceDir)
-                        : nullptr;
+                TERef<Texture> ribbonTex = (renderMode == EParticleRenderMode::Ribbon && !cfg.TexturePath.IsEmpty())
+                                               ? ParticleFXSystem::ResolveTexture(cfg.TexturePath, sourceDir)
+                                               : nullptr;
                 if (renderMode == EParticleRenderMode::Ribbon)
                 {
                     if (hasTrailHistory)
                     {
-                        // Smooth camera-facing width-tapered, alpha-faded quad strip (optional scrolling ribbon texture)
+                        // Smooth camera-facing width-tapered, alpha-faded quad strip (optional scrolling ribbon
+                        // texture)
                         const float uvPan = cfg.UVPanSpeed.x * emitter.GetElapsedTime();
                         for (uint32 i = 0; i < count; ++i)
                         {
@@ -414,7 +415,8 @@ public:
                                 else
                                     dir = trailPts[k - 1] - trailPts[k + 1];
                                 float len = dir.Length();
-                                normals[k] = (len > 1e-5f) ? TEVector2(-dir.y / len, dir.x / len) : TEVector2(0.0f, 1.0f);
+                                normals[k] =
+                                    (len > 1e-5f) ? TEVector2(-dir.y / len, dir.x / len) : TEVector2(0.0f, 1.0f);
                             }
 
                             for (uint8 k = 0; k + 1 < valid; ++k)
@@ -436,9 +438,9 @@ public:
                                 const TEVector2 p3 = trailPts[k + 1] - normals[k + 1] * w1;
 
                                 renderer->DrawTexturedQuadCorners(
-                                    p0, p1, p2, p3, c0, c0, c1, c1,
-                                    TEVector2(t0 + uvPan, 0.0f), TEVector2(t0 + uvPan, 1.0f),
-                                    TEVector2(t1 + uvPan, 1.0f), TEVector2(t1 + uvPan, 0.0f), ribbonTex);
+                                    p0, p1, p2, p3, c0, c0, c1, c1, TEVector2(t0 + uvPan, 0.0f),
+                                    TEVector2(t0 + uvPan, 1.0f), TEVector2(t1 + uvPan, 1.0f),
+                                    TEVector2(t1 + uvPan, 0.0f), ribbonTex);
                             }
                         }
                     }
@@ -509,9 +511,9 @@ public:
                     CircleInstanceData2D body;
                     body.Position = pos;
                     body.Radius = baseRad;
-                    body.Color = TEVector4(r * rgbMul * (isAdditive ? 0.35f : 1.0f),
-                                           g * rgbMul * (isAdditive ? 0.35f : 1.0f),
-                                           b * rgbMul * (isAdditive ? 0.35f : 1.0f), a * 0.82f);
+                    body.Color =
+                        TEVector4(r * rgbMul * (isAdditive ? 0.35f : 1.0f), g * rgbMul * (isAdditive ? 0.35f : 1.0f),
+                                  b * rgbMul * (isAdditive ? 0.35f : 1.0f), a * 0.82f);
                     body.EntityID = -1;
                     instances.Add(body);
 

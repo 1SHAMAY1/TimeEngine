@@ -95,10 +95,12 @@ void RichTextPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, co
 
     dl.AddLine(aTop, aLeft, TEColor::FromRGBA8(227, 132, 9, 255), 3.5f);
     dl.AddLine(aTop, aRight, TEColor::FromRGBA8(255, 185, 116, 255), 3.5f);
-    dl.AddLine(TEVector2(min.x + 17.0f, c.y + 4.0f), TEVector2(max.x - 17.0f, c.y + 4.0f), TEColor::FromRGBA8(255, 255, 255, 255), 2.5f);
+    dl.AddLine(TEVector2(min.x + 17.0f, c.y + 4.0f), TEVector2(max.x - 17.0f, c.y + 4.0f),
+               TEColor::FromRGBA8(255, 255, 255, 255), 2.5f);
 
     // Baseline underline
-    dl.AddLine(TEVector2(min.x + 9.0f, max.y - 8.0f), TEVector2(max.x - 9.0f, max.y - 8.0f), TEColor::FromRGBA8(201, 206, 0, 255), 2.0f);
+    dl.AddLine(TEVector2(min.x + 9.0f, max.y - 8.0f), TEVector2(max.x - 9.0f, max.y - 8.0f),
+               TEColor::FromRGBA8(201, 206, 0, 255), 2.0f);
 
     // Formatting color swatch dots
     dl.AddCircleFilled(TEVector2(min.x + 36.0f, min.y + 12.0f), 2.5f, TEColor::FromRGBA8(87, 71, 255, 255));

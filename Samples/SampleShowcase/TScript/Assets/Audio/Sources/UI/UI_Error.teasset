@@ -1,7 +1,7 @@
 // AssetType: AudioClip
 ---BeginTScript---
 sound_cue "UI_Error" {
-    clip = "E:/TimeEngine/Resources/Templates/SampleShowcase/TScript/Assets/Audio/Sources/UI/UI_Error.wav"
+    clip = "UI_Error.wav"
     volume = 1.00
     pitch = 1.00
     loop = false

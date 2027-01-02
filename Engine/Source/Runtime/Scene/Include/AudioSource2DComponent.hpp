@@ -70,4 +70,3 @@ private:
     bool m_WasPlaying = false;
     bool m_PlayOnStartFired = false;
 };
-

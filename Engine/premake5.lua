@@ -306,25 +306,26 @@ project "Engine"
     filter {}
 
     -- TEHT reflection codegen + Master rule checker run before Engine compiles
+    -- When invoked from a build script that already ran check-rules, TE_RULES_CHECKED=1 skips the duplicate pass.
     filter { "system:windows", "action:vs*" }
         prebuildcommands {
             '"' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Bin\\' .. outputdir .. '\\TEHT\\TEHT.exe" --root "' .. wksRoot:gsub("/", "\\") .. '" --module Engine --include-root "' .. wksRoot:gsub("/", "\\") .. '\\Engine\\Source" --scan "' .. wksRoot:gsub("/", "\\") .. '\\Engine\\Source\\Runtime" --scan "' .. wksRoot:gsub("/", "\\") .. '\\Engine\\Source\\Framework" --out-dir "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Generated\\Reflection" --cache "' .. wksRoot:gsub("/", "\\") .. '\\Artifacts\\Intermediate\\TEHT\\Engine.teht_cache"',
-            '"' .. wksRoot:gsub("/", "\\") .. '\\ThirdParty\\Premake\\Windows\\premake5.exe" --file="' .. wksRoot:gsub("/", "\\") .. '\\Premake5.lua" check-rules'
+            'if not defined TE_RULES_CHECKED "' .. wksRoot:gsub("/", "\\") .. '\\ThirdParty\\Premake\\Windows\\premake5.exe" --file="' .. wksRoot:gsub("/", "\\") .. '\\Premake5.lua" --changed-only check-rules'
         }
     filter { "system:windows", "action:gmake*" }
         prebuildcommands {
             '"' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/TEHT/TEHT.exe" --root "' .. wksRoot .. '" --module Engine --include-root "' .. wksRoot .. '/Engine/Source" --scan "' .. wksRoot .. '/Engine/Source/Runtime" --scan "' .. wksRoot .. '/Engine/Source/Framework" --out-dir "' .. wksRoot .. '/Artifacts/Generated/Reflection" --cache "' .. wksRoot .. '/Artifacts/Intermediate/TEHT/Engine.teht_cache"',
-            '"' .. wksRoot .. '/ThirdParty/Premake/Windows/premake5.exe" --file="' .. wksRoot .. '/Premake5.lua" check-rules'
+            'if not defined TE_RULES_CHECKED "' .. wksRoot .. '/ThirdParty/Premake/Windows/premake5.exe" --file="' .. wksRoot .. '/Premake5.lua" --changed-only check-rules'
         }
     filter { "system:linux" }
         prebuildcommands {
             '"' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/TEHT/TEHT" --root "' .. wksRoot .. '" --module Engine --include-root "' .. wksRoot .. '/Engine/Source" --scan "' .. wksRoot .. '/Engine/Source/Runtime" --scan "' .. wksRoot .. '/Engine/Source/Framework" --out-dir "' .. wksRoot .. '/Artifacts/Generated/Reflection" --cache "' .. wksRoot .. '/Artifacts/Intermediate/TEHT/Engine.teht_cache"',
-            '"' .. wksRoot .. '/ThirdParty/Premake/Linux/premake5" --file="' .. wksRoot .. '/Premake5.lua" check-rules'
+            'if [ -z "$TE_RULES_CHECKED" ]; then "' .. wksRoot .. '/ThirdParty/Premake/Linux/premake5" --file="' .. wksRoot .. '/Premake5.lua" --changed-only check-rules; fi'
         }
     filter { "system:macosx" }
         prebuildcommands {
             '"' .. wksRoot .. '/Artifacts/Bin/' .. outputdir .. '/TEHT/TEHT" --root "' .. wksRoot .. '" --module Engine --include-root "' .. wksRoot .. '/Engine/Source" --scan "' .. wksRoot .. '/Engine/Source/Runtime" --scan "' .. wksRoot .. '/Engine/Source/Framework" --out-dir "' .. wksRoot .. '/Artifacts/Generated/Reflection" --cache "' .. wksRoot .. '/Artifacts/Intermediate/TEHT/Engine.teht_cache"',
-            '"' .. wksRoot .. '/ThirdParty/Premake/Mac/premake5" --file="' .. wksRoot .. '/Premake5.lua" check-rules'
+            'if [ -z "$TE_RULES_CHECKED" ]; then "' .. wksRoot .. '/ThirdParty/Premake/Mac/premake5" --file="' .. wksRoot .. '/Premake5.lua" --changed-only check-rules; fi'
         }
     filter {}
 

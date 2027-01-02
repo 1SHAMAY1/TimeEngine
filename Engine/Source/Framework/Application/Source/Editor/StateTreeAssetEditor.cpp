@@ -63,8 +63,9 @@ static void ValidateStateTree(StateTreeTabState &st, const StateTreeGraph &graph
             StateTreeAppendLog(st, 2, TEString::Format("Transition #%zu references missing state ID.", i + 1));
     }
     if (st.Logs.IsEmpty())
-        StateTreeAppendLog(st, 0, TEString::Format("Valid - %zu state(s), %zu transition(s).",
-                                                   graph.States.Num(), graph.Transitions.Num()));
+        StateTreeAppendLog(
+            st, 0,
+            TEString::Format("Valid - %zu state(s), %zu transition(s).", graph.States.Num(), graph.Transitions.Num()));
 }
 
 static void DrawStateTreeRecursive(StateTreeGraph &graph, uint64_t parentId, int32 depth, StateTreeTabState &st)
@@ -210,8 +211,8 @@ static void DrawStateTreeEditor(AssetEditorTabComponent &tab)
         }
 
         TimeGUI::Separator();
-        TimeGUI::TextMuted(TEString::Format("States: %zu | Transitions: %zu", graph.States.Num(),
-                                            graph.Transitions.Num()));
+        TimeGUI::TextMuted(
+            TEString::Format("States: %zu | Transitions: %zu", graph.States.Num(), graph.Transitions.Num()));
         if (EditorUtils::PrimaryIconButton("Validate Tree##STValidate", "UI/CompileIcon", TEVector2(-1.0f, 24.0f)))
             ValidateStateTree(st, graph);
     }
@@ -305,8 +306,8 @@ static void DrawStateTreeEditor(AssetEditorTabComponent &tab)
                                UIDimension::Px(Max(80.0f, TimeGUI::GetRemainingRowWidth() - 68.0f)));
                 if (EditorUtils::SuccessIconButton("Add##STAddTask", "UI/AddIcon", TEVector2(62.0f, 24.0f)))
                 {
-                    sel->AddTickTask(StateTreeNodeRegistry::CreateTaskInstance(
-                        taskTypes[static_cast<size_t>(st.NewTaskTypeIdx)]));
+                    sel->AddTickTask(
+                        StateTreeNodeRegistry::CreateTaskInstance(taskTypes[static_cast<size_t>(st.NewTaskTypeIdx)]));
                     dirty = true;
                 }
                 TimeGUI::EndRow();

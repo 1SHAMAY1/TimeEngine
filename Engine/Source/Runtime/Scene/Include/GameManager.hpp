@@ -36,4 +36,3 @@ public:
     GameManagerComponent() = default;
     ~GameManagerComponent() = default;
 };
-

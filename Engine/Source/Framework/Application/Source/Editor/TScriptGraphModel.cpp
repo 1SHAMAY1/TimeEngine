@@ -598,9 +598,8 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
         auto node = GraphNode::MakeFlowControl(EFlowControlKind::Switch);
         PlaceNode(ctx, *node, pathKey + ":switch", x, y);
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
-        GraphPin pVal =
-            g.AddPin(*node, "Value", InferExprType(n->expr, ctx), ENodePinKind::Data, ENodePinDir::Input,
-                     ExprToInlineString(n->expr), true);
+        GraphPin pVal = g.AddPin(*node, "Value", InferExprType(n->expr, ctx), ENodePinKind::Data, ENodePinDir::Input,
+                                 ExprToInlineString(n->expr), true);
         uint64 id = g.AddNode(node);
         LinkPrev(id, pExecIn.Id);
         WireDataExprIfComplex(ctx, n->expr, id, pVal.Id, x - 180.0f, y + 60.0f);
@@ -625,8 +624,7 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
                     caseExpr += ExprToInlineString(c.values[v]);
                 }
                 node->CaseValues.Add(caseExpr);
-                GraphPin pCase =
-                    g.AddPin(*node, "Case " + caseExpr, "exec", ENodePinKind::Exec, ENodePinDir::Output);
+                GraphPin pCase = g.AddPin(*node, "Case " + caseExpr, "exec", ENodePinKind::Exec, ENodePinDir::Output);
                 if (c.body)
                     BuildBlockChain(ctx, *c.body, pathKey + "/case" + TEString::FromInt(static_cast<int32>(i)), id,
                                     pCase.Id, x + 260.0f, branchY);
@@ -647,8 +645,8 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
         TEArray<GraphPin> brPins;
         for (size_t i = 0; i < n->branches.Num(); ++i)
-            brPins.Add(g.AddPin(*node, "Branch " + TEString::FromInt(static_cast<int32>(i)), "exec",
-                                ENodePinKind::Exec, ENodePinDir::Output));
+            brPins.Add(g.AddPin(*node, "Branch " + TEString::FromInt(static_cast<int32>(i)), "exec", ENodePinKind::Exec,
+                                ENodePinDir::Output));
         GraphPin pDone = g.AddPin(*node, "Completed", "exec", ENodePinKind::Exec, ENodePinDir::Output);
         uint64 id = g.AddNode(node);
         LinkPrev(id, pExecIn.Id);
@@ -780,8 +778,8 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
         GraphPin pExecIn = g.AddPin(*node, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Input);
         GraphPin pThen = g.AddPin(*node, "Then", "exec", ENodePinKind::Exec, ENodePinDir::Output);
         g.AddPin(*node, "Name", "string", ENodePinKind::Data, ENodePinDir::Input, n->name, true);
-        GraphPin pInit = g.AddPin(*node, "Init", n->type, ENodePinKind::Data, ENodePinDir::Input,
-                                  ExprToInlineString(n->init), true);
+        GraphPin pInit =
+            g.AddPin(*node, "Init", n->type, ENodePinKind::Data, ENodePinDir::Input, ExprToInlineString(n->init), true);
         uint64 id = g.AddNode(node);
         LinkPrev(id, pExecIn.Id);
         WireDataExprIfComplex(ctx, n->init, id, pInit.Id, x - 180.0f, y + 60.0f);
@@ -862,9 +860,9 @@ static uint64 BuildStmtNode(BuildCtx &ctx, const StmtNode &stmt, const TEString 
         TEArray<uint64> argPinIds;
         for (size_t i = 0; i < n->args.Num(); ++i)
         {
-            GraphPin ap = g.AddPin(*node, "arg" + TEString::FromInt(static_cast<int32>(i)),
-                                   InferExprType(n->args[i], ctx), ENodePinKind::Data, ENodePinDir::Input,
-                                   ExprToInlineString(n->args[i]), true);
+            GraphPin ap =
+                g.AddPin(*node, "arg" + TEString::FromInt(static_cast<int32>(i)), InferExprType(n->args[i], ctx),
+                         ENodePinKind::Data, ENodePinDir::Input, ExprToInlineString(n->args[i]), true);
             argPinIds.Add(ap.Id);
         }
         uint64 id = g.AddNode(node);

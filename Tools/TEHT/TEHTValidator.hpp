@@ -119,11 +119,11 @@ inline KnownCppScalarKind ClassifyKnownCppScalarType(const std::string &rawType)
     if (t == "bool")
         return KnownCppScalarKind::Bool;
 
-    if (t == "int" || t == "signed" || t == "signed int" || t == "short" || t == "short int" ||
-        t == "signed short" || t == "signed short int" || t == "long" || t == "long int" || t == "signed long" ||
-        t == "long long" || t == "long long int" || t == "signed long long" || t == "signed char" || t == "int8" ||
-        t == "int16" || t == "int32" || t == "int64" || t == "int8_t" || t == "int16_t" || t == "int32_t" ||
-        t == "int64_t" || t == "intptr_t" || t == "ptrdiff_t")
+    if (t == "int" || t == "signed" || t == "signed int" || t == "short" || t == "short int" || t == "signed short" ||
+        t == "signed short int" || t == "long" || t == "long int" || t == "signed long" || t == "long long" ||
+        t == "long long int" || t == "signed long long" || t == "signed char" || t == "int8" || t == "int16" ||
+        t == "int32" || t == "int64" || t == "int8_t" || t == "int16_t" || t == "int32_t" || t == "int64_t" ||
+        t == "intptr_t" || t == "ptrdiff_t")
         return KnownCppScalarKind::SignedInt;
 
     if (t == "unsigned" || t == "unsigned int" || t == "unsigned short" || t == "unsigned short int" ||
@@ -173,8 +173,7 @@ inline void ParseAndValidatePropertyArgs(const std::vector<std::string> &args, R
     if (args.size() >= 4 && args[0].find('=') == std::string::npos && args[1].find('=') == std::string::npos &&
         TrimStr(args[2]).size() >= 2 && TrimStr(args[2]).front() == '"')
     {
-        AddError(diags, file, line,
-                 "TE_PROPERTY takes named specifiers only; declare the member on the next line");
+        AddError(diags, file, line, "TE_PROPERTY takes named specifiers only; declare the member on the next line");
         return;
     }
 
@@ -237,12 +236,13 @@ inline void ParseAndValidatePropertyArgs(const std::vector<std::string> &args, R
             if (eq != std::string::npos)
                 AddError(diags, file, line, "'" + key + "' does not accept a value");
             else if (seenMask & kEditability)
-                AddError(diags, file, line, "conflicting or duplicate Editability specifier (EditAnywhere vs ReadOnly)");
+                AddError(diags, file, line,
+                         "conflicting or duplicate Editability specifier (EditAnywhere vs ReadOnly)");
             else
             {
                 seenMask |= kEditability;
-                prop.Editability = (key == "ReadOnly") ? PropertyEditability::ReadOnly
-                                                       : PropertyEditability::EditAnywhere;
+                prop.Editability =
+                    (key == "ReadOnly") ? PropertyEditability::ReadOnly : PropertyEditability::EditAnywhere;
             }
         }
         else if (key == "EditCondition")
@@ -447,7 +447,8 @@ inline void ParseAndValidatePropertyArgs(const std::vector<std::string> &args, R
             }
             else
             {
-                AddError(diags, file, line, "unknown Thumb shape '" + val + "' (expected Pill, Circle, Rect, or Image)");
+                AddError(diags, file, line,
+                         "unknown Thumb shape '" + val + "' (expected Pill, Circle, Rect, or Image)");
             }
         }
         else if (key == "Checkbox")
@@ -500,8 +501,8 @@ inline void ValidatePropertyFinal(ReflectedProperty &prop, const std::string &fi
                  "Reliable/Unreliable requires Replicated/OnRep and cannot be combined with ServerOnly");
 
     // UI Metadata (ClampMin / ClampMax / Slider / Thumb / Checkbox) validation
-    const bool hasNumericUI = prop.HasClampMin || prop.HasClampMax || prop.SliderType != PropertySliderType::None ||
-                              prop.HasExplicitThumb;
+    const bool hasNumericUI =
+        prop.HasClampMin || prop.HasClampMax || prop.SliderType != PropertySliderType::None || prop.HasExplicitThumb;
     const bool hasCheckbox = (prop.BoolStyle == PropertyBoolStyle::Checkbox);
 
     if (hasCheckbox && hasNumericUI)
@@ -743,8 +744,7 @@ inline void ValidateFunctionFinal(ReflectedFunction &fn, const std::string &file
         if (fn.IsPure)
             AddError(diags, file, line, "Pure function '" + fn.Name + "' cannot be an RPC (Server/Client/Multicast)");
         if (fn.IsMultiOut || fn.IsAsync)
-            AddError(diags, file, line,
-                     "MultiOut and Async cannot be combined with RPCs (Server/Client/Multicast)");
+            AddError(diags, file, line, "MultiOut and Async cannot be combined with RPCs (Server/Client/Multicast)");
     }
     else if (fn.ExplicitReliability)
     {

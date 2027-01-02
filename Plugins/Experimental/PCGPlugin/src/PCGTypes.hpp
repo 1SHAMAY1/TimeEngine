@@ -25,10 +25,7 @@ struct PCGTextureMask
     int32 Height = 0;
     TEArray<float32> AlphaValues; // Normalized [0.0 .. 1.0] alpha/density mask
 
-    bool IsValid() const
-    {
-        return Width > 0 && Height > 0 && AlphaValues.Size() == TECast<size_t>(Width * Height);
-    }
+    bool IsValid() const { return Width > 0 && Height > 0 && AlphaValues.Size() == TECast<size_t>(Width * Height); }
 
     float32 SampleBilinear(float32 u, float32 v) const
     {

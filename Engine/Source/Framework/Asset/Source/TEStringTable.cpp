@@ -288,9 +288,7 @@ static AssetTypeDescriptor MakeStringTableAssetDescriptor()
         return true;
     };
     desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
-    {
-        TEStringTable::CreateDefaultOnDisk(path);
-    };
+    { TEStringTable::CreateDefaultOnDisk(path); };
     return desc;
 }
 

@@ -33,10 +33,8 @@ public:
     const TEArray<TEVector2> &GetPoints() const { return m_Points; }
     size_t GetPointCount() const { return m_Points.Num(); }
 
-    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                  const TERef<class Material> &material) const;
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const;
 
 private:
     TEArray<TEVector2> m_Points;
 };
-

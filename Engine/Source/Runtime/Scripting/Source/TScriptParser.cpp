@@ -172,7 +172,8 @@ TScriptProgram TScriptParser::ParseProgram()
                 TEMemberModifiers mods(TEAccessLevel::Public, isStatic);
                 TEString err;
                 if (explicitRel && !spec.Net.HasCallWire())
-                    SetError("syntax error: Reliable/Unreliable requires an RPC Call Wire (Server, Client, or Multicast)");
+                    SetError(
+                        "syntax error: Reliable/Unreliable requires an RPC Call Wire (Server, Client, or Multicast)");
                 else if (!TEValidateFunctionSpec(spec, mods, &err))
                     SetError("syntax error: " + err);
                 program.topLevel.push_back(fn);
@@ -215,8 +216,7 @@ TScriptProgram TScriptParser::ParseProgram()
                 }
             }
         }
-        else if (Check(TScriptTokenType::Identifier) &&
-                 (Peek().lexeme == "private" || Peek().lexeme == "protected") &&
+        else if (Check(TScriptTokenType::Identifier) && (Peek().lexeme == "private" || Peek().lexeme == "protected") &&
                  m_Current + 1 < m_Tokens.size() && m_Tokens[m_Current + 1].type == TScriptTokenType::Colon)
         {
             SetError("Access modifiers 'private:' and 'protected:' are not allowed in True-ECS TScript",
@@ -617,7 +617,8 @@ StmtNode TScriptParser::ParseMemberDecl()
     {
         if (hasFuncAttr)
         {
-            SetError("syntax error: #[...] attribute is only valid on functions; configure variable metadata in the Variable Container");
+            SetError("syntax error: #[...] attribute is only valid on functions; configure variable metadata in the "
+                     "Variable Container");
             return nullptr;
         }
         StmtNode propStmt = ParsePropertyDecl();

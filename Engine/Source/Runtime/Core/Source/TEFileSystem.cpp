@@ -201,9 +201,20 @@ TEString TEFileSystem::ReadAllText(const TEString &path)
 
     std::string contents;
     stream.seekg(0, std::ios::end);
-    contents.resize(static_cast<size_t>(stream.tellg()));
+    const std::streampos endPos = stream.tellg();
     stream.seekg(0, std::ios::beg);
-    stream.read(&contents[0], contents.size());
+    if (endPos > 0)
+    {
+        contents.resize(static_cast<size_t>(endPos));
+        stream.read(&contents[0], static_cast<std::streamsize>(contents.size()));
+        contents.resize(static_cast<size_t>(stream.gcount()));
+    }
+    else
+    {
+        // Fallback for virtual/non-seekable files (e.g., Linux /proc/*) where tellg() returns 0 or -1.
+        stream.clear();
+        contents.assign((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+    }
     stream.close();
 
     return TEString(contents);

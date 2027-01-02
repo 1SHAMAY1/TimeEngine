@@ -1,5 +1,5 @@
 PlayerControllerAsset: NewPlayerController
-MappingContextPath: E:\TimeEngine\Resources\Templates\SampleShowcase/Assets/NewInputMappingContext.teasset
+MappingContextPath: NewInputMappingContext.teasset
 EnableLookAtCursor: false
 Deadzone: 0.15
 ---BeginTScript---

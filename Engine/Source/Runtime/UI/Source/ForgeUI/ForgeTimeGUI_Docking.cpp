@@ -123,8 +123,8 @@ static bool BeginWindowInternal(const TEString &title, float *posX, float *posY,
     forge::ForgeWindowFlags fFlags = ForgeToWindowFlags(flags) | forge::GetDockWindowFlags(dockKey.c_str());
     if (s.PinnedMainViewportWindows.Contains(dockKey))
     {
-        fFlags |= forge::ForgeWindowFlags::NoClose | forge::ForgeWindowFlags::NoCollapse |
-                  forge::ForgeWindowFlags::NoResize;
+        fFlags |=
+            forge::ForgeWindowFlags::NoClose | forge::ForgeWindowFlags::NoCollapse | forge::ForgeWindowFlags::NoResize;
     }
     if (dockNode != 0)
     {
@@ -184,8 +184,9 @@ static bool BeginWindowInternal(const TEString &title, float *posX, float *posY,
                                   ? 0.0f
                                   : winTheme.windowHeaderHeight;
         frame.ContentBottomY = (posY && height) ? (*posY + *height - bottomMargin) : ctx->RootHeight();
-        const float bodyViewportH =
-            (height && *height > (headerH + bottomMargin + 16.0f)) ? (*height - headerH - bottomMargin) : ctx->RootHeight();
+        const float bodyViewportH = (height && *height > (headerH + bottomMargin + 16.0f))
+                                        ? (*height - headerH - bottomMargin)
+                                        : ctx->RootHeight();
         s.WindowFrameStack.Add(frame);
         s.ClipBottomStack.Add(frame.ContentBottomY);
         s.ViewportHeightStack.Add(bodyViewportH);
@@ -258,8 +259,8 @@ bool ForgeTimeGUIBackend::BeginWindow(const TEString &title, const WindowConfig 
         if (!modalBlocking && ctx->IsInputAllowedForCurrentWindow() && rect.Contains(mp))
             s.HoveredWindowIdsThisFrame.Add(borderlessId);
 
-        ctx->GetDrawList().AddRect(forge::ForgeVec2(rect.X, rect.Y),
-                                   forge::ForgeVec2(rect.X + rect.W, rect.Y + rect.H), theme.background.ToRGBA8());
+        ctx->GetDrawList().AddRect(forge::ForgeVec2(rect.X, rect.Y), forge::ForgeVec2(rect.X + rect.W, rect.Y + rect.H),
+                                   theme.background.ToRGBA8());
         ctx->GetDrawList().PushClipRect(forge::ForgeVec4(rect.X, rect.Y, rect.X + rect.W, rect.Y + rect.H));
         forge::PushContainerLayout(rect.X, rect.Y, rect.W, 0.0f, false);
 
@@ -1279,8 +1280,7 @@ UIDockZone ForgeTimeGUIBackend::HitTestDockCompass(uint32_t nodeId, const TEVect
 
 UIDockZone ForgeTimeGUIBackend::HitTestDockDropZone(uint32_t nodeId, const TEVector2 &pos)
 {
-    return ForgeFromDockZone(
-        forge::HitTestDockDropZone(nodeId, ForgeToVec2(pos), ForgeUIContextAccess::GetContext()));
+    return ForgeFromDockZone(forge::HitTestDockDropZone(nodeId, ForgeToVec2(pos), ForgeUIContextAccess::GetContext()));
 }
 
 void ForgeTimeGUIBackend::SetDockWindowFlags(const TEString &windowName, UIWindowFlags flags)

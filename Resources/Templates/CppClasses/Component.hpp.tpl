@@ -1,16 +1,17 @@
 #pragma once
 
 #include "PreRequisites.h"
-#include "Scene/TComponent.hpp"
+#include "ComponentRegistry.hpp"
 
 TE_CLASS(Component)
-class {{CLASS_NAME}} : public {{PARENT_CLASS}}
+class {{CLASS_NAME}}
 {
 public:
-    {{CLASS_NAME}}() = default;
-    ~{{CLASS_NAME}}() override = default;
+    GENERATED_BODY({{CLASS_NAME}})
 
-    void OnAttach();
-    void OnDetach();
-    void OnUpdate(float dt);
+    {{CLASS_NAME}}() = default;
+    ~{{CLASS_NAME}}() = default;
+
+    void OnAttach(EntityManager *em, EntityID ownerID);
+    void OnDetach(EntityManager *em, EntityID ownerID);
 };

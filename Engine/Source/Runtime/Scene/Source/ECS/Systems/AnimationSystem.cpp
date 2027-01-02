@@ -60,4 +60,4 @@ struct AnimationSystemAutoReg
     }
 };
 static AnimationSystemAutoReg s_AnimationSystemAutoReg;
-}
+} // namespace

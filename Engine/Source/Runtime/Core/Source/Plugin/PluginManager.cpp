@@ -267,21 +267,38 @@ static TEString ResolvePluginLibraryPath(const PluginInfo &info, const TEString 
     }
 
     TEString exeDir = PlatformUtils::GetExecutablePath().GetParentPath();
+    TEString appDir = PlatformUtils::GetApplicationDirectory();
 
-    // 2. Executable plugins directory (e.g. Bin/.../TimeEditor/Plugins/<Name>/<Name>.dll)
-    if (!exeDir.IsEmpty())
+    // 2. Executable / application plugins directory (e.g. Bin/.../TimeEditor/Plugins/<Name>/<Name>.dll)
+    auto tryDir = [&](const TEString &dir) -> TEString
     {
-        TEString exePluginCand = exeDir / "Plugins" / info.Name / libName;
-        if (TEFileSystem::Exists(exePluginCand))
-            return exePluginCand;
+        if (dir.IsEmpty())
+            return "";
 
-        TEString exePluginFlatCand = exeDir / "Plugins" / libName;
-        if (TEFileSystem::Exists(exePluginFlatCand))
-            return exePluginFlatCand;
+        TEString pluginCand = dir / "Plugins" / info.Name / libName;
+        if (TEFileSystem::Exists(pluginCand))
+            return pluginCand;
 
-        TEString exeCand = exeDir / libName;
-        if (TEFileSystem::Exists(exeCand))
-            return exeCand;
+        TEString pluginFlatCand = dir / "Plugins" / libName;
+        if (TEFileSystem::Exists(pluginFlatCand))
+            return pluginFlatCand;
+
+        TEString directCand = dir / libName;
+        if (TEFileSystem::Exists(directCand))
+            return directCand;
+
+        return "";
+    };
+
+    TEString found = tryDir(exeDir);
+    if (!found.IsEmpty())
+        return found;
+
+    if (!appDir.IsEmpty() && appDir != exeDir)
+    {
+        found = tryDir(appDir);
+        if (!found.IsEmpty())
+            return found;
     }
 
     TEString cwd = TEFileSystem::GetCurrentWorkingDirectory();
@@ -329,15 +346,9 @@ size_t PluginManager::s_NextLoadIndex = 0;
 bool PluginManager::s_FullyLoaded = false;
 bool PluginManager::s_PendingRestart = false;
 
-const TEArray<PluginInfo> &PluginManager::GetLoadedPlugins()
-{
-    return s_LoadedPlugins;
-}
+const TEArray<PluginInfo> &PluginManager::GetLoadedPlugins() { return s_LoadedPlugins; }
 
-const TEArray<PluginInfo> &PluginManager::GetDiscoveredPlugins()
-{
-    return s_DiscoveredPlugins;
-}
+const TEArray<PluginInfo> &PluginManager::GetDiscoveredPlugins() { return s_DiscoveredPlugins; }
 
 static TEArray<TEString> s_CustomSearchDirectories;
 
@@ -637,10 +648,22 @@ void PluginManager::Shutdown()
         }
     }
 
-    // Step 2: Destroy all IPlugin shared pointers while ALL DLLs remain mapped in memory
+    // Step 2: Destroy all IPlugin shared pointers (both host and plugin singleton) while ALL DLLs remain mapped in
+    // memory
     for (auto &inst : s_LoadedPluginInstances)
     {
         inst.Instance.reset();
+        if (inst.Module)
+        {
+            if (auto getInstanceFn =
+                    reinterpret_cast<TE_PluginGetInstanceFn>(GetDynamicLibSymbol(inst.Module, "TE_PluginGetInstance")))
+            {
+                if (auto *instanceSlot = reinterpret_cast<TERef<IPlugin> *>(getInstanceFn()))
+                {
+                    instanceSlot->reset();
+                }
+            }
+        }
     }
     s_LoadedPlugins.Clear();
     s_DiscoveredPlugins.Clear();
@@ -1098,8 +1121,8 @@ void PluginManager::UnloadPlugin(const TEString &name)
             {
                 using UnregisterFn = void (*)();
                 TEString unregSym = TEString("TEHT_UnregisterModule_") + name;
-                auto unregFn =
-                    reinterpret_cast<UnregisterFn>(GetDynamicLibSymbol(s_LoadedPluginInstances[i].Module, unregSym.c_str()));
+                auto unregFn = reinterpret_cast<UnregisterFn>(
+                    GetDynamicLibSymbol(s_LoadedPluginInstances[i].Module, unregSym.c_str()));
                 if (unregFn)
                     unregFn();
 

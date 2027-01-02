@@ -381,6 +381,120 @@ private:
     bool m_Running = false;
 };
 
+class PhysicsThread
+{
+public:
+    PhysicsThread() : m_Running(true) { m_Thread = TEThread(&PhysicsThread::ThreadLoop, this); }
+
+    ~PhysicsThread() { Shutdown(); }
+
+    void Shutdown()
+    {
+        if (m_Running)
+        {
+            {
+                TELockGuard<TEMutex> lock(m_Mutex);
+                m_Running = false;
+            }
+            m_WorkCV.notify_all();
+            m_DoneCV.notify_all();
+            if (m_Thread.joinable())
+                m_Thread.join();
+        }
+    }
+
+    bool IsRunning() const { return m_Running; }
+
+    void SubmitTask(const TEAction &task)
+    {
+        if (!task)
+            return;
+        {
+            TELockGuard<TEMutex> lock(m_Mutex);
+            if (!m_Running)
+                return;
+            m_PendingTasks.Add(task);
+        }
+        m_WorkCV.notify_one();
+    }
+
+    void ExecuteBlocking(const TEAction &task)
+    {
+        if (!task)
+            return;
+
+        if (!m_Running || std::this_thread::get_id() == m_Thread.get_id())
+        {
+            task();
+            return;
+        }
+
+        bool done = false;
+        TEMutex doneMutex;
+        TEConditionVariable doneCV;
+
+        SubmitTask(
+            [&task, &done, &doneMutex, &doneCV]()
+            {
+                task();
+                {
+                    TELockGuard<TEMutex> lock(doneMutex);
+                    done = true;
+                }
+                doneCV.notify_one();
+            });
+
+        TEUniqueLock<TEMutex> lock(doneMutex);
+        doneCV.wait(lock, [&done, this]() { return done || !m_Running; });
+    }
+
+    void WaitIdle()
+    {
+        TEUniqueLock<TEMutex> lock(m_Mutex);
+        m_DoneCV.wait(lock, [this]() { return (m_PendingTasks.IsEmpty() && !m_Busy) || !m_Running; });
+    }
+
+private:
+    void ThreadLoop()
+    {
+        while (true)
+        {
+            TEArray<TEAction> tasks;
+            {
+                TEUniqueLock<TEMutex> lock(m_Mutex);
+                m_WorkCV.wait(lock, [this]() { return !m_PendingTasks.IsEmpty() || !m_Running; });
+
+                if (!m_Running && m_PendingTasks.IsEmpty())
+                    break;
+
+                tasks = TEMove(m_PendingTasks);
+                m_PendingTasks.Clear();
+                m_Busy = true;
+            }
+
+            for (size_t i = 0; i < tasks.Num(); ++i)
+            {
+                if (tasks[i])
+                    tasks[i]();
+            }
+
+            {
+                TELockGuard<TEMutex> lock(m_Mutex);
+                m_Busy = false;
+            }
+            m_DoneCV.notify_all();
+        }
+    }
+
+    TEThread m_Thread;
+    TEArray<TEAction> m_PendingTasks;
+    TEMutex m_Mutex;
+    TEConditionVariable m_WorkCV;
+    TEConditionVariable m_DoneCV;
+    bool m_Running = false;
+    bool m_Busy = false;
+};
+
 enum class TaskType
 {
     MAIN,
@@ -389,7 +503,8 @@ enum class TaskType
     AI,
     CALC,
     WIDGET,
-    AUDIO
+    AUDIO,
+    PHYSICS
 };
 
 class TaskSystem
@@ -422,6 +537,14 @@ public:
     static void ShutdownAudioThread();
     static void SubmitAudioTask(const TEAction &audioJob);
 
+    // Physics Thread
+    static void InitPhysicsThread();
+    static void ShutdownPhysicsThread();
+    static bool IsPhysicsThreadRunning();
+    static void SubmitPhysicsTask(const TEAction &physicsJob);
+    static void ExecuteOnPhysicsThreadBlocking(const TEAction &physicsJob);
+    static void WaitPhysicsIdle();
+
     // Worker Pool Teardown
     static void ShutdownAllPools();
 
@@ -431,6 +554,7 @@ private:
     inline static TEScope<RenderThread> s_RenderThread;
     inline static TEScope<WidgetThread> s_WidgetThread;
     inline static TEScope<AudioThread> s_AudioThread;
+    inline static TEScope<PhysicsThread> s_PhysicsThread;
 };
 
 #include "TaskSystem.inl"

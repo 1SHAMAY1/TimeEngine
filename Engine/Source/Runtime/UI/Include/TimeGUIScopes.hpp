@@ -5,8 +5,7 @@
 struct TE_API ScopedWindow
 {
     bool Open = false;
-    explicit ScopedWindow(const TEString &title, const WindowConfig &cfg = {})
-        : Open(TimeGUI::BeginWindow(title, cfg))
+    explicit ScopedWindow(const TEString &title, const WindowConfig &cfg = {}) : Open(TimeGUI::BeginWindow(title, cfg))
     {
     }
     ScopedWindow(const TEString &title, float *posX, float *posY, float *width, float *height, bool *open = nullptr)
@@ -26,10 +25,7 @@ struct TE_API ScopedWindow
 struct TE_API ScopedPanel
 {
     bool Open = false;
-    explicit ScopedPanel(const TEString &title, const PanelConfig &cfg = {})
-        : Open(TimeGUI::BeginPanel(title, cfg))
-    {
-    }
+    explicit ScopedPanel(const TEString &title, const PanelConfig &cfg = {}) : Open(TimeGUI::BeginPanel(title, cfg)) {}
     ScopedPanel(const TEString &title, UIDimension width, UIDimension height)
         : Open(TimeGUI::BeginPanel(title, width, height))
     {

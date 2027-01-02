@@ -353,8 +353,8 @@ static void SoundScoreOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabSta
             AudioEngine::SubmitPCMFramesForBus(sc.RenderedStereo.Data() + sc.PlaybackFrameCursor * 2, chunkFrames,
                                                sc.RenderedSampleRate, 2, "Music");
             sc.PlaybackFrameCursor += chunkFrames;
-            float32 elapsedSec = static_cast<float32>(sc.PlaybackFrameCursor) /
-                                 static_cast<float32>(Max(1u, sc.RenderedSampleRate));
+            float32 elapsedSec =
+                static_cast<float32>(sc.PlaybackFrameCursor) / static_cast<float32>(Max(1u, sc.RenderedSampleRate));
             sc.PlayheadBeat = elapsedSec * (sc.Score.Config.BPM / 60.0f);
         }
         if (sc.PlaybackFrameCursor >= totalFrames)
@@ -408,7 +408,8 @@ static AssetEditorDescriptorComponent BuildSoundSynthEditorDesc()
         if (TimeGUI::CollapsingHeader("Synth Parameters"))
             SoundSynthOnDrawInspector(tab, state);
     };
-    cfg.OnGetStatusMetricsFn = [](AssetEditorTabComponent &tab, DualViewTabState &) -> TEArray<TEPair<TEString, TEString>>
+    cfg.OnGetStatusMetricsFn = [](AssetEditorTabComponent &tab,
+                                  DualViewTabState &) -> TEArray<TEPair<TEString, TEString>>
     {
         TEArray<TEPair<TEString, TEString>> out;
         TEMap<TEString, TERef<SoundSynthTabState>> &map = GetSoundSynthTabs();

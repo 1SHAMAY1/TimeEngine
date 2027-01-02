@@ -184,9 +184,8 @@ public:
     static bool ReorderDockNodeTab(uint32_t nodeId, size_t fromIdx, size_t toIdx);
     static void DrawDockCompassForRect(const UIRect &bounds, UIDockZone activeZone, bool isTabHeader = false);
     static void RegisterFloatingWindow(const TEString &windowName, const UIRect &bounds);
-    static bool FindFloatingWindowDropTarget(const TEString &draggedName, const TEVector2 &pos,
-                                             TEString *outTargetName, UIDockZone *outZone,
-                                             UIRect *outTargetBounds = nullptr);
+    static bool FindFloatingWindowDropTarget(const TEString &draggedName, const TEVector2 &pos, TEString *outTargetName,
+                                             UIDockZone *outZone, UIRect *outTargetBounds = nullptr);
     static uint32_t DockWindowAt(const TEString &windowName, uint32_t targetNodeId, UIDockZone zone,
                                  float splitRatio = 0.5f);
     static uint32_t DockFloatingWindowOnto(const TEString &windowName, const TEString &targetFloatingName,
@@ -310,8 +309,7 @@ public:
     static bool Button(const TEString &label, const TEVector2 &size);
     static bool InvisibleButton(const TEString &id, const TEVector2 &size);
     static bool ImageButton(const TEString &id, UITextureID texture, const TEVector2 &size,
-                            const TEVector2 &uv0 = TEVector2(0.0f, 0.0f),
-                            const TEVector2 &uv1 = TEVector2(1.0f, 1.0f));
+                            const TEVector2 &uv0 = TEVector2(0.0f, 0.0f), const TEVector2 &uv1 = TEVector2(1.0f, 1.0f));
     static void Image(UITextureID texture, const TEVector2 &size, const TEVector2 &uv0 = TEVector2(0.0f, 0.0f),
                       const TEVector2 &uv1 = TEVector2(1.0f, 1.0f),
                       const TEColor &tint = TEColor(1.0f, 1.0f, 1.0f, 1.0f));
@@ -320,8 +318,7 @@ public:
     static bool ToggleSwitch(const TEString &label, bool *value, const TEVector2 &size = TEVector2(38.0f, 20.0f));
     static bool RadioButton(const TEString &label, bool active);
     static bool RadioButton(const TEString &label, int32_t *value, int32_t buttonValue);
-    static bool Selectable(const TEString &label, bool selected = false,
-                           const TEVector2 &size = TEVector2(0.0f, 0.0f));
+    static bool Selectable(const TEString &label, bool selected = false, const TEVector2 &size = TEVector2(0.0f, 0.0f));
     static bool Selectable(const TEString &label, bool *selected, const TEVector2 &size = TEVector2(0.0f, 0.0f));
 
     static bool SliderFloat(const TEString &label, float *value, const SliderConfig &cfg);

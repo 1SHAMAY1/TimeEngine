@@ -96,8 +96,8 @@ uint16_t TimeHUDScene::TriggerAnimColor(const TEString &id, const TEColor &start
     const forge::ForgeID fid = forge::HashString(id.c_str());
     const float s[4] = {startCol.r, startCol.g, startCol.b, startCol.a};
     const float t[4] = {targetCol.r, targetCol.g, targetCol.b, targetCol.a};
-    return m_Impl->AnimTable.Trigger(fid, s, t, startTime, durationOrRate,
-                                     static_cast<forge::ForgeGpuAnimCurve>(curve), forge::ForgeGpuAnimField::Color);
+    return m_Impl->AnimTable.Trigger(fid, s, t, startTime, durationOrRate, static_cast<forge::ForgeGpuAnimCurve>(curve),
+                                     forge::ForgeGpuAnimField::Color);
 }
 
 void TimeHUDScene::ClearAnim(const TEString &id) { m_Impl->AnimTable.ClearByID(forge::HashString(id.c_str())); }

@@ -15,7 +15,8 @@ struct AnimationClip
     bool PingPong = false;
 };
 
-TE_CLASS(Component, DisplayName = "Animated Sprite Component", Category = "2D Rendering", IconKey = "Assets/2D/SpriteSheetIcon")
+TE_CLASS(Component, DisplayName = "Animated Sprite Component", Category = "2D Rendering",
+         IconKey = "Assets/2D/SpriteSheetIcon")
 class TE_API AnimatedSpriteComponent
 {
 public:
@@ -43,8 +44,7 @@ public:
 
     void OnAttach();
     void Tick(float deltaTime);
-    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                  const TERef<class Material> &material) const;
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const;
 
     void Play(const TEString &clipName);
     void Pause();
@@ -65,4 +65,3 @@ private:
     bool m_IsPlaying = true;
     bool m_IsReversing = false;
 };
-

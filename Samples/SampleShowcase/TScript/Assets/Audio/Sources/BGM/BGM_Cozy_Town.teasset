@@ -1,7 +1,7 @@
 // AssetType: AudioClip
 ---BeginTScript---
 sound_cue "BGM_Cozy_Town" {
-    clip = "E:/TimeEngine/Resources/Templates/SampleShowcase/TScript/Assets/Audio/Sources/BGM/BGM_Cozy_Town.wav"
+    clip = "BGM_Cozy_Town.wav"
     volume = 1.00
     pitch = 1.00
     loop = false

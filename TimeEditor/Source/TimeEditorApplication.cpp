@@ -101,20 +101,23 @@ public:
                     if (Project::Load(startProject))
                     {
                         TE_CORE_INFO("Project loaded successfully. Queueing EditorLayer.");
-                        CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs, TECast<uint32>(ECLITargetApp::Editor));
+                        CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs,
+                                                              TECast<uint32>(ECLITargetApp::Editor));
                         QueueAddScreen(EditorLayer::BuildScreen(CreateRef<EditorLayer>(startScene)));
                     }
                     else
                     {
                         TE_CORE_ERROR("Failed to load project from args: {0}", startProject.c_str());
-                        CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs, TECast<uint32>(ECLITargetApp::Editor));
+                        CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs,
+                                                              TECast<uint32>(ECLITargetApp::Editor));
                         QueueRegisteredScreen("ProjectHubLayer");
                     }
 #else
                     if (Project::Load(startProject))
                     {
                         TE_CORE_INFO("Project loaded successfully in runtime mode.");
-                        CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs, TECast<uint32>(ECLITargetApp::Runtime));
+                        CLIRegistry::Get().InvokeFlagHandlers(s_EditorParsedArgs,
+                                                              TECast<uint32>(ECLITargetApp::Runtime));
                         QueueAddScreen(RuntimeLayer::BuildScreen(CreateRef<RuntimeLayer>(startScene)));
                     }
                     else
@@ -195,14 +198,18 @@ static void RegisterTimeEditorFlags()
     cli.RegisterFlag({"scene", "", "Open a specific Scene (.teasset)", "", ECLIFlagType::String, mask});
     cli.RegisterFlag({"headless", "", "Run without creating a window or swapchain", "false", ECLIFlagType::Bool, mask});
     cli.RegisterFlag({"nullrhi", "", "Disable rendering hardware interface", "false", ECLIFlagType::Bool, mask});
-    cli.RegisterFlag({"new-instance", "", "Bypass single-instance guard and open a new window", "false", ECLIFlagType::Bool, mask});
-    cli.RegisterFlag({"res", "", "Override initial window resolution (e.g. 1920x1080)", "", ECLIFlagType::String, mask});
-    cli.RegisterFlag({"fullscreen", "", "Override initial display mode to fullscreen", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag(
+        {"new-instance", "", "Bypass single-instance guard and open a new window", "false", ECLIFlagType::Bool, mask});
+    cli.RegisterFlag(
+        {"res", "", "Override initial window resolution (e.g. 1920x1080)", "", ECLIFlagType::String, mask});
+    cli.RegisterFlag(
+        {"fullscreen", "", "Override initial display mode to fullscreen", "false", ECLIFlagType::Bool, mask});
     cli.RegisterFlag({"windowed", "", "Override initial display mode to windowed", "false", ECLIFlagType::Bool, mask});
     cli.RegisterFlag({"no-splash", "", "Skip the startup logo/splash screen", "false", ECLIFlagType::Bool, mask});
     cli.RegisterFlag({"nosound", "", "Disable audio initialization", "false", ECLIFlagType::Bool, mask});
     cli.RegisterFlag({"log", "", "Write engine log to <path>", "", ECLIFlagType::String, mask});
-    cli.RegisterFlag({"log-level", "", "Set log level (trace, debug, info, warn, error)", "", ECLIFlagType::String, mask});
+    cli.RegisterFlag(
+        {"log-level", "", "Set log level (trace, debug, info, warn, error)", "", ECLIFlagType::String, mask});
     cli.RegisterFlag({"verbose", "", "Enable verbose logging", "false", ECLIFlagType::Bool, mask});
     cli.RegisterFlag({"crash-dir", "", "Override crash dump output directory", "", ECLIFlagType::String, mask});
     cli.RegisterFlag({"gpu-validation", "", "Enable GPU debug/validation layers", "false", ECLIFlagType::Bool, mask});
@@ -220,8 +227,8 @@ static void RegisterTimeEditorFlags()
     cli.RegisterFlag({"record", "", "Record frames to <path> via VideoRecorder", "", ECLIFlagType::String, mask});
     cli.RegisterFlag({"record-fps", "", "Target recording frame rate", "60", ECLIFlagType::Int, mask});
     cli.RegisterFlag({"record-region", "", "Recording region: full | viewport", "full", ECLIFlagType::String, mask});
-    cli.RegisterFlag({"record-backend", "", "Recording backend: auto | mp4 | images", "auto", ECLIFlagType::String,
-                      mask});
+    cli.RegisterFlag(
+        {"record-backend", "", "Recording backend: auto | mp4 | images", "auto", ECLIFlagType::String, mask});
     cli.RegisterFlag({"register", "", "Register .teproj file association and exit", "false", ECLIFlagType::Bool, mask});
     cli.RegisterFlag({"game", "", "Launch in standalone game mode", "false", ECLIFlagType::Bool, mask});
     cli.RegisterFlag({"server", "", "Launch in server mode", "false", ECLIFlagType::Bool, mask});
@@ -285,7 +292,8 @@ static EditorLaunchArgs ParseLaunchArgs(int argc, char **argv)
     args.logLevel = p.GetString("log-level");
     args.verbose = p.GetBool("verbose", false);
     args.crashDir = p.GetString("crash-dir");
-    args.gpuValidation = p.GetBool("gpu-validation", false) || p.GetBool("d3ddebug", false) || p.GetBool("vkvalidation", false);
+    args.gpuValidation =
+        p.GetBool("gpu-validation", false) || p.GetBool("d3ddebug", false) || p.GetBool("vkvalidation", false);
     if (p.HasFlag("vsync"))
         args.vsyncOverride = p.GetString("vsync").Trim();
     if (p.HasFlag("adapter"))
@@ -406,8 +414,7 @@ TEScope<Application> CreateApplication(int argc, char **argv)
 
     if (args.isNullRhi)
     {
-        TE_CORE_INFO(
-            "NullRHI mode (-nullrhi) enabled. Skipping window/swapchain creation and exiting cleanly.");
+        TE_CORE_INFO("NullRHI mode (-nullrhi) enabled. Skipping window/swapchain creation and exiting cleanly.");
         return nullptr;
     }
 
@@ -510,8 +517,7 @@ TEScope<Application> CreateApplication(int argc, char **argv)
 
     if (args.isNullRhi)
     {
-        TE_CORE_INFO(
-            "NullRHI mode (-nullrhi) enabled. Skipping window/swapchain creation and exiting cleanly.");
+        TE_CORE_INFO("NullRHI mode (-nullrhi) enabled. Skipping window/swapchain creation and exiting cleanly.");
         return nullptr;
     }
     if (isHeadless)
@@ -590,8 +596,8 @@ TEScope<Application> CreateApplication(int argc, char **argv)
                 if (!projDir.IsEmpty())
                     baseDir = projDir / "Saved" / "Recordings";
             }
-            args.recordPath = (recordBackend == EVideoBackend::ImageSequence) ? (baseDir / "Frames")
-                                                                              : (baseDir / "capture.mp4");
+            args.recordPath =
+                (recordBackend == EVideoBackend::ImageSequence) ? (baseDir / "Frames") : (baseDir / "capture.mp4");
         }
         app->SetRecordOutput(args.recordPath, args.recordFps, args.isHeadless, recordViewportOnly, recordBackend);
     }

@@ -120,8 +120,9 @@ void Renderer2D::EndFrame()
         {
             m_AmbientMaterial->SetUniform("u_SkyColor", TEVector4(m_AmbientSky.GetR(), m_AmbientSky.GetG(),
                                                                   m_AmbientSky.GetB(), m_AmbientSky.GetA()));
-            m_AmbientMaterial->SetUniform("u_HorizonColor", TEVector4(m_AmbientHorizon.GetR(), m_AmbientHorizon.GetG(),
-                                                                      m_AmbientHorizon.GetB(), m_AmbientHorizon.GetA()));
+            m_AmbientMaterial->SetUniform("u_HorizonColor",
+                                          TEVector4(m_AmbientHorizon.GetR(), m_AmbientHorizon.GetG(),
+                                                    m_AmbientHorizon.GetB(), m_AmbientHorizon.GetA()));
             m_AmbientMaterial->SetUniform("u_GroundColor", TEVector4(m_AmbientGround.GetR(), m_AmbientGround.GetG(),
                                                                      m_AmbientGround.GetB(), m_AmbientGround.GetA()));
             m_AmbientMaterial->SetUniform("u_Intensity", m_AmbientIntensity);

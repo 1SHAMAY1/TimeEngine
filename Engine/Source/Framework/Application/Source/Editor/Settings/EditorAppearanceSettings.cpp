@@ -5,9 +5,15 @@
 #include "TimeGUIToolkit.hpp"
 
 static int s_SelectedThemePreset = 0;
-static const TEArray<TEString> s_ThemePresets = {
-    "TimeEngine Dark (Default)", "Obsidian Indigo", "Monochrome Slate", "Deep Canvas Sky", "Carbon Coral", "Glass",
-    "Light",                     "Cyberpunk",       "Custom"};
+static const TEArray<TEString> s_ThemePresets = {"TimeEngine Dark (Default)",
+                                                 "Obsidian Indigo",
+                                                 "Monochrome Slate",
+                                                 "Deep Canvas Sky",
+                                                 "Carbon Coral",
+                                                 "Glass",
+                                                 "Light",
+                                                 "Cyberpunk",
+                                                 "Custom"};
 
 static bool s_LayoutDebugOverlay = false;
 static bool s_ConsoleAutoScroll = true;
@@ -19,15 +25,32 @@ static void ApplyAppearanceThemePreset(int presetIdx)
     s_SelectedThemePreset = presetIdx;
     switch (presetIdx)
     {
-    case 0: TimeGUI::SetTheme(UITheme::Dark()); break;
-    case 1: TimeGUI::SetTheme(UITheme::ObsidianIndigo()); break;
-    case 2: TimeGUI::SetTheme(UITheme::MonochromeSlate()); break;
-    case 3: TimeGUI::SetTheme(UITheme::DeepCanvasSky()); break;
-    case 4: TimeGUI::SetTheme(UITheme::CarbonCoral()); break;
-    case 5: TimeGUI::SetTheme(UITheme::Glass()); break;
-    case 6: TimeGUI::SetTheme(UITheme::Light()); break;
-    case 7: TimeGUI::SetTheme(UITheme::Cyberpunk()); break;
-    default: break;
+    case 0:
+        TimeGUI::SetTheme(UITheme::Dark());
+        break;
+    case 1:
+        TimeGUI::SetTheme(UITheme::ObsidianIndigo());
+        break;
+    case 2:
+        TimeGUI::SetTheme(UITheme::MonochromeSlate());
+        break;
+    case 3:
+        TimeGUI::SetTheme(UITheme::DeepCanvasSky());
+        break;
+    case 4:
+        TimeGUI::SetTheme(UITheme::CarbonCoral());
+        break;
+    case 5:
+        TimeGUI::SetTheme(UITheme::Glass());
+        break;
+    case 6:
+        TimeGUI::SetTheme(UITheme::Light());
+        break;
+    case 7:
+        TimeGUI::SetTheme(UITheme::Cyberpunk());
+        break;
+    default:
+        break;
     }
     TimeGUI::RequestRedraw();
 }

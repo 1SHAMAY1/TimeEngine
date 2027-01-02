@@ -277,8 +277,8 @@ TE_TEST_CASE(EditorCommandHistorySuite, CommandHistory_BatchAndReparentAndSnapsh
     em.GetComponent<TagComponent>(child)->Tag = "ChildRenamed";
     SceneSerializer::SerializeEntityToString(scene.get(), child, afterSnap);
 
-    history.PushExecuted(EditorUndoActions::MakeEntitySnapshot("Rename Child", scene, child.GetID(), beforeSnap,
-                                                               afterSnap));
+    history.PushExecuted(
+        EditorUndoActions::MakeEntitySnapshot("Rename Child", scene, child.GetID(), beforeSnap, afterSnap));
     TE_CHECK(history.Undo());
     TE_CHECK_EQ(em.GetComponent<TagComponent>(child)->Tag, "Child");
     TE_CHECK_EQ(em.GetComponent<TransformComponent>(child)->Parent, parentA.GetID());

@@ -156,9 +156,8 @@ void TerminalPanel::ExecuteTerminalCommand(const TEString &commandLine, TERef<Ed
                       " ms/frame)");
         if (editor && editor->GetActiveScene())
         {
-            m_History.Add(
-                TEString("Active Entities: ") +
-                TEString::FromInt((int)editor->GetActiveScene()->GetEntityManager().GetAliveCount()));
+            m_History.Add(TEString("Active Entities: ") +
+                          TEString::FromInt((int)editor->GetActiveScene()->GetEntityManager().GetAliveCount()));
         }
     }
     else if (lowerCmd == "scene")
@@ -166,9 +165,8 @@ void TerminalPanel::ExecuteTerminalCommand(const TEString &commandLine, TERef<Ed
         if (editor && editor->GetActiveScene())
         {
             m_History.Add("Active Scene: " + editor->GetActiveScene()->GetName());
-            m_History.Add(
-                "Total Entities: " +
-                TEString::FromInt((int)editor->GetActiveScene()->GetEntityManager().GetAliveCount()));
+            m_History.Add("Total Entities: " +
+                          TEString::FromInt((int)editor->GetActiveScene()->GetEntityManager().GetAliveCount()));
         }
         else
         {
@@ -339,7 +337,8 @@ void TerminalPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                             const TEColor c = theme.Accent;
                             const uint32_t col = (TECast<uint32_t>(Clamp(c.r, 0.0f, 1.0f) * 255.0f) << 0) |
                                                  (TECast<uint32_t>(Clamp(c.g, 0.0f, 1.0f) * 255.0f) << 8) |
-                                                 (TECast<uint32_t>(Clamp(c.b, 0.0f, 1.0f) * 255.0f) << 16) | (255u << 24);
+                                                 (TECast<uint32_t>(Clamp(c.b, 0.0f, 1.0f) * 255.0f) << 16) |
+                                                 (255u << 24);
                             UIIconAtlas::Get().DrawIcon(TimeGUI::GetDrawList(), "UI/RightArrowIcon",
                                                         TEVector2(r.x, r.y), TEVector2(r.x + 12.0f, r.y + 12.0f), col);
                         }
@@ -375,18 +374,18 @@ void TerminalPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                                      (TECast<uint32_t>(Clamp(c.b, 0.0f, 1.0f) * 255.0f) << 16) | (255u << 24);
                 const float cy = pRect.y + pRect.w * 0.5f;
                 UIIconAtlas::Get().DrawIcon(TimeGUI::GetDrawList(), "UI/RightArrowIcon",
-                                            TEVector2(pRect.x + 1.0f, cy - 6.0f),
-                                            TEVector2(pRect.x + 13.0f, cy + 6.0f), col);
+                                            TEVector2(pRect.x + 1.0f, cy - 6.0f), TEVector2(pRect.x + 13.0f, cy + 6.0f),
+                                            col);
             }
             if (m_ReclaimFocus)
             {
                 TimeGUI::SetKeyboardFocusHere(0);
                 m_ReclaimFocus = false;
             }
-            TimeGUI::InputTextWithHint("##TerminalInputLine", "Enter engine or system CLI command...",
-                                       m_InputBuffer, UIDimension::Px(inputW));
-            const bool enterPressed = TimeGUI::WasKeyPressedThisFrame(Key::Enter) ||
-                                      TimeGUI::WasKeyPressedThisFrame(Key::KPEnter);
+            TimeGUI::InputTextWithHint("##TerminalInputLine", "Enter engine or system CLI command...", m_InputBuffer,
+                                       UIDimension::Px(inputW));
+            const bool enterPressed =
+                TimeGUI::WasKeyPressedThisFrame(Key::Enter) || TimeGUI::WasKeyPressedThisFrame(Key::KPEnter);
             if (!TimeGUI::IsAnyModalOrPopupOpen() && m_InputWasFocused && enterPressed)
                 executeSubmitted = true;
             m_InputWasFocused = TimeGUI::IsItemFocused();

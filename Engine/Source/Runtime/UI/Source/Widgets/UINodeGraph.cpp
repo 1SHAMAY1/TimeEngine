@@ -48,10 +48,10 @@ static void DrawTintedNineSlice(TimeGUIDrawList &dl, const GraphTextureResolverF
     slice.Texture = sprite.TextureID;
     slice.UVMin = sprite.UVMin;
     slice.UVMax = sprite.UVMax;
-    slice.BorderPx = TEVector4(margins.x * marginScale, margins.y * marginScale, margins.z * marginScale,
-                               margins.w * marginScale);
-    slice.BorderUV = TEVector4(margins.x * invW * uvSpanX, margins.y * invH * uvSpanY,
-                               margins.z * invW * uvSpanX, margins.w * invH * uvSpanY);
+    slice.BorderPx =
+        TEVector4(margins.x * marginScale, margins.y * marginScale, margins.z * marginScale, margins.w * marginScale);
+    slice.BorderUV = TEVector4(margins.x * invW * uvSpanX, margins.y * invH * uvSpanY, margins.z * invW * uvSpanX,
+                               margins.w * invH * uvSpanY);
     slice.Tint = tint;
     dl.AddNineSlice(slice, pos, TEVector2(pos.x + size.x, pos.y + size.y));
 }
@@ -584,8 +584,7 @@ void GraphNode::DrawPins(TimeGUIDrawList &dl, const TEVector2 &screenMin, float 
         if (!connected && pin.Kind == ENodePinKind::Data && pin.EditableInline)
         {
             float widgetX = labelStartX + (labelW > 0.0f ? (labelW + 8.0f * zoom) : 0.0f);
-            float rawWidgetW =
-                (!pin.EnumOptions.IsEmpty() ? 104.0f : GetInlineWidgetWidthForType(pin.TypeName)) * zoom;
+            float rawWidgetW = (!pin.EnumOptions.IsEmpty() ? 104.0f : GetInlineWidgetWidthForType(pin.TypeName)) * zoom;
             float maxW = availRight - widgetX;
             if (maxW >= 20.0f * zoom)
             {
@@ -824,8 +823,8 @@ void GraphNode::DrawNote(TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, con
     float maxTextW = Max(24.0f, sz.x - (tx - screenMin.x) - 10.0f * zoom);
     TEString dispNote = TruncateToWidth(NoteText, maxTextW);
     float textH = ApproxTextSize(dispNote).y;
-    dl.AddText(TEVector2(tx, screenMin.y + (headerH - textH) * 0.5f), dispNote,
-               TEColor(1.0f, 0.953f, 0.749f, 1.0f), 13.0f);
+    dl.AddText(TEVector2(tx, screenMin.y + (headerH - textH) * 0.5f), dispNote, TEColor(1.0f, 0.953f, 0.749f, 1.0f),
+               13.0f);
 }
 
 // =============================================================================
@@ -968,8 +967,7 @@ static bool AreDataPinTypesCompatible(const TEString &fromType, const TEString &
     return false;
 }
 
-static bool CheckExecCycleDFS(const UINodeGraph &graph, uint64 current, TESet<uint64> &visiting,
-                              TESet<uint64> &visited)
+static bool CheckExecCycleDFS(const UINodeGraph &graph, uint64 current, TESet<uint64> &visiting, TESet<uint64> &visited)
 {
     if (visiting.Contains(current))
         return true;
@@ -1668,10 +1666,8 @@ void UINodeGraph::AutoLayout()
                 if (!other || other->IsCommentNote() || !placed.Contains(other->Id))
                     continue;
                 TEVector2 oSz = other->MeasureSize(1.0f);
-                const bool xOverlap =
-                    !(px + pw + kPad <= other->Position.x || px >= other->Position.x + oSz.x + kPad);
-                const bool yOverlap =
-                    !(py + ph + kPad <= other->Position.y || py >= other->Position.y + oSz.y + kPad);
+                const bool xOverlap = !(px + pw + kPad <= other->Position.x || px >= other->Position.x + oSz.x + kPad);
+                const bool yOverlap = !(py + ph + kPad <= other->Position.y || py >= other->Position.y + oSz.y + kPad);
                 if (xOverlap && yOverlap)
                 {
                     py = other->Position.y + oSz.y + kPad;
@@ -1744,7 +1740,7 @@ void UINodeGraph::AutoLayout()
 
     // Recursively lay out an Exec subgraph starting at nodeId at (x, y); returns total bottom Y used
     TEFunction<float(uint64, float, float, int32)> LayoutExecSubtree = [&](uint64 nodeId, float x, float y,
-                                                                         int32 depth) -> float
+                                                                           int32 depth) -> float
     {
         if (depth > 64 || placed.Contains(nodeId))
             return y;
@@ -2067,7 +2063,8 @@ void UINodeGraph::DrawToolbar()
         {
             GraphSpriteRef sprite = m_TextureResolver(iconPath);
             if (sprite.IsValid())
-                clicked = TimeGUI::ImageButton(id, sprite.TextureID, TEVector2(18.0f, 18.0f), sprite.UVMin, sprite.UVMax);
+                clicked =
+                    TimeGUI::ImageButton(id, sprite.TextureID, TEVector2(18.0f, 18.0f), sprite.UVMin, sprite.UVMax);
             else
                 clicked = TimeGUI::Button(fallbackLabel);
         }
@@ -2288,8 +2285,8 @@ bool UINodeGraph::DrawInlinePinWidgets(const TEVector2 &origin, const TEVector2 
                 for (size_t ci = 0; ci < choices.Num(); ++ci)
                     if (choices[ci] == curVal)
                         selIdx = static_cast<int32>(ci);
-                TEString preview = (selIdx >= 0) ? choices[static_cast<size_t>(selIdx)]
-                                                 : (curVal.IsEmpty() ? "Pick..." : curVal);
+                TEString preview =
+                    (selIdx >= 0) ? choices[static_cast<size_t>(selIdx)] : (curVal.IsEmpty() ? "Pick..." : curVal);
                 if (TimeGUI::BeginCombo("##pin_cb", preview, UIDimension::Px(Max(48.0f, w))))
                 {
                     anyInteracted = true;
@@ -2298,10 +2295,9 @@ bool UINodeGraph::DrawInlinePinWidgets(const TEVector2 &origin, const TEVector2 
                         if (TimeGUI::Selectable(choices[ci], static_cast<int32>(ci) == selIdx))
                         {
                             PushUndoSnapshot();
-                            pin.InlineDefaultValue =
-                                (pin.TypeName.ToLower() == "string" && choices[ci] != "Custom...")
-                                    ? ("\"" + choices[ci] + "\"")
-                                    : choices[ci];
+                            pin.InlineDefaultValue = (pin.TypeName.ToLower() == "string" && choices[ci] != "Custom...")
+                                                         ? ("\"" + choices[ci] + "\"")
+                                                         : choices[ci];
                             if (choices[ci] == "Custom...")
                                 pin.InlineDefaultValue = "";
                             NotifyChanged();
@@ -2458,11 +2454,11 @@ void UINodeGraph::DrawPalettePopup()
                                 if (targetPins[p].Kind == m_PendingWireKind)
                                 {
                                     uint64 fN = (m_PendingWireDir == ENodePinDir::Output) ? m_PendingWireNodeId : newId;
-                                    uint64 fP =
-                                        (m_PendingWireDir == ENodePinDir::Output) ? m_PendingWirePinId : targetPins[p].Id;
+                                    uint64 fP = (m_PendingWireDir == ENodePinDir::Output) ? m_PendingWirePinId
+                                                                                          : targetPins[p].Id;
                                     uint64 tN = (m_PendingWireDir == ENodePinDir::Output) ? newId : m_PendingWireNodeId;
-                                    uint64 tP =
-                                        (m_PendingWireDir == ENodePinDir::Output) ? targetPins[p].Id : m_PendingWirePinId;
+                                    uint64 tP = (m_PendingWireDir == ENodePinDir::Output) ? targetPins[p].Id
+                                                                                          : m_PendingWirePinId;
                                     AddLink(fN, fP, tN, tP);
                                     break;
                                 }
@@ -2536,7 +2532,8 @@ void UINodeGraph::DrawNewFunctionPopup()
                 if (!m_NewFuncPure)
                     AddPin(*entry, "Exec", "exec", ENodePinKind::Exec, ENodePinDir::Output);
                 if (retType != "void")
-                    entry->FunctionReturns.Add(GraphLocalVar{"ReturnValue", retType, retType == "bool" ? "false" : "0"});
+                    entry->FunctionReturns.Add(
+                        GraphLocalVar{"ReturnValue", retType, retType == "bool" ? "false" : "0"});
                 uint64 entryId = AddNode(entry);
 
                 if (retType != "void" || m_NewFuncPure)
@@ -2838,8 +2835,8 @@ void UINodeGraph::DrawSelf()
     {
         TEString hint = "Right-click to add nodes or switch to Code View";
         TEVector2 hSz = TimeGUI::CalcTextSize(hint);
-        dl.AddText(TEVector2(origin.x + (canvasSize.x - hSz.x) * 0.5f, origin.y + (canvasSize.y - hSz.y) * 0.5f),
-                   hint, TEColor(125.0f / 255.0f, 138.0f / 255.0f, 158.0f / 255.0f, 210.0f / 255.0f));
+        dl.AddText(TEVector2(origin.x + (canvasSize.x - hSz.x) * 0.5f, origin.y + (canvasSize.y - hSz.y) * 0.5f), hint,
+                   TEColor(125.0f / 255.0f, 138.0f / 255.0f, 158.0f / 255.0f, 210.0f / 255.0f));
     }
 
     auto IsConnFn = [this](uint64 pinId) { return IsPinConnected(pinId); };

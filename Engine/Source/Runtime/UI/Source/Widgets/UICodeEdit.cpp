@@ -126,10 +126,7 @@ void UICodeEdit::SetFocused(bool focused)
     }
 }
 
-bool UICodeEdit::HasFocusedEditor()
-{
-    return s_FocusedCodeEditor != nullptr && s_FocusedCodeEditor->IsFocused();
-}
+bool UICodeEdit::HasFocusedEditor() { return s_FocusedCodeEditor != nullptr && s_FocusedCodeEditor->IsFocused(); }
 
 bool UICodeEdit::DispatchFocusedShortcut(const TEString &shortcutId)
 {
@@ -360,8 +357,9 @@ void UICodeEdit::EnsureCursorVisible()
     const float visH = Max(36.0f, m_LastViewportH - 24.0f);
 
     const TEString &line = m_Lines[m_Cursor.Line];
-    const size_t clampedCol =
-        (m_Cursor.Col > 0 && static_cast<size_t>(m_Cursor.Col) <= line.Length()) ? static_cast<size_t>(m_Cursor.Col) : 0u;
+    const size_t clampedCol = (m_Cursor.Col > 0 && static_cast<size_t>(m_Cursor.Col) <= line.Length())
+                                  ? static_cast<size_t>(m_Cursor.Col)
+                                  : 0u;
     const float caretX = (clampedCol > 0u) ? MeasureCodeTextWidth(line.Substr(0, clampedCol)) : 0.0f;
     const float caretTopY = TECast<float>(m_Cursor.Line) * lineHeight;
 
@@ -1431,10 +1429,10 @@ void UICodeEdit::DrawSelf()
                     int endCol = ((int)i == selEnd.Line) ? selEnd.Col : (int)m_Lines[i].Length() + 1;
 
                     float selX1 = textMin.x + MeasureLinePrefixX(m_Lines[i], startCol);
-                    float selX2 = (endCol > (int)m_Lines[i].Length())
-                                      ? (textMin.x + MeasureLinePrefixX(m_Lines[i], (int)m_Lines[i].Length()) +
-                                         charWidth * 0.5f)
-                                      : (textMin.x + MeasureLinePrefixX(m_Lines[i], endCol));
+                    float selX2 =
+                        (endCol > (int)m_Lines[i].Length())
+                            ? (textMin.x + MeasureLinePrefixX(m_Lines[i], (int)m_Lines[i].Length()) + charWidth * 0.5f)
+                            : (textMin.x + MeasureLinePrefixX(m_Lines[i], endCol));
                     dl.AddRectFilled(TEVector2(selX1, lineY - 1.0f), TEVector2(selX2, lineY + lineHeight - 1.0f),
                                      TEColor(0.176f, 0.333f, 0.569f, 0.71f));
                 }
@@ -1481,8 +1479,8 @@ void UICodeEdit::DrawSelf()
                         float uX1 = textMin.x + MeasureLinePrefixX(lineText, (int)startCol);
                         float uX2 = textMin.x + MeasureLinePrefixX(lineText, (int)endCol);
                         float uY = lineY + lineHeight - 3.0f;
-                        TEColor uCol = isWarningOnly ? TEColor(0.961f, 0.765f, 0.255f, 1.0f)
-                                                     : TEColor(1.0f, 0.255f, 0.255f, 1.0f);
+                        TEColor uCol =
+                            isWarningOnly ? TEColor(0.961f, 0.765f, 0.255f, 1.0f) : TEColor(1.0f, 0.255f, 0.255f, 1.0f);
                         dl.AddLine(TEVector2(uX1, uY), TEVector2(uX2, uY), uCol, 2.0f);
                     }
 

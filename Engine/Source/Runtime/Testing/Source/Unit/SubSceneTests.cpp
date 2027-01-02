@@ -220,7 +220,8 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
     TE_CHECK_EQ(msg.GetString("skill"), TEString("Fireball"));
     TE_CHECK_EQ(msg.GetInt("potions_left"), 2);
 
-    // 4. Serialize & reload scene -> verify user-created ComponentSchema (.teasset) components persist identically in Scene .teasset!
+    // 4. Serialize & reload scene -> verify user-created ComponentSchema (.teasset) components persist identically in
+    // Scene .teasset!
     TEString savedScene;
     SceneSerializer writer(srcScene);
     TE_CHECK(writer.SerializeToString(savedScene));

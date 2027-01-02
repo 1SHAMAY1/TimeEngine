@@ -62,7 +62,8 @@ void HistoryPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
 
             ButtonConfig clearCfg;
             clearCfg.Disabled = (cmdCount == 0);
-            clearCfg.Tooltip = (cmdCount > 0) ? TEString("Clear recorded action history") : TEString("History is empty");
+            clearCfg.Tooltip =
+                (cmdCount > 0) ? TEString("Clear recorded action history") : TEString("History is empty");
             if (TimeGUI::Button("Clear History##HistClear", clearCfg) && cmdCount > 0)
             {
                 history.Clear();
@@ -70,8 +71,8 @@ void HistoryPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
             }
 
             TimeGUI::Checkbox("Auto-Scroll##HistAutoScroll", &m_AutoScroll);
-            TimeGUI::TextMuted("(Actions: " + TEString::FromUInt64(cmdCount) + " | Current: " +
-                               TEString::FromUInt64(currIndex) + ")");
+            TimeGUI::TextMuted("(Actions: " + TEString::FromUInt64(cmdCount) +
+                               " | Current: " + TEString::FromUInt64(currIndex) + ")");
         }
 
         TimeGUI::Separator();
@@ -92,9 +93,8 @@ void HistoryPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                 const auto &entry = entries[i];
                 const bool isExecuted = (i < currIndex);
                 const bool isCurrent = (i + 1 == currIndex);
-                const TEString itemLabel =
-                    TEString::FromInt(static_cast<int>(i + 1)) + ". " + entry.Label + "##HistItem_" +
-                    TEString::FromInt(static_cast<int>(i));
+                const TEString itemLabel = TEString::FromInt(static_cast<int>(i + 1)) + ". " + entry.Label +
+                                           "##HistItem_" + TEString::FromInt(static_cast<int>(i));
 
                 TimeGUI::PushID(static_cast<int>(i));
                 if (ScopedRow itemRow{4.0f})

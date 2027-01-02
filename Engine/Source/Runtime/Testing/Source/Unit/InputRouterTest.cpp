@@ -56,15 +56,13 @@ TE_TEST_CASE(InputRouter, PriorityOrderingAndConsumption)
     InputStateComponent state;
 
     TEArray<TEString> log;
-    InputRouting::RegisterProcessor(
-        state, MakeTestInputProcessor("Low", static_cast<int32>(EInputPriority::EditorViewport),
-                                      EInputConsumeResult::Unhandled, &log));
-    InputRouting::RegisterProcessor(
-        state, MakeTestInputProcessor("Mid", static_cast<int32>(EInputPriority::ClientUI),
-                                      EInputConsumeResult::Consumed, &log));
-    InputRouting::RegisterProcessor(
-        state, MakeTestInputProcessor("High", static_cast<int32>(EInputPriority::System),
-                                      EInputConsumeResult::Unhandled, &log));
+    InputRouting::RegisterProcessor(state,
+                                    MakeTestInputProcessor("Low", static_cast<int32>(EInputPriority::EditorViewport),
+                                                           EInputConsumeResult::Unhandled, &log));
+    InputRouting::RegisterProcessor(state, MakeTestInputProcessor("Mid", static_cast<int32>(EInputPriority::ClientUI),
+                                                                  EInputConsumeResult::Consumed, &log));
+    InputRouting::RegisterProcessor(state, MakeTestInputProcessor("High", static_cast<int32>(EInputPriority::System),
+                                                                  EInputConsumeResult::Unhandled, &log));
 
     KeyPressedEvent e(Key::Space, false);
     const bool consumed = InputRouting::DispatchEvent(state, e);
@@ -77,9 +75,9 @@ TE_TEST_CASE(InputRouter, PriorityOrderingAndConsumption)
     // Disabled processor is skipped cleanly
     log.Clear();
     bool midEnabled = false;
-    InputRouting::RegisterProcessor(
-        state, MakeTestInputProcessor("Mid", static_cast<int32>(EInputPriority::ClientUI),
-                                      EInputConsumeResult::Consumed, &log, TENone, &midEnabled));
+    InputRouting::RegisterProcessor(state,
+                                    MakeTestInputProcessor("Mid", static_cast<int32>(EInputPriority::ClientUI),
+                                                           EInputConsumeResult::Consumed, &log, TENone, &midEnabled));
     KeyPressedEvent e2(Key::Space, false);
     TE_CHECK(!InputRouting::DispatchEvent(state, e2));
     TE_CHECK_EQ(static_cast<int>(log.Num()), 2);
@@ -142,9 +140,9 @@ TE_TEST_CASE(InputRouter, PolicyFoldingAndCaptureGating)
     uiPolicy.IgnoreMoveInput = true;
     uiPolicy.IgnoreLookInput = true;
     uiPolicy.ShowCursor = true;
-    InputRouting::RegisterProcessor(
-        state, MakeTestInputProcessor("UIOnlyMock", static_cast<int32>(EInputPriority::ClientUI),
-                                      EInputConsumeResult::Unhandled, nullptr, uiPolicy));
+    InputRouting::RegisterProcessor(state,
+                                    MakeTestInputProcessor("UIOnlyMock", static_cast<int32>(EInputPriority::ClientUI),
+                                                           EInputConsumeResult::Unhandled, nullptr, uiPolicy));
 
     TE_CHECK(!InputRouting::CanGameplayReceiveKeyboard(state));
     TE_CHECK(!InputRouting::CanGameplayReceiveMouse(state));

@@ -15,4 +15,3 @@ public:
     TagComponent() = default;
     TagComponent(const TEString &tag) : Tag(tag) {}
 };
-

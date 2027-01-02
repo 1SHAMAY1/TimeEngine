@@ -91,7 +91,5 @@ public:
     }
 
     void OnPropertyChanged(const TEString &propertyName);
-    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                  const TERef<class Material> &material) const;
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const;
 };
-

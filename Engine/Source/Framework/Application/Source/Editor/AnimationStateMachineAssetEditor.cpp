@@ -140,7 +140,9 @@ static bool SaveAnimSMSource(AssetEditorTabComponent &tab, const TEString &sourc
     TEString name = tab.AssetPath.GetStem();
     TEString content;
     content += "AnimationStateMachine: " + name + "\n";
-    content += "EntryState: " + (animData.FSM->GetEntryState().IsEmpty() ? TEString("Idle") : animData.FSM->GetEntryState()) + "\n";
+    content +=
+        "EntryState: " + (animData.FSM->GetEntryState().IsEmpty() ? TEString("Idle") : animData.FSM->GetEntryState()) +
+        "\n";
 
     const auto &order = animData.FSM->GetStateOrder();
     for (size_t i = 0; i < order.Num(); ++i)
@@ -398,7 +400,8 @@ static void AnimSMOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState &
     }
 
     const AnimStateNode *activeNode = animData.FSM->GetState(animData.CurrentPreviewState);
-    TERef<FlipBookAnimation> fb = activeNode ? GetOrLoadAnimFlipBook(animData, activeNode->AnimationAssetPath) : nullptr;
+    TERef<FlipBookAnimation> fb =
+        activeNode ? GetOrLoadAnimFlipBook(animData, activeNode->AnimationAssetPath) : nullptr;
 
     float32 stateSpeed = activeNode ? activeNode->PlaybackSpeed : 1.0f;
     if (animData.IsPlaying)

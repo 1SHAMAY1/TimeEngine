@@ -21,56 +21,56 @@ bool StateTreeAsset::LoadFromFile(StateTreeAsset &outAsset, const TEString &path
     }
 
     outAsset.Graph->Clear();
-    bool ok = TEFileSystem::ForEachLine(
-        path,
-        [&outAsset](const TEString &rawLine)
-        {
-            TEString line = rawLine.Trim();
-            if (line.StartsWith("StateTreeAsset:") || line.StartsWith("StateTree:"))
-            {
-                int32 colon = line.Find(":");
-                if (colon >= 0)
-                {
-                    TEString parsed = line.Mid(colon + 1).Trim();
-                    if (!parsed.IsEmpty())
-                    {
-                        outAsset.Name = parsed;
-                        outAsset.Graph->Name = parsed;
-                    }
-                }
-            }
-            else if (line.StartsWith("Name:"))
-            {
-                TEString parsed = line.Mid(5).Trim();
-                outAsset.Name = parsed;
-                outAsset.Graph->Name = parsed;
-            }
-            else if (line.StartsWith("Initial:"))
-            {
-                outAsset.Graph->InitialStateNodeID = TECast<uint64>(line.Mid(8).Trim().ToInt64());
-            }
-            else if (line.StartsWith("State:"))
-            {
-                auto parts = line.Mid(6).Trim().Split('|');
-                if (parts.Size() >= 2)
-                {
-                    auto state = outAsset.Graph->CreateState(parts[1], {0.0f, 0.0f});
-                    state->ID = TECast<uint64>(parts[0].ToInt64());
-                    if (parts.Size() >= 3)
-                        state->ParentStateID = TECast<uint64>(parts[2].ToInt64());
-                }
-            }
-            else if (line.StartsWith("Transition:"))
-            {
-                auto parts = line.Mid(11).Trim().Split('|');
-                if (parts.Size() >= 2)
-                {
-                    outAsset.Graph->ConnectStates(TECast<uint64>(parts[0].ToInt64()),
-                                                  TECast<uint64>(parts[1].ToInt64()));
-                }
-            }
-            return true;
-        });
+    bool ok = TEFileSystem::ForEachLine(path,
+                                        [&outAsset](const TEString &rawLine)
+                                        {
+                                            TEString line = rawLine.Trim();
+                                            if (line.StartsWith("StateTreeAsset:") || line.StartsWith("StateTree:"))
+                                            {
+                                                int32 colon = line.Find(":");
+                                                if (colon >= 0)
+                                                {
+                                                    TEString parsed = line.Mid(colon + 1).Trim();
+                                                    if (!parsed.IsEmpty())
+                                                    {
+                                                        outAsset.Name = parsed;
+                                                        outAsset.Graph->Name = parsed;
+                                                    }
+                                                }
+                                            }
+                                            else if (line.StartsWith("Name:"))
+                                            {
+                                                TEString parsed = line.Mid(5).Trim();
+                                                outAsset.Name = parsed;
+                                                outAsset.Graph->Name = parsed;
+                                            }
+                                            else if (line.StartsWith("Initial:"))
+                                            {
+                                                outAsset.Graph->InitialStateNodeID =
+                                                    TECast<uint64>(line.Mid(8).Trim().ToInt64());
+                                            }
+                                            else if (line.StartsWith("State:"))
+                                            {
+                                                auto parts = line.Mid(6).Trim().Split('|');
+                                                if (parts.Size() >= 2)
+                                                {
+                                                    auto state = outAsset.Graph->CreateState(parts[1], {0.0f, 0.0f});
+                                                    state->ID = TECast<uint64>(parts[0].ToInt64());
+                                                    if (parts.Size() >= 3)
+                                                        state->ParentStateID = TECast<uint64>(parts[2].ToInt64());
+                                                }
+                                            }
+                                            else if (line.StartsWith("Transition:"))
+                                            {
+                                                auto parts = line.Mid(11).Trim().Split('|');
+                                                if (parts.Size() >= 2)
+                                                {
+                                                    outAsset.Graph->ConnectStates(TECast<uint64>(parts[0].ToInt64()),
+                                                                                  TECast<uint64>(parts[1].ToInt64()));
+                                                }
+                                            }
+                                            return true;
+                                        });
 
     if (ok)
         TE_CORE_INFO("[StateTreeAsset] Loaded StateTree from '{0}'", path.c_str());

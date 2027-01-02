@@ -91,7 +91,8 @@ void UITileView::DrawSelf()
 
             if (TimeGUI::InvisibleButton(s_TileBtnLabel, m_TileSize))
             {
-                const bool ctrlPressed = Input::IsKeyPressed(Key::LeftControl) || Input::IsKeyPressed(Key::RightControl);
+                const bool ctrlPressed =
+                    Input::IsKeyPressed(Key::LeftControl) || Input::IsKeyPressed(Key::RightControl);
                 const bool shiftPressed = Input::IsKeyPressed(Key::LeftShift) || Input::IsKeyPressed(Key::RightShift);
 
                 if (shiftPressed && !m_LastClickedID.IsEmpty())

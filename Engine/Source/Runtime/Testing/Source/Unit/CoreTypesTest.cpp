@@ -1134,15 +1134,14 @@ TE_TEST_CASE(CoreReflection, Reflection_CompiledEditConditionEval)
     };
 
     TEClass cls("CondTestShield", "", sizeof(ShieldObj));
-    cls.AddProperty(TEProperty(
-        "bUseShield", "Bool", offsetof(ShieldObj, bUseShield), sizeof(bool),
-        [](const void *i) -> TEString { return static_cast<const ShieldObj *>(i)->bUseShield ? "true" : "false"; }));
-    cls.AddProperty(TEProperty(
-        "bLocked", "Bool", offsetof(ShieldObj, bLocked), sizeof(bool),
-        [](const void *i) -> TEString { return static_cast<const ShieldObj *>(i)->bLocked ? "true" : "false"; }));
-    cls.AddProperty(TEProperty(
-        "Mode", "Int", offsetof(ShieldObj, Mode), sizeof(int),
-        [](const void *i) -> TEString { return TEString::FromInt(static_cast<const ShieldObj *>(i)->Mode); }));
+    cls.AddProperty(TEProperty("bUseShield", "Bool", offsetof(ShieldObj, bUseShield), sizeof(bool),
+                               [](const void *i) -> TEString
+                               { return static_cast<const ShieldObj *>(i)->bUseShield ? "true" : "false"; }));
+    cls.AddProperty(TEProperty("bLocked", "Bool", offsetof(ShieldObj, bLocked), sizeof(bool),
+                               [](const void *i) -> TEString
+                               { return static_cast<const ShieldObj *>(i)->bLocked ? "true" : "false"; }));
+    cls.AddProperty(TEProperty("Mode", "Int", offsetof(ShieldObj, Mode), sizeof(int), [](const void *i) -> TEString
+                               { return TEString::FromInt(static_cast<const ShieldObj *>(i)->Mode); }));
 
     TEFunctionDesc canEditFn;
     canEditFn.Name = "CanEdit";
@@ -1192,16 +1191,16 @@ TE_TEST_CASE(CoreReflection, Reflection_NativeOffsetCodecsAndBatchIntern)
                                            &TEPropertyStringCodec<int32_t>::ToStringAt,
                                            &TEPropertyStringCodec<int32_t>::FromStringAt));
 
-    TEProperty staticProp = TEProperty::MakeNative(
-        "GlobalScale", "Float", 0, sizeof(float), &TEPropertyStringCodec<float>::ToStringAt,
-        &TEPropertyStringCodec<float>::FromStringAt,
-        const_cast<void *>(static_cast<const void *>(&NativeObj::GlobalScale)));
+    TEProperty staticProp =
+        TEProperty::MakeNative("GlobalScale", "Float", 0, sizeof(float), &TEPropertyStringCodec<float>::ToStringAt,
+                               &TEPropertyStringCodec<float>::FromStringAt,
+                               const_cast<void *>(static_cast<const void *>(&NativeObj::GlobalScale)));
     staticProp.SetModifiers(TEMemberModifiers(TEAccessLevel::Public, true));
     cls.AddProperty(TEMove(staticProp));
 
-    TEProperty roStatic = TEProperty::MakeNative(
-        "ReadOnlyConst", "Int", 0, sizeof(int32_t), &TEPropertyStringCodec<int32_t>::ToStringAt, nullptr,
-        const_cast<void *>(static_cast<const void *>(&NativeObj::ReadOnlyConst)));
+    TEProperty roStatic =
+        TEProperty::MakeNative("ReadOnlyConst", "Int", 0, sizeof(int32_t), &TEPropertyStringCodec<int32_t>::ToStringAt,
+                               nullptr, const_cast<void *>(static_cast<const void *>(&NativeObj::ReadOnlyConst)));
     roStatic.SetModifiers(TEMemberModifiers(TEAccessLevel::Public, true));
     cls.AddProperty(TEMove(roStatic));
 

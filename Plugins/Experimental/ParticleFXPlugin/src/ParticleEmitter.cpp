@@ -103,13 +103,13 @@ ParticleEmitter::~ParticleEmitter() { DestroyLocalPhysicsWorld(); }
 ParticleEmitter::ParticleEmitter(const ParticleEmitter &other)
     : m_Config(other.m_Config), m_Pool(other.m_Pool), m_Events(other.m_Events),
       m_LastFrameEvents(other.m_LastFrameEvents), m_EventCallback(other.m_EventCallback),
-      m_LastOrigin(other.m_LastOrigin), m_Rng(other.m_Rng),
-      m_SpawnAccum(other.m_SpawnAccum), m_ElapsedTime(other.m_ElapsedTime), m_CycleTime(other.m_CycleTime),
-      m_TrailSampleAccum(other.m_TrailSampleAccum), m_BurstCyclesFired(other.m_BurstCyclesFired),
-      m_BurstNextTime(other.m_BurstNextTime), m_CycleDone(other.m_CycleDone), m_SourceDir(other.m_SourceDir),
-      m_ParamCollection(other.m_ParamCollection), m_LoadedParamVersion(other.m_LoadedParamVersion),
-      m_ExternalSizeCurve(other.m_ExternalSizeCurve), m_ExternalAlphaCurve(other.m_ExternalAlphaCurve),
-      m_ExternalDragCurve(other.m_ExternalDragCurve), m_ExternalColorCurve(other.m_ExternalColorCurve)
+      m_LastOrigin(other.m_LastOrigin), m_Rng(other.m_Rng), m_SpawnAccum(other.m_SpawnAccum),
+      m_ElapsedTime(other.m_ElapsedTime), m_CycleTime(other.m_CycleTime), m_TrailSampleAccum(other.m_TrailSampleAccum),
+      m_BurstCyclesFired(other.m_BurstCyclesFired), m_BurstNextTime(other.m_BurstNextTime),
+      m_CycleDone(other.m_CycleDone), m_SourceDir(other.m_SourceDir), m_ParamCollection(other.m_ParamCollection),
+      m_LoadedParamVersion(other.m_LoadedParamVersion), m_ExternalSizeCurve(other.m_ExternalSizeCurve),
+      m_ExternalAlphaCurve(other.m_ExternalAlphaCurve), m_ExternalDragCurve(other.m_ExternalDragCurve),
+      m_ExternalColorCurve(other.m_ExternalColorCurve)
 {
     if (m_Pool.HasPhysicsHandles())
     {
@@ -164,8 +164,8 @@ ParticleEmitter &ParticleEmitter::operator=(const ParticleEmitter &other)
 ParticleEmitter::ParticleEmitter(ParticleEmitter &&other) noexcept
     : m_Config(TEMove(other.m_Config)), m_Pool(TEMove(other.m_Pool)), m_Events(TEMove(other.m_Events)),
       m_LastFrameEvents(TEMove(other.m_LastFrameEvents)), m_EventCallback(TEMove(other.m_EventCallback)),
-      m_LastOrigin(other.m_LastOrigin), m_Rng(other.m_Rng), m_SpawnAccum(other.m_SpawnAccum), m_ElapsedTime(other.m_ElapsedTime),
-      m_CycleTime(other.m_CycleTime), m_TrailSampleAccum(other.m_TrailSampleAccum),
+      m_LastOrigin(other.m_LastOrigin), m_Rng(other.m_Rng), m_SpawnAccum(other.m_SpawnAccum),
+      m_ElapsedTime(other.m_ElapsedTime), m_CycleTime(other.m_CycleTime), m_TrailSampleAccum(other.m_TrailSampleAccum),
       m_BurstCyclesFired(TEMove(other.m_BurstCyclesFired)), m_BurstNextTime(TEMove(other.m_BurstNextTime)),
       m_CycleDone(other.m_CycleDone), m_SourceDir(TEMove(other.m_SourceDir)),
       m_ParamCollection(TEMove(other.m_ParamCollection)), m_LoadedParamVersion(other.m_LoadedParamVersion),
@@ -173,10 +173,8 @@ ParticleEmitter::ParticleEmitter(ParticleEmitter &&other) noexcept
       m_SpawnSubEmitters(TEMove(other.m_SpawnSubEmitters)), m_DeathSubEmitters(TEMove(other.m_DeathSubEmitters)),
       m_CollisionSubEmitters(TEMove(other.m_CollisionSubEmitters)),
       m_CustomEventSubEmitters(TEMove(other.m_CustomEventSubEmitters)),
-      m_ExternalSizeCurve(TEMove(other.m_ExternalSizeCurve)),
-      m_ExternalAlphaCurve(TEMove(other.m_ExternalAlphaCurve)),
-      m_ExternalDragCurve(TEMove(other.m_ExternalDragCurve)),
-      m_ExternalColorCurve(TEMove(other.m_ExternalColorCurve)),
+      m_ExternalSizeCurve(TEMove(other.m_ExternalSizeCurve)), m_ExternalAlphaCurve(TEMove(other.m_ExternalAlphaCurve)),
+      m_ExternalDragCurve(TEMove(other.m_ExternalDragCurve)), m_ExternalColorCurve(TEMove(other.m_ExternalColorCurve)),
       m_LocalPhysicsWorld(TEMove(other.m_LocalPhysicsWorld)), m_PhysicsFloorID(other.m_PhysicsFloorID),
       m_PhysicsForceFieldIDs(TEMove(other.m_PhysicsForceFieldIDs)), m_PhysicsStaticDirty(other.m_PhysicsStaticDirty)
 {
@@ -381,9 +379,9 @@ void ParticleEmitter::SyncPhysicsStaticObjects()
         TEArray<TEVector2> pts;
         pts.Add(TEVector2(-40.0f, 0.0f));
         pts.Add(TEVector2(40.0f, 0.0f));
-        m_PhysicsFloorID = m_LocalPhysicsWorld->AddChainColliderBody(
-            TEVector2(0.0f, m_Config.CollisionFloorY * kMetersPerPx), pts, m_Config.Restitution,
-            m_Config.ParticleFriction);
+        m_PhysicsFloorID =
+            m_LocalPhysicsWorld->AddChainColliderBody(TEVector2(0.0f, m_Config.CollisionFloorY * kMetersPerPx), pts,
+                                                      m_Config.Restitution, m_Config.ParticleFriction);
     }
 
     for (size_t i = 0; i < m_PhysicsForceFieldIDs.Num(); ++i)
@@ -407,10 +405,9 @@ uint32 ParticleEmitter::CreatePhysicsParticleBody(float32 x, float32 y, float32 
 {
     if (!m_LocalPhysicsWorld)
         return 0;
-    return m_LocalPhysicsWorld->AddCircleParticleBody(TEVector2(x * kMetersPerPx, y * kMetersPerPx),
-                                                        TEVector2(vx * kMetersPerPx, vy * kMetersPerPx),
-                                                        radius * kMetersPerPx, m_Config.ParticleMass, m_Config.Drag,
-                                                        m_Config.Restitution, m_Config.ParticleFriction);
+    return m_LocalPhysicsWorld->AddCircleParticleBody(
+        TEVector2(x * kMetersPerPx, y * kMetersPerPx), TEVector2(vx * kMetersPerPx, vy * kMetersPerPx),
+        radius * kMetersPerPx, m_Config.ParticleMass, m_Config.Drag, m_Config.Restitution, m_Config.ParticleFriction);
 }
 
 void ParticleEmitter::DestroyPhysicsParticleBody(uint32 bodyID)
@@ -586,10 +583,7 @@ void ParticleEmitter::PushEvent(const ParticleEvent &evt)
         m_EventCallback(evt);
 }
 
-void ParticleEmitter::EmitScriptEvent(const TEString &eventName)
-{
-    TriggerEvent(eventName, m_LastOrigin, -1);
-}
+void ParticleEmitter::EmitScriptEvent(const TEString &eventName) { TriggerEvent(eventName, m_LastOrigin, -1); }
 
 void ParticleEmitter::EmitScriptEventAt(const TEString &eventName, float32 x, float32 y)
 {
@@ -870,8 +864,8 @@ void ParticleEmitter::SpawnParticleAt(const TEVector2 &origin, const TEVector2 &
     m_Pool.VelY[i] = vy;
 
     m_Pool.Age[i] = 0.0f;
-    m_Pool.MaxAge[i] = m_Rng.Range(Min(m_Config.LifetimeMin, m_Config.LifetimeMax),
-                                   Max(m_Config.LifetimeMin, m_Config.LifetimeMax));
+    m_Pool.MaxAge[i] =
+        m_Rng.Range(Min(m_Config.LifetimeMin, m_Config.LifetimeMax), Max(m_Config.LifetimeMin, m_Config.LifetimeMax));
     if (m_Pool.MaxAge[i] < 0.05f)
         m_Pool.MaxAge[i] = 0.05f;
 
@@ -1001,8 +995,7 @@ void ParticleEmitter::FireScheduledBursts(float32 prevCycleTime, float32 newCycl
     }
 }
 
-void ParticleEmitter::Tick(float32 dt, const TEVector2 &origin, PhysicsWorld *scenePhysics,
-                           float32 emitterToWorldScale)
+void ParticleEmitter::Tick(float32 dt, const TEVector2 &origin, PhysicsWorld *scenePhysics, float32 emitterToWorldScale)
 {
     if (dt <= 0.0f)
         return;
@@ -1097,10 +1090,12 @@ void ParticleEmitter::Tick(float32 dt, const TEVector2 &origin, PhysicsWorld *sc
                         const float32 relY = Max(0.0f, py - origin.y);
                         const float32 hNorm = Max(0.0f, relY * 0.01f);
                         const float32 targetR =
-                            m_Config.FunnelBaseRadius + Pow(hNorm, Max(0.25f, m_Config.FunnelExponent)) * 100.0f * m_Config.FunnelSlope;
+                            m_Config.FunnelBaseRadius +
+                            Pow(hNorm, Max(0.25f, m_Config.FunnelExponent)) * 100.0f * m_Config.FunnelSlope;
                         const float32 phaseOffset =
-                            m_Config.bCoherentHelix ? (m_ElapsedTime * m_Config.VortexStrength + relY * 0.025f)
-                                                    : (m_Pool.Age[i] * m_Config.VortexStrength + static_cast<float32>(i) * 2.39996f);
+                            m_Config.bCoherentHelix
+                                ? (m_ElapsedTime * m_Config.VortexStrength + relY * 0.025f)
+                                : (m_Pool.Age[i] * m_Config.VortexStrength + static_cast<float32>(i) * 2.39996f);
                         const float32 targetX = origin.x + Sin(phaseOffset) * targetR;
                         vx += (targetX - px) * m_Config.VortexRadialPull * dt;
                         vy += Cos(phaseOffset) * Abs(m_Config.VortexStrength) * 4.5f * dt;
@@ -1149,8 +1144,8 @@ void ParticleEmitter::Tick(float32 dt, const TEVector2 &origin, PhysicsWorld *sc
     // 5. DOD SoA Update Loop (zero heap allocations)
     auto cStart = m_Config.ColorStart.GetValue();
     auto cEnd = m_Config.ColorEnd.GetValue();
-    const bool useSceneRaycast = (m_Config.PhysicsMode == EParticlePhysicsMode::SceneRaycast && scenePhysics != nullptr &&
-                                  s_GlobalScalability.EnablePhysicsCollision);
+    const bool useSceneRaycast = (m_Config.PhysicsMode == EParticlePhysicsMode::SceneRaycast &&
+                                  scenePhysics != nullptr && s_GlobalScalability.EnablePhysicsCollision);
     const float32 pxToWorld = emitterToWorldScale;
 
     uint32 i = 0;
@@ -1217,8 +1212,8 @@ void ParticleEmitter::Tick(float32 dt, const TEVector2 &origin, PhysicsWorld *sc
             {
                 const float32 relY = Max(0.0f, prevY - origin.y);
                 const float32 hNorm = Max(0.0f, relY * 0.01f);
-                const float32 targetR =
-                    m_Config.FunnelBaseRadius + Pow(hNorm, Max(0.25f, m_Config.FunnelExponent)) * 100.0f * m_Config.FunnelSlope;
+                const float32 targetR = m_Config.FunnelBaseRadius +
+                                        Pow(hNorm, Max(0.25f, m_Config.FunnelExponent)) * 100.0f * m_Config.FunnelSlope;
                 const float32 bandPhase =
                     m_Config.bCoherentHelix
                         ? (m_ElapsedTime * m_Config.VortexStrength * 0.65f + relY * 0.032f +
@@ -1598,8 +1593,8 @@ bool ParticleEmitter::SaveToFile(const TEString &path) const
     for (size_t i = 0; i < m_Config.CustomEvents.Num(); ++i)
     {
         const ParticleCustomEventEntry &ev = m_Config.CustomEvents[i];
-        out += "CustomEvent: " + ev.EventName + "|" + ev.SubEmitterPath + "|" + TEString::FromInt(ev.BurstCount) +
-               "|" + (ev.bUseEventPosition ? "1" : "0") + "\n";
+        out += "CustomEvent: " + ev.EventName + "|" + ev.SubEmitterPath + "|" + TEString::FromInt(ev.BurstCount) + "|" +
+               (ev.bUseEventPosition ? "1" : "0") + "\n";
     }
     if (!m_Config.SubEmitterOnDeathPath.IsEmpty())
     {
@@ -2057,9 +2052,8 @@ bool ParticleEmitter::LoadFromFile(const TEString &path)
             int valEnd = scriptBuf.Find("\"", valStart);
             if (valEnd <= valStart)
                 return;
-            auto parts = scriptBuf.Mid(static_cast<size_t>(valStart), static_cast<size_t>(valEnd - valStart))
-                             .Trim()
-                             .Split(' ');
+            auto parts =
+                scriptBuf.Mid(static_cast<size_t>(valStart), static_cast<size_t>(valEnd - valStart)).Trim().Split(' ');
             if (parts.Num() >= 4)
             {
                 outColor = TEColor(parts[0].ToFloat(), parts[1].ToFloat(), parts[2].ToFloat(), parts[3].ToFloat());

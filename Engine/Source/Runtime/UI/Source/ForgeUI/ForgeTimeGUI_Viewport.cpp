@@ -116,8 +116,8 @@ public:
             return false;
 
         const TEArray<UIMonitorInfo> monitors = GetConnectedMonitorsInternal();
-        const UIRect clamped =
-            ForgeTimeGUIBackend::ClampRectToMonitors(UIRect{desc.pos.x, desc.pos.y, desc.size.x, desc.size.y}, monitors);
+        const UIRect clamped = ForgeTimeGUIBackend::ClampRectToMonitors(
+            UIRect{desc.pos.x, desc.pos.y, desc.size.x, desc.size.y}, monitors);
 
         GLFWwindow *prevCtx = glfwGetCurrentContext();
         const bool isGL = IsOpenGLFamilyAPI();
@@ -396,7 +396,8 @@ public:
         slot->DPIScale = TEVector2(dpiX, dpiY);
 
         auto &s = ForgeUIContextAccess::GetState();
-        const forge::ForgeColor bg = s.Context ? s.Context->GetTheme().background : forge::ForgeColor(0.03f, 0.03f, 0.04f, 1.0f);
+        const forge::ForgeColor bg =
+            s.Context ? s.Context->GetTheme().background : forge::ForgeColor(0.03f, 0.03f, 0.04f, 1.0f);
         const TEVector4 clearColor(bg.r, bg.g, bg.b, 1.0f);
 
         if (IsOpenGLFamilyAPI())
@@ -435,7 +436,8 @@ public:
             return;
         }
 
-        // DirectX 11 / non-GL RHI path: shares main IForgeUIRenderBackend & device textures across all secondary OS windows
+        // DirectX 11 / non-GL RHI path: shares main IForgeUIRenderBackend & device textures across all secondary OS
+        // windows
         if (!s.Backend)
             return;
         if (!slot->SwapChainCreated)
@@ -578,8 +580,8 @@ public:
             int h = 0;
             glfwGetWindowPos(win, &x, &y);
             glfwGetWindowSize(win, &w, &h);
-            *savedRect = UIRect{static_cast<float>(x), static_cast<float>(y), static_cast<float>(w),
-                                static_cast<float>(h)};
+            *savedRect =
+                UIRect{static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h)};
 
             int count = 0;
             GLFWmonitor **monitors = glfwGetMonitors(&count);
@@ -631,8 +633,8 @@ public:
             glfwGetMonitorContentScale(monitors[i], &sx, &sy);
             UIMonitorInfo info;
             info.Index = static_cast<int32_t>(i);
-            info.WorkArea = UIRect{static_cast<float>(mx), static_cast<float>(my), static_cast<float>(mw),
-                                   static_cast<float>(mh)};
+            info.WorkArea =
+                UIRect{static_cast<float>(mx), static_cast<float>(my), static_cast<float>(mw), static_cast<float>(mh)};
             info.DPIScale = TEVector2(sx > 0.0f ? sx : 1.0f, sy > 0.0f ? sy : 1.0f);
             info.IsPrimary = (monitors[i] == primary);
             out.Add(info);
@@ -836,8 +838,8 @@ void ForgeTimeGUIBackend::UpdateMainViewportMetrics()
         glfwGetWindowSize(s.Window, &ww, &wh);
     }
 
-    const bool geometryChanged = !s.MainWinMetricsValid || sx != s.MainWinPosX || sy != s.MainWinPosY ||
-                                 ww != s.MainWinW || wh != s.MainWinH;
+    const bool geometryChanged =
+        !s.MainWinMetricsValid || sx != s.MainWinPosX || sy != s.MainWinPosY || ww != s.MainWinW || wh != s.MainWinH;
     if (!geometryChanged)
         return;
 
@@ -979,8 +981,7 @@ UIViewportID ForgeTimeGUIBackend::TearOffWindowToViewport(const TEString &title,
     return CreateSecondaryViewport(desc, TEVector2(s.DisplayScaleX, s.DisplayScaleY));
 }
 
-void ForgeTimeGUIBackend::SetSecondaryViewportCloseCallback(
-    TEFunction<bool(UIViewportID id, const TEString &title)> fn)
+void ForgeTimeGUIBackend::SetSecondaryViewportCloseCallback(TEFunction<bool(UIViewportID id, const TEString &title)> fn)
 {
     ForgeUIContextAccess::GetState().SecondaryViewportCloseCallback = TEMove(fn);
 }

@@ -20,6 +20,7 @@ public:
     static bool IsFileAssociationRegistered(const TEString &extension, const TEString &appPath);
 
     static TEString GetExecutablePath();
+    static TEString GetApplicationDirectory();
     static TEString GetEngineRootDirectory();
     static bool RevealInExplorer(const TEString &path);
 

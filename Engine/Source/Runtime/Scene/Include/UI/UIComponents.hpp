@@ -735,8 +735,8 @@ struct TE_API HUDDataValue
         case EHUDValueKind::String:
             return StringVal == other.StringVal;
         case EHUDValueKind::Color:
-            return ColorVal.r == other.ColorVal.r && ColorVal.g == other.ColorVal.g &&
-                   ColorVal.b == other.ColorVal.b && ColorVal.a == other.ColorVal.a;
+            return ColorVal.r == other.ColorVal.r && ColorVal.g == other.ColorVal.g && ColorVal.b == other.ColorVal.b &&
+                   ColorVal.a == other.ColorVal.a;
         default:
             return RawBits == other.RawBits;
         }

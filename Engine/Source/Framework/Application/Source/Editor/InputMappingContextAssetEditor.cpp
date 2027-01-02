@@ -137,8 +137,8 @@ static void DrawInputMappingContextEditor(AssetEditorTabComponent &tab)
         if (TEFileSystem::Exists(tab.AssetPath))
             AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "InputMappingContext");
         else
-            AssetLoadSystem::CreateDefault(world, tab.LoadedAssetHandle, "InputMappingContext",
-                                           tab.AssetPath.GetStem(), tab.AssetPath);
+            AssetLoadSystem::CreateDefault(world, tab.LoadedAssetHandle, "InputMappingContext", tab.AssetPath.GetStem(),
+                                           tab.AssetPath);
         contextAsset = world.GetData<InputMappingContext>(tab.LoadedAssetHandle);
     }
     if (!contextAsset)
@@ -396,8 +396,7 @@ static struct IMCCompletionRegistrar
                             const TEString &actName = imc->Mappings[m].Action.Name;
                             if (!actName.IsEmpty())
                             {
-                                outItems.Add({actName, "\"" + actName + "\"",
-                                              "Input Action (" + imc->ContextName + ")",
+                                outItems.Add({actName, "\"" + actName + "\"", "Input Action (" + imc->ContextName + ")",
                                               TScriptCompletionKind::Global});
                             }
                         }

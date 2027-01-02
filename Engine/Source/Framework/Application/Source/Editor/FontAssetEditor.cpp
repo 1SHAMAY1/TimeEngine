@@ -147,9 +147,9 @@ static void DrawFontEditor(AssetEditorTabComponent &tab)
     TimeGUI::EndRow();
     if (Abs(state.RebakePixelSize - fontAsset->PixelSize) > 0.25f)
     {
-        TimeGUI::TextMuted(TEString::Format(
-            "Pending bake size: %.0f px (currently baked at %.0f px) — click 'Rebake Atlas' to apply.",
-            state.RebakePixelSize, fontAsset->PixelSize));
+        TimeGUI::TextMuted(
+            TEString::Format("Pending bake size: %.0f px (currently baked at %.0f px) — click 'Rebake Atlas' to apply.",
+                             state.RebakePixelSize, fontAsset->PixelSize));
     }
 
     TimeGUI::Separator();
@@ -254,7 +254,8 @@ static void DrawFontEditor(AssetEditorTabComponent &tab)
     {
         TimeGUITextureID texId = TECast<TimeGUITextureID>(atlasTex->GetRendererID());
         float32 atlasAvailW = TimeGUI::GetAvailableRegion().x;
-        float32 previewH = atlasAvailW * (TECast<float32>(fontAsset->AtlasHeight) / TECast<float32>(fontAsset->AtlasWidth));
+        float32 previewH =
+            atlasAvailW * (TECast<float32>(fontAsset->AtlasHeight) / TECast<float32>(fontAsset->AtlasWidth));
         TimeGUI::Image(texId, TEVector2(atlasAvailW, previewH), TEVector2(0, 0), TEVector2(1, 1));
     }
     else

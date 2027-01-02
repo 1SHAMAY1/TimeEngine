@@ -3,7 +3,14 @@
 #include "Reflection/TEReflection.hpp"
 
 static thread_local int32 s_PluginRegistrationDepth = 0;
-static thread_local TEString s_CurrentRegistrationOwner;
+static thread_local TEFixedArray<uint8, 256> s_CurrentRegistrationOwnerBuf{};
+
+static TEString ReadCurrentRegistrationOwner()
+{
+    if (s_CurrentRegistrationOwnerBuf[0] == 0)
+        return TEString();
+    return TEString(reinterpret_cast<const char *>(s_CurrentRegistrationOwnerBuf.Data()));
+}
 
 bool TEValidateCategoryPath(TEStringView category, TEString *outError)
 {
@@ -37,13 +44,11 @@ bool TEValidateCategoryPath(TEStringView category, TEString *outError)
         size_t end = (pipe == TEStringView::npos) ? len : pipe;
         size_t segStart = start;
         size_t segEnd = end;
-        while (segStart < segEnd &&
-               (category[segStart] == ' ' || category[segStart] == '\t' || category[segStart] == '\r' ||
-                category[segStart] == '\n'))
+        while (segStart < segEnd && (category[segStart] == ' ' || category[segStart] == '\t' ||
+                                     category[segStart] == '\r' || category[segStart] == '\n'))
             ++segStart;
-        while (segEnd > segStart &&
-               (category[segEnd - 1] == ' ' || category[segEnd - 1] == '\t' || category[segEnd - 1] == '\r' ||
-                category[segEnd - 1] == '\n'))
+        while (segEnd > segStart && (category[segEnd - 1] == ' ' || category[segEnd - 1] == '\t' ||
+                                     category[segEnd - 1] == '\r' || category[segEnd - 1] == '\n'))
             --segEnd;
         if (segEnd <= segStart)
         {
@@ -58,10 +63,7 @@ bool TEValidateCategoryPath(TEStringView category, TEString *outError)
     return true;
 }
 
-static bool TEIsFiniteDoubleVal(double v)
-{
-    return (v == v) && ((v - v) == 0.0);
-}
+static bool TEIsFiniteDoubleVal(double v) { return (v == v) && ((v - v) == 0.0); }
 
 static bool TEIsWholeIntegerDouble(double v)
 {
@@ -89,7 +91,8 @@ static TEValidatedScalarKind TEClassifyPropertyTypeName(TEStringView rawType)
     size_t e = rawType.size();
     while (s < e && (rawType[s] == ' ' || rawType[s] == '\t' || rawType[s] == '\r' || rawType[s] == '\n'))
         ++s;
-    while (e > s && (rawType[e - 1] == ' ' || rawType[e - 1] == '\t' || rawType[e - 1] == '\r' || rawType[e - 1] == '\n'))
+    while (e > s &&
+           (rawType[e - 1] == ' ' || rawType[e - 1] == '\t' || rawType[e - 1] == '\r' || rawType[e - 1] == '\n'))
         --e;
     if (s >= e)
         return TEValidatedScalarKind::Unknown;
@@ -119,12 +122,11 @@ static TEValidatedScalarKind TEClassifyPropertyTypeName(TEStringView rawType)
         t == "long double")
         return TEValidatedScalarKind::Float;
 
-    if (t.Contains("<") || t.Contains("*") || t.Contains("&") || t == "TEString" || t == "String" ||
-        t == "TEVector2" || t == "Vector2" || t == "TEVector" || t == "Vector3" || t == "TEVector4" ||
-        t == "Vector4" || t == "TEColor" || t == "Color" || t == "TERotator" || t == "TEScale" ||
-        t == "TETransform" || t == "TEQuat" || t == "TEMatrix4" || t == "Object" || t == "ObjectRef" ||
-        t == "Entity" || t == "Asset" || t == "AssetHandle" || t == "EntityID" || t == "char" || t == "wchar_t" ||
-        t == "char16_t" || t == "char32_t")
+    if (t.Contains("<") || t.Contains("*") || t.Contains("&") || t == "TEString" || t == "String" || t == "TEVector2" ||
+        t == "Vector2" || t == "TEVector" || t == "Vector3" || t == "TEVector4" || t == "Vector4" || t == "TEColor" ||
+        t == "Color" || t == "TERotator" || t == "TEScale" || t == "TETransform" || t == "TEQuat" || t == "TEMatrix4" ||
+        t == "Object" || t == "ObjectRef" || t == "Entity" || t == "Asset" || t == "AssetHandle" || t == "EntityID" ||
+        t == "char" || t == "wchar_t" || t == "char16_t" || t == "char32_t")
         return TEValidatedScalarKind::NonScalar;
 
     return TEValidatedScalarKind::NonScalar;
@@ -192,8 +194,8 @@ bool TEValidatePropertySpec(const TEPropertySpec &spec, TEMemberModifiers modifi
     }
 
     // UI Metadata (ClampMin / ClampMax / Slider / Thumb / Checkbox) validation
-    const bool hasNumericUI = spec.HasClampMin || spec.HasClampMax || spec.SliderType != TEPropertySliderType::None ||
-                              spec.HasExplicitThumb;
+    const bool hasNumericUI =
+        spec.HasClampMin || spec.HasClampMax || spec.SliderType != TEPropertySliderType::None || spec.HasExplicitThumb;
     const bool hasCheckbox = (spec.BoolStyle == TEPropertyBoolStyle::Checkbox);
 
     if (spec.HasClampMin && !TEIsFiniteDoubleVal(spec.ClampMin))
@@ -810,7 +812,8 @@ TScriptValue TEFunctionDesc::Call(TESpan<const TScriptValue> args) const
 {
     if (!Thunk)
         return TScriptValue::Nil();
-    if (Net.HasAuthorityGuard() && !TEReflectionRegistry::Get().CheckNetAuthority(Net.GetAuthorityGuard(), nullptr, Name))
+    if (Net.HasAuthorityGuard() &&
+        !TEReflectionRegistry::Get().CheckNetAuthority(Net.GetAuthorityGuard(), nullptr, Name))
         return TScriptValue::Nil();
     return Thunk(nullptr, args);
 }
@@ -819,7 +822,8 @@ TScriptValue TEFunctionDesc::CallOn(void *instance, TESpan<const TScriptValue> a
 {
     if (!Thunk)
         return TScriptValue::Nil();
-    if (Net.HasAuthorityGuard() && !TEReflectionRegistry::Get().CheckNetAuthority(Net.GetAuthorityGuard(), instance, Name))
+    if (Net.HasAuthorityGuard() &&
+        !TEReflectionRegistry::Get().CheckNetAuthority(Net.GetAuthorityGuard(), instance, Name))
         return TScriptValue::Nil();
     return Thunk(instance, args);
 }
@@ -876,13 +880,21 @@ bool TEReflectionRegistry::IsRegistrationOwnerPlugin() const { return s_PluginRe
 
 void TEReflectionRegistry::SetRegistrationOwner(const TEString &ownerName)
 {
-    s_CurrentRegistrationOwner = ownerName;
+    if (ownerName.IsEmpty())
+    {
+        s_CurrentRegistrationOwnerBuf[0] = 0;
+        return;
+    }
+    const size_t copyLen = ownerName.Length() < (s_CurrentRegistrationOwnerBuf.Size() - 1)
+                               ? ownerName.Length()
+                               : (s_CurrentRegistrationOwnerBuf.Size() - 1);
+    const char *src = ownerName.c_str();
+    for (size_t i = 0; i < copyLen; ++i)
+        s_CurrentRegistrationOwnerBuf[i] = static_cast<uint8>(src[i]);
+    s_CurrentRegistrationOwnerBuf[copyLen] = 0;
 }
 
-const TEString &TEReflectionRegistry::GetRegistrationOwner() const
-{
-    return s_CurrentRegistrationOwner;
-}
+TEString TEReflectionRegistry::GetRegistrationOwner() const { return ReadCurrentRegistrationOwner(); }
 
 TETypeId TEReflectionRegistry::InternTypeIdLocked(const TEString &typeName)
 {
@@ -1080,8 +1092,8 @@ void TEReflectionRegistry::RegisterType(const TEClass &cls)
         copy.SetSource(TETypeSource::Plugin);
         m_PluginOwnedClasses.Add(className);
     }
-    if (!s_CurrentRegistrationOwner.IsEmpty())
-        m_ClassOwners[className] = s_CurrentRegistrationOwner;
+    if (s_CurrentRegistrationOwnerBuf[0] != 0)
+        m_ClassOwners[className] = ReadCurrentRegistrationOwner();
 
     TETypeDescriptor desc;
     desc.Name = className;
@@ -1136,8 +1148,8 @@ void TEReflectionRegistry::RegisterStruct(const TEStruct &st)
         copy.Source = TETypeSource::Plugin;
         m_PluginOwnedStructs.Add(structName);
     }
-    if (!s_CurrentRegistrationOwner.IsEmpty())
-        m_StructOwners[structName] = s_CurrentRegistrationOwner;
+    if (s_CurrentRegistrationOwnerBuf[0] != 0)
+        m_StructOwners[structName] = ReadCurrentRegistrationOwner();
 
     TETypeDescriptor desc;
     desc.Name = structName;
@@ -1184,8 +1196,8 @@ void TEReflectionRegistry::RegisterEnum(const TEReflectedEnum &en)
         copy.Source = TETypeSource::Plugin;
         m_PluginOwnedEnums.Add(copy.Name);
     }
-    if (!s_CurrentRegistrationOwner.IsEmpty())
-        m_EnumOwners[copy.Name] = s_CurrentRegistrationOwner;
+    if (s_CurrentRegistrationOwnerBuf[0] != 0)
+        m_EnumOwners[copy.Name] = ReadCurrentRegistrationOwner();
 
     m_Enums[copy.Name] = copy;
 
@@ -1261,8 +1273,8 @@ void TEReflectionRegistry::RegisterAssetType(const TEString &typeName, const TEA
 
     if (info.Source == TETypeSource::Plugin && !m_PluginOwnedAssetTypes.Contains(typeName))
         m_PluginOwnedAssetTypes.Add(typeName);
-    if (!s_CurrentRegistrationOwner.IsEmpty())
-        m_AssetTypeOwners[typeName] = s_CurrentRegistrationOwner;
+    if (s_CurrentRegistrationOwnerBuf[0] != 0)
+        m_AssetTypeOwners[typeName] = ReadCurrentRegistrationOwner();
 
     m_AssetTypes[typeName] = info;
 
@@ -1619,8 +1631,8 @@ TEFuncId TEReflectionRegistry::RegisterFunctionDesc(const TEFunctionDesc &desc)
 
     if (IsRegistrationOwnerPlugin())
         m_PluginOwnedFunctions.Add(copy.Name);
-    if (!s_CurrentRegistrationOwner.IsEmpty())
-        m_FunctionOwners[copy.Name] = s_CurrentRegistrationOwner;
+    if (s_CurrentRegistrationOwnerBuf[0] != 0)
+        m_FunctionOwners[copy.Name] = ReadCurrentRegistrationOwner();
     ++m_Generation;
     return id;
 }

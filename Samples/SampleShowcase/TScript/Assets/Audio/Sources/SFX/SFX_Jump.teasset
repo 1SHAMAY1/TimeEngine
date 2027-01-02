@@ -1,7 +1,7 @@
 // AssetType: AudioClip
 ---BeginTScript---
 sound_cue "SFX_Jump" {
-    clip = "E:/TimeEngine/Resources/Templates/SampleShowcase/TScript/Assets/Audio/Sources/SFX/SFX_Jump.wav"
+    clip = "SFX_Jump.wav"
     volume = 1.00
     pitch = 1.00
     loop = false

@@ -84,5 +84,5 @@ public:
         }
     }
 
-    inline static const TEString StaticClassName = "NetworkTransformComponent";
+    inline static const TEStringView StaticClassName = "NetworkTransformComponent";
 };

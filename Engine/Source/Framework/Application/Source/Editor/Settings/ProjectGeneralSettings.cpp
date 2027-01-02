@@ -77,8 +77,8 @@ static void DrawProjectGeneralSettings()
         TimeGUI::InputText("Icon Path", config.IconPath, UIDimension::Px(pathFieldW));
         if (TimeGUI::Button("Browse##AppIcon", TEVector2(76.0f, 28.0f)))
         {
-            TEString file =
-                PlatformUtils::OpenFile("Icon / Image Files (*.png;*.ico;*.jpg)\0*.png;*.ico;*.jpg\0All Files (*.*)\0*.*\0");
+            TEString file = PlatformUtils::OpenFile(
+                "Icon / Image Files (*.png;*.ico;*.jpg)\0*.png;*.ico;*.jpg\0All Files (*.*)\0*.*\0");
             if (!file.IsEmpty())
                 config.IconPath = file;
         }

@@ -10,8 +10,7 @@ public:
     ~OpenH264MP4Backend() override;
 
     bool Open(const VideoRecordConfig &config) override;
-    bool WriteFrame(const uint8 *pixels, uint32 width, uint32 height, uint32 strideBytes,
-                    uint64 timestampNs) override;
+    bool WriteFrame(const uint8 *pixels, uint32 width, uint32 height, uint32 strideBytes, uint64 timestampNs) override;
     bool WriteAudioSamples(const int16 *pcmData, uint32 frameCount, uint32 channels, uint32 sampleRate) override;
     void Close() override;
 

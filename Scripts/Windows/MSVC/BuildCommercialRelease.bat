@@ -22,9 +22,10 @@ if exist "ThirdParty\Premake\Windows\premake5.exe" (
     "ThirdParty\Premake\Windows\premake5.exe" --file="Premake5.lua" check-rules
     if %errorlevel% neq 0 (
         echo [ERROR] Rule check failed! Build aborted.
-        pause
+        if not defined CI pause
         exit /b 1
     )
+    set "TE_RULES_CHECKED=1"
 )
 
 :: Locate vswhere dynamically via environment, registry & mounted drives
@@ -99,15 +100,18 @@ if defined MAJOR_VER if defined MINOR_VER (
 )
 
 :: Build Solution
-echo [=== Building TimeEngine.sln (Dist|x64)... ===]
+set /a BUILD_JOBS=%NUMBER_OF_PROCESSORS% / 2
+if %BUILD_JOBS% lss 1 set BUILD_JOBS=1
+if %BUILD_JOBS% gtr 4 set BUILD_JOBS=4
+echo [=== Building TimeEngine.sln (Dist|x64, max %BUILD_JOBS% parallel jobs)... ===]
 echo [Note: This may take a few minutes...]
-msbuild "%SLN_PATH%" /p:Configuration=Dist /p:Platform=x64 %TOOLSET_ARG% /t:Rebuild /m:4
+msbuild "%SLN_PATH%" /p:Configuration=Dist /p:Platform=x64 %TOOLSET_ARG% /t:Rebuild /m:%BUILD_JOBS%
 if %errorlevel% neq 0 (
     echo [ERROR] Build Failed!
-    pause
+    if not defined CI pause
     exit /b 1
 )
 
 echo.
 echo [SUCCESS] Build Successful!
-pause
+if not defined CI pause

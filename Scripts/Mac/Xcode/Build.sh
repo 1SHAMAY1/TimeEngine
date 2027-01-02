@@ -11,10 +11,9 @@ pause_if_interactive() {
 }
 
 usage() {
-    echo "Usage: $(basename "$0") [Debug|Release|Dist] [--graphics-api=<api>] ["
+    echo "Usage: $(basename "$0") [Debug|Release|Dist] [--graphics-api=<api>]"
     echo "  Config:         Debug (default), Release, Dist (case-insensitive)"
     echo "  --graphics-api: dx11 | opengl | vulkan | opengles | metal | all (default: all)"
-    echo "  --ui-backend:   all (default) | imgui | forgeui"
 }
 
 XCODE_CONFIG="Debug"
@@ -46,9 +45,6 @@ for arg in "$@"; do
         dx11|opengl|vulkan|opengles|metal|all)
             GRAPHICS_API="$arg_lower"
             ;;
-            ;;
-        imgui|forgeui)
-            ;;
         *)
             echo "[ERROR] Unknown argument: $arg"
             usage
@@ -68,13 +64,7 @@ case "$GRAPHICS_API" in
         ;;
 esac
 
-    all|imgui|forgeui) ;;
-    *)
-        usage
-        pause_if_interactive "Press Enter to exit..."
-        exit 1
-        ;;
-esac
+CURRENT_STAMP="api=$GRAPHICS_API"
 
 
 # Locate premake5
@@ -173,7 +163,7 @@ else
         filepath="${filepath//\"/}"
 
         case "$filepath" in
-            Premake5.lua|*/Premake5.lua|Scripts/Premake/*)
+            [Pp]remake5.lua|*/[Pp]remake5.lua|Scripts/Premake/*)
                 NEED_PREMAKE=1
                 PREMAKE_REASON="Premake configuration changed ($filepath)"
                 break
@@ -198,6 +188,7 @@ cd "$ROOT_DIR"
 
 if [ "$NEED_PREMAKE" -eq 1 ]; then
     echo "[INFO] Running Premake ($PREMAKE_REASON)..."
+    "$PREMAKE_BIN" --file="$ROOT_DIR/Premake5.lua" --graphics-api="$GRAPHICS_API" xcode4
     if [ $? -ne 0 ]; then
         echo "[ERROR] Premake generation failed."
         pause_if_interactive "Press Enter to exit..."
@@ -224,10 +215,17 @@ if [ $? -ne 0 ]; then
     pause_if_interactive "Press Enter to exit..."
     exit 1
 fi
+export TE_RULES_CHECKED=1
 
 # 5. Incremental Build
-echo "[INFO] Running xcodebuild ($XCODE_CONFIG)..."
-DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer" xcodebuild -workspace "$WORKSPACE_FILE" -scheme TimeEditor -configuration "$XCODE_CONFIG" -parallelizeTargets build
+BUILD_JOBS=$(( $(sysctl -n hw.ncpu 2>/dev/null || echo 4) / 2 ))
+[ "$BUILD_JOBS" -lt 1 ] && BUILD_JOBS=1
+[ "$BUILD_JOBS" -gt 4 ] && BUILD_JOBS=4
+echo "[INFO] Running xcodebuild ($XCODE_CONFIG, ${BUILD_JOBS} parallel job(s))..."
+if [ -z "${DEVELOPER_DIR:-}" ] && [ -d "/Applications/Xcode.app/Contents/Developer" ]; then
+    export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
+fi
+xcodebuild -workspace "$WORKSPACE_FILE" -scheme TimeEditor -configuration "$XCODE_CONFIG" -jobs "$BUILD_JOBS" -parallelizeTargets build
 if [ $? -ne 0 ]; then
     echo "[ERROR] Build failed!"
     pause_if_interactive "Press Enter to exit..."

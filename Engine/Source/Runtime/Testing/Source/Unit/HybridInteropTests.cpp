@@ -183,13 +183,12 @@ TE_TEST_CASE(HybridInterop, TScriptHeaderGen_AccessStaticReadOnlyAndTooltip)
     TEFileSystem::RemoveAll(tempDir);
     TEFileSystem::CreateDirectories(tempDir);
 
-    const TEString src =
-        "class InteropHero\n"
-        "    public:\n"
-        "    static float GlobalScale = 2.0\n"
-        "    float Health = 100.0\n"
-        "    #[Tooltip = \"Performs server dash\", Server, Reliable]\n"
-        "    void Dash() {}\n";
+    const TEString src = "class InteropHero\n"
+                         "    public:\n"
+                         "    static float GlobalScale = 2.0\n"
+                         "    float Health = 100.0\n"
+                         "    #[Tooltip = \"Performs server dash\", Server, Reliable]\n"
+                         "    void Dash() {}\n";
 
     TScriptProgram prog;
     TE_CHECK(TScriptParser::ValidateSource(src, nullptr, &prog));
@@ -204,10 +203,9 @@ TE_TEST_CASE(HybridInterop, TScriptHeaderGen_AccessStaticReadOnlyAndTooltip)
     TE_CHECK(text.Contains("kNetBits_Dash"));
 
     // True-ECS: private/protected sections must be rejected in TScript
-    const TEString privateSrc =
-        "class InteropHero\n"
-        "    private:\n"
-        "    float SecretCode = 99.0\n";
+    const TEString privateSrc = "class InteropHero\n"
+                                "    private:\n"
+                                "    float SecretCode = 99.0\n";
     TScriptDiagnostic privDiag;
     TE_CHECK(!TScriptParser::ValidateSource(privateSrc, &privDiag));
     TE_CHECK(privDiag.message.Contains("private"));
@@ -347,10 +345,12 @@ TE_TEST_CASE(HybridInterop, TScript_SafetyGuardsAndExecutionHook)
     TE_CHECK(TScriptParser::ValidateSource(factSrc, nullptr, factProg.get()));
     TScriptInterpreter factInterp;
     int32_t hookCalls = 0;
-    factInterp.SetExecutionHook([&](const TEString &fn, int32_t) {
-        if (fn == "Fact")
-            ++hookCalls;
-    });
+    factInterp.SetExecutionHook(
+        [&](const TEString &fn, int32_t)
+        {
+            if (fn == "Fact")
+                ++hookCalls;
+        });
     factInterp.LoadProgram(factProg);
     TEArray<TScriptValue> fArgs;
     fArgs.Add(TScriptValue::Number(5));
@@ -370,18 +370,16 @@ TE_TEST_CASE(HybridInterop, TScript_MalformedFuzzSafety)
         deepParens += ")";
     const TEString deepSrc = "on_ready() { var x = " + deepParens + " }\n";
 
-    const TEString cases[] = {
-        "on_ready() { if (true) {",
-        "class Broken\n    private:\n    float Secret = 1.0\n",
-        "class Broken\n    protected:\n    void Hide() {}\n",
-        "on_ready() { var x = + * / ; }",
-        "on_ready() { switch () { case : } }",
-        "on_ready() { parallel { } }",
-        "@@@@ !!!! #### $$$$",
-        "on_ready() { var s = \"unterminated",
-        "on_ready() { return 1 / 0 + 5 % 0 }",
-        deepSrc
-    };
+    const TEString cases[] = {"on_ready() { if (true) {",
+                              "class Broken\n    private:\n    float Secret = 1.0\n",
+                              "class Broken\n    protected:\n    void Hide() {}\n",
+                              "on_ready() { var x = + * / ; }",
+                              "on_ready() { switch () { case : } }",
+                              "on_ready() { parallel { } }",
+                              "@@@@ !!!! #### $$$$",
+                              "on_ready() { var s = \"unterminated",
+                              "on_ready() { return 1 / 0 + 5 % 0 }",
+                              deepSrc};
 
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i)
     {
@@ -423,11 +421,11 @@ TE_TEST_CASE(HybridInterop, TScript_DeterminismRewindAndZeroStringReflection)
     cls.AddProperty(TEProperty::MakeNative("Name", "String", offsetof(RewindActor, Name), sizeof(TEString),
                                            &TEPropertyStringCodec<TEString>::ToStringAt,
                                            &TEPropertyStringCodec<TEString>::FromStringAt));
-    cls.AddProperty(TEProperty::MakeNative("Vel", "Vector3", offsetof(RewindActor, Vel), sizeof(TEVector), nullptr,
-                                           nullptr));
-    TEFunctionDesc boostFn = ::MakeFunctionDesc("Boost", [](TESpan<const TScriptValue> args) -> TScriptValue {
-        return TScriptValue::Number(args.size() > 0 ? args[0].AsNumber() * 2.0 : 0.0);
-    });
+    cls.AddProperty(
+        TEProperty::MakeNative("Vel", "Vector3", offsetof(RewindActor, Vel), sizeof(TEVector), nullptr, nullptr));
+    TEFunctionDesc boostFn =
+        ::MakeFunctionDesc("Boost", [](TESpan<const TScriptValue> args) -> TScriptValue
+                           { return TScriptValue::Number(args.size() > 0 ? args[0].AsNumber() * 2.0 : 0.0); });
     boostFn.Name = "Boost";
     boostFn.Modifiers = TEMemberModifiers::Public(false);
     cls.AddMethod(boostFn);

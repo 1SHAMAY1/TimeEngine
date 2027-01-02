@@ -57,10 +57,7 @@ TEString TTSAsset::SerializeToText() const
     return out;
 }
 
-bool TTSAsset::SaveToFile(const TEString &path)
-{
-    return TEFileSystem::WriteAllText(path, SerializeToText());
-}
+bool TTSAsset::SaveToFile(const TEString &path) { return TEFileSystem::WriteAllText(path, SerializeToText()); }
 
 bool TTSAsset::LoadFromFile(const TEString &path)
 {

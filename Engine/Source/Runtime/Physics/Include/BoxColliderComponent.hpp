@@ -64,4 +64,3 @@ public:
         renderer->DrawLine(TEVector2(c3.x, c3.y), TEVector2(c0.x, c0.y), kThickness, col);
     }
 };
-

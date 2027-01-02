@@ -70,7 +70,7 @@ public:
     TE_API static bool IsCursorVisible();
 
     // --- Mouse Scroll ---
-    TE_API static MouseDelta GetMouseScrollDelta(); // (x, y) — drains accumulated delta
+    TE_API static MouseDelta GetMouseScrollDelta();  // (x, y) — drains accumulated delta
     TE_API static MouseDelta PeekMouseScrollDelta(); // (x, y) — non-destructive peek
     TE_API static void SetMouseScrollDelta(float x, float y);
 

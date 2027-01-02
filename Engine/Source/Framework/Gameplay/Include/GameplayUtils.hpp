@@ -59,7 +59,7 @@ TE_CLASS()
 class TE_API GameplayUtils : public TFunctionLibrary
 {
 public:
-    inline static const TEString StaticClassName = "GameplayUtils";
+    inline static const TEStringView StaticClassName = "GameplayUtils";
 
     // ── Build & Packaging Environment Queries ───────────────────────────
     TE_FUNCTION()

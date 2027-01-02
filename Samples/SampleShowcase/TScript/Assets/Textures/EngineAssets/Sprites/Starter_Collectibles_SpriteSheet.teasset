@@ -1,5 +1,5 @@
 SpriteSheet: Starter_Collectibles_SpriteSheet
-TexturePath: E:\TimeEngine\Resources\Templates\SampleShowcase/Assets/Textures/EngineAssets/Sprites/Starter_Collectibles.teasset
+TexturePath: Starter_Collectibles.teasset
 CellWidth: 32
 CellHeight: 32
 PaddingX: 0

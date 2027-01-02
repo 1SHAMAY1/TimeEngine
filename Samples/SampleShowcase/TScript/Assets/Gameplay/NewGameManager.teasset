@@ -1,6 +1,6 @@
 GameManagerAsset: NewGameManager
-PlayerAsset: E:\TimeEngine\Resources\Templates\SampleShowcase/Assets\NewPlayer.teasset
-ControllerAsset: E:\TimeEngine\Resources\Templates\SampleShowcase/Assets\NewPlayerController.teasset
+PlayerAsset: NewPlayer.teasset
+ControllerAsset: NewPlayerController.teasset
 AutoSpawnPlayer: true
 DefaultTimeScale: 1.00
 ---BeginTScript---

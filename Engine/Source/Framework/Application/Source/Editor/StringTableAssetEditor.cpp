@@ -240,9 +240,9 @@ static void DrawStringTableEditor(AssetEditorTabComponent &tab)
     {
         StringTableEntry &sel = entries[state.SelectedIndex];
         TimeGUI::Separator();
-        TimeGUI::TextColored(TEColor(1.0f, 0.84f, 0.0f, 1.0f),
-                             TEString::Format("Selected: [%s] %s (%s)", sel.Namespace.c_str(), sel.Key.c_str(),
-                                              sel.Culture.c_str()));
+        TimeGUI::TextColored(
+            TEColor(1.0f, 0.84f, 0.0f, 1.0f),
+            TEString::Format("Selected: [%s] %s (%s)", sel.Namespace.c_str(), sel.Key.c_str(), sel.Culture.c_str()));
 
         TimeGUI::BeginRow(6.0f);
         if (TimeGUI::InputText("##SelComment", sel.Comment, "Metadata / Comment..."))

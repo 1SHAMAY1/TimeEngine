@@ -78,12 +78,10 @@ public:
 
     bool DrawByTypeId(const TEPropertyDrawContext &ctx, void *addr, const TEString &displayName) const;
     bool DrawByTypeId(TETypeId typeId, void *addr, const TEString &displayName,
-                      TEContainerKind container = TEContainerKind::Single,
-                      TETypeId keyTypeId = TE_INVALID_TYPE_ID,
+                      TEContainerKind container = TEContainerKind::Single, TETypeId keyTypeId = TE_INVALID_TYPE_ID,
                       uint32_t drawFlags = TEPropertyDraw_None, size_t fieldSize = 0) const;
     bool DrawByTypeName(const TEString &typeName, void *addr, const TEString &displayName,
-                        TEContainerKind container = TEContainerKind::Single,
-                        TETypeId keyTypeId = TE_INVALID_TYPE_ID,
+                        TEContainerKind container = TEContainerKind::Single, TETypeId keyTypeId = TE_INVALID_TYPE_ID,
                         uint32_t drawFlags = TEPropertyDraw_None, size_t fieldSize = 0) const;
 
     static const TEPropertyDrawContext *GetActiveDrawContext();
@@ -161,11 +159,12 @@ template <typename T> struct TEPropertyDrawerTypedAutoRegister
     TEPropertyDrawerTypedAutoRegister(const char *typeName, TEPropertyDrawFn drawFn)
     {
         TEPropertyDrawFn dataAdapter;
-        if constexpr (requires { T{}; } &&
-                      requires(void *p, const TEString &s) {
-                          TEPropertyDrawer<T>::Serialize(p);
-                          TEPropertyDrawer<T>::Deserialize(p, s);
-                      })
+        if constexpr (
+            requires { T{}; } &&
+            requires(void *p, const TEString &s) {
+                TEPropertyDrawer<T>::Serialize(p);
+                TEPropertyDrawer<T>::Deserialize(p, s);
+            })
         {
             dataAdapter = [nativeFn = drawFn](void *strAddr, const TEString &label) -> bool
             {

@@ -394,7 +394,8 @@ static void DrawSkeletalDataEditor(AssetEditorTabComponent &tab)
 {
     SkeletalTabState &st = GetOrCreateSkeletalTabState(tab.AssetPath);
     AssetWorld &assetWorld = AssetWorld::Get();
-    auto asset = (tab.LoadedAssetHandle != 0) ? assetWorld.GetPayloadRef<SkeletalDataAsset>(tab.LoadedAssetHandle) : nullptr;
+    auto asset =
+        (tab.LoadedAssetHandle != 0) ? assetWorld.GetPayloadRef<SkeletalDataAsset>(tab.LoadedAssetHandle) : nullptr;
     bool needsSync = false;
     if (!asset)
     {
@@ -441,7 +442,8 @@ static void DrawSkeletalDataEditor(AssetEditorTabComponent &tab)
             st.SelectedAnimation = st.ActiveAsset->GetAnimations().begin()->first;
         if (st.SelectedBoneIndex < 0 && st.ActiveAsset->GetHierarchy().GetBoneCount() > 0)
             st.SelectedBoneIndex = 0;
-        st.Evaluator.EvaluateAtTime(st.ActiveAsset->GetAnimation(st.SelectedAnimation), st.CurrentTime, TEMatrix4(1.0f));
+        st.Evaluator.EvaluateAtTime(st.ActiveAsset->GetAnimation(st.SelectedAnimation), st.CurrentTime,
+                                    TEMatrix4(1.0f));
     }
 
     TimeGUI::BeginRow(6.0f);

@@ -89,7 +89,8 @@ void SpriteEditorPlugin::OnLoad()
     resizeModal.ModalId = "resize_canvas";
     resizeModal.Title = "Resize Canvas";
     resizeModal.Priority = 210;
-    resizeModal.IsOpenFn = [mode]() { return mode->m_PixelPaintSubmode && mode->m_PixelPaintSubmode->IsResizeModalOpen(); };
+    resizeModal.IsOpenFn = [mode]()
+    { return mode->m_PixelPaintSubmode && mode->m_PixelPaintSubmode->IsResizeModalOpen(); };
     resizeModal.DrawFn = [mode]()
     {
         if (mode->m_PixelPaintSubmode && mode->m_PixelPaintSubmode->IsResizeModalOpen())
@@ -180,22 +181,25 @@ void SpriteEditorPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min
             TEVector2 cMin(gridX + col * cell, gridY + r * cell);
             TEVector2 cMax(cMin.x + cell - 1.0f, cMin.y + cell - 1.0f);
             unsigned int colVal = heartMap[r][col] ? heartMap[r][col] : 0xFF3D1E28;
-            TEColor cellCol = TEColor::FromRGBA8(TECast<uint8_t>(colVal & 0xFFu),
-                                                 TECast<uint8_t>((colVal >> 8) & 0xFFu),
-                                                 TECast<uint8_t>((colVal >> 16) & 0xFFu),
-                                                 TECast<uint8_t>((colVal >> 24) & 0xFFu));
+            TEColor cellCol =
+                TEColor::FromRGBA8(TECast<uint8_t>(colVal & 0xFFu), TECast<uint8_t>((colVal >> 8) & 0xFFu),
+                                   TECast<uint8_t>((colVal >> 16) & 0xFFu), TECast<uint8_t>((colVal >> 24) & 0xFFu));
             dl.AddRectFilled(cMin, cMax, cellCol, 1.0f);
         }
     }
 
     // Crosshair cursor
     TEVector2 cur(gridX + 1.0f * cell + cell * 0.5f, gridY + 1.0f * cell + cell * 0.5f);
-    dl.AddRect(TEVector2(cur.x - 4.0f, cur.y - 4.0f), TEVector2(cur.x + 4.0f, cur.y + 4.0f), TEColor::FromRGBA8(255, 255, 255, 255), 0.0f, 1.2f);
+    dl.AddRect(TEVector2(cur.x - 4.0f, cur.y - 4.0f), TEVector2(cur.x + 4.0f, cur.y + 4.0f),
+               TEColor::FromRGBA8(255, 255, 255, 255), 0.0f, 1.2f);
 
     // Mini palette swatches at bottom
-    dl.AddRectFilled(TEVector2(min.x + 10.0f, max.y - 9.0f), TEVector2(min.x + 17.0f, max.y - 4.0f), TEColor::FromRGBA8(87, 71, 255, 255), 1.5f);
-    dl.AddRectFilled(TEVector2(min.x + 20.0f, max.y - 9.0f), TEVector2(min.x + 27.0f, max.y - 4.0f), TEColor::FromRGBA8(115, 213, 46, 255), 1.5f);
-    dl.AddRectFilled(TEVector2(min.x + 30.0f, max.y - 9.0f), TEVector2(min.x + 37.0f, max.y - 4.0f), TEColor::FromRGBA8(255, 144, 30, 255), 1.5f);
+    dl.AddRectFilled(TEVector2(min.x + 10.0f, max.y - 9.0f), TEVector2(min.x + 17.0f, max.y - 4.0f),
+                     TEColor::FromRGBA8(87, 71, 255, 255), 1.5f);
+    dl.AddRectFilled(TEVector2(min.x + 20.0f, max.y - 9.0f), TEVector2(min.x + 27.0f, max.y - 4.0f),
+                     TEColor::FromRGBA8(115, 213, 46, 255), 1.5f);
+    dl.AddRectFilled(TEVector2(min.x + 30.0f, max.y - 9.0f), TEVector2(min.x + 37.0f, max.y - 4.0f),
+                     TEColor::FromRGBA8(255, 144, 30, 255), 1.5f);
 }
 
 TE_DEFINE_PLUGIN(SpriteEditorPlugin);

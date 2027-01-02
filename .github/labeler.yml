@@ -36,16 +36,17 @@ Automation:
       - 'Scripts/**/*'
       - 'Premake5.lua'
       - 'Tools/TEHT/**/*'
+      - 'Tools/TimeEngineCLI/**/*'
       - '**/premake5.exe'
       - '**/premake5'
 
-resources:
+Resources:
   - changed-files:
     - any-glob-to-any-file:
       - 'Resources/**/*'
       - 'Plugins/**/Resources/**/*'
 
-application:
+Application:
   - changed-files:
     - any-glob-to-any-file: 'TimeEditor/**/*'
 
@@ -58,13 +59,33 @@ Plugin:
 
 Core:
   - changed-files:
-    - any-glob-to-any-file: 'Engine/Source/Runtime/Core/**/*'
+    - any-glob-to-any-file:
+      - 'Engine/Source/Runtime/Core/**/*'
+      - 'Engine/Source/Runtime/Math/**/*'
+      - 'Engine/Source/Runtime/Testing/**/*'
 
 Renderer:
   - changed-files:
     - any-glob-to-any-file:
       - 'Engine/Source/Runtime/RHI/**/*'
       - 'Engine/Source/Runtime/Renderer2D/**/*'
+      - 'Engine/Source/Runtime/Video/**/*'
+
+UI:
+  - changed-files:
+    - any-glob-to-any-file: 'Engine/Source/Runtime/UI/**/*'
+
+Network:
+  - changed-files:
+    - any-glob-to-any-file: 'Engine/Source/Runtime/Network/**/*'
+
+Scripting:
+  - changed-files:
+    - any-glob-to-any-file: 'Engine/Source/Runtime/Scripting/**/*'
+
+VCS:
+  - changed-files:
+    - any-glob-to-any-file: 'Engine/Source/Framework/VCS/**/*'
 
 Window:
   - changed-files:
@@ -112,5 +133,6 @@ Editor:
   - changed-files:
     - any-glob-to-any-file:
       - 'TimeEditor/**/*'
+      - 'Tools/AssetEditorHost/**/*'
       - 'Engine/Source/Framework/Application/Include/Editor/**/*'
       - 'Engine/Source/Framework/Application/Source/Editor/**/*'

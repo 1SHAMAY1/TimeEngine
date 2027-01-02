@@ -207,7 +207,8 @@ static TEString ResolveFullAssetPath(const TEString &relOrAbs)
     return relOrAbs;
 }
 
-static TERef<Texture> FindPrimaryMaterialTexture(const TERef<Material> &mat, const TERef<MaterialInstance> &inst = nullptr)
+static TERef<Texture> FindPrimaryMaterialTexture(const TERef<Material> &mat,
+                                                 const TERef<MaterialInstance> &inst = nullptr)
 {
     auto tryPath = [](const TEString &p) -> TERef<Texture>
     {
@@ -264,8 +265,8 @@ struct MaterialGPUPreviewParams
     float32 Zoom = 1.0f;
 };
 
-static void RenderMaterialGPUPreviewOffscreen(const MaterialGPUPreviewParams &p, uint32 vpW, uint32 vpH,
-                                              TEMutex &mutex, bool &previewActive, TERef<Framebuffer> &previewFB,
+static void RenderMaterialGPUPreviewOffscreen(const MaterialGPUPreviewParams &p, uint32 vpW, uint32 vpH, TEMutex &mutex,
+                                              bool &previewActive, TERef<Framebuffer> &previewFB,
                                               TERef<Framebuffer> &retiredFB, TERef<Shader> &shader,
                                               TERef<VertexArray> &quadVAO)
 {
@@ -391,8 +392,7 @@ static TEString CreateMaterialDefaultTemplate(const TEString &name)
            "Var: intensity|float|1.00\n";
 }
 
-static bool DrawMaterialThumbnail(UIDrawList &dl, const TEString &assetPath, const TEVector2 &min,
-                                  const TEVector2 &max)
+static bool DrawMaterialThumbnail(UIDrawList &dl, const TEString &assetPath, const TEVector2 &min, const TEVector2 &max)
 {
     auto probe = CreateRef<Material>(nullptr);
     if (!probe->LoadFromFile(assetPath))
@@ -573,8 +573,8 @@ static void MaterialOnRender(AssetEditorTabComponent &tab)
         p.Zoom = ms.CachedZoom;
     }
 
-    RenderMaterialGPUPreviewOffscreen(p, vpW, vpH, ms.PreviewMutex, ms.PreviewActive, ms.PreviewFB,
-                                      ms.RetiredPreviewFB, ms.PreviewShader, ms.PreviewQuadVAO);
+    RenderMaterialGPUPreviewOffscreen(p, vpW, vpH, ms.PreviewMutex, ms.PreviewActive, ms.PreviewFB, ms.RetiredPreviewFB,
+                                      ms.PreviewShader, ms.PreviewQuadVAO);
 }
 
 static void MaterialOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState &state)
@@ -630,8 +630,8 @@ static void MaterialOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState
     float32 mult = Clamp(ms.LiveIntensity * collectionIntensityMult, 0.25f, 2.5f);
 
     MaterialGPUPreviewParams gp;
-    gp.BaseColor = TEColor(Clamp(bc.r * mult, 0.0f, 1.0f), Clamp(bc.g * mult, 0.0f, 1.0f),
-                           Clamp(bc.b * mult, 0.0f, 1.0f), bc.a);
+    gp.BaseColor =
+        TEColor(Clamp(bc.r * mult, 0.0f, 1.0f), Clamp(bc.g * mult, 0.0f, 1.0f), Clamp(bc.b * mult, 0.0f, 1.0f), bc.a);
     gp.EdgeColor = ms.ActiveMaterial->GetColorParam("EdgeColor", TEColor(1.0f, 0.42f, 0.08f, 1.0f));
     gp.AlbedoTex = tex;
     gp.Time = ms.PreviewTime;
@@ -640,9 +640,8 @@ static void MaterialOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState
     gp.EmissiveStrength = ms.ActiveMaterial->GetFloat("EmissiveStrength", 1.0f) * mult;
     gp.DissolveAmount = ms.ActiveMaterial->GetFloat("DissolveAmount", 0.0f);
     gp.EdgeWidth = ms.ActiveMaterial->GetFloat("EdgeWidth", 0.08f);
-    gp.WaveSpeed = ms.ActiveMaterial->GetFloat("WaveSpeed",
-                       ms.ActiveMaterial->GetFloat("RippleSpeed",
-                           ms.ActiveMaterial->GetFloat("WindSpeed", 0.0f)));
+    gp.WaveSpeed = ms.ActiveMaterial->GetFloat(
+        "WaveSpeed", ms.ActiveMaterial->GetFloat("RippleSpeed", ms.ActiveMaterial->GetFloat("WindSpeed", 0.0f)));
     gp.LightAngle = ms.LightAngle + sinf(ms.PreviewTime * 0.8f) * 0.35f;
     gp.LightIntensity = ms.LightTester ? (ms.LightIntensity * mult) : 0.75f;
     gp.ShapeType = ms.ShapeType;
@@ -691,8 +690,7 @@ static void MaterialOnDrawPreview(AssetEditorTabComponent &tab, DualViewTabState
     uintptr_t texId = fb ? fb->GetColorAttachmentRendererID() : 0;
     if (texId != 0)
     {
-        bool flipY =
-            (RendererAPI::GetAPI() == GraphicsAPI::OpenGL || RendererAPI::GetAPI() == GraphicsAPI::OpenGLES);
+        bool flipY = (RendererAPI::GetAPI() == GraphicsAPI::OpenGL || RendererAPI::GetAPI() == GraphicsAPI::OpenGLES);
         TEVector2 uv0 = flipY ? TEVector2(0.0f, 1.0f) : TEVector2(0.0f, 0.0f);
         TEVector2 uv1 = flipY ? TEVector2(1.0f, 0.0f) : TEVector2(1.0f, 1.0f);
         TimeGUI::Image(TECast<TimeGUITextureID>(texId), TEVector2(w, h), uv0, uv1);
@@ -1166,8 +1164,8 @@ static void MaterialInstanceOnRender(AssetEditorTabComponent &tab)
         p.LightIntensity = is.CachedLightIntensity;
     }
 
-    RenderMaterialGPUPreviewOffscreen(p, vpW, vpH, is.PreviewMutex, is.PreviewActive, is.PreviewFB,
-                                      is.RetiredPreviewFB, is.PreviewShader, is.PreviewQuadVAO);
+    RenderMaterialGPUPreviewOffscreen(p, vpW, vpH, is.PreviewMutex, is.PreviewActive, is.PreviewFB, is.RetiredPreviewFB,
+                                      is.PreviewShader, is.PreviewQuadVAO);
 }
 
 static bool DrawMaterialInstanceThumbnail(UIDrawList &dl, const TEString &assetPath, const TEVector2 &min,
@@ -1219,8 +1217,8 @@ static AssetEditorDescriptorComponent BuildMaterialEditorDesc()
     cfg.HasPreview = true;
     cfg.VariableTypeFilter.KindFlags = TETypeFilter_Primitive | TETypeFilter_Asset;
     cfg.VariableTypeFilter.ContainerMask = TEContainerMask_Single;
-    cfg.VariableTypeFilter.AllowedTypes = {"Float", "Int", "Bool", "Vector2", "Vector3", "Vector4", "Color",
-                                           "TEMatrix4", "Texture2D"};
+    cfg.VariableTypeFilter.AllowedTypes = {"Float",   "Int",   "Bool",      "Vector2",  "Vector3",
+                                           "Vector4", "Color", "TEMatrix4", "Texture2D"};
     cfg.CreateDefaultTemplateFn = &CreateMaterialDefaultTemplate;
     cfg.OnDrawToolbarFn = &MaterialOnDrawToolbar;
     cfg.OnDrawPreviewFn = &MaterialOnDrawPreview;
@@ -1356,7 +1354,8 @@ static AssetEditorDescriptorComponent BuildMaterialEditorDesc()
         }
         return false;
     };
-    cfg.OnGetStatusMetricsFn = [](AssetEditorTabComponent &tab, DualViewTabState &) -> TEArray<TEPair<TEString, TEString>>
+    cfg.OnGetStatusMetricsFn = [](AssetEditorTabComponent &tab,
+                                  DualViewTabState &) -> TEArray<TEPair<TEString, TEString>>
     {
         TEArray<TEPair<TEString, TEString>> out;
         if (TERef<MaterialTabState> msRef = FindMaterialTabState(tab.AssetPath))
@@ -1366,16 +1365,17 @@ static AssetEditorDescriptorComponent BuildMaterialEditorDesc()
             {
                 out.Add(TEPair<TEString, TEString>("Shader", "Uber"));
                 out.Add(TEPair<TEString, TEString>("TScript", ms.PreviewScript ? "LIVE" : "Idle"));
-                out.Add(TEPair<TEString, TEString>("Modules",
-                                                   TEString::FromInt(static_cast<int32>(ms.ActiveMaterial->GetModulePaths().Num()))));
+                out.Add(TEPair<TEString, TEString>(
+                    "Modules", TEString::FromInt(static_cast<int32>(ms.ActiveMaterial->GetModulePaths().Num()))));
                 out.Add(TEPair<TEString, TEString>("MPCs", TEString::FromInt(ms.CachedActiveCollections)));
-                out.Add(TEPair<TEString, TEString>("Params",
-                                                   TEString::FromInt(static_cast<int32>(ms.ActiveMaterial->GetParams().Num()))));
+                out.Add(TEPair<TEString, TEString>(
+                    "Params", TEString::FromInt(static_cast<int32>(ms.ActiveMaterial->GetParams().Num()))));
             }
             TELockGuard<TEMutex> lock(const_cast<TEMutex &>(ms.PreviewMutex));
             if (ms.PreviewFB)
             {
-                const uint64 fbBytes = static_cast<uint64>(ms.PendingPreviewW) * static_cast<uint64>(ms.PendingPreviewH) * 4u;
+                const uint64 fbBytes =
+                    static_cast<uint64>(ms.PendingPreviewW) * static_cast<uint64>(ms.PendingPreviewH) * 4u;
                 out.Add(TEPair<TEString, TEString>("Preview FB", EditorUtils::FormatFileSize(fbBytes)));
             }
         }
@@ -1443,8 +1443,8 @@ static AssetEditorDescriptorComponent BuildMaterialModuleEditorDesc()
     cfg.IconKey = "Assets/Core/MaterialIcon";
     cfg.VariableTypeFilter.KindFlags = TETypeFilter_Primitive | TETypeFilter_Asset;
     cfg.VariableTypeFilter.ContainerMask = TEContainerMask_Single;
-    cfg.VariableTypeFilter.AllowedTypes = {"Float", "Int", "Bool", "Vector2", "Vector3", "Vector4", "Color",
-                                           "TEMatrix4", "Texture2D"};
+    cfg.VariableTypeFilter.AllowedTypes = {"Float",   "Int",   "Bool",      "Vector2",  "Vector3",
+                                           "Vector4", "Color", "TEMatrix4", "Texture2D"};
     cfg.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
     {
         return "MaterialModule: " + name +
@@ -1492,7 +1492,9 @@ static AssetEditorDescriptorComponent BuildMaterialInstanceEditorDesc()
     {
         return "MaterialInstance: " + name +
                "\n"
-               "Property: ParentMaterial|Asset|Samples/SampleShowcase/TScript/Assets/Materials/_Shared/Mat_Sprite_Default.teasset\n"
+               "Property: "
+               "ParentMaterial|Asset|Samples/SampleShowcase/TScript/Assets/Materials/_Shared/"
+               "Mat_Sprite_Default.teasset\n"
                "Property: BaseColor|Color|1.000 1.000 1.000 1.000\n"
                "Property: Roughness|Float|0.350\n"
                "Property: Metallic|Float|0.250\n";
@@ -1561,8 +1563,8 @@ static AssetEditorDescriptorComponent BuildMaterialParamCollectionEditorDesc()
     cfg.IconKey = "Assets/Core/MaterialIcon";
     cfg.TypeFilter.KindFlags = TETypeFilter_Primitive | TETypeFilter_Asset;
     cfg.TypeFilter.ContainerMask = TEContainerMask_Single;
-    cfg.TypeFilter.AllowedTypes = {"Float", "Int", "Bool", "Vector2", "Vector3", "Vector4", "Color", "TEMatrix4",
-                                   "Texture2D"};
+    cfg.TypeFilter.AllowedTypes = {"Float",   "Int",   "Bool",      "Vector2",  "Vector3",
+                                   "Vector4", "Color", "TEMatrix4", "Texture2D"};
     cfg.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
     {
         return "MaterialParamCollection: " + name +

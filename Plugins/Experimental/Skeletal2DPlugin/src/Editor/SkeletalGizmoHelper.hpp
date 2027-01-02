@@ -50,8 +50,8 @@ struct SkeletalGizmoHelper
     static bool DrawHighlightIconButton(const TEString &label, const TEVector2 &size, bool isActive,
                                         const TEString &iconKey, const TEVector4 &activeTint = ActiveTint)
     {
-        bool clicked = EditorUtils::ButtonWithIcon(label, iconKey, isActive ? activeTint : InactiveTint, size,
-                                                   TEColor::White());
+        bool clicked =
+            EditorUtils::ButtonWithIcon(label, iconKey, isActive ? activeTint : InactiveTint, size, TEColor::White());
         if (isActive)
         {
             TEVector4 r = TimeGUI::GetItemRect();
@@ -120,10 +120,9 @@ struct SkeletalGizmoHelper
         return SkeletalGizmoAxis::None;
     }
 
-    static bool DrawAndHandleGizmo(TimeGUIDrawList &dl, SkeletalGizmoState &state,
-                                   const TEVector2 &screenCenter, const TEVector2 &mousePos, bool isLeftClicked,
-                                   bool isLeftDown, bool isLeftReleased, bool shiftSnap,
-                                   TEVector2 &outDeltaTranslateScreen, float &outDeltaAngleDeg,
+    static bool DrawAndHandleGizmo(TimeGUIDrawList &dl, SkeletalGizmoState &state, const TEVector2 &screenCenter,
+                                   const TEVector2 &mousePos, bool isLeftClicked, bool isLeftDown, bool isLeftReleased,
+                                   bool shiftSnap, TEVector2 &outDeltaTranslateScreen, float &outDeltaAngleDeg,
                                    TEVector2 &outScaleFactor, bool &outDragEnded)
     {
         outDeltaTranslateScreen = TEVector2(0.0f, 0.0f);

@@ -267,9 +267,7 @@ static AssetTypeDescriptor MakeMaterialModuleAssetDescriptor()
         return true;
     };
     desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
-    {
-        MaterialModuleAsset::CreateDefaultOnDisk(path);
-    };
+    { MaterialModuleAsset::CreateDefaultOnDisk(path); };
     return desc;
 }
 

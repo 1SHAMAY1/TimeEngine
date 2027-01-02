@@ -10,8 +10,7 @@ public:
     ~ImageSequenceBackend() override;
 
     bool Open(const VideoRecordConfig &config) override;
-    bool WriteFrame(const uint8 *pixels, uint32 width, uint32 height, uint32 strideBytes,
-                    uint64 timestampNs) override;
+    bool WriteFrame(const uint8 *pixels, uint32 width, uint32 height, uint32 strideBytes, uint64 timestampNs) override;
     void Close() override;
 
     const char *GetBackendName() const override { return "ImageSequence (PNG)"; }

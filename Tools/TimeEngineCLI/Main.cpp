@@ -50,15 +50,9 @@ static TEArray<TEString> CollectTeAssetsByType(const TEString &dir, const TEStri
     return result;
 }
 
-static TEArray<TEString> CollectTScriptAssets(const TEString &dir)
-{
-    return CollectTeAssetsByType(dir, "TScript");
-}
+static TEArray<TEString> CollectTScriptAssets(const TEString &dir) { return CollectTeAssetsByType(dir, "TScript"); }
 
-static TEArray<TEString> CollectSceneAssets(const TEString &dir)
-{
-    return CollectTeAssetsByType(dir, "Scene");
-}
+static TEArray<TEString> CollectSceneAssets(const TEString &dir) { return CollectTeAssetsByType(dir, "Scene"); }
 
 static int RunWatchPass(const TEString &dir)
 {
@@ -833,7 +827,8 @@ static int RunProjectCreate(const TEString &name, const TEString &tmpl, const TE
         }
     }
 
-    const TEString srcDir = !resolvedVariant.IsEmpty() ? resolvedVariant : (defaultMode.IsEmpty() ? firstVariant : TEString());
+    const TEString srcDir =
+        !resolvedVariant.IsEmpty() ? resolvedVariant : (defaultMode.IsEmpty() ? firstVariant : TEString());
     if (srcDir.IsEmpty() || !TEFileSystem::IsDirectory(srcDir))
     {
         printf("[ERROR] Template '%s' declares no matching valid nested Variant folder.\n", tmpl.c_str());
@@ -1294,7 +1289,8 @@ int main(int argc, char **argv)
         CLIRegistry::Get().RegisterCommand(TEMove(desc));
     };
 
-    RegisterBuiltin("asset", "Assets", "Validate, list, repair, refs, clean-orphans, import, reimport, or export assets",
+    RegisterBuiltin("asset", "Assets",
+                    "Validate, list, repair, refs, clean-orphans, import, reimport, or export assets",
                     [](const CLIParsedArgs &a) -> int32
                     {
                         if (a.Positionals.Num() < 2)
@@ -1320,47 +1316,48 @@ int main(int argc, char **argv)
                         return TECast<int32>(CliExitCode::InvalidArgs);
                     });
 
-    RegisterBuiltin("scene", "Scenes", "List, validate, or inspect scene (.teasset) files",
-                    [](const CLIParsedArgs &a) -> int32
-                    {
-                        if (a.Positionals.Num() < 2)
-                            return TECast<int32>(CliExitCode::InvalidArgs);
-                        const TEString &sub = a.Positionals[0];
-                        const TEString &target = a.Positionals[1];
-                        const bool asJson = a.GetBool("json", false);
-                        if (sub == "list")
-                        {
-                            TEString dir = ResolveAssetPath(target);
-                            if (!TEFileSystem::IsDirectory(dir))
-                            {
-                                if (asJson)
-                                    printf("{\"ok\": false, \"error\": \"Directory not found\", \"count\": 0, \"files\": []}\n");
-                                else
-                                    printf("[ERROR] Directory not found: %s\n", dir.c_str());
-                                return 1;
-                            }
-                            TEArray<TEString> files = CollectSceneAssets(dir);
-                            if (asJson)
-                            {
-                                printf("{\"ok\": true, \"count\": %d, \"files\": [", static_cast<int>(files.size()));
-                                for (size_t i = 0; i < files.size(); ++i)
-                                    printf("%s\"%s\"", i > 0 ? ", " : "", files[i].c_str());
-                                printf("]}\n");
-                            }
-                            else
-                            {
-                                printf("Found %d file(s) in %s:\n", static_cast<int>(files.size()), dir.c_str());
-                                for (size_t i = 0; i < files.size(); ++i)
-                                    printf("  %s\n", files[i].c_str());
-                            }
-                            return 0;
-                        }
-                        if (sub == "validate")
-                            return RunSceneValidate(target, asJson);
-                        if (sub == "inspect")
-                            return RunSceneInspect(target, asJson);
-                        return TECast<int32>(CliExitCode::InvalidArgs);
-                    });
+    RegisterBuiltin(
+        "scene", "Scenes", "List, validate, or inspect scene (.teasset) files",
+        [](const CLIParsedArgs &a) -> int32
+        {
+            if (a.Positionals.Num() < 2)
+                return TECast<int32>(CliExitCode::InvalidArgs);
+            const TEString &sub = a.Positionals[0];
+            const TEString &target = a.Positionals[1];
+            const bool asJson = a.GetBool("json", false);
+            if (sub == "list")
+            {
+                TEString dir = ResolveAssetPath(target);
+                if (!TEFileSystem::IsDirectory(dir))
+                {
+                    if (asJson)
+                        printf("{\"ok\": false, \"error\": \"Directory not found\", \"count\": 0, \"files\": []}\n");
+                    else
+                        printf("[ERROR] Directory not found: %s\n", dir.c_str());
+                    return 1;
+                }
+                TEArray<TEString> files = CollectSceneAssets(dir);
+                if (asJson)
+                {
+                    printf("{\"ok\": true, \"count\": %d, \"files\": [", static_cast<int>(files.size()));
+                    for (size_t i = 0; i < files.size(); ++i)
+                        printf("%s\"%s\"", i > 0 ? ", " : "", files[i].c_str());
+                    printf("]}\n");
+                }
+                else
+                {
+                    printf("Found %d file(s) in %s:\n", static_cast<int>(files.size()), dir.c_str());
+                    for (size_t i = 0; i < files.size(); ++i)
+                        printf("  %s\n", files[i].c_str());
+                }
+                return 0;
+            }
+            if (sub == "validate")
+                return RunSceneValidate(target, asJson);
+            if (sub == "inspect")
+                return RunSceneInspect(target, asJson);
+            return TECast<int32>(CliExitCode::InvalidArgs);
+        });
 
     RegisterBuiltin("project", "Project", "Create or inspect .teproj projects",
                     [](const CLIParsedArgs &a) -> int32
@@ -1370,7 +1367,8 @@ int main(int argc, char **argv)
                         const TEString &sub = a.Positionals[0];
                         const TEString &target = a.Positionals[1];
                         if (sub == "create")
-                            return RunProjectCreate(target, a.GetString("template", "SampleShowcase"), a.GetString("out"));
+                            return RunProjectCreate(target, a.GetString("template", "SampleShowcase"),
+                                                    a.GetString("out"));
                         if (sub == "info")
                             return RunProjectInfo(target, a.GetBool("json", false));
                         return TECast<int32>(CliExitCode::InvalidArgs);
@@ -1451,9 +1449,8 @@ int main(int argc, char **argv)
     RegisterBuiltin("cook", "Build", "Cook project assets for target platform",
                     [](const CLIParsedArgs &a) -> int32
                     {
-                        return a.Positionals.IsEmpty()
-                                   ? TECast<int32>(CliExitCode::InvalidArgs)
-                                   : RunCook(a.Positionals[0], a.GetString("platform", "win"));
+                        return a.Positionals.IsEmpty() ? TECast<int32>(CliExitCode::InvalidArgs)
+                                                       : RunCook(a.Positionals[0], a.GetString("platform", "win"));
                     });
 
     RegisterBuiltin("package", "Build", "Package project for target platform",
@@ -1520,8 +1517,7 @@ int main(int argc, char **argv)
                         if (!CreateProcessA(exePath.c_str(), mutableCmd.Data(), nullptr, nullptr, FALSE,
                                             CREATE_NEW_PROCESS_GROUP, nullptr, nullptr, &si, &pi))
                         {
-                            printf("[ERROR] Failed to launch %s (Win32 error %lu)\n", exePath.c_str(),
-                                   GetLastError());
+                            printf("[ERROR] Failed to launch %s (Win32 error %lu)\n", exePath.c_str(), GetLastError());
                             return TECast<int32>(CliExitCode::ExternalToolFailed);
                         }
                         CloseHandle(pi.hThread);
@@ -1536,8 +1532,7 @@ int main(int argc, char **argv)
 #endif
                     });
 
-    RegisterBuiltin("test", "Testing", "Execute headless engine test suites",
-                    [](const CLIParsedArgs &a) -> int32
+    RegisterBuiltin("test", "Testing", "Execute headless engine test suites", [](const CLIParsedArgs &a) -> int32
                     { return RunTests(a.GetString("suite"), a.GetString("filter"), a.GetBool("json", false)); });
 
     RegisterBuiltInProfileCommand();

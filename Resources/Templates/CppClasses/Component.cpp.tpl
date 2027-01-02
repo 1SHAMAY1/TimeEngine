@@ -1,15 +1,14 @@
 #include "PreRequisites.h"
 #include "{{INCLUDE_HEADER}}"
 
-void {{CLASS_NAME}}::OnAttach()
+void {{CLASS_NAME}}::OnAttach(EntityManager *em, EntityID ownerID)
 {
+    (void)em;
+    (void)ownerID;
 }
 
-void {{CLASS_NAME}}::OnDetach()
+void {{CLASS_NAME}}::OnDetach(EntityManager *em, EntityID ownerID)
 {
-}
-
-void {{CLASS_NAME}}::OnUpdate(float dt)
-{
-    (void)dt;
+    (void)em;
+    (void)ownerID;
 }

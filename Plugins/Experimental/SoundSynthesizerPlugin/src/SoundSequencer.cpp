@@ -359,105 +359,101 @@ bool SoundScoreEngine::LoadFromFile(const TEString &filePath)
     Config.Automations.Clear();
     bool inScript = false;
     TEString scriptAccum;
-    TEFileSystem::ForEachLine(filePath,
-                              [&](const TEString &rawLine) -> bool
-                              {
-                                  if (inScript)
-                                  {
-                                      scriptAccum += rawLine + "\n";
-                                      return true;
-                                  }
-                                  TEString line = TrimSeq(rawLine);
-                                  if (line == "---TSCRIPT---")
-                                  {
-                                      inScript = true;
-                                      return true;
-                                  }
-                                  if (line.IsEmpty() || line.StartsWith("//") || line.StartsWith("#"))
-                                      return true;
-                                  size_t colon = line.Find(":");
-                                  if (colon == TEString::npos)
-                                      return true;
-                                  TEString key = TrimSeq(line.Substr(0, colon));
-                                  TEString val = TrimSeq(line.Substr(colon + 1));
+    TEFileSystem::ForEachLine(
+        filePath,
+        [&](const TEString &rawLine) -> bool
+        {
+            if (inScript)
+            {
+                scriptAccum += rawLine + "\n";
+                return true;
+            }
+            TEString line = TrimSeq(rawLine);
+            if (line == "---TSCRIPT---")
+            {
+                inScript = true;
+                return true;
+            }
+            if (line.IsEmpty() || line.StartsWith("//") || line.StartsWith("#"))
+                return true;
+            size_t colon = line.Find(":");
+            if (colon == TEString::npos)
+                return true;
+            TEString key = TrimSeq(line.Substr(0, colon));
+            TEString val = TrimSeq(line.Substr(colon + 1));
 
-                                  if (key == "SoundScore")
-                                      Config.Name = val;
-                                  else if (key == "BPM")
-                                      Config.BPM = static_cast<float32>(atof(val.c_str()));
-                                  else if (key == "TimeSignature")
-                                  {
-                                      TEArray<TEString> ts = SplitSeqChar(val, "/");
-                                      if (ts.Size() >= 2)
-                                      {
-                                          int32 num = atoi(ts[0].c_str());
-                                          int32 den = atoi(ts[1].c_str());
-                                          if (num > 0)
-                                              Config.TimeSigNumerator = num;
-                                          if (den > 0)
-                                              Config.TimeSigDenominator = den;
-                                      }
-                                  }
-                                  else if (key == "Key")
-                                      Config.MusicalKey = val;
-                                  else if (key == "DurationBeats")
-                                      Config.DurationBeats = static_cast<float32>(atof(val.c_str()));
-                                  else if (key == "Track")
-                                  {
-                                      TEArray<TEString> parts = SplitSeqPipe(val);
-                                      if (parts.Size() >= 2)
-                                      {
-                                          SoundTrackConfig t;
-                                          t.TrackName = parts[0];
-                                          t.InstrumentAssetPath = parts[1];
-                                          if (parts.Size() >= 3)
-                                              t.Gain = static_cast<float32>(atof(parts[2].c_str()));
-                                          if (parts.Size() >= 4)
-                                              t.Pan = static_cast<float32>(atof(parts[3].c_str()));
-                                          if (parts.Size() >= 5)
-                                              t.ReverbSend = static_cast<float32>(atof(parts[4].c_str()));
-                                          Config.Tracks.Add(t);
-                                      }
-                                  }
-                                  else if (key == "Note")
-                                  {
-                                      TEArray<TEString> parts = SplitSeqPipe(val);
-                                      if (parts.Size() >= 4)
-                                      {
-                                          float32 vel = (parts.Size() >= 5)
-                                                            ? static_cast<float32>(atof(parts[4].c_str()))
-                                                            : 0.85f;
-                                          AddNote(parts[0], parts[1], static_cast<float32>(atof(parts[2].c_str())),
-                                                  static_cast<float32>(atof(parts[3].c_str())), vel);
-                                      }
-                                  }
-                                  else if (key == "Chord")
-                                  {
-                                      TEArray<TEString> parts = SplitSeqPipe(val);
-                                      if (parts.Size() >= 4)
-                                      {
-                                          TEArray<TEString> notes = SplitSeqChar(parts[1], ",");
-                                          float32 vel = (parts.Size() >= 5)
-                                                            ? static_cast<float32>(atof(parts[4].c_str()))
-                                                            : 0.85f;
-                                          AddChord(parts[0], notes, static_cast<float32>(atof(parts[2].c_str())),
-                                                   static_cast<float32>(atof(parts[3].c_str())), vel);
-                                      }
-                                  }
-                                  else if (key == "Automation")
-                                  {
-                                      TEArray<TEString> parts = SplitSeqPipe(val);
-                                      if (parts.Size() >= 6)
-                                      {
-                                          AddAutomation(parts[0], parts[1],
-                                                        static_cast<float32>(atof(parts[2].c_str())),
-                                                        static_cast<float32>(atof(parts[3].c_str())),
-                                                        static_cast<float32>(atof(parts[4].c_str())),
-                                                        static_cast<float32>(atof(parts[5].c_str())));
-                                      }
-                                  }
-                                  return true;
-                              });
+            if (key == "SoundScore")
+                Config.Name = val;
+            else if (key == "BPM")
+                Config.BPM = static_cast<float32>(atof(val.c_str()));
+            else if (key == "TimeSignature")
+            {
+                TEArray<TEString> ts = SplitSeqChar(val, "/");
+                if (ts.Size() >= 2)
+                {
+                    int32 num = atoi(ts[0].c_str());
+                    int32 den = atoi(ts[1].c_str());
+                    if (num > 0)
+                        Config.TimeSigNumerator = num;
+                    if (den > 0)
+                        Config.TimeSigDenominator = den;
+                }
+            }
+            else if (key == "Key")
+                Config.MusicalKey = val;
+            else if (key == "DurationBeats")
+                Config.DurationBeats = static_cast<float32>(atof(val.c_str()));
+            else if (key == "Track")
+            {
+                TEArray<TEString> parts = SplitSeqPipe(val);
+                if (parts.Size() >= 2)
+                {
+                    SoundTrackConfig t;
+                    t.TrackName = parts[0];
+                    t.InstrumentAssetPath = parts[1];
+                    if (parts.Size() >= 3)
+                        t.Gain = static_cast<float32>(atof(parts[2].c_str()));
+                    if (parts.Size() >= 4)
+                        t.Pan = static_cast<float32>(atof(parts[3].c_str()));
+                    if (parts.Size() >= 5)
+                        t.ReverbSend = static_cast<float32>(atof(parts[4].c_str()));
+                    Config.Tracks.Add(t);
+                }
+            }
+            else if (key == "Note")
+            {
+                TEArray<TEString> parts = SplitSeqPipe(val);
+                if (parts.Size() >= 4)
+                {
+                    float32 vel = (parts.Size() >= 5) ? static_cast<float32>(atof(parts[4].c_str())) : 0.85f;
+                    AddNote(parts[0], parts[1], static_cast<float32>(atof(parts[2].c_str())),
+                            static_cast<float32>(atof(parts[3].c_str())), vel);
+                }
+            }
+            else if (key == "Chord")
+            {
+                TEArray<TEString> parts = SplitSeqPipe(val);
+                if (parts.Size() >= 4)
+                {
+                    TEArray<TEString> notes = SplitSeqChar(parts[1], ",");
+                    float32 vel = (parts.Size() >= 5) ? static_cast<float32>(atof(parts[4].c_str())) : 0.85f;
+                    AddChord(parts[0], notes, static_cast<float32>(atof(parts[2].c_str())),
+                             static_cast<float32>(atof(parts[3].c_str())), vel);
+                }
+            }
+            else if (key == "Automation")
+            {
+                TEArray<TEString> parts = SplitSeqPipe(val);
+                if (parts.Size() >= 6)
+                {
+                    AddAutomation(parts[0], parts[1], static_cast<float32>(atof(parts[2].c_str())),
+                                  static_cast<float32>(atof(parts[3].c_str())),
+                                  static_cast<float32>(atof(parts[4].c_str())),
+                                  static_cast<float32>(atof(parts[5].c_str())));
+                }
+            }
+            return true;
+        });
     Config.TScriptSource = scriptAccum;
     return true;
 }

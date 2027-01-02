@@ -15,15 +15,15 @@ enum class ECppClassKind : uint8
 
 struct TE_API CppClassScaffoldRequest
 {
-    TEString TargetRootDir;     // Project dir or Plugin dir (contains Source/ or will be created)
-    TEString ModuleName;        // Project name or Plugin name
-    TEString ClassName;         // Valid C++ identifier
-    TEString ParentClass;       // Optional override (defaults based on Kind)
-    TEString SubFolder;         // Optional relative subfolder under Include/ or Source/
-    TEString TemplatesDir;      // Optional override; defaults to <EngineRoot>/Resources/Templates/CppClasses
-    TEString TeprojPath;        // Optional .teproj path to update SourceModule: true when bootstrapping
+    TEString TargetRootDir; // Project dir or Plugin dir (contains Source/ or will be created)
+    TEString ModuleName;    // Project name or Plugin name
+    TEString ClassName;     // Valid C++ identifier
+    TEString ParentClass;   // Optional override (defaults based on Kind)
+    TEString SubFolder;     // Optional relative subfolder under Include/ or Source/
+    TEString TemplatesDir;  // Optional override; defaults to <EngineRoot>/Resources/Templates/CppClasses
+    TEString TeprojPath;    // Optional .teproj path to update SourceModule: true when bootstrapping
     ECppClassKind Kind = ECppClassKind::Component;
-    bool PublicLayout = false;  // true => Include/ + Source/, false => Source/
+    bool PublicLayout = false; // true => Include/ + Source/, false => Source/
     bool BootstrapGameModule = true;
 };
 

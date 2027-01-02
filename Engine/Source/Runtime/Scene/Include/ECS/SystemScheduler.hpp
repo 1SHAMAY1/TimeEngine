@@ -66,6 +66,7 @@ public:
 
     // Parallel chunk dispatch helper
     static void ParallelForChunks(size_t chunkCount, const TEFunction<void(size_t)> &fn);
+    static void ShutdownPools();
 
 private:
     static void RebuildBatches(TEArray<RegisteredSystem> &systems, TEArray<TEArray<size_t>> &outBatches);

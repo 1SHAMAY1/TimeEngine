@@ -70,7 +70,4 @@ private:
         }                                                                                                              \
         TEPluginHost::Unbind();                                                                                        \
     }                                                                                                                  \
-    TE_PLUGIN_EXPORT void *TE_PluginGetInstance(void)                                                                  \
-    {                                                                                                                  \
-        return &s_TEPluginSingleton_##PluginType;                                                                      \
-    }
+    TE_PLUGIN_EXPORT void *TE_PluginGetInstance(void) { return &s_TEPluginSingleton_##PluginType; }

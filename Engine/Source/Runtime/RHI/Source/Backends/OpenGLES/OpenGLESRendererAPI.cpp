@@ -37,30 +37,42 @@ static void *ResolveGLESProc(void *(*loadProc)(const char *), const char *name)
 
 bool LoadOpenGLESCoreProcs(void *(*loadProc)(const char *))
 {
-    s_GLESProcs.PixelStorei = reinterpret_cast<decltype(s_GLESProcs.PixelStorei)>(ResolveGLESProc(loadProc, "glPixelStorei"));
+    s_GLESProcs.PixelStorei =
+        reinterpret_cast<decltype(s_GLESProcs.PixelStorei)>(ResolveGLESProc(loadProc, "glPixelStorei"));
     s_GLESProcs.GetError = reinterpret_cast<decltype(s_GLESProcs.GetError)>(ResolveGLESProc(loadProc, "glGetError"));
     s_GLESProcs.StencilOp = reinterpret_cast<decltype(s_GLESProcs.StencilOp)>(ResolveGLESProc(loadProc, "glStencilOp"));
-    s_GLESProcs.StencilFunc = reinterpret_cast<decltype(s_GLESProcs.StencilFunc)>(ResolveGLESProc(loadProc, "glStencilFunc"));
+    s_GLESProcs.StencilFunc =
+        reinterpret_cast<decltype(s_GLESProcs.StencilFunc)>(ResolveGLESProc(loadProc, "glStencilFunc"));
     s_GLESProcs.FrontFace = reinterpret_cast<decltype(s_GLESProcs.FrontFace)>(ResolveGLESProc(loadProc, "glFrontFace"));
     s_GLESProcs.DepthFunc = reinterpret_cast<decltype(s_GLESProcs.DepthFunc)>(ResolveGLESProc(loadProc, "glDepthFunc"));
     s_GLESProcs.CullFace = reinterpret_cast<decltype(s_GLESProcs.CullFace)>(ResolveGLESProc(loadProc, "glCullFace"));
     s_GLESProcs.GetString = reinterpret_cast<decltype(s_GLESProcs.GetString)>(ResolveGLESProc(loadProc, "glGetString"));
-    s_GLESProcs.GetIntegerv = reinterpret_cast<decltype(s_GLESProcs.GetIntegerv)>(ResolveGLESProc(loadProc, "glGetIntegerv"));
+    s_GLESProcs.GetIntegerv =
+        reinterpret_cast<decltype(s_GLESProcs.GetIntegerv)>(ResolveGLESProc(loadProc, "glGetIntegerv"));
     s_GLESProcs.GetFloatv = reinterpret_cast<decltype(s_GLESProcs.GetFloatv)>(ResolveGLESProc(loadProc, "glGetFloatv"));
     s_GLESProcs.Enable = reinterpret_cast<decltype(s_GLESProcs.Enable)>(ResolveGLESProc(loadProc, "glEnable"));
-    s_GLESProcs.DrawElements = reinterpret_cast<decltype(s_GLESProcs.DrawElements)>(ResolveGLESProc(loadProc, "glDrawElements"));
+    s_GLESProcs.DrawElements =
+        reinterpret_cast<decltype(s_GLESProcs.DrawElements)>(ResolveGLESProc(loadProc, "glDrawElements"));
     s_GLESProcs.Disable = reinterpret_cast<decltype(s_GLESProcs.Disable)>(ResolveGLESProc(loadProc, "glDisable"));
-    s_GLESProcs.ClearColor = reinterpret_cast<decltype(s_GLESProcs.ClearColor)>(ResolveGLESProc(loadProc, "glClearColor"));
+    s_GLESProcs.ClearColor =
+        reinterpret_cast<decltype(s_GLESProcs.ClearColor)>(ResolveGLESProc(loadProc, "glClearColor"));
     s_GLESProcs.Clear = reinterpret_cast<decltype(s_GLESProcs.Clear)>(ResolveGLESProc(loadProc, "glClear"));
     s_GLESProcs.BlendFunc = reinterpret_cast<decltype(s_GLESProcs.BlendFunc)>(ResolveGLESProc(loadProc, "glBlendFunc"));
-    s_GLESProcs.ReadBuffer = reinterpret_cast<decltype(s_GLESProcs.ReadBuffer)>(ResolveGLESProc(loadProc, "glReadBuffer"));
+    s_GLESProcs.ReadBuffer =
+        reinterpret_cast<decltype(s_GLESProcs.ReadBuffer)>(ResolveGLESProc(loadProc, "glReadBuffer"));
     s_GLESProcs.Viewport = reinterpret_cast<decltype(s_GLESProcs.Viewport)>(ResolveGLESProc(loadProc, "glViewport"));
-    s_GLESProcs.TexParameteri = reinterpret_cast<decltype(s_GLESProcs.TexParameteri)>(ResolveGLESProc(loadProc, "glTexParameteri"));
-    s_GLESProcs.TexImage2D = reinterpret_cast<decltype(s_GLESProcs.TexImage2D)>(ResolveGLESProc(loadProc, "glTexImage2D"));
-    s_GLESProcs.ReadPixels = reinterpret_cast<decltype(s_GLESProcs.ReadPixels)>(ResolveGLESProc(loadProc, "glReadPixels"));
-    s_GLESProcs.GenTextures = reinterpret_cast<decltype(s_GLESProcs.GenTextures)>(ResolveGLESProc(loadProc, "glGenTextures"));
-    s_GLESProcs.DeleteTextures = reinterpret_cast<decltype(s_GLESProcs.DeleteTextures)>(ResolveGLESProc(loadProc, "glDeleteTextures"));
-    s_GLESProcs.BindTexture = reinterpret_cast<decltype(s_GLESProcs.BindTexture)>(ResolveGLESProc(loadProc, "glBindTexture"));
+    s_GLESProcs.TexParameteri =
+        reinterpret_cast<decltype(s_GLESProcs.TexParameteri)>(ResolveGLESProc(loadProc, "glTexParameteri"));
+    s_GLESProcs.TexImage2D =
+        reinterpret_cast<decltype(s_GLESProcs.TexImage2D)>(ResolveGLESProc(loadProc, "glTexImage2D"));
+    s_GLESProcs.ReadPixels =
+        reinterpret_cast<decltype(s_GLESProcs.ReadPixels)>(ResolveGLESProc(loadProc, "glReadPixels"));
+    s_GLESProcs.GenTextures =
+        reinterpret_cast<decltype(s_GLESProcs.GenTextures)>(ResolveGLESProc(loadProc, "glGenTextures"));
+    s_GLESProcs.DeleteTextures =
+        reinterpret_cast<decltype(s_GLESProcs.DeleteTextures)>(ResolveGLESProc(loadProc, "glDeleteTextures"));
+    s_GLESProcs.BindTexture =
+        reinterpret_cast<decltype(s_GLESProcs.BindTexture)>(ResolveGLESProc(loadProc, "glBindTexture"));
 
     return s_GLESProcs.GetString && s_GLESProcs.Clear && s_GLESProcs.Viewport && s_GLESProcs.DrawElements &&
            s_GLESProcs.Enable && s_GLESProcs.Disable;
@@ -171,7 +183,8 @@ void OpenGLESRendererAPI::DrawIndexed(uint32_t vao, uint32_t indexCount)
 }
 
 void OpenGLESRendererAPI::DrawIndexedInstanced(uint32_t vao, uint32_t indexCount, uint32_t instanceCount,
-                                               uint32_t firstIndex, int32_t /*vertexOffset*/, uint32_t /*firstInstance*/)
+                                               uint32_t firstIndex, int32_t /*vertexOffset*/,
+                                               uint32_t /*firstInstance*/)
 {
     if (instanceCount == 0 || indexCount == 0)
         return;

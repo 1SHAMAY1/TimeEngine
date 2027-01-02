@@ -91,10 +91,7 @@ static TEString GetRootPath()
     return "";
 }
 
-bool AssetManager::HasAsset(AssetHandle handle)
-{
-    return AssetWorld::Get().HasAssetEntity(handle);
-}
+bool AssetManager::HasAsset(AssetHandle handle) { return AssetWorld::Get().HasAssetEntity(handle); }
 
 void AssetManager::UnloadAsset(AssetHandle handle)
 {
@@ -122,28 +119,27 @@ bool AssetManager::DeleteAsset(const TEString &path)
         TEString line1 = ParseTeAssetLine1Type(path);
         if (line1 == "Texture2D")
         {
-            TEFileSystem::ForEachLine(path,
-                                      [&](const TEString &line)
-                                      {
-                                          int colon = line.Find(":");
-                                          if (colon > 0 && line.Left(colon).Trim() == "ImagePath")
-                                          {
-                                              TEString imgRel = line.Mid(colon + 1).Trim();
-                                              if (!imgRel.IsEmpty())
-                                              {
-                                                  TEString candidate =
-                                                      imgRel.IsAbsolute() ? imgRel : (path.GetParentPath() / imgRel);
-                                                  if (TEFileSystem::Exists(candidate) &&
-                                                      candidate.GetStem().Equals(path.GetStem(),
-                                                                                 ESearchCase::IgnoreCase))
-                                                  {
-                                                      companionSource = candidate;
-                                                  }
-                                              }
-                                              return false;
-                                          }
-                                          return true;
-                                      });
+            TEFileSystem::ForEachLine(
+                path,
+                [&](const TEString &line)
+                {
+                    int colon = line.Find(":");
+                    if (colon > 0 && line.Left(colon).Trim() == "ImagePath")
+                    {
+                        TEString imgRel = line.Mid(colon + 1).Trim();
+                        if (!imgRel.IsEmpty())
+                        {
+                            TEString candidate = imgRel.IsAbsolute() ? imgRel : (path.GetParentPath() / imgRel);
+                            if (TEFileSystem::Exists(candidate) &&
+                                candidate.GetStem().Equals(path.GetStem(), ESearchCase::IgnoreCase))
+                            {
+                                companionSource = candidate;
+                            }
+                        }
+                        return false;
+                    }
+                    return true;
+                });
         }
     }
 

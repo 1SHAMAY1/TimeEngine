@@ -185,7 +185,8 @@ template <typename Component> Component *EntityManager::GetComponent(EntityID en
     if (!slot || slot->ArchetypeIndex >= m_Archetypes.Num())
         return nullptr;
 
-    return const_cast<Archetype &>(m_Archetypes[slot->ArchetypeIndex]).GetComponent<Component>(slot->ChunkIndex, slot->Row);
+    return const_cast<Archetype &>(m_Archetypes[slot->ArchetypeIndex])
+        .GetComponent<Component>(slot->ChunkIndex, slot->Row);
 }
 
 template <typename Component> bool EntityManager::HasComponent(EntityID entityID) const

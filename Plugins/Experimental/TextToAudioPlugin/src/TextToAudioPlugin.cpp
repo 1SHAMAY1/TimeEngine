@@ -28,10 +28,14 @@ void TextToAudioPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min,
     dl.AddRect(min, max, borderCol, 6.0f, 1.0f);
 
     // Document lines on left
-    dl.AddRectFilled(TEVector2(min.x + 7.0f, min.y + 11.0f), TEVector2(min.x + 19.0f, max.y - 11.0f), TEColor::FromRGBA8(74, 67, 21, 255), 2.0f);
-    dl.AddLine(TEVector2(min.x + 9.0f, min.y + 15.0f), TEVector2(min.x + 17.0f, min.y + 15.0f), TEColor::FromRGBA8(255, 255, 255, 255), 1.2f);
-    dl.AddLine(TEVector2(min.x + 9.0f, min.y + 20.0f), TEVector2(min.x + 17.0f, min.y + 20.0f), TEColor::FromRGBA8(201, 206, 0, 255), 1.2f);
-    dl.AddLine(TEVector2(min.x + 9.0f, min.y + 25.0f), TEVector2(min.x + 15.0f, min.y + 25.0f), TEColor::FromRGBA8(255, 255, 255, 255), 1.2f);
+    dl.AddRectFilled(TEVector2(min.x + 7.0f, min.y + 11.0f), TEVector2(min.x + 19.0f, max.y - 11.0f),
+                     TEColor::FromRGBA8(74, 67, 21, 255), 2.0f);
+    dl.AddLine(TEVector2(min.x + 9.0f, min.y + 15.0f), TEVector2(min.x + 17.0f, min.y + 15.0f),
+               TEColor::FromRGBA8(255, 255, 255, 255), 1.2f);
+    dl.AddLine(TEVector2(min.x + 9.0f, min.y + 20.0f), TEVector2(min.x + 17.0f, min.y + 20.0f),
+               TEColor::FromRGBA8(201, 206, 0, 255), 1.2f);
+    dl.AddLine(TEVector2(min.x + 9.0f, min.y + 25.0f), TEVector2(min.x + 15.0f, min.y + 25.0f),
+               TEColor::FromRGBA8(255, 255, 255, 255), 1.2f);
 
     // Acoustic speaker cone
     TEVector2 spPts[6] = {TEVector2(min.x + 23.0f, c.y - 4.0f), TEVector2(min.x + 26.0f, c.y - 4.0f),

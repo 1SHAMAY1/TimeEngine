@@ -1,7 +1,7 @@
 // AssetType: AudioClip
 ---BeginTScript---
 sound_cue "SFX_Explosion" {
-    clip = "E:/TimeEngine/Resources/Templates/SampleShowcase/TScript/Assets/Audio/Sources/SFX/SFX_Explosion.wav"
+    clip = "SFX_Explosion.wav"
     volume = 1.00
     pitch = 1.00
     loop = false

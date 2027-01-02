@@ -60,8 +60,8 @@ int32 SoundStudioUtils::PlaySynth(const TEString &assetPath, const TEString &not
 
     int32 handle = s_NextSoundHandle++;
     GetActiveStudioSounds()[handle] = {"SFX", 1.0f, 1.0f};
-    TE_CORE_INFO("SoundStudioUtils::PlaySynth('{}', '{}', vel={}) -> handle {}", resolvedPath.c_str(),
-                 noteName.c_str(), velocity, handle);
+    TE_CORE_INFO("SoundStudioUtils::PlaySynth('{}', '{}', vel={}) -> handle {}", resolvedPath.c_str(), noteName.c_str(),
+                 velocity, handle);
     return handle;
 }
 

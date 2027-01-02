@@ -11,7 +11,7 @@ public:
 
     GameplayTagComponent() = default;
 
-    inline static const TEString StaticClassName = "GameplayTagComponent";
+    inline static const TEStringView StaticClassName = "GameplayTagComponent";
 
     // Query tag hierarchy
     bool HasTag(const TEString &tagString) const { return Container.HasTag(tagString); }

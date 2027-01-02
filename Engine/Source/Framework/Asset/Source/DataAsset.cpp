@@ -1216,9 +1216,7 @@ static AssetTypeDescriptor MakeDataAssetDescriptor()
         return true;
     };
     desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
-    {
-        DataAsset::CreateDefaultOnDisk(path);
-    };
+    { DataAsset::CreateDefaultOnDisk(path); };
     return desc;
 }
 

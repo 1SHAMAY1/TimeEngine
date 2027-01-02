@@ -81,4 +81,3 @@ public:
 private:
     TEVector2 m_ComputedSize = TEVector2(1.0f, 1.0f);
 };
-

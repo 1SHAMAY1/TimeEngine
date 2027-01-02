@@ -70,6 +70,8 @@ goto :parse_args
 :args_done
 set "CMAKE_CONFIG=Debug"
 if /i not "%BUILD_CONFIG%"=="Debug" set "CMAKE_CONFIG=Release"
+set "EXPECTED_STAMP=api=%GRAPHICS_API%"
+set "EXPECTED_CMAKE_STAMP=clangcl-%CMAKE_CONFIG%"
 
 title Rebuilding TimeEngine (ClangCL %BUILD_CONFIG%)
 echo [=== Rebuilding TimeEngine: Full Clean + CMake + Premake + Rebuild (ClangCL %BUILD_CONFIG%) ===]
@@ -195,6 +197,7 @@ if !errorlevel! neq 0 (
     if not defined CI pause
     exit /b 1
 )
+> "%ROOT_DIR%\ThirdParty\Customizable_Logger\build\.cmake_config.stamp" echo %EXPECTED_CMAKE_STAMP%
 cd /d "%ROOT_DIR%"
 
 :: ========== GLFW ==========
@@ -220,6 +223,7 @@ if !errorlevel! neq 0 (
     if not defined CI pause
     exit /b 1
 )
+> "%ROOT_DIR%\ThirdParty\GLFW\build\.cmake_config.stamp" echo %EXPECTED_CMAKE_STAMP%
 cd /d "%ROOT_DIR%"
 
 :: ========== Premake ==========
@@ -235,6 +239,7 @@ if !errorlevel! neq 0 (
 )
 
 if not exist "%PROJ_DIR%" mkdir "%PROJ_DIR%"
+> "%STAMP_FILE%" echo !EXPECTED_STAMP!
 
 :: ========== Full Rule Check ==========
 if exist "ThirdParty\Premake\Windows\premake5.exe" (
@@ -245,11 +250,13 @@ if exist "ThirdParty\Premake\Windows\premake5.exe" (
         if not defined CI pause
         exit /b 1
     )
+    set "TE_RULES_CHECKED=1"
 )
 
 :: ========== Full MSBuild Rebuild (ClangCL) ==========
-set /a CLANG_JOBS=%NUMBER_OF_PROCESSORS% * 3 / 4
+set /a CLANG_JOBS=%NUMBER_OF_PROCESSORS% / 2
 if !CLANG_JOBS! lss 1 set CLANG_JOBS=1
+if !CLANG_JOBS! gtr 4 set CLANG_JOBS=4
 echo [INFO] Running full MSBuild Rebuild with ClangCL toolset (%BUILD_CONFIG%, max !CLANG_JOBS! parallel jobs)...
 "!MSBUILD_PATH!" "%SLN_PATH%" /t:Rebuild /p:Configuration=%BUILD_CONFIG% /p:Platform=x64 /p:PlatformToolset=ClangCL /p:UseMultiToolTask=true /p:CL_MPCount=!CLANG_JOBS! /m:!CLANG_JOBS!
 if !errorlevel! neq 0 (

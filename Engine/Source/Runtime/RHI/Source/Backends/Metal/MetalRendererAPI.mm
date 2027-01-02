@@ -11,6 +11,7 @@
 
 static void *s_CurrentDrawableTexture = nullptr;
 static void *s_CurrentCommandBuffer = nullptr;
+static void *s_CurrentRenderEncoder = nullptr;
 
 // ---------------------------------------------------------------------------
 // Metal GPU Hardware Timestamp Queries (MTLCounterSampleBuffer)
@@ -254,6 +255,22 @@ void MetalRendererAPI::SetCurrentDrawableTexture(void *texture, void *commandBuf
     s_CurrentDrawableTexture = texture;
     s_CurrentCommandBuffer = commandBuffer;
 }
+
+void MetalRendererAPI::SetCurrentRenderEncoder(void *encoder) { s_CurrentRenderEncoder = encoder; }
+
+void *MetalRendererAPI::GetDevice()
+{
+#ifdef TE_SUPPORT_METAL
+    static id<MTLDevice> s_CachedDevice = nil;
+    if (!s_CachedDevice)
+        s_CachedDevice = MTLCreateSystemDefaultDevice();
+    return (__bridge void *)s_CachedDevice;
+#else
+    return nullptr;
+#endif
+}
+
+void *MetalRendererAPI::GetCurrentRenderEncoder() { return s_CurrentRenderEncoder; }
 
 void MetalRendererAPI::ReadPixelsRGBA(int x, int y, int width, int height, void *outPixels)
 {

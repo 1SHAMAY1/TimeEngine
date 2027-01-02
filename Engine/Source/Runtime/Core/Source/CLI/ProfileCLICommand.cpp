@@ -13,8 +13,8 @@ static void PrintProfileUsage()
         "  stop                                                                     Stop session & write capture");
     CLIRegistry::EmitOutput(
         "  dump [--frames <N>] [--format json|summary|csv|all] [--out <path>]       Dump last N buffered frames");
-    CLIRegistry::EmitOutput(
-        "  status [--json]                                                          Show profiler session & buffer status");
+    CLIRegistry::EmitOutput("  status [--json]                                                          Show profiler "
+                            "session & buffer status");
     CLIRegistry::EmitOutput(
         "  mark <label>                                                             Record an instant timeline marker");
     CLIRegistry::EmitOutput(
@@ -146,11 +146,11 @@ static int32 ExecuteProfileCommand(const CLIParsedArgs &args)
                 TEString gpuStr = inst.IsGpuProfilingAvailable()
                                       ? (TEString::FromFloat(latest.Counters.GpuTimeMs, 2) + " ms")
                                       : "N/A";
-                CLIRegistry::EmitOutput("  Latest Frame    : " + TEString::FromFloat(latest.Counters.Fps, 1) +
-                                        " FPS (" + TEString::FromFloat(latest.Counters.FrameTimeMs, 2) +
-                                        " ms) | GPU: " + gpuStr + " | DrawCalls: " +
-                                        TEString::FromUInt64(TECast<uint64>(latest.Counters.DrawCalls)) +
-                                        " | Heap: " + TEString::FromFloat(latest.Counters.ProcessPrivateMB, 1) + " MB");
+                CLIRegistry::EmitOutput(
+                    "  Latest Frame    : " + TEString::FromFloat(latest.Counters.Fps, 1) + " FPS (" +
+                    TEString::FromFloat(latest.Counters.FrameTimeMs, 2) + " ms) | GPU: " + gpuStr +
+                    " | DrawCalls: " + TEString::FromUInt64(TECast<uint64>(latest.Counters.DrawCalls)) +
+                    " | Heap: " + TEString::FromFloat(latest.Counters.ProcessPrivateMB, 1) + " MB");
             }
         }
         return TECast<int32>(ECLIExitCode::Ok);
@@ -196,10 +196,10 @@ CLICommandDescriptor BuildProfileCLICommand()
     desc.Summary = "Control live profiling sessions and dumps (start|stop|dump|status|mark|clear)";
     desc.TargetMask = allMask;
     desc.Flags.Add({"name", "n", "Session name for profile start", "Session", ECLIFlagType::String, allMask});
-    desc.Flags.Add({"out", "o", "Output file path (default: Saved/Profiling/<name>_<ts>.*)", "", ECLIFlagType::String,
-                    allMask});
-    desc.Flags.Add({"frames", "f", "Number of recent frames to dump (0 = all buffered)", "120", ECLIFlagType::Int,
-                    allMask});
+    desc.Flags.Add(
+        {"out", "o", "Output file path (default: Saved/Profiling/<name>_<ts>.*)", "", ECLIFlagType::String, allMask});
+    desc.Flags.Add(
+        {"frames", "f", "Number of recent frames to dump (0 = all buffered)", "120", ECLIFlagType::Int, allMask});
     desc.Flags.Add({"format", "", "Output format: json | summary | csv | all", "all", ECLIFlagType::String, allMask});
     desc.Flags.Add({"json", "", "Format status output as JSON", "false", ECLIFlagType::Bool, allMask});
     desc.ExecuteFn = ExecuteProfileCommand;

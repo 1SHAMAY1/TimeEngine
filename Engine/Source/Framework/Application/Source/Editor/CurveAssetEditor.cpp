@@ -48,9 +48,9 @@ static AssetEditorDescriptorComponent BuildCurveFloatEditorDesc()
         CurveFloatAsset *asset = world.GetData<CurveFloatAsset>(tab.LoadedAssetHandle);
         if (!asset)
         {
-            bool loaded = !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) &&
-                          AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "CurveFloat") !=
-                              NullAssetHandle;
+            bool loaded =
+                !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) &&
+                AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "CurveFloat") != NullAssetHandle;
             asset = world.GetData<CurveFloatAsset>(tab.LoadedAssetHandle);
             if (!loaded || !asset || asset->CurveData.Curve.IsEmpty())
             {
@@ -98,9 +98,9 @@ static AssetEditorDescriptorComponent BuildCurveVectorEditorDesc()
         CurveVectorAsset *asset = world.GetData<CurveVectorAsset>(tab.LoadedAssetHandle);
         if (!asset)
         {
-            bool loaded = !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) &&
-                          AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "CurveVector") !=
-                              NullAssetHandle;
+            bool loaded =
+                !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) &&
+                AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "CurveVector") != NullAssetHandle;
             asset = world.GetData<CurveVectorAsset>(tab.LoadedAssetHandle);
             if (!loaded || !asset || asset->CurveData.Curve.X.IsEmpty())
             {
@@ -150,9 +150,9 @@ static AssetEditorDescriptorComponent BuildCurveColorEditorDesc()
         CurveColorAsset *asset = world.GetData<CurveColorAsset>(tab.LoadedAssetHandle);
         if (!asset)
         {
-            bool loaded = !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) &&
-                          AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "CurveColor") !=
-                              NullAssetHandle;
+            bool loaded =
+                !tab.AssetPath.IsEmpty() && TEFileSystem::Exists(tab.AssetPath) &&
+                AssetLoadSystem::Load(world, tab.LoadedAssetHandle, tab.AssetPath, "CurveColor") != NullAssetHandle;
             asset = world.GetData<CurveColorAsset>(tab.LoadedAssetHandle);
             if (!loaded || !asset || asset->CurveData.Curve.R.IsEmpty())
             {

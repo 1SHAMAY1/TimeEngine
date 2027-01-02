@@ -283,7 +283,8 @@ void GameplayTagManagerLayer::RenderAddNewTagSection()
     TimeGUI::InputText("Tag Name (e.g. Character.Enemy.Boss)##NewTagInput", m_NewTagNameBuffer);
     TimeGUI::InputText("Description (Optional)##NewTagDescInput", m_NewTagDescBuffer);
 
-    if (TimeGUI::Button("Add Tag to Registry", MakePluginSemanticButton(TimeGUI::GetTheme().Success, TEVector2(160.0f, 0.0f))))
+    if (TimeGUI::Button("Add Tag to Registry",
+                        MakePluginSemanticButton(TimeGUI::GetTheme().Success, TEVector2(160.0f, 0.0f))))
     {
         TEString newTagStr = m_NewTagNameBuffer;
         if (!newTagStr.empty())
@@ -356,8 +357,7 @@ void GameplayTagManagerLayer::RenderDiagnosticsSection()
 
     if (m_CachedIssues.IsEmpty())
     {
-        TimeGUI::TextColored(theme.Success,
-                             "All registered gameplay tags are valid! No issues found.");
+        TimeGUI::TextColored(theme.Success, "All registered gameplay tags are valid! No issues found.");
     }
     else
     {

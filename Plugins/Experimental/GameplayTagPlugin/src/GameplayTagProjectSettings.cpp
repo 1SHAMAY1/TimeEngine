@@ -154,10 +154,10 @@ static void DrawGameplayTagProjectSettings()
         TimeGUI::TextColored(theme.Error, TEString::Format("Validation Issues (%u):", TECast<uint32>(issues.Num())));
         for (const auto &issue : issues)
         {
-            TimeGUI::Text(TEString::Format(
-                "  - [%s] %s: %s", issue.Tag.ToString().c_str(),
-                issue.IssueSeverity == TagValidationIssue::Severity::Error ? "ERROR" : "WARNING",
-                issue.Message.c_str()));
+            TimeGUI::Text(
+                TEString::Format("  - [%s] %s: %s", issue.Tag.ToString().c_str(),
+                                 issue.IssueSeverity == TagValidationIssue::Severity::Error ? "ERROR" : "WARNING",
+                                 issue.Message.c_str()));
         }
     }
     else

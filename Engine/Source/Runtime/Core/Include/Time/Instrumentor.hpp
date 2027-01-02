@@ -186,7 +186,8 @@ public:
     void RecordGpuScope(const char *name, float32 durationMs, int64 startUs = 0, uint16 depth = 0);
     void SetGpuProfilingAvailable(bool available);
     bool IsGpuProfilingAvailable() const;
-    void RecordRenderStats(uint32 drawCalls, uint32 triangles, uint32 vertices, uint32 textures = 0, uint32 shaders = 0);
+    void RecordRenderStats(uint32 drawCalls, uint32 triangles, uint32 vertices, uint32 textures = 0,
+                           uint32 shaders = 0);
     void RecordEntityCount(uint32 count);
     void RecordProcessMemoryMB(float32 privateMB, float32 workingSetMB);
 
@@ -211,20 +212,21 @@ public:
     void RegisterThreadBuffer(ThreadLocalProfileBuffer *buffer);
     void UnregisterThreadBuffer(ThreadLocalProfileBuffer *buffer);
 
-    static Instrumentor &Get()
-    {
-        static Instrumentor instance;
-        return instance;
-    }
+    static bool IsAlive();
+    static bool IsDestroyed();
+    static Instrumentor &Get();
 
 private:
-    TEString BuildChromeTraceJson(const TEArray<ProfileFrameSnapshot> &frames,
-                                  const TEMap<uint32, TEString> &threadNames) const;
-    TEString BuildSummaryText(const TEArray<ProfileFrameSnapshot> &frames, const TEString &title) const;
-    TEString BuildCsv(const TEArray<ProfileFrameSnapshot> &frames) const;
-    bool WriteExportFiles(const TEArray<ProfileFrameSnapshot> &frames, const TEString &sessionName,
-                          const TEString &basePath, EProfileDumpFormat format, TEString *outSummary,
-                          TEString *outPrimaryPath) const;
+    static TEString BuildChromeTraceJson(const TEArray<ProfileFrameSnapshot> &frames,
+                                         const TEMap<uint32, TEString> &threadNames, size_t totalNetBytesSent,
+                                         size_t totalNetBytesReceived, size_t totalNetRollbacks);
+    static TEString BuildSummaryText(const TEArray<ProfileFrameSnapshot> &frames, const TEString &title);
+    static TEString BuildCsv(const TEArray<ProfileFrameSnapshot> &frames);
+    static bool WriteExportFiles(const TEArray<ProfileFrameSnapshot> &frames,
+                                 const TEMap<uint32, TEString> &threadNames, size_t totalNetBytesSent,
+                                 size_t totalNetBytesReceived, size_t totalNetRollbacks, const TEString &sessionName,
+                                 const TEString &basePath, EProfileDumpFormat format, TEString *outSummary,
+                                 TEString *outPrimaryPath);
     const char *InternDynamicString(const TEString &str);
 
     mutable TEMutex m_Mutex;
@@ -292,7 +294,8 @@ private:
 #define TE_PROFILE_MEMORY(tag, bytes)                                                                                  \
     do                                                                                                                 \
     {                                                                                                                  \
-        Instrumentor::Get().RecordMemoryDelta(tag, static_cast<int64>(bytes));                                         \
+        if (!Instrumentor::IsDestroyed())                                                                              \
+            Instrumentor::Get().RecordMemoryDelta(tag, static_cast<int64>(bytes));                                     \
     } while (0)
 #if defined(__GNUC__) || (defined(__MWERKS__) && (__MWERKS__ >= 0x3000)) || (defined(__ICC) && (__ICC >= 600)) ||      \
     defined(__ghs__)

@@ -46,8 +46,7 @@ static TEMap<TEString, FlipBookThumb> &GetFlipBookThumbCache()
     return s_Cache;
 }
 
-static bool DrawFlipBookThumbnail(UIDrawList &dl, const TEString &assetPath, const TEVector2 &min,
-                                  const TEVector2 &max)
+static bool DrawFlipBookThumbnail(UIDrawList &dl, const TEString &assetPath, const TEVector2 &min, const TEVector2 &max)
 {
     TEMap<TEString, FlipBookThumb> &cache = GetFlipBookThumbCache();
     FlipBookThumb *thumb = cache.Find(assetPath);
@@ -243,8 +242,8 @@ static void DrawFlipBookEditor(AssetEditorTabComponent &tab)
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
 
-    TimeGUI::Text(TEString::Format("Duration: %.2fs | Frames: %zu", flipbook->GetTotalDuration(),
-                                   flipbook->GetFrameCount()));
+    TimeGUI::Text(
+        TEString::Format("Duration: %.2fs | Frames: %zu", flipbook->GetTotalDuration(), flipbook->GetFrameCount()));
     TimeGUI::EndRow();
 
     TimeGUI::Separator();

@@ -213,8 +213,7 @@ private:
             }
 
             TimeGUI::TextColored(TEColor(0.22f, 0.75f, 0.98f, 1.0f), "TimeEngine Visual Asset Editor Test Studio");
-            TimeGUI::TextMuted(
-                "Select any registered asset editor below to test and inspect visually in isolation:");
+            TimeGUI::TextMuted("Select any registered asset editor below to test and inspect visually in isolation:");
             TimeGUI::Separator();
 
             // Search bar & Category filter pills
@@ -419,12 +418,12 @@ TEScope<Application> CreateApplication(int argc, char **argv)
     }
 
     RegisterAssetEditorHostFlags();
-    const CLIParsedArgs parsed =
-        CLIRegistry::Get().Parse(argc, argv, false);
+    const CLIParsedArgs parsed = CLIRegistry::Get().Parse(argc, argv, false);
 
     if (parsed.GetBool("help", false))
     {
-        printf("%s", CLIRegistry::Get().FormatHelp("AssetEditorHost.exe", TECast<uint32>(ECLITargetApp::AssetHost)).c_str());
+        printf("%s",
+               CLIRegistry::Get().FormatHelp("AssetEditorHost.exe", TECast<uint32>(ECLITargetApp::AssetHost)).c_str());
         exit(0);
     }
 

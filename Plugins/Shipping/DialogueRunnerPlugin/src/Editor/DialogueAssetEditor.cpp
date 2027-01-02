@@ -122,8 +122,8 @@ static void DialogueDrawStateManagerPanel(AssetEditorTabComponent &tab, Dialogue
     for (size_t i = 0; i < asset.Authors.Size(); ++i)
     {
         const DialogueAuthor &author = asset.Authors[i];
-        TEString label = "[" + TEString::FromUInt64(author.AuthorID) + "] " + author.DisplayName +
-                         " (" + author.Tag + ")";
+        TEString label =
+            "[" + TEString::FromUInt64(author.AuthorID) + "] " + author.DisplayName + " (" + author.Tag + ")";
         bool selected = (st.SelectedAuthorID == author.AuthorID);
         if (TimeGUI::Selectable(label, selected))
         {
@@ -150,9 +150,7 @@ static void DialogueDrawStateManagerPanel(AssetEditorTabComponent &tab, Dialogue
         for (size_t b = 0; b < node.Branches.Size(); ++b)
         {
             const DialogueBranch &br = node.Branches[b];
-            TimeGUI::Text(TEString::Format("      -> [%s] %s (State %llu)",
-                                           br.InputAction.c_str(),
-                                           br.Label.c_str(),
+            TimeGUI::Text(TEString::Format("      -> [%s] %s (State %llu)", br.InputAction.c_str(), br.Label.c_str(),
                                            static_cast<unsigned long long>(br.TargetStateID)));
         }
     }
@@ -280,7 +278,8 @@ static void DialogueDrawInspectorPanel(AssetEditorTabComponent &tab, DialogueTab
             }
 
             TimeGUI::TextMuted("Dialogue Text:");
-            if (TimeGUI::InputTextMultiline("##DlgStateText", node->Text, TEVector2(Max(120.0f, TimeGUI::GetAvailableRegion().x - 4.0f), 72.0f)))
+            if (TimeGUI::InputTextMultiline("##DlgStateText", node->Text,
+                                            TEVector2(Max(120.0f, TimeGUI::GetAvailableRegion().x - 4.0f), 72.0f)))
                 dirty = true;
 
             TimeGUI::Separator();
@@ -313,7 +312,8 @@ static void DialogueDrawInspectorPanel(AssetEditorTabComponent &tab, DialogueTab
                 TimeGUI::PushID(2000 + static_cast<int32>(b));
                 TimeGUI::Separator();
                 TimeGUI::BeginRow(4.0f);
-                if (TimeGUI::InputText("Label##DlgBrLbl", br.Label, UIDimension::Px(Max(80.0f, TimeGUI::GetAvailableRegion().x - 36.0f))))
+                if (TimeGUI::InputText("Label##DlgBrLbl", br.Label,
+                                       UIDimension::Px(Max(80.0f, TimeGUI::GetAvailableRegion().x - 36.0f))))
                     dirty = true;
                 if (EditorUtils::DangerIconButton("##DlgBrDel", "UI/DeleteIcon", TEVector2(24.0f, 22.0f)))
                     removeBranchIdx = static_cast<int32>(b);
@@ -424,7 +424,8 @@ static AssetEditorDescriptorComponent BuildDialogueEditorDesc()
     desc.Description = "Lightweight multi-author FSM dialogue asset with branching, input mapping, and TScript hooks.";
     desc.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
     {
-        return "Dialogue: " + name + "\nType: Dialogue\nEntryStateID: 1\nAuthorCount: 1\n"
+        return "Dialogue: " + name +
+               "\nType: Dialogue\nEntryStateID: 1\nAuthorCount: 1\n"
                "Author: 1|Speaker|NPC|4283736319\nStateCount: 1\n"
                "State: 1|1|Hello!||\n";
     };
@@ -447,9 +448,8 @@ static AssetEditorDescriptorComponent BuildDialogueEditorDesc()
         dl.AddRect(min, max, TEColor::FromRGBA8(0xFF, 0xA0, 0x54, 0xFF), 6.0f, 1.5f);
         float w = max.x - min.x;
         float h = max.y - min.y;
-        dl.AddRectFilled(TEVector2(min.x + w * 0.2f, min.y + h * 0.25f),
-                         TEVector2(max.x - w * 0.2f, max.y - h * 0.35f), TEColor::FromRGBA8(0x5E, 0x49, 0x34, 0xFF),
-                         4.0f);
+        dl.AddRectFilled(TEVector2(min.x + w * 0.2f, min.y + h * 0.25f), TEVector2(max.x - w * 0.2f, max.y - h * 0.35f),
+                         TEColor::FromRGBA8(0x5E, 0x49, 0x34, 0xFF), 4.0f);
     };
     return desc;
 }

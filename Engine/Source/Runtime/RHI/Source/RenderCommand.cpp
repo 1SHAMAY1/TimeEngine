@@ -3,6 +3,7 @@
 #include "EngineTypes/TEThreading.hpp"
 
 static void *(*s_ActiveGLLoaderProc)(const char *) = nullptr;
+static TEAtomic<bool> s_DeferredDestroyDestroyed{false};
 
 struct RHIDeferredDestroyState
 {
@@ -10,6 +11,9 @@ struct RHIDeferredDestroyState
     TEFixedArray<TEArray<RHIDeferredDestroyQueue::Entry>, RHIDeferredDestroyQueue::kBucketCount> Buckets;
     uint32_t CurrentBucket = 0u;
     bool Reserved = false;
+
+    RHIDeferredDestroyState() { s_DeferredDestroyDestroyed.store(false); }
+    ~RHIDeferredDestroyState() { s_DeferredDestroyDestroyed.store(true); }
 };
 
 static RHIDeferredDestroyState &GetDeferredDestroyState()
@@ -20,7 +24,7 @@ static RHIDeferredDestroyState &GetDeferredDestroyState()
 
 void RHIDeferredDestroyQueue::Enqueue(DestroyFn fn, uint64_t handle, uint64_t aux)
 {
-    if (!fn)
+    if (!fn || s_DeferredDestroyDestroyed.load())
         return;
 
     RHIDeferredDestroyState &state = GetDeferredDestroyState();
@@ -41,6 +45,9 @@ void RHIDeferredDestroyQueue::Enqueue(DestroyFn fn, uint64_t handle, uint64_t au
 
 void RHIDeferredDestroyQueue::Drain()
 {
+    if (s_DeferredDestroyDestroyed.load())
+        return;
+
     TEArray<Entry> toRetire;
     {
         RHIDeferredDestroyState &state = GetDeferredDestroyState();
@@ -59,6 +66,9 @@ void RHIDeferredDestroyQueue::Drain()
 
 void RHIDeferredDestroyQueue::FlushAll()
 {
+    if (s_DeferredDestroyDestroyed.load())
+        return;
+
     TEFixedArray<TEArray<Entry>, kBucketCount> allBuckets;
     {
         RHIDeferredDestroyState &state = GetDeferredDestroyState();
@@ -84,6 +94,9 @@ void RHIDeferredDestroyQueue::FlushAll()
 
 size_t RHIDeferredDestroyQueue::GetPendingCount()
 {
+    if (s_DeferredDestroyDestroyed.load())
+        return 0u;
+
     RHIDeferredDestroyState &state = GetDeferredDestroyState();
     TELockGuard<TEMutex> lock(state.Mutex);
     size_t total = 0u;

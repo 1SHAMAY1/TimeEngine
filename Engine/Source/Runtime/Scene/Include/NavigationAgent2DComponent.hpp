@@ -54,4 +54,3 @@ private:
 
     void RecalculatePath(EntityManager &em, EntityID ownerID);
 };
-

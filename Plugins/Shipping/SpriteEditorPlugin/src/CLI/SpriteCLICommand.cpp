@@ -101,9 +101,8 @@ static int32 ExecuteSpriteCLICommand(const CLIParsedArgs &args)
         AssetManager::ExportImagePNG(outPath, host.GetBufferWidth(), host.GetBufferHeight(), 4, packed.Data());
 
         const SpriteNineSliceMargins ns = host.GetNineSlice();
-        printf("ok=true\nwidth=%d\nheight=%d\nframes=%d\nnine_slice=%d,%d,%d,%d\noutput=%s\n",
-               host.GetBufferWidth(), host.GetBufferHeight(), host.GetTotalFrames(),
-               ns.Left, ns.Right, ns.Top, ns.Bottom, outPath.c_str());
+        printf("ok=true\nwidth=%d\nheight=%d\nframes=%d\nnine_slice=%d,%d,%d,%d\noutput=%s\n", host.GetBufferWidth(),
+               host.GetBufferHeight(), host.GetTotalFrames(), ns.Left, ns.Right, ns.Top, ns.Bottom, outPath.c_str());
         return 0;
     }
 

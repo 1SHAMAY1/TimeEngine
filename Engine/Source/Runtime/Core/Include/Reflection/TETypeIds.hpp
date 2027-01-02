@@ -37,10 +37,7 @@ struct TEMemberModifiers
 
     constexpr TEMemberModifiers() = default;
     constexpr explicit TEMemberModifiers(uint8_t rawBits) : Bits(static_cast<uint8_t>(rawBits & kStaticBit)) {}
-    constexpr TEMemberModifiers(TEAccessLevel /*access*/, bool isStatic = false)
-        : Bits(isStatic ? kStaticBit : 0u)
-    {
-    }
+    constexpr TEMemberModifiers(TEAccessLevel /*access*/, bool isStatic = false) : Bits(isStatic ? kStaticBit : 0u) {}
 
     static constexpr TEMemberModifiers Public(bool isStatic = false)
     {
@@ -396,13 +393,11 @@ template <typename Fn> inline void ForEachCategorySegment(TEStringView category,
         size_t end = (pipe == TEStringView::npos) ? len : pipe;
         size_t segStart = start;
         size_t segEnd = end;
-        while (segStart < segEnd &&
-               (category[segStart] == ' ' || category[segStart] == '\t' || category[segStart] == '\r' ||
-                category[segStart] == '\n'))
+        while (segStart < segEnd && (category[segStart] == ' ' || category[segStart] == '\t' ||
+                                     category[segStart] == '\r' || category[segStart] == '\n'))
             ++segStart;
-        while (segEnd > segStart &&
-               (category[segEnd - 1] == ' ' || category[segEnd - 1] == '\t' || category[segEnd - 1] == '\r' ||
-                category[segEnd - 1] == '\n'))
+        while (segEnd > segStart && (category[segEnd - 1] == ' ' || category[segEnd - 1] == '\t' ||
+                                     category[segEnd - 1] == '\r' || category[segEnd - 1] == '\n'))
             --segEnd;
         if (segEnd > segStart)
             fn(category.substr(segStart, segEnd - segStart));

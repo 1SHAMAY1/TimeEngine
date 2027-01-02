@@ -39,10 +39,7 @@ static void DrawFolderTreeNodes(const TEString &currentDir, TEString &selectedDi
     }
 }
 
-void AssetEditorRegistry::Init()
-{
-    EditorWorld::EnsureTier0AssetEditors();
-}
+void AssetEditorRegistry::Init() { EditorWorld::EnsureTier0AssetEditors(); }
 
 AssetEditorDescriptorComponent *AssetEditorRegistry::FindDescriptor(const TEString &assetType)
 {
@@ -290,161 +287,159 @@ static void DrawAssetPickerModal()
     {
         const auto &descriptors = AssetEditorRegistry::GetRegisteredDescriptors();
 
-            TimeGUI::Text("Asset Picker");
+        TimeGUI::Text("Asset Picker");
 
-            TimeGUI::BeginRow(6.0f);
-            TimeGUI::Text("Target Folder:");
-            TimeGUI::InputText("##AssetPickerTargetDirInput", s_AssetPickerTargetDirectory,
-                               UIDimension::Px(390.0f));
+        TimeGUI::BeginRow(6.0f);
+        TimeGUI::Text("Target Folder:");
+        TimeGUI::InputText("##AssetPickerTargetDirInput", s_AssetPickerTargetDirectory, UIDimension::Px(390.0f));
 
-            if (TimeGUI::Button("Active Folder", TEVector2(106.0f, 0.0f)))
-                s_AssetPickerTargetDirectory = ContentBrowserPanel::GetActiveContentBrowserDirectory();
-            if (TimeGUI::IsItemHovered())
-                TimeGUI::SetTooltip("Use current folder open in Content Browser");
+        if (TimeGUI::Button("Active Folder", TEVector2(106.0f, 0.0f)))
+            s_AssetPickerTargetDirectory = ContentBrowserPanel::GetActiveContentBrowserDirectory();
+        if (TimeGUI::IsItemHovered())
+            TimeGUI::SetTooltip("Use current folder open in Content Browser");
 
-            if (EditorUtils::PrimaryButton("Browse...", TEVector2(82.0f, 0.0f)))
-                TimeGUI::OpenPopup("AssetPickerFolderTreePopup");
+        if (EditorUtils::PrimaryButton("Browse...", TEVector2(82.0f, 0.0f)))
+            TimeGUI::OpenPopup("AssetPickerFolderTreePopup");
 
-            if (TimeGUI::Button("Assets", TEVector2(70.0f, 0.0f)))
-                s_AssetPickerTargetDirectory = Project::GetAssetDirectory();
-            TimeGUI::EndRow();
+        if (TimeGUI::Button("Assets", TEVector2(70.0f, 0.0f)))
+            s_AssetPickerTargetDirectory = Project::GetAssetDirectory();
+        TimeGUI::EndRow();
 
-            if (TimeGUI::BeginPopup("AssetPickerFolderTreePopup"))
-            {
-                TimeGUI::TextColored(TEColor(0.35f, 0.70f, 1.0f, 1.0f), "Select Destination Folder");
-                TimeGUI::Separator();
-
-                const TEString projDir = Project::GetProjectDirectory();
-                const TEString assetsDir = Project::GetAssetDirectory();
-
-                TimeGUI::BeginPanel("##AssetPickerFolderTreeScroll", TEVector2(360.0f, 220.0f), true);
-                if (TimeGUI::Selectable(" Project Root", s_AssetPickerTargetDirectory == projDir))
-                    s_AssetPickerTargetDirectory = projDir;
-
-                if (TimeGUI::TreeNode(" Assets", true, s_AssetPickerTargetDirectory == assetsDir, false))
-                {
-                    if (TimeGUI::IsItemClicked())
-                        s_AssetPickerTargetDirectory = assetsDir;
-                    DrawFolderTreeNodes(assetsDir, s_AssetPickerTargetDirectory);
-                    TimeGUI::TreePop();
-                }
-                TimeGUI::EndPanel();
-                TimeGUI::Separator();
-
-                TimeGUI::BeginRow(6.0f);
-                if (EditorUtils::PrimaryButton("Select Folder", TEVector2(120.0f, 0.0f)))
-                    TimeGUI::CloseCurrentPopup();
-                if (TimeGUI::Button("Close", TEVector2(70.0f, 0.0f)))
-                    TimeGUI::CloseCurrentPopup();
-                TimeGUI::EndRow();
-
-                TimeGUI::EndPopup();
-            }
-
+        if (TimeGUI::BeginPopup("AssetPickerFolderTreePopup"))
+        {
+            TimeGUI::TextColored(TEColor(0.35f, 0.70f, 1.0f, 1.0f), "Select Destination Folder");
             TimeGUI::Separator();
 
-            if (s_AssetPickerSearchBar)
-                s_AssetPickerSearchBar->Draw();
+            const TEString projDir = Project::GetProjectDirectory();
+            const TEString assetsDir = Project::GetAssetDirectory();
 
-            TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+            TimeGUI::BeginPanel("##AssetPickerFolderTreeScroll", TEVector2(360.0f, 220.0f), true);
+            if (TimeGUI::Selectable(" Project Root", s_AssetPickerTargetDirectory == projDir))
+                s_AssetPickerTargetDirectory = projDir;
 
-            TimeGUI::BeginPanel("##AssetPickerOptionList", TEVector2(0.0f, 300.0f), true);
-            TEArray<int> matchingIndices;
-            for (size_t i = 0; i < descriptors.Num(); ++i)
+            if (TimeGUI::TreeNode(" Assets", true, s_AssetPickerTargetDirectory == assetsDir, false))
             {
-                const auto &ed = descriptors[i];
-                if (s_AssetPickerSearchBar && !s_AssetPickerSearchBar->Matches(ed.AssetType) &&
-                    !s_AssetPickerSearchBar->Matches(ed.Category) &&
-                    !s_AssetPickerSearchBar->Matches(ed.Extension))
-                {
-                    continue;
-                }
-                matchingIndices.push_back(TECast<int>(i));
-            }
-
-            if (s_SelectedAssetPickerIndex < 0 && !matchingIndices.IsEmpty())
-                s_SelectedAssetPickerIndex = matchingIndices[0];
-
-            for (int idx : matchingIndices)
-            {
-                const auto &ed = descriptors[idx];
-                const bool isSelected = (s_SelectedAssetPickerIndex == idx);
-
-                TimeGUI::PushID(idx);
-                TimeGUI::BeginRow(8.0f);
-                TimeGUI::Spacer(TEVector2(30.0f, 30.0f));
-                const TEVector4 iconRect = TimeGUI::GetItemRect();
-                const TEVector2 iconMin(iconRect.x, iconRect.y);
-                const TEVector2 iconMax(iconMin.x + 30.0f, iconMin.y + 30.0f);
-                if (!AssetEditorRegistry::DrawAssetIcon(ed.AssetType, iconMin, iconMax) && ed.DrawIconFn)
-                {
-                    UIDrawList dl = TimeGUI::GetDrawList();
-                    ed.DrawIconFn(dl, iconMin, iconMax);
-                }
-
-                TimeGUI::BeginColumn(2.0f);
-                const TEString rowLabel = TEString::Format("%s (%s)##AssetPickerItem", ed.AssetType.c_str(),
-                                                           ed.Category.c_str());
-                if (TimeGUI::Selectable(rowLabel, isSelected))
-                {
-                    s_SelectedAssetPickerIndex = idx;
-                    s_AssetPickerNewName = "New" + ed.AssetType;
-                }
-                TimeGUI::TextMuted(ed.Description);
-                TimeGUI::EndColumn();
-                TimeGUI::EndRow();
-
-                TimeGUI::PopID();
+                if (TimeGUI::IsItemClicked())
+                    s_AssetPickerTargetDirectory = assetsDir;
+                DrawFolderTreeNodes(assetsDir, s_AssetPickerTargetDirectory);
+                TimeGUI::TreePop();
             }
             TimeGUI::EndPanel();
-
             TimeGUI::Separator();
-            TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
 
             TimeGUI::BeginRow(6.0f);
-            TimeGUI::Text("Asset File Name:");
-            TimeGUI::InputText("##NewAssetFileNameInput", s_AssetPickerNewName, UIDimension::Px(440.0f));
-
-            if (EditorUtils::SuccessButton("Create Asset", TEVector2(118.0f, 0.0f)))
-            {
-                if (s_SelectedAssetPickerIndex >= 0 &&
-                    s_SelectedAssetPickerIndex < TECast<int>(descriptors.Num()) && !s_AssetPickerNewName.empty())
-                {
-                    const auto &ed = descriptors[s_SelectedAssetPickerIndex];
-                    const TEString ext = ed.Extension;
-                    TEString finalName = s_AssetPickerNewName;
-                    if (!ext.empty() && !finalName.EndsWith(ext))
-                        finalName += ext;
-
-                    if (!TEFileSystem::Exists(s_AssetPickerTargetDirectory))
-                        TEFileSystem::CreateDirectories(s_AssetPickerTargetDirectory);
-
-                    const TEString fullPath = s_AssetPickerTargetDirectory / finalName;
-                    TEString content = ed.CreateDefaultTemplateFn ? ed.CreateDefaultTemplateFn(s_AssetPickerNewName)
-                                                                  : TEString("");
-                    const TEString assetType = ed.AssetType;
-                    if (ext.Equals(".teasset", ESearchCase::IgnoreCase) && !assetType.IsEmpty())
-                    {
-                        const TEString headerPrefix = assetType + ":";
-                        if (!content.StartsWith(headerPrefix) && !content.StartsWith("// AssetType:") &&
-                            !content.StartsWith("// @AssetType:"))
-                        {
-                            content = "// AssetType: " + assetType + "\n" + content;
-                        }
-                    }
-
-                    TEFileSystem::WriteAllText(fullPath, content);
-                    AssetEditorRegistry::OpenAsset(fullPath, assetType);
-                    s_ShowAssetPickerModal = false;
-                }
-            }
-
-            if (TimeGUI::Button("Cancel", TEVector2(80.0f, 0.0f)))
-                s_ShowAssetPickerModal = false;
+            if (EditorUtils::PrimaryButton("Select Folder", TEVector2(120.0f, 0.0f)))
+                TimeGUI::CloseCurrentPopup();
+            if (TimeGUI::Button("Close", TEVector2(70.0f, 0.0f)))
+                TimeGUI::CloseCurrentPopup();
             TimeGUI::EndRow();
 
-            TimeGUI::EndModal();
+            TimeGUI::EndPopup();
         }
+
+        TimeGUI::Separator();
+
+        if (s_AssetPickerSearchBar)
+            s_AssetPickerSearchBar->Draw();
+
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+
+        TimeGUI::BeginPanel("##AssetPickerOptionList", TEVector2(0.0f, 300.0f), true);
+        TEArray<int> matchingIndices;
+        for (size_t i = 0; i < descriptors.Num(); ++i)
+        {
+            const auto &ed = descriptors[i];
+            if (s_AssetPickerSearchBar && !s_AssetPickerSearchBar->Matches(ed.AssetType) &&
+                !s_AssetPickerSearchBar->Matches(ed.Category) && !s_AssetPickerSearchBar->Matches(ed.Extension))
+            {
+                continue;
+            }
+            matchingIndices.push_back(TECast<int>(i));
+        }
+
+        if (s_SelectedAssetPickerIndex < 0 && !matchingIndices.IsEmpty())
+            s_SelectedAssetPickerIndex = matchingIndices[0];
+
+        for (int idx : matchingIndices)
+        {
+            const auto &ed = descriptors[idx];
+            const bool isSelected = (s_SelectedAssetPickerIndex == idx);
+
+            TimeGUI::PushID(idx);
+            TimeGUI::BeginRow(8.0f);
+            TimeGUI::Spacer(TEVector2(30.0f, 30.0f));
+            const TEVector4 iconRect = TimeGUI::GetItemRect();
+            const TEVector2 iconMin(iconRect.x, iconRect.y);
+            const TEVector2 iconMax(iconMin.x + 30.0f, iconMin.y + 30.0f);
+            if (!AssetEditorRegistry::DrawAssetIcon(ed.AssetType, iconMin, iconMax) && ed.DrawIconFn)
+            {
+                UIDrawList dl = TimeGUI::GetDrawList();
+                ed.DrawIconFn(dl, iconMin, iconMax);
+            }
+
+            TimeGUI::BeginColumn(2.0f);
+            const TEString rowLabel =
+                TEString::Format("%s (%s)##AssetPickerItem", ed.AssetType.c_str(), ed.Category.c_str());
+            if (TimeGUI::Selectable(rowLabel, isSelected))
+            {
+                s_SelectedAssetPickerIndex = idx;
+                s_AssetPickerNewName = "New" + ed.AssetType;
+            }
+            TimeGUI::TextMuted(ed.Description);
+            TimeGUI::EndColumn();
+            TimeGUI::EndRow();
+
+            TimeGUI::PopID();
+        }
+        TimeGUI::EndPanel();
+
+        TimeGUI::Separator();
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+
+        TimeGUI::BeginRow(6.0f);
+        TimeGUI::Text("Asset File Name:");
+        TimeGUI::InputText("##NewAssetFileNameInput", s_AssetPickerNewName, UIDimension::Px(440.0f));
+
+        if (EditorUtils::SuccessButton("Create Asset", TEVector2(118.0f, 0.0f)))
+        {
+            if (s_SelectedAssetPickerIndex >= 0 && s_SelectedAssetPickerIndex < TECast<int>(descriptors.Num()) &&
+                !s_AssetPickerNewName.empty())
+            {
+                const auto &ed = descriptors[s_SelectedAssetPickerIndex];
+                const TEString ext = ed.Extension;
+                TEString finalName = s_AssetPickerNewName;
+                if (!ext.empty() && !finalName.EndsWith(ext))
+                    finalName += ext;
+
+                if (!TEFileSystem::Exists(s_AssetPickerTargetDirectory))
+                    TEFileSystem::CreateDirectories(s_AssetPickerTargetDirectory);
+
+                const TEString fullPath = s_AssetPickerTargetDirectory / finalName;
+                TEString content =
+                    ed.CreateDefaultTemplateFn ? ed.CreateDefaultTemplateFn(s_AssetPickerNewName) : TEString("");
+                const TEString assetType = ed.AssetType;
+                if (ext.Equals(".teasset", ESearchCase::IgnoreCase) && !assetType.IsEmpty())
+                {
+                    const TEString headerPrefix = assetType + ":";
+                    if (!content.StartsWith(headerPrefix) && !content.StartsWith("// AssetType:") &&
+                        !content.StartsWith("// @AssetType:"))
+                    {
+                        content = "// AssetType: " + assetType + "\n" + content;
+                    }
+                }
+
+                TEFileSystem::WriteAllText(fullPath, content);
+                AssetEditorRegistry::OpenAsset(fullPath, assetType);
+                s_ShowAssetPickerModal = false;
+            }
+        }
+
+        if (TimeGUI::Button("Cancel", TEVector2(80.0f, 0.0f)))
+            s_ShowAssetPickerModal = false;
+        TimeGUI::EndRow();
+
+        TimeGUI::EndModal();
+    }
 }
 
 static void DrawImportAssetModal()
@@ -453,77 +448,77 @@ static void DrawImportAssetModal()
         return;
 
     if (TimeGUI::BeginModal("Import Asset Settings", &s_ShowImportModal, TEVector2(660.0f, 580.0f)))
+    {
+        AssetEditorDescriptorComponent *importDesc = AssetEditorRegistry::FindDescriptor(s_ActiveImportAssetType);
+        TEString headerText;
+        if (importDesc && !importDesc->ImportHeaderLabel.IsEmpty())
+            headerText = importDesc->ImportHeaderLabel;
+        else if (importDesc && !importDesc->AssetType.IsEmpty())
+            headerText = importDesc->Category.IsEmpty()
+                             ? ("Import " + importDesc->AssetType + " into Project")
+                             : ("Import " + importDesc->AssetType + " (" + importDesc->Category + ") into Project");
+        else if (!s_ActiveImportAssetType.IsEmpty())
+            headerText = "Import " + s_ActiveImportAssetType + " into Project";
+        else
+            headerText = "Import Asset into Project";
+        TimeGUI::TextColored(TimeGUI::GetTheme().Success, headerText);
+        TimeGUI::Separator();
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+
+        TimeGUI::BeginRow(6.0f);
+        TimeGUI::TextMuted("Source File:");
+        TimeGUI::TextWrapped(s_ActiveImportConfig.SourceFilePath, 500.0f);
+        TimeGUI::EndRow();
+
+        TimeGUI::BeginRow(6.0f);
+        TimeGUI::TextMuted("Destination Directory:");
+        TimeGUI::TextWrapped(s_ActiveImportConfig.TargetDirectory, 450.0f);
+        TimeGUI::EndRow();
+
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+        TimeGUI::Separator();
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+
+        TimeGUI::Text("Target Asset Name:");
+        TimeGUI::BeginRow(6.0f);
+        TimeGUI::InputText("##ImportTargetAssetNameInput", s_ActiveImportConfig.TargetAssetName,
+                           UIDimension::Px(480.0f));
+        TimeGUI::TextMuted(s_ActiveImportConfig.TargetExtension);
+        TimeGUI::EndRow();
+
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+        TimeGUI::Separator();
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+
+        if (importDesc && importDesc->DrawImportSettingsFn)
         {
-            AssetEditorDescriptorComponent *importDesc = AssetEditorRegistry::FindDescriptor(s_ActiveImportAssetType);
-            TEString headerText;
-            if (importDesc && !importDesc->ImportHeaderLabel.IsEmpty())
-                headerText = importDesc->ImportHeaderLabel;
-            else if (importDesc && !importDesc->AssetType.IsEmpty())
-                headerText = importDesc->Category.IsEmpty()
-                                 ? ("Import " + importDesc->AssetType + " into Project")
-                                 : ("Import " + importDesc->AssetType + " (" + importDesc->Category + ") into Project");
-            else if (!s_ActiveImportAssetType.IsEmpty())
-                headerText = "Import " + s_ActiveImportAssetType + " into Project";
-            else
-                headerText = "Import Asset into Project";
-            TimeGUI::TextColored(TimeGUI::GetTheme().Success, headerText);
-            TimeGUI::Separator();
+            TimeGUI::Text("Asset Specific Settings:");
             TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-
-            TimeGUI::BeginRow(6.0f);
-            TimeGUI::TextMuted("Source File:");
-            TimeGUI::TextWrapped(s_ActiveImportConfig.SourceFilePath, 500.0f);
-            TimeGUI::EndRow();
-
-            TimeGUI::BeginRow(6.0f);
-            TimeGUI::TextMuted("Destination Directory:");
-            TimeGUI::TextWrapped(s_ActiveImportConfig.TargetDirectory, 450.0f);
-            TimeGUI::EndRow();
-
-            TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-            TimeGUI::Separator();
-            TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-
-            TimeGUI::Text("Target Asset Name:");
-            TimeGUI::BeginRow(6.0f);
-            TimeGUI::InputText("##ImportTargetAssetNameInput", s_ActiveImportConfig.TargetAssetName,
-                               UIDimension::Px(480.0f));
-            TimeGUI::TextMuted(s_ActiveImportConfig.TargetExtension);
-            TimeGUI::EndRow();
-
-            TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-            TimeGUI::Separator();
-            TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-
-            if (importDesc && importDesc->DrawImportSettingsFn)
-            {
-                TimeGUI::Text("Asset Specific Settings:");
-                TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-                importDesc->DrawImportSettingsFn(s_ActiveImportConfig);
-            }
-
-            TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-            TimeGUI::Separator();
-            TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-
-            TimeGUI::BeginRow(6.0f);
-            const bool importClicked = EditorUtils::SuccessButton("Import", TEVector2(120.0f, 0.0f));
-            if (TimeGUI::Button("Cancel", TEVector2(80.0f, 0.0f)))
-                s_ShowImportModal = false;
-            TimeGUI::EndRow();
-
-            if (importClicked)
-            {
-                TEString outCreatedPath;
-                if (AssetManager::ImportAsset(s_ActiveImportConfig, outCreatedPath))
-                {
-                    AssetEditorRegistry::OpenAsset(outCreatedPath);
-                    s_ShowImportModal = false;
-                }
-            }
-
-            TimeGUI::EndModal();
+            importDesc->DrawImportSettingsFn(s_ActiveImportConfig);
         }
+
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+        TimeGUI::Separator();
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+
+        TimeGUI::BeginRow(6.0f);
+        const bool importClicked = EditorUtils::SuccessButton("Import", TEVector2(120.0f, 0.0f));
+        if (TimeGUI::Button("Cancel", TEVector2(80.0f, 0.0f)))
+            s_ShowImportModal = false;
+        TimeGUI::EndRow();
+
+        if (importClicked)
+        {
+            TEString outCreatedPath;
+            if (AssetManager::ImportAsset(s_ActiveImportConfig, outCreatedPath))
+            {
+                AssetEditorRegistry::OpenAsset(outCreatedPath);
+                s_ShowImportModal = false;
+            }
+        }
+
+        TimeGUI::EndModal();
+    }
 }
 
 static void DrawBatchImportModal()
@@ -532,69 +527,68 @@ static void DrawBatchImportModal()
         return;
 
     if (TimeGUI::BeginModal("Batch Import Assets", &s_ShowBatchModal, TEVector2(640.0f, 480.0f)))
+    {
+        TimeGUI::TextColored(TEColor(0.20f, 0.85f, 0.40f, 1.0f), "Batch Import Candidate Assets");
+        TimeGUI::Separator();
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+
+        TimeGUI::TextMuted(TEString::Format("Discovered %zu candidate(s) ready for import:", s_BatchCandidates.Num()));
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+
+        TimeGUI::BeginRow(6.0f);
+        if (TimeGUI::Button("Select All", TEVector2(90.0f, 0.0f)))
         {
-            TimeGUI::TextColored(TEColor(0.20f, 0.85f, 0.40f, 1.0f), "Batch Import Candidate Assets");
-            TimeGUI::Separator();
-            TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-
-            TimeGUI::TextMuted(
-                TEString::Format("Discovered %zu candidate(s) ready for import:", s_BatchCandidates.Num()));
-            TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-
-            TimeGUI::BeginRow(6.0f);
-            if (TimeGUI::Button("Select All", TEVector2(90.0f, 0.0f)))
-            {
-                for (auto &c : s_BatchCandidates)
-                    c.Selected = true;
-            }
-            if (TimeGUI::Button("Deselect All", TEVector2(100.0f, 0.0f)))
-            {
-                for (auto &c : s_BatchCandidates)
-                    c.Selected = false;
-            }
-            TimeGUI::EndRow();
-
-            TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-            TimeGUI::BeginPanel("##BatchCandidatesList", TEVector2(0.0f, 260.0f), true);
-            for (size_t i = 0; i < s_BatchCandidates.Num(); ++i)
-            {
-                auto &c = s_BatchCandidates[i];
-                const TEString label = c.Config.SourceFilePath.GetFilename() + " -> " + c.Config.TargetAssetName +
-                                       c.Config.TargetExtension + " [" + c.Config.AssetType + "]";
-                TimeGUI::BeginRow(6.0f);
-                TimeGUI::Checkbox(("##BatchCand_" + TEString::FromInt64(TECast<int64>(i))).c_str(), &c.Selected);
-                TimeGUI::Text(label);
-                TimeGUI::EndRow();
-            }
-            TimeGUI::EndPanel();
-
-            TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-            TimeGUI::Separator();
-            TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
-
-            TimeGUI::BeginRow(6.0f);
-            if (EditorUtils::SuccessButton("Import Selected", TEVector2(140.0f, 0.0f)))
-            {
-                for (const auto &c : s_BatchCandidates)
-                {
-                    if (c.Selected)
-                    {
-                        TEString outCreatedPath;
-                        AssetManager::ImportAsset(c.Config, outCreatedPath);
-                    }
-                }
-                s_ShowBatchModal = false;
-                s_BatchCandidates.Clear();
-            }
-            if (TimeGUI::Button("Cancel", TEVector2(80.0f, 0.0f)))
-            {
-                s_ShowBatchModal = false;
-                s_BatchCandidates.Clear();
-            }
-            TimeGUI::EndRow();
-
-            TimeGUI::EndModal();
+            for (auto &c : s_BatchCandidates)
+                c.Selected = true;
         }
+        if (TimeGUI::Button("Deselect All", TEVector2(100.0f, 0.0f)))
+        {
+            for (auto &c : s_BatchCandidates)
+                c.Selected = false;
+        }
+        TimeGUI::EndRow();
+
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+        TimeGUI::BeginPanel("##BatchCandidatesList", TEVector2(0.0f, 260.0f), true);
+        for (size_t i = 0; i < s_BatchCandidates.Num(); ++i)
+        {
+            auto &c = s_BatchCandidates[i];
+            const TEString label = c.Config.SourceFilePath.GetFilename() + " -> " + c.Config.TargetAssetName +
+                                   c.Config.TargetExtension + " [" + c.Config.AssetType + "]";
+            TimeGUI::BeginRow(6.0f);
+            TimeGUI::Checkbox(("##BatchCand_" + TEString::FromInt64(TECast<int64>(i))).c_str(), &c.Selected);
+            TimeGUI::Text(label);
+            TimeGUI::EndRow();
+        }
+        TimeGUI::EndPanel();
+
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+        TimeGUI::Separator();
+        TimeGUI::Spacer(TEVector2(0.0f, 4.0f));
+
+        TimeGUI::BeginRow(6.0f);
+        if (EditorUtils::SuccessButton("Import Selected", TEVector2(140.0f, 0.0f)))
+        {
+            for (const auto &c : s_BatchCandidates)
+            {
+                if (c.Selected)
+                {
+                    TEString outCreatedPath;
+                    AssetManager::ImportAsset(c.Config, outCreatedPath);
+                }
+            }
+            s_ShowBatchModal = false;
+            s_BatchCandidates.Clear();
+        }
+        if (TimeGUI::Button("Cancel", TEVector2(80.0f, 0.0f)))
+        {
+            s_ShowBatchModal = false;
+            s_BatchCandidates.Clear();
+        }
+        TimeGUI::EndRow();
+
+        TimeGUI::EndModal();
+    }
 }
 
 static EditorModalComponent BuildAssetPickerModalDesc()
@@ -605,8 +599,7 @@ static EditorModalComponent BuildAssetPickerModalDesc()
     m.Priority = 150;
     m.IsOpenFn = []() { return s_ShowAssetPickerModal; };
     m.DrawFn = DrawAssetPickerModal;
-    m.OpenForCaptureFn = [](const TEString &)
-    { AssetEditorRegistry::OpenAssetPicker(Project::GetAssetDirectory()); };
+    m.OpenForCaptureFn = [](const TEString &) { AssetEditorRegistry::OpenAssetPicker(Project::GetAssetDirectory()); };
     m.CloseForCaptureFn = []() { s_ShowAssetPickerModal = false; };
     return m;
 }

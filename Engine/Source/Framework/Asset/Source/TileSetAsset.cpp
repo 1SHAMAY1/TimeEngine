@@ -214,12 +214,14 @@ bool TileSetAsset::LoadFromFile(TileSetAsset &outAsset, const TEString &path)
 bool TileSetAsset::SaveToFile(const TileSetAsset &asset, const TEString &path)
 {
     TEString content = "TileSetAsset: " + (asset.Name.IsEmpty() ? path.GetStem() : asset.Name) + "\n";
-    TEString atlasPath = (asset.TextureAtlasHandle != NullAssetHandle) ? AssetRegistry::GetPath(asset.TextureAtlasHandle) : TEString("");
+    TEString atlasPath =
+        (asset.TextureAtlasHandle != NullAssetHandle) ? AssetRegistry::GetPath(asset.TextureAtlasHandle) : TEString("");
     if (!atlasPath.IsEmpty())
     {
         TEString normAtlas = atlasPath.LexicallyNormal();
         TEString normBase = path.GetParentPath().LexicallyNormal();
-        if (!normBase.IsEmpty() && normAtlas.GetParentPath().LexicallyNormal().Equals(normBase, ESearchCase::IgnoreCase))
+        if (!normBase.IsEmpty() &&
+            normAtlas.GetParentPath().LexicallyNormal().Equals(normBase, ESearchCase::IgnoreCase))
             atlasPath = normAtlas.GetFilename();
         content += "Texture: " + atlasPath + "\n";
     }

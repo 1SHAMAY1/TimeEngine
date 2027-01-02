@@ -276,8 +276,7 @@ bool TEPropertyDrawerRegistry::DrawReflectedStruct(const TEString &typeName, voi
     return changed;
 }
 
-bool TEPropertyDrawerRegistry::DrawEditorActions(const TEString &typeName, void *instance,
-                                                 const TEString &filterQuery,
+bool TEPropertyDrawerRegistry::DrawEditorActions(const TEString &typeName, void *instance, const TEString &filterQuery,
                                                  const TEFunction<void(const TEString &)> &onBeforeInvoke,
                                                  const TEFunction<void(const TEString &)> &onAfterInvoke) const
 {
@@ -485,7 +484,8 @@ static bool DrawSignedIntImpl(int64 &val, int64 typeMin, int64 typeMax, const TE
     }
     else
     {
-        const bool hasBoth = (ctx && ctx->HasClampMin && ctx->HasClampMax) || (typeMin > -2147483647LL && typeMax < 2147483647LL);
+        const bool hasBoth =
+            (ctx && ctx->HasClampMin && ctx->HasClampMax) || (typeMin > -2147483647LL && typeMax < 2147483647LL);
         const int32 dragMin = hasBoth ? static_cast<int32>(effMin < -2147483647LL ? -2147483647LL : effMin) : 0;
         const int32 dragMax = hasBoth ? static_cast<int32>(effMax > 2147483647LL ? 2147483647LL : effMax) : 0;
         edited = TimeGUI::DragInt("##val", &tmp, 1.0f, dragMin, dragMax);
@@ -962,8 +962,8 @@ static bool DrawNativeStructKind(TETypeId typeId, void *addr, const TEString &di
     (void)ctx;
     const TEString &typeName = TEReflectionRegistry::Get().GetTypeName(typeId);
     const TEString cleanLabel = TEPropertyDrawerLayout::CleanDisplayLabel(displayName);
-    const TEString header = (cleanLabel.IsEmpty() ? typeName : cleanLabel) + " (" + typeName + ")###struct_" +
-                            displayName + "_" + typeName;
+    const TEString header =
+        (cleanLabel.IsEmpty() ? typeName : cleanLabel) + " (" + typeName + ")###struct_" + displayName + "_" + typeName;
     bool changed = false;
     if (TimeGUI::TreeNode(header))
     {

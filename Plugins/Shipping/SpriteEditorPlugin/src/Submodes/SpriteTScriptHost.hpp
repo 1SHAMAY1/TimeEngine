@@ -68,8 +68,8 @@ public:
                         bool innerSeam);
     void DrawShadedRoundedRect(int32 x, int32 y, int32 w, int32 h, float r, const TEVector4 &baseCol, float lightX,
                                float lightY, bool innerSeam);
-    void DrawShadedEllipse(float cx, float cy, float rx, float ry, const TEVector4 &baseCol, float lightX,
-                           float lightY, bool innerSeam);
+    void DrawShadedEllipse(float cx, float cy, float rx, float ry, const TEVector4 &baseCol, float lightX, float lightY,
+                           bool innerSeam);
     void DrawShadedCapsule(float x0, float y0, float x1, float y1, float r0, float r1, const TEVector4 &baseCol,
                            float lightX, float lightY, bool innerSeam);
     void DrawTriangle(float x0, float y0, float x1, float y1, float x2, float y2, const TEVector4 &col,

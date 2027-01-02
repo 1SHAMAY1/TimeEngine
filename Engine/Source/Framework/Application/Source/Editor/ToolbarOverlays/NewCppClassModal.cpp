@@ -43,21 +43,14 @@ struct NewCppClassState
 
 static NewCppClassState s_State;
 
-static const char *const kKindLabels[] = {
-    "Component (TComponent)",
-    "DataAsset",
-    "ViewModel (TEViewModel)",
-    "Plugin (IPlugin)",
-    "Struct (TE_STRUCT)",
-    "Enum (TE_ENUM)",
-    "Plain C++ Class"
-};
+static const char *const kKindLabels[] = {"Component (Pure ECS)", "DataAsset",          "ViewModel (ViewModelAsset)",
+                                          "Plugin (IPlugin)",     "Struct (TE_STRUCT)", "Enum (TE_ENUM)",
+                                          "Plain C++ Class"};
 static constexpr int kKindCount = 7;
 
 static bool KindSupportsParentOverride(ECppClassKind kind)
 {
-    return kind == ECppClassKind::Component || kind == ECppClassKind::DataAsset ||
-           kind == ECppClassKind::ViewModel || kind == ECppClassKind::PlainClass;
+    return kind == ECppClassKind::DataAsset || kind == ECppClassKind::ViewModel || kind == ECppClassKind::PlainClass;
 }
 
 static bool KindIsHeaderOnly(ECppClassKind kind)
@@ -93,15 +86,14 @@ static void RefreshModuleTargets()
     for (size_t i = 0; i < discovered.Num(); ++i)
     {
         const PluginInfo &info = discovered[i];
-        const bool isNativeType = info.Type.Equals("Native", ESearchCase::IgnoreCase) ||
-                                  info.Type.Equals("Hybrid", ESearchCase::IgnoreCase);
+        const bool isNativeType =
+            info.Type.Equals("Native", ESearchCase::IgnoreCase) || info.Type.Equals("Hybrid", ESearchCase::IgnoreCase);
         if (!isNativeType)
             continue;
 
         const TEString normPath = info.Path.Replace("\\", "/");
-        const bool inProject =
-            info.Category.Equals("Project", ESearchCase::IgnoreCase) ||
-            (!normProj.IsEmpty() && normPath.StartsWith(normProj, ESearchCase::IgnoreCase));
+        const bool inProject = info.Category.Equals("Project", ESearchCase::IgnoreCase) ||
+                               (!normProj.IsEmpty() && normPath.StartsWith(normProj, ESearchCase::IgnoreCase));
         if (!inProject)
             continue;
 
@@ -166,7 +158,8 @@ static void DrawNewCppClassModal()
     {
         const UITheme theme = TimeGUI::GetTheme();
         TimeGUI::TextColored(theme.Accent, "C++ Class & Module Scaffolder");
-        TimeGUI::TextMuted("Generates TimeEngine-compliant headers/sources from editable templates under Resources/Templates/CppClasses.");
+        TimeGUI::TextMuted("Generates TimeEngine-compliant headers/sources from editable templates under "
+                           "Resources/Templates/CppClasses.");
         TimeGUI::Separator();
 
         if (s_State.Modules.IsEmpty())
@@ -255,9 +248,10 @@ static void DrawNewCppClassModal()
 
             if (needsBootstrap)
             {
-                TimeGUI::TextColored(theme.Warning,
-                                     "Pure TScript project: Source/" + mod.ModuleName +
-                                         "Module.{hpp,cpp} will be bootstrapped and SourceModule: true added to .teproj.");
+                TimeGUI::TextColored(
+                    theme.Warning,
+                    "Pure TScript project: Source/" + mod.ModuleName +
+                        "Module.{hpp,cpp} will be bootstrapped and SourceModule: true added to .teproj.");
             }
 
             const float availW = Max(200.0f, TimeGUI::GetAvailableRegion().x);
@@ -268,7 +262,8 @@ static void DrawNewCppClassModal()
 
             const bool validName = CppClassScaffolder::IsValidIdentifier(s_State.ClassName);
             if (!validName)
-                TimeGUI::TextColored(theme.Error, "Enter a valid C++ identifier (letters/digits/underscore, not a keyword).");
+                TimeGUI::TextColored(theme.Error,
+                                     "Enter a valid C++ identifier (letters/digits/underscore, not a keyword).");
 
             if (!headerOnly)
                 TimeGUI::Checkbox("Public Layout (Include/ + Source/)", &s_State.PublicLayout);
@@ -334,8 +329,8 @@ static void DrawNewCppClassModal()
             else
             {
                 s_State.StatusIsError = true;
-                s_State.StatusMessage = res.ErrorMessage.IsEmpty() ? TEString("Failed to scaffold C++ class.")
-                                                                   : res.ErrorMessage;
+                s_State.StatusMessage =
+                    res.ErrorMessage.IsEmpty() ? TEString("Failed to scaffold C++ class.") : res.ErrorMessage;
             }
         }
 
@@ -398,7 +393,4 @@ void NewCppClassModal::OpenModal(const TEString &suggestedSubFolder)
     s_State.SubFolder = suggestedSubFolder;
 }
 
-bool NewCppClassModal::IsOpen()
-{
-    return s_State.Open;
-}
+bool NewCppClassModal::IsOpen() { return s_State.Open; }

@@ -302,7 +302,8 @@ inline TEColor ForgeFromColor(const forge::ForgeColor &c) { return TEColor(c.r, 
 
 inline uint32_t ForgeToColorU32(const TEColor &c)
 {
-    auto clampByte = [](float v) -> uint32_t {
+    auto clampByte = [](float v) -> uint32_t
+    {
         if (v <= 0.0f)
             return 0u;
         if (v >= 1.0f)
@@ -633,7 +634,8 @@ inline TEString ForgeExtractDockKey(const TEString &title)
         key = stripped.IsEmpty() ? title : stripped;
     }
 
-    // Defensive cap strictly < ForgeUI's char name[48] so DockBuilderDockWindow / GetWindowDockNode never truncate-desync
+    // Defensive cap strictly < ForgeUI's char name[48] so DockBuilderDockWindow / GetWindowDockNode never
+    // truncate-desync
     constexpr size_t kMaxForgeDockKey = 46u;
     if (key.Length() > kMaxForgeDockKey)
     {

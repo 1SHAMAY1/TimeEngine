@@ -37,8 +37,8 @@ void EditorUndoRingBuffer::PushExecuted(EditorUndoEntry entry)
     if (entry.TimestampMs == 0)
         entry.TimestampMs = GetUndoMonotonicMs();
 
-    bool canMerge = !m_MergeBroken && entry.MergeKey != 0 && !m_Entries.IsEmpty() &&
-                    m_Entries.Back().MergeKey == entry.MergeKey;
+    bool canMerge =
+        !m_MergeBroken && entry.MergeKey != 0 && !m_Entries.IsEmpty() && m_Entries.Back().MergeKey == entry.MergeKey;
     if (canMerge && m_MergeWindowMs > 0 && m_Entries.Back().TimestampMs != 0 &&
         entry.TimestampMs >= m_Entries.Back().TimestampMs)
     {
@@ -494,10 +494,7 @@ void EditorWorld::SetPanelOpen(const TEString &panelId, bool open)
     }
 }
 
-void EditorWorld::TogglePanelOpen(const TEString &panelId)
-{
-    SetPanelOpen(panelId, !IsPanelOpen(panelId));
-}
+void EditorWorld::TogglePanelOpen(const TEString &panelId) { SetPanelOpen(panelId, !IsPanelOpen(panelId)); }
 
 void EditorWorld::AttachPanels()
 {
@@ -705,8 +702,8 @@ void EditorWorld::EnsureTier0AssetEditors()
         else if (typeDesc.DataComponentID != NullComponentID)
         {
             const TEString compName = ComponentTypeRegistry::Get().GetName(typeDesc.DataComponentID);
-            if (!compName.IsEmpty() && (TEReflectionRegistry::Get().FindClass(compName) ||
-                                        TEReflectionRegistry::Get().FindStruct(compName)))
+            if (!compName.IsEmpty() &&
+                (TEReflectionRegistry::Get().FindClass(compName) || TEReflectionRegistry::Get().FindStruct(compName)))
             {
                 matchedReflName = compName;
             }
@@ -805,8 +802,7 @@ void EditorWorld::RegisterSettingsPage(const SettingsPageComponent &page)
         }
     }
     list.Add(page);
-    list.StableSortBy([](const SettingsPageComponent &a, const SettingsPageComponent &b)
-                      { return a.Order < b.Order; });
+    list.StableSortBy([](const SettingsPageComponent &a, const SettingsPageComponent &b) { return a.Order < b.Order; });
 }
 
 void EditorWorld::UnregisterSettingsPage(const TEString &pageId)

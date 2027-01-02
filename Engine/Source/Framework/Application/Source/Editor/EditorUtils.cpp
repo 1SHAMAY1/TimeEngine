@@ -25,10 +25,7 @@ EditorPanelComponent *EditorUtils::FindPanel(TERef<EditorLayer> /*editor*/, cons
     return EditorWorld::FindPanel(id);
 }
 
-void EditorUtils::TogglePanel(TERef<EditorLayer> /*editor*/, const TEString &id)
-{
-    EditorWorld::TogglePanelOpen(id);
-}
+void EditorUtils::TogglePanel(TERef<EditorLayer> /*editor*/, const TEString &id) { EditorWorld::TogglePanelOpen(id); }
 
 bool EditorUtils::IsPanelVisible(TERef<EditorLayer> /*editor*/, const TEString &id)
 {
@@ -197,8 +194,8 @@ bool EditorUtils::ButtonWithIcon(const TEString &label, const TEString &iconKey,
     if (hasIcon && visText.IsEmpty())
         iconSize = Min(iconSize, Max(8.0f, realW - 4.0f));
     contentW = (hasIcon ? iconSize : 0.0f) + gap + textSize.x;
-    float startX = r.x + (visText.IsEmpty() ? Max(0.0f, (realW - contentW) * 0.5f)
-                                            : Max(6.0f, (realW - contentW) * 0.5f));
+    float startX =
+        r.x + (visText.IsEmpty() ? Max(0.0f, (realW - contentW) * 0.5f) : Max(6.0f, (realW - contentW) * 0.5f));
     if (hasIcon)
     {
         float iconY = r.y + (realH - iconSize) * 0.5f;
@@ -365,9 +362,9 @@ void EditorUtils::SetEditorThemeColors()
     TimeGUI::SetTheme(theme);
 }
 
-void EditorUtils::DrawInfinite2DGrid(const TimeGUIDrawList &dl, const TEVector2 &viewportMin, const TEVector2 &viewportSize,
-                                     const TEVector2 &cameraPos, float zoom, float primaryGridStep,
-                                     float subGridDivisions)
+void EditorUtils::DrawInfinite2DGrid(const TimeGUIDrawList &dl, const TEVector2 &viewportMin,
+                                     const TEVector2 &viewportSize, const TEVector2 &cameraPos, float zoom,
+                                     float primaryGridStep, float subGridDivisions)
 {
     if (viewportSize.x <= 0.0f || viewportSize.y <= 0.0f || zoom <= 0.0001f)
         return;
@@ -458,8 +455,8 @@ void EditorUtils::DrawInfinite2DGrid(const TimeGUIDrawList &dl, const TEVector2 
     dl.PopClipRect();
 }
 
-void EditorUtils::DrawTransformGizmo(const TimeGUIDrawList &dl, const TEVector2 &screenPos, int gizmoType, bool isHovered,
-                                     bool isDragging)
+void EditorUtils::DrawTransformGizmo(const TimeGUIDrawList &dl, const TEVector2 &screenPos, int gizmoType,
+                                     bool isHovered, bool isDragging)
 {
     float armLength = 48.0f;
     float arrowHeadSize = 8.0f;
@@ -489,8 +486,9 @@ void EditorUtils::DrawTransformGizmo(const TimeGUIDrawList &dl, const TEVector2 
     }
     else if (gizmoType == 2) // Rotate Mode (E)
     {
-        TEColor ringCol = isDragging ? TEColor(0.40f, 0.80f, 1.0f, 1.0f)
-                                     : (isHovered ? TEColor(0.33f, 0.73f, 1.0f, 1.0f) : TEColor(0.27f, 0.67f, 1.0f, 1.0f));
+        TEColor ringCol = isDragging
+                              ? TEColor(0.40f, 0.80f, 1.0f, 1.0f)
+                              : (isHovered ? TEColor(0.33f, 0.73f, 1.0f, 1.0f) : TEColor(0.27f, 0.67f, 1.0f, 1.0f));
         dl.AddCircle(screenPos, armLength * 0.8f, ringCol, 32, 2.0f);
     }
     else if (gizmoType == 3) // Scale Mode (R)
@@ -525,8 +523,8 @@ void EditorUtils::DrawDottedLine(const TimeGUIDrawList &dl, const TEVector2 &p1,
     }
 }
 
-void EditorUtils::DrawProtractorGizmo(const TimeGUIDrawList &dl, const TEVector2 &center, float radius, float startAngleDeg,
-                                      float currentAngleDeg, float snapStepDeg)
+void EditorUtils::DrawProtractorGizmo(const TimeGUIDrawList &dl, const TEVector2 &center, float radius,
+                                      float startAngleDeg, float currentAngleDeg, float snapStepDeg)
 {
     (void)snapStepDeg;
     // 1. Outer guide circles
@@ -540,9 +538,9 @@ void EditorUtils::DrawProtractorGizmo(const TimeGUIDrawList &dl, const TEVector2
         bool isMajor = (deg % 15 == 0);
         bool isCardinal = (deg % 90 == 0);
         float tickLen = isCardinal ? 12.0f : (isMajor ? 7.0f : 3.5f);
-        TEColor tickCol = isCardinal ? TEColor::White()
-                                     : (isMajor ? TEColor::FromRGBA8(255, 255, 255, 187)
-                                                : TEColor::FromRGBA8(255, 255, 255, 85));
+        TEColor tickCol =
+            isCardinal ? TEColor::White()
+                       : (isMajor ? TEColor::FromRGBA8(255, 255, 255, 187) : TEColor::FromRGBA8(255, 255, 255, 85));
 
         TEVector2 pOuter = center + TEVector2(Cos(rad), -Sin(rad)) * radius;
         TEVector2 pInner = center + TEVector2(Cos(rad), -Sin(rad)) * (radius - tickLen);
@@ -624,7 +622,8 @@ bool EditorUtils::SelectableArrowItem(const TEString &label, bool selected)
     return clicked;
 }
 
-void EditorUtils::DrawVerticalEllipsisIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawVerticalEllipsisIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size,
+                                           unsigned int color)
 {
     DrawAtlasIconCentered(dl, "UI/VerticalEllipsisIcon", center, size, color);
 }
@@ -694,12 +693,14 @@ void EditorUtils::DrawCrossIcon(const TimeGUIDrawList &dl, const TEVector2 &cent
     DrawAtlasIconCentered(dl, "UI/DeleteIcon", center, size, color);
 }
 
-void EditorUtils::DrawChevronLeftIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawChevronLeftIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size,
+                                      unsigned int color)
 {
     DrawAtlasIconCentered(dl, "UI/LeftArrowIcon", center, size, color);
 }
 
-void EditorUtils::DrawChevronRightIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color)
+void EditorUtils::DrawChevronRightIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size,
+                                       unsigned int color)
 {
     DrawAtlasIconCentered(dl, "UI/RightArrowIcon", center, size, color);
 }
@@ -1706,8 +1707,8 @@ static bool DrawEditorStructKind(TETypeId typeId, void *addr, const TEString &di
     }
 
     const TEString cleanLabel = TEPropertyDrawerLayout::CleanDisplayLabel(displayName);
-    const TEString header = (cleanLabel.IsEmpty() ? typeName : cleanLabel) + " (" + typeName + ")###struct_" +
-                            displayName + "_" + typeName;
+    const TEString header =
+        (cleanLabel.IsEmpty() ? typeName : cleanLabel) + " (" + typeName + ")###struct_" + displayName + "_" + typeName;
     bool changed = false;
     if (TimeGUI::TreeNode(header))
     {
@@ -1728,8 +1729,8 @@ static bool DrawEditorClassKind(TETypeId typeId, void *addr, const TEString &dis
 
     const TEString &typeName = TEReflectionRegistry::Get().GetTypeName(typeId);
     const TEString cleanLabel = TEPropertyDrawerLayout::CleanDisplayLabel(displayName);
-    const TEString header = (cleanLabel.IsEmpty() ? typeName : cleanLabel) + " (" + typeName + ")###class_" +
-                            displayName + "_" + typeName;
+    const TEString header =
+        (cleanLabel.IsEmpty() ? typeName : cleanLabel) + " (" + typeName + ")###class_" + displayName + "_" + typeName;
     bool changed = false;
     if (TimeGUI::TreeNode(header))
     {
@@ -1762,9 +1763,9 @@ static bool s_EditorPropertyDrawersRegistered = []()
 
 bool EditorUtils::DrawPropertyValueEditor(const TEString &label, DataPropertyValue &value, bool *outDirty)
 {
-    const bool changed = TEPropertyDrawerRegistry::Get().DrawByTypeId(
-        value.GetTypeId(), value.GetDataPtr(), label, value.Container, value.GetKeyTypeId(),
-        TEPropertyDraw_DataValue, sizeof(int64_t));
+    const bool changed =
+        TEPropertyDrawerRegistry::Get().DrawByTypeId(value.GetTypeId(), value.GetDataPtr(), label, value.Container,
+                                                     value.GetKeyTypeId(), TEPropertyDraw_DataValue, sizeof(int64_t));
     if (changed && outDirty)
         *outDirty = true;
     return changed;

@@ -377,9 +377,9 @@ void SceneHierarchyPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                             const EntityID cid = (*pairs)[i].ChildId;
                             const EntityID op = (*pairs)[i].OldParentId;
                             if (mgr.IsValid(cid))
-                                activeScene->SetParent(Entity(cid, &mgr),
-                                                       (op != NullEntity && mgr.IsValid(op)) ? Entity(op, &mgr)
-                                                                                             : Entity());
+                                activeScene->SetParent(Entity(cid, &mgr), (op != NullEntity && mgr.IsValid(op))
+                                                                              ? Entity(op, &mgr)
+                                                                              : Entity());
                         }
                         if (folderState->EntityId != NullEntity && mgr.IsValid(folderState->EntityId))
                         {
@@ -410,7 +410,7 @@ void SceneHierarchyPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                     {
                         if (em.IsValid(childId))
                             steps.Add(EditorUndoActions::MakeReparentEntity(activeScene, childId,
-                                                                              s_ContextEntity.GetID(), folderParentId));
+                                                                            s_ContextEntity.GetID(), folderParentId));
                     }
                     steps.Add(EditorUndoActions::MakeDestroyEntity(activeScene, s_ContextEntity));
                     EditorWorld::GetUndoHistory().PushAndExecute(
@@ -525,9 +525,9 @@ void SceneHierarchyPanel::OnTimeGUIRender(TERef<EditorLayer> editor)
                             const EntityID cid = (*pairs)[i].ChildId;
                             const EntityID op = (*pairs)[i].OldParentId;
                             if (mgr.IsValid(cid))
-                                activeScene->SetParent(Entity(cid, &mgr),
-                                                       (op != NullEntity && mgr.IsValid(op)) ? Entity(op, &mgr)
-                                                                                             : Entity());
+                                activeScene->SetParent(Entity(cid, &mgr), (op != NullEntity && mgr.IsValid(op))
+                                                                              ? Entity(op, &mgr)
+                                                                              : Entity());
                         }
                         if (folderState->EntityId != NullEntity && mgr.IsValid(folderState->EntityId))
                         {
@@ -560,8 +560,8 @@ void SceneHierarchyPanel::DrawEntityNode(EntityID entityID, EntityManager &em, T
 
     EditorModeComponent *activeMode = ctx.ActiveMode;
     const bool canSelect = (!activeMode || activeMode->CanSelectEntity(entity));
-    const bool isSelected =
-        canSelect && ctx.HasSelection && (editor->GetSelectedEntities().find(entity) != editor->GetSelectedEntities().end());
+    const bool isSelected = canSelect && ctx.HasSelection &&
+                            (editor->GetSelectedEntities().find(entity) != editor->GetSelectedEntities().end());
 
     auto *tc = em.GetComponent<TransformComponent>(entity);
     const bool hasChildren = tc && tc->HasChildren();
@@ -812,7 +812,7 @@ bool SceneHierarchyPanel::OnShortcut(const TEString &shortcutId, TERef<EditorLay
                     {
                         if (em.IsValid(childId))
                             steps.Add(EditorUndoActions::MakeReparentEntity(activeScene, childId, sel.GetID(),
-                                                                              folderParentId));
+                                                                            folderParentId));
                     }
                     steps.Add(EditorUndoActions::MakeDestroyEntity(activeScene, sel));
                 }

@@ -28,10 +28,7 @@ bool CLIRegistry::UnregisterCommand(const TEString &name)
     return true;
 }
 
-const CLICommandDescriptor *CLIRegistry::FindCommand(const TEString &name) const
-{
-    return m_Commands.Find(name);
-}
+const CLICommandDescriptor *CLIRegistry::FindCommand(const TEString &name) const { return m_Commands.Find(name); }
 
 TEArray<const CLICommandDescriptor *> CLIRegistry::GetCommands(uint32 targetMask) const
 {
@@ -69,7 +66,8 @@ void CLIRegistry::RegisterCommonFlags()
 {
     const uint32 allMask = TECast<uint32>(ECLITargetApp::All);
     RegisterFlag({"help", "h", "Show this help message and exit", "false", ECLIFlagType::Bool, allMask});
-    RegisterFlag({"api", "", "Override graphics API (opengl, opengles, vulkan, dx11, metal)", "", ECLIFlagType::String, allMask});
+    RegisterFlag({"api", "", "Override graphics API (opengl, opengles, vulkan, dx11, metal)", "", ECLIFlagType::String,
+                  allMask});
     RegisterFlag({"ui", "", "Override UI backend (imgui, forgeui)", "", ECLIFlagType::String, allMask});
 }
 

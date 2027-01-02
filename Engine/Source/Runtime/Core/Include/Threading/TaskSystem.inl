@@ -123,6 +123,9 @@ inline void TaskSystem::RestartThread(TaskType type) {
         case TaskType::AUDIO:
             InitAudioThread();
             break;
+        case TaskType::PHYSICS:
+            InitPhysicsThread();
+            break;
         default:
             break;
     }
@@ -162,6 +165,55 @@ inline void TaskSystem::SubmitAudioTask(const TEAction &audioJob) {
     }
 }
 
+inline void TaskSystem::InitPhysicsThread() {
+    threadEnabled[TaskType::PHYSICS] = true;
+    if (!s_PhysicsThread)
+    {
+        s_PhysicsThread = CreateScope<PhysicsThread>();
+    }
+}
+
+inline void TaskSystem::ShutdownPhysicsThread() {
+    if (s_PhysicsThread)
+    {
+        s_PhysicsThread->Shutdown();
+        s_PhysicsThread.reset();
+    }
+}
+
+inline bool TaskSystem::IsPhysicsThreadRunning() {
+    return s_PhysicsThread && s_PhysicsThread->IsRunning();
+}
+
+inline void TaskSystem::SubmitPhysicsTask(const TEAction &physicsJob) {
+    if (s_PhysicsThread)
+    {
+        s_PhysicsThread->SubmitTask(physicsJob);
+    }
+    else if (physicsJob)
+    {
+        physicsJob();
+    }
+}
+
+inline void TaskSystem::ExecuteOnPhysicsThreadBlocking(const TEAction &physicsJob) {
+    if (s_PhysicsThread)
+    {
+        s_PhysicsThread->ExecuteBlocking(physicsJob);
+    }
+    else if (physicsJob)
+    {
+        physicsJob();
+    }
+}
+
+inline void TaskSystem::WaitPhysicsIdle() {
+    if (s_PhysicsThread)
+    {
+        s_PhysicsThread->WaitIdle();
+    }
+}
+
 inline void TaskSystem::Submit(TaskType type, const std::function<void()>& job) {
     auto *enabled = threadEnabled.Find(type);
     if (!enabled || !*enabled) return;
@@ -178,6 +230,11 @@ inline void TaskSystem::Submit(TaskType type, const std::function<void()>& job) 
 
     if (type == TaskType::AUDIO) {
         SubmitAudioTask(job);
+        return;
+    }
+
+    if (type == TaskType::PHYSICS) {
+        SubmitPhysicsTask(job);
         return;
     }
 

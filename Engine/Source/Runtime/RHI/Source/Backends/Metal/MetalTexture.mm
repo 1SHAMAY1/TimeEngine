@@ -76,6 +76,17 @@ void MetalDestroyTexture(void *texture)
 #endif
 }
 
+void MetalDestroySampler(void *sampler)
+{
+#ifdef TE_SUPPORT_METAL
+    if (sampler)
+    {
+        RHIDeferredDestroyQueue::Enqueue(ReleaseMetalSamplerObjDeferred,
+                                         static_cast<uint64_t>(reinterpret_cast<uintptr_t>(sampler)));
+    }
+#endif
+}
+
 void MetalUpdateTextureParameters(void *texture, void **ioSampler, int filterMode, int wrapMode, bool generateMipmaps)
 {
 #ifdef TE_SUPPORT_METAL

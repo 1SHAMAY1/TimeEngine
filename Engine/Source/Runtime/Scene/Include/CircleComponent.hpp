@@ -63,8 +63,7 @@ public:
         return (dx * dx + dy * dy) <= (worldRadius * worldRadius);
     }
 
-    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                  const TERef<class Material> &material) const
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const
     {
         (void)material;
         if (!bIsVisible || !renderer)
@@ -79,4 +78,3 @@ public:
             renderer->DrawCircle(worldPos, radius, BaseColor);
     }
 };
-

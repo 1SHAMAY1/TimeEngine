@@ -240,9 +240,7 @@ static AssetTypeDescriptor MakePlayerAssetDescriptor()
         return true;
     };
     desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
-    {
-        PlayerAsset::CreateDefaultOnDisk(path);
-    };
+    { PlayerAsset::CreateDefaultOnDisk(path); };
     return desc;
 }
 

@@ -20,80 +20,79 @@ bool TEAudioClipAsset::LoadFromFile(TEAudioClipAsset &outAsset, const TEString &
         TEString sourcePath;
         bool parsedAnyField = false;
 
-        TEFileSystem::ForEachLine(
-            path,
-            [&](const TEString &rawLine)
-            {
-                TEString ln = rawLine.Trim();
-                if (ln.IsEmpty() || ln.StartsWith("//") || ln.StartsWith("---"))
-                    return true;
+        TEFileSystem::ForEachLine(path,
+                                  [&](const TEString &rawLine)
+                                  {
+                                      TEString ln = rawLine.Trim();
+                                      if (ln.IsEmpty() || ln.StartsWith("//") || ln.StartsWith("---"))
+                                          return true;
 
-                if (ln.StartsWith("sound_cue "))
-                {
-                    const int q1 = ln.Find("\"");
-                    if (q1 >= 0)
-                    {
-                        const int q2 = ln.Find("\"", q1 + 1);
-                        if (q2 > q1)
-                        {
-                            outAsset.Name = ln.Mid(q1 + 1, q2 - q1 - 1);
-                            parsedAnyField = true;
-                        }
-                    }
-                    return true;
-                }
+                                      if (ln.StartsWith("sound_cue "))
+                                      {
+                                          const int q1 = ln.Find("\"");
+                                          if (q1 >= 0)
+                                          {
+                                              const int q2 = ln.Find("\"", q1 + 1);
+                                              if (q2 > q1)
+                                              {
+                                                  outAsset.Name = ln.Mid(q1 + 1, q2 - q1 - 1);
+                                                  parsedAnyField = true;
+                                              }
+                                          }
+                                          return true;
+                                      }
 
-                const int eq = ln.Find("=");
-                if (eq > 0)
-                {
-                    TEString key = ln.Mid(0, eq).Trim();
-                    TEString val = ln.Mid(eq + 1).Trim();
-                    if (val.Length() >= 2 && val[0] == '"' && val[val.Length() - 1] == '"')
-                        val = val.Mid(1, val.Length() - 2);
+                                      const int eq = ln.Find("=");
+                                      if (eq > 0)
+                                      {
+                                          TEString key = ln.Mid(0, eq).Trim();
+                                          TEString val = ln.Mid(eq + 1).Trim();
+                                          if (val.Length() >= 2 && val[0] == '"' && val[val.Length() - 1] == '"')
+                                              val = val.Mid(1, val.Length() - 2);
 
-                    if (key == "clip")
-                    {
-                        sourcePath = val;
-                        parsedAnyField = true;
-                    }
-                    else if (key == "bus")
-                    {
-                        outAsset.BusName = val;
-                        parsedAnyField = true;
-                    }
-                    else if (key == "volume")
-                    {
-                        outAsset.Volume = val.ToFloat();
-                        parsedAnyField = true;
-                    }
-                    else if (key == "pitch")
-                    {
-                        outAsset.Pitch = val.ToFloat();
-                        parsedAnyField = true;
-                    }
-                    else if (key == "loop")
-                    {
-                        outAsset.Loop = val.Equals("true", ESearchCase::IgnoreCase);
-                        parsedAnyField = true;
-                    }
-                    else if (key == "spatial")
-                    {
-                        outAsset.Spatial = val.Equals("true", ESearchCase::IgnoreCase);
-                        parsedAnyField = true;
-                    }
-                    else if (key == "stream")
-                    {
-                        outAsset.Stream = val.Equals("true", ESearchCase::IgnoreCase);
-                        parsedAnyField = true;
-                    }
-                    else if (key == "normalize")
-                    {
-                        outAsset.Normalize = val.Equals("true", ESearchCase::IgnoreCase);
-                        parsedAnyField = true;
-                    }
-                }
-                return true;
-            });
+                                          if (key == "clip")
+                                          {
+                                              sourcePath = val;
+                                              parsedAnyField = true;
+                                          }
+                                          else if (key == "bus")
+                                          {
+                                              outAsset.BusName = val;
+                                              parsedAnyField = true;
+                                          }
+                                          else if (key == "volume")
+                                          {
+                                              outAsset.Volume = val.ToFloat();
+                                              parsedAnyField = true;
+                                          }
+                                          else if (key == "pitch")
+                                          {
+                                              outAsset.Pitch = val.ToFloat();
+                                              parsedAnyField = true;
+                                          }
+                                          else if (key == "loop")
+                                          {
+                                              outAsset.Loop = val.Equals("true", ESearchCase::IgnoreCase);
+                                              parsedAnyField = true;
+                                          }
+                                          else if (key == "spatial")
+                                          {
+                                              outAsset.Spatial = val.Equals("true", ESearchCase::IgnoreCase);
+                                              parsedAnyField = true;
+                                          }
+                                          else if (key == "stream")
+                                          {
+                                              outAsset.Stream = val.Equals("true", ESearchCase::IgnoreCase);
+                                              parsedAnyField = true;
+                                          }
+                                          else if (key == "normalize")
+                                          {
+                                              outAsset.Normalize = val.Equals("true", ESearchCase::IgnoreCase);
+                                              parsedAnyField = true;
+                                          }
+                                      }
+                                      return true;
+                                  });
 
         if (!sourcePath.IsEmpty())
         {

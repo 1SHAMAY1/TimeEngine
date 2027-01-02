@@ -12,4 +12,3 @@ public:
     TE_PROPERTY(DisplayName = "Enabled")
     bool Enabled = true;
 };
-

@@ -146,12 +146,23 @@ static void CollectAssignedVars(const StmtNode &node, TESet<TEString> &outVars)
     }
 }
 
+static TEMutex s_TScriptParallelPoolMutex;
+static TEScope<ThreadPool> s_TScriptParallelPool;
+
 static ThreadPool &GetTScriptParallelPool()
 {
-    static ThreadPool s_Pool(4);
-    return s_Pool;
+    TELockGuard<TEMutex> lock(s_TScriptParallelPoolMutex);
+    if (!s_TScriptParallelPool)
+        s_TScriptParallelPool = CreateScope<ThreadPool>(4);
+    return *s_TScriptParallelPool;
 }
 } // namespace
+
+void TScriptInterpreter::ShutdownParallelPool()
+{
+    TELockGuard<TEMutex> lock(s_TScriptParallelPoolMutex);
+    s_TScriptParallelPool.reset();
+}
 
 int32_t TScriptInterpreter::FindGlobalSlot(const TEString &name) const
 {
@@ -599,8 +610,8 @@ static bool TryReadObjectRefProperty(const TScriptValue &obj, const TEString &fi
     return prop->ReadAt(prop->IsStatic() ? nullptr : objPtr, outVal);
 }
 
-static bool TryCallObjectRefMethod(const TScriptValue &obj, const TEString &methodName,
-                                   TESpan<const TScriptValue> args, TScriptValue &outVal)
+static bool TryCallObjectRefMethod(const TScriptValue &obj, const TEString &methodName, TESpan<const TScriptValue> args,
+                                   TScriptValue &outVal)
 {
     void *objPtr = nullptr;
     const TEString *typeName = nullptr;
@@ -681,10 +692,7 @@ void TScriptInterpreter::DispatchCollision(uint64_t otherEntityID)
     RunEventBlock(m_EvtCollision);
 }
 
-void TScriptInterpreter::DispatchInput(const TEArray<InputActionBinding> & /*bindings*/)
-{
-    RunEventBlock(m_EvtInput);
-}
+void TScriptInterpreter::DispatchInput(const TEArray<InputActionBinding> & /*bindings*/) { RunEventBlock(m_EvtInput); }
 
 void TScriptInterpreter::DispatchAction(const TEString &actionName, float axisValue)
 {
@@ -1209,9 +1217,8 @@ void TScriptInterpreter::ExecStmt(const StmtNode &node)
     if (!node || !ConsumeInstruction())
         return;
 
-    const bool hasAnyBreakpoints =
-        !m_LocalBreakpoints.IsEmpty() ||
-        (!m_DebugScriptId.IsEmpty() && GetGlobalBreakpointStore().TotalCount.load() > 0u);
+    const bool hasAnyBreakpoints = !m_LocalBreakpoints.IsEmpty() ||
+                                   (!m_DebugScriptId.IsEmpty() && GetGlobalBreakpointStore().TotalCount.load() > 0u);
     if (hasAnyBreakpoints && node->line > 0 && node->type != ASTNodeType::Block)
     {
         const bool hitLocal = !m_LocalBreakpoints.IsEmpty() && m_LocalBreakpoints.Contains(node->line);
@@ -1344,8 +1351,8 @@ void TScriptInterpreter::ExecStmt(const StmtNode &node)
         const TEArray<TEString> baseNames = m_GlobalSlotNames;
         const TEMap<uint64_t, uint32_t> baseHashMap = m_GlobalNameHashToSlot;
 
-        auto runBranch = [&](size_t i, TEArray<TScriptValue> &outSlots, TEArray<TEString> &outNames,
-                             TEString &outErr, TEArray<TEString> &outWarns)
+        auto runBranch = [&](size_t i, TEArray<TScriptValue> &outSlots, TEArray<TEString> &outNames, TEString &outErr,
+                             TEArray<TEString> &outWarns)
         {
             TScriptInterpreter child;
             child.m_Program = m_Program;

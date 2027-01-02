@@ -29,7 +29,7 @@ struct OpenGLESCoreProcs
     void(GL_APIENTRY *Viewport)(GLint x, GLint y, GLsizei width, GLsizei height) = nullptr;
     void(GL_APIENTRY *TexParameteri)(GLenum target, GLenum pname, GLint param) = nullptr;
     void(GL_APIENTRY *TexImage2D)(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height,
-                                   GLint border, GLenum format, GLenum type, const void *pixels) = nullptr;
+                                  GLint border, GLenum format, GLenum type, const void *pixels) = nullptr;
     void(GL_APIENTRY *ReadPixels)(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type,
                                   void *pixels) = nullptr;
     void(GL_APIENTRY *GenTextures)(GLsizei n, GLuint *textures) = nullptr;

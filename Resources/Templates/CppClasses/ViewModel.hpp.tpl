@@ -1,12 +1,13 @@
 #pragma once
 
 #include "PreRequisites.h"
-#include "TEViewModel.hpp"
+#include "ViewModelAsset.hpp"
 
-TE_CLASS()
-class {{CLASS_NAME}} : public {{PARENT_CLASS}}
+TE_STRUCT()
+struct {{CLASS_NAME}} : public {{PARENT_CLASS}}
 {
-public:
+    GENERATED_BODY({{CLASS_NAME}})
+
     {{CLASS_NAME}}() = default;
-    ~{{CLASS_NAME}}() override = default;
+    ~{{CLASS_NAME}}() = default;
 };

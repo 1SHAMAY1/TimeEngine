@@ -121,9 +121,9 @@ TEArray<GraphPaletteEntry> TScriptNodePalette::BuildPalette(const TEArray<DualVi
         e.Description = f.desc;
         e.FactoryKey = f.key;
         e.IconPath = f.icon;
-        e.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::FlowControl,
-                                              (TEString(f.key) == "flow:parallel") ? EFlowControlKind::Parallel
-                                                                                   : EFlowControlKind::Branch);
+        e.HeaderColor = GetHeaderColorForRole(EGraphNodeRole::FlowControl, (TEString(f.key) == "flow:parallel")
+                                                                               ? EFlowControlKind::Parallel
+                                                                               : EFlowControlKind::Branch);
         e.Role = EGraphNodeRole::FlowControl;
         AddUnique(e);
     }
@@ -557,10 +557,10 @@ TERef<GraphNode> TScriptNodePalette::CreateNodeFromEntry(UINodeGraph &graph, con
     else if (entry.FactoryKey.StartsWith("var:get:") || entry.FactoryKey.StartsWith("prop:get:") ||
              entry.FactoryKey.StartsWith("local:get:"))
     {
-        TEString name = entry.FactoryKey.StartsWith("var:get:")
-                            ? entry.FactoryKey.Mid(8)
-                            : (entry.FactoryKey.StartsWith("prop:get:") ? entry.FactoryKey.Mid(9)
-                                                                        : entry.FactoryKey.Mid(10));
+        TEString name =
+            entry.FactoryKey.StartsWith("var:get:")
+                ? entry.FactoryKey.Mid(8)
+                : (entry.FactoryKey.StartsWith("prop:get:") ? entry.FactoryKey.Mid(9) : entry.FactoryKey.Mid(10));
         node->SymbolName = name;
         node->Title = "Get " + name;
         node->Role = EGraphNodeRole::GetProperty;
@@ -571,10 +571,10 @@ TERef<GraphNode> TScriptNodePalette::CreateNodeFromEntry(UINodeGraph &graph, con
     else if (entry.FactoryKey.StartsWith("var:set:") || entry.FactoryKey.StartsWith("prop:set:") ||
              entry.FactoryKey.StartsWith("local:set:"))
     {
-        TEString name = entry.FactoryKey.StartsWith("var:set:")
-                            ? entry.FactoryKey.Mid(8)
-                            : (entry.FactoryKey.StartsWith("prop:set:") ? entry.FactoryKey.Mid(9)
-                                                                        : entry.FactoryKey.Mid(10));
+        TEString name =
+            entry.FactoryKey.StartsWith("var:set:")
+                ? entry.FactoryKey.Mid(8)
+                : (entry.FactoryKey.StartsWith("prop:set:") ? entry.FactoryKey.Mid(9) : entry.FactoryKey.Mid(10));
         node->SymbolName = name;
         node->Title = "Set " + name;
         node->Role = EGraphNodeRole::SetProperty;

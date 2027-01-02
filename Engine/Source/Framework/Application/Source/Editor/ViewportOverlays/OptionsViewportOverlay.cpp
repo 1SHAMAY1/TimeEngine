@@ -60,8 +60,7 @@ static void RenderViewportOptionsWidget(TERef<EditorLayer> editor)
         TimeGUI::TextMuted("Capture (Viewport Only)");
         if (Application::HasInstance())
         {
-            auto makeTimestampTag = []() -> TEString
-            { return PlatformUtils::FormatLocalTimeHMS().Replace(":", ""); };
+            auto makeTimestampTag = []() -> TEString { return PlatformUtils::FormatLocalTimeHMS().Replace(":", ""); };
             const TEString baseDir = Project::GetProjectDirectory().IsEmpty()
                                          ? TEString("Saved")
                                          : (Project::GetProjectDirectory() / "Saved");

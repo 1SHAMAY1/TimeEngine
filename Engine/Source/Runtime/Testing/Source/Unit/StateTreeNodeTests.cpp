@@ -82,9 +82,9 @@ TE_TEST_CASE(StateTreeNodeSuite, StateTreeRegistry_CustomDecentralizedLifecycle)
     const TEString customTaskId = "Test_CustomDecentralizedTask";
     const TEString customCondId = "Test_CustomDecentralizedCond";
 
-    StateTreeNodeRegistry::RegisterTask(MakeStateTreeTaskDesc<CustomTestTaskParams>(
-        customTaskId, "Custom Test Task", "Testing", "CustomTestTaskParams", &CustomTestTask_Enter,
-        &CustomTestTask_Tick, &CustomTestTask_Exit));
+    StateTreeNodeRegistry::RegisterTask(
+        MakeStateTreeTaskDesc<CustomTestTaskParams>(customTaskId, "Custom Test Task", "Testing", "CustomTestTaskParams",
+                                                    &CustomTestTask_Enter, &CustomTestTask_Tick, &CustomTestTask_Exit));
     StateTreeNodeRegistry::RegisterCondition(MakeStateTreeConditionDesc<CustomTestCondParams>(
         customCondId, "Custom Test Cond", "Testing", "CustomTestCondParams", &CustomTestCond_Evaluate));
 

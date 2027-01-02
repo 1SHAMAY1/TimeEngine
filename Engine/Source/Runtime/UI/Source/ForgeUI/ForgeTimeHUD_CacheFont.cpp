@@ -159,8 +159,7 @@ TEVector2 TimeHUDFont::MeasureText(const TEString &text, float fontSize, UIFontH
     auto *ctx = ForgeUIContextAccess::GetContext();
     if (!ctx)
         return TEVector2(0.0f, fontSize);
-    forge::ForgeFont_MSDF *font =
-        (handle != UI_DEFAULT_FONT) ? ctx->GetFontByHandle(handle) : &ctx->GetActiveFont();
+    forge::ForgeFont_MSDF *font = (handle != UI_DEFAULT_FONT) ? ctx->GetFontByHandle(handle) : &ctx->GetActiveFont();
     if (!font)
         font = &ctx->GetFont();
     return ForgeFromVec2(font->MeasureText(text.c_str(), fontSize));
@@ -200,8 +199,7 @@ void TimeHUDFont::DrawText(const TEVector2 &pos, const TEString &text, float fon
     auto *ctx = ForgeUIContextAccess::GetContext();
     if (!ctx || text.IsEmpty())
         return;
-    forge::ForgeFont_MSDF *font =
-        (handle != UI_DEFAULT_FONT) ? ctx->GetFontByHandle(handle) : &ctx->GetActiveFont();
+    forge::ForgeFont_MSDF *font = (handle != UI_DEFAULT_FONT) ? ctx->GetFontByHandle(handle) : &ctx->GetActiveFont();
     if (!font)
         font = &ctx->GetFont();
 
@@ -238,7 +236,8 @@ void TimeHUDFont::DrawText(const TEVector2 &pos, const TEString &text, float fon
                 {
                     if (cp != ' ' && gm.width > 0.0f && gm.height > 0.0f)
                     {
-                        const forge::ForgeVec2 minPos(curX + gm.bearingX * scale, curY + (ascent - gm.bearingY) * scale);
+                        const forge::ForgeVec2 minPos(curX + gm.bearingX * scale,
+                                                      curY + (ascent - gm.bearingY) * scale);
                         const forge::ForgeVec2 maxPos(minPos.x + gm.width * scale, minPos.y + gm.height * scale);
                         const forge::ForgeVec2 uvMin(gm.uvMinX, gm.uvMinY);
                         const forge::ForgeVec2 uvMax(gm.uvMaxX, gm.uvMaxY);

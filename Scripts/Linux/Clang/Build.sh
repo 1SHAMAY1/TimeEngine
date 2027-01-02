@@ -44,16 +44,13 @@ for arg in "$@"; do
         dx11|opengl|vulkan|opengles|metal|all)
             GRAPHICS_API="$arg_lower"
             ;;
-            ;;
-        imgui|forgeui)
-            ;;
         -h|--help)
-            echo "Usage: $0 [Debug|Release|Dist] [--graphics-api=<dx11|opengl|vulkan|opengles|metal|all>] ["
+            echo "Usage: $0 [Debug|Release|Dist] [--graphics-api=<dx11|opengl|vulkan|opengles|metal|all>]"
             exit 0
             ;;
         *)
             echo "[ERROR] Unknown argument: $arg"
-            echo "Usage: $0 [Debug|Release|Dist] [--graphics-api=<dx11|opengl|vulkan|opengles|metal|all>] ["
+            echo "Usage: $0 [Debug|Release|Dist] [--graphics-api=<dx11|opengl|vulkan|opengles|metal|all>]"
             pause_if_interactive "Press Enter to exit..."
             exit 1
             ;;
@@ -69,12 +66,7 @@ case "$GRAPHICS_API" in
         ;;
 esac
 
-    all|imgui|forgeui) ;;
-    *)
-        pause_if_interactive "Press Enter to exit..."
-        exit 1
-        ;;
-esac
+EXPECTED_STAMP="api=$GRAPHICS_API"
 
 echo "[=== Building TimeEngine (Linux Clang $CONFIG_DISPLAY) ===]"
 
@@ -146,7 +138,7 @@ else
     echo "[INFO] premake5 not found. Downloading Premake 5 for Linux..."
     PREMAKE_DIR="$ROOT_DIR/ThirdParty/Premake/Linux"
     mkdir -p "$PREMAKE_DIR"
-    curl -sSL "https://github.com/premake/premake-core/releases/download/v5.0.0-beta4/premake-v5.0.0-beta4-linux.tar.gz" | tar -xz -C "$PREMAKE_DIR"
+    curl -sSL "https://github.com/premake/premake-core/releases/download/v5.0.0-beta4/premake-5.0.0-beta4-linux.tar.gz" | tar -xz -C "$PREMAKE_DIR"
     chmod +x "$PREMAKE_DIR/premake5" 2>/dev/null
     if [ -x "$PREMAKE_DIR/premake5" ]; then
         PREMAKE_BIN="$PREMAKE_DIR/premake5"
@@ -187,7 +179,7 @@ else
             file_path="${line:3}"
             file_path="${file_path#\"}"
             file_path="${file_path%\"}"
-            if [[ "$file_path" =~ (^|/)Premake5\.lua$ ]] || [[ "$file_path" == Scripts/Premake/* ]]; then
+            if [[ "$file_path" =~ (^|/)[Pp]remake5\.lua$ ]] || [[ "$file_path" == Scripts/Premake/* ]]; then
                 NEED_PREMAKE=1
                 PREMAKE_REASON="Premake configuration changed ($file_path)"
                 break
@@ -206,6 +198,7 @@ fi
 if [ "$NEED_PREMAKE" -eq 1 ]; then
     echo "[≡ Generating Makefiles with Premake ($PREMAKE_REASON)...]"
     cd "$ROOT_DIR" || exit 1
+    "$PREMAKE_BIN" --file="$ROOT_DIR/Premake5.lua" --graphics-api="$GRAPHICS_API" gmake2
     if [ $? -ne 0 ]; then
         echo "[✖ Premake generation failed.]"
         pause_if_interactive "Press Enter to exit..."
@@ -226,6 +219,7 @@ if [ $? -ne 0 ]; then
     pause_if_interactive "Press Enter to exit..."
     exit 1
 fi
+export TE_RULES_CHECKED=1
 
 # 4. Incremental Make Build
 cd "$MAKEFILE_DIR" || exit 1
@@ -237,7 +231,11 @@ fi
 
 echo "[INFO] Running incremental make with Clang ($CONFIG_DISPLAY)..."
 BUILD_LOG=$(mktemp)
-make config="$MAKE_CONFIG" -j$(nproc 2>/dev/null || echo 2) CC="$CC_BIN" CXX="$CXX_BIN" 2>&1 | tee "$BUILD_LOG"
+BUILD_JOBS=$(( $(nproc 2>/dev/null || echo 4) / 2 ))
+[ "$BUILD_JOBS" -lt 1 ] && BUILD_JOBS=1
+[ "$BUILD_JOBS" -gt 4 ] && BUILD_JOBS=4
+echo "[INFO] Using ${BUILD_JOBS} parallel build job(s) (thermal-safe cap)."
+make config="$MAKE_CONFIG" -j"$BUILD_JOBS" CC="$CC_BIN" CXX="$CXX_BIN" 2>&1 | tee "$BUILD_LOG"
 BUILD_STATUS=${PIPESTATUS[0]}
 
 WARNING_COUNT=$(grep -c -i "warning:" "$BUILD_LOG" 2>/dev/null)

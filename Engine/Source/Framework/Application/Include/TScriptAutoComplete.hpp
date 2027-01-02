@@ -27,9 +27,8 @@ struct TScriptCompletionItem
 class TE_API TScriptAutoComplete
 {
 public:
-    using CompletionSourceFn =
-        TEFunction<void(const TEString &contextWord, const TEString &linePrefix, const TEString &scriptSource,
-                        TEArray<TScriptCompletionItem> &outItems)>;
+    using CompletionSourceFn = TEFunction<void(const TEString &contextWord, const TEString &linePrefix,
+                                               const TEString &scriptSource, TEArray<TScriptCompletionItem> &outItems)>;
 
     static void RegisterCompletionSourceFn(const TEString &sourceId, CompletionSourceFn fn);
     static void UnregisterCompletionSourceFn(const TEString &sourceId);

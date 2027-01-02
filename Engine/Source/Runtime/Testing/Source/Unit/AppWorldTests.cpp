@@ -90,17 +90,16 @@ TE_TEST_CASE(AppWorld, DeferredQueueMutationsAndFactories)
     int attachCount = 0;
     int detachCount = 0;
 
-    AppWorld::RegisterScreenFactory(
-        "UnitTest_DecentralizedScreen",
-        [&]()
-        {
-            AppScreenComponent s;
-            s.Id = "UnitTest_DecentralizedScreen";
-            s.Priority = 5;
-            s.OnAttachFn = [&]() { ++attachCount; };
-            s.OnDetachFn = [&]() { ++detachCount; };
-            return s;
-        });
+    AppWorld::RegisterScreenFactory("UnitTest_DecentralizedScreen",
+                                    [&]()
+                                    {
+                                        AppScreenComponent s;
+                                        s.Id = "UnitTest_DecentralizedScreen";
+                                        s.Priority = 5;
+                                        s.OnAttachFn = [&]() { ++attachCount; };
+                                        s.OnDetachFn = [&]() { ++detachCount; };
+                                        return s;
+                                    });
 
     TE_CHECK(AppWorld::HasScreenFactory("UnitTest_DecentralizedScreen"));
     TE_CHECK(world.QueueRegisteredScreen("UnitTest_DecentralizedScreen"));

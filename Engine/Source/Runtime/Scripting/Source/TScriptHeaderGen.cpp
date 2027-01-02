@@ -9,11 +9,12 @@ namespace
 {
 static bool IsDualViewHeaderGenAssetType(const TEString &typeName)
 {
-    static const char *kTypes[] = {
-        "TScript",         "UIAsset",        "Player",       "PlayerController",
-        "MovementMode",    "GameManager",    "Material",     "MaterialModule",
-        "AnimationStateMachine", "ParticleFX", "ParticleModule", "PCGAsset",
-        "PCGModule",       "SoundSynth",     "SoundScore",   "SoundModule"};
+    static const char *kTypes[] = {"TScript",          "UIAsset",        "Player",
+                                   "PlayerController", "MovementMode",   "GameManager",
+                                   "Material",         "MaterialModule", "AnimationStateMachine",
+                                   "ParticleFX",       "ParticleModule", "PCGAsset",
+                                   "PCGModule",        "SoundSynth",     "SoundScore",
+                                   "SoundModule"};
     for (const char *t : kTypes)
     {
         if (typeName.Equals(t, ESearchCase::IgnoreCase))
@@ -64,8 +65,8 @@ static void EmitPropertyAccessors(TEString &out, const TEString &ownerClassName,
         if (!isReadOnly)
         {
             out += "    static void Set_" + propName + "(const " + cppType + " &v)\n    {\n";
-            out += "        if (const TEClass *c = TEReflectionRegistry::Get().FindClass(\"" + ownerClassName +
-                   "\"))\n";
+            out +=
+                "        if (const TEClass *c = TEReflectionRegistry::Get().FindClass(\"" + ownerClassName + "\"))\n";
             out += "            if (const TEProperty *p = c->FindProperty(\"" + propName + "\"))\n            {\n";
             out += "                const TScriptValue sv = TEValueConverter<" + cppType + ">::ToValue(v);\n";
             out += "                p->WriteAt(nullptr, sv);\n";
@@ -95,8 +96,8 @@ static void EmitFunctionThunk(TEString &out, const TEString &ownerClassName, con
         out += "    static constexpr uint8_t kExecFlags_" + evt.eventName + " = " +
                TEString::FromInt(evt.spec.ExecFlags) + ";\n";
     if (evt.spec.Net.Bits != 0)
-        out += "    static constexpr uint8_t kNetBits_" + evt.eventName + " = " +
-               TEString::FromInt(evt.spec.Net.Bits) + ";\n";
+        out += "    static constexpr uint8_t kNetBits_" + evt.eventName + " = " + TEString::FromInt(evt.spec.Net.Bits) +
+               ";\n";
 
     const bool typedRet = HasTypedReturn(evt.returnType);
     const TEString retCppType = typedRet ? TScriptHeaderGen::MapTypeToCpp(evt.returnType) : TEString("TScriptValue");
@@ -111,8 +112,8 @@ static void EmitFunctionThunk(TEString &out, const TEString &ownerClassName, con
         }
         else
         {
-            out += "return TEReflectionRegistry::Get().CallUnifiedFunction(\"" + ownerClassName + "." +
-                   evt.eventName + "\", args); }\n";
+            out += "return TEReflectionRegistry::Get().CallUnifiedFunction(\"" + ownerClassName + "." + evt.eventName +
+                   "\", args); }\n";
         }
     }
     else

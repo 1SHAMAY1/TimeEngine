@@ -856,8 +856,8 @@ TEString TEString::ResolveLocalized() const
 {
     if (IsLocalized())
     {
-        std::string translated = TELocalizationManager::Get().GetLocalizedString(
-            m_LocMeta->Namespace, m_LocMeta->Key, m_LocMeta->SourceText);
+        std::string translated = TELocalizationManager::Get().GetLocalizedString(m_LocMeta->Namespace, m_LocMeta->Key,
+                                                                                 m_LocMeta->SourceText);
         TEString resolved(translated);
         resolved.m_LocMeta = CreateScope<TELocalizedMeta>(*m_LocMeta);
         return resolved;

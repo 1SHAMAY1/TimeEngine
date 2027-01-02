@@ -165,8 +165,8 @@ public:
     static bool ReorderDockNodeTab(uint32_t nodeId, size_t fromIdx, size_t toIdx);
     static void DrawDockCompassForRect(const UIRect &bounds, UIDockZone activeZone, bool isTabHeader);
     static void RegisterFloatingWindow(const TEString &windowName, const UIRect &bounds);
-    static bool FindFloatingWindowDropTarget(const TEString &draggedName, const TEVector2 &pos,
-                                             TEString *outTargetName, UIDockZone *outZone, UIRect *outTargetBounds);
+    static bool FindFloatingWindowDropTarget(const TEString &draggedName, const TEVector2 &pos, TEString *outTargetName,
+                                             UIDockZone *outZone, UIRect *outTargetBounds);
     static uint32_t DockWindowAt(const TEString &windowName, uint32_t targetNodeId, UIDockZone zone, float splitRatio);
     static uint32_t DockFloatingWindowOnto(const TEString &windowName, const TEString &targetFloatingName,
                                            UIDockZone zone, float splitRatio);

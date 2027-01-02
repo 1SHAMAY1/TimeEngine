@@ -33,8 +33,7 @@ float TimeHUDAnim::SpringFloat(const TEString &id, float target, float stiffness
 
 TEColor TimeHUDAnim::AnimateColor(const TEString &id, const TEColor &target, float speed, float dt)
 {
-    return ForgeFromColor(
-        m_Impl->Table.AnimateColor(forge::HashString(id.c_str()), ForgeToColor(target), speed, dt));
+    return ForgeFromColor(m_Impl->Table.AnimateColor(forge::HashString(id.c_str()), ForgeToColor(target), speed, dt));
 }
 
 void TimeHUDAnim::SetFloat(const TEString &id, float value, float velocity)

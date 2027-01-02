@@ -30,8 +30,8 @@ bool FontAsset::BakeFromTTF(const TEString &ttfPath, float32 pixelSize, uint32 a
     Styles[ActiveStyle] = FontStyleEntry{ActiveStyle, ttfPath, pixelSize};
 
     TEArray<uint8> rgbaBitmap;
-    if (!AssetManager::BakeFontAtlas(ttfBuffer, pixelSize, atlasWidth, atlasHeight, Ascent, Descent, LineHeight,
-                                     Glyphs, rgbaBitmap))
+    if (!AssetManager::BakeFontAtlas(ttfBuffer, pixelSize, atlasWidth, atlasHeight, Ascent, Descent, LineHeight, Glyphs,
+                                     rgbaBitmap))
     {
         TE_CORE_ERROR("FontAsset::BakeFromTTF - BakeFontAtlas failed for: {0}", ttfPath);
         return false;

@@ -196,11 +196,10 @@ struct SpriteGizmoHelper
 
     /// Draws the EditorUtils transform gizmo, optional protractor, and delta badge,
     /// returning true while actively dragging (or on release).
-    static inline bool DrawAndHandleGizmo(TimeGUIDrawList &dl, SpriteGizmoState &state,
-                                          const TEVector2 &screenCenter, const TEVector2 &mousePos, bool isLeftClicked,
-                                          bool isLeftDown, bool isLeftReleased, bool shiftSnap,
-                                          TEVector2 &outDeltaTranslateScreen, float &outDeltaAngleDeg,
-                                          TEVector2 &outScaleFactor)
+    static inline bool DrawAndHandleGizmo(TimeGUIDrawList &dl, SpriteGizmoState &state, const TEVector2 &screenCenter,
+                                          const TEVector2 &mousePos, bool isLeftClicked, bool isLeftDown,
+                                          bool isLeftReleased, bool shiftSnap, TEVector2 &outDeltaTranslateScreen,
+                                          float &outDeltaAngleDeg, TEVector2 &outScaleFactor)
     {
         outDeltaTranslateScreen = TEVector2(0.0f, 0.0f);
         outDeltaAngleDeg = 0.0f;

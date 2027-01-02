@@ -1,5 +1,6 @@
 #include "GameplayTagPlugin.hpp"
 #include "Log.h"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "GameplayTagManager.hpp"
 #include "GameplayTagManagerLayer.hpp"
 #include "GameplayTag.hpp"
@@ -123,6 +124,7 @@ void GameplayTagPlugin::OnLoad()
 void GameplayTagPlugin::OnUnload()
 {
     TE_CORE_INFO("[GameplayTagPlugin] Unloading GameplayTagPlugin...");
+    EditorWorld::UnregisterSettingsPage("Project.GameplayTags");
     TEPropertyDrawerRegistry::Get().UnregisterTypeDrawerByName("GameplayTag");
     TEPropertyDrawerRegistry::Get().UnregisterTypeDrawerByName("GameplayTagContainer");
     if (m_ManagerLayer)
@@ -186,8 +188,10 @@ void GameplayTagPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min,
     dl.AddCircle(TEVector2(min.x + 18.0f, min.y + 15.0f), 2.5f, TEColor::FromRGBA8(141, 229, 246, 255), 10, 1.2f);
 
     // Subtag hierarchy notch lines
-    dl.AddLine(TEVector2(min.x + 20.0f, min.y + 24.0f), TEVector2(min.x + 33.0f, min.y + 24.0f), TEColor::FromRGBA8(113, 204, 46, 255), 2.0f);
-    dl.AddLine(TEVector2(min.x + 24.0f, min.y + 30.0f), TEVector2(min.x + 33.0f, min.y + 30.0f), TEColor::FromRGBA8(201, 206, 0, 255), 2.0f);
+    dl.AddLine(TEVector2(min.x + 20.0f, min.y + 24.0f), TEVector2(min.x + 33.0f, min.y + 24.0f),
+               TEColor::FromRGBA8(113, 204, 46, 255), 2.0f);
+    dl.AddLine(TEVector2(min.x + 24.0f, min.y + 30.0f), TEVector2(min.x + 33.0f, min.y + 30.0f),
+               TEColor::FromRGBA8(201, 206, 0, 255), 2.0f);
 }
 
 TE_DEFINE_PLUGIN(GameplayTagPlugin)

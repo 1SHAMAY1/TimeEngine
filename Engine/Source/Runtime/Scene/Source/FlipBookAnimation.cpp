@@ -157,66 +157,66 @@ bool FlipBookAnimation::LoadFromFile(FlipBookAnimation &outAsset, const TEString
 
     if (!content.Trim().StartsWith("{"))
     {
-        TEFileSystem::ForEachLine(filePath,
-                                  [&](const TEString &rawLine)
-                                  {
-                                      TEString line = rawLine.Trim();
-                                      if (line.IsEmpty() || line.StartsWith("#"))
-                                          return true;
-                                      if (line.StartsWith("FlipBookAnimation: "))
-                                      {
-                                          TEString val = line.Mid(19).Trim();
-                                          if (!val.IsEmpty())
-                                              outAsset.Name = val;
-                                      }
-                                      else if (line.StartsWith("FlipBook: "))
-                                      {
-                                          TEString val = line.Mid(10).Trim();
-                                          if (!val.IsEmpty())
-                                              outAsset.Name = val;
-                                      }
-                                      else if (line.StartsWith("LoopMode: "))
-                                      {
-                                          int32 modeInt = Clamp(line.Mid(10).Trim().ToInt(), 0, 2);
-                                          outAsset.LoopMode = TECast<FlipBookLoopMode>(modeInt);
-                                      }
-                                      else if (line.StartsWith("FPS: "))
-                                      {
-                                          float32 fps = line.Mid(5).Trim().ToFloat();
-                                          if (fps > 0.0f)
-                                              outAsset.FramesPerSecond = fps;
-                                      }
-                                      else if (line.StartsWith("Frame: "))
-                                      {
-                                          auto parts = line.Mid(7).Trim().Split(" ");
-                                          if (parts.Num() >= 6)
-                                          {
-                                              FlipBookFrame fr;
-                                              fr.UVRect = TEVector4(parts[0].ToFloat(), parts[1].ToFloat(),
-                                                                    parts[2].ToFloat(), parts[3].ToFloat());
-                                              float32 dur = parts[4].ToFloat();
-                                              fr.Duration = (dur > 0.0f) ? dur : (1.0f / Max(1.0f, outAsset.FramesPerSecond));
-                                              TEString texPath = parts[5];
-                                              for (size_t k = 6; k < parts.Num(); ++k)
-                                                  texPath += " " + parts[k];
-                                              fr.TexturePath = texPath;
-                                              outAsset.Frames.Add(fr);
-                                          }
-                                      }
-                                      else if (line.StartsWith("FrameEvent: "))
-                                      {
-                                          TEString rest = line.Mid(12).Trim();
-                                          int32 sp = rest.Find(" ");
-                                          if (sp > 0)
-                                          {
-                                              int32 idx = rest.Left(sp).ToInt();
-                                              if (idx >= 0 && TECast<size_t>(idx) < outAsset.Frames.Size())
-                                                  outAsset.Frames[TECast<size_t>(idx)].EventTrigger =
-                                                      rest.Mid(sp + 1).Trim();
-                                          }
-                                      }
-                                      return true;
-                                  });
+        TEFileSystem::ForEachLine(
+            filePath,
+            [&](const TEString &rawLine)
+            {
+                TEString line = rawLine.Trim();
+                if (line.IsEmpty() || line.StartsWith("#"))
+                    return true;
+                if (line.StartsWith("FlipBookAnimation: "))
+                {
+                    TEString val = line.Mid(19).Trim();
+                    if (!val.IsEmpty())
+                        outAsset.Name = val;
+                }
+                else if (line.StartsWith("FlipBook: "))
+                {
+                    TEString val = line.Mid(10).Trim();
+                    if (!val.IsEmpty())
+                        outAsset.Name = val;
+                }
+                else if (line.StartsWith("LoopMode: "))
+                {
+                    int32 modeInt = Clamp(line.Mid(10).Trim().ToInt(), 0, 2);
+                    outAsset.LoopMode = TECast<FlipBookLoopMode>(modeInt);
+                }
+                else if (line.StartsWith("FPS: "))
+                {
+                    float32 fps = line.Mid(5).Trim().ToFloat();
+                    if (fps > 0.0f)
+                        outAsset.FramesPerSecond = fps;
+                }
+                else if (line.StartsWith("Frame: "))
+                {
+                    auto parts = line.Mid(7).Trim().Split(" ");
+                    if (parts.Num() >= 6)
+                    {
+                        FlipBookFrame fr;
+                        fr.UVRect =
+                            TEVector4(parts[0].ToFloat(), parts[1].ToFloat(), parts[2].ToFloat(), parts[3].ToFloat());
+                        float32 dur = parts[4].ToFloat();
+                        fr.Duration = (dur > 0.0f) ? dur : (1.0f / Max(1.0f, outAsset.FramesPerSecond));
+                        TEString texPath = parts[5];
+                        for (size_t k = 6; k < parts.Num(); ++k)
+                            texPath += " " + parts[k];
+                        fr.TexturePath = texPath;
+                        outAsset.Frames.Add(fr);
+                    }
+                }
+                else if (line.StartsWith("FrameEvent: "))
+                {
+                    TEString rest = line.Mid(12).Trim();
+                    int32 sp = rest.Find(" ");
+                    if (sp > 0)
+                    {
+                        int32 idx = rest.Left(sp).ToInt();
+                        if (idx >= 0 && TECast<size_t>(idx) < outAsset.Frames.Size())
+                            outAsset.Frames[TECast<size_t>(idx)].EventTrigger = rest.Mid(sp + 1).Trim();
+                    }
+                }
+                return true;
+            });
         return true;
     }
 
@@ -261,8 +261,7 @@ bool FlipBookAnimation::LoadFromFile(FlipBookAnimation &outAsset, const TEString
                     --depth;
                     if (depth == 0 && objStart >= 0)
                     {
-                        TEString obj =
-                            content.Mid(TECast<size_t>(objStart), i - TECast<size_t>(objStart) + 1);
+                        TEString obj = content.Mid(TECast<size_t>(objStart), i - TECast<size_t>(objStart) + 1);
                         FlipBookFrame fr;
                         fr.TexturePath = ExtractJsonStringValue(obj, "TexturePath");
                         float32 dur = 1.0f / Max(1.0f, outAsset.FramesPerSecond);

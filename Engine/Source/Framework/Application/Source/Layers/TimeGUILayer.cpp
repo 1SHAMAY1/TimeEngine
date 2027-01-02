@@ -102,10 +102,9 @@ void TimeGUILayer::OnEvent(Event &e)
             TimeGUI::OnCharEvent(static_cast<uint32_t>(ev.GetKeyCode()));
             return TimeGUI::WantCaptureKeyboard();
         });
-    dispatcher.Dispatch<MouseButtonPressedEvent>(
-        [](MouseButtonPressedEvent &) { return TimeGUI::WantCaptureMouse(); });
-    dispatcher.Dispatch<MouseButtonReleasedEvent>(
-        [](MouseButtonReleasedEvent &) { return TimeGUI::WantCaptureMouse(); });
+    dispatcher.Dispatch<MouseButtonPressedEvent>([](MouseButtonPressedEvent &) { return TimeGUI::WantCaptureMouse(); });
+    dispatcher.Dispatch<MouseButtonReleasedEvent>([](MouseButtonReleasedEvent &)
+                                                  { return TimeGUI::WantCaptureMouse(); });
     dispatcher.Dispatch<MouseScrolledEvent>([](MouseScrolledEvent &) { return TimeGUI::WantCaptureMouse(); });
 }
 

@@ -8,23 +8,32 @@ struct TE_API ProjectPerformanceConfig
 {
     GENERATED_BODY(ProjectPerformanceConfig)
 
-    TE_PROPERTY(DisplayName = "Target FPS", Category = "Frame Rate & Sync", Tooltip = "Target simulation/render frame rate (15 - 360 FPS)", ClampMin = 15.0, ClampMax = 360.0, Slider = Overlay, Thumb = Circle)
+    TE_PROPERTY(DisplayName = "Target FPS", Category = "Frame Rate & Sync",
+                Tooltip = "Target simulation/render frame rate (15 - 360 FPS)", ClampMin = 15.0, ClampMax = 360.0,
+                Slider = Overlay, Thumb = Circle)
     float32 TargetFrameRate = 60.0f;
 
-    TE_PROPERTY(DisplayName = "Unlimited Frame Rate", Category = "Frame Rate & Sync", Tooltip = "Disable the software upper FPS frame pacer")
+    TE_PROPERTY(DisplayName = "Unlimited Frame Rate", Category = "Frame Rate & Sync",
+                Tooltip = "Disable the software upper FPS frame pacer")
     bool UnlimitedFrameRate = true;
 
-    TE_PROPERTY(DisplayName = "VSync Mode", Category = "Frame Rate & Sync", Tooltip = "Presentation sync mode (Off = uncapped, On = 1x monitor refresh, Half = 1/2x monitor refresh)")
+    TE_PROPERTY(
+        DisplayName = "VSync Mode", Category = "Frame Rate & Sync",
+        Tooltip = "Presentation sync mode (Off = uncapped, On = 1x monitor refresh, Half = 1/2x monitor refresh)")
     EVSyncMode VSyncMode = EVSyncMode::Off;
 
-    TE_PROPERTY(DisplayName = "Max FPS Cap (0 = Unlimited)", Category = "Frame Rate & Sync", Tooltip = "Upper FPS cap enforced by the precision frame pacer when Unlimited Frame Rate is off",
+    TE_PROPERTY(DisplayName = "Max FPS Cap (0 = Unlimited)", Category = "Frame Rate & Sync",
+                Tooltip = "Upper FPS cap enforced by the precision frame pacer when Unlimited Frame Rate is off",
                 EditCondition = "!UnlimitedFrameRate", ClampMin = 0.0, ClampMax = 1000.0)
     float32 MaxFrameRate = 240.0f;
 
-    TE_PROPERTY(DisplayName = "Min FPS Floor (dt clamp)", Category = "Frame Rate & Sync", Tooltip = "Lower FPS floor clamping simulation delta time (5 - 60 FPS)", ClampMin = 5.0, ClampMax = 60.0, Slider = Overlay, Thumb = Pill)
+    TE_PROPERTY(DisplayName = "Min FPS Floor (dt clamp)", Category = "Frame Rate & Sync",
+                Tooltip = "Lower FPS floor clamping simulation delta time (5 - 60 FPS)", ClampMin = 5.0,
+                ClampMax = 60.0, Slider = Overlay, Thumb = Pill)
     float32 MinFrameRate = 15.0f;
 
-    TE_PROPERTY(DisplayName = "Max Draw Calls", Category = "Runtime Budgets & Thresholds", ClampMin = 100, ClampMax = 100000)
+    TE_PROPERTY(DisplayName = "Max Draw Calls", Category = "Runtime Budgets & Thresholds", ClampMin = 100,
+                ClampMax = 100000)
     int32 MaxDrawCalls = 10000;
 
     TE_PROPERTY(DisplayName = "Max Triangles", Category = "Runtime Budgets & Thresholds")

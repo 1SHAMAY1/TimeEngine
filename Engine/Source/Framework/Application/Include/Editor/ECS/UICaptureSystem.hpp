@@ -84,7 +84,8 @@ public:
     static bool TickDriver(bool assetHostOnly = false);
 
     // Exposed for headless unit testing of prepare/restore & audit logic
-    static bool PrepareTargetSpec(const TEString &spec, bool &outSupportsAudit, TEArray<TEFunction<void()>> &outRestores);
+    static bool PrepareTargetSpec(const TEString &spec, bool &outSupportsAudit,
+                                  TEArray<TEFunction<void()>> &outRestores);
     static void RestoreTargetStack(TEArray<TEFunction<void()>> &restores);
     static int32_t GetLastAuditFailureCount();
     static const TEArray<UICaptureManifestEntry> &GetLastManifestEntries();

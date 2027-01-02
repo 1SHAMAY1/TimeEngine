@@ -40,4 +40,3 @@ private:
     StateTreeEvaluator m_Evaluator;
     mutable TEString m_CachedActiveStateName;
 };
-

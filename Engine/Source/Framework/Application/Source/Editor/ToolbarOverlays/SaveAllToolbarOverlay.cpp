@@ -77,8 +77,7 @@ static EditorSessionContributorDesc BuildSaveAllContributor()
     desc.Id = "Toolbar.SaveAll";
     desc.OnAttachFn = [](TERef<EditorLayer>)
     {
-        EditorWorld::SetSavePromptCallback([](bool isAppExit)
-                                           { SaveAllToolbarOverlay::OpenSaveModal(isAppExit); });
+        EditorWorld::SetSavePromptCallback([](bool isAppExit) { SaveAllToolbarOverlay::OpenSaveModal(isAppExit); });
         EditorWorld::SetSavePromptWithActionCallback([](TEFunction<void()> action)
                                                      { SaveAllToolbarOverlay::OpenSaveModalWithAction(action); });
 

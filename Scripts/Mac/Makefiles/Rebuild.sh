@@ -11,10 +11,9 @@ pause_if_interactive() {
 }
 
 usage() {
-    echo "Usage: $(basename "$0") [Debug|Release|Dist] [--graphics-api=<api>] ["
+    echo "Usage: $(basename "$0") [Debug|Release|Dist] [--graphics-api=<api>]"
     echo "  Config:         Debug (default), Release, Dist (case-insensitive)"
     echo "  --graphics-api: dx11 | opengl | vulkan | opengles | metal | all (default: all)"
-    echo "  --ui-backend:   all (default) | imgui | forgeui"
 }
 
 CONFIG_RAW="Debug"
@@ -50,9 +49,6 @@ for arg in "$@"; do
         dx11|opengl|vulkan|opengles|metal|all)
             GRAPHICS_API="$arg_lower"
             ;;
-            ;;
-        imgui|forgeui)
-            ;;
         *)
             echo "[ERROR] Unknown argument: $arg"
             usage
@@ -72,13 +68,8 @@ case "$GRAPHICS_API" in
         ;;
 esac
 
-    all|imgui|forgeui) ;;
-    *)
-        usage
-        pause_if_interactive "Press Enter to exit..."
-        exit 1
-        ;;
-esac
+CURRENT_STAMP="api=$GRAPHICS_API"
+EXPECTED_CMAKE_STAMP="mac-make-$CMAKE_BUILD_TYPE"
 
 
 # Locate premake5 upfront
@@ -133,6 +124,7 @@ if [ $? -ne 0 ]; then
     pause_if_interactive "Press Enter to exit..."
     exit 1
 fi
+printf '%s\n' "$EXPECTED_CMAKE_STAMP" > "$ROOT_DIR/ThirdParty/Customizable_Logger/build/.cmake_config.stamp"
 
 # 2b. Configure & build ThirdParty: GLFW
 echo "[INFO] CMake configure/build: GLFW..."
@@ -147,18 +139,21 @@ if [ $? -ne 0 ]; then
     pause_if_interactive "Press Enter to exit..."
     exit 1
 fi
+printf '%s\n' "$EXPECTED_CMAKE_STAMP" > "$ROOT_DIR/ThirdParty/GLFW/build/.cmake_config.stamp"
 
 # 3. Run Premake
 cd "$ROOT_DIR"
 MAKEFILE_DIR="$ROOT_DIR/Artifacts/Intermediate/ProjectFiles/gmake2"
 STAMP_FILE="$MAKEFILE_DIR/.premake_args.stamp"
 
+"$PREMAKE_BIN" --file="$ROOT_DIR/Premake5.lua" --graphics-api="$GRAPHICS_API" gmake2
 if [ $? -ne 0 ]; then
     echo "[ERROR] Premake generation failed."
     pause_if_interactive "Press Enter to exit..."
     exit 1
 fi
 mkdir -p "$MAKEFILE_DIR"
+printf '%s\n' "$CURRENT_STAMP" > "$STAMP_FILE"
 
 if [ ! -f "$MAKEFILE_DIR/Makefile" ]; then
     echo "[ERROR] Makefile not found in $MAKEFILE_DIR after Premake."
@@ -174,6 +169,7 @@ if [ $? -ne 0 ]; then
     pause_if_interactive "Press Enter to exit..."
     exit 1
 fi
+export TE_RULES_CHECKED=1
 
 # 5. Full Clean + Rebuild
 echo "[INFO] Running make clean + build (config=$MAKE_CONFIG)..."
@@ -184,7 +180,11 @@ if [ $? -ne 0 ]; then
     exit 1
 fi
 
-make -C "$MAKEFILE_DIR" config="$MAKE_CONFIG" -j"$(sysctl -n hw.ncpu)" CC="${CC:-clang}" CXX="${CXX:-clang++}"
+BUILD_JOBS=$(( $(sysctl -n hw.ncpu 2>/dev/null || echo 4) / 2 ))
+[ "$BUILD_JOBS" -lt 1 ] && BUILD_JOBS=1
+[ "$BUILD_JOBS" -gt 4 ] && BUILD_JOBS=4
+echo "[INFO] Using ${BUILD_JOBS} parallel build job(s) (thermal-safe cap)."
+make -C "$MAKEFILE_DIR" config="$MAKE_CONFIG" -j"$BUILD_JOBS" CC="${CC:-clang}" CXX="${CXX:-clang++}"
 if [ $? -ne 0 ]; then
     echo "[ERROR] Rebuild failed!"
     pause_if_interactive "Press Enter to exit..."

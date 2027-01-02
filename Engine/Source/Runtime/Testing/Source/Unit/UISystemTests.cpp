@@ -279,15 +279,14 @@ TE_TEST_CASE(UISystemSuite, UIAsset_TScriptAndViewModelCoexistence)
     store->SetInt("Score", 10);
 
     auto *sc = em.AddComponent<HUDScriptComponent>(root);
-    sc->ScriptSource =
-        "on_ready() {\n"
-        "    Score = Score + 5;\n"
-        "}\n"
-        "on_button_click(action) {\n"
-        "    if (action == \"gain\") {\n"
-        "        Score = Score + 25;\n"
-        "    }\n"
-        "}\n";
+    sc->ScriptSource = "on_ready() {\n"
+                       "    Score = Score + 5;\n"
+                       "}\n"
+                       "on_button_click(action) {\n"
+                       "    if (action == \"gain\") {\n"
+                       "        Score = Score + 25;\n"
+                       "    }\n"
+                       "}\n";
 
     const EntityID labelEnt = em.CreateEntity();
     em.AddComponent<TransformComponent>(labelEnt)->Parent = root;
@@ -707,14 +706,20 @@ TE_TEST_CASE(UISystemSuite, ShowcaseShell_TabClicksToggleScreens)
     // Override script paths to repo-relative paths since no active Project exists in headless tests.
     auto *sc = em.GetComponent<HUDScriptComponent>(shellRoot);
     TE_CHECK(sc != nullptr);
-    sc->ScriptSource =
-        "on_ready() { UI.PushScreen(\"" + sampleAssets + "/UI/HUD/UI_HUD_ActionRPG.teasset\"); }\n"
-        "on_button_click(action) {\n"
-        "    if (action == \"Showcase_Tab_Menu\") { UI.PushScreen(\"" + sampleAssets + "/UI/Menus/UI_Menu_MainFantasy.teasset\"); }\n"
-        "    if (action == \"Showcase_Tab_Inventory\") { UI.PushScreen(\"" + sampleAssets + "/UI/Inventory/UI_Inv_GridPanel.teasset\"); }\n"
-        "    if (action == \"Showcase_Tab_Controls\") { UI.SwitchScreen(\"" + sampleAssets + "/UI/Demos/UI_Demo_ControlsBoard.teasset\"); }\n"
-        "    if (action == \"Showcase_Back\") { UI.PopScreen(); }\n"
-        "}\n";
+    sc->ScriptSource = "on_ready() { UI.PushScreen(\"" + sampleAssets +
+                       "/UI/HUD/UI_HUD_ActionRPG.teasset\"); }\n"
+                       "on_button_click(action) {\n"
+                       "    if (action == \"Showcase_Tab_Menu\") { UI.PushScreen(\"" +
+                       sampleAssets +
+                       "/UI/Menus/UI_Menu_MainFantasy.teasset\"); }\n"
+                       "    if (action == \"Showcase_Tab_Inventory\") { UI.PushScreen(\"" +
+                       sampleAssets +
+                       "/UI/Inventory/UI_Inv_GridPanel.teasset\"); }\n"
+                       "    if (action == \"Showcase_Tab_Controls\") { UI.SwitchScreen(\"" +
+                       sampleAssets +
+                       "/UI/Demos/UI_Demo_ControlsBoard.teasset\"); }\n"
+                       "    if (action == \"Showcase_Back\") { UI.PopScreen(); }\n"
+                       "}\n";
 
     auto checkTopScreen = [&](size_t expectedDepth, const char *expectedTag) -> EntityID
     {
@@ -788,7 +793,8 @@ TE_TEST_CASE(UISystemSuite, ShowcaseShell_TabClicksToggleScreens)
     auto *wc = em.AddComponent<UIWidgetComponent>(lazyOwner);
     wc->Visible = false;
     wc->UIAssetPath = sampleAssets + "/UI/Menus/UI_Menu_MainFantasy.teasset";
-    sc->ScriptSource += "on_button_click(action) { if (action == \"TestLazy\") { UI.SetWidgetVisible(\"LazyScreen\", true); } }\n";
+    sc->ScriptSource +=
+        "on_button_click(action) { if (action == \"TestLazy\") { UI.SetWidgetVisible(\"LazyScreen\", true); } }\n";
     HUDScriptSystem::DispatchButtonClick(em, static_cast<uint64_t>(shellRoot), "TestLazy");
     TE_CHECK(em.GetComponent<UIWidgetComponent>(lazyOwner)->Visible);
     TE_CHECK(FindEntityByTag(em, "MenuRoot") != 0);

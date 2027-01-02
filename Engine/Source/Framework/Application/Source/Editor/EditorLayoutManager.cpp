@@ -119,7 +119,8 @@ void EditorLayoutManager::BuildDefaultTopology(unsigned int dockspaceID, bool pe
 
     TimeGUI::DockBuilderFinish(dockspaceID);
     TimeGUI::SetWindowPinnedToMainViewport("Viewport", true);
-    TimeGUI::SetDockWindowFlags("Viewport", UIWindowFlags::NoClose | UIWindowFlags::NoCollapse | UIWindowFlags::NoResize);
+    TimeGUI::SetDockWindowFlags("Viewport",
+                                UIWindowFlags::NoClose | UIWindowFlags::NoCollapse | UIWindowFlags::NoResize);
     AssetEditorRegistry::SetDefaultDockID(dock_main_id);
     if (persist)
         Save();

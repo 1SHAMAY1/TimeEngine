@@ -574,10 +574,10 @@ public:
                 }
                 ++writeIdx;
             }
-            else
-            {
-                m_Data[readIdx].~T();
-            }
+        }
+        for (size_t i = writeIdx; i < m_Size; ++i)
+        {
+            m_Data[i].~T();
         }
         m_Size = writeIdx;
         return oldSize - m_Size;
@@ -598,13 +598,13 @@ public:
         if (count == 0)
             return m_Data + startIdx;
 
-        for (size_t i = startIdx; i < endIdx; ++i)
-        {
-            m_Data[i].~T();
-        }
         for (size_t i = endIdx; i < m_Size; ++i)
         {
             m_Data[i - count] = std::move(m_Data[i]);
+        }
+        for (size_t i = m_Size - count; i < m_Size; ++i)
+        {
+            m_Data[i].~T();
         }
         m_Size -= count;
         return m_Data + startIdx;

@@ -32,15 +32,9 @@ static int TE_MP4WriteCallback(int64_t offset, const void *buffer, size_t size, 
 
 static TEMap<OpenH264MP4Backend *, TEScope<Minimp4MuxContext>> s_MuxContexts;
 
-OpenH264MP4Backend::~OpenH264MP4Backend()
-{
-    Close();
-}
+OpenH264MP4Backend::~OpenH264MP4Backend() { Close(); }
 
-bool OpenH264MP4Backend::IsCompiledIn()
-{
-    return true;
-}
+bool OpenH264MP4Backend::IsCompiledIn() { return true; }
 
 bool OpenH264MP4Backend::Open(const VideoRecordConfig &config)
 {
@@ -139,7 +133,8 @@ bool OpenH264MP4Backend::WriteFrame(const uint8 *pixels, uint32 width, uint32 he
             const int r = px[0];
             const int g = px[1];
             const int b = px[2];
-            yPlane[static_cast<size_t>(y) * width + x] = static_cast<uint8>(((66 * r + 129 * g + 25 * b + 128) >> 8) + 16);
+            yPlane[static_cast<size_t>(y) * width + x] =
+                static_cast<uint8>(((66 * r + 129 * g + 25 * b + 128) >> 8) + 16);
             if ((y & 1) == 0 && (x & 1) == 0)
             {
                 const size_t uvIdx = static_cast<size_t>(y / 2) * (width / 2) + (x / 2);
@@ -193,8 +188,7 @@ bool OpenH264MP4Backend::WriteFrame(const uint8 *pixels, uint32 width, uint32 he
     return true;
 }
 
-bool OpenH264MP4Backend::WriteAudioSamples(const int16 *pcmData, uint32 frameCount, uint32 channels,
-                                           uint32 sampleRate)
+bool OpenH264MP4Backend::WriteAudioSamples(const int16 *pcmData, uint32 frameCount, uint32 channels, uint32 sampleRate)
 {
     (void)pcmData;
     (void)frameCount;

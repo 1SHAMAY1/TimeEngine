@@ -181,6 +181,8 @@ The top toolbar provides:
   <div class="te-media-card"><img src="../../Resources/Media/EditorScreenshots/EditorUI/popup/viewport_options.png" alt="Viewport Options Popup" /><p><strong>Viewport Options</strong></p></div>
 </div>
 
+*Note: `new_cpp_class.png` predates the renamed `Component (Pure ECS)` and `ViewModel (ViewModelAsset)` dropdown labels.*
+
 </details>
 
 <details>

@@ -43,7 +43,8 @@ void LocalVCSProvider::InitializeRepositoryAsync(const TEString &repoPath,
                            LocalHistoryManager *store = ResolveStore(repoPath, scratch);
                            const bool ok = store->InitializeLocalRepository();
                            if (callback)
-                               callback(ok, ok ? TEString("") : TEString("Failed to initialize Local VCS in .te/history/"));
+                               callback(ok,
+                                        ok ? TEString("") : TEString("Failed to initialize Local VCS in .te/history/"));
                        });
 }
 
@@ -247,8 +248,8 @@ void LocalVCSProvider::GetDiffAsync(const TEString &repoPath, const TEString &fi
                        });
 }
 
-void LocalVCSProvider::GetBranchesAsync(
-    const TEString &, TEFunction<void(const TEResult<TEArray<VCSBranchInfo>, TEString> &)> callback)
+void LocalVCSProvider::GetBranchesAsync(const TEString &,
+                                        TEFunction<void(const TEResult<TEArray<VCSBranchInfo>, TEString> &)> callback)
 {
     TEArray<VCSBranchInfo> branches;
     VCSBranchInfo local;

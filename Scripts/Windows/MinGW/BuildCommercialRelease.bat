@@ -7,9 +7,11 @@ cd /d "%~dp0\..\..\.."
 set "ROOT_DIR=%CD%"
 
 :: Check for Makefile
-if not exist "Makefile" (
-    echo [ERROR] Makefile not found. Please run MinGW\GenerateProjectFiles.bat first to generate the makefiles.
-    pause
+set "MAKEFILE_DIR=%ROOT_DIR%\Artifacts\Intermediate\ProjectFiles\gmake2"
+if not exist "%MAKEFILE_DIR%\Makefile" if exist "%ROOT_DIR%\Makefile" set "MAKEFILE_DIR=%ROOT_DIR%"
+if not exist "%MAKEFILE_DIR%\Makefile" (
+    echo [ERROR] Makefile not found. Please run Scripts\Windows\MinGW\Build.bat first.
+    if not defined CI pause
     exit /b 1
 )
 
@@ -19,18 +21,23 @@ if exist "ThirdParty\Premake\Windows\premake5.exe" (
     "ThirdParty\Premake\Windows\premake5.exe" --file="Premake5.lua" check-rules
     if %errorlevel% neq 0 (
         echo [ERROR] Rule check failed! Build aborted.
-        pause
+        if not defined CI pause
         exit /b 1
     )
+    set "TE_RULES_CHECKED=1"
 )
 
 :: Build Solution using mingw32-make
 echo [=== Building Makefile (Dist)... ===]
 echo [Note: This may take a few minutes...]
-mingw32-make SHELL=cmd.exe config=dist -j%NUMBER_OF_PROCESSORS%
+set /a BUILD_JOBS=%NUMBER_OF_PROCESSORS% / 2
+if %BUILD_JOBS% lss 1 set BUILD_JOBS=1
+if %BUILD_JOBS% gtr 4 set BUILD_JOBS=4
+echo [INFO] Using %BUILD_JOBS% parallel build job(s) (thermal-safe cap).
+mingw32-make -C "%MAKEFILE_DIR%" SHELL=cmd.exe config=dist -j%BUILD_JOBS%
 if %errorlevel% neq 0 (
     echo [ERROR] Build Failed!
-    pause
+    if not defined CI pause
     exit /b 1
 )
 
@@ -45,8 +52,8 @@ if exist "%DIST_DIR%" rd /s /q "%DIST_DIR%"
 mkdir "%DIST_DIR%"
 
 :: Copy Exe and DLLs
-:: MinGW outputs to Artifacts/Bin/Dist-windows-x86_64/TimeEditor/
-set "BUILD_OUTPUT=%ROOT_DIR%\Artifacts\Artifacts\Bin\Dist-windows-x86_64\TimeEditor"
+set "BUILD_OUTPUT=%ROOT_DIR%\Artifacts\Bin\Dist-windows-x86_64-gmake2\TimeEditor"
+if not exist "%BUILD_OUTPUT%\TimeEditor.exe" set "BUILD_OUTPUT=%ROOT_DIR%\Artifacts\Bin\Dist-windows-x86_64\TimeEditor"
 
 if not exist "%BUILD_OUTPUT%\TimeEditor.exe" (
     echo [ERROR] Build output not found at %BUILD_OUTPUT%\TimeEditor.exe

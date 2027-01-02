@@ -210,10 +210,18 @@ bool Texture::LoadImageSource(const TEString &path)
 #endif
 
 #ifdef TE_SUPPORT_METAL
-    if (m_NativeTexture && RendererContext::GetAPI() == GraphicsAPI::Metal)
+    if ((m_NativeTexture || m_NativeSampler) && RendererContext::GetAPI() == GraphicsAPI::Metal)
     {
-        MetalDestroyTexture(m_NativeTexture);
-        m_NativeTexture = nullptr;
+        if (m_NativeTexture)
+        {
+            MetalDestroyTexture(m_NativeTexture);
+            m_NativeTexture = nullptr;
+        }
+        if (m_NativeSampler)
+        {
+            MetalDestroySampler(m_NativeSampler);
+            m_NativeSampler = nullptr;
+        }
     }
 #endif
 
@@ -409,10 +417,18 @@ Texture::~Texture()
 #endif
 
 #ifdef TE_SUPPORT_METAL
-    if (m_NativeTexture && RendererContext::GetAPI() == GraphicsAPI::Metal)
+    if ((m_NativeTexture || m_NativeSampler) && RendererContext::GetAPI() == GraphicsAPI::Metal)
     {
-        MetalDestroyTexture(m_NativeTexture);
-        m_NativeTexture = nullptr;
+        if (m_NativeTexture)
+        {
+            MetalDestroyTexture(m_NativeTexture);
+            m_NativeTexture = nullptr;
+        }
+        if (m_NativeSampler)
+        {
+            MetalDestroySampler(m_NativeSampler);
+            m_NativeSampler = nullptr;
+        }
     }
 #endif
 }
@@ -593,9 +609,7 @@ static AssetTypeDescriptor MakeTextureAssetDescriptor()
         return true;
     };
     desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
-    {
-        Texture::CreateDefaultOnDisk(path);
-    };
+    { Texture::CreateDefaultOnDisk(path); };
     return desc;
 }
 

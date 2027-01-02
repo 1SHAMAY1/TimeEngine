@@ -27,10 +27,7 @@ public:
 
     TEString GetName() const { return "Skeletal Rig"; }
     TEString GetWorkspaceWindowName() const { return "Skeletal Rig Studio"; }
-    TEString GetIcon() const
-    {
-        return "Plugins/Experimental/Skeletal2DPlugin/Resources/Icons/PluginIcon.png";
-    }
+    TEString GetIcon() const { return "Plugins/Experimental/Skeletal2DPlugin/Resources/Icons/PluginIcon.png"; }
 
     // Asset Management
     void SetActiveAsset(TERef<SkeletalDataAsset> asset);
@@ -83,11 +80,9 @@ private:
 
     // Canvas Rendering Helpers
     void RenderStage(TimeGUIDrawList &dl, const TEVector2 &canvasOrigin, const TEVector2 &canvasSize);
-    void RenderAttachments(TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy,
-                           const TEVector2 &canvasOrigin);
+    void RenderAttachments(TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
     void RenderBones(TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
-    void RenderIKConstraints(TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy,
-                             const TEVector2 &canvasOrigin);
+    void RenderIKConstraints(TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
     void RenderSockets(TimeGUIDrawList &dl, const BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin);
     void HandleCanvasGizmo(TimeGUIDrawList &dl, BoneHierarchy &poseHierarchy, const TEVector2 &canvasOrigin,
                            const TEVector2 &mousePos, bool hovered);

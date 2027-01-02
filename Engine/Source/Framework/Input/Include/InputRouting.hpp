@@ -226,7 +226,8 @@ struct TE_API InputRouting
 };
 
 #define TE_REGISTER_INPUT_PROCESSOR(Name, BuilderFn)                                                                   \
-    inline static bool s_TEInputProcReg_##Name = []() {                                                                \
+    inline static bool s_TEInputProcReg_##Name = []()                                                                  \
+    {                                                                                                                  \
         InputRouting::RegisterProcessor(BuilderFn());                                                                  \
         return true;                                                                                                   \
     }();

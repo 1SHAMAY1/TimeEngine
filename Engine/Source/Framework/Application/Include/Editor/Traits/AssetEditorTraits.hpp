@@ -92,8 +92,7 @@ public:
     static CurveEditorTabState &GetTabState(const TEString &assetPath);
     static void CloseTab(const TEString &assetPath);
     static void ClearAllStates();
-    static bool DrawWorkspace(AssetEditorTabComponent &tab, const TEString &title,
-                              TEArray<CurveChannelDesc> &channels,
+    static bool DrawWorkspace(AssetEditorTabComponent &tab, const TEString &title, TEArray<CurveChannelDesc> &channels,
                               const TECurveColor *colorGradientPreview = nullptr,
                               const TEFunction<bool(AssetEditorTabComponent &)> &saveFn = nullptr);
 };

@@ -81,10 +81,7 @@ public:
         return AssetWorld::Get().GetPayloadRef<T>(handle);
     }
 
-    template <typename T> static T *GetAssetData(AssetHandle handle)
-    {
-        return AssetWorld::Get().GetData<T>(handle);
-    }
+    template <typename T> static T *GetAssetData(AssetHandle handle) { return AssetWorld::Get().GetData<T>(handle); }
 
     template <typename T>
     static void AddAssetPayload(AssetHandle handle, const TERef<T> &payload, const TEString &typeName,

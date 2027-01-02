@@ -31,6 +31,9 @@ public:
     virtual void GetClearColor(float *color) override;
     virtual void ReadPixelsRGBA(int x, int y, int width, int height, void *outPixels) override;
     static void SetCurrentDrawableTexture(void *texture, void *commandBuffer = nullptr);
+    static void SetCurrentRenderEncoder(void *encoder);
+    static void *GetDevice();
+    static void *GetCurrentRenderEncoder();
     virtual void SetBlendFunc(BlendFactor src, BlendFactor dst) override;
     virtual void SetBlendFuncSeparate(BlendFactor srcRGB, BlendFactor dstRGB, BlendFactor srcAlpha,
                                       BlendFactor dstAlpha) override;

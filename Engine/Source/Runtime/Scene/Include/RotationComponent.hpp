@@ -25,4 +25,3 @@ public:
 
     void UpdateMovement(EntityManager &em, EntityID ownerID, float dt);
 };
-

@@ -129,9 +129,7 @@ static AssetTypeDescriptor MakeMovementModeAssetDescriptor()
         return true;
     };
     desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
-    {
-        MovementMode::CreateDefaultOnDisk(path);
-    };
+    { MovementMode::CreateDefaultOnDisk(path); };
     return desc;
 }
 

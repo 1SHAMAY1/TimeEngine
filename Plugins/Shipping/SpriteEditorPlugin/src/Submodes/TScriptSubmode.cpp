@@ -30,16 +30,15 @@ TScriptSubmode::TScriptSubmode()
     }
     else
     {
-        m_CodeEditor.SetText(
-            "// Sprite TScript\n"
-            "on_init() {\n"
-            "    width = 32\n"
-            "    height = 32\n"
-            "    total_frames = 1\n"
-            "}\n\n"
-            "on_draw(frame, time) {\n"
-            "    clear(bg_color)\n"
-            "}\n");
+        m_CodeEditor.SetText("// Sprite TScript\n"
+                             "on_init() {\n"
+                             "    width = 32\n"
+                             "    height = 32\n"
+                             "    total_frames = 1\n"
+                             "}\n\n"
+                             "on_draw(frame, time) {\n"
+                             "    clear(bg_color)\n"
+                             "}\n");
         CompileAndEvaluate();
     }
 }
@@ -175,10 +174,7 @@ void TScriptSubmode::PopulateReflectedCompletions()
     m_CodeEditor.SetExtraCompletions(items);
 }
 
-void TScriptSubmode::RefreshTemplates()
-{
-    m_Templates = SpriteTScriptHost::DiscoverTemplates();
-}
+void TScriptSubmode::RefreshTemplates() { m_Templates = SpriteTScriptHost::DiscoverTemplates(); }
 
 void TScriptSubmode::LoadTemplateByIndex(int32 idx)
 {
@@ -303,8 +299,8 @@ void TScriptSubmode::DrawPreviewPane()
                 if (c.w <= 0.005f)
                     continue;
                 const float rx = origin.x + TECast<float>(px) * scale;
-                const TEColor col(Clamp(c.x, 0.0f, 1.0f), Clamp(c.y, 0.0f, 1.0f),
-                                  Clamp(c.z, 0.0f, 1.0f), Clamp(c.w, 0.0f, 1.0f));
+                const TEColor col(Clamp(c.x, 0.0f, 1.0f), Clamp(c.y, 0.0f, 1.0f), Clamp(c.z, 0.0f, 1.0f),
+                                  Clamp(c.w, 0.0f, 1.0f));
                 dl.AddRectFilled(TEVector2(rx, ry), TEVector2(rx + scale, ry + scale), col);
             }
         }
@@ -377,11 +373,16 @@ void TScriptSubmode::DrawVariablesPane()
         v.TypeName = types[Clamp(m_NewVarTypeIdx, 0, 5)];
         v.Container = TECast<TEContainerKind>(Clamp(m_NewVarContIdx, 0, 3));
         v.Category = "User";
-        if (v.TypeName == "Color") v.Value = TScriptValue::Color(TEVector4(1, 1, 1, 1));
-        else if (v.TypeName == "bool") v.Value = TScriptValue::Bool(false);
-        else if (v.TypeName == "String") v.Value = TScriptValue::String("");
-        else if (v.TypeName == "Vector2") v.Value = TScriptValue::Vec2(TEVector2(0, 0));
-        else v.Value = TScriptValue::Number(0.0);
+        if (v.TypeName == "Color")
+            v.Value = TScriptValue::Color(TEVector4(1, 1, 1, 1));
+        else if (v.TypeName == "bool")
+            v.Value = TScriptValue::Bool(false);
+        else if (v.TypeName == "String")
+            v.Value = TScriptValue::String("");
+        else if (v.TypeName == "Vector2")
+            v.Value = TScriptValue::Vec2(TEVector2(0, 0));
+        else
+            v.Value = TScriptValue::Number(0.0);
         m_Host.AddOrUpdateVariable(v);
         PopulateReflectedCompletions();
         m_Dirty = true;

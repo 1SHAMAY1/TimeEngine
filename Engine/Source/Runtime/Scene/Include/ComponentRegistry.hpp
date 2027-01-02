@@ -9,7 +9,7 @@
 
 // Out-of-line bridges into TEReflectionRegistry (defined in EntityManager.cpp) to avoid circular includes.
 TE_API bool TEBridgeGetEnumMetadata(const TEString &name, TEArray<TEPair<TEString, int>> &outValues,
-                                     bool &outIsBitmask);
+                                    bool &outIsBitmask);
 TE_API void TEBridgeRegisterComponent(const TEString &className, size_t sizeBytes, bool isPlugin);
 TE_API void TEBridgeRegisterComponentProperty(const TEString &className, const TEString &propName,
                                               const TEString &displayName, const TEString &typeName, size_t sizeBytes,
@@ -42,8 +42,7 @@ struct PropertyMetadata
 using ComponentFactory = TEFunction<void *(EntityManager *, EntityID)>;
 using InspectorDrawerFn = TEFunction<void(EntityManager *, EntityID, void *)>;
 using PropertyChangedFn = TEFunction<void(EntityManager *, EntityID, void *, const TEString &)>;
-using ComponentRenderFn =
-    TEFunction<void(const void *, Renderer2D *, const TEMatrix4 &, const TERef<Material> &)>;
+using ComponentRenderFn = TEFunction<void(const void *, Renderer2D *, const TEMatrix4 &, const TERef<Material> &)>;
 using ComponentTickFn = TEFunction<void(EntityManager *, EntityID, void *, float)>;
 
 struct ComponentEditorAction
@@ -87,8 +86,8 @@ inline bool TEGeometryPolygonContainsPoint(const TEArray<TEVector2> &vertices, c
         const float xi = vertices[i].x, yi = vertices[i].y;
         const float xj = vertices[j].x, yj = vertices[j].y;
 
-        const bool intersect = ((yi > point.y) != (yj > point.y)) &&
-                               (point.x < (xj - xi) * (point.y - yi) / (yj - yi + 0.0000001f) + xi);
+        const bool intersect =
+            ((yi > point.y) != (yj > point.y)) && (point.x < (xj - xi) * (point.y - yi) / (yj - yi + 0.0000001f) + xi);
         if (intersect)
             inside = !inside;
     }
@@ -266,10 +265,7 @@ public:
         m_Components[className].OnRender = TEMove(fn);
     }
 
-    void RegisterTickFn(const TEString &className, ComponentTickFn fn)
-    {
-        m_Components[className].OnTick = TEMove(fn);
-    }
+    void RegisterTickFn(const TEString &className, ComponentTickFn fn) { m_Components[className].OnTick = TEMove(fn); }
 
     void RegisterEditorTickFn(const TEString &className, ComponentTickFn fn)
     {
@@ -612,7 +608,8 @@ inline bool ComponentRegistry::RegisterComponent(const TEString &className, cons
     meta.ClassName = className;
     meta.DisplayName = displayName;
     meta.TypeHash = typeHash;
-    meta.Factory = [](EntityManager *em, EntityID id) -> void * { return static_cast<void *>(em->AddComponent<T>(id)); };
+    meta.Factory = [](EntityManager *em, EntityID id) -> void *
+    { return static_cast<void *>(em->AddComponent<T>(id)); };
     meta.OwnerPlugin = m_CurrentOwnerPlugin;
     m_TypeToName[typeHash] = className;
     m_IDToName[compID] = className;
@@ -657,17 +654,13 @@ inline bool ComponentRegistry::RegisterComponent(const TEString &className, cons
     if constexpr (requires(const T &c, const TEMatrix4 &m) { c.GetWorldVertices(m); })
     {
         meta.GeometryOps.GetWorldVertices = [](const void *ptr, const TEMatrix4 &m) -> TEArray<TEVector2>
-        {
-            return ptr ? static_cast<const T *>(ptr)->GetWorldVertices(m) : TEArray<TEVector2>{};
-        };
+        { return ptr ? static_cast<const T *>(ptr)->GetWorldVertices(m) : TEArray<TEVector2>{}; };
     }
 
     if constexpr (requires(const T &c, const TEMatrix4 &m, const TEVector2 &pt) { c.ContainsPoint(m, pt); })
     {
         meta.GeometryOps.ContainsPoint = [](const void *ptr, const TEMatrix4 &m, const TEVector2 &pt) -> bool
-        {
-            return ptr ? static_cast<const T *>(ptr)->ContainsPoint(m, pt) : false;
-        };
+        { return ptr ? static_cast<const T *>(ptr)->ContainsPoint(m, pt) : false; };
     }
     else if constexpr (requires(const T &c, const TEMatrix4 &m) { c.GetWorldVertices(m); })
     {
@@ -682,9 +675,7 @@ inline bool ComponentRegistry::RegisterComponent(const TEString &className, cons
     if constexpr (requires(const T &c) { c.CastsOcclusionShadow(); })
     {
         meta.GeometryOps.CastsOcclusionShadow = [](const void *ptr) -> bool
-        {
-            return ptr ? static_cast<const T *>(ptr)->CastsOcclusionShadow() : false;
-        };
+        { return ptr ? static_cast<const T *>(ptr)->CastsOcclusionShadow() : false; };
     }
 
     if constexpr (requires(const T &c, Renderer2D *r, const TEMatrix4 &m, const TERef<Material> &mat) {
@@ -698,7 +689,15 @@ inline bool ComponentRegistry::RegisterComponent(const TEString &className, cons
         };
     }
 
-    if constexpr (requires(T &c, EntityManager *em, EntityID id, float dt) { c.Tick(em, id, dt); })
+    if constexpr (requires(T &c, float dt, EntityManager *em, EntityID id) { c.Tick(dt, em, id); })
+    {
+        meta.OnTick = [](EntityManager *em, EntityID id, void *ptr, float dt)
+        {
+            if (ptr)
+                static_cast<T *>(ptr)->Tick(dt, em, id);
+        };
+    }
+    else if constexpr (requires(T &c, EntityManager *em, EntityID id, float dt) { c.Tick(em, id, dt); })
     {
         meta.OnTick = [](EntityManager *em, EntityID id, void *ptr, float dt)
         {

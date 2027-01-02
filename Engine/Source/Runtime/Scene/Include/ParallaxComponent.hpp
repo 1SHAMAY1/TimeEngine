@@ -49,4 +49,3 @@ public:
 private:
     float m_AccumulatedTime = 0.0f;
 };
-

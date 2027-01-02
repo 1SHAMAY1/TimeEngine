@@ -191,7 +191,7 @@ struct TE_API DualViewTraitConfig
     TEFunction<void(const TEString &assetPath)> ContextMenuFn;
     TEFunction<TEOption<UITheme>()> CustomThemeFn;
     TEFunction<TEArray<TEString>(AssetEditorTabComponent &tab, DualViewTabState &state, const GraphNode &node,
-                                const TEString &pinName, const TEString &pinType)>
+                                 const TEString &pinName, const TEString &pinType)>
         OnQueryPinChoicesFn;
     TEFunction<TEArray<TEString>()> EnumerateSubTabsFn;
     TEFunction<bool(const TEString &assetPath, const TEString &subTab)> SetSubTabFn;
@@ -222,8 +222,7 @@ public:
                                        const TEString &title = "ECS Viewport Preview", float32 height = 160.0f);
     static void DrawParentClassPicker(AssetEditorTabComponent &tab, DualViewTabState &state,
                                       const DualViewTraitConfig &cfg);
-    static void DrawECSHierarchy(AssetEditorTabComponent &tab, DualViewTabState &state,
-                                 const DualViewTraitConfig &cfg);
+    static void DrawECSHierarchy(AssetEditorTabComponent &tab, DualViewTabState &state, const DualViewTraitConfig &cfg);
     static void DrawSelectedComponentInspector(AssetEditorTabComponent &tab, DualViewTabState &state,
                                                const DualViewTraitConfig &cfg);
     static void DrawClassDefaults(AssetEditorTabComponent &tab, DualViewTabState &state,
@@ -237,8 +236,8 @@ public:
     static bool MatchesLogFilter(EDualViewLogFilter filter, EDualViewLogSeverity severity, bool isDiagnostic);
     static void DrawOutputLog(AssetEditorTabComponent &tab, DualViewTabState &state);
     static void AppendOutputLog(DualViewTabState &state, const TEString &line,
-                                EDualViewLogSeverity severity = EDualViewLogSeverity::Info,
-                                const TEString &source = "", int32 lineNum = 0, int32 colNum = 0);
+                                EDualViewLogSeverity severity = EDualViewLogSeverity::Info, const TEString &source = "",
+                                int32 lineNum = 0, int32 colNum = 0);
     static void SyncCodeEditorReflection(AssetEditorTabComponent &tab, DualViewTabState &state,
                                          const DualViewTraitConfig &cfg);
     static void ValidateCodeEditor(AssetEditorTabComponent &tab, DualViewTabState &state, const TEString &src,

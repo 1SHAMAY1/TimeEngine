@@ -50,8 +50,7 @@ void DialogueUtils::BroadcastDialogueEvent(const TEString &channel, const TEStri
     }
 }
 
-void DialogueUtils::AddGlobalEventListener(
-    TEFunction<void(const TEString &channel, const TEString &payload)> listener)
+void DialogueUtils::AddGlobalEventListener(TEFunction<void(const TEString &channel, const TEString &payload)> listener)
 {
     if (listener)
         GetListeners().Add(listener);

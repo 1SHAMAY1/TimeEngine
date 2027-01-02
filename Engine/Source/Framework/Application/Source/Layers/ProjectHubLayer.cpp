@@ -217,8 +217,8 @@ void ProjectHubLayer::OnTimeGUIRender()
                 drawNavButton("Create New Project", HubView::CreateNew);
             }
 
-            if (ScopedPanel mainContent{"MainContent", TEVector2(Max(200.0f, displaySize.x - sidebarWidth), displaySize.y),
-                                        false})
+            if (ScopedPanel mainContent{"MainContent",
+                                        TEVector2(Max(200.0f, displaySize.x - sidebarWidth), displaySize.y), false})
             {
                 if (m_CurrentView == HubView::RecentProjects)
                     UI_DrawProjectsList();
@@ -279,8 +279,7 @@ void ProjectHubLayer::UI_DrawProjectsList()
 
     if (m_RecentProjects.IsEmpty())
     {
-        TimeGUI::TextMuted(
-            "No recent projects found. Click 'New Project' or 'Browse Directory...' to get started.");
+        TimeGUI::TextMuted("No recent projects found. Click 'New Project' or 'Browse Directory...' to get started.");
     }
     else
     {
@@ -309,10 +308,11 @@ void ProjectHubLayer::UI_DrawProjectsList()
             ProjectSerializer projSer(tempProj);
             projSer.Deserialize(path);
             const TEString projectDir = path.GetParentPath();
-            TERef<Texture> previewTex = GetOrLoadPreviewTexture(
-                path, projectDir, tempProj->GetConfig().ThumbnailPath, tempProj->GetConfig().IconPath);
+            TERef<Texture> previewTex = GetOrLoadPreviewTexture(path, projectDir, tempProj->GetConfig().ThumbnailPath,
+                                                                tempProj->GetConfig().IconPath);
 
-            const bool cardClicked = TimeGUI::InvisibleButton("##ProjectCard_" + path, TEVector2(cardWidth, cardHeight));
+            const bool cardClicked =
+                TimeGUI::InvisibleButton("##ProjectCard_" + path, TEVector2(cardWidth, cardHeight));
             const bool hovered = TimeGUI::IsItemHovered();
             const TEVector4 cardRect = TimeGUI::GetItemRect();
             const TEVector2 pos(cardRect.x, cardRect.y);
@@ -356,8 +356,8 @@ void ProjectHubLayer::UI_DrawProjectsList()
                     const float iconSz = 46.0f;
                     const float ix = pos.x + (size.x - iconSz) * 0.5f;
                     const float iy = pos.y + (thumbH - iconSz) * 0.5f;
-                    drawList.AddImage(static_cast<TimeGUITextureID>(m_ProjectIcon->GetRendererID()),
-                                      TEVector2(ix, iy), TEVector2(ix + iconSz, iy + iconSz));
+                    drawList.AddImage(static_cast<TimeGUITextureID>(m_ProjectIcon->GetRendererID()), TEVector2(ix, iy),
+                                      TEVector2(ix + iconSz, iy + iconSz));
                 }
                 else
                 {
@@ -562,8 +562,8 @@ void ProjectHubLayer::ScanTemplateDirectory(const TEString &templateRoot, TEArra
             const TEString baseDir = dir / info.BasePath;
             if (!TEFileSystem::Exists(baseDir) || !TEFileSystem::IsDirectory(baseDir))
             {
-                TE_CORE_WARN("ProjectHub: Skipping template '{0}' (missing BasePath folder '{1}').",
-                             info.Name.c_str(), baseDir.c_str());
+                TE_CORE_WARN("ProjectHub: Skipping template '{0}' (missing BasePath folder '{1}').", info.Name.c_str(),
+                             baseDir.c_str());
                 continue;
             }
             info.ResolvedBasePath = baseDir;
@@ -577,15 +577,15 @@ void ProjectHubLayer::ScanTemplateDirectory(const TEString &templateRoot, TEArra
             const TEString variantDir = dir / v.RelativePath;
             if (!TEFileSystem::Exists(variantDir) || !TEFileSystem::IsDirectory(variantDir))
             {
-                TE_CORE_WARN("ProjectHub: Template '{0}' declares missing variant folder '{1}'.",
-                             info.Name.c_str(), variantDir.c_str());
+                TE_CORE_WARN("ProjectHub: Template '{0}' declares missing variant folder '{1}'.", info.Name.c_str(),
+                             variantDir.c_str());
                 continue;
             }
             auto projFiles = TEFileSystem::GetFiles(variantDir, ".teproj", false);
             if (projFiles.IsEmpty())
             {
-                TE_CORE_WARN("ProjectHub: Template '{0}' variant '{1}' contains no .teproj file.",
-                             info.Name.c_str(), variantDir.c_str());
+                TE_CORE_WARN("ProjectHub: Template '{0}' variant '{1}' contains no .teproj file.", info.Name.c_str(),
+                             variantDir.c_str());
                 continue;
             }
             v.ResolvedPath = variantDir;
@@ -595,8 +595,7 @@ void ProjectHubLayer::ScanTemplateDirectory(const TEString &templateRoot, TEArra
 
         if (validVariants.IsEmpty())
         {
-            TE_CORE_WARN("ProjectHub: Skipping template '{0}' (no valid nested Variant folders found).",
-                         dir.c_str());
+            TE_CORE_WARN("ProjectHub: Skipping template '{0}' (no valid nested Variant folders found).", dir.c_str());
             continue;
         }
 
@@ -691,13 +690,15 @@ void ProjectHubLayer::UI_DrawCreateProjectView()
             const int cardIdx = idx + c;
             const bool isEmpty = (cardIdx == 0);
             const bool isSelected = (m_SelectedTemplateIndex == cardIdx);
-            const ProjectTemplateInfo *tpl = isEmpty ? nullptr : &m_DiscoveredTemplates[static_cast<size_t>(cardIdx - 1)];
+            const ProjectTemplateInfo *tpl =
+                isEmpty ? nullptr : &m_DiscoveredTemplates[static_cast<size_t>(cardIdx - 1)];
             const TEString title = isEmpty ? TEString("Empty Project") : tpl->Name;
             const TEString category = isEmpty ? TEString("Blank") : tpl->Category;
-            const TEString desc = isEmpty ? TEString("Clean blank canvas with a single camera scene.") : tpl->Description;
+            const TEString desc =
+                isEmpty ? TEString("Clean blank canvas with a single camera scene.") : tpl->Description;
 
-            const bool clicked = TimeGUI::InvisibleButton("##TplCard_" + TEString::FromInt(cardIdx),
-                                                          TEVector2(cardW, cardH));
+            const bool clicked =
+                TimeGUI::InvisibleButton("##TplCard_" + TEString::FromInt(cardIdx), TEVector2(cardW, cardH));
             const bool hovered = TimeGUI::IsItemHovered();
             const TEVector4 rect = TimeGUI::GetItemRect();
             const TEVector2 pMin(rect.x, rect.y);
@@ -714,8 +715,8 @@ void ProjectHubLayer::UI_DrawCreateProjectView()
                 TimeGUI::SetTooltip(title + " (" + category + ")\n" + desc);
 
             ScopedClip clip(pMin, pMax);
-            dl.AddRectFilled(pMin, pMax, isSelected ? theme.WidgetActive : (hovered ? theme.WidgetHover : theme.WidgetBase),
-                             8.0f);
+            dl.AddRectFilled(pMin, pMax,
+                             isSelected ? theme.WidgetActive : (hovered ? theme.WidgetHover : theme.WidgetBase), 8.0f);
             dl.AddRect(pMin, pMax, isSelected ? theme.Accent : (hovered ? theme.AccentHover : theme.Border), 8.0f,
                        isSelected ? 1.8f : 1.0f);
 
@@ -735,16 +736,15 @@ void ProjectHubLayer::UI_DrawCreateProjectView()
             if (tplTex && tplTex->GetRendererID() != 0)
             {
                 dl.AddImage(static_cast<TimeGUITextureID>(tplTex->GetRendererID()),
-                            TEVector2(pMin.x + 2.0f, pMin.y + 2.0f),
-                            TEVector2(pMax.x - 2.0f, pMin.y + thumbH - 2.0f));
+                            TEVector2(pMin.x + 2.0f, pMin.y + 2.0f), TEVector2(pMax.x - 2.0f, pMin.y + thumbH - 2.0f));
             }
             else
             {
                 const float iconSz = 34.0f;
                 const float ix = pMin.x + (cardW - iconSz) * 0.5f;
                 const float iy = pMin.y + (thumbH - iconSz) * 0.5f;
-                UIIconAtlas::Get().DrawIcon(dl, isEmpty ? "UI/AddIcon" : "Assets/Core/SceneIcon",
-                                            TEVector2(ix, iy), TEVector2(ix + iconSz, iy + iconSz));
+                UIIconAtlas::Get().DrawIcon(dl, isEmpty ? "UI/AddIcon" : "Assets/Core/SceneIcon", TEVector2(ix, iy),
+                                            TEVector2(ix + iconSz, iy + iconSz));
             }
 
             const TEString shortDesc = (desc.Length() > 30) ? (desc.Left(28) + "..") : desc;

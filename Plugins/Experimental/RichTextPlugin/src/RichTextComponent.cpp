@@ -1,10 +1,7 @@
 #include "RichTextComponent.hpp"
 #include "TimeGUI.hpp"
 
-void RichTextComponent::OnInitialize()
-{
-    RecomputeLayout();
-}
+void RichTextComponent::OnInitialize() { RecomputeLayout(); }
 
 void RichTextComponent::SetMarkupText(const TEString &text)
 {

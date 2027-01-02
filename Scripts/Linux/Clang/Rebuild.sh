@@ -44,16 +44,13 @@ for arg in "$@"; do
         dx11|opengl|vulkan|opengles|metal|all)
             GRAPHICS_API="$arg_lower"
             ;;
-            ;;
-        imgui|forgeui)
-            ;;
         -h|--help)
-            echo "Usage: $0 [Debug|Release|Dist] [--graphics-api=<dx11|opengl|vulkan|opengles|metal|all>] ["
+            echo "Usage: $0 [Debug|Release|Dist] [--graphics-api=<dx11|opengl|vulkan|opengles|metal|all>]"
             exit 0
             ;;
         *)
             echo "[ERROR] Unknown argument: $arg"
-            echo "Usage: $0 [Debug|Release|Dist] [--graphics-api=<dx11|opengl|vulkan|opengles|metal|all>] ["
+            echo "Usage: $0 [Debug|Release|Dist] [--graphics-api=<dx11|opengl|vulkan|opengles|metal|all>]"
             pause_if_interactive "Press Enter to exit..."
             exit 1
             ;;
@@ -69,12 +66,8 @@ case "$GRAPHICS_API" in
         ;;
 esac
 
-    all|imgui|forgeui) ;;
-    *)
-        pause_if_interactive "Press Enter to exit..."
-        exit 1
-        ;;
-esac
+EXPECTED_STAMP="api=$GRAPHICS_API"
+EXPECTED_CMAKE_STAMP="linux-clang-$CMAKE_BUILD_TYPE"
 
 echo "[=== Rebuilding TimeEngine: Full Clean + CMake + Premake + Build (Linux Clang $CONFIG_DISPLAY) ===]"
 
@@ -115,6 +108,7 @@ if [ $? -ne 0 ]; then
     pause_if_interactive "Press Enter to exit..."
     exit 1
 fi
+printf '%s\n' "$EXPECTED_CMAKE_STAMP" > "$ROOT_DIR/ThirdParty/Customizable_Logger/build/.cmake_config.stamp"
 
 # 3. Configure & Build ThirdParty GLFW
 echo "[≡ CMake configure/build: GLFW (Clang)]"
@@ -132,6 +126,7 @@ if [ $? -ne 0 ]; then
     pause_if_interactive "Press Enter to exit..."
     exit 1
 fi
+printf '%s\n' "$EXPECTED_CMAKE_STAMP" > "$ROOT_DIR/ThirdParty/GLFW/build/.cmake_config.stamp"
 
 # 4. Locate Premake5 & Generate Makefiles
 cd "$ROOT_DIR" || exit 1
@@ -147,7 +142,7 @@ else
     echo "[INFO] premake5 not found. Downloading Premake 5 for Linux..."
     PREMAKE_DIR="$ROOT_DIR/ThirdParty/Premake/Linux"
     mkdir -p "$PREMAKE_DIR"
-    curl -sSL "https://github.com/premake/premake-core/releases/download/v5.0.0-beta4/premake-v5.0.0-beta4-linux.tar.gz" | tar -xz -C "$PREMAKE_DIR"
+    curl -sSL "https://github.com/premake/premake-core/releases/download/v5.0.0-beta4/premake-5.0.0-beta4-linux.tar.gz" | tar -xz -C "$PREMAKE_DIR"
     chmod +x "$PREMAKE_DIR/premake5" 2>/dev/null
     if [ -x "$PREMAKE_DIR/premake5" ]; then
         PREMAKE_BIN="$PREMAKE_DIR/premake5"
@@ -162,6 +157,7 @@ if [ -z "$PREMAKE_BIN" ]; then
     exit 1
 fi
 
+"$PREMAKE_BIN" --file="$ROOT_DIR/Premake5.lua" --graphics-api="$GRAPHICS_API" gmake2
 if [ $? -ne 0 ]; then
     echo "[✖ Premake generation failed.]"
     pause_if_interactive "Press Enter to exit..."
@@ -169,6 +165,7 @@ if [ $? -ne 0 ]; then
 fi
 
 mkdir -p "$MAKEFILE_DIR"
+printf '%s\n' "$EXPECTED_STAMP" > "$MAKEFILE_DIR/.premake_flags"
 
 # 5. Full Rule Check
 echo "[INFO] Running full architecture and code safety rule check..."
@@ -178,6 +175,7 @@ if [ $? -ne 0 ]; then
     pause_if_interactive "Press Enter to exit..."
     exit 1
 fi
+export TE_RULES_CHECKED=1
 
 # 6. Clean + Make Build
 cd "$MAKEFILE_DIR" || exit 1
@@ -191,7 +189,11 @@ echo "[INFO] Cleaning and building with Clang ($CONFIG_DISPLAY)..."
 make config="$MAKE_CONFIG" clean CC="$CC_BIN" CXX="$CXX_BIN"
 
 BUILD_LOG=$(mktemp)
-make config="$MAKE_CONFIG" -j$(nproc 2>/dev/null || echo 2) CC="$CC_BIN" CXX="$CXX_BIN" 2>&1 | tee "$BUILD_LOG"
+BUILD_JOBS=$(( $(nproc 2>/dev/null || echo 4) / 2 ))
+[ "$BUILD_JOBS" -lt 1 ] && BUILD_JOBS=1
+[ "$BUILD_JOBS" -gt 4 ] && BUILD_JOBS=4
+echo "[INFO] Using ${BUILD_JOBS} parallel build job(s) (thermal-safe cap)."
+make config="$MAKE_CONFIG" -j"$BUILD_JOBS" CC="$CC_BIN" CXX="$CXX_BIN" 2>&1 | tee "$BUILD_LOG"
 BUILD_STATUS=${PIPESTATUS[0]}
 
 WARNING_COUNT=$(grep -c -i "warning:" "$BUILD_LOG" 2>/dev/null)

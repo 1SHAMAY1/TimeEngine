@@ -689,10 +689,8 @@ void AudioEngine::SubmitPCMFramesForBus(const void *pFrames, uint64_t frameCount
             float frac = static_cast<float>(srcPos - static_cast<double>(idx0));
             if (channels == 2)
             {
-                resampled[static_cast<size_t>(i * 2 + 0)] =
-                    in[idx0 * 2 + 0] * (1.0f - frac) + in[idx1 * 2 + 0] * frac;
-                resampled[static_cast<size_t>(i * 2 + 1)] =
-                    in[idx0 * 2 + 1] * (1.0f - frac) + in[idx1 * 2 + 1] * frac;
+                resampled[static_cast<size_t>(i * 2 + 0)] = in[idx0 * 2 + 0] * (1.0f - frac) + in[idx1 * 2 + 0] * frac;
+                resampled[static_cast<size_t>(i * 2 + 1)] = in[idx0 * 2 + 1] * (1.0f - frac) + in[idx1 * 2 + 1] * frac;
             }
             else
             {

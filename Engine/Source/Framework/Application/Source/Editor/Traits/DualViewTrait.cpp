@@ -111,9 +111,9 @@ static void DeserializeDualViewVariables(const TEString &raw, TEArray<DualViewVa
                 continue;
             int32 p2 = body.Find("|", static_cast<size_t>(p1 + 1));
             TEString name = body.Left(static_cast<size_t>(p1)).Trim();
-            TEString typeName =
-                (p2 != -1) ? body.Substr(static_cast<size_t>(p1 + 1), static_cast<size_t>(p2 - p1 - 1)).Trim()
-                           : body.Mid(static_cast<size_t>(p1 + 1)).Trim();
+            TEString typeName = (p2 != -1)
+                                    ? body.Substr(static_cast<size_t>(p1 + 1), static_cast<size_t>(p2 - p1 - 1)).Trim()
+                                    : body.Mid(static_cast<size_t>(p1 + 1)).Trim();
             TEString valStr = (p2 != -1) ? body.Mid(static_cast<size_t>(p2 + 1)) : TEString("");
 
             if (name.IsEmpty())
@@ -178,8 +178,8 @@ static void DeserializeDualViewVariables(const TEString &raw, TEArray<DualViewVa
     }
 }
 
-static bool ResolveTargetEntity(AssetEditorTabComponent &tab, DualViewTabState &state,
-                                const DualViewTraitConfig &cfg, EntityManager *&outEm, EntityID &outRootId)
+static bool ResolveTargetEntity(AssetEditorTabComponent &tab, DualViewTabState &state, const DualViewTraitConfig &cfg,
+                                EntityManager *&outEm, EntityID &outRootId)
 {
     outEm = nullptr;
     outRootId = 0;
@@ -348,10 +348,10 @@ DualViewTabState &DualViewTrait::GetOrCreateTabState(AssetEditorTabComponent &ta
         {
             if (diags[i].Line == line)
             {
-                DualViewTrait::AppendOutputLog(
-                    *rawState, diags[i].Message,
-                    diags[i].IsWarning ? EDualViewLogSeverity::Warning : EDualViewLogSeverity::Error, "Diagnostic",
-                    diags[i].Line, diags[i].Column);
+                DualViewTrait::AppendOutputLog(*rawState, diags[i].Message,
+                                               diags[i].IsWarning ? EDualViewLogSeverity::Warning
+                                                                  : EDualViewLogSeverity::Error,
+                                               "Diagnostic", diags[i].Line, diags[i].Column);
                 break;
             }
         }
@@ -376,12 +376,11 @@ DualViewTabState &DualViewTrait::GetOrCreateTabState(AssetEditorTabComponent &ta
             rawState->GraphDirty = true;
         AssetEditorRegistry::MarkAssetDirty(assetPath, true);
     };
-    state->GraphEditor.OnCreateNodeFromPalette =
-        [rawState](const GraphPaletteEntry &entry, const TEVector2 &worldPos) -> TERef<GraphNode>
+    state->GraphEditor.OnCreateNodeFromPalette = [rawState](const GraphPaletteEntry &entry,
+                                                            const TEVector2 &worldPos) -> TERef<GraphNode>
     { return rawState ? TScriptNodePalette::CreateNodeFromEntry(rawState->GraphEditor, entry, worldPos) : nullptr; };
-    state->GraphEditor.OnQueryPinChoices =
-        [tabCopy, cfgCopy, rawState](const GraphNode &node, const TEString &pinName,
-                                     const TEString &pinType) -> TEArray<TEString>
+    state->GraphEditor.OnQueryPinChoices = [tabCopy, cfgCopy, rawState](const GraphNode &node, const TEString &pinName,
+                                                                        const TEString &pinType) -> TEArray<TEString>
     {
         if (!rawState || !cfgCopy.OnQueryPinChoicesFn)
             return {};
@@ -400,8 +399,7 @@ DualViewTabState &DualViewTrait::GetOrCreateTabState(AssetEditorTabComponent &ta
             TScriptNodePalette::BuildPalette(rawState->Variables, nullptr, rawState->ParentClassName, locals));
     };
 
-    state->ParentClassName =
-        cfg.DefaultParentClassName.IsEmpty() ? cfg.ReflectedClassName : cfg.DefaultParentClassName;
+    state->ParentClassName = cfg.DefaultParentClassName.IsEmpty() ? cfg.ReflectedClassName : cfg.DefaultParentClassName;
     if (state->ParentClassName.IsEmpty())
         state->ParentClassName = cfg.AssetType;
 
@@ -611,7 +609,8 @@ bool DualViewTrait::Save(AssetEditorTabComponent &tab, const DualViewTraitConfig
             {
                 const TEString dir = tab.AssetPath.GetParentPath();
                 const TEString stem = tab.AssetPath.GetStem();
-                const TEString headerPath = dir.IsEmpty() ? (stem + ".generated.hpp") : (dir / (stem + ".generated.hpp"));
+                const TEString headerPath =
+                    dir.IsEmpty() ? (stem + ".generated.hpp") : (dir / (stem + ".generated.hpp"));
                 TScriptHeaderGen::GenerateForProgram(prog, headerPath);
             }
         }
@@ -646,8 +645,8 @@ bool DualViewTrait::SwitchViewMode(DualViewTabState &state, EDualViewMode target
     for (size_t vi = 0; vi < state.Variables.Num(); ++vi)
         varTypes[state.Variables[vi].Name] = state.Variables[vi].TypeName;
 
-    GraphBuildReport report = TScriptGraphModel::BuildFromProgram(
-        program, state.GraphLayout, state.GraphEditor, state.CodeEditor.GetText(), &varTypes);
+    GraphBuildReport report = TScriptGraphModel::BuildFromProgram(program, state.GraphLayout, state.GraphEditor,
+                                                                  state.CodeEditor.GetText(), &varTypes);
     if (!report.Warnings.IsEmpty())
         state.GraphEditor.SetDiagnosticsBanner(report.Warnings[0]);
     for (size_t wi = 0; wi < report.Warnings.Num(); ++wi)
@@ -997,8 +996,8 @@ void DualViewTrait::DrawVariableContainer(AssetEditorTabComponent &tab, DualView
         TEString editKeyType = var.Value.GetKeyTypeName();
         const float varRowRem = TimeGUI::GetRemainingRowWidth();
         const float varComboW = Max(76.0f, varRowRem - 36.0f - (hasVarContainer ? 34.0f : 0.0f));
-        if (EditorUtils::DrawTypePicker("VarType_" + TEString::FromInt(static_cast<int32>(i)), editType,
-                                        &editContainer, effectiveFilter, &editKeyType, varComboW))
+        if (EditorUtils::DrawTypePicker("VarType_" + TEString::FromInt(static_cast<int32>(i)), editType, &editContainer,
+                                        effectiveFilter, &editKeyType, varComboW))
         {
             var.TypeName = editType;
             var.Value = DataPropertyValue::CreateDefaultForType(editType, editContainer, editKeyType);
@@ -1089,7 +1088,8 @@ void DualViewTrait::DrawVariableContainer(AssetEditorTabComponent &tab, DualView
                         GraphLocalVar lv;
                         lv.Name = trimmed;
                         lv.TypeName = kLocalTypes[static_cast<size_t>(s_NewLocalTypeIdx)];
-                        lv.DefaultValue = (lv.TypeName == "bool") ? "false" : ((lv.TypeName == "string") ? "\"\"" : "0");
+                        lv.DefaultValue =
+                            (lv.TypeName == "bool") ? "false" : ((lv.TypeName == "string") ? "\"\"" : "0");
                         activeFn->LocalVariables.Add(lv);
                         s_NewLocalName = "";
                         state.GraphEditor.SetPalette(TScriptNodePalette::BuildPalette(
@@ -1148,12 +1148,11 @@ static bool DrawAtlasIconBtn(const TEString &id, const TEString &iconKey, const 
     return clicked;
 }
 
-static void DrawNestedECSTreeNode(AssetEditorTabComponent &tab, DualViewTabState &state,
-                                  const DualViewTraitConfig &cfg, AssetComponentContainer &container,
-                                  EntityManager &em, EntityID nodeId, int32 depth, EntityID &pendingDeleteId,
-                                  EntityID &pendingDuplicateId, EntityID &pendingMoveId, int32 &pendingMoveDelta,
-                                  EntityID &pendingAddChildParentId, EntityID &pendingReparentSrc,
-                                  EntityID &pendingReparentDst)
+static void DrawNestedECSTreeNode(AssetEditorTabComponent &tab, DualViewTabState &state, const DualViewTraitConfig &cfg,
+                                  AssetComponentContainer &container, EntityManager &em, EntityID nodeId, int32 depth,
+                                  EntityID &pendingDeleteId, EntityID &pendingDuplicateId, EntityID &pendingMoveId,
+                                  int32 &pendingMoveDelta, EntityID &pendingAddChildParentId,
+                                  EntityID &pendingReparentSrc, EntityID &pendingReparentDst)
 {
     AssetNodeEntry *node = container.FindNode(nodeId);
     if (!node)
@@ -1563,8 +1562,7 @@ void DualViewTrait::DrawECSHierarchy(AssetEditorTabComponent &tab, DualViewTabSt
                     continue;
                 if (meta && cfg.IsComponentAllowedInHierarchyFn && !cfg.IsComponentAllowedInHierarchyFn(*meta))
                     continue;
-                const TEString clsName =
-                    meta ? meta->ClassName : TEString(ComponentTypeRegistry::Get().GetName(cid));
+                const TEString clsName = meta ? meta->ClassName : TEString(ComponentTypeRegistry::Get().GetName(cid));
                 if (clsName.IsEmpty())
                     continue;
                 ++visibleCount;
@@ -1726,7 +1724,8 @@ void DualViewTrait::SyncCodeEditorReflection(AssetEditorTabComponent &tab, DualV
         for (size_t i = 0; i < compIDs.Num(); ++i)
         {
             const ComponentMetadata *meta = registry.GetMetadataByID(compIDs[i]);
-            const TEString clsName = meta ? meta->ClassName : TEString(ComponentTypeRegistry::Get().GetName(compIDs[i]));
+            const TEString clsName =
+                meta ? meta->ClassName : TEString(ComponentTypeRegistry::Get().GetName(compIDs[i]));
             if (clsName.IsEmpty())
                 continue;
             addItem(clsName, clsName, "Attached ECS Component", ECodeCompletionKind::Type);
@@ -1779,7 +1778,8 @@ void DualViewTrait::ValidateCodeEditor(AssetEditorTabComponent &tab, DualViewTab
         for (size_t i = 0; i < compIDs.Num(); ++i)
         {
             const ComponentMetadata *meta = registry.GetMetadataByID(compIDs[i]);
-            const TEString clsName = meta ? meta->ClassName : TEString(ComponentTypeRegistry::Get().GetName(compIDs[i]));
+            const TEString clsName =
+                meta ? meta->ClassName : TEString(ComponentTypeRegistry::Get().GetName(compIDs[i]));
             if (clsName.IsEmpty())
                 continue;
             attachedClasses.Add(clsName);
@@ -1817,8 +1817,8 @@ void DualViewTrait::ValidateCodeEditor(AssetEditorTabComponent &tab, DualViewTab
                 while (pos < codePart.Length())
                 {
                     const char ch = codePart[pos];
-                    const bool isIdent = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
-                                         (ch >= '0' && ch <= '9') || ch == '_';
+                    const bool isIdent =
+                        (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_';
                     if (!isIdent)
                         break;
                     ++pos;
@@ -1951,12 +1951,11 @@ void DualViewTrait::DrawClassDefaults(AssetEditorTabComponent &tab, DualViewTabS
                 if (entry.Instance)
                 {
                     TimeGUI::PushID(widgetIdCounter++);
-                    void *memberAddr = reinterpret_cast<void *>(reinterpret_cast<uintptr_t>(entry.Instance) +
-                                                                prop.GetOffset());
+                    void *memberAddr =
+                        reinterpret_cast<void *>(reinterpret_cast<uintptr_t>(entry.Instance) + prop.GetOffset());
                     bool modified = false;
 
-                    const uint32_t propDrawFlags =
-                        prop.IsReadOnly() ? TEPropertyDraw_ReadOnly : TEPropertyDraw_None;
+                    const uint32_t propDrawFlags = prop.IsReadOnly() ? TEPropertyDraw_ReadOnly : TEPropertyDraw_None;
                     TETypeId resolvedTypeId = prop.GetTypeId();
                     if (resolvedTypeId == TE_INVALID_TYPE_ID && !prop.GetTypeName().IsEmpty())
                         resolvedTypeId = TEReflectionRegistry::Get().FindTypeId(prop.GetTypeName());
@@ -1967,13 +1966,13 @@ void DualViewTrait::DrawClassDefaults(AssetEditorTabComponent &tab, DualViewTabS
                     }
                     else if (prop.GetCategory().StartsWith("Asset:"))
                     {
-                        modified = EditorUtils::DrawAssetPathPicker(
-                            label, *reinterpret_cast<TEString *>(memberAddr), prop.GetCategory().Mid(6));
+                        modified = EditorUtils::DrawAssetPathPicker(label, *reinterpret_cast<TEString *>(memberAddr),
+                                                                    prop.GetCategory().Mid(6));
                     }
                     else if (resolvedTypeId != TE_INVALID_TYPE_ID &&
-                             TEPropertyDrawerRegistry::Get().DrawByTypeId(
-                                 resolvedTypeId, memberAddr, label, prop.GetContainerKind(),
-                                 prop.GetKeyTypeId(), propDrawFlags, prop.GetSize()))
+                             TEPropertyDrawerRegistry::Get().DrawByTypeId(resolvedTypeId, memberAddr, label,
+                                                                          prop.GetContainerKind(), prop.GetKeyTypeId(),
+                                                                          propDrawFlags, prop.GetSize()))
                     {
                         modified = true;
                     }
@@ -2023,8 +2022,8 @@ void DualViewTrait::DrawOutputLog(AssetEditorTabComponent &tab, DualViewTabState
     auto drawFilterPill = [&](const TEString &label, EDualViewLogFilter filter)
     {
         const bool active = (state.LogFilter == filter);
-        const bool clicked =
-            active ? EditorUtils::PrimaryButton(label, TEVector2(0.0f, 22.0f)) : TimeGUI::Button(label, TEVector2(0.0f, 22.0f));
+        const bool clicked = active ? EditorUtils::PrimaryButton(label, TEVector2(0.0f, 22.0f))
+                                    : TimeGUI::Button(label, TEVector2(0.0f, 22.0f));
         if (clicked)
             state.LogFilter = filter;
     };
@@ -2161,8 +2160,7 @@ void DualViewTrait::Draw(AssetEditorTabComponent &tab, const DualViewTraitConfig
     const bool blockToggle = isDirty || (state.ViewMode == EDualViewMode::Code && hasSyntaxErrors);
     TimeGUI::BeginDisabled(blockToggle);
     const char *toggleLabel = (state.ViewMode == EDualViewMode::Graph) ? "Code View" : "Graph View";
-    const char *toggleIcon =
-        (state.ViewMode == EDualViewMode::Graph) ? "Graph/CodeViewIcon" : "Graph/GraphViewIcon";
+    const char *toggleIcon = (state.ViewMode == EDualViewMode::Graph) ? "Graph/CodeViewIcon" : "Graph/GraphViewIcon";
     if (EditorUtils::PrimaryIconButton(toggleLabel, toggleIcon))
     {
         const EDualViewMode targetMode =

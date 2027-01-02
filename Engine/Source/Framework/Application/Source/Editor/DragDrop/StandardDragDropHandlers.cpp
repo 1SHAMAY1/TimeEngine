@@ -33,7 +33,8 @@ static DragDropRule BuildSceneViewportDropRule()
         if (!payload.IsType(TE_DND_ASSET_PATH))
             return false;
         const TEString path = payload.AsString();
-        return EditorDragDropSystem::ValidateExtension(path, ".teasset") && AssetRegistry::MatchesAssetType(path, "Scene");
+        return EditorDragDropSystem::ValidateExtension(path, ".teasset") &&
+               AssetRegistry::MatchesAssetType(path, "Scene");
     };
     r.TooltipCtxFn = [](const void *, const void *payloadPtr) -> TEString
     {
@@ -220,7 +221,8 @@ static DragDropRule BuildHierarchyReparentDropRule()
             TEString name;
             if (auto *tag = em.GetComponent<TagComponent>(draggedId))
                 name = tag->Tag;
-            reparentEntries.Add(EditorUndoActions::MakeReparentEntity(scene, draggedId, oldParent, targetEntityId, name));
+            reparentEntries.Add(
+                EditorUndoActions::MakeReparentEntity(scene, draggedId, oldParent, targetEntityId, name));
         }
         if (reparentEntries.Num() == 1)
             EditorWorld::GetUndoHistory().PushAndExecute(TEMove(reparentEntries[0]));

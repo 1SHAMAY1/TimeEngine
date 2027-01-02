@@ -38,7 +38,7 @@ JumpForce: 10.00
 ColliderSize: 1.00 1.00
 PlayerTag: Player
 AnimStateMachinePath: 
-DefaultControllerPath: E:\TimeEngine\Resources\Templates\SampleShowcase/Assets\NewPlayerController.teasset
+DefaultControllerPath: NewPlayerController.teasset
 ---EndMetadata---
 ---BeginECS---
 ECSNode: 1|0|Root|1

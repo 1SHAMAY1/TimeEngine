@@ -272,8 +272,7 @@ void VCSToolbarOverlay::DrawVCSModal()
                 TimeGUI::EndCombo();
             }
 
-            TimeGUI::Text("| Branch: " +
-                          (status.CurrentBranch.IsEmpty() ? TEString("none") : status.CurrentBranch));
+            TimeGUI::Text("| Branch: " + (status.CurrentBranch.IsEmpty() ? TEString("none") : status.CurrentBranch));
 
             if (isLocalVCS && IsGitInstalledCached())
             {
@@ -535,9 +534,8 @@ void VCSToolbarOverlay::DrawVCSModal()
                         commitCfg.Height = UIDimension::Px(30.0f);
                         commitCfg.Primary = canCommit;
                         commitCfg.Disabled = !canCommit;
-                        commitCfg.Tooltip = canCommit
-                                                ? TEString("Commit staged changes")
-                                                : TEString("Stage at least one file and enter a commit message");
+                        commitCfg.Tooltip = canCommit ? TEString("Commit staged changes")
+                                                      : TEString("Stage at least one file and enter a commit message");
                         if (TimeGUI::Button("Commit", commitCfg) && canCommit)
                         {
                             const TEString msg = s_CommitMessage;
@@ -751,8 +749,8 @@ void VCSToolbarOverlay::DrawVCSModal()
             if (ScopedRow diffHeader{8.0f})
             {
                 TimeGUI::Text("File:");
-                const TEString preview = s_SelectedDiffFile.IsEmpty() ? TEString("[Select a changed file]")
-                                                                      : s_SelectedDiffFile;
+                const TEString preview =
+                    s_SelectedDiffFile.IsEmpty() ? TEString("[Select a changed file]") : s_SelectedDiffFile;
                 if (TimeGUI::BeginCombo("##VCSDiffFileCombo", preview, UIDimension::Px(460.0f)))
                 {
                     if (ScopedPanel comboScroll{"##VCSDiffComboScroll", TEVector2(440.0f, 220.0f), false})
@@ -816,8 +814,8 @@ void VCSToolbarOverlay::DrawVCSModal()
                             {
                                 const TEString &rel = tracked[i];
                                 const size_t cnt = localHist.GetFileHistory(rel).Num();
-                                const TEString lbl = rel + " (" + TEString::FromUInt64(cnt) + ")##LHTrack_" +
-                                                     TEString::FromUInt64(i);
+                                const TEString lbl =
+                                    rel + " (" + TEString::FromUInt64(cnt) + ")##LHTrack_" + TEString::FromUInt64(i);
                                 if (TimeGUI::Selectable(lbl, s_SelectedDiffFile == rel))
                                 {
                                     s_SelectedDiffFile = rel;
@@ -837,8 +835,8 @@ void VCSToolbarOverlay::DrawVCSModal()
                                 if (relPath.IsEmpty())
                                     continue;
                                 const size_t cnt = localHist.GetFileHistory(relPath).Num();
-                                const TEString lbl = (cnt > 0) ? (relPath + " (" + TEString::FromUInt64(cnt) + ")")
-                                                               : relPath;
+                                const TEString lbl =
+                                    (cnt > 0) ? (relPath + " (" + TEString::FromUInt64(cnt) + ")") : relPath;
                                 if (TimeGUI::Selectable(lbl, s_SelectedDiffFile == relPath))
                                 {
                                     s_SelectedDiffFile = relPath;
@@ -936,11 +934,10 @@ void VCSToolbarOverlay::DrawVCSModal()
                             {
                                 if (localHist.RestoreSnapshot(entry))
                                 {
-                                    mgr.SetOperationMessage("Restored " + entry.FileRelativePath + " from " +
-                                                                LocalHistoryManager::FormatTimestampReadable(
-                                                                    entry.Timestamp) +
-                                                                ".",
-                                                            false);
+                                    mgr.SetOperationMessage(
+                                        "Restored " + entry.FileRelativePath + " from " +
+                                            LocalHistoryManager::FormatTimestampReadable(entry.Timestamp) + ".",
+                                        false);
                                     MaybeReloadActiveScene(entry.FileRelativePath);
                                     mgr.RefreshStatus();
                                 }

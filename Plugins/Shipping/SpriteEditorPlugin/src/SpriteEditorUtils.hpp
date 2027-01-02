@@ -54,17 +54,14 @@ public:
     static SpriteNineSliceMargins ComputeDefaultNineSlice(int32 width, int32 height, int32 borderPx = 8);
 
     // ===== Pixel Post-Processing Helpers =====
-    static void ApplyOutline(TEArray<TEVector4> &buffer, int32 width, int32 height,
-                             const TEVector4 &outlineColor, bool eightWay = false);
-    static void ApplySelectiveOutline(TEArray<TEVector4> &buffer, int32 width, int32 height,
-                                      const TEVector4 &darkColor, float32 tintStrength = 0.65f,
-                                      bool eightWay = false);
-    static void ApplyRimLight(TEArray<TEVector4> &buffer, int32 width, int32 height,
-                              float32 lightX, float32 lightY, const TEVector4 &highlightColor,
-                              float32 strength = 0.55f);
-    static void ApplyInnerShadow(TEArray<TEVector4> &buffer, int32 width, int32 height,
-                                 float32 lightX, float32 lightY, const TEVector4 &shadowColor,
-                                 float32 strength = 0.45f);
+    static void ApplyOutline(TEArray<TEVector4> &buffer, int32 width, int32 height, const TEVector4 &outlineColor,
+                             bool eightWay = false);
+    static void ApplySelectiveOutline(TEArray<TEVector4> &buffer, int32 width, int32 height, const TEVector4 &darkColor,
+                                      float32 tintStrength = 0.65f, bool eightWay = false);
+    static void ApplyRimLight(TEArray<TEVector4> &buffer, int32 width, int32 height, float32 lightX, float32 lightY,
+                              const TEVector4 &highlightColor, float32 strength = 0.55f);
+    static void ApplyInnerShadow(TEArray<TEVector4> &buffer, int32 width, int32 height, float32 lightX, float32 lightY,
+                                 const TEVector4 &shadowColor, float32 strength = 0.45f);
 
     // ===== Reflected TScript Function Library (Canvas, Frame, Draw, PostFX, Math) =====
     TE_FUNCTION()
@@ -142,13 +139,12 @@ public:
                                    float32 strength = 0.45f);
 
     TE_FUNCTION()
-    static void draw_shaded_rect(int32 x, int32 y, int32 w, int32 h, const TEVector4 &baseColor,
-                                 float32 lightX = -0.6f, float32 lightY = -0.75f, bool innerSeam = true);
+    static void draw_shaded_rect(int32 x, int32 y, int32 w, int32 h, const TEVector4 &baseColor, float32 lightX = -0.6f,
+                                 float32 lightY = -0.75f, bool innerSeam = true);
 
     TE_FUNCTION()
-    static void draw_shaded_rounded_rect(int32 x, int32 y, int32 w, int32 h, float32 radius,
-                                         const TEVector4 &baseColor, float32 lightX = -0.6f, float32 lightY = -0.75f,
-                                         bool innerSeam = true);
+    static void draw_shaded_rounded_rect(int32 x, int32 y, int32 w, int32 h, float32 radius, const TEVector4 &baseColor,
+                                         float32 lightX = -0.6f, float32 lightY = -0.75f, bool innerSeam = true);
 
     TE_FUNCTION()
     static void draw_shaded_ellipse(float32 cx, float32 cy, float32 rx, float32 ry, const TEVector4 &baseColor,
@@ -164,8 +160,8 @@ public:
                               const TEVector4 &color, bool filled = true);
 
     TE_FUNCTION()
-    static void draw_shaded_quad(float32 x0, float32 y0, float32 x1, float32 y1, float32 x2, float32 y2,
-                                 float32 x3, float32 y3, const TEVector4 &baseColor, float32 lightX = -0.6f,
+    static void draw_shaded_quad(float32 x0, float32 y0, float32 x1, float32 y1, float32 x2, float32 y2, float32 x3,
+                                 float32 y3, const TEVector4 &baseColor, float32 lightX = -0.6f,
                                  float32 lightY = -0.75f, bool innerSeam = true);
 
     TE_FUNCTION()

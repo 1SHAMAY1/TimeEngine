@@ -13,6 +13,9 @@
 #include "Threading/Threading.hpp"
 #include "Events/ApplicationEvent.h"
 #include "ShortcutManager.hpp"
+#include "AnimationSubsystem.hpp"
+#include "ECS/SystemScheduler.hpp"
+#include "TScriptInterpreter.hpp"
 #include "Layers/ProfilingLayer.hpp"
 #include "Layers/RuntimeLayer.hpp"
 #include "Layers/TimeGUILayer.hpp"
@@ -210,6 +213,7 @@ Application::Application() : m_Running(true)
     TaskSystem::InitWidgetThread();
     TaskSystem::InitRenderThread(m_Window->GetNativeWindow());
     TaskSystem::InitAudioThread();
+    TaskSystem::InitPhysicsThread();
     if (m_Window)
         m_Window->SetVSyncMode(GeneralEngineSettings::Get().GetVSyncMode());
 
@@ -367,7 +371,8 @@ void Application::Run()
             }
         }
 
-        // Safe point for deferred screen mutations: neither WidgetThread nor RenderThread is iterating AppWorld screens.
+        // Safe point for deferred screen mutations: neither WidgetThread nor RenderThread is iterating AppWorld
+        // screens.
         const bool screensMutated = AppWorld::Get().FlushPendingMutations();
 #ifdef TE_EDITOR
         if (screensMutated)
@@ -427,9 +432,8 @@ void Application::Run()
         const bool needCaptureUiSync =
             m_IsHeadlessCapture && !m_CaptureUIPath.IsEmpty() && (m_CaptureUIFrameCount + 1u >= m_CaptureUIFrames);
         const bool needQuitSync = (m_QuitAfterFrames > 0u) && (m_TotalFramesRendered + 1u >= m_QuitAfterFrames);
-        const bool needSyncRender =
-            !m_PendingScreenshotPath.IsEmpty() || needCaptureUiSync || !m_RecordOutputPath.IsEmpty() ||
-            m_RecordStopRequested || needQuitSync;
+        const bool needSyncRender = !m_PendingScreenshotPath.IsEmpty() || needCaptureUiSync ||
+                                    !m_RecordOutputPath.IsEmpty() || m_RecordStopRequested || needQuitSync;
         uint32_t winW = m_Window ? m_Window->GetWidth() : 1280;
         uint32_t winH = m_Window ? m_Window->GetHeight() : 720;
 
@@ -491,229 +495,231 @@ void Application::Run()
                         TimeGUI::RenderSecondaryViewports();
                     }
 #endif
-                if (!m_PendingScreenshotPath.IsEmpty())
-                {
-                    if (m_PendingScreenshotViewportOnly)
+                    if (!m_PendingScreenshotPath.IsEmpty())
                     {
-                        TEArray<uint8_t> vpPixels;
-                        uint32_t vpW = 0u;
-                        uint32_t vpH = 0u;
-                        if (m_ViewportReadbackFn && m_ViewportReadbackFn(vpPixels, vpW, vpH) && vpW > 0u && vpH > 0u)
+                        if (m_PendingScreenshotViewportOnly)
                         {
-                            if (AssetManager::ExportImagePNG(m_PendingScreenshotPath, static_cast<int>(vpW),
-                                                             static_cast<int>(vpH), 4, vpPixels.Data()))
-                                TE_CORE_INFO("Viewport screenshot saved: {0} ({1}x{2})",
-                                             m_PendingScreenshotPath.c_str(), vpW, vpH);
+                            TEArray<uint8_t> vpPixels;
+                            uint32_t vpW = 0u;
+                            uint32_t vpH = 0u;
+                            if (m_ViewportReadbackFn && m_ViewportReadbackFn(vpPixels, vpW, vpH) && vpW > 0u &&
+                                vpH > 0u)
+                            {
+                                if (AssetManager::ExportImagePNG(m_PendingScreenshotPath, static_cast<int>(vpW),
+                                                                 static_cast<int>(vpH), 4, vpPixels.Data()))
+                                    TE_CORE_INFO("Viewport screenshot saved: {0} ({1}x{2})",
+                                                 m_PendingScreenshotPath.c_str(), vpW, vpH);
+                                else
+                                    TE_CORE_ERROR("Viewport screenshot failed to write: {0}",
+                                                  m_PendingScreenshotPath.c_str());
+                            }
                             else
-                                TE_CORE_ERROR("Viewport screenshot failed to write: {0}",
-                                              m_PendingScreenshotPath.c_str());
+                            {
+                                TE_CORE_WARN("Viewport screenshot skipped: no active scene viewport framebuffer.");
+                            }
                         }
                         else
                         {
-                            TE_CORE_WARN("Viewport screenshot skipped: no active scene viewport framebuffer.");
-                        }
-                    }
-                    else
-                    {
-                        int fbW = static_cast<int>(m_Window ? m_Window->GetWidth() : 0);
-                        int fbH = static_cast<int>(m_Window ? m_Window->GetHeight() : 0);
-                        if (fbW > 0 && fbH > 0)
-                        {
-                            TEArray<uint8_t> pixels;
-                            pixels.Resize(static_cast<size_t>(fbW) * static_cast<size_t>(fbH) * 4u);
-                            RenderCommand::ReadPixelsRGBA(0, 0, fbW, fbH, pixels.Data());
-                            for (size_t i = 3; i < pixels.Num(); i += 4)
-                                pixels[i] = 255u;
-
-                            bool useCropped = false;
-                            int exportW = fbW;
-                            int exportH = fbH;
-                            TEArray<uint8_t> cropped;
-                            if (m_PendingScreenshotCropW > 0 && m_PendingScreenshotCropH > 0)
+                            int fbW = static_cast<int>(m_Window ? m_Window->GetWidth() : 0);
+                            int fbH = static_cast<int>(m_Window ? m_Window->GetHeight() : 0);
+                            if (fbW > 0 && fbH > 0)
                             {
-                                const int cx = Clamp(m_PendingScreenshotCropX, 0, fbW - 1);
-                                const int cy = Clamp(m_PendingScreenshotCropY, 0, fbH - 1);
-                                const int cw = Clamp(m_PendingScreenshotCropW, 1, fbW - cx);
-                                const int ch = Clamp(m_PendingScreenshotCropH, 1, fbH - cy);
-                                if (cw > 0 && ch > 0 && (cx > 0 || cy > 0 || cw < fbW || ch < fbH))
+                                TEArray<uint8_t> pixels;
+                                pixels.Resize(static_cast<size_t>(fbW) * static_cast<size_t>(fbH) * 4u);
+                                RenderCommand::ReadPixelsRGBA(0, 0, fbW, fbH, pixels.Data());
+                                for (size_t i = 3; i < pixels.Num(); i += 4)
+                                    pixels[i] = 255u;
+
+                                bool useCropped = false;
+                                int exportW = fbW;
+                                int exportH = fbH;
+                                TEArray<uint8_t> cropped;
+                                if (m_PendingScreenshotCropW > 0 && m_PendingScreenshotCropH > 0)
                                 {
-                                    cropped.Resize(static_cast<size_t>(cw) * static_cast<size_t>(ch) * 4u);
-                                    const size_t rowBytes = static_cast<size_t>(cw) * 4u;
-                                    for (int row = 0; row < ch; ++row)
+                                    const int cx = Clamp(m_PendingScreenshotCropX, 0, fbW - 1);
+                                    const int cy = Clamp(m_PendingScreenshotCropY, 0, fbH - 1);
+                                    const int cw = Clamp(m_PendingScreenshotCropW, 1, fbW - cx);
+                                    const int ch = Clamp(m_PendingScreenshotCropH, 1, fbH - cy);
+                                    if (cw > 0 && ch > 0 && (cx > 0 || cy > 0 || cw < fbW || ch < fbH))
                                     {
-                                        const size_t srcOff =
-                                            (static_cast<size_t>(cy + row) * static_cast<size_t>(fbW) +
-                                             static_cast<size_t>(cx)) *
-                                            4u;
-                                        const size_t dstOff = static_cast<size_t>(row) * rowBytes;
-                                        memcpy(cropped.Data() + dstOff, pixels.Data() + srcOff, rowBytes);
+                                        cropped.Resize(static_cast<size_t>(cw) * static_cast<size_t>(ch) * 4u);
+                                        const size_t rowBytes = static_cast<size_t>(cw) * 4u;
+                                        for (int row = 0; row < ch; ++row)
+                                        {
+                                            const size_t srcOff =
+                                                (static_cast<size_t>(cy + row) * static_cast<size_t>(fbW) +
+                                                 static_cast<size_t>(cx)) *
+                                                4u;
+                                            const size_t dstOff = static_cast<size_t>(row) * rowBytes;
+                                            memcpy(cropped.Data() + dstOff, pixels.Data() + srcOff, rowBytes);
+                                        }
+                                        useCropped = true;
+                                        exportW = cw;
+                                        exportH = ch;
                                     }
-                                    useCropped = true;
-                                    exportW = cw;
-                                    exportH = ch;
                                 }
+
+                                if (AssetManager::ExportImagePNG(m_PendingScreenshotPath, exportW, exportH, 4,
+                                                                 useCropped ? cropped.Data() : pixels.Data()))
+                                    TE_CORE_INFO("Screenshot saved: {0} ({1}x{2})", m_PendingScreenshotPath.c_str(),
+                                                 exportW, exportH);
+                                else
+                                    TE_CORE_ERROR("Screenshot failed to write: {0}", m_PendingScreenshotPath.c_str());
                             }
-
-                            if (AssetManager::ExportImagePNG(m_PendingScreenshotPath, exportW, exportH, 4,
-                                                             useCropped ? cropped.Data() : pixels.Data()))
-                                TE_CORE_INFO("Screenshot saved: {0} ({1}x{2})", m_PendingScreenshotPath.c_str(),
-                                             exportW, exportH);
-                            else
-                                TE_CORE_ERROR("Screenshot failed to write: {0}", m_PendingScreenshotPath.c_str());
                         }
+                        m_PendingScreenshotPath.Clear();
+                        m_PendingScreenshotViewportOnly = false;
+                        m_PendingScreenshotCropX = 0;
+                        m_PendingScreenshotCropY = 0;
+                        m_PendingScreenshotCropW = 0;
+                        m_PendingScreenshotCropH = 0;
                     }
-                    m_PendingScreenshotPath.Clear();
-                    m_PendingScreenshotViewportOnly = false;
-                    m_PendingScreenshotCropX = 0;
-                    m_PendingScreenshotCropY = 0;
-                    m_PendingScreenshotCropW = 0;
-                    m_PendingScreenshotCropH = 0;
-                }
-                if (m_IsHeadlessCapture && !m_CaptureUIPath.IsEmpty() && ++m_CaptureUIFrameCount >= m_CaptureUIFrames)
-                {
-                    if (m_CaptureUIViewportOnly)
+                    if (m_IsHeadlessCapture && !m_CaptureUIPath.IsEmpty() &&
+                        ++m_CaptureUIFrameCount >= m_CaptureUIFrames)
                     {
-                        TEArray<uint8_t> vpPixels;
-                        uint32_t vpW = 0u;
-                        uint32_t vpH = 0u;
-                        if (m_ViewportReadbackFn && m_ViewportReadbackFn(vpPixels, vpW, vpH) && vpW > 0u && vpH > 0u)
+                        if (m_CaptureUIViewportOnly)
                         {
-                            if (AssetManager::ExportImagePNG(m_CaptureUIPath, static_cast<int>(vpW),
-                                                             static_cast<int>(vpH), 4, vpPixels.Data()))
-                                TE_CORE_INFO("Headless viewport capture saved: {0} ({1}x{2})", m_CaptureUIPath.c_str(),
-                                             vpW, vpH);
-                            else
-                                TE_CORE_ERROR("Headless viewport capture failed to write: {0}",
-                                              m_CaptureUIPath.c_str());
-                        }
-                    }
-                    else
-                    {
-                        int fbW = static_cast<int>(m_Window ? m_Window->GetWidth() : 0);
-                        int fbH = static_cast<int>(m_Window ? m_Window->GetHeight() : 0);
-                        if (fbW > 0 && fbH > 0)
-                        {
-                            TEArray<uint8_t> pixels;
-                            pixels.Resize(static_cast<size_t>(fbW) * static_cast<size_t>(fbH) * 4u);
-                            RenderCommand::ReadPixelsRGBA(0, 0, fbW, fbH, pixels.Data());
-                            for (size_t i = 3; i < pixels.Num(); i += 4)
-                                pixels[i] = 255u;
-                            if (AssetManager::ExportImagePNG(m_CaptureUIPath, fbW, fbH, 4, pixels.Data()))
-                                TE_CORE_INFO("Headless UI capture saved: {0} ({1}x{2})", m_CaptureUIPath.c_str(), fbW,
-                                             fbH);
-                            else
-                                TE_CORE_ERROR("Headless UI capture failed to write: {0}", m_CaptureUIPath.c_str());
-                        }
-                    }
-                    m_Running = false;
-                }
-                if (m_RecordStopRequested)
-                {
-                    if (m_VideoRecorder)
-                    {
-                        m_VideoRecorder->Stop();
-                        m_VideoRecorder.reset();
-                    }
-                    m_RecordStopRequested = false;
-                }
-                if (!m_RecordOutputPath.IsEmpty())
-                {
-                    uint32_t srcW = 0u;
-                    uint32_t srcH = 0u;
-                    bool gotPixels = false;
-                    if (m_RecordViewportOnly)
-                    {
-                        if (m_ViewportReadbackFn)
-                            gotPixels = m_ViewportReadbackFn(m_RecordPixels, srcW, srcH);
-                    }
-                    else
-                    {
-                        const int fbW = static_cast<int>(m_Window ? m_Window->GetWidth() : 0);
-                        const int fbH = static_cast<int>(m_Window ? m_Window->GetHeight() : 0);
-                        if (fbW > 0 && fbH > 0)
-                        {
-                            srcW = static_cast<uint32_t>(fbW);
-                            srcH = static_cast<uint32_t>(fbH);
-                            const size_t totalBytes = static_cast<size_t>(srcW) * static_cast<size_t>(srcH) * 4u;
-                            if (m_RecordPixels.Size() < totalBytes)
-                                m_RecordPixels.Resize(totalBytes);
-                            RenderCommand::ReadPixelsRGBA(0, 0, fbW, fbH, m_RecordPixels.Data());
-                            gotPixels = true;
-                        }
-                    }
-
-                    if (gotPixels && srcW >= 2u && srcH >= 2u)
-                    {
-                        EVideoBackend resolvedBackend = m_RecordBackend;
-                        if (resolvedBackend == EVideoBackend::Auto)
-                        {
-                            resolvedBackend = m_RecordOutputPath.EndsWith(".mp4", ESearchCase::IgnoreCase)
-                                                  ? EVideoBackend::OpenH264MP4
-                                                  : EVideoBackend::ImageSequence;
-                        }
-                        const uint32_t encW =
-                            (resolvedBackend == EVideoBackend::OpenH264MP4) ? (srcW & ~1u) : srcW;
-                        const uint32_t encH =
-                            (resolvedBackend == EVideoBackend::OpenH264MP4) ? (srcH & ~1u) : srcH;
-
-                        if (!m_VideoRecorder)
-                        {
-                            VideoRecordConfig recConfig;
-                            recConfig.OutputPath = m_RecordOutputPath;
-                            recConfig.Width = encW;
-                            recConfig.Height = encH;
-                            recConfig.TargetFps = m_RecordFps;
-                            recConfig.Backend = resolvedBackend;
-                            m_VideoRecorder = CreateScope<VideoRecorder>();
-                            m_VideoRecorder->Start(recConfig);
-                        }
-                        if (m_VideoRecorder && m_VideoRecorder->IsRecording())
-                        {
-                            const uint32_t targetW = m_VideoRecorder->GetConfig().Width;
-                            const uint32_t targetH = m_VideoRecorder->GetConfig().Height;
-                            const uint32_t srcStride = srcW * 4u;
-                            if (srcW >= targetW && srcH >= targetH)
+                            TEArray<uint8_t> vpPixels;
+                            uint32_t vpW = 0u;
+                            uint32_t vpH = 0u;
+                            if (m_ViewportReadbackFn && m_ViewportReadbackFn(vpPixels, vpW, vpH) && vpW > 0u &&
+                                vpH > 0u)
                             {
-                                m_VideoRecorder->SubmitFrame(m_RecordPixels.Data(), targetW, targetH, srcStride);
+                                if (AssetManager::ExportImagePNG(m_CaptureUIPath, static_cast<int>(vpW),
+                                                                 static_cast<int>(vpH), 4, vpPixels.Data()))
+                                    TE_CORE_INFO("Headless viewport capture saved: {0} ({1}x{2})",
+                                                 m_CaptureUIPath.c_str(), vpW, vpH);
+                                else
+                                    TE_CORE_ERROR("Headless viewport capture failed to write: {0}",
+                                                  m_CaptureUIPath.c_str());
                             }
-                            else
+                        }
+                        else
+                        {
+                            int fbW = static_cast<int>(m_Window ? m_Window->GetWidth() : 0);
+                            int fbH = static_cast<int>(m_Window ? m_Window->GetHeight() : 0);
+                            if (fbW > 0 && fbH > 0)
                             {
-                                const size_t dstStride = static_cast<size_t>(targetW) * 4u;
-                                const size_t dstBytes = dstStride * static_cast<size_t>(targetH);
-                                if (m_RecordFrameScratch.Size() != dstBytes)
-                                    m_RecordFrameScratch.Resize(dstBytes);
-                                memset(m_RecordFrameScratch.Data(), 0, dstBytes);
-                                const uint32_t copyW = Min(srcW, targetW);
-                                const uint32_t copyH = Min(srcH, targetH);
-                                const size_t copyRowBytes = static_cast<size_t>(copyW) * 4u;
-                                for (uint32_t y = 0; y < copyH; ++y)
+                                TEArray<uint8_t> pixels;
+                                pixels.Resize(static_cast<size_t>(fbW) * static_cast<size_t>(fbH) * 4u);
+                                RenderCommand::ReadPixelsRGBA(0, 0, fbW, fbH, pixels.Data());
+                                for (size_t i = 3; i < pixels.Num(); i += 4)
+                                    pixels[i] = 255u;
+                                if (AssetManager::ExportImagePNG(m_CaptureUIPath, fbW, fbH, 4, pixels.Data()))
+                                    TE_CORE_INFO("Headless UI capture saved: {0} ({1}x{2})", m_CaptureUIPath.c_str(),
+                                                 fbW, fbH);
+                                else
+                                    TE_CORE_ERROR("Headless UI capture failed to write: {0}", m_CaptureUIPath.c_str());
+                            }
+                        }
+                        m_Running = false;
+                    }
+                    if (m_RecordStopRequested)
+                    {
+                        if (m_VideoRecorder)
+                        {
+                            m_VideoRecorder->Stop();
+                            m_VideoRecorder.reset();
+                        }
+                        m_RecordStopRequested = false;
+                    }
+                    if (!m_RecordOutputPath.IsEmpty())
+                    {
+                        uint32_t srcW = 0u;
+                        uint32_t srcH = 0u;
+                        bool gotPixels = false;
+                        if (m_RecordViewportOnly)
+                        {
+                            if (m_ViewportReadbackFn)
+                                gotPixels = m_ViewportReadbackFn(m_RecordPixels, srcW, srcH);
+                        }
+                        else
+                        {
+                            const int fbW = static_cast<int>(m_Window ? m_Window->GetWidth() : 0);
+                            const int fbH = static_cast<int>(m_Window ? m_Window->GetHeight() : 0);
+                            if (fbW > 0 && fbH > 0)
+                            {
+                                srcW = static_cast<uint32_t>(fbW);
+                                srcH = static_cast<uint32_t>(fbH);
+                                const size_t totalBytes = static_cast<size_t>(srcW) * static_cast<size_t>(srcH) * 4u;
+                                if (m_RecordPixels.Size() < totalBytes)
+                                    m_RecordPixels.Resize(totalBytes);
+                                RenderCommand::ReadPixelsRGBA(0, 0, fbW, fbH, m_RecordPixels.Data());
+                                gotPixels = true;
+                            }
+                        }
+
+                        if (gotPixels && srcW >= 2u && srcH >= 2u)
+                        {
+                            EVideoBackend resolvedBackend = m_RecordBackend;
+                            if (resolvedBackend == EVideoBackend::Auto)
+                            {
+                                resolvedBackend = m_RecordOutputPath.EndsWith(".mp4", ESearchCase::IgnoreCase)
+                                                      ? EVideoBackend::OpenH264MP4
+                                                      : EVideoBackend::ImageSequence;
+                            }
+                            const uint32_t encW = (resolvedBackend == EVideoBackend::OpenH264MP4) ? (srcW & ~1u) : srcW;
+                            const uint32_t encH = (resolvedBackend == EVideoBackend::OpenH264MP4) ? (srcH & ~1u) : srcH;
+
+                            if (!m_VideoRecorder)
+                            {
+                                VideoRecordConfig recConfig;
+                                recConfig.OutputPath = m_RecordOutputPath;
+                                recConfig.Width = encW;
+                                recConfig.Height = encH;
+                                recConfig.TargetFps = m_RecordFps;
+                                recConfig.Backend = resolvedBackend;
+                                m_VideoRecorder = CreateScope<VideoRecorder>();
+                                m_VideoRecorder->Start(recConfig);
+                            }
+                            if (m_VideoRecorder && m_VideoRecorder->IsRecording())
+                            {
+                                const uint32_t targetW = m_VideoRecorder->GetConfig().Width;
+                                const uint32_t targetH = m_VideoRecorder->GetConfig().Height;
+                                const uint32_t srcStride = srcW * 4u;
+                                if (srcW >= targetW && srcH >= targetH)
                                 {
-                                    memcpy(m_RecordFrameScratch.Data() + static_cast<size_t>(y) * dstStride,
-                                           m_RecordPixels.Data() + static_cast<size_t>(y) * srcStride, copyRowBytes);
+                                    m_VideoRecorder->SubmitFrame(m_RecordPixels.Data(), targetW, targetH, srcStride);
                                 }
-                                m_VideoRecorder->SubmitFrame(m_RecordFrameScratch.Data(), targetW, targetH,
-                                                             static_cast<uint32_t>(dstStride));
+                                else
+                                {
+                                    const size_t dstStride = static_cast<size_t>(targetW) * 4u;
+                                    const size_t dstBytes = dstStride * static_cast<size_t>(targetH);
+                                    if (m_RecordFrameScratch.Size() != dstBytes)
+                                        m_RecordFrameScratch.Resize(dstBytes);
+                                    memset(m_RecordFrameScratch.Data(), 0, dstBytes);
+                                    const uint32_t copyW = Min(srcW, targetW);
+                                    const uint32_t copyH = Min(srcH, targetH);
+                                    const size_t copyRowBytes = static_cast<size_t>(copyW) * 4u;
+                                    for (uint32_t y = 0; y < copyH; ++y)
+                                    {
+                                        memcpy(m_RecordFrameScratch.Data() + static_cast<size_t>(y) * dstStride,
+                                               m_RecordPixels.Data() + static_cast<size_t>(y) * srcStride,
+                                               copyRowBytes);
+                                    }
+                                    m_VideoRecorder->SubmitFrame(m_RecordFrameScratch.Data(), targetW, targetH,
+                                                                 static_cast<uint32_t>(dstStride));
+                                }
                             }
                         }
                     }
-                }
-                if (m_QuitAfterFrames > 0 && ++m_TotalFramesRendered >= m_QuitAfterFrames)
-                {
-                    m_Running = false;
-                }
-                RenderCommand::EndGpuProfileFrame();
-                // Record pure render submission work time excluding blocking VBlank Present() wait
-                const float renderWorkMs = (TETimePoint::Now() - renderStartTime).AsMillisecondsF();
-                Instrumentor::Get().RecordRenderTime(renderWorkMs);
-                if (profiler)
-                    profiler->RecordRenderTime(renderWorkMs);
-                // All GPU commands for Frame N (including RenderWorld + ForgeDrawList) are submitted;
-                // wake MainThread + WidgetThread so Frame N+1 UI builds in parallel with VBlank Present()!
-                TaskSystem::SignalRenderDrawDataConsumed();
-                {
-                    TE_PROFILE_CATEGORY("Render", "RenderCommand::Present");
-                    RenderCommand::Present();
-                }
+                    if (m_QuitAfterFrames > 0 && ++m_TotalFramesRendered >= m_QuitAfterFrames)
+                    {
+                        m_Running = false;
+                    }
+                    RenderCommand::EndGpuProfileFrame();
+                    // Record pure render submission work time excluding blocking VBlank Present() wait
+                    const float renderWorkMs = (TETimePoint::Now() - renderStartTime).AsMillisecondsF();
+                    Instrumentor::Get().RecordRenderTime(renderWorkMs);
+                    if (profiler)
+                        profiler->RecordRenderTime(renderWorkMs);
+                    // All GPU commands for Frame N (including RenderWorld + ForgeDrawList) are submitted;
+                    // wake MainThread + WidgetThread so Frame N+1 UI builds in parallel with VBlank Present()!
+                    TaskSystem::SignalRenderDrawDataConsumed();
+                    {
+                        TE_PROFILE_CATEGORY("Render", "RenderCommand::Present");
+                        RenderCommand::Present();
+                    }
                 }
             });
         if (needSyncRender)
@@ -730,8 +736,8 @@ void Application::Run()
         }
 
         // Canonical hybrid sleep + yield frame pacer:
-        //  1) Half-refresh cadence for backends without native hardware SyncInterval=2 (derived dynamically from live monitor Hz).
-        //  2) Explicit user MaxFrameRate cap when VSync is Off and UnlimitedFrameRate is disabled.
+        //  1) Half-refresh cadence for backends without native hardware SyncInterval=2 (derived dynamically from live
+        //  monitor Hz). 2) Explicit user MaxFrameRate cap when VSync is Off and UnlimitedFrameRate is disabled.
         const GeneralEngineSettings &fpsSettings = GeneralEngineSettings::Get();
         const EVSyncMode vsyncMode = fpsSettings.GetVSyncMode();
         const float maxFps = fpsSettings.GetMaxFrameRate();
@@ -775,6 +781,7 @@ void Application::Run()
     TaskSystem::ShutdownWidgetThread();
     TaskSystem::ShutdownRenderThread();
     TaskSystem::ShutdownAudioThread();
+    TaskSystem::ShutdownPhysicsThread();
     TaskSystem::ShutdownAllPools();
 
     // Flush & finalize active video recording deterministically before tearing down engine subsystems
@@ -816,6 +823,9 @@ void Application::Run()
     TERenderTargetPool::Get().Clear();
     MaterialLibrary::Clear();
     ShaderLibrary::ClearCache();
+    AnimationSubsystem::Get().Shutdown();
+    SystemScheduler::ShutdownPools();
+    TScriptInterpreter::ShutdownParallelPool();
     PluginManager::Shutdown();
     TEReflectionRegistry::Get().Clear();
     AudioEngine::Shutdown();

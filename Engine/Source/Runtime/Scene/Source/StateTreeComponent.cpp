@@ -19,10 +19,7 @@ void StateTreeComponent::OnAttach(EntityManager *em, EntityID ownerID)
     }
 }
 
-void StateTreeComponent::SetStateTree(TERef<StateTreeGraph> graph)
-{
-    m_Evaluator.Initialize(graph, Entity());
-}
+void StateTreeComponent::SetStateTree(TERef<StateTreeGraph> graph) { m_Evaluator.Initialize(graph, Entity()); }
 
 void StateTreeComponent::Tick(float deltaTime, EntityManager *em, EntityID ownerID)
 {

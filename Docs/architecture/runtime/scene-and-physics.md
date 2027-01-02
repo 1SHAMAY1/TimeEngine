@@ -24,6 +24,13 @@
 
 All 40 Scene component headers live under `Engine/Source/Runtime/Scene/Include/` (documented in [Component Reference](/reference/components/)).
 
+### Runtime Tick Ownership
+
+- `Scene::OnUpdateRuntime()` executes the `Logic` phase through `SystemScheduler` rather than calling `ComponentRegistry::TickComponents(..., false)`, preventing system-owned components (`AnimatedSprite`, `AudioListener`, `AudioSource2D`, `PlayerCamera`, `VisibilityNotifier`, `CharacterBody2D`, `RigidBody2D`, `StateTree`, `CanvasLayer`) from ticking twice per frame and preserving `StateTreeSystem`'s 10 Hz rate limit.
+- `GameplayLogicSystem` ticks `PlayerCameraComponent`, `VisibilityNotifierComponent`, `ParallaxComponent`, and `TilemapComponent` (passing `&manager, id` so dirty tilemap colliders rebuild on the main thread).
+- `ComponentRegistry::RegisterComponent()` prefers `Tick(dt, em, id)` over `Tick(em, id, dt)` and `Tick(dt)` so direct `TickComponents()` callers preserve entity context.
+- `Scene::OnUpdateEditor()` still calls `ComponentRegistry::TickComponents(..., true)` for editor preview ticks (`bPreviewInEditor`).
+
 ### Sub-Scene Isolation
 
 Entities instantiated by `SubSceneComponent` set `TransformComponent::bIsSubSceneInstance = true`. `SceneSerializer` skips entities carrying this flag when saving the parent scene so nested scenes stay single-sourced and clean in version control.

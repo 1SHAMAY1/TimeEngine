@@ -5,10 +5,7 @@
 #include "Video/Source/Backends/OpenH264MP4Backend.hpp"
 #include "Log.h"
 
-VideoRecorder::~VideoRecorder()
-{
-    Stop();
-}
+VideoRecorder::~VideoRecorder() { Stop(); }
 
 TEScope<IVideoRecorderBackend> VideoRecorder::CreateBackend(EVideoBackend backend)
 {
@@ -125,8 +122,8 @@ bool VideoRecorder::FlushOneFrame()
         return false;
     }
 
-    const bool ok = m_Backend->WriteFrame(slot->Pixels.Data(), slot->Width, slot->Height, slot->StrideBytes,
-                                          slot->TimestampNs);
+    const bool ok =
+        m_Backend->WriteFrame(slot->Pixels.Data(), slot->Width, slot->Height, slot->StrideBytes, slot->TimestampNs);
     m_RingBuffer.ReleaseReadSlot();
 
     if (ok)
@@ -162,7 +159,4 @@ void VideoRecorder::Stop()
                  m_Stats.FramesWritten, m_Stats.DroppedFrames);
 }
 
-const char *VideoRecorder::GetActiveBackendName() const
-{
-    return m_Backend ? m_Backend->GetBackendName() : "None";
-}
+const char *VideoRecorder::GetActiveBackendName() const { return m_Backend ? m_Backend->GetBackendName() : "None"; }

@@ -74,6 +74,8 @@ goto :parse_args
 :args_done
 set "CMAKE_CONFIG=Debug"
 if /i not "%BUILD_CONFIG%"=="Debug" set "CMAKE_CONFIG=Release"
+set "EXPECTED_STAMP=api=%GRAPHICS_API%"
+set "EXPECTED_CMAKE_STAMP=mingw-%CMAKE_CONFIG%"
 
 title Rebuilding TimeEngine (MinGW %BUILD_CONFIG%)
 echo [=== Rebuilding TimeEngine: Full Clean + CMake + Premake + Rebuild (MinGW %BUILD_CONFIG%) ===]
@@ -184,6 +186,7 @@ if !errorlevel! neq 0 (
     if not defined CI pause
     exit /b 1
 )
+> "%ROOT_DIR%\ThirdParty\Customizable_Logger\build\.cmake_config.stamp" echo %EXPECTED_CMAKE_STAMP%
 cd /d "%ROOT_DIR%"
 
 :: ========== GLFW ==========
@@ -205,6 +208,7 @@ if !errorlevel! neq 0 (
     if not defined CI pause
     exit /b 1
 )
+> "%ROOT_DIR%\ThirdParty\GLFW\build\.cmake_config.stamp" echo %EXPECTED_CMAKE_STAMP%
 cd /d "%ROOT_DIR%"
 
 :: ========== Premake ==========
@@ -219,6 +223,7 @@ if !errorlevel! neq 0 (
 )
 
 if not exist "%MAKEFILE_DIR%" mkdir "%MAKEFILE_DIR%"
+> "%STAMP_FILE%" echo !EXPECTED_STAMP!
 
 :: ========== Full Rule Check ==========
 if exist "ThirdParty\Premake\Windows\premake5.exe" (
@@ -229,33 +234,20 @@ if exist "ThirdParty\Premake\Windows\premake5.exe" (
         if not defined CI pause
         exit /b 1
     )
+    set "TE_RULES_CHECKED=1"
 )
 
-:: ========== Full Clean + Rebuild (TEHT + MinGW Make) ==========
+:: ========== Full Clean + Rebuild (MinGW Make; TEHT runs in Engine prebuild) ==========
 echo [INFO] Cleaning Makefiles target (%BUILD_CONFIG%)...
 "!MAKE_EXE!" -C "%MAKEFILE_DIR%" SHELL=cmd.exe config=%MAKE_CONFIG% clean
 
-echo [INFO] Building TEHT reflection generator first...
-"!MAKE_EXE!" -C "%MAKEFILE_DIR%" SHELL=cmd.exe config=%MAKE_CONFIG% TEHT -j%NUMBER_OF_PROCESSORS%
-if !errorlevel! neq 0 (
-    echo [ERROR] TEHT build failed!
-    if not defined CI pause
-    exit /b 1
-)
-
-set "TEHT_EXE=%ROOT_DIR%\Artifacts\Bin\%BUILD_CONFIG%-windows-x86_64-gmake2\TEHT\TEHT.exe"
-if exist "%TEHT_EXE%" (
-    echo [INFO] Generating reflection files via TEHT...
-    "%TEHT_EXE%" --root "%ROOT_DIR%" --module Engine --include-root "%ROOT_DIR%\Engine\Source" --scan "%ROOT_DIR%\Engine\Source\Runtime" --scan "%ROOT_DIR%\Engine\Source\Framework" --out-dir "%ROOT_DIR%\Artifacts\Generated\Reflection" --cache "%ROOT_DIR%\Artifacts\Intermediate\TEHT\Engine.teht_cache"
-    if !errorlevel! neq 0 (
-        echo [ERROR] TEHT reflection generation failed!
-        if not defined CI pause
-        exit /b 1
-    )
-)
+set /a BUILD_JOBS=%NUMBER_OF_PROCESSORS% / 2
+if !BUILD_JOBS! lss 1 set BUILD_JOBS=1
+if !BUILD_JOBS! gtr 4 set BUILD_JOBS=4
+echo [INFO] Using !BUILD_JOBS! parallel build job(s) (thermal-safe cap).
 
 echo [INFO] Running full !MAKE_EXE! (%BUILD_CONFIG%)...
-"!MAKE_EXE!" -C "%MAKEFILE_DIR%" SHELL=cmd.exe config=%MAKE_CONFIG% -j%NUMBER_OF_PROCESSORS%
+"!MAKE_EXE!" -C "%MAKEFILE_DIR%" SHELL=cmd.exe config=%MAKE_CONFIG% -j!BUILD_JOBS!
 if !errorlevel! neq 0 (
     echo [ERROR] Rebuild failed!
     if not defined CI pause

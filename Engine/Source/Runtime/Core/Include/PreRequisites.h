@@ -70,7 +70,7 @@
 // === [Generated Body — keep standalone TEString + TEHT reflector access] ===
 #define GENERATED_BODY(Class)                                                                                          \
     using SelfType = Class;                                                                                            \
-    inline static const TEString StaticClassName = #Class;                                                             \
+    inline static const TEStringView StaticClassName = #Class;                                                         \
     friend struct TEHT_##Class##_Reflector;
 
 // === [Single-Form TE_PROPERTY Marker Macro] ===

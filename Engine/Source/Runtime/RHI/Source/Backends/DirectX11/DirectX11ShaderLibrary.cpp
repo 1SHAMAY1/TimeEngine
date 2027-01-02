@@ -622,10 +622,7 @@ PS_INPUT VSMain(VS_INPUT input)
 )";
 }
 
-TEString DirectX11ShaderLibrary::GetHLSLInstanced2DPixelShader()
-{
-    return GetHLSLBatch2DPixelShader();
-}
+TEString DirectX11ShaderLibrary::GetHLSLInstanced2DPixelShader() { return GetHLSLBatch2DPixelShader(); }
 
 TEString DirectX11ShaderLibrary::GetHLSLInstancedCircle2DVertexShader()
 {

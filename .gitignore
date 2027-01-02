@@ -62,6 +62,7 @@ TimeEditor/TimeEditor.rc
 
 # UI Layouts & Editor Runtime Temp Files
 Config/
+**/Config/
 /Config/
 *.ini
 temp_viewport_capture.png

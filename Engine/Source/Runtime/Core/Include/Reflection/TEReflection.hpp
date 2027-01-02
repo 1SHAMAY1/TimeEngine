@@ -22,10 +22,7 @@ constexpr uint64_t TEHashId(const char *str)
     return hash;
 }
 
-inline uint64_t TEHashId(const TEString &str)
-{
-    return TEHashId(str.c_str());
-}
+inline uint64_t TEHashId(const TEString &str) { return TEHashId(str.c_str()); }
 
 class BitStreamWriter;
 class BitStreamReader;
@@ -101,8 +98,7 @@ struct TE_API TEFunctionRareMeta
     TEString Tooltip;
 };
 
-using TENetAuthorityHook =
-    TEFunction<bool(TEFunctionAuthorityGuard guard, void *instance, const TEString &funcName)>;
+using TENetAuthorityHook = TEFunction<bool(TEFunctionAuthorityGuard guard, void *instance, const TEString &funcName)>;
 
 enum class TETypeKind : uint8_t
 {
@@ -191,14 +187,15 @@ public:
           m_TypeName(other.m_TypeName), m_Offset(other.m_Offset), m_Size(other.m_Size), m_StaticPtr(other.m_StaticPtr),
           m_NameHash(other.m_NameHash), m_TypeNameHash(other.m_TypeNameHash), m_TypeId(other.m_TypeId),
           m_KeyTypeId(other.m_KeyTypeId), m_Container(other.m_Container), m_CoreBits(other.m_CoreBits),
-          m_NetUIBits(other.m_NetUIBits), m_ScalarTag(other.m_ScalarTag), m_Flags(other.m_Flags), m_RepSlot(other.m_RepSlot),
-          m_DefaultValue(other.m_DefaultValue), m_ToStringAtFn(other.m_ToStringAtFn),
+          m_NetUIBits(other.m_NetUIBits), m_ScalarTag(other.m_ScalarTag), m_Flags(other.m_Flags),
+          m_RepSlot(other.m_RepSlot), m_DefaultValue(other.m_DefaultValue), m_ToStringAtFn(other.m_ToStringAtFn),
           m_FromStringAtFn(other.m_FromStringAtFn), m_ToStringFn(other.m_ToStringFn),
           m_FromStringFn(other.m_FromStringFn), m_ToValueFn(other.m_ToValueFn), m_FromValueFn(other.m_FromValueFn),
           m_NetSerializeFn(other.m_NetSerializeFn), m_NetDeserializeFn(other.m_NetDeserializeFn),
           m_OnRepFn(other.m_OnRepFn)
 #if !defined(TE_SHIPPING)
-          , m_EditCondition(other.m_EditCondition), m_DrawFn(other.m_DrawFn)
+          ,
+          m_EditCondition(other.m_EditCondition), m_DrawFn(other.m_DrawFn)
 #endif
     {
         if (other.m_RareMeta)
@@ -253,8 +250,7 @@ public:
     // Fast path for TEHT-generated native properties: uses shared per-type raw codec pointers (zero std::function
     // instantiations or lambdas) and defers TypeId interning until RegisterType/RegisterStruct under one lock.
     static TEProperty MakeNative(const char *name, const char *typeName, size_t offset, size_t size,
-                                 TEPropToStringAtFn toStrAt, TEPropFromStringAtFn fromStrAt,
-                                 void *staticPtr = nullptr)
+                                 TEPropToStringAtFn toStrAt, TEPropFromStringAtFn fromStrAt, void *staticPtr = nullptr)
     {
         TEProperty prop;
         prop.m_Name = name;
@@ -308,7 +304,10 @@ public:
     uint32_t GetRepSlot() const { return m_RepSlot; }
 
     // Packed 1B Modifiers (Access + Static)
-    TEMemberModifiers GetModifiers() const { return TEMemberModifiers(static_cast<uint8_t>(m_CoreBits & kCoreAccessStaticMask)); }
+    TEMemberModifiers GetModifiers() const
+    {
+        return TEMemberModifiers(static_cast<uint8_t>(m_CoreBits & kCoreAccessStaticMask));
+    }
     void SetModifiers(TEMemberModifiers mods)
     {
         m_CoreBits = static_cast<uint8_t>((m_CoreBits & ~kCoreAccessStaticMask) | (mods.Bits & kCoreAccessStaticMask));
@@ -370,10 +369,14 @@ public:
             m_Flags |= (TEProp_Replicated | TEProp_OnRep);
     }
 
-    TEPropertyRepMethod GetRepMethod() const { return static_cast<TEPropertyRepMethod>(m_NetUIBits & kNetRepMethodMask); }
+    TEPropertyRepMethod GetRepMethod() const
+    {
+        return static_cast<TEPropertyRepMethod>(m_NetUIBits & kNetRepMethodMask);
+    }
     void SetRepMethod(TEPropertyRepMethod method)
     {
-        m_NetUIBits = static_cast<uint8_t>((m_NetUIBits & ~kNetRepMethodMask) | (static_cast<uint8_t>(method) & kNetRepMethodMask));
+        m_NetUIBits = static_cast<uint8_t>((m_NetUIBits & ~kNetRepMethodMask) |
+                                           (static_cast<uint8_t>(method) & kNetRepMethodMask));
         m_Flags &= ~(TEProp_OwnerOnly | TEProp_SkipOwner | TEProp_ServerOnly);
         if (method == TEPropertyRepMethod::RepOwnerOnly)
             m_Flags |= TEProp_OwnerOnly;
@@ -823,9 +826,8 @@ public:
     {
         if (m_ToStringAtFn)
         {
-            const void *fieldPtr = IsStatic() ? m_StaticPtr
-                                              : (instance ? static_cast<const uint8_t *>(instance) + m_Offset
-                                                          : nullptr);
+            const void *fieldPtr =
+                IsStatic() ? m_StaticPtr : (instance ? static_cast<const uint8_t *>(instance) + m_Offset : nullptr);
             return fieldPtr ? m_ToStringAtFn(fieldPtr) : TEString();
         }
         if (m_ToStringFn)
@@ -837,8 +839,8 @@ public:
     {
         if (m_FromStringAtFn)
         {
-            void *fieldPtr = IsStatic() ? m_StaticPtr
-                                        : (instance ? static_cast<uint8_t *>(instance) + m_Offset : nullptr);
+            void *fieldPtr =
+                IsStatic() ? m_StaticPtr : (instance ? static_cast<uint8_t *>(instance) + m_Offset : nullptr);
             return fieldPtr ? m_FromStringAtFn(fieldPtr, str) : false;
         }
         if (m_FromStringFn)
@@ -878,11 +880,11 @@ private:
         else if (m_Size == sizeof(uint32_t) && (h == TEHashId("uint") || h == TEHashId("UInt") ||
                                                 h == TEHashId("uint32") || h == TEHashId("uint32_t")))
             m_ScalarTag = TEPropScalarTag::UInt32;
-        else if (m_Size == sizeof(int64_t) && (h == TEHashId("int64") || h == TEHashId("Int64") ||
-                                               h == TEHashId("int64_t")))
+        else if (m_Size == sizeof(int64_t) &&
+                 (h == TEHashId("int64") || h == TEHashId("Int64") || h == TEHashId("int64_t")))
             m_ScalarTag = TEPropScalarTag::Int64;
-        else if (m_Size == sizeof(uint64_t) && (h == TEHashId("uint64") || h == TEHashId("UInt64") ||
-                                                h == TEHashId("uint64_t")))
+        else if (m_Size == sizeof(uint64_t) &&
+                 (h == TEHashId("uint64") || h == TEHashId("UInt64") || h == TEHashId("uint64_t")))
             m_ScalarTag = TEPropScalarTag::UInt64;
         else if (m_Size == sizeof(float) &&
                  (h == TEHashId("float") || h == TEHashId("Float") || h == TEHashId("float32")))
@@ -941,7 +943,8 @@ private:
             method = TEPropertyRepMethod::RepOwnerOnly;
         else if ((flags & TEProp_SkipOwner) != 0)
             method = TEPropertyRepMethod::SimulatedOnly;
-        m_NetUIBits = static_cast<uint8_t>((m_NetUIBits & ~kNetRepMethodMask) | (static_cast<uint8_t>(method) & kNetRepMethodMask));
+        m_NetUIBits = static_cast<uint8_t>((m_NetUIBits & ~kNetRepMethodMask) |
+                                           (static_cast<uint8_t>(method) & kNetRepMethodMask));
 
         if ((flags & TEProp_InitialOnly) != 0)
             m_NetUIBits |= kNetInitialOnlyBit;
@@ -1301,10 +1304,7 @@ struct TE_API TEFunctionDesc
     bool IsPure() const { return (ExecFlags & TEFuncExec_Pure) != 0 || HasFlag(TEFunc_Pure); }
     bool IsMultiOut() const { return (ExecFlags & TEFuncExec_MultiOut) != 0 || HasFlag(TEFunc_MultiOut); }
     bool IsAsync() const { return (ExecFlags & TEFuncExec_Async) != 0 || HasFlag(TEFunc_Async); }
-    bool IsCallInEditor() const
-    {
-        return (ExecFlags & TEFuncExec_CallInEditor) != 0 || HasFlag(TEFunc_CallInEditor);
-    }
+    bool IsCallInEditor() const { return (ExecFlags & TEFuncExec_CallInEditor) != 0 || HasFlag(TEFunc_CallInEditor); }
     bool IsServerOnly() const { return Net.IsServerOnly() || HasFlag(TEFunc_ServerOnly); }
     bool IsLocalOnly() const { return Net.IsLocalOnly() || HasFlag(TEFunc_LocalOnly); }
 
@@ -1329,9 +1329,9 @@ struct TE_API TEFunctionDesc
 
     void SyncFlagsFromSpec()
     {
-        Flags &= ~(TEFunc_Pure | TEFunc_MultiOut | TEFunc_Async | TEFunc_CallInEditor | TEFunc_NetServer |
-                   TEFunc_NetClient | TEFunc_NetMulticast | TEFunc_NetReliable | TEFunc_NetUnreliable |
-                   TEFunc_ServerOnly | TEFunc_LocalOnly);
+        Flags &=
+            ~(TEFunc_Pure | TEFunc_MultiOut | TEFunc_Async | TEFunc_CallInEditor | TEFunc_NetServer | TEFunc_NetClient |
+              TEFunc_NetMulticast | TEFunc_NetReliable | TEFunc_NetUnreliable | TEFunc_ServerOnly | TEFunc_LocalOnly);
         if ((ExecFlags & TEFuncExec_Pure) != 0)
             Flags |= TEFunc_Pure;
         if ((ExecFlags & TEFuncExec_MultiOut) != 0)
@@ -1927,7 +1927,7 @@ public:
     void SetRegistrationOwnerIsPlugin(bool isPlugin);
     bool IsRegistrationOwnerPlugin() const;
     void SetRegistrationOwner(const TEString &ownerName);
-    const TEString &GetRegistrationOwner() const;
+    TEString GetRegistrationOwner() const;
     void UnregisterByOwner(const TEString &ownerName);
     void ClearPluginRegistrations();
 

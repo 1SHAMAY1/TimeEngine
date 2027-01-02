@@ -110,4 +110,3 @@ private:
     // Position State
     TEVector2 m_CurrentCameraPosition = {0.0f, 0.0f};
 };
-

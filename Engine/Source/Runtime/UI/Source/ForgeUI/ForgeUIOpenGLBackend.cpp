@@ -69,8 +69,7 @@ public:
         return m_Backend ? m_Backend->CreateTexture(w, h, static_cast<const uint8_t *>(pixels), isRGBA) : 0;
     }
 
-    void UpdateTexture(uint64_t handle, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
-                       const void *pixels) override
+    void UpdateTexture(uint64_t handle, uint32_t x, uint32_t y, uint32_t w, uint32_t h, const void *pixels) override
     {
         if (m_Backend)
             m_Backend->UpdateTexture(handle, x, y, w, h, static_cast<const uint8_t *>(pixels));

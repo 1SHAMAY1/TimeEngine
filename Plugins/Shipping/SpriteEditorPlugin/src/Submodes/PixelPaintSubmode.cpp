@@ -226,8 +226,8 @@ static bool DrawSwatchButton(const TEString &id, const TEVector4 &col, const TEV
     bool clicked = TimeGUI::Button(id, size);
     TEVector4 r = TimeGUI::GetItemRect();
     TimeGUIDrawList dl = TimeGUI::GetDrawList();
-    dl.AddRectFilled(TEVector2(r.x + 1.0f, r.y + 1.0f), TEVector2(r.x + r.z - 1.0f, r.y + r.w - 1.0f),
-                     Vec4ToColor(col), 3.0f);
+    dl.AddRectFilled(TEVector2(r.x + 1.0f, r.y + 1.0f), TEVector2(r.x + r.z - 1.0f, r.y + r.w - 1.0f), Vec4ToColor(col),
+                     3.0f);
     return clicked;
 }
 

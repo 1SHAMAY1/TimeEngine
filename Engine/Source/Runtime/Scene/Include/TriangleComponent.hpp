@@ -65,8 +65,7 @@ public:
         return v;
     }
 
-    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                  const TERef<class Material> &material) const
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const
     {
         (void)material;
         if (!bIsVisible || !renderer)
@@ -79,4 +78,3 @@ public:
         renderer->DrawTriangle(TEVector2(w1.x, w1.y), TEVector2(w2.x, w2.y), TEVector2(w3.x, w3.y), BaseColor);
     }
 };
-

@@ -36,10 +36,7 @@ public:
         return true;
     }
 
-    bool SaveToFile(const TEString &path) const
-    {
-        return m_ScoreEngine.SaveToFile(path);
-    }
+    bool SaveToFile(const TEString &path) const { return m_ScoreEngine.SaveToFile(path); }
 
     TEString m_Name = "NewSoundScore";
 

@@ -705,7 +705,8 @@ bool VulkanContext::BeginFrame()
     const EVSyncMode desiredVSync = GeneralEngineSettings::Get().GetVSyncMode();
     if (desiredVSync != s_ActiveSwapChainVSyncMode)
     {
-        const bool presentModeChanged = (desiredVSync == EVSyncMode::Off) != (s_ActiveSwapChainVSyncMode == EVSyncMode::Off);
+        const bool presentModeChanged =
+            (desiredVSync == EVSyncMode::Off) != (s_ActiveSwapChainVSyncMode == EVSyncMode::Off);
         if (presentModeChanged && s_SwapChainExtent.width > 0u && s_SwapChainExtent.height > 0u)
             RecreateSwapChain(s_SwapChainExtent.width, s_SwapChainExtent.height);
         else
@@ -791,10 +792,7 @@ VkFramebuffer VulkanContext::GetSwapChainFramebuffer(uint32_t index)
     return VK_NULL_HANDLE;
 }
 
-float VulkanContext::GetRefreshIntervalMs()
-{
-    return IWindow::GetMonitorRefreshIntervalMs(s_WindowHandle);
-}
+float VulkanContext::GetRefreshIntervalMs() { return IWindow::GetMonitorRefreshIntervalMs(s_WindowHandle); }
 
 uint32_t VulkanContext::FindMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties)
 {

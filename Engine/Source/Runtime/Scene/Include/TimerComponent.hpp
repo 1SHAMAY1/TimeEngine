@@ -41,4 +41,3 @@ private:
 
     TEArray<TimerEntry> m_Timers;
 };
-

@@ -186,7 +186,7 @@ static bool LoadMaterialAssetFromDisk(const TEString &rawPath, TERef<Material> &
     outIsAnimated = (mat->GetEvalMode() == EMaterialEvalMode::Hybrid || mat->HasActiveScript() ||
                      mat->HasParam("ScanlineSpeed") || mat->HasParam("WaveSpeed"));
 
-    if (RendererAPI::GetAPI() != GraphicsAPI::None)
+    if (RendererAPI::GetAPI() != GraphicsAPI::None && RendererContext::GetNativeWindow() != nullptr)
     {
         const TEString albedoPath = mat->GetTexturePath("AlbedoMap");
         if (!albedoPath.IsEmpty())
@@ -290,7 +290,7 @@ bool UIMaterialRenderer::FlushPendingRenders()
         return false;
 
     const GraphicsAPI api = RendererAPI::GetAPI();
-    const bool hasGPU = (api != GraphicsAPI::None);
+    const bool hasGPU = (api != GraphicsAPI::None && RendererContext::GetNativeWindow() != nullptr);
     const bool flipY = (api == GraphicsAPI::OpenGL || api == GraphicsAPI::OpenGLES);
     bool anyUpdated = false;
     bool createdSharedResources = false;
@@ -353,6 +353,7 @@ bool UIMaterialRenderer::FlushPendingRenders()
                 dst.FallbackColor = fallbackColor;
                 dst.IsAnimated = isAnimated;
                 dst.FailedLoad = false;
+                dst.GPUUnavailable = (RendererContext::GetNativeWindow() == nullptr);
             }
             if (loadedNow)
                 anyUpdated = true;

@@ -426,9 +426,7 @@ static AssetTypeDescriptor MakeDataTableAssetDescriptor()
         return true;
     };
     desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
-    {
-        TEDataTable::CreateDefaultOnDisk(path);
-    };
+    { TEDataTable::CreateDefaultOnDisk(path); };
     return desc;
 }
 

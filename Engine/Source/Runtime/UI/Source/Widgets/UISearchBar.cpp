@@ -135,8 +135,7 @@ bool UISearchBar::FuzzyMatch(const TEString &pattern, const TEString &target, fl
     return false;
 }
 
-UISearchBar::UISearchBar(const TEString &placeholder, const TEString &id)
-    : m_ID(id), m_TextBox(placeholder, id + "_tb")
+UISearchBar::UISearchBar(const TEString &placeholder, const TEString &id) : m_ID(id), m_TextBox(placeholder, id + "_tb")
 {
     m_TextBox.OnTextChanged = [this](const TEString &query)
     {

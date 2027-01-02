@@ -9,14 +9,14 @@ namespace
 static bool IsCppKeyword(const TEString &name)
 {
     static const char *kKeywords[] = {
-        "alignas", "alignof", "and",       "asm",      "auto",      "bool",     "break",    "case",
-        "catch",   "char",    "class",     "const",    "constexpr", "continue", "default",  "delete",
-        "do",      "double",  "else",      "enum",     "explicit",  "export",   "extern",   "false",
-        "float",   "for",     "friend",    "goto",     "if",        "inline",   "int",      "long",
-        "mutable", "new",     "noexcept",  "not",      "nullptr",   "operator", "or",       "private",
-        "public",  "return",  "short",     "signed",   "sizeof",    "static",   "struct",   "switch",
-        "this",    "throw",   "true",      "try",      "typedef",   "typename", "union",    "unsigned",
-        "using",   "virtual", "void",      "volatile", "while",     "template", "protected","namespace"};
+        "alignas", "alignof", "and",      "asm",      "auto",      "bool",     "break",     "case",
+        "catch",   "char",    "class",    "const",    "constexpr", "continue", "default",   "delete",
+        "do",      "double",  "else",     "enum",     "explicit",  "export",   "extern",    "false",
+        "float",   "for",     "friend",   "goto",     "if",        "inline",   "int",       "long",
+        "mutable", "new",     "noexcept", "not",      "nullptr",   "operator", "or",        "private",
+        "public",  "return",  "short",    "signed",   "sizeof",    "static",   "struct",    "switch",
+        "this",    "throw",   "true",     "try",      "typedef",   "typename", "union",     "unsigned",
+        "using",   "virtual", "void",     "volatile", "while",     "template", "protected", "namespace"};
     for (const char *kw : kKeywords)
     {
         if (name == kw)
@@ -36,10 +36,7 @@ static TEString ApplyTokens(const TEString &tpl, const TEString &className, cons
     return out;
 }
 
-static bool NeedsSourceFile(ECppClassKind kind)
-{
-    return kind != ECppClassKind::Struct && kind != ECppClassKind::Enum;
-}
+static bool NeedsSourceFile(ECppClassKind kind) { return kind != ECppClassKind::Struct && kind != ECppClassKind::Enum; }
 
 static TEString ResolveTemplatesDir(const TEString &overrideDir)
 {
@@ -131,11 +128,11 @@ TEString CppClassScaffolder::GetDefaultParentClass(ECppClassKind kind)
     switch (kind)
     {
     case ECppClassKind::Component:
-        return "TComponent";
+        return "";
     case ECppClassKind::DataAsset:
         return "DataAsset";
     case ECppClassKind::ViewModel:
-        return "TEViewModel";
+        return "ViewModelAsset";
     case ECppClassKind::Plugin:
         return "IPlugin";
     case ECppClassKind::Struct:
@@ -209,8 +206,8 @@ bool CppClassScaffolder::Scaffold(const CppClassScaffoldRequest &request, CppCla
         return false;
     }
 
-    TEString headerBaseDir = request.PublicLayout ? (request.TargetRootDir / "Include")
-                                                  : (request.TargetRootDir / "Source");
+    TEString headerBaseDir =
+        request.PublicLayout ? (request.TargetRootDir / "Include") : (request.TargetRootDir / "Source");
     TEString sourceBaseDir = request.TargetRootDir / "Source";
     if (!request.SubFolder.IsEmpty())
     {
@@ -238,8 +235,8 @@ bool CppClassScaffolder::Scaffold(const CppClassScaffoldRequest &request, CppCla
     TEString includeHeader = request.SubFolder.IsEmpty() ? (request.ClassName + ".hpp")
                                                          : (request.SubFolder + "/" + request.ClassName + ".hpp");
 
-    TEString hppOut =
-        ApplyTokens(TEFileSystem::ReadAllText(hppTplPath), request.ClassName, parentClass, includeHeader, request.ModuleName);
+    TEString hppOut = ApplyTokens(TEFileSystem::ReadAllText(hppTplPath), request.ClassName, parentClass, includeHeader,
+                                  request.ModuleName);
     if (!TEFileSystem::WriteAllText(headerPath, hppOut))
     {
         outResult.ErrorMessage = "Failed to write header: " + headerPath;

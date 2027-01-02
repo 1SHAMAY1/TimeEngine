@@ -29,10 +29,8 @@ TEArray<TEString> SpriteTScriptHost::GetReflectedMethodNames()
 TEArray<SpriteTScriptTemplateEntry> SpriteTScriptHost::DiscoverTemplates()
 {
     TEArray<SpriteTScriptTemplateEntry> out;
-    const TEArray<TEString> relDirs = {
-        "Plugins/Shipping/SpriteEditorPlugin/Resources/TScriptSamples",
-        "Resources/Templates/SpriteTScript"
-    };
+    const TEArray<TEString> relDirs = {"Plugins/Shipping/SpriteEditorPlugin/Resources/TScriptSamples",
+                                       "Resources/Templates/SpriteTScript"};
 
     TEString prefix = "";
     for (int32 depth = 0; depth < 7; ++depth)
@@ -50,8 +48,8 @@ TEArray<SpriteTScriptTemplateEntry> SpriteTScriptHost::DiscoverTemplates()
                 TEString base = files[f].GetStem();
                 entry.Id = base;
                 entry.DisplayName = base;
-                entry.Category = base.StartsWith("Mannequin_") ? "Mannequin"
-                               : (base.StartsWith("Icon_") ? "Icons" : "General");
+                entry.Category =
+                    base.StartsWith("Mannequin_") ? "Mannequin" : (base.StartsWith("Icon_") ? "Icons" : "General");
                 out.Add(entry);
             }
         }
@@ -350,8 +348,16 @@ void SpriteTScriptHost::DrawLine(int32 x0, int32 y0, int32 x1, int32 y1, const T
         if (x0 == x1 && y0 == y1)
             break;
         int32 e2 = 2 * err;
-        if (e2 >= dy) { err += dy; x0 += sx; }
-        if (e2 <= dx) { err += dx; y0 += sy; }
+        if (e2 >= dy)
+        {
+            err += dy;
+            x0 += sx;
+        }
+        if (e2 <= dx)
+        {
+            err += dx;
+            y0 += sy;
+        }
     }
 }
 
@@ -388,10 +394,14 @@ void SpriteTScriptHost::DrawRoundedRect(int32 x, int32 y, int32 w, int32 h, floa
         {
             float dx = 0.0f;
             float dy = 0.0f;
-            if (px < x + r) dx = (x + r) - px;
-            else if (px > x + w - 1 - r) dx = px - (x + w - 1 - r);
-            if (py < y + r) dy = (y + r) - py;
-            else if (py > y + h - 1 - r) dy = py - (y + h - 1 - r);
+            if (px < x + r)
+                dx = (x + r) - px;
+            else if (px > x + w - 1 - r)
+                dx = px - (x + w - 1 - r);
+            if (py < y + r)
+                dy = (y + r) - py;
+            else if (py > y + h - 1 - r)
+                dy = py - (y + h - 1 - r);
             float d = Sqrt(dx * dx + dy * dy);
             if (d <= r)
             {
@@ -433,8 +443,8 @@ void SpriteTScriptHost::DrawNineSlice(int32 x, int32 y, int32 w, int32 h, int32 
     DrawRect(x + w - right, y, right, h, borderCol, true);
 }
 
-static TEVector4 QuantizeShadedColor(const TEArray<TEVector4> &ramp, float nx, float ny, float nz,
-                                     float lightX, float lightY, bool smoothShading = false)
+static TEVector4 QuantizeShadedColor(const TEArray<TEVector4> &ramp, float nx, float ny, float nz, float lightX,
+                                     float lightY, bool smoothShading = false)
 {
     float lx = lightX;
     float ly = lightY;
@@ -458,21 +468,23 @@ static TEVector4 QuantizeShadedColor(const TEArray<TEVector4> &ramp, float nx, f
         const float frac = t - TECast<float>(i0);
         const TEVector4 &a = ramp[TECast<size_t>(i0)];
         const TEVector4 &b = ramp[TECast<size_t>(i0 + 1)];
-        return TEVector4(a.x + (b.x - a.x) * frac,
-                         a.y + (b.y - a.y) * frac,
-                         a.z + (b.z - a.z) * frac,
+        return TEVector4(a.x + (b.x - a.x) * frac, a.y + (b.y - a.y) * frac, a.z + (b.z - a.z) * frac,
                          a.w + (b.w - a.w) * frac);
     }
 
-    if (ndotl > 0.80f) return ramp[4];
-    if (ndotl > 0.52f) return ramp[3];
-    if (ndotl > 0.24f) return ramp[2];
-    if (ndotl > 0.02f) return ramp[1];
+    if (ndotl > 0.80f)
+        return ramp[4];
+    if (ndotl > 0.52f)
+        return ramp[3];
+    if (ndotl > 0.24f)
+        return ramp[2];
+    if (ndotl > 0.02f)
+        return ramp[1];
     return ramp[0];
 }
 
-void SpriteTScriptHost::DrawShadedRect(int32 x, int32 y, int32 w, int32 h, const TEVector4 &baseCol,
-                                       float lightX, float lightY, bool innerSeam)
+void SpriteTScriptHost::DrawShadedRect(int32 x, int32 y, int32 w, int32 h, const TEVector4 &baseCol, float lightX,
+                                       float lightY, bool innerSeam)
 {
     if (w <= 0 || h <= 0)
         return;
@@ -525,10 +537,14 @@ void SpriteTScriptHost::DrawShadedRoundedRect(int32 x, int32 y, int32 w, int32 h
         {
             float dx = 0.0f;
             float dy = 0.0f;
-            if (px < x + r) dx = (x + r) - px;
-            else if (px > x + w - 1 - r) dx = px - (x + w - 1 - r);
-            if (py < y + r) dy = (y + r) - py;
-            else if (py > y + h - 1 - r) dy = py - (y + h - 1 - r);
+            if (px < x + r)
+                dx = (x + r) - px;
+            else if (px > x + w - 1 - r)
+                dx = px - (x + w - 1 - r);
+            if (py < y + r)
+                dy = (y + r) - py;
+            else if (py > y + h - 1 - r)
+                dy = py - (y + h - 1 - r);
             const float d = Sqrt(dx * dx + dy * dy);
             if (d > r)
                 continue;
@@ -632,8 +648,8 @@ static float EdgeFn2D(float ax, float ay, float bx, float by, float px, float py
     return (px - ax) * (by - ay) - (py - ay) * (bx - ax);
 }
 
-void SpriteTScriptHost::DrawTriangle(float x0, float y0, float x1, float y1, float x2, float y2,
-                                     const TEVector4 &col, bool filled)
+void SpriteTScriptHost::DrawTriangle(float x0, float y0, float x1, float y1, float x2, float y2, const TEVector4 &col,
+                                     bool filled)
 {
     if (!filled)
     {
@@ -668,9 +684,8 @@ void SpriteTScriptHost::DrawTriangle(float x0, float y0, float x1, float y1, flo
     }
 }
 
-void SpriteTScriptHost::DrawShadedQuad(float x0, float y0, float x1, float y1, float x2, float y2,
-                                       float x3, float y3, const TEVector4 &baseCol, float lightX, float lightY,
-                                       bool innerSeam)
+void SpriteTScriptHost::DrawShadedQuad(float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3,
+                                       const TEVector4 &baseCol, float lightX, float lightY, bool innerSeam)
 {
     const float minXf = Min(Min(x0, x1), Min(x2, x3));
     const float maxXf = Max(Max(x0, x1), Max(x2, x3));
@@ -692,15 +707,13 @@ void SpriteTScriptHost::DrawShadedQuad(float x0, float y0, float x1, float y1, f
 
     auto PointInQuad = [&](float fx, float fy) -> bool
     {
-        const bool inA = (Abs(areaA) > 0.0001f) &&
-                         (EdgeFn2D(x0, y0, x1, y1, fx, fy) * signA >= 0.0f) &&
+        const bool inA = (Abs(areaA) > 0.0001f) && (EdgeFn2D(x0, y0, x1, y1, fx, fy) * signA >= 0.0f) &&
                          (EdgeFn2D(x1, y1, x2, y2, fx, fy) * signA >= 0.0f) &&
                          (EdgeFn2D(x2, y2, x0, y0, fx, fy) * signA >= 0.0f);
-        if (inA) return true;
-        return (Abs(areaB) > 0.0001f) &&
-               (EdgeFn2D(x0, y0, x2, y2, fx, fy) * signB >= 0.0f) &&
-               (EdgeFn2D(x2, y2, x3, y3, fx, fy) * signB >= 0.0f) &&
-               (EdgeFn2D(x3, y3, x0, y0, fx, fy) * signB >= 0.0f);
+        if (inA)
+            return true;
+        return (Abs(areaB) > 0.0001f) && (EdgeFn2D(x0, y0, x2, y2, fx, fy) * signB >= 0.0f) &&
+               (EdgeFn2D(x2, y2, x3, y3, fx, fy) * signB >= 0.0f) && (EdgeFn2D(x3, y3, x0, y0, fx, fy) * signB >= 0.0f);
     };
 
     for (int32 py = minY; py <= maxY; ++py)
@@ -749,10 +762,14 @@ void SpriteTScriptHost::DrawBevelRect(int32 x, int32 y, int32 w, int32 h, float 
         {
             float dx = 0.0f;
             float dy = 0.0f;
-            if (px < x + r) dx = (x + r) - px;
-            else if (px > x + w - 1 - r) dx = px - (x + w - 1 - r);
-            if (py < y + r) dy = (y + r) - py;
-            else if (py > y + h - 1 - r) dy = py - (y + h - 1 - r);
+            if (px < x + r)
+                dx = (x + r) - px;
+            else if (px > x + w - 1 - r)
+                dx = px - (x + w - 1 - r);
+            if (py < y + r)
+                dy = (y + r) - py;
+            else if (py > y + h - 1 - r)
+                dy = py - (y + h - 1 - r);
             const float d = Sqrt(dx * dx + dy * dy);
             if (d > r)
                 continue;
@@ -788,7 +805,11 @@ void SpriteTScriptHost::FloodFill(int32 sx, int32 sy, const TEVector4 &fillCol)
         Abs(target.z - fillCol.z) < 0.005f && Abs(target.w - fillCol.w) < 0.005f)
         return;
 
-    struct GridPt { int32 X; int32 Y; };
+    struct GridPt
+    {
+        int32 X;
+        int32 Y;
+    };
     const size_t totalCells = TECast<size_t>(m_Width) * TECast<size_t>(m_Height);
     TEArray<uint8> visited;
     visited.Resize(totalCells, 0);
@@ -803,8 +824,8 @@ void SpriteTScriptHost::FloodFill(int32 sx, int32 sy, const TEVector4 &fillCol)
         stack.RemoveAt(stack.Num() - 1);
         ++processed;
         TEVector4 cur = GetPixel(pt.X, pt.Y);
-        if (Abs(cur.x - target.x) > 0.01f || Abs(cur.y - target.y) > 0.01f ||
-            Abs(cur.z - target.z) > 0.01f || Abs(cur.w - target.w) > 0.01f)
+        if (Abs(cur.x - target.x) > 0.01f || Abs(cur.y - target.y) > 0.01f || Abs(cur.z - target.z) > 0.01f ||
+            Abs(cur.w - target.w) > 0.01f)
             continue;
         SetPixel(pt.X, pt.Y, fillCol);
 
@@ -860,21 +881,37 @@ void SpriteTScriptHost::SyncHostFieldsFromVariables()
     for (size_t i = 0; i < m_Variables.Num(); ++i)
     {
         const auto &v = m_Variables[i];
-        if (v.Name == "width") m_Width = Clamp(TECast<int32>(v.Value.numberVal), 4, 1024);
-        else if (v.Name == "height") m_Height = Clamp(TECast<int32>(v.Value.numberVal), 4, 1024);
-        else if (v.Name == "total_frames") m_TotalFrames = Clamp(TECast<int32>(v.Value.numberVal), 1, 256);
-        else if (v.Name == "fps") m_FPS = Clamp(TECast<float>(v.Value.numberVal), 0.1f, 120.0f);
-        else if (v.Name == "seed") m_Seed = TECast<int32>(v.Value.numberVal);
-        else if (v.Name == "cols") m_Cols = Clamp(TECast<int32>(v.Value.numberVal), 1, 64);
-        else if (v.Name == "rows") m_Rows = Clamp(TECast<int32>(v.Value.numberVal), 1, 64);
-        else if (v.Name == "slice_left") m_NineSlice.Left = Max(0, TECast<int32>(v.Value.numberVal));
-        else if (v.Name == "slice_right") m_NineSlice.Right = Max(0, TECast<int32>(v.Value.numberVal));
-        else if (v.Name == "slice_top") m_NineSlice.Top = Max(0, TECast<int32>(v.Value.numberVal));
-        else if (v.Name == "slice_bottom") m_NineSlice.Bottom = Max(0, TECast<int32>(v.Value.numberVal));
-        else if (v.Name == "bg_color") m_BgColor = ToColor(v.Value, m_BgColor);
-        else if (v.Name == "outline_color") m_OutlineColor = ToColor(v.Value, m_OutlineColor);
-        else if (v.Name == "base_color") m_BaseColor = ToColor(v.Value, m_BaseColor);
-        else if (v.Name == "rim_strength") m_RimStrength = Clamp(TECast<float>(v.Value.numberVal), 0.0f, 1.0f);
-        else if (v.Name == "smooth_shading") m_SmoothShading = v.Value.boolVal;
+        if (v.Name == "width")
+            m_Width = Clamp(TECast<int32>(v.Value.numberVal), 4, 1024);
+        else if (v.Name == "height")
+            m_Height = Clamp(TECast<int32>(v.Value.numberVal), 4, 1024);
+        else if (v.Name == "total_frames")
+            m_TotalFrames = Clamp(TECast<int32>(v.Value.numberVal), 1, 256);
+        else if (v.Name == "fps")
+            m_FPS = Clamp(TECast<float>(v.Value.numberVal), 0.1f, 120.0f);
+        else if (v.Name == "seed")
+            m_Seed = TECast<int32>(v.Value.numberVal);
+        else if (v.Name == "cols")
+            m_Cols = Clamp(TECast<int32>(v.Value.numberVal), 1, 64);
+        else if (v.Name == "rows")
+            m_Rows = Clamp(TECast<int32>(v.Value.numberVal), 1, 64);
+        else if (v.Name == "slice_left")
+            m_NineSlice.Left = Max(0, TECast<int32>(v.Value.numberVal));
+        else if (v.Name == "slice_right")
+            m_NineSlice.Right = Max(0, TECast<int32>(v.Value.numberVal));
+        else if (v.Name == "slice_top")
+            m_NineSlice.Top = Max(0, TECast<int32>(v.Value.numberVal));
+        else if (v.Name == "slice_bottom")
+            m_NineSlice.Bottom = Max(0, TECast<int32>(v.Value.numberVal));
+        else if (v.Name == "bg_color")
+            m_BgColor = ToColor(v.Value, m_BgColor);
+        else if (v.Name == "outline_color")
+            m_OutlineColor = ToColor(v.Value, m_OutlineColor);
+        else if (v.Name == "base_color")
+            m_BaseColor = ToColor(v.Value, m_BaseColor);
+        else if (v.Name == "rim_strength")
+            m_RimStrength = Clamp(TECast<float>(v.Value.numberVal), 0.0f, 1.0f);
+        else if (v.Name == "smooth_shading")
+            m_SmoothShading = v.Value.boolVal;
     }
 }

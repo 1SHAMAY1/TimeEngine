@@ -29,12 +29,13 @@ TE_TEST_CASE(CLIRegistry, ParseFlagsAndPositionals)
     cli.Clear();
 
     cli.RegisterFlag({"count", "c", "Item count", "1", ECLIFlagType::Int, TECast<uint32>(ECLITargetApp::CLI)});
-    cli.RegisterFlag({"verbose", "v", "Verbose logging", "false", ECLIFlagType::Bool, TECast<uint32>(ECLITargetApp::CLI)});
-    cli.RegisterFlag({"var", "", "Key=value override", "", ECLIFlagType::StringList,
-                      TECast<uint32>(ECLITargetApp::CLI), true});
+    cli.RegisterFlag(
+        {"verbose", "v", "Verbose logging", "false", ECLIFlagType::Bool, TECast<uint32>(ECLITargetApp::CLI)});
+    cli.RegisterFlag(
+        {"var", "", "Key=value override", "", ECLIFlagType::StringList, TECast<uint32>(ECLITargetApp::CLI), true});
 
-    const char *argv[] = {"TimeEngineCLI.exe", "mycmd", "pos0", "--count", "42", "--name=hero",
-                          "-v", "--var", "fps=12", "--var=seed=99"};
+    const char *argv[] = {"TimeEngineCLI.exe", "mycmd", "pos0",  "--count", "42",
+                          "--name=hero",       "-v",    "--var", "fps=12",  "--var=seed=99"};
     CLIParsedArgs parsed = cli.Parse(10, const_cast<char **>(argv), true);
 
     TE_CHECK_EQ(parsed.CommandName, TEString("mycmd"));

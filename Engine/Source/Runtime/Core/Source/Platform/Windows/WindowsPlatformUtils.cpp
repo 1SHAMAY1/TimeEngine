@@ -192,6 +192,8 @@ TEString PlatformUtils::GetExecutablePath()
     return TEString();
 }
 
+TEString PlatformUtils::GetApplicationDirectory() { return GetExecutablePath().GetParentPath(); }
+
 TEString PlatformUtils::GetEngineRootDirectory()
 {
     static TEString s_EngineRoot = "";

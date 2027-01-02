@@ -105,10 +105,7 @@ struct ComponentTypeID
         return ComponentTypeRegistry::Get().Intern(stableName, nameHash);
     }
 
-    static ComponentID Intern(TEStringView stableName)
-    {
-        return ComponentTypeRegistry::Get().Intern(stableName);
-    }
+    static ComponentID Intern(TEStringView stableName) { return ComponentTypeRegistry::Get().Intern(stableName); }
 
     template <typename T> static constexpr TEStringView GetTypeName()
     {

@@ -192,10 +192,7 @@ struct TE_API UIRect
     float W = 0.0f;
     float H = 0.0f;
 
-    bool Contains(const TEVector2 &pt) const
-    {
-        return pt.x >= X && pt.y >= Y && pt.x <= (X + W) && pt.y <= (Y + H);
-    }
+    bool Contains(const TEVector2 &pt) const { return pt.x >= X && pt.y >= Y && pt.x <= (X + W) && pt.y <= (Y + H); }
 
     operator TEVector4() const { return TEVector4(X, Y, W, H); }
 };
@@ -233,10 +230,7 @@ struct TE_API UINineSlice
     TEColor Tint{1.0f, 1.0f, 1.0f, 1.0f};
 
     bool IsValid() const { return Texture != 0; }
-    bool HasBorders() const
-    {
-        return BorderPx.x > 0.0f || BorderPx.y > 0.0f || BorderPx.z > 0.0f || BorderPx.w > 0.0f;
-    }
+    bool HasBorders() const { return BorderPx.x > 0.0f || BorderPx.y > 0.0f || BorderPx.z > 0.0f || BorderPx.w > 0.0f; }
 };
 
 struct TE_API UIViewportDesc
@@ -361,8 +355,7 @@ struct TE_API UIDrawList
 {
     void *NativeHandle = nullptr;
 
-    void AddRectFilled(const TEVector2 &pMin, const TEVector2 &pMax, const TEColor &color,
-                       float rounding = 0.0f) const;
+    void AddRectFilled(const TEVector2 &pMin, const TEVector2 &pMax, const TEColor &color, float rounding = 0.0f) const;
     void AddRect(const TEVector2 &pMin, const TEVector2 &pMax, const TEColor &color, float rounding = 0.0f,
                  float thickness = 1.0f) const;
     void AddRoundedRectGradient(const TEVector2 &pMin, const TEVector2 &pMax, float rounding, const TEColor &colTop,

@@ -805,11 +805,10 @@ void PCGEngine::GenerateOpenWorldChunk(const PCGAssetConfig &cfg, int32 chunkX, 
             const float32 wy = originY + (TECast<float32>(gy) / TECast<float32>(gh)) * chunkWorldH;
             const float32 elev =
                 PCGNoise::FBMNoise2D(wx * cfg.NoiseFrequency, wy * cfg.NoiseFrequency, cfg.Seed, octaves);
-            const float32 moist =
-                cfg.UseMoistureBiomeMap
-                    ? PCGNoise::FBMNoise2D(wx * cfg.MoistureFrequency, wy * cfg.MoistureFrequency,
-                                           cfg.Seed ^ 0x4B1D0E31u, moistOct)
-                    : 0.5f;
+            const float32 moist = cfg.UseMoistureBiomeMap
+                                      ? PCGNoise::FBMNoise2D(wx * cfg.MoistureFrequency, wy * cfg.MoistureFrequency,
+                                                             cfg.Seed ^ 0x4B1D0E31u, moistOct)
+                                      : 0.5f;
 
             PCGCell &c = padded.At(px, py);
             if (!cfg.Biomes.IsEmpty())
@@ -896,8 +895,8 @@ void PCGEngine::GenerateLinearLevel(const PCGAssetConfig &cfg, PCGExecutionResul
         room.Id = i;
         if (!layout.RoleSequence.IsEmpty())
         {
-            const size_t roleIdx = (i == count - 1) ? (layout.RoleSequence.Size() - 1)
-                                                    : (TECast<size_t>(i) % layout.RoleSequence.Size());
+            const size_t roleIdx =
+                (i == count - 1) ? (layout.RoleSequence.Size() - 1) : (TECast<size_t>(i) % layout.RoleSequence.Size());
             room.Role = layout.RoleSequence[roleIdx];
         }
         else
@@ -915,8 +914,8 @@ void PCGEngine::GenerateLinearLevel(const PCGAssetConfig &cfg, PCGExecutionResul
             cy = maxY;
 
         room.Center = TEVector2(cfg.BoundsMin.x + pad + stepX * TECast<float32>(i), cy);
-        room.Size = TEVector2(minW + PCGNoise::Rand01(rng) * (maxW - minW),
-                              minH + PCGNoise::Rand01(rng) * (maxH - minH));
+        room.Size =
+            TEVector2(minW + PCGNoise::Rand01(rng) * (maxW - minW), minH + PCGNoise::Rand01(rng) * (maxH - minH));
         room.ConnectedToId = (i > 0) ? (i - 1) : -1;
         out.Rooms.Add(room);
 
@@ -1361,8 +1360,8 @@ void PCGEngine::GenerateNoiseTexture(const PCGAssetConfig &cfg, int32 width, int
         {
             const float32 wx = cfg.BoundsMin.x + (TECast<float32>(x) / TECast<float32>(w)) * bw;
             const float32 wy = cfg.BoundsMin.y + (TECast<float32>(y) / TECast<float32>(h)) * bh;
-            outMask.AlphaValues.Add(PCGNoise::FBMNoise2D(wx * cfg.NoiseFrequency, wy * cfg.NoiseFrequency, cfg.Seed,
-                                                         octaves));
+            outMask.AlphaValues.Add(
+                PCGNoise::FBMNoise2D(wx * cfg.NoiseFrequency, wy * cfg.NoiseFrequency, cfg.Seed, octaves));
         }
     }
 }
@@ -1576,9 +1575,8 @@ bool PCGEngine::SaveAssetToFile(const PCGAssetConfig &cfg, const TEString &path)
            TEString::FromFloat(cfg.NodeLayout.NodeSizeMax.y, 2) + "|" +
            TEString::FromFloat(cfg.NodeLayout.EdgePadding, 2) + "|" +
            TEString::FromFloat(cfg.NodeLayout.LateralJitter, 2) + "|" +
-           TEString::FromFloat(cfg.NodeLayout.BranchChance, 3) + "|" +
-           TEString::FromInt(cfg.NodeLayout.MaxNodes) + "|" +
-           TEString::FromInt(TECast<int32>(cfg.NodeLayout.SpinePathMode)) + "|" +
+           TEString::FromFloat(cfg.NodeLayout.BranchChance, 3) + "|" + TEString::FromInt(cfg.NodeLayout.MaxNodes) +
+           "|" + TEString::FromInt(TECast<int32>(cfg.NodeLayout.SpinePathMode)) + "|" +
            TEString::FromFloat(cfg.NodeLayout.SpineCornerRadius, 2) + "|" +
            TEString::FromFloat(cfg.NodeLayout.PathWidth, 2) + "\n";
 
@@ -1641,8 +1639,8 @@ bool PCGEngine::SaveAssetToFile(const PCGAssetConfig &cfg, const TEString &path)
         const PCGAutoTileRule &rule = cfg.AutoTileRules[i];
         out += "AutoTileRule: " + PCGSanitizePipe(rule.Name) + "|" + TEString::FromInt(rule.TargetCellType) + "|" +
                TEString::FromInt(TECast<int32>(rule.RequiredMask)) + "|" +
-               TEString::FromInt(TECast<int32>(rule.ForbiddenMask)) + "|" + TEString::FromInt(rule.MinElevDelta) +
-               "|" + TEString::FromInt(rule.MaxElevDelta) + "|" + PCGSanitizePipe(rule.OutputTileTag) + "|" +
+               TEString::FromInt(TECast<int32>(rule.ForbiddenMask)) + "|" + TEString::FromInt(rule.MinElevDelta) + "|" +
+               TEString::FromInt(rule.MaxElevDelta) + "|" + PCGSanitizePipe(rule.OutputTileTag) + "|" +
                TEString::Format("%u", rule.SetFlags) + "\n";
     }
 
@@ -1708,10 +1706,10 @@ bool PCGEngine::LoadAssetFromFile(const TEString &path, PCGAssetConfig &outCfg)
                 const TEArray<TEString> p = trimmed.Substr(7).Trim().Split('|');
                 if (p.Size() >= 4)
                 {
-                    outCfg.BoundsMin = TEVector2(TECast<float32>(atof(p[0].c_str())),
-                                                 TECast<float32>(atof(p[1].c_str())));
-                    outCfg.BoundsMax = TEVector2(TECast<float32>(atof(p[2].c_str())),
-                                                 TECast<float32>(atof(p[3].c_str())));
+                    outCfg.BoundsMin =
+                        TEVector2(TECast<float32>(atof(p[0].c_str())), TECast<float32>(atof(p[1].c_str())));
+                    outCfg.BoundsMax =
+                        TEVector2(TECast<float32>(atof(p[2].c_str())), TECast<float32>(atof(p[3].c_str())));
                 }
             }
             else if (trimmed.StartsWith("Spacing:"))
@@ -1729,8 +1727,7 @@ bool PCGEngine::LoadAssetFromFile(const TEString &path, PCGAssetConfig &outCfg)
             else if (trimmed.StartsWith("FilterPointsByGrid:"))
                 outCfg.FilterPointsByGrid = (atoi(trimmed.Substr(19).Trim().c_str()) != 0);
             else if (trimmed.StartsWith("DisallowedScatterFlags:"))
-                outCfg.DisallowedScatterFlags =
-                    TECast<uint32>(strtoul(trimmed.Substr(23).Trim().c_str(), nullptr, 10));
+                outCfg.DisallowedScatterFlags = TECast<uint32>(strtoul(trimmed.Substr(23).Trim().c_str(), nullptr, 10));
             else if (trimmed.StartsWith("UseNoiseTextureMask:"))
                 outCfg.UseNoiseTextureMask = (atoi(trimmed.Substr(20).Trim().c_str()) != 0);
             else if (trimmed.StartsWith("AlphaMaskThreshold:"))
@@ -1882,9 +1879,9 @@ bool PCGEngine::LoadAssetFromFile(const TEString &path, PCGAssetConfig &outCfg)
                     b.Elevation = atoi(p[6].c_str());
                     b.CellFlags = TECast<uint32>(strtoul(p[7].c_str(), nullptr, 10));
                     b.PropTagPrefix = p[8].Trim();
-                    b.DebugColor = TEVector4(TECast<float32>(atof(p[9].c_str())), TECast<float32>(atof(p[10].c_str())),
-                                             TECast<float32>(atof(p[11].c_str())),
-                                             TECast<float32>(atof(p[12].c_str())));
+                    b.DebugColor =
+                        TEVector4(TECast<float32>(atof(p[9].c_str())), TECast<float32>(atof(p[10].c_str())),
+                                  TECast<float32>(atof(p[11].c_str())), TECast<float32>(atof(p[12].c_str())));
                     outCfg.Biomes.Add(b);
                 }
                 else if (p.Size() >= 7)

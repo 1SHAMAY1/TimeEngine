@@ -125,20 +125,20 @@ static void DrawProjectAudioSettings()
         fb.InitialDirectory = Project::GetAssetDirectory();
         fb.FilterExtension = ".teasset";
         fb.AllowFilenameInput = false;
-        EditorUtils::OpenFileBrowser(fb,
-                                     [](const TEString &selectedPath)
-                                     {
-                                         AudioSettingsConfig &settings = AudioSettingsConfig::Get();
-                                         TEString rel =
-                                             EditorUtils::MakeProjectRelative(selectedPath, Project::GetProjectDirectory())
-                                                 .Replace("\\", "/");
-                                         if (!rel.IsEmpty() && !settings.StartupBusAssets.Contains(rel))
-                                         {
-                                             settings.StartupBusAssets.Add(rel);
-                                             ApplyAndSaveAudioSettings(settings);
-                                             Project::RegisterStartupAudioBuses();
-                                         }
-                                     });
+        EditorUtils::OpenFileBrowser(
+            fb,
+            [](const TEString &selectedPath)
+            {
+                AudioSettingsConfig &settings = AudioSettingsConfig::Get();
+                TEString rel =
+                    EditorUtils::MakeProjectRelative(selectedPath, Project::GetProjectDirectory()).Replace("\\", "/");
+                if (!rel.IsEmpty() && !settings.StartupBusAssets.Contains(rel))
+                {
+                    settings.StartupBusAssets.Add(rel);
+                    ApplyAndSaveAudioSettings(settings);
+                    Project::RegisterStartupAudioBuses();
+                }
+            });
     }
     if (TimeGUI::Button("Reload Buses Now", TEVector2(140.0f, 24.0f)))
     {
@@ -151,9 +151,9 @@ static void DrawProjectAudioSettings()
     TimeGUIToolkit::SectionHeader("Live Diagnostics");
 
     size_t totalActive = AudioEngine::IsInitialized() ? AudioEngine::GetActiveSoundCount() : 0;
-    TimeGUI::TextColored(theme.Accent,
-                         "Active Voices: " + TEString::FromUInt64(TECast<uint64>(totalActive)) + " / " +
-                             (cfg.GlobalMaxVoices > 0 ? TEString::FromInt(cfg.GlobalMaxVoices) : TEString("Unlimited")));
+    TimeGUI::TextColored(
+        theme.Accent, "Active Voices: " + TEString::FromUInt64(TECast<uint64>(totalActive)) + " / " +
+                          (cfg.GlobalMaxVoices > 0 ? TEString::FromInt(cfg.GlobalMaxVoices) : TEString("Unlimited")));
 
     TEArray<TEString> diagBuses = AudioEngine::GetRegisteredBusNames();
     for (size_t i = 0; i < diagBuses.Num(); ++i)

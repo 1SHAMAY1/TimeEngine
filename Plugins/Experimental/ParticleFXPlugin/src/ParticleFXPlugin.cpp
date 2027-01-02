@@ -435,8 +435,10 @@ void ParticleFXPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, 
     TEVector2 nz1(min.x + 8.0f, max.y - 8.0f), nz2(min.x + 16.0f, max.y - 12.0f), nz3(min.x + 12.0f, max.y - 16.0f);
     dl.AddTriangleFilled(nz1, nz2, nz3, TEColor::FromRGBA8(85, 112, 225, 255));
 
-    dl.AddLine(TEVector2(min.x + 15.0f, max.y - 15.0f), TEVector2(min.x + 25.0f, min.y + 20.0f), TEColor::FromRGBA8(117, 118, 255, 136), 1.2f);
-    dl.AddLine(TEVector2(min.x + 16.0f, max.y - 13.0f), TEVector2(min.x + 36.0f, min.y + 26.0f), TEColor::FromRGBA8(110, 203, 253, 136), 1.2f);
+    dl.AddLine(TEVector2(min.x + 15.0f, max.y - 15.0f), TEVector2(min.x + 25.0f, min.y + 20.0f),
+               TEColor::FromRGBA8(117, 118, 255, 136), 1.2f);
+    dl.AddLine(TEVector2(min.x + 16.0f, max.y - 13.0f), TEVector2(min.x + 36.0f, min.y + 26.0f),
+               TEColor::FromRGBA8(110, 203, 253, 136), 1.2f);
 
     auto DrawStar = [&](const TEVector2 &p, float32 s, const TEColor &col)
     {
@@ -782,7 +784,8 @@ TE_TEST_CASE(ParticleFX, ParamCollection_TypedRoundTripAndDataAssetParity)
     TE_CHECK(dst.TryGetColor("spark_tint", tint) && fabsf(tint.GetValue().g - 0.5f) < 0.001f);
     TE_CHECK(dst.TryGetAssetPath("sprite_tex", texPath) && texPath == "Resources/Assets/Textures/Spark.png");
     TE_CHECK(dst.TryGetAssetPath("flipbook_ref", fbPath) && fbPath == "Resources/Assets/VFX/Flame.teasset");
-    TE_CHECK(dst.TryGetAssetPath("override_mat", matPath) && matPath == "Resources/Assets/Materials/Mat_Additive.teasset");
+    TE_CHECK(dst.TryGetAssetPath("override_mat", matPath) &&
+             matPath == "Resources/Assets/Materials/Mat_Additive.teasset");
 
     DataAsset da;
     TE_CHECK(da.LoadFromFile(path));

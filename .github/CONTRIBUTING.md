@@ -1,6 +1,6 @@
 # Contributing to TimeEngine
 
-Thank you for contributing to TimeEngine. Before opening a Pull Request, please read the conventions below and browse the [Coding Standards](https://1shamay1.github.io/TimeEngine/architecture/coding-standards) and [Extending TimeEngine](https://1shamay1.github.io/TimeEngine/architecture/extending) guides.
+Thank you for contributing to TimeEngine. **TimeEngine is maintained by a single developer**, so clear, focused PRs are genuinely welcome and make reviews fast. Before opening a Pull Request, please skim the conventions below and browse the [Coding Standards](https://1shamay1.github.io/TimeEngine/architecture/coding-standards) and [Extending TimeEngine](https://1shamay1.github.io/TimeEngine/architecture/extending) guides.
 
 ---
 
@@ -62,13 +62,13 @@ CI runs an automated **Commit Guidelines Validator** (`.github/scripts/commit_gu
 
 ### 3. Pull Request Template & Policy
 
-Fill out all sections of [`.github/PULL_REQUEST_TEMPLATE.md`](PULL_REQUEST_TEMPLATE.md).
+Fill out the relevant sections of [`.github/PULL_REQUEST_TEMPLATE.md`](PULL_REQUEST_TEMPLATE.md).
 
-- **1 Active PR & 24-Hour Cooldown:** Contributors and fork accounts are limited to 1 active PR at a time, with a 24-hour cooldown after merge or close.
-- **First-Time Contributors:** Claim and submit one `good first issue` first to learn the workflow.
-- **Claim Before Coding:** Comment on an existing issue to request assignment before starting work.
-- **Major Proposals:** Start a thread in [GitHub Discussions](https://github.com/1SHAMAY1/TimeEngine/discussions) before opening PRs for unscheduled features or architectural changes.
-- **Focused Scope:** Keep each PR atomic. Use **Draft PRs** for work in progress.
+- **Small & Focused PRs:** One bug fix or feature per PR keeps reviews fast for a solo maintainer. Use **Draft PRs** for work in progress.
+- **Avoid Duplicate Work:** Leaving a quick comment on an issue before starting is appreciated (no formal claim gate required).
+- **Major Changes First:** For large features or architectural changes not covered by an open issue, start a thread in [GitHub Discussions](https://github.com/1SHAMAY1/TimeEngine/discussions) first so you don't spend time on something that conflicts with the roadmap.
+- **Review Pace:** There is no strict PR cap or cooldown — just remember reviews are handled by one person. Opening several small, clean PRs is fine, though waiting for feedback when possible helps keep turnaround quick.
+- **Commit Formatting Help:** If CI flags a minor commit-header format issue on a fork PR, don't stress — maintainers can squash-merge with the formatted title.
 
 ### 4. AI-Assisted Contributions
 

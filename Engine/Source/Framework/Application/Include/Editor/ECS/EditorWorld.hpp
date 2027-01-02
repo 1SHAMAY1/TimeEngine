@@ -205,31 +205,36 @@ private:
 
 // Decentralized zero-central-list self-registration macros (place next to each feature/plugin)
 #define TE_REGISTER_EDITOR_COMMAND(Name, BuilderFn)                                                                    \
-    inline static bool s_TEEditorCmdReg_##Name = []() {                                                                \
+    inline static bool s_TEEditorCmdReg_##Name = []()                                                                  \
+    {                                                                                                                  \
         EditorWorld::RegisterCommand(BuilderFn());                                                                     \
         return true;                                                                                                   \
     }();
 
 #define TE_REGISTER_EDITOR_CONTRIBUTOR(Name, BuilderFn)                                                                \
-    inline static bool s_TEEditorContribReg_##Name = []() {                                                            \
+    inline static bool s_TEEditorContribReg_##Name = []()                                                              \
+    {                                                                                                                  \
         EditorWorld::RegisterSessionContributor(BuilderFn());                                                          \
         return true;                                                                                                   \
     }();
 
 #define TE_REGISTER_EDITOR_PANEL_DESC(Name, BuilderFn)                                                                 \
-    inline static bool s_TEEditorPanelReg_##Name = []() {                                                              \
+    inline static bool s_TEEditorPanelReg_##Name = []()                                                                \
+    {                                                                                                                  \
         EditorWorld::RegisterPanel(BuilderFn());                                                                       \
         return true;                                                                                                   \
     }();
 
 #define TE_REGISTER_EDITOR_MODE_DESC(Name, BuilderFn)                                                                  \
-    inline static bool s_TEEditorModeReg_##Name = []() {                                                               \
+    inline static bool s_TEEditorModeReg_##Name = []()                                                                 \
+    {                                                                                                                  \
         EditorWorld::RegisterMode(BuilderFn());                                                                        \
         return true;                                                                                                   \
     }();
 
 #define TE_REGISTER_ASSET_EDITOR_DESC(Name, BuilderFn)                                                                 \
-    inline static bool s_TEAssetEditorDescReg_##Name = []() {                                                          \
+    inline static bool s_TEAssetEditorDescReg_##Name = []()                                                            \
+    {                                                                                                                  \
         EditorWorld::RegisterAssetEditor(BuilderFn());                                                                 \
         return true;                                                                                                   \
     }();
@@ -237,37 +242,43 @@ private:
 #define TE_REGISTER_ASSET_EDITOR_EXT(Name, BuilderFn) TE_REGISTER_ASSET_EDITOR_DESC(Name, BuilderFn)
 
 #define TE_REGISTER_SETTINGS_PAGE(Name, BuilderFn)                                                                     \
-    inline static bool s_TESettingsPageReg_##Name = []() {                                                             \
+    inline static bool s_TESettingsPageReg_##Name = []()                                                               \
+    {                                                                                                                  \
         EditorWorld::RegisterSettingsPage(BuilderFn());                                                                \
         return true;                                                                                                   \
     }();
 
 #define TE_REGISTER_DRAG_DROP_RULE(Name, BuilderFn)                                                                    \
-    inline static bool s_TEDragDropRuleReg_##Name = []() {                                                             \
+    inline static bool s_TEDragDropRuleReg_##Name = []()                                                               \
+    {                                                                                                                  \
         EditorWorld::RegisterDragDropRule(BuilderFn());                                                                \
         return true;                                                                                                   \
     }();
 
 #define TE_REGISTER_CLI_COMMAND(Name, BuilderFn)                                                                       \
-    inline static bool s_TECLICmdReg_##Name = []() {                                                                   \
+    inline static bool s_TECLICmdReg_##Name = []()                                                                     \
+    {                                                                                                                  \
         EditorWorld::RegisterCLICommand(BuilderFn());                                                                  \
         return true;                                                                                                   \
     }();
 
 #define TE_REGISTER_VIEWPORT_CLIENT(Name, BuilderFn)                                                                   \
-    inline static bool s_TEViewportClientReg_##Name = []() {                                                           \
+    inline static bool s_TEViewportClientReg_##Name = []()                                                             \
+    {                                                                                                                  \
         EditorWorld::RegisterViewportClient(BuilderFn());                                                              \
         return true;                                                                                                   \
     }();
 
 #define TE_REGISTER_EDITOR_MODAL(Name, BuilderFn)                                                                      \
-    inline static bool s_TEEditorModalReg_##Name = []() {                                                              \
+    inline static bool s_TEEditorModalReg_##Name = []()                                                                \
+    {                                                                                                                  \
         EditorWorld::RegisterModal(BuilderFn());                                                                       \
         return true;                                                                                                   \
     }();
 
 #define TE_REGISTER_UI_CAPTURE_TARGET(Name, BuilderFn)                                                                 \
-    inline static bool s_TEUICaptureTargetReg_##Name = []() {                                                          \
+    inline static bool s_TEUICaptureTargetReg_##Name = []()                                                            \
+    {                                                                                                                  \
         EditorWorld::RegisterCaptureTarget(BuilderFn());                                                               \
         return true;                                                                                                   \
     }();

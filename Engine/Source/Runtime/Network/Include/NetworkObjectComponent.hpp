@@ -145,7 +145,7 @@ public:
             });
     }
 
-    inline static const TEString StaticClassName = "NetworkObjectComponent";
+    inline static const TEStringView StaticClassName = "NetworkObjectComponent";
 
 private:
     TEString m_TargetClassName;

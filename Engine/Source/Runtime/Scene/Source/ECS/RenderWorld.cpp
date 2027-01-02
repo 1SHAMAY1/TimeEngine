@@ -227,10 +227,9 @@ static void EmitBoxPackets(EntityID id, const TEMatrix4 &worldTransform, const B
     {
         const float hx = box.Size.x * 0.5f;
         const float hy = box.Size.y * 0.5f;
-        const TEVector4 corners[4] = {worldTransform * TEVector4(-hx, -hy, 0.0f, 1.0f),
-                                      worldTransform * TEVector4(hx, -hy, 0.0f, 1.0f),
-                                      worldTransform * TEVector4(hx, hy, 0.0f, 1.0f),
-                                      worldTransform * TEVector4(-hx, hy, 0.0f, 1.0f)};
+        const TEVector4 corners[4] = {
+            worldTransform * TEVector4(-hx, -hy, 0.0f, 1.0f), worldTransform * TEVector4(hx, -hy, 0.0f, 1.0f),
+            worldTransform * TEVector4(hx, hy, 0.0f, 1.0f), worldTransform * TEVector4(-hx, hy, 0.0f, 1.0f)};
         for (int c = 0; c < 4; ++c)
         {
             const TEVector4 &a = corners[c];
@@ -351,8 +350,7 @@ static void EmitPlayerStartPackets(EntityID id, const TEMatrix4 &worldTransform,
     frame.Packets.Add(boxPkt);
 }
 
-static void ExtractSingleEntity(EntityManager &em, EntityID id, RenderFrameData &frame,
-                                const ComponentMask *hiddenMask)
+static void ExtractSingleEntity(EntityManager &em, EntityID id, RenderFrameData &frame, const ComponentMask *hiddenMask)
 {
     const uint64_t assetEpoch = AssetManager::GetCacheEpoch();
     const auto *tc = em.GetComponent<TransformComponent>(id);
@@ -416,8 +414,8 @@ static void ExtractSingleEntity(EntityManager &em, EntityID id, RenderFrameData 
         if (!comp)
             continue;
         ComponentRenderFn renderFn = meta->OnRender;
-        frame.CustomCallbacks.Add(
-            [renderFn, comp, worldTransform](Renderer2D *r) { renderFn(comp, r, worldTransform, nullptr); });
+        frame.CustomCallbacks.Add([renderFn, comp, worldTransform](Renderer2D *r)
+                                  { renderFn(comp, r, worldTransform, nullptr); });
     }
 }
 
@@ -493,8 +491,10 @@ static void ExtractAllArchetypesFast(EntityManager &em, RenderFrameData &frame, 
                 continue;
 
             const EntityID *ids = chunk.GetEntityArray();
-            const TransformComponent *transforms = hasTransform ? arch.GetChunkColumnData<TransformComponent>(c) : nullptr;
-            const AmbientLightComponent *ambients = hasAmbient ? arch.GetChunkColumnData<AmbientLightComponent>(c) : nullptr;
+            const TransformComponent *transforms =
+                hasTransform ? arch.GetChunkColumnData<TransformComponent>(c) : nullptr;
+            const AmbientLightComponent *ambients =
+                hasAmbient ? arch.GetChunkColumnData<AmbientLightComponent>(c) : nullptr;
             const LightComponent *lights = hasLight ? arch.GetChunkColumnData<LightComponent>(c) : nullptr;
             const SpriteComponent *sprites = hasSprite ? arch.GetChunkColumnData<SpriteComponent>(c) : nullptr;
             const BoxComponent *boxes = hasBox ? arch.GetChunkColumnData<BoxComponent>(c) : nullptr;
@@ -533,8 +533,8 @@ static void ExtractAllArchetypesFast(EntityManager &em, RenderFrameData &frame, 
                         continue;
                     const void *comp = colBase + (static_cast<size_t>(row) * cc.Stride);
                     ComponentRenderFn renderFn = cc.RenderFn;
-                    frame.CustomCallbacks.Add(
-                        [renderFn, comp, worldTransform](Renderer2D *r) { renderFn(comp, r, worldTransform, nullptr); });
+                    frame.CustomCallbacks.Add([renderFn, comp, worldTransform](Renderer2D *r)
+                                              { renderFn(comp, r, worldTransform, nullptr); });
                 }
             }
         }
@@ -549,8 +549,7 @@ void RenderWorld::EnsureBuiltinExtractorsRegistered()
     s_Registered = true;
 
     RenderExtractorRegistry::Get().RegisterExtractor(
-        "BuiltinSceneExtractor",
-        [](EntityManager &em, RenderFrameData &frame, const ComponentMask *hiddenMask)
+        "BuiltinSceneExtractor", [](EntityManager &em, RenderFrameData &frame, const ComponentMask *hiddenMask)
         { ExtractAllArchetypesFast(em, frame, hiddenMask); });
 }
 

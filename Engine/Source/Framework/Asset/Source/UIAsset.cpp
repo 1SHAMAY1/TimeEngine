@@ -211,8 +211,8 @@ bool UIAsset::LoadFromFile(const TEString &path)
             {
                 UIAssetVariableDef vdef;
                 vdef.Name = parts[0];
-                vdef.Value = DataPropertyValue::FromString(DataPropertyValue::TypeFromTypeName(parts[1]), parts[2],
-                                                           parts[1]);
+                vdef.Value =
+                    DataPropertyValue::FromString(DataPropertyValue::TypeFromTypeName(parts[1]), parts[2], parts[1]);
                 m_Variables.Add(vdef);
             }
         }
@@ -434,8 +434,8 @@ uint64_t UIAsset::SpawnIntoECS(EntityManager &em, uint64_t parentEntity, int rec
                     {
                         UIAssetVariableDef added;
                         added.Name = overrides[ov].Key;
-                        added.Value = DataPropertyValue::FromString(EDataPropertyType::String, overrides[ov].Value,
-                                                                    "String");
+                        added.Value =
+                            DataPropertyValue::FromString(EDataPropertyType::String, overrides[ov].Value, "String");
                         subVars.Add(added);
                     }
                 }
@@ -664,9 +664,7 @@ static AssetTypeDescriptor MakeUIAssetDescriptor()
         return true;
     };
     desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
-    {
-        UIAsset::CreateDefaultOnDisk(path);
-    };
+    { UIAsset::CreateDefaultOnDisk(path); };
     return desc;
 }
 

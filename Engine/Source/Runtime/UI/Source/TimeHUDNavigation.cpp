@@ -287,8 +287,7 @@ static bool HandleHUDNavigationKey(TimeHUDNavRuntimeState &st, KeyCode key, bool
         return false;
     }
 
-    const EntityID scopeRoot =
-        canvases.IsEmpty() ? 0 : ResolveEffectiveScreen(*em, canvases[canvases.Num() - 1]);
+    const EntityID scopeRoot = canvases.IsEmpty() ? 0 : ResolveEffectiveScreen(*em, canvases[canvases.Num() - 1]);
 
     struct FocusEntry
     {

@@ -65,23 +65,22 @@ static TERef<Texture> TileSetResolveAtlasTexture(AssetHandle handle)
     {
         TEString imagePath;
         TEString baseDir = texPath.GetParentPath();
-        TEFileSystem::ForEachLine(
-            texPath,
-            [&imagePath](const TEString &line)
-            {
-                TEString t = line.Trim();
-                if (t.StartsWith("ImagePath: "))
-                {
-                    imagePath = t.Mid(11).Trim();
-                    return false;
-                }
-                if (t.StartsWith("TexturePath: "))
-                {
-                    imagePath = t.Mid(13).Trim();
-                    return false;
-                }
-                return true;
-            });
+        TEFileSystem::ForEachLine(texPath,
+                                  [&imagePath](const TEString &line)
+                                  {
+                                      TEString t = line.Trim();
+                                      if (t.StartsWith("ImagePath: "))
+                                      {
+                                          imagePath = t.Mid(11).Trim();
+                                          return false;
+                                      }
+                                      if (t.StartsWith("TexturePath: "))
+                                      {
+                                          imagePath = t.Mid(13).Trim();
+                                          return false;
+                                      }
+                                      return true;
+                                  });
 
         if (imagePath.IsEmpty())
             return nullptr;
@@ -101,8 +100,7 @@ static TERef<Texture> TileSetResolveAtlasTexture(AssetHandle handle)
     return CreateRef<Texture>(texPath);
 }
 
-static bool DrawTileSetThumbnail(UIDrawList &dl, const TEString &assetPath, const TEVector2 &min,
-                                 const TEVector2 &max)
+static bool DrawTileSetThumbnail(UIDrawList &dl, const TEString &assetPath, const TEVector2 &min, const TEVector2 &max)
 {
     TEMap<TEString, TERef<Texture>> &cache = GetTileSetThumbCache();
     uint64 regGen = AssetRegistry::GetGeneration();
@@ -150,7 +148,8 @@ static bool DrawTileSetThumbnail(UIDrawList &dl, const TEString &assetPath, cons
         pMin = TEVector2(min.x + (bw - dw) * 0.5f, min.y + (bh - dh) * 0.5f);
         pMax = TEVector2(pMin.x + dw, pMin.y + dh);
     }
-    dl.AddImage(TECast<TimeGUITextureID>(tex->GetRendererID()), pMin, pMax, TEVector2(0.0f, 0.0f), TEVector2(1.0f, 1.0f));
+    dl.AddImage(TECast<TimeGUITextureID>(tex->GetRendererID()), pMin, pMax, TEVector2(0.0f, 0.0f),
+                TEVector2(1.0f, 1.0f));
     return true;
 }
 
@@ -412,7 +411,8 @@ static void TileSetDrawAtlasPane(TileSetTabState &st, TileSetAsset *tileset, con
         TEVector2 origin(canvasRect.x, canvasRect.y);
         TimeGUIDrawList dl = TimeGUI::GetDrawList();
 
-        uintptr_t atlasTexID = st.CachedAtlasTexture ? static_cast<uintptr_t>(st.CachedAtlasTexture->GetRendererID()) : 0;
+        uintptr_t atlasTexID =
+            st.CachedAtlasTexture ? static_cast<uintptr_t>(st.CachedAtlasTexture->GetRendererID()) : 0;
         if (atlasTexID != 0)
         {
             dl.AddImage(TECast<TimeGUITextureID>(atlasTexID), origin,
@@ -664,7 +664,8 @@ static void TileSetDrawTileEditModal(TileSetTabState &st, TileSetAsset *tileset,
     else
     {
         dl.AddRectFilled(pMin, pMax, TEColor::FromRGBA8(30, 34, 40, 255));
-        dl.AddText(TEVector2(pMin.x + 10.0f, pMin.y + 72.0f), "No Atlas Texture", TEColor::FromRGBA8(210, 130, 110, 255));
+        dl.AddText(TEVector2(pMin.x + 10.0f, pMin.y + 72.0f), "No Atlas Texture",
+                   TEColor::FromRGBA8(210, 130, 110, 255));
     }
 
     TEVector2 mPos = TimeGUI::GetMousePos();
@@ -866,7 +867,8 @@ static void TileSetDrawPropsMode(TileSetTabState &st, TileSetAsset *tileset, con
         TEVector2 boxOrigin(boxRect.x, boxRect.y);
         TimeGUIDrawList dl = TimeGUI::GetDrawList();
 
-        uintptr_t propTexID = st.CachedAtlasTexture ? static_cast<uintptr_t>(st.CachedAtlasTexture->GetRendererID()) : 0;
+        uintptr_t propTexID =
+            st.CachedAtlasTexture ? static_cast<uintptr_t>(st.CachedAtlasTexture->GetRendererID()) : 0;
         for (size_t c = 0; c < prop.Cells.Num(); ++c)
         {
             const auto *t = tileset->FindTile(prop.Cells[c].TileID);
@@ -1027,9 +1029,9 @@ static void TileSetDrawTerrainsMode(TileSetTabState &st, TileSetAsset *tileset, 
             int selTileID = tiles[static_cast<size_t>(st.SelectedTileIndex)].TileID;
             if (EditorUtils::PrimaryButton("Bind to Selected Tile", TEVector2(170.0f, 26.0f)))
             {
-                uint8_t mask =
-                    TileSetAsset::CalculateWangBitmask(st.Neighbors[1], st.Neighbors[2], st.Neighbors[4], st.Neighbors[7],
-                                                       st.Neighbors[6], st.Neighbors[5], st.Neighbors[3], st.Neighbors[0]);
+                uint8_t mask = TileSetAsset::CalculateWangBitmask(st.Neighbors[1], st.Neighbors[2], st.Neighbors[4],
+                                                                  st.Neighbors[7], st.Neighbors[6], st.Neighbors[5],
+                                                                  st.Neighbors[3], st.Neighbors[0]);
                 activeRule->BitmaskToTileMap[mask] = selTileID;
                 AssetEditorRegistry::MarkAssetDirty(assetPath, true);
             }

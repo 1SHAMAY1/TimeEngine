@@ -33,6 +33,7 @@ public:
     const TEArray<TEString> &GetRuntimeWarnings() const { return m_RuntimeWarnings; }
     void ClearRuntimeWarnings() { m_RuntimeWarnings.Clear(); }
     void SetForceSequentialParallel(bool sequential) { m_ForceSequentialParallel = sequential; }
+    static void ShutdownParallelPool();
 
     // Execution safety guards & lightweight debugger hook
     void SetMaxInstructions(uint32_t maxInstr) { m_MaxInstructions = maxInstr; }

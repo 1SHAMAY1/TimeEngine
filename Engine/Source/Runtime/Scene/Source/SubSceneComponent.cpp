@@ -129,12 +129,10 @@ static const bool s_SubSceneEditorActionsRegistered = []()
 {
     auto &compReg = ComponentRegistry::Get();
     compReg.RegisterEditorAction<SubSceneComponent>(
-        "SubSceneComponent", "Reload Sub-Scene",
-        [](EntityManager *em, EntityID id, SubSceneComponent *ss) { ss->Reload(em, id); }, "",
-        "Clear and re-instantiate this sub-scene");
+        "SubSceneComponent", "Reload Sub-Scene", [](EntityManager *em, EntityID id, SubSceneComponent *ss)
+        { ss->Reload(em, id); }, "", "Clear and re-instantiate this sub-scene");
     compReg.RegisterEditorAction<SubSceneComponent>(
-        "SubSceneComponent", "Clear Instance",
-        [](EntityManager *em, EntityID, SubSceneComponent *ss) { ss->ClearInstance(em); }, "",
-        "Destroy all entities spawned by this sub-scene");
+        "SubSceneComponent", "Clear Instance", [](EntityManager *em, EntityID, SubSceneComponent *ss)
+        { ss->ClearInstance(em); }, "", "Destroy all entities spawned by this sub-scene");
     return true;
 }();

@@ -270,10 +270,7 @@ void Material::RegisterModuleScript(const TEString &moduleName, const TERef<TScr
         m_ModuleScriptMap[moduleName] = script;
 }
 
-void Material::ClearModuleScripts()
-{
-    m_ModuleScriptMap.Clear();
-}
+void Material::ClearModuleScripts() { m_ModuleScriptMap.Clear(); }
 
 bool Material::ReadyModule(const TEString &moduleName)
 {
@@ -352,8 +349,8 @@ bool Material::UpdateModule(const TEString &moduleName, float32 dt)
     inst->DispatchUpdate(dt);
 
     // Merge module output values back into Material's live parameters
-    static const char *s_SyncParams[] = {"live_intensity", "DissolveAmount", "EdgeWidth",
-                                         "EmissiveStrength", "WaveSpeed", "RippleSpeed", "WindSpeed"};
+    static const char *s_SyncParams[] = {"live_intensity", "DissolveAmount", "EdgeWidth", "EmissiveStrength",
+                                         "WaveSpeed",      "RippleSpeed",    "WindSpeed"};
     for (size_t i = 0; i < 7; ++i)
     {
         TScriptValue v = inst->GetPropertyValue(s_SyncParams[i]);
@@ -561,9 +558,7 @@ static AssetTypeDescriptor MakeMaterialAssetDescriptor()
         return true;
     };
     desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
-    {
-        Material::CreateDefaultOnDisk(path);
-    };
+    { Material::CreateDefaultOnDisk(path); };
     return desc;
 }
 

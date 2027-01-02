@@ -118,15 +118,14 @@ static bool HasProjectNativeSources(const TEString &projectDir, TEArray<TEString
     for (size_t i = 0; i < discovered.Num(); ++i)
     {
         const PluginInfo &info = discovered[i];
-        const bool isNativeType = info.Type.Equals("Native", ESearchCase::IgnoreCase) ||
-                                  info.Type.Equals("Hybrid", ESearchCase::IgnoreCase);
+        const bool isNativeType =
+            info.Type.Equals("Native", ESearchCase::IgnoreCase) || info.Type.Equals("Hybrid", ESearchCase::IgnoreCase);
         if (!isNativeType || !info.Enabled)
             continue;
 
         const TEString normPath = info.Path.Replace("\\", "/");
-        const bool inProject =
-            info.Category.Equals("Project", ESearchCase::IgnoreCase) ||
-            (!normProj.IsEmpty() && normPath.StartsWith(normProj, ESearchCase::IgnoreCase));
+        const bool inProject = info.Category.Equals("Project", ESearchCase::IgnoreCase) ||
+                               (!normProj.IsEmpty() && normPath.StartsWith(normProj, ESearchCase::IgnoreCase));
         if (inProject)
         {
             hasNative = true;
@@ -199,9 +198,10 @@ static void FinalizePendingReloadOnMainThread()
             guard->ConsoleLogs.Add("[INFO] Reflection generation updated: " + TEString::FromUInt64(genBefore) + " -> " +
                                    TEString::FromUInt64(genAfter));
         }
-        guard->Status = reloadedCount > 0
-                            ? ("Live Compile succeeded (" + TEString::FromUInt64(reloadedCount) + " module(s) reloaded).")
-                            : "Live Compile succeeded.";
+        guard->Status =
+            reloadedCount > 0
+                ? ("Live Compile succeeded (" + TEString::FromUInt64(reloadedCount) + " module(s) reloaded).")
+                : "Live Compile succeeded.";
         guard->ConsoleLogs.Add("[SUCCESS] " + guard->Status);
     }
     else if (!buildOk)
@@ -211,8 +211,8 @@ static void FinalizePendingReloadOnMainThread()
     }
     else
     {
-        guard->Status = "Build succeeded, but module reload failed for " + TEString::FromUInt64(failedCount) +
-                        " module(s).";
+        guard->Status =
+            "Build succeeded, but module reload failed for " + TEString::FromUInt64(failedCount) + " module(s).";
         guard->ConsoleLogs.Add("[ERROR] " + guard->Status);
     }
 }
@@ -265,108 +265,102 @@ static bool DispatchLiveCompileJob(bool runHeaders, bool refreshPremake, bool ru
         guard->ConsoleLogs.Add("[INFO] Live Compile started (Config: " + configName + ").");
     }
 
-    TaskSystem::Submit(TaskType::CALC,
-                       [engineRoot, projectDir, assetsDir, configName, runHeaders, refreshPremake, runBuild,
-                        hasNative]()
-                       {
-                           bool ok = true;
+    TaskSystem::Submit(
+        TaskType::CALC,
+        [engineRoot, projectDir, assetsDir, configName, runHeaders, refreshPremake, runBuild, hasNative]()
+        {
+            bool ok = true;
 
-                           // Step 1: Hash-gated TScript -> C++ header generation
-                           if (runHeaders && !projectDir.IsEmpty() && TEFileSystem::Exists(assetsDir))
-                           {
-                               {
-                                   auto guard = s_LiveCompileState.Lock();
-                                   guard->Status = "Generating TScript C++ headers...";
-                               }
-                               const TEString genDir = projectDir / "Artifacts/Generated";
-                               TEArray<TEString> generated;
-                               const bool genOk = TScriptHeaderGen::GenerateForDirectory(assetsDir, genDir, &generated);
-                               auto guard = s_LiveCompileState.Lock();
-                               if (genOk)
-                               {
-                                   guard->ConsoleLogs.Add("[INFO] TScriptHeaderGen processed " +
-                                                          TEString::FromUInt64(generated.Num()) + " script asset(s).");
-                               }
-                               else
-                               {
-                                   ok = false;
-                                   guard->ConsoleLogs.Add(
-                                       "[ERROR] TScriptHeaderGen reported errors. Check script syntax.");
-                               }
-                           }
+            // Step 1: Hash-gated TScript -> C++ header generation
+            if (runHeaders && !projectDir.IsEmpty() && TEFileSystem::Exists(assetsDir))
+            {
+                {
+                    auto guard = s_LiveCompileState.Lock();
+                    guard->Status = "Generating TScript C++ headers...";
+                }
+                const TEString genDir = projectDir / "Artifacts/Generated";
+                TEArray<TEString> generated;
+                const bool genOk = TScriptHeaderGen::GenerateForDirectory(assetsDir, genDir, &generated);
+                auto guard = s_LiveCompileState.Lock();
+                if (genOk)
+                {
+                    guard->ConsoleLogs.Add("[INFO] TScriptHeaderGen processed " +
+                                           TEString::FromUInt64(generated.Num()) + " script asset(s).");
+                }
+                else
+                {
+                    ok = false;
+                    guard->ConsoleLogs.Add("[ERROR] TScriptHeaderGen reported errors. Check script syntax.");
+                }
+            }
 
-                           // Step 2: Optional Premake refresh (--project=<ProjectDir>)
-                           if (ok && refreshPremake)
-                           {
-                               const TEString premakeExe = GetPremakeExecutablePath(engineRoot);
-                               if (!TEFileSystem::Exists(premakeExe))
-                               {
-                                   ok = false;
-                                   auto guard = s_LiveCompileState.Lock();
-                                   guard->ConsoleLogs.Add("[ERROR] Premake executable not found: " + premakeExe);
-                               }
-                               else
-                               {
-                                   {
-                                       auto guard = s_LiveCompileState.Lock();
-                                       guard->Status = "Refreshing project files with Premake...";
-                                       guard->ConsoleLogs.Add("[INFO] Running Premake project generation...");
-                                   }
-                                   int exitCode = -1;
-                                   TEString stdOut;
-                                   TEString stdErr;
-                                   const TEString cmd = GetPremakeCommand(engineRoot, projectDir);
-                                   const bool ran = PlatformUtils::ExecuteProcess(cmd, engineRoot, exitCode, stdOut,
-                                                                                  stdErr);
-                                   auto guard = s_LiveCompileState.Lock();
-                                   AppendOutputLines(*guard, "[PREMAKE] ", stdOut);
-                                   AppendOutputLines(*guard, "[ERROR] ", stdErr);
-                                   if (!ran || exitCode != 0)
-                                   {
-                                       ok = false;
-                                       guard->ConsoleLogs.Add("[ERROR] Premake failed with exit code " +
-                                                              TEString::FromInt(exitCode) + ".");
-                                   }
-                               }
-                           }
+            // Step 2: Optional Premake refresh (--project=<ProjectDir>)
+            if (ok && refreshPremake)
+            {
+                const TEString premakeExe = GetPremakeExecutablePath(engineRoot);
+                if (!TEFileSystem::Exists(premakeExe))
+                {
+                    ok = false;
+                    auto guard = s_LiveCompileState.Lock();
+                    guard->ConsoleLogs.Add("[ERROR] Premake executable not found: " + premakeExe);
+                }
+                else
+                {
+                    {
+                        auto guard = s_LiveCompileState.Lock();
+                        guard->Status = "Refreshing project files with Premake...";
+                        guard->ConsoleLogs.Add("[INFO] Running Premake project generation...");
+                    }
+                    int exitCode = -1;
+                    TEString stdOut;
+                    TEString stdErr;
+                    const TEString cmd = GetPremakeCommand(engineRoot, projectDir);
+                    const bool ran = PlatformUtils::ExecuteProcess(cmd, engineRoot, exitCode, stdOut, stdErr);
+                    auto guard = s_LiveCompileState.Lock();
+                    AppendOutputLines(*guard, "[PREMAKE] ", stdOut);
+                    AppendOutputLines(*guard, "[ERROR] ", stdErr);
+                    if (!ran || exitCode != 0)
+                    {
+                        ok = false;
+                        guard->ConsoleLogs.Add("[ERROR] Premake failed with exit code " + TEString::FromInt(exitCode) +
+                                               ".");
+                    }
+                }
+            }
 
-                           // Step 3: Build native modules via official project build script
-                           if (ok && runBuild && hasNative)
-                           {
-                               {
-                                   auto guard = s_LiveCompileState.Lock();
-                                   guard->Status = "Compiling native module(s)...";
-                                   guard->ConsoleLogs.Add("[INFO] Invoking official build script (" + configName +
-                                                          ")...");
-                               }
-                               int exitCode = -1;
-                               TEString stdOut;
-                               TEString stdErr;
-                               const TEString cmd = GetBuildCommand(engineRoot, configName);
-                               const bool ran =
-                                   PlatformUtils::ExecuteProcess(cmd, engineRoot, exitCode, stdOut, stdErr);
-                               auto guard = s_LiveCompileState.Lock();
-                               AppendOutputLines(*guard, "[BUILD] ", stdOut);
-                               AppendOutputLines(*guard, "[ERROR] ", stdErr);
-                               if (!ran || exitCode != 0)
-                               {
-                                   ok = false;
-                                   guard->ConsoleLogs.Add("[ERROR] Build failed with exit code " +
-                                                          TEString::FromInt(exitCode) + ".");
-                               }
-                           }
-                           else if (ok && runBuild && !hasNative)
-                           {
-                               auto guard = s_LiveCompileState.Lock();
-                               guard->ConsoleLogs.Add(
-                                   "[INFO] No project C++ Source/ or enabled Native/Hybrid plugins detected.");
-                           }
+            // Step 3: Build native modules via official project build script
+            if (ok && runBuild && hasNative)
+            {
+                {
+                    auto guard = s_LiveCompileState.Lock();
+                    guard->Status = "Compiling native module(s)...";
+                    guard->ConsoleLogs.Add("[INFO] Invoking official build script (" + configName + ")...");
+                }
+                int exitCode = -1;
+                TEString stdOut;
+                TEString stdErr;
+                const TEString cmd = GetBuildCommand(engineRoot, configName);
+                const bool ran = PlatformUtils::ExecuteProcess(cmd, engineRoot, exitCode, stdOut, stdErr);
+                auto guard = s_LiveCompileState.Lock();
+                AppendOutputLines(*guard, "[BUILD] ", stdOut);
+                AppendOutputLines(*guard, "[ERROR] ", stdErr);
+                if (!ran || exitCode != 0)
+                {
+                    ok = false;
+                    guard->ConsoleLogs.Add("[ERROR] Build failed with exit code " + TEString::FromInt(exitCode) + ".");
+                }
+            }
+            else if (ok && runBuild && !hasNative)
+            {
+                auto guard = s_LiveCompileState.Lock();
+                guard->ConsoleLogs.Add("[INFO] No project C++ Source/ or enabled Native/Hybrid plugins detected.");
+            }
 
-                           // Hand off shadow hot-reload to main thread
-                           auto guard = s_LiveCompileState.Lock();
-                           guard->PendingBuildSucceeded = ok;
-                           guard->PendingMainThreadReload = true;
-                       });
+            // Hand off shadow hot-reload to main thread
+            auto guard = s_LiveCompileState.Lock();
+            guard->PendingBuildSucceeded = ok;
+            guard->PendingMainThreadReload = true;
+        });
 
     return true;
 }
@@ -441,9 +435,12 @@ static void DrawLiveCompileModal()
     if (TimeGUI::BeginModal("Live Compile & Hot-Reload", &modalOpen, TEVector2(760.0f, 520.0f)))
     {
         const UITheme theme = TimeGUI::GetTheme();
-        const TEColor statusColor = isRunning ? theme.Warning : (lastFinished ? (lastSucceeded ? theme.Success : theme.Error) : theme.TextPrimary);
+        const TEColor statusColor =
+            isRunning ? theme.Warning
+                      : (lastFinished ? (lastSucceeded ? theme.Success : theme.Error) : theme.TextPrimary);
         TimeGUI::TextColored(statusColor, status);
-        TimeGUI::TextMuted("Runs hash-gated TScriptHeaderGen, optional Premake refresh, official build script, and shadow DLL reload.");
+        TimeGUI::TextMuted("Runs hash-gated TScriptHeaderGen, optional Premake refresh, official build script, and "
+                           "shadow DLL reload.");
         TimeGUI::Separator();
 
         TimeGUI::Checkbox("Refresh IDE Project Files (Premake --project) before build", &refreshPremake);
@@ -601,10 +598,7 @@ bool LiveCompileToolbarOverlay::StartLiveCompile(bool refreshProjectFiles)
     return DispatchLiveCompileJob(true, refreshProjectFiles, true);
 }
 
-bool LiveCompileToolbarOverlay::RefreshProjectFiles()
-{
-    return DispatchLiveCompileJob(false, true, false);
-}
+bool LiveCompileToolbarOverlay::RefreshProjectFiles() { return DispatchLiveCompileJob(false, true, false); }
 
 bool LiveCompileToolbarOverlay::IsCompiling()
 {

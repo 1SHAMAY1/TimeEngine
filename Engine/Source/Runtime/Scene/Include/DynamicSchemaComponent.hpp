@@ -482,8 +482,8 @@ private:
 
     static void CompileFlatLayout(DynamicComponentSchema &schema)
     {
-        schema.ID = ComponentTypeRegistry::Get().Intern(
-            TEStringView(schema.ClassName.c_str(), schema.ClassName.Len()), TEHashId(schema.ClassName));
+        schema.ID = ComponentTypeRegistry::Get().Intern(TEStringView(schema.ClassName.c_str(), schema.ClassName.Len()),
+                                                        TEHashId(schema.ClassName));
         schema.StringFieldOffsets.Clear();
 
         size_t offset = 0;
@@ -759,61 +759,61 @@ private:
             switch (prop.Type)
             {
             case EDynamicPropType::Int:
-                reg.RegisterProperty<uint8, int32>(schema->ClassName, prop.Name, prop.DisplayName,
-                                                   [getAddr](void *inst) { return reinterpret_cast<int32 *>(getAddr(inst)); });
+                reg.RegisterProperty<uint8, int32>(schema->ClassName, prop.Name, prop.DisplayName, [getAddr](void *inst)
+                                                   { return reinterpret_cast<int32 *>(getAddr(inst)); });
                 break;
             case EDynamicPropType::Int64:
-                reg.RegisterProperty<uint8, int64>(schema->ClassName, prop.Name, prop.DisplayName,
-                                                   [getAddr](void *inst) { return reinterpret_cast<int64 *>(getAddr(inst)); });
+                reg.RegisterProperty<uint8, int64>(schema->ClassName, prop.Name, prop.DisplayName, [getAddr](void *inst)
+                                                   { return reinterpret_cast<int64 *>(getAddr(inst)); });
                 break;
             case EDynamicPropType::Float:
-                reg.RegisterProperty<uint8, float32>(
-                    schema->ClassName, prop.Name, prop.DisplayName,
-                    [getAddr](void *inst) { return reinterpret_cast<float32 *>(getAddr(inst)); });
+                reg.RegisterProperty<uint8, float32>(schema->ClassName, prop.Name, prop.DisplayName,
+                                                     [getAddr](void *inst)
+                                                     { return reinterpret_cast<float32 *>(getAddr(inst)); });
                 break;
             case EDynamicPropType::Double:
-                reg.RegisterProperty<uint8, float64>(
-                    schema->ClassName, prop.Name, prop.DisplayName,
-                    [getAddr](void *inst) { return reinterpret_cast<float64 *>(getAddr(inst)); });
+                reg.RegisterProperty<uint8, float64>(schema->ClassName, prop.Name, prop.DisplayName,
+                                                     [getAddr](void *inst)
+                                                     { return reinterpret_cast<float64 *>(getAddr(inst)); });
                 break;
             case EDynamicPropType::Bool:
-                reg.RegisterProperty<uint8, bool>(schema->ClassName, prop.Name, prop.DisplayName,
-                                                  [getAddr](void *inst) { return reinterpret_cast<bool *>(getAddr(inst)); });
+                reg.RegisterProperty<uint8, bool>(schema->ClassName, prop.Name, prop.DisplayName, [getAddr](void *inst)
+                                                  { return reinterpret_cast<bool *>(getAddr(inst)); });
                 break;
             case EDynamicPropType::String:
-                reg.RegisterProperty<uint8, TEString>(
-                    schema->ClassName, prop.Name, prop.DisplayName,
-                    [getAddr](void *inst) { return reinterpret_cast<TEString *>(getAddr(inst)); });
+                reg.RegisterProperty<uint8, TEString>(schema->ClassName, prop.Name, prop.DisplayName,
+                                                      [getAddr](void *inst)
+                                                      { return reinterpret_cast<TEString *>(getAddr(inst)); });
                 break;
             case EDynamicPropType::Vec2:
-                reg.RegisterProperty<uint8, TEVector2>(
-                    schema->ClassName, prop.Name, prop.DisplayName,
-                    [getAddr](void *inst) { return reinterpret_cast<TEVector2 *>(getAddr(inst)); });
+                reg.RegisterProperty<uint8, TEVector2>(schema->ClassName, prop.Name, prop.DisplayName,
+                                                       [getAddr](void *inst)
+                                                       { return reinterpret_cast<TEVector2 *>(getAddr(inst)); });
                 break;
             case EDynamicPropType::Vec3:
-                reg.RegisterProperty<uint8, TEVector>(
-                    schema->ClassName, prop.Name, prop.DisplayName,
-                    [getAddr](void *inst) { return reinterpret_cast<TEVector *>(getAddr(inst)); });
+                reg.RegisterProperty<uint8, TEVector>(schema->ClassName, prop.Name, prop.DisplayName,
+                                                      [getAddr](void *inst)
+                                                      { return reinterpret_cast<TEVector *>(getAddr(inst)); });
                 break;
             case EDynamicPropType::Vec4:
-                reg.RegisterProperty<uint8, TEVector4>(
-                    schema->ClassName, prop.Name, prop.DisplayName,
-                    [getAddr](void *inst) { return reinterpret_cast<TEVector4 *>(getAddr(inst)); });
+                reg.RegisterProperty<uint8, TEVector4>(schema->ClassName, prop.Name, prop.DisplayName,
+                                                       [getAddr](void *inst)
+                                                       { return reinterpret_cast<TEVector4 *>(getAddr(inst)); });
                 break;
             case EDynamicPropType::Color:
-                reg.RegisterProperty<uint8, TEColor>(
-                    schema->ClassName, prop.Name, prop.DisplayName,
-                    [getAddr](void *inst) { return reinterpret_cast<TEColor *>(getAddr(inst)); });
+                reg.RegisterProperty<uint8, TEColor>(schema->ClassName, prop.Name, prop.DisplayName,
+                                                     [getAddr](void *inst)
+                                                     { return reinterpret_cast<TEColor *>(getAddr(inst)); });
                 break;
             case EDynamicPropType::Asset:
-                reg.RegisterProperty<uint8, AssetHandle>(
-                    schema->ClassName, prop.Name, prop.DisplayName,
-                    [getAddr](void *inst) { return reinterpret_cast<AssetHandle *>(getAddr(inst)); });
+                reg.RegisterProperty<uint8, AssetHandle>(schema->ClassName, prop.Name, prop.DisplayName,
+                                                         [getAddr](void *inst)
+                                                         { return reinterpret_cast<AssetHandle *>(getAddr(inst)); });
                 break;
             case EDynamicPropType::Entity:
-                reg.RegisterProperty<uint8, EntityID>(
-                    schema->ClassName, prop.Name, prop.DisplayName,
-                    [getAddr](void *inst) { return reinterpret_cast<EntityID *>(getAddr(inst)); });
+                reg.RegisterProperty<uint8, EntityID>(schema->ClassName, prop.Name, prop.DisplayName,
+                                                      [getAddr](void *inst)
+                                                      { return reinterpret_cast<EntityID *>(getAddr(inst)); });
                 break;
             }
 

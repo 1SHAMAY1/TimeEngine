@@ -206,7 +206,8 @@ static void EnsureButtonSkinLoaded(const TEString &path, const TEVector4 &sliceB
         const float h = static_cast<float>(tex->GetHeight());
         if (w > 0.0f && h > 0.0f)
         {
-            outSlice.BorderUV = TEVector4(sliceBorders.x / w, sliceBorders.y / h, sliceBorders.z / w, sliceBorders.w / h);
+            outSlice.BorderUV =
+                TEVector4(sliceBorders.x / w, sliceBorders.y / h, sliceBorders.z / w, sliceBorders.w / h);
         }
     }
 }
@@ -926,8 +927,10 @@ static UIRect ResolveSingleRect(const HUDRectComponent &rc, const UIRect &parent
     const bool hPinned = (rc.AnchorMin.x == rc.AnchorMax.x);
     const bool vPinned = (rc.AnchorMin.y == rc.AnchorMax.y);
 
-    const float targetW = (contentSizeOverride && contentSizeOverride->x > 0.0f) ? contentSizeOverride->x : rc.Size.x * scale;
-    const float targetH = (contentSizeOverride && contentSizeOverride->y > 0.0f) ? contentSizeOverride->y : rc.Size.y * scale;
+    const float targetW =
+        (contentSizeOverride && contentSizeOverride->x > 0.0f) ? contentSizeOverride->x : rc.Size.x * scale;
+    const float targetH =
+        (contentSizeOverride && contentSizeOverride->y > 0.0f) ? contentSizeOverride->y : rc.Size.y * scale;
 
     UIRect out{};
     if (hPinned)
@@ -1061,7 +1064,8 @@ static void LayoutGroupChildren(EntityManager &em, EntityID parentId, const HUDR
     if (group.Mode == EUILayoutMode::Grid)
     {
         const int32_t cols = Max(1, group.GridColumns);
-        const int32_t rows = Max(1, static_cast<int32_t>((visible.Num() + static_cast<size_t>(cols) - 1) / static_cast<size_t>(cols)));
+        const int32_t rows =
+            Max(1, static_cast<int32_t>((visible.Num() + static_cast<size_t>(cols) - 1) / static_cast<size_t>(cols)));
         const float cellW = Max(1.0f, (innerW - gap * static_cast<float>(cols - 1)) / static_cast<float>(cols));
         const float cellH = Max(1.0f, (innerH - gap * static_cast<float>(rows - 1)) / static_cast<float>(rows));
         for (size_t i = 0; i < visible.Num(); ++i)
@@ -1138,8 +1142,9 @@ void UILayoutSystem::Update(EntityManager &em, const UIRect &viewportRect)
             {
                 if (auto *txt = em.GetComponent<HUDTextComponent>(item.ID); txt && !txt->Text.IsEmpty())
                 {
-                    const UIFontHandle font = EnsureUIFontLoaded(txt->FontPath, txt->FontSize * item.Scale,
-                                                                 txt->CachedFont, txt->CachedFontPath, txt->CachedFontSize);
+                    const UIFontHandle font =
+                        EnsureUIFontLoaded(txt->FontPath, txt->FontSize * item.Scale, txt->CachedFont,
+                                           txt->CachedFontPath, txt->CachedFontSize);
                     contentSize = TimeHUDFont::MeasureText(txt->Text, txt->FontSize * item.Scale, font);
                     contentSize.x += (rc->Padding.x + rc->Padding.z) * item.Scale;
                     contentSize.y += (rc->Padding.y + rc->Padding.w) * item.Scale;
@@ -1173,8 +1178,9 @@ void UIAnimSystem::Update(EntityManager &em, TimeHUDAnim &animTable, float dt, u
             if (!anim.Playing)
                 return;
 
-            const TEString key =
-                anim.AnimId.IsEmpty() ? (TEString("UIAnim_") + TEString::FromInt64(static_cast<uint64_t>(id))) : anim.AnimId;
+            const TEString key = anim.AnimId.IsEmpty()
+                                     ? (TEString("UIAnim_") + TEString::FromInt64(static_cast<uint64_t>(id)))
+                                     : anim.AnimId;
             if (anim.Curve == static_cast<uint32_t>(TimeHUDAnimCurve::CritDampedSpring))
                 anim.CurrentValue = animTable.SpringFloat(key, anim.TargetValue, anim.DurationOrSpeed, 1.0f, dt);
             else
@@ -1623,14 +1629,14 @@ static void EnsureHUDScriptAPIRegistered()
             return em ? TScriptValue::Bool(PushUIStackScreen(*em, args[0].ToString())) : TScriptValue::Bool(false);
         });
 
-    TEReflectionRegistry::Get().RegisterFunction(
-        "UI.PopScreen",
-        [](void *, TESpan<const TScriptValue> args) -> TScriptValue
-        {
-            (void)args;
-            EntityManager *em = ResolveScriptUIEntityManager();
-            return em ? TScriptValue::Bool(PopUIStackScreen(*em)) : TScriptValue::Bool(false);
-        });
+    TEReflectionRegistry::Get().RegisterFunction("UI.PopScreen",
+                                                 [](void *, TESpan<const TScriptValue> args) -> TScriptValue
+                                                 {
+                                                     (void)args;
+                                                     EntityManager *em = ResolveScriptUIEntityManager();
+                                                     return em ? TScriptValue::Bool(PopUIStackScreen(*em))
+                                                               : TScriptValue::Bool(false);
+                                                 });
 
     TEReflectionRegistry::Get().RegisterFunction(
         "UI.SwitchScreen",
@@ -1745,8 +1751,8 @@ static HUDScriptRuntimeEntry *EnsureHUDScriptEntry(EntityManager &em, EntityID i
 
     auto &map = GetUISystemState().ScriptInstances;
     HUDScriptRuntimeEntry &entry = map[static_cast<uint64_t>(id)];
-    const bool needsReload = (!entry.Instance || entry.LoadedSource != comp.ScriptSource ||
-                              entry.LoadedAssetPath != comp.ScriptAssetPath);
+    const bool needsReload =
+        (!entry.Instance || entry.LoadedSource != comp.ScriptSource || entry.LoadedAssetPath != comp.ScriptAssetPath);
     if (needsReload)
     {
         const TEString cleaned = TScriptAsset::StripEditorSections(rawSrc);
@@ -1837,8 +1843,7 @@ void HUDScriptSystem::DispatchButtonClick(EntityManager &em, uint64_t buttonEnti
         if (auto *sc = em.GetComponent<HUDScriptComponent>(cur); sc && sc->Enabled)
         {
             ScopedHUDScriptEM emScope(&em, cur);
-            if (HUDScriptRuntimeEntry *entry = EnsureHUDScriptEntry(em, cur, *sc, nullptr);
-                entry && entry->Instance)
+            if (HUDScriptRuntimeEntry *entry = EnsureHUDScriptEntry(em, cur, *sc, nullptr); entry && entry->Instance)
             {
                 const EntityID storeEnt = FindOwningDataStoreEntity(em, cur);
                 if (storeEnt != 0)
@@ -1972,7 +1977,8 @@ static void RenderSingleUIEntity(EntityManager &em, EntityID id, const UIDrawLis
             {
                 img->TextureHandle = static_cast<UITextureID>(tex->GetRendererID());
                 if (img->TextureSize.x <= 0.0f || img->TextureSize.y <= 0.0f)
-                    img->TextureSize = TEVector2(static_cast<float>(tex->GetWidth()), static_cast<float>(tex->GetHeight()));
+                    img->TextureSize =
+                        TEVector2(static_cast<float>(tex->GetWidth()), static_cast<float>(tex->GetHeight()));
             }
         }
 
@@ -1987,7 +1993,8 @@ static void RenderSingleUIEntity(EntityManager &em, EntityID id, const UIDrawLis
                     DrawBorderOnlyNineSlice(dl, img->TextureHandle, r, img->NineSliceBordersPx, img->TextureSize,
                                             img->Tint);
                 }
-                else if (img->DrawAs == EUIBrushDrawAs::Box9Slice || (img->DrawAs == EUIBrushDrawAs::RoundedBox && hasSlice))
+                else if (img->DrawAs == EUIBrushDrawAs::Box9Slice ||
+                         (img->DrawAs == EUIBrushDrawAs::RoundedBox && hasSlice))
                 {
                     TimeHUDNineSlice::Draw(img->TextureHandle, r, img->NineSliceBordersPx, img->TextureSize, img->Tint);
                 }
@@ -2120,9 +2127,10 @@ static void RenderSingleUIEntity(EntityManager &em, EntityID id, const UIDrawLis
         }
         else if (!btn->MaterialPath.IsEmpty())
         {
-            TEColor stateTint = (btn->State == EUIButtonVisualState::Pressed || (btn->ToggleMode && btn->Checked))
-                                    ? btn->PressedColor
-                                    : (btn->State == EUIButtonVisualState::Hovered ? btn->HoverColor : btn->NormalColor);
+            TEColor stateTint =
+                (btn->State == EUIButtonVisualState::Pressed || (btn->ToggleMode && btn->Checked))
+                    ? btn->PressedColor
+                    : (btn->State == EUIButtonVisualState::Hovered ? btn->HoverColor : btn->NormalColor);
             const UIMaterialRenderResult matRes = UIMaterialRenderer::Render(
                 btn->MaterialPath, static_cast<uint32_t>(Max(1.0f, r.W)), static_cast<uint32_t>(Max(1.0f, r.H)),
                 elapsedTimeSeconds, stateTint, btn->Rounding);
@@ -2145,8 +2153,8 @@ static void RenderSingleUIEntity(EntityManager &em, EntityID id, const UIDrawLis
 
         if (!btn->Label.IsEmpty())
         {
-            const UIFontHandle btnFont =
-                EnsureUIFontLoaded(btn->FontPath, btn->FontSize, btn->CachedFont, btn->CachedFontPath, btn->CachedFontSize);
+            const UIFontHandle btnFont = EnsureUIFontLoaded(btn->FontPath, btn->FontSize, btn->CachedFont,
+                                                            btn->CachedFontPath, btn->CachedFontSize);
             const TEVector2 tSz = TimeHUDFont::MeasureText(btn->Label, btn->FontSize, btnFont);
             const TEVector2 tPos(r.X + (r.W - tSz.x) * 0.5f, r.Y + (r.H - tSz.y) * 0.5f);
             TimeHUDFont::DrawText(tPos, btn->Label, btn->FontSize, btn->TextColor, btnFont);

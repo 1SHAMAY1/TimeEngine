@@ -54,8 +54,7 @@ public:
         return v;
     }
 
-    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                  const TERef<class Material> &material) const
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const
     {
         (void)material;
         if (!bIsVisible || !renderer)
@@ -64,4 +63,3 @@ public:
         renderer->DrawQuad(TEMatrix4::Scale(worldModel, TEVector(Size.x, Size.y, 1.0f)), BaseColor);
     }
 };
-
